@@ -50,6 +50,12 @@ fun bufn_set32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: int): void
 fun bufn_index{n:pos}(b: !BufN(n), i: int): @(bool, Ix(n))
 (* Bytes are NUL-terminated within the allocation (the spare byte at n). *)
 fun bufn_cstr{n:nat}(b: !BufN(n)): string
+(* C ABI exit for C functions that fill the buffer (capacity passed with it). *)
+fun bufn_ptr{n:nat}(b: !BufN(n)): ptr
+(* Switch a buffer variable to its indexed view in place and back, so code that
+   holds &Buf can use proven indices for a scope: no copy, no allocation. *)
+fun buf_index_var(b: &Buf >> BufN(n)): #[n:nat] void
+fun buf_unindex_var{n:nat}(b: &BufN(n) >> Buf): void
 (* C ABI exit. Byte access goes through buf_get / buf_set / buf_cstr.
    Call buf_ptr only when a C function needs an address. *)
 fun buf_ptr(b: !Buf): ptr

@@ -32,47 +32,58 @@ fun join(dst: &Buf >> _, dir: !Buf, rel: !Buf): void = let
   val () = if igt(buf_len(dir), 0) then append_from(dst, dir, 0) else buf_push(dst, CHAR_DOT)
   val () = buf_push(dst, CHAR_SLASH)
 in append_from(dst, rel, lead_slash(rel)) end
-fun join_name(dst: &Buf >> _, dir: !Buf, name: !Buf, length: int): void = let
+(* ---- directory entry names: an indexed BufN(NAME_BYTES), every read proven ---- *)
+(* Bytes before the terminator dir_next wrote (or the capacity). *)
+fun entry_length{n:nat}{i:nat | i <= n} .<n-i>. (name: !BufN(n), i: int(i)): natLte(n) =
+  if i < bufn_capacity(name) then (if ieq(bufn_get(name, i), 0) then i else entry_length(name, i + 1)) else i
+fun append_entry{n:nat}{i,k:nat | i <= k; k <= n} .<k-i>. (dst: &Buf >> _, name: !BufN(n), i: int(i), k: int(k)): void =
+  if i < k then let val () = buf_push(dst, bufn_get(name, i)) in append_entry(dst, name, i + 1, k) end else ()
+fun join_name{n:nat}(dst: &Buf >> _, dir: !Buf, name: !BufN(n), length: natLte(n)): void = let
   val () = buf_set_len(dst, 0) val () = append_from(dst, dir, 0) val () = buf_push(dst, CHAR_SLASH)
-in append_bytes(airlock_nat(imax(0, length)), dst, name, 0) end
+in append_entry(dst, name, 0, length) end
 
 (* ---- case-insensitive name match (ASCII), target or target + ".md" ---- *)
 fun lower(c: int): int = if c >= 65 andalso c <= 90 then iadd(c, 32) else c
-fun same_bytes{k:nat} .<k>. (left: int k, a: !Buf, b: !Buf, i: int): bool =
-  if left = 0 then true else ieq(lower(buf_get(a, i)), lower(buf_get(b, i))) andalso same_bytes(left - 1, a, b, iadd(i, 1))
-fun md_suffix(name: !Buf, at: int): bool =
-  ieq(buf_get(name, at), CHAR_DOT) andalso ieq(lower(buf_get(name, iadd(at, 1))), 109)
-  andalso ieq(lower(buf_get(name, iadd(at, 2))), 100)
-fun name_matches(name: !Buf, length: int, target: !Buf): bool = let
-  val t = buf_len(target) val head = same_bytes(airlock_nat(imax(0, imin(t, length))), name, target, 0)
-in if ieq(length, t) then head
-  else ieq(length, iadd(t, MD_SUFFIX_BYTES)) andalso head andalso md_suffix(name, t) end
+fun same_prefix{n:nat}{i,k:nat | i <= k; k <= n} .<k-i>. (name: !BufN(n), target: !Buf, i: int(i), k: int(k)): bool =
+  if i < k then ieq(lower(bufn_get(name, i)), lower(buf_get(target, i))) andalso same_prefix(name, target, i + 1, k)
+  else true
+(* name[t, t+3) = ".md": the length check t + 3 = length <= n proves the reads. *)
+fun md_suffix{n:nat}{t:nat | t + 3 <= n}(name: !BufN(n), t: int(t)): bool =
+  ieq(bufn_get(name, t), CHAR_DOT) andalso ieq(lower(bufn_get(name, t + 1)), 109)
+  andalso ieq(lower(bufn_get(name, t + 2)), 100)
+fun name_matches{n:nat}(name: !BufN(n), length: natLte(n), target: !Buf): bool = let
+  val t = airlock_int(buf_len(target))
+in if t < 0 then false
+  else if t = length then same_prefix(name, target, 0, length)
+  else if t + MD_SUFFIX_BYTES = length then same_prefix(name, target, 0, t) andalso md_suffix(name, t)
+  else false end
 
 (* ---- one directory: entries, then remembered subdirectories ---- *)
 fun nul_length{k:nat} .<k>. (left: int k, b: !Buf, i: int): int =
   if left = 0 then i else if ieq(buf_get(b, i), 0) then i else nul_length(left - 1, b, iadd(i, 1))
-fun remember(subs: &Buf >> _, dir: !Buf, name: !Buf, length: int): void = let
+fun remember{n:nat}(subs: &Buf >> _, dir: !Buf, name: !BufN(n), length: natLte(n)): void = let
   val () = append_from(subs, dir, 0) val () = buf_push(subs, CHAR_SLASH)
-  val () = append_bytes(airlock_nat(imax(0, length)), subs, name, 0)
+  val () = append_entry(subs, name, 0, length)
 in buf_push(subs, 0) end
-fun keep_subdir(isdir: int, count: &int >> _, subs: &Buf >> _, dir: !Buf, name: !Buf, length: int): void =
+fun keep_subdir{n:nat}(isdir: int, count: &int >> _, subs: &Buf >> _, dir: !Buf, name: !BufN(n), length: natLte(n)): void =
   if ieq(isdir, 1) andalso ilt(count, VAULT_SEARCH_FANOUT) then let
     val () = remember(subs, dir, name, length) in count := iadd(count, 1) end else ()
-fun scan_entries{f:nat} .<f>. (fuel: int f, dp: ptr, dir: !Buf, target: !Buf, name: !Buf,
+fun hidden{n:nat}(name: !BufN(n)): bool = if bufn_capacity(name) > 0 then ieq(bufn_get(name, 0), CHAR_DOT) else true
+fun scan_entries{f:nat}{n:nat} .<f>. (fuel: int f, dp: ptr, dir: !Buf, target: !Buf, name: !BufN(n),
   subs: &Buf >> _, count: &int >> _, found: &Buf >> _): bool =
   if not(recursion_fuel_available(fuel)) then false else let
-    var isdir: int = 0 val got = dir_next_buf(dp, name, NAME_BYTES, isdir)
-  in if ieq(got, 0) then false else let val length = nul_length(airlock_nat(NAME_BYTES), name, 0) in
-    if ieq(buf_get(name, 0), CHAR_DOT) then scan_entries(fuel - 1, dp, dir, target, name, subs, count, found)
+    var isdir: int = 0 val got = dir_next(dp, bufn_ptr(name), bufn_capacity(name), isdir)
+  in if ieq(got, 0) then false else let val length = entry_length(name, 0) in
+    if hidden(name) then scan_entries(fuel - 1, dp, dir, target, name, subs, count, found)
     else if name_matches(name, length, target) then let val () = join_name(found, dir, name, length) in true end
     else let val () = keep_subdir(isdir, count, subs, dir, name, length)
       in scan_entries(fuel - 1, dp, dir, target, name, subs, count, found) end end end
 fun scan_dir(dir: &Buf >> _, target: !Buf, subs: &Buf >> _, count: &int >> _, found: &Buf >> _): bool = let
   val dp = dir_open(cstring(dir))
 in if ptr_is_null(dp) then false else let
-    val name = buf_make(NAME_BYTES)
+    val name = bufn_make(NAME_BYTES)
     val hit = scan_entries(airlock_nat(MAX_REC_FUEL), dp, dir, target, name, subs, count, found)
-    val () = dir_close(dp) val () = buf_free(name)
+    val () = dir_close(dp) val () = bufn_free(name)
   in hit end end
 
 (* ---- depth-bounded search (levels left = d; subdirectories left = k) ---- *)

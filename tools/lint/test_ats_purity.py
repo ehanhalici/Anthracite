@@ -137,6 +137,10 @@ class Rules(unittest.TestCase):
         bound = "fun f{n:nat} .<n>. (n: int n): int = if n = 0 then 0 else let val r = f(n - 1) in r + 1 end\n"
         self.assertIn("ATS014", one(bound, "ATS014"))
 
+    def test_dynamic_offsets(self):
+        self.assertIn("ATS015", one("val v = buf_get(b, i)\n", "ATS015"))
+        self.assertEqual(one("val v = bufn_get(b, i)\n", "ATS015"), [])
+
     def test_c_sources(self):
         self.assertIn("ATS011", [r for _, r in rules({"src/x/new.cats": "int f(void){return 1;}\n"}, "ATS011")])
         loop = {"src/airlock.cats": "void f(void){ for(;;){} }\n"}

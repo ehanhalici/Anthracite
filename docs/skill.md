@@ -120,7 +120,8 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS011 | Listede olmayan C dosyası; döngüsüz boundary C'de döngü; dondurulmuş legacy C'nin döngü sayısının büyümesi |
 | ATS012 | Payload'lı nonlinear `datatype` (her kurucu GC'siz bir kutu sızdırır); `of ()` nullary sayılır |
 | ATS013 | Sahip modüller dışında `mem_byte`, `mem_i32`, `mem_ptr_at`, `ptr_string` gibi ham C bellek erişimi |
-| ATS014 | Dosya başına dondurulmuş sayının üstünde kuyruk olmayan özyineleme (yığın büyür); sayı yalnız azalabilir |
+| ATS014 | Dosya başına dondurulmuş sayının üstünde kuyruk olmayan özyineleme (yığın büyür); sayı yalnız azalabilir. `val r = f(xs) prval () = fold@(l) in r end` ve `a andalso f(x)` kuyruk sayılır |
+| ATS015 | Dosya başına dondurulmuş sayının üstünde dinamik `Buf` ofseti (`buf_get`/`buf_set`/`buf_get32`...); yeni kod `BufN` + `bufn_*` kullanır |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
 `tools/lint/c_bindings.py` (CTest `c_bindings`), her `mac#`/`ext#`/`sta#`
@@ -139,6 +140,15 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   `buf_index_close` ile geri döner. Yeni tampon kodu `BufN` kullanır; `Buf`
   dinamik ofsetli eski kod içindir ve her ofsette durdurma denetimi yapar.
   Statik indeksin dışına çıkan erişim derlemede reddedilir (`bufn_index_type_error`).
+  `&Buf` tutan kod `buf_index_var(b)` ile değişkeni yerinde `BufN(n)` görünümüne
+  çevirir, işini yapar ve `buf_unindex_var(b)` ile geri döner. Örnek:
+  `os/vault_path.dats` dizin girdisi adları. Kısıt: ATS çözücüsü doğrusal
+  aritmetik kanıtlar; `y*stride + x` gibi değişken çarpımlı indeksler statik
+  kanıtlanamaz ve dinamik `Buf` erişiminde kalır.
+- **Sekme yürüyüşçüleri:** `tab_walk.hats` içindeki `tabs_at` / `tabs_each`, yerel
+  şablon örneğiyle (`implement tab_at$work<>(...) = ...`) bir sekmeye yerinde,
+  ayırmasız ve kuyruk özyinelemeli olarak işlem uygular. Not: yerel şablon
+  örnekleri doğrusal (`!Buf`) değer yakalayamaz.
 - **Sonlanma primitifleri:** Tükenmiş yakıt yardımcıları sıradan ATS
   fonksiyonlarıdır (`fun X_fuel_exhausted(...): T = anth_die_box()`). Doğrusal
   argümanları `anth_die_drop` ile bırakırlar. C'ye bağlı tek bildirim

@@ -43,6 +43,7 @@ RULES = {
     "ATS012": "nonlinear datatype with payload constructors (boxes leak without GC)",
     "ATS013": "raw C memory accessor outside the owner modules",
     "ATS014": "non-tail recursion above the frozen per-file count (stack grows)",
+    "ATS015": "dynamic Buf offset access above the frozen per-file count (use BufN)",
 }
 
 
@@ -173,6 +174,7 @@ class Config:
     payload_datatypes: dict
     raw_memory_files: list
     non_tail: dict
+    dynamic_offsets: dict
 
     @staticmethod
     def load(path: pathlib.Path) -> "Config":
@@ -190,6 +192,7 @@ class Config:
             payload_datatypes=data.get("payload_datatypes", {}),
             raw_memory_files=data.get("raw_memory", {}).get("files", []),
             non_tail=data.get("non_tail_recursion", {}),
+            dynamic_offsets=data.get("dynamic_buf_offsets", {}),
         )
 
     def matches(self, path: str, patterns: list) -> bool:
@@ -585,6 +588,22 @@ def rule_raw_memory(src: Source, cfg: Config, report: Report) -> None:
     scan(src, report, "ATS013", RAW_MEMORY.pattern, "{m}: unchecked C memory access (use Buf accessors)")
 
 
+# ATS015 -------------------------------------------------------------------
+
+DYNAMIC_OFFSET = re.compile(r"\bbuf_(?:get|set|get32|set32|get_or_zero|set_f32)\s*\(")
+
+
+def rule_dynamic_offsets(src: Source, cfg: Config, report: Report) -> None:
+    if src.path in ("src/mem.sats", "src/mem.dats"):
+        return
+    count = len(DYNAMIC_OFFSET.findall(src.code))
+    COUNTS.setdefault("dynamic_offsets", {})[src.path] = count
+    frozen = cfg.dynamic_offsets.get(src.path, 0)
+    if count > frozen:
+        report.add_at(src.path, 1, "ATS015",
+                      f"{count} dynamic Buf offset accesses > frozen {frozen}: use BufN and bufn_* with proven indices")
+
+
 # ATS011 -------------------------------------------------------------------
 
 C_LOOP = re.compile(r"\b(for|while|goto|do)\b")
@@ -673,6 +692,7 @@ def check(files: dict, cfg: Config, enabled: set) -> list[Violation]:
         rule_metrics(src, cfg, report, metric_names)
         rule_payload_datatypes(src, cfg, report)
         rule_raw_memory(src, cfg, report)
+        rule_dynamic_offsets(src, cfg, report)
     for name, places in assumes.items():
         for path, _ in places[1:]:
             report.add_at(path, 1, "ATS003", f"assume {name} appears {len(places)} times")
@@ -693,6 +713,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--summary", action="store_true", help="print counts per rule")
     ap.add_argument("--freeze-non-tail", action="store_true",
                     help="print the [non_tail_recursion] table for the current tree")
+    ap.add_argument("--freeze-offsets", action="store_true",
+                    help="print the [dynamic_buf_offsets] table for the current tree")
     args = ap.parse_args(argv)
     if args.list_rules:
         for rule, text in RULES.items():
@@ -700,6 +722,11 @@ def main(argv: list[str]) -> int:
         return 0
     cfg = Config.load(CONFIG)
     found = check(read_tree(args.staged), cfg, set(args.rule or RULES))
+    if args.freeze_offsets:
+        for path, n in sorted(COUNTS.get("dynamic_offsets", {}).items()):
+            if n:
+                print(f'"{path}" = {n}')
+        return 0
     if args.freeze_non_tail:
         for path, n in sorted(COUNTS.get("non_tail", {}).items()):
             if n:

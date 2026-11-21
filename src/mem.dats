@@ -360,3 +360,6 @@ implement bufn_index(b, i) = let val n = bufn_capacity(b) val k = airlock_int(i)
   if k >= 0 then (if k < n then @(true, k) else @(false, 0)) else @(false, 0) end
 implement bufn_cstr(b) = case+ b of
   | @BUF(A, cap, len) => let val s = ptr_string(arrayptr2ptr(A)) in fold@(b); s end
+implement bufn_ptr(b) = case+ b of | @BUF(A, cap, len) => let val q = arrayptr2ptr(A) in fold@(b); q end
+implement buf_index_var(b) = ()
+implement buf_unindex_var(b) = ()
