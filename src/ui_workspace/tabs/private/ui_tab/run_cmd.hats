@@ -108,24 +108,15 @@ fun rewrite_tab_path(path: &Buf >> _, title: &Buf >> _, old_p: !Buf, new_p: !Buf
     base_name_no_md(path, title)
   end else ()
 
-fun tabs_rename_prefix_fuel_exhausted(ts: Tabs, old_p: !Buf, new_p: !Buf): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun tabs_rename_prefix_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: Tabs, old_p: !Buf, new_p: !Buf
-): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        var p = path
-        var t = title
-        val () = rewrite_tab_path(p, t, old_p, new_p)
-      in
-        TCons(doc, p, t, sc, tabs_rename_prefix_m(recfuel - 1, rest, old_p, new_p))
-      end
-  ) else tabs_rename_prefix_fuel_exhausted(ts, old_p, new_p)
-
-implement tabs_rename_prefix(ts, old_p, new_p) = tabs_rename_prefix_m(airlock_nat(MAX_REC_FUEL), ts, old_p, new_p)
+fun tabs_rename_at{f:nat} .<f>. (fuel: int(f), ts: !Tabs, old_p: !Buf, new_p: !Buf): void =
+  if not(recursion_fuel_available(fuel)) then () else case+ ts of
+  | TNil() => ()
+  | @TCons(_, path, title, _, rest) => let
+      val () = rewrite_tab_path(path, title, old_p, new_p)
+      val () = tabs_rename_at(fuel - 1, rest, old_p, new_p) prval () = fold@(ts)
+    in () end
+implement tabs_rename_prefix(ts, old_p, new_p) = let
+  val () = tabs_rename_at(airlock_nat(MAX_REC_FUEL), ts, old_p, new_p) in ts end
 
 
 fun resolve_save_path(path: Buf, title: !Buf, vault: !Buf, idx: int): Buf =
@@ -197,27 +188,23 @@ fun tab_needs_flush(p2: !Buf, pol: FlushPolicy): bool =
         in dirty end
       end
 
-fun tabs_ensure_paths_impl_fuel_exhausted(ts: Tabs, vault: !Buf): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun tabs_save_paths_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: Tabs, vault: !Buf, pol: FlushPolicy
-): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val p2 = resolve_one_path(path, title, vault)
-        val () = if tab_needs_flush(p2, pol) then (if save_ok(doc, p2) then () else ()) else ()
-      in
-        TCons(doc, p2, title, sc, tabs_save_paths_with_fuel(recfuel - 1, rest, vault, pol))
-      end
-  ) else tabs_ensure_paths_impl_fuel_exhausted(ts, vault)
+(* Every tab: resolve its path under the vault, then flush it when pol asks. *)
+fun tabs_save_paths_at{f:nat} .<f>. (fuel: int(f), ts: !Tabs, vault: !Buf, pol: FlushPolicy): void =
+  if not(recursion_fuel_available(fuel)) then () else case+ ts of
+  | TNil() => ()
+  | @TCons(doc, path, title, _, rest) => let
+      val () = path := resolve_one_path(path, title, vault)
+      val () = if tab_needs_flush(path, pol) then (if save_ok(doc, path) then () else ()) else ()
+      val () = tabs_save_paths_at(fuel - 1, rest, vault, pol) prval () = fold@(ts)
+    in () end
+fun tabs_save_paths(ts: Tabs, vault: !Buf, pol: FlushPolicy): Tabs = let
+  val () = tabs_save_paths_at(airlock_nat(MAX_REC_FUEL), ts, vault, pol) in ts end
 
 implement tabs_ensure_paths(ts, vault) =
-  tabs_save_paths_with_fuel(airlock_nat(MAX_REC_FUEL), ts, vault, FlushAll())
+  tabs_save_paths(ts, vault, FlushAll())
 
 implement tabs_flush_paths(ts, vault) =
-  tabs_save_paths_with_fuel(airlock_nat(MAX_REC_FUEL), ts, vault, FlushDirtyOnly())
+  tabs_save_paths(ts, vault, FlushDirtyOnly())
 
 
 fun copy_here(doc: !Doc, dst: &Buf >> _): void = let
@@ -292,22 +279,9 @@ fun open_document(ts: Tabs, path: Buf): Tabs = let
 implement tabs_open(ts, path) =
   if is_image_path(path) then open_image(ts, path) else open_document(ts, path)
 
-fun tabs_wrap_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: Tabs, idx: int, pre: string, plen: int, suf: string, suflen: int
-): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) then doc_wrap(doc, pre, plen, suf, suflen) else ()
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest)
-        else TCons(doc, path, title, sc, tabs_wrap_with_fuel(recfuel - 1, rest, isub(idx, 1), pre, plen, suf, suflen))
-      end
-  ) else ts
-
-implement tabs_wrap(ts, idx, pre, plen, suf, suflen) =
-  tabs_wrap_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, pre, plen, suf, suflen)
+implement tabs_wrap(ts, idx, pre, plen, suf, suflen) = let
+  implement tab_at$work<>(doc, path, title, scroll) = doc_wrap(doc, pre, plen, suf, suflen)
+in tabs_at<>(ts, idx) end
 
 fun md_digit_prefix_m {rem:nat} .<rem>. (d: !Doc, i: int, n: int, cnt: int, rem: int(rem)): int =
   if rem = 0 then 0
@@ -363,22 +337,9 @@ in
   doc_set_caret_move(d, imax(0, imin(doc_len(d), after)))
 end
 
-fun tabs_prefix_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: Tabs, idx: int, pre: string, plen: int
-): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) then doc_apply_line_prefix(doc, pre, plen) else ()
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest)
-        else TCons(doc, path, title, sc, tabs_prefix_with_fuel(recfuel - 1, rest, isub(idx, 1), pre, plen))
-      end
-  ) else ts
-
-implement tabs_set_line_prefix(ts, idx, pre, plen) =
-  tabs_prefix_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, pre, plen)
+implement tabs_set_line_prefix(ts, idx, pre, plen) = let
+  implement tab_at$work<>(doc, path, title, scroll) = doc_apply_line_prefix(doc, pre, plen)
+in tabs_at<>(ts, idx) end
 
 fun path_prefix_eq_m {rem:nat} .<rem>. (a: !Buf, b: !Buf, i: int, rem: int(rem)): bool =
   if rem = 0 then true
@@ -394,18 +355,16 @@ in
   else ieq(buf_get(path, tlen), 47) andalso path_prefix_eq_m(path, target, 0, airlock_nat(tlen))
 end
 
-fun tabs_discard_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: Tabs, target: !Buf, is_dir: bool
-): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) =>
-        if tab_path_matches_target(path, target, is_dir) then (
-          doc_free(doc); buf_free(path); buf_free(title); seen_int(sc);
-          tabs_discard_with_fuel(recfuel - 1, rest, target, is_dir)
-        ) else TCons(doc, path, title, sc, tabs_discard_with_fuel(recfuel - 1, rest, target, is_dir))
-  ) else ts
-
-implement tabs_discard_matching(ts, target, is_dir) =
-  tabs_discard_with_fuel(airlock_nat(MAX_REC_FUEL), ts, target, is_dir)
+(* In place: matching cells are unlinked and freed, the others kept. *)
+fun tabs_discard_at{f:nat} .<f>. (fuel: int(f), ts: &Tabs >> _, target: !Buf, is_dir: bool): void =
+  if not(recursion_fuel_available(fuel)) then () else case+ ts of
+  | TNil() => ()
+  | @TCons(doc, path, title, sc, rest) =>
+    if tab_path_matches_target(path, target, is_dir) then let
+      val tail = rest val () = doc_free(doc) val () = buf_free(path) val () = buf_free(title)
+      val () = free@(ts) val () = ts := tail
+    in tabs_discard_at(fuel - 1, ts, target, is_dir) end
+    else let val () = tabs_discard_at(fuel - 1, rest, target, is_dir) prval () = fold@(ts) in () end
+implement tabs_discard_matching(ts, target, is_dir) = let
+  var cells = ts val () = tabs_discard_at(airlock_nat(MAX_REC_FUEL), cells, target, is_dir)
+in cells end

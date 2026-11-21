@@ -14,19 +14,20 @@ fun work_pins_free{n:nat} .<n>. (fuel: int(n),pins: EmbedPins): void =
   if not(recursion_fuel_available(fuel)) then work_pins_exhausted(pins) else
   case+ pins of | ~EmbedPinsNil() => () | ~EmbedPinsCons(path,stamp,key,rest) =>
     let val ()=buf_free(path) in work_pins_free(fuel-1,rest) end
-fun work_remove{n:nat} .<n>. (fuel: int(n),cache: Cache): Cache =
-  if not(recursion_fuel_available(fuel)) then cache else case+ cache of
-  | ~CNil() => CNil()
-  | ~CWork(state,pins,rest) => let val ()=work_pins_free(airlock_nat(MAX_REC_FUEL),pins)
-    in work_remove(fuel-1,rest) end
-  | ~CCons(p,t,w,h,rest) => CCons(p,t,w,h,work_remove(fuel-1,rest))
-  | ~CEmbed(p,s,d,w,h,rest) => CEmbed(p,s,d,w,h,work_remove(fuel-1,rest))
-  | ~CSelection(s,p,rest) => CSelection(s,p,work_remove(fuel-1,rest))
-  | ~CView(p,s,state,rest) => CView(p,s,state,work_remove(fuel-1,rest))
+(* Unlinks every work entry in place. *)
+fun work_remove_at{n:nat} .<n>. (fuel: int(n),cache: &Cache >> _): void =
+  if not(recursion_fuel_available(fuel)) then () else case+ cache of
+  | CNil() => ()
+  | @CWork(_,pins,rest) => let val tail=rest val ()=work_pins_free(airlock_nat(MAX_REC_FUEL),pins)
+      val ()=free@(cache) val ()=cache := tail in work_remove_at(fuel-1,cache) end
+  | @CCons(_,_,_,_,rest) => let val ()=work_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
+  | @CEmbed(_,_,_,_,_,rest) => let val ()=work_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
+  | @CSelection(_,_,rest) => let val ()=work_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
+  | @CView(_,_,_,rest) => let val ()=work_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
 implement cache_work_begin(cache) = let
-  val rest=work_remove(airlock_nat(MAX_REC_FUEL),cache)
+  val ()=work_remove_at(airlock_nat(MAX_REC_FUEL),cache)
   val state: EmbedWorkState= @{enabled=true,deadline=0L,pending=false,scope=work_scope_empty()}
-in cache := CWork(state,EmbedPinsNil(),rest) end
+in cache := CWork(state,EmbedPinsNil(),cache) end
 fun work_state{n:nat} .<n>. (fuel: int(n),cache: !Cache): EmbedWorkState =
   if not(recursion_fuel_available(fuel)) then @{enabled=false,deadline=0L,pending=false,scope=work_scope_empty()} else case+ cache of
   | CNil() => @{enabled=false,deadline=0L,pending=false,scope=work_scope_empty()}

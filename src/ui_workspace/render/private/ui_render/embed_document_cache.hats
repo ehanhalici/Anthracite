@@ -14,7 +14,7 @@ in case+ cached of
 end end
 fun save_embed_cache(c: &Cache >> _,shown: !Buf,mtime: EmbedSourceStamp,child: Doc,width: int,height: int): void = let
   val ()=cache_view_store(c,shown,mtime,child)
-  val ()=c := cache_view_end(airlock_nat(MAX_REC_FUEL),c,shown)
+  val ()=cache_view_end_at(airlock_nat(MAX_REC_FUEL),c,shown)
   var path=buf_make(buf_len(shown))
   val ()=buffer_append_range(path,shown,0,buf_len(shown))
 in c := cache_put_embed(c,path,mtime,child,width,height) end

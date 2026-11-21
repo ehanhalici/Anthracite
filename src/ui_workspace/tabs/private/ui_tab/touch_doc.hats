@@ -57,29 +57,29 @@ fun drop_head(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs): Tabs =
   end
   else TCons(doc, path, title, sc, rest)
 
-fun tabs_drop_fuel_exhausted(ts: Tabs, i: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
+(* In place: the cell at i is replaced by drop_head's result (the rest, or the
+   same tab again when its save failed). *)
+fun tabs_drop_at{n:nat} .<n>. (left: int(n), ts: &Tabs >> _, i: int): void =
+  if left = 0 then () else case+ ts of
+  | TNil() => ()
+  | @TCons(_, _, _, _, rest) =>
+    if ieq(i, 0) then let prval () = fold@(ts) in case+ ts of
+      | ~TCons(doc, path, title, sc, tail) => ts := drop_head(doc, path, title, sc, tail)
+      | ~TNil() => ts := TNil() end
+    else let val () = tabs_drop_at(left - 1, rest, isub(i, 1)) prval () = fold@(ts) in () end
+implement tabs_drop(ts, i) = let
+  var cells = ts val () = tabs_drop_at(airlock_nat(iadd(imax(0, i), 1)), cells, i)
+in cells end
 
-fun tabs_drop_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, i: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) =>
-        if ieq(i, 0) then drop_head(doc, path, title, sc, rest)
-        else TCons(doc, path, title, sc, tabs_drop_with_fuel(recfuel - 1, rest, isub(i, 1)))
-  ) else tabs_drop_fuel_exhausted(ts, i)
-
-implement tabs_drop(ts, i) = tabs_drop_with_fuel(airlock_nat(MAX_REC_FUEL), ts, i)
-
-fun tabs_append_impl_fuel_exhausted(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs = let val ()=anth_die_drop(ts) val ()=anth_die_drop(doc) val ()=anth_die_drop(path) val ()=anth_die_drop(title) in anth_die_box() end
-
-fun tabs_append_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TCons(doc, path, title, sc, TNil())
-    | ~TCons(d, p, t, s, rest) => TCons(d, p, t, s, tabs_append_impl_with_fuel(recfuel - 1, rest, doc, path, title, sc))
-  ) else tabs_append_impl_fuel_exhausted(ts, doc, path, title, sc)
-
-fun tabs_append_impl(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs = tabs_append_impl_with_fuel(airlock_nat(MAX_REC_FUEL), ts, doc, path, title, sc)
+fun tabs_append_at{f:nat} .<f>. (fuel: int(f), ts: &Tabs >> _, doc: Doc, path: Buf, title: Buf, sc: int): void =
+  if not(recursion_fuel_available(fuel)) then let
+    val () = doc_free(doc) val () = buf_free(path) in buf_free(title) end
+  else case+ ts of
+  | ~TNil() => ts := TCons(doc, path, title, sc, TNil())
+  | @TCons(_, _, _, _, rest) => let val () = tabs_append_at(fuel - 1, rest, doc, path, title, sc) prval () = fold@(ts) in () end
+fun tabs_append_impl(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs = let
+  var cells = ts val () = tabs_append_at(airlock_nat(MAX_REC_FUEL), cells, doc, path, title, sc)
+in cells end
 
 implement tabs_append(ts, doc, path, title, sc) =
   tabs_append_impl(ts, doc, path, title, sc)
@@ -87,28 +87,22 @@ implement tabs_append(ts, doc, path, title, sc) =
 implement tabs_add(ts, doc, path, title) =
   tabs_append_impl(ts, doc, path, title, 0)
 
-fun tabs_replace_fuel_exhausted(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): Tabs = let val ()=anth_die_drop(ts) val ()=anth_die_drop(doc) val ()=anth_die_drop(path) val ()=anth_die_drop(title) in anth_die_box() end
-
-fun tabs_replace_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf
-): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TCons(doc, path, title, 0, TNil())
-    | ~TCons(d, p, t, sc, rest) =>
-        if ieq(idx, 0) then let
-          val () = doc_free(d)
-          val () = buf_free(p)
-          val () = buf_free(t)
-          val () = seen_int(sc)
-        in
-          TCons(doc, path, title, 0, rest)
-        end else
-          TCons(d, p, t, sc, tabs_replace_with_fuel(recfuel - 1, rest, isub(idx, 1), doc, path, title))
-  ) else tabs_replace_fuel_exhausted(ts, idx, doc, path, title)
-
-implement tabs_replace(ts, idx, doc, path, title) =
-  tabs_replace_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, doc, path, title)
+(* Tab idx gets the new document (scroll 0); past the end it is appended. *)
+fun tabs_replace_at{f:nat} .<f>. (fuel: int(f), ts: &Tabs >> _, idx: int, doc: Doc, path: Buf, title: Buf): void =
+  if not(recursion_fuel_available(fuel)) then let
+    val () = doc_free(doc) val () = buf_free(path) in buf_free(title) end
+  else case+ ts of
+  | ~TNil() => ts := TCons(doc, path, title, 0, TNil())
+  | @TCons(d, p, t, sc, rest) =>
+    if ieq(idx, 0) then let
+      val () = doc_free(d) val () = buf_free(p) val () = buf_free(t)
+      val () = d := doc val () = p := path val () = t := title val () = sc := 0
+      prval () = fold@(ts)
+    in () end
+    else let val () = tabs_replace_at(fuel - 1, rest, isub(idx, 1), doc, path, title) prval () = fold@(ts) in () end
+implement tabs_replace(ts, idx, doc, path, title) = let
+  var cells = ts val () = tabs_replace_at(airlock_nat(MAX_REC_FUEL), cells, idx, doc, path, title)
+in cells end
 
 macdef PAGE_STEP_LINES = 15
 macdef INDENT_TEXT = "  "

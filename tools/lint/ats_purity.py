@@ -507,7 +507,7 @@ def _metrics(src: Source, cfg: Config, report: Report, metric_names: set, non_ta
 
 
 # `a andalso f(x)` / `a orelse f(x)` are if-expressions: the call is in tail position.
-TAIL_BEFORE = re.compile(r"(?:\bthen|\belse|\bin|\bandalso|\borelse|=>|\(|^)\s*$")
+TAIL_BEFORE = re.compile(r"(?:\bthen|\belse|\bin|\bandalso|\borelse|=>|\(|;|^)\s*$")
 TAIL_AFTER = re.compile(r"^\s*(?:\bend\b|\)|\||\belse\b|$)")
 
 

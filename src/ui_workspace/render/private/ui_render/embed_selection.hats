@@ -10,15 +10,17 @@ implement cache_embed_selection_active(cache) = case+ selection_info(airlock_nat
 implement cache_embed_selection_dragged(cache) = case+ selection_info(airlock_nat(MAX_REC_FUEL),cache) of
   | ~None_vt() => false | ~Some_vt(info) => info.dragged
 implement selection_info_dispose(info) = case+ info of | ~None_vt() => () | ~Some_vt(value) => ()
-fun selection_remove{n:nat} .<n>. (fuel: int(n),cache: Cache): Cache =
-  if not(recursion_fuel_available(fuel)) then cache else case+ cache of
-  | ~CNil() => CNil()
-  | ~CWork(state,pins,rest) => CWork(state,pins,selection_remove(fuel-1,rest))
-  | ~CView(path,stamp,state,rest) => CView(path,stamp,state,selection_remove(fuel-1,rest))
-  | ~CSelection(info,path,rest) => let val ()=buf_free(path) in selection_remove(fuel-1,rest) end
-  | ~CCons(path,tex,w,h,rest) => CCons(path,tex,w,h,selection_remove(fuel-1,rest))
-  | ~CEmbed(path,stamp,doc,w,h,rest) => CEmbed(path,stamp,doc,w,h,selection_remove(fuel-1,rest))
-implement cache_clear_embed_selection(cache) = cache := selection_remove(airlock_nat(MAX_REC_FUEL),cache)
+(* Unlinks every selection entry in place. *)
+fun selection_remove_at{n:nat} .<n>. (fuel: int(n),cache: &Cache >> _): void =
+  if not(recursion_fuel_available(fuel)) then () else case+ cache of
+  | CNil() => ()
+  | @CWork(_,_,rest) => let val ()=selection_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
+  | @CView(_,_,_,rest) => let val ()=selection_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
+  | @CCons(_,_,_,_,rest) => let val ()=selection_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
+  | @CEmbed(_,_,_,_,_,rest) => let val ()=selection_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
+  | @CSelection(_,path,rest) => let val tail=rest val ()=buf_free(path) val ()=free@(cache) val ()=cache := tail
+    in selection_remove_at(fuel-1,cache) end
+implement cache_clear_embed_selection(cache) = selection_remove_at(airlock_nat(MAX_REC_FUEL),cache)
 fun selection_same(a: EmbeddedSelection,b: EmbeddedSelection): bool =
   a.parent = b.parent andalso ieq(a.parentVersion,b.parentVersion) andalso ieq(a.node,b.node)
   andalso a.child = b.child andalso ieq(a.childVersion,b.childVersion)

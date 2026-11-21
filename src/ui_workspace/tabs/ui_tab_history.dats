@@ -41,13 +41,7 @@ implement tab_hist_free(hl) = th_free_m(airlock_nat(MAX_REC_FUEL), hl)
 
 fun he_len_exhausted(es: !HistEntryList): int = anth_die_int()
 fun th_len_exhausted(hl: !TabHistList): int = anth_die_int()
-fun he_clone_exhausted(es: !HistEntryList): HistEntryList = anth_die_box()
-fun he_append_exhausted(es: HistEntryList, p: Buf): HistEntryList = let val ()=anth_die_drop(es) val ()=anth_die_drop(p) in anth_die_box() end
-fun he_trunc_after_exhausted(es: HistEntryList): HistEntryList = let val ()=anth_die_drop(es) in anth_die_box() end
-fun he_update_at_exhausted(es: HistEntryList, p: !Buf): HistEntryList = let val ()=anth_die_drop(es) in anth_die_box() end
 fun he_get_at_exhausted(es: !HistEntryList): bool = anth_die_bool()
-fun th_append_exhausted(hl: TabHistList, es: HistEntryList): TabHistList = let val ()=anth_die_drop(hl) val ()=anth_die_drop(es) in anth_die_box() end
-fun th_drop_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
 
 fun he_len_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), es: !HistEntryList, acc: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -67,47 +61,52 @@ fun th_len_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hl: !TabHistList,
 
 implement tab_hist_len(hl) = th_len_m(airlock_nat(MAX_REC_FUEL), hl, 0)
 
-fun he_clone_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), es: !HistEntryList): HistEntryList =
-  if recursion_fuel_available(recfuel) then (
-    case+ es of
-    | HENil() => HENil()
-    | HECons(p, sc, c, rest) => HECons(th_clone_buf(p), sc, c, he_clone_m(recfuel - 1, rest))
-  ) else he_clone_exhausted(es)
+(* ---- entry lists, in place: every walk below is a tail call over the
+   existing cells (@HECons + fold@), so stack use is constant. ---- *)
 
-fun he_append_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), es: HistEntryList, p: Buf, sc: int, c: int
-): HistEntryList =
-  if recursion_fuel_available(recfuel) then (
-    case+ es of
-    | ~HENil() => HECons(p, sc, c, HENil())
-    | ~HECons(ep, esc, ec, rest) => HECons(ep, esc, ec, he_append_m(recfuel - 1, rest, p, sc, c))
-  ) else he_append_exhausted(es, p)
+(* Reverses in place by relinking cells (no allocation). *)
+fun he_reverse{f:nat} .<f>. (fuel: int(f), es: HistEntryList, acc: HistEntryList): HistEntryList =
+  if recursion_fuel_available(fuel) then (case+ es of
+    | ~HENil() => acc
+    | @HECons(p, sc, c, rest) => let val tail = rest val () = rest := acc prval () = fold@(es)
+      in he_reverse(fuel - 1, tail, es) end)
+  else let val () = anth_die_drop(es) in acc end
 
-fun he_trunc_after_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), es: HistEntryList, keep_idx: int
-): HistEntryList =
-  if recursion_fuel_available(recfuel) then (
-    case+ es of
-    | ~HENil() => HENil()
-    | ~HECons(p, sc, c, rest) =>
-        if ile(keep_idx, 0) then (he_free(rest); HECons(p, sc, c, HENil()))
-        else HECons(p, sc, c, he_trunc_after_m(recfuel - 1, rest, isub(keep_idx, 1)))
-  ) else he_trunc_after_exhausted(es)
+fun he_clone_rev{f:nat} .<f>. (fuel: int(f), es: !HistEntryList, acc: HistEntryList): HistEntryList =
+  if recursion_fuel_available(fuel) then (case+ es of
+    | HENil() => acc
+    | HECons(p, sc, c, rest) => he_clone_rev(fuel - 1, rest, HECons(th_clone_buf(p), sc, c, acc)))
+  else acc
 
-fun he_update_at_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), es: HistEntryList, i: int, p: !Buf, sc: int, c: int
-): HistEntryList =
-  if recursion_fuel_available(recfuel) then (
-    case+ es of
-    | ~HENil() => HENil()
-    | ~HECons(ep, esc, ec, rest) =>
-        if ieq(i, 0) then let
-          val () = seen_int(esc); val () = seen_int(ec)
-        in
-          if igt(buf_len(p), 0) then (buf_free(ep); HECons(th_clone_buf(p), sc, c, rest))
-          else HECons(ep, sc, c, rest)
-        end else HECons(ep, esc, ec, he_update_at_m(recfuel - 1, rest, isub(i, 1), p, sc, c))
-  ) else he_update_at_exhausted(es, p)
+fun he_clone(es: !HistEntryList): HistEntryList =
+  he_reverse(airlock_nat(MAX_REC_FUEL), he_clone_rev(airlock_nat(MAX_REC_FUEL), es, HENil()), HENil())
+
+fun he_append_at{f:nat} .<f>. (fuel: int(f), es: &HistEntryList >> _, p: Buf, sc: int, c: int): void =
+  if recursion_fuel_available(fuel) then (case+ es of
+    | ~HENil() => es := HECons(p, sc, c, HENil())
+    | @HECons(_, _, _, rest) => let val () = he_append_at(fuel - 1, rest, p, sc, c) prval () = fold@(es) in () end)
+  else anth_die_drop(p)
+
+(* Keeps entries [0, keep_idx], frees the rest. *)
+fun he_trunc_after_at{f:nat} .<f>. (fuel: int(f), es: &HistEntryList >> _, keep_idx: int): void =
+  if recursion_fuel_available(fuel) then (case+ es of
+    | HENil() => ()
+    | @HECons(_, _, _, rest) =>
+      if ile(keep_idx, 0) then let val () = he_free(rest) val () = rest := HENil() prval () = fold@(es) in () end
+      else let val () = he_trunc_after_at(fuel - 1, rest, isub(keep_idx, 1)) prval () = fold@(es) in () end)
+  else ()
+
+(* Entry i takes position (sc, c); a non-empty path replaces its path. *)
+fun he_update_at{f:nat} .<f>. (fuel: int(f), es: &HistEntryList >> _, i: int, path: !Buf, sc: int, c: int): void =
+  if recursion_fuel_available(fuel) then (case+ es of
+    | HENil() => ()
+    | @HECons(ep, esc, ec, rest) =>
+      if ieq(i, 0) then let
+        val () = if igt(buf_len(path), 0) then (buf_free(ep); ep := th_clone_buf(path)) else ()
+        val () = esc := sc val () = ec := c prval () = fold@(es)
+      in () end
+      else let val () = he_update_at(fuel - 1, rest, isub(i, 1), path, sc, c) prval () = fold@(es) in () end)
+  else ()
 
 fun he_get_at_m {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), es: !HistEntryList, i: int,
@@ -124,115 +123,87 @@ fun he_get_at_m {recfuel:nat} .<recfuel>. (
         ) else he_get_at_m(recfuel - 1, rest, isub(i, 1), out_p, out_sc, out_c)
   ) else he_get_at_exhausted(es)
 
-fun th_append_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), hl: TabHistList, es: HistEntryList, cur: int
-): TabHistList =
-  if recursion_fuel_available(recfuel) then (
-    case+ hl of
-    | ~THNil() => THCons(es, cur, THNil())
-    | ~THCons(e, c, rest) => THCons(e, c, th_append_m(recfuel - 1, rest, es, cur))
-  ) else th_append_exhausted(hl, es)
+(* ---- tab lists, in place ---- *)
+
+fun th_append_at{f:nat} .<f>. (fuel: int(f), hl: &TabHistList >> _, es: HistEntryList, cur: int): void =
+  if recursion_fuel_available(fuel) then (case+ hl of
+    | ~THNil() => hl := THCons(es, cur, THNil())
+    | @THCons(_, _, rest) => let val () = th_append_at(fuel - 1, rest, es, cur) prval () = fold@(hl) in () end)
+  else anth_die_drop(es)
 
 implement tab_hist_add(hl, path, sc, caret) = let
-  val es = HECons(th_clone_buf(path), sc, caret, HENil())
-in
-  th_append_m(airlock_nat(MAX_REC_FUEL), hl, es, 0)
-end
+  var l = hl
+  val () = th_append_at(airlock_nat(MAX_REC_FUEL), l, HECons(th_clone_buf(path), sc, caret, HENil()), 0)
+in l end
 
-fun th_drop_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hl: TabHistList, idx: int): TabHistList =
-  if recursion_fuel_available(recfuel) then (
-    case+ hl of
-    | ~THNil() => THNil()
-    | ~THCons(es, c, rest) =>
-        if ieq(idx, 0) then (he_free(es); rest)
-        else THCons(es, c, th_drop_m(recfuel - 1, rest, isub(idx, 1)))
-  ) else th_drop_exhausted(hl)
+fun th_drop_at{f:nat} .<f>. (fuel: int(f), hl: &TabHistList >> _, idx: int): void =
+  if recursion_fuel_available(fuel) then (case+ hl of
+    | THNil() => ()
+    | @THCons(es, c, rest) =>
+      if ieq(idx, 0) then let val tail = rest val () = he_free(es) val () = free@(hl) in hl := tail end
+      else let val () = th_drop_at(fuel - 1, rest, isub(idx, 1)) prval () = fold@(hl) in () end)
+  else ()
 
-implement tab_hist_drop(hl, idx) = th_drop_m(airlock_nat(MAX_REC_FUEL), hl, idx)
+implement tab_hist_drop(hl, idx) = let var l = hl val () = th_drop_at(airlock_nat(MAX_REC_FUEL), l, idx) in l end
 
-datavtype THPair = THPAIR of (TabHistList, TabHistList)
-
-fun th_detach_exhausted(hl: TabHistList): THPair = let val ()=anth_die_drop(hl) in anth_die_box() end
-fun th_insert_exhausted(hl: TabHistList, one: TabHistList): TabHistList = let val ()=anth_die_drop(hl) val ()=anth_die_drop(one) in anth_die_box() end
-fun th_clone_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
-fun th_sync_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
 fun th_can_back_exhausted(hl: !TabHistList): bool = anth_die_bool()
 fun th_can_fwd_exhausted(hl: !TabHistList): bool = anth_die_bool()
 
-fun th_detach_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hl: TabHistList, i: int): THPair =
-  if recursion_fuel_available(recfuel) then (
-    case+ hl of
-    | ~THNil() => THPAIR(THNil(), THNil())
-    | ~THCons(es, c, rest) =>
-        if ieq(i, 0) then THPAIR(THCons(es, c, THNil()), rest)
-        else let
-          val+ ~THPAIR(one, tail) = th_detach_m(recfuel - 1, rest, isub(i, 1))
-        in
-          THPAIR(one, THCons(es, c, tail))
-        end
-  ) else th_detach_exhausted(hl)
+(* Unlinks cell i (returned as a one-element list); THNil() when i is past the end. *)
+fun th_detach_at{f:nat} .<f>. (fuel: int(f), hl: &TabHistList >> _, i: int): TabHistList =
+  if recursion_fuel_available(fuel) then (case+ hl of
+    | THNil() => THNil()
+    | @THCons(es, c, rest) =>
+      if ieq(i, 0) then let val tail = rest val () = rest := THNil() prval () = fold@(hl)
+        val one = hl val () = hl := tail in one end
+      else let val one = th_detach_at(fuel - 1, rest, isub(i, 1)) prval () = fold@(hl) in one end)
+  else THNil()
 
-fun th_link(one: TabHistList, hl: TabHistList): TabHistList =
-  case+ one of
-  | ~THNil() => hl
-  | ~THCons(es, c, rest) => (tab_hist_free(rest); THCons(es, c, hl))
-
-fun th_insert_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), hl: TabHistList, i: int, one: TabHistList
-): TabHistList =
-  if recursion_fuel_available(recfuel) then (
-    if ieq(i, 0) then th_link(one, hl)
-    else case+ hl of
-      | ~THNil() => one
-      | ~THCons(es, c, rest) => THCons(es, c, th_insert_m(recfuel - 1, rest, isub(i, 1), one))
-  ) else th_insert_exhausted(hl, one)
+(* Links a one-element list in front of position i (at the end when i is past it). *)
+fun th_insert_at{f:nat} .<f>. (fuel: int(f), hl: &TabHistList >> _, i: int, one: TabHistList): void =
+  if not(recursion_fuel_available(fuel)) then tab_hist_free(one)
+  else if ieq(i, 0) then (case+ one of
+    | ~THNil() => ()
+    | @THCons(_, _, rest) => let val () = tab_hist_free(rest) val () = rest := hl prval () = fold@(one) in hl := one end)
+  else (case+ hl of
+    | ~THNil() => hl := one
+    | @THCons(_, _, rest) => let val () = th_insert_at(fuel - 1, rest, isub(i, 1), one) prval () = fold@(hl) in () end)
 
 implement tab_hist_move(hl, from_i, to_i) =
   if ieq(from_i, to_i) then hl
   else let val n = tab_hist_len(hl) in
     if ige(from_i, 0) andalso ilt(from_i, n) andalso ige(to_i, 0) andalso ilt(to_i, n) then let
-      val+ ~THPAIR(one, rest) = th_detach_m(airlock_nat(MAX_REC_FUEL), hl, from_i)
-    in
-      th_insert_m(airlock_nat(MAX_REC_FUEL), rest, to_i, one)
-    end else hl
+      var l = hl
+      val one = th_detach_at(airlock_nat(MAX_REC_FUEL), l, from_i)
+      val () = th_insert_at(airlock_nat(MAX_REC_FUEL), l, to_i, one)
+    in l end else hl
   end
 
-fun th_clone_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), hl: TabHistList, idx: int
-): TabHistList =
-  if recursion_fuel_available(recfuel) then (
-    case+ hl of
-    | ~THNil() => THNil()
-    | ~THCons(es, c, rest) =>
-        if ieq(idx, 0) then let
-          val es2 = he_clone_m(airlock_nat(MAX_REC_FUEL), es)
-          val rest2 = th_append_m(airlock_nat(MAX_REC_FUEL), rest, es2, c)
-        in
-          THCons(es, c, rest2)
-        end else THCons(es, c, th_clone_m(recfuel - 1, rest, isub(idx, 1)))
-  ) else th_clone_exhausted(hl)
+(* A copy of tab idx's history is appended for the cloned tab, which tabs_clone_tab puts last. *)
+fun th_clone_at{f:nat} .<f>. (fuel: int(f), hl: &TabHistList >> _, idx: int): void =
+  if recursion_fuel_available(fuel) then (case+ hl of
+    | THNil() => ()
+    | @THCons(es, c, rest) =>
+      if ieq(idx, 0) then let
+        val () = th_append_at(airlock_nat(MAX_REC_FUEL), rest, he_clone(es), c) prval () = fold@(hl) in () end
+      else let val () = th_clone_at(fuel - 1, rest, isub(idx, 1)) prval () = fold@(hl) in () end)
+  else ()
 
-implement tab_hist_clone(hl, idx) = th_clone_m(airlock_nat(MAX_REC_FUEL), hl, idx)
+implement tab_hist_clone(hl, idx) = let var l = hl val () = th_clone_at(airlock_nat(MAX_REC_FUEL), l, idx) in l end
 
-fun th_sync_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), hl: TabHistList, ts: !Tabs
-): TabHistList =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | TNil() => (tab_hist_free(hl); THNil())
-    | TCons(doc, path, _, sc, trest) => (
-        case+ hl of
-        | ~THNil() => let
-            val es = HECons(th_clone_buf(path), sc, doc_caret(doc), HENil())
-          in
-            THCons(es, 0, th_sync_m(recfuel - 1, THNil(), trest))
-          end
-        | ~THCons(es, c, hrest) =>
-            THCons(es, c, th_sync_m(recfuel - 1, hrest, trest))
-      )
-  ) else th_sync_exhausted(hl)
+(* One history per tab: extra histories are freed, missing ones start at the tab. *)
+fun th_sync_at{f:nat} .<f>. (fuel: int(f), hl: &TabHistList >> _, ts: !Tabs): void =
+  if not(recursion_fuel_available(fuel)) then () else case+ ts of
+  | TNil() => let val () = tab_hist_free(hl) in hl := THNil() end
+  | TCons(doc, path, _, sc, trest) => let
+      val () = case+ hl of
+        | ~THNil() => hl := THCons(HECons(th_clone_buf(path), sc, doc_caret(doc), HENil()), 0, THNil())
+        | THCons(_, _, _) => ()
+    in case+ hl of
+      | THNil() => ()
+      | @THCons(_, _, hrest) => let val () = th_sync_at(fuel - 1, hrest, trest) prval () = fold@(hl) in () end end
 
-implement tab_hist_sync(hl, ts) = th_sync_m(airlock_nat(MAX_REC_FUEL), hl, ts)
+implement tab_hist_sync(hl, ts) = let var l = hl val () = th_sync_at(airlock_nat(MAX_REC_FUEL), l, ts) in l end
 
 fun th_can_back_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hl: !TabHistList, idx: int): bool =
   if recursion_fuel_available(recfuel) then (
@@ -271,70 +242,66 @@ fun he_push_step(
   in
     HECons(th_clone_buf(next_p), next_sc, next_c, HENil())
   end else let
-    val e1 = he_update_at_m(airlock_nat(MAX_REC_FUEL), es, cur, cur_p, cur_sc, cur_c)
-    val e2 = he_trunc_after_m(airlock_nat(MAX_REC_FUEL), e1, cur)
-    val e3 = he_append_m(airlock_nat(MAX_REC_FUEL), e2, th_clone_buf(next_p), next_sc, next_c)
+    var e = es
+    val () = he_update_at(airlock_nat(MAX_REC_FUEL), e, cur, cur_p, cur_sc, cur_c)
+    val () = he_trunc_after_at(airlock_nat(MAX_REC_FUEL), e, cur)
+    val () = he_append_at(airlock_nat(MAX_REC_FUEL), e, th_clone_buf(next_p), next_sc, next_c)
     var nc: int = iadd(cur, 1)
-    val e4 = he_trim_oldest(e3, nc)
+    val e4 = he_trim_oldest(e, nc)
     val () = cur := nc
   in
     e4
   end
 
-fun th_push_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
-fun th_step_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
+fun th_push_at{f:nat} .<f>. (fuel: int(f), hl: &TabHistList >> _, idx: int,
+  cp: !Buf, csc: int, cc: int, np: !Buf, nsc: int, nc: int): void =
+  if recursion_fuel_available(fuel) then (case+ hl of
+    | THNil() => ()
+    | @THCons(es, c, rest) =>
+      if ieq(idx, 0) then let
+        var cur: int = c
+        val () = es := he_push_step(es, cur, cp, csc, cc, np, nsc, nc)
+        val () = c := cur prval () = fold@(hl)
+      in () end
+      else let val () = th_push_at(fuel - 1, rest, isub(idx, 1), cp, csc, cc, np, nsc, nc) prval () = fold@(hl) in () end)
+  else ()
 
-fun th_push_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), hl: TabHistList, idx: int,
-  cp: !Buf, csc: int, cc: int, np: !Buf, nsc: int, nc: int
-): TabHistList =
-  if recursion_fuel_available(recfuel) then (
-    case+ hl of
-    | ~THNil() => THNil()
-    | ~THCons(es, c, rest) =>
-        if ieq(idx, 0) then let
-          var cur: int = c
-          val es2 = he_push_step(es, cur, cp, csc, cc, np, nsc, nc)
-        in
-          THCons(es2, cur, rest)
-        end else THCons(es, c, th_push_m(recfuel - 1, rest, isub(idx, 1), cp, csc, cc, np, nsc, nc))
-  ) else th_push_exhausted(hl)
+implement tab_hist_push(hl, idx, cp, csc, cc, np, nsc, nc) = let
+  var l = hl val () = th_push_at(airlock_nat(MAX_REC_FUEL), l, idx, cp, csc, cc, np, nsc, nc)
+in l end
 
-implement tab_hist_push(hl, idx, cp, csc, cc, np, nsc, nc) =
-  th_push_m(airlock_nat(MAX_REC_FUEL), hl, idx, cp, csc, cc, np, nsc, nc)
-
-fun th_step_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), hl: TabHistList, idx: int, dir: int,
+(* Moves tab idx's cursor by dir when the target exists; ok reports the move. *)
+fun th_step_at{f:nat} .<f>. (fuel: int(f), hl: &TabHistList >> _, idx: int, dir: int,
   cp: !Buf, csc: int, cc: int,
-  out_p: &Buf >> _, out_sc: &int >> _, out_c: &int >> _, ok: &bool >> _
-): TabHistList =
-  if recursion_fuel_available(recfuel) then (
-    case+ hl of
-    | ~THNil() => (ok := false; THNil())
-    | ~THCons(es, c, rest) =>
-        if ieq(idx, 0) then let
-          val target = iadd(c, dir)
-          val total = he_len(es)
-        in
-          if ige(target, 0) andalso ilt(target, total) then let
-            val es2 = he_update_at_m(airlock_nat(MAX_REC_FUEL), es, c, cp, csc, cc)
-            val () = ok := he_get_at_m(airlock_nat(MAX_REC_FUEL), es2, target, out_p, out_sc, out_c)
-          in
-            THCons(es2, target, rest)
-          end else (ok := false; THCons(es, c, rest))
-        end else THCons(es, c, th_step_m(recfuel - 1, rest, isub(idx, 1), dir, cp, csc, cc, out_p, out_sc, out_c, ok))
-  ) else (ok := false; th_step_exhausted(hl))
+  out_p: &Buf >> _, out_sc: &int >> _, out_c: &int >> _, ok: &bool >> _): void =
+  if not(recursion_fuel_available(fuel)) then ok := false else case+ hl of
+  | THNil() => ok := false
+  | @THCons(es, c, rest) =>
+    if ieq(idx, 0) then let
+      val target = iadd(c, dir)
+      val inside = ige(target, 0) andalso ilt(target, he_len(es))
+      val () = if inside then he_update_at(airlock_nat(MAX_REC_FUEL), es, c, cp, csc, cc) else ()
+      val () = ok := (if inside then he_get_at_m(airlock_nat(MAX_REC_FUEL), es, target, out_p, out_sc, out_c) else false)
+      val () = if inside then c := target else ()
+      prval () = fold@(hl)
+    in () end
+    else let val () = th_step_at(fuel - 1, rest, isub(idx, 1), dir, cp, csc, cc, out_p, out_sc, out_c, ok) prval () = fold@(hl) in () end
+
+fun th_step(hl: TabHistList, idx: int, dir: int, cp: !Buf, csc: int, cc: int,
+  out_p: &Buf >> _, out_sc: &int >> _, out_c: &int >> _, ok: &bool >> _): TabHistList = let
+  var l = hl val () = th_step_at(airlock_nat(MAX_REC_FUEL), l, idx, dir, cp, csc, cc, out_p, out_sc, out_c, ok)
+in l end
 
 implement tab_hist_back(hl, idx, cp, csc, cc, out_p, out_sc, out_c) = let
   var ok: bool = false
-  val hl2 = th_step_m(airlock_nat(MAX_REC_FUEL), hl, idx, ~1, cp, csc, cc, out_p, out_sc, out_c, ok)
+  val hl2 = th_step(hl, idx, ~1, cp, csc, cc, out_p, out_sc, out_c, ok)
 in
   @(hl2, ok)
 end
 
 implement tab_hist_forward(hl, idx, cp, csc, cc, out_p, out_sc, out_c) = let
   var ok: bool = false
-  val hl2 = th_step_m(airlock_nat(MAX_REC_FUEL), hl, idx, 1, cp, csc, cc, out_p, out_sc, out_c, ok)
+  val hl2 = th_step(hl, idx, 1, cp, csc, cc, out_p, out_sc, out_c, ok)
 in
   @(hl2, ok)
 end
@@ -369,26 +336,24 @@ fun he_rename_one(p: Buf, old_p: !Buf, new_p: !Buf): Buf =
     np
   end
 
-fun he_rename_exhausted(es: HistEntryList): HistEntryList = let val ()=anth_die_drop(es) in anth_die_box() end
-fun th_rename_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
+fun he_rename_at{f:nat} .<f>. (fuel: int(f), es: &HistEntryList >> _, old_p: !Buf, new_p: !Buf): void =
+  if recursion_fuel_available(fuel) then (case+ es of
+    | HENil() => ()
+    | @HECons(p, _, _, rest) => let
+        val () = p := he_rename_one(p, old_p, new_p)
+        val () = he_rename_at(fuel - 1, rest, old_p, new_p) prval () = fold@(es)
+      in () end)
+  else ()
 
-fun he_rename_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), es: HistEntryList, old_p: !Buf, new_p: !Buf
-): HistEntryList =
-  if recursion_fuel_available(recfuel) then (
-    case+ es of
-    | ~HENil() => HENil()
-    | ~HECons(p, sc, c, rest) => HECons(he_rename_one(p, old_p, new_p), sc, c, he_rename_m(recfuel - 1, rest, old_p, new_p))
-  ) else he_rename_exhausted(es)
+fun th_rename_at{f:nat} .<f>. (fuel: int(f), hl: &TabHistList >> _, old_p: !Buf, new_p: !Buf): void =
+  if recursion_fuel_available(fuel) then (case+ hl of
+    | THNil() => ()
+    | @THCons(es, _, rest) => let
+        val () = he_rename_at(airlock_nat(MAX_REC_FUEL), es, old_p, new_p)
+        val () = th_rename_at(fuel - 1, rest, old_p, new_p) prval () = fold@(hl)
+      in () end)
+  else ()
 
-fun th_rename_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), hl: TabHistList, old_p: !Buf, new_p: !Buf
-): TabHistList =
-  if recursion_fuel_available(recfuel) then (
-    case+ hl of
-    | ~THNil() => THNil()
-    | ~THCons(es, c, rest) => THCons(he_rename_m(airlock_nat(MAX_REC_FUEL), es, old_p, new_p), c, th_rename_m(recfuel - 1, rest, old_p, new_p))
-  ) else th_rename_exhausted(hl)
-
-implement tab_hist_rename_prefix(hl, old_p, new_p) =
-  th_rename_m(airlock_nat(MAX_REC_FUEL), hl, old_p, new_p)
+implement tab_hist_rename_prefix(hl, old_p, new_p) = let
+  var l = hl val () = th_rename_at(airlock_nat(MAX_REC_FUEL), l, old_p, new_p)
+in l end

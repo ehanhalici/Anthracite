@@ -11,8 +11,7 @@ fun find_work_pins{n:nat} .<n>. (fuel: int(n),cache: !Cache): EmbedPins =
   | CView(p,s,state,rest) => find_work_pins(fuel-1,rest)
 implement work_clone_pins(cache) = find_work_pins(airlock_nat(MAX_REC_FUEL),cache)
 fun promote_visible_view(cache: &Cache >> _,path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): void = let
-  val (geometry,rest)=cache_view_take(airlock_nat(MAX_REC_FUEL),cache,path,stamp,key)
-  val ()=cache := rest
+  val geometry=cache_view_take_at(airlock_nat(MAX_REC_FUEL),cache,path,stamp,key)
 in case+ geometry of | ~None_vt() => () | ~Some_vt(snapshot) =>
   cache := CView(view_path_copy(path),stamp,EmbedViewReady(key,snapshot),cache) end
 fun promote_visible_document(cache: &Cache >> _,path: !Buf,stamp: EmbedSourceStamp): void = let

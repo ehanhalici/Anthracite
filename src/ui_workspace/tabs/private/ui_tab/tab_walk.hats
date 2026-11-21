@@ -13,7 +13,7 @@ fun{} tabs_at_walk{n:nat} .<n>. (left: int(n), ts: &Tabs >> _, idx: int): void =
 
 fun{} tabs_at(ts: Tabs, idx: int): Tabs = let
   var cells: Tabs = ts
-  val () = if ige(idx, 0) then tabs_at_walk<>(airlock_nat(iadd(idx, 1)), cells, idx) else ()
+  val () = tabs_at_walk<>(airlock_nat(iadd(imax(0, idx), 1)), cells, idx)
 in cells end
 
 (* Every tab in order, in place (synthetic MAX_REC_FUEL budget: a tab list

@@ -26,14 +26,14 @@ fun closed_count{n:nat} .<n>. (left: int(n), kept: !ClosedDocs, acc: int): int =
 implement closed_docs_count(kept) = closed_count(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, 0)
 
 fun closed_drop_all(kept: ClosedDocs): ClosedDocs = let val () = closed_docs_free(kept) in ClosedNone() end
-(* Keeps the first entries while both limits hold; frees the rest. *)
-fun closed_trim{n:nat} .<n>. (left: int(n), kept: ClosedDocs, count: int, used: int): ClosedDocs =
-  if left = 0 then closed_drop_all(kept) else case+ kept of
-  | ~ClosedNone() => ClosedNone()
-  | ~ClosedKept(path, stamp, bytes, doc, rest) =>
+(* Keeps the first entries while both limits hold; frees the rest (in place). *)
+fun closed_trim_at{n:nat} .<n>. (left: int(n), kept: &ClosedDocs >> _, count: int, used: int): void =
+  if left = 0 then kept := closed_drop_all(kept) else case+ kept of
+  | ClosedNone() => ()
+  | @ClosedKept(path, stamp, bytes, doc, rest) =>
     if ige(count, CLOSED_DOCS_MAX_ENTRIES) orelse igt(iadd(used, bytes), CLOSED_DOCS_BUDGET_BYTES)
-    then let val () = buf_free(path) val () = doc_free(doc) in closed_drop_all(rest) end
-    else ClosedKept(path, stamp, bytes, doc, closed_trim(left - 1, rest, iadd(count, 1), iadd(used, bytes)))
+    then let prval () = fold@(kept) in kept := closed_drop_all(kept) end
+    else let val () = closed_trim_at(left - 1, rest, iadd(count, 1), iadd(used, bytes)) prval () = fold@(kept) in () end
 
 (* Removes the entry for `path`; returns its document when the file is unchanged. *)
 fun closed_take{n:nat} .<n>. (left: int(n), kept: &ClosedDocs >> _, path: !Buf, now: FileStamp): Option_vt(Doc) =
@@ -54,7 +54,7 @@ fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _): void =
       val stale = closed_take(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, path, stamp)
       val () = case+ stale of | ~None_vt() => () | ~Some_vt(old) => doc_free(old)
       val () = kept := ClosedKept(buffer_clone(path), stamp, bytes, doc, kept)
-    in kept := closed_trim(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, 0, 0) end
+    in closed_trim_at(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, 0, 0) end
 
 (* Tab closing as in drop_head: save first; a failed save keeps the tab. *)
 fun drop_head_kept(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs, kept: &ClosedDocs >> _): Tabs =
@@ -64,13 +64,17 @@ fun drop_head_kept(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs, kept: &
   in rest end
   else TCons(doc, path, title, sc, rest)
 
-fun drop_kept{n:nat} .<n>. (left: int(n), ts: Tabs, i: int, kept: &ClosedDocs >> _): Tabs =
-  if left = 0 then ts else case+ ts of
-  | ~TNil() => TNil()
-  | ~TCons(doc, path, title, sc, rest) =>
-    if ieq(i, 0) then drop_head_kept(doc, path, title, sc, rest, kept)
-    else TCons(doc, path, title, sc, drop_kept(left - 1, rest, isub(i, 1), kept))
-implement tabs_drop_kept(ts, i, kept) = drop_kept(airlock_nat(iadd(imax(0, i), 1)), ts, i, kept)
+fun drop_kept_at{n:nat} .<n>. (left: int(n), ts: &Tabs >> _, i: int, kept: &ClosedDocs >> _): void =
+  if left = 0 then () else case+ ts of
+  | TNil() => ()
+  | @TCons(_, _, _, _, rest) =>
+    if ieq(i, 0) then let prval () = fold@(ts) in case+ ts of
+      | ~TCons(doc, path, title, sc, tail) => ts := drop_head_kept(doc, path, title, sc, tail, kept)
+      | ~TNil() => ts := TNil() end
+    else let val () = drop_kept_at(left - 1, rest, isub(i, 1), kept) prval () = fold@(ts) in () end
+implement tabs_drop_kept(ts, i, kept) = let
+  var cells = ts val () = drop_kept_at(airlock_nat(iadd(imax(0, i), 1)), cells, i, kept)
+in cells end
 
 fun kept_document(path: !Buf, kept: &ClosedDocs >> _): Option_vt(Doc) =
   case+ closed_stamp(path) of

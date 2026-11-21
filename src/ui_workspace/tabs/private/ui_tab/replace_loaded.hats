@@ -42,22 +42,17 @@ implement tabs_open_at(ts, idx, path) =
     tabs_open(ts, path)
 
 
-fun tabs_detach_fuel_exhausted(ts: Tabs, i: int): Pair = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun tabs_detach_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, i: int): Pair =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => PAIR(TNil(), TNil())
-    | ~TCons(doc, path, title, sc, rest) =>
-        if ieq(i, 0) then PAIR(TCons(doc, path, title, sc, TNil()), rest)
-        else let
-          val+ ~PAIR(one, tail) = tabs_detach_with_fuel(recfuel - 1, rest, isub(i, 1))
-        in
-          PAIR(one, TCons(doc, path, title, sc, tail))
-        end
-  ) else tabs_detach_fuel_exhausted(ts, i)
-
-implement tabs_detach(ts, i) = tabs_detach_with_fuel(airlock_nat(MAX_REC_FUEL), ts, i)
+(* In place: unlinks cell i and returns it as a one-element list (TNil() past the end). *)
+fun tabs_detach_at{f:nat} .<f>. (fuel: int(f), ts: &Tabs >> _, i: int): Tabs =
+  if not(recursion_fuel_available(fuel)) then TNil() else case+ ts of
+  | TNil() => TNil()
+  | @TCons(_, _, _, _, rest) =>
+    if ieq(i, 0) then let val tail = rest val () = rest := TNil() prval () = fold@(ts)
+      val one = ts val () = ts := tail in one end
+    else let val one = tabs_detach_at(fuel - 1, rest, isub(i, 1)) prval () = fold@(ts) in one end
+implement tabs_detach(ts, i) = let
+  var cells = ts val one = tabs_detach_at(airlock_nat(MAX_REC_FUEL), cells, i)
+in PAIR(one, cells) end
 
 implement tabs_link(one, ts) =
   case+ one of
@@ -68,17 +63,16 @@ implement tabs_link(one, ts) =
       TCons(doc, path, title, sc, ts)
     end
 
-fun tabs_insert_fuel_exhausted(ts: Tabs, i: int, one: Tabs): Tabs = let val ()=anth_die_drop(ts) val ()=anth_die_drop(one) in anth_die_box() end
-
-fun tabs_insert_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, i: int, one: Tabs): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    if ieq(i, 0) then tabs_link(one, ts)
-    else case+ ts of
-      | ~TNil() => one
-      | ~TCons(doc, path, title, sc, rest) => TCons(doc, path, title, sc, tabs_insert_with_fuel(recfuel - 1, rest, isub(i, 1), one))
-  ) else tabs_insert_fuel_exhausted(ts, i, one)
-
-implement tabs_insert(ts, i, one) = tabs_insert_with_fuel(airlock_nat(MAX_REC_FUEL), ts, i, one)
+(* In place: links one in front of position i (at the end past it), as tabs_link. *)
+fun tabs_insert_at{f:nat} .<f>. (fuel: int(f), ts: &Tabs >> _, i: int, one: Tabs): void =
+  if not(recursion_fuel_available(fuel)) then tabs_free(one)
+  else if ieq(i, 0) then let val cells = ts in ts := tabs_link(one, cells) end
+  else case+ ts of
+  | ~TNil() => ts := one
+  | @TCons(_, _, _, _, rest) => let val () = tabs_insert_at(fuel - 1, rest, isub(i, 1), one) prval () = fold@(ts) in () end
+implement tabs_insert(ts, i, one) = let
+  var cells = ts val () = tabs_insert_at(airlock_nat(MAX_REC_FUEL), cells, i, one)
+in cells end
 
 implement tabs_move(ts, from_i, to_i) =
   if ieq(from_i, to_i) then ts
@@ -113,30 +107,19 @@ in
   res
 end
 
-fun tabs_clone_tab_fuel_exhausted(ts: Tabs, idx: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun tabs_clone_tab_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: Tabs, idx: int
-): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) =>
-        if ieq(idx, 0) then let
-          val d2 = clone_doc(doc)
-          val p2 = clone_buf(path)
-          val t2 = clone_buf(title)
-          val rest2 = tabs_append(rest, d2, p2, t2, sc)
-        in
-          TCons(doc, path, title, sc, rest2)
-        end else let
-          val rest2 = tabs_clone_tab_with_fuel(recfuel - 1, rest, isub(idx, 1))
-        in
-          TCons(doc, path, title, sc, rest2)
-        end
-  ) else tabs_clone_tab_fuel_exhausted(ts, idx)
-
-implement tabs_clone_tab(ts, idx) = tabs_clone_tab_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx)
+(* A copy of tab idx is appended after the last tab. *)
+fun tabs_clone_at{f:nat} .<f>. (fuel: int(f), ts: &Tabs >> _, idx: int): void =
+  if not(recursion_fuel_available(fuel)) then () else case+ ts of
+  | TNil() => ()
+  | @TCons(doc, path, title, sc, rest) =>
+    if ieq(idx, 0) then let
+      val () = rest := tabs_append(rest, clone_doc(doc), clone_buf(path), clone_buf(title), sc)
+      prval () = fold@(ts)
+    in () end
+    else let val () = tabs_clone_at(fuel - 1, rest, isub(idx, 1)) prval () = fold@(ts) in () end
+implement tabs_clone_tab(ts, idx) = let
+  var cells = ts val () = tabs_clone_at(airlock_nat(MAX_REC_FUEL), cells, idx)
+in cells end
 
 implement tabs_toggle(ts, idx, ni) = let
   implement tab_at$work<>(doc, path, title, scroll) = if ige(ni, 0) then doc_toggle(doc, ni) else ()
