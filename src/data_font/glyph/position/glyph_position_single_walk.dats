@@ -16,7 +16,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_single_work.sats"
-extern fun single_position_graph_failed(): int = "mac#anth_die_int"
+fun single_position_graph_failed(): int = anth_die_int()
 fun apply{n:nat}(b: !Buf,t: !GposSingle,scale: GlyphScale,cache: !GlyphPositionCache(n),
   node: int,core: GlyphCore,matches: &int >> _): GlyphPositionStatus = let val query=gpos_single_query(b,t,core.glyph)
 in if not(query.matched) then PositionReady() else let

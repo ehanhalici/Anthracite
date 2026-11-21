@@ -11,7 +11,7 @@ staload "os/fs.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
 staload "core_runtime/performance.sats"
-extern fun c_atoi(s: string): int = "mac#atoi"
+staload "support/test_os_airlock.sats"
 macdef DEFAULT_REPEAT = 20
 macdef MAX_REPEAT = 10000
 

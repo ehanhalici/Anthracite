@@ -74,12 +74,13 @@ in
   d
 end
 
+(* Terminates the logical content at buf_len; a full buffer is terminated by
+   its spare byte (BUG-040: this write used to be dropped silently at len =
+   capacity, and the string then ran past the allocation). *)
 implement buffer_c_string(b) = let
   val n = buf_len(b)
-  val () = buf_set(b, n, 0)
-in
-  buf_cstr(b)
-end
+  val () = if ige(n, 0) andalso ilt(n, buf_cap(b)) then buf_set(b, n, 0) else ()
+in buf_cstr(b) end
 
 fun ends_loop {rem:nat} .<rem>. (b: !Buf, s: string, n: int, m: int, rem: int(rem), i: int): bool =
   if rem > 0 then

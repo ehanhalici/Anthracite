@@ -26,7 +26,7 @@ fun fixture(flags: int): Buf = let
   val b=ot_fixture_words("0001 0002 000E 0000 0000 0020 002E 0001 000A 0006 0001 0002 0003 0004 0000 0003 0001 000C 0004 0001 0000 0000 0002 0001 0001 0000 0008 0001 0001 000C 0002 0000 0001 000A 0000 0001 0012 0006 0022 0022 0022 0022 0022 0022 0001 0006 000A 000B 000C 000D 000E 000F 0002 0014 0015")
   val ()=ot_fixture_put16(b,62,flags)
 in b end
-extern fun filter_table_failed(): OtSequenceLookup(2) = "mac#anth_die_box"
+fun filter_table_failed(): OtSequenceLookup(2) = anth_die_box()
 fun table(b: !Buf): OtSequenceLookup(2) = case+ ot_sequence_lookup_parse(b,@{offset=68,length=isub(buf_len(b),68)},128,GsubMultiple()) of
   | ~SequenceLookupRejected(e) => filter_table_failed() | ~SequenceLookupAccepted(t) => t
 fun seed{n:nat} .<n>. (left: int(n),run: GlyphRun(1),i: int,errors: &int >> _): GlyphRun(1) =

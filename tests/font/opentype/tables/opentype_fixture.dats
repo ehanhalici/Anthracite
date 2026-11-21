@@ -13,7 +13,7 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
-extern fun fixture_exhausted(): int = "mac#anth_die_int"
+fun fixture_exhausted(): int = anth_die_int()
 
 fun copy {n:nat} .<n>. (n: int(n),s: string,b: !Buf,i: int): void =
   if n = 0 then () else let val ()=buf_set(b,i,c_str_byte(s,i)) in copy(n-1,s,b,iadd(i,1)) end

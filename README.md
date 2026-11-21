@@ -71,6 +71,15 @@ ctest --test-dir build --output-on-failure -LE graphics
 
 (`graphics` etiketli testler çalışan bir X11/GLX ekranı ister, örn. Xvfb.)
 
+ATS2 saflık kapısı (`$UNSAFE`, aksiyom, jokerli eşleme, metriksiz özyineleme,
+boundary dışı C vb. yasakları; ayrıntı [geliştirme kurallarında](docs/skill.md))
+her commit'te çalışır. Klon başına bir kez etkinleştirin:
+
+```sh
+git config core.hooksPath .githooks
+python3 tools/lint/ats_purity.py --all    # elle tüm ağacı denetler
+```
+
 ## Daha fazlası
 
 [Sistem tanımı](docs/tanim.md) · [Mimari dizini](docs/README.md) ·

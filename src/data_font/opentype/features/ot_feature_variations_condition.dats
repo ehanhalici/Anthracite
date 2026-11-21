@@ -39,7 +39,7 @@ fun all_conditions {n:nat} .<n>. (
   in case+ child.kind of
     | ChildPresent() => if ot_condition_eval(b, child.span, coords, axisCount)
         then all_conditions(n - 1, b, span, coords, axisCount, iadd(i, 1)) else false
-    | _ => false end
+    | ChildMissing() => false | ChildInvalid() => false end
 
 implement ot_condition_set_eval(b, child, coords, axisCount) = case+ child.kind of
   | ChildMissing() => true

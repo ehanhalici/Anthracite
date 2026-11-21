@@ -8,3 +8,4 @@ fonts/*
 __pycache__/
 *.py[cod]
 .cache
+build-dbg/

@@ -11,7 +11,7 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
 staload "data_font/glyph/pass/glyph_pass_work.sats"
-extern fun pass_invariant(): int = "mac#anth_die_int"
+fun pass_invariant(): int = anth_die_int()
 fun replace{n:nat}(b: !Buf,t: !GsubSingle,s: !GlyphStorage(n),node: int,core: GlyphCore): int = let
   val result=gsub_single_query(b,t,core.glyph)
 in if not(result.matched) then 0 else let

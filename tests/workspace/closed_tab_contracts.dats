@@ -16,8 +16,7 @@ staload "data_ast/document/doc.sats"
 staload "core_runtime/performance.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
-extern fun set_env(name: string,value: string,overwrite: int): int = "mac#setenv"
-extern fun pause_microseconds(us: int): int = "mac#usleep"
+staload "support/test_os_airlock.sats"
 (* mtime has one-second resolution in the stamp used by some file systems. *)
 macdef MTIME_STEP_MICROSECONDS = 1100000
 

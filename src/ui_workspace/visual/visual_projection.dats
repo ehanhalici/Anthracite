@@ -113,7 +113,7 @@ fun project{n:nat} .<n>. (left: int(n), d: !Doc, mask: !Buf, text: !Buf, map: !B
       project(left - 1, d, mask, text, map, iadd(i, 1), at)
   end
 
-extern fun capacity(): VisualRows = "mac#anth_die_box"
+fun capacity(): VisualRows = anth_die_box()
 implement visual_projection_make(d, key) =
   if igt(doc_len(d), isub(MAX_REC_FUEL, 2)) then capacity() else let val n = doc_len(d)
     val mask = buf_make(imax(1, n)) val () = buf_zero(mask)

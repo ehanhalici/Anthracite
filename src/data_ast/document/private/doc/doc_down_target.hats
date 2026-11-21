@@ -36,7 +36,7 @@ fun doc_char_class(b: int): CharClass =
   else if (b >= 97 andalso b <= 122) orelse (b >= 65 andalso b <= 90) orelse (b >= 48 andalso b <= 57) orelse (b >= 128) then ClassWord()
   else ClassOther()
 
-extern fun blank_back_fuel_exhausted(d: !Doc, i: int): int = "mac#anth_die_int"
+fun blank_back_fuel_exhausted(d: !Doc, i: int): int = anth_die_int()
 
 fun blank_back_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -45,7 +45,7 @@ fun blank_back_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !D
     else i
   ) else blank_back_fuel_exhausted(d, i)
 
-extern fun class_back_fuel_exhausted(d: !Doc, i: int, cls: CharClass): int = "mac#anth_die_int"
+fun class_back_fuel_exhausted(d: !Doc, i: int, cls: CharClass): int = anth_die_int()
 
 fun class_back_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, cls: CharClass): int =
   if recursion_fuel_available(recfuel) then (
@@ -62,7 +62,7 @@ fun word_left_pos(d: !Doc, cur: int): int =
     if i > 0 then class_back_with_fuel(airlock_nat(MAX_REC_FUEL), d, i, doc_char_class(doc_byte(d, isub(i, 1)))) else i
   end
 
-extern fun skip_class_run_fuel_exhausted(d: !Doc, i: int, len: int, cls: CharClass): int = "mac#anth_die_int"
+fun skip_class_run_fuel_exhausted(d: !Doc, i: int, len: int, cls: CharClass): int = anth_die_int()
 
 fun skip_class_run_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, len: int, cls: CharClass): int =
   if recursion_fuel_available(recfuel) then (
@@ -72,7 +72,7 @@ fun skip_class_run_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d
 
 fun skip_class_run(d: !Doc, i: int, len: int, cls: CharClass): int = skip_class_run_with_fuel(airlock_nat(MAX_REC_FUEL), d, i, len, cls)
 
-extern fun skip_blank_run_fuel_exhausted(d: !Doc, i: int, len: int): int = "mac#anth_die_int"
+fun skip_blank_run_fuel_exhausted(d: !Doc, i: int, len: int): int = anth_die_int()
 
 fun skip_blank_run_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, len: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -209,7 +209,7 @@ implement doc_doc_start_select(d) = doc_set_caret_extend(d, 0)
 implement doc_doc_end_move(d) = doc_set_caret_move(d, d_len(d))
 implement doc_doc_end_select(d) = doc_set_caret_extend(d, d_len(d))
 
-extern fun page_up_move_fuel_exhausted(d: !Doc, k: int, nlines: int): void = "mac#anth_die_void"
+fun page_up_move_fuel_exhausted(d: !Doc, k: int, nlines: int): void = anth_die_void()
 
 fun page_up_move_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, k: int, nlines: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -222,7 +222,7 @@ fun page_up_move_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: 
 
 implement doc_page_up_move(d, nlines) = page_up_move_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nlines)
 
-extern fun page_up_select_fuel_exhausted(d: !Doc, k: int, nlines: int): void = "mac#anth_die_void"
+fun page_up_select_fuel_exhausted(d: !Doc, k: int, nlines: int): void = anth_die_void()
 
 fun page_up_select_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, k: int, nlines: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -235,7 +235,7 @@ fun page_up_select_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d
 
 implement doc_page_up_select(d, nlines) = page_up_select_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nlines)
 
-extern fun page_down_move_fuel_exhausted(d: !Doc, k: int, nlines: int): void = "mac#anth_die_void"
+fun page_down_move_fuel_exhausted(d: !Doc, k: int, nlines: int): void = anth_die_void()
 
 fun page_down_move_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, k: int, nlines: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -248,4 +248,4 @@ fun page_down_move_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d
 
 implement doc_page_down_move(d, nlines) = page_down_move_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nlines)
 
-extern fun page_down_select_fuel_exhausted(d: !Doc, k: int, nlines: int): void = "mac#anth_die_void"
+fun page_down_select_fuel_exhausted(d: !Doc, k: int, nlines: int): void = anth_die_void()

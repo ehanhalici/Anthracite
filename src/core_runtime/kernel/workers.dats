@@ -9,6 +9,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+staload "airlock.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/kernel/thread_stats.sats"
 %{^
@@ -157,8 +158,8 @@ extern fun k_hw_enable(fd: int): void = "mac#anth_k_hw_enable"
 extern fun k_hw_disable(fd: int): void = "mac#anth_k_hw_disable"
 extern fun k_hw_read(fd: int): lint = "mac#anth_k_hw_read"
 extern fun k_die(msg: string): void = "mac#anth_k_die"
-extern fun k_run_wrap(context: ptr, job: ptr): ptr = "mac#anth_k_run_wrap"
-extern fun k_run_search(context: ptr, job: ptr): ptr = "mac#anth_k_run_search"
+(* The box's own WorkerJob(k) tag selects the work (worker_jobs.dats). *)
+extern fun k_run_job(context: ptr, job: ptr): ptr = "mac#anth_k_run_job"
 extern fun k_context_open(): ptr = "mac#anth_k_context_open"
 extern fun k_clock_ns(): lint = "mac#anth_k_clock_ns"
 extern fun k_getenv(name: string): Stropt0 = "mac#getenv"
@@ -171,18 +172,18 @@ fun lint_of(i: int): lint = g0int2int_int_lint(i)
 fun int_of(x: lint): int = g0int2int_lint_int(x)
 fun uint_of(i: int): uint = g0int2uint_int_uint(i)
 fun ring_index(x: uint): natLt(RING_SLOTS) = let
-  val v = g1ofg0(g0uint2int_uint_int(g0uint_land_uint(x, uint_of(RING_SLOTS - 1))))
+  val v = airlock_int(g0uint2int_uint_int(g0uint_land_uint(x, uint_of(RING_SLOTS - 1))))
 in if v >= 0 then (if v < RING_SLOTS then v else 0) else 0 end
 fun ring_room(tail: uint, head: uint): bool = g0uint_sub_uint(tail, head) < uint_of(RING_SLOTS)
-fun clamp_wid(i: int): wid = let val i = g1ofg0(i) in
+fun clamp_wid(i: int): wid = let val i = airlock_int(i) in
   if i >= 0 then (if i < POOL_MAX then i else 0) else 0 end
 fun result_ring(kind: int): rid = if kind = WORKER_JOB_SEARCH then 2 else 1
 fun reg_int{i:nat | i < REGS}(i: int i): int = int_of(k_reg(i))
 fun set_reg_int{i:nat | i < REGS}(i: int i, v: int): void = k_set_reg(i, lint_of(v))
 fun reg_bump{i:nat | i < REGS}(i: int i, d: int): void = k_set_reg(i, k_reg(i) + lint_of(d))
-fun pool_count(): natLte(POOL_MAX) = let val n = g1ofg0(reg_int(REG_COUNT)) in
+fun pool_count(): natLte(POOL_MAX) = let val n = airlock_int(reg_int(REG_COUNT)) in
   if n >= 0 then (if n <= POOL_MAX then n else POOL_MAX) else 0 end
-fun pool_slots(): natLte(POOL_MAX) = let val n = g1ofg0(reg_int(REG_SLOTS)) in
+fun pool_slots(): natLte(POOL_MAX) = let val n = airlock_int(reg_int(REG_SLOTS)) in
   if n >= 0 then (if n <= POOL_MAX then n else POOL_MAX) else 0 end
 (* Unboxed results: ~1 is "none", any other value is in range. *)
 typedef maybe_wid = [i:int | i >= ~1; i < POOL_MAX] int i
@@ -190,7 +191,7 @@ typedef maybe_cpu = [i:int | i >= ~1; i < MAX_CPUS] int i
 typedef maybe_len = [i:int | i >= ~1; i <= TEXT_BYTES] int i
 typedef maybe_chunk = [i:int | i >= ~1; i < SEARCH_CHUNKS] int i
 (* A worker index the main thread may address: below the started count. *)
-fun started_worker(i: int): maybe_wid = let val i = g1ofg0(i) val n = pool_count() in
+fun started_worker(i: int): maybe_wid = let val i = airlock_int(i) val n = pool_count() in
   if i >= 0 then (if i < n then i else ~1) else ~1 end
 fun wstat_add{f:nat | f < WSTATS}(w: wid, f: int f, v: lint): void = k_wstat_store(w, f, k_wstat(w, f) + v)
 fun env_first(name: string): int = let val v = k_getenv(name) in
@@ -213,19 +214,23 @@ in if room then let
 (* Claims the oldest job; owner and thieves race only on `head`. The slot is
    read before the CAS: if the CAS wins, nobody can have overwritten it,
    because the producer never reuses a slot until `head` has passed it. *)
-fun job_claim_at(v: wid, head: uint): @(bool, int, ptr) = let val tail = k_tail_acquire(v, RING_JOBS) in
+(* A failed CAS means another thief took the slot, so every retry follows
+   someone's progress; MAX_REC_FUEL consecutive losses is a broken ring. *)
+fun job_claim_at{f:nat} .<f>. (fuel: int f, v: wid, head: uint): @(bool, int, ptr) =
+  if fuel = 0 then let val () = k_die("job_claim fuel") in @(false, 0, the_null_ptr) end
+  else let val tail = k_tail_acquire(v, RING_JOBS) in
   if head = tail then @(false, 0, the_null_ptr) else let
     val s = ring_index(head)
     val kind = k_slot_kind(v, RING_JOBS, s) val payload = k_slot_payload(v, RING_JOBS, s)
   in if k_head_cas(v, RING_JOBS, head, g0uint_add_uint(head, uint_of(1))) then @(true, kind, payload)
-     else job_claim_at(v, k_head_acquire(v, RING_JOBS)) end end
-fun job_claim(v: wid): @(bool, int, ptr) = job_claim_at(v, k_head_acquire(v, RING_JOBS))
+     else job_claim_at(fuel - 1, v, k_head_acquire(v, RING_JOBS)) end end
+fun job_claim(v: wid): @(bool, int, ptr) = job_claim_at(airlock_nat(MAX_REC_FUEL), v, k_head_acquire(v, RING_JOBS))
 fun job_empty(v: wid): bool = k_head_acquire(v, RING_JOBS) = k_tail_acquire(v, RING_JOBS)
 
 (* ---- worker side ---- *)
 fun steal_from{k,n:nat | k <= n; n <= POOL_MAX} .<n-k>. (w: wid, k: int k, n: int n): @(bool, int, ptr) =
   if k < n then let
-    val v = clamp_wid((g0ofg1(w + k) mod g0ofg1(n)))
+    val v = clamp_wid((airlock_int0(w + k) mod airlock_int0(n)))
   in if job_empty(v) then steal_from(w, k + 1, n) else let val c = job_claim(v) in
        if c.0 then c else steal_from(w, k + 1, n) end end
   else @(false, 0, the_null_ptr)
@@ -237,7 +242,7 @@ fun claim_any(w: wid): @(bool, int, ptr, bool) = let val own = job_claim(w) in
     else @(false, 0, the_null_ptr, false) end end
 
 fun anything_queued_from{k,n:nat | k <= n; n <= POOL_MAX} .<n-k>. (w: wid, k: int k, n: int n): bool =
-  if k < n then (if job_empty(clamp_wid((g0ofg1(w + k) mod g0ofg1(n)))) then anything_queued_from(w, k + 1, n) else true)
+  if k < n then (if job_empty(clamp_wid((airlock_int0(w + k) mod airlock_int0(n)))) then anything_queued_from(w, k + 1, n) else true)
   else false
 
 fun hw_each{i:nat | i <= 3} .<3-i>. (w: wid, i: int i, on: bool): void =
@@ -269,7 +274,7 @@ fun run_one(w: wid, kind: int, payload: ptr, stolen: bool): void = let
   val () = jitter(w)
   val t0 = k_clock_ns()
   val () = hw_each(w, 0, true)
-  val result = if kind = WORKER_JOB_SEARCH then k_run_search(k_context(w), payload) else k_run_wrap(k_context(w), payload)
+  val result = k_run_job(k_context(w), payload)
   val () = hw_each(w, 0, false)
   val () = hw_publish(w, 0)
   val () = push_result(w, result_ring(kind), kind, result)
@@ -307,13 +312,17 @@ in the_null_ptr end
 
 (* ---- paths and reads (main thread, before or outside the workers) ---- *)
 fun path_add{o:nat | o < PATH_BYTES}(off: int o, s: string): natLt(PATH_BYTES) = let
-  val s1 = g1ofg0(s) val n = sz2i(string1_length(s1))
+  val s1 = airlock_string(s) val n = sz2i(string1_length(s1))
 in if off + n < PATH_BYTES then let val () = k_path_put(off, s1) in off + n end else off end
 fun path_digit{o:nat | o < PATH_BYTES}(off: int o, d: int): natLt(PATH_BYTES) =
   if off + 1 < PATH_BYTES then let val () = k_set_path_byte(off, 48 + d) in off + 1 end else off
-fun path_add_int{o:nat | o < PATH_BYTES}(off: int o, n: int): natLt(PATH_BYTES) =
-  if n >= 10 then let val o2 = path_add_int(off, n / 10) in path_digit(o2, n mod 10) end
+(* digits: decimal places still allowed; an int has at most INT_DECIMAL_DIGITS. *)
+#define INT_DECIMAL_DIGITS 10
+fun path_add_digits{o:nat | o < PATH_BYTES}{k:nat} .<k>. (digits: int k, off: int o, n: int): natLt(PATH_BYTES) =
+  if digits <= 1 then path_digit(off, if n >= 0 then n mod 10 else 0)
+  else if n >= 10 then let val o2 = path_add_digits(digits - 1, off, n / 10) in path_digit(o2, n mod 10) end
   else path_digit(off, if n >= 0 then n else 0)
+fun path_add_int{o:nat | o < PATH_BYTES}(off: int o, n: int): natLt(PATH_BYTES) = path_add_digits(INT_DECIMAL_DIGITS, off, n)
 fun path_finish{o:nat | o < PATH_BYTES}(off: int o): void = k_set_path_byte(off, 0)
 fun cpu_path(c: cpu, leaf: string): void = let
   val o = path_add(0, "/sys/devices/system/cpu/cpu")
@@ -322,7 +331,7 @@ fun cpu_path(c: cpu, leaf: string): void = let
 in path_finish(path_add(o, leaf)) end
 
 fun read_loop{n:nat | n <= TEXT_BYTES} .<TEXT_BYTES-n>. (fd: int, n: int n): natLte(TEXT_BYTES) =
-  if n < TEXT_BYTES then let val got = g1ofg0(k_read_text(fd, n, TEXT_BYTES - n)) in
+  if n < TEXT_BYTES then let val got = airlock_int(k_read_text(fd, n, TEXT_BYTES - n)) in
     if got > 0 then (if got <= TEXT_BYTES - n then read_loop(fd, n + got) else n) else n end
   else n
 (* Reads the file named by the path buffer into the text buffer: the byte
@@ -330,7 +339,7 @@ fun read_loop{n:nat | n <= TEXT_BYTES} .<TEXT_BYTES-n>. (fd: int, n: int n): nat
 fun read_path(): maybe_len = let val fd = k_open_path() in
   if fd < 0 then ~1 else let val n = read_loop(fd, 0) val () = k_close(fd) in n end end
 
-fun text_at{n:nat | n <= TEXT_BYTES}(len: int n, i: int): int = let val i = g1ofg0(i) in
+fun text_at{n:nat | n <= TEXT_BYTES}(len: int n, i: int): int = let val i = airlock_int(i) in
   if i >= 0 then (if i < len then k_text(i) else 0) else 0 end
 fun is_digit(c: int): bool = c >= 48 andalso c <= 57
 (* (value, next index): decimal digits from i (none: value 0, next = i). *)
@@ -342,14 +351,14 @@ fun skip_spaces{n:nat | n <= TEXT_BYTES}{k:nat} .<k>. (len: int n, i: int, left:
   if left = 0 then i else if text_at(len, i) = 32 then skip_spaces(len, i + 1, left - 1) else i
 
 (* ---- CPU sets ---- *)
-fun cpu_word(c: cpu): natLt(CPU_WORDS) = let val q = g1ofg0(g0ofg1(c) / 64) in
+fun cpu_word(c: cpu): natLt(CPU_WORDS) = let val q = airlock_int(airlock_int0(c) / 64) in
   if q >= 0 then (if q < CPU_WORDS then q else 0) else 0 end
 fun cpu_bit(c: cpu): ullint = g0uint_lsl_ullint(g0int2uint_int_ullint(1), c - (c / 64) * 64)
 fun set_clear{i:nat | i <= CPU_WORDS} .<CPU_WORDS-i>. (s: setid, i: int i): void =
   if i < CPU_WORDS then let val () = k_set_set_word(s, i, g0int2uint_int_ullint(0)) in set_clear(s, i + 1) end else ()
 fun set_add(s: setid, c: cpu): void = let val i = cpu_word(c) in
   k_set_set_word(s, i, g0uint_lor_ullint(k_set_word(s, i), cpu_bit(c))) end
-fun set_has(s: setid, c: int): bool = let val c = g1ofg0(c) in
+fun set_has(s: setid, c: int): bool = let val c = airlock_int(c) in
   if c >= 0 then (if c < MAX_CPUS then g0uint_land_ullint(k_set_word(s, cpu_word(c)), cpu_bit(c)) <> g0int2uint_int_ullint(0)
     else false) else false end
 fun set_count{c:nat | c <= MAX_CPUS} .<MAX_CPUS-c>. (s: setid, c: int c, acc: int): int =
@@ -374,9 +383,12 @@ fun worker_first_cpu{c:nat | c <= MAX_CPUS} .<MAX_CPUS-c>. (w: wid, c: int c): i
   if c < MAX_CPUS then (if worker_has_cpu(w, c) then c else worker_first_cpu(w, c + 1)) else ~1
 
 fun clamp_cpu(v: lint): maybe_cpu = if v < 0L then ~1 else if v >= lint_of(MAX_CPUS) then ~1 else let
-  val c = g1ofg0(int_of(v)) in if c >= 0 then (if c < MAX_CPUS then c else ~1) else ~1 end
-fun add_range(s: setid, a: lint, b: lint): void = if a > b then () else let val c = clamp_cpu(a) in
-  if c >= 0 then let val () = set_add(s, c) in add_range(s, a + 1L, b) end else () end
+  val c = airlock_int(int_of(v)) in if c >= 0 then (if c < MAX_CPUS then c else ~1) else ~1 end
+(* left: CPUs that can still be added; clamp_cpu stops the walk at MAX_CPUS anyway. *)
+fun add_range_left{k:nat} .<k>. (left: int k, s: setid, a: lint, b: lint): void =
+  if left = 0 then () else if a > b then () else let val c = clamp_cpu(a) in
+  if c >= 0 then let val () = set_add(s, c) in add_range_left(left - 1, s, a + 1L, b) end else () end
+fun add_range(s: setid, a: lint, b: lint): void = add_range_left(MAX_CPUS, s, a, b)
 fun range_end{n:nat | n <= TEXT_BYTES}(len: int n, j: int, a: lint): @(lint, int) =
   if text_at(len, j) = 45 then parse_number(len, j + 1) else @(a, j)
 (* "0-5,12-17\n" into set s; the list is bounded by the text length. *)
@@ -452,14 +464,16 @@ fun list_cores(): natLte(POOL_MAX) = let
 in scan_cores(0, 1, self, n) end
 
 (* atoi: leading decimal integer of the value ("-1" is -1). *)
-fun env_digits{n:nat}(s: string n, i: int, negative: bool, acc: int): int = let val i = g1ofg0(i) in
+(* left: characters not yet read; one per step, so the walk ends at the string end. *)
+fun env_digits{n:nat}{k:nat} .<k>. (s: string n, left: int k, i: int, negative: bool, acc: int): int =
+  if left = 0 then (if negative then ~acc else acc) else let val i = airlock_int(i) in
   if i >= 0 then (if i < sz2i(string1_length(s)) then let val c = char2int0(string_get_at(s, i2sz(i))) in
-      if i = 0 andalso c = 45 then env_digits(s, 1, true, 0)
-      else if is_digit(c) andalso acc < 100000 then env_digits(s, i + 1, negative, acc * 10 + (c - 48))
+      if i = 0 andalso c = 45 then env_digits(s, left - 1, 1, true, 0)
+      else if is_digit(c) andalso acc < 100000 then env_digits(s, left - 1, i + 1, negative, acc * 10 + (c - 48))
       else if negative then ~acc else acc end
     else if negative then ~acc else acc) else acc end
 fun parse_env_int(name: string): int = let val v = k_getenv(name) in
-  if stropt_is_some(v) then let val s = stropt_unsome(v) in env_digits(s, 0, false, 0) end else 0 end
+  if stropt_is_some(v) then let val s = stropt_unsome(v) in env_digits(s, sz2i(string1_length(s)), 0, false, 0) end else 0 end
 fun env_present(name: string): bool = stropt_is_some(k_getenv(name))
 
 fun setup_worker{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (i: int i, wanted: int, cores: int): void =
@@ -651,10 +665,10 @@ implement wrap_enabled() =
    One search runs at a time. Its files are split into chunks (first file of
    each chunk); finished chunk results that arrive ahead of their turn are
    parked until every earlier chunk has been merged. *)
-fun search_chunk_count(): natLte(SEARCH_CHUNKS) = let val n = g1ofg0(reg_int(REG_SEARCH_CHUNKS)) in
+fun search_chunk_count(): natLte(SEARCH_CHUNKS) = let val n = airlock_int(reg_int(REG_SEARCH_CHUNKS)) in
   if n >= 0 then (if n <= SEARCH_CHUNKS then n else SEARCH_CHUNKS) else 0 end
 fun planned_chunk(chunk: int): maybe_chunk = let
-  val c = g1ofg0(chunk) val n = search_chunk_count()
+  val c = airlock_int(chunk) val n = search_chunk_count()
 in if c >= 0 then (if c < n then c else ~1) else ~1 end
 fun clear_parked{i:nat | i <= SEARCH_CHUNKS} .<SEARCH_CHUNKS-i>. (i: int i): void =
   if i < SEARCH_CHUNKS then let val () = k_set_parked(i, the_null_ptr) in clear_parked(i + 1) end else ()
@@ -677,7 +691,7 @@ implement search_generation() = reg_int(REG_SEARCH_GENERATION)
 implement search_active() = reg_int(REG_SEARCH_ACTIVE) <> 0
 implement search_finish() = set_reg_int(REG_SEARCH_ACTIVE, 0)
 implement search_chunks() = search_chunk_count()
-implement search_first(chunk) = let val c = g1ofg0(chunk) val n = search_chunk_count() in
+implement search_first(chunk) = let val c = airlock_int(chunk) val n = search_chunk_count() in
   if c >= 0 then (if c <= n then k_search_first(c) else 0) else 0 end
 implement search_dispatched() = reg_int(REG_SEARCH_DISPATCHED)
 implement search_set_dispatched(n) = set_reg_int(REG_SEARCH_DISPATCHED, n)

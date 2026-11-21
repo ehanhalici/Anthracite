@@ -2,7 +2,7 @@
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
-extern fun native_advance_graph_failed(): void = "mac#anth_die_void"
+fun native_advance_graph_failed(): void = anth_die_void()
 fun mark(kind: GdefGlyphKind): bool = case+ kind of | GlyphMark() => true
   | GlyphBase() => false | GlyphLigature() => false | GlyphComponent() => false | GlyphUnclassified() => false
 fun cleared(m: !GlyphMetadata,core: GlyphCore,p: GlyphPosition): GlyphPosition = let

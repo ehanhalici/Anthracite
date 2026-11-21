@@ -85,15 +85,59 @@ in
   else ()
 end
 
-implement is_sub_none(s) = case+ s of | SubNone() => true | _ => false
+implement sub_menu_code(s) =
+  case+ s of
+  | SubNone() => 0
+  | SubFormat() => 1
+  | SubParagraph() => 2
+  | SubInsert() => 3
 
-implement sub_menu_eq(a, b) =
-  case+ (a, b) of
-  | (SubNone(), SubNone()) => true
-  | (SubFormat(), SubFormat()) => true
-  | (SubParagraph(), SubParagraph()) => true
-  | (SubInsert(), SubInsert()) => true
-  | (_, _) => false
+implement is_sub_none(s) = ieq(sub_menu_code(s), 0)
+
+implement sub_menu_eq(a, b) = ieq(sub_menu_code(a), sub_menu_code(b))
+
+(* Codes: 0 none, 100+ wrap, 200+ prefix, 300+ insert, 400+ clip, 500+ tree. *)
+fun wrap_edit_code(e: WrapEdit): int =
+  case+ e of
+  | WrapWikiLink() => 0 | WrapExtLink() => 1 | WrapBold() => 2 | WrapItalic() => 3 | WrapStrike() => 4
+  | WrapHighlight() => 5 | WrapFootnote() => 6 | WrapCodeBlock() => 7 | WrapMathBlock() => 8
+
+fun prefix_edit_code(e: PrefixEdit): int =
+  case+ e of
+  | PrefixBulletList() => 0 | PrefixNumberList() => 1 | PrefixTaskList() => 2
+  | PrefixHeading1() => 3 | PrefixHeading2() => 4 | PrefixHeading3() => 5
+  | PrefixHeading4() => 6 | PrefixHeading5() => 7 | PrefixHeading6() => 8
+
+fun insert_edit_code(e: InsertEdit): int =
+  case+ e of | InsertTable() => 0 | InsertCallout() => 1 | InsertHr() => 2
+
+fun clip_action_code(c: ClipAction): int =
+  case+ c of
+  | ClipCut() => 0 | ClipCopy() => 1 | ClipPaste() => 2 | ClipPastePlain() => 3
+  | ClipSelectAll() => 4 | ClipImgCopy() => 5 | ClipImgReveal() => 6 | ClipImgRemove() => 7
+
+fun tree_action_code(t: TreeAction): int =
+  case+ t of
+  | TreeActNewNote() => 0 | TreeActNewDir() => 1 | TreeActDuplicate() => 2
+  | TreeActRename() => 3 | TreeActDelete() => 4
+
+implement context_action_code(a) =
+  case+ a of
+  | CtxNone() => 0
+  | CtxWrap(w) => iadd(100, wrap_edit_code(w))
+  | CtxPrefix(p) => iadd(200, prefix_edit_code(p))
+  | CtxInsert(i) => iadd(300, insert_edit_code(i))
+  | CtxClip(c) => iadd(400, clip_action_code(c))
+  | CtxTree(t) => iadd(500, tree_action_code(t))
+
+implement context_action_free(a) =
+  case+ a of
+  | ~CtxNone() => ()
+  | ~CtxWrap(_) => ()
+  | ~CtxPrefix(_) => ()
+  | ~CtxInsert(_) => ()
+  | ~CtxClip(_) => ()
+  | ~CtxTree(_) => ()
 
 implement menu_var_count(mv) =
   case+ mv of
@@ -114,19 +158,31 @@ fun var_sep_before(mv: MenuVariant, i: int): bool =
   case+ mv of
   | MenuVarEditText() => ieq(i, 2) orelse ieq(i, 5)
   | MenuVarTreeItem() => ieq(i, 4)
-  | _ => false
+  | MenuVarImage() => false
+  | MenuVarReadText() => false
+  | MenuVarTreeEmpty() => false
 
 fun sub_sep_before(sub: SubmenuL1, i: int): bool =
-  case+ sub of | SubParagraph() => ieq(i, 3) | _ => false
+  case+ sub of
+  | SubParagraph() => ieq(i, 3)
+  | SubNone() => false
+  | SubFormat() => false
+  | SubInsert() => false
 
 fun var_sep_count_before(mv: MenuVariant, i: int): int =
   case+ mv of
   | MenuVarEditText() => if ige(i, 5) then 2 else if ige(i, 2) then 1 else 0
   | MenuVarTreeItem() => if ige(i, 4) then 1 else 0
-  | _ => 0
+  | MenuVarImage() => 0
+  | MenuVarReadText() => 0
+  | MenuVarTreeEmpty() => 0
 
 fun sub_sep_count_before(sub: SubmenuL1, i: int): int =
-  case+ sub of | SubParagraph() => if ige(i, 3) then 1 else 0 | _ => 0
+  case+ sub of
+  | SubParagraph() => if ige(i, 3) then 1 else 0
+  | SubNone() => 0
+  | SubFormat() => 0
+  | SubInsert() => 0
 
 implement menu_var_row_y(mv, idx) =
   iadd(UI_MENU_PAD_Y, iadd(imul(idx, UI_MENU_ITEM_HEIGHT), imul(var_sep_count_before(mv, idx), UI_MENU_SEP_H)))
@@ -147,61 +203,61 @@ in
 end
 
 fun edit_text_action(i: int): ContextAction =
-  if ieq(i, 0) then CtxWikiLink
-  else if ieq(i, 1) then CtxExtLink
-  else if ieq(i, 5) then CtxCut
-  else if ieq(i, 6) then CtxCopy
-  else if ieq(i, 7) then CtxPaste
-  else if ieq(i, 8) then CtxPastePlain
-  else if ieq(i, 9) then CtxSelectAll
-  else CtxNone
+  if ieq(i, 0) then CtxWrap(WrapWikiLink())
+  else if ieq(i, 1) then CtxWrap(WrapExtLink())
+  else if ieq(i, 5) then CtxClip(ClipCut())
+  else if ieq(i, 6) then CtxClip(ClipCopy())
+  else if ieq(i, 7) then CtxClip(ClipPaste())
+  else if ieq(i, 8) then CtxClip(ClipPastePlain())
+  else if ieq(i, 9) then CtxClip(ClipSelectAll())
+  else CtxNone()
 
 fun tree_item_action(i: int): ContextAction =
-  if ieq(i, 0) then CtxTreeNewNote
-  else if ieq(i, 1) then CtxTreeNewDir
-  else if ieq(i, 2) then CtxTreeDuplicate
-  else if ieq(i, 3) then CtxTreeRename
-  else if ieq(i, 4) then CtxTreeDelete
-  else CtxNone
+  if ieq(i, 0) then CtxTree(TreeActNewNote())
+  else if ieq(i, 1) then CtxTree(TreeActNewDir())
+  else if ieq(i, 2) then CtxTree(TreeActDuplicate())
+  else if ieq(i, 3) then CtxTree(TreeActRename())
+  else if ieq(i, 4) then CtxTree(TreeActDelete())
+  else CtxNone()
 
 implement menu_var_action(mv, idx) =
   case+ mv of
   | MenuVarEditText() => edit_text_action(idx)
   | MenuVarImage() =>
-      if ieq(idx, 0) then CtxImgCopy else if ieq(idx, 1) then CtxImgReveal else if ieq(idx, 2) then CtxImgRemove else CtxNone
+      if ieq(idx, 0) then CtxClip(ClipImgCopy()) else if ieq(idx, 1) then CtxClip(ClipImgReveal()) else if ieq(idx, 2) then CtxClip(ClipImgRemove()) else CtxNone()
   | MenuVarReadText() =>
-      if ieq(idx, 0) then CtxCopy else if ieq(idx, 1) then CtxSelectAll else CtxNone
+      if ieq(idx, 0) then CtxClip(ClipCopy()) else if ieq(idx, 1) then CtxClip(ClipSelectAll()) else CtxNone()
   | MenuVarTreeItem() => tree_item_action(idx)
   | MenuVarTreeEmpty() =>
-      if ieq(idx, 0) then CtxTreeNewNote else if ieq(idx, 1) then CtxTreeNewDir else CtxNone
+      if ieq(idx, 0) then CtxTree(TreeActNewNote()) else if ieq(idx, 1) then CtxTree(TreeActNewDir()) else CtxNone()
 
 fun sub_para_action(i: int): ContextAction =
-  if ieq(i, 0) then CtxBulletList
-  else if ieq(i, 1) then CtxNumberList
-  else if ieq(i, 2) then CtxTaskList
-  else if ieq(i, 3) then CtxHeading1
-  else if ieq(i, 4) then CtxHeading2
-  else if ieq(i, 5) then CtxHeading3
-  else if ieq(i, 6) then CtxHeading4
-  else if ieq(i, 7) then CtxHeading5
-  else if ieq(i, 8) then CtxHeading6
-  else CtxNone
+  if ieq(i, 0) then CtxPrefix(PrefixBulletList())
+  else if ieq(i, 1) then CtxPrefix(PrefixNumberList())
+  else if ieq(i, 2) then CtxPrefix(PrefixTaskList())
+  else if ieq(i, 3) then CtxPrefix(PrefixHeading1())
+  else if ieq(i, 4) then CtxPrefix(PrefixHeading2())
+  else if ieq(i, 5) then CtxPrefix(PrefixHeading3())
+  else if ieq(i, 6) then CtxPrefix(PrefixHeading4())
+  else if ieq(i, 7) then CtxPrefix(PrefixHeading5())
+  else if ieq(i, 8) then CtxPrefix(PrefixHeading6())
+  else CtxNone()
 
 fun sub_insert_action(i: int): ContextAction =
-  if ieq(i, 0) then CtxFootnote
-  else if ieq(i, 1) then CtxTable
-  else if ieq(i, 2) then CtxCallout
-  else if ieq(i, 3) then CtxHr
-  else if ieq(i, 4) then CtxCodeBlock
-  else if ieq(i, 5) then CtxMathBlock
-  else CtxNone
+  if ieq(i, 0) then CtxWrap(WrapFootnote())
+  else if ieq(i, 1) then CtxInsert(InsertTable())
+  else if ieq(i, 2) then CtxInsert(InsertCallout())
+  else if ieq(i, 3) then CtxInsert(InsertHr())
+  else if ieq(i, 4) then CtxWrap(WrapCodeBlock())
+  else if ieq(i, 5) then CtxWrap(WrapMathBlock())
+  else CtxNone()
 
 implement menu_sub_action(sub, idx) =
   case+ sub of
-  | SubNone() => CtxNone
+  | SubNone() => CtxNone()
   | SubFormat() =>
-      if ieq(idx, 0) then CtxBold else if ieq(idx, 1) then CtxItalic
-      else if ieq(idx, 2) then CtxStrike else if ieq(idx, 3) then CtxHighlight else CtxNone
+      if ieq(idx, 0) then CtxWrap(WrapBold()) else if ieq(idx, 1) then CtxWrap(WrapItalic())
+      else if ieq(idx, 2) then CtxWrap(WrapStrike()) else if ieq(idx, 3) then CtxWrap(WrapHighlight()) else CtxNone()
   | SubParagraph() => sub_para_action(idx)
   | SubInsert() => sub_insert_action(idx)
 
@@ -212,7 +268,10 @@ implement menu_var_submenu(mv, idx) =
       else if ieq(idx, 3) then SubParagraph
       else if ieq(idx, 4) then SubInsert
       else SubNone
-  | _ => SubNone
+  | MenuVarImage() => SubNone
+  | MenuVarReadText() => SubNone
+  | MenuVarTreeItem() => SubNone
+  | MenuVarTreeEmpty() => SubNone
 
 fun edit_text_label(i: int): string =
   if ieq(i, 0) then "Bağlantı ekle"
@@ -276,7 +335,10 @@ implement menu_var_row_for_sub(mv, sub) =
   case+ mv of
   | MenuVarEditText() =>
       (case+ sub of | SubFormat() => 2 | SubParagraph() => 3 | SubInsert() => 4 | SubNone() => ~1)
-  | _ => ~1
+  | MenuVarImage() => ~1
+  | MenuVarReadText() => ~1
+  | MenuVarTreeItem() => ~1
+  | MenuVarTreeEmpty() => ~1
 
 fun hit_root_m {rem:nat} .<rem>. (
   rem: int(rem), mv: MenuVariant, my: int, i: int, y: int
@@ -396,7 +458,9 @@ fun var_is_danger(mv: MenuVariant, i: int): bool =
   case+ mv of
   | MenuVarTreeItem() => ieq(i, 4)
   | MenuVarImage() => ieq(i, 2)
-  | _ => false
+  | MenuVarEditText() => false
+  | MenuVarReadText() => false
+  | MenuVarTreeEmpty() => false
 
 fun draw_root_rows_m {n:nat} .<n>. (
   left: int(n), f: !Font, r: !Rend, mv: MenuVariant, sub: SubmenuL1,
@@ -454,7 +518,7 @@ implement draw_prompt(f, r, b, prompt) =
   in
   end else seen_buf(b)
 
-extern fun utf8_menu_back_fuel_exhausted(b: !Buf, n: int, k: int): int = "mac#anth_die_int"
+fun utf8_menu_back_fuel_exhausted(b: !Buf, n: int, k: int): int = anth_die_int()
 
 fun buf_utf8_prev(b: !Buf, n: int): int =
   if n <= 1 then 0
@@ -485,7 +549,7 @@ in
   end else EditChanged
 end
 
-extern fun push_typed_fuel_exhausted(b: &Buf >> Buf, scratch: !Buf, j: int, n: int): void = "mac#anth_die_void"
+fun push_typed_fuel_exhausted(b: &Buf >> Buf, scratch: !Buf, j: int, n: int): void = anth_die_void()
 
 fun push_typed_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: &Buf >> Buf, scratch: !Buf, j: int, n: int): void =
   if recursion_fuel_available(recfuel) then (

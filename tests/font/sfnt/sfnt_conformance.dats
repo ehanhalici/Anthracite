@@ -82,7 +82,9 @@ in result end
 fun missing_source(): int = case+ sfnt_open("") of
   | ~LoadedSfnt(face) => let val ()=sfnt_dispose(face) in 1 end
   | ~RejectedSfnt(error) => (case+ error.kind of
-    | SfntReadError() => if ine(error.code,0) then 0 else 1 | _ => 1)
+    | SfntReadError() => if ine(error.code,0) then 0 else 1 | SfntDirectoryError() => 1 | SfntContainerError() => 1
+    | SfntOutlineError() => 1 | SfntVariableError() => 1 | SfntMetricsError() => 1
+    | SfntCharacterMapError() => 1 | SfntLocationsError() => 1)
 
 fun shift_ttc_tables {n:nat} .<n>. (
   rem: int(n), b: !Buf, rec_off: int, delta: int

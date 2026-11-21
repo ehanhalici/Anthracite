@@ -87,7 +87,7 @@ fun lor_int(a: int, b: int): int =
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
-extern fun ast_style_fuel_exhausted(d: !Doc, cur: int, acc: int): int = "mac#anth_die_int"
+fun ast_style_fuel_exhausted(d: !Doc, cur: int, acc: int): int = anth_die_int()
 
 fun ast_style_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, cur: int, acc: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -275,7 +275,7 @@ fun node_room(d: !Doc): void =
       fold@(d)
     end
 
-extern fun zero_node_fuel_exhausted(d: !Doc, i: int, f: int): void = "mac#anth_die_void"
+fun zero_node_fuel_exhausted(d: !Doc, i: int, f: int): void = anth_die_void()
 
 fun zero_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, f: int): void =
   if recursion_fuel_available(recfuel) then (

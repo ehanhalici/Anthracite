@@ -38,10 +38,10 @@ fun expect_reject(r: OtFeatureParamsRead, reason: OtErrorReason): int = case+ r 
   | ~FeatureParamsRejected(e) => if reason_is(e.reason,reason) then 0 else 1
 fun expect_opaque(r: OtFeatureParamsRead): int = case+ r of
   | ~FeatureParamsRejected(_) => 1
-  | ~FeatureParamsAccepted(p) => case+ p of | ~ParamsOpaque() => 0 | rest => let val ()=ot_feature_params_dispose(rest) in 1 end
+  | ~FeatureParamsAccepted(p) => case+ p of | ~ParamsOpaque() => 0 | ~ParamsSize(_) => 1 | ~ParamsStylistic(_) => 1 | ~ParamsVariant(_) => 1 | ~ParamsAbsent() => 1
 fun expect_absent(r: OtFeatureParamsRead): int = case+ r of
   | ~FeatureParamsRejected(_) => 1
-  | ~FeatureParamsAccepted(p) => case+ p of | ~ParamsAbsent() => 0 | rest => let val ()=ot_feature_params_dispose(rest) in 1 end
+  | ~FeatureParamsAccepted(p) => case+ p of | ~ParamsAbsent() => 0 | ~ParamsSize(_) => 1 | ~ParamsStylistic(_) => 1 | ~ParamsVariant(_) => 1 | ~ParamsOpaque() => 1
 
 fun size_valid(): int = let
   val b=ot_fixture_words("0258 0003 07D0 0005 0028")
@@ -50,7 +50,7 @@ fun size_valid(): int = let
     | ~FeatureParamsAccepted(p) => case+ p of
       | ~ParamsSize(v) => if ieq(v.design,600) andalso ieq(v.subfamily,3)
         andalso ieq(v.name,2000) andalso ieq(v.rangeStart,5) andalso ieq(v.rangeEnd,40) then 0 else 1
-      | rest => let val ()=ot_feature_params_dispose(rest) in 1 end
+      | ~ParamsStylistic(_) => 1 | ~ParamsVariant(_) => 1 | ~ParamsOpaque() => 1 | ~ParamsAbsent() => 1
   val ()=buf_free(b)
 in e end
 
@@ -60,7 +60,7 @@ fun size_no_subfamily(): int = let
     | ~FeatureParamsRejected(_) => 1
     | ~FeatureParamsAccepted(p) => case+ p of
       | ~ParamsSize(v) => if ieq(v.design,600) andalso ieq(v.subfamily,0) then 0 else 1
-      | rest => let val ()=ot_feature_params_dispose(rest) in 1 end
+      | ~ParamsStylistic(_) => 1 | ~ParamsVariant(_) => 1 | ~ParamsOpaque() => 1 | ~ParamsAbsent() => 1
   val ()=buf_free(b)
 in e end
 
@@ -85,7 +85,7 @@ fun stylistic_valid(): int = let
     | ~FeatureParamsRejected(_) => 1
     | ~FeatureParamsAccepted(p) => case+ p of
       | ~ParamsStylistic(v) => if ieq(v.version,0) andalso ieq(v.name,1249) then 0 else 1
-      | rest => let val ()=ot_feature_params_dispose(rest) in 1 end
+      | ~ParamsSize(_) => 1 | ~ParamsVariant(_) => 1 | ~ParamsOpaque() => 1 | ~ParamsAbsent() => 1
   val ()=buf_free(b)
 in e end
 
@@ -95,7 +95,7 @@ fun stylistic_minor(): int = let
     | ~FeatureParamsRejected(_) => 1
     | ~FeatureParamsAccepted(p) => case+ p of
       | ~ParamsStylistic(v) => if ieq(v.version,2) andalso ieq(v.name,1249) then 0 else 1
-      | rest => let val ()=ot_feature_params_dispose(rest) in 1 end
+      | ~ParamsSize(_) => 1 | ~ParamsVariant(_) => 1 | ~ParamsOpaque() => 1 | ~ParamsAbsent() => 1
   val ()=buf_free(b)
 in e end
 
@@ -115,7 +115,7 @@ fun variant_valid(): int = let
       | ~ParamsVariant(v) => if ieq(v.label,1249) andalso ieq(v.tooltip,1250)
         andalso ieq(v.sample,1251) andalso ieq(v.named,2) andalso ieq(v.first,1252)
         andalso ieq(v.charCount,2) then 0 else 1
-      | rest => let val ()=ot_feature_params_dispose(rest) in 1 end
+      | ~ParamsSize(_) => 1 | ~ParamsStylistic(_) => 1 | ~ParamsOpaque() => 1 | ~ParamsAbsent() => 1
   val ()=buf_free(b)
 in e end
 
@@ -212,9 +212,9 @@ fun fvar_test_eval(b: !Buf, vinfo: OtFeatureVariationsInfo): int = let
         val alt = ot_feature_table_subst_find(b, act_in.span, 0)
       in case+ alt.kind of
         | ChildPresent() => if ieq(ot_u16(b, alt.span, 2), 1) andalso ieq(ot_u16(b, alt.span, 4), 5) then 0 else 1
-        | _ => 1 end
-    | _ => 1
-  val e2 = case+ act_out.kind of | ChildMissing() => 0 | _ => 1
+        | ChildMissing() => 1 | ChildInvalid() => 1 end
+    | ChildMissing() => 1 | ChildInvalid() => 1
+  val e2 = case+ act_out.kind of | ChildMissing() => 0 | ChildPresent() => 1 | ChildInvalid() => 1
   val () = buf_free(c_in) and () = buf_free(c_out)
 in iadd(e1, e2) end
 

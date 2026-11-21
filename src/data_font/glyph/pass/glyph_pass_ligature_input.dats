@@ -16,7 +16,7 @@ staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 fun eligible{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,f: OtLookupFlags,set: int,
   selection: GlyphSelection,first: int,node: int,remaining: &int >> _): GlyphLigatureAffinity = let val core=glyph_storage_core(s,node)
 in if glyph_pass_selected(selection,core.mask) then glyph_ligature_affinity(b,m,s,meta,f,set,first,node,remaining) else LigatureIncompatible() end
-extern fun input_invariant(): int = "mac#anth_die_int"
+fun input_invariant(): int = anth_die_int()
 fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,f: OtLookupFlags,set: int,
   selection: GlyphSelection,first: int,node: int,maximum: int,glyphs: !Buf,nodes: !Buf,count: int,remaining: &int >> _): GlyphLigatureInput =
   if ieq(node,~1) orelse ige(count,maximum) then @{count=count,status=GlyphPassApplied()}

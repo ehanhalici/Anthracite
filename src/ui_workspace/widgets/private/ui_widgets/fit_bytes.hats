@@ -1,4 +1,4 @@
-extern fun fit_bytes_fuel_exhausted(f: !Font, r: !Rend, p: ptr, n: int, max_w: int, i: int, last_fit: int): int = "mac#anth_die_int"
+fun fit_bytes_fuel_exhausted(f: !Font, r: !Rend, p: ptr, n: int, max_w: int, i: int, last_fit: int): int = anth_die_int()
 
 fun fit_bytes_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, p: ptr, n: int, max_w: int, i: int, last_fit: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -28,7 +28,7 @@ implement ui_align_in_span(cw, tw, centered) =
   if not(centered) then 0
   else let
     val rem = cw - tw
-    val d0 = airlock_nat(idiv(g0ofg1(rem), 2))
+    val d0 = airlock_nat(idiv(airlock_int0(rem), 2))
   in
     if d0 <= rem then d0 else 0
   end
@@ -39,8 +39,8 @@ fun ui_draw_fitted_raw(
 ): void = let
   val (pf_span | off, cw) = ui_inner_span(airlock_nat(imax(0, bw)), airlock_nat(imax(0, pad_l)), airlock_nat(imax(0, pad_r)))
   prval SpanFits() = pf_span
-  val off_g = g0ofg1(off)
-  val cw_g = g0ofg1(cw)
+  val off_g = airlock_int0(off)
+  val cw_g = airlock_int0(cw)
 in
   if ile(cw_g, 0) orelse ile(n, 0) orelse ile(bh, 0) then ()
   else let
@@ -52,7 +52,7 @@ in
     val () =
       if tw_n <= cw then let
         val dx = ui_align_in_span(cw, tw_n, is_on(centered))
-        val dx_g = g0ofg1(dx)
+        val dx_g = airlock_int0(dx)
       in
         seen_int(font_draw(f, r, iadd(cx, dx_g), ty, p, n, col))
       end else let
@@ -124,7 +124,7 @@ fun ui_cell_value(f: !Font, r: !Rend, x: int, w: int, y: int, h: int, x_cur: int
     ui_draw_fitted_text(f, r, vx, y, bw, h, 2, 10, Off, value_text, col_muted())
   end else ()
 
-extern fun draw_cell_guides_fuel_exhausted(r: !Rend, x: int, y: int, h: int, d: int, depth: int): void = "mac#anth_die_void"
+fun draw_cell_guides_fuel_exhausted(r: !Rend, x: int, y: int, h: int, d: int, depth: int): void = anth_die_void()
 
 fun draw_cell_guides_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), r: !Rend, x: int, y: int, h: int, d: int, depth: int

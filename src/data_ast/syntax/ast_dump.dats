@@ -96,8 +96,8 @@ fun dump_int(dst: &Buf >> _, v: int): void =
   end else if v = 0 then dump_char(dst, 48)
   else dump_digits(dst, airlock_nat(v))
 
-extern fun dump_children_fuel_exhausted(d: !Doc, c: int, dst: &Buf >> _): void = "mac#anth_die_void"
-extern fun dump_node_fuel_exhausted(d: !Doc, i: int, dst: &Buf >> _): void = "mac#anth_die_void"
+fun dump_children_fuel_exhausted(d: !Doc, c: int, dst: &Buf >> _): void = anth_die_void()
+fun dump_node_fuel_exhausted(d: !Doc, i: int, dst: &Buf >> _): void = anth_die_void()
 
 fun dump_children_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, c: int, dst: &Buf >> _, is_first: bool
@@ -134,7 +134,7 @@ and dump_node_with_fuel {recfuel:nat} .<recfuel>. (
     end else ()
   end else dump_node_fuel_exhausted(d, i, dst)
 
-extern fun dump_roots_fuel_exhausted(d: !Doc, i: int, n: int, dst: &Buf >> _, is_first: bool): void = "mac#anth_die_void"
+fun dump_roots_fuel_exhausted(d: !Doc, i: int, n: int, dst: &Buf >> _, is_first: bool): void = anth_die_void()
 
 fun dump_roots_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, i: int, n: int, dst: &Buf >> _, is_first: bool

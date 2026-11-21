@@ -1,4 +1,4 @@
-extern fun hist_free_fuel_exhausted(h: Hist): void = "mac#anth_die_void"
+fun hist_free_fuel_exhausted(h: Hist): void = let val ()=anth_die_drop(h) in anth_die_void() end
 
 fun hist_free_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: Hist): void =
   if recursion_fuel_available(recfuel) then (
@@ -13,7 +13,7 @@ fun hist_free_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: His
 
 fun hist_free(h: Hist): void = hist_free_with_fuel(airlock_nat(MAX_REC_FUEL), h)
 
-extern fun hist_drop_oldest_fuel_exhausted(h: Hist): Hist = "mac#anth_die_box"
+fun hist_drop_oldest_fuel_exhausted(h: Hist): Hist = let val ()=anth_die_drop(h) in anth_die_box() end
 
 fun hist_drop_oldest_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: Hist): Hist =
   if recursion_fuel_available(recfuel) then (
@@ -31,7 +31,7 @@ fun hist_drop_oldest_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel),
 
 fun hist_drop_oldest(h: Hist): Hist = hist_drop_oldest_with_fuel(airlock_nat(MAX_REC_FUEL), h)
 
-extern fun hist_len_fuel_exhausted(h: !Hist): int = "mac#anth_die_int"
+fun hist_len_fuel_exhausted(h: !Hist): int = anth_die_int()
 
 fun hist_len_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: !Hist): int =
   if recursion_fuel_available(recfuel) then (
@@ -227,7 +227,7 @@ fun fold_set(d: !Doc, idx: int, v: int): void =
       fold@(d)
     end
 
-extern fun fold_has_fuel_exhausted(d: !Doc, off: int, i: int, n: int): bool = "mac#anth_die_int"
+fun fold_has_fuel_exhausted(d: !Doc, off: int, i: int, n: int): bool = anth_die_bool()
 
 fun fold_has_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, off: int, i: int, n: int

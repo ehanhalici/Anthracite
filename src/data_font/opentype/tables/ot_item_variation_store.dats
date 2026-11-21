@@ -20,7 +20,7 @@ fun validate_subtables {n:nat} .<n>. (
   in case+ child.kind of
     | ChildPresent() => if ige(child.span.length, 6)
         then validate_subtables(n - 1, b, span, floor, iadd(i, 1)) else false
-    | _ => false end
+    | ChildMissing() => false | ChildInvalid() => false end
 
 fun check_region_bounds(
   span: OtSpan, rspan: OtSpan, axisCount: int, regionCount: int, count: int, floor: int, b: !Buf
@@ -42,7 +42,7 @@ fun parse_store_regions(b: !Buf, span: OtSpan, rlistChild: OtChild, count: int, 
       val axisCount = ot_u16(b, rspan, 0)
       val regionCount = ot_u16(b, rspan, 2)
     in check_region_bounds(span, rspan, axisCount, regionCount, count, floor, b) end end
-  | _ => ItemVarStoreRejected(ot_error(OtBounds(), span))
+  | ChildMissing() => ItemVarStoreRejected(ot_error(OtBounds(), span)) | ChildInvalid() => ItemVarStoreRejected(ot_error(OtBounds(), span))
 
 implement ot_item_var_store_parse(b, span) =
   if not(ot_span_valid(b, span)) orelse ilt(span.length, 8)
@@ -63,11 +63,11 @@ implement ot_item_var_store_delta(b, store, outerIndex, innerIndex, coords, axis
     val child = ot_optional_child(store.span, off, floor)
   in case+ child.kind of
     | ChildPresent() => ot_item_var_data_delta(b, child.span, store.regions, innerIndex, coords, axisCount)
-    | _ => 0 end
+    | ChildMissing() => 0 | ChildInvalid() => 0 end
 
 implement gdef_var_store_parse(b, h) = case+ h.variations.kind of
   | ChildPresent() => ot_item_var_store_parse(b, h.variations.span)
-  | _ => ItemVarStoreRejected(ot_error(OtBounds(), h.span))
+  | ChildMissing() => ItemVarStoreRejected(ot_error(OtBounds(), h.span)) | ChildInvalid() => ItemVarStoreRejected(ot_error(OtBounds(), h.span))
 
 implement gdef_var_store_delta(b, h, outerIndex, innerIndex, coords, axisCount) =
   case+ gdef_var_store_parse(b, h) of

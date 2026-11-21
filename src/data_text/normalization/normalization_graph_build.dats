@@ -46,7 +46,7 @@ fun propagate_edge(draft: !NormalizationDraft, graph: !NormalizationGraph, edge:
   val () = normalization_draft_update(draft,parent,stored)
 in if ready then norm_graph_push(graph,parent) else () end
 
-extern fun graph_exhausted(): void = "mac#anth_die_void"
+fun graph_exhausted(): void = anth_die_void()
 
 fun propagate {n:nat} .<n>. (
   n: int(n), draft: !NormalizationDraft, graph: !NormalizationGraph, edge: int, value: NormalizationRow

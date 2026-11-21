@@ -87,7 +87,7 @@ implement doc_toggle_deep(d, i0) =
   if i0 < 0 orelse i0 >= d_nnodes(d) then ()
   else toggle_region_subtree(d, doc_line_region(d, doc_line_of(d, doc_node_start(d, i0))))
 
-extern fun task_box_find_fuel_exhausted(d: !Doc, st: int, en: int, p: int): int = "mac#anth_die_int"
+fun task_box_find_fuel_exhausted(d: !Doc, st: int, en: int, p: int): int = anth_die_int()
 
 fun task_box_find_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, st: int, en: int, p: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -146,7 +146,7 @@ implement readable_col_w(avail, lh) =
 implement readable_col_x(pane, avail, lh) =
   iadd(pane, idiv(isub(avail, readable_col_w(avail, lh)), 2))
 
-extern fun has_kind_fuel_exhausted(d: !Doc, k: NodeKind, i: int): int = "mac#anth_die_int"
+fun has_kind_fuel_exhausted(d: !Doc, k: NodeKind, i: int): int = anth_die_int()
 
 fun has_kind_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, k: NodeKind, i: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -169,7 +169,7 @@ fun has_kind(d: !Doc, k: NodeKind, i: int): int = has_kind_with_fuel(airlock_nat
 fun put_str(d: !Doc, s: string): void =
   doc_insert(d, c_str_ptr(s), c_strlen(s))
 
-extern fun fill_paras_fuel_exhausted(d: !Doc, i: int): void = "mac#anth_die_void"
+fun fill_paras_fuel_exhausted(d: !Doc, i: int): void = anth_die_void()
 
 fun fill_paras_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -183,7 +183,7 @@ fun fill_paras_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !D
 
 fun fill_paras(d: !Doc, i: int): void = fill_paras_with_fuel(airlock_nat(MAX_REC_FUEL), d, i)
 
-extern fun first_heading_fuel_exhausted(d: !Doc, i: int): int = "mac#anth_die_int"
+fun first_heading_fuel_exhausted(d: !Doc, i: int): int = anth_die_int()
 
 fun first_heading_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int): int =
   if recursion_fuel_available(recfuel) then (

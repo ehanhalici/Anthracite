@@ -5,6 +5,7 @@
 
 staload "mem.sats"
 staload "airlock.sats"
+staload "core_runtime/text_engine_startup.sats"
 staload "os/fs.sats"
 staload "os/selftest_fixture.sats"
 staload "core_platform/platform.sats"
@@ -155,6 +156,7 @@ end
 
 implement runtime_selftest(p, r, started_at) = let
   val f = font_open()
+  val _ = workspace_font_start(f)
   val () = draw_self_frame(p, r, f)
   val elapsed = anth_ms(started_at, mono_ns())
   val core_ok = run_core_selftests(r)

@@ -22,7 +22,7 @@ staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
-extern fun ligation_font_run_failed(): GlyphRun(1) = "mac#anth_die_box"
+fun ligation_font_run_failed(): GlyphRun(1) = anth_die_box()
 fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),o: !Buf,at: int,i: int,errors: &int >> _): GlyphRun(0) =
   if left = 0 then run else let
     val seed: GlyphSeed= @{glyph=ot_fixture_read16(o,iadd(at,imul(i,2))),scalar=1576,sourceStart=imul(i,2),

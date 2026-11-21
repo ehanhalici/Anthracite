@@ -10,7 +10,7 @@ staload "data_text/normalization/normalization_engine.sats"
 staload "data_text/normalization/normalization_expand.sats"
 staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/normalization/normalization_data.sats"
-extern fun decompose_mismatch(): int = "mac#anth_die_int"
+fun decompose_mismatch(): int = anth_die_int()
 
 fun decompose {n:nat} .<n>. (
   n: int(n), data: !NormalizationData, text: !ScalarText, scope: DecompositionScope,

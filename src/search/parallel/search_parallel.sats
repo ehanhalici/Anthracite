@@ -25,10 +25,9 @@ datavtype SearchJob = SearchJob of (SearchStamp,Buf,Buf,Buf,Buf,int)
 (* Text, metadata and jumps of all rows (row indices and text offsets relative
    to this result), file records (SEARCH_DONE_WORDS each), count. *)
 datavtype SearchResult = SearchResult of (SearchStamp,Buf,Buf,Buf,Buf,int)
-(* Typed transfer through the pool (kernel.cats box macros: an ATS box is a
-   pointer; ownership moves with it, each slot is filled and emptied once). *)
-fun search_job_submit(worker: int,job: SearchJob): void = "mac#anth_k_submit_search"
-fun search_result_take(worker: int): SearchResult = "mac#anth_k_take_search"
+(* Typed transfer through the pool (ui_workspace/workers/worker_jobs.dats). *)
+fun search_job_submit(worker: int,job: SearchJob): void
+fun search_result_take(worker: int): SearchResult
 fun search_result_park(chunk: int,result: SearchResult): void = "mac#anth_k_park_box"
 fun search_result_unpark(chunk: int): SearchResult = "mac#anth_k_unpark_box"
 

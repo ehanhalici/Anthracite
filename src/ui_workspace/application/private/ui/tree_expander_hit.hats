@@ -368,7 +368,7 @@ in
   end
 end
 
-extern fun file_rows_fuel_exhausted(f: !Font, r: !Rend, s: &App_record, viewrow: int, limit: int, sidew: int): void = "mac#anth_die_void"
+fun file_rows_fuel_exhausted(f: !Font, r: !Rend, s: &App_record, viewrow: int, limit: int, sidew: int): void = anth_die_void()
 
 fun file_rows_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), f: !Font, r: !Rend, s: &App_record, viewrow: int, limit: int, sidew: int
@@ -498,7 +498,7 @@ in
   end
 end
 
-extern fun font_rows_fuel_exhausted(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout, fi: int, fcnt: int, body_y: int, h: int): void = "mac#anth_die_void"
+fun font_rows_fuel_exhausted(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout, fi: int, fcnt: int, body_y: int, h: int): void = anth_die_void()
 
 fun font_rows_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, s: &App_record, lay: CfgLayout, fi: int, fcnt: int, body_y: int, h: int): void =
   if recursion_fuel_available(recfuel) then (

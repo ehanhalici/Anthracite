@@ -1,6 +1,6 @@
 #include "data_font/text/font_text_internal.hats"
-extern fun release_exhausted(slot: Option_vt(FontTextCache)): void = "mac#anth_die_void"
-extern fun retain_exhausted(slot: Option_vt(FontTextCache)): Option_vt(FontTextCache) = "mac#anth_die_box"
+fun release_exhausted(slot: Option_vt(FontTextCache)): void = let val ()=anth_die_drop(slot) in anth_die_void() end
+fun retain_exhausted(slot: Option_vt(FontTextCache)): Option_vt(FontTextCache) = let val ()=anth_die_drop(slot) in anth_die_box() end
 fun release{n:nat} .<n>. (fuel: int(n),slot: Option_vt(FontTextCache)): void =
   if fuel > 0 then case+ slot of
     | ~None_vt() => ()

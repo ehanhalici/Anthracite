@@ -17,7 +17,6 @@ staload "data_ast/document/doc.sats"
 staload "data_ast/layout/layout_internal.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/render/ui_render.sats"
-extern fun finish_gpu(): void = "mac#glFinish"
 macdef VIEW_WIDTH_PIXELS = 1280
 macdef VIEW_HEIGHT_PIXELS = 800
 macdef FONT_SIZE_PIXELS = 18
@@ -111,7 +110,7 @@ fun paint(f: !Font,r: !Rend,p: !Plat,d: !Doc,vault: !Buf,cache: &Cache >> _,scra
   (* Untag driver waits: NVIDIA spins in glFinish, which would otherwise swamp
      the profile of the tagged phase with [vdso]/libnvidia samples. *)
   val ()=performance_set_sample_tag(0)
-  val ()=finish_gpu()
+  val ()=glFinish()
   val t2=mono_ns()
   val ()=plat_swap(p)
   val t3=mono_ns()

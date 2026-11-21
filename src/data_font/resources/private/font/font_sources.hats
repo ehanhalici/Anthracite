@@ -1,6 +1,5 @@
 (* Face source bookkeeping: every successful primary/fallback load records its
    path and takes a new process-wide source id (worker fonts reload on change). *)
-extern fun font_source_next(): int = "mac#anth_font_source_next"
 fun append_text{n:nat} .<n>. (left: int(n),b: &Buf >> _,text: string,i: int): void =
   if left = 0 then () else let val () = buf_push(b,c_str_byte(text,i)) in append_text(left-1,b,text,iadd(i,1)) end
 fun replace_text(b: &Buf >> _,text: string): void = let

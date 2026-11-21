@@ -221,7 +221,7 @@ fun walk_file_entry(ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _, path: !Buf
   in
   end else ()
 
-extern fun walk_dir_fuel_exhausted(dp: ptr, parent: !Buf, ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _, d: int, trunc: &int >> _): void = "mac#anth_die_void"
+fun walk_dir_fuel_exhausted(dp: ptr, parent: !Buf, ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _, d: int, trunc: &int >> _): void = anth_die_void()
 
 fun is_dot_or_empty(name: !Buf): bool = let
   val n = buf_len(name)

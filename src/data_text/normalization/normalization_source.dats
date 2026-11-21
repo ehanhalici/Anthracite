@@ -9,7 +9,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_source.sats"
 staload "data_text/normalization/normalization_errors.sats"
-extern fun norm_lines_exhausted(): int = "mac#anth_die_int"
+fun norm_lines_exhausted(): int = anth_die_int()
 
 fun source_line(source: !Buf, rows: &Buf >> _, maps: &Buf >> _, p: int, finish: int, counts: DraftCounts): DraftCounts = let
   val start = text_skip_space(source,p,finish)

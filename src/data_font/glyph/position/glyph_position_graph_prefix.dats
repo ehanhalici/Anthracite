@@ -11,7 +11,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_graph_types.sats"
 staload "data_font/glyph/position/glyph_position_graph.sats"
-extern fun prefix_graph_failed(): int = "mac#anth_die_int"
+fun prefix_graph_failed(): int = anth_die_int()
 fun walk{n,m,k,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
   cache: !GlyphPositionCache(m),g: !GlyphPositionGraph(k),d: GlyphPositionDirection,node: int,
   pen: GlyphPositionOrigin): GlyphPositionStatus =

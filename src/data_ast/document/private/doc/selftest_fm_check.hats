@@ -206,7 +206,7 @@ end
 fun eqb(d: !Doc, i: int, b: int): int =
   (if ieq(doc_byte(d, i), b) then 1 else 0)
 
-extern fun text_covers_fuel_exhausted(d: !Doc, i: int, n: int, p: int): int = "mac#anth_die_int"
+fun text_covers_fuel_exhausted(d: !Doc, i: int, n: int, p: int): int = anth_die_int()
 
 fun text_covers_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, n: int, p: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -218,7 +218,7 @@ fun text_covers_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !
 fun text_covers(d: !Doc, p: int): int =
   text_covers_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, doc_nnodes(d), p)
 
-extern fun span_covered_fuel_exhausted(d: !Doc, p: int, n: int): int = "mac#anth_die_int"
+fun span_covered_fuel_exhausted(d: !Doc, p: int, n: int): int = anth_die_int()
 
 fun span_covered_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: int, n: int): int =
   if recursion_fuel_available(recfuel) then (

@@ -152,7 +152,7 @@ in
   else if is_ev(k, EvSelReq) orelse is_ev(k, EvSelNotify) then on_sel(a, p, ev)
   else ()
 end
-extern fun find_img_fuel_exhausted(doc: !Doc, i: int): int = "mac#anth_die_int"
+fun find_img_fuel_exhausted(doc: !Doc, i: int): int = anth_die_int()
 
 fun find_img_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), doc: !Doc, i: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -197,6 +197,7 @@ end
 
 fun selftest_img_resize(r: !Rend, root: string): int = let
   val f=font_open()
+  val _ = workspace_font_start(f)
   val doc = doc_open()
   val s = "![[anth-t.png|68x90]]\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))

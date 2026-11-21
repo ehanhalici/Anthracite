@@ -11,7 +11,7 @@ in
   else line_at_y(d, docy, 0, 0)
 end
 
-extern fun plain_rows_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy: int, safe_lh: int, wc: int, row: int, rows: int, scratch: &Buf >> _): void = "mac#anth_die_void"
+fun plain_rows_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy: int, safe_lh: int, wc: int, row: int, rows: int, scratch: &Buf >> _): void = anth_die_void()
 
 fun plain_row_step(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy: int, safe_lh: int, wc: int, row: int, rows: int, scratch: &Buf >> _): void = let
   val rst = (if wc > 0 then doc_advance_cps(d, st, en, imul(row, wc)) else st) : int
@@ -25,7 +25,7 @@ fun plain_row_step(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy:
   val () = if igt(n, 0) then seen_int(font_draw_buf(f, r, base_x, row_y, scratch, n, col_text())) else ()
   val ax = if igt(is_rtl, 0) then imax(colx, isub(base_x, 12)) else iadd(base_x, tw)
 in
-  if ilt(iadd(row, 1), rows) then anth_draw_wrap_arrow(f, r, ax, row_y, col_muted()) else ()
+  if ilt(iadd(row, 1), rows) then draw_wrap_arrow(f, r, ax, row_y, col_muted()) else ()
 end
 
 fun plain_rows_with_fuel {recfuel:nat} .<recfuel>. (
@@ -88,7 +88,7 @@ in
   if igt(width, max_w) then visual_fit_prefix_with_fuel(airlock_nat(MAX_REC_FUEL), d, st, st, en, max_w, f, r, scratch) else en
 end
 
-extern fun plain_px_count_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, st: int, en: int, max_w: int, scratch: &Buf >> _): int = "mac#anth_die_int"
+fun plain_px_count_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, st: int, en: int, max_w: int, scratch: &Buf >> _): int = anth_die_int()
 
 fun plain_px_count_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, st: int, en: int, max_w: int, scratch: &Buf >> _
@@ -101,7 +101,7 @@ fun plain_px_count_with_fuel {recfuel:nat} .<recfuel>. (
     end
   else plain_px_count_fuel_exhausted(f, r, d, st, en, max_w, scratch)
 
-extern fun plain_px_draw_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy: int, lh: int, max_w: int, row: int, scratch: &Buf >> _): void = "mac#anth_die_void"
+fun plain_px_draw_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy: int, lh: int, max_w: int, row: int, scratch: &Buf >> _): void = anth_die_void()
 
 fun plain_px_draw_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, st: int, en: int,
@@ -118,7 +118,7 @@ fun plain_px_draw_with_fuel {recfuel:nat} .<recfuel>. (
       val is_rtl = if igt(n, 0) then ui_text_line_direction_code(f, scratch, n) else 0
       val ax = if igt(is_rtl, 0) then imax(colx, isub(base_x, 12)) else iadd(base_x, tw)
       val () = if igt(n, 0) then seen_int(font_draw_buf(f, r, base_x, row_y, scratch, n, col_text())) else ()
-      val () = if ilt(next, en) then anth_draw_wrap_arrow(f, r, ax, row_y, col_muted()) else ()
+      val () = if ilt(next, en) then draw_wrap_arrow(f, r, ax, row_y, col_muted()) else ()
     in
       plain_px_draw_with_fuel(recfuel - 1, f, r, d, next, en, colx, yy, lh, max_w, iadd(row, 1), scratch)
     end
@@ -150,7 +150,7 @@ in
   end
 end
 
-extern fun plain_lines_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, li: int, li_end: int, nlines: int, colx: int, oy: int, safe_lh: int, scroll: int, scratch: &Buf >> _): void = "mac#anth_die_void"
+fun plain_lines_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, li: int, li_end: int, nlines: int, colx: int, oy: int, safe_lh: int, scroll: int, scratch: &Buf >> _): void = anth_die_void()
 
 fun plain_lines_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, li: int, li_end: int, nlines: int, colx: int, oy: int, safe_lh: int, scroll: int, scratch: &Buf >> _): void =
   if recursion_fuel_available(recfuel) then (
@@ -171,7 +171,7 @@ in
   plain_lines_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, li_start, li_end, nlines, colx, oy, safe_lh, scroll, scratch)
 end
 
-extern fun count_before_fuel_exhausted(d: !Doc, a: int, p: int, k0: int): int = "mac#anth_die_int"
+fun count_before_fuel_exhausted(d: !Doc, a: int, p: int, k0: int): int = anth_die_int()
 
 fun count_before_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, a: int, p: int, k0: int): int =
   if recursion_fuel_available(recfuel) then (

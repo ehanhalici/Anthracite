@@ -1,0 +1,122 @@
+#define ATS_DYNLOADFLAG 0
+#include "share/atspre_define.hats"
+#include "share/atspre_staload.hats"
+#include "common.hats"
+staload "mem.sats"
+staload "os/fs.sats"
+staload "os/vault_path.sats"
+
+#define NAME_BYTES 256
+#define MD_SUFFIX_BYTES 3
+
+(* ---- byte strings in Buf (length = buf_len, NUL kept past the end) ---- *)
+fun cstring(b: &Buf >> _): string = let
+  val n = buf_len(b) val () = buf_ensure(b, iadd(n, 1)) val () = buf_set(b, n, 0)
+in buf_cstr(b) end
+fun append_bytes{k:nat} .<k>. (left: int k, dst: &Buf >> _, src: !Buf, i: int): void =
+  if left = 0 then () else let val () = buf_push(dst, buf_get(src, i)) in append_bytes(left - 1, dst, src, iadd(i, 1)) end
+fun append_from(dst: &Buf >> _, src: !Buf, start: int): void =
+  append_bytes(airlock_nat(imax(0, isub(buf_len(src), start))), dst, src, start)
+fun append_string{k:nat} .<k>. (left: int k, dst: &Buf >> _, s: string, i: int): void =
+  if left = 0 then () else let val () = buf_push(dst, c_str_byte(s, i)) in append_string(left - 1, dst, s, iadd(i, 1)) end
+fun append_text(dst: &Buf >> _, s: string): void = append_string(airlock_nat(c_strlen(s)), dst, s, 0)
+fun lead_slash(b: !Buf): int = if igt(buf_len(b), 0) andalso ieq(buf_get(b, 0), CHAR_SLASH) then 1 else 0
+(* Byte after the last '/', scanning from the end (left = bytes not yet seen). *)
+fun last_slash{k:nat} .<k>. (left: int k, b: !Buf): int =
+  if left = 0 then 0 else if ieq(buf_get(b, left - 1), CHAR_SLASH) then left else last_slash(left - 1, b)
+fun exists(path: &Buf >> _): bool = ieq(fs_exists(cstring(path)), 1)
+
+(* ---- joins ---- *)
+fun join(dst: &Buf >> _, dir: !Buf, rel: !Buf): void = let
+  val () = buf_set_len(dst, 0)
+  val () = if igt(buf_len(dir), 0) then append_from(dst, dir, 0) else buf_push(dst, CHAR_DOT)
+  val () = buf_push(dst, CHAR_SLASH)
+in append_from(dst, rel, lead_slash(rel)) end
+fun join_name(dst: &Buf >> _, dir: !Buf, name: !Buf, length: int): void = let
+  val () = buf_set_len(dst, 0) val () = append_from(dst, dir, 0) val () = buf_push(dst, CHAR_SLASH)
+in append_bytes(airlock_nat(imax(0, length)), dst, name, 0) end
+
+(* ---- case-insensitive name match (ASCII), target or target + ".md" ---- *)
+fun lower(c: int): int = if c >= 65 andalso c <= 90 then iadd(c, 32) else c
+fun same_bytes{k:nat} .<k>. (left: int k, a: !Buf, b: !Buf, i: int): bool =
+  if left = 0 then true else ieq(lower(buf_get(a, i)), lower(buf_get(b, i))) andalso same_bytes(left - 1, a, b, iadd(i, 1))
+fun md_suffix(name: !Buf, at: int): bool =
+  ieq(buf_get(name, at), CHAR_DOT) andalso ieq(lower(buf_get(name, iadd(at, 1))), 109)
+  andalso ieq(lower(buf_get(name, iadd(at, 2))), 100)
+fun name_matches(name: !Buf, length: int, target: !Buf): bool = let
+  val t = buf_len(target) val head = same_bytes(airlock_nat(imax(0, imin(t, length))), name, target, 0)
+in if ieq(length, t) then head
+  else ieq(length, iadd(t, MD_SUFFIX_BYTES)) andalso head andalso md_suffix(name, t) end
+
+(* ---- one directory: entries, then remembered subdirectories ---- *)
+fun nul_length{k:nat} .<k>. (left: int k, b: !Buf, i: int): int =
+  if left = 0 then i else if ieq(buf_get(b, i), 0) then i else nul_length(left - 1, b, iadd(i, 1))
+fun remember(subs: &Buf >> _, dir: !Buf, name: !Buf, length: int): void = let
+  val () = append_from(subs, dir, 0) val () = buf_push(subs, CHAR_SLASH)
+  val () = append_bytes(airlock_nat(imax(0, length)), subs, name, 0)
+in buf_push(subs, 0) end
+fun keep_subdir(isdir: int, count: &int >> _, subs: &Buf >> _, dir: !Buf, name: !Buf, length: int): void =
+  if ieq(isdir, 1) andalso ilt(count, VAULT_SEARCH_FANOUT) then let
+    val () = remember(subs, dir, name, length) in count := iadd(count, 1) end else ()
+fun scan_entries{f:nat} .<f>. (fuel: int f, dp: ptr, dir: !Buf, target: !Buf, name: !Buf,
+  subs: &Buf >> _, count: &int >> _, found: &Buf >> _): bool =
+  if not(recursion_fuel_available(fuel)) then false else let
+    var isdir: int = 0 val got = dir_next_buf(dp, name, NAME_BYTES, isdir)
+  in if ieq(got, 0) then false else let val length = nul_length(airlock_nat(NAME_BYTES), name, 0) in
+    if ieq(buf_get(name, 0), CHAR_DOT) then scan_entries(fuel - 1, dp, dir, target, name, subs, count, found)
+    else if name_matches(name, length, target) then let val () = join_name(found, dir, name, length) in true end
+    else let val () = keep_subdir(isdir, count, subs, dir, name, length)
+      in scan_entries(fuel - 1, dp, dir, target, name, subs, count, found) end end end
+fun scan_dir(dir: &Buf >> _, target: !Buf, subs: &Buf >> _, count: &int >> _, found: &Buf >> _): bool = let
+  val dp = dir_open(cstring(dir))
+in if ptr_is_null(dp) then false else let
+    val name = buf_make(NAME_BYTES)
+    val hit = scan_entries(airlock_nat(MAX_REC_FUEL), dp, dir, target, name, subs, count, found)
+    val () = dir_close(dp) val () = buf_free(name)
+  in hit end end
+
+(* ---- depth-bounded search (levels left = d; subdirectories left = k) ---- *)
+fun take_path(subs: !Buf, at: int, dst: &Buf >> _): int = let
+  val () = buf_set_len(dst, 0) val stop = nul_length(airlock_nat(imax(0, isub(buf_len(subs), at))), subs, at)
+  val () = append_bytes(airlock_nat(imax(0, isub(stop, at))), dst, subs, at)
+in iadd(stop, 1) end
+fun search_dir{d:nat} .<d,0>. (depth: int d, dir: &Buf >> _, target: !Buf, found: &Buf >> _): bool =
+  if depth = 0 then false else let
+    var subs = buf_make(NAME_BYTES) var count: int = 0
+    val hit = scan_dir(dir, target, subs, count, found)
+    val pending = if hit then 0 else count
+    val deeper = search_subs(depth - 1, airlock_nat(pending), subs, 0, target, found)
+    val () = buf_free(subs)
+  in hit orelse deeper end
+and search_subs{d,k:nat} .<d,k+1>. (depth: int d, left: int k, subs: !Buf, at: int, target: !Buf, found: &Buf >> _): bool =
+  if left = 0 then false else let
+    var sub = buf_make(NAME_BYTES) val next = take_path(subs, at, sub)
+    val hit = search_dir(depth, sub, target, found) val () = buf_free(sub)
+  in if hit then true else search_subs(depth, left - 1, subs, next, target, found) end
+
+(* ---- public ---- *)
+fun base_name(rel: !Buf, dst: &Buf >> _): void = let
+  val () = buf_set_len(dst, 0) in append_from(dst, rel, last_slash(airlock_nat(buf_len(rel)), rel)) end
+fun try_md(dst: &Buf >> _): bool = let val n = buf_len(dst) val () = append_text(dst, ".md") in
+  if exists(dst) then true else let val () = buf_set_len(dst, n) in false end end
+fun in_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let val () = join(dst, vault, rel) in
+  if exists(dst) then true else try_md(dst) end
+fun search_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let
+  var target = buf_make(NAME_BYTES) val () = base_name(rel, target)
+  var root = buf_make(NAME_BYTES) val () = append_from(root, vault, 0)
+  val levels = if igt(buf_len(target), 0) then VAULT_SEARCH_DEPTH + 1 else 0
+  val hit = search_dir(airlock_nat(levels), root, target, dst)
+  val () = buf_free(target) val () = buf_free(root)
+in hit end
+fun copy_rel(rel: !Buf, dst: &Buf >> _): bool = let
+  val () = buf_set_len(dst, 0) val () = append_from(dst, rel, 0) in exists(dst) end
+implement vault_resolve(vault, rel, dst) =
+  if ieq(buf_len(rel), 0) then buf_set_len(dst, 0)
+  else if copy_rel(rel, dst) then ()
+  else if igt(buf_len(vault), 0) andalso in_vault(vault, rel, dst) then ()
+  else if igt(buf_len(vault), 0) andalso search_vault(vault, rel, dst) then ()
+  else join(dst, vault, rel)
+implement vault_media_file(vault, sub, rel, dst) = let
+  val () = buf_set_len(dst, 0) val () = append_from(dst, vault, 0) val () = buf_push(dst, CHAR_SLASH)
+  val () = append_text(dst, sub) val () = append_from(dst, rel, lead_slash(rel))
+in igt(buf_len(vault), 0) andalso exists(dst) end

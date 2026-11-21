@@ -8,7 +8,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/grapheme/grapheme.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_text/grapheme/source_grapheme.sats"
-extern fun exhausted(): int = "mac#anth_die_int"
+fun exhausted(): int = anth_die_int()
 fun failed(): SourceBoundaries = let val n=exhausted()
 in @{previous=n,lower=n,upper=n,next=n} end
 fun finish(at: int,pos: int,lower: int,previous: int): SourceBoundaries =

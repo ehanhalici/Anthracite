@@ -142,16 +142,16 @@ in
   if ige(dh,0) then (doc_set(d,i,NF_HEIGHT,dh); doc_set(d,i,NF_AUX,dh)) else ()
 end
 
+fun adopt_media_path(hit: bool, found: Buf, shown: &Buf >> _): void =
+  if hit then let val () = buffer_clear(shown) val () = buf_append_at(shown, found, 0, buf_len(found)) in buf_free(found) end
+  else buf_free(found)
+
 fun try_media_folder(vault: !Buf, sub: string, rel: !Buf, shown: &Buf >> _): bool = let
-  val s = anth_check_media_folder(buffer_c_string(vault), sub, buffer_c_string(rel))
-in
-  if igt(c_strlen(s), 0) then let
-    val () = buffer_clear(shown)
-    val () = buffer_append_string(shown, s)
-  in
-    true
-  end else false
-end
+  var found = buf_make(0)
+  val hit = vault_media_file(vault, sub, rel, found)
+  val owned: Buf = found
+  val () = adopt_media_path(hit, owned, shown)
+in hit end
 
 fun try_media_folders(vault: !Buf, rel: !Buf, shown: &Buf >> _): void =
   if try_media_folder(vault, "attachments/", rel, shown) then ()

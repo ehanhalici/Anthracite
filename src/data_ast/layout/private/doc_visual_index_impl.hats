@@ -1,4 +1,4 @@
-extern fun visual_index_capacity(rows: VisualRows): VisualRows = "mac#anth_die_box"
+fun visual_index_capacity(rows: VisualRows): VisualRows = let val ()=anth_die_drop(rows) in anth_die_box() end
 fun visual_prefix{n:nat} .<n>. (left: int(n),d: !Doc,data: !Buf,base: int,i: int,previous: int): void =
   if left = 0 then () else let
     val bottom=imax(previous,iadd(doc_node_y(d,i),doc_node_height(d,i)))

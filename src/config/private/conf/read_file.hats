@@ -65,7 +65,7 @@ in
   else init_dirs_sub(base, home, hlen)
 end
 
-extern fun match_at_fuel_exhausted(b: !Buf, p: int, k: int, slen: int, n: int, s: string): bool = "mac#anth_die_int"
+fun match_at_fuel_exhausted(b: !Buf, p: int, k: int, slen: int, n: int, s: string): bool = anth_die_bool()
 
 fun match_at_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, p: int, k: int, slen: int, n: int, s: string): bool =
   if recursion_fuel_available(recfuel) then (
@@ -77,7 +77,7 @@ fun match_at_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf
 
 fun match_at(b: !Buf, p: int, k: int, slen: int, n: int, s: string): bool = match_at_with_fuel(airlock_nat(MAX_REC_FUEL), b, p, k, slen, n, s)
 
-extern fun search_substr_fuel_exhausted(b: !Buf, p: int, slen: int, n: int, s: string): int = "mac#anth_die_int"
+fun search_substr_fuel_exhausted(b: !Buf, p: int, slen: int, n: int, s: string): int = anth_die_int()
 
 fun search_substr_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, p: int, slen: int, n: int, s: string): int =
   if recursion_fuel_available(recfuel) then (
@@ -95,7 +95,7 @@ in
   search_substr(b, from_i, slen, n, s)
 end
 
-extern fun skip_to_char_fuel_exhausted(b: !Buf, i: int, n: int, ch: int): int = "mac#anth_die_int"
+fun skip_to_char_fuel_exhausted(b: !Buf, i: int, n: int, ch: int): int = anth_die_int()
 
 fun skip_to_char_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, i: int, n: int, ch: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -105,7 +105,7 @@ fun skip_to_char_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: 
 
 fun skip_to_char(b: !Buf, i: int, n: int, ch: int): int = skip_to_char_with_fuel(airlock_nat(MAX_REC_FUEL), b, i, n, ch)
 
-extern fun skip_spaces_fuel_exhausted(b: !Buf, i: int, n: int): int = "mac#anth_die_int"
+fun skip_spaces_fuel_exhausted(b: !Buf, i: int, n: int): int = anth_die_int()
 
 fun skip_spaces_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, i: int, n: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -120,7 +120,7 @@ fun skip_spaces_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !
 
 fun skip_spaces(b: !Buf, i: int, n: int): int = skip_spaces_with_fuel(airlock_nat(MAX_REC_FUEL), b, i, n)
 
-extern fun parse_digits_sub_fuel_exhausted(b: !Buf, i: int, n: int, acc: int, has_digit: bool): int = "mac#anth_die_int"
+fun parse_digits_sub_fuel_exhausted(b: !Buf, i: int, n: int, acc: int, has_digit: bool): int = anth_die_int()
 
 fun parse_digits_sub_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, i: int, n: int, acc: int, has_digit: bool): int =
   if recursion_fuel_available(recfuel) then (

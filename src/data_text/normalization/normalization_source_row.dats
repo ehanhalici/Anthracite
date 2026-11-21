@@ -11,7 +11,7 @@ staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_source.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_row.sats"
-extern fun norm_source_exhausted(): int = "mac#anth_die_int"
+fun norm_source_exhausted(): int = anth_die_int()
 
 fun mapping_values {n:nat} .<n>. (n: int(n), source: !Buf, p: int, finish: int, maps: &Buf >> _, count: int): int =
   if ige(p,finish) then count else if n = 0 then norm_source_exhausted() else let

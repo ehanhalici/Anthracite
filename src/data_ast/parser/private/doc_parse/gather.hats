@@ -1,4 +1,4 @@
-extern fun gather_fuel_exhausted(d: !Doc, i: int, re: int, pred: Gather): int = "mac#anth_die_int"
+fun gather_fuel_exhausted(d: !Doc, i: int, re: int, pred: Gather): int = anth_die_int()
 
 fun gather_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, re: int, pred: Gather): int =
   if recursion_fuel_available(recfuel) then (
@@ -17,7 +17,7 @@ fun gather_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, 
 
 fun gather(d: !Doc, i: int, re: int, pred: Gather): int = gather_with_fuel(airlock_nat(MAX_REC_FUEL), d, i, re, pred)
 
-extern fun fm_close_fuel_exhausted(d: !Doc, re: int, k: int): int = "mac#anth_die_int"
+fun fm_close_fuel_exhausted(d: !Doc, re: int, k: int): int = anth_die_int()
 
 fun fm_close_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, re: int, k: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -31,7 +31,7 @@ fun fm_close_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc
 
 fun fm_close(d: !Doc, re: int, k: int): int = fm_close_with_fuel(airlock_nat(MAX_REC_FUEL), d, re, k)
 
-extern fun fence_close_fuel_exhausted(d: !Doc, re: int, k: int): int = "mac#anth_die_int"
+fun fence_close_fuel_exhausted(d: !Doc, re: int, k: int): int = anth_die_int()
 
 fun fence_close_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, re: int, k: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -160,7 +160,7 @@ in
   else parse_para(d, i, re, depth)
 end
 
-extern fun parse_blocks_fuel_exhausted(d: !Doc, i: int, re: int, depth: int): void = "mac#anth_die_void"
+fun parse_blocks_fuel_exhausted(d: !Doc, i: int, re: int, depth: int): void = anth_die_void()
 
 fun parse_blocks_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, re: int, depth: int): void =
   if recursion_fuel_available(recfuel) then (

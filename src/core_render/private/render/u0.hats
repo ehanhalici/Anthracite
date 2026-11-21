@@ -144,7 +144,7 @@ fun put_vertex(b: !Buf, base: int, x: float, y: float, cr: float, cg: float, cb:
 in
 end
 
-extern fun push_fuel_exhausted(r: !Rend, x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, v: float): void = "mac#anth_die_void"
+fun push_fuel_exhausted(r: !Rend, x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, v: float): void = anth_die_void()
 
 fun push_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, v: float): void =
   if recursion_fuel_available(recfuel) then (

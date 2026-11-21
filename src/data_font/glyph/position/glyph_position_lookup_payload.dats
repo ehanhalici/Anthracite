@@ -16,7 +16,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
-extern fun lookup_payload_failed(): int = "mac#anth_die_int"
+fun lookup_payload_failed(): int = anth_die_int()
 fun mark{n,m,kind:int | n >= 0; m >= 0}(b: !Buf,t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(m),node: int,p: GlyphMarkParent,next: int): GlyphPairStep =
   if not(glyph_position_ready(p.status)) then @{status=p.status,next=next,matched=false} else let

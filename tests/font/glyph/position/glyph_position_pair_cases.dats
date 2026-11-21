@@ -15,7 +15,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_pair.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
-extern fun pair_position_test_failed(): GposPairs = "mac#anth_die_box"
+fun pair_position_test_failed(): GposPairs = anth_die_box()
 fun table(b: !Buf): GposPairs = case+ gpos_pair_parse(b,position_test_span(b),128) of
   | ~PairRejected(e) => pair_position_test_failed() | ~PairAccepted(t) => t
 fun ignore_marks(): OtLookupFlags = @{rtl=false,ignoreBase=false,ignoreLigature=false,ignoreMarks=true,useMarkSet=false,attachment=0}

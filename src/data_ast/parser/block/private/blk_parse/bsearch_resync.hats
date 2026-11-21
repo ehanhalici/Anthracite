@@ -5,7 +5,7 @@ fun bsearch_resync(resync: !Buf, nres: int, target: int): int =
   if ile(nres, 0) then ~1
   else bsearch_resync_with_fuel(airlock_nat(MAX_REC_FUEL), resync, nres, target, 0, isub(nres, 1))
 
-extern fun parse_lines_fuel_exhausted(d: !Doc, cur: int, len: int, stk: &Buf >> _): int = "mac#anth_die_int"
+fun parse_lines_fuel_exhausted(d: !Doc, cur: int, len: int, stk: &Buf >> _): int = anth_die_int()
 
 fun check_resync_hit(resync: !Buf, nres: int, cur: int, minpos: int, delta: int): int =
   if igt(nres, 0) andalso ige(cur, minpos) then bsearch_resync(resync, nres, isub(cur, delta))
@@ -203,7 +203,7 @@ fun copy_head_nodes_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else ()
 
-extern fun find_last_top_fuel_exhausted(d: !Doc, cur: int, to_i: int, last: int): int = "mac#anth_die_int"
+fun find_last_top_fuel_exhausted(d: !Doc, cur: int, to_i: int, last: int): int = anth_die_int()
 
 fun find_last_top_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, cur: int, to_i: int, last: int

@@ -9,7 +9,7 @@ staload "os/fs.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
-extern fun contract_exhausted(): int = "mac#anth_die_int"
+fun contract_exhausted(): int = anth_die_int()
 
 fun fixture_bytes(value: string): Buf = let
   val size = c_strlen(value)

@@ -12,7 +12,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "text/utf8/utf8_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "text/arabic/joining/arabic_join_contracts.sats"
-extern fun invalid_fixture(): int = "mac#anth_die_int"
+fun invalid_fixture(): int = anth_die_int()
 fun scalar_of(code: int): int = case+ code of
   | 0 => 32 | 1 => 1575 | 2 => 69337 | 3 => 1576 | 4 => 8205 | 5 => 1614 | _ => invalid_fixture()
 implement arabic_test_rule_kind(index,i) =

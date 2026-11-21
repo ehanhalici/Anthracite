@@ -81,8 +81,6 @@ fun col_row_flash(): uint = "mac#col_row_flash"
 fun col_press_overlay(): uint = "mac#col_press_overlay"
 fun col_shadow_strong(): uint = "mac#col_shadow_strong"
 fun col_shadow_soft(): uint = "mac#col_shadow_soft"
-fun uf_wide(cp: int): int = "mac#uf_wide"
-fun uf_byte(cp: int, row: int, colb: int): int = "mac#uf_byte"
 
 fun glViewport(x: int, y: int, w: int, h: int): void = "mac#"
 fun glClearColor(r: float, g: float, b: float, a: float): void = "mac#"
@@ -116,3 +114,4 @@ fun glTexSubImage2D(target: int, level: int, x: int, y: int, w: int, h: int, for
 fun glCopyTexSubImage2D(target: int, level: int, xoff: int, yoff: int, x: int, y: int, w: int, h: int): void = "mac#"
 fun glPixelStorei(name: int, v: int): void = "mac#"
 fun glActiveTexture(t: int): void = "mac#"
+fun glFinish(): void = "mac#"

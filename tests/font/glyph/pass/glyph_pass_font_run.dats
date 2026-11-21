@@ -15,7 +15,7 @@ staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/glyph/pass/glyph_pass_lookup.sats"
-extern fun font_run_failed(): GlyphRun(1) = "mac#anth_die_box"
+fun font_run_failed(): GlyphRun(1) = anth_die_box()
 fun nominal(glyphs: int,input: int,errors: &int >> _): GlyphRun(1) =
   case+ glyph_run_make(3,glyphs,4,2) of
   | ~GlyphRunRejected(status) => font_run_failed()

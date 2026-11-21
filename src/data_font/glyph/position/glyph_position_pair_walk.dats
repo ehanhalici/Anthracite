@@ -18,7 +18,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
-extern fun pair_position_graph_failed(): int = "mac#anth_die_int"
+fun pair_position_graph_failed(): int = anth_die_int()
 fun chosen{n,m:nat}(b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(m),node: int,
   core: GlyphCore,next: int): GlyphPairStep = let val neighbor=glyph_neighbor_search(b,metadata,s,meta,f,set,node,GlyphForward())

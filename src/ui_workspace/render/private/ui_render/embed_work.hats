@@ -9,7 +9,7 @@ macdef EMBED_FRAME_PADDING_PIXELS = 8
 fun work_scope_empty(): EmbedWorkScope =
   @{active=false,document=the_null_ptr,anchorLine= ~1,scroll=0,height=0,
     foreground=true,childDelta=0,band=EmbedWorkVisible()}
-extern fun work_pins_exhausted(pins: EmbedPins): void = "mac#anth_die_void"
+fun work_pins_exhausted(pins: EmbedPins): void = let val ()=anth_die_drop(pins) in anth_die_void() end
 fun work_pins_free{n:nat} .<n>. (fuel: int(n),pins: EmbedPins): void =
   if not(recursion_fuel_available(fuel)) then work_pins_exhausted(pins) else
   case+ pins of | ~EmbedPinsNil() => () | ~EmbedPinsCons(path,stamp,key,rest) =>

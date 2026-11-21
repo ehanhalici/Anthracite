@@ -1,7 +1,7 @@
 fun node_append(d: !Doc, kind: NodeKind, st: int, en: int, depth: int, aux: int): void =
   doc_push_node(d, kind, st, en, depth, aux)
 
-extern fun at_end_fuel_exhausted(d: !Doc, i: int, re: int): int = "mac#anth_die_int"
+fun at_end_fuel_exhausted(d: !Doc, i: int, re: int): int = anth_die_int()
 
 fun at_end_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, re: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -12,7 +12,7 @@ fun at_end_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, 
 
 fun at_end(d: !Doc, i: int, re: int): int = at_end_with_fuel(airlock_nat(MAX_REC_FUEL), d, i, re)
 
-extern fun skip_sp_fuel_exhausted(d: !Doc, i: int, re: int): int = "mac#anth_die_int"
+fun skip_sp_fuel_exhausted(d: !Doc, i: int, re: int): int = anth_die_int()
 
 fun skip_sp_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, re: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -23,7 +23,7 @@ fun skip_sp_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc,
 
 fun skip_sp(d: !Doc, i: int, re: int): int = skip_sp_with_fuel(airlock_nat(MAX_REC_FUEL), d, i, re)
 
-extern fun starts_go_fuel_exhausted(d: !Doc, i: int, re: int, s: string, k: int, n: int): int = "mac#anth_die_int"
+fun starts_go_fuel_exhausted(d: !Doc, i: int, re: int, s: string, k: int, n: int): int = anth_die_int()
 
 fun starts_go_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, re: int, s: string, k: int, n: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -44,7 +44,7 @@ in
   ige(j, re) orelse ieq(doc_byte(d, j), CHAR_LF)
 end
 
-extern fun count_hash_fuel_exhausted(d: !Doc, i: int, re: int, n: int): int = "mac#anth_die_int"
+fun count_hash_fuel_exhausted(d: !Doc, i: int, re: int, n: int): int = anth_die_int()
 
 fun count_hash_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, re: int, n: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -69,7 +69,7 @@ fun forward(d: !Doc, i: int, re: int, en: int): int =
     if ilt(e, re) then iadd(e, 1) else re
   end
 
-extern fun hr_go_fuel_exhausted(d: !Doc, re: int, c: int, k: int, n: int): int = "mac#anth_die_int"
+fun hr_go_fuel_exhausted(d: !Doc, re: int, c: int, k: int, n: int): int = anth_die_int()
 
 fun hr_go_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, re: int, c: int, k: int, n: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -118,7 +118,7 @@ in
   else (ieq(c, CHAR_MINUS) orelse ieq(c, CHAR_STAR) orelse ieq(c, CHAR_PLUS)) andalso (ieq(n, CHAR_SPACE) orelse ieq(n, CHAR_TAB))
 end
 
-extern fun ol_digs_fuel_exhausted(d: !Doc, re: int, k: int): int = "mac#anth_die_int"
+fun ol_digs_fuel_exhausted(d: !Doc, re: int, k: int): int = anth_die_int()
 
 fun ol_digs_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, re: int, k: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -142,7 +142,7 @@ in
   if isub(j, i) > 3 then false else ilt(j, re) andalso ieq(doc_byte(d, j), CHAR_GT)
 end
 
-extern fun table_bar_fuel_exhausted(d: !Doc, e: int, k: int): int = "mac#anth_die_int"
+fun table_bar_fuel_exhausted(d: !Doc, e: int, k: int): int = anth_die_int()
 
 fun table_bar_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, e: int, k: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -159,7 +159,7 @@ in
   ilt(j, re) andalso ieq(doc_byte(d, j), CHAR_PIPE)
 end
 
-extern fun fndef_colon_fuel_exhausted(d: !Doc, e: int, k: int): int = "mac#anth_die_int"
+fun fndef_colon_fuel_exhausted(d: !Doc, e: int, k: int): int = anth_die_int()
 
 fun fndef_colon_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, e: int, k: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -186,7 +186,7 @@ end
 fun ext_image(d: !Doc, a: int, b: int): bool =
   ext_tail(d, a, b, ".png") orelse ext_tail(d, a, b, ".jpg") orelse ext_tail(d, a, b, ".jpeg") orelse ext_tail(d, a, b, ".bmp")
 
-extern fun find_close_fuel_exhausted(d: !Doc, i: int, re: int, a: int, b: int): int = "mac#anth_die_int"
+fun find_close_fuel_exhausted(d: !Doc, i: int, re: int, a: int, b: int): int = anth_die_int()
 
 fun find_close_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, re: int, a: int, b: int): int =
   if recursion_fuel_available(recfuel) then (

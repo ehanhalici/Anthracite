@@ -12,8 +12,7 @@ staload "os/fs.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
 staload "core_runtime/workers.sats"
-extern fun c_atoi(s: string): int = "mac#atoi"
-extern fun set_env(name: string,value: string,overwrite: int): int = "mac#setenv"
+staload "support/test_os_airlock.sats"
 
 fun same(a: !Buf,b: !Buf): bool = buffer_equal_from(a,b,0)
 fun search(vault: !Buf,query: !Buf,hits: &Buf >> _,meta: &Buf >> _): int = let var rows: int=0

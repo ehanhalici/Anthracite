@@ -1,4 +1,4 @@
-extern fun count_edit_fuel_exhausted(d: !Doc, j: int, en: int, cnt: int): int = "mac#anth_die_int"
+fun count_edit_fuel_exhausted(d: !Doc, j: int, en: int, cnt: int): int = anth_die_int()
 
 fun count_edit_nls_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, j: int, en: int, cnt: int
@@ -13,7 +13,7 @@ fun count_edit_nls_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else count_edit_fuel_exhausted(d, j, en, cnt)
 
-extern fun shift_lines_fuel_exhausted(d: !Doc, cur: int, n: int, delta: int): void = "mac#anth_die_void"
+fun shift_lines_fuel_exhausted(d: !Doc, cur: int, n: int, delta: int): void = anth_die_void()
 
 fun shift_lines_inplace_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, cur: int, n: int, delta: int
@@ -28,7 +28,7 @@ fun shift_lines_inplace_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else shift_lines_fuel_exhausted(d, cur, n, delta)
 
-extern fun copy_keep_fuel_exhausted(d: !Doc, dst: !Buf, cur: int, n: int): void = "mac#anth_die_void"
+fun copy_keep_fuel_exhausted(d: !Doc, dst: !Buf, cur: int, n: int): void = anth_die_void()
 
 fun copy_keep_lines_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, dst: !Buf, cur: int, n: int
@@ -43,7 +43,7 @@ fun copy_keep_lines_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else copy_keep_fuel_exhausted(d, dst, cur, n)
 
-extern fun scan_add_edit_fuel_exhausted(d: !Doc, j: int, en: int, dst: !Buf, cur_idx: int): int = "mac#anth_die_int"
+fun scan_add_edit_fuel_exhausted(d: !Doc, j: int, en: int, dst: !Buf, cur_idx: int): int = anth_die_int()
 
 fun scan_add_edit_nls_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, j: int, en: int, dst: !Buf, cur_idx: int
@@ -61,7 +61,7 @@ fun scan_add_edit_nls_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else scan_add_edit_fuel_exhausted(d, j, en, dst, cur_idx)
 
-extern fun copy_tail_fuel_exhausted(d: !Doc, cur: int, n: int, dst: !Buf, cur_idx: int, delta: int): void = "mac#anth_die_void"
+fun copy_tail_fuel_exhausted(d: !Doc, cur: int, n: int, dst: !Buf, cur_idx: int, delta: int): void = anth_die_void()
 
 fun copy_tail_shifted_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, cur: int, n: int, dst: !Buf, cur_idx: int, delta: int

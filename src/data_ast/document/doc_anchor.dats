@@ -18,7 +18,7 @@ macdef ANCHOR_BLOCK = 0
 macdef ANCHOR_HEADING = 1
 typedef AnchorEntry = @{kind=int,labelStart=int,labelFinish=int,target=AnchorTarget}
 typedef ParagraphRun = @{parent=int,start=int,finish=int,line=int}
-extern fun anchor_abort(): void = "mac#anth_die_void"
+fun anchor_abort(): void = anth_die_void()
 fun whitespace(byte: int): bool = ieq(byte,CHAR_SPACE) orelse ieq(byte,CHAR_TAB) orelse ieq(byte,CHAR_LF) orelse ieq(byte,CHAR_CR)
 fun id_byte(byte: int): bool = (ige(byte,CHAR_LOWER_A) andalso ile(byte,CHAR_LOWER_Z))
   orelse (ige(byte,CHAR_UPPER_A) andalso ile(byte,CHAR_UPPER_Z))

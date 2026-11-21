@@ -16,7 +16,7 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_cursive.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 datatype CursiveTestRoot = FirstRoot | LastRoot
-extern fun cursive_position_test_failed(): GposCursive = "mac#anth_die_box"
+fun cursive_position_test_failed(): GposCursive = anth_die_box()
 fun table(b: !Buf): GposCursive = case+ gpos_cursive_parse(b,position_test_span(b),128) of
   | ~CursiveRejected(e) => cursive_position_test_failed() | ~CursiveAccepted(t) => t
 fun flags(root: CursiveTestRoot): OtLookupFlags = @{rtl=case+ root of | FirstRoot() => false | LastRoot() => true,

@@ -21,7 +21,7 @@ staload "data_font/sfnt/sfnt.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
-extern fun stage_fixture_failed(): GlyphPositionStage = "mac#anth_die_box"
+fun stage_fixture_failed(): GlyphPositionStage = anth_die_box()
 fun planned(b: !Buf,t: !OtLayoutTable(2,0),m: !GlyphMetadata,set: !OtFeatureSet): GlyphPositionStage = let
   val language=ot_language_default(b,ot_script_select(b,ot_layout_info(t),@{code=1634885986}))
 in case+ ot_stage_plan(b,t,language,set) of | ~PlanRejected(e) => stage_fixture_failed()

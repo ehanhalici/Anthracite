@@ -34,7 +34,7 @@ fun row_paint(f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRang
   val result=fixed_row(f,r,d,rows,i,range,paint,colx,oy,scroll,lh,c,scratch)
   val ()=font_set_px_val(f,old)
 in result end
-extern fun exhausted(): int = "mac#anth_die_int"
+fun exhausted(): int = anth_die_int()
 fun walk{n:nat} .<n>. (fuel: int(n),f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,ph: int,c: uint,scratch: &Buf >> _): int =
   if fuel = 0 then exhausted() else let val+ VisualRows(t,m,l,data,count,key,plans)=rows

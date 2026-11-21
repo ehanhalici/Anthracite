@@ -12,7 +12,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-extern fun bind_invariant(): void = "mac#anth_die_void"
+fun bind_invariant(): void = anth_die_void()
 fun bound{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int,owner: int,offset: int,weight: int): void = let
   val core=glyph_storage_core(s,node)
   val a=glyph_run_association(s,meta,node)

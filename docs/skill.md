@@ -65,7 +65,7 @@ sözleşmesinden okunur.
 | Katman | Yasak (Tabu) | Zorunlu İkame |
 | --- | --- | --- |
 | **FFI & Tip Dönüşümü** | `$UNSAFE.cast`, denetlenmeyen `castfn`, `g1ofg0`/`g0ofg1` | `prfn`/`prfun` yapıcı lemmalar ve `airlock_*` kapıları |
-| **Opak Sahipler** | 8. bir `assume` eklemek | Yalnızca 7 onaylı sahip: `Buf`, `Doc`, `Font`, `Image`, `Rend`, `Plat`, `App` |
+| **Opak Sahipler** | 9. bir `assume` eklemek | Yalnızca 8 onaylı sahip: `Buf`, `BufN`, `Doc`, `Font`, `Image`, `Rend`, `Plat`, `App` |
 | **Bellek Erişimi** | Ham `ptr` okuması/yazması, algoritmik `buf_ptr` | İndekslenmiş `ptr(l)` + doğrusal görünüm (`view`) veya `Buf` sözleşmesi |
 | **Özyineleme** | Metriksiz `fun` | Her özyinelemede kesin sonlanma metriği (`.<n>.` / `.<recfuel>.`) |
 | **Doğal Sayaç vs. Yakıt** | Küçük parti/arama limitlerinde (`64`, `32`, `16`) `recursion_fuel_available` kullanmak | Doğal sayaçlarda `if left = 0`; yalnız `MAX_REC_FUEL` ($2^{28}$) için `recursion_fuel_available` |
@@ -97,6 +97,62 @@ sözleşmesinden okunur.
   yerine doğrusal kaynağı güvenle tüketip yedek ölçüme düşer.
 - JPEG algoritması ATS2 içindedir; [C stb](../vendor/stb/README.md) yalnız test
   orakılıdır, üretim yedeği değildir.
+
+### 2.3 Saflık Kapısı (`tools/lint/ats_purity.py`)
+
+Bu bölümdeki yasaklar makineyle denetlenir. `.githooks/pre-commit`, index
+anlık görüntüsünü (`--staged`) denetler; CTest `ats_purity` testi aynı denetimi
+çalışma ağacında (`--all`) koşar. Kurulum: `git config core.hooksPath .githooks`.
+Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
+
+| Kimlik | Yasak |
+| --- | --- |
+| ATS001 | `$UNSAFE`, `$UN`, `unsafe.sats` |
+| ATS002 | `castfn`, `praxi`, `castvwtp*`, `$solver_assert`, kanıtı (`primplement`) olmayan `prfun` |
+| ATS003 | Onaylı sekiz sahip dışında `assume`; her biri tam bir kez ve belirlenen dosyada |
+| ATS004 | Airlock dışında `g1ofg0`/`g0ofg1` (yerine `airlock_int` / `airlock_int0` / `airlock_string`) |
+| ATS005 | `case`, `case-`, `val-`, `+` olmadan kurucu bağlama, `$showtype` |
+| ATS006 | Datatype üzerinde `\| _ =>`, değişken veya `(_, _)` jokeri; yalnız tüm dalları int/char sabiti olan eşlemede izinli |
+| ATS007 | Boundary dosyaları dışında `%{ %}`; kernel kök hücre birimlerinde yalnız `#include`, `#define X 1`, `ANTH_*()` |
+| ATS008 | Boundary dışında `mac#`/`ext#`/`sta#` C içe aktarımı; `anth_die_*` yalnız `airlock.sats`'ta |
+| ATS009 | `extern val/var`, `$extfcall`, `$effmask*`, `$vcopyenv*`, istisnalar, `while`/`for`, ham `ptr0_get/set`; boundary dışında `$extval`/`$extype` |
+| ATS010 | Bir döngüdeki (`fun`/`and` grubu) özyinelemede `.<…>.` metriğinin olmaması |
+| ATS011 | Listede olmayan C dosyası; döngüsüz boundary C'de döngü; dondurulmuş legacy C'nin döngü sayısının büyümesi |
+| ATS012 | Payload'lı nonlinear `datatype` (her kurucu GC'siz bir kutu sızdırır); `of ()` nullary sayılır |
+| ATS013 | Sahip modüller dışında `mem_byte`, `mem_i32`, `mem_ptr_at`, `ptr_string` gibi ham C bellek erişimi |
+| ATS014 | Dosya başına dondurulmuş sayının üstünde kuyruk olmayan özyineleme (yığın büyür); sayı yalnız azalabilir |
+
+İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
+`tools/lint/c_bindings.py` (CTest `c_bindings`), her `mac#`/`ext#`/`sta#`
+bağlamasını clang AST'sindeki gerçek C bildirimiyle karşılaştırır. Şunlar hata
+sayılır: çözülemeyen sembol, parametre sayısı, tip sınıfı veya tamsayı genişliği
+farkı. Aynı genişlikte işaret farkı ve makro bağlamaları not olarak listelenir.
+C yalnızca üçüncü taraf (X11, GL), libc ve çekirdek sistem çağrıları için
+kullanılır; proje mantığı ATS2'dedir.
+Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekçe ister.
+
+- **İndeksli tampon (`BufN(n)`):** Kapasite `n` statik indekstir. `bufn_get`,
+  `bufn_set`, `bufn_get32` ve `bufn_set32` kanıtlı indeks alır; çalışma zamanı
+  denetimi ve hata yolu yoktur. Dinamik bir ofset sınırda bir kez
+  `bufn_index` ile ayrıştırılır (`@(bool, Ix(n))`). Sahip olunan bir `Buf`
+  kopyasız olarak `val [n:int] b = buf_index_open(buf)` ile açılır ve
+  `buf_index_close` ile geri döner. Yeni tampon kodu `BufN` kullanır; `Buf`
+  dinamik ofsetli eski kod içindir ve her ofsette durdurma denetimi yapar.
+  Statik indeksin dışına çıkan erişim derlemede reddedilir (`bufn_index_type_error`).
+- **Sonlanma primitifleri:** Tükenmiş yakıt yardımcıları sıradan ATS
+  fonksiyonlarıdır (`fun X_fuel_exhausted(...): T = anth_die_box()`). Doğrusal
+  argümanları `anth_die_drop` ile bırakırlar. C'ye bağlı tek bildirim
+  `airlock.sats` içindeki `anth_die_void/int/bool/dbl/box/drop` ailesidir.
+- **Kilitsiz yeniden deneme:** CAS döngüleri (`remote_push`, `job_claim_at`)
+  `MAX_REC_FUEL` ile sınırlanır. Art arda o kadar başarısız CAS, protokolün
+  bozulduğu anlamına gelir ve süreç durdurulur.
+- **Sonlanmayan döngüler:** İşçi döngüsü ve başlatma beklemeleri
+  (`worker_loop`, `await_init`, `await_pool`, `push_result`) toml'daki
+  `[[nonterminating]]` listesinde gerekçeleriyle durur (bkz. §5).
+- **Payload'lı datatype:** Bir dağıtımı jokersiz kılmak için kurucuyu gruplamak
+  gerektiğinde (`ContextAction`), payload'lı tip `datavtype` yapılır ve
+  `~` eşlemesiyle tüketilir. Alt gruplar nullary `datatype` olarak kalır; bu yüzden
+  kutusuzdur. Nonlinear payload'lı `datatype` her kurulumda kutu sızdırır (BUG-036).
 
 ---
 
@@ -179,8 +235,21 @@ sözleşmesinden okunur.
   durma) sağlanır, tiple değil. Bu yüzden `-DANTHRACITE_TSAN=ON` derlemesi,
   jitter'lı paralel eşitlik sözleşmeleri ve donanım sayaçlı ölçekleme testleri
   bu protokoller için kanıtın yerini tutan denetim olarak kalır.
-- **Kapsam dışı eski C:** `arabic.cats`, `text_layout.h`, `ucd_data.cats`,
-  `fs.cats` döngüleri, `gl.cats` unifont yükleyicisi ve tanılama halkası bu
-  sınırdan önce yazıldı; henüz ATS2'ye taşınmadı. Geliştirici aracı
+- **Kaldırılan eski C:** `arabic.cats`, `text_layout.h`, `ucd_data.cats`
+  (C Arapça şekillendirme ve yerleşim), `gl.cats` unifont yükleyicisi ve
+  bitmap yedeği silindi. Metin yalnız native motorla çizilir; native oturumu
+  olmayan bir Font ile metin çizmek sözleşme ihlalidir
+  (`event=font_text status=failed`). Vault yolu çözümü ATS2'dedir
+  (`os/vault_path`). Kalan eski C: `fs.cats` döngüleri ve tanılama halkası. Geliştirici aracı
   `perf_sampler.c` yalnızca `-DANTHRACITE_PROFILER=ON` ile derlenir (Release'te
-  kapalı).
+  kapalı). Bu dosyalar saflık kapısında dondurulmuştur: ATS'ye tek girişleri
+  `data_font/legacy/arabic.sats` gibi boundary bildirimleridir ve döngü sayıları
+  yalnız azalabilir (`[legacy_c_loops]`).
+- **Sonlanma değil, canlılık:** `[[nonterminating]]` listesindeki fonksiyonlar
+  bilerek sonlanmaz (işçi döngüsü) veya başka bir iş parçacığının ilerlemesini
+  bekler (başlatma beklemeleri, dolu sonuç halkası). ATS2 yalnız sonlanmayı
+  kanıtlar; bunların ilerlemesi `pool_scaling_contracts`,
+  `parallel_*_contracts` ve TSan koşusuyla sınanır, tiple değil.
+- **Bilgi taşımayan yükseltme:** `airlock_int`, `int` değerini `[i:int] int(i)`
+  tipine çevirir ve hiçbir olgu iddia etmez. Bu yüzden çalışma zamanı denetimine
+  gerek yoktur; kullanan her sınırı yine kendisi sınamak zorundadır.

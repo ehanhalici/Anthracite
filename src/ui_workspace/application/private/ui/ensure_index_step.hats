@@ -180,7 +180,7 @@ implement app_idle_wait(a) = case+ a of | @APP(s) => let
     else if ilt(d2, 0) then d1
     else imin(d1, d2)
 in fold@(a); delay end
-extern fun find_wiki_fuel_exhausted(doc: !Doc, caret: int, k: int): int = "mac#anth_die_int"
+fun find_wiki_fuel_exhausted(doc: !Doc, caret: int, k: int): int = anth_die_int()
 
 fun find_wiki_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), doc: !Doc, caret: int, k: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -200,7 +200,7 @@ fun open_or(rest: Tabs, owned: Buf, go: Toggle): Tabs =
     rest
   end
 
-extern fun doc_seek_sub_at_fuel_exhausted(d: !Doc, n: int, a: !Buf, al: int, dp: int, ai: int): bool = "mac#anth_die_int"
+fun doc_seek_sub_at_fuel_exhausted(d: !Doc, n: int, a: !Buf, al: int, dp: int, ai: int): bool = anth_die_bool()
 
 fun doc_seek_sub_at_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, n: int, a: !Buf, al: int, dp: int, ai: int

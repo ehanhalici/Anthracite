@@ -7,8 +7,8 @@ staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
-extern fun cluster_exhausted(): int = "mac#anth_die_int"
-extern fun cluster_failed(): void = "mac#anth_die_void"
+fun cluster_exhausted(): int = anth_die_int()
+fun cluster_failed(): void = anth_die_void()
 fun minimum{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),node: int,last: int,value: int): int =
   if left = 0 then cluster_exhausted() else let
     val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)

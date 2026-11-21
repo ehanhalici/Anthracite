@@ -1,5 +1,5 @@
 #include "data_font/glyph/core/glyph_unicode_internal.hats"
-extern fun glyph_unicode_exhausted(): void = "mac#anth_die_void"
+fun glyph_unicode_exhausted(): void = anth_die_void()
 fun walk{n,k:nat} .<k>. (left: int(k),category: !PropertyMap(6),ignorables: !PropertyMap(8),
   s: !GlyphStorage(n),meta: GlyphRunMeta,node: int): void =
   if ieq(node,~1) then (if left = 0 then () else glyph_unicode_exhausted())

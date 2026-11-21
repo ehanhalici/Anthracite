@@ -1,11 +1,11 @@
 fun put_color(dst: &Buf >> _, raw: !Buf, k: PngColor, p: int): void = case+ k of
-  | ColGray() => append_rgba_pixel(dst, buf_get(raw, p), buf_get(raw, p), buf_get(raw, p), 255)
-  | ColGrayA() => append_rgba_pixel(dst, buf_get(raw, p), buf_get(raw, p), buf_get(raw, p), buf_get(raw, iadd(p, 1)))
-  | ColRgb() => append_rgba_pixel(dst, buf_get(raw, p), buf_get(raw, iadd(p, 1)), buf_get(raw, iadd(p, 2)), 255)
-  | ColRgba() => append_rgba_pixel(dst, buf_get(raw, p), buf_get(raw, iadd(p, 1)), buf_get(raw, iadd(p, 2)), buf_get(raw, iadd(p, 3)))
-  | ColOther() => append_rgba_pixel(dst, buf_get(raw, p), buf_get(raw, iadd(p, 1)), buf_get(raw, iadd(p, 2)), buf_get(raw, iadd(p, 3)))
+  | ColGray() => append_rgba_pixel(dst, buf_get_or_zero(raw, p), buf_get_or_zero(raw, p), buf_get_or_zero(raw, p), 255)
+  | ColGrayA() => append_rgba_pixel(dst, buf_get_or_zero(raw, p), buf_get_or_zero(raw, p), buf_get_or_zero(raw, p), buf_get_or_zero(raw, iadd(p, 1)))
+  | ColRgb() => append_rgba_pixel(dst, buf_get_or_zero(raw, p), buf_get_or_zero(raw, iadd(p, 1)), buf_get_or_zero(raw, iadd(p, 2)), 255)
+  | ColRgba() => append_rgba_pixel(dst, buf_get_or_zero(raw, p), buf_get_or_zero(raw, iadd(p, 1)), buf_get_or_zero(raw, iadd(p, 2)), buf_get_or_zero(raw, iadd(p, 3)))
+  | ColOther() => append_rgba_pixel(dst, buf_get_or_zero(raw, p), buf_get_or_zero(raw, iadd(p, 1)), buf_get_or_zero(raw, iadd(p, 2)), buf_get_or_zero(raw, iadd(p, 3)))
 
-extern fun expand_fuel_exhausted(raw: !Buf, dst: &Buf >> _, w: int, h: int, kind: PngColor, y: int, x: int): void = "mac#anth_die_void"
+fun expand_fuel_exhausted(raw: !Buf, dst: &Buf >> _, w: int, h: int, kind: PngColor, y: int, x: int): void = anth_die_void()
 
 fun expand_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), raw: !Buf, dst: &Buf >> _, w: int, h: int, kind: PngColor, y: int, x: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -58,9 +58,9 @@ fun png_copy(src: !Buf, idat: &Buf >> _, data: int, ln: int): void =
 fun png_ihdr(src: !Buf, data: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): void = let
   val () = w := be32(src, data)
   val () = h := be32(src, iadd(data, 4))
-  val () = depth := buf_get(src, iadd(data, 8))
-  val () = kind := buf_get(src, iadd(data, 9))
-  val () = inter := buf_get(src, iadd(data, 12))
+  val () = depth := buf_get_or_zero(src, iadd(data, 8))
+  val () = kind := buf_get_or_zero(src, iadd(data, 9))
+  val () = inter := buf_get_or_zero(src, iadd(data, 12))
 in
 end
 
@@ -82,7 +82,7 @@ fun png_tag(src: !Buf, p: int, ln: int, data: int, nxt: int): PngTag =
   else if four(src, iadd(p, 4), 73, 69, 78, 68) then TagIend()
   else TagOther()
 
-extern fun png_chunks_fuel_exhausted(src: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): int = "mac#anth_die_int"
+fun png_chunks_fuel_exhausted(src: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): int = anth_die_int()
 
 fun png_chunks_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): int =
   if recursion_fuel_available(recfuel) then (
@@ -197,4 +197,4 @@ fun png_byte(i: int): int =
   if ieq(i, 68) then 130 else
   0
 
-extern fun push_png_fuel_exhausted(b: &Buf >> _, i: int): void = "mac#anth_die_void"
+fun push_png_fuel_exhausted(b: &Buf >> _, i: int): void = anth_die_void()

@@ -1,5 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
-extern fun substitution_next_failed(): int = "mac#anth_die_int"
+fun substitution_next_failed(): int = anth_die_int()
 fun walk{n,f:nat} .<f>. (left: int(f),s: !GlyphStorage(n),meta: GlyphRunMeta,node: int,
   remaining: &int >> int): GlyphContextNode =
   if ieq(node,~1) then @{status=GlyphPassApplied(),node= ~1}

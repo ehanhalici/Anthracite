@@ -42,9 +42,12 @@ fun extract{n:nat} .<n>. (fuel: int(n),plans: &NativePlanCache >> _,request: OtS
       val found=plan val tail=rest val ()=free@(plans) val ()=plans := tail
     in Some_vt(found) end
     else let val result=extract(fuel-1,rest,request,masks) prval ()=fold@(plans) in result end
-implement native_shape_plans_dispose(plans) = case+ plans of
-  | ~NativePlansEmpty() => ()
-  | ~NativePlansCons(plan,rest) => let val ()=native_shape_plan_dispose(plan) in native_shape_plans_dispose(rest) end
+fun plans_dispose_with_fuel{f:nat} .<f>. (fuel: int f,plans: NativePlanCache): void =
+  if recursion_fuel_available(fuel) then (case+ plans of
+    | ~NativePlansEmpty() => ()
+    | ~NativePlansCons(plan,rest) => let val ()=native_shape_plan_dispose(plan) in plans_dispose_with_fuel(fuel-1,rest) end)
+  else anth_die_drop(plans)
+implement native_shape_plans_dispose(plans) = plans_dispose_with_fuel(airlock_nat(MAX_REC_FUEL),plans)
 fun plans_length{n:nat} .<n>. (fuel: int(n),plans: !NativePlanCache): int =
   if fuel = 0 then 0 else case+ plans of
   | NativePlansEmpty() => 0 | NativePlansCons(plan,rest) => iadd(1,plans_length(fuel-1,rest))

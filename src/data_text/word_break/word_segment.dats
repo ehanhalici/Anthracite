@@ -10,7 +10,7 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/word_break/word_types.sats"
 staload "data_text/word_break/word_predicates.sats"
 
-extern fun word_exhausted(): int = "mac#anth_die_int"
+fun word_exhausted(): int = anth_die_int()
 
 fun next_index {fuel:nat} .<fuel>. (
   fuel: int(fuel), map: !PropertyMap(1), text: !ScalarText, i: int, n: int

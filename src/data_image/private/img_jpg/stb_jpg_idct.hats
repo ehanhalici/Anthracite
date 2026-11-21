@@ -96,7 +96,7 @@ in
   else idct_col_full(val_buf, c, d0, d1, d2, d3, d4, d5, d6, d7)
 end
 
-extern fun idct_cols_fuel_exhausted(val_buf: !Buf, data: !Buf, sbase: int, c: int): void = "mac#anth_die_void"
+fun idct_cols_fuel_exhausted(val_buf: !Buf, data: !Buf, sbase: int, c: int): void = anth_die_void()
 
 fun idct_cols_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), val_buf: !Buf, data: !Buf, sbase: int, c: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -136,7 +136,7 @@ in
   idct_row_save(dst, dbase, ev, od)
 end
 
-extern fun idct_rows_fuel_exhausted(dst: !Buf, out_off: int, out_stride: int, val_buf: !Buf, r: int): void = "mac#anth_die_void"
+fun idct_rows_fuel_exhausted(dst: !Buf, out_off: int, out_stride: int, val_buf: !Buf, r: int): void = anth_die_void()
 
 fun idct_rows_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf, out_off: int, out_stride: int, val_buf: !Buf, r: int): void =
   if recursion_fuel_available(recfuel) then (

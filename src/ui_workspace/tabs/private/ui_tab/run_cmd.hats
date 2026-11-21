@@ -4,7 +4,7 @@ in
   run_edit_cmd(d, cmd)
 end
 
-extern fun tabs_cmd_impl_fuel_exhausted(ts: Tabs, idx: int, cmd: Cmd): Tabs = "mac#anth_die_box"
+fun tabs_cmd_impl_fuel_exhausted(ts: Tabs, idx: int, cmd: Cmd): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_cmd_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, cmd: Cmd): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -21,7 +21,7 @@ fun tabs_cmd_impl(ts: Tabs, idx: int, cmd: Cmd): Tabs = tabs_cmd_impl_with_fuel(
 
 implement tabs_cmd(ts, idx, cmd) = tabs_cmd_impl(ts, idx, cmd)
 
-extern fun tabs_ins_impl_fuel_exhausted(ts: Tabs, idx: int, p: ptr, n: int): Tabs = "mac#anth_die_box"
+fun tabs_ins_impl_fuel_exhausted(ts: Tabs, idx: int, p: ptr, n: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_ins_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, p: ptr, n: int): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -40,7 +40,7 @@ implement tabs_ins(ts, idx, p, n) = tabs_ins_impl(ts, idx, p, n)
 
 implement tabs_ins_buf(ts, idx, b, n) = tabs_ins(ts, idx, buf_ptr(b), n)
 
-extern fun tabs_scroll_impl_fuel_exhausted(ts: Tabs, idx: int, dv: int, lim: int): Tabs = "mac#anth_die_box"
+fun tabs_scroll_impl_fuel_exhausted(ts: Tabs, idx: int, dv: int, lim: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_scroll_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, dv: int, lim: int): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -57,7 +57,7 @@ fun tabs_scroll_impl(ts: Tabs, idx: int, dv: int, lim: int): Tabs = tabs_scroll_
 
 implement tabs_scroll(ts, idx, dv, lim) = tabs_scroll_impl(ts, idx, dv, lim)
 
-extern fun tabs_get_scroll_fuel_exhausted(ts: !Tabs, idx: int): int = "mac#anth_die_int"
+fun tabs_get_scroll_fuel_exhausted(ts: !Tabs, idx: int): int = anth_die_int()
 
 fun tabs_get_scroll_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -69,7 +69,7 @@ fun tabs_get_scroll_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tab
 
 implement tabs_get_scroll(ts, idx) = tabs_get_scroll_m(airlock_nat(MAX_REC_FUEL), ts, idx)
 
-extern fun tabs_set_scroll_fuel_exhausted(ts: Tabs, idx: int, nsc: int): Tabs = "mac#anth_die_box"
+fun tabs_set_scroll_fuel_exhausted(ts: Tabs, idx: int, nsc: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_set_scroll_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, nsc: int): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -82,7 +82,7 @@ fun tabs_set_scroll_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs
 
 implement tabs_set_scroll(ts, idx, sc) = tabs_set_scroll_m(airlock_nat(MAX_REC_FUEL), ts, idx, sc)
 
-extern fun tabs_set_caret_fuel_exhausted(ts: Tabs, idx: int, c: int): Tabs = "mac#anth_die_box"
+fun tabs_set_caret_fuel_exhausted(ts: Tabs, idx: int, c: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_set_caret_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, c: int): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -116,7 +116,7 @@ implement tabs_sync_cursor_focus(ts, focused, active_idx) =
 
 datatype TabTextField = TabFieldPath | TabFieldTitle
 
-extern fun tabs_get_buf_fuel_exhausted(ts: !Tabs, idx: int, field: TabTextField, dst: &Buf >> _): void = "mac#anth_die_void"
+fun tabs_get_buf_fuel_exhausted(ts: !Tabs, idx: int, field: TabTextField, dst: &Buf >> _): void = anth_die_void()
 
 fun tabs_get_buf_m {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), ts: !Tabs, idx: int, field: TabTextField, dst: &Buf >> _
@@ -168,7 +168,7 @@ fun rewrite_tab_path(path: &Buf >> _, title: &Buf >> _, old_p: !Buf, new_p: !Buf
     base_name_no_md(path, title)
   end else ()
 
-extern fun tabs_rename_prefix_fuel_exhausted(ts: Tabs, old_p: !Buf, new_p: !Buf): Tabs = "mac#anth_die_box"
+fun tabs_rename_prefix_fuel_exhausted(ts: Tabs, old_p: !Buf, new_p: !Buf): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_rename_prefix_m {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), ts: Tabs, old_p: !Buf, new_p: !Buf
@@ -214,7 +214,7 @@ fun sync_vfs_one(doc: !Doc, path: !Buf, go: Toggle): void =
     ()
   end
 
-extern fun tabs_sync_vfs_impl_fuel_exhausted(ts: !Tabs, idx: int): void = "mac#anth_die_void"
+fun tabs_sync_vfs_impl_fuel_exhausted(ts: !Tabs, idx: int): void = anth_die_void()
 
 fun tabs_sync_vfs_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -233,7 +233,7 @@ fun tabs_sync_vfs_impl(ts: !Tabs, idx: int): void = tabs_sync_vfs_impl_with_fuel
 
 implement tabs_sync_vfs(ts, idx) = tabs_sync_vfs_impl(ts, idx)
 
-extern fun tabs_save_all_physical_impl_fuel_exhausted(ts: !Tabs): void = "mac#anth_die_void"
+fun tabs_save_all_physical_impl_fuel_exhausted(ts: !Tabs): void = anth_die_void()
 
 fun tabs_save_all_physical_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs): void =
   if recursion_fuel_available(recfuel) then (
@@ -272,7 +272,7 @@ fun tab_needs_flush(p2: !Buf, pol: FlushPolicy): bool =
         in dirty end
       end
 
-extern fun tabs_ensure_paths_impl_fuel_exhausted(ts: Tabs, vault: !Buf): Tabs = "mac#anth_die_box"
+fun tabs_ensure_paths_impl_fuel_exhausted(ts: Tabs, vault: !Buf): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_save_paths_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), ts: Tabs, vault: !Buf, pol: FlushPolicy
@@ -307,7 +307,7 @@ in
   buf_set_len(dst, n)
 end
 
-extern fun tabs_copy_fuel_exhausted(ts: !Tabs, idx: int, dst: &Buf >> _): void = "mac#anth_die_void"
+fun tabs_copy_fuel_exhausted(ts: !Tabs, idx: int, dst: &Buf >> _): void = anth_die_void()
 
 fun tabs_copy_impl {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int, dst: &Buf >> _): void =
   if recursion_fuel_available(recfuel) then (

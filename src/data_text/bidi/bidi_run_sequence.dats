@@ -8,7 +8,7 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_runs.sats"
 staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
-extern fun sequence_exhausted(): int = "mac#anth_die_int"
+fun sequence_exhausted(): int = anth_die_int()
 
 fun sequence_size {n:nat} .<n>. (n: int(n), runs: !BidiRuns, run: int, total: int): int =
   if n = 0 then sequence_exhausted() else if ilt(run,0) then sequence_exhausted() else let

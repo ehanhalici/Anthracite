@@ -37,7 +37,7 @@ implement gsub_ligature_info_query(b,info,input,count,start,remaining) =
     rules(airlock_nat(ot_u16(b,child.span,0)),b,child.span,input,count,start,0,remaining) end end
 implement gsub_ligatures_query(b,table,input,count,start,remaining) = let val+ GsubLigatures(info)=table
 in gsub_ligature_info_query(b,info,input,count,start,remaining) end
-extern fun ligature_budget_failed(): int = "mac#anth_die_int"
+fun ligature_budget_failed(): int = anth_die_int()
 implement gsub_ligatures_match(b,table,input,count,start) = let var remaining: int=MAX_REC_FUEL
   val query=gsub_ligatures_query(b,table,input,count,start,remaining)
 in case+ query.status of | LigatureHit() => query.result | LigatureMiss() => query.result

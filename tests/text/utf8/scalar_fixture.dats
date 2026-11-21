@@ -8,7 +8,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/source/text_fields.sats"
 staload "text/utf8/scalar_fixture.sats"
-extern fun scalar_fixture_exhausted(): int = "mac#anth_die_int"
+fun scalar_fixture_exhausted(): int = anth_die_int()
 
 fun cps {n:nat} .<n>. (n: int(n), source: !Buf, p: int, finish: int, values: !Buf, count: int): int =
   if ige(text_skip_space(source,p,finish),finish) then count else if n = 0 then scalar_fixture_exhausted() else let

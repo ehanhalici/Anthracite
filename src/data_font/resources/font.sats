@@ -21,7 +21,6 @@ fun font_tex(f: !Font): uint
 fun font_atlas_w(f: !Font): int
 fun font_atlas_h(f: !Font): int
 fun font_glyph(f: !Font, r: !Rend, cp: int, g: &gmet >> _): void
-fun font_kern(f: !Font, a: int, b: int): int
 fun font_draw(f: !Font, r: !Rend, x: int, y: int, p: ptr, n: int, c: uint): int
 fun font_draw_buf(f: !Font, r: !Rend, x: int, y: int, b: !Buf, n: int, c: uint): int
 fun font_draw_at(f: !Font, r: !Rend, x: int, y: int, b: !Buf, i: int, n: int, c: uint): int

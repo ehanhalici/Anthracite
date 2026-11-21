@@ -19,7 +19,7 @@ in
   end
 end
 
-extern fun parse_tabs_rec_fuel_exhausted(content: !Buf, cursor: int, ts: Tabs, tab_pane: &Buf >> Buf): Tabs = "mac#anth_die_box"
+fun parse_tabs_rec_fuel_exhausted(content: !Buf, cursor: int, ts: Tabs, tab_pane: &Buf >> Buf): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun parse_tabs_rec_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), content: !Buf, cursor: int, ts: Tabs, tab_pane: &Buf >> Buf

@@ -36,8 +36,6 @@ fun shared(f: !Font,r: !Rend): int = let val b=bytes("Ş İ بَّ")
   val drawn=value(font_text_draw(f,r,b,buf_len(b),20,140,0xFFFFFFFFu),51)
   val width=font_width_buf(f,r,b,buf_len(b)) val rendered=font_draw_buf(f,r,20,160,b,buf_len(b),0xFFFFFFFFu)
   val unchanged=ieq(before,mem_live()) andalso ieq(width,51) andalso ieq(rendered,51)
-    andalso ieq(native_text_wrapped_width(f,r,b,buf_len(b)),51)
-    andalso ieq(native_text_wrapped_draw(f,r,b,buf_len(b)),51)
     andalso ieq(native_text_raw_width(f,r,b,buf_len(b)),51)
   val ()=buf_free(b)
 in iadd(iadd(measured,drawn),if unchanged then 0 else 1) end

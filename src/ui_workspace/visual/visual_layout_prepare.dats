@@ -91,7 +91,25 @@ implement visual_layout_prepare_deferred(f,r,d,width,mode) =
     val () = fresh(f,r,d,width,mode,false)
   in performance_phase_end(PERF_PHASE_VISUAL_PREPARE, t0) end
 
-extern fun line_search_exhausted(): int = "mac#anth_die_int"
+(* Lines shaped around the caret by visual_layout_refresh (each side). *)
+#define REFRESH_CARET_LINES 64
+fun stored_view{b:bool}(state: !option_vt(VisualRows,b)): @(bool,int,ViewMode) = case+ state of
+  | None_vt() => @(false,0,ViewEdit())
+  | Some_vt(rows) => let val+ VisualRows(t,m,l,data,n,key,plans)=rows
+      val mode=(case+ key.projection of | VisualRendered() => ViewRead() | VisualSource() => ViewEdit()): ViewMode
+    in @(true,key.width,mode) end
+fun refresh_stored(f: !Font,r: !Rend,d: !Doc,width: int,mode: ViewMode): bool = let
+  val () = visual_layout_prepare_deferred(f,r,d,width,mode)
+  val line = doc_line_of(d,doc_caret(d))
+  val near = @{first=imax(0,isub(line,REFRESH_CARET_LINES)),last=imin(doc_nlines(d),iadd(line,REFRESH_CARET_LINES))}: VisualLineRange
+  val _ = visual_layout_wrap_range(f,r,d,width,mode,near,0L)
+in doc_visual_active(d) end
+implement visual_layout_refresh(f,r,d) =
+  if doc_visual_active(d) then true else let
+    val state=doc_visual_take(d) val @(stored,width,mode)=stored_view(state) val ()=doc_visual_put(d,state)
+  in if stored then refresh_stored(f,r,d,width,mode) else false end
+
+fun line_search_exhausted(): int = anth_die_int()
 fun line_search{n:nat} .<n>. (fuel: int(n),d: !Doc,y: int,lo: int,hi: int): int =
   if fuel = 0 then line_search_exhausted() else if ige(lo,hi) then imax(0,isub(lo,1)) else let
     val mid=iadd(lo,idiv(isub(hi,lo),2))

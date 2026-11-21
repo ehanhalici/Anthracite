@@ -35,7 +35,7 @@ in
   (if ieq(a_ok, 1) andalso ieq(b_ok, 1) andalso ieq(c_ok, 1) andalso ieq(v_ok, 1) andalso ieq(d_ok, 1) andalso ieq(f_ok, 1) andalso ieq(w_ok, 1) andalso ieq(t_ok, 1) then 1 else 0)
 end
 
-extern fun line_node_foldable_fuel_exhausted(d: !Doc, line: int, i: int, n: int): int = "mac#anth_die_int"
+fun line_node_foldable_fuel_exhausted(d: !Doc, line: int, i: int, n: int): int = anth_die_int()
 
 fun line_node_foldable_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, line: int, i: int, n: int
@@ -67,7 +67,7 @@ in
   println! ("L", line, ": st=", st, " step=", step, " fold=", is_f, " end=", fend)
 end
 
-extern fun dump_lines_m_fuel_exhausted(d: !Doc, line: int, n: int): void = "mac#anth_die_void"
+fun dump_lines_m_fuel_exhausted(d: !Doc, line: int, n: int): void = anth_die_void()
 
 fun dump_lines_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, line: int, n: int
@@ -100,7 +100,7 @@ in
   end else ()
 end
 
-extern fun test_toggles_m_fuel_exhausted(d: !Doc, line: int, n: int): void = "mac#anth_die_void"
+fun test_toggles_m_fuel_exhausted(d: !Doc, line: int, n: int): void = anth_die_void()
 
 fun test_toggles_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, line: int, n: int

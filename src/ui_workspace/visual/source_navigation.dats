@@ -19,7 +19,7 @@ fun edit_of(cmd: Cmd): Option_vt(SourceEdit) =
   else if is_cmd(cmd,CMD_DELETE) then Some_vt(SourceDelete()) else None_vt()
 fun command(f: !Font,d: !Doc,cmd: Cmd,scratch: &Buf >> _): Cmd = case+ edit_of(cmd) of
   | ~None_vt() => cmd | ~Some_vt(edit) => if doc_source_edit(f,d,edit,scratch) then CMD_NONE() else cmd
-extern fun exhausted(ts: Tabs): Tabs = "mac#anth_die_box"
+fun exhausted(ts: Tabs): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 fun walk{n:nat} .<n>. (fuel: int(n),f: !Font,ts: Tabs,idx: int,cmd: Cmd,scratch: &Buf >> _): @(Tabs,Cmd) =
   if fuel = 0 then (exhausted(ts),cmd) else case+ ts of
     | ~TNil() => (TNil(),cmd)

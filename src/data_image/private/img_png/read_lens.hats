@@ -24,15 +24,15 @@ in
   symloop(src, n, st, tab, dst)
 end
 
-fun u16(src: !Buf, i: int): int = iadd(buf_get(src, i), ishl(buf_get(src, iadd(i, 1)), 8))
+fun u16(src: !Buf, i: int): int = iadd(buf_get_or_zero(src, i), ishl(buf_get_or_zero(src, iadd(i, 1)), 8))
 
-extern fun stored_cp_fuel_exhausted(src: !Buf, dst: &Buf >> _, at: int, ln: int, i: int): void = "mac#anth_die_void"
+fun stored_cp_fuel_exhausted(src: !Buf, dst: &Buf >> _, at: int, ln: int, i: int): void = anth_die_void()
 
 fun stored_cp_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, dst: &Buf >> _, at: int, ln: int, i: int): void =
   if recursion_fuel_available(recfuel) then (
     if ige(i, ln) then ()
     else let
-      val () = buf_push(dst, buf_get(src, iadd(at, i)))
+      val () = buf_push(dst, buf_get_or_zero(src, iadd(at, i)))
     in
       stored_cp_with_fuel(recfuel - 1, src, dst, at, ln, iadd(i, 1))
     end
@@ -63,7 +63,7 @@ fun block_of(n: int): DeflateBlock =
   else if ieq(n, 2) then BlkDyn()
   else BlkBad()
 
-extern fun blocks_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int = "mac#anth_die_int"
+fun blocks_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int = anth_die_int()
 
 fun blocks_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int =
   if recursion_fuel_available(recfuel) then (
@@ -86,8 +86,8 @@ fun blocks_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf
 fun blocks(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int = blocks_with_fuel(airlock_nat(MAX_REC_FUEL), src, n, st, tab, dst)
 
 fun inflate(src: !Buf, n: int, dst: &Buf >> _): int = let
-  val cmf = buf_get(src, 0)
-  val flg = buf_get(src, 1)
+  val cmf = buf_get_or_zero(src, 0)
+  val flg = buf_get_or_zero(src, 1)
   val tab = buf_make(INFLATE_TAB_INITIAL_BYTES)
   var st: BitS = @{p= 2, nb= 0, acc= 0, err= Off}
   val () = if iand(flg, 32) <> 0 then st.p := iadd(st.p, 4) else ()
@@ -98,10 +98,10 @@ in
 end
 
 fun be32(src: !Buf, i: int): int =
-  iadd(ishl(buf_get(src, i), 24), iadd(ishl(buf_get(src, iadd(i, 1)), 16), iadd(ishl(buf_get(src, iadd(i, 2)), 8), buf_get(src, iadd(i, 3)))))
+  iadd(ishl(buf_get_or_zero(src, i), 24), iadd(ishl(buf_get_or_zero(src, iadd(i, 1)), 16), iadd(ishl(buf_get_or_zero(src, iadd(i, 2)), 8), buf_get_or_zero(src, iadd(i, 3)))))
 
 fun four(src: !Buf, i: int, a: int, b: int, c: int, d: int): bool =
-  ieq(buf_get(src, i), a) andalso ieq(buf_get(src, iadd(i, 1)), b) andalso ieq(buf_get(src, iadd(i, 2)), c) andalso ieq(buf_get(src, iadd(i, 3)), d)
+  ieq(buf_get_or_zero(src, i), a) andalso ieq(buf_get_or_zero(src, iadd(i, 1)), b) andalso ieq(buf_get_or_zero(src, iadd(i, 2)), c) andalso ieq(buf_get_or_zero(src, iadd(i, 3)), d)
 
 fun paeth(a: int, b: int, c: int): int = let
   val p = isub(iadd(a, b), c)
@@ -113,7 +113,7 @@ in
 end
 
 fun out_at(raw: !Buf, stride: int, x: int, y: int): int =
-  if ilt(x, 0) orelse ilt(y, 0) then 0 else buf_get(raw, iadd(imul(y, stride), x))
+  if ilt(x, 0) orelse ilt(y, 0) then 0 else buf_get_or_zero(raw, iadd(imul(y, stride), x))
 
 datatype PngFilt = FiltNone | FiltSub | FiltUp | FiltAvg | FiltPaeth
 
@@ -131,13 +131,13 @@ fun pred_of(f: PngFilt, left: int, up: int, ul: int): int = case+ f of
   | FiltPaeth() => paeth(left, up, ul)
   | FiltNone() => 0
 
-extern fun unfilter_row_fuel_exhausted(src: !Buf, raw: &Buf >> _, base: int, stride: int, bpp: int, y: int, f: PngFilt, x: int): void = "mac#anth_die_void"
+fun unfilter_row_fuel_exhausted(src: !Buf, raw: &Buf >> _, base: int, stride: int, bpp: int, y: int, f: PngFilt, x: int): void = anth_die_void()
 
 fun unfilter_row_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, raw: &Buf >> _, base: int, stride: int, bpp: int, y: int, f: PngFilt, x: int): void =
   if recursion_fuel_available(recfuel) then (
     if ige(x, stride) then ()
     else let
-      val v = buf_get(src, iadd(base, x))
+      val v = buf_get_or_zero(src, iadd(base, x))
       val left = out_at(raw, stride, isub(x, bpp), y)
       val up = out_at(raw, stride, x, isub(y, 1))
       val ul = out_at(raw, stride, isub(x, bpp), isub(y, 1))
@@ -150,14 +150,14 @@ fun unfilter_row_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src
 
 fun unfilter_row(src: !Buf, raw: &Buf >> _, base: int, stride: int, bpp: int, y: int, f: int, x: int): void = unfilter_row_with_fuel(airlock_nat(MAX_REC_FUEL), src, raw, base, stride, bpp, y, filt_of(f), x)
 
-extern fun unfilter_rows_fuel_exhausted(inf: !Buf, raw: &Buf >> _, stride: int, bpp: int, h: int, y: int, p: int): int = "mac#anth_die_int"
+fun unfilter_rows_fuel_exhausted(inf: !Buf, raw: &Buf >> _, stride: int, bpp: int, h: int, y: int, p: int): int = anth_die_int()
 
 fun unfilter_rows_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), inf: !Buf, raw: &Buf >> _, stride: int, bpp: int, h: int, y: int, p: int): int =
   if recursion_fuel_available(recfuel) then (
     if ige(y, h) then 1
     else if ige(p, buf_len(inf)) then 0
     else let
-      val f = buf_get(inf, p)
+      val f = buf_get_or_zero(inf, p)
       val () = unfilter_row(inf, raw, iadd(p, 1), stride, bpp, y, f, 0)
     in
       unfilter_rows_with_fuel(recfuel - 1, inf, raw, stride, bpp, h, iadd(y, 1), iadd(p, iadd(stride, 1)))

@@ -99,7 +99,7 @@ in
   else (if anth_iand(fuzz_rand(s), 1) = 0 then doc_undo(d) else doc_redo(d))
 end
 
-extern fun fuzz_loop_fuel_exhausted(d: !Doc, s: &int >> _, step: int, max_steps: int): bool = "mac#anth_die_int"
+fun fuzz_loop_fuel_exhausted(d: !Doc, s: &int >> _, step: int, max_steps: int): bool = anth_die_bool()
 
 fun fuzz_loop_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, s: &int >> _, step: int, max_steps: int

@@ -25,68 +25,75 @@ fun menu_hover_update(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w
 fun seen_bool(b: bool): void =
   if b then () else ()
 
-fun exec_format_action(ts: Tabs, idx: int, act: ContextAction, done: &bool >> _): Tabs =
-  case+ act of
-  | CtxWikiLink() => (done := true; tabs_wrap(ts, idx, "[[", 2, "]]", 2))
-  | CtxExtLink() => (done := true; tabs_wrap(ts, idx, "[", 1, "](https://)", 11))
-  | CtxBold() => (done := true; tabs_wrap(ts, idx, "**", 2, "**", 2))
-  | CtxItalic() => (done := true; tabs_wrap(ts, idx, "*", 1, "*", 1))
-  | CtxStrike() => (done := true; tabs_wrap(ts, idx, "~~", 2, "~~", 2))
-  | CtxHighlight() => (done := true; tabs_wrap(ts, idx, "==", 2, "==", 2))
-  | _ => ts
+(* Markdown edits: every one changes the buffer, then syncs the virtual file. *)
+fun md_synced(ts: Tabs, idx: int): Tabs = let val () = tabs_sync_vfs(ts, idx) in ts end
 
-fun exec_heading_action(ts: Tabs, idx: int, act: ContextAction, done: &bool >> _): Tabs =
-  case+ act of
-  | CtxHeading1() => (done := true; tabs_set_line_prefix(ts, idx, "# ", 2))
-  | CtxHeading2() => (done := true; tabs_set_line_prefix(ts, idx, "## ", 3))
-  | CtxHeading3() => (done := true; tabs_set_line_prefix(ts, idx, "### ", 4))
-  | CtxHeading4() => (done := true; tabs_set_line_prefix(ts, idx, "#### ", 5))
-  | CtxHeading5() => (done := true; tabs_set_line_prefix(ts, idx, "##### ", 6))
-  | CtxHeading6() => (done := true; tabs_set_line_prefix(ts, idx, "###### ", 7))
-  | _ => ts
+fun md_wrap(ts: Tabs, idx: int, left: string, right: string): Tabs =
+  md_synced(tabs_wrap(ts, idx, left, c_strlen(left), right, c_strlen(right)), idx)
 
-fun exec_para_action(ts: Tabs, idx: int, act: ContextAction, done: &bool >> _): Tabs =
-  case+ act of
-  | CtxBulletList() => (done := true; tabs_set_line_prefix(ts, idx, "- ", 2))
-  | CtxNumberList() => (done := true; tabs_set_line_prefix(ts, idx, "1. ", 3))
-  | CtxTaskList() => (done := true; tabs_set_line_prefix(ts, idx, "- [ ] ", 6))
-  | _ => exec_heading_action(ts, idx, act, done)
+fun md_prefix(ts: Tabs, idx: int, marker: string): Tabs =
+  md_synced(tabs_set_line_prefix(ts, idx, marker, c_strlen(marker)), idx)
 
 fun tabs_ins_lit(ts: Tabs, idx: int, s: string): Tabs =
   tabs_ins(ts, idx, c_str_ptr(s), c_strlen(s))
 
-fun exec_insert_action(ts: Tabs, idx: int, act: ContextAction, done: &bool >> _): Tabs =
-  case+ act of
-  | CtxFootnote() => (done := true; tabs_wrap(ts, idx, "[^", 2, "]", 1))
-  | CtxTable() => (done := true; tabs_ins_lit(ts, idx, "| Sütun 1 | Sütun 2 |\n| --- | --- |\n|  |  |\n"))
-  | CtxCallout() => (done := true; tabs_ins_lit(ts, idx, "\n> [!note] Başlık\n> "))
-  | CtxHr() => (done := true; tabs_ins_lit(ts, idx, "\n---\n"))
-  | CtxCodeBlock() => (done := true; tabs_wrap(ts, idx, "```\n", 4, "\n```", 4))
-  | CtxMathBlock() => (done := true; tabs_wrap(ts, idx, "$$\n", 3, "\n$$", 3))
-  | _ => ts
+fun md_insert(ts: Tabs, idx: int, text: string): Tabs = md_synced(tabs_ins_lit(ts, idx, text), idx)
 
-fun exec_clip_action(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int, act: ContextAction): Tabs =
+fun exec_wrap_edit(ts: Tabs, idx: int, e: WrapEdit): Tabs =
+  case+ e of
+  | WrapWikiLink() => md_wrap(ts, idx, "[[", "]]")
+  | WrapExtLink() => md_wrap(ts, idx, "[", "](https://)")
+  | WrapBold() => md_wrap(ts, idx, "**", "**")
+  | WrapItalic() => md_wrap(ts, idx, "*", "*")
+  | WrapStrike() => md_wrap(ts, idx, "~~", "~~")
+  | WrapHighlight() => md_wrap(ts, idx, "==", "==")
+  | WrapFootnote() => md_wrap(ts, idx, "[^", "]")
+  | WrapCodeBlock() => md_wrap(ts, idx, "```\n", "\n```")
+  | WrapMathBlock() => md_wrap(ts, idx, "$$\n", "\n$$")
+
+fun exec_prefix_edit(ts: Tabs, idx: int, e: PrefixEdit): Tabs =
+  case+ e of
+  | PrefixBulletList() => md_prefix(ts, idx, "- ")
+  | PrefixNumberList() => md_prefix(ts, idx, "1. ")
+  | PrefixTaskList() => md_prefix(ts, idx, "- [ ] ")
+  | PrefixHeading1() => md_prefix(ts, idx, "# ")
+  | PrefixHeading2() => md_prefix(ts, idx, "## ")
+  | PrefixHeading3() => md_prefix(ts, idx, "### ")
+  | PrefixHeading4() => md_prefix(ts, idx, "#### ")
+  | PrefixHeading5() => md_prefix(ts, idx, "##### ")
+  | PrefixHeading6() => md_prefix(ts, idx, "###### ")
+
+fun exec_insert_edit(ts: Tabs, idx: int, e: InsertEdit): Tabs =
+  case+ e of
+  | InsertTable() => md_insert(ts, idx, "| Sütun 1 | Sütun 2 |\n| --- | --- |\n|  |  |\n")
+  | InsertCallout() => md_insert(ts, idx, "\n> [!note] Başlık\n> ")
+  | InsertHr() => md_insert(ts, idx, "\n---\n")
+
+fun exec_cut(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
+  val () = copy_if(ts, idx, s.clip, On)
+  val () = (plat_own(p, false); plat_own(p, true))
+  val ts2 = tabs_cmd(ts, idx, CMD_CUT)
+  val () = tabs_sync_vfs(ts2, idx)
+in ts2 end
+
+fun exec_copy(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
+  val () = copy_if(ts, idx, s.clip, On)
+  val () = if ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0) then
+    copy_fallback_node_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, s.hiti, s.clip)
+  else ()
+  val () = (plat_own(p, false); plat_own(p, true))
+in ts end
+
+fun exec_clip_action(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int, act: ClipAction): Tabs =
   case+ act of
-  | CtxCut() => let
-      val () = copy_if(ts, idx, s.clip, On)
-      val () = (plat_own(p, false); plat_own(p, true))
-      val ts2 = tabs_cmd(ts, idx, CMD_CUT)
-      val () = tabs_sync_vfs(ts2, idx)
-    in ts2 end
-  | CtxCopy() => let
-      val () = copy_if(ts, idx, s.clip, On)
-      val () = if ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0) then
-        copy_fallback_node_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, s.hiti, s.clip)
-      else ()
-      val () = (plat_own(p, false); plat_own(p, true))
-    in ts end
-  | CtxPaste() => (s.paste_plain := Off; s.paste := On; plat_paste(p, false); ts)
-  | CtxPastePlain() => (s.paste_plain := On; s.paste := On; plat_paste(p, false); ts)
-  | CtxSelectAll() => tabs_cmd(ts, idx, CMD_SELECT_ALL)
-  | CtxImgCopy() => (clip_image(ts, idx, s.hiti, s.vault, s.clip, On); plat_own(p, false); plat_own(p, true); ts)
-  | CtxImgReveal() => (s.side := SideFiles; ts)
-  | CtxImgRemove() => del_go(ts, idx, s.hiti, On)
-  | _ => ts
+  | ClipCut() => exec_cut(s, p, ts, idx)
+  | ClipCopy() => exec_copy(s, p, ts, idx)
+  | ClipPaste() => (s.paste_plain := Off; s.paste := On; plat_paste(p, false); ts)
+  | ClipPastePlain() => (s.paste_plain := On; s.paste := On; plat_paste(p, false); ts)
+  | ClipSelectAll() => tabs_cmd(ts, idx, CMD_SELECT_ALL)
+  | ClipImgCopy() => (clip_image(ts, idx, s.hiti, s.vault, s.clip, On); plat_own(p, false); plat_own(p, true); ts)
+  | ClipImgReveal() => (s.side := SideFiles; ts)
+  | ClipImgRemove() => del_go(ts, idx, s.hiti, On)
 
 fun prefill_rename_prompt(s: &App_record >> _): void = let
   val row = s.menu_tree_idx
@@ -141,27 +148,22 @@ in
   end else ts0
 end
 
-fun exec_md_step(ts: Tabs, idx: int, act: ContextAction, done: &bool >> _): Tabs = let
-  val t1: Tabs = exec_format_action(ts, idx, act, done)
-  val t2: Tabs = (if done then t1 else exec_para_action(t1, idx, act, done)): Tabs
-in
-  (if done then t2 else exec_insert_action(t2, idx, act, done)): Tabs
-end
+fun exec_tree_action(s: &App_record >> _, ts0: Tabs, act: TreeAction): Tabs =
+  case+ act of
+  | TreeActNewNote() => (begin_prompt(s, PromptNewFile); ts0)
+  | TreeActNewDir() => (begin_prompt(s, PromptNewFolder); ts0)
+  | TreeActDuplicate() => (exec_tree_duplicate(s); ts0)
+  | TreeActRename() => (prefill_rename_prompt(s); ts0)
+  | TreeActDelete() => exec_tree_delete(s, ts0)
 
 fun execute_context_action(s: &App_record >> _, p: !Plat, ts0: Tabs, idx: int, act: ContextAction): Tabs =
   case+ act of
-  | CtxTreeNewNote() => (begin_prompt(s, PromptNewFile); ts0)
-  | CtxTreeNewDir() => (begin_prompt(s, PromptNewFolder); ts0)
-  | CtxTreeDuplicate() => (exec_tree_duplicate(s); ts0)
-  | CtxTreeRename() => (prefill_rename_prompt(s); ts0)
-  | CtxTreeDelete() => exec_tree_delete(s, ts0)
-  | _ => let
-      var done: bool = false
-      val t3: Tabs = exec_md_step(ts0, idx, act, done)
-    in
-      if done then (tabs_sync_vfs(t3, idx); t3)
-      else exec_clip_action(s, p, t3, idx, act)
-    end
+  | ~CtxNone() => ts0
+  | ~CtxWrap(e) => exec_wrap_edit(ts0, idx, e)
+  | ~CtxPrefix(e) => exec_prefix_edit(ts0, idx, e)
+  | ~CtxInsert(e) => exec_insert_edit(ts0, idx, e)
+  | ~CtxClip(c) => exec_clip_action(s, p, ts0, idx, c)
+  | ~CtxTree(t) => exec_tree_action(s, ts0, t)
 
 fun handle_menu_click_v2(
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend, ts0: Tabs, idx: int, x: int, y: int, keep_open: &bool >> _

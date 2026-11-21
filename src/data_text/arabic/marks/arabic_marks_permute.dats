@@ -1,5 +1,5 @@
 #include "data_text/arabic/marks/arabic_marks_internal.hats"
-extern fun arabic_permutation_failed(): void = "mac#anth_die_void"
+fun arabic_permutation_failed(): void = anth_die_void()
 fun cycle{n:nat} .<n>. (left: int(n),source: !ScalarText,permutation: !Buf,start: int,node: int,carry: ArabicMarkUnit): void =
   if left = 0 then arabic_permutation_failed() else let val target=buf_get32(permutation,node)
   in if ilt(target,0) orelse ige(target,scalar_count(source)) then arabic_permutation_failed() else let

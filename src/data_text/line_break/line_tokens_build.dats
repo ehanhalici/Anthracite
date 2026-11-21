@@ -13,7 +13,7 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/unicode_db.sats"
 
 typedef BuildState = @{count=int,previous=LineClass}
-extern fun line_build_exhausted(): int = "mac#anth_die_int"
+fun line_build_exhausted(): int = anth_die_int()
 
 fun normalized_token(t: LineToken): LineToken =
   if line_is_combining(t.kind) then line_unbound_mark(t) else t

@@ -52,7 +52,7 @@ in
   end
 end
 
-extern fun doc_find_child_fuel_exhausted(d: !Doc, c: int, kind: NodeKind): int = "mac#anth_die_int"
+fun doc_find_child_fuel_exhausted(d: !Doc, c: int, kind: NodeKind): int = anth_die_int()
 
 fun doc_find_child_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, c: int, kind: NodeKind
@@ -166,7 +166,7 @@ in
   end
 end
 
-extern fun count_nl_fuel_exhausted(d: !Doc, p: int, en: int, lines: int): int = "mac#anth_die_int"
+fun count_nl_fuel_exhausted(d: !Doc, p: int, en: int, lines: int): int = anth_die_int()
 
 fun count_nl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: int, en: int, lines: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -183,7 +183,7 @@ in
   else iand(doc_node_flags(d, i), FL_FOLDABLE) != 0
 end
 
-extern fun clear_flags_m_fuel_exhausted(d: !Doc, i: int, n: int): void = "mac#anth_die_void"
+fun clear_flags_m_fuel_exhausted(d: !Doc, i: int, n: int): void = anth_die_void()
 
 fun clear_flags_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, i: int, n: int

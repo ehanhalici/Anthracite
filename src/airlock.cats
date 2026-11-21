@@ -52,11 +52,13 @@ static inline int anth_airlock_span(int lo, int hi)
   return hi - lo;
 }
 
-static inline int anth_die_msg(void)
+/* The only way out of an exhausted budget. _Noreturn is what makes the
+   polymorphic ATS primitives (anth_die_box{a}(): a, anth_die_drop) sound: no
+   call ever produces the value its type claims. */
+static inline _Noreturn void anth_die_abort(void)
 {
   fprintf(stderr, "event=recursion_fuel status=failed\n");
   abort();
-  return 0;
 }
 
 static inline int anth_airlock_i32(long long value)
@@ -68,10 +70,11 @@ static inline int anth_airlock_i32(long long value)
   return (int)value;
 }
 
-#define anth_die_void(...) (anth_die_msg())
-#define anth_die_int(...) (anth_die_msg())
-#define anth_die_bool(...) (anth_die_msg(), 0)
-#define anth_die_dbl(...) (anth_die_msg(), 0.0)
-#define anth_die_box(...) (anth_die_msg(), (void *)0)
+#define anth_die_void(...) (anth_die_abort())
+#define anth_die_int(...) (anth_die_abort(), 0)
+#define anth_die_bool(...) (anth_die_abort(), 0)
+#define anth_die_dbl(...) (anth_die_abort(), 0.0)
+#define anth_die_box(...) (anth_die_abort(), (void *)0)
+#define anth_airlock_int(x) (x)
 
 #endif

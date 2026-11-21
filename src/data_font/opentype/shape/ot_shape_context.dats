@@ -1,6 +1,6 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 staload "os/fs.sats"
-extern fun shape_literal_failed(): int = "mac#anth_die_int"
+fun shape_literal_failed(): int = anth_die_int()
 fun copy{n:nat} .<n>. (left: int(n),text: string,b: !Buf,index: int): void =
   if left = 0 then () else let val ()=buf_set(b,index,c_str_byte(text,index))
   in copy(left-1,text,b,iadd(index,1)) end

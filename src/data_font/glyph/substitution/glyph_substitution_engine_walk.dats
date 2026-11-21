@@ -1,5 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
-extern fun substitution_walk_failed(): int = "mac#anth_die_int"
+fun substitution_walk_failed(): int = anth_die_int()
 fun invariant(): GlyphSubstitutionCounts = let val failed=substitution_walk_failed()
 in @{status=GlyphPassReference(),visited=failed,matches=0} end
 fun walk{n:nat} .<n>. (left: int(n),b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,

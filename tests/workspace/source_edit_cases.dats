@@ -8,7 +8,7 @@ staload "data_text/grapheme/source_grapheme.sats"
 staload "ui_workspace/visual/source_navigation.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
-extern fun failed(): int = "mac#anth_die_int"
+fun failed(): int = anth_die_int()
 fun bytes(s: string): Buf = let val n=c_strlen(s) val b=buf_make(n)
   fun copy{k:nat} .<k>. (left: int(k),i: int,b: !Buf,s: string): void =
     if left = 0 then () else let val ()=buf_set(b,i,c_str_byte(s,i)) in copy(left-1,iadd(i,1),b,s) end

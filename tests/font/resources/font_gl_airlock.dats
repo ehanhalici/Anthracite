@@ -6,7 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "core_render/gl.sats"
 staload "font/resources/font_gl_airlock.sats"
-extern fun frame_capacity_failed(): void = "mac#anth_die_void"
+fun frame_capacity_failed(): void = anth_die_void()
 (* Validate RGBA capacity before handing the owned bytes to the GL driver. *)
 implement font_gl_read_pixels(b,w,h) =
   if ilt(w,1) orelse ilt(h,1) orelse igt(h,idiv(idiv(buf_cap(b),4),w)) then frame_capacity_failed()

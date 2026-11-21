@@ -13,8 +13,8 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "text/arabic/joining/arabic_join_contracts.sats"
-extern fun nominal_failed(): GlyphRun(0) = "mac#anth_die_box"
-extern fun plan_failed(): ArabicMaskPlan = "mac#anth_die_box"
+fun nominal_failed(): GlyphRun(0) = anth_die_box()
+fun plan_failed(): ArabicMaskPlan = anth_die_box()
 fun copy{n:nat} .<n>. (n: int(n),source: string,b: !Buf,i: int): void =
   if n = 0 then () else let val ()=buf_set(b,i,c_str_byte(source,i)) in copy(n-1,source,b,iadd(i,1)) end
 implement arabic_test_bytes(source) = let

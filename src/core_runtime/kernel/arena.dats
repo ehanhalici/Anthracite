@@ -12,6 +12,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+staload "airlock.sats"
 staload "core_runtime/kernel/arena.sats"
 %{^
 #define ANTH_KERNEL_ARENA_IMPL 1
@@ -150,13 +151,13 @@ fun int_of(x: lint): int = g0int2int_lint_int(x)
 fun int_ge(a: int, b: int): bool = a >= b
 fun lmin(a: lint, b: lint): lint = if a < b then a else b
 
-fun clamp_hid(i: int): maybe_hid = let val i = g1ofg0(i) in
+fun clamp_hid(i: int): maybe_hid = let val i = airlock_int(i) in
   if i >= 0 then (if i < HEAPS then i else ~1) else ~1 end
-fun clamp_seg(i: int): maybe_seg = let val i = g1ofg0(i) in
+fun clamp_seg(i: int): maybe_seg = let val i = airlock_int(i) in
   if i >= 0 then (if i < SEGS_MAX then i else ~1) else ~1 end
-fun clamp_cls(i: int): cls = let val i = g1ofg0(i) in
+fun clamp_cls(i: int): cls = let val i = airlock_int(i) in
   if i >= 0 then (if i < NCLASS then i else NCLASS - 1) else 0 end
-fun clamp_page(i: int): pg = let val i = g1ofg0(i) in
+fun clamp_page(i: int): pg = let val i = airlock_int(i) in
   if i >= 0 then (if i < PAGES then i else 0) else 0 end
 fun seg_offset(s: seg): lint = lint_of(s) * SEG_SIZE
 
@@ -174,19 +175,21 @@ fun fill_class_of{i:nat | i <= CLASS_INDEX} .<CLASS_INDEX-i>. (i: int i, c: cls)
   if i < CLASS_INDEX then let val c = smallest_fit(c, i * 16) val () = k_set_class_of(i, c) in fill_class_of(i + 1, c) end
   else ()
 fun build_classes(): void = let val () = fill_linear(0) val () = fill_doublings(8, 128) in fill_class_of(0, 0) end
-fun class_for(size: lint): cls = let val i = g1ofg0(int_of((size + 15L) / 16L)) in
+fun class_for(size: lint): cls = let val i = airlock_int(int_of((size + 15L) / 16L)) in
   if i >= 0 then (if i < CLASS_INDEX then clamp_cls(k_class_of(i)) else NCLASS - 1) else 0 end
 
 (* ---- reservation ---- *)
 fun env_first(name: string): int = let val v = k_getenv(name) in
   if stropt_is_some(v) then let val s = stropt_unsome(v) in
     if string_isnot_empty(s) then char2int0(string_head(s)) else 0 end else 0 end
-fun env_digits{n:nat}(s: string n, i: int, acc: lint): lint = let val i = g1ofg0(i) in
+(* left: characters not yet read; one per step, so the walk ends at the string end. *)
+fun env_digits{n:nat}{k:nat} .<k>. (s: string n, left: int k, i: int, acc: lint): lint =
+  if left = 0 then acc else let val i = airlock_int(i) in
   if i >= 0 then (if i < sz2i(string1_length(s)) then let val c = char2int0(string_get_at(s, i2sz(i))) in
-      if c >= 48 andalso c <= 57 andalso acc < 100000000000000L then env_digits(s, i + 1, acc * 10L + lint_of(c - 48)) else acc end
+      if c >= 48 andalso c <= 57 andalso acc < 100000000000000L then env_digits(s, left - 1, i + 1, acc * 10L + lint_of(c - 48)) else acc end
     else acc) else acc end
 fun env_bytes(name: string): lint = let val v = k_getenv(name) in
-  if stropt_is_some(v) then env_digits(stropt_unsome(v), 0, 0L) else 0L end
+  if stropt_is_some(v) then let val s = stropt_unsome(v) in env_digits(s, sz2i(string1_length(s)), 0, 0L) end else 0L end
 
 fun reserve_bytes(): lint = let
   val phys = k_phys_bytes()
@@ -250,7 +253,7 @@ fun best_span{k:nat} .<k>. (cur: maybe_seg, prev: int, want: lint, best: int, be
   if left = 0 then @(best, best_prev) else if cur < 0 then @(best, best_prev) else let
     val span = k_seg_span(cur)
     val better = span >= want andalso (best < 0 orelse span < span_of(best))
-  in best_span(list_seg(k_seg_next(cur)), cur, want, if better then g0ofg1(cur) else best, if better then prev else best_prev, left - 1) end
+  in best_span(list_seg(k_seg_next(cur)), cur, want, if better then airlock_int0(cur) else best, if better then prev else best_prev, left - 1) end
 fun pop_span(b: bucket, want: lint): int = let
   val @(best, prev) = best_span(list_seg(k_large_free(b)), ~1, want, ~1, ~1, SEGS_MAX)
   val found = clamp_seg(best)
@@ -262,7 +265,7 @@ in if found < 0 then ~1 else let
 fun pop_bigger{b:nat | b <= BUCKETS + 1} .<BUCKETS+1-b>. (b: int b, want: lint): int =
   if b <= BUCKETS then let val s = pop_span(b, want) in if s >= 0 then s else pop_bigger(b + 1, want) end else ~1
 fun exact_bucket(segments: lint): int = if segments <= lint_of(BUCKETS) then int_of(segments) else 0
-fun as_bucket(i: int): bucket = let val i = g1ofg0(i) in if i >= 0 then (if i <= BUCKETS then i else 0) else 0 end
+fun as_bucket(i: int): bucket = let val i = airlock_int(i) in if i >= 0 then (if i <= BUCKETS then i else 0) else 0 end
 
 (* Reuse a cached span first: exact size, else (for large blocks) the
    smallest bigger one, keeping its full span so it returns to its own bucket
@@ -363,7 +366,7 @@ fun fresh_segment(h: hid): bool = let val @(found, _) = span_take(1L, true) val 
 fun new_page(h: hid, c: cls): bool =
   if k_heap_next_page(h) >= PAGES andalso not(fresh_segment(h)) then false else let
     val s = clamp_seg(k_heap_segment(h))
-    val page = g1ofg0(k_heap_next_page(h))
+    val page = airlock_int(k_heap_next_page(h))
   in if s < 0 then false else if page < 1 then false else if page >= PAGES then false else let
       val () = k_heap_set_next_page(h, page + 1)
       val () = k_seg_set_class(s, page, c)
@@ -406,8 +409,13 @@ fun usable(p: ptr): lint = if ptr_is_null(p) then 0L else if not(in_arena(p)) th
   if s < 0 then 0L else if k_seg_kind(s) = SEG_LARGE then k_seg_usable(s)
   else let val @(_, c) = validate_small(p) in lint_of(k_class_size(c)) end end
 
-fun remote_push(owner: hid, p: ptr): void = let val seen = k_heap_remote_load(owner) val () = k_block_set_next(p, seen) in
-  if k_heap_remote_cas(owner, seen, p) then () else remote_push(owner, p) end
+(* Lock-free push: a CAS fails only when another thread's push succeeded, so
+   MAX_REC_FUEL consecutive failures is a broken protocol and stops the process. *)
+fun remote_push_with_fuel{f:nat} .<f>. (fuel: int f, owner: hid, p: ptr): void =
+  if fuel = 0 then k_die("remote_push fuel") else let
+  val seen = k_heap_remote_load(owner) val () = k_block_set_next(p, seen) in
+  if k_heap_remote_cas(owner, seen, p) then () else remote_push_with_fuel(fuel - 1, owner, p) end
+fun remote_push(owner: hid, p: ptr): void = remote_push_with_fuel(airlock_nat(MAX_REC_FUEL), owner, p)
 
 (* Statistics tag of a freed block for arena_freed_slot: the owner thread's
    slot + 1 when another thread owns the heap, else 0. *)

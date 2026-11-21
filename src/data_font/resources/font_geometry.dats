@@ -22,7 +22,7 @@ staload "data_font/resources/private/font_storage.sats"
 staload "data_font/raster/private/font_math.sats"
 staload "data_font/resources/private/font_geometry.sats"
 
-extern fun quad_fuel_exhausted(f: !Font, x0: int, y0: int, x1: int, y1: int, x2: int, y2: int, depth: int): void = "mac#anth_die_void"
+fun quad_fuel_exhausted(f: !Font, x0: int, y0: int, x1: int, y1: int, x2: int, y2: int, depth: int): void = anth_die_void()
 
 fun quad_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, x0: int, y0: int, x1: int, y1: int, x2: int, y2: int, depth: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -56,7 +56,7 @@ fun pix_y(y: int, maxy: int, sc: double): int = iround(n_i2d(maxy - y) * sc) + 8
 fun emit_xy(f: !Font, x0: int, y0: int, x1: int, y1: int, minx: int, maxy: int, sc: double): void =
   edge_push(f, pix_x(x0, minx, sc), pix_y(y0, maxy, sc), pix_x(x1, minx, sc), pix_y(y1, maxy, sc))
 
-extern fun rot_copy_fuel_exhausted(f: !Font, n: int, s: int, i: int): void = "mac#anth_die_void"
+fun rot_copy_fuel_exhausted(f: !Font, n: int, s: int, i: int): void = anth_die_void()
 
 fun rot_copy_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, n: int, s: int, i: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -71,7 +71,7 @@ fun rot_copy_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Fon
 
 fun rot_copy(f: !Font, n: int, s: int, i: int): void = rot_copy_with_fuel(airlock_nat(MAX_REC_FUEL), f, n, s, i)
 
-extern fun rot_back_fuel_exhausted(f: !Font, n: int, i: int): void = "mac#anth_die_void"
+fun rot_back_fuel_exhausted(f: !Font, n: int, i: int): void = anth_die_void()
 
 fun rot_back_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, n: int, i: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -85,7 +85,7 @@ fun rot_back_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Fon
 
 fun rot_back(f: !Font, n: int, i: int): void = rot_back_with_fuel(airlock_nat(MAX_REC_FUEL), f, n, i)
 
-extern fun find_on_fuel_exhausted(f: !Font, n: int, i: int): int = "mac#anth_die_int"
+fun find_on_fuel_exhausted(f: !Font, n: int, i: int): int = anth_die_int()
 
 fun find_on_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, n: int, i: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -102,7 +102,7 @@ in
   push_out(f, n, mx, my, 1)
 end
 
-extern fun contour_loop_fuel_exhausted(f: !Font, k: int, clen: int, a: int, n: int): int = "mac#anth_die_int"
+fun contour_loop_fuel_exhausted(f: !Font, k: int, clen: int, a: int, n: int): int = anth_die_int()
 
 fun contour_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, k: int, clen: int, a: int, n: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -150,7 +150,7 @@ in
           pix_x(x2, minx, sc), pix_y(y2, maxy, sc), 4)
 end
 
-extern fun contour_walk_fuel_exhausted(f: !Font, i: int, n: int, minx: int, maxy: int, sc: double): void = "mac#anth_die_void"
+fun contour_walk_fuel_exhausted(f: !Font, i: int, n: int, minx: int, maxy: int, sc: double): void = anth_die_void()
 
 fun contour_walk {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, i: int, n: int, minx: int, maxy: int, sc: double): void =
   if recursion_fuel_available(recfuel) then (
@@ -183,7 +183,7 @@ fun one_contour(f: !Font, a: int, b: int, minx: int, maxy: int, sc: double): voi
     walk_contour(f, n1, minx, maxy, sc)
   end
 
-extern fun contours_fuel_exhausted(f: !Font, ci: int, nends: int, minx: int, maxy: int, sc: double): void = "mac#anth_die_void"
+fun contours_fuel_exhausted(f: !Font, ci: int, nends: int, minx: int, maxy: int, sc: double): void = anth_die_void()
 
 fun contours_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, ci: int, nends: int, minx: int, maxy: int, sc: double): void =
   if recursion_fuel_available(recfuel) then (
@@ -271,7 +271,7 @@ fun cff_contours_loop {n:nat} .<n>. (
 implement cff_contours(f, ci, nends, minx, maxy, sc) =
   cff_contours_loop(airlock_nat(imax(0, isub(nends, ci))), f, ci, nends, minx, maxy, sc)
 
-extern fun bbox_fuel_exhausted(f: !Font, i: int, n: int, minx: &int, miny: &int, maxx: &int, maxy: &int): void = "mac#anth_die_void"
+fun bbox_fuel_exhausted(f: !Font, i: int, n: int, minx: &int, miny: &int, maxx: &int, maxy: &int): void = anth_die_void()
 
 fun bbox_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, i: int, n: int, minx: &int, miny: &int, maxx: &int, maxy: &int): void =
   if recursion_fuel_available(recfuel) then (

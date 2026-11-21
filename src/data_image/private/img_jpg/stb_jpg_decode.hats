@@ -268,7 +268,7 @@ fun skip_jpeg_junk {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, 
   if recursion_fuel_available(recfuel) then (
     if ige(bst.src_pos, nsrc) then JPG_MARK_NONE
     else let
-      val x = buf_get(src, bst.src_pos)
+      val x = buf_get_or_zero(src, bst.src_pos)
       val () = bst.src_pos := iadd(bst.src_pos, 1)
     in
       if ine(x, 255) then skip_jpeg_junk(recfuel - 1, src, nsrc, bst)
@@ -454,7 +454,7 @@ end
 
 fun stbi_jpeg_decode_entry(src: !Buf, wout: &int >> _, hout: &int >> _): Buf = let
   val nsrc = buf_len(src)
-  val is_valid = igt(nsrc, 3) andalso ieq(buf_get(src, 0), 255) andalso ieq(buf_get(src, 1), 216)
+  val is_valid = igt(nsrc, 3) andalso ieq(buf_get_or_zero(src, 0), 255) andalso ieq(buf_get_or_zero(src, 1), 216)
 in
   if not(is_valid) then let
     val () = wout := 0 and () = hout := 0

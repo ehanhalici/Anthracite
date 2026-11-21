@@ -46,7 +46,7 @@ in case+ m of | MoveUp() => doc_set_caret_move(d,target) | MoveDown() => doc_set
 fun command(f: !Font,r: !Rend,d: !Doc,cmd: Cmd,scratch: &Buf >> _): Cmd =
   if not(font_text_active(f)) then cmd else case+ vertical_of(cmd) of
     | ~None_vt() => cmd | ~Some_vt(m) => if not(refresh(f,r,d)) then cmd else let val ()=move(f,d,m,scratch) in CMD_NONE() end
-extern fun exhausted(ts: Tabs): Tabs = "mac#anth_die_box"
+fun exhausted(ts: Tabs): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 fun walk{n:nat} .<n>. (fuel: int(n),f: !Font,r: !Rend,ts: Tabs,idx: int,cmd: Cmd,scratch: &Buf >> _): @(Tabs,Cmd) =
   if fuel = 0 then (exhausted(ts),cmd) else case+ ts of
     | ~TNil() => (TNil(),cmd)

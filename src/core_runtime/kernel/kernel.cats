@@ -70,10 +70,6 @@ void *anth_search_unpark(int chunk);
 #define anth_k_take_box(w, k) anth_workers_take((w), (k))
 #define anth_k_park_box(c, x) anth_search_park((c), (void *)(x))
 #define anth_k_unpark_box(c) anth_search_unpark((c))
-#define anth_k_submit_wrap(w, x) anth_k_submit_box((w), 0, (x))
-#define anth_k_take_wrap(w) anth_k_take_box((w), 0)
-#define anth_k_submit_search(w, x) anth_k_submit_box((w), 1, (x))
-#define anth_k_take_search(w) anth_k_take_box((w), 1)
 
 /* ---- SIGPROF sampler: developer tool, only with -DANTHRACITE_PROFILER=ON ---- */
 #ifdef ANTHRACITE_PROFILER
@@ -143,8 +139,14 @@ extern char anth_root_path[ANTH_PATH_BYTES];
 void *anth_worker_main(void *index);
 void *anth_worker_context_open(void);
 void anth_worker_context_free(void *context);
-void *anth_worker_run_wrap(void *context, void *job);
-void *anth_worker_run_search(void *context, void *job);
+void *anth_worker_run(void *context, void *job);
+/* Default for executables that start the pool without the ATS job runner:
+   running a job there is a build error caught at run time, never a no-op.
+   The weak default itself must not be noreturn: it shares a translation unit
+   with the caller, which would then drop the code after the call even when
+   the strong ATS definition returns. */
+static inline _Noreturn void anth_k_runtime_missing(void) {
+  fputs("event=worker_run status=failed reason=no_worker_runtime\n", stderr); abort(); }
 
 #define ANTH_KERNEL_POOL_ROOTS() \
   AnthWorkerRoot anth_root_pool[ANTH_POOL_MAX]; alignas(64) _Atomic int anth_root_pool_state; \
@@ -155,8 +157,8 @@ void *anth_worker_run_search(void *context, void *job);
   unsigned char anth_root_text[ANTH_TEXT_BYTES]; char anth_root_path[ANTH_PATH_BYTES]; \
   __attribute__((weak)) void *anth_worker_context_open(void) { return NULL; } \
   __attribute__((weak)) void anth_worker_context_free(void *context) { (void)context; } \
-  __attribute__((weak)) void *anth_worker_run_wrap(void *context, void *job) { (void)context; return job; } \
-  __attribute__((weak)) void *anth_worker_run_search(void *context, void *job) { (void)context; return job; }
+  __attribute__((weak)) void *anth_worker_run(void *context, void *job) { \
+    (void)context; (void)job; anth_k_runtime_missing(); return NULL; }
 
 #define ANTH_R(w, r) (anth_root_pool[(w)].ring[(r)])
 #define anth_k_ring_tail_relaxed(w, r) atomic_load_explicit(&ANTH_R(w, r).tail, memory_order_relaxed)
@@ -239,8 +241,7 @@ void *anth_worker_run_search(void *context, void *job);
 #define anth_k_hw_disable(fd) ((void)ioctl((fd), PERF_EVENT_IOC_DISABLE, 0))
 #define anth_k_hw_read(fd) __extension__({ uint64_t anth_k_v = 0; (void)!read((fd), &anth_k_v, sizeof(anth_k_v)); (long)anth_k_v; })
 #define anth_k_die(msg) (fprintf(stderr, "anthracite: worker pool misuse: %s\n", (msg)), abort())
-#define anth_k_run_wrap(c, j) anth_worker_run_wrap((c), (j))
-#define anth_k_run_search(c, j) anth_worker_run_search((c), (j))
+#define anth_k_run_job(c, j) anth_worker_run((c), (j))
 #define anth_k_context_open() anth_worker_context_open()
 #endif /* ANTH_KERNEL_POOL_IMPL */
 

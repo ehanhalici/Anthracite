@@ -14,7 +14,7 @@ staload "data_text/line_break/line_break_map.sats"
 staload "text/line_break/line_fixture.sats"
 staload "text/line_break/line_conformance.sats"
 
-extern fun cases_exhausted(): int = "mac#anth_die_int"
+fun cases_exhausted(): int = anth_die_int()
 
 fun allowed(d: LineBreak): int = case+ d of
   | BreakForbidden() => 0 | BreakOptional() => 1 | BreakMandatory() => 1

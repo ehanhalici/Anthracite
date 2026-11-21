@@ -1,6 +1,6 @@
 implement touch_doc(d) = doc_touch(d)
 
-extern fun tabs_free_fuel_exhausted(ts: Tabs): void = "mac#anth_die_void"
+fun tabs_free_fuel_exhausted(ts: Tabs): void = let val ()=anth_die_drop(ts) in anth_die_void() end
 
 fun tabs_free_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs): void =
   if recursion_fuel_available(recfuel) then (
@@ -18,7 +18,7 @@ fun tabs_free_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Ta
 
 implement tabs_free(ts) = tabs_free_with_fuel(airlock_nat(MAX_REC_FUEL), ts)
 
-extern fun tabs_len_fuel_exhausted(ts: !Tabs): int = "mac#anth_die_int"
+fun tabs_len_fuel_exhausted(ts: !Tabs): int = anth_die_int()
 
 fun tabs_len_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs): int =
   if recursion_fuel_available(recfuel) then (
@@ -62,7 +62,7 @@ fun drop_head(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs): Tabs =
   end
   else TCons(doc, path, title, sc, rest)
 
-extern fun tabs_drop_fuel_exhausted(ts: Tabs, i: int): Tabs = "mac#anth_die_box"
+fun tabs_drop_fuel_exhausted(ts: Tabs, i: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_drop_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, i: int): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -75,7 +75,7 @@ fun tabs_drop_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Ta
 
 implement tabs_drop(ts, i) = tabs_drop_with_fuel(airlock_nat(MAX_REC_FUEL), ts, i)
 
-extern fun tabs_append_impl_fuel_exhausted(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs = "mac#anth_die_box"
+fun tabs_append_impl_fuel_exhausted(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs = let val ()=anth_die_drop(ts) val ()=anth_die_drop(doc) val ()=anth_die_drop(path) val ()=anth_die_drop(title) in anth_die_box() end
 
 fun tabs_append_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -92,7 +92,7 @@ implement tabs_append(ts, doc, path, title, sc) =
 implement tabs_add(ts, doc, path, title) =
   tabs_append_impl(ts, doc, path, title, 0)
 
-extern fun tabs_replace_fuel_exhausted(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): Tabs = "mac#anth_die_box"
+fun tabs_replace_fuel_exhausted(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): Tabs = let val ()=anth_die_drop(ts) val ()=anth_die_drop(doc) val ()=anth_die_drop(path) val ()=anth_die_drop(title) in anth_die_box() end
 
 fun tabs_replace_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf

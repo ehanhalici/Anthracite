@@ -5,8 +5,8 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 
-extern fun bidi_invalid_class(): BidiClass = "mac#anth_die_box"
-extern fun bidi_invalid_direction(): ParagraphDirection = "mac#anth_die_box"
+fun bidi_invalid_class(): BidiClass = anth_die_box()
+fun bidi_invalid_direction(): ParagraphDirection = anth_die_box()
 
 implement bidi_class_of(code) = case+ code of
   | 0 => BL() | 1 => BR() | 2 => BAL() | 3 => BEN()

@@ -12,7 +12,7 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/word_break/word_types.sats"
 
 typedef test_summary = @{cases=int,errors=int}
-extern fun test_exhausted(): int = "mac#anth_die_int"
+fun test_exhausted(): int = anth_die_int()
 
 fun parse_sequence {fuel:nat} .<fuel>. (
   fuel: int(fuel), source: !Buf, pos: int, en: int, cps: !Buf,

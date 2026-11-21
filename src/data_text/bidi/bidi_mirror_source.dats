@@ -8,7 +8,7 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 staload "data_text/unicode/unicode_sort.sats"
-extern fun mirror_source_exhausted(): int = "mac#anth_die_int"
+fun mirror_source_exhausted(): int = anth_die_int()
 
 fun scalar_valid(cp: int): bool =
   ige(cp,0) andalso ilt(cp,1114112) andalso not(ige(cp,UNICODE_SURROGATE_START) andalso ile(cp,57343))

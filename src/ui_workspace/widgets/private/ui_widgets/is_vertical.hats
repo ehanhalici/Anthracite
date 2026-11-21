@@ -41,7 +41,7 @@ implement ui_draw_shadow(r, x, y, w, h, rad) = let
 in
 end
 
-extern fun arrow_right_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = "mac#anth_die_void"
+fun arrow_right_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = anth_die_void()
 
 fun arrow_right_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -87,7 +87,7 @@ fun draw_arrow_right(r: !Rend, x: int, y: int, sz: int, col: uint): void =
   else
     arrow_right_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
 
-extern fun arrow_down_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = "mac#anth_die_void"
+fun arrow_down_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = anth_die_void()
 
 fun arrow_down_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -105,7 +105,7 @@ fun draw_arrow_down(r: !Rend, x: int, y: int, sz: int, col: uint): void =
   else
     arrow_down_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
 
-extern fun arrow_left_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = "mac#anth_die_void"
+fun arrow_left_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = anth_die_void()
 
 fun arrow_left_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -136,7 +136,7 @@ fun draw_arrow_left(r: !Rend, x: int, y: int, sz: int, col: uint): void =
   else
     arrow_left_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
 
-extern fun arrow_up_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = "mac#anth_die_void"
+fun arrow_up_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = anth_die_void()
 
 fun arrow_up_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -160,7 +160,7 @@ fun draw_check(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
 in
 end
 
-extern fun close_icon_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int): void = "mac#anth_die_void"
+fun close_icon_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int): void = anth_die_void()
 
 fun close_icon_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int): void =
   if recursion_fuel_available(recfuel) then (

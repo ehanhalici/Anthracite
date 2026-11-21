@@ -8,7 +8,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
-extern fun run_test_failed(): GlyphRun(0) = "mac#anth_die_box"
+fun run_test_failed(): GlyphRun(0) = anth_die_box()
 implement run_test_updated(s) = case+ s of | GlyphUpdated() => true | GlyphUnchanged() => false
   | GlyphCapacity() => false | GlyphNode() => false | GlyphDomain() => false | GlyphSource() => false
   | GlyphOrder() => false | GlyphAssociationError() => false | GlyphOverflow() => false

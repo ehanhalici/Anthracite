@@ -31,42 +31,34 @@ datatype SubmenuL1 =
   | SubParagraph
   | SubInsert
 
-datatype ContextAction =
+(* Context menu actions, grouped by what they change so every dispatch is an
+   exhaustive case+ without a wildcard arm. *)
+datatype WrapEdit =
+  | WrapWikiLink | WrapExtLink | WrapBold | WrapItalic | WrapStrike | WrapHighlight
+  | WrapFootnote | WrapCodeBlock | WrapMathBlock
+datatype PrefixEdit =
+  | PrefixBulletList | PrefixNumberList | PrefixTaskList
+  | PrefixHeading1 | PrefixHeading2 | PrefixHeading3
+  | PrefixHeading4 | PrefixHeading5 | PrefixHeading6
+datatype InsertEdit = InsertTable | InsertCallout | InsertHr
+datatype ClipAction =
+  | ClipCut | ClipCopy | ClipPaste | ClipPastePlain | ClipSelectAll
+  | ClipImgCopy | ClipImgReveal | ClipImgRemove
+datatype TreeAction = TreeActNewNote | TreeActNewDir | TreeActDuplicate | TreeActRename | TreeActDelete
+(* Linear: the payload constructors are boxed, and ATS frees a box only when a
+   ~pattern consumes it (no GC). The nullary groups above are unboxed. *)
+datavtype ContextAction =
   | CtxNone
-  | CtxWikiLink
-  | CtxExtLink
-  | CtxBold
-  | CtxItalic
-  | CtxStrike
-  | CtxHighlight
-  | CtxBulletList
-  | CtxNumberList
-  | CtxTaskList
-  | CtxHeading1
-  | CtxHeading2
-  | CtxHeading3
-  | CtxHeading4
-  | CtxHeading5
-  | CtxHeading6
-  | CtxFootnote
-  | CtxTable
-  | CtxCallout
-  | CtxHr
-  | CtxCodeBlock
-  | CtxMathBlock
-  | CtxCut
-  | CtxCopy
-  | CtxPaste
-  | CtxPastePlain
-  | CtxSelectAll
-  | CtxImgCopy
-  | CtxImgReveal
-  | CtxImgRemove
-  | CtxTreeNewNote
-  | CtxTreeNewDir
-  | CtxTreeDuplicate
-  | CtxTreeRename
-  | CtxTreeDelete
+  | CtxWrap of WrapEdit
+  | CtxPrefix of PrefixEdit
+  | CtxInsert of InsertEdit
+  | CtxClip of ClipAction
+  | CtxTree of TreeAction
+
+(* Total, injective numbering of ContextAction (equality and tests). *)
+fun context_action_code(a: !ContextAction): int
+fun context_action_free(a: ContextAction): void
+fun sub_menu_code(s: SubmenuL1): int
 
 fun text_row(t: TextItem): int
 fun image_row(t: ImageItem): int

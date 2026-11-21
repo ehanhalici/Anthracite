@@ -1,5 +1,6 @@
 fun selftest_gutter_arrow(r: !Rend): int = let
   val f = font_open()
+  val _ = workspace_font_start(f)
   val () = font_set_px(f, 16)
   val aw = font_arrow_w(f, r)
   val colx = editor_colx(f, r, 0, 800)
@@ -18,6 +19,7 @@ fun selftest_visual_wrap(r: !Rend): int = let
   val s = "Intro [[folder/nested/sub/note.md|Very Long Alias Title Here]] outro\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
+  val _ = workspace_font_start(f)
   val () = font_set_px(f, 16)
   var cache = CNil()
   var vault = buf_make(8)
@@ -63,6 +65,7 @@ fun selftest_ast_error_tolerance(r: !Rend): int = let
   val s = "```\ncode\n`inline [[wiki $$math [link](url\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
+  val _ = workspace_font_start(f)
   val () = font_set_px(f, 16)
   val rend_ok = selftest_error_render(f, r, doc)
   val err_ok = selftest_error_has_err(doc)
@@ -94,6 +97,7 @@ fun selftest_math_visualizer(r: !Rend): int = let
   val s = "Math test\n\n$$ s = \\sqrt{ { \\Sigma (x_i - \\bar x)^2 } \\over n } $$\n\n$E = mc^2$ and $\\sqrt{a^2 + b^2}$\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
+  val _ = workspace_font_start(f)
   val () = font_set_px(f, 16)
   val rend_ok = selftest_math_render(f, r, doc)
   val () = font_free(f)
@@ -134,6 +138,7 @@ fun selftest_md_and_dblclick(r: !Rend): int = let
   val s = "- madde\n* yildiz\n+ arti\n\\- kacis\n> alinti\n> [!NOTE] uyari\n`kod`\n| a | b |\n|---|---|\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
+  val _ = workspace_font_start(f)
   val () = font_set_px(f, 16)
   val rend_ok = selftest_error_render(f, r, doc)
   val () = doc_set_caret_move(doc, 0)
@@ -165,6 +170,7 @@ end
 
 fun selftest_flow(r: !Rend, root: string): @(int, int, Doc, Cache, Buf, Buf) = let
   val f=font_open()
+  val _ = workspace_font_start(f)
   val doc = doc_open()
   val () = doc_insert(doc, c_str_ptr("hello\n\n![](anth-t.png)\n\nworld\n"), c_strlen("hello\n\n![](anth-t.png)\n\nworld\n"))
   var cache = CNil()

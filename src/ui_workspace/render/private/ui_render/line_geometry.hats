@@ -1,12 +1,39 @@
-extern fun anth_ui_caret_adv(f: !Font, r: !Rend, line: ptr, line_len: int, off: int): int = "mac#anth_ui_caret_adv"
-extern fun anth_ui_click_off(f: !Font, r: !Rend, line: ptr, line_len: int, target_x: int): int = "mac#anth_ui_click_off"
-extern fun anth_ui_sel_span(f: !Font, r: !Rend, line: ptr, line_len: int, sa: int, sb: int, at_eol: int, out_sx: &int >> _, out_sw: &int >> _): void = "mac#anth_ui_sel_span"
 staload "ui_workspace/text/ui_text_engine.sats"
-extern fun anth_draw_wrap_arrow(f: !Font, r: !Rend, x: int, y: int, c: uint): void = "mac#anth_draw_wrap_arrow"
-extern fun anth_resolve_vault_path(vault: string, rel: string): string = "mac#anth_resolve_vault_path"
-extern fun anth_check_media_folder(vault: string, sub: string, rel: string): string = "mac#anth_check_media_folder"
+
+staload "ui_workspace/visual/ui_wrap_marker.sats"
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
+
+(* Left-to-right prefix measures over line[0, length): the geometry of a
+   document that has no visual rows yet (visual_layout_refresh failed). *)
+fun line_caret_advance(f: !Font, r: !Rend, line: !Buf, length: int, offset: int): int = let
+  val k = imax(0, imin(offset, length)) in if igt(k, 0) then font_width_buf(f, r, line, k) else 0 end
+fun utf8_lead_bytes(b0: int): int =
+  if b0 < 0xC0 then 1 else if b0 < 0xE0 then 2 else if b0 < 0xF0 then 3 else 4
+fun click_settle(f: !Font, r: !Rend, line: !Buf, length: int, target: int, best: int, distance: int): int =
+  if ilt(iabs(isub(line_caret_advance(f, r, line, length, length), target)), distance) then length else best
+(* left = bytes not yet passed (each step passes at least one). *)
+fun click_scan{k:nat} .<k>. (left: int k, f: !Font, r: !Rend, line: !Buf, length: int, target: int,
+  position: int, best: int, distance: int): int =
+  if left = 0 then click_settle(f, r, line, length, target, best, distance)
+  else if ige(position, length) then click_settle(f, r, line, length, target, best, distance) else let
+    val width = line_caret_advance(f, r, line, length, position)
+    val gap = iabs(isub(width, target))
+    val best2 = if ilt(gap, distance) then position else best
+    val distance2 = imin(gap, distance)
+  in if ige(width, target) then click_settle(f, r, line, length, target, best2, distance2)
+    else click_scan(left - 1, f, r, line, length, target, iadd(position, utf8_lead_bytes(buf_get(line, position))), best2, distance2) end
+fun line_click_offset(f: !Font, r: !Rend, line: !Buf, length: int, target_x: int): int = let
+  val target = imax(0, target_x)
+in if ile(length, 0) then 0 else click_scan(airlock_nat(length), f, r, line, length, target, 0, 0, target) end
+fun line_selection_span(f: !Font, r: !Rend, line: !Buf, length: int, sa: int, sb: int, at_eol: int,
+  out_sx: &int >> _, out_sw: &int >> _): void =
+  if ile(length, 0) orelse ige(sa, sb) then (out_sx := 0; out_sw := 4) else let
+    val start = line_caret_advance(f, r, line, length, sa)
+    val finish = line_caret_advance(f, r, line, length, sb)
+    val () = seen_int(at_eol)
+  in out_sx := start; out_sw := imax(isub(finish, start), 4) end
+fun draw_wrap_arrow(f: !Font, r: !Rend, x: int, y: int, color: uint): void = ui_wrap_marker(r, x, y, color)
 
 fun row_base_pos(f: !Font, r: !Rend, d: !Doc, rst: int, ren: int, colx: int, scratch: &Buf >> _): int = let
   val scap = buf_cap(scratch)
@@ -27,7 +54,7 @@ in
   row_base_pos(f, r, d, ls, le, colx, scratch)
 end
 
-extern fun cache_free_fuel_exhausted(c: Cache): void = "mac#anth_die_void"
+fun cache_free_fuel_exhausted(c: Cache): void = let val ()=anth_die_drop(c) in anth_die_void() end
 fun cache_view_release(state: EmbedViewState): void = case+ state of
   | ~EmbedViewPending() => () | ~EmbedViewReady(key,geometry) => doc_geometry_dispose(geometry)
 fun free_cached_texture(path: Buf,texture: uint): void = let val ()=buf_free(path) in rend_tex_free(texture) end
@@ -57,7 +84,7 @@ fun cache_free_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), c: Ca
 
 implement cache_free(c) = cache_free_with_fuel(airlock_nat(MAX_REC_FUEL), c)
 
-extern fun cache_lookup_fuel_exhausted(c: Cache, path: !Buf, tex: &uint >> _, w: &int >> _, h: &int >> _, hit: &Toggle >> _): Cache = "mac#anth_die_box"
+fun cache_lookup_fuel_exhausted(c: Cache, path: !Buf, tex: &uint >> _, w: &int >> _, h: &int >> _, hit: &Toggle >> _): Cache = let val ()=anth_die_drop(c) in anth_die_box() end
 
 fun cache_accept(p: Buf, t: uint, iw: int, ih: int, rest: Cache, tex: &uint >> _, w: &int >> _, h: &int >> _, hit: &Toggle >> _): Cache = let
   val () = tex := t
@@ -224,7 +251,7 @@ fun take_advance(d: !Doc, mode: PathScan, i0: int, b0: int, dst: &Buf >> _): @(P
     @(mode, iadd(i0, 1))
   end
 
-extern fun take_path_fuel_exhausted(d: !Doc, mode: PathScan, i0: int, b0: int, dst: &Buf >> _): void = "mac#anth_die_void"
+fun take_path_fuel_exhausted(d: !Doc, mode: PathScan, i0: int, b0: int, dst: &Buf >> _): void = anth_die_void()
 
 fun take_path_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, mode: PathScan, i0: int, b0: int, dst: &Buf >> _): void =
   if recursion_fuel_available(recfuel) then (

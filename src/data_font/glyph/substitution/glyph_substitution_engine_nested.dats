@@ -1,5 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
-extern fun substitution_nested_failed(): int = "mac#anth_die_int"
+fun substitution_nested_failed(): int = anth_die_int()
 fun walk{n:nat} .<n>. (left: int(n),b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,
   run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
   depth: int,generation: &int >> int,remaining: &int >> int): GlyphSubstitutionEvent =

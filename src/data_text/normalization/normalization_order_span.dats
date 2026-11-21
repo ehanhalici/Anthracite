@@ -5,7 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/normalization/normalization_order.sats"
-extern fun order_span_exhausted(): int = "mac#anth_die_int"
+fun order_span_exhausted(): int = anth_die_int()
 
 fun span_end {n:nat} .<n>. (
   n: int(n), classes: !Buf, i: int, total: int, previous: int, ordered: bool

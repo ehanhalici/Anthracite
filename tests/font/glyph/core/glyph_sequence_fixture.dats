@@ -21,9 +21,9 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
-extern fun seq_metadata_failed(): GlyphMetadata = "mac#anth_die_box"
-extern fun seq_lookup_failed{kind:int}(): OtSequenceLookup(kind) = "mac#anth_die_box"
-extern fun seq_run_failed(): GlyphRun(1) = "mac#anth_die_box"
+fun seq_metadata_failed(): GlyphMetadata = anth_die_box()
+fun seq_lookup_failed{kind:int}(): OtSequenceLookup(kind) = anth_die_box()
+fun seq_run_failed(): GlyphRun(1) = anth_die_box()
 implement seq_test_fixture() = ot_fixture_words(
   "0002 0000 0002 000A 0020 0001 0008 0001 000E 0001 0001 000A 0003 000B 0000 000B 0001 0008 0001 000E 0001 0001 000B 0002 000C 000D")
 implement seq_test_metadata(b,font,glyphs) =

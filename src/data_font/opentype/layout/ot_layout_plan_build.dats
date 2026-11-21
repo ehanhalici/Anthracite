@@ -11,7 +11,7 @@ staload "data_font/opentype/layout/ot_layout_parse.sats"
 staload "data_font/opentype/layout/ot_layout_plan.sats"
 staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
-extern fun plan_mismatch(): void = "mac#anth_die_void"
+fun plan_mismatch(): void = anth_die_void()
 
 fun copy {n:nat} .<n>. (n: int(n),source: !Buf,output: !Buf,i: int): void =
   if n = 0 then () else let val ()=buf_set32(output,i,buf_get32(source,i)) in copy(n-1,source,output,iadd(i,1)) end

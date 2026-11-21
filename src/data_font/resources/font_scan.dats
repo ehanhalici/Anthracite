@@ -37,7 +37,7 @@ in
   nc + 1
 end
 
-extern fun collect_fuel_exhausted(f: !Font, y: int, e: int, ne: int, nc: int): int = "mac#anth_die_int"
+fun collect_fuel_exhausted(f: !Font, y: int, e: int, ne: int, nc: int): int = anth_die_int()
 
 fun collect_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), f: !Font, y_sub: int, e: int, ne: int, nc: int
@@ -57,7 +57,7 @@ fun collect_with_fuel {recfuel:nat} .<recfuel>. (
 fun collect(f: !Font, y_sub: int, e: int, ne: int, nc: int): int =
   collect_with_fuel(airlock_nat(MAX_REC_FUEL), f, y_sub, e, ne, nc)
 
-extern fun cross_swap_fuel_exhausted(f: !Font, i: int): void = "mac#anth_die_void"
+fun cross_swap_fuel_exhausted(f: !Font, i: int): void = anth_die_void()
 
 fun cross_swap_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, i: int): void =
   if recursion_fuel_available(recfuel) then (

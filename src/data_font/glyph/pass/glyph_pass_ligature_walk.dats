@@ -22,7 +22,7 @@ fun step{n,j:nat}(b: !Buf,t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphS
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: int,glyphs: !Buf,nodes: !Buf,weights: !Buf,remaining: &int >> _): GlyphLigatureStep =
   if selected(b,m,s,node,f,set,selection) then glyph_ligature_step(b,t,m,s,meta,f,set,selection,node,glyphs,nodes,weights,remaining)
   else let val links=glyph_storage_links(s,node) in @{next=links.next,matched=false,status=GlyphPassApplied()} end
-extern fun walk_invariant(): int = "mac#anth_die_int"
+fun walk_invariant(): int = anth_die_int()
 fun walk{n,j,k:nat} .<k>. (left: int(k),b: !Buf,t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: int,glyphs: !Buf,nodes: !Buf,weights: !Buf,
   remaining: &int >> _,visited: &int >> _,matches: &int >> _): GlyphPassStatus =

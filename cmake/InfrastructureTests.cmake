@@ -1,9 +1,9 @@
 function(anthracite_contract_test name source)
   set(generated "${CMAKE_CURRENT_BINARY_DIR}/${name}_dats.c")
   add_custom_command(OUTPUT "${generated}"
-    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -d "${CMAKE_SOURCE_DIR}/${source}"
-    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -o "${generated}" -d "${CMAKE_SOURCE_DIR}/${source}"
-    DEPENDS "${source}" ${ATS_INTERFACES})
+    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -d "${CMAKE_SOURCE_DIR}/${source}"
+    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests" -o "${generated}" -d "${CMAKE_SOURCE_DIR}/${source}"
+    DEPENDS "${source}" ${ATS_INTERFACES} "${CMAKE_SOURCE_DIR}/tests/support/test_os_airlock.sats")
   add_executable(${name} EXCLUDE_FROM_ALL "${generated}" ${ARGN})
   target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
   target_link_libraries(${name} PRIVATE m)
@@ -15,6 +15,13 @@ target_link_libraries(document_performance PRIVATE anthracite_host native_text_e
 add_executable(performance_counter_contracts EXCLUDE_FROM_ALL tests/performance/performance_counter_contracts.c)
 add_test(NAME performance_counter_contracts COMMAND performance_counter_contracts)
 add_test(NAME performance_summary_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/test_summarize.py")
+# ATS2 purity gate (same check as the pre-commit hook) and its own rule contracts.
+add_test(NAME ats_purity COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/ats_purity.py" --all)
+add_test(NAME ats_purity_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_ats_purity.py")
+# Every mac#/ext#/sta# binding against its C declaration (clang AST of the boundary headers).
+add_test(NAME c_bindings COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/c_bindings.py"
+  --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(c_bindings PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
 # Counter budgets need an X display (or Xvfb); skipped with code 77 otherwise.
 add_test(NAME performance_budgets COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/perf_budget.py"
   "$<TARGET_FILE:document_performance>" "$<TARGET_FILE:search_performance>")
@@ -45,29 +52,6 @@ anthracite_contract_test(selftest_fixture_contracts tests/runtime/selftest_fixtu
   "${CMAKE_CURRENT_BINARY_DIR}/selftest_fixture_dats.c")
 add_test(NAME selftest_fixture_contracts COMMAND selftest_fixture_contracts)
 
-foreach(mode missing configured)
-  add_executable(unifont_${mode}_contracts EXCLUDE_FROM_ALL tests/runtime/unifont_path_contracts.c)
-  target_link_libraries(unifont_${mode}_contracts PRIVATE ${OPENGL_LIBRARIES} m)
-endforeach()
-string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef unifont_suffix)
-target_compile_definitions(unifont_missing_contracts PRIVATE
-  "ANTHRACITE_UNIFONT=\"${CMAKE_CURRENT_BINARY_DIR}/absent-unifont-${unifont_suffix}/unifont.bin\"")
-target_compile_definitions(unifont_configured_contracts PRIVATE
-  "ANTHRACITE_UNIFONT=\"${CMAKE_SOURCE_DIR}/src/data_font/unifont.bin\"")
-foreach(mode missing configured source_relative parent_relative)
-  set(executable unifont_missing_contracts)
-  set(expected 1)
-  if(mode STREQUAL missing)
-    set(expected 0)
-  elseif(mode STREQUAL configured)
-    set(executable unifont_configured_contracts)
-  endif()
-  add_test(NAME unifont_${mode}_path COMMAND "${CMAKE_COMMAND}"
-    "-DEXECUTABLE=$<TARGET_FILE:${executable}>" "-DEXPECTED=${expected}"
-    "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}" "-DLAYOUT=${mode}"
-    -P "${CMAKE_SOURCE_DIR}/tests/runtime/verify_unifont_path.cmake")
-endforeach()
-
 anthracite_contract_test(recursion_fuel_contracts tests/runtime/recursion_fuel_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 add_test(NAME recursion_fuel_contracts COMMAND recursion_fuel_contracts)
@@ -89,7 +73,18 @@ anthracite_contract_test(word_boundary_contracts tests/memory/word_boundary_cont
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 target_compile_options(word_boundary_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
 target_link_options(word_boundary_contracts PRIVATE -fsanitize=undefined)
+add_test(NAME buf_bounds_abort COMMAND "${CMAKE_COMMAND}" "-DEXECUTABLE=$<TARGET_FILE:word_boundary_contracts>"
+  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_buf_bounds_abort.cmake")
+set_tests_properties(buf_bounds_abort PROPERTIES LABELS negative)
 add_test(NAME word_boundary_contracts COMMAND word_boundary_contracts)
+anthracite_contract_test(bufn_contracts tests/memory/bufn_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+add_test(NAME bufn_contracts COMMAND bufn_contracts)
+find_program(ANTHRACITE_BUFN_PATSOPT patsopt REQUIRED)
+add_test(NAME bufn_index_type_error COMMAND "${CMAKE_COMMAND}"
+  "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_bufn_index_error.cmake")
+set_tests_properties(bufn_index_type_error PROPERTIES LABELS negative)
 add_executable(copy_boundary_contracts EXCLUDE_FROM_ALL tests/memory/copy_boundary_contracts.c)
 target_compile_options(copy_boundary_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
 target_link_options(copy_boundary_contracts PRIVATE -fsanitize=undefined)

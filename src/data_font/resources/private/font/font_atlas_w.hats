@@ -98,7 +98,7 @@ fun swap_fb_loca(f: !Font): void =
       fold@(f)
     end
 
-extern fun missing_fallback(): Buf = "mac#anth_die_box"
+fun missing_fallback(): Buf = anth_die_box()
 
 fun fallback_source(file: Option_vt(Buf)): Buf = case+ file of
   | ~Some_vt(b) => b | ~None_vt() => missing_fallback()

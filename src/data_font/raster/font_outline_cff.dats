@@ -385,7 +385,7 @@ in
   ) else vm_step_op(f, v, b0)
 end
 
-extern fun cff_vm_fuel_exhausted(): void = "mac#anth_die_void"
+fun cff_vm_fuel_exhausted(): void = anth_die_void()
 
 fun cff_vm_run {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), f: !Font, v: CffVm

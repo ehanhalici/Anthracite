@@ -8,7 +8,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_expand.sats"
 staload "data_text/normalization/normalization_data.sats"
-extern fun expand_exhausted(): int = "mac#anth_die_int"
+fun expand_exhausted(): int = anth_die_int()
 
 implement normalization_expansion_action(kind,scope,hangul_count) =
   if igt(hangul_count,0) then ExpandHangul() else case+ kind of

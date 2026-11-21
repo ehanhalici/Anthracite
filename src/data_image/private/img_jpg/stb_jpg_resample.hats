@@ -19,7 +19,7 @@ fun resample_row_1_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !
   if recursion_fuel_available(recfuel) then (
     if ige(i, w) then ()
     else let
-      val () = buf_set(dst, iadd(doff, i), buf_get(src, iadd(soff, i)))
+      val () = buf_set(dst, iadd(doff, i), buf_get_or_zero(src, iadd(soff, i)))
     in
       resample_row_1_loop(recfuel - 1, dst, doff, src, soff, w, iadd(i, 1))
     end
@@ -32,8 +32,8 @@ fun resample_v2_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf
   if recursion_fuel_available(recfuel) then (
     if ige(i, w) then ()
     else let
-      val n = buf_get(src_buf, iadd(noff, i))
-      val f = buf_get(src_buf, iadd(foff, i))
+      val n = buf_get_or_zero(src_buf, iadd(noff, i))
+      val f = buf_get_or_zero(src_buf, iadd(foff, i))
       val () = buf_set(dst, iadd(doff, i), div4(iadd(iadd(imul(3, n), f), 2)))
     in
       resample_v2_loop(recfuel - 1, dst, doff, src_buf, noff, foff, w, iadd(i, 1))
@@ -47,9 +47,9 @@ fun resample_h2_mid {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf,
   if recursion_fuel_available(recfuel) then (
     if ige(i, isub(w, 1)) then ()
     else let
-      val in_cur = buf_get(src, iadd(soff, i))
-      val in_prv = buf_get(src, iadd(soff, isub(i, 1)))
-      val in_nxt = buf_get(src, iadd(soff, iadd(i, 1)))
+      val in_cur = buf_get_or_zero(src, iadd(soff, i))
+      val in_prv = buf_get_or_zero(src, iadd(soff, isub(i, 1)))
+      val in_nxt = buf_get_or_zero(src, iadd(soff, iadd(i, 1)))
       val n = iadd(imul(3, in_cur), 2)
       val () = buf_set(dst, iadd(doff, imul(i, 2)), div4(iadd(n, in_prv)))
       val () = buf_set(dst, iadd(doff, iadd(imul(i, 2), 1)), div4(iadd(n, in_nxt)))
@@ -60,17 +60,17 @@ fun resample_h2_mid {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf,
 
 fun resample_row_h_2(dst: !Buf, doff: int, src: !Buf, soff: int, w: int): void =
   if ieq(w, 1) then let
-    val v = buf_get(src, soff)
+    val v = buf_get_or_zero(src, soff)
     val () = buf_set(dst, doff, v)
     val () = buf_set(dst, iadd(doff, 1), v)
   in end else let
-    val v0 = buf_get(src, soff)
-    val v1 = buf_get(src, iadd(soff, 1))
+    val v0 = buf_get_or_zero(src, soff)
+    val v1 = buf_get_or_zero(src, iadd(soff, 1))
     val () = buf_set(dst, doff, v0)
     val () = buf_set(dst, iadd(doff, 1), div4(iadd(iadd(imul(v0, 3), v1), 2)))
     val () = resample_h2_mid(airlock_nat(MAX_REC_FUEL), dst, doff, src, soff, w, 1)
-    val vn2 = buf_get(src, iadd(soff, isub(w, 2)))
-    val vn1 = buf_get(src, iadd(soff, isub(w, 1)))
+    val vn2 = buf_get_or_zero(src, iadd(soff, isub(w, 2)))
+    val vn1 = buf_get_or_zero(src, iadd(soff, isub(w, 1)))
     val () = buf_set(dst, iadd(doff, imul(isub(w, 1), 2)), div4(iadd(iadd(imul(vn2, 3), vn1), 2)))
     val () = buf_set(dst, iadd(doff, iadd(imul(isub(w, 1), 2), 1)), vn1)
   in end
@@ -79,8 +79,8 @@ fun resample_hv2_mid {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf
   if recursion_fuel_available(recfuel) then (
     if ige(i, w) then t_prev
     else let
-      val n = buf_get(src_buf, iadd(noff, i))
-      val f = buf_get(src_buf, iadd(foff, i))
+      val n = buf_get_or_zero(src_buf, iadd(noff, i))
+      val f = buf_get_or_zero(src_buf, iadd(foff, i))
       val t_cur = iadd(imul(3, n), f)
       val () = buf_set(dst, iadd(doff, isub(imul(i, 2), 1)), div16(iadd(iadd(imul(3, t_prev), t_cur), 8)))
       val () = buf_set(dst, iadd(doff, imul(i, 2)), div16(iadd(iadd(imul(3, t_cur), t_prev), 8)))
@@ -91,14 +91,14 @@ fun resample_hv2_mid {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf
 
 fun resample_row_hv_2(dst: !Buf, doff: int, src_buf: !Buf, noff: int, foff: int, w: int): void =
   if ieq(w, 1) then let
-    val n = buf_get(src_buf, noff)
-    val f = buf_get(src_buf, foff)
+    val n = buf_get_or_zero(src_buf, noff)
+    val f = buf_get_or_zero(src_buf, foff)
     val v = div4(iadd(iadd(imul(3, n), f), 2))
     val () = buf_set(dst, doff, v)
     val () = buf_set(dst, iadd(doff, 1), v)
   in end else let
-    val n0 = buf_get(src_buf, noff)
-    val f0 = buf_get(src_buf, foff)
+    val n0 = buf_get_or_zero(src_buf, noff)
+    val f0 = buf_get_or_zero(src_buf, foff)
     val t1 = iadd(imul(3, n0), f0)
     val () = buf_set(dst, doff, div4(iadd(t1, 2)))
     val t_last = resample_hv2_mid(airlock_nat(MAX_REC_FUEL), dst, doff, src_buf, noff, foff, w, t1, 1)
@@ -119,7 +119,7 @@ fun resample_generic_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst:
   if recursion_fuel_available(recfuel) then (
     if ige(i, w) then ()
     else let
-      val v = buf_get(src, iadd(soff, i))
+      val v = buf_get_or_zero(src, iadd(soff, i))
       val () = resample_generic_inner(airlock_nat(MAX_REC_FUEL), dst, iadd(doff, imul(i, hs)), v, hs, 0)
     in
       resample_generic_loop(recfuel - 1, dst, doff, src, soff, w, hs, iadd(i, 1))
@@ -154,9 +154,9 @@ fun ycbcr_to_rgba_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), out: !B
   if recursion_fuel_available(recfuel) then (
     if ige(i, w) then ()
     else let
-      val yv = buf_get(y_b, iadd(yoff, i))
-      val cbv = buf_get(cb_b, iadd(cboff, i))
-      val crv = buf_get(cr_b, iadd(croff, i))
+      val yv = buf_get_or_zero(y_b, iadd(yoff, i))
+      val cbv = buf_get_or_zero(cb_b, iadd(cboff, i))
+      val crv = buf_get_or_zero(cr_b, iadd(croff, i))
       val () = color_ycbcr_one(out, iadd(ooff, imul(i, 4)), yv, cbv, crv)
     in
       ycbcr_to_rgba_loop(recfuel - 1, out, ooff, y_b, yoff, cb_b, cboff, cr_b, croff, w, iadd(i, 1))
@@ -170,7 +170,7 @@ fun gray_to_rgba_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), out: !Bu
   if recursion_fuel_available(recfuel) then (
     if ige(i, w) then ()
     else let
-      val yv = buf_get(y_b, iadd(yoff, i))
+      val yv = buf_get_or_zero(y_b, iadd(yoff, i))
       val dest = iadd(ooff, imul(i, 4))
       val () = buf_set(out, dest, yv)
       val () = buf_set(out, iadd(dest, 1), yv)

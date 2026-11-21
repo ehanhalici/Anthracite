@@ -8,7 +8,7 @@ staload "data_font/text/font_text_types.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/workers.sats"
-extern fun startup_failed(): void = "mac#anth_die_void"
+fun startup_failed(): void = anth_die_void()
 fun activated(result: FontTextEnable): void = case+ result of
   | ~FontTextEnabled() =>
     println!("event=text_engine engine=native unicode=18.0.0 layout=shared_span document_rows=projected_pixel wrap=shared_body height=shared_body caret=shared_body status=ready")
@@ -20,8 +20,11 @@ implement workspace_font_start(f) = let
   val path = workspace_primary_font_path()
   val loaded = font_use_file(f, path) orelse font_load_default(f)
 in
+  (* The embedded default face always loads; without any face there is no
+     text engine to run the editor on (the bitmap fallback is gone). *)
   if not(loaded) then let
-    val ()=println!("event=text_engine engine=bitmap status=unavailable reason=primary_font")
+    val ()=println!("event=text_engine engine=native status=failed reason=primary_font")
+    val ()=startup_failed()
   in false end else let
     val ()=workspace_arabic_font_start(f)
     val ()=activated(font_text_enable(f,workspace_text_location()))

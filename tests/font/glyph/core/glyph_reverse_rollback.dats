@@ -9,7 +9,7 @@ fun budget(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata): int = let
   val ok=limited andalso ieq(visited,0) andalso ieq(matches,0) andalso ieq(a.core.glyph,10) andalso ieq(c.core.glyph,10)
   val ()=glyph_run_dispose(r)
 in iadd(errors,if ok then 0 else 1) end
-extern fun foreign_run_failed(): GlyphRun(1) = "mac#anth_die_box"
+fun foreign_run_failed(): GlyphRun(1) = anth_die_box()
 fun foreign(errors: &int >> int): GlyphRun(1) = case+ glyph_run_make(4,128,1,1) of
   | ~GlyphRunRejected(e) => foreign_run_failed()
   | ~GlyphRunCreated(r) => glyph_run_substitute(run_test_take(glyph_run_append(r,

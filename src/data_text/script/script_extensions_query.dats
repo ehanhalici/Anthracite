@@ -1,5 +1,5 @@
 #include "data_text/script/script_internal.hats"
-extern fun script_search_failed(): int = "mac#anth_die_int"
+fun script_search_failed(): int = anth_die_int()
 fun search{n:nat} .<n>. (left: int(n),b: !Buf,cp: int,low: int,high: int): int =
   if ige(low,high) then ~1 else if left = 0 then script_search_failed() else let
     val middle=iadd(low,idiv(isub(high,low),2)) val at=iadd(4,imul(middle,4))

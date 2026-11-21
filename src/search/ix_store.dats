@@ -112,7 +112,7 @@ in
   bloom_test_bit(ixb, fid, h1) andalso bloom_test_bit(ixb, fid, h2)
 end
 
-extern fun zero_pad_fuel_exhausted(b: &Buf >> _, cur: int, target: int): void = "mac#anth_die_void"
+fun zero_pad_fuel_exhausted(b: &Buf >> _, cur: int, target: int): void = anth_die_void()
 
 fun zero_pad_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: &Buf >> _, cur: int, target: int): void =
   if recursion_fuel_available(recfuel) then (

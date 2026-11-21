@@ -1,4 +1,4 @@
-extern fun find_one_fuel_exhausted(d: !Doc, i: int, re: int, a: int): int = "mac#anth_die_int"
+fun find_one_fuel_exhausted(d: !Doc, i: int, re: int, a: int): int = anth_die_int()
 
 fun find_one_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, re: int, a: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -17,7 +17,7 @@ fun special_at(d: !Doc, i: int, re: int): bool =
   else if ilt(iadd(i, 1), re) andalso ieq(doc_byte(d, i), CHAR_EQUAL) andalso ieq(doc_byte(d, iadd(i, 1)), CHAR_EQUAL) then true
   else false
 
-extern fun text_nxt_fuel_exhausted(d: !Doc, re: int, k: int): int = "mac#anth_die_int"
+fun text_nxt_fuel_exhausted(d: !Doc, re: int, k: int): int = anth_die_int()
 
 fun text_nxt_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, re: int, k: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -28,7 +28,7 @@ fun text_nxt_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc
 
 fun text_nxt(d: !Doc, re: int, k: int): int = text_nxt_with_fuel(airlock_nat(MAX_REC_FUEL), d, re, k)
 
-extern fun tag_end_fuel_exhausted(d: !Doc, i: int, re: int): int = "mac#anth_die_int"
+fun tag_end_fuel_exhausted(d: !Doc, i: int, re: int): int = anth_die_int()
 
 fun tag_end_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, re: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -165,7 +165,7 @@ fun emit_construct(d: !Doc, i: int, re: int, depth: int): int =
   else if ieq(doc_byte(d, i), CHAR_HASH) then emit_tag_inline(d, i, re, depth)
   else ~1
 
-extern fun emit_inlines_fuel_exhausted(d: !Doc, i: int, re: int, depth: int): void = "mac#anth_die_void"
+fun emit_inlines_fuel_exhausted(d: !Doc, i: int, re: int, depth: int): void = anth_die_void()
 
 fun emit_inlines_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, re: int, depth: int): void =
   if recursion_fuel_available(recfuel) then (

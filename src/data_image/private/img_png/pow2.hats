@@ -1,4 +1,4 @@
-extern fun pow2_fuel_exhausted(n: int): int = "mac#anth_die_int"
+fun pow2_fuel_exhausted(n: int): int = anth_die_int()
 
 fun pow2_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), n: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -23,7 +23,7 @@ fun iand(a: int, n: int): int = anth_iand(a, n)
 
 typedef BitS = @{p= int, nb= int, acc= int, err= Toggle}
 
-extern fun bzero_fuel_exhausted(b: !Buf, i: int, n: int): void = "mac#anth_die_void"
+fun bzero_fuel_exhausted(b: !Buf, i: int, n: int): void = anth_die_void()
 
 fun bzero_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, i: int, n: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -37,13 +37,13 @@ fun bzero_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, i
 
 fun zero_buffer_range(b: !Buf, i: int, n: int): void = bzero_with_fuel(airlock_nat(MAX_REC_FUEL), b, i, n)
 
-extern fun bitfill_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _): void = "mac#anth_die_void"
+fun bitfill_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _): void = anth_die_void()
 
 fun bitfill_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, n: int, st: &BitS >> _): void =
   if recursion_fuel_available(recfuel) then (
     if ige(st.nb, 24) orelse ige(st.p, n) then ()
     else let
-      val () = st.acc := iadd(st.acc, ishl(buf_get(src, st.p), st.nb))
+      val () = st.acc := iadd(st.acc, ishl(buf_get_or_zero(src, st.p), st.nb))
       val () = st.nb := iadd(st.nb, 8)
       val () = st.p := iadd(st.p, 1)
     in
@@ -69,7 +69,7 @@ in
   end
 end
 
-extern fun bitsk_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, k: int, acc: int, i: int): int = "mac#anth_die_int"
+fun bitsk_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, k: int, acc: int, i: int): int = anth_die_int()
 
 fun bitsk_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, n: int, st: &BitS >> _, k: int, acc: int, i: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -88,7 +88,7 @@ fun bitalign(st: &BitS >> _): void = let
 in
 end
 
-extern fun count_lens_fuel_exhausted(tab: !Buf, len0: int, nsym: int, c0: int, s: int): void = "mac#anth_die_void"
+fun count_lens_fuel_exhausted(tab: !Buf, len0: int, nsym: int, c0: int, s: int): void = anth_die_void()
 
 fun count_lens_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab: !Buf, len0: int, nsym: int, c0: int, s: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -103,7 +103,7 @@ fun count_lens_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab: 
 
 fun count_lens(tab: !Buf, len0: int, nsym: int, c0: int, s: int): void = count_lens_with_fuel(airlock_nat(MAX_REC_FUEL), tab, len0, nsym, c0, s)
 
-extern fun fill_offs_fuel_exhausted(tab: !Buf, c0: int, len: int): void = "mac#anth_die_void"
+fun fill_offs_fuel_exhausted(tab: !Buf, c0: int, len: int): void = anth_die_void()
 
 fun fill_offs_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab: !Buf, c0: int, len: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -117,7 +117,7 @@ fun fill_offs_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab: !
 
 fun fill_offs(tab: !Buf, c0: int, len: int): void = fill_offs_with_fuel(airlock_nat(MAX_REC_FUEL), tab, c0, len)
 
-extern fun place_syms_fuel_exhausted(tab: !Buf, len0: int, nsym: int, s0: int, s: int): void = "mac#anth_die_void"
+fun place_syms_fuel_exhausted(tab: !Buf, len0: int, nsym: int, s0: int, s: int): void = anth_die_void()
 
 fun place_syms_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab: !Buf, len0: int, nsym: int, s0: int, s: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -148,7 +148,7 @@ in
   place_syms(tab, len0, nsym, s0, 0)
 end
 
-extern fun hdec_go_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, c0: int, s0: int, len: int, code: int, first: int, index: int): int = "mac#anth_die_int"
+fun hdec_go_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, c0: int, s0: int, len: int, code: int, first: int, index: int): int = anth_die_int()
 
 fun hdec_go_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, n: int, st: &BitS >> _, tab: !Buf, c0: int, s0: int, len: int, code: int, first: int, index: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -172,7 +172,7 @@ fun decode_huffman_symbol(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, c0: int,
 fun deflate_length_extra_bits(c: int): int =
   if ilt(c, 265) orelse ieq(c, 285) then 0 else idiv(isub(c, 261), 4)
 
-extern fun lbase0_fuel_exhausted(e: int): int = "mac#anth_die_int"
+fun lbase0_fuel_exhausted(e: int): int = anth_die_int()
 
 fun lbase0_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), e: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -194,7 +194,7 @@ fun length_of(src: !Buf, n: int, st: &BitS >> _, c: int): int =
 
 fun dextra(c: int): int = if ilt(c, 4) then 0 else idiv(isub(c, 2), 2)
 
-extern fun dbase0_fuel_exhausted(e: int): int = "mac#anth_die_int"
+fun dbase0_fuel_exhausted(e: int): int = anth_die_int()
 
 fun dbase0_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), e: int): int =
   if recursion_fuel_available(recfuel) then (

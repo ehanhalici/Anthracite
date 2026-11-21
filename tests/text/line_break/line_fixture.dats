@@ -8,7 +8,7 @@ staload "data_text/source/text_source.sats"
 staload "data_text/utf8/utf8.sats"
 staload "text/line_break/line_fixture.sats"
 
-extern fun fixture_exhausted(): int = "mac#anth_die_int"
+fun fixture_exhausted(): int = anth_die_int()
 
 fun mark(source: !Buf,p: int,expected: !Buf,index: int): void = let
   val marker = buf_get(source,iadd(p,1))

@@ -1,5 +1,5 @@
 #include "font/glyph/substitution/glyph_substitution_stage_test.hats"
-extern fun substitution_stage_failed(): GlyphSubstitutionStage = "mac#anth_die_box"
+fun substitution_stage_failed(): GlyphSubstitutionStage = anth_die_box()
 fun append(b: &Buf >> Buf,words: string,index: int): void = let
   val child=ot_fixture_words(words) val offset=isub(buf_len(b),8)
   val ()=ot_fixture_put16(b,iadd(50,imul(index,2)),isub(offset,48))

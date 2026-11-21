@@ -13,7 +13,7 @@ staload "text/bidi/bidi_class_fixture.sats"
 datatype TestLine = LevelLine | OrderLine | DataLine | IgnoredLine
 typedef Scores = @{cases=int, errors=int}
 typedef TestState = @{expected=BidiExpect, scores=Scores}
-extern fun class_conformance_exhausted(): int = "mac#anth_die_int"
+fun class_conformance_exhausted(): int = anth_die_int()
 
 fun line_kind_of(source: !Buf, start: int, finish: int): TestLine =
   if ige(start,finish) orelse ieq(buf_get(source,start),35) then IgnoredLine()

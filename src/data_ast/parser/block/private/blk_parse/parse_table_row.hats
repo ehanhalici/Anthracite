@@ -15,7 +15,7 @@ end
 fun is_delim_char(b: int): bool =
   ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_COLON) orelse ieq(b, CHAR_PIPE) orelse ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
 
-extern fun check_is_delim_fuel_exhausted(d: !Doc, p: int, le: int): bool = "mac#anth_die_int"
+fun check_is_delim_fuel_exhausted(d: !Doc, p: int, le: int): bool = anth_die_bool()
 
 fun check_is_delim_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, le: int
@@ -181,7 +181,7 @@ in if ige(frontmatter,0) then frontmatter else let
 in if ige(heading,0) then heading else dispatch_fenced_block(d,stk,cur,le,nxt,len,p,byte) end end
 
 
-extern fun bsearch_resync_fuel_exhausted(resync: !Buf, nres: int, target: int, lo: int, hi: int): int = "mac#anth_die_int"
+fun bsearch_resync_fuel_exhausted(resync: !Buf, nres: int, target: int, lo: int, hi: int): int = anth_die_int()
 
 fun bsearch_resync_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), resync: !Buf, nres: int, target: int, lo: int, hi: int

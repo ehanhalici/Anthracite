@@ -1,6 +1,7 @@
 fun math_heights{n:nat} .<n>. (left: int(n),d: !Doc,i: int,lh: int): bool =
   if left = 0 then true else let
-    val matches=if is_kind(doc_node_kind(d,i),KMathb) then ieq(doc_node_height(d,i),doc_math_block_height(lh)) else true
+    (* A display formula is at least one padded line and grows with its measured ink (bind_mathb_height). *)
+    val matches=if is_kind(doc_node_kind(d,i),KMathb) then ige(doc_node_height(d,i),doc_math_block_height(lh)) else true
   in matches andalso math_heights(left-1,d,iadd(i,1),lh) end
 fun math_geometry_case(f: !Font,r: !Rend,d: !Doc,mode: ViewMode,width: int): bool = let
   val root=buf_make(0) var cache=CNil() var scratch=buf_make(0)

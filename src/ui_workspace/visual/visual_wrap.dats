@@ -22,8 +22,8 @@ staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "ui_workspace/visual/visual_layout.sats"
-extern fun exhausted(): int = "mac#anth_die_int"
-extern fun fill_exhausted(rows: &VisualRows >> VisualRows): void = "mac#anth_die_void"
+fun exhausted(): int = anth_die_int()
+fun fill_exhausted(rows: &VisualRows >> VisualRows): void = anth_die_void()
 datavtype ExactRow = ExactRow of (int, int, Option_vt(FontSpanLayout))
 
 fun units_to_pixels(units: int): int =

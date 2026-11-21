@@ -21,7 +21,7 @@ staload "data_font/resources/private/font_storage.sats"
 staload "data_font/raster/private/font_outline_simple.sats"
 staload "data_font/raster/private/font_outline_compound.sats"
 
-extern fun outline_exhausted(): void = "mac#anth_die_void"
+fun outline_exhausted(): void = anth_die_void()
 
 fun outline_span(f: !Font, gid: int): SfntSpan = let
   val start = loca_at(f,gid)
@@ -45,7 +45,7 @@ fun align_component(f: !Font, placement: ComponentPlacement, parent: int, child:
       else translate_points(airlock_nat(isub(finish,child)),f,child,
         isub(pt_x(f,pa),pt_x(f,pb)),isub(pt_y(f,pa),pt_y(f,pb))) end
 
-extern fun load_glyph_fuel_exhausted(f: !Font, gid: int, xf: GlyphTransform, depth: int): void = "mac#anth_die_void"
+fun load_glyph_fuel_exhausted(f: !Font, gid: int, xf: GlyphTransform, depth: int): void = anth_die_void()
 
 fun load_glyph {fuel:nat} .<fuel>. (
   fuel: int(fuel), f: !Font, gid: int, xf: GlyphTransform, depth: int

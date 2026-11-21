@@ -14,7 +14,7 @@ fun schedule(m: !GlyphMetadata,required: int): int = let
     +check_row(s,3,2,ShapeRequiredLigatures(),0u) else 1
   val ()=ot_shape_schedule_dispose(s) and ()=buf_free(b)
 in errors end
-extern fun shape_layout_failed(): OtLayoutTable(1,0) = "mac#anth_die_box"
+fun shape_layout_failed(): OtLayoutTable(1,0) = anth_die_box()
 fun table(b: !Buf,m: !GlyphMetadata): OtLayoutTable(1,0) = case+ ot_layout_parse(b,ot_fixture_span(b),OtSubstitution(),glyph_metadata_capabilities(m)) of
   | ~LayoutRejected(e) => shape_layout_failed() | ~LayoutAccepted(t) => t
 fun rejected(m: !GlyphMetadata): int = let

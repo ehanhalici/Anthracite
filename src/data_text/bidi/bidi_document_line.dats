@@ -11,7 +11,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_document.sats"
 staload "data_text/bidi/bidi_line.sats"
-extern fun document_invalid_line(): BidiOrder = "mac#anth_die_box"
+fun document_invalid_line(): BidiOrder = anth_die_box()
 
 fun copy_levels {n:nat} .<n>. (
   n: int(n), document: !BidiDocument, work: !BidiWork, i: int

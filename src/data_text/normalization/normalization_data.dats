@@ -33,7 +33,7 @@ implement normalization_mapping(data,index) = let
   val base = iadd(NORMALIZATION_HEADER_WORDS,imul(header.rows,NORMALIZATION_ROW_WORDS))
 in buf_get32(bytes,iadd(base,index)) end
 
-extern fun compose_search_exhausted(): int = "mac#anth_die_int"
+fun compose_search_exhausted(): int = anth_die_int()
 
 fun search_pair {n:nat} .<n>. (
   n: int(n), bytes: !Buf, base: int, left: int, right: int, low: int, high: int

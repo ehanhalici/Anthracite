@@ -1,6 +1,6 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
-extern fun reverse_pass_failed(): OtReverseLookup = "mac#anth_die_box"
-extern fun reverse_run_failed(): GlyphRun(1) = "mac#anth_die_box"
+fun reverse_pass_failed(): OtReverseLookup = anth_die_box()
+fun reverse_run_failed(): GlyphRun(1) = anth_die_box()
 implement reverse_pass_ready(s) = case+ s of | GlyphPassApplied() => true
   | GlyphPassDomain() => false | GlyphPassReference() => false | GlyphPassCapacity() => false
 implement reverse_pass_parse(b) = case+ ot_reverse_lookup_parse(b,ot_fixture_span(b),128) of

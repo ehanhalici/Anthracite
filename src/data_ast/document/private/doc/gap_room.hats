@@ -1,4 +1,4 @@
-extern fun gap_room_fuel_exhausted(d: !Doc, n: int): void = "mac#anth_die_void"
+fun gap_room_fuel_exhausted(d: !Doc, n: int): void = anth_die_void()
 
 fun gap_room_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, n: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -98,7 +98,7 @@ fun gap_byte_at(gap: !Buf, lo: int, hi: int, i: int): int =
   if ilt(i, lo) then buf_get(gap, i)
   else buf_get(gap, iadd(hi, isub(i, lo)))
 
-extern fun rebuild_scan_fuel_exhausted(lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, i: int, ln: int): int = "mac#anth_die_int"
+fun rebuild_scan_fuel_exhausted(lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, i: int, ln: int): int = anth_die_int()
 
 fun rebuild_scan_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, i: int, ln: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -127,7 +127,7 @@ fun rebuild_lines(d: !Doc): void =
       fold@(d)
     end
 
-extern fun line_bsearch_fuel_exhausted(d: !Doc, off: int, lo: int, hi: int, best: int): int = "mac#anth_die_int"
+fun line_bsearch_fuel_exhausted(d: !Doc, off: int, lo: int, hi: int, best: int): int = anth_die_int()
 
 fun line_bsearch_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, off: int, lo: int, hi: int, best: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -168,7 +168,7 @@ fun d_lines_replace(d: !Doc, b: Buf): void =
       fold@(d)
     end
 
-extern fun find_keep_fuel_exhausted(d: !Doc, at: int, cur: int, n: int): int = "mac#anth_die_int"
+fun find_keep_fuel_exhausted(d: !Doc, at: int, cur: int, n: int): int = anth_die_int()
 
 fun find_keep_lines_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, at: int, cur: int, n: int
@@ -183,7 +183,7 @@ fun find_keep_lines_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else find_keep_fuel_exhausted(d, at, cur, n)
 
-extern fun find_tail_fuel_exhausted(d: !Doc, max_del: int, cur: int, n: int): int = "mac#anth_die_int"
+fun find_tail_fuel_exhausted(d: !Doc, max_del: int, cur: int, n: int): int = anth_die_int()
 
 fun find_tail_line_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, max_del: int, cur: int, n: int

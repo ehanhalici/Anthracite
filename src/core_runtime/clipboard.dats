@@ -32,7 +32,7 @@ in
   end else touch_dst(dst)
 end
 
-extern fun clip_round_fuel_exhausted(p: !Plat, data: ptr, n: int, dst: &Buf >> _, got: &int >> _, spins: int): void = "mac#anth_die_void"
+fun clip_round_fuel_exhausted(p: !Plat, data: ptr, n: int, dst: &Buf >> _, got: &int >> _, spins: int): void = anth_die_void()
 
 fun clip_round_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), p: !Plat, data: ptr, n: int, dst: &Buf >> _, got: &int >> _, spins: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -54,7 +54,7 @@ fun clip_round_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), p: !P
 fun clip_round(p: !Plat, data: ptr, n: int, dst: &Buf >> _, got: &int >> _, spins: int): void =
   clip_round_with_fuel(airlock_nat(MAX_REC_FUEL), p, data, n, dst, got, spins)
 
-extern fun same_text_fuel_exhausted(b: !Buf, s: string, i: int): int = "mac#anth_die_int"
+fun same_text_fuel_exhausted(b: !Buf, s: string, i: int): int = anth_die_int()
 
 fun same_text_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, s: string, i: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -69,7 +69,7 @@ fun same_text(b: !Buf, s: string, i: int): int =
 fun clip_match(b: !Buf, s: string, n: int): int =
   if buf_len(b) <> n then 0 else same_text(b, s, 0)
 
-extern fun drain_pending_fuel_exhausted(p: !Plat): void = "mac#anth_die_void"
+fun drain_pending_fuel_exhausted(p: !Plat): void = anth_die_void()
 
 fun drain_pending_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), p: !Plat): void =
   if recursion_fuel_available(recfuel) then (

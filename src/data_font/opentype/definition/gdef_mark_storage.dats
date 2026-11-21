@@ -8,7 +8,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/definition/gdef_mark_storage.sats"
 fun encoding_code(encoding: OtEncoding): int = case+ encoding of
   | OtList() => 1 | OtRanges() => 2
-extern fun descriptor_exhausted(): OtEncoding = "mac#anth_die_box"
+fun descriptor_exhausted(): OtEncoding = anth_die_box()
 fun encoding_of(code: int): OtEncoding = case+ code of
   | 1 => OtList() | 2 => OtRanges() | _ => descriptor_exhausted()
 

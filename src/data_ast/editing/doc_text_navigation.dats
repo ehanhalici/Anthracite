@@ -5,7 +5,7 @@
 staload "airlock.sats"
 staload "data_ast/document/doc.sats"
 staload "data_text/utf8/utf8.sats"
-extern fun navigation_failed(): int = "mac#anth_die_int"
+fun navigation_failed(): int = anth_die_int()
 fun byte_at(d: !Doc,limit: int,offset: int,relative: int): int =
   if ilt(relative,isub(limit,offset)) then doc_byte(d,iadd(offset,relative)) else 0
 fun next(d: !Doc,offset: int,limit: int): int = let

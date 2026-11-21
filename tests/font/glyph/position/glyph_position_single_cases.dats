@@ -15,7 +15,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_single.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
-extern fun single_position_test_failed(): GposSingle = "mac#anth_die_box"
+fun single_position_test_failed(): GposSingle = anth_die_box()
 fun table(b: !Buf): GposSingle = case+ gpos_single_parse(b,position_test_span(b),128) of
   | ~PositionSingleRejected(e) => single_position_test_failed() | ~PositionSingleAccepted(t) => t
 fun basic(): int = let

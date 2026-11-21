@@ -20,7 +20,6 @@ staload "data_text/source/text_source.sats"
 (* Character-to-raster dispatch. *)
 staload "data_font/resources/private/font_storage.sats"
 staload "data_font/raster/private/font_raster.sats"
-staload "data_font/resources/private/font_bitmap.sats"
 staload "data_font/atlas/private/font_cache.sats"
 
 fun raster_fallback(f: !Font, r: !Rend, cp: int, g: &gmet >> _): bool =
@@ -41,15 +40,18 @@ fun raster_fallback(f: !Font, r: !Rend, cp: int, g: &gmet >> _): bool =
     end
   end
 
+(* Without an outline face there is nothing to draw: an empty half-em cell.
+   A code point neither face maps draws the primary face's .notdef (glyph 0). *)
+fun raster_empty(f: !Font, g: &gmet >> _): void = fill_g(g, idiv(font_get_px(f), 2), 0, font_asc(f), 0, 0, 0, 0)
 fun raster(f: !Font, r: !Rend, cp: int, g: &gmet >> _): void =
-  if is_off(font_has_ttf(f)) then raster_bitmap(f, r, cp, g)
+  if is_off(font_has_ttf(f)) then raster_empty(f, g)
   else let
     val gid = cmap_gid(f, cp)
   in
     if gid <= 0 then
       if raster_fallback(f, r, cp, g) then ()
-      else if cp = CHAR_SPACE orelse cp = CHAR_TAB then fill_g(g, idiv(font_get_px(f), 2), 0, font_asc(f), 0, 0, 0, 0)
-      else raster_bitmap(f, r, cp, g)
+      else if cp = CHAR_SPACE orelse cp = CHAR_TAB then raster_empty(f, g)
+      else raster_ttf(f, r, 0, g)
     else raster_ttf(f, r, gid, g)
   end
 

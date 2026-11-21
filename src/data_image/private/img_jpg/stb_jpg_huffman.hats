@@ -70,7 +70,7 @@ fun read_escaped_marker {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !
   if recursion_fuel_available(recfuel) then (
     if ige(pos, nsrc) then @{pos= pos, mark= JPG_MARK_NONE}
     else let
-      val c = buf_get(src, pos)
+      val c = buf_get_or_zero(src, pos)
       val p1 = iadd(pos, 1)
     in
       if ieq(c, 255) then read_escaped_marker(recfuel - 1, src, nsrc, p1)
@@ -94,7 +94,7 @@ fun grow_buffer_byte(src: !Buf, nsrc: int, bst: &JpgBits >> _): void =
   if bst.nomore <> 0 then ()
   else if ige(bst.src_pos, nsrc) then bst.nomore := 1
   else let
-    val b0 = buf_get(src, bst.src_pos)
+    val b0 = buf_get_or_zero(src, bst.src_pos)
     val () = bst.src_pos := iadd(bst.src_pos, 1)
   in
     if ine(b0, 255) then let
@@ -214,7 +214,7 @@ fun build_huff_sizes {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hb: !Buf,
       val () = huff_size_set(hb, t, k, 0)
     in k end
     else let
-      val cnt = buf_get(src, iadd(soff, i))
+      val cnt = buf_get_or_zero(src, iadd(soff, i))
       val k2 = fill_size_loop(airlock_nat(MAX_REC_FUEL), hb, t, iadd(i, 1), cnt, k)
     in
       build_huff_sizes(recfuel - 1, hb, t, src, soff, iadd(i, 1), k2)

@@ -1,6 +1,6 @@
 #include "data_font/text/font_text_internal.hats"
 staload "data_font/text/private/font_text_dispatch.sats"
-extern fun scale_failed(): int = "mac#anth_die_int"
+fun scale_failed(): int = anth_die_int()
 fun ppem(px: int,num: int,den: int): int = let
   val product=g0int2int_int_llint(px)*g0int2int_int_llint(num)
   val value=product/g0int2int_int_llint(den)
@@ -16,4 +16,4 @@ in font_text_result_pixels(result) end
 implement font_draw_scaled(f,r,x,y,p,n,color,num,den) = if font_text_active(f) then let
   val source=font_text_raw_source(p,n)
   val result=font_text_scaled_buffer(f,r,x,y,source,n,color,num,den) val ()=buf_free(source)
-in result end else font_legacy_draw_scaled(f,r,x,y,p,n,color,num,den)
+in result end else font_text_inactive()

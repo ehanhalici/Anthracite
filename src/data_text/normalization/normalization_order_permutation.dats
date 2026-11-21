@@ -15,7 +15,7 @@ fun write_scalar(values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, i: int, 
   val () = buf_set32(ends,i,scalar.finish)
 in buf_set(classes,i,scalar.ccc) end
 
-extern fun permutation_exhausted(): void = "mac#anth_die_void"
+fun permutation_exhausted(): void = anth_die_void()
 
 fun rotate {n:nat} .<n>. (
   n: int(n), values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, permutation: !Buf,

@@ -94,7 +94,7 @@ fun seed_media(d: !Doc,lh: int): void = let
   var index=doc_media_take(d) val ()=media_index_prepare(d,index)
   val ()=seed_media_index(airlock_nat(isub(idiv(buf_len(index),WORD32_BYTES),1)),d,index,1,lh)
 in doc_media_put(d,index) end
-extern fun prepare_visible_exhausted(): int = "mac#anth_die_int"
+fun prepare_visible_exhausted(): int = anth_die_int()
 fun prepare_visible{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,
   vault: !Buf,lh: int,width: int,mode: ViewMode): int =
   if not(recursion_fuel_available(fuel)) then prepare_visible_exhausted() else let
@@ -102,7 +102,7 @@ fun prepare_visible{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >>
     val ()=bind_media(f,d,cache,r,vault,lh,width,0)
     val height=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
   in if ieq(version,doc_layout_version(d)) then height else prepare_visible(fuel-1,f,d,cache,r,vault,lh,width,mode) end
-extern fun prepare_nearby_exhausted(): int = "mac#anth_die_int"
+fun prepare_nearby_exhausted(): int = anth_die_int()
 fun prepare_nearby{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
   lh: int,width: int,mode: ViewMode): int =
   if not(recursion_fuel_available(fuel)) then prepare_nearby_exhausted() else let
@@ -155,7 +155,7 @@ fun is_box(k: NodeKind): bool =
   is_kind(k, KPara) orelse is_heading(k) orelse is_kind(k, KLi) orelse is_kind(k, KQuote) orelse is_kind(k, KCode) orelse is_kind(k, KTable) orelse is_kind(k, KTask) orelse is_kind(k, KFndef) orelse is_kind(k, KFm)
 
 
-extern fun text_end_fuel_exhausted(d: !Doc, j: int, b: int): int = "mac#anth_die_int"
+fun text_end_fuel_exhausted(d: !Doc, j: int, b: int): int = anth_die_int()
 
 fun text_end_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, j: int, b: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -183,7 +183,7 @@ in
   font_draw_buf(f, r, x0, y0, scratch, n, c)
 end
 
-extern fun draw_bytes_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, i0: int, b: int, x: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void = "mac#anth_die_void"
+fun draw_bytes_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, i0: int, b: int, x: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void = anth_die_void()
 
 fun draw_bytes_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, i0: int, b: int, x: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void =
   if recursion_fuel_available(recfuel) then (
@@ -206,7 +206,7 @@ in
   draw_bytes_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, a, b, x0, iadd(x0, pre_w), oy, scroll, c, scratch)
 end
 
-extern fun buf_find_nl_fuel_exhausted(b: !Buf, n: int, i: int): int = "mac#anth_die_int"
+fun buf_find_nl_fuel_exhausted(b: !Buf, n: int, i: int): int = anth_die_int()
 
 fun buf_find_nl_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), b: !Buf, n: int, i: int
@@ -217,7 +217,7 @@ fun buf_find_nl_with_fuel {recfuel:nat} .<recfuel>. (
     else buf_find_nl_with_fuel(recfuel - 1, b, n, iadd(i, 1))
   ) else buf_find_nl_fuel_exhausted(b, n, i)
 
-extern fun paint_file_fuel_exhausted(f: !Font, r: !Rend, b: !Buf, n: int, nlines: int, x: int, lh: int, c: uint, i0: int, line: int, y0: int): void = "mac#anth_die_void"
+fun paint_file_fuel_exhausted(f: !Font, r: !Rend, b: !Buf, n: int, nlines: int, x: int, lh: int, c: uint, i0: int, line: int, y0: int): void = anth_die_void()
 
 fun paint_file_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), f: !Font, r: !Rend, b: !Buf, n: int, nlines: int,
@@ -264,7 +264,7 @@ end
 
 
 
-extern fun line_y_bsearch_fuel_exhausted(d: !Doc, docy: int, lo: int, hi: int, best: int): int = "mac#anth_die_int"
+fun line_y_bsearch_fuel_exhausted(d: !Doc, docy: int, lo: int, hi: int, best: int): int = anth_die_int()
 
 fun line_y_bsearch_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, docy: int, lo: int, hi: int, best: int): int =
   if recursion_fuel_available(recfuel) then (

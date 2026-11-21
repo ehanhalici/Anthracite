@@ -84,4 +84,4 @@ fun jbias(n: int): int =
   else if ieq(n, 15) then ~32767 else 0
 
 fun be16_at(b: !Buf, p: int): int =
-  iadd(ishl(buf_get(b, p), 8), buf_get(b, iadd(p, 1)))
+  iadd(ishl(buf_get_or_zero(b, p), 8), buf_get_or_zero(b, iadd(p, 1)))

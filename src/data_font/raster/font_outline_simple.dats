@@ -28,7 +28,7 @@ fun delta_of(short: int, same: int, byte: int, word: int): int =
 fun adv_p(short: int, same: int, p: int): int =
   if short = 1 then iadd(p, 1) else if same = 1 then p else iadd(p, 2)
 
-extern fun read_ends_fuel_exhausted(f: !Font, i: int, ncont: int, p: int, base: int, eb: int): int = "mac#anth_die_int"
+fun read_ends_fuel_exhausted(f: !Font, i: int, ncont: int, p: int, base: int, eb: int): int = anth_die_int()
 
 fun read_ends_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, i: int, ncont: int, p: int, base: int, eb: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -43,7 +43,7 @@ fun read_ends_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Fo
 
 fun read_ends(f: !Font, i: int, ncont: int, p: int, base: int, eb: int): int = read_ends_with_fuel(airlock_nat(MAX_REC_FUEL), f, i, ncont, p, base, eb)
 
-extern fun flag_put_fuel_exhausted(f: !Font, k: int, rep: int, i: int, np: int, base: int, flg: int): void = "mac#anth_die_void"
+fun flag_put_fuel_exhausted(f: !Font, k: int, rep: int, i: int, np: int, base: int, flg: int): void = anth_die_void()
 
 fun flag_put {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, k: int, rep: int, i: int, np: int, base: int, flg: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -55,7 +55,7 @@ fun flag_put {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, k: int,
     end
   ) else flag_put_fuel_exhausted(f, k, rep, i, np, base, flg)
 
-extern fun flag_run_fuel_exhausted(f: !Font, i: int, np: int, p: int, base: int): int = "mac#anth_die_int"
+fun flag_run_fuel_exhausted(f: !Font, i: int, np: int, p: int, base: int): int = anth_die_int()
 
 fun flag_run_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, i: int, np: int, p: int, base: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -74,7 +74,7 @@ fun flag_run_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Fon
 
 fun flag_run(f: !Font, i: int, np: int, p: int, base: int): int = flag_run_with_fuel(airlock_nat(MAX_REC_FUEL), f, i, np, p, base)
 
-extern fun xs_loop_fuel_exhausted(f: !Font, i: int, np: int, p: int, x: int, base: int): int = "mac#anth_die_int"
+fun xs_loop_fuel_exhausted(f: !Font, i: int, np: int, p: int, x: int, base: int): int = anth_die_int()
 
 fun xs_loop_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, i: int, np: int, p: int, x: int, base: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -93,7 +93,7 @@ fun xs_loop_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font
 
 fun xs_loop(f: !Font, i: int, np: int, p: int, x: int, base: int): int = xs_loop_with_fuel(airlock_nat(MAX_REC_FUEL), f, i, np, p, x, base)
 
-extern fun ys_loop_fuel_exhausted(f: !Font, i: int, np: int, p: int, y: int, base: int, dx: double, dy: double, xx: double, yy: double, xy: double, yx: double): void = "mac#anth_die_void"
+fun ys_loop_fuel_exhausted(f: !Font, i: int, np: int, p: int, y: int, base: int, dx: double, dy: double, xx: double, yy: double, xy: double, yx: double): void = anth_die_void()
 
 fun ys_loop_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, i: int, np: int, p: int, y: int, base: int, dx: double, dy: double, xx: double, yy: double, xy: double, yx: double): void =
   if recursion_fuel_available(recfuel) then (

@@ -38,7 +38,7 @@ fun explicit_command(work: !BidiWork, status: !BidiStatus, counts: EmbeddingCoun
   | EndParagraph() => let val () = bidi_set_level(work,i,base) in counts end
   | OrdinaryCharacter() => let val () = apply_override(work,status,i) in counts end
 
-extern fun explicit_exhausted(): void = "mac#anth_die_void"
+fun explicit_exhausted(): void = anth_die_void()
 
 fun apply_all {n:nat} .<n>. (
   n: int(n), work: !BidiWork, status: !BidiStatus, counts: EmbeddingCounts, i: int, base: int

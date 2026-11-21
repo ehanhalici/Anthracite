@@ -1,5 +1,5 @@
 #include "data_font/native/shape/native_shape_internal.hats"
-extern fun native_shape_mask_failed(): ArabicMaskPlan = "mac#anth_die_box"
+fun native_shape_mask_failed(): ArabicMaskPlan = anth_die_box()
 fun arabic(joining: !PropertyMap(3),m: OtShapeMasks,context: ArabicContext,run: GlyphRun(0)): GlyphRun(1) =
   case+ arabic_mask_plan(@{initial=m.initial,medial=m.medial,final=m.final,isolated=m.isolated}) of
   | ~ArabicMaskRejected(e) => let val masks=native_shape_mask_failed()

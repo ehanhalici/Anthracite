@@ -32,9 +32,9 @@ in () end
 
 fun jpeg_ycck_pixel(out: !Buf, offset: int, y: int, cb: int, cr: int, black: int): void = let
   val () = color_ycbcr_one(out, offset, y, cb, cr)
-  val red = blinn_8x8(isub(255, buf_get(out, offset)), black)
-  val green = blinn_8x8(isub(255, buf_get(out, iadd(offset, 1))), black)
-  val blue = blinn_8x8(isub(255, buf_get(out, iadd(offset, 2))), black)
+  val red = blinn_8x8(isub(255, buf_get_or_zero(out, offset)), black)
+  val green = blinn_8x8(isub(255, buf_get_or_zero(out, iadd(offset, 1))), black)
+  val blue = blinn_8x8(isub(255, buf_get_or_zero(out, iadd(offset, 2))), black)
 in
   jpeg_write_rgb(out, offset, red, green, blue)
 end
@@ -47,7 +47,7 @@ fun jpeg_color_pixel(out: !Buf, offset: int, p0: int, p1: int, p2: int, p3: int,
   | JpegCMYK() => jpeg_write_rgb(out, offset, blinn_8x8(p0, p3), blinn_8x8(p1, p3), blinn_8x8(p2, p3))
   | JpegYCCK() => jpeg_ycck_pixel(out, offset, p0, p1, p2, p3)
 
-extern fun jpeg_color_fuel_exhausted(): void = "mac#anth_die_void"
+fun jpeg_color_fuel_exhausted(): void = anth_die_void()
 
 fun jpeg_render_color_row {fuel:nat} .<fuel>. (
   fuel: int(fuel), out: !Buf, offset: int,
@@ -56,8 +56,8 @@ fun jpeg_render_color_row {fuel:nat} .<fuel>. (
 ): void =
   if fuel > 0 then (
     if ilt(column, width) then let
-      val p0 = buf_get(plane0, column) and p1 = buf_get(plane1, column)
-      val p2 = buf_get(plane2, column) and p3 = buf_get(plane3, column)
+      val p0 = buf_get_or_zero(plane0, column) and p1 = buf_get_or_zero(plane1, column)
+      val p2 = buf_get_or_zero(plane2, column) and p3 = buf_get_or_zero(plane3, column)
       val pixel_offset = iadd(offset, imul(column, JPG_COLOR_CHANNELS))
       val () = jpeg_color_pixel(out, pixel_offset, p0, p1, p2, p3, color)
     in

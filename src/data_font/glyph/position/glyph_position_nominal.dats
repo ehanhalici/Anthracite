@@ -12,7 +12,7 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
-extern fun position_graph_failed(): int = "mac#anth_die_int"
+fun position_graph_failed(): int = anth_die_int()
 fun nominal(b: !Buf,info: SfntInfo,scale: GlyphScale,core: GlyphCore): GlyphPositionChange = let
   val metrics=sfnt_metrics(b,info,core.glyph)
 in glyph_position_change(glyph_position_coordinate(scale.units,scale.xPpem,metrics.advance,0),

@@ -99,17 +99,17 @@ fun plat_dead(): Plat = PLAT(@{
 })
 
 fun plat_close_dead(dpy: ptr): Plat = let
-  val () = x_close(dpy)
+  val _ = x_close(dpy)
 in
   plat_dead()
 end
 
 fun plat_abort_ctx(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr): Plat = let
   val () = if ptr_isnot_null(ctx) then x_destroy_ctx(dpy, ctx) else ()
-  val () = x_destroy(dpy, win)
-  val () = if ptr_isnot_null(vi) then x_free(vi) else ()
-  val () = if ptr_isnot_null(list) then x_free(list) else ()
-  val () = x_close(dpy)
+  val _ = x_destroy(dpy, win)
+  val _ = if ptr_isnot_null(vi) then x_free(vi) else 0
+  val _ = if ptr_isnot_null(list) then x_free(list) else 0
+  val _ = x_close(dpy)
 in
   plat_dead()
 end
@@ -123,7 +123,7 @@ fun plat_finish(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr, wm: ulint): 
   val targets = x_intern(dpy, "TARGETS", 0)
   val prop = x_intern(dpy, "ANTHRACITE_SEL", 0)
   val png = x_intern(dpy, "image/png", 0)
-  val () = x_flush(dpy)
+  val _ = x_flush(dpy)
 in
   PLAT(@{
     dpy= dpy, win= win, ctx= ctx, vi= vi, list= list, im= im, ic= ic
@@ -136,11 +136,11 @@ end
 fun plat_open_window(dpy: ptr, root: ulint, fb: ptr, visual: ptr, vi: ptr, list: ptr, depth: int): Plat = let
   val cmap = x_create_colormap(dpy, root, visual, x_alloc_none())
   val win = x_create_window(dpy, root, visual, depth, 80, 60, 1100, 720, cmap)
-  val () = x_store_name(dpy, win, "Anthracite")
+  val _ = x_store_name(dpy, win, "Anthracite")
   val wm = x_intern(dpy, "WM_DELETE_WINDOW", 0)
   val () = x_wm(dpy, win, wm)
-  val () = x_map(dpy, win)
-  val () = x_sync(dpy, 0)
+  val _ = x_map(dpy, win)
+  val _ = x_sync(dpy, 0)
   val ctx = x_create_ctx(dpy, fb)
   val made = x_make_current(dpy, win, ctx)
 in
@@ -174,13 +174,13 @@ implement plat_close(p) = let
   val+~PLAT(r) = p
 in
   if ptr_is_null(r.dpy) then () else let
-    val () = x_make_current_drop(r.dpy, zuli(), the_null_ptr)
+    val _ = x_make_current_drop(r.dpy, zuli(), the_null_ptr)
     val () = x_close_im(r.im, r.ic)
     val () = x_destroy_ctx(r.dpy, r.ctx)
-    val () = x_destroy(r.dpy, r.win)
-    val () = if ptr_isnot_null(r.vi) then x_free(r.vi) else ()
-    val () = if ptr_isnot_null(r.list) then x_free(r.list) else ()
-    val () = x_close(r.dpy)
+    val _ = x_destroy(r.dpy, r.win)
+    val _ = if ptr_isnot_null(r.vi) then x_free(r.vi) else 0
+    val _ = if ptr_isnot_null(r.list) then x_free(r.list) else 0
+    val _ = x_close(r.dpy)
   in
     ()
   end
@@ -239,7 +239,7 @@ implement plat_pending(p) =
 implement plat_wait(p, ms) =
   case+ p of
   | @PLAT(r) => let
-      val () = x_flush(r.dpy)
+      val _ = x_flush(r.dpy)
       val n: int = (if x_sig_exit() = 1 then 0
         else if x_pending(r.dpy) > 0 then 1 else x_poll(r.fd, ms)): int
     in

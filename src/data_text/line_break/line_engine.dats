@@ -15,7 +15,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/unicode_db.sats"
 
-extern fun line_engine_exhausted(): void = "mac#anth_die_void"
+fun line_engine_exhausted(): void = anth_die_void()
 
 fun boundaries {fuel:nat} .<fuel>. (fuel: int(fuel),tokens: !LineTokens,
   result: !LineBreakMap,index: int,n: int,state: LineState): void =

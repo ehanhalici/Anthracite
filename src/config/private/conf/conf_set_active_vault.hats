@@ -50,7 +50,7 @@ in
   else vault_conf_dir_fill(vault, dst, base)
 end
 
-extern fun tabs_to_json_fuel_exhausted(ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf, i: int): void = "mac#anth_die_void"
+fun tabs_to_json_fuel_exhausted(ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf, i: int): void = anth_die_void()
 
 fun tabs_to_json_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf, i: int): void =
   if recursion_fuel_available(recfuel) then (

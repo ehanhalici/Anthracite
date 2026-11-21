@@ -48,7 +48,7 @@ fun validate_subst_records {n:nat} .<n>. (
     else case+ alt.kind of
       | ChildPresent() => if validate_alt_feature(b, alt.span, lookups)
           then validate_subst_records(n - 1, b, s, features, lookups, floor, iadd(i, 1)) else false
-      | _ => false end
+      | ChildMissing() => false | ChildInvalid() => false end
 
 fun validate_subst_table(b: !Buf, s: OtSpan, features: int, lookups: int): bool =
   if ilt(s.length, 6) then false
@@ -75,7 +75,7 @@ fun validate_conditions {n:nat} .<n>. (
   in case+ child.kind of
     | ChildPresent() => if validate_condition(b, child.span)
         then validate_conditions(n - 1, b, s, floor, iadd(i, 1)) else false
-    | _ => false end
+    | ChildMissing() => false | ChildInvalid() => false end
 
 fun validate_condition_set(b: !Buf, s: OtSpan): bool =
   if ilt(s.length, 2) then false else let
@@ -91,7 +91,7 @@ fun cset_valid(b: !Buf, cset: OtChild): bool = case+ cset.kind of
 
 fun subst_valid(b: !Buf, subst: OtChild, features: int, lookups: int): bool = case+ subst.kind of
   | ChildPresent() => validate_subst_table(b, subst.span, features, lookups)
-  | _ => false
+  | ChildMissing() => false | ChildInvalid() => false
 
 fun validate_variation_records {n:nat} .<n>. (
   n: int(n), b: !Buf, s: OtSpan, count: int, info: OtLayoutInfo, i: int

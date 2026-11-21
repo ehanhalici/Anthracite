@@ -97,7 +97,7 @@ implement doc_region_offset(d, idx) =
       fold@(d); o
     end
 
-extern fun fold_del_shift_fuel_exhausted(d: !Doc, i: int, n: int): void = "mac#anth_die_void"
+fun fold_del_shift_fuel_exhausted(d: !Doc, i: int, n: int): void = anth_die_void()
 
 fun fold_del_shift_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, i: int, n: int
@@ -112,7 +112,7 @@ fun fold_del_shift_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else fold_del_shift_fuel_exhausted(d, i, n)
 
-extern fun fold_del_find_fuel_exhausted(d: !Doc, off: int, i: int, n: int): void = "mac#anth_die_void"
+fun fold_del_find_fuel_exhausted(d: !Doc, off: int, i: int, n: int): void = anth_die_void()
 
 fun d_folds_trunc(d: !Doc): void =
   case+ d of
@@ -135,7 +135,7 @@ fun d_folds_clear(d: !Doc): void =
       fold@(d)
     end
 
-extern fun fold_del_find_fuel_exhausted(d: !Doc, off: int, i: int, n: int): void = "mac#anth_die_void"
+fun fold_del_find_fuel_exhausted(d: !Doc, off: int, i: int, n: int): void = anth_die_void()
 
 fun fold_del_find_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, off: int, i: int, n: int
@@ -152,7 +152,7 @@ fun fold_del_find_with_fuel {recfuel:nat} .<recfuel>. (
 implement fold_del(d, off) =
   fold_del_find_with_fuel(airlock_nat(MAX_REC_FUEL), d, off, 0, fold_count(d))
 
-extern fun fold_shift_fuel_exhausted(d: !Doc, at: int, delta: int, i: int, n: int): void = "mac#anth_die_void"
+fun fold_shift_fuel_exhausted(d: !Doc, at: int, delta: int, i: int, n: int): void = anth_die_void()
 
 fun fold_shift_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, at: int, delta: int, i: int, n: int
@@ -170,7 +170,7 @@ fun fold_shift_with_fuel {recfuel:nat} .<recfuel>. (
 fun fold_shift(d: !Doc, at: int, delta: int): void =
   fold_shift_with_fuel(airlock_nat(MAX_REC_FUEL), d, at, delta, 0, fold_count(d))
 
-extern fun folds_apply_edit_fuel_exhausted(d: !Doc, at: int, del_bytes: int, ins_bytes: int, i: int): void = "mac#anth_die_void"
+fun folds_apply_edit_fuel_exhausted(d: !Doc, at: int, del_bytes: int, ins_bytes: int, i: int): void = anth_die_void()
 
 fun update_edited_fold(d: !Doc, i: int, off: int, at: int, deleted: int, inserted: int): int =
   if ilt(off, at) then iadd(i, 1)

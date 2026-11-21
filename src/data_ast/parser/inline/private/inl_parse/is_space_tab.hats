@@ -15,7 +15,7 @@ fun emit_text(
     if ige(node, 0) then last_sib := node else ()
   end else ()
 
-extern fun find_char_fuel_exhausted(d: !Doc, p: int, en: int, ch: int): int = "mac#anth_die_int"
+fun find_char_fuel_exhausted(d: !Doc, p: int, en: int, ch: int): int = anth_die_int()
 
 fun find_char_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, en: int, ch: int
@@ -29,7 +29,7 @@ fun find_char_with_fuel {recfuel:nat} .<recfuel>. (
 fun find_char(d: !Doc, p: int, en: int, ch: int): int =
   find_char_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, ch)
 
-extern fun find_pair_fuel_exhausted(d: !Doc, p: int, en: int, b1: int, b2: int): int = "mac#anth_die_int"
+fun find_pair_fuel_exhausted(d: !Doc, p: int, en: int, b1: int, b2: int): int = anth_die_int()
 
 fun find_pair_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, en: int, b1: int, b2: int
@@ -43,7 +43,7 @@ fun find_pair_with_fuel {recfuel:nat} .<recfuel>. (
 fun find_pair(d: !Doc, p: int, en: int, b1: int, b2: int): int =
   find_pair_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, b1, b2)
 
-extern fun count_char_run_fuel_exhausted(d: !Doc, p: int, en: int, ch: int, c: int): int = "mac#anth_die_int"
+fun count_char_run_fuel_exhausted(d: !Doc, p: int, en: int, ch: int, c: int): int = anth_die_int()
 
 fun count_char_run_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, en: int, ch: int, c: int
@@ -57,7 +57,7 @@ fun count_char_run_with_fuel {recfuel:nat} .<recfuel>. (
 fun count_char_run(d: !Doc, p: int, en: int, ch: int): int =
   count_char_run_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, ch, 0)
 
-extern fun find_bt_run_fuel_exhausted(d: !Doc, p: int, en: int, n: int): int = "mac#anth_die_int"
+fun find_bt_run_fuel_exhausted(d: !Doc, p: int, en: int, n: int): int = anth_die_int()
 
 fun find_bt_run_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, en: int, n: int

@@ -1,4 +1,4 @@
-extern fun clear_node_fuel_exhausted(ts: Tabs, idx: int): Tabs = "mac#anth_die_box"
+fun clear_node_fuel_exhausted(ts: Tabs, idx: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun clear_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int): Tabs =
   if recursion_fuel_available(recfuel) then (

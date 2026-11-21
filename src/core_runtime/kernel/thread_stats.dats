@@ -5,6 +5,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+staload "airlock.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/kernel/thread_stats.sats"
 staload "core_runtime/kernel/arena.sats"
@@ -48,7 +49,7 @@ extern fun k_clock_ns(): lint = "mac#anth_k_clock_ns"
 fun to_ull(x: lint): ullint = if x > 0L then g0int2uint_lint_ullint(x) else g0int2uint_lint_ullint(0L)
 
 (* ---- rows ---- *)
-fun clamp_slot(i: int): stats_slot = let val i = g1ofg0(i) in
+fun clamp_slot(i: int): stats_slot = let val i = airlock_int(i) in
   if i >= 0 then (if i < STATS_SLOTS then i else SHARED_SLOT) else SHARED_SLOT end
 
 (* Threads beyond the table share the last row; only that row needs atomic
@@ -59,10 +60,10 @@ fun claim_slot(): stats_slot = let
   val () = arena_set_owner_slot(s + 1)
 in s end
 
-implement thread_stats_slot() = let val v = g1ofg0(k_tls_stats_slot()) in
+implement thread_stats_slot() = let val v = airlock_int(k_tls_stats_slot()) in
   if v >= 1 then (if v <= STATS_SLOTS then v - 1 else claim_slot()) else claim_slot() end
 
-implement thread_stats_claimed() = let val n = g1ofg0(k_stats_claimed()) in
+implement thread_stats_claimed() = let val n = airlock_int(k_stats_claimed()) in
   if n >= 0 then (if n <= STATS_SLOTS then n else STATS_SLOTS) else 0 end
 
 fun row_add{k:nat | k < STATS_WORDS}(s: stats_slot, k: int k, v: lint): void =
@@ -89,12 +90,12 @@ fun perf_on(): bool = k_perf_enabled() <> 0
 
 implement performance_enable(enabled) = k_perf_set_enabled(if enabled <> 0 then 1 else 0)
 
-implement performance_note(key, amount) = let val k = g1ofg0(key) in
+implement performance_note(key, amount) = let val k = airlock_int(key) in
   if perf_on() then if amount > 0 then if k >= 0 then
     if k < PERF_COUNTER_COUNT then if k < WORD_LIVE then row_add(thread_stats_slot(), k, g0int2int_int_lint(amount))
     else () else () else () else () else () end
 
-implement performance_sum(key) = let val k = g1ofg0(key) in
+implement performance_sum(key) = let val k = airlock_int(key) in
   if k >= 0 then (if k < PERF_COUNTER_COUNT then (if k < WORD_LIVE then to_ull(sum_rows(k, 0, thread_stats_claimed(), 0L))
     else to_ull(0L)) else to_ull(0L)) else to_ull(0L) end
 
@@ -111,7 +112,7 @@ implement performance_reset() = let val () = clear_rows(0, thread_stats_claimed(
 
 implement performance_now_ns() = if perf_on() then (if thread_is_main() then k_clock_ns() else 0L) else 0L
 
-implement performance_phase_end(phase, t0) = let val p = g1ofg0(phase) in
+implement performance_phase_end(phase, t0) = let val p = airlock_int(phase) in
   if perf_on() then if t0 > 0L then if p >= 0 then if p < PERF_PHASE_COUNT then if p < PHASE_SLOTS then
     if thread_is_main() then let
       val now = k_clock_ns()
@@ -121,7 +122,7 @@ implement performance_phase_end(phase, t0) = let val p = g1ofg0(phase) in
     in if elapsed > k_phase_load(PHASE_MAX, p) then k_phase_store(PHASE_MAX, p, elapsed) else () end
     else () else () else () else () else () else () end
 
-fun phase_word{t:nat | t < 3}(t: int t, phase: int): ullint = let val p = g1ofg0(phase) in
+fun phase_word{t:nat | t < 3}(t: int t, phase: int): ullint = let val p = airlock_int(phase) in
   if p >= 0 then (if p < PERF_PHASE_COUNT then (if p < PHASE_SLOTS then to_ull(k_phase_load(t, p))
     else to_ull(0L)) else to_ull(0L)) else to_ull(0L) end
 implement performance_phase_total(phase) = phase_word(PHASE_TOTAL, phase)
@@ -141,7 +142,7 @@ in performance_note(PERF_ALLOC_BYTES, n) end
 (* The owner row is the arena's record for the block just freed (slot + 1 of
    another thread), or the calling thread's own row (tag 0: own block, or
    memory outside the arena). *)
-fun owner_slot(self: stats_slot): stats_slot = let val tag = g1ofg0(arena_freed_slot()) in
+fun owner_slot(self: stats_slot): stats_slot = let val tag = airlock_int(arena_freed_slot()) in
   if tag >= 1 then (if tag <= STATS_SLOTS then clamp_slot(tag - 1) else self) else self end
 implement thread_stats_freed(n) = let
   val s = thread_stats_slot()

@@ -6,7 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
-extern fun store_mismatch(): void = "mac#anth_die_void"
+fun store_mismatch(): void = anth_die_void()
 fun store_scalar(values: !Buf,starts: !Buf,ends: !Buf,index: int,item: Utf8Unit,start: int): void = let
   val ()=buf_set32(values,index,item.cp)
   val ()=buf_set32(starts,index,start)

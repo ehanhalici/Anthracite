@@ -125,11 +125,15 @@ fun check_md_strip_one(input: string, expected: string): int = let
   val ()=buf_free(src); val ()=buf_free(out)
 in check(ok) end
 
-fun is_ctx_copy(a: ContextAction): bool = case+ a of | CtxCopy() => true | _ => false
-fun is_ctx_sel_all(a: ContextAction): bool = case+ a of | CtxSelectAll() => true | _ => false
-fun is_ctx_new_note(a: ContextAction): bool = case+ a of | CtxTreeNewNote() => true | _ => false
-fun is_ctx_new_dir(a: ContextAction): bool = case+ a of | CtxTreeNewDir() => true | _ => false
-fun is_ctx_hl(a: ContextAction): bool = case+ a of | CtxHighlight() => true | _ => false
+fun same_action(a: ContextAction, b: ContextAction): bool = let
+  val same = ieq(context_action_code(a), context_action_code(b))
+  val () = context_action_free(a) val () = context_action_free(b)
+in same end
+fun is_ctx_copy(a: ContextAction): bool = same_action(a, CtxClip(ClipCopy()))
+fun is_ctx_sel_all(a: ContextAction): bool = same_action(a, CtxClip(ClipSelectAll()))
+fun is_ctx_new_note(a: ContextAction): bool = same_action(a, CtxTree(TreeActNewNote()))
+fun is_ctx_new_dir(a: ContextAction): bool = same_action(a, CtxTree(TreeActNewDir()))
+fun is_ctx_hl(a: ContextAction): bool = same_action(a, CtxWrap(WrapHighlight()))
 
 fun hit_all_root_m {n:nat} .<n>. (
   rem: int(n), mv: MenuVariant, i: int

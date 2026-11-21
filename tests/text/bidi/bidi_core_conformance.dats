@@ -10,7 +10,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_status.sats"
-extern fun fixture_exhausted(): int = "mac#anth_die_int"
+fun fixture_exhausted(): int = anth_die_int()
 
 fun parse_cps {n:nat} .<n>. (n: int(n), input: !Buf, p: int, en: int, cps: !Buf, count: int): int =
   if ige(p,en) then count else if n = 0 then fixture_exhausted() else let

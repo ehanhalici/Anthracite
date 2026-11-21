@@ -29,7 +29,7 @@ fun fold_region_append(
   in
   end else ()
 
-extern fun fold_region_of_line_fuel_exhausted(regions: !Buf, line: int, i: int, n: int): int = "mac#anth_die_int"
+fun fold_region_of_line_fuel_exhausted(regions: !Buf, line: int, i: int, n: int): int = anth_die_int()
 
 fun fold_region_of_line_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), regions: !Buf, line: int, i: int, n: int
@@ -43,7 +43,7 @@ fun fold_region_of_line_with_fuel {recfuel:nat} .<recfuel>. (
 implement fold_region_of_line(regions, line) =
   fold_region_of_line_with_fuel(airlock_nat(MAX_REC_FUEL), regions, line, 0, fold_region_count(regions))
 
-extern fun fold_region_find_by_offset_fuel_exhausted(regions: !Buf, off: int, i: int, n: int): int = "mac#anth_die_int"
+fun fold_region_find_by_offset_fuel_exhausted(regions: !Buf, off: int, i: int, n: int): int = anth_die_int()
 
 fun fold_region_find_by_offset_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), regions: !Buf, off: int, i: int, n: int
@@ -154,7 +154,7 @@ in
   end else ()
 end
 
-extern fun collect_delimited_m_fuel_exhausted(d: !Doc, i: int, n: int, regions: &Buf >> _, delim_buf: !Buf): void = "mac#anth_die_void"
+fun collect_delimited_m_fuel_exhausted(d: !Doc, i: int, n: int, regions: &Buf >> _, delim_buf: !Buf): void = anth_die_void()
 
 fun collect_delimited_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, i: int, n: int, regions: &Buf >> _, delim_buf: !Buf

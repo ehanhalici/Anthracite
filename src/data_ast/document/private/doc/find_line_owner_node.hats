@@ -53,7 +53,7 @@ in
     doc_node_set_hidden(d, i, Off)
 end
 
-extern fun sync_nodes_hidden_m_fuel_exhausted(d: !Doc, i: int, n: int): void = "mac#anth_die_void"
+fun sync_nodes_hidden_m_fuel_exhausted(d: !Doc, i: int, n: int): void = anth_die_void()
 
 fun sync_nodes_hidden_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, i: int, n: int
@@ -123,7 +123,7 @@ in
   end
 end
 
-extern fun apply_nodes_vis_m_fuel_exhausted(d: !Doc, i: int, n: int, lh: int): void = "mac#anth_die_void"
+fun apply_nodes_vis_m_fuel_exhausted(d: !Doc, i: int, n: int, lh: int): void = anth_die_void()
 
 fun apply_nodes_vis_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, i: int, n: int, lh: int
@@ -150,7 +150,7 @@ in
   doc_is_line_hidden(d, line)
 end
 
-extern fun widget_h_fuel_exhausted(d: !Doc, st: int, en: int, i: int, n: int, acc: int): int = "mac#anth_die_int"
+fun widget_h_fuel_exhausted(d: !Doc, st: int, en: int, i: int, n: int, acc: int): int = anth_die_int()
 
 fun widget_h_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, st: int, en: int, i: int, n: int, acc: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -180,7 +180,7 @@ fun line_heading_extra(k: NodeKind, lh: int): int =
   else if is_kind(k, KH5) then 8
   else 0
 
-extern fun line_heading_pad_fuel_exhausted(d: !Doc, st: int, en: int, i: int, n: int, lh: int, acc: int): int = "mac#anth_die_int"
+fun line_heading_pad_fuel_exhausted(d: !Doc, st: int, en: int, i: int, n: int, lh: int, acc: int): int = anth_die_int()
 
 fun line_heading_pad_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, st: int, en: int, i: int, n: int, lh: int, acc: int

@@ -11,7 +11,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/glyph/core/glyph_arabic_work.sats"
-extern fun arabic_invariant(): void = "mac#anth_die_void"
+fun arabic_invariant(): void = anth_die_void()
 fun previous(advance: ArabicAdvance,old: int,node: int): int = case+ advance of
   | RetainPrevious() => old | ReplacePrevious() => node
 fun walk{n,k:nat} .<k>. (left: int(k),map: !PropertyMap(3),plan: !ArabicMaskPlan,s: !GlyphStorage(n),

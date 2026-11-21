@@ -56,7 +56,7 @@ in
   buf_free(cbuf)
 end
 
-extern fun parse_keybindings_fuel_exhausted(content: !Buf, cursor: int, km: &Buf >> _): void = "mac#anth_die_void"
+fun parse_keybindings_fuel_exhausted(content: !Buf, cursor: int, km: &Buf >> _): void = anth_die_void()
 
 fun parse_keybindings_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), content: !Buf, cursor: int, km: &Buf >> _

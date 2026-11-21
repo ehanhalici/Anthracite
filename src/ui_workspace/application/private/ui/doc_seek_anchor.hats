@@ -1,4 +1,4 @@
-extern fun doc_seek_anchor_fuel_exhausted(d: !Doc, n: int, a: !Buf, al: int, i: int): int = "mac#anth_die_int"
+fun doc_seek_anchor_fuel_exhausted(d: !Doc, n: int, a: !Buf, al: int, i: int): int = anth_die_int()
 
 fun doc_seek_anchor_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, n: int, a: !Buf, al: int, i: int
@@ -44,7 +44,7 @@ fun doc_jump_if(d: !Doc, anchor: &Buf >> _, cur_sc: int, go: Toggle): int =
     cur_sc
   end
 
-extern fun tabs_jump_anchor_fuel_exhausted(ts: Tabs, idx: int, anchor: &Buf >> _): Tabs = "mac#anth_die_box"
+fun tabs_jump_anchor_fuel_exhausted(ts: Tabs, idx: int, anchor: &Buf >> _): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_jump_anchor_with_fuel {recfuel:nat} .<recfuel, 1>. (
   recfuel: int(recfuel), ts: Tabs, idx: int, anchor: &Buf >> _
@@ -121,7 +121,7 @@ in
   else false
 end
 
-extern fun find_link_fuel_exhausted(doc: !Doc, caret: int, k: int): int = "mac#anth_die_int"
+fun find_link_fuel_exhausted(doc: !Doc, caret: int, k: int): int = anth_die_int()
 
 fun find_link_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), doc: !Doc, caret: int, k: int
@@ -162,7 +162,7 @@ in
   end
 end
 
-extern fun tabs_wiki_prep_fuel_exhausted(ts: !Tabs, idx: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = "mac#anth_die_int"
+fun tabs_wiki_prep_fuel_exhausted(ts: !Tabs, idx: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = anth_die_int()
 
 fun tabs_wiki_prep_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), ts: !Tabs, idx: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _

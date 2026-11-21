@@ -26,9 +26,7 @@ staload "data_ast/layout/layout_internal.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/visual/visual_layout.sats"
-extern fun set_env(name: string,value: string,overwrite: int): int = "mac#setenv"
-extern fun pause_microseconds(us: int): int = "mac#usleep"
-extern fun c_atoi(s: string): int = "mac#atoi"
+staload "support/test_os_airlock.sats"
 macdef WIDTH_PIXELS = 850
 macdef VIEW_PIXELS = 776
 macdef DRAIN_STEPS = 50000

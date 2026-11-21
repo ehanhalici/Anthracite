@@ -15,7 +15,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_bracket_pairs.sats"
 
 typedef PairState = @{depth=int, valid=bool}
-extern fun pairing_exhausted(): int = "mac#anth_die_int"
+fun pairing_exhausted(): int = anth_die_int()
 
 fun init_pairs {n:nat} .<n>. (n: int(n), pairs: !Buf, i: int): void =
   if n = 0 then () else let

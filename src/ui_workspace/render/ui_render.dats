@@ -56,14 +56,12 @@ macdef UI_GUTTER_WIDTH = 44
 macdef UI_WRAP_CELL_WIDTH = 9
 macdef MAX_EMBED_DEPTH = 8
 
-%{#
-#include "data_font/legacy/arabic.cats"
-%}
+staload "os/vault_path.sats"
 
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "ui_workspace/render/private/ui_render/embed_work.hats"
-#include "ui_workspace/render/private/ui_render/anth_ui_caret_adv.hats"
+#include "ui_workspace/render/private/ui_render/line_geometry.hats"
 #include "ui_workspace/render/private/ui_render/doc_buf_push_slice.hats"
 #include "ui_workspace/render/private/ui_render/embed_view_cache.hats"
 #include "ui_workspace/render/private/ui_render/embed_visible_pins.hats"

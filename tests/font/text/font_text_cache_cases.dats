@@ -4,7 +4,7 @@ staload "data_font/text/font_text_types.sats"
 staload "data_font/text/private/font_text_owner.sats"
 staload "core_runtime/event_repaint.sats"
 staload "core_platform/x11.sats"
-extern fun exhausted(): int = "mac#anth_die_int"
+fun exhausted(): int = anth_die_int()
 fun count{n:nat}{b:bool} .<n>. (fuel: int(n),slot: !option_vt(FontTextCache,b)): int =
   if fuel > 0 then case+ slot of
     | None_vt() => 0 | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache

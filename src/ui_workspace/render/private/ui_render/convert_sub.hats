@@ -140,7 +140,7 @@ fun draw_leaf_math_inline(
   val pl_line = pen_unpack_line(pen_line)
   val cur_row = (if ieq(line, pl_line) then pen_unpack_row(pen_line) else 0)
   val pt = visual_offset_point(f, d, st, colx, oy, scroll, scratch)
-  val vis = doc_visual_active(d)
+  val vis = visual_layout_refresh(f,r,d)
   val yy = if vis then pt.y else isub(iadd(oy, iadd(doc_line_y(d, line), imul(cur_row, lh))), scroll)
   val x0 = (if vis then pt.x else if ine(line, pl_line) then colx else pen_x) : int
   val tw = mb.w
@@ -213,11 +213,9 @@ fun draw_leaf_content(f: !Font, r: !Rend, d: !Doc, i: int, k: NodeKind,
   val cur_row = (if ieq(line, pl_line) then pen_unpack_row(pen_line) else 0)
   val yy = isub(iadd(oy, iadd(doc_line_y(d, line), imul(cur_row, lh))), scroll)
   val x0 = (if ine(line, pl_line) then colx else pen_x) : int
-  val () = if doc_visual_active(d) then visual_leaf_background(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch) else ()
-  val tw = if not(doc_visual_active(d)) andalso is_read andalso is_bullet_mark(d, i)
-    then draw_bullet_fallback(f, r, d, st, oy, ph, scroll, lh, colx, col, scratch, pen_x, pen_line)
-    else draw_view_slice(f, r, d, st, en, colx, oy, scroll, lh, ph, col, scratch, pen_x, pen_line)
+  val () = if visual_layout_refresh(f,r,d) then visual_leaf_background(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch) else ()
+  val tw = draw_view_slice(f, r, d, st, en, colx, oy, scroll, lh, ph, col, scratch, pen_x, pen_line)
 in
-  if doc_visual_active(d) then visual_leaf_rules(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch)
+  if visual_layout_refresh(f,r,d) then visual_leaf_rules(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch)
   else draw_leaf_effects(r, x0, yy, tw, lh, style)
 end

@@ -9,7 +9,7 @@ staload "data_text/source/text_source.sats"
 
 datatype PropertySource = GraphemeSource | ConjunctSource | PictographicSource
 typedef code_range = @{first=int, last=int, field=int}
-extern fun invalid_ucd(): int = "mac#anth_die_int"
+fun invalid_ucd(): int = anth_die_int()
 
 fun grapheme_code(b: !Buf, p: int, en: int): int =
   if text_token_is(b,p,en,"CR") then 1

@@ -37,7 +37,7 @@ implement rend_clip_push(r,x,y,width,height) = let
   val clip=render_clip_intersection(parent,@{x=x,y=y,width=width,height=height})
   val ()=clip_store(s.clips,clip) val ()=clip_apply(s.vh,clip)
 in fold@(r) end
-extern fun clip_underflow(): void = "mac#anth_die_void"
+fun clip_underflow(): void = anth_die_void()
 implement rend_clip_pop(r) = let
   val ()=rend_flush(r) val+ @REND(s)=r val length=buf_len(s.clips)
   val ()=if ilt(length,RENDER_CLIP_BYTES) then clip_underflow() else ()

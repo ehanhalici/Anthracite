@@ -119,7 +119,7 @@ implement grapheme_step(db, state, cp) = let
     emoji=emoji_next(state.emoji,k,emoji), conjunct=conjunct_next(state.conjunct,incb)}
 in @{boundary=stop,state=next} end
 
-extern fun grapheme_exhausted(): void = "mac#anth_die_void"
+fun grapheme_exhausted(): void = anth_die_void()
 
 fun segment {fuel:nat} .<fuel>. (
   fuel: int(fuel), db: !UnicodeDb, text: !ScalarText, i: int,

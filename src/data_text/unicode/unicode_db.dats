@@ -69,7 +69,7 @@ implement unicode_load(path) =
   | ~TextFile(b) => accept_database(b)
   | ~TextFileError(code) => UnicodeDataError()
 
-extern fun lookup_exhausted(): int = "mac#anth_die_int"
+fun lookup_exhausted(): int = anth_die_int()
 
 fun lookup {fuel:nat} .<fuel>. (
   fuel: int(fuel), b: !Buf, cp: int, lo: int, hi: int

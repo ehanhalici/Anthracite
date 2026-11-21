@@ -15,7 +15,7 @@ staload "data_font/resources/private/font_storage.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_plan.sats"
-extern fun exhausted(): int = "mac#anth_die_int"
+fun exhausted(): int = anth_die_int()
 fun source{n:nat} .<n>. (fuel: int(n),rows: !VisualRows,value: int,lo: int,hi: int): int =
   if fuel = 0 then exhausted() else if ige(lo,hi) then imax(0,isub(lo,1)) else let
     val mid=iadd(lo,idiv(isub(hi,lo),2)) val at=visual_rows_offset(rows,mid)

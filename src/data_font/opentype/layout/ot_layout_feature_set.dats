@@ -25,7 +25,7 @@ implement ot_feature_set_parse(b) = let val size=buf_len(b) in
       val ()=word_rows_sort(b,count,1,0)
     in FeatureSetAccepted(OtFeatureSet(b,count)) end end end
 
-extern fun set_exhausted(): int = "mac#anth_die_int"
+fun set_exhausted(): int = anth_die_int()
 fun find {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,code: int,lo: int,hi: int): int =
   if ige(lo,hi) then 0 else if fuel = 0 then set_exhausted() else let
     val mid=iadd(lo,idiv(isub(hi,lo),2))

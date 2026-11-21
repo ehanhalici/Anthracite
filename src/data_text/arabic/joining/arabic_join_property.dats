@@ -6,7 +6,7 @@ staload "airlock.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 staload "data_text/arabic/joining/arabic_join.sats"
-extern fun joining_invalid(): ArabicJoining = "mac#anth_die_box"
+fun joining_invalid(): ArabicJoining = anth_die_box()
 implement arabic_joining_of(code) = case+ code of
   | 0 => JoinNone()
   | 1 => JoinRight()

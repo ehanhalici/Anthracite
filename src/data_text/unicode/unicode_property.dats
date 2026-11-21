@@ -77,7 +77,7 @@ implement property_load(path,domain) = case+ text_file_read(path) of
   | ~TextFileError(code) => PropertyRejected(PropertyIo(code))
   | ~TextFile(b) => property_parse(b,domain)
 
-extern fun property_exhausted(): int = "mac#anth_die_int"
+fun property_exhausted(): int = anth_die_int()
 
 fun search {n:nat} .<n>. (
   n: int(n), b: !Buf, cp: int, low: int, high: int

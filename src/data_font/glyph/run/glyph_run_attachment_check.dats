@@ -8,7 +8,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
-extern fun glyph_attachment_exhausted(): GlyphAttachmentCheck = "mac#anth_die_box"
+fun glyph_attachment_exhausted(): GlyphAttachmentCheck = anth_die_box()
 fun chain {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
   node: int,cursor: int): GlyphAttachmentCheck =
   if ieq(cursor,~1) then AttachmentValid() else if ieq(node,cursor) then AttachmentCycle()

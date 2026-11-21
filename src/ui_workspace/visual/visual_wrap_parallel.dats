@@ -103,21 +103,28 @@ implement wrap_job_run(slot,job) = case+ slot of
   | Some_vt(f) => shaped_job(f,job) | None_vt() => failed_job(job)
 
 (* ---- main side: collect ---- *)
-fun paragraphs_dispose(list: WrapParagraphList): void = case+ list of
-  | ~WrapParagraphsNil() => ()
-  | ~WrapParagraphsCons(head,rest) => let
-      val ()=case+ head of | ~None_vt() => () | ~Some_vt(p) => visual_paragraph_dispose(p)
-    in paragraphs_dispose(rest) end
+fun paragraphs_dispose_with_fuel{f:nat} .<f>. (fuel: int f,list: WrapParagraphList): void =
+  if recursion_fuel_available(fuel) then (case+ list of
+    | ~WrapParagraphsNil() => ()
+    | ~WrapParagraphsCons(head,rest) => let
+        val ()=case+ head of | ~None_vt() => () | ~Some_vt(p) => visual_paragraph_dispose(p)
+      in paragraphs_dispose_with_fuel(fuel-1,rest) end)
+  else anth_die_drop(list)
+fun paragraphs_dispose(list: WrapParagraphList): void = paragraphs_dispose_with_fuel(airlock_nat(MAX_REC_FUEL),list)
 fun info_get(info: !Buf,i: int,field: int): int = buf_get32(info,iadd(imul(i,WRAP_RESULT_LINE_WORDS),field))
 
 (* Paragraphs are listed newest first, so records are added from the last. *)
+fun add_records_with_fuel{f:nat} .<f>. (fuel: int f,i: int,rows: !Buf,info: !Buf,list: WrapParagraphList,
+  shaped: &VisualShaped >> _): void =
+  if recursion_fuel_available(fuel) then (case+ list of
+    | ~WrapParagraphsNil() => ()
+    | ~WrapParagraphsCons(paragraph,rest) => let
+        val ()=visual_shaped_add(shaped,info_get(info,i,WRAP_RESULT_LINE),info_get(info,i,WRAP_RESULT_START),
+          rows,info_get(info,i,WRAP_RESULT_FIRST),info_get(info,i,WRAP_RESULT_COUNT),paragraph)
+      in add_records_with_fuel(fuel-1,isub(i,1),rows,info,rest,shaped) end)
+  else anth_die_drop(list)
 fun add_records(i: int,rows: !Buf,info: !Buf,list: WrapParagraphList,shaped: &VisualShaped >> _): void =
-  case+ list of
-  | ~WrapParagraphsNil() => ()
-  | ~WrapParagraphsCons(paragraph,rest) => let
-      val ()=visual_shaped_add(shaped,info_get(info,i,WRAP_RESULT_LINE),info_get(info,i,WRAP_RESULT_START),
-        rows,info_get(info,i,WRAP_RESULT_FIRST),info_get(info,i,WRAP_RESULT_COUNT),paragraph)
-    in add_records(isub(i,1),rows,info,rest,shaped) end
+  add_records_with_fuel(airlock_nat(MAX_REC_FUEL),i,rows,info,list,shaped)
 
 fun same_stamp(a: WrapStamp,b: WrapStamp): bool = a.document = b.document andalso ieq(a.build,b.build)
 

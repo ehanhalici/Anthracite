@@ -12,10 +12,13 @@ fun same_stamp(a: FileStamp, b: FileStamp): bool = file_stamp_equal(a, b)
 fun closed_disabled(): bool = let val v = c_getenv("ANTHRACITE_TAB_CACHE")
 in igt(c_strlen(v), 0) andalso ieq(c_str_byte(v, 0), CHAR_ZERO) end
 
-implement closed_docs_free(kept) = case+ kept of
-  | ~ClosedNone() => ()
-  | ~ClosedKept(path, stamp, bytes, doc, rest) => let
-      val () = buf_free(path) val () = doc_free(doc) in closed_docs_free(rest) end
+fun closed_docs_free_with_fuel{f:nat} .<f>. (fuel: int f, kept: ClosedDocs): void =
+  if recursion_fuel_available(fuel) then (case+ kept of
+    | ~ClosedNone() => ()
+    | ~ClosedKept(path, stamp, bytes, doc, rest) => let
+        val () = buf_free(path) val () = doc_free(doc) in closed_docs_free_with_fuel(fuel - 1, rest) end)
+  else anth_die_drop(kept)
+implement closed_docs_free(kept) = closed_docs_free_with_fuel(airlock_nat(MAX_REC_FUEL), kept)
 
 fun closed_count{n:nat} .<n>. (left: int(n), kept: !ClosedDocs): int =
   if left = 0 then 0 else case+ kept of

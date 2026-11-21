@@ -17,10 +17,10 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
-extern fun ligation_metadata_failed(): GlyphMetadata = "mac#anth_die_box"
-extern fun ligation_table_failed(): GsubLigatures = "mac#anth_die_box"
-extern fun ligation_run_failed(): GlyphRun(1) = "mac#anth_die_box"
-extern fun ligation_flags_failed(): int = "mac#anth_die_int"
+fun ligation_metadata_failed(): GlyphMetadata = anth_die_box()
+fun ligation_table_failed(): GsubLigatures = anth_die_box()
+fun ligation_run_failed(): GlyphRun(1) = anth_die_box()
+fun ligation_flags_failed(): int = anth_die_int()
 implement ligation_test_flags(code) = case+ ot_lookup_flags_of(code) of | ~FlagsAccepted(f) => f
   | ~FlagsRejected(e) => let val failed=ligation_flags_failed()
     in @{rtl=false,ignoreBase=false,ignoreLigature=false,ignoreMarks=false,useMarkSet=false,attachment=failed} end

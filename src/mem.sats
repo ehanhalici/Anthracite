@@ -5,7 +5,16 @@
 (* Owned byte buffers. The linear Buf is the free-proof; the
    payload is released with mfree_gc exactly once. *)
 
+(* Inside mem.dats the capacity is a static index of the arrayptr; here it is
+   hidden. buf_get / buf_set / buf_get32 / buf_set32 check every offset and stop
+   the process on an out-of-bounds one (no silent 0, no dropped write). *)
 absviewtype Buf = ptr
+(* The same owner with its capacity n as a static index (8th approved opaque
+   owner). Byte and word offsets are proven < n by the type checker, so the
+   bufn_* accessors have no run-time check and no failure path. Convert an
+   owned Buf with buf_index_open / buf_index_close (no copy). *)
+absviewtype BufN(n:int) = ptr
+typedef Ix(n:int) = [k:nat | k < n] int(k)
 
 fun mem_live(): int
 fun buf_make(n: int): Buf
@@ -19,7 +28,28 @@ fun buf_set_len(b: !Buf, n: int): void
 fun buf_get(b: !Buf, i: int): int
 fun buf_set(b: !Buf, i: int, v: int): void
 fun buf_get32(b: !Buf, i: int): int
+(* Parsers of untrusted bytes (image files): an offset outside [0, capacity)
+   reads as 0 by contract, so a truncated header fails its own validation
+   instead of stopping the process. Everything else uses the strict buf_get. *)
+fun buf_get_or_zero(b: !Buf, i: int): int
 fun buf_set32(b: !Buf, i: int, v: int): void
+
+fun bufn_make{n:pos}(n: int(n)): BufN(n)
+fun bufn_free{n:nat}(b: BufN(n)): void
+fun buf_index_open(b: Buf): [n:nat] BufN(n)
+fun buf_index_close{n:nat}(b: BufN(n)): Buf
+fun bufn_capacity{n:nat}(b: !BufN(n)): int(n)
+fun bufn_len{n:nat}(b: !BufN(n)): int
+fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)): void
+fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): int
+fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int): void
+fun bufn_get32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i)): int
+fun bufn_set32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: int): void
+(* Parse a dynamic offset once at the boundary: @(true, i) when 0 <= i < n,
+   @(false, 0) otherwise; the caller tests the flag (parse, don't validate). *)
+fun bufn_index{n:pos}(b: !BufN(n), i: int): @(bool, Ix(n))
+(* Bytes are NUL-terminated within the allocation (the spare byte at n). *)
+fun bufn_cstr{n:nat}(b: !BufN(n)): string
 (* C ABI exit. Byte access goes through buf_get / buf_set / buf_cstr.
    Call buf_ptr only when a C function needs an address. *)
 fun buf_ptr(b: !Buf): ptr

@@ -43,10 +43,9 @@ fun draw_node_heading(f: !Font, r: !Rend, d: !Doc, i: int, k: NodeKind,
 in
   if ilt(iadd(yy, step), oy) orelse igt(yy, iadd(oy, ph)) then ()
   else if prev_line then (
-    if doc_visual_active(d) then
+    if visual_layout_refresh(f,r,d) then
       seen_int(visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, col_heading(), scratch))
-    else
-      draw_heading_text(f, r, d, a, b, k, colx, yy, scratch)
+    else ()
   ) else ()
 end
 

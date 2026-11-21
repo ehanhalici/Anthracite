@@ -12,7 +12,7 @@ staload "data_ast/layout/doc_visual.sats"
 macdef MATH_BLOCK_PADDING_PIXELS = 12
 implement doc_math_block_height(lh) = iadd(lh,MATH_BLOCK_PADDING_PIXELS)
 
-extern fun assign_lines_fuel_exhausted(d: !Doc, lh: int, line: int, y: int, is_read: int, wc: int): int = "mac#anth_die_int"
+fun assign_lines_fuel_exhausted(d: !Doc, lh: int, line: int, y: int, is_read: int, wc: int): int = anth_die_int()
 
 fun line_source_rows(d: !Doc, line: int, wc: int): int = let
   val nlines = doc_nlines(d)
@@ -110,7 +110,7 @@ in
   assign_lines_with_fuel(airlock_nat(MAX_REC_FUEL), d, lh, line, y, 0, 80, cur)
 end
 
-extern fun stamp_nodes_fuel_exhausted(d: !Doc, lh: int, is_read: int, wc: int, i: int): void = "mac#anth_die_void"
+fun stamp_nodes_fuel_exhausted(d: !Doc, lh: int, is_read: int, wc: int, i: int): void = anth_die_void()
 
 fun stamp_height(d: !Doc,i: int,k: NodeKind): void =
   if not(doc_visual_active(d)) orelse is_inline(k) orelse is_kind(k,KImage) orelse is_kind(k,KEmbed)
@@ -145,7 +145,7 @@ fun stamp_nodes_with_fuel {recfuel:nat} .<recfuel>. (
 fun stamp_nodes(d: !Doc, lh: int, is_read: int, wc: int, i: int): void =
   stamp_nodes_with_fuel(airlock_nat(MAX_REC_FUEL), d, lh, is_read, wc, i)
 
-extern fun fill_liney_fuel_exhausted(d: !Doc, i: int, nlines: int, lh: int, y: int, wc: int): int = "mac#anth_die_int"
+fun fill_liney_fuel_exhausted(d: !Doc, i: int, nlines: int, lh: int, y: int, wc: int): int = anth_die_int()
 
 fun plain_line_step(d: !Doc, i: int, lh: int, wc: int): int = imul(line_source_rows(d,i,wc),lh)
 
@@ -184,7 +184,7 @@ end
    document version unchanged: node visibility and widget heights are as the
    last full layout left them, so only those line steps, the y of every later
    line, and nodes reaching past the first changed line need recomputing. *)
-extern fun relayout_exhausted(): int = "mac#anth_die_int"
+fun relayout_exhausted(): int = anth_die_int()
 fun restep{n:nat} .<n>. (fuel: int(n),d: !Doc,lh: int,is_read: int,wc: int,line: int,last: int,cur: &int >> _): void =
   if fuel = 0 then () else if igt(line,last) then () else let
     val step=line_calc_step(d,line,doc_nnodes(d),lh,is_read,wc,cur)

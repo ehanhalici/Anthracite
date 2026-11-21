@@ -1,5 +1,5 @@
 #include "data_text/arabic/marks/arabic_marks_internal.hats"
-extern fun arabic_group_fuel_failed(): int = "mac#anth_die_int"
+fun arabic_group_fuel_failed(): int = anth_die_int()
 fun end_of{n:nat} .<n>. (left: int(n),data: !NormalizationData,source: !ScalarText,index: int,count: int): int =
   if ige(index,count) then index else if left = 0 then arabic_group_fuel_failed() else let
     val info=normalization_info(data,scalar_value(source,index))

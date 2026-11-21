@@ -10,7 +10,7 @@ staload "data_text/word_break/word_types.sats"
 staload "data_text/word_break/word_predicates.sats"
 staload "data_text/word_break/word_rules.sats"
 
-extern fun word_invalid_code(): WordKind = "mac#anth_die_box"
+fun word_invalid_code(): WordKind = anth_die_box()
 
 implement word_kind_of(code) = case+ code of
   | 0 => WOther() | 1 => WCR() | 2 => WLF() | 3 => WNewline()

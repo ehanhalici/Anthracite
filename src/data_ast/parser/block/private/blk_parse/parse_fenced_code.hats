@@ -51,7 +51,7 @@ in
   end else ()
 end
 
-extern fun parse_callout_name_fuel_exhausted(d: !Doc, p: int, le: int): int = "mac#anth_die_int"
+fun parse_callout_name_fuel_exhausted(d: !Doc, p: int, le: int): int = anth_die_int()
 
 fun parse_callout_name_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, le: int
@@ -194,7 +194,14 @@ fun parse_table_delim(
 ): int =
   doc_node_add(d, KTableDelim, ls, le, parent, prev, 0, 0)
 
-extern fun parse_table_cells_fuel_exhausted(d: !Doc, row: int, p: int, le: int, prev: int, col: int): void = "mac#anth_die_void"
+(* left = le - p bytes remain; each step consumes one, so the scan ends at le. *)
+fun find_next_pipe_left{k:nat} .<k>. (left: int k, d: !Doc, p: int): int =
+  if left = 0 then ~1
+  else if ieq(doc_byte(d, p), CHAR_PIPE) then p
+  else find_next_pipe_left(left - 1, d, iadd(p, 1))
+fun find_next_pipe(d: !Doc, p: int, le: int): int = find_next_pipe_left(airlock_nat(imax(0, isub(le, p))), d, p)
+
+fun parse_table_cells_fuel_exhausted(d: !Doc, row: int, p: int, le: int, prev: int, col: int): void = anth_die_void()
 
 fun parse_table_cells_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, row: int, p: int, le: int, prev: int, col: int
@@ -218,7 +225,3 @@ fun parse_table_cells_with_fuel {recfuel:nat} .<recfuel>. (
     end else ()
   ) else parse_table_cells_fuel_exhausted(d, row, p, le, prev, col)
 
-and find_next_pipe(d: !Doc, p: int, le: int): int =
-  if ige(p, le) then ~1
-  else if ieq(doc_byte(d, p), CHAR_PIPE) then p
-  else find_next_pipe(d, iadd(p, 1), le)

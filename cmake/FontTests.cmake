@@ -42,8 +42,7 @@ list(REMOVE_ITEM FONT_RENDER_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/main_dats.c")
 add_executable(font_render_conformance EXCLUDE_FROM_ALL ${FONT_RENDER_SOURCES} ${FONT_GLYPH_ID_TEST_C_SOURCES}
   "${CMAKE_CURRENT_BINARY_DIR}/font_fixture_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/font_render_conformance_dats.c")
 add_dependencies(font_render_conformance unicode_data unicode_properties normalization_data script_data)
-target_compile_definitions(font_render_conformance PRIVATE ATS_MEMALLOC_LIBC
-  "ANTHRACITE_UNIFONT=\"${CMAKE_SOURCE_DIR}/src/data_font/unifont.bin\"")
+target_compile_definitions(font_render_conformance PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(font_render_conformance m ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME source_edit_conformance COMMAND font_render_conformance
   "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}")

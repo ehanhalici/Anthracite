@@ -9,16 +9,8 @@ staload "data_image/img_jpg.sats"
 
 macdef JPEG_TEST_RGBA_CHANNELS = 4
 
-%{#
-#include "image/jpg_oracle_c.cats"
-%}
+staload "./jpg_oracle_airlock.sats"
 
-extern fun oracle_c_decode(buf: ptr, len: int, w: &int >> _, h: &int >> _): ptr = "mac#oracle_c_decode"
-extern fun oracle_c_free(p: ptr): void = "mac#oracle_c_free"
-extern fun oracle_c_is_null(p: ptr): int = "mac#oracle_c_is_null"
-extern fun oracle_c_byte_at(p: ptr, i: int): int = "mac#oracle_c_byte_at"
-extern fun oracle_c_print_result(name: string, ok: int): void = "mac#oracle_c_print_result"
-extern fun oracle_c_print_fixture(path: string, errors: int): void = "mac#oracle_c_print_fixture"
 
 fun compare_pixels {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), ats_px: !Buf, c_px: ptr, total_bytes: int, i: int, diffs: int

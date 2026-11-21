@@ -10,7 +10,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/text/font_text.sats"
 staload "data_font/native/ownership/font_source_grapheme.sats"
 staload "data_text/grapheme/source_grapheme.sats"
-extern fun exhausted(): int = "mac#anth_die_int"
+fun exhausted(): int = anth_die_int()
 fun failed(): SourceBoundaries = let val n=exhausted()
 in @{previous=n,lower=n,upper=n,next=n} end
 fun absolute(b: SourceBoundaries,start: int): SourceBoundaries =

@@ -75,8 +75,13 @@ in
   buf_set32(layout, iadd(base, LAYOUT_FIELD_EXTENT), height)
 end
 
+(* A node added since the last layout has no record yet: height and y are 0
+   until the next layout stores them (explicit, not an out-of-bounds read). *)
+fun node_stored(layout: !Buf, index: int, line_count: int): bool =
+  ige(index, 0) andalso ile(layout_node_need(index, line_count), buf_cap(layout))
+
 implement layout_node_height(layout, index, line_count) =
-  if ilt(index, 0) then 0
+  if not(node_stored(layout, index, line_count)) then 0
   else buf_get32(layout, iadd(node_base_word(index, line_count), LAYOUT_FIELD_EXTENT))
 
 implement layout_node_put_y(layout, index, y, line_count) = let
@@ -86,7 +91,7 @@ in
 end
 
 implement layout_node_y(layout, index, line_count) =
-  if ilt(index, 0) then 0
+  if not(node_stored(layout, index, line_count)) then 0
   else buf_get32(layout, iadd(node_base_word(index, line_count), LAYOUT_FIELD_Y))
 
 implement layout_cache_matches(layout, version, key, mode) =

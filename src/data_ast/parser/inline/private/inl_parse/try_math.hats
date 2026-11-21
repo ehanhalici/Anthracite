@@ -12,7 +12,7 @@ fun is_tag_char(b: int): bool =
 fun is_tag_start(b: int): bool =
   (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z)) orelse (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_Z)) orelse ieq(b, CHAR_UNDERSCORE)
 
-extern fun scan_tag_end_fuel_exhausted(d: !Doc, p: int, en: int): int = "mac#anth_die_int"
+fun scan_tag_end_fuel_exhausted(d: !Doc, p: int, en: int): int = anth_die_int()
 
 fun scan_tag_end_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, en: int
@@ -39,7 +39,7 @@ fun try_tag(
 fun is_url_char(b: int): bool =
   not(is_space_tab(b)) andalso ine(b, CHAR_LF) andalso ine(b, CHAR_CR) andalso ine(b, CHAR_LT) andalso ine(b, CHAR_GT)
 
-extern fun scan_url_end_fuel_exhausted(d: !Doc, p: int, en: int): int = "mac#anth_die_int"
+fun scan_url_end_fuel_exhausted(d: !Doc, p: int, en: int): int = anth_die_int()
 
 fun scan_url_end_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, en: int
@@ -128,7 +128,7 @@ in
   else dispatch_punct2(d, parent, last_sib, p, en, txt_st, orig_st, depth, b)
 end
 
-extern fun scan_inlines_fuel_exhausted(d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, depth: int, txt_st: int, orig_st: int): void = "mac#anth_die_void"
+fun scan_inlines_fuel_exhausted(d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, depth: int, txt_st: int, orig_st: int): void = anth_die_void()
 
 fun scan_inlines_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, parent: int, last_sib: &int >> _,

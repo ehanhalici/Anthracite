@@ -8,7 +8,7 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
-extern fun bracket_source_exhausted(): int = "mac#anth_die_int"
+fun bracket_source_exhausted(): int = anth_die_int()
 
 fun kind_at(source: !Buf, p: int): int = case+ buf_get(source,p) of
   | 111 => 1 | 99 => 2 | _ => ~1

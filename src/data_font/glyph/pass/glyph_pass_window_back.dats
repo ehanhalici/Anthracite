@@ -16,7 +16,7 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
-extern fun window_back_failed(): int = "mac#anth_die_int"
+fun window_back_failed(): int = anth_die_int()
 fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
   node: int,maximum: int,glyphs: !Buf,nodes: !Buf,count: int,remaining: &int >> _): GlyphWindowRows =
   if ieq(node,~1) orelse ige(count,maximum) then @{status=WindowReady(),count=count,input=0}

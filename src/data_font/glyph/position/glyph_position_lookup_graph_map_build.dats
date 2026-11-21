@@ -1,5 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
-extern fun graph_map_header_failed(): int = "mac#anth_die_int"
+fun graph_map_header_failed(): int = anth_die_int()
 fun header(entry: !OtPositionGraphEntry): OtLookupInfo(2) = case+ entry of
   | PositionGraphDirect(t) => let val+ OtPositionLookup(h,a,glyphs,tables)=t in h end
   | PositionGraphContext(h,t) => h | PositionGraphVacant() => let val failed=graph_map_header_failed()

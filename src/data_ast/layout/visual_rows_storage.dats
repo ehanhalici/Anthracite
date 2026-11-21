@@ -37,7 +37,7 @@ in @{start=buf_get32(d,iadd(base,VISUAL_ROW_START)),finish=buf_get32(d,iadd(base
   height=buf_get32(d,iadd(base,VISUAL_ROW_HEIGHT)),ascent=buf_get32(d,iadd(base,VISUAL_ROW_ASCENT)),
   top=buf_get32(d,iadd(base,VISUAL_ROW_TOP))} end
 implement visual_rows_offset(rows,source) = let val+ VisualRows(t,m,l,d,n,k,plans)=rows in buf_get32(m,source) end
-extern fun capacity(rows: &VisualRows >> VisualRows): void = "mac#anth_die_void"
+fun capacity(rows: &VisualRows >> VisualRows): void = anth_die_void()
 fun append(rows: &VisualRows >> VisualRows,row: VisualRow): void = let val+ ~VisualRows(t,m,l,old,n,k,plans)=rows var d: Buf=old
   val o=imul(n,VISUAL_ROW_WORDS)
   val ()=buf_ensure(d,imul(iadd(o,VISUAL_ROW_WORDS),WORD32_BYTES))
@@ -53,7 +53,7 @@ fun append(rows: &VisualRows >> VisualRows,row: VisualRow): void = let val+ ~Vis
 in rows := VisualRows(t,m,l,d,iadd(n,1),k,plans) end
 implement visual_rows_append(rows,row) = let val+ VisualRows(t,m,l,data,n,k,plans)=rows
 in if ige(n,VISUAL_ROW_MAX_COUNT) then capacity(rows) else append(rows,row) end
-extern fun exhausted(): int = "mac#anth_die_int"
+fun exhausted(): int = anth_die_int()
 fun search{n:nat} .<n>. (left: int(n),rows: !VisualRows,x: int,lo: int,hi: int): int =
   if left = 0 then exhausted() else if ige(lo,hi) then imax(0,isub(lo,1)) else let
     val mid=iadd(lo,idiv(isub(hi,lo),2)) val row=visual_rows_at(rows,mid)

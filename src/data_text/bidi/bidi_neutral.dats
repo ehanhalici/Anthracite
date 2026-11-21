@@ -9,7 +9,7 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 
-extern fun neutral_exhausted(): int = "mac#anth_die_int"
+fun neutral_exhausted(): int = anth_die_int()
 
 fun neutral_end {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: int): int =
   if ige(i,bidi_sequence_count(seq)) then i else if n = 0 then neutral_exhausted()

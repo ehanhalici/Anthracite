@@ -24,6 +24,12 @@ staload "font/resources/font_gl_airlock.sats"
 staload "core_render/gl.sats"
 staload "core_runtime/performance.sats"
 staload "os/selftest_fixture.sats"
+
+(* Selection fill as read back from GL: RGB bytes of col_sel() (RGBA, red in the top byte). *)
+fun sel_channel{s:nat | s < 32}(shift: int s): int = g0uint2int_uint_int(g0uint_land_uint(g0uint_lsr_uint(col_sel(),shift),255u))
+fun is_selection_rgb(image: !Buf,at: int): bool =
+  ieq(buf_get(image,at),sel_channel(24)) andalso ieq(buf_get(image,iadd(at,1)),sel_channel(16))
+  andalso ieq(buf_get(image,iadd(at,2)),sel_channel(8))
 extern fun native_visual_layout_cases(f: !Font,r: !Rend): int = "ext#native_visual_layout_cases"
 fun bytes(s: string): Buf = let val n=c_strlen(s) val b=buf_make(n)
   fun copy{k:nat} .<k>. (left: int(k),s: string,b: !Buf,i: int): void =
@@ -43,7 +49,7 @@ fun snapshot(d: !Doc): int = let val state=doc_visual_take(d)
 in errors end
 fun pixel{n:nat} .<n>. (left: int(n),image: !Buf,i: int,height: int,found: &int >> _): int =
   if left = 0 then 0 else let val at=imul(i,4)
-    val blue=ieq(buf_get(image,at),62) andalso ieq(buf_get(image,iadd(at,1)),55) andalso ieq(buf_get(image,iadd(at,2)),98)
+    val blue=is_selection_rgb(image,at)
     val x=imod(i,128) val y=isub(127,idiv(i,128))
     val ()=if blue then found := iadd(found,1) else ()
     val error=if blue andalso (ige(x,90) orelse ige(y,height)) then 1 else 0
@@ -400,7 +406,7 @@ fun selection_x(f: !Font,r: !Rend,tabs: !Tabs): int = case+ tabs of
   in editor_colx(f,r,x,isub(doc_visual_width(d),indent)) end
 fun selection_pixels{n:nat} .<n>. (left: int(n),pixels: !Buf,i: int,bottom: int,found: &int >> _,errors: int): int =
   if left = 0 then errors else let val at=imul(i,4)
-    val selected=ieq(buf_get(pixels,at),62) andalso ieq(buf_get(pixels,iadd(at,1)),55) andalso ieq(buf_get(pixels,iadd(at,2)),98)
+    val selected=is_selection_rgb(pixels,at)
     val y=isub(479,idiv(i,640)) val ()=if selected then found := iadd(found,1) else ()
     val error=if selected andalso ige(y,bottom) then 1 else 0
   in selection_pixels(left-1,pixels,iadd(i,1),bottom,found,iadd(errors,error)) end
@@ -519,7 +525,7 @@ in if not(created) then let val ()=buf_free(root) in 1 end else let
 fun blue_y_span{n:nat} .<n>. (left: int(n), image: !Buf, i: int, min_y: &int >> _, max_y: &int >> _): void =
   if left = 0 then () else let
     val at = imul(i, 4)
-    val blue = ieq(buf_get(image, at), 62) andalso ieq(buf_get(image, iadd(at, 1)), 55) andalso ieq(buf_get(image, iadd(at, 2)), 98)
+    val blue = is_selection_rgb(image, at)
     val y = isub(127, idiv(i, 128))
     val () = if blue then (min_y := imin(min_y, y); max_y := imax(max_y, y)) else ()
   in
@@ -614,7 +620,7 @@ fun deferred_text(d: !Doc,lines: int): void = let
     val ()=doc_insert(d,c_str_ptr(s),c_strlen(s))
   in go(left-1,d,iadd(i,1)) end
 in go(airlock_nat(lines),d,0) end
-extern fun pause_microseconds(us: int): int = "mac#usleep"
+staload "support/test_os_airlock.sats"
 (* Background steps until nothing is pending; with workers the results arrive
    asynchronously, so each step yields 200 us (bounded: 25 000 steps = 5 s). *)
 fun drain{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,width: int,view: VisualViewport,lh: int): int =
@@ -660,7 +666,6 @@ fun deferred_rows_match_full(f: !Font,r: !Rend): int = let
   val ()=doc_free(full) val ()=doc_free(deferred)
 in iadd(geometry,iadd(if igt(started,0) then 0 else 1,iadd(visible,iadd(leftover,iadd(differ,heights))))) end
 
-extern fun set_env(name: string,value: string,overwrite: int): int = "mac#setenv"
 (* ANTHRACITE_PARALLEL_WRAP is read per step: "0" = main-thread budget path, "1" = workers. *)
 fun deferred_in_mode(f: !Font,r: !Rend,mode: string): int = let
   val _=set_env("ANTHRACITE_PARALLEL_WRAP",mode,1)

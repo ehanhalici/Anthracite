@@ -6,7 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
-extern fun decode_exhausted(): int = "mac#anth_die_int"
+fun decode_exhausted(): int = anth_die_int()
 implement utf8_unit(step,offset) = case+ step.kind of
   | Utf8End() => @{cp=decode_exhausted(),next=offset,errors=0}
   | Utf8Scalar() => @{cp=step.value,next=step.next,errors=0}

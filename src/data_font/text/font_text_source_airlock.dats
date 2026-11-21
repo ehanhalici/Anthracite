@@ -1,6 +1,6 @@
 #include "data_font/text/font_text_internal.hats"
 staload "data_font/text/private/font_text_dispatch.sats"
-extern fun source_failed(): void = "mac#anth_die_void"
+fun source_failed(): void = anth_die_void()
 implement font_text_raw_source(p,length) = let
   val ()=if ilt(length,0) orelse igt(length,MAX_REC_FUEL) then source_failed() else ()
   var source=buf_make(length) val ()=buf_append(source,p,length)

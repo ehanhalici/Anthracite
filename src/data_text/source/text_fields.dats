@@ -6,7 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/source/text_fields.sats"
-extern fun fields_exhausted(): int = "mac#anth_die_int"
+fun fields_exhausted(): int = anth_die_int()
 
 fun field {n:nat} .<n>. (n: int(n), source: !Buf, start: int, finish: int): int =
   if n = 0 then start else let

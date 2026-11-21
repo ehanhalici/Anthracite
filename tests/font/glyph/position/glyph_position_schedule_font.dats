@@ -21,7 +21,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_schedule.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
-extern fun schedule_font_failed(): GlyphPositioned(0) = "mac#anth_die_box"
+fun schedule_font_failed(): GlyphPositioned(0) = anth_die_box()
 fun rejected(p: GlyphPositioned(0)): GlyphPositioned(0) = let val ()=glyph_position_dispose(p) in schedule_font_failed() end
 fun apply(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2),m: !GlyphMetadata,p: GlyphPositioned(0),
   errors: &int >> int): GlyphPositioned(0) = let

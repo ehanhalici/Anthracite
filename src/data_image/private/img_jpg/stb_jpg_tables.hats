@@ -42,7 +42,7 @@ fun dequant_get(dqt_buf: !Buf, tbl: int, idx: int): int =
 fun dequant_set(dqt_buf: !Buf, tbl: int, idx: int, v: int): void =
   buf_set32(dqt_buf, dequant_word_idx(tbl, idx), v)
 
-extern fun zero_block_fuel_exhausted(data: !Buf, dbase: int, i: int): void = "mac#anth_die_void"
+fun zero_block_fuel_exhausted(data: !Buf, dbase: int, i: int): void = anth_die_void()
 
 fun zero_block_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), data: !Buf, dbase: int, i: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -57,7 +57,7 @@ fun zero_block_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), data:
 fun zero_block(data: !Buf, dbase: int): void =
   zero_block_with_fuel(airlock_nat(MAX_REC_FUEL), data, dbase, 0)
 
-extern fun dequantize_block_fuel_exhausted(data: !Buf, dbase: int, dqt_buf: !Buf, tbl: int, i: int): void = "mac#anth_die_void"
+fun dequantize_block_fuel_exhausted(data: !Buf, dbase: int, dqt_buf: !Buf, tbl: int, i: int): void = anth_die_void()
 
 fun dequantize_block_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), data: !Buf, dbase: int, dqt_buf: !Buf, tbl: int, i: int): void =
   if recursion_fuel_available(recfuel) then (

@@ -86,7 +86,7 @@ in
   buf_free(shown)
 end
 
-extern fun copy_node_file_fuel_exhausted(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void = "mac#anth_die_void"
+fun copy_node_file_fuel_exhausted(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void = anth_die_void()
 
 fun copy_node_file_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -135,7 +135,7 @@ fun node_field(doc: !Doc, ni: int, field: int): int =
     0
   end
 
-extern fun del_node_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = "mac#anth_die_box"
+fun del_node_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun del_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, ni: int): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -156,7 +156,7 @@ fun del_node(ts: Tabs, idx: int, ni: int): Tabs = del_node_with_fuel(airlock_nat
 fun del_go(ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
   if is_on(go) then del_node(ts, idx, ni) else ts
 
-extern fun strip_into_fuel_exhausted(src: !Buf, dst: &Buf >> _, i: int): void = "mac#anth_die_void"
+fun strip_into_fuel_exhausted(src: !Buf, dst: &Buf >> _, i: int): void = anth_die_void()
 
 fun strip_into_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, dst: &Buf >> _, i: int): void =
   if recursion_fuel_available(recfuel) then (

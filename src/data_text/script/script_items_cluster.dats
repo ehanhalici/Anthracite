@@ -1,5 +1,5 @@
 #include "data_text/script/script_items_internal.hats"
-extern fun script_cluster_failed(): int = "mac#anth_die_int"
+fun script_cluster_failed(): int = anth_die_int()
 fun finish{n:nat} .<n>. (left: int(n),bounds: !Buf,index: int): int =
   if left = 0 then script_cluster_failed() else if ieq(buf_get(bounds,index),1) then index
   else finish(left-1,bounds,iadd(index,1))

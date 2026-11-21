@@ -18,8 +18,8 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_mark.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
-extern fun matrix_position_test_failed{kind:int}(): GposMarkMatrix(kind) = "mac#anth_die_box"
-extern fun ligature_position_test_failed(): GposMarkLigature = "mac#anth_die_box"
+fun matrix_position_test_failed{kind:int}(): GposMarkMatrix(kind) = anth_die_box()
+fun ligature_position_test_failed(): GposMarkLigature = anth_die_box()
 fun words(): string = "0001 000C 0014 0002 001C 0032 0001 0002 0007 0008 0001 0002 0005 0006 0002 0000 000A 0001 0010 0001 000A 0014 0001 001E 0028 0002 000A 0010 0000 0016 0001 0064 00C8 0001 012C 0190 0001 01F4 0258"
 fun ligature_table(b: !Buf): GposMarkLigature = case+ gpos_mark_ligature_parse(b,position_test_span(b),128) of
   | ~MarkLigatureRejected(e) => ligature_position_test_failed() | ~MarkLigatureAccepted(t) => t

@@ -9,7 +9,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
 staload "text/normalization/normalization_contracts.sats"
-extern fun provenance_invalid_fixture(): ScalarText = "mac#anth_die_box"
+fun provenance_invalid_fixture(): ScalarText = anth_die_box()
 
 fun fixture(value: string): ScalarText = let
   val size = c_strlen(value)

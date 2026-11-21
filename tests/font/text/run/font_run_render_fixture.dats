@@ -14,9 +14,9 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "core_render/render.sats"
 staload "font/text/run/font_run_render_contracts.sats"
-extern fun render_fixture_run_failed(): GlyphRun(0) = "mac#anth_die_box"
-extern fun render_fixture_position_failed(): GlyphPositioned(0) = "mac#anth_die_box"
-extern fun render_fixture_finish_failed(): GlyphPositioned(1) = "mac#anth_die_box"
+fun render_fixture_run_failed(): GlyphRun(0) = anth_die_box()
+fun render_fixture_position_failed(): GlyphPositioned(0) = anth_die_box()
+fun render_fixture_finish_failed(): GlyphPositioned(1) = anth_die_box()
 fun failure(r: GlyphRun(0)): GlyphRun(0) = let val ()=glyph_run_dispose(r) in render_fixture_run_failed() end
 fun take(edit: GlyphRunEdit(0)): GlyphRun(0) = let val+ ~GlyphRunEdited(r,status,node)=edit in
   case+ status of | GlyphUpdated() => r | GlyphUnchanged() => r | GlyphCapacity() => failure(r)

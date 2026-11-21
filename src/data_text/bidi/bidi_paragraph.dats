@@ -11,7 +11,7 @@ fun next_index(work: !BidiWork, i: int, finish: int): int =
     val matching = bidi_match(work,i)
   in if ilt(matching,0) orelse ige(matching,finish) then finish else iadd(matching,1) end
 
-extern fun paragraph_exhausted(): int = "mac#anth_die_int"
+fun paragraph_exhausted(): int = anth_die_int()
 
 fun strong_index {n:nat} .<n>. (n: int(n), work: !BidiWork, i: int, finish: int): int =
   if ige(i,finish) then finish else if n = 0 then paragraph_exhausted()

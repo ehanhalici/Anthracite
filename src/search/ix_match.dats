@@ -154,7 +154,8 @@ end
 fun get_col_offset(omap: !Buf, first_pos: int, ls: int): int = let
   val olen = idiv(buf_len(omap), 4)
 in
-  if ilt(first_pos, olen) then isub(buf_get32(omap, first_pos), ls)
+  (* first_pos = ~1: no match on this line, nothing to map. *)
+  if ige(first_pos, 0) andalso ilt(first_pos, olen) then isub(buf_get32(omap, first_pos), ls)
   else first_pos
 end
 

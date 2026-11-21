@@ -61,7 +61,7 @@ fun snapshot_scheduled_pins{n:nat} .<n>. (left: int(n),cache: !Cache): EmbedPins
   | CCons(p,t,w,h,rest) => snapshot_scheduled_pins(left-1,rest)
   | CEmbed(p,s,d,w,h,rest) => snapshot_scheduled_pins(left-1,rest)
   | CView(p,s,state,rest) => snapshot_scheduled_pins(left-1,rest)
-extern fun release_scheduled_pins_exhausted(pins: EmbedPins): void = "mac#anth_die_void"
+fun release_scheduled_pins_exhausted(pins: EmbedPins): void = let val ()=anth_die_drop(pins) in anth_die_void() end
 fun release_scheduled_pins{n:nat} .<n>. (left: int(n),pins: EmbedPins): void =
   if not(recursion_fuel_available(left)) then release_scheduled_pins_exhausted(pins)
   else case+ pins of | ~EmbedPinsNil() => () | ~EmbedPinsCons(path,stamp,key,rest) =>

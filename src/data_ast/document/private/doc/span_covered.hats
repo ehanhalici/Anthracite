@@ -70,7 +70,7 @@ in
   (if ieq(mid, 1) andalso ieq(tail, 1) andalso ieq(utf, 1) andalso ieq(twice, 1) then 1 else 0)
 end
 
-extern fun find_kind_node_fuel_exhausted(d: !Doc, k: NodeKind, i: int, n: int): int = "mac#anth_die_int"
+fun find_kind_node_fuel_exhausted(d: !Doc, k: NodeKind, i: int, n: int): int = anth_die_int()
 
 fun find_kind_node_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, k: NodeKind, i: int, n: int
@@ -84,7 +84,7 @@ fun find_kind_node_with_fuel {recfuel:nat} .<recfuel>. (
 fun find_kind_node(d: !Doc, k: NodeKind, i: int): int =
   find_kind_node_with_fuel(airlock_nat(MAX_REC_FUEL), d, k, i, d_nnodes(d))
 
-extern fun find_heading_by_hashes_fuel_exhausted(d: !Doc, hcount: int, i: int, n: int): int = "mac#anth_die_int"
+fun find_heading_by_hashes_fuel_exhausted(d: !Doc, hcount: int, i: int, n: int): int = anth_die_int()
 
 fun find_heading_by_hashes_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, hcount: int, i: int, n: int

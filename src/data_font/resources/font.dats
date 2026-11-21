@@ -63,7 +63,6 @@ assume Font = Font_
 
 
 (* Font resource ownership and private storage access. *)
-staload "data_font/resources/private/font_legacy_pairs.sats"
 staload "data_font/resources/private/font_storage.sats"
 
 

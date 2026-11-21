@@ -1,5 +1,5 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
-extern fun unicode_glyph_test_failed(): GlyphMetadata = "mac#anth_die_box"
+fun unicode_glyph_test_failed(): GlyphMetadata = anth_die_box()
 fun scalar_of(index: int): int = case+ index of
   | 0 => 97 | 1 => 768 | 2 => 2307 | 3 => 8413 | 4 => 847 | 5 => 8205 | 6 => 1564 | 7 => 1614 | _ => 0
 fun append{n:nat} .<n>. (left: int(n),r: GlyphRun(0),index: int,errors: &int >> int): GlyphRun(0) =

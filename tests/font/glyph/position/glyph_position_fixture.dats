@@ -18,9 +18,9 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
-extern fun position_fixture_failed(): GlyphPositioned(0) = "mac#anth_die_box"
-extern fun position_fixture_metadata_failed(): GlyphMetadata = "mac#anth_die_box"
-extern fun position_fixture_freeze_failed(): GlyphPositioned(1) = "mac#anth_die_box"
+fun position_fixture_failed(): GlyphPositioned(0) = anth_die_box()
+fun position_fixture_metadata_failed(): GlyphMetadata = anth_die_box()
+fun position_fixture_freeze_failed(): GlyphPositioned(1) = anth_die_box()
 fun class_words(c: PositionTestClasses): string = case+ c of
   | TestBaseClasses() => "0001 0000 000C 0000 0000 0000 0001 0005 0004 0001 0001 0003 0003"
   | TestMarkClasses() => "0001 0000 000C 0000 0000 0000 0001 0005 0004 0003 0003 0003 0003"

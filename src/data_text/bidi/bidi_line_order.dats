@@ -7,7 +7,7 @@ staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_line.sats"
 typedef OrderLevels = @{minimum=int, maximum=int}
-extern fun order_exhausted(): int = "mac#anth_die_int"
+fun order_exhausted(): int = anth_die_int()
 
 fun collect {n:nat} .<n>. (n: int(n), work: !BidiWork, output: !Buf, i: int, count: int): int =
   if n = 0 then count else let

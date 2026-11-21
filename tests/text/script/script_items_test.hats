@@ -7,7 +7,7 @@ staload "data_text/unicode/unicode_db.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 staload "text/script/script_items_contracts.sats"
-extern fun script_items_test_decode_failed(): ScalarText = "mac#anth_die_box"
+fun script_items_test_decode_failed(): ScalarText = anth_die_box()
 fun script_items_test_bytes(value: string): Buf = let val count=c_strlen(value)
   var b: Buf=buf_make(iadd(count,1)) val ()=buf_append(b,c_str_ptr(value),count)
 in b end

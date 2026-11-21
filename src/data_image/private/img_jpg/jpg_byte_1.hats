@@ -194,7 +194,7 @@ fun jpg_byte(i: int): int =
   else if ilt(i, 576) then jpg_byte_7(i)
   else jpg_byte_8(i)
 
-extern fun push_jpg_fuel_exhausted(b: &Buf >> _, i: int): void = "mac#anth_die_void"
+fun push_jpg_fuel_exhausted(b: &Buf >> _, i: int): void = anth_die_void()
 
 fun push_jpg_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: &Buf >> _, i: int): void =
   if recursion_fuel_available(recfuel) then (

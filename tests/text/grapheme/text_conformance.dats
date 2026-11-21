@@ -10,7 +10,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_text/grapheme/grapheme.sats"
 
-extern fun test_exhausted(): int = "mac#anth_die_int"
+fun test_exhausted(): int = anth_die_int()
 
 fun sample(a: int,b: int,c: int,d: int): Buf = let
   val source = buf_make(4)

@@ -9,7 +9,7 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 
-extern fun implicit_invalid(): int = "mac#anth_die_int"
+fun implicit_invalid(): int = anth_die_int()
 
 fun increment(kind: BidiClass, level: int): int = case+ kind of
   | BL() => imod(level,2)

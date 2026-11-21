@@ -1,4 +1,4 @@
-extern fun sel_lines_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, li: int, l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void = "mac#anth_die_void"
+fun sel_lines_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, li: int, l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void = anth_die_void()
 
 fun sel_lines_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, li: int, l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
   if recursion_fuel_available(recfuel) then (
@@ -15,19 +15,7 @@ fun draw_sel_lines(f: !Font, r: !Rend, d: !Doc, l0: int, l1: int, smin: int, sma
   sel_lines_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, l0, l1, smin, smax, colx, oy, scroll, lh, scratch)
 
 fun draw_selection(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
- if doc_visual_active(d) then visual_draw_selection(f,r,d,colx,oy,scroll,lh,scratch) else let
-  val caret = doc_caret(d)
-  val anchor = doc_anchor(d)
-in
-  if ine(caret, anchor) then let
-    val smin = imin(caret, anchor)
-    val smax = imax(caret, anchor)
-    val l0 = doc_line_of(d, smin)
-    val l1 = doc_line_of(d, smax)
-  in
-    draw_sel_lines(f, r, d, l0, l1, smin, smax, colx, oy, scroll, lh, scratch)
-  end else ()
-end
+ if visual_layout_refresh(f,r,d) then visual_draw_selection(f,r,d,colx,oy,scroll,lh,scratch) else ()
 
 
 fun draw_caret(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
@@ -110,10 +98,9 @@ in
     val wcol = col_flash_word()
   in
     if igt(f_en, f_st) then (
-      if doc_visual_active(d) then
+      if visual_layout_refresh(f,r,d) then
         visual_draw_band(f, r, d, f_st, f_en, colx, oy, scroll, lh, ph, 0, 0, wcol, scratch)
-      else
-        draw_flash_word_fallback(f, r, d, fl, f_st, f_en, colx, oy, scroll, lh, wcol, scratch)
+      else ()
     ) else ()
   end else ()
 end
@@ -125,10 +112,9 @@ in
     val start_i = first_vis_node(d, scroll)
   in
     draw_nodes_impl(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, start_i, py, pa, pen_x, pen_line, viewmode, hovy)
-  end else if doc_visual_active(d) then
+  end else if visual_layout_refresh(f,r,d) then
     seen_int(visual_draw_slice(f,r,d,0,doc_len(d),colx,oy,scroll,lh,ph,col_text(),scratch))
-  else
-    draw_plain_doc(f, r, d, colx, oy, pw, ph, scroll, lh, scratch)
+  else ()
 end
 
 fun draw_gutter_num(f: !Font, r: !Rend, line: int, colx: int, yy: int, scratch: &Buf >> _): void = let
@@ -153,7 +139,7 @@ in
   end else ()
 end
 
-extern fun draw_gutter_range_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, li: int, en: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _): void = "mac#anth_die_void"
+fun draw_gutter_range_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, li: int, en: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _): void = anth_die_void()
 
 fun draw_gutter_range_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, li: int, en: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _

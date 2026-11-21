@@ -17,11 +17,17 @@ fun buckets_make{n:nat} .<n>. (left: int(n)): FileBuckets =
   if left = 0 then FileBucketsNil() else FileBucketsCons(FileEntriesNil(),buckets_make(left-1))
 implement search_file_cache_make() = FileCache(buckets_make(SEARCH_FILE_CACHE_BUCKETS),0)
 
-fun entries_free(e: FileEntries): void = case+ e of
-  | ~FileEntriesNil() => ()
-  | ~FileEntriesCons(path,stamp,bytes,rest) => let val ()=buf_free(path) val ()=buf_free(bytes) in entries_free(rest) end
-fun buckets_free(b: FileBuckets): void = case+ b of
-  | ~FileBucketsNil() => () | ~FileBucketsCons(e,rest) => let val ()=entries_free(e) in buckets_free(rest) end
+fun entries_free_with_fuel{f:nat} .<f>. (fuel: int f, e: FileEntries): void =
+  if recursion_fuel_available(fuel) then (case+ e of
+    | ~FileEntriesNil() => ()
+    | ~FileEntriesCons(path,stamp,bytes,rest) => let val ()=buf_free(path) val ()=buf_free(bytes) in entries_free_with_fuel(fuel-1,rest) end)
+  else anth_die_drop(e)
+fun entries_free(e: FileEntries): void = entries_free_with_fuel(airlock_nat(MAX_REC_FUEL),e)
+fun buckets_free_with_fuel{f:nat} .<f>. (fuel: int f, b: FileBuckets): void =
+  if recursion_fuel_available(fuel) then (case+ b of
+    | ~FileBucketsNil() => () | ~FileBucketsCons(e,rest) => let val ()=entries_free(e) in buckets_free_with_fuel(fuel-1,rest) end)
+  else anth_die_drop(b)
+fun buckets_free(b: FileBuckets): void = buckets_free_with_fuel(airlock_nat(MAX_REC_FUEL),b)
 implement search_file_cache_free(cache) = let val+ ~FileCache(buckets,bytes)=cache in buckets_free(buckets) end
 
 fun hash_text{n:nat} .<n>. (left: int(n),text: string,i: int,h: int): int =

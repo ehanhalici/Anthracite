@@ -21,6 +21,10 @@ typedef VisualWrapped = @{count=int,first=int,last=int}
 typedef VisualViewport = @{anchorLine=int,offset=int,height=int}
 (* Every line exact (embedded documents, callers without a viewport). *)
 fun visual_layout_prepare(f: !Font,r: !Rend,d: !Doc,width: int,mode: ViewMode): void
+(* Rows for a query between an edit and the next frame (the stored rows are
+   stale): rebuild them with the stored width and projection, shaping the lines
+   around the caret. False only when the document was never laid out. *)
+fun visual_layout_refresh(f: !Font,r: !Rend,d: !Doc): bool
 (* Visible-first: on a stale key, rebuild rows with placeholders only (no shaping). *)
 fun visual_layout_prepare_deferred(f: !Font,r: !Rend,d: !Doc,width: int,mode: ViewMode): void
 (* Shapes pending lines in range until deadline (0L = no limit, at least one line

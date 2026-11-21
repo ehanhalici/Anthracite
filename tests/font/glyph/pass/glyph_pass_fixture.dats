@@ -9,7 +9,7 @@ staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
-extern fun pass_test_failed(): GlyphRun(1) = "mac#anth_die_box"
+fun pass_test_failed(): GlyphRun(1) = anth_die_box()
 fun append{n:nat} .<n>. (n: int(n),run: GlyphRun(0),i: int,errors: &int >> _): GlyphRun(0) =
   if n = 0 then run else let
     val seed: GlyphSeed= @{glyph=iadd(10,imod(i,16)),scalar=1576,sourceStart=imul(i,2),

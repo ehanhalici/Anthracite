@@ -1,4 +1,4 @@
-extern fun draw_tabrow_impl_fuel_exhausted(f: !Font, r: !Rend, ts: Tabs, x: int, active: int, i: int): Tabs = "mac#anth_die_box"
+fun draw_tabrow_impl_fuel_exhausted(f: !Font, r: !Rend, ts: Tabs, x: int, active: int, i: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun draw_tabrow_pane_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), f: !Font, r: !Rend, ts: Tabs, x: int, box_w: int, active: int, i: int,
@@ -43,7 +43,7 @@ in
   res
 end
 
-extern fun tab_hit_test_impl_fuel_exhausted(f: !Font, r: !Rend, ts: !Tabs, x: int, click_x: int, i: int, out_ti: &int >> _, out_close: &bool >> _): void = "mac#anth_die_void"
+fun tab_hit_test_impl_fuel_exhausted(f: !Font, r: !Rend, ts: !Tabs, x: int, click_x: int, i: int, out_ti: &int >> _, out_close: &bool >> _): void = anth_die_void()
 
 fun tab_hit_step(tab_w: int, x: int, click_x: int, i: int, out_ti: &int >> _, out_close: &bool >> _): int = let
   val close_w = if ige(tab_w, 44) then 24 else imin(16, idiv(tab_w, 2))
@@ -215,7 +215,7 @@ fun draw_tab_content_ex(
   else
     draw_document_scrolled_ex(f, r, doc, ox, oy, pw, ph, sc, lh, vault, c, scratch, viewmode, shover, sdrag, hovy, out_h)
 
-extern fun draw_focus_impl_fuel_exhausted(f: !Font, r: !Rend, ts: Tabs, idx: int, ox: int, oy: int, pw: int, ph: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, viewmode: ViewMode): Tabs = "mac#anth_die_box"
+fun draw_focus_impl_fuel_exhausted(f: !Font, r: !Rend, ts: Tabs, idx: int, ox: int, oy: int, pw: int, ph: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, viewmode: ViewMode): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun pending_anchor_scroll(f: !Font,r: !Rend,doc: !Doc,ox: int,pw: int,ph: int,lh: int,
   vault: !Buf,cache: &Cache >> _,scroll: int,mode: ViewMode,scratch: &Buf >> _): int = let
@@ -232,7 +232,7 @@ in if ilt(line,0) then scroll else let
     val ()=work_set_scope(cache,scope)
     val raw_height=prepare_document_layout(f,doc,cache,r,vault,line_height,width,mode)
     val ()=work_set_scope(cache,state.scope)
-    val target_y=if doc_visual_active(doc) then let
+    val target_y=if visual_layout_refresh(f,r,doc) then let
         val pt=visual_caret_point(f,doc,colx,0,0,line_height,scratch)
       in pt.y end else doc_line_y(doc,line)
     val centered=isub(iadd(target_y,idiv(line_height,2)),idiv(ph,2))
@@ -276,7 +276,7 @@ in
   draw_focus_pane(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode, Off, Off, ~1, dummy_h)
 end
 
-extern fun node_covering_impl_fuel_exhausted(d: !Doc, y: int, oy: int, scroll: int, i: int, best: int): int = "mac#anth_die_int"
+fun node_covering_impl_fuel_exhausted(d: !Doc, y: int, oy: int, scroll: int, i: int, best: int): int = anth_die_int()
 
 fun task_hit_height(d: !Doc,i: int): int = let
   val line=doc_line_of(d,doc_node_start(d,i))

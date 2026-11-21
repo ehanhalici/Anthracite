@@ -19,7 +19,7 @@ fun fill {n:nat} .<n>. (
     val () = buf_set32(matching,i,~1)
   in fill(n-1,map,text,original,current,matching,iadd(i,1),start) end
 
-extern fun bidi_invalid_range(): BidiWork = "mac#anth_die_box"
+fun bidi_invalid_range(): BidiWork = anth_die_box()
 
 implement bidi_make(map,text) = bidi_make_range(map,text,0,scalar_count(text))
 

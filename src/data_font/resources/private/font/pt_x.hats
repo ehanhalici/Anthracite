@@ -174,16 +174,6 @@ implement upload_atlas(f, r, tex, x, y, w, h) =
       fold@(f)
     end
 
-implement kern_fmt0_value(f, p, left, right) = let
-  val np = file_u16(f, iadd(p, 6))
-in
-  case+ f of
-  | @FONT(s) => let
-      val k = kern_search(s.file, iadd(p, 14), np, left, right, 0, np)
-    in
-      fold@(f); k
-    end
-end
 
 #include "data_font/native/ownership/private/font_native_binding_impl.hats"
 staload "data_font/resources/font_document_metrics.sats"

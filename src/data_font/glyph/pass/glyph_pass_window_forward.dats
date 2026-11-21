@@ -18,7 +18,7 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-extern fun window_forward_failed(): int = "mac#anth_die_int"
+fun window_forward_failed(): int = anth_die_int()
 fun selected_prefix{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
   first: int,node: int,count: int,input: int,remaining: &int >> _): GlyphWindowRows =
   if ine(input,count) then @{status=WindowReady(),count=count,input=input} else let val core=glyph_storage_core(s,node) in

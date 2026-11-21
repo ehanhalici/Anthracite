@@ -18,7 +18,7 @@ fun classes_fill {n:nat} .<n>. (n: int(n), data: !NormalizationData, values: !Bu
     val () = buf_set(classes,i,row.ccc)
   in classes_fill(n-1,data,values,classes,iadd(i,1)) end
 
-extern fun order_all_exhausted(): void = "mac#anth_die_void"
+fun order_all_exhausted(): void = anth_die_void()
 
 fun order_all {n:nat} .<n>. (
   n: int(n), values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, permutation: !Buf, counters: !Buf, start: int, total: int

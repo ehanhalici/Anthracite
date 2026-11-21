@@ -18,8 +18,8 @@ in
   dst
 end
 
-extern fun he_free_exhausted(es: HistEntryList): void = "mac#anth_die_void"
-extern fun th_free_exhausted(hl: TabHistList): void = "mac#anth_die_void"
+fun he_free_exhausted(es: HistEntryList): void = let val ()=anth_die_drop(es) in anth_die_void() end
+fun th_free_exhausted(hl: TabHistList): void = let val ()=anth_die_drop(hl) in anth_die_void() end
 
 fun he_free_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), es: HistEntryList): void =
   if recursion_fuel_available(recfuel) then (
@@ -39,15 +39,15 @@ fun th_free_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hl: TabHistList)
 
 implement tab_hist_free(hl) = th_free_m(airlock_nat(MAX_REC_FUEL), hl)
 
-extern fun he_len_exhausted(es: !HistEntryList): int = "mac#anth_die_int"
-extern fun th_len_exhausted(hl: !TabHistList): int = "mac#anth_die_int"
-extern fun he_clone_exhausted(es: !HistEntryList): HistEntryList = "mac#anth_die_box"
-extern fun he_append_exhausted(es: HistEntryList, p: Buf): HistEntryList = "mac#anth_die_box"
-extern fun he_trunc_after_exhausted(es: HistEntryList): HistEntryList = "mac#anth_die_box"
-extern fun he_update_at_exhausted(es: HistEntryList, p: !Buf): HistEntryList = "mac#anth_die_box"
-extern fun he_get_at_exhausted(es: !HistEntryList): bool = "mac#anth_die_int"
-extern fun th_append_exhausted(hl: TabHistList, es: HistEntryList): TabHistList = "mac#anth_die_box"
-extern fun th_drop_exhausted(hl: TabHistList): TabHistList = "mac#anth_die_box"
+fun he_len_exhausted(es: !HistEntryList): int = anth_die_int()
+fun th_len_exhausted(hl: !TabHistList): int = anth_die_int()
+fun he_clone_exhausted(es: !HistEntryList): HistEntryList = anth_die_box()
+fun he_append_exhausted(es: HistEntryList, p: Buf): HistEntryList = let val ()=anth_die_drop(es) val ()=anth_die_drop(p) in anth_die_box() end
+fun he_trunc_after_exhausted(es: HistEntryList): HistEntryList = let val ()=anth_die_drop(es) in anth_die_box() end
+fun he_update_at_exhausted(es: HistEntryList, p: !Buf): HistEntryList = let val ()=anth_die_drop(es) in anth_die_box() end
+fun he_get_at_exhausted(es: !HistEntryList): bool = anth_die_bool()
+fun th_append_exhausted(hl: TabHistList, es: HistEntryList): TabHistList = let val ()=anth_die_drop(hl) val ()=anth_die_drop(es) in anth_die_box() end
+fun th_drop_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
 
 fun he_len_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), es: !HistEntryList): int =
   if recursion_fuel_available(recfuel) then (
@@ -152,12 +152,12 @@ implement tab_hist_drop(hl, idx) = th_drop_m(airlock_nat(MAX_REC_FUEL), hl, idx)
 
 datavtype THPair = THPAIR of (TabHistList, TabHistList)
 
-extern fun th_detach_exhausted(hl: TabHistList): THPair = "mac#anth_die_box"
-extern fun th_insert_exhausted(hl: TabHistList, one: TabHistList): TabHistList = "mac#anth_die_box"
-extern fun th_clone_exhausted(hl: TabHistList): TabHistList = "mac#anth_die_box"
-extern fun th_sync_exhausted(hl: TabHistList): TabHistList = "mac#anth_die_box"
-extern fun th_can_back_exhausted(hl: !TabHistList): bool = "mac#anth_die_int"
-extern fun th_can_fwd_exhausted(hl: !TabHistList): bool = "mac#anth_die_int"
+fun th_detach_exhausted(hl: TabHistList): THPair = let val ()=anth_die_drop(hl) in anth_die_box() end
+fun th_insert_exhausted(hl: TabHistList, one: TabHistList): TabHistList = let val ()=anth_die_drop(hl) val ()=anth_die_drop(one) in anth_die_box() end
+fun th_clone_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
+fun th_sync_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
+fun th_can_back_exhausted(hl: !TabHistList): bool = anth_die_bool()
+fun th_can_fwd_exhausted(hl: !TabHistList): bool = anth_die_bool()
 
 fun th_detach_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hl: TabHistList, i: int): THPair =
   if recursion_fuel_available(recfuel) then (
@@ -281,8 +281,8 @@ fun he_push_step(
     e4
   end
 
-extern fun th_push_exhausted(hl: TabHistList): TabHistList = "mac#anth_die_box"
-extern fun th_step_exhausted(hl: TabHistList): TabHistList = "mac#anth_die_box"
+fun th_push_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
+fun th_step_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
 
 fun th_push_m {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), hl: TabHistList, idx: int,
@@ -369,8 +369,8 @@ fun he_rename_one(p: Buf, old_p: !Buf, new_p: !Buf): Buf =
     np
   end
 
-extern fun he_rename_exhausted(es: HistEntryList): HistEntryList = "mac#anth_die_box"
-extern fun th_rename_exhausted(hl: TabHistList): TabHistList = "mac#anth_die_box"
+fun he_rename_exhausted(es: HistEntryList): HistEntryList = let val ()=anth_die_drop(es) in anth_die_box() end
+fun th_rename_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
 
 fun he_rename_m {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), es: HistEntryList, old_p: !Buf, new_p: !Buf

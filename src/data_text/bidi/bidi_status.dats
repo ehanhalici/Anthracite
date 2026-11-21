@@ -7,9 +7,9 @@ staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_status.sats"
 
-extern fun status_invalid(): void = "mac#anth_die_void"
-extern fun override_invalid(): BidiOverride = "mac#anth_die_box"
-extern fun entry_invalid(): BidiEntry = "mac#anth_die_box"
+fun status_invalid(): void = anth_die_void()
+fun override_invalid(): BidiOverride = anth_die_box()
+fun entry_invalid(): BidiEntry = anth_die_box()
 
 fun override_code(value: BidiOverride): int = case+ value of
   | OverrideNone() => 0 | OverrideLeft() => 1 | OverrideRight() => 2

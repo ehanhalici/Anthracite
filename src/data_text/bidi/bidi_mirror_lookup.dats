@@ -6,7 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_mirror.sats"
-extern fun mirror_exhausted(): int = "mac#anth_die_int"
+fun mirror_exhausted(): int = anth_die_int()
 
 fun search {n:nat} .<n>. (n: int(n), rows: !Buf, cp: int, low: int, high: int): int =
   if ige(low,high) then cp else if n = 0 then mirror_exhausted() else let

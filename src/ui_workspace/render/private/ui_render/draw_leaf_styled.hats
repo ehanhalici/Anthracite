@@ -106,7 +106,7 @@ in
   end
 end
 
-extern fun draw_nodes_impl_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = "mac#anth_die_void"
+fun draw_nodes_impl_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = anth_die_void()
 
 fun draw_nodes_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -148,7 +148,7 @@ fun caret_calc_adv(f: !Font, r: !Rend, d: !Doc, rst: int, ren: int, caret: int, 
   val rlen = doc_slice_buf(d, rst, ren, scratch, scap)
   val c_off = imax(0, isub(caret, rst))
 in
-  anth_ui_caret_adv(f, r, buf_ptr(scratch), rlen, c_off)
+  line_caret_advance(f, r, scratch, rlen, c_off)
 end
 
 fun caret_calc_pos(d: !Doc, caret: int, row: &int >> _): @(int, int, int) = let
@@ -166,22 +166,13 @@ in
   @(line, p_rst, imax(p_rst, ren))
 end
 
+(* Before any layout there is no row to stand on: the caret sits at the
+   column origin of its line. *)
 fun caret_xy(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _, x: &int >> _, y: &int >> _): void =
- if doc_visual_active(d) then let val point=visual_caret_point(f,d,colx,oy,scroll,lh,scratch)
+ if visual_layout_refresh(f,r,d) then let val point=visual_caret_point(f,d,colx,oy,scroll,lh,scratch)
    val ()=x := point.x in y := point.y end else let
-  val caret = doc_caret(d)
-  var row: int = 0
-  val @(line, p_rst, p_ren) = caret_calc_pos(d, caret, row)
-  val base_x = row_base_pos(f, r, d, p_rst, p_ren, colx, scratch)
-  val scap = buf_cap(scratch)
-  val rlen = doc_slice_buf(d, p_rst, p_ren, scratch, scap)
-  val adv = anth_ui_caret_adv(f, r, buf_ptr(scratch), rlen, isub(caret, p_rst))
-  val yy = isub(iadd(oy, iadd(doc_line_y(d, line), imul(row, lh))), scroll)
-  val () = x := iadd(base_x, adv)
-  val () = seen_int(lh)
-in
-  y := yy
-end
+  val () = x := colx
+in y := isub(iadd(oy, doc_line_y(d, doc_line_of(d, doc_caret(d)))), scroll) end
 
 fun draw_sel_rect(r: !Rend, wa: int, wb: int, colx: int, sy: int, lh: int): void = let
   val xmin = imin(wa, wb)
@@ -206,7 +197,7 @@ in
     val at_eol = (if ige(b, p_ren) then 1 else 0) : int
     var rel_sx: int = 0
     var rel_sw: int = 0
-    val () = anth_ui_sel_span(f, r, buf_ptr(scratch), rlen, isub(sa, p_rst), isub(sb, p_rst), at_eol, rel_sx, rel_sw)
+    val () = line_selection_span(f, r, scratch, rlen, isub(sa, p_rst), isub(sb, p_rst), at_eol, rel_sx, rel_sw)
     val sx = iadd(base_x, rel_sx)
     val sw = rel_sw
   in

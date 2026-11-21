@@ -30,8 +30,9 @@ fun wrap_job_source(job: !WrapJob): int
 fun wrap_job_font(slot: Option_vt(Font),source: int,job: !WrapJob): Option_vt(Font)
 fun wrap_job_run{b:bool}(slot: !option_vt(Font,b),job: WrapJob): WrapResult
 
-fun wrap_job_submit(worker: int,job: WrapJob): void = "mac#anth_k_submit_wrap"
-fun wrap_result_take(worker: int): WrapResult = "mac#anth_k_take_wrap"
+(* Typed transfer through the pool (ui_workspace/workers/worker_jobs.dats). *)
+fun wrap_job_submit(worker: int,job: WrapJob): void
+fun wrap_result_take(worker: int): WrapResult
 
 (* One frame of background work for `d`: splice finished results, then queue
    more lines. Returns the lines spliced in (VisualWrapped.count = 0: none). *)

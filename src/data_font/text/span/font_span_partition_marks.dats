@@ -1,7 +1,7 @@
 #include "data_font/text/span/font_span_internal.hats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "data_font/native/text/native_text_items_work.sats"
-extern fun partition_failed(): void = "mac#anth_die_void"
+fun partition_failed(): void = anth_die_void()
 typedef PartitionPrevious = @{started=bool,candidate=FontSpanCandidate}
 fun cut(previous: PartitionPrevious,next: FontSpanCandidate): int =
   if previous.started andalso font_span_candidate_same(previous.candidate,next) then 0 else 1

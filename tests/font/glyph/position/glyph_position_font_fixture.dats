@@ -20,9 +20,9 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
-extern fun position_font_table_failed(): PositionFontTable = "mac#anth_die_box"
-extern fun position_font_init_failed(): GlyphPositioned(0) = "mac#anth_die_box"
-extern fun position_font_lookup_failed(): OtPositionLookup = "mac#anth_die_box"
+fun position_font_table_failed(): PositionFontTable = anth_die_box()
+fun position_font_init_failed(): GlyphPositioned(0) = anth_die_box()
+fun position_font_lookup_failed(): OtPositionLookup = anth_die_box()
 fun payload(b: !Buf,info: SfntInfo,h: OtLookupInfo(2)): PositionFontTable = let
   val child=ot_optional_child(h.span,ot_u16(b,h.span,6),ot_lookup_header_floor(h))
 in if ine(h.count,1) orelse ine(ot_u16(b,h.span,0),4) then position_font_table_failed() else case+ child.kind of

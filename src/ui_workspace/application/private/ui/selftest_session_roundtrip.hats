@@ -11,6 +11,7 @@ end
 
 fun selftest_live_preview_heading(r: !Rend): int = let
   val f = font_open()
+  val _ = workspace_font_start(f)
   val loaded = font_load_default(f)
   val () = font_set_px(f, 20)
   val lh = font_line_h(f)
@@ -132,6 +133,7 @@ end
 
 fun selftest_draw(r: !Rend, doc: Doc, cache0: Cache, vault: Buf, scratch0: Buf): void = let
   val fnt = font_open()
+  val _ = workspace_font_start(fnt)
   val () = rend_begin(r, 800, 600)
   var cache = cache0
   var scratch = scratch0
@@ -272,10 +274,10 @@ fun chk_span_proof_one(bw: int, pl: int, pr: int): bool = let
   val bwn = airlock_nat(imax(0, bw))
   val (pf_span | off, cw) = ui_inner_span(bwn, airlock_nat(imax(0, pl)), airlock_nat(imax(0, pr)))
   prval SpanFits() = pf_span
-  val off_g = g0ofg1(off)
-  val cw_g = g0ofg1(cw)
+  val off_g = airlock_int0(off)
+  val cw_g = airlock_int0(cw)
   val dx = ui_align_in_span(cw, cw, true)
-  val dx_g = g0ofg1(dx)
+  val dx_g = airlock_int0(dx)
 in
   ige(off_g, 0) andalso ige(cw_g, 0) andalso ile(iadd(off_g, cw_g), bw) andalso ieq(dx_g, 0)
 end
@@ -316,6 +318,7 @@ end
 
 fun selftest_ui_containment(r: !Rend): int = let
   val fnt = font_open()
+  val _ = workspace_font_start(fnt)
   val loaded = font_load_default(fnt)
   val ok12 = selftest_ui_containment_px(fnt, r, 12)
   val ok14 = selftest_ui_containment_px(fnt, r, 14)

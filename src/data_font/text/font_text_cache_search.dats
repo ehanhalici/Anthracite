@@ -1,6 +1,6 @@
 #include "data_font/text/font_text_internal.hats"
-extern fun exhausted(slot: Option_vt(FontTextCache)): Option_vt(FontTextCache) = "mac#anth_die_box"
-extern fun search_exhausted(): int = "mac#anth_die_int"
+fun exhausted(slot: Option_vt(FontTextCache)): Option_vt(FontTextCache) = let val ()=anth_die_drop(slot) in anth_die_box() end
+fun search_exhausted(): int = anth_die_int()
 fun locate{n:nat}{a:bool} .<n>. (fuel: int(n),slot: !option_vt(FontTextCache,a),f: !Font,b: !Buf,length: int,px: int,i: int): int =
   if fuel > 0 then case+ slot of
     | None_vt() => ~1 | Some_vt(cache) =>

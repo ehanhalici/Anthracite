@@ -37,8 +37,8 @@ fun subst_feature(
       val alt = ot_feature_table_subst_find(b, subst.span, index)
     in case+ alt.kind of
       | ChildPresent() => ot_feature_info(b, alt.span)
-      | _ => fallback end
-  | _ => fallback
+      | ChildMissing() => fallback | ChildInvalid() => fallback end
+  | ChildMissing() => fallback | ChildInvalid() => fallback
 
 implement ot_feature_at_with_variations(b, info, featureIndex, coords, axisCount) = let
   val base = ot_feature_at(b, info, featureIndex)
@@ -48,4 +48,4 @@ in case+ info.variations.kind of
         val active = ot_feature_variations_active_subst(b, vinfo, coords, axisCount)
       in subst_feature(b, active, featureIndex, base) end
     | ~FeatureVariationsRejected(_) => base)
-  | _ => base end
+  | ChildMissing() => base | ChildInvalid() => base end

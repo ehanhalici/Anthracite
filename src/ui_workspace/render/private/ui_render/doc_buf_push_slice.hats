@@ -41,12 +41,7 @@ in
   end else ()
 end
 
-implement resolve_path(vault, rel, dst) = let
-  val () = buffer_clear(dst)
-  val s = anth_resolve_vault_path(buffer_c_string(vault), buffer_c_string(rel))
-  val () = buffer_append_string(dst, s)
-in
-end
+implement resolve_path(vault, rel, dst) = vault_resolve(vault, rel, dst)
 
 implement with_md(path, dst) = let
   val () = buffer_clear(dst)
@@ -55,7 +50,7 @@ in
   buffer_append_string_if(dst, toggle_of(not(ends(path, ".md") orelse is_image_path(path))), ".md")
 end
 
-extern fun count_nl_fuel_exhausted(b: !Buf, capn: int, i: int, k: int): int = "mac#anth_die_int"
+fun count_nl_fuel_exhausted(b: !Buf, capn: int, i: int, k: int): int = anth_die_int()
 
 fun count_nl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, capn: int, i: int, k: int): int =
   if recursion_fuel_available(recfuel) then (

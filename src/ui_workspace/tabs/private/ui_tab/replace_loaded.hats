@@ -42,7 +42,7 @@ implement tabs_open_at(ts, idx, path) =
     tabs_open(ts, path)
 
 
-extern fun tabs_detach_fuel_exhausted(ts: Tabs, i: int): Pair = "mac#anth_die_box"
+fun tabs_detach_fuel_exhausted(ts: Tabs, i: int): Pair = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_detach_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, i: int): Pair =
   if recursion_fuel_available(recfuel) then (
@@ -68,7 +68,7 @@ implement tabs_link(one, ts) =
       TCons(doc, path, title, sc, ts)
     end
 
-extern fun tabs_insert_fuel_exhausted(ts: Tabs, i: int, one: Tabs): Tabs = "mac#anth_die_box"
+fun tabs_insert_fuel_exhausted(ts: Tabs, i: int, one: Tabs): Tabs = let val ()=anth_die_drop(ts) val ()=anth_die_drop(one) in anth_die_box() end
 
 fun tabs_insert_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, i: int, one: Tabs): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -113,7 +113,7 @@ in
   res
 end
 
-extern fun tabs_clone_tab_fuel_exhausted(ts: Tabs, idx: int): Tabs = "mac#anth_die_box"
+fun tabs_clone_tab_fuel_exhausted(ts: Tabs, idx: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_clone_tab_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), ts: Tabs, idx: int
@@ -138,7 +138,7 @@ fun tabs_clone_tab_with_fuel {recfuel:nat} .<recfuel>. (
 
 implement tabs_clone_tab(ts, idx) = tabs_clone_tab_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx)
 
-extern fun tabs_toggle_impl_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = "mac#anth_die_box"
+fun tabs_toggle_impl_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_toggle_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, ni: int): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -155,7 +155,7 @@ fun tabs_toggle_impl(ts: Tabs, idx: int, ni: int): Tabs = tabs_toggle_impl_with_
 
 implement tabs_toggle(ts, idx, ni) = tabs_toggle_impl(ts, idx, ni)
 
-extern fun tabs_toggle_deep_impl_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = "mac#anth_die_box"
+fun tabs_toggle_deep_impl_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_toggle_deep_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, ni: int): Tabs =
   if recursion_fuel_available(recfuel) then (
@@ -172,7 +172,7 @@ fun tabs_toggle_deep_impl(ts: Tabs, idx: int, ni: int): Tabs = tabs_toggle_deep_
 
 implement tabs_toggle_deep(ts, idx, ni) = tabs_toggle_deep_impl(ts, idx, ni)
 
-extern fun tabs_toggle_task_impl_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = "mac#anth_die_box"
+fun tabs_toggle_task_impl_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_toggle_task_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, ni: int): Tabs =
   if recursion_fuel_available(recfuel) then (

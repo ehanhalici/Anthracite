@@ -10,14 +10,14 @@ fun dist_of(src: !Buf, n: int, st: &BitS >> _, c: int): int =
     iadd(iadd(dbase0(e), imul(g, ishl(1, e))), extra)
   end
 
-extern fun copy_out_fuel_exhausted(dst: &Buf >> _, dist: int, len: int, i: int): void = "mac#anth_die_void"
+fun copy_out_fuel_exhausted(dst: &Buf >> _, dist: int, len: int, i: int): void = anth_die_void()
 
 fun copy_out_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: &Buf >> _, dist: int, len: int, i: int): void =
   if recursion_fuel_available(recfuel) then (
     if ige(i, len) then ()
     else let
       val n0 = buf_len(dst)
-      val by = buf_get(dst, isub(n0, dist))
+      val by = buf_get_or_zero(dst, isub(n0, dist))
       val () = buf_push(dst, by)
     in
       copy_out_with_fuel(recfuel - 1, dst, dist, len, iadd(i, 1))
@@ -34,7 +34,7 @@ fun sym_kind(s: int): DeflateSym =
   else if ilt(s, 256) then SymLit()
   else SymLen()
 
-extern fun symloop_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int = "mac#anth_die_int"
+fun symloop_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int = anth_die_int()
 
 fun symloop_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int =
   if recursion_fuel_available(recfuel) then (
@@ -71,7 +71,7 @@ and sym_copy {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, n: int
 
 fun symloop(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int = symloop_with_fuel(airlock_nat(MAX_REC_FUEL), src, n, st, tab, dst)
 
-extern fun set_fixed_fuel_exhausted(tab: !Buf, i: int): void = "mac#anth_die_void"
+fun set_fixed_fuel_exhausted(tab: !Buf, i: int): void = anth_die_void()
 
 fun set_fixed_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab: !Buf, i: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -86,7 +86,7 @@ fun set_fixed_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab: !
 
 fun set_fixed(tab: !Buf, i: int): void = set_fixed_with_fuel(airlock_nat(MAX_REC_FUEL), tab, i)
 
-extern fun set_dist5_fuel_exhausted(tab: !Buf, i: int): void = "mac#anth_die_void"
+fun set_dist5_fuel_exhausted(tab: !Buf, i: int): void = anth_die_void()
 
 fun set_dist5_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab: !Buf, i: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -121,7 +121,7 @@ fun cl_order(i: int): int =
   else if ieq(i, 17) then 1
   else 15
 
-extern fun read_cl_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, ncl: int, i: int): void = "mac#anth_die_void"
+fun read_cl_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, ncl: int, i: int): void = anth_die_void()
 
 fun read_cl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, n: int, st: &BitS >> _, tab: !Buf, ncl: int, i: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -135,7 +135,7 @@ fun read_cl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Bu
 
 fun read_cl(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, ncl: int, i: int): void = read_cl_with_fuel(airlock_nat(MAX_REC_FUEL), src, n, st, tab, ncl, i)
 
-extern fun fill_rep_fuel_exhausted(tab: !Buf, i: int, nlen: int, rep: int, v: int, k: int): int = "mac#anth_die_int"
+fun fill_rep_fuel_exhausted(tab: !Buf, i: int, nlen: int, rep: int, v: int, k: int): int = anth_die_int()
 
 fun fill_rep_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab: !Buf, i: int, nlen: int, rep: int, v: int, k: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -160,9 +160,9 @@ fun len_sym(s: int): LenSym =
   else if ieq(s, 18) then LenZero11()
   else LenBad()
 
-extern fun read_lens_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, nlen: int, i: int, prev: int): int = "mac#anth_die_int"
-extern fun read_lens_code_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, nlen: int, i: int, prev: int, s: int): int = "mac#anth_die_int"
-extern fun read_rep_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, nlen: int, i: int, rep: int, v: int): int = "mac#anth_die_int"
+fun read_lens_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, nlen: int, i: int, prev: int): int = anth_die_int()
+fun read_lens_code_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, nlen: int, i: int, prev: int, s: int): int = anth_die_int()
+fun read_rep_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, nlen: int, i: int, rep: int, v: int): int = anth_die_int()
 
 fun read_lens_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, n: int, st: &BitS >> _, tab: !Buf, nlen: int, i: int, prev: int): int =
   if recursion_fuel_available(recfuel) then (

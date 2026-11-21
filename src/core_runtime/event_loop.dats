@@ -61,7 +61,6 @@ in
   dirty
 end
 
-extern fun frame_fuel_exhausted(p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool): void = "mac#anth_die_void"
 
 fun frame_present(p: !Plat, a: !App, f: !Font, r: !Rend): void = let
   val started=mono_ns()
@@ -91,16 +90,17 @@ in
   loaded2
 end
 
-fun frame_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool): void =
-  if recursion_fuel_available(recfuel) then (
+(* The session loop runs until the window closes; it is the one place a frame
+   budget would be wrong: 2^28 frames is days of input events (BUG-038). It is
+   a tail call, so it compiles to a jump and uses no stack per frame. *)
+fun frame_loop(p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool): void =
+  if is_off(plat_running(p)) then ()
+  else let
+    val dirty = drain(p, a, f, r)
+  in
     if is_off(plat_running(p)) then ()
-    else let
-      val dirty = drain(p, a, f, r)
-    in
-      if is_off(plat_running(p)) then ()
-      else frame_with_fuel(recfuel - 1, p, a, f, r, frame_draw(p, a, f, r, loaded,dirty))
-    end
-  ) else frame_fuel_exhausted(p, a, f, r, loaded)
+    else frame_loop(p, a, f, r, frame_draw(p, a, f, r, loaded,dirty))
+  end
 
 fun first_frame(p: !Plat,a: !App,f: !Font,r: !Rend): void = let
   val ()=frame_present(p,a,f,r)
@@ -111,4 +111,4 @@ implement event_loop_run(p, a, f, r, loaded) = let val initial=drain(p,a,f,r)
 in if is_off(plat_running(p)) then () else let
   val ready=if loaded then loaded else workspace_font_start(f)
   val ()=first_frame(p,a,f,r)
-in frame_with_fuel(airlock_nat(MAX_REC_FUEL),p,a,f,r,ready) end end
+in frame_loop(p,a,f,r,ready) end end

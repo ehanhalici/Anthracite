@@ -30,7 +30,7 @@ in
   record_vault_meta(meta, cnt, poff, plen, noff, nlen)
 end
 
-extern fun scan_vaults_rec_fuel_exhausted(content: !Buf, cursor: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void = "mac#anth_die_void"
+fun scan_vaults_rec_fuel_exhausted(content: !Buf, cursor: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void = anth_die_void()
 
 fun scan_vaults_rec_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), content: !Buf, cursor: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void =
   if recursion_fuel_available(recfuel) then (
@@ -78,7 +78,7 @@ in
   end
 end
 
-extern fun search_conf_dir_rec_fuel_exhausted(content: !Buf, cur: int, vault: string, dst: &Buf >> Buf, pbuf: &Buf >> Buf): int = "mac#anth_die_int"
+fun search_conf_dir_rec_fuel_exhausted(content: !Buf, cur: int, vault: string, dst: &Buf >> Buf, pbuf: &Buf >> Buf): int = anth_die_int()
 
 fun search_conf_dir_rec_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), content: !Buf, cur: int, vault: string, dst: &Buf >> Buf, pbuf: &Buf >> Buf): int =
   if recursion_fuel_available(recfuel) then (
@@ -139,7 +139,7 @@ fun append_vault_entry(new_json: &Buf >> Buf, vi: int, p_cur: !Buf, n_cur: !Buf)
 in
 end
 
-extern fun write_existing_vaults_rec_fuel_exhausted(vi: int, nvaults: int, paths: !Buf, names: !Buf, meta: !Buf, new_json: &Buf >> Buf, p_cur: &Buf >> Buf, n_cur: &Buf >> Buf, vault: string, already_in: &int >> int): void = "mac#anth_die_void"
+fun write_existing_vaults_rec_fuel_exhausted(vi: int, nvaults: int, paths: !Buf, names: !Buf, meta: !Buf, new_json: &Buf >> Buf, p_cur: &Buf >> Buf, n_cur: &Buf >> Buf, vault: string, already_in: &int >> int): void = anth_die_void()
 
 fun write_existing_vaults_rec_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), vi: int, nvaults: int, paths: !Buf, names: !Buf, meta: !Buf, new_json: &Buf >> Buf, p_cur: &Buf >> Buf, n_cur: &Buf >> Buf, vault: string, already_in: &int >> int): void =
   if recursion_fuel_available(recfuel) then (

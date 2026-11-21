@@ -1,5 +1,5 @@
 #include "script_compile_internal.hats"
-extern fun script_source_failed(): int = "mac#anth_die_int"
+fun script_source_failed(): int = anth_die_int()
 fun tags{n:nat} .<n>. (left: int(n),aliases: !ScriptAliases,b: !Buf,output: &Buf >> Buf,
   p: int,en: int,row: int,total: int): int = let val at=text_skip_space(b,p,en)
 in if ige(at,en) orelse ieq(buf_get(b,at),35) then total else if left = 0 then script_source_failed()

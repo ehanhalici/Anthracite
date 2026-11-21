@@ -1,5 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
-extern fun position_graph_fuel_failed(): int = "mac#anth_die_int"
+fun position_graph_fuel_failed(): int = anth_die_int()
 fun walk{n,k,r,f:nat} .<f>. (left: int(f),b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(k),selection: GlyphSelection,d: GlyphPositionDirection,
   parents: !GlyphPositionBases(r),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,

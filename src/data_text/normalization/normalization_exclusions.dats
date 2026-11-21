@@ -11,7 +11,7 @@ staload "data_text/source/text_source.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_exclusions.sats"
-extern fun exclusion_exhausted(): int = "mac#anth_die_int"
+fun exclusion_exhausted(): int = anth_die_int()
 
 fun set_range {n:nat} .<n>. (n: int(n), mask: !Buf, cp: int): void =
   if n = 0 then () else let val () = buf_set(mask,cp,1) in set_range(n-1,mask,iadd(cp,1)) end

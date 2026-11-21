@@ -14,7 +14,7 @@ staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
 typedef Scores = @{cases=int, errors=int}
-extern fun conformance_exhausted(): int = "mac#anth_die_int"
+fun conformance_exhausted(): int = anth_die_int()
 
 fun check_case(source: !Buf, start: int, finish: int, map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val fields = bidi_fixture_fields(source,start,finish)

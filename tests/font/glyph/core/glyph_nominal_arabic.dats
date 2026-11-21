@@ -33,7 +33,7 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph.sats"
 staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_engine.sats"
-extern fun nominal_graph_failed(): OtSubstitutionGraph = "mac#anth_die_box"
+fun nominal_graph_failed(): OtSubstitutionGraph = anth_die_box()
 fun graph_table(b: !Buf,span: OtSpan,m: !GlyphMetadata,glyphs: int): OtSubstitutionGraph =
   case+ ot_layout_parse(b,span,OtSubstitution(),glyph_metadata_capabilities(m)) of
   | ~LayoutRejected(e) => nominal_graph_failed() | ~LayoutAccepted(t) => let

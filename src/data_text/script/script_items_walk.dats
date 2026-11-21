@@ -1,5 +1,5 @@
 #include "data_text/script/script_items_internal.hats"
-extern fun script_items_exhausted(): int = "mac#anth_die_int"
+fun script_items_exhausted(): int = anth_die_int()
 fun update(w: !ScriptItemsWorkspace,cluster: ScriptCluster,state: ScriptItemsState,pair: ScriptPair,
   result: ScriptCandidate,start: int): ScriptItemsState =
   @{start=start,count=result.count,preferred=result.preferred,depth=pair.depth}

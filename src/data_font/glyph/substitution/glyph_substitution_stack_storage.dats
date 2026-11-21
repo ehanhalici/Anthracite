@@ -1,5 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_stack_internal.hats"
-extern fun substitution_stack_failed(): int = "mac#anth_die_int"
+fun substitution_stack_failed(): int = anth_die_int()
 implement glyph_substitution_stack_make(maximum) = let
   val bytes=g0uint2int_size_int(sizeof<GlyphSubstitutionFrame>)
   val limit=idiv(MAX_REC_FUEL,imul(bytes,2))

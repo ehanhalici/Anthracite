@@ -74,10 +74,10 @@ fun img_store(im: !Image, px: Buf, w: int, h: int): void =
 
 fun img_detect_type(src: !Buf): int =
   if buf_len(src) < WORD32_BYTES then IMAGE_FORMAT_UNKNOWN
-  else if ieq(buf_get(src, 0), PNG_SIGNATURE_FIRST) andalso ieq(buf_get(src, 1), PNG_SIGNATURE_P)
-    andalso ieq(buf_get(src, 2), PNG_SIGNATURE_N) andalso ieq(buf_get(src, 3), PNG_SIGNATURE_G) then IMAGE_FORMAT_PNG
-  else if ieq(buf_get(src, 0), BMP_SIGNATURE_B) andalso ieq(buf_get(src, 1), BMP_SIGNATURE_M) then IMAGE_FORMAT_BMP
-  else if ieq(buf_get(src, 0), JPEG_MARKER_PREFIX) andalso ieq(buf_get(src, 1), JPEG_MARKER_START) then IMAGE_FORMAT_JPEG
+  else if ieq(buf_get_or_zero(src, 0), PNG_SIGNATURE_FIRST) andalso ieq(buf_get_or_zero(src, 1), PNG_SIGNATURE_P)
+    andalso ieq(buf_get_or_zero(src, 2), PNG_SIGNATURE_N) andalso ieq(buf_get_or_zero(src, 3), PNG_SIGNATURE_G) then IMAGE_FORMAT_PNG
+  else if ieq(buf_get_or_zero(src, 0), BMP_SIGNATURE_B) andalso ieq(buf_get_or_zero(src, 1), BMP_SIGNATURE_M) then IMAGE_FORMAT_BMP
+  else if ieq(buf_get_or_zero(src, 0), JPEG_MARKER_PREFIX) andalso ieq(buf_get_or_zero(src, 1), JPEG_MARKER_START) then IMAGE_FORMAT_JPEG
   else IMAGE_FORMAT_UNKNOWN
 
 fun img_decode_typed(ty: int, src: !Buf, w: &int >> _, h: &int >> _): Buf =
@@ -151,17 +151,17 @@ in
 end
 
 implement img_load_at(im, path, file, line) = img_load_impl(im, path, file, line)
-implement img_load(im, path) = img_load_impl(im, path, $extval(string, "__FILE__"), $extval(int, "__LINE__"))
+implement img_load(im, path) = img_load_impl(im, path, SOURCE_FILE, SOURCE_LINE)
 
 fun resize_px_copy(src: !Buf, dst: &Buf >> _, spos: int): void = let
-  val () = buf_push(dst, buf_get(src, spos))
-  val () = buf_push(dst, buf_get(src, iadd(spos, 1)))
-  val () = buf_push(dst, buf_get(src, iadd(spos, 2)))
-  val () = buf_push(dst, buf_get(src, iadd(spos, 3)))
+  val () = buf_push(dst, buf_get_or_zero(src, spos))
+  val () = buf_push(dst, buf_get_or_zero(src, iadd(spos, 1)))
+  val () = buf_push(dst, buf_get_or_zero(src, iadd(spos, 2)))
+  val () = buf_push(dst, buf_get_or_zero(src, iadd(spos, 3)))
 in
 end
 
-extern fun resize_row_fuel_exhausted(src: !Buf, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int, tx: int): void = "mac#anth_die_void"
+fun resize_row_fuel_exhausted(src: !Buf, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int, tx: int): void = anth_die_void()
 
 fun resize_row_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), src: !Buf, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int, tx: int
@@ -177,7 +177,7 @@ fun resize_row_with_fuel {recfuel:nat} .<recfuel>. (
     end else ()
   ) else resize_row_fuel_exhausted(src, dst, sw, sh, tw, th, ty, tx)
 
-extern fun resize_rows_fuel_exhausted(src: !Buf, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int): void = "mac#anth_die_void"
+fun resize_rows_fuel_exhausted(src: !Buf, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int): void = anth_die_void()
 
 fun resize_rows_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), src: !Buf, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int
@@ -228,7 +228,7 @@ end
 fun pix(im: !Image, i: int): int =
   case+ im of
   | @IMG(s) => let
-      val v = buf_get(s.px, i)
+      val v = buf_get_or_zero(s.px, i)
     in
       fold@(im); v
     end

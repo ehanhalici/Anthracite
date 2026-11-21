@@ -2,6 +2,9 @@
 #include "os/diag.cats"
 %}
 
+(* Source position of the C translation unit that expands the macro. *)
+macdef SOURCE_FILE = $extval(string, "__FILE__")
+macdef SOURCE_LINE = $extval(int, "__LINE__")
 macdef LOG_LEVEL_DEBUG = 0
 macdef LOG_LEVEL_INFO = 1
 macdef LOG_LEVEL_WARN = 2

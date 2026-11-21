@@ -12,7 +12,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_bracket_pairs.sats"
 
 typedef EnclosedDirections = @{left=bool, right=bool}
-extern fun bracket_resolution_exhausted(): BidiClass = "mac#anth_die_box"
+fun bracket_resolution_exhausted(): BidiClass = anth_die_box()
 
 fun enclosed {n:nat} .<n>. (
   n: int(n), work: !BidiWork, seq: !BidiSequence, i: int, state: EnclosedDirections

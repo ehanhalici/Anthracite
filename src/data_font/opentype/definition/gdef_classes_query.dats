@@ -9,7 +9,7 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_classes.sats"
 
-extern fun invalid_glyph_class(): GdefGlyphKind = "mac#anth_die_box"
+fun invalid_glyph_class(): GdefGlyphKind = anth_die_box()
 implement gdef_glyph_kind_of(code) = case+ code of
   | 0 => GlyphUnclassified() | 1 => GlyphBase() | 2 => GlyphLigature()
   | 3 => GlyphMark() | 4 => GlyphComponent() | _ => invalid_glyph_class()

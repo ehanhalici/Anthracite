@@ -1,5 +1,5 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
-extern fun marks_fixture_failed(): int = "mac#anth_die_int"
+fun marks_fixture_failed(): int = anth_die_int()
 fun copy{n:nat} .<n>. (left: int(n),source: string,b: !Buf,index: int): void =
   if left = 0 then () else let val ()=buf_set(b,index,c_str_byte(source,index)) in copy(left-1,source,b,iadd(index,1)) end
 fun words{n:nat} .<n>. (left: int(n),b: !Buf,p: int,en: int,output: !Buf,index: int): int =

@@ -28,7 +28,7 @@ in if can_push(counts,level) then let
   else @{overflow_isolates=iadd(counts.overflow_isolates,1),
     overflow_embeddings=counts.overflow_embeddings,valid_isolates=counts.valid_isolates} end
 
-extern fun isolate_exhausted(): void = "mac#anth_die_void"
+fun isolate_exhausted(): void = anth_die_void()
 
 fun pop_to_isolate {n:nat} .<n>. (n: int(n), status: !BidiStatus): void =
   if bidi_status_isolate(status) then bidi_status_pop(status)

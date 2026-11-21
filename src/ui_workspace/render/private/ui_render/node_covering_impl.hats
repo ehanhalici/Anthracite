@@ -21,7 +21,7 @@ in
   imax(font_width_buf(f, r, scratch, n), 1)
 end
 
-extern fun click_walk_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, i0: int, len: int, pen: int, x: int, scratch: &Buf >> _): int = "mac#anth_die_int"
+fun click_walk_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, i0: int, len: int, pen: int, x: int, scratch: &Buf >> _): int = anth_die_int()
 
 fun click_walk_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, i0: int, len: int, pen: int, x: int, scratch: &Buf >> _): int =
   if recursion_fuel_available(recfuel) then (
@@ -42,7 +42,7 @@ fun click_place(f: !Font, r: !Rend, d: !Doc, x: int, rst: int, ren: int, colx: i
   val scap = buf_cap(scratch)
   val llen = doc_slice_buf(d, p_rst, p_ren, scratch, scap)
   val target_x = isub(x, base_x)
-  val off = anth_ui_click_off(f, r, buf_ptr(scratch), llen, target_x)
+  val off = line_click_offset(f, r, scratch, llen, target_x)
   val i0 = iadd(p_rst, off)
 in
   if is_on(keep) then doc_set_caret_extend(d, i0) else doc_set_caret_move(d, i0)
@@ -72,10 +72,10 @@ fun click_doc(f: !Font, r: !Rend, d: !Doc, x: int, y: int, ox: int, pw: int, oy:
 in
   if ige(ni, 0) andalso (is_kind(hk, KImage) orelse is_kind(hk, KEmbed)) andalso not(was_raw) then
     doc_set_caret_move(d, doc_node_start(d, ni))
-  else if doc_visual_active(d) then let
+  else if visual_layout_refresh(f,r,d) then let
     val target=visual_click_source(f,d,x,y,colx,oy,scroll,lh,scratch)
   in if is_on(keep) then doc_set_caret_extend(d,target) else doc_set_caret_move(d,target) end
-  else click_place(f, r, d, x, rst, ren, colx, scratch, keep)
+  else ()
 end
 
 fun click_if(f: !Font, r: !Rend, doc: !Doc, x: int, y: int, ox: int, oy: int, pw: int, sc: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, go: Toggle): void =
@@ -87,7 +87,7 @@ in
   rest
 end
 
-extern fun tabs_click_impl_fuel_exhausted(f: !Font, r: !Rend, ts: Tabs, idx: int, x: int, y: int, ox: int, oy: int, pw: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, i: int): Tabs = "mac#anth_die_box"
+fun tabs_click_impl_fuel_exhausted(f: !Font, r: !Rend, ts: Tabs, idx: int, x: int, y: int, ox: int, oy: int, pw: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, i: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun tabs_click_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, ts: Tabs, idx: int, x: int, y: int, ox: int, oy: int, pw: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, i: int): Tabs =
   if recursion_fuel_available(recfuel) then (

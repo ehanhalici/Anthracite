@@ -12,7 +12,7 @@ staload "flag.sats"
 staload "data_image/img_common.sats"
 staload "data_image/img_bmp.sats"
 
-extern fun pow2_fuel_exhausted(n: int): int = "mac#anth_die_int"
+fun pow2_fuel_exhausted(n: int): int = anth_die_int()
 
 fun pow2_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), n: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -26,11 +26,11 @@ fun ishr(a: int, n: int): int = if n <= 0 then a else idiv(a, ishl(1, n))
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
 fun le32(src: !Buf, i: int): int =
-  iadd(buf_get(src, i), iadd(ishl(buf_get(src, iadd(i, 1)), 8), iadd(ishl(buf_get(src, iadd(i, 2)), 16), ishl(buf_get(src, iadd(i, 3)), 24))))
+  iadd(buf_get_or_zero(src, i), iadd(ishl(buf_get_or_zero(src, iadd(i, 1)), 8), iadd(ishl(buf_get_or_zero(src, iadd(i, 2)), 16), ishl(buf_get_or_zero(src, iadd(i, 3)), 24))))
 
 fun lnot3(w: int): int = iand(iadd(imul(w, 3), 3), isub(0, 4))
 
-extern fun bmp_px_fuel_exhausted(src: !Buf, dst: &Buf >> _, w: int, h: int, off: int, stride: int, bottom: Toggle, x: int, y: int): void = "mac#anth_die_void"
+fun bmp_px_fuel_exhausted(src: !Buf, dst: &Buf >> _, w: int, h: int, off: int, stride: int, bottom: Toggle, x: int, y: int): void = anth_die_void()
 
 fun bmp_px_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, dst: &Buf >> _, w: int, h: int, off: int, stride: int, bottom: Toggle, x: int, y: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -39,7 +39,7 @@ fun bmp_px_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf
     else let
       val srcy = if is_on(bottom) then isub(isub(h, 1), y) else y
       val p = iadd(off, iadd(imul(srcy, stride), imul(x, 3)))
-      val () = append_rgba_pixel(dst, buf_get(src, iadd(p, 2)), buf_get(src, iadd(p, 1)), buf_get(src, p), 255)
+      val () = append_rgba_pixel(dst, buf_get_or_zero(src, iadd(p, 2)), buf_get_or_zero(src, iadd(p, 1)), buf_get_or_zero(src, p), 255)
     in
       bmp_px_with_fuel(recfuel - 1, src, dst, w, h, off, stride, bottom, iadd(x, 1), y)
     end
@@ -61,7 +61,7 @@ implement decode_bmp(src, wout, hout) = let
   val bottom = igt(h0, 0)
   val h = iabs(h0)
   val off = le32(src, 10)
-  val read_bits = iadd(buf_get(src, 28), ishl(buf_get(src, 29), 8))
+  val read_bits = iadd(buf_get_or_zero(src, 28), ishl(buf_get_or_zero(src, 29), 8))
   val stride = lnot3(w)
   val fit = igt(w, 0) andalso igt(h, 0) andalso ile(w, 8192) andalso ile(h, 8192) andalso ieq(read_bits, 24) andalso ieq(le32(src, 30), 0)
   var dst = buf_make(if fit then imax(4, imul(imul(w, h), 4)) else 4)

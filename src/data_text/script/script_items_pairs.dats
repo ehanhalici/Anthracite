@@ -1,5 +1,5 @@
 #include "data_text/script/script_items_internal.hats"
-extern fun script_pair_failed(): int = "mac#anth_die_int"
+fun script_pair_failed(): int = anth_die_int()
 fun clear{n:nat} .<n>. (left: int(n),heads: !Buf,index: int): void =
   if left = 0 then () else let val ()=buf_set32(heads,index,~1) in clear(left-1,heads,iadd(index,1)) end
 implement script_items_pair_reset(w) = let val+ ScriptItemsWorkspace(output,bounds,stack,heads,candidates,n)=w

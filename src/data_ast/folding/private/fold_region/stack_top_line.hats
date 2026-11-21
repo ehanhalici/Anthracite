@@ -133,7 +133,7 @@ in
   end
 end
 
-extern fun scan_lines_m_fuel_exhausted(d: !Doc, line: int, nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !Buf): void = "mac#anth_die_void"
+fun scan_lines_m_fuel_exhausted(d: !Doc, line: int, nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !Buf): void = anth_die_void()
 
 fun scan_lines_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, line: int, nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !Buf

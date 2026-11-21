@@ -16,7 +16,7 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 staload "data_font/glyph/pass/glyph_pass_sequence_work.sats"
 staload "data_font/glyph/core/glyph_expansion_types.sats"
 staload "data_font/glyph/core/glyph_expansion_work.sats"
-extern fun expansion_invariant(): GlyphExpansionRead = "mac#anth_die_box"
+fun expansion_invariant(): GlyphExpansionRead = anth_die_box()
 fun association(core: GlyphCore): bool = case+ core.association of
   | Unassociated() => true | LigatureOwner() => false | LigatureMark() => false | LigatureForward() => false
 fun check(meta: GlyphRunMeta,core: GlyphCore,v: GsubSequenceView,added: int): GlyphPassStatus =

@@ -16,7 +16,7 @@ staload "data_font/opentype/position/gpos_pair_sets.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
-extern fun pair_search_exhausted(): int = "mac#anth_die_int"
+fun pair_search_exhausted(): int = anth_die_int()
 fun search {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,set: GposPairSet,stride: int,
   glyph: int,lo: int,hi: int): OtIndex =
   if ige(lo,hi) then @{found=false,index=0} else if fuel = 0 then let

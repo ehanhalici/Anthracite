@@ -1,5 +1,5 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
-extern fun position_context_failed(): OtPositionGraph = "mac#anth_die_box"
+fun position_context_failed(): OtPositionGraph = anth_die_box()
 fun append_buffer(b: &Buf >> Buf,child: !Buf,index: int): void = let
   val at=isub(buf_len(b),8)
   val ()=ot_fixture_put16(b,iadd(16,imul(index,2)),isub(at,14))

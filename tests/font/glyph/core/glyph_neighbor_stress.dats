@@ -15,7 +15,7 @@ staload "data_font/glyph/core/glyph_neighbor_types.sats"
 staload "data_font/glyph/core/glyph_neighbor.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
-extern fun failed_nominal(): GlyphRun(0) = "mac#anth_die_box"
+fun failed_nominal(): GlyphRun(0) = anth_die_box()
 fun append{n:nat} .<n>. (n: int(n),run: GlyphRun(0),i: int,errors: &int >> _): GlyphRun(0) =
   if n = 0 then run else let
     val next=run_test_take(glyph_run_append(run,@{glyph=if ieq(i,32767) then 11 else 12,scalar=1614,

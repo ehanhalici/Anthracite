@@ -7,7 +7,7 @@ staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
-extern fun classes_exhausted(): int = "mac#anth_die_int"
+fun classes_exhausted(): int = anth_die_int()
 
 fun range_value {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,s: OtSpan,
   gid: int,lo: int,hi: int): int =

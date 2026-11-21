@@ -8,7 +8,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_validation.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_row.sats"
-extern fun norm_structure_exhausted(): int = "mac#anth_die_int"
+fun norm_structure_exhausted(): int = anth_die_int()
 
 fun raw_kind_valid(bytes: !Buf, at: int): bool = let
   val code = buf_get32(bytes,iadd(at,2))

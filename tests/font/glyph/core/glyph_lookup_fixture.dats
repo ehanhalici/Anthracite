@@ -14,8 +14,8 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
-extern fun metadata_failed(): GlyphMetadata = "mac#anth_die_box"
-extern fun lookup_failed(): OtSingleLookup = "mac#anth_die_box"
+fun metadata_failed(): GlyphMetadata = anth_die_box()
+fun lookup_failed(): OtSingleLookup = anth_die_box()
 implement lookup_test_fixture(flags) = let
   val b=ot_fixture_words("0001 0002 000E 0000 0000 0020 002E 0001 000A 0006 0001 0002 0003 0004 0000 0003 0001 000C 0004 0001 0000 0000 0002 0001 0001 0000 0008 0001 0001 000C 0001 0000 0001 000A 0000 0001 0006 0001 0002 0001 000A 0019 0000")
   val ()=ot_fixture_put16(b,62,flags)

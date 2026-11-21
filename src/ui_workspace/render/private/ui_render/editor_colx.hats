@@ -146,14 +146,14 @@ in
     val cur_line = doc_line_of(d, i0)
     val row = pen_unpack_row(pen_line)
     val yy = isub(iadd(oy, iadd(doc_line_y(d, cur_line), imul(row, lh))), scroll)
-    val () = anth_draw_wrap_arrow(f, r, pen_x, yy, col_muted())
+    val () = draw_wrap_arrow(f, r, pen_x, yy, col_muted())
     val bx = line_base_pos(f, r, d, cur_line, colx, scratch)
     val () = pen_x := bx
     val () = pen_line := pen_inc_row(pen_line)
   in adv end else adv
 end
 
-extern fun view_slice_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, i0: int, b: int, colx: int, oy: int, scroll: int, lh: int, ph: int, c: uint, scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _, total: int): int = "mac#anth_die_int"
+fun view_slice_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, i0: int, b: int, colx: int, oy: int, scroll: int, lh: int, ph: int, c: uint, scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _, total: int): int = anth_die_int()
 
 fun view_slice_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, i0: int, b: int,
@@ -189,16 +189,7 @@ fun draw_rtl_view_slice(f: !Font,r: !Rend,d: !Doc,start: int,finish: int,colx: i
 in text_width end
 
 fun draw_view_slice(f: !Font, r: !Rend, d: !Doc, a: int, b: int, colx: int, oy: int, scroll: int, lh: int, ph: int, c: uint, scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _): int =
- if doc_visual_active(d) then visual_draw_slice(f,r,d,a,b,colx,oy,scroll,lh,ph,c,scratch) else let
-  val scap = buf_cap(scratch)
-  val slen = if igt(b, a) then doc_slice_buf(d, a, b, scratch, scap) else 0
-  val single = ieq(doc_line_of(d, a), doc_line_of(d, imax(a, isub(b, 1))))
-  val is_rtl = if single andalso igt(slen, 0) then ui_text_line_direction_code(f, scratch, slen) else 0
-in
-  if igt(is_rtl,0) then draw_rtl_view_slice(f,r,d,a,b,colx,oy,scroll,lh,slen,scratch,pen_x,pen_line)
-  else
-    view_slice_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, a, b, colx, oy, scroll, lh, ph, c, scratch, pen_x, pen_line, 0)
-end
+  if visual_layout_refresh(f,r,d) then visual_draw_slice(f,r,d,a,b,colx,oy,scroll,lh,ph,c,scratch) else 0
 
 fun heading_scale(k: NodeKind, snum: &int >> _, sden: &int >> _): void =
   if is_kind(k, KH1) then (snum := 7; sden := 4)
@@ -209,7 +200,7 @@ fun heading_scale(k: NodeKind, snum: &int >> _, sden: &int >> _): void =
   else (snum := 1; sden := 1)
 
 
-extern fun skip_hash_fuel_exhausted(d: !Doc, st: int, b: int): int = "mac#anth_die_int"
+fun skip_hash_fuel_exhausted(d: !Doc, st: int, b: int): int = anth_die_int()
 
 fun skip_hash_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, st: int, b: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -217,7 +208,7 @@ fun skip_hash_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Do
     else st
   ) else skip_hash_fuel_exhausted(d, st, b)
 
-extern fun skip_gap_fuel_exhausted(d: !Doc, st: int, b: int): int = "mac#anth_die_int"
+fun skip_gap_fuel_exhausted(d: !Doc, st: int, b: int): int = anth_die_int()
 
 fun skip_gap_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, st: int, b: int): int =
   if recursion_fuel_available(recfuel) then (
@@ -225,7 +216,7 @@ fun skip_gap_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc
     else st
   ) else skip_gap_fuel_exhausted(d, st, b)
 
-extern fun trim_tail_fuel_exhausted(d: !Doc, en: int, st: int): int = "mac#anth_die_int"
+fun trim_tail_fuel_exhausted(d: !Doc, en: int, st: int): int = anth_die_int()
 
 fun trim_tail_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, en: int, st: int): int =
   if recursion_fuel_available(recfuel) then (

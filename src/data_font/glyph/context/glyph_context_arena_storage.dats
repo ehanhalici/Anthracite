@@ -1,5 +1,5 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
-extern fun arena_invariant(): int = "mac#anth_die_int"
+fun arena_invariant(): int = anth_die_int()
 implement glyph_context_arena_make(maximum) =
   if ilt(maximum,0) orelse igt(maximum,idiv(MAX_REC_FUEL,16)) then let val failed=arena_invariant()
     in GlyphContextArena(buf_make(0),0,failed) end else GlyphContextArena(buf_make(imul(imin(maximum,64),8)),0,maximum)

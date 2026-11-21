@@ -3,7 +3,7 @@ staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 staload "data_text/source/text_source.sats"
-extern fun note_fuel_failed(): int = "mac#anth_die_int"
+fun note_fuel_failed(): int = anth_die_int()
 fun drawn(result: FontTextResult,width: int): int = case+ result of
   | ~FontTextValue(actual) => if ieq(actual,width) then 0 else 1
   | ~FontTextInactive() => 1 | ~FontTextFailed(error) => 1

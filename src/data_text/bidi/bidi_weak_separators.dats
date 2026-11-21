@@ -27,7 +27,7 @@ fun separators {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i:
     val () = bidi_sequence_set(work,seq,i,next)
   in separators(n-1,work,seq,iadd(i,1)) end
 
-extern fun weak_exhausted(): int = "mac#anth_die_int"
+fun weak_exhausted(): int = anth_die_int()
 
 fun terminator_end {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: int): int =
   if ige(i,bidi_sequence_count(seq)) then i else if n = 0 then weak_exhausted()

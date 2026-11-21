@@ -153,7 +153,7 @@ include(cmake/FontProbe.cmake)
 
 add_executable(anthracite ${GENERATED_C_SOURCES})
 add_dependencies(anthracite unicode_data unicode_properties normalization_data script_data)
-target_compile_definitions(anthracite PRIVATE ATS_MEMALLOC_LIBC "ANTHRACITE_UNIFONT=\"${CMAKE_SOURCE_DIR}/src/data_font/unifont.bin\"")
+target_compile_definitions(anthracite PRIVATE ATS_MEMALLOC_LIBC)
 
 set(ANTHRACITE_RPATH_DIRS "")
 foreach(lib IN LISTS X11_LIBRARIES OPENGL_LIBRARIES)

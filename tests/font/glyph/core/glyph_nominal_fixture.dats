@@ -13,8 +13,8 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
-extern fun nominal_decode_failed(): ScalarText = "mac#anth_die_box"
-extern fun nominal_run_failed(): GlyphRun(0) = "mac#anth_die_box"
+fun nominal_decode_failed(): ScalarText = anth_die_box()
+fun nominal_run_failed(): GlyphRun(0) = anth_die_box()
 fun copy{n:nat} .<n>. (left: int(n),source: string,b: !Buf,i: int): void = if left = 0 then () else let
   val ()=buf_set(b,i,c_str_byte(source,i))
 in copy(left-1,source,b,iadd(i,1)) end

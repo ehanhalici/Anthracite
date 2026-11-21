@@ -1,5 +1,5 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
-extern fun substitution_engine_parse_failed(): OtSubstitutionGraph = "mac#anth_die_box"
+fun substitution_engine_parse_failed(): OtSubstitutionGraph = anth_die_box()
 implement substitution_engine_fixture(first,second,third) = let
   val a=ot_fixture_words(first) and c=ot_fixture_words(second) and d=ot_fixture_words(third)
   val b=substitution_cache_fixture(a,c,d)

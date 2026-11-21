@@ -46,7 +46,7 @@ implement ot_position_payload_dispose(p) = case+ p of | ~PositionPayloadVacant()
   | ~PositionPayloadSingle(t) => gpos_single_dispose(t) | ~PositionPayloadPair(t) => gpos_pair_dispose(t)
   | ~PositionPayloadCursive(t) => gpos_cursive_dispose(t) | ~PositionPayloadBase(t) => gpos_mark_matrix_dispose(t)
   | ~PositionPayloadLigature(t) => gpos_mark_ligature_dispose(t) | ~PositionPayloadMark(t) => gpos_mark_matrix_dispose(t)
-extern fun position_payload_empty_failed(): int = "mac#anth_die_int"
+fun position_payload_empty_failed(): int = anth_die_int()
 implement ot_position_payload_action(p) = case+ p of
   | PositionPayloadVacant() => let val failed=position_payload_empty_failed() in PosSingle() end
   | PositionPayloadSingle(t) => PosSingle() | PositionPayloadPair(t) => PosPair() | PositionPayloadCursive(t) => PosCursive()

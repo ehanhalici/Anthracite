@@ -11,7 +11,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_document.sats"
 staload "data_text/bidi/bidi_predicates.sats"
-extern fun paragraph_scan_exhausted(): int = "mac#anth_die_int"
+fun paragraph_scan_exhausted(): int = anth_die_int()
 
 fun paragraph_end {n:nat} .<n>. (n: int(n), map: !PropertyMap(2), text: !ScalarText, i: int): int =
   if ige(i,scalar_count(text)) then i else if n = 0 then paragraph_scan_exhausted() else let

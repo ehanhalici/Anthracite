@@ -14,14 +14,14 @@ fun parts_fill{n:nat} .<n>. (left: int(n),layout: !FontSpanLayout,flags: !Buf,ad
     val ()=case+ part.kind of
       | SpanTextPart() => font_span_runs_advances(runs,i,flags,advances,length)
       | SpanTabPart() => buf_set32(advances,part.sourceEnd,part.width)
-      | _ => ()
+      | SpanLineEndPart() => () | SpanSkipPart() => ()
   in parts_fill(left-1,layout,flags,advances,iadd(i,1),length) end
 fun prefix_fill{n:nat} .<n>. (left: int(n),advances: !Buf,i: int,total: llint): void =
   if left = 0 then () else let
     val next=total+g0int2int_int_llint(buf_get32(advances,i))
     val ()=buf_set32(advances,i,airlock_i32(next))
   in prefix_fill(left-1,advances,iadd(i,1),next) end
-extern fun capacity_abort(): void = "mac#anth_die_void"
+fun capacity_abort(): void = anth_die_void()
 fun capacity_failed(): @(Buf,Buf) = let val ()=capacity_abort() in @(buf_make(0),buf_make(0)) end
 implement font_span_wrap_metrics(layout,length) =
   if ilt(length,0) orelse igt(length,WRAP_PREFIX_MAX_SOURCE_BYTES) then capacity_failed() else let

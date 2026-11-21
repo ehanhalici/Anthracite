@@ -14,7 +14,7 @@ implement glyph_substitution_edit_status(status) = case+ status of
   | GlyphDomain() => GlyphPassDomain() | GlyphSource() => GlyphPassReference()
   | GlyphOrder() => GlyphPassReference() | GlyphAssociationError() => GlyphPassReference()
   | GlyphOverflow() => GlyphPassCapacity()
-extern fun substitution_header_failed(): int = "mac#anth_die_int"
+fun substitution_header_failed(): int = anth_die_int()
 implement glyph_substitution_entry_header(e) = case+ e of
   | SubstitutionGraphSingle(h,t) => h | SubstitutionGraphMultiple(h,t) => h
   | SubstitutionGraphAlternate(h,t) => h | SubstitutionGraphLigature(h,t) => h

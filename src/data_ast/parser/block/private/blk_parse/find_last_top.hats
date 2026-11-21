@@ -1,7 +1,7 @@
 fun find_last_top(d: !Doc, from_i: int, to_i: int, default_val: int): int =
   find_last_top_with_fuel(airlock_nat(MAX_REC_FUEL), d, from_i, to_i, default_val)
 
-extern fun find_top_fuel_exhausted(d: !Doc, off: int, cur: int, prev: int, p_top: &int >> _, c_top: &int >> _): void = "mac#anth_die_void"
+fun find_top_fuel_exhausted(d: !Doc, off: int, cur: int, prev: int, p_top: &int >> _, c_top: &int >> _): void = anth_die_void()
 
 fun find_top_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, off: int, cur: int, prev: int,
@@ -21,7 +21,7 @@ fun find_top_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else find_top_fuel_exhausted(d, off, cur, prev, p_top, c_top)
 
-extern fun collect_res_fuel_exhausted(d: !Doc, resync: &Buf >> _, min_st: int, cur: int, count: int): int = "mac#anth_die_int"
+fun collect_res_fuel_exhausted(d: !Doc, resync: &Buf >> _, min_st: int, cur: int, count: int): int = anth_die_int()
 
 fun collect_res_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, resync: &Buf >> _, min_st: int, cur: int, count: int

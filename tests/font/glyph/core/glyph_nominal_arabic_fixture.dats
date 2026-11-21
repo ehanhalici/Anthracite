@@ -24,10 +24,10 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 staload "data_text/arabic/joining/arabic_join.sats"
-extern fun nominal_header_failed(): int = "mac#anth_die_int"
-extern fun nominal_table_failed(): OtSequenceLookup(2) = "mac#anth_die_box"
-extern fun nominal_metadata_failed(): GlyphMetadata = "mac#anth_die_box"
-extern fun nominal_mask_failed(): ArabicMaskPlan = "mac#anth_die_box"
+fun nominal_header_failed(): int = anth_die_int()
+fun nominal_table_failed(): OtSequenceLookup(2) = anth_die_box()
+fun nominal_metadata_failed(): GlyphMetadata = anth_die_box()
+fun nominal_mask_failed(): ArabicMaskPlan = anth_die_box()
 fun gsub(b: !Buf,info: SfntInfo): OtSpan = case+ sfnt_table(b,info.tables,TableGsub()) of
   | ~HasSfntTable(s) => s | ~NoSfntTable() => let val failed=nominal_header_failed() in @{offset=failed,length=0} end
 implement nominal_test_table(b,info,index) = case+ ot_layout_header_parse(b,gsub(b,info)) of

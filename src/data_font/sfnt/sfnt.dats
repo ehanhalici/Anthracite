@@ -399,7 +399,7 @@ implement sfnt_open(path) = case+ text_file_read(path) of
 implement sfnt_dispose(face) = let val+ ~SfntFace(b,info) = face in buf_free(b) end
 implement sfnt_info(face) = let val+ SfntFace(b,info) = face in info end
 
-extern fun search_exhausted(): int = "mac#anth_die_int"
+fun search_exhausted(): int = anth_die_int()
 
 fun cmap4_search {n:nat} .<n>. (
   n: int(n), b: !Buf, span: SfntSpan, segs: int, cp: int, lo: int, hi: int
@@ -438,7 +438,7 @@ implement sfnt_metadata_empty() = let
     glyf=empty,loca=empty,cff=empty,hmtx=empty,cmap=cmap}
 in @{present=false,info=info} end
 
-extern fun bad_glyph(): int = "mac#anth_die_int"
+fun bad_glyph(): int = anth_die_int()
 
 implement sfnt_metrics(b,info,gid) =
   if ilt(gid,0) orelse ige(gid,info.glyphs) then @{advance=bad_glyph(),bearing=0}

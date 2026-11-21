@@ -45,7 +45,7 @@ fun source_row{kind:int}(domain: PropertyDomain(kind), b: !Buf, p: int, en: int,
   else if ieq(buf_get(b,p),CHAR_HASH) then true
   else if requested(domain,b,p,en) then apply_row(domain,b,p,en,dense) else true
 
-extern fun property_source_exhausted(): int = "mac#anth_die_int"
+fun property_source_exhausted(): int = anth_die_int()
 
 fun source_lines {n:nat}{kind:int} .<n>. (
   n: int(n), domain: PropertyDomain(kind), b: !Buf, p: int, en: int, dense: !Buf

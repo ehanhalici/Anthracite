@@ -5,9 +5,8 @@
 
 staload "mem.sats"
 staload "airlock.sats"
+staload "mem_c.sats"
 
-extern fun c_memcpy(dst: ptr, src: ptr, n: size_t): void = "mac#memcpy"
-extern fun c_memset(dst: ptr, src: int, n: size_t): void = "mac#memset"
 
 staload "core_runtime/kernel/thread_stats.sats"
 macdef mem_note_alloc(n) = thread_stats_alloc(,(n))
@@ -15,33 +14,40 @@ macdef mem_note_alloc(n) = thread_stats_alloc(,(n))
 macdef mem_note_freed(n) = thread_stats_freed(,(n))
 
 (* The buffer owns an arrayptr: the byte view and the free-proof travel
-   together. The static size n is shared by the arrayptr and the cap,
-   so every index check below is discharged by the type checker. *)
-datavtype Buf_ =
-  | {l:addr}{n:nat} BUF of (arrayptr(byte, l, n), int(n), int)
+   together. The arrayptr holds n + 1 bytes for capacity n: the extra byte stays 0, so
+   a full buffer (len = n) still reaches C as a terminated string (BUG-040). Every index check below is
+   discharged by the type checker. *)
+datavtype Buf_(int) =
+  | {l:addr}{n:nat} BUF(n) of (arrayptr(byte, l, n+1), int(n), int)
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
-assume Buf = Buf_
+assume Buf = [n:nat] Buf_(n)
+(* 8th approved owner: the indexed view of the same representation. *)
+assume BufN(n) = Buf_(n)
 
 (* ---- bounds-checked byte access ---- *)
 
+fun bounds_failed(i: int, cap: int): void = let
+  val () = println!("event=buf_bounds status=failed index=", i, " capacity=", cap)
+in anth_die_void() end
+
 fun byte_get{l:addr}{n:nat}(
-  A: !arrayptr(byte, l, n), cap: int(n), i: int
-) : int =
-  if i >= 0 then
-    (if i < cap then byte2int0(arrayptr_get_at(A, g1int2uint_int_size(airlock_below(i, cap)))) else 0)
-  else 0
+  A: !arrayptr(byte, l, n+1), cap: int(n), i: int
+) : int = let val k = airlock_int(i) in
+  if k >= 0 then
+    (if k < cap then byte2int0(arrayptr_get_at(A, g1int2uint_int_size(k))) else let val () = bounds_failed(i, cap) in 0 end)
+  else let val () = bounds_failed(i, cap) in 0 end end
 
 fun byte_put{l:addr}{n:nat}(
-  A: !arrayptr(byte, l, n), cap: int(n), i: int, v: int
-) : void =
-  if i >= 0 then
-    (if i < cap then arrayptr_set_at(A, g1int2uint_int_size(airlock_below(i, cap)), int2byte0(v)) else ())
-  else ()
+  A: !arrayptr(byte, l, n+1), cap: int(n), i: int, v: int
+) : void = let val k = airlock_int(i) in
+  if k >= 0 then
+    (if k < cap then arrayptr_set_at(A, g1int2uint_int_size(k), int2byte0(v)) else bounds_failed(i, cap))
+  else bounds_failed(i, cap) end
 
 (* little-endian 32-bit word at byte offset 4*i (x86 native layout) *)
 
 fun word_get_at{l:addr}{n:nat}{i:nat | 4*i+4 <= n}(
-  A: !arrayptr(byte, l, n), i: int(i)
+  A: !arrayptr(byte, l, n+1), cap: int(n), i: int(i)
 ) : int = let
   val b0 = g0int2uint_int_uint(byte2int0(arrayptr_get_at(A, g1int2uint_int_size(4*i))))
   val b1 = g0int2uint_int_uint(byte2int0(arrayptr_get_at(A, g1int2uint_int_size(4*i+1))))
@@ -53,7 +59,7 @@ in
 end
 
 fun word_put_at{l:addr}{n:nat}{i:nat | 4*i+4 <= n}(
-  A: !arrayptr(byte, l, n), i: int(i), v: int
+  A: !arrayptr(byte, l, n+1), cap: int(n), i: int(i), v: int
 ) : void = let
   val u = g0int2uint_int_uint(v)
   val () = arrayptr_set_at(A, g1int2uint_int_size(4*i), uint2byte0(u))
@@ -64,26 +70,26 @@ in
 end
 
 fun word_get{l:addr}{n:nat}(
-  A: !arrayptr(byte, l, n), cap: int(n), i: int
+  A: !arrayptr(byte, l, n+1), cap: int(n), i: int
 ) : int =
   if i >= 0 then
     (if cap >= WORD32_BYTES andalso i <= (cap-WORD32_BYTES)/WORD32_BYTES
-      then word_get_at(A, airlock_word(i, cap)) else 0)
-  else 0
+      then word_get_at(A, cap, airlock_word(i, cap)) else let val () = bounds_failed(i, cap) in 0 end)
+  else let val () = bounds_failed(i, cap) in 0 end
 
 fun word_put{l:addr}{n:nat}(
-  A: !arrayptr(byte, l, n), cap: int(n), i: int, v: int
+  A: !arrayptr(byte, l, n+1), cap: int(n), i: int, v: int
 ) : void =
   if i >= 0 then
     (if cap >= WORD32_BYTES andalso i <= (cap-WORD32_BYTES)/WORD32_BYTES
-      then word_put_at(A, airlock_word(i, cap), v) else ())
-  else ()
+      then word_put_at(A, cap, airlock_word(i, cap), v) else bounds_failed(i, cap))
+  else bounds_failed(i, cap)
 
 (* ---- construction / destruction ---- *)
 
-fun make_pos{n:pos}(n: int(n)): Buf = let
-  val (pf, pfgc | p) = malloc_gc(i2sz(n))
-  val () = c_memset(p, 0, g1int2uint_int_size(n))
+fun make_pos{n:pos}(n: int(n)): Buf_(n) = let
+  val (pf, pfgc | p) = malloc_gc(i2sz(n+1))
+  val () = c_memset(p, 0, g1int2uint_int_size(n+1))
   val () = mem_note_alloc(n)
   val A = arrayptr_encode(b0ytes2bytes_v(pf), pfgc | p)
 in
@@ -92,8 +98,8 @@ end
 
 fun resize_pos{n:pos}(b: &Buf >> _, n: int(n)): void = let
   val+~BUF(A, cap, len) = b
-  val (pf, pfgc | p) = malloc_gc(i2sz(n))
-  val () = c_memset(p, 0, g1int2uint_int_size(n))
+  val (pf, pfgc | p) = malloc_gc(i2sz(n+1))
+  val () = c_memset(p, 0, g1int2uint_int_size(n+1))
   val ncopy: int = (if cap < n then cap else n): int
   val () = c_memcpy(p, arrayptr2ptr(A), g0int2uint_int_size(ncopy))
   val () = arrayptr_free(A)
@@ -158,6 +164,13 @@ implement buf_get(b, i) =
       fold@(b); c
     end
 
+fun byte_or_zero{l:addr}{n:nat}(A: !arrayptr(byte, l, n+1), cap: int(n), i: int): int = let
+  val k = airlock_int(i) in
+  if k >= 0 then (if k < cap then byte2int0(arrayptr_get_at(A, g1int2uint_int_size(k))) else 0) else 0 end
+implement buf_get_or_zero(b, i) =
+  case+ b of
+  | @BUF(A, cap, len) => let val c = byte_or_zero(A, cap, i) in fold@(b); c end
+
 implement buf_set(b, i, v) =
   case+ b of
   | @BUF(A, cap, len) => let
@@ -190,6 +203,9 @@ implement buf_ptr(b) =
       fold@(b); q
     end
 
+(* The spare byte at index cap is zeroed at allocation and never written (every
+   write is checked against cap), so the bytes reach C terminated within the
+   allocation even when the buffer is full (BUG-040). *)
 implement buf_cstr(b) =
   case+ b of
   | @BUF(A, cap, len) => let
@@ -197,6 +213,7 @@ implement buf_cstr(b) =
     in
       fold@(b); s
     end
+
 
 implement buf_resize(b, n0) =
   if n0 >= 1 then resize_pos(b, airlock_pos(n0)) else ()
@@ -247,7 +264,8 @@ implement buf_zero(b) =
 implement buf_set_f32(b, i, v) =
   case+ b of
   | @BUF(A, cap, len) => let
-      val () = mem_set_f32(arrayptr2ptr(A), cap, i, v)
+      val inside = i >= 0 andalso cap >= WORD32_BYTES andalso i <= (cap-WORD32_BYTES)/WORD32_BYTES
+      val () = if inside then mem_set_f32(arrayptr2ptr(A), cap, i, v) else bounds_failed(i, cap)
     in
       fold@(b)
     end
@@ -260,8 +278,6 @@ implement buf_append_at(dst, src, st, n) =
     buf_append(dst, p, n)
   end else ()
 
-extern fun anth_buf_copy_c(dst: ptr, dst_cap: int, dst_off: int, src: ptr, src_cap: int, src_off: int, n: int): void = "mac#anth_buf_copy"
-extern fun anth_copy_to_ptr_c(src: ptr, src_cap: int, src_off: int, dst: ptr, dst_cap: int, dst_off: int, n: int): void = "mac#anth_copy_to_ptr"
 
 implement buf_copy_range(dst, dst_off, src, src_off, n) =
   if n > 0 then let
@@ -322,3 +338,25 @@ implement anth_i2sz(n) = if n < 0 then g0int2uint_int_size(0) else g0int2uint_in
 implement anth_d2f(d) = g0float2float_double_float(d)
 
 implement anth_u2i(v) = if v > 2147483647u then 0 else g0uint2int_uint_int(v)
+
+(* ---- indexed owner (BufN) ---- *)
+
+implement bufn_make(n) = make_pos(n)
+implement bufn_free(b) = buf_free(buf_index_close(b))
+implement buf_index_open(b) = b
+implement buf_index_close(b) = b
+implement bufn_capacity(b) = case+ b of | @BUF(A, cap, len) => let val c = cap in fold@(b); c end
+implement bufn_len(b) = case+ b of | @BUF(A, cap, len) => let val k = len in fold@(b); k end
+implement bufn_set_len(b, n) = case+ b of | @BUF(A, cap, len) => let val () = len := n in fold@(b) end
+implement bufn_get(b, i) = case+ b of
+  | @BUF(A, cap, len) => let val c = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i))) in fold@(b); c end
+implement bufn_set(b, i, v) = case+ b of
+  | @BUF(A, cap, len) => let val () = arrayptr_set_at(A, g1int2uint_int_size(i), int2byte0(v)) in fold@(b) end
+implement bufn_get32(b, i) = case+ b of
+  | @BUF(A, cap, len) => let val c = word_get_at(A, cap, i) in fold@(b); c end
+implement bufn_set32(b, i, v) = case+ b of
+  | @BUF(A, cap, len) => let val () = word_put_at(A, cap, i, v) in fold@(b) end
+implement bufn_index(b, i) = let val n = bufn_capacity(b) val k = airlock_int(i) in
+  if k >= 0 then (if k < n then @(true, k) else @(false, 0)) else @(false, 0) end
+implement bufn_cstr(b) = case+ b of
+  | @BUF(A, cap, len) => let val s = ptr_string(arrayptr2ptr(A)) in fold@(b); s end

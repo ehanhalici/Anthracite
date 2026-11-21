@@ -1,0 +1,706 @@
+#!/usr/bin/env python3
+"""ATS2 purity gate: rejects every construct that escapes the type/proof system.
+
+The rules mirror docs/skill.md and .agents/skills/ats2-rigorous-formal-architect.
+Exceptions live only in tools/lint/ats_purity.toml, each with a reason.
+
+  ats_purity.py --all          check the working tree (every tracked file)
+  ats_purity.py --staged       check the index snapshot (pre-commit hook)
+  ats_purity.py --rule ATS006  run a single rule
+  ats_purity.py --list-rules   print the rule table
+
+Output: path:line:col RULE message.  Exit code 1 when anything is reported.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import fnmatch
+import pathlib
+import re
+import subprocess
+import sys
+import tomllib
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CONFIG = ROOT / "tools" / "lint" / "ats_purity.toml"
+ATS_SUFFIXES = (".dats", ".sats", ".hats", ".dats.in")
+C_SUFFIXES = (".cats", ".h", ".c")
+
+RULES = {
+    "ATS001": "$UNSAFE / $UN / unsafe.sats: type system bypass",
+    "ATS002": "castfn / praxi / unimplemented prfun: unproven axiom",
+    "ATS003": "assume outside the eight approved opaque owners",
+    "ATS004": "g1ofg0 / g0ofg1 outside the airlock",
+    "ATS005": "non-exhaustive match (case, case-, val-, refutable val)",
+    "ATS006": "wildcard or catch-all arm over a datatype",
+    "ATS007": "inline C block outside a boundary file",
+    "ATS008": "C binding (mac#/ext#/sta#) outside a boundary file",
+    "ATS009": "escape construct (extern val, $extfcall, $effmask, exceptions, loops, raw ptr0)",
+    "ATS010": "recursion without a termination metric",
+    "ATS011": "C source outside the boundary/legacy lists or growing legacy loops",
+    "ATS012": "nonlinear datatype with payload constructors (boxes leak without GC)",
+    "ATS013": "raw C memory accessor outside the owner modules",
+    "ATS014": "non-tail recursion above the frozen per-file count (stack grows)",
+}
+
+
+@dataclasses.dataclass(frozen=True)
+class Violation:
+    path: str
+    line: int
+    col: int
+    rule: str
+    message: str
+
+    def render(self) -> str:
+        return f"{self.path}:{self.line}:{self.col} {self.rule} {self.message}"
+
+
+# --------------------------------------------------------------------------
+# Lexing: blank comments, strings, chars and inline C while keeping offsets.
+# --------------------------------------------------------------------------
+
+@dataclasses.dataclass
+class Source:
+    path: str
+    raw: str
+    code: str            # comments/strings/chars/inline-C blanked
+    strings: list        # (offset, text) of string literal contents
+    c_blocks: list       # (start, end) offsets of %{ ... %} blocks
+    _lines: list = dataclasses.field(default_factory=list)
+
+    def position(self, offset: int) -> tuple[int, int]:
+        if not self._lines:
+            starts = [0]
+            for m in re.finditer("\n", self.raw):
+                starts.append(m.end())
+            self._lines = starts
+        lo, hi = 0, len(self._lines) - 1
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if self._lines[mid] <= offset:
+                lo = mid
+            else:
+                hi = mid - 1
+        return lo + 1, offset - self._lines[lo] + 1
+
+
+def _blank(text: str) -> str:
+    return "".join("\n" if ch == "\n" else " " for ch in text)
+
+
+CHAR_LITERAL = re.compile(r"'(?:\\(?:x[0-9a-fA-F]+|[0-7]{1,3}|.)|[^\\'\n])'")
+
+
+def lex(path: str, raw: str) -> Source:
+    out: list[str] = []
+    strings: list = []
+    c_blocks: list = []
+    i, n = 0, len(raw)
+    while i < n:
+        if raw.startswith("%{", i):
+            j = raw.find("%}", i + 2)
+            j = n if j < 0 else j + 2
+            c_blocks.append((i, j))
+            out.append(_blank(raw[i:j]))
+            i = j
+            continue
+        if raw.startswith("(*", i):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if raw.startswith("(*", j):
+                    depth, j = depth + 1, j + 2
+                elif raw.startswith("*)", j):
+                    depth, j = depth - 1, j + 2
+                else:
+                    j += 1
+            out.append(_blank(raw[i:j]))
+            i = j
+            continue
+        if raw.startswith("////", i):
+            out.append(_blank(raw[i:]))
+            break
+        if raw.startswith("//", i):
+            j = raw.find("\n", i)
+            j = n if j < 0 else j
+            out.append(_blank(raw[i:j]))
+            i = j
+            continue
+        if raw.startswith("/*", i):
+            j = raw.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append(_blank(raw[i:j]))
+            i = j
+            continue
+        ch = raw[i]
+        if ch == '"':
+            j = i + 1
+            while j < n and raw[j] != '"':
+                j += 2 if raw[j] == "\\" else 1
+            strings.append((i, raw[i + 1:j]))
+            out.append('"' + _blank(raw[i + 1:j]) + '"')
+            i = j + 1
+            continue
+        if ch == "'":
+            prev = raw[i - 1] if i else " "
+            m = CHAR_LITERAL.match(raw, i)
+            if m and not (prev.isalnum() or prev == "_"):
+                out.append("'" + _blank(raw[i + 1:m.end() - 1]) + "'")
+                i = m.end()
+                continue
+        out.append(ch)
+        i += 1
+    return Source(path, raw, "".join(out), strings, c_blocks)
+
+
+# --------------------------------------------------------------------------
+# Configuration
+# --------------------------------------------------------------------------
+
+@dataclasses.dataclass
+class Config:
+    assume: dict
+    airlock_files: list
+    boundary_files: list
+    die_owner: str
+    c_files: list
+    legacy_c_loops: dict
+    c_loop_free: list
+    root_inline_c: list
+    nonterminating: list
+    payload_datatypes: dict
+    raw_memory_files: list
+    non_tail: dict
+
+    @staticmethod
+    def load(path: pathlib.Path) -> "Config":
+        data = tomllib.loads(path.read_text())
+        return Config(
+            assume=data["assume"],
+            airlock_files=data["airlock"]["files"],
+            boundary_files=data["boundary"]["files"],
+            die_owner=data["boundary"]["die_owner"],
+            c_files=data["c_sources"]["files"],
+            legacy_c_loops=data["legacy_c_loops"],
+            c_loop_free=data["c_sources"]["loop_free"],
+            root_inline_c=data["boundary"]["root_inline_c"],
+            nonterminating=data.get("nonterminating", []),
+            payload_datatypes=data.get("payload_datatypes", {}),
+            raw_memory_files=data.get("raw_memory", {}).get("files", []),
+            non_tail=data.get("non_tail_recursion", {}),
+        )
+
+    def matches(self, path: str, patterns: list) -> bool:
+        return any(fnmatch.fnmatchcase(path, p) for p in patterns)
+
+    def is_boundary(self, path: str) -> bool:
+        return self.matches(path, self.boundary_files)
+
+    def is_airlock(self, path: str) -> bool:
+        return self.matches(path, self.airlock_files)
+
+
+# --------------------------------------------------------------------------
+# Rule helpers
+# --------------------------------------------------------------------------
+
+class Report:
+    def __init__(self, enabled: set):
+        self.enabled = enabled
+        self.items: list[Violation] = []
+
+    def add(self, src: Source, offset: int, rule: str, message: str) -> None:
+        if rule not in self.enabled:
+            return
+        line, col = src.position(offset)
+        self.items.append(Violation(src.path, line, col, rule, message))
+
+    def add_at(self, path: str, line: int, rule: str, message: str) -> None:
+        if rule in self.enabled:
+            self.items.append(Violation(path, line, 1, rule, message))
+
+
+def scan(src: Source, report: Report, rule: str, pattern: str, message: str) -> None:
+    for m in re.finditer(pattern, src.code):
+        report.add(src, m.start(), rule, message.format(m=m.group(0).strip()))
+
+
+# ATS001 -------------------------------------------------------------------
+
+def rule_unsafe(src: Source, cfg: Config, report: Report) -> None:
+    scan(src, report, "ATS001", r"\$UNSAFE\b|\$UN\b", "{m}: unsafe module access")
+    for offset, text in src.strings:
+        if re.search(r"unsafe\.(sats|dats)$", text):
+            report.add(src, offset, "ATS001", f"staload of {text}")
+
+
+# ATS002 -------------------------------------------------------------------
+
+def rule_axioms(src: Source, cfg: Config, report: Report, proof_impls: set) -> None:
+    scan(src, report, "ATS002", r"\b(castfn|praxi|castvwtp\w*|\$solver_assert)\b",
+         "{m}: unchecked cast or axiom")
+    for m in re.finditer(r"\b(?:extern\s+)?(prfun|prfn)\s+([A-Za-z_]\w*)", src.code):
+        name = m.group(2)
+        header_end = src.code.find("\n", m.end())
+        line = src.code[m.end():header_end if header_end >= 0 else len(src.code)]
+        has_body = re.search(r"(?<![<>=!:])=(?![<>=])", line) is not None
+        if not has_body and name not in proof_impls:
+            report.add(src, m.start(), "ATS002", f"{m.group(1)} {name} has no proof (axiom)")
+
+
+# ATS003 -------------------------------------------------------------------
+
+def rule_assume(src: Source, cfg: Config, report: Report, seen: dict) -> None:
+    for m in re.finditer(r"\bassume\s+([A-Za-z_]\w*)", src.code):
+        name = m.group(1)
+        expected = cfg.assume.get(name)
+        if expected is None:
+            report.add(src, m.start(), "ATS003", f"assume {name}: not one of the approved owners")
+        elif expected != src.path:
+            report.add(src, m.start(), "ATS003", f"assume {name} belongs in {expected}")
+        seen.setdefault(name, []).append((src.path, m.start()))
+
+
+# ATS004 -------------------------------------------------------------------
+
+def rule_static_lift(src: Source, cfg: Config, report: Report) -> None:
+    if cfg.is_airlock(src.path):
+        return
+    scan(src, report, "ATS004", r"\b(g1ofg0|g0ofg1)\w*\b",
+         "{m}: index conversion outside airlock (use airlock_int / airlock_int0)")
+
+
+# ATS005 -------------------------------------------------------------------
+
+def rule_exhaustive(src: Source, cfg: Config, report: Report) -> None:
+    scan(src, report, "ATS005", r"\bcase-|\bcase\b(?![+\-])", "{m}: use exhaustive case+")
+    scan(src, report, "ATS005", r"\bval-", "val-: refutable binding, use val+")
+    scan(src, report, "ATS005", r"\bval\s+~?(?=[A-Z][A-Za-z0-9_]*\s*\()",
+         "refutable constructor binding, use val+")
+    scan(src, report, "ATS005", r"\$showtype\b", "$showtype left in source")
+
+
+# ATS006 -------------------------------------------------------------------
+
+OPENERS = {"(", "[", "{", "let", "begin", "where", "local"}
+CLOSERS = {")", "]", "}", "end"}
+TOKEN = re.compile(r"[()\[\]{}]|\b(?:let|begin|where|local|end|case[+\-]?|of)\b|\|")
+LITERAL_ARM = re.compile(r"~?\s*(?:-?\d+[uUlL]*|0[xX][0-9a-fA-F]+[uUlL]*|'.*'|~\d+)")
+CATCH_ALL_ARM = re.compile(r"_|~?\s*(?!(?:true|false)\b)[a-z_][A-Za-z0-9_']*")
+
+
+def _case_start(code: str, offset: int) -> int | None:
+    """Offset of the `case` keyword owning the arm at offset (same nesting)."""
+    depth = 0
+    tokens = list(TOKEN.finditer(code, 0, offset))
+    for m in reversed(tokens):
+        tok = m.group(0)
+        if tok in CLOSERS:
+            depth += 1
+        elif tok in OPENERS:
+            if depth == 0:
+                return None
+            depth -= 1
+        elif depth == 0 and tok.startswith("case"):
+            return m.start()
+    return None
+
+
+def _arms(src: Source, case_at: int, upto: int) -> list[str]:
+    """Raw pattern text of every depth-0 arm between `of` and upto."""
+    of = re.compile(r"\bof\b").search(src.code, case_at)
+    if not of:
+        return []
+    arms, depth, i = [], 0, of.end()
+    for m in TOKEN.finditer(src.code, of.end(), upto):
+        tok = m.group(0)
+        if tok in OPENERS:
+            depth += 1
+        elif tok in CLOSERS:
+            depth -= 1
+        elif tok.startswith("case") and depth == 0:
+            break
+        elif tok == "|" and depth == 0:
+            arrow = src.code.find("=>", m.end())
+            if 0 <= arrow < upto + 2:
+                arms.append(src.raw[m.end():arrow].strip())
+    del i
+    return arms
+
+
+TUPLE_CATCH_ALL = re.compile(r"@?\(\s*(?:_|[a-z][A-Za-z0-9_']*)(?:\s*,\s*(?:_|[a-z][A-Za-z0-9_']*))*\s*\)")
+
+
+def rule_wildcards(src: Source, cfg: Config, report: Report) -> None:
+    for m in re.finditer(r"\|\s*(~?\s*[a-z_][A-Za-z0-9_']*|@?\([^()|]*\))\s*=>", src.code):
+        pattern = m.group(1).replace(" ", "")
+        if TUPLE_CATCH_ALL.fullmatch(pattern):
+            case_at = _case_start(src.code, m.start())
+            if case_at is not None and _arms(src, case_at, m.start()):
+                report.add(src, m.start(), "ATS006", f"catch-all tuple arm '{pattern}': list every combination")
+            continue
+        if not CATCH_ALL_ARM.fullmatch(pattern):
+            continue
+        case_at = _case_start(src.code, m.start())
+        if case_at is None:
+            report.add(src, m.start(), "ATS006", f"catch-all arm '{pattern}' with no owning case")
+            continue
+        others = [a for a in _arms(src, case_at, m.start()) if a]
+        if others and all(LITERAL_ARM.fullmatch(a) for a in others):
+            continue
+        report.add(src, m.start(), "ATS006",
+                   f"catch-all arm '{pattern}' over a datatype: list every constructor")
+
+
+# ATS007 / ATS008 / ATS009 ----------------------------------------------------
+
+ROOT_LINE = re.compile(r'\s*(?:%\{[#^$]?|%\}|#include\s+"[\w/.]+"|#define\s+\w+\s+1|ANTH_[A-Z0-9_]+\(\))?\s*')
+
+
+def rule_inline_c(src: Source, cfg: Config, report: Report) -> None:
+    if cfg.matches(src.path, cfg.root_inline_c):
+        for start, end in src.c_blocks:
+            for k, line in enumerate(src.raw[start:end].split("\n")):
+                if not ROOT_LINE.fullmatch(line):
+                    line_no, _ = src.position(start)
+                    report.add_at(src.path, line_no + k, "ATS007",
+                                  "root-cell block may only #include, #define X 1 or call ANTH_*()")
+        return
+    if cfg.is_boundary(src.path):
+        return
+    for start, _ in src.c_blocks:
+        report.add(src, start, "ATS007", "inline C block outside a boundary file")
+
+
+BINDING = re.compile(r'^(mac|ext|sta)#(\w*)$')
+
+
+def _bound_name(src: Source, offset: int) -> str | None:
+    head = src.code[max(0, offset - 4000):offset]
+    decls = list(re.finditer(r"\bfun\s+(?:\{[^}]*\}\s*)*([A-Za-z_]\w*)", head))
+    return decls[-1].group(1) if decls else None
+
+
+def rule_bindings(src: Source, cfg: Config, report: Report, ats_impls: set) -> None:
+    boundary = cfg.is_boundary(src.path)
+    for offset, text in src.strings:
+        m = BINDING.match(text)
+        if not m:
+            continue
+        if m.group(2).startswith("anth_die"):
+            if src.path != cfg.die_owner:
+                report.add(src, offset, "ATS008",
+                           f"{text}: termination primitives are declared only in {cfg.die_owner}")
+            continue
+        if boundary:
+            continue
+        name = _bound_name(src, offset)
+        if name and name in ats_impls:
+            continue  # ATS-implemented function exported under a C name
+        report.add(src, offset, "ATS008", f"{text}: C import outside a boundary file")
+
+
+def rule_escapes(src: Source, cfg: Config, report: Report) -> None:
+    scan(src, report, "ATS009",
+         r"\$extfcall\b|\$extmcall\b|\$effmask\w*|\$vcopyenv\w*|\$tempenver\b"
+         r"|\$raise\b|\btry\b|\bexception\b|\bwhile\*?\b|\bfor\*?\b"
+         r"|\bptr0_(?:get|set)\b|\bptr_(?:get|set)0\b",
+         "{m}: escape from typed control/memory")
+    if not cfg.is_boundary(src.path):
+        scan(src, report, "ATS009", r"\$ext(?:val|ype|ype_struct|kind)\b|\bextern\s+(?:val|var)\b",
+             "{m}: C value import outside a boundary file")
+
+
+# ATS010 -------------------------------------------------------------------
+
+DECL_HEAD = re.compile(
+    r"(?m)^[ \t]*(fun|fnx|and|implement|implmnt)\b\s*"
+    r"(?:\{[^{}]*\}\s*)*([A-Za-z_][A-Za-z0-9_']*)")
+TOP_BOUNDARY = re.compile(
+    r"(?m)^(?:val|var|typedef|vtypedef|viewtypedef|datatype|datavtype|dataviewtype|"
+    r"dataprop|dataview|extern|staload|dynload|macdef|local|in|end|absvtype|abstype|"
+    r"absviewtype|assume|stadef|sortdef|#include|#define)\b")
+PARAMS = re.compile(r"\s*(?:<[^<>]*>\s*)?(?:\{[^{}]*\}\s*|\.<[^>]*>\.\s*)*\(")
+
+
+def _header_end(code: str, start: int, stop: int) -> int:
+    depth = 0
+    for i in range(start, stop):
+        ch = code[i]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "=" and depth == 0:
+            before, after = code[i - 1] if i else " ", code[i + 1] if i + 1 < stop else " "
+            if before not in "<>=!:-" and after not in "<>=":
+                return i
+    return -1
+
+
+def collect_metrics(sources: list[Source]) -> set:
+    """Names whose declaration (fun/extern fun) carries a .< >. metric."""
+    names = set()
+    for src in sources:
+        for m in re.finditer(r"\bfun\s+(?:\{[^{}]*\}\s*)*([A-Za-z_]\w*)", src.code):
+            end = _header_end(src.code, m.end(), min(len(src.code), m.end() + 2000))
+            stop = end if end >= 0 else src.code.find("\n", m.end())
+            if ".<" in src.code[m.end():stop]:
+                names.add(m.group(1))
+    return names
+
+
+def rule_metrics(src: Source, cfg: Config, report: Report, metric_names: set) -> None:
+    non_tail = [0]
+    _metrics(src, cfg, report, metric_names, non_tail)
+    frozen = cfg.non_tail.get(src.path, 0)
+    if non_tail[0] > frozen:
+        report.add_at(src.path, 1, "ATS014",
+                      f"{non_tail[0]} non-tail recursive calls > frozen {frozen}: use an accumulator or a fixed arena")
+    COUNTS.setdefault("non_tail", {})[src.path] = non_tail[0]
+
+
+COUNTS: dict = {}
+
+
+def _metrics(src: Source, cfg: Config, report: Report, metric_names: set, non_tail: list) -> None:
+    exempt = {(e["file"], e["name"]) for e in cfg.nonterminating}
+    code = src.code
+    heads = [m for m in DECL_HEAD.finditer(code) if PARAMS.match(code, m.end())]
+    bounds = sorted({m.start() for m in heads} | {m.start() for m in TOP_BOUNDARY.finditer(code)}
+                    | {len(code)})
+    groups: list[list] = []
+    for m in heads:
+        if m.group(1) == "and" and groups:
+            groups[-1].append(m)
+        else:
+            groups.append([m])
+    for group in groups:
+        names = {m.group(2) for m in group}
+        calls = re.compile(r"(?<![.\w'])(" + "|".join(map(re.escape, names)) + r")\s*[({<]")
+        members = []
+        for m in group:
+            nxt = next(b for b in bounds if b > m.start())
+            end = _header_end(code, m.end(), nxt)
+            if end < 0:
+                continue
+            callees = {c.group(1) for c in calls.finditer(code, end + 1, nxt)}
+            members.append((m, end, callees))
+        edges = {m.group(2): callees for m, _, callees in members}
+        for m, end, _ in members:
+            name = m.group(2)
+            if not _on_cycle(name, edges):
+                continue
+            nxt = next(b for b in bounds if b > m.start())
+            non_tail[0] += non_tail_calls(code, end + 1, nxt, calls)
+            header = code[m.start():end]
+            if ".<" in header or (m.group(1) in ("implement", "implmnt") and name in metric_names):
+                continue
+            if (src.path, name) in exempt:
+                continue
+            report.add(src, m.start(), "ATS010", f"{name}: recursive without termination metric .<...>.")
+
+
+# `a andalso f(x)` / `a orelse f(x)` are if-expressions: the call is in tail position.
+TAIL_BEFORE = re.compile(r"(?:\bthen|\belse|\bin|\bandalso|\borelse|=>|\(|^)\s*$")
+TAIL_AFTER = re.compile(r"^\s*(?:\bend\b|\)|\||\belse\b|$)")
+
+
+def _call_end(code: str, open_at: int, stop: int) -> int:
+    depth = 0
+    for i in range(open_at, stop):
+        if code[i] in "([{":
+            depth += 1
+        elif code[i] in ")]}":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+    return stop
+
+
+def non_tail_calls(code: str, body_start: int, body_end: int, calls: re.Pattern) -> int:
+    count = 0
+    for c in calls.finditer(code, body_start, body_end):
+        before = code[max(body_start, c.start() - 40):c.start()]
+        if re.search(r"\bval\s+[^=]*=\s*$", before) or not TAIL_BEFORE.search(before):
+            count += 1
+            continue
+        paren = code.find("(", c.start(1), body_end)
+        after = code[_call_end(code, paren, body_end):body_end]
+        if not TAIL_AFTER.match(after):
+            count += 1
+    return count
+
+
+def _on_cycle(start: str, edges: dict) -> bool:
+    seen, stack = set(), list(edges.get(start, ()))
+    while stack:
+        cur = stack.pop()
+        if cur == start:
+            return True
+        if cur in seen:
+            continue
+        seen.add(cur)
+        stack.extend(edges.get(cur, ()))
+    return False
+
+
+# ATS012 / ATS013 ------------------------------------------------------------
+
+def rule_payload_datatypes(src: Source, cfg: Config, report: Report) -> None:
+    heads = list(re.finditer(r"(?m)^[ \t]*datatype\s+([A-Za-z_]\w*)", src.code))
+    for k, m in enumerate(heads):
+        stop = re.compile(r"(?m)^[ \t]*(?:datatype|datavtype|dataviewtype|fun|typedef|vtypedef|implement|"
+                          r"staload|macdef|extern|abstype|absvtype|absviewtype|#)").search(src.code, m.end())
+        body = src.code[m.end():stop.start() if stop else len(src.code)]
+        payload = re.search(r"\bof\s+(?!\(\s*\))", body)   # `of ()` is nullary: no box
+        if payload and cfg.payload_datatypes.get(m.group(1)) != src.path:
+            report.add(src, m.start(), "ATS012",
+                       f"datatype {m.group(1)} has payload constructors: use datavtype (consumed with ~) or a flat record")
+
+
+RAW_MEMORY = re.compile(r"\b(mem_byte|mem_set_byte|mem_i32|mem_set_i32|mem_set_f32|mem_ptr_at|ptr_string)\b")
+
+
+def rule_raw_memory(src: Source, cfg: Config, report: Report) -> None:
+    if cfg.is_boundary(src.path) or cfg.matches(src.path, cfg.raw_memory_files):
+        return
+    scan(src, report, "ATS013", RAW_MEMORY.pattern, "{m}: unchecked C memory access (use Buf accessors)")
+
+
+# ATS011 -------------------------------------------------------------------
+
+C_LOOP = re.compile(r"\b(for|while|goto|do)\b")
+
+
+def strip_c(text: str) -> str:
+    text = re.sub(r"/\*.*?\*/", lambda m: _blank(m.group(0)), text, flags=re.S)
+    text = re.sub(r"//[^\n]*", "", text)
+    return re.sub(r'"(?:\\.|[^"\\\n])*"', '""', text)
+
+
+def rule_c_sources(files: dict, cfg: Config, report: Report) -> None:
+    for path, text in files.items():
+        if not path.endswith(C_SUFFIXES) or path.startswith("vendor/"):
+            continue
+        if not cfg.matches(path, cfg.c_files):
+            report.add_at(path, 1, "ATS011", "C source not in the boundary/legacy list")
+            continue
+        loops = len(C_LOOP.findall(strip_c(text)))
+        budget = cfg.legacy_c_loops.get(path)
+        if cfg.matches(path, cfg.c_loop_free) and loops:
+            report.add_at(path, 1, "ATS011", f"{loops} loop keyword(s) in a loop-free boundary file")
+        elif budget is not None and loops > budget:
+            report.add_at(path, 1, "ATS011", f"legacy C grew: {loops} loops > frozen {budget}")
+        elif budget is None and loops and not cfg.matches(path, cfg.c_loop_free):
+            report.add_at(path, 1, "ATS011", f"{loops} loop keyword(s): C must stay loop-free")
+
+
+# --------------------------------------------------------------------------
+# Driver
+# --------------------------------------------------------------------------
+
+def git(*args: str) -> bytes:
+    return subprocess.check_output(["git", *args], cwd=ROOT)
+
+
+def read_tree(staged: bool) -> dict:
+    paths = [p for p in git("ls-files", "-z").decode().split("\0")
+             if p.endswith(ATS_SUFFIXES + C_SUFFIXES)]
+    files = {}
+    if not staged:
+        for p in paths:
+            f = ROOT / p
+            if f.exists():
+                files[p] = f.read_text(errors="replace")
+        return files
+    entries = git("ls-files", "-s", "-z").decode().split("\0")
+    blobs = {}
+    for e in entries:
+        if not e:
+            continue
+        meta, path = e.split("\t", 1)
+        if path.endswith(ATS_SUFFIXES + C_SUFFIXES):
+            blobs[path] = meta.split()[1]
+    proc = subprocess.run(["git", "cat-file", "--batch"], cwd=ROOT, check=True,
+                          input="".join(f"{s}\n" for s in blobs.values()).encode(),
+                          capture_output=True)
+    data, pos = proc.stdout, 0
+    for path, sha in blobs.items():
+        nl = data.index(b"\n", pos)
+        size = int(data[pos:nl].split()[2])
+        files[path] = data[nl + 1:nl + 1 + size].decode(errors="replace")
+        pos = nl + 1 + size + 1
+    return files
+
+
+def check(files: dict, cfg: Config, enabled: set) -> list[Violation]:
+    report = Report(enabled)
+    sources = [lex(p, t) for p, t in sorted(files.items()) if p.endswith(ATS_SUFFIXES)]
+    proof_impls = {m.group(1) for s in sources
+                   for m in re.finditer(r"\bprimplm?n?t?(?:ement)?\s+(?:\{[^}]*\}\s*)*(\w+)", s.code)}
+    ats_impls = {m.group(1) for s in sources
+                 for m in re.finditer(r"\bimplement\s+(?:\{[^}]*\}\s*)*(\w+)", s.code)}
+    metric_names = collect_metrics(sources)
+    assumes: dict = {}
+    for src in sources:
+        rule_unsafe(src, cfg, report)
+        rule_axioms(src, cfg, report, proof_impls)
+        rule_assume(src, cfg, report, assumes)
+        rule_static_lift(src, cfg, report)
+        rule_exhaustive(src, cfg, report)
+        rule_wildcards(src, cfg, report)
+        rule_inline_c(src, cfg, report)
+        rule_bindings(src, cfg, report, ats_impls)
+        rule_escapes(src, cfg, report)
+        rule_metrics(src, cfg, report, metric_names)
+        rule_payload_datatypes(src, cfg, report)
+        rule_raw_memory(src, cfg, report)
+    for name, places in assumes.items():
+        for path, _ in places[1:]:
+            report.add_at(path, 1, "ATS003", f"assume {name} appears {len(places)} times")
+    for name in cfg.assume:
+        if name not in assumes:
+            report.add_at(cfg.assume[name], 1, "ATS003", f"approved owner {name} has no assume")
+    rule_c_sources(files, cfg, report)
+    return sorted(set(report.items), key=lambda v: (v.path, v.line, v.col, v.rule))
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--all", action="store_true", help="check the working tree (default)")
+    mode.add_argument("--staged", action="store_true", help="check the index snapshot")
+    ap.add_argument("--rule", action="append", choices=sorted(RULES), help="only these rules")
+    ap.add_argument("--list-rules", action="store_true")
+    ap.add_argument("--summary", action="store_true", help="print counts per rule")
+    ap.add_argument("--freeze-non-tail", action="store_true",
+                    help="print the [non_tail_recursion] table for the current tree")
+    args = ap.parse_args(argv)
+    if args.list_rules:
+        for rule, text in RULES.items():
+            print(f"{rule}  {text}")
+        return 0
+    cfg = Config.load(CONFIG)
+    found = check(read_tree(args.staged), cfg, set(args.rule or RULES))
+    if args.freeze_non_tail:
+        for path, n in sorted(COUNTS.get("non_tail", {}).items()):
+            if n:
+                print(f'"{path}" = {n}')
+        return 0
+    for v in found:
+        print(v.render())
+    if args.summary or found:
+        counts: dict = {}
+        for v in found:
+            counts[v.rule] = counts.get(v.rule, 0) + 1
+        detail = " ".join(f"{r}={c}" for r, c in sorted(counts.items()))
+        print(f"event=ats_purity status={'failed' if found else 'ok'} violations={len(found)} {detail}".rstrip(),
+              file=sys.stderr)
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

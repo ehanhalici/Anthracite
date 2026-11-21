@@ -1,4 +1,4 @@
-extern fun line_end_fuel_exhausted(d: !Doc, p: int, len: int): int = "mac#anth_die_int"
+fun line_end_fuel_exhausted(d: !Doc, p: int, len: int): int = anth_die_int()
 
 fun line_end_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, len: int
@@ -17,7 +17,7 @@ fun line_end_with_fuel {recfuel:nat} .<recfuel>. (
 implement line_end(d, ls) =
   line_end_with_fuel(airlock_nat(MAX_REC_FUEL), d, ls, doc_len(d))
 
-extern fun line_next_fuel_exhausted(d: !Doc, p: int, len: int): int = "mac#anth_die_int"
+fun line_next_fuel_exhausted(d: !Doc, p: int, len: int): int = anth_die_int()
 
 fun line_next_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, len: int
@@ -31,7 +31,7 @@ fun line_next_with_fuel {recfuel:nat} .<recfuel>. (
 implement line_next(d, ls) =
   line_next_with_fuel(airlock_nat(MAX_REC_FUEL), d, ls, doc_len(d))
 
-extern fun indent_cols_fuel_exhausted(d: !Doc, p: int, le: int, c: int): void = "mac#anth_die_void"
+fun indent_cols_fuel_exhausted(d: !Doc, p: int, le: int, c: int): void = anth_die_void()
 
 fun indent_cols_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, le: int, c: int,
@@ -54,7 +54,7 @@ fun indent_cols_with_fuel {recfuel:nat} .<recfuel>. (
 implement indent_cols(d, p, le, cols, next_p) =
   indent_cols_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, le, 0, cols, next_p)
 
-extern fun is_blank_fuel_exhausted(d: !Doc, p: int, le: int): bool = "mac#anth_die_int"
+fun is_blank_fuel_exhausted(d: !Doc, p: int, le: int): bool = anth_die_bool()
 
 fun is_blank_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, le: int
@@ -126,7 +126,7 @@ in
   idx
 end
 
-extern fun count_char_fuel_exhausted(d: !Doc, p: int, le: int, ch: int, c: int): int = "mac#anth_die_int"
+fun count_char_fuel_exhausted(d: !Doc, p: int, le: int, ch: int, c: int): int = anth_die_int()
 
 fun count_char_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, p: int, le: int, ch: int, c: int
@@ -163,7 +163,7 @@ in
   end else ()
 end
 
-extern fun find_close_fence_fuel_exhausted(d: !Doc, cur: int, len: int, ch: int, flen: int, c_st: &int >> _, c_en: &int >> _): bool = "mac#anth_die_int"
+fun find_close_fence_fuel_exhausted(d: !Doc, cur: int, len: int, ch: int, flen: int, c_st: &int >> _, c_en: &int >> _): bool = anth_die_bool()
 
 fun find_close_fence_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, cur: int, len: int, ch: int, flen: int,
@@ -184,15 +184,18 @@ fun find_close_fence_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else find_close_fence_fuel_exhausted(d, cur, len, ch, flen, c_st, c_en)
 
-fun skip_spaces(d: !Doc, p: int, le: int): int =
-  if ige(p, le) then p
-  else if is_space_or_tab(doc_byte(d, p)) then skip_spaces(d, iadd(p, 1), le)
+(* left = le - p bytes remain; each step consumes one, so the scan ends at le. *)
+fun skip_spaces_left{k:nat} .<k>. (left: int k, d: !Doc, p: int, le: int): int =
+  if left = 0 then p
+  else if is_space_or_tab(doc_byte(d, p)) then skip_spaces_left(left - 1, d, iadd(p, 1), le)
   else p
+fun skip_spaces(d: !Doc, p: int, le: int): int = skip_spaces_left(airlock_nat(imax(0, isub(le, p))), d, p, le)
 
-fun find_word_end(d: !Doc, p: int, le: int): int =
-  if ige(p, le) then p
+fun find_word_end_left{k:nat} .<k>. (left: int k, d: !Doc, p: int, le: int): int =
+  if left = 0 then p
   else if is_space_or_tab(doc_byte(d, p)) then p
-  else find_word_end(d, iadd(p, 1), le)
+  else find_word_end_left(left - 1, d, iadd(p, 1), le)
+fun find_word_end(d: !Doc, p: int, le: int): int = find_word_end_left(airlock_nat(imax(0, isub(le, p))), d, p, le)
 
 fun code_add_children(
   d: !Doc, c_node: int, p: int, flen: int, le: int, ln_end: int,

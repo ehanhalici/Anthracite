@@ -13,7 +13,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 staload "data_font/glyph/pass/glyph_pass_sequence_work.sats"
-extern fun alternate_invariant(): int = "mac#anth_die_int"
+fun alternate_invariant(): int = anth_die_int()
 fun replace{n:nat}(b: !Buf,t: !OtSequenceLookup(3),s: !GlyphStorage(n),node: int,core: GlyphCore,choice: int): int = let
   val result=ot_alternate_lookup_query(b,t,core.glyph,choice)
 in if not(result.matched) then 0 else let

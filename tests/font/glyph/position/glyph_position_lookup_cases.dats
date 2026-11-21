@@ -16,7 +16,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_lookup.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
-extern fun cached_position_test_failed(): OtPositionLookup = "mac#anth_die_box"
+fun cached_position_test_failed(): OtPositionLookup = anth_die_box()
 fun table(b: !Buf): OtPositionLookup = case+ ot_position_lookup_parse(b,position_test_span(b),128) of
   | ~PositionLookupRejected(e) => cached_position_test_failed() | ~PositionLookupAccepted(t) => t
 fun check(words: string): int = let

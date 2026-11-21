@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Checks every C binding ("mac#" / "ext#" / "sta#") of an ATS boundary file
+against the real C declaration, as clang sees it.
+
+The boundary files come from tools/lint/ats_purity.toml. A probe translation
+unit pulls in the ATS C prelude plus every boundary file's %{# ... %} block (the
+same headers the generated C sees); clang's JSON AST gives each function's
+parameter and result types. Compared per binding:
+
+  error  : unresolved C symbol, parameter count, class (integer / floating /
+           pointer / void) or integer width differs
+  note   : same-width integer with different signedness (int vs GLenum), and
+           bindings to function-like macros, whose types C does not declare
+
+  c_bindings.py --build-dir build [--verbose]
+Exit 1 on any error. Needs clang and PATSHOME (run inside nix-shell / CTest).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ats_purity as gate  # noqa: E402
+
+ROOT = gate.ROOT
+PRELUDE = ["pats_ccomp_config.h", "pats_ccomp_basics.h", "pats_ccomp_typedefs.h",
+           "pats_ccomp_instrset.h", "pats_ccomp_memalloc.h", "pats_ccomp_memalloca.h",
+           "pats_ccomp_exception.h"]
+PRELUDE_CATS = ["basics", "integer", "pointer", "integer_long", "integer_size", "integer_short", "bool",
+                "char", "float", "integer_ptr", "integer_fixed", "memory", "string", "strptr", "fprintf",
+                "filebas", "list", "option", "array", "arrayptr", "arrayref", "matrix", "matrixptr"]
+# Kernel translation units define their root cells; the probe needs the macros.
+KERNEL_FLAGS = ["ANTH_KERNEL_POOL_IMPL", "ANTH_KERNEL_ARENA_IMPL"]
+
+INT_WIDTH = {"char": 8, "signed char": 8, "unsigned char": 8, "short": 16, "unsigned short": 16,
+             "int": 32, "unsigned int": 32, "long": 64, "unsigned long": 64,
+             "long long": 64, "unsigned long long": 64, "_Bool": 8}
+ATS_SCALAR = {"int": ("int", 32, True), "bool": ("int", 32, True), "uint": ("int", 32, False),
+              "lint": ("int", 64, True), "ulint": ("int", 64, False), "llint": ("int", 64, True),
+              "ullint": ("int", 64, False), "size_t": ("int", 64, False), "ssize_t": ("int", 64, True),
+              "char": ("int", 8, True), "uchar": ("int", 8, False), "byte": ("int", 8, False),
+              "double": ("float", 64, True), "float": ("float", 32, True), "void": ("void", 0, True)}
+NAT_INDEXED = re.compile(r"^(int|natLt|natLte|Ix|intGte|intLt|intBtw|uint)\b")
+
+
+def ats_class(text: str) -> tuple:
+    t = text.strip()
+    if t.startswith("&"):
+        return ("pointer", 64, True)
+    t = t.lstrip("!").strip()
+    t = re.sub(r"^\[[^\]]*\]\s*", "", t)          # existential [n:nat] int(n)
+    t = re.sub(r">>.*$", "", t).strip()
+    head = re.match(r"[A-Za-z_][A-Za-z0-9_]*", t)
+    if not head:
+        return ("pointer", 64, True)
+    name = head.group(0)
+    if name in ATS_SCALAR:
+        return ATS_SCALAR[name]
+    if NAT_INDEXED.match(t):
+        return ("int", 32, True)
+    return ("pointer", 64, True)                  # string, ptr, boxed / linear owners
+
+
+def c_class(qual: str) -> tuple:
+    t = re.sub(r"\b(const|volatile|restrict|struct|enum|union|__restrict)\b", "", qual).strip()
+    if "*" in t or "[" in t or "(" in t:
+        return ("pointer", 64, True)
+    t = re.sub(r"\s+", " ", t)
+    if t == "void":
+        return ("void", 0, True)
+    if t in ("float",):
+        return ("float", 32, True)
+    if t in ("double", "long double"):
+        return ("float", 64, True)
+    t = t.replace("signed ", "").replace(" int", "") if t not in ("unsigned int",) else t
+    t = {"unsigned": "unsigned int", "long int": "long", "unsigned long int": "unsigned long"}.get(t, t)
+    width = INT_WIDTH.get(t)
+    if width is None:
+        return ("unknown", 0, True)
+    return ("int", width, not t.startswith("unsigned") and t != "_Bool")
+
+
+def split_params(text: str) -> list[str]:
+    out, depth, cur = [], 0, ""
+    for ch in text:
+        depth += ch in "([{"
+        depth -= ch in ")]}"
+        if ch == "," and depth == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur)
+    return [p.split(":", 1)[1] if ":" in p else p for p in out]
+
+
+def ats_bindings(files: dict, cfg: gate.Config) -> list[dict]:
+    sources = [gate.lex(p, t) for p, t in files.items() if p.endswith(gate.ATS_SUFFIXES)]
+    exported = {m.group(1) for s in sources
+                for m in re.finditer(r"\bimplement\s+(?:\{[^}]*\}\s*)*(\w+)", s.code)}
+    found = []
+    for src in sources:
+        if not cfg.is_boundary(src.path):
+            continue
+        for offset, text in src.strings:
+            m = gate.BINDING.match(text)
+            if not m:
+                continue
+            head = src.code.rfind("fun ", 0, offset)
+            decl = re.match(r"fun\s+([A-Za-z_]\w*)\s*((?:\{[^{}]*\}\s*)*)\((.*)\)\s*:\s*(.*?)\s*=\s*\"$",
+                            src.raw[head:offset + 1].replace("\n", " "), re.S)
+            if not decl or decl.group(1) in exported:
+                continue
+            name = decl.group(1)
+            found.append({"path": src.path, "line": src.position(offset)[0], "ats": name,
+                          "c": m.group(2) or name, "params": split_params(decl.group(3)),
+                          "result": decl.group(4)})
+    return found
+
+
+def probe_source(files: dict, cfg: gate.Config) -> str:
+    lines = [f'#include "{h}"' for h in PRELUDE]
+    lines += [f"#define {flag} 1" for flag in KERNEL_FLAGS]
+    lines += [f'#include "prelude/CATS/{name}.cats"' for name in PRELUDE_CATS]
+    for path, text in sorted(files.items()):
+        if not cfg.is_boundary(path) or not path.endswith(gate.ATS_SUFFIXES):
+            continue
+        for block in re.findall(r"%\{[#^$]?\n?(.*?)%\}", text, re.S):
+            lines.append(f"/* {path} */")
+            lines.append(block)
+    return "\n".join(lines) + "\n"
+
+
+def clang_view(probe: str, build_dir: pathlib.Path) -> tuple[dict, set]:
+    home = os.environ.get("PATSHOME")
+    if not home:
+        raise SystemExit("c_bindings: PATSHOME is not set (run inside nix-shell)")
+    flags = ["-I", home, "-I", f"{home}/ccomp/runtime", "-I", str(ROOT / "src"), "-I", str(ROOT / "tests"),
+             "-I", str(build_dir), "-D_GNU_SOURCE", "-DATS_MEMALLOC_LIBC", "-w"]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = pathlib.Path(tmp) / "probe.c"
+        path.write_text(probe)
+        ast = subprocess.run(["clang", "-fsyntax-only", "-Xclang", "-ast-dump=json", *flags, str(path)],
+                             capture_output=True, text=True)
+        if ast.returncode != 0:
+            raise SystemExit("c_bindings: probe does not compile:\n" + ast.stderr[-4000:])
+        macros = subprocess.run(["clang", "-E", "-dM", *flags, str(path)], capture_output=True, text=True).stdout
+    funcs = {}
+    for node in json.loads(ast.stdout).get("inner", []):
+        if node.get("kind") != "FunctionDecl" or "name" not in node:
+            continue
+        params = [p.get("type", {}) for p in node.get("inner", []) if p.get("kind") == "ParmVarDecl"]
+        qual = node["type"].get("qualType", "")
+        result = qual.split("(", 1)[0].strip()
+        funcs.setdefault(node["name"], ([(t.get("desugaredQualType") or t.get("qualType", "")) for t in params],
+                                        result, qual.endswith("...)")))
+    names = set(re.findall(r"^#define\s+([A-Za-z_]\w*)", macros, re.M))
+    return funcs, names
+
+
+def compare(b: dict, funcs: dict, macros: set) -> tuple[list, list]:
+    errors, notes = [], []
+    where = f"{b['path']}:{b['line']} {b['ats']} -> {b['c']}"
+    if b["c"] not in funcs:
+        if b["c"] in macros:
+            notes.append(f"{where}: macro binding (types not declared in C)")
+        else:
+            errors.append(f"{where}: no C declaration or macro")
+        return errors, notes
+    cparams, cresult, variadic = funcs[b["c"]]
+    aparams = [p for p in b["params"] if p.strip()]
+    if not variadic and len(aparams) != len(cparams):
+        errors.append(f"{where}: {len(aparams)} ATS parameters, {len(cparams)} in C")
+        return errors, notes
+    pairs = list(zip(aparams, cparams)) + [(b["result"], cresult)]
+    for index, (ats, c) in enumerate(pairs):
+        role = "result" if index == len(pairs) - 1 else f"parameter {index + 1}"
+        a, k = ats_class(ats), c_class(c)
+        if k[0] == "unknown":
+            notes.append(f"{where}: {role} C type '{c}' not classified")
+        elif a[0] != k[0] or (a[0] in ("int", "float") and a[1] != k[1]):
+            errors.append(f"{where}: {role} ATS '{ats.strip()}' vs C '{c}'")
+        elif a[0] == "int" and a[2] != k[2]:
+            notes.append(f"{where}: {role} signedness ATS '{ats.strip()}' vs C '{c}'")
+    return errors, notes
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--build-dir", default=str(ROOT / "build"))
+    ap.add_argument("--verbose", action="store_true", help="print notes too")
+    args = ap.parse_args(argv)
+    cfg = gate.Config.load(gate.CONFIG)
+    files = gate.read_tree(False)
+    bindings = ats_bindings(files, cfg)
+    funcs, macros = clang_view(probe_source(files, cfg), pathlib.Path(args.build_dir))
+    errors, notes = [], []
+    for b in bindings:
+        e, n = compare(b, funcs, macros)
+        errors += e
+        notes += n
+    for line in errors:
+        print("error:", line)
+    if args.verbose:
+        for line in notes:
+            print("note:", line)
+    macro_count = sum(1 for n in notes if "macro binding" in n)
+    print(f"event=c_bindings status={'failed' if errors else 'ok'} bindings={len(bindings)} "
+          f"errors={len(errors)} macro_bindings={macro_count} notes={len(notes) - macro_count}", file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

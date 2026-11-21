@@ -10,8 +10,8 @@ staload "data_text/normalization/normalization_types.sats"
 staload "text/normalization/normalization_fixture.sats"
 staload "data_text/normalization/normalization_load.sats"
 staload "data_text/normalization/normalization_data.sats"
-extern fun normalization_test_exhausted(): int = "mac#anth_die_int"
-extern fun normalization_part_invalid(): NormalizationTestPart = "mac#anth_die_box"
+fun normalization_test_exhausted(): int = anth_die_int()
+fun normalization_part_invalid(): NormalizationTestPart = anth_die_box()
 
 fun part_of(code: int): NormalizationTestPart = case+ code of
   | 48 => SpecificPart() | 49 => CharacterPart() | 50 => CanonicalPart() | 51 => CompatibilityPart()

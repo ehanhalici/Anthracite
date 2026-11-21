@@ -7,8 +7,8 @@ staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
-extern fun bracket_invalid(): BracketKind = "mac#anth_die_box"
-extern fun bracket_exhausted(): int = "mac#anth_die_int"
+fun bracket_invalid(): BracketKind = anth_die_box()
+fun bracket_exhausted(): int = anth_die_int()
 
 implement bidi_bracket_kind_of(code) = case+ code of
   | 0 => NoBracket() | 1 => OpenBracket() | 2 => CloseBracket() | _ => bracket_invalid()

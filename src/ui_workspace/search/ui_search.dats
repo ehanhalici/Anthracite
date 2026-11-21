@@ -50,7 +50,6 @@ fun refresh_files{n:nat} .<n>. (left: int(n),files: !Buf,paths: !Buf,pattern: !L
     var path=buf_make(length) val ()=buffer_append_range(path,paths,off,iadd(off,length))
     val result=search_append_file(path,tabs,pattern,file,hits,meta,jumps,rows) val ()=buf_free(path)
   in refresh_files(left-1,files,paths,pattern,tabs,iadd(file,1),hits,meta,jumps,rows) end
-extern fun pause_microseconds(us: int): int = "mac#usleep"
 macdef SEARCH_PARALLEL_POLL_MICROSECONDS = 50
 macdef SEARCH_PARALLEL_POLL_LIMIT = 2000000
 (* Waits for the workers (bounded: about 100 s), merging as chunks finish. *)
@@ -58,11 +57,11 @@ fun refresh_parallel{n:nat} .<n>. (left: int(n),files: !Buf,paths: !Buf,query: !
   pattern: !LiteralPattern,hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): void =
   if left = 0 then search_parallel_cancel() else let
     val step=search_parallel_step(files,paths,query,map,tabs,pattern,hits,meta,jumps,rows)
-  in if step.done then () else let val _=pause_microseconds(SEARCH_PARALLEL_POLL_MICROSECONDS)
+  in if step.done then () else let val _=os_pause_microseconds(SEARCH_PARALLEL_POLL_MICROSECONDS)
     in refresh_parallel(left-1,files,paths,query,map,tabs,pattern,hits,meta,jumps,rows) end end
 fun settle{n:nat} .<n>. (left: int(n)): void =
   if left = 0 then () else if ile(search_inflight(),0) then () else let
-    val ()=search_parallel_settle() val _=pause_microseconds(SEARCH_PARALLEL_POLL_MICROSECONDS)
+    val ()=search_parallel_settle() val _=os_pause_microseconds(SEARCH_PARALLEL_POLL_MICROSECONDS)
   in settle(left-1) end
 fun refresh_all(files: !Buf,paths: !Buf,query: !Buf,tabs: !Tabs,pattern: !LiteralPattern,
   hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): void =
@@ -90,7 +89,7 @@ in if ieq(buf_len(q),0) then () else case+ literal_pattern_open_default(q) of
 implement search_dir(path, q, hits, hmeta, hn, depth) =
   refresh_search(path, q, hits, hmeta, hn)
 
-extern fun hit_head_fuel_exhausted(hmeta: !Buf, r: int): int = "mac#anth_die_int"
+fun hit_head_fuel_exhausted(hmeta: !Buf, r: int): int = anth_die_int()
 
 fun hit_head_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hmeta: !Buf, r: int): int =
   if recursion_fuel_available(recfuel) then (

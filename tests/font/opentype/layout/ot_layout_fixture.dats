@@ -15,7 +15,7 @@ staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
 
-extern fun layout_bad_fixture(): int = "mac#anth_die_int"
+fun layout_bad_fixture(): int = anth_die_int()
 fun copy {n:nat} .<n>. (n: int(n),s: string,b: !Buf,i: int): void =
   if n = 0 then () else let val ()=buf_set(b,i,c_str_byte(s,i))
     in copy(n-1,s,b,iadd(i,1)) end

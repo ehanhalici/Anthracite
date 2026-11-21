@@ -6,8 +6,8 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_row.sats"
-extern fun norm_kind_invalid(): DecompositionKind = "mac#anth_die_box"
-extern fun norm_row_exhausted(): int = "mac#anth_die_int"
+fun norm_kind_invalid(): DecompositionKind = anth_die_box()
+fun norm_row_exhausted(): int = anth_die_int()
 
 implement normalization_kind_of(code) = case+ code of
   | 0 => NoMapping() | 1 => CanonicalMapping() | 2 => CompatibilityMapping() | _ => norm_kind_invalid()

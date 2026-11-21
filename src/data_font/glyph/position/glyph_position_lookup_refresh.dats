@@ -19,7 +19,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
-extern fun lookup_refresh_failed(): int = "mac#anth_die_int"
+fun lookup_refresh_failed(): int = anth_die_int()
 fun accepted{n:nat}(b: !Buf,p: !OtPositionPayload,m: !GlyphMetadata,s: !GlyphStorage(n),core: GlyphCore,previous: int): bool = case+ p of
   | PositionPayloadVacant() => let val failed=lookup_refresh_failed() in false end
   | PositionPayloadBase(t) => glyph_position_mark_base_accept(m,s,core,previous) orelse gpos_mark_matrix_target(b,t,core.glyph)
