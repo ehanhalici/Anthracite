@@ -50,14 +50,14 @@ fun snippet(source: !Buf,state: ResultCursor,finish: int,text: &Buf >> _,metadat
   val stop=aligned(UTF8_MAX_SEQUENCE_BYTES,source,raw_en,imin(length,iadd(raw_en,UTF8_MAX_SEQUENCE_BYTES)))
 in append_row(source,start,stop,isub(state.offset,start),isub(imin(finish,stop),state.offset),text,metadata,row) end
 fun emit_ranges{n:nat} .<n>. (left: int(n),source: !Buf,ranges: !Buf,file: int,i: int,state: ResultCursor,
-  text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): int =
-  if left = 0 then 0 else if ige(rows,SEARCH_RESULT_LIMIT) then 0 else let
+  text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _,emitted: int): int =
+  if left = 0 then emitted else if ige(rows,SEARCH_RESULT_LIMIT) then emitted else let
     val at=buf_get32(ranges,iadd(imul(i,LITERAL_RANGE_WORDS),LITERAL_RANGE_START))
     val finish=buf_get32(ranges,iadd(imul(i,LITERAL_RANGE_WORDS),LITERAL_RANGE_FINISH))
     val next=cursor(airlock_nat(isub(at,state.offset)),source,state)
     val ()=snippet(source,next,finish,text,metadata,rows)
     val ()=append_jump(jumps,rows,file,next.line,isub(at,next.lineStart)) val ()=rows := iadd(rows,1)
-  in iadd(1,emit_ranges(left-1,source,ranges,file,iadd(i,1),next,text,metadata,jumps,rows)) end
+  in emit_ranges(left-1,source,ranges,file,iadd(i,1),next,text,metadata,jumps,rows,iadd(emitted,1)) end
 fun append_collected(source: !Buf,path: !Buf,ranges: !Buf,count: int,file: int,
   text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult =
   if ile(count,0) then @{matches=0,truncated=ilt(count,0)} else if ige(rows,isub(SEARCH_RESULT_LIMIT,1)) then @{matches=0,truncated=true}
@@ -65,7 +65,7 @@ fun append_collected(source: !Buf,path: !Buf,ranges: !Buf,count: int,file: int,
     val header_row=rows
     val ()=append_row(path,0,buf_len(path),SEARCH_RESULT_FILE_HEADER,0,text,metadata,rows)
     val ()=append_jump(jumps,rows,file,0,0) val ()=rows := iadd(rows,1)
-    val n=emit_ranges(airlock_nat(count),source,ranges,file,0,@{offset=0,line=0,lineStart=0},text,metadata,jumps,rows)
+    val n=emit_ranges(airlock_nat(count),source,ranges,file,0,@{offset=0,line=0,lineStart=0},text,metadata,jumps,rows,0)
     val ()=buf_set32(metadata,iadd(row_base(header_row),SEARCH_RESULT_MATCH_LENGTH),n)
   in @{matches=n,truncated=ilt(n,count)} end
 implement search_append_matches(source,path,pattern,file,text,metadata,jumps,rows) = let

@@ -4,58 +4,19 @@ in
   run_edit_cmd(d, cmd)
 end
 
-fun tabs_cmd_impl_fuel_exhausted(ts: Tabs, idx: int, cmd: Cmd): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
+implement tabs_cmd(ts, idx, cmd) = let
+  implement tab_at$work<>(doc, path, title, scroll) = run_cmd(doc, cmd)
+in tabs_at<>(ts, idx) end
 
-fun tabs_cmd_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, cmd: Cmd): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) then run_cmd(doc, cmd) else ()
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest) else TCons(doc, path, title, sc, tabs_cmd_impl_with_fuel(recfuel - 1, rest, isub(idx, 1), cmd))
-      end
-  ) else tabs_cmd_impl_fuel_exhausted(ts, idx, cmd)
-
-fun tabs_cmd_impl(ts: Tabs, idx: int, cmd: Cmd): Tabs = tabs_cmd_impl_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, cmd)
-
-implement tabs_cmd(ts, idx, cmd) = tabs_cmd_impl(ts, idx, cmd)
-
-fun tabs_ins_impl_fuel_exhausted(ts: Tabs, idx: int, p: ptr, n: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun tabs_ins_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, p: ptr, n: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) andalso igt(n, 0) then doc_insert(doc, p, n) else ()
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest) else TCons(doc, path, title, sc, tabs_ins_impl_with_fuel(recfuel - 1, rest, isub(idx, 1), p, n))
-      end
-  ) else tabs_ins_impl_fuel_exhausted(ts, idx, p, n)
-
-fun tabs_ins_impl(ts: Tabs, idx: int, p: ptr, n: int): Tabs = tabs_ins_impl_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, p, n)
-
-implement tabs_ins(ts, idx, p, n) = tabs_ins_impl(ts, idx, p, n)
+implement tabs_ins(ts, idx, p, n) = let
+  implement tab_at$work<>(doc, path, title, scroll) = if igt(n, 0) then doc_insert(doc, p, n) else ()
+in tabs_at<>(ts, idx) end
 
 implement tabs_ins_buf(ts, idx, b, n) = tabs_ins(ts, idx, buf_ptr(b), n)
 
-fun tabs_scroll_impl_fuel_exhausted(ts: Tabs, idx: int, dv: int, lim: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun tabs_scroll_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, dv: int, lim: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val sc2 = if ieq(idx, 0) then imax(0, imin(lim, iadd(sc, dv))) else sc
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc2, rest) else TCons(doc, path, title, sc2, tabs_scroll_impl_with_fuel(recfuel - 1, rest, isub(idx, 1), dv, lim))
-      end
-  ) else tabs_scroll_impl_fuel_exhausted(ts, idx, dv, lim)
-
-fun tabs_scroll_impl(ts: Tabs, idx: int, dv: int, lim: int): Tabs = tabs_scroll_impl_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, dv, lim)
-
-implement tabs_scroll(ts, idx, dv, lim) = tabs_scroll_impl(ts, idx, dv, lim)
+implement tabs_scroll(ts, idx, dv, lim) = let
+  implement tab_at$work<>(doc, path, title, scroll) = scroll := imax(0, imin(lim, iadd(scroll, dv)))
+in tabs_at<>(ts, idx) end
 
 fun tabs_get_scroll_fuel_exhausted(ts: !Tabs, idx: int): int = anth_die_int()
 
@@ -69,34 +30,13 @@ fun tabs_get_scroll_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tab
 
 implement tabs_get_scroll(ts, idx) = tabs_get_scroll_m(airlock_nat(MAX_REC_FUEL), ts, idx)
 
-fun tabs_set_scroll_fuel_exhausted(ts: Tabs, idx: int, nsc: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
+implement tabs_set_scroll(ts, idx, sc) = let
+  implement tab_at$work<>(doc, path, title, scroll) = scroll := imax(0, sc)
+in tabs_at<>(ts, idx) end
 
-fun tabs_set_scroll_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, nsc: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) =>
-        if ieq(idx, 0) then TCons(doc, path, title, imax(0, nsc), rest)
-        else TCons(doc, path, title, sc, tabs_set_scroll_m(recfuel - 1, rest, isub(idx, 1), nsc))
-  ) else tabs_set_scroll_fuel_exhausted(ts, idx, nsc)
-
-implement tabs_set_scroll(ts, idx, sc) = tabs_set_scroll_m(airlock_nat(MAX_REC_FUEL), ts, idx, sc)
-
-fun tabs_set_caret_fuel_exhausted(ts: Tabs, idx: int, c: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun tabs_set_caret_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, c: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) then doc_set_caret_move(doc, c) else ()
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest)
-        else TCons(doc, path, title, sc, tabs_set_caret_m(recfuel - 1, rest, isub(idx, 1), c))
-      end
-  ) else tabs_set_caret_fuel_exhausted(ts, idx, c)
-
-implement tabs_set_caret(ts, idx, c) = tabs_set_caret_m(airlock_nat(MAX_REC_FUEL), ts, idx, c)
+implement tabs_set_caret(ts, idx, c) = let
+  implement tab_at$work<>(doc, path, title, scroll) = doc_set_caret_move(doc, c)
+in tabs_at<>(ts, idx) end
 
 fun tabs_sync_cursor_focus_m {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), ts: !Tabs, focused: bool, active_idx: int, i: int
@@ -233,24 +173,9 @@ fun tabs_sync_vfs_impl(ts: !Tabs, idx: int): void = tabs_sync_vfs_impl_with_fuel
 
 implement tabs_sync_vfs(ts, idx) = tabs_sync_vfs_impl(ts, idx)
 
-fun tabs_save_all_physical_impl_fuel_exhausted(ts: !Tabs): void = anth_die_void()
-
-fun tabs_save_all_physical_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | @TNil() => fold@(ts)
-    | @TCons(doc, path, title, sc, rest) => let
-        val () = if save_ok(doc, path) then () else ()
-        val () = tabs_save_all_physical_impl_with_fuel(recfuel - 1, rest)
-        val () = seen_int(sc)
-      in
-        fold@(ts)
-      end
-  ) else tabs_save_all_physical_impl_fuel_exhausted(ts)
-
-fun tabs_save_all_physical_impl(ts: !Tabs): void = tabs_save_all_physical_impl_with_fuel(airlock_nat(MAX_REC_FUEL), ts)
-
-implement tabs_save_all_physical(ts) = tabs_save_all_physical_impl(ts)
+implement tabs_save_all_physical(ts) = let
+  implement tab_each$work<>(doc, path, title, scroll) = if save_ok(doc, path) then () else ()
+in tabs_each<>(ts) end
 
 datatype FlushPolicy = FlushAll | FlushDirtyOnly
 

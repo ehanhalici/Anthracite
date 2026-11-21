@@ -20,21 +20,16 @@ implement tabs_free(ts) = tabs_free_with_fuel(airlock_nat(MAX_REC_FUEL), ts)
 
 fun tabs_len_fuel_exhausted(ts: !Tabs): int = anth_die_int()
 
-fun tabs_len_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs): int =
+fun tabs_len_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, acc: int): int =
   if recursion_fuel_available(recfuel) then (
     case+ ts of
-    | @TNil() => (fold@(ts); 0)
-    | @TCons(doc, _p, _t, _s, rest) => let
-        val n = iadd(tabs_len_with_fuel(recfuel - 1, rest), 1)
+    | TNil() => acc
+    | TCons(doc, _p, _t, _s, rest) => let
         val () = doc_touch(doc)
-      in
-        fold@(ts); n
-      end
-
-  (* Yolu bos olan belge kaydedilecek bir sey olmadigi icin basarili sayilir. *)
+      in tabs_len_with_fuel(recfuel - 1, rest, iadd(acc, 1)) end
   ) else tabs_len_fuel_exhausted(ts)
 
-implement tabs_len(ts) = tabs_len_with_fuel(airlock_nat(MAX_REC_FUEL), ts)
+implement tabs_len(ts) = tabs_len_with_fuel(airlock_nat(MAX_REC_FUEL), ts, 0)
 
 fun save_ok(doc: !Doc, path: !Buf): bool =
   if is_image_path(path) then true

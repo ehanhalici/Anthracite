@@ -49,23 +49,23 @@ fun he_get_at_exhausted(es: !HistEntryList): bool = anth_die_bool()
 fun th_append_exhausted(hl: TabHistList, es: HistEntryList): TabHistList = let val ()=anth_die_drop(hl) val ()=anth_die_drop(es) in anth_die_box() end
 fun th_drop_exhausted(hl: TabHistList): TabHistList = let val ()=anth_die_drop(hl) in anth_die_box() end
 
-fun he_len_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), es: !HistEntryList): int =
+fun he_len_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), es: !HistEntryList, acc: int): int =
   if recursion_fuel_available(recfuel) then (
     case+ es of
-    | HENil() => 0
-    | HECons(_, _, _, rest) => iadd(1, he_len_m(recfuel - 1, rest))
+    | HENil() => acc
+    | HECons(_, _, _, rest) => he_len_m(recfuel - 1, rest, iadd(acc, 1))
   ) else he_len_exhausted(es)
 
-fun he_len(es: !HistEntryList): int = he_len_m(airlock_nat(MAX_REC_FUEL), es)
+fun he_len(es: !HistEntryList): int = he_len_m(airlock_nat(MAX_REC_FUEL), es, 0)
 
-fun th_len_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hl: !TabHistList): int =
+fun th_len_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hl: !TabHistList, acc: int): int =
   if recursion_fuel_available(recfuel) then (
     case+ hl of
-    | THNil() => 0
-    | THCons(_, _, rest) => iadd(1, th_len_m(recfuel - 1, rest))
+    | THNil() => acc
+    | THCons(_, _, rest) => th_len_m(recfuel - 1, rest, iadd(acc, 1))
   ) else th_len_exhausted(hl)
 
-implement tab_hist_len(hl) = th_len_m(airlock_nat(MAX_REC_FUEL), hl)
+implement tab_hist_len(hl) = th_len_m(airlock_nat(MAX_REC_FUEL), hl, 0)
 
 fun he_clone_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), es: !HistEntryList): HistEntryList =
   if recursion_fuel_available(recfuel) then (

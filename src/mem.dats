@@ -89,7 +89,7 @@ fun word_put{l:addr}{n:nat}(
 
 fun make_pos{n:pos}(n: int(n)): Buf_(n) = let
   val (pf, pfgc | p) = malloc_gc(i2sz(n+1))
-  val () = c_memset(p, 0, g1int2uint_int_size(n+1))
+  val _ = c_memset(p, 0, g1int2uint_int_size(n+1))
   val () = mem_note_alloc(n)
   val A = arrayptr_encode(b0ytes2bytes_v(pf), pfgc | p)
 in
@@ -99,9 +99,9 @@ end
 fun resize_pos{n:pos}(b: &Buf >> _, n: int(n)): void = let
   val+~BUF(A, cap, len) = b
   val (pf, pfgc | p) = malloc_gc(i2sz(n+1))
-  val () = c_memset(p, 0, g1int2uint_int_size(n+1))
+  val _ = c_memset(p, 0, g1int2uint_int_size(n+1))
   val ncopy: int = (if cap < n then cap else n): int
-  val () = c_memcpy(p, arrayptr2ptr(A), g0int2uint_int_size(ncopy))
+  val _ = c_memcpy(p, arrayptr2ptr(A), g0int2uint_int_size(ncopy))
   val () = arrayptr_free(A)
   val () = mem_note_freed(cap)
   val () = mem_note_alloc(n)
@@ -235,7 +235,7 @@ implement buf_append(b, p, n) = let
   val () =
     if n > 0 then let
       val+@BUF(A, cap, ln) = b
-      val () = c_memcpy(ptr_add<byte>(arrayptr2ptr(A), len), p, g0int2uint_int_size(n))
+      val _ = c_memcpy(ptr_add<byte>(arrayptr2ptr(A), len), p, g0int2uint_int_size(n))
     in
       fold@(b)
     end else ()
@@ -255,7 +255,7 @@ end
 implement buf_zero(b) =
   case+ b of
   | @BUF(A, cap, len) => let
-      val () = c_memset(arrayptr2ptr(A), 0, g0int2uint_int_size(cap))
+      val _ = c_memset(arrayptr2ptr(A), 0, g0int2uint_int_size(cap))
       val () = len := 0
     in
       fold@(b)

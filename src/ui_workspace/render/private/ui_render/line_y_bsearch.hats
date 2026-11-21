@@ -91,13 +91,13 @@ end
 fun plain_px_count_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, st: int, en: int, max_w: int, scratch: &Buf >> _): int = anth_die_int()
 
 fun plain_px_count_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, st: int, en: int, max_w: int, scratch: &Buf >> _
+  recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, st: int, en: int, max_w: int, scratch: &Buf >> _, rows: int
 ): int =
   if recursion_fuel_available(recfuel) then
-    if ige(st, en) then 0 else let
+    if ige(st, en) then rows else let
       val next = plain_px_end(f, r, d, st, en, max_w, scratch)
     in
-      iadd(1, plain_px_count_with_fuel(recfuel - 1, f, r, d, next, en, max_w, scratch))
+      plain_px_count_with_fuel(recfuel - 1, f, r, d, next, en, max_w, scratch, iadd(rows, 1))
     end
   else plain_px_count_fuel_exhausted(f, r, d, st, en, max_w, scratch)
 

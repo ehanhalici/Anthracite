@@ -20,10 +20,10 @@ fun closed_docs_free_with_fuel{f:nat} .<f>. (fuel: int f, kept: ClosedDocs): voi
   else anth_die_drop(kept)
 implement closed_docs_free(kept) = closed_docs_free_with_fuel(airlock_nat(MAX_REC_FUEL), kept)
 
-fun closed_count{n:nat} .<n>. (left: int(n), kept: !ClosedDocs): int =
-  if left = 0 then 0 else case+ kept of
-  | ClosedNone() => 0 | ClosedKept(path, stamp, bytes, doc, rest) => iadd(1, closed_count(left - 1, rest))
-implement closed_docs_count(kept) = closed_count(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept)
+fun closed_count{n:nat} .<n>. (left: int(n), kept: !ClosedDocs, acc: int): int =
+  if left = 0 then acc else case+ kept of
+  | ClosedNone() => acc | ClosedKept(path, stamp, bytes, doc, rest) => closed_count(left - 1, rest, iadd(acc, 1))
+implement closed_docs_count(kept) = closed_count(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, 0)
 
 fun closed_drop_all(kept: ClosedDocs): ClosedDocs = let val () = closed_docs_free(kept) in ClosedNone() end
 (* Keeps the first entries while both limits hold; frees the rest. *)

@@ -33,14 +33,14 @@ fun hist_drop_oldest(h: Hist): Hist = hist_drop_oldest_with_fuel(airlock_nat(MAX
 
 fun hist_len_fuel_exhausted(h: !Hist): int = anth_die_int()
 
-fun hist_len_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: !Hist): int =
+fun hist_len_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: !Hist, acc: int): int =
   if recursion_fuel_available(recfuel) then (
     case+ h of
-    | HNil() => 0
-    | HCons(_, _, rest) => iadd(1, hist_len_with_fuel(recfuel - 1, rest))
+    | HNil() => acc
+    | HCons(_, _, rest) => hist_len_with_fuel(recfuel - 1, rest, iadd(acc, 1))
   ) else hist_len_fuel_exhausted(h)
 
-fun hist_len(h: !Hist): int = hist_len_with_fuel(airlock_nat(MAX_REC_FUEL), h)
+fun hist_len(h: !Hist): int = hist_len_with_fuel(airlock_nat(MAX_REC_FUEL), h, 0)
 
 fun hist_trim(h: Hist): Hist =
   case+ ige(hist_len(h), 35) of

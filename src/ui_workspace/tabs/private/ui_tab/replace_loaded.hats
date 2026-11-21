@@ -138,56 +138,17 @@ fun tabs_clone_tab_with_fuel {recfuel:nat} .<recfuel>. (
 
 implement tabs_clone_tab(ts, idx) = tabs_clone_tab_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx)
 
-fun tabs_toggle_impl_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
+implement tabs_toggle(ts, idx, ni) = let
+  implement tab_at$work<>(doc, path, title, scroll) = if ige(ni, 0) then doc_toggle(doc, ni) else ()
+in tabs_at<>(ts, idx) end
 
-fun tabs_toggle_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, ni: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) andalso ige(ni, 0) then doc_toggle(doc, ni) else ()
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest) else TCons(doc, path, title, sc, tabs_toggle_impl_with_fuel(recfuel - 1, rest, isub(idx, 1), ni))
-      end
-  ) else tabs_toggle_impl_fuel_exhausted(ts, idx, ni)
+implement tabs_toggle_deep(ts, idx, ni) = let
+  implement tab_at$work<>(doc, path, title, scroll) = if ige(ni, 0) then doc_toggle_deep(doc, ni) else ()
+in tabs_at<>(ts, idx) end
 
-fun tabs_toggle_impl(ts: Tabs, idx: int, ni: int): Tabs = tabs_toggle_impl_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, ni)
-
-implement tabs_toggle(ts, idx, ni) = tabs_toggle_impl(ts, idx, ni)
-
-fun tabs_toggle_deep_impl_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun tabs_toggle_deep_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, ni: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) andalso ige(ni, 0) then doc_toggle_deep(doc, ni) else ()
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest) else TCons(doc, path, title, sc, tabs_toggle_deep_impl_with_fuel(recfuel - 1, rest, isub(idx, 1), ni))
-      end
-  ) else tabs_toggle_deep_impl_fuel_exhausted(ts, idx, ni)
-
-fun tabs_toggle_deep_impl(ts: Tabs, idx: int, ni: int): Tabs = tabs_toggle_deep_impl_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, ni)
-
-implement tabs_toggle_deep(ts, idx, ni) = tabs_toggle_deep_impl(ts, idx, ni)
-
-fun tabs_toggle_task_impl_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun tabs_toggle_task_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, ni: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) andalso ige(ni, 0) then doc_toggle_task(doc, ni) else ()
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest) else TCons(doc, path, title, sc, tabs_toggle_task_impl_with_fuel(recfuel - 1, rest, isub(idx, 1), ni))
-      end
-  ) else tabs_toggle_task_impl_fuel_exhausted(ts, idx, ni)
-
-fun tabs_toggle_task_impl(ts: Tabs, idx: int, ni: int): Tabs = tabs_toggle_task_impl_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, ni)
-
-implement tabs_toggle_task(ts, idx, ni) = tabs_toggle_task_impl(ts, idx, ni)
+implement tabs_toggle_task(ts, idx, ni) = let
+  implement tab_at$work<>(doc, path, title, scroll) = if ige(ni, 0) then doc_toggle_task(doc, ni) else ()
+in tabs_at<>(ts, idx) end
 
 fun doc_jump_loc(d: !Doc, line: int, col: int, mlen: int): void = let
   val target=imin(imax(0,line),imax(0,isub(doc_nlines(d),1)))
@@ -202,14 +163,3 @@ fun doc_jump_loc(d: !Doc, line: int, col: int, mlen: int): void = let
 in
 end
 
-fun tabs_jump_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, line: int, col: int, mlen: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) andalso ige(line, 0) then doc_jump_loc(doc, line, col, mlen) else ()
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest)
-        else TCons(doc, path, title, sc, tabs_jump_with_fuel(recfuel - 1, rest, isub(idx, 1), line, col, mlen))
-      end
-  ) else ts

@@ -1,4 +1,6 @@
-implement tabs_jump_span(ts, idx, line, col, mlen) = tabs_jump_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, line, col, mlen)
+implement tabs_jump_span(ts, idx, line, col, mlen) = let
+  implement tab_at$work<>(doc, path, title, scroll) = if ige(line, 0) then doc_jump_loc(doc, line, col, mlen) else ()
+in tabs_at<>(ts, idx) end
 implement tabs_jump(ts, idx, line, col) = tabs_jump_span(ts, idx, line, col, 0)
 
 fun tabs_find_doc_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int, q: !Buf, from: int, dir: int): int =
@@ -19,33 +21,13 @@ fun doc_select_rng(doc: !Doc, st: int, en: int): void = let
 in
 end
 
-fun tabs_select_range_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, st: int, en: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) andalso ige(st, 0) then doc_select_rng(doc, st, en) else ()
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest)
-        else TCons(doc, path, title, sc, tabs_select_range_with_fuel(recfuel - 1, rest, isub(idx, 1), st, en))
-      end
-  ) else ts
+implement tabs_select_range(ts, idx, st, en) = let
+  implement tab_at$work<>(doc, path, title, scroll) = if ige(st, 0) then doc_select_rng(doc, st, en) else ()
+in tabs_at<>(ts, idx) end
 
-implement tabs_select_range(ts, idx, st, en) = tabs_select_range_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, st, en)
-
-fun tabs_select_word_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, pos: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val _ = if ieq(idx, 0) then doc_select_word_at(doc, pos) else false
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest)
-        else TCons(doc, path, title, sc, tabs_select_word_with_fuel(recfuel - 1, rest, isub(idx, 1), pos))
-      end
-  ) else ts
-
-implement tabs_select_word_at(ts, idx, pos) = tabs_select_word_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, pos)
+implement tabs_select_word_at(ts, idx, pos) = let
+  implement tab_at$work<>(doc, path, title, scroll) = let val _ = doc_select_word_at(doc, pos) in () end
+in tabs_at<>(ts, idx) end
 
 fun tabs_find_path_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, p: !Buf, cur: int): int =
   if recursion_fuel_available(recfuel) then (

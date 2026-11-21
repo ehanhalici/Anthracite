@@ -1,11 +1,11 @@
 fun pow2_fuel_exhausted(n: int): int = anth_die_int()
 
-fun pow2_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), n: int): int =
+fun pow2_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), n: int, acc: int): int =
   if recursion_fuel_available(recfuel) then (
-  if n <= 0 then 1 else imul(pow2_with_fuel(recfuel - 1, n - 1), 2)
+  if n <= 0 then acc else pow2_with_fuel(recfuel - 1, n - 1, imul(acc, 2))
   ) else pow2_fuel_exhausted(n)
 
-fun pow2(n: int): int = pow2_with_fuel(airlock_nat(MAX_REC_FUEL), n)
+fun pow2(n: int): int = pow2_with_fuel(airlock_nat(MAX_REC_FUEL), n, 1)
 
 fun ishl(a: int, n: int): int = imul(a, pow2(n))
 fun ishr(a: int, n: int): int = if n <= 0 then a else idiv(a, ishl(1, n))
@@ -174,12 +174,12 @@ fun deflate_length_extra_bits(c: int): int =
 
 fun lbase0_fuel_exhausted(e: int): int = anth_die_int()
 
-fun lbase0_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), e: int): int =
+fun lbase0_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), e: int, acc: int): int =
   if recursion_fuel_available(recfuel) then (
-    if ile(e, 1) then 11 else iadd(lbase0_with_fuel(recfuel - 1, isub(e, 1)), ishl(4, isub(e, 1)))
+    if ile(e, 1) then iadd(acc, 11) else lbase0_with_fuel(recfuel - 1, isub(e, 1), iadd(acc, ishl(4, isub(e, 1))))
   ) else lbase0_fuel_exhausted(e)
 
-fun lbase0(e: int): int = lbase0_with_fuel(airlock_nat(MAX_REC_FUEL), e)
+fun lbase0(e: int): int = lbase0_with_fuel(airlock_nat(MAX_REC_FUEL), e, 0)
 
 fun length_of(src: !Buf, n: int, st: &BitS >> _, c: int): int =
   if ilt(c, 265) then iadd(3, isub(c, 257))
@@ -196,9 +196,9 @@ fun dextra(c: int): int = if ilt(c, 4) then 0 else idiv(isub(c, 2), 2)
 
 fun dbase0_fuel_exhausted(e: int): int = anth_die_int()
 
-fun dbase0_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), e: int): int =
+fun dbase0_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), e: int, acc: int): int =
   if recursion_fuel_available(recfuel) then (
-    if ile(e, 0) then 1
-    else if ieq(e, 1) then 5
-    else iadd(dbase0_with_fuel(recfuel - 1, isub(e, 1)), ishl(1, e))
+    if ile(e, 0) then iadd(acc, 1)
+    else if ieq(e, 1) then iadd(acc, 5)
+    else dbase0_with_fuel(recfuel - 1, isub(e, 1), iadd(acc, ishl(1, e)))
   ) else dbase0_fuel_exhausted(e)

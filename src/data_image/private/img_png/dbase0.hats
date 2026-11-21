@@ -1,4 +1,4 @@
-fun dbase0(e: int): int = dbase0_with_fuel(airlock_nat(MAX_REC_FUEL), e)
+fun dbase0(e: int): int = dbase0_with_fuel(airlock_nat(MAX_REC_FUEL), e, 0)
 
 fun dist_of(src: !Buf, n: int, st: &BitS >> _, c: int): int =
   if ilt(c, 4) then iadd(c, 1)

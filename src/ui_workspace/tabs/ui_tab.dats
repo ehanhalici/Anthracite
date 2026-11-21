@@ -22,6 +22,7 @@ macdef REPLACE_LOADED_TITLE_INITIAL_BYTES = 8
 
 
 (* Private implementation groups share this owner and its linear representation. *)
+#include "ui_workspace/tabs/private/ui_tab/tab_walk.hats"
 #include "ui_workspace/tabs/private/ui_tab/touch_doc.hats"
 #include "ui_workspace/tabs/private/ui_tab/run_cmd.hats"
 #include "ui_workspace/tabs/private/ui_tab/replace_loaded.hats"

@@ -181,7 +181,7 @@ fun draw_rtl_view_slice(f: !Font,r: !Rend,d: !Doc,start: int,finish: int,colx: i
   val line=doc_line_of(d,start)
   val max_width=imul(doc_get_wrap(d),UI_WRAP_CELL_WIDTH)
   val text_width=font_width_buf(f,r,scratch,slice_bytes)
-  val rows=plain_px_count_with_fuel(airlock_nat(MAX_REC_FUEL),f,r,d,start,finish,max_width,scratch)
+  val rows=plain_px_count_with_fuel(airlock_nat(MAX_REC_FUEL),f,r,d,start,finish,max_width,scratch,0)
   val y=isub(iadd(oy,doc_line_y(d,line)),scroll)
   val ()=plain_px_draw_with_fuel(airlock_nat(MAX_REC_FUEL),f,r,d,start,finish,colx,y,line_height,max_width,0,scratch)
   val ()=pen_line := pen_pack(line,rows)

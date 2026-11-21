@@ -144,7 +144,7 @@ def clang_view(probe: str, build_dir: pathlib.Path) -> tuple[dict, set]:
     home = os.environ.get("PATSHOME")
     if not home:
         raise SystemExit("c_bindings: PATSHOME is not set (run inside nix-shell)")
-    flags = ["-I", home, "-I", f"{home}/ccomp/runtime", "-I", str(ROOT / "src"), "-I", str(ROOT / "tests"),
+    flags = ["-I", home, "-I", f"{home}/ccomp/runtime", "-I", str(ROOT / "src"), "-I", str(ROOT / "tests"), "-I", str(ROOT / "vendor"),
              "-I", str(build_dir), "-D_GNU_SOURCE", "-DATS_MEMALLOC_LIBC", "-w"]
     with tempfile.TemporaryDirectory() as tmp:
         path = pathlib.Path(tmp) / "probe.c"

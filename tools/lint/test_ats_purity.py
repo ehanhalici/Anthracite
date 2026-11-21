@@ -131,7 +131,10 @@ class Rules(unittest.TestCase):
         self.assertEqual(one(tail, "ATS014"), [])
         both = "fun all{n:nat} .<n>. (n: int n): bool = if n = 0 then true else ok(n) andalso all(n - 1)\n"
         self.assertEqual(one(both, "ATS014"), [])
-        bound = "fun f{n:nat} .<n>. (n: int n): int = if n = 0 then 0 else let val r = f(n - 1) in r end\n"
+        folded = ("fun take{n:nat} .<n>. (n: int n, xs: &L >> _): int = if n = 0 then 0 else case+ xs of\n"
+                  "  | @C(x, rest) => let val r = take(n - 1, rest) prval () = fold@(xs) in r end\n")
+        self.assertEqual(one(folded, "ATS014"), [])
+        bound = "fun f{n:nat} .<n>. (n: int n): int = if n = 0 then 0 else let val r = f(n - 1) in r + 1 end\n"
         self.assertIn("ATS014", one(bound, "ATS014"))
 
     def test_c_sources(self):

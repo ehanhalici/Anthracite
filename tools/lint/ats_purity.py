@@ -520,16 +520,31 @@ def _call_end(code: str, open_at: int, stop: int) -> int:
     return stop
 
 
+# Proof steps erased before code generation: ATS2 still emits a tail jump
+# (ATSINSmove_tlcal) for `val r = f(xs) prval () = fold@(l) in r end`.
+ERASED = r"(?:\s*prval\s*\(\)\s*=\s*fold@\([^()]*\))*"
+
+
+def _bound_tail(before: str, after: str) -> bool:
+    bound = re.search(r"\bval\s+(\w+|\(\))\s*=\s*$", before)
+    if not bound:
+        return False
+    name = re.escape(bound.group(1))
+    result = r"(?:\(\)|fold@\([^()]*\))" if bound.group(1) == "()" else name
+    return re.match(ERASED + r"\s*in\s+" + result + r"\s+end\b", after) is not None
+
+
 def non_tail_calls(code: str, body_start: int, body_end: int, calls: re.Pattern) -> int:
     count = 0
     for c in calls.finditer(code, body_start, body_end):
         before = code[max(body_start, c.start() - 40):c.start()]
-        if re.search(r"\bval\s+[^=]*=\s*$", before) or not TAIL_BEFORE.search(before):
-            count += 1
-            continue
         paren = code.find("(", c.start(1), body_end)
         after = code[_call_end(code, paren, body_end):body_end]
-        if not TAIL_AFTER.match(after):
+        if re.search(r"\bval\s+[^=]*=\s*$", before):
+            count += 0 if _bound_tail(before, after) else 1
+        elif not TAIL_BEFORE.search(before):
+            count += 1
+        elif not (TAIL_AFTER.match(after) or re.match(r"\s*;\s*fold@\([^()]*\)\s*\)", after)):
             count += 1
     return count
 

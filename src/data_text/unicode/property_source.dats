@@ -48,17 +48,17 @@ fun source_row{kind:int}(domain: PropertyDomain(kind), b: !Buf, p: int, en: int,
 fun property_source_exhausted(): int = anth_die_int()
 
 fun source_lines {n:nat}{kind:int} .<n>. (
-  n: int(n), domain: PropertyDomain(kind), b: !Buf, p: int, en: int, dense: !Buf
+  n: int(n), domain: PropertyDomain(kind), b: !Buf, p: int, en: int, dense: !Buf, errors: int
 ): int =
-  if ige(p,en) then 0 else if n = 0 then property_source_exhausted() else let
+  if ige(p,en) then errors else if n = 0 then property_source_exhausted() else let
     val finish = text_line_end(b,p,en)
     val valid = source_row(domain,b,text_skip_space(b,p,finish),finish,dense)
-  in iadd(if valid then 0 else 1,source_lines(n-1,domain,b,iadd(finish,1),en,dense)) end
+  in source_lines(n-1,domain,b,iadd(finish,1),en,dense,iadd(errors,if valid then 0 else 1)) end
 
 implement property_source_read(domain,path,dense) = case+ text_file_read(path) of
   | ~TextFileError(code) => false
   | ~TextFile(b) => let
       val n = buf_len(b)
-      val valid = igt(n,0) andalso ieq(source_lines(airlock_nat(n),domain,b,0,n,dense),0)
+      val valid = igt(n,0) andalso ieq(source_lines(airlock_nat(n),domain,b,0,n,dense,0),0)
       val () = buf_free(b)
     in valid end

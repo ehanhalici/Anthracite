@@ -48,9 +48,9 @@ fun plans_dispose_with_fuel{f:nat} .<f>. (fuel: int f,plans: NativePlanCache): v
     | ~NativePlansCons(plan,rest) => let val ()=native_shape_plan_dispose(plan) in plans_dispose_with_fuel(fuel-1,rest) end)
   else anth_die_drop(plans)
 implement native_shape_plans_dispose(plans) = plans_dispose_with_fuel(airlock_nat(MAX_REC_FUEL),plans)
-fun plans_length{n:nat} .<n>. (fuel: int(n),plans: !NativePlanCache): int =
-  if fuel = 0 then 0 else case+ plans of
-  | NativePlansEmpty() => 0 | NativePlansCons(plan,rest) => iadd(1,plans_length(fuel-1,rest))
+fun plans_length{n:nat} .<n>. (fuel: int(n),plans: !NativePlanCache,acc: int): int =
+  if fuel = 0 then acc else case+ plans of
+  | NativePlansEmpty() => acc | NativePlansCons(plan,rest) => plans_length(fuel-1,rest,iadd(acc,1))
 fun truncate{n:nat} .<n>. (left: int(n),plans: &NativePlanCache >> _): void =
   case+ plans of
   | NativePlansEmpty() => ()
@@ -72,4 +72,4 @@ implement native_shape_plan_keep(cache,plan) = let
   prval ()=fold@(cache)
 in () end
 implement native_shape_plans_count(cache) = let val+ NativeShapeCache(m,sub,pos,face,plans)=cache
-in plans_length(airlock_nat(iadd(NATIVE_PLAN_CACHE_ENTRIES,1)),plans) end
+in plans_length(airlock_nat(iadd(NATIVE_PLAN_CACHE_ENTRIES,1)),plans,0) end

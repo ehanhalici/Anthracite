@@ -14,12 +14,12 @@ staload "data_image/img_bmp.sats"
 
 fun pow2_fuel_exhausted(n: int): int = anth_die_int()
 
-fun pow2_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), n: int): int =
+fun pow2_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), n: int, acc: int): int =
   if recursion_fuel_available(recfuel) then (
-  if n <= 0 then 1 else imul(pow2_with_fuel(recfuel - 1, n - 1), 2)
+  if n <= 0 then acc else pow2_with_fuel(recfuel - 1, n - 1, imul(acc, 2))
   ) else pow2_fuel_exhausted(n)
 
-fun pow2(n: int): int = pow2_with_fuel(airlock_nat(MAX_REC_FUEL), n)
+fun pow2(n: int): int = pow2_with_fuel(airlock_nat(MAX_REC_FUEL), n, 1)
 
 fun ishl(a: int, n: int): int = imul(a, pow2(n))
 fun ishr(a: int, n: int): int = if n <= 0 then a else idiv(a, ishl(1, n))
