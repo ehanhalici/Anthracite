@@ -4,6 +4,11 @@ staload "mem.sats"
    against a remaining counter and an exhausted budget rejects the table with OtCapacity;
    it is a limit on untrusted work, not a recursion measure. *)
 macdef OT_WORK_BUDGET = 268435456
+(* Work budget of one gsub_ligatures_match call: rule and component comparisons a hostile
+   font's ligature sets may cost before the query answers LigatureBudget (a miss). It is an
+   honestly named limit on untrusted work, not a termination proof: the recursions it feeds
+   carry their own structural metrics (rule count, component count). *)
+macdef OT_LIGATURE_MATCH_BUDGET = 268435456
 (* Borrowed descriptors refer to an immutable parent font buffer. Owners keep
    descriptors with that buffer; no subtable bytes are cloned or globally cached. *)
 typedef OtSpan = @{offset=int,length=int}

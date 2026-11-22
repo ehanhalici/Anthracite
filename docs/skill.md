@@ -172,7 +172,8 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   argümanları `anth_die_drop` ile bırakırlar. C'ye bağlı tek bildirim
   `airlock.sats` içindeki `anth_die_void/int/bool/dbl/box/drop` ailesidir.
 - **Kilitsiz yeniden deneme:** CAS döngüleri (`remote_push`, `job_claim_at`)
-  `MAX_REC_FUEL` ile sınırlanır. Art arda o kadar başarısız CAS, protokolün
+  `CAS_RETRY_LIMIT` çekişme sınırıyla kesilir (sonlanma yakıtı ya da kanıt
+  değil; sayı diğer iş parçacıklarına bağlıdır). Art arda o kadar başarısız CAS, protokolün
   bozulduğu anlamına gelir ve süreç durdurulur.
 - **Sonlanmayan döngüler:** İşçi döngüsü ve başlatma beklemeleri
   (`worker_loop`, `await_init`, `await_pool`, `push_result`) toml'daki
