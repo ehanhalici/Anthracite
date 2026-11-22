@@ -12,8 +12,17 @@ staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/visual/visual_layout.sats"
-fun clear{n:nat} .<n>. (left: int(n),mask: !Buf,i: int): void =
-  if left = 0 then () else let val ()=buf_set(mask,i,0) in clear(left-1,mask,iadd(i,1)) end
+(* mask[i, i + left) = v; the entry test proves i + left <= capacity once. *)
+fun span_fill{c,n,i:nat | i + n <= c} .<n>. (left: int(n),mask: !BufN(c),i: int(i),v: int): void =
+  if left = 0 then () else let val ()=bufn_set(mask,i,v) in span_fill(left-1,mask,i+1,v) end
+fun span_fill_in{c:nat}(mask: !BufN(c),lo: int,hi: int,v: int): void = let
+  val a=airlock_nat(lo) val b=airlock_nat(hi)
+in if a > b then anth_die_void()
+  else if b <= bufn_capacity(mask) then span_fill(b - a,mask,a,v) else anth_die_void() end
+fun mask_fill(mask: &Buf >> _,lo: int,hi: int,v: int): void = let
+  val ()=buf_index_var(mask)
+  val ()=span_fill_in(mask,lo,hi,v)
+in buf_unindex_var(mask) end
 (* The list marker of an item: KMark directly under KLi. *)
 fun list_mark_item(d: !Doc, i: int): int = let
   val p_idx = doc_node_parent(d, i)
@@ -54,34 +63,34 @@ in
   orelse ine(anth_iand(doc_node_flags(d, i), FL_READ_HIDDEN), 0)
 end
 
-fun apply_callout_prefix_mask(d: !Doc, mask: !Buf, i: int, st: int): void = let
+fun apply_callout_prefix_mask(d: !Doc, mask: &Buf >> _, i: int, st: int): void = let
   val p_idx = doc_node_parent(d, i)
 in
   if ige(p_idx, 0) andalso is_kind(doc_node_kind(d, p_idx), KCallout) andalso ige(st, 0) then let
     val ls = doc_line_start(d, doc_line_of(d, st))
   in
-    if ige(ls, 0) andalso igt(st, ls) then clear(airlock_span(ls, st), mask, ls) else ()
+    if ige(ls, 0) andalso igt(st, ls) then mask_fill(mask, ls, st, 0) else ()
   end else ()
 end
 
-fun apply_preview_node_mask(d: !Doc, mask: !Buf, i: int, st: int, en: int): void = let
+fun apply_preview_node_mask(d: !Doc, mask: &Buf >> _, i: int, st: int, en: int): void = let
   val k = doc_node_kind(d, i)
   val () = apply_callout_prefix_mask(d, mask, i, st)
 in
   if hidden_markup(d, i) andalso ige(st, 0) andalso ilt(st, en) then
-    clear(airlock_span(st, en), mask, st)
+    mask_fill(mask, st, en, 0)
   else if is_bullet_mark(d, i) andalso ige(st, 0) andalso ilt(st, en) then
-    buf_set(mask, st, 2)
+    mask_fill(mask, st, iadd(st, 1), 2)
   else if is_kind(k, KEscape) andalso ige(st, 0) andalso ilt(st, en) then
-    buf_set(mask, st, 0)
+    mask_fill(mask, st, iadd(st, 1), 0)
   else if is_kind(k, KQuote) andalso ige(st, 0) then let
     val cs = doc_node_cstart(d, i)
   in
-    if igt(cs, st) then clear(airlock_span(st, cs), mask, st) else ()
+    if igt(cs, st) then mask_fill(mask, st, cs, 0) else ()
   end else ()
 end
 
-fun apply_node_mask(d: !Doc, key: VisualKey, mask: !Buf, i: int): void = let
+fun apply_node_mask(d: !Doc, key: VisualKey, mask: &Buf >> _, i: int): void = let
   val st = doc_node_start(d, i)
   val en = doc_node_end(d, i)
   val line = doc_line_of(d, st)
@@ -89,53 +98,71 @@ fun apply_node_mask(d: !Doc, key: VisualKey, mask: !Buf, i: int): void = let
   val is_raw = ige(line, key.rawStart) andalso ile(line, key.rawFinish)
 in
   if ieq(l_hid, 1) orelse is_on(doc_node_hidden(d, i)) then
-    (if ige(st, 0) andalso ilt(st, en) then clear(airlock_span(st, en), mask, st) else ())
+    (if ige(st, 0) andalso ilt(st, en) then mask_fill(mask, st, en, 0) else ())
   else if not(is_raw) then
     apply_preview_node_mask(d, mask, i, st, en)
   else ()
 end
 
-fun nodes{n:nat} .<n>. (left: int(n), d: !Doc, key: VisualKey, mask: !Buf, i: int): void =
+fun nodes{n:nat} .<n>. (left: int(n), d: !Doc, key: VisualKey, mask: &Buf >> _, i: int): void =
   if left = 0 then () else let
     val () = apply_node_mask(d, key, mask, i)
   in
     nodes(left - 1, d, key, mask, iadd(i, 1))
   end
 
-fun emit_bullet(text: !Buf, at: int): int = let
-  val () = buf_set(text, at, 226)
-  val () = buf_set(text, iadd(at, 1), 128)
-  val () = buf_set(text, iadd(at, 2), 162)
+(* U+2022 as UTF-8 at text[a, a + 3). *)
+fun emit_bullet{c,a:nat | a + 3 <= c}(text: !BufN(c), at: int(a)): int(a + 3) = let
+  val () = bufn_set(text, at, 226)
+  val () = bufn_set(text, at + 1, 128)
+  val () = bufn_set(text, at + 2, 162)
 in
-  iadd(at, 3)
+  at + 3
 end
 
-fun project{n:nat} .<n>. (left: int(n), d: !Doc, mask: !Buf, text: !Buf, map: !Buf, i: int, at: int): int =
-  if left = 0 then let val () = buf_set32(map, i, at) in at end else let
-    val () = buf_set32(map, i, at)
-    val m = buf_get(mask, i)
+(* Position i of n: mask[i] and map word i are inside by i + left <= n, the
+   output offset a <= 3i keeps text[a, a + 3) inside 3n. *)
+fun project{cm,ct,cp,k,i,a:nat | i + k <= cm; 3*(i + k) <= ct; 4*(i + k) + 4 <= cp; a <= 3*i} .<k>. (
+  left: int(k), d: !Doc, mask: !BufN(cm), text: !BufN(ct), map: !BufN(cp), i: int(i), at: int(a)
+): [r:nat | r <= 3*(i + k)] int(r) =
+  if left = 0 then let val () = bufn_set32(map, i, at) in at end else let
+    val () = bufn_set32(map, i, at)
+    val m = bufn_get(mask, i)
     val byte = doc_byte(d, i)
   in
-    if ieq(m, 2) then
-      project(left - 1, d, mask, text, map, iadd(i, 1), emit_bullet(text, at))
+    if ieq(m, 2) then project(left - 1, d, mask, text, map, i + 1, emit_bullet(text, at))
     else if ine(m, 0) orelse ieq(byte, 10) then let
-      val () = buf_set(text, at, byte)
-    in
-      project(left - 1, d, mask, text, map, iadd(i, 1), iadd(at, 1))
-    end else
-      project(left - 1, d, mask, text, map, iadd(i, 1), at)
+      val () = bufn_set(text, at, byte)
+    in project(left - 1, d, mask, text, map, i + 1, at + 1) end
+    else project(left - 1, d, mask, text, map, i + 1, at)
   end
+
+fun project_all{cm,ct,cp:nat}(d: !Doc, mask: !BufN(cm), text: !BufN(ct), map: !BufN(cp), n: int): int = let
+  val nn = airlock_nat(n)
+in if bufn_capacity(mask) >= nn then
+    (if bufn_capacity(text) >= 3*nn then
+      (if bufn_capacity(map) >= 4*nn + 4 then project(nn, d, mask, text, map, 0, 0) else anth_die_int())
+     else anth_die_int())
+  else anth_die_int() end
+
+fun project_buffers(d: !Doc, mask: &Buf >> _, text: &Buf >> _, map: &Buf >> _, n: int): int = let
+  val () = buf_index_var(mask)
+  val () = buf_index_var(text)
+  val () = buf_index_var(map)
+  val length = project_all(d, mask, text, map, n)
+  val () = buf_unindex_var(map)
+  val () = buf_unindex_var(text)
+  val () = buf_unindex_var(mask)
+in length end
 
 fun capacity(): VisualRows = anth_die_box()
 implement visual_projection_make(d, key) =
   if igt(doc_len(d), isub(MAX_REC_FUEL, 2)) then capacity() else let val n = doc_len(d)
-    val mask = buf_make(imax(1, n)) val () = buf_zero(mask)
-    fun fill{k:nat} .<k>. (left: int(k), mask: !Buf, i: int): void =
-      if left = 0 then () else let val () = buf_set(mask, i, 1) in fill(left - 1, mask, iadd(i, 1)) end
-    val () = fill(airlock_nat(n), mask, 0)
+    var mask = buf_make(imax(1, n)) val () = buf_zero(mask)
+    val () = mask_fill(mask, 0, n, 1)
     val () = nodes(airlock_nat(doc_nnodes(d)), d, key, mask, 0)
-    val text = buf_make(imax(1, imul(n, 3))) val map = buf_make(imul(iadd(n, 1), 4))
-    val length = project(airlock_nat(n), d, mask, text, map, 0, 0) val () = buf_free(mask) val () = buf_set_len(text, length)
+    var text = buf_make(imax(1, imul(n, 3))) var map = buf_make(imul(iadd(n, 1), 4))
+    val length = project_buffers(d, mask, text, map, n) val () = buf_free(mask) val () = buf_set_len(text, length)
     (* nlines+1 row offsets, then the pending-line count (visual_rows_pending). *)
     val words=iadd(doc_nlines(d),2)
     val lines=buf_make(imul(words,WORD32_BYTES)) val ()=buf_zero(lines) val ()=buf_set_len(lines,imul(words,WORD32_BYTES))
