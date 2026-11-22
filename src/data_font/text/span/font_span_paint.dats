@@ -17,14 +17,15 @@ fun part(f: !Font,r: !Rend,runs: !FontSpanRuns,i: int,p: FontSpanPart,paint: Tex
     | SpanSkipPart() => FontRunReady()
     | SpanTabPart() => let val ()=tab(r,p,paint,x,y,c) in FontRunReady() end
     | SpanTextPart() => slot(runs,i,f,r,paint,x+n_i2d(p.x)/64.0,y,c)
-fun walk{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,layout: !FontSpanLayout,paint: TextPaint,x: double,y: double,c: uint,i: int): FontRunStatus =
-  if left = 0 then FontRunReady() else let val+ FontSpanLayout(a,items,runs,rows,order,count,w,d)=layout
-    val row=buf_get32(order,i) val status=part(f,r,runs,row,font_span_part(layout,row),paint,x,y,c)
-  in case+ status of | FontRunReady() => walk(left-1,f,r,layout,paint,x,y,c,iadd(i,1))
+fun walk{m,i,k:nat | 4*(i+m) <= k} .<m>. (left: int(m),f: !Font,r: !Rend,layout: !FontSpanLayout,order: !BufN(k),
+  paint: TextPaint,x: double,y: double,c: uint,i: int(i)): FontRunStatus =
+  if left = 0 then FontRunReady() else let val+ FontSpanLayout(a,items,runs,rows,unused,count,w,d)=layout
+    val row=bufn_get32(order,i) val status=part(f,r,runs,row,font_span_part(layout,row),paint,x,y,c)
+  in case+ status of | FontRunReady() => walk(left-1,f,r,layout,order,paint,x,y,c,i+1)
     | FontRunFace() => status | FontRunScale() => status | FontRunOverflow() => status
     | FontRunRaster() => status | FontRunGraph() => status end
 implement font_span_paint(f,r,layout,paint,x,y,c) = let val+ FontSpanLayout(a,items,runs,rows,order,n,w,d)=layout
   val status=font_span_check(f,layout)
-in case+ status of | FontRunReady() => walk(n,f,r,layout,paint,x,y,c,0)
+in case+ status of | FontRunReady() => walk(n,f,r,layout,order,paint,x,y,c,0)
   | FontRunFace() => status | FontRunScale() => status | FontRunOverflow() => status
   | FontRunRaster() => status | FontRunGraph() => status end

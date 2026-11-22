@@ -20,8 +20,9 @@ fun skip_part(item: NativeTextItem): FontSpanPart = @{kind=SpanSkipPart(),start=
   sourceStart=item.sourceStart,sourceEnd=item.sourceEnd,level=item.level,width=0,x=0}
 fun installed(layout: !FontSpanLayout,index: int,item: NativeTextItem,run: FontNativeRun): Option_vt(FontSpanFailure) = let
   val+ FontSpanLayout(a,items,runs,rows,order,n,width,direction)=layout
-  val ()=font_span_runs_put(runs,index,run) val extent=font_span_runs_measure(runs,index)
-in if not(ready(extent.status)) orelse ilt(extent.xAdvance,0) then Some_vt(SpanOverflow()) else let
+  val fresh=font_span_runs_put(runs,index,run) val extent=font_span_runs_measure(runs,index)
+in if not(fresh) then Some_vt(SpanItems())
+  else if not(ready(extent.status)) orelse ilt(extent.xAdvance,0) then Some_vt(SpanOverflow()) else let
   val row: FontSpanPart= @{kind=SpanTextPart(),start=item.start,finish=item.finish,sourceStart=item.sourceStart,sourceEnd=item.sourceEnd,
     level=item.level,width=extent.xAdvance,x=0}
   val ()=font_span_set_part(layout,index,row)
