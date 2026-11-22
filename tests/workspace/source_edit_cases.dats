@@ -9,10 +9,10 @@ staload "ui_workspace/visual/source_navigation.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 fun failed(): int = anth_die_int()
-fun bytes(s: string): Buf = let val n=c_strlen(s) val b=buf_make(n)
-  fun copy{k:nat} .<k>. (left: int(k),i: int,b: !Buf,s: string): void =
-    if left = 0 then () else let val ()=buf_set(b,i,c_str_byte(s,i)) in copy(left-1,iadd(i,1),b,s) end
-  val ()=copy(airlock_nat(n),0,b,s) val ()=buf_set_len(b,n)
+fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
+  fun copy{c,k,j:nat} .<k>. (left: int(k),i: int(j),b: !BufN(c),s: string): void =
+    if left = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,i+1,b,s) end else ()
+  val ()=copy(airlock_nat(n),0,bn,s) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
 in b end
 fun score(ok: bool): int = if ok then 0 else 1
 fun caret(d: !Doc,c: int,a: int): int =
@@ -25,23 +25,23 @@ fun query(f: !Font,b: !Buf,at: int,expected: SourceBoundaries): int =
       andalso ieq(v.upper,expected.upper) andalso ieq(v.next,expected.next) then 0 else 1
 fun cluster{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,d: !Doc,b: !Buf,
   start: int,stop: int,i: int,scratch: &Buf >> _,acc: int): int =
-  if ige(i,stop) then acc else if fuel = 0 then iadd(acc,failed()) else let
+  if ige(i,stop) then acc else if fuel = 0 then iadd(acc,1) else let
     val errors=query(f,b,i,@{previous=start,lower=start,upper=stop,next=stop})
     val ()=doc_set_caret_move(d,i) val ()=edit(f,d,SourceLeft(),scratch) val left=caret(d,start,start)
     val ()=doc_set_caret_move(d,i) val ()=edit(f,d,SourceRight(),scratch) val right=caret(d,stop,stop)
   in cluster(fuel-1,f,d,b,start,stop,iadd(i,1),scratch,iadd(acc,errors+left+right)) end
 fun steps{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,d: !Doc,b: !Buf,
   positions: List0_vt(int),start: int,scratch: &Buf >> _,acc: int): int =
-  if fuel = 0 then iadd(acc,let val ()=list_vt_free(positions) in failed() end) else case+ positions of | ~list_vt_nil() => acc | ~list_vt_cons(stop,tail) => let
+  if fuel = 0 then iadd(acc,let val ()=list_vt_free(positions) in 1 end) else case+ positions of | ~list_vt_nil() => acc | ~list_vt_cons(stop,tail) => let
     val ()=doc_set_caret_move(d,start) val ()=edit(f,d,SourceRight(),scratch) val right=caret(d,stop,stop)
     val ()=edit(f,d,SourceLeft(),scratch) val left=caret(d,start,start)
     val ()=edit(f,d,SourceSelectRight(),scratch) val shifted=caret(d,stop,start)
     val ()=edit(f,d,SourceSelectLeft(),scratch) val reversed=caret(d,start,start)
-    val inside=cluster(airlock_nat(MAX_REC_FUEL),f,d,b,start,stop,iadd(start,1),scratch,0)
+    val inside=cluster(airlock_nat(iadd(imax(0,isub(stop,start)),1)),f,d,b,start,stop,iadd(start,1),scratch,0)
   in steps(fuel-1,f,d,b,tail,stop,scratch,iadd(acc,right+left+shifted+reversed+inside)) end
 fun sample(f: !Font,s: string,positions: List0_vt(int)): int = let
   val b=bytes(s) val d=doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,buf_len(b))
-  val errors=steps(airlock_nat(MAX_REC_FUEL),f,d,b,positions,0,scratch,0)
+  val errors=steps(airlock_nat(iadd(list_vt_length(positions),1)),f,d,b,positions,0,scratch,0)
   val ()=doc_set_caret_move(d,0) val ()=edit(f,d,SourceLeft(),scratch) val first=caret(d,0,0)
   val ()=doc_set_caret_move(d,buf_len(b)) val ()=edit(f,d,SourceRight(),scratch) val last=caret(d,buf_len(b),buf_len(b))
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
@@ -81,10 +81,10 @@ fun collapse(f: !Font): int = let
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
 in left+right+anchor+preserved end
 fun malformed(f: !Font): int = let
-  val b=buf_make(4) val ()=buf_set(b,0,226) val ()=buf_set(b,1,130)
-  val ()=buf_set(b,2,65) val ()=buf_set(b,3,128) val ()=buf_set_len(b,4)
+  val bn=bufn_make(4) val ()=bufn_set(bn,0,226) val ()=bufn_set(bn,1,130)
+  val ()=bufn_set(bn,2,65) val ()=bufn_set(bn,3,128) val b=buf_index_close(bn) val ()=buf_set_len(b,4)
   val d=doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,4)
-  val errors=steps(airlock_nat(MAX_REC_FUEL),f,d,b,$list_vt{int}(2,3,4),0,scratch,0)
+  val errors=steps(4,f,d,b,$list_vt{int}(2,3,4),0,scratch,0)
   val ()=doc_set_caret_move(d,1) val ()=edit(f,d,SourceDelete(),scratch)
   val intact: int=if ieq(doc_len(d),2) andalso ieq(doc_byte(d,0),65) andalso ieq(doc_byte(d,1),128) then 0 else 1
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
@@ -93,15 +93,15 @@ fun relocated(f: !Font): int = let
   val b=bytes("İبَّZ") val space=bytes(" ") val d=doc_open() var scratch=buf_make(1)
   val ()=doc_insert_buf(d,b,10) val ()=doc_set_caret_move(d,2) val ()=doc_insert_buf(d,space,1)
   val ()=doc_delete_range(d,2,3)
-  val errors=steps(airlock_nat(MAX_REC_FUEL),f,d,b,$list_vt{int}(3,9,10),0,scratch,0)
+  val errors=steps(4,f,d,b,$list_vt{int}(3,9,10),0,scratch,0)
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(space) val ()=buf_free(b)
 in errors end
-fun marks{n:nat} .<n>. (left: int(n),b: !Buf,i: int): void =
-  if left = 0 then () else let val ()=buf_set(b,i,204) val ()=buf_set(b,iadd(i,1),135)
-  in marks(left-1,b,iadd(i,2)) end
+fun marks{c,n,i:nat | 1+2*(n+i) <= c} .<n>. (left: int(n),b: !BufN(c),i: int(i)): void =
+  if left = 0 then () else let val ()=bufn_set(b,1+2*i,204) val ()=bufn_set(b,2+2*i,135)
+  in marks(left-1,b,i+1) end
 fun stress(f: !Font): int = let
-  val b=buf_make(200002) val ()=buf_set(b,0,73) val ()=marks(100000,b,1)
-  val ()=buf_set(b,200001,90) val ()=buf_set_len(b,200002) val before=mem_live()
+  val bn=bufn_make(200002) val ()=bufn_set(bn,0,73) val ()=marks(100000,bn,0)
+  val ()=bufn_set(bn,200001,90) val b=buf_index_close(bn) val ()=buf_set_len(b,200002) val before=mem_live()
   val a=query(f,b,100000,@{previous=0,lower=0,upper=200001,next=200001})
   val z=query(f,b,200001,@{previous=0,lower=200001,upper=200001,next=200002})
   val balanced=ieq(before,mem_live()) val ()=buf_free(b)

@@ -8,22 +8,30 @@ staload "data_text/utf8/utf8.sats"
 staload "os/fs.sats"
 staload "text/utf8/utf8_contracts.sats"
 
-fun one(b: !Buf,cp: int): int = let val ()=buf_set(b,0,cp) in 1 end
-fun two(b: !Buf,cp: int): int = let
-  val ()=buf_set(b,0,iadd(192,idiv(cp,64)))
-  val ()=buf_set(b,1,iadd(128,imod(cp,64)))
+fun one{n:nat | n >= 1}(b: !BufN(n),cp: int): int = let val ()=bufn_set(b,0,cp) in 1 end
+fun two{n:nat | n >= 2}(b: !BufN(n),cp: int): int = let
+  val ()=bufn_set(b,0,iadd(192,idiv(cp,64)))
+  val ()=bufn_set(b,1,iadd(128,imod(cp,64)))
 in 2 end
-fun three(b: !Buf,cp: int): int = let
-  val ()=buf_set(b,0,iadd(224,idiv(cp,4096)))
-  val ()=buf_set(b,1,iadd(128,imod(idiv(cp,64),64)))
-  val ()=buf_set(b,2,iadd(128,imod(cp,64)))
+fun three{n:nat | n >= 3}(b: !BufN(n),cp: int): int = let
+  val ()=bufn_set(b,0,iadd(224,idiv(cp,4096)))
+  val ()=bufn_set(b,1,iadd(128,imod(idiv(cp,64),64)))
+  val ()=bufn_set(b,2,iadd(128,imod(cp,64)))
 in 3 end
-fun four(b: !Buf,cp: int): int = let
-  val ()=buf_set(b,0,iadd(240,idiv(cp,262144)))
-  val ()=buf_set(b,1,iadd(128,imod(idiv(cp,4096),64)))
-  val ()=buf_set(b,2,iadd(128,imod(idiv(cp,64),64)))
-  val ()=buf_set(b,3,iadd(128,imod(cp,64)))
+fun four{n:nat | n >= 4}(b: !BufN(n),cp: int): int = let
+  val ()=bufn_set(b,0,iadd(240,idiv(cp,262144)))
+  val ()=bufn_set(b,1,iadd(128,imod(idiv(cp,4096),64)))
+  val ()=bufn_set(b,2,iadd(128,imod(idiv(cp,64),64)))
+  val ()=bufn_set(b,3,iadd(128,imod(cp,64)))
 in 4 end
-implement utf8_test_write(b,cp) =
-  if ilt(cp,128) then one(b,cp) else if ilt(cp,2048) then two(b,cp)
-  else if ilt(cp,WORD16_MODULUS) then three(b,cp) else four(b,cp)
+(* A scratch buffer too small for the encoding writes nothing and reports 0 bytes. *)
+fun encode{n:nat}(b: !BufN(n),cp: int): int = let val cap=bufn_capacity(b) in
+  if ilt(cp,128) then (if cap >= 1 then one(b,cp) else 0)
+  else if ilt(cp,2048) then (if cap >= 2 then two(b,cp) else 0)
+  else if ilt(cp,WORD16_MODULUS) then (if cap >= 3 then three(b,cp) else 0)
+  else (if cap >= 4 then four(b,cp) else 0) end
+implement utf8_test_write(b,cp) = let
+  val () = buf_index_var(b)
+  val count = encode(b,cp)
+  val () = buf_unindex_var(b)
+in count end

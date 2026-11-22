@@ -7,12 +7,15 @@ in buf_append_at(b,child,8,isub(buf_len(child),8)) end
 fun append(b: &Buf >> Buf,words: string,index: int): void = let val child=ot_fixture_words(words)
   val ()=append_buffer(b,child,index)
 in buf_free(child) end
+fun put_length{n:nat}(b: !BufN(n),value: int): void = if bufn_capacity(b) >= 4 then bufn_set32(b,0,value) else ()
 fun build(first: !Buf,second: string,third: string): Buf = let
   var b: Buf=ot_fixture_words("0001 0000 000A 000C 000E 0000 0000 0003 0000 0000 0000")
   val ()=append_buffer(b,first,0) and ()=append(b,second,1) and ()=append(b,third,2)
   val length=isub(buf_len(b),8)
   val g=position_test_fixture("",TestBaseClasses())
-  val ()=buf_set32(b,0,length)
+  val ()=buf_index_var(b)
+  val ()=put_length(b,length)
+  val ()=buf_unindex_var(b)
   val ()=buf_append_at(b,g,8,isub(buf_len(g),8))
   val ()=buf_free(g)
 in b end

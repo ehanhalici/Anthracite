@@ -15,11 +15,11 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "text/arabic/joining/arabic_join_contracts.sats"
 fun nominal_failed(): GlyphRun(0) = anth_die_box()
 fun plan_failed(): ArabicMaskPlan = anth_die_box()
-fun copy{n:nat} .<n>. (n: int(n),source: string,b: !Buf,i: int): void =
-  if n = 0 then () else let val ()=buf_set(b,i,c_str_byte(source,i)) in copy(n-1,source,b,iadd(i,1)) end
+fun copy{c,n,i:nat} .<n>. (n: int(n),source: string,b: !BufN(c),i: int(i)): void =
+  if n = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(source,i)) in copy(n-1,source,b,i+1) end else ()
 implement arabic_test_bytes(source) = let
-  val size=c_strlen(source) val b=buf_make(size)
-  val ()=copy(airlock_nat(size),source,b,0) val ()=buf_set_len(b,size)
+  val size=c_strlen(source) val b=bufn_make(airlock_pos(imax(size,1)))
+  val ()=copy(airlock_nat(size),source,b,0) val b=buf_index_close(b) val ()=buf_set_len(b,size)
 in b end
 fun append{n:nat} .<n>. (n: int(n),text: !ScalarText,run: GlyphRun(0),i: int,errors: &int >> _): GlyphRun(0) =
   if n = 0 then run else let

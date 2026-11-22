@@ -20,11 +20,7 @@ fun run_display(p: Plat, started_at: lint): void = let
   val before = mem_live()
   val r = rend_open()
   val selftest = c_argc() > FIRST_ARGUMENT andalso c_strcmp(c_argv(FIRST_ARGUMENT), "--selftest") = 0
-  val ok = if selftest then runtime_selftest(p, r, started_at) else let
-    val () = application_run(p, r)
-  in
-    1
-  end
+  val ok = if selftest then runtime_selftest(p, r, started_at) else application_run(p, r)
   val () = rend_close(r)
   val memory_ok = if selftest then runtime_selftest_memory_check(before) else 1
   val () = plat_close(p)

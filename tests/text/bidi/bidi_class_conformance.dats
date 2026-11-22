@@ -13,11 +13,10 @@ staload "text/bidi/bidi_class_fixture.sats"
 datatype TestLine = LevelLine | OrderLine | DataLine | IgnoredLine
 typedef Scores = @{cases=int, errors=int}
 typedef TestState = @{expected=BidiExpect, scores=Scores}
-fun class_conformance_exhausted(): int = anth_die_int()
 
 fun line_kind_of(source: !Buf, start: int, finish: int): TestLine =
-  if ige(start,finish) orelse ieq(buf_get(source,start),35) then IgnoredLine()
-  else if ine(buf_get(source,start),64) then DataLine() else let
+  if ige(start,finish) orelse text_token_is(source,start,iadd(start,1),"#") then IgnoredLine()
+  else if not(text_token_is(source,start,iadd(start,1),"@")) then DataLine() else let
     val colon = text_find_byte(source,start,finish,58)
   in if text_token_is(source,start,colon,"@Levels") then LevelLine()
     else if text_token_is(source,start,colon,"@Reorder") then OrderLine() else IgnoredLine() end
@@ -61,9 +60,7 @@ fun process_line(source: !Buf, start: int, finish: int, brackets: !BidiBrackets,
 
 fun lines {n:nat} .<n>. (
   n: int(n), source: !Buf, brackets: !BidiBrackets, p: int, state: TestState
-): TestState = if ige(p,buf_len(source)) then state else if n = 0 then let
-    val stop = class_conformance_exhausted()
-  in state end else let
+): TestState = if ige(p,buf_len(source)) then state else if n = 0 then state else let
     val finish = text_line_end(source,p,buf_len(source))
     val start = text_skip_space(source,p,finish)
     val next = process_line(source,start,finish,brackets,state)

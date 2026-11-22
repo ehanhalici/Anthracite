@@ -13,13 +13,14 @@ staload "data_text/line_break/line_engine.sats"
 staload "data_text/line_break/line_break_map.sats"
 staload "text/line_break/line_contracts.sats"
 
-fun copy {n:nat} .<n>. (n: int(n),b: !Buf,s: string,i: int): void =
-  if n = 0 then () else let val ()=buf_set(b,i,c_str_byte(s,i)) in copy(n-1,b,s,iadd(i,1)) end
+fun copy {c,n,i:nat} .<n>. (n: int(n),b: !BufN(c),s: string,i: int(i)): void =
+  if n = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(n-1,b,s,i+1) end else ()
 
 fun fixture(s: string): DecodeResult = let
   val n=c_strlen(s)
-  val source=buf_make(n)
-  val ()=copy(airlock_nat(n),source,s,0)
+  val bn=bufn_make(airlock_pos(imax(n,1)))
+  val ()=copy(airlock_nat(n),bn,s,0)
+  val source=buf_index_close(bn)
   val result=text_decode(source,n)
   val ()=buf_free(source)
 in result end

@@ -10,15 +10,13 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_text/grapheme/grapheme.sats"
 
-fun test_exhausted(): int = anth_die_int()
-
 fun sample(a: int,b: int,c: int,d: int): Buf = let
-  val source = buf_make(4)
-  val () = buf_set(source,0,a)
-  val () = buf_set(source,1,b)
-  val () = buf_set(source,2,c)
-  val () = buf_set(source,3,d)
-in source end
+  val source = bufn_make(4)
+  val () = bufn_set(source,0,a)
+  val () = bufn_set(source,1,b)
+  val () = bufn_set(source,2,c)
+  val () = bufn_set(source,3,d)
+in buf_index_close(source) end
 
 fun expect_scalar(a: int,b: int,c: int,d: int,n: int,cp: int): int = let
   val source = sample(a,b,c,d)
@@ -63,17 +61,18 @@ fun span_case(): int = let
   val () = buf_free(b)
 in errors end
 
-fun fill_long {n:nat} .<n>. (n: int(n), b: !Buf, p: int): void =
+fun fill_long {c,n,p:nat | p+4*n <= c} .<n>. (n: int(n), b: !BufN(c), p: int(p)): void =
   if n = 0 then () else let
-    val () = buf_set(b,p,196)
-    val () = buf_set(b,iadd(p,1),176)
-    val () = buf_set(b,iadd(p,2),216)
-    val () = buf_set(b,iadd(p,3),168)
-  in fill_long(n-1,b,iadd(p,4)) end
+    val () = bufn_set(b,p,196)
+    val () = bufn_set(b,p+1,176)
+    val () = bufn_set(b,p+2,216)
+    val () = bufn_set(b,p+3,168)
+  in fill_long(n-1,b,p+4) end
 
 fun long_case(): int = let
-  val b = buf_make(WORD16_MODULUS)
-  val () = fill_long(16384,b,0)
+  val bn = bufn_make(WORD16_MODULUS)
+  val () = fill_long(16384,bn,0)
+  val b = buf_index_close(bn)
   val errors = case+ text_decode(b,WORD16_MODULUS) of
     | ~InvalidTextSpan() => 1
     | ~DecodedText(text) => let
@@ -96,12 +95,12 @@ fun check_sequence {fuel:nat} .<fuel>. (
   fuel: int(fuel), db: !UnicodeDb, source: !Buf, pos: int, en: int,
   state: GraphemeState, errors: int
 ): int =
-  if fuel = 0 then test_exhausted() else let
+  if fuel = 0 then iadd(errors,1) else let
     val marker = text_skip_space(source,pos,en)
-    val expected = ieq(buf_get(source,iadd(marker,1)),183)
+    val expected = text_token_is(source,marker,iadd(marker,2),"÷")
     var p: int = text_skip_space(source,iadd(marker,2),en)
   in
-    if ige(p,en) orelse ieq(buf_get(source,p),35) then iadd(errors,if expected then 0 else 1)
+    if ige(p,en) orelse text_token_is(source,p,iadd(p,1),"#") then iadd(errors,if expected then 0 else 1)
     else let
       val cp = text_hex(source,p,en)
       val step = grapheme_step(db,state,cp)
@@ -110,7 +109,7 @@ fun check_sequence {fuel:nat} .<fuel>. (
   end
 
 fun check_line(db: !UnicodeDb, source: !Buf, pos: int, en: int, line: int): int =
-  if ige(pos,en) orelse ieq(buf_get(source,pos),35) then 0 else let
+  if ige(pos,en) orelse text_token_is(source,pos,iadd(pos,1),"#") then 0 else let
     val errors = check_sequence(airlock_nat(iadd(isub(en,pos),1)),db,source,pos,en,grapheme_initial(),0)
     val () = if igt(errors,0) then println!("event=grapheme_mismatch line=",line," count=",errors) else ()
   in errors end
@@ -122,10 +121,10 @@ fun check_lines {fuel:nat} .<fuel>. (
     val finish = text_line_end(source,pos,en)
     val start = text_skip_space(source,pos,finish)
     val failed = check_line(db,source,start,finish,line)
-    val cases = if ilt(start,finish) andalso ine(buf_get(source,start),35) then 1 else 0
+    val cases = if ilt(start,finish) andalso not(text_token_is(source,start,iadd(start,1),"#")) then 1 else 0
     val next = @{errors=iadd(summary.errors,failed),cases=iadd(summary.cases,cases)}
   in check_lines(fuel-1,db,source,iadd(finish,1),en,iadd(line,1),next) end
-  else @{errors=test_exhausted(),cases=0}
+  else @{errors=iadd(summary.errors,1),cases=summary.cases}
 
 fun check_file(db: !UnicodeDb, path: string): conformance_summary =
   case+ text_file_read(path) of

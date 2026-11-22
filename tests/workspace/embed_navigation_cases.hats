@@ -13,7 +13,7 @@ fun nested_link_check(f: !Font,r: !Rend,tabs: !Tabs,root: !Buf,cache: &Cache >> 
   var path: Buf=buf_make(0) var anchor: Buf=buf_make(0)
   val kind=cache_embed_navigation(cache,root,path,anchor)
   val length=c_strlen(anchor_text)
-  val matched=buffer_equal_from(path,expected,0) andalso ieq(buf_len(anchor),length) andalso equal(airlock_nat(length),anchor,anchor_text,0)
+  val matched=buffer_equal_from(path,expected,0) andalso ieq(buf_len(anchor),length) andalso text_token_is(anchor,0,length,anchor_text)
   val extended=tabs_embed_select(f,r,tabs,0,iadd(x,12),y,0,640,font_line_h(f),root,cache,scratch,true)
   val dragged=case+ cache_embed_navigation(cache,root,path,anchor) of | EmbedNavigationNone() => true | EmbedNavigationFile() => false | EmbedNavigationExternal() => false
   val ()=buf_free(path) val ()=buf_free(anchor) val ()=cache_clear_embed_selection(cache)

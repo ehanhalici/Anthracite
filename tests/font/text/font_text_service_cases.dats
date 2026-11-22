@@ -10,10 +10,10 @@ extern fun native_source_edit_cases(f: !Font): int = "ext#native_source_edit_cas
 extern fun native_event_repaint_cases(): int = "ext#native_event_repaint_cases"
 extern fun native_text_metrics_cases(f: !Font): int = "ext#native_text_metrics_cases"
 extern fun native_visual_layout_cases(f: !Font,r: !Rend): int = "ext#native_visual_layout_cases"
-fun bytes(s: string): Buf = let val n=c_strlen(s) val b=buf_make(n)
-  fun copy{k:nat} .<k>. (left: int(k),s: string,b: !Buf,i: int): void = if left = 0 then () else let
-    val ()=buf_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,iadd(i,1)) end
-  val ()=copy(airlock_nat(n),s,b,0) val ()=buf_set_len(b,n)
+fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
+  fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void = if left = 0 then () else if i < bufn_capacity(b) then let
+    val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
+  val ()=copy(airlock_nat(n),s,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
 in b end
 fun value(result: FontTextResult,expected: int): int = case+ result of
   | ~FontTextValue(actual) => if ieq(actual,expected) then 0 else 1
@@ -39,8 +39,11 @@ fun shared(f: !Font,r: !Rend): int = let val b=bytes("Ş İ بَّ")
     andalso ieq(native_text_raw_width(f,r,b,buf_len(b)),51)
   val ()=buf_free(b)
 in iadd(iadd(measured,drawn),if unchanged then 0 else 1) end
-fun changed(f: !Font): int = let val b=bytes("AA")
-  val first=value(font_text_width(f,b,2),20) val ()=buf_set(b,0,66)
+fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 1 then bufn_set(b,0,66) else ()
+fun changed(f: !Font): int = let var b: Buf=bytes("AA")
+  val first=value(font_text_width(f,b,2),20) val ()=buf_index_var(b)
+  val ()=poke(b)
+  val ()=buf_unindex_var(b)
   val second=value(font_text_width(f,b,2),20) val fresh=ieq(cached_byte(f),66)
   val ()=buf_free(b)
 in iadd(iadd(first,second),if fresh then 0 else 1) end

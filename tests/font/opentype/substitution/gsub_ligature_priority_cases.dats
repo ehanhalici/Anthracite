@@ -16,21 +16,24 @@ staload "font/opentype/substitution/gsub_ligature_contracts.sats"
 
 implement ligature_fixture() = ot_fixture_words("0001 0008 0001 000E 0001 0001 0001 0003 0008 000E 0016 0009 0002 0002 0008 0003 0002 0003 0007 0001")
 fun input(): Buf = let
-  val b=buf_make(16)
-  val ()=buf_set32(b,0,99) and ()=buf_set32(b,1,1)
-  val ()=buf_set32(b,2,2) and ()=buf_set32(b,3,3)
-in b end
+  val b=bufn_make(16)
+  val ()=bufn_set32(b,0,99) and ()=bufn_set32(b,1,1)
+  val ()=bufn_set32(b,2,2) and ()=bufn_set32(b,3,3)
+in buf_index_close(b) end
+fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 12 then bufn_set32(b,2,4) else ()
 fun expect(b: !Buf,t: !GsubLigatures,v: !Buf,count: int,start: int,glyph: int,components: int): int = let
   val r=gsub_ligatures_match(b,t,v,count,start)
   val expected=igt(components,0)
 in if (r.matched = expected) andalso ieq(r.glyph,glyph) andalso ieq(r.components,components) then 0 else 1 end
 fun queries(b: !Buf,longest: int): int = case+ gsub_ligatures_parse(b,ot_fixture_span(b),10) of
   | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
-    val v=input()
+    var v: Buf=input()
     val errors=expect(b,t,v,4,1,longest,if ieq(longest,9) then 2 else 3)+
       expect(b,t,v,3,1,9,2)+expect(b,t,v,2,1,7,1)+expect(b,t,v,4,0,0,0)+
       expect(b,t,v,4,~1,0,0)+expect(b,t,v,4,4,0,0)+expect(b,t,v,5,1,0,0)
-    val ()=buf_set32(v,2,4)
+    val ()=buf_index_var(v)
+    val ()=poke(v)
+    val ()=buf_unindex_var(v)
     val mismatch=expect(b,t,v,4,1,7,1)
     val ()=buf_free(v) and ()=gsub_ligatures_dispose(t)
   in errors+mismatch end

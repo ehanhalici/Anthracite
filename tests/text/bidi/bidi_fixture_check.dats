@@ -9,15 +9,13 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
-fun fixture_parse_exhausted(): int = anth_die_int()
-
 fun levels {w:nat}{n:nat} .<n>. (
   n: int(n), source: !Buf, p: int, finish: int, work: !BidiWorkOf(w), i: int, errors: int
 ): int = if ige(text_skip_space(source,p,finish),finish) then
     iadd(errors,if ieq(i,bidi_count(work)) then 0 else 1)
-  else if n = 0 then fixture_parse_exhausted() else let
+  else if n = 0 then iadd(errors,1) else let
     var next: int = text_skip_space(source,p,finish)
-    val removed = ieq(buf_get(source,next),120)
+    val removed = text_token_is(source,next,iadd(next,1),"x")
     val expected = if removed then let val () = next := iadd(next,1) in ~1 end
       else bidi_fixture_decimal(source,next,finish)
     val error = if removed then 0 else if ieq(expected,bidi_level(work,i)) then 0 else 1
@@ -30,7 +28,7 @@ fun indices {n:nat} .<n>. (
   n: int(n), source: !Buf, p: int, finish: int, order: !BidiOrder, i: int, errors: int
 ): int = if ige(text_skip_space(source,p,finish),finish) then
     iadd(errors,if ieq(i,bidi_order_count(order)) then 0 else 1)
-  else if n = 0 then fixture_parse_exhausted() else let
+  else if n = 0 then iadd(errors,1) else let
     var next: int = p
     val expected = bidi_fixture_decimal(source,next,finish)
     val error = if ilt(i,bidi_order_count(order)) andalso ieq(expected,bidi_order_index(order,i)) then 0 else 1

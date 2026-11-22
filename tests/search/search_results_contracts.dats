@@ -3,20 +3,30 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "airlock.sats"
 staload "os/fs.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
 staload "ui_workspace/common/ui_common.sats"
 fun bytes(text: string): Buf = let var b=buf_make(0) val ()=buffer_append_string(b,text) in b end
-fun offsets(meta: !Buf,jumps: !Buf): bool = search_row_is_header(meta,0)
-  andalso ieq(buf_get32(jumps,iadd(SEARCH_JUMP_WORDS,SEARCH_JUMP_LINE)),1)
-  andalso ieq(buf_get32(jumps,iadd(imul(2,SEARCH_JUMP_WORDS),SEARCH_JUMP_COLUMN)),7)
+(* Word i of the buffer, or ~1 when the buffer is shorter: the oracle then differs from the expectation. *)
+fun word_at{n:nat}(b: !BufN(n),index: int): int = let
+  val [i:int] at = airlock_int(index)
+in if at >= 0 then (if 4*at+4 <= bufn_capacity(b) then bufn_get32(b,at) else ~1) else ~1 end
+fun read_word(b: &Buf >> _,index: int): int = let
+  val () = buf_index_var(b)
+  val value = word_at(b,index)
+  val () = buf_unindex_var(b)
+in value end
+fun offsets(meta: &Buf >> _,jumps: &Buf >> _): bool = search_row_is_header(meta,0)
+  andalso ieq(read_word(jumps,iadd(SEARCH_JUMP_WORDS,SEARCH_JUMP_LINE)),1)
+  andalso ieq(read_word(jumps,iadd(imul(2,SEARCH_JUMP_WORDS),SEARCH_JUMP_COLUMN)),7)
 fun result_case(pattern: LiteralPattern): int = let
   val source=bytes("İLK\nİĞNE iğne\nson") val path=bytes("group.md")
   var hits=buf_make(0) var meta=buf_make(0) var jumps=buf_make(0) var collapsed=buf_make(0) var rows: int=0
   val first=search_append_matches(source,path,pattern,3,hits,meta,jumps,rows)
   val positions=offsets(meta,jumps)
-  val hdr_cnt=buf_get32(meta,SEARCH_RESULT_MATCH_LENGTH)
+  val hdr_cnt=read_word(meta,SEARCH_RESULT_MATCH_LENGTH)
   val mapped=ieq(first.matches,2) andalso ieq(rows,3) andalso ieq(hdr_cnt,2) andalso positions
   val next=search_next_result(meta,~1,1) val previous=search_next_result(meta,1,~1)
   val before=search_visible_count(meta,collapsed) val closed=search_toggle_group(meta,collapsed,0)

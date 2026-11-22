@@ -15,11 +15,11 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
 fun nominal_decode_failed(): ScalarText = anth_die_box()
 fun nominal_run_failed(): GlyphRun(0) = anth_die_box()
-fun copy{n:nat} .<n>. (left: int(n),source: string,b: !Buf,i: int): void = if left = 0 then () else let
-  val ()=buf_set(b,i,c_str_byte(source,i))
-in copy(left-1,source,b,iadd(i,1)) end
-implement nominal_test_bytes(source) = let val length=c_strlen(source) val b=buf_make(length)
-  val ()=copy(airlock_nat(length),source,b,0) val ()=buf_set_len(b,length)
+fun copy{c,n,i:nat} .<n>. (left: int(n),source: string,b: !BufN(c),i: int(i)): void = if left = 0 then () else if i < bufn_capacity(b) then let
+  val ()=bufn_set(b,i,c_str_byte(source,i))
+in copy(left-1,source,b,i+1) end else ()
+implement nominal_test_bytes(source) = let val length=c_strlen(source) val bn=bufn_make(airlock_pos(imax(length,1)))
+  val ()=copy(airlock_nat(length),source,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,length)
 in b end
 implement nominal_test_decode(b) = case+ text_decode(b,buf_len(b)) of
   | ~InvalidTextSpan() => nominal_decode_failed() | ~DecodedText(text) => text

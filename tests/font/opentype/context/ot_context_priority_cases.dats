@@ -15,9 +15,9 @@ staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
 
 fun input(): Buf = let
-  val b=buf_make(16)
-  val ()=buf_set32(b,0,5) and ()=buf_set32(b,1,6) and ()=buf_set32(b,2,7)
-in b end
+  val b=bufn_make(16)
+  val ()=bufn_set32(b,0,5) and ()=bufn_set32(b,1,6) and ()=bufn_set32(b,2,7)
+in buf_index_close(b) end
 fun noop(b: !Buf,mode: OtContextMode): int =
   case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),mode) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
