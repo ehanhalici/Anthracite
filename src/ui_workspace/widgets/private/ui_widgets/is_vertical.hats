@@ -41,115 +41,136 @@ implement ui_draw_shadow(r, x, y, w, h, rad) = let
 in
 end
 
-fun arrow_right_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = anth_die_void()
+fun arrow_right_m {si,se:int | si <= se} .<se - si>. (r: !Rend, x: int, y: int, sz: int, col: uint, i: int(si), steps: int(se)): void =
+  if i < steps then let
+    val h = isub(sz, imul(i, 2))
+    val () = if igt(h, 0) then rend_rect(r, iadd(x, i), iadd(y, i), 1, h, col) else ()
+  in
+    arrow_right_m(r, x, y, sz, col, i + 1, steps)
+  end else ()
 
-fun arrow_right_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, steps) then let
-      val h = isub(sz, imul(i, 2))
-      val () = if igt(h, 0) then rend_rect(r, iadd(x, i), iadd(y, i), 1, h, col) else ()
-    in
-      arrow_right_with_fuel(recfuel - 1, r, x, y, sz, col, iadd(i, 1), steps)
-    end else ()
-  ) else arrow_right_fuel_exhausted(r, x, y, sz, col, i, steps)
+fun arrow_right_run(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(steps)
+in
+  if si <= se then arrow_right_m(r, x, y, sz, col, si, se) else ()
+end
 
-fun chevron_right_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, steps) then let
-      val t = if ige(sz, 12) then 2 else 1
-      val cx = iadd(x, iadd(idiv(sz, 4), i))
-      val () = rend_rect(r, cx, iadd(y, i), t, t, col)
-      val () = rend_rect(r, cx, isub(iadd(y, sz), iadd(i, t)), t, t, col)
-    in
-      chevron_right_with_fuel(recfuel - 1, r, x, y, sz, col, iadd(i, 1), steps)
-    end else ()
-  ) else ()
+fun chevron_right_m {si,se:int | si <= se} .<se - si>. (r: !Rend, x: int, y: int, sz: int, col: uint, i: int(si), steps: int(se)): void =
+  if i < steps then let
+    val t = if ige(sz, 12) then 2 else 1
+    val cx = iadd(x, iadd(idiv(sz, 4), i))
+    val () = rend_rect(r, cx, iadd(y, i), t, t, col)
+    val () = rend_rect(r, cx, isub(iadd(y, sz), iadd(i, t)), t, t, col)
+  in
+    chevron_right_m(r, x, y, sz, col, i + 1, steps)
+  end else ()
 
-fun chevron_down_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, steps) then let
-      val t = if ige(sz, 12) then 2 else 1
-      val cy = iadd(y, iadd(idiv(sz, 4), i))
-      val () = rend_rect(r, iadd(x, i), cy, t, t, col)
-      val () = rend_rect(r, isub(iadd(x, sz), iadd(i, t)), cy, t, t, col)
-    in
-      chevron_down_with_fuel(recfuel - 1, r, x, y, sz, col, iadd(i, 1), steps)
-    end else ()
-  ) else ()
+fun chevron_right_run(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(steps)
+in
+  if si <= se then chevron_right_m(r, x, y, sz, col, si, se) else ()
+end
+
+fun chevron_down_m {si,se:int | si <= se} .<se - si>. (r: !Rend, x: int, y: int, sz: int, col: uint, i: int(si), steps: int(se)): void =
+  if i < steps then let
+    val t = if ige(sz, 12) then 2 else 1
+    val cy = iadd(y, iadd(idiv(sz, 4), i))
+    val () = rend_rect(r, iadd(x, i), cy, t, t, col)
+    val () = rend_rect(r, isub(iadd(x, sz), iadd(i, t)), cy, t, t, col)
+  in
+    chevron_down_m(r, x, y, sz, col, i + 1, steps)
+  end else ()
+
+fun chevron_down_run(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(steps)
+in
+  if si <= se then chevron_down_m(r, x, y, sz, col, si, se) else ()
+end
 
 fun draw_arrow_right(r: !Rend, x: int, y: int, sz: int, col: uint): void =
   if ige(sz, 8) then
-    chevron_right_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
+    chevron_right_run(r, x, y, sz, col, 0, idiv(sz, 2))
   else
-    arrow_right_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
+    arrow_right_run(r, x, y, sz, col, 0, idiv(sz, 2))
 
-fun arrow_down_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = anth_die_void()
+fun arrow_down_m {si,se:int | si <= se} .<se - si>. (r: !Rend, x: int, y: int, sz: int, col: uint, i: int(si), steps: int(se)): void =
+  if i < steps then let
+    val w = isub(sz, imul(i, 2))
+    val () = if igt(w, 0) then rend_rect(r, iadd(x, i), iadd(y, i), w, 1, col) else ()
+  in
+    arrow_down_m(r, x, y, sz, col, i + 1, steps)
+  end else ()
 
-fun arrow_down_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, steps) then let
-      val w = isub(sz, imul(i, 2))
-      val () = if igt(w, 0) then rend_rect(r, iadd(x, i), iadd(y, i), w, 1, col) else ()
-    in
-      arrow_down_with_fuel(recfuel - 1, r, x, y, sz, col, iadd(i, 1), steps)
-    end else ()
-  ) else arrow_down_fuel_exhausted(r, x, y, sz, col, i, steps)
+fun arrow_down_run(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(steps)
+in
+  if si <= se then arrow_down_m(r, x, y, sz, col, si, se) else ()
+end
 
 fun draw_arrow_down(r: !Rend, x: int, y: int, sz: int, col: uint): void =
   if ige(sz, 8) then
-    chevron_down_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
+    chevron_down_run(r, x, y, sz, col, 0, idiv(sz, 2))
   else
-    arrow_down_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
+    arrow_down_run(r, x, y, sz, col, 0, idiv(sz, 2))
 
-fun arrow_left_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = anth_die_void()
+fun arrow_left_m {si,se:int | si <= se} .<se - si>. (r: !Rend, x: int, y: int, sz: int, col: uint, i: int(si), steps: int(se)): void =
+  if i < steps then let
+    val h = isub(sz, imul(i, 2))
+    val () = if igt(h, 0) then rend_rect(r, isub(iadd(x, steps), iadd(i, 1)), iadd(y, i), 1, h, col) else ()
+  in
+    arrow_left_m(r, x, y, sz, col, i + 1, steps)
+  end else ()
 
-fun arrow_left_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, steps) then let
-      val h = isub(sz, imul(i, 2))
-      val () = if igt(h, 0) then rend_rect(r, isub(iadd(x, steps), iadd(i, 1)), iadd(y, i), 1, h, col) else ()
-    in
-      arrow_left_with_fuel(recfuel - 1, r, x, y, sz, col, iadd(i, 1), steps)
-    end else ()
-  ) else arrow_left_fuel_exhausted(r, x, y, sz, col, i, steps)
+fun arrow_left_run(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(steps)
+in
+  if si <= se then arrow_left_m(r, x, y, sz, col, si, se) else ()
+end
 
-fun chevron_left_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, steps) then let
-      val px = isub(iadd(x, steps), iadd(i, 1))
-      val () = rend_rect(r, px, iadd(y, i), 2, 2, col)
-      val () = rend_rect(r, px, isub(iadd(y, sz), iadd(i, 2)), 2, 2, col)
-    in
-      chevron_left_with_fuel(recfuel - 1, r, x, y, sz, col, iadd(i, 1), steps)
-    end else ()
-  ) else ()
+fun chevron_left_m {si,se:int | si <= se} .<se - si>. (r: !Rend, x: int, y: int, sz: int, col: uint, i: int(si), steps: int(se)): void =
+  if i < steps then let
+    val px = isub(iadd(x, steps), iadd(i, 1))
+    val () = rend_rect(r, px, iadd(y, i), 2, 2, col)
+    val () = rend_rect(r, px, isub(iadd(y, sz), iadd(i, 2)), 2, 2, col)
+  in
+    chevron_left_m(r, x, y, sz, col, i + 1, steps)
+  end else ()
+
+fun chevron_left_run(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(steps)
+in
+  if si <= se then chevron_left_m(r, x, y, sz, col, si, se) else ()
+end
 
 fun draw_arrow_left(r: !Rend, x: int, y: int, sz: int, col: uint): void =
   if ige(sz, 12) then
-    chevron_left_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
+    chevron_left_run(r, x, y, sz, col, 0, idiv(sz, 2))
   else
-    arrow_left_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
+    arrow_left_run(r, x, y, sz, col, 0, idiv(sz, 2))
 
-fun arrow_up_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = anth_die_void()
+fun arrow_up_m {si,se:int | si <= se} .<se - si>. (r: !Rend, x: int, y: int, sz: int, col: uint, i: int(si), steps: int(se)): void =
+  if i < steps then let
+    val w = isub(sz, imul(i, 2))
+    val () = if igt(w, 0) then rend_rect(r, iadd(x, i), isub(iadd(y, sz), i), w, 1, col) else ()
+  in
+    arrow_up_m(r, x, y, sz, col, i + 1, steps)
+  end else ()
 
-fun arrow_up_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, steps) then let
-      val w = isub(sz, imul(i, 2))
-      val () = if igt(w, 0) then rend_rect(r, iadd(x, i), isub(iadd(y, sz), i), w, 1, col) else ()
-    in
-      arrow_up_with_fuel(recfuel - 1, r, x, y, sz, col, iadd(i, 1), steps)
-    end else ()
-  ) else arrow_up_fuel_exhausted(r, x, y, sz, col, i, steps)
+fun arrow_up_run(r: !Rend, x: int, y: int, sz: int, col: uint, i: int, steps: int): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(steps)
+in
+  if si <= se then arrow_up_m(r, x, y, sz, col, si, se) else ()
+end
 
 fun draw_arrow_up(r: !Rend, x: int, y: int, sz: int, col: uint): void =
-  arrow_up_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
+  arrow_up_run(r, x, y, sz, col, 0, idiv(sz, 2))
 
 fun draw_check(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
   val h2 = idiv(sz, 2)
@@ -160,21 +181,24 @@ fun draw_check(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
 in
 end
 
-fun close_icon_fuel_exhausted(r: !Rend, x: int, y: int, sz: int, col: uint, i: int): void = anth_die_void()
+fun close_icon_m {si,se:int | si <= se} .<se - si>. (r: !Rend, x: int, y: int, sz: int(se), col: uint, i: int(si)): void =
+  if i < sz then let
+    val ry = isub(isub(sz, 1), i)
+    val () = rend_rect(r, iadd(x, i), iadd(y, i), 1, 1, col)
+    val () = rend_rect(r, iadd(x, ry), iadd(y, i), 1, 1, col)
+  in
+    close_icon_m(r, x, y, sz, col, i + 1)
+  end else ()
 
-fun close_icon_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: int, y: int, sz: int, col: uint, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, sz) then let
-      val ry = isub(isub(sz, 1), i)
-      val () = rend_rect(r, iadd(x, i), iadd(y, i), 1, 1, col)
-      val () = rend_rect(r, iadd(x, ry), iadd(y, i), 1, 1, col)
-    in
-      close_icon_with_fuel(recfuel - 1, r, x, y, sz, col, iadd(i, 1))
-    end else ()
-  ) else close_icon_fuel_exhausted(r, x, y, sz, col, i)
+fun close_icon_run(r: !Rend, x: int, y: int, sz: int, col: uint, i: int): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(sz)
+in
+  if si <= se then close_icon_m(r, x, y, se, col, si) else ()
+end
 
 fun draw_close_icon(r: !Rend, x: int, y: int, sz: int, col: uint): void =
-  close_icon_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0)
+  close_icon_run(r, x, y, sz, col, 0)
 
 fun draw_folder_icon(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
   val tab_w = idiv(sz, 2)
@@ -192,16 +216,19 @@ fun draw_file_icon(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
 in
 end
 
-fun diag_stroke_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), r: !Rend, x: int, y: int, i: int, n: int, col: uint
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, n) then let
-      val () = rend_rect(r, iadd(x, i), iadd(y, i), 2, 2, col)
-    in
-      diag_stroke_with_fuel(recfuel - 1, r, x, y, iadd(i, 1), n, col)
-    end else ()
-  ) else ()
+fun diag_stroke_m {si,se:int | si <= se} .<se - si>. (r: !Rend, x: int, y: int, i: int(si), n: int(se), col: uint): void =
+  if i < n then let
+    val () = rend_rect(r, iadd(x, i), iadd(y, i), 2, 2, col)
+  in
+    diag_stroke_m(r, x, y, i + 1, n, col)
+  end else ()
+
+fun diag_stroke_run(r: !Rend, x: int, y: int, i: int, n: int, col: uint): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(n)
+in
+  if si <= se then diag_stroke_m(r, x, y, si, se, col) else ()
+end
 
 fun draw_search_icon(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
   val ring = imax(6, isub(sz, 3))
@@ -211,7 +238,7 @@ fun draw_search_icon(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
   val hx = iadd(x, isub(ring, 2))
   val hy = iadd(y, isub(ring, 2))
 in
-  diag_stroke_with_fuel(airlock_nat(MAX_REC_FUEL), r, hx, hy, 0, 4, col)
+  diag_stroke_run(r, hx, hy, 0, 4, col)
 end
 
 fun draw_settings_icon(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
@@ -249,22 +276,25 @@ in
   rend_rect(r, iadd(x, 2), iadd(y, 8), imax(1, isub(div_x, iadd(x, 3))), 1, col)
 end
 
-fun pencil_stroke_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), r: !Rend, x: int, y: int, i: int, n: int, col: uint
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, n) then let
-      val () = rend_rect(r, iadd(x, i), isub(y, i), 2, 2, col)
-    in
-      pencil_stroke_with_fuel(recfuel - 1, r, x, y, iadd(i, 1), n, col)
-    end else ()
-  ) else ()
+fun pencil_stroke_m {si,se:int | si <= se} .<se - si>. (r: !Rend, x: int, y: int, i: int(si), n: int(se), col: uint): void =
+  if i < n then let
+    val () = rend_rect(r, iadd(x, i), isub(y, i), 2, 2, col)
+  in
+    pencil_stroke_m(r, x, y, i + 1, n, col)
+  end else ()
+
+fun pencil_stroke_run(r: !Rend, x: int, y: int, i: int, n: int, col: uint): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(n)
+in
+  if si <= se then pencil_stroke_m(r, x, y, si, se, col) else ()
+end
 
 fun draw_edit_icon(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
   val tr = col_clear()
   val steps = imax(4, isub(sz, 5))
   val () = rend_rrect_ex(r, x, y, sz, sz, 3, 3, 3, 3, tr, tr, 1, col, 1)
-  val () = pencil_stroke_with_fuel(airlock_nat(MAX_REC_FUEL), r, iadd(x, 3), isub(iadd(y, sz), 5), 0, steps, col)
+  val () = pencil_stroke_run(r, iadd(x, 3), isub(iadd(y, sz), 5), 0, steps, col)
 in
   rend_rect(r, iadd(x, 2), isub(iadd(y, sz), 3), 2, 1, col)
 end
@@ -282,7 +312,7 @@ in
 end
 
 fun draw_chevron_thin_r(r: !Rend, x: int, y: int, sz: int, col: uint): void =
-  chevron_right_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, sz, col, 0, idiv(sz, 2))
+  chevron_right_run(r, x, y, sz, col, 0, idiv(sz, 2))
 
 implement ui_draw_icon(f, r, icon, x, y, sz, col) =
   if ieq(icon, UI_ICON_RIGHT_ARROW) then draw_arrow_right(r, x, y, sz, col)

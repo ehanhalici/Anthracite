@@ -61,23 +61,29 @@ fun pen_pack(line: int, row: int): int =
 fun pen_inc_row(pl: int): int =
   if pl < 0 then 0 else iadd(pl, 1)
 
-fun scan_word_end_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: int, en: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then en
-    else if ieq(doc_byte(d, p), CHAR_SPACE) then iadd(p, 1)
-    else scan_word_end_with_fuel(recfuel - 1, d, iadd(p, 1), en)
-  ) else en
+fun scan_word_end_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e)): int =
+  if p < e then (
+    if ieq(doc_byte(d, p), CHAR_SPACE) then iadd(p, 1)
+    else scan_word_end_m(d, p + 1, e)
+  ) else e
+
+fun scan_word_end(d: !Doc, p: int, en: int): int = let
+  val sp = airlock_int(p)
+  val se = airlock_int(en)
+in
+  if sp <= se then scan_word_end_m(d, sp, se) else en
+end
 
 fun visual_chunk_long(f: !Font, r: !Rend, d: !Doc, i0: int, w_end: int, max_w: int, scratch: &Buf >> _): int = let
   val width = visual_measure_w(d, i0, w_end, f, r, scratch)
 in
   if igt(width, max_w) then
-    visual_fit_prefix_with_fuel(airlock_nat(MAX_REC_FUEL), d, i0, i0, w_end, max_w, f, r, scratch)
+    visual_fit_prefix(d, i0, i0, w_end, max_w, f, r, scratch)
   else w_end
 end
 
 fun visual_chunk_end(f: !Font, r: !Rend, d: !Doc, i0: int, j: int, scratch: &Buf >> _): int = let
-  val w_end = scan_word_end_with_fuel(airlock_nat(MAX_REC_FUEL), d, i0, j)
+  val w_end = scan_word_end(d, i0, j)
   val wc = doc_get_wrap(d)
   val safe_wc = if igt(wc, 0) then wc else 80
   val max_w = imul(safe_wc, UI_WRAP_CELL_WIDTH)
@@ -153,37 +159,14 @@ in
   in adv end else adv
 end
 
-fun view_slice_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, i0: int, b: int, colx: int, oy: int, scroll: int, lh: int, ph: int, c: uint, scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _, total: int): int = anth_die_int()
-
-fun view_slice_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, i0: int, b: int,
-  colx: int, oy: int, scroll: int, lh: int, ph: int, c: uint,
-  scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _, total: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i0, b) then
-      if ieq(doc_byte(d, i0), CHAR_LF) then let
-        val () = view_newline_adv(f, r, d, i0, colx, scratch, pen_x, pen_line)
-      in
-        view_slice_with_fuel(recfuel - 1, f, r, d, iadd(i0, 1), b, colx, oy, scroll, lh, ph, c, scratch, pen_x, pen_line, total)
-      end else let
-        val j = text_run_end(d, i0, b)
-        val kend = visual_chunk_end(f, r, d, i0, j, scratch)
-        val adv = view_slice_step(f, r, d, i0, kend, j, colx, oy, scroll, lh, ph, c, scratch, pen_x, pen_line)
-      in
-        view_slice_with_fuel(recfuel - 1, f, r, d, kend, b, colx, oy, scroll, lh, ph, c, scratch, pen_x, pen_line, iadd(total, adv))
-      end
-    else total
-  ) else view_slice_fuel_exhausted(f, r, d, i0, b, colx, oy, scroll, lh, ph, c, scratch, pen_x, pen_line, total)
-
 fun draw_rtl_view_slice(f: !Font,r: !Rend,d: !Doc,start: int,finish: int,colx: int,oy: int,scroll: int,
   line_height: int,slice_bytes: int,scratch: &Buf >> _,pen_x: &int >> _,pen_line: &int >> _): int = let
   val line=doc_line_of(d,start)
   val max_width=imul(doc_get_wrap(d),UI_WRAP_CELL_WIDTH)
   val text_width=font_width_buf(f,r,scratch,slice_bytes)
-  val rows=plain_px_count_with_fuel(airlock_nat(MAX_REC_FUEL),f,r,d,start,finish,max_width,scratch,0)
+  val rows=plain_px_count(f,r,d,start,finish,max_width,scratch,0)
   val y=isub(iadd(oy,doc_line_y(d,line)),scroll)
-  val ()=plain_px_draw_with_fuel(airlock_nat(MAX_REC_FUEL),f,r,d,start,finish,colx,y,line_height,max_width,0,scratch)
+  val ()=plain_px_draw(f,r,d,start,finish,colx,y,line_height,max_width,0,scratch)
   val ()=pen_line := pen_pack(line,rows)
   val ()=pen_x := iadd(colx,max_width)
 in text_width end
@@ -200,26 +183,38 @@ fun heading_scale(k: NodeKind, snum: &int >> _, sden: &int >> _): void =
   else (snum := 1; sden := 1)
 
 
-fun skip_hash_fuel_exhausted(d: !Doc, st: int, b: int): int = anth_die_int()
+fun skip_hash_m {p,e:int | p <= e} .<e - p>. (d: !Doc, st: int(p), b: int(e)): int =
+  if st < b then (
+    if ieq(doc_byte(d, st), CHAR_HASH) then skip_hash_m(d, st + 1, b) else st
+  ) else b
 
-fun skip_hash_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, st: int, b: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(st, b) andalso ieq(doc_byte(d, st), CHAR_HASH) then skip_hash_with_fuel(recfuel - 1, d, iadd(st, 1), b)
-    else st
-  ) else skip_hash_fuel_exhausted(d, st, b)
+fun skip_hash(d: !Doc, st: int, b: int): int = let
+  val sp = airlock_int(st)
+  val se = airlock_int(b)
+in
+  if sp <= se then skip_hash_m(d, sp, se) else st
+end
 
-fun skip_gap_fuel_exhausted(d: !Doc, st: int, b: int): int = anth_die_int()
+fun skip_gap_m {p,e:int | p <= e} .<e - p>. (d: !Doc, st: int(p), b: int(e)): int =
+  if st < b then (
+    if ieq(doc_byte(d, st), CHAR_SPACE) orelse ieq(doc_byte(d, st), CHAR_TAB) then skip_gap_m(d, st + 1, b) else st
+  ) else b
 
-fun skip_gap_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, st: int, b: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(st, b) andalso (ieq(doc_byte(d, st), CHAR_SPACE) orelse ieq(doc_byte(d, st), CHAR_TAB)) then skip_gap_with_fuel(recfuel - 1, d, iadd(st, 1), b)
-    else st
-  ) else skip_gap_fuel_exhausted(d, st, b)
+fun skip_gap(d: !Doc, st: int, b: int): int = let
+  val sp = airlock_int(st)
+  val se = airlock_int(b)
+in
+  if sp <= se then skip_gap_m(d, sp, se) else st
+end
 
-fun trim_tail_fuel_exhausted(d: !Doc, en: int, st: int): int = anth_die_int()
+fun trim_tail_m {e,s:int | s <= e} .<e - s>. (d: !Doc, en: int(e), st: int(s)): int =
+  if en > st then (
+    if ieq(doc_byte(d, isub(en, 1)), CHAR_LF) orelse ieq(doc_byte(d, isub(en, 1)), CHAR_CR) then trim_tail_m(d, en - 1, st) else en
+  ) else en
 
-fun trim_tail_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, en: int, st: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if igt(en, st) andalso (ieq(doc_byte(d, isub(en, 1)), CHAR_LF) orelse ieq(doc_byte(d, isub(en, 1)), CHAR_CR)) then trim_tail_with_fuel(recfuel - 1, d, isub(en, 1), st)
-    else en
-  ) else trim_tail_fuel_exhausted(d, en, st)
+fun trim_tail(d: !Doc, en: int, st: int): int = let
+  val se = airlock_int(en)
+  val ss = airlock_int(st)
+in
+  if ss <= se then trim_tail_m(d, se, ss) else en
+end

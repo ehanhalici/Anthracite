@@ -17,7 +17,10 @@ datatype EmbedWorkBand = EmbedWorkVisible | EmbedWorkOverscan
 typedef EmbedWorkScope = @{active=bool,document=ptr,anchorLine=int,scroll=int,height=int,
   foreground=bool,childDelta=int,band=EmbedWorkBand}
 typedef EmbedWorkState = @{enabled=bool,deadline=lint,pending=bool,scope=EmbedWorkScope}
-datavtype EmbedPins = EmbedPinsNil | EmbedPinsCons of (Buf,EmbedSourceStamp,VisualKey,EmbedPins)
+datavtype EmbedPins(int) =
+  | EmbedPinsNil(0)
+  | {n:nat} EmbedPinsCons(n+1) of (Buf,EmbedSourceStamp,VisualKey,EmbedPins(n))
+vtypedef EmbedPinsAll = [n:nat] EmbedPins(n)
 
 datavtype Cache =
   | CNil of ()
@@ -25,7 +28,7 @@ datavtype Cache =
   | CEmbed of (Buf, EmbedSourceStamp, Doc, int, int, Cache)
   | CSelection of (EmbeddedSelection,Buf,Cache)
   | CView of (Buf,EmbedSourceStamp,EmbedViewState,Cache)
-  | CWork of (EmbedWorkState,EmbedPins,Cache)
+  | CWork of (EmbedWorkState,EmbedPinsAll,Cache)
 
 fun cache_work_begin(cache: &Cache >> _): void
 fun cache_work_pending(cache: !Cache): bool
