@@ -1,3 +1,12 @@
+(* Store word i of an owned table: the table is grown to hold it first (the
+   capacity is then a static index), so the store is proven. *)
+fun word_store(b: &Buf >> _, i: int, v: int): void = let
+  val k = airlock_nat(i)
+  val () = buf_index_var(b)
+  val () = bufn_reserve(b, 4 * k + 4)
+  val () = bufn_set32(b, k, v)
+in buf_unindex_var(b) end
+
 fun hist_free_n {n:nat} .<n>. (h: HistN(n)): void =
   case+ h of
   | ~HNil() => ()
@@ -208,7 +217,7 @@ fun fold_get(d: !Doc, idx: int): int =
 fun fold_set(d: !Doc, idx: int, v: int): void =
   case+ d of
   | @DOC(s) => let
-      val () = buf_set32(s.folds, idx, v)
+      val () = word_store(s.folds, idx, v)
     in
       fold@(d)
     end

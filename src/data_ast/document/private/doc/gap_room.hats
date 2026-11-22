@@ -152,7 +152,7 @@ end
 fun d_line_set(d: !Doc, i: int, off: int): void =
   case+ d of
   | @DOC(s) => let
-      val () = buf_set32(s.lines, i, off)
+      val () = word_store(s.lines, i, off)
     in
       fold@(d)
     end

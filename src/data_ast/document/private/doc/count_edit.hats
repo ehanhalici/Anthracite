@@ -20,37 +20,37 @@ fun shift_lines_inplace_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, n: 
     end
   )
 
-fun copy_keep_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, dst: !Buf, cur: int, n: int): void =
+fun copy_keep_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, dst: &Buf >> _, cur: int, n: int): void =
   if left = 0 then () else (
     if ige(cur, n) then ()
     else let
       val st = doc_line_start(d, cur)
-      val () = buf_set32(dst, cur, st)
+      val () = word_store(dst, cur, st)
     in
       copy_keep_lines_left(left - 1, d, dst, iadd(cur, 1), n)
     end
   )
 
-fun scan_add_edit_nls_left {k:nat} .<k>. (left: int(k), d: !Doc, j: int, en: int, dst: !Buf, cur_idx: int): int =
+fun scan_add_edit_nls_left {k:nat} .<k>. (left: int(k), d: !Doc, j: int, en: int, dst: &Buf >> _, cur_idx: int): int =
   if left = 0 then cur_idx else (
     if ige(j, en) then cur_idx
     else let
       val b = doc_byte(d, j)
     in
       if ieq(b, 10) then let
-        val () = buf_set32(dst, cur_idx, iadd(j, 1))
+        val () = word_store(dst, cur_idx, iadd(j, 1))
       in
         scan_add_edit_nls_left(left - 1, d, iadd(j, 1), en, dst, iadd(cur_idx, 1))
       end else scan_add_edit_nls_left(left - 1, d, iadd(j, 1), en, dst, cur_idx)
     end
   )
 
-fun copy_tail_shifted_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, n: int, dst: !Buf, cur_idx: int, delta: int): void =
+fun copy_tail_shifted_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, n: int, dst: &Buf >> _, cur_idx: int, delta: int): void =
   if left = 0 then () else (
     if ige(cur, n) then ()
     else let
       val st = doc_line_start(d, cur)
-      val () = buf_set32(dst, cur_idx, iadd(st, delta))
+      val () = word_store(dst, cur_idx, iadd(st, delta))
     in
       copy_tail_shifted_left(left - 1, d, iadd(cur, 1), n, dst, iadd(cur_idx, 1), delta)
     end
@@ -101,7 +101,7 @@ fun node_field_get(d: !Doc, i: int, f: int): int =
 fun node_field_set(d: !Doc, i: int, f: int, v: int): void =
   case+ d of
   | @DOC(s) => let
-      val () = buf_set32(s.nodes, iadd(imul(i, AST_NODE_WORDS), f), v)
+      val () = word_store(s.nodes, iadd(imul(i, AST_NODE_WORDS), f), v)
     in
       fold@(d)
     end
