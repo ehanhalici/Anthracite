@@ -15,7 +15,7 @@ staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 fun policy(kind: GlyphLigatureKind): GlyphMergeKind = case+ kind of
   | LigatureCompound() => MergeLigature() | LigatureMarks() => MergeAssociation() | LigatureBaseMarks() => MergeAssociation()
 implement glyph_ligature_merge(s,meta,nodes,weights,count,glyph,kind) =
-  if ieq(count,1) then let val node=buf_get32(nodes,0) val old=glyph_storage_core(s,node)
+  if count = 1 then let val node=bufn_get32(nodes,0) val old=glyph_storage_core(s,node)
     val ()=glyph_storage_set_core(s,node,glyph_run_new_glyph(old,glyph))
   in meta end else let
     val ()=case+ kind of | LigatureCompound() => glyph_ligature_bind(s,meta,nodes,weights,count)

@@ -1,12 +1,11 @@
 #include "data_font/glyph/substitution/glyph_substitution_stage_internal.hats"
 typedef StageCounts = @{status=GlyphPassStatus,applied=int,matches=int}
-fun walk{n:nat} .<n>. (left: int(n),b: !Buf,stage: !GlyphSubstitutionStage,m: !GlyphMetadata,
+fun walk{n,c,q,i:nat | 4*q <= c; i+n <= q} .<n>. (left: int(n),b: !Buf,g: !OtSubstitutionGraph,ids: !BufN(c),count: int(q),options: GlyphSubstitutionOptions,m: !GlyphMetadata,
   run: &GlyphRun(1) >> GlyphRun(1),w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-  index: int,applied: int,matches: int,remaining: &int >> int): StageCounts =
+  index: int(i),applied: int,matches: int,remaining: &int >> int): StageCounts =
   if left = 0 then @{status=GlyphPassApplied(),applied=applied,matches=matches} else let
-    val+ GlyphSubstitutionStage(g,ids,options,count)=stage
-    val result=glyph_substitution_walk(b,g,m,run,buf_get32(ids,index),options,w,remaining)
-  in case+ result.status of | GlyphPassApplied() => walk(left-1,b,stage,m,run,w,iadd(index,1),iadd(applied,1),iadd(matches,result.matches),remaining)
+    val result=glyph_substitution_walk(b,g,m,run,bufn_get32(ids,index),options,w,remaining)
+  in case+ result.status of | GlyphPassApplied() => walk(left-1,b,g,ids,count,options,m,run,w,index+1,iadd(applied,1),iadd(matches,result.matches),remaining)
     | GlyphPassDomain() => @{status=result.status,applied=0,matches=0}
     | GlyphPassReference() => @{status=result.status,applied=0,matches=0}
     | GlyphPassCapacity() => @{status=result.status,applied=0,matches=0} end
@@ -18,7 +17,7 @@ fun transaction(b: !Buf,stage: !GlyphSubstitutionStage,m: !GlyphMetadata,source:
   workspace: GlyphSubstitutionWorkspace,remaining: &int >> int): GlyphSubstitutionStageResult = let
   val+ GlyphSubstitutionStage(g,ids,options,count)=stage
   var run: GlyphRun(1)=glyph_run_clone(source) and w: GlyphSubstitutionWorkspace=workspace
-  val result=walk(airlock_nat(count),b,stage,m,run,w,0,0,0,remaining)
+  val result=walk(count,b,g,ids,count,options,m,run,w,0,0,0,remaining)
   val ()=glyph_substitution_workspace_dispose(w)
 in finish(source,run,result) end
 fun allocated(b: !Buf,stage: !GlyphSubstitutionStage,m: !GlyphMetadata,run: GlyphRun(1),

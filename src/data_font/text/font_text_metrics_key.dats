@@ -9,16 +9,26 @@ staload "data_font/native/ownership/private/font_native_owner.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 fun hash{n:nat} .<n>. (left: int(n),b: !Buf,i: int,h: int): int =
   if left = 0 then h else hash(left-1,b,iadd(i,1),imod(iadd(imul(h,31),buf_get(b,i)),8192))
+(* The hash is already reduced modulo 8192; the bucket is parsed once into its static range. *)
+fun bucket_of(h: int): natLt(8192) = let val x=airlock_int(h)
+in if x >= 0 then (if x < 8192 then x else 0) else 0 end
 implement font_text_metric_key(f,b,n,px) = let
   val p=font_native_current(f,GlyphPrimaryFace()) val a=font_native_current(f,GlyphFallbackFace())
 in @{length=n,px=px,primary=p.font,fallback=a.font,primaryGeneration=p.generation,
-  fallbackGeneration=a.generation,bucket=hash(airlock_nat(n),b,0,0)} end
-fun bytes{n:nat} .<n>. (left: int(n),arena: !Buf,b: !Buf,offset: int,i: int): bool =
-  if left = 0 then true else ieq(buf_get(arena,iadd(offset,i)),buf_get(b,i))
-    andalso bytes(left-1,arena,b,offset,iadd(i,1))
-implement font_text_metric_matches(t,arena,b,k) = let val o=imul(k.bucket,9)
-in ieq(buf_get32(t,o),1) andalso ieq(buf_get32(t,iadd(o,2)),k.length)
-  andalso ieq(buf_get32(t,iadd(o,3)),k.px) andalso ieq(buf_get32(t,iadd(o,4)),k.primaryGeneration)
-  andalso ieq(buf_get32(t,iadd(o,5)),k.fallbackGeneration) andalso ieq(buf_get32(t,iadd(o,6)),k.primary)
-  andalso ieq(buf_get32(t,iadd(o,7)),k.fallback)
-  andalso bytes(airlock_nat(k.length),arena,b,buf_get32(t,iadd(o,1)),0) end
+  fallbackGeneration=a.generation,bucket=bucket_of(hash(airlock_nat(n),b,0,0))} end
+(* Slot w of the table: slot < 32768 and field < 9 give word 9*slot+field < 294912. *)
+fun word{s,f:nat | s < 32768; f < 9}(t: !BufN(1179648),slot: int(s),field: int(f)): int =
+  bufn_get32(t,9*slot+field)
+fun bytes{n,o,i:nat | o+i+n <= 2097152} .<n>. (left: int(n),arena: !BufN(2097152),b: !Buf,offset: int(o),i: int(i)): bool =
+  if left = 0 then true else ieq(bufn_get(arena,offset+i),buf_get(b,i))
+    andalso bytes(left-1,arena,b,offset,i+1)
+(* The stored offset is table data: one range check per record, then the arena bytes are proven. *)
+fun arena_match(t: !BufN(1179648),arena: !BufN(2097152),b: !Buf,length: int,slot: natLt(32768)): bool = let
+  val offset=airlock_int(word(t,slot,1)) val n=airlock_int(length)
+in if offset >= 0 then (if n >= 0 then (if offset+n <= 2097152 then bytes(n,arena,b,offset,0) else false) else false) else false end
+implement font_text_metric_matches(t,arena,b,k,slot) =
+  ieq(word(t,slot,0),1) andalso ieq(word(t,slot,2),k.length)
+  andalso ieq(word(t,slot,3),k.px) andalso ieq(word(t,slot,4),k.primaryGeneration)
+  andalso ieq(word(t,slot,5),k.fallbackGeneration) andalso ieq(word(t,slot,6),k.primary)
+  andalso ieq(word(t,slot,7),k.fallback)
+  andalso arena_match(t,arena,b,k.length,slot)

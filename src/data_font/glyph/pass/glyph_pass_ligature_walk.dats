@@ -18,12 +18,12 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 fun selected{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),node: int,f: OtLookupFlags,set: int,selection: GlyphSelection): bool = let
   val core=glyph_storage_core(s,node)
 in glyph_pass_selected(selection,core.mask) andalso glyph_metadata_allows_core(b,m,f,set,core) end
-fun step{n,j:nat}(b: !Buf,t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
-  f: OtLookupFlags,set: int,selection: GlyphSelection,node: int,glyphs: !Buf,nodes: !Buf,weights: !Buf,remaining: &int >> _): GlyphLigatureStep =
+fun step{n,j,c,d:nat}(b: !Buf,t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+  f: OtLookupFlags,set: int,selection: GlyphSelection,node: int,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),remaining: &int >> _): GlyphLigatureStep =
   if selected(b,m,s,node,f,set,selection) then glyph_ligature_step(b,t,m,s,meta,f,set,selection,node,glyphs,nodes,weights,remaining)
   else let val links=glyph_storage_links(s,node) in @{next=links.next,matched=false,status=GlyphPassApplied()} end
-fun walk{n,j,k:nat} .<k>. (left: int(k),b: !Buf,t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
-  f: OtLookupFlags,set: int,selection: GlyphSelection,node: int,glyphs: !Buf,nodes: !Buf,weights: !Buf,
+fun walk{n,j,k,c,d:nat} .<k>. (left: int(k),b: !Buf,t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+  f: OtLookupFlags,set: int,selection: GlyphSelection,node: int,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),
   remaining: &int >> _,visited: &int >> _,matches: &int >> _): GlyphPassStatus =
   if ieq(node,~1) then GlyphPassApplied() else if left = 0 then GlyphPassReference()
   else if not(glyph_run_node(s,meta,node)) then GlyphPassReference()

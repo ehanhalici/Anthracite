@@ -19,7 +19,7 @@ fun glyph_run_single(run: GlyphRun(1),node: int,glyph: int): GlyphRunEdit(1)
 fun glyph_run_multiple(run: GlyphRun(1),node: int,output: !Buf,count: int): GlyphRunEdit(1)
 (* Selected nodes are logical-order stable IDs, already filtered by the
    scheduler. Ignored nodes stay in place. Nested owner components are counted. *)
-fun glyph_run_ligate(run: GlyphRun(1),nodes: !Buf,count: int,glyph: int): GlyphRunEdit(1)
+fun glyph_run_ligate{c:nat}(run: GlyphRun(1),nodes: !BufN(c),count: int,glyph: int): GlyphRunEdit(1)
 fun glyph_run_bind_mark(run: GlyphRun(1),node: int,owner: int,component: int): GlyphRunEdit(1)
 fun glyph_run_mark_association{phase:int}(run: !GlyphRun(phase),node: int): GlyphAssociationView
 fun glyph_run_set_position(run: GlyphRun(2),node: int,position: GlyphPosition): GlyphRunEdit(2)

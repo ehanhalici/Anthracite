@@ -1,9 +1,9 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 fun present(kind: GlyphViewKind): bool = case+ kind of | GlyphPresent() => true | GlyphMissing() => false
-fun dispatch(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
+fun dispatch{c,d:nat}(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
-  output: &Buf >> Buf,glyphs: !Buf,nodes: !Buf,weights: !Buf,maximum: int,remaining: &int >> int): GlyphSubstitutionStep = case+ e of
+  output: &Buf >> Buf,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = case+ e of
   | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
   | SubstitutionGraphSingle(h,t) => glyph_substitution_scalar(b,e,run,o,node)
   | SubstitutionGraphAlternate(h,t) => glyph_substitution_scalar(b,e,run,o,node)
@@ -11,9 +11,9 @@ fun dispatch(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphR
   | SubstitutionGraphLigature(h,t) => glyph_substitution_ligature(b,e,m,run,o,node,glyphs,nodes,weights,remaining)
   | SubstitutionGraphReverse(h,t) => glyph_substitution_reverse(b,e,m,run,o,node,w,remaining)
   | SubstitutionGraphContext(h,t) => glyph_substitution_context(b,e,m,run,o,node,w,arena,remaining)
-fun selected(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
+fun selected{c,d:nat}(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
-  output: &Buf >> Buf,glyphs: !Buf,nodes: !Buf,weights: !Buf,maximum: int,remaining: &int >> int): GlyphSubstitutionStep = let
+  output: &Buf >> Buf,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = let
   val h=glyph_substitution_entry_header(e) and current=glyph_run_query(run,node)
 in if not(glyph_pass_selected(o.selection,current.core.mask)) orelse not(glyph_metadata_allows_core(b,m,h.flags,h.markSet,current.core))
   then glyph_substitution_unchanged(current.links.next)

@@ -2,10 +2,6 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-(* Initial allocation policy; capacities are measured in bytes. *)
-macdef FONT_TEXT_METRICS_MAKE_TABLE_INITIAL_BYTES = 1179648
-macdef FONT_TEXT_METRICS_MAKE_BUFFER_INITIAL_BYTES = 2097152
-
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/text/font_text_metrics.sats"
@@ -14,44 +10,58 @@ staload "os/fs.sats"
 fun trace(k: FontTextMetricKey): void =
   if c_strcmp(c_getenv("ANTHRACITE_TRACE_METRIC_MISSES"),"1") = 0 then
     println!("event=metric_miss length=",k.length," bucket=",k.bucket) else ()
-implement font_text_metrics_make() = let val table=buf_make(FONT_TEXT_METRICS_MAKE_TABLE_INITIAL_BYTES) val ()=buf_zero(table)
-in FontTextMetrics(buf_make(FONT_TEXT_METRICS_MAKE_BUFFER_INITIAL_BYTES),table,0) end
-implement font_text_metrics_dispose(m) = let val+ ~FontTextMetrics(arena,table,cursor)=m
-  val ()=buf_free(arena) in buf_free(table) end
-fun slot_key(k: FontTextMetricKey,i: int): FontTextMetricKey =
-  @{length=k.length,px=k.px,primary=k.primary,fallback=k.fallback,primaryGeneration=k.primaryGeneration,
-    fallbackGeneration=k.fallbackGeneration,bucket=i}
-fun find{n:nat} .<n>. (left: int(n),table: !Buf,arena: !Buf,b: !Buf,k: FontTextMetricKey,i: int): Option_vt(int) =
+implement font_text_metrics_make() = FontTextMetrics(bufn_make(1179648),bufn_make(2097152),0)
+implement font_text_metrics_dispose(m) = let val+ ~FontTextMetrics(table,arena,cursor)=m
+  val ()=bufn_free(arena) in bufn_free(table) end
+fun word{s,f:nat | s < 32768; f < 9}(t: !BufN(1179648),slot: int(s),field: int(f)): int =
+  bufn_get32(t,9*slot+field)
+fun find{n,i:nat | i+n <= 32768} .<n>. (left: int(n),table: !BufN(1179648),arena: !BufN(2097152),b: !Buf,
+  k: FontTextMetricKey,i: int(i)): Option_vt(natLt(32768)) =
   if left = 0 then None_vt() else
-    if font_text_metric_matches(table,arena,b,slot_key(k,i)) then Some_vt(i)
-    else find(left-1,table,arena,b,k,iadd(i,1))
+    if font_text_metric_matches(table,arena,b,k,i) then Some_vt(i)
+    else find(left-1,table,arena,b,k,i+1)
 implement font_text_metrics_lookup(m,f,b,n,px) =
   if ilt(n,0) orelse igt(n,buf_cap(b)) then None_vt() else let
-    val+ FontTextMetrics(arena,table,cursor)=m val k=font_text_metric_key(f,b,n,px)
-  in case+ find(airlock_nat(4),table,arena,b,k,imul(k.bucket,4)) of
-    | ~Some_vt(i) => Some_vt(buf_get32(table,iadd(imul(i,9),8)))
+    val+ FontTextMetrics(table,arena,cursor)=m val k=font_text_metric_key(f,b,n,px)
+  in case+ find(4,table,arena,b,k,4*k.bucket) of
+    | ~Some_vt(i) => Some_vt(word(table,i,8))
     | ~None_vt() => let val ()=trace(k) in None_vt() end end
-fun record(t: !Buf,k: FontTextMetricKey,offset: int,value: int): void = let val o=imul(k.bucket,9)
-  val ()=buf_set32(t,iadd(o,1),offset) val ()=buf_set32(t,iadd(o,2),k.length)
-  val ()=buf_set32(t,iadd(o,3),k.px) val ()=buf_set32(t,iadd(o,4),k.primaryGeneration)
-  val ()=buf_set32(t,iadd(o,5),k.fallbackGeneration) val ()=buf_set32(t,iadd(o,6),k.primary)
-  val ()=buf_set32(t,iadd(o,7),k.fallback) val ()=buf_set32(t,iadd(o,8),value)
-in buf_set32(t,o,1) end
-fun copy{n:nat} .<n>. (left: int(n),arena: !Buf,b: !Buf,offset: int,i: int): void =
-  if left = 0 then () else let val ()=buf_set(arena,iadd(offset,i),buf_get(b,i))
-  in copy(left-1,arena,b,offset,iadd(i,1)) end
-fun vacant{n:nat} .<n>. (left: int(n),table: !Buf,i: int,victim: int): int =
-  if left = 0 then victim else if ieq(buf_get32(table,imul(i,9)),0) then i else vacant(left-1,table,iadd(i,1),victim)
-fun admission(t: !Buf,arena: !Buf,b: !Buf,k: FontTextMetricKey,cursor: int): FontTextMetricKey = let val base=imul(k.bucket,4)
-  val i=case+ find(airlock_nat(4),t,arena,b,k,base) of
-    | ~Some_vt(i) => i | ~None_vt() => vacant(airlock_nat(4),t,base,iadd(base,imod(cursor,4)))
-in slot_key(k,i) end
-fun insert(m: &FontTextMetrics >> FontTextMetrics,f: !Font,b: !Buf,n: int,px: int,value: int): void = let
-  val+ ~FontTextMetrics(arena,table,cursor)=m
-  val start=if igt(cursor,isub(buf_cap(arena),n)) then let val ()=buf_zero(table) in 0 end else cursor
-  val k=font_text_metric_key(f,b,n,px) val ()=copy(airlock_nat(n),arena,b,start,0)
+fun record(t: !BufN(1179648),slot: natLt(32768),k: FontTextMetricKey,offset: int,value: int): void = let
+  val ()=bufn_set32(t,9*slot+1,offset) val ()=bufn_set32(t,9*slot+2,k.length)
+  val ()=bufn_set32(t,9*slot+3,k.px) val ()=bufn_set32(t,9*slot+4,k.primaryGeneration)
+  val ()=bufn_set32(t,9*slot+5,k.fallbackGeneration) val ()=bufn_set32(t,9*slot+6,k.primary)
+  val ()=bufn_set32(t,9*slot+7,k.fallback) val ()=bufn_set32(t,9*slot+8,value)
+in bufn_set32(t,9*slot,1) end
+fun copy{n,o,i:nat | o+i+n <= 2097152} .<n>. (left: int(n),arena: !BufN(2097152),b: !Buf,offset: int(o),i: int(i)): void =
+  if left = 0 then () else let val ()=bufn_set(arena,offset+i,buf_get(b,i))
+  in copy(left-1,arena,b,offset,i+1) end
+fun vacant{n,i:nat | i+n <= 32768} .<n>. (left: int(n),table: !BufN(1179648),i: int(i),victim: natLt(32768)): natLt(32768) =
+  if left = 0 then victim else if ieq(word(table,i,0),0) then i else vacant(left-1,table,i+1,victim)
+(* The rotating victim is the first way plus cursor mod 4, parsed once into 0..3. *)
+fun victim_of{b:nat | b + 4 <= 32768}(base: int(b),cursor: int): natLt(32768) = let val r=airlock_int(imod(cursor,4))
+in if r >= 0 then (if r < 4 then base+r else base) else base end
+fun admission(t: !BufN(1179648),arena: !BufN(2097152),b: !Buf,k: FontTextMetricKey,cursor: int): natLt(32768) = let
+  val base=4*k.bucket
+in case+ find(4,t,arena,b,k,base) of
+    | ~Some_vt(i) => i | ~None_vt() => vacant(4,t,base,victim_of(base,cursor)) end
+fun zeroed(t: BufN(1179648)): BufN(1179648) = let
+  var raw: Buf=buf_index_close(t) val ()=buf_zero(raw)
+  val [c:int] reopened=buf_index_open(raw)
+in if bufn_capacity(reopened) = 1179648 then reopened else let
+    val ()=bufn_free(reopened) val ()=anth_die_void() in bufn_make(1179648) end end
+fun refreshed(fits: bool,t: BufN(1179648)): BufN(1179648) = if fits then zeroed(t) else t
+(* The write start is parsed once: start + n stays inside the 2 MiB arena, else the table restarts at 0. *)
+fun start_of{n:nat | n <= 2097152}(cursor: int,n: int(n)): [s:nat | s + n <= 2097152] int(s) = let val c=airlock_int(cursor)
+in if c >= 0 then (if c + n <= 2097152 then c else 0) else 0 end
+fun insert_at{n:nat | n <= 2097152}(m: &FontTextMetrics >> FontTextMetrics,f: !Font,b: !Buf,n: int(n),px: int,value: int): void = let
+  val+ ~FontTextMetrics(table0,arena,cursor)=m
+  val fits=igt(cursor,isub(2097152,n))
+  val table=refreshed(fits,table0)
+  val start=start_of(cursor,n)
+  val k=font_text_metric_key(f,b,n,px) val ()=copy(n,arena,b,start,0)
   val target=admission(table,arena,b,k,start)
-  val ()=record(table,target,start,value) val ()=m := FontTextMetrics(arena,table,iadd(start,n))
+  val ()=record(table,target,k,start,value) val ()=m := FontTextMetrics(table,arena,iadd(start,n))
 in () end
 implement font_text_metrics_insert(m,f,b,n,px,value) =
-  if ige(n,0) andalso ile(n,buf_cap(b)) andalso ile(n,2097152) andalso ige(value,0) then insert(m,f,b,n,px,value) else ()
+  if ige(n,0) andalso ile(n,buf_cap(b)) andalso ile(n,2097152) andalso ige(value,0) then let val x=airlock_int(n)
+  in if x >= 0 then (if x <= 2097152 then insert_at(m,f,b,x,px,value) else ()) else () end else ()

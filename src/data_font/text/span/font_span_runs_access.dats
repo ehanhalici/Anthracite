@@ -33,23 +33,27 @@ implement font_span_runs_draw(runs,index,f,r,x,y,color) = let val+ @FontSpanRuns
   val result=draw(!cell,f,r,x,y,color) prval ()=pf := restore(at) prval ()=fold@(runs)
 in result end
 
-fun cluster_interior{n:nat} .<n>. (left: int(n),flags: !Buf,i: int): void =
-  if left = 0 then () else let val ()=buf_set(flags,i,0)
-  in cluster_interior(left-1,flags,iadd(i,1)) end
-fun cluster_advance(v: GlyphView,flags: !Buf,advances: !Buf,length: int): void = let
-  val a=imax(0,v.core.sourceStart) val b=imin(length,v.core.sourceEnd)
-in if ile(b,a) then () else let
-    val old=buf_get32(advances,b)
-    val sum=g0int2int_int_llint(old)+g0int2int_int_llint(imax(0,v.position.xAdvance))
-    val ()=buf_set32(advances,b,airlock_i32(sum))
-  in cluster_interior(airlock_nat(isub(isub(b,a),1)),flags,iadd(a,1)) end
-end
-fun advances_walk{n:nat} .<n>. (left: int(n),p: !GlyphPositioned(1),node: int,
-  flags: !Buf,advances: !Buf,length: int): void =
+fun cluster_interior{n,i,c:nat | i+n <= c} .<n>. (left: int(n),flags: !BufN(c),i: int(i)): void =
+  if left = 0 then () else let val ()=bufn_set(flags,i,0)
+  in cluster_interior(left-1,flags,i+1) end
+(* The cluster interval [a,b] is parsed once against the source length; the advance word at b
+   and the interior flags a+1..b-1 are then proven inside the L+1 offsets. *)
+fun cluster_add{c,d,L,b:nat | L+1 <= c; 4*L+4 <= d; b <= L}(v: GlyphView,flags: !BufN(c),advances: !BufN(d),
+  length: int(L),a: int,b: int(b)): void = let
+  val old=bufn_get32(advances,b)
+  val sum=g0int2int_int_llint(old)+g0int2int_int_llint(imax(0,v.position.xAdvance))
+  val ()=bufn_set32(advances,b,airlock_i32(sum))
+  val x=airlock_int(a)
+in if x >= 0 then (if x < b then cluster_interior(b-x-1,flags,x+1) else ()) else () end
+fun cluster_advance{c,d,L:nat | L+1 <= c; 4*L+4 <= d}(v: GlyphView,flags: !BufN(c),advances: !BufN(d),length: int(L)): void = let
+  val a=imax(0,v.core.sourceStart) val b=airlock_int(imin(length,v.core.sourceEnd))
+in if ile(b,a) then () else if b >= 0 then (if b <= length then cluster_add(v,flags,advances,length,a,b) else ()) else () end
+fun advances_walk{c,d,L,n:nat | L+1 <= c; 4*L+4 <= d} .<n>. (left: int(n),p: !GlyphPositioned(1),node: int,
+  flags: !BufN(c),advances: !BufN(d),length: int(L)): void =
   if left = 0 then () else let val v=glyph_position_query(p,node)
     val ()=cluster_advance(v,flags,advances,length)
   in advances_walk(left-1,p,v.links.next,flags,advances,length) end
-fun advances_slot(slot: !FontSpanSlot,flags: !Buf,advances: !Buf,length: int): void = case+ slot of
+fun advances_slot{c,d,L:nat | L+1 <= c; 4*L+4 <= d}(slot: !FontSpanSlot,flags: !BufN(c),advances: !BufN(d),length: int(L)): void = case+ slot of
   | None_vt() => () | Some_vt(run) => let val+ FontNativeRun(p,token)=run
     val meta=glyph_position_meta(p)
   in advances_walk(airlock_nat(meta.live),p,meta.head,flags,advances,length) end

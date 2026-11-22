@@ -41,10 +41,10 @@ fun foreign(b: !Buf,t: !OtSequenceLookup(2)): int = let var errors: int=0
   val ()=glyph_metadata_dispose(mismatch)
 in errors end
 fun associated(b: !Buf,t: !OtSequenceLookup(2),m: !GlyphMetadata): int = let var errors: int=0
-  val ids=run_test_indices(0,1)
+  val ids=run_test_nodes(0,1)
   val input=run_test_take(glyph_run_ligate(seq_test_nominal(128,10,2,errors),ids,2,10),run_test_updated,errors)
   val ()=errors := errors+rejected(glyph_pass_multiple(b,t,m,input,@{kind=GlyphAll(),mask=0u}),2,1,2)
-  val ()=buf_free(ids)
+  val ()=bufn_free(ids)
 in errors end
 fun dependencies(b: !Buf): int = let var errors: int=0
   val ()=ot_fixture_put16(b,2,8)
@@ -55,14 +55,14 @@ fun dependencies(b: !Buf): int = let var errors: int=0
 in errors end
 fun single_association(b: !Buf,m: !GlyphMetadata): int = let var errors: int=0
   val ()=ot_fixture_put16(b,24,1)
-  val t=seq_test_table(b,GsubMultiple()) and ids=run_test_indices(0,1)
+  val t=seq_test_table(b,GsubMultiple()) and ids=run_test_nodes(0,1)
   val input=run_test_take(glyph_run_ligate(seq_test_nominal(128,10,2,errors),ids,2,10),run_test_updated,errors)
   val run=pass_test_take(glyph_pass_multiple(b,t,m,input,@{kind=GlyphAll(),mask=0u}),1,1,errors)
   val v=glyph_run_query(run,0)
   val owner=case+ v.core.association of | LigatureOwner() => true | Unassociated() => false
     | LigatureMark() => false | LigatureForward() => false
   val ()=if owner andalso ieq(v.core.components,2) andalso ieq(v.core.glyph,11) then () else errors := errors+1
-  val ()=glyph_run_dispose(run) and ()=buf_free(ids) and ()=ot_sequence_lookup_dispose(t)
+  val ()=glyph_run_dispose(run) and ()=bufn_free(ids) and ()=ot_sequence_lookup_dispose(t)
 in errors end
 implement seq_test_rejections() = let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)

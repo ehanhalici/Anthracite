@@ -3,8 +3,9 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/context/glyph_context_arena_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_stack_types.sats"
-datavtype GlyphSubstitutionWorkspace = GlyphSubstitutionWorkspace of
-  (GlyphContextWindow,GlyphSubstitutionStack,GlyphContextArena,Buf,Buf,Buf,Buf,int)
+(* nodes and weights are the ligature scratch tables, BufN so the match walks over them are proven. *)
+datavtype GlyphSubstitutionWorkspace = {c,d:nat} GlyphSubstitutionWorkspace of
+  (GlyphContextWindow,GlyphSubstitutionStack,GlyphContextArena,Buf,Buf,BufN(c),BufN(d),int)
 datavtype GlyphSubstitutionWorkspaceRead = SubWorkspaceAccepted of GlyphSubstitutionWorkspace
   | SubWorkspaceRejected of GlyphPassStatus
 datatype GlyphSubstitutionEventKind = SubContinue | SubReturned | SubFault

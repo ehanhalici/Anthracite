@@ -1,10 +1,10 @@
 #include "font/glyph/core/glyph_window_test.hats"
 fun prepared(errors: &int >> _): GlyphRun(1) = let
-  val nodes=run_test_indices(0,2)
+  val nodes=run_test_nodes(0,2)
   val r=run_test_take(glyph_run_ligate(ligation_test_run("000A 000C 000B 000D",errors),nodes,2,14),run_test_updated,errors)
   val r=run_test_take(glyph_run_bind_mark(r,1,0,0),run_test_updated,errors)
   val r=run_test_take(glyph_run_bind_mark(r,3,0,1),run_test_updated,errors)
-  val ()=buf_free(nodes)
+  val ()=bufn_free(nodes)
 in r end
 fun look(mb: !Buf,m: !GlyphMetadata,r: !GlyphRun(1)): int = let
   val b=ot_fixture_words("0003 0000 0001 000E 0001 0014 0000 0001 0001 000C 0001 0001 000D")
