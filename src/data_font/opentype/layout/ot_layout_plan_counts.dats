@@ -11,16 +11,19 @@ staload "data_font/opentype/layout/ot_layout_features.sats"
 staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 
 (* lookup is read from the font; the tables hold one word per lookup index, so it is
-   checked once against the lookup count (airlock_below stops on a violation). *)
+   parsed once against the lookup count. A feature naming a lookup outside the table
+   answers ~1 (a total is never negative); the plan builder rejects the table. *)
 fun edges {c1,c2,l,n:nat | 4*l <= c1; 4*l <= c2} .<n>. (n: int(n),b: !Buf,f: OtFeatureInfo,lookups: int(l),
   counts: !BufN(c1),seen: !BufN(c2),feature: int,i: int,total: int): int =
   if n = 0 then total else let
-    val lookup=airlock_below(ot_u16(b,f.span,iadd(4,imul(i,2))),lookups)
-    val stamp=iadd(feature,1)
-    val fresh=ine(bufn_get32(seen,lookup),stamp)
-    val ()=if fresh then bufn_set32(counts,lookup,iadd(bufn_get32(counts,lookup),1)) else ()
-    val ()=bufn_set32(seen,lookup,stamp)
-  in edges(n-1,b,f,lookups,counts,seen,feature,iadd(i,1),iadd(total,if fresh then 1 else 0)) end
+    val lookup=airlock_int(ot_u16(b,f.span,iadd(4,imul(i,2))))
+  in if lookup >= 0 then (if lookup < lookups then let
+      val stamp=iadd(feature,1)
+      val fresh=ine(bufn_get32(seen,lookup),stamp)
+      val ()=if fresh then bufn_set32(counts,lookup,iadd(bufn_get32(counts,lookup),1)) else ()
+      val ()=bufn_set32(seen,lookup,stamp)
+    in edges(n-1,b,f,lookups,counts,seen,feature,iadd(i,1),iadd(total,if fresh then 1 else 0)) end
+    else ~1) else ~1 end
 
 (* Feature i < f holds from the invariant i + n = f. *)
 fun features {c1,c2,cs,l,f,i,n:nat | 4*l <= c1; 4*l <= c2; i+n == f; f <= cs} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,
@@ -28,7 +31,7 @@ fun features {c1,c2,cs,l,f,i,n:nat | 4*l <= c1; 4*l <= c2; i+n == f; f <= cs} .<
   if n = 0 then total else let
     val next=if ieq(bufn_get(selected,i),0) then total else let val f=ot_feature_at(b,info,i) in
       edges(airlock_nat(f.count),b,f,lookups,counts,seen,i,0,total) end
-  in features(n-1,b,info,selected,all,lookups,counts,seen,i+1,next) end
+  in if ilt(next,0) then ~1 else features(n-1,b,info,selected,all,lookups,counts,seen,i+1,next) end
 
 implement ot_plan_count_edges(b,info,selected,lookups,counts,seen) = let
   val+ OtFeatureSelection(flags,f)=selected

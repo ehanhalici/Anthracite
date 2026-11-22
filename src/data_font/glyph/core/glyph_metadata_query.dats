@@ -14,10 +14,13 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 implement glyph_metadata_info(metadata) = let val+ GlyphMetadata(info,rows,marks)=metadata in info end
 implement glyph_metadata_capabilities(metadata) = let val+ GlyphMetadata(info,rows,marks)=metadata in
   @{classes=glyph_metadata_has_classes(metadata),attachments=info.attachments,markSets=gdef_mark_set_count(marks)} end
-implement glyph_metadata_property(metadata,glyph) = let val+ GlyphMetadata(info,rows,marks)=metadata in
-  if ilt(glyph,0) orelse ige(glyph,info.glyphs) then
-    @{found=false,property= @{kind=GlyphUnclassified(),attachment=0}}
-  else @{found=true,property=glyph_property_rows_get(rows,glyph)} end
+(* The property table holds one row per glyph of the font (n = info.glyphs), so a glyph is
+   parsed once against it; a glyph outside the font is reported as not found. *)
+implement glyph_metadata_property(metadata,glyph) = let val+ GlyphMetadata(info,rows,marks)=metadata
+  val n=glyph_property_rows_count(rows)
+  val g=airlock_int(glyph)
+  val missing: GlyphPropertyView= @{found=false,property= @{kind=GlyphUnclassified(),attachment=0}}
+in if g >= 0 then (if g < n then @{found=true,property=glyph_property_rows_get(rows,g)} else missing) else missing end
 implement glyph_metadata_dispose(metadata) = let val+ ~GlyphMetadata(info,rows,marks)=metadata
   val ()=glyph_property_rows_dispose(rows)
 in gdef_marks_dispose(marks) end

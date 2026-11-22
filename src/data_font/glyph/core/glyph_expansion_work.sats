@@ -7,7 +7,7 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/glyph/core/glyph_expansion_types.sats"
 fun glyph_expansion_make{n:nat}(count: int(n)): GlyphExpansionPlan(n,0)
 fun glyph_expansion_append{n,i:nat | i < n}(plan: GlyphExpansionPlan(n,i),entry: GlyphExpansion): GlyphExpansionPlan(n,i+1)
-fun glyph_expansion_get{n:nat}(plan: !GlyphExpansionPlan(n,n),index: int): GlyphExpansion
+fun glyph_expansion_get{n,i:nat | i < n}(plan: !GlyphExpansionPlan(n,n),index: int(i)): GlyphExpansion
 fun glyph_expansion_dispose{n,i:nat}(plan: GlyphExpansionPlan(n,i)): void
 fun glyph_expansion_replace{n:nat}(storage: !GlyphStorage(n),meta: GlyphRunMeta,node: int,
   b: !Buf,view: GsubSequenceView): GlyphRunMeta
