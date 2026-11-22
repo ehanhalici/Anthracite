@@ -153,8 +153,9 @@ fun bmp_offset_beyond_file(): int = let
 in check(ok) end
 
 fun bmp_truncated(): int = let
-  val source=make_bmp()
-  val ()=buf_set_len(source,20)
+  var source: Buf=buf_make(2)
+  val ()=buf_push(source,66)
+  val ()=buf_push(source,77)
   val r=crafted_rejected(Bmp(),source)
   val ()=buf_free(source)
 in r end
