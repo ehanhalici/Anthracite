@@ -44,6 +44,7 @@ RULES = {
     "ATS013": "raw C memory accessor outside the owner modules",
     "ATS014": "non-tail recursion outside the [[bounded_recursion]] list (stack grows)",
     "ATS015": "dynamic Buf offset access above the frozen per-file count (use BufN)",
+    "ATS016": "run-time index check above the frozen per-file count (prove the index instead)",
 }
 
 
@@ -175,6 +176,7 @@ class Config:
     raw_memory_files: list
     bounded_recursion: list
     dynamic_offsets: dict
+    runtime_checks: dict
 
     @staticmethod
     def load(path: pathlib.Path) -> "Config":
@@ -193,6 +195,7 @@ class Config:
             raw_memory_files=data.get("raw_memory", {}).get("files", []),
             bounded_recursion=data.get("bounded_recursion", []),
             dynamic_offsets=data.get("dynamic_buf_offsets", {}),
+            runtime_checks=data.get("runtime_index_checks", {}),
         )
 
     def matches(self, path: str, patterns: list) -> bool:
@@ -612,7 +615,12 @@ def rule_raw_memory(src: Source, cfg: Config, report: Report) -> None:
 
 # ATS015 -------------------------------------------------------------------
 
-DYNAMIC_OFFSET = re.compile(r"\bbuf_(?:get|set|get32|set32|get_or_zero|set_f32)\s*\(")
+# Renamed per-access wrappers (bv_get, field_set32, ...) are the same dynamic
+# access and count too; their own definitions (`fun bv_get(`) do not.
+DYNAMIC_OFFSET = re.compile(r"(?<!fun )\b(?:buf_(?:get|set|get32|set32|get_or_zero|set_f32)"
+                            r"|bv_(?:get|set|get32|set32)|field_(?:get|set|get32|set32))\s*\(")
+# Run-time index checks: each one is an index the type checker did not prove.
+RUNTIME_CHECK = re.compile(r"(?<!fun )\b(?:airlock_below|airlock_word|airlock_span|bufn_index)\s*[({]")
 
 
 def rule_dynamic_offsets(src: Source, cfg: Config, report: Report) -> None:
@@ -624,6 +632,17 @@ def rule_dynamic_offsets(src: Source, cfg: Config, report: Report) -> None:
     if count > frozen:
         report.add_at(src.path, 1, "ATS015",
                       f"{count} dynamic Buf offset accesses > frozen {frozen}: use BufN and bufn_* with proven indices")
+
+
+def rule_runtime_checks(src: Source, cfg: Config, report: Report) -> None:
+    if src.path.startswith("src/airlock.") or src.path in ("src/mem.sats", "src/mem.dats"):
+        return
+    count = len(RUNTIME_CHECK.findall(src.code))
+    COUNTS.setdefault("runtime_checks", {})[src.path] = count
+    frozen = cfg.runtime_checks.get(src.path, 0)
+    if count > frozen:
+        report.add_at(src.path, 1, "ATS016",
+                      f"{count} run-time index checks > frozen {frozen}: prove the index (static bounds, one span/record check)")
 
 
 # ATS011 -------------------------------------------------------------------
@@ -715,6 +734,7 @@ def check(files: dict, cfg: Config, enabled: set) -> list[Violation]:
         rule_payload_datatypes(src, cfg, report)
         rule_raw_memory(src, cfg, report)
         rule_dynamic_offsets(src, cfg, report)
+        rule_runtime_checks(src, cfg, report)
     for name, places in assumes.items():
         for path, _ in places[1:]:
             report.add_at(path, 1, "ATS003", f"assume {name} appears {len(places)} times")
@@ -737,6 +757,8 @@ def main(argv: list[str]) -> int:
                     help="print every non-tail recursive function (path, name, calls)")
     ap.add_argument("--freeze-offsets", action="store_true",
                     help="print the [dynamic_buf_offsets] table for the current tree")
+    ap.add_argument("--freeze-checks", action="store_true",
+                    help="print the [runtime_index_checks] table for the current tree")
     args = ap.parse_args(argv)
     if args.list_rules:
         for rule, text in RULES.items():
@@ -746,6 +768,11 @@ def main(argv: list[str]) -> int:
     found = check(read_tree(args.staged), cfg, set(args.rule or RULES))
     if args.freeze_offsets:
         for path, n in sorted(COUNTS.get("dynamic_offsets", {}).items()):
+            if n:
+                print(f'"{path}" = {n}')
+        return 0
+    if args.freeze_checks:
+        for path, n in sorted(COUNTS.get("runtime_checks", {}).items()):
             if n:
                 print(f'"{path}" = {n}')
         return 0

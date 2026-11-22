@@ -121,7 +121,8 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS012 | Payload'lı nonlinear `datatype` (her kurucu GC'siz bir kutu sızdırır); `of ()` nullary sayılır |
 | ATS013 | Sahip modüller dışında `mem_byte`, `mem_i32`, `mem_ptr_at`, `ptr_string` gibi ham C bellek erişimi |
 | ATS014 | Kuyruk olmayan özyineleme (yığın büyür) yasak; tek istisna `[[bounded_recursion]]` listesi: derinliği girdiden bağımsız küçük bir statik sabitle sınırlı ağaç özyinelemeleri (dosya, adlar, sınır, gerekçe). Doğrusal yürüyüşler biriktirici, yerinde `&T >> _` + `fold@` ya da sabit arena kullanır. Liste: `ats_purity.py --list-non-tail`. `val r = f(xs) prval () = fold@(l) in r end` ve `a andalso f(x)` kuyruk sayılır |
-| ATS015 | Dosya başına dondurulmuş sayının üstünde dinamik `Buf` ofseti (`buf_get`/`buf_set`/`buf_get32`...); yeni kod `BufN` + `bufn_*` kullanır |
+| ATS015 | Dosya başına dondurulmuş sayının üstünde dinamik `Buf` ofseti (`buf_get`/`buf_set`/`buf_get32`...); yeni kod `BufN` + `bufn_*` kullanır; erişim başına denetimi yalnızca yeniden adlandıran sarmalayıcılar (`bv_*`, `field_*`) da dinamik ofset sayılır |
+| ATS016 | Dosya başına dondurulmuş sayının üstünde çalışma zamanı indeks denetimi (`airlock_below`/`airlock_word`/`airlock_span`/`bufn_index`); her biri tip denetleyicinin kanıtlamadığı bir indekstir, sayı yalnız azalabilir. Erişim başına değil, kayıt/satır/aralık başına bir denetim, ardından kanıtlı erişimler |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
 `tools/lint/c_bindings.py` (CTest `c_bindings`), her `mac#`/`ext#`/`sta#`
