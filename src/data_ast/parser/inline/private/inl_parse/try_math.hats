@@ -12,16 +12,13 @@ fun is_tag_char(b: int): bool =
 fun is_tag_start(b: int): bool =
   (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z)) orelse (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_Z)) orelse ieq(b, CHAR_UNDERSCORE)
 
-fun scan_tag_end_fuel_exhausted(d: !Doc, p: int, en: int): int = anth_die_int()
+fun scan_tag_end_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+  if left = 0 then p
+  else if is_tag_char(doc_byte(d, p)) then scan_tag_end_left(left - 1, d, iadd(p, 1))
+  else p
 
-fun scan_tag_end_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then p
-    else if is_tag_char(doc_byte(d, p)) then scan_tag_end_with_fuel(recfuel - 1, d, iadd(p, 1), en)
-    else p
-  ) else scan_tag_end_fuel_exhausted(d, p, en)
+fun scan_tag_end(d: !Doc, p: int, en: int): int =
+  scan_tag_end_left(airlock_nat(imax(0, isub(en, p))), d, p)
 
 fun try_tag(
   d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, orig_st: int
@@ -29,7 +26,7 @@ fun try_tag(
   if ilt(iadd(p, 1), en) andalso is_tag_start(doc_byte(d, iadd(p, 1))) andalso (
     ieq(p, orig_st) orelse is_space_tab(doc_byte(d, isub(p, 1)))
   ) then let
-    val t_end = scan_tag_end_with_fuel(airlock_nat(MAX_REC_FUEL), d, iadd(p, 2), en)
+    val t_end = scan_tag_end(d, iadd(p, 2), en)
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val tag = doc_node_add(d, KTag, p, t_end, parent, last_sib, 0, 0)
   in
@@ -39,16 +36,13 @@ fun try_tag(
 fun is_url_char(b: int): bool =
   not(is_space_tab(b)) andalso ine(b, CHAR_LF) andalso ine(b, CHAR_CR) andalso ine(b, CHAR_LT) andalso ine(b, CHAR_GT)
 
-fun scan_url_end_fuel_exhausted(d: !Doc, p: int, en: int): int = anth_die_int()
+fun scan_url_end_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+  if left = 0 then p
+  else if is_url_char(doc_byte(d, p)) then scan_url_end_left(left - 1, d, iadd(p, 1))
+  else p
 
-fun scan_url_end_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then p
-    else if is_url_char(doc_byte(d, p)) then scan_url_end_with_fuel(recfuel - 1, d, iadd(p, 1), en)
-    else p
-  ) else scan_url_end_fuel_exhausted(d, p, en)
+fun scan_url_end(d: !Doc, p: int, en: int): int =
+  scan_url_end_left(airlock_nat(imax(0, isub(en, p))), d, p)
 
 fun check_url_prefix(d: !Doc, p: int, en: int): int =
   if ilt(iadd(p, 7), en) andalso ieq(doc_byte(d, p), 104) andalso ieq(doc_byte(d, iadd(p, 1)), 116)
@@ -66,7 +60,7 @@ fun try_bare_url(
   val pre = check_url_prefix(d, p, en)
 in
   if igt(pre, 0) then let
-    val u_end = scan_url_end_with_fuel(airlock_nat(MAX_REC_FUEL), d, iadd(p, pre), en)
+    val u_end = scan_url_end(d, iadd(p, pre), en)
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val url = doc_node_add(d, KUrl, p, u_end, parent, last_sib, 0, FL_BARE)
   in
@@ -128,30 +122,29 @@ in
   else dispatch_punct2(d, parent, last_sib, p, en, txt_st, orig_st, depth, b)
 end
 
-fun scan_inlines_fuel_exhausted(d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, depth: int, txt_st: int, orig_st: int): void = anth_die_void()
-
-fun scan_inlines_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, parent: int, last_sib: &int >> _,
+(* left bounds the bytes still to scan (en - p); every step moves p forward by
+   at least one. *)
+fun scan_inlines_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, parent: int, last_sib: &int >> _,
   p: int, en: int, depth: int, txt_st: int, orig_st: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then emit_text(d, parent, last_sib, txt_st, en)
-    else let
-      val next_p = dispatch_syntax(d, parent, last_sib, p, en, depth, txt_st, orig_st)
-    in
-      if igt(next_p, p) then
-        scan_inlines_with_fuel(recfuel - 1, d, parent, last_sib, next_p, en, depth, next_p, orig_st)
-      else
-        scan_inlines_with_fuel(recfuel - 1, d, parent, last_sib, iadd(p, 1), en, depth, txt_st, orig_st)
-    end
-  ) else scan_inlines_fuel_exhausted(d, parent, last_sib, p, en, depth, txt_st, orig_st)
+  if left = 0 then emit_text(d, parent, last_sib, txt_st, en)
+  else if ige(p, en) then emit_text(d, parent, last_sib, txt_st, en)
+  else let
+    val next_p = dispatch_syntax(d, parent, last_sib, p, en, depth, txt_st, orig_st)
+  in
+    if igt(next_p, p) then
+      scan_inlines_left(left - 1, d, parent, last_sib, next_p, en, depth, next_p, orig_st)
+    else
+      scan_inlines_left(left - 1, d, parent, last_sib, iadd(p, 1), en, depth, txt_st, orig_st)
+  end
 
 implement inl_parse_depth(d, parent, st, en, depth, last_sib) =
   if ige(st, en) then ()
   else if ige(depth, MAX_INLINE_DEPTH) then
     emit_text(d, parent, last_sib, st, en)
   else
-    scan_inlines_with_fuel(airlock_nat(MAX_REC_FUEL), d, parent, last_sib, st, en, depth, st, st)
+    scan_inlines_left(airlock_nat(isub(en, st)), d, parent, last_sib, st, en, depth, st, st)
 
 implement inl_parse(d, blk_idx, st, en) = let
   var last_sib: int = ~1

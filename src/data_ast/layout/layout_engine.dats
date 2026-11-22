@@ -12,7 +12,7 @@ staload "data_ast/layout/doc_visual.sats"
 macdef MATH_BLOCK_PADDING_PIXELS = 12
 implement doc_math_block_height(lh) = iadd(lh,MATH_BLOCK_PADDING_PIXELS)
 
-fun assign_lines_fuel_exhausted(d: !Doc, lh: int, line: int, y: int, is_read: int, wc: int): int = anth_die_int()
+
 
 fun line_source_rows(d: !Doc, line: int, wc: int): int = let
   val nlines = doc_nlines(d)
@@ -32,38 +32,43 @@ fun line_heading_extra(k: NodeKind, lh: int): int =
   else if is_kind(k, KH5) then 8
   else 0
 
-fun advance_node_cursor {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, cur: int, nn: int, st: int
+(* left = nn - cur nodes remain; each step consumes one. *)
+fun advance_node_cursor_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, cur: int, nn: int, st: int
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if cur >= nn then nn
-    else if doc_node_start(d, cur) < st then
-      advance_node_cursor(recfuel - 1, d, iadd(cur, 1), nn, st)
-    else cur
-  ) else cur
+  if left = 0 then nn
+  else if doc_node_start(d, cur) < st then
+    advance_node_cursor_left(left - 1, d, iadd(cur, 1), nn, st)
+  else cur
 
-fun line_scan_extras {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, nn: int, st: int, en: int, lh: int, is_read: int, acc_w: int, acc_h: int
+fun advance_node_cursor(d: !Doc, cur: int, nn: int, st: int): int =
+  advance_node_cursor_left(airlock_nat(imax(0, isub(nn, cur))), d, cur, nn, st)
+
+fun line_scan_extras_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, i: int, st: int, en: int, lh: int, is_read: int, acc_w: int, acc_h: int
 ): @(int, int) =
-  if recursion_fuel_available(recfuel) then (
-    if i >= nn then @(acc_w, acc_h)
+  if left = 0 then @(acc_w, acc_h)
+  else let
+    val ns = doc_node_start(d, i)
+  in
+    if ns >= en then @(acc_w, acc_h)
     else let
-      val ns = doc_node_start(d, i)
+      val k = doc_node_kind(d, i)
+      val h = doc_node_height(d, i)
+      val is_widget = is_kind(k, KImage) orelse is_kind(k, KEmbed) orelse is_kind(k, KMathb)
+      val wh = if is_kind(k, KMathb) andalso ieq(h, 0) then doc_math_block_height(lh) else h
+      val use_w = if is_off(doc_node_hidden(d, i)) andalso is_widget andalso igt(wh, acc_w) then wh else acc_w
+      val ex = if ieq(is_read, 1) then line_heading_extra(k, lh) else 0
+      val use_h = imax(acc_h, ex)
     in
-      if ns >= en then @(acc_w, acc_h)
-      else let
-        val k = doc_node_kind(d, i)
-        val h = doc_node_height(d, i)
-        val is_widget = is_kind(k, KImage) orelse is_kind(k, KEmbed) orelse is_kind(k, KMathb)
-        val wh = if is_kind(k, KMathb) andalso ieq(h, 0) then doc_math_block_height(lh) else h
-        val use_w = if is_off(doc_node_hidden(d, i)) andalso is_widget andalso igt(wh, acc_w) then wh else acc_w
-        val ex = if ieq(is_read, 1) then line_heading_extra(k, lh) else 0
-        val use_h = imax(acc_h, ex)
-      in
-        line_scan_extras(recfuel - 1, d, iadd(i, 1), nn, st, en, lh, is_read, use_w, use_h)
-      end
+      line_scan_extras_left(left - 1, d, iadd(i, 1), st, en, lh, is_read, use_w, use_h)
     end
-  ) else @(acc_w, acc_h)
+  end
+
+fun line_scan_extras(
+  d: !Doc, i: int, nn: int, st: int, en: int, lh: int, is_read: int
+): @(int, int) =
+  line_scan_extras_left(airlock_nat(imax(0, isub(nn, i))), d, i, st, en, lh, is_read, 0, 0)
 
 fun line_calc_step(d: !Doc, line: int, nn: int, lh: int, is_read: int, wc: int, cur: &int >> _): int = let
   val hid = doc_is_line_hidden(d, line)
@@ -73,9 +78,9 @@ in
     val st = doc_line_start(d, line)
     val en = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
     val rows = line_source_rows(d, line, wc)
-    val () = cur := advance_node_cursor(airlock_nat(MAX_REC_FUEL), d, cur, nn, st)
+    val () = cur := advance_node_cursor(d, cur, nn, st)
     val prev_line = (if doc_line_is_preview(d, is_read, line) then 1 else 0) : int
-    val @(extra, hpad) = line_scan_extras(airlock_nat(MAX_REC_FUEL), d, cur, nn, st, en, lh, prev_line, 0, 0)
+    val @(extra, hpad) = line_scan_extras(d, cur, nn, st, en, lh, prev_line)
     val hk = if ieq(prev_line, 1) then doc_line_heading_kind(d, line) else KNone
     val @(snum, sden) = doc_heading_scale_of(hk)
   in
@@ -91,26 +96,26 @@ in
   end
 end
 
-fun assign_lines_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, lh: int, line: int, y: int, is_read: int, wc: int, cur: &int >> _
+(* left = nlines - line lines remain; each step lays out one. *)
+fun assign_lines_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, lh: int, line: int, y: int, is_read: int, wc: int, cur: &int >> _
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(line, doc_nlines(d)) then y
-    else let
-      val step = line_calc_step(d, line, doc_nnodes(d), lh, is_read, wc, cur)
-      val () = doc_layout_store_line(d, line, y, step)
-    in
-      assign_lines_with_fuel(recfuel - 1, d, lh, iadd(line, 1), iadd(y, step), is_read, wc, cur)
-    end
-  ) else assign_lines_fuel_exhausted(d, lh, line, y, is_read, wc)
+  if left = 0 then y
+  else let
+    val step = line_calc_step(d, line, doc_nnodes(d), lh, is_read, wc, cur)
+    val () = doc_layout_store_line(d, line, y, step)
+  in
+    assign_lines_left(left - 1, d, lh, iadd(line, 1), iadd(y, step), is_read, wc, cur)
+  end
+
+fun assign_lines_from(d: !Doc, lh: int, line: int, y: int, is_read: int, wc: int, cur: &int >> _): int =
+  assign_lines_left(airlock_nat(imax(0, isub(doc_nlines(d), line))), d, lh, line, y, is_read, wc, cur)
 
 fun assign_lines(d: !Doc, lh: int, line: int, y: int): int = let
   var cur: int = 0
 in
-  assign_lines_with_fuel(airlock_nat(MAX_REC_FUEL), d, lh, line, y, 0, 80, cur)
+  assign_lines_from(d, lh, line, y, 0, 80, cur)
 end
-
-fun stamp_nodes_fuel_exhausted(d: !Doc, lh: int, is_read: int, wc: int, i: int): void = anth_die_void()
 
 fun stamp_height(d: !Doc,i: int,k: NodeKind): void =
   if not(doc_visual_active(d)) orelse is_inline(k) orelse is_kind(k,KImage) orelse is_kind(k,KEmbed)
@@ -127,42 +132,39 @@ fun stamp_y(d: !Doc,lh: int,is_read: int,wc: int,i: int): int = let
 in if (is_kind(k,KImage) orelse is_kind(k,KEmbed)) andalso not(prev) then
   iadd(ly,imul(line_source_rows(d,line,wc),lh)) else ly end
 
-fun stamp_nodes_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, lh: int, is_read: int, wc: int, i: int
+(* left = nnodes - i nodes remain; each step stamps one. *)
+fun stamp_nodes_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, lh: int, is_read: int, wc: int, i: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, doc_nnodes(d)) then ()
-    else let
-      val k = doc_node_kind(d, i)
-      val y=stamp_y(d,lh,is_read,wc,i)
-      val () = doc_layout_store_node_y(d, i, y)
-      val () = stamp_height(d,i,k)
-    in
-      stamp_nodes_with_fuel(recfuel - 1, d, lh, is_read, wc, iadd(i, 1))
-    end
-  ) else stamp_nodes_fuel_exhausted(d, lh, is_read, wc, i)
+  if left = 0 then ()
+  else let
+    val k = doc_node_kind(d, i)
+    val y=stamp_y(d,lh,is_read,wc,i)
+    val () = doc_layout_store_node_y(d, i, y)
+    val () = stamp_height(d,i,k)
+  in
+    stamp_nodes_left(left - 1, d, lh, is_read, wc, iadd(i, 1))
+  end
 
 fun stamp_nodes(d: !Doc, lh: int, is_read: int, wc: int, i: int): void =
-  stamp_nodes_with_fuel(airlock_nat(MAX_REC_FUEL), d, lh, is_read, wc, i)
+  stamp_nodes_left(airlock_nat(imax(0, isub(doc_nnodes(d), i))), d, lh, is_read, wc, i)
 
-fun fill_liney_fuel_exhausted(d: !Doc, i: int, nlines: int, lh: int, y: int, wc: int): int = anth_die_int()
-
+(* left = nlines - i lines remain; each step fills one. *)
 fun plain_line_step(d: !Doc, i: int, lh: int, wc: int): int = imul(line_source_rows(d,i,wc),lh)
 
-fun fill_liney_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, nlines: int, lh: int, y: int, wc: int
+fun fill_liney_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, i: int, lh: int, y: int, wc: int
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, nlines) then let
-      val step = plain_line_step(d, i, lh, wc)
-      val () = doc_layout_store_line(d, i, y, step)
-    in
-      fill_liney_with_fuel(recfuel - 1, d, iadd(i, 1), nlines, lh, iadd(y, step), wc)
-    end else y
-  ) else fill_liney_fuel_exhausted(d, i, nlines, lh, y, wc)
+  if left = 0 then y
+  else let
+    val step = plain_line_step(d, i, lh, wc)
+    val () = doc_layout_store_line(d, i, y, step)
+  in
+    fill_liney_left(left - 1, d, iadd(i, 1), lh, iadd(y, step), wc)
+  end
 
 fun fill_plain_lines(d: !Doc, lh: int, nlines: int, wc: int): int =
-  fill_liney_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nlines, lh, 0, wc)
+  fill_liney_left(airlock_nat(imax(0, nlines)), d, 0, lh, 0, wc)
 
 fun doc_layout_calc(d: !Doc, lh: int, n: int, is_read: int, colw: int): int = let
   val wc = doc_wrap_cols(colw)
@@ -172,7 +174,7 @@ in
   else let
     val () = doc_layout_ast_prepare(d, lh)
     var cur: int = 0
-    val t = assign_lines_with_fuel(airlock_nat(MAX_REC_FUEL), d, lh, 0, 0, is_read, wc, cur)
+    val t = assign_lines_from(d, lh, 0, 0, is_read, wc, cur)
     val () = stamp_nodes(d, lh, is_read, wc, 0)
   in
     t
@@ -184,14 +186,13 @@ end
    document version unchanged: node visibility and widget heights are as the
    last full layout left them, so only those line steps, the y of every later
    line, and nodes reaching past the first changed line need recomputing. *)
-fun relayout_exhausted(): int = anth_die_int()
 fun restep{n:nat} .<n>. (fuel: int(n),d: !Doc,lh: int,is_read: int,wc: int,line: int,last: int,cur: &int >> _): void =
   if fuel = 0 then () else if igt(line,last) then () else let
     val step=line_calc_step(d,line,doc_nnodes(d),lh,is_read,wc,cur)
     val ()=doc_layout_store_line(d,line,doc_line_y(d,line),step)
   in restep(fuel-1,d,lh,is_read,wc,iadd(line,1),last,cur) end
 fun reflow{n:nat} .<n>. (fuel: int(n),d: !Doc,line: int,y: int): int =
-  if ige(line,doc_nlines(d)) then y else if fuel = 0 then relayout_exhausted() else let
+  if ige(line,doc_nlines(d)) then y else if fuel = 0 then y else let
     val step=doc_line_step(d,line)
     val ()=doc_layout_store_line(d,line,y,step)
   in reflow(fuel-1,d,iadd(line,1),iadd(y,step)) end

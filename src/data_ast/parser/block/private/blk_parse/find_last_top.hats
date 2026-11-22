@@ -1,46 +1,49 @@
 fun find_last_top(d: !Doc, from_i: int, to_i: int, default_val: int): int =
-  find_last_top_with_fuel(airlock_nat(MAX_REC_FUEL), d, from_i, to_i, default_val)
+  find_last_top_left(airlock_nat(imax(0, isub(to_i, from_i))), d, from_i, to_i, default_val)
 
-fun find_top_fuel_exhausted(d: !Doc, off: int, cur: int, prev: int, p_top: &int >> _, c_top: &int >> _): void = anth_die_void()
-
-fun find_top_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, off: int, cur: int, prev: int,
+(* left bounds the nodes still to visit (nnodes - cur); each step moves at
+   least one node forward. *)
+fun find_top_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, off: int, cur: int, prev: int,
   p_top: &int >> _, c_top: &int >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(cur, doc_nnodes(d)) then (p_top := prev; c_top := ~1)
-    else let
-      val st = doc_node_start(d, cur)
-      val en = doc_node_end(d, cur)
-      val sub = doc_node_subend(d, cur)
-      val next_cur = (if igt(sub, cur) then sub else iadd(cur, 1))
-    in
-      if ige(off, st) andalso ile(off, en) then (p_top := prev; c_top := cur)
-      else if ilt(off, st) then (p_top := prev; c_top := cur)
-      else find_top_with_fuel(recfuel - 1, d, off, next_cur, cur, p_top, c_top)
-    end
-  ) else find_top_fuel_exhausted(d, off, cur, prev, p_top, c_top)
+  if left = 0 then (p_top := prev; c_top := ~1)
+  else if ige(cur, doc_nnodes(d)) then (p_top := prev; c_top := ~1)
+  else let
+    val st = doc_node_start(d, cur)
+    val en = doc_node_end(d, cur)
+    val sub = doc_node_subend(d, cur)
+    val next_cur = (if igt(sub, cur) then sub else iadd(cur, 1))
+  in
+    if ige(off, st) andalso ile(off, en) then (p_top := prev; c_top := cur)
+    else if ilt(off, st) then (p_top := prev; c_top := cur)
+    else find_top_left(left - 1, d, off, next_cur, cur, p_top, c_top)
+  end
 
-fun collect_res_fuel_exhausted(d: !Doc, resync: &Buf >> _, min_st: int, cur: int, count: int): int = anth_die_int()
+fun find_top(d: !Doc, off: int, p_top: &int >> _, c_top: &int >> _): void =
+  find_top_left(airlock_nat(imax(0, doc_nnodes(d))), d, off, 0, ~1, p_top, c_top)
 
-fun collect_res_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, resync: &Buf >> _, min_st: int, cur: int, count: int
+(* left bounds the nodes still to visit (nnodes - cur). *)
+fun collect_res_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, resync: &Buf >> _, min_st: int, cur: int, count: int
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(cur, doc_nnodes(d)) then count
-    else let
-      val st = doc_node_start(d, cur)
-      val sub = doc_node_subend(d, cur)
-      val next_cur = (if igt(sub, cur) then sub else iadd(cur, 1))
+  if left = 0 then count
+  else if ige(cur, doc_nnodes(d)) then count
+  else let
+    val st = doc_node_start(d, cur)
+    val sub = doc_node_subend(d, cur)
+    val next_cur = (if igt(sub, cur) then sub else iadd(cur, 1))
+  in
+    if ige(st, min_st) then let
+      val () = buf_push32(resync, st)
+      val () = buf_push32(resync, cur)
     in
-      if ige(st, min_st) then let
-        val () = buf_push32(resync, st)
-        val () = buf_push32(resync, cur)
-      in
-        collect_res_with_fuel(recfuel - 1, d, resync, min_st, next_cur, iadd(count, 1))
-      end else collect_res_with_fuel(recfuel - 1, d, resync, min_st, next_cur, count)
-    end
-  ) else collect_res_fuel_exhausted(d, resync, min_st, cur, count)
+      collect_res_left(left - 1, d, resync, min_st, next_cur, iadd(count, 1))
+    end else collect_res_left(left - 1, d, resync, min_st, next_cur, count)
+  end
+
+fun collect_res(d: !Doc, resync: &Buf >> _, min_st: int): int =
+  collect_res_left(airlock_nat(imax(0, doc_nnodes(d))), d, resync, min_st, 0, 0)
 
 fun reparse_splice{c,t:nat | 64*t <= c}(
   d: !Doc, old_b: !BufN(c), total: int(t), p_top: int, head_end: int,
@@ -53,7 +56,7 @@ in
   if matched_old >= 0 andalso ilt(matched_old, total) then let
     val new_tail_idx = doc_nnodes(d)
     val idxdelta = isub(new_tail_idx, matched_old)
-    val () = copy_tail_nodes_with_fuel(airlock_nat(MAX_REC_FUEL), d, old_b, total, airlock_nat(matched_old), delta, idxdelta)
+    val () = copy_tail_from(d, old_b, total, airlock_nat(matched_old), delta, idxdelta)
     val () = if ige(last_new_top, 0) then doc_set(d, last_new_top, NF_NEXT_SIB, new_tail_idx) else ()
     val () = if igt(head_end, 0) andalso ige(p_top, 0) then doc_set(d, p_top, NF_NEXT_SIB, first_new_top) else ()
   in
@@ -69,7 +72,7 @@ fun reparse_saved_body{c,t:nat | 64*t <= c}(
   d: !Doc, old_b: !BufN(c), total: int(t), resync: &Buf >> _, nres: int, at: int, newlen: int,
   delta: int, p_top: int, head_end: int, p0: int
 ): void = let
-  val () = copy_head_nodes_with_fuel(airlock_nat(MAX_REC_FUEL), d, old_b, total, 0, head_end)
+  val () = copy_head_nodes(d, old_b, total, 0, head_end)
   var stk = buf_make(imul(64, 20))
   var matched_old: int = ~1
   val q = blk_parse_until(d, p0, resync, nres, delta, iadd(at, newlen), stk, matched_old)
@@ -100,9 +103,9 @@ fun ast_reparse_do(
   val P0 = imin(at_ls, c_st)
   val head_end = (if c_top >= 0 then c_top else 0)
   var resync = buf_make(AST_REPARSE_DO_RESYNC_INITIAL_BYTES)
-  val nres = collect_res_with_fuel(airlock_nat(MAX_REC_FUEL), d, resync, iadd(at, oldlen), 0, 0)
+  val nres = collect_res(d, resync, iadd(at, oldlen))
   var old_b = buf_make(imul(old_total, SAVED_AST_NODE_BYTES))
-  val () = save_old_nodes_with_fuel(airlock_nat(MAX_REC_FUEL), d, old_b, 0, old_total)
+  val () = save_old_nodes(d, old_b, 0, old_total)
   val () = doc_clear_nodes(d)
   val () = buf_index_var(old_b)
   val () = reparse_saved(d, old_b, old_total, resync, nres, at, newlen, delta, p_top, head_end, P0)
@@ -124,7 +127,7 @@ implement ast_reparse_v2(d, at, oldlen, newlen) = let
       else let
         var p_top: int = ~1
         var c_top: int = ~1
-        val () = find_top_with_fuel(airlock_nat(MAX_REC_FUEL), d, at, 0, ~1, p_top, c_top)
+        val () = find_top(d, at, p_top, c_top)
       in
         if ilt(c_top, 0) then ast_parse_all(d)
         else ast_reparse_do(d, at, oldlen, newlen, isub(newlen, oldlen), old_total, p_top, c_top)

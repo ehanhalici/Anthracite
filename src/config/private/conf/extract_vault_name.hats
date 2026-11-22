@@ -30,23 +30,23 @@ in
   record_vault_meta(meta, cnt, poff, plen, noff, nlen)
 end
 
-fun scan_vaults_rec_fuel_exhausted(content: !Buf, cursor: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void = anth_die_void()
-
-fun scan_vaults_rec_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), content: !Buf, cursor: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void =
-  if recursion_fuel_available(recfuel) then (
-  let
+(* left bounds the bytes still to scan (len - cursor); every vault entry moves
+   the cursor forward by at least KEY_PATH_LEN. *)
+fun scan_vaults_rec_left {k:nat} .<k>. (left: int(k), content: !Buf, cursor: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void =
+  if left = 0 then ()
+  else let
     val p_pos = find_substr(content, KEY_PATH, cursor)
   in
     if ilt(p_pos, 0) then ()
     else let
       val () = scan_one_vault(content, p_pos, paths, names, meta, cnt, tmp_p, tmp_n)
     in
-      scan_vaults_rec_with_fuel(recfuel - 1, content, iadd(p_pos, KEY_PATH_LEN), paths, names, meta, cnt, tmp_p, tmp_n)
+      scan_vaults_rec_left(left - 1, content, iadd(p_pos, KEY_PATH_LEN), paths, names, meta, cnt, tmp_p, tmp_n)
     end
   end
-  ) else scan_vaults_rec_fuel_exhausted(content, cursor, paths, names, meta, cnt, tmp_p, tmp_n)
 
-fun scan_vaults_rec(content: !Buf, cursor: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void = scan_vaults_rec_with_fuel(airlock_nat(MAX_REC_FUEL), content, cursor, paths, names, meta, cnt, tmp_p, tmp_n)
+fun scan_vaults_rec(content: !Buf, cursor: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void =
+  scan_vaults_rec_left(airlock_nat(imax(0, isub(buf_len(content), cursor))), content, cursor, paths, names, meta, cnt, tmp_p, tmp_n)
 
 fun parse_vault_list(read_ok: Toggle, content: !Buf, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int): void =
   if is_on(read_ok) then let
@@ -78,11 +78,11 @@ in
   end
 end
 
-fun search_conf_dir_rec_fuel_exhausted(content: !Buf, cur: int, vault: string, dst: &Buf >> Buf, pbuf: &Buf >> Buf): int = anth_die_int()
-
-fun search_conf_dir_rec_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), content: !Buf, cur: int, vault: string, dst: &Buf >> Buf, pbuf: &Buf >> Buf): int =
-  if recursion_fuel_available(recfuel) then (
-  let
+(* left bounds the bytes still to scan (len - cur); every vault entry moves the
+   cursor forward by at least KEY_PATH_LEN. *)
+fun search_conf_dir_rec_left {k:nat} .<k>. (left: int(k), content: !Buf, cur: int, vault: string, dst: &Buf >> Buf, pbuf: &Buf >> Buf): int =
+  if left = 0 then 0
+  else let
     val p_pos = find_substr(content, KEY_PATH, cur)
   in
     if ilt(p_pos, 0) then 0
@@ -96,12 +96,12 @@ fun search_conf_dir_rec_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfue
       in
         if ok_cd then 1 else 0
       end else
-        search_conf_dir_rec_with_fuel(recfuel - 1, content, iadd(p_pos, KEY_PATH_LEN), vault, dst, pbuf)
+        search_conf_dir_rec_left(left - 1, content, iadd(p_pos, KEY_PATH_LEN), vault, dst, pbuf)
     end
   end
-  ) else search_conf_dir_rec_fuel_exhausted(content, cur, vault, dst, pbuf)
 
-fun search_conf_dir_rec(content: !Buf, cur: int, vault: string, dst: &Buf >> Buf, pbuf: &Buf >> Buf): int = search_conf_dir_rec_with_fuel(airlock_nat(MAX_REC_FUEL), content, cur, vault, dst, pbuf)
+fun search_conf_dir_rec(content: !Buf, cur: int, vault: string, dst: &Buf >> Buf, pbuf: &Buf >> Buf): int =
+  search_conf_dir_rec_left(airlock_nat(imax(0, isub(buf_len(content), cur))), content, cur, vault, dst, pbuf)
 
 fun find_vault_conf_dir_impl(content: !Buf, vault: string, dst: &Buf >> Buf): bool = let
   var pbuf = buf_make(BUF_SZ_PATH)
@@ -139,21 +139,19 @@ fun append_vault_entry(new_json: &Buf >> Buf, vi: int, p_cur: !Buf, n_cur: !Buf)
 in
 end
 
-fun write_existing_vaults_rec_fuel_exhausted(vi: int, nvaults: int, paths: !Buf, names: !Buf, meta: !Buf, new_json: &Buf >> Buf, p_cur: &Buf >> Buf, n_cur: &Buf >> Buf, vault: string, already_in: &int >> int): void = anth_die_void()
+(* left = nvaults - vi entries remain; each step writes one. *)
+fun write_existing_vaults_rec_left {k:nat} .<k>. (left: int(k), vi: int, paths: !Buf, names: !Buf, meta: !Buf, new_json: &Buf >> Buf, p_cur: &Buf >> Buf, n_cur: &Buf >> Buf, vault: string, already_in: &int >> int): void =
+  if left = 0 then ()
+  else let
+    val () = load_vault_strings(paths, names, meta, vi, p_cur, n_cur)
+    val () = mark_existing_vault(p_cur, vault, already_in)
+    val () = append_vault_entry(new_json, vi, p_cur, n_cur)
+  in
+    write_existing_vaults_rec_left(left - 1, iadd(vi, 1), paths, names, meta, new_json, p_cur, n_cur, vault, already_in)
+  end
 
-fun write_existing_vaults_rec_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), vi: int, nvaults: int, paths: !Buf, names: !Buf, meta: !Buf, new_json: &Buf >> Buf, p_cur: &Buf >> Buf, n_cur: &Buf >> Buf, vault: string, already_in: &int >> int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(vi, nvaults) then ()
-    else let
-      val () = load_vault_strings(paths, names, meta, vi, p_cur, n_cur)
-      val () = mark_existing_vault(p_cur, vault, already_in)
-      val () = append_vault_entry(new_json, vi, p_cur, n_cur)
-    in
-      write_existing_vaults_rec_with_fuel(recfuel - 1, iadd(vi, 1), nvaults, paths, names, meta, new_json, p_cur, n_cur, vault, already_in)
-    end
-  ) else write_existing_vaults_rec_fuel_exhausted(vi, nvaults, paths, names, meta, new_json, p_cur, n_cur, vault, already_in)
-
-fun write_existing_vaults_rec(vi: int, nvaults: int, paths: !Buf, names: !Buf, meta: !Buf, new_json: &Buf >> Buf, p_cur: &Buf >> Buf, n_cur: &Buf >> Buf, vault: string, already_in: &int >> int): void = write_existing_vaults_rec_with_fuel(airlock_nat(MAX_REC_FUEL), vi, nvaults, paths, names, meta, new_json, p_cur, n_cur, vault, already_in)
+fun write_existing_vaults_rec(vi: int, nvaults: int, paths: !Buf, names: !Buf, meta: !Buf, new_json: &Buf >> Buf, p_cur: &Buf >> Buf, n_cur: &Buf >> Buf, vault: string, already_in: &int >> int): void =
+  write_existing_vaults_rec_left(airlock_nat(imax(0, isub(nvaults, vi))), vi, paths, names, meta, new_json, p_cur, n_cur, vault, already_in)
 
 fun append_new_vault_entry(new_json: &Buf >> Buf, vault: string, nvaults: int): void = let
   val () = if igt(nvaults, 0) then buffer_append_string(new_json, ",\n") else ()

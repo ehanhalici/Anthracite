@@ -95,23 +95,22 @@ in
   end else (push_raw(dst, omap, p, b0); iadd(p, 1))
 end
 
-fun fold_loop_buf_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(p, en) then let
-      val nxt = step_buf(src, p, en, dst, omap)
-    in
-      fold_loop_buf_with_fuel(recfuel - 1, src, nxt, en, dst, omap)
-    end else ()
-  ) else ()
+(* left bounds the bytes still to fold (en - p); every step consumes at least one. *)
+fun fold_loop_buf_left {k:nat} .<k>. (left: int(k), src: !Buf, p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): void =
+  if left = 0 then ()
+  else if ilt(p, en) then let
+    val nxt = step_buf(src, p, en, dst, omap)
+  in
+    fold_loop_buf_left(left - 1, src, nxt, en, dst, omap)
+  end else ()
 
-fun fold_loop_doc_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(p, en) then let
-      val nxt = step_doc(d, p, en, dst, omap)
-    in
-      fold_loop_doc_with_fuel(recfuel - 1, d, nxt, en, dst, omap)
-    end else ()
-  ) else ()
+fun fold_loop_doc_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): void =
+  if left = 0 then ()
+  else if ilt(p, en) then let
+    val nxt = step_doc(d, p, en, dst, omap)
+  in
+    fold_loop_doc_left(left - 1, d, nxt, en, dst, omap)
+  end else ()
 
 implement fold_next_buf(b, i, n, cp, clen) = let
   val b0 = (if ilt(i, n) then buf_get(b, i) else 0)
@@ -134,7 +133,7 @@ implement fold_range_buf(src, st, en, dst, omap) = let
   in
   end else ()
 in
-  fold_loop_buf_with_fuel(airlock_nat(MAX_REC_FUEL), src, st, en, dst, omap)
+  fold_loop_buf_left(airlock_nat(imax(0, isub(en, st))), src, st, en, dst, omap)
 end
 
 implement fold_range_doc(d, st, en, dst, omap) = let
@@ -147,5 +146,5 @@ implement fold_range_doc(d, st, en, dst, omap) = let
   in
   end else ()
 in
-  fold_loop_doc_with_fuel(airlock_nat(MAX_REC_FUEL), d, st, en, dst, omap)
+  fold_loop_doc_left(airlock_nat(imax(0, isub(en, st))), d, st, en, dst, omap)
 end

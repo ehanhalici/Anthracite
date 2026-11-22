@@ -15,61 +15,45 @@ fun emit_text(
     if ige(node, 0) then last_sib := node else ()
   end else ()
 
-fun find_char_fuel_exhausted(d: !Doc, p: int, en: int, ch: int): int = anth_die_int()
-
-fun find_char_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int, ch: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then ~1
-    else if ieq(doc_byte(d, p), ch) then p
-    else find_char_with_fuel(recfuel - 1, d, iadd(p, 1), en, ch)
-  ) else find_char_fuel_exhausted(d, p, en, ch)
+(* left = en - p bytes remain; each step consumes one, so the scan ends at en. *)
+fun find_char_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int, ch: int): int =
+  if left = 0 then ~1
+  else if ieq(doc_byte(d, p), ch) then p
+  else find_char_left(left - 1, d, iadd(p, 1), ch)
 
 fun find_char(d: !Doc, p: int, en: int, ch: int): int =
-  find_char_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, ch)
+  find_char_left(airlock_nat(imax(0, isub(en, p))), d, p, ch)
 
-fun find_pair_fuel_exhausted(d: !Doc, p: int, en: int, b1: int, b2: int): int = anth_die_int()
-
-fun find_pair_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int, b1: int, b2: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(iadd(p, 1), en) then ~1
-    else if ieq(doc_byte(d, p), b1) andalso ieq(doc_byte(d, iadd(p, 1)), b2) then p
-    else find_pair_with_fuel(recfuel - 1, d, iadd(p, 1), en, b1, b2)
-  ) else find_pair_fuel_exhausted(d, p, en, b1, b2)
+(* left = en - p: a pair needs two bytes, so one or none left is a miss. *)
+fun find_pair_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int, b1: int, b2: int): int =
+  if left <= 1 then ~1
+  else if ieq(doc_byte(d, p), b1) andalso ieq(doc_byte(d, iadd(p, 1)), b2) then p
+  else find_pair_left(left - 1, d, iadd(p, 1), b1, b2)
 
 fun find_pair(d: !Doc, p: int, en: int, b1: int, b2: int): int =
-  find_pair_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, b1, b2)
+  find_pair_left(airlock_nat(imax(0, isub(en, p))), d, p, b1, b2)
 
-fun count_char_run_fuel_exhausted(d: !Doc, p: int, en: int, ch: int, c: int): int = anth_die_int()
-
-fun count_char_run_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int, ch: int, c: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then c
-    else if ieq(doc_byte(d, p), ch) then count_char_run_with_fuel(recfuel - 1, d, iadd(p, 1), en, ch, iadd(c, 1))
-    else c
-  ) else count_char_run_fuel_exhausted(d, p, en, ch, c)
+fun count_char_run_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int, ch: int, c: int): int =
+  if left = 0 then c
+  else if ieq(doc_byte(d, p), ch) then count_char_run_left(left - 1, d, iadd(p, 1), ch, iadd(c, 1))
+  else c
 
 fun count_char_run(d: !Doc, p: int, en: int, ch: int): int =
-  count_char_run_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, ch, 0)
+  count_char_run_left(airlock_nat(imax(0, isub(en, p))), d, p, ch, 0)
 
-fun find_bt_run_fuel_exhausted(d: !Doc, p: int, en: int, n: int): int = anth_die_int()
+(* left bounds the bytes still to scan (en - p); a backtick run of length c
+   skips at least one byte. *)
+fun find_bt_run_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int, en: int, n: int): int =
+  if left = 0 then ~1
+  else if ige(p, en) then ~1
+  else if ieq(doc_byte(d, p), CHAR_BACKTICK) then let
+    val c = count_char_run(d, p, en, 96)
+  in
+    if ieq(c, n) then p else find_bt_run_left(left - 1, d, iadd(p, c), en, n)
+  end else find_bt_run_left(left - 1, d, iadd(p, 1), en, n)
 
-fun find_bt_run_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int, n: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then ~1
-    else if ieq(doc_byte(d, p), CHAR_BACKTICK) then let
-      val c = count_char_run(d, p, en, 96)
-    in
-      if ieq(c, n) then p else find_bt_run_with_fuel(recfuel - 1, d, iadd(p, c), en, n)
-    end else find_bt_run_with_fuel(recfuel - 1, d, iadd(p, 1), en, n)
-  ) else find_bt_run_fuel_exhausted(d, p, en, n)
+fun find_bt_run(d: !Doc, p: int, en: int, n: int): int =
+  find_bt_run_left(airlock_nat(imax(0, isub(en, p))), d, p, en, n)
 
 fun codespan_unclosed(
   d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, n: int
@@ -91,7 +75,7 @@ fun try_codespan(
   d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
 ): int = let
   val n = count_char_run(d, p, en, 96)
-  val c_pos = find_bt_run_with_fuel(airlock_nat(MAX_REC_FUEL), d, iadd(p, n), en, n)
+  val c_pos = find_bt_run(d, iadd(p, n), en, n)
 in
   if igt(c_pos, 0) then let
     val () = emit_text(d, parent, last_sib, txt_st, p)

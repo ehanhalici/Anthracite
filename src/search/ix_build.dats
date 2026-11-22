@@ -27,17 +27,17 @@ in
   else ieq(buf_get(b, isub(n, 3)), CHAR_DOT) andalso ieq(buf_get(b, isub(n, 2)), 109) andalso ieq(buf_get(b, isub(n, 1)), 100)
 end
 
-fun feed_bloom_trigrams_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ixb: !Buf, fid: int, fbuf: !Buf, p: int, limit: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ile(p, limit) then let
-      val b0 = buf_get(fbuf, p)
-      val b1 = buf_get(fbuf, iadd(p, 1))
-      val b2 = buf_get(fbuf, iadd(p, 2))
-      val () = ix_bloom_set_trigram(ixb, fid, b0, b1, b2)
-    in
-      feed_bloom_trigrams_with_fuel(recfuel - 1, ixb, fid, fbuf, iadd(p, 1), limit)
-    end else ()
-  ) else ()
+(* left = limit - p + 1 trigram positions remain; each step feeds one. *)
+fun feed_bloom_trigrams_left {k:nat} .<k>. (left: int(k), ixb: !Buf, fid: int, fbuf: !Buf, p: int): void =
+  if left = 0 then ()
+  else let
+    val b0 = buf_get(fbuf, p)
+    val b1 = buf_get(fbuf, iadd(p, 1))
+    val b2 = buf_get(fbuf, iadd(p, 2))
+    val () = ix_bloom_set_trigram(ixb, fid, b0, b1, b2)
+  in
+    feed_bloom_trigrams_left(left - 1, ixb, fid, fbuf, iadd(p, 1))
+  end
 
 fun feed_bloom_leaf(d: !Doc, fid: int, ixb: !Buf, cs: int, ce: int, fbuf: &Buf >> _, omap: &Buf >> _): void =
   if ige(isub(ce, cs), 3) then let
@@ -45,7 +45,7 @@ fun feed_bloom_leaf(d: !Doc, fid: int, ixb: !Buf, cs: int, ce: int, fbuf: &Buf >
     val () = buf_set_len(omap, 0)
     val () = fold_range_doc(d, cs, ce, fbuf, omap)
     val flen = buf_len(fbuf)
-    val () = feed_bloom_trigrams_with_fuel(airlock_nat(MAX_REC_FUEL), ixb, fid, fbuf, 0, isub(flen, 3))
+    val () = feed_bloom_trigrams_left(airlock_nat(imax(0, isub(flen, 2))), ixb, fid, fbuf, 0)
   in
   end else ()
 
@@ -118,34 +118,33 @@ fun extract_node(d: !Doc, fid: int, i: int, ixs: &Buf >> _, ixp: &Buf >> _, ixb:
 in
 end
 
-fun extract_loop_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, fid: int, i: int, n: int,
+(* left = n - i nodes remain; each step extracts one. *)
+fun extract_loop_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, fid: int, i: int,
   ixs: &Buf >> _, ixp: &Buf >> _, ixb: !Buf, fbuf: &Buf >> _, omap: &Buf >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, n) then let
-      val () = extract_node(d, fid, i, ixs, ixp, ixb, fbuf, omap)
-    in
-      extract_loop_with_fuel(recfuel - 1, d, fid, iadd(i, 1), n, ixs, ixp, ixb, fbuf, omap)
-    end else ()
-  ) else ()
+  if left = 0 then ()
+  else let
+    val () = extract_node(d, fid, i, ixs, ixp, ixb, fbuf, omap)
+  in
+    extract_loop_left(left - 1, d, fid, iadd(i, 1), ixs, ixp, ixb, fbuf, omap)
+  end
 
 implement ix_extract_doc(d, fid, ixs, ixp, ixb) = let
   val n = doc_nnodes(d)
   var fbuf = buf_make(IX_EXTRACT_DOC_FBUF_INITIAL_BYTES)
   var omap = buf_make(IX_EXTRACT_DOC_OMAP_INITIAL_BYTES)
-  val () = extract_loop_with_fuel(airlock_nat(MAX_REC_FUEL), d, fid, 0, n, ixs, ixp, ixb, fbuf, omap)
+  val () = extract_loop_left(airlock_nat(imax(0, n)), d, fid, 0, ixs, ixp, ixb, fbuf, omap)
   val () = buf_free(omap)
   val () = buf_free(fbuf)
 in
 end
 
-fun path_match_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ixp: !Buf, poff: int, plen: int, p: !Buf, i: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, plen) then true
-    else if ine(buf_get(ixp, iadd(poff, i)), buf_get(p, i)) then false
-    else path_match_with_fuel(recfuel - 1, ixp, poff, plen, p, iadd(i, 1))
-  ) else true
+(* left = plen - i bytes remain; each step compares one. *)
+fun path_match_left {k:nat} .<k>. (left: int(k), ixp: !Buf, poff: int, p: !Buf, i: int): bool =
+  if left = 0 then true
+  else if ine(buf_get(ixp, iadd(poff, i)), buf_get(p, i)) then false
+  else path_match_left(left - 1, ixp, poff, p, iadd(i, 1))
 
 (* Path index for the walk: open addressing over 32-bit slots holding fid+1
    (0 = empty). Replaces a scan of every known file per directory entry, which
@@ -160,7 +159,7 @@ fun table_slots(table: !Buf): int = idiv(buf_len(table),WORD32_BYTES)
 fun same_path(ixf: !Buf,ixp: !Buf,fid: int,path: !Buf): bool = let
   val poff = ix_file_get(ixf, fid, IX_F_PATHOFF)
   val plen = ix_file_get(ixf, fid, IX_F_PATHLEN)
-in ieq(plen, buf_len(path)) andalso path_match_with_fuel(airlock_nat(MAX_REC_FUEL), ixp, poff, plen, path, 0) end
+in ieq(plen, buf_len(path)) andalso path_match_left(airlock_nat(imax(0, plen)), ixp, poff, path, 0) end
 fun probe{n:nat} .<n>. (left: int(n),table: !Buf,ixf: !Buf,ixp: !Buf,path: !Buf,slot: int): int =
   if left = 0 then ~1 else let val entry=buf_get32(table,slot)
   in if ieq(entry,0) then ~1 else if same_path(ixf,ixp,isub(entry,1),path) then isub(entry,1)
@@ -307,26 +306,25 @@ fun step_one_file(fid: int, ixf: &Buf >> _, ixs: &Buf >> _, ixp: &Buf >> _, ixb:
 in
 end
 
-fun step_loop_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), fid: int, nfiles: int, ixf: &Buf >> _, ixs: &Buf >> _, ixp: &Buf >> _, ixb: !Buf, start_ns: lint, budget_ns: lint): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(fid, nfiles) then 0
+(* left = nfiles - fid files remain; each step visits one. *)
+fun step_loop_left {k:nat} .<k>. (left: int(k), fid: int, ixf: &Buf >> _, ixs: &Buf >> _, ixp: &Buf >> _, ixb: !Buf, start_ns: lint, budget_ns: lint): int =
+  if left = 0 then 0
+  else let
+    val elapsed = mono_ns() - start_ns
+  in
+    if elapsed > budget_ns then 1
     else let
-      val elapsed = mono_ns() - start_ns
+      val st = ix_file_get(ixf, fid, IX_F_STATE)
+      val () = if ieq(st, 1) then step_one_file(fid, ixf, ixs, ixp, ixb) else ()
     in
-      if elapsed > budget_ns then 1
-      else let
-        val st = ix_file_get(ixf, fid, IX_F_STATE)
-        val () = if ieq(st, 1) then step_one_file(fid, ixf, ixs, ixp, ixb) else ()
-      in
-        step_loop_with_fuel(recfuel - 1, iadd(fid, 1), nfiles, ixf, ixs, ixp, ixb, start_ns, budget_ns)
-      end
+      step_loop_left(left - 1, iadd(fid, 1), ixf, ixs, ixp, ixb, start_ns, budget_ns)
     end
-  ) else 0
+  end
 
 implement ix_step_all(vault, ixf, ixs, ixp, ixb, budget_ns) = let
   val nfiles = ix_file_count(ixf)
   val () = ix_bloom_ensure(ixb, nfiles)
   val start_ns = mono_ns()
 in
-  step_loop_with_fuel(airlock_nat(MAX_REC_FUEL), 0, nfiles, ixf, ixs, ixp, ixb, start_ns, budget_ns)
+  step_loop_left(airlock_nat(imax(0, nfiles)), 0, ixf, ixs, ixp, ixb, start_ns, budget_ns)
 end
