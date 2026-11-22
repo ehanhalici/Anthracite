@@ -14,5 +14,5 @@ implement glyph_pass_single(b,t,run,selection) = let
   val+ ~GlyphRun(phase,meta,s)=run
 in if ine(info.glyphs,meta.glyphs) then
   GlyphPassResult(GlyphRun(phase,meta,s),GlyphPassDomain(),0,0) else let
-    val matches=glyph_pass_single_walk(b,t,s,meta,selection)
-  in GlyphPassResult(GlyphRun(phase,meta,s),GlyphPassApplied(),meta.live,matches) end end
+    val walked=glyph_pass_single_walk(b,t,s,meta,selection)
+  in GlyphPassResult(GlyphRun(phase,meta,s),walked.status,glyph_pass_walk_live(walked,meta),walked.matches) end end

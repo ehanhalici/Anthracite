@@ -9,8 +9,9 @@ datavtype FontSpanRuns = {n:nat}{l:addr} FontSpanRuns of
    range with zero ink and zero advance, so the rest of the row still draws. *)
 datatype FontSpanPartKind = SpanTextPart | SpanTabPart | SpanLineEndPart | SpanSkipPart
 typedef FontSpanPart = @{kind=FontSpanPartKind,start=int,finish=int,sourceStart=int,sourceEnd=int,level=int,width=int,x=int}
-datavtype FontSpanLayout = {n:nat} FontSpanLayout of
-  (NativeTextAnalysis,NativeTextItems,FontSpanRuns,arrayptr(FontSpanPart,n),Buf,int(n),int,int)
+(* The visual order table holds the n part indices in 4*n <= c bytes, so every walk over the n parts reads proven words. *)
+datavtype FontSpanLayout = {n,c:nat | 4*n <= c} FontSpanLayout of
+  (NativeTextAnalysis,NativeTextItems,FontSpanRuns,arrayptr(FontSpanPart,n),BufN(c),int(n),int,int)
 (* SpanMissing and SpanUnsupported are presentation failures: the row installs
    a zero-ink skip part and stays accepted. The remaining variants are
    infrastructure errors and keep the whole span rejected. *)

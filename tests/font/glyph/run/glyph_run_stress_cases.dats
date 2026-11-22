@@ -36,9 +36,9 @@ fun expand(run: GlyphRun(0),errors: &int >> _): GlyphRun(1) = let
   val seed: GlyphSeed= @{glyph=1,scalar=1576,sourceStart=0,sourceEnd=2,cluster=7,mask=3u}
   val run=run_test_take(glyph_run_append(run,seed),run_test_updated,errors)
   val run=glyph_run_substitute(run)
-  val output=buf_make(262140)
+  val output=bufn_make(262140)
   val run=run_test_take(glyph_run_multiple(run,0,output,WORD16_MAX_VALUE),run_test_updated,errors)
-  val ()=buf_free(output)
+  val ()=bufn_free(output)
 in run end
 fun expanded(): int = case+ glyph_run_make(3,WORD16_MAX_VALUE,2,WORD16_MAX_VALUE) of
   | ~GlyphRunRejected(status) => 1 | ~GlyphRunCreated(run) => let var errors: int=0

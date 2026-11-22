@@ -14,9 +14,9 @@ fun selected(slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),f: !Fon
   val old=slot
   val (hit,rest)=font_text_cache_select(old,f,b,length,options.scale.yPpem)
 in case+ hit of
-  | ~None_vt() => let val ()=slot := rest in fresh(slot,f,assets,b,length,options) end
+  | ~None_vt() => let val ()=slot := font_text_cache_head(rest) in fresh(slot,f,assets,b,length,options) end
   | ~Some_vt(cache) => let val+ ~FontTextCache(key,layout,px,tail)=cache
-    val ()=font_text_cache_release(tail)
+    val ()=font_text_chain_release(tail)
     val ()=slot := Some_vt(FontTextCache(key,layout,px,rest))
   in None_vt() end end
 fun head{a:bool}(slot: !option_vt(FontTextCache,a),f: !Font,b: !Buf,length: int,px: int): bool = case+ slot of

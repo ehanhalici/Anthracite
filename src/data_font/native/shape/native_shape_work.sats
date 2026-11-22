@@ -26,5 +26,6 @@ fun native_shape_substitute(b: !Buf,cache: !NativeShapeCache,plan: !NativeShapeP
 fun native_shape_position(b: !Buf,cache: !NativeShapeCache,plan: !NativeShapePlan,p: GlyphPositioned(0)): GlyphPositionStageResult
 fun native_shape_positioned(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,plan: !NativeShapePlan,
   run: GlyphRun(1),scale: NativeShapeScale): NativeShapeRead
-fun native_shape_clear_advances(cache: !NativeShapeCache,p: GlyphPositioned(0)): GlyphPositioned(0)
+datavtype NativeShapeCleared = NativeShapeClearDone of GlyphPositioned(0) | NativeShapeClearBroken of GlyphPositioned(0)
+fun native_shape_clear_advances(cache: !NativeShapeCache,p: GlyphPositioned(0)): NativeShapeCleared
 fun native_shape_profile_equal(a: OtShapeProfile,b: OtShapeProfile): bool
