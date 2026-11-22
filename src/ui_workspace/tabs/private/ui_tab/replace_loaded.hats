@@ -43,15 +43,15 @@ implement tabs_open_at(ts, idx, path) =
 
 
 (* In place: unlinks cell i and returns it as a one-element list (TNil() past the end). *)
-fun tabs_detach_at{n:nat} .<n>. (left: int(n), ts: &Tabs >> _, i: int): Tabs =
-  if left = 0 then TNil() else case+ ts of
+fun tabs_detach_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int): Tabs =
+  case+ ts of
   | TNil() => TNil()
   | @TCons(_, _, _, _, rest) =>
     if ieq(i, 0) then let val tail = rest val () = rest := TNil() prval () = fold@(ts)
       val one = ts val () = ts := tail in one end
-    else let val one = tabs_detach_at(left - 1, rest, isub(i, 1)) prval () = fold@(ts) in one end
+    else let val one = tabs_detach_at(rest, isub(i, 1)) prval () = fold@(ts) in one end
 implement tabs_detach(ts, i) = let
-  var cells = ts val one = tabs_detach_at(airlock_nat(iadd(imax(0, i), 1)), cells, i)
+  var cells = ts val one = tabs_detach_at(cells, i)
 in PAIR(one, cells) end
 
 implement tabs_link(one, ts) =
@@ -64,14 +64,13 @@ implement tabs_link(one, ts) =
     end
 
 (* In place: links one in front of position i (at the end past it), as tabs_link. *)
-fun tabs_insert_at{f:nat} .<f>. (fuel: int(f), ts: &Tabs >> _, i: int, one: Tabs): void =
-  if not(recursion_fuel_available(fuel)) then tabs_free(one)
-  else if ieq(i, 0) then let val cells = ts in ts := tabs_link(one, cells) end
+fun tabs_insert_at{n,k:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int, one: TabList(k)): void =
+  if ieq(i, 0) then let val cells = ts in ts := tabs_link(one, cells) end
   else case+ ts of
   | ~TNil() => ts := one
-  | @TCons(_, _, _, _, rest) => let val () = tabs_insert_at(fuel - 1, rest, isub(i, 1), one) prval () = fold@(ts) in () end
+  | @TCons(_, _, _, _, rest) => let val () = tabs_insert_at(rest, isub(i, 1), one) prval () = fold@(ts) in () end
 implement tabs_insert(ts, i, one) = let
-  var cells = ts val () = tabs_insert_at(airlock_nat(MAX_REC_FUEL), cells, i, one)
+  var cells = ts val () = tabs_insert_at(cells, i, one)
 in cells end
 
 implement tabs_move(ts, from_i, to_i) =
@@ -108,17 +107,17 @@ in
 end
 
 (* A copy of tab idx is appended after the last tab. *)
-fun tabs_clone_at{n:nat} .<n>. (left: int(n), ts: &Tabs >> _, idx: int): void =
-  if left = 0 then () else case+ ts of
+fun tabs_clone_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), idx: int): void =
+  case+ ts of
   | TNil() => ()
   | @TCons(doc, path, title, sc, rest) =>
     if ieq(idx, 0) then let
-      val () = rest := tabs_append(rest, clone_doc(doc), clone_buf(path), clone_buf(title), sc)
+      val () = tabs_append_at(rest, clone_doc(doc), clone_buf(path), clone_buf(title), sc)
       prval () = fold@(ts)
     in () end
-    else let val () = tabs_clone_at(left - 1, rest, isub(idx, 1)) prval () = fold@(ts) in () end
+    else let val () = tabs_clone_at(rest, isub(idx, 1)) prval () = fold@(ts) in () end
 implement tabs_clone_tab(ts, idx) = let
-  var cells = ts val () = tabs_clone_at(airlock_nat(iadd(imax(0, idx), 1)), cells, idx)
+  var cells = ts val () = tabs_clone_at(cells, idx)
 in cells end
 
 implement tabs_toggle(ts, idx, ni) = let

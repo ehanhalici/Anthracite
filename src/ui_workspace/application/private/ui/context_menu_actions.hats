@@ -78,9 +78,8 @@ in ts2 end
 
 fun exec_copy(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
   val () = copy_if(ts, idx, s.clip, On)
-  val () = if ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0) then
-    copy_fallback_node_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, s.hiti, s.clip)
-  else ()
+  val fallback = ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
+  val () = copy_fallback_if(ts, idx, s.hiti, s.clip, fallback)
   val () = (plat_own(p, false); plat_own(p, true))
 in ts end
 

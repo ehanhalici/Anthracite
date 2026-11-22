@@ -54,26 +54,26 @@ end
 fun click_if(f: !Font, r: !Rend, doc: !Doc, x: int, y: int, ox: int, oy: int, pw: int, sc: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, go: Toggle): void =
   if is_on(go) then click_doc(f, r, doc, x, y, ox, pw, oy, sc, lh, scratch, keep, hitk, hiti) else buffer_preserve(scratch)
 
-fun click_stop(rest: Tabs, scratch: &Buf >> _): Tabs = let
+fun click_stop{k:nat}(rest: TabList(k), scratch: &Buf >> _): TabList(k) = let
   val () = buffer_preserve(scratch)
 in
   rest
 end
 
 (* In place: clicks every tab up to idx; the tabs after idx get click_stop. *)
-fun tabs_click_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, ts: &Tabs >> _, idx: int, x: int, y: int, ox: int, oy: int, pw: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, i: int): void =
-  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ ts of
+fun tabs_click_impl_walk {n:nat} .<n>. (f: !Font, r: !Rend, ts: &TabList(n) >> TabList(n), idx: int, x: int, y: int, ox: int, oy: int, pw: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, i: int): void =
+  case+ ts of
   | TNil() => ()
   | @TCons(doc, path, title, sc, rest) => let
       val () = click_if(f, r, doc, x, y, ox, oy, pw, sc, lh, scratch, keep, hitk, hiti, toggle_of(ieq(i, idx)))
     in
       if ieq(i, idx) then let val tail = rest val () = rest := click_stop(tail, scratch) prval () = fold@(ts) in () end
-      else let val () = tabs_click_impl_with_fuel(recfuel - 1, f, r, rest, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, iadd(i, 1)) prval () = fold@(ts) in () end
+      else let val () = tabs_click_impl_walk(f, r, rest, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, iadd(i, 1)) prval () = fold@(ts) in () end
     end
 
 implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, i) = let
   var cells = ts
-  val () = tabs_click_impl_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, cells, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, i)
+  val () = tabs_click_impl_walk(f, r, cells, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, i)
 in cells end
 
 implement tabs_click(f, r, ts, idx, x, y, ox, pw, scroll_hint, lh, scratch, keep, hitk, hiti, i) = let

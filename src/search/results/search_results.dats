@@ -89,7 +89,7 @@ implement search_cached_source(cache,path) = let var shadow=buf_make(SEARCH_VFS_
   val ()=fs_vfs_buf(buf_cstr(path),shadow,isub(SEARCH_VFS_PATH_CAPACITY_BYTES,1))
   val result=cached_effective(cache,path,shadow) val ()=buf_free(shadow)
 in result end
-fun read_source(path: !Buf,tabs: !Tabs): Option_vt(Buf) = let var text=buf_make(0)
+fun read_source{n:nat}(path: !Buf,tabs: !TabList(n)): Option_vt(Buf) = let var text=buf_make(0)
   val found=tabs_copy_doc_text(tabs,path,text)
 in if igt(found,0) then Some_vt(text) else let val ()=buf_free(text) in disk_source(path) end end
 implement search_append_file(path,tabs,pattern,file,text,metadata,jumps,rows) =

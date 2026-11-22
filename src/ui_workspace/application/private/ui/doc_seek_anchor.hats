@@ -44,45 +44,26 @@ fun doc_jump_if(d: !Doc, anchor: &Buf >> _, cur_sc: int, go: Toggle): int =
     cur_sc
   end
 
-fun tabs_jump_anchor_fuel_exhausted(ts: Tabs, idx: int, anchor: &Buf >> _): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun tabs_jump_anchor_with_fuel {recfuel:nat} .<recfuel, 1>. (
-  recfuel: int(recfuel), ts: Tabs, idx: int, anchor: &Buf >> _
-): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => let
+(* In place: the jump lands on cell idx (its scroll is updated); past the end
+   nothing happens. *)
+fun tabs_jump_anchor_at{n:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int, anchor: &Buf >> _): void =
+  case+ ts of
+  | TNil() => buffer_preserve(anchor)
+  | @TCons(doc, path, title, sc, rest) => let
+      val nsc = doc_jump_if(doc, anchor, sc, toggle_of(ieq(idx, 0)))
+    in
+      if ieq(idx, 0) then let
         val () = buffer_preserve(anchor)
-      in
-        TNil()
-      end
-    | ~TCons(doc, path, title, sc, rest) =>
-        tabs_jump_anchor_cons(recfuel, doc, path, title, sc, rest, idx, anchor)
-  ) else let
-    val () = buffer_preserve(anchor)
-  in
-    tabs_jump_anchor_fuel_exhausted(ts, idx, anchor)
-  end
-and tabs_jump_anchor_cons {recfuel:nat} .<recfuel, 0>. (
-  recfuel: int(recfuel), doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs, idx: int, anchor: &Buf >> _
-): Tabs = let
-  val nsc = doc_jump_if(doc, anchor, sc, toggle_of(ieq(idx, 0)))
-in
-  if ieq(idx, 0) then let
-    val () = buffer_preserve(anchor)
-  in
-    TCons(doc, path, title, nsc, rest)
-  end else if recursion_fuel_available(recfuel) then
-    TCons(doc, path, title, sc, tabs_jump_anchor_with_fuel(recfuel - 1, rest, isub(idx, 1), anchor))
-  else let
-    val () = buffer_preserve(anchor)
-  in
-    tabs_jump_anchor_fuel_exhausted(TCons(doc, path, title, sc, rest), idx, anchor)
-  end
-end
+        val () = sc := nsc
+        prval () = fold@(ts)
+      in () end
+      else let val () = tabs_jump_anchor_at(rest, isub(idx, 1), anchor) prval () = fold@(ts) in () end
+    end
 
-fun tabs_jump_anchor(ts: Tabs, idx: int, anchor: &Buf >> _): Tabs =
-  tabs_jump_anchor_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, anchor)
+fun tabs_jump_anchor(ts: Tabs, idx: int, anchor: &Buf >> _): Tabs = let
+  var cells = ts
+  val () = tabs_jump_anchor_at(cells, idx, anchor)
+in cells end
 
 fun jump_tab_anchor_if(ts: Tabs, anchor: &Buf >> _, go: Toggle): Tabs =
   if is_on(go) then tabs_jump_anchor(ts, isub(tabs_len(ts), 1), anchor)
@@ -167,21 +148,17 @@ in
   end
 end
 
-fun tabs_wiki_prep_fuel_exhausted(ts: !Tabs, idx: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = anth_die_int()
-
-fun tabs_wiki_prep_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: !Tabs, idx: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _
+fun tabs_wiki_prep_walk{n:nat} .<n>. (
+  ts: !TabList(n), idx: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | TNil() => ~1
-    | TCons(doc, path, title, sc, rest) =>
-        if ieq(idx, 0) then tabs_wiki_prep_here(doc, vault, anchor, shown)
-        else tabs_wiki_prep_with_fuel(recfuel - 1, rest, isub(idx, 1), vault, anchor, shown)
-  ) else tabs_wiki_prep_fuel_exhausted(ts, idx, vault, anchor, shown)
+  case+ ts of
+  | TNil() => ~1
+  | TCons(doc, path, title, sc, rest) =>
+      if ieq(idx, 0) then tabs_wiki_prep_here(doc, vault, anchor, shown)
+      else tabs_wiki_prep_walk(rest, isub(idx, 1), vault, anchor, shown)
 
 fun tabs_wiki_prep(ts: !Tabs, idx: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int =
-  tabs_wiki_prep_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, vault, anchor, shown)
+  tabs_wiki_prep_walk(ts, idx, vault, anchor, shown)
 
 fun tabs_jump_anchor_if(ts: Tabs, idx: int, anchor: &Buf >> _, alen: int): Tabs =
   if igt(alen, 0) then tabs_jump_anchor(ts, idx, anchor)
