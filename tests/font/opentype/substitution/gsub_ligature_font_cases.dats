@@ -17,16 +17,17 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
-fun input {n:nat} .<n>. (n: int(n),v: !Buf,oracle: !Buf,at: int,i: int): void =
-  if n = 0 then () else let val ()=buf_set32(v,i,ot_fixture_read16(oracle,iadd(at,imul(i,2)))) in
-    input(n-1,v,oracle,at,iadd(i,1)) end
+fun input {c,n,i:nat} .<n>. (n: int(n),v: !BufN(c),oracle: !Buf,at: int,i: int(i)): void =
+  if n = 0 then () else if 4*i+4 <= bufn_capacity(v) then let val ()=bufn_set32(v,i,ot_fixture_read16(oracle,iadd(at,imul(i,2)))) in
+    input(n-1,v,oracle,at,i+1) end else ()
 fun payload(b: !Buf,s: OtSpan,glyphs: int,oracle: !Buf,at: int): int =
   case+ gsub_ligatures_parse(b,s,glyphs) of
   | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
     val size=ot_fixture_read16(oracle,iadd(at,4))
     val expected=ot_fixture_read16(oracle,iadd(at,2))
-    val v=buf_make(imul(size,4))
-    val ()=input(airlock_nat(size),v,oracle,iadd(at,6),0)
+    val vn=bufn_make(airlock_pos(imax(imul(size,4),1)))
+    val ()=input(airlock_nat(size),vn,oracle,iadd(at,6),0)
+    val v=buf_index_close(vn)
     val r=gsub_ligatures_match(b,t,v,size,0)
     val ok=r.matched andalso ieq(r.glyph,expected) andalso ieq(r.components,size)
     val ()=buf_free(v) and ()=gsub_ligatures_dispose(t)

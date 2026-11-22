@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_ast/layout/doc_visual.sats"
@@ -13,14 +14,12 @@ staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ui_workspace/common/ui_common.sats"
 
-fun same{n:nat} .<n>. (left: int(n),b: !Buf,text: string,i: int): bool =
-  if left = 0 then true else ieq(buf_get(b,i),c_str_byte(text,i)) andalso same(left-1,b,text,iadd(i,1))
 fun valid(b: !Buf): bool = case+ text_decode(b,buf_len(b)) of
   | ~InvalidTextSpan() => false | ~DecodedText(scalars) => let
     val errors=scalar_errors(scalars) val ()=scalar_dispose(scalars)
   in ieq(errors,0) end
 fun matches(b: !Buf,expected: string): bool = let val length=c_strlen(expected)
-in ieq(buf_len(b),length) andalso same(airlock_nat(length),b,expected,0) andalso valid(b) end
+in ieq(buf_len(b),length) andalso text_token_is(b,0,length,expected) andalso valid(b) end
 fun check(source: string,expected: string): int = let
   val d=doc_open() var input=buf_make(0) var output=buf_make(0)
   val ()=buffer_append_string(input,source) val n=buf_len(input)

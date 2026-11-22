@@ -10,7 +10,6 @@ staload "data_text/normalization/normalization_types.sats"
 staload "text/normalization/normalization_fixture.sats"
 staload "data_text/normalization/normalization_load.sats"
 staload "data_text/normalization/normalization_data.sats"
-fun normalization_test_exhausted(): int = anth_die_int()
 fun normalization_part_invalid(): NormalizationTestPart = anth_die_box()
 
 fun part_of(code: int): NormalizationTestPart = case+ code of
@@ -19,44 +18,42 @@ fun part_of(code: int): NormalizationTestPart = case+ code of
   | _ => normalization_part_invalid()
 
 fun test_case(
-  data: !NormalizationData, source: !Buf, mask: !Buf, start: int, finish: int, state: NormalizationTestState
+  data: !NormalizationData, source: !Buf, mask: !BufN(1114112), start: int, finish: int, state: NormalizationTestState
 ): NormalizationTestState = let
   val before = mem_live()
   val columns = normalization_fixture_columns(source,start,finish)
   val errors = normalization_fixture_test(data,columns)
-  val () = normalization_fixture_mark(columns,mask,state.part)
+  val marked = normalization_fixture_mark(columns,mask,state.part)
   val () = normalization_fixture_dispose(columns)
   val balanced = ieq(before,mem_live())
-  val bad = igt(errors,0) orelse not(balanced)
+  val bad = igt(iadd(errors,marked),0) orelse not(balanced)
   val () = if bad andalso ilt(state.scores.errors,8) then
     println!("event=normalization_failure case=",state.scores.cases," source_offset=",start," errors=",errors," balanced=",balanced) else ()
   val scores = @{cases=iadd(state.scores.cases,1),errors=iadd(state.scores.errors,if bad then 1 else 0)}
 in @{part=state.part,scores=scores} end
 
 fun process_line(
-  data: !NormalizationData, source: !Buf, mask: !Buf, start: int, finish: int, state: NormalizationTestState
+  data: !NormalizationData, source: !Buf, mask: !BufN(1114112), start: int, finish: int, state: NormalizationTestState
 ): NormalizationTestState =
-  if ige(start,finish) orelse ieq(buf_get(source,start),35) then state
-  else if ieq(buf_get(source,start),64) then @{part=part_of(buf_get(source,iadd(start,5))),scores=state.scores}
+  if ige(start,finish) orelse text_token_is(source,start,iadd(start,1),"#") then state
+  else if text_token_is(source,start,iadd(start,1),"@") then @{part=part_of(buf_get(source,iadd(start,5))),scores=state.scores}
   else test_case(data,source,mask,start,finish,state)
 
 fun lines {n:nat} .<n>. (
-  n: int(n), data: !NormalizationData, source: !Buf, mask: !Buf, p: int, state: NormalizationTestState
-): NormalizationTestState = if ige(p,buf_len(source)) then state else if n = 0 then let
-    val stop = normalization_test_exhausted()
-  in state end else let
+  n: int(n), data: !NormalizationData, source: !Buf, mask: !BufN(1114112), p: int, state: NormalizationTestState
+): NormalizationTestState = if ige(p,buf_len(source)) then state else if n = 0 then state else let
     val finish = text_line_end(source,p,buf_len(source))
     val start = text_skip_space(source,p,finish)
     val next = process_line(data,source,mask,start,finish,state)
   in lines(n-1,data,source,mask,iadd(finish,1),next) end
 
 fun test_source(data: !NormalizationData, source: !Buf): int = let
-  val mask = buf_make(1114112)
+  val mask = bufn_make(1114112)
   val initial = @{part=SpecificPart(),scores= @{cases=0,errors=0}}
   val state = lines(airlock_nat(iadd(buf_len(source),1)),data,source,mask,0,initial)
   val () = println!("event=normalization_conformance cases=",state.scores.cases," checks=",imul(state.scores.cases,20)," errors=",state.scores.errors)
   val stable_errors = normalization_fixture_stable(data,mask)
-  val () = buf_free(mask)
+  val () = bufn_free(mask)
 in iadd(stable_errors,iadd(state.scores.errors,if ieq(state.scores.cases,20171) then 0 else 1)) end
 
 fun test_file(data: !NormalizationData): int = case+ text_file_read(c_argv(2)) of

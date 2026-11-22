@@ -15,8 +15,8 @@ staload "font/resources/font_fixture.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 fun fixture_exhausted(): int = anth_die_int()
 
-fun copy {n:nat} .<n>. (n: int(n),s: string,b: !Buf,i: int): void =
-  if n = 0 then () else let val ()=buf_set(b,i,c_str_byte(s,i)) in copy(n-1,s,b,iadd(i,1)) end
+fun copy {c,n,i:nat} .<n>. (n: int(n),s: string,b: !BufN(c),i: int(i)): void =
+  if n = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(n-1,s,b,i+1) end else ()
 
 fun words {fuel:nat} .<fuel>. (fuel: int(fuel),source: !Buf,p: int,en: int,b: !Buf,count: int): int =
   if ige(text_skip_space(source,p,en),en) then count else if fuel = 0 then fixture_exhausted() else let
@@ -30,9 +30,10 @@ fun words {fuel:nat} .<fuel>. (fuel: int(fuel),source: !Buf,p: int,en: int,b: !B
 
 implement ot_fixture_words(s) = let
   val n=c_strlen(s)
-  val source=buf_make(n)
+  val sn=bufn_make(airlock_pos(imax(n,1)))
   val b=buf_make(iadd(n,8))
-  val ()=copy(airlock_nat(n),s,source,0)
+  val ()=copy(airlock_nat(n),s,sn,0)
+  val source=buf_index_close(sn)
   val count=words(airlock_nat(iadd(n,1)),source,0,n,b,0)
   val ()=buf_free(source)
   val ()=buf_set_len(b,iadd(8,imul(count,2)))

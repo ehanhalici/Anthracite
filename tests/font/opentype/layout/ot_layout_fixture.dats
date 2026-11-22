@@ -16,13 +16,14 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
 
 fun layout_bad_fixture(): int = anth_die_int()
-fun copy {n:nat} .<n>. (n: int(n),s: string,b: !Buf,i: int): void =
-  if n = 0 then () else let val ()=buf_set(b,i,c_str_byte(s,i))
-    in copy(n-1,s,b,iadd(i,1)) end
+fun copy {c,n,i:nat} .<n>. (n: int(n),s: string,b: !BufN(c),i: int(i)): void =
+  if n = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i))
+    in copy(n-1,s,b,i+1) end else ()
 implement layout_bytes(s) = let
   val size=c_strlen(s)
-  val b=buf_make(size)
-  val ()=copy(airlock_nat(size),s,b,0)
+  val bn=bufn_make(airlock_pos(imax(size,1)))
+  val ()=copy(airlock_nat(size),s,bn,0)
+  val b=buf_index_close(bn)
   val ()=buf_set_len(b,size)
 in b end
 implement layout_tag(s) = case+ ot_tag_of_string(s) of

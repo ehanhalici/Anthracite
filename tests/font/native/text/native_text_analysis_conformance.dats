@@ -1,9 +1,9 @@
 #include "data_font/native/text/native_text_analysis_internal.hats"
 staload "font/native/text/native_text_item_cases.sats"
-fun copy{n:nat} .<n>. (left: int(n),text: string,b: !Buf,index: int): void = if left = 0 then () else let
-  val ()=buf_set(b,index,c_str_byte(text,index)) in copy(left-1,text,b,iadd(index,1)) end
-fun bytes(text: string): Buf = let val size=c_strlen(text) val b=buf_make(size)
-  val ()=copy(airlock_nat(size),text,b,0) val ()=buf_set_len(b,size)
+fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void = if left = 0 then () else if index < bufn_capacity(b) then let
+  val ()=bufn_set(b,index,c_str_byte(text,index)) in copy(left-1,text,b,index+1) end else ()
+fun bytes(text: string): Buf = let val size=c_strlen(text) val bn=bufn_make(airlock_pos(imax(size,1)))
+  val ()=copy(airlock_nat(size),text,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,size)
 in b end
 fun mandatory(a: !NativeTextAnalysis,index: int): bool = case+ native_text_analysis_break(a,index) of
   | BreakMandatory() => true | BreakOptional() => false | BreakForbidden() => false

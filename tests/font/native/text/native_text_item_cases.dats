@@ -1,11 +1,11 @@
 #include "data_font/native/text/native_text_items_internal.hats"
 staload "font/native/text/native_text_item_cases.sats"
 datatype ItemCase = ItemEmpty | ItemMixed | ItemCrLf | ItemNormalized | ItemGeneral | ItemStress
-fun copy{n:nat} .<n>. (left: int(n),text: string,b: !Buf,index: int): void =
-  if left = 0 then () else let val ()=buf_set(b,index,c_str_byte(text,index))
-  in copy(left-1,text,b,iadd(index,1)) end
-fun bytes(text: string): Buf = let val n=c_strlen(text) val b=buf_make(n)
-  val ()=copy(airlock_nat(n),text,b,0) val ()=buf_set_len(b,n)
+fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void =
+  if left = 0 then () else if index < bufn_capacity(b) then let val ()=bufn_set(b,index,c_str_byte(text,index))
+  in copy(left-1,text,b,index+1) end else ()
+fun bytes(text: string): Buf = let val n=c_strlen(text) val bn=bufn_make(airlock_pos(imax(n,1)))
+  val ()=copy(airlock_nat(n),text,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
 in b end
 fun boundary(a: !NativeTextAnalysis,index: int): bool =
   ieq(index,native_text_analysis_count(a)) orelse native_text_analysis_grapheme(a,index)
@@ -44,14 +44,14 @@ fun normalized_items(items: !NativeTextItems): bool =
 fun expectation(items: !NativeTextItems,kind: ItemCase): bool = case+ kind of
   | ItemEmpty() => ieq(native_text_items_count(items),0)
   | ItemMixed() => mixed_items(items)
-  | ItemCrLf() => not(starts(MAX_REC_FUEL,items,0,2)) andalso starts(MAX_REC_FUEL,items,0,3)
+  | ItemCrLf() => not(starts(airlock_nat(iadd(native_text_items_count(items),1)),items,0,2)) andalso starts(airlock_nat(iadd(native_text_items_count(items),1)),items,0,3)
   | ItemNormalized() => normalized_items(items)
   | ItemGeneral() => ige(native_text_items_count(items),1)
   | ItemStress() => ieq(native_text_items_count(items),WORD16_MODULUS)
 fun analyzed(a: NativeTextAnalysis,kind: ItemCase): int = let
   val errors=case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1
     | ~NativeItemsAccepted(items) => let
-      val ok=coverage(MAX_REC_FUEL,a,items,0,0) andalso expectation(items,kind)
+      val ok=coverage(airlock_nat(iadd(native_text_items_count(items),1)),a,items,0,0) andalso expectation(items,kind)
       val ()=native_text_items_dispose(items) in if ok then 0 else 1 end
   val ()=native_text_analysis_dispose(a)
 in errors end
@@ -60,13 +60,13 @@ fun check(assets: !NativeTextAssets,text: string,kind: ItemCase): int = let val 
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(a,kind)
   val ()=buf_free(source)
 in errors end
-fun repeated{n:nat} .<n>. (left: int(n),source: !Buf,index: int): void =
+fun repeated{c,n,i:nat | 3*(n+i) <= c} .<n>. (left: int(n),source: !BufN(c),index: int(i)): void =
   if left = 0 then () else let
-    val ()=buf_set(source,index,97) and ()=buf_set(source,iadd(index,1),216)
-    val ()=buf_set(source,iadd(index,2),168)
-  in repeated(left-1,source,iadd(index,3)) end
-fun stress(assets: !NativeTextAssets): int = let val source=buf_make(98304)
-  val ()=repeated(WORD16_SIGN_BIT,source,0) val ()=buf_set_len(source,98304)
+    val ()=bufn_set(source,3*index,97) and ()=bufn_set(source,3*index+1,216)
+    val ()=bufn_set(source,3*index+2,168)
+  in repeated(left-1,source,index+1) end
+fun stress(assets: !NativeTextAssets): int = let val sn=bufn_make(98304)
+  val ()=repeated(WORD16_SIGN_BIT,sn,0) val source=buf_index_close(sn) val ()=buf_set_len(source,98304)
   val errors=case+ native_text_analyze(assets,source,buf_len(source),AutoLtr()) of
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(a,ItemStress())
   val ()=buf_free(source)

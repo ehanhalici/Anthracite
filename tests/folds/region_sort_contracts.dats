@@ -15,48 +15,79 @@ fun owner_fixture(index: int, count: int, code: int): int =
   if ieq(code, ~2) then (if ieq(imod(index, 2), 0) then SIGNED_OWNER_MAX else SIGNED_OWNER_MIN)
   else if ilt(code, 0) then isub(count, index) else isub(imod(code, 3), 1)
 
-fun fill{n:nat} .<n>. (left: int(n), b: !Buf, index: int, count: int, code: int): void =
+(* Record i occupies FR_ENTRY_WORDS words; the guard 16*i+16 <= capacity proves all four fields. *)
+fun fill{c,n,i:nat | 16*(n+i) <= c} .<n>. (left: int(n), b: !BufN(c), index: int(i), count: int, code: int): void =
   if left > 0 then let
-    val base = imul(index, FR_ENTRY_WORDS)
     val owner = owner_fixture(index, count, code)
-    val () = buf_set32(b, iadd(base, FR_OWNER), owner)
-    val () = buf_set32(b, iadd(base, FR_END), iadd(index, 1))
-    val () = buf_set32(b, iadd(base, FR_OFFSET), index)
-    val () = buf_set32(b, iadd(base, FR_KIND), imod(index, 3))
-  in fill(left-1, b, iadd(index, 1), count, if ilt(code, 0) then code else idiv(code, 3)) end else ()
+    val () = bufn_set32(b, FR_ENTRY_WORDS*index + FR_OWNER, owner)
+    val () = bufn_set32(b, FR_ENTRY_WORDS*index + FR_END, index + 1)
+    val () = bufn_set32(b, FR_ENTRY_WORDS*index + FR_OFFSET, index)
+    val () = bufn_set32(b, FR_ENTRY_WORDS*index + FR_KIND, imod(index, 3))
+  in fill(left-1, b, index+1, count, if ilt(code, 0) then code else idiv(code, 3)) end else ()
 
-fun verify{n:nat} .<n>. (left: int(n), b: !Buf, original: !Buf, seen: !Buf, index: int, count: int, errors: int): int =
-  if left > 0 then let
-    val base = imul(index, FR_ENTRY_WORDS)
-    val owner = buf_get32(b, iadd(base, FR_OWNER))
-    val identity = buf_get32(b, iadd(base, FR_OFFSET))
-    val previous = isub(base, FR_ENTRY_WORDS)
-    val ordered = ieq(index, 0) orelse ilt(buf_get32(b, previous), owner) orelse
-      (ieq(buf_get32(b, previous), owner) andalso ilt(buf_get32(b, iadd(previous, FR_OFFSET)), identity))
-    val record = ige(identity, 0) andalso ilt(identity, count) andalso ieq(buf_get(seen, identity), 0)
-      andalso ieq(owner, buf_get32(original, imul(identity, FR_ENTRY_WORDS)))
-      andalso ieq(buf_get32(b, iadd(base, FR_END)), iadd(identity, 1))
-      andalso ieq(buf_get32(b, iadd(base, FR_KIND)), imod(identity, 3))
-    val () = buf_set(seen, identity, 1)
-    val error = if ordered andalso record then 0 else 1
-  in verify(left-1, b, original, seen, iadd(index, 1), count, iadd(errors, error)) end else errors
+fun ordered{c,i:nat | 16*i+16 <= c}(b: !BufN(c), index: int(i), owner: int, identity: int): bool =
+  if index = 0 then true else let
+    val previous = bufn_get32(b, FR_ENTRY_WORDS*(index-1) + FR_OWNER)
+  in ilt(previous, owner) orelse
+    (ieq(previous, owner) andalso ilt(bufn_get32(b, FR_ENTRY_WORDS*(index-1) + FR_OFFSET), identity)) end
 
-fun run_case(count: int, code: int): int = let
-  val before = mem_live()
-  var b = buf_make(imul(count, FR_ENTRY_BYTES))
-  val () = buf_set_len(b, imul(count, FR_ENTRY_BYTES))
-  val () = fill(airlock_nat(count), b, 0, count, code)
+(* The record carries a distinct source identity whose original owner and derived fields match;
+   the identity read from the data is range-checked against the two side tables before use. *)
+fun record_ok{c,o,s,i:nat | 16*i+16 <= c}(b: !BufN(c), original: !BufN(o), seen: !BufN(s),
+  index: int(i), identity: int, owner: int, count: int): bool = let
+  val [id:int] ident = airlock_int(identity)
+in if ident >= 0 then (if ident < bufn_capacity(seen) then let
+    val fresh = ieq(bufn_get(seen, ident), 0)
+    val () = bufn_set(seen, ident, 1)
+    val source = if 16*ident+4 <= bufn_capacity(original) then ieq(owner, bufn_get32(original, FR_ENTRY_WORDS*ident)) else false
+  in ilt(ident, count) andalso fresh andalso source
+    andalso ieq(bufn_get32(b, FR_ENTRY_WORDS*index + FR_END), ident + 1)
+    andalso ieq(bufn_get32(b, FR_ENTRY_WORDS*index + FR_KIND), imod(ident, 3)) end else false) else false end
+
+fun verify{c,o,s,n,i:nat} .<n>. (left: int(n), b: !BufN(c), original: !BufN(o), seen: !BufN(s), index: int(i), count: int, errors: int): int =
+  if left > 0 then
+    (if 16*index+16 <= bufn_capacity(b) then let
+      val owner = bufn_get32(b, FR_ENTRY_WORDS*index + FR_OWNER)
+      val identity = bufn_get32(b, FR_ENTRY_WORDS*index + FR_OFFSET)
+      val sorted = ordered(b, index, owner, identity)
+      val record = record_ok(b, original, seen, index, identity, owner, count)
+      val error = if sorted andalso record then 0 else 1
+    in verify(left-1, b, original, seen, index+1, count, iadd(errors, error)) end
+    else verify(left-1, b, original, seen, index+1, count, iadd(errors, 1)))
+  else errors
+
+fun check_sorted(b: &Buf >> _, count: int): int = let
   val size = buf_len(b)
   val original = buf_make(size)
   val () = buf_copy_range(original, 0, b, 0, size)
   val work = regions_sort_work(b)
   val seen = buf_make(count)
-  val errors = verify(airlock_nat(count), b, original, seen, 0, count, 0)
+  val bi = buf_index_open(b) and oi = buf_index_open(original) and si = buf_index_open(seen)
+  val errors = verify(airlock_nat(count), bi, oi, si, 0, count, 0)
   val expected = if ilt(count, 2) then 0 else imul(WORD32_BYTES, iadd(imul(2, count), REGION_RADIX_BUCKETS))
-  val () = buf_free(seen)
-  val () = buf_free(original)
-  val () = buf_free(b)
-in iadd(errors, if ieq(work, expected) andalso ieq(before, mem_live()) then 0 else 1) end
+  val () = bufn_free(si)
+  val () = bufn_free(oi)
+  val () = b := buf_index_close(bi)
+in iadd(errors, if ieq(work, expected) then 0 else 1) end
+
+fun run_case(count: int, code: int): int = let
+  val before = mem_live()
+  val [n:int] cnt = airlock_nat(count)
+  val errors = if cnt >= 1 then let
+      val bn = bufn_make(16*cnt)
+      val () = bufn_set_len(bn, 16*cnt)
+      val () = fill(cnt, bn, 0, count, code)
+      var b: Buf = buf_index_close(bn)
+      val errors = check_sorted(b, count)
+      val () = buf_free(b)
+    in errors end
+    else let
+      var b: Buf = buf_make(0)
+      val () = buf_set_len(b, 0)
+      val errors = check_sorted(b, count)
+      val () = buf_free(b)
+    in errors end
+in iadd(errors, if ieq(before, mem_live()) then 0 else 1) end
 
 fun exhaustive{n:nat} .<n>. (left: int(n), code: int,acc: int): int =
   if left > 0 then exhaustive(left-1, iadd(code, 1),iadd(acc,run_case(8, code))) else acc

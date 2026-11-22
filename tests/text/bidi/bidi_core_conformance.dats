@@ -12,24 +12,25 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_status.sats"
 fun fixture_exhausted(): int = anth_die_int()
 
-fun parse_cps {n:nat} .<n>. (n: int(n), input: !Buf, p: int, en: int, cps: !Buf, count: int): int =
+fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), input: !Buf, p: int, en: int, cps: !BufN(c), count: int(k)): int =
   if ige(p,en) then count else if n = 0 then fixture_exhausted() else let
     var next: int = text_skip_space(input,p,en)
   in if ige(next,en) then count else let
       val cp = text_hex(input,next,en)
-      val () = buf_set32(cps,count,cp)
-    in parse_cps(n-1,input,text_skip_space(input,next,en),en,cps,iadd(count,1)) end end
+      val () = bufn_set32(cps,count,cp)
+    in parse_cps(n-1,input,text_skip_space(input,next,en),en,cps,count+1) end end
 
 fun fixture(value: string): ScalarText = let
   val size = c_strlen(value)
   var input = buf_make(iadd(size,1))
   val () = buf_append(input,c_str_ptr(value),size)
-  val cps = buf_make(imul(iadd(size,1),4))
-  val starts = buf_make(imul(iadd(size,1),4))
-  val ends = buf_make(imul(iadd(size,1),4))
-  val count = parse_cps(airlock_nat(iadd(size,1)),input,0,size,cps,0)
+  val [m:int] cap = airlock_pos(iadd(size,1))
+  val cps = bufn_make(4*cap)
+  val starts = bufn_make(4*cap)
+  val ends = bufn_make(4*cap)
+  val count = parse_cps(cap,input,0,size,cps,0)
   val () = buf_free(input)
-in ScalarText(cps,starts,ends,count,0) end
+in ScalarText(buf_index_close(cps),buf_index_close(starts),buf_index_close(ends),count,0) end
 
 fun check_pair(map: !PropertyMap(2)): int = let
   val text = fixture("0061 2067 05D0 2066 0062 2069 2069 05D1")

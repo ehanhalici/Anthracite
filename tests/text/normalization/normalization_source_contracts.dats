@@ -51,25 +51,26 @@ in case+ result of
       val () = normalization_draft_dispose(draft)
     in if correct then 0 else 1 end end
 
-fun doubling_rows {c:nat}{n,i:nat | 36*(i+n) <= c} .<n>. (n: int(n), rows: !BufN(c), maps: !Buf, i: int(i)): void =
+fun doubling_rows {c,m:nat}{n,i:nat | 36*(i+n) <= c; 8*(i+n) <= m} .<n>. (n: int(n), rows: !BufN(c), maps: !BufN(m), i: int(i)): void =
   if n = 0 then () else let
     val cp = iadd(256,i)
     val at = imul(i,2)
     val row = @{cp=cp,ccc=0,kind=CanonicalMapping(),offset=at,count=2,depth=0,canonical=0,compatibility=0,excluded=false}
     val () = normalization_row_write(rows,9*i,row)
-    val () = buf_set32(maps,at,iadd(cp,1))
-    val () = buf_set32(maps,iadd(at,1),iadd(cp,1))
+    val () = bufn_set32(maps,2*i,iadd(cp,1))
+    val () = bufn_set32(maps,2*i+1,iadd(cp,1))
   in doubling_rows(n-1,rows,maps,i+1) end
 
-fun fill_rows {c:nat}(rows: !BufN(c), maps: !Buf): void =
-  if bufn_capacity(rows) >= 36*31 then doubling_rows(31,rows,maps,0) else ()
+fun fill_rows {c,m:nat}(rows: !BufN(c), maps: !BufN(m)): void =
+  if bufn_capacity(rows) >= 36*31 then (if bufn_capacity(maps) >= 8*31 then doubling_rows(31,rows,maps,0) else ()) else ()
 
 fun expansion_overflow(): int = let
   var rows = buf_make(imul(imul(31,NORMALIZATION_ROW_WORDS),4))
-  val maps = buf_make(248)
+  val maps = bufn_make(248)
   val () = buf_index_var(rows)
   val () = fill_rows(rows,maps)
   val () = buf_unindex_var(rows)
+  val maps = buf_index_close(maps)
   val draft = NormalizationDraft(rows,maps,31,62)
   val accepted = normalization_draft_graph(draft)
   val () = normalization_draft_dispose(draft)

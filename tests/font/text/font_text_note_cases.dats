@@ -3,7 +3,6 @@ staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 staload "data_text/source/text_source.sats"
-fun note_fuel_failed(): int = anth_die_int()
 fun drawn(result: FontTextResult,width: int): int = case+ result of
   | ~FontTextValue(actual) => if ieq(actual,width) then 0 else 1
   | ~FontTextInactive() => 1 | ~FontTextFailed(error) => 1
@@ -17,12 +16,12 @@ fun line(f: !Font,r: !Rend,source: !Buf,start: int,finish: int,index: int): int 
 in errors end
 fun lines{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,r: !Rend,source: !Buf,start: int,
   limit: int,index: int,errors: int): int = if ige(start,limit) then errors
-  else if fuel = 0 then note_fuel_failed() else let val finish=text_line_end(source,start,limit)
+  else if fuel = 0 then iadd(errors,1) else let val finish=text_line_end(source,start,limit)
     val outcome=line(f,r,source,start,finish,index)
   in lines(fuel-1,f,r,source,iadd(finish,1),limit,iadd(index,1),iadd(errors,outcome)) end
 implement native_text_note_cases(f,r) = let val path=c_getenv("ANTHRACITE_NATIVE_TEST_NOTE")
 in if ieq(c_strlen(path),0) then 0 else case+ text_file_read(path) of
   | ~TextFileError(error) => 1 | ~TextFile(source) => let
-    val errors=lines(MAX_REC_FUEL,f,r,source,0,buf_len(source),0,0)
+    val errors=lines(airlock_nat(iadd(buf_len(source),1)),f,r,source,0,buf_len(source),0,0)
     val ()=buf_free(source) val ()=println!("event=native_note_render errors=",errors)
   in errors end end
