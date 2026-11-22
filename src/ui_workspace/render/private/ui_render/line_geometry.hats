@@ -22,7 +22,7 @@ fun click_scan{k:nat} .<k>. (left: int k, f: !Font, r: !Rend, line: !Buf, length
     val best2 = if ilt(gap, distance) then position else best
     val distance2 = imin(gap, distance)
   in if ige(width, target) then click_settle(f, r, line, length, target, best2, distance2)
-    else click_scan(left - 1, f, r, line, length, target, iadd(position, utf8_lead_bytes(buf_peek(line, position))), best2, distance2) end
+    else click_scan(left - 1, f, r, line, length, target, iadd(position, utf8_lead_bytes(buf_get(line, position))), best2, distance2) end
 fun line_click_offset(f: !Font, r: !Rend, line: !Buf, length: int, target_x: int): int = let
   val target = imax(0, target_x)
 in if ile(length, 0) then 0 else click_scan(airlock_nat(length), f, r, line, length, target, 0, 0, target) end

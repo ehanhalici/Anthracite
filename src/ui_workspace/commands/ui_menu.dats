@@ -547,21 +547,35 @@ in
   end else EditChanged
 end
 
-(* left = typed bytes still to copy (n - j). *)
-fun push_typed_run {k:nat} .<k>. (left: int(k), b: &Buf >> Buf, scratch: !Buf, j: int): void =
-  if left = 0 then () else let
-    val by = buf_peek(scratch, j)
+(* The first n bytes of the indexed scratch are the typed text (n <= capacity). *)
+fun push_typed_run {m:nat}{n,j:nat | n <= m; j <= n} .<n-j>. (
+  b: &Buf >> Buf, scratch: !BufN(m), n: int(n), j: int(j)
+): void =
+  if j >= n then () else let
+    val by = bufn_get(scratch, j)
     val () = if ige(by, 32) andalso ine(by, 127) then buf_push(b, by) else ()
   in
-    push_typed_run(left - 1, b, scratch, iadd(j, 1))
+    push_typed_run(b, scratch, n, j + 1)
   end
+
+fun push_typed_in {m:nat} (b: &Buf >> Buf, scratch: !BufN(m), n0: int): void = let
+  val n = airlock_int(n0)
+  val cap = bufn_capacity(scratch)
+in
+  if n > 0 then (if n <= cap then push_typed_run(b, scratch, n, 0) else ()) else ()
+end
+
+fun push_typed(b: &Buf >> Buf, scratch: &Buf >> _, n: int): void = let
+  val () = buf_index_var(scratch)
+  val () = push_typed_in(b, scratch, n)
+in buf_unindex_var(scratch) end
 
 fun edit_insert_typed(b: &Buf >> Buf, ev: &event, scratch: &Buf >> Buf): int = let
   val before = buf_len(b)
   val cap = buf_cap(scratch)
   val raw_n = ev_text_buf(ev, scratch, cap)
   val n = filter_text(scratch, raw_n)
-  val () = push_typed_run(airlock_nat(imax(0, n)), b, scratch, 0)
+  val () = push_typed(b, scratch, n)
 in
   isub(buf_len(b), before)
 end

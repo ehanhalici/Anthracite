@@ -1,4 +1,9 @@
-fun has_esc_byte(b: !Buf, n: int, i: int): bool = ige(buf_find_byte(b, airlock_int(i), airlock_int(n), CHAR_ESC), 0)
+(* The scratch holds n raw bytes the C side wrote (its logical length is not
+   set), so the escape scan runs on the capacity-indexed view. *)
+fun has_esc_run{m:nat}{n,i:nat | n <= m; i <= n} .<n-i>. (b: !BufN(m), n: int(n), i: int(i)): bool =
+  if i >= n then false
+  else if ieq(bufn_get(b, i), CHAR_ESC) then true
+  else has_esc_run(b, n, i + 1)
 
 (* Keep tab, newline and printable bytes of the first n bytes, in place. The
    indexed view makes the read index r and the write index w <= r static facts.
@@ -22,16 +27,16 @@ fun compact_in{m:nat}(b: !BufN(m), n0: int): int = let
   val n = airlock_int(n0)
   val cap = bufn_capacity(b)
 in
-  if n >= 0 then (if n <= cap then compact_loop(b, n, 0, 0) else 0) else 0
+  if n >= 0 then
+    (if n <= cap then (if has_esc_run(b, n, 0) then 0 else compact_loop(b, n, 0, 0)) else 0)
+  else 0
 end
 
-implement filter_text(b, n) =
-  if has_esc_byte(b, n, 0) then 0
-  else let
-    val () = buf_index_var(b)
-    val w = compact_in(b, n)
-    val () = buf_unindex_var(b)
-  in w end
+implement filter_text(b, n) = let
+  val () = buf_index_var(b)
+  val w = compact_in(b, n)
+  val () = buf_unindex_var(b)
+in w end
 
 implement scan_skip(name) =
   ieq(buf_len(name), 0) orelse buf_byte_is(name, 0, CHAR_DOT)
