@@ -33,7 +33,7 @@ fun sets {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,info: OtContextInfo,domain: 
     | ChildInvalid() => Some_vt(ot_error(OtBounds(),info.span))
     | ChildPresent() => case+ set(b,info,domain,child.span,remaining) of
       | ~Some_vt(e) => Some_vt(e) | ~None_vt() => sets(n-1,b,info,domain,remaining,iadd(i,1)) end
-implement ot_context_validate(b,info,domain) = let var remaining: int=MAX_REC_FUEL in
+implement ot_context_validate(b,info,domain) = let var remaining: int=OT_WORK_BUDGET in
   case+ info.encoding of
   | ContextCoverages() => ot_context_rule_validate(b,info.pattern,ContextCoverages(),info.glyphs,info.lookups,domain,remaining)
   | ContextGlyphs() => sets(airlock_nat(info.setCount),b,info,domain,remaining,0)

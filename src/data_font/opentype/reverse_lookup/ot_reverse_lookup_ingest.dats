@@ -10,4 +10,4 @@ fun read{n,k:nat} .<n>. (left: int(n),b: !Buf,h: OtLookupInfo(1),glyphs: int,xs:
     in if cost > remaining then let val ()=ot_reverse_slot_dispose(slot) and ()=ot_reverse_slot_list_dispose(xs)
       in ReverseTablesRejected(ot_error(OtCapacity(),h.span)) end
       else read(left-1,b,h,glyphs,list_vt_cons(slot,xs),count+1,limits,remaining-cost) end
-implement ot_reverse_tables_read(b,h,glyphs,limits) = read(airlock_nat(h.count),b,h,glyphs,list_vt_nil(),0,limits,g0int2int_int_llint(MAX_REC_FUEL))
+implement ot_reverse_tables_read(b,h,glyphs,limits) = read(airlock_nat(h.count),b,h,glyphs,list_vt_nil(),0,limits,g0int2int_int_llint(OT_WORK_BUDGET))

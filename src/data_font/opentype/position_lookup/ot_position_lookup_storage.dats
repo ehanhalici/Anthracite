@@ -22,7 +22,7 @@ implement ot_position_tables_action(t,fallback) = let val+ OtPositionTables(pf,g
   if n = 0 then fallback else let
     var loan: OtPositionPayload=PositionPayloadVacant()
     val ()=array_exch_at<OtPositionPayload>(!rows,i2sz(0),loan)
-    val action=ot_position_payload_action(loan)
+    val action=ot_position_payload_action(loan,fallback)
     val ()=array_exch_at<OtPositionPayload>(!rows,i2sz(0),loan)
     val ()=ot_position_payload_dispose(loan)
   in action end end

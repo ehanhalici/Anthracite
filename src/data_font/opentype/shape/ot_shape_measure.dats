@@ -7,7 +7,7 @@ fun walk{kind:int}{n:nat} .<n>. (left: int(n),b: !Buf,t: !OtLayoutTable(kind,0),
   in case+ ot_shape_plan(b,t,c,stage) of | ~PlanRejected(e) => result(ShapeCountRejected(),0,e)
     | ~PlanAccepted(p) => let
       val next=iadd(count,ot_plan_lookup_count(p))
-      val fits=ot_shape_plan_cost(p,remaining) andalso ile(next,idiv(MAX_REC_FUEL,g0uint2int_size_int(sizeof<OtShapeLookup>)))
+      val fits=ot_shape_plan_cost(p,remaining) andalso ile(next,idiv(OT_WORK_BUDGET,g0uint2int_size_int(sizeof<OtShapeLookup>)))
       val ()=ot_plan_dispose(p)
     in if not(fits) then let val info=ot_layout_info(t)
       in result(ShapeCountRejected(),0,ot_error(OtCapacity(),info.span)) end

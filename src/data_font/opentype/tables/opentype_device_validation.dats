@@ -10,7 +10,7 @@ staload "data_font/opentype/tables/opentype_device.sats"
 staload "data_font/opentype/tables/opentype_packing.sats"
 
 fun padding_valid(b: !Buf,s: OtSpan,values: int,read_bits: int,words: int): bool = let
-  val unused=imod(isub(16,imod(imul(values,read_bits),16)),16)
+  val unused=ot_mod16(isub(16,ot_mod16(imul(values,read_bits))))
   val last=ot_u16(b,s,iadd(6,imul(isub(words,1),2)))
 in ieq(imod(last,ot_power2(unused)),0) end
 

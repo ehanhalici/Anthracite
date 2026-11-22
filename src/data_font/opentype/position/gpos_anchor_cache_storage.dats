@@ -12,7 +12,7 @@ staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache.sats"
 implement ot_anchor_cache_capacity(count) = let
   val bytes=g0uint2int_size_int(sizeof<OtAnchorSlot>)
-in ige(count,0) andalso ile(count,idiv(MAX_REC_FUEL,bytes)) end
+in ige(count,0) andalso ile(count,idiv(OT_WORK_BUDGET,bytes)) end
 implement ot_anchor_missing() = let val a=ot_adjustment_absent() in
   @{kind=AnchorMissing(),anchor= @{kind=AnchorCoordinates(),x=0,y=0,point=0,dx=a,dy=a}} end
 implement ot_anchor_cache_make(count) = let

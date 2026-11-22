@@ -28,5 +28,5 @@ in if filled = count then LigationTablesAccepted(t) else case+ payload(b,h,glyph
   | ~LigaturesAccepted(table) => let val+ ~GsubLigatures(info)=table in
     if ot_ligation_charge(b,info,remaining) then read(b,h,glyphs,append(info,t,maximum),remaining,maximum)
     else let val ()=ot_ligation_tables_dispose(t) in LigationTablesRejected(ot_error(OtCapacity(),h.span)) end end end
-implement ot_ligation_tables_read(b,h,glyphs,maximum) = let var remaining: int=MAX_REC_FUEL
+implement ot_ligation_tables_read(b,h,glyphs,maximum) = let var remaining: int=OT_WORK_BUDGET
 in read(b,h,glyphs,ot_ligation_tables_make(airlock_nat(h.count)),remaining,maximum) end

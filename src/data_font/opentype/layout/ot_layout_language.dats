@@ -27,5 +27,5 @@ implement ot_language_work(b,s,features,remaining) =
     else if not(indices_valid(airlock_nat(l.count),b,s,0,features)) then Some_vt(ot_error(OtReference(),s))
     else None_vt() end
 
-implement ot_language_validate(b,s,features) = let var remaining: int=MAX_REC_FUEL in
+implement ot_language_validate(b,s,features) = let var remaining: int=OT_WORK_BUDGET in
   ot_language_work(b,s,features,remaining) end

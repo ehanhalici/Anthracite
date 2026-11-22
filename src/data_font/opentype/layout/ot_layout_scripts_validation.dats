@@ -42,5 +42,5 @@ implement ot_scripts_work(b,info,remaining) =
   else if not(ot_records_unique(b,info.scripts)) then Some_vt(ot_error(OtOrder(),info.scripts.span))
   else scripts(airlock_nat(info.scripts.count),b,info,0,remaining)
 
-implement ot_scripts_validate(b,info) = let var remaining: int=MAX_REC_FUEL in
+implement ot_scripts_validate(b,info) = let var remaining: int=OT_WORK_BUDGET in
   ot_scripts_work(b,info,remaining) end

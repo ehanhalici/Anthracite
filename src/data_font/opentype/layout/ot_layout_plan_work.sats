@@ -13,4 +13,4 @@ fun ot_plan_count_edges{c1,c2,l:nat | 4*l <= c1; 4*l <= c2}(b: !Buf,info: OtLayo
 fun ot_plan_prefix{c1,c2,l:nat | 4*l <= c1; 4*(l+1) <= c2}(counts: !BufN(c1),offsets: !BufN(c2),n: int(l)): int
 fun ot_plan_fill{c1,c2,c3,l,m:nat | 4*l <= c1; 4*l <= c2; 4*m <= c3}(b: !Buf,info: OtLayoutInfo,selected: !OtFeatureSelection,
   lookups: int(l),cursors: !BufN(c1),seen: !BufN(c2),owners: !BufN(c3),capacity: int(m)): void
-fun ot_plan_lookup_ids{c1,c2,l:nat | 4*l <= c1; 4*l <= c2}(counts: !BufN(c1),output: !BufN(c2),n: int(l)): int
+fun ot_plan_lookup_ids{c1,c2,l:nat | 4*l <= c1; 4*l <= c2}(counts: !BufN(c1),output: !BufN(c2),n: int(l)): [x:nat | x <= l] int(x)

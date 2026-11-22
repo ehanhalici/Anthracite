@@ -11,9 +11,6 @@ staload "data_font/opentype/layout/ot_layout_parse.sats"
 staload "data_font/opentype/layout/ot_layout_plan.sats"
 staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
-(* Invariant: counts and prefix sums come from the same edge traversal, so they agree. *)
-fun plan_mismatch(): void = anth_die_void()
-
 (* offsets[i] for i < l into cursors[i]: i + n = l. *)
 fun copy {c1,c2,l,i,n:nat | 4*(l+1) <= c1; 4*l <= c2; i+n == l} .<n>. (n: int(n),source: !BufN(c1),output: !BufN(c2),lookups: int(l),i: int(i)): void =
   if n = 0 then () else let val ()=bufn_set32(output,i,bufn_get32(source,i)) in copy(n-1,source,output,lookups,i+1) end
@@ -22,7 +19,15 @@ fun copy {c1,c2,l,i,n:nat | 4*(l+1) <= c1; 4*l <= c2; i+n == l} .<n>. (n: int(n)
 fun words_store {n:nat}(n: int(n)): [c:nat | 4*n <= c] BufN(c) =
   if n = 0 then bufn_make(1) else bufn_make(4*n)
 
-fun build{kind:int}(b: !Buf,info: OtLayoutInfo,selected: !OtFeatureSelection): OtStagePlan(kind) = let
+(* Counts and prefix sums come from the same edge traversal, so they agree; a disagreement
+   rejects the table (OtFormat) after releasing the work tables. *)
+fun reject_plan{kind:int}{c1,c2,c3,c4,c5:nat}(info: OtLayoutInfo,counts: BufN(c1),offsets: BufN(c2),ids: BufN(c3),
+  owners: BufN(c4),cursors: BufN(c5)): OtPlanRead(kind) = let
+  val ()=bufn_free(counts) and ()=bufn_free(offsets) and ()=bufn_free(ids) and ()=bufn_free(owners)
+  val ()=bufn_free(cursors)
+in PlanRejected(ot_error(OtFormat(),info.span)) end
+
+fun build{kind:int}(b: !Buf,info: OtLayoutInfo,selected: !OtFeatureSelection): OtPlanRead(kind) = let
   val l=airlock_nat(info.lookupCount)
   val counts=words_store(l)
   val seen=words_store(l)
@@ -35,20 +40,23 @@ fun build{kind:int}(b: !Buf,info: OtLayoutInfo,selected: !OtFeatureSelection): O
   val owners=words_store(m)
   val cursors=words_store(l)
   val checked=ot_plan_prefix(counts,offsets,l)
-  val ()=if ine(checked,total) then plan_mismatch() else ()
-  val ()=copy(l,offsets,cursors,l,0)
-  val seen=words_store(l)
-  val ()=ot_plan_fill(b,info,selected,l,cursors,seen,owners,m)
-  val ()=bufn_free(counts) and ()=bufn_free(seen) and ()=bufn_free(cursors)
-in OtStagePlan(ids,offsets,owners,l,airlock_below(size,l+1),m) end
+in
+  if ine(checked,total) then reject_plan(info,counts,offsets,ids,owners,cursors)
+  else let
+    val ()=copy(l,offsets,cursors,l,0)
+    val seen=words_store(l)
+    val ()=ot_plan_fill(b,info,selected,l,cursors,seen,owners,m)
+    val ()=bufn_free(counts) and ()=bufn_free(seen) and ()=bufn_free(cursors)
+  in PlanAccepted(OtStagePlan(ids,offsets,owners,l,size,m)) end
+end
 
 fun finish{kind:int}(b: !Buf,info: OtLayoutInfo,selection: OtFeatureSelection,cost: int): OtPlanRead(kind) =
   if ilt(cost,0) then let val ()=ot_plan_selection_dispose(selection)
     in PlanRejected(ot_error(OtCapacity(),info.span)) end
   else let
-    val plan: OtStagePlan(kind)=build(b,info,selection)
+    val result: OtPlanRead(kind)=build(b,info,selection)
     val ()=ot_plan_selection_dispose(selection)
-  in PlanAccepted(plan) end
+  in result end
 
 fun selected{kind:int}(b: !Buf,info: OtLayoutInfo,language: OtChild,set: !OtFeatureSet): OtPlanRead(kind) = let
   val selection=ot_plan_selection(b,info,language,set)

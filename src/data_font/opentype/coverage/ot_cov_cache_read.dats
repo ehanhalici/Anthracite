@@ -33,6 +33,6 @@ implement ot_cov_cache_read(b,s,fields,floor,glyphs) =
   if not(ot_span_valid(b,s)) orelse ine(imod(buf_len(fields),4),0) orelse ilt(floor,0)
     orelse igt(floor,s.length) then CoverageCacheRejected(ot_error(OtBounds(),s))
   else if not(ot_glyph_domain_valid(glyphs)) then CoverageCacheRejected(ot_error(OtGlyphDomain(),s)) else let
-    var remaining: int=MAX_REC_FUEL
+    var remaining: int=OT_WORK_BUDGET
     val count=airlock_nat(idiv(buf_len(fields),4))
   in fill(b,s,fields,floor,glyphs,ot_cov_cache_make(count),remaining) end

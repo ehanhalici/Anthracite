@@ -51,5 +51,5 @@ implement ot_lookups_work(b,info,domain,caps,remaining) =
   else if not(ot_layout_charge(remaining,info.lookupCount)) then Some_vt(ot_error(OtCapacity(),info.lookups))
   else lookups(airlock_nat(info.lookupCount),b,info,domain,caps,0,remaining)
 
-implement ot_lookups_validate(b,info,domain,caps) = let var remaining: int=MAX_REC_FUEL in
+implement ot_lookups_validate(b,info,domain,caps) = let var remaining: int=OT_WORK_BUDGET in
   ot_lookups_work(b,info,domain,caps,remaining) end

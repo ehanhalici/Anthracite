@@ -4,7 +4,7 @@ fun filled{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),s
   case+ ot_shape_fill(b,t,c,s,remaining) of | ~None_vt() => ShapeAccepted(s)
     | ~Some_vt(e) => let val ()=ot_shape_schedule_dispose(s) in ShapeRejected(e) end
 fun measured{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),font: int,glyphs: int): OtShapeRead(kind) = let
-  var remaining: int=MAX_REC_FUEL
+  var remaining: int=OT_WORK_BUDGET
   val count=ot_shape_measure(b,t,c,remaining)
 in case+ count.kind of | ShapeCountRejected() => ShapeRejected(count.error)
   | ShapeCountReady() => filled(b,t,c,ot_shape_schedule_make(count.count,font,glyphs),remaining) end

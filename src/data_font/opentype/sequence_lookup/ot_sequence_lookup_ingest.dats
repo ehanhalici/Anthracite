@@ -26,7 +26,7 @@ in if filled = count then SequenceTablesAccepted(t) else case+ payload(b,h,glyph
   | ~SequencesRejected(e) => let val ()=ot_sequence_tables_dispose(t) in SequenceTablesRejected(e) end
   | ~SequencesAccepted(single) => let val+ ~GsubSequences(info)=single in
     read(b,h,glyphs,d,ot_sequence_tables_append(t,info),remaining) end end
-implement ot_sequence_tables_read(b,h,glyphs,d) = let var remaining: int=MAX_REC_FUEL
+implement ot_sequence_tables_read(b,h,glyphs,d) = let var remaining: int=OT_WORK_BUDGET
   val charged=ot_layout_charge(remaining,iadd(h.count,1))
 in if not(charged) then SequenceTablesRejected(ot_error(OtCapacity(),h.span))
   else read(b,h,glyphs,d,ot_sequence_tables_make(airlock_nat(h.count)),remaining) end

@@ -1,4 +1,9 @@
 staload "mem.sats"
+(* Work budget of the OpenType table validators and ingest passes: units of table rows a
+   font may make them visit (rows fixed by the font counts). Every pass charges its rows
+   against a remaining counter and an exhausted budget rejects the table with OtCapacity;
+   it is a limit on untrusted work, not a recursion measure. *)
+macdef OT_WORK_BUDGET = 268435456
 (* Borrowed descriptors refer to an immutable parent font buffer. Owners keep
    descriptors with that buffer; no subtable bytes are cloned or globally cached. *)
 typedef OtSpan = @{offset=int,length=int}

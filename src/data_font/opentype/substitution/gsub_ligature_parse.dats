@@ -11,7 +11,7 @@ staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 fun accepted(b: !Buf,info: GsubLigatureInfo): GsubLigaturesRead = let
-  var remaining: int=MAX_REC_FUEL
+  var remaining: int=OT_WORK_BUDGET
 in if ine(info.count,info.coverage.total) then LigaturesRejected(ot_error(OtCoverageIndex(),info.span))
   else case+ gsub_ligatures_validate(b,info,remaining) of
     | ~Some_vt(e) => LigaturesRejected(e) | ~None_vt() => let
