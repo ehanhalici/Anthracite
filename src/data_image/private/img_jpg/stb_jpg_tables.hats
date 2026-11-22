@@ -42,36 +42,67 @@ fun dequant_get(dqt_buf: !Buf, tbl: int, idx: int): int =
 fun dequant_set(dqt_buf: !Buf, tbl: int, idx: int, v: int): void =
   buf_set32(dqt_buf, dequant_word_idx(tbl, idx), v)
 
-fun zero_block_fuel_exhausted(data: !Buf, dbase: int, i: int): void = anth_die_void()
+(* A coefficient block is 64 words at word dbase: its span is checked once per
+   block; the loop counters are then proven against it. *)
+fun zero_block_loop{nd,db:nat | 4*db + 256 <= nd}{i:nat | i <= 64} .<64-i>. (
+  data: !BufN(nd), db: int(db), i: int(i)): void =
+  if i >= 64 then ()
+  else let
+    val () = bufn_set32(data, db + i, 0)
+  in
+    zero_block_loop(data, db, i + 1)
+  end
 
-fun zero_block_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), data: !Buf, dbase: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, JPG_DCT_BLOCK_SIZE) then ()
-    else let
-      val () = buf_set32(data, iadd(dbase, i), 0)
-    in
-      zero_block_with_fuel(recfuel - 1, data, dbase, iadd(i, 1))
-    end
-  ) else zero_block_fuel_exhausted(data, dbase, i)
+fun zero_block_bn{nd:nat}(data: !BufN(nd), dbase: int): void = let
+  val db = airlock_int(dbase)
+in
+  if db >= 0 then
+    (if 4*db + 256 <= bufn_capacity(data) then zero_block_loop(data, db, 0) else anth_die_void())
+  else anth_die_void()
+end
 
-fun zero_block(data: !Buf, dbase: int): void =
-  zero_block_with_fuel(airlock_nat(MAX_REC_FUEL), data, dbase, 0)
+fun zero_block(data: &Buf >> _, dbase: int): void = let
+  val () = buf_index_var(data)
+  val () = zero_block_bn(data, dbase)
+in
+  buf_unindex_var(data)
+end
 
-fun dequantize_block_fuel_exhausted(data: !Buf, dbase: int, dqt_buf: !Buf, tbl: int, i: int): void = anth_die_void()
+(* The quantization table owner is 4 tables of 64 words; table tb is checked
+   against it once per block (tbl is masked to 0..3 as dequant_word_idx does). *)
+fun dequantize_loop{nd,nq,db,tb:nat | 4*db + 256 <= nd; tb <= 3; 1024 <= nq}{i:nat | i <= 64} .<64-i>. (
+  data: !BufN(nd), db: int(db), dqt: !BufN(nq), tb: int(tb), i: int(i)): void =
+  if i >= 64 then ()
+  else let
+    val dq = bufn_get32(dqt, 64*tb + i)
+    val w = bufn_get32(data, db + i)
+    val () = bufn_set32(data, db + i, imul(w, dq))
+  in
+    dequantize_loop(data, db, dqt, tb, i + 1)
+  end
 
-fun dequantize_block_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), data: !Buf, dbase: int, dqt_buf: !Buf, tbl: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, JPG_DCT_BLOCK_SIZE) then ()
-    else let
-      val dq = dequant_get(dqt_buf, tbl, i)
-      val w = buf_get32(data, iadd(dbase, i))
-      val () = buf_set32(data, iadd(dbase, i), imul(w, dq))
-    in
-      dequantize_block_with_fuel(recfuel - 1, data, dbase, dqt_buf, tbl, iadd(i, 1))
-    end
-  ) else dequantize_block_fuel_exhausted(data, dbase, dqt_buf, tbl, i)
+fun dequantize_bn{nd,nq:nat}(data: !BufN(nd), dbase: int, dqt: !BufN(nq), tbl: int): void = let
+  val db = airlock_int(dbase)
+  val tb = airlock_int(iand(tbl, 3))
+in
+  if db >= 0 then
+    (if 4*db + 256 <= bufn_capacity(data) then
+      (if tb >= 0 then
+        (if tb <= 3 then
+          (if 1024 <= bufn_capacity(dqt) then dequantize_loop(data, db, dqt, tb, 0) else anth_die_void())
+         else anth_die_void())
+       else anth_die_void())
+     else anth_die_void())
+  else anth_die_void()
+end
 
-fun dequantize_block(data: !Buf, dbase: int, dqt_buf: !Buf, tbl: int): void =
-  dequantize_block_with_fuel(airlock_nat(MAX_REC_FUEL), data, dbase, dqt_buf, tbl, 0)
+fun dequantize_block(data: &Buf >> _, dbase: int, dqt: &Buf >> _, tbl: int): void = let
+  val () = buf_index_var(data)
+  val () = buf_index_var(dqt)
+  val () = dequantize_bn(data, dbase, dqt, tbl)
+  val () = buf_unindex_var(dqt)
+in
+  buf_unindex_var(data)
+end
 
 #endif

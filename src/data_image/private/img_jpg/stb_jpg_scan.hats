@@ -55,7 +55,7 @@ in
   end
 end
 
-fun decode_block_ac_fast(fab: !Buf, dqt: !Buf, ha: int, tq: int, c: int, data: !Buf, dbase: int, k: int, bst: &JpgBits >> _): ScanRes = let
+fun decode_block_ac_fast(fab: !Buf, dqt: !Buf, ha: int, tq: int, c: int, data: &Buf >> _, dbase: int, k: int, bst: &JpgBits >> _): ScanRes = let
   val r = fast_ac_get(fab, ha, c)
   val run = iand(ishr(r, 4), 15)
   val s = iand(r, 15)
@@ -73,7 +73,7 @@ in
   end
 end
 
-fun decode_block_ac_val(src: !Buf, nsrc: int, dqt: !Buf, tq: int, data: !Buf, dbase: int, k1: int, s: int, bst: &JpgBits >> _): ScanRes = let
+fun decode_block_ac_val(src: !Buf, nsrc: int, dqt: !Buf, tq: int, data: &Buf >> _, dbase: int, k1: int, s: int, bst: &JpgBits >> _): ScanRes = let
   val zig = dezigzag(k1)
   val diff = extend_receive(src, nsrc, bst, s)
   val dq = dequant_get(dqt, tq, zig)
@@ -82,7 +82,7 @@ in
   @{ok= true, k= iadd(k1, 1)}
 end
 
-fun decode_block_ac_slow(src: !Buf, nsrc: int, hac: !Buf, dqt: !Buf, ha: int, tq: int, data: !Buf, dbase: int, k: int, bst: &JpgBits >> _): ScanRes = let
+fun decode_block_ac_slow(src: !Buf, nsrc: int, hac: !Buf, dqt: !Buf, ha: int, tq: int, data: &Buf >> _, dbase: int, k: int, bst: &JpgBits >> _): ScanRes = let
   val rs = huff_decode(src, nsrc, hac, ha, bst)
 in
   if ilt(rs, 0) then @{ok= false, k= k}
@@ -95,7 +95,7 @@ in
   end
 end
 
-fun decode_block_ac_step(src: !Buf, nsrc: int, hac: !Buf, fab: !Buf, dqt: !Buf, ha: int, tq: int, data: !Buf, dbase: int, k: int, bst: &JpgBits >> _): ScanRes = let
+fun decode_block_ac_step(src: !Buf, nsrc: int, hac: !Buf, fab: !Buf, dqt: !Buf, ha: int, tq: int, data: &Buf >> _, dbase: int, k: int, bst: &JpgBits >> _): ScanRes = let
   val () = if bst.code_bits < 16 then grow_buffer(src, nsrc, bst) else ()
   val c = iand(ishr(bst.code_buf, 23), 511)
   val r = fast_ac_get(fab, ha, c)
@@ -104,7 +104,7 @@ in
   else decode_block_ac_slow(src, nsrc, hac, dqt, ha, tq, data, dbase, k, bst)
 end
 
-fun decode_block_ac_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, nsrc: int, hac: !Buf, fab: !Buf, dqt: !Buf, ha: int, tq: int, data: !Buf, dbase: int, k: int, bst: &JpgBits >> _): bool =
+fun decode_block_ac_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, nsrc: int, hac: !Buf, fab: !Buf, dqt: !Buf, ha: int, tq: int, data: &Buf >> _, dbase: int, k: int, bst: &JpgBits >> _): bool =
   if recursion_fuel_available(recfuel) then (
     if ige(k, 64) then true
     else let
@@ -115,7 +115,7 @@ fun decode_block_ac_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: 
     end
   ) else false
 
-fun decode_block_baseline(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: !Buf, c_idx: int, data: !Buf, dbase: int, bst: &JpgBits >> _): bool = let
+fun decode_block_baseline(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: !Buf, c_idx: int, data: &Buf >> _, dbase: int, bst: &JpgBits >> _): bool = let
   val hd = comp_get(meta, c_idx, COMP_HD)
   val ha = comp_get(meta, c_idx, COMP_HA)
   val tq = comp_get(meta, c_idx, COMP_TQ)
@@ -133,7 +133,7 @@ in
   end
 end
 
-fun decode_prog_dc_first(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, c_idx: int, data: !Buf, dbase: int, sl: int, bst: &JpgBits >> _): bool = let
+fun decode_prog_dc_first(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, c_idx: int, data: &Buf >> _, dbase: int, sl: int, bst: &JpgBits >> _): bool = let
   val () = zero_block(data, dbase)
   val hd = comp_get(meta, c_idx, COMP_HD)
   val t = huff_decode(src, nsrc, hdc, hd, bst)
@@ -147,13 +147,13 @@ in
   in true end
 end
 
-fun decode_prog_dc_refine(src: !Buf, nsrc: int, data: !Buf, dbase: int, sl: int, bst: &JpgBits >> _): bool = let
+fun decode_prog_dc_refine(src: !Buf, nsrc: int, data: &Buf >> _, dbase: int, sl: int, bst: &JpgBits >> _): bool = let
   val b = get_bit(src, nsrc, bst)
   val cur = buf_get32(data, dbase)
   val () = if ieq(b, 1) then buf_set32(data, dbase, iadd(cur, ishl(1, sl))) else ()
 in true end
 
-fun decode_block_prog_dc(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, c_idx: int, data: !Buf, dbase: int, bst: &JpgBits >> _): bool = let
+fun decode_block_prog_dc(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, c_idx: int, data: &Buf >> _, dbase: int, bst: &JpgBits >> _): bool = let
   val sh = buf_get32(meta, META_SUCC_HIGH)
   val sl = buf_get32(meta, META_SUCC_LOW)
 in
@@ -161,7 +161,7 @@ in
   else decode_prog_dc_refine(src, nsrc, data, dbase, sl, bst)
 end
 
-fun prog_ac_first_fast(fab: !Buf, ha: int, sl: int, c: int, data: !Buf, dbase: int, k: int, bst: &JpgBits >> _): ScanRes = let
+fun prog_ac_first_fast(fab: !Buf, ha: int, sl: int, c: int, data: &Buf >> _, dbase: int, k: int, bst: &JpgBits >> _): ScanRes = let
   val r = fast_ac_get(fab, ha, c)
   val run = iand(ishr(r, 4), 15)
   val s = iand(r, 15)
@@ -186,7 +186,7 @@ in
   @{ok= true, k= 64}
 end
 
-fun prog_ac_first_val(src: !Buf, nsrc: int, sl: int, data: !Buf, dbase: int, k1: int, s: int, bst: &JpgBits >> _): ScanRes = let
+fun prog_ac_first_val(src: !Buf, nsrc: int, sl: int, data: &Buf >> _, dbase: int, k1: int, s: int, bst: &JpgBits >> _): ScanRes = let
   val zig = dezigzag(k1)
   val diff = extend_receive(src, nsrc, bst, s)
   val () = buf_set32(data, iadd(dbase, zig), ishl(diff, sl))
@@ -194,7 +194,7 @@ in
   @{ok= true, k= iadd(k1, 1)}
 end
 
-fun prog_ac_first_slow(src: !Buf, nsrc: int, hac: !Buf, ha: int, sl: int, data: !Buf, dbase: int, k: int, bst: &JpgBits >> _, sst: &ScanState >> _): ScanRes = let
+fun prog_ac_first_slow(src: !Buf, nsrc: int, hac: !Buf, ha: int, sl: int, data: &Buf >> _, dbase: int, k: int, bst: &JpgBits >> _, sst: &ScanState >> _): ScanRes = let
   val rs = huff_decode(src, nsrc, hac, ha, bst)
 in
   if ilt(rs, 0) then @{ok= false, k= k}
@@ -209,7 +209,7 @@ in
   end
 end
 
-fun prog_ac_first_step(src: !Buf, nsrc: int, hac: !Buf, fab: !Buf, ha: int, sl: int, data: !Buf, dbase: int, k: int, bst: &JpgBits >> _, sst: &ScanState >> _): ScanRes = let
+fun prog_ac_first_step(src: !Buf, nsrc: int, hac: !Buf, fab: !Buf, ha: int, sl: int, data: &Buf >> _, dbase: int, k: int, bst: &JpgBits >> _, sst: &ScanState >> _): ScanRes = let
   val () = if bst.code_bits < 16 then grow_buffer(src, nsrc, bst) else ()
   val c = iand(ishr(bst.code_buf, 23), 511)
   val r = fast_ac_get(fab, ha, c)
@@ -218,7 +218,7 @@ in
   else prog_ac_first_slow(src, nsrc, hac, ha, sl, data, dbase, k, bst, sst)
 end
 
-fun prog_ac_first_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, nsrc: int, hac: !Buf, fab: !Buf, ha: int, sl: int, se: int, data: !Buf, dbase: int, k: int, bst: &JpgBits >> _, sst: &ScanState >> _): bool =
+fun prog_ac_first_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, nsrc: int, hac: !Buf, fab: !Buf, ha: int, sl: int, se: int, data: &Buf >> _, dbase: int, k: int, bst: &JpgBits >> _, sst: &ScanState >> _): bool =
   if recursion_fuel_available(recfuel) then (
     if igt(k, se) then true
     else let
@@ -229,7 +229,7 @@ fun prog_ac_first_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !B
     end
   ) else false
 
-fun refine_coeff(src: !Buf, nsrc: int, bst: &JpgBits >> _, data: !Buf, dbase: int, zig: int, bit: int): void = let
+fun refine_coeff(src: !Buf, nsrc: int, bst: &JpgBits >> _, data: &Buf >> _, dbase: int, zig: int, bit: int): void = let
   val p = buf_get32(data, iadd(dbase, zig))
 in
   if ine(p, 0) then let
@@ -242,7 +242,7 @@ in
   end else ()
 end
 
-fun refine_block_eob {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, nsrc: int, bst: &JpgBits >> _, data: !Buf, dbase: int, bit: int, k: int, se: int): void =
+fun refine_block_eob {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, nsrc: int, bst: &JpgBits >> _, data: &Buf >> _, dbase: int, bit: int, k: int, se: int): void =
   if recursion_fuel_available(recfuel) then (
     if igt(k, se) then ()
     else let
@@ -252,7 +252,7 @@ fun refine_block_eob {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf
     end
   ) else ()
 
-fun refine_advance_run {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, nsrc: int, bst: &JpgBits >> _, data: !Buf, dbase: int, bit: int, s: int, r: int, k: int, se: int): AdvanceRes =
+fun refine_advance_run {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, nsrc: int, bst: &JpgBits >> _, data: &Buf >> _, dbase: int, bit: int, s: int, r: int, k: int, se: int): AdvanceRes =
   if recursion_fuel_available(recfuel) then (
     if igt(k, se) then @{k= k, done= true}
     else let
@@ -274,7 +274,7 @@ typedef RefineStepRes = @{k= int, ok= bool, done= bool}
 
 fun prog_ac_refine_zero(
   src: !Buf, nsrc: int, bst: &JpgBits >> _, sst: &ScanState >> _,
-  data: !Buf, dbase: int, bit: int, se: int, k: int, r0: int
+  data: &Buf >> _, dbase: int, bit: int, se: int, k: int, r0: int
 ): RefineStepRes =
   if ilt(r0, 15) then let
     val eob0 = isub(ishl(1, r0), 1)
@@ -288,7 +288,7 @@ fun prog_ac_refine_zero(
 
 fun prog_ac_refine_step(
   src: !Buf, nsrc: int, bst: &JpgBits >> _, sst: &ScanState >> _,
-  data: !Buf, dbase: int, bit: int, se: int, k: int, rs: int
+  data: &Buf >> _, dbase: int, bit: int, se: int, k: int, rs: int
 ): RefineStepRes = let
   val s0 = iand(rs, 15)
   val r0 = iand(ishr(rs, 4), 15)
@@ -304,7 +304,7 @@ end
 
 fun prog_ac_refine_loop {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), src: !Buf, nsrc: int, hac: !Buf, ha: int,
-  bit: int, se: int, data: !Buf, dbase: int, k: int,
+  bit: int, se: int, data: &Buf >> _, dbase: int, k: int,
   bst: &JpgBits >> _, sst: &ScanState >> _
 ): bool =
   if recursion_fuel_available(recfuel) then (
@@ -323,13 +323,13 @@ fun prog_ac_refine_loop {recfuel:nat} .<recfuel>. (
     end
   ) else false
 
-fun decode_prog_ac_first(src: !Buf, nsrc: int, hac: !Buf, fab: !Buf, ha: int, sl: int, se: int, ss: int, data: !Buf, dbase: int, bst: &JpgBits >> _, sst: &ScanState >> _): bool =
+fun decode_prog_ac_first(src: !Buf, nsrc: int, hac: !Buf, fab: !Buf, ha: int, sl: int, se: int, ss: int, data: &Buf >> _, dbase: int, bst: &JpgBits >> _, sst: &ScanState >> _): bool =
   if igt(sst.eob_run, 0) then let
     val () = sst.eob_run := isub(sst.eob_run, 1)
   in true end
   else prog_ac_first_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, hac, fab, ha, sl, se, data, dbase, ss, bst, sst)
 
-fun decode_prog_ac_refine(src: !Buf, nsrc: int, hac: !Buf, ha: int, sl: int, se: int, ss: int, data: !Buf, dbase: int, bst: &JpgBits >> _, sst: &ScanState >> _): bool = let
+fun decode_prog_ac_refine(src: !Buf, nsrc: int, hac: !Buf, ha: int, sl: int, se: int, ss: int, data: &Buf >> _, dbase: int, bst: &JpgBits >> _, sst: &ScanState >> _): bool = let
   val bit = ishl(1, sl)
 in
   if igt(sst.eob_run, 0) then let
@@ -339,7 +339,7 @@ in
   else prog_ac_refine_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, hac, ha, bit, se, data, dbase, ss, bst, sst)
 end
 
-fun decode_block_prog_ac(src: !Buf, nsrc: int, meta: !Buf, hac: !Buf, fab: !Buf, c_idx: int, data: !Buf, dbase: int, bst: &JpgBits >> _, sst: &ScanState >> _): bool = let
+fun decode_block_prog_ac(src: !Buf, nsrc: int, meta: !Buf, hac: !Buf, fab: !Buf, c_idx: int, data: &Buf >> _, dbase: int, bst: &JpgBits >> _, sst: &ScanState >> _): bool = let
   val ss = buf_get32(meta, META_SPEC_START)
   val se = buf_get32(meta, META_SPEC_END)
   val sh = buf_get32(meta, META_SUCC_HIGH)

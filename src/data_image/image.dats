@@ -72,13 +72,30 @@ fun img_store(im: !Image, px: Buf, w: int, h: int): void =
     in
     end
 
-fun img_detect_type(src: !Buf): int =
+(* Signature bytes 0..3: the capacity is checked once, then the four reads are
+   proven. len >= 4 implies capacity >= 4; a smaller buffer is unknown. *)
+fun img_detect_bn{n:nat}(src: !BufN(n)): int =
+  if bufn_capacity(src) < 4 then IMAGE_FORMAT_UNKNOWN
+  else let
+    val b0 = bufn_get(src, 0)
+    val b1 = bufn_get(src, 1)
+    val b2 = bufn_get(src, 2)
+    val b3 = bufn_get(src, 3)
+  in
+    if ieq(b0, PNG_SIGNATURE_FIRST) andalso ieq(b1, PNG_SIGNATURE_P)
+      andalso ieq(b2, PNG_SIGNATURE_N) andalso ieq(b3, PNG_SIGNATURE_G) then IMAGE_FORMAT_PNG
+    else if ieq(b0, BMP_SIGNATURE_B) andalso ieq(b1, BMP_SIGNATURE_M) then IMAGE_FORMAT_BMP
+    else if ieq(b0, JPEG_MARKER_PREFIX) andalso ieq(b1, JPEG_MARKER_START) then IMAGE_FORMAT_JPEG
+    else IMAGE_FORMAT_UNKNOWN
+  end
+
+fun img_detect_type(src: &Buf >> _): int =
   if buf_len(src) < WORD32_BYTES then IMAGE_FORMAT_UNKNOWN
-  else if ieq(buf_get_or_zero(src, 0), PNG_SIGNATURE_FIRST) andalso ieq(buf_get_or_zero(src, 1), PNG_SIGNATURE_P)
-    andalso ieq(buf_get_or_zero(src, 2), PNG_SIGNATURE_N) andalso ieq(buf_get_or_zero(src, 3), PNG_SIGNATURE_G) then IMAGE_FORMAT_PNG
-  else if ieq(buf_get_or_zero(src, 0), BMP_SIGNATURE_B) andalso ieq(buf_get_or_zero(src, 1), BMP_SIGNATURE_M) then IMAGE_FORMAT_BMP
-  else if ieq(buf_get_or_zero(src, 0), JPEG_MARKER_PREFIX) andalso ieq(buf_get_or_zero(src, 1), JPEG_MARKER_START) then IMAGE_FORMAT_JPEG
-  else IMAGE_FORMAT_UNKNOWN
+  else let
+    val () = buf_index_var(src)
+    val ty = img_detect_bn(src)
+    val () = buf_unindex_var(src)
+  in ty end
 
 fun img_decode_typed(ty: int, src: !Buf, w: &int >> _, h: &int >> _): Buf =
   if ieq(ty, IMAGE_FORMAT_PNG) then decode_png(src, w, h)
@@ -153,18 +170,40 @@ end
 implement img_load_at(im, path, file, line) = img_load_impl(im, path, file, line)
 implement img_load(im, path) = img_load_impl(im, path, SOURCE_FILE, SOURCE_LINE)
 
-fun resize_px_copy(src: !Buf, dst: &Buf >> _, spos: int): void = let
-  val () = buf_push(dst, buf_get_or_zero(src, spos))
-  val () = buf_push(dst, buf_get_or_zero(src, iadd(spos, 1)))
-  val () = buf_push(dst, buf_get_or_zero(src, iadd(spos, 2)))
-  val () = buf_push(dst, buf_get_or_zero(src, iadd(spos, 3)))
+fun resize_px_zero(dst: &Buf >> _): void = let
+  val () = buf_push(dst, 0)
+  val () = buf_push(dst, 0)
+  val () = buf_push(dst, 0)
 in
+  buf_push(dst, 0)
 end
 
-fun resize_row_fuel_exhausted(src: !Buf, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int, tx: int): void = anth_die_void()
+(* One span check per pixel record: the 4 bytes at spos. A record outside the
+   source reads as zero bytes, as buf_get_or_zero did. *)
+fun resize_px_bn{n:nat}(src: !BufN(n), dst: &Buf >> _, spos: int): void = let
+  val sp = airlock_int(spos)
+in
+  if sp >= 0 then
+    (if sp + 4 <= bufn_capacity(src) then let
+       val () = buf_push(dst, bufn_get(src, sp))
+       val () = buf_push(dst, bufn_get(src, sp + 1))
+       val () = buf_push(dst, bufn_get(src, sp + 2))
+     in buf_push(dst, bufn_get(src, sp + 3)) end
+     else resize_px_zero(dst))
+  else resize_px_zero(dst)
+end
+
+fun resize_px_copy(src: &Buf >> _, dst: &Buf >> _, spos: int): void = let
+  val () = buf_index_var(src)
+  val () = resize_px_bn(src, dst, spos)
+in
+  buf_unindex_var(src)
+end
+
+fun resize_row_fuel_exhausted(src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int, tx: int): void = anth_die_void()
 
 fun resize_row_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), src: !Buf, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int, tx: int
+  recfuel: int(recfuel), src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int, tx: int
 ): void =
   if recursion_fuel_available(recfuel) then (
     if ilt(tx, tw) then let
@@ -177,10 +216,10 @@ fun resize_row_with_fuel {recfuel:nat} .<recfuel>. (
     end else ()
   ) else resize_row_fuel_exhausted(src, dst, sw, sh, tw, th, ty, tx)
 
-fun resize_rows_fuel_exhausted(src: !Buf, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int): void = anth_die_void()
+fun resize_rows_fuel_exhausted(src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int): void = anth_die_void()
 
 fun resize_rows_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), src: !Buf, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int
+  recfuel: int(recfuel), src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int
 ): void =
   if recursion_fuel_available(recfuel) then (
     if ilt(ty, th) then let
