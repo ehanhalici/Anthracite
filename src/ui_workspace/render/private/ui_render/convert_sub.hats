@@ -151,13 +151,26 @@ fun draw_leaf_math_inline(
 in
 end
 
-fun is_bullet_mark(d: !Doc, i: int): bool = let
-  val k = doc_node_kind(d, i)
+(* The list marker of an item: KMark directly under KLi. *)
+fun list_mark_item(d: !Doc, i: int): int = let
   val p_idx = doc_node_parent(d, i)
-  val p_k = if ige(p_idx, 0) then doc_node_kind(d, p_idx) else KNone
 in
-  is_kind(k, KMark) andalso is_kind(p_k, KLi) andalso ilt(doc_find_child(d, p_idx, KTask), 0)
+  if is_kind(doc_node_kind(d, i), KMark) andalso ige(p_idx, 0) andalso is_kind(doc_node_kind(d, p_idx), KLi) then p_idx else ~1
 end
+fun in_ordered_list(d: !Doc, li: int): bool = let
+  val list = doc_node_parent(d, li)
+in ige(list, 0) andalso is_kind(doc_node_kind(d, list), KOl) end
+
+(* "- " of a bullet item without a task box: read mode draws it as "• ". *)
+fun is_bullet_mark(d: !Doc, i: int): bool = let
+  val li = list_mark_item(d, i)
+in
+  ige(li, 0) andalso not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
+end
+(* "12. " of an ordered item: read mode keeps the number as written. *)
+fun is_ordered_mark(d: !Doc, i: int): bool = let
+  val li = list_mark_item(d, i)
+in ige(li, 0) andalso in_ordered_list(d, li) end
 
 fun is_table_pipe_mark(d: !Doc, i: int): bool = let
   val k = doc_node_kind(d, i)
@@ -168,7 +181,7 @@ in
 end
 
 fun leaf_color_for(d: !Doc, i: int, k: NodeKind, style: int, is_read: bool): uint =
-  if is_read andalso is_bullet_mark(d, i) then col_task()
+  if is_read andalso (is_bullet_mark(d, i) orelse is_ordered_mark(d, i)) then col_task()
   else if is_kind(k, KMark) then col_muted()
   else if is_kind(k, KTag) then col_tag()
   else if iand(style, STYLE_LINK) != 0 then col_link()

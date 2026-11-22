@@ -83,6 +83,8 @@ fun is_ul_bullet_byte(b: int): bool =
 fun try_list_or_table(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, len: int, p: int, b: int): int =
   if is_ul_bullet_byte(b) andalso ilt(iadd(p, 1), le) andalso is_space_or_tab(doc_byte(d, iadd(p, 1))) then (
     parse_list_item(d, stk, cur, le, p); nxt
+  ) else if is_ascii_digit(b) andalso igt(ordered_marker_width(d, p, le), 0) then (
+    parse_list_line(d, stk, cur, le, p, KOl, ordered_marker_width(d, p, le)); nxt
   ) else if ieq(b, CHAR_PIPE) then let
     val l2_st = nxt
     val l2_le = (if ilt(l2_st, len) then line_end(d, l2_st) else ~1)

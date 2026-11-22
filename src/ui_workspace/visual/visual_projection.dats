@@ -14,13 +14,26 @@ staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 fun clear{n:nat} .<n>. (left: int(n),mask: !Buf,i: int): void =
   if left = 0 then () else let val ()=buf_set(mask,i,0) in clear(left-1,mask,iadd(i,1)) end
-fun is_bullet_mark(d: !Doc, i: int): bool = let
-  val k = doc_node_kind(d, i)
+(* The list marker of an item: KMark directly under KLi. *)
+fun list_mark_item(d: !Doc, i: int): int = let
   val p_idx = doc_node_parent(d, i)
-  val p_k = if ige(p_idx, 0) then doc_node_kind(d, p_idx) else KNone
 in
-  is_kind(k, KMark) andalso is_kind(p_k, KLi) andalso ilt(doc_find_child(d, p_idx, KTask), 0)
+  if is_kind(doc_node_kind(d, i), KMark) andalso ige(p_idx, 0) andalso is_kind(doc_node_kind(d, p_idx), KLi) then p_idx else ~1
 end
+fun in_ordered_list(d: !Doc, li: int): bool = let
+  val list = doc_node_parent(d, li)
+in ige(list, 0) andalso is_kind(doc_node_kind(d, list), KOl) end
+
+(* "- " of a bullet item without a task box: read mode draws it as "• ". *)
+fun is_bullet_mark(d: !Doc, i: int): bool = let
+  val li = list_mark_item(d, i)
+in
+  ige(li, 0) andalso not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
+end
+(* "12. " of an ordered item: read mode keeps the number as written. *)
+fun is_ordered_mark(d: !Doc, i: int): bool = let
+  val li = list_mark_item(d, i)
+in ige(li, 0) andalso in_ordered_list(d, li) end
 
 fun is_table_pipe_mark(d: !Doc, i: int): bool = let
   val k = doc_node_kind(d, i)
@@ -34,7 +47,7 @@ fun hidden_markup(d: !Doc, i: int): bool = let
   val k = doc_node_kind(d, i)
   val p_idx = doc_node_parent(d, i)
   val p_k = if ige(p_idx, 0) then doc_node_kind(d, p_idx) else KNone
-  val h_mark = is_kind(k, KMark) andalso not(is_bullet_mark(d, i)) andalso not(is_table_pipe_mark(d, i))
+  val h_mark = is_kind(k, KMark) andalso not(is_bullet_mark(d, i)) andalso not(is_ordered_mark(d, i)) andalso not(is_table_pipe_mark(d, i))
 in
   h_mark orelse is_kind(k, KLinkDest) orelse is_kind(k, KLinkTitle)
   orelse is_kind(k, KTableDelim) orelse is_kind(p_k, KMathb)

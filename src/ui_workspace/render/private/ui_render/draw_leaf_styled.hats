@@ -5,7 +5,7 @@ fun draw_leaf_styled(f: !Font, r: !Rend, d: !Doc, i: int, k: NodeKind,
   val flags = doc_node_flags(d, i)
   val st0 = doc_node_start(d, i)
   val is_read = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, doc_line_of(d, st0))
-  val hide_mark = is_kind(k, KMark) andalso not(is_bullet_mark(d, i)) andalso not(is_table_pipe_mark(d, i))
+  val hide_mark = is_kind(k, KMark) andalso not(is_bullet_mark(d, i)) andalso not(is_ordered_mark(d, i)) andalso not(is_table_pipe_mark(d, i))
   val skip = is_read andalso (hide_mark orelse is_kind(k, KLinkDest) orelse is_kind(k, KLinkTitle) orelse iand(flags, FL_READ_HIDDEN) != 0)
 in
   if skip then ()

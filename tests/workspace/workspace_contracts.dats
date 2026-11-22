@@ -28,7 +28,7 @@ macdef TEST_BUFFER_BYTES = 1024
 macdef SESSION_FONT_PIXELS = 18
 macdef SESSION_DOC_FONT_PIXELS = 72
 macdef SESSION_SIDEBAR_PIXELS = 260
-macdef DOCUMENT_CASES = 8
+macdef DOCUMENT_CASES = 9
 
 datatype Codec = Png | Bmp | Jpeg
 
@@ -311,7 +311,8 @@ fun document_case(index: int): string =
   else if ieq(index,3) then "- Ana\n  - Alt\n- Son\n"
   else if ieq(index,4) then "```text\n# kod\n```\n"
   else if ieq(index,5) then "[baglanti](hedef) ve **vurgu**\n"
-  else if ieq(index,6) then "é 🙂\n" else "| a | b |\n|---|---|\n| 1 | 2 |\n"
+  else if ieq(index,6) then "é 🙂\n" else if ieq(index,7) then "| a | b |\n|---|---|\n| 1 | 2 |\n"
+  else "1. bir\n2) iki\n   3. [ ] uc\n10. on\n2024.yil\n"
 
 fun insert_bytes{remaining:nat} .<remaining>. (remaining: int(remaining),document: !Doc,text: string,index: int): void =
   if remaining > 0 then let

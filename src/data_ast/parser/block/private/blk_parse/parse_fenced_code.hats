@@ -158,9 +158,10 @@ end
 fun is_task_box(d: !Doc, p: int, le: int): bool =
   ilt(iadd(p, 3), le) andalso ieq(doc_byte(d, p), CHAR_LBRACKET) andalso ieq(doc_byte(d, iadd(p, 2)), CHAR_RBRACKET) andalso ieq(doc_byte(d, iadd(p, 3)), CHAR_SPACE)
 
-fun list_item_add_children(d: !Doc, li: int, p: int, le: int): void = let
-  val m1 = doc_node_add(d, KMark, p, iadd(p, 2), li, ~1, 0, 0)
-  val p_st = iadd(p, 2)
+(* The marker ("- " or "12. ") spans width bytes from p, its space included. *)
+fun list_item_add_children(d: !Doc, li: int, p: int, width: int, le: int): void = let
+  val m1 = doc_node_add(d, KMark, p, iadd(p, width), li, ~1, 0, 0)
+  val p_st = iadd(p, width)
   val has_task = is_task_box(d, p_st, le)
   val task_node = (if has_task then doc_node_add(d, KTask, p_st, iadd(p_st, 4), li, m1, 0, 0) else ~1)
   val last_s = (if has_task then task_node else m1)
@@ -176,17 +177,41 @@ fun list_item_add_children(d: !Doc, li: int, p: int, le: int): void = let
 in
 end
 
-fun parse_list_item(
-  d: !Doc, stk: &Buf >> _, ls: int, le: int, p: int
+(* One list line: KUl (bullet) or KOl (ordered) > KLi > Mark, Task?, Para. *)
+fun parse_list_line(
+  d: !Doc, stk: &Buf >> _, ls: int, le: int, p: int, list: NodeKind, width: int
 ): void = let
-  val ul = add_child_node(d, stk, KUl, ls, le, 0, 0)
+  val ul = add_child_node(d, stk, list, ls, le, 0, 0)
 in
   if ige(ul, 0) then let
     val li = doc_node_add(d, KLi, ls, le, ul, ~1, 0, 0)
-    val () = list_item_add_children(d, li, p, le)
+    val () = list_item_add_children(d, li, p, width, le)
     val () = doc_node_close(d, ul, le, ls, le)
   in
   end else ()
+end
+
+fun parse_list_item(d: !Doc, stk: &Buf >> _, ls: int, le: int, p: int): void =
+  parse_list_line(d, stk, ls, le, p, KUl, 2)
+
+fun is_ascii_digit(b: int): bool = ige(b, CHAR_ZERO) andalso ile(b, CHAR_NINE)
+
+(* Number of leading digits at p (at most left; the line ends at le). *)
+fun ordered_digits{k:nat} .<k>. (left: int(k), d: !Doc, p: int, le: int, n: int): int =
+  if left = 0 then n
+  else if ilt(iadd(p, n), le) andalso is_ascii_digit(doc_byte(d, iadd(p, n))) then ordered_digits(left - 1, d, p, le, iadd(n, 1))
+  else n
+
+(* CommonMark ordered marker: 1 to 9 digits, "." or ")", then a space or tab.
+   Width of the marker with its space, or 0 when p does not start one. *)
+fun ordered_marker_width(d: !Doc, p: int, le: int): int = let
+  val n = ordered_digits(10, d, p, le, 0)
+  val q = iadd(p, n)
+in
+  if ilt(n, 1) orelse igt(n, 9) then 0
+  else if ilt(iadd(q, 1), le) andalso (ieq(doc_byte(d, q), CHAR_DOT) orelse ieq(doc_byte(d, q), CHAR_RPAREN))
+    andalso is_space_or_tab(doc_byte(d, iadd(q, 1))) then iadd(n, 2)
+  else 0
 end
 
 fun parse_table_delim(

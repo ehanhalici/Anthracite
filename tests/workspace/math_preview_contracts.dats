@@ -64,6 +64,9 @@ implement main0() = let
     +check_projection("\\- esc\n", ~1, "- esc\n")
     +check_projection("> quote\n", ~1, "quote\n")
     +check_projection("| a | b |\n", ~1, "| a | b |\n")
+    +check_projection("1. bir\n", ~1, "1. bir\n")
+    +check_projection("12) on iki\n", ~1, "12) on iki\n")
+    +check_projection("1. bir\n- madde\n", ~1, "1. bir\n• madde\n")
   val balanced=ieq(before,mem_live())
   val ()=println!("event=math_preview errors=",errors," balanced=",balanced)
 in if igt(errors,0) orelse not(balanced) then exit(1) else () end

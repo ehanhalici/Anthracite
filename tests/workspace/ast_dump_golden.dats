@@ -17,7 +17,8 @@ fun dump(text: string): Buf = let
   var out: Buf=buf_make(DUMP_BYTES) val ()=ast_dump(d,out) val ()=doc_free(d)
 in out end
 (* Expected dumps were recorded from the recursive dump before the stackless
-   walk replaced it; nesting reaches four levels (table, row, cell, emphasis). *)
+   walk replaced it (the ordered list cases since KOl parsing was added);
+   nesting reaches four levels (table, row, cell, emphasis). *)
 fun check(text: string, expected: string): int = let
   val b=dump(text) val ok=ieq(c_strcmp(buffer_c_string(b),expected),0)
   val ()=if ok then () else println!("event=ast_dump_mismatch actual=",buffer_c_string(b)," expected=",expected)
@@ -37,7 +38,13 @@ implement main0() = let
   + check("| a | b |\n|---|---|\n| 1 | *2* |\n",
     "Table[0,31](Row[0,9](Mark[0,1] Cell[1,4](Text[1,4]) Mark[4,5] Cell[5,8](Text[5,8]) Mark[8,9]) Delim[10,19] Row[20,31](Mark[20,21] Cell[21,24](Text[21,24]) Mark[24,25] Cell[25,30](Text[25,26] Italic[26,29](Mark[26,27] Text[27,28] Mark[28,29]) Text[29,30]) Mark[30,31]))")
   + check("1. bir\n2. iki\n   - [ ] gorev\n   - [x] bitti\n\n---\n\nson\n",
-    "Para[0,6](Text[0,6]) Para[7,13](Text[7,13]) Ul[14,28](Li[14,28](Mark[17,19] Task[19,23] Para[23,28](Text[23,28]))) Ul[29,43](Li[29,43](Mark[32,34] Task[34,38] Para[38,43](Text[38,43]))) Hr[45,48] Para[50,53](Text[50,53])")
+    "Ol[0,6](Li[0,6](Mark[0,3] Para[3,6](Text[3,6]))) Ol[7,13](Li[7,13](Mark[7,10] Para[10,13](Text[10,13]))) Ul[14,28](Li[14,28](Mark[17,19] Task[19,23] Para[23,28](Text[23,28]))) Ul[29,43](Li[29,43](Mark[32,34] Task[34,38] Para[38,43](Text[38,43]))) Hr[45,48] Para[50,53](Text[50,53])")
+  (* Ordered items: "." or ")" after 1 to 9 digits, then a space; not "2024.yil",
+     ten digits, or a bare "1."; an empty item is allowed as for "- ". *)
+  + check("1. a\n10) b\n   3. [ ] c\n",
+    "Ol[0,4](Li[0,4](Mark[0,3] Para[3,4](Text[3,4]))) Ol[5,10](Li[5,10](Mark[5,9] Para[9,10](Text[9,10]))) Ol[11,22](Li[11,22](Mark[14,17] Task[17,21] Para[21,22](Text[21,22])))")
+  + check("2024.yil\n1234567890. x\n1.\n7. \n",
+    "Para[0,8](Text[0,8]) Para[9,22](Text[9,22]) Para[23,25](Text[23,25]) Ol[26,29](Li[26,29](Mark[26,29]))")
   val ok=ieq(errors,0) andalso ieq(before,mem_live())
   val ()=println!("event=ast_dump_golden errors=",errors," ok=",ok)
 in if ok then () else exit(1) end
