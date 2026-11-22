@@ -7,11 +7,11 @@ staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_runs.sats"
 
-fun adjacent_level(runs: !BidiRuns, work: !BidiWork, at: int, counts: RunCounts, base: int): int =
+fun adjacent_level {w:nat}{r:nat}(runs: !BidiRunsOf(r), work: !BidiWorkOf(w), at: int, counts: RunCounts, base: int): int =
   if ilt(at,0) orelse ige(at,counts.active) then base
   else bidi_level(work,bidi_run_active(runs,at))
 
-fun save_boundaries(runs: !BidiRuns, work: !BidiWork, i: int, counts: RunCounts, base: int): void = let
+fun save_boundaries {w:nat}{r:nat}(runs: !BidiRunsOf(r), work: !BidiWorkOf(w), i: int, counts: RunCounts, base: int): void = let
   val start = bidi_run_start(runs,i)
   val finish = bidi_run_end(runs,i)
   val level = bidi_run_level(runs,i)
@@ -22,7 +22,7 @@ fun save_boundaries(runs: !BidiRuns, work: !BidiWork, i: int, counts: RunCounts,
   val () = bidi_run_set_before(runs,i,imax(level,before))
 in bidi_run_set_after(runs,i,imax(level,after)) end
 
-fun link_isolate(runs: !BidiRuns, work: !BidiWork, run: int): void = let
+fun link_isolate {w:nat}{r:nat}(runs: !BidiRunsOf(r), work: !BidiWorkOf(w), run: int): void = let
   val cp = bidi_run_active(runs,isub(bidi_run_end(runs,run),1))
   val matching = bidi_match(work,cp)
 in if not(bidi_class_is_isolate(bidi_original(work,cp))) orelse ilt(matching,0) then ()
@@ -31,8 +31,8 @@ in if not(bidi_class_is_isolate(bidi_original(work,cp))) orelse ilt(matching,0) 
       val () = bidi_run_set_next(runs,run,next)
     in bidi_run_set_incoming(runs,next) end end end
 
-fun link_all {n:nat} .<n>. (
-  n: int(n), runs: !BidiRuns, work: !BidiWork, i: int, counts: RunCounts, base: int
+fun link_all {w:nat}{r:nat}{n:nat} .<n>. (
+  n: int(n), runs: !BidiRunsOf(r), work: !BidiWorkOf(w), i: int, counts: RunCounts, base: int
 ): void = if n = 0 then () else let
   val () = save_boundaries(runs,work,i,counts,base)
   val () = link_isolate(runs,work,i)

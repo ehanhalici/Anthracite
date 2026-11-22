@@ -12,32 +12,33 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/unicode_db.sats"
 
-typedef BuildState = @{count=int,previous=LineClass}
-
 fun normalized_token(t: LineToken): LineToken =
   if line_is_combining(t.kind) then line_unbound_mark(t) else t
 
-fun append(tokens: !LineTokens,t: LineToken,state: BuildState): BuildState = let
+(* count tokens are written, count <= i < cap: the slot at count is free. *)
+fun append{cap,k:nat | k < cap}(tokens: !LineTokensOf(cap),t: LineToken,count: int(k)): @(int(k+1),LineClass) = let
   val token = normalized_token(t)
-  val () = line_tokens_put(tokens,state.count,token)
-in @{count=iadd(state.count,1),previous=token.kind} end
+  val () = line_tokens_put(tokens,count,token)
+in @(count+1,token.kind) end
 
-fun consume(tokens: !LineTokens,t: LineToken,state: BuildState): BuildState =
-  if line_is_combining(t.kind) andalso line_accepts_marks(state.previous) then let
-    val () = line_tokens_mark(tokens,isub(state.count,1),t.zwj)
-  in state end else append(tokens,t,state)
+fun consume{cap,k:nat | k < cap}(tokens: !LineTokensOf(cap),t: LineToken,
+  count: int(k),previous: LineClass): [m:nat | m <= k+1] @(int(m),LineClass) =
+  if line_is_combining(t.kind) andalso line_accepts_marks(previous) then
+    (if count >= 1 then let val () = line_tokens_mark(tokens,count-1,t.zwj) in @(count,previous) end
+     else append(tokens,t,count))
+  else append(tokens,t,count)
 
-fun build {n,i:nat | i <= n} .<n-i>. (map: !PropertyMap(4),
+fun build {cap,i,k:nat | i <= cap; k <= i} .<cap-i>. (map: !PropertyMap(4),
   width: !PropertyMap(5),category: !PropertyMap(6),emoji: !UnicodeDb,
-  text: !ScalarText,tokens: !LineTokens,i: int(i),n: int(n),state: BuildState): int =
-  if i >= n then state.count else let
+  text: !ScalarText,tokens: !LineTokensOf(cap),i: int(i),n: int(cap),count: int(k),
+  previous: LineClass): [m:nat | m <= cap] int(m) =
+  if i >= n then count else let
     val token = line_source_token(map,width,category,emoji,scalar_value(text,i),i)
-    val next = consume(tokens,token,state)
-  in build(map,width,category,emoji,text,tokens,i+1,n,next) end
+    val @(next,kind) = consume(tokens,token,count,previous)
+  in build(map,width,category,emoji,text,tokens,i+1,n,next,kind) end
 
 implement line_tokens_build(map,width,category,emoji,text) = let
   val n = airlock_nat(scalar_count(text))
   val tokens = line_tokens_make(n)
-  val count = build(map,width,category,emoji,text,tokens,0,n,
-    @{count=0,previous=LMissing()})
+  val count = build(map,width,category,emoji,text,tokens,0,n,0,LMissing())
 in line_tokens_finish(tokens,count) end

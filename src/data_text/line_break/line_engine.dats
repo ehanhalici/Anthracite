@@ -31,7 +31,7 @@ in if n > 0 then boundaries(tokens,result,1,n,state) else () end
 
 implement line_boundaries(map,width,category,emoji,text) = let
   val tokens = line_tokens_build(map,width,category,emoji,text)
-  val n = scalar_count(text)
+  val n = airlock_nat(scalar_count(text))
   val result = line_breaks_make(n)
   val () = run(tokens,result)
   val () = line_breaks_put(result,n,BreakMandatory())

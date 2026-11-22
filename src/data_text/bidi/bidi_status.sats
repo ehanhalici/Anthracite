@@ -5,7 +5,11 @@ datatype BidiOverride = OverrideNone | OverrideLeft | OverrideRight
 datatype BidiEntry = EmbeddingEntry | IsolateEntry
 datatype EmbeddingDirection = EmbedLeft | EmbedRight
 typedef EmbeddingCounts = @{overflow_isolates=int,overflow_embeddings=int,valid_isolates=int}
-datavtype BidiStatus = BidiStatus of (Buf, Buf, Buf, int)
+(* The stack is three fixed-capacity columns; depth d (1 <= d <= 127) is the
+   number of live entries, so every read at d-1 and write at d is proven. *)
+stadef BIDI_STATUS_SLOTS = 127
+datavtype BidiStatus = {d:int | 1 <= d; d <= BIDI_STATUS_SLOTS}
+  BidiStatus of (BufN(BIDI_STATUS_SLOTS), BufN(BIDI_STATUS_SLOTS), BufN(BIDI_STATUS_SLOTS), int(d))
 
 macdef BIDI_MAX_DEPTH = 125
 macdef BIDI_STATUS_CAPACITY = 127

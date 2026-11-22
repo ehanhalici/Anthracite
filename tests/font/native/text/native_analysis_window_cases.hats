@@ -1,7 +1,7 @@
 staload "data_text/bidi/bidi_line.sats"
 fun window_order{n:nat} .<n>. (left: int(n),whole: !BidiOrder,window: !BidiOrder,first: int,index: int): bool =
-  if left = 0 then true else let val+ BidiOrder(a,na)=whole val+ BidiOrder(b,nb)=window
-  in ieq(buf_get32(a,index),iadd(first,buf_get32(b,index))) andalso window_order(left-1,whole,window,first,iadd(index,1)) end
+  if left = 0 then true else
+    ieq(bidi_order_index(whole,index),iadd(first,bidi_order_index(window,index))) andalso window_order(left-1,whole,window,first,iadd(index,1))
 fun window_levels{n:nat} .<n>. (left: int(n),parent: !NativeTextAnalysis,window: !NativeTextAnalysis,first: int,index: int): bool =
   if left = 0 then true else let
     val script=native_text_analysis_script(parent,iadd(first,index)) val window_script=native_text_analysis_script(window,index)

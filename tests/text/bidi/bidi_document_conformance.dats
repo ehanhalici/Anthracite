@@ -25,7 +25,7 @@ fun fixture(value: string): ScalarText = let
   val () = buf_free(source)
 in text end
 
-fun paragraph_checks(document: !BidiDocument): int = let
+fun paragraph_checks {d:nat}(document: !BidiDocumentOf(d)): int = let
   val valid = ieq(bidi_document_count(document),12)
     andalso ieq(bidi_document_paragraph_end(document,0),4)
     andalso ieq(bidi_document_paragraph_end(document,4),11)
@@ -37,7 +37,7 @@ in if valid then 0 else 1 end
 
 fun check_paragraphs(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val text = fixture("05D0 0020 000D 000A 0061 0020 2067 05D1 2069 0020 000A 05D2")
-  val document = bidi_document_make(map,text,brackets,AutoLtr())
+  val [dn:int] document = bidi_document_make(map,text,brackets,AutoLtr())
   val errors = paragraph_checks(document)
   val () = bidi_document_dispose(document)
   val () = scalar_dispose(text)
@@ -45,8 +45,8 @@ in errors end
 
 fun check_wrap(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val text = fixture("0061 0020 05D0 0020 05D1 0020")
-  val document = bidi_document_make(map,text,brackets,AutoLtr())
-  val order = bidi_document_line(document,map,text,0,4)
+  val [dn:int] document = bidi_document_make(map,text,brackets,AutoLtr())
+  val [on:int] order = bidi_document_line(document,map,text,0,4)
   val valid = ieq(bidi_order_count(order),4) andalso ieq(bidi_order_index(order,0),0)
     andalso ieq(bidi_order_index(order,1),1) andalso ieq(bidi_order_index(order,2),2)
     andalso ieq(bidi_order_index(order,3),3) andalso ieq(bidi_document_level(document,3),1)
@@ -57,8 +57,8 @@ in if valid then 0 else 1 end
 
 fun check_offset(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val text = fixture("000A 0061 0028 0062 0029 0331")
-  val document = bidi_document_make(map,text,brackets,ForceRtl())
-  val order = bidi_document_line(document,map,text,1,6)
+  val [dn:int] document = bidi_document_make(map,text,brackets,ForceRtl())
+  val [on:int] order = bidi_document_line(document,map,text,1,6)
   val valid = ieq(bidi_order_count(order),5) andalso ieq(bidi_order_index(order,0),1)
     andalso ieq(bidi_order_index(order,4),5) andalso ieq(bidi_document_level(document,2),2)
     andalso ieq(bidi_document_level(document,4),2) andalso ieq(bidi_document_level(document,5),2)
@@ -69,8 +69,8 @@ in if valid then 0 else 1 end
 
 fun check_empty(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val text = fixture("")
-  val document = bidi_document_make(map,text,brackets,AutoRtl())
-  val order = bidi_document_line(document,map,text,0,0)
+  val [dn:int] document = bidi_document_make(map,text,brackets,AutoRtl())
+  val [on:int] order = bidi_document_line(document,map,text,0,0)
   val valid = ieq(bidi_document_count(document),0) andalso ieq(bidi_order_count(order),0)
   val () = bidi_order_dispose(order)
   val () = bidi_document_dispose(document)
@@ -79,15 +79,15 @@ in if valid then 0 else 1 end
 
 fun check_run_storage(map: !PropertyMap(2)): int = let
   val text = fixture("0061 202B 05D0 202C 0062")
-  val work = bidi_make(map,text)
+  val [wn:int] work = bidi_make(map,text)
   val () = bidi_match_isolates(work)
   val () = bidi_explicit_levels(work,0)
-  val runs = bidi_runs_make(bidi_count(work))
+  val runs = bidi_runs_make(airlock_nat(bidi_count(work)))
   val counts = bidi_runs_build(runs,work)
   val () = bidi_runs_link(runs,work,counts,0)
   val seq = bidi_runs_sequence(runs,work,0,bidi_count(work))
   val+ BidiSequence(indices,count,sos,eos,level) = seq
-  val valid = ieq(count,1) andalso ieq(buf_cap(indices),4)
+  val valid = ieq(count,1) andalso ieq(bufn_capacity(indices),4)
   val () = bidi_sequence_dispose(seq)
   val () = bidi_runs_dispose(runs)
   val () = bidi_dispose(work)

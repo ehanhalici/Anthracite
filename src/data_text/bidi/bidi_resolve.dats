@@ -15,7 +15,7 @@ staload "data_text/bidi/bidi_weak.sats"
 staload "data_text/bidi/bidi_bracket_pairs.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
-fun resolve_sequence(work: !BidiWork, text: !ScalarText, brackets: !BidiBrackets, seq: !BidiSequence): void = let
+fun resolve_sequence {s:nat}{w:nat}(work: !BidiWorkOf(w), text: !ScalarText, brackets: !BidiBrackets, seq: !BidiSequenceOf(s)): void = let
   val () = bidi_weak_marks(work,seq)
   val () = bidi_weak_numbers(work,seq)
   val () = bidi_weak_latin(work,seq)
@@ -23,20 +23,20 @@ fun resolve_sequence(work: !BidiWork, text: !ScalarText, brackets: !BidiBrackets
   val () = bidi_resolve_neutrals(work,seq)
 in bidi_implicit_levels(work,seq) end
 
-fun resolve_root(work: !BidiWork, text: !ScalarText, brackets: !BidiBrackets, runs: !BidiRuns, i: int): void =
+fun resolve_root {w:nat}(work: !BidiWorkOf(w), text: !ScalarText, brackets: !BidiBrackets, runs: !BidiRuns, i: int): void =
   if bidi_run_incoming(runs,i) then () else let
     val seq = bidi_runs_sequence(runs,work,i,bidi_count(work))
     val () = resolve_sequence(work,text,brackets,seq)
   in bidi_sequence_dispose(seq) end
 
-fun roots {n:nat} .<n>. (
-  n: int(n), work: !BidiWork, text: !ScalarText, brackets: !BidiBrackets, runs: !BidiRuns, i: int
+fun roots {w:nat}{n:nat} .<n>. (
+  n: int(n), work: !BidiWorkOf(w), text: !ScalarText, brackets: !BidiBrackets, runs: !BidiRuns, i: int
 ): void = if n = 0 then () else let
   val () = resolve_root(work,text,brackets,runs,i)
 in roots(n-1,work,text,brackets,runs,iadd(i,1)) end
 
-fun resolve_runs(work: !BidiWork, text: !ScalarText, brackets: !BidiBrackets, base: int): void = let
-  val runs = bidi_runs_make(bidi_count(work))
+fun resolve_runs {w:nat}(work: !BidiWorkOf(w), text: !ScalarText, brackets: !BidiBrackets, base: int): void = let
+  val runs = bidi_runs_make(airlock_nat(bidi_count(work)))
   val counts = bidi_runs_build(runs,work)
   val () = bidi_runs_link(runs,work,counts,base)
   val () = roots(airlock_nat(counts.runs),work,text,brackets,runs,0)
