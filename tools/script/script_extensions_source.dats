@@ -1,36 +1,47 @@
 #include "script_compile_internal.hats"
-fun script_source_failed(): int = anth_die_int()
-fun tags{n:nat} .<n>. (left: int(n),aliases: !ScriptAliases,b: !Buf,output: &Buf >> Buf,
-  p: int,en: int,row: int,total: int): int = let val at=text_skip_space(b,p,en)
-in if ige(at,en) orelse ieq(buf_get(b,at),35) then total else if left = 0 then script_source_failed()
-  else if ige(total,idiv(MAX_REC_FUEL,8)) then ~1 else let
-  val code=script_source_tag(b,at,en) val finish=iadd(at,4)
-  val boundary=ige(finish,en) orelse ieq(buf_get(b,finish),32) orelse ieq(buf_get(b,finish),9) orelse ieq(buf_get(b,finish),35)
-in if not(boundary) orelse not(script_aliases_contains(aliases,code)) then ~1 else let
-  val ()=buf_ensure(output,imul(iadd(total,1),8))
-  val ()=buf_set32(output,imul(total,2),row) and ()=buf_set32(output,iadd(imul(total,2),1),code)
-in tags(left-1,aliases,b,output,finish,en,row,iadd(total,1)) end end end
-fun append(rows: &Buf >> Buf,r: ScriptSourceRange,count: int,first: int,total: int): void = let
-  val at=imul(count,4) val ()=buf_ensure(rows,imul(iadd(count,1),16))
-  val ()=buf_set32(rows,at,r.first) and ()=buf_set32(rows,iadd(at,1),r.last)
-  val ()=buf_set32(rows,iadd(at,2),first)
-in buf_set32(rows,iadd(at,3),isub(total,first)) end
-fun row(aliases: !ScriptAliases,b: !Buf,rows: &Buf >> Buf,output: &Buf >> Buf,
-  p: int,en: int,count: int,total: int): ScriptSourceCounts =
-  if ige(p,en) orelse ieq(buf_get(b,p),35) then @{valid=true,rows=count,total=total} else let
-    val r=script_source_range(b,p,en)
-    val valid=r.valid andalso ilt(count,idiv(MAX_REC_FUEL,16))
-  in if not(valid) then @{valid=false,rows=count,total=total} else let
-    val finish=tags(airlock_nat(isub(en,r.field)),aliases,b,output,r.field,en,r.first,total)
-    val ok=igt(finish,total)
-    val ()=if ok then append(rows,r,count,total,finish) else ()
-  in @{valid=ok,rows=if ok then iadd(count,1) else count,total=finish} end end
-fun lines{n:nat} .<n>. (left: int(n),aliases: !ScriptAliases,b: !Buf,rows: &Buf >> Buf,output: &Buf >> Buf,
-  p: int,en: int,count: int,total: int): ScriptSourceCounts =
-  if ige(p,en) then @{valid=true,rows=count,total=total} else if left = 0 then let val failed=script_source_failed() in @{valid=false,rows=failed,total=total} end else let
-    val finish=text_line_end(b,p,en) val start=text_skip_space(b,p,finish)
-    val result=row(aliases,b,rows,output,start,finish,count,total)
-  in if not(result.valid) then result else let val next=iadd(finish,1)
-    in lines(left-1,aliases,b,rows,output,next,en,result.rows,result.total) end end
-implement script_extensions_source(aliases,b,rows,tags) =
-  lines(airlock_nat(buf_len(b)),aliases,b,rows,tags,0,buf_len(b),0,0)
+fun tag_boundary{n,e,f:nat | f <= e; e <= n}(b: !BufN(n),e: int(e),finish: int(f)): bool = let
+  val c = scan_byte(b,e,finish)
+in if finish >= e then true else ieq(c,32) orelse ieq(c,9) orelse ieq(c,35) end
+(* Each tag consumes four bytes, so the unread span e - p is the measure. *)
+fun tags{n,e,p:nat | p <= e; e <= n} .<e-p>. (aliases: !ScriptAliases,b: !BufN(n),e: int(e),p: int(p),
+  output: &Buf >> Buf,row: int,total: int): int = let
+  val at = scan_blank(b,e,p)
+in if at < e then (if ieq(bufn_get(b,at),35) then total else if at + 4 <= e then let
+    val code = source_tag(b,e,at)
+  in if tag_boundary(b,e,at+4) andalso script_aliases_contains(aliases,code) then let
+      val () = word_put(output,imul(total,2),row)
+      val () = word_put(output,iadd(imul(total,2),1),code)
+    in tags(aliases,b,e,at+4,output,row,iadd(total,1)) end
+    else ~1 end
+  else ~1) else total end
+fun append(rows: &Buf >> Buf,first: int,last: int,count: int,tag_first: int,tag_count: int): void = let
+  val at = imul(count,4)
+  val () = word_put(rows,at,first)
+  val () = word_put(rows,iadd(at,1),last)
+  val () = word_put(rows,iadd(at,2),tag_first)
+in word_put(rows,iadd(at,3),tag_count) end
+fun row_tags{n,e,f:nat | f <= e; e <= n}(aliases: !ScriptAliases,b: !BufN(n),e: int(e),field: int(f),first: int,last: int,
+  rows: &Buf >> Buf,output: &Buf >> Buf,count: int,total: int): ScriptSourceCounts = let
+  val finish = tags(aliases,b,e,field,output,first,total)
+  val ok = igt(finish,total)
+  val () = if ok then append(rows,first,last,count,total,isub(finish,total)) else ()
+in @{valid=ok,rows=if ok then iadd(count,1) else count,total=finish} end
+fun row{n,e,p:nat | p <= e; e <= n}(aliases: !ScriptAliases,b: !BufN(n),e: int(e),p: int(p),rows: &Buf >> Buf,output: &Buf >> Buf,
+  count: int,total: int): ScriptSourceCounts =
+  if p >= e then @{valid=true,rows=count,total=total}
+  else if ieq(bufn_get(b,p),35) then @{valid=true,rows=count,total=total} else let
+    val r = source_range(b,e,p)
+  in if r.valid then row_tags(aliases,b,e,r.field,r.first,r.last,rows,output,count,total)
+    else @{valid=false,rows=count,total=total} end
+fun lines{n,m,p:nat | p <= m; m <= n} .<m-p>. (aliases: !ScriptAliases,b: !BufN(n),m: int(m),p: int(p),
+  rows: &Buf >> Buf,output: &Buf >> Buf,count: int,total: int): ScriptSourceCounts =
+  if p < m then let
+    val finish = scan_find(b,m,p,10)
+    val start = scan_blank(b,finish,p)
+    val result = row(aliases,b,finish,start,rows,output,count,total)
+  in if not(result.valid) then result
+    else if finish < m then lines(aliases,b,m,finish+1,rows,output,result.rows,result.total) else result end
+  else @{valid=true,rows=count,total=total}
+implement script_extensions_source(aliases,b,rows,tags) = let val m = bufn_len(b)
+in if m > SCRIPT_TOOL_INPUT_LIMIT then @{valid=false,rows=0,total=0}
+  else lines(aliases,b,m,0,rows,tags,0,0) end
