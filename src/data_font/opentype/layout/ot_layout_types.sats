@@ -25,7 +25,10 @@ datavtype OtFeatureSet = {c,n:nat | 4*n <= c} OtFeatureSet of (BufN(c),int(n))
 datavtype OtFeatureSetRead = FeatureSetAccepted of OtFeatureSet | FeatureSetRejected of OtErrorReason
 (* Ascending lookup IDs and CSR feature-owner indices, not per-glyph masks.
    Later script stages derive glyph eligibility from this preserved provenance.
-   ids holds n words, offsets l+1 words (one per lookup index plus the end), owners m words:
-   the capacities c1, c2, c3 carry that as 4*n <= c1, 4*(l+1) <= c2, 4*m <= c3. *)
-datavtype OtStagePlan(kind:int) = {c1,c2,c3,l,n,m:nat | 4*n <= c1; 4*(l+1) <= c2; 4*m <= c3}
-  OtStagePlan(kind) of (BufN(c1),BufN(c2),BufN(c3),int(l),int(n),int(m))
+   One entry per planned lookup, in ascending lookup order: the feature owners of
+   that lookup are the count words from start of the owner table, which holds m
+   words. The entry carries start + count <= m as a type fact (checked once while
+   the plan is built), so a reader never tests an owner slot. *)
+typedef OtPlanEntry(m:int) = [s,c:nat | s+c <= m] @{lookup=int,start=int(s),count=int(c)}
+datavtype OtStagePlan(kind:int,n:int,m:int) = {n,m,c:nat | 4*m <= c}{l:addr}
+  OtStagePlan(kind,n,m) of (arrayptr(OtPlanEntry(m),l,n),BufN(c),int(n),int(m))

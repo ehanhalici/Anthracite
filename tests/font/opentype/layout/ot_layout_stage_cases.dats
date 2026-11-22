@@ -12,11 +12,12 @@ staload "data_font/opentype/layout/ot_layout_feature_set.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
-fun inspect(p: !OtStagePlan(1),count: int): int =
+#include "font/opentype/layout/ot_layout_plan_probe.hats"
+fun inspect{n,m:nat}(p: !OtStagePlan(1,n,m),count: int): int =
   if ine(ot_plan_lookup_count(p),count) then 1 else if ieq(count,0) then 0
-  else if ine(ot_plan_lookup(p,0),0) orelse ine(ot_plan_lookup(p,1),1) orelse ine(ot_plan_lookup(p,2),2) then 1
-  else if ine(ot_plan_feature(p,0,0),2) orelse ine(ot_plan_feature(p,1,0),1)
-    orelse ine(ot_plan_feature(p,2,0),1) then 1 else 0
+  else if ine(probe_lookup(p,0),0) orelse ine(probe_lookup(p,1),1) orelse ine(probe_lookup(p,2),2) then 1
+  else if ine(probe_owner(p,0,0),2) orelse ine(probe_owner(p,1,0),1)
+    orelse ine(probe_owner(p,2,0),1) then 1 else 0
 fun requested(b: !Buf,t: !OtLayoutTable(1,0),l: OtChild,set: !OtFeatureSet,count: int): int =
   case+ ot_stage_plan_requested(b,t,l,set) of
   | ~PlanRejected(e) => 1 | ~PlanAccepted(p) => let
