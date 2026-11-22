@@ -62,19 +62,17 @@ in
 end
 (* Word w of a table; the pair (line, line + 1) shares one check. *)
 fun word_at{c:nat}(b: !BufN(c), w: int): int = bufn_get32(b,airlock_word(w,bufn_capacity(b)))
-(* Guards the line-index contract line >= 0: k = w + 1 >= 1 holds for every line of the table
-   (airlock_word stops on the rest); only w = -1 would reach the else, which the type of k
-   cannot exclude. *)
-fun word_pair_gap{c:nat}(b: !BufN(c), w: int): int = let
-  val k = airlock_word(iadd(w,1),bufn_capacity(b))
-in if k >= 1 then isub(bufn_get32(b,k),bufn_get32(b,k-1)) else anth_die_int() end
-(* The pending-line count is the last word of the line index. *)
-fun pending_word{c:nat}(lines: !BufN(c)): int = isub(idiv(bufn_len(lines),WORD32_BYTES),1)
-fun pending_get{c:nat}(lines: !BufN(c)): int =
-  if ile(bufn_len(lines),0) then 0 else word_at(lines,pending_word(lines))
-fun pending_put{c:nat}(lines: !BufN(c),count: int): void =
-  if ile(bufn_len(lines),0) then ()
-  else bufn_set32(lines,airlock_word(pending_word(lines),bufn_capacity(lines)),count)
+(* The pair (line, line + 1) reads two words, each parsed by word_at. *)
+fun word_pair_gap{c:nat}(b: !BufN(c), w: int): int = isub(word_at(b,iadd(w,1)),word_at(b,w))
+(* The pending-line count is the last whole word of the line index: the length is a
+   static bound, so the slot is proven; a table shorter than one word has no count. *)
+fun pending_slot{c:nat}(lines: !BufN(c)): [k:int | k < 0 || 4*k+4 <= c] int(k) = let
+  val q = ndiv_g1int_int1(bufn_len(lines),4)
+in if q >= 1 then q - 1 else ~1 end
+fun pending_get{c:nat}(lines: !BufN(c)): int = let val k = pending_slot(lines)
+in if k >= 0 then bufn_get32(lines,k) else 0 end
+fun pending_put{c:nat}(lines: !BufN(c),count: int): void = let val k = pending_slot(lines)
+in if k >= 0 then bufn_set32(lines,k,count) else () end
 implement visual_rows_count(rows,line) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
   val ()=buf_index_var(l) val v=word_pair_gap(l,line) val ()=buf_unindex_var(l)
   prval ()=fold@(rows)
@@ -98,14 +96,12 @@ implement visual_rows_offset(rows,source) = let val+ @VisualRows(t,m,l,d,n,k,pla
   val ()=buf_index_var(m) val v=word_at(m,source) val ()=buf_unindex_var(m)
   prval ()=fold@(rows)
 in v end
-(* Guards the representability limit: 9 words * 4 bytes * VISUAL_ROW_MAX_COUNT must stay below
-   2^31 (int32 byte offsets). Over a hundred million wrapped rows cannot be indexed any more. *)
-fun capacity(rows: &VisualRows >> VisualRows): void = anth_die_void()
 fun append(rows: &VisualRows >> VisualRows,row: VisualRow): void = let val+ ~VisualRows(t,m,l,old,n,k,plans)=rows var d: Buf=old
   val ()=buf_index_var(d) val ()=row_put(d,n,row) val ()=buf_unindex_var(d)
 in rows := VisualRows(t,m,l,d,iadd(n,1),k,plans) end
+(* false = the table is full (VISUAL_ROW_MAX_COUNT rows) and the row was not stored. *)
 implement visual_rows_append(rows,row) = let val+ VisualRows(t,m,l,data,n,k,plans)=rows
-in if ige(n,VISUAL_ROW_MAX_COUNT) then capacity(rows) else append(rows,row) end
+in if ige(n,VISUAL_ROW_MAX_COUNT) then false else let val ()=append(rows,row) in true end end
 (* left = hi - lo: every step moves lo up past mid or hi down to mid, so the range shrinks by
    at least one; left = 0 means lo >= hi, the same answer as the empty-range test. *)
 fun search{n:nat} .<n>. (left: int(n),rows: !VisualRows,x: int,lo: int,hi: int): int =
@@ -124,6 +120,11 @@ implement visual_rows_line_pending(rows,line) = let val+ @VisualRows(t,m,l,d,n,k
   val v=line_is_pending(l,d,n,line)
   val ()=buf_unindex_var(d) val ()=buf_unindex_var(l)
   prval ()=fold@(rows)
+in v end
+implement visual_lines_pending(lines,data,n,line) = let
+  val ()=buf_index_var(lines) val ()=buf_index_var(data)
+  val v=line_is_pending(lines,data,n,line)
+  val ()=buf_unindex_var(data) val ()=buf_unindex_var(lines)
 in v end
 implement visual_rows_pending(rows) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
   val ()=buf_index_var(l) val v=pending_get(l) val ()=buf_unindex_var(l)

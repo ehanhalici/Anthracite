@@ -38,22 +38,30 @@ fun slot_bytes(slot: !VisualParagraphSlot): llint = case+ slot of
 fun take_slot(slot: &VisualParagraphSlot >> _,bytes: &llint >> _): VisualParagraphSlot = let
   val old=slot val ()=bytes := bytes-slot_bytes(old) val ()=slot := None_vt()
 in old end
+(* Slot `at` of n: the line index is parsed once against the static count n. *)
+fun take_at{l:addr}{n:nat}(pf: array_v(VisualParagraphSlot,l,n) | p: ptr(l),n: int(n),line: int,bytes: &llint >> _)
+  : (array_v(VisualParagraphSlot,l,n) | VisualParagraphSlot) = let val s=airlock_int(line)
+in if s >= 0 then (if s < n then let
+    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(s))
+    val r=take_slot(!cell,bytes)
+  in (restore(at) | r) end else (pf | None_vt())) else (pf | None_vt()) end
 implement visual_paragraphs_take(paragraphs,line) = let val+ @VisualParagraphs(pf,gc | p,n,bytes)=paragraphs
-  val result = (if ilt(line, 0) orelse ige(line, n) then None_vt() else let
-    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(airlock_below(line,n)))
-    val r=take_slot(!cell,bytes) prval ()=pf := restore(at)
-  in r end): VisualParagraphSlot
+  val (back | result)=take_at(pf | p,n,line,bytes) prval ()=pf := back
   prval ()=fold@(paragraphs)
 in result end
 fun put_slot(slot: &VisualParagraphSlot >> _,paragraph: VisualParagraph,bytes: &llint >> _): void = let
   val old=slot val ()=bytes := bytes-slot_bytes(old) val ()=release(old)
   val+ VisualParagraph(a,b,n,charge)=paragraph val ()=bytes := bytes+charge
 in slot := Some_vt(paragraph) end
+fun put_at{l:addr}{n:nat}(pf: array_v(VisualParagraphSlot,l,n) | p: ptr(l),n: int(n),line: int,paragraph: VisualParagraph,bytes: &llint >> _)
+  : (array_v(VisualParagraphSlot,l,n) | void) = let val s=airlock_int(line)
+in if s >= 0 then (if s < n then let
+    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(s))
+    val ()=put_slot(!cell,paragraph,bytes)
+  in (restore(at) | ()) end else let val ()=visual_paragraph_dispose(paragraph) in (pf | ()) end)
+  else let val ()=visual_paragraph_dispose(paragraph) in (pf | ()) end end
 implement visual_paragraphs_put(paragraphs,line,paragraph) = let val+ @VisualParagraphs(pf,gc | p,n,bytes)=paragraphs
-  val () = if ilt(line, 0) orelse ige(line, n) then visual_paragraph_dispose(paragraph) else let
-    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(airlock_below(line,n)))
-    val ()=put_slot(!cell,paragraph,bytes) prval ()=pf := restore(at)
-  in () end
+  val (back | ())=put_at(pf | p,n,line,paragraph,bytes) prval ()=pf := back
   prval ()=fold@(paragraphs)
 in () end
 implement visual_paragraph_take(plans,line) = let val+ VisualPlans(pf,gc | p,n,paragraphs,bytes)=plans

@@ -126,13 +126,25 @@ fun unshapeable_metrics_guard(f: !Font): int = let
   val () = bufn_set(raw, 1, 254)
   val bad = buf_index_close(raw)
   val () = buf_set_len(bad, 2)
-  val (flags, advances) = font_text_wrap_metrics(f, bad, 2)
-  val ok = ige(buf_cap(flags), 2) andalso ige(buf_cap(advances), 12) andalso ieq(buf_get32(advances, 0), 0)
-  val () = buf_free(flags)
-  val () = buf_free(advances)
+  val ok = (case+ font_text_wrap_metrics(f, bad, 2) of
+    | ~WrapMetricsRefused() => false
+    | ~WrapMetricsReady(n, tables) => let
+        val+ ~WrapTables(flags, advances) = tables
+        val ready = ieq(n, 2) andalso ige(bufn_capacity(flags), 3) andalso ige(bufn_capacity(advances), 12)
+          andalso ieq(bufn_get32(advances, 0), 0)
+        val () = bufn_free(flags)
+        val () = bufn_free(advances)
+      in ready end): bool
+  val refused = (case+ font_text_wrap_metrics(f, bad, ~1) of
+    | ~WrapMetricsRefused() => true
+    | ~WrapMetricsReady(n, tables) => let
+        val+ ~WrapTables(flags, advances) = tables
+        val () = bufn_free(flags)
+        val () = bufn_free(advances)
+      in false end): bool
   val () = buf_free(bad)
 in
-  if ok then 0 else 1
+  if ok andalso refused then 0 else 1
 end
 
 fun crlf_layout_guard(f: !Font, r: !Rend): int = let
@@ -343,12 +355,18 @@ fun embed_reload(f: !Font,r: !Rend,d: !Doc,cache: &Cache >> _,root: !Buf,expecte
   val height=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
   val first=cached_first_byte(128,cache)
 in if performance_value(PERF_DOCUMENT_LOADS)=1ULL andalso ieq(first,expected) then 0 else 1 end
-fun embed_refresh(f: !Font,r: !Rend,d: !Doc,cache: &Cache >> _,root: !Buf,path: !Buf,source: !Buf): int = let
-  val length=buf_len(source) val ()=buf_set(source,0,CHAR_UPPER_A)
+(* The first byte of the file text; an empty text has none, and the refresh checks then fail. *)
+fun first_byte_in{c:nat}(source: !BufN(c),v: int): void = if bufn_len(source) >= 1 then bufn_set(source,0,v) else ()
+fun first_byte_put(source: &Buf >> _,v: int): void = let
+  val ()=buf_index_var(source)
+  val ()=first_byte_in(source,v)
+in buf_unindex_var(source) end
+fun embed_refresh(f: !Font,r: !Rend,d: !Doc,cache: &Cache >> _,root: !Buf,path: !Buf,source: &Buf >> _): int = let
+  val length=buf_len(source) val ()=first_byte_put(source,CHAR_UPPER_A)
   val wrote=fs_write_buf(buf_cstr(path),source,length)
   val physical=embed_reload(f,r,d,cache,root,CHAR_UPPER_A)
   val shadow=buf_make(512) val ()=fs_vfs_buf(buf_cstr(path),shadow,511)
-  val ()=buf_set(source,0,CHAR_UPPER_A+1)
+  val ()=first_byte_put(source,CHAR_UPPER_A+1)
   val wrote_shadow=fs_write_buf(buf_cstr(shadow),source,length)
   val redirected=embed_reload(f,r,d,cache,root,CHAR_UPPER_A+1)
   val removed=fs_unlink(buf_cstr(shadow))
