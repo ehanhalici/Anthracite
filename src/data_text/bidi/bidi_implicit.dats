@@ -25,13 +25,14 @@ fun increment(kind: BidiClass, level: int): int = case+ kind of
   | BFSI() => implicit_invalid() | BLRI() => implicit_invalid() | BRLI() => implicit_invalid()
   | BPDI() => implicit_invalid()
 
-fun resolve {s:nat}{w:nat}{n:nat} .<n>. (n: int(n), work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), i: int): void =
-  if n = 0 then () else let
-    val cp = bidi_sequence_index(seq,i)
-    val level = bidi_level(work,cp)
-    val next = iadd(level,increment(bidi_current(work,cp),level))
-    val () = bidi_set_level(work,cp,next)
-  in resolve(n-1,work,seq,iadd(i,1)) end
+fun resolve {s:nat}{w:nat}{m,i:nat | i+m <= s} .<m>. (
+  m: int(m), work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), i: int(i)): void =
+  if m = 0 then () else let
+    val cp = bidi_sequence_ix(work,seq,i)
+    val level = bidi_level_at(work,cp)
+    val next = iadd(level,increment(bidi_current_at(work,cp),level))
+    val () = bidi_set_level_at(work,cp,next)
+  in resolve(m-1,work,seq,i+1) end
 
 implement bidi_implicit_levels(work,seq) =
-  resolve(airlock_nat(bidi_sequence_count(seq)),work,seq,0)
+  resolve(bidi_sequence_count(seq),work,seq,0)

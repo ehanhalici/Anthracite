@@ -12,14 +12,15 @@ staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_document.sats"
 staload "data_text/bidi/bidi_line.sats"
 (* invariant: line ranges lie inside the document paragraph table *)
+(* A line outside the document is a contract violation of the caller. *)
 fun document_invalid_line(): BidiOrder = anth_die_box()
 
-fun copy_levels {d:nat}{w:nat}{n:nat} .<n>. (
-  n: int(n), document: !BidiDocumentOf(d), work: !BidiWorkOf(w), i: int
-): void = if n = 0 then () else let
+fun copy_levels {d:nat}{w:nat}{m,i:nat | i+m <= w} .<m>. (
+  m: int(m), document: !BidiDocumentOf(d), work: !BidiWorkOf(w), i: int(i)
+): void = if m = 0 then () else let
   val source = bidi_source_index(work,i)
-  val () = bidi_set_level(work,i,bidi_document_level(document,source))
-in copy_levels(n-1,document,work,iadd(i,1)) end
+  val () = bidi_set_level_at(work,i,bidi_document_level(document,source))
+in copy_levels(m-1,document,work,i+1) end
 
 fun line_valid {d:nat}(document: !BidiDocumentOf(d), text: !ScalarText, start: int, finish: int): bool =
   ieq(bidi_document_count(document),scalar_count(text)) andalso ige(start,0) andalso ige(finish,start)
@@ -31,10 +32,10 @@ implement bidi_document_line(document,map,text,start,finish) =
   else let
     val work = bidi_make_range(map,text,start,finish)
     val n = bidi_count(work)
-    val () = copy_levels(airlock_nat(n),document,work,0)
-    val base = if ieq(n,0) then 0 else bidi_document_base(document,start)
-    val () = bidi_line_reset(work,0,n,base)
-    val order = bidi_line_order(work,0,n)
+    val () = copy_levels(n,document,work,0)
+    val base = if n = 0 then 0 else bidi_document_base(document,start)
+    val () = bidi_line_reset(work,n,base)
+    val order = bidi_line_order(work,n)
     val () = bidi_order_shift(order,start)
     val () = bidi_dispose(work)
   in order end

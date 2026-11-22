@@ -5,24 +5,28 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
-#include "data_text/unicode/buf_view.hats"
+#include "data_text/unicode/buf_slot.hats"
 
-fun match_one {w:nat}{c:nat}(work: !BidiWorkOf(w), stack: !BufN(c), depth: int, i: int): int = let
-  val kind = bidi_original(work,i)
-in if bidi_class_is_isolate(kind) then let val () = bv_set32(stack,depth,i) in iadd(depth,1) end
-  else if bidi_class_is_pdi(kind) andalso igt(depth,0) then let
-    val next = isub(depth,1)
-    val opening = bv_get32(stack,next)
-    val () = bidi_set_match(work,opening,i)
-  in next end else depth end
+(* d open isolates are on the stack at scalar i, so d <= i: every push is a free slot. *)
+fun match_one {w,c:nat | 4*w <= c}{i:nat | i < w}{d:nat | d <= i}(
+  work: !BidiWorkOf(w), stack: !BufN(c), depth: int(d), i: int(i)
+): [e:nat | e <= i+1] int(e) = let
+  val kind = bidi_original_at(work,i)
+in if bidi_class_is_isolate(kind) then let val () = bufn_set32(stack,depth,i) in depth+1 end
+  else if not(bidi_class_is_pdi(kind)) then depth
+  else if depth = 0 then depth else let
+    val opening = bufn_get32(stack,depth-1)
+    val () = bidi_set_match_at(work,bidi_work_ix(work,opening),i)
+  in depth-1 end end
 
-fun match_all {w:nat}{c,n:nat} .<n>. (n: int(n), work: !BidiWorkOf(w), stack: !BufN(c), depth: int, i: int): void =
-  if n = 0 then () else let
-    val next = match_one(work,stack,depth,i)
-  in match_all(n-1,work,stack,next,iadd(i,1)) end
+fun match_all {w,c:nat | 4*w <= c}{m,i:nat | i+m <= w}{d:nat | d <= i} .<m>. (
+  m: int(m), work: !BidiWorkOf(w), stack: !BufN(c), depth: int(d), i: int(i)
+): void = if m = 0 then () else let
+  val next = match_one(work,stack,depth,i)
+in match_all(m-1,work,stack,next,i+1) end
 
 implement bidi_match_isolates(work) = let
   val n = bidi_count(work)
-  val [c:int] stack = buf_index_open(buf_make(imul(n,4)))
-  val () = match_all(airlock_nat(n),work,stack,0,0)
+  val stack = alloc(4*n)
+  val () = match_all(n,work,stack,0,0)
 in bufn_free(stack) end

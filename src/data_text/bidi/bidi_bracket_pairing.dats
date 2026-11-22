@@ -2,9 +2,6 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-(* Initial allocation policy; capacities are measured in bytes. *)
-macdef BIDI_BRACKET_PAIRS_STACK_INITIAL_BYTES = 504
-
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -13,62 +10,69 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_bracket_pairs.sats"
-#include "data_text/unicode/buf_view.hats"
+#include "data_text/unicode/buf_slot.hats"
 
-typedef PairState = @{depth=int, valid=bool}
+(* The open-bracket stack holds at most 63 entries of two words: 504 bytes. *)
+stadef BRACKET_STACK_BYTES = 504
+typedef PairState(d:int) = @{depth=int(d), valid=bool}
+typedef Depth = [d:nat | d <= 63] int(d)
+typedef PairStep = [d:nat | d <= 63] PairState(d)
 
-fun init_pairs {c,n:nat} .<n>. (n: int(n), pairs: !BufN(c), i: int): void =
-  if n = 0 then () else let
-    val () = bv_set32(pairs,i,~1)
-  in init_pairs(n-1,pairs,iadd(i,1)) end
+fun init_pairs {c,m,i:nat | 4*(i+m) <= c} .<m>. (m: int(m), pairs: !BufN(c), i: int(i)): void =
+  if m = 0 then () else let
+    val () = bufn_set32(pairs,i,~1)
+  in init_pairs(m-1,pairs,i+1) end
 
-(* Entries n-1 down to 0 remain; the entry count n is the metric. *)
-fun find_close {c,n:nat} .<n>. (n: int(n), stack: !BufN(c), cp: int): int =
-  if n = 0 then ~1
-  else if ieq(bv_get32(stack,imul(n-1,2)),cp) then n-1 else find_close(n-1,stack,cp)
+(* Entries m-1 down to 0 remain; the entry count m is the metric. *)
+fun find_close {m:nat | m <= 63} .<m>. (m: int(m), stack: !BufN(BRACKET_STACK_BYTES), cp: int): [at:int | ~1 <= at; at < m] int(at) =
+  if m = 0 then ~1
+  else if ieq(bufn_get32(stack,2*(m-1)),cp) then m-1 else find_close(m-1,stack,cp)
 
-fun push_open{c:nat}(stack: !BufN(c), info: BracketInfo, i: int, depth: int): PairState =
-  if ieq(depth,63) then @{depth=depth,valid=false} else let
-    val at = imul(depth,2)
-    val () = bv_set32(stack,at,bidi_bracket_canonical(info.paired))
-    val () = bv_set32(stack,iadd(at,1),i)
-  in @{depth=iadd(depth,1),valid=true} end
+fun push_open {d:nat | d <= 63}(stack: !BufN(BRACKET_STACK_BYTES), info: BracketInfo, i: int, depth: int(d)): PairStep =
+  if depth = 63 then @{depth=depth,valid=false} else let
+    val () = bufn_set32(stack,2*depth,bidi_bracket_canonical(info.paired))
+    val () = bufn_set32(stack,2*depth+1,i)
+  in @{depth=depth+1,valid=true} end
 
-fun close_pair{c,d:nat}(stack: !BufN(c), pairs: !BufN(d), cp: int, i: int, depth: int): PairState = let
-  val at = find_close(airlock_nat(depth),stack,bidi_bracket_canonical(cp))
-in if ilt(at,0) then @{depth=depth,valid=true} else let
-    val opening = bv_get32(stack,iadd(imul(at,2),1))
-    val () = bv_set32(pairs,opening,i)
-  in @{depth=at,valid=true} end end
+fun close_pair {d:nat | d <= 63}{s,c:nat | 4*s <= c}(
+  stack: !BufN(BRACKET_STACK_BYTES), pairs: !BufN(c), count: int(s), cp: int, i: int, depth: int(d)
+): PairStep = let
+  val at = find_close(depth,stack,bidi_bracket_canonical(cp))
+in if at < 0 then @{depth=depth,valid=true} else let
+    val opening = airlock_int(bufn_get32(stack,2*at+1))
+  in if opening < 0 then @{depth=depth,valid=false} else if opening >= count then @{depth=depth,valid=false} else let
+      val () = bufn_set32(pairs,opening,i)
+    in @{depth=at,valid=true} end end end
 
-fun step{c,d:nat}(stack: !BufN(c), pairs: !BufN(d), info: BracketInfo, cp: int, i: int, depth: int): PairState =
-  case+ info.kind of
+fun step {d:nat | d <= 63}{s,c:nat | 4*s <= c}(
+  stack: !BufN(BRACKET_STACK_BYTES), pairs: !BufN(c), count: int(s), info: BracketInfo, cp: int, i: int, depth: int(d)
+): PairStep = case+ info.kind of
   | NoBracket() => @{depth=depth,valid=true}
   | OpenBracket() => push_open(stack,info,i,depth)
-  | CloseBracket() => close_pair(stack,pairs,cp,i,depth)
+  | CloseBracket() => close_pair(stack,pairs,count,cp,i,depth)
 
-fun pair_one {s:nat}{w:nat}{c,d:nat}(
+fun pair_one {s:nat}{w:nat}{c:nat | 4*s <= c}{i:nat | i < s}{d:nat | d <= 63}(
   data: !BidiBrackets, text: !ScalarText, work: !BidiWorkOf(w), seq: !BidiSequenceOf(s),
-  stack: !BufN(c), pairs: !BufN(d), i: int, depth: int
-): PairState = if not(bidi_is_other(bidi_sequence_class(work,seq,i))) then @{depth=depth,valid=true}
+  stack: !BufN(BRACKET_STACK_BYTES), pairs: !BufN(c), i: int(i), depth: int(d)
+): PairStep = if not(bidi_is_other(bidi_sequence_class(work,seq,i))) then @{depth=depth,valid=true}
   else let
     val cp = scalar_value(text,bidi_source_index(work,bidi_sequence_index(seq,i)))
     val info = bidi_bracket_info(data,cp)
-  in step(stack,pairs,info,cp,i,depth) end
+  in step(stack,pairs,bidi_sequence_count(seq),info,cp,i,depth) end
 
-fun scan {s:nat}{w:nat}{c,d,n:nat} .<n>. (
-  n: int(n), data: !BidiBrackets, text: !ScalarText, work: !BidiWorkOf(w),
-  seq: !BidiSequenceOf(s), stack: !BufN(c), pairs: !BufN(d), i: int, depth: int
-): int = if n = 0 then 1 else let
+fun scan {s:nat}{w:nat}{c:nat | 4*s <= c}{m,i:nat | i+m <= s}{d:nat | d <= 63} .<m>. (
+  m: int(m), data: !BidiBrackets, text: !ScalarText, work: !BidiWorkOf(w),
+  seq: !BidiSequenceOf(s), stack: !BufN(BRACKET_STACK_BYTES), pairs: !BufN(c), i: int(i), depth: int(d)
+): int = if m = 0 then 1 else let
   val state = pair_one(data,text,work,seq,stack,pairs,i,depth)
-in if not(state.valid) then 0 else scan(n-1,data,text,work,seq,stack,pairs,iadd(i,1),state.depth) end
+in if not(state.valid) then 0 else scan(m-1,data,text,work,seq,stack,pairs,i+1,state.depth) end
 
 implement bidi_bracket_pairs(data,text,work,seq) = let
-  val n = airlock_nat(bidi_sequence_count(seq))
-  val [d:int] pairs = buf_index_open(buf_make(imul(n,4)))
-  val [c:int] stack = buf_index_open(buf_make(BIDI_BRACKET_PAIRS_STACK_INITIAL_BYTES))
+  val n = bidi_sequence_count(seq)
+  val pairs = alloc(4*n)
+  val stack = bufn_make(504)
   val () = init_pairs(n,pairs,0)
   val valid = scan(n,data,text,work,seq,stack,pairs,0,0)
   val () = bufn_free(stack)
   val () = if ieq(valid,0) then init_pairs(n,pairs,0) else ()
-in buf_index_close(pairs) end
+in pairs end

@@ -27,8 +27,20 @@ fun bidi_class_is_removed(kind: BidiClass): bool
 
 fun bidi_make(map: !PropertyMap(2), text: !ScalarText): BidiWork
 fun bidi_make_range(map: !PropertyMap(2), text: !ScalarText, start: int, finish: int): BidiWork
-fun bidi_count{n:nat}(work: !BidiWorkOf(n)): int
+fun bidi_count{n:nat}(work: !BidiWorkOf(n)): int(n)
 fun bidi_source_index{n:nat}(work: !BidiWorkOf(n), i: int): int
+(* A position the caller read from stored data, parsed once: the only run-time
+   check of this owner; it stops the process on an out-of-range position. *)
+fun bidi_work_ix{n:nat}(work: !BidiWorkOf(n), i: int): Ix(n)
+(* Accessors at a position proven below n: no run-time check. *)
+fun bidi_original_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): BidiClass
+fun bidi_current_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): BidiClass
+fun bidi_set_class_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i), kind: BidiClass): void
+fun bidi_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): int
+fun bidi_set_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i), level: int): void
+fun bidi_match_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): int
+fun bidi_set_match_at{n:nat}{l,r:nat | l < n; r < n}(work: !BidiWorkOf(n), left: int(l), right: int(r)): void
+(* The same accessors at a position that is data (every one passes bidi_work_ix). *)
 fun bidi_original{n:nat}(work: !BidiWorkOf(n), i: int): BidiClass
 fun bidi_current{n:nat}(work: !BidiWorkOf(n), i: int): BidiClass
 fun bidi_set_class{n:nat}(work: !BidiWorkOf(n), i: int, kind: BidiClass): void
@@ -37,6 +49,6 @@ fun bidi_set_level{n:nat}(work: !BidiWorkOf(n), i: int, level: int): void
 fun bidi_match{n:nat}(work: !BidiWorkOf(n), i: int): int
 fun bidi_set_match{n:nat}(work: !BidiWorkOf(n), left: int, right: int): void
 fun bidi_dispose(work: BidiWork): void
-fun bidi_match_isolates(work: !BidiWork): void
-fun bidi_paragraph_level(work: !BidiWork, direction: ParagraphDirection): int
-fun bidi_first_strong_level(work: !BidiWork, start: int, finish: int): int
+fun bidi_match_isolates{n:nat}(work: !BidiWorkOf(n)): void
+fun bidi_paragraph_level{n:nat}(work: !BidiWorkOf(n), direction: ParagraphDirection): int
+fun bidi_first_strong_level{n,f:nat | f <= n}(work: !BidiWorkOf(n), start: int, finish: int(f)): int

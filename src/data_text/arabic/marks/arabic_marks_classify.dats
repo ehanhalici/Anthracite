@@ -6,8 +6,7 @@ fun classify{r,n:nat} .<n>. (left: int(n),data: !NormalizationData,mcm: !Propert
     val cp=scalar_value(source,index) val info=normalization_info(data,cp)
     val step=arabic_mark_step(state,info.ccc,ieq(property_value(mcm,cp),1))
     val role=arabic_mark_role_code(step.role)
-    val at=airlock_below(role,4)
-    val ()=bv_set(roles,index,role) and ()=bufn_set32(counts,at,iadd(bufn_get32(counts,at),1))
+    val ()=bv_set(roles,index,role) and ()=bufn_set32(counts,role,iadd(bufn_get32(counts,role),1))
   in classify(left-1,data,mcm,source,roles,counts,iadd(index,1),step.state) end
 fun zero_counts{i:nat | i <= 4} .<4-i>. (counts: !ArabicRoleCounts,index: int(i)): void =
   if index < 4 then let val ()=bufn_set32(counts,index,0) in zero_counts(counts,index+1) end else ()
