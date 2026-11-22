@@ -38,7 +38,10 @@ in
 end
 
 fun fuzz_rand(s: &int >> _): int = let
-  val r = anth_iand(iadd(imul(s, 1103515245), 12345), SIGNED_INT_MAX_VALUE)
+  (* Exact product in 64 bits, reduced modulo 2^31: the old 32-bit wrap is now an overflow abort. *)
+  val x = g0int2int_int_llint(s) * 1103515245LL + 12345LL
+  val m = x mod 2147483648LL
+  val r = airlock_i32(if m < 0LL then m + 2147483648LL else m)
   val () = s := r
 in
   r
