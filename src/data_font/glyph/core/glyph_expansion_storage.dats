@@ -15,5 +15,5 @@ implement glyph_expansion_append(plan,entry) = let val+ ~GlyphExpansionPlan(rows
   val extra=if entry.view.matched then isub(entry.view.count,1) else 0
 in GlyphExpansionPlan(rows,count,filled+1,iadd(added,extra),iadd(matches,if entry.view.matched then 1 else 0)) end
 implement glyph_expansion_get(plan,index) = let val+ GlyphExpansionPlan(rows,count,filled,added,matches)=plan in
-  arrayptr_get_at<GlyphExpansion>(rows,g1int2uint_int_size(airlock_below(index,count))) end
+  arrayptr_get_at<GlyphExpansion>(rows,g1int2uint_int_size(index)) end
 implement glyph_expansion_dispose(plan) = let val+ ~GlyphExpansionPlan(rows,count,filled,added,matches)=plan in arrayptr_free(rows) end

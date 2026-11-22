@@ -53,8 +53,8 @@ fun copy_font_if_nonempty(src: !Buf, dst: &Buf >> Buf): void =
     buffer_append_all(dst, src)
   ) else ()
 
-fun apply_loaded_prefs(
-  content: !Buf, font_p: &Buf >> Buf, font_px: &int >> int, doc_font_px: &int >> int, sidew: &int >> int
+fun apply_loaded_prefs{n:nat}(
+  content: !BufN(n), font_p: &Buf >> Buf, font_px: &int >> int, doc_font_px: &int >> int, sidew: &int >> int
 ): void = let
   var tmp_fp = buf_make(BUF_SZ_PATH)
   val () = buffer_clear(tmp_fp)
@@ -74,7 +74,9 @@ fun read_and_apply_prefs(
   val r_ok = read_file(path_str, content)
 in
   if r_ok then let
+    val () = buf_index_var(content)
     val () = apply_loaded_prefs(content, font_p, font_px, doc_font_px, sidew)
+    val () = buf_unindex_var(content)
     val () = buf_free(content)
   in
     true

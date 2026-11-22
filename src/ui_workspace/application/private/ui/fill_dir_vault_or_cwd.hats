@@ -146,11 +146,15 @@ fun del_go(ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
 fun strip_into_run {k:nat} .<k>. (left: int(k), src: !Buf, dst: &Buf >> _, i: int): void =
   if left = 0 then buffer_preserve(dst)
   else let
-    val c = buf_get(src, i)
-    val drop = ieq(c, 42) orelse ieq(c, 61) orelse ieq(c, 91) orelse ieq(c, 93) orelse ieq(c, 96)
-    val () = push_if(dst, toggle_of(not(drop)), c)
+    val c = buf_peek(src, i)
   in
-    strip_into_run(left - 1, src, dst, iadd(i, 1))
+    if c < 0 then buffer_preserve(dst)
+    else let
+      val drop = ieq(c, 42) orelse ieq(c, 61) orelse ieq(c, 91) orelse ieq(c, 93) orelse ieq(c, 96)
+      val () = push_if(dst, toggle_of(not(drop)), c)
+    in
+      strip_into_run(left - 1, src, dst, iadd(i, 1))
+    end
   end
 
 fun strip_into(src: !Buf, dst: &Buf >> _, i: int): void =

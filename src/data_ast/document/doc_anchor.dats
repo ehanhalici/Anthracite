@@ -136,31 +136,48 @@ fun index_prepare(d: !Doc,index: &Buf >> _): void =
     val ()=block_entries(airlock_nat(doc_nlines(d)),d,index,stack,cursor,0,run)
     val ()=buf_free(stack)
   in heading_entries(airlock_nat(doc_nnodes(d)),d,index,0) end
-fun label_equal{n:nat} .<n>. (left: int(n),d: !Doc,anchor: !Buf,source: int,query: int): bool =
-  if left = 0 then true else ieq(doc_byte(d,source),buf_get(anchor,query))
-    andalso label_equal(left-1,d,anchor,iadd(source,1),iadd(query,1))
+(* The label occupies l bytes of the anchor text at offset o (o + l <= its length m). *)
+fun label_equal{a,o,l:nat | o+l <= a} .<l>. (left: int(l),d: !Doc,anchor: !BufN(a),source: int,query: int(o)): bool =
+  if left = 0 then true else ieq(doc_byte(d,source),bufn_get(anchor,query))
+    andalso label_equal(left-1,d,anchor,iadd(source,1),query+1)
 (* Entry e of count: words 1+6e..6+6e (header word first); 4*(1+6*count) <= c is
    checked once in index_find_open, so every entry word is proven. *)
 fun entry_word{c,n:nat | 4*(1+6*n) <= c}{e:nat | e < n}{f:nat | f < 6}(
   index: !BufN(c),count: int(n),e: int(e),field: int(f)): int = bufn_get32(index,1+6*e+field)
-fun index_find{c,n:nat | 4*(1+6*n) <= c}{e:nat | e <= n} .<n-e>. (d: !Doc,index: !BufN(c),count: int(n),anchor: !Buf,offset: int,kind: int,e: int(e)): AnchorTarget =
+fun label_matches{a,m,o:nat | m <= a; o <= m}(d: !Doc,anchor: !BufN(a),m: int(m),offset: int(o),start: int,finish: int): bool = let
+  val [l:int] l=airlock_int(isub(finish,start))
+in if l >= 0 then (if l = m - offset then label_equal(l,d,anchor,start,offset) else false) else false end
+fun index_find{c,n,a,m,o:nat | 4*(1+6*n) <= c; m <= a; o <= m}{e:nat | e <= n} .<n-e>. (d: !Doc,index: !BufN(c),count: int(n),anchor: !BufN(a),m: int(m),offset: int(o),kind: int,e: int(e)): AnchorTarget =
   if e >= count then @{found=false,start=0,finish=0,marker=0} else let
     val start=entry_word(index,count,e,ANCHOR_LABEL_START) val finish=entry_word(index,count,e,ANCHOR_LABEL_FINISH)
-    val matches=ieq(entry_word(index,count,e,ANCHOR_KIND),kind) andalso ieq(isub(finish,start),isub(buf_len(anchor),offset))
-      andalso label_equal(airlock_nat(imax(0,isub(finish,start))),d,anchor,start,offset)
+    val matches=ieq(entry_word(index,count,e,ANCHOR_KIND),kind) andalso label_matches(d,anchor,m,offset,start,finish)
   in if matches then @{found=true,start=entry_word(index,count,e,ANCHOR_TARGET_START),finish=entry_word(index,count,e,ANCHOR_TARGET_FINISH),marker=entry_word(index,count,e,ANCHOR_MARKER)}
-    else index_find(d,index,count,anchor,offset,kind,e+1) end
-fun index_find_open(d: !Doc,index: &Buf >> _,anchor: !Buf,offset: int,kind: int): AnchorTarget = let
+    else index_find(d,index,count,anchor,m,offset,kind,e+1) end
+fun index_find_open{a,m,o:nat | m <= a; o <= m}(d: !Doc,index: &Buf >> _,anchor: !BufN(a),m: int(m),offset: int(o),kind: int): AnchorTarget = let
   val count=airlock_nat(idiv(isub(idiv(buf_len(index),WORD32_BYTES),ANCHOR_INDEX_HEADER_WORDS),ANCHOR_ENTRY_WORDS))
   val ()=buf_index_var(index)
   val ()=bufn_reserve(index,4*(1+6*count))
-  val target=index_find(d,index,count,anchor,offset,kind,0)
+  val target=index_find(d,index,count,anchor,m,offset,kind,0)
   val ()=buf_unindex_var(index)
 in target end
-implement doc_resolve_anchor(d,anchor) =
-  if ieq(buf_len(anchor),0) then @{found=true,start=0,finish=doc_len(d),marker=0} else let
-    var index=doc_anchor_index_take(d) val ()=index_prepare(d,index)
-    val block=ieq(buf_get(anchor,0),CHAR_CARET)
-    val target=index_find_open(d,index,anchor,if block then 1 else 0,if block then ANCHOR_BLOCK else ANCHOR_HEADING)
-    val ()=doc_anchor_index_put(d,index)
-  in target end
+(* The borrowed anchor text is read through an owned copy that is indexed once. *)
+fun anchor_copy(anchor: !Buf): Buf = let
+  val n=buf_len(anchor) var c: Buf=buf_make(iadd(n,1))
+  val ()=buf_append_at(c,anchor,0,n)
+in c end
+fun find_with{a,m,o:nat | m <= a; o <= m}(d: !Doc,anchor: !BufN(a),m: int(m),offset: int(o),kind: int): AnchorTarget = let
+  var index=doc_anchor_index_take(d) val ()=index_prepare(d,index)
+  val target=index_find_open(d,index,anchor,m,offset,kind)
+  val ()=doc_anchor_index_put(d,index)
+in target end
+fun resolve_nonempty{a,m:pos | m <= a}(d: !Doc,anchor: !BufN(a),m: int(m)): AnchorTarget =
+  if ieq(bufn_get(anchor,0),CHAR_CARET) then find_with(d,anchor,m,1,ANCHOR_BLOCK)
+  else find_with(d,anchor,m,0,ANCHOR_HEADING)
+fun resolve_text{a,m:nat | m <= a}(d: !Doc,anchor: !BufN(a),m: int(m)): AnchorTarget =
+  if m > 0 then resolve_nonempty(d,anchor,m) else @{found=true,start=0,finish=doc_len(d),marker=0}
+fun resolve_owned(d: !Doc,text: Buf): AnchorTarget = let
+  val copy=buf_index_open(text)
+  val target=resolve_text(d,copy,bufn_len(copy))
+  val ()=bufn_free(copy)
+in target end
+implement doc_resolve_anchor(d,anchor) = resolve_owned(d,anchor_copy(anchor))

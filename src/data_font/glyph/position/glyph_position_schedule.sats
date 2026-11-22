@@ -6,5 +6,5 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
 (* Horizontal positioning recipes currently select global features only.
    Unsupported masked schedules are rejected, never treated as global. *)
-fun glyph_position_schedule_apply(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2),
+fun glyph_position_schedule_apply{sq:nat}(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2,sq),
   m: !GlyphMetadata,p: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult

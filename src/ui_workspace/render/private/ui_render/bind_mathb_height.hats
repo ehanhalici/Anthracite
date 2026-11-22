@@ -124,34 +124,42 @@ fun seed_media(d: !Doc,lh: int): void = let
   val ()=seed_media_all(d,index,lh)
   val ()=buf_unindex_var(index)
 in doc_media_put(d,index) end
-(* Convergence loop (layout stabilises when no media height changes): no measure exists;
-   running out of fuel keeps the last computed height instead of aborting. *)
+(* Convergence loops (layout stabilises when no media height changes). A pass
+   binds the media in view and re-lays out; the loop ends when the layout version
+   no longer moves. Media heights settle within a few passes, so each loop is
+   bounded by MEDIA_CONVERGENCE_PASSES (the static metric n of the recursion).
+   Running out of passes is an explicit result: the pair is (height, converged)
+   and prepare_scheduled turns "not converged" into a pending-work mark, so the
+   next frame continues the layout instead of silently keeping the last height. *)
+#define MEDIA_CONVERGENCE_PASSES 16
 fun prepare_visible{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,
-  vault: !Buf,lh: int,width: int,mode: ViewMode): int =
-  if not(recursion_fuel_available(fuel)) then prepare_layout_geometry(f,r,d,cache,lh,width,mode) else let
+  vault: !Buf,lh: int,width: int,mode: ViewMode): @(int, bool) =
+  if fuel = 0 then @(prepare_layout_geometry(f,r,d,cache,lh,width,mode), false) else let
     val version=doc_layout_version(d)
     val ()=bind_media(f,d,cache,r,vault,lh,width,0)
     val height=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
-  in if ieq(version,doc_layout_version(d)) then height else prepare_visible(fuel-1,f,d,cache,r,vault,lh,width,mode) end
+  in if ieq(version,doc_layout_version(d)) then @(height, true) else prepare_visible(fuel-1,f,d,cache,r,vault,lh,width,mode) end
 fun prepare_nearby{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
-  lh: int,width: int,mode: ViewMode): int =
-  if not(recursion_fuel_available(fuel)) then prepare_layout_geometry(f,r,d,cache,lh,width,mode) else let
+  lh: int,width: int,mode: ViewMode): @(int, bool) =
+  if fuel = 0 then @(prepare_layout_geometry(f,r,d,cache,lh,width,mode), false) else let
   val previous=work_scope(cache)
   val version=doc_layout_version(d)
-  val visible=prepare_visible(airlock_nat(MAX_REC_FUEL),f,d,cache,r,vault,lh,width,mode)
+  val @(visible, c1)=prepare_visible(MEDIA_CONVERGENCE_PASSES,f,d,cache,r,vault,lh,width,mode)
   var overscan: EmbedWorkScope=previous val ()=overscan.band := EmbedWorkOverscan()
   val ()=work_set_scope(cache,overscan)
   val ()=bind_media(f,d,cache,r,vault,lh,width,0)
   val background=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
   val ()=work_set_scope(cache,previous)
-  val height=prepare_visible(airlock_nat(MAX_REC_FUEL),f,d,cache,r,vault,lh,width,mode)
-in if ieq(version,doc_layout_version(d)) orelse cache_work_pending(cache) then height
+  val @(height, c2)=prepare_visible(MEDIA_CONVERGENCE_PASSES,f,d,cache,r,vault,lh,width,mode)
+in if ieq(version,doc_layout_version(d)) orelse cache_work_pending(cache) then @(height, c1 andalso c2)
   else prepare_nearby(fuel-1,f,d,cache,r,vault,lh,width,mode) end
 fun prepare_scheduled(f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
   lh: int,width: int,mode: ViewMode): int = let
   val ()=seed_media(d,lh)
   val initial=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
-in prepare_nearby(airlock_nat(MAX_REC_FUEL),f,d,cache,r,vault,lh,width,mode) end
+  val @(height, converged)=prepare_nearby(MEDIA_CONVERGENCE_PASSES,f,d,cache,r,vault,lh,width,mode)
+  val ()=if converged then () else work_mark_pending(cache)
+in height end
 fun prepare_document_layout_now(f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
   lh: int,width: int,mode: ViewMode): int = let
   val scope=work_scope(cache)
@@ -235,17 +243,10 @@ in
   if sa <= sb then draw_bytes_m(f, r, d, sa, sb, x0, iadd(x0, pre_w), oy, scroll, c, scratch) else ()
 end
 
-fun buf_find_nl_m {i,n:int | i <= n} .<n - i>. (b: !Buf, n: int(n), i: int(i)): int =
-  if i < n then (
-    if ieq(buf_get(b, i), CHAR_LF) then i
-    else buf_find_nl_m(b, n, i + 1)
-  ) else n
-
 fun buf_find_nl(b: !Buf, n: int, i: int): int = let
-  val sn = airlock_int(n)
-  val si = airlock_int(i)
+  val r = buf_find_byte(b, airlock_int(i), airlock_int(n), CHAR_LF)
 in
-  if si <= sn then buf_find_nl_m(b, sn, si) else n
+  if ige(r, 0) then r else n
 end
 
 fun paint_file_m {i,n:int | i <= n} .<n - i>. (
@@ -260,7 +261,7 @@ fun paint_file_m {i,n:int | i <= n} .<n - i>. (
       val () = if igt(len, 0) then let
         val _ = font_draw_at(f, r, x, y0, b, i0, len, c)
       in () end else ()
-      val next_i0 = if ilt(eol, n) andalso ieq(buf_get(b, eol), CHAR_LF) then iadd(eol, 1) else eol
+      val next_i0 = if ilt(eol, n) andalso buf_byte_is(b, eol, CHAR_LF) then iadd(eol, 1) else eol
     in
       paint_file_m(f, r, b, n, nlines, x, lh, c, cursor_next(i0, n, next_i0), iadd(line, 1), iadd(y0, lh))
     end

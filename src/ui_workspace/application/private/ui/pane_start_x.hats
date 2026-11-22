@@ -237,7 +237,7 @@ fun drag_buf_eq(a: !Buf, b: !Buf): bool = let
   val la = buf_len(a)
   val lb = buf_len(b)
 in
-  ieq(la, lb) andalso ph_prefix_eq_m(a, b, 0, airlock_nat(imax(0, la)))
+  ieq(la, lb) andalso buf_range_eq(a, 0, b, 0, la)
 end
 
 fun drag_is_self_or_desc(src: !Buf, dst: !Buf): bool = let
@@ -245,8 +245,8 @@ fun drag_is_self_or_desc(src: !Buf, dst: !Buf): bool = let
   val dl = buf_len(dst)
 in
   if drag_buf_eq(src, dst) then true
-  else if igt(dl, sl) andalso igt(sl, 0) andalso ieq(buf_get(dst, sl), CHAR_SLASH) then
-    ph_prefix_eq_m(dst, src, 0, airlock_nat(imax(0, sl)))
+  else if igt(dl, sl) andalso igt(sl, 0) andalso buf_byte_is(dst, sl, CHAR_SLASH) then
+    buf_range_eq(dst, 0, src, 0, sl)
   else false
 end
 

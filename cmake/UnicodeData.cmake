@@ -1,6 +1,6 @@
 set(UCD_COMPILER_C "${CMAKE_CURRENT_BINARY_DIR}/unicode_compile_dats.c")
 anthracite_ats_compile(${UCD_COMPILER_C} ${CMAKE_CURRENT_SOURCE_DIR}/tools/unicode/unicode_compile.dats
-  INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tools/script)
 add_executable(unicode_compile EXCLUDE_FROM_ALL ${UCD_COMPILER_C}
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c")

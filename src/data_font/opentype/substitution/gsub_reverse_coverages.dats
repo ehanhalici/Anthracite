@@ -25,6 +25,7 @@ fun consume{back,look:nat}(font: !Buf,info: GsubReverseInfo(back,look),
   | ~CoverageCacheRejected(e) => ReverseRejected(e)
   | ~CoverageCacheAccepted(cache) => validated(font,info,cache) end
 implement gsub_reverse_coverages(font,info) = let
-  val fields=gsub_reverse_fields(info)
+  var fields: Buf=gsub_reverse_fields(info)
   val floor=iadd(info.output,imul(info.count,2))
-in consume(font,info,fields,ot_cov_cache_read(font,info.span,fields,floor,info.glyphs)) end
+val result=ot_cov_cache_read(font,info.span,fields,floor,info.glyphs)
+in consume(font,info,fields,result) end

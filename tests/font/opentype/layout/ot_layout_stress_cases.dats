@@ -14,6 +14,7 @@ staload "data_font/opentype/layout/ot_layout_feature_set.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
+#include "font/opentype/layout/ot_layout_plan_probe.hats"
 
 (* Maximum unsigned-16 reference arrays remain legal even with duplicates. *)
 fun language_fixture(): Buf = let
@@ -26,10 +27,10 @@ fun feature_fixture(): Buf = let
   val ()=buf_resize(b,131134)
   val ()=buf_set_len(b,131134)
 in b end
-fun single(plan: !OtStagePlan(1)): int =
+fun single{n,m:nat}(plan: !OtStagePlan(1,n,m)): int =
   if ine(ot_plan_lookup_count(plan),1) then 1
-  else if ine(ot_plan_lookup(plan,0),0) orelse ine(ot_plan_feature_count(plan,0),1) then 1
-  else if ine(ot_plan_feature(plan,0,0),0) then 1 else 0
+  else if ine(probe_lookup(plan,0),0) orelse ine(probe_count(plan,0),1) then 1
+  else if ine(probe_owner(plan,0,0),0) then 1 else 0
 fun selected(b: !Buf,t: !OtLayoutTable(1,0),set: !OtFeatureSet): int = let
   val info=ot_layout_info(t)
   val lang=ot_language_default(b,ot_script_select(b,info,layout_tag("latn")))
