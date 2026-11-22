@@ -6,6 +6,11 @@ staload "data_font/opentype/definition/gdef_types.sats"
 macdef GLYPH_STORAGE_BYTES_LIMIT = 268435456 (* total bytes of one storage's three column sets *)
 macdef GLYPH_COMPONENT_LIMIT = 268435456 (* sum of ligature components a node may accumulate *)
 macdef GLYPH_RUN_OUTPUT_LIMIT = 268435456 (* glyph ids one multiple substitution may emit *)
+macdef GLYPH_ALLOCATION_BYTES_LIMIT = 268435456 (* bytes of auxiliary tables (stacks, windows, arenas, lookup maps) one pass may allocate *)
+(* Work budget, not a recursion metric: the number of lookup/walk steps one lookup may spend on hostile font input
+   before it is rejected as GlyphPassCapacity / PositionCapacity (tests rely on the rejection). Loops that spend it
+   carry their own metric (the remaining count itself or the list length). *)
+macdef GLYPH_WORK_BUDGET = 268435456
 datatype GlyphSourceProperties = GlyphSourceRaw | GlyphSourceUnicode
 datatype GlyphRunPhase(int) = RunNominal(0) | RunSubstitution(1) | RunPositioning(2) | RunFrozen(3)
 datatype GlyphLife = GlyphVacant | GlyphLive | GlyphRemoved

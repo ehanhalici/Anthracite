@@ -34,7 +34,7 @@ fun walk{n,j,k,c,d:nat} .<k>. (left: int(k),b: !Buf,t: !OtLigationTables(j,j),m:
     val ()=visited := iadd(visited,1) and ()=matches := iadd(matches,if result.matched then 1 else 0)
   in case+ result.status of | GlyphPassApplied() => walk(left-1,b,t,m,s,meta,f,set,selection,result.next,glyphs,nodes,weights,remaining,visited,matches)
     | GlyphPassDomain() => result.status | GlyphPassReference() => result.status | GlyphPassCapacity() => result.status end
-implement glyph_ligature_walk(b,t,m,s,meta,f,set,selection,glyphs,nodes,weights,visited,matches) = let var remaining: int=MAX_REC_FUEL
+implement glyph_ligature_walk(b,t,m,s,meta,f,set,selection,glyphs,nodes,weights,visited,matches) = let var remaining: int=GLYPH_WORK_BUDGET
 in case+ glyph_storage_link(s,meta.head) of
   | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),b,t,m,s,meta,f,set,selection,~1,glyphs,nodes,weights,remaining,visited,matches)
   | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),b,t,m,s,meta,f,set,selection,first,glyphs,nodes,weights,remaining,visited,matches)

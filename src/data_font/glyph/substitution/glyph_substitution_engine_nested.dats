@@ -11,12 +11,12 @@ fun walk{n:nat} .<n>. (left: int(n),b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMet
       val event=glyph_substitution_transition(b,g,m,run,o,w,depth,generation,remaining)
     in case+ event.kind of | SubReturned() => event | SubFault() => event
       | SubContinue() => walk(left-1,b,g,m,run,o,w,event.depth,generation,remaining) end
-fun prepare(w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,lookup: int,node: int,generation: int): void = let
+fun prepare(w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,lookup: int,node: int,generation: int): bool = let
   val+ @GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,maximum)=w
   val ()=glyph_context_arena_reset(arena)
-  val ()=glyph_substitution_stack_set(stack,0,glyph_substitution_frame_enter(lookup,node,generation))
+  val ok=glyph_substitution_stack_set(stack,0,glyph_substitution_frame_enter(lookup,node,generation))
   prval ()=fold@(w)
-in () end
-implement glyph_substitution_nested(b,g,m,run,lookup,node,o,w,generation,remaining) = let
-  val ()=prepare(w,lookup,node,generation)
-in walk(airlock_nat(imax(0,remaining)),b,g,m,run,o,w,0,generation,remaining) end
+in ok end
+implement glyph_substitution_nested(b,g,m,run,lookup,node,o,w,generation,remaining) =
+  if prepare(w,lookup,node,generation) then walk(airlock_nat(imax(0,remaining)),b,g,m,run,o,w,0,generation,remaining)
+  else glyph_substitution_event_fault(GlyphPassReference())

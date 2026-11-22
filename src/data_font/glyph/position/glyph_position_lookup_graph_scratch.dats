@@ -4,7 +4,7 @@ staload "data_font/glyph/position/glyph_position_lookup_workspace.sats"
 implement glyph_position_lookup_graph_scratch(b,g,m,s,meta,scale,selection,d,lookup,w,capacity,matches) = let
   val+ OtPositionGraph(font,glyphs,limits,entries)=g val+ OtPositionGraphEntries(pf,gc | rows,count,filled)=entries
   val workspace=glyph_position_lookup_workspace_make(glyph_storage_count(s),meta.used,count,capacity)
-  var remaining: int=isub(MAX_REC_FUEL,imul(meta.live,iadd(count,1)))
+  var remaining: int=isub(GLYPH_WORK_BUDGET,imul(meta.live,iadd(count,1)))
   val prepared=glyph_position_lookup_workspace_prepare(b,g,m,s,meta,selection,workspace)
   val status=if glyph_position_ready(prepared) then
     glyph_position_lookup_workspace_walk(b,g,m,s,meta,scale,selection,d,lookup,w,workspace,remaining,matches) else prepared

@@ -21,7 +21,7 @@ implement glyph_window_make(limits) = let
   val total=g0int2int_int_llint(limits.back)+g0int2int_int_llint(limits.input)+g0int2int_int_llint(limits.look)
 in if ilt(limits.back,0) orelse ilt(limits.input,1) orelse ilt(limits.look,0)
   then WindowRejected(WindowReference())
-  else if total > g0int2int_int_llint(idiv(MAX_REC_FUEL,8)) then WindowRejected(WindowCapacity()) else let
+  else if total > g0int2int_int_llint(idiv(GLYPH_ALLOCATION_BYTES_LIMIT,8)) then WindowRejected(WindowCapacity()) else let
     val count=airlock_i32(total)
     val glyphs=buf_make(imul(count,4)) and nodes=buf_make(imul(count,4))
   in WindowAllocated(GlyphContextWindow(glyphs,nodes,limits,count)) end end

@@ -10,7 +10,7 @@ fun execute(b: !Buf,stage: !GlyphPositionStage,m: !GlyphMetadata,p: GlyphPositio
   val+ GlyphPositionStage(g,ids,selection,count)=stage
   val+ OtPositionGraph(font,glyphs,limits,entries)=g val+ OtPositionGraphEntries(pf,gc | rows,total,filled)=entries
   val workspace=glyph_position_lookup_workspace_make(glyph_storage_count(s),meta.used,total,capacity)
-  var applied: int=0 and matches: int=0 and remaining: int=isub(MAX_REC_FUEL,imul(meta.live,iadd(total,1)))
+  var applied: int=0 and matches: int=0 and remaining: int=isub(GLYPH_WORK_BUDGET,imul(meta.live,iadd(total,1)))
   val prepared=glyph_position_lookup_workspace_prepare(b,g,m,s,meta,selection,workspace)
   val status=if glyph_position_ready(prepared) then
     glyph_position_stage_walk(b,stage,m,s,meta,scale,d,w,workspace,remaining,applied,matches) else prepared

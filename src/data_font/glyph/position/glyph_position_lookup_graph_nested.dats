@@ -12,5 +12,6 @@ fun walk{n,f:nat} .<f>. (left: int(f),b: !Buf,g: !OtPositionGraph,m: !GlyphMetad
   in case+ event.kind of | GraphReturned() => event.result | GraphFault() => event.result
     | GraphContinue() => walk(left-1,b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,active,event.depth,remaining) end
 implement glyph_position_lookup_graph_nested(b,g,m,s,meta,scale,c,selection,d,lookup,node,parents,w,stack,map,active,remaining) = let
-  val ()=glyph_position_lookup_graph_stack_set(stack,0,glyph_position_lookup_graph_enter(lookup,node))
-in walk(airlock_nat(imax(0,remaining)),b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,active,0,remaining) end
+  val ok=glyph_position_lookup_graph_stack_set(stack,0,glyph_position_lookup_graph_enter(lookup,node))
+in if ok then walk(airlock_nat(imax(0,remaining)),b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,active,0,remaining)
+  else @{status=PositionReference(),next= ~1,matched=false} end

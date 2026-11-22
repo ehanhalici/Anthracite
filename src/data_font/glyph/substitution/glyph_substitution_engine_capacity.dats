@@ -10,7 +10,7 @@ fun budget(run: !GlyphRun(1),limits: OtContextLimits): GlyphSubstitutionCapacity
   val ligature=g0int2int_int_llint(limits.input)*12LL
   (* A uint16 Multiple sequence has at most 65,535 outputs. Account for
      the output buffer's power-of-two growth, plus old/new copy overlap. *)
-  val remaining=g0int2int_int_llint(MAX_REC_FUEL)-source-window-ligature-65536LL*8LL
+  val remaining=g0int2int_int_llint(GLYPH_ALLOCATION_BYTES_LIMIT)-source-window-ligature-65536LL*8LL
   val columnBudget=remaining/2LL and contextBudget=remaining/2LL
   val frameBytes=g0int2int_int_llint(g0uint2int_size_int(sizeof<GlyphSubstitutionFrame>))*2LL
   val rows=columnBudget/(columns*2LL)

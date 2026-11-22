@@ -20,5 +20,5 @@ implement glyph_substitution_schedule_budget(b,g,s,m,run,remaining) = let
 in if not(glyph_substitution_ready(status)) then SubStageResult(run,status,0,0)
   else if ieq(info.count,0) then SubStageResult(run,GlyphPassApplied(),0,0)
   else allocated(b,g,s,m,run,remaining) end
-implement glyph_substitution_schedule_apply(b,g,s,m,run) = let var remaining: int=MAX_REC_FUEL
+implement glyph_substitution_schedule_apply(b,g,s,m,run) = let var remaining: int=GLYPH_WORK_BUDGET
 in glyph_substitution_schedule_budget(b,g,s,m,run,remaining) end

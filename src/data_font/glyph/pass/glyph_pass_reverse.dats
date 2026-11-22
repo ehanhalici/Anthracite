@@ -13,5 +13,5 @@ in case+ status of
   | GlyphPassDomain() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0)
   | GlyphPassReference() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0)
   | GlyphPassCapacity() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0) end
-implement glyph_pass_reverse(b,t,m,run,selection) = let var remaining: int=MAX_REC_FUEL
+implement glyph_pass_reverse(b,t,m,run,selection) = let var remaining: int=GLYPH_WORK_BUDGET
 in glyph_pass_reverse_budget(b,t,m,run,selection,remaining) end

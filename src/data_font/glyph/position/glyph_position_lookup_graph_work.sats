@@ -18,8 +18,10 @@ fun glyph_position_lookup_graph_enter(lookup: int,node: int): GlyphPositionLooku
 fun glyph_position_lookup_graph_frame(old: GlyphPositionLookupGraphFrame,step: GlyphPositionLookupGraphStep): GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_action(old: GlyphPositionLookupGraphFrame): GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_stack_make(maximum: int): GlyphPositionLookupGraphStack
-fun glyph_position_lookup_graph_stack_get(stack: !GlyphPositionLookupGraphStack,index: int): GlyphPositionLookupGraphFrame
-fun glyph_position_lookup_graph_stack_set(stack: !GlyphPositionLookupGraphStack,index: int,value: GlyphPositionLookupGraphFrame): void
+(* A depth outside the stack is reported (FrameMissing / false); nothing is read or written then. *)
+datavtype GlyphPositionLookupGraphFrameRead = GraphFrameFound of GlyphPositionLookupGraphFrame | GraphFrameMissing
+fun glyph_position_lookup_graph_stack_get(stack: !GlyphPositionLookupGraphStack,index: int): GlyphPositionLookupGraphFrameRead
+fun glyph_position_lookup_graph_stack_set(stack: !GlyphPositionLookupGraphStack,index: int,value: GlyphPositionLookupGraphFrame): bool
 fun glyph_position_lookup_graph_stack_dispose(stack: GlyphPositionLookupGraphStack): void
 fun glyph_position_lookup_graph_stack_reserve(stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,needed: int): GlyphPositionStatus
 fun glyph_position_lookup_graph_capacity(lookups: int,meta: GlyphRunMeta,limits: OtContextLimits): GlyphPositionLookupGraphCapacity

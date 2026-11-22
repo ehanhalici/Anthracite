@@ -25,8 +25,12 @@ fun matrix_read(b: !Buf, p: int, flags: int): GlyphMatrix =
     @{xx=f214(b,p),xy=f214(b,iadd(p,4)),yx=f214(b,iadd(p,2)),yy=f214(b,iadd(p,6))}
   else @{xx=1.0,xy=0.0,yx=0.0,yy=1.0}
 
-fun component_arg(b: !Buf, p: int, flags: int): int = let
-  val value = if has(flags,1) then sfnt_be16(b,p) else buf_get(b,p)
+(* Both arguments lie in the span checked by glyph_component_read: two bytes after the glyph index and flags (one
+   big-endian pair read) or two words; no raw byte offset is needed. *)
+fun component_arg(b: !Buf, at: int, second: bool, flags: int): int = let
+  val pair = sfnt_be16(b,iadd(at,4))
+  val value = if has(flags,1) then (if second then sfnt_be16(b,iadd(at,6)) else pair)
+    else (if second then imod(pair,256) else idiv(pair,256))
   val modulus = if has(flags,1) then WORD16_MODULUS else 256
 in if has(flags,2) andalso ige(value,idiv(modulus,2)) then isub(value,modulus) else value end
 
@@ -40,8 +44,8 @@ fun component_record(b: !Buf, span: SfntSpan, offset: int, flags: int): GlyphCom
   val at = iadd(span.offset,offset)
   val step = if has(flags,1) then 2 else 1
   val q = iadd(at,iadd(4,imul(step,2)))
-  val a = component_arg(b,iadd(at,4),flags)
-  val c = component_arg(b,iadd(at,iadd(4,step)),flags)
+  val a = component_arg(b,at,false,flags)
+  val c = component_arg(b,at,true,flags)
 in @{glyph=sfnt_be16(b,iadd(at,2)),placement=placement_of(flags,a,c),matrix=matrix_read(b,q,flags),
   next=iadd(offset,iadd(4,iadd(imul(step,2),matrix_size(flags)))),more=has(flags,32),
   use_metrics=has(flags,512),round_grid=has(flags,4),instructions=has(flags,256)} end
