@@ -1,5 +1,5 @@
 fun image_slice_size(d: !Doc, st: int, en: int): @(int, int) = let
-  val pipe = find_last_pipe_with_fuel(airlock_nat(MAX_REC_FUEL), d, isub(en, 1), st)
+  val pipe = find_last_pipe(d, isub(en, 1), st)
   val parse_st = if ige(pipe, st) then iadd(pipe, 1) else st
 in
   parse_image_size_str(d, parse_st, en)
@@ -15,7 +15,7 @@ fun trim_brackets(d: !Doc, st: int, en: int): int =
 fun image_node_size_fallback(d: !Doc, i: int): @(int, int) = let
   val nst = doc_node_start(d, i)
   val nen = trim_brackets(d, nst, doc_node_end(d, i))
-  val pipe = find_last_pipe_with_fuel(airlock_nat(MAX_REC_FUEL), d, isub(nen, 1), nst)
+  val pipe = find_last_pipe(d, isub(nen, 1), nst)
 in
   if ige(pipe, nst) then image_slice_size(d, iadd(pipe, 1), nen) else @(0, 0)
 end

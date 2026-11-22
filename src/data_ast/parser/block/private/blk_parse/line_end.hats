@@ -1,76 +1,54 @@
-fun line_end_fuel_exhausted(d: !Doc, p: int, len: int): int = anth_die_int()
-
-fun line_end_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, len: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, len) then p
-    else let
-      val b = doc_byte(d, p)
-    in
-      if ieq(b, CHAR_LF) then (
-        if igt(p, 0) andalso ieq(doc_byte(d, isub(p, 1)), CHAR_CR) then isub(p, 1) else p
-      ) else line_end_with_fuel(recfuel - 1, d, iadd(p, 1), len)
-    end
-  ) else line_end_fuel_exhausted(d, p, len)
+(* left = len - p bytes remain; each step consumes one, so the scan ends at len. *)
+fun line_end_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+  if left = 0 then p
+  else let
+    val b = doc_byte(d, p)
+  in
+    if ieq(b, CHAR_LF) then (
+      if igt(p, 0) andalso ieq(doc_byte(d, isub(p, 1)), CHAR_CR) then isub(p, 1) else p
+    ) else line_end_left(left - 1, d, iadd(p, 1))
+  end
 
 implement line_end(d, ls) =
-  line_end_with_fuel(airlock_nat(MAX_REC_FUEL), d, ls, doc_len(d))
+  line_end_left(airlock_nat(imax(0, isub(doc_len(d), ls))), d, ls)
 
-fun line_next_fuel_exhausted(d: !Doc, p: int, len: int): int = anth_die_int()
-
-fun line_next_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, len: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, len) then p
-    else if ieq(doc_byte(d, p), CHAR_LF) then iadd(p, 1)
-    else line_next_with_fuel(recfuel - 1, d, iadd(p, 1), len)
-  ) else line_next_fuel_exhausted(d, p, len)
+fun line_next_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+  if left = 0 then p
+  else if ieq(doc_byte(d, p), CHAR_LF) then iadd(p, 1)
+  else line_next_left(left - 1, d, iadd(p, 1))
 
 implement line_next(d, ls) =
-  line_next_with_fuel(airlock_nat(MAX_REC_FUEL), d, ls, doc_len(d))
+  line_next_left(airlock_nat(imax(0, isub(doc_len(d), ls))), d, ls)
 
-fun indent_cols_fuel_exhausted(d: !Doc, p: int, le: int, c: int): void = anth_die_void()
-
-fun indent_cols_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, le: int, c: int,
-  cols: &int >> _, next_p: &int >> _
+fun indent_cols_left{k:nat} .<k>. (
+  left: int(k), d: !Doc, p: int, c: int, cols: &int >> _, next_p: &int >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, le) then (cols := c; next_p := p)
-    else let
-      val b = doc_byte(d, p)
+  if left = 0 then (cols := c; next_p := p)
+  else let
+    val b = doc_byte(d, p)
+  in
+    if ieq(b, CHAR_SPACE) then indent_cols_left(left - 1, d, iadd(p, 1), iadd(c, 1), cols, next_p)
+    else if ieq(b, CHAR_TAB) then let
+      val next_c = imul(iadd(idiv(c, 4), 1), 4)
     in
-      if ieq(b, CHAR_SPACE) then indent_cols_with_fuel(recfuel - 1, d, iadd(p, 1), le, iadd(c, 1), cols, next_p)
-      else if ieq(b, CHAR_TAB) then let
-        val next_c = imul(iadd(idiv(c, 4), 1), 4)
-      in
-        indent_cols_with_fuel(recfuel - 1, d, iadd(p, 1), le, next_c, cols, next_p)
-      end else (cols := c; next_p := p)
-    end
-  ) else indent_cols_fuel_exhausted(d, p, le, c)
+      indent_cols_left(left - 1, d, iadd(p, 1), next_c, cols, next_p)
+    end else (cols := c; next_p := p)
+  end
 
 implement indent_cols(d, p, le, cols, next_p) =
-  indent_cols_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, le, 0, cols, next_p)
+  indent_cols_left(airlock_nat(imax(0, isub(le, p))), d, p, 0, cols, next_p)
 
-fun is_blank_fuel_exhausted(d: !Doc, p: int, le: int): bool = anth_die_bool()
-
-fun is_blank_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, le: int
-): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, le) then true
-    else let
-      val b = doc_byte(d, p)
-    in
-      if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then is_blank_with_fuel(recfuel - 1, d, iadd(p, 1), le)
-      else false
-    end
-  ) else is_blank_fuel_exhausted(d, p, le)
+fun is_blank_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): bool =
+  if left = 0 then true
+  else let
+    val b = doc_byte(d, p)
+  in
+    if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then is_blank_left(left - 1, d, iadd(p, 1))
+    else false
+  end
 
 implement is_blank(d, p, le) =
-  is_blank_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, le)
+  is_blank_left(airlock_nat(imax(0, isub(le, p))), d, p)
 
 fun stk_depth(stk: !Buf): int = idiv(buf_len(stk), 20)
 
@@ -120,19 +98,13 @@ in
   idx
 end
 
-fun count_char_fuel_exhausted(d: !Doc, p: int, le: int, ch: int, c: int): int = anth_die_int()
-
-fun count_char_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, le: int, ch: int, c: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, le) then c
-    else if ieq(doc_byte(d, p), ch) then count_char_with_fuel(recfuel - 1, d, iadd(p, 1), le, ch, iadd(c, 1))
-    else c
-  ) else count_char_fuel_exhausted(d, p, le, ch, c)
+fun count_char_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int, ch: int, c: int): int =
+  if left = 0 then c
+  else if ieq(doc_byte(d, p), ch) then count_char_left(left - 1, d, iadd(p, 1), ch, iadd(c, 1))
+  else c
 
 fun count_char(d: !Doc, p: int, le: int, ch: int): int =
-  count_char_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, le, ch, 0)
+  count_char_left(airlock_nat(imax(0, isub(le, p))), d, p, ch, 0)
 
 fun is_space_or_tab(b: int): bool = ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
 
@@ -157,26 +129,30 @@ in
   end else ()
 end
 
-fun find_close_fence_fuel_exhausted(d: !Doc, cur: int, len: int, ch: int, flen: int, c_st: &int >> _, c_en: &int >> _): bool = anth_die_bool()
-
-fun find_close_fence_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, cur: int, len: int, ch: int, flen: int,
+(* left bounds the bytes still to scan (len - cur); every line consumes at least
+   one byte, so left reaches 0 no later than cur reaches len. *)
+fun find_close_fence_left{k:nat} .<k>. (
+  left: int(k), d: !Doc, cur: int, len: int, ch: int, flen: int,
   c_st: &int >> _, c_en: &int >> _
 ): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(cur, len) then false
-    else let
-      val le = line_end(d, cur)
-      val nxt = line_next(d, cur)
-      var cols: int = 0
-      var p: int = cur
-      val () = indent_cols(d, cur, le, cols, p)
-    in
-      if ile(cols, 3) andalso ige(count_char(d, p, le, ch), flen) andalso is_blank(d, iadd(p, count_char(d, p, le, ch)), le) then (
-        c_st := cur; c_en := le; true
-      ) else find_close_fence_with_fuel(recfuel - 1, d, nxt, len, ch, flen, c_st, c_en)
-    end
-  ) else find_close_fence_fuel_exhausted(d, cur, len, ch, flen, c_st, c_en)
+  if left = 0 then false
+  else if ige(cur, len) then false
+  else let
+    val le = line_end(d, cur)
+    val nxt = line_next(d, cur)
+    var cols: int = 0
+    var p: int = cur
+    val () = indent_cols(d, cur, le, cols, p)
+  in
+    if ile(cols, 3) andalso ige(count_char(d, p, le, ch), flen) andalso is_blank(d, iadd(p, count_char(d, p, le, ch)), le) then (
+      c_st := cur; c_en := le; true
+    ) else find_close_fence_left(left - 1, d, nxt, len, ch, flen, c_st, c_en)
+  end
+
+fun find_close_fence(
+  d: !Doc, cur: int, len: int, ch: int, flen: int, c_st: &int >> _, c_en: &int >> _
+): bool =
+  find_close_fence_left(airlock_nat(imax(0, isub(len, cur))), d, cur, len, ch, flen, c_st, c_en)
 
 (* left = le - p bytes remain; each step consumes one, so the scan ends at le. *)
 fun skip_spaces_left{k:nat} .<k>. (left: int k, d: !Doc, p: int, le: int): int =

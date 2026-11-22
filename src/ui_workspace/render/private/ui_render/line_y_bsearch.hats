@@ -1,5 +1,3 @@
-fun line_y_bsearch(d: !Doc, docy: int, lo: int, hi: int, best: int): int = line_y_bsearch_with_fuel(airlock_nat(MAX_REC_FUEL), d, docy, lo, hi, best)
-
 fun line_at_y(d: !Doc, docy: int, i: int, best: int): int =
   line_y_bsearch(d, docy, 0, isub(doc_nlines(d), 1), 0)
 
@@ -10,8 +8,6 @@ in
   if ile(n, 1) then 0
   else line_at_y(d, docy, 0, 0)
 end
-
-fun plain_rows_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy: int, safe_lh: int, wc: int, row: int, rows: int, scratch: &Buf >> _): void = anth_die_void()
 
 fun plain_row_step(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy: int, safe_lh: int, wc: int, row: int, rows: int, scratch: &Buf >> _): void = let
   val rst = (if wc > 0 then doc_advance_cps(d, st, en, imul(row, wc)) else st) : int
@@ -28,17 +24,21 @@ in
   if ilt(iadd(row, 1), rows) then draw_wrap_arrow(f, r, ax, row_y, col_muted()) else ()
 end
 
-fun plain_rows_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, st: int, en: int,
-  colx: int, yy: int, safe_lh: int, wc: int, row: int, rows: int, scratch: &Buf >> _
+fun plain_rows_m {i,n:int | i <= n} .<n - i>. (
+  f: !Font, r: !Rend, d: !Doc, st: int, en: int,
+  colx: int, yy: int, safe_lh: int, wc: int, row: int(i), rows: int(n), scratch: &Buf >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(row, rows) then let
-      val () = plain_row_step(f, r, d, st, en, colx, yy, safe_lh, wc, row, rows, scratch)
-    in
-      plain_rows_with_fuel(recfuel - 1, f, r, d, st, en, colx, yy, safe_lh, wc, iadd(row, 1), rows, scratch)
-    end else ()
-  ) else plain_rows_fuel_exhausted(f, r, d, st, en, colx, yy, safe_lh, wc, row, rows, scratch)
+  if row < rows then let
+    val () = plain_row_step(f, r, d, st, en, colx, yy, safe_lh, wc, row, rows, scratch)
+  in
+    plain_rows_m(f, r, d, st, en, colx, yy, safe_lh, wc, row + 1, rows, scratch)
+  end else ()
+
+fun plain_rows(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy: int, safe_lh: int, wc: int, rows: int, scratch: &Buf >> _): void = let
+  val sr = airlock_int(rows)
+in
+  if sr >= 0 then plain_rows_m(f, r, d, st, en, colx, yy, safe_lh, wc, 0, sr, scratch) else ()
+end
 
 fun visual_measure_w(
   d: !Doc, i0: int, p: int, f: !Font, r: !Rend, scratch: &Buf >> _
@@ -68,61 +68,87 @@ in
   end
 end
 
-fun visual_fit_prefix_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i0: int, lo: int, hi: int,
-  max_w: int, f: !Font, r: !Rend, scratch: &Buf >> _
-): int =
-  if recursion_fuel_available(recfuel) then let
-    val res = visual_fit_step(d, i0, lo, hi, max_w, f, r, scratch)
+fun visual_fit_fallback(d: !Doc, i0: int, lo: int, hi: int): int =
+  if ieq(lo, i0) then doc_advance_cps(d, i0, hi, 1) else lo
+
+(* Bisection on the byte interval [lo, hi]: a step that does not strictly
+   shrink it (not produced by visual_fit_step) ends in the one-codepoint fallback. *)
+fun visual_fit_prefix_m {l,h:int | l <= h} .<h - l>. (
+  d: !Doc, i0: int, lo: int(l), hi: int(h), max_w: int, f: !Font, r: !Rend, scratch: &Buf >> _
+): int = let
+  val res = airlock_int(visual_fit_step(d, i0, lo, hi, max_w, f, r, scratch))
+in
+  if res < 0 then let
+    val nh = 0 - res
   in
-    if ilt(res, 0) then
-      visual_fit_prefix_with_fuel(recfuel - 1, d, i0, lo, ~res, max_w, f, r, scratch)
-    else if ieq(res, lo) orelse ieq(res, hi) then res
-    else
-      visual_fit_prefix_with_fuel(recfuel - 1, d, i0, res, hi, max_w, f, r, scratch)
-  end else (if ieq(lo, i0) then doc_advance_cps(d, i0, hi, 1) else lo)
+    if nh >= lo then (
+      if nh < hi then visual_fit_prefix_m(d, i0, lo, nh, max_w, f, r, scratch)
+      else visual_fit_fallback(d, i0, lo, hi)
+    ) else visual_fit_fallback(d, i0, lo, hi)
+  end
+  else if res = lo then res
+  else if res = hi then res
+  else if res > lo then (
+    if res < hi then visual_fit_prefix_m(d, i0, res, hi, max_w, f, r, scratch)
+    else visual_fit_fallback(d, i0, lo, hi)
+  ) else visual_fit_fallback(d, i0, lo, hi)
+end
+
+fun visual_fit_prefix(d: !Doc, i0: int, lo: int, hi: int, max_w: int, f: !Font, r: !Rend, scratch: &Buf >> _): int = let
+  val sl = airlock_int(lo)
+  val sh = airlock_int(hi)
+in
+  if sl <= sh then visual_fit_prefix_m(d, i0, sl, sh, max_w, f, r, scratch)
+  else visual_fit_fallback(d, i0, lo, hi)
+end
 
 fun plain_px_end(f: !Font, r: !Rend, d: !Doc, st: int, en: int, max_w: int, scratch: &Buf >> _): int = let
   val width = visual_measure_w(d, st, en, f, r, scratch)
 in
-  if igt(width, max_w) then visual_fit_prefix_with_fuel(airlock_nat(MAX_REC_FUEL), d, st, st, en, max_w, f, r, scratch) else en
+  if igt(width, max_w) then visual_fit_prefix(d, st, st, en, max_w, f, r, scratch) else en
 end
 
-fun plain_px_count_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, st: int, en: int, max_w: int, scratch: &Buf >> _): int = anth_die_int()
-
-fun plain_px_count_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, st: int, en: int, max_w: int, scratch: &Buf >> _, rows: int
+fun plain_px_count_m {s,e:int | s <= e} .<e - s>. (
+  f: !Font, r: !Rend, d: !Doc, st: int(s), en: int(e), max_w: int, scratch: &Buf >> _, rows: int
 ): int =
-  if recursion_fuel_available(recfuel) then
-    if ige(st, en) then rows else let
-      val next = plain_px_end(f, r, d, st, en, max_w, scratch)
-    in
-      plain_px_count_with_fuel(recfuel - 1, f, r, d, next, en, max_w, scratch, iadd(rows, 1))
-    end
-  else plain_px_count_fuel_exhausted(f, r, d, st, en, max_w, scratch)
+  if st < en then let
+    val next = plain_px_end(f, r, d, st, en, max_w, scratch)
+  in
+    plain_px_count_m(f, r, d, cursor_next(st, en, next), en, max_w, scratch, iadd(rows, 1))
+  end else rows
 
-fun plain_px_draw_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy: int, lh: int, max_w: int, row: int, scratch: &Buf >> _): void = anth_die_void()
+fun plain_px_count(f: !Font, r: !Rend, d: !Doc, st: int, en: int, max_w: int, scratch: &Buf >> _, rows: int): int = let
+  val ss = airlock_int(st)
+  val se = airlock_int(en)
+in
+  if ss <= se then plain_px_count_m(f, r, d, ss, se, max_w, scratch, rows) else rows
+end
 
-fun plain_px_draw_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, st: int, en: int,
+fun plain_px_draw_m {s,e:int | s <= e} .<e - s>. (
+  f: !Font, r: !Rend, d: !Doc, st: int(s), en: int(e),
   colx: int, yy: int, lh: int, max_w: int, row: int, scratch: &Buf >> _
 ): void =
-  if recursion_fuel_available(recfuel) then
-    if ige(st, en) then () else let
-      val next = plain_px_end(f, r, d, st, en, max_w, scratch)
-      val base_x = row_base_pos(f, r, d, st, next, colx, scratch)
-      val scap = buf_cap(scratch)
-      val n = doc_slice_buf(d, st, next, scratch, scap)
-      val tw = if igt(n, 0) then font_width_buf(f, r, scratch, n) else 0
-      val row_y = iadd(yy, imul(row, lh))
-      val is_rtl = if igt(n, 0) then ui_text_line_direction_code(f, scratch, n) else 0
-      val ax = if igt(is_rtl, 0) then imax(colx, isub(base_x, 12)) else iadd(base_x, tw)
-      val () = if igt(n, 0) then seen_int(font_draw_buf(f, r, base_x, row_y, scratch, n, col_text())) else ()
-      val () = if ilt(next, en) then draw_wrap_arrow(f, r, ax, row_y, col_muted()) else ()
-    in
-      plain_px_draw_with_fuel(recfuel - 1, f, r, d, next, en, colx, yy, lh, max_w, iadd(row, 1), scratch)
-    end
-  else plain_px_draw_fuel_exhausted(f, r, d, st, en, colx, yy, lh, max_w, row, scratch)
+  if st < en then let
+    val next = plain_px_end(f, r, d, st, en, max_w, scratch)
+    val base_x = row_base_pos(f, r, d, st, next, colx, scratch)
+    val scap = buf_cap(scratch)
+    val n = doc_slice_buf(d, st, next, scratch, scap)
+    val tw = if igt(n, 0) then font_width_buf(f, r, scratch, n) else 0
+    val row_y = iadd(yy, imul(row, lh))
+    val is_rtl = if igt(n, 0) then ui_text_line_direction_code(f, scratch, n) else 0
+    val ax = if igt(is_rtl, 0) then imax(colx, isub(base_x, 12)) else iadd(base_x, tw)
+    val () = if igt(n, 0) then seen_int(font_draw_buf(f, r, base_x, row_y, scratch, n, col_text())) else ()
+    val () = if ilt(next, en) then draw_wrap_arrow(f, r, ax, row_y, col_muted()) else ()
+  in
+    plain_px_draw_m(f, r, d, cursor_next(st, en, next), en, colx, yy, lh, max_w, iadd(row, 1), scratch)
+  end else ()
+
+fun plain_px_draw(f: !Font, r: !Rend, d: !Doc, st: int, en: int, colx: int, yy: int, lh: int, max_w: int, row: int, scratch: &Buf >> _): void = let
+  val ss = airlock_int(st)
+  val se = airlock_int(en)
+in
+  if ss <= se then plain_px_draw_m(f, r, d, ss, se, colx, yy, lh, max_w, row, scratch) else ()
+end
 
 fun draw_single_plain_row(f: !Font,r: !Rend,d: !Doc,start: int,finish: int,colx: int,y: int,scratch: &Buf >> _): void = let
   val capacity=buf_cap(scratch)
@@ -146,20 +172,23 @@ in
   in
     if rows <= 1 then draw_single_plain_row(f,r,d,st,en,colx,yy,scratch)
     else
-      plain_rows_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, st, en, colx, yy, safe_lh, wc, 0, rows, scratch)
+      plain_rows(f, r, d, st, en, colx, yy, safe_lh, wc, rows, scratch)
   end
 end
 
-fun plain_lines_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, li: int, li_end: int, nlines: int, colx: int, oy: int, safe_lh: int, scroll: int, scratch: &Buf >> _): void = anth_die_void()
+fun plain_lines_m {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !Doc, li: int(i), li_end: int(n), nlines: int, colx: int, oy: int, safe_lh: int, scroll: int, scratch: &Buf >> _): void =
+  if li < li_end then let
+    val () = draw_plain_line(f, r, d, li, nlines, colx, oy, safe_lh, scroll, scratch)
+  in
+    plain_lines_m(f, r, d, li + 1, li_end, nlines, colx, oy, safe_lh, scroll, scratch)
+  end else ()
 
-fun plain_lines_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, li: int, li_end: int, nlines: int, colx: int, oy: int, safe_lh: int, scroll: int, scratch: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(li, li_end) then let
-      val () = draw_plain_line(f, r, d, li, nlines, colx, oy, safe_lh, scroll, scratch)
-    in
-      plain_lines_with_fuel(recfuel - 1, f, r, d, iadd(li, 1), li_end, nlines, colx, oy, safe_lh, scroll, scratch)
-    end else ()
-  ) else plain_lines_fuel_exhausted(f, r, d, li, li_end, nlines, colx, oy, safe_lh, scroll, scratch)
+fun plain_lines(f: !Font, r: !Rend, d: !Doc, li: int, li_end: int, nlines: int, colx: int, oy: int, safe_lh: int, scroll: int, scratch: &Buf >> _): void = let
+  val si = airlock_int(li)
+  val se = airlock_int(li_end)
+in
+  if si <= se then plain_lines_m(f, r, d, si, se, nlines, colx, oy, safe_lh, scroll, scratch) else ()
+end
 
 fun draw_plain_doc(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, pw: int, ph: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
   val nlines = doc_nlines(d)
@@ -168,18 +197,19 @@ fun draw_plain_doc(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, pw: int, ph:
   val li_end = imin(nlines, iadd(line_at_y_fast(d, iadd(scroll, ph), safe_lh), 2))
   val () = seen_int(pw)
 in
-  plain_lines_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, li_start, li_end, nlines, colx, oy, safe_lh, scroll, scratch)
+  plain_lines(f, r, d, li_start, li_end, nlines, colx, oy, safe_lh, scroll, scratch)
 end
 
-fun count_before_fuel_exhausted(d: !Doc, a: int, p: int, k0: int): int = anth_die_int()
+fun count_before_m {p,a:int | p <= a} .<a - p>. (d: !Doc, a: int(a), p: int(p), k0: int): int =
+  if p < a then count_before_m(d, a, p + 1, (if ieq(doc_byte(d, p), CHAR_LF) then iadd(k0, 1) else k0))
+  else k0
 
-fun count_before_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, a: int, p: int, k0: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, a) then k0
-    else count_before_with_fuel(recfuel - 1, d, a, iadd(p, 1), (if ieq(doc_byte(d, p), CHAR_LF) then iadd(k0, 1) else k0))
-  ) else count_before_fuel_exhausted(d, a, p, k0)
-
-fun count_before(d: !Doc, a: int, p: int, k0: int): int = count_before_with_fuel(airlock_nat(MAX_REC_FUEL), d, a, p, k0)
+fun count_before(d: !Doc, a: int, p: int, k0: int): int = let
+  val sa = airlock_int(a)
+  val sp = airlock_int(p)
+in
+  if sp <= sa then count_before_m(d, sa, sp, k0) else k0
+end
 
 implement font_arrow_w(f, r) = let
   var gm: gmet = @{ax= 0, bx= 0, top= 0, bw= 0, bh= 0, x0= 0, y0= 0, ok= Off}

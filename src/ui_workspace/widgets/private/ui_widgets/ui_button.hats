@@ -234,10 +234,9 @@ in
 end
 
 
-fun fit_next_index(p: ptr, n: int, i: int): int = let
+fun fit_step {n:int}{i:int} (p: ptr, n: int(n), i: int(i)): [k:int | 1 <= k; k <= 4] int(k) = let
   val b = mem_byte(p, n, i)
-  val step = if ilt(b, 128) then 1 else if ilt(b, 224) then 2 else if ilt(b, 240) then 3 else 4
 in
-  imin(n, iadd(i, step))
+  if ilt(b, 128) then 1 else if ilt(b, 224) then 2 else if ilt(b, 240) then 3 else 4
 end
 

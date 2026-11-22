@@ -131,6 +131,23 @@ sayılır: çözülemeyen sembol, parametre sayısı, tip sınıfı veya tamsay�
 farkı. Aynı genişlikte işaret farkı ve makro bağlamaları not olarak listelenir.
 C yalnızca üçüncü taraf (X11, GL), libc ve çekirdek sistem çağrıları için
 kullanılır; proje mantığı ATS2'dedir.
+`tools/lint/ats_ast_check.py` (CTest `ats_ast_check`, birim testleri
+`ats_ast_check_rules`) kapıya derleyiciden ikinci bir görüş verir: her
+`src/`, `tests/` ve `tools/script/` `.dats`/`.sats` birimi için
+`patsopt --jsonize-2` (makro/`#include` sonrası seviye-2 AST) koşar, sonuçlar
+`build/ats_ast_cache` altında dosya özetiyle önbelleğe alınır. Görür:
+`unsafe.sats`/`$UN`, `castfn`, `praxi`, gövdesiz `prfun`, `assume` (sahip
+listesine karşı), `g1ofg0`/`g0ofg1`, `case-`/`val-`, satır içi C, `mac#`/`ext#`/
+`sta#` bağlamaları, `extern val`, `$extval`, `$extfcall`, `$effmask*`, `$raise`,
+`try`, `exception`, `while`/`for`, ham `ptr0_get/set`; politika
+`ats_purity.toml`'dan okunur. Hata: politikaya aykırı yapı (`gate=MISSED`
+regex kapısının kaçırdığı, `gate=flagged` ikisinin de gördüğü) ve patsopt'un
+okuduğu ama kapının hiç taramadığı dosya (ör. ATS dışı uzantılı `#include`).
+Not: kapının işaretlediği ama AST'de karşılığı olmayan yapı, hiçbir birimin
+okumadığı `.hats`. Göremedikleri: makro kullanımlarının açılımı, statik
+bildirimler (`$extype`), düz `case` kapsamı, ATS006/ATS010..ATS016 ve C
+kaynakları; bunlar regex kapısında kalır. Çıktı:
+`event=ats_ast_check status=ok|failed files=N errors=E notes=K`.
 Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekçe ister.
 
 - **İndeksli tampon (`BufN(n)`):** Kapasite `n` statik indekstir. `bufn_get`,

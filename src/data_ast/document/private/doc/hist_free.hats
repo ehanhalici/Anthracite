@@ -208,7 +208,7 @@ implement fold_count(d) =
 fun fold_get(d: !Doc, idx: int): int =
   case+ d of
   | @DOC(s) => let
-      val v = buf_get32(s.folds, iadd(imul(idx, 4), 0))
+      val v = buf_get32(s.folds, idx)
     in
       fold@(d); v
     end
@@ -216,7 +216,7 @@ fun fold_get(d: !Doc, idx: int): int =
 fun fold_set(d: !Doc, idx: int, v: int): void =
   case+ d of
   | @DOC(s) => let
-      val () = buf_set32(s.folds, iadd(imul(idx, 4), 0), v)
+      val () = buf_set32(s.folds, idx, v)
     in
       fold@(d)
     end

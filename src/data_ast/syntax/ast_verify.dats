@@ -9,25 +9,20 @@ staload "data_ast/syntax/ast.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast_verify.sats"
 
-fun v_i1_fuel_exhausted(d: !Doc, i: int, n: int): bool = anth_die_bool()
+(* The checks below walk nodes i..n-1 (left = n - i remaining, one per step). *)
+fun v_i1_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): bool =
+  if left = 0 then true
+  else let
+    val st = doc_node_start(d, i)
+    val prev_ok = if i > 0 then st >= doc_node_start(d, isub(i, 1)) else true
+    val p = doc_node_parent(d, i)
+    val p_ok = if p >= 0 then p < i else true
+  in
+    if prev_ok andalso p_ok then v_i1_left(left - 1, d, iadd(i, 1))
+    else false
+  end
 
-fun v_i1_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, n: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then true
-    else let
-      val st = doc_node_start(d, i)
-      val prev_ok = if i > 0 then st >= doc_node_start(d, isub(i, 1)) else true
-      val p = doc_node_parent(d, i)
-      val p_ok = if p >= 0 then p < i else true
-    in
-      if prev_ok andalso p_ok then v_i1_with_fuel(recfuel - 1, d, iadd(i, 1), n)
-      else false
-    end
-  ) else v_i1_fuel_exhausted(d, i, n)
-
-fun verify_i1(d: !Doc, n: int): bool = v_i1_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, n)
-
-fun v_i2_fuel_exhausted(d: !Doc, i: int, n: int): bool = anth_die_bool()
+fun verify_i1(d: !Doc, n: int): bool = v_i1_left(airlock_nat(imax(0, n)), d, 0)
 
 fun v_i2_node(d: !Doc, i: int, n: int): bool = let
   val p = doc_node_parent(d, i)
@@ -42,128 +37,104 @@ in
   p_ok andalso sub_ok andalso fc_ok andalso sib_ok
 end
 
-fun v_i2_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, n: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then true
-    else if v_i2_node(d, i, n) then v_i2_with_fuel(recfuel - 1, d, iadd(i, 1), n)
-    else false
-  ) else v_i2_fuel_exhausted(d, i, n)
+fun v_i2_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): bool =
+  if left = 0 then true
+  else if v_i2_node(d, i, n) then v_i2_left(left - 1, d, iadd(i, 1), n)
+  else false
 
-fun verify_i2(d: !Doc, n: int): bool = v_i2_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, n)
+fun verify_i2(d: !Doc, n: int): bool = v_i2_left(airlock_nat(imax(0, n)), d, 0, n)
 
-fun v_i3_child_fuel_exhausted(d: !Doc, c: int, st: int, en: int, n: int): bool = anth_die_bool()
-
-fun v_i3_child_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, c: int, st: int, en: int, n: int
+(* A sibling chain visits distinct nodes, so it has at most n links; a longer
+   chain is a cycle and violates the invariant. *)
+fun v_i3_child_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, c: int, st: int, en: int, n: int
 ): bool =
-  if recursion_fuel_available(recfuel) then (
-    if c < 0 orelse c >= n then true
-    else let
-      val c_st = doc_node_start(d, c)
-      val c_en = doc_node_end(d, c)
-      val in_bounds = c_st >= st andalso c_en <= en
-      val next_c = doc_node_next_sib(d, c)
-      val ord_ok = if next_c >= 0 andalso next_c < n then c_en <= doc_node_start(d, next_c) else true
-    in
-      if in_bounds andalso ord_ok then v_i3_child_with_fuel(recfuel - 1, d, next_c, st, en, n)
-      else false
-    end
-  ) else v_i3_child_fuel_exhausted(d, c, st, en, n)
+  if c < 0 orelse c >= n then true
+  else if left = 0 then false
+  else let
+    val c_st = doc_node_start(d, c)
+    val c_en = doc_node_end(d, c)
+    val in_bounds = c_st >= st andalso c_en <= en
+    val next_c = doc_node_next_sib(d, c)
+    val ord_ok = if next_c >= 0 andalso next_c < n then c_en <= doc_node_start(d, next_c) else true
+  in
+    if in_bounds andalso ord_ok then v_i3_child_left(left - 1, d, next_c, st, en, n)
+    else false
+  end
 
-fun v_i3_fuel_exhausted(d: !Doc, i: int, n: int): bool = anth_die_bool()
+fun v_i3_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): bool =
+  if left = 0 then true
+  else let
+    val fc = doc_node_first_child(d, i)
+    val st = doc_node_start(d, i)
+    val en = doc_node_end(d, i)
+    val c_ok = if fc >= 0 then v_i3_child_left(airlock_nat(imax(0, n)), d, fc, st, en, n) else true
+  in
+    if c_ok then v_i3_left(left - 1, d, iadd(i, 1), n)
+    else false
+  end
 
-fun v_i3_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, n: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then true
-    else let
-      val fc = doc_node_first_child(d, i)
-      val st = doc_node_start(d, i)
-      val en = doc_node_end(d, i)
-      val c_ok = if fc >= 0 then v_i3_child_with_fuel(recfuel - 1, d, fc, st, en, n) else true
-    in
-      if c_ok then v_i3_with_fuel(recfuel - 1, d, iadd(i, 1), n)
-      else false
-    end
-  ) else v_i3_fuel_exhausted(d, i, n)
+fun verify_i3(d: !Doc, n: int): bool = v_i3_left(airlock_nat(imax(0, n)), d, 0, n)
 
-fun verify_i3(d: !Doc, n: int): bool = v_i3_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, n)
+fun v_i4_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, len: int): bool =
+  if left = 0 then true
+  else let
+    val st = doc_node_start(d, i)
+    val en = doc_node_end(d, i)
+  in
+    if st >= 0 andalso st < en andalso en <= len then v_i4_left(left - 1, d, iadd(i, 1), len)
+    else false
+  end
 
-fun v_i4_fuel_exhausted(d: !Doc, i: int, n: int, len: int): bool = anth_die_bool()
-
-fun v_i4_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, n: int, len: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then true
-    else let
-      val st = doc_node_start(d, i)
-      val en = doc_node_end(d, i)
-    in
-      if st >= 0 andalso st < en andalso en <= len then v_i4_with_fuel(recfuel - 1, d, iadd(i, 1), n, len)
-      else false
-    end
-  ) else v_i4_fuel_exhausted(d, i, n, len)
-
-fun verify_i4(d: !Doc, n: int, len: int): bool = v_i4_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, n, len)
+fun verify_i4(d: !Doc, n: int, len: int): bool = v_i4_left(airlock_nat(imax(0, n)), d, 0, len)
 
 fun is_gutter_byte(b: int): bool =
   b = 32 orelse b = 9 orelse b = 10 orelse b = 13 orelse b = 62
 
-fun v_gap_fuel_exhausted(d: !Doc, p: int, end_p: int): bool = anth_die_bool()
+fun v_gap_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int): bool =
+  if left = 0 then true
+  else if is_gutter_byte(doc_byte(d, p)) then v_gap_left(left - 1, d, iadd(p, 1))
+  else false
 
-fun v_gap_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: int, end_p: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if p >= end_p then true
-    else if is_gutter_byte(doc_byte(d, p)) then v_gap_with_fuel(recfuel - 1, d, iadd(p, 1), end_p)
+fun v_gap(d: !Doc, p: int, end_p: int): bool =
+  v_gap_left(airlock_nat(imax(0, isub(end_p, p))), d, p)
+
+fun v_i5_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): bool =
+  if left = 0 then true
+  else let
+    val sib = doc_node_next_sib(d, i)
+    val gap_ok =
+      if sib >= 0 andalso sib < n then
+        v_gap(d, doc_node_end(d, i), doc_node_start(d, sib))
+      else true
+  in
+    if gap_ok then v_i5_left(left - 1, d, iadd(i, 1), n)
     else false
-  ) else v_gap_fuel_exhausted(d, p, end_p)
+  end
 
-fun v_i5_fuel_exhausted(d: !Doc, i: int, n: int): bool = anth_die_bool()
+fun verify_i5(d: !Doc, n: int): bool = v_i5_left(airlock_nat(imax(0, n)), d, 0, n)
 
-fun v_i5_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, n: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then true
-    else let
-      val sib = doc_node_next_sib(d, i)
-      val gap_ok =
-        if sib >= 0 andalso sib < n then
-          v_gap_with_fuel(recfuel - 1, d, doc_node_end(d, i), doc_node_start(d, sib))
-        else true
-    in
-      if gap_ok then v_i5_with_fuel(recfuel - 1, d, iadd(i, 1), n)
-      else false
-    end
-  ) else v_i5_fuel_exhausted(d, i, n)
-
-fun verify_i5(d: !Doc, n: int): bool = v_i5_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, n)
-
-fun v_i6_fuel_exhausted(d: !Doc, i: int, n: int): bool = anth_die_bool()
-
-fun v_i6_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, n: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then true
-    else let
-      val dp = doc_node_depth(d, i)
-      val p = doc_node_parent(d, i)
-      val dp_ok = if p < 0 then dp = 0 else dp = iadd(doc_node_depth(d, p), 1)
-    in
-      if dp_ok then v_i6_with_fuel(recfuel - 1, d, iadd(i, 1), n)
-      else false
-    end
-  ) else v_i6_fuel_exhausted(d, i, n)
-
-fun verify_i6(d: !Doc, n: int): bool = v_i6_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, n)
-
-fun v_i7_fuel_exhausted(d: !Doc, i: int, n: int, max_dp: int): bool = anth_die_bool()
-
-fun v_i7_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, n: int, max_dp: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then true
-    else if doc_node_depth(d, i) <= max_dp then v_i7_with_fuel(recfuel - 1, d, iadd(i, 1), n, max_dp)
+fun v_i6_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): bool =
+  if left = 0 then true
+  else let
+    val dp = doc_node_depth(d, i)
+    val p = doc_node_parent(d, i)
+    val dp_ok = if p < 0 then dp = 0 else dp = iadd(doc_node_depth(d, p), 1)
+  in
+    if dp_ok then v_i6_left(left - 1, d, iadd(i, 1))
     else false
-  ) else v_i7_fuel_exhausted(d, i, n, max_dp)
+  end
+
+fun verify_i6(d: !Doc, n: int): bool = v_i6_left(airlock_nat(imax(0, n)), d, 0)
+
+fun v_i7_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, max_dp: int): bool =
+  if left = 0 then true
+  else if doc_node_depth(d, i) <= max_dp then v_i7_left(left - 1, d, iadd(i, 1), max_dp)
+  else false
 
 fun verify_i7(d: !Doc, n: int): bool =
   if n > MAX_NODES then false
-  else v_i7_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, n, MAX_BLOCK_DEPTH + MAX_INLINE_DEPTH + 2)
+  else v_i7_left(airlock_nat(imax(0, n)), d, 0, MAX_BLOCK_DEPTH + MAX_INLINE_DEPTH + 2)
 
 (* KH1..KH6 have kind codes 2..7 (doc.sats kind_code, total over NodeKind). *)
 fun h_level(k: NodeKind): int = let val code = kind_code(k) in
@@ -178,16 +149,12 @@ in
   else true
 end
 
-fun v_i8_fuel_exhausted(d: !Doc, i: int, n: int): bool = anth_die_bool()
+fun v_i8_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): bool =
+  if left = 0 then true
+  else if v_i8_check(d, i) then v_i8_left(left - 1, d, iadd(i, 1))
+  else false
 
-fun v_i8_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, n: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then true
-    else if v_i8_check(d, i) then v_i8_with_fuel(recfuel - 1, d, iadd(i, 1), n)
-    else false
-  ) else v_i8_fuel_exhausted(d, i, n)
-
-fun verify_i8(d: !Doc, n: int): bool = v_i8_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, n)
+fun verify_i8(d: !Doc, n: int): bool = v_i8_left(airlock_nat(imax(0, n)), d, 0)
 
 implement ast_verify(d) = let
   val n = doc_nnodes(d)

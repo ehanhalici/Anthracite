@@ -125,48 +125,47 @@ fun math_char_to_sub(c: int): string =
   else if ieq(c, 110) then "ₙ" else if ieq(c, 109) then "ₘ"
   else ""
 
-fun scan_alpha_end_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then p
-    else if is_latex_alpha(doc_byte(d, p)) then scan_alpha_end_with_fuel(recfuel - 1, d, iadd(p, 1), en)
-    else p
+fun scan_alpha_end_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e)): int =
+  if p < e then (
+    if is_latex_alpha(doc_byte(d, p)) then scan_alpha_end_m(d, p + 1, e) else p
   ) else p
 
-fun scan_alpha_end(d: !Doc, p: int, en: int): int =
-  scan_alpha_end_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en)
+fun scan_alpha_end(d: !Doc, p: int, en: int): int = let
+  val sp = airlock_int(p)
+  val se = airlock_int(en)
+in
+  if sp <= se then scan_alpha_end_m(d, sp, se) else p
+end
 
-fun math_skip_sp_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then p
-    else if is_math_space(doc_byte(d, p)) then math_skip_sp_with_fuel(recfuel - 1, d, iadd(p, 1), en)
-    else p
+fun math_skip_sp_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e)): int =
+  if p < e then (
+    if is_math_space(doc_byte(d, p)) then math_skip_sp_m(d, p + 1, e) else p
   ) else p
 
-fun math_skip_sp(d: !Doc, p: int, en: int): int =
-  math_skip_sp_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en)
+fun math_skip_sp(d: !Doc, p: int, en: int): int = let
+  val sp = airlock_int(p)
+  val se = airlock_int(en)
+in
+  if sp <= se then math_skip_sp_m(d, sp, se) else p
+end
 
-fun find_brace_close_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int, depth: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then en
-    else let
-      val b = doc_byte(d, p)
-    in
-      if ieq(b, 123) then find_brace_close_with_fuel(recfuel - 1, d, iadd(p, 1), en, iadd(depth, 1))
-      else if ieq(b, 125) then (
-        if ile(depth, 1) then p
-        else find_brace_close_with_fuel(recfuel - 1, d, iadd(p, 1), en, isub(depth, 1))
-      ) else find_brace_close_with_fuel(recfuel - 1, d, iadd(p, 1), en, depth)
-    end
-  ) else en
+fun find_brace_close_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e), depth: int): int =
+  if p < e then let
+    val b = doc_byte(d, p)
+  in
+    if ieq(b, 123) then find_brace_close_m(d, p + 1, e, iadd(depth, 1))
+    else if ieq(b, 125) then (
+      if ile(depth, 1) then p
+      else find_brace_close_m(d, p + 1, e, isub(depth, 1))
+    ) else find_brace_close_m(d, p + 1, e, depth)
+  end else e
 
-fun find_brace_close(d: !Doc, p: int, en: int): int =
-  find_brace_close_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, 1)
+fun find_brace_close(d: !Doc, p: int, en: int): int = let
+  val sp = airlock_int(p)
+  val se = airlock_int(en)
+in
+  if sp <= se then find_brace_close_m(d, sp, se, 1) else en
+end
 
 fun math_script_scalar(d: !Doc,p: int,en: int,out: &Buf >> _,superscript: bool): int = let
   val finish=doc_advance_cps(d,p,en,1)
@@ -174,38 +173,42 @@ fun math_script_scalar(d: !Doc,p: int,en: int,out: &Buf >> _,superscript: bool):
   val symbol=if superscript then math_char_to_sup(byte) else math_char_to_sub(byte)
   val ()=if igt(c_strlen(symbol),0) then buffer_append_string(out,symbol) else let
     val ()=buf_push(out,if superscript then CHAR_CARET else CHAR_UNDERSCORE)
-  in doc_buf_push_slice_with_fuel(airlock_nat(MAX_REC_FUEL),d,p,finish,p,out) end
+  in doc_buf_push_range(d,p,finish,out) end
 in finish end
 
-fun convert_sup_run_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int, out: &Buf >> _
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then ()
-    else let
-      val next = math_script_scalar(d,p,en,out,true)
-    in
-      convert_sup_run_with_fuel(recfuel - 1, d, next, en, out)
-    end
-  ) else ()
+fun convert_sup_run_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e), out: &Buf >> _): void =
+  if p < e then let
+    val next = math_script_scalar(d,p,e,out,true)
+  in
+    convert_sup_run_m(d, cursor_next(p, e, next), e, out)
+  end else ()
+
+fun convert_sup_run(d: !Doc, p: int, en: int, out: &Buf >> _): void = let
+  val sp = airlock_int(p)
+  val se = airlock_int(en)
+in
+  if sp <= se then convert_sup_run_m(d, sp, se, out) else ()
+end
 
 fun convert_sup(d: !Doc, p: int, en: int, out: &Buf >> _): int =
   if ige(p, en) then p
   else if ieq(doc_byte(d, p), CHAR_LBRACE) then let
     val close = find_brace_close(d, iadd(p, 1), en)
-    val () = convert_sup_run_with_fuel(airlock_nat(MAX_REC_FUEL), d, iadd(p, 1), close, out)
+    val () = convert_sup_run(d, iadd(p, 1), close, out)
   in
     if ilt(close, en) then iadd(close, 1) else close
   end else math_script_scalar(d,p,en,out,true)
 
-fun convert_sub_run_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int, out: &Buf >> _
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then ()
-    else let
-      val next = math_script_scalar(d,p,en,out,false)
-    in
-      convert_sub_run_with_fuel(recfuel - 1, d, next, en, out)
-    end
-  ) else ()
+fun convert_sub_run_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e), out: &Buf >> _): void =
+  if p < e then let
+    val next = math_script_scalar(d,p,e,out,false)
+  in
+    convert_sub_run_m(d, cursor_next(p, e, next), e, out)
+  end else ()
+
+fun convert_sub_run(d: !Doc, p: int, en: int, out: &Buf >> _): void = let
+  val sp = airlock_int(p)
+  val se = airlock_int(en)
+in
+  if sp <= se then convert_sub_run_m(d, sp, se, out) else ()
+end

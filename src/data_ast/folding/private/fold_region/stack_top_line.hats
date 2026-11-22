@@ -75,60 +75,64 @@ in
   end else ()
 end
 
-fun stack_unwind_heading_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), stk: &Buf >> _, regions: &Buf >> _, rank: int, cur_line: int, d: !Doc
+(* left = frames on the stack; every recursive step pops exactly one frame. *)
+fun stack_unwind_heading_left {k:nat} .<k>. (
+  left: int(k), stk: &Buf >> _, regions: &Buf >> _, rank: int, cur_line: int, d: !Doc
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if stack_is_empty(stk) then ()
+  if left = 0 then ()
+  else let
+    val top_r = stack_top_rank(stk)
+  in
+    if igt(top_r, 0) andalso ilt(top_r, rank) then ()
     else let
-      val top_r = stack_top_rank(stk)
+      val () = stack_pop_one(stk, regions, cur_line, d)
     in
-      if igt(top_r, 0) andalso ilt(top_r, rank) then ()
-      else let
-        val () = stack_pop_one(stk, regions, cur_line, d)
-      in
-        stack_unwind_heading_with_fuel(recfuel - 1, stk, regions, rank, cur_line, d)
-      end
+      stack_unwind_heading_left(left - 1, stk, regions, rank, cur_line, d)
     end
-  ) else ()
+  end
 
-fun stack_unwind_indent_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), stk: &Buf >> _, regions: &Buf >> _, ind: int, cur_line: int, d: !Doc
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if stack_is_empty(stk) then ()
-    else let
-      val top_r = stack_top_rank(stk)
-      val top_i = stack_top_ind(stk)
-    in
-      if igt(top_r, 0) orelse ilt(top_i, ind) then stack_extend_last(stk, cur_line)
-      else let
-        val () = stack_pop_one(stk, regions, cur_line, d)
-      in
-        stack_unwind_indent_with_fuel(recfuel - 1, stk, regions, ind, cur_line, d)
-      end
-    end
-  ) else ()
+fun stack_unwind_heading(stk: &Buf >> _, regions: &Buf >> _, rank: int, cur_line: int, d: !Doc): void =
+  stack_unwind_heading_left(airlock_nat(stack_frame_count(stk)), stk, regions, rank, cur_line, d)
 
-fun stack_drain_all_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), stk: &Buf >> _, regions: &Buf >> _, nlines: int, d: !Doc
+fun stack_unwind_indent_left {k:nat} .<k>. (
+  left: int(k), stk: &Buf >> _, regions: &Buf >> _, ind: int, cur_line: int, d: !Doc
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if stack_is_empty(stk) then ()
+  if left = 0 then ()
+  else let
+    val top_r = stack_top_rank(stk)
+    val top_i = stack_top_ind(stk)
+  in
+    if igt(top_r, 0) orelse ilt(top_i, ind) then stack_extend_last(stk, cur_line)
     else let
-      val () = stack_pop_one(stk, regions, nlines, d)
+      val () = stack_pop_one(stk, regions, cur_line, d)
     in
-      stack_drain_all_with_fuel(recfuel - 1, stk, regions, nlines, d)
+      stack_unwind_indent_left(left - 1, stk, regions, ind, cur_line, d)
     end
-  ) else ()
+  end
+
+fun stack_unwind_indent(stk: &Buf >> _, regions: &Buf >> _, ind: int, cur_line: int, d: !Doc): void =
+  stack_unwind_indent_left(airlock_nat(stack_frame_count(stk)), stk, regions, ind, cur_line, d)
+
+fun stack_drain_all_left {k:nat} .<k>. (
+  left: int(k), stk: &Buf >> _, regions: &Buf >> _, nlines: int, d: !Doc
+): void =
+  if left = 0 then ()
+  else let
+    val () = stack_pop_one(stk, regions, nlines, d)
+  in
+    stack_drain_all_left(left - 1, stk, regions, nlines, d)
+  end
+
+fun stack_drain_all(stk: &Buf >> _, regions: &Buf >> _, nlines: int, d: !Doc): void =
+  stack_drain_all_left(airlock_nat(stack_frame_count(stk)), stk, regions, nlines, d)
 
 fun process_indented_line(
   d: !Doc, line: int, start: int, finish: int, stk: &Buf >> _, regions: &Buf >> _
 ): void =
-  if line_is_empty_with_fuel(airlock_nat(MAX_REC_FUEL), d, start, finish) then ()
+  if line_is_empty(d, start, finish) then ()
   else let
-    val indent = line_visual_indent_with_fuel(airlock_nat(MAX_REC_FUEL), d, start, finish, 0)
-    val () = stack_unwind_indent_with_fuel(airlock_nat(MAX_REC_FUEL), stk, regions, indent, line, d)
+    val indent = line_visual_indent(d, start, finish)
+    val () = stack_unwind_indent(stk, regions, indent, line, d)
   in
     stack_push(stk, line, indent, 0, line)
   end
@@ -145,23 +149,20 @@ in
     val rank = line_heading_rank(d, st, en)
   in
     if igt(rank, 0) then let
-      val () = stack_unwind_heading_with_fuel(airlock_nat(MAX_REC_FUEL), stk, regions, rank, line, d)
+      val () = stack_unwind_heading(stk, regions, rank, line, d)
       val () = stack_push(stk, line, 0, rank, line)
     in
     end else process_indented_line(d, line, st, en, stk, regions)
   end
 end
 
-fun scan_lines_m_fuel_exhausted(): void = anth_die_void()
-
-fun scan_lines_with_fuel {c:nat}{recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, line: int, nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c)
+(* left = nlines - line lines remain; each step processes one. *)
+fun scan_lines_left {c:nat}{k:nat} .<k>. (
+  left: int(k), d: !Doc, line: int, nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c)
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if line >= nlines then ()
-    else let
-      val () = process_one_line(d, line, stk, regions, delim_buf, nlines)
-    in
-      scan_lines_with_fuel(recfuel - 1, d, iadd(line, 1), nlines, stk, regions, delim_buf)
-    end
-  ) else scan_lines_m_fuel_exhausted()
+  if left = 0 then ()
+  else let
+    val () = process_one_line(d, line, stk, regions, delim_buf, nlines)
+  in
+    scan_lines_left(left - 1, d, iadd(line, 1), nlines, stk, regions, delim_buf)
+  end

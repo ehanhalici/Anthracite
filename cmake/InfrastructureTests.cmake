@@ -22,6 +22,12 @@ add_test(NAME ats_purity_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/t
 add_test(NAME c_bindings COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/c_bindings.py"
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(c_bindings PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
+# Second opinion from the compiler: patsopt --jsonize-2 on every unit, compared with the gate policy.
+add_test(NAME ats_ast_check COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/ats_ast_check.py"
+  --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(ats_ast_check PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}" TIMEOUT 900)
+add_test(NAME ats_ast_check_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_ats_ast_check.py")
+set_tests_properties(ats_ast_check_rules PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
 # Counter budgets need an X display (or Xvfb); skipped with code 77 otherwise.
 add_test(NAME performance_budgets COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/perf_budget.py"
   "$<TARGET_FILE:document_performance>" "$<TARGET_FILE:search_performance>")
@@ -55,11 +61,6 @@ add_test(NAME selftest_fixture_contracts COMMAND selftest_fixture_contracts)
 anthracite_contract_test(recursion_fuel_contracts tests/runtime/recursion_fuel_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 add_test(NAME recursion_fuel_contracts COMMAND recursion_fuel_contracts)
-foreach(mode fold query)
-  add_test(NAME recursion_fuel_${mode}_exhausted COMMAND "${CMAKE_COMMAND}"
-    "-DEXECUTABLE=$<TARGET_FILE:recursion_fuel_contracts>" "-DMODE=--${mode}"
-    -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_recursion_abort.cmake")
-endforeach()
 
 anthracite_contract_test(core_contracts tests/memory/core_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
@@ -121,6 +122,10 @@ add_test(NAME source_integrity COMMAND "${CMAKE_COMMAND}" "-DBINARY_DIR=${CMAKE_
   -P "${CMAKE_SOURCE_DIR}/cmake/SourceIntegrity.cmake")
 
 anthracite_contract_test(fold_contracts tests/folds/fold_contracts.dats)
+anthracite_contract_test(fold_many_contracts tests/folds/fold_many_contracts.dats)
+target_link_libraries(fold_many_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME fold_many_contracts COMMAND fold_many_contracts)
 anthracite_contract_test(callout_contracts tests/folds/callout_contracts.dats)
 target_link_libraries(callout_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

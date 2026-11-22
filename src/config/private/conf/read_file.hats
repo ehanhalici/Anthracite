@@ -65,28 +65,24 @@ in
   else init_dirs_sub(base, home, hlen)
 end
 
-fun match_at_fuel_exhausted(b: !Buf, p: int, k: int, slen: int, n: int, s: string): bool = anth_die_bool()
+(* left = slen - k pattern bytes remain; each step compares one. *)
+fun match_at_left {k:nat} .<k>. (left: int(k), b: !Buf, p: int, k: int, n: int, s: string): bool =
+  if left = 0 then true
+  else if ige(iadd(p, k), n) then false
+  else if ine(buf_get(b, iadd(p, k)), c_str_byte(s, k)) then false
+  else match_at_left(left - 1, b, p, iadd(k, 1), n, s)
 
-fun match_at_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, p: int, k: int, slen: int, n: int, s: string): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(k, slen) then true
-    else if ige(iadd(p, k), n) then false
-    else if ine(buf_get(b, iadd(p, k)), c_str_byte(s, k)) then false
-    else match_at_with_fuel(recfuel - 1, b, p, iadd(k, 1), slen, n, s)
-  ) else match_at_fuel_exhausted(b, p, k, slen, n, s)
+fun match_at(b: !Buf, p: int, k: int, slen: int, n: int, s: string): bool =
+  match_at_left(airlock_nat(imax(0, isub(slen, k))), b, p, k, n, s)
 
-fun match_at(b: !Buf, p: int, k: int, slen: int, n: int, s: string): bool = match_at_with_fuel(airlock_nat(MAX_REC_FUEL), b, p, k, slen, n, s)
+(* left = n - slen - p start positions remain; each step tries one. *)
+fun search_substr_left {k:nat} .<k>. (left: int(k), b: !Buf, p: int, slen: int, n: int, s: string): int =
+  if left = 0 then ~1
+  else if match_at(b, p, 0, slen, n, s) then p
+  else search_substr_left(left - 1, b, iadd(p, 1), slen, n, s)
 
-fun search_substr_fuel_exhausted(b: !Buf, p: int, slen: int, n: int, s: string): int = anth_die_int()
-
-fun search_substr_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, p: int, slen: int, n: int, s: string): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(iadd(p, slen), n) then ~1
-    else if match_at(b, p, 0, slen, n, s) then p
-    else search_substr_with_fuel(recfuel - 1, b, iadd(p, 1), slen, n, s)
-  ) else search_substr_fuel_exhausted(b, p, slen, n, s)
-
-fun search_substr(b: !Buf, p: int, slen: int, n: int, s: string): int = search_substr_with_fuel(airlock_nat(MAX_REC_FUEL), b, p, slen, n, s)
+fun search_substr(b: !Buf, p: int, slen: int, n: int, s: string): int =
+  search_substr_left(airlock_nat(imax(0, isub(isub(n, slen), p))), b, p, slen, n, s)
 
 fun find_substr(b: !Buf, s: string, from_i: int): int = let
   val n = buf_len(b)
@@ -95,47 +91,40 @@ in
   search_substr(b, from_i, slen, n, s)
 end
 
-fun skip_to_char_fuel_exhausted(b: !Buf, i: int, n: int, ch: int): int = anth_die_int()
+fun skip_to_char_left {k:nat} .<k>. (left: int(k), b: !Buf, i: int, ch: int): int =
+  if left = 0 then i
+  else if ieq(buf_get(b, i), ch) then i
+  else skip_to_char_left(left - 1, b, iadd(i, 1), ch)
 
-fun skip_to_char_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, i: int, n: int, ch: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, n) orelse ieq(buf_get(b, i), ch) then i
-    else skip_to_char_with_fuel(recfuel - 1, b, iadd(i, 1), n, ch)
-  ) else skip_to_char_fuel_exhausted(b, i, n, ch)
+fun skip_to_char(b: !Buf, i: int, n: int, ch: int): int =
+  skip_to_char_left(airlock_nat(imax(0, isub(n, i))), b, i, ch)
 
-fun skip_to_char(b: !Buf, i: int, n: int, ch: int): int = skip_to_char_with_fuel(airlock_nat(MAX_REC_FUEL), b, i, n, ch)
+fun skip_spaces_left {k:nat} .<k>. (left: int(k), b: !Buf, i: int): int =
+  if left = 0 then i
+  else let
+    val c = buf_get(b, i)
+  in
+    if ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF) then skip_spaces_left(left - 1, b, iadd(i, 1))
+    else i
+  end
 
-fun skip_spaces_fuel_exhausted(b: !Buf, i: int, n: int): int = anth_die_int()
+fun skip_spaces(b: !Buf, i: int, n: int): int =
+  skip_spaces_left(airlock_nat(imax(0, isub(n, i))), b, i)
 
-fun skip_spaces_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, i: int, n: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, n) then i
-    else let
-      val c = buf_get(b, i)
-    in
-      if ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF) then skip_spaces_with_fuel(recfuel - 1, b, iadd(i, 1), n)
-      else i
-    end
-  ) else skip_spaces_fuel_exhausted(b, i, n)
+(* left = n - i bytes remain; has_digit is false only before the first digit. *)
+fun parse_digits_sub_left {k:nat} .<k>. (left: int(k), b: !Buf, i: int, acc: int, has_digit: bool): int =
+  if left = 0 then (if has_digit then acc else 0)
+  else let
+    val c = buf_get(b, i)
+  in
+    if ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE) then
+      parse_digits_sub_left(left - 1, b, iadd(i, 1), iadd(imul(acc, 10), isub(c, CHAR_ZERO)), true)
+    else
+      acc
+  end
 
-fun skip_spaces(b: !Buf, i: int, n: int): int = skip_spaces_with_fuel(airlock_nat(MAX_REC_FUEL), b, i, n)
-
-fun parse_digits_sub_fuel_exhausted(b: !Buf, i: int, n: int, acc: int, has_digit: bool): int = anth_die_int()
-
-fun parse_digits_sub_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, i: int, n: int, acc: int, has_digit: bool): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, n) then (if has_digit then acc else 0)
-    else let
-      val c = buf_get(b, i)
-    in
-      if ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE) then
-        parse_digits_sub_with_fuel(recfuel - 1, b, iadd(i, 1), n, iadd(imul(acc, 10), isub(c, CHAR_ZERO)), true)
-      else
-        acc
-    end
-  ) else parse_digits_sub_fuel_exhausted(b, i, n, acc, has_digit)
-
-fun parse_digits_sub(b: !Buf, i: int, n: int, acc: int, has_digit: bool): int = parse_digits_sub_with_fuel(airlock_nat(MAX_REC_FUEL), b, i, n, acc, has_digit)
+fun parse_digits_sub(b: !Buf, i: int, n: int, acc: int, has_digit: bool): int =
+  parse_digits_sub_left(airlock_nat(imax(0, isub(n, i))), b, i, acc, has_digit)
 
 fun extract_str_after(b: !Buf, pos: int, dst: &Buf >> Buf): bool = let
   val n = buf_len(b)

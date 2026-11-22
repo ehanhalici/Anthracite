@@ -106,24 +106,25 @@ in
   end
 end
 
-fun draw_nodes_impl_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = anth_die_void()
-
-fun draw_nodes_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, doc_nnodes(d)) then ()
+(* The node count is read once: draw_node takes the document read-only. *)
+fun draw_nodes_m {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int(i), nn: int(n), py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void =
+  if i < nn then let
+    val y = doc_node_y(d, i)
+  in
+    if igt(y, iadd(scroll, iadd(ph, 64))) then ()
     else let
-      val y = doc_node_y(d, i)
+      val () = draw_node(f, r, d, i, ox, oy, pw, ph, scroll, lh, vault, c, scratch, py, pa, pen_x, pen_line, viewmode, hovy)
     in
-      if igt(y, iadd(scroll, iadd(ph, 64))) then ()
-      else let
-        val () = draw_node(f, r, d, i, ox, oy, pw, ph, scroll, lh, vault, c, scratch, py, pa, pen_x, pen_line, viewmode, hovy)
-      in
-        draw_nodes_impl_with_fuel(recfuel - 1, f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, iadd(i, 1), py, pa, pen_x, pen_line, viewmode, hovy)
-      end
+      draw_nodes_m(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, i + 1, nn, py, pa, pen_x, pen_line, viewmode, hovy)
     end
-  ) else draw_nodes_impl_fuel_exhausted(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, i, py, pa, pen_x, pen_line, viewmode, hovy)
+  end else ()
 
-fun draw_nodes_impl(f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = draw_nodes_impl_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, i, py, pa, pen_x, pen_line, viewmode, hovy)
+fun draw_nodes_impl(f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = let
+  val si = airlock_int(i)
+  val sn = airlock_int(doc_nnodes(d))
+in
+  if si <= sn then draw_nodes_m(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, si, sn, py, pa, pen_x, pen_line, viewmode, hovy) else ()
+end
 
 implement line_quote_prefix(d, ls, le) = let
   val p = skip_spaces(d, ls, le)
@@ -205,21 +206,24 @@ in
   end else ()
 end
 
-fun draw_sel_rows_col_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, ls: int, le: int,
-  a: int, b: int, colx: int, base_sy: int, lh: int, wc: int, row: int, rows: int, c: uint, scratch: &Buf >> _
+fun draw_sel_rows_col_m {i,n:int | i <= n} .<n - i>. (
+  f: !Font, r: !Rend, d: !Doc, ls: int, le: int,
+  a: int, b: int, colx: int, base_sy: int, lh: int, wc: int, row: int(i), rows: int(n), c: uint, scratch: &Buf >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(row, rows) then ()
-    else let
-      val rst = (if wc > 0 then doc_advance_cps(d, ls, le, imul(row, wc)) else ls) : int
-      val ren = (if wc > 0 then doc_advance_cps(d, rst, le, wc) else le) : int
-      val sy = iadd(base_sy, imul(row, lh))
-      val () = draw_sel_row_col(f, r, d, rst, ren, a, b, colx, sy, lh, c, scratch)
-    in
-      draw_sel_rows_col_with_fuel(recfuel - 1, f, r, d, ls, le, a, b, colx, base_sy, lh, wc, iadd(row, 1), rows, c, scratch)
-    end
-  ) else ()
+  if row < rows then let
+    val rst = (if wc > 0 then doc_advance_cps(d, ls, le, imul(row, wc)) else ls) : int
+    val ren = (if wc > 0 then doc_advance_cps(d, rst, le, wc) else le) : int
+    val sy = iadd(base_sy, imul(row, lh))
+    val () = draw_sel_row_col(f, r, d, rst, ren, a, b, colx, sy, lh, c, scratch)
+  in
+    draw_sel_rows_col_m(f, r, d, ls, le, a, b, colx, base_sy, lh, wc, row + 1, rows, c, scratch)
+  end else ()
+
+fun draw_sel_rows_col(f: !Font, r: !Rend, d: !Doc, ls: int, le: int, a: int, b: int, colx: int, base_sy: int, lh: int, wc: int, rows: int, c: uint, scratch: &Buf >> _): void = let
+  val sr = airlock_int(rows)
+in
+  if sr >= 0 then draw_sel_rows_col_m(f, r, d, ls, le, a, b, colx, base_sy, lh, wc, 0, sr, c, scratch) else ()
+end
 
 fun draw_sel_line_col(f: !Font, r: !Rend, d: !Doc, ls: int, le: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, c: uint, scratch: &Buf >> _): void = let
   val a = imax(ls, smin)
@@ -233,7 +237,7 @@ in
     val rows = (if wc > 0 andalso igt(cols, wc) then idiv(iadd(cols, isub(wc, 1)), wc) else 1) : int
   in
     if rows <= 1 then draw_sel_row_col(f, r, d, ls, le, a, b, colx, sy, lh, c, scratch)
-    else draw_sel_rows_col_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, ls, le, a, b, colx, sy, lh, wc, 0, rows, c, scratch)
+    else draw_sel_rows_col(f, r, d, ls, le, a, b, colx, sy, lh, wc, rows, c, scratch)
   end else ()
 end
 
