@@ -4,7 +4,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/arabic/marks/arabic_marks_types.sats"
 fun arabic_mark_step(state: ArabicMarkState,ccc: int,modifier: bool): ArabicMarkStep
-fun arabic_mark_role_code(role: ArabicMarkRole): int
+fun arabic_mark_role_code(role: ArabicMarkRole): [r:nat | r < 4] int(r)
 fun arabic_mark_role_of(code: int): ArabicMarkRole
 fun arabic_mark_unit(source: !ScalarText,index: int): ArabicMarkUnit
 fun arabic_mark_store(source: !ScalarText,index: int,unit: ArabicMarkUnit): void
