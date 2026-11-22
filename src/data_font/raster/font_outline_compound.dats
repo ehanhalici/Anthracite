@@ -21,7 +21,6 @@ staload "data_font/resources/private/font_storage.sats"
 staload "data_font/raster/private/font_outline_simple.sats"
 staload "data_font/raster/private/font_outline_compound.sats"
 
-fun outline_exhausted(): void = anth_die_void()
 
 fun outline_span(f: !Font, gid: int): SfntSpan = let
   val start = loca_at(f,gid)
@@ -41,7 +40,7 @@ fun align_component(f: !Font, placement: ComponentPlacement, parent: int, child:
       val pa = iadd(parent,placement.first)
       val pb = iadd(child,placement.second)
     in if ilt(pa,parent) orelse ige(pa,child) orelse ilt(pb,child) orelse ige(pb,finish)
-      then outline_exhausted()
+      then ()
       else translate_points(airlock_nat(isub(finish,child)),f,child,
         isub(pt_x(f,pa),pt_x(f,pb)),isub(pt_y(f,pa),pt_y(f,pb))) end
 
@@ -57,7 +56,7 @@ fun load_glyph {d:nat | d <= 9} .<9-d, 2, 0, 0>. (
     val span = outline_span(f,gid)
     val contours = file_i16(f,span.offset)
   in if ieq(span.length,0) then ()
-    else if ilt(span.length,10) then outline_exhausted()
+    else if ilt(span.length,10) then ()
     else if igt(contours,0) then decode_simple(f,iadd(span.offset,10),contours,
       xf.dx,xf.dy,xf.matrix.xx,xf.matrix.yy,xf.matrix.xy,xf.matrix.yx)
     else if ilt(contours,0) then comp_loop(f,span,10,xf,depth,font_get_point_count(f),
@@ -68,8 +67,8 @@ and comp_loop {d,k:nat | d <= 8} .<9-d, 1, k, 1>. (
   f: !Font, span: SfntSpan, p: int,
   xf: GlyphTransform, depth: int(d), parent: int, left: int(k)
 ): void =
-  if left = 0 then outline_exhausted() else case+ component_at(f,span,p) of
-  | ~InvalidComponent() => outline_exhausted()
+  if left = 0 then () else case+ component_at(f,span,p) of
+  | ~InvalidComponent() => ()
   | ~ParsedComponent(child) => let
       val () = comp_place(f,child,xf,depth,parent)
     in if child.more then comp_advance(f,span,p,child.next,xf,depth,parent,left) else () end
@@ -79,10 +78,10 @@ and comp_advance {d,k:nat | d <= 8} .<9-d, 1, k, 0>. (
   f: !Font, span: SfntSpan, p: int, next: int,
   xf: GlyphTransform, depth: int(d), parent: int, left: int(k)
 ): void =
-  if ile(next,p) then outline_exhausted() else let
+  if ile(next,p) then () else let
     val step = airlock_pos(isub(next,p))
   in if step <= left then comp_loop(f,span,next,xf,depth,parent,left - step)
-    else outline_exhausted() end
+    else () end
 
 and comp_place {d:nat | d <= 8} .<9-d, 0, 0, 0>. (
   f: !Font, child: GlyphComponent, parent_xf: GlyphTransform,

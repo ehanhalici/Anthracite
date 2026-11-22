@@ -409,12 +409,11 @@ implement sfnt_open(path) = case+ text_file_read(path) of
 implement sfnt_dispose(face) = let val+ ~SfntFace(b,info) = face in buf_free(b) end
 implement sfnt_info(face) = let val+ SfntFace(b,info) = face in info end
 
-fun search_exhausted(): int = anth_die_int()
 
 fun cmap4_search {n:nat} .<n>. (
   n: int(n), b: !Buf, span: SfntSpan, segs: int, cp: int, lo: int, hi: int
 ): int =
-  if ige(lo,hi) then 0 else if n = 0 then search_exhausted() else let
+  if ige(lo,hi) then 0 else if n = 0 then 0 else let
     val mid = iadd(lo,idiv(isub(hi,lo),2))
     val endcp = sfnt_be16(b,iadd(span.offset,iadd(14,imul(mid,2))))
     val startcp = sfnt_be16(b,iadd(span.offset,iadd(16,imul(iadd(segs,mid),2))))
@@ -425,7 +424,7 @@ fun cmap4_search {n:nat} .<n>. (
 fun cmap12_search {n:nat} .<n>. (
   n: int(n), b: !Buf, span: SfntSpan, cp: int, lo: int, hi: int
 ): int =
-  if ige(lo,hi) then 0 else if n = 0 then search_exhausted() else let
+  if ige(lo,hi) then 0 else if n = 0 then 0 else let
     val mid = iadd(lo,idiv(isub(hi,lo),2))
     val at = iadd(span.offset,iadd(16,imul(mid,12)))
     val start = sfnt_be32(b,at)
@@ -448,10 +447,9 @@ implement sfnt_metadata_empty() = let
     glyf=empty,loca=empty,cff=empty,hmtx=empty,cmap=cmap}
 in @{present=false,info=info} end
 
-fun bad_glyph(): int = anth_die_int()
 
 implement sfnt_metrics(b,info,gid) =
-  if ilt(gid,0) orelse ige(gid,info.glyphs) then @{advance=bad_glyph(),bearing=0}
+  if ilt(gid,0) orelse ige(gid,info.glyphs) then @{advance=0,bearing=0}
   else let
     val h = imin(gid,isub(info.hmetrics,1))
     val advance = sfnt_be16(b,iadd(info.hmtx.offset,imul(h,4)))

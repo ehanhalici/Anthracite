@@ -16,7 +16,6 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
-fun lookup_payload_failed(): int = anth_die_int()
 fun mark{n,m,kind:int | n >= 0; m >= 0}(b: !Buf,t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(m),node: int,p: GlyphMarkParent,next: int): GlyphPairStep =
   if not(glyph_position_ready(p.status)) then @{status=p.status,next=next,matched=false} else let
@@ -25,7 +24,7 @@ fun mark{n,m,kind:int | n >= 0; m >= 0}(b: !Buf,t: !GposMarkMatrix(kind),metadat
 implement glyph_position_lookup_payload(b,p,m,s,meta,scale,c,f,set,selection,d,node,base) = let
   val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
 in case+ p of
-  | PositionPayloadVacant() => let val failed=lookup_payload_failed() in @{status=PositionReference(),next=failed,matched=false} end
+  | PositionPayloadVacant() => @{status=PositionReference(),next= ~1,matched=false}
   | PositionPayloadSingle(t) => glyph_position_lookup_single(b,t,scale,c,node,core,links.next)
   | PositionPayloadPair(t) => glyph_position_lookup_pair(b,t,m,s,meta,scale,c,f,set,selection,node,core,links.next)
   | PositionPayloadCursive(t) => glyph_position_lookup_cursive(b,t,m,s,meta,scale,c,f,set,selection,d,node,links.next)

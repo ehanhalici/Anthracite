@@ -75,12 +75,11 @@ fun lig_at {c,n,i:nat | i < n; 28*n <= c}(descriptors: !BufN(c),count: int(n),in
 
 fun empty_lig(): GdefLigGlyph = @{span= @{offset=0,length=0},carets=0}
 (* The coverage was built over exactly count glyphs; an index past it stops the process, as buf_get32 did. *)
-fun lig_invalid(): GdefLigGlyph = let val ()=anth_die_void() in empty_lig() end
 implement gdef_carets_ligature(b,carets,glyph) = let
   val+ GdefLigCarets(descriptors,count,c)=carets
   val found=ot_coverage_index(b,c,glyph)
 in if not(found.found) then empty_lig() else let val i=airlock_int(found.index) in
-  if i < 0 then lig_invalid() else if i >= count then lig_invalid() else lig_at(descriptors,count,i) end end
+  if i < 0 then empty_lig() else if i >= count then empty_lig() else lig_at(descriptors,count,i) end end
 
 fun caret_signed16(raw: int): int = if ige(raw,WORD16_SIGN_BIT) then isub(raw,WORD16_MODULUS) else raw
 fun empty_caret(): GdefCaretValue = @{kind=CaretCoordinate(),value=0,device= @{offset=0,length=0}}

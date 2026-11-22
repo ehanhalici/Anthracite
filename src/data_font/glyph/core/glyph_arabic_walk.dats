@@ -11,6 +11,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/glyph/core/glyph_arabic_work.sats"
+(* Invariant: run list has meta.live live nodes and ends at -1 (engine-built, not font data). *)
 fun arabic_invariant(): void = anth_die_void()
 fun previous(advance: ArabicAdvance,old: int,node: int): int = case+ advance of
   | RetainPrevious() => old | ReplacePrevious() => node

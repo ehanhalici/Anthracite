@@ -14,6 +14,7 @@ implement glyph_substitution_edit_status(status) = case+ status of
   | GlyphDomain() => GlyphPassDomain() | GlyphSource() => GlyphPassReference()
   | GlyphOrder() => GlyphPassReference() | GlyphAssociationError() => GlyphPassReference()
   | GlyphOverflow() => GlyphPassCapacity()
+(* Invariant: Vacant is only the transient placeholder of an array_exch loan. *)
 fun substitution_header_failed(): int = anth_die_int()
 implement glyph_substitution_entry_header(e) = case+ e of
   | SubstitutionGraphSingle(h,t) => h | SubstitutionGraphMultiple(h,t) => h

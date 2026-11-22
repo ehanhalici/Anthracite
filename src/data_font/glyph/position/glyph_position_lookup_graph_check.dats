@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+(* Invariant: Vacant is only the transient placeholder of an array_exch loan. *)
 fun graph_check_invariant(): int = anth_die_int()
 fun header(entry: !OtPositionGraphEntry): OtLookupInfo(2) = case+ entry of
   | PositionGraphDirect(t) => let val+ OtPositionLookup(h,a,glyphs,tables)=t in h end

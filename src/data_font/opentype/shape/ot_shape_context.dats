@@ -1,5 +1,6 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 staload "os/fs.sats"
+(* Invariant: feature tag lists are compile-time literals that always parse. *)
 fun shape_literal_failed(): int = anth_die_int()
 (* Byte index i < c holds from the invariant i + left <= c. *)
 fun copy{c,i,n:nat | i+n <= c} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void =

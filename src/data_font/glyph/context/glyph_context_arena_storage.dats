@@ -1,4 +1,5 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
+(* Invariant: arena ids come from the arena itself and the maximum is a compile-time engine constant. *)
 fun arena_invariant(): int = anth_die_int()
 implement glyph_context_arena_make(maximum) =
   if ilt(maximum,0) orelse igt(maximum,idiv(MAX_REC_FUEL,16)) then let val failed=arena_invariant()

@@ -13,6 +13,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 staload "data_font/glyph/pass/glyph_pass_sequence_work.sats"
+(* Invariant: run list has meta.live live nodes and ends at -1 (engine-built, not font data). *)
 fun alternate_invariant(): int = anth_die_int()
 fun replace{n:nat}(b: !Buf,t: !OtSequenceLookup(3),s: !GlyphStorage(n),node: int,core: GlyphCore,choice: int): int = let
   val result=ot_alternate_lookup_query(b,t,core.glyph,choice)

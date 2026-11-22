@@ -98,6 +98,7 @@ fun swap_fb_loca(f: !Font): void =
       fold@(f)
     end
 
+(* Invariant: the fallback swap is always paired, so fb_file holds the swapped-out source. *)
 fun missing_fallback(): Buf = anth_die_box()
 
 fun fallback_source(file: Option_vt(Buf)): Buf = case+ file of

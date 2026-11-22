@@ -13,6 +13,7 @@ staload "data_font/opentype/context/ot_context_work.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
 fun merged(p: OtContextPattern,old: OtContextLimits): OtContextLimits =
   @{back=imax(p.backCount,old.back),input=imax(p.inputCount,old.input),look=imax(p.lookCount,old.look)}
+(* Invariant: called only after ContextAccepted, which validated every set and rule child. *)
 fun context_limits_failed(): int = anth_die_int()
 fun pattern(b: !Buf,info: OtContextInfo,child: OtChild): OtContextPattern = case+ child.kind of
   | ChildPresent() => ot_context_rule_info(b,child.span,info.mode)

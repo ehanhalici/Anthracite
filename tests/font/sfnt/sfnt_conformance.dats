@@ -57,6 +57,20 @@ fun invalid_cases(): int =
   + invalid_dword(Fixture12(),168,1114112) + invalid_dword(Fixture12(),172,3)
   + invalid_dword(Fixture12(),164,65)
 
+(* A glyph id outside 0..glyphs-1 (from a corrupt cmap) reads as an empty glyph, never aborts. *)
+fun bad_glyph_ids(): int = let
+  val b = fixture_font(Fixture4())
+in case+ sfnt_parse(b) of
+  | ~InvalidSfnt(error) => let val () = buf_free(b) in 1 end
+  | ~ValidSfnt(info) => let
+      val low = sfnt_metrics(b,info,~1)
+      val high = sfnt_metrics(b,info,info.glyphs)
+      val huge = sfnt_metrics(b,info,SIGNED_INT_MAX_VALUE)
+      val ok = ieq(low.advance,0) andalso ieq(low.bearing,0) andalso ieq(high.advance,0)
+        andalso ieq(high.bearing,0) andalso ieq(huge.advance,0) andalso ieq(huge.bearing,0)
+      val () = buf_free(b)
+    in if ok then 0 else 1 end end
+
 fun truncated {n:nat} .<n>. (n: int(n), b: !Buf, length: int, errors: int): int =
   if n = 0 then errors else let
     val () = buf_set_len(b,length)
@@ -221,6 +235,6 @@ fun run(): int = let
   val () = println!("event=sfnt_conformance mapping_errors=",good,
     " malformed_errors=",malformed," truncation_errors=",short," range_errors=",range,
     " ttc_errors=",ttc," cff_errors=",cff)
-in good + malformed + short + range + ttc + cff + missing_source() end
+in good + malformed + short + range + ttc + cff + missing_source() + bad_glyph_ids() end
 
 implement main0() = if igt(run(),0) then exit(1) else ()

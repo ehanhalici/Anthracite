@@ -33,9 +33,8 @@ implement ot_records_repeated(b,r) = ot_rows_fit(r.span,r.header,r.count,6)
 implement ot_records_unique(b,r) = ot_records_repeated(b,r)
   andalso distinct(airlock_nat(r.count),b,r,0,~1)
 
-fun records_exhausted(): int = anth_die_int()
 fun find {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,r: OtRecordList,tag: OtTag,lo: int,hi: int): int =
-  if ige(lo,hi) then ~1 else if fuel = 0 then records_exhausted() else let
+  if ige(lo,hi) then ~1 else if fuel = 0 then ~1 else let
     val mid=iadd(lo,idiv(isub(hi,lo),2))
     val value=ot_record_tag(b,r,mid)
   in if ilt(tag.code,value.code) then find(fuel-1,b,r,tag,lo,mid)
