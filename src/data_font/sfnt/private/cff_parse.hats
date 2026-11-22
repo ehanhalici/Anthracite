@@ -154,35 +154,47 @@ fun cff_dict_num(b: !Buf, p: int, limit: int, b0: int, next_p: &int >> _, val_ou
     in true end
   ) else false
 
-fun cff_dict_scan {n:nat} .<n>. (
-  recfuel: int(n), b: !Buf, p: int, limit: int, cnt: int, a: int, v: int, acc: CffDictVals
+fun cff_dict_bad(): CffDictVals =
+  @{ok=false, charstrings= ~1, priv_sz=0, priv_off= ~1, subrs= ~1, fdarray= ~1, fdselect= ~1}
+
+(* left counts the bytes still unread; every entry consumes at least one, so a
+   step that does not advance within them is a malformed dictionary. *)
+fun cff_dict_scan {k:nat} .<k, 1>. (
+  left: int(k), b: !Buf, p: int, limit: int, cnt: int, a: int, v: int, acc: CffDictVals
 ): CffDictVals =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, limit) then acc
-    else let
-      val b0 = buf_get(b, p)
+  if left = 0 then acc
+  else let
+    val b0 = buf_get(b, p)
+  in
+    if ile(b0, 21) then (
+      if ieq(b0, 12) then (
+        if igt(iadd(p, 2), limit) then cff_dict_bad()
+        else cff_dict_continue(left, b, p, iadd(p, 2), limit, 0, 0, 0, cff_dict_apply2(acc, buf_get(b, iadd(p, 1)), cnt, v))
+      ) else cff_dict_continue(left, b, p, iadd(p, 1), limit, 0, 0, 0, cff_dict_apply1(acc, b0, cnt, a, v))
+    ) else let
+      var np: int = p
+      var nv: int = 0
     in
-      if ile(b0, 21) then (
-        if ieq(b0, 12) then (
-          if igt(iadd(p, 2), limit) then @{ok=false, charstrings= ~1, priv_sz=0, priv_off= ~1, subrs= ~1, fdarray= ~1, fdselect= ~1}
-          else let val acc2 = cff_dict_apply2(acc, buf_get(b, iadd(p, 1)), cnt, v)
-          in cff_dict_scan(recfuel - 1, b, iadd(p, 2), limit, 0, 0, 0, acc2) end
-        ) else let
-          val acc2 = cff_dict_apply1(acc, b0, cnt, a, v)
-        in cff_dict_scan(recfuel - 1, b, iadd(p, 1), limit, 0, 0, 0, acc2) end
-      ) else let
-        var np: int = p
-        var nv: int = 0
-      in
-        if cff_dict_num(b, p, limit, b0, np, nv) then
-          cff_dict_scan(recfuel - 1, b, np, limit, iadd(cnt, 1), v, nv, acc)
-        else @{ok=false, charstrings= ~1, priv_sz=0, priv_off= ~1, subrs= ~1, fdarray= ~1, fdselect= ~1}
-      end
+      if cff_dict_num(b, p, limit, b0, np, nv) then
+        cff_dict_continue(left, b, p, np, limit, iadd(cnt, 1), v, nv, acc)
+      else cff_dict_bad()
     end
-  ) else @{ok=false, charstrings= ~1, priv_sz=0, priv_off= ~1, subrs= ~1, fdarray= ~1, fdselect= ~1}
+  end
+
+and cff_dict_continue {k:pos} .<k, 0>. (
+  left: int(k), b: !Buf, p: int, np: int, limit: int, cnt: int, a: int, v: int, acc: CffDictVals
+): CffDictVals =
+  if ile(np, p) then cff_dict_bad()
+  else let
+    val step = airlock_pos(isub(np, p))
+  in
+    if step < left then cff_dict_scan(left - step, b, np, limit, cnt, a, v, acc)
+    else if step = left then acc
+    else cff_dict_bad()
+  end
 
 fun cff_parse_dict(b: !Buf, span: SfntSpan): CffDictVals =
-  cff_dict_scan(airlock_nat(MAX_REC_FUEL), b, span.offset, iadd(span.offset, span.length), 0, 0, 0, cff_dict_init())
+  cff_dict_scan(airlock_nat(imax(0, span.length)), b, span.offset, iadd(span.offset, span.length), 0, 0, 0, cff_dict_init())
 
 fun cff_fdselect_valid_fmt3 {n:nat} .<n>. (
   rem: int(n), b: !Buf, p: int, nr: int, i: int, prev_first: int, glyphs: int, fd_cnt: int

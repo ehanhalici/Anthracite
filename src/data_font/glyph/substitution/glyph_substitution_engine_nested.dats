@@ -1,11 +1,12 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
-fun substitution_nested_failed(): int = anth_die_int()
+(* Every step spends at least one unit of remaining, so the budget is the measure:
+   left starts at it and reaching zero is the same capacity fault. *)
 fun walk{n:nat} .<n>. (left: int(n),b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,
   run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
   depth: int,generation: &int >> int,remaining: &int >> int): GlyphSubstitutionEvent =
-  if ile(remaining,0) then glyph_substitution_event_fault(GlyphPassCapacity())
-  else if left = 0 then let val failed=substitution_nested_failed()
-    in glyph_substitution_event_done(0,failed,false) end else let
+  if left = 0 then glyph_substitution_event_fault(GlyphPassCapacity())
+  else if ile(remaining,0) then glyph_substitution_event_fault(GlyphPassCapacity())
+  else let
       val ()=remaining := isub(remaining,1)
       val event=glyph_substitution_transition(b,g,m,run,o,w,depth,generation,remaining)
     in case+ event.kind of | SubReturned() => event | SubFault() => event
@@ -18,4 +19,4 @@ fun prepare(w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,lookup:
 in () end
 implement glyph_substitution_nested(b,g,m,run,lookup,node,o,w,generation,remaining) = let
   val ()=prepare(w,lookup,node,generation)
-in walk(MAX_REC_FUEL,b,g,m,run,o,w,0,generation,remaining) end
+in walk(airlock_nat(imax(0,remaining)),b,g,m,run,o,w,0,generation,remaining) end

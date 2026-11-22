@@ -58,19 +58,23 @@ fun segment_metrics(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTex
     | ~Some_vt(e) => metrics_fallback(seg_len)): @(Buf, Buf)
   val ()=buf_free(segment)
 in result end
+(* left is the number of source bytes past base; a segment ends at a mandatory
+   break, so the cursor advances by a proven positive step. *)
 fun segments{n:nat} .<n>. (left: int(n),f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
   source: !Buf,flags: !Buf,advances: !Buf,base: int,options: FontSpanOptions): void =
-  if not(recursion_fuel_available(left)) then () else if ige(base,buf_len(source)) then () else let
+  if left = 0 then () else let
     val finish=mandatory(airlock_nat(imax(0,isub(buf_len(source),base))),flags,iadd(base,1))
     val (local_flags,local_advances)=segment_metrics(f,assets,cache,source,base,finish,options)
     val count=imax(0,isub(finish,base))
     val ()=merge_metrics(airlock_nat(count),flags,advances,local_flags,local_advances,base,buf_get32(advances,base),1)
     val ()=buf_free(local_flags) val ()=buf_free(local_advances)
-  in segments(left-1,f,assets,cache,source,flags,advances,imax(iadd(base,1),finish),options) end
+    val next=imax(iadd(base,1),finish)
+    val step=airlock_pos(isub(next,base))
+  in if step < left then segments(left-step,f,assets,cache,source,flags,advances,next,options) else () end
 fun split_metrics(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
   source: !Buf,length: int,options: FontSpanOptions): @(Buf,Buf) = let
   val flags=analyzed(assets,source,length) val advances=buf_make(imul(iadd(imax(0,length),1),WORD32_BYTES))
-  val ()=segments(airlock_nat(MAX_REC_FUEL),f,assets,cache,source,flags,advances,0,options)
+  val ()=segments(airlock_nat(imax(0,buf_len(source))),f,assets,cache,source,flags,advances,0,options)
 in @(flags,advances) end
 fun metrics_result(error: Option_vt(FontSpanFailure),f: !Font,assets: !NativeTextAssets,
   cache: &Option_vt(FontTextCache) >> _,b: !Buf,length: int,options: FontSpanOptions): @(Buf,Buf) =
