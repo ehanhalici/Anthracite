@@ -30,9 +30,7 @@ fun graph_row_valid(data: !NormalizationData, row: NormalizationRow): bool =
 
 fun rows {n:nat} .<n>. (n: int(n), data: !NormalizationData, i: int): bool =
   if n = 0 then true else let
-    val+ NormalizationData(bytes,h) = data
-    val at = iadd(NORMALIZATION_HEADER_WORDS,imul(i,NORMALIZATION_ROW_WORDS))
-    val row = normalization_row_read(bytes,at)
+    val row = normalization_row_at(data,i)
   in graph_row_valid(data,row) andalso rows(n-1,data,iadd(i,1)) end
 
 implement normalization_graph_valid(data) = let

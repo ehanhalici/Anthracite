@@ -18,14 +18,14 @@ in normalization_scalar_valid(left) andalso normalization_scalar_valid(right) an
   andalso ieq(normalization_mapping(data,iadd(row.offset,1)),right) andalso ieq(first.ccc,0) end
 
 fun pairs {n:nat} .<n>. (
-  n: int(n), data: !NormalizationData, bytes: !Buf, at: int, previous_left: int, previous_right: int
+  n: int(n), data: !NormalizationData, i: int, previous_left: int, previous_right: int
 ): bool = if n = 0 then true else let
-  val left = buf_get32(bytes,at)
-  val right = buf_get32(bytes,iadd(at,1))
-  val cp = buf_get32(bytes,iadd(at,2))
+  val left = normalization_pair_field(data,i,0)
+  val right = normalization_pair_field(data,i,1)
+  val cp = normalization_pair_field(data,i,2)
   val increasing = igt(left,previous_left) orelse (ieq(left,previous_left) andalso igt(right,previous_right))
 in increasing andalso pair_valid(data,left,right,cp)
-  andalso pairs(n-1,data,bytes,iadd(at,3),left,right) end
+  andalso pairs(n-1,data,iadd(i,1),left,right) end
 
 fun eligible(data: !NormalizationData, row: NormalizationRow): bool =
   if not(normalization_is_canonical(row.kind)) orelse row.excluded orelse ine(row.count,2) then false else let
@@ -34,14 +34,11 @@ fun eligible(data: !NormalizationData, row: NormalizationRow): bool =
 
 fun expected_pairs {n:nat} .<n>. (n: int(n), data: !NormalizationData, i: int, total: int): int =
   if n = 0 then total else let
-    val+ NormalizationData(bytes,h) = data
-    val at = iadd(NORMALIZATION_HEADER_WORDS,imul(i,NORMALIZATION_ROW_WORDS))
-    val row = normalization_row_read(bytes,at)
+    val row = normalization_row_at(data,i)
     val count = if eligible(data,row) then 1 else 0
   in expected_pairs(n-1,data,iadd(i,1),iadd(total,count)) end
 
 implement normalization_pairs_valid(data) = let
-  val+ NormalizationData(bytes,h) = data
-  val base = iadd(iadd(NORMALIZATION_HEADER_WORDS,imul(h.rows,NORMALIZATION_ROW_WORDS)),h.mappings)
+  val h = normalization_header(data)
 in ieq(h.pairs,expected_pairs(airlock_nat(h.rows),data,0,0))
-  andalso pairs(airlock_nat(h.pairs),data,bytes,base,~1,~1) end
+  andalso pairs(airlock_nat(h.pairs),data,0,~1,~1) end

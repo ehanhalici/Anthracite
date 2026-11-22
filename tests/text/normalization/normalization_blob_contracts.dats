@@ -35,20 +35,22 @@ fun check_corruption(path: string, kind: Corruption): int = case+ text_file_read
   | ~TextFileError(code) => 1
   | ~TextFile(bytes) => let val () = corrupt(bytes,kind) in rejected(bytes) end
 
-fun truncated {n:nat} .<n>. (n: int(n), bytes: !Buf, header: NormalizationHeader, size: int, errors: int): int =
-  if n = 0 then errors else let
-    val () = buf_set_len(bytes,size)
-    val accepted = normalization_header_valid(bytes,header)
-  in truncated(n-1,bytes,header,iadd(size,1),iadd(errors,if accepted then 1 else 0)) end
+fun truncated {n:nat} .<n>. (n: int(n), bytes: Buf, header: NormalizationHeader, size: int, errors: int): int =
+  if n = 0 then let val () = buf_free(bytes) in errors end else let
+    var b: Buf = bytes
+    val () = buf_set_len(b,size)
+    val () = buf_index_var(b)
+    val accepted = normalization_header_valid(b,header)
+    val () = buf_unindex_var(b)
+  in truncated(n-1,b,header,iadd(size,1),iadd(errors,if accepted then 1 else 0)) end
 
 fun all_truncations(path: string): int = case+ text_file_read(path) of
   | ~TextFileError(code) => 1
-  | ~TextFile(bytes) => let
-      val size = buf_len(bytes)
-      val header = normalization_header_read(bytes)
-      val errors = truncated(airlock_nat(size),bytes,header,0,0)
-      val () = buf_free(bytes)
-    in errors end
+  | ~TextFile(owned) => let
+      val size = buf_len(owned)
+      val [c:int] indexed = buf_index_open(owned)
+      val header = normalization_header_read(indexed)
+    in truncated(airlock_nat(size),buf_index_close(indexed),header,0,0) end
 
 fun hangul_override(): int = let
   val bytes = buf_make(68)
