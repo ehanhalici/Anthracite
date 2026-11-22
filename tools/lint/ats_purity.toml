@@ -200,12 +200,6 @@ reason = "Depth-first vault search for a relative name; the static depth index d
 # time. Frozen at the current count; lower an entry when code moves to BufN.
 # Regenerate: ats_purity.py --freeze-offsets
 [dynamic_buf_offsets]
-"src/data_ast/document/private/doc/count_edit.hats" = 1
-"src/data_ast/document/private/doc/folds_apply_edit.hats" = 2
-"src/data_ast/document/private/doc/gap_room.hats" = 3
-"src/data_ast/document/private/doc/hist_free.hats" = 1
-"src/data_ast/folding/private/fold_region/fold_region_count.hats" = 1
-"src/data_ast/folding/private/fold_region/regions_sort_by_owner.hats" = 1
 "src/data_font/glyph/core/glyph_component.dats" = 1
 "src/data_font/glyph/pass/glyph_pass_ligature_input.dats" = 2
 "src/data_font/glyph/pass/glyph_pass_window_match.dats" = 1
@@ -280,14 +274,12 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # bufn_index) per file. Each is an index the type checker did not prove; the
 # count may only fall. Regenerate: ats_purity.py --freeze-checks
 [runtime_index_checks]
-"src/data_ast/folding/private/fold_region/fold_region_count.hats" = 2
-"src/data_ast/folding/private/fold_region/mark_hidden_lines.hats" = 2
 "src/data_ast/document/private/doc/count_edit.hats" = 1
 "src/data_ast/document/private/doc/folds_apply_edit.hats" = 1
-"src/data_ast/folding/private/fold_region/regions_radix_sort.hats" = 1
+"src/data_ast/folding/private/fold_region/fold_region_count.hats" = 1
+"src/data_ast/folding/private/fold_region/mark_hidden_lines.hats" = 2
 "src/data_ast/layout/visual_rows_storage.dats" = 2
 "src/data_ast/parser/block/private/blk_parse/line_end.hats" = 2
-"src/data_ast/syntax/ast_dump.dats" = 1
 "src/data_font/glyph/position/glyph_position_cache.dats" = 2
 "src/data_font/glyph/position/glyph_position_graph_storage.dats" = 6
 "src/data_font/glyph/position/glyph_position_lookup_bases.dats" = 2
