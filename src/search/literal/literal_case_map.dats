@@ -8,25 +8,40 @@ staload "search/literal/literal_search.sats"
 staload "search/literal/literal_work.sats"
 fun scalar_valid(cp: int): bool = ige(cp,0) andalso ile(cp,UNICODE_MAX_SCALAR)
   andalso not(ige(cp,UNICODE_SURROGATE_START) andalso ilt(cp,UNICODE_SURROGATE_LIMIT))
-fun entry_word(i: int): int = iadd(SEARCH_CASE_HEADER_WORDS,imul(i,SEARCH_CASE_ENTRY_WORDS))
-fun search{n:nat} .<n>. (fuel: int(n),table: !Buf,cp: int,low: int,high: int): int =
-  if ige(low,high) then cp else if fuel = 0 then cp else let
-    val middle=iadd(low,idiv(isub(high,low),2)) val at=entry_word(middle)
-    val value=buf_get32(table,iadd(at,SEARCH_CASE_FIELD_SCALAR))
-  in if ieq(value,cp) then buf_get32(table,iadd(at,SEARCH_CASE_FIELD_REPRESENTATIVE))
-    else if ilt(cp,value) then search(fuel-1,table,cp,low,middle)
-    else search(fuel-1,table,cp,iadd(middle,1),high) end
-implement literal_case_lookup(table,cp) = search(SEARCH_CASE_LOOKUP_BITS,table,cp,0,buf_get32(table,SEARCH_CASE_HEADER_COUNT))
-fun entries{n:nat} .<n>. (left: int(n),table: !Buf,i: int,previous: int): bool =
-  if left = 0 then true else let val at=entry_word(i)
-    val cp=buf_get32(table,iadd(at,SEARCH_CASE_FIELD_SCALAR))
-    val folded=buf_get32(table,iadd(at,SEARCH_CASE_FIELD_REPRESENTATIVE))
+(* Entry i < e occupies words 3+2i and 4+2i; 4*(3+2e) <= t proves both. *)
+fun search{t,e,n:nat | 4*(3+2*e) <= t} .<n>. (fuel: int(n),table: !BufN(t),count: int(e),cp: int,low: natLte(e),high: natLte(e)): int =
+  if low >= high then cp else if fuel = 0 then cp else let
+    val middle = airlock_int(iadd(low,idiv(isub(high,low),2)))
+  in if middle < 0 then cp else if middle >= count then cp else let
+    val value = bufn_get32(table,3 + 2*middle)
+  in if ieq(value,cp) then bufn_get32(table,4 + 2*middle)
+    else if ilt(cp,value) then search(fuel-1,table,count,cp,low,middle)
+    else search(fuel-1,table,count,cp,middle + 1,high) end end
+implement literal_case_lookup(table,count,cp) = search(SEARCH_CASE_LOOKUP_BITS,table,count,cp,0,count)
+fun entries{t,e,i:nat | 4*(3+2*e) <= t; i <= e} .<e-i>. (table: !BufN(t),count: int(e),i: int(i),previous: int): bool =
+  if i >= count then true else let
+    val cp = bufn_get32(table,3 + 2*i)
+    val folded = bufn_get32(table,4 + 2*i)
   in igt(cp,previous) andalso scalar_valid(cp) andalso scalar_valid(folded)
-    andalso ieq(literal_case_lookup(table,folded),folded) andalso entries(left-1,table,iadd(i,1),cp) end
-implement literal_case_valid(table) = let
-  val bytes=buf_len(table) val header=imul(SEARCH_CASE_HEADER_WORDS,WORD32_BYTES)
-  val record=imul(SEARCH_CASE_ENTRY_WORDS,WORD32_BYTES)
-in if ilt(bytes,header) then false else let val count=buf_get32(table,SEARCH_CASE_HEADER_COUNT)
-  in ieq(buf_get32(table,SEARCH_CASE_HEADER_MAGIC),SEARCH_CASE_MAGIC) andalso ieq(buf_get32(table,SEARCH_CASE_HEADER_VERSION),SEARCH_CASE_VERSION)
-    andalso ige(count,0) andalso ieq(imod(isub(bytes,header),record),0)
-    andalso ieq(count,idiv(isub(bytes,header),record)) andalso entries(airlock_nat(count),table,0,~1) end end
+    andalso ieq(literal_case_lookup(table,count,folded),folded) andalso entries(table,count,i+1,cp) end
+fun table_sound{t,e:nat | 4*(3+2*e) <= t}(table: !BufN(t),count: int(e),bytes: int): bool = let
+  val header = imul(SEARCH_CASE_HEADER_WORDS,WORD32_BYTES)
+  val record = imul(SEARCH_CASE_ENTRY_WORDS,WORD32_BYTES)
+in ige(bytes,header) andalso ieq(bufn_get32(table,SEARCH_CASE_HEADER_MAGIC),SEARCH_CASE_MAGIC)
+  andalso ieq(bufn_get32(table,SEARCH_CASE_HEADER_VERSION),SEARCH_CASE_VERSION)
+  andalso ieq(imod(isub(bytes,header),record),0) andalso ieq(count,idiv(isub(bytes,header),record))
+  andalso entries(table,count,0,~1) end
+fun table_reject{t:nat}(table: BufN(t)): Option_vt(LiteralTable) = let val () = bufn_free(table) in None_vt() end
+(* The header words are read once the capacity covers them; the count is the
+   only untrusted size and is checked against the capacity before any entry. *)
+fun table_loaded{t:nat}(table: BufN(t),bytes: int): Option_vt(LiteralTable) =
+  if bufn_capacity(table) >= 12 then let
+    val count = airlock_int(bufn_get32(table,SEARCH_CASE_HEADER_COUNT))
+  in if count >= 0 then (
+      if 12 + 8*count <= bufn_capacity(table) then (
+        if table_sound(table,count,bytes) then Some_vt(LiteralTable(table,count)) else table_reject(table))
+      else table_reject(table))
+    else table_reject(table) end
+  else table_reject(table)
+implement literal_case_open(raw) = let val bytes = buf_len(raw)
+in table_loaded(buf_index_open(raw),bytes) end

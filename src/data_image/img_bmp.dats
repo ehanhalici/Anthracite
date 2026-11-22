@@ -12,20 +12,21 @@ staload "flag.sats"
 staload "data_image/img_common.sats"
 staload "data_image/img_bmp.sats"
 
-fun pow2_fuel_exhausted(n: int): int = anth_die_int()
+fun nat_of(x: int): [m:nat] int(m) = airlock_nat(imax(0, x))
 
-fun pow2_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), n: int, acc: int): int =
-  if recursion_fuel_available(recfuel) then (
-  if n <= 0 then acc else pow2_with_fuel(recfuel - 1, n - 1, imul(acc, 2))
-  ) else pow2_fuel_exhausted(n)
+fun pow2_loop {n:nat} .<n>. (n: int(n), acc: int): int =
+  if n <= 0 then acc else pow2_loop(n - 1, imul(acc, 2))
 
-fun pow2(n: int): int = pow2_with_fuel(airlock_nat(MAX_REC_FUEL), n, 1)
+fun pow2(n: int): int = pow2_loop(nat_of(n), 1)
 
 fun ishl(a: int, n: int): int = imul(a, pow2(n))
 fun ishr(a: int, n: int): int = if n <= 0 then a else idiv(a, ishl(1, n))
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
 fun lnot3(w: int): int = iand(iadd(imul(w, 3), 3), isub(0, 4))
+
+(* Fields of a hostile header are only combined once the size is accepted. *)
+fun bmp_stride(w: int): int = if ile(w, 8192) then lnot3(w) else 0
 
 (* The decoder works on an owned copy of the input whose capacity is at least
    BMP_HEADER_PAD_BYTES; the bytes the copy adds are 0, which is what the
@@ -43,8 +44,14 @@ end
 
 fun hdr_byte{n:nat | n >= 64}{o:nat | o < 64}(src: !BufN(n), o: int(o)): int = bufn_get(src, o)
 
-fun hdr_le32{n:nat | n >= 64}{o:nat | o + 4 <= 64}(src: !BufN(n), o: int(o)): int =
-  iadd(bufn_get(src, o), iadd(ishl(bufn_get(src, o + 1), 8), iadd(ishl(bufn_get(src, o + 2), 16), ishl(bufn_get(src, o + 3), 24))))
+(* Two's complement: the top byte carries the sign, so a negative field (a
+   top-down height) is representable and no product leaves the int range. *)
+fun hdr_le32{n:nat | n >= 64}{o:nat | o + 4 <= 64}(src: !BufN(n), o: int(o)): int = let
+  val top = bufn_get(src, o + 3)
+  val signed_top = if top >= 128 then isub(top, 256) else top
+in
+  iadd(bufn_get(src, o), iadd(ishl(bufn_get(src, o + 1), 8), iadd(ishl(bufn_get(src, o + 2), 16), imul(signed_top, 16777216))))
+end
 
 (* Bytes outside the file read as 0. Used only by rows that leave the file. *)
 fun bmp_byte_or_zero{n:nat}(src: !BufN(n), p: int): int = let
@@ -108,17 +115,17 @@ fun bmp_store_size(fit: Toggle, w: int, h: int, wout: &int >> _, hout: &int >> _
 in
 end
 
-fun decode_bmp_bn{n:nat}(src: !BufN(n), wout: &int >> _, hout: &int >> _): Buf =
-  if bufn_capacity(src) < BMP_HEADER_PAD_BYTES then anth_die_box()
-  else let
+fun decode_bmp_bn{n:nat | n >= 64}(src: !BufN(n), wout: &int >> _, hout: &int >> _): Buf =
+  let
     val w = hdr_le32(src, 18)
-    val h0 = hdr_le32(src, 22)
+    val h0 = imax(hdr_le32(src, 22), ~2147483647)
     val bottom = igt(h0, 0)
     val h = iabs(h0)
-    val off = hdr_le32(src, 10)
+    val off0 = hdr_le32(src, 10)
+    val off = imin(off0, bufn_capacity(src))
     val read_bits = iadd(hdr_byte(src, 28), ishl(hdr_byte(src, 29), 8))
-    val stride = lnot3(w)
-    val fit = igt(w, 0) andalso igt(h, 0) andalso ile(w, 8192) andalso ile(h, 8192) andalso ieq(read_bits, 24) andalso ieq(hdr_le32(src, 30), 0)
+    val stride = bmp_stride(w)
+    val fit = igt(w, 0) andalso igt(h, 0) andalso ile(w, 8192) andalso ile(h, 8192) andalso ige(off0, 0) andalso ieq(read_bits, 24) andalso ieq(hdr_le32(src, 30), 0)
     var dst = buf_make(if fit then imax(4, imul(imul(w, h), 4)) else 4)
     val () = bmp_px(src, dst, if fit then w else 0, if fit then h else 0, off, stride, toggle_of(bottom))
     val () = bmp_store_size(toggle_of(fit), w, h, wout, hout)
@@ -130,10 +137,19 @@ fun decode_bmp_bn{n:nat}(src: !BufN(n), wout: &int >> _, hout: &int >> _): Buf =
     end
   end
 
+fun decode_bmp_open{n:nat}(cp: !BufN(n), wout: &int >> _, hout: &int >> _): Buf =
+  if bufn_capacity(cp) >= BMP_HEADER_PAD_BYTES then decode_bmp_bn(cp, wout, hout)
+  else let
+    val () = wout := 0
+    val () = hout := 0
+  in
+    buf_make(DECODE_BMP_BUFFER_INITIAL_BYTES)
+  end
+
 implement decode_bmp(src, wout, hout) = let
   var cp: Buf = bmp_copy_in(src)
   val () = buf_index_var(cp)
-  val res = decode_bmp_bn(cp, wout, hout)
+  val res = decode_bmp_open(cp, wout, hout)
   val () = buf_unindex_var(cp)
   val () = buf_free(cp)
 in

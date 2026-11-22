@@ -15,19 +15,17 @@ fun scan_state_init(ri: int): ScanState =
 fun is_restart_marker(m: int): bool =
   ige(m, JPG_MARK_RST0) andalso ile(m, JPG_MARK_RST7)
 
-fun reset_dc_preds {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !BufN(512), ncomp: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, ncomp) then ()
-    else let
-      val () = comp_set(meta, i, COMP_DC_PRED, 0)
-    in
-      reset_dc_preds(recfuel - 1, meta, ncomp, iadd(i, 1))
-    end
-  ) else ()
+fun reset_dc_preds {i:nat | i <= 4} .<4-i>. (meta: !BufN(512), i: int(i)): void =
+  if i >= 4 then ()
+  else let
+    val () = comp_set(meta, i, COMP_DC_PRED, 0)
+  in
+    reset_dc_preds(meta, i + 1)
+  end
 
 fun scan_reset(meta: !BufN(512), bst: &JpgBits >> _, sst: &ScanState >> _): void = let
   val ri = bufn_get32(meta, META_RESTART_INTERVAL)
-  val () = reset_dc_preds(airlock_nat(MAX_REC_FUEL), meta, 4, 0)
+  val () = reset_dc_preds(meta, 0)
   val () = bst.code_buf := 0
   val () = bst.code_bits := 0
   val () = bst.nomore := 0
@@ -104,16 +102,22 @@ in
   else decode_block_ac_slow(src, nsrc, hac, dqt, ha, tq, data, dbase, k, bst)
 end
 
-fun decode_block_ac_loop {c:nat}{nd,db:nat | 4*db+256 <= nd} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), nsrc: int, hac: !BufN(21056), fab: !BufN(8192), dqt: !BufN(1024), ha: int, tq: int, data: !BufN(nd), dbase: int(db), k: int, bst: &JpgBits >> _): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(k, 64) then true
+(* The coefficient index only moves forward (every step adds at least one),
+   so 64 - k is the measure. *)
+fun decode_block_ac_loop {c:nat}{nd,db:nat | 4*db+256 <= nd}{k:nat | k <= 64} .<64-k>. (src: !BufN(c), nsrc: int, hac: !BufN(21056), fab: !BufN(8192), dqt: !BufN(1024), ha: int, tq: int, data: !BufN(nd), dbase: int(db), k: int(k), bst: &JpgBits >> _): bool =
+  if k >= 64 then true
+  else let
+    val res = decode_block_ac_step(src, nsrc, hac, fab, dqt, ha, tq, data, dbase, k, bst)
+  in
+    if not(res.ok) then false
     else let
-      val res = decode_block_ac_step(src, nsrc, hac, fab, dqt, ha, tq, data, dbase, k, bst)
+      val k2 = airlock_int(res.k)
     in
-      if not(res.ok) then false
-      else decode_block_ac_loop(recfuel - 1, src, nsrc, hac, fab, dqt, ha, tq, data, dbase, res.k, bst)
+      if k2 <= k then false
+      else if k2 >= 64 then true
+      else decode_block_ac_loop(src, nsrc, hac, fab, dqt, ha, tq, data, dbase, k2, bst)
     end
-  ) else false
+  end
 
 fun decode_block_baseline {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, meta: !BufN(512), hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192), dqt: !BufN(1024), c_idx: int, data: !BufN(nd), dbase: int(db), bst: &JpgBits >> _): bool = let
   val hd = comp_get(meta, c_idx, COMP_HD)
@@ -129,7 +133,7 @@ in
     val () = zero_block(data, dbase)
     val () = bufn_set32(data, dbase, imul(dc, dequant_get(dqt, tq, 0)))
   in
-    decode_block_ac_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, hac, fab, dqt, ha, tq, data, dbase, 1, bst)
+    decode_block_ac_loop(src, nsrc, hac, fab, dqt, ha, tq, data, dbase, 1, bst)
   end
 end
 
@@ -218,16 +222,21 @@ in
   else prog_ac_first_slow(src, nsrc, hac, ha, sl, data, dbase, k, bst, sst)
 end
 
-fun prog_ac_first_loop {c:nat}{nd,db:nat | 4*db+256 <= nd} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), nsrc: int, hac: !BufN(21056), fab: !BufN(8192), ha: int, sl: int, se: int, data: !BufN(nd), dbase: int(db), k: int, bst: &JpgBits >> _, sst: &ScanState >> _): bool =
-  if recursion_fuel_available(recfuel) then (
-    if igt(k, se) then true
+fun prog_ac_first_loop {c:nat}{nd,db:nat | 4*db+256 <= nd}{k:nat | k <= 64} .<64-k>. (src: !BufN(c), nsrc: int, hac: !BufN(21056), fab: !BufN(8192), ha: int, sl: int, se: int, data: !BufN(nd), dbase: int(db), k: int(k), bst: &JpgBits >> _, sst: &ScanState >> _): bool =
+  if igt(k, se) then true
+  else if k >= 64 then true
+  else let
+    val res = prog_ac_first_step(src, nsrc, hac, fab, ha, sl, data, dbase, k, bst, sst)
+  in
+    if not(res.ok) then false
     else let
-      val res = prog_ac_first_step(src, nsrc, hac, fab, ha, sl, data, dbase, k, bst, sst)
+      val k2 = airlock_int(res.k)
     in
-      if not(res.ok) then false
-      else prog_ac_first_loop(recfuel - 1, src, nsrc, hac, fab, ha, sl, se, data, dbase, res.k, bst, sst)
+      if k2 <= k then false
+      else if k2 >= 64 then true
+      else prog_ac_first_loop(src, nsrc, hac, fab, ha, sl, se, data, dbase, k2, bst, sst)
     end
-  ) else false
+  end
 
 fun refine_coeff {c:nat}{nd,db:nat | 4*db+256 <= nd}{z:nat | z < 64}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, data: !BufN(nd), dbase: int(db), zig: int(z), bit: int): void = let
   val p = bufn_get32(data, dbase + zig)
@@ -242,33 +251,45 @@ in
   end else ()
 end
 
-fun refine_block_eob {c:nat}{nd,db:nat | 4*db+256 <= nd} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), nsrc: int, bst: &JpgBits >> _, data: !BufN(nd), dbase: int(db), bit: int, k: int, se: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if igt(k, se) then ()
-    else let
-      val () = refine_coeff(src, nsrc, bst, data, dbase, dezigzag(k), bit)
-    in
-      refine_block_eob(recfuel - 1, src, nsrc, bst, data, dbase, bit, iadd(k, 1), se)
-    end
-  ) else ()
+fun refine_eob_loop {c:nat}{nd,db:nat | 4*db+256 <= nd}{k:nat | k <= 64} .<64-k>. (src: !BufN(c), nsrc: int, bst: &JpgBits >> _, data: !BufN(nd), dbase: int(db), bit: int, k: int(k), se: int): void =
+  if igt(k, se) then ()
+  else if k >= 64 then ()
+  else let
+    val () = refine_coeff(src, nsrc, bst, data, dbase, dezigzag(k), bit)
+  in
+    refine_eob_loop(src, nsrc, bst, data, dbase, bit, k + 1, se)
+  end
 
-fun refine_advance_run {c:nat}{nd,db:nat | 4*db+256 <= nd} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), nsrc: int, bst: &JpgBits >> _, data: !BufN(nd), dbase: int(db), bit: int, s: int, r: int, k: int, se: int): AdvanceRes =
-  if recursion_fuel_available(recfuel) then (
-    if igt(k, se) then @{k= k, done= true}
-    else let
-      val zig = dezigzag(k)
-      val p = bufn_get32(data, dbase + zig)
-      val k_next = iadd(k, 1)
+fun refine_block_eob {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, data: !BufN(nd), dbase: int(db), bit: int, k: int, se: int): void = let
+  val kk = nat_of(k)
+in
+  if kk <= 64 then refine_eob_loop(src, nsrc, bst, data, dbase, bit, kk, se) else ()
+end
+
+fun refine_advance_loop {c:nat}{nd,db:nat | 4*db+256 <= nd}{k:nat | k <= 64} .<64-k>. (src: !BufN(c), nsrc: int, bst: &JpgBits >> _, data: !BufN(nd), dbase: int(db), bit: int, s: int, r: int, k: int(k), se: int): AdvanceRes =
+  if igt(k, se) then @{k= k, done= true}
+  else if k >= 64 then @{k= k, done= true}
+  else let
+    val zig = dezigzag(k)
+    val p = bufn_get32(data, dbase + zig)
+  in
+    if ine(p, 0) then let
+      val () = refine_coeff(src, nsrc, bst, data, dbase, zig, bit)
     in
-      if ine(p, 0) then let
-        val () = refine_coeff(src, nsrc, bst, data, dbase, zig, bit)
-      in
-        refine_advance_run(recfuel - 1, src, nsrc, bst, data, dbase, bit, s, r, k_next, se)
-      end else if ieq(r, 0) then (
-        bufn_set32(data, dbase + zig, s); @{k= k_next, done= false}
-      ) else refine_advance_run(recfuel - 1, src, nsrc, bst, data, dbase, bit, s, isub(r, 1), k_next, se)
-    end
-  ) else @{k= k, done= true}
+      refine_advance_loop(src, nsrc, bst, data, dbase, bit, s, r, k + 1, se)
+    end else if ieq(r, 0) then let
+      val () = bufn_set32(data, dbase + zig, s)
+    in
+      @{k= k + 1, done= false}
+    end else refine_advance_loop(src, nsrc, bst, data, dbase, bit, s, isub(r, 1), k + 1, se)
+  end
+
+fun refine_advance_run {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, data: !BufN(nd), dbase: int(db), bit: int, s: int, r: int, k: int, se: int): AdvanceRes = let
+  val kk = nat_of(k)
+in
+  if kk <= 64 then refine_advance_loop(src, nsrc, bst, data, dbase, bit, s, r, kk, se)
+  else @{k= k, done= true}
+end
 
 typedef RefineStepRes = @{k= int, ok= bool, done= bool}
 
@@ -280,10 +301,10 @@ fun prog_ac_refine_zero {c:nat}{nd,db:nat | 4*db+256 <= nd}(
     val eob0 = isub(ishl(1, r0), 1)
     val eob = if igt(r0, 0) then iadd(eob0, get_bits(src, nsrc, bst, r0)) else eob0
     val () = sst.eob_run := eob
-    val adv = refine_advance_run(airlock_nat(MAX_REC_FUEL), src, nsrc, bst, data, dbase, bit, 0, 64, k, se)
+    val adv = refine_advance_run(src, nsrc, bst, data, dbase, bit, 0, 64, k, se)
   in @{k= adv.k, ok= true, done= true} end
   else let
-    val adv = refine_advance_run(airlock_nat(MAX_REC_FUEL), src, nsrc, bst, data, dbase, bit, 0, 15, k, se)
+    val adv = refine_advance_run(src, nsrc, bst, data, dbase, bit, 0, 15, k, se)
   in @{k= adv.k, ok= true, done= adv.done} end
 
 fun prog_ac_refine_step {c:nat}{nd,db:nat | 4*db+256 <= nd}(
@@ -298,45 +319,60 @@ in
   else let
     val b = get_bit(src, nsrc, bst)
     val s = if ieq(b, 1) then bit else ~bit
-    val adv = refine_advance_run(airlock_nat(MAX_REC_FUEL), src, nsrc, bst, data, dbase, bit, s, r0, k, se)
+    val adv = refine_advance_run(src, nsrc, bst, data, dbase, bit, s, r0, k, se)
   in @{k= adv.k, ok= true, done= adv.done} end
 end
 
-fun prog_ac_refine_loop {c:nat}{nd,db:nat | 4*db+256 <= nd} {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), src: !BufN(c), nsrc: int, hac: !BufN(21056), ha: int,
-  bit: int, se: int, data: !BufN(nd), dbase: int(db), k: int,
+fun prog_ac_refine_loop {c:nat}{nd,db:nat | 4*db+256 <= nd}{k:nat | k <= 64} .<64-k>. (
+  src: !BufN(c), nsrc: int, hac: !BufN(21056), ha: int,
+  bit: int, se: int, data: !BufN(nd), dbase: int(db), k: int(k),
   bst: &JpgBits >> _, sst: &ScanState >> _
 ): bool =
-  if recursion_fuel_available(recfuel) then (
-    if igt(k, se) then true
+  if igt(k, se) then true
+  else if k >= 64 then true
+  else let
+    val rs = huff_decode(src, nsrc, hac, ha, bst)
+  in
+    if ilt(rs, 0) then false
     else let
-      val rs = huff_decode(src, nsrc, hac, ha, bst)
+      val res = prog_ac_refine_step(src, nsrc, bst, sst, data, dbase, bit, se, k, rs)
     in
-      if ilt(rs, 0) then false
+      if not(res.ok) then false
+      else if res.done then true
       else let
-        val res = prog_ac_refine_step(src, nsrc, bst, sst, data, dbase, bit, se, k, rs)
+        val k2 = airlock_int(res.k)
       in
-        if not(res.ok) then false
-        else if res.done then true
-        else prog_ac_refine_loop(recfuel - 1, src, nsrc, hac, ha, bit, se, data, dbase, res.k, bst, sst)
+        if k2 <= k then false
+        else if k2 >= 64 then true
+        else prog_ac_refine_loop(src, nsrc, hac, ha, bit, se, data, dbase, k2, bst, sst)
       end
     end
-  ) else false
+  end
 
 fun decode_prog_ac_first {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, hac: !BufN(21056), fab: !BufN(8192), ha: int, sl: int, se: int, ss: int, data: !BufN(nd), dbase: int(db), bst: &JpgBits >> _, sst: &ScanState >> _): bool =
   if igt(sst.eob_run, 0) then let
     val () = sst.eob_run := isub(sst.eob_run, 1)
   in true end
-  else prog_ac_first_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, hac, fab, ha, sl, se, data, dbase, ss, bst, sst)
+  else let
+    val kk = nat_of(ss)
+  in
+    if kk <= 64 then prog_ac_first_loop(src, nsrc, hac, fab, ha, sl, se, data, dbase, kk, bst, sst) else true
+  end
+
+fun decode_prog_ac_refine_run {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, hac: !BufN(21056), ha: int, bit: int, se: int, ss: int, data: !BufN(nd), dbase: int(db), bst: &JpgBits >> _, sst: &ScanState >> _): bool = let
+  val kk = nat_of(ss)
+in
+  if kk <= 64 then prog_ac_refine_loop(src, nsrc, hac, ha, bit, se, data, dbase, kk, bst, sst) else true
+end
 
 fun decode_prog_ac_refine {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, hac: !BufN(21056), ha: int, sl: int, se: int, ss: int, data: !BufN(nd), dbase: int(db), bst: &JpgBits >> _, sst: &ScanState >> _): bool = let
   val bit = ishl(1, sl)
 in
   if igt(sst.eob_run, 0) then let
     val () = sst.eob_run := isub(sst.eob_run, 1)
-    val () = refine_block_eob(airlock_nat(MAX_REC_FUEL), src, nsrc, bst, data, dbase, bit, ss, se)
+    val () = refine_block_eob(src, nsrc, bst, data, dbase, bit, ss, se)
   in true end
-  else prog_ac_refine_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, hac, ha, bit, se, data, dbase, ss, bst, sst)
+  else decode_prog_ac_refine_run(src, nsrc, hac, ha, bit, se, ss, data, dbase, bst, sst)
 end
 
 fun decode_block_prog_ac {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, meta: !BufN(512), hac: !BufN(21056), fab: !BufN(8192), c_idx: int, data: !BufN(nd), dbase: int(db), bst: &JpgBits >> _, sst: &ScanState >> _): bool = let

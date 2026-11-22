@@ -63,14 +63,14 @@ in if bufn_capacity(info) >= 4*k+16 then let
     val ()=bufn_set32(info,k+WRAP_RESULT_LINE,line) val ()=bufn_set32(info,k+WRAP_RESULT_START,start)
     val ()=bufn_set32(info,k+WRAP_RESULT_FIRST,first)
   in bufn_set32(info,k+WRAP_RESULT_COUNT,count) end
-  else anth_die_void() end
+  else () end
 fun info_put(info: &Buf >> _,i: int,line: int,start: int,first: int,count: int): void = let
   val ()=buf_index_var(info)
   val ()=info_fill(info,i,line,start,first,count)
 in buf_unindex_var(info) end
 
 fun shape_record(f: !Font,records: !Buf,text: !Buf,i: int,scratch: &Buf >> _,rows: &Buf >> _,info: &Buf >> _,
-  done: WrapParagraphList): WrapParagraphList = let
+  done: WrapParagraphs): WrapParagraphs = let
   val length=record_get(records,i,WRAP_JOB_LENGTH)
   val ()=buf_set_len(scratch,0) val ()=buf_append_at(scratch,text,record_get(records,i,WRAP_JOB_TEXT),length)
   val first=row_total(rows)
@@ -79,7 +79,7 @@ fun shape_record(f: !Font,records: !Buf,text: !Buf,i: int,scratch: &Buf >> _,row
 in WrapParagraphsCons(paragraph,done) end
 
 fun shape_records{n:nat} .<n>. (left: int(n),f: !Font,records: !Buf,text: !Buf,i: int,scratch: &Buf >> _,
-  rows: &Buf >> _,info: &Buf >> _,done: WrapParagraphList): WrapParagraphList =
+  rows: &Buf >> _,info: &Buf >> _,done: WrapParagraphs): WrapParagraphs =
   if left = 0 then done else let val next=shape_record(f,records,text,i,scratch,rows,info,done)
   in shape_records(left-1,f,records,text,iadd(i,1),scratch,rows,info,next) end
 
@@ -110,28 +110,21 @@ implement wrap_job_run(slot,job) = case+ slot of
   | Some_vt(f) => shaped_job(f,job) | None_vt() => failed_job(job)
 
 (* ---- main side: collect ---- *)
-fun paragraphs_dispose_with_fuel{f:nat} .<f>. (fuel: int f,list: WrapParagraphList): void =
-  if recursion_fuel_available(fuel) then (case+ list of
-    | ~WrapParagraphsNil() => ()
-    | ~WrapParagraphsCons(head,rest) => let
-        val ()=case+ head of | ~None_vt() => () | ~Some_vt(p) => visual_paragraph_dispose(p)
-      in paragraphs_dispose_with_fuel(fuel-1,rest) end)
-  else anth_die_drop(list)
-fun paragraphs_dispose(list: WrapParagraphList): void = paragraphs_dispose_with_fuel(airlock_nat(MAX_REC_FUEL),list)
+fun paragraphs_dispose{n:nat} .<n>. (list: WrapParagraphList(n)): void = case+ list of
+  | ~WrapParagraphsNil() => ()
+  | ~WrapParagraphsCons(head,rest) => let
+      val ()=case+ head of | ~None_vt() => () | ~Some_vt(p) => visual_paragraph_dispose(p)
+    in paragraphs_dispose(rest) end
 fun info_get(info: !Buf,i: int,field: int): int = buf_get32(info,iadd(imul(i,WRAP_RESULT_LINE_WORDS),field))
 
 (* Paragraphs are listed newest first, so records are added from the last. *)
-fun add_records_with_fuel{f:nat} .<f>. (fuel: int f,i: int,rows: !Buf,info: !Buf,list: WrapParagraphList,
-  shaped: &VisualShaped >> _): void =
-  if recursion_fuel_available(fuel) then (case+ list of
-    | ~WrapParagraphsNil() => ()
-    | ~WrapParagraphsCons(paragraph,rest) => let
-        val ()=visual_shaped_add(shaped,info_get(info,i,WRAP_RESULT_LINE),info_get(info,i,WRAP_RESULT_START),
-          rows,info_get(info,i,WRAP_RESULT_FIRST),info_get(info,i,WRAP_RESULT_COUNT),paragraph)
-      in add_records_with_fuel(fuel-1,isub(i,1),rows,info,rest,shaped) end)
-  else anth_die_drop(list)
-fun add_records(i: int,rows: !Buf,info: !Buf,list: WrapParagraphList,shaped: &VisualShaped >> _): void =
-  add_records_with_fuel(airlock_nat(MAX_REC_FUEL),i,rows,info,list,shaped)
+fun add_records{n:nat} .<n>. (i: int,rows: !Buf,info: !Buf,list: WrapParagraphList(n),
+  shaped: &VisualShaped >> _): void = case+ list of
+  | ~WrapParagraphsNil() => ()
+  | ~WrapParagraphsCons(paragraph,rest) => let
+      val ()=visual_shaped_add(shaped,info_get(info,i,WRAP_RESULT_LINE),info_get(info,i,WRAP_RESULT_START),
+        rows,info_get(info,i,WRAP_RESULT_FIRST),info_get(info,i,WRAP_RESULT_COUNT),paragraph)
+    in add_records(isub(i,1),rows,info,rest,shaped) end
 
 fun same_stamp(a: WrapStamp,b: WrapStamp): bool = a.document = b.document andalso ieq(a.build,b.build)
 
@@ -167,7 +160,7 @@ in if bufn_capacity(records) >= 4*k+36 then let
     val ()=bufn_set32(records,k+WRAP_JOB_HEIGHT,input.style.height)
     val ()=bufn_set32(records,k+WRAP_JOB_ASCENT,input.style.ascent)
   in bufn_set32(records,k+WRAP_JOB_TOP,input.style.top) end
-  else anth_die_void() end
+  else () end
 fun append_record(records: &Buf >> _,text: &Buf >> _,source: !Buf,input: VisualLineInput): void = let
   val at=buf_len(records) val bytes=imul(WRAP_JOB_LINE_WORDS,WORD32_BYTES)
   val ()=buf_ensure(records,iadd(at,bytes)) val ()=buf_set_len(records,iadd(at,bytes))

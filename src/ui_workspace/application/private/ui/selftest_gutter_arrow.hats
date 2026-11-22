@@ -21,7 +21,7 @@ fun selftest_visual_wrap(r: !Rend): int = let
   val f = font_open()
   val _ = workspace_font_start(f)
   val () = font_set_px(f, 16)
-  var cache = CNil()
+  var cache: Cache = CNil()
   var vault = buf_make(8)
   var scratch = buf_make(256)
   val h = prepare_document_layout(f,doc, cache, r, vault, 18, 800, ViewRead)
@@ -38,7 +38,7 @@ in
 end
 
 fun selftest_error_render(f: !Font, r: !Rend, doc: !Doc): int = let
-  var cache = CNil()
+  var cache: Cache = CNil()
   var vault = buf_make(8)
   var scratch = buf_make(256)
   val h1 = prepare_document_layout(f,doc, cache, r, vault, 18, 800, ViewEdit)
@@ -76,7 +76,7 @@ in
 end
 
 fun selftest_math_render(f: !Font, r: !Rend, doc: !Doc): int = let
-  var cache = CNil()
+  var cache: Cache = CNil()
   var vault = buf_make(8)
   var scratch = buf_make(256)
   val h1 = prepare_document_layout(f,doc, cache, r, vault, 18, 800, ViewRead)
@@ -116,7 +116,7 @@ in tabs_append(tabs,document,path_buffer,title_buffer,0) end
 
 (* The first three bytes of a pane table, read after one capacity test. *)
 fun first_three_in{c:nat}(b: !BufN(c)): @(int, int, int) =
-  if bufn_capacity(b) >= 3 then @(bufn_get(b, 0), bufn_get(b, 1), bufn_get(b, 2)) else @(anth_die_int(), 0, 0)
+  if bufn_capacity(b) >= 3 then @(bufn_get(b, 0), bufn_get(b, 1), bufn_get(b, 2)) else @(~1, ~1, ~1)
 fun first_three(b: &Buf >> _): @(int, int, int) = let
   val () = buf_index_var(b)
   val r = first_three_in(b)
@@ -130,7 +130,7 @@ fun fill_session_row_in{c:nat}(m: !BufN(c)): void =
     val () = bufn_set32(m, 1, 1)
     val () = bufn_set32(m, 2, 0)
   in bufn_set32(m, 3, 3) end
-  else anth_die_void()
+  else ()
 fun fill_session_row(meta: &Buf >> _): void = let
   val () = buf_index_var(meta)
   val () = fill_session_row_in(meta)
@@ -196,7 +196,7 @@ fun selftest_flow(r: !Rend, root: string): @(int, int, Doc, Cache, Buf, Buf) = l
   val _ = workspace_font_start(f)
   val doc = doc_open()
   val () = doc_insert(doc, c_str_ptr("hello\n\n![](anth-t.png)\n\nworld\n"), c_strlen("hello\n\n![](anth-t.png)\n\nworld\n"))
-  var cache = CNil()
+  var cache: Cache = CNil()
   var vault = buf_make(8)
   val () = buffer_append_string(vault, root)
   var scratch = buf_make(256)

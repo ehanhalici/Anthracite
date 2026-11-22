@@ -73,14 +73,17 @@ fun dequantize_loop{nd,nq,db,tb:nat | 4*db + 256 <= nd; tb <= 3; 1024 <= nq}{i:n
     dequantize_loop(data, db, dqt, tb, i + 1)
   end
 
-(* One check per block: the 64 words at word dbase of data. *)
-fun dequantize_bn{nd:nat}(data: !BufN(nd), dbase: int, dqt: !BufN(1024), tbl: int): void = let
+(* One check per block: the 64 words at word dbase of data; false when the
+   block does not fit, which rejects the image. *)
+fun dequantize_bn{nd:nat}(data: !BufN(nd), dbase: int, dqt: !BufN(1024), tbl: int): bool = let
   val db = airlock_int(dbase)
   val tb = mask3(tbl)
 in
   if db >= 0 then
-    (if 4*db + 256 <= bufn_capacity(data) then dequantize_loop(data, db, dqt, tb, 0) else anth_die_void())
-  else anth_die_void()
+    (if 4*db + 256 <= bufn_capacity(data) then let
+       val () = dequantize_loop(data, db, dqt, tb, 0)
+     in true end else false)
+  else false
 end
 
 #endif

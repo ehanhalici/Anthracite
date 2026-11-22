@@ -22,8 +22,6 @@ staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "ui_workspace/visual/visual_layout.sats"
-fun exhausted(): int = anth_die_int()
-fun fill_exhausted(rows: &VisualRows >> VisualRows): void = anth_die_void()
 datavtype ExactRow = ExactRow of (int, int, Option_vt(FontSpanLayout))
 
 fun units_to_pixels(units: int): int =
@@ -38,35 +36,45 @@ fun span_extent_pixels(advances: !Buf, base: int, a: int, b: int): int = let
   val ib = imax(ia, isub(b, base))
 in units_to_pixels(isub(buf_get32(advances, ib), buf_get32(advances, ia))) end
 
-fun boundary{n:nat} .<n>. (fuel: int(n),flags: !Buf,i: int,endpos: int): int =
-  if fuel = 0 then exhausted() else if ige(i,endpos) orelse ine(buf_get(flags,i),0) then i
-  else boundary(fuel-1,flags,iadd(i,1),endpos)
+(* left = positions still to test (endpos - i). *)
+fun boundary_run{n:nat} .<n>. (left: int(n),flags: !Buf,i: int): int =
+  if left = 0 then i else if ine(buf_get(flags,i),0) then i
+  else boundary_run(left-1,flags,iadd(i,1))
+fun boundary(flags: !Buf,i: int,endpos: int): int =
+  boundary_run(airlock_nat(imax(0,isub(endpos,i))),flags,i)
+fun span_left(stop: int,p: int): [k:nat] int(k) = airlock_nat(imax(0,isub(stop,p)))
 (* Prefix advances select a candidate without reshaping overlapping prefixes.
    Logical source positions, not visual bidi caret coordinates, are monotonic. *)
-fun fit{n:nat} .<n>. (fuel: int(n),flags: !Buf,advances: !Buf,base: int,start: int,
-  stop: int,p: int,last: int,allowed: int,width: int): int =
-  if fuel = 0 then exhausted() else let
+(* left = source positions still to visit (stop - p); each step moves p forward and is taken
+   only while the remaining span shrinks. *)
+fun fit{n:nat} .<n>. (left: int(n),flags: !Buf,advances: !Buf,base: int,start: int,
+  stop: int,p: int,last: int,allowed: int,width: int): int = let
     val extent=isub(buf_get32(advances,isub(p,base)),buf_get32(advances,isub(start,base)))
     val pixels=units_to_pixels(extent)
   in if igt(pixels,width) then if igt(allowed,start) then allowed else if igt(last,start) then last else p
     else if ige(p,stop) orelse ieq(buf_get(flags,isub(p,base)),5) then p else let
       val best=if ieq(buf_get(flags,isub(p,base)),3) then p else allowed
-      val next=iadd(base,boundary(airlock_nat(MAX_REC_FUEL),flags,iadd(isub(p,base),1),isub(stop,base)))
-    in fit(fuel-1,flags,advances,base,start,stop,next,p,best,width) end end
-fun previous{n:nat} .<n>. (fuel: int(n),flags: !Buf,p: int,lower: int,best: int): int =
-  if fuel = 0 then exhausted() else if ile(p,lower) then best
+      val next=iadd(base,boundary(flags,iadd(isub(p,base),1),isub(stop,base)))
+      val next_left=span_left(stop,next)
+    in if next_left < left then fit(next_left,flags,advances,base,start,stop,next,p,best,width) else p end end
+(* left = positions still to test (p - lower). *)
+fun previous_run{n:nat} .<n>. (left: int(n),flags: !Buf,p: int,lower: int,best: int): int =
+  if left = 0 then best
   else if ige(buf_get(flags,p),3) then p
-  else previous(fuel-1,flags,isub(p,1),lower,if ieq(best,lower) andalso igt(buf_get(flags,p),0) then p else best)
+  else previous_run(left-1,flags,isub(p,1),lower,if ieq(best,lower) andalso igt(buf_get(flags,p),0) then p else best)
+fun previous(flags: !Buf,p: int,lower: int,best: int): int =
+  previous_run(airlock_nat(imax(0,isub(p,lower))),flags,p,lower,best)
 (* Joining/kerning can change at a row edge: shape the actual row and shrink
    if needed. A single oversized cluster is allowed, ensuring forward progress. *)
 fun exact_row_fallback(advances: !Buf, base: int, a: int, b: int): ExactRow =
   ExactRow(b, span_extent_pixels(advances, base, a, b), None_vt())
 
+(* left = source positions between a and b: every retry shrinks the row, so the span shrinks. *)
 fun exact_row{n:nat} .<n>. (
-  fuel: int(n), f: !Font, analysis: !NativeTextAnalysis, flags: !Buf, advances: !Buf,
+  left: int(n), f: !Font, analysis: !NativeTextAnalysis, flags: !Buf, advances: !Buf,
   base: int, a: int, b: int, target: int
 ): ExactRow =
-  if not(recursion_fuel_available(fuel)) then exact_row_fallback(advances, base, a, b)
+  if left = 0 then exact_row_fallback(advances, base, a, b)
   else case+ font_text_line_plan(f, analysis, isub(a, base), isub(b, base)) of
     | ~FontSpanRejected(error) => exact_row_fallback(advances, base, a, b)
     | ~FontSpanAccepted(layout) => let
@@ -74,12 +82,14 @@ fun exact_row{n:nat} .<n>. (
       in
         if ile(width, target) then ExactRow(b, width, Some_vt(layout))
         else let
-          val prev = iadd(base, previous(airlock_nat(MAX_REC_FUEL), flags, isub(isub(b, base), 1), isub(a, base), isub(a, base)))
+          val prev = iadd(base, previous(flags, isub(isub(b, base), 1), isub(a, base), isub(a, base)))
+          val next_left = span_left(prev, a)
         in
           if ile(prev, a) then ExactRow(b, width, Some_vt(layout))
-          else let val () = font_span_dispose(layout) in
-            exact_row(fuel - 1, f, analysis, flags, advances, base, a, prev, target)
+          else if next_left < left then let val () = font_span_dispose(layout) in
+            exact_row(next_left, f, analysis, flags, advances, base, a, prev, target)
           end
+          else ExactRow(b, width, Some_vt(layout))
         end
       end
 fun is_specialized_block(k: NodeKind): bool =
@@ -136,20 +146,22 @@ fun row_fit_measure(
   val on_break = ige(candidate, b) orelse ige(buf_get(flags, isub(candidate, base)), 3)
 in
   if on_break andalso ile(approx_w, target_w) then ExactRow(candidate, approx_w, None_vt())
-  else exact_row(airlock_nat(MAX_REC_FUEL), f, analysis, flags, advances, base, a, candidate, target_w)
+  else exact_row(span_left(candidate, a), f, analysis, flags, advances, base, a, candidate, target_w)
 end
 
-fun line_rows{n:nat} .<n>. (fuel: int(n),f: !Font,rows: &VisualRows >> VisualRows,analysis: !NativeTextAnalysis,flags: !Buf,advances: !Buf,
+(* left = source positions still to lay out (b - a); a row always ends past a, so the span shrinks. *)
+fun line_rows{n:nat} .<n>. (left: int(n),f: !Font,rows: &VisualRows >> VisualRows,analysis: !NativeTextAnalysis,flags: !Buf,advances: !Buf,
   base: int,a: int,b: int,line: int,ordinal: int,target_w: int,rs: RowStyle): void =
-  if fuel = 0 then fill_exhausted(rows) else if ige(a,b) then () else let
+  if left = 0 then () else if ige(a,b) then () else let
     val+ VisualRows(text,map,lines,data,count,key,plans)=rows
-    val next=iadd(base,boundary(airlock_nat(MAX_REC_FUEL),flags,iadd(isub(a,base),1),isub(b,base)))
-    val candidate=fit(airlock_nat(MAX_REC_FUEL),flags,advances,base,a,b,next,a,a,target_w)
+    val next=iadd(base,boundary(flags,iadd(isub(a,base),1),isub(b,base)))
+    val candidate=fit(span_left(b,next),flags,advances,base,a,b,next,a,a,target_w)
     val+ ~ExactRow(endpos,width,opt_layout)=row_fit_measure(f,analysis,flags,advances,base,a,candidate,b,target_w)
     val ()=put_opt_layout(plans,count,opt_layout)
     val next_a=imax(iadd(a,1),endpos)
     val ()=append_known(rows,a,next_a,line,ordinal,width,rs)
-  in line_rows(fuel-1,f,rows,analysis,flags,advances,base,next_a,b,line,iadd(ordinal,1),target_w,rs) end
+    val next_left=span_left(b,next_a)
+  in if next_left < left then line_rows(next_left,f,rows,analysis,flags,advances,base,next_a,b,line,iadd(ordinal,1),target_w,rs) else () end
 
 fun mandatory_inside{n:nat} .<n>. (left: int(n),flags: !Buf,index: int): bool =
   if left = 0 then false else ieq(buf_get(flags,index),5) orelse mandatory_inside(left-1,flags,iadd(index,1))
@@ -161,14 +173,14 @@ fun wrap_single(f: !Font,rows: &VisualRows >> _,analysis: !NativeTextAnalysis,la
       val ()=put_opt_layout(plans,count,Some_vt(layout))
     in append_known(rows,a,b,line,0,width,rs) end
     else let val ()=font_span_dispose(layout)
-    in line_rows(airlock_nat(MAX_REC_FUEL),f,rows,analysis,flags,advances,a,a,b,line,0,target,rs) end
+    in line_rows(span_left(b,a),f,rows,analysis,flags,advances,a,a,b,line,0,target,rs) end
   val ()=buf_free(flags)
 in buf_free(advances) end
 fun wrap_analyzed(f: !Font,rows: &VisualRows >> _,analysis: NativeTextAnalysis,source: !Buf,line: int,a: int,b: int,target: int,rs: RowStyle): void = let
   val ()=case+ font_text_line_plan(f,analysis,0,isub(b,a)) of
     | ~FontSpanAccepted(layout) => wrap_single(f,rows,analysis,layout,line,a,b,target,rs)
     | ~FontSpanRejected(error) => let val (flags,advances)=font_text_wrap_metrics(f,source,isub(b,a))
-        val ()=line_rows(airlock_nat(MAX_REC_FUEL),f,rows,analysis,flags,advances,a,a,b,line,0,target,rs)
+        val ()=line_rows(span_left(b,a),f,rows,analysis,flags,advances,a,a,b,line,0,target,rs)
         val ()=buf_free(flags)
       in buf_free(advances) end
   val+ VisualRows(t,m,l,data,count,key,plans)=rows
@@ -205,8 +217,8 @@ implement visual_wrap_line_input(d,rows,line,cur) = let
   val a=visual_rows_offset(rows,st) val b=visual_rows_offset(rows,en)
   val+ VisualRows(text,map,lines,data,count,key,plans)=rows
   val nn = doc_nnodes(d)
-  val () = cur := advance_wrap_cursor(airlock_nat(MAX_REC_FUEL), d, cur, nn, st)
-  val k = block_kind_at(airlock_nat(MAX_REC_FUEL), d, st, cur, nn, KNone)
+  val () = cur := advance_wrap_cursor(span_left(nn, cur), d, cur, nn, st)
+  val k = block_kind_at(span_left(nn, cur), d, st, cur, nn, KNone)
   val in_scope=ilt(st,key.sourceFinish) andalso igt(raw,key.sourceStart)
 in @{line=line,a=a,b=imax(a,b),target=line_target_width_kind(k,key.width),style=line_row_style(d,key,line),
     shaped=igt(b,a) andalso in_scope} end
@@ -248,7 +260,7 @@ implement visual_wrap_build(f,r,d,rows,exact) = fill(f,r,d,rows,exact)
 (* Line `line` spans rows [first, next): the two words are one checked record. *)
 fun line_pair_in{c:nat}(lines: !BufN(c),line: int): @(int,int) = let
   val k=airlock_nat(line)
-in if bufn_capacity(lines) >= 4*k+8 then @(bufn_get32(lines,k),bufn_get32(lines,k+1)) else @(anth_die_int(),0) end
+in if bufn_capacity(lines) >= 4*k+8 then @(bufn_get32(lines,k),bufn_get32(lines,k+1)) else @(0,0) end
 fun line_pair(lines: &Buf >> _,line: int): @(int,int) = let
   val ()=buf_index_var(lines)
   val r=line_pair_in(lines,line)
@@ -344,7 +356,7 @@ fun shaped_clear{c,n,l:nat} .<n>. (left: int(n),index: !BufN(c),line: int(l)): v
   else if bufn_capacity(index) >= SHAPED_LINE_WORDS*4*line + SHAPED_LINE_WORDS*4 then let
     val ()=bufn_set32(index,SHAPED_LINE_WORDS*line+SHAPED_LINE_COUNT,~1)
   in shaped_clear(left-1,index,line+1) end
-  else anth_die_void()
+  else ()  (* invariant: the index holds two words per line *)
 implement visual_shaped_make(lines) = let
   val n=imax(0,lines) val bytes=imul(imax(1,imul(n,SHAPED_LINE_WORDS)),WORD32_BYTES)
   val index0=buf_make(bytes) val ()=buf_set_len(index0,bytes)
@@ -365,8 +377,8 @@ fun shift_rows{c,n,r:nat | 36*(r+n) <= c} .<n>. (left: int(n),out: !BufN(c),row:
   in shift_rows(left-1,out,row+1,a,line) end
 fun shift_span{c:nat}(out: !BufN(c),first: int,count: int,a: int,line: int): void = let
   val r=airlock_nat(first) val n=airlock_nat(count)
-in if not(ieq(VISUAL_ROW_WORDS,9)) then anth_die_void()
-  else if bufn_capacity(out) >= 36*(r+n) then shift_rows(n,out,r,a,line) else anth_die_void() end
+in if not(ieq(VISUAL_ROW_WORDS,9)) then ()
+  else if bufn_capacity(out) >= 36*(r+n) then shift_rows(n,out,r,a,line) else () end
 fun shift_rows_of(out: &Buf >> _,first: int,count: int,a: int,line: int): void = let
   val ()=buf_index_var(out)
   val ()=shift_span(out,first,count,a,line)
@@ -377,7 +389,7 @@ fun shaped_note_in{c:nat}(index: !BufN(c),line: int,first: int,count: int): void
 in if bufn_capacity(index) >= 4*k+4*SHAPED_LINE_WORDS then let
     val ()=bufn_set32(index,k+SHAPED_LINE_FIRST,first)
   in bufn_set32(index,k+SHAPED_LINE_COUNT,count) end
-  else anth_die_void() end
+  else () end
 fun shaped_note(index: &Buf >> _,line: int,first: int,count: int): void = let
   val ()=buf_index_var(index)
   val ()=shaped_note_in(index,line,first,count)
@@ -385,7 +397,7 @@ in buf_unindex_var(index) end
 fun shaped_line_in{c:nat}(index: !BufN(c),line: int): @(int,int) = let
   val k=airlock_nat(imul(line,SHAPED_LINE_WORDS))
 in if bufn_capacity(index) >= 4*k+4*SHAPED_LINE_WORDS then @(bufn_get32(index,k+SHAPED_LINE_FIRST),bufn_get32(index,k+SHAPED_LINE_COUNT))
-  else @(anth_die_int(),0) end
+  else @(0,~1) end
 fun shaped_line(shaped: !VisualShaped,line: int): @(int,int) = let
   val+ @VisualShaped(rows,index,paragraphs,count)=shaped
   val ()=buf_index_var(index)

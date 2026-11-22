@@ -138,23 +138,25 @@ in
   idct_row_save(dst, b, ev, od)
 end
 
-(* One check per destination row: the 8 bytes at out_off + r * out_stride. *)
+(* One check per destination row: the 8 bytes at out_off + r * out_stride.
+   False when a row does not fit its plane. *)
 fun idct_rows{nd,nv:nat | nv >= 256}{r:nat | r <= 8} .<8-r>. (
-  dst: !BufN(nd), out_off: int, out_stride: int, val_buf: !BufN(nv), r: int(r)): void =
-  if r >= 8 then ()
+  dst: !BufN(nd), out_off: int, out_stride: int, val_buf: !BufN(nv), r: int(r)): bool =
+  if r >= 8 then true
   else let
     val db = airlock_int(iadd(out_off, imul(r, out_stride)))
-    val () =
-      if db >= 0 then
-        (if db + 8 <= bufn_capacity(dst) then idct_row(dst, db, val_buf, r) else anth_die_void())
-      else anth_die_void()
   in
-    idct_rows(dst, out_off, out_stride, val_buf, r + 1)
+    if db >= 0 then
+      (if db + 8 <= bufn_capacity(dst) then let
+         val () = idct_row(dst, db, val_buf, r)
+       in idct_rows(dst, out_off, out_stride, val_buf, r + 1) end
+       else false)
+    else false
   end
 
 (* One check per block: the value buffer holds 64 words and the coefficient
-   block is the 64 words at word sbase. *)
-fun stbi_idct_block{np,nd,nv:nat}(dst: !BufN(np), out_off: int, out_stride: int, data: !BufN(nd), sbase: int, val_buf: !BufN(nv)): void = let
+   block is the 64 words at word sbase. False rejects the image. *)
+fun stbi_idct_block{np,nd,nv:nat}(dst: !BufN(np), out_off: int, out_stride: int, data: !BufN(nd), sbase: int, val_buf: !BufN(nv)): bool = let
   val sb = airlock_int(sbase)
 in
   if bufn_capacity(val_buf) >= 256 then
@@ -162,9 +164,9 @@ in
       (if 4*sb + 256 <= bufn_capacity(data) then let
          val () = idct_cols(val_buf, data, sb, 0)
        in idct_rows(dst, out_off, out_stride, val_buf, 0) end
-       else anth_die_void())
-     else anth_die_void())
-  else anth_die_void()
+       else false)
+     else false)
+  else false
 end
 
 #endif

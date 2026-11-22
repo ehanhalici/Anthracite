@@ -89,18 +89,15 @@ in if ieq(buf_len(q),0) then () else case+ literal_pattern_open_default(q) of
 implement search_dir(path, q, hits, hmeta, hn, depth) =
   refresh_search(path, q, hits, hmeta, hn)
 
-fun hit_head_fuel_exhausted(hmeta: !Buf, r: int): int = anth_die_int()
-
-fun hit_head_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hmeta: !Buf, r: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(r, 0) then ~1
-    else if ilt(buf_get32(hmeta, imul(r, 4)), 0) then r
-    else hit_head_with_fuel(recfuel - 1, hmeta, isub(r, 1))
-  ) else hit_head_fuel_exhausted(hmeta, r)
+(* left = rows still to test going backwards (r + 1). *)
+fun hit_head_run {k:nat} .<k>. (left: int(k), hmeta: !Buf, r: int): int =
+  if left = 0 then ~1
+  else if ilt(buf_get32(hmeta, imul(r, 4)), 0) then r
+  else hit_head_run(left - 1, hmeta, isub(r, 1))
 
 implement find_hit_file(hmeta, hits, row, dst) = let
   val () = buffer_clear(dst)
-  val head_row = hit_head_with_fuel(airlock_nat(MAX_REC_FUEL), hmeta, row)
+  val head_row = hit_head_run(airlock_nat(imax(0, iadd(row, 1))), hmeta, row)
 in
   if ige(head_row, 0) then let
     val off = buf_get32(hmeta, iadd(imul(head_row, 4), 1))

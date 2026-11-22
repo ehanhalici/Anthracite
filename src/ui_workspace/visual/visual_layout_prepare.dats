@@ -109,9 +109,8 @@ implement visual_layout_refresh(f,r,d) =
     val state=doc_visual_take(d) val @(stored,width,mode)=stored_view(state) val ()=doc_visual_put(d,state)
   in if stored then refresh_stored(f,r,d,width,mode) else false end
 
-fun line_search_exhausted(): int = anth_die_int()
 fun line_search{n:nat} .<n>. (fuel: int(n),d: !Doc,y: int,lo: int,hi: int): int =
-  if fuel = 0 then line_search_exhausted() else if ige(lo,hi) then imax(0,isub(lo,1)) else let
+  if fuel = 0 then imax(0,isub(lo,1)) else if ige(lo,hi) then imax(0,isub(lo,1)) else let
     val mid=iadd(lo,idiv(isub(hi,lo),2))
   in if ile(doc_line_y(d,mid),y) then line_search(fuel-1,d,y,iadd(mid,1),hi) else line_search(fuel-1,d,y,lo,mid) end
 fun line_at(d: !Doc,y: int): int = line_search(airlock_nat(LINE_SEARCH_FUEL),d,y,0,doc_nlines(d))

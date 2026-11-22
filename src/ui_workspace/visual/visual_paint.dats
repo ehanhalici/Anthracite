@@ -34,22 +34,21 @@ fun row_paint(f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRang
   val result=fixed_row(f,r,d,rows,i,range,paint,colx,oy,scroll,lh,c,scratch)
   val ()=font_set_px_val(f,old)
 in result end
-fun exhausted(): int = anth_die_int()
-(* widest: the widest row painted so far (rows paint left to right from 0). *)
-fun walk{n:nat} .<n>. (fuel: int(n),f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
+(* widest: the widest row painted so far (rows paint left to right from 0). left = rows still to visit. *)
+fun walk{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,ph: int,c: uint,scratch: &Buf >> _,widest: int): int =
-  if fuel = 0 then exhausted() else let val+ VisualRows(t,m,l,data,count,key,plans)=rows
-  in if ige(i,count) then widest else let val row=visual_rows_at(rows,i)
+  if left = 0 then widest else let val row=visual_rows_at(rows,i)
     val y=isub(iadd(oy,iadd(doc_line_y(d,row.line),iadd(row.top,imul(row.ordinal,row.height)))),scroll)
   in if ige(row.start,range.finish) orelse igt(y,iadd(oy,ph)) then widest else let
     val width=if ile(doc_line_step(d,row.line),0) orelse ilt(iadd(y,row.height),oy) orelse igt(y,iadd(oy,ph)) then 0
       else row_paint(f,r,d,rows,i,range,paint,colx,oy,scroll,lh,c,scratch)
-  in walk(fuel-1,f,r,d,rows,iadd(i,1),range,paint,colx,oy,scroll,lh,ph,c,scratch,imax(widest,width)) end end end
+  in walk(left-1,f,r,d,rows,iadd(i,1),range,paint,colx,oy,scroll,lh,ph,c,scratch,imax(widest,width)) end end
 fun paint(f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,a: int,b: int,operation: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,ph: int,c: uint,scratch: &Buf >> _): int = let
   val range: TextRange= @{start=visual_rows_offset(rows,a),finish=visual_rows_offset(rows,b)}
   val i=visual_rows_find(rows,range.start)
-in walk(airlock_nat(MAX_REC_FUEL),f,r,d,rows,i,range,operation,colx,oy,scroll,lh,ph,c,scratch,0) end
+  val+ VisualRows(t,m,l,data,count,key,plans)=rows
+in walk(airlock_nat(imax(0,isub(count,i))),f,r,d,rows,i,range,operation,colx,oy,scroll,lh,ph,c,scratch,0) end
 implement visual_draw_slice(f,r,d,a,b,colx,oy,scroll,lh,ph,c,scratch) = let
   val t0 = performance_now_ns()
   val state=doc_visual_take(d)
