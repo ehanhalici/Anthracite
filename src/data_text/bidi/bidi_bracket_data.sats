@@ -9,6 +9,9 @@ typedef BracketError = @{failure=BracketFailure,code=int}
 datavtype BracketLoad = BracketsLoaded of BidiBrackets | BracketsRejected of BracketError
 fun bidi_brackets_load(path: string): BracketLoad
 fun bidi_brackets_parse(source: !Buf): BracketLoad
+(* Slot of cp in the sorted table, ~1 when absent; a found slot is below the row count. *)
+fun bidi_bracket_slot{c,n:nat | 12*n <= c}(rows: !BufN(c), count: int(n), cp: int): [i:int | ~1 <= i; i < n] int(i)
+fun bidi_bracket_row{c,n:nat | 12*n <= c}{i:nat | i < n}(rows: !BufN(c), count: int(n), slot: int(i)): BracketInfo
 fun bidi_bracket_info(data: !BidiBrackets, cp: int): BracketInfo
 fun bidi_bracket_index(data: !BidiBrackets, cp: int): int
 fun bidi_brackets_dispose(data: BidiBrackets): void
