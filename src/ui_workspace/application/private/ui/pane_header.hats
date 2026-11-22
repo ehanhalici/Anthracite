@@ -154,15 +154,10 @@ fun nav_btn_x_fwd(ox: int, hdr_h: int): int =
 fun crumb_start_x(ox: int, hdr_h: int): int =
   iadd(nav_btn_x_fwd(ox, hdr_h), iadd(nav_btn_w(hdr_h), 10))
 
-fun ph_prefix_eq_m {rem:nat} .<rem>. (p: !Buf, pfx: !Buf, i: int, rem: int(rem)): bool =
-  if rem = 0 then true
-  else if ieq(buf_get(p, i), buf_get(pfx, i)) then ph_prefix_eq_m(p, pfx, iadd(i, 1), rem - 1)
-  else false
-
 fun vault_trimmed_len(vault: !Buf): int = let
   val n = buf_len(vault)
 in
-  if igt(n, 1) andalso ieq(buf_get(vault, isub(n, 1)), CHAR_SLASH) then isub(n, 1) else n
+  if igt(n, 1) andalso buf_byte_is(vault, isub(n, 1), CHAR_SLASH) then isub(n, 1) else n
 end
 
 fun pane_rel_path(vault: !Buf, path: !Buf, dst: &Buf >> _): void = let
@@ -171,8 +166,8 @@ fun pane_rel_path(vault: !Buf, path: !Buf, dst: &Buf >> _): void = let
   val plen = buf_len(path)
   val () =
     if igt(vlen, 0) andalso igt(plen, iadd(vlen, 1))
-       andalso ieq(buf_get(path, vlen), CHAR_SLASH)
-       andalso ph_prefix_eq_m(path, vault, 0, airlock_nat(imax(0, vlen))) then
+       andalso buf_byte_is(path, vlen, CHAR_SLASH)
+       andalso buf_range_eq(path, 0, vault, 0, vlen) then
       buffer_append_range(dst, path, iadd(vlen, 1), plen)
     else if igt(plen, 0) then buffer_append_all(dst, path)
     else ()
@@ -181,15 +176,13 @@ in
 end
 
 fun crumb_leading_offset(rel: !Buf, n: int): int =
-  if igt(n, 0) andalso ieq(buf_get(rel, 0), CHAR_SLASH) then 1 else 0
+  if igt(n, 0) andalso buf_byte_is(rel, 0, CHAR_SLASH) then 1 else 0
 
-fun next_slash_m {rem:nat} .<rem>. (b: !Buf, i: int, rem: int(rem)): int =
-  if rem = 0 then i
-  else if ieq(buf_get(b, i), CHAR_SLASH) then i
-  else next_slash_m(b, iadd(i, 1), rem - 1)
-
-fun next_slash(b: !Buf, i: int, n: int): int =
-  if ige(i, n) then n else next_slash_m(b, i, airlock_span(i, n))
+fun next_slash(b: !Buf, i: int, n: int): int = let
+  val r = buf_find_byte(b, airlock_int(i), airlock_int(n), CHAR_SLASH)
+in
+  if ige(r, 0) then r else n
+end
 
 fun crumb_seg_width(f: !Font, r: !Rend, rel: !Buf, i: int, sl: int): int = let
   val slen = imax(0, isub(sl, i))
@@ -372,7 +365,7 @@ fun open_dirs_add_line(open_dirs: &Buf >> _, dir: !Buf): void =
 fun push_slash_if_needed(dst: &Buf >> _, src: !Buf): void = let
   val n = buf_len(src)
 in
-  if igt(n, 0) andalso ine(buf_get(src, isub(n, 1)), CHAR_SLASH) then buf_push(dst, CHAR_SLASH)
+  if igt(n, 0) andalso not(buf_byte_is(src, isub(n, 1), CHAR_SLASH)) then buf_push(dst, CHAR_SLASH)
   else ()
 end
 

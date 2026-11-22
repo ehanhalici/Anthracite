@@ -58,7 +58,7 @@ end
 fun count_nl_m {i,n:int | i <= n} .<n - i>. (b: !Buf, capn: int, i: int(i), n: int(n), k: int): int =
   if i < n then (
     if ige(k, capn) then k
-    else count_nl_m(b, capn, i + 1, n, (if ieq(buf_get(b, i), CHAR_LF) then iadd(k, 1) else k))
+    else count_nl_m(b, capn, i + 1, n, (if buf_byte_is(b, i, CHAR_LF) then iadd(k, 1) else k))
   ) else k
 
 fun count_nl(b: !Buf, capn: int, i: int, k: int): int = let

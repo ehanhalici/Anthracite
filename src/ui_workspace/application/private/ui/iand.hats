@@ -116,21 +116,47 @@ fun sync_tab_pane(tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void =
   else if buf_len(tab_pane) > n then buf_set_len(tab_pane, n)
   else ()
 
-(* left = entries still to set (min(n, length) - i). *)
-fun tab_pane_fill_run {k:nat} .<k>. (left: int(k), b: !Buf, v: int, i: int): void =
-  if left = 0 then () else let
-    val () = buf_set(b, i, v)
+(* The first k bytes of the indexed pane table are set: k <= length <= capacity
+   are static facts, so every write is proven in range. *)
+fun tab_pane_fill_run {m:nat}{k,i:nat | i + k <= m} .<k>. (b: !BufN(m), k: int(k), v: int, i: int(i)): void =
+  if k = 0 then () else let
+    val () = bufn_set(b, i, v)
   in
-    tab_pane_fill_run(left - 1, b, v, i + 1)
+    tab_pane_fill_run(b, k - 1, v, i + 1)
   end
 
-fun tab_pane_fill_all(b: !Buf, n: int, v: int): void =
-  tab_pane_fill_run(airlock_nat(imax(0, imin(n, buf_len(b)))), b, v, 0)
+fun tab_pane_fill_in {m:nat} (b: !BufN(m), n0: int, v: int): void = let
+  val len = bufn_len(b)
+  val n = airlock_int(n0)
+in
+  if n <= 0 then ()
+  else if n < len then tab_pane_fill_run(b, n, v, 0)
+  else tab_pane_fill_run(b, len, v, 0)
+end
+
+fun tab_pane_fill_all(b: &Buf >> _, n: int, v: int): void = let
+  val () = buf_index_var(b)
+  val () = tab_pane_fill_in(b, n, v)
+  val () = buf_unindex_var(b)
+in end
+
+fun tab_pane_set_in {m:nat} (b: !BufN(m), i0: int, v: int): void = let
+  val i = airlock_int(i0)
+  val len = bufn_len(b)
+in
+  if i >= 0 then (if i < len then bufn_set(b, i, v) else ()) else ()
+end
+
+fun tab_pane_set_at(b: &Buf >> _, i: int, v: int): void = let
+  val () = buf_index_var(b)
+  val () = tab_pane_set_in(b, i, v)
+  val () = buf_unindex_var(b)
+in end
 
 fun tab_pane_init_split(b: &Buf >> _, n: int, right_i: int): void = let
   val () = sync_tab_pane(b, n, On, right_i)
   val () = tab_pane_fill_all(b, n, 0)
-  val () = if right_i >= 0 andalso right_i < buf_len(b) then buf_set(b, right_i, 1) else ()
+  val () = tab_pane_set_at(b, right_i, 1)
 in
 end
 
@@ -148,7 +174,7 @@ fun collect_open_dirs_m {rem:nat} .<rem>. (
 ): void =
   if rem > 0 then let
     val is_dir = is_dir_mark(meta_dir(meta, i), DirYes)
-    val is_open = ieq(buf_get(topen, i), 1)
+    val is_open = buf_byte_is(topen, i, 1)
     val () = if is_dir andalso is_open then let
       val row = tree_meta_row(meta, i)
     in

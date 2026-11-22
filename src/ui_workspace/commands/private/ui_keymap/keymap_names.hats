@@ -1,25 +1,8 @@
 fun km_lower_byte(c: int): int =
   if ige(c, CHAR_UPPER_A) andalso ile(c, CHAR_UPPER_Z) then iadd(c, 32) else c
 
-fun km_slice_eq_m {rem:nat} .<rem>. (
-  b: !Buf, st: int, s: string, i: int, rem: int(rem)
-): bool =
-  if rem = 0 then true
-  else let
-    val bc = km_lower_byte(buf_get(b, iadd(st, i)))
-    val sc = km_lower_byte(c_str_byte(s, i))
-  in
-    if ieq(bc, sc) then km_slice_eq_m(b, st, s, iadd(i, 1), rem - 1)
-    else false
-  end
-
-fun km_slice_eq(b: !Buf, st: int, en: int, s: string): bool = let
-  val n = isub(en, st)
-  val slen = c_strlen(s)
-in
-  if ieq(n, slen) andalso ige(n, 0) then km_slice_eq_m(b, st, s, 0, airlock_nat(n))
-  else false
-end
+fun km_slice_eq(b: !Buf, st: int, en: int, s: string): bool =
+  ieq(isub(en, st), c_strlen(s)) andalso buf_has_str_at(b, st, s, true)
 
 implement keymap_cmd_name(cmd) = case+ cmd of
   | CMD_NONE() => "" | CMD_CARET_LEFT() => "caret_left" | CMD_CARET_RIGHT() => "caret_right" | CMD_CARET_UP() => "caret_up"
