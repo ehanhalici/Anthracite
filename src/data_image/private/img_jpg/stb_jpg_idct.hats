@@ -154,7 +154,7 @@ fun idct_rows{nd,nv:nat | nv >= 256}{r:nat | r <= 8} .<8-r>. (
 
 (* One check per block: the value buffer holds 64 words and the coefficient
    block is the 64 words at word sbase. *)
-fun idct_block_bn{np,nd,nv:nat}(dst: !BufN(np), out_off: int, out_stride: int, data: !BufN(nd), sbase: int, val_buf: !BufN(nv)): void = let
+fun stbi_idct_block{np,nd,nv:nat}(dst: !BufN(np), out_off: int, out_stride: int, data: !BufN(nd), sbase: int, val_buf: !BufN(nv)): void = let
   val sb = airlock_int(sbase)
 in
   if bufn_capacity(val_buf) >= 256 then
@@ -165,17 +165,6 @@ in
        else anth_die_void())
      else anth_die_void())
   else anth_die_void()
-end
-
-fun stbi_idct_block(dst: &Buf >> _, out_off: int, out_stride: int, data: &Buf >> _, sbase: int, val_buf: &Buf >> _): void = let
-  val () = buf_index_var(dst)
-  val () = buf_index_var(data)
-  val () = buf_index_var(val_buf)
-  val () = idct_block_bn(dst, out_off, out_stride, data, sbase, val_buf)
-  val () = buf_unindex_var(val_buf)
-  val () = buf_unindex_var(data)
-  val () = buf_unindex_var(dst)
-in
 end
 
 #endif

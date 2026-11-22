@@ -3,9 +3,9 @@
 
 (* A non-interleaved scan counts one 8x8 block per MCU, even when its
    component has sampling factors greater than one in the frame header. *)
-fun decode_baseline_single_loop {fuel:nat} .<fuel>. (
-  fuel: int(fuel), src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf,
-  dqt: &Buf >> _, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, component: int,
+fun decode_baseline_single_loop {c:nat}{np:nat} {fuel:nat} .<fuel>. (
+  fuel: int(fuel), src: !BufN(c), nsrc: int, meta: !BufN(512), hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192),
+  dqt: !BufN(1024), planes: !BufN(np), scratch: !BufN(256), block: !BufN(256), component: int,
   x: int, y: int, width: int, height: int, bits: &JpgBits >> _, scan: &ScanState >> _
 ): bool =
   if fuel > 0 then (
@@ -20,7 +20,7 @@ fun decode_baseline_single_loop {fuel:nat} .<fuel>. (
     end
   ) else false
 
-fun decode_baseline_single_comp(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: &Buf >> _, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, bits: &JpgBits >> _, scan: &ScanState >> _): bool = let
+fun decode_baseline_single_comp {c:nat}{np:nat}(src: !BufN(c), nsrc: int, meta: !BufN(512), hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192), dqt: !BufN(1024), planes: !BufN(np), scratch: !BufN(256), block: !BufN(256), bits: &JpgBits >> _, scan: &ScanState >> _): bool = let
   val component = order_get(meta, 0)
   val width = idiv(iadd(comp_get(meta, component, COMP_X), JPG_BLOCK_SIDE_PIXELS - 1), JPG_BLOCK_SIDE_PIXELS)
   val height = idiv(iadd(comp_get(meta, component, COMP_Y), JPG_BLOCK_SIDE_PIXELS - 1), JPG_BLOCK_SIDE_PIXELS)
@@ -28,36 +28,36 @@ in
   decode_baseline_single_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, meta, hdc, hac, fab, dqt, planes, scratch, block, component, 0, 0, width, height, bits, scan)
 end
 
-fun decode_one_baseline_scan(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: &Buf >> _, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, bits: &JpgBits >> _): bool = let
+fun decode_one_baseline_scan {c:nat}{np:nat}(src: !BufN(c), nsrc: int, meta: !BufN(512), hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192), dqt: !BufN(1024), planes: !BufN(np), scratch: !BufN(256), block: !BufN(256), bits: &JpgBits >> _): bool = let
   val () = reset_entropy_for_scan(meta, bits)
-  val count = buf_get32(meta, META_SCAN_N)
-  var scan: ScanState = scan_state_init(buf_get32(meta, META_RESTART_INTERVAL))
+  val count = bufn_get32(meta, META_SCAN_N)
+  var scan: ScanState = scan_state_init(bufn_get32(meta, META_RESTART_INTERVAL))
 in
   if ieq(count, 1) then decode_baseline_single_comp(src, nsrc, meta, hdc, hac, fab, dqt, planes, scratch, block, bits, scan)
   else let
-    val width = buf_get32(meta, META_MCU_X)
-    val height = buf_get32(meta, META_MCU_Y)
+    val width = bufn_get32(meta, META_MCU_X)
+    val height = bufn_get32(meta, META_MCU_Y)
   in
     decode_baseline_scan_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, meta, hdc, hac, fab, dqt, planes, scratch, block, 0, 0, width, height, count, bits, scan)
   end
 end
 
-fun mark_baseline_components {fuel:nat} .<fuel>. (fuel: int(fuel), meta: !Buf, index: int, count: int): void =
+fun mark_baseline_components {fuel:nat} .<fuel>. (fuel: int(fuel), meta: !BufN(512), index: int, count: int): void =
   if fuel > 0 then (
     if ilt(index, count) then let
       val component_bit = ishl(1, order_get(meta, index))
-      val decoded = buf_get32(meta, META_DECODED_COMPONENTS)
-      val () = buf_set32(meta, META_DECODED_COMPONENTS, ior(decoded, component_bit))
+      val decoded = bufn_get32(meta, META_DECODED_COMPONENTS)
+      val () = bufn_set32(meta, META_DECODED_COMPONENTS, ior(decoded, component_bit))
     in
       mark_baseline_components(fuel - 1, meta, iadd(index, 1), count)
     end else ()
   ) else ()
 
-fun baseline_scan_step(src: !Buf, nsrc: int, bits: &JpgBits >> _, meta: !Buf, dqt: &Buf >> _, hdc: !Buf, hac: !Buf, fab: !Buf, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, marker: int, next_marker: &int >> _): bool =
+fun baseline_scan_step {c:nat}{np:nat}(src: !BufN(c), nsrc: int, bits: &JpgBits >> _, meta: !BufN(512), dqt: !BufN(1024), hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192), planes: !BufN(np), scratch: !BufN(256), block: !BufN(256), marker: int, next_marker: &int >> _): bool =
   if ieq(marker, JPG_MARK_SOS) then let
     val header_ok = parse_sos(src, nsrc, bits, meta)
     val ok = if header_ok then decode_one_baseline_scan(src, nsrc, meta, hdc, hac, fab, dqt, planes, scratch, block, bits) else false
-    val () = if ok then mark_baseline_components(airlock_nat(MAX_REC_FUEL), meta, 0, buf_get32(meta, META_SCAN_N)) else ()
+    val () = if ok then mark_baseline_components(airlock_nat(MAX_REC_FUEL), meta, 0, bufn_get32(meta, META_SCAN_N)) else ()
     val () = next_marker := get_marker_after_scan(src, nsrc, bits)
   in ok end
   else let
@@ -65,12 +65,12 @@ fun baseline_scan_step(src: !Buf, nsrc: int, bits: &JpgBits >> _, meta: !Buf, dq
     val () = next_marker := get_marker(src, nsrc, bits)
   in ok end
 
-fun baseline_scans_loop {fuel:nat} .<fuel>. (
-  fuel: int(fuel), src: !Buf, nsrc: int, bits: &JpgBits >> _, meta: !Buf, dqt: &Buf >> _,
-  hdc: !Buf, hac: !Buf, fab: !Buf, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, marker: int
+fun baseline_scans_loop {c:nat}{np:nat} {fuel:nat} .<fuel>. (
+  fuel: int(fuel), src: !BufN(c), nsrc: int, bits: &JpgBits >> _, meta: !BufN(512), dqt: !BufN(1024),
+  hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192), planes: !BufN(np), scratch: !BufN(256), block: !BufN(256), marker: int
 ): bool =
   if fuel > 0 then (
-    if ieq(marker, JPG_MARK_EOI) then ieq(buf_get32(meta, META_DECODED_COMPONENTS), bmask(buf_get32(meta, META_NCOMP)))
+    if ieq(marker, JPG_MARK_EOI) then ieq(bufn_get32(meta, META_DECODED_COMPONENTS), bmask(bufn_get32(meta, META_NCOMP)))
     else if ieq(marker, JPG_MARK_NONE) then false
     else let
       var next_marker: int = JPG_MARK_NONE
@@ -81,7 +81,7 @@ fun baseline_scans_loop {fuel:nat} .<fuel>. (
     end
   ) else false
 
-fun decode_baseline_all(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: &Buf >> _, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, bits: &JpgBits >> _): bool = let
+fun decode_baseline_all {c:nat}{np:nat}(src: !BufN(c), nsrc: int, meta: !BufN(512), hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192), dqt: !BufN(1024), planes: !BufN(np), scratch: !BufN(256), block: !BufN(256), bits: &JpgBits >> _): bool = let
   val marker = get_marker(src, nsrc, bits)
 in
   baseline_scans_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, bits, meta, dqt, hdc, hac, fab, planes, scratch, block, marker)
