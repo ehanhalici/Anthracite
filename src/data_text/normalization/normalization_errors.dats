@@ -14,3 +14,4 @@ implement NormRanges() = @{reason=NormRangesReason(),detail=0}
 implement NormGraph() = @{reason=NormGraphReason(),detail=0}
 implement NormSource() = @{reason=NormSourceReason(),detail=0}
 implement NormLength() = @{reason=NormLengthReason(),detail=0}
+implement NormInternal(code) = @{reason=NormInternalReason(),detail=code}

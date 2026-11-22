@@ -8,7 +8,7 @@ fun invalid(n: !NormalizationData,text: !ScalarText,start: int,finish: int): int
   case+ normalization_apply_range(n,text,start,finish,NFD()) of
   | ~CannotNormalize(e) => (case+ e.reason of | NormSourceReason() => 0
     | NormIoReason() => 1 | NormHeaderReason() => 1 | NormRangesReason() => 1
-    | NormGraphReason() => 1 | NormLengthReason() => 1)
+    | NormGraphReason() => 1 | NormLengthReason() => 1 | NormInternalReason() => 1)
   | ~NormalizedText(view) => let val ()=scalar_dispose(view) in 1 end
 fun empty(n: !NormalizationData,text: !ScalarText): int = case+ normalization_apply_range(n,text,2,2,NFD()) of
   | ~CannotNormalize(e) => 1 | ~NormalizedText(view) => let val ok=ieq(scalar_count(view),0)

@@ -8,11 +8,14 @@ fun arabic_mark_role_code(role: ArabicMarkRole): [r:nat | r < 4] int(r)
 fun arabic_mark_role_of(code: int): ArabicMarkRole
 fun arabic_mark_unit(source: !ScalarText,index: int): ArabicMarkUnit
 fun arabic_mark_store(source: !ScalarText,index: int,unit: ArabicMarkUnit): void
-fun arabic_mark_initialize{p:nat}(permutation: !BufN(p),count: int): void
+fun arabic_mark_initialize{p,c:nat | 4*c <= p}(permutation: !BufN(p),count: int(c)): void
 (* counts: one word per mark role (4 roles), so every role is a proven slot. *)
 viewtypedef ArabicRoleCounts = BufN(16)
-fun arabic_mark_groups{r,p:nat}(data: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,
-  roles: !BufN(r),permutation: !BufN(p),counts: !ArabicRoleCounts): void
-fun arabic_mark_permute{p:nat}(source: !ScalarText,permutation: !BufN(p)): void
-fun arabic_mark_classify{r,p:nat}(data: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,
-  roles: !BufN(r),permutation: !BufN(p),counts: !ArabicRoleCounts,start: int,finish: int): void
+(* The permutation holds one word per scalar (4*c <= p), so every position below
+   the static scalar count c is a proven word offset. *)
+fun arabic_mark_groups{p,c:nat | 4*c <= p}(data: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,
+  permutation: !BufN(p),counts: !ArabicRoleCounts,count: int(c)): void
+(* false when a permutation word leaves the group or a cycle does not close. *)
+fun arabic_mark_permute{p,c:nat | 4*c <= p}(source: !ScalarText,permutation: !BufN(p),count: int(c)): bool
+fun arabic_mark_classify{p,c,s,f:nat | s <= f; f <= c; 4*c <= p}(data: !NormalizationData,mcm: !PropertyMap(9),
+  source: !ScalarText,permutation: !BufN(p),counts: !ArabicRoleCounts,start: int(s),finish: int(f),count: int(c)): void

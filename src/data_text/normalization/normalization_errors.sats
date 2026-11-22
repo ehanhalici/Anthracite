@@ -6,3 +6,4 @@ fun NormRanges(): NormalizationError
 fun NormGraph(): NormalizationError
 fun NormSource(): NormalizationError
 fun NormLength(): NormalizationError
+fun NormInternal(code: int): NormalizationError
