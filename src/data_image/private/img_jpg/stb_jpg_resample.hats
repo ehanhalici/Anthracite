@@ -215,15 +215,6 @@ in
   end
 end
 
-fun dispatch_resample_row(dst: &Buf >> _, src_buf: &Buf >> _, noff: int, foff: int, w: int, hs: int, vs: int): void = let
-  val () = buf_index_var(dst)
-  val () = buf_index_var(src_buf)
-  val () = resample_row_bn(dst, src_buf, noff, foff, w, hs, vs)
-  val () = buf_unindex_var(src_buf)
-in
-  buf_unindex_var(dst)
-end
-
 typedef Rgb = @{r= int, g= int, b= int}
 
 (* YCbCr to clamped RGB; the caller stores the three channels. *)
