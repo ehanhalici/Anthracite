@@ -24,7 +24,7 @@ fun shaped(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTex
 in case+ native_text_item_shape(b,info,cache,assets,a,contexts,item,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16}) of
   | ~NativeItemUnsupported(s) => 1 | ~NativeItemPlanError(e) => 1 | ~NativeItemTextError(e) => 1
   | ~NativeItemRunError(e) => 1 | ~NativeItemShaped(run) => checked(run,item) end
-fun itemized_pair{n:nat}(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+fun itemized_pair{n:nat}{c:pos}(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContextsOf(c),
   items: NativeTextItemsOf(n),latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,ac: !NativeShapeCache): int = let
     val count=native_text_items_count(items)
     val errors=if count = 2 then
@@ -32,7 +32,7 @@ fun itemized_pair{n:nat}(assets: !NativeTextAssets,a: !NativeTextAnalysis,contex
       +shaped(assets,a,contexts,arabic,ac,native_text_items_at(items,1)) else 1
     val ()=native_text_items_dispose(items)
   in errors end
-fun itemized(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+fun itemized{c:pos}(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContextsOf(c),
   latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,ac: !NativeShapeCache): int =
   case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1
     | ~NativeItemsAccepted(items) => itemized_pair(assets,a,contexts,items,latin,lc,arabic,ac)

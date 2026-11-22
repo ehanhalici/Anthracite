@@ -13,10 +13,11 @@ fun covered{n:nat} .<n>. (left: int(n),b: !Buf,info: SfntInfo,ignorable: !Proper
   val cp=scalar_value(source,index)
   val supported=ine(property_value(ignorable,cp),0) orelse igt(sfnt_map(b,info,cp),0)
 in supported andalso covered(left-1,b,info,ignorable,source,iadd(index,1)) end
-implement native_text_range_covered(b,info,ignorable,source,start,finish) =
-  covered(airlock_span(start,finish),b,info,ignorable,source,start)
-implement native_text_cluster_face(preferred,pinfo,alternative,ainfo,ignorable,source,start,finish) = let
-  val span=airlock_span(start,finish)
-in if covered(span,preferred,pinfo,ignorable,source,start) then ClusterPreferred()
+(* An inverted range names no scalars: it is covered by no face (an item always ends past its start). *)
+implement native_text_range_covered(b,info,ignorable,source,start,finish) = let val room=isub(finish,start)
+in if ige(room,0) then covered(airlock_nat(room),b,info,ignorable,source,start) else false end
+implement native_text_cluster_face(preferred,pinfo,alternative,ainfo,ignorable,source,start,finish) = let val room=isub(finish,start)
+in if ilt(room,0) then ClusterMissing() else let val span=airlock_nat(room)
+  in if covered(span,preferred,pinfo,ignorable,source,start) then ClusterPreferred()
   else if covered(span,alternative,ainfo,ignorable,source,start) then ClusterAlternative()
-  else ClusterMissing() end
+  else ClusterMissing() end end
