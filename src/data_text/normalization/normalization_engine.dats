@@ -11,16 +11,16 @@ staload "data_text/normalization/normalization_engine.sats"
 fun decomposed(data: !NormalizationData, text: !ScalarText, scope: DecompositionScope): NormalizationResult =
   case+ normalization_decompose(data,text,scope) of
   | ~ExpansionRejected(error) => CannotNormalize(error)
-  | ~ExpandedText(expanded) => let
-      val ordered = normalization_order(data,expanded)
-    in NormalizedText(normalization_finish(ordered)) end
+  | ~ExpandedText(expanded) => (case+ normalization_order(data,expanded) of
+    | ~OrderRejected(error) => CannotNormalize(error)
+    | ~OrderedText(ordered) => NormalizedText(normalization_finish(ordered)))
 
 fun composed(data: !NormalizationData, text: !ScalarText, scope: DecompositionScope): NormalizationResult =
   case+ normalization_decompose(data,text,scope) of
   | ~ExpansionRejected(error) => CannotNormalize(error)
-  | ~ExpandedText(expanded) => let
-      val ordered = normalization_order(data,expanded)
-    in NormalizedText(normalization_compose(data,ordered)) end
+  | ~ExpandedText(expanded) => (case+ normalization_order(data,expanded) of
+    | ~OrderRejected(error) => CannotNormalize(error)
+    | ~OrderedText(ordered) => NormalizedText(normalization_compose(data,ordered)))
 
 implement normalization_apply(data,text,form) = case+ form of
   | NFC() => composed(data,text,CanonicalScope())

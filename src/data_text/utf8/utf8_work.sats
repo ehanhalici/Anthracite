@@ -6,7 +6,8 @@ fun utf8_unit(step: Utf8Step,offset: int): Utf8Unit
 typedef Utf8UnitFrom(o:int,m:int) = [k:int | o < k; k <= m] @{cp=int,next=int(k),errors=int}
 fun utf8_unit_of{o:nat}{m:int}(step: Utf8Advance(o,m)): Utf8UnitFrom(o,m)
 fun utf8_measure(source: !Buf,length: int): Utf8Measure
-(* count scalars into three columns that hold 4*count bytes each. *)
+(* count scalars into three columns that hold 4*count bytes each; false when
+   the stored scalars do not cover the length exactly (never for a measured length). *)
 fun utf8_store{a,b,c,n:nat | 4*n <= a; 4*n <= b; 4*n <= c}(
-  source: !Buf,length: int,values: !BufN(a),starts: !BufN(b),ends: !BufN(c),count: int(n)): void
+  source: !Buf,length: int,values: !BufN(a),starts: !BufN(b),ends: !BufN(c),count: int(n)): bool
 fun utf8_step_of{o:nat}{m:int}(step: Utf8Advance(o,m),offset: int(o)): Utf8Step

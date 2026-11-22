@@ -8,8 +8,9 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_expand.sats"
 staload "data_text/normalization/normalization_data.sats"
-(* invariant: the expansion stack depth is bounded by the header depth *)
-fun expand_exhausted(): int = anth_die_int()
+(* A negative output index is the explicit rejection: the expansion exceeded its
+   stack, its fuel or the output columns; the caller rejects the whole text. *)
+fun expand_exhausted(): int = ~1
 
 implement normalization_expansion_action(kind,scope,hangul_count) =
   if igt(hangul_count,0) then ExpandHangul() else case+ kind of
@@ -18,8 +19,8 @@ implement normalization_expansion_action(kind,scope,hangul_count) =
   | CompatibilityMapping() => (case+ scope of
       | CanonicalScope() => EmitScalar() | CompatibilityScope() => ExpandMapping())
 
-fun emit_overflow(): int = anth_die_int()
-fun stack_overflow(output: int): @(int(0), int) = let val () = anth_die_void() in @(0,output) end
+fun emit_overflow(): int = ~1
+fun stack_overflow(output: int): @(int(0), int) = @(0,~1)
 
 (* One output record: a single bound check on the output index covers its three
    column words. *)
