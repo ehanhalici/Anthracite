@@ -11,10 +11,10 @@ staload "text/line_break/line_fixture.sats"
 fun fixture_exhausted(): int = anth_die_int()
 
 fun mark{e,k:nat | k < e}(source: !Buf,p: int,expected: !BufN(e),index: int(k)): void = let
-  val marker = buf_get(source,iadd(p,1))
-in if ine(buf_get(source,p),195) orelse not(ieq(marker,183) orelse ieq(marker,151))
+  val breaks = text_token_is(source,p,iadd(p,2),"÷")
+in if not(breaks orelse text_token_is(source,p,iadd(p,2),"×"))
   then let val code=fixture_exhausted() in seen_int(code) end
-  else bufn_set(expected,index,if ieq(marker,183) then 1 else 0) end
+  else bufn_set(expected,index,if breaks then 1 else 0) end
 
 fun parse {a,b,c,e,fuel,k:nat | 4*(fuel+k) <= a; 4*(fuel+k) <= b; 4*(fuel+k) <= c; fuel+k <= e} .<fuel>. (fuel: int(fuel),source: !Buf,pos: int,en: int,
   cps: !BufN(a),starts: !BufN(b),ends: !BufN(c),expected: !BufN(e),count: int(k)): int =
@@ -23,7 +23,7 @@ fun parse {a,b,c,e,fuel,k:nat | 4*(fuel+k) <= a; 4*(fuel+k) <= b; 4*(fuel+k) <= 
     val () = mark(source,p,expected,count)
     var next: int = text_skip_space(source,iadd(p,2),en)
     val token_start = next
-  in if ige(next,en) orelse ieq(buf_get(source,next),35) then count else let
+  in if ige(next,en) orelse text_token_is(source,next,iadd(next,1),"#") then count else let
     val cp = text_hex(source,next,en)
     val () = bufn_set32(cps,count,cp)
     val () = bufn_set32(starts,count,token_start)

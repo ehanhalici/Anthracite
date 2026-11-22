@@ -12,20 +12,19 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/word_break/word_types.sats"
 
 typedef test_summary = @{cases=int,errors=int}
-fun test_exhausted(): int = anth_die_int()
 
 fun parse_sequence {a,b,c,e,fuel,k:nat | 4*(fuel+k) <= a; 4*(fuel+k) <= b; 4*(fuel+k) <= c; fuel+k <= e} .<fuel>. (
   fuel: int(fuel), source: !Buf, pos: int, en: int, cps: !BufN(a),
   starts: !BufN(b), ends: !BufN(c), expected: !BufN(e), count: int(k)
 ): int =
-  if fuel = 0 then test_exhausted() else let
+  if fuel = 0 then ~1 else let
     val p = text_skip_space(source,pos,en)
-    val marker = buf_get(source,iadd(p,1))
-    val valid = ieq(buf_get(source,p),195) andalso (ieq(marker,183) orelse ieq(marker,151))
-    val () = bufn_set(expected,count,if ieq(marker,183) then 1 else 0)
+    val breaks = text_token_is(source,p,iadd(p,2),"÷")
+    val valid = breaks orelse text_token_is(source,p,iadd(p,2),"×")
+    val () = bufn_set(expected,count,if breaks then 1 else 0)
     var next: int = text_skip_space(source,iadd(p,2),en)
     val token_start = next
-  in if not(valid) then ~1 else if ige(next,en) orelse ieq(buf_get(source,next),35) then count else let
+  in if not(valid) then ~1 else if ige(next,en) orelse text_token_is(source,next,iadd(next,1),"#") then count else let
       val cp = text_hex(source,next,en)
       val () = bufn_set32(cps,count,cp)
       val () = bufn_set32(starts,count,token_start)
@@ -67,10 +66,10 @@ fun check_lines {fuel:nat} .<fuel>. (
   fuel: int(fuel), map: !PropertyMap(1), db: !UnicodeDb, source: !Buf,
   pos: int, en: int, line: int, summary: test_summary
 ): test_summary =
-  if ige(pos,en) then summary else if fuel = 0 then @{cases=0,errors=test_exhausted()} else let
+  if ige(pos,en) then summary else if fuel = 0 then @{cases=summary.cases,errors=iadd(summary.errors,1)} else let
     val finish = text_line_end(source,pos,en)
     val p = text_skip_space(source,pos,finish)
-    val valid_case = ilt(p,finish) andalso ine(buf_get(source,p),35)
+    val valid_case = ilt(p,finish) andalso not(text_token_is(source,p,iadd(p,1),"#"))
     val errors: int = if valid_case then check_line(map,db,source,p,finish) else 0
     val () = report_mismatch(line,errors)
     val next = @{cases=iadd(summary.cases,if valid_case then 1 else 0),errors=iadd(summary.errors,errors)}

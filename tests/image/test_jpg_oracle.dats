@@ -12,30 +12,29 @@ macdef JPEG_TEST_RGBA_CHANNELS = 4
 staload "./jpg_oracle_airlock.sats"
 
 
-fun compare_pixels {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ats_px: !Buf, c_px: ptr, total_bytes: int, i: int, diffs: int
+fun compare_pixels {c,t,i:nat | i <= t} .<t-i>. (
+  ats_px: !BufN(c), c_px: ptr, total_bytes: int(t), i: int(i), diffs: int
 ): int =
-  if recfuel > 0 then (
-    if ige(i, total_bytes) then diffs
-    else let
-      val b_ats = buf_get(ats_px, i)
-      val b_c = oracle_c_byte_at(c_px, i)
-      val d = if b_ats <> b_c then 1 else 0
-    in
-      compare_pixels(recfuel - 1, ats_px, c_px, total_bytes, iadd(i, 1), iadd(diffs, d))
-    end
-  ) else (if ige(i, total_bytes) then diffs else 1)
+  if i >= total_bytes then diffs
+  else if i < bufn_capacity(ats_px) then let
+    val b_ats = bufn_get(ats_px, i)
+    val b_c = oracle_c_byte_at(c_px, i)
+    val d = if b_ats <> b_c then 1 else 0
+  in
+    compare_pixels(ats_px, c_px, total_bytes, i + 1, iadd(diffs, d))
+  end
+  else iadd(diffs, 1)
 
-fun compare_decoded_output(px_ats: !Buf, px_c: ptr, wa: int, ha: int, wc: int, hc: int): int = let
+fun compare_decoded_output{c:nat}(px_ats: !BufN(c), px_c: ptr, wa: int, ha: int, wc: int, hc: int): int = let
   val dimensions_ok = ieq(wa, wc) andalso ieq(ha, hc) andalso igt(wa, 0) andalso igt(ha, 0)
   val total_bytes = imul(imul(wa, ha), JPEG_TEST_RGBA_CHANNELS)
-  val storage_ok = ieq(buf_len(px_ats), total_bytes) andalso ige(buf_cap(px_ats), total_bytes)
+  val storage_ok = ieq(bufn_len(px_ats), total_bytes) andalso ige(bufn_capacity(px_ats), total_bytes)
 in
   if not(dimensions_ok) orelse not(storage_ok) orelse oracle_c_is_null(px_c) <> 0 then let
-    val () = println!("event=jpeg_oracle status=invalid_output ats=", wa, "x", ha, " c=", wc, "x", hc, " len=", buf_len(px_ats))
+    val () = println!("event=jpeg_oracle status=invalid_output ats=", wa, "x", ha, " c=", wc, "x", hc, " len=", bufn_len(px_ats))
   in 1 end
   else let
-    val diffs = compare_pixels(airlock_span(0, total_bytes), px_ats, px_c, total_bytes, 0, 0)
+    val diffs = compare_pixels(px_ats, px_c, airlock_nat(total_bytes), 0, 0)
     val () = if diffs > 0 then println!("event=jpeg_oracle differing_bytes=", diffs) else ()
   in if diffs > 0 then 1 else 0 end
 end
@@ -46,8 +45,9 @@ fun run_oracle_comparison(src: !Buf): int = let
   val px_ats = decode_jpg(src, w_ats, h_ats)
   var w_c: int = 0 and h_c: int = 0
   val px_c = oracle_c_decode(buf_ptr(src), buf_len(src), w_c, h_c)
-  val error = compare_decoded_output(px_ats, px_c, w_ats, h_ats, w_c, h_c)
-  val () = buf_free(px_ats)
+  val indexed = buf_index_open(px_ats)
+  val error = compare_decoded_output(indexed, px_c, w_ats, h_ats, w_c, h_c)
+  val () = bufn_free(indexed)
   val () = oracle_c_free(px_c)
 in
   if error > 0 orelse live_start <> mem_live() then 1 else 0

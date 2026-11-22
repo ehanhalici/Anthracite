@@ -10,22 +10,23 @@ staload "data_text/source/text_fields.sats"
 staload "text/utf8/scalar_fixture.sats"
 fun scalar_fixture_exhausted(): int = anth_die_int()
 
-fun cps {n:nat} .<n>. (n: int(n), source: !Buf, p: int, finish: int, values: !Buf, count: int): int =
+fun cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), source: !Buf, p: int, finish: int, values: !BufN(c), count: int(k)): int =
   if ige(text_skip_space(source,p,finish),finish) then count else if n = 0 then scalar_fixture_exhausted() else let
     val start = text_skip_space(source,p,finish)
     var position: int = start
     val cp = text_hex(source,position,finish)
     val () = if ile(position,start) then let val stop = scalar_fixture_exhausted() in () end else ()
-    val () = buf_set32(values,count,cp)
-  in cps(n-1,source,position,finish,values,iadd(count,1)) end
+    val () = bufn_set32(values,count,cp)
+  in cps(n-1,source,position,finish,values,count+1) end
 
 implement scalar_fixture_parse(source,start,finish) = let
   val capacity = iadd(isub(finish,start),1)
-  val values = buf_make(imul(capacity,4))
-  val starts = buf_make(imul(capacity,4))
-  val ends = buf_make(imul(capacity,4))
-  val count = cps(airlock_nat(capacity),source,start,finish,values,0)
-in ScalarText(values,starts,ends,count,0) end
+  val [m:int] cap = airlock_pos(imax(capacity,1))
+  val values = bufn_make(4*cap)
+  val starts = bufn_make(4*cap)
+  val ends = bufn_make(4*cap)
+  val count = cps(cap,source,start,finish,values,0)
+in ScalarText(buf_index_close(values),buf_index_close(starts),buf_index_close(ends),count,0) end
 
 implement scalar_fixture_column(source,start,finish,column) = let
   val first = text_field(source,start,finish,column)

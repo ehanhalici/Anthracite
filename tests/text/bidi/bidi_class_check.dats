@@ -12,7 +12,6 @@ staload "data_text/unicode/property_symbols.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 staload "text/bidi/bidi_fixture.sats"
 staload "text/bidi/bidi_class_fixture.sats"
-fun class_fixture_exhausted(): int = anth_die_int()
 staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_line.sats"
 

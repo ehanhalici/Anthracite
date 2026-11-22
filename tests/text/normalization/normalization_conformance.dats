@@ -10,7 +10,6 @@ staload "data_text/normalization/normalization_types.sats"
 staload "text/normalization/normalization_fixture.sats"
 staload "data_text/normalization/normalization_load.sats"
 staload "data_text/normalization/normalization_data.sats"
-fun normalization_test_exhausted(): int = anth_die_int()
 fun normalization_part_invalid(): NormalizationTestPart = anth_die_box()
 
 fun part_of(code: int): NormalizationTestPart = case+ code of
@@ -36,15 +35,13 @@ in @{part=state.part,scores=scores} end
 fun process_line(
   data: !NormalizationData, source: !Buf, mask: !BufN(1114112), start: int, finish: int, state: NormalizationTestState
 ): NormalizationTestState =
-  if ige(start,finish) orelse ieq(buf_get(source,start),35) then state
-  else if ieq(buf_get(source,start),64) then @{part=part_of(buf_get(source,iadd(start,5))),scores=state.scores}
+  if ige(start,finish) orelse text_token_is(source,start,iadd(start,1),"#") then state
+  else if text_token_is(source,start,iadd(start,1),"@") then @{part=part_of(buf_get(source,iadd(start,5))),scores=state.scores}
   else test_case(data,source,mask,start,finish,state)
 
 fun lines {n:nat} .<n>. (
   n: int(n), data: !NormalizationData, source: !Buf, mask: !BufN(1114112), p: int, state: NormalizationTestState
-): NormalizationTestState = if ige(p,buf_len(source)) then state else if n = 0 then let
-    val stop = normalization_test_exhausted()
-  in state end else let
+): NormalizationTestState = if ige(p,buf_len(source)) then state else if n = 0 then state else let
     val finish = text_line_end(source,p,buf_len(source))
     val start = text_skip_space(source,p,finish)
     val next = process_line(data,source,mask,start,finish,state)

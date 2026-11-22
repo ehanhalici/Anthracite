@@ -6,10 +6,10 @@ staload "mem.sats"
 staload "os/fs.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_anchor.sats"
-fun bytes(text: string): Buf = let var buffer=buf_make(c_strlen(text))
-  fun fill{n:nat} .<n>. (left: int(n),b: !Buf,i: int): void =
-    if left = 0 then () else let val ()=buf_set(b,i,c_str_byte(text,i)) in fill(left-1,b,iadd(i,1)) end
-  val length=c_strlen(text) val ()=fill(airlock_nat(length),buffer,0) val ()=buf_set_len(buffer,length)
+fun bytes(text: string): Buf = let val length=c_strlen(text) val bn=bufn_make(airlock_pos(imax(length,1)))
+  fun fill{c,n,i:nat} .<n>. (left: int(n),b: !BufN(c),i: int(i)): void =
+    if left = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(text,i)) in fill(left-1,b,i+1) end else ()
+  val ()=fill(airlock_nat(length),bn,0) val buffer=buf_index_close(bn) val ()=buf_set_len(buffer,length)
 in buffer end
 fun expect(d: !Doc,label: string,first: int,last: int): int = let
   val anchor=bytes(label) val target=doc_resolve_anchor(d,anchor) val ()=buf_free(anchor)

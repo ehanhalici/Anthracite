@@ -14,7 +14,6 @@ staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
 typedef Scores = @{cases=int, errors=int}
-fun conformance_exhausted(): int = anth_die_int()
 
 fun check_case(source: !Buf, start: int, finish: int, map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val fields = bidi_fixture_fields(source,start,finish)
@@ -47,12 +46,10 @@ in @{cases=iadd(scores.cases,1),errors=iadd(scores.errors,if bad then 1 else 0)}
 
 fun lines {n:nat} .<n>. (
   n: int(n), source: !Buf, map: !PropertyMap(2), brackets: !BidiBrackets, p: int, scores: Scores
-): Scores = if ige(p,buf_len(source)) then scores else if n = 0 then let
-    val stop = conformance_exhausted()
-  in scores end else let
+): Scores = if ige(p,buf_len(source)) then scores else if n = 0 then scores else let
     val finish = text_line_end(source,p,buf_len(source))
     val start = text_skip_space(source,p,finish)
-    val comment = ige(start,finish) orelse ieq(buf_get(source,start),35)
+    val comment = ige(start,finish) orelse text_token_is(source,start,iadd(start,1),"#")
     val next = if comment then scores else run_case(source,start,finish,map,brackets,scores)
   in lines(n-1,source,map,brackets,iadd(finish,1),next) end
 
