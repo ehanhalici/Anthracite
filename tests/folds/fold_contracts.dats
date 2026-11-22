@@ -16,7 +16,7 @@ fun check_lines{n:nat} .<n>. (
     val error=if ieq(fold_region_line_hidden(hidden,line),expected) then 0 else 1
   in check_lines(remaining-1,hidden,iadd(line,1),owner,finish,iadd(acc,error)) end else acc
 
-fun check_one(d: !Doc,regions: !Buf,index: int): int = let
+fun check_one(d: !Doc,regions: &Buf >> _,index: int): int = let
   val owner=fold_region_owner(regions,index)
   val finish=fold_region_end(regions,index)
   val offset=fold_region_offset(regions,index)
@@ -28,11 +28,14 @@ fun check_one(d: !Doc,regions: !Buf,index: int): int = let
   val ()=fold_regions_compute_hidden(d,regions,hidden)
   val opened=check_lines(airlock_nat(doc_nlines(d)),hidden,0,~1,0,0)
   val ()=buf_free(hidden)
-  val ()=println!("region owner=",owner," end=",finish," kind=",fold_region_kind(regions,index))
+  val kind=fold_region_kind(regions,index)
+  val ()=println!("region owner=",owner," end=",finish," kind=",kind)
 in iadd(folded,opened) end
 
-fun check_regions{n:nat} .<n>. (remaining: int(n),d: !Doc,regions: !Buf,index: int,acc: int): int =
-  if remaining > 0 then check_regions(remaining-1,d,regions,iadd(index,1),iadd(acc,check_one(d,regions,index)))
+fun check_regions{n:nat} .<n>. (remaining: int(n),d: !Doc,regions: &Buf >> _,index: int,acc: int): int =
+  if remaining > 0 then let
+    val errors=check_one(d,regions,index)
+  in check_regions(remaining-1,d,regions,iadd(index,1),iadd(acc,errors)) end
   else acc
 
 fun run(path: string): int = let

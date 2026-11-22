@@ -121,10 +121,10 @@ fun process_indented_line(
     stack_push(stk, line, indent, 0, line)
   end
 
-fun process_one_line{c:nat}(
-  d: !Doc, line: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c), nlines: int
+fun process_one_line{c,i:nat | i < c}(
+  d: !Doc, line: int(i), stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c), nlines: int
 ): void = let
-  val is_delim = delim_get(delim_buf, line)
+  val is_delim = bufn_get(delim_buf, line)
 in
   if ieq(is_delim, 1) then ()
   else let
@@ -140,13 +140,13 @@ in
   end
 end
 
-(* left = nlines - line lines remain; each step processes one. *)
-fun scan_lines_left {c:nat}{k:nat} .<k>. (
-  left: int(k), d: !Doc, line: int, nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c)
+(* The delimiter table holds m lines (m <= its capacity): every line index of
+   the scan is a static index below m, and the metric is the lines left. *)
+fun scan_lines_left {c,m,i:nat | m <= c; i <= m} .<m-i>. (
+  d: !Doc, line: int(i), m: int(m), nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c)
 ): void =
-  if left = 0 then ()
-  else let
+  if line < m then let
     val () = process_one_line(d, line, stk, regions, delim_buf, nlines)
   in
-    scan_lines_left(left - 1, d, iadd(line, 1), nlines, stk, regions, delim_buf)
-  end
+    scan_lines_left(d, line + 1, m, nlines, stk, regions, delim_buf)
+  end else ()

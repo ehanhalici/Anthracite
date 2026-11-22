@@ -1,10 +1,22 @@
 implement fold_region_count(regions) =
   idiv(buf_len(regions), FR_ENTRY_BYTES)
 
-(* The public readers borrow the owner (!Buf), so the record index (data) stays
-   a checked offset; all four share this single read. *)
-fun region_word(regions: !Buf, idx: int, field: int): int =
-  buf_get32(regions, iadd(imul(idx, FR_ENTRY_WORDS), field))
+(* The record index comes from the caller (data). The word is looked up through
+   the table's logical length, which the owner type states is at most the
+   capacity, so the read is proven with a plain comparison; a record outside the
+   table reads ~1 (no stored field is negative). All four readers share it. *)
+fun region_word_in{c:nat}(regions: !BufN(c), idx: int, field: int): int = let
+  val m = bufn_len(regions)
+  val [w:int] w = airlock_int(iadd(imul(idx, FR_ENTRY_WORDS), field))
+in
+  if w >= 0 then (if 4*w+4 <= m then bufn_get32(regions, w) else ~1) else ~1
+end
+
+fun region_word(regions: &Buf >> _, idx: int, field: int): int = let
+  val () = buf_index_var(regions)
+  val v = region_word_in(regions, idx, field)
+  val () = buf_unindex_var(regions)
+in v end
 
 implement fold_region_owner(regions, idx) = region_word(regions, idx, FR_OWNER)
 implement fold_region_end(regions, idx) = region_word(regions, idx, FR_END)
@@ -44,7 +56,7 @@ fun fold_region_append(
   end else ()
 
 (* left = n - i records remain; each step consumes one. *)
-fun fold_region_of_line_left{k:nat} .<k>. (left: int(k), regions: !Buf, line: int, i: int): int =
+fun fold_region_of_line_left{k:nat} .<k>. (left: int(k), regions: &Buf >> _, line: int, i: int): int =
   if left = 0 then ~1
   else if ieq(fold_region_owner(regions, i), line) then i
   else fold_region_of_line_left(left - 1, regions, line, iadd(i, 1))
@@ -52,7 +64,7 @@ fun fold_region_of_line_left{k:nat} .<k>. (left: int(k), regions: !Buf, line: in
 implement fold_region_of_line(regions, line) =
   fold_region_of_line_left(airlock_nat(fold_region_count(regions)), regions, line, 0)
 
-fun fold_region_find_by_offset_left{k:nat} .<k>. (left: int(k), regions: !Buf, off: int, i: int): int =
+fun fold_region_find_by_offset_left{k:nat} .<k>. (left: int(k), regions: &Buf >> _, off: int, i: int): int =
   if left = 0 then ~1
   else if ieq(fold_region_offset(regions, i), off) then i
   else fold_region_find_by_offset_left(left - 1, regions, off, iadd(i, 1))
@@ -112,28 +124,9 @@ in
   line_heading_rank_left(airlock_nat(imax(0, isub(en, p))), d, p, 0)
 end
 
-(* Per-line delimiter flags: a BufN holding one byte per line. The line comes
-   from data, so each access is airlocked against the capacity (checked
-   offset, same abort as before), then goes through the proven accessor. *)
-fun delim_set{c:nat}(delim_buf: !BufN(c), line: int): void =
-  bufn_set(delim_buf, airlock_below(line, bufn_capacity(delim_buf)), 1)
-
-fun delim_get{c:nat}(delim_buf: !BufN(c), line: int): int =
-  bufn_get(delim_buf, airlock_below(line, bufn_capacity(delim_buf)))
-
-(* left = finish - line lines remain; each step marks one. *)
-fun mark_delim_range_left {c:nat}{k:nat} .<k>. (
-  left: int(k), delim_buf: !BufN(c), line: int
-): void =
-  if left = 0 then ()
-  else let
-    val () = delim_set(delim_buf, line)
-  in
-    mark_delim_range_left(left - 1, delim_buf, iadd(line, 1))
-  end
-
-fun mark_delim_range {c:nat}(delim_buf: !BufN(c), line: int, finish: int): void =
-  mark_delim_range_left(airlock_nat(imax(0, isub(finish, line))), delim_buf, line)
+(* Per-line delimiter flags: a BufN holding one byte per line (its logical length
+   is the line count). A range of lines is marked through mark_hidden_lines,
+   which keeps it inside the table, so no line index is checked per access. *)
 
 fun check_node_delimited(k: NodeKind): bool =
   is_kind(k, KCode) orelse is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KFm)
@@ -152,7 +145,7 @@ in
     if igt(l_en, l_st) then let
       val fend = iadd(l_en, 1)
       val () = fold_region_append(regions, l_st, fend, doc_line_start(d, l_st), FR_DELIMITED)
-      val () = mark_delim_range(delim_buf, iadd(l_st, 1), fend)
+      val () = mark_hidden_lines(delim_buf, iadd(l_st, 1), fend)
     in
     end else ()
   end else ()

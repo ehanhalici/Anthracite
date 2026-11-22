@@ -1,7 +1,4 @@
-#include "data_ast/folding/private/fold_region/regions_radix_sort.hats"
-
-fun regions_sort_by_owner(regions: &Buf >> _): void =
-  seen_int(regions_sort_work(regions))
+#include "data_ast/folding/private/fold_region/regions_merge_sort.hats"
 
 implement fold_region_build(d, regions) = let
   val () = buf_set_len(regions, 0)
@@ -13,20 +10,18 @@ implement fold_region_build(d, regions) = let
   val () = buf_index_var(delim_buf)
   val () = collect_delimited_left(airlock_nat(imax(0, doc_nnodes(d))), d, 0, regions, delim_buf)
   var stk = buf_make(INITIAL_STACK_BYTES)
-  val () = scan_lines_left(airlock_nat(imax(0, nlines)), d, 0, nlines, stk, regions, delim_buf)
+  val () = scan_lines_left(d, 0, bufn_len(delim_buf), nlines, stk, regions, delim_buf)
   val () = stack_drain_all(stk, regions, nlines, d)
   val () = buf_free(stk)
   val () = buf_unindex_var(delim_buf)
   val () = buf_free(delim_buf)
-  val () = regions_sort_by_owner(regions)
+  val () = regions_sort_in_place(regions)
 in
   fold_region_count(regions)
 end
 
-#include "data_ast/folding/private/fold_region/mark_hidden_lines.hats"
-
 fun sweep_one_region{c:nat}(
-  d: !Doc, regions: !Buf, r: int, hidden: !BufN(c), cover_end: &int >> _
+  d: !Doc, regions: &Buf >> _, r: int, hidden: !BufN(c), cover_end: &int >> _
 ): void = let
   val owner = fold_region_owner(regions, r)
   val fend = fold_region_end(regions, r)
@@ -42,7 +37,7 @@ end
 
 (* left = nreg - r regions remain; each step sweeps one. *)
 fun sweep_regions_left {c:nat}{k:nat} .<k>. (
-  left: int(k), d: !Doc, regions: !Buf, r: int, hidden: !BufN(c), cover_end: &int >> _
+  left: int(k), d: !Doc, regions: &Buf >> _, r: int, hidden: !BufN(c), cover_end: &int >> _
 ): void =
   if left = 0 then ()
   else let
@@ -65,6 +60,10 @@ in
   buf_unindex_var(hidden)
 end
 
-implement fold_region_line_hidden(hidden, line) =
-  if line < 0 orelse line >= buf_len(hidden) then 0
-  else buf_get(hidden, line)
+(* A line outside the table is not hidden; inside it the flag byte is read by the
+   total accessor (buf_peek: ~1 only when the byte does not exist). *)
+implement fold_region_line_hidden(hidden, line) = let
+  val v = buf_peek(hidden, line)
+in
+  if v < 0 then 0 else v
+end
