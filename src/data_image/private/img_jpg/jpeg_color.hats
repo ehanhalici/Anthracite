@@ -58,28 +58,24 @@ fun jpeg_render_columns{no,n0,n1,n2,n3:nat}{o,w:nat | o + 4*w <= no; w <= n0; w 
 
 (* One row: width pixels at byte offset, from four line buffers of at least
    width bytes. Checked once per row; the line buffers are allocated width + 4
-   bytes and the output holds width * height * 4 bytes, so a failing check is a
-   contract violation (abort, as buf_set did). *)
+   bytes and the output holds width * height * 4 bytes. False when a span does
+   not fit, which rejects the image. *)
 fun jpeg_render_row_bn{no,n0,n1,n2,n3:nat}(
   out: !BufN(no), offset: int, plane0: !BufN(n0), plane1: !BufN(n1), plane2: !BufN(n2), plane3: !BufN(n3),
-  width: int, color: JpegColorSpace): void = let
+  width: int, color: JpegColorSpace): bool = let
   val o = airlock_int(offset)
   val w = airlock_int(width)
 in
-  if o >= 0 then
-    (if w >= 0 then
-      (if o + 4*w <= bufn_capacity(out) then
-        (if w <= bufn_capacity(plane0) then
-          (if w <= bufn_capacity(plane1) then
-            (if w <= bufn_capacity(plane2) then
-              (if w <= bufn_capacity(plane3) then jpeg_render_columns(out, o, plane0, plane1, plane2, plane3, w, color, 0)
-               else anth_die_void())
-             else anth_die_void())
-           else anth_die_void())
-         else anth_die_void())
-       else anth_die_void())
-     else anth_die_void())
-  else anth_die_void()
+  if o < 0 then false
+  else if w < 0 then false
+  else if o + 4*w > bufn_capacity(out) then false
+  else if w > bufn_capacity(plane0) then false
+  else if w > bufn_capacity(plane1) then false
+  else if w > bufn_capacity(plane2) then false
+  else if w > bufn_capacity(plane3) then false
+  else let
+    val () = jpeg_render_columns(out, o, plane0, plane1, plane2, plane3, w, color, 0)
+  in true end
 end
 
 #endif

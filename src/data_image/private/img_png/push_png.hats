@@ -1,18 +1,16 @@
-fun push_png_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: &Buf >> _, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, 69) then ()
-    else let
-      val () = buf_push(b, png_byte(i))
-    in
-      push_png_with_fuel(recfuel - 1, b, iadd(i, 1))
-    end
-  ) else push_png_fuel_exhausted(b, i)
+fun push_png_loop {i:nat | i <= 69} .<69-i>. (b: &Buf >> _, i: int(i)): void =
+  if i >= 69 then ()
+  else let
+    val () = buf_push(b, png_byte(i))
+  in
+    push_png_loop(b, i + 1)
+  end
 
-fun push_png(b: &Buf >> _, i: int): void = push_png_with_fuel(airlock_nat(MAX_REC_FUEL), b, i)
+fun push_png(b: &Buf >> _): void = push_png_loop(b, 0)
 
 implement make_png() = let
   var pb = buf_make(80)
-  val () = push_png(pb, 0)
+  val () = push_png(pb)
 in
   pb
 end

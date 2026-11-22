@@ -159,30 +159,31 @@ fun resample_kind(hs: int, vs: int): ResampleKind =
   else RsNone()
 
 (* Source spans [no, no + w) and [fo, fo + w) and the destination span checked
-   once; false (nothing written) when a source span does not fit its plane. *)
+   once. 0: written; 1: a source span does not fit its plane (nothing written);
+   2: the destination or the sampling kind is unusable (reject). *)
 fun resample_run{nd,nn:nat}{w:nat}(
-  dst: !BufN(nd), srcn: !BufN(nn), no: int, fo: int, w: int(w), kind: ResampleKind): bool = let
+  dst: !BufN(nd), srcn: !BufN(nn), no: int, fo: int, w: int(w), kind: ResampleKind): int = let
   val n0 = airlock_int(no)
   val f0 = airlock_int(fo)
 in
-  if w = 0 then true
-  else if n0 < 0 then false
-  else if n0 + w > bufn_capacity(srcn) then false
+  if w = 0 then 0
+  else if n0 < 0 then 1
+  else if n0 + w > bufn_capacity(srcn) then 1
   else case+ kind of
-    | RsRow1() => if w <= bufn_capacity(dst) then let val () = rs_row1(dst, srcn, n0, w, 0) in true end else anth_die_bool()
-    | RsGen2() => if 2*w <= bufn_capacity(dst) then let val () = rs_gen2(dst, srcn, n0, w, 0) in true end else anth_die_bool()
-    | RsGen3() => if 3*w <= bufn_capacity(dst) then let val () = rs_gen3(dst, srcn, n0, w, 0) in true end else anth_die_bool()
-    | RsGen4() => if 4*w <= bufn_capacity(dst) then let val () = rs_gen4(dst, srcn, n0, w, 0) in true end else anth_die_bool()
-    | RsH2() => if 2*w <= bufn_capacity(dst) then let val () = rs_h2(dst, srcn, n0, w) in true end else anth_die_bool()
+    | RsRow1() => if w <= bufn_capacity(dst) then let val () = rs_row1(dst, srcn, n0, w, 0) in 0 end else 2
+    | RsGen2() => if 2*w <= bufn_capacity(dst) then let val () = rs_gen2(dst, srcn, n0, w, 0) in 0 end else 2
+    | RsGen3() => if 3*w <= bufn_capacity(dst) then let val () = rs_gen3(dst, srcn, n0, w, 0) in 0 end else 2
+    | RsGen4() => if 4*w <= bufn_capacity(dst) then let val () = rs_gen4(dst, srcn, n0, w, 0) in 0 end else 2
+    | RsH2() => if 2*w <= bufn_capacity(dst) then let val () = rs_h2(dst, srcn, n0, w) in 0 end else 2
     | RsV2() =>
-        if f0 < 0 then false
-        else if f0 + w > bufn_capacity(srcn) then false
-        else if w <= bufn_capacity(dst) then let val () = rs_v2(dst, srcn, n0, f0, w, 0) in true end else anth_die_bool()
+        if f0 < 0 then 1
+        else if f0 + w > bufn_capacity(srcn) then 1
+        else if w <= bufn_capacity(dst) then let val () = rs_v2(dst, srcn, n0, f0, w, 0) in 0 end else 2
     | RsHv2() =>
-        if f0 < 0 then false
-        else if f0 + w > bufn_capacity(srcn) then false
-        else if 2*w <= bufn_capacity(dst) then let val () = rs_hv2(dst, srcn, n0, f0, w) in true end else anth_die_bool()
-    | RsNone() => anth_die_bool()
+        if f0 < 0 then 1
+        else if f0 + w > bufn_capacity(srcn) then 1
+        else if 2*w <= bufn_capacity(dst) then let val () = rs_hv2(dst, srcn, n0, f0, w) in 0 end else 2
+    | RsNone() => 2
 end
 
 (* Gather: the w bytes at off of src into a zeroed scratch row; bytes outside
@@ -198,20 +199,25 @@ fun gather_loop{nt,ns:nat}{tb,w:nat | tb + w <= nt}{i:nat | i <= w} .<w-i>. (
     gather_loop(tmp, tb, src, off, w, i + 1)
   end
 
-fun resample_row_bn{nd,ns:nat}(dst: !BufN(nd), src: !BufN(ns), noff: int, foff: int, w: int, hs: int, vs: int): void = let
+fun resample_gather{nd,ns:nat}{w:nat}(dst: !BufN(nd), src: !BufN(ns), noff: int, foff: int, ww: int(w), kind: ResampleKind): bool = let
+  val tmp = bufn_make(2*ww + 1)
+  val () = gather_loop(tmp, 0, src, noff, ww, 0)
+  val () = gather_loop(tmp, ww, src, foff, ww, 0)
+  val st = resample_run(dst, tmp, 0, ww, ww, kind)
+  val () = bufn_free(tmp)
+in
+  ieq(st, 0)
+end
+
+fun resample_row_bn{nd,ns:nat}(dst: !BufN(nd), src: !BufN(ns), noff: int, foff: int, w: int, hs: int, vs: int): bool = let
   val ww = airlock_int(w)
   val kind = resample_kind(hs, vs)
 in
-  if ww < 0 then anth_die_void()
-  else if resample_run(dst, src, noff, foff, ww, kind) then ()
+  if ww < 0 then false
   else let
-    val tmp = bufn_make(2*ww + 1)
-    val () = gather_loop(tmp, 0, src, noff, ww, 0)
-    val () = gather_loop(tmp, ww, src, foff, ww, 0)
-    val ok = resample_run(dst, tmp, 0, ww, ww, kind)
-    val () = bufn_free(tmp)
+    val st = resample_run(dst, src, noff, foff, ww, kind)
   in
-    if ok then () else anth_die_void()
+    if st = 0 then true else if st = 1 then resample_gather(dst, src, noff, foff, ww, kind) else false
   end
 end
 
