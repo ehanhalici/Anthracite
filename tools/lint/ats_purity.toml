@@ -59,6 +59,7 @@ files = [
 [c_sources]
 files = [
   "src/airlock.cats",
+  "src/checked_int.cats",
   "src/mem.cats",
   "src/os/fs.cats",
   "src/os/diag.cats",
@@ -77,6 +78,7 @@ files = [
 # Boundary adapters that must stay loop-free (one-line macros only).
 loop_free = [
   "src/airlock.cats",
+  "src/checked_int.cats",
   "src/mem.cats",
   "src/core_platform/x11.cats",
   "src/core_render/gl.cats",

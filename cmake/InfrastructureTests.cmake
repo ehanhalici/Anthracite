@@ -77,6 +77,12 @@ add_test(NAME buf_bounds_abort COMMAND "${CMAKE_COMMAND}" "-DEXECUTABLE=$<TARGET
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_buf_bounds_abort.cmake")
 set_tests_properties(buf_bounds_abort PROPERTIES LABELS negative)
 add_test(NAME word_boundary_contracts COMMAND word_boundary_contracts)
+anthracite_contract_test(int_overflow_contracts tests/memory/int_overflow_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+add_test(NAME int_overflow_contracts COMMAND int_overflow_contracts)
+add_test(NAME int_overflow_abort COMMAND "${CMAKE_COMMAND}" "-DEXECUTABLE=$<TARGET_FILE:int_overflow_contracts>"
+  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_int_overflow_abort.cmake")
+set_tests_properties(int_overflow_abort PROPERTIES LABELS negative)
 anthracite_contract_test(bufn_contracts tests/memory/bufn_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 add_test(NAME bufn_contracts COMMAND bufn_contracts)

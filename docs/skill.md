@@ -213,6 +213,17 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
 - **C kütüphanesi sözleşmeleri:** `snprintf`/`fgets`'in kapasiteye uyması,
   `calloc`'un sıfırlaması, POSIX dosya/soket çağrılarının davranışı ATS2
   dışında kalır.
+- **İşaretli tamsayı aritmetiği çalışma zamanında denetlenir:** ATS2 tamsayıları
+  matematiksel kabul eder; C'de işaretli taşma tanımsızdır. Bu yüzden
+  `int`/`lint`/`llint` için `+ - * / mod`, `neg`, `abs`, `succ`, `pred` (g0 ve g1)
+  `src/checked_int.cats` ile `src/airlock.cats` içindeki `anth_checked_*`
+  işlevlerine yönlendirilir (`__builtin_*_overflow`; sıfıra bölme, `MIN / -1`,
+  `-MIN` dahil). `checked_int.cats`, CMake'in `_ATS_CCOMP_PRELUDE_USER_`
+  tanımıyla her üretilmiş C dosyasına prelude'dan sonra eklenir. Taşma
+  `event=int_overflow status=failed op=... a=... b=...` yazar ve `abort()`
+  eder; sarmalama sessizce olmaz. Kasıtlı mod-2^n aritmetiği 64 bitte
+  hesaplanıp `airlock_i32` ile daraltılmalı ya da işaretsiz türde yazılmalıdır.
+  Sözleşme testi: `int_overflow_abort`.
 - **FFI imzaları:** `mac#` imzalarının C tarafıyla uyumu derleyici tarafından
   denetlenmez; imza eşlemesi ve tip testleriyle korunur.
 - **Çalışma zamanı çekirdeğinin C sınırı (tek adaptör başlığı):** Ayırıcı
