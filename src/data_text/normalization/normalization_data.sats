@@ -5,12 +5,17 @@ staload "data_text/normalization/normalization_types.sats"
 fun normalization_data_open(bytes: Buf, header: NormalizationHeader): NormalizationLoad
 fun normalization_header(data: !NormalizationData): NormalizationHeader
 fun normalization_info(data: !NormalizationData, cp: int): NormalizationRow
-(* Row i of the table; i outside [0, rows) is a contract violation (aborts). *)
-fun normalization_row_at(data: !NormalizationData, i: int): NormalizationRow
-(* Index belongs to an already checked nonempty mapping span (aborts otherwise). *)
-fun normalization_mapping(data: !NormalizationData, index: int): int
-(* Field 0 (left), 1 (right) or 2 (composite) of pair i; aborts outside the table. *)
-fun normalization_pair_field(data: !NormalizationData, i: int, field: int): int
+(* Row i of the table; @(false, _) when i is outside [0, rows): the row is then meaningless. *)
+fun normalization_row_at(data: !NormalizationData, i: int): @(bool, NormalizationRow)
+(* Mapping word index; @(false, 0) when index is outside [0, mappings). *)
+fun normalization_mapping_at(data: !NormalizationData, index: int): @(bool, int)
+typedef NormalizationPair = @{left=int, right=int, composite=int}
+(* Pair i (left, right, composite); @(false, _) when i is outside [0, pairs). *)
+fun normalization_pair_at(data: !NormalizationData, i: int): @(bool, NormalizationPair)
+(* Writes the n mapping words from word offset to stack words q..q+n-1, the last
+   word first; false (nothing written) when the span is outside the mapping table. *)
+fun normalization_push_mapping{c,sw,q,n:nat | 4*sw <= c; q+n <= sw}(
+  data: !NormalizationData, stack: !BufN(c), sw: int(sw), q: int(q), n: int(n), offset: int): bool
 fun normalization_compose_pair(data: !NormalizationData, left: int, right: int): int
 fun normalization_dispose(data: NormalizationData): void
 (* Contract check: the dense row index equals the binary search below UNICODE_DENSE_SCALARS. *)

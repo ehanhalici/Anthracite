@@ -14,7 +14,7 @@ typedef source_range = @{first=int,last=int,value=int}
 fun source_range_of{kind:int}(domain: PropertyDomain(kind), b: !Buf, start: int, en: int): source_range = let
   var p: int = start
   val first = text_hex(b,p,en)
-  val last = if ieq(buf_get(b,p),CHAR_DOT) then let val () = p := iadd(p,2) in text_hex(b,p,en) end else first
+  val last = if ieq(buf_peek(b,p),CHAR_DOT) then let val () = p := iadd(p,2) in text_hex(b,p,en) end else first
   val field = text_skip_space(b,iadd(text_find_byte(b,p,en,59),1),en)
 in @{first=first,last=last,value=property_symbol_of(domain,b,field,en)} end
 
@@ -43,7 +43,7 @@ fun source_row{kind:int}{d:nat | 4*1114112 <= d}(domain: PropertyDomain(kind), b
   else if text_token_is(b,p,en,"# @missing:") then
     let val start=text_skip_space(b,iadd(p,11),en)
     in if requested(domain,b,start,en) then apply_row(domain,b,start,en,dense) else true end
-  else if ieq(buf_get(b,p),CHAR_HASH) then true
+  else if ieq(buf_peek(b,p),CHAR_HASH) then true
   else if requested(domain,b,p,en) then apply_row(domain,b,p,en,dense) else true
 
 fun source_lines {len,p,d:nat | p <= len; 4*1114112 <= d}{kind:int} .<len-p>. (
