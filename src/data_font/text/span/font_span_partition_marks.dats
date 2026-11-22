@@ -1,6 +1,7 @@
 #include "data_font/text/span/font_span_internal.hats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "data_font/native/text/native_text_items_work.sats"
+(* Invariant: every analysis cluster/item ends strictly past its start (analysis is built from text, not font data). *)
 fun partition_failed(): void = anth_die_void()
 typedef PartitionPrevious = @{started=bool,candidate=FontSpanCandidate}
 fun cut(previous: PartitionPrevious,next: FontSpanCandidate): int =

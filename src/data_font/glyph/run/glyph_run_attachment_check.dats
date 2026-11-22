@@ -8,11 +8,10 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
-fun glyph_attachment_exhausted(): GlyphAttachmentCheck = anth_die_box()
 fun chain {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
   node: int,cursor: int): GlyphAttachmentCheck =
   if ieq(cursor,~1) then AttachmentValid() else if ieq(node,cursor) then AttachmentCycle()
-  else if remaining = 0 then glyph_attachment_exhausted()
+  else if remaining = 0 then AttachmentInvalid()
   else if not(glyph_run_node(s,meta,cursor)) then AttachmentInvalid() else let
     val p=glyph_storage_position(s,cursor)
   in chain(remaining-1,s,meta,node,p.parent) end

@@ -22,12 +22,11 @@ fun step{n,j:nat}(b: !Buf,t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphS
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: int,glyphs: !Buf,nodes: !Buf,weights: !Buf,remaining: &int >> _): GlyphLigatureStep =
   if selected(b,m,s,node,f,set,selection) then glyph_ligature_step(b,t,m,s,meta,f,set,selection,node,glyphs,nodes,weights,remaining)
   else let val links=glyph_storage_links(s,node) in @{next=links.next,matched=false,status=GlyphPassApplied()} end
-fun walk_invariant(): int = anth_die_int()
 fun walk{n,j,k:nat} .<k>. (left: int(k),b: !Buf,t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: int,glyphs: !Buf,nodes: !Buf,weights: !Buf,
   remaining: &int >> _,visited: &int >> _,matches: &int >> _): GlyphPassStatus =
-  if ieq(node,~1) then GlyphPassApplied() else if left = 0 then let val failed=walk_invariant() in GlyphPassReference() end
-  else if not(glyph_run_node(s,meta,node)) then let val failed=walk_invariant() in GlyphPassReference() end
+  if ieq(node,~1) then GlyphPassApplied() else if left = 0 then GlyphPassReference()
+  else if not(glyph_run_node(s,meta,node)) then GlyphPassReference()
   else if ile(remaining,0) then GlyphPassCapacity() else let
     val ()=remaining := isub(remaining,1)
     val result=step(b,t,m,s,meta,f,set,selection,node,glyphs,nodes,weights,remaining)

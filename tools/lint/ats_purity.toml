@@ -152,9 +152,9 @@ files = [
 # List the current ones: ats_purity.py --list-non-tail
 [[bounded_recursion]]
 file = "src/data_font/resources/font_geometry.dats"
-names = ["quad_with_fuel"]
-bound = "4 (call site)"
-reason = "Midpoint subdivision of a quadratic segment: depth 4, so at most 5 frames."
+names = ["quad_subdiv"]
+bound = "4 (static metric d)"
+reason = "Midpoint subdivision of a quadratic segment, indexed by its depth d (no fuel): starts at 4, so at most 5 frames."
 
 [[bounded_recursion]]
 file = "src/data_font/resources/font_geometry.dats"

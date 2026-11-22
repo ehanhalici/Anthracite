@@ -16,7 +16,6 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 staload "data_font/glyph/pass/glyph_pass_sequence_work.sats"
 staload "data_font/glyph/core/glyph_expansion_types.sats"
 staload "data_font/glyph/core/glyph_expansion_work.sats"
-fun expansion_invariant(): GlyphExpansionRead = anth_die_box()
 fun association(core: GlyphCore): bool = case+ core.association of
   | Unassociated() => true | LigatureOwner() => false | LigatureMark() => false | LigatureForward() => false
 fun check(meta: GlyphRunMeta,core: GlyphCore,v: GsubSequenceView,added: int): GlyphPassStatus =
@@ -35,8 +34,8 @@ fun read{n,i,c:nat | i <= c} .<c-i>. (b: !Buf,t: !OtSequenceLookup(2),m: !GlyphM
   meta: GlyphRunMeta,h: OtLookupInfo(1),selection: GlyphSelection,plan: GlyphExpansionPlan(c,i),node: int): GlyphExpansionRead = let
   val+ GlyphExpansionPlan(rows,count,filled,added,matches)=plan
 in if filled = count then (if ieq(node,~1) then ExpansionAccepted(plan)
-  else let val ()=glyph_expansion_dispose(plan) in expansion_invariant() end)
-  else if not(glyph_run_node(s,meta,node)) then let val ()=glyph_expansion_dispose(plan) in expansion_invariant() end else let
+  else rejected(plan,GlyphPassReference()))
+  else if not(glyph_run_node(s,meta,node)) then rejected(plan,GlyphPassReference()) else let
     val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
     val v=chosen(b,t,m,h,selection,core)
   in case+ check(meta,core,v,added) of

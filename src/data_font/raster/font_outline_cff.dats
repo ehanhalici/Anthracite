@@ -385,7 +385,6 @@ in
   ) else vm_step_op(f, v, b0)
 end
 
-fun cff_vm_fuel_exhausted(): void = anth_die_void()
 
 fun cff_vm_run {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), f: !Font, v: CffVm
@@ -394,7 +393,7 @@ fun cff_vm_run {recfuel:nat} .<recfuel>. (
     if v.done then ()
     else if ige(v.pc, v.len) then cff_vm_run(recfuel - 1, f, vm_ret_subr(f, v))
     else cff_vm_run(recfuel - 1, f, vm_step_byte(f, v))
-  ) else cff_vm_fuel_exhausted()
+  ) else ()
 
 implement load_cff_outline(f, gid) = let
   val () = font_set_point_count(f, 0)

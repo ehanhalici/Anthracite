@@ -18,7 +18,6 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-fun window_forward_failed(): int = anth_die_int()
 fun selected_prefix{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
   first: int,node: int,count: int,input: int,remaining: &int >> _): GlyphWindowRows =
   if ine(input,count) then @{status=WindowReady(),count=count,input=input} else let val core=glyph_storage_core(s,node) in
@@ -34,7 +33,7 @@ fun input_prefix{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: Glyp
 fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
   first: int,node: int,maximum: int,inputMaximum: int,start: int,glyphs: !Buf,nodes: !Buf,count: int,input: int,remaining: &int >> _): GlyphWindowRows =
   if ieq(node,~1) orelse ige(count,maximum) then @{status=WindowReady(),count=count,input=input}
-  else if left = 0 then let val failed=window_forward_failed() in @{status=WindowReference(),count=failed,input=0} end
+  else if left = 0 then @{status=WindowReference(),count=0,input=0}
   else if ile(remaining,0) then @{status=WindowCapacity(),count=0,input=0} else let
     val ()=remaining := isub(remaining,1)
     val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)

@@ -9,11 +9,9 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 fun missing(): GlyphAssociationView = @{found=false,owner= ~1,component=0,components=0}
-fun glyph_association_exhausted(): int = anth_die_int()
 fun owner {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
   node: int,component: int): GlyphAssociationView =
-  if remaining = 0 then let val failed=glyph_association_exhausted()
-    in @{found=false,owner=failed,component=0,components=0} end
+  if remaining = 0 then missing()
   else if ilt(node,0) orelse ige(node,meta.used) then missing() else let
     val core=glyph_storage_core(s,node)
   in case+ core.association of | Unassociated() => missing() | LigatureMark() => missing()

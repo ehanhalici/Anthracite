@@ -11,15 +11,16 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/text/run/private/font_run_work.sats"
+staload "data_font/raster/private/font_math.sats"
 fun quad(f: !Font,r: !Rend,g: gmet,scale: GlyphScale,origin: FontRunPen,p: GlyphPosition,x: double,y: double,c: uint): int =
   if ieq(g.bw,0) orelse ieq(g.bh,0) then 0 else let
     val box=font_run_quad(origin,p,scale,g,x,y)
     val snap = ieq(scale.xPpem,scale.yPpem) andalso x = n_floor(x) andalso y = n_floor(y)
     val qx = if snap then n_floor(box.x + 0.5) else box.x
     val qy = if snap then n_floor(box.y + 0.5) else box.y
-    val aw=n_i2d(font_atlas_w(f)) and ah=n_i2d(font_atlas_h(f))
-    val ()=rend_quad_pixels(r,font_tex(f),ShadeAlpha(),qx,qy,box.w,box.h,
-      n_i2d(g.x0)/aw,n_i2d(g.y0)/ah,n_i2d(iadd(g.x0,g.bw))/aw,n_i2d(iadd(g.y0,g.bh))/ah,c)
+        val ()=rend_quad_pixels(r,font_tex(f),ShadeAlpha(),qx,qy,box.w,box.h,
+      font_ratio(g.x0,font_atlas_w(f)),font_ratio(g.y0,font_atlas_h(f)),
+      font_ratio(iadd(g.x0,g.bw),font_atlas_w(f)),font_ratio(iadd(g.y0,g.bh),font_atlas_h(f)),c)
   in 1 end
 implement font_run_raster(f,r,face,glyph,scale,origin,p,x,y,c) = let
   var g: gmet= @{ax=0,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=Off()}

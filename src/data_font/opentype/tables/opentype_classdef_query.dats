@@ -7,11 +7,10 @@ staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
-fun classes_exhausted(): int = anth_die_int()
 
 fun range_value {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,s: OtSpan,
   gid: int,lo: int,hi: int): int =
-  if ige(lo,hi) then 0 else if fuel = 0 then classes_exhausted() else let
+  if ige(lo,hi) then 0 else if fuel = 0 then 0 else let
     val mid=iadd(lo,idiv(isub(hi,lo),2))
     val row=ot_range(b,s,mid)
   in if ilt(gid,row.first) then range_value(fuel-1,b,s,gid,lo,mid)
