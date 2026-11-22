@@ -8,9 +8,11 @@ fun arabic_mark_role_code(role: ArabicMarkRole): int
 fun arabic_mark_role_of(code: int): ArabicMarkRole
 fun arabic_mark_unit(source: !ScalarText,index: int): ArabicMarkUnit
 fun arabic_mark_store(source: !ScalarText,index: int,unit: ArabicMarkUnit): void
-fun arabic_mark_initialize(permutation: !Buf,count: int): void
-fun arabic_mark_groups(data: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,
-  roles: !Buf,permutation: !Buf,counts: !Buf): void
-fun arabic_mark_permute(source: !ScalarText,permutation: !Buf): void
-fun arabic_mark_classify(data: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,
-  roles: !Buf,permutation: !Buf,counts: !Buf,start: int,finish: int): void
+fun arabic_mark_initialize{p:nat}(permutation: !BufN(p),count: int): void
+(* counts: one word per mark role (4 roles), so every role is a proven slot. *)
+viewtypedef ArabicRoleCounts = BufN(16)
+fun arabic_mark_groups{r,p:nat}(data: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,
+  roles: !BufN(r),permutation: !BufN(p),counts: !ArabicRoleCounts): void
+fun arabic_mark_permute{p:nat}(source: !ScalarText,permutation: !BufN(p)): void
+fun arabic_mark_classify{r,p:nat}(data: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,
+  roles: !BufN(r),permutation: !BufN(p),counts: !ArabicRoleCounts,start: int,finish: int): void

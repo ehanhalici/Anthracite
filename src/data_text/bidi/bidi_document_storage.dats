@@ -10,11 +10,18 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_document.sats"
+#include "data_text/unicode/buf_view.hats"
 
 implement bidi_document_count(document) = let val+ BidiDocument(levels,bases,ends,n) = document in n end
-implement bidi_document_level(document,i) = let val+ BidiDocument(levels,bases,ends,n) = document in buf_get(levels,i) end
-implement bidi_document_base(document,i) = let val+ BidiDocument(levels,bases,ends,n) = document in buf_get(bases,i) end
-implement bidi_document_paragraph_end(document,i) = let val+ BidiDocument(levels,bases,ends,n) = document in buf_get32(ends,i) end
+implement bidi_document_level(document,i) = case+ document of
+  | @BidiDocument(levels,bases,ends,n) => let
+      val k = field_get(levels,i) prval () = fold@(document) in k end
+implement bidi_document_base(document,i) = case+ document of
+  | @BidiDocument(levels,bases,ends,n) => let
+      val k = field_get(bases,i) prval () = fold@(document) in k end
+implement bidi_document_paragraph_end(document,i) = case+ document of
+  | @BidiDocument(levels,bases,ends,n) => let
+      val k = field_get32(ends,i) prval () = fold@(document) in k end
 implement bidi_document_dispose(document) = let
   val+ ~BidiDocument(levels,bases,ends,n) = document
   val () = buf_free(levels)

@@ -26,14 +26,17 @@ implement property_serialized_value_valid(domain,value) =
   | ScriptProperty() => script_value_valid(value)
   | IgnorableProperty() => true | ModifierMarkProperty() => true | WordProperty() => true | BidiProperty() => true
   | JoiningProperty() => true | LineProperty() => true | EastAsianProperty() => true | CategoryProperty() => true
-fun header_valid{kind:int}(b: !Buf, domain: PropertyDomain(kind)): bool = let
-  val size = buf_len(b)
-  val count = buf_get32(b,3)
-in ige(size,16) andalso ieq(buf_get32(b,0),PROPERTY_MAGIC)
-  andalso ieq(buf_get32(b,1),PROPERTY_VERSION)
-  andalso ieq(buf_get32(b,2),property_domain_code(domain))
-  andalso igt(count,0) andalso ieq(imod(isub(size,16),12),0)
-  andalso ieq(count,idiv(isub(size,16),12)) end
+fun header_valid{kind:int}{c:nat}(b: !BufN(c), domain: PropertyDomain(kind)): bool =
+  if bufn_capacity(b) < 16 then false else let
+    val size = bufn_len(b)
+    val count = bufn_get32(b,3)
+  in ige(size,16) andalso ieq(bufn_get32(b,0),PROPERTY_MAGIC)
+    andalso ieq(bufn_get32(b,1),PROPERTY_VERSION)
+    andalso ieq(bufn_get32(b,2),property_domain_code(domain))
+    andalso igt(count,0) andalso ieq(imod(isub(size,16),12),0)
+    andalso ieq(count,idiv(isub(size,16),12)) end
+fun header_count{c:nat}(b: !BufN(c)): int =
+  if bufn_capacity(b) < 16 then 0 else bufn_get32(b,3)
 
 fun reject_map{kind:int}(b: Buf, error: PropertyError): PropertyLoad(kind) = let
   val () = buf_free(b)
@@ -75,11 +78,12 @@ fun indexed_load{kind:int}{c,n:nat}(table: BufN(c), count: int(n), domain: Prope
      else reject_map(buf_index_close(table), @{failure=PropertyRanges(),code=0}))
   else reject_map(buf_index_close(table), @{failure=PropertyRanges(),code=0})
 
-implement property_parse(b,domain) =
-  if not(header_valid(b,domain)) then reject_map(b,@{failure=PropertyHeader(),code=0}) else let
-    val count = airlock_nat(buf_get32(b,3))
-    val [c:int] table = buf_index_open(grown(b, count))
-  in indexed_load(table, count, domain) end
+implement property_parse(b,domain) = let
+  val [c0:int] raw = buf_index_open(b)
+in if not(header_valid(raw,domain)) then reject_map(buf_index_close(raw),@{failure=PropertyHeader(),code=0}) else let
+    val count = airlock_nat(header_count(raw))
+    val [c:int] table = buf_index_open(grown(buf_index_close(raw), count))
+  in indexed_load(table, count, domain) end end
 
 implement property_load(path,domain) = case+ text_file_read(path) of
   | ~TextFileError(code) => PropertyRejected(@{failure=PropertyIo(),code=code})

@@ -10,6 +10,7 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_bracket_pairs.sats"
+#include "data_text/unicode/buf_view.hats"
 
 typedef EnclosedDirections = @{left=bool, right=bool}
 fun bracket_resolution_exhausted(): BidiClass = anth_die_box()
@@ -53,13 +54,13 @@ in if not(bidi_class_is_strong(direction)) then () else let
     val () = set_bracket(work,seq,opening,direction)
   in set_bracket(work,seq,closing,direction) end end
 
-fun resolve {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, pairs: !Buf, i: int): void =
+fun resolve {c,n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, pairs: !BufN(c), i: int): void =
   if n = 0 then () else let
-    val closing = buf_get32(pairs,i)
+    val closing = bv_get32(pairs,i)
     val () = if ilt(closing,0) then () else resolve_pair(work,seq,i,closing)
   in resolve(n-1,work,seq,pairs,iadd(i,1)) end
 
 implement bidi_resolve_brackets(data,text,work,seq) = let
-  val pairs = bidi_bracket_pairs(data,text,work,seq)
+  val [c:int] pairs = buf_index_open(bidi_bracket_pairs(data,text,work,seq))
   val () = resolve(airlock_nat(bidi_sequence_count(seq)),work,seq,pairs,0)
-in buf_free(pairs) end
+in bufn_free(pairs) end
