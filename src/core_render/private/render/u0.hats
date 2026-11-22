@@ -1,8 +1,5 @@
 fun u0(): uint = u_zero()
 
-fun putf(b: !Buf, i: int, v: float): void =
-  buf_set_f32(b, i, v)
-
 fun gl_batch_bind(vao: uint, vbo: uint, nbytes: int): void = let
   val () = glBindVertexArray(vao)
   val () = glBindBuffer(GL_ARRAY_BUFFER, vbo)
@@ -132,17 +129,25 @@ fun bind_mode(r: !Rend, mode: Shade, tex: uint): void =
       end else ()
     end
 
-fun put_vertex(b: !Buf, base: int, x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, v: float): void = let
-  val () = putf(b, base + 0, x)
-  val () = putf(b, base + 1, y)
-  val () = putf(b, base + 2, cr)
-  val () = putf(b, base + 3, cg)
-  val () = putf(b, base + 4, cb)
-  val () = putf(b, base + 5, ca)
-  val () = putf(b, base + 6, u)
-  val () = putf(b, base + 7, v)
+(* Vertex number v occupies words 8v .. 8v+7: the batch grew to 32 * (v + 1)
+   bytes (bufn_reserve), so every word is proven inside the capacity. *)
+fun put_vertex{c,v:nat | 32*(v+1) <= c}(b: !BufN(c), vi: int(v), x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, w: float): void = let
+  val () = bufn_set_f32(b, 8*vi + 0, x)
+  val () = bufn_set_f32(b, 8*vi + 1, y)
+  val () = bufn_set_f32(b, 8*vi + 2, cr)
+  val () = bufn_set_f32(b, 8*vi + 3, cg)
+  val () = bufn_set_f32(b, 8*vi + 4, cb)
+  val () = bufn_set_f32(b, 8*vi + 5, ca)
+  val () = bufn_set_f32(b, 8*vi + 6, u)
+  val () = bufn_set_f32(b, 8*vi + 7, w)
 in
 end
+fun put_vertex_open(b: &Buf >> _, n: int, x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, v: float): void = let
+  val () = buf_index_var(b)
+  val vi = airlock_nat(imax(0, n))
+  val () = bufn_reserve(b, 32 * (vi + 1))
+  val () = put_vertex(b, vi, x, y, cr, cg, cb, ca, u, v)
+in buf_unindex_var(b) end
 
 (* A full batch is flushed first (nvert is 0 afterwards), then the vertex is
    written at the current count: no retry, so no recursion. *)
@@ -159,7 +164,7 @@ in
   case+ r of
   | @REND(s) => let
       val n = s.nvert
-      val () = put_vertex(s.batch, n * 8, x, y, cr, cg, cb, ca, u, v)
+      val () = put_vertex_open(s.batch, n, x, y, cr, cg, cb, ca, u, v)
       val () = s.nvert := n + 1
     in
       fold@(r)

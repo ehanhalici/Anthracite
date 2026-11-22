@@ -45,6 +45,7 @@ fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): int
 fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int): void
 fun bufn_get32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i)): int
 fun bufn_set32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: int): void
+fun bufn_set_f32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: float): void
 (* Parse a dynamic offset once at the boundary: @(true, i) when 0 <= i < n,
    @(false, 0) otherwise; the caller tests the flag (parse, don't validate). *)
 fun bufn_index{n:pos}(b: !BufN(n), i: int): @(bool, Ix(n))
