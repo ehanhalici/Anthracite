@@ -6,4 +6,4 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/normalization/normalization_bounds.sats"
 implement normalization_count_sum(a,b) =
-  if ilt(a,0) orelse ilt(b,0) orelse igt(a,isub(MAX_REC_FUEL,b)) then ~1 else iadd(a,b)
+  if ilt(a,0) orelse ilt(b,0) orelse igt(a,isub(NORMALIZATION_EXPANDED_LIMIT,b)) then ~1 else iadd(a,b)

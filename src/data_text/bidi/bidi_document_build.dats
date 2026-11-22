@@ -28,26 +28,35 @@ fun store_paragraph {w,d:nat}{m,i:nat | i+m <= w} .<m>. (
   val () = bidi_document_store(document,bidi_source_index(work,i),bidi_level_at(work,i),base,finish)
 in store_paragraph(m-1,document,work,i+1,finish,base) end
 
+typedef Built(i:int,c:int) = [j:int | i < j; j <= c] @{ok=bool,finish=int(j)}
+
+fun resolved_paragraph {d:nat}{c,i:nat | i < c}{f:int | i < f; f <= c} (
+  document: !BidiDocumentOf(d), text: !ScalarText, brackets: !BidiBrackets, direction: ParagraphDirection,
+  work: BidiWork, finish: int(f)
+): Built(i,c) = let
+  val resolution = bidi_resolve(work,text,brackets,direction)
+  val () = if resolution.ok then store_paragraph(bidi_count(work),document,work,0,finish,resolution.base) else ()
+  val () = bidi_dispose(work)
+in @{ok=resolution.ok,finish=finish} end
+
 fun build_paragraph {d:nat}{c,i:nat | i < c} (
   document: !BidiDocumentOf(d), map: !PropertyMap(2), text: !ScalarText,
   brackets: !BidiBrackets, direction: ParagraphDirection, c: int(c), start: int(i)
-): [j:int | i < j; j <= c] int(j) = let
+): Built(i,c) = let
   val finish = paragraph_end(c,map,text,start)
-  val work = bidi_make_range(map,text,start,finish)
-  val base = bidi_resolve(work,text,brackets,direction)
-  val () = store_paragraph(bidi_count(work),document,work,0,finish,base)
-  val () = bidi_dispose(work)
-in finish end
+in case+ bidi_make_range(map,text,start,finish) of
+  | ~WorkRejected() => @{ok=false,finish=finish}
+  | ~WorkMade(work) => resolved_paragraph{d}{c,i}{..}(document,text,brackets,direction,work,finish) end
 
 fun build_all {d:nat}{c,i:nat | i <= c} .<c-i>. (
   document: !BidiDocumentOf(d), map: !PropertyMap(2), text: !ScalarText,
   brackets: !BidiBrackets, direction: ParagraphDirection, c: int(c), start: int(i)
-): void = if start >= c then () else let
-    val finish = build_paragraph(document,map,text,brackets,direction,c,start)
-  in build_all(document,map,text,brackets,direction,c,finish) end
+): bool = if start >= c then true else let
+    val built = build_paragraph(document,map,text,brackets,direction,c,start)
+  in if built.ok then build_all(document,map,text,brackets,direction,c,built.finish) else false end
 
 implement bidi_document_make(map,text,brackets,direction) = let
   val n = airlock_nat(scalar_count(text))
   val document = bidi_document_blank(n)
-  val () = build_all(document,map,text,brackets,direction,n,0)
-in document end
+in if build_all(document,map,text,brackets,direction,n,0) then DocumentBuilt(document)
+  else let val () = bidi_document_dispose(document) in DocumentRejected() end end

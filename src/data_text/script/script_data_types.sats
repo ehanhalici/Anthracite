@@ -3,5 +3,8 @@ staload "data_text/unicode/unicode_property.sats"
 datatype ScriptDataStatus = ScriptDataReady | ScriptDataInvalid | ScriptDataCapacity
 datatype ScriptFailure = ScriptIo | ScriptHeader | ScriptRanges | ScriptCapacity
 typedef ScriptError = @{reason=ScriptFailure,detail=int}
+(* Work budget of the script-data validation (scalar checks, charged per row): exceeding it
+   answers ScriptDataCapacity. *)
+macdef SCRIPT_DATA_WORK_BUDGET = 268435456
 datavtype ScriptData = ScriptData of (PropertyMap(7),ScriptExtensions)
 datavtype ScriptDataRead = ScriptDataAccepted of ScriptData | ScriptDataRejected of ScriptError

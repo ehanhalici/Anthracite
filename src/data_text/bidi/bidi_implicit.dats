@@ -9,21 +9,21 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 
-(* invariant: weak and neutral classes are resolved before implicit levels *)
-fun implicit_invalid(): int = anth_die_int()
-
+(* I1 and I2: the level rises for L, R, EN and AN only; the remaining
+   classes do not exist after the weak and neutral rules, and the rules give
+   them no increment. *)
 fun increment(kind: BidiClass, level: int): int = case+ kind of
   | BL() => imod(level,2)
   | BR() => isub(1,imod(level,2))
   | BEN() => isub(2,imod(level,2))
   | BAN() => isub(2,imod(level,2))
-  | BAL() => implicit_invalid() | BES() => implicit_invalid() | BET() => implicit_invalid()
-  | BCS() => implicit_invalid() | BB() => implicit_invalid() | BS() => implicit_invalid()
-  | BWS() => implicit_invalid() | BON() => implicit_invalid() | BLRE() => implicit_invalid()
-  | BLRO() => implicit_invalid() | BRLE() => implicit_invalid() | BRLO() => implicit_invalid()
-  | BPDF() => implicit_invalid() | BNSM() => implicit_invalid() | BBN() => implicit_invalid()
-  | BFSI() => implicit_invalid() | BLRI() => implicit_invalid() | BRLI() => implicit_invalid()
-  | BPDI() => implicit_invalid()
+  | BAL() => 0 | BES() => 0 | BET() => 0
+  | BCS() => 0 | BB() => 0 | BS() => 0
+  | BWS() => 0 | BON() => 0 | BLRE() => 0
+  | BLRO() => 0 | BRLE() => 0 | BRLO() => 0
+  | BPDF() => 0 | BNSM() => 0 | BBN() => 0
+  | BFSI() => 0 | BLRI() => 0 | BRLI() => 0
+  | BPDI() => 0
 
 fun resolve {s:nat}{w:nat}{m,i:nat | i+m <= s} .<m>. (
   m: int(m), work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), i: int(i)): void =

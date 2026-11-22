@@ -409,13 +409,16 @@ fun usable(p: ptr): lint = if ptr_is_null(p) then 0L else if not(in_arena(p)) th
   if s < 0 then 0L else if k_seg_kind(s) = SEG_LARGE then k_seg_usable(s)
   else let val @(_, c) = validate_small(p) in lint_of(k_class_size(c)) end end
 
-(* Lock-free push: a CAS fails only when another thread's push succeeded, so
-   MAX_REC_FUEL consecutive failures is a broken protocol and stops the process. *)
-fun remote_push_with_fuel{f:nat} .<f>. (fuel: int f, owner: hid, p: ptr): void =
-  if fuel = 0 then k_die("remote_push fuel") else let
+(* Lock-free push: a CAS fails only when another thread's push succeeded.
+   CAS_RETRY_LIMIT is a contention cap, not termination fuel and not a proof:
+   the retry count depends on other threads. Reaching it is a visible k_die
+   (a broken protocol), never a silent result. *)
+macdef CAS_RETRY_LIMIT = 268435456
+fun remote_push_with_limit{f:nat} .<f>. (left: int f, owner: hid, p: ptr): void =
+  if left = 0 then k_die("remote_push retry limit") else let
   val seen = k_heap_remote_load(owner) val () = k_block_set_next(p, seen) in
-  if k_heap_remote_cas(owner, seen, p) then () else remote_push_with_fuel(fuel - 1, owner, p) end
-fun remote_push(owner: hid, p: ptr): void = remote_push_with_fuel(airlock_nat(MAX_REC_FUEL), owner, p)
+  if k_heap_remote_cas(owner, seen, p) then () else remote_push_with_limit(left - 1, owner, p) end
+fun remote_push(owner: hid, p: ptr): void = remote_push_with_limit(airlock_nat(CAS_RETRY_LIMIT), owner, p)
 
 (* Statistics tag of a freed block for arena_freed_slot: the owner thread's
    slot + 1 when another thread owns the heap, else 0. *)

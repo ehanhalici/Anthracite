@@ -10,20 +10,15 @@ staload "os/vault_path.sats"
 #define MD_SUFFIX_BYTES 3
 
 (* ---- byte strings in Buf (length = buf_len, NUL kept past the end) ---- *)
-fun cstring(b: &Buf >> _): string = let
-  val n = buf_len(b) val () = buf_ensure(b, iadd(n, 1)) val () = buf_set(b, n, 0)
-in buf_cstr(b) end
-fun append_bytes{k:nat} .<k>. (left: int k, dst: &Buf >> _, src: !Buf, i: int): void =
-  if left = 0 then () else let val () = buf_push(dst, buf_get(src, i)) in append_bytes(left - 1, dst, src, iadd(i, 1)) end
+fun cstring(b: &Buf >> _): string = let val () = buf_terminate(b) in buf_cstr(b) end
 fun append_from(dst: &Buf >> _, src: !Buf, start: int): void =
-  append_bytes(airlock_nat(imax(0, isub(buf_len(src), start))), dst, src, start)
+  buf_append_at(dst, src, start, imax(0, isub(buf_len(src), start)))
 fun append_string{k:nat} .<k>. (left: int k, dst: &Buf >> _, s: string, i: int): void =
   if left = 0 then () else let val () = buf_push(dst, c_str_byte(s, i)) in append_string(left - 1, dst, s, iadd(i, 1)) end
 fun append_text(dst: &Buf >> _, s: string): void = append_string(airlock_nat(c_strlen(s)), dst, s, 0)
-fun lead_slash(b: !Buf): int = if igt(buf_len(b), 0) andalso ieq(buf_get(b, 0), CHAR_SLASH) then 1 else 0
-(* Byte after the last '/', scanning from the end (left = bytes not yet seen). *)
-fun last_slash{k:nat} .<k>. (left: int k, b: !Buf): int =
-  if left = 0 then 0 else if ieq(buf_get(b, left - 1), CHAR_SLASH) then left else last_slash(left - 1, b)
+fun lead_slash(b: !Buf): int = if buf_byte_is(b, 0, CHAR_SLASH) then 1 else 0
+(* Byte after the last '/' (0 when there is none: the scan answers ~1). *)
+fun last_slash(b: !Buf): int = iadd(buf_rfind_byte(b, 0, airlock_int(buf_len(b)), CHAR_SLASH), 1)
 fun exists(path: &Buf >> _): bool = ieq(fs_exists(cstring(path)), 1)
 
 (* ---- joins ---- *)
@@ -45,7 +40,7 @@ in append_entry(dst, name, 0, length) end
 (* ---- case-insensitive name match (ASCII), target or target + ".md" ---- *)
 fun lower(c: int): int = if c >= 65 andalso c <= 90 then iadd(c, 32) else c
 fun same_prefix{n:nat}{i,k:nat | i <= k; k <= n} .<k-i>. (name: !BufN(n), target: !Buf, i: int(i), k: int(k)): bool =
-  if i < k then ieq(lower(bufn_get(name, i)), lower(buf_get(target, i))) andalso same_prefix(name, target, i + 1, k)
+  if i < k then ieq(lower(bufn_get(name, i)), lower(buf_peek(target, i))) andalso same_prefix(name, target, i + 1, k)
   else true
 (* name[t, t+3) = ".md": the length check t + 3 = length <= n proves the reads. *)
 fun md_suffix{n:nat}{t:nat | t + 3 <= n}(name: !BufN(n), t: int(t)): bool =
@@ -59,8 +54,10 @@ in if t < 0 then false
   else false end
 
 (* ---- one directory: entries, then remembered subdirectories ---- *)
-fun nul_length{k:nat} .<k>. (left: int k, b: !Buf, i: int): int =
-  if left = 0 then i else if ieq(buf_get(b, i), 0) then i else nul_length(left - 1, b, iadd(i, 1))
+(* First NUL at or after `at`, else the end of the bytes (never before `at`). *)
+fun nul_length(b: !Buf, at: int): int = let
+  val r = buf_find_byte(b, airlock_int(at), airlock_int(buf_len(b)), 0)
+in if r < 0 then imax(at, buf_len(b)) else r end
 fun remember{n:nat}(subs: &Buf >> _, dir: !Buf, name: !BufN(n), length: natLte(n)): void = let
   val () = append_from(subs, dir, 0) val () = buf_push(subs, CHAR_SLASH)
   val () = append_entry(subs, name, 0, length)
@@ -91,8 +88,8 @@ in if ptr_is_null(dp) then false else let
 
 (* ---- depth-bounded search (levels left = d; subdirectories left = k) ---- *)
 fun take_path(subs: !Buf, at: int, dst: &Buf >> _): int = let
-  val () = buf_set_len(dst, 0) val stop = nul_length(airlock_nat(imax(0, isub(buf_len(subs), at))), subs, at)
-  val () = append_bytes(airlock_nat(imax(0, isub(stop, at))), dst, subs, at)
+  val () = buf_set_len(dst, 0) val stop = nul_length(subs, at)
+  val () = buf_append_at(dst, subs, at, imax(0, isub(stop, at)))
 in iadd(stop, 1) end
 fun search_dir{d:nat} .<d,0>. (depth: int d, dir: &Buf >> _, target: !Buf, found: &Buf >> _): bool =
   if depth = 0 then false else let
@@ -110,7 +107,7 @@ and search_subs{d,k:nat} .<d,k+1>. (depth: int d, left: int k, subs: !Buf, at: i
 
 (* ---- public ---- *)
 fun base_name(rel: !Buf, dst: &Buf >> _): void = let
-  val () = buf_set_len(dst, 0) in append_from(dst, rel, last_slash(airlock_nat(buf_len(rel)), rel)) end
+  val () = buf_set_len(dst, 0) in append_from(dst, rel, last_slash(rel)) end
 fun try_md(dst: &Buf >> _): bool = let val n = buf_len(dst) val () = append_text(dst, ".md") in
   if exists(dst) then true else let val () = buf_set_len(dst, n) in false end end
 fun in_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let val () = join(dst, vault, rel) in

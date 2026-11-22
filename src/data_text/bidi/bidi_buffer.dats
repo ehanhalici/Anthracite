@@ -20,21 +20,20 @@ fun fill{a,b,m,t:nat | t <= a; t <= b; 4*t <= m}{n,i:nat | i+n <= t} .<n>. (
     val () = bufn_set32(matching,i,~1)
   in fill(n-1,map,text,original,current,matching,i+1,start,size) end
 
-(* invariant: paragraph ranges satisfy 0 <= start <= finish <= scalar count *)
-fun bidi_invalid_range(): BidiWork = anth_die_box()
-
-implement bidi_make(map,text) = bidi_make_range(map,text,0,scalar_count(text))
-
-implement bidi_make_range(map,text,start,finish) =
-  if ilt(start,0) orelse ilt(finish,start) orelse igt(finish,scalar_count(text)) then bidi_invalid_range()
-  else let
-  val n = airlock_nat(isub(finish,start))
+(* n scalars from start on: the caller guarantees start + n <= the scalar count. *)
+fun make_work {n:nat}(map: !PropertyMap(2), text: !ScalarText, start: int, n: int(n)): BidiWorkOf(n) = let
   val [a:int] original = alloc(n)
   val [b:int] current = alloc(n)
   val [c:int] levels = alloc(n)
   val [m:int] matching = alloc(4*n)
   val () = fill(n,map,text,original,current,matching,0,start,n)
 in BidiWork(original,current,levels,matching,n,start) end
+
+implement bidi_make(map,text) = make_work(map,text,0,airlock_nat(scalar_count(text)))
+
+implement bidi_make_range(map,text,start,finish) =
+  if ilt(start,0) orelse ilt(finish,start) orelse igt(finish,scalar_count(text)) then WorkRejected()
+  else WorkMade(make_work(map,text,start,airlock_nat(isub(finish,start))))
 
 implement bidi_count(work) = let val+ BidiWork(original,current,levels,matching,n,start) = work in n end
 implement bidi_work_ix(work,i) = let
