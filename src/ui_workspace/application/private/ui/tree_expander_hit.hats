@@ -213,23 +213,6 @@ fun fit_suffix_start(f: !Font, r: !Rend, b: &Buf >> _, st: int, en: int, max_w: 
   in if i <= e then fit_suffix_m(f, r, b, i, e, max_w, seg) else en end
   else en
 
-fun last_sp_in{c,i,e:nat | i <= e; e <= c} .<e-i>. (b: !BufN(c), i: int(i), e: int(e), best: int): int =
-  if i >= e then best
-  else last_sp_in(b, i + 1, e, if ieq(bufn_get(b, i), 32) then i else best)
-
-fun last_sp(b: &Buf >> _, i: int, en: int, best: int): int = let
-  val s = airlock_nat(i)
-  val [e:int] e = airlock_int(en)
-in
-  if s >= e then best
-  else let
-    val () = buf_index_var(b)
-    val () = bufn_reserve(b, e)
-    val r = last_sp_in(b, s, e, best)
-    val () = buf_unindex_var(b)
-  in r end
-end
-
 fun fit_prefix_end(f: !Font, r: !Rend, b: &Buf >> _, st: int, en: int, max_w: int, seg: &Buf >> _): int =
   if ige(st, en) orelse ile(max_w, 0) then st
   else let
@@ -242,7 +225,7 @@ fun fit_prefix_end(f: !Font, r: !Rend, b: &Buf >> _, st: int, en: int, max_w: in
     else if ige(iadd(st, fit), en) then en
     else let
       val cut = iadd(st, fit)
-      val sp = if ieq(buf_get(b, cut), 32) then cut else last_sp(b, st, cut, ~1)
+      val sp = buf_rfind_byte(b, airlock_int(st), airlock_int(iadd(cut, 1)), 32)
     in
       if ige(sp, st) then sp else cut
     end
@@ -307,7 +290,7 @@ fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: int): vo
   val () = if ieq(length, 0) then buffer_append_string(label, "Adsız belge") else ()
   var cbuf: Buf = buf_make(16)
   val () = buffer_append_integer(cbuf, imax(0, match_cnt))
-  val expanded = if ilt(row, buf_len(s.ixq)) then ine(buf_get(s.ixq, row), 1) else true
+  val expanded = if ilt(row, buf_len(s.ixq)) then not(buf_byte_is(s.ixq, row, 1)) else true
   val g = s.search_layout
   val hdr_h = imin(g.rowHeight, iadd(font_line_h(f), 10))
   val hdr_y = iadd(y, idiv(imax(0, isub(g.rowHeight, hdr_h)), 2))

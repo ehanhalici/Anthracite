@@ -235,17 +235,10 @@ in
   if sa <= sb then draw_bytes_m(f, r, d, sa, sb, x0, iadd(x0, pre_w), oy, scroll, c, scratch) else ()
 end
 
-fun buf_find_nl_m {i,n:int | i <= n} .<n - i>. (b: !Buf, n: int(n), i: int(i)): int =
-  if i < n then (
-    if ieq(buf_get(b, i), CHAR_LF) then i
-    else buf_find_nl_m(b, n, i + 1)
-  ) else n
-
 fun buf_find_nl(b: !Buf, n: int, i: int): int = let
-  val sn = airlock_int(n)
-  val si = airlock_int(i)
+  val r = buf_find_byte(b, airlock_int(i), airlock_int(n), CHAR_LF)
 in
-  if si <= sn then buf_find_nl_m(b, sn, si) else n
+  if ige(r, 0) then r else n
 end
 
 fun paint_file_m {i,n:int | i <= n} .<n - i>. (
@@ -260,7 +253,7 @@ fun paint_file_m {i,n:int | i <= n} .<n - i>. (
       val () = if igt(len, 0) then let
         val _ = font_draw_at(f, r, x, y0, b, i0, len, c)
       in () end else ()
-      val next_i0 = if ilt(eol, n) andalso ieq(buf_get(b, eol), CHAR_LF) then iadd(eol, 1) else eol
+      val next_i0 = if ilt(eol, n) andalso buf_byte_is(b, eol, CHAR_LF) then iadd(eol, 1) else eol
     in
       paint_file_m(f, r, b, n, nlines, x, lh, c, cursor_next(i0, n, next_i0), iadd(line, 1), iadd(y0, lh))
     end

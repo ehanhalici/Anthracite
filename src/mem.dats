@@ -6,6 +6,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "mem_c.sats"
+staload "os/fs.sats"
 
 
 staload "core_runtime/kernel/thread_stats.sats"
@@ -396,4 +397,203 @@ implement bufn_reserve(b, need) = let
 in
   if need <= cap then ()
   else resize_pos(b, grow_target(2 * cap, need))
+end
+
+(* ---- total range scans (see mem.sats) ---- *)
+
+(* x clamped into [0, m]; the result never lies below x unless x is past m
+   (clamp_lo), and never above x unless x is negative (clamp_hi). *)
+fun clamp_lo{m:nat}{x:int}(m: int(m), x: int(x)): [h:nat | h <= m; h >= x || (x > m && h == m)] int(h) =
+  if x < 0 then 0 else if x < m then x else m
+
+fun clamp_hi{m:nat}{x:int}(m: int(m), x: int(x)): [h:nat | h <= m; h <= x || (x < 0 && h == 0)] int(h) =
+  if x < 0 then 0 else if x < m then x else m
+
+fun clamp_to{m:nat}(m: int(m), x: int): [h:nat | h <= m] int(h) = let
+  val k = airlock_int(x)
+in
+  if k < 0 then 0 else if k < m then k else m
+end
+
+fun is_class(v: int, c1: int, c2: int): bool = if v = c1 then true else v = c2
+
+(* first i in [i, h) whose byte is in {c1,c2} (want) / not in it (not want) *)
+fun scan_fwd{l:addr}{n:nat}{i,h:nat | i <= h; h <= n} .<h-i>. (
+  A: !arrayptr(byte, l, n+1), i: int(i), h: int(h), c1: int, c2: int, want: bool
+) : [r:int | r >= ~1; r < 0 || (i <= r && r < h)] int(r) =
+  if i < h then let
+    val v = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i)))
+    val inn = is_class(v, c1, c2)
+    val hit = (if want then inn else not(inn))
+  in
+    if hit then i else scan_fwd{l}{n}{i+1,h}(A, i + 1, h, c1, c2, want)
+  end else ~1
+
+(* last i in [lo, i) whose byte matches *)
+fun scan_bwd{l:addr}{n:nat}{lo,i:nat | lo <= i; i <= n} .<i-lo>. (
+  A: !arrayptr(byte, l, n+1), lo: int(lo), i: int(i), c1: int, c2: int, want: bool
+) : [r:int | r >= ~1; r < 0 || (lo <= r && r < i)] int(r) =
+  if i > lo then let
+    val j = i - 1
+    val v = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(j)))
+    val inn = is_class(v, c1, c2)
+    val hit = (if want then inn else not(inn))
+  in
+    if hit then j else scan_bwd{l}{n}{lo,i-1}(A, lo, j, c1, c2, want)
+  end else ~1
+
+fun fwd_in{l:addr}{n:nat}{m:nat | m <= n}{f,t:int}(
+  A: !arrayptr(byte, l, n+1), cap: int(n), len: int(m), from: int(f), to: int(t), c1: int, c2: int, want: bool
+) : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+  val [lo:int] lo = clamp_lo(len, from)
+  val [hi:int] hi = clamp_hi(len, to)
+in
+  if lo <= hi then let
+    val [r:int] r = scan_fwd{l}{n}{lo,hi}(A, lo, hi, c1, c2, want)
+  in
+    if r < 0 then ~1 else r
+  end else ~1
+end
+
+fun bwd_in{l:addr}{n:nat}{m:nat | m <= n}{f,t:int}(
+  A: !arrayptr(byte, l, n+1), cap: int(n), len: int(m), from: int(f), to: int(t), c1: int, c2: int, want: bool
+) : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+  val [lo:int] lo = clamp_lo(len, from)
+  val [hi:int] hi = clamp_hi(len, to)
+in
+  if lo <= hi then let
+    val [r:int] r = scan_bwd{l}{n}{lo,hi}(A, lo, hi, c1, c2, want)
+  in
+    if r < 0 then ~1 else r
+  end else ~1
+end
+
+implement buf_find_byte(b, from, to, c) = case+ b of
+  | @BUF(A, cap, len) => let val k = len val r = fwd_in(A, cap, k, from, to, c, c, true) in fold@(b); r end
+implement buf_rfind_byte(b, from, to, c) = case+ b of
+  | @BUF(A, cap, len) => let val k = len val r = bwd_in(A, cap, k, from, to, c, c, true) in fold@(b); r end
+implement buf_find_either(b, from, to, c1, c2) = case+ b of
+  | @BUF(A, cap, len) => let val k = len val r = fwd_in(A, cap, k, from, to, c1, c2, true) in fold@(b); r end
+implement buf_skip_either(b, from, to, c1, c2) = case+ b of
+  | @BUF(A, cap, len) => let val k = len val r = fwd_in(A, cap, k, from, to, c1, c2, false) in fold@(b); r end
+implement buf_rskip_either(b, from, to, c1, c2) = case+ b of
+  | @BUF(A, cap, len) => let val k = len val r = bwd_in(A, cap, k, from, to, c1, c2, false) in fold@(b); r end
+
+fun peek_in{l:addr}{n:nat}{m:nat | m <= n}(
+  A: !arrayptr(byte, l, n+1), cap: int(n), len: int(m), i: int
+) : [v:int | v >= ~1; v < 256] int(v) = let
+  val k = airlock_int(i)
+in
+  if k >= 0 then
+    (if k < len then byte_value(byte2int0(arrayptr_get_at(A, g1int2uint_int_size(k)))) else ~1)
+  else ~1
+end
+
+implement buf_peek(b, i) = case+ b of
+  | @BUF(A, cap, len) => let val k = len val r = peek_in(A, cap, k, i) in fold@(b); r end
+
+fun byte_is_in{l:addr}{n:nat}{m:nat | m <= n}(
+  A: !arrayptr(byte, l, n+1), cap: int(n), len: int(m), i: int, c: int
+) : bool = let
+  val k = airlock_int(i)
+in
+  if k >= 0 then
+    (if k < len then byte2int0(arrayptr_get_at(A, g1int2uint_int_size(k))) = c else false)
+  else false
+end
+
+implement buf_byte_is(b, i, c) = case+ b of
+  | @BUF(A, cap, len) => let val k = len val r = byte_is_in(A, cap, k, i, c) in fold@(b); r end
+
+(* [off, off+n) fits inside m: the offset and count are static facts. *)
+fun fit{m:nat}(m: int(m), off0: int, n0: int): @(bool, [o,k:nat | o + k <= m] @(int(o), int(k))) = let
+  val off = airlock_int(off0)
+  val n = airlock_int(n0)
+in
+  if off >= 0 then
+    (if off <= m then
+      (if n >= 0 then
+        (if n <= m - off then @(true, @(off, n)) else @(false, @(0, 0)))
+       else @(false, @(0, 0)))
+     else @(false, @(0, 0)))
+  else @(false, @(0, 0))
+end
+
+fun eq_loop{l1,l2:addr}{n1,n2:nat}{m1,m2:nat}{ao,bo,k:nat | ao + k <= m1; bo + k <= m2; m1 <= n1; m2 <= n2} .<k>. (
+  A1: !arrayptr(byte, l1, n1+1), A2: !arrayptr(byte, l2, n2+1), ao: int(ao), bo: int(bo), k: int(k)
+) : bool =
+  if k > 0 then let
+    val x = byte2int0(arrayptr_get_at(A1, g1int2uint_int_size(ao)))
+    val y = byte2int0(arrayptr_get_at(A2, g1int2uint_int_size(bo)))
+  in
+    if x = y then eq_loop{l1,l2}{n1,n2}{m1,m2}(A1, A2, ao + 1, bo + 1, k - 1) else false
+  end else true
+
+fun range_eq_in{l1,l2:addr}{n1,n2:nat}{m1,m2:nat | m1 <= n1; m2 <= n2}(
+  A1: !arrayptr(byte, l1, n1+1), cap1: int(n1), len1: int(m1), ao: int,
+  A2: !arrayptr(byte, l2, n2+1), cap2: int(n2), len2: int(m2), bo: int, n: int
+) : bool = let
+  val @(ok1, @(o1, k1)) = fit(len1, ao, n)
+  val @(ok2, @(o2, k2)) = fit(len2, bo, n)
+in
+  if ok1 then
+    (if ok2 then
+      (if k1 = k2 then eq_loop{l1,l2}{n1,n2}{m1,m2}(A1, A2, o1, o2, k1) else false)
+     else false)
+  else false
+end
+
+implement buf_range_eq(a, ao, b, bo, n) = case+ a of
+  | @BUF(A1, cap1, len1) => (case+ b of
+    | @BUF(A2, cap2, len2) => let
+        val k1 = len1
+        val k2 = len2
+        val r = range_eq_in(A1, cap1, k1, ao, A2, cap2, k2, bo, n)
+      in fold@(b); fold@(a); r end)
+
+fun lower_ascii(c: int): int = if c >= 65 then (if c <= 90 then c + 32 else c) else c
+
+fun str_loop{l:addr}{n:nat}{m:nat}{o,k:nat | o + k <= m; m <= n} .<k>. (
+  A: !arrayptr(byte, l, n+1), o: int(o), s: string, j: int, k: int(k), ci: bool
+) : bool =
+  if k > 0 then let
+    val x = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(o)))
+    val y = c_str_byte(s, j)
+    val same = (if ci then lower_ascii(x) = lower_ascii(y) else x = y)
+  in
+    if same then str_loop{l}{n}{m}(A, o + 1, s, j + 1, k - 1, ci) else false
+  end else true
+
+fun has_str_in{l:addr}{n:nat}{m:nat | m <= n}(
+  A: !arrayptr(byte, l, n+1), cap: int(n), len: int(m), off: int, s: string, ci: bool
+) : bool = let
+  val @(ok, @(o, k)) = fit(len, off, c_strlen(s))
+in
+  if ok then str_loop{l}{n}{m}(A, o, s, 0, k, ci) else false
+end
+
+implement buf_has_str_at(b, off, s, ci) = case+ b of
+  | @BUF(A, cap, len) => let val k = len val r = has_str_in(A, cap, k, off, s, ci) in fold@(b); r end
+
+implement buf_terminate(b) = case+ b of
+  | @BUF(A, cap, len) => let
+      val () = arrayptr_set_at(A, g1int2uint_int_size(len), int2byte0(0))
+    in fold@(b) end
+
+fun push_str_loop{k:nat} .<k>. (b: &Buf >> _, s: string, j: int, k: int(k)): void =
+  if k > 0 then let
+    val () = buf_push(b, c_str_byte(s, j))
+  in
+    push_str_loop(b, s, j + 1, k - 1)
+  end else ()
+
+implement buf_push_cstr_range(b, s, from, to) = let
+  val [sl:int] sl = airlock_int(c_strlen(s))
+in
+  if sl >= 0 then let
+    val [lo:int] lo = clamp_to(sl, from)
+    val [hi:int] hi = clamp_to(sl, to)
+  in
+    if lo < hi then push_str_loop(b, s, lo, hi - lo) else ()
+  end else ()
 end

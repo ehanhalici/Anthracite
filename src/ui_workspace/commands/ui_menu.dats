@@ -525,7 +525,7 @@ fun buf_utf8_prev(b: !Buf, n: int): int =
       if lim > 0 then (
         if k <= 0 then 0
         else let
-          val by = buf_get(b, isub(k, 1))
+          val by = buf_peek(b, isub(k, 1))
         in
           if by < 128 orelse by >= 192 then isub(k, 1)
           else back(b, n, isub(k, 1), lim - 1)
@@ -550,7 +550,7 @@ end
 (* left = typed bytes still to copy (n - j). *)
 fun push_typed_run {k:nat} .<k>. (left: int(k), b: &Buf >> Buf, scratch: !Buf, j: int): void =
   if left = 0 then () else let
-    val by = buf_get(scratch, j)
+    val by = buf_peek(scratch, j)
     val () = if ige(by, 32) andalso ine(by, 127) then buf_push(b, by) else ()
   in
     push_typed_run(left - 1, b, scratch, iadd(j, 1))

@@ -68,18 +68,13 @@ implement tabs_get_path(ts, idx, dst) =
 implement tabs_get_title(ts, idx, dst) =
   tabs_get_buf_m(ts, idx, TabFieldTitle(), dst)
 
-fun buf_prefix_eq_m {rem:nat} .<rem>. (p: !Buf, pfx: !Buf, i: int, rem: int(rem)): bool =
-  if rem = 0 then true
-  else if ieq(buf_get(p, i), buf_get(pfx, i)) then buf_prefix_eq_m(p, pfx, iadd(i, 1), rem - 1)
-  else false
-
 fun path_has_prefix(p: !Buf, pfx: !Buf): bool = let
   val plen = buf_len(p)
   val xlen = buf_len(pfx)
 in
   if ilt(plen, xlen) orelse ile(xlen, 0) then false
-  else if ieq(plen, xlen) then buf_prefix_eq_m(p, pfx, 0, airlock_nat(xlen))
-  else ieq(buf_get(p, xlen), CHAR_SLASH) andalso buf_prefix_eq_m(p, pfx, 0, airlock_nat(xlen))
+  else if ieq(plen, xlen) then buf_range_eq(p, 0, pfx, 0, xlen)
+  else buf_byte_is(p, xlen, CHAR_SLASH) andalso buf_range_eq(p, 0, pfx, 0, xlen)
 end
 
 fun append_suffix_opt(np: &Buf >> _, path: !Buf, olen: int, plen: int): void =
@@ -315,10 +310,6 @@ implement tabs_set_line_prefix(ts, idx, pre, plen) = let
   implement tab_at$work<>(doc, path, title, scroll) = doc_apply_line_prefix(doc, pre, plen)
 in tabs_at<>(ts, idx) end
 
-fun path_prefix_eq_m {rem:nat} .<rem>. (a: !Buf, b: !Buf, i: int, rem: int(rem)): bool =
-  if rem = 0 then true
-  else ieq(buf_get(a, i), buf_get(b, i)) andalso path_prefix_eq_m(a, b, iadd(i, 1), rem - 1)
-
 fun tab_path_matches_target(path: !Buf, target: !Buf, is_dir: bool): bool = let
   val plen = buf_len(path)
   val tlen = buf_len(target)
@@ -326,7 +317,7 @@ in
   if ile(tlen, 0) orelse ilt(plen, tlen) then false
   else if ieq(plen, tlen) then buffer_equal_from(path, target, 0)
   else if not(is_dir) then false
-  else ieq(buf_get(path, tlen), 47) andalso path_prefix_eq_m(path, target, 0, airlock_nat(tlen))
+  else buf_byte_is(path, tlen, 47) andalso buf_range_eq(path, 0, target, 0, tlen)
 end
 
 (* In place: matching cells are unlinked and freed, the others kept. *)

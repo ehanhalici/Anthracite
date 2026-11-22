@@ -128,22 +128,22 @@ in
   buffer_clear(s.promptb)
 end
 
-fun trim_ws_l_m {rem:nat} .<rem>. (b: !Buf, i: int, n: int, rem: int(rem)): int =
-  if rem = 0 then n
-  else if ige(i, n) then n
-  else if ieq(buf_get(b, i), 32) orelse ieq(buf_get(b, i), 9) then trim_ws_l_m(b, iadd(i, 1), n, rem - 1)
-  else i
+fun trim_ws_l(b: !Buf, n: int): int = let
+  val r = buf_skip_either(b, 0, airlock_int(n), 32, 9)
+in
+  if ige(r, 0) then r else n
+end
 
-fun trim_ws_r_m {rem:nat} .<rem>. (b: !Buf, st: int, en: int, rem: int(rem)): int =
-  if rem = 0 then st
-  else if ile(en, st) then st
-  else if ieq(buf_get(b, isub(en, 1)), 32) orelse ieq(buf_get(b, isub(en, 1)), 9) then trim_ws_r_m(b, st, isub(en, 1), rem - 1)
-  else en
+fun trim_ws_r(b: !Buf, st: int, n: int): int = let
+  val r = buf_rskip_either(b, airlock_int(st), airlock_int(n), 32, 9)
+in
+  if ige(r, 0) then iadd(r, 1) else st
+end
 
 fun trim_buf_ws(b: &Buf >> _): void = let
   val n = buf_len(b)
-  val st = trim_ws_l_m(b, 0, n, airlock_nat(n))
-  val en = trim_ws_r_m(b, st, n, airlock_nat(n))
+  val st = trim_ws_l(b, n)
+  val en = trim_ws_r(b, st, n)
 in
   if ieq(st, 0) andalso ieq(en, n) then ()
   else if ige(st, en) then buffer_clear(b)

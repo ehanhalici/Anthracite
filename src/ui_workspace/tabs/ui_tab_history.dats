@@ -271,18 +271,13 @@ in
   @(hl2, ok)
 end
 
-fun th_prefix_eq_m {rem:nat} .<rem>. (p: !Buf, pfx: !Buf, i: int, rem: int(rem)): bool =
-  if rem = 0 then true
-  else if ieq(buf_get(p, i), buf_get(pfx, i)) then th_prefix_eq_m(p, pfx, iadd(i, 1), rem - 1)
-  else false
-
 fun th_has_prefix(p: !Buf, pfx: !Buf): bool = let
   val plen = buf_len(p)
   val xlen = buf_len(pfx)
 in
   if ilt(plen, xlen) orelse ile(xlen, 0) then false
-  else if ieq(plen, xlen) then th_prefix_eq_m(p, pfx, 0, airlock_nat(xlen))
-  else ieq(buf_get(p, xlen), CHAR_SLASH) andalso th_prefix_eq_m(p, pfx, 0, airlock_nat(xlen))
+  else if ieq(plen, xlen) then buf_range_eq(p, 0, pfx, 0, xlen)
+  else buf_byte_is(p, xlen, CHAR_SLASH) andalso buf_range_eq(p, 0, pfx, 0, xlen)
 end
 
 fun th_append_suffix(np: &Buf >> _, p: !Buf, olen: int, plen: int): void =

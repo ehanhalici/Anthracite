@@ -289,7 +289,7 @@ fun same_loaded_font(cur: !Buf, target: !Buf): bool = let
 in
   if ile(clen, 0) orelse ile(tlen, 0) then false
   else if ieq(c_strcmp(buffer_c_string(cur), buffer_c_string(target)), 0) then true
-  else if igt(clen, tlen) andalso ieq(buf_get(cur, isub(isub(clen, tlen), 1)), 47) then
+  else if igt(clen, tlen) andalso buf_byte_is(cur, isub(isub(clen, tlen), 1), 47) then
     ends(cur, buffer_c_string(target))
   else false
 end

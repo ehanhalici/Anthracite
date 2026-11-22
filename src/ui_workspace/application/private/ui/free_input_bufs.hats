@@ -82,23 +82,11 @@ fun tree_open_code(state: Toggle): int =
 fun tree_open_of_code(code: int): Toggle =
   if ieq(code, tree_open_code(On)) then On else Off
 
-fun buf_span_eq_m {rem:nat} .<rem>. (
-  b1: !Buf, p1: int, b2: !Buf, p2: int, rem: int(rem)
-): bool =
-  if rem > 0 then (
-    if ine(buf_get(b1, p1), buf_get(b2, p2)) then false
-    else buf_span_eq_m(b1, iadd(p1, 1), b2, iadd(p2, 1), rem - 1)
-  ) else true
-
-fun skip_to_lf_m {rem:nat} .<rem>. (b: !Buf, i: int, rem: int(rem)): int =
-  if rem > 0 then (
-    if ieq(buf_get(b, i), CHAR_LF) then i
-    else skip_to_lf_m(b, iadd(i, 1), rem - 1)
-  ) else i
-
-fun skip_to_lf(b: !Buf, i: int, n: int): int =
-  if ige(i, n) then n
-  else skip_to_lf_m(b, i, airlock_span(i, n))
+fun skip_to_lf(b: !Buf, i: int, n: int): int = let
+  val r = buf_find_byte(b, airlock_int(i), airlock_int(n), CHAR_LF)
+in
+  if ige(r, 0) then r else n
+end
 
 (* left = bytes of lines[cur, n) still unvisited; every step moves cur past a newline, and the
    step is taken only when the remaining span shrinks. *)
@@ -110,7 +98,7 @@ fun is_in_lines_run {k:nat} .<k>. (
     val e = skip_to_lf(lines, cur, n)
     val len = isub(e, cur)
     val plen = buf_len(p)
-    val matches = ieq(len, plen) andalso buf_span_eq_m(lines, cur, p, 0, airlock_nat(imax(0, len)))
+    val matches = ieq(len, plen) andalso buf_range_eq(lines, cur, p, 0, len)
     val next_left = airlock_nat(imax(0, isub(n, iadd(e, 1))))
   in
     if matches then true

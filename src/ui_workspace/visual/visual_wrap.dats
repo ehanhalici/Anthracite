@@ -36,12 +36,10 @@ fun span_extent_pixels(advances: !Buf, base: int, a: int, b: int): int = let
   val ib = imax(ia, isub(b, base))
 in units_to_pixels(isub(buf_get32(advances, ib), buf_get32(advances, ia))) end
 
-(* left = positions still to test (endpos - i). *)
-fun boundary_run{n:nat} .<n>. (left: int(n),flags: !Buf,i: int): int =
-  if left = 0 then i else if ine(buf_get(flags,i),0) then i
-  else boundary_run(left-1,flags,iadd(i,1))
-fun boundary(flags: !Buf,i: int,endpos: int): int =
-  boundary_run(airlock_nat(imax(0,isub(endpos,i))),flags,i)
+(* The first position in [i, endpos) whose flag byte is not 0, else endpos. *)
+fun boundary(flags: !Buf,i: int,endpos: int): int = let
+  val r=buf_skip_either(flags,airlock_int(i),airlock_int(endpos),0,0)
+in if ige(r,0) then r else endpos end
 fun span_left(stop: int,p: int): [k:nat] int(k) = airlock_nat(imax(0,isub(stop,p)))
 (* Prefix advances select a candidate without reshaping overlapping prefixes.
    Logical source positions, not visual bidi caret coordinates, are monotonic. *)
@@ -52,16 +50,16 @@ fun fit{n:nat} .<n>. (left: int(n),flags: !Buf,advances: !Buf,base: int,start: i
     val extent=isub(buf_get32(advances,isub(p,base)),buf_get32(advances,isub(start,base)))
     val pixels=units_to_pixels(extent)
   in if igt(pixels,width) then if igt(allowed,start) then allowed else if igt(last,start) then last else p
-    else if ige(p,stop) orelse ieq(buf_get(flags,isub(p,base)),5) then p else let
-      val best=if ieq(buf_get(flags,isub(p,base)),3) then p else allowed
+    else if ige(p,stop) orelse buf_byte_is(flags,isub(p,base),5) then p else let
+      val best=if buf_byte_is(flags,isub(p,base),3) then p else allowed
       val next=iadd(base,boundary(flags,iadd(isub(p,base),1),isub(stop,base)))
       val next_left=span_left(stop,next)
     in if next_left < left then fit(next_left,flags,advances,base,start,stop,next,p,best,width) else p end end
 (* left = positions still to test (p - lower). *)
 fun previous_run{n:nat} .<n>. (left: int(n),flags: !Buf,p: int,lower: int,best: int): int =
   if left = 0 then best
-  else if ige(buf_get(flags,p),3) then p
-  else previous_run(left-1,flags,isub(p,1),lower,if ieq(best,lower) andalso igt(buf_get(flags,p),0) then p else best)
+  else if ige(buf_peek(flags,p),3) then p
+  else previous_run(left-1,flags,isub(p,1),lower,if ieq(best,lower) andalso igt(buf_peek(flags,p),0) then p else best)
 fun previous(flags: !Buf,p: int,lower: int,best: int): int =
   previous_run(airlock_nat(imax(0,isub(p,lower))),flags,p,lower,best)
 (* Joining/kerning can change at a row edge: shape the actual row and shrink
@@ -143,7 +141,7 @@ fun row_fit_measure(
   base: int, a: int, candidate: int, b: int, target_w: int
 ): ExactRow = let
   val approx_w = span_extent_pixels(advances, base, a, candidate)
-  val on_break = ige(candidate, b) orelse ige(buf_get(flags, isub(candidate, base)), 3)
+  val on_break = ige(candidate, b) orelse ige(buf_peek(flags, isub(candidate, base)), 3)
 in
   if on_break andalso ile(approx_w, target_w) then ExactRow(candidate, approx_w, None_vt())
   else exact_row(span_left(candidate, a), f, analysis, flags, advances, base, a, candidate, target_w)
@@ -163,12 +161,12 @@ fun line_rows{n:nat} .<n>. (left: int(n),f: !Font,rows: &VisualRows >> VisualRow
     val next_left=span_left(b,next_a)
   in if next_left < left then line_rows(next_left,f,rows,analysis,flags,advances,base,next_a,b,line,iadd(ordinal,1),target_w,rs) else () end
 
-fun mandatory_inside{n:nat} .<n>. (left: int(n),flags: !Buf,index: int): bool =
-  if left = 0 then false else ieq(buf_get(flags,index),5) orelse mandatory_inside(left-1,flags,iadd(index,1))
+fun mandatory_inside(flags: !Buf,from: int,to: int): bool =
+  ige(buf_find_byte(flags,airlock_int(from),airlock_int(to),5),0)
 fun wrap_single(f: !Font,rows: &VisualRows >> _,analysis: !NativeTextAnalysis,layout: FontSpanLayout,
   line: int,a: int,b: int,target: int,rs: RowStyle): void = let
   val (flags,advances)=font_span_wrap_metrics(layout,isub(b,a)) val width=span_pixels(layout)
-  val simple=ile(width,target) andalso not(mandatory_inside(airlock_nat(imax(0,isub(isub(b,a),1))),flags,1))
+  val simple=ile(width,target) andalso not(mandatory_inside(flags,1,isub(b,a)))
   val ()=if simple then let val+ VisualRows(t,m,l,data,count,key,plans)=rows
       val ()=put_opt_layout(plans,count,Some_vt(layout))
     in append_known(rows,a,b,line,0,width,rs) end
