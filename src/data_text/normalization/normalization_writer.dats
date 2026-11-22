@@ -69,6 +69,7 @@ fun write_out{pc,n,m,p:nat | 12*p <= pc}(
   val () = buf_free(bytes)
 in ieq(written,1) end
 
+(* invariant: pair index capacity equals 12 bytes per pair, allocated just above *)
 fun pairs_invalid(pairs: Buf): bool = let val () = buf_free(pairs) in anth_die_bool() end
 
 implement normalization_draft_write(draft,path) = let

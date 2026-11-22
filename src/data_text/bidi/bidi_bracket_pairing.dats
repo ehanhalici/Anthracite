@@ -16,16 +16,16 @@ staload "data_text/bidi/bidi_bracket_pairs.sats"
 #include "data_text/unicode/buf_view.hats"
 
 typedef PairState = @{depth=int, valid=bool}
-fun pairing_exhausted(): int = anth_die_int()
 
 fun init_pairs {c,n:nat} .<n>. (n: int(n), pairs: !BufN(c), i: int): void =
   if n = 0 then () else let
     val () = bv_set32(pairs,i,~1)
   in init_pairs(n-1,pairs,iadd(i,1)) end
 
-fun find_close {c,n:nat} .<n>. (n: int(n), stack: !BufN(c), cp: int, top: int): int =
-  if ilt(top,0) then ~1 else if n = 0 then pairing_exhausted()
-  else if ieq(bv_get32(stack,imul(top,2)),cp) then top else find_close(n-1,stack,cp,isub(top,1))
+(* Entries n-1 down to 0 remain; the entry count n is the metric. *)
+fun find_close {c,n:nat} .<n>. (n: int(n), stack: !BufN(c), cp: int): int =
+  if n = 0 then ~1
+  else if ieq(bv_get32(stack,imul(n-1,2)),cp) then n-1 else find_close(n-1,stack,cp)
 
 fun push_open{c:nat}(stack: !BufN(c), info: BracketInfo, i: int, depth: int): PairState =
   if ieq(depth,63) then @{depth=depth,valid=false} else let
@@ -35,7 +35,7 @@ fun push_open{c:nat}(stack: !BufN(c), info: BracketInfo, i: int, depth: int): Pa
   in @{depth=iadd(depth,1),valid=true} end
 
 fun close_pair{c,d:nat}(stack: !BufN(c), pairs: !BufN(d), cp: int, i: int, depth: int): PairState = let
-  val at = find_close(airlock_nat(iadd(depth,1)),stack,bidi_bracket_canonical(cp),isub(depth,1))
+  val at = find_close(airlock_nat(depth),stack,bidi_bracket_canonical(cp))
 in if ilt(at,0) then @{depth=depth,valid=true} else let
     val opening = bv_get32(stack,iadd(imul(at,2),1))
     val () = bv_set32(pairs,opening,i)

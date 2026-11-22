@@ -28,6 +28,7 @@ in if can_push(counts,level) then let
   else @{overflow_isolates=iadd(counts.overflow_isolates,1),
     overflow_embeddings=counts.overflow_embeddings,valid_isolates=counts.valid_isolates} end
 
+(* invariant: valid_isolates > 0 implies an isolate entry is on the status stack *)
 fun isolate_exhausted(): void = anth_die_void()
 
 fun pop_to_isolate {n:nat} .<n>. (n: int(n), status: !BidiStatus): void =

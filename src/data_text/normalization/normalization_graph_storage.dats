@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/normalization/normalization_graph.sats"
 
+(* invariant: graph slots are below the counts sized when the graph is made *)
 fun graph_invalid(): int = anth_die_int()
 fun graph_invalid_void(): void = anth_die_void()
 

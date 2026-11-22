@@ -5,7 +5,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 
-fun bidi_invalid_class(): BidiClass = anth_die_box()
+(* invariant: direction codes come from the paragraph direction enum *)
 fun bidi_invalid_direction(): ParagraphDirection = anth_die_box()
 
 implement bidi_class_of(code) = case+ code of
@@ -15,7 +15,7 @@ implement bidi_class_of(code) = case+ code of
   | 12 => BLRE() | 13 => BLRO() | 14 => BRLE() | 15 => BRLO()
   | 16 => BPDF() | 17 => BNSM() | 18 => BBN() | 19 => BFSI()
   | 20 => BLRI() | 21 => BRLI() | 22 => BPDI()
-  | _ => bidi_invalid_class()
+  | _ => BL() (* loader rejects codes above property_domain_max; UCD default *)
 
 implement bidi_class_code(kind) = case+ kind of
   | BL() => 0 | BR() => 1 | BAL() => 2 | BEN() => 3

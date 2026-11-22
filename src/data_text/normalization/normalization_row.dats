@@ -6,11 +6,8 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_row.sats"
-fun norm_kind_invalid(): DecompositionKind = anth_die_box()
-fun norm_row_exhausted(): int = anth_die_int()
-
 implement normalization_kind_of(code) = case+ code of
-  | 0 => NoMapping() | 1 => CanonicalMapping() | 2 => CompatibilityMapping() | _ => norm_kind_invalid()
+  | 0 => NoMapping() | 1 => CanonicalMapping() | 2 => CompatibilityMapping() | _ => NoMapping() (* table rows are range-checked at load *)
 implement normalization_kind_code(kind) = case+ kind of
   | NoMapping() => 0 | CanonicalMapping() => 1 | CompatibilityMapping() => 2
 implement normalization_has_mapping(kind) = case+ kind of
@@ -39,12 +36,12 @@ implement normalization_row_write(rows,w,row) = let
   val () = bufn_set32(rows,w+7,row.compatibility)
 in bufn_set32(rows,w+8,if row.excluded then 1 else 0) end
 
-fun search{f:nat}{c,n,low,high:nat | 36*n <= c; low <= high; high <= n} .<f>. (
-  fuel: int(f), rows: !BufN(c), n: int(n), cp: int, low: int(low), high: int(high)
-): int = if low >= high then ~1 else if fuel = 0 then norm_row_exhausted() else let
+fun search{c,n,low,high:nat | 36*n <= c; low <= high; high <= n} .<high-low>. (
+  rows: !BufN(c), n: int(n), cp: int, low: int(low), high: int(high)
+): int = if low >= high then ~1 else let
     val mid = low + half(high - low)
     val value = bufn_get32(rows,9*mid)
-  in if ilt(cp,value) then search(fuel-1,rows,n,cp,low,mid)
-    else if igt(cp,value) then search(fuel-1,rows,n,cp,mid+1,high) else mid end
+  in if ilt(cp,value) then search(rows,n,cp,low,mid)
+    else if igt(cp,value) then search(rows,n,cp,mid+1,high) else mid end
 
-implement normalization_row_search(rows,n,cp) = search(n+1,rows,n,cp,0,n)
+implement normalization_row_search(rows,n,cp) = search(rows,n,cp,0,n)

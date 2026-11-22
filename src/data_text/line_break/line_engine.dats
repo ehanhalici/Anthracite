@@ -15,21 +15,19 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/unicode_db.sats"
 
-fun line_engine_exhausted(): void = anth_die_void()
-
-fun boundaries {fuel:nat} .<fuel>. (fuel: int(fuel),tokens: !LineTokens,
-  result: !LineBreakMap,index: int,n: int,state: LineState): void =
-  if ige(index,n) then () else if fuel = 0 then line_engine_exhausted() else let
+fun boundaries {n,index:nat | index <= n} .<n-index>. (tokens: !LineTokens,
+  result: !LineBreakMap,index: int(index),n: int(n),state: LineState): void =
+  if index >= n then () else let
     val context = line_context_make(tokens,index,state)
     val () = line_breaks_put(result,context.right.source,line_finalize(line_decide(context)))
     val next = line_state_advance(state,context.right,index)
-  in boundaries(fuel-1,tokens,result,iadd(index,1),n,next) end
+  in boundaries(tokens,result,index+1,n,next) end
 
 fun run(tokens: !LineTokens,result: !LineBreakMap): void = let
-  val n = line_tokens_count(tokens)
+  val n = airlock_nat(line_tokens_count(tokens))
   val first = line_tokens_get(tokens,0)
   val state = line_state_advance(line_state_initial(),first,0)
-in if igt(n,0) then boundaries(airlock_nat(n),tokens,result,1,n,state) else () end
+in if n > 0 then boundaries(tokens,result,1,n,state) else () end
 
 implement line_boundaries(map,width,category,emoji,text) = let
   val tokens = line_tokens_build(map,width,category,emoji,text)

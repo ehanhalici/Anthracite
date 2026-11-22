@@ -8,6 +8,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/grapheme/grapheme.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_text/grapheme/source_grapheme.sats"
+(* invariant: utf8_step advances at least one byte below the limit *)
 fun exhausted(): int = anth_die_int()
 fun failed(): SourceBoundaries = let val n=exhausted()
 in @{previous=n,lower=n,upper=n,next=n} end

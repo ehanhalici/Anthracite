@@ -13,7 +13,6 @@ staload "data_text/bidi/bidi_bracket_pairs.sats"
 #include "data_text/unicode/buf_view.hats"
 
 typedef EnclosedDirections = @{left=bool, right=bool}
-fun bracket_resolution_exhausted(): BidiClass = anth_die_box()
 
 fun enclosed {n:nat} .<n>. (
   n: int(n), work: !BidiWork, seq: !BidiSequence, i: int, state: EnclosedDirections
@@ -24,17 +23,18 @@ fun enclosed {n:nat} .<n>. (
   val next = @{left=state.left orelse left,right=state.right orelse right}
 in enclosed(n-1,work,seq,iadd(i,1),next) end
 
-fun preceding {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: int): BidiClass =
-  if ilt(i,0) then bidi_sequence_sos(seq) else if n = 0 then bracket_resolution_exhausted() else let
-    val kind = bidi_numeric_direction(bidi_sequence_class(work,seq,i))
-  in if bidi_class_is_strong(kind) then kind else preceding(n-1,work,seq,isub(i,1)) end
+(* Scans positions i-1 down to 0; the remaining prefix length i is the metric. *)
+fun preceding {i:nat} .<i>. (i: int(i), work: !BidiWork, seq: !BidiSequence): BidiClass =
+  if i = 0 then bidi_sequence_sos(seq) else let
+    val kind = bidi_numeric_direction(bidi_sequence_class(work,seq,i-1))
+  in if bidi_class_is_strong(kind) then kind else preceding(i-1,work,seq) end
 
 fun pair_direction(work: !BidiWork, seq: !BidiSequence, opening: int, closing: int): BidiClass = let
   val directions = enclosed(airlock_nat(isub(isub(closing,opening),1)),work,seq,iadd(opening,1),@{left=false,right=false})
   val embedding = bidi_level_direction(bidi_sequence_level(seq))
   val matching = if bidi_class_is_ltr(embedding) then directions.left else directions.right
 in if matching then embedding else if not(directions.left orelse directions.right) then BON()
-  else preceding(airlock_nat(iadd(opening,1)),work,seq,isub(opening,1)) end
+  else preceding(airlock_nat(imax(0,opening)),work,seq) end
 
 fun marks {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: int, direction: BidiClass): void =
   if n = 0 then () else let

@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
+(* invariant: utf8_step advances at least one byte below the limit *)
 fun decode_exhausted(): int = anth_die_int()
 implement utf8_unit(step,offset) = case+ step.kind of
   | Utf8End() => @{cp=decode_exhausted(),next=offset,errors=0}
