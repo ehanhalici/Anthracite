@@ -15,7 +15,8 @@ fun covered{n:nat} .<n>. (left: int(n),b: !Buf,info: SfntInfo,ignorable: !Proper
 in supported andalso covered(left-1,b,info,ignorable,source,iadd(index,1)) end
 implement native_text_range_covered(b,info,ignorable,source,start,finish) =
   covered(airlock_span(start,finish),b,info,ignorable,source,start)
-implement native_text_cluster_face(preferred,pinfo,alternative,ainfo,ignorable,source,start,finish) =
-  if covered(airlock_span(start,finish),preferred,pinfo,ignorable,source,start) then ClusterPreferred()
-  else if covered(airlock_span(start,finish),alternative,ainfo,ignorable,source,start) then ClusterAlternative()
-  else ClusterMissing()
+implement native_text_cluster_face(preferred,pinfo,alternative,ainfo,ignorable,source,start,finish) = let
+  val span=airlock_span(start,finish)
+in if covered(span,preferred,pinfo,ignorable,source,start) then ClusterPreferred()
+  else if covered(span,alternative,ainfo,ignorable,source,start) then ClusterAlternative()
+  else ClusterMissing() end

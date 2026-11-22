@@ -27,13 +27,17 @@ fun direction(entry: !OtSubstitutionGraphEntry): GlyphSubstitutionTraversal = ca
   | SubstitutionGraphSingle(h,t) => SubForward() | SubstitutionGraphMultiple(h,t) => SubForward()
   | SubstitutionGraphAlternate(h,t) => SubForward() | SubstitutionGraphLigature(h,t) => SubForward()
   | SubstitutionGraphContext(h,t) => SubForward()
+(* A lookup outside the graph has no direction of its own: it walks forward, and glyph_substitution_step then rejects it
+   as GlyphPassReference. *)
+fun traversal_at{n,i:nat | i < n}(rows: &(@[OtSubstitutionGraphEntry][n]),index: int(i)): GlyphSubstitutionTraversal = let
+  var entry: OtSubstitutionGraphEntry=SubstitutionGraphVacant()
+  val ()=array_exch_at<OtSubstitutionGraphEntry>(rows,i2sz(index),entry)
+  val d=direction(entry)
+  val ()=array_exch_at<OtSubstitutionGraphEntry>(rows,i2sz(index),entry)
+  val ()=ot_substitution_graph_entry_dispose(entry)
+in d end
 implement glyph_substitution_traversal(g,lookup) = let
   val+ OtSubstitutionGraph(font,glyphs,limits,entries)=g
   val+ OtSubstitutionGraphEntries(pf,gc | rows,n,filled)=entries
-  val index=airlock_below(lookup,n)
-  var entry: OtSubstitutionGraphEntry=SubstitutionGraphVacant()
-  val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(index),entry)
-  val d=direction(entry)
-  val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(index),entry)
-  val ()=ot_substitution_graph_entry_dispose(entry)
-in d end
+  val l=airlock_int(lookup)
+in if l < 0 then SubForward() else if l >= n then SubForward() else traversal_at(!rows,l) end

@@ -24,12 +24,13 @@ in if info.vacant then glyph_substitution_fault(GlyphPassReference())
 implement glyph_substitution_step(b,g,m,run,o,lookup,node,w,arena,output,glyphs,nodes,weights,maximum,remaining) = let
   val+ OtSubstitutionGraph(font,glyphCount,limits,entries)=g
   val+ OtSubstitutionGraphEntries(pf,gc | rows,count,filled)=entries
-  val current=glyph_run_query(run,node)
-in if ilt(lookup,0) orelse ige(lookup,count) orelse not(present(current.kind))
-  then glyph_substitution_fault(GlyphPassReference()) else let
+  val current=glyph_run_query(run,node) val l=airlock_int(lookup)
+in if l < 0 then glyph_substitution_fault(GlyphPassReference())
+  else if l >= count then glyph_substitution_fault(GlyphPassReference())
+  else if not(present(current.kind)) then glyph_substitution_fault(GlyphPassReference()) else let
     var loan: OtSubstitutionGraphEntry=SubstitutionGraphVacant()
-    val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(airlock_below(lookup,count)),loan)
+    val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(l),loan)
     val result=selected(b,loan,m,run,o,node,w,arena,output,glyphs,nodes,weights,maximum,remaining)
-    val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(airlock_below(lookup,count)),loan)
+    val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(l),loan)
     val ()=ot_substitution_graph_entry_dispose(loan)
   in result end end
