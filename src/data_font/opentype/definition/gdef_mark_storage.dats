@@ -12,12 +12,12 @@ fun descriptor_exhausted(): OtEncoding = anth_die_box()
 fun encoding_of(code: int): OtEncoding = case+ code of
   | 1 => OtList() | 2 => OtRanges() | _ => descriptor_exhausted()
 
-implement gdef_mark_descriptor_put(b,index,c) = let val at=imul(index,5) in
-  buf_set32(b,at,c.span.offset); buf_set32(b,iadd(at,1),c.span.length);
-  buf_set32(b,iadd(at,2),encoding_code(c.encoding)); buf_set32(b,iadd(at,3),c.count);
-  buf_set32(b,iadd(at,4),c.total) end
+implement gdef_mark_descriptor_put(b,count,index,c) = let val at=5*index in
+  bufn_set32(b,at,c.span.offset); bufn_set32(b,at+1,c.span.length);
+  bufn_set32(b,at+2,encoding_code(c.encoding)); bufn_set32(b,at+3,c.count);
+  bufn_set32(b,at+4,c.total) end
 
-implement gdef_mark_descriptor_get(b,index) = let val at=imul(index,5) in
-  @{span= @{offset=buf_get32(b,at),length=buf_get32(b,iadd(at,1))},
-    encoding=encoding_of(buf_get32(b,iadd(at,2))),
-    count=buf_get32(b,iadd(at,3)),total=buf_get32(b,iadd(at,4))} end
+implement gdef_mark_descriptor_get(b,count,index) = let val at=5*index in
+  @{span= @{offset=bufn_get32(b,at),length=bufn_get32(b,at+1)},
+    encoding=encoding_of(bufn_get32(b,at+2)),
+    count=bufn_get32(b,at+3),total=bufn_get32(b,at+4)} end

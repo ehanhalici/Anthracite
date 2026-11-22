@@ -19,19 +19,25 @@ in case+ child.kind of
   | ChildInvalid() => CoverageRejected(ot_error(OtBounds(),s))
   | ChildPresent() => ot_coverage_parse(b,child.span,glyphs) end
 
-fun descriptors {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,output: !Buf,
-  index: int,count: int,glyphs: int): Option_vt(OtError) =
-  if n = 0 then None_vt() else case+ coverage(b,s,index,count,glyphs) of
+(* Descriptor index < n holds from the loop invariant index + left = n. *)
+fun descriptors {c,n,i,r:nat | i+r == n; 20*n <= c} .<r>. (r: int(r),b: !Buf,s: OtSpan,output: !BufN(c),
+  count: int(n),index: int(i),glyphs: int): Option_vt(OtError) =
+  if r = 0 then None_vt() else case+ coverage(b,s,index,count,glyphs) of
   | ~CoverageRejected(e) => Some_vt(e)
-  | ~CoverageAccepted(c) => let val ()=gdef_mark_descriptor_put(output,index,c) in
-    descriptors(n-1,b,s,output,iadd(index,1),count,glyphs) end
+  | ~CoverageAccepted(c) => let val ()=gdef_mark_descriptor_put(output,count,index,c) in
+    descriptors(r-1,b,s,output,count,index+1,glyphs) end
+
+(* Storage for n descriptors; one spare byte keeps an empty table allocated. *)
+fun descriptor_store {n:nat}(n: int(n)): [c:nat | 20*n <= c] BufN(c) =
+  if n = 0 then bufn_make(1) else bufn_make(20*n)
 
 fun compile_sets(b: !Buf,s: OtSpan,count: int,glyphs: int): GdefMarksRead = let
-  val output=buf_make(imul(count,20))
-  val errors=descriptors(airlock_nat(count),b,s,output,0,count,glyphs)
+  val n=airlock_nat(count)
+  val output=descriptor_store(n)
+  val errors=descriptors(n,b,s,output,n,0,glyphs)
 in case+ errors of
-  | ~None_vt() => GdefMarksAccepted(GdefMarkSets(output,count))
-  | ~Some_vt(e) => let val ()=buf_free(output) in GdefMarksRejected(e) end end
+  | ~None_vt() => GdefMarksAccepted(GdefMarkSets(output,n))
+  | ~Some_vt(e) => let val ()=bufn_free(output) in GdefMarksRejected(e) end end
 
 fun parse_present(b: !Buf,s: OtSpan,glyphs: int): GdefMarksRead =
   if not(ot_span_valid(b,s)) orelse ilt(s.length,4) then GdefMarksRejected(ot_error(OtBounds(),s))

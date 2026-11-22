@@ -13,12 +13,13 @@ staload "data_font/opentype/definition/gdef_mark_storage.sats"
 implement gdef_mark_contains(b,sets,index,gid) = case+ sets of
   | GdefNoMarks() => false
   | GdefMarkSets(descriptors,count) =>
-    if ilt(index,0) orelse ige(index,count) then false else let
-      val coverage=gdef_mark_descriptor_get(descriptors,index)
+    let val i=airlock_int(index) in
+    if i < 0 then false else if i >= count then false else let
+      val coverage=gdef_mark_descriptor_get(descriptors,count,i)
       val result=ot_coverage_index(b,coverage,gid)
-    in result.found end
+    in result.found end end
 
 implement gdef_mark_set_count(sets) = case+ sets of
   | GdefNoMarks() => 0 | GdefMarkSets(descriptors,count) => count
 implement gdef_marks_dispose(sets) = case+ sets of
-  | ~GdefNoMarks() => () | ~GdefMarkSets(descriptors,count) => buf_free(descriptors)
+  | ~GdefNoMarks() => () | ~GdefMarkSets(descriptors,count) => bufn_free(descriptors)

@@ -204,9 +204,9 @@ implement pt_set(f, i, x, y, on) = let
   val () =
     case+ f of
     | @FONT(s) => let
-        val () = buf_set32(s.xs, i, x)
-        val () = buf_set32(s.ys, i, y)
-        val () = buf_set(s.fl, i, on)
+        val () = bufn_set32(s.xs, airlock_below(i, FONT_POINT_WORDS), x)
+        val () = bufn_set32(s.ys, airlock_below(i, FONT_POINT_WORDS), y)
+        val () = bufn_set(s.fl, airlock_below(i, FONT_FLAG_BYTES), on)
       in
         fold@(f)
       end

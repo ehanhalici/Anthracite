@@ -7,5 +7,6 @@ typedef GdefHeaderInfo = @{span=OtSpan,version=GdefVersion,classes=OtChild,attac
 datavtype GdefHeaderRead = GdefHeaderAccepted of GdefHeaderInfo | GdefHeaderRejected of OtError
 typedef GdefClassMetadata = @{classes=OtClassInfo,attachment=OtClassInfo,defined=bool,attachmentDefined=bool}
 datavtype GdefClassRead = GdefClassAccepted of GdefClassMetadata | GdefClassRejected of OtError
-datavtype GdefMarkSets = GdefNoMarks | GdefMarkSets of (Buf,int)
+(* Mark-set descriptors: five words per set; the table capacity c covers n sets. *)
+datavtype GdefMarkSets = GdefNoMarks | {c,n:nat | 20*n <= c} GdefMarkSets of (BufN(c),int(n))
 datavtype GdefMarksRead = GdefMarksAccepted of GdefMarkSets | GdefMarksRejected of OtError

@@ -20,9 +20,9 @@ end
 
 implement font_open() = FONT(@{
   file= buf_make(FONT_OPEN_FILE_INITIAL_BYTES), fb_file= None_vt(), info= sfnt_metadata_empty(), fb_info= sfnt_metadata_empty()
-, atlas= buf_make(FONT_ATLAS_WIDTH_PIXELS * FONT_ATLAS_HEIGHT_PIXELS), cache= buf_make(1024 * 12 * 4)
-, xs= buf_make(8192 * 4), ys= buf_make(8192 * 4), fl= buf_make(FONT_OPEN_BUFFER_INITIAL_BYTES)
-, ends= buf_make(512 * 4), edges= buf_make(FONT_MAX_EDGES * 4 * 4), cov= buf_make(256 * 256)
+, atlas= buf_make(FONT_ATLAS_WIDTH_PIXELS * FONT_ATLAS_HEIGHT_PIXELS), cache= bufn_make(FONT_CACHE_BYTES)
+, xs= bufn_make(FONT_POINT_BYTES), ys= bufn_make(FONT_POINT_BYTES), fl= bufn_make(FONT_FLAG_BYTES)
+, ends= bufn_make(FONT_END_BYTES), edges= bufn_make(FONT_EDGE_BYTES), cov= bufn_make(FONT_COVERAGE_BYTES)
 , px= 16, units= 0, asc= 0, desc= 0, lgap= 0
 , num_h= 0, nglyph= 0, loca_fmt= Off
 , cmap_off= ~1, glyf_off= ~1, loca_off= ~1, hmtx_off= ~1, kern_off= ~1
@@ -36,7 +36,7 @@ implement font_open() = FONT(@{
 , fb_kern= ~1
 , native_primary= None_vt(), native_fallback= None_vt(), native_generation= 0, native_fb_generation= 0
 , cff_ctx= sfnt_cff_context_empty(), fb_cff_ctx= sfnt_cff_context_empty()
-, cff_stk= buf_make(64 * 4), cff_ret= buf_make(16 * 3 * 4)
+, cff_stk= bufn_make(FONT_CFF_STACK_BYTES), cff_ret= bufn_make(FONT_CFF_RETURN_BYTES)
 , text_session= None_vt(), registry= font_registry_next()
 , source_id= 0, primary_path= buf_make(0), fallback_path= buf_make(0)
 })
@@ -55,16 +55,16 @@ implement font_free(f) = let
   val () = buf_free(s.primary_path)
   val () = buf_free(s.fallback_path)
   val () = buf_free(s.atlas)
-  val () = buf_free(s.cache)
-  val () = buf_free(s.xs)
-  val () = buf_free(s.ys)
-  val () = buf_free(s.fl)
-  val () = buf_free(s.ends)
-  val () = buf_free(s.edges)
-  val () = buf_free(s.cff_stk)
-  val () = buf_free(s.cff_ret)
+  val () = bufn_free(s.cache)
+  val () = bufn_free(s.xs)
+  val () = bufn_free(s.ys)
+  val () = bufn_free(s.fl)
+  val () = bufn_free(s.ends)
+  val () = bufn_free(s.edges)
+  val () = bufn_free(s.cff_stk)
+  val () = bufn_free(s.cff_ret)
 in
-  buf_free(s.cov)
+  bufn_free(s.cov)
 end
 
 implement font_get_px(f) = case+ f of

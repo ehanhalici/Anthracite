@@ -54,51 +54,59 @@ end
 fun chk_lower(b: int): int =
   if ige(b, 65) andalso ile(b, 90) then iadd(b, 32) else b
 
-fun chk_cmp_ci {n:nat} .<n>. (
-  rem: int(n), b: !Buf, o1: int, l1: int, o2: int, l2: int, k: int
+(* A name byte offset comes from the listing record; it is checked once against the
+   capacity of the names table (airlock_below stops on a violation). *)
+fun chk_cmp_ci {n,cn:nat} .<n>. (
+  rem: int(n), b: !BufN(cn), o1: int, l1: int, o2: int, l2: int, k: int
 ): int =
   if rem = 0 then 0
   else if ige(k, l1) andalso ige(k, l2) then 0
   else if ige(k, l1) then ~1
   else if ige(k, l2) then 1
   else let
-    val c1 = chk_lower(buf_get(b, iadd(o1, k)))
-    val c2 = chk_lower(buf_get(b, iadd(o2, k)))
+    val c1 = chk_lower(bufn_get(b, airlock_below(iadd(o1, k), bufn_capacity(b))))
+    val c2 = chk_lower(bufn_get(b, airlock_below(iadd(o2, k), bufn_capacity(b))))
   in
     if ilt(c1, c2) then ~1
     else if igt(c1, c2) then 1
     else chk_cmp_ci(rem - 1, b, o1, l1, o2, l2, iadd(k, 1))
   end
 
-fun chk_entries_m {n:nat} .<n>. (
-  rem: int(n), names: !Buf, meta: !Buf, i: int, cnt: int
+(* Record i < cnt holds from the invariant i + rem = cnt; 16*cnt <= cm covers its words. *)
+fun chk_entries_m {n,cn,cm,cnt,i:nat | i+n == cnt; 16*cnt <= cm} .<n>. (
+  rem: int(n), names: !BufN(cn), meta: !BufN(cm), i: int(i), cnt: int(cnt)
 ): bool =
   if rem = 0 then true
-  else if ige(i, cnt) then true
   else let
-    val i4 = imul(i, 4)
-    val pl = buf_get32(meta, iadd(i4, 1))
-    val no = buf_get32(meta, iadd(i4, 2))
-    val nl = buf_get32(meta, iadd(i4, 3))
+    val pl = bufn_get32(meta, 4*i + 1)
+    val no = bufn_get32(meta, 4*i + 2)
+    val nl = bufn_get32(meta, 4*i + 3)
     val entry_ok = igt(nl, 0) andalso igt(pl, nl)
     val order_ok =
-      if igt(i, 0) then let
-        val p4 = imul(isub(i, 1), 4)
-        val pno = buf_get32(meta, iadd(p4, 2))
-        val pnl = buf_get32(meta, iadd(p4, 3))
+      if i > 0 then let
+        val pno = bufn_get32(meta, 4*(i-1) + 2)
+        val pnl = bufn_get32(meta, 4*(i-1) + 3)
         val nc = chk_cmp_ci(airlock_nat(iadd(imax(0, imin(pnl, nl)), 1)), names, pno, pnl, no, nl, 0)
       in
         ile(nc, 0)
       end else true
   in
-    if entry_ok andalso order_ok then chk_entries_m(rem - 1, names, meta, iadd(i, 1), cnt)
+    if entry_ok andalso order_ok then chk_entries_m(rem - 1, names, meta, i + 1, cnt)
     else false
   end
 
 (* The listing (possibly empty) is ordered and the default face, when set, is listed. *)
-fun embedded_entries_ok(names: !Buf, meta: !Buf, c: int): bool =
-  chk_entries_m(airlock_nat(c), names, meta, 0, c)
-  andalso (ieq(c_strlen(embedded_font_default_ref()), 0) orelse ige(embedded_font_find(embedded_font_default_ref()), 0))
+fun embedded_records_ok {cn,cm:nat}(names: !BufN(cn), meta: !BufN(cm), c: int): bool = let
+  val cnt = airlock_nat(c)
+in if bufn_capacity(meta) >= 16*cnt then chk_entries_m(cnt, names, meta, 0, cnt) else false end
+
+fun embedded_entries_ok(names: &Buf >> _, meta: &Buf >> _, c: int): bool = let
+  val () = buf_index_var(names)
+  val () = buf_index_var(meta)
+  val records = embedded_records_ok(names, meta, c)
+  val () = buf_unindex_var(meta)
+  val () = buf_unindex_var(names)
+in records andalso (ieq(c_strlen(embedded_font_default_ref()), 0) orelse ige(embedded_font_find(embedded_font_default_ref()), 0)) end
 
 fun embedded_listing_selftest(): int = let
   var paths = buf_make(1024)
