@@ -42,7 +42,7 @@ fun unique_rows {n:nat} .<n>. (n: int(n), output: !Buf, i: int, previous: int): 
     val cp = buf_get32(output,imul(i,2))
   in igt(cp,previous) andalso unique_rows(n-1,output,iadd(i,1),cp) end
 
-fun rejected(output: Buf): MirrorLoad = let val () = buf_free(output) in MirrorsRejected(MirrorData()) end
+fun rejected(output: Buf): MirrorLoad = let val () = buf_free(output) in MirrorsRejected(@{failure=MirrorData(),code=0}) end
 (* Sorted, unique rows become the indexed table (capacity checked once). *)
 fun indexed{n:nat}(output: Buf, count: int(n)): MirrorLoad = let
   val [c:int] rows = buf_index_open(output)
@@ -59,7 +59,7 @@ implement bidi_mirrors_parse(source) = let
 in accept(output,count) end
 
 implement bidi_mirrors_load(path) = case+ text_file_read(path) of
-  | ~TextFileError(code) => MirrorsRejected(MirrorIo(code))
+  | ~TextFileError(code) => MirrorsRejected(@{failure=MirrorIo(),code=code})
   | ~TextFile(source) => let
       val result = bidi_mirrors_parse(source)
       val () = buf_free(source)

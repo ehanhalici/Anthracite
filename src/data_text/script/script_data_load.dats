@@ -1,6 +1,6 @@
 #include "data_text/script/script_data_internal.hats"
-fun error_of(e: PropertyError): ScriptError = case+ e of
-  | PropertyIo(code) => @{reason=ScriptIo(),detail=code}
+fun error_of(e: PropertyError): ScriptError = case+ e.failure of
+  | PropertyIo() => @{reason=ScriptIo(),detail=e.code}
   | PropertyHeader() => @{reason=ScriptHeader(),detail=0} | PropertyRanges() => @{reason=ScriptRanges(),detail=0}
 fun reject(s: PropertyMap(7),e: ScriptExtensions,reason: ScriptFailure): ScriptDataRead = let
   val ()=property_dispose(s) and ()=script_extensions_dispose(e)

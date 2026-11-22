@@ -125,13 +125,9 @@ name = "frame_loop"
 reason = "Session event loop: runs until the window closes (plat_running). A frame budget aborted long sessions (BUG-038)."
 
 # ATS012: nonlinear datatypes whose constructors carry a payload. Each payload
-# constructor allocates a box that is never freed (no GC). Allowed only where
-# the box is built at most once per process (load-failure reasons) or never.
+# constructor allocates a box that is never freed (no GC). Use a flat record or
+# a datavtype instead. The table is empty; entries here need a design decision.
 [payload_datatypes]
-PropertyError = "src/data_text/unicode/unicode_property.sats"   # PropertyIo: once, on a failed data load
-MirrorError = "src/data_text/bidi/bidi_mirror.sats"             # MirrorIo: once, on a failed data load
-BracketError = "src/data_text/bidi/bidi_bracket_data.sats"      # BracketIo: once, on a failed data load
-OtShapeLanguage = "src/data_font/opentype/shape/ot_shape_types.sats"  # ShapeNamedLanguage is never constructed
 
 # ATS013: modules allowed to read and write through raw pointers with the C
 # accessors of mem.sats. Buf owns the first; the rest are ptr+length entry

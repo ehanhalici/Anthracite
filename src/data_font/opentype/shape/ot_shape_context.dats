@@ -19,7 +19,6 @@ fun required_stage{kind:int}{n:nat} .<n>. (left: int(n),domain: OtLayoutDomain(k
     else required_stage(left-1,domain,r,tag,iadd(index,1)) end
 fun language(b: !Buf,script: OtChild,request: OtShapeLanguage): OtChild = case+ request of
   | ShapeDefaultLanguage() => ot_language_default(b,script)
-  | ShapeNamedLanguage(tag) => ot_language_named(b,script,tag)
 fun required(b: !Buf,l: OtChild): OtIndex = case+ l.kind of
   | ChildPresent() => let val info=ot_language_info(b,l.span) in info.required end
   | ChildMissing() => @{found=false,index=0} | ChildInvalid() => @{found=false,index=0}

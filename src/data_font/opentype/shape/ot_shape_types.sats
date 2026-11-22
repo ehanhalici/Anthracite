@@ -7,7 +7,7 @@ datatype OtShapeProfile = ShapeCommonHorizontal | ShapeArabicHorizontal
 datatype OtShapeStage = ShapeVariation | ShapeComposition | ShapeIsolated | ShapeFinal
   | ShapeMedial | ShapeInitial | ShapeRequiredLigatures | ShapeContextual | ShapeStandard | ShapePositioning
 datatype OtShapeDirection = ShapeLTR | ShapeRTL
-datatype OtShapeLanguage = ShapeDefaultLanguage | ShapeNamedLanguage of OtTag
+datatype OtShapeLanguage = ShapeDefaultLanguage
 typedef OtShapeRequest = @{profile=OtShapeProfile,script=OtTag,language=OtShapeLanguage,direction=OtShapeDirection}
 typedef OtShapeMasks = @{initial=uint,medial=uint,final=uint,isolated=uint,mirror=uint}
 typedef OtShapeLookup = @{lookup=int,stage=OtShapeStage,selection=GlyphSelection}

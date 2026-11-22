@@ -66,7 +66,7 @@ fun pairs_valid {n:nat} .<n>. (n: int(n), data: !BidiBrackets, i: int): bool =
     val cp = (if r < 0 then ~1 else if r >= count then ~1 else bufn_get32(output,3*r)): int
   in pair_valid(data,cp) andalso pairs_valid(n-1,data,iadd(i,1)) end
 
-fun rejected(output: Buf): BracketLoad = let val () = buf_free(output) in BracketsRejected(BracketData()) end
+fun rejected(output: Buf): BracketLoad = let val () = buf_free(output) in BracketsRejected(@{failure=BracketData(),code=0}) end
 (* Rows are checked against the buffer once; afterwards every lookup is proven. *)
 fun indexed{n:nat}(output: Buf, count: int(n)): BracketLoad = let
   val [c:int] rows = buf_index_open(output)
@@ -75,7 +75,7 @@ in if bufn_capacity(rows) < 12*count then rejected(buf_index_close(rows)) else l
     val valid = pairs_valid(count,data,0)
   in if valid then BracketsLoaded(data) else let
       val () = bidi_brackets_dispose(data)
-    in BracketsRejected(BracketData()) end end end
+    in BracketsRejected(@{failure=BracketData(),code=0}) end end end
 fun accept(output: Buf, count: int): BracketLoad =
   if ile(count,0) then rejected(output) else indexed(output,airlock_nat(count))
 
@@ -85,7 +85,7 @@ implement bidi_brackets_parse(source) = let
 in accept(output,count) end
 
 implement bidi_brackets_load(path) = case+ text_file_read(path) of
-  | ~TextFileError(code) => BracketsRejected(BracketIo(code))
+  | ~TextFileError(code) => BracketsRejected(@{failure=BracketIo(),code=code})
   | ~TextFile(source) => let
       val result = bidi_brackets_parse(source)
       val () = buf_free(source)

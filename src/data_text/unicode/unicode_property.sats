@@ -5,7 +5,8 @@ datatype PropertyDomain(int) =
   | LineProperty(4) | EastAsianProperty(5) | CategoryProperty(6)
   | ScriptProperty(7) | IgnorableProperty(8) | ModifierMarkProperty(9)
 typedef AnyPropertyDomain = [kind:int] PropertyDomain(kind)
-datatype PropertyError = PropertyIo of int | PropertyHeader | PropertyRanges
+datatype PropertyFailure = PropertyIo | PropertyHeader | PropertyRanges
+typedef PropertyError = @{failure=PropertyFailure,code=int}
 #include "foundation/units.hats"
 (* Parsed table: header (4 words), n ranges (3 words each), then the dense
    array of UNICODE_DENSE_SCALARS values. The capacity index c covers all of

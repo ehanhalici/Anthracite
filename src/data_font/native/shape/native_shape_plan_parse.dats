@@ -22,8 +22,7 @@ fun direction_eq(a: OtShapeDirection,b: OtShapeDirection): bool = case+ a of
   | ShapeLTR() => (case+ b of | ShapeLTR() => true | ShapeRTL() => false)
   | ShapeRTL() => (case+ b of | ShapeLTR() => false | ShapeRTL() => true)
 fun language_eq(a: OtShapeLanguage,b: OtShapeLanguage): bool = case+ a of
-  | ShapeDefaultLanguage() => (case+ b of | ShapeDefaultLanguage() => true | ShapeNamedLanguage(y) => false)
-  | ShapeNamedLanguage(x) => (case+ b of | ShapeDefaultLanguage() => false | ShapeNamedLanguage(y) => ieq(x.code,y.code))
+  | ShapeDefaultLanguage() => (case+ b of | ShapeDefaultLanguage() => true)
 fun masks_eq(a: OtShapeMasks,b: OtShapeMasks): bool =
   a.initial = b.initial andalso a.medial = b.medial andalso a.final = b.final
   andalso a.isolated = b.isolated andalso a.mirror = b.mirror

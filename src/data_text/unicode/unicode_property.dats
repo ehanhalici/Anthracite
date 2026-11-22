@@ -72,17 +72,17 @@ fun indexed_load{kind:int}{c,n:nat}(table: BufN(c), count: int(n), domain: Prope
   if bufn_capacity(table) >= 16 + 12*count + 4*UNICODE_DENSE_SCALARS then
     (if ranges_valid(table, count, 0, ~1, domain) then let val () = dense_fill(table, count, 0)
       in PropertyLoaded(PropertyMap(table, count)) end
-     else reject_map(buf_index_close(table), PropertyRanges()))
-  else reject_map(buf_index_close(table), PropertyRanges())
+     else reject_map(buf_index_close(table), @{failure=PropertyRanges(),code=0}))
+  else reject_map(buf_index_close(table), @{failure=PropertyRanges(),code=0})
 
 implement property_parse(b,domain) =
-  if not(header_valid(b,domain)) then reject_map(b,PropertyHeader()) else let
+  if not(header_valid(b,domain)) then reject_map(b,@{failure=PropertyHeader(),code=0}) else let
     val count = airlock_nat(buf_get32(b,3))
     val [c:int] table = buf_index_open(grown(b, count))
   in indexed_load(table, count, domain) end
 
 implement property_load(path,domain) = case+ text_file_read(path) of
-  | ~TextFileError(code) => PropertyRejected(PropertyIo(code))
+  | ~TextFileError(code) => PropertyRejected(@{failure=PropertyIo(),code=code})
   | ~TextFile(b) => property_parse(b,domain)
 
 fun property_exhausted(): int = anth_die_int()
