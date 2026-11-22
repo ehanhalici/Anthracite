@@ -56,7 +56,7 @@ fun cache_view_take_at{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m
 fun cache_view_restore(f: !Font,doc: !Doc,cache: &Cache >> _,path: !Buf,width: int): bool = let
   val stamp=embedded_source_stamp(buf_cstr(path)) val key=visual_layout_key(f,doc,width,ViewRead)
   val geometry=cache_view_take_at(cache,path,stamp,key)
-in case+ geometry of | ~None_vt() => false | ~Some_vt(snapshot) => (doc_geometry_put(doc,snapshot); true) end
+in case+ geometry of | ~None_vt() => false | ~Some_vt(snapshot) => doc_geometry_put(doc,snapshot) end
 fun view_charge(path: !Buf,geometry: !DocGeometry): llint =
   doc_geometry_bytes(geometry)+g0int2int_int_llint(buf_cap(path))+EMBED_VIEW_OBJECT_ALLOWANCE_BYTES
 fun view_pin_matches{b:bool}(path: !Buf,stamp: EmbedSourceStamp,key: VisualKey,pinned: !Buf,selection: !option_vt(EmbeddedSelection,b)): bool =
@@ -113,7 +113,7 @@ in if igt(stats.views,MAX_EMBED_VIEW_ENTRIES) orelse stats.viewBytes > MAX_EMBED
 fun cache_view_store(cache: &Cache >> _,path: !Buf,stamp: EmbedSourceStamp,doc: !Doc): void = let
   val geometry=doc_geometry_take(doc)
   val key=doc_geometry_key(geometry)
-in case+ key of | ~None_vt() => doc_geometry_put(doc,geometry)
+in case+ key of | ~None_vt() => let val _=doc_geometry_put(doc,geometry) in () end
   | ~Some_vt(context) => let
       val ()=work_pin_add(cache,path,stamp,context)
       val ()=cache := CView(view_path_copy(path),stamp,EmbedViewReady(context,geometry),cache)
