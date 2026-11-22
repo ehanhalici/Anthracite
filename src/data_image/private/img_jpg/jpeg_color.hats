@@ -5,15 +5,15 @@ datatype JpegColorSpace =
   | JpegGray of () | JpegRGB of () | JpegYCbCr of ()
   | JpegCMYK of () | JpegYCCK of ()
 
-fun jpeg_has_rgb_ids(meta: !Buf): bool =
+fun jpeg_has_rgb_ids(meta: !BufN(512)): bool =
   ieq(comp_get(meta, 0, COMP_ID), char2int0('R')) andalso
   ieq(comp_get(meta, 1, COMP_ID), char2int0('G')) andalso
   ieq(comp_get(meta, 2, COMP_ID), char2int0('B'))
 
-fun jpeg_color_space(meta: !Buf): JpegColorSpace = let
-  val count = buf_get32(meta, META_NCOMP)
-  val adobe = buf_get32(meta, META_APP14)
-  val jfif = buf_get32(meta, META_JFIF)
+fun jpeg_color_space(meta: !BufN(512)): JpegColorSpace = let
+  val count = bufn_get32(meta, META_NCOMP)
+  val adobe = bufn_get32(meta, META_APP14)
+  val jfif = bufn_get32(meta, META_JFIF)
 in
   if ieq(count, 1) then JpegGray()
   else if ieq(count, JPG_MAX_COMPONENTS) then
@@ -80,21 +80,6 @@ in
        else anth_die_void())
      else anth_die_void())
   else anth_die_void()
-end
-
-fun jpeg_render_color_row(out: &Buf >> _, offset: int, plane0: &Buf >> _, plane1: &Buf >> _, plane2: &Buf >> _, plane3: &Buf >> _, width: int, color: JpegColorSpace): void = let
-  val () = buf_index_var(out)
-  val () = buf_index_var(plane0)
-  val () = buf_index_var(plane1)
-  val () = buf_index_var(plane2)
-  val () = buf_index_var(plane3)
-  val () = jpeg_render_row_bn(out, offset, plane0, plane1, plane2, plane3, width, color)
-  val () = buf_unindex_var(plane3)
-  val () = buf_unindex_var(plane2)
-  val () = buf_unindex_var(plane1)
-  val () = buf_unindex_var(plane0)
-in
-  buf_unindex_var(out)
 end
 
 #endif
