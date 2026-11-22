@@ -59,15 +59,20 @@ typedef DownHit = @{
   zone= DownZone, inside= Toggle, item= int
 }
 
-fun tab_pane_has_val_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, pane: int, i: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if i >= buf_len(b) then false
-    else if buf_get(b, i) = pane then true
-    else tab_pane_has_val_with_fuel(recfuel - 1, b, pane, i + 1)
-  ) else false
+(* First tab of [i, min(len, n)) in the pane, ~1 when none: i < n is proven. *)
+fun pane_first_in{n:nat}{i:nat | i <= n} .<n - i>. (b: !BufN(n), pane: int, i: int(i)): int =
+  if i >= bufn_capacity(b) then ~1
+  else if i >= bufn_len(b) then ~1
+  else if bufn_get(b, i) = pane then i
+  else pane_first_in(b, pane, i + 1)
 
-fun tab_pane_has(b: !Buf, pane: int): bool =
-  tab_pane_has_val_with_fuel(airlock_nat(MAX_REC_FUEL), b, pane, 0)
+fun tab_pane_find_first(b: &Buf >> _, pane: int): int = let
+  val () = buf_index_var(b)
+  val r = pane_first_in(b, pane, 0)
+  val () = buf_unindex_var(b)
+in r end
+
+fun tab_pane_has(b: &Buf >> _, pane: int): bool = ige(tab_pane_find_first(b, pane), 0)
 
 fun sync_tab_pane_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void =
   if recursion_fuel_available(recfuel) then (
@@ -81,16 +86,6 @@ fun sync_tab_pane_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ta
 
 fun sync_tab_pane(tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void =
   sync_tab_pane_with_fuel(airlock_nat(MAX_REC_FUEL), tab_pane, n, sp, righti)
-
-fun tab_pane_find_first_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, pane: int, i: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if i >= buf_len(b) then ~1
-    else if buf_get(b, i) = pane then i
-    else tab_pane_find_first_with_fuel(recfuel - 1, b, pane, i + 1)
-  ) else ~1
-
-fun tab_pane_find_first(b: !Buf, pane: int): int =
-  tab_pane_find_first_with_fuel(airlock_nat(MAX_REC_FUEL), b, pane, 0)
 
 fun tab_pane_fill_all_with_fuel {recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), b: !Buf, n: int, v: int, i: int
@@ -123,23 +118,22 @@ fun save_session_impl(
   else ()
 
 fun collect_open_dirs_m {rem:nat} .<rem>. (
-  tree: !Buf, meta: !Buf, topen: !Buf, open_dirs: &Buf >> Buf, i: int, rem: int(rem)
+  tree: !Buf, meta: &Buf >> _, topen: !Buf, open_dirs: &Buf >> Buf, i: int, rem: int(rem)
 ): void =
   if rem > 0 then let
     val is_dir = is_dir_mark(meta_dir(meta, i), DirYes)
     val is_open = ieq(buf_get(topen, i), 1)
     val () = if is_dir andalso is_open then let
-      val off = buf_get32(meta, iadd(imul(i, 4), 2))
-      val n = buf_get32(meta, iadd(imul(i, 4), 3))
+      val row = tree_meta_row(meta, i)
     in
-      buffer_append_range(open_dirs, tree, off, iadd(off, n));
+      buffer_append_range(open_dirs, tree, row.text_off, iadd(row.text_off, row.text_len));
       buf_push(open_dirs, CHAR_LF)
     end else ()
   in
     collect_open_dirs_m(tree, meta, topen, open_dirs, iadd(i, 1), rem - 1)
   end else buffer_preserve(open_dirs)
 
-fun collect_open_dirs(tree: !Buf, meta: !Buf, topen: !Buf, n: int, open_dirs: &Buf >> Buf): void = let
+fun collect_open_dirs(tree: !Buf, meta: &Buf >> _, topen: !Buf, n: int, open_dirs: &Buf >> Buf): void = let
   val () = buffer_clear(open_dirs)
 in
   if igt(n, 0) then collect_open_dirs_m(tree, meta, topen, open_dirs, 0, airlock_nat(n))

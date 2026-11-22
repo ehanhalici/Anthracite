@@ -118,7 +118,7 @@ fun is_in_lines_with_fuel {recfuel:nat} .<recfuel>. (
 fun is_in_lines(lines: !Buf, p: !Buf): bool =
   is_in_lines_with_fuel(airlock_nat(MAX_REC_FUEL), lines, p, 0, buf_len(lines))
 
-fun check_row_open(tree: !Buf, meta: !Buf, open_dirs: !Buf, i: int): int =
+fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: int): int =
   if is_dir_mark(meta_dir(meta, i), DirYes) andalso igt(buf_len(open_dirs), 0) then let
     var tmp = buf_make(CHECK_ROW_OPEN_TMP_INITIAL_BYTES)
     val () = row_path(tree, meta, i, tmp)
@@ -129,7 +129,7 @@ fun check_row_open(tree: !Buf, meta: !Buf, open_dirs: !Buf, i: int): int =
   end else 0
 
 fun tree_open_defaults_m {rem:nat} .<rem>. (
-  tree: !Buf, meta: !Buf, open_dirs: !Buf, open_rows: &Buf >> Buf, i: int, rem: int(rem)
+  tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, open_rows: &Buf >> Buf, i: int, rem: int(rem)
 ): void =
   if rem > 0 then let
     val code = check_row_open(tree, meta, open_dirs, i)
@@ -138,7 +138,7 @@ fun tree_open_defaults_m {rem:nat} .<rem>. (
     tree_open_defaults_m(tree, meta, open_dirs, open_rows, iadd(i, 1), rem - 1)
   end else buffer_preserve(open_rows)
 
-fun tree_open_defaults(tree: !Buf, meta: !Buf, open_dirs: !Buf, open_rows: &Buf >> Buf, n: int): void =
+fun tree_open_defaults(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, open_rows: &Buf >> Buf, n: int): void =
   if igt(n, 0) then tree_open_defaults_m(tree, meta, open_dirs, open_rows, 0, airlock_nat(n))
   else buffer_preserve(open_rows)
 

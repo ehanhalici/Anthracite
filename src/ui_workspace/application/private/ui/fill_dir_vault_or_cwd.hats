@@ -30,7 +30,7 @@ fun tab_keep_one(ts: Tabs, close: Toggle): Tabs =
     if ieq(tabs_len(ts), 0) then new_empty_tab(ts) else ts
   else ts
 
-fun open_row(ts: Tabs, tree: !Buf, meta: !Buf, row: int, go: Toggle): Tabs =
+fun open_row(ts: Tabs, tree: !Buf, meta: &Buf >> _, row: int, go: Toggle): Tabs =
   if is_on(go) then let
     var cur = buf_make(OPEN_ROW_CUR_INITIAL_BYTES)
     val () = row_path(tree, meta, row, cur)

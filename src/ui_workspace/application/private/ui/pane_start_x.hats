@@ -6,19 +6,28 @@ in
   else topbar_tabs_x0(s)
 end
 
-fun tab_pane_count_m {rem:nat} .<rem>. (tp: !Buf, i: int, pane: int, acc: int, rem: int(rem)): int =
-  if rem = 0 then acc
-  else tab_pane_count_m(tp, iadd(i, 1), pane, if ieq(buf_get(tp, i), pane) then iadd(acc, 1) else acc, rem - 1)
+(* Panes of tabs [i, min(len, n)) read through the indexed view: i < n is proven. *)
+fun pane_count_in{n:nat}{i:nat | i <= n} .<n - i>. (tp: !BufN(n), i: int(i), pane: int, acc: int): int =
+  if i >= bufn_capacity(tp) then acc
+  else if i >= bufn_len(tp) then acc
+  else pane_count_in(tp, i + 1, pane, if ieq(bufn_get(tp, i), pane) then iadd(acc, 1) else acc)
 
-fun tab_pane_count(tp: !Buf, pane: int): int =
-  tab_pane_count_m(tp, 0, pane, 0, airlock_nat(imax(0, buf_len(tp))))
+fun tab_pane_count(tp: &Buf >> _, pane: int): int = let
+  val () = buf_index_var(tp)
+  val r = pane_count_in(tp, 0, pane, 0)
+  val () = buf_unindex_var(tp)
+in r end
 
-fun tab_pane_find_last_m {rem:nat} .<rem>. (tp: !Buf, i: int, pane: int, best: int, rem: int(rem)): int =
-  if rem = 0 then best
-  else tab_pane_find_last_m(tp, iadd(i, 1), pane, if ieq(buf_get(tp, i), pane) then i else best, rem - 1)
+fun pane_last_in{n:nat}{i:nat | i <= n} .<n - i>. (tp: !BufN(n), i: int(i), pane: int, best: int): int =
+  if i >= bufn_capacity(tp) then best
+  else if i >= bufn_len(tp) then best
+  else pane_last_in(tp, i + 1, pane, if ieq(bufn_get(tp, i), pane) then i else best)
 
-fun tab_pane_find_last(tp: !Buf, pane: int): int =
-  tab_pane_find_last_m(tp, 0, pane, ~1, airlock_nat(imax(0, buf_len(tp))))
+fun tab_pane_find_last(tp: &Buf >> _, pane: int): int = let
+  val () = buf_index_var(tp)
+  val r = pane_last_in(tp, 0, pane, ~1)
+  val () = buf_unindex_var(tp)
+in r end
 
 fun motion_tab_drag(s: &App_record >> _, x: int, y: int): void = let
   val moved = igt(iabs(isub(x, s.downx)), 5) orelse igt(iabs(isub(y, s.downy)), 5)

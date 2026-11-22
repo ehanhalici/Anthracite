@@ -141,8 +141,9 @@ fun on_key(a: !App, p: !Plat, f: !Font,r: !Rend, ev: &event): void =
       end
 fun select_vault_row(s: &App_record >> _, vi: int): void =
   if ige(vi, 0) andalso ilt(vi, s.vcnt) then let
-    val poff = buf_get32(s.vmeta, imul(vi, 4))
-    val plen = buf_get32(s.vmeta, iadd(imul(vi, 4), 1))
+    val row = path_meta_row(s.vmeta, vi)
+    val poff = row.path_off
+    val plen = row.path_len
     var pbuf = buf_make(SELECT_VAULT_ROW_PBUF_INITIAL_BYTES)
     val () = buffer_append_range(pbuf, s.vpaths, poff, iadd(poff, plen))
     val target = buffer_c_string(pbuf)

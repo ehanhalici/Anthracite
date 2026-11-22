@@ -26,17 +26,48 @@ implement filter_text(b, n) =
 implement scan_skip(name) =
   ieq(buf_len(name), 0) orelse ieq(buf_get(name, 0), CHAR_DOT)
 
-implement meta_dir(meta, row) =
-  dir_mark_of(buf_get32(meta, iadd(imul(row, 4), 1)))
+(* A row of a 4-word metadata table is checked once (row * 4 + 3 words inside
+   the capacity); the four reads are then proven. *)
+fun quad_in{n:nat}(m: !BufN(n), row: int): @(int, int, int, int) = let
+  val k = airlock_word(imul(row, 4), bufn_capacity(m))
+in
+  if bufn_capacity(m) >= 4 * k + 16 then
+    @(bufn_get32(m, k), bufn_get32(m, k + 1), bufn_get32(m, k + 2), bufn_get32(m, k + 3))
+  else @(anth_die_int(), 0, 0, 0)
+end
 
-implement meta_depth(meta, row) =
-  buf_get32(meta, imul(row, 4))
+fun triple_in{n:nat}(m: !BufN(n), row: int): @(int, int, int) = let
+  val k = airlock_word(imul(row, 3), bufn_capacity(m))
+in
+  if bufn_capacity(m) >= 4 * k + 12 then @(bufn_get32(m, k), bufn_get32(m, k + 1), bufn_get32(m, k + 2))
+  else @(anth_die_int(), 0, 0)
+end
 
-implement meta_text_off(meta, row) =
-  buf_get32(meta, iadd(imul(row, 4), 2))
+implement meta_triple(meta, row) = let
+  val () = buf_index_var(meta)
+  val q = triple_in(meta, row)
+  val () = buf_unindex_var(meta)
+in q end
 
-implement meta_text_len(meta, row) =
-  buf_get32(meta, iadd(imul(row, 4), 3))
+implement meta_quad(meta, row) = let
+  val () = buf_index_var(meta)
+  val q = quad_in(meta, row)
+  val () = buf_unindex_var(meta)
+in q end
+
+implement tree_meta_row(meta, row) = let val q = meta_quad(meta, row) in
+  @{depth= q.0, dir= dir_mark_of(q.1), text_off= q.2, text_len= q.3} end
+
+implement path_meta_row(meta, row) = let val q = meta_quad(meta, row) in
+  @{path_off= q.0, path_len= q.1, name_off= q.2, name_len= q.3} end
+
+implement meta_dir(meta, row) = let val r = tree_meta_row(meta, row) in r.dir end
+
+implement meta_depth(meta, row) = let val r = tree_meta_row(meta, row) in r.depth end
+
+implement meta_text_off(meta, row) = let val r = tree_meta_row(meta, row) in r.text_off end
+
+implement meta_text_len(meta, row) = let val r = tree_meta_row(meta, row) in r.text_len end
 
 implement path_is_dir(path) = ieq(fs_isdir(path), 1)
 

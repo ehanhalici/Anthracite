@@ -197,11 +197,10 @@ in
 end
 
 implement row_path(text, meta, row, dst) = let
-  val off = buf_get32(meta, iadd(imul(row, 4), 2))
-  val n = buf_get32(meta, iadd(imul(row, 4), 3))
+  val r = tree_meta_row(meta, row)
   val () = buffer_clear(dst)
 in
-  buffer_append_range(dst, text, off, iadd(off, n))
+  buffer_append_range(dst, text, r.text_off, iadd(r.text_off, r.text_len))
 end
 
 fun has_dot_loop {rem:nat} .<rem>. (b: !Buf, rem: int(rem), i: int): bool =

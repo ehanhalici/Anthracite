@@ -185,11 +185,23 @@ in
   if ilt(s2, e2) then draw_buf_range(f, r, norm, s2, e2, tx, ty2, col_muted(), seg) else ()
 end
 
+typedef SearchRow = @{match_at= int, text_off= int, length= int, match_length= int}
+
+(* One checked row (SEARCH_RESULT_WORDS words), then four proven reads. *)
+fun search_result_row(hmeta: &Buf >> _, row: int): SearchRow = let
+  val q = meta_quad(hmeta, row)
+  fun pick(q: @(int, int, int, int), k: int): int =
+    if ieq(k, 0) then q.0 else if ieq(k, 1) then q.1 else if ieq(k, 2) then q.2 else q.3
+in
+  @{match_at= pick(q, SEARCH_RESULT_MATCH), text_off= pick(q, SEARCH_RESULT_TEXT),
+    length= pick(q, SEARCH_RESULT_LENGTH), match_length= pick(q, SEARCH_RESULT_MATCH_LENGTH)}
+end
+
 fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void = let
-  val at = imul(row, SEARCH_RESULT_WORDS)
-  val off = buf_get32(s.hmeta, iadd(at, SEARCH_RESULT_TEXT))
-  val length = buf_get32(s.hmeta, iadd(at, SEARCH_RESULT_LENGTH))
-  val match_cnt = buf_get32(s.hmeta, iadd(at, SEARCH_RESULT_MATCH_LENGTH))
+  val hit = search_result_row(s.hmeta, row)
+  val off = hit.text_off
+  val length = hit.length
+  val match_cnt = hit.match_length
   val root = buf_len(s.vault)
   val relative = igt(length, root) andalso search_relative_prefix(airlock_nat(imax(0, root)), s.hits, off, s.vault, 0)
   val skip = if relative then iadd(root, 1) else 0
@@ -256,11 +268,11 @@ in
 end
 
 fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void = let
-  val at = imul(row, SEARCH_RESULT_WORDS)
-  val off = buf_get32(s.hmeta, iadd(at, SEARCH_RESULT_TEXT))
-  val length = buf_get32(s.hmeta, iadd(at, SEARCH_RESULT_LENGTH))
-  val match = imin(length, imax(0, buf_get32(s.hmeta, iadd(at, SEARCH_RESULT_MATCH))))
-  val count = imin(isub(length, match), imax(0, buf_get32(s.hmeta, iadd(at, SEARCH_RESULT_MATCH_LENGTH))))
+  val hit = search_result_row(s.hmeta, row)
+  val off = hit.text_off
+  val length = hit.length
+  val match = imin(length, imax(0, hit.match_at))
+  val count = imin(isub(length, match), imax(0, hit.match_length))
   val g = s.search_layout
   val cx = iadd(SEARCH_LEFT_PIXELS, 4)
   val cy = iadd(y, 2)
@@ -479,12 +491,9 @@ in
   else let
     var pbuf = buf_make(DRAW_CONFIG_FONT_ROW_PBUF_INITIAL_BYTES)
     var nbuf = buf_make(DRAW_CONFIG_FONT_ROW_NBUF_INITIAL_BYTES)
-    val poff = buf_get32(s.fmeta, imul(fi, 4))
-    val plen = buf_get32(s.fmeta, iadd(imul(fi, 4), 1))
-    val noff = buf_get32(s.fmeta, iadd(imul(fi, 4), 2))
-    val nlen = buf_get32(s.fmeta, iadd(imul(fi, 4), 3))
-    val () = buffer_append_range(pbuf, s.fpaths, poff, iadd(poff, plen))
-    val () = buffer_append_range(nbuf, s.fnames, noff, iadd(noff, nlen))
+    val row = path_meta_row(s.fmeta, fi)
+    val () = buffer_append_range(pbuf, s.fpaths, row.path_off, iadd(row.path_off, row.path_len))
+    val () = buffer_append_range(nbuf, s.fnames, row.name_off, iadd(row.name_off, row.name_len))
     val is_sel = ieq(c_strcmp(buffer_c_string(pbuf), buffer_c_string(s.font_path)), 0)
     val f_icon = if is_sel then UI_ICON_CHECK else UI_ICON_NONE
     val rw = imax(40, isub(s.sidew, 20))
