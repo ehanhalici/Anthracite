@@ -620,7 +620,7 @@ def rule_raw_memory(src: Source, cfg: Config, report: Report) -> None:
 DYNAMIC_OFFSET = re.compile(r"(?<!fun )\b(?:buf_(?:get|set|get32|set32|get_or_zero|set_f32)"
                             r"|bv_(?:get|set|get32|set32)|field_(?:get|set|get32|set32))\s*\(")
 # Run-time index checks: each one is an index the type checker did not prove.
-RUNTIME_CHECK = re.compile(r"(?<!fun )\b(?:airlock_below|airlock_word|airlock_span|bufn_index)\s*[({]")
+RUNTIME_CHECK = re.compile(r"(?<!fun )\b(?:airlock_below|airlock_word|airlock_span|bufn_index|slot_check)\s*[({]")
 
 
 def rule_dynamic_offsets(src: Source, cfg: Config, report: Report) -> None:

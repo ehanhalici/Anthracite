@@ -39,32 +39,32 @@ in BidiWork(original,current,levels,matching,n,start) end
 implement bidi_count(work) = let val+ BidiWork(original,current,levels,matching,n,start) = work in n end
 implement bidi_original(work,i) = let
   val+ BidiWork(original,current,levels,matching,n,start) = work
-  val k = slot(i,n)
+  val k = slot_check(i,n)
 in if k >= 0 then bidi_class_of(bufn_get(original,k)) else anth_die_box() end
 implement bidi_current(work,i) = let
   val+ BidiWork(original,current,levels,matching,n,start) = work
-  val k = slot(i,n)
+  val k = slot_check(i,n)
 in if k >= 0 then bidi_class_of(bufn_get(current,k)) else anth_die_box() end
 implement bidi_set_class(work,i,kind) = let
   val+ BidiWork(original,current,levels,matching,n,start) = work
-  val k = slot(i,n)
+  val k = slot_check(i,n)
 in if k >= 0 then bufn_set(current,k,bidi_class_code(kind)) else anth_die_void() end
 implement bidi_level(work,i) = let
   val+ BidiWork(original,current,levels,matching,n,start) = work
-  val k = slot(i,n)
+  val k = slot_check(i,n)
 in if k >= 0 then bufn_get(levels,k) else anth_die_int() end
 implement bidi_set_level(work,i,level) = let
   val+ BidiWork(original,current,levels,matching,n,start) = work
-  val k = slot(i,n)
+  val k = slot_check(i,n)
 in if k >= 0 then bufn_set(levels,k,level) else anth_die_void() end
 implement bidi_match(work,i) = let
   val+ BidiWork(original,current,levels,matching,n,start) = work
-  val k = slot(i,n)
+  val k = slot_check(i,n)
 in if k >= 0 then bufn_get32(matching,k) else anth_die_int() end
 implement bidi_set_match(work,left,right) = let
   val+ BidiWork(original,current,levels,matching,n,start) = work
-  val l = slot(left,n)
-  val r = slot(right,n)
+  val l = slot_check(left,n)
+  val r = slot_check(right,n)
 in if l >= 0 then (if r >= 0 then let
     val () = bufn_set32(matching,l,right)
   in bufn_set32(matching,r,left) end else anth_die_void()) else anth_die_void() end

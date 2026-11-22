@@ -11,7 +11,7 @@ staload "data_text/bidi/bidi_sequence.sats"
 implement bidi_sequence_count(seq) = let val+ BidiSequence(indices,n,sos,eos,level) = seq in n end
 implement bidi_sequence_index(seq,i) = let
   val+ BidiSequence(indices,n,sos,eos,level) = seq
-  val k = slot(i,n)
+  val k = slot_check(i,n)
 in if k >= 0 then bufn_get32(indices,k) else anth_die_int() end
 implement bidi_sequence_sos(seq) = let val+ BidiSequence(indices,n,sos,eos,level) = seq in sos end
 implement bidi_sequence_eos(seq) = let val+ BidiSequence(indices,n,sos,eos,level) = seq in eos end

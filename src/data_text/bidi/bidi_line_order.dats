@@ -76,7 +76,7 @@ in order_of(work,output,start,m) end
 implement bidi_order_count(order) = let val+ BidiOrder(output,total) = order in total end
 implement bidi_order_index(order,i) = let
   val+ BidiOrder(output,total) = order
-  val k = slot(i,total)
+  val k = slot_check(i,total)
 in if k >= 0 then bufn_get32(output,k) else anth_die_int() end
 
 fun shift{c,n,i:nat | 4*(i+n) <= c} .<n>. (n: int(n), output: !BufN(c), i: int(i), start: int): void =

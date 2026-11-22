@@ -4,7 +4,7 @@
    Include after staload "mem.sats" and staload "airlock.sats".
    slot  : the index as a proven position below n, or ~1 when it is outside.
    alloc : a column of at least k bytes; the capacity is checked once here. *)
-fun slot{n:nat}(index: int, count: int(n)): [k:int | ~1 <= k; k < n] int(k) = let
+fun slot_check{n:nat}(index: int, count: int(n)): [k:int | ~1 <= k; k < n] int(k) = let
   val i = airlock_int(index)
 in if i >= 0 then (if i < count then i else ~1) else ~1 end
 
