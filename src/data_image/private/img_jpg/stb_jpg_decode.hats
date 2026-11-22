@@ -200,7 +200,7 @@ fun calc_resample_rows(j: int, vs: int, cy: int): ResampleRows =
     @{near_y= y0, far_y= y0}
   end
 
-fun resample_comp_line(meta: !Buf, planes: &Buf >> _, lbuf: !Buf, c_idx: int, j: int, w: int): void = let
+fun resample_comp_line(meta: !Buf, planes: &Buf >> _, lbuf: &Buf >> _, c_idx: int, j: int, w: int): void = let
   val h_max = buf_get32(meta, META_HMAX)
   val v_max = buf_get32(meta, META_VMAX)
   val ch = comp_get(meta, c_idx, COMP_H)
@@ -215,10 +215,10 @@ fun resample_comp_line(meta: !Buf, planes: &Buf >> _, lbuf: !Buf, c_idx: int, j:
   val foff = iadd(poff, imul(rr.far_y, w2))
   val w_lores = idiv(iadd(w, isub(hs, 1)), hs)
 in
-  dispatch_resample_row(lbuf, 0, planes, noff, foff, w_lores, hs, vs)
+  dispatch_resample_row(lbuf, planes, noff, foff, w_lores, hs, vs)
 end
 
-fun render_scanlines_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !Buf, planes: &Buf >> _, out_buf: !Buf, lb0: !Buf, lb1: !Buf, lb2: !Buf, lb3: !Buf, w: int, h: int, ncomp: int, color: JpegColorSpace, j: int): void =
+fun render_scanlines_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !Buf, planes: &Buf >> _, out_buf: &Buf >> _, lb0: &Buf >> _, lb1: &Buf >> _, lb2: &Buf >> _, lb3: &Buf >> _, w: int, h: int, ncomp: int, color: JpegColorSpace, j: int): void =
   if recursion_fuel_available(recfuel) then (
     if ige(j, h) then ()
     else let
@@ -227,13 +227,13 @@ fun render_scanlines_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta
       val () = if ige(ncomp, 3) then resample_comp_line(meta, planes, lb2, 2, j, w) else ()
       val () = if ieq(ncomp, JPG_MAX_COMPONENTS) then resample_comp_line(meta, planes, lb3, 3, j, w) else ()
       val dest_off = imul(imul(j, w), JPG_COLOR_CHANNELS)
-      val () = jpeg_render_color_row(airlock_nat(MAX_REC_FUEL), out_buf, dest_off, lb0, lb1, lb2, lb3, w, color, 0)
+      val () = jpeg_render_color_row(out_buf, dest_off, lb0, lb1, lb2, lb3, w, color)
     in
       render_scanlines_loop(recfuel - 1, meta, planes, out_buf, lb0, lb1, lb2, lb3, w, h, ncomp, color, iadd(j, 1))
     end
   ) else ()
 
-fun resample_image_to_rgba(meta: !Buf, planes: &Buf >> _, out_buf: !Buf, lb0: !Buf, lb1: !Buf, lb2: !Buf, lb3: !Buf): void = let
+fun resample_image_to_rgba(meta: !Buf, planes: &Buf >> _, out_buf: &Buf >> _, lb0: &Buf >> _, lb1: &Buf >> _, lb2: &Buf >> _, lb3: &Buf >> _): void = let
   val w = buf_get32(meta, META_WIDTH)
   val h = buf_get32(meta, META_HEIGHT)
   val ncomp = buf_get32(meta, META_NCOMP)
@@ -371,11 +371,11 @@ fun prog_scans_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf,
 
 #include "data_image/private/img_jpg/jpeg_baseline.hats"
 
-fun render_rgba_output(meta: !Buf, planes: &Buf >> _, out_buf: !Buf, w: int): void = let
-  val lb0 = buf_make(iadd(w, JPG_MAX_SAMPLE_FACTOR))
-  val lb1 = buf_make(iadd(w, JPG_MAX_SAMPLE_FACTOR))
-  val lb2 = buf_make(iadd(w, JPG_MAX_SAMPLE_FACTOR))
-  val lb3 = buf_make(iadd(w, JPG_MAX_SAMPLE_FACTOR))
+fun render_rgba_output(meta: !Buf, planes: &Buf >> _, out_buf: &Buf >> _, w: int): void = let
+  var lb0: Buf = buf_make(iadd(w, JPG_MAX_SAMPLE_FACTOR))
+  var lb1: Buf = buf_make(iadd(w, JPG_MAX_SAMPLE_FACTOR))
+  var lb2: Buf = buf_make(iadd(w, JPG_MAX_SAMPLE_FACTOR))
+  var lb3: Buf = buf_make(iadd(w, JPG_MAX_SAMPLE_FACTOR))
   val () = resample_image_to_rgba(meta, planes, out_buf, lb0, lb1, lb2, lb3)
   val () = buf_free(lb0)
   val () = buf_free(lb1)
@@ -402,7 +402,7 @@ fun finish_and_render(meta: !Buf, planes: &Buf >> _, ok: bool, wout: &int >> _, 
     val w = buf_get32(meta, META_WIDTH)
     val h = buf_get32(meta, META_HEIGHT)
     val size_bytes = imul(imul(w, h), JPG_COLOR_CHANNELS)
-    val out_buf = buf_make(size_bytes)
+    var out_buf: Buf = buf_make(size_bytes)
     val () = render_rgba_output(meta, planes, out_buf, w)
     val () = buf_set_len(out_buf, size_bytes)
     val () = wout := w

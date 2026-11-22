@@ -1,27 +1,90 @@
-fun put_color(dst: &Buf >> _, raw: !Buf, k: PngColor, p: int): void = case+ k of
-  | ColGray() => append_rgba_pixel(dst, buf_get_or_zero(raw, p), buf_get_or_zero(raw, p), buf_get_or_zero(raw, p), 255)
-  | ColGrayA() => append_rgba_pixel(dst, buf_get_or_zero(raw, p), buf_get_or_zero(raw, p), buf_get_or_zero(raw, p), buf_get_or_zero(raw, iadd(p, 1)))
-  | ColRgb() => append_rgba_pixel(dst, buf_get_or_zero(raw, p), buf_get_or_zero(raw, iadd(p, 1)), buf_get_or_zero(raw, iadd(p, 2)), 255)
-  | ColRgba() => append_rgba_pixel(dst, buf_get_or_zero(raw, p), buf_get_or_zero(raw, iadd(p, 1)), buf_get_or_zero(raw, iadd(p, 2)), buf_get_or_zero(raw, iadd(p, 3)))
-  | ColOther() => append_rgba_pixel(dst, buf_get_or_zero(raw, p), buf_get_or_zero(raw, iadd(p, 1)), buf_get_or_zero(raw, iadd(p, 2)), buf_get_or_zero(raw, iadd(p, 3)))
+(* Pixel records of one raw row: k bytes per pixel, row span checked once per
+   row in expand_row, so the pixel reads below are proven. *)
+fun expand_px1{nr:nat}{b,w:nat | b + w <= nr}{x:nat | x <= w} .<w-x>. (
+  dst: &Buf >> _, raw: !BufN(nr), b: int(b), w: int(w), x: int(x)): void =
+  if x >= w then ()
+  else let
+    val g = bufn_get(raw, b + x)
+    val () = append_rgba_pixel(dst, g, g, g, 255)
+  in
+    expand_px1(dst, raw, b, w, x + 1)
+  end
 
-fun expand_fuel_exhausted(raw: !Buf, dst: &Buf >> _, w: int, h: int, kind: PngColor, y: int, x: int): void = anth_die_void()
+fun expand_px2{nr:nat}{b,w:nat | b + 2*w <= nr}{x:nat | x <= w} .<w-x>. (
+  dst: &Buf >> _, raw: !BufN(nr), b: int(b), w: int(w), x: int(x)): void =
+  if x >= w then ()
+  else let
+    val g = bufn_get(raw, b + 2*x)
+    val a = bufn_get(raw, b + 2*x + 1)
+    val () = append_rgba_pixel(dst, g, g, g, a)
+  in
+    expand_px2(dst, raw, b, w, x + 1)
+  end
 
-fun expand_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), raw: !Buf, dst: &Buf >> _, w: int, h: int, kind: PngColor, y: int, x: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(y, h) then ()
-    else if ige(x, w) then expand_with_fuel(recfuel - 1, raw, dst, w, h, kind, iadd(y, 1), 0)
-    else let
-      val stride = color_stride(kind, w)
-      val bpp = idiv(stride, w)
-      val p = iadd(imul(y, stride), imul(x, bpp))
-      val () = put_color(dst, raw, kind, p)
-    in
-      expand_with_fuel(recfuel - 1, raw, dst, w, h, kind, y, iadd(x, 1))
-    end
-  ) else expand_fuel_exhausted(raw, dst, w, h, kind, y, x)
+fun expand_px3{nr:nat}{b,w:nat | b + 3*w <= nr}{x:nat | x <= w} .<w-x>. (
+  dst: &Buf >> _, raw: !BufN(nr), b: int(b), w: int(w), x: int(x)): void =
+  if x >= w then ()
+  else let
+    val r = bufn_get(raw, b + 3*x)
+    val g = bufn_get(raw, b + 3*x + 1)
+    val bl = bufn_get(raw, b + 3*x + 2)
+    val () = append_rgba_pixel(dst, r, g, bl, 255)
+  in
+    expand_px3(dst, raw, b, w, x + 1)
+  end
 
-fun expand(raw: !Buf, dst: &Buf >> _, w: int, h: int, kind: int, y: int, x: int): void = expand_with_fuel(airlock_nat(MAX_REC_FUEL), raw, dst, w, h, color_of(kind), y, x)
+fun expand_px4{nr:nat}{b,w:nat | b + 4*w <= nr}{x:nat | x <= w} .<w-x>. (
+  dst: &Buf >> _, raw: !BufN(nr), b: int(b), w: int(w), x: int(x)): void =
+  if x >= w then ()
+  else let
+    val r = bufn_get(raw, b + 4*x)
+    val g = bufn_get(raw, b + 4*x + 1)
+    val bl = bufn_get(raw, b + 4*x + 2)
+    val a = bufn_get(raw, b + 4*x + 3)
+    val () = append_rgba_pixel(dst, r, g, bl, a)
+  in
+    expand_px4(dst, raw, b, w, x + 1)
+  end
+
+(* The raw buffer holds w * bpp * h bytes (png_raw_init), so every row span
+   fits; a failing check is a contract violation (abort), not a data case. *)
+fun expand_row{nr:nat}{w:nat}(dst: &Buf >> _, raw: !BufN(nr), y: int, w: int(w), kind: PngColor): void =
+  case+ kind of
+  | ColGray() => let val b = airlock_int(imul(y, w)) in
+      if b >= 0 then (if b + w <= bufn_capacity(raw) then expand_px1(dst, raw, b, w, 0) else anth_die_void()) else anth_die_void() end
+  | ColGrayA() => let val b = airlock_int(imul(y, imul(w, 2))) in
+      if b >= 0 then (if b + 2*w <= bufn_capacity(raw) then expand_px2(dst, raw, b, w, 0) else anth_die_void()) else anth_die_void() end
+  | ColRgb() => let val b = airlock_int(imul(y, imul(w, 3))) in
+      if b >= 0 then (if b + 3*w <= bufn_capacity(raw) then expand_px3(dst, raw, b, w, 0) else anth_die_void()) else anth_die_void() end
+  | ColRgba() => let val b = airlock_int(imul(y, imul(w, 4))) in
+      if b >= 0 then (if b + 4*w <= bufn_capacity(raw) then expand_px4(dst, raw, b, w, 0) else anth_die_void()) else anth_die_void() end
+  | ColOther() => let val b = airlock_int(imul(y, imul(w, 4))) in
+      if b >= 0 then (if b + 4*w <= bufn_capacity(raw) then expand_px4(dst, raw, b, w, 0) else anth_die_void()) else anth_die_void() end
+
+fun expand_rows{nr:nat}{w,h:nat}{y:nat | y <= h} .<h-y>. (
+  dst: &Buf >> _, raw: !BufN(nr), w: int(w), h: int(h), kind: PngColor, y: int(y)): void =
+  if y >= h then ()
+  else let
+    val () = expand_row(dst, raw, y, w, kind)
+  in
+    expand_rows(dst, raw, w, h, kind, y + 1)
+  end
+
+fun expand_bn{nr:nat}(raw: !BufN(nr), dst: &Buf >> _, w: int, h: int, kind: PngColor): void = let
+  val ww = airlock_int(w)
+  val hh = airlock_int(h)
+in
+  if ww <= 0 then ()
+  else if hh <= 0 then ()
+  else expand_rows(dst, raw, ww, hh, kind, 0)
+end
+
+fun expand(raw: &Buf >> _, dst: &Buf >> _, w: int, h: int, kind: int, y: int, x: int): void = let
+  val () = buf_index_var(raw)
+  val () = expand_bn(raw, dst, w, h, color_of(kind))
+in
+  buf_unindex_var(raw)
+end
 
 fun seal(b: &Buf >> _): int = 0
 
@@ -41,7 +104,7 @@ fun unfilter_or(inf: !Buf, w: int, h: int, bpp: int, raw: &Buf >> _, go: Toggle)
     seal(raw)
   end
 
-fun expand_or(raw: !Buf, dst: &Buf >> _, w: int, h: int, kind: int, go: Toggle): int =
+fun expand_or(raw: &Buf >> _, dst: &Buf >> _, w: int, h: int, kind: int, go: Toggle): int =
   if is_on(go) then let
     val () = expand(raw, dst, w, h, kind, 0, 0)
   in
@@ -133,7 +196,7 @@ in
   ieq(unfilter_or(inf, w, h, bpp, raw, toggle_of(gou)), 1)
 end
 
-fun png_expand_buf(raw: !Buf, w: int, h: int, kind: int, oku: Toggle): Buf = let
+fun png_expand_buf(raw: &Buf >> _, w: int, h: int, kind: int, oku: Toggle): Buf = let
   var dst = buf_make(imax(16, imul(imul(w, h), 4)))
   val () = seen_int(expand_or(raw, dst, w, h, kind, oku))
 in

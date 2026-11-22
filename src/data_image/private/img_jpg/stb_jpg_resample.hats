@@ -15,128 +15,219 @@ in
   ishr(iadd(t, ishr(t, 8)), 8)
 end
 
-fun resample_row_1_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf, doff: int, src: !Buf, soff: int, w: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, w) then ()
-    else let
-      val () = buf_set(dst, iadd(doff, i), buf_get_or_zero(src, iadd(soff, i)))
-    in
-      resample_row_1_loop(recfuel - 1, dst, doff, src, soff, w, iadd(i, 1))
-    end
-  ) else ()
+(* Row resampling works on local BufN views. Sources are the component plane
+   (read at near/far row offsets taken from the frame header) and the line
+   buffer is the destination. Each routine requires its source spans and its
+   destination span as proven constraints; resample_try_row checks them once per
+   row. A source span that does not fit the plane is gathered into a zeroed
+   scratch row first (bytes outside the plane read as 0, as buf_get_or_zero
+   did), so the result is the same for truncated or oddly sampled frames. *)
+fun rs_row1{nd,ns:nat}{so,w:nat | so + w <= ns; w <= nd}{i:nat | i <= w} .<w-i>. (
+  dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)): void =
+  if i >= w then ()
+  else let
+    val () = bufn_set(dst, i, bufn_get(src, so + i))
+  in
+    rs_row1(dst, src, so, w, i + 1)
+  end
 
-fun resample_row_1(dst: !Buf, doff: int, src: !Buf, soff: int, w: int): void =
-  resample_row_1_loop(airlock_nat(MAX_REC_FUEL), dst, doff, src, soff, w, 0)
+fun rs_v2{nd,nn:nat}{no,fo,w:nat | no + w <= nn; fo + w <= nn; w <= nd}{i:nat | i <= w} .<w-i>. (
+  dst: !BufN(nd), src: !BufN(nn), no: int(no), fo: int(fo), w: int(w), i: int(i)): void =
+  if i >= w then ()
+  else let
+    val n = bufn_get(src, no + i)
+    val f = bufn_get(src, fo + i)
+    val () = bufn_set(dst, i, div4(iadd(iadd(imul(3, n), f), 2)))
+  in
+    rs_v2(dst, src, no, fo, w, i + 1)
+  end
 
-fun resample_v2_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf, doff: int, src_buf: !Buf, noff: int, foff: int, w: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, w) then ()
-    else let
-      val n = buf_get_or_zero(src_buf, iadd(noff, i))
-      val f = buf_get_or_zero(src_buf, iadd(foff, i))
-      val () = buf_set(dst, iadd(doff, i), div4(iadd(iadd(imul(3, n), f), 2)))
-    in
-      resample_v2_loop(recfuel - 1, dst, doff, src_buf, noff, foff, w, iadd(i, 1))
-    end
-  ) else ()
+fun rs_h2_mid{nd,ns:nat}{so,w:nat | w >= 2; so + w <= ns; 2*w <= nd}{i:int | 1 <= i; i <= w - 1} .<w-1-i>. (
+  dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)): void =
+  if i >= w - 1 then ()
+  else let
+    val in_cur = bufn_get(src, so + i)
+    val in_prv = bufn_get(src, so + i - 1)
+    val in_nxt = bufn_get(src, so + i + 1)
+    val n = iadd(imul(3, in_cur), 2)
+    val () = bufn_set(dst, 2*i, div4(iadd(n, in_prv)))
+    val () = bufn_set(dst, 2*i + 1, div4(iadd(n, in_nxt)))
+  in
+    rs_h2_mid(dst, src, so, w, i + 1)
+  end
 
-fun resample_row_v_2(dst: !Buf, doff: int, src_buf: !Buf, noff: int, foff: int, w: int): void =
-  resample_v2_loop(airlock_nat(MAX_REC_FUEL), dst, doff, src_buf, noff, foff, w, 0)
+fun rs_h2{nd,ns:nat}{so,w:nat | w >= 1; so + w <= ns; 2*w <= nd}(
+  dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w)): void =
+  if w >= 2 then let
+    val v0 = bufn_get(src, so)
+    val v1 = bufn_get(src, so + 1)
+    val () = bufn_set(dst, 0, v0)
+    val () = bufn_set(dst, 1, div4(iadd(iadd(imul(v0, 3), v1), 2)))
+    val () = rs_h2_mid(dst, src, so, w, 1)
+    val vn2 = bufn_get(src, so + w - 2)
+    val vn1 = bufn_get(src, so + w - 1)
+    val () = bufn_set(dst, 2*w - 2, div4(iadd(iadd(imul(vn2, 3), vn1), 2)))
+  in
+    bufn_set(dst, 2*w - 1, vn1)
+  end else let
+    val v = bufn_get(src, so)
+    val () = bufn_set(dst, 0, v)
+  in
+    bufn_set(dst, 1, v)
+  end
 
-fun resample_h2_mid {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf, doff: int, src: !Buf, soff: int, w: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, isub(w, 1)) then ()
-    else let
-      val in_cur = buf_get_or_zero(src, iadd(soff, i))
-      val in_prv = buf_get_or_zero(src, iadd(soff, isub(i, 1)))
-      val in_nxt = buf_get_or_zero(src, iadd(soff, iadd(i, 1)))
-      val n = iadd(imul(3, in_cur), 2)
-      val () = buf_set(dst, iadd(doff, imul(i, 2)), div4(iadd(n, in_prv)))
-      val () = buf_set(dst, iadd(doff, iadd(imul(i, 2), 1)), div4(iadd(n, in_nxt)))
-    in
-      resample_h2_mid(recfuel - 1, dst, doff, src, soff, w, iadd(i, 1))
-    end
-  ) else ()
+fun rs_hv2_mid{nd,nn:nat}{no,fo,w:nat | w >= 2; no + w <= nn; fo + w <= nn; 2*w <= nd}{i:int | 1 <= i; i <= w} .<w-i>. (
+  dst: !BufN(nd), src: !BufN(nn), no: int(no), fo: int(fo), w: int(w), t_prev: int, i: int(i)): int =
+  if i >= w then t_prev
+  else let
+    val n = bufn_get(src, no + i)
+    val f = bufn_get(src, fo + i)
+    val t_cur = iadd(imul(3, n), f)
+    val () = bufn_set(dst, 2*i - 1, div16(iadd(iadd(imul(3, t_prev), t_cur), 8)))
+    val () = bufn_set(dst, 2*i, div16(iadd(iadd(imul(3, t_cur), t_prev), 8)))
+  in
+    rs_hv2_mid(dst, src, no, fo, w, t_cur, i + 1)
+  end
 
-fun resample_row_h_2(dst: !Buf, doff: int, src: !Buf, soff: int, w: int): void =
-  if ieq(w, 1) then let
-    val v = buf_get_or_zero(src, soff)
-    val () = buf_set(dst, doff, v)
-    val () = buf_set(dst, iadd(doff, 1), v)
-  in end else let
-    val v0 = buf_get_or_zero(src, soff)
-    val v1 = buf_get_or_zero(src, iadd(soff, 1))
-    val () = buf_set(dst, doff, v0)
-    val () = buf_set(dst, iadd(doff, 1), div4(iadd(iadd(imul(v0, 3), v1), 2)))
-    val () = resample_h2_mid(airlock_nat(MAX_REC_FUEL), dst, doff, src, soff, w, 1)
-    val vn2 = buf_get_or_zero(src, iadd(soff, isub(w, 2)))
-    val vn1 = buf_get_or_zero(src, iadd(soff, isub(w, 1)))
-    val () = buf_set(dst, iadd(doff, imul(isub(w, 1), 2)), div4(iadd(iadd(imul(vn2, 3), vn1), 2)))
-    val () = buf_set(dst, iadd(doff, iadd(imul(isub(w, 1), 2), 1)), vn1)
-  in end
-
-fun resample_hv2_mid {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf, doff: int, src_buf: !Buf, noff: int, foff: int, w: int, t_prev: int, i: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, w) then t_prev
-    else let
-      val n = buf_get_or_zero(src_buf, iadd(noff, i))
-      val f = buf_get_or_zero(src_buf, iadd(foff, i))
-      val t_cur = iadd(imul(3, n), f)
-      val () = buf_set(dst, iadd(doff, isub(imul(i, 2), 1)), div16(iadd(iadd(imul(3, t_prev), t_cur), 8)))
-      val () = buf_set(dst, iadd(doff, imul(i, 2)), div16(iadd(iadd(imul(3, t_cur), t_prev), 8)))
-    in
-      resample_hv2_mid(recfuel - 1, dst, doff, src_buf, noff, foff, w, t_cur, iadd(i, 1))
-    end
-  ) else t_prev
-
-fun resample_row_hv_2(dst: !Buf, doff: int, src_buf: !Buf, noff: int, foff: int, w: int): void =
-  if ieq(w, 1) then let
-    val n = buf_get_or_zero(src_buf, noff)
-    val f = buf_get_or_zero(src_buf, foff)
-    val v = div4(iadd(iadd(imul(3, n), f), 2))
-    val () = buf_set(dst, doff, v)
-    val () = buf_set(dst, iadd(doff, 1), v)
-  in end else let
-    val n0 = buf_get_or_zero(src_buf, noff)
-    val f0 = buf_get_or_zero(src_buf, foff)
+fun rs_hv2{nd,nn:nat}{no,fo,w:nat | w >= 1; no + w <= nn; fo + w <= nn; 2*w <= nd}(
+  dst: !BufN(nd), src: !BufN(nn), no: int(no), fo: int(fo), w: int(w)): void =
+  if w >= 2 then let
+    val n0 = bufn_get(src, no)
+    val f0 = bufn_get(src, fo)
     val t1 = iadd(imul(3, n0), f0)
-    val () = buf_set(dst, doff, div4(iadd(t1, 2)))
-    val t_last = resample_hv2_mid(airlock_nat(MAX_REC_FUEL), dst, doff, src_buf, noff, foff, w, t1, 1)
-    val () = buf_set(dst, iadd(doff, isub(imul(w, 2), 1)), div4(iadd(t_last, 2)))
-  in end
+    val () = bufn_set(dst, 0, div4(iadd(t1, 2)))
+    val t_last = rs_hv2_mid(dst, src, no, fo, w, t1, 1)
+  in
+    bufn_set(dst, 2*w - 1, div4(iadd(t_last, 2)))
+  end else let
+    val n = bufn_get(src, no)
+    val f = bufn_get(src, fo)
+    val v = div4(iadd(iadd(imul(3, n), f), 2))
+    val () = bufn_set(dst, 0, v)
+  in
+    bufn_set(dst, 1, v)
+  end
 
-fun resample_generic_inner {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf, base: int, v: int, hs: int, j: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(j, hs) then ()
-    else let
-      val () = buf_set(dst, iadd(base, j), v)
-    in
-      resample_generic_inner(recfuel - 1, dst, base, v, hs, iadd(j, 1))
-    end
-  ) else ()
+(* Nearest-neighbour replication by a literal factor k (2, 3 or 4). *)
+fun rs_gen2{nd,ns:nat}{so,w:nat | so + w <= ns; 2*w <= nd}{i:nat | i <= w} .<w-i>. (
+  dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)): void =
+  if i >= w then ()
+  else let
+    val v = bufn_get(src, so + i)
+    val () = bufn_set(dst, 2*i, v)
+    val () = bufn_set(dst, 2*i + 1, v)
+  in
+    rs_gen2(dst, src, so, w, i + 1)
+  end
 
-fun resample_generic_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf, doff: int, src: !Buf, soff: int, w: int, hs: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, w) then ()
-    else let
-      val v = buf_get_or_zero(src, iadd(soff, i))
-      val () = resample_generic_inner(airlock_nat(MAX_REC_FUEL), dst, iadd(doff, imul(i, hs)), v, hs, 0)
-    in
-      resample_generic_loop(recfuel - 1, dst, doff, src, soff, w, hs, iadd(i, 1))
-    end
-  ) else ()
+fun rs_gen3{nd,ns:nat}{so,w:nat | so + w <= ns; 3*w <= nd}{i:nat | i <= w} .<w-i>. (
+  dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)): void =
+  if i >= w then ()
+  else let
+    val v = bufn_get(src, so + i)
+    val () = bufn_set(dst, 3*i, v)
+    val () = bufn_set(dst, 3*i + 1, v)
+    val () = bufn_set(dst, 3*i + 2, v)
+  in
+    rs_gen3(dst, src, so, w, i + 1)
+  end
 
-fun resample_row_generic(dst: !Buf, doff: int, src: !Buf, soff: int, w: int, hs: int): void =
-  resample_generic_loop(airlock_nat(MAX_REC_FUEL), dst, doff, src, soff, w, hs, 0)
+fun rs_gen4{nd,ns:nat}{so,w:nat | so + w <= ns; 4*w <= nd}{i:nat | i <= w} .<w-i>. (
+  dst: !BufN(nd), src: !BufN(ns), so: int(so), w: int(w), i: int(i)): void =
+  if i >= w then ()
+  else let
+    val v = bufn_get(src, so + i)
+    val () = bufn_set(dst, 4*i, v)
+    val () = bufn_set(dst, 4*i + 1, v)
+    val () = bufn_set(dst, 4*i + 2, v)
+    val () = bufn_set(dst, 4*i + 3, v)
+  in
+    rs_gen4(dst, src, so, w, i + 1)
+  end
 
-fun dispatch_resample_row(dst: !Buf, doff: int, src_buf: !Buf, noff: int, foff: int, w: int, hs: int, vs: int): void =
-  if ieq(hs, 1) andalso ieq(vs, 1) then resample_row_1(dst, doff, src_buf, noff, w)
-  else if ieq(hs, 1) andalso ieq(vs, 2) then resample_row_v_2(dst, doff, src_buf, noff, foff, w)
-  else if ieq(hs, 2) andalso ieq(vs, 1) then resample_row_h_2(dst, doff, src_buf, noff, w)
-  else if ieq(hs, 2) andalso ieq(vs, 2) then resample_row_hv_2(dst, doff, src_buf, noff, foff, w)
-  else resample_row_generic(dst, doff, src_buf, noff, w, hs)
+datatype ResampleKind = RsRow1 | RsV2 | RsH2 | RsHv2 | RsGen2 | RsGen3 | RsGen4 | RsNone
 
-fun color_ycbcr_one(out: !Buf, ooff: int, y_val: int, cb_val: int, cr_val: int): void = let
+fun resample_kind(hs: int, vs: int): ResampleKind =
+  if ieq(hs, 1) andalso ieq(vs, 1) then RsRow1()
+  else if ieq(hs, 1) andalso ieq(vs, 2) then RsV2()
+  else if ieq(hs, 2) andalso ieq(vs, 1) then RsH2()
+  else if ieq(hs, 2) andalso ieq(vs, 2) then RsHv2()
+  else if ieq(hs, 1) then RsRow1()
+  else if ieq(hs, 2) then RsGen2()
+  else if ieq(hs, 3) then RsGen3()
+  else if ieq(hs, 4) then RsGen4()
+  else RsNone()
+
+(* Source spans [no, no + w) and [fo, fo + w) and the destination span checked
+   once; false (nothing written) when a source span does not fit its plane. *)
+fun resample_run{nd,nn:nat}{w:nat}(
+  dst: !BufN(nd), srcn: !BufN(nn), no: int, fo: int, w: int(w), kind: ResampleKind): bool = let
+  val n0 = airlock_int(no)
+  val f0 = airlock_int(fo)
+in
+  if w = 0 then true
+  else if n0 < 0 then false
+  else if n0 + w > bufn_capacity(srcn) then false
+  else case+ kind of
+    | RsRow1() => if w <= bufn_capacity(dst) then let val () = rs_row1(dst, srcn, n0, w, 0) in true end else anth_die_bool()
+    | RsGen2() => if 2*w <= bufn_capacity(dst) then let val () = rs_gen2(dst, srcn, n0, w, 0) in true end else anth_die_bool()
+    | RsGen3() => if 3*w <= bufn_capacity(dst) then let val () = rs_gen3(dst, srcn, n0, w, 0) in true end else anth_die_bool()
+    | RsGen4() => if 4*w <= bufn_capacity(dst) then let val () = rs_gen4(dst, srcn, n0, w, 0) in true end else anth_die_bool()
+    | RsH2() => if 2*w <= bufn_capacity(dst) then let val () = rs_h2(dst, srcn, n0, w) in true end else anth_die_bool()
+    | RsV2() =>
+        if f0 < 0 then false
+        else if f0 + w > bufn_capacity(srcn) then false
+        else if w <= bufn_capacity(dst) then let val () = rs_v2(dst, srcn, n0, f0, w, 0) in true end else anth_die_bool()
+    | RsHv2() =>
+        if f0 < 0 then false
+        else if f0 + w > bufn_capacity(srcn) then false
+        else if 2*w <= bufn_capacity(dst) then let val () = rs_hv2(dst, srcn, n0, f0, w) in true end else anth_die_bool()
+    | RsNone() => anth_die_bool()
+end
+
+(* Gather: the w bytes at off of src into a zeroed scratch row; bytes outside
+   src stay 0. The only place a source offset is tested per byte; reached only
+   by rows that leave their plane. *)
+fun gather_loop{nt,ns:nat}{tb,w:nat | tb + w <= nt}{i:nat | i <= w} .<w-i>. (
+  tmp: !BufN(nt), tb: int(tb), src: !BufN(ns), off: int, w: int(w), i: int(i)): void =
+  if i >= w then ()
+  else let
+    val p = airlock_int(iadd(off, i))
+    val () = if p >= 0 then (if p < bufn_capacity(src) then bufn_set(tmp, tb + i, bufn_get(src, p)) else ()) else ()
+  in
+    gather_loop(tmp, tb, src, off, w, i + 1)
+  end
+
+fun resample_row_bn{nd,ns:nat}(dst: !BufN(nd), src: !BufN(ns), noff: int, foff: int, w: int, hs: int, vs: int): void = let
+  val ww = airlock_int(w)
+  val kind = resample_kind(hs, vs)
+in
+  if ww < 0 then anth_die_void()
+  else if resample_run(dst, src, noff, foff, ww, kind) then ()
+  else let
+    val tmp = bufn_make(2*ww + 1)
+    val () = gather_loop(tmp, 0, src, noff, ww, 0)
+    val () = gather_loop(tmp, ww, src, foff, ww, 0)
+    val ok = resample_run(dst, tmp, 0, ww, ww, kind)
+    val () = bufn_free(tmp)
+  in
+    if ok then () else anth_die_void()
+  end
+end
+
+fun dispatch_resample_row(dst: &Buf >> _, src_buf: &Buf >> _, noff: int, foff: int, w: int, hs: int, vs: int): void = let
+  val () = buf_index_var(dst)
+  val () = buf_index_var(src_buf)
+  val () = resample_row_bn(dst, src_buf, noff, foff, w, hs, vs)
+  val () = buf_unindex_var(src_buf)
+in
+  buf_unindex_var(dst)
+end
+
+typedef Rgb = @{r= int, g= int, b= int}
+
+(* YCbCr to clamped RGB; the caller stores the three channels. *)
+fun ycbcr_rgb(y_val: int, cb_val: int, cr_val: int): Rgb = let
   val y_fixed = iadd(ishl(y_val, 20), ishl(1, 19))
   val cr = isub(cr_val, 128)
   val cb = isub(cb_val, 128)
@@ -144,44 +235,8 @@ fun color_ycbcr_one(out: !Buf, ooff: int, y_val: int, cb_val: int, cr_val: int):
   val g_cb = iand(imul(cb, YCBCR_G_CB), ishl(~1, 16))
   val g = ashr(iadd(y_fixed, iadd(imul(cr, YCBCR_G_CR), g_cb)), 20)
   val b = ashr(iadd(y_fixed, imul(cb, YCBCR_B_CB)), 20)
-  val () = buf_set(out, ooff, clamp255(r))
-  val () = buf_set(out, iadd(ooff, 1), clamp255(g))
-  val () = buf_set(out, iadd(ooff, 2), clamp255(b))
-  val () = buf_set(out, iadd(ooff, 3), 255)
-in end
-
-fun ycbcr_to_rgba_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), out: !Buf, ooff: int, y_b: !Buf, yoff: int, cb_b: !Buf, cboff: int, cr_b: !Buf, croff: int, w: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, w) then ()
-    else let
-      val yv = buf_get_or_zero(y_b, iadd(yoff, i))
-      val cbv = buf_get_or_zero(cb_b, iadd(cboff, i))
-      val crv = buf_get_or_zero(cr_b, iadd(croff, i))
-      val () = color_ycbcr_one(out, iadd(ooff, imul(i, 4)), yv, cbv, crv)
-    in
-      ycbcr_to_rgba_loop(recfuel - 1, out, ooff, y_b, yoff, cb_b, cboff, cr_b, croff, w, iadd(i, 1))
-    end
-  ) else ()
-
-fun ycbcr_to_rgba_row(out: !Buf, ooff: int, y_b: !Buf, yoff: int, cb_b: !Buf, cboff: int, cr_b: !Buf, croff: int, w: int): void =
-  ycbcr_to_rgba_loop(airlock_nat(MAX_REC_FUEL), out, ooff, y_b, yoff, cb_b, cboff, cr_b, croff, w, 0)
-
-fun gray_to_rgba_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), out: !Buf, ooff: int, y_b: !Buf, yoff: int, w: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, w) then ()
-    else let
-      val yv = buf_get_or_zero(y_b, iadd(yoff, i))
-      val dest = iadd(ooff, imul(i, 4))
-      val () = buf_set(out, dest, yv)
-      val () = buf_set(out, iadd(dest, 1), yv)
-      val () = buf_set(out, iadd(dest, 2), yv)
-      val () = buf_set(out, iadd(dest, 3), 255)
-    in
-      gray_to_rgba_loop(recfuel - 1, out, ooff, y_b, yoff, w, iadd(i, 1))
-    end
-  ) else ()
-
-fun gray_to_rgba_row(out: !Buf, ooff: int, y_b: !Buf, yoff: int, w: int): void =
-  gray_to_rgba_loop(airlock_nat(MAX_REC_FUEL), out, ooff, y_b, yoff, w, 0)
+in
+  @{r= clamp255(r), g= clamp255(g), b= clamp255(b)}
+end
 
 #endif
