@@ -54,7 +54,7 @@ fun sfnt_be32(b: !Buf, offset: int): int
 fun sfnt_contains(span: SfntSpan, offset: int, size: int): bool
 fun sfnt_table_code(table: SfntTable): int
 fun sfnt_table(b: !Buf, count: int, table: SfntTable): SfntOptional
-fun sfnt_parse(b: !Buf): SfntParsed
+fun sfnt_parse(b: &Buf): SfntParsed
 fun sfnt_open(path: string): SfntLoaded
 (* Takes ownership of the whole file image; the face owns it on success. *)
 fun sfnt_open_buffer(b: Buf): SfntLoaded
@@ -66,10 +66,10 @@ fun sfnt_glyph(face: !SfntFace, cp: int): int
 fun sfnt_glyph_metrics(face: !SfntFace, gid: int): GlyphMetrics
 
 fun sfnt_cff_context_empty(): SfntCffContext
-fun sfnt_cff_context(b: !Buf, cff: SfntSpan): SfntCffContext
+fun sfnt_cff_context(b: &Buf, cff: SfntSpan): SfntCffContext
 fun sfnt_cff_subr_bias(count: int): int
-fun sfnt_cff_glyph_span(b: !Buf, ctx: SfntCffContext, gid: int): SfntOptional
-fun sfnt_cff_gsubr_count(b: !Buf, ctx: SfntCffContext): int
-fun sfnt_cff_gsubr_span(b: !Buf, ctx: SfntCffContext, idx: int): SfntOptional
-fun sfnt_cff_lsubr_count(b: !Buf, ctx: SfntCffContext, gid: int): int
-fun sfnt_cff_lsubr_span(b: !Buf, ctx: SfntCffContext, gid: int, idx: int): SfntOptional
+fun sfnt_cff_glyph_span(b: &Buf, ctx: SfntCffContext, gid: int): SfntOptional
+fun sfnt_cff_gsubr_count(b: &Buf, ctx: SfntCffContext): int
+fun sfnt_cff_gsubr_span(b: &Buf, ctx: SfntCffContext, idx: int): SfntOptional
+fun sfnt_cff_lsubr_count(b: &Buf, ctx: SfntCffContext, gid: int): int
+fun sfnt_cff_lsubr_span(b: &Buf, ctx: SfntCffContext, gid: int, idx: int): SfntOptional

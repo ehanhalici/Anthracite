@@ -137,15 +137,25 @@ in
 end
 
 
-implement install_fallback(f, b, info) = case+ f of
+(* The CFF context is built on the font blob, which then moves on to the Font. *)
+fun cff_ctx_of(b: &Buf, info: SfntInfo): SfntCffContext =
+  case+ info.outline of
+  | OutlineTrueType() => sfnt_cff_context_empty()
+  | OutlineCff() => sfnt_cff_context(b, info.cff)
+
+fun fallback_cff_ctx(b0: Buf, info: SfntInfo): @(SfntCffContext, Buf) = let
+  var b = b0
+  val ctx = cff_ctx_of(b, info)
+in @(ctx, b) end
+
+implement install_fallback(f, b0, info) = let
+  val cmap = optional_offset(sfnt_table(b0,info.tables,TableCmap()))
+  val kern = optional_offset(sfnt_table(b0,info.tables,TableKern()))
+  val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
+in case+ f of
   | @FONT(s) => let
       val () = font_native_cache_reset(s.native_fallback)
       val () = s.native_fb_generation := font_native_generation_next(s.native_fb_generation)
-      val cmap = optional_offset(sfnt_table(b,info.tables,TableCmap()))
-      val kern = optional_offset(sfnt_table(b,info.tables,TableKern()))
-      val cff_ctx = (case+ info.outline of
-        | OutlineTrueType() => sfnt_cff_context_empty()
-        | OutlineCff() => sfnt_cff_context(b, info.cff)) : SfntCffContext
       val old = s.fb_file; val () = s.fb_file := Some_vt(b)
       val () = s.fb_info := @{present=true,info=info}
       val () = s.fb_cff_ctx := cff_ctx
@@ -161,6 +171,7 @@ implement install_fallback(f, b, info) = case+ f of
       val () = s.fb_has := On
       val () = fold@(f)
     in release_fallback(old) end
+end
 
 implement font_has_fb(f) =
   case+ f of

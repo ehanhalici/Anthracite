@@ -24,75 +24,64 @@ implement bidi_runs_dispose(runs) = let
   val () = bufn_free(after)
 in bufn_free(levels) end
 
+implement bidi_runs_capacity(runs) = let
+  val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
+in n end
+implement bidi_run_ix(runs,i) = let
+  val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
+in airlock_below(i,n) end
+
 implement bidi_run_active(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_get32(active,k) else anth_die_int() end
+in bufn_get32(active,i) end
 implement bidi_run_set_active(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_set32(active,k,value) else anth_die_void() end
+in bufn_set32(active,i,value) end
 implement bidi_run_map(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_get32(mapping,k) else anth_die_int() end
+in bufn_get32(mapping,i) end
 implement bidi_run_set_map(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_set32(mapping,k,value) else anth_die_void() end
+in bufn_set32(mapping,i,value) end
 implement bidi_run_start(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_get32(starts,k) else anth_die_int() end
+in bufn_get32(starts,i) end
 implement bidi_run_set_start(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_set32(starts,k,value) else anth_die_void() end
+in bufn_set32(starts,i,value) end
 implement bidi_run_end(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_get32(ends,k) else anth_die_int() end
+in bufn_get32(ends,i) end
 implement bidi_run_set_end(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_set32(ends,k,value) else anth_die_void() end
+in bufn_set32(ends,i,value) end
 implement bidi_run_next(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_get32(links,k) else anth_die_int() end
+in bufn_get32(links,i) end
 implement bidi_run_set_next(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_set32(links,k,value) else anth_die_void() end
+in bufn_set32(links,i,value) end
 implement bidi_run_before(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_get32(before,k) else anth_die_int() end
+in bufn_get32(before,i) end
 implement bidi_run_set_before(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_set32(before,k,value) else anth_die_void() end
+in bufn_set32(before,i,value) end
 implement bidi_run_after(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_get32(after,k) else anth_die_int() end
+in bufn_get32(after,i) end
 implement bidi_run_set_after(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_set32(after,k,value) else anth_die_void() end
+in bufn_set32(after,i,value) end
 implement bidi_run_level(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_get32(levels,k) else anth_die_int() end
+in bufn_get32(levels,i) end
 implement bidi_run_set_level(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_set32(levels,k,value) else anth_die_void() end
+in bufn_set32(levels,i,value) end
 implement bidi_run_incoming(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then igt(bufn_get32(incoming,k),0) else anth_die_bool() end
+in igt(bufn_get32(incoming,i),0) end
 implement bidi_run_set_incoming(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-  val k = slot_check(i,n)
-in if k >= 0 then bufn_set32(incoming,k,1) else anth_die_void() end
+in bufn_set32(incoming,i,1) end
