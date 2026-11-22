@@ -90,17 +90,12 @@ in
   end
 end
 
-(* Word f of node i: word 16*i + f of the node table. The word is read under
-   4*w + 4 <= the table's logical length (NODE_BYTES per node), which the owner
-   type bounds by the capacity. A word that is not in a node of the document
-   reads ~1: the "no such link" value of the parent, child and sibling words, an
-   absent node kind (kind_of ~1 is KNone), never a stored start, end or depth. *)
-fun node_word_in{c:nat}(nodes: !BufN(c), w: int): int = let
-  val m = bufn_len(nodes)
-  val [k:int] k = airlock_int(w)
-in
-  if k >= 0 then (if 4*k + 4 <= m then bufn_get32(nodes, k) else ~1) else ~1
-end
+(* Word f of node i: word 16*i + f of the node table. The node comes from the
+   caller (data), so the word is checked once against the capacity (airlock_word
+   stops the process on a node that is not in the table, as the checked reader
+   did); the read itself is then proven. *)
+fun node_word_in{c:nat}(nodes: !BufN(c), w: int): int =
+  bufn_get32(nodes, airlock_word(w, bufn_capacity(nodes)))
 
 fun node_field_get(d: !Doc, i: int, f: int): int =
   case+ d of

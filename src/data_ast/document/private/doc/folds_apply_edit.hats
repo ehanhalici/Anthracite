@@ -154,15 +154,21 @@ fun put_rhist(d: !Doc, h: Hist): void =
       hist_free(old)
     end
 
-(* The byte at logical position i: the physical position is i before the gap
-   and hi + (i - lo) after it. The gap buffer's logical length is its capacity
-   (gap_buf_make), so buf_peek is the total read: a position that is not a byte
-   of the document (i < 0 or i >= length) reads ~1, never a byte value. *)
+(* The byte at logical position i: the physical position is i before the gap and
+   hi + (i - lo) after it. The position comes from the caller (data), so it is
+   checked once against the gap buffer's capacity (airlock_below stops the
+   process on a position that is not a byte of the text, as the checked reader
+   did); the read itself is then proven. *)
+fun gap_byte_in{c:nat}(gap: !BufN(c), p: int): int =
+  bufn_get(gap, airlock_below(p, bufn_capacity(gap)))
+
 implement doc_byte(d, i) =
   case+ d of
   | @DOC(s) => let
       val p = if i < s.lo then i else iadd(s.hi, isub(i, s.lo))
-      val v = buf_peek(s.gap, p)
+      val () = buf_index_var(s.gap)
+      val v = gap_byte_in(s.gap, p)
+      val () = buf_unindex_var(s.gap)
     in
       fold@(d); v
     end

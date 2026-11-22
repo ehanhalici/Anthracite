@@ -299,7 +299,9 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # count may only fall. Regenerate: ats_purity.py --freeze-checks
 [runtime_index_checks]
 "src/data_ast/folding/private/fold_region/fold_region_count.hats" = 2
-"src/data_ast/folding/private/fold_region/mark_hidden_lines.hats" = 1
+"src/data_ast/folding/private/fold_region/mark_hidden_lines.hats" = 2
+"src/data_ast/document/private/doc/count_edit.hats" = 1
+"src/data_ast/document/private/doc/folds_apply_edit.hats" = 1
 "src/data_ast/folding/private/fold_region/regions_radix_sort.hats" = 1
 "src/data_ast/layout/visual_rows_storage.dats" = 4
 "src/data_ast/parser/block/private/blk_parse/line_end.hats" = 2

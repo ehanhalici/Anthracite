@@ -55,21 +55,18 @@ fun stk_depth(stk: !Buf): int = idiv(buf_len(stk), 20)
 (* Frame f, field g of the parser stack: word 5*f + g (frames are 20 bytes).
    The word is looked up through the table's logical length, which the owner
    type states is at most the capacity, so the access is proven with a plain
-   comparison. A word outside the logical length is not on the stack: it reads
-   ~1 (the value stk_top_node already reports for an empty stack) and a store
-   to it is not made. *)
+   check (airlock_word stops the process on a frame that is not on the stack).
+   Callers read a frame only after testing the depth. *)
 fun stk_word_get{c:nat}(stk: !BufN(c), word: int): int = let
   val m = bufn_len(stk)
-  val [w:int] w = airlock_int(word)
 in
-  if w >= 0 then (if 4*w+4 <= m then bufn_get32(stk, w) else ~1) else ~1
+  bufn_get32(stk, airlock_word(word, m))
 end
 
 fun stk_word_set{c:nat}(stk: !BufN(c), word: int, v: int): void = let
   val m = bufn_len(stk)
-  val [w:int] w = airlock_int(word)
 in
-  if w >= 0 then (if 4*w+4 <= m then bufn_set32(stk, w, v) else ()) else ()
+  bufn_set32(stk, airlock_word(word, m), v)
 end
 
 fun stk_get(stk: &Buf >> _, frame: int, fld: int): int = let

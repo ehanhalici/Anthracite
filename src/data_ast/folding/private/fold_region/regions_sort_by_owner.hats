@@ -20,12 +20,12 @@ in
   fold_region_count(regions)
 end
 
-fun sweep_one_region{c:nat}(
-  d: !Doc, regions: &Buf >> _, r: int, hidden: !BufN(c), cover_end: &int >> _
+fun sweep_one_region{c,cr,m,r:nat | m <= cr; 16*r + 16 <= m}(
+  d: !Doc, regions: !BufN(cr), m: int(m), r: int(r), hidden: !BufN(c), cover_end: &int >> _
 ): void = let
-  val owner = fold_region_owner(regions, r)
-  val fend = fold_region_end(regions, r)
-  val off = fold_region_offset(regions, r)
+  val owner = region_at(regions, m, r, 0)
+  val fend = region_at(regions, m, r, 1)
+  val off = region_at(regions, m, r, 2)
 in
   if ilt(owner, cover_end) then ()
   else if fold_has(d, off) then let
@@ -35,16 +35,15 @@ in
   end else ()
 end
 
-(* left = nreg - r regions remain; each step sweeps one. *)
-fun sweep_regions_left {c:nat}{k:nat} .<k>. (
-  left: int(k), d: !Doc, regions: &Buf >> _, r: int, hidden: !BufN(c), cover_end: &int >> _
+(* Every record of the table, under 16*r + 16 <= m: the metric is the bytes left. *)
+fun sweep_regions_left {c,cr,m,r:nat | m <= cr; 16*r <= m} .<m-16*r>. (
+  d: !Doc, regions: !BufN(cr), m: int(m), r: int(r), hidden: !BufN(c), cover_end: &int >> _
 ): void =
-  if left = 0 then ()
-  else let
-    val () = sweep_one_region(d, regions, r, hidden, cover_end)
+  if 16*r + 16 <= m then let
+    val () = sweep_one_region(d, regions, m, r, hidden, cover_end)
   in
-    sweep_regions_left(left - 1, d, regions, iadd(r, 1), hidden, cover_end)
-  end
+    sweep_regions_left(d, regions, m, r + 1, hidden, cover_end)
+  end else ()
 
 implement fold_regions_compute_hidden(d, regions, hidden) = let
   val nlines = doc_nlines(d)
@@ -52,16 +51,15 @@ implement fold_regions_compute_hidden(d, regions, hidden) = let
   val () = buf_zero(hidden)
   val () = buf_set_len(hidden, nlines)
   var cover_end: int = ~1
-  val nreg = fold_region_count(regions)
-
   val () = buf_index_var(hidden)
-  val () = sweep_regions_left(airlock_nat(imax(0, nreg)), d, regions, 0, hidden, cover_end)
+  val () = buf_index_var(regions)
+  val m = bufn_len(regions)
+  val () = sweep_regions_left(d, regions, m, 0, hidden, cover_end)
+  val () = buf_unindex_var(regions)
 in
   buf_unindex_var(hidden)
 end
 
-(* A line outside the table is not hidden; inside it the flag byte is read by the
-   total accessor (buf_peek: ~1 only when the byte does not exist). *)
 implement fold_region_line_hidden(hidden, line) = let
   val v = buf_peek(hidden, line)
 in

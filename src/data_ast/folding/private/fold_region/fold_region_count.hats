@@ -1,15 +1,14 @@
 implement fold_region_count(regions) =
   idiv(buf_len(regions), FR_ENTRY_BYTES)
 
-(* The record index comes from the caller (data). The word is looked up through
-   the table's logical length, which the owner type states is at most the
-   capacity, so the read is proven with a plain comparison; a record outside the
-   table reads ~1 (no stored field is negative). All four readers share it. *)
+(* The record index comes from the caller (data): the word is checked once
+   against the table's logical length (airlock_word stops the process on a record
+   that is not in the table, as the checked reader did), then read proven. All
+   four readers share it. Loops over the table use region_at below instead. *)
 fun region_word_in{c:nat}(regions: !BufN(c), idx: int, field: int): int = let
   val m = bufn_len(regions)
-  val [w:int] w = airlock_int(iadd(imul(idx, FR_ENTRY_WORDS), field))
 in
-  if w >= 0 then (if 4*w+4 <= m then bufn_get32(regions, w) else ~1) else ~1
+  bufn_get32(regions, airlock_word(iadd(imul(idx, FR_ENTRY_WORDS), field), m))
 end
 
 fun region_word(regions: &Buf >> _, idx: int, field: int): int = let
@@ -55,22 +54,29 @@ fun fold_region_append(
   in
   end else ()
 
-(* left = n - i records remain; each step consumes one. *)
-fun fold_region_of_line_left{k:nat} .<k>. (left: int(k), regions: &Buf >> _, line: int, i: int): int =
-  if left = 0 then ~1
-  else if ieq(fold_region_owner(regions, i), line) then i
-  else fold_region_of_line_left(left - 1, regions, line, iadd(i, 1))
+(* Record r under 16*r + 16 <= m <= capacity: all four words are proven. *)
+fun region_at{c,m,r:nat | m <= c; 16*r + 16 <= m}{f:nat | f < 4}(
+  regions: !BufN(c), m: int(m), r: int(r), f: int(f)
+): int = bufn_get32(regions, 4*r + f)
 
-implement fold_region_of_line(regions, line) =
-  fold_region_of_line_left(airlock_nat(fold_region_count(regions)), regions, line, 0)
+(* The first record from r whose word f equals v, or ~1; the metric is the bytes
+   left, so no index is checked. *)
+fun region_find_at{c,m,r:nat | m <= c; 16*r <= m}{f:nat | f < 4} .<m-16*r>. (
+  regions: !BufN(c), m: int(m), r: int(r), f: int(f), v: int
+): int =
+  if 16*r + 16 <= m then
+    (if ieq(region_at(regions, m, r, f), v) then r else region_find_at(regions, m, r + 1, f, v))
+  else ~1
 
-fun fold_region_find_by_offset_left{k:nat} .<k>. (left: int(k), regions: &Buf >> _, off: int, i: int): int =
-  if left = 0 then ~1
-  else if ieq(fold_region_offset(regions, i), off) then i
-  else fold_region_find_by_offset_left(left - 1, regions, off, iadd(i, 1))
+fun region_find{f:nat | f < 4}(regions: &Buf >> _, f: int(f), v: int): int = let
+  val () = buf_index_var(regions)
+  val m = bufn_len(regions)
+  val r = region_find_at(regions, m, 0, f, v)
+  val () = buf_unindex_var(regions)
+in r end
 
-implement fold_region_find_by_offset(regions, off) =
-  fold_region_find_by_offset_left(airlock_nat(fold_region_count(regions)), regions, off, 0)
+implement fold_region_of_line(regions, line) = region_find(regions, 0, line)
+implement fold_region_find_by_offset(regions, off) = region_find(regions, 2, off)
 
 fun line_skip_ws_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int, en: int): int =
   if left = 0 then en

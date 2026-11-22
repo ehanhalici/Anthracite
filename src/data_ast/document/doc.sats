@@ -56,9 +56,7 @@ fun task_next_mark(m: TaskMark): TaskMark
 fun task_mark_byte(m: TaskMark): int
 fun task_aux_code(m: TaskMark): int
 
-(* Node field readers. A node that is not in the table (i < 0 or i >= doc_nnodes)
-   reads ~1 in the integer fields (the parent/child/sibling "none" value; no
-   stored start, end or depth is negative), KNone as kind and Off as flags. *)
+(* Node field readers: a node outside the node table stops the process. *)
 fun doc_node_kind(d: !Doc, i: int): NodeKind
 fun doc_node_start(d: !Doc, i: int): int
 fun doc_node_end(d: !Doc, i: int): int
@@ -142,8 +140,7 @@ fun doc_page_up_move(d: !Doc, nlines: int): void
 fun doc_page_up_select(d: !Doc, nlines: int): void
 fun doc_page_down_move(d: !Doc, nlines: int): void
 fun doc_page_down_select(d: !Doc, nlines: int): void
-(* The byte at position i of the text; ~1 when i is not a position of the text
-   (i < 0 or i >= doc_len): absence is a value, never a byte. *)
+(* The byte at position i of the text; a position outside it stops the process. *)
 fun doc_byte(d: !Doc, i: int): int
 fun doc_slice(d: !Doc, a: int, b: int, dst: ptr, cap: int): int
 fun doc_slice_buf(d: !Doc, a: int, b: int, dst: !Buf, cap: int): int

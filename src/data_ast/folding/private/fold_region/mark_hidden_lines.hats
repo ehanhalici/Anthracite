@@ -1,6 +1,6 @@
-(* Mark the lines of [line, finish) that the table holds: the range is
-   intersected with [0, capacity), so every store is proven (static bounds)
-   and a line outside the table is not marked (it does not exist). *)
+(* Mark the lines of [line, finish). The two ends come from the document (data),
+   so each is checked once against the capacity (airlock_below stops the process
+   on a line the table does not hold); the stores between are proven. *)
 fun mark_up{c,i,t:nat | t <= c; i <= t} .<t-i>. (
   hidden: !BufN(c), i: int(i), t: int(t)
 ): void =
@@ -8,17 +8,15 @@ fun mark_up{c,i,t:nat | t <= c; i <= t} .<t-i>. (
     val () = bufn_set(hidden, i, 1)
   in mark_up(hidden, i + 1, t) end else ()
 
-fun clamp_low(x: int): [s:nat] int(s) = let
-  val [i:int] i = airlock_int(x)
-in if i < 0 then 0 else i end
-
-fun clamp_cap{c:nat}(x: int, cap: int(c)): [e:nat | e <= c] int(e) = let
-  val [i:int] i = airlock_int(x)
-in if i < 0 then 0 else (if i < cap then i else cap) end
-
 fun mark_hidden_lines {c:nat}(hidden: !BufN(c), line: int, finish: int): void = let
-  val start = clamp_low(line)
-  val stop = clamp_cap(finish, bufn_capacity(hidden))
+  val cap = bufn_capacity(hidden)
+  val [l:int] l = airlock_int(line)
+  val [f:int] f = airlock_int(finish)
 in
-  if start < stop then mark_up(hidden, start, stop) else ()
+  if l < f then let
+    val first = airlock_below(l, cap)
+    val last = airlock_below(f - 1, cap)
+  in
+    if first <= last then mark_up(hidden, first, last + 1) else ()
+  end else ()
 end
