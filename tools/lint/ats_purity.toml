@@ -200,20 +200,13 @@ reason = "Depth-first vault search for a relative name; the static depth index d
 # time. Frozen at the current count; lower an entry when code moves to BufN.
 # Regenerate: ats_purity.py --freeze-offsets
 [dynamic_buf_offsets]
-"src/config/private/conf/conf_set_active_vault.hats" = 1
-"src/config/private/conf/extract_vault_name.hats" = 4
-"src/config/private/conf/read_file.hats" = 5
 "src/core_runtime/application.dats" = 1
-"src/data_ast/document/doc_anchor.dats" = 2
 "src/data_ast/document/private/doc/count_edit.hats" = 1
 "src/data_ast/document/private/doc/folds_apply_edit.hats" = 2
 "src/data_ast/document/private/doc/gap_room.hats" = 3
 "src/data_ast/document/private/doc/hist_free.hats" = 1
 "src/data_ast/folding/private/fold_region/fold_region_count.hats" = 1
 "src/data_ast/folding/private/fold_region/regions_sort_by_owner.hats" = 1
-"src/data_ast/layout/private/doc_geometry_owner.hats" = 2
-"src/data_ast/layout/private/doc_visual_index_impl.hats" = 2
-"src/data_ast/selftest/ast_test.dats" = 1
 "src/data_font/glyph/core/glyph_component.dats" = 1
 "src/data_font/glyph/pass/glyph_pass_ligature_input.dats" = 2
 "src/data_font/glyph/pass/glyph_pass_window_match.dats" = 1
@@ -305,13 +298,6 @@ reason = "Depth-first vault search for a relative name; the static depth index d
 "tests/text/bidi/bidi_fixture_parse.dats" = 1
 "tests/text/normalization/normalization_conformance.dats" = 1
 "tests/workspace/visual_layout_cases.dats" = 3
-"tools/script/script_aliases_query.dats" = 7
-"tools/script/script_aliases_read.dats" = 3
-"tools/script/script_extensions_source.dats" = 11
-"tools/script/script_extensions_write.dats" = 8
-"tools/script/script_source_compile.dats" = 2
-"tools/script/script_source_range.dats" = 12
-"tools/unicode/unicode_compile.dats" = 12
 
 # tools/lint/c_bindings.py: a "mac#" binding whose C name is a function-like macro
 # has no C prototype, so its ATS types cannot be checked. Project macros are
