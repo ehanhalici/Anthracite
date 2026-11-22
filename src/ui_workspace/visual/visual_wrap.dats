@@ -227,14 +227,13 @@ in @{line=line,a=a,b=imax(a,b),target=line_target_width_kind(k,key.width),style=
    instead of shaping (VISUAL_ROW_PENDING_WIDTH) and returns 1 for it. *)
 fun one(f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows,line: int,cur: &int >> _,scratch: &Buf >> _,exact: bool): int = let
   val input=visual_wrap_line_input(d,rows,line,cur)
-  val+ VisualRows(text,map,lines,data,count,key,plans)=rows val ()=buf_set32(lines,line,count)
+  val ()=visual_rows_close_line(rows,line)
 in if not(input.shaped) then let val ()=append_known(rows,input.a,input.b,line,0,0,input.style) in 0 end
   else if not(exact) then let val ()=append_known(rows,input.a,input.b,line,0,VISUAL_ROW_PENDING_WIDTH,input.style) in 1 end
   else let val ()=performance_note(PERF_WRAP_LINES,1)
     val ()=wrap_projected_line(f,rows,line,input.a,input.b,input.target,input.style,scratch) in 0 end end
 
-fun close_lines(rows: !VisualRows,line: int): void = let
-  val+ VisualRows(t,m,l,data,count,key,plans)=rows in buf_set32(l,line,count) end
+fun close_lines(rows: !VisualRows,line: int): void = visual_rows_close_line(rows,line)
 
 fun lines{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows,i: int,
   cur: &int >> _,scratch: &Buf >> _,exact: bool,pending: int): int =
@@ -269,8 +268,8 @@ fun line_pair(lines: &Buf >> _,line: int): @(int,int) = let
 in r end
 fun copy_line(rows: &VisualRows >> VisualRows,old_lines: &Buf >> _,old_data: !Buf,line: int): void = let
   val pair=line_pair(old_lines,line) val first=pair.0 val count=isub(pair.1,first)
+  val ()=visual_rows_close_line(rows,line)
   val+ ~VisualRows(t,m,l,data0,n,k,plans)=rows var data: Buf=data0
-  val ()=buf_set32(l,line,n)
   val row_bytes=imul(VISUAL_ROW_WORDS,WORD32_BYTES)
   val ()=buf_ensure(data,imul(iadd(n,count),row_bytes))
   val ()=buf_copy_range(data,imul(n,row_bytes),old_data,imul(first,row_bytes),imul(count,row_bytes))
@@ -432,9 +431,9 @@ fun take_shaped(rows: &VisualRows >> VisualRows,shaped: !VisualShaped,line: int)
   val line_rec=shaped_line(shaped,line)
   val first=line_rec.0
   val rowcount=line_rec.1
+  val ()=visual_rows_close_line(rows,line)
   val+ VisualShaped(source,index,paragraphs,count)=shaped
   val+ ~VisualRows(t,m,l,data0,n,k,plans)=rows var data: Buf=data0
-  val ()=buf_set32(l,line,n)
   val row_bytes=imul(VISUAL_ROW_WORDS,WORD32_BYTES)
   val ()=buf_ensure(data,imul(iadd(n,rowcount),row_bytes))
   val ()=buf_copy_range(data,imul(n,row_bytes),source,imul(first,row_bytes),imul(rowcount,row_bytes))

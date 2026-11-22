@@ -84,6 +84,16 @@ implement visual_rows_at(rows,i) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
   val ()=buf_index_var(d) val ()=bufn_reserve(d,36*count) val row=row_read(d,count,i) val ()=buf_unindex_var(d)
   prval ()=fold@(rows)
 in row end
+implement visual_rows_first(rows,line) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
+  val ()=buf_index_var(l) val v=word_at(l,line) val ()=buf_unindex_var(l)
+  prval ()=fold@(rows)
+in v end
+(* The line table is grown to hold word `line` first, so the store is proven. *)
+implement visual_rows_close_line(rows,line) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
+  val at=airlock_nat(line)
+  val ()=buf_index_var(l) val ()=bufn_reserve(l,4*at+4) val ()=bufn_set32(l,at,n) val ()=buf_unindex_var(l)
+  prval ()=fold@(rows)
+in () end
 implement visual_rows_offset(rows,source) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
   val ()=buf_index_var(m) val v=word_at(m,source) val ()=buf_unindex_var(m)
   prval ()=fold@(rows)

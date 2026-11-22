@@ -52,6 +52,9 @@ fun visual_key_context_matches(a: VisualKey,b: VisualKey): bool
 fun visual_rows_count(rows: !VisualRows,line: int): int
 fun visual_rows_at(rows: !VisualRows,index: int): VisualRow
 fun visual_rows_offset(rows: !VisualRows,source: int): int
+(* Line table: word `line` is the first row of that line. close_line stores the current row count there. *)
+fun visual_rows_first(rows: !VisualRows,line: int): int
+fun visual_rows_close_line(rows: !VisualRows,line: int): void
 fun visual_rows_find(rows: !VisualRows,offset: int): int
 fun visual_rows_append(rows: &VisualRows >> VisualRows,row: VisualRow): void
 fun visual_rows_line_pending(rows: !VisualRows,line: int): bool

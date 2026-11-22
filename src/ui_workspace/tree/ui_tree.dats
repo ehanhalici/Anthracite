@@ -17,12 +17,20 @@ staload "os/diag.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 
+(* Row n of the meta table (4 words): the table is grown to hold it first, so the
+   four stores are proven. *)
+fun tree_row_store(meta: &Buf >> _, n: int, depth: int, isdir: DirMark, text_off: int, path_len: int): void = let
+  val k = airlock_nat(n)
+  val () = buf_index_var(meta)
+  val () = bufn_reserve(meta, 16 * k + 16)
+  val () = bufn_set32(meta, 4 * k, depth)
+  val () = bufn_set32(meta, 4 * k + 1, dir_mark_int(isdir))
+  val () = bufn_set32(meta, 4 * k + 2, text_off)
+  val () = bufn_set32(meta, 4 * k + 3, path_len)
+in buf_unindex_var(meta) end
+
 fun tree_add(meta: &Buf >> _, text: &Buf >> _, n: &int >> _, depth: int, isdir: DirMark, path: !Buf): void = let
-  val () = buf_ensure(meta, imul(iadd(n, 1), 16))
-  val () = buf_set32(meta, imul(n, 4), depth)
-  val () = buf_set32(meta, iadd(imul(n, 4), 1), dir_mark_int(isdir))
-  val () = buf_set32(meta, iadd(imul(n, 4), 2), buf_len(text))
-  val () = buf_set32(meta, iadd(imul(n, 4), 3), buf_len(path))
+  val () = tree_row_store(meta, n, depth, isdir, buf_len(text), buf_len(path))
   val () = buffer_append_range(text, path, 0, buf_len(path))
 in
   n := iadd(n, 1)

@@ -45,7 +45,7 @@ fun draw_tab_drag_overlay(f: !Font, r: !Rend, s: &App_record, ox: int, pw: int, 
     val mid = iadd(ox, half)
     val th = s.tb_h
     val eh = isub(h, th)
-    val dp = if s.dragi >= 0 andalso s.dragi < buf_len(s.tab_pane) then buf_get(s.tab_pane, s.dragi) else 0
+    val dp = tab_pane_at(s.tab_pane, s.dragi)
     val () = if not(is_on(s.split)) then (
       if ige(s.hoverx, mid) andalso ige(s.hovery, th) then
         draw_drop_target(f, r, mid, th, isub(pw, half), eh, "Bolunmus Sayfa Ac")

@@ -43,7 +43,7 @@ in
 end
 
 fun validate_pane_left(s: &App_record >> _, n: int): void = let
-  val act_ok = ige(s.active, 0) andalso ilt(s.active, n) andalso ieq(buf_get(s.tab_pane, s.active), 0)
+  val act_ok = ige(s.active, 0) andalso ilt(s.active, n) andalso ieq(tab_pane_at(s.tab_pane, s.active), 0)
 in
   if not(act_ok) then let
     val f_left = tab_pane_find_first(s.tab_pane, 0)
@@ -52,7 +52,7 @@ in
 end
 
 fun validate_pane_right(s: &App_record >> _, n: int): void = let
-  val right_ok = ige(s.righti, 0) andalso ilt(s.righti, n) andalso ieq(buf_get(s.tab_pane, s.righti), 1)
+  val right_ok = ige(s.righti, 0) andalso ilt(s.righti, n) andalso ieq(tab_pane_at(s.tab_pane, s.righti), 1)
 in
   if not(right_ok) then let
     val f_right = tab_pane_find_first(s.tab_pane, 1)

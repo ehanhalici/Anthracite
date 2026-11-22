@@ -24,14 +24,13 @@ fun tab_pane_shift_down{c,k,i:nat | i + k + 1 <= c} .<k>. (b: !BufN(c), i: int(i
     tab_pane_shift_down(b, i + 1, left - 1)
   end
 
-(* The shifted range [i, n) lies inside the table; bufn_reserve states that as a
-   static index (a no-op while the length is inside the capacity). *)
-fun tab_pane_shift_span{c:nat}(b: &BufN(c) >> BufN(c2), i: int, n: int): #[c2:nat] void = let
-  val a = airlock_nat(imax(0, i))
-  val k = airlock_nat(imax(0, isub(isub(n, 1), i)))
-  val () = bufn_reserve(b, a + k + 1)
+(* The shifted range [i, len) lies inside the table: bufn_len is bounded by the
+   capacity (a static index). *)
+fun tab_pane_shift_span{c:nat}(b: !BufN(c), i: int): void = let
+  val [l:int] l = bufn_len(b)
+  val [a:int] a = airlock_int(i)
 in
-  if i >= isub(n, 1) then () else tab_pane_shift_down(b, a, k)
+  if a >= 0 then (if a < l - 1 then tab_pane_shift_down(b, a, l - 1 - a) else ()) else ()
 end
 
 fun tab_pane_del_at(b: &Buf >> _, ti: int): void = let
@@ -39,7 +38,7 @@ fun tab_pane_del_at(b: &Buf >> _, ti: int): void = let
 in
   if ti >= 0 andalso ti < n then let
     val () = buf_index_var(b)
-    val () = tab_pane_shift_span(b, ti, n)
+    val () = tab_pane_shift_span(b, ti)
     val () = buf_unindex_var(b)
     val () = buf_set_len(b, isub(n, 1))
   in
@@ -73,7 +72,7 @@ in
 end
 
 fun tree_open_existing(s: &App_record >> _, ts: Tabs, existing: int): Tabs = let
-  val pane = if ilt(existing, buf_len(s.tab_pane)) then buf_get(s.tab_pane, existing) else 0
+  val pane = tab_pane_at(s.tab_pane, existing)
   val () = if ieq(pane, 1) then (s.righti := existing; s.focus := On; s.cursor_pane := 1)
            else (s.active := existing; s.focus := Off; s.cursor_pane := 0)
   val () = sync_open_dirs_from_tree(s)
@@ -109,7 +108,7 @@ fun push_replaced_history(
   end else ()
 
 fun preview_focus_pane(s: &App_record >> _, act: int): void = let
-  val pane = if ilt(act, buf_len(s.tab_pane)) then buf_get(s.tab_pane, act) else 0
+  val pane = tab_pane_at(s.tab_pane, act)
   val () = if ieq(pane, 1) then (s.righti := act; s.focus := On)
            else (s.active := act; s.focus := Off)
 in
@@ -160,7 +159,7 @@ fun tree_open_new_tab(s: &App_record >> _, ts: Tabs, path: Buf): Tabs = let
   val n = tabs_len(res)
   val act = isub(n, 1)
   val () = sync_tab_pane(s.tab_pane, n, s.split, s.righti)
-  val () = if ige(act, 0) andalso ilt(act, buf_len(s.tab_pane)) then buf_set(s.tab_pane, act, origin_pane) else ()
+  val () = tab_pane_put(s.tab_pane, act, origin_pane)
   val () = if ieq(origin_pane, 1) andalso is_on(s.split) then (s.righti := act; s.focus := On; s.cursor_pane := 1)
            else (s.active := act; s.focus := Off; s.cursor_pane := 0)
   val () = sync_open_dirs_from_tree(s)

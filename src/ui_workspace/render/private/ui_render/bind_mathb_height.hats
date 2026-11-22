@@ -39,33 +39,58 @@ in
   end else ()
 end
 
+(* The media index is word 0 (the parse generation it was built for) followed by
+   one node word per image/embed/math block. bufn_len is a static index bounded
+   by the capacity, so the word loops below are proven. *)
 fun media_index_append(index: &Buf >> _,node: int): void = let
-  val length=buf_len(index) val ()=buf_ensure(index,iadd(length,WORD32_BYTES))
-  val ()=buf_set32(index,idiv(length,WORD32_BYTES),node)
+  val length=buf_len(index)
+  val k=airlock_nat(idiv(length,WORD32_BYTES))
+  val ()=buf_index_var(index)
+  val ()=bufn_reserve(index,4*k+4)
+  val ()=bufn_set32(index,k,node)
+  val ()=buf_unindex_var(index)
 in buf_set_len(index,iadd(length,WORD32_BYTES)) end
+fun media_index_stamp(index: &Buf >> _,generation: int): void = let
+  val ()=buf_index_var(index)
+  val ()=bufn_reserve(index,4)
+  val ()=bufn_set32(index,0,generation)
+in buf_unindex_var(index) end
+fun media_index_current_in{c:nat}(index: !BufN(c),generation: int): bool = let
+  val [l:int] l=bufn_len(index)
+in if l >= 4 then ieq(bufn_get32(index,0),generation) else false end
+fun media_index_current(index: &Buf >> _,generation: int): bool = let
+  val ()=buf_index_var(index)
+  val r=media_index_current_in(index,generation)
+  val ()=buf_unindex_var(index)
+in r end
 fun media_index_fill{n:nat} .<n>. (left: int(n),d: !Doc,index: &Buf >> _,i: int): void =
   if left = 0 then () else let val k=doc_node_kind(d,i)
     val ()=if is_kind(k,KImage) orelse is_kind(k,KEmbed) orelse is_kind(k,KMathb) then media_index_append(index,i) else ()
   in media_index_fill(left-1,d,index,iadd(i,1)) end
 fun media_index_prepare(d: !Doc,index: &Buf >> _): void =
-  if ige(buf_len(index),WORD32_BYTES) andalso ieq(buf_get32(index,0),doc_parse_generation(d)) then () else let
+  if media_index_current(index,doc_parse_generation(d)) then () else let
     val ()=performance_note(PERF_MEDIA_INDEX_BUILDS,1)
     val ()=buf_ensure(index,WORD32_BYTES) val ()=buf_set_len(index,WORD32_BYTES)
     val ()=media_index_fill(airlock_nat(doc_nnodes(d)),d,index,0)
-  in buf_set32(index,0,doc_parse_generation(d)) end
-fun bind_media_index{n:nat} .<n>. (left: int(n),f: !Font,d: !Doc,c: &Cache >> _,r: !Rend,
-  vault: !Buf,lh: int,colw: int,index: !Buf,i: int): void =
-  if left = 0 then () else let
-    val node=buf_get32(index,i) val previous=work_scope(c)
-    val ()=if work_in_band(d,node,c) andalso not(is_on(doc_node_hidden(d,node))) then let
-      val ()=work_focus(d,node,c)
-    in bind_one(f,d,node,c,r,vault,lh,colw) end else ()
-    val ()=work_set_scope(c,previous)
-  in bind_media_index(left-1,f,d,c,r,vault,lh,colw,index,iadd(i,1)) end
+  in media_index_stamp(index,doc_parse_generation(d)) end
+fun bind_media_index{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (f: !Font,d: !Doc,cc: &Cache >> _,r: !Rend,
+  vault: !Buf,lh: int,colw: int,index: !BufN(c),i: int(i),w: int(w)): void =
+  if i >= w then () else let
+    val node=bufn_get32(index,i) val previous=work_scope(cc)
+    val ()=if work_in_band(d,node,cc) andalso not(is_on(doc_node_hidden(d,node))) then let
+      val ()=work_focus(d,node,cc)
+    in bind_one(f,d,node,cc,r,vault,lh,colw) end else ()
+    val ()=work_set_scope(cc,previous)
+  in bind_media_index(f,d,cc,r,vault,lh,colw,index,i+1,w) end
+fun bind_media_all{c:nat}(f: !Font,d: !Doc,cc: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,index: !BufN(c)): void = let
+  val w=bufn_len(index)/4
+in if w >= 1 then bind_media_index(f,d,cc,r,vault,lh,colw,index,1,w) else () end
 fun bind_media(f: !Font,d: !Doc,c: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,i: int): void = let
   var index=doc_media_take(d) val ()=media_index_prepare(d,index)
-  val ()=bind_media_index(airlock_nat(isub(idiv(buf_len(index),WORD32_BYTES),1)),f,d,c,r,vault,lh,colw,index,1)
-  val ()=buf_set32(index,0,doc_parse_generation(d))
+  val ()=buf_index_var(index)
+  val ()=bind_media_all(f,d,c,r,vault,lh,colw,index)
+  val ()=buf_unindex_var(index)
+  val ()=media_index_stamp(index,doc_parse_generation(d))
 in doc_media_put(d,index) end
 
 (* Top-level documents drawn in a viewport shape only the visible band now and
@@ -82,17 +107,22 @@ fun prepare_layout_geometry(f: !Font,r: !Rend,d: !Doc,c: !Cache,lh: int,colw: in
     val ()=visual_layout_prepare(f,r,d,colw,viewmode)
     val is_read = (if is_view_read(viewmode) then 1 else 0)
   in doc_layout_mode(d,lh,is_read,colw) end
-fun seed_media_index{n:nat} .<n>. (left: int(n),d: !Doc,index: !Buf,i: int,lh: int): void =
-  if left = 0 then () else let
-    val node=buf_get32(index,i) val k=doc_node_kind(d,node)
+fun seed_media_index{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (d: !Doc,index: !BufN(c),i: int(i),w: int(w),lh: int): void =
+  if i >= w then () else let
+    val node=bufn_get32(index,i) val k=doc_node_kind(d,node)
     val estimate=if is_kind(k,KEmbed) then iadd(imul(lh,EMBED_ESTIMATED_LINES),EMBED_FRAME_PADDING_PIXELS)
       else if is_kind(k,KMathb) then doc_math_block_height(lh) else imul(lh,EMBED_ESTIMATED_LINES)
     val ()=if media_in_view(d,node) andalso not(is_on(doc_node_hidden(d,node))) andalso ile(doc_node_height(d,node),0) then
       (doc_set(d,node,NF_HEIGHT,estimate);doc_set(d,node,NF_AUX,estimate);doc_bump_ver(d)) else ()
-  in seed_media_index(left-1,d,index,iadd(i,1),lh) end
+  in seed_media_index(d,index,i+1,w,lh) end
+fun seed_media_all{c:nat}(d: !Doc,index: !BufN(c),lh: int): void = let
+  val w=bufn_len(index)/4
+in if w >= 1 then seed_media_index(d,index,1,w,lh) else () end
 fun seed_media(d: !Doc,lh: int): void = let
   var index=doc_media_take(d) val ()=media_index_prepare(d,index)
-  val ()=seed_media_index(airlock_nat(isub(idiv(buf_len(index),WORD32_BYTES),1)),d,index,1,lh)
+  val ()=buf_index_var(index)
+  val ()=seed_media_all(d,index,lh)
+  val ()=buf_unindex_var(index)
 in doc_media_put(d,index) end
 (* Convergence loop (layout stabilises when no media height changes): no measure exists;
    running out of fuel keeps the last computed height instead of aborting. *)

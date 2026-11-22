@@ -38,18 +38,19 @@ in @(if valid then marker else ~1,endpos) end
 fun block_rank(kind: NodeKind): int =
   if is_kind(kind,KLi) then 3 else if is_kind(kind,KPara) then 2
   else if is_kind(kind,KQuote) orelse is_kind(kind,KCallout) orelse is_kind(kind,KTable) orelse is_kind(kind,KCode) then 1 else 0
-(* The owner stack holds node words; its length never exceeds its capacity
-   (owner invariant), and bufn_reserve states that as a static index (a no-op
-   while it holds), so the words below the length are proven. *)
-fun stack_top{l:nat | l >= 4}(stack: &Buf >> _,length: int(l)): int = let
+(* The owner stack holds node words; bufn_len is bounded by the capacity (a
+   static index), so the words below the length are proven. *)
+fun stack_top{c:nat}(stack: !BufN(c)): int = let
+  val [l:int] l=bufn_len(stack)
+in if l < 4 then ~1 else bufn_get32(stack,l/4-1) end
+fun stack_top_open(stack: &Buf >> _): int = let
   val () = buf_index_var(stack)
-  val () = bufn_reserve(stack,4*(length/4))
-  val v = bufn_get32(stack,length/4-1)
+  val v = stack_top(stack)
   val () = buf_unindex_var(stack)
 in v end
 fun stack_trim{n:nat} .<n>. (left: int(n),d: !Doc,stack: &Buf >> _,point: int): void =
   if left = 0 then () else let val length=airlock_nat(buf_len(stack))
-  in if length < 4 then () else let val node=stack_top(stack,length)
+  in if length < 4 then () else let val node=stack_top_open(stack)
     in if ile(doc_node_end(d,node),point) then let val ()=buf_set_len(stack,length-4)
       in stack_trim(left-1,d,stack,point) end else () end end
 fun stack_push(stack: &Buf >> _,node: int): void = let val length=airlock_nat(buf_len(stack))
@@ -81,10 +82,9 @@ fun owner_choose{c,n:nat | 4*n <= c}{i:nat | i <= n} .<n-i>. (d: !Doc,stack: !Bu
   in if is_kind(kind,KCode) andalso ilt(marker,doc_node_end(d,node)) then ~2
     else owner_choose(d,stack,count,marker,i+1,if ige(candidate,rank) then node else best,imax(rank,candidate)) end
 fun owner_choose_open(d: !Doc,stack: &Buf >> _,marker: int): int = let
-  val n=airlock_nat(idiv(buf_len(stack),WORD32_BYTES))
   val ()=buf_index_var(stack)
-  val ()=bufn_reserve(stack,4*n)
-  val node=owner_choose(d,stack,n,marker,0,~1,0)
+  val [l:int] l=bufn_len(stack)
+  val node=owner_choose(d,stack,l/4,marker,0,~1,0)
   val ()=buf_unindex_var(stack)
 in node end
 fun block_target(d: !Doc,stack: &Buf >> _,cursor: &int >> _,start: int,marker: int,finish: int,run: &ParagraphRun >> _): AnchorTarget = let

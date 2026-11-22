@@ -1,34 +1,32 @@
-(* The top frame sits in the last four words of the used bytes. Owner invariant:
-   the length never exceeds the capacity; bufn_reserve re-establishes it as a
-   static fact (it is a no-op while it holds), so the frame words are proven. *)
-fun stack_top_get{f:nat | f < 4}(stk: &Buf >> _, fld: int(f), empty: int): int = let
-  val [l:int] l = airlock_int(buf_len(stk))
+(* The top frame sits in the last four words of the used bytes: bufn_len is a
+   static index bounded by the capacity, so the frame words are proven. *)
+fun stack_top_get{c:nat}{f:nat | f < 4}(stk: !BufN(c), fld: int(f), empty: int): int = let
+  val [l:int] l = bufn_len(stk)
 in
-  if l < 16 then empty
-  else let
-    val () = buf_index_var(stk)
-    val () = bufn_reserve(stk, 4 * (l / 4))
-    val v = bufn_get32(stk, l / 4 - 4 + fld)
-    val () = buf_unindex_var(stk)
-  in v end
+  if l < 16 then empty else bufn_get32(stk, l / 4 - 4 + fld)
 end
 
-fun stack_top_line(stk: &Buf >> _): int = stack_top_get(stk, STACK_FLD_LINE, ~1)
-fun stack_top_ind(stk: &Buf >> _): int = stack_top_get(stk, STACK_FLD_IND, ~1)
-fun stack_top_rank(stk: &Buf >> _): int = stack_top_get(stk, STACK_FLD_RANK, 0)
-fun stack_top_last(stk: &Buf >> _): int = stack_top_get(stk, STACK_FLD_LAST, ~1)
+fun stack_top_open{f:nat | f < 4}(stk: &Buf >> _, fld: int(f), empty: int): int = let
+  val () = buf_index_var(stk)
+  val v = stack_top_get(stk, fld, empty)
+  val () = buf_unindex_var(stk)
+in v end
+
+fun stack_top_line(stk: &Buf >> _): int = stack_top_open(stk, STACK_FLD_LINE, ~1)
+fun stack_top_ind(stk: &Buf >> _): int = stack_top_open(stk, STACK_FLD_IND, ~1)
+fun stack_top_rank(stk: &Buf >> _): int = stack_top_open(stk, STACK_FLD_RANK, 0)
+fun stack_top_last(stk: &Buf >> _): int = stack_top_open(stk, STACK_FLD_LAST, ~1)
+
+fun stack_set_top_last_in{c:nat}(stk: !BufN(c), last: int): void = let
+  val [l:int] l = bufn_len(stk)
+in
+  if l < 16 then () else bufn_set32(stk, l / 4 - 4 + STACK_FLD_LAST, last)
+end
 
 fun stack_set_top_last(stk: &Buf >> _, last: int): void = let
-  val [l:int] l = airlock_int(buf_len(stk))
-in
-  if l < 16 then ()
-  else let
-    val () = buf_index_var(stk)
-    val () = bufn_reserve(stk, 4 * (l / 4))
-    val () = bufn_set32(stk, l / 4 - 4 + STACK_FLD_LAST, last)
-    val () = buf_unindex_var(stk)
-  in end
-end
+  val () = buf_index_var(stk)
+  val () = stack_set_top_last_in(stk, last)
+in buf_unindex_var(stk) end
 
 fun stack_extend_last(stk: &Buf >> _, line: int): void = let
   val last = stack_top_last(stk)

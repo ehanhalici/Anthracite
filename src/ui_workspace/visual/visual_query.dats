@@ -43,7 +43,7 @@ fun line{n:nat} .<n>. (fuel: int(n),d: !Doc,y: int,lo: int,hi: int): int =
   in if ile(doc_line_y(d,mid),y) then line(fuel-1,d,y,iadd(mid,1),hi) else line(fuel-1,d,y,lo,mid) end
 fun click(f: !Font,d: !Doc,rows: !VisualRows,x: int,y: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): int = let
   val yy=iadd(isub(y,oy),scroll) val li=line(airlock_nat(32),d,yy,0,doc_nlines(d))
-  val+ VisualRows(t,m,l,data,count,key,plans)=rows val base_i=buf_get32(l,li)
+  val base_i=visual_rows_first(rows,li)
   val row0=visual_rows_at(rows,base_i)
   val rel_y=imax(0,isub(isub(yy,doc_line_y(d,li)),row0.top))
   val ordinal=imin(isub(visual_rows_count(rows,li),1),idiv(rel_y,imax(1,row0.height)))
