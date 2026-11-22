@@ -215,16 +215,20 @@ in if room then let
    read before the CAS: if the CAS wins, nobody can have overwritten it,
    because the producer never reuses a slot until `head` has passed it. *)
 (* A failed CAS means another thief took the slot, so every retry follows
-   someone's progress; MAX_REC_FUEL consecutive losses is a broken ring. *)
+   someone's progress. CAS_RETRY_LIMIT is a contention cap, not termination
+   fuel and not a proof: the loop is lock-free, its length depends on other
+   threads. Reaching the cap is a visible k_die (a broken ring), never a
+   silent result. The decreasing argument only gives the recursion a metric. *)
+macdef CAS_RETRY_LIMIT = 268435456
 fun job_claim_at{f:nat} .<f>. (fuel: int f, v: wid, head: uint): @(bool, int, ptr) =
-  if fuel = 0 then let val () = k_die("job_claim fuel") in @(false, 0, the_null_ptr) end
+  if fuel = 0 then let val () = k_die("job_claim retry limit") in @(false, 0, the_null_ptr) end
   else let val tail = k_tail_acquire(v, RING_JOBS) in
   if head = tail then @(false, 0, the_null_ptr) else let
     val s = ring_index(head)
     val kind = k_slot_kind(v, RING_JOBS, s) val payload = k_slot_payload(v, RING_JOBS, s)
   in if k_head_cas(v, RING_JOBS, head, g0uint_add_uint(head, uint_of(1))) then @(true, kind, payload)
      else job_claim_at(fuel - 1, v, k_head_acquire(v, RING_JOBS)) end end
-fun job_claim(v: wid): @(bool, int, ptr) = job_claim_at(airlock_nat(MAX_REC_FUEL), v, k_head_acquire(v, RING_JOBS))
+fun job_claim(v: wid): @(bool, int, ptr) = job_claim_at(airlock_nat(CAS_RETRY_LIMIT), v, k_head_acquire(v, RING_JOBS))
 fun job_empty(v: wid): bool = k_head_acquire(v, RING_JOBS) = k_tail_acquire(v, RING_JOBS)
 
 (* ---- worker side ---- *)
