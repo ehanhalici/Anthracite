@@ -19,7 +19,7 @@ fun members{n:nat} .<n>. (left: int(n),a: !NativeTextAnalysis,item: NativeTextIt
   if left = 0 then true else member(a,item,index) andalso members(left-1,a,item,iadd(index,1))
 fun coverage{fuel:nat} .<fuel>. (fuel: int(fuel),a: !NativeTextAnalysis,items: !NativeTextItems,
   row: int,start: int): bool =
-  if fuel = 0 then let val dead=native_items_fuel_failed() in false end
+  if fuel = 0 then false
   else if ige(row,native_text_items_count(items)) then ieq(start,native_text_analysis_count(a)) else let
     val item=native_text_items_at(items,row) val script=native_text_analysis_script(a,item.start)
     val good=ieq(item.start,start) andalso igt(item.finish,start) andalso boundary(a,item.start)
@@ -28,7 +28,7 @@ fun coverage{fuel:nat} .<fuel>. (fuel: int(fuel),a: !NativeTextAnalysis,items: !
       andalso members(airlock_nat(isub(item.finish,item.start)),a,item,item.start)
   in good andalso coverage(fuel-1,a,items,iadd(row,1),item.finish) end
 fun starts{fuel:nat} .<fuel>. (fuel: int(fuel),items: !NativeTextItems,row: int,index: int): bool =
-  if fuel = 0 then let val dead=native_items_fuel_failed() in false end
+  if fuel = 0 then false
   else if ige(row,native_text_items_count(items)) then false else let val item=native_text_items_at(items,row)
   in ieq(item.start,index) orelse starts(fuel-1,items,iadd(row,1),index) end
 fun rtl(item: NativeTextItem): bool = case+ native_text_item_direction(item) of

@@ -12,8 +12,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-(* Invariant: the bound nodes were collected from this list in order, so the walk meets all of them. *)
-fun bind_invariant(): void = anth_die_void()
+(* The bound nodes were collected from this list in order (glyph_run_selection); a walk that does not meet all of them is reported as false. *)
 fun bound{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int,owner: int,offset: int,weight: int): void = let
   val core=glyph_storage_core(s,node)
   val a=glyph_run_association(s,meta,node)
@@ -23,8 +22,8 @@ fun bound{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int,owner: int,off
     component=isub(iadd(offset,component),1),components=1,multiplied=core.multiplied,unicodeKind=core.unicodeKind,ignorable=core.ignorable}
 in glyph_storage_set_core(s,node,updated) end
 fun walk{n,c,d,k,r,i:nat | 4*k <= c; 4*k <= d; i <= k} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),count: int(k),
-  owner: int,node: int,index: int(i),offset: int,weight: int): void =
-  if index = count then () else if left = 0 then bind_invariant() else let
+  owner: int,node: int,index: int(i),offset: int,weight: int): bool =
+  if index = count then true else if left = 0 then false else let
     val links=glyph_storage_links(s,node)
   in if ieq(node,bufn_get32(nodes,index)) then walk(left-1,s,meta,nodes,weights,count,owner,links.next,
       index+1,iadd(offset,weight),bufn_get32(weights,index))

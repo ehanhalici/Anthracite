@@ -14,8 +14,9 @@ fun dispatch{c,d:nat}(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run
 fun selected{c,d:nat}(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
   output: &Buf >> Buf,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = let
-  val h=glyph_substitution_entry_header(e) and current=glyph_run_query(run,node)
-in if not(glyph_pass_selected(o.selection,current.core.mask)) orelse not(glyph_metadata_allows_core(b,m,h.flags,h.markSet,current.core))
+  val info=glyph_substitution_entry_info(e) and current=glyph_run_query(run,node) val h=info.header
+in if info.vacant then glyph_substitution_fault(GlyphPassReference())
+  else if not(glyph_pass_selected(o.selection,current.core.mask)) orelse not(glyph_metadata_allows_core(b,m,h.flags,h.markSet,current.core))
   then glyph_substitution_unchanged(current.links.next)
   else if igt(h.count,remaining) then glyph_substitution_fault(GlyphPassCapacity()) else let
     val ()=remaining := isub(remaining,h.count)

@@ -10,7 +10,7 @@ fun glyph_run_multiple_core(core: GlyphCore,glyph: int,index: int,count: int): G
 fun glyph_run_new_mask(core: GlyphCore,mask: uint): GlyphCore
 fun glyph_run_new_cluster(core: GlyphCore,cluster: int): GlyphCore
 (* Called only after ordered-node selection has proved the complete interval. *)
-fun glyph_run_cluster_merge{n,c:nat}{k:pos | 4*k <= c}(storage: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),count: int(k)): void
+fun glyph_run_cluster_merge{n,c:nat}{k:pos | 4*k <= c}(storage: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),count: int(k)): bool
 fun glyph_run_previous{n:nat}(s: !GlyphStorage(n),node: int,previous: int): void
 fun glyph_run_next{n:nat}(s: !GlyphStorage(n),node: int,next: int): void
 fun glyph_run_initial{n:nat}(s: !GlyphStorage(n),node: int,core: GlyphCore,previous: int,next: int): void

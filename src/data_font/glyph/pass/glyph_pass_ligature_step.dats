@@ -22,8 +22,13 @@ fun merged{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(m: !GlyphMetadata,s: !GlyphSto
     val last=glyph_storage_links(s,bufn_get32(nodes,count-1))
     val kind=glyph_ligature_kind(m,s,nodes,count)
     val ()=glyph_ligature_weights(m,s,nodes,count,weights)
-    val ()=meta := glyph_ligature_merge(s,meta,nodes,weights,count,glyph,kind)
-  in @{next=last.next,matched=true,status=GlyphPassApplied()} end
+    val result=glyph_ligature_merge(s,meta,nodes,weights,count,glyph,kind)
+    val ()=meta := result.meta
+  in (case+ result.status of
+    | GlyphPassApplied() => @{next=last.next,matched=true,status=GlyphPassApplied()}
+    | GlyphPassDomain() => @{next=next,matched=false,status=GlyphPassDomain()}
+    | GlyphPassReference() => @{next=next,matched=false,status=GlyphPassReference()}
+    | GlyphPassCapacity() => @{next=next,matched=false,status=GlyphPassCapacity()}) end
   | GlyphOverflow() => @{next=next,matched=false,status=GlyphPassCapacity()}
   | GlyphUnchanged() => @{next=next,matched=false,status=GlyphPassReference()}
   | GlyphCapacity() => @{next=next,matched=false,status=GlyphPassCapacity()}

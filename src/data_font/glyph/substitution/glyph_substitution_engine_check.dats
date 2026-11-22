@@ -6,8 +6,8 @@ fun headers{n,i:nat | i <= n} .<n-i>. (index: int(i),entries: !OtSubstitutionGra
 in if index = n then GlyphPassApplied() else let
   var entry: OtSubstitutionGraphEntry=SubstitutionGraphVacant()
   val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(index),entry)
-  val h=glyph_substitution_entry_header(entry)
-  val status=glyph_pass_domain_check(meta,m,meta.glyphs,h.flags,h.markSet,h.count)
+  val info=glyph_substitution_entry_info(entry) val h=info.header
+  val status=if info.vacant then GlyphPassReference() else glyph_pass_domain_check(meta,m,meta.glyphs,h.flags,h.markSet,h.count)
   val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(index),entry)
   val ()=ot_substitution_graph_entry_dispose(entry)
 in if glyph_substitution_ready(status) then headers(index+1,entries,m,meta) else status end end

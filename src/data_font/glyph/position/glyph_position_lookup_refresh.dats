@@ -19,10 +19,9 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
-(* Invariant: Vacant is only the transient placeholder of an array_exch loan. *)
-fun lookup_refresh_failed(): int = anth_die_int()
+(* Vacant is the transient placeholder of an array_exch loan and carries no payload: it is never a base candidate. *)
 fun accepted{n:nat}(b: !Buf,p: !OtPositionPayload,m: !GlyphMetadata,s: !GlyphStorage(n),core: GlyphCore,previous: int): bool = case+ p of
-  | PositionPayloadVacant() => let val failed=lookup_refresh_failed() in false end
+  | PositionPayloadVacant() => false
   | PositionPayloadBase(t) => glyph_position_mark_base_accept(m,s,core,previous) orelse gpos_mark_matrix_target(b,t,core.glyph)
   | PositionPayloadLigature(t) => not(core.multiplied) orelse ieq(core.component,0) orelse igt(gpos_mark_ligature_components(b,t,core.glyph),0)
   | PositionPayloadSingle(t) => false | PositionPayloadPair(t) => false | PositionPayloadCursive(t) => false | PositionPayloadMark(t) => false

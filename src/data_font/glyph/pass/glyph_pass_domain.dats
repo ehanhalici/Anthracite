@@ -20,3 +20,6 @@ in if ine(meta.font,info.font) orelse ine(meta.glyphs,info.glyphs) orelse ine(me
     orelse not(ot_lookup_dependencies(flags,set,glyph_metadata_capabilities(metadata))) then GlyphPassReference()
   else if igt(meta.live,idiv(MAX_REC_FUEL,iadd(count,1))) then GlyphPassCapacity()
   else GlyphPassApplied() end
+implement glyph_pass_walk_live(w,meta) = case+ w.status of
+  | GlyphPassApplied() => meta.live
+  | GlyphPassDomain() => 0 | GlyphPassReference() => 0 | GlyphPassCapacity() => 0

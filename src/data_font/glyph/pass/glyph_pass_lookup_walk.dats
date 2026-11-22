@@ -14,8 +14,8 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "data_font/glyph/pass/glyph_pass_lookup_work.sats"
-(* Invariant: run list has meta.live live nodes and ends at -1 (engine-built, not font data). *)
-fun lookup_invariant(): int = anth_die_int()
+(* A list that does not end at -1 within meta.live hops, or a node outside the run, is rejected as GlyphPassReference. *)
+fun broken(): GlyphPassWalk = @{status=GlyphPassReference(),matches=0}
 fun replace{n:nat}(b: !Buf,t: !OtSingleLookup,s: !GlyphStorage(n),node: int,core: GlyphCore): int = let
   val result=ot_single_lookup_query(b,t,core.glyph)
 in if not(result.matched) then 0 else let
@@ -24,9 +24,9 @@ in 1 end end
 fun eligible(b: !Buf,m: !GlyphMetadata,h: OtSingleHeader,selection: GlyphSelection,core: GlyphCore): bool =
   glyph_pass_selected(selection,core.mask) andalso glyph_metadata_allows_core(b,m,h.flags,h.markSet,core)
 fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,t: !OtSingleLookup,m: !GlyphMetadata,s: !GlyphStorage(n),
-  meta: GlyphRunMeta,h: OtSingleHeader,selection: GlyphSelection,node: int,matches: int): int =
-  if left = 0 then (if ieq(node,~1) then matches else lookup_invariant())
-  else if not(glyph_run_node(s,meta,node)) then lookup_invariant() else let
+  meta: GlyphRunMeta,h: OtSingleHeader,selection: GlyphSelection,node: int,matches: int): GlyphPassWalk =
+  if left = 0 then (if ieq(node,~1) then @{status=GlyphPassApplied(),matches=matches} else broken())
+  else if not(glyph_run_node(s,meta,node)) then broken() else let
     val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
     val matched=if eligible(b,m,h,selection,core) then replace(b,t,s,node,core) else 0
   in walk(left-1,b,t,m,s,meta,h,selection,links.next,iadd(matches,matched)) end
