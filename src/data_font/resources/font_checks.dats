@@ -23,27 +23,20 @@ staload "data_font/resources/private/font_catalog.sats"
 
 macdef TTC_SAMPLE_REF = "embedded:SGr-Iosevka-Regular"
 
-fun atlas_cols_fuel_exhausted(f: !Font, c: int, w: int, x: int, y: int, row: int, a: int): int = anth_die_int()
+fun atlas_cols {k:nat} .<k>. (left: int(k), f: !Font, c: int, x: int, y: int, row: int, a: int): int =
+  if left = 0 then a
+  else atlas_cols(left - 1, f, c + 1, x, y, row, a + atlas_get(f, x + c, y + row))
 
-fun atlas_cols {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, c: int, w: int, x: int, y: int, row: int, a: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if c >= w then a
-    else atlas_cols(recfuel - 1, f, c + 1, w, x, y, row, a + atlas_get(f, x + c, y + row))
-  ) else atlas_cols_fuel_exhausted(f, c, w, x, y, row, a)
+fun atlas_sum_rows {k:nat} .<k>. (left: int(k), f: !Font, x: int, y: int, w: int, row: int, acc: int): int =
+  if left = 0 then acc
+  else let
+    val acc2 = atlas_cols(airlock_nat(imax(0, w)), f, 0, x, y, row, acc)
+  in
+    atlas_sum_rows(left - 1, f, x, y, w, row + 1, acc2)
+  end
 
-fun atlas_sum_fuel_exhausted(f: !Font, x: int, y: int, w: int, h: int, row: int, acc: int): int = anth_die_int()
-
-fun atlas_sum_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, x: int, y: int, w: int, h: int, row: int, acc: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if row >= h then acc
-    else let
-      val acc2 = atlas_cols(airlock_nat(MAX_REC_FUEL), f, 0, w, x, y, row, acc)
-    in
-      atlas_sum_with_fuel(recfuel - 1, f, x, y, w, h, row + 1, acc2)
-    end
-  ) else atlas_sum_fuel_exhausted(f, x, y, w, h, row, acc)
-
-fun atlas_sum(f: !Font, x: int, y: int, w: int, h: int, row: int, acc: int): int = atlas_sum_with_fuel(airlock_nat(MAX_REC_FUEL), f, x, y, w, h, row, acc)
+fun atlas_sum(f: !Font, x: int, y: int, w: int, h: int, row: int, acc: int): int =
+  atlas_sum_rows(airlock_nat(imax(0, isub(h, row))), f, x, y, w, row, acc)
 
 fun glyph_ink65(f: !Font, r: !Rend, g: &gmet >> _): int = let
   val () = font_glyph(f, r, 65, g)

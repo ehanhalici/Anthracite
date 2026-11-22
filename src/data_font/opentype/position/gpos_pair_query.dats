@@ -16,21 +16,22 @@ staload "data_font/opentype/position/gpos_pair_sets.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
-fun pair_search_exhausted(): int = anth_die_int()
-fun search {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,set: GposPairSet,stride: int,
-  glyph: int,lo: int,hi: int): OtIndex =
-  if ige(lo,hi) then @{found=false,index=0} else if fuel = 0 then let
-    val failed=pair_search_exhausted() in @{found=false,index=failed} end else let
-    val mid=iadd(lo,idiv(isub(hi,lo),2))
+(* Binary search over left candidates starting at lo: each probe discards at
+   least the middle one, so the candidate count is the measure. *)
+fun search {k:nat} .<k>. (left: int(k),b: !Buf,set: GposPairSet,stride: int,
+  glyph: int,lo: int): OtIndex =
+  if left = 0 then @{found=false,index=0} else let
+    val half=left / 2
+    val mid=iadd(lo,airlock_int0(half))
     val value=ot_u16(b,set.span,iadd(2,imul(mid,stride)))
   in if ieq(value,glyph) then @{found=true,index=mid}
-    else if ilt(value,glyph) then search(fuel-1,b,set,stride,glyph,iadd(mid,1),hi)
-    else search(fuel-1,b,set,stride,glyph,lo,mid) end
+    else if ilt(value,glyph) then search(left-half-1,b,set,stride,glyph,iadd(mid,1))
+    else search(half,b,set,stride,glyph,lo) end
 fun explicit {n,m:nat}(b: !Buf,info: GposPairInfo,sets: !GposPairSets(n,n),
   cache: !OtValueCache(m,m),first: int,second: int): GposPairView = let
   val c=ot_coverage_index(b,info.coverage,first)
 in if not(c.found) then gpos_pair_missing() else let val set=gpos_pair_sets_get(sets,c.index)
-    val r=search(MAX_REC_FUEL,b,set,iadd(2,info.formats.stride),second,0,set.count)
+    val r=search(airlock_nat(imax(0,set.count)),b,set,iadd(2,info.formats.stride),second,0)
   in if not(r.found) then gpos_pair_missing() else
     gpos_pair_view(cache,iadd(set.start,imul(r.index,2)),info.formats.progress) end end
 fun class_index(b: !Buf,info: GposPairInfo,first: int,second: int): int = let

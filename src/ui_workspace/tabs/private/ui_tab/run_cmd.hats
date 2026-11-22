@@ -18,17 +18,13 @@ implement tabs_scroll(ts, idx, dv, lim) = let
   implement tab_at$work<>(doc, path, title, scroll) = scroll := imax(0, imin(lim, iadd(scroll, dv)))
 in tabs_at<>(ts, idx) end
 
-fun tabs_get_scroll_fuel_exhausted(ts: !Tabs, idx: int): int = anth_die_int()
+fun tabs_get_scroll_m{n:nat} .<n>. (left: int(n), ts: !Tabs, idx: int): int =
+  if left = 0 then 0 else case+ ts of
+  | TNil() => 0
+  | TCons(_, _, _, sc, rest) =>
+      if ieq(idx, 0) then sc else tabs_get_scroll_m(left - 1, rest, isub(idx, 1))
 
-fun tabs_get_scroll_m {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int): int =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | TNil() => 0
-    | TCons(_, _, _, sc, rest) =>
-        if ieq(idx, 0) then sc else tabs_get_scroll_m(recfuel - 1, rest, isub(idx, 1))
-  ) else tabs_get_scroll_fuel_exhausted(ts, idx)
-
-implement tabs_get_scroll(ts, idx) = tabs_get_scroll_m(airlock_nat(MAX_REC_FUEL), ts, idx)
+implement tabs_get_scroll(ts, idx) = tabs_get_scroll_m(airlock_nat(iadd(imax(0, idx), 1)), ts, idx)
 
 implement tabs_set_scroll(ts, idx, sc) = let
   implement tab_at$work<>(doc, path, title, scroll) = scroll := imax(0, sc)
@@ -56,25 +52,23 @@ implement tabs_sync_cursor_focus(ts, focused, active_idx) =
 
 datatype TabTextField = TabFieldPath | TabFieldTitle
 
-fun tabs_get_buf_fuel_exhausted(ts: !Tabs, idx: int, field: TabTextField, dst: &Buf >> _): void = anth_die_void()
-
-fun tabs_get_buf_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: !Tabs, idx: int, field: TabTextField, dst: &Buf >> _
+fun tabs_get_buf_m{n:nat} .<n>. (
+  left: int(n), ts: !Tabs, idx: int, field: TabTextField, dst: &Buf >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | TNil() => buffer_clear(dst)
-    | TCons(_, path, title, _, rest) =>
-        if ieq(idx, 0) then (
-          buffer_clear(dst);
-          case+ field of
-          | TabFieldPath() => buffer_append_all(dst, path)
-          | TabFieldTitle() => buffer_append_all(dst, title)
-        ) else tabs_get_buf_m(recfuel - 1, rest, isub(idx, 1), field, dst)
-  ) else tabs_get_buf_fuel_exhausted(ts, idx, field, dst)
+  if left = 0 then buffer_clear(dst) else case+ ts of
+  | TNil() => buffer_clear(dst)
+  | TCons(_, path, title, _, rest) =>
+      if ieq(idx, 0) then (
+        buffer_clear(dst);
+        case+ field of
+        | TabFieldPath() => buffer_append_all(dst, path)
+        | TabFieldTitle() => buffer_append_all(dst, title)
+      ) else tabs_get_buf_m(left - 1, rest, isub(idx, 1), field, dst)
 
-implement tabs_get_path(ts, idx, dst) = tabs_get_buf_m(airlock_nat(MAX_REC_FUEL), ts, idx, TabFieldPath(), dst)
-implement tabs_get_title(ts, idx, dst) = tabs_get_buf_m(airlock_nat(MAX_REC_FUEL), ts, idx, TabFieldTitle(), dst)
+implement tabs_get_path(ts, idx, dst) =
+  tabs_get_buf_m(airlock_nat(iadd(imax(0, idx), 1)), ts, idx, TabFieldPath(), dst)
+implement tabs_get_title(ts, idx, dst) =
+  tabs_get_buf_m(airlock_nat(iadd(imax(0, idx), 1)), ts, idx, TabFieldTitle(), dst)
 
 fun buf_prefix_eq_m {rem:nat} .<rem>. (p: !Buf, pfx: !Buf, i: int, rem: int(rem)): bool =
   if rem = 0 then true
@@ -220,13 +214,13 @@ in
 end
 
 (* Copies the selection of tab idx (nothing past the end). *)
-fun tabs_copy_impl {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int, dst: &Buf >> _): void =
-  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ ts of
+fun tabs_copy_impl{n:nat} .<n>. (left: int(n), ts: !Tabs, idx: int, dst: &Buf >> _): void =
+  if left = 0 then () else case+ ts of
   | TNil() => ()
   | TCons(doc, _, _, _, rest) =>
-    if ieq(idx, 0) then copy_here(doc, dst) else tabs_copy_impl(recfuel - 1, rest, isub(idx, 1), dst)
+    if ieq(idx, 0) then copy_here(doc, dst) else tabs_copy_impl(left - 1, rest, isub(idx, 1), dst)
 
-implement tabs_copy(ts, idx, dst) = tabs_copy_impl(airlock_nat(MAX_REC_FUEL), ts, idx, dst)
+implement tabs_copy(ts, idx, dst) = tabs_copy_impl(airlock_nat(iadd(imax(0, idx), 1)), ts, idx, dst)
 
 (* Var olan ama okunamayan dosya acilmaz: bos belge kaydedilip dosya ezilmesin. *)
 fun open_loaded(ts: Tabs, doc: Doc, path: Buf): Tabs = let

@@ -37,58 +37,53 @@ in
   nc + 1
 end
 
-fun collect_fuel_exhausted(f: !Font, y: int, e: int, ne: int, nc: int): int = anth_die_int()
-
-fun collect_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, y_sub: int, e: int, ne: int, nc: int
+fun collect_walk {k:nat} .<k>. (
+  left: int(k), f: !Font, y_sub: int, e: int, nc: int
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if e >= ne orelse nc >= MAX_ROW_CROSSINGS then nc
-    else let
-      val y0 = edge_get(f, e, 1)
-      val y1 = edge_get(f, e, 3)
-      val hit = (y0 <= y_sub andalso y1 > y_sub) orelse (y1 <= y_sub andalso y0 > y_sub)
-      val nc2 = if y0 = y1 then nc else if hit then collect_cross(f, y_sub, e, nc) else nc
-    in
-      collect_with_fuel(recfuel - 1, f, y_sub, e + 1, ne, nc2)
-    end
-  ) else collect_fuel_exhausted(f, y_sub, e, ne, nc)
+  if left = 0 then nc
+  else if nc >= MAX_ROW_CROSSINGS then nc
+  else let
+    val y0 = edge_get(f, e, 1)
+    val y1 = edge_get(f, e, 3)
+    val hit = (y0 <= y_sub andalso y1 > y_sub) orelse (y1 <= y_sub andalso y0 > y_sub)
+    val nc2 = if y0 = y1 then nc else if hit then collect_cross(f, y_sub, e, nc) else nc
+  in
+    collect_walk(left - 1, f, y_sub, e + 1, nc2)
+  end
 
 fun collect(f: !Font, y_sub: int, e: int, ne: int, nc: int): int =
-  collect_with_fuel(airlock_nat(MAX_REC_FUEL), f, y_sub, e, ne, nc)
+  collect_walk(airlock_nat(imax(0, isub(ne, e))), f, y_sub, e, nc)
 
-fun cross_swap_fuel_exhausted(f: !Font, i: int): void = anth_die_void()
-
-fun cross_swap_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if i <= 0 then ()
+(* The swap bubbles cell i down: left is the number of positions below it. *)
+fun cross_swap {k:nat} .<k>. (left: int(k), f: !Font, i: int): void =
+  if left = 0 then ()
+  else let
+    val x = end_get(f, i * 2)
+    val xp = end_get(f, (i - 1) * 2)
+  in
+    if x >= xp then ()
     else let
-      val x = end_get(f, i * 2)
-      val xp = end_get(f, (i - 1) * 2)
+      val d = end_get(f, i * 2 + 1)
+      val dp = end_get(f, (i - 1) * 2 + 1)
+      val () = end_set(f, i * 2, xp)
+      val () = end_set(f, i * 2 + 1, dp)
+      val () = end_set(f, (i - 1) * 2, x)
+      val () = end_set(f, (i - 1) * 2 + 1, d)
     in
-      if x >= xp then ()
-      else let
-        val d = end_get(f, i * 2 + 1)
-        val dp = end_get(f, (i - 1) * 2 + 1)
-        val () = end_set(f, i * 2, xp)
-        val () = end_set(f, i * 2 + 1, dp)
-        val () = end_set(f, (i - 1) * 2, x)
-        val () = end_set(f, (i - 1) * 2 + 1, d)
-      in
-        cross_swap_with_fuel(recfuel - 1, f, i - 1)
-      end
+      cross_swap(left - 1, f, i - 1)
     end
-  ) else cross_swap_fuel_exhausted(f, i)
+  end
 
-fun cross_sort_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, n: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then ()
-    else let
-      val () = cross_swap_with_fuel(airlock_nat(MAX_REC_FUEL), f, i)
-    in
-      cross_sort_with_fuel(recfuel - 1, f, n, i + 1)
-    end
-  ) else ()
+fun cross_sort_walk {k:nat} .<k>. (left: int(k), f: !Font, i: int): void =
+  if left = 0 then ()
+  else let
+    val () = cross_swap(airlock_nat(imax(0, i)), f, i)
+  in
+    cross_sort_walk(left - 1, f, i + 1)
+  end
+
+fun cross_sort(f: !Font, n: int, i: int): void =
+  cross_sort_walk(airlock_nat(imax(0, isub(n, i))), f, i)
 
 fun add_cov_px(f: !Font, px: int, bw: int, amt: int): void =
   if ige(px, 0) andalso ilt(px, bw) andalso igt(amt, 0) then
@@ -124,19 +119,20 @@ in
   end else ()
 end
 
-fun wind_sub_row {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, bw: int, n: int, i: int, w: int, prev: int
+fun wind_sub_walk {k:nat} .<k>. (
+  left: int(k), f: !Font, bw: int, i: int, w: int, prev: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then ()
-    else let
-      val x = end_get(f, i * 2)
-      val d = end_get(f, i * 2 + 1)
-      val () = if w <> 0 then paint_sub_span(f, bw, prev, x) else ()
-    in
-      wind_sub_row(recfuel - 1, f, bw, n, iadd(i, 1), iadd(w, d), x)
-    end
-  ) else ()
+  if left = 0 then ()
+  else let
+    val x = end_get(f, i * 2)
+    val d = end_get(f, i * 2 + 1)
+    val () = if w <> 0 then paint_sub_span(f, bw, prev, x) else ()
+  in
+    wind_sub_walk(left - 1, f, bw, iadd(i, 1), iadd(w, d), x)
+  end
+
+fun wind_sub_row(f: !Font, bw: int, n: int, i: int, w: int, prev: int): void =
+  wind_sub_walk(airlock_nat(imax(0, isub(n, i))), f, bw, i, w, prev)
 
 fun zero_row_cov {n:nat} .<n>. (left: int(n), f: !Font, px: int): void =
   if left = 0 then ()
@@ -153,8 +149,8 @@ fun scan_sub_lines {n:nat} .<n>. (
   else let
     val y_sub = iadd(imul(py, SUBPIX_SCALE), iadd(imul(sy, 4), 2))
     val nc = collect(f, y_sub, 0, ne, 0)
-    val () = cross_sort_with_fuel(airlock_nat(MAX_REC_FUEL), f, nc, 1)
-    val () = wind_sub_row(airlock_nat(MAX_REC_FUEL), f, bw, nc, 0, 0, 0)
+    val () = cross_sort(f, nc, 1)
+    val () = wind_sub_row(f, bw, nc, 0, 0, 0)
   in
     scan_sub_lines(left - 1, f, bw, py, iadd(sy, 1), ne)
   end

@@ -12,13 +12,12 @@ fun same_stamp(a: FileStamp, b: FileStamp): bool = file_stamp_equal(a, b)
 fun closed_disabled(): bool = let val v = c_getenv("ANTHRACITE_TAB_CACHE")
 in igt(c_strlen(v), 0) andalso ieq(c_str_byte(v, 0), CHAR_ZERO) end
 
-fun closed_docs_free_with_fuel{f:nat} .<f>. (fuel: int f, kept: ClosedDocs): void =
-  if recursion_fuel_available(fuel) then (case+ kept of
-    | ~ClosedNone() => ()
-    | ~ClosedKept(path, stamp, bytes, doc, rest) => let
-        val () = buf_free(path) val () = doc_free(doc) in closed_docs_free_with_fuel(fuel - 1, rest) end)
-  else anth_die_drop(kept)
-implement closed_docs_free(kept) = closed_docs_free_with_fuel(airlock_nat(MAX_REC_FUEL), kept)
+fun closed_docs_free_walk{n:nat} .<n>. (kept: ClosedDocList(n)): void =
+  case+ kept of
+  | ~ClosedNone() => ()
+  | ~ClosedKept(path, stamp, bytes, doc, rest) => let
+      val () = buf_free(path) val () = doc_free(doc) in closed_docs_free_walk(rest) end
+implement closed_docs_free(kept) = closed_docs_free_walk(kept)
 
 fun closed_count{n:nat} .<n>. (left: int(n), kept: !ClosedDocs, acc: int): int =
   if left = 0 then acc else case+ kept of
@@ -42,8 +41,12 @@ fun closed_take{n:nat} .<n>. (left: int(n), kept: &ClosedDocs >> _, path: !Buf, 
   | @ClosedKept(p, stamp, bytes, doc, rest) =>
     if buffer_equal_from(p, path, 0) then let
       val same = same_stamp(stamp, now)
-      val found = doc val tail = rest val () = buf_free(p) val () = free@(kept) val () = kept := tail
-    in if same then Some_vt(found) else let val () = doc_free(found) in None_vt() end end
+      prval () = fold@(kept)
+    in case+ kept of
+      | ~ClosedKept(p2, _, _, found, tail) => let
+          val () = buf_free(p2) val () = kept := tail
+        in if same then Some_vt(found) else let val () = doc_free(found) in None_vt() end end
+      | ~ClosedNone() => let val () = kept := ClosedNone() in None_vt() end end
     else let val result = closed_take(left - 1, rest, path, now) prval () = fold@(kept) in result end
 
 fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _): void =

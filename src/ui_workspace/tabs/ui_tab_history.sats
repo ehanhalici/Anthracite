@@ -3,13 +3,17 @@ staload "ui_workspace/tabs/ui_tab.sats"
 
 macdef MAX_TAB_HISTORY_ENTRIES = 64
 
-datavtype HistEntryList =
-  | HENil of ()
-  | HECons of (Buf, int, int, HistEntryList)
+(* The length is the termination measure of every walk; callers see the
+   existential HistEntryList / TabHistList. *)
+datavtype HistEntries(n:int) =
+  | HENil(0) of ()
+  | {n:nat} HECons(n+1) of (Buf, int, int, HistEntries(n))
+vtypedef HistEntryList = [n:nat] HistEntries(n)
 
-datavtype TabHistList =
-  | THNil of ()
-  | THCons of (HistEntryList, int, TabHistList)
+datavtype TabHists(n:int) =
+  | THNil(0) of ()
+  | {n:nat} THCons(n+1) of (HistEntryList, int, TabHists(n))
+vtypedef TabHistList = [n:nat] TabHists(n)
 
 fun tab_hist_free(hl: TabHistList): void
 fun tab_hist_len(hl: !TabHistList): int

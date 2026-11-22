@@ -33,33 +33,34 @@ fun info_matches(info: NativePlanInfo,request: OtShapeRequest,masks: OtShapeMask
 fun plan_matches(plan: !NativeShapePlan,request: OtShapeRequest,masks: OtShapeMasks): bool = let
   val+ NativeShapePlan(sub,pos,info)=plan in info_matches(info,request,masks) end
 (* Removes and returns the first matching plan; the rest keep their order. *)
-fun extract{n:nat} .<n>. (fuel: int(n),plans: &NativePlanCache >> _,request: OtShapeRequest,masks: OtShapeMasks): Option_vt(NativeShapePlan) =
-  if fuel = 0 then None_vt() else case+ plans of
+fun extract{n:nat} .<n>. (plans: &NativePlans(n) >> [m:nat] NativePlans(m),request: OtShapeRequest,masks: OtShapeMasks): Option_vt(NativeShapePlan) =
+  case+ plans of
   | NativePlansEmpty() => None_vt()
-  | @NativePlansCons(plan,rest) =>
-    if plan_matches(plan,request,masks) then let
-      val found=plan val tail=rest val ()=free@(plans) val ()=plans := tail
-    in Some_vt(found) end
-    else let val result=extract(fuel-1,rest,request,masks) prval ()=fold@(plans) in result end
-fun plans_dispose_with_fuel{f:nat} .<f>. (fuel: int f,plans: NativePlanCache): void =
-  if recursion_fuel_available(fuel) then (case+ plans of
-    | ~NativePlansEmpty() => ()
-    | ~NativePlansCons(plan,rest) => let val ()=native_shape_plan_dispose(plan) in plans_dispose_with_fuel(fuel-1,rest) end)
-  else anth_die_drop(plans)
-implement native_shape_plans_dispose(plans) = plans_dispose_with_fuel(airlock_nat(MAX_REC_FUEL),plans)
-fun plans_length{n:nat} .<n>. (fuel: int(n),plans: !NativePlanCache,acc: int): int =
-  if fuel = 0 then acc else case+ plans of
-  | NativePlansEmpty() => acc | NativePlansCons(plan,rest) => plans_length(fuel-1,rest,iadd(acc,1))
-fun truncate{n:nat} .<n>. (left: int(n),plans: &NativePlanCache >> _): void =
+  | @NativePlansCons(plan,rest) => let val hit=plan_matches(plan,request,masks) in
+    if hit then let prval ()=fold@(plans) in case+ plans of
+      | ~NativePlansCons(found,tail) => let val ()=plans := tail in Some_vt(found) end
+      | ~NativePlansEmpty() => let val ()=plans := NativePlansEmpty() in None_vt() end end
+    else let val result=extract(rest,request,masks) prval ()=fold@(plans) in result end end
+fun plans_dispose{n:nat} .<n>. (plans: NativePlans(n)): void =
+  case+ plans of
+  | ~NativePlansEmpty() => ()
+  | ~NativePlansCons(plan,rest) => let val ()=native_shape_plan_dispose(plan) in plans_dispose(rest) end
+implement native_shape_plans_dispose(plans) = plans_dispose(plans)
+fun plans_length{n:nat} .<n>. (plans: !NativePlans(n),acc: int): int =
+  case+ plans of
+  | NativePlansEmpty() => acc | NativePlansCons(plan,rest) => plans_length(rest,iadd(acc,1))
+fun truncate{n,k:nat} .<n>. (left: int(k),plans: &NativePlans(n) >> [m:nat] NativePlans(m)): void =
   case+ plans of
   | NativePlansEmpty() => ()
   | @NativePlansCons(plan,rest) =>
-    if left = 0 then let val tail=rest val ()=native_shape_plan_dispose(plan) val ()=free@(plans)
-      in plans := NativePlansEmpty(); native_shape_plans_dispose(tail) end
+    if left = 0 then let prval ()=fold@(plans) in case+ plans of
+      | ~NativePlansCons(plan2,tail) => let val ()=native_shape_plan_dispose(plan2) val ()=plans := NativePlansEmpty()
+        in plans_dispose(tail) end
+      | ~NativePlansEmpty() => plans := NativePlansEmpty() end
     else let val ()=truncate(left-1,rest) prval ()=fold@(plans) in () end
 implement native_shape_plan_take(b,cache,request,masks) = let
   val+ @NativeShapeCache(m,sub,pos,face,plans)=cache
-  val found=extract(airlock_nat(NATIVE_PLAN_CACHE_ENTRIES),plans,request,masks)
+  val found=extract(plans,request,masks)
   prval ()=fold@(cache)
 in case+ found of
   | ~Some_vt(plan) => NativePlanAccepted(plan)
@@ -71,4 +72,4 @@ implement native_shape_plan_keep(cache,plan) = let
   prval ()=fold@(cache)
 in () end
 implement native_shape_plans_count(cache) = let val+ NativeShapeCache(m,sub,pos,face,plans)=cache
-in plans_length(airlock_nat(iadd(NATIVE_PLAN_CACHE_ENTRIES,1)),plans,0) end
+in plans_length(plans,0) end

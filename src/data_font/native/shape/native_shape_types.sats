@@ -21,7 +21,8 @@ datavtype NativePosPlan = NativePosNoPlan | NativePosPlan of OtShapeSchedule(2)
 typedef NativePlanInfo = @{face=NativeFaceIdentity,request=OtShapeRequest,masks=OtShapeMasks}
 datavtype NativeShapePlan = NativeShapePlan of (NativeSubPlan,NativePosPlan,NativePlanInfo)
 (* Most recently used plans of one face; a plan's own info is its key. *)
-datavtype NativePlanCache = NativePlansEmpty | NativePlansCons of (NativeShapePlan,NativePlanCache)
+datavtype NativePlans(n:int) = NativePlansEmpty(0) | {n:nat} NativePlansCons(n+1) of (NativeShapePlan,NativePlans(n))
+vtypedef NativePlanCache = [n:nat] NativePlans(n)
 datavtype NativeShapeCache = NativeShapeCache of (GlyphMetadata,NativeSubstitution,NativePositioning,NativeFaceIdentity,NativePlanCache)
 datavtype NativeShapeCacheRead = NativeCacheAccepted of NativeShapeCache | NativeCacheRejected of OtError
 datavtype NativeShapePlanRead = NativePlanAccepted of NativeShapePlan | NativePlanRejected of OtError
