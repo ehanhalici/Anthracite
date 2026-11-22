@@ -197,7 +197,7 @@ fun draw_document_scrolled_ex(f: !Font,r: !Rend,d: !Doc,ox: int,oy: int,pw: int,
   val lh=if font_text_active(f) then font_document_line_height(f,lh0) else lh0
   val colx=editor_colx(f,r,ox,pw)
   val width=editor_colw(f,r,ox,pw)
-  val state=work_state(airlock_nat(MAX_REC_FUEL),c)
+  val state=work_state(c)
   val line=if doc_layout_cache_height(d)>0 then line_at_y_fast(d,scroll,lh) else ~1
   val scope: EmbedWorkScope= @{active=state.enabled,document=doc_identity(d),anchorLine=line,
     scroll=isub(scroll,if ilt(line,0) then 0 else doc_line_y(d,line)),height=ph,foreground=true,childDelta=0,band=EmbedWorkVisible()}

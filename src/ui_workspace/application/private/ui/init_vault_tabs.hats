@@ -142,7 +142,7 @@ fun regular_name{n:nat}(b: !BufN(n), off: int, len: int): bool = let
   val o = airlock_nat(off)
   val l = airlock_nat(len)
 in
-  if o + l <= bufn_capacity(b) then regular_scan(b, o, l, 0) else anth_die_bool()
+  if o + l <= bufn_capacity(b) then regular_scan(b, o, l, 0) else false
 end
 
 fun fname_has_regular(names: &Buf >> _, off: int, len: int): bool = let

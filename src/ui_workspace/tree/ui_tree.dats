@@ -37,8 +37,10 @@ fun tree_add_if(meta: &Buf >> _, text: &Buf >> _, n: &int >> _, depth: int, isdi
     ()
   end
 
-fun scan_step_fuel_exhausted(dp: ptr, path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void = anth_die_void()
 
+(* The directory walk reads a stream of entries (readdir) whose count has no static bound, and
+   recurses into subdirectories through the filesystem: the fuel is a convergence budget, and
+   running out stops the scan with the entries gathered so far. *)
 fun scan_dir_impl {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _): void =
   if recursion_fuel_available(recfuel) then (
     if igt(depth, MAX_TREE_DEPTH) orelse ige(n, MAX_TREE_ITEMS) then let
@@ -92,7 +94,12 @@ and scan_step {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dp: ptr, path: !
     in
       scan_step(recfuel - 1, dp, path, depth, meta, text, n, name, isdir)
     end
-  ) else scan_step_fuel_exhausted(dp, path, depth, meta, text, n, name, isdir)
+  ) else let
+    val () = buffer_preserve(meta)
+    val () = buffer_preserve(text)
+  in
+    buffer_preserve(name)
+  end
 and scan_entry {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void =
   if recursion_fuel_available(recfuel) then let
     val ns = buf_cstr(name)

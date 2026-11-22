@@ -1,13 +1,13 @@
-fun doc_seek_anchor_fuel_exhausted(d: !Doc, n: int, a: !Buf, al: int, i: int): int = anth_die_int()
-
-fun doc_seek_anchor_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, n: int, a: !Buf, al: int, i: int
+(* left = start positions still to try (n - al - i + 1). *)
+fun doc_seek_anchor_run {k:nat} .<k>. (
+  left: int(k), d: !Doc, n: int, a: !Buf, al: int, i: int
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if igt(iadd(i, al), n) then ~1
-    else if doc_seek_sub_at_with_fuel(airlock_nat(MAX_REC_FUEL), d, n, a, al, i, 0) then i
-    else doc_seek_anchor_with_fuel(recfuel - 1, d, n, a, al, iadd(i, 1))
-  ) else doc_seek_anchor_fuel_exhausted(d, n, a, al, i)
+  if left = 0 then ~1
+  else if doc_seek_sub_at(d, n, a, al, i, 0) then i
+  else doc_seek_anchor_run(left - 1, d, n, a, al, iadd(i, 1))
+
+fun doc_seek_anchor_with_fuel(d: !Doc, n: int, a: !Buf, al: int, i: int): int =
+  doc_seek_anchor_run(airlock_nat(imax(0, iadd(isub(isub(n, al), i), 1))), d, n, a, al, i)
 
 fun doc_jump_anchor(d: !Doc, anchor: &Buf >> _, cur_sc: int): int = let
   val alen = buf_len(anchor)
@@ -107,21 +107,16 @@ fun is_external_prefix(b: &Buf >> _): bool = let
   val () = buf_unindex_var(b)
 in r end
 
-fun find_link_fuel_exhausted(doc: !Doc, caret: int, k: int): int = anth_die_int()
-
-fun find_link_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), doc: !Doc, caret: int, k: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(k, doc_nnodes(doc)) then ~1
-    else if ile(doc_node_start(doc, k), caret) andalso
-            ilt(caret, doc_node_end(doc, k)) andalso
-            is_kind(doc_node_kind(doc, k), KLink) then k
-    else find_link_with_fuel(recfuel - 1, doc, caret, iadd(k, 1))
-  ) else find_link_fuel_exhausted(doc, caret, k)
+(* left = nodes still to visit (nnodes - k). *)
+fun find_link_run {n:nat} .<n>. (left: int(n), doc: !Doc, caret: int, k: int): int =
+  if left = 0 then ~1
+  else if ile(doc_node_start(doc, k), caret) andalso
+          ilt(caret, doc_node_end(doc, k)) andalso
+          is_kind(doc_node_kind(doc, k), KLink) then k
+  else find_link_run(left - 1, doc, caret, iadd(k, 1))
 
 fun find_link(doc: !Doc, caret: int, k: int): int =
-  find_link_with_fuel(airlock_nat(MAX_REC_FUEL), doc, caret, k)
+  find_link_run(airlock_nat(imax(0, isub(doc_nnodes(doc), k))), doc, caret, k)
 
 fun open_url_if(url: !Buf, go: bool): void =
   if go then fs_open_url(buffer_c_string(url)) else ()

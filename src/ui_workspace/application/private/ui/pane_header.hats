@@ -74,7 +74,7 @@ end
 
 (* Tabs 0 and 1 of a two-byte pane table sit in panes 0 and 1: the capacity test proves both writes. *)
 fun mark_split_in{c:nat}(tp: !BufN(c)): void =
-  if bufn_capacity(tp) >= 2 then let val () = bufn_set(tp, 0, 0) in bufn_set(tp, 1, 1) end else anth_die_void()
+  if bufn_capacity(tp) >= 2 then let val () = bufn_set(tp, 0, 0) in bufn_set(tp, 1, 1) end else ()
 fun mark_split_panes(tp: &Buf >> _): void = let
   val () = buf_index_var(tp)
   val () = mark_split_in(tp)
@@ -200,13 +200,16 @@ in
   in w end
 end
 
-fun draw_crumb_segs_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, rel: !Buf, i: int, n: int,
+(* Segment walks: left = bytes of rel[i, n) still unvisited; each step moves i past a slash,
+   and the step is taken only when the remaining span shrinks. *)
+fun seg_left(n: int, i: int): [k:nat] int(k) = airlock_nat(imax(0, isub(n, i)))
+
+fun draw_crumb_segs_m {k:nat} .<k>. (
+  left: int(k), f: !Font, r: !Rend, rel: !Buf, i: int, n: int,
   cur_x: int, ty: int, tb_h: int, doc_top: int, hx: int, hy: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, n) then ()
-    else let
+  if left = 0 then ()
+  else let
       val sl = next_slash(rel, i, n)
       val slen = isub(sl, i)
       val sw = crumb_seg_width(f, r, rel, i, sl)
@@ -218,10 +221,12 @@ fun draw_crumb_segs_m {recfuel:nat} .<recfuel>. (
       val () = if hov andalso not(is_last) then rend_rect(r, cur_x, iadd(ty, font_line_h(f)), sw, 1, col_accent()) else ()
       val sep_x = iadd(cur_x, adv)
       val sep_adv = if not(is_last) then font_draw(f, r, sep_x, ty, c_str_ptr(" / "), 3, col_muted()) else 0
+      val next_left = seg_left(n, iadd(sl, 1))
     in
-      draw_crumb_segs_m(recfuel - 1, f, r, rel, iadd(sl, 1), n, iadd(sep_x, sep_adv), ty, tb_h, doc_top, hx, hy)
+      if next_left < left then
+        draw_crumb_segs_m(next_left, f, r, rel, iadd(sl, 1), n, iadd(sep_x, sep_adv), ty, tb_h, doc_top, hx, hy)
+      else ()
     end
-  ) else ()
 
 fun draw_pane_nav_buttons(
   f: !Font, r: !Rend, s: &App_record, ox: int, tab_idx: int
@@ -281,7 +286,7 @@ fun draw_crumb_rel(
   val () = if igt(rlen, 0) then let
     val lead = crumb_leading_offset(rel, rlen)
   in
-    draw_crumb_segs_m(airlock_nat(MAX_REC_FUEL), f, r, rel, lead, rlen, start0, ty, hy, doc_top, s.hoverx, s.hovery)
+    draw_crumb_segs_m(seg_left(rlen, lead), f, r, rel, lead, rlen, start0, ty, hy, doc_top, s.hoverx, s.hovery)
   end else ()
 in
   rend_clip_pop(r)
@@ -369,12 +374,11 @@ in
   else ()
 end
 
-fun open_dirs_add_chain_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), open_dirs: &Buf >> _, vault: !Buf, rel: !Buf, i: int, n: int
+fun open_dirs_add_chain_m {k:nat} .<k>. (
+  left: int(k), open_dirs: &Buf >> _, vault: !Buf, rel: !Buf, i: int, n: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, n) then ()
-    else let
+  if left = 0 then ()
+  else let
       val sl = next_slash(rel, i, n)
       var full = buf_make(256)
       val () = buffer_append_all(full, vault)
@@ -382,43 +386,47 @@ fun open_dirs_add_chain_m {recfuel:nat} .<recfuel>. (
       val () = buffer_append_range(full, rel, 0, sl)
       val () = open_dirs_add_line(open_dirs, full)
       val () = buf_free(full)
+      val next_left = seg_left(n, iadd(sl, 1))
     in
-      open_dirs_add_chain_m(recfuel - 1, open_dirs, vault, rel, iadd(sl, 1), n)
+      if next_left < left then open_dirs_add_chain_m(next_left, open_dirs, vault, rel, iadd(sl, 1), n) else ()
     end
-  ) else ()
 
-fun find_tree_row_by_path_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), s: &App_record, target: !Buf, i: int
+(* left = tree rows still to compare (tn - i). *)
+fun find_tree_row_by_path_m {k:nat} .<k>. (
+  left: int(k), s: &App_record, target: !Buf, i: int
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, s.tn) then ~1
-    else let
-      var rp = buf_make(256)
-      val () = row_path(s.tree, s.tmeta, i, rp)
-      val eq = ieq(c_strcmp(buffer_c_string(rp), buffer_c_string(target)), 0)
-      val () = buf_free(rp)
-    in
-      if eq then i else find_tree_row_by_path_m(recfuel - 1, s, target, iadd(i, 1))
-    end
-  ) else ~1
+  if left = 0 then ~1
+  else let
+    var rp = buf_make(256)
+    val () = row_path(s.tree, s.tmeta, i, rp)
+    val eq = ieq(c_strcmp(buffer_c_string(rp), buffer_c_string(target)), 0)
+    val () = buf_free(rp)
+  in
+    if eq then i else find_tree_row_by_path_m(left - 1, s, target, iadd(i, 1))
+  end
 
-fun tree_view_index_of_source_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), s: &App_record, wanted_src: int, vi: int
+(* left = visible tree rows still to test (visible count - vi); a row past the end has no source. *)
+fun tree_view_index_of_source_m {k:nat} .<k>. (
+  left: int(k), s: &App_record, wanted_src: int, vi: int
 ): int =
-  if recursion_fuel_available(recfuel) then let
+  if left = 0 then ~1
+  else let
     val src = tree_source_for_view(s, vi)
   in
     if ilt(src, 0) then ~1
     else if ieq(src, wanted_src) then vi
-    else tree_view_index_of_source_m(recfuel - 1, s, wanted_src, iadd(vi, 1))
-  end else ~1
+    else tree_view_index_of_source_m(left - 1, s, wanted_src, iadd(vi, 1))
+  end
+
+fun tree_view_index_of_source(s: &App_record, wanted_src: int): int =
+  tree_view_index_of_source_m(airlock_nat(imax(0, tree_visible_count(s))), s, wanted_src, 0)
 
 fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
   if ige(src_row, 0) then let
     val () = s.sel := src_row
     val () = s.tree_flash_row := src_row
     val () = s.tree_flash_until_ns := mono_ns() + 1000000000L
-    val vi = tree_view_index_of_source_m(airlock_nat(MAX_REC_FUEL), s, src_row, 0)
+    val vi = tree_view_index_of_source(s, src_row)
   in
     if ige(vi, 0) then s.treescroll := imax(0, isub(vi, 2)) else ()
   end else ()
@@ -427,7 +435,7 @@ fun app_reveal_rel_in_tree(s: &App_record >> _, rel_prefix: !Buf): void = let
   val () = if igt(s.tn, 0) then sync_open_dirs_from_tree(s) else ()
   val () = s.side := SideFiles
   val () = s.qfocus := Off
-  val () = open_dirs_add_chain_m(airlock_nat(MAX_REC_FUEL), s.open_dirs, s.vault, rel_prefix, 0, buf_len(rel_prefix))
+  val () = open_dirs_add_chain_m(seg_left(buf_len(rel_prefix), 0), s.open_dirs, s.vault, rel_prefix, 0, buf_len(rel_prefix))
   val () = s.tn := 0
   val () = s.treedirty := On
   val () = ensure_tree_fresh(s)
@@ -435,28 +443,28 @@ fun app_reveal_rel_in_tree(s: &App_record >> _, rel_prefix: !Buf): void = let
   val () = buffer_append_all(target, s.vault)
   val () = push_slash_if_needed(target, s.vault)
   val () = buffer_append_all(target, rel_prefix)
-  val src_row = find_tree_row_by_path_m(airlock_nat(MAX_REC_FUEL), s, target, 0)
+  val src_row = find_tree_row_by_path_m(airlock_nat(imax(0, s.tn)), s, target, 0)
   val () = buf_free(target)
   val () = tree_reveal_focus_row(s, src_row)
 in
   save_app_session(s)
 end
 
-fun crumb_hit_end_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, rel: !Buf, i: int, n: int,
+fun crumb_hit_end_m {k:nat} .<k>. (
+  left: int(k), f: !Font, r: !Rend, rel: !Buf, i: int, n: int,
   cur_x: int, click_x: int
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, n) then ~1
-    else let
+  if left = 0 then ~1
+  else let
       val sl = next_slash(rel, i, n)
       val sw = crumb_seg_width(f, r, rel, i, sl)
       val sep_w = if ilt(sl, n) then font_width(f, r, c_str_ptr(" / "), 3) else 0
+      val next_left = seg_left(n, iadd(sl, 1))
     in
       if ige(click_x, cur_x) andalso ilt(click_x, iadd(cur_x, sw)) then sl
-      else crumb_hit_end_m(recfuel - 1, f, r, rel, iadd(sl, 1), n, iadd(cur_x, iadd(sw, sep_w)), click_x)
+      else if next_left < left then crumb_hit_end_m(next_left, f, r, rel, iadd(sl, 1), n, iadd(cur_x, iadd(sw, sep_w)), click_x)
+      else ~1
     end
-  ) else ~1
 
 fun run_nav_step(
   s: &App_record >> _, idx: int, dir: int,
@@ -527,7 +535,7 @@ fun click_crumb_rel(
 in
   if igt(rlen, 0) andalso ige(click_x, start0) andalso ilt(click_x, max_right) then let
     val lead = crumb_leading_offset(rel, rlen)
-    val hit_end = crumb_hit_end_m(airlock_nat(MAX_REC_FUEL), f, r, rel, lead, rlen, start0, click_x)
+    val hit_end = crumb_hit_end_m(seg_left(rlen, lead), f, r, rel, lead, rlen, start0, click_x)
   in
     if ige(hit_end, 0) andalso ilt(hit_end, rlen) then reveal_seg_if(s, rel, hit_end) else ()
   end else ()

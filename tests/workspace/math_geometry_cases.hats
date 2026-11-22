@@ -4,7 +4,7 @@ fun math_heights{n:nat} .<n>. (left: int(n),d: !Doc,i: int,lh: int): bool =
     val matches=if is_kind(doc_node_kind(d,i),KMathb) then ige(doc_node_height(d,i),doc_math_block_height(lh)) else true
   in matches andalso math_heights(left-1,d,iadd(i,1),lh) end
 fun math_geometry_case(f: !Font,r: !Rend,d: !Doc,mode: ViewMode,width: int): bool = let
-  val root=buf_make(0) var cache=CNil() var scratch=buf_make(0)
+  val root=buf_make(0) var cache: Cache=CNil() var scratch=buf_make(0)
   val ()=cache_work_begin(cache) val ()=rend_begin(r,640,480)
   val ()=draw_doc(f,r,d,0,36,width,400,0,font_line_h(f),root,cache,scratch,mode)
   val lh=font_document_line_height(f,font_line_h(f)) val version=doc_layout_version(d)

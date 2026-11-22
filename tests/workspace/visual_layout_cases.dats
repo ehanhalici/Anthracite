@@ -250,7 +250,7 @@ fun nested_clips(r: !Rend): int = let
 in iadd(errors,if restored then 0 else 1) end
 fun warm_layout(f: !Font,r: !Rend): int = let
   val d=doc_open() val source=bytes("plain text\n") val length=buf_len(source)
-  val ()=doc_insert_buf(d,source,length) var cache=CNil() val vault=buf_make(0)
+  val ()=doc_insert_buf(d,source,length) var cache: Cache=CNil() val vault=buf_make(0)
   val first=prepare_document_layout(f,d,cache,r,vault,24,240,ViewRead)
   val ()=performance_enable(1) val ()=performance_reset()
   val second=prepare_document_layout(f,d,cache,r,vault,24,240,ViewRead)
