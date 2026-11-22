@@ -14,34 +14,34 @@ staload "data_text/normalization/normalization_data.sats"
 fun dense_word{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{s:nat | s < UNICODE_DENSE_SCALARS}(
   b: !BufN(c), r: int(r), m: int(m), p: int(p), s: int(s)): int = bufn_get32(b, 8 + 9*r + m + 3*p + s)
 
-fun table_search_exhausted(): int = anth_die_int()
+(* invariant: callers index below the header counts (rows/mappings/pairs) *)
 fun table_index_invalid(): int = anth_die_int()
 fun table_row_invalid(cp: int): NormalizationRow = let val () = anth_die_void() in normalization_default_row(cp) end
 
 (* Rows are sorted by scalar: binary search over [low, high). *)
-fun row_search{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{f:nat} .<f>. (
-  fuel: int(f), b: !BufN(c), r: int(r), m: int(m), p: int(p), cp: int, low: natLte(r), high: natLte(r)
-): int = if low >= high then ~1 else if fuel = 0 then table_search_exhausted() else let
-    val mid = airlock_int(low + half(high - low))
-  in if mid < 0 then ~1 else if mid >= r then ~1 else let val value = row_field(b,r,m,p,mid,0) in
-      if ilt(cp,value) then row_search(fuel-1,b,r,m,p,cp,low,mid)
-      else if igt(cp,value) then row_search(fuel-1,b,r,m,p,cp,mid + 1,high) else mid end end
+fun row_search{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{low,high:nat | low <= high; high <= r} .<high-low>. (
+  b: !BufN(c), r: int(r), m: int(m), p: int(p), cp: int, low: int(low), high: int(high)
+): int = if low >= high then ~1 else let
+    val mid = low + (high - low) / 2
+  in let val value = row_field(b,r,m,p,mid,0) in
+      if ilt(cp,value) then row_search(b,r,m,p,cp,low,mid)
+      else if igt(cp,value) then row_search(b,r,m,p,cp,mid + 1,high) else mid end end
 fun row_of{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}(b: !BufN(c), r: int(r), m: int(m), p: int(p), cp: int): int = let
   val s = airlock_int(cp)
-in if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_word(b,r,m,p,s) else row_search(r + 1,b,r,m,p,cp,0,r))
-  else row_search(r + 1,b,r,m,p,cp,0,r) end
+in if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_word(b,r,m,p,s) else row_search(b,r,m,p,cp,0,r))
+  else row_search(b,r,m,p,cp,0,r) end
 
 (* Pairs are sorted by (left, right). *)
-fun pair_search{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{f:nat} .<f>. (
-  fuel: int(f), b: !BufN(c), r: int(r), m: int(m), p: int(p), left: int, right: int, low: natLte(p), high: natLte(p)
-): int = if low >= high then ~1 else if fuel = 0 then table_search_exhausted() else let
-    val mid = airlock_int(low + half(high - low))
-  in if mid < 0 then ~1 else if mid >= p then ~1 else let
+fun pair_search{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{low,high:nat | low <= high; high <= p} .<high-low>. (
+  b: !BufN(c), r: int(r), m: int(m), p: int(p), left: int, right: int, low: int(low), high: int(high)
+): int = if low >= high then ~1 else let
+    val mid = low + (high - low) / 2
+  in let
       val first = pair_word(b,r,m,p,mid,0) val second = pair_word(b,r,m,p,mid,1)
       val smaller = ilt(left,first) orelse (ieq(left,first) andalso ilt(right,second))
       val larger = igt(left,first) orelse (ieq(left,first) andalso igt(right,second))
-    in if smaller then pair_search(fuel-1,b,r,m,p,left,right,low,mid)
-      else if larger then pair_search(fuel-1,b,r,m,p,left,right,mid + 1,high)
+    in if smaller then pair_search(b,r,m,p,left,right,low,mid)
+      else if larger then pair_search(b,r,m,p,left,right,mid + 1,high)
       else pair_word(b,r,m,p,mid,2) end end
 
 (* ---- load: dense row index after the validated words ---- *)
@@ -75,7 +75,7 @@ implement normalization_header(data) = let val+ NormalizationData(_,header,_,_,_
 fun dense_match{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
   b: !BufN(c), r: int(r), m: int(m), p: int(p), s: int(s)): bool =
   if s < UNICODE_DENSE_SCALARS then
-    ieq(dense_word(b,r,m,p,s),row_search(r + 1,b,r,m,p,s,0,r)) andalso dense_match(b,r,m,p,s + 1)
+    ieq(dense_word(b,r,m,p,s),row_search(b,r,m,p,s,0,r)) andalso dense_match(b,r,m,p,s + 1)
   else true
 implement normalization_dense_match(data) = let val+ NormalizationData(b,_,r,m,p) = data in dense_match(b,r,m,p,0) end
 
@@ -105,6 +105,6 @@ implement normalization_compose_pair(data,left,right) = let
   val hangul = normalization_hangul_compose(left,right)
 in if ige(hangul,0) then hangul else let
     val+ NormalizationData(b,_,r,m,p) = data
-  in pair_search(p + 1,b,r,m,p,left,right,0,p) end end
+  in pair_search(b,r,m,p,left,right,0,p) end end
 
 implement normalization_dispose(data) = let val+ ~NormalizationData(b,_,_,_,_) = data in bufn_free(b) end

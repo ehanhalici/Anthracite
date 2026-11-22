@@ -18,6 +18,7 @@ fun classes_fill{n,c,i:nat | n <= c; i <= n} .<n-i>. (
   val () = bufn_set(classes,i,row.ccc)
 in classes_fill(n,data,cols,classes,i+1) end
 
+(* invariant: segmenting by ccc==0 advances at least one scalar per segment *)
 fun order_all_exhausted(): void = anth_die_void()
 
 (* One check per out-of-order segment: its size must fit the permutation. *)

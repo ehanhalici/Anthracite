@@ -1,4 +1,5 @@
 #include "data_text/script/script_items_internal.hats"
+(* invariant: each cluster advances at least one scalar *)
 fun script_items_exhausted(): int = anth_die_int()
 fun update(w: !ScriptItemsWorkspace,cluster: ScriptCluster,state: ScriptItemsState,pair: ScriptPair,
   result: ScriptCandidate,start: int): ScriptItemsState =

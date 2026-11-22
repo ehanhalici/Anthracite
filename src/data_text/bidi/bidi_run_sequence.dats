@@ -9,6 +9,7 @@ staload "data_text/bidi/bidi_runs.sats"
 staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 #include "data_text/unicode/buf_view.hats"
+(* invariant: run chains are acyclic and no longer than the run count *)
 fun sequence_exhausted(): int = anth_die_int()
 
 fun sequence_size {n:nat} .<n>. (n: int(n), runs: !BidiRuns, run: int, total: int): int =

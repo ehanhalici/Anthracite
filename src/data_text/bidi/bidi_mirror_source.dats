@@ -9,7 +9,6 @@ staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 #include "data_text/unicode/buf_view.hats"
 staload "data_text/unicode/unicode_sort.sats"
-fun mirror_source_exhausted(): int = anth_die_int()
 
 fun scalar_valid(cp: int): bool =
   ige(cp,0) andalso ilt(cp,1114112) andalso not(ige(cp,UNICODE_SURROGATE_START) andalso ile(cp,57343))
@@ -30,13 +29,14 @@ in if not(valid) then ~1 else let
     val () = bv_set32(output,iadd(imul(count,2),1),mirror)
   in iadd(count,1) end end
 
-fun rows {c,n:nat} .<n>. (n: int(n), source: !Buf, output: !BufN(c), p: int, count: int): int =
-  if ige(p,buf_len(source)) then count else if n = 0 then mirror_source_exhausted() else let
-    val finish = text_line_end(source,p,buf_len(source))
+fun rows {c,len,p:nat | p <= len} .<len-p>. (
+  len: int(len), source: !Buf, output: !BufN(c), p: int(p), count: int): int =
+  if p >= len then count else let
+    val finish = text_line_span(source,p,len)
     val start = text_skip_space(source,p,finish)
     val comment = ige(start,finish) orelse ieq(buf_get(source,start),CHAR_HASH)
     val next = if comment then count else row(source,output,start,finish,count)
-  in if ilt(next,0) then ~1 else rows(n-1,source,output,iadd(finish,1),next) end
+  in if ilt(next,0) then ~1 else if finish < len then rows(len,source,output,finish+1,next) else next end
 
 fun unique_rows {c,n:nat} .<n>. (n: int(n), output: !BufN(c), i: int, previous: int): bool =
   if n = 0 then true else let
@@ -57,7 +57,7 @@ fun accept(output: Buf, count: int): MirrorLoad =
 
 implement bidi_mirrors_parse(source) = let
   val [c:int] output = buf_index_open(buf_make(imul(buf_len(source),8)))
-  val count = rows(airlock_nat(iadd(buf_len(source),1)),source,output,0,0)
+  val count = rows(airlock_nat(buf_len(source)),source,output,0,0)
 in accept(buf_index_close(output),count) end
 
 implement bidi_mirrors_load(path) = case+ text_file_read(path) of

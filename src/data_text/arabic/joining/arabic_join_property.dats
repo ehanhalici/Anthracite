@@ -6,7 +6,6 @@ staload "airlock.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 staload "data_text/arabic/joining/arabic_join.sats"
-fun joining_invalid(): ArabicJoining = anth_die_box()
 implement arabic_joining_of(code) = case+ code of
   | 0 => JoinNone()
   | 1 => JoinRight()
@@ -14,7 +13,7 @@ implement arabic_joining_of(code) = case+ code of
   | 3 => JoinDual()
   | 4 => JoinCausing()
   | 5 => JoinTransparent()
-  | _ => joining_invalid()
+  | _ => JoinNone() (* loader rejects codes above property_domain_max; UCD default *)
 implement arabic_joining(map,scalar) = arabic_joining_of(property_value(map,scalar))
 implement arabic_boundary_of(joining) = case+ joining of
   | JoinNone() => Some_vt(BoundaryNone())

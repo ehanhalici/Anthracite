@@ -8,6 +8,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_expand.sats"
 staload "data_text/normalization/normalization_data.sats"
+(* invariant: the expansion stack depth is bounded by the header depth *)
 fun expand_exhausted(): int = anth_die_int()
 
 implement normalization_expansion_action(kind,scope,hangul_count) =

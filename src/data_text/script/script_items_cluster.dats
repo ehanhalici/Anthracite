@@ -1,5 +1,6 @@
 #include "data_text/script/script_items_internal.hats"
 #include "data_text/unicode/buf_view.hats"
+(* invariant: the bounds field marks a boundary at the end of the text *)
 fun script_cluster_failed(): int = anth_die_int()
 fun finish{n:nat} .<n>. (left: int(n),bounds: &Buf >> _,index: int): int =
   if left = 0 then script_cluster_failed() else if ieq(field_get(bounds,index),1) then index

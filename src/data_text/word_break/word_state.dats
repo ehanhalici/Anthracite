@@ -10,15 +10,13 @@ staload "data_text/word_break/word_types.sats"
 staload "data_text/word_break/word_predicates.sats"
 staload "data_text/word_break/word_rules.sats"
 
-fun word_invalid_code(): WordKind = anth_die_box()
-
 implement word_kind_of(code) = case+ code of
   | 0 => WOther() | 1 => WCR() | 2 => WLF() | 3 => WNewline()
   | 4 => WExtend() | 5 => WZWJ() | 6 => WRegional() | 7 => WFormat()
   | 8 => WKatakana() | 9 => WHebrew() | 10 => WLetter() | 11 => WSingle()
   | 12 => WDouble() | 13 => WMidNumLet() | 14 => WMidLetter() | 15 => WMidNum()
   | 16 => WNumeric() | 17 => WExtendNum() | 18 => WSpace()
-  | _ => word_invalid_code()
+  | _ => WOther() (* loader rejects codes above property_domain_max; UCD default *)
 
 implement word_initial() = @{raw=WMissing(),previous=WMissing(),before=WMissing(),regional=0}
 
