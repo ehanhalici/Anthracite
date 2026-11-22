@@ -59,11 +59,13 @@ end
 
 fun open_hit_target(ts: Tabs,path: !Buf,scope: int,active: &int >> _,kept: &ClosedDocs >> _): Tabs =
   if ieq(scope,SEARCH_SCOPE_DOCUMENT) then ts else open_hit_file(ts,path,active,kept)
+fun open_found_hit(found: bool,ts: Tabs,path: !Buf,scope: int,active: &int >> _,kept: &ClosedDocs >> _): Tabs =
+  if found then open_hit_target(ts,path,scope,active,kept) else ts
 fun open_hit(s: &App_record >> _, ts: Tabs, srow: int, go: Toggle): Tabs =
   if is_on(go) then let
     var hitfile = buf_make(OPEN_HIT_HITFILE_INITIAL_BYTES)
-    val () = find_hit_file(s.hmeta, s.hits, srow, hitfile)
-    val ts2 = open_hit_target(ts,hitfile,s.scope,s.active,s.closed)
+    val found = find_hit_file(s.hmeta, s.hits, srow, hitfile)
+    val ts2 = open_found_hit(found,ts,hitfile,s.scope,s.active,s.closed)
     val () = if ieq(s.scope,SEARCH_SCOPE_VAULT) then s.focus := Off else ()
     val () = buf_free(hitfile)
     val () = open_hit_jump(s, srow)
