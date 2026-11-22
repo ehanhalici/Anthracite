@@ -41,25 +41,23 @@ fun parse_lines_resync_left {c,n:nat | 8*n <= c}{k:nat} .<k>. (
     end
   end
 
-fun resync_table_overflow(): int = anth_die_int()
-
-(* The resync table is opened here once: its capacity must hold nres entries of
-   8 bytes, then the search reads proven words. *)
-fun parse_with_resync{c:nat}(
-  d: !Doc, from: int, resync: !BufN(c), nres: int, delta: int, minpos: int, stk: &Buf >> _,
+(* The resync table (nres entries of 8 bytes) is grown to hold them with
+   bufn_reserve, which proves 8*count <= capacity; the search then reads proven
+   words. *)
+fun parse_with_resync{c,n:nat | 8*n <= c}(
+  d: !Doc, from: int, resync: !BufN(c), count: int(n), delta: int, minpos: int, stk: &Buf >> _,
   matched_old: &int >> _
 ): int = let
   val len = doc_len(d)
-  val count = airlock_nat(imax(0, nres))
 in
-  if bufn_capacity(resync) >= 8 * count then
-    parse_lines_resync_left(airlock_nat(imax(0, isub(len, from))), d, from, len, stk, resync, count, delta, minpos, matched_old)
-  else resync_table_overflow()
+  parse_lines_resync_left(airlock_nat(imax(0, isub(len, from))), d, from, len, stk, resync, count, delta, minpos, matched_old)
 end
 
 implement blk_parse_until(d, from, resync, nres, delta, minpos, stk, matched_old) = let
   val () = buf_index_var(resync)
-  val r = parse_with_resync(d, from, resync, nres, delta, minpos, stk, matched_old)
+  val count = airlock_nat(imax(0, nres))
+  val () = bufn_reserve(resync, 8 * count)
+  val r = parse_with_resync(d, from, resync, count, delta, minpos, stk, matched_old)
   val () = buf_unindex_var(resync)
 in r end
 
@@ -81,19 +79,16 @@ in
   end
 end
 
-(* Append one word: the buffer grows first, then the new word index is proven
-   against the capacity once (airlock_word) and written through the indexed view. *)
+(* Append one word: the table grows to hold len + 4 bytes (bufn_reserve proves
+   it) and the word index len / 4 is then proven against the capacity. *)
 fun buf_push32(b: &Buf >> _, v: int): void = let
-  val n = buf_len(b)
-  val idx = idiv(n, 4)
-  val need = iadd(n, 4)
-  val () = if buf_cap(b) < need then buf_resize(b, imax(16, imul(need, 2))) else ()
-  val () = buf_set_len(b, need)
   val () = buf_index_var(b)
-  val word = airlock_word(idx, bufn_capacity(b))
-  val () = bufn_set32(b, word, v)
-  val () = buf_unindex_var(b)
+  val len = bufn_len(b)
+  val () = bufn_reserve(b, len + 4)
+  val () = bufn_set32(b, len / 4, v)
+  val () = bufn_set_len(b, len + 4)
 in
+  buf_unindex_var(b)
 end
 
 fun save_node_flds1(d: !Doc, dst: &Buf >> _, cur: int): void = (
@@ -134,13 +129,11 @@ fun save_old_nodes(d: !Doc, dst: &Buf >> _, cur: int, total: int): void =
   save_old_nodes_left(airlock_nat(imax(0, isub(total, cur))), d, dst, cur)
 
 (* Saved node i of t: 16 words (SAVED_AST_NODE_WORDS = NF_FLAGS + 1) at word
-   16*i. The capacity c holds all t nodes (64*t <= c), checked once where the
-   saved table is opened (reparse_saved); every field read is then proven. *)
+   16*i. The capacity c holds all t nodes (64*t <= c), proven where the
+   saved table is opened (ast_reparse_do, bufn_reserve); every field read is then proven. *)
 fun saved_word{c,t:nat | 64*t <= c}{i:nat | i < t}{f:nat | f < 16}(
   old_b: !BufN(c), total: int(t), i: int(i), field: int(f)
 ): int = bufn_get32(old_b, 16*i + field)
-
-fun saved_node_out_of_range(): int = anth_die_int()
 
 fun set_node_extra1{c,t:nat | 64*t <= c}{i:nat | i < t}(
   d: !Doc, old_b: !BufN(c), total: int(t), i: int(i), new_i: int, idxdelta: int
@@ -190,7 +183,7 @@ fun restore_copied_parent{c,t:nat | 64*t <= c}(
     val i = airlock_int(parent)
   in
     if i < 0 then ()
-    else if i >= total then let val _ = saved_node_out_of_range() in end
+    else if i >= total then ()
     else let
       val first = saved_word(old_b, total, i, NF_FIRST_CHILD)
       val shifted = if ige(first, 0) then iadd(first, idxdelta) else ~1
@@ -242,7 +235,7 @@ fun copy_head_nodes{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
   d: !Doc, old_b: !BufN(c), total: int(t), cur: int(i), n: int
 ): void =
   if ige(cur, n) then ()
-  else if cur >= total then let val _ = saved_node_out_of_range() in end
+  else if cur >= total then ()
   else let
     val () = copy_one_node(d, old_b, total, cur, 0, 0)
   in

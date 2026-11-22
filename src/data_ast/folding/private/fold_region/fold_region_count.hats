@@ -20,14 +20,14 @@ fun put_region{c,n:nat | 16*n + 16 <= c}(
   val () = bufn_set32(regions, 4*n + FR_OFFSET, off)
 in bufn_set32(regions, 4*n + FR_KIND, kind) end
 
-(* The table grows through bufn_ensure, whose result capacity is a static
+(* The table grows through bufn_reserve, whose result capacity is a static
    index, so the record write is proven (no overflow path). *)
 fun region_append_open(
   regions: &Buf >> _, n: int, owner: int, fend: int, off: int, kind: int
 ): void = let
   val [k:int] k = airlock_nat(n)
   val () = buf_index_var(regions)
-  val () = bufn_ensure(regions, 16 * k + 16)
+  val () = bufn_reserve(regions, 16 * k + 16)
   val () = put_region(regions, k, owner, fend, off, kind)
   val () = buf_unindex_var(regions)
 in end
@@ -204,14 +204,14 @@ fun put_frame{c,f:nat | 16*f + 16 <= c}(
   val () = bufn_set32(stk, 4*f + STACK_FLD_RANK, rank)
 in bufn_set32(stk, 4*f + STACK_FLD_LAST, last) end
 
-(* Growth goes through bufn_ensure: the capacity after it is a static index, so
+(* Growth goes through bufn_reserve: the capacity after it is a static index, so
    the frame write is proven. *)
 fun stack_frame_open(
   stk: &Buf >> _, frames: int, line: int, ind: int, rank: int, last: int
 ): void = let
   val [f:int] f = airlock_nat(frames)
   val () = buf_index_var(stk)
-  val () = bufn_ensure(stk, 16 * f + 16)
+  val () = bufn_reserve(stk, 16 * f + 16)
   val () = put_frame(stk, f, line, ind, rank, last)
   val () = buf_unindex_var(stk)
 in end

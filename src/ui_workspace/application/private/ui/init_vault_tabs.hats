@@ -141,7 +141,7 @@ fun regular_scan{n,o,l:nat | o + l <= n}{p:nat | p <= l} .<l - p>. (
 fun regular_name{n:nat}(b: &BufN(n) >> BufN(n2), off: int, len: int): #[n2:nat] bool = let
   val o = airlock_nat(off)
   val l = airlock_nat(len)
-  val () = bufn_ensure(b, o + l)
+  val () = bufn_reserve(b, o + l)
 in
   regular_scan(b, o, l, 0)
 end

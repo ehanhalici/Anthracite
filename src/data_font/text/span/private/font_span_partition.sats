@@ -7,5 +7,5 @@ datatype FontSpanCandidate = SpanPrimaryCandidate | SpanFallbackCandidate | Span
 fun font_span_candidate(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,item: NativeTextItem): FontSpanCandidate
 fun font_span_candidate_same(first: FontSpanCandidate,second: FontSpanCandidate): bool
 fun font_span_cluster_finish(a: !NativeTextAnalysis,start: int,limit: int): int
-fun font_span_partition_mark(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,cuts: !Buf): void
+fun font_span_partition_mark(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,cuts: !Buf): bool
 fun font_span_items_make(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis): NativeItemsRead

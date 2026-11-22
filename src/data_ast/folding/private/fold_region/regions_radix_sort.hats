@@ -70,7 +70,7 @@ fun region_radix_passes{c1,c2,n:nat | 16*n <= c1; 16*n <= c2}{p,d:nat | d + p <=
   in region_radix_passes(passes - 1, target, source, count, buckets, digit + 1, iadd(work, pass_work)) end else work
 
 (* Both tables are first given a capacity of 16 * count bytes as a static index
-   (bufn_ensure keeps what already fits), so records are proven in range. *)
+   (bufn_reserve keeps what already fits), so records are proven in range. *)
 fun regions_sort_indexed{c1,c2,n:nat | 16*n <= c1; 16*n <= c2}(
   regions: !BufN(c1), scratch: !BufN(c2), count: int(n)
 ): int = let
@@ -82,7 +82,7 @@ in work end
 fun regions_sort_open{n:pos}(regions: &Buf >> _, count: int(n)): int = let
   val scratch = bufn_make(16 * count)
   val () = buf_index_var(regions)
-  val () = bufn_ensure(regions, 16 * count)
+  val () = bufn_reserve(regions, 16 * count)
   val work = regions_sort_indexed(regions, scratch, count)
   val () = buf_unindex_var(regions)
   val () = bufn_free(scratch)

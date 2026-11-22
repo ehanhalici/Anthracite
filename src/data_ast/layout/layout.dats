@@ -31,9 +31,9 @@ macdef LAYOUT_DEFAULT_WRAP_COLUMNS = 80
 (* The layout owner is a plain Buf shared through Doc; every accessor opens a
    BufN view of it for its own scope (lay_open / buf_unindex_var). lay_open
    states capacity >= LAYOUT_HEADER_BYTES as a static index (layout_open
-   allocates more and no accessor shrinks it; bufn_ensure is a no-op while that
+   allocates more and no accessor shrinks it; bufn_reserve is a no-op while that
    holds), so the header words are proven. Record words are written after
-   bufn_ensure of exactly the words written; a record read is explicit: a
+   bufn_reserve of exactly the words written; a record read is explicit: a
    record that was never stored (a node or line added since the last layout)
    reads 0 until the next layout stores it. *)
 fun line_base_word(index: int): int = iadd(LH_DATA, imul(index, LAYOUT_RECORD_WORDS))
@@ -43,7 +43,7 @@ fun node_base_word(index: int, line_count: int): int =
 fun lay_open(layout: &Buf >> BufN(c)): #[c:nat | c >= 40] void = let
   val () = buf_index_var(layout)
 in
-  bufn_ensure(layout, LAYOUT_HEADER_BYTES)
+  bufn_reserve(layout, LAYOUT_HEADER_BYTES)
 end
 
 fun hdr_get{c:nat | c >= 40}{f:nat | f < 10}(b: !BufN(c), f: int(f)): int = bufn_get32(b, f)
@@ -62,19 +62,19 @@ in
 end
 fun rec_put_y{c:nat}(b: &BufN(c) >> BufN(c2), base: int, y: int): #[c2:nat | c2 >= c] void = let
   val w = airlock_nat(base)
-  val () = bufn_ensure(b, 4 * w + 4)
+  val () = bufn_reserve(b, 4 * w + 4)
 in
   bufn_set32(b, w, y)
 end
 fun rec_put_extent{c:nat}(b: &BufN(c) >> BufN(c2), base: int, v: int): #[c2:nat | c2 >= c] void = let
   val w = airlock_nat(base)
-  val () = bufn_ensure(b, 4 * w + 8)
+  val () = bufn_reserve(b, 4 * w + 8)
 in
   bufn_set32(b, w + 1, v)
 end
 fun rec_put{c:nat}(b: &BufN(c) >> BufN(c2), base: int, y: int, extent: int): #[c2:nat | c2 >= c] void = let
   val w = airlock_nat(base)
-  val () = bufn_ensure(b, 4 * w + 8)
+  val () = bufn_reserve(b, 4 * w + 8)
   val () = bufn_set32(b, w, y)
 in
   bufn_set32(b, w + 1, extent)

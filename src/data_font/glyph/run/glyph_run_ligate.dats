@@ -11,9 +11,9 @@ staload "data_font/glyph/run/glyph_run_work.sats"
 fun accepted {n,c:nat}{k:pos | 4*k <= c}(phase: GlyphRunPhase(1),meta: GlyphRunMeta,s: GlyphStorage(n),
   nodes: !BufN(c),count: int(k),glyph: int): GlyphRunEdit(1) =
   if count = 1 then glyph_run_single(GlyphRun(phase,meta,s),bufn_get32(nodes,0),glyph) else let
-    val ()=glyph_run_cluster_merge(s,meta,nodes,count)
+  in if not(glyph_run_cluster_merge(s,meta,nodes,count)) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphOrder(),~1) else let
     val updated=glyph_run_merge(s,meta,nodes,count,glyph)
-  in GlyphRunEdited(GlyphRun(phase,updated,s),GlyphUpdated(),bufn_get32(nodes,0)) end
+  in GlyphRunEdited(GlyphRun(phase,updated,s),GlyphUpdated(),bufn_get32(nodes,0)) end end
 fun edited {n,c,k:nat | 4*k <= c}(phase: GlyphRunPhase(1),meta: GlyphRunMeta,s: GlyphStorage(n),
   nodes: !BufN(c),count: int(k),glyph: int): GlyphRunEdit(1) =
     case+ glyph_run_selection(s,meta,nodes,count) of

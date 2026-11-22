@@ -12,13 +12,13 @@ staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/visual/visual_layout.sats"
-(* mask[i, i + left) = v; the entry proves i + left <= capacity (bufn_ensure
+(* mask[i, i + left) = v; the entry proves i + left <= capacity (bufn_reserve
    states it as a static index, a no-op while the mask covers the document). *)
 fun span_fill{c,n,i:nat | i + n <= c} .<n>. (left: int(n),mask: !BufN(c),i: int(i),v: int): void =
   if left = 0 then () else let val ()=bufn_set(mask,i,v) in span_fill(left-1,mask,i+1,v) end
 fun span_fill_in{c:nat}(mask: &BufN(c) >> BufN(c2),lo: int,hi: int,v: int): #[c2:nat] void = let
   val a=airlock_nat(lo) val b=airlock_nat(hi)
-  val ()=bufn_ensure(mask,b)
+  val ()=bufn_reserve(mask,b)
 in if a > b then () else span_fill(b - a,mask,a,v) end
 fun mask_fill(mask: &Buf >> _,lo: int,hi: int,v: int): void = let
   val ()=buf_index_var(mask)
@@ -138,13 +138,13 @@ fun project{cm,ct,cp,k,i,a:nat | i + k <= cm; 3*(i + k) <= ct; 4*(i + k) + 4 <= 
     else project(left - 1, d, mask, text, map, i + 1, at)
   end
 
-(* Mask, text and map are sized for n bytes where they are made; bufn_ensure
+(* Mask, text and map are sized for n bytes where they are made; bufn_reserve
    restates the three capacities as static indices (no-ops then). *)
 fun project_all{cm,ct,cp:nat}(d: !Doc, mask: &BufN(cm) >> BufN(cm2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), n: int): #[cm2,ct2,cp2:nat] int = let
   val nn = airlock_nat(n)
-  val () = bufn_ensure(mask, nn)
-  val () = bufn_ensure(text, 3 * nn)
-  val () = bufn_ensure(map, 4 * nn + 4)
+  val () = bufn_reserve(mask, nn)
+  val () = bufn_reserve(text, 3 * nn)
+  val () = bufn_reserve(map, 4 * nn + 4)
 in project(nn, d, mask, text, map, 0, 0) end
 
 fun project_buffers(d: !Doc, mask: &Buf >> _, text: &Buf >> _, map: &Buf >> _, n: int): int = let

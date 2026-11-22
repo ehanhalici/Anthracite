@@ -59,7 +59,7 @@ fun row_total(rows: !Buf): int = idiv(buf_len(rows),imul(VISUAL_ROW_WORDS,WORD32
 (* The result record i (4 words) is checked once; its four writes are proven. *)
 fun info_fill{n:nat}(info: &BufN(n) >> BufN(n2),i: int,line: int,start: int,first: int,count: int): #[n2:nat] void = let
   val k=airlock_nat(imul(i,WRAP_RESULT_LINE_WORDS))
-  val ()=bufn_ensure(info,4*k+16)
+  val ()=bufn_reserve(info,4*k+16)
   val ()=bufn_set32(info,k+WRAP_RESULT_LINE,line) val ()=bufn_set32(info,k+WRAP_RESULT_START,start)
   val ()=bufn_set32(info,k+WRAP_RESULT_FIRST,first)
 in bufn_set32(info,k+WRAP_RESULT_COUNT,count) end
@@ -149,7 +149,7 @@ fun collect{n:nat} .<n>. (left: int(n),worker: int,stamp: WrapStamp,shaped: &Vis
 (* The job record at word `base` (9 words) is checked once; its nine writes are proven. *)
 fun job_fill{n:nat}(records: &BufN(n) >> BufN(n2),base: int,input: VisualLineInput,length: int,text_at: int): #[n2:nat] void = let
   val k=airlock_nat(base)
-  val ()=bufn_ensure(records,4*k+36)
+  val ()=bufn_reserve(records,4*k+36)
   val ()=bufn_set32(records,k+WRAP_JOB_LINE,input.line)
   val ()=bufn_set32(records,k+WRAP_JOB_START,input.a)
   val ()=bufn_set32(records,k+WRAP_JOB_LENGTH,length)

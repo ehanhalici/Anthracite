@@ -17,22 +17,24 @@ fun walk{n:nat} .<n>. (left: int(n),meta: !Buf,collapsed: !Buf,target: int,i: in
 implement search_visible_count(meta,collapsed) = walk(airlock_nat(idiv(buf_len(meta),imul(SEARCH_RESULT_WORDS,WORD32_BYTES))),meta,collapsed,~1,0,0,false)
 implement search_source_row(meta,collapsed,visible) =
   if ilt(visible,0) then ~1 else walk(airlock_nat(idiv(buf_len(meta),imul(SEARCH_RESULT_WORDS,WORD32_BYTES))),meta,collapsed,visible,0,0,false)
-(* The flag byte of row < capacity is read and flipped under one guard. *)
-fun flip_group{c:nat}(collapsed: !BufN(c),row: int): void = let
+fun set_len_max{n,a,b:nat | a <= n; b <= n}(buf: !BufN(n),a: int(a),b: int(b)): void =
+  if a > b then bufn_set_len(buf,a) else bufn_set_len(buf,b)
+(* The flag byte of row r is read and flipped after the flag table grew to
+   r + 1 bytes (bufn_reserve proves r < capacity). *)
+implement search_toggle_group(meta,collapsed,row) = let
   val r=airlock_int(row)
-in if r >= 0 then (
-    if r < bufn_capacity(collapsed) then bufn_set(collapsed,r,if ieq(bufn_get(collapsed,r),1) then 0 else 1)
-    else anth_die_void())
-  else anth_die_void() end
-implement search_toggle_group(meta,collapsed,row) =
-  if not(search_row_is_header(meta,row)) then false else let
-    val ()=buf_ensure(collapsed,iadd(row,1))
-    val length=buf_len(collapsed)
+in
+  if r < 0 then false
+  else if not(search_row_is_header(meta,row)) then false else let
     val ()=buf_index_var(collapsed)
-    val ()=flip_group(collapsed,row)
+    val length=bufn_len(collapsed)
+    val ()=bufn_reserve(collapsed,r + 1)
+    val flag=bufn_get(collapsed,r)
+    val ()=bufn_set(collapsed,r,if ieq(flag,1) then 0 else 1)
+    val ()=set_len_max(collapsed,length,r + 1)
     val ()=buf_unindex_var(collapsed)
-    val ()=buf_set_len(collapsed,imax(length,iadd(row,1)))
   in true end
+end
 fun next_result{n:nat} .<n>. (left: int(n),meta: !Buf,row: int,direction: int,count: int): int =
   if left = 0 then ~1 else let
     val candidate=if ilt(row,0) then isub(count,1) else if ige(row,count) then 0 else row

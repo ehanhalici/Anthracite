@@ -39,7 +39,7 @@ fun row_read_at{c,b:nat | 4*b + 36 <= c}(d: !BufN(c), b: int(b)): VisualRow =
   ordinal=row_word(d,b,4),px=row_word(d,b,5),height=row_word(d,b,6),ascent=row_word(d,b,7),
   top=row_word(d,b,8)}
 (* Row i of n: the data table is first given the capacity of its n records as a
-   static index (bufn_ensure is a no-op while the owner invariant holds), so the
+   static index (bufn_reserve is a no-op while the owner invariant holds), so the
    one check on the caller's row index (airlock_below against n) proves all nine
    words of the record. *)
 fun row_read{c,n:nat | 36*n <= c}(d: !BufN(c), n: int(n), i: int): VisualRow = let
@@ -56,7 +56,7 @@ in bufn_set32(d,b+8,row.top) end
 (* Record n is appended after the table is grown to hold it. *)
 fun row_put{c:nat}(d: &BufN(c) >> BufN(c2), n: int, row: VisualRow): #[c2:nat] void = let
   val k = airlock_nat(n)
-  val () = bufn_ensure(d, 36 * k + 36)
+  val () = bufn_reserve(d, 36 * k + 36)
 in
   row_put_at(d, 9 * k, row)
 end
@@ -81,7 +81,7 @@ implement visual_rows_count(rows,line) = let val+ @VisualRows(t,m,l,d,n,k,plans)
 in v end
 implement visual_rows_at(rows,i) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
   val count=airlock_nat(n)
-  val ()=buf_index_var(d) val ()=bufn_ensure(d,36*count) val row=row_read(d,count,i) val ()=buf_unindex_var(d)
+  val ()=buf_index_var(d) val ()=bufn_reserve(d,36*count) val row=row_read(d,count,i) val ()=buf_unindex_var(d)
   prval ()=fold@(rows)
 in row end
 implement visual_rows_offset(rows,source) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows

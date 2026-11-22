@@ -13,6 +13,9 @@ staload "core_runtime/workers.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/common/ui_common.sats"
 
+fun iand(a: int, n: int): int = anth_iand(a, n)
+#include "search/private/ix_words/ix_push32.hats"
+
 (* Job file record. *)
 macdef SEARCH_JOB_FILE_WORDS = 3
 macdef SEARCH_JOB_FILE = 0
@@ -33,9 +36,28 @@ macdef SEARCH_INITIAL_BYTES = 256
 
 fun words_make(count: int,words: int): Buf = let val bytes=imul(imax(1,imul(count,words)),WORD32_BYTES)
   val b=buf_make(bytes) val ()=buf_set_len(b,bytes) in b end
-fun word_append(b: &Buf >> _,value: int): void = let val at=buf_len(b)
-  val ()=buf_ensure(b,iadd(at,WORD32_BYTES)) val ()=buf_set_len(b,iadd(at,WORD32_BYTES))
-in buf_set32(b,idiv(at,WORD32_BYTES),value) end
+fun word_append(b: &Buf >> _,value: int): void = ix_push32(b,value)
+(* Field f of record r in a table of fixed-size records: the table grows to hold
+   the record (bufn_reserve proves it in the type), then the write is proven.
+   The record sizes are SEARCH_RESULT_WORDS, SEARCH_JUMP_WORDS, SEARCH_DONE_WORDS. *)
+fun meta_put{f:nat | f < 4}(b: &Buf >> _,row: int,field: int(f),value: int): void = let
+  val r=airlock_nat(imax(0,row))
+  val () = buf_index_var(b)
+  val () = bufn_reserve(b,WORD32_BYTES * (4 * (r + 1)))
+  val () = bufn_set32(b,4 * r + field,value)
+in buf_unindex_var(b) end
+fun jump_put{f:nat | f < 3}(b: &Buf >> _,row: int,field: int(f),value: int): void = let
+  val r=airlock_nat(imax(0,row))
+  val () = buf_index_var(b)
+  val () = bufn_reserve(b,WORD32_BYTES * (3 * (r + 1)))
+  val () = bufn_set32(b,3 * r + field,value)
+in buf_unindex_var(b) end
+fun done_word_put{f:nat | f < 5}(b: &Buf >> _,row: int,field: int(f),value: int): void = let
+  val r=airlock_nat(imax(0,row))
+  val () = buf_index_var(b)
+  val () = bufn_reserve(b,WORD32_BYTES * (5 * (r + 1)))
+  val () = bufn_set32(b,5 * r + field,value)
+in buf_unindex_var(b) end
 fun bool_code(value: bool): int = if value then 1 else 0
 
 (* ---- worker side ---- *)
@@ -46,28 +68,38 @@ in if buffer_equal_from(key,query,0) then slot else let
   in literal_pattern_open(query,buffer_c_string(map)) end end
 
 fun job_get(records: !Buf,i: int,field: int): int = buf_get32(records,iadd(imul(i,SEARCH_JOB_FILE_WORDS),field))
-fun done_put(done: !Buf,i: int,file: int,first: int,rows: int,matches: int,truncated: int): void = let
-  val base=imul(i,SEARCH_DONE_WORDS)
-  val ()=buf_set32(done,iadd(base,SEARCH_DONE_FILE),file) val ()=buf_set32(done,iadd(base,SEARCH_DONE_FIRST),first)
-  val ()=buf_set32(done,iadd(base,SEARCH_DONE_ROWS),rows) val ()=buf_set32(done,iadd(base,SEARCH_DONE_MATCHES),matches)
-in buf_set32(done,iadd(base,SEARCH_DONE_TRUNCATED),truncated) end
+fun done_put(done: &Buf >> _,i: int,file: int,first: int,rows: int,matches: int,truncated: int): void = let
+  val ()=done_word_put(done,i,SEARCH_DONE_FILE,file)
+  val ()=done_word_put(done,i,SEARCH_DONE_FIRST,first)
+  val ()=done_word_put(done,i,SEARCH_DONE_ROWS,rows)
+  val ()=done_word_put(done,i,SEARCH_DONE_MATCHES,matches)
+in done_word_put(done,i,SEARCH_DONE_TRUNCATED,truncated) end
 
-(* Appends one file's rows (searched from row 0) after the rows already held. *)
-fun append_meta{n:nat} .<n>. (left: int(n),meta: &Buf >> _,own: !Buf,word: int,text_base: int): void =
+(* Appends one file's rows (searched from row 0) after the rows already held.
+   The local tables hold their words inside the capacity (c) and the words read
+   are n <= len / 4, so every read is proven. *)
+fun append_meta{c,n,i:nat | 4*(i+n) <= c} .<n>. (left: int(n),meta: &Buf >> _,own: !BufN(c),word: int(i),text_base: int): void =
   if left = 0 then () else let
-    val value=buf_get32(own,word)
+    val value=bufn_get32(own,word)
     val field=imod(word,SEARCH_RESULT_WORDS)
     val ()=word_append(meta,if ieq(field,SEARCH_RESULT_TEXT) then iadd(value,text_base) else value)
-  in append_meta(left-1,meta,own,iadd(word,1),text_base) end
-fun append_words{n:nat} .<n>. (left: int(n),out: &Buf >> _,own: !Buf,word: int): void =
-  if left = 0 then () else let val ()=word_append(out,buf_get32(own,word)) in append_words(left-1,out,own,iadd(word,1)) end
-fun append_local(text: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,lt: !Buf,lm: !Buf,lj: !Buf,rows: int): void = let
+  in append_meta(left-1,meta,own,word + 1,text_base) end
+fun append_words{c,n,i:nat | 4*(i+n) <= c} .<n>. (left: int(n),out: &Buf >> _,own: !BufN(c),word: int(i)): void =
+  if left = 0 then () else let val ()=word_append(out,bufn_get32(own,word)) in append_words(left-1,out,own,word + 1) end
+fun min_nat{a,b:nat}(a: int(a),b: int(b)): [c:nat | c <= a; c <= b] int(c) =
+  if a < b then a else b
+fun append_local(text: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,lt: !Buf,lm: &Buf >> _,lj: &Buf >> _,rows: int): void = let
   val base=buf_len(text) val ()=buf_append_at(text,lt,0,buf_len(lt))
-  val ()=append_meta(airlock_nat(imax(0,imul(rows,SEARCH_RESULT_WORDS))),meta,lm,0,base)
-in append_words(airlock_nat(imax(0,imul(rows,SEARCH_JUMP_WORDS))),jumps,lj,0) end
+  val r=airlock_nat(imax(0,rows))
+  val ()=buf_index_var(lm)
+  val ()=append_meta(min_nat(SEARCH_RESULT_WORDS * r,bufn_len(lm) / WORD32_BYTES),meta,lm,0,base)
+  val ()=buf_unindex_var(lm)
+  val ()=buf_index_var(lj)
+  val ()=append_words(min_nat(SEARCH_JUMP_WORDS * r,bufn_len(lj) / WORD32_BYTES),jumps,lj,0)
+in buf_unindex_var(lj) end
 
 fun search_source(pattern: !LiteralPattern,source: !Buf,path: !Buf,file: int,i: int,
-  text: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,done: !Buf,rows: &int >> _): void = let
+  text: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,done: &Buf >> _,rows: &int >> _): void = let
   var lt=buf_make(SEARCH_INITIAL_BYTES) var lm=buf_make(SEARCH_INITIAL_BYTES) var lj=buf_make(SEARCH_INITIAL_BYTES)
   var own: int=0
   val result=search_append_matches(source,path,pattern,file,lt,lm,lj,own)
@@ -82,7 +114,7 @@ fun job_path(paths: !Buf,records: !Buf,i: int): Buf = let
   var path=buf_make(imax(1,length)) val ()=buf_append_at(path,paths,job_get(records,i,SEARCH_JOB_PATH),length)
 in path end
 fun run_file{b:bool}(slot: !option_vt(LiteralPattern,b),cache: &FileCache >> _,paths: !Buf,records: !Buf,i: int,
-  text: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,done: !Buf,rows: &int >> _): void = let
+  text: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,done: &Buf >> _,rows: &int >> _): void = let
   val file=job_get(records,i,SEARCH_JOB_FILE)
   val path=job_path(paths,records,i)
   val ()=case+ slot of
@@ -94,13 +126,13 @@ fun run_file{b:bool}(slot: !option_vt(LiteralPattern,b),cache: &FileCache >> _,p
 in buf_free(path) end
 
 fun run_files{n:nat}{b:bool} .<n>. (left: int(n),slot: !option_vt(LiteralPattern,b),cache: &FileCache >> _,paths: !Buf,records: !Buf,i: int,
-  text: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,done: !Buf,rows: &int >> _): void =
+  text: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,done: &Buf >> _,rows: &int >> _): void =
   if left = 0 then () else let val ()=run_file(slot,cache,paths,records,i,text,meta,jumps,done,rows)
   in run_files(left-1,slot,cache,paths,records,iadd(i,1),text,meta,jumps,done,rows) end
 
 implement search_job_run(slot,cache,job) = let val+ ~SearchJob(stamp,query,map,paths,records,count)=job
   var text=buf_make(SEARCH_INITIAL_BYTES) var meta=buf_make(SEARCH_INITIAL_BYTES) var jumps=buf_make(SEARCH_INITIAL_BYTES)
-  val done=words_make(count,SEARCH_DONE_WORDS)
+  var done=words_make(count,SEARCH_DONE_WORDS)
   var rows: int=0
   val ()=run_files(airlock_nat(imax(0,count)),slot,cache,paths,records,0,text,meta,jumps,done,rows)
   val ()=buf_free(query) val ()=buf_free(map) val ()=buf_free(paths) val ()=buf_free(records)
@@ -177,22 +209,19 @@ fun done_get(done: !Buf,i: int,field: int): int = buf_get32(done,iadd(imul(i,SEA
 fun meta_get(meta: !Buf,row: int,field: int): int = buf_get32(meta,iadd(imul(row,SEARCH_RESULT_WORDS),field))
 fun copy_meta{n:nat} .<n>. (left: int(n),source: !Buf,row: int,shift: int,meta: &Buf >> _,at: int): void =
   if left = 0 then () else let
-    val base=imul(at,SEARCH_RESULT_WORDS)
-    val ()=buf_ensure(meta,imul(iadd(base,SEARCH_RESULT_WORDS),WORD32_BYTES))
-    val ()=buf_set32(meta,iadd(base,SEARCH_RESULT_MATCH),meta_get(source,row,SEARCH_RESULT_MATCH))
-    val ()=buf_set32(meta,iadd(base,SEARCH_RESULT_TEXT),iadd(meta_get(source,row,SEARCH_RESULT_TEXT),shift))
-    val ()=buf_set32(meta,iadd(base,SEARCH_RESULT_LENGTH),meta_get(source,row,SEARCH_RESULT_LENGTH))
-    val ()=buf_set32(meta,iadd(base,SEARCH_RESULT_MATCH_LENGTH),meta_get(source,row,SEARCH_RESULT_MATCH_LENGTH))
-    val ()=buf_set_len(meta,imul(iadd(base,SEARCH_RESULT_WORDS),WORD32_BYTES))
+    val ()=meta_put(meta,at,SEARCH_RESULT_MATCH,meta_get(source,row,SEARCH_RESULT_MATCH))
+    val ()=meta_put(meta,at,SEARCH_RESULT_TEXT,iadd(meta_get(source,row,SEARCH_RESULT_TEXT),shift))
+    val ()=meta_put(meta,at,SEARCH_RESULT_LENGTH,meta_get(source,row,SEARCH_RESULT_LENGTH))
+    val ()=meta_put(meta,at,SEARCH_RESULT_MATCH_LENGTH,meta_get(source,row,SEARCH_RESULT_MATCH_LENGTH))
+    val ()=buf_set_len(meta,imul(iadd(imul(at,SEARCH_RESULT_WORDS),SEARCH_RESULT_WORDS),WORD32_BYTES))
   in copy_meta(left-1,source,iadd(row,1),shift,meta,iadd(at,1)) end
 fun copy_jumps{n:nat} .<n>. (left: int(n),source: !Buf,row: int,jumps: &Buf >> _,at: int): void =
   if left = 0 then () else let
-    val base=imul(at,SEARCH_JUMP_WORDS) val from=imul(row,SEARCH_JUMP_WORDS)
-    val ()=buf_ensure(jumps,imul(iadd(base,SEARCH_JUMP_WORDS),WORD32_BYTES))
-    val ()=buf_set32(jumps,iadd(base,SEARCH_JUMP_FILE),buf_get32(source,iadd(from,SEARCH_JUMP_FILE)))
-    val ()=buf_set32(jumps,iadd(base,SEARCH_JUMP_LINE),buf_get32(source,iadd(from,SEARCH_JUMP_LINE)))
-    val ()=buf_set32(jumps,iadd(base,SEARCH_JUMP_COLUMN),buf_get32(source,iadd(from,SEARCH_JUMP_COLUMN)))
-    val ()=buf_set_len(jumps,imul(iadd(base,SEARCH_JUMP_WORDS),WORD32_BYTES))
+    val from=imul(row,SEARCH_JUMP_WORDS)
+    val ()=jump_put(jumps,at,SEARCH_JUMP_FILE,buf_get32(source,iadd(from,SEARCH_JUMP_FILE)))
+    val ()=jump_put(jumps,at,SEARCH_JUMP_LINE,buf_get32(source,iadd(from,SEARCH_JUMP_LINE)))
+    val ()=jump_put(jumps,at,SEARCH_JUMP_COLUMN,buf_get32(source,iadd(from,SEARCH_JUMP_COLUMN)))
+    val ()=buf_set_len(jumps,imul(iadd(imul(at,SEARCH_JUMP_WORDS),SEARCH_JUMP_WORDS),WORD32_BYTES))
   in copy_jumps(left-1,source,iadd(row,1),jumps,iadd(at,1)) end
 
 (* Rows [first, first+k) were produced as if this file came first; taking
@@ -209,7 +238,7 @@ fun take_rows(text: !Buf,meta: !Buf,jumps: !Buf,first: int,count: int,matches: i
     val ()=buf_append_at(hits,text,start,isub(finish,start))
     val ()=copy_meta(airlock_nat(k),meta,first,shift,hmeta,rows)
     val taken=imax(0,isub(k,1))
-    val ()=buf_set32(hmeta,iadd(imul(rows,SEARCH_RESULT_WORDS),SEARCH_RESULT_MATCH_LENGTH),taken)
+    val ()=meta_put(hmeta,rows,SEARCH_RESULT_MATCH_LENGTH,taken)
     val ()=copy_jumps(airlock_nat(k),jumps,first,hjumps,rows)
     val ()=rows := iadd(rows,k)
   in @{matches=taken,truncated=ilt(taken,matches) orelse truncated} end

@@ -14,4 +14,4 @@ in total(n,layout,0,0LL) end
 implement font_span_dispose(layout) = let val+ ~FontSpanLayout(a,items,runs,rows,order,n,width,direction)=layout
   val ()=native_text_analysis_dispose(a) and ()=native_text_items_dispose(items)
   val ()=font_span_runs_dispose(runs) and ()=arrayptr_free(rows)
-in buf_free(order) end
+in bufn_free(order) end

@@ -17,9 +17,11 @@ fun allocated(a: !NativeTextAnalysis,cuts: !Buf,count: int): NativeItemsRead = l
 in NativeItemsAccepted(items) end
 fun bounded(a: !NativeTextAnalysis,cuts: !Buf,count: int): NativeItemsRead =
   if igt(count,idiv(MAX_REC_FUEL,128)) then NativeItemsRejected(ItemsCapacity()) else allocated(a,cuts,count)
+fun marked_items(marked: bool,a: !NativeTextAnalysis,cuts: !Buf,count: int): NativeItemsRead =
+  if marked then bounded(a,cuts,count) else NativeItemsRejected(ItemsAdvance())
 implement font_span_items_make(f,assets,a) = let
   val size=airlock_nat(native_text_analysis_count(a)) val cuts=buf_make(size) val ()=buf_zero(cuts)
-  val ()=font_span_partition_mark(f,assets,a,cuts) val count=measure(size,cuts,0,0)
-  val result=bounded(a,cuts,count)
+  val marked=font_span_partition_mark(f,assets,a,cuts) val count=measure(size,cuts,0,0)
+  val result=marked_items(marked,a,cuts,count)
   val ()=buf_free(cuts)
 in result end

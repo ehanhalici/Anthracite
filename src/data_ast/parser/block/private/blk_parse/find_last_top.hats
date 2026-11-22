@@ -65,8 +65,6 @@ in
   )
 end
 
-fun reparse_saved_overflow(): void = anth_die_void()
-
 (* Re-parse from P0 against the saved old nodes (total t, capacity c proven). *)
 fun reparse_saved_body{c,t:nat | 64*t <= c}(
   d: !Doc, old_b: !BufN(c), total: int(t), resync: &Buf >> _, nres: int, at: int, newlen: int,
@@ -82,19 +80,6 @@ in
   buf_free(stk)
 end
 
-(* The saved-node table is opened once: its capacity must hold old_total nodes
-   of 16 words, then every saved field read is proven. *)
-fun reparse_saved{c:nat}(
-  d: !Doc, old_b: !BufN(c), old_total: int, resync: &Buf >> _, nres: int, at: int, newlen: int,
-  delta: int, p_top: int, head_end: int, p0: int
-): void = let
-  val total = airlock_nat(old_total)
-in
-  if bufn_capacity(old_b) >= 64 * total then
-    reparse_saved_body(d, old_b, total, resync, nres, at, newlen, delta, p_top, head_end, p0)
-  else reparse_saved_overflow()
-end
-
 fun ast_reparse_do(
   d: !Doc, at: int, oldlen: int, newlen: int, delta: int, old_total: int, p_top: int, c_top: int
 ): void = let
@@ -108,7 +93,11 @@ fun ast_reparse_do(
   val () = save_old_nodes(d, old_b, 0, old_total)
   val () = doc_clear_nodes(d)
   val () = buf_index_var(old_b)
-  val () = reparse_saved(d, old_b, old_total, resync, nres, at, newlen, delta, p_top, head_end, P0)
+  val total = airlock_nat(old_total)
+  (* The saved-node table holds old_total nodes of 16 words: bufn_reserve proves
+     64 * total <= capacity, then every saved field read is proven. *)
+  val () = bufn_reserve(old_b, 64 * total)
+  val () = reparse_saved_body(d, old_b, total, resync, nres, at, newlen, delta, p_top, head_end, P0)
   val () = buf_unindex_var(old_b)
   val () = buf_free(old_b)
   val () = buf_free(resync)

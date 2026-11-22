@@ -68,7 +68,7 @@ fun pane_first_in{n,l:nat | l <= n}{i:nat | i <= l} .<l - i>. (b: !BufN(n), pane
 fun tab_pane_find_first(b: &Buf >> _, pane: int): int = let
   val l = airlock_nat(buf_len(b))
   val () = buf_index_var(b)
-  val () = bufn_ensure(b, l)
+  val () = bufn_reserve(b, l)
   val r = pane_first_in(b, pane, 0, l)
   val () = buf_unindex_var(b)
 in r end

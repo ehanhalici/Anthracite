@@ -74,7 +74,7 @@ end
 
 (* Tabs 0 and 1 of the pane table sit in panes 0 and 1; the table holds both bytes (static index). *)
 fun mark_split_in{c:nat}(tp: &BufN(c) >> BufN(c2)): #[c2:nat] void = let
-  val () = bufn_ensure(tp, 2)
+  val () = bufn_reserve(tp, 2)
   val () = bufn_set(tp, 0, 0)
 in bufn_set(tp, 1, 1) end
 fun mark_split_panes(tp: &Buf >> _): void = let

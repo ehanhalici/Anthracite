@@ -39,11 +39,11 @@ fun block_rank(kind: NodeKind): int =
   if is_kind(kind,KLi) then 3 else if is_kind(kind,KPara) then 2
   else if is_kind(kind,KQuote) orelse is_kind(kind,KCallout) orelse is_kind(kind,KTable) orelse is_kind(kind,KCode) then 1 else 0
 (* The owner stack holds node words; its length never exceeds its capacity
-   (owner invariant), and bufn_ensure states that as a static index (a no-op
+   (owner invariant), and bufn_reserve states that as a static index (a no-op
    while it holds), so the words below the length are proven. *)
 fun stack_top{l:nat | l >= 4}(stack: &Buf >> _,length: int(l)): int = let
   val () = buf_index_var(stack)
-  val () = bufn_ensure(stack,4*(length/4))
+  val () = bufn_reserve(stack,4*(length/4))
   val v = bufn_get32(stack,length/4-1)
   val () = buf_unindex_var(stack)
 in v end
@@ -54,7 +54,7 @@ fun stack_trim{n:nat} .<n>. (left: int(n),d: !Doc,stack: &Buf >> _,point: int): 
       in stack_trim(left-1,d,stack,point) end else () end end
 fun stack_push(stack: &Buf >> _,node: int): void = let val length=airlock_nat(buf_len(stack))
   val ()=buf_index_var(stack)
-  val ()=bufn_ensure(stack,length+4)
+  val ()=bufn_reserve(stack,length+4)
   val ()=bufn_set32(stack,length/4,node)
   val ()=buf_unindex_var(stack)
 in buf_set_len(stack,length+4) end
@@ -83,7 +83,7 @@ fun owner_choose{c,n:nat | 4*n <= c}{i:nat | i <= n} .<n-i>. (d: !Doc,stack: !Bu
 fun owner_choose_open(d: !Doc,stack: &Buf >> _,marker: int): int = let
   val n=airlock_nat(idiv(buf_len(stack),WORD32_BYTES))
   val ()=buf_index_var(stack)
-  val ()=bufn_ensure(stack,4*n)
+  val ()=bufn_reserve(stack,4*n)
   val node=owner_choose(d,stack,n,marker,0,~1,0)
   val ()=buf_unindex_var(stack)
 in node end
@@ -108,7 +108,7 @@ in bufn_set32(index,at+ANCHOR_MARKER,entry.target.marker) end
 fun append_entry(index: &Buf >> _,entry: AnchorEntry): void = let
   val length=buf_len(index) val at=airlock_nat(idiv(length,WORD32_BYTES))
   val ()=buf_index_var(index)
-  val ()=bufn_ensure(index,4*at+24)
+  val ()=bufn_reserve(index,4*at+24)
   val ()=put_entry(index,at,entry)
   val ()=buf_unindex_var(index)
 in buf_set_len(index,iadd(length,imul(ANCHOR_ENTRY_WORDS,WORD32_BYTES))) end
@@ -153,7 +153,7 @@ fun index_find{c,n:nat | 4*(1+6*n) <= c}{e:nat | e <= n} .<n-e>. (d: !Doc,index:
 fun index_find_open(d: !Doc,index: &Buf >> _,anchor: !Buf,offset: int,kind: int): AnchorTarget = let
   val count=airlock_nat(idiv(isub(idiv(buf_len(index),WORD32_BYTES),ANCHOR_INDEX_HEADER_WORDS),ANCHOR_ENTRY_WORDS))
   val ()=buf_index_var(index)
-  val ()=bufn_ensure(index,4*(1+6*count))
+  val ()=bufn_reserve(index,4*(1+6*count))
   val target=index_find(d,index,count,anchor,offset,kind,0)
   val ()=buf_unindex_var(index)
 in target end

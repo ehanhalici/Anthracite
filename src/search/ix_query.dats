@@ -61,14 +61,34 @@ in
   ) else false
 end
 
-fun detect_query_operator{c:nat}(q: !BufN(c), p: int, n: int, skip: &int >> _): QOp =
-  if matches_ascii(q,p,n,"#") then (skip := c_strlen("#"); QTag())
-  else if matches_ascii(q,p,n,"[[") then (skip := c_strlen("[["); QWiki())
-  else if matches_ascii(q,p,n,"h:") then (skip := c_strlen("h:"); QHeading())
-  else if matches_ascii(q,p,n,"file:") then (skip := c_strlen("file:"); QFile())
-  else if matches_ascii(q,p,n,"task:") then (skip := c_strlen("task:"); QTask())
-  else if matches_ascii(q,p,n,"code:") then (skip := c_strlen("code:"); QCode())
-  else (skip := 0; QPlain())
+(* The prefix text (s bytes) is read only when p + s <= n; the result is the
+   position after the prefix, or p itself when it does not match. *)
+fun prefix_end{c,p,n,s:nat | p <= n; n <= c}(q: !BufN(c), p: int(p), n: int(n), text: string, s: int(s)): [r:int | p <= r; r <= n] int(r) =
+  if p + s <= n then (if matches_ascii_tail(q, p, s, 0, text) then p + s else p) else p
+
+fun detect_file_task_code{c,p,n:nat | p <= n; n <= c}(q: !BufN(c), p: int(p), n: int(n)): [r:int | p <= r; r <= n] @(QOp, int(r)) = let
+  val a = prefix_end(q, p, n, "file:", 5)
+in
+  if a > p then @(QFile(), a) else let
+    val b = prefix_end(q, p, n, "task:", 5)
+  in
+    if b > p then @(QTask(), b) else let
+      val c1 = prefix_end(q, p, n, "code:", 5)
+    in if c1 > p then @(QCode(), c1) else @(QPlain(), p) end
+  end
+end
+
+fun detect_query_operator{c,p,n:nat | p <= n; n <= c}(q: !BufN(c), p: int(p), n: int(n)): [r:int | p <= r; r <= n] @(QOp, int(r)) = let
+  val a = prefix_end(q, p, n, "#", 1)
+in
+  if a > p then @(QTag(), a) else let
+    val b = prefix_end(q, p, n, "[[", 2)
+  in
+    if b > p then @(QWiki(), b) else let
+      val c1 = prefix_end(q, p, n, "h:", 2)
+    in if c1 > p then @(QHeading(), c1) else detect_file_task_code(q, p, n) end
+  end
+end
 
 fun task_status_code{c:nat}(pool: !BufN(c),offset: int,size: int): int =
   if ieq(size,c_strlen("todo")) andalso matches_ascii(pool,offset,iadd(offset,size),"todo") then 1
@@ -92,10 +112,10 @@ fun is_qop_task(qop: QOp): bool = case+ qop of
   | QFile() => false
   | QCode() => false
 
-fun append_query_term{c:nat}(
-  q: !BufN(c),start: int,finish: int,operator: QOp,pool: &Buf >> _,terms: &Buf >> _,omap: &Buf >> _
+fun append_query_term{c,s,f:nat | f <= c}(
+  q: !BufN(c),start: int(s),finish: int(f),operator: QOp,pool: &Buf >> _,terms: &Buf >> _,omap: &Buf >> _
 ): void =
-  if ilt(start,finish) then let
+  if start < finish then let
     val offset=buf_len(pool)
     val ()=fold_range_bufn(q,start,finish,pool,omap)
     val size=isub(buf_len(pool),offset)
@@ -116,18 +136,10 @@ in if finish < n then finish + 1 else finish end
    it starts at a non-blank byte or an operator, so the term consumes a byte. *)
 fun parse_unquoted_term{c,n,p:nat | p < n; n <= c}(q: !BufN(c),p: int(p),n: int(n),pool: &Buf >> _,terms: &Buf >> _,omap: &Buf >> _
 ): [r:int | p < r; r <= n] int(r) = let
-  var skip: int=0
-  val operator=detect_query_operator(q,p,n,skip)
-  val start=airlock_int(iadd(p,skip))
-in
-  if start >= p then (
-    if start <= n then let
-      val finish=scan_word(q,n,start)
-      val ()=append_query_term(q,start,finish,operator,pool,terms,omap)
-    in if finish > p then finish else p + 1 end
-    else p + 1
-  ) else p + 1
-end
+  val @(operator, start) = detect_query_operator(q,p,n)
+  val finish=scan_word(q,n,start)
+  val ()=append_query_term(q,start,finish,operator,pool,terms,omap)
+in if finish > p then finish else p + 1 end
 
 fun parse_term{c,n,p:nat | p < n; n <= c}(q: !BufN(c),p: int(p),n: int(n),pool: &Buf >> _,terms: &Buf >> _,omap: &Buf >> _
 ): [r:int | p < r; r <= n] int(r) =
@@ -153,17 +165,15 @@ fun parse_loop_left {c,n,p,k:nat | p <= n; n <= c} .<k>. (left: int(k), q: !BufN
     end
   end
 
-fun parse_checked{c:nat}(q: !BufN(c), len: int, pool: &Buf >> _, terms: &Buf >> _, omap: &Buf >> _): int = let
-  val n = airlock_int(len)
+fun parse_checked{c:nat}(q: !BufN(c), pool: &Buf >> _, terms: &Buf >> _, omap: &Buf >> _): int = let
+  val n = bufn_len(q)
 in
-  if n >= 0 then (
-    if n <= bufn_capacity(q) then parse_loop_left(n, q, 0, n, 0, pool, terms, omap) else anth_die_int()
-  ) else anth_die_int()
+  parse_loop_left(n, q, 0, n, 0, pool, terms, omap)
 end
 
-fun parse_open{c:nat}(q: !BufN(c), len: int, pool: &Buf >> _, terms: &Buf >> _): int = let
+fun parse_open{c:nat}(q: !BufN(c), pool: &Buf >> _, terms: &Buf >> _): int = let
   var omap = buf_make(IX_QUERY_PARSE_OMAP_INITIAL_BYTES)
-  val cnt = parse_checked(q, len, pool, terms, omap)
+  val cnt = parse_checked(q, pool, terms, omap)
   val () = buf_free(omap)
 in cnt end
 
@@ -176,7 +186,7 @@ implement ix_query_parse(q, pool, terms) = let
   var copy = buf_make(n)
   val () = buf_append_at(copy, q, 0, n)
   val () = buf_index_var(copy)
-  val cnt = parse_open(copy, n, pool, terms)
+  val cnt = parse_open(copy, pool, terms)
   val () = buf_unindex_var(copy)
   val () = buf_free(copy)
 in

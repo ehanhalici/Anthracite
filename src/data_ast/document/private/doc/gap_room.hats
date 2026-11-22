@@ -78,7 +78,7 @@ implement doc_line_step(d, i) =
    already does), so the store is proven. *)
 fun line_word_put{c:nat}(lines: &BufN(c) >> BufN(c2), ln: int, off: int): #[c2:nat] void = let
   val k = airlock_nat(ln)
-  val () = bufn_ensure(lines, 4 * k + 4)
+  val () = bufn_reserve(lines, 4 * k + 4)
 in
   bufn_set32(lines, k, off)
 end

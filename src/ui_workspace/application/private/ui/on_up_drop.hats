@@ -101,11 +101,11 @@ fun sanitize_plain_paste_in{c,i,j,rem:nat | j <= i; i + rem <= c} .<rem>. (
   end
 
 (* The read count never exceeds the scratch capacity (plat_read_buf fills at most
-   cap bytes); bufn_ensure states that as a static index (a no-op while it holds). *)
+   cap bytes); bufn_reserve states that as a static index (a no-op while it holds). *)
 fun sanitize_plain_paste_m(b: &Buf >> _, n: int): int = let
   val m = airlock_nat(n)
   val () = buf_index_var(b)
-  val () = bufn_ensure(b, m)
+  val () = bufn_reserve(b, m)
   val r = sanitize_plain_paste_in(b, 0, 0, m)
   val () = buf_unindex_var(b)
 in r end

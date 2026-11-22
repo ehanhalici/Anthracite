@@ -6,7 +6,7 @@ implement fold_has(d, off) =
    store is proven. *)
 fun fold_put{c:nat}(folds: &BufN(c) >> BufN(c2), len: int, off: int): #[c2:nat] void = let
   val k = airlock_nat(idiv(len, 4))
-  val () = bufn_ensure(folds, 4 * k + 4)
+  val () = bufn_reserve(folds, 4 * k + 4)
 in
   bufn_set32(folds, k, off)
 end

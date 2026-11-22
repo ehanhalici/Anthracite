@@ -9,7 +9,7 @@ staload "data_font/native/text/native_text_items_types.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 fun font_span_fill(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
   layout: !FontSpanLayout,options: FontSpanOptions): Option_vt(FontSpanFailure)
-fun font_span_order(assets: !NativeTextAssets,layout: !FontSpanLayout): void
+fun font_span_order(assets: !NativeTextAssets,layout: !FontSpanLayout): bool
 fun font_span_set_part(layout: !FontSpanLayout,index: int,row: FontSpanPart): void
 fun font_span_part(layout: !FontSpanLayout,index: int): FontSpanPart
 fun font_span_total(layout: !FontSpanLayout): Option_vt(int)

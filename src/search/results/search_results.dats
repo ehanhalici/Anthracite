@@ -16,54 +16,36 @@ macdef SEARCH_SNIPPET_BEFORE_BYTES = 80
 macdef SEARCH_SNIPPET_AFTER_BYTES = 240
 macdef SEARCH_VFS_PATH_CAPACITY_BYTES = 512
 typedef ResultCursor = @{offset=int,line=int,lineStart=int}
-(* Result words are written into buffers that were just grown to hold them: the
-   word offset follows from the row (data), so each record is proven against
-   the capacity once and its words are then written without further checks. *)
-fun put_jump{c:nat}(jumps: !BufN(c),row: int,file: int,line: int,column: int): void = let
-  val at=airlock_int(imul(row,SEARCH_JUMP_WORDS))
-in if at >= 0 then (
-    if 4*(at + 3) <= bufn_capacity(jumps) then let
-      val ()=bufn_set32(jumps,at + SEARCH_JUMP_FILE,file)
-      val ()=bufn_set32(jumps,at + SEARCH_JUMP_LINE,line)
-    in bufn_set32(jumps,at + SEARCH_JUMP_COLUMN,column) end
-    else anth_die_void())
-  else anth_die_void() end
+(* Result words are written into buffers grown to hold them (bufn_reserve proves
+   the capacity in the type): the row is data, the word offsets follow from it,
+   and no write carries a run-time index check. *)
 fun append_jump(jumps: &Buf >> _,row: int,file: int,line: int,column: int): void = let
-  val at=imul(row,SEARCH_JUMP_WORDS)
-  val ()=buf_ensure(jumps,imul(iadd(at,SEARCH_JUMP_WORDS),WORD32_BYTES))
+  val r=airlock_nat(imax(0,row))
   val ()=buf_index_var(jumps)
-  val ()=put_jump(jumps,row,file,line,column)
-  val ()=buf_unindex_var(jumps)
-in buf_set_len(jumps,imul(iadd(at,SEARCH_JUMP_WORDS),WORD32_BYTES)) end
-fun put_row{c:nat}(metadata: !BufN(c),row: int,match: int,offset: int,length: int,match_length: int): void = let
-  val at=airlock_int(imul(row,SEARCH_RESULT_WORDS))
-in if at >= 0 then (
-    if 4*(at + 4) <= bufn_capacity(metadata) then let
-      val ()=bufn_set32(metadata,at + SEARCH_RESULT_MATCH,match)
-      val ()=bufn_set32(metadata,at + SEARCH_RESULT_TEXT,offset)
-      val ()=bufn_set32(metadata,at + SEARCH_RESULT_LENGTH,length)
-    in bufn_set32(metadata,at + SEARCH_RESULT_MATCH_LENGTH,match_length) end
-    else anth_die_void())
-  else anth_die_void() end
+  val ()=bufn_reserve(jumps,WORD32_BYTES * (SEARCH_JUMP_WORDS * (r + 1)))
+  val ()=bufn_set32(jumps,SEARCH_JUMP_WORDS * r + SEARCH_JUMP_FILE,file)
+  val ()=bufn_set32(jumps,SEARCH_JUMP_WORDS * r + SEARCH_JUMP_LINE,line)
+  val ()=bufn_set32(jumps,SEARCH_JUMP_WORDS * r + SEARCH_JUMP_COLUMN,column)
+  val ()=bufn_set_len(jumps,WORD32_BYTES * (SEARCH_JUMP_WORDS * (r + 1)))
+in buf_unindex_var(jumps) end
 fun append_row(source: !Buf,start: int,finish: int,match: int,length: int,
   text: &Buf >> _,metadata: &Buf >> _,row: int): void = let
-  val at=imul(row,SEARCH_RESULT_WORDS)
-  val ()=buf_ensure(metadata,imul(iadd(at,SEARCH_RESULT_WORDS),WORD32_BYTES))
+  val r=airlock_nat(imax(0,row))
   val offset=buf_len(text)
   val ()=buf_index_var(metadata)
-  val ()=put_row(metadata,row,match,offset,isub(finish,start),length)
+  val ()=bufn_reserve(metadata,WORD32_BYTES * (SEARCH_RESULT_WORDS * (r + 1)))
+  val ()=bufn_set32(metadata,SEARCH_RESULT_WORDS * r + SEARCH_RESULT_MATCH,match)
+  val ()=bufn_set32(metadata,SEARCH_RESULT_WORDS * r + SEARCH_RESULT_TEXT,offset)
+  val ()=bufn_set32(metadata,SEARCH_RESULT_WORDS * r + SEARCH_RESULT_LENGTH,isub(finish,start))
+  val ()=bufn_set32(metadata,SEARCH_RESULT_WORDS * r + SEARCH_RESULT_MATCH_LENGTH,length)
+  val ()=bufn_set_len(metadata,WORD32_BYTES * (SEARCH_RESULT_WORDS * (r + 1)))
   val ()=buf_unindex_var(metadata)
-  val ()=buffer_append_range(text,source,start,finish)
-in buf_set_len(metadata,imul(iadd(at,SEARCH_RESULT_WORDS),WORD32_BYTES)) end
-fun put_header_count{c:nat}(metadata: !BufN(c),row: int,n: int): void = let
-  val at=airlock_int(imul(row,SEARCH_RESULT_WORDS))
-in if at >= 0 then (
-    if 4*(at + 4) <= bufn_capacity(metadata) then bufn_set32(metadata,at + SEARCH_RESULT_MATCH_LENGTH,n)
-    else anth_die_void())
-  else anth_die_void() end
+in buffer_append_range(text,source,start,finish) end
 fun set_header_count(metadata: &Buf >> _,row: int,n: int): void = let
+  val r=airlock_nat(imax(0,row))
   val ()=buf_index_var(metadata)
-  val ()=put_header_count(metadata,row,n)
+  val ()=bufn_reserve(metadata,WORD32_BYTES * (SEARCH_RESULT_WORDS * (r + 1)))
+  val ()=bufn_set32(metadata,SEARCH_RESULT_WORDS * r + SEARCH_RESULT_MATCH_LENGTH,n)
 in buf_unindex_var(metadata) end
 (* A scan over the source copy: o + k <= c, so every byte read is in range. *)
 fun cursor{c,o,k:nat | o + k <= c} .<k>. (left: int(k),source: !BufN(c),o: int(o),line: int,line_start: int): ResultCursor =
@@ -90,7 +72,7 @@ fun snippet{c:nat}(source: !Buf,indexed: !BufN(c),state: ResultCursor,finish: in
   val start=aligned(UTF8_MAX_SEQUENCE_BYTES,indexed,raw_st,state.offset)
   val stop=aligned(UTF8_MAX_SEQUENCE_BYTES,indexed,raw_en,imin(length,iadd(raw_en,UTF8_MAX_SEQUENCE_BYTES)))
 in append_row(source,start,stop,isub(state.offset,start),isub(imin(finish,stop),state.offset),text,metadata,row) end
-(* Range i < n holds words 2i and 2i + 1; 8*n <= r is checked once by the caller. *)
+(* Range i < n holds words 2i and 2i + 1; 8*n <= r follows from the caller's bound. *)
 fun emit_ranges{c,r,n,i:nat | 8*n <= r; i <= n} .<n-i>. (source: !Buf,indexed: !BufN(c),ranges: !BufN(r),n: int(n),i: int(i),file: int,state: ResultCursor,
   text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _,emitted: int): int =
   if i >= n then emitted else if ige(rows,SEARCH_RESULT_LIMIT) then emitted else let
@@ -100,13 +82,13 @@ fun emit_ranges{c,r,n,i:nat | 8*n <= r; i <= n} .<n-i>. (source: !Buf,indexed: !
     val ()=snippet(source,indexed,next,finish,text,metadata,rows)
     val ()=append_jump(jumps,rows,file,next.line,isub(at,next.lineStart)) val ()=rows := iadd(rows,1)
   in emit_ranges(source,indexed,ranges,n,i + 1,file,next,text,metadata,jumps,rows,iadd(emitted,1)) end
+fun min_nat{a,b:nat}(a: int(a),b: int(b)): [c:nat | c <= a; c <= b] int(c) =
+  if a < b then a else b
+(* The ranges buffer holds at least count ranges (the collector reserved them);
+   the emitted prefix is bounded by both. *)
 fun emit_checked{c,r:nat}(source: !Buf,indexed: !BufN(c),ranges: !BufN(r),count: int,file: int,
-  text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): int = let
-  val n=airlock_int(count)
-in if n >= 0 then (
-    if 8*n <= bufn_capacity(ranges) then emit_ranges(source,indexed,ranges,n,0,file,@{offset=0,line=0,lineStart=0},text,metadata,jumps,rows,0)
-    else anth_die_int())
-  else anth_die_int() end
+  text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): int =
+  emit_ranges(source,indexed,ranges,min_nat(airlock_nat(imax(0,count)),bufn_capacity(ranges) / 8),0,file,@{offset=0,line=0,lineStart=0},text,metadata,jumps,rows,0)
 fun append_collected{c,r:nat}(source: !Buf,indexed: !BufN(c),path: !Buf,ranges: !BufN(r),count: int,file: int,
   text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult =
   if ile(count,0) then @{matches=0,truncated=ilt(count,0)} else if ige(rows,isub(SEARCH_RESULT_LIMIT,1)) then @{matches=0,truncated=true}

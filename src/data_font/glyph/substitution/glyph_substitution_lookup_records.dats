@@ -14,12 +14,11 @@ implement glyph_substitution_edit_status(status) = case+ status of
   | GlyphDomain() => GlyphPassDomain() | GlyphSource() => GlyphPassReference()
   | GlyphOrder() => GlyphPassReference() | GlyphAssociationError() => GlyphPassReference()
   | GlyphOverflow() => GlyphPassCapacity()
-(* Invariant: Vacant is only the transient placeholder of an array_exch loan. *)
-fun substitution_header_failed(): int = anth_die_int()
-implement glyph_substitution_entry_header(e) = case+ e of
-  | SubstitutionGraphSingle(h,t) => h | SubstitutionGraphMultiple(h,t) => h
-  | SubstitutionGraphAlternate(h,t) => h | SubstitutionGraphLigature(h,t) => h
-  | SubstitutionGraphReverse(h,t) => h | SubstitutionGraphContext(h,t) => h
-  | SubstitutionGraphVacant() => let val failed=substitution_header_failed()
-    in @{span= @{offset=failed,length=0},action=SubSingle(),flags= @{rtl=false,ignoreBase=false,
-      ignoreLigature=false,ignoreMarks=false,useMarkSet=false,attachment=0},count=0,markSet=0} end
+(* Vacant is only the transient placeholder of an array_exch loan; it has no header and is reported as vacant. *)
+fun present(h: OtLookupInfo(1)): GlyphSubstitutionEntryInfo = @{vacant=false,header=h}
+implement glyph_substitution_entry_info(e) = case+ e of
+  | SubstitutionGraphSingle(h,t) => present(h) | SubstitutionGraphMultiple(h,t) => present(h)
+  | SubstitutionGraphAlternate(h,t) => present(h) | SubstitutionGraphLigature(h,t) => present(h)
+  | SubstitutionGraphReverse(h,t) => present(h) | SubstitutionGraphContext(h,t) => present(h)
+  | SubstitutionGraphVacant() => @{vacant=true,header= @{span= @{offset=0,length=0},action=SubSingle(),flags= @{rtl=false,ignoreBase=false,
+      ignoreLigature=false,ignoreMarks=false,useMarkSet=false,attachment=0},count=0,markSet=0}}

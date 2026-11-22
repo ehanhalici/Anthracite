@@ -11,10 +11,11 @@ fun part(runs: !FontSpanRuns,i: int,p: FontSpanPart,query: TextQuery,best: TextH
   | SpanTabPart() => font_hit_edge(query,p.sourceEnd,iadd(p.x,p.width),font_hit_edge(query,p.sourceStart,p.x,best))
   | SpanLineEndPart() => best
   | SpanSkipPart() => best
-fun walk{n:nat} .<n>. (left: int(n),layout: !FontSpanLayout,query: TextQuery,i: int,best: TextHit): TextHit =
-  if left = 0 then best else let val+ FontSpanLayout(a,items,runs,parts,order,count,width,direction)=layout
-    val row=buf_get32(order,i) val result=part(runs,row,font_span_part(layout,row),query,best)
-  in walk(left-1,layout,query,iadd(i,1),result) end
+fun walk{m,i,c:nat | 4*(i+m) <= c} .<m>. (left: int(m),layout: !FontSpanLayout,order: !BufN(c),query: TextQuery,
+  i: int(i),best: TextHit): TextHit =
+  if left = 0 then best else let val+ FontSpanLayout(a,items,runs,parts,unused,count,width,direction)=layout
+    val row=bufn_get32(order,i) val result=part(runs,row,font_span_part(layout,row),query,best)
+  in walk(left-1,layout,order,query,i+1,result) end
 implement font_span_hit(layout,query) = let val+ FontSpanLayout(a,items,runs,parts,order,n,width,direction)=layout
-  val result=walk(n,layout,query,0,@{distance=SIGNED_INT_MAX_VALUE,value=0})
+  val result=walk(n,layout,order,query,0,@{distance=SIGNED_INT_MAX_VALUE,value=0})
 in result.value end

@@ -14,11 +14,11 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 fun sparse(errors: &int >> _): GlyphRun(1) = let
-  val outputs=run_test_indices(20,21)
+  val outputs=run_test_outputs(20,21)
   val expanded=run_test_take(glyph_run_multiple(pass_test_run(4),0,outputs,2),run_test_updated,errors)
   val nodes=run_test_nodes(1,3)
   val run=run_test_take(glyph_run_ligate(expanded,nodes,2,22),run_test_updated,errors)
-  val ()=buf_free(outputs) and ()=bufn_free(nodes)
+  val ()=bufn_free(outputs) and ()=bufn_free(nodes)
 in run end
 fun inspect(run: !GlyphRun(1)): int = let
   val a=glyph_run_query(run,0) and b=glyph_run_query(run,4)

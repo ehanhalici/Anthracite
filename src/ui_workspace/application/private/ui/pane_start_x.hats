@@ -14,7 +14,7 @@ fun pane_count_in{n,l:nat | l <= n}{i:nat | i <= l} .<l - i>. (tp: !BufN(n), l: 
 fun tab_pane_count(tp: &Buf >> _, pane: int): int = let
   val l = airlock_nat(buf_len(tp))
   val () = buf_index_var(tp)
-  val () = bufn_ensure(tp, l)
+  val () = bufn_reserve(tp, l)
   val r = pane_count_in(tp, l, 0, pane, 0)
   val () = buf_unindex_var(tp)
 in r end
@@ -26,7 +26,7 @@ fun pane_last_in{n,l:nat | l <= n}{i:nat | i <= l} .<l - i>. (tp: !BufN(n), l: i
 fun tab_pane_find_last(tp: &Buf >> _, pane: int): int = let
   val l = airlock_nat(buf_len(tp))
   val () = buf_index_var(tp)
-  val () = bufn_ensure(tp, l)
+  val () = bufn_reserve(tp, l)
   val r = pane_last_in(tp, l, 0, pane, ~1)
   val () = buf_unindex_var(tp)
 in r end

@@ -16,7 +16,7 @@ fun glyph_run_clone{phase:int}(run: !GlyphRun(phase)): GlyphRun(phase)
 fun glyph_run_single(run: GlyphRun(1),node: int,glyph: int): GlyphRunEdit(1)
 (* Output is a uint32 glyph-ID slice. All outputs and capacity are checked
    before mutation; a rejected operation returns the unchanged linear run. *)
-fun glyph_run_multiple(run: GlyphRun(1),node: int,output: !Buf,count: int): GlyphRunEdit(1)
+fun glyph_run_multiple{c:nat}(run: GlyphRun(1),node: int,output: !BufN(c),count: int): GlyphRunEdit(1)
 (* Selected nodes are logical-order stable IDs, already filtered by the
    scheduler. Ignored nodes stay in place. Nested owner components are counted. *)
 fun glyph_run_ligate{c:nat}(run: GlyphRun(1),nodes: !BufN(c),count: int,glyph: int): GlyphRunEdit(1)

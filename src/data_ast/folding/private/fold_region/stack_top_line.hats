@@ -1,5 +1,5 @@
 (* The top frame sits in the last four words of the used bytes. Owner invariant:
-   the length never exceeds the capacity; bufn_ensure re-establishes it as a
+   the length never exceeds the capacity; bufn_reserve re-establishes it as a
    static fact (it is a no-op while it holds), so the frame words are proven. *)
 fun stack_top_get{f:nat | f < 4}(stk: &Buf >> _, fld: int(f), empty: int): int = let
   val [l:int] l = airlock_int(buf_len(stk))
@@ -7,7 +7,7 @@ in
   if l < 16 then empty
   else let
     val () = buf_index_var(stk)
-    val () = bufn_ensure(stk, 4 * (l / 4))
+    val () = bufn_reserve(stk, 4 * (l / 4))
     val v = bufn_get32(stk, l / 4 - 4 + fld)
     val () = buf_unindex_var(stk)
   in v end
@@ -24,7 +24,7 @@ in
   if l < 16 then ()
   else let
     val () = buf_index_var(stk)
-    val () = bufn_ensure(stk, 4 * (l / 4))
+    val () = bufn_reserve(stk, 4 * (l / 4))
     val () = bufn_set32(stk, l / 4 - 4 + STACK_FLD_LAST, last)
     val () = buf_unindex_var(stk)
   in end

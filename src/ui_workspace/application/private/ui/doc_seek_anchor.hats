@@ -90,7 +90,7 @@ end
 
 (* http, www., mail, ftp: first four bytes; every scheme needs n >= 4, so the capacity test proves the reads. *)
 fun scheme_prefix{c:nat}(b: &BufN(c) >> BufN(c2), n: int): #[c2:nat] bool = let
-  val () = bufn_ensure(b, 4)
+  val () = bufn_reserve(b, 4)
   val b0 = bufn_get(b, 0) val b1 = bufn_get(b, 1) val b2 = bufn_get(b, 2) val b3 = bufn_get(b, 3)
 in
   if n >= 7 andalso ieq(b0, 104) andalso ieq(b1, 116) andalso ieq(b2, 116) andalso ieq(b3, 112) then true

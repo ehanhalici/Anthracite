@@ -116,7 +116,7 @@ in tabs_append(tabs,document,path_buffer,title_buffer,0) end
 
 (* The first three bytes of a pane table, read after one capacity test. *)
 fun first_three_in{c:nat}(b: &BufN(c) >> BufN(c2)): #[c2:nat] @(int, int, int) = let
-  val () = bufn_ensure(b, 3)
+  val () = bufn_reserve(b, 3)
 in @(bufn_get(b, 0), bufn_get(b, 1), bufn_get(b, 2)) end
 fun first_three(b: &Buf >> _): @(int, int, int) = let
   val () = buf_index_var(b)
@@ -126,7 +126,7 @@ in r end
 
 (* One tree metadata row (depth 0, dir 1, text 0..3): four proven writes. *)
 fun fill_session_row_in{c:nat}(m: &BufN(c) >> BufN(c2)): #[c2:nat] void = let
-  val () = bufn_ensure(m, 16)
+  val () = bufn_reserve(m, 16)
   val () = bufn_set32(m, 0, 0)
   val () = bufn_set32(m, 1, 1)
   val () = bufn_set32(m, 2, 0)

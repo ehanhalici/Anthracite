@@ -114,7 +114,7 @@ implement doc_slice_buf(d, a, b, dst, cap) =
    restated as a static index (a no-op after the resize). *)
 fun text_terminate{c:nat}(dst: &BufN(c) >> BufN(c2), n: int): #[c2:nat] void = let
   val k = airlock_nat(n)
-  val () = bufn_ensure(dst, k + 1)
+  val () = bufn_reserve(dst, k + 1)
 in
   bufn_set(dst, k, 0)
 end

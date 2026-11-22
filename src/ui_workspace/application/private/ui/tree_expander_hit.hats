@@ -33,13 +33,13 @@ fun relative_prefix_in{c1,c2,o,i,n:nat | o + n <= c1; i + n <= c2} .<n>. (
   else if ieq(bufn_get(text, o), bufn_get(vault, i)) then relative_prefix_in(text, o + 1, vault, i + 1, left - 1)
   else false
 
-(* Both buffers hold the compared range (bufn_ensure states the capacities as
+(* Both buffers hold the compared range (bufn_reserve states the capacities as
    static indices; it is a no-op while the lengths are inside the buffers). *)
 fun relative_prefix_checked{c1,c2:nat}(text: &BufN(c1) >> BufN(c1b), off: int, vault: &BufN(c2) >> BufN(c2b), n: int): #[c1b,c2b:nat] bool = let
   val o = airlock_nat(off)
   val m = airlock_nat(n)
-  val () = bufn_ensure(text, o + m)
-  val () = bufn_ensure(vault, m)
+  val () = bufn_reserve(text, o + m)
+  val () = bufn_reserve(vault, m)
 in
   relative_prefix_in(text, o, vault, 0, m)
 end
@@ -55,7 +55,7 @@ in r end
 fun norm_search_char(b: int): int =
   if ieq(b, 9) orelse ieq(b, 10) orelse ieq(b, 13) then 32 else b
 
-(* src[i, e) is inside the capacity (stated once by bufn_ensure), so every read is proven. *)
+(* src[i, e) is inside the capacity (stated once by bufn_reserve), so every read is proven. *)
 fun norm_range_in{c,i,e:nat | i <= e; e <= c} .<e-i>. (
   src: !BufN(c), i: int(i), e: int(e), dst: &Buf >> _, prev_sp: bool, collapse: bool
 ): bool =
@@ -76,7 +76,7 @@ in
   if s >= e then prev_sp
   else let
     val () = buf_index_var(src)
-    val () = bufn_ensure(src, e)
+    val () = bufn_reserve(src, e)
     val r = norm_range_in(src, s, e, dst, prev_sp, collapse)
     val () = buf_unindex_var(src)
   in r end
@@ -92,7 +92,7 @@ fun trim_sp_back(b: &Buf >> _, st: int, en: int): int =
   if ilt(st, en) then let
     val e = airlock_nat(en)
     val () = buf_index_var(b)
-    val () = bufn_ensure(b, e)
+    val () = bufn_reserve(b, e)
     val r = trim_back_in(b, st, e)
     val () = buf_unindex_var(b)
   in r end else st
@@ -110,7 +110,7 @@ in
   if s >= e then en
   else let
     val () = buf_index_var(b)
-    val () = bufn_ensure(b, e)
+    val () = bufn_reserve(b, e)
     val r = skip_fwd_in(b, s, e, en)
     val () = buf_unindex_var(b)
   in r end
@@ -147,7 +147,7 @@ fun slice_width(f: !Font, r: !Rend, b: !Buf, st: int, en: int, seg: &Buf >> _): 
     font_width_buf(f, r, seg, slen)
   end
 
-(* The scans below read b[i, e): the range is stated once (bufn_ensure), then proven. *)
+(* The scans below read b[i, e): the range is stated once (bufn_reserve), then proven. *)
 fun skip_utf8_in{c,i,e:nat | i <= e; e <= c} .<e-i>. (b: !BufN(c), i: int(i), e: int(e), en: int): int =
   if i >= e then imin(i, en)
   else let val c = bufn_get(b, i) in
@@ -161,7 +161,7 @@ in
   if s >= e then imin(i, en)
   else let
     val () = buf_index_var(b)
-    val () = bufn_ensure(b, e)
+    val () = bufn_reserve(b, e)
     val r = skip_utf8_in(b, s, e, en)
     val () = buf_unindex_var(b)
   in r end
@@ -179,7 +179,7 @@ in
   if s >= e then en
   else let
     val () = buf_index_var(b)
-    val () = bufn_ensure(b, e)
+    val () = bufn_reserve(b, e)
     val r = find_sp_in(b, s, e, en)
     val () = buf_unindex_var(b)
   in r end
@@ -224,7 +224,7 @@ in
   if s >= e then best
   else let
     val () = buf_index_var(b)
-    val () = bufn_ensure(b, e)
+    val () = bufn_reserve(b, e)
     val r = last_sp_in(b, s, e, best)
     val () = buf_unindex_var(b)
   in r end
