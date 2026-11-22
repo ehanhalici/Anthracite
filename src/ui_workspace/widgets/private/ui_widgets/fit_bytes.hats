@@ -1,20 +1,28 @@
-fun fit_bytes_fuel_exhausted(f: !Font, r: !Rend, p: ptr, n: int, max_w: int, i: int, last_fit: int): int = anth_die_int()
-
-fun fit_bytes_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, p: ptr, n: int, max_w: int, i: int, last_fit: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, n) then let
-      val next_i = fit_next_index(p, n, i)
-      val w = font_width(f, r, p, next_i)
+(* i < j <= n: a UTF-8 step is at least one byte and is clamped at n. *)
+fun fit_bytes_m {i,n:int | 0 <= i; i <= n} .<n - i>. (f: !Font, r: !Rend, p: ptr, n: int(n), max_w: int, i: int(i), last_fit: int): int =
+  if i < n then let
+    val k = fit_step(p, n, i)
+  in
+    if i + k >= n then let
+      val w = font_width(f, r, p, n)
     in
-      if ile(w, max_w) then fit_bytes_with_fuel(recfuel - 1, f, r, p, n, max_w, next_i, next_i)
+      if ile(w, max_w) then n else last_fit
+    end else let
+      val w = font_width(f, r, p, i + k)
+    in
+      if ile(w, max_w) then fit_bytes_m(f, r, p, n, max_w, i + k, iadd(i, k))
       else last_fit
-    end else last_fit
-  ) else fit_bytes_fuel_exhausted(f, r, p, n, max_w, i, last_fit)
+    end
+  end else last_fit
 
 fun fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: int, max_w: int): int =
   if ile(n, 0) orelse ile(max_w, 0) then 0
   else if ile(font_width(f, r, p, n), max_w) then n
-  else fit_bytes_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, p, n, max_w, 0, 0)
+  else let
+    val sn = airlock_int(n)
+  in
+    if sn < 0 then 0 else fit_bytes_m(f, r, p, sn, max_w, 0, 0)
+  end
 
 implement ui_fit_str_bytes(f, r, p, n, max_w) =
   fit_str_bytes(f, r, p, n, max_w)
@@ -124,22 +132,20 @@ fun ui_cell_value(f: !Font, r: !Rend, x: int, w: int, y: int, h: int, x_cur: int
     ui_draw_fitted_text(f, r, vx, y, bw, h, 2, 10, Off, value_text, col_muted())
   end else ()
 
-fun draw_cell_guides_fuel_exhausted(r: !Rend, x: int, y: int, h: int, d: int, depth: int): void = anth_die_void()
-
-fun draw_cell_guides_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), r: !Rend, x: int, y: int, h: int, d: int, depth: int
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(d, depth) then let
-      val gx = iadd(x, iadd(12, imul(d, UI_TREE_INDENT_PIXELS)))
-      val () = rend_rect(r, gx, y, 1, h, col_tree_guide())
-    in
-      draw_cell_guides_with_fuel(recfuel - 1, r, x, y, h, iadd(d, 1), depth)
-    end else ()
-  ) else draw_cell_guides_fuel_exhausted(r, x, y, h, d, depth)
+fun draw_cell_guides_m {d,e:int | d <= e} .<e - d>. (r: !Rend, x: int, y: int, h: int, d: int(d), depth: int(e)): void =
+  if d < depth then let
+    val gx = iadd(x, iadd(12, imul(d, UI_TREE_INDENT_PIXELS)))
+    val () = rend_rect(r, gx, y, 1, h, col_tree_guide())
+  in
+    draw_cell_guides_m(r, x, y, h, d + 1, depth)
+  end else ()
 
 fun draw_cell_guides(r: !Rend, x: int, y: int, h: int, depth: int): void =
-  if igt(depth, 0) then draw_cell_guides_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, h, 0, depth) else ()
+  if igt(depth, 0) then let
+    val e = airlock_int(depth)
+  in
+    if e >= 0 then draw_cell_guides_m(r, x, y, h, 0, e) else ()
+  end else ()
 
 implement ui_cell(f, r, x, y, w, h, depth, is_expandable, is_expanded, icon, label, value_text, is_selected, is_hover) = let
   val () = ui_cell_bg(r, x, y, w, h, is_selected, is_hover)

@@ -9,16 +9,14 @@ macdef EMBED_FRAME_PADDING_PIXELS = 8
 fun work_scope_empty(): EmbedWorkScope =
   @{active=false,document=the_null_ptr,anchorLine= ~1,scroll=0,height=0,
     foreground=true,childDelta=0,band=EmbedWorkVisible()}
-fun work_pins_exhausted(pins: EmbedPins): void = let val ()=anth_die_drop(pins) in anth_die_void() end
-fun work_pins_free{n:nat} .<n>. (fuel: int(n),pins: EmbedPins): void =
-  if not(recursion_fuel_available(fuel)) then work_pins_exhausted(pins) else
+fun work_pins_free{n:nat} .<n>. (pins: EmbedPins(n)): void =
   case+ pins of | ~EmbedPinsNil() => () | ~EmbedPinsCons(path,stamp,key,rest) =>
-    let val ()=buf_free(path) in work_pins_free(fuel-1,rest) end
+    let val ()=buf_free(path) in work_pins_free(rest) end
 (* Unlinks every work entry in place. *)
 fun work_remove_at{n:nat} .<n>. (fuel: int(n),cache: &Cache >> _): void =
   if not(recursion_fuel_available(fuel)) then () else case+ cache of
   | CNil() => ()
-  | @CWork(_,pins,rest) => let val tail=rest val ()=work_pins_free(airlock_nat(MAX_REC_FUEL),pins)
+  | @CWork(_,pins,rest) => let val tail=rest val ()=work_pins_free(pins)
       val ()=free@(cache) val ()=cache := tail in work_remove_at(fuel-1,cache) end
   | @CCons(_,_,_,_,rest) => let val ()=work_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
   | @CEmbed(_,_,_,_,_,rest) => let val ()=work_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
@@ -91,24 +89,30 @@ fun work_has_document{n:nat} .<n>. (fuel: int(n),cache: !Cache,path: !Buf,stamp:
   | CView(p,s,state,rest) => work_has_document(fuel-1,rest,path,stamp)
   | CEmbed(p,s,d,w,h,rest) => (buffer_equal_from(p,path,0) andalso embedded_source_equal(s,stamp))
     orelse work_has_document(fuel-1,rest,path,stamp)
-fun work_pin_exists{n:nat} .<n>. (fuel: int(n),pins: !EmbedPins,path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): bool =
-  if not(recursion_fuel_available(fuel)) then false else case+ pins of
+fun work_pin_exists{n:nat} .<n>. (pins: !EmbedPins(n),path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): bool =
+  case+ pins of
   | EmbedPinsNil() => false | EmbedPinsCons(p,s,k,rest) =>
     (buffer_equal_from(p,path,0) andalso embedded_source_equal(s,stamp) andalso visual_key_context_matches(k,key))
-    orelse work_pin_exists(fuel-1,rest,path,stamp,key)
+    orelse work_pin_exists(rest,path,stamp,key)
+fun work_pins_known(pins: !EmbedPinsAll,path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): bool =
+  work_pin_exists(pins,path,stamp,key)
+fun work_pins_push(pins: &EmbedPinsAll >> EmbedPinsAll,path: Buf,stamp: EmbedSourceStamp,key: VisualKey): void =
+  pins := EmbedPinsCons(path,stamp,key,pins)
+fun work_pins_add(pins: &EmbedPinsAll >> EmbedPinsAll,go: bool,path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): void =
+  if not(go) then () else if work_pins_known(pins,path,stamp,key) then () else let
+    var copy: Buf=buf_make(buf_len(path)) val ()=buffer_append_range(copy,path,0,buf_len(path))
+  in work_pins_push(pins,copy,stamp,key) end
 fun work_pin_add{n:nat} .<n>. (fuel: int(n),cache: !Cache,path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): void =
   if not(recursion_fuel_available(fuel)) then () else case+ cache of
   | CNil() => ()
   | @CWork(state,pins,rest) => let
-      val ()=if state.scope.active andalso state.scope.foreground andalso not(work_pin_exists(airlock_nat(MAX_REC_FUEL),pins,path,stamp,key)) then let
-        var copy: Buf=buf_make(buf_len(path)) val ()=buffer_append_range(copy,path,0,buf_len(path))
-      in pins := EmbedPinsCons(copy,stamp,key,pins) end else ()
+      val ()=work_pins_add(pins,state.scope.active andalso state.scope.foreground,path,stamp,key)
     in fold@(cache) end
   | CCons(p,t,w,h,rest) => work_pin_add(fuel-1,rest,path,stamp,key)
   | CEmbed(p,s,d,w,h,rest) => work_pin_add(fuel-1,rest,path,stamp,key)
   | CSelection(s,p,rest) => work_pin_add(fuel-1,rest,path,stamp,key)
   | CView(p,s,state,rest) => work_pin_add(fuel-1,rest,path,stamp,key)
-extern fun work_clone_pins(cache: !Cache): EmbedPins
+extern fun work_clone_pins(cache: !Cache): EmbedPinsAll
 extern fun work_promote_documents(cache: &Cache >> _): void
 fun work_paint_scope(cache: !Cache,delta: int,height: int): EmbedWorkScope = let
   val previous=work_scope(cache)

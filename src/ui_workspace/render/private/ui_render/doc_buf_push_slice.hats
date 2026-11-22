@@ -1,11 +1,16 @@
-fun doc_buf_push_slice_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, st: int, en: int, i: int, dst: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, en) then let
-      val () = buf_push(dst, doc_byte(d, i))
-    in
-      doc_buf_push_slice_with_fuel(recfuel - 1, d, st, en, iadd(i, 1), dst)
-    end else ()
-  ) else ()
+fun doc_buf_push_range_m {i,e:int | i <= e} .<e - i>. (d: !Doc, i: int(i), e: int(e), dst: &Buf >> _): void =
+  if i < e then let
+    val () = buf_push(dst, doc_byte(d, i))
+  in
+    doc_buf_push_range_m(d, i + 1, e, dst)
+  end else ()
+
+fun doc_buf_push_range(d: !Doc, i: int, en: int, dst: &Buf >> _): void = let
+  val si = airlock_int(i)
+  val se = airlock_int(en)
+in
+  if si <= se then doc_buf_push_range_m(d, si, se, dst) else ()
+end
 
 implement take_path(d, i, dst) = let
   val () = buffer_clear(dst)
@@ -17,12 +22,12 @@ in
     val cs = doc_node_start(d, target)
     val ce = doc_node_end(d, target)
   in
-    doc_buf_push_slice_with_fuel(airlock_nat(MAX_REC_FUEL), d, cs, ce, cs, dst)
+    doc_buf_push_range(d, cs, ce, dst)
   end else let
     val a0 = doc_node_start(d, i)
     val b0 = doc_node_end(d, i)
   in
-    take_path_with_fuel(airlock_nat(MAX_REC_FUEL), d, ScanSeek(), a0, b0, dst)
+    take_path_run(d, ScanSeek(), a0, b0, dst)
   end
 end
 
@@ -37,7 +42,7 @@ in
     val ce = doc_node_end(d, target)
     val cs = (if ilt(cs0, ce) andalso ieq(doc_byte(d, cs0), CHAR_HASH) then iadd(cs0, 1) else cs0)
   in
-    doc_buf_push_slice_with_fuel(airlock_nat(MAX_REC_FUEL), d, cs, ce, cs, dst)
+    doc_buf_push_range(d, cs, ce, dst)
   end else ()
 end
 
@@ -50,15 +55,18 @@ in
   buffer_append_string_if(dst, toggle_of(not(ends(path, ".md") orelse is_image_path(path))), ".md")
 end
 
-fun count_nl_fuel_exhausted(b: !Buf, capn: int, i: int, k: int): int = anth_die_int()
+fun count_nl_m {i,n:int | i <= n} .<n - i>. (b: !Buf, capn: int, i: int(i), n: int(n), k: int): int =
+  if i < n then (
+    if ige(k, capn) then k
+    else count_nl_m(b, capn, i + 1, n, (if ieq(buf_get(b, i), CHAR_LF) then iadd(k, 1) else k))
+  ) else k
 
-fun count_nl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, capn: int, i: int, k: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, buf_len(b)) orelse ige(k, capn) then k
-    else count_nl_with_fuel(recfuel - 1, b, capn, iadd(i, 1), (if ieq(buf_get(b, i), CHAR_LF) then iadd(k, 1) else k))
-  ) else count_nl_fuel_exhausted(b, capn, i, k)
-
-fun count_nl(b: !Buf, capn: int, i: int, k: int): int = count_nl_with_fuel(airlock_nat(MAX_REC_FUEL), b, capn, i, k)
+fun count_nl(b: !Buf, capn: int, i: int, k: int): int = let
+  val si = airlock_int(i)
+  val sn = airlock_int(buf_len(b))
+in
+  if si <= sn then count_nl_m(b, capn, si, sn, k) else k
+end
 
 implement read_available_file_bytes(b, fd, sz) =
   if fd < 0 then let
@@ -123,32 +131,36 @@ in
 end
 
 
-fun skip_spaces_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: int, en: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(p, en) then let
-      val c = doc_byte(d, p)
-    in
-      if ieq(c, 32) orelse ieq(c, 9) then skip_spaces_with_fuel(recfuel - 1, d, iadd(p, 1), en)
-      else p
-    end else en
-  ) else en
+fun skip_spaces_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e)): int =
+  if p < e then let
+    val c = doc_byte(d, p)
+  in
+    if ieq(c, 32) orelse ieq(c, 9) then skip_spaces_m(d, p + 1, e)
+    else p
+  end else e
 
-fun skip_spaces(d: !Doc, p: int, en: int): int =
-  skip_spaces_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en)
+fun skip_spaces(d: !Doc, p: int, en: int): int = let
+  val sp = airlock_int(p)
+  val se = airlock_int(en)
+in
+  if sp <= se then skip_spaces_m(d, sp, se) else en
+end
 
-fun parse_digits_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: int, en: int, acc: int): @(int, int) =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(p, en) then let
-      val c = doc_byte(d, p)
-    in
-      if ige(c, 48) andalso ile(c, 57) then
-        parse_digits_with_fuel(recfuel - 1, d, iadd(p, 1), en, iadd(imul(acc, 10), isub(c, 48)))
-      else @(p, acc)
-    end else @(en, acc)
-  ) else @(p, acc)
+fun parse_digits_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e), acc: int): @(int, int) =
+  if p < e then let
+    val c = doc_byte(d, p)
+  in
+    if ige(c, 48) andalso ile(c, 57) then
+      parse_digits_m(d, p + 1, e, iadd(imul(acc, 10), isub(c, 48)))
+    else @(p, acc)
+  end else @(e, acc)
 
-fun parse_digits(d: !Doc, p: int, en: int): @(int, int) =
-  parse_digits_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, 0)
+fun parse_digits(d: !Doc, p: int, en: int): @(int, int) = let
+  val sp = airlock_int(p)
+  val se = airlock_int(en)
+in
+  if sp <= se then parse_digits_m(d, sp, se, 0) else @(en, 0)
+end
 
 fun parse_image_dim(d: !Doc, p1: int, en: int, w: int): @(int, int) = let
   val p2 = skip_spaces(d, p1, en)
@@ -188,10 +200,15 @@ in
   end else @(0, 0)
 end
 
-fun find_last_pipe_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: int, st: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, st) then (
-      if ieq(doc_byte(d, p), CHAR_PIPE) then p
-      else find_last_pipe_with_fuel(recfuel - 1, d, isub(p, 1), st)
-    ) else ~1
+fun find_last_pipe_m {p,s:int | s - 1 <= p} .<p - s + 1>. (d: !Doc, p: int(p), st: int(s)): int =
+  if p >= st then (
+    if ieq(doc_byte(d, p), CHAR_PIPE) then p
+    else find_last_pipe_m(d, p - 1, st)
   ) else ~1
+
+fun find_last_pipe(d: !Doc, p: int, st: int): int = let
+  val sp = airlock_int(p)
+  val ss = airlock_int(st)
+in
+  if sp >= ss - 1 then find_last_pipe_m(d, sp, ss) else ~1
+end

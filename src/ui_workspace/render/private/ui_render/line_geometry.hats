@@ -64,7 +64,7 @@ fun cache_free_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), c: Ca
   if recursion_fuel_available(recfuel) then (
     case+ c of
     | ~CNil() => ()
-    | ~CWork(state,pins,rest) => let val ()=work_pins_free(airlock_nat(MAX_REC_FUEL),pins)
+    | ~CWork(state,pins,rest) => let val ()=work_pins_free(pins)
       in cache_free_with_fuel(recfuel-1,rest) end
     | ~CView(path,stamp,state,rest) => let val ()=buf_free(path) val ()=cache_view_release(state)
       in cache_free_with_fuel(recfuel-1,rest) end
@@ -198,13 +198,23 @@ fun take_advance(d: !Doc, mode: PathScan, i0: int, b0: int, dst: &Buf >> _): @(P
     @(mode, iadd(i0, 1))
   end
 
-fun take_path_fuel_exhausted(d: !Doc, mode: PathScan, i0: int, b0: int, dst: &Buf >> _): void = anth_die_void()
+(* A cursor step proven to advance: a dynamic next position is clamped into (p, e]. *)
+fun cursor_next {p,e:int | p < e} (p: int(p), e: int(e), next: int): [q:int | p < q; q <= e] int(q) = let
+  val sn = airlock_int(next)
+in
+  if sn <= p then p + 1 else if sn >= e then e else sn
+end
 
-fun take_path_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, mode: PathScan, i0: int, b0: int, dst: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i0, b0) then let
-      val nxt = take_advance(d, mode, i0, b0, dst)
-    in
-      take_path_with_fuel(recfuel - 1, d, nxt.0, nxt.1, b0, dst)
-    end else ()
-  ) else take_path_fuel_exhausted(d, mode, i0, b0, dst)
+fun take_path_m {p,e:int | p <= e} .<e - p>. (d: !Doc, mode: PathScan, i0: int(p), b0: int(e), dst: &Buf >> _): void =
+  if i0 < b0 then let
+    val nxt = take_advance(d, mode, i0, b0, dst)
+  in
+    take_path_m(d, nxt.0, cursor_next(i0, b0, nxt.1), b0, dst)
+  end else ()
+
+fun take_path_run(d: !Doc, mode: PathScan, i0: int, b0: int, dst: &Buf >> _): void = let
+  val si = airlock_int(i0)
+  val sb = airlock_int(b0)
+in
+  if si <= sb then take_path_m(d, mode, si, sb, dst) else ()
+end

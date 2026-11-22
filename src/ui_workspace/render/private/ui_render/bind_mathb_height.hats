@@ -155,16 +155,17 @@ fun is_box(k: NodeKind): bool =
   is_kind(k, KPara) orelse is_heading(k) orelse is_kind(k, KLi) orelse is_kind(k, KQuote) orelse is_kind(k, KCode) orelse is_kind(k, KTable) orelse is_kind(k, KTask) orelse is_kind(k, KFndef) orelse is_kind(k, KFm)
 
 
-fun text_end_fuel_exhausted(d: !Doc, j: int, b: int): int = anth_die_int()
+fun text_end_m {j,e:int | j <= e} .<e - j>. (d: !Doc, j: int(j), b: int(e)): int =
+  if j < b then (
+    if ine(doc_byte(d, j), CHAR_LF) then text_end_m(d, j + 1, b) else j
+  ) else j
 
-fun text_end_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, j: int, b: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(j, b) andalso ine(doc_byte(d, j), CHAR_LF) then text_end_with_fuel(recfuel - 1, d, iadd(j, 1), b)
-    else j
-  ) else text_end_fuel_exhausted(d, j, b)
-
-fun text_run_end(d: !Doc, i0: int, b: int): int =
-  text_end_with_fuel(airlock_nat(MAX_REC_FUEL), d, i0, b)
+fun text_run_end(d: !Doc, i0: int, b: int): int = let
+  val sj = airlock_int(i0)
+  val se = airlock_int(b)
+in
+  if sj <= se then text_end_m(d, sj, se) else i0
+end
 
 fun draw_bytes_prefix_width(f: !Font, r: !Rend, d: !Doc, a: int, scratch: &Buf >> _): int = let
   val line0 = doc_line_of(d, a)
@@ -183,65 +184,65 @@ in
   font_draw_buf(f, r, x0, y0, scratch, n, c)
 end
 
-fun draw_bytes_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, i0: int, b: int, x: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void = anth_die_void()
-
-fun draw_bytes_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, i0: int, b: int, x: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i0, b) then
-      if ieq(doc_byte(d, i0), CHAR_LF) then draw_bytes_with_fuel(recfuel - 1, f, r, d, iadd(i0, 1), b, x, x, oy, scroll, c, scratch)
-      else let
-        val j = text_run_end(d, i0, b)
-        val adv = draw_bytes_run(f, r, d, i0, j, x0, oy, scroll, c, scratch)
-      in
-        draw_bytes_with_fuel(recfuel - 1, f, r, d, j, b, x, iadd(x0, adv), oy, scroll, c, scratch)
-      end
-    else ()
-  ) else draw_bytes_fuel_exhausted(f, r, d, i0, b, x, x0, oy, scroll, c, scratch)
+fun draw_bytes_m {i,e:int | i <= e} .<e - i>. (f: !Font, r: !Rend, d: !Doc, i0: int(i), b: int(e), x: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void =
+  if i0 < b then
+    if ieq(doc_byte(d, i0), CHAR_LF) then draw_bytes_m(f, r, d, i0 + 1, b, x, x, oy, scroll, c, scratch)
+    else let
+      val j = text_run_end(d, i0, b)
+      val adv = draw_bytes_run(f, r, d, i0, j, x0, oy, scroll, c, scratch)
+    in
+      draw_bytes_m(f, r, d, cursor_next(i0, b, j), b, x, iadd(x0, adv), oy, scroll, c, scratch)
+    end
+  else ()
 
 fun draw_bytes(f: !Font, r: !Rend, d: !Doc, a: int, b: int, x: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void = let
   val line0 = doc_line_of(d, a)
   val x0 = line_base_pos(f, r, d, line0, x, scratch)
   val pre_w = draw_bytes_prefix_width(f, r, d, a, scratch)
+  val sa = airlock_int(a)
+  val sb = airlock_int(b)
 in
-  draw_bytes_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, a, b, x0, iadd(x0, pre_w), oy, scroll, c, scratch)
+  if sa <= sb then draw_bytes_m(f, r, d, sa, sb, x0, iadd(x0, pre_w), oy, scroll, c, scratch) else ()
 end
 
-fun buf_find_nl_fuel_exhausted(b: !Buf, n: int, i: int): int = anth_die_int()
+fun buf_find_nl_m {i,n:int | i <= n} .<n - i>. (b: !Buf, n: int(n), i: int(i)): int =
+  if i < n then (
+    if ieq(buf_get(b, i), CHAR_LF) then i
+    else buf_find_nl_m(b, n, i + 1)
+  ) else n
 
-fun buf_find_nl_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), b: !Buf, n: int, i: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, n) then n
-    else if ieq(buf_get(b, i), CHAR_LF) then i
-    else buf_find_nl_with_fuel(recfuel - 1, b, n, iadd(i, 1))
-  ) else buf_find_nl_fuel_exhausted(b, n, i)
+fun buf_find_nl(b: !Buf, n: int, i: int): int = let
+  val sn = airlock_int(n)
+  val si = airlock_int(i)
+in
+  if si <= sn then buf_find_nl_m(b, sn, si) else n
+end
 
-fun paint_file_fuel_exhausted(f: !Font, r: !Rend, b: !Buf, n: int, nlines: int, x: int, lh: int, c: uint, i0: int, line: int, y0: int): void = anth_die_void()
-
-fun paint_file_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, b: !Buf, n: int, nlines: int,
-  x: int, lh: int, c: uint, i0: int, line: int, y0: int
+fun paint_file_m {i,n:int | i <= n} .<n - i>. (
+  f: !Font, r: !Rend, b: !Buf, n: int(n), nlines: int,
+  x: int, lh: int, c: uint, i0: int(i), line: int, y0: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i0, n) orelse ige(line, nlines) then ()
+  if i0 < n then (
+    if ige(line, nlines) then ()
     else let
-      val eol = buf_find_nl_with_fuel(airlock_nat(MAX_REC_FUEL), b, n, i0)
+      val eol = buf_find_nl(b, n, i0)
       val len = isub(eol, i0)
       val () = if igt(len, 0) then let
         val _ = font_draw_at(f, r, x, y0, b, i0, len, c)
       in () end else ()
       val next_i0 = if ilt(eol, n) andalso ieq(buf_get(b, eol), CHAR_LF) then iadd(eol, 1) else eol
     in
-      paint_file_with_fuel(recfuel - 1, f, r, b, n, nlines, x, lh, c, next_i0, iadd(line, 1), iadd(y0, lh))
+      paint_file_m(f, r, b, n, nlines, x, lh, c, cursor_next(i0, n, next_i0), iadd(line, 1), iadd(y0, lh))
     end
-  ) else paint_file_fuel_exhausted(f, r, b, n, nlines, x, lh, c, i0, line, y0)
+  ) else ()
 
 fun paint_file(f: !Font, r: !Rend, b: !Buf, n: int, nlines: int, x: int, lh: int, c: uint, i0: int, line: int, x0: int, y0: int): void = let
   val () = seen_int(line)
   val () = seen_int(x0)
+  val sn = airlock_int(n)
+  val si = airlock_int(i0)
 in
-  paint_file_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, b, n, nlines, x, lh, c, i0, 0, y0)
+  if si <= sn then paint_file_m(f, r, b, sn, nlines, x, lh, c, si, 0, y0) else ()
 end
 
 fun draw_file_lines(f: !Font, r: !Rend, path: !Buf, x: int, y: int, lh: int, nlines: int, c: uint): void = let
@@ -264,16 +265,31 @@ end
 
 
 
-fun line_y_bsearch_fuel_exhausted(d: !Doc, docy: int, lo: int, hi: int, best: int): int = anth_die_int()
+fun bsearch_mid {l,h:int | l <= h} (l: int(l), h: int(h)): [m:int | l <= m; m <= h] int(m) = let
+  val sm = airlock_int(iadd(l, idiv(isub(h, l), 2)))
+in
+  if sm < l then l else if sm > h then h else sm
+end
 
-fun line_y_bsearch_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, docy: int, lo: int, hi: int, best: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if igt(lo, hi) then best
-    else let
-      val mid = iadd(lo, idiv(isub(hi, lo), 2))
-      val ly = doc_line_y(d, mid)
-    in
-      if ile(ly, docy) then line_y_bsearch_with_fuel(recfuel - 1, d, docy, iadd(mid, 1), hi, mid)
-      else line_y_bsearch_with_fuel(recfuel - 1, d, docy, lo, isub(mid, 1), best)
-    end
-  ) else line_y_bsearch_fuel_exhausted(d, docy, lo, hi, best)
+fun bsearch_mid_lt {l,h:int | l < h} (l: int(l), h: int(h)): [m:int | l <= m; m < h] int(m) = let
+  val sm = airlock_int(iadd(l, idiv(isub(h, l), 2)))
+in
+  if sm < l then l else if sm >= h then h - 1 else sm
+end
+
+fun line_y_bsearch_m {l,h:int | l <= h + 1} .<h - l + 1>. (d: !Doc, docy: int, lo: int(l), hi: int(h), best: int): int =
+  if lo > hi then best
+  else let
+    val mid = bsearch_mid(lo, hi)
+    val ly = doc_line_y(d, mid)
+  in
+    if ile(ly, docy) then line_y_bsearch_m(d, docy, mid + 1, hi, mid)
+    else line_y_bsearch_m(d, docy, lo, mid - 1, best)
+  end
+
+fun line_y_bsearch(d: !Doc, docy: int, lo: int, hi: int, best: int): int = let
+  val sl = airlock_int(lo)
+  val sh = airlock_int(hi)
+in
+  if sl <= sh + 1 then line_y_bsearch_m(d, docy, sl, sh, best) else best
+end

@@ -2,7 +2,7 @@ fun convert_sub(d: !Doc, p: int, en: int, out: &Buf >> _): int =
   if ige(p, en) then p
   else if ieq(doc_byte(d, p), CHAR_LBRACE) then let
     val close = find_brace_close(d, iadd(p, 1), en)
-    val () = convert_sub_run_with_fuel(airlock_nat(MAX_REC_FUEL), d, iadd(p, 1), close, out)
+    val () = convert_sub_run(d, iadd(p, 1), close, out)
   in
     if ilt(close, en) then iadd(close, 1) else close
   end else math_script_scalar(d,p,en,out,false)
@@ -70,28 +70,27 @@ in
   end else p
 end
 
-fun math_append_preview_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int, out: &Buf >> _
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, en) then ()
-    else let
-      val b = doc_byte(d, p)
-    in
-      if ieq(b, 92) then
-        math_append_preview_with_fuel(recfuel - 1, d, convert_cmd(d, iadd(p, 1), en, out), en, out)
-      else if ieq(b, 94) then
-        math_append_preview_with_fuel(recfuel - 1, d, convert_sup(d, iadd(p, 1), en, out), en, out)
-      else if ieq(b, 95) then
-        math_append_preview_with_fuel(recfuel - 1, d, convert_sub(d, iadd(p, 1), en, out), en, out)
-      else if ieq(b, 123) orelse ieq(b, 125) then
-        math_append_preview_with_fuel(recfuel - 1, d, iadd(p, 1), en, out)
-      else (buf_push(out, b); math_append_preview_with_fuel(recfuel - 1, d, iadd(p, 1), en, out))
-    end
-  ) else ()
+fun math_append_preview_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e), out: &Buf >> _): void =
+  if p < e then let
+    val b = doc_byte(d, p)
+  in
+    if ieq(b, 92) then
+      math_append_preview_m(d, cursor_next(p, e, convert_cmd(d, iadd(p, 1), e, out)), e, out)
+    else if ieq(b, 94) then
+      math_append_preview_m(d, cursor_next(p, e, convert_sup(d, iadd(p, 1), e, out)), e, out)
+    else if ieq(b, 95) then
+      math_append_preview_m(d, cursor_next(p, e, convert_sub(d, iadd(p, 1), e, out)), e, out)
+    else if ieq(b, 123) orelse ieq(b, 125) then
+      math_append_preview_m(d, p + 1, e, out)
+    else (buf_push(out, b); math_append_preview_m(d, p + 1, e, out))
+  end else ()
 
-implement math_append_preview(d, st, en, out) =
-  math_append_preview_with_fuel(airlock_nat(MAX_REC_FUEL), d, st, en, out)
+implement math_append_preview(d, st, en, out) = let
+  val sp = airlock_int(st)
+  val se = airlock_int(en)
+in
+  if sp <= se then math_append_preview_m(d, sp, se, out) else ()
+end
 
 fun draw_node_mathb(
   f: !Font, r: !Rend, d: !Doc, i: int, colx: int, y: int, lh: int, colw: int,

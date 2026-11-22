@@ -1,38 +1,11 @@
-fun node_covering_impl(d: !Doc, y: int, oy: int, scroll: int, i: int, best: int): int = node_covering_impl_with_fuel(airlock_nat(MAX_REC_FUEL), d, y, oy, scroll, i, best)
-
-implement node_covering(d, y, oy, scroll, i, best) = node_covering_impl(d, y, oy, scroll, i, best)
-
-fun utf8_char_sz(d: !Doc, i: int, maxlen: int): int =
-  if i >= maxlen then 1
-  else let
-    val b = doc_byte(d, i)
-  in
-    if b < 128 then 1
-    else if b < 224 then (if i + 2 <= maxlen then 2 else maxlen - i)
-    else if b < 240 then (if i + 3 <= maxlen then 3 else maxlen - i)
-    else (if i + 4 <= maxlen then 4 else maxlen - i)
-  end
-
-
-fun click_char_width(f: !Font, r: !Rend, d: !Doc, i0: int, clen: int, scratch: &Buf >> _): int = let
-  val scap = buf_cap(scratch)
-  val n = doc_slice_buf(d, i0, iadd(i0, clen), scratch, scap)
+fun node_covering_impl(d: !Doc, y: int, oy: int, scroll: int, i: int, best: int): int = let
+  val si = airlock_int(i)
+  val sn = airlock_int(doc_nnodes(d))
 in
-  imax(font_width_buf(f, r, scratch, n), 1)
+  if si <= sn then node_covering_m(d, y, oy, scroll, si, sn, best) else best
 end
 
-fun click_walk_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, i0: int, len: int, pen: int, x: int, scratch: &Buf >> _): int = anth_die_int()
-
-fun click_walk_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, i0: int, len: int, pen: int, x: int, scratch: &Buf >> _): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i0, len) andalso ine(doc_byte(d, i0), CHAR_LF) andalso ilt(pen, x) then let
-      val clen = utf8_char_sz(d, i0, len)
-      val cw = click_char_width(f, r, d, i0, clen, scratch)
-    in
-      if pen + cw / 2 >= x then i0
-      else click_walk_with_fuel(recfuel - 1, f, r, d, iadd(i0, clen), len, iadd(pen, cw), x, scratch)
-    end else i0
-  ) else click_walk_fuel_exhausted(f, r, d, i0, len, pen, x, scratch)
+implement node_covering(d, y, oy, scroll, i, best) = node_covering_impl(d, y, oy, scroll, i, best)
 
 fun click_place(f: !Font, r: !Rend, d: !Doc, x: int, rst: int, ren: int, colx: int, scratch: &Buf >> _, keep: Toggle): void = let
   val pfx = row_quote_prefix(d, rst)
@@ -109,14 +82,13 @@ in
   tabs_click_oy(f, r, ts, idx, x, y, ox, UI_TOPBAR_HEIGHT, pw, lh, scratch, keep, hitk, hiti, i)
 end
 
-fun point_was_raw_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: !Tabs, idx: int, y: int, oy: int, lh: int, viewmode: ViewMode
+fun point_was_raw_m {i:nat} .<i>. (
+  ts: !Tabs, idx: int(i), y: int, oy: int, lh: int, viewmode: ViewMode
 ): bool =
-  if not(recursion_fuel_available(recfuel)) then false
-  else case+ ts of
+  case+ ts of
   | TNil() => false
   | TCons(doc, _, _, sc, rest) =>
-      if ieq(idx, 0) then (
+      if idx = 0 then (
         if is_view_read(viewmode) orelse not(doc_cursor_active(doc)) then false
         else let
           val docy = iadd(isub(y, oy), sc)
@@ -124,10 +96,13 @@ fun point_was_raw_m {recfuel:nat} .<recfuel>. (
         in
           not(doc_line_is_preview(doc, 0, line))
         end
-      ) else point_was_raw_m(recfuel - 1, rest, isub(idx, 1), y, oy, lh, viewmode)
+      ) else point_was_raw_m(rest, idx - 1, y, oy, lh, viewmode)
 
-implement tabs_point_was_raw(ts, idx, y, oy, lh, viewmode) =
-  point_was_raw_m(airlock_nat(MAX_REC_FUEL), ts, idx, y, oy, lh, viewmode)
+implement tabs_point_was_raw(ts, idx, y, oy, lh, viewmode) = let
+  val si = airlock_int(idx)
+in
+  if si >= 0 then point_was_raw_m(ts, si, y, oy, lh, viewmode) else false
+end
 
 implement draw_nodes(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, i, py, pa, viewmode) = let
   var px: int = column_x(ox, pw)

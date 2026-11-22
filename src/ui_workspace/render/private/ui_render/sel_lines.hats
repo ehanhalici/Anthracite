@@ -1,18 +1,20 @@
-fun sel_lines_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, li: int, l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void = anth_die_void()
-
-fun sel_lines_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, li: int, l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if ile(li, l1) andalso ilt(li, doc_nlines(d)) then let
+fun sel_lines_m {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !Doc, li: int(i), nl: int(n), l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
+  if li < nl then (
+    if ile(li, l1) then let
       val ls = doc_line_start(d, li)
-      val le = if ilt(iadd(li, 1), doc_nlines(d)) then doc_line_start(d, iadd(li, 1)) else doc_len(d)
+      val le = if ilt(iadd(li, 1), nl) then doc_line_start(d, iadd(li, 1)) else doc_len(d)
       val () = draw_sel_line(f, r, d, ls, le, smin, smax, colx, oy, scroll, lh, scratch)
     in
-      sel_lines_with_fuel(recfuel - 1, f, r, d, iadd(li, 1), l1, smin, smax, colx, oy, scroll, lh, scratch)
+      sel_lines_m(f, r, d, li + 1, nl, l1, smin, smax, colx, oy, scroll, lh, scratch)
     end else ()
-  ) else sel_lines_fuel_exhausted(f, r, d, li, l1, smin, smax, colx, oy, scroll, lh, scratch)
+  ) else ()
 
-fun draw_sel_lines(f: !Font, r: !Rend, d: !Doc, l0: int, l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
-  sel_lines_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, l0, l1, smin, smax, colx, oy, scroll, lh, scratch)
+fun draw_sel_lines(f: !Font, r: !Rend, d: !Doc, l0: int, l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
+  val sl = airlock_int(l0)
+  val nl = airlock_int(doc_nlines(d))
+in
+  if sl <= nl then sel_lines_m(f, r, d, sl, nl, l1, smin, smax, colx, oy, scroll, lh, scratch) else ()
+end
 
 fun draw_selection(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
  if visual_layout_refresh(f,r,d) then visual_draw_selection(f,r,d,colx,oy,scroll,lh,scratch) else ()
@@ -27,34 +29,39 @@ fun draw_caret(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, scroll: int, lh:
 in
 end
 
-fun find_first_vis_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, lo: int, hi: int, target_y: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(lo, hi) then lo
-    else let
-      val mid = iadd(lo, idiv(isub(hi, lo), 2))
-      val y = doc_node_y(d, mid)
-      val h = doc_node_height(d, mid)
-      val bottom=case+ doc_visual_node_bottom(d,mid) of | ~None_vt() => iadd(y,h) | ~Some_vt(value) => value
-    in
-      if ilt(bottom, target_y) then
-        find_first_vis_with_fuel(recfuel - 1, d, iadd(mid, 1), hi, target_y)
-      else
-        find_first_vis_with_fuel(recfuel - 1, d, lo, mid, target_y)
-    end
-  ) else lo
+fun find_first_vis_m {l,h:int | l <= h} .<h - l>. (d: !Doc, lo: int(l), hi: int(h), target_y: int): int =
+  if lo < hi then let
+    val mid = bsearch_mid_lt(lo, hi)
+    val y = doc_node_y(d, mid)
+    val h = doc_node_height(d, mid)
+    val bottom=case+ doc_visual_node_bottom(d,mid) of | ~None_vt() => iadd(y,h) | ~Some_vt(value) => value
+  in
+    if ilt(bottom, target_y) then find_first_vis_m(d, mid + 1, hi, target_y)
+    else find_first_vis_m(d, lo, mid, target_y)
+  end else lo
 
-fun rewind_line_start_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, idx: int, target_line: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ile(idx, 0) then 0
-    else let
-      val prev = isub(idx, 1)
-      val pline = doc_line_of(d, doc_node_start(d, prev))
-    in
-      if ieq(pline, target_line) then
-        rewind_line_start_with_fuel(recfuel - 1, d, prev, target_line)
-      else idx
-    end
-  ) else idx
+fun find_first_vis(d: !Doc, lo: int, hi: int, target_y: int): int = let
+  val sl = airlock_int(lo)
+  val sh = airlock_int(hi)
+in
+  if sl <= sh then find_first_vis_m(d, sl, sh, target_y) else lo
+end
+
+fun rewind_line_start_m {i:nat} .<i>. (d: !Doc, idx: int(i), target_line: int): int =
+  if idx <= 0 then 0
+  else let
+    val prev = idx - 1
+    val pline = doc_line_of(d, doc_node_start(d, prev))
+  in
+    if ieq(pline, target_line) then rewind_line_start_m(d, prev, target_line)
+    else idx
+  end
+
+fun rewind_line_start(d: !Doc, idx: int, target_line: int): int = let
+  val si = airlock_int(idx)
+in
+  if si >= 0 then rewind_line_start_m(d, si, target_line) else 0
+end
 
 implement first_vis_node(d,scroll) = let
   val n = doc_nnodes(d)
@@ -62,13 +69,13 @@ in
   if ile(n, 0) then 0
   else if ile(scroll, 0) then 0
   else let
-    val raw_idx = find_first_vis_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, n, scroll)
+    val raw_idx = find_first_vis(d, 0, n, scroll)
   in
     if ige(raw_idx, n) then raw_idx
     else let
       val target_line = doc_line_of(d, doc_node_start(d, raw_idx))
     in
-      rewind_line_start_with_fuel(airlock_nat(MAX_REC_FUEL), d, raw_idx, target_line)
+      rewind_line_start(d, raw_idx, target_line)
     end
   end
 end
@@ -139,26 +146,28 @@ in
   end else ()
 end
 
-fun draw_gutter_range_fuel_exhausted(f: !Font, r: !Rend, d: !Doc, li: int, en: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _): void = anth_die_void()
-
-fun draw_gutter_range_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, d: !Doc, li: int, en: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _
+fun draw_gutter_range_m {i,n:int | i <= n} .<n - i>. (
+  f: !Font, r: !Rend, d: !Doc, li: int(i), en: int(n), colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(li, en) then ()
-    else let
-      val () = draw_gutter_line(f, r, d, li, colx, oy, scroll, ph, scratch)
-    in
-      draw_gutter_range_with_fuel(recfuel - 1, f, r, d, iadd(li, 1), en, colx, oy, scroll, ph, scratch)
-    end
-  ) else draw_gutter_range_fuel_exhausted(f, r, d, li, en, colx, oy, scroll, ph, scratch)
+  if li < en then let
+    val () = draw_gutter_line(f, r, d, li, colx, oy, scroll, ph, scratch)
+  in
+    draw_gutter_range_m(f, r, d, li + 1, en, colx, oy, scroll, ph, scratch)
+  end else ()
+
+fun draw_gutter_range(f: !Font, r: !Rend, d: !Doc, li: int, en: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _): void = let
+  val sl = airlock_int(li)
+  val se = airlock_int(en)
+in
+  if sl <= se then draw_gutter_range_m(f, r, d, sl, se, colx, oy, scroll, ph, scratch) else ()
+end
 
 fun draw_line_gutter(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, pw: int, ph: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
   val n = doc_nlines(d)
   val start_li = imax(0, isub(line_at_y_fast(d, scroll, lh), 1))
   val end_li = imin(n, iadd(line_at_y_fast(d, iadd(scroll, ph), lh), 2))
 in
-  draw_gutter_range_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, d, start_li, end_li, colx, oy, scroll, ph, scratch)
+  draw_gutter_range(f, r, d, start_li, end_li, colx, oy, scroll, ph, scratch)
 end
 
 fun draw_document_prepared_ex(f: !Font,r: !Rend,d: !Doc,ox: int,oy: int,pw: int,ph: int,

@@ -118,21 +118,22 @@ fun math_is_over_at(d: !Doc, p: int, b: int): bool =
     andalso ieq(doc_byte(d, iadd(p, 1)), 111) andalso ieq(doc_byte(d, iadd(p, 2)), 118)
     andalso ieq(doc_byte(d, iadd(p, 3)), 101) andalso ieq(doc_byte(d, iadd(p, 4)), 114)
 
-fun find_over_with_fuel {n:nat} .<n>. (fuel: int(n), d: !Doc, p: int, b: int, depth: int): int =
-  if recursion_fuel_available(fuel) then (
-    if ige(p, b) then ~1
-    else let
-      val ch = doc_byte(d, p)
-    in
-      if ieq(ch, CHAR_LBRACE) then find_over_with_fuel(fuel - 1, d, iadd(p, 1), b, iadd(depth, 1))
-      else if ieq(ch, 125) then find_over_with_fuel(fuel - 1, d, iadd(p, 1), b, isub(depth, 1))
-      else if ieq(depth, 0) andalso math_is_over_at(d, p, b) then p
-      else find_over_with_fuel(fuel - 1, d, iadd(p, 1), b, depth)
-    end
-  ) else ~1
+fun find_over_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), b: int(e), depth: int): int =
+  if p < b then let
+    val ch = doc_byte(d, p)
+  in
+    if ieq(ch, CHAR_LBRACE) then find_over_m(d, p + 1, b, iadd(depth, 1))
+    else if ieq(ch, 125) then find_over_m(d, p + 1, b, isub(depth, 1))
+    else if ieq(depth, 0) andalso math_is_over_at(d, p, b) then p
+    else find_over_m(d, p + 1, b, depth)
+  end else ~1
 
-fun find_over(d: !Doc, a: int, b: int): int =
-  find_over_with_fuel(airlock_nat(MAX_REC_FUEL), d, a, b, 0)
+fun find_over(d: !Doc, a: int, b: int): int = let
+  val sa = airlock_int(a)
+  val sb = airlock_int(b)
+in
+  if sa <= sb then find_over_m(d, sa, sb, 0) else ~1
+end
 
 (* ---- Çizgiler ---- *)
 
@@ -157,15 +158,18 @@ in
   mline_rows(airlock_nat(dy), r, xa, ya, isub(xb, xa), dy, 0, th, col_math())
 end
 
-fun find_bracket_close_with_fuel {n:nat} .<n>. (fuel: int(n), d: !Doc, p: int, b: int): int =
-  if recursion_fuel_available(fuel) then (
-    if ige(p, b) then b
-    else if ieq(doc_byte(d, p), MATH_RBRACKET) then p
-    else find_bracket_close_with_fuel(fuel - 1, d, iadd(p, 1), b)
+fun find_bracket_close_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), b: int(e)): int =
+  if p < b then (
+    if ieq(doc_byte(d, p), MATH_RBRACKET) then p
+    else find_bracket_close_m(d, p + 1, b)
   ) else b
 
-fun find_bracket_close(d: !Doc, p: int, b: int): int =
-  find_bracket_close_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, b)
+fun find_bracket_close(d: !Doc, p: int, b: int): int = let
+  val sp = airlock_int(p)
+  val sb = airlock_int(b)
+in
+  if sp <= sb then find_bracket_close_m(d, sp, sb) else b
+end
 
 (* ---- Üst/alt simge tarama ve yerleştirme ---- *)
 

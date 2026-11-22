@@ -10,9 +10,9 @@ fun draw_heading_text(f: !Font, r: !Rend, d: !Doc, a: int, b: int, k: NodeKind, 
   var snum: int = 1
   var sden: int = 1
   val () = heading_scale(k, snum, sden)
-  val st0 = skip_hash_with_fuel(airlock_nat(MAX_REC_FUEL), d, a, b)
-  val st = skip_gap_with_fuel(airlock_nat(MAX_REC_FUEL), d, st0, b)
-  val en_h = trim_tail_with_fuel(airlock_nat(MAX_REC_FUEL), d, b, st)
+  val st0 = skip_hash(d, a, b)
+  val st = skip_gap(d, st0, b)
+  val en_h = trim_tail(d, b, st)
   val scap = buf_cap(scratch)
   val n = if igt(en_h, st) then doc_slice_buf(d, st, en_h, scratch, scap) else 0
   val pad_y = iadd(yy, heading_top_pad(k))

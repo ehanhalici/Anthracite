@@ -45,37 +45,35 @@ fun scheduled_view_exists{n:nat} .<n>. (left: int(n),cache: !Cache,path: !Buf,st
       val matches=case+ state of | EmbedViewPending() => false | EmbedViewReady(k,g) =>
         buffer_equal_from(p,path,0) andalso embedded_source_equal(s,stamp) andalso visual_key_context_matches(k,key)
     in matches orelse scheduled_view_exists(left-1,rest,path,stamp,key) end
-fun scheduled_pins_saved{n:nat} .<n>. (left: int(n),pins: !EmbedPins,cache: !Cache,count: &int >> _): bool =
-  if left = 0 then false else case+ pins of | EmbedPinsNil() => true
+fun scheduled_pins_saved{n:nat} .<n>. (pins: !EmbedPins(n),cache: !Cache,count: &int >> _): bool =
+  case+ pins of | EmbedPinsNil() => true
   | EmbedPinsCons(path,stamp,key,rest) => let val ()=count := iadd(count,1)
-    in scheduled_view_exists(512,cache,path,stamp,key) andalso scheduled_pins_saved(left-1,rest,cache,count) end
-fun copy_pins_into{n:nat} .<n>. (left: int(n),pins: !EmbedPins,dst: &EmbedPins? >> EmbedPins): void =
-  if left = 0 then dst := EmbedPinsNil() else case+ pins of | EmbedPinsNil() => dst := EmbedPinsNil()
+    in scheduled_view_exists(512,cache,path,stamp,key) andalso scheduled_pins_saved(rest,cache,count) end
+fun copy_pins_into{n:nat} .<n>. (pins: !EmbedPins(n),dst: &EmbedPins(n)? >> EmbedPins(n)): void =
+  case+ pins of | EmbedPinsNil() => dst := EmbedPinsNil()
   | EmbedPinsCons(path,stamp,key,rest) => let var copy: Buf=buf_make(buf_len(path))
       val ()=buffer_append_range(copy,path,0,buf_len(path))
-      val ()=dst := EmbedPinsCons(copy,stamp,key,_)
+      val ()=dst := EmbedPinsCons{0}(copy,stamp,key,_)
       val+ EmbedPinsCons(_,_,_,tail)=dst
-      val ()=copy_pins_into(left-1,rest,tail) prval ()=fold@(dst)
+      val ()=copy_pins_into(rest,tail) prval ()=fold@(dst)
     in () end
-fun copy_scheduled_pins{n:nat}(left: int(n),pins: !EmbedPins): EmbedPins = let
-  var copy: EmbedPins? val ()=copy_pins_into(left,pins,copy)
+fun copy_scheduled_pins{n:nat}(pins: !EmbedPins(n)): EmbedPins(n) = let
+  var copy: EmbedPins(n)? val ()=copy_pins_into(pins,copy)
 in copy end
-fun snapshot_scheduled_pins{n:nat} .<n>. (left: int(n),cache: !Cache): EmbedPins =
+fun snapshot_scheduled_pins{n:nat} .<n>. (left: int(n),cache: !Cache): EmbedPinsAll =
   if left = 0 then EmbedPinsNil() else case+ cache of | CNil() => EmbedPinsNil()
-  | CWork(s,pins,rest) => copy_scheduled_pins(128,pins)
+  | CWork(s,pins,rest) => copy_scheduled_pins(pins)
   | CSelection(s,p,rest) => snapshot_scheduled_pins(left-1,rest)
   | CCons(p,t,w,h,rest) => snapshot_scheduled_pins(left-1,rest)
   | CEmbed(p,s,d,w,h,rest) => snapshot_scheduled_pins(left-1,rest)
   | CView(p,s,state,rest) => snapshot_scheduled_pins(left-1,rest)
-fun release_scheduled_pins_exhausted(pins: EmbedPins): void = let val ()=anth_die_drop(pins) in anth_die_void() end
-fun release_scheduled_pins{n:nat} .<n>. (left: int(n),pins: EmbedPins): void =
-  if not(recursion_fuel_available(left)) then release_scheduled_pins_exhausted(pins)
-  else case+ pins of | ~EmbedPinsNil() => () | ~EmbedPinsCons(path,stamp,key,rest) =>
-    let val ()=buf_free(path) in release_scheduled_pins(left-1,rest) end
+fun release_scheduled_pins{n:nat} .<n>. (pins: EmbedPins(n)): void =
+  case+ pins of | ~EmbedPinsNil() => () | ~EmbedPinsCons(path,stamp,key,rest) =>
+    let val ()=buf_free(path) in release_scheduled_pins(rest) end
 fun all_scheduled_pins(cache: !Cache,count: &int >> _): bool = let
   val pins=snapshot_scheduled_pins(512,cache)
-  val saved=scheduled_pins_saved(128,pins,cache,count)
-  val ()=release_scheduled_pins(128,pins)
+  val saved=scheduled_pins_saved(pins,cache,count)
+  val ()=release_scheduled_pins(pins)
 in saved end
 fun scheduler_visible_pins(f: !Font,r: !Rend,d: !Doc,root: !Buf,cache: &Cache >> _,scratch: &Buf >> _): bool = let
   val ()=cache_work_begin(cache) val ()=scheduler_frame(f,r,d,root,cache,scratch,0)
