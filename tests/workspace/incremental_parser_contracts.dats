@@ -58,7 +58,16 @@ fun compare(d: !Doc, position: int, mode: int): int = let
 in if ok then 0 else 1 end
 
 fun insert_range(d: !Doc, text: string, start: int, length: int): void =
-  if igt(length,0) then doc_insert(d,mem_ptr_at(c_str_ptr(text),c_strlen(text),start),length) else ()
+  if igt(length,0) then let
+    val total = c_strlen(text)
+    var whole = buf_make(total)
+    val () = buf_append(whole, c_str_ptr(text), total)
+    val slice = buf_make(length)
+    val () = buf_copy_range(slice, 0, whole, start, length)
+    val () = doc_insert_buf(d, slice, length)
+    val () = buf_free(slice)
+    val () = buf_free(whole)
+  in end else ()
 
 fun split_case(text: string, split: int): int = let
   val d = doc_open()

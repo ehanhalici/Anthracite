@@ -234,8 +234,8 @@ in
 end
 
 
-fun fit_step {n:int}{i:int} (p: ptr, n: int(n), i: int(i)): [k:int | 1 <= k; k <= 4] int(k) = let
-  val b = mem_byte(p, n, i)
+fun fit_step {c:nat}{i:nat | i < c} (src: !BufN(c), i: int(i)): [k:int | 1 <= k; k <= 4] int(k) = let
+  val b = bufn_get(src, i)
 in
   if ilt(b, 128) then 1 else if ilt(b, 224) then 2 else if ilt(b, 240) then 3 else 4
 end
