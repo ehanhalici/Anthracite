@@ -213,8 +213,8 @@ end
 fun begin_editor_body_click(
   s: &App_record >> _, ts: !Tabs, idx2: int, pane: int, doc_oy: int, doc_lh: int, hit_y: int, is_ctrl: bool
 ): void = let
-  val was_raw = is_on(s.editor_focused) andalso ieq(pane, s.cursor_pane) andalso
-    tabs_point_was_raw(ts, idx2, hit_y, doc_oy, doc_lh, s.viewmode)
+  val raw_hit = tabs_point_was_raw(ts, idx2, hit_y, doc_oy, doc_lh, s.viewmode)
+  val was_raw = is_on(s.editor_focused) andalso ieq(pane, s.cursor_pane) andalso raw_hit
   val () = s.click_was_raw := toggle_of(was_raw)
   val () = s.click_ctrl := toggle_of(is_ctrl)
   val () = s.editor_focused := On
@@ -277,6 +277,12 @@ in
   save_app_session(s)
 end
 
+fun tab_bar_hit_if(
+  f: !Font, r: !Rend, ts: !Tabs, sx: int, avail_w: int, x: int, filter: int, tab_pane: !Buf,
+  ti: &int >> _, close: &bool >> _, go: bool
+): void =
+  if go then tab_hit_test_pane_w(f, r, ts, sx, avail_w, x, filter, tab_pane, ti, close) else ()
+
 fun handle_down_tab_bar_selection(
   s: &App_record >> _, ts: !Tabs, f: !Font, r: !Rend,
   hit: DownHit, tab_x0: int, bx: int, w: int,
@@ -292,9 +298,8 @@ fun handle_down_tab_bar_selection(
     else if is_on(s.split) then imax(40, isub(isub(mid, 4), sx))
     else imax(60, isub(isub(bx, 6), sx))
   val filter = (if is_on(s.split) then pane else ~1)
-  val () = if onbar andalso ige(hit.x, tab_x0) andalso ilt(hit.x, bx) then
-    tab_hit_test_pane_w(f, r, ts, sx, avail_w, hit.x, filter, s.tab_pane, ti, close)
-  else ()
+  val () = tab_bar_hit_if(f, r, ts, sx, avail_w, hit.x, filter, s.tab_pane, ti, close,
+    onbar andalso ige(hit.x, tab_x0) andalso ilt(hit.x, bx))
   val ntabs = tabs_len(ts)
   val on_tab = onbar andalso ige(ti, 0) andalso ilt(ti, ntabs)
   (* Orta tuş sekmeyi kapatma düğmesine basılmış gibi kapatır. *)
@@ -327,9 +332,12 @@ fun copy_node_span_here(doc: !Doc, ni: int, dst: &Buf >> _): void =
     buf_set_len(dst, if n > 0 then n else 0)
   end else ()
 
-fun copy_fallback_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int, ni: int, dst: &Buf >> _): void =
-  if not(recursion_fuel_available(recfuel)) then () else case+ ts of
+fun copy_fallback_node_walk {n:nat} .<n>. (ts: !TabList(n), idx: int, ni: int, dst: &Buf >> _): void =
+  case+ ts of
   | TNil() => ()
   | TCons(doc, _, _, _, rest) =>
     if ieq(idx, 0) then copy_node_span_here(doc, ni, dst)
-    else copy_fallback_node_with_fuel(recfuel - 1, rest, isub(idx, 1), ni, dst)
+    else copy_fallback_node_walk(rest, isub(idx, 1), ni, dst)
+
+fun copy_fallback_if(ts: !Tabs, idx: int, ni: int, dst: &Buf >> _, go: bool): void =
+  if go then copy_fallback_node_walk(ts, idx, ni, dst) else ()

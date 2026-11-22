@@ -162,19 +162,18 @@ fun th_clone_at{n:nat} .<n>. (hl: &TabHists(n) >> [m:nat] TabHists(m), idx: int)
 implement tab_hist_clone(hl, idx) = let var l = hl val () = th_clone_at(l, idx) in l end
 
 (* One history per tab: extra histories are freed, missing ones start at the tab.
-   The Tabs list carries no length, so this walk keeps a synthetic fuel. *)
-fun th_sync_at{f:nat} .<f>. (fuel: int(f), hl: &TabHistList >> _, ts: !Tabs): void =
-  if not(recursion_fuel_available(fuel)) then () else case+ ts of
+   The tab list length is the termination measure. *)
+fun th_sync_at{n,m:nat} .<n>. (hl: &TabHists(m) >> [k:nat] TabHists(k), ts: !TabList(n)): void =
+  case+ ts of
   | TNil() => let val () = tab_hist_free(hl) in hl := THNil() end
-  | TCons(doc, path, _, sc, trest) => let
-      val () = case+ hl of
-        | ~THNil() => hl := THCons(HECons(th_clone_buf(path), sc, doc_caret(doc), HENil()), 0, THNil())
-        | THCons(_, _, _) => ()
-    in case+ hl of
-      | THNil() => ()
-      | @THCons(_, _, hrest) => let val () = th_sync_at(fuel - 1, hrest, trest) prval () = fold@(hl) in () end end
+  | TCons(doc, path, _, sc, trest) => case+ hl of
+    | ~THNil() => let
+        val () = hl := THCons(HECons(th_clone_buf(path), sc, doc_caret(doc), HENil()), 0, THNil())
+      in case+ hl of
+        | @THCons(_, _, hrest) => let val () = th_sync_at(hrest, trest) prval () = fold@(hl) in () end end
+    | @THCons(_, _, hrest) => let val () = th_sync_at(hrest, trest) prval () = fold@(hl) in () end
 
-implement tab_hist_sync(hl, ts) = let var l = hl val () = th_sync_at(airlock_nat(MAX_REC_FUEL), l, ts) in l end
+implement tab_hist_sync(hl, ts) = let var l = hl val () = th_sync_at(l, ts) in l end
 
 fun th_can_back_m{n:nat} .<n>. (hl: !TabHists(n), idx: int): bool =
   case+ hl of

@@ -67,16 +67,16 @@ fun drop_head_kept(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs, kept: &
   in rest end
   else TCons(doc, path, title, sc, rest)
 
-fun drop_kept_at{n:nat} .<n>. (left: int(n), ts: &Tabs >> _, i: int, kept: &ClosedDocs >> _): void =
-  if left = 0 then () else case+ ts of
+fun drop_kept_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int, kept: &ClosedDocs >> _): void =
+  case+ ts of
   | TNil() => ()
   | @TCons(_, _, _, _, rest) =>
     if ieq(i, 0) then let prval () = fold@(ts) in case+ ts of
       | ~TCons(doc, path, title, sc, tail) => ts := drop_head_kept(doc, path, title, sc, tail, kept)
       | ~TNil() => ts := TNil() end
-    else let val () = drop_kept_at(left - 1, rest, isub(i, 1), kept) prval () = fold@(ts) in () end
+    else let val () = drop_kept_at(rest, isub(i, 1), kept) prval () = fold@(ts) in () end
 implement tabs_drop_kept(ts, i, kept) = let
-  var cells = ts val () = drop_kept_at(airlock_nat(iadd(imax(0, i), 1)), cells, i, kept)
+  var cells = ts val () = drop_kept_at(cells, i, kept)
 in cells end
 
 fun kept_document(path: !Buf, kept: &ClosedDocs >> _): Option_vt(Doc) =

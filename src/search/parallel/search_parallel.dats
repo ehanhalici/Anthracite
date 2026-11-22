@@ -220,10 +220,10 @@ fun catalog_path(files: !Buf,paths: !Buf,file: int): Buf = let
 in path end
 
 (* The open tab's buffer, if the file is open (found > 0). *)
-fun tab_text(tabs: !Tabs,path: !Buf): (int,Buf) = let
+fun tab_text{n:nat}(tabs: !TabList(n),path: !Buf): (int,Buf) = let
   var text=buf_make(0) val found=tabs_copy_doc_text(tabs,path,text)
 in (found,text) end
-fun merge_file(result: !SearchResult,i: int,files: !Buf,paths: !Buf,tabs: !Tabs,pattern: !LiteralPattern,
+fun merge_file{n:nat}(result: !SearchResult,i: int,files: !Buf,paths: !Buf,tabs: !TabList(n),pattern: !LiteralPattern,
   hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult = let
   val+ SearchResult(stamp,text,rmeta,rjumps,done,count)=result
   val file=done_get(done,i,SEARCH_DONE_FILE)

@@ -9,9 +9,11 @@ fun selftest_embed_navigation(root: string): int = let
   val tabs=TCons(document,buf_make(0),buf_make(0),0,TNil()) var target: int= ~1
   var kept: ClosedDocs=ClosedNone()
   val opened=app_wiki_open(tabs,0,vault,target,kept)
-  val first=ieq(target,1) andalso ieq(tabs_len(opened),2) andalso ieq(tabs_caret(opened,1),c_strlen("literal Word\n\n# Word\n"))
+  val opened_len=tabs_len(opened) val opened_caret=tabs_caret(opened,1)
+  val first=ieq(target,1) andalso ieq(opened_len,2) andalso ieq(opened_caret,c_strlen("literal Word\n\n# Word\n"))
   val reused=app_wiki_open(opened,0,vault,target,kept) val ()=closed_docs_free(kept)
-  val same=ieq(target,1) andalso ieq(tabs_len(reused),2)
+  val reused_len=tabs_len(reused)
+  val same=ieq(target,1) andalso ieq(reused_len,2)
   val ()=tabs_free(reused) val removed=fs_unlink(buf_cstr(path))
   val ()=buf_free(vault) val ()=buf_free(path)
 in if first andalso same andalso ieq(written,1) andalso ieq(removed,0) then 1 else 0 end
