@@ -1,22 +1,27 @@
 #include "data_font/text/span/font_span_internal.hats"
-fun initialize{l:addr}{n:nat} .<n>. (pf: array_v(FontSpanSlot?,l,n) | p: ptr(l),n: int(n)): (array_v(FontSpanSlot,l,n) | void) =
-  if n = 0 then let prval ()=array_v_unnil(pf) in (array_v_nil() | ()) end else let
-    prval (head,tail)=array_v_uncons(pf)
+(* Tail recursive: done covers the i slots already written, rest the n-i left. *)
+fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
+  done: array_v(FontSpanSlot,l,i), rest: array_v(FontSpanSlot?,l+i*sizeof(FontSpanSlot),n-i)
+| p: ptr(l+i*sizeof(FontSpanSlot)), i: int(i), n: int(n)): (array_v(FontSpanSlot,l,n) | void) =
+  if i >= n then let prval ()=array_v_unnil(rest) in (done | ()) end else let
+    prval (head,tail)=array_v_uncons(rest)
     val ()=ptr_set<FontSpanSlot>(head | p,None_vt())
-    val (rest | ())=initialize(tail | ptr_add<FontSpanSlot>(p,1),n-1)
-  in (array_v_cons(head,rest) | ()) end
+    prval done=array_v_extend(done,head)
+  in initialize(done,tail | ptr_add<FontSpanSlot>(p,1),i+1,n) end
 implement font_span_runs_make(count) = let val n=airlock_nat(count)
   val (pf,gc | p)=array_ptr_alloc<FontSpanSlot>(i2sz(n))
-  val (initialized | ())=initialize(pf | p,n)
+  val (initialized | ())=initialize(array_v_nil(),pf | p,0,n)
 in FontSpanRuns(initialized,gc | p,n) end
 fun released(slot: FontSpanSlot): void = case+ slot of
   | ~None_vt() => () | ~Some_vt(run) => font_native_run_dispose(run)
-fun dispose{l:addr}{n:nat} .<n>. (pf: array_v(FontSpanSlot,l,n) | p: ptr(l),n: int(n)): (array_v(FontSpanSlot?,l,n) | void) =
-  if n = 0 then let prval ()=array_v_unnil(pf) in (array_v_nil() | ()) end else let
-    prval (head,tail)=array_v_uncons(pf)
+fun dispose{l:addr}{i,n:nat | i <= n} .<n-i>. (
+  done: array_v(FontSpanSlot?,l,i), rest: array_v(FontSpanSlot,l+i*sizeof(FontSpanSlot),n-i)
+| p: ptr(l+i*sizeof(FontSpanSlot)), i: int(i), n: int(n)): (array_v(FontSpanSlot?,l,n) | void) =
+  if i >= n then let prval ()=array_v_unnil(rest) in (done | ()) end else let
+    prval (head,tail)=array_v_uncons(rest)
     val slot=ptr_get<FontSpanSlot>(head | p) val ()=released(slot)
-    val (rest | ())=dispose(tail | ptr_add<FontSpanSlot>(p,1),n-1)
-  in (array_v_cons(head,rest) | ()) end
+    prval done=array_v_extend(done,head)
+  in dispose(done,tail | ptr_add<FontSpanSlot>(p,1),i+1,n) end
 implement font_span_runs_dispose(runs) = let val+ ~FontSpanRuns(pf,gc | p,n)=runs
-  val (uninitialized | ())=dispose(pf | p,n)
+  val (uninitialized | ())=dispose(array_v_nil(),pf | p,0,n)
 in array_ptr_free(uninitialized,gc | p) end

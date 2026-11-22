@@ -6,24 +6,31 @@ staload "airlock.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
-fun initialize{l:addr}{n:nat} .<n>. (pf: array_v(VisualPlanSlot?,l,n) | p: ptr(l),n: int(n)): (array_v(VisualPlanSlot,l,n) | void) =
-  if n = 0 then let prval ()=array_v_unnil(pf) in (array_v_nil() | ()) end else let
-    prval (head,tail)=array_v_uncons(pf) val ()=ptr_set<VisualPlanSlot>(head | p,VisualPlanEmpty())
-    val (rest | ())=initialize(tail | ptr_add<VisualPlanSlot>(p,1),n-1)
-  in (array_v_cons(head,rest) | ()) end
+(* Tail recursive: done covers the i slots already written, rest the n-i left. *)
+fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
+  done: array_v(VisualPlanSlot,l,i), rest: array_v(VisualPlanSlot?,l+i*sizeof(VisualPlanSlot),n-i)
+| p: ptr(l+i*sizeof(VisualPlanSlot)), i: int(i), n: int(n)): (array_v(VisualPlanSlot,l,n) | void) =
+  if i >= n then let prval ()=array_v_unnil(rest) in (done | ()) end else let
+    prval (head,tail)=array_v_uncons(rest)
+    val ()=ptr_set<VisualPlanSlot>(head | p,VisualPlanEmpty())
+    prval done=array_v_extend(done,head)
+  in initialize(done,tail | ptr_add<VisualPlanSlot>(p,1),i+1,n) end
 implement visual_plans_make(count,lines) = let val n=airlock_nat(imax(0,imin(count,VISUAL_ROW_PLAN_CACHE_ENTRIES)))
-  val (pf,gc | p)=array_ptr_alloc<VisualPlanSlot>(i2sz(n)) val (ready | ())=initialize(pf | p,n)
+  val (pf,gc | p)=array_ptr_alloc<VisualPlanSlot>(i2sz(n)) val (ready | ())=initialize(array_v_nil(),pf | p,0,n)
 in VisualPlans(ready,gc | p,n,visual_paragraphs_make(lines),0LL) end
 fun release(slot: VisualPlanSlot): void = case+ slot of
   | ~VisualPlanEmpty() => () | ~VisualPlanOwned(row,layout,bytes) => font_span_dispose(layout)
-fun dispose{l:addr}{n:nat} .<n>. (pf: array_v(VisualPlanSlot,l,n) | p: ptr(l),n: int(n)): (array_v(VisualPlanSlot?,l,n) | void) =
-  if n = 0 then let prval ()=array_v_unnil(pf) in (array_v_nil() | ()) end else let
-    prval (head,tail)=array_v_uncons(pf) val slot=ptr_get<VisualPlanSlot>(head | p) val ()=release(slot)
-    val (rest | ())=dispose(tail | ptr_add<VisualPlanSlot>(p,1),n-1)
-  in (array_v_cons(head,rest) | ()) end
+fun dispose{l:addr}{i,n:nat | i <= n} .<n-i>. (
+  done: array_v(VisualPlanSlot?,l,i), rest: array_v(VisualPlanSlot,l+i*sizeof(VisualPlanSlot),n-i)
+| p: ptr(l+i*sizeof(VisualPlanSlot)), i: int(i), n: int(n)): (array_v(VisualPlanSlot?,l,n) | void) =
+  if i >= n then let prval ()=array_v_unnil(rest) in (done | ()) end else let
+    prval (head,tail)=array_v_uncons(rest)
+    val slot=ptr_get<VisualPlanSlot>(head | p) val ()=release(slot)
+    prval done=array_v_extend(done,head)
+  in dispose(done,tail | ptr_add<VisualPlanSlot>(p,1),i+1,n) end
 implement visual_plans_dispose(plans) = let val+ ~VisualPlans(pf,gc | p,n,paragraphs,bytes)=plans
   val ()=visual_paragraphs_dispose(paragraphs)
-  val (uninitialized | ())=dispose(pf | p,n)
+  val (uninitialized | ())=dispose(array_v_nil(),pf | p,0,n)
 in array_ptr_free(uninitialized,gc | p) end
 fun slot_memory(slot: !VisualPlanSlot): llint = case+ slot of
   | VisualPlanEmpty() => 0LL | VisualPlanOwned(row,layout,bytes) => bytes
@@ -60,15 +67,17 @@ fun forget_slot(slot: &VisualPlanSlot >> _,row: int,bytes: &llint >> _): void = 
   val stale=(case+ slot of | VisualPlanEmpty() => false | VisualPlanOwned(saved,layout,charge) => ige(saved,row)): bool
 in if stale then let val ()=bytes := bytes-slot_memory(slot) val old=slot val ()=slot := VisualPlanEmpty()
   in release(old) end else () end
-fun forget{l:addr}{n:nat} .<n>. (pf: !array_v(VisualPlanSlot,l,n) | p: ptr(l),n: int(n),row: int,bytes: &llint >> _): void =
-  if n = 0 then () else let
-    prval (head,tail)=array_v_uncons(pf)
+fun forget{l:addr}{i,n:nat | i <= n} .<n-i>. (
+  done: array_v(VisualPlanSlot,l,i), rest: array_v(VisualPlanSlot,l+i*sizeof(VisualPlanSlot),n-i)
+| p: ptr(l+i*sizeof(VisualPlanSlot)),i: int(i),n: int(n),row: int,bytes: &llint >> _): (array_v(VisualPlanSlot,l,n) | void) =
+  if i >= n then let prval ()=array_v_unnil(rest) in (done | ()) end else let
+    prval (head,tail)=array_v_uncons(rest)
     val ()=forget_slot(!p,row,bytes)
-    val ()=forget(tail | ptr_add<VisualPlanSlot>(p,1),n-1,row,bytes)
-    prval ()=pf := array_v_cons(head,tail)
-  in () end
+    prval done=array_v_extend(done,head)
+  in forget(done,tail | ptr_add<VisualPlanSlot>(p,1),i+1,n,row,bytes) end
 (* Row indices after a splice point shift, so their cached plans would name other rows. *)
 implement visual_plans_forget_from(plans,row) = let val+ @VisualPlans(pf,gc | p,n,paragraphs,bytes)=plans
-  val ()=forget(pf | p,n,row,bytes)
+  val (all | ())=forget(array_v_nil(),pf | p,0,n,row,bytes)
+  prval ()=pf := all
   prval ()=fold@(plans)
 in () end

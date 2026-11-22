@@ -87,21 +87,21 @@ in
   rest
 end
 
-fun tabs_click_impl_fuel_exhausted(f: !Font, r: !Rend, ts: Tabs, idx: int, x: int, y: int, ox: int, oy: int, pw: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, i: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
+(* In place: clicks every tab up to idx; the tabs after idx get click_stop. *)
+fun tabs_click_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, ts: &Tabs >> _, idx: int, x: int, y: int, ox: int, oy: int, pw: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, i: int): void =
+  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ ts of
+  | TNil() => ()
+  | @TCons(doc, path, title, sc, rest) => let
+      val () = click_if(f, r, doc, x, y, ox, oy, pw, sc, lh, scratch, keep, hitk, hiti, toggle_of(ieq(i, idx)))
+    in
+      if ieq(i, idx) then let val tail = rest val () = rest := click_stop(tail, scratch) prval () = fold@(ts) in () end
+      else let val () = tabs_click_impl_with_fuel(recfuel - 1, f, r, rest, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, iadd(i, 1)) prval () = fold@(ts) in () end
+    end
 
-fun tabs_click_impl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, ts: Tabs, idx: int, x: int, y: int, ox: int, oy: int, pw: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, i: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = click_if(f, r, doc, x, y, ox, oy, pw, sc, lh, scratch, keep, hitk, hiti, toggle_of(ieq(i, idx)))
-      in
-        if ieq(i, idx) then TCons(doc, path, title, sc, click_stop(rest, scratch)) else TCons(doc, path, title, sc, tabs_click_impl_with_fuel(recfuel - 1, f, r, rest, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, iadd(i, 1)))
-      end
-  ) else tabs_click_impl_fuel_exhausted(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, i)
-
-implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, i) =
-  tabs_click_impl_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, i)
+implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, i) = let
+  var cells = ts
+  val () = tabs_click_impl_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, cells, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, i)
+in cells end
 
 implement tabs_click(f, r, ts, idx, x, y, ox, pw, scroll_hint, lh, scratch, keep, hitk, hiti, i) = let
   val () = seen_int(scroll_hint)

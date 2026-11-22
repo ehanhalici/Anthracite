@@ -136,6 +136,15 @@ class Rules(unittest.TestCase):
         self.assertEqual(one(folded, "ATS014"), [])
         bound = "fun f{n:nat} .<n>. (n: int n): int = if n = 0 then 0 else let val r = f(n - 1) in r + 1 end\n"
         self.assertIn("ATS014", one(bound, "ATS014"))
+        # The caller after a local fun in the same let is not a recursive call.
+        local = ("fun g(n: int): int = let\n"
+                 "  fun go{k:nat} .<k>. (k: int k, acc: int): int =\n"
+                 "    if k = 0 then acc else go(k - 1, acc + 1)\n"
+                 "  val r = go(5, 0)\n"
+                 "in r + 1 end\n")
+        self.assertEqual(one(local, "ATS014"), [])
+        local_body = local.replace("go(k - 1, acc + 1)", "1 + go(k - 1, acc)")
+        self.assertIn("ATS014", one(local_body, "ATS014"))
 
     def test_dynamic_offsets(self):
         self.assertIn("ATS015", one("val v = buf_get(b, i)\n", "ATS015"))

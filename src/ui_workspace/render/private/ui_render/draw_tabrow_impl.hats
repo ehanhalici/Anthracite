@@ -1,13 +1,12 @@
-fun draw_tabrow_impl_fuel_exhausted(f: !Font, r: !Rend, ts: Tabs, x: int, active: int, i: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
+(* In place: draws the tab frames of the pane, left to right. *)
 fun draw_tabrow_pane_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, ts: Tabs, x: int, box_w: int, active: int, i: int,
+  recfuel: int(recfuel), f: !Font, r: !Rend, ts: &Tabs >> _, x: int, box_w: int, active: int, i: int,
   filter: int, tab_pane: !Buf, hx: int, hy: int, prev_plain: bool
-): Tabs =
+): void =
   if recursion_fuel_available(recfuel) then (
     case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
+    | TNil() => ()
+    | @TCons(doc, path, title, sc, rest) => let
         val match = tab_pane_match(filter, tab_pane, i)
         val next_x = (if match then iadd(x, box_w) else x)
         val tb_h = chrome_topbar_h(font_line_h(f))
@@ -16,18 +15,17 @@ fun draw_tabrow_pane_with_fuel {recfuel:nat} .<recfuel>. (
         val () = touch_doc(doc)
         val () = seen_int(sc)
         val nxt_plain = if match then plain else prev_plain
-        val rest2 = draw_tabrow_pane_with_fuel(recfuel - 1, f, r, rest, next_x, box_w, active, iadd(i, 1), filter, tab_pane, hx, hy, nxt_plain)
-      in
-        TCons(doc, path, title, sc, rest2)
-      end
-  ) else draw_tabrow_impl_fuel_exhausted(f, r, ts, x, active, i)
+        val () = draw_tabrow_pane_with_fuel(recfuel - 1, f, r, rest, next_x, box_w, active, iadd(i, 1), filter, tab_pane, hx, hy, nxt_plain)
+        prval () = fold@(ts)
+      in () end
+  ) else anth_die_void()
 
 implement draw_tabrow_pane_hover(f, r, ts, x, avail_w, active, i, filter, tab_pane, hx, hy) = let
   val n = count_pane_tabs_with_fuel(airlock_nat(MAX_REC_FUEL), ts, i, filter, tab_pane, 0)
   val box_w = tab_box_width_for_bar(avail_w, n)
-in
-  draw_tabrow_pane_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, ts, x, box_w, active, i, filter, tab_pane, hx, hy, false)
-end
+  var cells = ts
+  val () = draw_tabrow_pane_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, cells, x, box_w, active, i, filter, tab_pane, hx, hy, false)
+in cells end
 
 implement draw_tabrow_pane_w(f, r, ts, x, avail_w, active, i, filter, tab_pane) =
   draw_tabrow_pane_hover(f, r, ts, x, avail_w, active, i, filter, tab_pane, ~1, ~1)
@@ -215,7 +213,6 @@ fun draw_tab_content_ex(
   else
     draw_document_scrolled_ex(f, r, doc, ox, oy, pw, ph, sc, lh, vault, c, scratch, viewmode, shover, sdrag, hovy, out_h)
 
-fun draw_focus_impl_fuel_exhausted(f: !Font, r: !Rend, ts: Tabs, idx: int, ox: int, oy: int, pw: int, ph: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, viewmode: ViewMode): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
 
 fun pending_anchor_scroll(f: !Font,r: !Rend,doc: !Doc,ox: int,pw: int,ph: int,lh: int,
   vault: !Buf,cache: &Cache >> _,scroll: int,mode: ViewMode,scratch: &Buf >> _): int = let
@@ -239,28 +236,26 @@ in if ilt(line,0) then scroll else let
   in imin(imax(0,isub(raw_height,line_height)),imax(0,centered)) end end
 
 fun draw_focus_impl_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, ts: Tabs, idx: int, ox: int, oy: int, pw: int, ph: int, lh: int,
+  recfuel: int(recfuel), f: !Font, r: !Rend, ts: &Tabs >> _, idx: int, ox: int, oy: int, pw: int, ph: int, lh: int,
   vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, viewmode: ViewMode,
   shover: Toggle, sdrag: Toggle, hovy: int, out_h: &int >> _
-): Tabs =
+): void =
   if recursion_fuel_available(recfuel) then (
     case+ ts of
-    | ~TNil() => let
-        val () = seal_cs(c, scratch)
-      in
-        TNil()
-      end
-    | ~TCons(doc, path, title, sc, rest) => let
+    | TNil() => seal_cs(c, scratch)
+    | @TCons(doc, path, title, sc, rest) => let
         val scroll=if ieq(i,idx) then pending_anchor_scroll(f,r,doc,ox,pw,ph,lh,vault,c,sc,viewmode,scratch) else sc
         val adjusted = if ieq(i, idx) then draw_tab_content_ex(f, r, doc, path, ox, oy, pw, ph, scroll, lh, vault, c, scratch, viewmode, shover, sdrag, hovy, out_h) else scroll
-        val rest2 = draw_focus_impl_with_fuel(recfuel - 1, f, r, rest, idx, ox, oy, pw, ph, lh, vault, c, scratch, iadd(i, 1), viewmode, shover, sdrag, hovy, out_h)
-      in
-        TCons(doc, path, title, adjusted, rest2)
-      end
-  ) else draw_focus_impl_fuel_exhausted(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode)
+        val () = sc := adjusted
+        val () = draw_focus_impl_with_fuel(recfuel - 1, f, r, rest, idx, ox, oy, pw, ph, lh, vault, c, scratch, iadd(i, 1), viewmode, shover, sdrag, hovy, out_h)
+        prval () = fold@(ts)
+      in () end
+  ) else anth_die_void()
 
-implement draw_focus_pane(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode, shover, sdrag, hovy, out_h) =
-  draw_focus_impl_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode, shover, sdrag, hovy, out_h)
+implement draw_focus_pane(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode, shover, sdrag, hovy, out_h) = let
+  var cells = ts
+  val () = draw_focus_impl_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, cells, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode, shover, sdrag, hovy, out_h)
+in cells end
 
 implement draw_right(f, r, ts, split, idx, ox, oy, pw, ph, lh, vault, c, scratch, viewmode) =
   if is_on(split) then draw_focus(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, 0, viewmode)

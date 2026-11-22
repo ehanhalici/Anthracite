@@ -318,10 +318,17 @@ fun path_digit{o:nat | o < PATH_BYTES}(off: int o, d: int): natLt(PATH_BYTES) =
   if off + 1 < PATH_BYTES then let val () = k_set_path_byte(off, 48 + d) in off + 1 end else off
 (* digits: decimal places still allowed; an int has at most INT_DECIMAL_DIGITS. *)
 #define INT_DECIMAL_DIGITS 10
-fun path_add_digits{o:nat | o < PATH_BYTES}{k:nat} .<k>. (digits: int k, off: int o, n: int): natLt(PATH_BYTES) =
-  if digits <= 1 then path_digit(off, if n >= 0 then n mod 10 else 0)
-  else if n >= 10 then let val o2 = path_add_digits(digits - 1, off, n / 10) in path_digit(o2, n mod 10) end
-  else path_digit(off, if n >= 0 then n else 0)
+(* Place of the first digit written: at most digits - 1 steps above the ones place. *)
+fun path_place{k:nat} .<k>. (k: int k, n: int, place: int): int =
+  if k = 0 then place else if n / place >= 10 then path_place(k - 1, n, place * 10) else place
+fun path_places{o:nat | o < PATH_BYTES}{k:nat} .<k>. (k: int k, off: int o, n: int, place: int): natLt(PATH_BYTES) =
+  if k = 0 then off else if place <= 0 then off
+  else path_places(k - 1, path_digit(off, (n / place) mod 10), n, place / 10)
+(* The low digits of n, most significant first (0 for a negative n). *)
+fun path_add_digits{o:nat | o < PATH_BYTES}{k:nat}(digits: int k, off: int o, n: int): natLt(PATH_BYTES) =
+  if n < 0 then path_digit(off, 0)
+  else if digits <= 1 then path_digit(off, n mod 10)
+  else path_places(digits, off, n, path_place(digits - 1, n, 1))
 fun path_add_int{o:nat | o < PATH_BYTES}(off: int o, n: int): natLt(PATH_BYTES) = path_add_digits(INT_DECIMAL_DIGITS, off, n)
 fun path_finish{o:nat | o < PATH_BYTES}(off: int o): void = k_set_path_byte(off, 0)
 fun cpu_path(c: cpu, leaf: string): void = let

@@ -1,7 +1,15 @@
-fun clone_work_pins{n:nat} .<n>. (fuel: int(n),pins: !EmbedPins): EmbedPins =
-  if not(recursion_fuel_available(fuel)) then EmbedPinsNil() else case+ pins of
-  | EmbedPinsNil() => EmbedPinsNil()
-  | EmbedPinsCons(path,stamp,key,rest) => EmbedPinsCons(view_path_copy(path),stamp,key,clone_work_pins(fuel-1,rest))
+(* Destination passing: each copied cell is linked before its tail is filled. *)
+fun clone_pins_into{n:nat} .<n>. (fuel: int(n),pins: !EmbedPins,dst: &EmbedPins? >> EmbedPins): void =
+  if not(recursion_fuel_available(fuel)) then dst := EmbedPinsNil() else case+ pins of
+  | EmbedPinsNil() => dst := EmbedPinsNil()
+  | EmbedPinsCons(path,stamp,key,rest) => let
+      val ()=dst := EmbedPinsCons(view_path_copy(path),stamp,key,_)
+      val+ EmbedPinsCons(_,_,_,tail)=dst
+      val ()=clone_pins_into(fuel-1,rest,tail) prval ()=fold@(dst)
+    in () end
+fun clone_work_pins{n:nat}(fuel: int(n),pins: !EmbedPins): EmbedPins = let
+  var copy: EmbedPins? val ()=clone_pins_into(fuel,pins,copy)
+in copy end
 fun find_work_pins{n:nat} .<n>. (fuel: int(n),cache: !Cache): EmbedPins =
   if not(recursion_fuel_available(fuel)) then EmbedPinsNil() else case+ cache of
   | CNil() => EmbedPinsNil() | CWork(state,pins,rest) => clone_work_pins(airlock_nat(MAX_REC_FUEL),pins)

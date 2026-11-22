@@ -468,6 +468,27 @@ def rule_metrics(src: Source, cfg: Config, report: Report, metric_names: set) ->
 COUNTS: dict = {}
 
 
+LOCAL_END = re.compile(r"[ \t]*(?:val|var|prval|fun|fn|fnx|implement)\b")
+
+
+def _body_bound(code: str, head: re.Match, bounds: list) -> int:
+    """End of a declaration's body. A local (indented) fun ends at the first later
+    line indented no deeper that starts a sibling declaration: `val () = f(...)`
+    after `fun f ...` in the same let is the caller, not a recursive call."""
+    nxt = next(b for b in bounds if b > head.start())
+    indent = len(head.group(0)) - len(head.group(0).lstrip(" \t"))
+    if indent == 0:
+        return nxt
+    pos = code.find("\n", head.start())
+    while 0 <= pos < nxt:
+        line = pos + 1
+        width = len(code[line:nxt]) - len(code[line:nxt].lstrip(" \t"))
+        if width <= indent and LOCAL_END.match(code, line):
+            return line
+        pos = code.find("\n", line)
+    return nxt
+
+
 def _metrics(src: Source, cfg: Config, report: Report, metric_names: set, non_tail: list) -> None:
     exempt = {(e["file"], e["name"]) for e in cfg.nonterminating}
     code = src.code
@@ -485,7 +506,7 @@ def _metrics(src: Source, cfg: Config, report: Report, metric_names: set, non_ta
         calls = re.compile(r"(?<![.\w'])(" + "|".join(map(re.escape, names)) + r")\s*[({<]")
         members = []
         for m in group:
-            nxt = next(b for b in bounds if b > m.start())
+            nxt = _body_bound(code, m, bounds)
             end = _header_end(code, m.end(), nxt)
             if end < 0:
                 continue
@@ -496,7 +517,7 @@ def _metrics(src: Source, cfg: Config, report: Report, metric_names: set, non_ta
             name = m.group(2)
             if not _on_cycle(name, edges):
                 continue
-            nxt = next(b for b in bounds if b > m.start())
+            nxt = _body_bound(code, m, bounds)
             non_tail[0] += non_tail_calls(code, end + 1, nxt, calls)
             header = code[m.start():end]
             if ".<" in header or (m.group(1) in ("implement", "implmnt") and name in metric_names):

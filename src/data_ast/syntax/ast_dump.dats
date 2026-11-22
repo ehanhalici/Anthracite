@@ -80,12 +80,15 @@ in
   dump_str_m(dst, s, airlock_span(0, n), 0)
 end
 
-fun dump_digits {v:nat} .<v>. (dst: &Buf >> _, v: int(v)): void =
-  if v > 0 then let
-    val () = dump_digits(dst, v / 10)
-  in
-    dump_char(dst, iadd(48, imod(v, 10)))
-  end else ()
+(* Largest power of ten whose leading digit of v is nonzero (k bounds the steps). *)
+fun dump_place{k:nat} .<k>. (k: int(k), v: int, place: int): int =
+  if k = 0 then place else if ige(idiv(v, place), 10) then dump_place(k - 1, v, imul(place, 10)) else place
+fun dump_places{k:nat} .<k>. (k: int(k), dst: &Buf >> _, v: int, place: int): void =
+  if k = 0 then () else if ile(place, 0) then ()
+  else let val () = dump_char(dst, iadd(48, imod(idiv(v, place), 10))) in dump_places(k - 1, dst, v, idiv(place, 10)) end
+(* Most significant digit first; nothing for 0. *)
+fun dump_digits {v:nat} (dst: &Buf >> _, v: int(v)): void =
+  if v > 0 then dump_places(11, dst, v, dump_place(10, v, 1)) else ()
 
 fun dump_int(dst: &Buf >> _, v: int): void =
   if v < 0 then let

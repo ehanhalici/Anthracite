@@ -38,12 +38,16 @@ in
   buffer_append_range(dst, src, 0, n)
 end
 
-fun digits_sub {v:nat} .<v>. (b: &Buf >> Buf, v: int(v)): void =
-  if v > 0 then let
-    val () = digits_sub(b, v / 10)
-  in
-    buffer_push_byte(b, iadd(CHAR_ZERO, imod(v, 10)))
-  end else buffer_preserve(b)
+(* Largest power of ten whose leading digit of v is nonzero (k bounds the steps). *)
+fun digits_place{k:nat} .<k>. (k: int(k), v: int, place: int): int =
+  if k = 0 then place else if ige(idiv(v, place), 10) then digits_place(k - 1, v, imul(place, 10)) else place
+fun digits_places{k:nat} .<k>. (k: int(k), b: &Buf >> Buf, v: int, place: int): void =
+  if k = 0 then () else if ile(place, 0) then ()
+  else let val () = buffer_push_byte(b, iadd(CHAR_ZERO, imod(idiv(v, place), 10))) in digits_places(k - 1, b, v, idiv(place, 10)) end
+(* Most significant digit first; nothing for 0. *)
+fun digits_sub {v:nat} (b: &Buf >> Buf, v: int(v)): void = let
+  val () = buffer_preserve(b)
+in if v > 0 then digits_places(11, b, v, digits_place(10, v, 1)) else () end
 
 implement buffer_append_integer(b, n0) = let
   val n = if ilt(n0, 0) then let val () = buffer_push_byte(b, CHAR_MINUS) in isub(0, n0) end else n0

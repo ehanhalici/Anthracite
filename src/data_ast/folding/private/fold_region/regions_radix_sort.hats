@@ -40,15 +40,15 @@ fun region_scatter{n:nat} .<n>. (
   in region_scatter(remaining-1, source, target, buckets, iadd(index, 1), digit, iadd(work, 1)) end else work
 
 fun region_radix_passes{p:nat} .<p>. (
-  passes: int(p), source: !Buf, target: !Buf, buckets: !Buf, count: int, digit: int
+  passes: int(p), source: !Buf, target: !Buf, buckets: !Buf, count: int, digit: int, work: int
 ): int =
   if passes > 0 then let
     val () = buf_zero(buckets)
     val histogram_work = region_histogram(airlock_nat(count), source, buckets, 0, digit, 0)
     val prefix_work = region_bucket_starts(REGION_RADIX_BUCKETS, buckets, 0, 0, 0)
     val scatter_work = region_scatter(airlock_nat(count), source, target, buckets, 0, digit, 0)
-    val later_work = region_radix_passes(passes-1, target, source, buckets, count, iadd(digit, 1))
-  in iadd(iadd(histogram_work, prefix_work), iadd(scatter_work, later_work)) end else 0
+    val pass_work = iadd(iadd(histogram_work, prefix_work), scatter_work)
+  in region_radix_passes(passes-1, target, source, buckets, count, iadd(digit, 1), iadd(work, pass_work)) end else work
 
 fun regions_sort_work(regions: !Buf): int = let
   val count = idiv(buf_len(regions), FR_ENTRY_BYTES)
@@ -57,7 +57,7 @@ in
     val scratch = buf_make(buf_len(regions))
     val () = buf_set_len(scratch, buf_len(regions))
     val buckets = buf_make(imul(REGION_RADIX_BUCKETS, WORD32_BYTES))
-    val work = region_radix_passes(WORD32_BYTES, regions, scratch, buckets, count, 0)
+    val work = region_radix_passes(WORD32_BYTES, regions, scratch, buckets, count, 0, 0)
     val () = buf_free(buckets)
     val () = buf_free(scratch)
   in work end

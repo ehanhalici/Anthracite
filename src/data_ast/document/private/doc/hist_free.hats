@@ -13,23 +13,17 @@ fun hist_free_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: His
 
 fun hist_free(h: Hist): void = hist_free_with_fuel(airlock_nat(MAX_REC_FUEL), h)
 
-fun hist_drop_oldest_fuel_exhausted(h: Hist): Hist = let val ()=anth_die_drop(h) in anth_die_box() end
+(* In place: frees the last (oldest) entry. *)
+fun hist_drop_oldest_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: &Hist >> _): void =
+  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ h of
+  | HNil() => ()
+  | @HCons(_, _, rest) => (case+ rest of
+    | HNil() => let prval () = fold@(h) val last = h val () = h := HNil() in hist_free(last) end
+    | HCons(_, _, _) => let val () = hist_drop_oldest_with_fuel(recfuel - 1, rest) prval () = fold@(h) in () end)
 
-fun hist_drop_oldest_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: Hist): Hist =
-  if recursion_fuel_available(recfuel) then (
-    case+ h of
-    | ~HNil() => HNil()
-    | ~HCons(b, c, rest) =>
-        case+ rest of
-        | ~HNil() => let
-            val () = buf_free(b)
-          in
-            HNil()
-          end
-        | ~HCons(b2, c2, rest2) => HCons(b, c, hist_drop_oldest_with_fuel(recfuel - 1, HCons(b2, c2, rest2)))
-  ) else hist_drop_oldest_fuel_exhausted(h)
-
-fun hist_drop_oldest(h: Hist): Hist = hist_drop_oldest_with_fuel(airlock_nat(MAX_REC_FUEL), h)
+fun hist_drop_oldest(h: Hist): Hist = let
+  var cells = h val () = hist_drop_oldest_with_fuel(airlock_nat(MAX_REC_FUEL), cells)
+in cells end
 
 fun hist_len_fuel_exhausted(h: !Hist): int = anth_die_int()
 

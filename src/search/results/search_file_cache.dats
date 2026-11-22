@@ -13,9 +13,10 @@ macdef SEARCH_FILE_CACHE_BUDGET_BYTES = 67108864
 macdef PATH_HASH_MULTIPLIER = 31
 macdef PATH_HASH_MODULUS = 16777213
 
-fun buckets_make{n:nat} .<n>. (left: int(n)): FileBuckets =
-  if left = 0 then FileBucketsNil() else FileBucketsCons(FileEntriesNil(),buckets_make(left-1))
-implement search_file_cache_make() = FileCache(buckets_make(SEARCH_FILE_CACHE_BUCKETS),0)
+(* All buckets start empty, so building from the back is the same list. *)
+fun buckets_make{n:nat} .<n>. (left: int(n),built: FileBuckets): FileBuckets =
+  if left = 0 then built else buckets_make(left-1,FileBucketsCons(FileEntriesNil(),built))
+implement search_file_cache_make() = FileCache(buckets_make(SEARCH_FILE_CACHE_BUCKETS,FileBucketsNil()),0)
 
 fun entries_free_with_fuel{f:nat} .<f>. (fuel: int f, e: FileEntries): void =
   if recursion_fuel_available(fuel) then (case+ e of
@@ -86,7 +87,7 @@ fun read_disk(path: string,now: FileStamp,limit: int): Option_vt(Buf) =
 fun keep(cache: &FileCache >> _,path: string,now: FileStamp,data: !Buf): void = let
   val+ @FileCache(buckets,bytes)=cache
   val ()=if igt(iadd(bytes,buf_len(data)),SEARCH_FILE_CACHE_BUDGET_BYTES) then let
-      val old=buckets val ()=buckets := buckets_make(SEARCH_FILE_CACHE_BUCKETS) val ()=buckets_free(old)
+      val old=buckets val ()=buckets := buckets_make(SEARCH_FILE_CACHE_BUCKETS,FileBucketsNil()) val ()=buckets_free(old)
     in bytes := 0 end else ()
   val ()=bucket_put(airlock_nat(SEARCH_FILE_CACHE_BUCKETS),buckets,bucket_of(path),
     FileEntriesCons(path_buf(path),now,copy_of(data),FileEntriesNil()))

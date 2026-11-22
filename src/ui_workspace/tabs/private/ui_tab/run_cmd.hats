@@ -219,25 +219,12 @@ in
   buf_set_len(dst, n)
 end
 
-fun tabs_copy_fuel_exhausted(ts: !Tabs, idx: int, dst: &Buf >> _): void = anth_die_void()
-
+(* Copies the selection of tab idx (nothing past the end). *)
 fun tabs_copy_impl {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int, dst: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | @TNil() => fold@(ts)
-    | @TCons(doc, path, title, sc, rest) => let
-        val () = copy_arm(recfuel - 1, toggle_of(ieq(idx, 0)), doc, rest, idx, dst)
-        val () = seen_buf(path)
-        val () = seen_buf(title)
-        val () = seen_int(sc)
-      in
-        fold@(ts)
-      end
-  ) else tabs_copy_fuel_exhausted(ts, idx, dst)
-and copy_arm {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), stop: Toggle, doc: !Doc, rest: !Tabs, idx: int, dst: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if is_on(stop) then copy_here(doc, dst) else tabs_copy_impl(recfuel - 1, rest, isub(idx, 1), dst)
-  ) else tabs_copy_fuel_exhausted(rest, idx, dst)
+  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ ts of
+  | TNil() => ()
+  | TCons(doc, _, _, _, rest) =>
+    if ieq(idx, 0) then copy_here(doc, dst) else tabs_copy_impl(recfuel - 1, rest, isub(idx, 1), dst)
 
 implement tabs_copy(ts, idx, dst) = tabs_copy_impl(airlock_nat(MAX_REC_FUEL), ts, idx, dst)
 
