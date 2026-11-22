@@ -12,10 +12,10 @@ staload "os/fs.sats"
 #include "data_ast/folding/private/fold_region/mark_hidden_lines.hats"
 
 fun ordinary_scans(): int = let
-  val data = buf_make(1)
-  val () = buf_set(data, 0, CHAR_SPACE)
-  val finish = skip_ws(data, 0, 1)
-  val () = buf_free(data)
+  val data = bufn_make{1}(1)
+  val () = bufn_set(data, 0, CHAR_SPACE)
+  val finish = skip_ws(data, 1, 0)
+  val () = bufn_free(data)
   val hidden = bufn_make{1}(1)
   val () = mark_hidden_lines(hidden, 0, 1)
   val marked = bufn_get(hidden, 0)
