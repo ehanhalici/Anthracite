@@ -18,7 +18,7 @@ macdef mem_note_freed(n) = thread_stats_freed(,(n))
    a full buffer (len = n) still reaches C as a terminated string (BUG-040). Every index check below is
    discharged by the type checker. *)
 datavtype Buf_(int) =
-  | {l:addr}{n:nat} BUF(n) of (arrayptr(byte, l, n+1), int(n), int)
+  | {l:addr}{n:nat} BUF(n) of (arrayptr(byte, l, n+1), int(n), [m:nat | m <= n] int(m))
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume Buf = [n:nat] Buf_(n)
 (* 8th approved owner: the indexed view of the same representation. *)
@@ -96,7 +96,13 @@ in
   BUF(A, n, 0)
 end
 
-fun resize_pos{n:pos}(b: &Buf >> _, n: int(n)): void = let
+fun grow_target{a,b:nat | b >= 1}(a: int(a), b: int(b)): [c:pos | a <= c; b <= c] int(c) =
+  if a > b then a else b
+
+fun len_clamp{a,b:nat}(a: int(a), b: int(b)): [c:nat | c <= b] int(c) =
+  if a < b then a else b
+
+fun resize_pos{c:nat}{n:pos}(b: &Buf_(c) >> Buf_(n), n: int(n)): void = let
   val+~BUF(A, cap, len) = b
   val (pf, pfgc | p) = malloc_gc(i2sz(n+1))
   val _ = c_memset(p, 0, g1int2uint_int_size(n+1))
@@ -105,7 +111,7 @@ fun resize_pos{n:pos}(b: &Buf >> _, n: int(n)): void = let
   val () = arrayptr_free(A)
   val () = mem_note_freed(cap)
   val () = mem_note_alloc(n)
-  val len2: int = (if len < n then len else n): int
+  val len2 = len_clamp(len, n)
   val A2 = arrayptr_encode(b0ytes2bytes_v(pf), pfgc | p)
 in
   b := BUF(A2, n, len2)
@@ -148,10 +154,19 @@ implement seen_uint(x) =
 implement seen_buf(b) =
   seen_int(buf_len(b))
 
+(* The length never exceeds the capacity (it is stored as an int(m) with
+   m <= n), so bufn_len hands that bound to its callers. *)
+fun length_put{n:nat}(cap: int(n), len: &([m:nat | m <= n] int(m)) >> _, v: int): void = let
+  val k = airlock_int(v)
+in
+  if k >= 0 then (if k <= cap then len := k else bounds_failed(v, cap))
+  else bounds_failed(v, cap)
+end
+
 implement buf_set_len(b, n) =
   case+ b of
   | @BUF(A, cap, len) => let
-      val () = len := n
+      val () = length_put(cap, len, n)
     in
       fold@(b)
     end
@@ -363,3 +378,13 @@ implement bufn_cstr(b) = case+ b of
 implement bufn_ptr(b) = case+ b of | @BUF(A, cap, len) => let val q = arrayptr2ptr(A) in fold@(b); q end
 implement buf_index_var(b) = ()
 implement buf_unindex_var(b) = ()
+
+(* Growth to a proven capacity: the result type says need <= m, so the writes
+   that follow are discharged by the type checker. The policy is buf_ensure's
+   (at least double). *)
+implement bufn_reserve(b, need) = let
+  val cap = bufn_capacity(b)
+in
+  if need <= cap then ()
+  else resize_pos(b, grow_target(2 * cap, need))
+end

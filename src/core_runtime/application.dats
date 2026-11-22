@@ -37,7 +37,8 @@ fun run_workspace(p: !Plat, r: !Rend, path: string): void = let
   val app = app_open(path)
   val font = font_open()
   val ready = workspace_font_start(font)
-  val () = event_loop_run(p, app, font, r, ready)
+  val () = if ready then event_loop_run(p, app, font, r, ready)
+    else println!("event=workspace status=failed reason=text_engine")
   val () = font_free(font)
 in
   app_free(app)

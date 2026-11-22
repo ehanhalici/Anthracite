@@ -47,21 +47,16 @@ fun feed_trigrams{c,f,p:nat | f <= c; p <= f} .<f-p>. (ixb: !Buf, fid: int, fbuf
     feed_trigrams(ixb, fid, fbuf, f, p + 1)
   end else ()
 
-fun feed_checked{c:nat}(ixb: !Buf, fid: int, fbuf: !BufN(c), flen: int): void = let
-  val f = airlock_int(flen)
-in
-  if f >= 0 then (if f <= bufn_capacity(fbuf) then feed_trigrams(ixb, fid, fbuf, f, 0) else anth_die_void())
-  else anth_die_void()
-end
+fun feed_checked{c:nat}(ixb: !Buf, fid: int, fbuf: !BufN(c)): void =
+  feed_trigrams(ixb, fid, fbuf, bufn_len(fbuf), 0)
 
 fun feed_bloom_leaf(d: !Doc, fid: int, ixb: !Buf, cs: int, ce: int, fbuf: &Buf >> _, omap: &Buf >> _): void =
   if ige(isub(ce, cs), 3) then let
     val () = buf_set_len(fbuf, 0)
     val () = buf_set_len(omap, 0)
     val () = fold_range_doc(d, cs, ce, fbuf, omap)
-    val flen = buf_len(fbuf)
     val () = buf_index_var(fbuf)
-    val () = feed_checked(ixb, fid, fbuf, flen)
+    val () = feed_checked(ixb, fid, fbuf)
     val () = buf_unindex_var(fbuf)
   in
   end else ()
@@ -167,16 +162,19 @@ macdef PATH_HASH_MULTIPLIER = 31
 macdef PATH_TABLE_MIN_SLOTS = 1024
 fun hash_bytes{c,i,e:nat | e <= c; i <= e} .<e-i>. (b: !BufN(c), i: int(i), e: int(e), h: int): int =
   if i >= e then h else hash_bytes(b, i + 1, e, imod(iadd(imul(h, PATH_HASH_MULTIPLIER), bufn_get(b, i)), PATH_HASH_MODULUS))
-fun path_hash{c:nat}(b: !BufN(c), at: int, length: int): int = let
+(* The probed path hashes from byte 0; the hash is a non-negative value (bytes
+   are unsigned), lifted once into a natural index. *)
+fun hash_whole{c:nat}(b: !BufN(c)): [h:nat] int(h) =
+  airlock_nat(hash_bytes(b, 0, bufn_len(b), 7))
+(* A stored path range [at, at + length) is checked once against the pool; a
+   range outside it is rejected with ~1 (the record is not indexable). *)
+fun range_hash{c:nat}(b: !BufN(c), at: int, length: int): int = let
   val a = airlock_int(at)
   val l = airlock_int(length)
 in
-  if a >= 0 then (
-    if l >= 0 then (if a + l <= bufn_capacity(b) then hash_bytes(b, a, a + l, 7) else anth_die_int())
-    else anth_die_int()
-  ) else anth_die_int()
+  if a >= 0 then (if l >= 0 then (if a + l <= bufn_capacity(b) then hash_bytes(b, a, a + l, 7) else ~1) else ~1)
+  else ~1
 end
-fun table_slots{c:nat}(table: !BufN(c)): int = idiv(bufn_len(table), WORD32_BYTES)
 fun path_match{c,pc,o,l,i:nat | o + l <= c; l <= pc; i <= l} .<l-i>. (ixp: !BufN(c), o: int(o), p: !BufN(pc), l: int(l), i: int(i)): bool =
   if i >= l then true
   else if ine(bufn_get(ixp, o + i), bufn_get(p, i)) then false
@@ -196,44 +194,44 @@ in
     ) else false
   ) else false
 end
-fun probe{n,tc,c,pc:nat} .<n>. (left: int(n), table: !BufN(tc), ixf: !Buf, ixp: !BufN(c), path: !BufN(pc), slot: int): int =
+(* A slot of a table of capacity tc is a word index k with 4k + 4 <= tc. The
+   table has tc / 4 slots; the successor wraps to slot 0 past the last one. *)
+fun next_slot{tc,k:nat | 4*k+4 <= tc}(tc: int(tc), k: int(k)): [j:nat | 4*j+4 <= tc] int(j) =
+  if 4*(k+1)+4 <= tc then k + 1 else 0
+fun probe{n,tc,c,pc,k:nat | 4*k+4 <= tc} .<n>. (left: int(n), table: !BufN(tc), ixf: !Buf, ixp: !BufN(c), path: !BufN(pc), slot: int(k)): int =
   if left = 0 then ~1 else let
-    val s = airlock_int(slot)
+    val entry = bufn_get32(table, slot)
   in
-    if s >= 0 then (
-      if 4*s + 4 <= bufn_capacity(table) then let
-        val entry = bufn_get32(table, s)
-      in
-        if ieq(entry, 0) then ~1
-        else if same_path(ixf, ixp, isub(entry, 1), path) then isub(entry, 1)
-        else probe(left - 1, table, ixf, ixp, path, imod(iadd(slot, 1), table_slots(table)))
-      end else anth_die_int()
-    ) else anth_die_int()
+    if ieq(entry, 0) then ~1
+    else if same_path(ixf, ixp, isub(entry, 1), path) then isub(entry, 1)
+    else probe(left - 1, table, ixf, ixp, path, next_slot(bufn_capacity(table), slot))
   end
 fun table_find{tc,c,pc:nat}(table: !BufN(tc), ixf: !Buf, ixp: !BufN(c), path: !BufN(pc)): int = let
-  val slots = table_slots(table)
-in probe(airlock_nat(slots), table, ixf, ixp, path, imod(path_hash(path, 0, bufn_len(path)), slots)) end
-fun free_slot{n,tc:nat} .<n>. (left: int(n), table: !BufN(tc), slot: int): int =
-  if left = 0 then slot else let
-    val s = airlock_int(slot)
-  in
-    if s >= 0 then (
-      if 4*s + 4 <= bufn_capacity(table) then (
-        if ieq(bufn_get32(table, s), 0) then slot
-        else free_slot(left - 1, table, imod(iadd(slot, 1), table_slots(table)))
-      ) else anth_die_int()
-    ) else anth_die_int()
-  end
-fun put_slot{tc:nat}(table: !BufN(tc), slot: int, v: int): void = let
-  val s = airlock_int(slot)
+  val slots = bufn_capacity(table) / WORD32_BYTES
 in
-  if s >= 0 then (if 4*s + 4 <= bufn_capacity(table) then bufn_set32(table, s, v) else anth_die_void())
-  else anth_die_void()
+  if slots > 0 then let
+    val (_ | start) = nmod2_g1int_int1<intknd>(hash_whole(path), slots)
+  in probe(slots, table, ixf, ixp, path, start) end
+  else ~1
 end
+fun free_slot{n,tc,k:nat | 4*k+4 <= tc} .<n>. (left: int(n), table: !BufN(tc), slot: int(k)): [j:nat | 4*j+4 <= tc] int(j) =
+  if left = 0 then slot
+  else if ieq(bufn_get32(table, slot), 0) then slot
+  else free_slot(left - 1, table, next_slot(bufn_capacity(table), slot))
+fun put_hashed{tc,h:nat}(table: !BufN(tc), h: int(h), v: int): void = let
+  val slots = bufn_capacity(table) / WORD32_BYTES
+in
+  if slots > 0 then let
+    val (_ | start) = nmod2_g1int_int1<intknd>(h, slots)
+  in bufn_set32(table, free_slot(slots, table, start), v) end
+  else ()
+end
+(* A stored record whose path range is outside the pool is not indexed. *)
 fun table_put{tc,c:nat}(table: !BufN(tc), ixf: !Buf, ixp: !BufN(c), fid: int): void = let
-  val slots = table_slots(table)
-  val start = imod(path_hash(ixp, ix_file_get(ixf, fid, IX_F_PATHOFF), ix_file_get(ixf, fid, IX_F_PATHLEN)), slots)
-in put_slot(table, free_slot(airlock_nat(slots), table, start), iadd(fid, 1)) end
+  val h = airlock_int(range_hash(ixp, ix_file_get(ixf, fid, IX_F_PATHOFF), ix_file_get(ixf, fid, IX_F_PATHLEN)))
+in
+  if h >= 0 then put_hashed(table, h, iadd(fid, 1)) else ()
+end
 fun table_fill{n,tc,c:nat} .<n>. (left: int(n), table: !BufN(tc), ixf: !Buf, ixp: !BufN(c), fid: int): void =
   if left = 0 then () else let val () = table_put(table, ixf, ixp, fid) in table_fill(left - 1, table, ixf, ixp, iadd(fid, 1)) end
 fun table_find_open(table: &Buf >> _, ixf: !Buf, ixp: &Buf >> _, path: &Buf >> _): int = let
@@ -245,11 +243,11 @@ fun table_find_open(table: &Buf >> _, ixf: !Buf, ixp: &Buf >> _, path: &Buf >> _
   val () = buf_unindex_var(ixp)
   val () = buf_unindex_var(table)
 in found end
-fun table_put_open(table: &Buf >> _, ixf: !Buf, ixp: &Buf >> _, fid: int): void = let
+fun table_put_path(table: &Buf >> _, path: &Buf >> _, fid: int): void = let
   val () = buf_index_var(table)
-  val () = buf_index_var(ixp)
-  val () = table_put(table, ixf, ixp, fid)
-  val () = buf_unindex_var(ixp)
+  val () = buf_index_var(path)
+  val () = put_hashed(table, hash_whole(path), iadd(fid, 1))
+  val () = buf_unindex_var(path)
 in buf_unindex_var(table) end
 fun table_fill_open(table: &Buf >> _, ixf: !Buf, ixp: &Buf >> _, files: int): void = let
   val () = buf_index_var(table)
@@ -289,7 +287,7 @@ in
     val () = buffer_append_range(ixp, path, 0, plen)
     val fid = ix_file_add(ixf, poff, plen, sz, mt, 1, 0, 0, 0)
     val () = table_reserve(table, ixf, ixp)
-    val () = table_put_open(table, ixf, ixp, fid)
+    val () = table_put_path(table, path, fid)
   in
     fid
   end
@@ -306,8 +304,6 @@ fun walk_file_entry(ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _, path: &Buf
 fun child_is_dir(isdir: int, child: !Buf): int =
   if ige(isdir, 0) then isdir else fs_isdir(buffer_c_string(child))
 
-fun walk_dir_fuel_exhausted(dp: ptr, parent: !Buf, ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _, d: int, trunc: &int >> _): void = anth_die_void()
-
 fun first_is_dot{c:nat}(name: !BufN(c)): bool =
   if bufn_capacity(name) >= 1 then ieq(bufn_get(name, 0), CHAR_DOT) else false
 
@@ -318,23 +314,28 @@ fun is_dot_or_empty(name: &Buf >> _): bool =
     val () = buf_unindex_var(name)
   in r end
 
-fun handle_dir_child {recfuel:nat} .<recfuel, 0>. (recfuel: int(recfuel), child: &Buf >> _, is_d: int, d: int, trunc: &int >> _, ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if is_d != 0 then (
-      if ilt(d, MAX_INDEX_DEPTH) then let
-        val ps = buffer_c_string(child)
-        val sub_dp = dir_open(ps)
-      in
-        if sub_dp != 0 then (
-          walk_dir_with_fuel(recfuel - 1, sub_dp, child, ixf, ixp, table, iadd(d, 1), trunc);
-          dir_close(sub_dp)
-        ) else ()
-      end else trunc := 1
-    ) else walk_file_entry(ixf, ixp, table, child)
-  ) else ()
+(* The walk is bounded by two natural counters instead of a fuel budget (the
+   name walk_dir_with_fuel is kept for its [[bounded_recursion]] entry): dl is
+   the number of directory levels still allowed below the current one
+   (MAX_INDEX_DEPTH at the vault root) and e the entries still to read in the
+   current directory (MAX_INDEX_FILES + 1 at its start). A subdirectory below
+   the depth limit, or an entry past the budget, sets trunc. *)
+fun handle_dir_child {dl,e:nat} .<dl, e, 0>. (dl: int(dl), e: int(e), child: &Buf >> _, is_d: int, trunc: &int >> _, ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _): void =
+  if is_d != 0 then (
+    if dl > 0 then let
+      val ps = buffer_c_string(child)
+      val sub_dp = dir_open(ps)
+    in
+      if sub_dp != 0 then (
+        walk_dir_with_fuel(dl - 1, MAX_INDEX_FILES + 1, sub_dp, child, ixf, ixp, table, trunc);
+        dir_close(sub_dp)
+      ) else ()
+    end else trunc := 1
+  ) else walk_file_entry(ixf, ixp, table, child)
 
-and walk_dir_with_fuel {recfuel:nat} .<recfuel, 1>. (recfuel: int(recfuel), dp: ptr, parent: !Buf, ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _, d: int, trunc: &int >> _): void =
-  if recursion_fuel_available(recfuel) then let
+and walk_dir_with_fuel {dl,e:nat} .<dl, e, 1>. (dl: int(dl), e: int(e), dp: ptr, parent: !Buf, ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _, trunc: &int >> _): void =
+  if e = 0 then trunc := 1
+  else let
     var name = buf_make(HANDLE_DIR_CHILD_NAME_INITIAL_BYTES)
     var isdir: int = 0
     val ok = dir_next_buf(dp, name, 255, isdir)
@@ -343,18 +344,18 @@ and walk_dir_with_fuel {recfuel:nat} .<recfuel, 1>. (recfuel: int(recfuel), dp: 
   in
     if ok = 0 then buf_free(name)
     else if is_dot_or_empty(name) then (
-      buf_free(name); walk_dir_with_fuel(recfuel - 1, dp, parent, ixf, ixp, table, d, trunc)
+      buf_free(name); walk_dir_with_fuel(dl, e - 1, dp, parent, ixf, ixp, table, trunc)
     ) else let
       var child = join2(parent, name)
       val () = buf_free(name)
       (* readdir's d_type answers "directory?" without a stat; unknown -> stat. *)
       val is_d = child_is_dir(isdir, child)
-      val () = handle_dir_child(recfuel - 1, child, is_d, d, trunc, ixf, ixp, table)
+      val () = handle_dir_child(dl, e, child, is_d, trunc, ixf, ixp, table)
       val () = buf_free(child)
     in
-      walk_dir_with_fuel(recfuel - 1, dp, parent, ixf, ixp, table, d, trunc)
+      walk_dir_with_fuel(dl, e - 1, dp, parent, ixf, ixp, table, trunc)
     end
-  end else walk_dir_fuel_exhausted(dp, parent, ixf, ixp, table, d, trunc)
+  end
 
 implement ix_walk_vault(vault, ixf, ixp, trunc) = let
   val ps = buffer_c_string(vault)
@@ -363,7 +364,7 @@ in
   if dp != 0 then let
     val known = ix_file_count(ixf)
     var table = table_make(ixf, ixp, known)
-    val () = walk_dir_with_fuel(airlock_nat(MAX_REC_FUEL), dp, vault, ixf, ixp, table, 0, trunc)
+    val () = walk_dir_with_fuel(MAX_INDEX_DEPTH, MAX_INDEX_FILES + 1, dp, vault, ixf, ixp, table, trunc)
     val () = buf_free(table)
     val () = dir_close(dp)
   in

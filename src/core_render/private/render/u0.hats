@@ -144,30 +144,27 @@ fun put_vertex(b: !Buf, base: int, x: float, y: float, cr: float, cg: float, cb:
 in
 end
 
-fun push_fuel_exhausted(r: !Rend, x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, v: float): void = anth_die_void()
+(* A full batch is flushed first (nvert is 0 afterwards), then the vertex is
+   written at the current count: no retry, so no recursion. *)
+fun push_full(r: !Rend): void =
+  case+ r of
+  | @REND(s) => let
+      val full = s.nvert >= RENDER_BATCH_MAX_VERTICES - 1
+      val () = fold@(r)
+    in if full then rend_flush(r) else () end
 
-fun push_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), r: !Rend, x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, v: float): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ r of
-    | @REND(s) => let
-        val n = s.nvert
-      in
-        if n >= RENDER_BATCH_MAX_VERTICES - 1 then let
-          val () = fold@(r)
-          val () = rend_flush(r)
-        in
-          push_with_fuel(recfuel - 1, r, x, y, cr, cg, cb, ca, u, v)
-        end else let
-          val base = n * 8
-          val () = put_vertex(s.batch, base, x, y, cr, cg, cb, ca, u, v)
-          val () = s.nvert := n + 1
-        in
-          fold@(r)
-        end
-      end
-  ) else push_fuel_exhausted(r, x, y, cr, cg, cb, ca, u, v)
-
-fun push(r: !Rend, x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, v: float): void = push_with_fuel(airlock_nat(MAX_REC_FUEL), r, x, y, cr, cg, cb, ca, u, v)
+fun push(r: !Rend, x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, v: float): void = let
+  val () = push_full(r)
+in
+  case+ r of
+  | @REND(s) => let
+      val n = s.nvert
+      val () = put_vertex(s.batch, n * 8, x, y, cr, cg, cb, ca, u, v)
+      val () = s.nvert := n + 1
+    in
+      fold@(r)
+    end
+end
 
 fun i2f(i: int): float = anth_d2f(n_i2d(i))
 

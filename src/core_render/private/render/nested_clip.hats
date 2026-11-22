@@ -37,10 +37,10 @@ implement rend_clip_push(r,x,y,width,height) = let
   val clip=render_clip_intersection(parent,@{x=x,y=y,width=width,height=height})
   val ()=clip_store(s.clips,clip) val ()=clip_apply(s.vh,clip)
 in fold@(r) end
-fun clip_underflow(): void = anth_die_void()
+(* Popping an empty clip stack leaves it empty (no clip, scissor off): the
+   stack is a total function of its length. *)
 implement rend_clip_pop(r) = let
   val ()=rend_flush(r) val+ @REND(s)=r val length=buf_len(s.clips)
-  val ()=if ilt(length,RENDER_CLIP_BYTES) then clip_underflow() else ()
-  val ()=buf_set_len(s.clips,isub(length,RENDER_CLIP_BYTES))
+  val ()=buf_set_len(s.clips,imax(0,isub(length,RENDER_CLIP_BYTES)))
   val ()=if igt(buf_len(s.clips),0) then clip_apply(s.vh,clip_read(s.clips)) else glDisable(GL_SCISSOR_TEST)
 in fold@(r) end

@@ -35,28 +35,20 @@ fun push_jump(hjump: &Buf >> _, fid: int, line: int, col: int): void = (
   ix_push32(hjump, col)
 )
 
-(* A hit record is 4 words at hit number hn; the buffer was just grown to hold
-   it, and the record is proven against the capacity once. *)
-fun put_hit_record{c:nat}(hmeta: !BufN(c), hn: int, w0: int, w1: int, w2: int, w3: int): void = let
-  val at = airlock_int(imul(hn, 4))
-in
-  if at >= 0 then (
-    if 4*(at + 4) <= bufn_capacity(hmeta) then let
-      val () = bufn_set32(hmeta, at, w0)
-      val () = bufn_set32(hmeta, at + 1, w1)
-      val () = bufn_set32(hmeta, at + 2, w2)
-    in bufn_set32(hmeta, at + 3, w3) end
-    else anth_die_void())
-  else anth_die_void()
-end
-
+(* A hit record is 4 words at hit number hn (16 bytes). The table grows to hold
+   16 * (hn + 1) bytes, which the type of bufn_reserve proves, so the four word
+   writes have no run-time check. *)
 fun write_hit_record(hmeta: &Buf >> _, hn: int, w0: int, w1: int, w2: int, w3: int): void = let
   val () = buf_index_var(hmeta)
-  val () = put_hit_record(hmeta, hn, w0, w1, w2, w3)
+  val h = airlock_nat(imax(0, hn))
+  val () = bufn_reserve(hmeta, 16 * (h + 1))
+  val () = bufn_set32(hmeta, 4 * h, w0)
+  val () = bufn_set32(hmeta, 4 * h + 1, w1)
+  val () = bufn_set32(hmeta, 4 * h + 2, w2)
+  val () = bufn_set32(hmeta, 4 * h + 3, w3)
 in buf_unindex_var(hmeta) end
 
 fun push_header(hits: &Buf >> _, hmeta: &Buf >> _, hn: &int >> _, path: !Buf, line: int): void = let
-  val () = buf_ensure(hmeta, imul(iadd(hn, 2), 16))
   val plen = buf_len(path)
   val () = write_hit_record(hmeta, hn, ~1, buf_len(hits), plen, line)
   val () = buffer_append_range(hits, path, 0, plen)
@@ -65,7 +57,6 @@ in
 end
 
 fun push_hit(hits: &Buf >> _, hmeta: &Buf >> _, hn: &int >> _, b: !Buf, qlen: int, ls: int, le: int, at: int): void = let
-  val () = buf_ensure(hmeta, imul(iadd(hn, 1), 16))
   val () = write_hit_record(hmeta, hn, isub(at, ls), buf_len(hits), isub(le, ls), qlen)
   val () = buffer_append_range(hits, b, ls, le)
 in

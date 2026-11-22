@@ -81,16 +81,12 @@ fun read_disk(path: string,now: FileStamp,limit: int): Option_vt(Buf) =
   if now.length > g0int2int_int_lint(limit) then None_vt() else case+ text_file_read(path) of
   | ~TextFileError(code) => None_vt() | ~TextFile(data) => Some_vt(data)
 
-fun entry_unfit{n:nat}(path: BufN(n),data: Buf): FileEntries = let
-  val ()=anth_die_drop(path) val ()=anth_die_drop(data) in anth_die_box() end
-fun entry_sized{n,m:nat | m <= n}(path: BufN(n),m: int(m),now: FileStamp,data: Buf): FileEntries =
-  FileEntriesCons(path,m,now,data,FileEntriesNil())
-fun entry_of{n:nat}(path: BufN(n),length: int,now: FileStamp,data: Buf): FileEntries = let
-  val m=airlock_int(length)
-in if m >= 0 then (if m <= bufn_capacity(path) then entry_sized(path,m,now,data) else entry_unfit(path,data))
-  else entry_unfit(path,data) end
+(* The path owner holds its path in bufn_len bytes, inside its capacity. *)
+fun entry_of{n:nat}(path: BufN(n),now: FileStamp,data: Buf): FileEntries = let
+  val m=bufn_len(path)
+in FileEntriesCons(path,m,now,data,FileEntriesNil()) end
 fun entry_make(path: string,now: FileStamp,data: Buf): FileEntries =
-  entry_of(buf_index_open(path_bytes(path)),c_strlen(path),now,data)
+  entry_of(buf_index_open(path_bytes(path)),now,data)
 
 (* Delayed cleanup: when the budget is passed the whole cache goes at once. *)
 fun keep(cache: &FileCache >> _,path: string,now: FileStamp,data: !Buf): void = let
