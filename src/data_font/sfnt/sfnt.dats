@@ -77,13 +77,20 @@ fun index_fill {c,n,i,r:nat | i+r == n; 4*n <= c} .<r>. (r: int(r), indices: !Bu
 fun offset_bucket(b: !Buf, rec_off: int, index: int, divisor: int): int =
   imod(idiv(sfnt_be32(b,iadd(iadd(rec_off,8),imul(index,16))),divisor),256)
 
+(* A bucket outside [0,256) is a directory the checks above should have rejected: it rejects here too (false). *)
 fun radix_count {c1,c2,n,i,r:nat | i+r == n; 4*n <= c1; 1024 <= c2} .<r>. (
   r: int(r), b: !Buf, rec_off: int, indices: !BufN(c1), count: int(n), counts: !BufN(c2), i: int(i), divisor: int
-): void =
-  if r = 0 then () else let
-    val bucket = airlock_below(offset_bucket(b,rec_off,bufn_get32(indices,i),divisor),256)
-    val () = bufn_set32(counts,bucket,iadd(bufn_get32(counts,bucket),1))
-  in radix_count(r-1,b,rec_off,indices,count,counts,i+1,divisor) end
+): bool =
+  if r = 0 then true else let
+    val k = airlock_int(offset_bucket(b,rec_off,bufn_get32(indices,i),divisor))
+  in
+    if k >= 0 then (
+      if k < 256 then let
+        val () = bufn_set32(counts,k,iadd(bufn_get32(counts,k),1))
+      in radix_count(r-1,b,rec_off,indices,count,counts,i+1,divisor) end
+      else false
+    ) else false
+  end
 
 fun radix_prefix {c:nat | 1024 <= c}{i,r:nat | i+r == 256} .<r>. (r: int(r), counts: !BufN(c), i: int(i), total: int): void =
   if r = 0 then () else let
@@ -93,28 +100,44 @@ fun radix_prefix {c:nat | 1024 <= c}{i,r:nat | i+r == 256} .<r>. (r: int(r), cou
 
 fun radix_scatter {c1,c2,c3,n,i,r:nat | i+r == n; 4*n <= c1; 4*n <= c2; 1024 <= c3} .<r>. (
   r: int(r), b: !Buf, rec_off: int, input: !BufN(c1), output: !BufN(c2), count: int(n), counts: !BufN(c3), i: int(i), divisor: int
-): void =
-  if r = 0 then () else let
+): bool =
+  if r = 0 then true else let
     val index = bufn_get32(input,i)
-    val bucket = airlock_below(offset_bucket(b,rec_off,index,divisor),256)
-    val at = airlock_below(bufn_get32(counts,bucket),count)
-    val () = bufn_set32(output,at,index)
-    val () = bufn_set32(counts,bucket,iadd(at,1))
-  in radix_scatter(r-1,b,rec_off,input,output,count,counts,i+1,divisor) end
+    val k = airlock_int(offset_bucket(b,rec_off,index,divisor))
+  in
+    if k >= 0 then (
+      if k < 256 then let
+        val at = airlock_int(bufn_get32(counts,k))
+      in
+        if at >= 0 then (
+          if at < count then let
+            val () = bufn_set32(output,at,index)
+            val () = bufn_set32(counts,k,iadd(at,1))
+          in radix_scatter(r-1,b,rec_off,input,output,count,counts,i+1,divisor) end
+          else false
+        ) else false
+      end else false
+    ) else false
+  end
 
 fun counts_zero {c:nat | 1024 <= c}{i,r:nat | i+r == 256} .<r>. (r: int(r), counts: !BufN(c), i: int(i)): void =
   if r = 0 then () else let val () = bufn_set32(counts,i,0) in counts_zero(r-1,counts,i+1) end
 
 fun radix_passes {c1,c2,c3,n,p:nat | 4*n <= c1; 4*n <= c2; 1024 <= c3} .<p>. (
   p: int(p), b: !Buf, rec_off: int, input: !BufN(c1), output: !BufN(c2), counts: !BufN(c3), count: int(n), divisor: int
-): void =
-  if p = 0 then () else let
+): bool =
+  if p = 0 then true else let
     val () = counts_zero(256,counts,0)
-    val () = radix_count(count,b,rec_off,input,count,counts,0,divisor)
-    val () = radix_prefix(256,counts,0,0)
-    val () = radix_scatter(count,b,rec_off,input,output,count,counts,0,divisor)
-    val next = if p = 1 then divisor else imul(divisor,256)
-  in radix_passes(p-1,b,rec_off,output,input,counts,count,next) end
+  in
+    if radix_count(count,b,rec_off,input,count,counts,0,divisor) then let
+      val () = radix_prefix(256,counts,0,0)
+    in
+      if radix_scatter(count,b,rec_off,input,output,count,counts,0,divisor) then let
+        val next = if p = 1 then divisor else imul(divisor,256)
+      in radix_passes(p-1,b,rec_off,output,input,counts,count,next) end
+      else false
+    end else false
+  end
 
 fun disjoint_ranges {c,n,i,r:nat | i+r == n; 4*n <= c} .<r>. (
   r: int(r), b: !Buf, rec_off: int, sorted: !BufN(c), count: int(n), i: int(i), previous_end: int
@@ -135,8 +158,9 @@ fun tables_disjoint(b: !Buf, rec_off: int, total: int): bool = let
   val scratch = words_store(count)
   val counts = bufn_make(TABLES_DISJOINT_COUNTS_INITIAL_BYTES)
   val () = index_fill(count,indices,count,0)
-  val () = radix_passes(4,b,rec_off,indices,scratch,counts,count,1)
-  val result = disjoint_ranges(count,b,rec_off,indices,count,0,0)
+  val sorted = radix_passes(4,b,rec_off,indices,scratch,counts,count,1)
+  val disjoint = disjoint_ranges(count,b,rec_off,indices,count,0,0)
+  val result = sorted andalso disjoint
   val () = bufn_free(indices)
   val () = bufn_free(scratch)
   val () = bufn_free(counts)
@@ -228,14 +252,16 @@ fun ttf_locations_valid(b: !Buf, dir_off: int, n: int): bool = let
 in ige(loca.length,imul(count,if long then 4 else 2))
   andalso loca_check(airlock_nat(count),b,loca,long,0,0,glyf.length) end
 
-fun cff_locations_valid(b: !Buf, dir_off: int, n: int): bool = let
+fun cff_locations_valid(b: &Buf, dir_off: int, n: int): bool = let
   val maxp = table_offset(sfnt_table_at(b,dir_off,n,TableMaxp()))
   val glyphs = sfnt_be16(b,iadd(maxp,4))
   val cff = optional_span(sfnt_table_at(b,dir_off,n,TableCff()))
+  val () = buf_index_var(b)
   val ctx = cff_build_ctx(b,cff,glyphs)
+  val () = buf_unindex_var(b)
 in ctx.valid end
 
-fun locations_valid(b: !Buf, dir_off: int, n: int, outline: SfntOutlineKind): bool = case+ outline of
+fun locations_valid(b: &Buf, dir_off: int, n: int, outline: SfntOutlineKind): bool = case+ outline of
   | OutlineTrueType() => ttf_locations_valid(b,dir_off,n)
   | OutlineCff() => cff_locations_valid(b,dir_off,n)
 
@@ -358,16 +384,17 @@ in @{tables=n,units=sfnt_be16(b,iadd(h,18)),
   cff=optional_span(sfnt_table_at(b,dir_off,n,TableCff())),
   hmtx=optional_span(sfnt_table_at(b,dir_off,n,TableHmtx())),cmap=cmap} end
 
-fun parse_static(b: !Buf, dir_off: int, n: int, outline: SfntOutlineKind): SfntParsed =
+fun parse_static(b: &Buf, dir_off: int, n: int, outline: SfntOutlineKind): SfntParsed =
   if not(required_tables(b,dir_off,n,outline)) then InvalidSfnt(SfntOutline())
   else if not(metrics_valid(b,dir_off,n,outline)) then InvalidSfnt(SfntMetrics())
   else if not(locations_valid(b,dir_off,n,outline)) then InvalidSfnt(SfntLocations())
-  else let val m = table_offset(sfnt_table_at(b,dir_off,n,TableMaxp())) in
-    case+ character_map(b,dir_off,n,sfnt_be16(b,iadd(m,4))) of
+  else let val m = table_offset(sfnt_table_at(b,dir_off,n,TableMaxp()))
+    val glyphs = sfnt_be16(b,iadd(m,4)) in
+    case+ character_map(b,dir_off,n,glyphs) of
     | ~None_vt() => InvalidSfnt(SfntCharacterMap())
     | ~Some_vt(cmap) => ValidSfnt(build_info(b,dir_off,n,outline,cmap)) end
 
-fun parse_face_at(b: !Buf, dir_off: int, floor: int): SfntParsed = let
+fun parse_face_at(b: &Buf, dir_off: int, floor: int): SfntParsed = let
   val ver = sfnt_be32(b,dir_off)
 in
   if not(sfnt_container_valid(ver)) then InvalidSfnt(SfntContainer())
@@ -377,7 +404,7 @@ in
     | ~NoSfntTable() => parse_static(b,dir_off,n,outline_kind_of(ver)) end
 end
 
-fun parse_ttc(b: !Buf): SfntParsed = let
+fun parse_ttc(b: &Buf): SfntParsed = let
   val ends = ttc_hdr_end(b)
   val dir_off = ttc_face0_dir(b)
 in
@@ -389,11 +416,11 @@ implement sfnt_parse(b) =
   if ilt(buf_len(b),12) then InvalidSfnt(SfntDirectory())
   else if ieq(sfnt_be32(b,0),table_tag("ttcf")) then parse_ttc(b)
   else if not(sfnt_container_valid(sfnt_be32(b,0))) then InvalidSfnt(SfntContainer())
-  else parse_face_at(b,0,iadd(12,imul(sfnt_be16(b,4),16)))
+  else let val tables = sfnt_be16(b,4) in parse_face_at(b,0,iadd(12,imul(tables,16))) end
 
-fun open_parsed(b: Buf): SfntLoaded = case+ sfnt_parse(b) of
+fun open_parsed(b0: Buf): SfntLoaded = let var b = b0 in case+ sfnt_parse(b) of
   | ~ValidSfnt(info) => LoadedSfnt(SfntFace(b,info))
-  | ~InvalidSfnt(error) => let val () = buf_free(b) in RejectedSfnt(error) end
+  | ~InvalidSfnt(error) => let val () = buf_free(b) in RejectedSfnt(error) end end
 
 implement sfnt_open_buffer(b) =
   if ige(buf_len(b),4) andalso ieq(sfnt_be32(b,0),table_tag("ttcf")) then (
