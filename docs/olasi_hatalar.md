@@ -2,7 +2,7 @@
 
 Bu listede yalnız açık sorunlar tutulur. Çözülen maddeler listeden çıkarılır;
 kanıtları, düzeltmeleri ve test kayıtları Git geçmişinden erişilebilir.
-Son kullanılan kimlik BUG-044'tür; yeni bulgular BUG-045'ten devam eder.
+Son kullanılan kimlik BUG-047'dir; yeni bulgular BUG-048'den devam eder.
 Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
@@ -106,3 +106,48 @@ Sessiz sınır dışı erişim politikası kaldırıldı: `buf_get`/`buf_set`/`b
 - **Test:** `kernel_stress_arena` (`tests/runtime/kernel_stress_contracts.c arena`,
   etiket `tsan`): sekiz iş parçacığı, altı tur, posta kutusu ile bloklar başka
   iş parçacığınca serbest bırakılır; düzeltmeden önce TSan uyarısı verir.
+
+## BUG-046: BMP başlık okuyucusu `hdr_le32` üst baytı >= 0x80 olan alanlarda süreci durduruyordu
+
+- **Kanıt:** İşaretli `int` aritmetiği taşma denetimli hale geldikten sonra
+  (`checked_int.cats`, `airlock.cats`) üst-baytı 0x80 veya büyük her 32 bitlik
+  BMP başlık alanı `event=int_overflow status=failed` ile süreci durduruyordu.
+  Negatif yükseklik (yukarıdan aşağıya BMP) bu yüzden her zaman çöküş demekti.
+- **Neden:** `hdr_le32` dört baytı `b3 * 2^24 + ...` olarak topluyordu; üst bayt
+  >= 0x80 ise toplam `int` aralığının dışına çıkıyordu. Eski sarmalayan
+  aritmetikte işaretli değer kazara doğru çıkıyordu.
+- **Düzeltme:** `ats2-purity-gate` dalında başka bir etmen tarafından yapıldı:
+  alan işaretli olarak okunur (üst bayt >= 0x80 ise `v - 2^32`). Aynı turda
+  ilgili taşma korumaları eklendi: `lnot3`, piksel ofseti, `iabs(INT_MIN)`, PNG
+  `be32` üst sınırı, `png_raw_init` ve `png_expand_buf` boyut denetimleri.
+- **Test:** `tests/workspace/workspace_contracts.dats` (görüntü kipi) içinde
+  bozuk/negatif yükseklikli BMP sınaması.
+
+## BUG-047: Kötü niyetli JPEG katsayı akışı çözücü aritmetiğini taşırıp editörü durduruyordu
+
+- **Kanıt:** `tests/fixtures/jpeg/reject/overflow_*.jpg` (üretici:
+  `tests/fixtures/jpeg/gen_overflow_rejects.py`) düzeltmeden önce
+  `image_oracle_contracts reject` altında `event=int_overflow` ile süreci
+  durduruyordu: `op=mul a=1958980 b=2217` (IDCT çift/tek kelebeği, tek blokta
+  63 AC katsayısı +32767), `op=mul b=4096` ve `b=4816` (aşamalı DC/AC, `Al=13`),
+  `op=mul b=4` (DC kısayolu), `op=add a=2147385345` (DQT=65535 ile).
+- **Neden:** Entropi kodlu veriden gelen değerler (DC farkları birikimi,
+  `extend_receive` çıktısı, ardışık-yaklaşım kaydırması `<< Al`, yenileme
+  toplamları, nicemleme çarpımı) aralık denetimi görmeden `imul`/`iadd` ve
+  IDCT'ye giriyordu. Geçerli 8 bit JPEG'lerde bu değerler küçüktür, bu yüzden
+  stb ile birebir sonuçlar gizliyordu. Kötü niyetli girdi hizmet reddi demekti.
+- **Düzeltme:** Akıştan girişte iki sınır: nicemlenmiş katsayı
+  `|c| <= JPG_COEF_MAX = 32767` (16 bit işaretli; DC tahmini, `<< Al` sonrası ve
+  yenileme sonrası), nicemleme sonrası katsayı `|c*dq| <= JPG_DEQ_MAX = 2048`
+  (`deq_in_range` çarpımı oluşturmadan `|c| <= 2048/dq` ile sınar). Aralık dışı
+  görüntü yumuşatılmadan reddedilir (çözücünün mevcut başarısızlık yolu, görüntü
+  yok). 2048: 8 bit blokta `|F| <= 1024` + nicemleme hatası; üst sınır IDCT'den
+  gelir: kelebek çıktılarının mutlak katsayı toplamı 30610, sütun geçişi
+  `|v| <= 30610*B/1024 + 1`, satır geçişi `30610*|v| + 2^24 < 2^31` en çok
+  `B = 2328` için sağlanır; 2048 için 1.89e9. Aşamalı yenilemede sınırı aşmış
+  katsayı bir daha büyütülmez (yapışkan sınır, tekrarlı SOS ile `INT_MAX`a
+  yürünemez) ve görüntü sonundaki nicemleme tarafından reddedilir. Geçerli
+  görüntüler stb ile birebir aynı kalır (oracle testleri).
+- **Test:** `jpeg_reject_overflow_*` (altı sahte dosya: DC birikimi + DQT 65535,
+  63 AC +32767, DQT 65535 AC, aşamalı DC `Al=13`, aşamalı DC nicemleme 255,
+  aşamalı AC `Al=13`); düzeltmeden önce hepsi süreci durduruyordu.

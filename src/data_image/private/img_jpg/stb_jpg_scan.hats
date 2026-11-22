@@ -65,9 +65,13 @@ in
     val k1 = iadd(k, run)
     val zig = dezigzag(k1)
     val dq = dequant_get(dqt, tq, zig)
-    val () = bufn_set32(data, dbase + zig, imul(ashr(r, 8), dq))
+    val cf = ashr(r, 8)
   in
-    @{ok= true, k= iadd(k1, 1)}
+    (* cf is in -128..127 by construction; the product is bounded for the IDCT *)
+    if deq_in_range(cf, dq) then let
+      val () = bufn_set32(data, dbase + zig, imul(cf, dq))
+    in @{ok= true, k= iadd(k1, 1)} end
+    else @{ok= false, k= k}
   end
 end
 
@@ -75,9 +79,13 @@ fun decode_block_ac_val {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc:
   val zig = dezigzag(k1)
   val diff = extend_receive(src, nsrc, bst, s)
   val dq = dequant_get(dqt, tq, zig)
-  val () = bufn_set32(data, dbase + zig, imul(diff, dq))
 in
-  @{ok= true, k= iadd(k1, 1)}
+  (* |diff| <= 2^15 - 1 (at most 15 bits); the dequantized value must stay
+     within JPG_DEQ_MAX so the IDCT cannot overflow *)
+  if deq_in_range(diff, dq) then let
+    val () = bufn_set32(data, dbase + zig, imul(diff, dq))
+  in @{ok= true, k= iadd(k1, 1)} end
+  else @{ok= false, k= k1}
 end
 
 fun decode_block_ac_slow {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, hac: !BufN(21056), dqt: !BufN(1024), ha: int, tq: int, data: !BufN(nd), dbase: int(db), k: int, bst: &JpgBits >> _): ScanRes = let
@@ -128,12 +136,18 @@ in
   if ilt(t, 0) orelse igt(t, 15) then false
   else let
     val diff = if igt(t, 0) then extend_receive(src, nsrc, bst, t) else 0
+    (* the predictor is kept within +-JPG_COEF_MAX, diff within +-32767, so the
+       sum is below 65534 in magnitude and cannot overflow *)
     val dc = iadd(comp_get(meta, c_idx, COMP_DC_PRED), diff)
-    val () = comp_set(meta, c_idx, COMP_DC_PRED, dc)
-    val () = zero_block(data, dbase)
-    val () = bufn_set32(data, dbase, imul(dc, dequant_get(dqt, tq, 0)))
+    val dq0 = dequant_get(dqt, tq, 0)
   in
-    decode_block_ac_loop(src, nsrc, hac, fab, dqt, ha, tq, data, dbase, 1, bst)
+    if coef_in_range(dc) andalso deq_in_range(dc, dq0) then let
+      val () = comp_set(meta, c_idx, COMP_DC_PRED, dc)
+      val () = zero_block(data, dbase)
+      val () = bufn_set32(data, dbase, imul(dc, dq0))
+    in
+      decode_block_ac_loop(src, nsrc, hac, fab, dqt, ha, tq, data, dbase, 1, bst)
+    end else false
   end
 end
 
@@ -145,16 +159,28 @@ in
   if ilt(t, 0) orelse igt(t, 15) then false
   else let
     val diff = if igt(t, 0) then extend_receive(src, nsrc, bst, t) else 0
+    (* predictor and diff are within +-32767: the sum cannot overflow. sl <= 13,
+       so a guarded dc shifted left stays below 2^28 and never wraps. *)
     val dc = iadd(comp_get(meta, c_idx, COMP_DC_PRED), diff)
-    val () = comp_set(meta, c_idx, COMP_DC_PRED, dc)
-    val () = bufn_set32(data, dbase, ishl(dc, sl))
-  in true end
+  in
+    if coef_in_range(dc) then let
+      val sh = ishl(dc, sl)
+    in
+      if coef_in_range(sh) then let
+        val () = comp_set(meta, c_idx, COMP_DC_PRED, dc)
+        val () = bufn_set32(data, dbase, sh)
+      in true end else false
+    end else false
+  end
 end
 
 fun decode_prog_dc_refine {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, data: !BufN(nd), dbase: int(db), sl: int, bst: &JpgBits >> _): bool = let
   val b = get_bit(src, nsrc, bst)
   val cur = bufn_get32(data, dbase)
-  val () = if ieq(b, 1) then bufn_set32(data, dbase, iadd(cur, ishl(1, sl))) else ()
+  (* A stored DC beyond JPG_COEF_MAX is left alone (never grown further, so no
+     overflow however many refinement scans repeat); the dequantization at the
+     end of the image then rejects it. *)
+  val () = if ieq(b, 1) andalso coef_in_range(cur) then bufn_set32(data, dbase, iadd(cur, ishl(1, sl))) else ()
 in true end
 
 fun decode_block_prog_dc {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, meta: !BufN(512), hdc: !BufN(21056), c_idx: int, data: !BufN(nd), dbase: int(db), bst: &JpgBits >> _): bool = let
@@ -176,9 +202,13 @@ in
     val () = bst.code_bits := isub(bst.code_bits, s)
     val k1 = iadd(k, run)
     val zig = dezigzag(k1)
-    val () = bufn_set32(data, dbase + zig, ishl(ashr(r, 8), sl))
+    (* ashr(r, 8) is in -128..127 and sl <= 13: the shift cannot wrap *)
+    val v = ishl(ashr(r, 8), sl)
   in
-    @{ok= true, k= iadd(k1, 1)}
+    if coef_in_range(v) then let
+      val () = bufn_set32(data, dbase + zig, v)
+    in @{ok= true, k= iadd(k1, 1)} end
+    else @{ok= false, k= k}
   end
 end
 
@@ -193,9 +223,13 @@ end
 fun prog_ac_first_val {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, sl: int, data: !BufN(nd), dbase: int(db), k1: int, s: int, bst: &JpgBits >> _): ScanRes = let
   val zig = dezigzag(k1)
   val diff = extend_receive(src, nsrc, bst, s)
-  val () = bufn_set32(data, dbase + zig, ishl(diff, sl))
+  (* |diff| <= 32767 and sl <= 13: the shift stays below 2^28 *)
+  val v = ishl(diff, sl)
 in
-  @{ok= true, k= iadd(k1, 1)}
+  if coef_in_range(v) then let
+    val () = bufn_set32(data, dbase + zig, v)
+  in @{ok= true, k= iadd(k1, 1)} end
+  else @{ok= false, k= k1}
 end
 
 fun prog_ac_first_slow {c:nat}{nd,db:nat | 4*db+256 <= nd}(src: !BufN(c), nsrc: int, hac: !BufN(21056), ha: int, sl: int, data: !BufN(nd), dbase: int(db), k: int, bst: &JpgBits >> _, sst: &ScanState >> _): ScanRes = let
@@ -244,7 +278,10 @@ in
   if ine(p, 0) then let
     val b = get_bit(src, nsrc, bst)
   in
-    if ieq(b, 1) andalso ieq(iand(p, bit), 0) then let
+    (* Sticky bound: a coefficient already outside JPG_COEF_MAX is not grown any
+       further (repeated refinement scans could otherwise walk it to INT_MAX);
+       the end-of-image dequantization rejects it. bit <= 2^13. *)
+    if ieq(b, 1) andalso ieq(iand(p, bit), 0) andalso coef_in_range(p) then let
       val next_p = if igt(p, 0) then iadd(p, bit) else isub(p, bit)
       val () = bufn_set32(data, dbase + zig, next_p)
     in () end else ()
