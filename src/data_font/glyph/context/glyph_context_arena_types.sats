@@ -6,6 +6,8 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
    valid slot id (< u) addresses proven words. *)
 datavtype GlyphContextArena = {c,u:nat | 8*u <= c} GlyphContextArena of (BufN(c),int(u),int)
 typedef GlyphContextChain = @{head=int,tail=int,count=int}
+(* One slot row: the value and next words of slot id; found is false outside the arena. *)
+typedef GlyphContextRow = @{found=bool,value=int,next=int}
 typedef GlyphContextSlot = @{status=GlyphPassStatus,id=int}
 typedef GlyphContextChainRead = @{status=GlyphPassStatus,chain=GlyphContextChain}
 typedef GlyphContextNode = @{status=GlyphPassStatus,node=int}
