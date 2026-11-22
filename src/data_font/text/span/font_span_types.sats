@@ -21,3 +21,13 @@ vtypedef FontSpanLayout = [n:nat] FontSpanLayoutOf(n)
 datatype FontSpanFailure = SpanAnalysis | SpanItems | SpanContext | SpanShaping | SpanCapacity | SpanOverflow | SpanParagraph
   | SpanMissing | SpanUnsupported
 datavtype FontSpanRead = FontSpanAccepted of FontSpanLayout | FontSpanRejected of FontSpanFailure
+(* Wrap tables of a source of n bytes: the break flag table holds the n+1 byte
+   positions 0..n and the prefix advance table (26.6 units) the n+1 words 0..n,
+   both addressed by capacity (a C scanner fills them; the logical length stays
+   0). The capacities c and d are static facts, so every read of a position
+   p <= n is proven. *)
+datavtype WrapTablesOf(n:int) = {n,c,d:nat | n+1 <= c; 4*n+4 <= d} WrapTables(n) of (BufN(c),BufN(d))
+(* Refused: the source is longer than the tables can address (or negative); the
+   caller lays the text out without a break table. *)
+datavtype WrapMetrics = {n:nat} WrapMetricsReady of (int(n),WrapTablesOf(n)) | WrapMetricsRefused of ()
+macdef WRAP_PREFIX_MAX_SOURCE_BYTES = 536870910

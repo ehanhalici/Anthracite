@@ -40,23 +40,33 @@ fun take_slot(slot: &VisualPlanSlot >> _,row: int,bytes: &llint >> _): Option_vt
 in case+ old of | ~VisualPlanEmpty() => None_vt()
   | ~VisualPlanOwned(saved,layout,bytes) => if ieq(saved,row) then Some_vt(layout)
     else let val ()=font_span_dispose(layout) in None_vt() end end
+(* The cache is direct mapped: row r lives in slot r mod n (r >= 0, n > 0). *)
+fun slot_of{r:nat}{n:pos}(row: int(r),n: int(n)): [k:nat | k < n] int(k) = let val (_ | k)=g1int_nmod2(row,n) in k end
+fun take_at{l:addr}{n:nat}(pf: array_v(VisualPlanSlot,l,n) | p: ptr(l),n: int(n),row: int,bytes: &llint >> _)
+  : (array_v(VisualPlanSlot,l,n) | Option_vt(FontSpanLayout)) = let val r=airlock_int(row)
+in if r >= 0 then (if n > 0 then let
+    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(slot_of(r,n)))
+    val l=take_slot(!cell,row,bytes)
+  in (restore(at) | l) end else (pf | None_vt())) else (pf | None_vt()) end
 implement visual_plans_take(plans,row) = let val+ @VisualPlans(pf,gc | p,n,paragraphs,bytes)=plans
-  val layout = (if ilt(row, 0) orelse ile(n, 0) then None_vt() else let
-    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(airlock_below(imod(row,n),n)))
-    val l=take_slot(!cell,row,bytes) prval ()=pf := restore(at)
-  in l end): Option_vt(FontSpanLayout)
+  val (back | layout)=take_at(pf | p,n,row,bytes) prval ()=pf := back
   prval ()=fold@(plans)
 in layout end
 fun put_slot(slot: &VisualPlanSlot >> _,row: int,layout: FontSpanLayout,bytes: &llint >> _): void = let
   val charge=font_span_memory_bytes(layout) val ()=bytes := bytes-slot_memory(slot)+charge
   val old=slot val ()=release(old)
 in slot := VisualPlanOwned(row,layout,charge) end
+fun put_at{l:addr}{n:nat}(pf: array_v(VisualPlanSlot,l,n) | p: ptr(l),n: int(n),row: int,layout: FontSpanLayout,over: bool,bytes: &llint >> _)
+  : (array_v(VisualPlanSlot,l,n) | void) = let val r=airlock_int(row)
+in if over then let val ()=font_span_dispose(layout) in (pf | ()) end
+  else if r >= 0 then (if n > 0 then let
+    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(slot_of(r,n)))
+    val ()=put_slot(!cell,row,layout,bytes)
+  in (restore(at) | ()) end else let val ()=font_span_dispose(layout) in (pf | ()) end)
+  else let val ()=font_span_dispose(layout) in (pf | ()) end end
 implement visual_plans_put(plans,row,layout) = let val+ @VisualPlans(pf,gc | p,n,paragraphs,bytes)=plans
   val over=bytes+font_span_memory_bytes(layout) > VISUAL_ROW_PLAN_BUDGET_BYTES
-  val () = if ilt(row, 0) orelse ile(n, 0) orelse over then font_span_dispose(layout) else let
-    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(airlock_below(imod(row,n),n)))
-    val ()=put_slot(!cell,row,layout,bytes) prval ()=pf := restore(at)
-  in () end
+  val (back | ())=put_at(pf | p,n,row,layout,over,bytes) prval ()=pf := back
   prval ()=fold@(plans)
 in () end
 implement visual_plans_bytes(plans) = let val+ VisualPlans(pf,gc | p,n,paragraphs,bytes)=plans

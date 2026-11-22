@@ -46,90 +46,72 @@ fun tree_add_if(meta: &Buf >> _, text: &Buf >> _, n: &int >> _, depth: int, isdi
   end
 
 
-(* The directory walk reads a stream of entries (readdir) whose count has no static bound, and
-   recurses into subdirectories through the filesystem: the fuel is a convergence budget, and
-   running out stops the scan with the entries gathered so far. *)
-fun scan_dir_impl {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if igt(depth, MAX_TREE_DEPTH) orelse ige(n, MAX_TREE_ITEMS) then let
-      val () = buffer_preserve(meta)
-    in
-      buffer_preserve(text)
-    end else let
-      val p = buffer_c_string(path)
-      val dp = dir_open(p)
-      var name = buf_make(SCAN_DIR_IMPL_NAME_INITIAL_BYTES)
-      var isdir: int = 0
-      val () = scan_open(recfuel - 1, dp, path, depth, meta, text, n, name, isdir)
-    in
-      buf_free(name)
-    end
-  ) else let
+(* The directory walk is bounded by two static metrics: the depth d <= MAX_TREE_DEPTH (6) of the
+   directory (every descent adds one) and the number of entries read from one directory stream.
+   The stream has no static length, so reading stops after MAX_TREE_ENTRIES entries: the listing
+   is then truncated, which is logged ("ui_tree" warning). The rows are capped by MAX_TREE_ITEMS. *)
+macdef MAX_TREE_ENTRIES = 1000000
+
+fun tree_entries_exhausted(path: !Buf): void =
+  log_warn("ui_tree", "directory has more entries than MAX_TREE_ENTRIES; listing truncated", buffer_c_string(path))
+
+(* Metric: (7 - d, rank, entries left); the rank decreases along impl > open > step > entry > maybe. *)
+fun scan_dir_impl {d:nat | d <= 6} .<7-d, 4, 0>. (depth: int(d), path: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _): void =
+  if ige(n, MAX_TREE_ITEMS) then let
     val () = buffer_preserve(meta)
   in
     buffer_preserve(text)
-  end
-and scan_open {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dp: ptr, path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if dp = 0 then let
-      val () = buffer_preserve(meta)
-      val () = buffer_preserve(text)
-      val () = buffer_preserve(name)
-    in
-      ()
-    end else let
-      val () = scan_step(recfuel - 1, dp, path, depth, meta, text, n, name, isdir)
-      val () = dir_close(dp)
-    in
-      ()
-    end
-  ) else let
-    val () = buffer_preserve(meta)
-    val () = buffer_preserve(text)
-  in
-    buffer_preserve(name)
-  end
-and scan_step {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dp: ptr, path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if dir_next_buf(dp, name, 255, isdir) = 0 then let
-      val () = buffer_preserve(meta)
-      val () = buffer_preserve(text)
-      val () = buffer_preserve(name)
-    in
-      ()
-    end else let
-      val () = scan_entry(recfuel - 1, path, depth, meta, text, n, name, isdir)
-    in
-      scan_step(recfuel - 1, dp, path, depth, meta, text, n, name, isdir)
-    end
-  ) else let
-    val () = buffer_preserve(meta)
-    val () = buffer_preserve(text)
-  in
-    buffer_preserve(name)
-  end
-and scan_entry {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void =
-  if recursion_fuel_available(recfuel) then let
-    val ns = buf_cstr(name)
-    val () = buf_set_len(name, c_strlen(ns))
-    val skip = scan_skip(name)
-    val child = join2(path, name)
-    val isd = child_kind(child, toggle_of(skip), dir_mark_of(isdir))
-    val goadd = not(skip) andalso ilt(n, MAX_TREE_ITEMS)
-    val () = tree_add_if(meta, text, n, depth, isd, child, toggle_of(goadd))
-    val godir = not(skip) andalso is_dir_mark(isd, DirYes)
-    val () = scan_maybe(recfuel - 1, child, iadd(depth, 1), meta, text, n, toggle_of(godir))
-    val () = buf_free(child)
-  in
   end else let
+    val p = buffer_c_string(path)
+    val dp = dir_open(p)
+    var name = buf_make(SCAN_DIR_IMPL_NAME_INITIAL_BYTES)
+    var isdir: int = 0
+    val () = scan_open(depth, dp, path, meta, text, n, name, isdir)
+  in
+    buf_free(name)
+  end
+and scan_open {d:nat | d <= 6} .<7-d, 3, 0>. (depth: int(d), dp: ptr, path: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void =
+  if dp = 0 then let
     val () = buffer_preserve(meta)
     val () = buffer_preserve(text)
+    val () = buffer_preserve(name)
   in
-    buffer_preserve(name)
+    ()
+  end else let
+    val () = scan_step(depth, MAX_TREE_ENTRIES, dp, path, meta, text, n, name, isdir)
+    val () = dir_close(dp)
+  in
+    ()
   end
-and scan_maybe {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), child: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, go: Toggle): void =
-  if recursion_fuel_available(recfuel) then (
-    if is_on(go) then scan_dir_impl(recfuel - 1, child, depth, meta, text, n)
+and scan_step {d,b:nat | d <= 6} .<7-d, 2, b>. (depth: int(d), left: int(b), dp: ptr, path: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void =
+  if left = 0 then tree_entries_exhausted(path)
+  else if dir_next_buf(dp, name, 255, isdir) = 0 then let
+    val () = buffer_preserve(meta)
+    val () = buffer_preserve(text)
+    val () = buffer_preserve(name)
+  in
+    ()
+  end else let
+    val () = scan_entry(depth, path, meta, text, n, name, isdir)
+  in
+    scan_step(depth, left - 1, dp, path, meta, text, n, name, isdir)
+  end
+and scan_entry {d:nat | d <= 6} .<7-d, 1, 0>. (depth: int(d), path: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void = let
+  val ns = buf_cstr(name)
+  val () = buf_set_len(name, c_strlen(ns))
+  val skip = scan_skip(name)
+  val child = join2(path, name)
+  val isd = child_kind(child, toggle_of(skip), dir_mark_of(isdir))
+  val goadd = not(skip) andalso ilt(n, MAX_TREE_ITEMS)
+  val () = tree_add_if(meta, text, n, depth, isd, child, toggle_of(goadd))
+  val godir = not(skip) andalso is_dir_mark(isd, DirYes)
+  val () = scan_maybe(depth, child, meta, text, n, toggle_of(godir))
+  val () = buf_free(child)
+in
+end
+and scan_maybe {d:nat | d <= 6} .<7-d, 0, 0>. (depth: int(d), child: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, go: Toggle): void =
+  if is_on(go) then (
+    if depth < 6 then scan_dir_impl(depth + 1, child, meta, text, n)
     else let
       val () = buffer_preserve(meta)
     in
@@ -141,8 +123,11 @@ and scan_maybe {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), child: !Buf, de
     buffer_preserve(text)
   end
 
-implement scan_dir(path, depth, meta, text, n) =
-  scan_dir_impl(airlock_nat(MAX_REC_FUEL), path, depth, meta, text, n)
+(* A depth above MAX_TREE_DEPTH (or below 0) lists nothing. *)
+implement scan_dir(path, depth, meta, text, n) = let val d = airlock_int(depth)
+in if d >= 0 then (if d <= 6 then scan_dir_impl(d, path, meta, text, n)
+    else let val () = buffer_preserve(meta) in buffer_preserve(text) end)
+  else let val () = buffer_preserve(meta) in buffer_preserve(text) end end
 
 implement write_text(path, body) = let
   val n = buf_len(body)

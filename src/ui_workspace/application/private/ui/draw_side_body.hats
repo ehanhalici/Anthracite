@@ -236,8 +236,9 @@ end
 fun search_jump_match_len(s: &App_record): int = let
   val r = s.selected_search_row
 in
-  if ige(r, 0) andalso ilt(r, s.hn) andalso not(search_row_is_header(s.hmeta, r)) then
-    buf_get32(s.hmeta, iadd(imul(r, SEARCH_RESULT_WORDS), SEARCH_RESULT_MATCH_LENGTH))
+  if ige(r, 0) andalso ilt(r, s.hn) andalso not(search_row_is_header(s.hmeta, r)) then let
+    val q = meta_quad(s.hmeta, r)
+  in q.3 end
   else 0
 end
 

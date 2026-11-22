@@ -11,7 +11,8 @@ macdef VISUAL_ROW_PX = 5
 macdef VISUAL_ROW_HEIGHT = 6
 macdef VISUAL_ROW_ASCENT = 7
 macdef VISUAL_ROW_TOP = 8
-macdef VISUAL_ROW_MAX_COUNT = 107374180
+(* 36 bytes per row: 36 * VISUAL_ROW_MAX_COUNT stays below 2^31 (int32 byte offsets). *)
+macdef VISUAL_ROW_MAX_COUNT = 59652323
 (* Row plans kept per document (row index mod entries, tagged by row): large,
    since RAM is cheap and a kept plan saves reshaping the row on every revisit;
    bounded by VISUAL_ROW_PLAN_BUDGET_BYTES of plan memory. *)
@@ -56,8 +57,11 @@ fun visual_rows_offset(rows: !VisualRows,source: int): int
 fun visual_rows_first(rows: !VisualRows,line: int): int
 fun visual_rows_close_line(rows: !VisualRows,line: int): void
 fun visual_rows_find(rows: !VisualRows,offset: int): int
-fun visual_rows_append(rows: &VisualRows >> VisualRows,row: VisualRow): void
+(* False: the table already holds VISUAL_ROW_MAX_COUNT rows and the row was not stored. *)
+fun visual_rows_append(rows: &VisualRows >> VisualRows,row: VisualRow): bool
 fun visual_rows_line_pending(rows: !VisualRows,line: int): bool
+(* The same test on the detached line table and row data of n rows (a splice source). *)
+fun visual_lines_pending(lines: &Buf >> _,data: &Buf >> _,n: int,line: int): bool
 (* Pending-line count lives in the word after the line index (see visual_projection_make). *)
 fun visual_rows_pending(rows: !VisualRows): int
 fun visual_rows_set_pending(rows: !VisualRows,count: int): void

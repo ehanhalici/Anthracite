@@ -43,10 +43,10 @@ fun keymap_load_defaults(km: &Buf >> _): void
 fun keymap_event_mods(ev: &event): int
 fun keymap_event_key(ev: &event): int
 fun keymap_resolve(
-  km: !Buf, chord_active: &Toggle >> _, chord_mods: &int >> _, chord_key: &int >> _,
+  km: &Buf >> _, chord_active: &Toggle >> _, chord_mods: &int >> _, chord_key: &int >> _,
   mods: int, key: int, act: Toggle
 ): Cmd
-fun keymap_resolve_wheel(km: !Buf, ev: &event): Cmd
+fun keymap_resolve_wheel(km: &Buf >> _, ev: &event): Cmd
 
 fun keymap_cmd_name(cmd: Cmd): string
 fun keymap_cmd_by_name(b: !Buf, st: int, en: int): Cmd
@@ -56,5 +56,5 @@ fun keymap_parse_sequence(
 ): bool
 
 fun keymap_format_chord(mods: int, key: int, dst: &Buf >> _): void
-fun keymap_format_entry(km: !Buf, idx: int, dst: &Buf >> _): void
+fun keymap_format_entry(km: &Buf >> _, idx: int, dst: &Buf >> _): void
 fun keymap_default_json(dst: &Buf >> _): void

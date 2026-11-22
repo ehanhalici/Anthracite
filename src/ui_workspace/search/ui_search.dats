@@ -89,23 +89,38 @@ in if ieq(buf_len(q),0) then () else case+ literal_pattern_open_default(q) of
 implement search_dir(path, q, hits, hmeta, hn, depth) =
   refresh_search(path, q, hits, hmeta, hn)
 
-(* left = rows still to test going backwards (r + 1). *)
-fun hit_head_run {k:nat} .<k>. (left: int(k), hmeta: !Buf, r: int): int =
-  if left = 0 then ~1
-  else if ilt(buf_get32(hmeta, imul(r, 4)), 0) then r
-  else hit_head_run(left - 1, hmeta, isub(r, 1))
+(* hmeta holds n whole rows of SEARCH_RESULT_WORDS = 4 words (16 bytes) within its capacity c, so
+   row r < n and its words are proven. The header of the file a row belongs to is the nearest row
+   at or above it whose match word is negative; ~1 when there is none. *)
+fun hit_head_run{c,k:nat | 16*(k+1) <= c} .<k>. (hmeta: !BufN(c), r: int(k)): [h:int | h >= ~1; h <= k] int(h) =
+  if ilt(bufn_get32(hmeta, 4*r), 0) then r
+  else if r = 0 then ~1
+  else hit_head_run(hmeta, r - 1)
 
+fun hit_rows{c:nat}(hmeta: !BufN(c)): [n:nat | 16*n <= c] int(n) = ndiv_g1int_int1(bufn_len(hmeta), 16)
+
+fun hit_copy_file{c:nat}(hmeta: !BufN(c), hits: !Buf, row: int, dst: &Buf >> _): bool = let
+  val n = hit_rows(hmeta)
+  val r = airlock_int(row)
+in
+  if r >= 0 then (if r < n then let
+    val head = hit_head_run(hmeta, r)
+  in
+    if head >= 0 then let
+      val off = bufn_get32(hmeta, 4*head + 1)
+      val len = bufn_get32(hmeta, 4*head + 2)
+      val () = buffer_append_range(dst, hits, off, iadd(off, len))
+    in true end else false
+  end else false) else false
+end
+
+(* True when row names a hit whose file header was found and copied into dst; dst is empty otherwise. *)
 implement find_hit_file(hmeta, hits, row, dst) = let
   val () = buffer_clear(dst)
-  val head_row = hit_head_run(airlock_nat(imax(0, iadd(row, 1))), hmeta, row)
-in
-  if ige(head_row, 0) then let
-    val off = buf_get32(hmeta, iadd(imul(head_row, 4), 1))
-    val n = buf_get32(hmeta, iadd(imul(head_row, 4), 2))
-  in
-    buffer_append_range(dst, hits, off, iadd(off, n))
-  end else ()
-end
+  val () = buf_index_var(hmeta)
+  val found = hit_copy_file(hmeta, hits, row, dst)
+  val () = buf_unindex_var(hmeta)
+in found end
 
 implement hit_text(hits, off, n, f, r, x, y, c) =
   if ile(n, 0) then 0

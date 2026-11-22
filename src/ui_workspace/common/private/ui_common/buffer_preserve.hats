@@ -12,16 +12,19 @@ implement buffer_append_string(b, s) = buffer_append_string_range(b, s, 0, c_str
 implement buffer_append_string_if(b, go, s) =
   if is_on(go) then buffer_append_string(b, s) else buffer_preserve(b)
 
-fun bcat_loop {rem:nat} .<rem>. (dst: &Buf >> Buf, src: !Buf, rem: int(rem), i: int): void =
-  if rem > 0 then let
-    val () = buf_push(dst, buf_get(src, i))
-  in
-    bcat_loop(dst, src, rem - 1, iadd(i, 1))
-  end else buffer_preserve(dst)
+(* The bytes [i, n) of src (capacity-addressed, like every byte read of a Buf) are copied after the
+   logical bytes of dst. A range outside the capacity of src appends nothing and is logged. *)
+fun bcat_copy(dst: &Buf >> Buf, src: !Buf, i: int, count: int): void = let
+  val at = buf_len(dst)
+  val () = buf_ensure(dst, iadd(iadd(at, count), 1))
+  val () = buf_copy_range(dst, at, src, i, count)
+  val () = buf_set_len(dst, iadd(at, count))
+in buf_terminate(dst) end
 
 implement buffer_append_range(dst, src, i, n) =
   if ige(i, n) then buffer_preserve(dst)
-  else bcat_loop(dst, src, airlock_span(i, n), i)
+  else if ige(i, 0) andalso ile(n, buf_cap(src)) then bcat_copy(dst, src, i, isub(n, i))
+  else log_error("buffer_append_range", "range outside the source capacity; nothing appended", "")
 
 implement buffer_append_all(dst, src) = let
   val n = buf_len(src)
@@ -152,9 +155,4 @@ end
 implement has_dot_char(b, i) = ige(buf_find_byte(b, airlock_int(i), airlock_int(buf_len(b)), CHAR_DOT), 0)
 
 implement texture_is_valid(t) = anth_u2i(t)
-
-fun has_esc_loop {rem:nat} .<rem>. (b: !Buf, rem: int(rem), i: int): bool =
-  if rem > 0 then
-    (if ieq(buf_get(b, i), CHAR_ESC) then true else has_esc_loop(b, rem - 1, iadd(i, 1)))
-  else false
 

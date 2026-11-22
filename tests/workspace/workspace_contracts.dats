@@ -451,7 +451,7 @@ fun documents{remaining:nat} .<remaining>. (remaining: int(remaining),index: int
   if remaining > 0 then documents(remaining-1,iadd(index,1),iadd(acc,compare_document(document_case(index))))
   else iadd(acc,undo_crash_regression())
 
-fun check_chord_flow(km: !Buf): int = let
+fun check_chord_flow(km: &Buf >> _): int = let
   var ca = Off: Toggle; var cm = 0: int; var ck = 0: int
   val kz = c_str_byte("z", 0); val kx = c_str_byte("x", 0)
   val ks = c_str_byte("s", 0); val kg = c_str_byte("g", 0)
@@ -482,13 +482,13 @@ fun keymap_file_roundtrip(): int = let
   val () = buf_free(kp); val () = buf_free(json); val () = buf_free(km)
 in check(ieq(wr, 1) andalso is_cmd(c_unb, CMD_NONE) andalso is_cmd(c_sav, CMD_SAVE)) end
 
-fun check_fmt_entry(km: !Buf, fmt: &Buf >> _): void =
+fun check_fmt_entry(km: &Buf >> _, fmt: &Buf >> _): void =
   if igt(keymap_count(km), 0) then keymap_format_entry(km, 0, fmt) else ()
 
 fun bind_if_ok(ok: bool, km: &Buf >> _, m1: int, k1: int, m2: int, k2: int, cmd: Cmd): void =
   if ok then keymap_bind(km, m1, k1, m2, k2, cmd) else ()
 
-fun check_wheel_zoom_keymap(km: !Buf): int = let
+fun check_wheel_zoom_keymap(km: &Buf >> _): int = let
   var ca = Off: Toggle; var cm = 0: int; var ck = 0: int
   val c_up = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, KEYCODE_WHEEL_UP, On)
   val c_dn = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, KEYCODE_WHEEL_DOWN, On)

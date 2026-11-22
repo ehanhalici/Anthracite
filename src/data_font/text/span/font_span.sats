@@ -19,7 +19,9 @@ fun font_span_dispose{n:nat}(layout: FontSpanLayoutOf(n)): void
 fun font_span_check{n:nat}(f: !Font,layout: !FontSpanLayoutOf(n)): FontRunStatus
 (* Byte-indexed EGC/break flags and logical prefix advances in 26.6 units.
    Interior ligature boundaries are excluded; actual rows are shaped separately. *)
-fun font_span_wrap_metrics{n:nat}(layout: !FontSpanLayoutOf(n),length: int): @(Buf,Buf)
+fun font_span_wrap_tables{n,L:nat | L <= 536870910}(layout: !FontSpanLayoutOf(n),length: int(L)): WrapTablesOf(L)
+(* Refused when length is negative or above WRAP_PREFIX_MAX_SOURCE_BYTES. *)
+fun font_span_wrap_metrics{n:nat}(layout: !FontSpanLayoutOf(n),length: int): WrapMetrics
 (* Owned payload capacities plus a conservative allowance for allocation /
    constructor headers. Shared font/Unicode assets are not charged per view. *)
 fun font_span_memory_bytes{n:nat}(layout: !FontSpanLayoutOf(n)): llint

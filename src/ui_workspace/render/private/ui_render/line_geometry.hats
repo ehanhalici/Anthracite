@@ -12,17 +12,19 @@ fun utf8_lead_bytes(b0: int): int =
   if b0 < 0xC0 then 1 else if b0 < 0xE0 then 2 else if b0 < 0xF0 then 3 else 4
 fun click_settle(f: !Font, r: !Rend, line: !Buf, length: int, target: int, best: int, distance: int): int =
   if ilt(iabs(isub(line_caret_advance(f, r, line, length, length), target)), distance) then length else best
-(* left = bytes not yet passed (each step passes at least one). *)
+(* The line text is its logical bytes [0, length) (the caller sets the length); a byte the line does
+   not hold ends the scan at the best position found so far. left = bytes not yet passed. *)
 fun click_scan{k:nat} .<k>. (left: int k, f: !Font, r: !Rend, line: !Buf, length: int, target: int,
   position: int, best: int, distance: int): int =
   if left = 0 then click_settle(f, r, line, length, target, best, distance)
-  else if ige(position, length) then click_settle(f, r, line, length, target, best, distance) else let
+  else if ige(position, length) then click_settle(f, r, line, length, target, best, distance)
+  else if ilt(buf_peek(line, position), 0) then click_settle(f, r, line, length, target, best, distance) else let
     val width = line_caret_advance(f, r, line, length, position)
     val gap = iabs(isub(width, target))
     val best2 = if ilt(gap, distance) then position else best
     val distance2 = imin(gap, distance)
   in if ige(width, target) then click_settle(f, r, line, length, target, best2, distance2)
-    else click_scan(left - 1, f, r, line, length, target, iadd(position, utf8_lead_bytes(buf_get(line, position))), best2, distance2) end
+    else click_scan(left - 1, f, r, line, length, target, iadd(position, utf8_lead_bytes(buf_peek(line, position))), best2, distance2) end
 fun line_click_offset(f: !Font, r: !Rend, line: !Buf, length: int, target_x: int): int = let
   val target = imax(0, target_x)
 in if ile(length, 0) then 0 else click_scan(airlock_nat(length), f, r, line, length, target, 0, 0, target) end
