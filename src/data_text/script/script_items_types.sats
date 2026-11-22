@@ -1,5 +1,9 @@
 staload "mem.sats"
 staload "data_text/script/script_types.sats"
+(* Allocation cap (bytes/words of the item workspace) and work budget (charged per cluster and
+   candidate) of one itemization; exceeding either answers ScriptItemsCapacity. *)
+macdef SCRIPT_ITEMS_ALLOCATION_LIMIT = 268435456
+macdef SCRIPT_ITEMS_WORK_BUDGET = 268435456
 datatype ScriptItemsStatus = ScriptItemsReady | ScriptItemsCapacity
 datavtype ScriptItems = ScriptItems of (Buf,int)
 datavtype ScriptItemsRead = ScriptItemsAccepted of ScriptItems | ScriptItemsRejected of ScriptItemsStatus

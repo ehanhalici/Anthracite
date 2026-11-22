@@ -14,4 +14,4 @@ fun rows{c,n:nat | 16+16*n <= c}{i:nat | i <= n} .<n-i>. (
     else if not(points(airlock_nat(size),s,e,first)) then ScriptDataInvalid()
     else rows(s,e,b,count,index+1,isub(remaining,imul(size,width))) end
 implement script_data_check(s,e) = let val+ ScriptExtensions(b,count,total)=e
-in rows(s,e,b,count,0,MAX_REC_FUEL) end
+in rows(s,e,b,count,0,SCRIPT_DATA_WORK_BUDGET) end

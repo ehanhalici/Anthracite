@@ -7,7 +7,9 @@ fun arabic_mark_step(state: ArabicMarkState,ccc: int,modifier: bool): ArabicMark
 fun arabic_mark_role_code(role: ArabicMarkRole): [r:nat | r < 4] int(r)
 fun arabic_mark_role_of(code: int): ArabicMarkRole
 fun arabic_mark_unit(source: !ScalarText,index: int): ArabicMarkUnit
-fun arabic_mark_store(source: !ScalarText,index: int,unit: ArabicMarkUnit): void
+(* Stores the unit at index; false (nothing written) when index is outside the capacity of the
+   three scalar columns. *)
+fun arabic_mark_store(source: !ScalarText,index: int,unit: ArabicMarkUnit): bool
 fun arabic_mark_initialize{p,c:nat | 4*c <= p}(permutation: !BufN(p),count: int(c)): void
 (* counts: one word per mark role (4 roles), so every role is a proven slot. *)
 viewtypedef ArabicRoleCounts = BufN(16)
