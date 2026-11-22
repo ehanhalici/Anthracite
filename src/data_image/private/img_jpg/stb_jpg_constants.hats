@@ -35,6 +35,22 @@ macdef JPG_MAX_TOTAL_PIXELS = 1048576
 macdef JPG_COLOR_CHANNELS = 4
 macdef JPG_MAX_SAMPLE_FACTOR = 4
 macdef JPG_MAX_SUCCESSIVE_BITS = 13
+
+(* Range guards for values that come out of the entropy-coded stream (BUG-047).
+   JPG_COEF_MAX: a quantized coefficient (DC after prediction, AC after the
+   successive-approximation shift) is a 16-bit signed value, |c| <= 2^15 - 1
+   (the range stb stores in a short). Every sum or shift of such values below
+   stays far inside int: |dc| + |diff| <= 65534; 32767 << 13 < 2^28.
+   JPG_DEQ_MAX: the dequantized coefficient fed to the IDCT. 8-bit-sample
+   blocks give |F| <= 1024 (DC) and < 1000 (AC) before quantization error, so
+   2048 leaves a factor of two. The IDCT below is exact integer arithmetic:
+   with every input |d| <= B the largest intermediate in either pass is
+   30610 * B (the L1 norm of the widest butterfly output, see idct_calc_even /
+   idct_calc_odd), the column pass emits |v| <= 30610*B/1024 + 1, and the row
+   pass adds the 2^24 bias: 30610*(30610*B/1024 + 1) + 16842752 < 2^31 holds up
+   to B = 2328. B = 2048 gives 1.89e9 < 2147483647. *)
+macdef JPG_COEF_MAX = 32767
+macdef JPG_DEQ_MAX = 2048
 macdef JPG_ADOBE_UNKNOWN = ~1
 macdef JPG_ADOBE_CMYK_OR_RGB = 0
 macdef JPG_ADOBE_YCCK = 2

@@ -47,6 +47,20 @@ in
   bufn_set32(dqt, 64*t + i, v)
 end
 
+(* True when |c| <= JPG_COEF_MAX: the value can be a 16-bit JPEG coefficient. *)
+fun coef_in_range(c: int): bool = ile(c, JPG_COEF_MAX) andalso ige(c, isub(0, JPG_COEF_MAX))
+
+(* True when |c * dq| <= JPG_DEQ_MAX, decided without forming the product
+   (c * dq can exceed int for c up to 2^31 and dq up to 65535): for dq > 0,
+   |c * dq| <= M iff |c| <= floor(M / dq). dq = 0 gives product 0. *)
+fun deq_in_range(c: int, dq: int): bool =
+  if ile(dq, 0) then ieq(dq, 0)
+  else let
+    val lim = idiv(JPG_DEQ_MAX, dq)
+  in
+    ile(c, lim) andalso ige(c, isub(0, lim))
+  end
+
 (* A coefficient block is 64 words at word db; the caller proves
    4*db + 256 <= nd once per block, then the loop counters are proven. *)
 fun zero_block_loop{nd,db:nat | 4*db + 256 <= nd}{i:nat | i <= 64} .<64-i>. (
@@ -63,14 +77,17 @@ fun zero_block{nd,db:nat | 4*db + 256 <= nd}(data: !BufN(nd), db: int(db)): void
 
 (* The quantization table owner is 4 tables of 64 words; tbl is masked to 0..3. *)
 fun dequantize_loop{nd,nq,db,tb:nat | 4*db + 256 <= nd; tb <= 3; 1024 <= nq}{i:nat | i <= 64} .<64-i>. (
-  data: !BufN(nd), db: int(db), dqt: !BufN(nq), tb: int(tb), i: int(i)): void =
-  if i >= 64 then ()
+  data: !BufN(nd), db: int(db), dqt: !BufN(nq), tb: int(tb), i: int(i)): bool =
+  if i >= 64 then true
   else let
     val dq = bufn_get32(dqt, 64*tb + i)
     val w = bufn_get32(data, db + i)
-    val () = bufn_set32(data, db + i, imul(w, dq))
   in
-    dequantize_loop(data, db, dqt, tb, i + 1)
+    if deq_in_range(w, dq) then let
+      val () = bufn_set32(data, db + i, imul(w, dq))
+    in
+      dequantize_loop(data, db, dqt, tb, i + 1)
+    end else false
   end
 
 (* One check per block: the 64 words at word dbase of data; false when the
@@ -80,9 +97,8 @@ fun dequantize_bn{nd:nat}(data: !BufN(nd), dbase: int, dqt: !BufN(1024), tbl: in
   val tb = mask3(tbl)
 in
   if db >= 0 then
-    (if 4*db + 256 <= bufn_capacity(data) then let
-       val () = dequantize_loop(data, db, dqt, tb, 0)
-     in true end else false)
+    (if 4*db + 256 <= bufn_capacity(data) then dequantize_loop(data, db, dqt, tb, 0)
+     else false)
   else false
 end
 

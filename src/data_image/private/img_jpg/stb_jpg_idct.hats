@@ -16,6 +16,14 @@ macdef IDCT_CONST_N0_390 = ~1597
 macdef IDCT_COL_BIAS = 512
 macdef IDCT_ROW_BIAS = 16842752
 
+(* Overflow bound (BUG-047): every coefficient reaching this transform has
+   |d| <= JPG_DEQ_MAX = 2048 (dequantize_bn / the baseline decoders reject
+   anything larger). Each butterfly output is an integer combination of the
+   eight inputs with absolute coefficient sum at most 30610, so a column-pass
+   word is below 30610*2048 + bias = 6.3e7, shifts down to |v| <= 61300, and a
+   row-pass word is below 30610*61300 + 2^24 = 1.89e9 < 2^31 - 1. Every
+   intermediate product (p5, o1..o4, t0..t3) is bounded by the same sum. *)
+
 typedef IdctEven = @{x0= int, x1= int, x2= int, x3= int, t2= int, t3= int}
 typedef IdctOdd = @{t0= int, t1= int, t2= int, t3= int}
 
