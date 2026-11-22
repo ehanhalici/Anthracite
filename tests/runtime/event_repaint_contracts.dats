@@ -18,11 +18,11 @@ fun event_at(i: int): Ev =
 fun needed(r: Repaint): bool = case+ r of
   | RepaintClean() => false | RepaintNeeded() => true
 
-fun events{n:nat} .<n>. (remaining: int(n),i: int): int =
+fun events{n:nat} .<n>. (remaining: int(n),i: int,acc: int): int =
   if remaining > 0 then let
     val expected=ine(i,0) andalso ine(i,1) andalso ine(i,9)
     val error=if needed(event_repaint(event_at(i))) = expected then 0 else 1
-  in iadd(error,events(remaining-1,iadd(i,1))) end else 0
+  in events(remaining-1,iadd(i,1),iadd(acc,error)) end else acc
 
 fun merges(): bool =
   not(needed(repaint_merge(RepaintClean(),RepaintClean())))
@@ -55,6 +55,6 @@ in
 end
 
 implement main0() = let
-  val errors=iadd(events(EVENT_VARIANTS,0),iadd(if merges() then 0 else 1, batch_burst()))
+  val errors=iadd(events(EVENT_VARIANTS,0,0),iadd(if merges() then 0 else 1, batch_burst()))
   val ()=println!("event=event_repaint_contracts errors=",errors)
 in if igt(errors,0) then exit(1) else () end

@@ -22,11 +22,11 @@ fun changed(at: int,value: int): int = let
   val errors=reject(b,ot_fixture_span(b),10)
   val ()=buf_free(b)
 in errors end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int): int =
-  if n = 0 then 0 else reject(b,@{offset=8,length=length},10)+cuts(n-1,b,iadd(length,1))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,reject(b,@{offset=8,length=length},10)))
 implement ligature_test_errors() = let
   val b=ligature_fixture()
-  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0)+reject(b,ot_fixture_span(b),0)+
+  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)+reject(b,ot_fixture_span(b),0)+
     reject(b,ot_fixture_span(b),WORD16_MODULUS)+reject(b,@{offset= ~1,length=40},10)+
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},10)
   val ()=buf_free(b)

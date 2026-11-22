@@ -30,8 +30,8 @@ fun properties(b: !Buf): int = let
 in iadd(errors,if ok then 0 else 1) end
 fun reject(b: !Buf,child: OtChild,font: int,glyphs: int): int = case+ glyph_metadata_parse(b,child,font,glyphs) of
   | ~GlyphMetadataRejected(e) => 0 | ~GlyphMetadataAccepted(m) => let val ()=glyph_metadata_dispose(m) in 1 end
-fun cuts{n:nat} .<n>. (n: int(n),b: !Buf,length: int): int =
-  if n = 0 then 0 else reject(b,@{kind=ChildPresent(),span= @{offset=8,length=length}},3,128)+cuts(n-1,b,iadd(length,1))
+fun cuts{n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,reject(b,@{kind=ChildPresent(),span= @{offset=8,length=length}},3,128)))
 fun maximum(b: !Buf): int = case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,WORD16_MAX_VALUE) of
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(m) => let
     val errors=expect(m,65534,0,0)
@@ -42,7 +42,7 @@ fun maximum(b: !Buf): int = case+ glyph_metadata_parse(b,@{kind=ChildMissing(),s
 implement lookup_test_properties() = let
   val b=lookup_test_fixture(0)
   val present: OtChild= @{kind=ChildPresent(),span= @{offset=8,length=60}}
-  val errors=properties(b)+cuts(60,b,0)+maximum(b)+reject(b,present,~1,128)+reject(b,present,3,0)+
+  val errors=properties(b)+cuts(60,b,0,0)+maximum(b)+reject(b,present,~1,128)+reject(b,present,3,0)+
     reject(b,present,3,WORD16_MODULUS)+reject(b,@{kind=ChildInvalid(),span= @{offset=0,length=0}},3,128)
   val ()=ot_fixture_put16(b,20,5)
   val malformed=reject(b,present,3,128)

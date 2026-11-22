@@ -40,14 +40,14 @@ fun overflow(f: !Font,r: !Rend,g: gmet,errors: &int >> _): Buf = let
   val ()=if igt(next.bw,0) andalso igt(next.bh,0) then () else errors := errors+1
   val ()=font_gl_read_pixels(b,g.bw,g.bh)
 in b end
-fun compare{n:nat} .<n>. (left: int(n),a: !Buf,b: !Buf,i: int): int = if left = 0 then 0 else
-  iadd(if ieq(buf_get(a,i),buf_get(b,i)) then 0 else 1,compare(left-1,a,b,iadd(i,1)))
+fun compare{n:nat} .<n>. (left: int(n),a: !Buf,b: !Buf,i: int,acc: int): int = if left = 0 then acc else
+  compare(left-1,a,b,iadd(i,1),iadd(acc,if ieq(buf_get(a,i),buf_get(b,i)) then 0 else 1))
 implement id_test_atlas(r,path) = let
   val f=font_open() val loaded=font_use_file(f,path)
   var errors: int=0
   val g=id_test_read(f,r,GlyphPrimaryFace(),cmap_gid(f,65),errors)
   val expected=reference(f,r,g,errors) and actual=overflow(f,r,g,errors)
-  val ()=errors := errors+compare(airlock_nat(buf_cap(expected)),expected,actual,0)
+  val ()=errors := errors+compare(airlock_nat(buf_cap(expected)),expected,actual,0,0)
   val ()=if loaded andalso igt(g.bw,0) andalso igt(g.bh,0) then () else errors := errors+1
   val ()=buf_free(expected) and ()=buf_free(actual)
   val ()=rend_flush(r) and ()=font_free(f)

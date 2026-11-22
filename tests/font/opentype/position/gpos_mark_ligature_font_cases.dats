@@ -43,14 +43,14 @@ in case+ root.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent
   in if ine(ot_u16(b,root.span,0),5) orelse ine(ot_u16(b,root.span,4),1) then 1 else
     case+ child.kind of | ChildMissing() => 1 | ChildInvalid() => 1
     | ChildPresent() => payload(b,child.span,glyphs,oracle,at) end end
-fun rows {n:nat} .<n>. (n: int(n),b: !Buf,h: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int): int =
-  if n = 0 then 0 else iadd(lookup(b,h,glyphs,oracle,at),rows(n-1,b,h,glyphs,oracle,iadd(at,20)))
+fun rows {n:nat} .<n>. (n: int(n),b: !Buf,h: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int,acc: int): int =
+  if n = 0 then acc else rows(n-1,b,h,glyphs,oracle,iadd(at,20),iadd(acc,lookup(b,h,glyphs,oracle,at)))
 fun reference(b: !Buf,h: OtLayoutInfo,glyphs: int,which: TestFace): int = let
   val text=case+ which of
   | LatinLigatureMarks() => "0004 0002 047E 0CB0 0000 0000 0002 0268 0000 03E0 0050 0002 047E 0CB0 0001 0000 0002 0268 0000 037C 0048 0004 047C 0CB0 0000 0000 0002 025D 046A 039C 0668 0004 047C 0CB0 0001 0000 0002 025D 046A 0093 0735"
   | ArabicLigatureMarks() => "0004 0010 0150 00ED 0000 0000 0004 005D FFC7 041F FF9C 0010 0150 00ED 0001 0000 0004 005D FFC7 0342 FF9C 0011 0163 00ED 0000 0000 0004 006F 0351 041A 02D0 0011 0163 00ED 0001 0000 0004 006F 0351 031A 02CD"
   val oracle=ot_fixture_words(text)
-  val errors=rows(4,b,h,glyphs,oracle,2)
+  val errors=rows(4,b,h,glyphs,oracle,2,0)
   val ()=buf_free(oracle)
 in errors end
 fun face(f: !SfntFace,which: TestFace): int = let val+ SfntFace(b,info)=f in

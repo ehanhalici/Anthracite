@@ -15,9 +15,9 @@ fun geometry(lh: int,width: int,height: int): int = let
   val after=ieq(search_visible_hit(g,iadd(g.resultsTop,imul(g.rows,g.rowHeight)),5),~1)
   val hit=if igt(g.rows,0) then ieq(search_visible_hit(g,g.resultsTop,5),5) else true
 in if controls andalso first andalso second andalso gap andalso outside andalso after andalso hit then 0 else 1 end
-fun sizes{n:nat} .<n>. (left: int(n),lh: int): int =
-  if left = 0 then 0 else geometry(lh,160,0)+geometry(lh,160,800)+geometry(lh,280,480)
-    +geometry(lh,800,800)+sizes(left-1,iadd(lh,1))
+fun sizes{n:nat} .<n>. (left: int(n),lh: int,acc: int): int =
+  if left = 0 then acc else sizes(left-1,iadd(lh,1),iadd(acc,geometry(lh,160,0)+geometry(lh,160,800)+geometry(lh,280,480)
+    +geometry(lh,800,800)))
 fun timeout_cases(): int = let
   val idle=ieq(search_flash_wait(0L,0L),~1)
   val initial=ieq(search_flash_wait(7L,7L+SEARCH_FLASH_DURATION_NS),1000)
@@ -25,4 +25,4 @@ fun timeout_cases(): int = let
   val exact=ieq(search_flash_wait(1000001L,1000001L),0)
   val expired=ieq(search_flash_wait(1000002L,1000001L),0)
 in if idle andalso initial andalso rounded andalso exact andalso expired then 0 else 1 end
-implement main0() = if igt(iadd(sizes(49,12),timeout_cases()),0) then exit(1) else ()
+implement main0() = if igt(iadd(sizes(49,12,0),timeout_cases()),0) then exit(1) else ()

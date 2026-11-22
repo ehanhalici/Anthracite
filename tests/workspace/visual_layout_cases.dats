@@ -36,30 +36,30 @@ fun bytes(s: string): Buf = let val n=c_strlen(s) val b=buf_make(n)
     if left = 0 then () else let val ()=buf_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,iadd(i,1)) end
   val ()=copy(airlock_nat(n),s,b,0) val ()=buf_set_len(b,n)
 in b end
-fun rows{n:nat} .<n>. (left: int(n),snapshot: !VisualRows,i: int): int =
-  if left = 0 then 0 else let val row=visual_rows_at(snapshot,i)
+fun rows{n:nat} .<n>. (left: int(n),snapshot: !VisualRows,i: int,acc: int): int =
+  if left = 0 then acc else let val row=visual_rows_at(snapshot,i)
     val+ VisualRows(text,map,lines,data,count,key,plans)=snapshot
     val starts=ilt(row.start,row.finish) orelse ieq(row.width,0)
     val bounded=ile(row.width,key.width)
-  in iadd(if starts andalso bounded then 0 else 1,rows(left-1,snapshot,iadd(i,1))) end
+  in rows(left-1,snapshot,iadd(i,1),iadd(acc,if starts andalso bounded then 0 else 1)) end
 fun snapshot(d: !Doc): int = let val state=doc_visual_take(d)
   val errors=case+ state of | None_vt() => 1 | Some_vt(s) => let val+ VisualRows(t,m,l,data,n,k,plans)=s
-  in rows(airlock_nat(n),s,0) end
+  in rows(airlock_nat(n),s,0,0) end
   val ()=doc_visual_put(d,state)
 in errors end
-fun pixel{n:nat} .<n>. (left: int(n),image: !Buf,i: int,height: int,found: &int >> _): int =
-  if left = 0 then 0 else let val at=imul(i,4)
+fun pixel{n:nat} .<n>. (left: int(n),image: !Buf,i: int,height: int,found: &int >> _,acc: int): int =
+  if left = 0 then acc else let val at=imul(i,4)
     val blue=is_selection_rgb(image,at)
     val x=imod(i,128) val y=isub(127,idiv(i,128))
     val ()=if blue then found := iadd(found,1) else ()
     val error=if blue andalso (ige(x,90) orelse ige(y,height)) then 1 else 0
-  in iadd(error,pixel(left-1,image,iadd(i,1),height,found)) end
+  in pixel(left-1,image,iadd(i,1),height,found,iadd(acc,error)) end
 fun selection(f: !Font,r: !Rend,d: !Doc,lh: int,endpos: int): int = let
   val ()=doc_set_caret_move(d,0) val ()=doc_set_caret_extend(d,endpos)
   val ()=rend_begin(r,640,480) var scratch=buf_make(256)
   val ()=visual_draw_selection(f,r,d,20,20,0,lh,scratch) val ()=rend_flush(r)
   val image=buf_make(WORD16_MODULUS) val ()=font_gl_read_pixels(image,128,128) var found: int=0
-  val errors=pixel(airlock_nat(16384),image,0,doc_line_step(d,0),found)
+  val errors=pixel(airlock_nat(16384),image,0,doc_line_step(d,0),found,0)
   val ()=buf_free(image) val ()=buf_free(scratch)
 in iadd(errors,if igt(found,0) then 0 else 1) end
 fun caret(f: !Font,d: !Doc,lh: int): int = let var scratch=buf_make(256)
@@ -226,14 +226,14 @@ fun wrap_scale(f: !Font,r: !Rend,words: int): int = let
   val ()=println!("event=wrap_scale words=",words," rows=",count," shapes=",calls," limit=",limit)
   val ()=performance_enable(0) val ()=doc_free(d)
 in errors end
-fun clip_pixels{n:nat} .<n>. (left: int(n),pixels: !Buf,i: int): int =
-  if left = 0 then 0 else let
+fun clip_pixels{n:nat} .<n>. (left: int(n),pixels: !Buf,i: int,acc: int): int =
+  if left = 0 then acc else let
     val x=imod(i,128) val y=isub(127,idiv(i,128)) val at=imul(i,4)
     val white=ieq(buf_get(pixels,at),255) andalso ieq(buf_get(pixels,iadd(at,1)),255)
       andalso ieq(buf_get(pixels,iadd(at,2)),255)
     val inside=ige(x,16) andalso ilt(x,80) andalso ige(y,32) andalso ilt(y,96)
     val error=if white = inside then 0 else 1
-  in iadd(error,clip_pixels(left-1,pixels,iadd(i,1))) end
+  in clip_pixels(left-1,pixels,iadd(i,1),iadd(acc,error)) end
 fun nested_clips(r: !Rend): int = let
   val ()=rend_begin(r,128,128)
   val ()=rend_clip_push(r,16,32,64,64) val ()=rend_clip_push(r,0,0,128,128)
@@ -243,7 +243,7 @@ fun nested_clips(r: !Rend): int = let
   val ()=rend_clip_pop(r) val ()=rend_rect(r,0,0,8,8,0x00FF00FFu)
   val ()=rend_flush(r) val pixels=buf_make(imul(imul(128,128),4))
   val ()=font_gl_read_raw(0,0,128,128,GL_RGBA,GL_UNSIGNED_BYTE,buf_ptr(pixels))
-  val errors=clip_pixels(16384,pixels,0)
+  val errors=clip_pixels(16384,pixels,0,0)
   val restored=ieq(buf_get(pixels,imul(imul(127,128),4)),0)
     andalso ieq(buf_get(pixels,iadd(imul(imul(127,128),4),1)),255)
   val ()=buf_free(pixels)
@@ -289,8 +289,8 @@ fun owned_row_plans(f: !Font,r: !Rend): int = let
   val ()=println!("event=owned_row_plans first=",first," second=",second," shapes=",calls)
   val ()=performance_enable(0) val ()=buf_free(scratch) val ()=doc_free(d)
 in if shared then 0 else 1 end
-fun rtl_row_plans{n:nat} .<n>. (left: int(n),f: !Font,rows: !VisualRows,index: int,scratch: &Buf >> _): int =
-  if left = 0 then 0 else let val row=visual_rows_at(rows,index)
+fun rtl_row_plans{n:nat} .<n>. (left: int(n),f: !Font,rows: !VisualRows,index: int,scratch: &Buf >> _,acc: int): int =
+  if left = 0 then acc else let val row=visual_rows_at(rows,index)
     val+ VisualRows(t,m,l,data,count,key,plans)=rows
     val hit=visual_plan_query(f,rows,index,20,QueryCaret(0),scratch)
     val layout=visual_plans_take(plans,index)
@@ -298,14 +298,14 @@ fun rtl_row_plans{n:nat} .<n>. (left: int(n),f: !Font,rows: !VisualRows,index: i
         val correct=ieq(row.line,1) orelse (ieq(font_span_direction(layout),1) andalso ieq(hit.base,iadd(20,isub(key.width,row.width))))
         val ()=visual_plans_put(plans,index,layout)
       in if correct then 0 else 1 end
-  in iadd(errors,rtl_row_plans(left-1,f,rows,iadd(index,1),scratch)) end
+  in rtl_row_plans(left-1,f,rows,iadd(index,1),scratch,iadd(acc,errors)) end
 fun paragraph_bidi_rows(f: !Font,r: !Rend): int = let
   val d=doc_open() val source=bytes("ببب 123 456 789 123\n") val length=buf_len(source)
   val ()=doc_insert_buf(d,source,length) val ()=buf_free(source) var scratch: Buf=buf_make(256)
   val ()=visual_layout_prepare(f,r,d,40,ViewRead) val state=doc_visual_take(d)
   val errors=case+ state of | None_vt() => 1 | Some_vt(rows) => let
     val+ VisualRows(t,m,l,data,count,key,plans)=rows
-  in iadd(if count > 2 then 0 else 1,rtl_row_plans(airlock_nat(count),f,rows,0,scratch)) end
+  in iadd(if count > 2 then 0 else 1,rtl_row_plans(airlock_nat(count),f,rows,0,scratch,0)) end
   val ()=doc_visual_put(d,state) val ()=doc_free(d) val ()=buf_free(scratch)
 in errors end
 fun embed_fixture_fill{n:nat} .<n>. (left: int(n),child: &Buf >> _,parent: &Buf >> _,i: int): void =
@@ -316,18 +316,18 @@ fun embed_fixture_fill{n:nat} .<n>. (left: int(n),child: &Buf >> _,parent: &Buf 
     val ()=buffer_append_string(parent,"![[child#^") val ()=buf_push(parent,iadd(CHAR_LOWER_A,i))
     val ()=buffer_append_string(parent,"]]\n")
   in embed_fixture_fill(left-1,child,parent,iadd(i,1)) end
-fun embed_heights{n:nat} .<n>. (left: int(n),d: !Doc,i: int,small: &int >> _,large: &int >> _): int =
-  if left = 0 then 0 else let val embedded=is_kind(doc_node_kind(d,i),KEmbed)
+fun embed_heights{n:nat} .<n>. (left: int(n),d: !Doc,i: int,small: &int >> _,large: &int >> _,acc: int): int =
+  if left = 0 then acc else let val embedded=is_kind(doc_node_kind(d,i),KEmbed)
     val height=doc_node_height(d,i)
     val ()=if embedded then (small := imin(small,height); large := imax(large,height)) else ()
-  in iadd(if embedded then 1 else 0,embed_heights(left-1,d,iadd(i,1),small,large)) end
-fun embed_file_cache{n:nat} .<n>. (fuel: int(n),cache: !Cache): int =
-  if fuel = 0 then 0 else case+ cache of | CNil() => 0
-  | CCons(p,t,w,h,rest) => embed_file_cache(fuel-1,rest)
-  | CSelection(info,path,rest) => embed_file_cache(fuel-1,rest)
-  | CWork(state,pins,rest) => embed_file_cache(fuel-1,rest)
-  | CView(path,stamp,state,rest) => embed_file_cache(fuel-1,rest)
-  | CEmbed(p,mtime,d,w,h,rest) => iadd(1,embed_file_cache(fuel-1,rest))
+  in embed_heights(left-1,d,iadd(i,1),small,large,iadd(acc,if embedded then 1 else 0)) end
+fun embed_file_cache{n:nat} .<n>. (fuel: int(n),cache: !Cache,acc: int): int =
+  if fuel = 0 then acc else case+ cache of | CNil() => acc
+  | CCons(p,t,w,h,rest) => embed_file_cache(fuel-1,rest,acc)
+  | CSelection(info,path,rest) => embed_file_cache(fuel-1,rest,acc)
+  | CWork(state,pins,rest) => embed_file_cache(fuel-1,rest,acc)
+  | CView(path,stamp,state,rest) => embed_file_cache(fuel-1,rest,acc)
+  | CEmbed(p,mtime,d,w,h,rest) => embed_file_cache(fuel-1,rest,iadd(acc,1))
 fun cached_first_byte{n:nat} .<n>. (fuel: int(n),cache: !Cache): int =
   if fuel = 0 then ~1 else case+ cache of | CNil() => ~1
   | CCons(p,t,w,h,rest) => cached_first_byte(fuel-1,rest)
@@ -375,8 +375,8 @@ fun embed_fixture_test(f: !Font,r: !Rend,root: !Buf,path: !Buf): int = let
   val total=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
   val loaded=performance_value(PERF_DOCUMENT_LOADS)=1ULL andalso performance_value(PERF_AST_PARSES)=1ULL
   var small: int=SIGNED_INT_MAX_VALUE var large: int=0
-  val count=embed_heights(airlock_nat(doc_nnodes(d)),d,0,small,large)
-  val files=embed_file_cache(128,cache)
+  val count=embed_heights(airlock_nat(doc_nnodes(d)),d,0,small,large,0)
+  val files=embed_file_cache(128,cache,0)
   val ranged=ieq(count,7) andalso igt(large,small) andalso ieq(files,1)
   val ()=performance_reset() val warm=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
   val reused=performance_value(PERF_DOCUMENT_LOADS)=0ULL andalso ieq(total,warm)
@@ -496,10 +496,10 @@ fun write_depth_chain{n:nat} .<n>. (left: int(n),root: !Buf,index: int): void =
     val length=buf_len(source) val written=fs_write_buf(buf_cstr(path),source,length)
     val ()=assertloc(ieq(written,1)) val ()=buf_free(source) val ()=buf_free(path)
   in write_depth_chain(left-1,root,iadd(index,1)) end
-fun remove_depth_chain{n:nat} .<n>. (left: int(n),root: !Buf,index: int): int =
-  if left = 0 then 0 else let val path=depth_path(root,index) val removed=fs_unlink(buf_cstr(path))
+fun remove_depth_chain{n:nat} .<n>. (left: int(n),root: !Buf,index: int,acc: int): int =
+  if left = 0 then acc else let val path=depth_path(root,index) val removed=fs_unlink(buf_cstr(path))
     val ()=buf_free(path)
-  in iadd(if ieq(removed,0) then 0 else 1,remove_depth_chain(left-1,root,iadd(index,1))) end
+  in remove_depth_chain(left-1,root,iadd(index,1),iadd(acc,if ieq(removed,0) then 0 else 1)) end
 #include "workspace/embed_scheduler_cases.hats"
 #include "workspace/embed_navigation_cases.hats"
 #include "workspace/math_geometry_cases.hats"
@@ -510,7 +510,7 @@ fun nested_embeds(f: !Font,r: !Rend,root: !Buf): int = let
   val self=nested_embed_case(f,r,root,"![[cycle-a]]\n",1)
   val missing=nested_embed_case(f,r,root,"![[missing-target]]\n",0)
   val ()=write_depth_chain(9,root,0) val depth=nested_embed_case(f,r,root,"![[depth-A]]\n",8)
-  val removed=remove_depth_chain(9,root,0) val a=fs_unlink(buf_cstr(first)) val b=fs_unlink(buf_cstr(second))
+  val removed=remove_depth_chain(9,root,0,0) val a=fs_unlink(buf_cstr(first)) val b=fs_unlink(buf_cstr(second))
   val ()=buf_free(first) val ()=buf_free(second)
 in iadd(cycle+self+missing+depth+removed,if ieq(a,0) andalso ieq(b,0) then 0 else 1) end
 fun embedded_documents(f: !Font,r: !Rend): int = let var root=buf_make(512)
@@ -603,15 +603,15 @@ fun show_row(tag: string,r: VisualRow): void = let
   val ()=print_string(" h=") val ()=print_int(r.height) val ()=print_string(" asc=") val ()=print_int(r.ascent)
   val ()=print_string(" top=") val ()=print_int(r.top)
 in print_newline() end
-fun same_rows{n:nat} .<n>. (left: int(n),a: !VisualRows,b: !VisualRows,i: int): int =
-  if left = 0 then 0 else let val ra=visual_rows_at(a,i) val rb=visual_rows_at(b,i)
+fun same_rows{n:nat} .<n>. (left: int(n),a: !VisualRows,b: !VisualRows,i: int,acc: int): int =
+  if left = 0 then acc else let val ra=visual_rows_at(a,i) val rb=visual_rows_at(b,i)
     val same=same_row(ra,rb)
     val ()=if same orelse igt(i,8) then () else (show_row("event=visual_row_mismatch full=",ra); show_row("event=visual_row_mismatch deferred=",rb))
-  in iadd(if same then 0 else 1,same_rows(left-1,a,b,iadd(i,1))) end
+  in same_rows(left-1,a,b,iadd(i,1),iadd(acc,if same then 0 else 1)) end
 fun compare_rows{x,y:bool}(a: !option_vt(VisualRows,x),b: !option_vt(VisualRows,y)): int = case+ a of
   | None_vt() => 1 | Some_vt(ra) => (case+ b of | None_vt() => 1 | Some_vt(rb) => let
       val+ VisualRows(t1,m1,l1,d1,n1,k1,p1)=ra val+ VisualRows(t2,m2,l2,d2,n2,k2,p2)=rb
-    in if ine(n1,n2) then 1 else same_rows(airlock_nat(n1),ra,rb,0) end)
+    in if ine(n1,n2) then 1 else same_rows(airlock_nat(n1),ra,rb,0,0) end)
 fun deferred_text(d: !Doc,lines: int): void = let
   fun go{n:nat} .<n>. (left: int(n),d: !Doc,i: int): void = if left = 0 then () else let
     val s=if ieq(imod(i,7),0) then "## Başlık bölümü\n"
@@ -629,15 +629,14 @@ fun drain{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,width: int,view: 
     val _=doc_layout_mode(d,lh,1,width)
     val _=pause_microseconds(200)
   in drain(left-1,f,r,d,width,view,lh) end
-fun band_exact{n:nat} .<n>. (left: int(n),d: !Doc,line: int,bottom: int): int =
-  if left = 0 then 0 else if igt(doc_line_y(d,line),bottom) then 0
-  else iadd(if igt(doc_visual_line_rows(d,line),0) then 0 else 1,band_exact(left-1,d,iadd(line,1),bottom))
-fun same_lines{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int): int =
-  if left = 0 then 0 else iadd(if ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)) then 0 else 1,
-    same_lines(left-1,a,b,iadd(i,1)))
-fun same_nodes{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int): int =
-  if left = 0 then 0 else iadd(if ieq(doc_node_y(a,i),doc_node_y(b,i)) andalso ieq(doc_node_height(a,i),doc_node_height(b,i)) then 0 else 1,
-    same_nodes(left-1,a,b,iadd(i,1)))
+fun band_exact{n:nat} .<n>. (left: int(n),d: !Doc,line: int,bottom: int,acc: int): int =
+  if left = 0 then acc else if igt(doc_line_y(d,line),bottom) then 0
+  else band_exact(left-1,d,iadd(line,1),bottom,iadd(acc,if igt(doc_visual_line_rows(d,line),0) then 0 else 1))
+fun same_lines{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int,acc: int): int =
+  if left = 0 then acc else same_lines(left-1,a,b,iadd(i,1),iadd(acc,if ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)) then 0 else 1))
+fun same_nodes{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int,acc: int): int =
+  if left = 0 then acc else same_nodes(left-1,a,b,iadd(i,1),
+    iadd(acc,if ieq(doc_node_y(a,i),doc_node_y(b,i)) andalso ieq(doc_node_height(a,i),doc_node_height(b,i)) then 0 else 1))
 fun deferred_rows_match_full(f: !Font,r: !Rend): int = let
   val width=360 val lines=80
   val full=doc_open() val () = deferred_text(full,lines) val ()=doc_set_caret_move(full,0)
@@ -648,7 +647,7 @@ fun deferred_rows_match_full(f: !Font,r: !Rend): int = let
   val view: VisualViewport= @{anchorLine= ~1,offset=0,height=imul(lh,6)}
   val _=visual_layout_prepare_band(f,r,deferred,width,ViewRead,lh,view)
   val started=visual_layout_pending(deferred)
-  val visible=band_exact(airlock_nat(lines),deferred,0,view.height)
+  val visible=band_exact(airlock_nat(lines),deferred,0,view.height,0)
   val leftover=drain(airlock_nat(25000),f,r,deferred,width,view,lh)
   val a=doc_visual_take(full) val b=doc_visual_take(deferred)
   val differ=compare_rows(a,b)
@@ -656,7 +655,7 @@ fun deferred_rows_match_full(f: !Font,r: !Rend): int = let
   val heights=if ieq(doc_layout_mode(full,lh,1,width),doc_layout_mode(deferred,lh,1,width)) then 0 else 1
   (* Deferred geometry came from incremental relayouts; it must equal a full one. *)
   val geometry=if ine(doc_nlines(full),doc_nlines(deferred)) orelse ine(doc_nnodes(full),doc_nnodes(deferred)) then 1
-    else iadd(same_lines(airlock_nat(doc_nlines(full)),full,deferred,0),same_nodes(airlock_nat(doc_nnodes(full)),full,deferred,0))
+    else iadd(same_lines(airlock_nat(doc_nlines(full)),full,deferred,0,0),same_nodes(airlock_nat(doc_nnodes(full)),full,deferred,0,0))
   val ()=print_string("event=visual_deferred pending_after_band=") val ()=print_int(started)
   val ()=print_string(" visible_pending=") val ()=print_int(visible)
   val ()=print_string(" leftover=") val ()=print_int(leftover)

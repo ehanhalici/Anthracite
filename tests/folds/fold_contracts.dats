@@ -10,11 +10,11 @@ staload "data_ast/folding/fold_region.sats"
 
 fun check_lines{n:nat} .<n>. (
   remaining: int(n),hidden: !Buf,line: int,owner: int,finish: int
-): int =
+,acc: int): int =
   if remaining > 0 then let
     val expected=if igt(line,owner) andalso ilt(line,finish) then 1 else 0
     val error=if ieq(fold_region_line_hidden(hidden,line),expected) then 0 else 1
-  in iadd(error,check_lines(remaining-1,hidden,iadd(line,1),owner,finish)) end else 0
+  in check_lines(remaining-1,hidden,iadd(line,1),owner,finish,iadd(acc,error)) end else acc
 
 fun check_one(d: !Doc,regions: !Buf,index: int): int = let
   val owner=fold_region_owner(regions,index)
@@ -23,17 +23,17 @@ fun check_one(d: !Doc,regions: !Buf,index: int): int = let
   var hidden: Buf=buf_make(1)
   val ()=fold_add(d,offset)
   val ()=fold_regions_compute_hidden(d,regions,hidden)
-  val folded=check_lines(airlock_nat(doc_nlines(d)),hidden,0,owner,finish)
+  val folded=check_lines(airlock_nat(doc_nlines(d)),hidden,0,owner,finish,0)
   val ()=fold_del(d,offset)
   val ()=fold_regions_compute_hidden(d,regions,hidden)
-  val opened=check_lines(airlock_nat(doc_nlines(d)),hidden,0,~1,0)
+  val opened=check_lines(airlock_nat(doc_nlines(d)),hidden,0,~1,0,0)
   val ()=buf_free(hidden)
   val ()=println!("region owner=",owner," end=",finish," kind=",fold_region_kind(regions,index))
 in iadd(folded,opened) end
 
-fun check_regions{n:nat} .<n>. (remaining: int(n),d: !Doc,regions: !Buf,index: int): int =
-  if remaining > 0 then iadd(check_one(d,regions,index),check_regions(remaining-1,d,regions,iadd(index,1)))
-  else 0
+fun check_regions{n:nat} .<n>. (remaining: int(n),d: !Doc,regions: !Buf,index: int,acc: int): int =
+  if remaining > 0 then check_regions(remaining-1,d,regions,iadd(index,1),iadd(acc,check_one(d,regions,index)))
+  else acc
 
 fun run(path: string): int = let
   val before=mem_live()
@@ -41,7 +41,7 @@ fun run(path: string): int = let
   val loaded=doc_load(d,path)
   var regions: Buf=buf_make(1)
   val count=fold_region_build(d,regions)
-  val errors=check_regions(airlock_nat(count),d,regions,0)
+  val errors=check_regions(airlock_nat(count),d,regions,0,0)
   val ()=buf_free(regions)
   val ()=doc_free(d)
   val health=if loaded andalso ieq(before,mem_live()) then 0 else 1

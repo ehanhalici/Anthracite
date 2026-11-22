@@ -140,11 +140,11 @@ fun cut_one(b: !Buf, length: int): int =
     case+ r of | ~FeatureParamsAccepted(p) => let val ()=ot_feature_params_dispose(p) in 0 end | ~FeatureParamsRejected(_) => 1 end
   else let val r=ot_feature_params_parse(b,tag_cv01(),child_of(b,length)) in
     case+ r of | ~FeatureParamsAccepted(p) => let val ()=ot_feature_params_dispose(p) in 1 end | ~FeatureParamsRejected(_) => 0 end
-fun sweep {n:nat} .<n>. (n: int(n), b: !Buf): int =
-  if n = 0 then 0 else iadd(cut_one(b,n-1),sweep(n-1,b))
+fun sweep {n:nat} .<n>. (n: int(n), b: !Buf,acc: int): int =
+  if n = 0 then acc else sweep(n-1,b,iadd(acc,cut_one(b,n-1)))
 fun truncations(): int = let
   val b=ot_fixture_words("0000 04E1 04E2 04E3 0002 04E4 0002 0000 4101 F600")
-  val e=sweep(airlock_nat(21),b)
+  val e=sweep(airlock_nat(21),b,0)
   val ()=buf_free(b)
 in e end
 

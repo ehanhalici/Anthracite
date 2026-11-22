@@ -21,9 +21,9 @@ staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 fun reject{kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)): int =
   case+ gsub_sequences_parse(b,s,glyphs,domain) of
   | ~SequencesRejected(e) => 0 | ~SequencesAccepted(t) => let val ()=gsub_sequences_dispose(t) in 1 end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int): int =
-  if n = 0 then 0 else reject(b,@{offset=8,length=length},8,GsubMultiple())+
-    reject(b,@{offset=8,length=length},8,GsubAlternate())+cuts(n-1,b,iadd(length,1))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,reject(b,@{offset=8,length=length},8,GsubMultiple())+
+    reject(b,@{offset=8,length=length},8,GsubAlternate())))
 fun change(at: int,value: int): int = let
   val b=sequence_fixture()
   val ()=ot_fixture_put16(b,at,value)
@@ -37,7 +37,7 @@ fun empty_multiple(): int = let
 in errors end
 implement sequence_test_errors() = let
   val b=sequence_fixture()
-  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0)+
+  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)+
     reject(b,ot_fixture_span(b),0,GsubMultiple())+reject(b,ot_fixture_span(b),WORD16_MODULUS,GsubMultiple())+
     reject(b,@{offset= ~1,length=30},8,GsubMultiple())+
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},8,GsubMultiple())

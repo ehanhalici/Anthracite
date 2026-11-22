@@ -75,10 +75,10 @@ fun check_transition(state: int,action: int): int = let
     andalso editor_fsm_is_modal(next) = (ieq(code,3) orelse ieq(code,4))
 in if ieq(code,expected) andalso named andalso payload_ok(next,action) andalso flags then 0 else 1 end
 
-fun transitions{n:nat} .<n>. (remaining: int(n),index: int): int =
+fun transitions{n:nat} .<n>. (remaining: int(n),index: int,acc: int): int =
   if remaining > 0 then let
     val errors=check_transition(idiv(index,ACTION_COUNT),imod(index,ACTION_COUNT))
-  in iadd(errors,transitions(remaining-1,iadd(index,1))) end else 0
+  in transitions(remaining-1,iadd(index,1),iadd(acc,errors)) end else acc
 
 fun check_modal_variants(): int = let
   val menus = editor_fsm_is_modal(StateMenu(MenuNone()))
@@ -111,11 +111,11 @@ fun check_payload_boundary(index: int): int = let
     andalso ieq(state_code(ignored),5) andalso ieq(ignored.splitPosition,anchor)
 in if ok then 0 else 1 end
 
-fun payload_boundaries{n:nat} .<n>. (left: int(n),index: int): int =
-  if left = 0 then 0 else iadd(check_payload_boundary(index),payload_boundaries(left-1,iadd(index,1)))
+fun payload_boundaries{n:nat} .<n>. (left: int(n),index: int,acc: int): int =
+  if left = 0 then acc else payload_boundaries(left-1,iadd(index,1),iadd(acc,check_payload_boundary(index)))
 
-fun repeated_matrix{n:nat} .<n>. (left: int(n),cases: int): int =
-  if left = 0 then 0 else iadd(transitions(airlock_nat(cases),0),repeated_matrix(left-1,cases))
+fun repeated_matrix{n:nat} .<n>. (left: int(n),cases: int,acc: int): int =
+  if left = 0 then acc else repeated_matrix(left-1,cases,iadd(acc,transitions(airlock_nat(cases),0,0)))
 
 fun prompt_value(index: int): PromptKind =
   if ieq(index,0) then PromptNone() else if ieq(index,1) then PromptNewFile()
@@ -138,17 +138,17 @@ fun check_modal_payload(index: int): int = let
     ieq(state_code(next),3) andalso ieq(prompt_number(next.prompt),variant)
     else ieq(state_code(next),4) andalso ieq(menu_number(next.menu),variant)
 in if ok then 0 else 1 end
-fun modal_payloads{n:nat} .<n>. (left: int(n),index: int): int =
-  if left = 0 then 0 else iadd(check_modal_payload(index),modal_payloads(left-1,iadd(index,1)))
+fun modal_payloads{n:nat} .<n>. (left: int(n),index: int,acc: int): int =
+  if left = 0 then acc else modal_payloads(left-1,iadd(index,1),iadd(acc,check_modal_payload(index)))
 
 implement main0() = let
   val before=mem_live()
   val cases=imul(STATE_COUNT,ACTION_COUNT)
   val boundaries=imul(PAYLOAD_BOUNDARY_COUNT,imul(PAYLOAD_BOUNDARY_COUNT,PAYLOAD_BOUNDARY_COUNT))
   val modal=imul(MODAL_KIND_COUNT,imul(MODAL_PAYLOAD_COUNT,ACTION_COUNT))
-  val errors=iadd(repeated_matrix(MATRIX_REPETITIONS,cases),
-    iadd(payload_boundaries(airlock_nat(boundaries),0),
-      iadd(modal_payloads(airlock_nat(modal),0),check_modal_variants())))
+  val errors=iadd(repeated_matrix(MATRIX_REPETITIONS,cases,0),
+    iadd(payload_boundaries(airlock_nat(boundaries),0,0),
+      iadd(modal_payloads(airlock_nat(modal),0,0),check_modal_variants())))
   val leak=if ieq(before,mem_live()) then 0 else 1
   val total=iadd(errors,leak)
   val ()=println!("event=editor_fsm_contracts transitions=",cases," repetitions=",MATRIX_REPETITIONS,

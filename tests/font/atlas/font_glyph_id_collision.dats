@@ -19,10 +19,10 @@ fun one(f: !Font,i: int,expected: int): int = let
   var g: gmet= @{ax=0,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=Off()}
   val found=cache_get_key(f,@{kind=CachePrimaryGlyph(),value=iadd(65,imul(i,1024)),ppem=16},g)
 in if ieq(found,expected) andalso (ieq(found,0) orelse ieq(g.ax,i)) then 0 else 1 end
-fun rows{n:nat} .<n>. (left: int(n),f: !Font,i: int): int =
-  if left = 0 then 0 else one(f,i,1)+rows(left-1,f,iadd(i,1))
+fun rows{n:nat} .<n>. (left: int(n),f: !Font,i: int,acc: int): int =
+  if left = 0 then acc else rows(left-1,f,iadd(i,1),iadd(acc,one(f,i,1)))
 implement id_test_cache_collision() = let val f=font_open()
   val ()=fill(25,f,0)
-  val errors=one(f,0,0)+rows(24,f,1)
+  val errors=one(f,0,0)+rows(24,f,1,0)
   val ()=font_free(f)
 in errors end

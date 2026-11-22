@@ -41,11 +41,11 @@ fun fill_layout{n:nat} .<n>. (remaining: int(n),b: &Buf >> _,i: int): void =
     val ()=layout_line_put(b,i,imul(i,3),iadd(i,1),RECORD_COUNT)
   in fill_layout(remaining-1,b,iadd(i,1)) end else ()
 
-fun check_layout{n:nat} .<n>. (remaining: int(n),b: !Buf,i: int): int =
+fun check_layout{n:nat} .<n>. (remaining: int(n),b: !Buf,i: int,acc: int): int =
   if remaining > 0 then let
     val ok=ieq(layout_line_y(b,i,RECORD_COUNT),imul(i,3))
       andalso ieq(layout_line_step(b,i,RECORD_COUNT),iadd(i,1))
-  in iadd(check(ok),check_layout(remaining-1,b,iadd(i,1))) end else 0
+  in check_layout(remaining-1,b,iadd(i,1),iadd(acc,check(ok))) end else acc
 
 fun test_layout_records(): int = let
   var b: Buf=layout_open()
@@ -53,7 +53,7 @@ fun test_layout_records(): int = let
   val ()=buf_ensure(b,layout_node_need(RECORD_COUNT,RECORD_COUNT))
   val ()=layout_node_put_y(b,RECORD_COUNT,91,RECORD_COUNT)
   val ()=layout_node_put_height(b,RECORD_COUNT,23,RECORD_COUNT)
-  val errors=check_layout(RECORD_COUNT,b,0)
+  val errors=check_layout(RECORD_COUNT,b,0,0)
   val node=ieq(layout_node_y(b,RECORD_COUNT,RECORD_COUNT),91)
     andalso ieq(layout_node_height(b,RECORD_COUNT,RECORD_COUNT),23)
   val ()=layout_cache_store(b,7,11,91,1,43)
@@ -75,17 +75,17 @@ fun test_index_records(): int = let
   val ()=buf_free(files)
 in check(ok andalso isolated) end
 
-fun bloom_bytes{n:nat} .<n>. (remaining: int(n),b: !Buf,i: int): int =
+fun bloom_bytes{n:nat} .<n>. (remaining: int(n),b: !Buf,i: int,acc: int): int =
   if remaining > 0 then let
     val ()=ix_bloom_set_trigram(b,0,i,CHAR_LOWER_A,CHAR_LOWER_Z)
     val hit=ix_bloom_test_trigram(b,0,i,CHAR_LOWER_A,CHAR_LOWER_Z)
     val other=ix_bloom_test_trigram(b,1,i,CHAR_LOWER_A,CHAR_LOWER_Z)
-  in iadd(check(hit andalso not(other)),bloom_bytes(remaining-1,b,iadd(i,1))) end else 0
+  in bloom_bytes(remaining-1,b,iadd(i,1),iadd(acc,check(hit andalso not(other)))) end else acc
 
 fun test_bloom(): int = let
   var b: Buf=buf_make(1)
   val ()=ix_bloom_ensure(b,2)
-  val errors=bloom_bytes(256,b,0)
+  val errors=bloom_bytes(256,b,0,0)
   val ()=buf_free(b)
 in errors end
 

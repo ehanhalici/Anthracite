@@ -16,15 +16,15 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_cursive_contracts.sats"
 fun reject(b: !Buf,s: OtSpan,glyphs: int): int = case+ gpos_cursive_parse(b,s,glyphs) of
   | ~CursiveRejected(e) => 0 | ~CursiveAccepted(t) => let val ()=gpos_cursive_dispose(t) in 1 end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int): int =
-  if n = 0 then 0 else iadd(reject(b,@{offset=8,length=len},10),cuts(n-1,b,iadd(len,1)))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,iadd(len,1),iadd(acc,reject(b,@{offset=8,length=len},10)))
 fun change(at: int,value: int): int = let val b=gpos_cursive_fixture()
   val ()=ot_fixture_put16(b,at,value)
   val errors=reject(b,ot_fixture_span(b),10) val ()=buf_free(b) in errors end
 fun domains(): int = let val b=gpos_cursive_fixture()
   val errors=reject(b,ot_fixture_span(b),0)+reject(b,ot_fixture_span(b),WORD16_MODULUS)+
     reject(b,@{offset= ~1,length=36},10)+reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},10)+
-    cuts(airlock_nat(isub(buf_len(b),8)),b,0)
+    cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)
   val ()=buf_free(b)
 in errors end
 fun presence(): int = let val b=ot_fixture_words("0000")

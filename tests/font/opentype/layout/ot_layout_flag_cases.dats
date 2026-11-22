@@ -32,8 +32,8 @@ fun filtering(caps: OtGdefCapabilities,expected: int): int = let
   val errors=checked(b,caps,expected)
   val ()=buf_free(b)
 in errors end
-fun kinds {n:nat} .<n>. (n: int(n),b: !Buf,code: int): int =
-  if n = 0 then 0 else let
+fun kinds {n:nat} .<n>. (n: int(n),b: !Buf,code: int,acc: int): int =
+  if n = 0 then acc else let
     val ()=ot_fixture_put16(b,132,code)
     val span=ot_fixture_span(b)
     val caps= @{classes=false,attachments=false,markSets=0}
@@ -42,14 +42,14 @@ fun kinds {n:nat} .<n>. (n: int(n),b: !Buf,code: int): int =
       else layout_reject(b,span,OtSubstitution(),caps)
     val pos: int=if ige(code,1) andalso ile(code,8) then layout_accept(b,OtPositioning(),caps)
       else layout_reject(b,span,OtPositioning(),caps)
-  in iadd(iadd(sub,pos),kinds(n-1,b,iadd(code,1))) end
+  in kinds(n-1,b,iadd(code,1),iadd(acc,iadd(sub,pos))) end
 implement layout_test_flags() = let
   val absent= @{classes=false,attachments=false,markSets=0}
   val classes= @{classes=true,attachments=false,markSets=0}
   val attached= @{classes=true,attachments=true,markSets=0}
   val sets= @{classes=false,attachments=false,markSets=1}
   val b=layout_fixture()
-  val errors=kinds(11,b,0)
+  val errors=kinds(11,b,0,0)
   val ()=buf_free(b)
 in errors+flags(1,absent,0)+flags(2,absent,1)+flags(2,classes,0)+
   flags(4,absent,1)+flags(8,absent,1)+flags(8,classes,0)+flags(256,classes,1)+

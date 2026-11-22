@@ -355,8 +355,9 @@ fun undo_crash_regression(): int = let
   val () = doc_free(doc)
 in check(ok1) end
 
-fun documents{remaining:nat} .<remaining>. (remaining: int(remaining),index: int): int =
-  if remaining > 0 then iadd(compare_document(document_case(index)),documents(remaining-1,iadd(index,1))) else undo_crash_regression()
+fun documents{remaining:nat} .<remaining>. (remaining: int(remaining),index: int,acc: int): int =
+  if remaining > 0 then documents(remaining-1,iadd(index,1),iadd(acc,compare_document(document_case(index))))
+  else iadd(acc,undo_crash_regression())
 
 fun check_chord_flow(km: !Buf): int = let
   var ca = Off: Toggle; var cm = 0: int; var ck = 0: int
@@ -482,7 +483,7 @@ in iadd(err, iadd(iadd(err_e, err_c), check(mid_ok andalso trunc_ok andalso len_
 fun run(mode: string,root: string): int =
   if ieq(c_strcmp(mode,"image"),0) then images(root)
   else if ieq(c_strcmp(mode,"config"),0) then configuration(root)
-  else if ieq(c_strcmp(mode,"document"),0) then documents(DOCUMENT_CASES,0)
+  else if ieq(c_strcmp(mode,"document"),0) then documents(DOCUMENT_CASES,0,0)
   else if ieq(c_strcmp(mode,"keymap"),0) then keymap_contracts()
   else if ieq(c_strcmp(mode,"history"),0) then history_contracts()
   else 1

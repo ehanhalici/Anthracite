@@ -33,8 +33,8 @@ fun changed(at: int,value: int): int = let
   val b=fixture() val ()=ot_fixture_put16(b,at,value)
   val errors=rejected(b,ot_fixture_span(b),128) val ()=buf_free(b)
 in errors end
-fun cuts{n:nat} .<n>. (n: int(n),b: !Buf,length: int): int =
-  if n = 0 then 0 else rejected(b,@{offset=8,length=length},128)+cuts(n-1,b,iadd(length,1))
+fun cuts{n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,rejected(b,@{offset=8,length=length},128)))
 fun special(delta: int,output: int): int = let
   val b=fixture() val ()=ot_fixture_put16(b,14,delta)
   val errors: int=case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
@@ -82,7 +82,7 @@ fun empty_lookup(): int = let
 in errors end
 implement pass_test_cached() = let
   val b=fixture()
-  val errors=inspect(b)+cuts(airlock_nat(isub(buf_len(b),8)),b,0)+rejected(b,ot_fixture_span(b),0)
+  val errors=inspect(b)+cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)+rejected(b,ot_fixture_span(b),0)
   val ()=buf_free(b)
 in errors+special(0,10)+special(65526,0)+extension()+extended_priority()+mark_set()+empty_lookup()+changed(0,2)+changed(2,32)+
   changed(8,0)+changed(24,3)+changed(28,127)+changed(30,3)+changed(36,10) end

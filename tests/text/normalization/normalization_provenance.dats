@@ -89,11 +89,11 @@ fun long_fixture(): ScalarText = let
 in case+ result of
   | ~DecodedText(text) => text | ~InvalidTextSpan() => provenance_invalid_fixture() end
 
-fun long_values {n:nat} .<n>. (n: int(n), text: !ScalarText, i: int): int =
-  if n = 0 then 0 else let
+fun long_values {n:nat} .<n>. (n: int(n), text: !ScalarText, i: int,acc: int): int =
+  if n = 0 then acc else let
     val expected = if ile(i,16384) then 768 else 789
     val correct = ieq(scalar_value(text,i),expected)
-  in iadd(if correct then 0 else 1,long_values(n-1,text,iadd(i,1))) end
+  in long_values(n-1,text,iadd(i,1),iadd(acc,if correct then 0 else 1)) end
 
 fun long_marks(data: !NormalizationData): int = let
   val source = long_fixture()
@@ -103,7 +103,7 @@ in case+ result of
   | ~CannotNormalize(error) => 1
   | ~NormalizedText(text) => let
       val valid = ieq(scalar_count(text),32769) andalso ieq(scalar_value(text,0),113)
-      val errors = if valid then long_values(WORD16_SIGN_BIT,text,1) else 1
+      val errors = if valid then long_values(WORD16_SIGN_BIT,text,1,0) else 1
       val () = scalar_dispose(text)
     in errors end end
 

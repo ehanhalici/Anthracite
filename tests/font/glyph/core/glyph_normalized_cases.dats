@@ -20,18 +20,18 @@ staload "data_text/normalization/normalization_engine.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
-fun rows{n:nat} .<n>. (left: int(n),r: !GlyphRun(0),oracle: !Buf,i: int): int =
-  if left = 0 then 0 else let val at=imul(i,8) and v=glyph_run_query(r,i)
+fun rows{n:nat} .<n>. (left: int(n),r: !GlyphRun(0),oracle: !Buf,i: int,acc: int): int =
+  if left = 0 then acc else let val at=imul(i,8) and v=glyph_run_query(r,i)
     val ok=ieq(v.core.scalar,ot_fixture_read16(oracle,at)) andalso ieq(v.core.sourceStart,ot_fixture_read16(oracle,at+2))
       andalso ieq(v.core.sourceEnd,ot_fixture_read16(oracle,at+4)) andalso ieq(v.core.cluster,ot_fixture_read16(oracle,at+6))
-  in iadd(if ok then 0 else 1,rows(left-1,r,oracle,iadd(i,1))) end
+  in rows(left-1,r,oracle,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
 fun normalized(face: !SfntFace,db: !UnicodeDb,data: !NormalizationData,source: string,want: string,limit: int): int = let
   val b=nominal_test_bytes(source) val text=nominal_test_decode(b)
   val errors: int=case+ normalization_apply(data,text,NFC()) of | ~CannotNormalize(e) => 1
     | ~NormalizedText(view) => let
       val r=nominal_test_run(face,db,view) and oracle=ot_fixture_words(want)
       val count=idiv(isub(buf_len(oracle),8),8) and meta=glyph_run_meta(r)
-      val e=iadd(rows(airlock_nat(count),r,oracle,0),if ieq(meta.live,count) andalso ieq(meta.sourceLength,limit) then 0 else 1)
+      val e=iadd(rows(airlock_nat(count),r,oracle,0,0),if ieq(meta.live,count) andalso ieq(meta.sourceLength,limit) then 0 else 1)
       val ()=glyph_run_dispose(r) and ()=buf_free(oracle) and ()=scalar_dispose(view)
     in e end
   val ()=scalar_dispose(text) and ()=buf_free(b)

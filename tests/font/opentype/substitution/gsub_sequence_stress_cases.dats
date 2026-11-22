@@ -25,13 +25,13 @@ in case+ gsub_sequences_validate(b,info,GsubMultiple(),remaining) of
   | ~None_vt() => 1 | ~Some_vt(e) => case+ e.reason of
     | OtCapacity() => 0 | OtBounds() => 1 | OtFormat() => 1 | OtGlyphDomain() => 1
     | OtOrder() => 1 | OtCoverageIndex() => 1 | OtPadding() => 1 | OtReference() => 1 | OtUnsupported() => 1 end
-fun glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,i: int): int =
-  if n = 0 then 0 else let val g=gsub_sequence_glyph(b,v,i) in
-    iadd(if ieq(g,0) then 0 else 1,glyphs(n-1,b,v,iadd(i,1))) end
+fun glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,i: int,acc: int): int =
+  if n = 0 then acc else let val g=gsub_sequence_glyph(b,v,i) in
+    glyphs(n-1,b,v,iadd(i,1),iadd(acc,if ieq(g,0) then 0 else 1)) end
 fun multiple(b: !Buf): int = case+ gsub_sequences_parse(b,ot_fixture_span(b),1,GsubMultiple()) of
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
     val v=gsub_sequences_query(b,t,0)
-    val errors: int=if not(v.matched) orelse ine(v.count,WORD16_MAX_VALUE) then 1 else glyphs(WORD16_MAX_VALUE,b,v,0)
+    val errors: int=if not(v.matched) orelse ine(v.count,WORD16_MAX_VALUE) then 1 else glyphs(WORD16_MAX_VALUE,b,v,0,0)
     val work=capacity(b,t)
     val ()=gsub_sequences_dispose(t)
   in iadd(errors,work) end

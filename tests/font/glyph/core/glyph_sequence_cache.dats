@@ -33,8 +33,8 @@ in if ok then 0 else 1 end
 fun reject{kind:int}(b: !Buf,s: OtSpan,d: GsubSequenceDomain(kind)): int =
   case+ ot_sequence_lookup_parse(b,s,128,d) of
   | ~SequenceLookupRejected(e) => 0 | ~SequenceLookupAccepted(t) => let val ()=ot_sequence_lookup_dispose(t) in 1 end
-fun cuts{n:nat} .<n>. (left: int(n),b: !Buf,i: int): int =
-  if left = 0 then 0 else reject(b,@{offset=8,length=i},GsubMultiple())+cuts(left-1,b,iadd(i,1))
+fun cuts{n:nat} .<n>. (left: int(n),b: !Buf,i: int,acc: int): int =
+  if left = 0 then acc else cuts(left-1,b,iadd(i,1),iadd(acc,reject(b,@{offset=8,length=i},GsubMultiple())))
 fun changed(at: int,value: int): int = let val b=seq_test_fixture()
   val ()=ot_fixture_put16(b,at,value)
   val errors=reject(b,ot_fixture_span(b),GsubMultiple()) val ()=buf_free(b)
@@ -49,6 +49,6 @@ fun extended(): int = let
   val ()=buf_free(b)
 in errors+mixed+other end
 implement seq_test_cache() = let val b=seq_test_fixture()
-  val errors=multiple(b)+cuts(airlock_nat(isub(buf_len(b),8)),b,0)+reject(b,ot_fixture_span(b),GsubAlternate())
+  val errors=multiple(b)+cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)+reject(b,ot_fixture_span(b),GsubAlternate())
   val ()=buf_free(b)
 in errors+extended()+changed(2,32)+changed(6,0)+changed(24,0)+changed(26,128)+changed(22,128)+changed(38,0) end

@@ -36,8 +36,8 @@ fun check(f: OtValueFormat): int = let val b=gpos_fixture_value(f) in
   case+ ot_value_parse(b,ot_fixture_span(b),8,f,iadd(8,f.size)) of
   | ~ValueRejected(e) => let val ()=buf_free(b) in 1 end
   | ~ValueAccepted(v) => let val errors=samples(b,v,f) val ()=buf_free(b) in errors end end
-fun formats {n:nat} .<n>. (n: int(n),code: int): int =
-  if n = 0 then 0 else let val errors=case+ ot_value_format(code) of
+fun formats {n:nat} .<n>. (n: int(n),code: int,acc: int): int =
+  if n = 0 then acc else let val errors=case+ ot_value_format(code) of
     | ~ValueFormatRejected() => 1 | ~ValueFormatAccepted(f) => check(f)
-  in iadd(errors,formats(n-1,iadd(code,1))) end
-implement gpos_test_values() = formats(256,0)
+  in formats(n-1,iadd(code,1),iadd(acc,errors)) end
+implement gpos_test_values() = formats(256,0,0)

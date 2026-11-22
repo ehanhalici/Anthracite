@@ -36,18 +36,17 @@ fun same_row(a: VisualRow,b: VisualRow): bool =
   ieq(a.start,b.start) andalso ieq(a.finish,b.finish) andalso ieq(a.width,b.width) andalso ieq(a.line,b.line)
   andalso ieq(a.ordinal,b.ordinal) andalso ieq(a.px,b.px) andalso ieq(a.height,b.height)
   andalso ieq(a.ascent,b.ascent) andalso ieq(a.top,b.top)
-fun same_rows{n:nat} .<n>. (left: int(n),a: !VisualRows,b: !VisualRows,i: int): int =
-  if left = 0 then 0 else iadd(if same_row(visual_rows_at(a,i),visual_rows_at(b,i)) then 0 else 1,same_rows(left-1,a,b,iadd(i,1)))
+fun same_rows{n:nat} .<n>. (left: int(n),a: !VisualRows,b: !VisualRows,i: int,acc: int): int =
+  if left = 0 then acc else same_rows(left-1,a,b,iadd(i,1),iadd(acc,if same_row(visual_rows_at(a,i),visual_rows_at(b,i)) then 0 else 1))
 fun compare_rows{x,y:bool}(a: !option_vt(VisualRows,x),b: !option_vt(VisualRows,y)): int = case+ a of
   | None_vt() => 1 | Some_vt(ra) => (case+ b of | None_vt() => 1 | Some_vt(rb) => let
       val+ VisualRows(t1,m1,l1,d1,n1,k1,p1)=ra val+ VisualRows(t2,m2,l2,d2,n2,k2,p2)=rb
-    in if ine(n1,n2) then 1 else same_rows(airlock_nat(n1),ra,rb,0) end)
-fun same_lines{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int): int =
-  if left = 0 then 0 else iadd(if ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)) then 0 else 1,
-    same_lines(left-1,a,b,iadd(i,1)))
-fun same_nodes{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int): int =
-  if left = 0 then 0 else iadd(if ieq(doc_node_y(a,i),doc_node_y(b,i)) andalso ieq(doc_node_height(a,i),doc_node_height(b,i)) then 0 else 1,
-    same_nodes(left-1,a,b,iadd(i,1)))
+    in if ine(n1,n2) then 1 else same_rows(airlock_nat(n1),ra,rb,0,0) end)
+fun same_lines{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int,acc: int): int =
+  if left = 0 then acc else same_lines(left-1,a,b,iadd(i,1),iadd(acc,if ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)) then 0 else 1))
+fun same_nodes{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int,acc: int): int =
+  if left = 0 then acc else same_nodes(left-1,a,b,iadd(i,1),
+    iadd(acc,if ieq(doc_node_y(a,i),doc_node_y(b,i)) andalso ieq(doc_node_height(a,i),doc_node_height(b,i)) then 0 else 1))
 
 fun drain{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,view: VisualViewport,lh: int): int =
   if ile(visual_layout_pending(d),0) then 0 else if left = 0 then 1 else let
@@ -69,20 +68,20 @@ fun compare_docs(a: !Doc,b: !Doc,lh: int): int = let
   val ra=doc_visual_take(a) val rb=doc_visual_take(b)
   val rows=compare_rows(ra,rb)
   val ()=doc_visual_put(a,ra) val ()=doc_visual_put(b,rb)
-  val lines=if ine(doc_nlines(a),doc_nlines(b)) then 1 else same_lines(airlock_nat(doc_nlines(a)),a,b,0)
-  val nodes=if ine(doc_nnodes(a),doc_nnodes(b)) then 1 else same_nodes(airlock_nat(doc_nnodes(a)),a,b,0)
+  val lines=if ine(doc_nlines(a),doc_nlines(b)) then 1 else same_lines(airlock_nat(doc_nlines(a)),a,b,0,0)
+  val nodes=if ine(doc_nnodes(a),doc_nnodes(b)) then 1 else same_nodes(airlock_nat(doc_nnodes(a)),a,b,0,0)
   val pending=iadd(visual_layout_pending(a),visual_layout_pending(b))
 in iadd(iadd(rows,pending),iadd(lines,nodes)) end
 
-fun runs{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,path: string,lh: int,reference: !Doc,i: int): int =
-  if left = 0 then 0 else let
+fun runs{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,path: string,lh: int,reference: !Doc,i: int,acc: int): int =
+  if left = 0 then acc else let
     val started=mono_ns()
     val d=shaped(f,r,path,lh,"1")
     val elapsed=mono_ns()-started
     val errors=compare_docs(reference,d,lh)
     val ()=println!("event=parallel_wrap_run run=",i," errors=",errors," elapsed_ns=",elapsed)
     val ()=doc_free(d)
-  in iadd(errors,runs(left-1,f,r,path,lh,reference,iadd(i,1))) end
+  in runs(left-1,f,r,path,lh,reference,iadd(i,1),iadd(acc,errors)) end
 
 fun checked(f: !Font,r: !Rend): int = let
   val lh=font_document_line_height(f,font_line_h(f))
@@ -90,7 +89,7 @@ fun checked(f: !Font,r: !Rend): int = let
   val reference=shaped(f,r,c_argv(1),lh,"0")
   val sequential=mono_ns()-started
   val before=mem_live()
-  val errors=runs(airlock_nat(imax(1,c_atoi(c_argv(2)))),f,r,c_argv(1),lh,reference,0)
+  val errors=runs(airlock_nat(imax(1,c_atoi(c_argv(2)))),f,r,c_argv(1),lh,reference,0,0)
   val leaked=isub(mem_live(),before)
   val ()=println!("event=parallel_wrap_contracts workers=",workers_count()," errors=",errors,
     " live_delta=",leaked," sequential_ns=",sequential)

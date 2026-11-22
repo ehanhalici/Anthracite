@@ -18,8 +18,8 @@ staload "font/opentype/substitution/gsub_reverse_contracts.sats"
 
 fun reject(b: !Buf,s: OtSpan,glyphs: int): int = case+ gsub_reverse_parse(b,s,glyphs) of
   | ~ReverseRejected(e) => 0 | ~ReverseAccepted(t) => let val ()=gsub_reverse_dispose(t) in 1 end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int): int =
-  if n = 0 then 0 else reject(b,@{offset=8,length=length},10)+cuts(n-1,b,iadd(length,1))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,reject(b,@{offset=8,length=length},10)))
 fun changed(at: int,value: int): int = let
   val b=reverse_fixture()
   val ()=ot_fixture_put16(b,at,value)
@@ -28,7 +28,7 @@ fun changed(at: int,value: int): int = let
 in errors end
 implement reverse_test_errors() = let
   val b=reverse_fixture()
-  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0)+reject(b,ot_fixture_span(b),0)+
+  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)+reject(b,ot_fixture_span(b),0)+
     reject(b,ot_fixture_span(b),WORD16_MODULUS)+reject(b,@{offset= ~1,length=48},10)+
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},10)
   val ()=buf_free(b)

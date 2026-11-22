@@ -21,6 +21,6 @@ fun one(map: !PropertyMap(3),plan: !ArabicMaskPlan,index: int): int = let
     in e end
   val ()=buf_free(source) and ()=buf_free(expected)
 in errors end
-fun cases{n:nat} .<n>. (n: int(n),map: !PropertyMap(3),plan: !ArabicMaskPlan,index: int): int =
-  if n = 0 then 0 else iadd(one(map,plan,index),cases(n-1,map,plan,iadd(index,1)))
-implement arabic_test_rules(map,plan) = cases(216,map,plan,0)
+fun cases{n:nat} .<n>. (n: int(n),map: !PropertyMap(3),plan: !ArabicMaskPlan,index: int,acc: int): int =
+  if n = 0 then acc else cases(n-1,map,plan,iadd(index,1),iadd(acc,one(map,plan,index)))
+implement arabic_test_rules(map,plan) = cases(216,map,plan,0,0)

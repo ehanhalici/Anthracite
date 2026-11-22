@@ -22,8 +22,8 @@ fun changed(at: int,value: int): int = let
   val errors=layout_reject(b,ot_fixture_span(b),OtSubstitution(),caps)
   val ()=buf_free(b)
 in errors end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int): int =
-  if n = 0 then 0 else layout_reject(b,@{offset=8,length=length},OtSubstitution(),caps)+cuts(n-1,b,iadd(length,1))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,layout_reject(b,@{offset=8,length=length},OtSubstitution(),caps)))
 fun small(s: string): int = let val b=ot_fixture_words(s)
   val errors=layout_accept(b,OtSubstitution(),caps)+layout_accept(b,OtPositioning(),caps)
   val ()=buf_free(b) in errors end
@@ -39,7 +39,7 @@ in errors+changed(0,2)+changed(2,2) end
 implement layout_test_structure() = let
   val b=layout_fixture()
   val errors=layout_accept(b,OtSubstitution(),caps)+layout_accept(b,OtPositioning(),caps)+
-    cuts(airlock_nat(isub(buf_len(b),8)),b,0)+outside(b)
+    cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)+outside(b)
   val ()=buf_free(b)
 in errors+versions()+small("0001 0000 000A 000C 000E 0000 0000 0000")+
   small("0001 0001 000E 0010 0012 0000 0000 0000 0000 0000")+

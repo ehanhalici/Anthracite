@@ -27,11 +27,11 @@ fun changed{kind:int}(domain: OtLayoutDomain(kind),outer: int,at: int,value: int
   val errors=layout_reject(b,ot_fixture_span(b),domain,caps)
   val ()=buf_free(b)
 in errors end
-fun cuts{n:nat} .<n>. (n: int(n),b: !Buf,length: int): int =
-  if n = 0 then 0 else layout_reject(b,@{offset=8,length=length},OtSubstitution(),caps)+cuts(n-1,b,iadd(length,1))
+fun cuts{n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,layout_reject(b,@{offset=8,length=length},OtSubstitution(),caps)))
 implement layout_test_extensions() = let
   val b=fixture()
-  val truncated=cuts(airlock_nat(isub(buf_len(b),8)),b,0)
+  val truncated=cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)
   val ()=buf_free(b)
 in valid()+truncated+changed(OtSubstitution(),7,40,2)+changed(OtSubstitution(),7,40,7)+
   changed(OtSubstitution(),7,38,2)+changed(OtSubstitution(),7,44,0)+

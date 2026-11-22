@@ -57,17 +57,17 @@ fun run_case(count: int, code: int): int = let
   val () = buf_free(b)
 in iadd(errors, if ieq(work, expected) andalso ieq(before, mem_live()) then 0 else 1) end
 
-fun exhaustive{n:nat} .<n>. (left: int(n), code: int): int =
-  if left > 0 then iadd(run_case(8, code), exhaustive(left-1, iadd(code, 1))) else 0
+fun exhaustive{n:nat} .<n>. (left: int(n), code: int,acc: int): int =
+  if left > 0 then exhaustive(left-1, iadd(code, 1),iadd(acc,run_case(8, code))) else acc
 
-fun growth{n:nat} .<n>. (left: int(n), count: int): int =
+fun growth{n:nat} .<n>. (left: int(n), count: int,acc: int): int =
   if left > 0 then let
     val errors = run_case(count, ~1)
     val () = println!("event=region_sort count=", count, " errors=", errors)
-  in iadd(errors, growth(left-1, imul(count, 2))) end else 0
+  in growth(left-1, imul(count, 2),iadd(acc,errors)) end else acc
 
 implement main0() = let
   val small = iadd(iadd(run_case(0, 0), run_case(1, 0)), run_case(8, ~2))
-  val errors = iadd(small, iadd(exhaustive(TERNARY_CASE_COUNT, 0), growth(17, 1)))
+  val errors = iadd(small, iadd(exhaustive(TERNARY_CASE_COUNT, 0,0), growth(17, 1,0)))
   val () = println!("event=region_sort_contracts errors=", errors)
 in if igt(errors, 0) then exit(1) else () end

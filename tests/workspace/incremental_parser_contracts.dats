@@ -87,23 +87,23 @@ fun edit_case(text: string, position: int, mode: EditCase, code: int): int = let
   val () = doc_free(d)
 in errors end
 
-fun positions{n:nat} .<n>. (left: int(n), text: string, position: int): int =
+fun positions{n:nat} .<n>. (left: int(n), text: string, position: int,acc: int): int =
   if left > 0 then let
     val split = split_case(text,position)
     val inserted = iadd(edit_case(text,position,InsertText(),1),edit_case(text,position,InsertLine(),2))
     val removed = iadd(edit_case(text,position,DeleteByte(),3),edit_case(text,position,ReplaceByte(),4))
-  in iadd(iadd(split,iadd(inserted,removed)),positions(left-1,text,iadd(position,1))) end else 0
+  in positions(left-1,text,iadd(position,1),iadd(acc,iadd(split,iadd(inserted,removed)))) end else acc
 
-fun fixtures{n:nat} .<n>. (left: int(n), index: int): int =
+fun fixtures{n:nat} .<n>. (left: int(n), index: int,acc: int): int =
   if left > 0 then let
     val text = fixture(index)
-    val errors = positions(airlock_nat(iadd(c_strlen(text),1)),text,0)
+    val errors = positions(airlock_nat(iadd(c_strlen(text),1)),text,0,0)
     val () = println!("event=incremental_fixture index=",index," errors=",errors)
-  in iadd(errors,fixtures(left-1,iadd(index,1))) end else 0
+  in fixtures(left-1,iadd(index,1),iadd(acc,errors)) end else acc
 
 implement main0() = let
   val before = mem_live()
-  val errors = fixtures(FIXTURE_COUNT,0)
+  val errors = fixtures(FIXTURE_COUNT,0,0)
   val ok = ieq(errors,0) andalso ieq(before,mem_live())
   val () = println!("event=incremental_parser_contracts ok=",ok)
 in if ok then () else exit(1) end

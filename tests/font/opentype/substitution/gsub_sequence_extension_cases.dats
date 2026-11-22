@@ -31,12 +31,12 @@ fun change(at: int,value: int): int = let
   val errors=reject(b,OtSubstitution())
   val ()=buf_free(b)
 in errors end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int): int =
-  if n = 0 then 0 else let
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
+  if n = 0 then acc else let
     val s= @{offset=8,length=length}
     val error: int=case+ ot_extension_parse(b,s,OtSubstitution()) of
       | ~ExtensionRejected(e) => 0 | ~ExtensionAccepted(v) => 1
-  in iadd(error,cuts(n-1,b,iadd(length,1))) end
+  in cuts(n-1,b,iadd(length,1),iadd(acc,error)) end
 fun extended_single(b: !Buf): int = case+ ot_extension_parse(b,ot_fixture_span(b),OtSubstitution()) of
   | ~ExtensionRejected(e) => 1 | ~ExtensionAccepted(v) => case+ gsub_single_parse(b,v.span,2) of
     | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
@@ -56,7 +56,7 @@ fun large(): int = let
 in errors end
 implement sequence_test_extension() = let
   val b=ot_fixture_words("0001 0001 0000 0008 0001")
-  val errors=target(b,OtSubstitution(),16)+target(b,OtPositioning(),16)+cuts(10,b,0)
+  val errors=target(b,OtSubstitution(),16)+target(b,OtPositioning(),16)+cuts(10,b,0,0)
   val ()=ot_fixture_put16(b,2,9)
   val rejected=reject(b,OtPositioning())
   val ()=buf_free(b)

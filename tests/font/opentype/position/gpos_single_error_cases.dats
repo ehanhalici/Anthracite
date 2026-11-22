@@ -16,11 +16,11 @@ staload "font/opentype/position/gpos_single_contracts.sats"
 fun reject(b: !Buf,s: OtSpan,glyphs: int): int = case+ gpos_single_parse(b,s,glyphs) of
   | ~PositionSingleRejected(e) => 0
   | ~PositionSingleAccepted(t) => let val ()=gpos_single_dispose(t) in 1 end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int): int =
-  if n = 0 then 0 else iadd(reject(b,@{offset=8,length=len},10),cuts(n-1,b,iadd(len,1)))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,iadd(len,1),iadd(acc,reject(b,@{offset=8,length=len},10)))
 fun fixture(s: string): int = let
   val b=ot_fixture_words(s)
-  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0)
+  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)
   val ()=buf_free(b)
 in errors end
 fun malformed(s: string): int = let val b=ot_fixture_words(s)

@@ -42,17 +42,17 @@ fun graph_table(b: !Buf,span: OtSpan,m: !GlyphMetadata,glyphs: int): OtSubstitut
 fun graph(b: !Buf,info: SfntInfo,m: !GlyphMetadata): OtSubstitutionGraph =
   case+ sfnt_table(b,info.tables,TableGsub()) of | ~NoSfntTable() => nominal_graph_failed()
     | ~HasSfntTable(span) => graph_table(b,span,m,info.glyphs)
-fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,previous: int,i: int): int =
-  if left = 0 then (if ieq(node,~1) then 0 else 1) else let
+fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,previous: int,i: int,acc: int): int =
+  if left = 0 then iadd(acc, (if ieq(node,~1) then 0 else 1)) else let
     val v=glyph_run_query(run,node) and at=imul(i,10)
     val mask: uint=if ilt(i,2) then 2147483649u else if ieq(i,2) then 2147483648u else 2147483652u
     val ok=ieq(v.core.glyph,ot_fixture_read16(expected,at)) andalso ieq(v.core.sourceStart,ot_fixture_read16(expected,at+2))
       andalso ieq(v.core.sourceEnd,ot_fixture_read16(expected,at+4)) andalso ieq(v.core.cluster,ot_fixture_read16(expected,at+6))
       andalso ieq(node,ot_fixture_read16(expected,at+8)) andalso g0uint_eq_uint(v.core.mask,mask)
       andalso ieq(v.core.scalar,if ieq(i,2) then 1614 else 1576) andalso ieq(v.links.previous,previous)
-  in iadd(if ok then 0 else 1,rows(left-1,run,expected,v.links.next,node,iadd(i,1))) end
+  in rows(left-1,run,expected,v.links.next,node,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
 fun check(run: !GlyphRun(1),words: string): int = let val expected=ot_fixture_words(words)
-  val errors=rows(5,run,expected,0,~1,0)
+  val errors=rows(5,run,expected,0,~1,0,0)
   val meta=glyph_run_meta(run)
   val ok=ieq(meta.live,5) andalso ieq(meta.used,5) andalso ieq(meta.sourceLength,6) andalso ieq(meta.tail,4)
   val ()=buf_free(expected)

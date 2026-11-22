@@ -25,7 +25,7 @@ fun rejected_index(index: int): int = let
   val () = buf_free(b)
 in if reads andalso unchanged then 0 else 1 end
 
-fun capacities{n:nat} .<n>. (left: int(n), capacity: int): int =
+fun capacities{n:nat} .<n>. (left: int(n), capacity: int,acc: int): int =
   if left > 0 then let
     val b = buf_make(capacity)
     val last = isub(idiv(capacity, WORD32_BYTES), 1)
@@ -34,7 +34,7 @@ fun capacities{n:nat} .<n>. (left: int(n), capacity: int): int =
     val rejected = ieq(mem_i32(buf_ptr(b), buf_cap(b), iadd(last, 1)), 0)
     val () = buf_free(b)
     val error = if valid andalso rejected then 0 else 1
-  in iadd(error, capacities(left-1, iadd(capacity, 1))) end else 0
+  in capacities(left-1, iadd(capacity, 1),iadd(acc,error)) end else acc
 
 (* Out-of-bounds Buf access must stop the process: run with one argument. *)
 fun bounds_abort(): void = let
@@ -47,7 +47,7 @@ implement main0() = if igt(c_argc(), 1) then bounds_abort() else let
   val multiply = iadd(rejected_index(idiv(TEST_INT_MAX, WORD32_BYTES)),
     rejected_index(iadd(idiv(TEST_INT_MAX, WORD32_BYTES), 1)))
   val near_end = iadd(rejected_index(2), rejected_index(~1))
-  val errors = iadd(iadd(extremes, multiply), iadd(near_end, capacities(12, 1)))
+  val errors = iadd(iadd(extremes, multiply), iadd(near_end, capacities(12, 1,0)))
   val ok = ieq(errors, 0) andalso ieq(before, mem_live())
   val () = println!("event=word_boundary_contracts ok=", ok)
 in if ok then () else exit(1) end

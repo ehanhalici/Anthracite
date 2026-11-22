@@ -41,17 +41,17 @@ in if ige(index,info.lookupCount) then 1 else let val child=ot_lookup_span(b,inf
     in case+ target.kind of
       | ChildMissing() => 1 | ChildInvalid() => 1
       | ChildPresent() => payload(b,target.span,glyphs,oracle,at) end end end end
-fun rows {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int): int =
-  if n = 0 then 0 else let
+fun rows {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int,acc: int): int =
+  if n = 0 then acc else let
     val size=ot_fixture_read16(oracle,iadd(at,4))
     val error=lookup(b,info,glyphs,oracle,at)
-  in error+rows(n-1,b,info,glyphs,oracle,iadd(at,iadd(6,imul(size,2)))) end
+  in rows(n-1,b,info,glyphs,oracle,iadd(at,iadd(6,imul(size,2))),iadd(acc,error)) end
 fun reference(font: LigatureTestFont): Buf = case+ font of
   | LigatureLatin() => ot_fixture_words("0003 0006 0CB6 0002 0C9A 0C49 0007 0CB4 0002 0C9A 0C43 0008 0BE3 0002 0049 004F")
   | LigatureArabic() => ot_fixture_words("0004 0005 0175 0002 0174 017E 000D 0131 0002 006B 012F 0027 00ED 0005 0008 0046 0044 0176 0051 0028 00EE 0003 0046 0044 0051")
 fun oracle(b: !Buf,info: OtLayoutInfo,glyphs: int,font: LigatureTestFont): int = let
   val o=reference(font)
-  val errors=rows(airlock_nat(ot_fixture_read16(o,0)),b,info,glyphs,o,2)
+  val errors=rows(airlock_nat(ot_fixture_read16(o,0)),b,info,glyphs,o,2,0)
   val ()=buf_free(o)
 in errors end
 fun gsub(b: !Buf,info: SfntInfo,font: LigatureTestFont): int = case+ sfnt_table(b,info.tables,TableGsub()) of

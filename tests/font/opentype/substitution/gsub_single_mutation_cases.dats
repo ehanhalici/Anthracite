@@ -35,11 +35,11 @@ fun bad(s: string,glyphs: int): int = let val b=ot_fixture_words(s)
   val errors=single_reject(b,ot_fixture_span(b),glyphs)
   val ()=buf_free(b)
 in errors end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int): int =
-  if n = 0 then 0 else single_reject(b,@{offset=8,length=length},8)+cuts(n-1,b,iadd(length,1))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,single_reject(b,@{offset=8,length=length},8)))
 fun truncations(s: string): int = let
   val b=ot_fixture_words(s)
-  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0)
+  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)
   val ()=buf_free(b)
 in errors end
 fun outside(): int = let

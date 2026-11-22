@@ -49,15 +49,15 @@ implement seq_test_core_cluster(run,node,glyph,source,cluster) = let val v=glyph
     andalso g0uint_eq_uint(v.core.mask,mask)
 in if ok then 0 else 1 end
 implement seq_test_core(run,node,glyph,source) = seq_test_core_cluster(run,node,glyph,source,source)
-fun list{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,previous: int,i: int): int =
-  if left = 0 then let val meta=glyph_run_meta(run) in
-    if ieq(node,~1) andalso ieq(meta.tail,previous) then 0 else 1 end else let
+fun list{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,previous: int,i: int,acc: int): int =
+  if left = 0 then iadd(acc,let val meta=glyph_run_meta(run) in
+    if ieq(node,~1) andalso ieq(meta.tail,previous) then 0 else 1 end) else let
     val v=glyph_run_query(run,node)
     val found=case+ v.kind of | GlyphPresent() => true | GlyphMissing() => false
     val ok=found andalso ieq(v.core.glyph,ot_fixture_read16(expected,imul(i,2))) andalso ieq(v.links.previous,previous)
-  in iadd(if ok then 0 else 1,list(left-1,run,expected,v.links.next,node,iadd(i,1))) end
+  in list(left-1,run,expected,v.links.next,node,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
 implement seq_test_list(run,s) = let val expected=ot_fixture_words(s)
   val count=idiv(isub(buf_len(expected),8),2) and meta=glyph_run_meta(run)
-  val errors=list(airlock_nat(count),run,expected,meta.head,~1,0)
+  val errors=list(airlock_nat(count),run,expected,meta.head,~1,0,0)
   val ()=buf_free(expected)
 in iadd(errors,if ieq(meta.live,count) then 0 else 1) end

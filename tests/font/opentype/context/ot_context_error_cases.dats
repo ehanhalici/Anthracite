@@ -17,11 +17,11 @@ staload "font/opentype/context/ot_context_contracts.sats"
 fun reject(b: !Buf,s: OtSpan,mode: OtContextMode,glyphs: int,lookups: int): int =
   case+ ot_context_parse(b,s,glyphs,lookups,OtSubstitution(),mode) of
   | ~ContextRejected(e) => 0 | ~ContextAccepted(program) => let val ()=ot_context_dispose(program) in 1 end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,mode: OtContextMode,length: int): int =
-  if n = 0 then 0 else reject(b,@{offset=8,length=length},mode,10,3)+cuts(n-1,b,mode,iadd(length,1))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,mode: OtContextMode,length: int,acc: int): int =
+  if n = 0 then acc else cuts(n-1,b,mode,iadd(length,1),iadd(acc,reject(b,@{offset=8,length=length},mode,10,3)))
 fun truncated(which: ContextFixture): int = let
   val b=context_fixture(which)
-  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,context_fixture_mode(which),0)
+  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,context_fixture_mode(which),0,0)
   val ()=buf_free(b)
 in errors end
 fun change(which: ContextFixture,at: int,value: int): int = let

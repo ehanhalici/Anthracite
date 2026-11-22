@@ -15,17 +15,17 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
 staload "data_text/source/text_source.sats"
 fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(0),text: !ScalarText,i: int,
-  missing: &int >> _,clusters: &int >> _): int = if left = 0 then 0 else let
+  missing: &int >> _,clusters: &int >> _,acc: int): int = if left = 0 then acc else let
     val v=glyph_run_query(run,i)
     val ()=if ieq(v.core.glyph,0) then missing := missing+1 else ()
     val ()=if ieq(v.core.cluster,v.core.sourceStart) then clusters := clusters+1 else ()
     val ok=ieq(v.core.scalar,scalar_value(text,i)) andalso ieq(v.core.sourceStart,scalar_start(text,i))
       andalso ieq(v.core.sourceEnd,scalar_end(text,i)) andalso g0uint_eq_uint(v.core.mask,2147483663u)
-  in iadd(if ok then 0 else 1,rows(left-1,run,text,iadd(i,1),missing,clusters)) end
+  in rows(left-1,run,text,iadd(i,1),missing,clusters,iadd(acc,if ok then 0 else 1)) end
 fun inspect(face: !SfntFace,db: !UnicodeDb,text: !ScalarText,length: int): int = let
   val run=nominal_test_run(face,db,text) val count=scalar_count(text)
   var missing: int=0 and clusters: int=0
-  val source_errors=rows(airlock_nat(count),run,text,0,missing,clusters)
+  val source_errors=rows(airlock_nat(count),run,text,0,missing,clusters,0)
   val malformed=scalar_errors(text)
   val meta=glyph_run_meta(run)
   val ok=ieq(meta.live,count) andalso ieq(meta.used,count) andalso ieq(meta.sourceLength,length)

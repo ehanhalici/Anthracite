@@ -45,18 +45,18 @@ fun subtable(b: !Buf,s: OtSpan,metadata: !GlyphMetadata,glyphs: int,input: int,o
   in case+ child.kind of
     | ChildMissing() => 1 | ChildInvalid() => 1
     | ChildPresent() => primitive(b,child.span,glyphs,input,output)+cached(b,s,metadata,glyphs,input,output) end
-fun rows{n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,reference: !Buf,i: int): int =
-  if n = 0 then 0 else let
+fun rows{n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,reference: !Buf,i: int,acc: int): int =
+  if n = 0 then acc else let
     val at=iadd(2,imul(i,6))
     val child=ot_lookup_span(b,info,ot_fixture_read16(reference,at))
     val errors: int=case+ child.kind of
       | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() =>
         subtable(b,child.span,metadata,glyphs,ot_fixture_read16(reference,iadd(at,2)),ot_fixture_read16(reference,iadd(at,4)))
-  in iadd(errors,rows(n-1,b,info,metadata,glyphs,reference,iadd(i,1))) end
+  in rows(n-1,b,info,metadata,glyphs,reference,iadd(i,1),iadd(acc,errors)) end
 fun oracle(b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,font: SingleTestFont): int = let
   val reference=single_font_oracle(font)
   val count=ot_fixture_read16(reference,0)
-  val errors=rows(airlock_nat(count),b,info,metadata,glyphs,reference,0)
+  val errors=rows(airlock_nat(count),b,info,metadata,glyphs,reference,0,0)
   val ()=buf_free(reference)
   val ()=println!("event=glyph_pass_font oracle_rows=",count," oracle_errors=",errors)
 in errors end

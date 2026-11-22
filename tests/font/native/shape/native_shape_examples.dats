@@ -9,12 +9,12 @@ fun row(p: !GlyphPositioned(1),node: int,expected: !Buf,index: int): int = let
   val ()=if ok then () else println!("event=native_shape_oracle index=",index," glyph=",v.core.glyph,
     " advance=",v.position.xAdvance," x=",v.position.xOffset," y=",v.position.yOffset)
 in if ok then 0 else 1 end
-fun rows{n:nat} .<n>. (left: int(n),p: !GlyphPositioned(1),expected: !Buf,index: int,node: int): int =
-  if left = 0 then (if ieq(node,~1) then 0 else 1) else let val v=glyph_position_query(p,node)
-  in row(p,node,expected,index)+rows(left-1,p,expected,iadd(index,1),v.links.next) end
+fun rows{n:nat} .<n>. (left: int(n),p: !GlyphPositioned(1),expected: !Buf,index: int,node: int,acc: int): int =
+  if left = 0 then iadd(acc, (if ieq(node,~1) then 0 else 1)) else let val v=glyph_position_query(p,node)
+  in rows(left-1,p,expected,iadd(index,1),v.links.next,iadd(acc,row(p,node,expected,index))) end
 fun check(p: !GlyphPositioned(1),words: string): int = let
   val expected=ot_fixture_words(words) val count=idiv(isub(buf_len(expected),8),8) val meta=glyph_position_meta(p)
-  val errors=if ieq(meta.live,count) then rows(airlock_nat(count),p,expected,0,meta.head) else 1
+  val errors=if ieq(meta.live,count) then rows(airlock_nat(count),p,expected,0,meta.head,0) else 1
   val ()=buf_free(expected)
 in errors end
 fun shaped(face: !SfntFace,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,

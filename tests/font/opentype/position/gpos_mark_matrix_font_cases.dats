@@ -44,14 +44,14 @@ in case+ root.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent
   in if ine(ot_u16(b,root.span,0),kind) orelse ine(ot_u16(b,root.span,4),1) then 1 else
     case+ child.kind of | ChildMissing() => 1 | ChildInvalid() => 1
     | ChildPresent() => payload_of(b,child.span,glyphs,kind,oracle,at) end end
-fun rows {n:nat} .<n>. (n: int(n),b: !Buf,h: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int): int =
-  if n = 0 then 0 else iadd(lookup(b,h,glyphs,oracle,at),rows(n-1,b,h,glyphs,oracle,iadd(at,18)))
+fun rows {n:nat} .<n>. (n: int(n),b: !Buf,h: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int,acc: int): int =
+  if n = 0 then acc else rows(n-1,b,h,glyphs,oracle,iadd(at,18),iadd(acc,lookup(b,h,glyphs,oracle,at)))
 fun reference(b: !Buf,h: OtLayoutInfo,glyphs: int,which: TestFace): int = let
   val text=case+ which of
   | LatinMarks() => "0004 0000 0006 0481 0486 0000 0268 0000 0270 FDE4 0003 0004 047E 0457 0000 0268 0000 0258 0000 0005 0004 047C 0457 0000 025D 046A 0298 0484 0008 0004 04D0 04B3 0001 FFF7 0474 04D1 04A0"
   | ArabicMarks() => "0006 0000 0004 016E 001C 0000 0071 0181 00E5 FFE7 0003 0004 0141 0008 0000 0046 0000 007F FFB5 0005 0004 01E7 00BF 0000 0000 0000 01F3 00DC 0008 0004 015F 0008 0000 009A 013C 0080 0161 0012 0006 0150 0141 0000 005D FFC7 0047 FF30 0017 0006 011E 011E 0000 004A 02B7 0048 03A1"
   val oracle=ot_fixture_words(text)
-  val errors=rows(airlock_nat(ot_fixture_read16(oracle,0)),b,h,glyphs,oracle,2)
+  val errors=rows(airlock_nat(ot_fixture_read16(oracle,0)),b,h,glyphs,oracle,2,0)
   val ()=buf_free(oracle)
 in errors end
 fun face(f: !SfntFace,which: TestFace): int = let val+ SfntFace(b,info)=f in

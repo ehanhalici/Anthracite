@@ -44,13 +44,13 @@ in case+ child.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresen
   (case+ ot_fixture_read16(oracle,at) of
   | 2 => multiple(b,child.span,m,glyphs,input,oracle,iadd(at,8),count)
   | 3 => alternate(b,child.span,m,glyphs,input,oracle,iadd(at,8),count) | _ => 1) end
-fun rows{n:nat} .<n>. (left: int(n),b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,oracle: !Buf,at: int): int =
-  if left = 0 then 0 else let val errors=row(b,h,m,glyphs,oracle,at)
+fun rows{n:nat} .<n>. (left: int(n),b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,oracle: !Buf,at: int,acc: int): int =
+  if left = 0 then acc else let val errors=row(b,h,m,glyphs,oracle,at)
     val count=ot_fixture_read16(oracle,iadd(at,6))
-  in errors+rows(left-1,b,h,m,glyphs,oracle,iadd(at,iadd(8,imul(count,2)))) end
+  in rows(left-1,b,h,m,glyphs,oracle,iadd(at,iadd(8,imul(count,2))),iadd(acc,errors)) end
 fun reference(b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int): int = let
   val oracle=ot_fixture_words("0007 0003 0001 008C 0002 00A0 0084 0002 000F 0266 0002 000E 0141 0002 0010 02EA 0002 003C 0137 0002 0017 000E 0001 0013 0002 0018 000E 0001 0010 0002 0019 0008 0001 0009 0002 001C 02D9 0001 0030")
-  val errors=rows(7,b,h,m,glyphs,oracle,2)
+  val errors=rows(7,b,h,m,glyphs,oracle,2,0)
   val ()=buf_free(oracle)
 in errors end
 fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_table(b,info.tables,TableGdef()) of

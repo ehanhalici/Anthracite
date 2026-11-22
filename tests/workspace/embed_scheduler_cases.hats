@@ -1,12 +1,12 @@
-fun scheduler_pages{n:nat} .<n>. (left: int(n),root: !Buf,index: int,remove: bool,contents: string): int =
-  if left = 0 then 0 else let
+fun scheduler_pages{n:nat} .<n>. (left: int(n),root: !Buf,index: int,remove: bool,contents: string,acc: int): int =
+  if left = 0 then acc else let
     val path=depth_path(root,index)
     val result=if remove then fs_unlink(buf_cstr(path)) else let
       val text=bytes(contents) val length=buf_len(text)
       val written=fs_write_buf(buf_cstr(path),text,length) val ()=buf_free(text)
     in if ieq(written,1) then 0 else 1 end
     val ()=buf_free(path)
-  in iadd(if ieq(result,0) then 0 else 1,scheduler_pages(left-1,root,iadd(index,1),remove,contents)) end
+  in scheduler_pages(left-1,root,iadd(index,1),remove,contents,iadd(acc,if ieq(result,0) then 0 else 1)) end
 fun scheduler_frame(f: !Font,r: !Rend,d: !Doc,root: !Buf,cache: &Cache >> _,scratch: &Buf >> _,scroll: int): void = let
   val ()=rend_begin(r,640,480)
 in draw_doc(f,r,d,0,36,640,120,scroll,font_line_h(f),root,cache,scratch,ViewRead) end
@@ -49,11 +49,17 @@ fun scheduled_pins_saved{n:nat} .<n>. (left: int(n),pins: !EmbedPins,cache: !Cac
   if left = 0 then false else case+ pins of | EmbedPinsNil() => true
   | EmbedPinsCons(path,stamp,key,rest) => let val ()=count := iadd(count,1)
     in scheduled_view_exists(512,cache,path,stamp,key) andalso scheduled_pins_saved(left-1,rest,cache,count) end
-fun copy_scheduled_pins{n:nat} .<n>. (left: int(n),pins: !EmbedPins): EmbedPins =
-  if left = 0 then EmbedPinsNil() else case+ pins of | EmbedPinsNil() => EmbedPinsNil()
+fun copy_pins_into{n:nat} .<n>. (left: int(n),pins: !EmbedPins,dst: &EmbedPins? >> EmbedPins): void =
+  if left = 0 then dst := EmbedPinsNil() else case+ pins of | EmbedPinsNil() => dst := EmbedPinsNil()
   | EmbedPinsCons(path,stamp,key,rest) => let var copy: Buf=buf_make(buf_len(path))
       val ()=buffer_append_range(copy,path,0,buf_len(path))
-    in EmbedPinsCons(copy,stamp,key,copy_scheduled_pins(left-1,rest)) end
+      val ()=dst := EmbedPinsCons(copy,stamp,key,_)
+      val+ EmbedPinsCons(_,_,_,tail)=dst
+      val ()=copy_pins_into(left-1,rest,tail) prval ()=fold@(dst)
+    in () end
+fun copy_scheduled_pins{n:nat}(left: int(n),pins: !EmbedPins): EmbedPins = let
+  var copy: EmbedPins? val ()=copy_pins_into(left,pins,copy)
+in copy end
 fun snapshot_scheduled_pins{n:nat} .<n>. (left: int(n),cache: !Cache): EmbedPins =
   if left = 0 then EmbedPinsNil() else case+ cache of | CNil() => EmbedPinsNil()
   | CWork(s,pins,rest) => copy_scheduled_pins(128,pins)
@@ -81,7 +87,7 @@ fun overscan_closure_frame(f: !Font,r: !Rend,d: !Doc,root: !Buf,cache: &Cache >>
   val ()=rend_begin(r,640,480)
 in draw_doc(f,r,d,0,36,640,imul(iadd(lh,8),2),0,font_line_h(f),root,cache,scratch,ViewRead) end
 fun overscan_closure_case(f: !Font,r: !Rend,root: !Buf): int = let
-  val created=scheduler_pages(5,root,0,false,"short\n")
+  val created=scheduler_pages(5,root,0,false,"short\n",0)
   val source=bytes("![[depth-A]]\n![[depth-B]]\n![[depth-C]]\n![[depth-D]]\n![[depth-E]]\n")
   val d=doc_open() val length=buf_len(source) val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
   val scope: EmbedWorkScope= @{active=false,document=the_null_ptr,anchorLine= ~1,scroll=0,height=0,foreground=true,childDelta=0,band=EmbedWorkVisible()}
@@ -94,12 +100,12 @@ fun overscan_closure_case(f: !Font,r: !Rend,root: !Buf): int = let
   val warm=performance_value(PERF_DOCUMENT_LOADS)=0ULL andalso performance_value(PERF_WRAP_BUILDS)=0ULL andalso performance_value(PERF_LAYOUT_BUILDS)=0ULL
   val after=cache_embed_stats(cache) val stable=ieq(height,doc_layout_cache_height(d)) andalso ieq(first.documents,after.documents)
   val ()=performance_enable(0) val ()=cache_free(cache) val ()=buf_free(scratch) val ()=doc_free(d)
-  val removed=scheduler_pages(5,root,0,true,"")
+  val removed=scheduler_pages(5,root,0,true,"",0)
   val ()=println!("event=overscan_closure ready=",ready," warm=",warm," stable=",stable," documents=",first.documents)
 in iadd(created+removed,if ready andalso warm andalso stable andalso igt(first.documents,0) andalso ilt(first.documents,5) then 0 else 1) end
 fun scheduler_fixture(f: !Font,r: !Rend,root: !Buf): int = let
   val closure=overscan_closure_case(f,r,root)
-  val created=scheduler_pages(5,root,0,false,"alpha\nbeta\ngamma\ndelta\nepsilon\nzeta\n")
+  val created=scheduler_pages(5,root,0,false,"alpha\nbeta\ngamma\ndelta\nepsilon\nzeta\n",0)
   val hidden=hidden_embed_schedule(f,r,root)
   val source=bytes("![[depth-A]]\n![[depth-B]]\n![[depth-C]]\n![[depth-D]]\n![[depth-E]]\n")
   val d=doc_open() val length=buf_len(source) val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
@@ -116,6 +122,6 @@ fun scheduler_fixture(f: !Font,r: !Rend,root: !Buf): int = let
   val pinned=scheduler_visible_pins(f,r,d,root,cache,scratch)
   val stable=scheduler_anchor(f,r,d,root,cache,scratch)
   val ()=cache_free(cache) val ()=buf_free(scratch)
-  val removed=scheduler_pages(5,root,0,true,"")
+  val removed=scheduler_pages(5,root,0,true,"",0)
   val ()=println!("event=embed_scheduler deferred=",deferred," drained=",drained," limited=",limited," reached=",reached," anchor=",stable," pins=",pinned)
 in iadd(created+removed+hidden+closure,if deferred andalso drained andalso limited andalso reached andalso stable andalso pinned then 0 else 1) end

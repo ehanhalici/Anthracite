@@ -20,17 +20,17 @@ staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
-fun view_glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,oracle: !Buf,at: int,i: int): int =
-  if n = 0 then 0 else let
+fun view_glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,oracle: !Buf,at: int,i: int,acc: int): int =
+  if n = 0 then acc else let
     val expected=ot_fixture_read16(oracle,iadd(at,imul(i,2)))
     val actual=gsub_sequence_glyph(b,v,i)
-  in iadd(if ieq(expected,actual) then 0 else 1,view_glyphs(n-1,b,v,oracle,at,iadd(i,1))) end
+  in view_glyphs(n-1,b,v,oracle,at,iadd(i,1),iadd(acc,if ieq(expected,actual) then 0 else 1)) end
 fun payload{kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind),
   oracle: !Buf,at: int,input: int,count: int): int = case+ gsub_sequences_parse(b,s,glyphs,domain) of
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
     val v=gsub_sequences_query(b,t,input)
     val errors: int=if not(v.matched) orelse ine(v.count,count) then 1
-      else view_glyphs(airlock_nat(count),b,v,oracle,at,0)
+      else view_glyphs(airlock_nat(count),b,v,oracle,at,0,0)
     val ()=gsub_sequences_dispose(t)
   in errors end
 fun payload_of(b: !Buf,s: OtSpan,glyphs: int,raw: int,oracle: !Buf,at: int,input: int,count: int): int = case+ raw of
@@ -49,14 +49,14 @@ in if ige(index,info.lookupCount) then 1 else let val child=ot_lookup_span(b,inf
     in case+ target.kind of
       | ChildMissing() => 1 | ChildInvalid() => 1
       | ChildPresent() => payload_of(b,target.span,glyphs,raw,oracle,iadd(at,8),input,count) end end end end
-fun rows {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int): int =
-  if n = 0 then 0 else let
+fun rows {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int,acc: int): int =
+  if n = 0 then acc else let
     val count=ot_fixture_read16(oracle,iadd(at,6))
     val errors=lookup(b,info,glyphs,oracle,at)
-  in errors+rows(n-1,b,info,glyphs,oracle,iadd(at,iadd(8,imul(count,2)))) end
+  in rows(n-1,b,info,glyphs,oracle,iadd(at,iadd(8,imul(count,2))),iadd(acc,errors)) end
 fun reference(b: !Buf,info: OtLayoutInfo,glyphs: int): int = let
   val oracle=ot_fixture_words("0007 0003 0001 008C 0002 00A0 0084 0002 000F 0266 0002 000E 0141 0002 0010 02EA 0002 003C 0137 0002 0017 000E 0001 0013 0002 0018 000E 0001 0010 0002 0019 0008 0001 0009 0002 001C 02D9 0001 0030")
-  val errors=rows(7,b,info,glyphs,oracle,2)
+  val errors=rows(7,b,info,glyphs,oracle,2,0)
   val ()=buf_free(oracle)
 in errors end
 fun gsub(b: !Buf,info: SfntInfo): int = case+ sfnt_table(b,info.tables,TableGsub()) of
