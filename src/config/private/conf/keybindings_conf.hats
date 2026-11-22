@@ -30,8 +30,8 @@ in
   end
 end
 
-fun extract_cmd_before(
-  content: !Buf, kpos: int, rbrace: int, cbuf: &Buf >> Buf
+fun extract_cmd_before{n:nat}(
+  content: !BufN(n), kpos: int, rbrace: int, cbuf: &Buf >> Buf
 ): bool = let
   val cpos = find_substr(content, KEY_BIND_CMD, kpos)
 in
@@ -45,7 +45,7 @@ fun maybe_apply_parsed(
 ): void =
   if ok_k andalso ok_c then apply_parsed_keybinding(kbuf, cbuf, km) else ()
 
-fun parse_one_keybinding(content: !Buf, kpos: int, rbrace: int, km: &Buf >> _): void = let
+fun parse_one_keybinding{n:nat}(content: !BufN(n), kpos: int, rbrace: int, km: &Buf >> _): void = let
   var kbuf = buf_make(BUF_SZ_NAME)
   var cbuf = buf_make(BUF_SZ_NAME)
   val ok_k = extract_str_after(content, iadd(kpos, KEY_BIND_KEY_LEN), kbuf)
@@ -58,8 +58,8 @@ end
 
 (* left bounds the bytes still to scan (len - cursor); every binding moves the
    cursor forward by at least KEY_BIND_KEY_LEN. *)
-fun parse_keybindings_left {k:nat} .<k>. (
-  left: int(k), content: !Buf, cursor: int, km: &Buf >> _
+fun parse_keybindings_left {n,k:nat} .<k>. (
+  left: int(k), content: !BufN(n), cursor: int, km: &Buf >> _
 ): void =
   if left = 0 then ()
   else let
@@ -67,7 +67,7 @@ fun parse_keybindings_left {k:nat} .<k>. (
   in
     if ilt(kpos, 0) then ()
     else let
-      val rbrace = skip_to_char(content, kpos, buf_len(content), CHAR_RBRACE)
+      val rbrace = skip_to_char(content, kpos, bufn_len(content), CHAR_RBRACE)
       val () = parse_one_keybinding(content, kpos, rbrace, km)
     in
       parse_keybindings_left(left - 1, content, iadd(kpos, KEY_BIND_KEY_LEN), km)
@@ -82,12 +82,17 @@ in
   buf_free(def_json)
 end
 
+fun parse_keybindings_indexed(content: &Buf >> Buf, km: &Buf >> _): void = let
+  val () = buf_index_var(content)
+  val () = parse_keybindings_left(airlock_nat(bufn_len(content)), content, 0, km)
+in buf_unindex_var(content) end
+
 fun load_or_init_keybindings(kpath: !Buf, content: &Buf >> Buf, km: &Buf >> _): void = let
   val kp = buffer_c_string(kpath)
   val has_path = igt(buf_len(kpath), 0)
   val r_ok = if has_path then read_file(kp, content) else false
 in
-  if r_ok then parse_keybindings_left(airlock_nat(buf_len(content)), content, 0, km)
+  if r_ok then parse_keybindings_indexed(content, km)
   else if has_path then (if ieq(fs_exists(kp), 0) then write_default_keybindings(kp) else ())
   else ()
 end

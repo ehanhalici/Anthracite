@@ -65,103 +65,80 @@ in
   else init_dirs_sub(base, home, hlen)
 end
 
-(* left = slen - k pattern bytes remain; each step compares one. *)
-fun match_at_left {k:nat} .<k>. (left: int(k), b: !Buf, p: int, k: int, n: int, s: string): bool =
-  if left = 0 then true
-  else if ige(iadd(p, k), n) then false
-  else if ine(buf_get(b, iadd(p, k)), c_str_byte(s, k)) then false
-  else match_at_left(left - 1, b, p, iadd(k, 1), n, s)
+(* The scanners read an indexed view of the text (BufN): it holds m bytes inside
+   its capacity n and every position below is a static index <= m, so each byte
+   read is proven. A dynamic position is parsed once per call (airlock_nat). *)
+fun match_n{n,p,i,k:nat | p+k <= n; i <= k} .<k-i>. (b: !BufN(n), p: int(p), s: string, i: int(i), k: int(k)): bool =
+  if i < k then (if ieq(bufn_get(b, p+i), c_str_byte(s, i)) then match_n(b, p, s, i+1, k) else false) else true
 
-fun match_at(b: !Buf, p: int, k: int, slen: int, n: int, s: string): bool =
-  match_at_left(airlock_nat(imax(0, isub(slen, k))), b, p, k, n, s)
+(* Start positions p .. m-sl-1 are tried. *)
+fun search_n{n,m,p,sl:nat | p <= m; m <= n} .<m-p>. (b: !BufN(n), m: int(m), p: int(p), sl: int(sl), s: string): int =
+  if p + sl < m then (if match_n(b, p, s, 0, sl) then p else search_n(b, m, p+1, sl, s)) else ~1
 
-(* left = n - slen - p start positions remain; each step tries one. *)
-fun search_substr_left {k:nat} .<k>. (left: int(k), b: !Buf, p: int, slen: int, n: int, s: string): int =
-  if left = 0 then ~1
-  else if match_at(b, p, 0, slen, n, s) then p
-  else search_substr_left(left - 1, b, iadd(p, 1), slen, n, s)
+fun find_substr{n:nat}(b: !BufN(n), s: string, from_i: int): int = let
+  val m = bufn_len(b)
+  val [sl:int] sl = airlock_nat(c_strlen(s))
+  val p = airlock_nat(from_i)
+in if p <= m then search_n(b, m, p, sl, s) else ~1 end
 
-fun search_substr(b: !Buf, p: int, slen: int, n: int, s: string): int =
-  search_substr_left(airlock_nat(imax(0, isub(isub(n, slen), p))), b, p, slen, n, s)
+fun scan_char{n,e,i:nat | i <= e; e <= n} .<e-i>. (b: !BufN(n), e: int(e), i: int(i), ch: int): [q:nat | i <= q; q <= e] int(q) =
+  if i < e then (if ieq(bufn_get(b, i), ch) then i else scan_char(b, e, i+1, ch)) else i
 
-fun find_substr(b: !Buf, s: string, from_i: int): int = let
-  val n = buf_len(b)
-  val slen = c_strlen(s)
-in
-  search_substr(b, from_i, slen, n, s)
-end
+(* The scan end never passes the text: every caller gives buf_len or a position found inside it. *)
+fun skip_in{n,m:nat | m <= n}(b: !BufN(n), m: int(m), i: int, n_end: int, ch: int): int = let
+  val p = airlock_nat(i)
+  val [e:int] e = airlock_int(n_end)
+in if e < 0 then p
+  else if e <= m then (if p <= e then scan_char(b, e, p, ch) else p)
+  else (if p <= m then scan_char(b, m, p, ch) else p) end
 
-fun skip_to_char_left {k:nat} .<k>. (left: int(k), b: !Buf, i: int, ch: int): int =
-  if left = 0 then i
-  else if ieq(buf_get(b, i), ch) then i
-  else skip_to_char_left(left - 1, b, iadd(i, 1), ch)
+fun skip_to_char{n:nat}(b: !BufN(n), i: int, n_end: int, ch: int): int = skip_in(b, bufn_len(b), i, n_end, ch)
 
-fun skip_to_char(b: !Buf, i: int, n: int, ch: int): int =
-  skip_to_char_left(airlock_nat(imax(0, isub(n, i))), b, i, ch)
+fun space_char(c: int): bool = ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF)
 
-fun skip_spaces_left {k:nat} .<k>. (left: int(k), b: !Buf, i: int): int =
-  if left = 0 then i
-  else let
-    val c = buf_get(b, i)
-  in
-    if ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF) then skip_spaces_left(left - 1, b, iadd(i, 1))
-    else i
-  end
+fun scan_space{n,e,i:nat | i <= e; e <= n} .<e-i>. (b: !BufN(n), e: int(e), i: int(i)): [q:nat | i <= q; q <= e] int(q) =
+  if i < e then (if space_char(bufn_get(b, i)) then scan_space(b, e, i+1) else i) else i
 
-fun skip_spaces(b: !Buf, i: int, n: int): int =
-  skip_spaces_left(airlock_nat(imax(0, isub(n, i))), b, i)
+fun scan_digits{n,e,i:nat | i <= e; e <= n} .<e-i>. (b: !BufN(n), e: int(e), i: int(i), acc: int): int =
+  if i < e then (let val c = bufn_get(b, i) in
+    if ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE) then scan_digits(b, e, i+1, iadd(imul(acc, 10), isub(c, CHAR_ZERO)))
+    else acc end) else acc
 
-(* left = n - i bytes remain; has_digit is false only before the first digit. *)
-fun parse_digits_sub_left {k:nat} .<k>. (left: int(k), b: !Buf, i: int, acc: int, has_digit: bool): int =
-  if left = 0 then (if has_digit then acc else 0)
-  else let
-    val c = buf_get(b, i)
-  in
-    if ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE) then
-      parse_digits_sub_left(left - 1, b, iadd(i, 1), iadd(imul(acc, 10), isub(c, CHAR_ZERO)), true)
-    else
-      acc
-  end
+fun past_colon{m,c:nat | c <= m}(m: int(m), c: int(c)): [q:nat | q <= m] int(q) = if c < m then c+1 else c
 
-fun parse_digits_sub(b: !Buf, i: int, n: int, acc: int, has_digit: bool): int =
-  parse_digits_sub_left(airlock_nat(imax(0, isub(n, i))), b, i, acc, has_digit)
+fun signed_at{n,m,s:nat | s <= m; m <= n}(b: !BufN(n), m: int(m), start: int(s), default_val: int): int =
+  if start < m then (let val neg = ieq(bufn_get(b, start), CHAR_MINUS)
+    val v = (if neg then scan_digits(b, m, start+1, 0) else scan_digits(b, m, start, 0))
+    in if neg then isub(0, v) else v end)
+  else default_val
 
-fun extract_str_after(b: !Buf, pos: int, dst: &Buf >> Buf): bool = let
-  val n = buf_len(b)
-  val i = skip_to_char(b, pos, n, CHAR_QUOTE)
-in
-  if ige(i, n) then false
-  else let
-    val start = iadd(i, 1)
-    val end_i = skip_to_char(b, start, n, CHAR_QUOTE)
-  in
-    if ige(end_i, n) then false
-    else let
-      val () = buffer_clear(dst)
-      val () = buffer_append_range(dst, b, start, end_i)
-    in
-      true
-    end
-  end
-end
+fun extract_int_after{n:nat}(b: !BufN(n), pos: int, default_val: int): int = let
+  val m = bufn_len(b)
+  val p = airlock_nat(pos)
+in if p <= m then let
+    val after_c = past_colon(m, scan_char(b, m, p, CHAR_COLON))
+  in signed_at(b, m, scan_space(b, m, after_c), default_val) end
+  else default_val end
 
-fun extract_int_after(b: !Buf, pos: int, default_val: int): int = let
-  val n = buf_len(b)
-  val colon = skip_to_char(b, pos, n, CHAR_COLON)
-  val after_c = if ilt(colon, n) then iadd(colon, 1) else colon
-  val start = skip_spaces(b, after_c, n)
-in
-  if ige(start, n) then default_val
-  else let
-    val is_neg = ieq(buf_get(b, start), CHAR_MINUS)
-    val num_start = if is_neg then iadd(start, 1) else start
-    val v = parse_digits_sub(b, num_start, n, 0, false)
-  in
-    if is_neg then isub(0, v) else v
-  end
-end
+fun push_range{n,i,j:nat | i <= j; j <= n} .<j-i>. (dst: &Buf >> Buf, src: !BufN(n), i: int(i), j: int(j)): void =
+  if i < j then let val () = buf_push(dst, bufn_get(src, i)) in push_range(dst, src, i+1, j) end else ()
 
-fun parse_active_vault(read_ok: Toggle, content: !Buf, dst: &Buf >> Buf): bool =
+fun string_from{n,m,s:nat | s <= m; m <= n}(b: !BufN(n), m: int(m), start: int(s), dst: &Buf >> Buf): bool = let
+  val stop = scan_char(b, m, start, CHAR_QUOTE)
+in if stop >= m then false else let
+    val () = buffer_clear(dst)
+    val () = push_range(dst, b, start, stop)
+  in true end end
+
+fun extract_str_after{n:nat}(b: !BufN(n), pos: int, dst: &Buf >> Buf): bool = let
+  val m = bufn_len(b)
+  val p = airlock_nat(pos)
+in if p <= m then let
+    val i = scan_char(b, m, p, CHAR_QUOTE)
+  in if i >= m then false else string_from(b, m, i+1, dst) end
+  else false end
+
+fun parse_active_vault{n:nat}(read_ok: Toggle, content: !BufN(n), dst: &Buf >> Buf): bool =
   if is_on(read_ok) then let
     val pos = find_substr(content, KEY_ACTIVE_VAULT, 0)
   in
@@ -192,7 +169,9 @@ in
   end else let
     var content = buf_make(BUF_SZ_CONTENT)
     val read_ok = read_vaults_json(base, content)
+    val () = buf_index_var(content)
     val res = parse_active_vault(toggle_of(read_ok), content, dst)
+    val () = buf_unindex_var(content)
     val () = buf_free(content)
   in
     res
