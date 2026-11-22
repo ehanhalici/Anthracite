@@ -4,14 +4,17 @@ fun extract_vault_name(content: !Buf, p_pos: int, tmp_p: !Buf, tmp_n: &Buf >> Bu
 in
 end
 
+(* The record table grows to hold record idx (bufn_reserve proves the four
+   words fit), so the writes carry no run-time index check. *)
 fun record_vault_meta(meta: &Buf >> Buf, cnt: &int >> int, poff: int, plen: int, noff: int, nlen: int): void = let
-  val idx = cnt
-  val base_word = imul(idx, VAULT_META_STRIDE_WORDS)
-  val () = buf_ensure(meta, iadd(imul(idx, VAULT_META_STRIDE_BYTES), VAULT_META_STRIDE_BYTES))
-  val () = buf_set32(meta, iadd(base_word, VAULT_META_FIELD_POFF), poff)
-  val () = buf_set32(meta, iadd(base_word, VAULT_META_FIELD_PLEN), plen)
-  val () = buf_set32(meta, iadd(base_word, VAULT_META_FIELD_NOFF), noff)
-  val () = buf_set32(meta, iadd(base_word, VAULT_META_FIELD_NLEN), nlen)
+  val idx = airlock_nat(imax(0, cnt))
+  val () = buf_index_var(meta)
+  val () = bufn_reserve(meta, VAULT_META_STRIDE_BYTES * (idx + 1))
+  val () = bufn_set32(meta, VAULT_META_STRIDE_WORDS * idx + VAULT_META_FIELD_POFF, poff)
+  val () = bufn_set32(meta, VAULT_META_STRIDE_WORDS * idx + VAULT_META_FIELD_PLEN, plen)
+  val () = bufn_set32(meta, VAULT_META_STRIDE_WORDS * idx + VAULT_META_FIELD_NOFF, noff)
+  val () = bufn_set32(meta, VAULT_META_STRIDE_WORDS * idx + VAULT_META_FIELD_NLEN, nlen)
+  val () = buf_unindex_var(meta)
   val () = cnt := iadd(cnt, 1)
 in
 end

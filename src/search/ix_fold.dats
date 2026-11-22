@@ -104,17 +104,6 @@ fun fold_loop_copy{c,p,en:nat | p <= en; en <= c} .<en-p>. (src: !BufN(c), base:
     fold_loop_copy(src, base, nxt, en, dst, omap)
   end else ()
 
-(* [st, en) is checked once against the capacity; a range outside it stops the
-   process, as the per-byte accessor did. *)
-fun fold_span_open{c:nat}(src: !BufN(c), base: int, st: int, en: int, dst: &Buf >> _, omap: &Buf >> _): void = let
-  val s = airlock_int(st)
-  val e = airlock_int(en)
-in
-  if s >= 0 then (if s <= e then (if e <= bufn_capacity(src) then fold_loop_copy(src, base, s, e, dst, omap) else anth_die_void())
-    else anth_die_void())
-  else anth_die_void()
-end
-
 fun fold_loop_doc_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): void =
   if left = 0 then ()
   else if ilt(p, en) then let
@@ -122,6 +111,10 @@ fun fold_loop_doc_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int, en: int, ds
   in
     fold_loop_doc_left(left - 1, d, nxt, en, dst, omap)
   end else ()
+
+(* The owned copy holds bufn_len bytes inside its capacity (proven by the type). *)
+fun fold_whole_copy{c:nat}(src: !BufN(c), base: int, dst: &Buf >> _, omap: &Buf >> _): void =
+  fold_loop_copy(src, base, 0, bufn_len(src), dst, omap)
 
 implement fold_range_buf(src, st, en, dst, omap) = let
   val span = isub(en, st)
@@ -134,7 +127,7 @@ in
     var copy = buf_make(span)
     val () = buf_append_at(copy, src, st, span)
     val () = buf_index_var(copy)
-    val () = fold_span_open(copy, st, 0, span, dst, omap)
+    val () = fold_whole_copy(copy, st, dst, omap)
     val () = buf_unindex_var(copy)
   in
     buf_free(copy)
@@ -163,6 +156,6 @@ in
     val () = buf_ensure(dst, dneed)
     val () = buf_ensure(omap, oneed)
   in
-    fold_span_open(src, 0, st, en, dst, omap)
+    fold_loop_copy(src, 0, st, en, dst, omap)
   end else ()
 end
