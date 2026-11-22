@@ -8,8 +8,9 @@ fun matches(b: ArabicBoundary,e: BoundaryExpected): bool = case+ b of
 fun examined(assets: !NativeTextAssets,a: NativeTextAnalysis,start: int,finish: int,
   before: BoundaryExpected,after: BoundaryExpected): int = let
   val errors=case+ native_text_context_make(assets,a) of | ~NativeContextRejected(e) => 1
-    | ~NativeContextAccepted(contexts) => let val c=native_text_context_at(contexts,start,finish)
-      val ok=matches(c.before,before) andalso matches(c.after,after)
+    | ~NativeContextAccepted(contexts) => let
+      val ok=(case+ native_text_context_at(contexts,start,finish) of
+        | ~None_vt() => false | ~Some_vt(c) => matches(c.before,before) andalso matches(c.after,after)): bool
       val ()=native_text_context_dispose(contexts) in if ok then 0 else 1 end
   val ()=native_text_analysis_dispose(a)
 in errors end

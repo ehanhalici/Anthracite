@@ -5,5 +5,5 @@ fun native_text_item_read(a: !NativeTextAnalysis,start: int,finish: int): Native
 (* An item that does not end past its start is a broken analysis: measure reports valid=false and fill returns false. *)
 typedef NativeItemsMeasure = @{valid=bool,count=int}
 fun native_text_items_measure(a: !NativeTextAnalysis): NativeItemsMeasure
-fun native_text_items_fill(a: !NativeTextAnalysis,items: !NativeTextItems): bool
-fun native_text_items_set(items: !NativeTextItems,index: int,item: NativeTextItem): void
+fun native_text_items_fill{n:nat}(a: !NativeTextAnalysis,items: !NativeTextItemsOf(n)): bool
+fun native_text_items_set{n:nat}{i:nat | i < n}(items: !NativeTextItemsOf(n),index: int(i),item: NativeTextItem): void

@@ -1,14 +1,19 @@
 #include "data_font/text/font_text_internal.hats"
 staload "data_font/text/private/font_text_dispatch.sats"
-(* Invariant: C boundary contract, text length/slice are within the owning buffer. *)
-fun source_failed(): void = anth_die_void()
-implement font_text_raw_source(p,length) = let
-  val ()=if ilt(length,0) orelse igt(length,MAX_REC_FUEL) then source_failed() else ()
+(* Invariant: the C boundary passes the pointer and byte length of a readable text; the length is checked
+   here, and the decoder rejects a text past its own capacity bound. *)
+implement font_text_source_rejected() = let
+  val () = println!("event=font_text status=failed reason=invalid_source")
+in 0 end
+fun raw_copy(p: ptr,length: int): FontTextSource = let
   var source=buf_make(length) val ()=buf_append(source,p,length)
-in source end
-implement font_text_slice_source(b,start,length) = let
-  val ()=if ilt(start,0) orelse igt(start,buf_cap(b)) then source_failed() else ()
-  val remaining=isub(buf_cap(b),start)
-  val ()=if ilt(length,0) orelse igt(length,remaining) then source_failed() else ()
+in FontTextSourceReady(source) end
+implement font_text_raw_source(p,length) =
+  if ilt(length,0) then FontTextSourceRejected() else raw_copy(p,length)
+fun slice_copy(b: !Buf,start: int,length: int): FontTextSource = let
   var source=buf_make(length) val ()=buf_append_at(source,b,start,length)
-in source end
+in FontTextSourceReady(source) end
+fun slice_bounded(b: !Buf,start: int,length: int): FontTextSource = let val remaining=isub(buf_cap(b),start)
+in if ilt(length,0) orelse igt(length,remaining) then FontTextSourceRejected() else slice_copy(b,start,length) end
+implement font_text_slice_source(b,start,length) =
+  if ilt(start,0) orelse igt(start,buf_cap(b)) then FontTextSourceRejected() else slice_bounded(b,start,length)

@@ -43,15 +43,31 @@ fun cached_metrics{b:bool}(state: !option_vt(FontTextCache,b),length: int): @(Bu
   | None_vt() => metrics_fallback(length)
   | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache
     in font_span_wrap_metrics(layout,length) end
-fun mandatory{n:nat} .<n>. (left: int(n),flags: !Buf,i: int): int =
-  if left = 0 then i else if ieq(buf_get(flags,i),5) then i else mandatory(left-1,flags,iadd(i,1))
-fun merge_metrics{n:nat} .<n>. (left: int(n),flags: !Buf,advances: !Buf,local_flags: !Buf,
-  local_advances: !Buf,base: int,total: int,i: int): void =
+(* The scan starts at i and stays inside the flag table: the byte at the source length is a mandatory break, so a table
+   walk that reaches the end of the table without one is a broken analysis. *)
+fun mandatory{m,i,c:nat | i+m <= c} .<m>. (left: int(m),flags: !BufN(c),i: int(i)): [j:nat | i <= j; j <= i+m] int(j) =
+  if left = 0 then i else if ieq(bufn_get(flags,i),5) then i else mandatory(left-1,flags,i+1)
+(* The segment end: the start is parsed once against the table; None when it lies outside. *)
+fun segment_end{c:nat}(flags: !BufN(c),room: int,base: int): Option_vt(int) = let
+  val i=airlock_int(iadd(base,1))
+in if i >= 0 then (if i <= bufn_capacity(flags) then let val avail=bufn_capacity(flags)-i val r=airlock_nat(room)
+    in if r <= avail then Some_vt(mandatory(r,flags,i)) else Some_vt(mandatory(avail,flags,i)) end
+    else None_vt()) else None_vt() end
+(* Segment words 1..count land at base+1..base+count of the whole tables. *)
+fun merge{m,i,b,c,d,e,g:nat | b+i+m <= c; 4*(b+i+m) <= d; i+m <= e; 4*(i+m) <= g} .<m>. (left: int(m),flags: !BufN(c),
+  advances: !BufN(d),local_flags: !BufN(e),local_advances: !BufN(g),base: int(b),total: int,i: int(i)): void =
   if left = 0 then () else let
-    val ()=buf_set(flags,iadd(base,i),buf_get(local_flags,i))
-    val sum=g0int2int_int_llint(total)+g0int2int_int_llint(buf_get32(local_advances,i))
-    val ()=buf_set32(advances,iadd(base,i),airlock_i32(sum))
-  in merge_metrics(left-1,flags,advances,local_flags,local_advances,base,total,iadd(i,1)) end
+    val ()=bufn_set(flags,base+i,bufn_get(local_flags,i))
+    val sum=g0int2int_int_llint(total)+g0int2int_int_llint(bufn_get32(local_advances,i))
+    val ()=bufn_set32(advances,base+i,airlock_i32(sum))
+  in merge(left-1,flags,advances,local_flags,local_advances,base,total,i+1) end
+(* The segment range is parsed once against all four tables; a range that does not fit is a broken segmentation (false). *)
+fun merge_segment{c,d,e,g:nat}(flags: !BufN(c),advances: !BufN(d),local_flags: !BufN(e),local_advances: !BufN(g),
+  base: int,finish: int): bool = let val b=airlock_int(base) val fin=airlock_int(finish)
+in if b >= 0 then (if b <= fin then (if fin < bufn_capacity(flags) then (if 4*fin+4 <= bufn_capacity(advances) then
+    (if fin-b+1 <= bufn_capacity(local_flags) then (if 4*(fin-b)+4 <= bufn_capacity(local_advances) then let
+      val ()=merge(fin-b,flags,advances,local_flags,local_advances,b,bufn_get32(advances,b),1) in true end
+      else false) else false) else false) else false) else false) else false end
 fun segment_metrics(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
   source: !Buf,start: int,finish: int,options: FontSpanOptions): @(Buf,Buf) = let
   val seg_len = imax(0, isub(finish, start))
@@ -62,24 +78,36 @@ fun segment_metrics(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTex
     | ~Some_vt(e) => metrics_fallback(seg_len)): @(Buf, Buf)
   val ()=buf_free(segment)
 in result end
+fun merged_segment{c,d:nat}(flags: !BufN(c),advances: !BufN(d),local_flags: Buf,local_advances: Buf,base: int,finish: int): bool = let
+  val lf=buf_index_open(local_flags) val la=buf_index_open(local_advances)
+  val merged=merge_segment(flags,advances,lf,la,base,finish)
+  val ()=bufn_free(lf) val ()=bufn_free(la)
+in merged end
+fun segment_step{c,d:nat}(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
+  source: !Buf,flags: !BufN(c),advances: !BufN(d),base: int,finish: int,options: FontSpanOptions): bool = let
+  val (local_flags,local_advances)=segment_metrics(f,assets,cache,source,base,finish,options)
+in merged_segment(flags,advances,local_flags,local_advances,base,finish) end
 (* left is the number of source bytes past base; a segment ends at a mandatory
-   break, so the cursor advances by a proven positive step. *)
-fun segments{n:nat} .<n>. (left: int(n),f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
-  source: !Buf,flags: !Buf,advances: !Buf,base: int,options: FontSpanOptions): void =
-  if left = 0 then () else let
-    val finish=mandatory(airlock_nat(imax(0,isub(buf_len(source),base))),flags,iadd(base,1))
-    val (local_flags,local_advances)=segment_metrics(f,assets,cache,source,base,finish,options)
-    val count=imax(0,isub(finish,base))
-    val ()=merge_metrics(airlock_nat(count),flags,advances,local_flags,local_advances,base,buf_get32(advances,base),1)
-    val ()=buf_free(local_flags) val ()=buf_free(local_advances)
-    val next=imax(iadd(base,1),finish)
-    val step=airlock_pos(isub(next,base))
-  in if step < left then segments(left-step,f,assets,cache,source,flags,advances,next,options) else () end
+   break, so the cursor advances by a proven positive step. False when a segment does not fit the tables. *)
+fun segments{n,c,d:nat} .<n>. (left: int(n),f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
+  source: !Buf,flags: !BufN(c),advances: !BufN(d),base: int,options: FontSpanOptions): bool =
+  if left = 0 then true else
+  case+ segment_end(flags,imax(0,isub(buf_len(source),base)),base) of
+  | ~None_vt() => false
+  | ~Some_vt(finish) => let
+    val merged=segment_step(f,assets,cache,source,flags,advances,base,finish,options)
+    val next=imax(iadd(base,1),finish) val step=airlock_pos(isub(next,base))
+  in if not(merged) then false else if step < left then segments(left-step,f,assets,cache,source,flags,advances,next,options) else true end
+fun split_result(ok: bool,flags: Buf,advances: Buf,length: int): @(Buf,Buf) =
+  if ok then @(flags,advances) else let val ()=buf_free(flags) val ()=buf_free(advances) in metrics_fallback(length) end
+fun split_tables{c,d:nat}(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
+  source: !Buf,flags: BufN(c),advances: BufN(d),length: int,options: FontSpanOptions): @(Buf,Buf) = let
+  val ok=segments(airlock_nat(imax(0,buf_len(source))),f,assets,cache,source,flags,advances,0,options)
+in split_result(ok,buf_index_close(flags),buf_index_close(advances),length) end
 fun split_metrics(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
-  source: !Buf,length: int,options: FontSpanOptions): @(Buf,Buf) = let
-  val flags=analyzed(assets,source,length) val advances=buf_make(imul(iadd(imax(0,length),1),WORD32_BYTES))
-  val ()=segments(airlock_nat(imax(0,buf_len(source))),f,assets,cache,source,flags,advances,0,options)
-in @(flags,advances) end
+  source: !Buf,length: int,options: FontSpanOptions): @(Buf,Buf) =
+  split_tables(f,assets,cache,source,buf_index_open(analyzed(assets,source,length)),
+    buf_index_open(buf_make(imul(iadd(imax(0,length),1),WORD32_BYTES))),length,options)
 fun metrics_result(error: Option_vt(FontSpanFailure),f: !Font,assets: !NativeTextAssets,
   cache: &Option_vt(FontTextCache) >> _,b: !Buf,length: int,options: FontSpanOptions): @(Buf,Buf) =
   case+ error of | ~Some_vt(e) => (case+ e of

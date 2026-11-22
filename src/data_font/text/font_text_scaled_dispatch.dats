@@ -13,7 +13,10 @@ implement font_text_scaled_buffer(f,r,x,y,b,n,color,num,den) = let
   val result=font_text_draw_baseline(f,r,b,n,n_i2d(x),baseline,color)
   val ()=font_set_px_val(f,old)
 in font_text_result_pixels(result) end
-implement font_draw_scaled(f,r,x,y,p,n,color,num,den) = if font_text_active(f) then let
-  val source=font_text_raw_source(p,n)
+fun scaled_copy(f: !Font,r: !Rend,x: int,y: int,source: Buf,n: int,color: uint,num: int,den: int): int = let
   val result=font_text_scaled_buffer(f,r,x,y,source,n,color,num,den) val ()=buf_free(source)
-in result end else font_text_inactive()
+in result end
+implement font_draw_scaled(f,r,x,y,p,n,color,num,den) = if font_text_active(f) then
+  (case+ font_text_raw_source(p,n) of
+    | ~FontTextSourceRejected() => font_text_source_rejected()
+    | ~FontTextSourceReady(source) => scaled_copy(f,r,x,y,source,n,color,num,den)) else font_text_inactive()

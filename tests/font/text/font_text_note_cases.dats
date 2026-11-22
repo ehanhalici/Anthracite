@@ -6,14 +6,17 @@ staload "data_text/source/text_source.sats"
 fun drawn(result: FontTextResult,width: int): int = case+ result of
   | ~FontTextValue(actual) => if ieq(actual,width) then 0 else 1
   | ~FontTextInactive() => 1 | ~FontTextFailed(error) => 1
-fun line(f: !Font,r: !Rend,source: !Buf,start: int,finish: int,index: int): int = let
-  val n=isub(finish,start) val b=font_text_slice_source(source,start,n)
+fun line_checked(f: !Font,r: !Rend,b: Buf,n: int,index: int): int = let
   val errors: int=case+ font_text_width(f,b,n) of
     | ~FontTextInactive() => 1 | ~FontTextFailed(error) => 1
     | ~FontTextValue(width) => drawn(font_text_draw(f,r,b,n,20,300,0xFFFFFFFFu),width)
   val ()=if ine(errors,0) then println!("event=native_note_line line=",iadd(index,0)," errors=",iadd(errors,0)) else ()
   val ()=buf_free(b)
 in errors end
+fun line(f: !Font,r: !Rend,source: !Buf,start: int,finish: int,index: int): int = let
+  val n=isub(finish,start)
+in case+ font_text_slice_source(source,start,n) of
+  | ~FontTextSourceRejected() => 1 | ~FontTextSourceReady(b) => line_checked(f,r,b,n,index) end
 fun lines{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,r: !Rend,source: !Buf,start: int,
   limit: int,index: int,errors: int): int = if ige(start,limit) then errors
   else if fuel = 0 then iadd(errors,1) else let val finish=text_line_end(source,start,limit)

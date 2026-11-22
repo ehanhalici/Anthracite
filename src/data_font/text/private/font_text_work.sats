@@ -8,7 +8,7 @@ fun font_text_cache_release(slot: Option_vt(FontTextCache)): void
 fun font_text_cache_prepare(slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),f: !Font,assets: !NativeTextAssets,
   b: !Buf,length: int,options: FontSpanOptions): Option_vt(FontSpanFailure)
 fun font_text_cache_matches(cache: !FontTextCache,f: !Font,b: !Buf,length: int,px: int): bool
-fun font_text_entry_matches(key: !Buf,layout: !FontSpanLayout,size: int,f: !Font,b: !Buf,length: int,px: int): bool
+fun font_text_entry_matches{n:nat}(key: !Buf,layout: !FontSpanLayoutOf(n),size: int,f: !Font,b: !Buf,length: int,px: int): bool
 fun font_text_chain_release{n:nat}(chain: FontTextChain(n)): void
 fun font_text_cache_chain(slot: Option_vt(FontTextCache)): FontTextChainAny
 fun font_text_cache_head{n:nat}(chain: FontTextChain(n)): Option_vt(FontTextCache)

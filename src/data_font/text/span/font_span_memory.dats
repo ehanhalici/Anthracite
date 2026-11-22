@@ -13,11 +13,11 @@ in array_bytes(capacity,sizeof<GlyphCore>)+array_bytes(capacity,sizeof<GlyphLink
   +array_bytes(capacity,sizeof<GlyphPosition>)+SPAN_RUN_OBJECT_ALLOWANCE_BYTES end
 fun slot_bytes(slot: !FontSpanSlot): llint = case+ slot of
   | None_vt() => 0LL | Some_vt(run) => native_run_bytes(run)
-fun runs_bytes{n:nat} .<n>. (left: int(n),runs: !FontSpanRuns,i: int,acc: llint): llint =
+fun runs_bytes{m,n,i:nat | i+m <= n} .<m>. (left: int(m),runs: !FontSpanRunsOf(n),i: int(i),acc: llint): llint =
   if left = 0 then acc else let val+ @FontSpanRuns(pf,gc | p,n)=runs
-    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(airlock_below(i,n)))
+    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(i))
     val bytes=slot_bytes(!cell) prval ()=pf := restore(at) prval ()=fold@(runs)
-  in runs_bytes(left-1,runs,iadd(i,1),acc+bytes) end
+  in runs_bytes(left-1,runs,i+1,acc+bytes) end
 implement font_span_memory_bytes(layout) = let
   val+ FontSpanLayout(analysis,items,runs,parts,order,n,width,direction)=layout
   val+ NativeTextItems(item_rows,ni)=items val+ FontSpanRuns(pf,gc | p,nr)=runs

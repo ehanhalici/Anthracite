@@ -10,7 +10,7 @@ in b end
 fun ready(status: FontRunStatus): bool = case+ status of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false
   | FontRunOverflow() => false | FontRunRaster() => false | FontRunGraph() => false
-fun examined(f: !Font,r: !Rend,layout: FontSpanLayout): int = let
+fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
   val first=font_span_part(layout,0) and second=font_span_part(layout,1)
   val ok=ieq(font_span_width(layout),3259) andalso ieq(first.x,0) andalso ieq(second.x,2468)
     andalso ieq(first.sourceStart,0) andalso ieq(first.sourceEnd,8)
@@ -22,11 +22,12 @@ fun mixed(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let val source=byt
   val result=font_span_make(f,assets,source,buf_len(source),@{primary=61,fallback=62,scale= @{xPpem=16,yPpem=16}})
   val ()=buf_free(source)
 in case+ result of | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => examined(f,r,layout) end
+fun empty_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
+  val ok=ieq(font_span_width(layout),0) andalso ready(font_span_draw(f,r,layout,20.0,40.0,0xFFFFFFFFu))
+  val ()=font_span_dispose(layout) in if ok then 0 else 1 end
 fun empty(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let val source=buf_make(0)
   val errors=case+ font_span_make(f,assets,source,0,@{primary=61,fallback=62,scale= @{xPpem=16,yPpem=16}}) of
-    | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => let
-      val ok=ieq(font_span_width(layout),0) andalso ready(font_span_draw(f,r,layout,20.0,40.0,0xFFFFFFFFu))
-      val ()=font_span_dispose(layout) in if ok then 0 else 1 end
+    | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => empty_checked(f,r,layout)
   val ()=buf_free(source)
 in errors end
 fun initialized(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let

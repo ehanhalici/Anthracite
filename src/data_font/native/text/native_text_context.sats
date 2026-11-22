@@ -5,5 +5,6 @@ staload "data_text/arabic/joining/arabic_join_types.sats"
 (* Two linear passes cache the nearest non-transparent neighbour at each
    scalar boundary, without joining across Unicode paragraph boundaries. *)
 fun native_text_context_make(assets: !NativeTextAssets,a: !NativeTextAnalysis): NativeContextRead
-fun native_text_context_at(contexts: !NativeTextContexts,start: int,finish: int): ArabicContext
-fun native_text_context_dispose(contexts: NativeTextContexts): void
+(* The boundary before start and after finish: both parsed once against the slot count; None when either is outside it. *)
+fun native_text_context_at{n:pos}(contexts: !NativeTextContextsOf(n),start: int,finish: int): Option_vt(ArabicContext)
+fun native_text_context_dispose{n:pos}(contexts: NativeTextContextsOf(n)): void

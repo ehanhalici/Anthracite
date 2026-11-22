@@ -19,7 +19,7 @@ fun rejected_paragraph(f: !Font,assets: !NativeTextAssets,s: string): int = let 
     | ~FontSpanRejected(e) => 0 | ~FontSpanAccepted(layout) => let val ()=font_span_dispose(layout) in 1 end
   val ()=buf_free(b)
 in errors end
-fun funexamined(f: !Font,r: !Rend,layout: FontSpanLayout): int = let
+fun funexamined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
   val row=font_span_part(layout,0)
   val ok=igt(font_span_width(layout),0) andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,4)
     andalso ready(font_span_draw(f,r,layout,30.0,70.0,0xFFFFFFFFu))
@@ -30,7 +30,7 @@ fun notdef_presentation(f: !Font,r: !Rend,assets: !NativeTextAssets,s: string): 
     | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => funexamined(f,r,layout)
   val ()=buf_free(b)
 in errors end
-fun examined(f: !Font,r: !Rend,layout: FontSpanLayout): int = let
+fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
   val row=font_span_part(layout,0)
   val ok=ieq(font_span_width(layout),791) andalso ieq(font_span_direction(layout),1)
     andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,6) andalso ieq(row.x,0)
@@ -51,7 +51,7 @@ fun arabic_primary(r: !Rend,assets: !NativeTextAssets): int = let val f=font_ope
   val primary=font_use_file(f,c_argv(4)) val ()=font_set_px(f,16)
   val errors=if primary andalso fallback then arabic(f,r,assets) else 1 val ()=font_free(f)
 in errors end
-fun long_examined(layout: FontSpanLayout): int = let val row=font_span_part(layout,0)
+fun long_examined{n:nat}(layout: FontSpanLayoutOf(n)): int = let val row=font_span_part(layout,0)
   val ok=ieq(font_span_width(layout),1579520) andalso ieq(row.finish,2560) andalso ieq(row.sourceEnd,2560)
   val ()=font_span_dispose(layout)
 in if ok then 0 else 1 end
@@ -63,7 +63,7 @@ fun long_span(f: !Font,assets: !NativeTextAssets): int = let val bn=bufn_make(25
     | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => long_examined(layout)
   val ()=buf_free(b)
 in errors end
-fun stale_examined(f: !Font,r: !Rend,layout: FontSpanLayout): int = let
+fun stale_examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
   (* Only the second face changes: preflight must reject the entire snapshot. *)
   val loaded=font_use_fallback_file(f,c_argv(4))
   val ok=loaded andalso face_error(font_span_check(f,layout))

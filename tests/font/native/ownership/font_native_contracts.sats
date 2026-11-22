@@ -6,8 +6,8 @@ staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_font/native/text/native_text_context_types.sats"
 staload "data_font/native/text/native_text_items_types.sats"
 fun native_font_suite(r: !Rend): int
-fun native_font_cases(r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,
-  contexts: !NativeTextContexts,items: !NativeTextItems): int
+fun native_font_cases{n:nat}{c:pos}(r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,
+  contexts: !NativeTextContextsOf(c),items: !NativeTextItemsOf(n)): int
 fun native_span_cases(r: !Rend,assets: !NativeTextAssets): int
 fun native_span_boundary_cases(r: !Rend,assets: !NativeTextAssets): int
 fun native_text_service_cases(r: !Rend): int
