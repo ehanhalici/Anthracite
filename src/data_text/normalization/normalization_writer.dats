@@ -69,8 +69,8 @@ fun write_out{pc,n,m,p:nat | 12*p <= pc}(
   val () = buf_free(bytes)
 in ieq(written,1) end
 
-(* invariant: pair index capacity equals 12 bytes per pair, allocated just above *)
-fun pairs_invalid(pairs: Buf): bool = let val () = buf_free(pairs) in anth_die_bool() end
+(* A pair index whose capacity does not cover 12 bytes per pair is not written. *)
+fun pairs_short(pairs: Buf): bool = let val () = buf_free(pairs) in false end
 
 implement normalization_draft_write(draft,path) = let
   val n = airlock_nat(normalization_draft_count(draft))
@@ -81,4 +81,4 @@ implement normalization_draft_write(draft,path) = let
 in if bufn_capacity(indexed) >= 12*p then let
     val ok = write_out(n,m,p,draft,indexed,path)
     val () = bufn_free(indexed)
-  in ok end else pairs_invalid(buf_index_close(indexed)) end
+  in ok end else pairs_short(buf_index_close(indexed)) end

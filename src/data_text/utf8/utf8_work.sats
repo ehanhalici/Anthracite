@@ -3,5 +3,10 @@ staload "data_text/utf8/utf8.sats"
 typedef Utf8Unit = @{cp=int,next=int,errors=int}
 typedef Utf8Measure = @{count=int,errors=int}
 fun utf8_unit(step: Utf8Step,offset: int): Utf8Unit
+typedef Utf8UnitFrom(o:int,m:int) = [k:int | o < k; k <= m] @{cp=int,next=int(k),errors=int}
+fun utf8_unit_of{o:nat}{m:int}(step: Utf8Advance(o,m)): Utf8UnitFrom(o,m)
 fun utf8_measure(source: !Buf,length: int): Utf8Measure
-fun utf8_store(source: !Buf,length: int,values: !Buf,starts: !Buf,ends: !Buf,count: int): void
+(* count scalars into three columns that hold 4*count bytes each. *)
+fun utf8_store{a,b,c,n:nat | 4*n <= a; 4*n <= b; 4*n <= c}(
+  source: !Buf,length: int,values: !BufN(a),starts: !BufN(b),ends: !BufN(c),count: int(n)): void
+fun utf8_step_of{o:nat}{m:int}(step: Utf8Advance(o,m),offset: int(o)): Utf8Step
