@@ -114,6 +114,28 @@ fun selftest_named_tab(tabs: Tabs,path: string,title: string): Tabs = let
   val ()=buffer_append_string(title_buffer,title)
 in tabs_append(tabs,document,path_buffer,title_buffer,0) end
 
+(* The first three bytes of a pane table, read after one capacity test. *)
+fun first_three_in{c:nat}(b: !BufN(c)): @(int, int, int) =
+  if bufn_capacity(b) >= 3 then @(bufn_get(b, 0), bufn_get(b, 1), bufn_get(b, 2)) else @(anth_die_int(), 0, 0)
+fun first_three(b: &Buf >> _): @(int, int, int) = let
+  val () = buf_index_var(b)
+  val r = first_three_in(b)
+  val () = buf_unindex_var(b)
+in r end
+
+(* One tree metadata row (depth 0, dir 1, text 0..3): four proven writes. *)
+fun fill_session_row_in{c:nat}(m: !BufN(c)): void =
+  if bufn_capacity(m) >= 16 then let
+    val () = bufn_set32(m, 0, 0)
+    val () = bufn_set32(m, 1, 1)
+    val () = bufn_set32(m, 2, 0)
+  in bufn_set32(m, 3, 3) end
+  else anth_die_void()
+fun fill_session_row(meta: &Buf >> _): void = let
+  val () = buf_index_var(meta)
+  val () = fill_session_row_in(meta)
+in buf_unindex_var(meta) end
+
 fun selftest_tab_drag_split_reorder(): int = let
   val ts0=selftest_named_tab(TNil(),"note1.md","note1")
   val ts1 = tabs_clone_tab(ts0, 0)
@@ -124,9 +146,10 @@ fun selftest_tab_drag_split_reorder(): int = let
   val () = tabs_free(ts3)
   var tp = buf_make(4)
   val () = tab_pane_init_split(tp, 3, 1)
-  val g0 = buf_get(tp, 0)
-  val g1 = buf_get(tp, 1)
-  val g2 = buf_get(tp, 2)
+  val g3 = first_three(tp)
+  val g0 = g3.0
+  val g1 = g3.1
+  val g2 = g3.2
   val p_ok = ieq(g0, 0) andalso ieq(g1, 1) andalso ieq(g2, 0)
   val () = buf_free(tp)
 in
@@ -194,7 +217,8 @@ fun selftest_pane_search(): bool = let
   val ()=buf_push(panes,1)
   val ()=buf_push(panes,1)
   val first=tab_pane_find_first(panes,1)
-  val last=buf_get(panes,2)
+  val last_three=first_three(panes)
+  val last=last_three.2
   val ()=buf_free(panes)
 in ieq(first,1) andalso ieq(last,1) end
 
@@ -238,10 +262,7 @@ fun selftest_session_check_tree(): int = let
   var tree = buf_make(16)
   var open_dirs = buf_make(16)
   val () = buf_ensure(meta, 16)
-  val () = buf_set32(meta, 0, 0)
-  val () = buf_set32(meta, 1, 1)
-  val () = buf_set32(meta, 2, 0)
-  val () = buf_set32(meta, 3, 3)
+  val () = fill_session_row(meta)
   val () = buffer_append_string(tree, "dir")
   val c0 = check_row_open(tree, meta, open_dirs, 0)
   val () = buffer_append_string(open_dirs, "dir\n")

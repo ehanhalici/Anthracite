@@ -4,25 +4,23 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_order.sats"
-fun order_span_exhausted(): int = anth_die_int()
 
-fun span_end {n:nat} .<n>. (
-  n: int(n), classes: !Buf, i: int, total: int, previous: int, ordered: bool
-): NormalizationOrderSpan = if ige(i,total) then @{finish=i,ordered=ordered}
-  else if n = 0 then let val stop = order_span_exhausted() in @{finish=i,ordered=ordered} end
-  else let val current = buf_get(classes,i) in
-    if ieq(current,0) then @{finish=i,ordered=ordered}
-    else span_end(n-1,classes,iadd(i,1),total,current,ordered andalso ile(previous,current)) end
+fun span_end{c,t,s,i:nat | t <= c; s < i; i <= t} .<t-i>. (
+  classes: !BufN(c), t: int(t), s: int(s), i: int(i), previous: int, ordered: bool
+): [f:nat | s < f; f <= t] @(int(f), bool) = if i >= t then @(i,ordered) else let
+  val current = bufn_get(classes,i)
+in if ieq(current,0) then @(i,ordered)
+  else span_end(classes,t,s,i+1,current,ordered andalso ile(previous,current)) end
 
-implement normalization_order_span(classes,start,total) =
-  span_end(airlock_nat(iadd(isub(total,start),1)),classes,iadd(start,1),total,buf_get(classes,start),true)
+implement normalization_order_span(classes,t,s) =
+  span_end(classes,t,s,s+1,bufn_get(classes,s),true)
 
-fun maximum {n:nat} .<n>. (n: int(n), classes: !Buf, start: int, total: int, size: int): int =
-  if ige(start,total) then size else if n = 0 then order_span_exhausted() else let
-    val span = normalization_order_span(classes,start,total)
-    val length = if span.ordered then 0 else isub(span.finish,start)
-  in maximum(n-1,classes,span.finish,total,imax(size,length)) end
+fun maximum{c,t,s:nat | t <= c; s <= t} .<t-s>. (classes: !BufN(c), t: int(t), s: int(s), size: int): int =
+  if s >= t then size else let
+    val @(f,ordered) = normalization_order_span(classes,t,s)
+    val length = if ordered then 0 else isub(f,s)
+  in maximum(classes,t,f,imax(size,length)) end
 
-implement normalization_order_maximum(classes,total) =
-  maximum(airlock_nat(iadd(total,1)),classes,0,total,0)
+implement normalization_order_maximum(classes,t) = maximum(classes,t,0,0)

@@ -25,46 +25,97 @@ fun ensure_tree_fresh(s: &App_record >> _): void =
 
 macdef SEARCH_LEFT_PIXELS = 8
 macdef SEARCH_CHILD_INDENT_PIXELS = 20
-fun search_relative_prefix{n:nat} .<n>. (left: int(n),text: !Buf,off: int,vault: !Buf,i: int): bool =
-  if left = 0 then true else ieq(buf_get(text,iadd(off,i)),buf_get(vault,i)) andalso search_relative_prefix(left-1,text,off,vault,iadd(i,1))
+(* text[o, o + left) against vault[i, i + left); both ranges are tested once at the entry. *)
+fun relative_prefix_in{c1,c2,o,i,n:nat | o + n <= c1; i + n <= c2} .<n>. (
+  text: !BufN(c1), o: int(o), vault: !BufN(c2), i: int(i), left: int(n)
+): bool =
+  if left = 0 then true
+  else if ieq(bufn_get(text, o), bufn_get(vault, i)) then relative_prefix_in(text, o + 1, vault, i + 1, left - 1)
+  else false
+
+fun relative_prefix_checked{c1,c2:nat}(text: !BufN(c1), off: int, vault: !BufN(c2), n: int): bool = let
+  val o = airlock_nat(off)
+  val m = airlock_nat(n)
+in
+  if o + m <= bufn_capacity(text) then (if m <= bufn_capacity(vault) then relative_prefix_in(text, o, vault, 0, m) else anth_die_bool())
+  else anth_die_bool()
+end
+
+fun search_relative_prefix(n: int,text: &Buf >> _,off: int,vault: &Buf >> _): bool = let
+  val () = buf_index_var(text)
+  val () = buf_index_var(vault)
+  val r = relative_prefix_checked(text, off, vault, n)
+  val () = buf_unindex_var(vault)
+  val () = buf_unindex_var(text)
+in r end
 
 fun norm_search_char(b: int): int =
   if ieq(b, 9) orelse ieq(b, 10) orelse ieq(b, 13) then 32 else b
 
-fun norm_range_loop {rem:nat} .<rem>. (
-  src: !Buf, i: int, en: int, dst: &Buf >> _, prev_sp: bool, collapse: bool, rem: int(rem)
+(* src[i, i + k) is inside the capacity (tested once), so every read is proven. *)
+fun norm_range_in{c,i,k:nat | i + k <= c} .<k>. (
+  src: !BufN(c), i: int(i), dst: &Buf >> _, prev_sp: bool, collapse: bool, k: int(k)
 ): bool =
-  if rem = 0 then prev_sp
-  else if ige(i, en) then prev_sp
+  if k = 0 then prev_sp
   else let
-    val c = norm_search_char(buf_get(src, i))
+    val c = norm_search_char(bufn_get(src, i))
     val is_sp = ieq(c, 32)
     val next_sp = if collapse andalso is_sp then (if prev_sp then true else (buf_push(dst, 32); true))
       else (buf_push(dst, c); is_sp)
   in
-    norm_range_loop(src, iadd(i, 1), en, dst, next_sp, collapse, rem - 1)
+    norm_range_in(src, i + 1, dst, next_sp, collapse, k - 1)
   end
 
-fun trim_sp_back_m {rem:nat} .<rem>. (b: !Buf, st: int, en: int, rem: int(rem)): int =
-  if rem = 0 then st
-  else if ile(en, st) then st
-  else if ieq(buf_get(b, isub(en, 1)), 32) then trim_sp_back_m(b, st, isub(en, 1), rem - 1)
+fun norm_range_checked{c:nat}(src: !BufN(c), i: int, en: int, dst: &Buf >> _, prev_sp: bool, collapse: bool): bool = let
+  val s = airlock_nat(i)
+  val k = airlock_span(i, en)
+in if s + k <= bufn_capacity(src) then norm_range_in(src, s, dst, prev_sp, collapse, k) else anth_die_bool() end
+
+fun norm_range_loop(src: &Buf >> _, i: int, en: int, dst: &Buf >> _, prev_sp: bool, collapse: bool): bool =
+  if ige(i, en) then prev_sp
+  else let
+    val () = buf_index_var(src)
+    val r = norm_range_checked(src, i, en, dst, prev_sp, collapse)
+    val () = buf_unindex_var(src)
+  in r end
+
+fun trim_back_in{c,e:nat | e <= c} .<e>. (b: !BufN(c), st: int, en: int(e)): int =
+  if ile(en, st) then st
+  else if en < 1 then anth_die_int()
+  else if ieq(bufn_get(b, en - 1), 32) then trim_back_in(b, st, en - 1)
   else en
 
-fun trim_sp_back(b: !Buf, st: int, en: int): int =
-  if ilt(st, en) then trim_sp_back_m(b, st, en, airlock_span(st, en)) else st
+fun trim_back_checked{c:nat}(b: !BufN(c), st: int, en: int): int = let
+  val e = airlock_nat(en)
+in if e <= bufn_capacity(b) then trim_back_in(b, st, e) else anth_die_int() end
 
-fun skip_sp_fwd_m {rem:nat} .<rem>. (b: !Buf, st: int, en: int, rem: int(rem)): int =
-  if rem = 0 then en
-  else if ige(st, en) then en
-  else if ieq(buf_get(b, st), 32) then skip_sp_fwd_m(b, iadd(st, 1), en, rem - 1)
-  else st
+fun trim_sp_back(b: &Buf >> _, st: int, en: int): int =
+  if ilt(st, en) then let
+    val () = buf_index_var(b)
+    val r = trim_back_checked(b, st, en)
+    val () = buf_unindex_var(b)
+  in r end else st
 
-fun skip_sp_fwd(b: !Buf, st: int, en: int): int =
-  if ilt(st, en) then skip_sp_fwd_m(b, st, en, airlock_span(st, en)) else en
+(* First non-space of b[s, s + k), or en when all are spaces. *)
+fun skip_fwd_in{c,s,k:nat | s + k <= c} .<k>. (b: !BufN(c), s: int(s), en: int, k: int(k)): int =
+  if k = 0 then en
+  else if ieq(bufn_get(b, s), 32) then skip_fwd_in(b, s + 1, en, k - 1)
+  else s
+
+fun skip_fwd_checked{c:nat}(b: !BufN(c), st: int, en: int): int = let
+  val s = airlock_nat(st)
+  val k = airlock_span(st, en)
+in if s + k <= bufn_capacity(b) then skip_fwd_in(b, s, en, k) else anth_die_int() end
+
+fun skip_sp_fwd(b: &Buf >> _, st: int, en: int): int =
+  if ilt(st, en) then let
+    val () = buf_index_var(b)
+    val r = skip_fwd_checked(b, st, en)
+    val () = buf_unindex_var(b)
+  in r end else en
 
 fun normalize_snippet(
-  src: !Buf, off: int, len: int, match: int, count: int,
+  src: &Buf >> _, off: int, len: int, match: int, count: int,
   norm: &Buf >> _, m_st: &int >> _, m_en: &int >> _
 ): void = let
   val () = buffer_clear(norm)
@@ -73,11 +124,11 @@ fun normalize_snippet(
   val p0 = iadd(off, m_off)
   val p1 = iadd(p0, m_cnt)
   val p2 = iadd(off, len)
-  val _ = if igt(m_off, 0) then norm_range_loop(src, off, p0, norm, true, true, airlock_span(off, p0)) else false
+  val _ = if igt(m_off, 0) then norm_range_loop(src, off, p0, norm, true, true) else false
   val () = m_st := buf_len(norm)
-  val _ = if igt(m_cnt, 0) then norm_range_loop(src, p0, p1, norm, false, false, airlock_span(p0, p1)) else false
+  val _ = if igt(m_cnt, 0) then norm_range_loop(src, p0, p1, norm, false, false) else false
   val () = m_en := buf_len(norm)
-  val _ = if ilt(p1, p2) then norm_range_loop(src, p1, p2, norm, false, true, airlock_span(p1, p2)) else false
+  val _ = if ilt(p1, p2) then norm_range_loop(src, p1, p2, norm, false, true) else false
   val nlen = buf_len(norm)
   val trimmed = trim_sp_back(norm, m_en, nlen)
 in
@@ -94,46 +145,83 @@ fun slice_width(f: !Font, r: !Rend, b: !Buf, st: int, en: int, seg: &Buf >> _): 
     font_width_buf(f, r, seg, slen)
   end
 
-fun skip_utf8_cont_m {rem:nat} .<rem>. (b: !Buf, i: int, en: int, rem: int(rem)): int =
-  if rem = 0 then imin(i, en)
-  else if ige(i, en) then imin(i, en)
-  else let val c = buf_get(b, i) in
-    if ige(c, 128) andalso ile(c, 191) then skip_utf8_cont_m(b, iadd(i, 1), en, rem - 1) else i
+(* The scans below read b[i, i + k): tested once against the capacity, then proven. *)
+fun skip_utf8_in{c,i,k:nat | i + k <= c} .<k>. (b: !BufN(c), i: int(i), en: int, k: int(k)): int =
+  if k = 0 then imin(i, en)
+  else let val c = bufn_get(b, i) in
+    if ige(c, 128) andalso ile(c, 191) then skip_utf8_in(b, i + 1, en, k - 1) else i
   end
 
-fun find_next_sp_m {rem:nat} .<rem>. (b: !Buf, i: int, en: int, rem: int(rem)): int =
-  if rem = 0 then en
-  else if ige(i, en) then en
-  else if ieq(buf_get(b, i), 32) then iadd(i, 1)
-  else find_next_sp_m(b, iadd(i, 1), en, rem - 1)
+fun skip_utf8_checked{c:nat}(b: !BufN(c), i: int, en: int): int = let
+  val s = airlock_nat(i)
+  val k = airlock_span(i, en)
+in if s + k <= bufn_capacity(b) then skip_utf8_in(b, s, en, k) else anth_die_int() end
 
-fun step_suffix_cut(b: !Buf, i: int, en: int): int =
+fun skip_utf8_cont(b: &Buf >> _, i: int, en: int): int =
+  if ige(i, en) then imin(i, en)
+  else let
+    val () = buf_index_var(b)
+    val r = skip_utf8_checked(b, i, en)
+    val () = buf_unindex_var(b)
+  in r end
+
+fun find_sp_in{c,i,k:nat | i + k <= c} .<k>. (b: !BufN(c), i: int(i), en: int, k: int(k)): int =
+  if k = 0 then en
+  else if ieq(bufn_get(b, i), 32) then i + 1
+  else find_sp_in(b, i + 1, en, k - 1)
+
+fun find_sp_checked{c:nat}(b: !BufN(c), i: int, en: int): int = let
+  val s = airlock_nat(i)
+  val k = airlock_span(i, en)
+in if s + k <= bufn_capacity(b) then find_sp_in(b, s, en, k) else anth_die_int() end
+
+fun find_next_sp(b: &Buf >> _, i: int, en: int): int =
   if ige(i, en) then en
   else let
-    val sp_nxt = find_next_sp_m(b, i, en, airlock_span(i, en))
-    val char_nxt = skip_utf8_cont_m(b, iadd(i, 1), en, airlock_span(iadd(i, 1), en))
+    val () = buf_index_var(b)
+    val r = find_sp_checked(b, i, en)
+    val () = buf_unindex_var(b)
+  in r end
+
+fun step_suffix_cut(b: &Buf >> _, i: int, en: int): int =
+  if ige(i, en) then en
+  else let
+    val sp_nxt = find_next_sp(b, i, en)
+    val char_nxt = skip_utf8_cont(b, iadd(i, 1), en)
   in
     if ilt(sp_nxt, en) then sp_nxt else char_nxt
   end
 
 fun fit_suffix_m {rem:nat} .<rem>. (
-  f: !Font, r: !Rend, b: !Buf, i: int, en: int, max_w: int, seg: &Buf >> _, rem: int(rem)
+  f: !Font, r: !Rend, b: &Buf >> _, i: int, en: int, max_w: int, seg: &Buf >> _, rem: int(rem)
 ): int =
   if rem = 0 then en
   else if ige(i, en) then en
   else if ile(slice_width(f, r, b, i, en, seg), max_w) then i
-  else fit_suffix_m(f, r, b, step_suffix_cut(b, i, en), en, max_w, seg, rem - 1)
+  else let val nxt = step_suffix_cut(b, i, en) in fit_suffix_m(f, r, b, nxt, en, max_w, seg, rem - 1) end
 
-fun fit_suffix_start(f: !Font, r: !Rend, b: !Buf, st: int, en: int, max_w: int, seg: &Buf >> _): int =
+fun fit_suffix_start(f: !Font, r: !Rend, b: &Buf >> _, st: int, en: int, max_w: int, seg: &Buf >> _): int =
   if ilt(st, en) andalso igt(max_w, 0) then fit_suffix_m(f, r, b, st, en, max_w, seg, airlock_span(st, en))
   else en
 
-fun last_sp_m {rem:nat} .<rem>. (b: !Buf, i: int, en: int, best: int, rem: int(rem)): int =
-  if rem = 0 then best
-  else if ige(i, en) then best
-  else last_sp_m(b, iadd(i, 1), en, if ieq(buf_get(b, i), 32) then i else best, rem - 1)
+fun last_sp_in{c,i,k:nat | i + k <= c} .<k>. (b: !BufN(c), i: int(i), best: int, k: int(k)): int =
+  if k = 0 then best
+  else last_sp_in(b, i + 1, if ieq(bufn_get(b, i), 32) then i else best, k - 1)
 
-fun fit_prefix_end(f: !Font, r: !Rend, b: !Buf, st: int, en: int, max_w: int, seg: &Buf >> _): int =
+fun last_sp_checked{c:nat}(b: !BufN(c), i: int, en: int, best: int): int = let
+  val s = airlock_nat(i)
+  val k = airlock_span(i, en)
+in if s + k <= bufn_capacity(b) then last_sp_in(b, s, best, k) else anth_die_int() end
+
+fun last_sp(b: &Buf >> _, i: int, en: int, best: int): int =
+  if ige(i, en) then best
+  else let
+    val () = buf_index_var(b)
+    val r = last_sp_checked(b, i, en, best)
+    val () = buf_unindex_var(b)
+  in r end
+
+fun fit_prefix_end(f: !Font, r: !Rend, b: &Buf >> _, st: int, en: int, max_w: int, seg: &Buf >> _): int =
   if ige(st, en) orelse ile(max_w, 0) then st
   else let
     val () = buffer_clear(seg)
@@ -145,7 +233,7 @@ fun fit_prefix_end(f: !Font, r: !Rend, b: !Buf, st: int, en: int, max_w: int, se
     else if ige(iadd(st, fit), en) then en
     else let
       val cut = iadd(st, fit)
-      val sp = if ieq(buf_get(b, cut), 32) then cut else last_sp_m(b, st, cut, ~1, airlock_span(st, cut))
+      val sp = if ieq(buf_get(b, cut), 32) then cut else last_sp(b, st, cut, ~1)
     in
       if ige(sp, st) then sp else cut
     end
@@ -161,7 +249,7 @@ fun draw_buf_range(f: !Font, r: !Rend, b: !Buf, st: int, en: int, x: int, y: int
   end else ()
 
 fun draw_match_pre(
-  f: !Font, r: !Rend, norm: !Buf, m_st: int, tx: int, ty0: int, ty1: int, tw: int, mx: int, seg: &Buf >> _
+  f: !Font, r: !Rend, norm: &Buf >> _, m_st: int, tx: int, ty0: int, ty1: int, tw: int, mx: int, seg: &Buf >> _
 ): void = let
   val left_w = imax(0, isub(mx, tx))
   val s1 = if igt(m_st, 0) andalso igt(left_w, 4) then fit_suffix_start(f, r, norm, 0, m_st, left_w, seg) else m_st
@@ -174,7 +262,7 @@ in
 end
 
 fun draw_match_post(
-  f: !Font, r: !Rend, norm: !Buf, m_en: int, nlen: int, tx: int, ty1: int, ty2: int, tw: int, rx: int, seg: &Buf >> _
+  f: !Font, r: !Rend, norm: &Buf >> _, m_en: int, nlen: int, tx: int, ty1: int, ty2: int, tw: int, rx: int, seg: &Buf >> _
 ): void = let
   val rw = imax(0, isub(iadd(tx, tw), rx))
   val e1 = if ilt(m_en, nlen) andalso igt(rw, 4) then fit_prefix_end(f, r, norm, m_en, nlen, rw, seg) else m_en
@@ -203,7 +291,7 @@ fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: int): vo
   val length = hit.length
   val match_cnt = hit.match_length
   val root = buf_len(s.vault)
-  val relative = igt(length, root) andalso search_relative_prefix(airlock_nat(imax(0, root)), s.hits, off, s.vault, 0)
+  val relative = igt(length, root) andalso search_relative_prefix(imax(0, root), s.hits, off, s.vault)
   val skip = if relative then iadd(root, 1) else 0
   var label: Buf = buf_make(0)
   val () = buffer_append_range(label, s.hits, iadd(off, skip), iadd(off, length))
@@ -249,7 +337,7 @@ fun fit_keyword_end(f: !Font, r: !Rend, b: !Buf, st: int, en: int, mw: int, seg:
   end
 
 fun draw_search_card_lines(
-  f: !Font, r: !Rend, norm: !Buf, m_st: int, m_en: int,
+  f: !Font, r: !Rend, norm: &Buf >> _, m_st: int, m_en: int,
   tx: int, cy: int, tw: int, text_lh: int, seg: &Buf >> _
 ): void = let
   val kfit = fit_keyword_end(f, r, norm, m_st, m_en, tw, seg)
@@ -259,7 +347,8 @@ fun draw_search_card_lines(
   val ty1 = iadd(ty0, text_lh)
   val ty2 = iadd(ty1, text_lh)
   val () = draw_match_pre(f, r, norm, m_st, tx, ty0, ty1, tw, mx, seg)
-  val () = draw_match_post(f, r, norm, m_en, buf_len(norm), tx, ty1, ty2, tw, iadd(mx, kw_w), seg)
+  val nlen = buf_len(norm)
+  val () = draw_match_post(f, r, norm, m_en, nlen, tx, ty1, ty2, tw, iadd(mx, kw_w), seg)
   val () = buffer_clear(seg)
   val () = if ilt(m_st, kfit) then buffer_append_range(seg, norm, m_st, kfit) else ()
   val klen = buf_len(seg)

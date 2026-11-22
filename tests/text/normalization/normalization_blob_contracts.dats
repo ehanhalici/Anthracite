@@ -52,8 +52,11 @@ fun all_truncations(path: string): int = case+ text_file_read(path) of
       val header = normalization_header_read(indexed)
     in truncated(airlock_nat(size),buf_index_close(indexed),header,0,0) end
 
+fun write_hangul{c:nat}(b: !BufN(c), row: NormalizationRow): void =
+  if bufn_capacity(b) >= 68 then normalization_row_write(b,8,row) else ()
+
 fun hangul_override(): int = let
-  val bytes = buf_make(68)
+  var bytes = buf_make(68)
   val () = buf_set_len(bytes,68)
   val () = buf_set32(bytes,0,NORMALIZATION_MAGIC)
   val () = buf_set32(bytes,1,NORMALIZATION_VERSION)
@@ -61,7 +64,9 @@ fun hangul_override(): int = let
   val () = buf_set32(bytes,5,3)
   val () = buf_set32(bytes,6,1)
   val row = @{cp=44032,ccc=230,kind=NoMapping(),offset=0,count=0,depth=0,canonical=1,compatibility=1,excluded=false}
-  val () = normalization_row_write(bytes,NORMALIZATION_HEADER_WORDS,row)
+  val () = buf_index_var(bytes)
+  val () = write_hangul(bytes,row)
+  val () = buf_unindex_var(bytes)
 in rejected(bytes) end
 
 implement normalization_blob_contracts(path) =

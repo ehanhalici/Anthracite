@@ -2,45 +2,47 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-(* Initial allocation policy; capacities are measured in bytes. *)
-macdef SORT_NEEDED_COUNTERS_INITIAL_BYTES = 1024
-
 staload "mem.sats"
 staload "airlock.sats"
+staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
 staload "data_text/normalization/normalization_order.sats"
 staload "data_text/normalization/normalization_data.sats"
 
-fun classes_fill {n:nat} .<n>. (n: int(n), data: !NormalizationData, values: !Buf, classes: !Buf, i: int): void =
-  if n = 0 then () else let
-    val row = normalization_info(data,buf_get32(values,i))
-    val () = buf_set(classes,i,row.ccc)
-  in classes_fill(n-1,data,values,classes,iadd(i,1)) end
+fun classes_fill{n,c,i:nat | n <= c; i <= n} .<n-i>. (
+  n: int(n), data: !NormalizationData, cols: !ScalarCols(n), classes: !BufN(c), i: int(i)
+): void = if i >= n then () else let
+  val+ ScalarCols(values,starts,ends) = cols
+  val row = normalization_info(data,bufn_get32(values,i))
+  val () = bufn_set(classes,i,row.ccc)
+in classes_fill(n,data,cols,classes,i+1) end
 
 fun order_all_exhausted(): void = anth_die_void()
 
-fun order_all {n:nat} .<n>. (
-  n: int(n), values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, permutation: !Buf, counters: !Buf, start: int, total: int
-): void = if ige(start,total) then () else if n = 0 then order_all_exhausted() else let
-  val span = normalization_order_span(classes,start,total)
-  val size = isub(span.finish,start)
-  val () = if span.ordered then () else normalization_order_segment(values,starts,ends,classes,permutation,counters,start,size)
-in order_all(n-1,values,starts,ends,classes,permutation,counters,span.finish,total) end
+(* One check per out-of-order segment: its size must fit the permutation. *)
+fun order_all{n,c,p,s:nat | n <= c; s <= n} .<n-s>. (
+  n: int(n), cols: !ScalarCols(n), classes: !BufN(c), permutation: !BufN(p), counters: !BufN(1024), s: int(s)
+): void = if s >= n then () else let
+  val @(f,ordered) = normalization_order_span(classes,n,s)
+  val () = if ordered then () else (if bufn_capacity(permutation) >= 4*(f-s)
+    then normalization_order_segment(cols,classes,permutation,counters,s,f-s) else order_all_exhausted())
+in order_all(n,cols,classes,permutation,counters,f) end
 
-fun sort_needed(values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, total: int, maximum: int): void =
+fun sort_needed{n,c:nat | n <= c}(n: int(n), cols: !ScalarCols(n), classes: !BufN(c), maximum: int): void =
   if ieq(maximum,0) then () else let
-    val permutation = buf_make(imul(maximum,4))
-    val counters = buf_make(SORT_NEEDED_COUNTERS_INITIAL_BYTES)
-    val () = order_all(airlock_nat(iadd(total,1)),values,starts,ends,classes,permutation,counters,0,total)
-    val () = buf_free(permutation)
-  in buf_free(counters) end
+    val mx = airlock_nat(maximum)
+    val permutation = bufn_make(4*mx+4)
+    val counters = bufn_make(1024)
+    val () = order_all(n,cols,classes,permutation,counters,0)
+    val () = bufn_free(permutation)
+  in bufn_free(counters) end
 
 implement normalization_order(data,text) = let
-  val+ ~NormalText(values,starts,ends,total,errors) = text
-  val classes = buf_make(total)
-  val () = classes_fill(airlock_nat(total),data,values,classes,0)
-  val maximum = normalization_order_maximum(classes,total)
-  val () = sort_needed(values,starts,ends,classes,total,maximum)
-  val () = buf_free(classes)
-in NormalText(values,starts,ends,total,errors) end
+  val+ ~NormalText(cols,n,errors) = text
+  val classes = bufn_make(n+1)
+  val () = classes_fill(n,data,cols,classes,0)
+  val maximum = normalization_order_maximum(classes,n)
+  val () = sort_needed(n,cols,classes,maximum)
+  val () = bufn_free(classes)
+in NormalText(cols,n,errors) end

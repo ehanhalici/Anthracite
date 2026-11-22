@@ -23,7 +23,11 @@ datavtype NormalizationData = {c,r,m,p:nat | 4*norm_words(r,m,p) <= c}
   NormalizationData of (BufN(c), NormalizationHeader, int(r), int(m), int(p))
 datavtype NormalizationLoad = NormalizationLoaded of NormalizationData | NormalizationRejected of NormalizationError
 (* The order/composition call order is checked statically, without new assumes. *)
-datavtype NormalText(int) = {phase:int} NormalText(phase) of (Buf, Buf, Buf, int, int)
+(* The three parallel scalar columns (value, source start, source end) of an
+   n-scalar text share one owner: each capacity covers 4n bytes, checked once
+   when the columns are allocated, so every loop below n is proven. *)
+datavtype ScalarCols(n:int) = {a,b,c:nat | 4*n <= a; 4*n <= b; 4*n <= c} ScalarCols(n) of (BufN(a), BufN(b), BufN(c))
+datavtype NormalText(int) = {phase:int}{n:nat} NormalText(phase) of (ScalarCols(n), int(n), int)
 
 macdef NORMALIZATION_MAGIC = 1096110670
 macdef NORMALIZATION_VERSION = 180000

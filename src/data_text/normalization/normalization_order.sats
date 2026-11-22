@@ -1,8 +1,15 @@
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
-typedef NormalizationOrderSpan = @{finish=int, ordered=bool}
 typedef NormalizationOrderScalar = @{cp=int, start=int, finish=int, ccc=int}
-fun normalization_order_span(classes: !Buf, start: int, total: int): NormalizationOrderSpan
-fun normalization_order_maximum(classes: !Buf, total: int): int
-fun normalization_order_segment(values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, permutation: !Buf, counters: !Buf, start: int, size: int): void
-fun normalization_order_permute(values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, permutation: !Buf, start: int, size: int): void
+(* Class bytes are one per scalar (capacity c covers the t scalars). A span is
+   [s, finish): finish is proven in (s, t]; the flag tells whether it is already
+   in non-decreasing class order. *)
+fun normalization_order_span{c,t,s:nat | t <= c; s < t}(classes: !BufN(c), t: int(t), s: int(s)): [f:nat | s < f; f <= t] @(int(f), bool)
+fun normalization_order_maximum{c,t:nat | t <= c}(classes: !BufN(c), t: int(t)): int
+(* Sorts the segment [s, s+z) of the n scalars by class (stable counting sort).
+   The caller proves the segment inside the columns and the permutation
+   capacity p covering z words. *)
+fun normalization_order_segment{n,c,p,s,z:nat | n <= c; s+z <= n; 4*z <= p}(
+  cols: !ScalarCols(n), classes: !BufN(c), permutation: !BufN(p), counters: !BufN(1024), s: int(s), z: int(z)): void
+fun normalization_order_permute{n,c,p,s,z:nat | n <= c; s+z <= n; 4*z <= p}(
+  cols: !ScalarCols(n), classes: !BufN(c), permutation: !BufN(p), s: int(s), z: int(z)): void

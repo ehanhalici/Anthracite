@@ -21,25 +21,32 @@ fun pair_count {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, i: int, tot
 implement normalization_draft_pair_count(draft) =
   pair_count(airlock_nat(normalization_draft_count(draft)),draft,0,0)
 
-fun emit_pair(draft: !NormalizationDraft, output: !Buf, row: NormalizationRow, total: int): void = let
-  val at = imul(total,3)
-  val () = buf_set32(output,at,normalization_draft_mapping(draft,row.offset))
-  val () = buf_set32(output,iadd(at,1),normalization_draft_mapping(draft,iadd(row.offset,1)))
-in buf_set32(output,iadd(at,2),row.cp) end
+fun pair_overflow(): void = anth_die_void()
 
-fun emit {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, output: !Buf, i: int, total: int): void =
-  if n = 0 then () else let
-    val row = normalization_draft_row(draft,i)
-    val matches = composable(row)
-    val () = if matches then emit_pair(draft,output,row,total) else ()
-    val next = iadd(total,if matches then 1 else 0)
-  in emit(n-1,draft,output,iadd(i,1),next) end
+(* The output holds count pairs of three words, fixed when it is allocated; each
+   emitted pair is one record, checked once against count. *)
+fun emit_pair{c,cnt,t:nat | 12*cnt <= c}(
+  draft: !NormalizationDraft, output: !BufN(c), cnt: int(cnt), row: NormalizationRow, t: int(t)
+): void = if t < cnt then let
+  val () = bufn_set32(output,3*t,normalization_draft_mapping(draft,row.offset))
+  val () = bufn_set32(output,3*t+1,normalization_draft_mapping(draft,iadd(row.offset,1)))
+in bufn_set32(output,3*t+2,row.cp) end else pair_overflow()
+
+fun emit{c,cnt,n,i,t:nat | 12*cnt <= c; i <= n} .<n-i>. (
+  n: int(n), draft: !NormalizationDraft, output: !BufN(c), cnt: int(cnt), i: int(i), t: int(t)
+): void = if i >= n then () else let
+  val row = normalization_draft_row(draft,i)
+in if composable(row) then let
+    val () = emit_pair(draft,output,cnt,row,t)
+  in emit(n,draft,output,cnt,i+1,t+1) end
+  else emit(n,draft,output,cnt,i+1,t) end
 
 implement normalization_draft_pairs(draft) = let
-  val count = normalization_draft_pair_count(draft)
-  val output = buf_make(imul(count,12))
-  val () = emit(airlock_nat(normalization_draft_count(draft)),draft,output,0,0)
-  val () = unicode_rows_sort(output,count,3,1)
-  val () = unicode_rows_sort(output,count,3,0)
-  val () = buf_set_len(output,imul(count,12))
-in output end
+  val count = airlock_nat(normalization_draft_pair_count(draft))
+  val output = bufn_make(12*count+4)
+  val () = emit(airlock_nat(normalization_draft_count(draft)),draft,output,count,0,0)
+  val sorted = buf_index_close(output)
+  val () = unicode_rows_sort(sorted,count,3,1)
+  val () = unicode_rows_sort(sorted,count,3,0)
+  val () = buf_set_len(sorted,12*count)
+in sorted end

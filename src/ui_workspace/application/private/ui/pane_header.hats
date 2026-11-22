@@ -72,6 +72,14 @@ in
   ) else ()
 end
 
+(* Tabs 0 and 1 of a two-byte pane table sit in panes 0 and 1: the capacity test proves both writes. *)
+fun mark_split_in{c:nat}(tp: !BufN(c)): void =
+  if bufn_capacity(tp) >= 2 then let val () = bufn_set(tp, 0, 0) in bufn_set(tp, 1, 1) end else anth_die_void()
+fun mark_split_panes(tp: &Buf >> _): void = let
+  val () = buf_index_var(tp)
+  val () = mark_split_in(tp)
+in buf_unindex_var(tp) end
+
 fun split_pane_single(s: &App_record >> _): void = let
   val ts = s.tabs
   val () = s.tabs := TNil()
@@ -82,8 +90,7 @@ fun split_pane_single(s: &App_record >> _): void = let
   val () = app_clone_tab_hist(s, 0)
   val () = buf_ensure(s.tab_pane, 2)
   val () = buf_set_len(s.tab_pane, 2)
-  val () = buf_set(s.tab_pane, 0, 0)
-  val () = buf_set(s.tab_pane, 1, 1)
+  val () = mark_split_panes(s.tab_pane)
   val () = s.active := 0
   val () = s.righti := 1
   val () = s.split := On

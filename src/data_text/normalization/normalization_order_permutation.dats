@@ -4,41 +4,49 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_order.sats"
-
-fun read_scalar(values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, i: int): NormalizationOrderScalar =
-  @{cp=buf_get32(values,i),start=buf_get32(starts,i),finish=buf_get32(ends,i),ccc=buf_get(classes,i)}
-
-fun write_scalar(values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, i: int, scalar: NormalizationOrderScalar): void = let
-  val () = buf_set32(values,i,scalar.cp)
-  val () = buf_set32(starts,i,scalar.start)
-  val () = buf_set32(ends,i,scalar.finish)
-in buf_set(classes,i,scalar.ccc) end
 
 fun permutation_exhausted(): void = anth_die_void()
 
-fun rotate {n:nat} .<n>. (
-  n: int(n), values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, permutation: !Buf,
-  start: int, first: int, current: int, carried: NormalizationOrderScalar
-): void = if n = 0 then permutation_exhausted() else let
-  val source = buf_get32(permutation,current)
-  val () = buf_set32(permutation,current,current)
-in if ieq(source,first) then write_scalar(values,starts,ends,classes,iadd(start,current),carried)
-  else let
-    val next = read_scalar(values,starts,ends,classes,iadd(start,source))
-    val () = write_scalar(values,starts,ends,classes,iadd(start,current),next)
-  in rotate(n-1,values,starts,ends,classes,permutation,start,first,source,carried) end end
+fun read_scalar{n,c,k:nat | n <= c; k < n}(cols: !ScalarCols(n), classes: !BufN(c), k: int(k)): NormalizationOrderScalar = let
+  val+ ScalarCols(values,starts,ends) = cols
+in @{cp=bufn_get32(values,k),start=bufn_get32(starts,k),finish=bufn_get32(ends,k),ccc=bufn_get(classes,k)} end
 
-fun permutation_step(values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, permutation: !Buf, start: int, size: int, i: int): void =
-  if ieq(buf_get32(permutation,i),i) then () else let
-    val carried = read_scalar(values,starts,ends,classes,iadd(start,i))
-  in rotate(airlock_nat(iadd(size,1)),values,starts,ends,classes,permutation,start,i,i,carried) end
+fun write_scalar{n,c,k:nat | n <= c; k < n}(
+  cols: !ScalarCols(n), classes: !BufN(c), k: int(k), scalar: NormalizationOrderScalar
+): void = let
+  val+ ScalarCols(values,starts,ends) = cols
+  val () = bufn_set32(values,k,scalar.cp)
+  val () = bufn_set32(starts,k,scalar.start)
+  val () = bufn_set32(ends,k,scalar.finish)
+in bufn_set(classes,k,scalar.ccc) end
 
-fun apply {n:nat} .<n>. (
-  n: int(n), values: !Buf, starts: !Buf, ends: !Buf, classes: !Buf, permutation: !Buf, start: int, size: int, i: int
-): void = if n = 0 then () else let
-  val () = permutation_step(values,starts,ends,classes,permutation,start,size,i)
-in apply(n-1,values,starts,ends,classes,permutation,start,size,iadd(i,1)) end
+(* The permutation word of a slot is a value in [0, z): it names the slot whose
+   scalar moves here. *)
+fun rotate{f:nat}{n,c,p,s,z,cur:nat | n <= c; s+z <= n; 4*z <= p; cur < z} .<f>. (
+  fuel: int(f), cols: !ScalarCols(n), classes: !BufN(c), permutation: !BufN(p),
+  s: int(s), z: int(z), first: int, cur: int(cur), carried: NormalizationOrderScalar
+): void = if fuel = 0 then permutation_exhausted() else let
+  val source = airlock_int(bufn_get32(permutation,cur))
+  val () = bufn_set32(permutation,cur,cur)
+in if ieq(source,first) then write_scalar(cols,classes,s+cur,carried)
+  else if source >= 0 then (if source < z then let
+      val next = read_scalar(cols,classes,s+source)
+      val () = write_scalar(cols,classes,s+cur,next)
+    in rotate(fuel-1,cols,classes,permutation,s,z,first,source,carried) end else permutation_exhausted())
+  else permutation_exhausted() end
 
-implement normalization_order_permute(values,starts,ends,classes,permutation,start,size) =
-  apply(airlock_nat(size),values,starts,ends,classes,permutation,start,size,0)
+fun permutation_step{n,c,p,s,z,i:nat | n <= c; s+z <= n; 4*z <= p; i < z}(
+  cols: !ScalarCols(n), classes: !BufN(c), permutation: !BufN(p), s: int(s), z: int(z), i: int(i)
+): void = if ieq(bufn_get32(permutation,i),i) then () else let
+  val carried = read_scalar(cols,classes,s+i)
+in rotate(z+1,cols,classes,permutation,s,z,i,i,carried) end
+
+fun apply{n,c,p,s,z,i:nat | n <= c; s+z <= n; 4*z <= p; i <= z} .<z-i>. (
+  cols: !ScalarCols(n), classes: !BufN(c), permutation: !BufN(p), s: int(s), z: int(z), i: int(i)
+): void = if i >= z then () else let
+  val () = permutation_step(cols,classes,permutation,s,z,i)
+in apply(cols,classes,permutation,s,z,i+1) end
+
+implement normalization_order_permute(cols,classes,permutation,s,z) = apply(cols,classes,permutation,s,z,0)

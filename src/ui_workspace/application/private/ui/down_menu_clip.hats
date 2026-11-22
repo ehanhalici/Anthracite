@@ -17,20 +17,30 @@ in
 end
 
 
-fun tab_pane_del_at_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, i: int, n: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if i < isub(n, 1) then let
-      val () = buf_set(b, i, buf_get(b, i + 1))
-    in
-      tab_pane_del_at_with_fuel(recfuel - 1, b, i + 1, n)
-    end else ()
-  ) else ()
+(* b[i] := b[i + 1] for `left` positions; i + left + 1 <= c proves both accesses. *)
+fun tab_pane_shift_down{c,k,i:nat | i + k + 1 <= c} .<k>. (b: !BufN(c), i: int(i), left: int(k)): void =
+  if left = 0 then () else let
+    val () = bufn_set(b, i, bufn_get(b, i + 1))
+  in
+    tab_pane_shift_down(b, i + 1, left - 1)
+  end
 
-fun tab_pane_del_at(b: !Buf, ti: int): void = let
+fun tab_pane_shift_span{c:nat}(b: !BufN(c), i: int, n: int): void =
+  if i >= isub(n, 1) then ()
+  else let
+    val a = airlock_nat(i)
+    val k = airlock_nat(isub(isub(n, 1), i))
+  in
+    if bufn_capacity(b) >= a + k + 1 then tab_pane_shift_down(b, a, k) else anth_die_void()
+  end
+
+fun tab_pane_del_at(b: &Buf >> _, ti: int): void = let
   val n = buf_len(b)
 in
   if ti >= 0 andalso ti < n then let
-    val () = tab_pane_del_at_with_fuel(airlock_nat(MAX_REC_FUEL), b, ti, n)
+    val () = buf_index_var(b)
+    val () = tab_pane_shift_span(b, ti, n)
+    val () = buf_unindex_var(b)
     val () = buf_set_len(b, isub(n, 1))
   in
   end else ()

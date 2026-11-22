@@ -13,10 +13,20 @@ staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_exclusions.sats"
 fun exclusion_exhausted(): int = anth_die_int()
 
-fun set_range {n:nat} .<n>. (n: int(n), mask: !Buf, cp: int): void =
-  if n = 0 then () else let val () = buf_set(mask,cp,1) in set_range(n-1,mask,iadd(cp,1)) end
+fun mask_invalid(): void = anth_die_void()
 
-fun exclusion_row(source: !Buf, start: int, finish: int, mask: !Buf): bool = let
+(* The mask has one byte per scalar (1114112); a range [first, last] is checked
+   once, then every byte write below is proven. *)
+fun fill_range{i,e:nat | i <= e; e <= 1114112} .<e-i>. (mask: !BufN(1114112), i: int(i), e: int(e)): void =
+  if i >= e then () else let val () = bufn_set(mask,i,1) in fill_range(mask,i+1,e) end
+
+fun set_range(mask: !BufN(1114112), first: int, last: int): void = let
+  val a = airlock_int(first)
+  val b = airlock_int(last)
+in if a >= 0 then (if b < 1114112 then (if a <= b + 1 then fill_range(mask,a,b+1) else mask_invalid()) else mask_invalid())
+  else mask_invalid() end
+
+fun exclusion_row(source: !Buf, start: int, finish: int, mask: !BufN(1114112)): bool = let
   val semicolon = text_find_byte(source,start,finish,59)
   val field = text_skip_space(source,iadd(semicolon,1),finish)
 in if not(text_token_is(source,field,finish,"Full_Composition_Exclusion")) then true else let
@@ -28,10 +38,10 @@ in if not(text_token_is(source,field,finish,"Full_Composition_Exclusion")) then 
     val valid = ige(first,0) andalso ige(last,first) andalso ilt(last,1114112)
       andalso ieq(text_skip_space(source,position,semicolon),semicolon)
   in if not(valid) then false else let
-      val () = set_range(airlock_nat(iadd(isub(last,first),1)),mask,first)
+      val () = set_range(mask,first,last)
     in true end end end
 
-fun lines {n:nat} .<n>. (n: int(n), source: !Buf, mask: !Buf, p: int): int =
+fun lines {n:nat} .<n>. (n: int(n), source: !Buf, mask: !BufN(1114112), p: int): int =
   if ige(p,buf_len(source)) then 0 else if n = 0 then exclusion_exhausted() else let
     val finish = text_line_end(source,p,buf_len(source))
     val start = text_skip_space(source,p,finish)
@@ -39,17 +49,21 @@ fun lines {n:nat} .<n>. (n: int(n), source: !Buf, mask: !Buf, p: int): int =
     val valid = comment orelse exclusion_row(source,start,finish,mask)
   in if not(valid) then 1 else lines(n-1,source,mask,iadd(finish,1)) end
 
-fun apply {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, mask: !Buf, i: int): void =
+fun excluded_at(mask: !BufN(1114112), cp: int): bool = let
+  val k = airlock_int(cp)
+in if k >= 0 then (if k < 1114112 then igt(bufn_get(mask,k),0) else anth_die_bool()) else anth_die_bool() end
+
+fun apply {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, mask: !BufN(1114112), i: int): void =
   if n = 0 then () else let
     val row = normalization_draft_row(draft,i)
     val updated = @{cp=row.cp,ccc=row.ccc,kind=row.kind,offset=row.offset,count=row.count,
-      depth=row.depth,canonical=row.canonical,compatibility=row.compatibility,excluded=igt(buf_get(mask,row.cp),0)}
+      depth=row.depth,canonical=row.canonical,compatibility=row.compatibility,excluded=excluded_at(mask,row.cp)}
     val () = normalization_draft_update(draft,i,updated)
   in apply(n-1,draft,mask,iadd(i,1)) end
 
 implement normalization_draft_exclude(draft,source) = let
-  val mask = buf_make(NORMALIZATION_DRAFT_EXCLUDE_MASK_INITIAL_BYTES)
+  val mask = bufn_make(NORMALIZATION_DRAFT_EXCLUDE_MASK_INITIAL_BYTES)
   val valid = ieq(lines(airlock_nat(iadd(buf_len(source),1)),source,mask,0),0)
   val () = if valid then apply(airlock_nat(normalization_draft_count(draft)),draft,mask,0) else ()
-  val () = buf_free(mask)
+  val () = bufn_free(mask)
 in valid end

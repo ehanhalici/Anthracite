@@ -121,6 +121,10 @@ add_test(NAME source_integrity COMMAND "${CMAKE_COMMAND}" "-DBINARY_DIR=${CMAKE_
   -P "${CMAKE_SOURCE_DIR}/cmake/SourceIntegrity.cmake")
 
 anthracite_contract_test(fold_contracts tests/folds/fold_contracts.dats)
+anthracite_contract_test(fold_many_contracts tests/folds/fold_many_contracts.dats)
+target_link_libraries(fold_many_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME fold_many_contracts COMMAND fold_many_contracts)
 anthracite_contract_test(callout_contracts tests/folds/callout_contracts.dats)
 target_link_libraries(callout_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

@@ -20,9 +20,10 @@ fun write(rows: !Buf,tags: !Buf,count: int,total: int,path: string): bool = let
   val expected=offsets(airlock_nat(count),rows,0,0)
   val b=assembled(rows,tags,count,total)
 in case+ script_extensions_parse(b) of | ~ScriptExtensionsRejected(e) => false
-  | ~ScriptExtensionsAccepted(extensions) => let val+ ScriptExtensions(b,count,total)=extensions
-    val written=if ieq(expected,total) then fs_write_buf(path,b,buf_len(b)) else 0
-    val ()=script_extensions_dispose(extensions)
+  | ~ScriptExtensionsAccepted(extensions) => let val+ ~ScriptExtensions(bn,count,total)=extensions
+    val out=buf_index_close(bn)
+    val written=if ieq(expected,total) then fs_write_buf(path,out,buf_len(out)) else 0
+    val ()=buf_free(out)
   in ieq(written,1) end end
 implement script_extensions_write(rows,tags,count,total,path) =
   if igt(iadd(16,iadd(imul(count,16),imul(total,4))),MAX_REC_FUEL) then false else write(rows,tags,count,total,path)
