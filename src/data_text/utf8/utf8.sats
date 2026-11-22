@@ -13,6 +13,13 @@ typedef Utf8Step = @{kind=Utf8Outcome,value=int,next=int}
    allocation. Buf and Doc share maximal-subpart decoding through this kernel. *)
 typedef Utf8Window = @{available=int,first=int,second=int,third=int,fourth=int}
 fun utf8_window_step(window: Utf8Window,offset: int): Utf8Step
+(* The same window with its readable byte count a as a static index, and a
+   step that always advances: next lies strictly after the offset, so no
+   caller needs a fuel counter or an abort for a stalled decode. whole is
+   true for a scalar, false for a malformed subpart. *)
+typedef Utf8WindowOf(a:int) = @{available=int(a),first=int,second=int,third=int,fourth=int}
+typedef Utf8Advance(o:int,m:int) = [k:int | o < k; k <= m] @{whole=bool,value=int,next=int(k)}
+fun utf8_window_advance{a:int | 1 <= a; a <= 4}{o:nat}(window: Utf8WindowOf(a),offset: int(o)): Utf8Advance(o,o+a)
 
 datavtype ScalarText = ScalarText of (Buf, Buf, Buf, int, int)
 datavtype DecodeResult =
@@ -20,6 +27,9 @@ datavtype DecodeResult =
   | InvalidTextSpan of ()
 
 fun utf8_step(source: !Buf, limit: int, offset: int): Utf8Step
+(* The step at an offset below the limit; the limit is within the readable
+   capacity of the source (a read beyond it stops the process). *)
+fun utf8_advance{l,o:nat | o < l}(source: !Buf, limit: int(l), offset: int(o)): Utf8Advance(o,l)
 (* Length is a readable capacity span, bounded by MAX_REC_FUEL. Decoding
    measures first, then allocates exactly three words per emitted scalar. *)
 fun text_decode(source: !Buf, length: int): DecodeResult

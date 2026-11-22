@@ -18,8 +18,7 @@ staload "data_text/bidi/bidi_line.sats"
 implement bidi_class_test(source,start,finish,brackets,direction,expected) = let
   val+ ~BidiClassFixture(text,work) = bidi_class_fixture(source,start,finish)
   val base = bidi_resolve(work,text,brackets,direction)
-  val () = bidi_line_reset(work,0,bidi_count(work),base)
-  val order = bidi_line_order(work,0,bidi_count(work))
+  val order = bidi_line_whole(work,base)
   val levels = bidi_fixture_check_levels(source,expected.level_start,expected.level_end,work)
   val indices = bidi_fixture_check_order(source,expected.order_start,expected.order_end,order)
   val () = bidi_order_dispose(order)

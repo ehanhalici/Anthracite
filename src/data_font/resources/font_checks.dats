@@ -47,23 +47,38 @@ end
 fun chk_lower(b: int): int =
   if ige(b, 65) andalso ile(b, 90) then iadd(b, 32) else b
 
-(* A name byte offset comes from the listing record; it is checked once against the
-   capacity of the names table (airlock_below stops on a violation). *)
-fun chk_cmp_ci {n,cn:nat} .<n>. (
-  rem: int(n), b: !BufN(cn), o1: int, l1: int, o2: int, l2: int, k: int
+(* Both names lie inside the table (o + l <= cn, compared once per pair by the caller),
+   so every byte read below is proven; k < l1 and k < l2 hold where a byte is read. *)
+fun chk_cmp_ci {cn,o1,l1,o2,l2,k:nat | o1+l1 <= cn; o2+l2 <= cn; k <= l1} .<l1-k>. (
+  b: !BufN(cn), o1: int(o1), l1: int(l1), o2: int(o2), l2: int(l2), k: int(k)
 ): int =
-  if rem = 0 then 0
-  else if ige(k, l1) andalso ige(k, l2) then 0
-  else if ige(k, l1) then ~1
-  else if ige(k, l2) then 1
+  if k >= l1 then (if k >= l2 then 0 else ~1)
+  else if k >= l2 then 1
   else let
-    val c1 = chk_lower(bufn_get(b, airlock_below(iadd(o1, k), bufn_capacity(b))))
-    val c2 = chk_lower(bufn_get(b, airlock_below(iadd(o2, k), bufn_capacity(b))))
+    val c1 = chk_lower(bufn_get(b, o1 + k))
+    val c2 = chk_lower(bufn_get(b, o2 + k))
   in
     if ilt(c1, c2) then ~1
     else if igt(c1, c2) then 1
-    else chk_cmp_ci(rem - 1, b, o1, l1, o2, l2, iadd(k, 1))
+    else chk_cmp_ci(b, o1, l1, o2, l2, k + 1)
   end
+
+(* The listing records give the name spans; a span outside the names table is a broken listing. *)
+fun chk_names_ordered {cn:nat}(names: !BufN(cn), pno0: int, pnl0: int, no0: int, nl0: int): bool = let
+  val pno = airlock_int(pno0)
+  val pnl = airlock_int(pnl0)
+  val no = airlock_int(no0)
+  val nl = airlock_int(nl0)
+  val cap = bufn_capacity(names)
+in
+  if pno < 0 then false
+  else if pnl < 0 then false
+  else if no < 0 then false
+  else if nl < 0 then false
+  else if pno + pnl > cap then false
+  else if no + nl > cap then false
+  else ile(chk_cmp_ci(names, pno, pnl, no, nl, 0), 0)
+end
 
 (* Record i < cnt holds from the invariant i + rem = cnt; 16*cnt <= cm covers its words. *)
 fun chk_entries_m {n,cn,cm,cnt,i:nat | i+n == cnt; 16*cnt <= cm} .<n>. (
@@ -79,9 +94,8 @@ fun chk_entries_m {n,cn,cm,cnt,i:nat | i+n == cnt; 16*cnt <= cm} .<n>. (
       if i > 0 then let
         val pno = bufn_get32(meta, 4*(i-1) + 2)
         val pnl = bufn_get32(meta, 4*(i-1) + 3)
-        val nc = chk_cmp_ci(airlock_nat(iadd(imax(0, imin(pnl, nl)), 1)), names, pno, pnl, no, nl, 0)
       in
-        ile(nc, 0)
+        chk_names_ordered(names, pno, pnl, no, nl)
       end else true
   in
     if entry_ok andalso order_ok then chk_entries_m(rem - 1, names, meta, i + 1, cnt)

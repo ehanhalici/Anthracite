@@ -8,10 +8,10 @@ staload "os/fs.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "font/resources/font_fixture.sats"
 
-fun rejects(b: !Buf): int = case+ sfnt_parse(b) of
+fun rejects(b: &Buf): int = case+ sfnt_parse(b) of
   | ~InvalidSfnt(error) => 0 | ~ValidSfnt(info) => 1
 
-fun mapping(b: !Buf, supplementary: int): int = case+ sfnt_parse(b) of
+fun mapping(b: &Buf, supplementary: int): int = case+ sfnt_parse(b) of
   | ~InvalidSfnt(error) => 1
   | ~ValidSfnt(info) => let
       val m = sfnt_metrics(b,info,1)
@@ -23,22 +23,22 @@ fun mapping(b: !Buf, supplementary: int): int = case+ sfnt_parse(b) of
     in if ok then 0 else 1 end
 
 fun valid_maps(): int = let
-  val f4 = fixture_font(Fixture4())
-  val f12 = fixture_font(Fixture12())
+  var f4 = fixture_font(Fixture4())
+  var f12 = fixture_font(Fixture12())
   val errors = iadd(mapping(f4,0),mapping(f12,2))
   val () = buf_free(f4)
   val () = buf_free(f12)
 in errors end
 
 fun invalid_word(map: FixtureMap, at: int, value: int): int = let
-  val b = fixture_font(map)
+  var b = fixture_font(map)
   val () = fixture_put16(b,at,value)
   val result = rejects(b)
   val () = buf_free(b)
 in result end
 
 fun invalid_dword(map: FixtureMap, at: int, value: int): int = let
-  val b = fixture_font(map)
+  var b = fixture_font(map)
   val () = fixture_put32(b,at,value)
   val result = rejects(b)
   val () = buf_free(b)
@@ -59,7 +59,7 @@ fun invalid_cases(): int =
 
 (* A glyph id outside 0..glyphs-1 (from a corrupt cmap) reads as an empty glyph, never aborts. *)
 fun bad_glyph_ids(): int = let
-  val b = fixture_font(Fixture4())
+  var b = fixture_font(Fixture4())
 in case+ sfnt_parse(b) of
   | ~InvalidSfnt(error) => let val () = buf_free(b) in 1 end
   | ~ValidSfnt(info) => let
@@ -71,20 +71,20 @@ in case+ sfnt_parse(b) of
       val () = buf_free(b)
     in if ok then 0 else 1 end end
 
-fun truncated {n:nat} .<n>. (n: int(n), b: !Buf, length: int, errors: int): int =
+fun truncated {n:nat} .<n>. (n: int(n), b: &Buf, length: int, errors: int): int =
   if n = 0 then errors else let
     val () = buf_set_len(b,length)
     val failed = rejects(b)
   in truncated(n-1,b,iadd(length,1),iadd(errors,failed)) end
 
 fun truncation_cases(): int = let
-  val b = fixture_font(Fixture12())
+  var b = fixture_font(Fixture12())
   val result = truncated(332,b,0,0)
   val () = buf_free(b)
 in result end
 
 fun range_mapping(): int = let
-  val b = fixture_font(Fixture4())
+  var b = fixture_font(Fixture4())
   val () = fixture_put16(b,138,34)
   val () = fixture_put16(b,160,0)
   val () = fixture_put16(b,164,4)
@@ -125,7 +125,7 @@ in dst end
 
 fun ttc_cases(): int = let
   val base = fixture_font(Fixture4())
-  val ttc = wrap_in_ttc(base)
+  var ttc = wrap_in_ttc(base)
   val ok_good = mapping(ttc, 0)
   val () = fixture_put32(ttc, 8, 0)
   val ok_bad0 = rejects(ttc)
@@ -224,7 +224,7 @@ fun cff_build_fixture(): Buf = let
   val () = fixture_put32(b, 308, 20480); val () = fixture_put16(b, 312, 2)
 in b end
 
-fun check_cff_ok(b: !Buf): int = case+ sfnt_parse(b) of
+fun check_cff_ok(b: &Buf): int = case+ sfnt_parse(b) of
   | ~InvalidSfnt(error) => 1
   | ~ValidSfnt(info) => let
       val is_cff = (case+ info.outline of | OutlineCff() => true | OutlineTrueType() => false) : bool

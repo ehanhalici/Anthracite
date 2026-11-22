@@ -24,8 +24,7 @@ fun check_case(source: !Buf, start: int, finish: int, map: !PropertyMap(2), brac
   val base = bidi_resolve(work,text,brackets,direction)
   val () = position := fields.base
   val expected = bidi_fixture_decimal(source,position,finish)
-  val () = bidi_line_reset(work,0,bidi_count(work),base)
-  val order = bidi_line_order(work,0,bidi_count(work))
+  val order = bidi_line_whole(work,base)
   val base_error: int = if ieq(base,expected) then 0 else 1
   val level_errors = bidi_fixture_check_levels(source,fields.levels,isub(fields.order,1),work)
   val order_errors = bidi_fixture_check_order(source,fields.order,finish,order)
