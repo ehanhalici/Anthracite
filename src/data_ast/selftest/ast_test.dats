@@ -89,7 +89,7 @@ in
   if ieq(opk, 0) then let
     val ch = iadd(97, imod(fuzz_rand(s), 26))
     var b = buf_make(FUZZ_STEP_EDIT_BUFFER_INITIAL_BYTES)
-    val () = buf_set(b, 0, ch)
+    val () = buf_push(b, ch)
     val () = doc_insert_buf(d, b, 1)
     val () = buf_free(b)
   in end

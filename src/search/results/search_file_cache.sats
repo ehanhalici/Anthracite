@@ -6,13 +6,16 @@ staload "mem.sats"
 staload "os/file_stamp.sats"
 (* The bucket count is an index: it is the termination metric of the bucket
    walks. A cache always has 128 buckets (SEARCH_FILE_CACHE_BUCKETS in the .dats).
-   The chains stay unindexed: stale entries are unlinked in place, which would
-   need an existential post-state length the checker cannot merge across the
-   branches of an in-place walk. *)
+   A chain is indexed by its length, the metric of every chain walk; a bucket
+   hides that length behind FileChain because unlinking a stale entry changes
+   it (the walks move entries to a reversed accumulator and rebuild the chain,
+   so the post-state length is an existential of the result, not of an in-place
+   cell). *)
 (* The path is an owner indexed by its capacity n with its m bytes inside it
    (m <= n, proven when the entry is made): comparing it reads no unchecked byte. *)
-datavtype FileEntries = FileEntriesNil | {n,m:nat | m <= n} FileEntriesCons of (BufN(n),int(m),FileStamp,Buf,FileEntries)
-datavtype FileBuckets(int) = | FileBucketsNil(0) | {n:nat} FileBucketsCons(n+1) of (FileEntries,FileBuckets(n))
+datavtype FileEntries(int) = | FileEntriesNil(0) | {c,n,m:nat | m <= n} FileEntriesCons(c+1) of (BufN(n),int(m),FileStamp,Buf,FileEntries(c))
+datavtype FileChain = {c:nat} FileChain of FileEntries(c)
+datavtype FileBuckets(int) = | FileBucketsNil(0) | {n:nat} FileBucketsCons(n+1) of (FileChain,FileBuckets(n))
 datavtype FileCache = FileCache of (FileBuckets(128),int)
 fun search_file_cache_make(): FileCache
 fun search_file_cache_free(cache: FileCache): void

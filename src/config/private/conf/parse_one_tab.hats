@@ -1,7 +1,7 @@
-fun parse_one_tab(content: !Buf, p_pos: int, ts: Tabs, tab_pane: &Buf >> Buf): Tabs = let
+fun parse_one_tab{n:nat}(content: !BufN(n), p_pos: int, ts: Tabs, tab_pane: &Buf >> Buf): Tabs = let
   var tmp_path = buf_make(BUF_SZ_PATH)
   val ok_p = extract_str_after(content, iadd(p_pos, KEY_PATH_LEN), tmp_path)
-  val rbrace = skip_to_char(content, p_pos, buf_len(content), CHAR_RBRACE)
+  val rbrace = skip_to_char(content, p_pos, bufn_len(content), CHAR_RBRACE)
   val sc = read_tab_scroll(content, p_pos, rbrace)
   val pn = read_tab_pane(content, p_pos, rbrace)
   val p_str = buffer_c_string(tmp_path)
@@ -22,8 +22,8 @@ end
 (* left bounds the bytes still to scan (len - cursor); every tab entry moves the
    cursor forward by at least KEY_PATH_LEN, so left reaches 0 no later than the
    cursor reaches the end of the content. *)
-fun parse_tabs_rec_left {k:nat} .<k>. (
-  left: int(k), content: !Buf, cursor: int, ts: Tabs, tab_pane: &Buf >> Buf
+fun parse_tabs_rec_left {n,k:nat} .<k>. (
+  left: int(k), content: !BufN(n), cursor: int, ts: Tabs, tab_pane: &Buf >> Buf
 ): Tabs =
   if left = 0 then ts
   else let
@@ -37,62 +37,56 @@ fun parse_tabs_rec_left {k:nat} .<k>. (
     end
   end
 
-fun parse_tabs_rec(content: !Buf, cursor: int, ts: Tabs, tab_pane: &Buf >> Buf): Tabs =
-  parse_tabs_rec_left(airlock_nat(imax(0, isub(buf_len(content), cursor))), content, cursor, ts, tab_pane)
+fun parse_tabs_rec{n:nat}(content: !BufN(n), cursor: int, ts: Tabs, tab_pane: &Buf >> Buf): Tabs =
+  parse_tabs_rec_left(airlock_nat(imax(0, isub(bufn_len(content), cursor))), content, cursor, ts, tab_pane)
 
-fun parse_open_dirs_step(content: !Buf, q1: int, q2: int, open_dirs: &Buf >> Buf, tmp: &Buf >> Buf): void = let
-  val () = buffer_clear(tmp)
-  val () = buffer_append_range(tmp, content, iadd(q1, 1), q2)
-  val () = if igt(buf_len(tmp), 0) then (
-    buffer_append_all(open_dirs, tmp);
-    buf_push(open_dirs, CHAR_LF)
-  ) else ()
+(* e bounds the quoted entries, c is the cursor; each entry moves it past its closing quote. *)
+fun parse_open_dirs_rec{n,e,c:nat | c <= e; e <= n} .<e-c>. (
+  content: !BufN(n), e: int(e), c: int(c), open_dirs: &Buf >> Buf, tmp: &Buf >> Buf
+): void = let
+  val q1 = scan_char(content, e, c, CHAR_QUOTE)
 in
-end
-
-(* left bounds the bytes still to scan (end_pos - cursor); every quoted entry
-   moves the cursor past its closing quote. *)
-fun parse_open_dirs_rec_left {k:nat} .<k>. (
-  left: int(k), content: !Buf, cursor: int, end_pos: int,
-  open_dirs: &Buf >> Buf, tmp: &Buf >> Buf
-): void =
-  if left = 0 then ()
-  else if ige(cursor, end_pos) then ()
+  if q1 >= e then ()
   else let
-    val q1 = skip_to_char(content, cursor, end_pos, CHAR_QUOTE)
+    val q2 = scan_char(content, e, q1 + 1, CHAR_QUOTE)
   in
-    if ige(q1, end_pos) then ()
+    if q2 >= e then ()
     else let
-      val q2 = skip_to_char(content, iadd(q1, 1), end_pos, CHAR_QUOTE)
+      val () = buffer_clear(tmp)
+      val () = push_range(tmp, content, q1 + 1, q2)
+      val () = if igt(buf_len(tmp), 0) then (
+        buffer_append_all(open_dirs, tmp);
+        buf_push(open_dirs, CHAR_LF)
+      ) else ()
     in
-      if ige(q2, end_pos) then ()
-      else let
-        val () = parse_open_dirs_step(content, q1, q2, open_dirs, tmp)
-      in
-        parse_open_dirs_rec_left(left - 1, content, iadd(q2, 1), end_pos, open_dirs, tmp)
-      end
+      parse_open_dirs_rec(content, e, q2 + 1, open_dirs, tmp)
     end
   end
-
-fun parse_open_dirs(content: !Buf, open_dirs: &Buf >> Buf): void = let
-  val () = buffer_clear(open_dirs)
-  val od_pos = find_substr(content, KEY_OPEN_DIRS, 0)
-  val n = buf_len(content)
-in
-  if ige(od_pos, 0) then let
-    val lb = skip_to_char(content, od_pos, n, CHAR_LBRACKET)
-    val rb = skip_to_char(content, lb, n, CHAR_RBRACKET)
-  in
-    if ilt(lb, rb) andalso ilt(rb, n) then let
-      var tmp = buf_make(BUF_SZ_PATH)
-      val () = parse_open_dirs_rec_left(airlock_nat(imax(0, isub(rb, iadd(lb, 1)))), content, iadd(lb, 1), rb, open_dirs, tmp)
-      val () = buf_free(tmp)
-    in
-    end else ()
-  end else ()
 end
 
-fun extract_session_side(content: !Buf, side_open: &int >> int, sidew: &int >> int): void = let
+fun parse_open_dirs_in{n,m,p:nat | p <= m; m <= n}(content: !BufN(n), m: int(m), p: int(p), open_dirs: &Buf >> Buf): void = let
+  val lb = scan_char(content, m, p, CHAR_LBRACKET)
+  val rb = scan_char(content, m, lb, CHAR_RBRACKET)
+in
+  if lb < rb then (if rb < m then let
+      var tmp = buf_make(BUF_SZ_PATH)
+      val () = parse_open_dirs_rec(content, rb, lb + 1, open_dirs, tmp)
+      val () = buf_free(tmp)
+    in end else ()) else ()
+end
+
+fun parse_open_dirs{n:nat}(content: !BufN(n), open_dirs: &Buf >> Buf): void = let
+  val () = buffer_clear(open_dirs)
+  val od_pos = find_substr(content, KEY_OPEN_DIRS, 0)
+  val m = bufn_len(content)
+in
+  if ige(od_pos, 0) then let
+    val p = airlock_nat(od_pos)
+  in if p <= m then parse_open_dirs_in(content, m, p, open_dirs) else () end
+  else ()
+end
+
+fun extract_session_side{n:nat}(content: !BufN(n), side_open: &int >> int, sidew: &int >> int): void = let
   val sb_pos = find_substr(content, KEY_SIDEBAR_OPEN, 0)
   val () = if ige(sb_pos, 0) then side_open := extract_int_after(content, iadd(sb_pos, KEY_SIDEBAR_OPEN_LEN), 1) else ()
   val sw_pos = find_substr(content, KEY_SIDEBAR_WIDTH, 0)
@@ -100,7 +94,7 @@ fun extract_session_side(content: !Buf, side_open: &int >> int, sidew: &int >> i
 in
 end
 
-fun extract_session_fonts(content: !Buf, font_p: &Buf >> Buf, font_px: &int >> int, doc_font_px: &int >> int): void = let
+fun extract_session_fonts{n:nat}(content: !BufN(n), font_p: &Buf >> Buf, font_px: &int >> int, doc_font_px: &int >> int): void = let
   val fp_pos = find_substr(content, KEY_FONT_PATH, 0)
   val () = if ige(fp_pos, 0) then (if extract_str_after(content, iadd(fp_pos, KEY_FONT_PATH_LEN), font_p) then () else ()) else ()
   val px_pos = find_substr(content, KEY_FONT_PX, 0)
@@ -111,8 +105,8 @@ in
   else doc_font_px := (if igt(font_px, 0) then font_px else SESSION_DEFAULT_DOC_FONT_PX)
 end
 
-fun extract_session_fields(
-  content: !Buf, font_p: &Buf >> Buf, font_px: &int >> int, doc_font_px: &int >> int,
+fun extract_session_fields{n:nat}(
+  content: !BufN(n), font_p: &Buf >> Buf, font_px: &int >> int, doc_font_px: &int >> int,
   viewmode: &int >> int, split: &int >> int, active: &int >> int,
   righti: &int >> int, side_open: &int >> int, sidew: &int >> int
 ): void = let
@@ -129,8 +123,8 @@ fun extract_session_fields(
 in
 end
 
-fun apply_loaded_session(
-  content: !Buf, font_p: &Buf >> Buf, font_px: &int >> int, doc_font_px: &int >> int,
+fun apply_loaded_session{n:nat}(
+  content: !BufN(n), font_p: &Buf >> Buf, font_px: &int >> int, doc_font_px: &int >> int,
   viewmode: &int >> int, split: &int >> int, active: &int >> int,
   righti: &int >> int, side_open: &int >> int, sidew: &int >> int,
   tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf, ts: Tabs
@@ -163,7 +157,9 @@ implement conf_load_session_ex(vault, font_p, font_px, doc_font_px, viewmode, sp
   val () = buf_free(spath)
 in
   if r_ok then let
+    val () = buf_index_var(content)
     val res = apply_loaded_session(content, font_p, font_px, doc_font_px, viewmode, split, active, righti, side_open, sidew, tab_pane, open_dirs, ts)
+    val () = buf_unindex_var(content)
     val () = buf_free(content)
   in
     res

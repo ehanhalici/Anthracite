@@ -1,17 +1,24 @@
 (* Over 2^28 words the bottom index is not built; doc_visual_node_bottom then reports None_vt. *)
 fun visual_index_capacity(rows: VisualRows): VisualRows = rows
-fun visual_prefix{n:nat} .<n>. (left: int(n),d: !Doc,data: !Buf,base: int,i: int,previous: int): void =
-  if left = 0 then () else let
+(* Node i of nn lands at word b + i; the table was grown to 4(b+nn) bytes first, so each store is proven. *)
+fun visual_prefix{c,b,n,i:nat | 4*(b+n) <= c; i <= n} .<n-i>. (d: !Doc,data: !BufN(c),nn: int(n),base: int(b),i: int(i),previous: int): void =
+  if i < nn then let
     val bottom=imax(previous,iadd(doc_node_y(d,i),doc_node_height(d,i)))
-    val ()=buf_set32(data,iadd(base,i),bottom)
-  in visual_prefix(left-1,d,data,base,iadd(i,1),bottom) end
+    val ()=bufn_set32(data,base+i,bottom)
+  in visual_prefix(d,data,nn,base,i+1,bottom) end else ()
+fun visual_prefix_open(d: !Doc,data: &Buf >> Buf,rows: int,words: int): void = let
+  val [nn:int] nn=airlock_nat(doc_nnodes(d))
+  val [b:int] b=airlock_nat(imul(rows,VISUAL_ROW_WORDS))
+  val ()=buf_index_var(data)
+  val ()=bufn_reserve(data,4*(b+nn))
+  val ()=visual_prefix(d,data,nn,b,0,0)
+  val ()=buf_unindex_var(data)
+in buf_set_len(data,imul(words,4)) end
 fun visual_index(d: !Doc,rows: VisualRows): VisualRows = let val+ VisualRows(t,m,l,data,n,k,plans)=rows
   val words=iadd(imul(n,VISUAL_ROW_WORDS),doc_nnodes(d))
 in if igt(words,268435455) then visual_index_capacity(rows) else let
   val+ ~VisualRows(t,m,l,old,n,k,plans)=rows var data: Buf=old
-  val ()=buf_ensure(data,imul(words,4))
-  val ()=visual_prefix(airlock_nat(doc_nnodes(d)),d,data,imul(n,VISUAL_ROW_WORDS),0,0)
-  val ()=buf_set_len(data,imul(words,4))
+  val ()=visual_prefix_open(d,data,n,words)
 in VisualRows(t,m,l,data,n,k,plans) end end
 fun visual_reindex(d: !Doc,state: Option_vt(VisualRows)): Option_vt(VisualRows) = case+ state of
   | ~None_vt() => None_vt() | ~Some_vt(rows) => Some_vt(visual_index(d,rows))
@@ -19,9 +26,18 @@ implement doc_visual_index(d) = let val state=doc_visual_take(d)
   val () = performance_note(PERF_VISUAL_INDEX_BUILDS, 1)
   val updated=visual_reindex(d,state)
 in doc_visual_put(d,updated) end
+fun bottom_at{c:nat}(data: !BufN(c),at: int): Option_vt(int) = let
+  val len=bufn_len(data)
+  val [a:int] a=airlock_int(at)
+in if a >= 0 then (if 4*a+4 <= len then Some_vt(bufn_get32(data,a)) else None_vt()) else None_vt() end
 fun visual_bottom{b:bool}(state: !option_vt(VisualRows,b),index: int): Option_vt(int) = case+ state of
-  | None_vt() => None_vt() | Some_vt(rows) => let val+ VisualRows(t,m,l,data,n,k,plans)=rows val at=iadd(imul(n,VISUAL_ROW_WORDS),index)
-  in if ige(at,0) andalso ilt(at,idiv(buf_len(data),4)) then Some_vt(buf_get32(data,at)) else None_vt() end
+  | None_vt() => None_vt() | Some_vt(rows) => let val+ @VisualRows(t,m,l,data,n,k,plans)=rows
+  val at=iadd(imul(n,VISUAL_ROW_WORDS),index)
+  val ()=buf_index_var(data)
+  val r=bottom_at(data,at)
+  val ()=buf_unindex_var(data)
+  prval ()=fold@(rows)
+  in r end
 implement doc_visual_node_bottom(d,index) = case+ d of | @DOC(s) => let
   val bottom=visual_bottom(s.visual,index) prval ()=fold@(d)
 in bottom end

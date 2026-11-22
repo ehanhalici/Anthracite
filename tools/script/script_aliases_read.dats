@@ -1,25 +1,57 @@
 #include "script_compile_internal.hats"
-fun append(b: !Buf,rows: &Buf >> Buf,p: int,en: int,count: int): int =
-  if not(text_token_is(b,p,en,"sc")) then count else let
-    val short=text_skip_space(b,iadd(text_find_byte(b,p,en,59),1),en)
-    val name=text_skip_space(b,iadd(text_find_byte(b,short,en,59),1),en)
-    val code=script_source_tag(b,short,en)
-    val ()=buf_ensure(rows,imul(iadd(count,1),12))
-    val ()=buf_set32(rows,imul(count,3),code)
-    val ()=buf_set32(rows,iadd(imul(count,3),1),name)
-    val ()=buf_set32(rows,iadd(imul(count,3),2),en)
-  in if ilt(code,0) then ~1 else iadd(count,1) end
-fun lines{n:nat} .<n>. (left: int(n),b: !Buf,rows: &Buf >> Buf,p: int,en: int,count: int): int =
-  if ige(p,en) then count else if left = 0 then ~1 else let
-    val finish=text_line_end(b,p,en) val next=append(b,rows,text_skip_space(b,p,finish),finish,count)
-  in if ilt(next,0) then ~1 else let val nextp=iadd(finish,1)
-    in lines(left-1,b,rows,nextp,en,next) end end
-fun finish(b: Buf,rows: Buf,count: int): Option_vt(ScriptAliases) =
-  if ile(count,0) then let val ()=buf_free(b) and ()=buf_free(rows) in None_vt() end
-  else Some_vt(ScriptAliases(b,rows,count))
-implement script_aliases_read(path) = case+ text_file_read(path) of | ~TextFileError(code) => None_vt()
-  | ~TextFile(b) => let var rows: Buf=buf_make(1024)
-    val count=lines(airlock_nat(buf_len(b)),b,rows,0,buf_len(b),0)
-  in finish(b,rows,count) end
-implement script_aliases_dispose(aliases) = let val+ ~ScriptAliases(b,rows,count)=aliases
-in buf_free(b); buf_free(rows) end
+datavtype AliasScan = AliasScanFailed | {c:nat} AliasScanned of AliasList(c)
+fun alias_free{c:nat} .<c>. (list: AliasList(c)): void = case+ list of
+  | ~AliasNil() => ()
+  | ~AliasCons(code,name,l,rest) => let val () = bufn_free(name) in alias_free(rest) end
+fun alias_reverse{a,r:nat} .<a>. (acc: AliasList(a),rest: AliasList(r)): AliasList(a+r) = case+ acc of
+  | ~AliasNil() => rest
+  | ~AliasCons(code,name,l,more) => alias_reverse(more,AliasCons(code,name,l,rest))
+fun name_stop{n,e,p:nat | p <= e; e <= n} .<e-p>. (b: !BufN(n),e: int(e),p: int(p)): [q:nat | p <= q; q <= e] int(q) =
+  if p < e then (if token_delim(bufn_get(b,p)) then p else name_stop(b,e,p+1)) else p
+fun alias_copy{n,k,p,i,l:nat | p+l <= n; i <= l; l <= k} .<l-i>. (src: !BufN(n),dst: !BufN(k),p: int(p),i: int(i),l: int(l)): void =
+  if i < l then let val () = bufn_set(dst,i,bufn_get(src,p+i)) in alias_copy(src,dst,p,i+1,l) end else ()
+fun alias_push{c,n,p,l:nat | p+l <= n}(b: !BufN(n),p: int(p),l: int(l),code: int,rest: AliasList(c)): AliasList(c+1) = let
+  val dst = bufn_make{l+1}(l+1)
+  val () = alias_copy(b,dst,p,0,l)
+in AliasCons(code,dst,l,rest) end
+(* "sc ; short ; long ; ..." : the short tag is the key, the long name is stored. *)
+fun alias_named{n,e,s,a:nat | s <= e; e <= n}(b: !BufN(n),e: int(e),at: int(s),acc: AliasList(a)): AliasScan = let
+  val code = source_tag(b,e,at)
+  val semi = scan_find(b,e,at,59)
+in if code < 0 then let val () = alias_free(acc) in AliasScanFailed() end
+  else if semi < e then let
+    val name = scan_blank(b,e,semi+1)
+    val last = name_stop(b,e,name)
+  in AliasScanned(alias_push(b,name,last-name,code,acc)) end
+  else let val () = alias_free(acc) in AliasScanFailed() end end
+fun alias_row{n,e,p,a:nat | p <= e; e <= n}(b: !BufN(n),e: int(e),p: int(p),acc: AliasList(a)): AliasScan =
+  if not(scan_token(b,e,p,"sc")) then AliasScanned(acc) else let
+    val semi = scan_find(b,e,p,59)
+  in if semi < e then alias_named(b,e,scan_blank(b,e,semi+1),acc)
+    else let val () = alias_free(acc) in AliasScanFailed() end end
+fun alias_lines{n,m,p,a:nat | p <= m; m <= n} .<m-p>. (b: !BufN(n),m: int(m),p: int(p),acc: AliasList(a)): AliasScan =
+  if p < m then let
+    val finish = scan_find(b,m,p,10)
+    val start = scan_blank(b,finish,p)
+  in case+ alias_row(b,finish,start,acc) of
+    | ~AliasScanFailed() => AliasScanFailed()
+    | ~AliasScanned(more) => if finish < m then alias_lines(b,m,finish+1,more) else AliasScanned(more) end
+  else AliasScanned(acc)
+fun alias_nonempty{c:nat}(list: !AliasList(c)): bool = case+ list of
+  | AliasNil() => false
+  | AliasCons(code,name,l,rest) => true
+fun alias_finish(scan: AliasScan): Option_vt(ScriptAliases) = case+ scan of
+  | ~AliasScanFailed() => None_vt()
+  | ~AliasScanned(list) => let val ordered = alias_reverse(list,AliasNil())
+    in if alias_nonempty(ordered) then Some_vt(ScriptAliases(ordered))
+      else let val () = alias_free(ordered) in None_vt() end end
+fun alias_from_text{n:nat}(b: !BufN(n)): Option_vt(ScriptAliases) = let
+  val m = bufn_len(b)
+in if m > SCRIPT_TOOL_INPUT_LIMIT then None_vt() else alias_finish(alias_lines(b,m,0,AliasNil())) end
+implement script_aliases_read(path) = case+ text_file_read(path) of
+  | ~TextFileError(code) => None_vt()
+  | ~TextFile(b0) => let val b = buf_index_open(b0)
+    val result = alias_from_text(b) val () = bufn_free(b)
+  in result end
+implement script_aliases_dispose(aliases) = let val+ ~ScriptAliases(list) = aliases
+in alias_free(list) end

@@ -1,14 +1,16 @@
 #include "font/opentype/shape/ot_shape_test.hats"
 staload "data_font/opentype/shape/ot_shape_work.sats"
-fun check_row(s: !OtShapeSchedule(1),index: int,id: int,stage: OtShapeStage,mask: uint): int = let
-  val row=ot_shape_schedule_at(s,index)
+fun check_row{sq:nat}(s: !OtShapeSchedule(1,sq),index: int,id: int,stage: OtShapeStage,mask: uint): int = let
+  val n=ot_shape_schedule_count(s) val i=airlock_int(index)
+in if i >= 0 then (if i < n then let
+  val row=ot_shape_schedule_at(s,i)
   val selected=case+ row.selection.kind of | GlyphAll() => g0uint_eq_uint(mask,0u)
     | GlyphMasked() => g0uint_eq_uint(mask,row.selection.mask)
   val correct=ot_shape_stage_equal(stage,row.stage)
-in if ieq(row.lookup,id) andalso selected andalso correct then 0 else 1 end
+in if ieq(row.lookup,id) andalso selected andalso correct then 0 else 1 end else 1) else 1 end
 fun schedule(m: !GlyphMetadata,required: int): int = let
   val b=shape_test_fixture(required,"0001 0000 0001 0008 0001 0006 0001 0001 0001 0007")
-  val s=shape_test_schedule(b,m,required) val info=ot_shape_schedule_info(s)
+  val [n:int] s=shape_test_schedule(b,m,required) val info=ot_shape_schedule_info(s)
   val errors=if ieq(info.count,4) then check_row(s,0,0,ShapeComposition(),0u)
     +check_row(s,1,1,ShapeIsolated(),8u)+check_row(s,2,1,ShapeInitial(),if ieq(required,1) then 0u else 1u)
     +check_row(s,3,2,ShapeRequiredLigatures(),0u) else 1

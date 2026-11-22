@@ -1,3 +1,10 @@
+(* An owned copy of a borrowed table, so it can be indexed without touching the borrow. *)
+fun conf_copy_of(b: !Buf): Buf = let
+  val n = buf_len(b)
+  var c: Buf = buf_make(imax(1, iadd(n, 1)))
+  val () = buf_append_at(c, b, 0, n)
+in c end
+
 implement conf_set_active_vault(vault) = let
   var base = buf_make(BUF_SZ_PATH)
   val ok = conf_init_dirs(base)
@@ -20,7 +27,7 @@ fun append_vault_dir(dst: &Buf >> Buf, found: Toggle, cdir: !Buf): void =
   if is_on(found) then buffer_append_all(dst, cdir)
   else buffer_append_string(dst, "v_0")
 
-fun append_conf_dir_for_vault(vault: string, dst: &Buf >> Buf, content: !Buf): void = let
+fun append_conf_dir_for_vault{n:nat}(vault: string, dst: &Buf >> Buf, content: !BufN(n)): void = let
   var cdir = buf_make(BUF_SZ_NAME)
   val found = find_vault_conf_dir_impl(content, vault, cdir)
   val () = append_vault_dir(dst, toggle_of(found), cdir)
@@ -34,7 +41,9 @@ fun vault_conf_dir_fill(vault: string, dst: &Buf >> Buf, base: Buf): void = let
   var content = buf_make(BUF_SZ_LARGE)
   val got = read_vaults_json(base, content)
   val () = if got then () else ()
+  val () = buf_index_var(content)
   val () = append_conf_dir_for_vault(vault, dst, content)
+  val () = buf_unindex_var(content)
   val () = buf_free(content)
 in
   if ensure_dir(buffer_c_string(dst)) then ()
@@ -50,25 +59,33 @@ in
   else vault_conf_dir_fill(vault, dst, base)
 end
 
-fun tabs_to_json_walk {n:nat} .<n>. (ts: !TabList(n), tab_pane: !Buf, dst: &Buf >> Buf, i: int): void =
+(* The pane of tab i: the table holds one byte per tab it knows; later tabs keep pane 0. *)
+fun pane_at{c,i:nat}(tab_pane: !BufN(c), i: int(i)): int = let
+  val m = bufn_len(tab_pane)
+in if i < m then bufn_get(tab_pane, i) else 0 end
+
+fun tabs_to_json_walk {n,c,i:nat} .<n>. (ts: !TabList(n), tab_pane: !BufN(c), dst: &Buf >> Buf, i: int(i)): void =
   case+ ts of
   | TNil() => ()
   | TCons(doc, path, title, sc, rest) => let
-      val () = if igt(i, 0) then buffer_append_string(dst, ",\n") else ()
+      val () = if i > 0 then buffer_append_string(dst, ",\n") else ()
       val () = buffer_append_string(dst, "    {\"path\": \"")
       val () = buffer_append_all(dst, path)
       val () = buffer_append_string(dst, "\", \"scroll\": ")
       val () = buffer_append_integer(dst, sc)
-      val pn = if ilt(i, buf_len(tab_pane)) then buf_get(tab_pane, i) else 0
+      val pn = pane_at(tab_pane, i)
       val () = buffer_append_string(dst, ", \"pane\": ")
       val () = buffer_append_integer(dst, pn)
       val () = buffer_append_string(dst, "}")
     in
-      tabs_to_json_walk(rest, tab_pane, dst, iadd(i, 1))
+      tabs_to_json_walk(rest, tab_pane, dst, i + 1)
     end
 
-fun tabs_to_json(ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf, i: int): void =
-  tabs_to_json_walk(ts, tab_pane, dst, i)
+(* The borrowed pane table is read through an owned copy that is indexed once. *)
+fun tabs_to_json(ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf): void = let
+  val panes = buf_index_open(conf_copy_of(tab_pane))
+  val () = tabs_to_json_walk(ts, panes, dst, 0)
+in bufn_free(panes) end
 
 fun session_path_into(vault: string, spath: &Buf >> Buf): void = let
   var vdir = buf_make(BUF_SZ_PATH)
@@ -114,38 +131,36 @@ fun session_json_head(
 in
 end
 
-fun open_dirs_item(dst: &Buf >> Buf, open_dirs: !Buf, cur: int, e: int, idx: int): void = let
+fun open_dirs_item{n,c,e:nat | c <= e; e <= n}(dst: &Buf >> Buf, open_dirs: !BufN(n), cur: int(c), e: int(e), idx: int): void = let
   val () = if igt(idx, 0) then buffer_append_string(dst, ",\n") else ()
   val () = buffer_append_string(dst, "    \"")
-  val () = buffer_append_range(dst, open_dirs, cur, e)
+  val () = push_range(dst, open_dirs, cur, e)
   val () = buffer_append_string(dst, "\"")
 in
 end
 
-(* left bounds the bytes still to scan (n - cur); every entry ends at or after
-   cur and the cursor moves one past it. *)
-fun open_dirs_to_json_left {k:nat} .<k>. (
-  left: int(k), open_dirs: !Buf, dst: &Buf >> Buf, cur: int, n: int, idx: int
+(* Every entry ends at or after cur and the cursor moves one past it, so m - cur shrinks. *)
+fun open_dirs_walk{n,m,c:nat | c <= m; m <= n} .<m-c>. (
+  open_dirs: !BufN(n), m: int(m), dst: &Buf >> Buf, cur: int(c), idx: int
 ): void =
-  if left = 0 then ()
-  else if ilt(cur, n) then let
-    val e = skip_to_char(open_dirs, cur, n, CHAR_LF)
-    val len = isub(e, cur)
-    val is_nonempty = igt(len, 0)
+  if cur < m then let
+    val e = scan_char(open_dirs, m, cur, CHAR_LF)
+    val is_nonempty = (e > cur)
     val () = if is_nonempty then open_dirs_item(dst, open_dirs, cur, e, idx) else ()
     val nxt_idx = if is_nonempty then iadd(idx, 1) else idx
   in
-    open_dirs_to_json_left(left - 1, open_dirs, dst, iadd(e, 1), n, nxt_idx)
+    if e < m then open_dirs_walk(open_dirs, m, dst, e + 1, nxt_idx) else ()
   end else ()
 
 fun open_dirs_to_json(open_dirs: !Buf, dst: &Buf >> Buf): void = let
   val n = buf_len(open_dirs)
   val () = buffer_append_string(dst, ",\n  \"open_dirs\": [")
-  val () = if igt(n, 0) then (
-    buffer_append_string(dst, "\n");
-    open_dirs_to_json_left(airlock_nat(n), open_dirs, dst, 0, n, 0);
-    buffer_append_string(dst, "\n  ")
-  ) else ()
+  val () = if igt(n, 0) then let
+    val copy = buf_index_open(conf_copy_of(open_dirs))
+    val () = buffer_append_string(dst, "\n")
+    val () = open_dirs_walk(copy, bufn_len(copy), dst, 0, 0)
+    val () = bufn_free(copy)
+  in buffer_append_string(dst, "\n  ") end else ()
   val () = buffer_append_string(dst, "]\n")
 in
 end
@@ -155,7 +170,7 @@ implement conf_save_session_ex(vault, font_p, font_px, doc_font_px, viewmode, sp
   val () = session_path_into(vault, spath)
   var json = buf_make(BUF_SZ_LARGE)
   val () = session_json_head(json, font_p, font_px, doc_font_px, viewmode, split, active, righti, side_open, sidew, tabs_len(ts))
-  val () = tabs_to_json(ts, tab_pane, json, 0)
+  val () = tabs_to_json(ts, tab_pane, json)
   val () = buffer_append_string(json, "\n  ]")
   val () = open_dirs_to_json(open_dirs, json)
   val () = buffer_append_string(json, "}\n")
@@ -168,7 +183,7 @@ end
 implement conf_save_session(vault, font_p, font_px, viewmode, split, active, righti, side_open, sidew, tab_pane, open_dirs, ts) =
   conf_save_session_ex(vault, font_p, font_px, font_px, viewmode, split, active, righti, side_open, sidew, tab_pane, open_dirs, ts)
 
-fun read_tab_scroll(content: !Buf, p_pos: int, rbrace: int): int = let
+fun read_tab_scroll{n:nat}(content: !BufN(n), p_pos: int, rbrace: int): int = let
   val sc_pos = find_substr(content, KEY_SCROLL, p_pos)
 in
   if ige(sc_pos, 0) andalso ilt(sc_pos, rbrace) then
@@ -176,7 +191,7 @@ in
   else 0
 end
 
-fun read_tab_pane(content: !Buf, p_pos: int, rbrace: int): int = let
+fun read_tab_pane{n:nat}(content: !BufN(n), p_pos: int, rbrace: int): int = let
   val pn_pos = find_substr(content, KEY_PANE, p_pos)
 in
   if ige(pn_pos, 0) andalso ilt(pn_pos, rbrace) then

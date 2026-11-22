@@ -1,0 +1,50 @@
+#include "text_scan.hats"
+
+typedef SourcePart(e:int) = [q:nat | q <= e] @{last=int,next=int(q),valid=bool}
+typedef SourceRow(e:int) = [f:nat | f <= e] @{first=int,last=int,field=int(f),valid=bool}
+
+(* The optional ".." tail of a range: a second hex scalar. *)
+fun source_tail{n,e,p:nat | p <= e; e <= n}(b: !BufN(n), e: int(e), p: int(p), first: int): SourcePart(e) =
+  if not(ieq(scan_byte(b,e,p),46)) then @{last=first,next=p,valid=true}
+  else if p + 2 <= e then let val @(last,q) = scan_hex(b,e,p+2,0)
+    val grown = (if q > p+2 then true else false)
+    in @{last=last,next=q,valid=(if grown then ieq(scan_byte(b,e,p+1),46) else false)} end
+  else @{last=first,next=p,valid=false}
+
+fun source_range_after{n,e,s:nat | s <= e; e <= n}(b: !BufN(n), e: int(e), sep: int(s), first: int, last: int, ok: bool): SourceRow(e) =
+  if sep < e then let val field = scan_blank(b,e,sep+1)
+    val valid = ok andalso ieq(scan_byte(b,e,sep),59) andalso ige(first,0) andalso ige(last,first) andalso ilt(last,1114112)
+  in @{first=first,last=last,field=field,valid=valid} end
+  else @{first=first,last=last,field=e,valid=false}
+
+(* "first[..last] ; field" at p inside the line [p, e). *)
+fun source_range{n,e,p:nat | p <= e; e <= n}(b: !BufN(n), e: int(e), p: int(p)): SourceRow(e) = let
+  val @(first,q) = scan_hex(b,e,p,0)
+  val part = source_tail(b,e,q,first)
+  val sep = scan_blank(b,e,part.next)
+  val grown = (if q > p then true else false)
+in source_range_after(b,e,sep,first,part.last, (if grown then part.valid else false)) end
+
+fun lower_letter(c: int): bool = ige(c,97) andalso ile(c,122)
+fun tag_bytes{n,p:nat | p+4 <= n}(b: !BufN(n), p: int(p)): bool =
+  ige(bufn_get(b,p),65) andalso ile(bufn_get(b,p),90) andalso lower_letter(bufn_get(b,p+1))
+  andalso lower_letter(bufn_get(b,p+2)) andalso lower_letter(bufn_get(b,p+3))
+
+fun tag_code{n,p:nat | p+4 <= n}(b: !BufN(n), p: int(p)): int = let
+  val code = iadd(imul(bufn_get(b,p),16777216),iadd(imul(bufn_get(b,p+1),WORD16_MODULUS),
+    iadd(imul(bufn_get(b,p+2),256),bufn_get(b,p+3))))
+in if script_code_valid(code) then code else ~1 end
+
+(* A four-letter script tag at p inside the text [0, e), or ~1. *)
+fun source_tag{n,e,p:nat | p <= e; e <= n}(b: !BufN(n), e: int(e), p: int(p)): int =
+  if p + 4 <= e then (if tag_bytes(b,p) then tag_code(b,p) else ~1) else ~1
+
+(* A borrowed Buf is read through an owned copy of the bytes [p, en): one copy
+   per call, then the scanners above see a capacity they can prove against. *)
+fun slice_copy(b: !Buf, p: int, en: int): Buf = let
+  val len = imax(0, isub(en,p))
+  var s: Buf = buf_make(iadd(len,1))
+  val () = buf_copy_range(s,0,b,p,len)
+  val () = buf_set_len(s,len)
+in s end
+

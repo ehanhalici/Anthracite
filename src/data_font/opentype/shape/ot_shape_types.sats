@@ -12,5 +12,6 @@ typedef OtShapeRequest = @{profile=OtShapeProfile,script=OtTag,language=OtShapeL
 typedef OtShapeMasks = @{initial=uint,medial=uint,final=uint,isolated=uint,mirror=uint}
 typedef OtShapeLookup = @{lookup=int,stage=OtShapeStage,selection=GlyphSelection}
 typedef OtShapeInfo = @{font=int,glyphs=int,count=int}
-datavtype OtShapeSchedule(kind:int) = {n:nat} OtShapeSchedule(kind) of (arrayptr(OtShapeLookup,n),int(n),OtShapeInfo)
-datavtype OtShapeRead(kind:int) = ShapeAccepted(kind) of OtShapeSchedule(kind) | ShapeRejected(kind) of OtError
+(* The lookup count n is a static index: a lookup row is read by an index proven below it. *)
+datavtype OtShapeSchedule(kind:int,n:int) = {n:nat} OtShapeSchedule(kind,n) of (arrayptr(OtShapeLookup,n),int(n),OtShapeInfo)
+datavtype OtShapeRead(kind:int) = {n:nat} ShapeAccepted(kind) of OtShapeSchedule(kind,n) | ShapeRejected(kind) of OtError
