@@ -139,8 +139,6 @@ reason = "Session event loop: runs until the window closes (plat_running). A fra
 [raw_memory]
 files = [
   "src/mem.dats",
-  "src/data_ast/document/private/doc/doc_insert_reparse.hats",
-  "src/data_ast/document/private/doc/line_heading_pad.hats",
   "tests/memory/word_boundary_contracts.dats",
 ]
 

@@ -87,16 +87,14 @@ implement doc_toggle_deep(d, i0) =
   if i0 < 0 orelse i0 >= d_nnodes(d) then ()
   else toggle_region_subtree(d, doc_line_region(d, doc_line_of(d, doc_node_start(d, i0))))
 
-fun task_box_find_fuel_exhausted(d: !Doc, st: int, en: int, p: int): int = anth_die_int()
-
-fun task_box_find_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, st: int, en: int, p: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun task_box_find_left {k:nat} .<k>. (left: int(k), d: !Doc, st: int, en: int, p: int): int =
+  if left = 0 then ~1 else (
     if ige(p, en) orelse ige(iadd(p, 2), d_len(d)) then ~1
     else if ieq(doc_byte(d, p), CHAR_LBRACKET) andalso ieq(doc_byte(d, iadd(p, 2)), CHAR_RBRACKET) then iadd(p, 1)
-    else task_box_find_with_fuel(recfuel - 1, d, st, en, iadd(p, 1))
-  ) else task_box_find_fuel_exhausted(d, st, en, p)
+    else task_box_find_left(left - 1, d, st, en, iadd(p, 1))
+  )
 
-fun task_box_find(d: !Doc, st: int, en: int, p: int): int = task_box_find_with_fuel(airlock_nat(MAX_REC_FUEL), d, st, en, p)
+fun task_box_find(d: !Doc, st: int, en: int, p: int): int = task_box_find_left(airlock_nat(imax(0, isub(en, p))), d, st, en, p)
 
 fun task_next_state(cur: int): int =
   task_mark_byte(task_next_mark(task_mark_of(cur)))
@@ -146,10 +144,8 @@ implement readable_col_w(avail, lh) =
 implement readable_col_x(pane, avail, lh) =
   iadd(pane, idiv(isub(avail, readable_col_w(avail, lh)), 2))
 
-fun has_kind_fuel_exhausted(d: !Doc, k: NodeKind, i: int): int = anth_die_int()
-
-fun has_kind_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, k: NodeKind, i: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun has_kind_left {k:nat} .<k>. (left: int(k), d: !Doc, k: NodeKind, i: int): int =
+  if left = 0 then 0 else (
     if ige(i, d_nnodes(d)) then 0
     else let
       val ki = doc_node_kind(d, i)
@@ -160,39 +156,35 @@ fun has_kind_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc
         else false)
     in
       if hit then 1
-      else has_kind_with_fuel(recfuel - 1, d, k, iadd(i, 1))
+      else has_kind_left(left - 1, d, k, iadd(i, 1))
     end
-  ) else has_kind_fuel_exhausted(d, k, i)
+  )
 
-fun has_kind(d: !Doc, k: NodeKind, i: int): int = has_kind_with_fuel(airlock_nat(MAX_REC_FUEL), d, k, i)
+fun has_kind(d: !Doc, k: NodeKind, i: int): int = has_kind_left(airlock_nat(imax(0, isub(d_nnodes(d), i))), d, k, i)
 
 fun put_str(d: !Doc, s: string): void =
   doc_insert(d, c_str_ptr(s), c_strlen(s))
 
-fun fill_paras_fuel_exhausted(d: !Doc, i: int): void = anth_die_void()
-
-fun fill_paras_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int): void =
-  if recursion_fuel_available(recfuel) then (
+fun fill_paras_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): void =
+  if left = 0 then () else (
     if ige(i, 100) then ()
     else let
       val () = put_str(d, "paragraf\n\n")
     in
-      fill_paras_with_fuel(recfuel - 1, d, iadd(i, 1))
+      fill_paras_left(left - 1, d, iadd(i, 1))
     end
-  ) else fill_paras_fuel_exhausted(d, i)
+  )
 
-fun fill_paras(d: !Doc, i: int): void = fill_paras_with_fuel(airlock_nat(MAX_REC_FUEL), d, i)
+fun fill_paras(d: !Doc, i: int): void = fill_paras_left(airlock_nat(imax(0, isub(100, i))), d, i)
 
-fun first_heading_fuel_exhausted(d: !Doc, i: int): int = anth_die_int()
-
-fun first_heading_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun first_heading_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): int =
+  if left = 0 then ~1 else (
     if ige(i, doc_nnodes(d)) then ~1
     else if is_kind(doc_node_kind(d, i), KH1) then i
-    else first_heading_with_fuel(recfuel - 1, d, iadd(i, 1))
-  ) else first_heading_fuel_exhausted(d, i)
+    else first_heading_left(left - 1, d, iadd(i, 1))
+  )
 
-fun first_heading(d: !Doc, i: int): int = first_heading_with_fuel(airlock_nat(MAX_REC_FUEL), d, i)
+fun first_heading(d: !Doc, i: int): int = first_heading_left(airlock_nat(imax(0, isub(doc_nnodes(d), i))), d, i)
 
 fun selftest_gap_check(d: !Doc): int = let
   val () = put_str(d, "ab")

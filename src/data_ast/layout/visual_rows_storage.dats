@@ -38,8 +38,9 @@ fun row_read_at{c,b:nat | 4*b + 36 <= c}(d: !BufN(c), b: int(b)): VisualRow =
   @{start=row_word(d,b,0),finish=row_word(d,b,1),width=row_word(d,b,2),line=row_word(d,b,3),
   ordinal=row_word(d,b,4),px=row_word(d,b,5),height=row_word(d,b,6),ascent=row_word(d,b,7),
   top=row_word(d,b,8)}
-(* airlock_word aborts unless base + 8 >= 0, so the else branch never runs; the
-   abort is explicit and the zero row only satisfies the result type. *)
+(* Guards the row-index contract base = 9 * index, index >= 0: airlock_word(base + 8) stops on
+   every out-of-range word, and k < 8 would need a base in [-8, -1], which no multiple of 9
+   reaches; the type of k cannot exclude it. row_put shares the invariant. *)
 fun row_read{c:nat}(d: !BufN(c), base: int): VisualRow = let
   val k = airlock_word(iadd(base,8),bufn_capacity(d))
 in if k >= 8 then row_read_at(d,k-8) else let val () = anth_die_void()
@@ -55,6 +56,9 @@ fun row_put{c:nat}(d: !BufN(c), base: int, row: VisualRow): void = let
 in if k >= 8 then row_put_at(d,k-8,row) else anth_die_void() end
 (* Word w of a table; the pair (line, line + 1) shares one check. *)
 fun word_at{c:nat}(b: !BufN(c), w: int): int = bufn_get32(b,airlock_word(w,bufn_capacity(b)))
+(* Guards the line-index contract line >= 0: k = w + 1 >= 1 holds for every line of the table
+   (airlock_word stops on the rest); only w = -1 would reach the else, which the type of k
+   cannot exclude. *)
 fun word_pair_gap{c:nat}(b: !BufN(c), w: int): int = let
   val k = airlock_word(iadd(w,1),bufn_capacity(b))
 in if k >= 1 then isub(bufn_get32(b,k),bufn_get32(b,k-1)) else anth_die_int() end
@@ -77,6 +81,8 @@ implement visual_rows_offset(rows,source) = let val+ @VisualRows(t,m,l,d,n,k,pla
   val ()=buf_index_var(m) val v=word_at(m,source) val ()=buf_unindex_var(m)
   prval ()=fold@(rows)
 in v end
+(* Guards the representability limit: 9 words * 4 bytes * VISUAL_ROW_MAX_COUNT must stay below
+   2^31 (int32 byte offsets). Over a hundred million wrapped rows cannot be indexed any more. *)
 fun capacity(rows: &VisualRows >> VisualRows): void = anth_die_void()
 fun append(rows: &VisualRows >> VisualRows,row: VisualRow): void = let val+ ~VisualRows(t,m,l,old,n,k,plans)=rows var d: Buf=old
   val o=imul(n,VISUAL_ROW_WORDS)
@@ -85,13 +91,14 @@ fun append(rows: &VisualRows >> VisualRows,row: VisualRow): void = let val+ ~Vis
 in rows := VisualRows(t,m,l,d,iadd(n,1),k,plans) end
 implement visual_rows_append(rows,row) = let val+ VisualRows(t,m,l,data,n,k,plans)=rows
 in if ige(n,VISUAL_ROW_MAX_COUNT) then capacity(rows) else append(rows,row) end
-fun exhausted(): int = anth_die_int()
+(* left = hi - lo: every step moves lo up past mid or hi down to mid, so the range shrinks by
+   at least one; left = 0 means lo >= hi, the same answer as the empty-range test. *)
 fun search{n:nat} .<n>. (left: int(n),rows: !VisualRows,x: int,lo: int,hi: int): int =
-  if left = 0 then exhausted() else if ige(lo,hi) then imax(0,isub(lo,1)) else let
+  if left = 0 then imax(0,isub(lo,1)) else if ige(lo,hi) then imax(0,isub(lo,1)) else let
     val mid=iadd(lo,idiv(isub(hi,lo),2)) val row=visual_rows_at(rows,mid)
   in if ile(row.start,x) then search(left-1,rows,x,iadd(mid,1),hi) else search(left-1,rows,x,lo,mid) end
 implement visual_rows_find(rows,offset) = let val+ VisualRows(t,m,l,d,n,k,plans)=rows
-in search(airlock_nat(VISUAL_ROW_SEARCH_FUEL),rows,offset,0,n) end
+in search(airlock_nat(n),rows,offset,0,n) end
 fun line_is_pending{cl,cd:nat}(l: !BufN(cl),d: !BufN(cd),n: int,line: int): bool = let
   val first=word_at(l,line)
 in if ilt(first,n) then

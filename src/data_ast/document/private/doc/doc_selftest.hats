@@ -35,24 +35,20 @@ in
   (if ieq(a_ok, 1) andalso ieq(b_ok, 1) andalso ieq(c_ok, 1) andalso ieq(v_ok, 1) andalso ieq(d_ok, 1) andalso ieq(f_ok, 1) andalso ieq(w_ok, 1) andalso ieq(t_ok, 1) then 1 else 0)
 end
 
-fun line_node_foldable_fuel_exhausted(d: !Doc, line: int, i: int, n: int): int = anth_die_int()
-
-fun line_node_foldable_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, line: int, i: int, n: int
-): int =
-  if recursion_fuel_available(recfuel) then (
+fun line_node_foldable_left {k:nat} .<k>. (left: int(k), d: !Doc, line: int, i: int, n: int): int =
+  if left = 0 then ~1 else (
     if i >= n then ~1
     else let
       val st = doc_node_start(d, i)
       val l = doc_line_of(d, st)
     in
       if ieq(l, line) andalso doc_is_foldable(d, i) then i
-      else line_node_foldable_with_fuel(recfuel - 1, d, line, iadd(i, 1), n)
+      else line_node_foldable_left(left - 1, d, line, iadd(i, 1), n)
     end
-  ) else line_node_foldable_fuel_exhausted(d, line, i, n)
+  )
 
 fun line_node_foldable(d: !Doc, line: int): int =
-  line_node_foldable_with_fuel(airlock_nat(MAX_REC_FUEL), d, line, 0, d_nnodes(d))
+  line_node_foldable_left(airlock_nat(imax(0, isub((d_nnodes(d)), 0))), d, line, 0, d_nnodes(d))
 
 implement doc_line_node_foldable(d, line) =
   line_node_foldable(d, line)
@@ -67,19 +63,15 @@ in
   println! ("L", line, ": st=", st, " step=", step, " fold=", is_f, " end=", fend)
 end
 
-fun dump_lines_m_fuel_exhausted(d: !Doc, line: int, n: int): void = anth_die_void()
-
-fun dump_lines_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, line: int, n: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun dump_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, line: int, n: int): void =
+  if left = 0 then () else (
     if ige(line, n) then ()
     else let
       val () = dump_one_line(d, line)
     in
-      dump_lines_with_fuel(recfuel - 1, d, iadd(line, 1), n)
+      dump_lines_left(left - 1, d, iadd(line, 1), n)
     end
-  ) else dump_lines_m_fuel_exhausted(d, line, n)
+  )
 
 fun test_toggle_one(d: !Doc, line: int): void = let
   val ni = line_node_foldable(d, line)
@@ -100,19 +92,15 @@ in
   end else ()
 end
 
-fun test_toggles_m_fuel_exhausted(d: !Doc, line: int, n: int): void = anth_die_void()
-
-fun test_toggles_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, line: int, n: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun test_toggles_left {k:nat} .<k>. (left: int(k), d: !Doc, line: int, n: int): void =
+  if left = 0 then () else (
     if ige(line, n) then ()
     else let
       val () = test_toggle_one(d, line)
     in
-      test_toggles_with_fuel(recfuel - 1, d, iadd(line, 1), n)
+      test_toggles_left(left - 1, d, iadd(line, 1), n)
     end
-  ) else test_toggles_m_fuel_exhausted(d, line, n)
+  )
 
 fun test_hierarchy(d: !Doc): void = let
   val n8 = line_node_foldable(d, 8)
@@ -147,8 +135,8 @@ in
   end else let
     val _ = doc_layout(d, 18)
     val () = println! ("=== FOLD DUMP: ", path, " lines=", doc_nlines(d), " nodes=", d_nnodes(d), " ===")
-    val () = dump_lines_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, doc_nlines(d))
-    val () = test_toggles_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, doc_nlines(d))
+    val () = dump_lines_left(airlock_nat(imax(0, isub((doc_nlines(d)), 0))), d, 0, doc_nlines(d))
+    val () = test_toggles_left(airlock_nat(imax(0, isub((doc_nlines(d)), 0))), d, 0, doc_nlines(d))
     val () = test_hierarchy(d)
     val () = doc_free(d)
   in
