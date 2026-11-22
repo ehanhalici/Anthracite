@@ -1,14 +1,14 @@
 macdef SAVED_AST_NODE_WORDS = NF_FLAGS + 1
 macdef SAVED_AST_NODE_BYTES = SAVED_AST_NODE_WORDS * WORD32_BYTES
 
-fun bsearch_resync(resync: !Buf, nres: int, target: int): int =
-  if ile(nres, 0) then ~1
+fun bsearch_resync{c,n:nat | 8*n <= c}(resync: !BufN(c), nres: int(n), target: int): int =
+  if nres <= 0 then ~1
   else bsearch_resync_with_fuel(airlock_nat(MAX_REC_FUEL), resync, nres, target, 0, isub(nres, 1))
 
 fun parse_lines_fuel_exhausted(d: !Doc, cur: int, len: int, stk: &Buf >> _): int = anth_die_int()
 
-fun check_resync_hit(resync: !Buf, nres: int, cur: int, minpos: int, delta: int): int =
-  if igt(nres, 0) andalso ige(cur, minpos) then bsearch_resync(resync, nres, isub(cur, delta))
+fun check_resync_hit{c,n:nat | 8*n <= c}(resync: !BufN(c), nres: int(n), cur: int, minpos: int, delta: int): int =
+  if nres > 0 andalso ige(cur, minpos) then bsearch_resync(resync, nres, isub(cur, delta))
   else ~1
 
 fun line_content_start(d: !Doc,start: int,finish: int): int = let
@@ -17,9 +17,9 @@ fun line_content_start(d: !Doc,start: int,finish: int): int = let
   val ()=indent_cols(d,start,finish,columns,position)
 in position end
 
-fun parse_lines_resync_with_fuel {recfuel:nat} .<recfuel>. (
+fun parse_lines_resync_with_fuel {c,n:nat | 8*n <= c}{recfuel:nat} .<recfuel>. (
   recfuel: int(recfuel), d: !Doc, cur: int, len: int, stk: &Buf >> _,
-  resync: !Buf, nres: int, delta: int, minpos: int, matched_old: &int >> _
+  resync: !BufN(c), nres: int(n), delta: int, minpos: int, matched_old: &int >> _
 ): int =
   if recursion_fuel_available(recfuel) then (
     if ige(cur, len) then cur
@@ -42,11 +42,27 @@ fun parse_lines_resync_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else parse_lines_fuel_exhausted(d, cur, len, stk)
 
-implement blk_parse_until(d, from, resync, nres, delta, minpos, stk, matched_old) = let
+fun resync_table_overflow(): int = anth_die_int()
+
+(* The resync table is opened here once: its capacity must hold nres entries of
+   8 bytes, then the search reads proven words. *)
+fun parse_with_resync{c:nat}(
+  d: !Doc, from: int, resync: !BufN(c), nres: int, delta: int, minpos: int, stk: &Buf >> _,
+  matched_old: &int >> _
+): int = let
   val len = doc_len(d)
+  val count = airlock_nat(imax(0, nres))
 in
-  parse_lines_resync_with_fuel(airlock_nat(MAX_REC_FUEL), d, from, len, stk, resync, nres, delta, minpos, matched_old)
+  if bufn_capacity(resync) >= 8 * count then
+    parse_lines_resync_with_fuel(airlock_nat(MAX_REC_FUEL), d, from, len, stk, resync, count, delta, minpos, matched_old)
+  else resync_table_overflow()
 end
+
+implement blk_parse_until(d, from, resync, nres, delta, minpos, stk, matched_old) = let
+  val () = buf_index_var(resync)
+  val r = parse_with_resync(d, from, resync, nres, delta, minpos, stk, matched_old)
+  val () = buf_unindex_var(resync)
+in r end
 
 implement ast_parse_all(d) = let
   val () = performance_note(PERF_AST_PARSES, 1)
@@ -66,13 +82,18 @@ in
   end
 end
 
+(* Append one word: the buffer grows first, then the new word index is proven
+   against the capacity once (airlock_word) and written through the indexed view. *)
 fun buf_push32(b: &Buf >> _, v: int): void = let
   val n = buf_len(b)
   val idx = idiv(n, 4)
   val need = iadd(n, 4)
   val () = if buf_cap(b) < need then buf_resize(b, imax(16, imul(need, 2))) else ()
   val () = buf_set_len(b, need)
-  val () = buf_set32(b, idx, v)
+  val () = buf_index_var(b)
+  val word = airlock_word(idx, bufn_capacity(b))
+  val () = bufn_set32(b, word, v)
+  val () = buf_unindex_var(b)
 in
 end
 
@@ -111,15 +132,24 @@ fun save_old_nodes_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else ()
 
-fun set_node_extra1(
-  d: !Doc, old_b: !Buf, base: int, new_i: int, idxdelta: int
+(* Saved node i of t: 16 words (SAVED_AST_NODE_WORDS = NF_FLAGS + 1) at word
+   16*i. The capacity c holds all t nodes (64*t <= c), checked once where the
+   saved table is opened (reparse_saved); every field read is then proven. *)
+fun saved_word{c,t:nat | 64*t <= c}{i:nat | i < t}{f:nat | f < 16}(
+  old_b: !BufN(c), total: int(t), i: int(i), field: int(f)
+): int = bufn_get32(old_b, 16*i + field)
+
+fun saved_node_out_of_range(): int = anth_die_int()
+
+fun set_node_extra1{c,t:nat | 64*t <= c}{i:nat | i < t}(
+  d: !Doc, old_b: !BufN(c), total: int(t), i: int(i), new_i: int, idxdelta: int
 ): void = let
-  val dep = buf_get32(old_b, iadd(base, NF_DEPTH))
-  val col = buf_get32(old_b, iadd(base, NF_COLLAPSED))
-  val h = buf_get32(old_b, iadd(base, NF_HEIGHT))
-  val sib0 = buf_get32(old_b, iadd(base, NF_NEXT_SIB))
+  val dep = saved_word(old_b, total, i, NF_DEPTH)
+  val col = saved_word(old_b, total, i, NF_COLLAPSED)
+  val h = saved_word(old_b, total, i, NF_HEIGHT)
+  val sib0 = saved_word(old_b, total, i, NF_NEXT_SIB)
   val sib = (if ige(sib0, 0) then iadd(sib0, idxdelta) else ~1)
-  val fc0 = buf_get32(old_b, iadd(base, NF_FIRST_CHILD))
+  val fc0 = saved_word(old_b, total, i, NF_FIRST_CHILD)
   val fc = (if ige(fc0, 0) then iadd(fc0, idxdelta) else ~1)
 in
   doc_set(d, new_i, NF_DEPTH, dep);
@@ -129,16 +159,16 @@ in
   doc_set(d, new_i, NF_FIRST_CHILD, fc)
 end
 
-fun set_node_extra2(
-  d: !Doc, old_b: !Buf, base: int, new_i: int, delta: int, idxdelta: int
+fun set_node_extra2{c,t:nat | 64*t <= c}{i:nat | i < t}(
+  d: !Doc, old_b: !BufN(c), total: int(t), i: int(i), new_i: int, delta: int, idxdelta: int
 ): void = let
-  val hid = buf_get32(old_b, iadd(base, NF_HIDDEN))
-  val cs0 = buf_get32(old_b, iadd(base, NF_CSTART))
+  val hid = saved_word(old_b, total, i, NF_HIDDEN)
+  val cs0 = saved_word(old_b, total, i, NF_CSTART)
   val cs = (if ige(cs0, 0) then iadd(cs0, delta) else cs0)
-  val ce0 = buf_get32(old_b, iadd(base, NF_CEND))
+  val ce0 = saved_word(old_b, total, i, NF_CEND)
   val ce = (if ige(ce0, 0) then iadd(ce0, delta) else ce0)
-  val y = buf_get32(old_b, iadd(base, NF_Y))
-  val sub0 = buf_get32(old_b, iadd(base, NF_SUBEND))
+  val y = saved_word(old_b, total, i, NF_Y)
+  val sub0 = saved_word(old_b, total, i, NF_SUBEND)
   val sub = (if ige(sub0, 0) then iadd(sub0, idxdelta) else sub0)
 in
   doc_set(d, new_i, NF_HIDDEN, hid);
@@ -150,56 +180,64 @@ end
 
 (* doc_node_add links a node with prev_sib=-1 as its parent's first child.
    Copied records already carry complete sibling links: restore the parent's
-   saved first-child link rather than letting each copied sibling replace it. *)
-fun restore_copied_parent(d: !Doc, old_b: !Buf, parent: int, idxdelta: int): void =
+   saved first-child link rather than letting each copied sibling replace it.
+   The parent index comes from saved data: one guard, then proven. *)
+fun restore_copied_parent{c,t:nat | 64*t <= c}(
+  d: !Doc, old_b: !BufN(c), total: int(t), parent: int, idxdelta: int
+): void =
   if ige(parent, 0) then let
-    val base = imul(parent, SAVED_AST_NODE_WORDS)
-    val first = buf_get32(old_b, iadd(base, NF_FIRST_CHILD))
-    val shifted = if ige(first, 0) then iadd(first, idxdelta) else ~1
-  in doc_set(d, iadd(parent, idxdelta), NF_FIRST_CHILD, shifted) end else ()
+    val i = airlock_int(parent)
+  in
+    if i < 0 then ()
+    else if i >= total then let val _ = saved_node_out_of_range() in end
+    else let
+      val first = saved_word(old_b, total, i, NF_FIRST_CHILD)
+      val shifted = if ige(first, 0) then iadd(first, idxdelta) else ~1
+    in doc_set(d, iadd(parent, idxdelta), NF_FIRST_CHILD, shifted) end
+  end else ()
 
-fun copy_one_node(
-  d: !Doc, old_b: !Buf, idx: int, delta: int, idxdelta: int
+fun copy_one_node{c,t:nat | 64*t <= c}{i:nat | i < t}(
+  d: !Doc, old_b: !BufN(c), total: int(t), i: int(i), delta: int, idxdelta: int
 ): void = let
-  val base = imul(idx, SAVED_AST_NODE_WORDS)
-  val k_code = buf_get32(old_b, iadd(base, NF_KIND))
+  val k_code = saved_word(old_b, total, i, NF_KIND)
   val k = kind_of(k_code)
-  val st = iadd(buf_get32(old_b, iadd(base, NF_START)), delta)
-  val en = iadd(buf_get32(old_b, iadd(base, NF_END)), delta)
-  val par0 = buf_get32(old_b, iadd(base, NF_PARENT))
+  val st = iadd(saved_word(old_b, total, i, NF_START), delta)
+  val en = iadd(saved_word(old_b, total, i, NF_END), delta)
+  val par0 = saved_word(old_b, total, i, NF_PARENT)
   val par = (if ige(par0, 0) then iadd(par0, idxdelta) else ~1)
-  val aux = buf_get32(old_b, iadd(base, NF_AUX))
-  val flg = buf_get32(old_b, iadd(base, NF_FLAGS))
+  val aux = saved_word(old_b, total, i, NF_AUX)
+  val flg = saved_word(old_b, total, i, NF_FLAGS)
   val new_i = doc_node_add(d, k, st, en, par, ~1, aux, flg)
 in
   if ige(new_i, 0) then (
-    restore_copied_parent(d, old_b, par0, idxdelta);
-    set_node_extra1(d, old_b, base, new_i, idxdelta);
-    set_node_extra2(d, old_b, base, new_i, delta, idxdelta)
+    restore_copied_parent(d, old_b, total, par0, idxdelta);
+    set_node_extra1(d, old_b, total, i, new_i, idxdelta);
+    set_node_extra2(d, old_b, total, i, new_i, delta, idxdelta)
   ) else ()
 end
 
-fun copy_tail_nodes_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, old_b: !Buf, cur: int, total: int, delta: int, idxdelta: int
+fun copy_tail_nodes_with_fuel{c,t:nat | 64*t <= c}{recfuel:nat}{i:nat} .<recfuel>. (
+  recfuel: int(recfuel), d: !Doc, old_b: !BufN(c), total: int(t), cur: int(i), delta: int, idxdelta: int
 ): void =
   if recursion_fuel_available(recfuel) then (
-    if ige(cur, total) then ()
+    if cur >= total then ()
     else let
-      val () = copy_one_node(d, old_b, cur, delta, idxdelta)
+      val () = copy_one_node(d, old_b, total, cur, delta, idxdelta)
     in
-      copy_tail_nodes_with_fuel(recfuel - 1, d, old_b, iadd(cur, 1), total, delta, idxdelta)
+      copy_tail_nodes_with_fuel(recfuel - 1, d, old_b, total, cur + 1, delta, idxdelta)
     end
   ) else ()
 
-fun copy_head_nodes_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, old_b: !Buf, cur: int, n: int
+fun copy_head_nodes_with_fuel{c,t:nat | 64*t <= c}{recfuel:nat}{i:nat} .<recfuel>. (
+  recfuel: int(recfuel), d: !Doc, old_b: !BufN(c), total: int(t), cur: int(i), n: int
 ): void =
   if recursion_fuel_available(recfuel) then (
     if ige(cur, n) then ()
+    else if cur >= total then let val _ = saved_node_out_of_range() in end
     else let
-      val () = copy_one_node(d, old_b, cur, 0, 0)
+      val () = copy_one_node(d, old_b, total, cur, 0, 0)
     in
-      copy_head_nodes_with_fuel(recfuel - 1, d, old_b, iadd(cur, 1), n)
+      copy_head_nodes_with_fuel(recfuel - 1, d, old_b, total, cur + 1, n)
     end
   ) else ()
 
