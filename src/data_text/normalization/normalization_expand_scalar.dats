@@ -17,51 +17,70 @@ implement normalization_expansion_action(kind,scope,hangul_count) =
   | CompatibilityMapping() => (case+ scope of
       | CanonicalScope() => EmitScalar() | CompatibilityScope() => ExpandMapping())
 
-fun emit(cp: int, span: SourceSpan, values: !Buf, starts: !Buf, ends: !Buf, output: int): int = let
-  val () = buf_set32(values,output,cp)
-  val () = buf_set32(starts,output,span.start)
-  val () = buf_set32(ends,output,span.finish)
-in iadd(output,1) end
+fun emit_overflow(): int = anth_die_int()
+fun stack_overflow(output: int): @(int(0), int) = let val () = anth_die_void() in @(0,output) end
 
-fun push_mapping {n:nat} .<n>. (
-  n: int(n), data: !NormalizationData, stack: !Buf, at: int, pending: int
+(* One output record: a single bound check on the output index covers its three
+   column words. *)
+fun emit{t:nat}(cp: int, span: SourceSpan, cols: !ScalarCols(t), t: int(t), output: int): int = let
+  val k = airlock_int(output)
+  val+ ScalarCols(values,starts,ends) = cols
+in if k >= 0 then (if k < t then let
+      val () = bufn_set32(values,k,cp)
+      val () = bufn_set32(starts,k,span.start)
+      val () = bufn_set32(ends,k,span.finish)
+    in iadd(output,1) end else emit_overflow()) else emit_overflow() end
+
+fun push_mapping{c,sw:nat | 4*sw <= c}{n,q:nat | q+n <= sw} .<n>. (
+  n: int(n), data: !NormalizationData, stack: !BufN(c), sw: int(sw), q: int(q), at: int
 ): void = if n = 0 then () else let
-  val () = buf_set32(stack,pending,normalization_mapping(data,at))
-in push_mapping(n-1,data,stack,isub(at,1),iadd(pending,1)) end
+  val () = bufn_set32(stack,q,normalization_mapping(data,at))
+in push_mapping(n-1,data,stack,sw,q+1,isub(at,1)) end
 
-fun push_hangul(stack: !Buf, parts: HangulParts, pending: int): int = let
-  val third = ieq(parts.count,3)
-  val () = if third then buf_set32(stack,pending,parts.third) else ()
-  val at = iadd(pending,if third then 1 else 0)
-  val () = buf_set32(stack,at,parts.second)
-  val () = buf_set32(stack,iadd(at,1),parts.first)
-in iadd(pending,parts.count) end
+fun push_span{c,sw,q:nat | 4*sw <= c; q <= sw}(
+  data: !NormalizationData, stack: !BufN(c), sw: int(sw), q: int(q), row: NormalizationRow, output: int
+): [r:nat | r <= sw] @(int(r), int) = let
+  val n = airlock_nat(row.count)
+in if q + n <= sw then let
+    val () = push_mapping(n,data,stack,sw,q,isub(iadd(row.offset,row.count),1))
+  in @(q+n,output) end else stack_overflow(output) end
 
-fun expand_one(
+fun push_hangul{c,sw,q:nat | 4*sw <= c; q <= sw}(
+  stack: !BufN(c), sw: int(sw), q: int(q), parts: HangulParts, output: int
+): [r:nat | r <= sw] @(int(r), int) = let
+  val n = airlock_int(parts.count)
+in if n = 3 then (if q + 3 <= sw then let
+      val () = bufn_set32(stack,q,parts.third)
+      val () = bufn_set32(stack,q+1,parts.second)
+      val () = bufn_set32(stack,q+2,parts.first)
+    in @(q+3,output) end else stack_overflow(output))
+  else if n = 2 then (if q + 2 <= sw then let
+      val () = bufn_set32(stack,q,parts.second)
+      val () = bufn_set32(stack,q+1,parts.first)
+    in @(q+2,output) end else stack_overflow(output))
+  else stack_overflow(output) end
+
+fun expand_one{t,c,sw,p:nat | 4*sw <= c; 1 <= p; p <= sw}(
   data: !NormalizationData, scope: DecompositionScope, span: SourceSpan,
-  values: !Buf, starts: !Buf, ends: !Buf, stack: !Buf, state: ExpansionState
-): ExpansionState = let
-  val pending = isub(state.pending,1)
-  val cp = buf_get32(stack,pending)
+  cols: !ScalarCols(t), t: int(t), stack: !BufN(c), sw: int(sw), p: int(p), output: int
+): [r:nat | r <= sw] @(int(r), int) = let
+  val cp = bufn_get32(stack,p-1)
   val parts = normalization_hangul_parts(cp)
   val row = normalization_info(data,cp)
 in case+ normalization_expansion_action(row.kind,scope,parts.count) of
-  | EmitScalar() => @{pending=pending,output=emit(cp,span,values,starts,ends,state.output)}
-  | ExpandHangul() => @{pending=push_hangul(stack,parts,pending),output=state.output}
-  | ExpandMapping() => let
-      val last = isub(iadd(row.offset,row.count),1)
-      val () = push_mapping(airlock_nat(row.count),data,stack,last,pending)
-    in @{pending=iadd(pending,row.count),output=state.output} end end
+  | EmitScalar() => @(p-1,emit(cp,span,cols,t,output))
+  | ExpandHangul() => push_hangul(stack,sw,p-1,parts,output)
+  | ExpandMapping() => push_span(data,stack,sw,p-1,row,output) end
 
-fun expand {n:nat} .<n>. (
-  n: int(n), data: !NormalizationData, scope: DecompositionScope, span: SourceSpan,
-  values: !Buf, starts: !Buf, ends: !Buf, stack: !Buf, state: ExpansionState
-): int = if ieq(state.pending,0) then state.output else if n = 0 then expand_exhausted() else let
-  val next = expand_one(data,scope,span,values,starts,ends,stack,state)
-in expand(n-1,data,scope,span,values,starts,ends,stack,next) end
+fun expand{f:nat}{t,c,sw,p:nat | 4*sw <= c; p <= sw} .<f>. (
+  fuel: int(f), data: !NormalizationData, scope: DecompositionScope, span: SourceSpan,
+  cols: !ScalarCols(t), t: int(t), stack: !BufN(c), sw: int(sw), p: int(p), output: int
+): int = if p = 0 then output else if fuel = 0 then expand_exhausted() else let
+  val @(q,next) = expand_one(data,scope,span,cols,t,stack,sw,p,output)
+in expand(fuel-1,data,scope,span,cols,t,stack,sw,q,next) end
 
-implement normalization_expand_scalar(data,scope,cp,span,values,starts,ends,stack,output) = let
+implement normalization_expand_scalar(data,scope,cp,span,cols,t,stack,sw,output) = let
   val h = normalization_header(data)
   val fuel = iadd(imul(h.depth,h.expansion),1)
-  val () = buf_set32(stack,0,cp)
-in expand(airlock_nat(fuel),data,scope,span,values,starts,ends,stack,@{pending=1,output=output}) end
+  val () = bufn_set32(stack,0,cp)
+in expand(airlock_nat(fuel),data,scope,span,cols,t,stack,sw,1,output) end

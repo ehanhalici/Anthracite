@@ -51,20 +51,25 @@ in case+ result of
       val () = normalization_draft_dispose(draft)
     in if correct then 0 else 1 end end
 
-fun doubling_rows {n:nat} .<n>. (n: int(n), rows: !Buf, maps: !Buf, i: int): void =
+fun doubling_rows {c:nat}{n,i:nat | 36*(i+n) <= c} .<n>. (n: int(n), rows: !BufN(c), maps: !Buf, i: int(i)): void =
   if n = 0 then () else let
     val cp = iadd(256,i)
     val at = imul(i,2)
     val row = @{cp=cp,ccc=0,kind=CanonicalMapping(),offset=at,count=2,depth=0,canonical=0,compatibility=0,excluded=false}
-    val () = normalization_row_write(rows,imul(i,NORMALIZATION_ROW_WORDS),row)
+    val () = normalization_row_write(rows,9*i,row)
     val () = buf_set32(maps,at,iadd(cp,1))
     val () = buf_set32(maps,iadd(at,1),iadd(cp,1))
-  in doubling_rows(n-1,rows,maps,iadd(i,1)) end
+  in doubling_rows(n-1,rows,maps,i+1) end
+
+fun fill_rows {c:nat}(rows: !BufN(c), maps: !Buf): void =
+  if bufn_capacity(rows) >= 36*31 then doubling_rows(31,rows,maps,0) else ()
 
 fun expansion_overflow(): int = let
-  val rows = buf_make(imul(imul(31,NORMALIZATION_ROW_WORDS),4))
+  var rows = buf_make(imul(imul(31,NORMALIZATION_ROW_WORDS),4))
   val maps = buf_make(248)
-  val () = doubling_rows(31,rows,maps,0)
+  val () = buf_index_var(rows)
+  val () = fill_rows(rows,maps)
+  val () = buf_unindex_var(rows)
   val draft = NormalizationDraft(rows,maps,31,62)
   val accepted = normalization_draft_graph(draft)
   val () = normalization_draft_dispose(draft)
