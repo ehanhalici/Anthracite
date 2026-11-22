@@ -10,6 +10,7 @@ fun words{d,n,i:nat} .<n>. (left: int(n),b: !Buf,p: int,en: int,output: !BufN(d)
   in words(left-1,b,next,en,output,index+1) end else index
 implement marks_test_words(source) = let val length=c_strlen(source) val bn=bufn_make(airlock_pos(imax(length,1)))
   val ()=copy(airlock_nat(length),source,bn,0) val b=buf_index_close(bn)
+  val ()=buf_set_len(b,length)
   val output=bufn_make(airlock_pos(imax(imul(length,4),1)))
   val count=words(airlock_nat(iadd(length,1)),b,0,length,output,0)
   val output=buf_index_close(output)

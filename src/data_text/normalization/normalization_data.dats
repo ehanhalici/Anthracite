@@ -14,21 +14,23 @@ staload "data_text/normalization/normalization_data.sats"
 fun dense_word{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{s:nat | s < UNICODE_DENSE_SCALARS}(
   b: !BufN(c), r: int(r), m: int(m), p: int(p), s: int(s)): int = bufn_get32(b, 8 + 9*r + m + 3*p + s)
 
-(* invariant: callers index below the header counts (rows/mappings/pairs) *)
-fun table_index_invalid(): int = anth_die_int()
-fun table_row_invalid(cp: int): NormalizationRow = let val () = anth_die_void() in normalization_default_row(cp) end
-
 (* Rows are sorted by scalar: binary search over [low, high). *)
 fun row_search{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{low,high:nat | low <= high; high <= r} .<high-low>. (
   b: !BufN(c), r: int(r), m: int(m), p: int(p), cp: int, low: int(low), high: int(high)
-): int = if low >= high then ~1 else let
+): [k:int | k >= ~1; k < r] int(k) = if low >= high then ~1 else let
     val mid = low + (high - low) / 2
   in let val value = row_field(b,r,m,p,mid,0) in
       if ilt(cp,value) then row_search(b,r,m,p,cp,low,mid)
       else if igt(cp,value) then row_search(b,r,m,p,cp,mid + 1,high) else mid end end
-fun row_of{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}(b: !BufN(c), r: int(r), m: int(m), p: int(p), cp: int): int = let
+(* The dense row index is a cache of the binary search: an entry outside [0, r)
+   other than the cleared ~1 is not trusted and the search answers instead. *)
+fun dense_row{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{s:nat | s < UNICODE_DENSE_SCALARS}(
+  b: !BufN(c), r: int(r), m: int(m), p: int(p), s: int(s)): [k:int | k >= ~1; k < r] int(k) = let
+  val w = airlock_int(dense_word(b,r,m,p,s))
+in if w < 0 then ~1 else if w < r then w else row_search(b,r,m,p,s,0,r) end
+fun row_of{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}(b: !BufN(c), r: int(r), m: int(m), p: int(p), cp: int): [k:int | k >= ~1; k < r] int(k) = let
   val s = airlock_int(cp)
-in if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_word(b,r,m,p,s) else row_search(b,r,m,p,cp,0,r))
+in if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_row(b,r,m,p,s) else row_search(b,r,m,p,cp,0,r))
   else row_search(b,r,m,p,cp,0,r) end
 
 (* Pairs are sorted by (left, right). *)
@@ -81,25 +83,41 @@ implement normalization_dense_match(data) = let val+ NormalizationData(b,_,r,m,p
 
 implement normalization_info(data,cp) = let
   val+ NormalizationData(b,_,r,m,p) = data
-  val row = airlock_int(row_of(b,r,m,p,cp))
-in if row < 0 then normalization_leaf_info(cp) else if row < r then row_read(b,r,m,p,row) else table_row_invalid(cp) end
+  val row = row_of(b,r,m,p,cp)
+in if row < 0 then normalization_leaf_info(cp) else row_read(b,r,m,p,row) end
 
 implement normalization_row_at(data,i) = let
   val+ NormalizationData(b,_,r,m,p) = data
-  val i = airlock_int(i)
-in if i < 0 then table_row_invalid(0) else if i < r then row_read(b,r,m,p,i) else table_row_invalid(0) end
+  val k = airlock_int(i)
+in if k < 0 then @(false,normalization_default_row(0)) else if k < r then @(true,row_read(b,r,m,p,k))
+  else @(false,normalization_default_row(0)) end
 
-implement normalization_mapping(data,index) = let
+implement normalization_mapping_at(data,index) = let
   val+ NormalizationData(b,_,r,m,p) = data
   val k = airlock_int(index)
-in if k < 0 then table_index_invalid() else if k < m then mapping_word(b,r,m,p,k) else table_index_invalid() end
+in if k < 0 then @(false,0) else if k < m then @(true,mapping_word(b,r,m,p,k)) else @(false,0) end
 
-implement normalization_pair_field(data,i,field) = let
+implement normalization_pair_at(data,i) = let
   val+ NormalizationData(b,_,r,m,p) = data
-  val k = airlock_int(i) val f = airlock_int(field)
-in if k < 0 then table_index_invalid() else if k >= p then table_index_invalid()
-  else if f < 0 then table_index_invalid() else if f >= 3 then table_index_invalid()
-  else pair_word(b,r,m,p,k,f) end
+  val k = airlock_int(i)
+in if k < 0 then @(false,@{left=0,right=0,composite=0}) else if k < p then
+    @(true,@{left=pair_word(b,r,m,p,k,0),right=pair_word(b,r,m,p,k,1),composite=pair_word(b,r,m,p,k,2)})
+  else @(false,@{left=0,right=0,composite=0}) end
+
+(* Words offset .. offset+n-1 of the mapping table, last first, to stack words q ..: the span is
+   checked once against the mapping count, the n copies are proven. *)
+fun push_words{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{sc,sw,q,n,o,j:nat | 4*sw <= sc; q+n <= sw; o+n <= m; j <= n} .<n-j>. (
+  b: !BufN(c), r: int(r), m: int(m), p: int(p), stack: !BufN(sc), sw: int(sw), q: int(q), n: int(n), o: int(o), j: int(j)): void =
+  if j >= n then () else let
+    val () = bufn_set32(stack,q+j,mapping_word(b,r,m,p,o+n-1-j))
+  in push_words(b,r,m,p,stack,sw,q,n,o,j+1) end
+
+implement normalization_push_mapping{c,sw,q,n}(data,stack,sw,q,n,offset) = let
+  val+ NormalizationData(b,_,r,m,p) = data
+  val o = airlock_int(offset)
+in if o < 0 then false else if o + n <= m then let
+    val () = push_words(b,r,m,p,stack,sw,q,n,o,0)
+  in true end else false end
 
 implement normalization_compose_pair(data,left,right) = let
   val hangul = normalization_hangul_compose(left,right)

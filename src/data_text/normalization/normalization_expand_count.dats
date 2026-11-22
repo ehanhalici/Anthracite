@@ -22,6 +22,7 @@ in count(n-1,data,text,scope,iadd(i,1),next) end
 
 implement normalization_expanded_count(data,text,scope) =
   normalization_expanded_count_range(data,text,0,scalar_count(text),scope)
-implement normalization_expanded_count_range(data,text,start,finish,scope) =
-  if ilt(start,0) orelse ilt(finish,start) orelse igt(finish,scalar_count(text)) then ~1
-  else count(airlock_span(start,finish),data,text,scope,start,0)
+implement normalization_expanded_count_range(data,text,start,finish,scope) = let
+  val s = airlock_int(start) val f = airlock_int(finish)
+in if s < 0 then ~1 else if f < s then ~1 else if igt(f,scalar_count(text)) then ~1
+  else count(f-s,data,text,scope,start,0) end

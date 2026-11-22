@@ -41,8 +41,22 @@ fun write_sorted{c,t:nat}(rows: &Buf >> Buf,tags: &Buf >> Buf,count: int(c),tota
 in case+ script_extensions_parse(b) of
   | ~ScriptExtensionsRejected(e) => false
   | ~ScriptExtensionsAccepted(extensions) => accepted(extensions,expected,path) end
-implement script_extensions_write(rows,tags,count,total,path) = let
-  val ()=word_rows_sort(tags,total,2,1) and ()=word_rows_sort(tags,total,2,0)
-  val ()=unicode_rows_sort(rows,count,4,0)
-  val [c:int] c = airlock_nat(count) val [t:int] t = airlock_nat(total)
-in write_sorted(rows,tags,c,t,path) end
+(* The tag pairs are ordered by their second word, then stably by their first. *)
+fun order_tags{n:nat}(tags: !BufN(n),total: int): bool =
+  if word_rows_sort(tags,total,2,1) then word_rows_sort(tags,total,2,0) else false
+fun sort_tags(tags: &Buf >> Buf,total: int): bool = let
+  val () = buf_index_var(tags)
+  val ok = order_tags(tags,total)
+  val () = buf_unindex_var(tags)
+in ok end
+fun sort_rows(rows: &Buf >> Buf,count: int): bool = let
+  val () = buf_index_var(rows)
+  val ok = unicode_rows_sort(rows,count,4,0)
+  val () = buf_unindex_var(rows)
+in ok end
+fun sort_all(rows: &Buf >> Buf,tags: &Buf >> Buf,count: int,total: int): bool =
+  if sort_tags(tags,total) then sort_rows(rows,count) else false
+implement script_extensions_write(rows,tags,count,total,path) =
+  if sort_all(rows,tags,count,total) then let
+    val [c:int] c = airlock_nat(count) val [t:int] t = airlock_nat(total)
+  in write_sorted(rows,tags,c,t,path) end else false
