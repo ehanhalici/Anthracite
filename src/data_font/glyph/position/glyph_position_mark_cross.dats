@@ -15,11 +15,13 @@ staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
-fun walk{n,m,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,
-  c: !GlyphPositionCache(m),node: int,sum: llint): GlyphCoordinate =
+fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,
+  c: !GlyphPositionCache(n),node: int,sum: llint): GlyphCoordinate =
   if left = 0 then @{status=PositionReference(),value=0}
-  else if not(glyph_run_node(s,meta,node)) then @{status=PositionReference(),value=0} else let
-    val p=glyph_position_cache_get(c,node)
+  else case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => @{status=PositionReference(),value=0}
+  | ~GlyphNodeAt(at) => let
+    val p=glyph_position_cache_get(c,at)
     val next=sum+g0int2int_int_llint(p.yOffset)
   in case+ p.attachment of | AttachmentNone() => glyph_position_checked(next)
     | AttachmentMark() => glyph_position_checked(next)

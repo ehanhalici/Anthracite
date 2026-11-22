@@ -10,12 +10,13 @@ fun glyph_position_change(xa: GlyphCoordinate,ya: GlyphCoordinate,xo: GlyphCoord
   old: GlyphPosition): GlyphPositionChange
 fun glyph_position_value(b: !Buf,scale: GlyphScale,value: OtValueInfo,old: GlyphPosition): GlyphPositionChange
 fun glyph_position_cache_make{n:nat}(count: int(n)): GlyphPositionCache(n)
-fun glyph_position_cache_get{n:nat}(cache: !GlyphPositionCache(n),index: int): GlyphPosition
-fun glyph_position_cache_set{n:nat}(cache: !GlyphPositionCache(n),index: int,value: GlyphPosition): void
+fun glyph_position_cache_get{n:nat}(cache: !GlyphPositionCache(n),index: GlyphNode(n)): GlyphPosition
+fun glyph_position_cache_set{n:nat}(cache: !GlyphPositionCache(n),index: GlyphNode(n),value: GlyphPosition): void
 fun glyph_position_cache_dispose{n:nat}(cache: GlyphPositionCache(n)): void
-fun glyph_position_cache_copy{n,m:nat}(storage: !GlyphStorage(n),cache: !GlyphPositionCache(m),count: int): void
-fun glyph_position_cache_commit{n,m:nat}(cache: !GlyphPositionCache(n),storage: !GlyphStorage(m),count: int): void
-fun glyph_position_nominal{n,m:nat}(face: !SfntFace,scale: GlyphScale,storage: !GlyphStorage(n),
-  meta: GlyphRunMeta,cache: !GlyphPositionCache(m)): GlyphPositionStatus
-fun glyph_position_nominal_bytes{n,m:nat}(b: !Buf,info: SfntInfo,scale: GlyphScale,storage: !GlyphStorage(n),
-  meta: GlyphRunMeta,cache: !GlyphPositionCache(m)): GlyphPositionStatus
+(* The cache column mirrors the storage column row for row (same n); copy/commit move every row. *)
+fun glyph_position_cache_copy{n:nat}(storage: !GlyphStorage(n),cache: !GlyphPositionCache(n)): void
+fun glyph_position_cache_commit{n:nat}(cache: !GlyphPositionCache(n),storage: !GlyphStorage(n)): void
+fun glyph_position_nominal{n:nat}(face: !SfntFace,scale: GlyphScale,storage: !GlyphStorage(n),
+  meta: GlyphRunMeta,cache: !GlyphPositionCache(n)): GlyphPositionStatus
+fun glyph_position_nominal_bytes{n:nat}(b: !Buf,info: SfntInfo,scale: GlyphScale,storage: !GlyphStorage(n),
+  meta: GlyphRunMeta,cache: !GlyphPositionCache(n)): GlyphPositionStatus

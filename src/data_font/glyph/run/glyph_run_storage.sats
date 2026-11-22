@@ -2,14 +2,20 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 fun glyph_storage_capacity(count: int): bool
 fun glyph_storage_make{n:nat}(count: int(n)): GlyphStorage(n)
 fun glyph_storage_count{n:nat}(s: !GlyphStorage(n)): int(n)
-fun glyph_storage_core{n:nat}(s: !GlyphStorage(n),index: int): GlyphCore
-fun glyph_storage_links{n:nat}(s: !GlyphStorage(n),index: int): GlyphLinks
-fun glyph_storage_position{n:nat}(s: !GlyphStorage(n),index: int): GlyphPosition
-fun glyph_storage_set_core{n:nat}(s: !GlyphStorage(n),index: int,value: GlyphCore): void
-fun glyph_storage_set_links{n:nat}(s: !GlyphStorage(n),index: int,value: GlyphLinks): void
-fun glyph_storage_set_position{n:nat}(s: !GlyphStorage(n),index: int,value: GlyphPosition): void
-fun glyph_storage_copy{n,m:nat}(source: !GlyphStorage(n),target: !GlyphStorage(m),count: int): void
+(* Range gate for a plain id: an in-range id comes back with its proof i < n; never aborts. *)
+fun glyph_storage_node{n:nat}(s: !GlyphStorage(n),node: int): GlyphNodeRef(n)
+(* Same gate for a link-shaped id: -1 is the end of a list, anything else must be a node below n. *)
+fun glyph_storage_link{n:nat}(s: !GlyphStorage(n),id: int): GlyphLinkRef(n)
+fun glyph_storage_core{n:nat}(s: !GlyphStorage(n),index: GlyphNode(n)): GlyphCore
+fun glyph_storage_links{n:nat}(s: !GlyphStorage(n),index: GlyphNode(n)): GlyphStoredLinks(n)
+fun glyph_storage_position{n:nat}(s: !GlyphStorage(n),index: GlyphNode(n)): GlyphPosition
+fun glyph_storage_set_core{n:nat}(s: !GlyphStorage(n),index: GlyphNode(n),value: GlyphCore): void
+fun glyph_storage_set_links{n:nat}(s: !GlyphStorage(n),index: GlyphNode(n),value: GlyphStoredLinks(n)): void
+fun glyph_storage_set_position{n:nat}(s: !GlyphStorage(n),index: GlyphNode(n),value: GlyphPosition): void
+(* Copies every row; the target must be at least as large as the source (n <= m). *)
+fun glyph_storage_copy{n,m:nat | n <= m}(source: !GlyphStorage(n),target: !GlyphStorage(m)): void
 fun glyph_storage_dispose{n:nat}(s: GlyphStorage(n)): void
 fun glyph_core_empty(): GlyphCore
-fun glyph_links_empty(): GlyphLinks
+fun glyph_links_empty{n:nat}(): GlyphStoredLinks(n)
 fun glyph_position_empty(): GlyphPosition
+

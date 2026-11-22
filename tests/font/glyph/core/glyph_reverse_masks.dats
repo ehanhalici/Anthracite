@@ -1,10 +1,13 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
+fun cleared{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
+  val core=glyph_storage_core(s,at)
+in glyph_storage_set_core(s,at,glyph_run_new_mask(core,0u)) end
+(* A node outside the run is a broken fixture: fail loudly. *)
 fun mask(run: !GlyphRun(1),node: int): void = let
   val+ GlyphRun(phase,meta,s)=run
-  val core=glyph_storage_core(s,node)
-in glyph_storage_set_core(s,node,glyph_run_new_mask(core,0u)) end
+in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => cleared(s,at) end
 fun masked(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata): int = let var errors: int=0
   val base=reverse_pass_run(2,errors)
   val ()=mask(base,1)

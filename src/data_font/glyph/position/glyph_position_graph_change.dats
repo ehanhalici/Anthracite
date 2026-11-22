@@ -14,15 +14,19 @@ implement glyph_position_graph_parent(mode,p) = case+ p.attachment of
 fun origin_delta(d: GlyphPositionDirection,own: GlyphPositionOrigin,base: GlyphPositionOrigin): GlyphPositionOrigin =
   case+ d of | PositionLTR() => @{x=base.x-own.x,y=base.y-own.y}
   | PositionRTL() => @{x=own.x-base.x,y=own.y-base.y}
-fun mark{n:nat}(g: !GlyphPositionGraph(n),d: GlyphPositionDirection,node: int,
-  p: GlyphPosition,parent: GlyphPosition): GlyphPositionChange = let
-  val own=glyph_position_graph_origin(g,node) and base=glyph_position_graph_origin(g,p.parent)
-  val delta=origin_delta(d,own,base)
+fun marked{n:nat}(g: !GlyphPositionGraph(n),d: GlyphPositionDirection,node: GlyphNode(n),
+  base: GlyphNode(n),p: GlyphPosition,parent: GlyphPosition): GlyphPositionChange = let
+  val own=glyph_position_graph_origin(g,node) and at=glyph_position_graph_origin(g,base)
+  val delta=origin_delta(d,own,at)
   val xa: GlyphCoordinate= @{status=PositionReady(),value=p.xAdvance}
   val ya: GlyphCoordinate= @{status=PositionReady(),value=p.yAdvance}
   val x=glyph_position_checked(g0int2int_int_llint(p.xOffset)+g0int2int_int_llint(parent.xOffset)+delta.x)
   val y=glyph_position_checked(g0int2int_int_llint(p.yOffset)+delta.y)
 in glyph_position_change(xa,ya,x,y,p) end
+fun mark{n:nat}(g: !GlyphPositionGraph(n),d: GlyphPositionDirection,node: GlyphNode(n),
+  p: GlyphPosition,parent: GlyphPosition): GlyphPositionChange = case+ glyph_position_graph_node(g,p.parent) of
+  | ~GlyphNodeAbsent() => @{status=PositionReference(),value=p}
+  | ~GlyphNodeAt(base) => marked(g,d,node,base,p,parent)
 implement glyph_position_graph_change(g,mode,node,p,parent) = case+ p.attachment of
   | AttachmentNone() => @{status=PositionReady(),value=p}
   | AttachmentCursive() => glyph_position_change(@{status=PositionReady(),value=p.xAdvance},

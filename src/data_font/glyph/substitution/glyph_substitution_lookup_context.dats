@@ -15,14 +15,16 @@ fun query(b: !Buf,p: !OtSubstitutionContext,m: !GlyphMetadata,run: !GlyphRun(1),
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
   remaining: &int >> int): GlyphSubstitutionStep = case+ p of
   | SubstitutionContextVacant() => glyph_substitution_fault(GlyphPassReference())
-  | SubstitutionContext(program,limits) => let val+ GlyphRun(phase,meta,s)=run
-    val links=glyph_storage_links(s,node)
-    val span=glyph_window_gather_limits(b,m,s,meta,@{flags=h.flags,set=h.markSet,selection=o.selection},node,w,limits,remaining)
+  | SubstitutionContext(program,limits) => let val+ GlyphRun(phase,meta,s)=run in
+    case+ glyph_storage_node(s,node) of
+    | ~GlyphNodeAbsent() => glyph_substitution_fault(GlyphPassReference())
+    | ~GlyphNodeAt(at) => let val links=glyph_storage_links(s,at)
+      val span=glyph_window_gather_limits(b,m,s,meta,@{flags=h.flags,set=h.markSet,selection=o.selection},at,w,limits,remaining)
   in case+ span.status of | WindowReady() => matched(run,w,span,glyph_window_match(b,program,w,span),arena,links.next,remaining)
     | WindowSkipped() => glyph_substitution_unchanged(links.next)
     | WindowDomain() => glyph_substitution_fault(GlyphPassDomain())
     | WindowReference() => glyph_substitution_fault(GlyphPassReference())
-    | WindowCapacity() => glyph_substitution_fault(GlyphPassCapacity()) end
+    | WindowCapacity() => glyph_substitution_fault(GlyphPassCapacity()) end end
 fun tables{n,i:nat | i <= n} .<n-i>. (index: int(i),b: !Buf,t: !OtSubstitutionContexts(n,n),
   m: !GlyphMetadata,run: !GlyphRun(1),h: OtLookupInfo(1),o: GlyphSubstitutionOptions,node: int,
   w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,remaining: &int >> int): GlyphSubstitutionStep = let

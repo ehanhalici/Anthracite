@@ -1,12 +1,19 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
+fun stepped{n,c,d,j:nat}(b: !Buf,h: OtLookupInfo(1),t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+  o: GlyphSubstitutionOptions,node: int,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),remaining: &int >> int): GlyphSubstitutionStep =
+  case+ glyph_storage_node(s,node) of
+  | ~GlyphNodeAbsent() => glyph_substitution_fault(GlyphPassReference())
+  | ~GlyphNodeAt(at) => let
+    val r=glyph_ligature_step(b,t,m,s,meta,h.flags,h.markSet,o.selection,at,glyphs,nodes,weights,remaining)
+  in glyph_substitution_done(r.status,r.next,r.matched,@{node= ~1,first=0,added=0}) end
 fun apply{n,c,d:nat}(b: !Buf,h: OtLookupInfo(1),t: !OtLigationTables(n,n),m: !GlyphMetadata,
   run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,node: int,glyphs: !Buf,nodes: !BufN(c),
   weights: !BufN(d),remaining: &int >> int): GlyphSubstitutionStep = let
   val+ @GlyphRun(phase,meta,s)=run
-  val r=glyph_ligature_step(b,t,m,s,meta,h.flags,h.markSet,o.selection,node,glyphs,nodes,weights,remaining)
+  val r=stepped(b,h,t,m,s,meta,o,node,glyphs,nodes,weights,remaining)
   prval ()=fold@(run)
-in glyph_substitution_done(r.status,r.next,r.matched,@{node= ~1,first=0,added=0}) end
+in r end
 implement glyph_substitution_ligature(b,e,m,run,o,node,glyphs,nodes,weights,remaining) = case+ e of
   | SubstitutionGraphLigature(h,t) => let val+ OtLigationLookup(info,count,maximum,tables)=t
     in apply(b,info,tables,m,run,o,node,glyphs,nodes,weights,remaining) end

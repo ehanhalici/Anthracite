@@ -18,19 +18,21 @@ staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
-fun candidate{n,m,k:nat}(b: !Buf,t: !OtPositionTables(k,k),metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  scale: GlyphScale,c: !GlyphPositionCache(m),h: OtLookupInfo(2),selection: GlyphSelection,d: GlyphPositionDirection,
-  node: int,bases: !GlyphPositionBases(k)): GlyphPairStep = let val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node) in
+fun candidate{n,k:nat}(b: !Buf,t: !OtPositionTables(k,k),metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+  scale: GlyphScale,c: !GlyphPositionCache(n),h: OtLookupInfo(2),selection: GlyphSelection,d: GlyphPositionDirection,
+  node: GlyphNode(n),bases: !GlyphPositionBases(k)): GlyphPairStep = let val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node) in
   if glyph_position_eligible(b,metadata,h.flags,h.markSet,selection,core)
   then glyph_position_lookup_tables(b,t,metadata,s,meta,scale,c,h.flags,h.markSet,selection,d,node,bases)
   else @{status=PositionReady(),next=links.next,matched=false} end
-fun walk{n,m,k,r:nat} .<r>. (left: int(r),b: !Buf,t: !OtPositionTables(k,k),metadata: !GlyphMetadata,s: !GlyphStorage(n),
-  meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(m),h: OtLookupInfo(2),selection: GlyphSelection,d: GlyphPositionDirection,
+fun walk{n,k,r:nat} .<r>. (left: int(r),b: !Buf,t: !OtPositionTables(k,k),metadata: !GlyphMetadata,s: !GlyphStorage(n),
+  meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),h: OtLookupInfo(2),selection: GlyphSelection,d: GlyphPositionDirection,
   node: int,bases: !GlyphPositionBases(k),matches: &int >> _): GlyphPositionStatus =
   if ieq(node,~1) then PositionReady() else if left = 0 then PositionReference()
-  else if not(glyph_run_node(s,meta,node)) then PositionReference() else let
-    val result=candidate(b,t,metadata,s,meta,scale,c,h,selection,d,node,bases)
-    val ()=glyph_position_lookup_refresh(b,t,metadata,s,node,selection,bases)
+  else case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => PositionReference()
+  | ~GlyphNodeAt(at) => let
+    val result=candidate(b,t,metadata,s,meta,scale,c,h,selection,d,at,bases)
+    val ()=glyph_position_lookup_refresh(b,t,metadata,s,at,selection,bases)
     val ()=if result.matched then matches := iadd(matches,1) else ()
   in if not(glyph_position_ready(result.status)) then result.status
     else walk(left-1,b,t,metadata,s,meta,scale,c,h,selection,d,result.next,bases,matches) end

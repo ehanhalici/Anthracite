@@ -1,10 +1,13 @@
 #include "font/glyph/core/glyph_window_test.hats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
+fun masked_at{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
+  var core: GlyphCore=glyph_storage_core(s,at)
+  val ()=core.mask := 2u
+in glyph_storage_set_core(s,at,core) end
+(* A node outside the run is a broken fixture: fail loudly. *)
 fun mask(run: !GlyphRun(1),node: int): void = let
   val+ GlyphRun(phase,meta,s)=run
-  var core: GlyphCore=glyph_storage_core(s,node)
-  val ()=core.mask := 2u
-in glyph_storage_set_core(s,node,core) end
+in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => masked_at(s,at) end
 fun selected(b: !Buf,p: !OtContextProgram(1),mb: !Buf,m: !GlyphMetadata,r: !GlyphRun(1),expected: int): int = let
   var remaining: int=32
   val w=window_test_make(ot_context_limits(b,p))

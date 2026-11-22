@@ -44,11 +44,16 @@ fun append{n:nat} .<n>. (left: int(n),r: GlyphRun(0),b: !Buf,i: int,errors: &int
       sourceEnd=imul(iadd(i,1),2),cluster=i,mask=3u}
     val r=run_test_take(glyph_run_append(r,seed),run_test_updated,errors)
   in append(left-1,r,b,iadd(i,1),errors) end
+fun set_at{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n),value: GlyphPosition): void = glyph_storage_set_position(s,at,value)
+fun mask_at{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n),mask: uint): void = let val c=glyph_storage_core(s,at)
+in glyph_storage_set_core(s,at,glyph_run_new_mask(c,mask)) end
+(* A node outside the run is a broken fixture: fail loudly. *)
 implement position_test_set(p,node,value) = let val+ PositionAccumulating(run,scale)=p
-  val+ GlyphRun(phase,meta,s)=run in glyph_storage_set_position(s,node,value) end
+  val+ GlyphRun(phase,meta,s)=run
+in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => set_at(s,at,value) end
 implement position_test_mask(p,node,mask) = let val+ PositionAccumulating(run,scale)=p
-  val+ GlyphRun(phase,meta,s)=run val c=glyph_storage_core(s,node)
-in glyph_storage_set_core(s,node,glyph_run_new_mask(c,mask)) end
+  val+ GlyphRun(phase,meta,s)=run
+in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => mask_at(s,at,mask) end
 fun create(b: !Buf,size: int,errors: &int >> _): GlyphPositioned(0) =
   case+ glyph_run_make(3,128,imul(size,2),size) of
     | ~GlyphRunRejected(status) => position_fixture_failed()

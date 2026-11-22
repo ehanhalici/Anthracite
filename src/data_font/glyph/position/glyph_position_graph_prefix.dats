@@ -11,16 +11,21 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_graph_types.sats"
 staload "data_font/glyph/position/glyph_position_graph.sats"
-fun walk{n,m,k,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
-  cache: !GlyphPositionCache(m),g: !GlyphPositionGraph(k),d: GlyphPositionDirection,node: int,
+fun walk{n,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
+  cache: !GlyphPositionCache(n),g: !GlyphPositionGraph(n),d: GlyphPositionDirection,node: GlyphLink(n),
   pen: GlyphPositionOrigin): GlyphPositionStatus =
-  if ieq(node,~1) then PositionReady()
+  if node < 0 then PositionReady()
   else if left = 0 then PositionReference()
-  else if not(glyph_run_node(s,meta,node)) then PositionReference() else let
-    val p=glyph_position_cache_get(cache,node)
+  else case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => PositionReference()
+  | ~GlyphNodeAt(at) => let
+    val p=glyph_position_cache_get(cache,at)
     val next: GlyphPositionOrigin= @{x=pen.x+g0int2int_int_llint(p.xAdvance),y=pen.y+g0int2int_int_llint(p.yAdvance)}
     val origin=case+ d of | PositionLTR() => pen | PositionRTL() => next
-    val ()=glyph_position_graph_set_origin(g,node,origin)
-    val links=glyph_storage_links(s,node)
+    val ()=glyph_position_graph_set_origin(g,at,origin)
+    val links=glyph_storage_links(s,at)
   in walk(left-1,s,meta,cache,g,d,links.next,next) end
-implement glyph_position_graph_prefix(s,meta,c,g,d) = walk(airlock_nat(meta.live),s,meta,c,g,d,meta.head,@{x=0LL,y=0LL})
+implement glyph_position_graph_prefix(s,meta,c,g,d) = case+ glyph_storage_link(s,meta.head) of
+  | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),s,meta,c,g,d,~1,@{x=0LL,y=0LL})
+  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),s,meta,c,g,d,first,@{x=0LL,y=0LL})
+  | ~GlyphLinkBad() => PositionReference()

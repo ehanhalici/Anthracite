@@ -26,7 +26,7 @@ fun commit{n,k:nat}(phase: GlyphRunPhase(1),original: GlyphStorage(n),scratch: G
 implement glyph_ligature_apply(b,t,maximum,m,phase,meta,s,f,set,selection) = let
   val count=glyph_storage_count(s)
   val scratch=glyph_storage_make(count)
-  val ()=glyph_storage_copy(s,scratch,meta.used)
+  val ()=glyph_storage_copy(s,scratch)
   val slots=airlock_pos(imax(maximum,1))
   val glyphs=buf_make(imul(slots,4)) and nodes=bufn_make(4*slots)
   val weights=bufn_make(4*slots)

@@ -31,17 +31,23 @@ fun rejected{n,i:nat}(plan: GlyphExpansionPlan(n,i),status: GlyphPassStatus): Gl
   val ()=glyph_expansion_dispose(plan)
 in ExpansionRejected(status) end
 fun read{n,i,c:nat | i <= c} .<c-i>. (b: !Buf,t: !OtSequenceLookup(2),m: !GlyphMetadata,s: !GlyphStorage(n),
-  meta: GlyphRunMeta,h: OtLookupInfo(1),selection: GlyphSelection,plan: GlyphExpansionPlan(c,i),node: int): GlyphExpansionRead = let
+  meta: GlyphRunMeta,h: OtLookupInfo(1),selection: GlyphSelection,plan: GlyphExpansionPlan(c,i),node: GlyphLink(n)): GlyphExpansionRead = let
   val+ GlyphExpansionPlan(rows,count,filled,added,matches)=plan
-in if filled = count then (if ieq(node,~1) then ExpansionAccepted(plan)
+in if filled = count then (if node < 0 then ExpansionAccepted(plan)
   else rejected(plan,GlyphPassReference()))
-  else if not(glyph_run_node(s,meta,node)) then rejected(plan,GlyphPassReference()) else let
-    val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
+  else case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => rejected(plan,GlyphPassReference())
+  | ~GlyphNodeAt(at) => let
+    val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
     val v=chosen(b,t,m,h,selection,core)
   in case+ check(meta,core,v,added) of
     | GlyphPassApplied() => read(b,t,m,s,meta,h,selection,glyph_expansion_append(plan,@{node=node,view=v}),links.next)
     | GlyphPassDomain() => rejected(plan,GlyphPassDomain())
     | GlyphPassReference() => rejected(plan,GlyphPassReference())
     | GlyphPassCapacity() => rejected(plan,GlyphPassCapacity()) end end
-implement glyph_expansion_read(b,t,m,s,meta,selection) =
-  read(b,t,m,s,meta,ot_sequence_lookup_header(t),selection,glyph_expansion_make(airlock_nat(meta.live)),meta.head)
+implement glyph_expansion_read(b,t,m,s,meta,selection) = let
+  val plan=glyph_expansion_make(airlock_nat(meta.live)) and h=ot_sequence_lookup_header(t)
+in case+ glyph_storage_link(s,meta.head) of
+  | ~GlyphLinkEnd() => read(b,t,m,s,meta,h,selection,plan,~1)
+  | ~GlyphLinkAt(first) => read(b,t,m,s,meta,h,selection,plan,first)
+  | ~GlyphLinkBad() => rejected(plan,GlyphPassReference()) end

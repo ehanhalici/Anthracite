@@ -8,7 +8,11 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
+fun view {n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): GlyphView = let val l=glyph_storage_links(s,at) in
+  @{kind=GlyphPresent(),core=glyph_storage_core(s,at),links= @{life=l.life,previous=l.previous,next=l.next},
+    position=glyph_storage_position(s,at)} end
 implement glyph_run_query(run,node) = let val+ GlyphRun(phase,meta,s)=run in
-  if not(glyph_run_node(s,meta,node)) then @{kind=GlyphMissing(),core=glyph_core_empty(),
-    links=glyph_links_empty(),position=glyph_position_empty()} else
-    @{kind=GlyphPresent(),core=glyph_storage_core(s,node),links=glyph_storage_links(s,node),position=glyph_storage_position(s,node)} end
+  case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => @{kind=GlyphMissing(),core=glyph_core_empty(),
+    links= @{life=GlyphVacant(),previous= ~1,next= ~1},position=glyph_position_empty()}
+  | ~GlyphNodeAt(at) => view(s,at) end

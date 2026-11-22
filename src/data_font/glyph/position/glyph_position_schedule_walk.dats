@@ -1,7 +1,7 @@
 #include "data_font/glyph/position/glyph_position_schedule_internal.hats"
-fun walk{n,k,q,i,f:nat | i+f == q} .<f>. (left: int(f),b: !Buf,g: !OtPositionGraph,schedule: !OtShapeSchedule(2,q),index: int(i),
+fun walk{n,q,i,f:nat | i+f == q} .<f>. (left: int(f),b: !Buf,g: !OtPositionGraph,schedule: !OtShapeSchedule(2,q),index: int(i),
   m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,d: GlyphPositionDirection,w: !GlyphContextWindow,
-  workspace: !GlyphPositionLookupWorkspace(k),remaining: &int >> int,applied: &int >> int,matches: &int >> int): GlyphPositionStatus =
+  workspace: !GlyphPositionLookupWorkspace(n),remaining: &int >> int,applied: &int >> int,matches: &int >> int): GlyphPositionStatus =
   if left = 0 then PositionReady() else let val row=ot_shape_schedule_at(schedule,index)
     val status=glyph_position_lookup_workspace_walk(b,g,m,s,meta,scale,row.selection,d,row.lookup,w,workspace,remaining,matches)
     val ()=if glyph_position_ready(status) then applied := iadd(applied,1) else ()

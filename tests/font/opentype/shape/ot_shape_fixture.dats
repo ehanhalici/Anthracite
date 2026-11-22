@@ -22,9 +22,11 @@ implement shape_test_schedule(b,m,required) = case+ ot_layout_parse(b,ot_fixture
     val ()=ot_layout_dispose(t)
   in case+ result of | ~ShapeRejected(e) => let val ()=println!("event=shape_fixture status=schedule_rejected offset=",e.offset)
     in shape_test_failed() end | ~ShapeAccepted(s) => s end
+fun stamp{n:nat}(storage: !GlyphStorage(n),node: int,mask: uint): void =
+  case+ glyph_storage_node(storage,node) of
+  | ~GlyphNodeAbsent() => anth_die_void()
+  | ~GlyphNodeAt(at) => glyph_storage_set_core(storage,at,glyph_run_new_mask(glyph_storage_core(storage,at),mask))
 implement shape_test_run(errors) = let
   val r=ligation_test_run("0005 0005 0005",errors) val+ GlyphRun(phase,meta,storage)=r
-  val ()=glyph_storage_set_core(storage,0,glyph_run_new_mask(glyph_storage_core(storage,0),8u))
-  val ()=glyph_storage_set_core(storage,1,glyph_run_new_mask(glyph_storage_core(storage,1),1u))
-  val ()=glyph_storage_set_core(storage,2,glyph_run_new_mask(glyph_storage_core(storage,2),2u))
+  val ()=stamp(storage,0,8u) and ()=stamp(storage,1,1u) and ()=stamp(storage,2,2u)
 in r end

@@ -16,14 +16,19 @@ fun nominal(b: !Buf,info: SfntInfo,scale: GlyphScale,core: GlyphCore): GlyphPosi
   val metrics=sfnt_metrics(b,info,core.glyph)
 in glyph_position_change(glyph_position_coordinate(scale.units,scale.xPpem,metrics.advance,0),
   @{status=PositionReady(),value=0},@{status=PositionReady(),value=0},@{status=PositionReady(),value=0},glyph_position_empty()) end
-fun walk{n,m,k:nat} .<k>. (left: int(k),b: !Buf,info: SfntInfo,scale: GlyphScale,s: !GlyphStorage(n),
-  meta: GlyphRunMeta,cache: !GlyphPositionCache(m),node: int): GlyphPositionStatus =
-  if left = 0 then (if ieq(node,~1) then PositionReady() else PositionReference())
-  else if not(glyph_run_node(s,meta,node)) then PositionReference() else let
-    val value=nominal(b,info,scale,glyph_storage_core(s,node)) and links=glyph_storage_links(s,node)
+fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,info: SfntInfo,scale: GlyphScale,s: !GlyphStorage(n),
+  meta: GlyphRunMeta,cache: !GlyphPositionCache(n),node: GlyphLink(n)): GlyphPositionStatus =
+  if left = 0 then (if node < 0 then PositionReady() else PositionReference())
+  else case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => PositionReference()
+  | ~GlyphNodeAt(at) => let
+    val value=nominal(b,info,scale,glyph_storage_core(s,at)) and links=glyph_storage_links(s,at)
   in if not(glyph_position_ready(value.status)) then value.status else let
-    val ()=glyph_position_cache_set(cache,node,value.value)
+    val ()=glyph_position_cache_set(cache,at,value.value)
   in walk(left-1,b,info,scale,s,meta,cache,links.next) end end
 implement glyph_position_nominal(face,scale,s,meta,cache) = let val+ SfntFace(b,info)=face
 in glyph_position_nominal_bytes(b,info,scale,s,meta,cache) end
-implement glyph_position_nominal_bytes(b,info,scale,s,meta,cache) = walk(airlock_nat(meta.live),b,info,scale,s,meta,cache,meta.head)
+implement glyph_position_nominal_bytes(b,info,scale,s,meta,cache) = case+ glyph_storage_link(s,meta.head) of
+  | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),b,info,scale,s,meta,cache,~1)
+  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),b,info,scale,s,meta,cache,first)
+  | ~GlyphLinkBad() => PositionReference()

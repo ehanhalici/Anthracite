@@ -13,7 +13,7 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 (* The bound nodes were collected from this list in order (glyph_run_selection); a walk that does not meet all of them is reported as false. *)
-fun bound{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int,owner: int,offset: int,weight: int): void = let
+fun bound{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: GlyphNode(n),owner: int,offset: int,weight: int): void = let
   val core=glyph_storage_core(s,node)
   val a=glyph_run_association(s,meta,node)
   val component=if a.found then imin(iadd(a.component,1),weight) else weight
@@ -22,8 +22,8 @@ fun bound{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int,owner: int,off
     component=isub(iadd(offset,component),1),components=1,multiplied=core.multiplied,unicodeKind=core.unicodeKind,ignorable=core.ignorable}
 in glyph_storage_set_core(s,node,updated) end
 fun walk{n,c,d,k,r,i:nat | 4*k <= c; 4*k <= d; i <= k} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),count: int(k),
-  owner: int,node: int,index: int(i),offset: int,weight: int): bool =
-  if index = count then true else if left = 0 then false else let
+  owner: int,node: GlyphLink(n),index: int(i),offset: int,weight: int): bool =
+  if index = count then true else if left = 0 then false else if node < 0 then false else let
     val links=glyph_storage_links(s,node)
   in if ieq(node,bufn_get32(nodes,index)) then walk(left-1,s,meta,nodes,weights,count,owner,links.next,
       index+1,iadd(offset,weight),bufn_get32(weights,index))
@@ -31,5 +31,7 @@ fun walk{n,c,d,k,r,i:nat | 4*k <= c; 4*k <= d; i <= k} .<r>. (left: int(r),s: !G
       in walk(left-1,s,meta,nodes,weights,count,owner,links.next,index,offset,weight) end end
 implement glyph_ligature_bind(s,meta,nodes,weights,count) = let
   val owner=bufn_get32(nodes,0) and weight=bufn_get32(weights,0)
-  val links=glyph_storage_links(s,owner)
-in walk(airlock_nat(meta.live),s,meta,nodes,weights,count,owner,links.next,1,0,weight) end
+in case+ glyph_storage_node(s,owner) of
+  | ~GlyphNodeAbsent() => false
+  | ~GlyphNodeAt(at) => let val links=glyph_storage_links(s,at)
+    in walk(airlock_nat(meta.live),s,meta,nodes,weights,count,owner,links.next,1,0,weight) end end

@@ -1,8 +1,8 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 (* Every step spends one unit of remaining: the budget is the measure. *)
-fun walk{n,k,r,f:nat} .<f>. (left: int(f),b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  scale: GlyphScale,c: !GlyphPositionCache(k),selection: GlyphSelection,d: GlyphPositionDirection,
-  parents: !GlyphPositionBases(r),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
+fun walk{n,f:nat} .<f>. (left: int(f),b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+  scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,
+  parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
   active: !Buf,depth: int,remaining: &int >> _): GlyphPairStep =
   if left = 0 then @{status=PositionCapacity(),next= ~1,matched=false}
   else if ile(remaining,0) then @{status=PositionCapacity(),next= ~1,matched=false}

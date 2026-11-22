@@ -13,17 +13,17 @@ staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/glyph/core/glyph_arabic_work.sats"
 (* A nominal run (phase 0) only grows by appends, so its logical order is the storage order: the walk visits the
    storage slots 0..n-1 (n is the storage's static node count) and skips the ones that hold no live node. *)
-fun previous(advance: ArabicAdvance,old: int,node: int): int = case+ advance of
+fun previous{n:nat}(advance: ArabicAdvance,old: GlyphLink(n),node: GlyphNode(n)): GlyphLink(n) = case+ advance of
   | RetainPrevious() => old | ReplacePrevious() => node
-fun joined{n:nat}(map: !PropertyMap(3),plan: !ArabicMaskPlan,s: !GlyphStorage(n),node: int,
-  prior: int,state: ArabicJoinState): @(int,ArabicJoinState) = let
+fun joined{n:nat}(map: !PropertyMap(3),plan: !ArabicMaskPlan,s: !GlyphStorage(n),node: GlyphNode(n),
+  prior: GlyphLink(n),state: ArabicJoinState): @(GlyphLink(n),ArabicJoinState) = let
   val core=glyph_storage_core(s,node)
   val step=arabic_join_step(state,arabic_joining(map,core.scalar))
   val ()=glyph_arabic_form(s,node,step.current,plan)
   val ()=glyph_arabic_promote(s,prior,step.previous,plan)
-in @(previous(step.advance,prior,node),step.state) end
+in @(previous{n}(step.advance,prior,node),step.state) end
 fun walk{n,m,i:nat | i+m <= n} .<m>. (left: int(m),map: !PropertyMap(3),plan: !ArabicMaskPlan,s: !GlyphStorage(n),
-  context: ArabicContext,node: int(i),prior: int,state: ArabicJoinState): void =
+  context: ArabicContext,node: int(i),prior: GlyphLink(n),state: ArabicJoinState): void =
   if left = 0 then glyph_arabic_promote(s,prior,arabic_join_end(state,context.after),plan) else let
     val links=glyph_storage_links(s,node)
   in case+ links.life of

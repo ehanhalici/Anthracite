@@ -18,10 +18,12 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/glyph/core/glyph_neighbor_types.sats"
 staload "data_font/glyph/core/glyph_neighbor_work.sats"
+fun selected{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),o: GlyphWindowSelection,node: GlyphNode(n)): GlyphWindowStatus = let
+  val core=glyph_storage_core(s,node)
+in if not(glyph_pass_selected(o.selection,core.mask)) orelse not(glyph_metadata_allows_core(b,m,o.flags,o.set,core))
+  then WindowSkipped() else WindowReady() end
 implement glyph_window_check(b,m,s,meta,o,node) = case+ glyph_neighbor_check(m,meta,o.flags,o.set) of
   | NeighborDomain() => WindowDomain() | NeighborReference() => WindowReference()
   | NeighborNode() => WindowReference() | NeighborEnd() => WindowReference()
-  | NeighborFound() => if not(glyph_run_node(s,meta,node)) then WindowReference() else let
-    val core=glyph_storage_core(s,node)
-  in if not(glyph_pass_selected(o.selection,core.mask)) orelse not(glyph_metadata_allows_core(b,m,o.flags,o.set,core))
-    then WindowSkipped() else WindowReady() end
+  | NeighborFound() => case+ glyph_run_live(s,meta,node) of
+    | ~GlyphNodeAbsent() => WindowReference() | ~GlyphNodeAt(live) => selected(b,m,s,o,node)

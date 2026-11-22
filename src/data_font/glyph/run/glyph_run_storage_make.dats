@@ -18,13 +18,14 @@ implement glyph_storage_capacity(count) = let
   val links=g0uint2int_size_int(sizeof<GlyphLinks>)
   val position=g0uint2int_size_int(sizeof<GlyphPosition>)
   val bytes=iadd(core,iadd(links,position))
-in ige(count,0) andalso ile(count,idiv(MAX_REC_FUEL,bytes)) end
-implement glyph_storage_make(count) = let val size=g1int2uint_int_size(count)
+in ige(count,0) andalso ile(count,idiv(GLYPH_STORAGE_BYTES_LIMIT,bytes)) end
+implement glyph_storage_make{n}(count) = let val size=g1int2uint_int_size(count)
   val core=arrayptr_make_elt<GlyphCore>(size,glyph_core_empty())
-  val links=arrayptr_make_elt<GlyphLinks>(size,glyph_links_empty())
+  val links=arrayptr_make_elt<GlyphStoredLinks(n)>(size,glyph_links_empty{n}())
   val positions=arrayptr_make_elt<GlyphPosition>(size,glyph_position_empty())
 in GlyphStorage(count,core,links,positions) end
 implement glyph_storage_count(s) = let val+ GlyphStorage(count,core,links,positions)=s in count end
 implement glyph_storage_dispose(s) = let val+ ~GlyphStorage(count,core,links,positions)=s
   val ()=arrayptr_free(core) and ()=arrayptr_free(links)
 in arrayptr_free(positions) end
+

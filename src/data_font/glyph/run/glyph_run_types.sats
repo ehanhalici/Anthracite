@@ -1,6 +1,11 @@
 (* Stable numeric node IDs and source byte spans. Dead nodes never relocate
    their neighbours; the three native columns hold flat, allocation-free rows. *)
 staload "data_font/opentype/definition/gdef_types.sats"
+(* Size caps for hostile font input. They bound allocations and sums so the signed int arithmetic of the callers
+   cannot overflow; they are not recursion fuel and never feed a decreasing metric. All equal 2^28. *)
+macdef GLYPH_STORAGE_BYTES_LIMIT = 268435456 (* total bytes of one storage's three column sets *)
+macdef GLYPH_COMPONENT_LIMIT = 268435456 (* sum of ligature components a node may accumulate *)
+macdef GLYPH_RUN_OUTPUT_LIMIT = 268435456 (* glyph ids one multiple substitution may emit *)
 datatype GlyphSourceProperties = GlyphSourceRaw | GlyphSourceUnicode
 datatype GlyphRunPhase(int) = RunNominal(0) | RunSubstitution(1) | RunPositioning(2) | RunFrozen(3)
 datatype GlyphLife = GlyphVacant | GlyphLive | GlyphRemoved
@@ -14,8 +19,18 @@ typedef GlyphPosition = @{xAdvance=int,yAdvance=int,xOffset=int,yOffset=int,
   attachment=GlyphAttachment,parent=int,anchorX=int,anchorY=int}
 typedef GlyphRunMeta = @{used=int,live=int,head=int,tail=int,font=int,glyphs=int,sourceLength=int,nextLigature=int,
   properties=GlyphSourceProperties}
+(* MetaRejected: a node id of an already validated table lies outside the run; the caller reports it. *)
+datavtype GlyphMetaOutcome = MetaUpdated of GlyphRunMeta | MetaRejected
+(* A node id proven below the storage count n. Plain int ids (links, node tables) cross into this type only
+   through glyph_storage_node / glyph_run_live, which compare against n and report GlyphNodeAbsent otherwise. *)
+typedef GlyphNode(n:int) = [i:nat | i < n] int(i)
+datavtype GlyphNodeRef(n:int) = GlyphNodeAbsent(n) | {i:nat | i < n} GlyphNodeAt(n) of int(i)
+(* A stored link is a node below n or the sentinel -1; it is proven when written, so walkers never re-check its range. *)
+typedef GlyphLink(n:int) = [j:int | ~1 <= j; j < n] int(j)
+typedef GlyphStoredLinks(n:int) = @{life=GlyphLife,previous=GlyphLink(n),next=GlyphLink(n)}
+datavtype GlyphLinkRef(n:int) = GlyphLinkEnd(n) | {i:nat | i < n} GlyphLinkAt(n) of int(i) | GlyphLinkBad(n)
 datavtype GlyphStorage(int) = {n:nat}{a,b,c:addr} GlyphStorage(n) of
-  (int(n),arrayptr(GlyphCore,a,n),arrayptr(GlyphLinks,b,n),arrayptr(GlyphPosition,c,n))
+  (int(n),arrayptr(GlyphCore,a,n),arrayptr(GlyphStoredLinks(n),b,n),arrayptr(GlyphPosition,c,n))
 datavtype GlyphRun(phase:int) = {n:nat} GlyphRun(phase) of (GlyphRunPhase(phase),GlyphRunMeta,GlyphStorage(n))
 datatype GlyphEditStatus = GlyphUpdated | GlyphUnchanged | GlyphCapacity | GlyphNode
   | GlyphDomain | GlyphSource | GlyphOrder | GlyphAssociationError | GlyphOverflow
