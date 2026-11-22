@@ -1,18 +1,21 @@
 implement fold_has(d, off) =
   fold_has_left(airlock_nat(imax(0, isub((fold_count(d)), 0))), d, off, 0, fold_count(d))
 
-(* Append one fold offset after buf_ensure(len+4). Entry k lives at word k
-   (byte 4k), so the word index is len/4; it is checked once against the
-   capacity, then written through the indexed view. *)
-fun fold_put{c:nat}(folds: !BufN(c), len: int, off: int): void =
-  bufn_set32(folds, airlock_word(idiv(len, 4), bufn_capacity(folds)), off)
+(* Append one fold offset. Entry k lives at word k (byte 4k), so the word index
+   is len/4; the table is grown to hold it (no-op when it already does) and the
+   store is proven. *)
+fun fold_put{c:nat}(folds: &BufN(c) >> BufN(c2), len: int, off: int): #[c2:nat] void = let
+  val k = airlock_nat(idiv(len, 4))
+  val () = bufn_ensure(folds, 4 * k + 4)
+in
+  bufn_set32(folds, k, off)
+end
 
 implement fold_add(d, off) =
   if fold_has(d, off) then ()
   else case+ d of
   | @DOC(s) => let
       val len = buf_len(s.folds)
-      val () = buf_ensure(s.folds, iadd(len, 4))
       val () = buf_index_var(s.folds)
       val () = fold_put(s.folds, len, off)
       val () = buf_unindex_var(s.folds)

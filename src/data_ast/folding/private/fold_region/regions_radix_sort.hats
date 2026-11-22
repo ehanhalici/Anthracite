@@ -8,20 +8,18 @@
 macdef REGION_RADIX_BUCKETS = 256
 macdef REGION_SIGN_BIT = 128
 
-fun region_sort_overflow(): int = anth_die_int()
-
+(* A radix place is one byte (0..255): the signed top byte is biased by 128. *)
 fun region_owner_digit{c,n:nat | 16*n <= c}{i:nat | i < n}{d:nat | d < 4}(
   regions: !BufN(c), count: int(n), index: int(i), digit: int(d)
-): int = let
+): [k:nat | k < 256] int(k) = let
   val byte = bufn_get(regions, 16*index + digit)
 in
-  if digit = 3 then
-    (if ilt(byte, REGION_SIGN_BIT) then iadd(byte, REGION_SIGN_BIT) else isub(byte, REGION_SIGN_BIT))
+  if digit = 3 then (if byte < REGION_SIGN_BIT then byte + REGION_SIGN_BIT else byte - REGION_SIGN_BIT)
   else byte
 end
 
-fun bucket_get(buckets: !BufN(1024), key: int): int = bufn_get32(buckets, airlock_below(key, 256))
-fun bucket_set(buckets: !BufN(1024), key: int, v: int): void = bufn_set32(buckets, airlock_below(key, 256), v)
+fun bucket_get(buckets: !BufN(1024), key: Ix(256)): int = bufn_get32(buckets, key)
+fun bucket_set(buckets: !BufN(1024), key: Ix(256), v: int): void = bufn_set32(buckets, key, v)
 
 fun bucket_zero{s:nat | s <= 256} .<256-s>. (buckets: !BufN(1024), s: int(s)): void =
   if s < 256 then let val () = bufn_set32(buckets, s, 0) in bucket_zero(buckets, s + 1) end else ()
@@ -71,27 +69,27 @@ fun region_radix_passes{c1,c2,n:nat | 16*n <= c1; 16*n <= c2}{p,d:nat | d + p <=
     val pass_work = iadd(iadd(histogram_work, prefix_work), scatter_work)
   in region_radix_passes(passes - 1, target, source, count, buckets, digit + 1, iadd(work, pass_work)) end else work
 
-fun regions_sort_indexed{c1,c2,n:nat}(
+(* Both tables are first given a capacity of 16 * count bytes as a static index
+   (bufn_ensure keeps what already fits), so records are proven in range. *)
+fun regions_sort_indexed{c1,c2,n:nat | 16*n <= c1; 16*n <= c2}(
   regions: !BufN(c1), scratch: !BufN(c2), count: int(n)
-): int =
-  if bufn_capacity(regions) >= 16 * count then
-    (if bufn_capacity(scratch) >= 16 * count then let
-      val buckets = bufn_make{1024}(1024)
-      val work = region_radix_passes(4, regions, scratch, count, buckets, 0, 0)
-      val () = bufn_free(buckets)
-    in work end else region_sort_overflow())
-  else region_sort_overflow()
+): int = let
+  val buckets = bufn_make{1024}(1024)
+  val work = region_radix_passes(4, regions, scratch, count, buckets, 0, 0)
+  val () = bufn_free(buckets)
+in work end
 
-fun regions_sort_open{n:nat}(regions: &Buf >> _, count: int(n)): int = let
-  val [c2:int] scratch = buf_index_open(buf_make(buf_len(regions)))
+fun regions_sort_open{n:pos}(regions: &Buf >> _, count: int(n)): int = let
+  val scratch = bufn_make(16 * count)
   val () = buf_index_var(regions)
+  val () = bufn_ensure(regions, 16 * count)
   val work = regions_sort_indexed(regions, scratch, count)
   val () = buf_unindex_var(regions)
   val () = bufn_free(scratch)
 in work end
 
 fun regions_sort_work(regions: &Buf >> _): int = let
-  val count = idiv(buf_len(regions), FR_ENTRY_BYTES)
+  val [count:int] count = airlock_int(idiv(buf_len(regions), FR_ENTRY_BYTES))
 in
-  if ilt(count, 2) then 0 else regions_sort_open(regions, airlock_nat(count))
+  if count < 2 then 0 else regions_sort_open(regions, count)
 end

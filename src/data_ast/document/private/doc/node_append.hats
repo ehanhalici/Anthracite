@@ -21,7 +21,9 @@ implement doc_node_add(d, kind, st, en, parent, prev_sib, aux, flags) = let
   val n = d_nnodes(d)
   val len = d_len(d)
 in
-  if st < 0 orelse st >= en orelse en > len orelse n >= MAX_NODES then ~1
+  (* A parent is an earlier node (or none): parent links always fall in index, the
+     measure of every upward walk. *)
+  if st < 0 orelse st >= en orelse en > len orelse n >= MAX_NODES orelse parent >= n then ~1
   else let
     val dp = (if parent >= 0 then iadd(doc_node_depth(d, parent), 1) else 0)
     val () = node_append(d, kind, st, en, dp, aux)

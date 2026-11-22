@@ -38,22 +38,28 @@ fun row_read_at{c,b:nat | 4*b + 36 <= c}(d: !BufN(c), b: int(b)): VisualRow =
   @{start=row_word(d,b,0),finish=row_word(d,b,1),width=row_word(d,b,2),line=row_word(d,b,3),
   ordinal=row_word(d,b,4),px=row_word(d,b,5),height=row_word(d,b,6),ascent=row_word(d,b,7),
   top=row_word(d,b,8)}
-(* Guards the row-index contract base = 9 * index, index >= 0: airlock_word(base + 8) stops on
-   every out-of-range word, and k < 8 would need a base in [-8, -1], which no multiple of 9
-   reaches; the type of k cannot exclude it. row_put shares the invariant. *)
-fun row_read{c:nat}(d: !BufN(c), base: int): VisualRow = let
-  val k = airlock_word(iadd(base,8),bufn_capacity(d))
-in if k >= 8 then row_read_at(d,k-8) else let val () = anth_die_void()
-  in @{start=0,finish=0,width=0,line=0,ordinal=0,px=0,height=0,ascent=0,top=0} end end
+(* Row i of n: the data table is first given the capacity of its n records as a
+   static index (bufn_ensure is a no-op while the owner invariant holds), so the
+   one check on the caller's row index (airlock_below against n) proves all nine
+   words of the record. *)
+fun row_read{c,n:nat | 36*n <= c}(d: !BufN(c), n: int(n), i: int): VisualRow = let
+  val k = airlock_below(i, n)
+in
+  row_read_at(d, 9 * k)
+end
 fun row_put_at{c,b:nat | 4*b + 36 <= c}(d: !BufN(c), b: int(b), row: VisualRow): void = let
   val ()=bufn_set32(d,b,row.start) val ()=bufn_set32(d,b+1,row.finish)
   val ()=bufn_set32(d,b+2,row.width) val ()=bufn_set32(d,b+3,row.line)
   val ()=bufn_set32(d,b+4,row.ordinal) val ()=bufn_set32(d,b+5,row.px)
   val ()=bufn_set32(d,b+6,row.height) val ()=bufn_set32(d,b+7,row.ascent)
 in bufn_set32(d,b+8,row.top) end
-fun row_put{c:nat}(d: !BufN(c), base: int, row: VisualRow): void = let
-  val k = airlock_word(iadd(base,8),bufn_capacity(d))
-in if k >= 8 then row_put_at(d,k-8,row) else anth_die_void() end
+(* Record n is appended after the table is grown to hold it. *)
+fun row_put{c:nat}(d: &BufN(c) >> BufN(c2), n: int, row: VisualRow): #[c2:nat] void = let
+  val k = airlock_nat(n)
+  val () = bufn_ensure(d, 36 * k + 36)
+in
+  row_put_at(d, 9 * k, row)
+end
 (* Word w of a table; the pair (line, line + 1) shares one check. *)
 fun word_at{c:nat}(b: !BufN(c), w: int): int = bufn_get32(b,airlock_word(w,bufn_capacity(b)))
 (* Guards the line-index contract line >= 0: k = w + 1 >= 1 holds for every line of the table
@@ -74,7 +80,8 @@ implement visual_rows_count(rows,line) = let val+ @VisualRows(t,m,l,d,n,k,plans)
   prval ()=fold@(rows)
 in v end
 implement visual_rows_at(rows,i) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
-  val ()=buf_index_var(d) val row=row_read(d,imul(i,VISUAL_ROW_WORDS)) val ()=buf_unindex_var(d)
+  val count=airlock_nat(n)
+  val ()=buf_index_var(d) val ()=bufn_ensure(d,36*count) val row=row_read(d,count,i) val ()=buf_unindex_var(d)
   prval ()=fold@(rows)
 in row end
 implement visual_rows_offset(rows,source) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
@@ -85,9 +92,7 @@ in v end
    2^31 (int32 byte offsets). Over a hundred million wrapped rows cannot be indexed any more. *)
 fun capacity(rows: &VisualRows >> VisualRows): void = anth_die_void()
 fun append(rows: &VisualRows >> VisualRows,row: VisualRow): void = let val+ ~VisualRows(t,m,l,old,n,k,plans)=rows var d: Buf=old
-  val o=imul(n,VISUAL_ROW_WORDS)
-  val ()=buf_ensure(d,imul(iadd(o,VISUAL_ROW_WORDS),WORD32_BYTES))
-  val ()=buf_index_var(d) val ()=row_put(d,o,row) val ()=buf_unindex_var(d)
+  val ()=buf_index_var(d) val ()=row_put(d,n,row) val ()=buf_unindex_var(d)
 in rows := VisualRows(t,m,l,d,iadd(n,1),k,plans) end
 implement visual_rows_append(rows,row) = let val+ VisualRows(t,m,l,data,n,k,plans)=rows
 in if ige(n,VISUAL_ROW_MAX_COUNT) then capacity(rows) else append(rows,row) end

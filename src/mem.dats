@@ -348,8 +348,15 @@ implement buf_index_close(b) = b
 implement bufn_capacity(b) = case+ b of | @BUF(A, cap, len) => let val c = cap in fold@(b); c end
 implement bufn_len(b) = case+ b of | @BUF(A, cap, len) => let val k = len in fold@(b); k end
 implement bufn_set_len(b, n) = case+ b of | @BUF(A, cap, len) => let val () = len := n in fold@(b) end
+(* An unsigned char is 0..255; the owner states it as an index fact. *)
+fun byte_value(c: int): [v:nat | v < 256] int(v) = let
+  val [v:int] v = airlock_int(c)
+in
+  if v >= 0 then (if v < 256 then v else let val () = anth_die_void() in 0 end)
+  else let val () = anth_die_void() in 0 end
+end
 implement bufn_get(b, i) = case+ b of
-  | @BUF(A, cap, len) => let val c = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i))) in fold@(b); c end
+  | @BUF(A, cap, len) => let val c = byte_value(byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i)))) in fold@(b); c end
 implement bufn_set(b, i, v) = case+ b of
   | @BUF(A, cap, len) => let val () = arrayptr_set_at(A, g1int2uint_int_size(i), int2byte0(v)) in fold@(b) end
 implement bufn_get32(b, i) = case+ b of
@@ -361,5 +368,27 @@ implement bufn_index(b, i) = let val n = bufn_capacity(b) val k = airlock_int(i)
 implement bufn_cstr(b) = case+ b of
   | @BUF(A, cap, len) => let val s = ptr_string(arrayptr2ptr(A)) in fold@(b); s end
 implement bufn_ptr(b) = case+ b of | @BUF(A, cap, len) => let val q = arrayptr2ptr(A) in fold@(b); q end
+(* Same copy as resize_pos with the new capacity as a static index. *)
+fun grow_pos{n:nat}{n2:pos | n <= n2}(b: &Buf_(n) >> Buf_(n2), n2: int(n2)): void = let
+  val+~BUF(A, cap, len) = b
+  val (pf, pfgc | p) = malloc_gc(i2sz(n2+1))
+  val _ = c_memset(p, 0, g1int2uint_int_size(n2+1))
+  val _ = c_memcpy(p, arrayptr2ptr(A), g0int2uint_int_size(cap))
+  val () = arrayptr_free(A)
+  val () = mem_note_freed(cap)
+  val () = mem_note_alloc(n2)
+  val A2 = arrayptr_encode(b0ytes2bytes_v(pf), pfgc | p)
+in
+  b := BUF(A2, n2, len)
+end
+
+fun max_cap{a,b:nat}(a: int(a), b: int(b)): [c:nat | c >= a; c >= b] int(c) = if a > b then a else b
+
+implement bufn_ensure(b, m) = let
+  val cap = bufn_capacity(b)
+in
+  if cap >= m then ()
+  else grow_pos(b, max_cap(2 * cap, m))
+end
 implement buf_index_var(b) = ()
 implement buf_unindex_var(b) = ()

@@ -74,10 +74,14 @@ implement doc_line_step(d, i) =
     end
 
 
-(* Line start words: the line number is data, so each store is checked once
-   against the capacity (airlock_word) and written through the indexed view. *)
-fun line_word_put{c:nat}(lines: !BufN(c), ln: int, off: int): void =
-  bufn_set32(lines, airlock_word(ln, bufn_capacity(lines)), off)
+(* Line start words: the table is grown to hold word ln (a no-op when it
+   already does), so the store is proven. *)
+fun line_word_put{c:nat}(lines: &BufN(c) >> BufN(c2), ln: int, off: int): #[c2:nat] void = let
+  val k = airlock_nat(ln)
+  val () = bufn_ensure(lines, 4 * k + 4)
+in
+  bufn_set32(lines, k, off)
+end
 
 fun lines_put(lines: &Buf >> Buf, ln: int, off: int): void = let
   val () = buf_index_var(lines)

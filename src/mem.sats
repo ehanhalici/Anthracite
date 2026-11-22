@@ -41,7 +41,8 @@ fun buf_index_close{n:nat}(b: BufN(n)): Buf
 fun bufn_capacity{n:nat}(b: !BufN(n)): int(n)
 fun bufn_len{n:nat}(b: !BufN(n)): int
 fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)): void
-fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): int
+(* A byte is 0..255: the value is a static fact for the caller. *)
+fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): [v:nat | v < 256] int(v)
 fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int): void
 fun bufn_get32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i)): int
 fun bufn_set32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: int): void
@@ -56,6 +57,10 @@ fun bufn_ptr{n:nat}(b: !BufN(n)): ptr
    holds &Buf can use proven indices for a scope: no copy, no allocation. *)
 fun buf_index_var(b: &Buf >> BufN(n)): #[n:nat] void
 fun buf_unindex_var{n:nat}(b: &BufN(n) >> Buf): void
+(* Grow the indexed buffer in place so that at least m bytes fit; the new
+   capacity is a static index (n2 >= m), so the writes that follow need no
+   run-time capacity check. The length and the bytes are kept. *)
+fun bufn_ensure{n:nat}{m:nat}(b: &BufN(n) >> BufN(n2), m: int(m)): #[n2:nat | n2 >= m; n2 >= n] void
 (* C ABI exit. Byte access goes through buf_get / buf_set / buf_cstr.
    Call buf_ptr only when a C function needs an address. *)
 fun buf_ptr(b: !Buf): ptr

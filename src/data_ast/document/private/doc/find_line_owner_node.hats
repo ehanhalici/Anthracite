@@ -1,24 +1,29 @@
-fun find_line_owner_node_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, line: int, cursor: &int >> _, n: int, best_i: int, best_r: int
+(* Nodes are visited in order from cursor: i walks toward n, so n - i is the
+   metric. The cursor ends at the first node that was not consumed. *)
+fun find_line_owner_node_scan {i,n:int | i <= n} .<n-i>. (
+  d: !Doc, line: int, cursor: &int >> _, i: int(i), n: int(n), best_i: int, best_r: int
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if cursor >= n then best_i
-    else let
-      val i = cursor
-      val () = performance_note(PERF_FOLD_NODE_VISITS, 1)
-      val st = doc_node_start(d, i)
-      val l = doc_line_of(d, st)
+  if i >= n then let val () = cursor := i in best_i end
+  else let
+    val () = performance_note(PERF_FOLD_NODE_VISITS, 1)
+    val st = doc_node_start(d, i)
+    val l = doc_line_of(d, st)
+  in
+    if igt(l, line) then let val () = cursor := i in best_i end else let
+      val rank = if ieq(l, line) then node_block_rank(doc_node_kind(d, i)) else 0
+      val better = igt(rank, best_r)
     in
-      if igt(l, line) then best_i else let
-        val () = cursor := iadd(i, 1)
-        val rank = if ieq(l, line) then node_block_rank(doc_node_kind(d, i)) else 0
-        val better = igt(rank, best_r)
-      in
-        find_line_owner_node_with_fuel(recfuel - 1, d, line, cursor, n,
-          if better then i else best_i, if better then rank else best_r)
-      end
+      find_line_owner_node_scan(d, line, cursor, i + 1, n,
+        if better then i else best_i, if better then rank else best_r)
     end
-  ) else best_i
+  end
+
+fun find_line_owner_node(d: !Doc, line: int, cursor: &int >> _, nn: int, best_i: int, best_r: int): int = let
+  val [i:int] i = airlock_int(cursor)
+  val [n:int] n = airlock_int(nn)
+in
+  if i <= n then find_line_owner_node_scan(d, line, cursor, i, n, best_i, best_r) else best_i
+end
 
 fun stamp_one_region_node(d: !Doc, r: int, ni: int, nn: int): void =
   if ige(ni, 0) andalso ilt(ni, nn) then let
@@ -36,7 +41,7 @@ fun stamp_regions_with_fuel {remaining:nat} .<remaining>. (
   if remaining > 0 then let
     val owner = doc_region_owner(d, r)
     val node = if ieq(owner, last_line) then last_node else
-      find_line_owner_node_with_fuel(airlock_nat(MAX_REC_FUEL), d, owner, cursor, nn, ~1, 0)
+      find_line_owner_node(d, owner, cursor, nn, ~1, 0)
     val () = stamp_one_region_node(d, r, node, nn)
   in stamp_regions_with_fuel(remaining-1, d, iadd(r, 1), nn, cursor, owner, node) end else ()
 

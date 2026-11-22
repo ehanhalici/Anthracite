@@ -20,19 +20,15 @@ fun put_region{c,n:nat | 16*n + 16 <= c}(
   val () = bufn_set32(regions, 4*n + FR_OFFSET, off)
 in bufn_set32(regions, 4*n + FR_KIND, kind) end
 
-fun region_table_overflow(): void = anth_die_void()
-
-fun put_region_checked{c,n:nat}(
-  regions: !BufN(c), n: int(n), owner: int, fend: int, off: int, kind: int
-): void =
-  if bufn_capacity(regions) >= 16 * n + 16 then put_region(regions, n, owner, fend, off, kind)
-  else region_table_overflow()
-
-fun region_append_open{n:nat}(
-  regions: &Buf >> _, n: int(n), owner: int, fend: int, off: int, kind: int
+(* The table grows through bufn_ensure, whose result capacity is a static
+   index, so the record write is proven (no overflow path). *)
+fun region_append_open(
+  regions: &Buf >> _, n: int, owner: int, fend: int, off: int, kind: int
 ): void = let
+  val [k:int] k = airlock_nat(n)
   val () = buf_index_var(regions)
-  val () = put_region_checked(regions, n, owner, fend, off, kind)
+  val () = bufn_ensure(regions, 16 * k + 16)
+  val () = put_region(regions, k, owner, fend, off, kind)
   val () = buf_unindex_var(regions)
 in end
 
@@ -41,10 +37,8 @@ fun fold_region_append(
 ): void =
   if igt(fend, iadd(owner, 1)) then let
     val n = fold_region_count(regions)
-    val base = imul(n, FR_ENTRY_WORDS)
-    val nbytes = imul(iadd(base, FR_ENTRY_WORDS), BYTES_PER_WORD)
-    val () = buf_ensure(regions, nbytes)
-    val () = region_append_open(regions, airlock_nat(n), owner, fend, off, kind)
+    val nbytes = imul(iadd(imul(n, FR_ENTRY_WORDS), FR_ENTRY_WORDS), BYTES_PER_WORD)
+    val () = region_append_open(regions, n, owner, fend, off, kind)
     val () = buf_set_len(regions, nbytes)
   in
   end else ()
@@ -210,19 +204,15 @@ fun put_frame{c,f:nat | 16*f + 16 <= c}(
   val () = bufn_set32(stk, 4*f + STACK_FLD_RANK, rank)
 in bufn_set32(stk, 4*f + STACK_FLD_LAST, last) end
 
-fun stack_overflow(): void = anth_die_void()
-
-fun put_frame_checked{c,f:nat}(
-  stk: !BufN(c), f: int(f), line: int, ind: int, rank: int, last: int
-): void =
-  if bufn_capacity(stk) >= 16 * f + 16 then put_frame(stk, f, line, ind, rank, last)
-  else stack_overflow()
-
-fun stack_frame_open{f:nat}(
-  stk: &Buf >> _, f: int(f), line: int, ind: int, rank: int, last: int
+(* Growth goes through bufn_ensure: the capacity after it is a static index, so
+   the frame write is proven. *)
+fun stack_frame_open(
+  stk: &Buf >> _, frames: int, line: int, ind: int, rank: int, last: int
 ): void = let
+  val [f:int] f = airlock_nat(frames)
   val () = buf_index_var(stk)
-  val () = put_frame_checked(stk, f, line, ind, rank, last)
+  val () = bufn_ensure(stk, 16 * f + 16)
+  val () = put_frame(stk, f, line, ind, rank, last)
   val () = buf_unindex_var(stk)
 in end
 
@@ -230,10 +220,8 @@ fun stack_push(
   stk: &Buf >> _, line: int, ind: int, rank: int, last: int
 ): void = let
   val frames = stack_frame_count(stk)
-  val base = imul(frames, STACK_FRAME_WORDS)
-  val nbytes = imul(iadd(base, STACK_FRAME_WORDS), BYTES_PER_WORD)
-  val () = buf_ensure(stk, nbytes)
-  val () = stack_frame_open(stk, airlock_nat(frames), line, ind, rank, last)
+  val nbytes = imul(iadd(imul(frames, STACK_FRAME_WORDS), STACK_FRAME_WORDS), BYTES_PER_WORD)
+  val () = stack_frame_open(stk, frames, line, ind, rank, last)
   val () = buf_set_len(stk, nbytes)
 in
 end

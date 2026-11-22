@@ -110,9 +110,14 @@ end
 implement doc_slice_buf(d, a, b, dst, cap) =
   doc_slice(d, a, b, buf_ptr(dst), cap)
 
-(* The NUL terminator at byte n of the n+1 bytes just resized. *)
-fun text_terminate{c:nat}(dst: !BufN(c), n: int): void =
-  bufn_set(dst, airlock_below(n, bufn_capacity(dst)), 0)
+(* The NUL terminator at byte n of the n+1 bytes just resized: the capacity is
+   restated as a static index (a no-op after the resize). *)
+fun text_terminate{c:nat}(dst: &BufN(c) >> BufN(c2), n: int): #[c2:nat] void = let
+  val k = airlock_nat(n)
+  val () = bufn_ensure(dst, k + 1)
+in
+  bufn_set(dst, k, 0)
+end
 
 implement doc_text(d, dst) = let
   val n = d_len(d)
