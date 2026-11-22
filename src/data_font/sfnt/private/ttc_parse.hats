@@ -43,16 +43,18 @@ fun ttc_data_bytes {n:nat} .<n>. (
     else ttc_data_bytes(rem - 1, b, iadd(rec_off, 16), iadd(acc, p))
   end
 
+(* The four bytes are composed in a 4-byte owner (offsets 0..3 proven) and copied in one range. *)
 fun ttc_put_be32(b: !Buf, at: int, v: int): void = let
-  val b0 = anth_iand(idiv(v, 16777216), 255)
-  val b1 = anth_iand(idiv(v, 65536), 255)
-  val b2 = anth_iand(idiv(v, 256), 255)
-  val b3 = anth_iand(v, 255)
-  val () = buf_set(b, at, b0)
-  val () = buf_set(b, iadd(at, 1), b1)
-  val () = buf_set(b, iadd(at, 2), b2)
+  val tmp = bufn_make(4)
+  val () = bufn_set(tmp, 0, anth_iand(idiv(v, 16777216), 255))
+  val () = bufn_set(tmp, 1, anth_iand(idiv(v, 65536), 255))
+  val () = bufn_set(tmp, 2, anth_iand(idiv(v, 256), 255))
+  val () = bufn_set(tmp, 3, anth_iand(v, 255))
+  val () = bufn_set_len(tmp, 4)
+  val word = buf_index_close(tmp)
+  val () = buf_copy_range(b, at, word, 0, 4)
 in
-  buf_set(b, iadd(at, 3), b3)
+  buf_free(word)
 end
 
 fun ttc_copy_tables {n:nat} .<n>. (
