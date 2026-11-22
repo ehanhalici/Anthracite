@@ -183,19 +183,31 @@ in if ige(frontmatter,0) then frontmatter else let
 in if ige(heading,0) then heading else dispatch_fenced_block(d,stk,cur,le,nxt,len,p,byte) end end
 
 
-fun bsearch_resync_fuel_exhausted(resync: !Buf, nres: int, target: int, lo: int, hi: int): int = anth_die_int()
+fun bsearch_resync_fuel_exhausted(): int = anth_die_int()
+fun bsearch_resync_out_of_range(): int = anth_die_int()
 
-fun bsearch_resync_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), resync: !Buf, nres: int, target: int, lo: int, hi: int
+(* Resync table: entry m of n holds (start, old index) at words 2m and 2m+1;
+   8n <= c bytes, checked once where the table is opened (blk_parse_until). *)
+fun resync_word{c,n:nat | 8*n <= c}{m:nat | m < n}{f:nat | f < 2}(
+  resync: !BufN(c), count: int(n), m: int(m), field: int(f)
+): int = bufn_get32(resync, 2*m + field)
+
+fun bsearch_resync_with_fuel{c,n:nat | 8*n <= c}{recfuel:nat} .<recfuel>. (
+  recfuel: int(recfuel), resync: !BufN(c), nres: int(n), target: int, lo: int, hi: int
 ): int =
   if recursion_fuel_available(recfuel) then (
     if igt(lo, hi) then ~1
     else let
-      val mid = iadd(lo, idiv(isub(hi, lo), 2))
-      val st = buf_get32(resync, imul(mid, 2))
+      val mid = airlock_int(iadd(lo, idiv(isub(hi, lo), 2)))
     in
-      if ieq(st, target) then buf_get32(resync, iadd(imul(mid, 2), 1))
-      else if ilt(st, target) then bsearch_resync_with_fuel(recfuel - 1, resync, nres, target, iadd(mid, 1), hi)
-      else bsearch_resync_with_fuel(recfuel - 1, resync, nres, target, lo, isub(mid, 1))
+      if mid < 0 then bsearch_resync_out_of_range()
+      else if mid >= nres then bsearch_resync_out_of_range()
+      else let
+        val st = resync_word(resync, nres, mid, 0)
+      in
+        if ieq(st, target) then resync_word(resync, nres, mid, 1)
+        else if ilt(st, target) then bsearch_resync_with_fuel(recfuel - 1, resync, nres, target, iadd(mid, 1), hi)
+        else bsearch_resync_with_fuel(recfuel - 1, resync, nres, target, lo, isub(mid, 1))
+      end
     end
-  ) else bsearch_resync_fuel_exhausted(resync, nres, target, lo, hi)
+  ) else bsearch_resync_fuel_exhausted()

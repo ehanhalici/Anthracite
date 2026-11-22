@@ -9,7 +9,7 @@ fun indent_cols(d: !Doc, p: int, le: int, cols: &int >> _, next_p: &int >> _): v
 fun is_blank(d: !Doc, p: int, le: int): bool
 
 fun blk_parse_until(
-  d: !Doc, from: int, resync: !Buf, nres: int, delta: int, minpos: int, stk: &Buf >> _,
+  d: !Doc, from: int, resync: &Buf >> _, nres: int, delta: int, minpos: int, stk: &Buf >> _,
   matched_old: &int >> _
 ): int
 

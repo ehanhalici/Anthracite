@@ -87,10 +87,21 @@ implement doc_line_step(d, i) =
     end
 
 
+(* Line start words: the line number is data, so each store is checked once
+   against the capacity (airlock_word) and written through the indexed view. *)
+fun line_word_put{c:nat}(lines: !BufN(c), ln: int, off: int): void =
+  bufn_set32(lines, airlock_word(ln, bufn_capacity(lines)), off)
+
+fun lines_put(lines: &Buf >> Buf, ln: int, off: int): void = let
+  val () = buf_index_var(lines)
+  val () = line_word_put(lines, ln, off)
+  val () = buf_unindex_var(lines)
+in end
+
 fun store_line_start(lines: &Buf >> Buf, ln: int, off: int): void = let
   val need = imul(iadd(ln, 1), 4)
   val () = if buf_cap(lines) < need then buf_resize(lines, imax(imul(need, 2), 4096)) else ()
-  val () = buf_set32(lines, ln, off)
+  val () = lines_put(lines, ln, off)
 in
 end
 
@@ -120,7 +131,7 @@ fun rebuild_lines(d: !Doc): void =
       val lo = s.lo
       val hi = s.hi
       val () = if buf_cap(s.lines) < 4096 then buf_resize(s.lines, 4096) else ()
-      val () = buf_set32(s.lines, 0, 0)
+      val () = lines_put(s.lines, 0, 0)
       val ln = rebuild_scan(s.lines, s.gap, lo, hi, n, 0, 1)
     in
       s.nlines := ln;

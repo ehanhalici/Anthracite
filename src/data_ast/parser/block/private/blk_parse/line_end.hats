@@ -74,42 +74,36 @@ implement is_blank(d, p, le) =
 
 fun stk_depth(stk: !Buf): int = idiv(buf_len(stk), 20)
 
-fun stk_get(stk: !Buf, frame: int, fld: int): int =
-  buf_get32(stk, iadd(imul(frame, 20), imul(fld, 4)))
+(* Frame f, field g of the parser stack: word 20*f + 4*g. The word index comes
+   from the stack depth (data), so it is proven once against the capacity here
+   (airlock_word aborts when out of range, as the checked accessor did). *)
+fun stk_get(stk: &Buf >> _, frame: int, fld: int): int = let
+  val () = buf_index_var(stk)
+  val word = airlock_word(iadd(imul(frame, 20), imul(fld, 4)), bufn_capacity(stk))
+  val v = bufn_get32(stk, word)
+  val () = buf_unindex_var(stk)
+in v end
 
-fun stk_set(stk: !Buf, frame: int, fld: int, v: int): void =
-  buf_set32(stk, iadd(imul(frame, 20), imul(fld, 4)), v)
+fun stk_set(stk: &Buf >> _, frame: int, fld: int, v: int): void = let
+  val () = buf_index_var(stk)
+  val word = airlock_word(iadd(imul(frame, 20), imul(fld, 4)), bufn_capacity(stk))
+  val () = bufn_set32(stk, word, v)
+  val () = buf_unindex_var(stk)
+in end
 
-fun stk_push(stk: &Buf >> _, node: int, kind: int, ind: int, flags: int): void = let
-  val len = buf_len(stk)
-  val () = buf_resize(stk, iadd(len, 20))
-  val () = buf_set32(stk, len, node)
-  val () = buf_set32(stk, iadd(len, 4), ~1)
-  val () = buf_set32(stk, iadd(len, 8), kind)
-  val () = buf_set32(stk, iadd(len, 12), ind)
-  val () = buf_set32(stk, iadd(len, 16), flags)
-in
-end
-
-fun stk_pop(stk: &Buf >> _): void = let
-  val len = buf_len(stk)
-in
-  if ige(len, 20) then buf_resize(stk, isub(len, 20)) else ()
-end
-
-fun stk_top_node(stk: !Buf): int = let
+fun stk_top_node(stk: &Buf >> _): int = let
   val d = stk_depth(stk)
 in
   if igt(d, 0) then stk_get(stk, isub(d, 1), 0) else ~1
 end
 
-fun stk_top_last_child(stk: !Buf): int = let
+fun stk_top_last_child(stk: &Buf >> _): int = let
   val d = stk_depth(stk)
 in
   if igt(d, 0) then stk_get(stk, isub(d, 1), 1) else ~1
 end
 
-fun stk_set_top_last_child(stk: !Buf, c: int): void = let
+fun stk_set_top_last_child(stk: &Buf >> _, c: int): void = let
   val d = stk_depth(stk)
 in
   if igt(d, 0) then stk_set(stk, isub(d, 1), 1, c) else ()

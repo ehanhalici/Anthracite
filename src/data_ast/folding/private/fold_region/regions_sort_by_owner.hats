@@ -1,6 +1,6 @@
 #include "data_ast/folding/private/fold_region/regions_radix_sort.hats"
 
-fun regions_sort_by_owner(regions: !Buf): void =
+fun regions_sort_by_owner(regions: &Buf >> _): void =
   seen_int(regions_sort_work(regions))
 
 implement fold_region_build(d, regions) = let
@@ -10,11 +10,13 @@ implement fold_region_build(d, regions) = let
   val () = buf_ensure(delim_buf, nlines)
   val () = buf_zero(delim_buf)
   val () = buf_set_len(delim_buf, nlines)
+  val () = buf_index_var(delim_buf)
   val () = collect_delimited_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, doc_nnodes(d), regions, delim_buf)
   var stk = buf_make(INITIAL_STACK_BYTES)
   val () = scan_lines_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nlines, stk, regions, delim_buf)
   val () = stack_drain_all_with_fuel(airlock_nat(MAX_REC_FUEL), stk, regions, nlines, d)
   val () = buf_free(stk)
+  val () = buf_unindex_var(delim_buf)
   val () = buf_free(delim_buf)
   val () = regions_sort_by_owner(regions)
 in
@@ -23,8 +25,8 @@ end
 
 #include "data_ast/folding/private/fold_region/mark_hidden_lines.hats"
 
-fun sweep_one_region(
-  d: !Doc, regions: !Buf, r: int, hidden: !Buf, cover_end: &int >> _
+fun sweep_one_region{c:nat}(
+  d: !Doc, regions: !Buf, r: int, hidden: !BufN(c), cover_end: &int >> _
 ): void = let
   val owner = fold_region_owner(regions, r)
   val fend = fold_region_end(regions, r)
@@ -38,8 +40,8 @@ in
   end else ()
 end
 
-fun sweep_regions_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, regions: !Buf, r: int, nreg: int, hidden: !Buf, cover_end: &int >> _
+fun sweep_regions_with_fuel {c:nat}{recfuel:nat} .<recfuel>. (
+  recfuel: int(recfuel), d: !Doc, regions: !Buf, r: int, nreg: int, hidden: !BufN(c), cover_end: &int >> _
 ): void =
   if recursion_fuel_available(recfuel) then (
     if r >= nreg then ()
@@ -57,8 +59,11 @@ implement fold_regions_compute_hidden(d, regions, hidden) = let
   val () = buf_set_len(hidden, nlines)
   var cover_end: int = ~1
   val nreg = fold_region_count(regions)
+
+  val () = buf_index_var(hidden)
+  val () = sweep_regions_with_fuel(airlock_nat(MAX_REC_FUEL), d, regions, 0, nreg, hidden, cover_end)
 in
-  sweep_regions_with_fuel(airlock_nat(MAX_REC_FUEL), d, regions, 0, nreg, hidden, cover_end)
+  buf_unindex_var(hidden)
 end
 
 implement fold_region_line_hidden(hidden, line) =

@@ -42,24 +42,54 @@ fun collect_res_with_fuel {recfuel:nat} .<recfuel>. (
     end
   ) else collect_res_fuel_exhausted(d, resync, min_st, cur, count)
 
-fun reparse_splice(
-  d: !Doc, old_b: !Buf, p_top: int, head_end: int, old_total: int,
+fun reparse_splice{c,t:nat | 64*t <= c}(
+  d: !Doc, old_b: !BufN(c), total: int(t), p_top: int, head_end: int,
   delta: int, matched_old: int
 ): void = let
   val first_new_top = head_end
   val new_end = doc_nnodes(d)
   val last_new_top = find_last_top(d, head_end, new_end, ~1)
 in
-  if matched_old >= 0 andalso ilt(matched_old, old_total) then let
+  if matched_old >= 0 andalso ilt(matched_old, total) then let
     val new_tail_idx = doc_nnodes(d)
     val idxdelta = isub(new_tail_idx, matched_old)
-    val () = copy_tail_nodes_with_fuel(airlock_nat(MAX_REC_FUEL), d, old_b, matched_old, old_total, delta, idxdelta)
+    val () = copy_tail_nodes_with_fuel(airlock_nat(MAX_REC_FUEL), d, old_b, total, airlock_nat(matched_old), delta, idxdelta)
     val () = if ige(last_new_top, 0) then doc_set(d, last_new_top, NF_NEXT_SIB, new_tail_idx) else ()
     val () = if igt(head_end, 0) andalso ige(p_top, 0) then doc_set(d, p_top, NF_NEXT_SIB, first_new_top) else ()
   in
   end else (
     if igt(head_end, 0) andalso ige(p_top, 0) then doc_set(d, p_top, NF_NEXT_SIB, first_new_top) else ()
   )
+end
+
+fun reparse_saved_overflow(): void = anth_die_void()
+
+(* Re-parse from P0 against the saved old nodes (total t, capacity c proven). *)
+fun reparse_saved_body{c,t:nat | 64*t <= c}(
+  d: !Doc, old_b: !BufN(c), total: int(t), resync: &Buf >> _, nres: int, at: int, newlen: int,
+  delta: int, p_top: int, head_end: int, p0: int
+): void = let
+  val () = copy_head_nodes_with_fuel(airlock_nat(MAX_REC_FUEL), d, old_b, total, 0, head_end)
+  var stk = buf_make(imul(64, 20))
+  var matched_old: int = ~1
+  val q = blk_parse_until(d, p0, resync, nres, delta, iadd(at, newlen), stk, matched_old)
+  val () = reparse_splice(d, old_b, total, p_top, head_end, delta, matched_old)
+  val () = doc_set_span(d, isub(q, p0))
+in
+  buf_free(stk)
+end
+
+(* The saved-node table is opened once: its capacity must hold old_total nodes
+   of 16 words, then every saved field read is proven. *)
+fun reparse_saved{c:nat}(
+  d: !Doc, old_b: !BufN(c), old_total: int, resync: &Buf >> _, nres: int, at: int, newlen: int,
+  delta: int, p_top: int, head_end: int, p0: int
+): void = let
+  val total = airlock_nat(old_total)
+in
+  if bufn_capacity(old_b) >= 64 * total then
+    reparse_saved_body(d, old_b, total, resync, nres, at, newlen, delta, p_top, head_end, p0)
+  else reparse_saved_overflow()
 end
 
 fun ast_reparse_do(
@@ -74,13 +104,9 @@ fun ast_reparse_do(
   var old_b = buf_make(imul(old_total, SAVED_AST_NODE_BYTES))
   val () = save_old_nodes_with_fuel(airlock_nat(MAX_REC_FUEL), d, old_b, 0, old_total)
   val () = doc_clear_nodes(d)
-  val () = copy_head_nodes_with_fuel(airlock_nat(MAX_REC_FUEL), d, old_b, 0, head_end)
-  var stk = buf_make(imul(64, 20))
-  var matched_old: int = ~1
-  val q = blk_parse_until(d, P0, resync, nres, delta, iadd(at, newlen), stk, matched_old)
-  val () = reparse_splice(d, old_b, p_top, head_end, old_total, delta, matched_old)
-  val () = doc_set_span(d, isub(q, P0))
-  val () = buf_free(stk)
+  val () = buf_index_var(old_b)
+  val () = reparse_saved(d, old_b, old_total, resync, nres, at, newlen, delta, p_top, head_end, P0)
+  val () = buf_unindex_var(old_b)
   val () = buf_free(old_b)
   val () = buf_free(resync)
 in
