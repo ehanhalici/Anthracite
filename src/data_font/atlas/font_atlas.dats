@@ -31,7 +31,7 @@ end
 fun reset_atlas(f: !Font,r: !Rend): void = let
   val () = rend_flush(r)
   val () = clear_atlas(f)
-  val () = clear_cache(f, 0)
+  val () = clear_cache(f)
 in
   drop_tex(f)
 end

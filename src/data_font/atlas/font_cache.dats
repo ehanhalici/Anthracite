@@ -11,8 +11,8 @@ staload "data_font/atlas/private/font_cache_work.sats"
 implement cache_get(f,cp,g) = cache_get_key(f,@{kind=CacheCodepoint(),value=cp,ppem=font_get_px(f)},g)
 implement cache_put(f,cp,g) = cache_put_key(f,@{kind=CacheCodepoint(),value=cp,ppem=font_get_px(f)},g)
 implement cache_put_key(f,key,g) = font_cache_write(f,font_cache_find(f,key),key,g)
-fun clear{n:nat} .<n>. (left: int(n),f: !Font,i: int): void = if left = 0 then () else let
+(* Slot i of the 1024 cache slots is invalidated; left slots remain from i on. *)
+fun clear{n,i:nat | i + n <= CACHE_SLOTS} .<n>. (left: int(n),f: !Font,i: int(i)): void = if left = 0 then () else let
   val ()=cache_s(f,i,0,0)
 in clear(left-1,f,i+1) end
-implement clear_cache(f,i) = let val start=airlock_below(i,1025) in
-  clear(airlock_nat(1024-start),f,start) end
+implement clear_cache(f) = clear(1024,f,0)

@@ -28,17 +28,17 @@ staload "data_font/raster/private/font_outline_cff.sats"
 staload "data_font/resources/private/font_metrics.sats"
 staload "data_font/raster/private/font_raster.sats"
 
-fun ttf_glyph_bitmap(f: !Font, r: !Rend, sc1: double, ax: int, npts: int, g: &gmet >> _): void = let
+fun ttf_glyph_bitmap(f: !Font, r: !Rend, sc1: double, ax: int, npts: PointCount, g: &gmet >> _): void = let
   var minx: int = pt_x(f, 0)
   var miny: int = pt_y(f, 0)
   var maxx: int = minx
   var maxy: int = miny
-  val () = bbox(f, 1, npts, minx, miny, maxx, maxy)
+  val () = bbox(f, npts, minx, miny, maxx, maxy)
   val bw = imax(2, imin(254, iround(n_i2d(maxx - minx) * sc1) + 2))
   val bh = imax(2, imin(254, iround(n_i2d(maxy - miny) * sc1) + 2))
   val nends = font_get_contour_count(f)
-  val () = if font_outline_is_cff(f) then cff_contours(f, 0, nends, minx, maxy, sc1 * 16.0)
-           else contours(f, 0, nends, minx, maxy, sc1 * 16.0)
+  val () = if font_outline_is_cff(f) then cff_contours(f, nends, minx, maxy, sc1 * 16.0)
+           else contours(f, nends, minx, maxy, sc1 * 16.0)
   var x0: int = 0
   var y0: int = 0
   val () = reserve(f, r, bw, bh, x0, y0)

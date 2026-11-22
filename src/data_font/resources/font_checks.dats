@@ -23,25 +23,39 @@ staload "data_font/resources/private/font_catalog.sats"
 
 macdef TTC_SAMPLE_REF = "embedded:SGr-Iosevka-Regular"
 
-fun atlas_cols {k:nat} .<k>. (left: int(k), f: !Font, c: int, x: int, y: int, row: int, a: int): int =
+(* The glyph box [x, x+w) x [y, y+h) lies inside the 1024 x 1024 atlas (checked once by atlas_sum). *)
+fun atlas_cols {k,c,x,w,y:nat | c + k <= w; x + w <= 1024; y < 1024} .<k>. (
+  left: int(k), f: !Font, c: int(c), x: int(x), w: int(w), row: int(y), a: int
+): int =
   if left = 0 then a
-  else atlas_cols(left - 1, f, c + 1, x, y, row, a + atlas_get(f, x + c, y + row))
+  else atlas_cols(left - 1, f, c + 1, x, w, row, a + atlas_get(f, x + c, row))
 
-fun atlas_sum_rows {k:nat} .<k>. (left: int(k), f: !Font, x: int, y: int, w: int, row: int, acc: int): int =
+fun atlas_sum_rows {k,r,x,y,w,h:nat | r + k <= h; x + w <= 1024; y + h <= 1024} .<k>. (
+  left: int(k), f: !Font, x: int(x), y: int(y), w: int(w), h: int(h), row: int(r), acc: int
+): int =
   if left = 0 then acc
   else let
-    val acc2 = atlas_cols(airlock_nat(imax(0, w)), f, 0, x, y, row, acc)
+    val acc2 = atlas_cols(w, f, 0, x, w, y + row, acc)
   in
-    atlas_sum_rows(left - 1, f, x, y, w, row + 1, acc2)
+    atlas_sum_rows(left - 1, f, x, y, w, h, row + 1, acc2)
   end
 
-fun atlas_sum(f: !Font, x: int, y: int, w: int, h: int, row: int, acc: int): int =
-  atlas_sum_rows(airlock_nat(imax(0, isub(h, row))), f, x, y, w, row, acc)
+fun atlas_sum(f: !Font, x0: int, y0: int, w0: int, h0: int): int = let
+  val x = airlock_int(x0) and y = airlock_int(y0) and w = airlock_int(w0) and h = airlock_int(h0)
+in
+  if x < 0 then 0
+  else if y < 0 then 0
+  else if w <= 0 then 0
+  else if h <= 0 then 0
+  else if x + w > 1024 then 0
+  else if y + h > 1024 then 0
+  else atlas_sum_rows(h, f, x, y, w, h, 0, 0)
+end
 
 fun glyph_ink65(f: !Font, r: !Rend, g: &gmet >> _): int = let
   val () = font_glyph(f, r, 65, g)
 in
-  atlas_sum(f, g.x0, g.y0, g.bw, g.bh, 0, 0)
+  atlas_sum(f, g.x0, g.y0, g.bw, g.bh)
 end
 
 fun chk_lower(b: int): int =

@@ -31,6 +31,7 @@ staload "data_font/resources/font_registry.sats"
 
 #define FONT_ATLAS_WIDTH_PIXELS 1024
 #define FONT_ATLAS_HEIGHT_PIXELS 1024
+#define FONT_ATLAS_BYTES 1048576
 #define FONT_MAX_POINTS 3000
 #define FONT_OUTLINE_INITIAL_POINTS 3200
 #define FONT_MAX_EDGES 10000
@@ -52,13 +53,13 @@ staload "data_font/resources/font_registry.sats"
 #define FONT_CFF_RETURN_BYTES 192
 
 datavtype Font_ = FONT of @{
-  file= Buf, fb_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, atlas= Buf, cache= BufN(FONT_CACHE_BYTES)
+  file= Buf, fb_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, atlas= BufN(FONT_ATLAS_BYTES), cache= BufN(FONT_CACHE_BYTES)
 , xs= BufN(FONT_POINT_BYTES), ys= BufN(FONT_POINT_BYTES), fl= BufN(FONT_FLAG_BYTES)
 , ends= BufN(FONT_END_BYTES), edges= BufN(FONT_EDGE_BYTES), cov= BufN(FONT_COVERAGE_BYTES)
 , px= int, units= int, asc= int, desc= int, lgap= int
 , num_h= int, nglyph= int, loca_fmt= Toggle
 , cmap_off= int, glyf_off= int, loca_off= int, hmtx_off= int, kern_off= int
-, npts= int, nends= int, nedges= int
+, npts= [n:nat | n <= 3200] int(n), nends= [n:nat | n <= 512] int(n), nedges= [n:nat | n <= 10000] int(n)
 , pen_x= int, pen_y= int, row_h= int
 , aw= int, ah= int, tex= uint
 , has_ttf= Toggle, line_h= int, asc_px= int

@@ -1,12 +1,9 @@
-(* The coverage table is cleared word by word: 4*i+4 <= c holds from the invariant i + r = c/4. *)
-fun zero_words {c:nat}{i,r:nat | 4*(i+r) <= c} .<r>. (b: !BufN(c), i: int(i), r: int(r)): void =
-  if r = 0 then () else let val () = bufn_set32(b, i, 0) in zero_words(b, i + 1, r - 1) end
 fun bufn_zero_words(b: !BufN(FONT_COVERAGE_BYTES)): void = let val () = zero_words(b, 0, 16384) in bufn_set_len(b, 0) end
 
 implement pt_x(f, i) =
   case+ f of
   | @FONT(s) => let
-      val v = bufn_get32(s.xs, airlock_below(i, FONT_POINT_WORDS))
+      val v = bufn_get32(s.xs, i)
     in
       fold@(f); v
     end
@@ -14,7 +11,7 @@ implement pt_x(f, i) =
 implement pt_y(f, i) =
   case+ f of
   | @FONT(s) => let
-      val v = bufn_get32(s.ys, airlock_below(i, FONT_POINT_WORDS))
+      val v = bufn_get32(s.ys, i)
     in
       fold@(f); v
     end
@@ -22,7 +19,7 @@ implement pt_y(f, i) =
 implement pt_on(f, i) =
   case+ f of
   | @FONT(s) => let
-      val v = bufn_get(s.fl, airlock_below(i, FONT_FLAG_BYTES))
+      val v = bufn_get(s.fl, i)
     in
       fold@(f); v
     end
@@ -30,7 +27,7 @@ implement pt_on(f, i) =
 implement end_set(f, i, v) =
   case+ f of
   | @FONT(s) => let
-      val () = bufn_set32(s.ends, airlock_below(i, FONT_END_WORDS), v)
+      val () = bufn_set32(s.ends, i, v)
     in
       fold@(f)
     end
@@ -38,19 +35,19 @@ implement end_set(f, i, v) =
 implement end_get(f, i) =
   case+ f of
   | @FONT(s) => let
-      val v = bufn_get32(s.ends, airlock_below(i, FONT_END_WORDS))
+      val v = bufn_get32(s.ends, i)
     in
       fold@(f); v
     end
 
-fun edge_store(f: !Font, n: int, x0: int, y0: int, x1: int, y1: int): void =
+fun edge_store {n:nat | n < EDGE_CAP} (f: !Font, n: int(n), x0: int, y0: int, x1: int, y1: int): void =
   case+ f of
   | @FONT(s) => let
       val b = n * 4
-      val () = bufn_set32(s.edges, airlock_below(b, FONT_EDGE_WORDS), x0)
-      val () = bufn_set32(s.edges, airlock_below(b + 1, FONT_EDGE_WORDS), y0)
-      val () = bufn_set32(s.edges, airlock_below(b + 2, FONT_EDGE_WORDS), x1)
-      val () = bufn_set32(s.edges, airlock_below(b + 3, FONT_EDGE_WORDS), y1)
+      val () = bufn_set32(s.edges, b, x0)
+      val () = bufn_set32(s.edges, b + 1, y0)
+      val () = bufn_set32(s.edges, b + 2, x1)
+      val () = bufn_set32(s.edges, b + 3, y1)
       val () = s.nedges := n + 1
     in
       fold@(f)
@@ -68,7 +65,7 @@ implement edge_push(f, x0, y0, x1, y1) =
 implement edge_get(f, e, k) =
   case+ f of
   | @FONT(s) => let
-      val v = bufn_get32(s.edges, airlock_below(e * 4 + k, FONT_EDGE_WORDS))
+      val v = bufn_get32(s.edges, e * 4 + k)
     in
       fold@(f); v
     end
@@ -76,7 +73,7 @@ implement edge_get(f, e, k) =
 implement set_x(f, i, x) =
   case+ f of
   | @FONT(s) => let
-      val () = bufn_set32(s.xs, airlock_below(i, FONT_POINT_WORDS), x)
+      val () = bufn_set32(s.xs, i, x)
     in
       fold@(f)
     end
@@ -85,7 +82,7 @@ implement set_x(f, i, x) =
 implement set_fl(f, i, v) =
   case+ f of
   | @FONT(s) => let
-      val () = bufn_set(s.fl, airlock_below(i, FONT_FLAG_BYTES), v)
+      val () = bufn_set(s.fl, i, v)
     in
       fold@(f)
     end
@@ -106,7 +103,7 @@ implement zero_cov(f) =
 implement cov_set(f, i, v) =
   case+ f of
   | @FONT(s) => let
-      val () = if i >= 0 then bufn_set(s.cov, airlock_below(i, FONT_COVERAGE_BYTES), v) else ()
+      val () = bufn_set(s.cov, i, v)
     in
       fold@(f)
     end
@@ -114,7 +111,7 @@ implement cov_set(f, i, v) =
 implement cov_get(f, i) =
   case+ f of
   | @FONT(s) => let
-      val v = if i >= 0 then bufn_get(s.cov, airlock_below(i, FONT_COVERAGE_BYTES)) else 0
+      val v = bufn_get(s.cov, i)
     in
       fold@(f); v
     end
@@ -122,7 +119,7 @@ implement cov_get(f, i) =
 implement atlas_set(f, x, y, v) =
   case+ f of
   | @FONT(s) => let
-      val () = if x >= 0 andalso y >= 0 andalso x < s.aw andalso y < s.ah then buf_set(s.atlas, y * s.aw + x, v) else ()
+      val () = bufn_set(s.atlas, y * 1024 + x, v)
     in
       fold@(f)
     end
@@ -130,7 +127,7 @@ implement atlas_set(f, x, y, v) =
 implement atlas_get(f, x, y) =
   case+ f of
   | @FONT(s) => let
-      val v = if x >= 0 andalso y >= 0 andalso x < s.aw andalso y < s.ah then buf_get(s.atlas, y * s.aw + x) else 0
+      val v = bufn_get(s.atlas, y * 1024 + x)
     in
       fold@(f); v
     end
@@ -138,7 +135,7 @@ implement atlas_get(f, x, y) =
 implement cache_i(f, slot, k) =
   case+ f of
   | @FONT(s) => let
-      val v = bufn_get32(s.cache, airlock_below(slot * 12 + k, FONT_CACHE_WORDS))
+      val v = bufn_get32(s.cache, slot * 12 + k)
     in
       fold@(f); v
     end
@@ -146,7 +143,7 @@ implement cache_i(f, slot, k) =
 implement cache_s(f, slot, k, v) =
   case+ f of
   | @FONT(s) => let
-      val () = bufn_set32(s.cache, airlock_below(slot * 12 + k, FONT_CACHE_WORDS), v)
+      val () = bufn_set32(s.cache, slot * 12 + k, v)
     in
       fold@(f)
     end
@@ -160,7 +157,7 @@ implement ensure_tex(f, r) =
       val () = if fresh then (
         performance_note(PERF_FONT_ATLAS_UPLOADS, 1);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, s.aw);
-        rend_tex_sub_buf(r, t, 0, 0, s.aw, s.ah, s.atlas, 0);
+        rend_tex_sub_bufn(r, t, 0, 0, s.aw, s.ah, s.atlas, 0);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0)
       ) else ()
       val () = s.tex := t
@@ -168,17 +165,27 @@ implement ensure_tex(f, r) =
       fold@(f)
     end
 
+(* The uploaded rectangle lies inside the 1024 x 1024 atlas; the origin is parsed once
+   against it and a rectangle that leaves the atlas is not uploaded. *)
+fun upload_rect {x,y:int} (a: !BufN(FONT_ATLAS_BYTES), r: !Rend, tex: uint, x: int(x), y: int(y), w: int, h: int): void =
+  if x < 0 then () else if x >= 1024 then () else if y < 0 then () else if y >= 1024 then ()
+  else if ile(w, 0) then () else if ile(h, 0) then ()
+  else if igt(iadd(airlock_int0(x), w), 1024) then () else if igt(iadd(airlock_int0(y), h), 1024) then ()
+  else let
+    val () = performance_note(PERF_FONT_ATLAS_UPLOADS, 1)
+    val () = glPixelStorei(GL_UNPACK_ROW_LENGTH, 1024)
+    val () = rend_tex_sub_bufn(r, tex, x, y, w, h, a, y * 1024 + x)
+  in
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0)
+  end
+
 implement upload_atlas(f, r, tex, x, y, w, h) =
   case+ f of
   | @FONT(s) => let
-      val () = performance_note(PERF_FONT_ATLAS_UPLOADS, 1)
-      val () = glPixelStorei(GL_UNPACK_ROW_LENGTH, s.aw)
-      val () = rend_tex_sub_buf(r, tex, x, y, w, h, s.atlas, y * s.aw + x)
-      val () = glPixelStorei(GL_UNPACK_ROW_LENGTH, 0)
+      val () = upload_rect(s.atlas, r, tex, airlock_int(x), airlock_int(y), w, h)
     in
       fold@(f)
     end
-
 
 #include "data_font/native/ownership/private/font_native_binding_impl.hats"
 staload "data_font/resources/font_document_metrics.sats"

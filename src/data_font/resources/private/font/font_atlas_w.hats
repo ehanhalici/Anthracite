@@ -28,7 +28,9 @@ implement put_file(f, b) =
 implement file_u8(f, o) =
   case+ f of
   | @FONT(s) => let
+      val () = buf_index_var(s.file)
       val v = u8(s.file, o)
+      val () = buf_unindex_var(s.file)
     in
       fold@(f); v
     end
@@ -36,7 +38,9 @@ implement file_u8(f, o) =
 implement file_u16(f, o) =
   case+ f of
   | @FONT(s) => let
+      val () = buf_index_var(s.file)
       val v = u16(s.file, o)
+      val () = buf_unindex_var(s.file)
     in
       fold@(f); v
     end
@@ -44,7 +48,9 @@ implement file_u16(f, o) =
 fun file_u32(f: !Font, o: int): int =
   case+ f of
   | @FONT(s) => let
+      val () = buf_index_var(s.file)
       val v = u32(s.file, o)
+      val () = buf_unindex_var(s.file)
     in
       fold@(f); v
     end
@@ -52,16 +58,22 @@ fun file_u32(f: !Font, o: int): int =
 implement file_i16(f, o) =
   case+ f of
   | @FONT(s) => let
+      val () = buf_index_var(s.file)
       val v = i16(s.file, o)
+      val () = buf_unindex_var(s.file)
     in
       fold@(f); v
     end
 
 
+fun zero_atlas(b: !BufN(FONT_ATLAS_BYTES)): void = let
+  val () = zero_words(b, 0, 262144)
+in bufn_set_len(b, 0) end
+
 implement clear_atlas(f) =
   case+ f of
   | @FONT(s) => let
-      val () = buf_zero(s.atlas)
+      val () = zero_atlas(s.atlas)
       val () = s.pen_x := 2
       val () = s.pen_y := 2
       val () = s.row_h := 0
@@ -216,9 +228,9 @@ implement pt_set(f, i, x, y, on) = let
   val () =
     case+ f of
     | @FONT(s) => let
-        val () = bufn_set32(s.xs, airlock_below(i, FONT_POINT_WORDS), x)
-        val () = bufn_set32(s.ys, airlock_below(i, FONT_POINT_WORDS), y)
-        val () = bufn_set(s.fl, airlock_below(i, FONT_FLAG_BYTES), on)
+        val () = bufn_set32(s.xs, i, x)
+        val () = bufn_set32(s.ys, i, y)
+        val () = bufn_set(s.fl, i, on)
       in
         fold@(f)
       end

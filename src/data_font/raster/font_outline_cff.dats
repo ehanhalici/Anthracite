@@ -37,14 +37,31 @@ fun fx_round(v: int): int =
   else if ile(v, ~2147450880) then ~32768
   else isub(0, idiv(iadd(isub(0, v), 32768), WORD16_MODULUS))
 
+(* A point beyond the 3000-point glyph limit is not recorded and a contour end beyond the
+   512-entry table is not recorded: both counts stay at their capacity. *)
 fun push_pt(f: !Font, x16: int, y16: int, fl: int): void = let
   val n = font_get_point_count(f)
 in
-  if ige(n, 0) andalso ilt(n, CFF_OUTLINE_MAX_POINTS) then let
+  if n < CFF_OUTLINE_MAX_POINTS then let
     val () = pt_set(f, n, fx_round(x16), fx_round(y16), fl)
   in
-    font_set_point_count(f, iadd(n, 1))
+    font_set_point_count(f, n + 1)
   end else ()
+end
+
+(* A contour of at least two points is closed by recording its end; a shorter one is dropped
+   by truncating the point table back to its start (a truncation never grows the table). *)
+fun record_end(f: !Font, npts: PointCount, nends: ContourCount): void =
+  if nends < CFF_OUTLINE_MAX_ENDS then let
+    val () = end_set(f, nends, npts - 1)
+  in
+    font_set_contour_count(f, nends + 1)
+  end else ()
+
+fun truncate_points(f: !Font, npts: PointCount, cur_start: int): void = let
+  val cs = airlock_int(cur_start)
+in
+  if cs < 0 then () else if cs <= npts then font_set_point_count(f, cs) else ()
 end
 
 fun close_contour(f: !Font, cur_start: int): int =
@@ -52,15 +69,8 @@ fun close_contour(f: !Font, cur_start: int): int =
   else let
     val npts = font_get_point_count(f)
     val nends = font_get_contour_count(f)
-  in
-    if igt(isub(npts, cur_start), 1) andalso ige(nends, 0) andalso ilt(nends, CFF_OUTLINE_MAX_ENDS) then let
-      val () = end_set(f, nends, isub(npts, 1))
-      val () = font_set_contour_count(f, iadd(nends, 1))
-    in ~1 end
-    else let
-      val () = font_set_point_count(f, cur_start)
-    in ~1 end
-  end
+    val () = if igt(isub(npts, cur_start), 1) then record_end(f, npts, nends) else truncate_points(f, npts, cur_start)
+  in ~1 end
 
 fun vm_with_cursor(v: CffVm, sp: int, pc: int, x16: int, y16: int, cs: int, hw: bool): CffVm =
   @{gid=v.gid, off=v.off, len=v.len, pc=pc, sp=sp, depth=v.depth,
@@ -386,14 +396,22 @@ in
 end
 
 
-fun cff_vm_run {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, v: CffVm
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if v.done then ()
-    else if ige(v.pc, v.len) then cff_vm_run(recfuel - 1, f, vm_ret_subr(f, v))
-    else cff_vm_run(recfuel - 1, f, vm_step_byte(f, v))
-  ) else ()
+(* Execution budget for untrusted charstring programs: every executed step
+   (operand push or operator) spends one unit; the static budget is the
+   termination metric and an exhausted budget rejects the glyph. *)
+#define CFF_OPERATION_BUDGET 4194304
+
+fun cff_vm_run {k:nat} .<k>. (budget: int(k), f: !Font, v: CffVm): bool =
+  if v.done then true
+  else if budget = 0 then false
+  else if ige(v.pc, v.len) then cff_vm_run(budget - 1, f, vm_ret_subr(f, v))
+  else cff_vm_run(budget - 1, f, vm_step_byte(f, v))
+
+fun reject_cff_outline(f: !Font): void = let
+  val () = font_set_point_count(f, 0)
+in
+  font_set_contour_count(f, 0)
+end
 
 implement load_cff_outline(f, gid) = let
   val () = font_set_point_count(f, 0)
@@ -408,7 +426,8 @@ in
         sp=0, depth=0, nstems=0, have_width=false,
         x16=0, y16=0, cur_start= ~1, done=false
       }
+      val finished = cff_vm_run(CFF_OPERATION_BUDGET, f, v0)
     in
-      cff_vm_run(airlock_nat(MAX_REC_FUEL), f, v0)
+      if finished then () else reject_cff_outline(f)
     end
 end
