@@ -25,27 +25,80 @@ fun ishl(a: int, n: int): int = imul(a, pow2(n))
 fun ishr(a: int, n: int): int = if n <= 0 then a else idiv(a, ishl(1, n))
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
-fun le32(src: !Buf, i: int): int =
-  iadd(buf_get_or_zero(src, i), iadd(ishl(buf_get_or_zero(src, iadd(i, 1)), 8), iadd(ishl(buf_get_or_zero(src, iadd(i, 2)), 16), ishl(buf_get_or_zero(src, iadd(i, 3)), 24))))
-
 fun lnot3(w: int): int = iand(iadd(imul(w, 3), 3), isub(0, 4))
 
-fun bmp_px_fuel_exhausted(src: !Buf, dst: &Buf >> _, w: int, h: int, off: int, stride: int, bottom: Toggle, x: int, y: int): void = anth_die_void()
+(* The decoder works on an owned copy of the input whose capacity is at least
+   BMP_HEADER_PAD_BYTES; the bytes the copy adds are 0, which is what the
+   original out-of-capacity reads returned. Header words are therefore proven. *)
+macdef BMP_HEADER_PAD_BYTES = 64
 
-fun bmp_px_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, dst: &Buf >> _, w: int, h: int, off: int, stride: int, bottom: Toggle, x: int, y: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(y, h) then ()
-    else if ige(x, w) then bmp_px_with_fuel(recfuel - 1, src, dst, w, h, off, stride, bottom, 0, iadd(y, 1))
-    else let
-      val srcy = if is_on(bottom) then isub(isub(h, 1), y) else y
-      val p = iadd(off, iadd(imul(srcy, stride), imul(x, 3)))
-      val () = append_rgba_pixel(dst, buf_get_or_zero(src, iadd(p, 2)), buf_get_or_zero(src, iadd(p, 1)), buf_get_or_zero(src, p), 255)
-    in
-      bmp_px_with_fuel(recfuel - 1, src, dst, w, h, off, stride, bottom, iadd(x, 1), y)
-    end
-  ) else bmp_px_fuel_exhausted(src, dst, w, h, off, stride, bottom, x, y)
+fun bmp_copy_in(src: !Buf): Buf = let
+  val cap = buf_cap(src)
+  var cp: Buf = buf_make(imax(cap, BMP_HEADER_PAD_BYTES))
+  val () = buf_copy_range(cp, 0, src, 0, cap)
+  val () = buf_set_len(cp, buf_len(src))
+in
+  cp
+end
 
-fun bmp_px(src: !Buf, dst: &Buf >> _, w: int, h: int, off: int, stride: int, bottom: Toggle, x: int, y: int): void = bmp_px_with_fuel(airlock_nat(MAX_REC_FUEL), src, dst, w, h, off, stride, bottom, x, y)
+fun hdr_byte{n:nat | n >= 64}{o:nat | o < 64}(src: !BufN(n), o: int(o)): int = bufn_get(src, o)
+
+fun hdr_le32{n:nat | n >= 64}{o:nat | o + 4 <= 64}(src: !BufN(n), o: int(o)): int =
+  iadd(bufn_get(src, o), iadd(ishl(bufn_get(src, o + 1), 8), iadd(ishl(bufn_get(src, o + 2), 16), ishl(bufn_get(src, o + 3), 24))))
+
+(* Bytes outside the file read as 0. Used only by rows that leave the file. *)
+fun bmp_byte_or_zero{n:nat}(src: !BufN(n), p: int): int = let
+  val q = airlock_int(p)
+in
+  if q >= 0 then (if q < bufn_capacity(src) then bufn_get(src, q) else 0) else 0
+end
+
+fun bmp_row_slow{n:nat}{w:nat}{x:nat | x <= w} .<w-x>. (
+  src: !BufN(n), dst: &Buf >> _, p0: int, w: int(w), x: int(x)): void =
+  if x >= w then ()
+  else let
+    val p = iadd(p0, imul(x, 3))
+    val () = append_rgba_pixel(dst, bmp_byte_or_zero(src, iadd(p, 2)), bmp_byte_or_zero(src, iadd(p, 1)), bmp_byte_or_zero(src, p), 255)
+  in
+    bmp_row_slow(src, dst, p0, w, x + 1)
+  end
+
+fun bmp_row_fast{n:nat}{p0,w:nat | p0 + 3*w <= n}{x:nat | x <= w} .<w-x>. (
+  src: !BufN(n), dst: &Buf >> _, p0: int(p0), w: int(w), x: int(x)): void =
+  if x >= w then ()
+  else let
+    val () = append_rgba_pixel(dst, bufn_get(src, p0 + 3*x + 2), bufn_get(src, p0 + 3*x + 1), bufn_get(src, p0 + 3*x), 255)
+  in
+    bmp_row_fast(src, dst, p0, w, x + 1)
+  end
+
+(* One span check per row: the 3 * w bytes at p0. *)
+fun bmp_row{n:nat}{w:nat}(src: !BufN(n), dst: &Buf >> _, p0: int, w: int(w)): void = let
+  val q = airlock_int(p0)
+in
+  if q >= 0 then
+    (if q + 3*w <= bufn_capacity(src) then bmp_row_fast(src, dst, q, w, 0) else bmp_row_slow(src, dst, p0, w, 0))
+  else bmp_row_slow(src, dst, p0, w, 0)
+end
+
+fun bmp_rows{n:nat}{w,h:nat}{y:nat | y <= h} .<h-y>. (
+  src: !BufN(n), dst: &Buf >> _, w: int(w), h: int(h), off: int, stride: int, bottom: Toggle, y: int(y)): void =
+  if y >= h then ()
+  else let
+    val srcy = if is_on(bottom) then isub(isub(h, 1), y) else y
+    val () = bmp_row(src, dst, iadd(off, imul(srcy, stride)), w)
+  in
+    bmp_rows(src, dst, w, h, off, stride, bottom, y + 1)
+  end
+
+fun bmp_px{n:nat}(src: !BufN(n), dst: &Buf >> _, w: int, h: int, off: int, stride: int, bottom: Toggle): void = let
+  val ww = airlock_int(w)
+  val hh = airlock_int(h)
+in
+  if ww < 0 then ()
+  else if hh < 0 then ()
+  else bmp_rows(src, dst, ww, hh, off, stride, bottom, 0)
+end
 
 fun bmp_store_size(fit: Toggle, w: int, h: int, wout: &int >> _, hout: &int >> _): void = let
   val wo = if is_on(fit) then w else 0
@@ -55,24 +108,36 @@ fun bmp_store_size(fit: Toggle, w: int, h: int, wout: &int >> _, hout: &int >> _
 in
 end
 
-implement decode_bmp(src, wout, hout) = let
-  val w = le32(src, 18)
-  val h0 = le32(src, 22)
-  val bottom = igt(h0, 0)
-  val h = iabs(h0)
-  val off = le32(src, 10)
-  val read_bits = iadd(buf_get_or_zero(src, 28), ishl(buf_get_or_zero(src, 29), 8))
-  val stride = lnot3(w)
-  val fit = igt(w, 0) andalso igt(h, 0) andalso ile(w, 8192) andalso ile(h, 8192) andalso ieq(read_bits, 24) andalso ieq(le32(src, 30), 0)
-  var dst = buf_make(if fit then imax(4, imul(imul(w, h), 4)) else 4)
-  val () = bmp_px(src, dst, if fit then w else 0, if fit then h else 0, off, stride, toggle_of(bottom), 0, 0)
-  val () = bmp_store_size(toggle_of(fit), w, h, wout, hout)
-in
-  if fit then dst else let
-    val () = buf_free(dst)
+fun decode_bmp_bn{n:nat}(src: !BufN(n), wout: &int >> _, hout: &int >> _): Buf =
+  if bufn_capacity(src) < BMP_HEADER_PAD_BYTES then anth_die_box()
+  else let
+    val w = hdr_le32(src, 18)
+    val h0 = hdr_le32(src, 22)
+    val bottom = igt(h0, 0)
+    val h = iabs(h0)
+    val off = hdr_le32(src, 10)
+    val read_bits = iadd(hdr_byte(src, 28), ishl(hdr_byte(src, 29), 8))
+    val stride = lnot3(w)
+    val fit = igt(w, 0) andalso igt(h, 0) andalso ile(w, 8192) andalso ile(h, 8192) andalso ieq(read_bits, 24) andalso ieq(hdr_le32(src, 30), 0)
+    var dst = buf_make(if fit then imax(4, imul(imul(w, h), 4)) else 4)
+    val () = bmp_px(src, dst, if fit then w else 0, if fit then h else 0, off, stride, toggle_of(bottom))
+    val () = bmp_store_size(toggle_of(fit), w, h, wout, hout)
   in
-    buf_make(DECODE_BMP_BUFFER_INITIAL_BYTES)
+    if fit then dst else let
+      val () = buf_free(dst)
+    in
+      buf_make(DECODE_BMP_BUFFER_INITIAL_BYTES)
+    end
   end
+
+implement decode_bmp(src, wout, hout) = let
+  var cp: Buf = bmp_copy_in(src)
+  val () = buf_index_var(cp)
+  val res = decode_bmp_bn(cp, wout, hout)
+  val () = buf_unindex_var(cp)
+  val () = buf_free(cp)
+in
+  res
 end
 
 fun push_le32(b: &Buf >> _, v: int): void = let
