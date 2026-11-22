@@ -17,5 +17,7 @@ fun plat_ensure_im(p: !Plat): void
 fun plat_swap(p: !Plat): void
 fun plat_own(p: !Plat, primary: bool): void
 fun plat_paste(p: !Plat, primary: bool): void
+(* The X server reports this window as the selection owner (after plat_own). *)
+fun plat_owns(p: !Plat, primary: bool): bool
 fun plat_reply(p: !Plat, ev: &event, data: ptr, n: int): void
 fun plat_read(p: !Plat, ev: &event, dst: ptr, cap: int): int

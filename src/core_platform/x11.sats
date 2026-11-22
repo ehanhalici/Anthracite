@@ -14,6 +14,7 @@ macdef EV_MOTION = $extval(int, "ANTH_EV_MOTION")
 macdef EV_WHEEL = $extval(int, "ANTH_EV_WHEEL")
 macdef EV_SEL_REQ = $extval(int, "ANTH_EV_SEL_REQ")
 macdef EV_SEL_NOTIFY = $extval(int, "ANTH_EV_SEL_NOTIFY")
+macdef EV_SEL_CLEAR = $extval(int, "ANTH_EV_SEL_CLEAR")
 
 datatype Ev =
   | EvNone
@@ -27,6 +28,7 @@ datatype Ev =
   | EvWheel
   | EvSelReq
   | EvSelNotify
+  | EvSelClear
 
 fun event_of(n: int): Ev
 fun is_ev(a: Ev, b: Ev): bool
@@ -129,3 +131,4 @@ fun x_sel_reply(dpy: ptr, ev: &event, data: ptr, n: int,
 fun x_sel_read(dpy: ptr, win: ulint, prop: ulint, dst: ptr, cap: int): int = "mac#anth_sel_read"
 fun x_sel_convert(dpy: ptr, win: ulint, sel: ulint, target: ulint, prop: ulint): void = "mac#anth_sel_convert"
 fun x_sel_own(dpy: ptr, sel: ulint, win: ulint): void = "mac#anth_sel_own"
+fun x_sel_owner(dpy: ptr, sel: ulint): ulint = "mac#anth_sel_owner"

@@ -60,11 +60,15 @@ Sessiz sınır dışı erişim politikası kaldırıldı: `buf_get`/`buf_set`/`b
 ## BUG-043: `graphics_selftest` pano denetiminde aralıklı `clip=0`
 
 - **Kanıt:** Tam CTest koşusunda bir kez `budget ... clip=0` ve
-  `event=selftest status=failed` görüldü. Aynı test hemen ardından tek başına üç kez
-  koşulduğunda üçünde de geçti. Değişiklik, X11 pano kodu ve bellek dengesi
-  (`delta_bytes=0`) ile ilgili değil.
-- **Olası neden (doğrulanmadı):** Selftest, X seçim sahipliğini alıp kendi panosunu
-  geri okuyor. Masaüstündeki bir pano yöneticisi sahipliği o arada kaparsa okuma
-  boş dönüyor. `clipboard_selftest` beklemesi, sahipliği kaybetme durumunu ayırt etmiyor.
-- **Sonraki adım:** `SelectionClear` olayında açık bir "sahiplik kaybedildi"
-  sonucu döndürüp testte yeniden denemek ve ayrıca raporlamak.
+  `event=selftest status=failed` görüldü. Tek başına tekrar koşulduğunda geçti.
+- **Neden:** `clipboard_selftest` bekleme bütçesini olay sayısıyla (40 tur)
+  tutuyordu. Pencereye gelen ilgisiz her olay (fare hareketi, expose, odak) bir tur
+  harcıyordu ve gerçek bir masaüstünde cevap gelmeden bütçe bitebiliyordu. Ayrıca
+  `SelectionClear` (sahipliğin başka istemciye geçmesi) ATS olay tipinde yoktu;
+  reddedilen dönüşüm de sessizce 0 bayt sayılıyordu.
+- **Düzeltme:** Bekleme, deneme başına 2 saniyelik son tarihe bağlandı.
+  Sonuç `ClipOutcome` (`received` / `refused` / `lost` / `timed_out`) olarak
+  `event=clipboard_selftest attempt=… outcome=…` biçiminde raporlanıyor.
+  `EvSelClear` olayı eklendi. Sahiplik `plat_owns` (XGetSelectionOwner) ile
+  doğrulanıyor; `lost` ve `refused` durumlarında 3 deneme yapılıyor.
+  20 ardışık koşunun 20'si ilk denemede `received` verdi.

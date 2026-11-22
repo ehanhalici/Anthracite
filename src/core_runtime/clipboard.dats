@@ -13,46 +13,66 @@ staload "core_runtime/clipboard.sats"
 fun plat_read_buf(p: !Plat, ev: &event, dst: !Buf, cap: int): int =
   plat_read(p, ev, buf_ptr(dst), cap)
 
-fun touch_dst(dst: &Buf >> _): void = ()
+(* One round trip through our own CLIPBOARD selection. Every way it can end is
+   a value, so a failure says why (BUG-043: it used to be one opaque clip=0). *)
+datatype ClipOutcome =
+  | ClipReceived   (* SelectionNotify with data *)
+  | ClipRefused    (* SelectionNotify without a property: conversion refused *)
+  | ClipLost       (* another client took the selection (SelectionClear / not owner) *)
+  | ClipTimedOut   (* no answer before the deadline *)
 
-fun take_sel(p: !Plat, ev: &event, data: ptr, n: int, dst: &Buf >> _, got: &int >> _): void = let
+fun outcome_name(o: ClipOutcome): string = case+ o of
+  | ClipReceived() => "received" | ClipRefused() => "refused"
+  | ClipLost() => "lost" | ClipTimedOut() => "timed_out"
+fun outcome_retry(o: ClipOutcome): bool = case+ o of
+  | ClipReceived() => false | ClipTimedOut() => false
+  | ClipRefused() => true | ClipLost() => true
+
+(* Time budget per attempt and attempts: unrelated events (motion, expose,
+   focus) no longer use up the budget. *)
+#define CLIP_ATTEMPT_NS 2000000000L
+#define CLIP_WAIT_MS 20
+#define CLIP_ATTEMPTS 3
+
+(* Handles one event: answers requests, reads the notify; ClipTimedOut = keep waiting. *)
+fun take_sel(p: !Plat, ev: &event, data: ptr, n: int, dst: !Buf): ClipOutcome = let
   val k = event_of(ev_kind(ev))
 in
-  if is_ev(k, EvSelReq) then let
-    val () = plat_reply(p, ev, data, n)
-    val () = touch_dst(dst)
-  in
-    ()
-  end else if is_ev(k, EvSelNotify) then let
-    val cap = buf_cap(dst)
-    val nr = plat_read_buf(p, ev, dst, cap)
+  if is_ev(k, EvSelReq) then let val () = plat_reply(p, ev, data, n) in ClipTimedOut() end
+  else if is_ev(k, EvSelClear) then ClipLost()
+  else if is_ev(k, EvSelNotify) then let
+    val nr = plat_read_buf(p, ev, dst, buf_cap(dst))
     val () = buf_set_len(dst, if nr > 0 then nr else 0)
-  in
-    got := nr
-  end else touch_dst(dst)
+  in if nr > 0 then ClipReceived() else ClipRefused() end
+  else ClipTimedOut()
 end
 
-fun clip_round_fuel_exhausted(p: !Plat, data: ptr, n: int, dst: &Buf >> _, got: &int >> _, spins: int): void = anth_die_void()
+fun clip_wait_fuel_exhausted(): ClipOutcome = let val () = anth_die_void() in ClipTimedOut() end
 
-fun clip_round_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), p: !Plat, data: ptr, n: int, dst: &Buf >> _, got: &int >> _, spins: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if spins <= 0 then touch_dst(dst)
-    else if got > 0 then touch_dst(dst)
-    else if plat_pending(p) = 0 then let
-      val () = seen_int(plat_wait(p, 20))
-    in
-      clip_round_with_fuel(recfuel - 1, p, data, n, dst, got, spins - 1)
-    end else let
-      var ev: event
-      val () = plat_next(p, ev)
-      val () = take_sel(p, ev, data, n, dst, got)
-    in
-      clip_round_with_fuel(recfuel - 1, p, data, n, dst, got, spins - 1)
-    end
-  ) else clip_round_fuel_exhausted(p, data, n, dst, got, spins)
+fun clip_wait_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), p: !Plat, data: ptr, n: int,
+  dst: !Buf, deadline: lint): ClipOutcome =
+  if not(recursion_fuel_available(recfuel)) then clip_wait_fuel_exhausted()
+  else if mono_ns() >= deadline then ClipTimedOut()
+  else if plat_pending(p) = 0 then let val () = seen_int(plat_wait(p, CLIP_WAIT_MS)) in
+    clip_wait_with_fuel(recfuel - 1, p, data, n, dst, deadline) end
+  else let
+    var ev: event
+    val () = plat_next(p, ev)
+    val outcome = take_sel(p, ev, data, n, dst)
+  in case+ outcome of
+    | ClipTimedOut() => clip_wait_with_fuel(recfuel - 1, p, data, n, dst, deadline)
+    | ClipReceived() => outcome | ClipRefused() => outcome | ClipLost() => outcome end
 
-fun clip_round(p: !Plat, data: ptr, n: int, dst: &Buf >> _, got: &int >> _, spins: int): void =
-  clip_round_with_fuel(airlock_nat(MAX_REC_FUEL), p, data, n, dst, got, spins)
+fun clip_attempt(p: !Plat, data: ptr, n: int, dst: !Buf): ClipOutcome = let
+  val () = plat_own(p, false)
+in if not(plat_owns(p, false)) then ClipLost() else let
+    val () = plat_paste(p, false)
+  in clip_wait_with_fuel(airlock_nat(MAX_REC_FUEL), p, data, n, dst, mono_ns() + CLIP_ATTEMPT_NS) end end
+
+fun clip_attempts{k:nat} .<k>. (left: int(k), p: !Plat, data: ptr, n: int, dst: !Buf): ClipOutcome = let
+  val outcome = clip_attempt(p, data, n, dst)
+  val () = println!("event=clipboard_selftest attempt=", CLIP_ATTEMPTS - left + 1, " outcome=", outcome_name(outcome))
+in if left <= 1 then outcome else if outcome_retry(outcome) then clip_attempts(left - 1, p, data, n, dst) else outcome end
 
 fun same_text_fuel_exhausted(b: !Buf, s: string, i: int): int = anth_die_int()
 
@@ -87,12 +107,11 @@ fun drain_pending(p: !Plat): void =
 
 implement clipboard_selftest(p) = let
   val text = "anthracite"
-  var dst = buf_make(64)
-  var got: int = 0
-  val () = plat_own(p, false)
-  val () = plat_paste(p, false)
-  val () = clip_round(p, c_str_ptr(text), c_strlen(text), dst, got, 40)
-  val clip_ok = clip_match(dst, text, got)
+  val dst = buf_make(64)
+  val outcome = clip_attempts(CLIP_ATTEMPTS, p, c_str_ptr(text), c_strlen(text), dst)
+  val received = (case+ outcome of | ClipReceived() => true | ClipRefused() => false
+    | ClipLost() => false | ClipTimedOut() => false): bool
+  val clip_ok = if received then clip_match(dst, text, buf_len(dst)) else 0
   val () = buf_free(dst)
   val () = drain_pending(p)
 in

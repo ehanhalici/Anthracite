@@ -441,5 +441,8 @@ static inline void anth_sel_convert(Display *dpy, unsigned long win,
 static inline void anth_sel_own(Display *dpy, unsigned long sel, unsigned long win) {
   XSetSelectionOwner(dpy, (Atom)sel, (Window)win, CurrentTime);
 }
+static inline unsigned long anth_sel_owner(Display *dpy, unsigned long sel) {
+  return (unsigned long)XGetSelectionOwner(dpy, (Atom)sel);
+}
 
 #endif

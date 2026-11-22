@@ -17,6 +17,7 @@ implement event_of(n) =
   else if n = EV_WHEEL then EvWheel
   else if n = EV_SEL_REQ then EvSelReq
   else if n = EV_SEL_NOTIFY then EvSelNotify
+  else if n = EV_SEL_CLEAR then EvSelClear
   else EvNone
 
 fun ev_code(k: Ev): int = case+ k of
@@ -31,6 +32,7 @@ fun ev_code(k: Ev): int = case+ k of
   | EvWheel() => 8
   | EvSelReq() => 9
   | EvSelNotify() => 10
+  | EvSelClear() => 11
 
 implement is_ev(a, b) = ev_code(a) = ev_code(b)
 
@@ -282,6 +284,16 @@ implement plat_own(p, primary) =
       val () = x_sel_own(r.dpy, sel, r.win)
     in
       fold@(p)
+    end
+
+implement plat_owns(p, primary) =
+  case+ p of
+  | @PLAT(r) => let
+      val sel = (if primary then r.prim else r.clip): ulint
+      val owner = x_sel_owner(r.dpy, sel)
+      val mine = owner = r.win
+    in
+      fold@(p); mine
     end
 
 implement plat_paste(p, primary) =

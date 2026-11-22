@@ -6,7 +6,7 @@ staload "core_platform/x11.sats"
 staload "core_runtime/event_repaint.sats"
 implement event_repaint(k) = case+ k of
   | EvNone() => RepaintClean() | EvClose() => RepaintClean()
-  | EvSelReq() => RepaintClean()
+  | EvSelReq() => RepaintClean() | EvSelClear() => RepaintClean()
   | EvExpose() => RepaintNeeded() | EvResize() => RepaintNeeded()
   | EvKey() => RepaintNeeded() | EvDown() => RepaintNeeded()
   | EvUp() => RepaintNeeded() | EvMotion() => RepaintNeeded()
