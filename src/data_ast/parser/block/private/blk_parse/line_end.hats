@@ -52,20 +52,32 @@ implement is_blank(d, p, le) =
 
 fun stk_depth(stk: !Buf): int = idiv(buf_len(stk), 20)
 
-(* Frame f, field g of the parser stack: word 20*f + 4*g. The word index comes
-   from the stack depth (data), so it is proven once against the capacity here
-   (airlock_word aborts when out of range, as the checked accessor did). *)
+(* Frame f, field g of the parser stack: word 5*f + g (frames are 20 bytes).
+   The word is looked up through the table's logical length, which the owner
+   type states is at most the capacity, so the access is proven with a plain
+   check (airlock_word stops the process on a frame that is not on the stack).
+   Callers read a frame only after testing the depth. *)
+fun stk_word_get{c:nat}(stk: !BufN(c), word: int): int = let
+  val m = bufn_len(stk)
+in
+  bufn_get32(stk, airlock_word(word, m))
+end
+
+fun stk_word_set{c:nat}(stk: !BufN(c), word: int, v: int): void = let
+  val m = bufn_len(stk)
+in
+  bufn_set32(stk, airlock_word(word, m), v)
+end
+
 fun stk_get(stk: &Buf >> _, frame: int, fld: int): int = let
   val () = buf_index_var(stk)
-  val word = airlock_word(iadd(imul(frame, 20), imul(fld, 4)), bufn_capacity(stk))
-  val v = bufn_get32(stk, word)
+  val v = stk_word_get(stk, iadd(imul(frame, 5), fld))
   val () = buf_unindex_var(stk)
 in v end
 
 fun stk_set(stk: &Buf >> _, frame: int, fld: int, v: int): void = let
   val () = buf_index_var(stk)
-  val word = airlock_word(iadd(imul(frame, 20), imul(fld, 4)), bufn_capacity(stk))
-  val () = bufn_set32(stk, word, v)
+  val () = stk_word_set(stk, iadd(imul(frame, 5), fld), v)
   val () = buf_unindex_var(stk)
 in end
 

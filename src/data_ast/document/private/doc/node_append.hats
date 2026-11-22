@@ -123,7 +123,6 @@ implement doc_clear_nodes(d) =
       val b = s.nodes
       val () = buf_set_len(b, 0)
       val () = s.nodes := b
-      val () = s.nnodes := 0
     in
       fold@(d)
     end

@@ -18,12 +18,15 @@ macdef FR_ENTRY_BYTES = FR_ENTRY_WORDS * BYTES_PER_WORD
 
 fun fold_region_build(d: !Doc, regions: &Buf >> _): int
 fun fold_region_count(regions: !Buf): int
-fun fold_region_owner(regions: !Buf, idx: int): int
-fun fold_region_end(regions: !Buf, idx: int): int
-fun fold_region_offset(regions: !Buf, idx: int): int
-fun fold_region_kind(regions: !Buf, idx: int): int
-fun fold_region_of_line(regions: !Buf, line: int): int
-fun fold_region_find_by_offset(regions: !Buf, off: int): int
+(* Record fields. The record index comes from the caller (data) and is checked
+   once; a record that is not in the table stops the process. fold_region_of_line
+   and fold_region_find_by_offset return ~1 when no record matches (callers test it). *)
+fun fold_region_owner(regions: &Buf >> _, idx: int): int
+fun fold_region_end(regions: &Buf >> _, idx: int): int
+fun fold_region_offset(regions: &Buf >> _, idx: int): int
+fun fold_region_kind(regions: &Buf >> _, idx: int): int
+fun fold_region_of_line(regions: &Buf >> _, line: int): int
+fun fold_region_find_by_offset(regions: &Buf >> _, off: int): int
 
-fun fold_regions_compute_hidden(d: !Doc, regions: !Buf, hidden: &Buf >> _): void
+fun fold_regions_compute_hidden(d: !Doc, regions: &Buf >> _, hidden: &Buf >> _): void
 fun fold_region_line_hidden(hidden: !Buf, line: int): int

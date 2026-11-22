@@ -1,7 +1,4 @@
-#include "data_ast/folding/private/fold_region/regions_radix_sort.hats"
-
-fun regions_sort_by_owner(regions: &Buf >> _): void =
-  seen_int(regions_sort_work(regions))
+#include "data_ast/folding/private/fold_region/regions_merge_sort.hats"
 
 implement fold_region_build(d, regions) = let
   val () = buf_set_len(regions, 0)
@@ -13,24 +10,22 @@ implement fold_region_build(d, regions) = let
   val () = buf_index_var(delim_buf)
   val () = collect_delimited_left(airlock_nat(imax(0, doc_nnodes(d))), d, 0, regions, delim_buf)
   var stk = buf_make(INITIAL_STACK_BYTES)
-  val () = scan_lines_left(airlock_nat(imax(0, nlines)), d, 0, nlines, stk, regions, delim_buf)
+  val () = scan_lines_left(d, 0, bufn_len(delim_buf), nlines, stk, regions, delim_buf)
   val () = stack_drain_all(stk, regions, nlines, d)
   val () = buf_free(stk)
   val () = buf_unindex_var(delim_buf)
   val () = buf_free(delim_buf)
-  val () = regions_sort_by_owner(regions)
+  val () = regions_sort_in_place(regions)
 in
   fold_region_count(regions)
 end
 
-#include "data_ast/folding/private/fold_region/mark_hidden_lines.hats"
-
-fun sweep_one_region{c:nat}(
-  d: !Doc, regions: !Buf, r: int, hidden: !BufN(c), cover_end: &int >> _
+fun sweep_one_region{c,cr,m,r:nat | m <= cr; 16*r + 16 <= m}(
+  d: !Doc, regions: !BufN(cr), m: int(m), r: int(r), hidden: !BufN(c), cover_end: &int >> _
 ): void = let
-  val owner = fold_region_owner(regions, r)
-  val fend = fold_region_end(regions, r)
-  val off = fold_region_offset(regions, r)
+  val owner = region_at(regions, m, r, 0)
+  val fend = region_at(regions, m, r, 1)
+  val off = region_at(regions, m, r, 2)
 in
   if ilt(owner, cover_end) then ()
   else if fold_has(d, off) then let
@@ -40,16 +35,15 @@ in
   end else ()
 end
 
-(* left = nreg - r regions remain; each step sweeps one. *)
-fun sweep_regions_left {c:nat}{k:nat} .<k>. (
-  left: int(k), d: !Doc, regions: !Buf, r: int, hidden: !BufN(c), cover_end: &int >> _
+(* Every record of the table, under 16*r + 16 <= m: the metric is the bytes left. *)
+fun sweep_regions_left {c,cr,m,r:nat | m <= cr; 16*r <= m} .<m-16*r>. (
+  d: !Doc, regions: !BufN(cr), m: int(m), r: int(r), hidden: !BufN(c), cover_end: &int >> _
 ): void =
-  if left = 0 then ()
-  else let
-    val () = sweep_one_region(d, regions, r, hidden, cover_end)
+  if 16*r + 16 <= m then let
+    val () = sweep_one_region(d, regions, m, r, hidden, cover_end)
   in
-    sweep_regions_left(left - 1, d, regions, iadd(r, 1), hidden, cover_end)
-  end
+    sweep_regions_left(d, regions, m, r + 1, hidden, cover_end)
+  end else ()
 
 implement fold_regions_compute_hidden(d, regions, hidden) = let
   val nlines = doc_nlines(d)
@@ -57,14 +51,17 @@ implement fold_regions_compute_hidden(d, regions, hidden) = let
   val () = buf_zero(hidden)
   val () = buf_set_len(hidden, nlines)
   var cover_end: int = ~1
-  val nreg = fold_region_count(regions)
-
   val () = buf_index_var(hidden)
-  val () = sweep_regions_left(airlock_nat(imax(0, nreg)), d, regions, 0, hidden, cover_end)
+  val () = buf_index_var(regions)
+  val m = bufn_len(regions)
+  val () = sweep_regions_left(d, regions, m, 0, hidden, cover_end)
+  val () = buf_unindex_var(regions)
 in
   buf_unindex_var(hidden)
 end
 
-implement fold_region_line_hidden(hidden, line) =
-  if line < 0 orelse line >= buf_len(hidden) then 0
-  else buf_get(hidden, line)
+implement fold_region_line_hidden(hidden, line) = let
+  val v = buf_peek(hidden, line)
+in
+  if v < 0 then 0 else v
+end
