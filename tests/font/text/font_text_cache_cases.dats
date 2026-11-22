@@ -5,15 +5,14 @@ staload "data_font/text/private/font_text_owner.sats"
 staload "core_runtime/event_repaint.sats"
 staload "core_platform/x11.sats"
 fun exhausted(): int = anth_die_int()
-fun count{n:nat}{b:bool} .<n>. (fuel: int(n),slot: !option_vt(FontTextCache,b),acc: int): int =
-  if fuel > 0 then case+ slot of
-    | None_vt() => acc | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache
-      in count(fuel-1,tail,iadd(acc,1)) end
-  else exhausted()
+fun links{n:nat} .<n>. (chain: !FontTextChain(n),acc: int): int = case+ chain of
+  | FontTextEnd() => acc | FontTextLink(key,layout,px,tail) => links(tail,iadd(acc,1))
+fun count{b:bool}(slot: !option_vt(FontTextCache,b)): int = case+ slot of
+  | None_vt() => 0 | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache in links(tail,1) end
 fun entries(f: !Font): int = let val state=font_text_take(f)
   val total=case+ state of | None_vt() => 0 | Some_vt(session) => let
     val+ FontTextSession(assets,cache,primary,fallback,metrics)=session
-  in count(airlock_nat(129),cache,0) end
+  in count(cache) end
   val ()=font_text_put(f,state)
 in total end
 fun fill{n:nat} .<n>. (left: int(n),f: !Font,b: !Buf,i: int): void =

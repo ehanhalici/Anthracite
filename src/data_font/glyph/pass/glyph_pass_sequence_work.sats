@@ -9,4 +9,4 @@ fun glyph_pass_sequence_check{kind:int}(lookup: !OtSequenceLookup(kind),metadata
 fun glyph_pass_sequence_eligible(b: !Buf,m: !GlyphMetadata,h: OtLookupInfo(1),
   selection: GlyphSelection,core: GlyphCore): bool
 fun glyph_pass_alternate_walk{n:nat}(b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,
-  s: !GlyphStorage(n),meta: GlyphRunMeta,selection: GlyphSelection,choice: int): int
+  s: !GlyphStorage(n),meta: GlyphRunMeta,selection: GlyphSelection,choice: int): GlyphPassWalk

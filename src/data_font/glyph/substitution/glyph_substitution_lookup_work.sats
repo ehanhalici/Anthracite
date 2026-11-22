@@ -11,7 +11,8 @@ fun glyph_substitution_done(status: GlyphPassStatus,next: int,matched: bool,inse
 fun glyph_substitution_unchanged(next: int): GlyphSubstitutionStep
 fun glyph_substitution_fault(status: GlyphPassStatus): GlyphSubstitutionStep
 fun glyph_substitution_edit_status(status: GlyphEditStatus): GlyphPassStatus
-fun glyph_substitution_entry_header(entry: !OtSubstitutionGraphEntry): OtLookupInfo(1)
+typedef GlyphSubstitutionEntryInfo = @{vacant=bool,header=OtLookupInfo(1)}
+fun glyph_substitution_entry_info(entry: !OtSubstitutionGraphEntry): GlyphSubstitutionEntryInfo
 fun glyph_substitution_scalar(b: !Buf,entry: !OtSubstitutionGraphEntry,run: !GlyphRun(1),
   options: GlyphSubstitutionOptions,node: int): GlyphSubstitutionStep
 fun glyph_substitution_multiple(b: !Buf,entry: !OtSubstitutionGraphEntry,run: &GlyphRun(1) >> GlyphRun(1),

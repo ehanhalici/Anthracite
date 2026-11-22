@@ -5,6 +5,6 @@ staload "data_text/script/script_types.sats"
 typedef NativeTextItem = @{start=int,finish=int,sourceStart=int,sourceEnd=int,
   level=int,script=ScriptCode}
 datavtype NativeTextItems = {n:nat} NativeTextItems of (arrayptr(NativeTextItem,n),int(n))
-datatype NativeItemsFailure = ItemsCapacity
+datatype NativeItemsFailure = ItemsCapacity | ItemsAdvance
 datavtype NativeItemsRead = NativeItemsAccepted of NativeTextItems
   | NativeItemsRejected of NativeItemsFailure

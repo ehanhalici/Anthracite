@@ -37,21 +37,21 @@ fun expanded(r: !GlyphRun(1),node: int,expected: GdefGlyphKind,ignored: bool): b
   val kind=ieq(kind_code(expected),kind_code(row.core.unicodeKind))
 in kind andalso (row.core.ignorable = ignored) end
 fun multiple(category: !PropertyMap(6),ignored: !PropertyMap(8)): int = let
-  var errors: int=0 val output=run_test_indices(7,8)
+  var errors: int=0 val output=run_test_outputs(7,8)
   val r=glyph_run_substitute(unicode_glyph_test_run(category,ignored,errors))
   val r=run_test_take(glyph_run_multiple(r,1,output,2),run_test_updated,errors)
   val marks=expanded(r,1,GlyphMark(),false) andalso expanded(r,8,GlyphMark(),false)
   val r=run_test_take(glyph_run_multiple(r,5,output,2),run_test_updated,errors)
   val controls=expanded(r,5,GlyphBase(),true) andalso expanded(r,9,GlyphBase(),true)
-  val ()=glyph_run_dispose(r) and ()=buf_free(output)
+  val ()=glyph_run_dispose(r) and ()=bufn_free(output)
 in iadd(errors,if marks andalso controls then 0 else 1) end
 fun split_ligature(category: !PropertyMap(6),ignored: !PropertyMap(8)): int = let
-  var errors: int=0 val output=run_test_indices(7,8) val nodes=run_test_nodes(0,2)
+  var errors: int=0 val output=run_test_outputs(7,8) val nodes=run_test_nodes(0,2)
   val r=glyph_run_substitute(unicode_glyph_test_run(category,ignored,errors))
   val r=run_test_take(glyph_run_ligate(r,nodes,2,5),run_test_updated,errors)
   val r=run_test_take(glyph_run_multiple(r,0,output,2),run_test_updated,errors)
   val ok=expanded(r,0,GlyphBase(),false) andalso expanded(r,8,GlyphBase(),false)
-  val ()=glyph_run_dispose(r) and ()=buf_free(output) and ()=bufn_free(nodes)
+  val ()=glyph_run_dispose(r) and ()=bufn_free(output) and ()=bufn_free(nodes)
 in iadd(errors,if ok then 0 else 1) end
 implement unicode_glyph_test_substitution(category,ignored) = applied(category,ignored)+unprepared()
   +ligature(category,ignored)+multiple(category,ignored)+split_ligature(category,ignored)
