@@ -97,18 +97,6 @@ in
   in true end
 end
 
-fun skip_ff_bytes {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), nsrc: int, pos: int): MarkerRead =
-  if recursion_fuel_available(recfuel) then (
-    if ige(pos, nsrc) then @{pos= pos, mark= JPG_MARK_NONE}
-    else let
-      val b = src_byte(src, pos)
-      val p1 = iadd(pos, 1)
-    in
-      if ieq(b, 255) then skip_ff_bytes(recfuel - 1, src, nsrc, p1)
-      else @{pos= p1, mark= b}
-    end
-  ) else @{pos= pos, mark= JPG_MARK_NONE}
-
 fun get_marker {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): int =
   if bst.marker <> JPG_MARK_NONE then let
     val m = bst.marker
@@ -121,41 +109,43 @@ fun get_marker {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): int =
   in
     if ine(b, 255) then JPG_MARK_NONE
     else let
-      val res = skip_ff_bytes(airlock_nat(MAX_REC_FUEL), src, nsrc, bst.src_pos)
+      val res = skip_ff_bytes(src, nsrc, bst.src_pos)
       val () = bst.src_pos := res.pos
     in res.mark end
   end
 
-fun parse_dqt_entries {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, dqt: !BufN(1024), t: int, sixteen: int, i: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, 64) then p
-    else let
-      val zig = dezigzag(i)
-      val v = if sixteen <> 0 then be16_at(src, p) else src_byte(src, p)
-      val p_next = iadd(p, if sixteen <> 0 then 2 else 1)
-      val () = dequant_set(dqt, t, zig, v)
-    in
-      parse_dqt_entries(recfuel - 1, src, p_next, dqt, t, sixteen, iadd(i, 1))
-    end
-  ) else p
+(* A table is 64 entries of one or two bytes; the entry index is the measure. *)
+fun parse_dqt_entries {c:nat}{i:nat | i <= 64} .<64-i>. (src: !BufN(c), p: int, dqt: !BufN(1024), t: int, sixteen: int, i: int(i)): int =
+  if i >= 64 then p
+  else let
+    val zig = dezigzag(i)
+    val v = if sixteen <> 0 then be16_at(src, p) else src_byte(src, p)
+    val p_next = iadd(p, if sixteen <> 0 then 2 else 1)
+    val () = dequant_set(dqt, t, zig, v)
+  in
+    parse_dqt_entries(src, p_next, dqt, t, sixteen, i + 1)
+  end
 
-fun parse_dqt_loop {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, end_p: int, dqt: !BufN(1024)): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, end_p) then true
+(* Each table consumes at least 65 bytes, so the cursor strictly advances
+   towards end_p; end_p - p is the measure. *)
+fun parse_dqt_loop {c:nat}{n,p:nat | p <= n} .<n-p>. (src: !BufN(c), p: int(p), end_p: int(n), dqt: !BufN(1024)): bool =
+  if p >= end_p then true
+  else let
+    val q = src_byte(src, p)
+    val sixteen = ishr(q, 4)
+    val t = iand(q, 15)
+    val p1 = iadd(p, 1)
+  in
+    if igt(t, 3) then false
+    else if (sixteen <> 0 andalso sixteen <> 1) then false
     else let
-      val q = src_byte(src, p)
-      val sixteen = ishr(q, 4)
-      val t = iand(q, 15)
-      val p1 = iadd(p, 1)
+      val p2 = airlock_int(parse_dqt_entries(src, p1, dqt, t, sixteen, 0))
     in
-      if igt(t, 3) orelse (sixteen <> 0 andalso sixteen <> 1) then false
-      else let
-        val p2 = parse_dqt_entries(airlock_nat(MAX_REC_FUEL), src, p1, dqt, t, sixteen, 0)
-      in
-        parse_dqt_loop(recfuel - 1, src, p2, end_p, dqt)
-      end
+      if p2 <= p then false
+      else if p2 >= end_p then true
+      else parse_dqt_loop(src, p2, end_p, dqt)
     end
-  ) else false
+  end
 
 fun parse_dqt {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, dqt: !BufN(1024)): bool = let
   val len = be16_at(src, bst.src_pos)
@@ -164,54 +154,67 @@ fun parse_dqt {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, dqt: !BufN(1
 in
   if ilt(len, 2) orelse igt(end_p, nsrc) then false
   else let
-    val ok = parse_dqt_loop(airlock_nat(MAX_REC_FUEL), src, bst.src_pos, end_p, dqt)
+    val pp = nat_of(bst.src_pos)
+    val ee = nat_of(end_p)
+    val ok = if pp <= ee then parse_dqt_loop(src, pp, ee, dqt) else true
     val () = bst.src_pos := end_p
   in ok end
 end
 
-fun read_huff_values {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, hb: !BufN(21056), t: int, nsymbols: int, i: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, nsymbols) then p
-    else let
-      val v = src_byte(src, p)
-      val () = huff_val_set(hb, t, i, v)
-    in
-      read_huff_values(recfuel - 1, src, iadd(p, 1), hb, t, nsymbols, iadd(i, 1))
-    end
-  ) else p
+fun read_huff_loop {c:nat}{n,i:nat | i <= n} .<n-i>. (src: !BufN(c), p: int, hb: !BufN(21056), t: int, nsymbols: int(n), i: int(i)): int =
+  if i >= nsymbols then p
+  else let
+    val v = src_byte(src, p)
+    val () = huff_val_set(hb, t, i, v)
+  in
+    read_huff_loop(src, iadd(p, 1), hb, t, nsymbols, i + 1)
+  end
 
+fun read_huff_values {c:nat}(src: !BufN(c), p: int, hb: !BufN(21056), t: int, nsymbols: int, i: int): int = let
+  val nn = nat_of(nsymbols)
+  val ii = nat_of(i)
+in
+  if ii <= nn then read_huff_loop(src, p, hb, t, nn, ii) else p
+end
+
+(* -1 when the table is refused (more than 256 codes). *)
 fun parse_dht_one {c:nat}(src: !BufN(c), p1: int, tc: int, th: int, hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192)): int =
   if tc = 0 then let
     val nsymbols = build_huffman_table(hdc, th, src, p1)
-    val p2 = iadd(p1, 16)
   in
-    read_huff_values(airlock_nat(MAX_REC_FUEL), src, p2, hdc, th, nsymbols, 0)
+    if ilt(nsymbols, 0) then ~1
+    else read_huff_values(src, iadd(p1, 16), hdc, th, nsymbols, 0)
   end else let
     val nsymbols = build_huffman_table(hac, th, src, p1)
-    val p2 = iadd(p1, 16)
-    val p3 = read_huff_values(airlock_nat(MAX_REC_FUEL), src, p2, hac, th, nsymbols, 0)
-    val () = build_fast_ac(fab, hac, th)
   in
-    p3
+    if ilt(nsymbols, 0) then ~1
+    else let
+      val p3 = read_huff_values(src, iadd(p1, 16), hac, th, nsymbols, 0)
+      val () = build_fast_ac(fab, hac, th)
+    in
+      p3
+    end
   end
 
-fun parse_dht_loop {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, end_p: int, hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192)): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, end_p) then true
+(* Each table consumes at least 17 bytes: the cursor strictly advances. *)
+fun parse_dht_loop {c:nat}{n,p:nat | p <= n} .<n-p>. (src: !BufN(c), p: int(p), end_p: int(n), hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192)): bool =
+  if p >= end_p then true
+  else let
+    val q = src_byte(src, p)
+    val tc = ishr(q, 4)
+    val th = iand(q, 15)
+    val p1 = iadd(p, 1)
+  in
+    if igt(tc, 1) orelse igt(th, 3) then false
     else let
-      val q = src_byte(src, p)
-      val tc = ishr(q, 4)
-      val th = iand(q, 15)
-      val p1 = iadd(p, 1)
+      val p3 = airlock_int(parse_dht_one(src, p1, tc, th, hdc, hac, fab))
     in
-      if igt(tc, 1) orelse igt(th, 3) then false
-      else let
-        val p3 = parse_dht_one(src, p1, tc, th, hdc, hac, fab)
-      in
-        parse_dht_loop(recfuel - 1, src, p3, end_p, hdc, hac, fab)
-      end
+      if p3 < 0 then false
+      else if p3 <= p then false
+      else if p3 >= end_p then true
+      else parse_dht_loop(src, p3, end_p, hdc, hac, fab)
     end
-  ) else false
+  end
 
 fun parse_dht {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192)): bool = let
   val len = be16_at(src, bst.src_pos)
@@ -220,7 +223,9 @@ fun parse_dht {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, hdc: !BufN(2
 in
   if ilt(len, 2) orelse igt(end_p, nsrc) then false
   else let
-    val ok = parse_dht_loop(airlock_nat(MAX_REC_FUEL), src, bst.src_pos, end_p, hdc, hac, fab)
+    val pp = nat_of(bst.src_pos)
+    val ee = nat_of(end_p)
+    val ok = if pp <= ee then parse_dht_loop(src, pp, ee, hdc, hac, fab) else true
     val () = bst.src_pos := end_p
   in ok end
 end
@@ -264,58 +269,58 @@ fun init_comp_dims(meta: !BufN(512), w: int, h: int, h_max: int, v_max: int, mcu
   val () = comp_set(meta, i, COMP_COEFF_H, idiv(h2, 8))
 in () end
 
-fun check_subsampling {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !BufN(512), ncomp: int, h_max: int, v_max: int, i: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, ncomp) then true
-    else let
-      val ch = comp_get(meta, i, COMP_H)
-      val cv = comp_get(meta, i, COMP_V)
-    in
-      if ilt(ch, 1) orelse igt(ch, JPG_MAX_SAMPLE_FACTOR) orelse ilt(cv, 1) orelse igt(cv, JPG_MAX_SAMPLE_FACTOR)
-         orelse imod(h_max, ch) <> 0 orelse imod(v_max, cv) <> 0
-         orelse ige(comp_get(meta, i, COMP_TQ), JPG_MAX_TABLES) then false
-      else check_subsampling(recfuel - 1, meta, ncomp, h_max, v_max, iadd(i, 1))
-    end
-  ) else false
+fun check_subsampling_loop {n,i:nat | i <= n} .<n-i>. (meta: !BufN(512), ncomp: int(n), h_max: int, v_max: int, i: int(i)): bool =
+  if i >= ncomp then true
+  else let
+    val ch = comp_get(meta, i, COMP_H)
+    val cv = comp_get(meta, i, COMP_V)
+  in
+    if ilt(ch, 1) orelse igt(ch, JPG_MAX_SAMPLE_FACTOR) orelse ilt(cv, 1) orelse igt(cv, JPG_MAX_SAMPLE_FACTOR)
+       orelse imod(h_max, ch) <> 0 orelse imod(v_max, cv) <> 0
+       orelse ige(comp_get(meta, i, COMP_TQ), JPG_MAX_TABLES) then false
+    else check_subsampling_loop(meta, ncomp, h_max, v_max, i + 1)
+  end
 
-fun setup_comps_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !BufN(512), ncomp: int, w: int, h: int, h_max: int, v_max: int, mx: int, my: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, ncomp) then ()
-    else let
-      val () = init_comp_dims(meta, w, h, h_max, v_max, mx, my, i)
-    in
-      setup_comps_loop(recfuel - 1, meta, ncomp, w, h, h_max, v_max, mx, my, iadd(i, 1))
-    end
-  ) else ()
+fun check_subsampling(meta: !BufN(512), ncomp: int, h_max: int, v_max: int): bool =
+  check_subsampling_loop(meta, nat_of(ncomp), h_max, v_max, 0)
+
+fun setup_comps_loop {n,i:nat | i <= n} .<n-i>. (meta: !BufN(512), ncomp: int(n), w: int, h: int, h_max: int, v_max: int, mx: int, my: int, i: int(i)): void =
+  if i >= ncomp then ()
+  else let
+    val () = init_comp_dims(meta, w, h, h_max, v_max, mx, my, i)
+  in
+    setup_comps_loop(meta, ncomp, w, h, h_max, v_max, mx, my, i + 1)
+  end
 
 typedef SofComps = @{p= int, h_max= int, v_max= int}
 
-fun parse_sof_comps {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, meta: !BufN(512), ncomp: int, i: int, h_max: int, v_max: int): SofComps =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, ncomp) then @{p= p, h_max= h_max, v_max= v_max}
-    else let
-      val cid = src_byte(src, p)
-      val q = src_byte(src, iadd(p, 1))
-      val tq = src_byte(src, iadd(p, 2))
-      val ch = ishr(q, 4)
-      val cv = iand(q, 15)
-      val () = comp_set(meta, i, COMP_ID, cid)
-      val () = comp_set(meta, i, COMP_H, ch)
-      val () = comp_set(meta, i, COMP_V, cv)
-      val () = comp_set(meta, i, COMP_TQ, tq)
-      val hm = if igt(ch, h_max) then ch else h_max
-      val vm = if igt(cv, v_max) then cv else v_max
-    in
-      parse_sof_comps(recfuel - 1, src, iadd(p, 3), meta, ncomp, iadd(i, 1), hm, vm)
-    end
-  ) else @{p= p, h_max= h_max, v_max= v_max}
+fun parse_sof_loop {c:nat}{n,i:nat | i <= n} .<n-i>. (src: !BufN(c), p: int, meta: !BufN(512), ncomp: int(n), i: int(i), h_max: int, v_max: int): SofComps =
+  if i >= ncomp then @{p= p, h_max= h_max, v_max= v_max}
+  else let
+    val cid = src_byte(src, p)
+    val q = src_byte(src, iadd(p, 1))
+    val tq = src_byte(src, iadd(p, 2))
+    val ch = ishr(q, 4)
+    val cv = iand(q, 15)
+    val () = comp_set(meta, i, COMP_ID, cid)
+    val () = comp_set(meta, i, COMP_H, ch)
+    val () = comp_set(meta, i, COMP_V, cv)
+    val () = comp_set(meta, i, COMP_TQ, tq)
+    val hm = if igt(ch, h_max) then ch else h_max
+    val vm = if igt(cv, v_max) then cv else v_max
+  in
+    parse_sof_loop(src, iadd(p, 3), meta, ncomp, i + 1, hm, vm)
+  end
+
+fun parse_sof_comps {c:nat}(src: !BufN(c), p: int, meta: !BufN(512), ncomp: int, h_max: int, v_max: int): SofComps =
+  parse_sof_loop(src, p, meta, nat_of(ncomp), 0, h_max, v_max)
 
 fun sof_setup_meta(meta: !BufN(512), w: int, h: int, c: int, res: SofComps): void = let
   val () = calc_mcu_info(meta, w, h, res.h_max, res.v_max)
   val mx = bufn_get32(meta, META_MCU_X)
   val my = bufn_get32(meta, META_MCU_Y)
 in
-  setup_comps_loop(airlock_nat(MAX_REC_FUEL), meta, c, w, h, res.h_max, res.v_max, mx, my, 0)
+  setup_comps_loop(meta, nat_of(c), w, h, res.h_max, res.v_max, mx, my, 0)
 end
 
 fun parse_sof_body {c:nat}(src: !BufN(c), bst: &JpgBits >> _, meta: !BufN(512), prog: int, len: int, w: int, h: int, c: int): bool = let
@@ -323,9 +328,9 @@ fun parse_sof_body {c:nat}(src: !BufN(c), bst: &JpgBits >> _, meta: !BufN(512), 
   val () = bufn_set32(meta, META_HEIGHT, h)
   val () = bufn_set32(meta, META_NCOMP, c)
   val () = bufn_set32(meta, META_PROGRESSIVE, prog)
-  val res = parse_sof_comps(airlock_nat(MAX_REC_FUEL), src, iadd(bst.src_pos, 8), meta, c, 0, 1, 1)
+  val res = parse_sof_comps(src, iadd(bst.src_pos, 8), meta, c, 1, 1)
   val () = bst.src_pos := iadd(bst.src_pos, len)
-  val valid_subs = check_subsampling(airlock_nat(MAX_REC_FUEL), meta, c, res.h_max, res.v_max, 0)
+  val valid_subs = check_subsampling(meta, c, res.h_max, res.v_max)
 in
   if not(valid_subs) then false
   else let
@@ -346,31 +351,29 @@ in
   else parse_sof_body(src, bst, meta, prog, len, w, h, c)
 end
 
-fun find_comp_id {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !BufN(512), ncomp: int, cid: int, i: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, ncomp) then ~1
-    else if ieq(comp_get(meta, i, COMP_ID), cid) then i
-    else find_comp_id(recfuel - 1, meta, ncomp, cid, iadd(i, 1))
-  ) else ~1
+fun find_comp_loop {n,i:nat | i <= n} .<n-i>. (meta: !BufN(512), ncomp: int(n), cid: int, i: int(i)): int =
+  if i >= ncomp then ~1
+  else if ieq(comp_get(meta, i, COMP_ID), cid) then i
+  else find_comp_loop(meta, ncomp, cid, i + 1)
 
-fun parse_sos_comps {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, meta: !BufN(512), ncomp: int, ns: int, i: int): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, ns) then true
+fun find_comp_id(meta: !BufN(512), ncomp: int, cid: int): int = find_comp_loop(meta, nat_of(ncomp), cid, 0)
+
+fun parse_sos_comps {c:nat}{n,i:nat | i <= n} .<n-i>. (src: !BufN(c), p: int, meta: !BufN(512), ncomp: int, ns: int(n), i: int(i)): bool =
+  if i >= ns then true
+  else let
+    val cid = src_byte(src, p)
+    val q = src_byte(src, iadd(p, 1))
+    val which = find_comp_id(meta, ncomp, cid)
+  in
+    if ilt(which, 0) orelse ige(ishr(q, 4), JPG_MAX_TABLES) orelse ige(iand(q, 15), JPG_MAX_TABLES) then false
     else let
-      val cid = src_byte(src, p)
-      val q = src_byte(src, iadd(p, 1))
-      val which = find_comp_id(airlock_nat(MAX_REC_FUEL), meta, ncomp, cid, 0)
+      val () = comp_set(meta, which, COMP_HD, ishr(q, 4))
+      val () = comp_set(meta, which, COMP_HA, iand(q, 15))
+      val () = order_set(meta, i, which)
     in
-      if ilt(which, 0) orelse ige(ishr(q, 4), JPG_MAX_TABLES) orelse ige(iand(q, 15), JPG_MAX_TABLES) then false
-      else let
-        val () = comp_set(meta, which, COMP_HD, ishr(q, 4))
-        val () = comp_set(meta, which, COMP_HA, iand(q, 15))
-        val () = order_set(meta, i, which)
-      in
-        parse_sos_comps(recfuel - 1, src, iadd(p, 2), meta, ncomp, ns, iadd(i, 1))
-      end
+      parse_sos_comps(src, iadd(p, 2), meta, ncomp, ns, i + 1)
     end
-  ) else false
+  end
 
 fun sos_init_scan {c:nat}(src: !BufN(c), bst: &JpgBits >> _, meta: !BufN(512), len: int, ns: int): void = let
   val p_spec = iadd(bst.src_pos, iadd(3, imul(ns, 2)))
@@ -412,7 +415,7 @@ in
      orelse ine(len, iadd(6, imul(ns, 2))) orelse igt(iadd(bst.src_pos, len), nsrc) then false
   else let
     val () = bufn_set32(meta, META_SCAN_N, ns)
-    val ok = parse_sos_comps(airlock_nat(MAX_REC_FUEL), src, iadd(bst.src_pos, 3), meta, ncomp, ns, 0)
+    val ok = parse_sos_comps(src, iadd(bst.src_pos, 3), meta, ncomp, nat_of(ns), 0)
   in
     if not(ok) then false
     else let

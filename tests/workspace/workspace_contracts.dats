@@ -81,12 +81,98 @@ fun test_resize(root: string): int = let
   val ()=buf_free(path)
 in check(ieq(written,1) andalso ieq(loaded,1) andalso ieq(resized,1) andalso valid andalso rejected andalso retained) end
 
+(* Crafted malformed images: a hostile file must be rejected (or decoded
+   without stopping the process), never abort the editor. *)
+fun put_byte{n:nat}(b: !BufN(n), at: int, v: int): void = let
+  val k = airlock_int(at)
+in
+  if k >= 0 then (if k < bufn_capacity(b) then bufn_set(b, k, v) else ()) else ()
+end
+
+fun put4(b: &Buf >> _, at: int, b0: int, b1: int, b2: int, b3: int): void = let
+  val () = buf_index_var(b)
+  val () = put_byte(b, at, b0)
+  val () = put_byte(b, iadd(at, 1), b1)
+  val () = put_byte(b, iadd(at, 2), b2)
+  val () = put_byte(b, iadd(at, 3), b3)
+in
+  buf_unindex_var(b)
+end
+
+fun crafted_dims(codec: Codec, source: !Buf, expect_w: int, expect_h: int): int = let
+  var width: int=7
+  var height: int=7
+  val pixels=decode(codec,source,width,height)
+  val ok=ieq(width,expect_w) andalso ieq(height,expect_h)
+  val ()=buf_free(pixels)
+in check(ok) end
+
+fun crafted_rejected(codec: Codec, source: !Buf): int = crafted_dims(codec, source, 0, 0)
+
+fun png_patched_rejected(at: int, b0: int, b1: int, b2: int, b3: int): int = let
+  var source: Buf=make_png()
+  val ()=put4(source,at,b0,b1,b2,b3)
+  val r=crafted_rejected(Png(),source)
+  val ()=buf_free(source)
+in r end
+
+fun png_truncated_rejected(len: int): int = let
+  val source=make_png()
+  val ()=buf_set_len(source,len)
+  val r=crafted_rejected(Png(),source)
+  val ()=buf_free(source)
+in r end
+
+fun png_malformed(): int = let
+  val huge_chunk=png_patched_rejected(8,255,255,255,255)
+  val huge_dims=iadd(png_patched_rejected(16,0,1,0,0),png_patched_rejected(20,0,1,0,0))
+  val max_dims=iadd(png_patched_rejected(16,255,255,255,255),png_patched_rejected(20,255,255,255,255))
+  val zero_dim=iadd(png_patched_rejected(16,0,0,0,0),png_patched_rejected(20,0,0,0,0))
+  val over_dim=png_patched_rejected(16,0,0,32,1)
+  val bad_zlib=png_patched_rejected(41,121,156,99,224)
+  val bad_block=png_patched_rejected(43,7,0,0,0)
+  val truncated=iadd(png_truncated_rejected(45),png_truncated_rejected(10))
+in iadd(iadd(huge_chunk,huge_dims),iadd(iadd(max_dims,zero_dim),iadd(over_dim,iadd(bad_zlib,iadd(bad_block,truncated))))) end
+
+fun bmp_patched(at: int, b0: int, b1: int, b2: int, b3: int, expect_w: int, expect_h: int): int = let
+  var source: Buf=make_bmp()
+  val ()=put4(source,at,b0,b1,b2,b3)
+  val r=crafted_dims(Bmp(),source,expect_w,expect_h)
+  val ()=buf_free(source)
+in r end
+
+fun bmp_offset_beyond_file(): int = let
+  var source: Buf=make_bmp()
+  val ()=put4(source,10,255,255,255,127)
+  var width: int=7
+  var height: int=7
+  val pixels=decode(Bmp(),source,width,height)
+  val ok=(ieq(width,2) andalso ieq(height,1)) orelse (ieq(width,0) andalso ieq(height,0))
+  val ()=buf_free(pixels)
+  val ()=buf_free(source)
+in check(ok) end
+
+fun bmp_truncated(): int = let
+  val source=make_bmp()
+  val ()=buf_set_len(source,20)
+  val r=crafted_rejected(Bmp(),source)
+  val ()=buf_free(source)
+in r end
+
+fun bmp_malformed(): int = let
+  val top_down=bmp_patched(22,255,255,255,255,2,1)
+  val huge_w=bmp_patched(18,255,255,255,127,0,0)
+  val min_h=bmp_patched(22,0,0,0,128,0,0)
+  val negative_off=bmp_patched(10,255,255,255,255,0,0)
+  val zero_w=bmp_patched(18,0,0,0,0,0,0)
+in iadd(iadd(top_down,iadd(huge_w,min_h)),iadd(iadd(negative_off,zero_w),iadd(bmp_offset_beyond_file(),bmp_truncated()))) end
+
 fun images(root: string): int = let
   val png=fixture_pixels(Png(),1,1,10,20,30,0)
   val bmp=fixture_pixels(Bmp(),2,1,10,20,30,0)
   val jpeg=fixture_pixels(Jpeg(),8,8,40,90,140,30)
   val malformed=iadd(reject_empty(Png()),iadd(reject_empty(Bmp()),reject_empty(Jpeg())))
-in iadd(iadd(png,bmp),iadd(jpeg,iadd(malformed,test_resize(root)))) end
+in iadd(iadd(png,bmp),iadd(jpeg,iadd(malformed,iadd(iadd(png_malformed(),bmp_malformed()),test_resize(root))))) end
 
 fun save_session(vault: string): void = let
   val ()=conf_set_active_vault(vault)

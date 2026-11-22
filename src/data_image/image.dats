@@ -200,34 +200,31 @@ in
   buf_unindex_var(src)
 end
 
-fun resize_row_fuel_exhausted(src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int, tx: int): void = anth_die_void()
-
-fun resize_row_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int, tx: int
+fun resize_row_loop {tw,tx:nat | tx <= tw} .<tw-tx>. (
+  src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int(tw), th: int, ty: int, tx: int(tx)
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(tx, tw) then let
-      val sx = idiv(imul(tx, sw), tw)
-      val sy = idiv(imul(ty, sh), th)
-      val spos = imul(iadd(imul(sy, sw), sx), 4)
-      val () = resize_px_copy(src, dst, spos)
-    in
-      resize_row_with_fuel(recfuel - 1, src, dst, sw, sh, tw, th, ty, iadd(tx, 1))
-    end else ()
-  ) else resize_row_fuel_exhausted(src, dst, sw, sh, tw, th, ty, tx)
+  if tx >= tw then ()
+  else let
+    val sx = idiv(imul(tx, sw), tw)
+    val sy = idiv(imul(ty, sh), th)
+    val spos = imul(iadd(imul(sy, sw), sx), 4)
+    val () = resize_px_copy(src, dst, spos)
+  in
+    resize_row_loop(src, dst, sw, sh, tw, th, ty, tx + 1)
+  end
 
-fun resize_rows_fuel_exhausted(src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int): void = anth_die_void()
-
-fun resize_rows_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int, ty: int
+fun resize_rows_loop {th,ty:nat | ty <= th} .<th-ty>. (
+  src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int(th), ty: int(ty)
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(ty, th) then let
-      val () = resize_row_with_fuel(airlock_nat(MAX_REC_FUEL), src, dst, sw, sh, tw, th, ty, 0)
-    in
-      resize_rows_with_fuel(recfuel - 1, src, dst, sw, sh, tw, th, iadd(ty, 1))
-    end else ()
-  ) else resize_rows_fuel_exhausted(src, dst, sw, sh, tw, th, ty)
+  if ty >= th then ()
+  else let
+    val () = resize_row_loop(src, dst, sw, sh, airlock_nat(imax(0, tw)), th, ty, 0)
+  in
+    resize_rows_loop(src, dst, sw, sh, tw, th, ty + 1)
+  end
+
+fun resize_rows(src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int): void =
+  resize_rows_loop(src, dst, sw, sh, tw, airlock_nat(imax(0, th)), 0)
 
 fun img_resize_apply(im: !Image, in_w: int, in_h: int, tw: int, th: int): int = let
   val sz = imul(imul(tw, th), 4)
@@ -235,7 +232,7 @@ fun img_resize_apply(im: !Image, in_w: int, in_h: int, tw: int, th: int): int = 
 in
   case+ im of
   | @IMG(s) => let
-      val () = resize_rows_with_fuel(airlock_nat(MAX_REC_FUEL), s.px, new_px, in_w, in_h, tw, th, 0)
+      val () = resize_rows(s.px, new_px, in_w, in_h, tw, th)
       val old_px = s.px
       val () = s.px := new_px
       val () = s.w := tw
