@@ -22,15 +22,15 @@ fun bound{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int,owner: int,off
     cluster=core.cluster,mask=core.mask,association=LigatureMark(),ligature=owner,
     component=isub(iadd(offset,component),1),components=1,multiplied=core.multiplied,unicodeKind=core.unicodeKind,ignorable=core.ignorable}
 in glyph_storage_set_core(s,node,updated) end
-fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !Buf,weights: !Buf,count: int,
-  owner: int,node: int,index: int,offset: int,weight: int): void =
-  if ieq(index,count) then () else if left = 0 then bind_invariant() else let
+fun walk{n,c,d,k,r,i:nat | 4*k <= c; 4*k <= d; i <= k} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),count: int(k),
+  owner: int,node: int,index: int(i),offset: int,weight: int): void =
+  if index = count then () else if left = 0 then bind_invariant() else let
     val links=glyph_storage_links(s,node)
-  in if ieq(node,buf_get32(nodes,index)) then walk(left-1,s,meta,nodes,weights,count,owner,links.next,
-      iadd(index,1),iadd(offset,weight),buf_get32(weights,index))
+  in if ieq(node,bufn_get32(nodes,index)) then walk(left-1,s,meta,nodes,weights,count,owner,links.next,
+      index+1,iadd(offset,weight),bufn_get32(weights,index))
     else let val ()=bound(s,meta,node,owner,offset,weight)
       in walk(left-1,s,meta,nodes,weights,count,owner,links.next,index,offset,weight) end end
 implement glyph_ligature_bind(s,meta,nodes,weights,count) = let
-  val owner=buf_get32(nodes,0) and weight=buf_get32(weights,0)
+  val owner=bufn_get32(nodes,0) and weight=bufn_get32(weights,0)
   val links=glyph_storage_links(s,owner)
 in walk(airlock_nat(meta.live),s,meta,nodes,weights,count,owner,links.next,1,0,weight) end

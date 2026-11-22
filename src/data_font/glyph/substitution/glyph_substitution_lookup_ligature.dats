@@ -1,8 +1,8 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-fun apply{n:nat}(b: !Buf,h: OtLookupInfo(1),t: !OtLigationTables(n,n),m: !GlyphMetadata,
-  run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,node: int,glyphs: !Buf,nodes: !Buf,
-  weights: !Buf,remaining: &int >> int): GlyphSubstitutionStep = let
+fun apply{n,c,d:nat}(b: !Buf,h: OtLookupInfo(1),t: !OtLigationTables(n,n),m: !GlyphMetadata,
+  run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,node: int,glyphs: !Buf,nodes: !BufN(c),
+  weights: !BufN(d),remaining: &int >> int): GlyphSubstitutionStep = let
   val+ @GlyphRun(phase,meta,s)=run
   val r=glyph_ligature_step(b,t,m,s,meta,h.flags,h.markSet,o.selection,node,glyphs,nodes,weights,remaining)
   prval ()=fold@(run)

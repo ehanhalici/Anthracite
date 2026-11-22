@@ -16,8 +16,8 @@ staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 fun eligible{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,f: OtLookupFlags,set: int,
   selection: GlyphSelection,first: int,node: int,remaining: &int >> _): GlyphLigatureAffinity = let val core=glyph_storage_core(s,node)
 in if glyph_pass_selected(selection,core.mask) then glyph_ligature_affinity(b,m,s,meta,f,set,first,node,remaining) else LigatureIncompatible() end
-fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,f: OtLookupFlags,set: int,
-  selection: GlyphSelection,first: int,node: int,maximum: int,glyphs: !Buf,nodes: !Buf,count: int,remaining: &int >> _): GlyphLigatureInput =
+fun walk{n,k,c,q:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,f: OtLookupFlags,set: int,
+  selection: GlyphSelection,first: int,node: int,maximum: int,glyphs: !Buf,nodes: !BufN(c),count: int(q),remaining: &int >> _): GlyphLigatureInput =
   if ieq(node,~1) orelse ige(count,maximum) then @{count=count,status=GlyphPassApplied()}
   else if left = 0 then @{count=count,status=GlyphPassReference()}
   else if remaining = 0 then @{count=count,status=GlyphPassCapacity()} else let
@@ -28,9 +28,13 @@ fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage
   else case+ eligible(b,m,s,meta,f,set,selection,first,node,remaining) of
     | LigatureIncompatible() => @{count=count,status=GlyphPassApplied()}
     | LigatureAffinityCapacity() => @{count=count,status=GlyphPassCapacity()}
-    | LigatureCompatible() => let val ()=buf_set32(glyphs,count,core.glyph) and ()=buf_set32(nodes,count,node)
-      in walk(left-1,b,m,s,meta,f,set,selection,first,links.next,maximum,glyphs,nodes,iadd(count,1),remaining) end end
+    | LigatureCompatible() => if 4*count+4 <= bufn_capacity(nodes) then let
+        val ()=buf_set32(glyphs,count,core.glyph) and ()=bufn_set32(nodes,count,node)
+      in walk(left-1,b,m,s,meta,f,set,selection,first,links.next,maximum,glyphs,nodes,count+1,remaining) end
+      else @{count=count,status=GlyphPassCapacity()} end
 implement glyph_ligature_input(b,m,s,meta,f,set,selection,node,maximum,glyphs,nodes,remaining) = let
   val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
-  val ()=buf_set32(glyphs,0,core.glyph) and ()=buf_set32(nodes,0,node)
-in walk(airlock_nat(meta.live),b,m,s,meta,f,set,selection,node,links.next,maximum,glyphs,nodes,1,remaining) end
+in if 4 <= bufn_capacity(nodes) then let
+    val ()=buf_set32(glyphs,0,core.glyph) and ()=bufn_set32(nodes,0,node)
+  in walk(airlock_nat(meta.live),b,m,s,meta,f,set,selection,node,links.next,maximum,glyphs,nodes,1,remaining) end
+  else @{count=0,status=GlyphPassCapacity()} end

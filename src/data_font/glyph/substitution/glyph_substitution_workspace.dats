@@ -2,7 +2,8 @@
 fun make(window: GlyphContextWindow,limits: OtContextLimits,c: GlyphSubstitutionCapacity): GlyphSubstitutionWorkspace = let
   val stack=glyph_substitution_stack_make(c.frames) and arena=glyph_context_arena_make(c.slots)
   val output=buf_make(64)
-  val glyphs=buf_make(imul(limits.input,4)) and nodes=buf_make(imul(limits.input,4)) and weights=buf_make(imul(limits.input,4))
+  val slots=airlock_pos(imax(limits.input,1))
+  val glyphs=buf_make(imul(slots,4)) and nodes=bufn_make(4*slots) and weights=bufn_make(4*slots)
 in GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,c.rows) end
 implement glyph_substitution_workspace_make(limits,capacity) =
   if not(glyph_substitution_ready(capacity.status)) then SubWorkspaceRejected(capacity.status) else
@@ -13,5 +14,5 @@ implement glyph_substitution_workspace_make(limits,capacity) =
 implement glyph_substitution_workspace_dispose(w) = let
   val+ ~GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,maximum)=w
   val ()=glyph_window_dispose(window) and ()=glyph_substitution_stack_dispose(stack) and ()=glyph_context_arena_dispose(arena)
-  val ()=buf_free(output) and ()=buf_free(glyphs) and ()=buf_free(nodes)
-in buf_free(weights) end
+  val ()=buf_free(output) and ()=buf_free(glyphs) and ()=bufn_free(nodes)
+in bufn_free(weights) end

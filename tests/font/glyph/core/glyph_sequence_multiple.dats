@@ -43,14 +43,14 @@ fun empty(b: !Buf,t: !OtSequenceLookup(2),m: !GlyphMetadata): int = let var erro
   val ()=glyph_run_dispose(run)
 in errors end
 fun sparse(b: !Buf,t: !OtSequenceLookup(2),m: !GlyphMetadata): int = let var errors: int=0
-  val nodes=run_test_indices(0,2)
+  val nodes=run_test_nodes(0,2)
   val initial=run_test_take(glyph_run_ligate(seq_test_nominal(128,10,3,errors),nodes,2,12),run_test_updated,errors)
   val run=pass_test_take(glyph_pass_multiple(b,t,m,initial,@{kind=GlyphAll(),mask=0u}),2,1,errors)
   val ()=errors := errors+seq_test_list(run,"000C 000B 0000 000B")+seq_test_core_cluster(run,1,11,1,0)
     +seq_test_core_cluster(run,3,0,1,0)+seq_test_core_cluster(run,4,11,1,0)
   val missing=glyph_run_query(run,2)
   val ()=case+ missing.kind of | GlyphMissing() => () | GlyphPresent() => errors := errors+1
-  val ()=glyph_run_dispose(run) and ()=buf_free(nodes)
+  val ()=glyph_run_dispose(run) and ()=bufn_free(nodes)
 in errors end
 implement seq_test_multiple() = let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)

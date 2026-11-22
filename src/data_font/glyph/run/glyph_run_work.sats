@@ -10,17 +10,18 @@ fun glyph_run_multiple_core(core: GlyphCore,glyph: int,index: int,count: int): G
 fun glyph_run_new_mask(core: GlyphCore,mask: uint): GlyphCore
 fun glyph_run_new_cluster(core: GlyphCore,cluster: int): GlyphCore
 (* Called only after ordered-node selection has proved the complete interval. *)
-fun glyph_run_cluster_merge{n:nat}(storage: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !Buf,count: int): void
+fun glyph_run_cluster_merge{n,c:nat}{k:pos | 4*k <= c}(storage: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),count: int(k)): void
 fun glyph_run_previous{n:nat}(s: !GlyphStorage(n),node: int,previous: int): void
 fun glyph_run_next{n:nat}(s: !GlyphStorage(n),node: int,next: int): void
 fun glyph_run_initial{n:nat}(s: !GlyphStorage(n),node: int,core: GlyphCore,previous: int,next: int): void
 fun glyph_run_outputs(meta: GlyphRunMeta,output: !Buf,count: int): bool
 fun glyph_run_insert{n:nat}(s: !GlyphStorage(n),core: GlyphCore,start: int,node: int,
   next: int,output: !Buf,count: int): int
-fun glyph_run_selection{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !Buf,count: int): GlyphEditStatus
-fun glyph_run_merge{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !Buf,count: int,glyph: int): GlyphRunMeta
+(* The node table is a BufN of c bytes holding count node ids (4*count <= c); the caller parses the count once. *)
+fun glyph_run_selection{n,c,k:nat | 4*k <= c}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),count: int(k)): GlyphEditStatus
+fun glyph_run_merge{n,c:nat}{k:pos | 4*k <= c}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),count: int(k),glyph: int): GlyphRunMeta
 datatype GlyphMergeKind = MergeLigature | MergeAssociation
-fun glyph_run_merge_counted{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !Buf,weights: !Buf,
-  count: int,glyph: int,kind: GlyphMergeKind): GlyphRunMeta
+fun glyph_run_merge_counted{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),
+  count: int(k),glyph: int,kind: GlyphMergeKind): GlyphRunMeta
 fun glyph_run_attachment_check{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int,p: GlyphPosition): GlyphAttachmentCheck
 fun glyph_run_association{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int): GlyphAssociationView

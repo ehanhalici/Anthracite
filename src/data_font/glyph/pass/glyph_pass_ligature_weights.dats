@@ -19,8 +19,9 @@ fun weight(m: !GlyphMetadata,core: GlyphCore,i: int): int =
   if ieq(i,0) then components(core) else let val p=glyph_metadata_core_property(m,core) in
     case+ p.property.kind of | GlyphMark() => 0 | GlyphBase() => components(core)
     | GlyphLigature() => components(core) | GlyphComponent() => components(core) | GlyphUnclassified() => components(core) end
-fun walk{n,k:nat} .<k>. (left: int(k),m: !GlyphMetadata,s: !GlyphStorage(n),nodes: !Buf,weights: !Buf,i: int): void =
-  if left = 0 then () else let val core=glyph_storage_core(s,buf_get32(nodes,i))
-    val ()=buf_set32(weights,i,weight(m,core,i))
-  in walk(left-1,m,s,nodes,weights,iadd(i,1)) end
-implement glyph_ligature_weights(m,s,nodes,count,weights) = walk(airlock_nat(count),m,s,nodes,weights,0)
+fun walk{n,c,d,k,i,l:nat | 4*k <= c; 4*k <= d; i + l <= k} .<l>. (left: int(l),m: !GlyphMetadata,s: !GlyphStorage(n),nodes: !BufN(c),weights: !BufN(d),
+  count: int(k),i: int(i)): void =
+  if left = 0 then () else let val core=glyph_storage_core(s,bufn_get32(nodes,i))
+    val ()=bufn_set32(weights,i,weight(m,core,i))
+  in walk(left-1,m,s,nodes,weights,count,i+1) end
+implement glyph_ligature_weights(m,s,nodes,count,weights) = walk(count,m,s,nodes,weights,count,0)

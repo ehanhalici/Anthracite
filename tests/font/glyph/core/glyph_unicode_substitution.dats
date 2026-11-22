@@ -22,13 +22,13 @@ fun unprepared(): int = let
 in iadd(errors,if ok then 0 else 1) end
 fun ligature(category: !PropertyMap(6),ignored: !PropertyMap(8)): int = let
   val b=buf_make(1) val m=unicode_glyph_test_metadata(b) var errors: int=0
-  val source=glyph_run_substitute(unicode_glyph_test_run(category,ignored,errors)) val nodes=run_test_indices(0,2)
+  val source=glyph_run_substitute(unicode_glyph_test_run(category,ignored,errors)) val nodes=run_test_nodes(0,2)
   val r=run_test_take(glyph_run_ligate(source,nodes,2,5),run_test_updated,errors) val row=glyph_run_query(r,0)
   val p=glyph_metadata_core_property(m,row.core)
   val kind=case+ p.property.kind of | GlyphLigature() => true | GlyphUnclassified() => false
     | GlyphBase() => false | GlyphMark() => false | GlyphComponent() => false
   val ok=kind andalso not(row.core.ignorable) andalso glyph_metadata_run_ready(m,glyph_run_meta(r))
-  val ()=glyph_run_dispose(r) and ()=buf_free(nodes) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
+  val ()=glyph_run_dispose(r) and ()=bufn_free(nodes) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in iadd(errors,if ok then 0 else 1) end
 fun kind_code(kind: GdefGlyphKind): int = case+ kind of | GlyphUnclassified() => 0 | GlyphBase() => 1
   | GlyphLigature() => 2 | GlyphMark() => 3 | GlyphComponent() => 4
@@ -46,12 +46,12 @@ fun multiple(category: !PropertyMap(6),ignored: !PropertyMap(8)): int = let
   val ()=glyph_run_dispose(r) and ()=buf_free(output)
 in iadd(errors,if marks andalso controls then 0 else 1) end
 fun split_ligature(category: !PropertyMap(6),ignored: !PropertyMap(8)): int = let
-  var errors: int=0 val output=run_test_indices(7,8) val nodes=run_test_indices(0,2)
+  var errors: int=0 val output=run_test_indices(7,8) val nodes=run_test_nodes(0,2)
   val r=glyph_run_substitute(unicode_glyph_test_run(category,ignored,errors))
   val r=run_test_take(glyph_run_ligate(r,nodes,2,5),run_test_updated,errors)
   val r=run_test_take(glyph_run_multiple(r,0,output,2),run_test_updated,errors)
   val ok=expanded(r,0,GlyphBase(),false) andalso expanded(r,8,GlyphBase(),false)
-  val ()=glyph_run_dispose(r) and ()=buf_free(output) and ()=buf_free(nodes)
+  val ()=glyph_run_dispose(r) and ()=buf_free(output) and ()=bufn_free(nodes)
 in iadd(errors,if ok then 0 else 1) end
 implement unicode_glyph_test_substitution(category,ignored) = applied(category,ignored)+unprepared()
   +ligature(category,ignored)+multiple(category,ignored)+split_ligature(category,ignored)

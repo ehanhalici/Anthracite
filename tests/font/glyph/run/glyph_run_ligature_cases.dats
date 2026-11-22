@@ -9,15 +9,15 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 fun ligate(run: GlyphRun(1),a: int,b: int,glyph: int,errors: &int >> _): GlyphRun(1) = let
-  val nodes=run_test_indices(a,b)
+  val nodes=run_test_nodes(a,b)
   val run=run_test_take(glyph_run_ligate(run,nodes,2,glyph),run_test_updated,errors)
-  val ()=buf_free(nodes)
+  val ()=bufn_free(nodes)
 in run end
 fun rejected(run: GlyphRun(1),errors: &int >> _): GlyphRun(1) = let
-  val reversed=run_test_indices(2,0) and duplicate=run_test_indices(0,0)
+  val reversed=run_test_nodes(2,0) and duplicate=run_test_nodes(0,0)
   val run=run_test_take(glyph_run_ligate(run,reversed,2,90),run_test_rejected,errors)
   val run=run_test_take(glyph_run_ligate(run,duplicate,2,90),run_test_rejected,errors)
-  val ()=buf_free(reversed) and ()=buf_free(duplicate)
+  val ()=bufn_free(reversed) and ()=bufn_free(duplicate)
 in run end
 fun links(run: !GlyphRun(1)): int = let
   val meta=glyph_run_meta(run) val a=glyph_run_query(run,0) and mark=glyph_run_query(run,1)
