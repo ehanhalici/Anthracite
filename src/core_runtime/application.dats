@@ -33,16 +33,19 @@ in
   path
 end
 
-fun run_workspace(p: !Plat, r: !Rend, path: string): void = let
+fun run_workspace(p: !Plat, r: !Rend, path: string): int = let
   val app = app_open(path)
   val font = font_open()
   val ready = workspace_font_start(font)
-  val () = event_loop_run(p, app, font, r, ready)
+  val () = if ready then event_loop_run(p, app, font, r, ready)
+    else println!("event=workspace status=failed reason=text_engine")
   val () = font_free(font)
+  val () = app_free(app)
 in
-  app_free(app)
+  if ready then 1 else 0
 end
 
+(* 1: the session ran; 0: the text engine could not start. *)
 implement application_run(p, r) = let
   val () = performance_runtime_init()
 in

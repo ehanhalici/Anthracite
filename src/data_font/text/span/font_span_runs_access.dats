@@ -2,16 +2,15 @@
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
-(* Invariant: each run slot is installed once; a second install is a layout-engine bug. *)
-fun span_slot_failed(): void = anth_die_void()
-fun install(slot: &FontSpanSlot >> _,run: FontNativeRun): void = case+ slot of
-  | ~None_vt() => slot := Some_vt(run)
+(* Each run slot is installed once; a second install replaces (and disposes) the old run and reports false. *)
+fun install(slot: &FontSpanSlot >> _,run: FontNativeRun): bool = case+ slot of
+  | ~None_vt() => let val ()=slot := Some_vt(run) in true end
   | ~Some_vt(old) => let val ()=font_native_run_dispose(old)
-    val ()=slot := Some_vt(run) in span_slot_failed() end
+    val ()=slot := Some_vt(run) in false end
 implement font_span_runs_put(runs,index,run) = let val+ @FontSpanRuns(pf,gc | p,n)=runs
   val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(airlock_below(index,n)))
-  val ()=install(!cell,run) prval ()=pf := restore(at) prval ()=fold@(runs)
-in () end
+  val fresh=install(!cell,run) prval ()=pf := restore(at) prval ()=fold@(runs)
+in fresh end
 fun measure(slot: !FontSpanSlot): FontRunExtent = case+ slot of
   | None_vt() => @{status=FontRunGraph(),xAdvance=0,yAdvance=0,drawn=0}
   | Some_vt(run) => let val+ FontNativeRun(positioned,token)=run in font_run_measure(positioned) end

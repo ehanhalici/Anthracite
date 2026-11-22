@@ -13,9 +13,10 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
-fun fixture(): Buf = let val b=buf_make(7)
-  val ()=buf_set(b,0,224) and ()=buf_set(b,1,128) and ()=buf_set(b,2,65)
-  val ()=buf_set(b,3,192) and ()=buf_set(b,4,175) and ()=buf_set(b,5,0) and ()=buf_set(b,6,255)
+fun fixture(): Buf = let val b=bufn_make(7)
+  val ()=bufn_set(b,0,224) and ()=bufn_set(b,1,128) and ()=bufn_set(b,2,65)
+  val ()=bufn_set(b,3,192) and ()=bufn_set(b,4,175) and ()=bufn_set(b,5,0) and ()=bufn_set(b,6,255)
+  val b=buf_index_close(b)
   val ()=buf_set_len(b,7)
 in b end
 fun rows{n:nat} .<n>. (left: int(n),face: !SfntFace,run: !GlyphRun(0),i: int,acc: int): int =

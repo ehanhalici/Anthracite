@@ -27,4 +27,4 @@ fun bidi_push_embedding(status: !BidiStatus, counts: EmbeddingCounts, dir: Embed
 fun bidi_push_isolate(status: !BidiStatus, counts: EmbeddingCounts, dir: EmbeddingDirection): EmbeddingCounts
 fun bidi_pop_isolate(status: !BidiStatus, counts: EmbeddingCounts): EmbeddingCounts
 fun bidi_pop_embedding(status: !BidiStatus, counts: EmbeddingCounts): EmbeddingCounts
-fun bidi_explicit_levels(work: !BidiWork, base: int): void
+fun bidi_explicit_levels{w:nat}(work: !BidiWorkOf(w), base: int): void

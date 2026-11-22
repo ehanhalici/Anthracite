@@ -10,11 +10,20 @@ staload "ui_workspace/common/ui_common.sats"
 staload "core_runtime/performance.sats"
 fun bytes(text: string): Buf = let var result=buf_make(0)
   val ()=buffer_append_string(result,text) in result end
+(* Word i of the buffer, or ~1 when the buffer is shorter: the oracle then differs from the expectation. *)
+fun word_at{n:nat}(b: !BufN(n),index: int): int = let
+  val [i:int] at = airlock_int(index)
+in if at >= 0 then (if 4*at+4 <= bufn_capacity(b) then bufn_get32(b,at) else ~1) else ~1 end
+fun read_word(b: &Buf >> _,index: int): int = let
+  val () = buf_index_var(b)
+  val value = word_at(b,index)
+  val () = buf_unindex_var(b)
+in value end
 fun checked(pattern: LiteralPattern,text: !Buf,count: int,first: int,finish: int): int = let
     var ranges=buf_make(0)
     val found=literal_collect(pattern,text,ranges,32)
-    val start=buf_get32(ranges,LITERAL_RANGE_START)
-    val stop=buf_get32(ranges,iadd(imul(imax(0,isub(found,1)),LITERAL_RANGE_WORDS),LITERAL_RANGE_FINISH))
+    val start=read_word(ranges,LITERAL_RANGE_START)
+    val stop=read_word(ranges,iadd(imul(imax(0,isub(found,1)),LITERAL_RANGE_WORDS),LITERAL_RANGE_FINISH))
     val ()=literal_pattern_free(pattern)
     val ()=buf_free(ranges)
 in if ieq(found,count) andalso (ieq(count,0) orelse (ieq(start,first) andalso ieq(stop,finish))) then 0 else 1 end

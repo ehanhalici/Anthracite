@@ -22,11 +22,11 @@ in if bidi_is_paragraph_separator(kind) then
       else following)
   else if following < c then paragraph_end(c,map,text,following) else following end
 
-fun store_paragraph {w,d:nat}{n:nat} .<n>. (
-  n: int(n), document: !BidiDocumentOf(d), work: !BidiWorkOf(w), i: int, finish: int, base: int
-): void = if n = 0 then () else let
-  val () = bidi_document_store(document,bidi_source_index(work,i),bidi_level(work,i),base,finish)
-in store_paragraph(n-1,document,work,iadd(i,1),finish,base) end
+fun store_paragraph {w,d:nat}{m,i:nat | i+m <= w} .<m>. (
+  m: int(m), document: !BidiDocumentOf(d), work: !BidiWorkOf(w), i: int(i), finish: int, base: int
+): void = if m = 0 then () else let
+  val () = bidi_document_store(document,bidi_source_index(work,i),bidi_level_at(work,i),base,finish)
+in store_paragraph(m-1,document,work,i+1,finish,base) end
 
 fun build_paragraph {d:nat}{c,i:nat | i < c} (
   document: !BidiDocumentOf(d), map: !PropertyMap(2), text: !ScalarText,
@@ -35,7 +35,7 @@ fun build_paragraph {d:nat}{c,i:nat | i < c} (
   val finish = paragraph_end(c,map,text,start)
   val work = bidi_make_range(map,text,start,finish)
   val base = bidi_resolve(work,text,brackets,direction)
-  val () = store_paragraph(airlock_nat(bidi_count(work)),document,work,0,finish,base)
+  val () = store_paragraph(bidi_count(work),document,work,0,finish,base)
   val () = bidi_dispose(work)
 in finish end
 

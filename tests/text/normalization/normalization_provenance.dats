@@ -73,17 +73,17 @@ in case+ result of
       val () = scalar_dispose(text)
     in if valid then 0 else 1 end end
 
-fun long_bytes {n:nat} .<n>. (n: int(n), bytes: !Buf, i: int): void =
+fun long_bytes {c,n,i:nat | 1+2*(i+n) <= c} .<n>. (n: int(n), bytes: !BufN(c), i: int(i)): void =
   if n = 0 then () else let
-    val at = iadd(1,imul(i,2))
-    val () = buf_set(bytes,at,204)
-    val () = buf_set(bytes,iadd(at,1),if ieq(imod(i,2),0) then 149 else 128)
-  in long_bytes(n-1,bytes,iadd(i,1)) end
+    val () = bufn_set(bytes,1+2*i,204)
+    val () = bufn_set(bytes,2+2*i,if ieq(imod(i,2),0) then 149 else 128)
+  in long_bytes(n-1,bytes,i+1) end
 
 fun long_fixture(): ScalarText = let
-  val bytes = buf_make(65537)
-  val () = buf_set(bytes,0,113)
-  val () = long_bytes(WORD16_SIGN_BIT,bytes,0)
+  val bn = bufn_make(65537)
+  val () = bufn_set(bn,0,113)
+  val () = long_bytes(WORD16_SIGN_BIT,bn,0)
+  val bytes = buf_index_close(bn)
   val result = text_decode(bytes,65537)
   val () = buf_free(bytes)
 in case+ result of

@@ -12,11 +12,15 @@ implement utf8_unit(step,offset) = case+ step.kind of
   | Utf8End() => @{cp=decode_exhausted(),next=offset,errors=0}
   | Utf8Scalar() => @{cp=step.value,next=step.next,errors=0}
   | Utf8Malformed() => @{cp=UNICODE_REPLACEMENT_SCALAR,next=step.next,errors=1}
-fun measure {fuel:nat} .<fuel>. (
-  fuel: int(fuel),source: !Buf,length: int,offset: int,count: int,errors: int
+implement utf8_unit_of{o}{m}(step) =
+  if step.whole then @{cp=step.value,next=step.next,errors=0}
+  else @{cp=UNICODE_REPLACEMENT_SCALAR,next=step.next,errors=1}
+
+(* Every step advances past the offset and stays within the length: l - o is the metric. *)
+fun measure {l,o:nat | o <= l} .<l-o>. (
+  length: int(l),source: !Buf,offset: int(o),count: int,errors: int
 ): Utf8Measure =
-  if ige(offset,length) then @{count=count,errors=errors}
-  else if fuel = 0 then @{count=decode_exhausted(),errors=0}
-  else let val item=utf8_unit(utf8_step(source,length,offset),offset) in
-    measure(fuel-1,source,length,item.next,iadd(count,1),iadd(errors,item.errors)) end
-implement utf8_measure(source,length) = measure(airlock_nat(length),source,length,0,0,0)
+  if offset >= length then @{count=count,errors=errors} else let
+    val item=utf8_unit_of{o}{l}(utf8_advance(source,length,offset))
+  in measure(length,source,item.next,iadd(count,1),iadd(errors,item.errors)) end
+implement utf8_measure(source,length) = measure(airlock_nat(imax(0,length)),source,0,0,0)

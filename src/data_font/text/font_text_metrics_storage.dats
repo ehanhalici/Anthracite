@@ -48,7 +48,7 @@ fun zeroed(t: BufN(1179648)): BufN(1179648) = let
   var raw: Buf=buf_index_close(t) val ()=buf_zero(raw)
   val [c:int] reopened=buf_index_open(raw)
 in if bufn_capacity(reopened) = 1179648 then reopened else let
-    val ()=bufn_free(reopened) val ()=anth_die_void() in bufn_make(1179648) end end
+    val ()=bufn_free(reopened) in bufn_make(1179648) end end
 fun refreshed(fits: bool,t: BufN(1179648)): BufN(1179648) = if fits then zeroed(t) else t
 (* The write start is parsed once: start + n stays inside the 2 MiB arena, else the table restarts at 0. *)
 fun start_of{n:nat | n <= 2097152}(cursor: int,n: int(n)): [s:nat | s + n <= 2097152] int(s) = let val c=airlock_int(cursor)

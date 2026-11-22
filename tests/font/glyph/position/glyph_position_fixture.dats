@@ -24,10 +24,13 @@ fun position_fixture_freeze_failed(): GlyphPositioned(1) = anth_die_box()
 fun class_words(c: PositionTestClasses): string = case+ c of
   | TestBaseClasses() => "0001 0000 000C 0000 0000 0000 0001 0005 0004 0001 0001 0003 0003"
   | TestMarkClasses() => "0001 0000 000C 0000 0000 0000 0001 0005 0004 0003 0003 0003 0003"
+fun put_length{n:nat}(b: !BufN(n),value: int): void = if bufn_capacity(b) >= 4 then bufn_set32(b,0,value) else ()
 implement position_test_fixture(words,classes) = let
   var b=ot_fixture_words(words)
   val length=isub(buf_len(b),8) and g=ot_fixture_words(class_words(classes))
-  val ()=buf_set32(b,0,length)
+  val ()=buf_index_var(b)
+  val ()=put_length(b,length)
+  val ()=buf_unindex_var(b)
   val ()=buf_append_at(b,g,8,isub(buf_len(g),8))
   val ()=buf_free(g)
 in b end

@@ -69,20 +69,23 @@ fun keep_subdir{n:nat}(isdir: int, count: &int >> _, subs: &Buf >> _, dir: !Buf,
   if ieq(isdir, 1) andalso ilt(count, VAULT_SEARCH_FANOUT) then let
     val () = remember(subs, dir, name, length) in count := iadd(count, 1) end else ()
 fun hidden{n:nat}(name: !BufN(n)): bool = if bufn_capacity(name) > 0 then ieq(bufn_get(name, 0), CHAR_DOT) else true
-fun scan_entries{f:nat}{n:nat} .<f>. (fuel: int f, dp: ptr, dir: !Buf, target: !Buf, name: !BufN(n),
+(* One directory is read for at most VAULT_SEARCH_ENTRIES entries (a natural
+   counter, not a fuel budget); a larger directory is not searched past that. *)
+macdef VAULT_SEARCH_ENTRIES = 1000000
+fun scan_entries{f:nat}{n:nat} .<f>. (left: int f, dp: ptr, dir: !Buf, target: !Buf, name: !BufN(n),
   subs: &Buf >> _, count: &int >> _, found: &Buf >> _): bool =
-  if not(recursion_fuel_available(fuel)) then false else let
+  if left = 0 then false else let
     var isdir: int = 0 val got = dir_next(dp, bufn_ptr(name), bufn_capacity(name), isdir)
   in if ieq(got, 0) then false else let val length = entry_length(name, 0) in
-    if hidden(name) then scan_entries(fuel - 1, dp, dir, target, name, subs, count, found)
+    if hidden(name) then scan_entries(left - 1, dp, dir, target, name, subs, count, found)
     else if name_matches(name, length, target) then let val () = join_name(found, dir, name, length) in true end
     else let val () = keep_subdir(isdir, count, subs, dir, name, length)
-      in scan_entries(fuel - 1, dp, dir, target, name, subs, count, found) end end end
+      in scan_entries(left - 1, dp, dir, target, name, subs, count, found) end end end
 fun scan_dir(dir: &Buf >> _, target: !Buf, subs: &Buf >> _, count: &int >> _, found: &Buf >> _): bool = let
   val dp = dir_open(cstring(dir))
 in if ptr_is_null(dp) then false else let
     val name = bufn_make(NAME_BYTES)
-    val hit = scan_entries(airlock_nat(MAX_REC_FUEL), dp, dir, target, name, subs, count, found)
+    val hit = scan_entries(VAULT_SEARCH_ENTRIES, dp, dir, target, name, subs, count, found)
     val () = dir_close(dp) val () = bufn_free(name)
   in hit end end
 

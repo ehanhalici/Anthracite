@@ -10,9 +10,6 @@ staload "data_text/normalization/normalization_engine.sats"
 staload "data_text/normalization/normalization_expand.sats"
 staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/normalization/normalization_data.sats"
-(* invariant: counting and emitting passes run the same pure expansion *)
-fun decompose_mismatch(): int = anth_die_int()
-
 fun decompose{n:nat}{t,c,sw:nat | 4*sw <= c; 1 <= sw} .<n>. (
   n: int(n), data: !NormalizationData, text: !ScalarText, scope: DecompositionScope,
   cols: !ScalarCols(t), t: int(t), stack: !BufN(c), sw: int(sw), i: int, output: int
@@ -33,8 +30,10 @@ fun expand_text(data: !NormalizationData, text: !ScalarText,start: int,finish: i
   val stack = bufn_make(4*e+4)
   val actual = decompose(airlock_span(start,finish),data,text,scope,cols,t,stack,e+1,start,0)
   val () = bufn_free(stack)
-  val () = if ine(actual,total) then let val stop = decompose_mismatch() in () end else ()
-in ExpandedText(NormalText(cols,t,scalar_errors(text))) end
+in if ieq(actual,total) then ExpandedText(NormalText(cols,t,scalar_errors(text))) else let
+    val+ ~ScalarCols(values,starts,ends) = cols
+    val () = bufn_free(values) and () = bufn_free(starts) and () = bufn_free(ends)
+  in ExpansionRejected(NormLength()) end end
 
 implement normalization_decompose(data,text,scope) = normalization_decompose_range(data,text,0,scalar_count(text),scope)
 implement normalization_decompose_range(data,text,start,finish,scope) =

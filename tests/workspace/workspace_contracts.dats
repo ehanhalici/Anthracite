@@ -40,18 +40,22 @@ fun decode(codec: Codec,source: !Buf,width: &int >> _,height: &int >> _): Buf = 
   | Bmp() => decode_bmp(source,width,height)
   | Jpeg() => decode_jpg(source,width,height)
 
+fun fixture_color{n:nat}(pixels: !BufN(n),red: int,green: int,blue: int,tolerance: int): bool =
+  if bufn_capacity(pixels) >= 4 then
+    ile(iabs(isub(bufn_get(pixels,0),red)),tolerance)
+      andalso ile(iabs(isub(bufn_get(pixels,1),green)),tolerance)
+      andalso ile(iabs(isub(bufn_get(pixels,2),blue)),tolerance)
+      andalso ieq(bufn_get(pixels,3),255) else false
 fun fixture_pixels(codec: Codec,width: int,height: int,red: int,green: int,blue: int,tolerance: int): int = let
   val source=fixture(codec)
   var actual_width: int=0
   var actual_height: int=0
   val pixels=decode(codec,source,actual_width,actual_height)
   val dimensions=ieq(actual_width,width) andalso ieq(actual_height,height)
-  val color=ile(iabs(isub(buf_get(pixels,0),red)),tolerance)
-    andalso ile(iabs(isub(buf_get(pixels,1),green)),tolerance)
-    andalso ile(iabs(isub(buf_get(pixels,2),blue)),tolerance)
-    andalso ieq(buf_get(pixels,3),255)
+  val indexed=buf_index_open(pixels)
+  val color=fixture_color(indexed,red,green,blue,tolerance)
   val ()=buf_free(source)
-  val ()=buf_free(pixels)
+  val ()=bufn_free(indexed)
 in check(dimensions andalso color) end
 
 fun reject_empty(codec: Codec): int = let
@@ -403,10 +407,10 @@ fun document_case(index: int): string =
 
 fun insert_bytes{remaining:nat} .<remaining>. (remaining: int(remaining),document: !Doc,text: string,index: int): void =
   if remaining > 0 then let
-    val byte=buf_make(1)
-    val ()=buf_set(byte,0,c_str_byte(text,index))
-    val ()=doc_insert(document,buf_ptr(byte),1)
-    val ()=buf_free(byte)
+    val byte=bufn_make(1)
+    val ()=bufn_set(byte,0,c_str_byte(text,index))
+    val ()=doc_insert(document,bufn_ptr(byte),1)
+    val ()=bufn_free(byte)
   in insert_bytes(remaining-1,document,text,iadd(index,1)) end else ()
 
 fun compare_document(text: string): int = let

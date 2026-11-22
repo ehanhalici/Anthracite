@@ -39,12 +39,13 @@ fun bufn_free{n:nat}(b: BufN(n)): void
 fun buf_index_open(b: Buf): [n:nat] BufN(n)
 fun buf_index_close{n:nat}(b: BufN(n)): Buf
 fun bufn_capacity{n:nat}(b: !BufN(n)): int(n)
-fun bufn_len{n:nat}(b: !BufN(n)): int
+fun bufn_len{n:nat}(b: !BufN(n)): [m:nat | m <= n] int(m)
 fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)): void
 fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): int
 fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int): void
 fun bufn_get32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i)): int
 fun bufn_set32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: int): void
+fun bufn_set_f32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: float): void
 (* Parse a dynamic offset once at the boundary: @(true, i) when 0 <= i < n,
    @(false, 0) otherwise; the caller tests the flag (parse, don't validate). *)
 fun bufn_index{n:pos}(b: !BufN(n), i: int): @(bool, Ix(n))
@@ -56,6 +57,9 @@ fun bufn_ptr{n:nat}(b: !BufN(n)): ptr
    holds &Buf can use proven indices for a scope: no copy, no allocation. *)
 fun buf_index_var(b: &Buf >> BufN(n)): #[n:nat] void
 fun buf_unindex_var{n:nat}(b: &BufN(n) >> Buf): void
+(* Grow an indexed owner so that need <= its new capacity m (never below the
+   old one); the length and the bytes are kept. *)
+fun bufn_reserve{n,k:nat}(b: &BufN(n) >> BufN(m), need: int(k)): #[m:nat | k <= m; n <= m] void
 (* C ABI exit. Byte access goes through buf_get / buf_set / buf_cstr.
    Call buf_ptr only when a C function needs an address. *)
 fun buf_ptr(b: !Buf): ptr

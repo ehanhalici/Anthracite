@@ -102,47 +102,43 @@ in
   else (if anth_iand(fuzz_rand(s), 1) = 0 then doc_undo(d) else doc_redo(d))
 end
 
-fun fuzz_loop_fuel_exhausted(d: !Doc, s: &int >> _, step: int, max_steps: int): bool = anth_die_bool()
-
-fun fuzz_loop_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, s: &int >> _, step: int, max_steps: int
+(* left = steps still to run (max_steps - step). *)
+fun fuzz_loop_left {left:nat} .<left>. (
+  left: int(left), d: !Doc, s: &int >> _, step: int
 ): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(step, max_steps) then true
-    else let
-      val () = fuzz_step_edit(d, s)
-      val ok = fuzz_check_eq(d)
+  if left = 0 then true
+  else let
+    val () = fuzz_step_edit(d, s)
+    val ok = fuzz_check_eq(d)
+  in
+    if not(ok) then let
+      val () = println! ("ast_fail=fuzz seed=", s, " step=", step)
     in
-      if not(ok) then let
-        val () = println! ("ast_fail=fuzz seed=", s, " step=", step)
-      in
-        false
-      end
-      else fuzz_loop_with_fuel(recfuel - 1, d, s, iadd(step, 1), max_steps)
+      false
     end
-  ) else fuzz_loop_fuel_exhausted(d, s, step, max_steps)
+    else fuzz_loop_left(left - 1, d, s, iadd(step, 1))
+  end
 
 implement ast_fuzz(seed, steps) = let
   var s: int = (if ieq(seed, 0) then 12345 else seed)
   val d = doc_open()
-  val ok = fuzz_loop_with_fuel(airlock_nat(MAX_REC_FUEL), d, s, 0, steps)
+  val ok = fuzz_loop_left(airlock_nat(imax(0, steps)), d, s, 0)
   val () = doc_free(d)
 in
   ok
 end
 
-fun test_fuzz_seeds_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), cur_seed: int, count: int, steps: int
+(* left = seeds still to try (20 in all). *)
+fun test_fuzz_seeds_left {left:nat} .<left>. (
+  left: int(left), cur_seed: int, steps: int
 ): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(count, 20) then true
-    else let
-      val ok = ast_fuzz(cur_seed, steps)
-    in
-      if not(ok) then false
-      else test_fuzz_seeds_with_fuel(recfuel - 1, iadd(cur_seed, 777), iadd(count, 1), steps)
-    end
-  ) else true
+  if left = 0 then true
+  else let
+    val ok = ast_fuzz(cur_seed, steps)
+  in
+    if not(ok) then false
+    else test_fuzz_seeds_left(left - 1, iadd(cur_seed, 777), steps)
+  end
 
 fun test_atx1(): bool = ast_expect("# Hi", "H1[0,4](Mark[0,2] Text[2,4])")
 fun test_atx2(): bool = ast_expect("## Title", "H2[0,8](Mark[0,3] Text[3,8])")
@@ -181,7 +177,7 @@ fun tests_gold(): bool =
 implement ast_selftest() = let
   val b_ok = tests_basic()
   val g_ok = tests_gold()
-  val f_ok = test_fuzz_seeds_with_fuel(airlock_nat(MAX_REC_FUEL), 101, 0, 50)
+  val f_ok = test_fuzz_seeds_left(20, 101, 50)
   val ok = b_ok andalso g_ok andalso f_ok
 in
   if ok then 1 else 0

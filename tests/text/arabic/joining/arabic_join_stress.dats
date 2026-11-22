@@ -12,13 +12,13 @@ staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/core/glyph_arabic.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "text/arabic/joining/arabic_join_contracts.sats"
-fun fill{n:nat} .<n>. (n: int(n),source: !Buf,expected: !Buf,i: int): void =
-  if n = 0 then () else let
+fun fill{c,n,i:nat} .<n>. (n: int(n),source: !BufN(c),expected: !Buf,i: int(i)): void =
+  if n = 0 then () else if 2*i+2 <= bufn_capacity(source) then let
     val edge=ieq(i,0) orelse ieq(i,32767)
-    val ()=buf_set(source,imul(i,2),if edge then 216 else 217)
-    val ()=buf_set(source,iadd(imul(i,2),1),if edge then 168 else 142)
+    val ()=bufn_set(source,2*i,if edge then 216 else 217)
+    val ()=bufn_set(source,2*i+1,if edge then 168 else 142)
     val ()=ot_fixture_put16(expected,imul(i,2),if ieq(i,0) then 1 else if ieq(i,32767) then 4 else 0)
-  in fill(n-1,source,expected,iadd(i,1)) end
+  in fill(n-1,source,expected,i+1) end else ()
 fun check(map: !PropertyMap(3),plan: !ArabicMaskPlan,source: !Buf,expected: !Buf): int =
   case+ text_decode(source,buf_len(source)) of
   | ~InvalidTextSpan() => 1 | ~DecodedText(text) => let
@@ -27,8 +27,9 @@ fun check(map: !PropertyMap(3),plan: !ArabicMaskPlan,source: !Buf,expected: !Buf
     val ()=glyph_run_dispose(run) and ()=scalar_dispose(text)
   in errors end
 implement arabic_test_stress(map,plan) = let
-  val source=buf_make(WORD16_MODULUS) and expected=buf_make(65544)
+  val source=bufn_make(WORD16_MODULUS) and expected=buf_make(65544)
   val ()=fill(WORD16_SIGN_BIT,source,expected,0)
+  val source=buf_index_close(source)
   val ()=buf_set_len(source,WORD16_MODULUS) and ()=buf_set_len(expected,65544)
   val errors=check(map,plan,source,expected)
   val ()=buf_free(source) and ()=buf_free(expected)

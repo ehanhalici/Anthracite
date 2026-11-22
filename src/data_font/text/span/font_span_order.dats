@@ -12,5 +12,5 @@ implement font_span_order(assets,layout) = let
   val final=font_span_order_tail(layout,seen,initial)
   val ()=buf_free(map) and ()=buf_free(seen) and ()=bidi_order_dispose(visual)
   val+ @FontSpanLayout(analysis,spans,owners,rows,indices,count,total,dir)=layout
-  val ()=total := final.x prval ()=fold@(layout)
-in () end
+  val ()=if final.ok then total := final.x else () prval ()=fold@(layout)
+in final.ok end

@@ -14,8 +14,9 @@ fun dispatch{c,d:nat}(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run
 fun selected{c,d:nat}(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
   output: &Buf >> Buf,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = let
-  val h=glyph_substitution_entry_header(e) and current=glyph_run_query(run,node)
-in if not(glyph_pass_selected(o.selection,current.core.mask)) orelse not(glyph_metadata_allows_core(b,m,h.flags,h.markSet,current.core))
+  val info=glyph_substitution_entry_info(e) and current=glyph_run_query(run,node) val h=info.header
+in if info.vacant then glyph_substitution_fault(GlyphPassReference())
+  else if not(glyph_pass_selected(o.selection,current.core.mask)) orelse not(glyph_metadata_allows_core(b,m,h.flags,h.markSet,current.core))
   then glyph_substitution_unchanged(current.links.next)
   else if igt(h.count,remaining) then glyph_substitution_fault(GlyphPassCapacity()) else let
     val ()=remaining := isub(remaining,h.count)
@@ -23,12 +24,13 @@ in if not(glyph_pass_selected(o.selection,current.core.mask)) orelse not(glyph_m
 implement glyph_substitution_step(b,g,m,run,o,lookup,node,w,arena,output,glyphs,nodes,weights,maximum,remaining) = let
   val+ OtSubstitutionGraph(font,glyphCount,limits,entries)=g
   val+ OtSubstitutionGraphEntries(pf,gc | rows,count,filled)=entries
-  val current=glyph_run_query(run,node)
-in if ilt(lookup,0) orelse ige(lookup,count) orelse not(present(current.kind))
-  then glyph_substitution_fault(GlyphPassReference()) else let
+  val current=glyph_run_query(run,node) val l=airlock_int(lookup)
+in if l < 0 then glyph_substitution_fault(GlyphPassReference())
+  else if l >= count then glyph_substitution_fault(GlyphPassReference())
+  else if not(present(current.kind)) then glyph_substitution_fault(GlyphPassReference()) else let
     var loan: OtSubstitutionGraphEntry=SubstitutionGraphVacant()
-    val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(airlock_below(lookup,count)),loan)
+    val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(l),loan)
     val result=selected(b,loan,m,run,o,node,w,arena,output,glyphs,nodes,weights,maximum,remaining)
-    val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(airlock_below(lookup,count)),loan)
+    val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(l),loan)
     val ()=ot_substitution_graph_entry_dispose(loan)
   in result end end

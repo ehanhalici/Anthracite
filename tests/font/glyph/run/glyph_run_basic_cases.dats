@@ -20,16 +20,16 @@ fun single(run: GlyphRun(1),errors: &int >> _): GlyphRun(1) = let
   val ()=if ieq(v.core.glyph,0) then () else errors := iadd(errors,1)
 in run end
 fun expanded(run: GlyphRun(1),errors: &int >> _): GlyphRun(1) = let
-  val output=buf_make(12)
-  val ()=buf_set32(output,0,3) and ()=buf_set32(output,1,4) and ()=buf_set32(output,2,5)
+  val output=bufn_make(12)
+  val ()=bufn_set32(output,0,3) and ()=bufn_set32(output,1,4) and ()=bufn_set32(output,2,5)
   val run=run_test_take(glyph_run_multiple(run,0,output,3),run_test_updated,errors)
   val checked=check_source(run,0,3,~1,2)+check_source(run,2,4,0,3)+check_source(run,3,5,2,1)
   val meta=glyph_run_meta(run)
   val ()=errors := iadd(errors,iadd(checked,if ieq(meta.used,4) andalso ieq(meta.live,4) andalso ieq(meta.tail,1) then 0 else 1))
-  val ()=buf_set32(output,0,77) and ()=buf_set32(output,1,128)
+  val ()=bufn_set32(output,0,77) and ()=bufn_set32(output,1,128)
   val run=run_test_take(glyph_run_multiple(run,0,output,3),run_test_rejected,errors)
   val ()=errors := iadd(errors,check_source(run,0,3,~1,2))
-  val ()=buf_free(output)
+  val ()=bufn_free(output)
 in run end
 fun rejected(run: GlyphRun(1),errors: &int >> _): GlyphRun(1) = let
   val run=run_test_take(glyph_run_single(run,0,128),run_test_rejected,errors)
@@ -40,15 +40,15 @@ fun rejected(run: GlyphRun(1),errors: &int >> _): GlyphRun(1) = let
 in run end
 fun capacity(): int = let var errors: int=0
   val run=glyph_run_substitute(run_test_nominal(2,2,errors))
-  val output=buf_make(8)
-  val ()=buf_set32(output,0,77) and ()=buf_set32(output,1,78)
+  val output=bufn_make(8)
+  val ()=bufn_set32(output,0,77) and ()=bufn_set32(output,1,78)
   val run=run_test_take(glyph_run_multiple(run,0,output,2),run_test_rejected,errors)
   val run=run_test_take(glyph_run_multiple(run,0,output,0),run_test_rejected,errors)
   val run=run_test_take(glyph_run_multiple(run,0,output,SIGNED_INT_MAX_VALUE),run_test_rejected,errors)
   val v=glyph_run_query(run,0) val meta=glyph_run_meta(run)
   val ()=if ieq(v.core.glyph,10) andalso ieq(v.links.next,1) andalso ieq(meta.used,2)
     andalso ieq(meta.live,2) then () else errors := iadd(errors,1)
-  val ()=buf_free(output) and ()=glyph_run_dispose(run)
+  val ()=bufn_free(output) and ()=glyph_run_dispose(run)
 in errors end
 implement run_test_basic() = let var errors: int=0
   val run=run_test_nominal(2,2,errors)

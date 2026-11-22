@@ -96,10 +96,7 @@ fun simple_outline(b: !Buf): void = let
   val () = fixture_put16(b,364,100)
   val () = fixture_put16(b,366,100)
   val () = fixture_put16(b,368,3)
-  val () = buf_set(b,372,1)
-  val () = buf_set(b,373,1)
-  val () = buf_set(b,374,1)
-  val () = buf_set(b,375,1)
+  val () = fixture_put32(b,372,16843009) (* four flag bytes of 1 *)
   val () = fixture_put16(b,378,100)
   val () = fixture_put16(b,382,65436)
 in fixture_put16(b,388,100) end

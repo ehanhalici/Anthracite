@@ -1,21 +1,25 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
 fun marks_fixture_failed(): int = anth_die_int()
-fun copy{n:nat} .<n>. (left: int(n),source: string,b: !Buf,index: int): void =
-  if left = 0 then () else let val ()=buf_set(b,index,c_str_byte(source,index)) in copy(left-1,source,b,iadd(index,1)) end
-fun words{n:nat} .<n>. (left: int(n),b: !Buf,p: int,en: int,output: !Buf,index: int): int =
-  if ige(text_skip_space(b,p,en),en) then index else if left = 0 then marks_fixture_failed() else let
+fun copy{c,n,i:nat} .<n>. (left: int(n),source: string,b: !BufN(c),index: int(i)): void =
+  if left = 0 then () else if index < bufn_capacity(b) then let val ()=bufn_set(b,index,c_str_byte(source,index)) in copy(left-1,source,b,index+1) end else ()
+fun words{d,n,i:nat} .<n>. (left: int(n),b: !Buf,p: int,en: int,output: !BufN(d),index: int(i)): int =
+  if ige(text_skip_space(b,p,en),en) then index else if left = 0 then marks_fixture_failed()
+  else if 4*index+4 <= bufn_capacity(output) then let
     var next: int=text_skip_space(b,p,en) val cp=text_hex(b,next,en)
-    val ()=buf_set32(output,index,cp)
-  in words(left-1,b,next,en,output,iadd(index,1)) end
-implement marks_test_words(source) = let val length=c_strlen(source) val b=buf_make(length)
-  val ()=copy(airlock_nat(length),source,b,0) val output=buf_make(imul(length,4))
+    val ()=bufn_set32(output,index,cp)
+  in words(left-1,b,next,en,output,index+1) end else index
+implement marks_test_words(source) = let val length=c_strlen(source) val bn=bufn_make(airlock_pos(imax(length,1)))
+  val ()=copy(airlock_nat(length),source,bn,0) val b=buf_index_close(bn)
+  val output=bufn_make(airlock_pos(imax(imul(length,4),1)))
   val count=words(airlock_nat(iadd(length,1)),b,0,length,output,0)
+  val output=buf_index_close(output)
   val ()=buf_set_len(output,imul(count,4)) and ()=buf_free(b)
 in output end
-fun spans{n:nat} .<n>. (left: int(n),starts: !Buf,ends: !Buf,index: int): void =
-  if left = 0 then () else let val ()=buf_set32(starts,index,imul(index,4))
-    val ()=buf_set32(ends,index,imul(iadd(index,1),4)) in spans(left-1,starts,ends,iadd(index,1)) end
+fun spans{c,d,n,i:nat} .<n>. (left: int(n),starts: !BufN(c),ends: !BufN(d),index: int(i)): void =
+  if left = 0 then () else if 4*index+4 <= bufn_capacity(starts) then
+    (if 4*index+4 <= bufn_capacity(ends) then let val ()=bufn_set32(starts,index,imul(index,4))
+      val ()=bufn_set32(ends,index,imul(iadd(index,1),4)) in spans(left-1,starts,ends,index+1) end else ()) else ()
 implement marks_test_source(source) = let val values=marks_test_words(source) val count=idiv(buf_len(values),4)
-  val starts=buf_make(imul(count,4)) and ends=buf_make(imul(count,4))
+  val starts=bufn_make(airlock_pos(imax(imul(count,4),1))) and ends=bufn_make(airlock_pos(imax(imul(count,4),1)))
   val ()=spans(airlock_nat(count),starts,ends,0)
-in ScalarText(values,starts,ends,count,0) end
+in ScalarText(values,buf_index_close(starts),buf_index_close(ends),count,0) end

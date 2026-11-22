@@ -17,21 +17,25 @@ fun draw(f: !Font,r: !Rend,g: gmet): void = let
   val w=n_i2d(font_atlas_w(f)) and h=n_i2d(font_atlas_h(f))
 in rend_quad(r,font_tex(f),ShadeAlpha(),20,20,g.bw,g.bh,n_i2d(g.x0)/w,n_i2d(g.y0)/h,
   n_i2d(iadd(g.x0,g.bw))/w,n_i2d(iadd(g.y0,g.bh))/h,col_white()) end
-fun changed{n:nat} .<n>. (left: int(n),b: !Buf,bg: !Buf,i: int): int = if left = 0 then 0 else let
-  val at=imul(i,4)
-  val different=ine(buf_get(b,at),buf_get(bg,0)) orelse ine(buf_get(b,at+1),buf_get(bg,1))
-    orelse ine(buf_get(b,at+2),buf_get(bg,2)) orelse ine(buf_get(b,at+3),buf_get(bg,3))
-in iadd(if different then 1 else 0,changed(left-1,b,bg,iadd(i,1))) end
+(* One RGBA pixel of b at pixel index i against the 1x1 background pixel; a short buffer counts as changed. *)
+fun pixel_differs{c,d,i:nat}(b: !BufN(c),bg: !BufN(d),i: int(i)): bool =
+  if 4*i+4 <= bufn_capacity(b) then (if bufn_capacity(bg) >= 4 then
+    ine(bufn_get(b,4*i),bufn_get(bg,0)) orelse ine(bufn_get(b,4*i+1),bufn_get(bg,1))
+    orelse ine(bufn_get(b,4*i+2),bufn_get(bg,2)) orelse ine(bufn_get(b,4*i+3),bufn_get(bg,3)) else true) else true
+fun changed{c,d,n,i:nat} .<n>. (left: int(n),b: !BufN(c),bg: !BufN(d),i: int(i)): int = if left = 0 then 0 else let
+  val different=pixel_differs(b,bg,i)
+in iadd(if different then 1 else 0,changed(left-1,b,bg,i+1)) end
 fun reference(f: !Font,r: !Rend,g: gmet,errors: &int >> _): Buf = let
   val b=buf_make(imul(imul(g.bw,g.bh),4))
   val background=buf_make(4)
   val ()=rend_begin(r,640,480) and ()=font_gl_read_pixels(background,1,1)
   val ()=draw(f,r,g) and ()=rend_flush(r)
   val ()=font_gl_read_pixels(b,g.bw,g.bh)
-  val ink=changed(airlock_nat(imul(g.bw,g.bh)),b,background,0)
+  val bi=buf_index_open(b) and bgi=buf_index_open(background)
+  val ink=changed(airlock_nat(imul(g.bw,g.bh)),bi,bgi,0)
   val ()=if igt(ink,0) then () else errors := errors+1
-  val ()=buf_free(background)
-in b end
+  val ()=bufn_free(bgi)
+in buf_index_close(bi) end
 fun overflow(f: !Font,r: !Rend,g: gmet,errors: &int >> _): Buf = let
   val b=buf_make(imul(imul(g.bw,g.bh),4))
   val ()=rend_begin(r,640,480) and ()=draw(f,r,g)
@@ -40,15 +44,17 @@ fun overflow(f: !Font,r: !Rend,g: gmet,errors: &int >> _): Buf = let
   val ()=if igt(next.bw,0) andalso igt(next.bh,0) then () else errors := errors+1
   val ()=font_gl_read_pixels(b,g.bw,g.bh)
 in b end
-fun compare{n:nat} .<n>. (left: int(n),a: !Buf,b: !Buf,i: int,acc: int): int = if left = 0 then acc else
-  compare(left-1,a,b,iadd(i,1),iadd(acc,if ieq(buf_get(a,i),buf_get(b,i)) then 0 else 1))
+fun compare{c,d,n,i:nat} .<n>. (left: int(n),a: !BufN(c),b: !BufN(d),i: int(i),acc: int): int = if left = 0 then acc else
+  if i < bufn_capacity(a) then (if i < bufn_capacity(b) then
+    compare(left-1,a,b,i+1,iadd(acc,if ieq(bufn_get(a,i),bufn_get(b,i)) then 0 else 1)) else iadd(acc,1)) else iadd(acc,1)
 implement id_test_atlas(r,path) = let
   val f=font_open() val loaded=font_use_file(f,path)
   var errors: int=0
   val g=id_test_read(f,r,GlyphPrimaryFace(),cmap_gid(f,65),errors)
   val expected=reference(f,r,g,errors) and actual=overflow(f,r,g,errors)
-  val ()=errors := errors+compare(airlock_nat(buf_cap(expected)),expected,actual,0,0)
+  val ei=buf_index_open(expected) and ai=buf_index_open(actual)
+  val ()=errors := errors+compare(airlock_nat(bufn_capacity(ei)),ei,ai,0,0)
   val ()=if loaded andalso igt(g.bw,0) andalso igt(g.bh,0) then () else errors := errors+1
-  val ()=buf_free(expected) and ()=buf_free(actual)
+  val ()=bufn_free(ei) and ()=bufn_free(ai)
   val ()=rend_flush(r) and ()=font_free(f)
 in errors end

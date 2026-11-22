@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/doc_visual.sats"
 staload "data_ast/layout/layout_internal.sats"
@@ -27,14 +28,16 @@ staload "os/selftest_fixture.sats"
 
 (* Selection fill as read back from GL: RGB bytes of col_sel() (RGBA, red in the top byte). *)
 fun sel_channel{s:nat | s < 32}(shift: int s): int = g0uint2int_uint_int(g0uint_land_uint(g0uint_lsr_uint(col_sel(),shift),255u))
-fun is_selection_rgb(image: !Buf,at: int): bool =
-  ieq(buf_get(image,at),sel_channel(24)) andalso ieq(buf_get(image,iadd(at,1)),sel_channel(16))
-  andalso ieq(buf_get(image,iadd(at,2)),sel_channel(8))
+(* Pixel i of an RGBA image is the selection colour; a pixel past the buffer is not. *)
+fun is_selection_rgb{c,i:nat}(image: !BufN(c),i: int(i)): bool =
+  if 4*i+3 <= bufn_capacity(image) then
+    ieq(bufn_get(image,4*i),sel_channel(24)) andalso ieq(bufn_get(image,4*i+1),sel_channel(16))
+    andalso ieq(bufn_get(image,4*i+2),sel_channel(8)) else false
 extern fun native_visual_layout_cases(f: !Font,r: !Rend): int = "ext#native_visual_layout_cases"
-fun bytes(s: string): Buf = let val n=c_strlen(s) val b=buf_make(n)
-  fun copy{k:nat} .<k>. (left: int(k),s: string,b: !Buf,i: int): void =
-    if left = 0 then () else let val ()=buf_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,iadd(i,1)) end
-  val ()=copy(airlock_nat(n),s,b,0) val ()=buf_set_len(b,n)
+fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
+  fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void =
+    if left = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
+  val ()=copy(airlock_nat(n),s,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
 in b end
 fun rows{n:nat} .<n>. (left: int(n),snapshot: !VisualRows,i: int,acc: int): int =
   if left = 0 then acc else let val row=visual_rows_at(snapshot,i)
@@ -47,20 +50,21 @@ fun snapshot(d: !Doc): int = let val state=doc_visual_take(d)
   in rows(airlock_nat(n),s,0,0) end
   val ()=doc_visual_put(d,state)
 in errors end
-fun pixel{n:nat} .<n>. (left: int(n),image: !Buf,i: int,height: int,found: &int >> _,acc: int): int =
-  if left = 0 then acc else let val at=imul(i,4)
-    val blue=is_selection_rgb(image,at)
+fun pixel{c,n,i:nat} .<n>. (left: int(n),image: !BufN(c),i: int(i),height: int,found: &int >> _,acc: int): int =
+  if left = 0 then acc else let
+    val blue=is_selection_rgb(image,i)
     val x=imod(i,128) val y=isub(127,idiv(i,128))
     val ()=if blue then found := iadd(found,1) else ()
     val error=if blue andalso (ige(x,90) orelse ige(y,height)) then 1 else 0
-  in pixel(left-1,image,iadd(i,1),height,found,iadd(acc,error)) end
+  in pixel(left-1,image,i+1,height,found,iadd(acc,error)) end
 fun selection(f: !Font,r: !Rend,d: !Doc,lh: int,endpos: int): int = let
   val ()=doc_set_caret_move(d,0) val ()=doc_set_caret_extend(d,endpos)
   val ()=rend_begin(r,640,480) var scratch=buf_make(256)
   val ()=visual_draw_selection(f,r,d,20,20,0,lh,scratch) val ()=rend_flush(r)
   val image=buf_make(WORD16_MODULUS) val ()=font_gl_read_pixels(image,128,128) var found: int=0
-  val errors=pixel(airlock_nat(16384),image,0,doc_line_step(d,0),found,0)
-  val ()=buf_free(image) val ()=buf_free(scratch)
+  val pixels=buf_index_open(image)
+  val errors=pixel(airlock_nat(16384),pixels,0,doc_line_step(d,0),found,0)
+  val ()=bufn_free(pixels) val ()=buf_free(scratch)
 in iadd(errors,if igt(found,0) then 0 else 1) end
 fun caret(f: !Font,d: !Doc,lh: int): int = let var scratch=buf_make(256)
   val ()=doc_set_caret_move(d,0)
@@ -76,12 +80,10 @@ fun font_scope(f: !Font,r: !Rend,d: !Doc,lh: int,endpos: int): int = let var scr
   val pixels=selection(f,r,d,font_line_h(f),endpos)
   val ()=font_set_px(f,old) val ()=buf_free(scratch)
 in iadd(pixels,if restored then 0 else 1) end
-fun equal{n:nat} .<n>. (left: int(n),b: !Buf,s: string,i: int): bool =
-  if left = 0 then true else ieq(buf_get(b,i),c_str_byte(s,i)) andalso equal(left-1,b,s,iadd(i,1))
 fun projected{b:bool}(state: !option_vt(VisualRows,b)): int = case+ state of
   | None_vt() => 1 | Some_vt(rows) => let val+ VisualRows(text,map,lines,data,n,key,plans)=rows
     val expected="İŞ Başlık\n" val length=c_strlen(expected)
-  in if ieq(buf_len(text),length) andalso equal(airlock_nat(length),text,expected,0) then 0 else 1 end
+  in if ieq(buf_len(text),length) andalso text_token_is(text,0,length,expected) then 0 else 1 end
 fun markdown(f: !Font,r: !Rend): int = let val d=doc_open() val b=bytes("**İŞ** [[note|Başlık]]\n")
   val ()=doc_insert_buf(d,b,buf_len(b)) val ()=buf_free(b)
   val ()=visual_layout_prepare(f,r,d,90,ViewRead) val state=doc_visual_take(d)
@@ -119,9 +121,10 @@ in
 end
 
 fun unshapeable_metrics_guard(f: !Font): int = let
-  val bad = buf_make(2)
-  val () = buf_set(bad, 0, 255)
-  val () = buf_set(bad, 1, 254)
+  val raw = bufn_make(2)
+  val () = bufn_set(raw, 0, 255)
+  val () = bufn_set(raw, 1, 254)
+  val bad = buf_index_close(raw)
   val () = buf_set_len(bad, 2)
   val (flags, advances) = font_text_wrap_metrics(f, bad, 2)
   val ok = ige(buf_cap(flags), 2) andalso ige(buf_cap(advances), 12) andalso ieq(buf_get32(advances, 0), 0)
@@ -226,14 +229,14 @@ fun wrap_scale(f: !Font,r: !Rend,words: int): int = let
   val ()=println!("event=wrap_scale words=",words," rows=",count," shapes=",calls," limit=",limit)
   val ()=performance_enable(0) val ()=doc_free(d)
 in errors end
-fun clip_pixels{n:nat} .<n>. (left: int(n),pixels: !Buf,i: int,acc: int): int =
+fun clip_pixels{c,n,i:nat} .<n>. (left: int(n),pixels: !BufN(c),i: int(i),acc: int): int =
   if left = 0 then acc else let
-    val x=imod(i,128) val y=isub(127,idiv(i,128)) val at=imul(i,4)
-    val white=ieq(buf_get(pixels,at),255) andalso ieq(buf_get(pixels,iadd(at,1)),255)
-      andalso ieq(buf_get(pixels,iadd(at,2)),255)
+    val x=imod(i,128) val y=isub(127,idiv(i,128))
+    val white=if 4*i+3 <= bufn_capacity(pixels) then
+      ieq(bufn_get(pixels,4*i),255) andalso ieq(bufn_get(pixels,4*i+1),255) andalso ieq(bufn_get(pixels,4*i+2),255) else false
     val inside=ige(x,16) andalso ilt(x,80) andalso ige(y,32) andalso ilt(y,96)
     val error=if white = inside then 0 else 1
-  in clip_pixels(left-1,pixels,iadd(i,1),iadd(acc,error)) end
+  in clip_pixels(left-1,pixels,i+1,iadd(acc,error)) end
 fun nested_clips(r: !Rend): int = let
   val ()=rend_begin(r,128,128)
   val ()=rend_clip_push(r,16,32,64,64) val ()=rend_clip_push(r,0,0,128,128)
@@ -241,12 +244,12 @@ fun nested_clips(r: !Rend): int = let
   val ()=rend_clip_push(r,0,0,8,8)
   val ()=rend_rect(r,0,0,128,128,0xFF0000FFu) val ()=rend_clip_pop(r)
   val ()=rend_clip_pop(r) val ()=rend_rect(r,0,0,8,8,0x00FF00FFu)
-  val ()=rend_flush(r) val pixels=buf_make(imul(imul(128,128),4))
-  val ()=font_gl_read_raw(0,0,128,128,GL_RGBA,GL_UNSIGNED_BYTE,buf_ptr(pixels))
+  val ()=rend_flush(r) val pixels=bufn_make(65536)
+  val ()=font_gl_read_raw(0,0,128,128,GL_RGBA,GL_UNSIGNED_BYTE,bufn_ptr(pixels))
   val errors=clip_pixels(16384,pixels,0,0)
-  val restored=ieq(buf_get(pixels,imul(imul(127,128),4)),0)
-    andalso ieq(buf_get(pixels,iadd(imul(imul(127,128),4),1)),255)
-  val ()=buf_free(pixels)
+  val restored=ieq(bufn_get(pixels,65024),0)
+    andalso ieq(bufn_get(pixels,65025),255)
+  val ()=bufn_free(pixels)
 in iadd(errors,if restored then 0 else 1) end
 fun warm_layout(f: !Font,r: !Rend): int = let
   val d=doc_open() val source=bytes("plain text\n") val length=buf_len(source)
@@ -404,19 +407,19 @@ fun selection_x(f: !Font,r: !Rend,tabs: !Tabs): int = case+ tabs of
   | TNil() => 0 | TCons(d,p,t,s,rest) => let val node=first_embed(airlock_nat(doc_nnodes(d)),d,0)
     val indent=imul(doc_node_depth(d,node),20) val x=iadd(editor_colx(f,r,0,640),indent)
   in editor_colx(f,r,x,isub(doc_visual_width(d),indent)) end
-fun selection_pixels{n:nat} .<n>. (left: int(n),pixels: !Buf,i: int,bottom: int,found: &int >> _,errors: int): int =
-  if left = 0 then errors else let val at=imul(i,4)
-    val selected=is_selection_rgb(pixels,at)
+fun selection_pixels{c,n,i:nat} .<n>. (left: int(n),pixels: !BufN(c),i: int(i),bottom: int,found: &int >> _,errors: int): int =
+  if left = 0 then errors else let
+    val selected=is_selection_rgb(pixels,i)
     val y=isub(479,idiv(i,640)) val ()=if selected then found := iadd(found,1) else ()
     val error=if selected andalso ige(y,bottom) then 1 else 0
-  in selection_pixels(left-1,pixels,iadd(i,1),bottom,found,iadd(errors,error)) end
+  in selection_pixels(left-1,pixels,i+1,bottom,found,iadd(errors,error)) end
 fun selection_ink(f: !Font,r: !Rend,tabs: !Tabs,root: !Buf,cache: &Cache >> _,scratch: &Buf >> _): int = let
   val ()=selection_parent_draw(f,r,tabs,root,cache,scratch)
-  val pixels=buf_make(imul(imul(640,480),4))
-  val ()=font_gl_read_raw(0,0,640,480,GL_RGBA,GL_UNSIGNED_BYTE,buf_ptr(pixels))
+  val pixels=bufn_make(1228800)
+  val ()=font_gl_read_raw(0,0,640,480,GL_RGBA,GL_UNSIGNED_BYTE,bufn_ptr(pixels))
   val bottom=selection_top(tabs,1) var found: int=0
   val errors=selection_pixels(307200,pixels,0,isub(bottom,4),found,0)
-  val ()=buf_free(pixels)
+  val ()=bufn_free(pixels)
 in iadd(errors,if igt(found,0) then 0 else 1) end
 fun selected_info{n:nat} .<n>. (left: int(n),cache: !Cache): Option_vt(EmbeddedSelection) =
   if left = 0 then None_vt() else case+ cache of | CNil() => None_vt() | CSelection(info,path,rest) => Some_vt(info)
@@ -445,7 +448,7 @@ fun selection_drag(f: !Font,r: !Rend,tabs: !Tabs,root: !Buf,cache: &Cache >> _,s
   val candidate=not(cache_embed_selection_dragged(cache))
   val extended=tabs_embed_select(f,r,tabs,0,iadd(x,width),iadd(top,1),0,640,font_line_h(f),root,cache,scratch,true)
   var clipboard: Buf=buf_make(0) val copied=cache_copy_embed_selection(cache,clipboard)
-  val content=ieq(buf_len(clipboard),5) andalso equal(5,clipboard,"alpha",0)
+  val content=ieq(buf_len(clipboard),5) andalso text_token_is(clipboard,0,5,"alpha")
   val pinned=selected_view_pin(f,r,tabs,root,cache)
   val dragged=cache_embed_selection_dragged(cache) val ink=selection_ink(f,r,tabs,root,cache,scratch)
   val returned=tabs_embed_select(f,r,tabs,0,x,iadd(top,1),0,640,font_line_h(f),root,cache,scratch,true)
@@ -522,14 +525,13 @@ in if not(created) then let val ()=buf_free(root) in 1 end else let
     val removed=fs_unlink(buf_cstr(path)) val closed=fs_rmdir(buf_cstr(root))
     val ()=buf_free(path) val ()=buf_free(root)
   in iadd(nesting,iadd(errors,if ieq(removed,0) andalso ieq(closed,0) then 0 else 1)) end end
-fun blue_y_span{n:nat} .<n>. (left: int(n), image: !Buf, i: int, min_y: &int >> _, max_y: &int >> _): void =
+fun blue_y_span{c,n,i:nat} .<n>. (left: int(n), image: !BufN(c), i: int(i), min_y: &int >> _, max_y: &int >> _): void =
   if left = 0 then () else let
-    val at = imul(i, 4)
-    val blue = is_selection_rgb(image, at)
+    val blue = is_selection_rgb(image, i)
     val y = isub(127, idiv(i, 128))
     val () = if blue then (min_y := imin(min_y, y); max_y := imax(max_y, y)) else ()
   in
-    blue_y_span(left - 1, image, iadd(i, 1), min_y, max_y)
+    blue_y_span(left - 1, image, i + 1, min_y, max_y)
   end
 
 fun live_preview_heading_selection(f: !Font, r: !Rend): int = let
@@ -580,8 +582,9 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): int = let
   val () = font_gl_read_pixels(image, 128, 128)
   var min_y: int = 128
   var max_y: int = ~1
-  val () = blue_y_span(airlock_nat(16384), image, 0, min_y, max_y)
-  val () = buf_free(image)
+  val pixels = buf_index_open(image)
+  val () = blue_y_span(airlock_nat(16384), pixels, 0, min_y, max_y)
+  val () = bufn_free(pixels)
   val ok_sel_h = ige(max_y, min_y) andalso igt(iadd(isub(max_y, min_y), 1), lh)
   val () = doc_free(d)
   val () = font_set_px(f, old_px)

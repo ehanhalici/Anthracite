@@ -28,8 +28,9 @@ fun filled(): int = let
 in if ok then 0 else 1 end
 fun invalid_fields(): int = let
   val b=reverse_fixture()
-  val fields=buf_make(4)
-  val ()=buf_set32(fields,0,SIGNED_INT_MAX_VALUE)
+  val fb=bufn_make(4)
+  val ()=bufn_set32(fb,0,SIGNED_INT_MAX_VALUE)
+  val fields=buf_index_close(fb)
   val ()=buf_set_len(fields,4)
   val errors: int=case+ ot_cov_cache_read(b,ot_fixture_span(b),fields,20,10) of
     | ~CoverageCacheRejected(e) => 0

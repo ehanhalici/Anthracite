@@ -15,10 +15,11 @@ staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
 
 fun input(): Buf = let
-  val b=buf_make(24)
-  val ()=buf_set32(b,0,1) and ()=buf_set32(b,1,2) and ()=buf_set32(b,2,5)
-  val ()=buf_set32(b,3,6) and ()=buf_set32(b,4,7) and ()=buf_set32(b,5,8)
-in b end
+  val b=bufn_make(24)
+  val ()=bufn_set32(b,0,1) and ()=bufn_set32(b,1,2) and ()=bufn_set32(b,2,5)
+  val ()=bufn_set32(b,3,6) and ()=bufn_set32(b,4,7) and ()=bufn_set32(b,5,8)
+in buf_index_close(b) end
+fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 16 then bufn_set32(b,3,9) else ()
 fun actions{kind:int}(b: !Buf,r: OtContextMatch(kind)): int =
   if not(r.matched) orelse ine(r.inputCount,2) orelse ine(r.actionCount,2) then 1 else let
     val first=ot_context_action(b,r,0)
@@ -36,13 +37,15 @@ fun bounded{kind:int}(b: !Buf,p: !OtContextProgram(kind),v: !Buf,which: ContextF
     andalso ieq(limits.input,2) andalso ieq(limits.back,context) andalso ieq(limits.look,context)
 in iadd(actions(b,exact),if valid then 0 else 1) end
 fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),which: ContextFixture): int = let
-  val v=input()
+  var v: Buf=input()
   val bounded_errors=bounded(b,p,v,which)
   val r=ot_context_match(b,p,v,6,2)
   val boundary=ot_context_match(b,p,v,7,2)
   val before=ot_context_match(b,p,v,6,~1)
   val miss=ot_context_match(b,p,v,6,0)
-  val ()=buf_set32(v,3,9)
+  val ()=buf_index_var(v)
+  val ()=poke(v)
+  val ()=buf_unindex_var(v)
   val changed=ot_context_match(b,p,v,6,2)
   val expected=context_fixture_classes(which)
   val ()=buf_free(v)
