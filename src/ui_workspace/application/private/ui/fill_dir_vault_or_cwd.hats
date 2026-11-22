@@ -86,26 +86,12 @@ in
   buf_free(shown)
 end
 
-fun copy_node_file_fuel_exhausted(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void = anth_die_void()
-
 fun copy_node_file_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | @TNil() => let
-        val () = buffer_preserve(clip)
-      in
-        fold@(ts)
-      end
-    | @TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(i, idx) then copy_node_here(doc, ni, vault, clip)
-                 else copy_node_file_with_fuel(recfuel - 1, rest, idx, ni, vault, clip, iadd(i, 1))
-        val () = seen_buf(path)
-        val () = seen_buf(title)
-        val () = seen_int(sc)
-      in
-        fold@(ts)
-      end
-  ) else copy_node_file_fuel_exhausted(ts, idx, ni, vault, clip, i)
+  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ ts of
+  | TNil() => buffer_preserve(clip)
+  | TCons(doc, _, _, _, rest) =>
+    if ieq(i, idx) then copy_node_here(doc, ni, vault, clip)
+    else copy_node_file_with_fuel(recfuel - 1, rest, idx, ni, vault, clip, iadd(i, 1))
 
 fun copy_node_file(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void = copy_node_file_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, ni, vault, clip, i)
 
@@ -135,23 +121,23 @@ fun node_field(doc: !Doc, ni: int, field: int): int =
     0
   end
 
-fun del_node_fuel_exhausted(ts: Tabs, idx: int, ni: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
+(* In place: deletes node ni of tab idx; the tabs before it are touched. *)
+fun del_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: &Tabs >> _, idx: int, ni: int): void =
+  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ ts of
+  | TNil() => ()
+  | @TCons(doc, path, title, sc, rest) => let
+      val a = node_field(doc, ni, 1)
+      val b = node_field(doc, ni, 2)
+      val go = ieq(idx, 0) andalso ige(ni, 0)
+      val () = span_if(doc, a, b, toggle_of(go))
+    in
+      if ieq(idx, 0) then let prval () = fold@(ts) in () end
+      else let val () = del_node_with_fuel(recfuel - 1, rest, isub(idx, 1), ni) prval () = fold@(ts) in () end
+    end
 
-fun del_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int, ni: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val a = node_field(doc, ni, 1)
-        val b = node_field(doc, ni, 2)
-        val go = ieq(idx, 0) andalso ige(ni, 0)
-        val () = span_if(doc, a, b, toggle_of(go))
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest) else TCons(doc, path, title, sc, del_node_with_fuel(recfuel - 1, rest, isub(idx, 1), ni))
-      end
-  ) else del_node_fuel_exhausted(ts, idx, ni)
-
-fun del_node(ts: Tabs, idx: int, ni: int): Tabs = del_node_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, ni)
+fun del_node(ts: Tabs, idx: int, ni: int): Tabs = let
+  var cells = ts val () = del_node_with_fuel(airlock_nat(MAX_REC_FUEL), cells, idx, ni)
+in cells end
 
 fun del_go(ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
   if is_on(go) then del_node(ts, idx, ni) else ts

@@ -99,43 +99,38 @@ fun dump_int(dst: &Buf >> _, v: int): void =
   end else if v = 0 then dump_char(dst, 48)
   else dump_digits(dst, airlock_nat(v))
 
-fun dump_children_fuel_exhausted(d: !Doc, c: int, dst: &Buf >> _): void = anth_die_void()
-fun dump_node_fuel_exhausted(d: !Doc, i: int, dst: &Buf >> _): void = anth_die_void()
+fun node_valid(d: !Doc, i: int): bool = i >= 0 andalso i < doc_nnodes(d)
+fun dump_label(d: !Doc, i: int, dst: &Buf >> _): void = let
+  val () = dump_str(dst, kind_name(doc_node_kind(d, i)))
+  val () = dump_char(dst, 91)
+  val () = dump_int(dst, doc_node_start(d, i))
+  val () = dump_char(dst, 44)
+  val () = dump_int(dst, doc_node_end(d, i))
+in dump_char(dst, 93) end
 
-fun dump_children_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, c: int, dst: &Buf >> _, is_first: bool
+(* Pre-order over the subtree of root without a stack, through the parent links:
+   going down to a first child writes "(", across to a sibling " ", back up ")".
+   descend: i is still to be written; otherwise its subtree is done. *)
+fun dump_tree_with_fuel {recfuel:nat} .<recfuel>. (
+  recfuel: int(recfuel), d: !Doc, root: int, i: int, descend: bool, dst: &Buf >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if c < 0 orelse c >= doc_nnodes(d) then ()
-    else let
-      val () = if not(is_first) then dump_char(dst, 32) else ()
-      val () = dump_node_with_fuel(recfuel - 1, d, c, dst)
-      val next_c = doc_node_next_sib(d, c)
+  if not(recursion_fuel_available(recfuel)) then anth_die_void()
+  else if descend then let
+      val () = dump_label(d, i, dst)
+      val fc = doc_node_first_child(d, i)
     in
-      dump_children_with_fuel(recfuel - 1, d, next_c, dst, false)
+      if node_valid(d, fc) then let val () = dump_char(dst, 40) in dump_tree_with_fuel(recfuel - 1, d, root, fc, true, dst) end
+      else dump_tree_with_fuel(recfuel - 1, d, root, i, false, dst)
     end
-  ) else dump_children_fuel_exhausted(d, c, dst)
+  else if ieq(i, root) then ()
+  else let val s = doc_node_next_sib(d, i) in
+    if node_valid(d, s) then let val () = dump_char(dst, 32) in dump_tree_with_fuel(recfuel - 1, d, root, s, true, dst) end
+    else let val p = doc_node_parent(d, i) val () = dump_char(dst, 41) in
+      if node_valid(d, p) then dump_tree_with_fuel(recfuel - 1, d, root, p, false, dst) else () end
+  end
 
-and dump_node_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, dst: &Buf >> _
-): void =
-  if recursion_fuel_available(recfuel) then let
-    val k = doc_node_kind(d, i)
-    val () = dump_str(dst, kind_name(k))
-    val () = dump_char(dst, 91)
-    val () = dump_int(dst, doc_node_start(d, i))
-    val () = dump_char(dst, 44)
-    val () = dump_int(dst, doc_node_end(d, i))
-    val () = dump_char(dst, 93)
-    val fc = doc_node_first_child(d, i)
-  in
-    if fc >= 0 then let
-      val () = dump_char(dst, 40)
-      val () = dump_children_with_fuel(recfuel - 1, d, fc, dst, true)
-      val () = dump_char(dst, 41)
-    in
-    end else ()
-  end else dump_node_fuel_exhausted(d, i, dst)
+fun dump_node_with_fuel {recfuel:nat} (recfuel: int(recfuel), d: !Doc, i: int, dst: &Buf >> _): void =
+  dump_tree_with_fuel(recfuel, d, i, i, true, dst)
 
 fun dump_roots_fuel_exhausted(d: !Doc, i: int, n: int, dst: &Buf >> _, is_first: bool): void = anth_die_void()
 

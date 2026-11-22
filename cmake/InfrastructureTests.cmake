@@ -194,3 +194,7 @@ set_tests_properties(parallel_wrap_contracts PROPERTIES LABELS "graphics;tsan" S
 add_test(NAME pool_scaling_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/pool_scaling_driver.py"
   "$<TARGET_FILE:parallel_wrap_contracts>")
 set_tests_properties(pool_scaling_contracts PROPERTIES LABELS perf SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 900)
+anthracite_contract_test(ast_dump_golden tests/workspace/ast_dump_golden.dats)
+target_link_libraries(ast_dump_golden PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME ast_dump_golden COMMAND ast_dump_golden)

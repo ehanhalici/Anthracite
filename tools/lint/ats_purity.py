@@ -42,7 +42,7 @@ RULES = {
     "ATS011": "C source outside the boundary/legacy lists or growing legacy loops",
     "ATS012": "nonlinear datatype with payload constructors (boxes leak without GC)",
     "ATS013": "raw C memory accessor outside the owner modules",
-    "ATS014": "non-tail recursion above the frozen per-file count (stack grows)",
+    "ATS014": "non-tail recursion outside the [[bounded_recursion]] list (stack grows)",
     "ATS015": "dynamic Buf offset access above the frozen per-file count (use BufN)",
 }
 
@@ -173,7 +173,7 @@ class Config:
     nonterminating: list
     payload_datatypes: dict
     raw_memory_files: list
-    non_tail: dict
+    bounded_recursion: list
     dynamic_offsets: dict
 
     @staticmethod
@@ -191,7 +191,7 @@ class Config:
             nonterminating=data.get("nonterminating", []),
             payload_datatypes=data.get("payload_datatypes", {}),
             raw_memory_files=data.get("raw_memory", {}).get("files", []),
-            non_tail=data.get("non_tail_recursion", {}),
+            bounded_recursion=data.get("bounded_recursion", []),
             dynamic_offsets=data.get("dynamic_buf_offsets", {}),
         )
 
@@ -456,13 +456,7 @@ def collect_metrics(sources: list[Source]) -> set:
 
 
 def rule_metrics(src: Source, cfg: Config, report: Report, metric_names: set) -> None:
-    non_tail = [0]
-    _metrics(src, cfg, report, metric_names, non_tail)
-    frozen = cfg.non_tail.get(src.path, 0)
-    if non_tail[0] > frozen:
-        report.add_at(src.path, 1, "ATS014",
-                      f"{non_tail[0]} non-tail recursive calls > frozen {frozen}: use an accumulator or a fixed arena")
-    COUNTS.setdefault("non_tail", {})[src.path] = non_tail[0]
+    _metrics(src, cfg, report, metric_names)
 
 
 COUNTS: dict = {}
@@ -489,8 +483,9 @@ def _body_bound(code: str, head: re.Match, bounds: list) -> int:
     return nxt
 
 
-def _metrics(src: Source, cfg: Config, report: Report, metric_names: set, non_tail: list) -> None:
+def _metrics(src: Source, cfg: Config, report: Report, metric_names: set) -> None:
     exempt = {(e["file"], e["name"]) for e in cfg.nonterminating}
+    bounded = {(e["file"], n) for e in cfg.bounded_recursion for n in e["names"]}
     code = src.code
     heads = [m for m in DECL_HEAD.finditer(code) if PARAMS.match(code, m.end())]
     bounds = sorted({m.start() for m in heads} | {m.start() for m in TOP_BOUNDARY.finditer(code)}
@@ -518,7 +513,13 @@ def _metrics(src: Source, cfg: Config, report: Report, metric_names: set, non_ta
             if not _on_cycle(name, edges):
                 continue
             nxt = _body_bound(code, m, bounds)
-            non_tail[0] += non_tail_calls(code, end + 1, nxt, calls)
+            grows = non_tail_calls(code, end + 1, nxt, calls)
+            if grows:
+                COUNTS.setdefault("non_tail", []).append((src.path, name, grows))
+                if (src.path, name) not in bounded:
+                    report.add(src, m.start(), "ATS014",
+                               f"{name}: {grows} non-tail recursive call(s): use an accumulator, an in-place walk "
+                               f"or a fixed arena (or list a statically bounded depth in [[bounded_recursion]])")
             header = code[m.start():end]
             if ".<" in header or (m.group(1) in ("implement", "implmnt") and name in metric_names):
                 continue
@@ -732,8 +733,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--rule", action="append", choices=sorted(RULES), help="only these rules")
     ap.add_argument("--list-rules", action="store_true")
     ap.add_argument("--summary", action="store_true", help="print counts per rule")
-    ap.add_argument("--freeze-non-tail", action="store_true",
-                    help="print the [non_tail_recursion] table for the current tree")
+    ap.add_argument("--list-non-tail", action="store_true",
+                    help="print every non-tail recursive function (path, name, calls)")
     ap.add_argument("--freeze-offsets", action="store_true",
                     help="print the [dynamic_buf_offsets] table for the current tree")
     args = ap.parse_args(argv)
@@ -748,10 +749,9 @@ def main(argv: list[str]) -> int:
             if n:
                 print(f'"{path}" = {n}')
         return 0
-    if args.freeze_non_tail:
-        for path, n in sorted(COUNTS.get("non_tail", {}).items()):
-            if n:
-                print(f'"{path}" = {n}')
+    if args.list_non_tail:
+        for path, name, n in sorted(COUNTS.get("non_tail", [])):
+            print(f"{path} {name} {n}")
         return 0
     for v in found:
         print(v.render())

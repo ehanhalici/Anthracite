@@ -145,6 +145,12 @@ class Rules(unittest.TestCase):
         self.assertEqual(one(local, "ATS014"), [])
         local_body = local.replace("go(k - 1, acc + 1)", "1 + go(k - 1, acc)")
         self.assertIn("ATS014", one(local_body, "ATS014"))
+        # Listed bounded-depth recursion passes only in its own file.
+        listed = CFG.bounded_recursion[0]
+        tree = (f"fun {listed['names'][0]}{{n:nat}} .<n>. (n: int n): int =\n"
+                f"  if n = 0 then 0 else 1 + {listed['names'][0]}(n - 1)\n")
+        self.assertEqual(one(tree, "ATS014", path=listed["file"]), [])
+        self.assertIn("ATS014", one(tree, "ATS014"))
 
     def test_dynamic_offsets(self):
         self.assertIn("ATS015", one("val v = buf_get(b, i)\n", "ATS015"))

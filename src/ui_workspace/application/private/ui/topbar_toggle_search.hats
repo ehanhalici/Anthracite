@@ -327,16 +327,8 @@ fun copy_node_span_here(doc: !Doc, ni: int, dst: &Buf >> _): void =
   end else ()
 
 fun copy_fallback_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int, ni: int, dst: &Buf >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | @TNil() => fold@(ts)
-    | @TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) then copy_node_span_here(doc, ni, dst)
-                 else copy_fallback_node_with_fuel(recfuel - 1, rest, isub(idx, 1), ni, dst)
-        val () = seen_buf(path)
-        val () = seen_buf(title)
-        val () = seen_int(sc)
-      in
-        fold@(ts)
-      end
-  ) else ()
+  if not(recursion_fuel_available(recfuel)) then () else case+ ts of
+  | TNil() => ()
+  | TCons(doc, _, _, _, rest) =>
+    if ieq(idx, 0) then copy_node_span_here(doc, ni, dst)
+    else copy_fallback_node_with_fuel(recfuel - 1, rest, isub(idx, 1), ni, dst)

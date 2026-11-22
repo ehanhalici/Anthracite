@@ -147,20 +147,58 @@ files = [
   "tests/workspace/incremental_parser_contracts.dats",
 ]
 
-# ATS014: non-tail recursive calls per file (each one grows the stack). Frozen
-# at the current count; lower an entry when a function becomes tail-recursive
-# (accumulator) or iterates a fixed arena. Regenerate: ats_purity.py --freeze-non-tail
-[non_tail_recursion]
-"src/data_ast/syntax/ast_dump.dats" = 2
-"src/data_font/raster/font_outline_compound.dats" = 2
-"src/data_font/resources/font_geometry.dats" = 2
-"src/os/vault_path.dats" = 2
-"src/search/ix_build.dats" = 2
-"src/ui_workspace/application/private/ui/clear_node.hats" = 1
-"src/ui_workspace/application/private/ui/fill_dir_vault_or_cwd.hats" = 2
-"src/ui_workspace/application/private/ui/topbar_toggle_search.hats" = 1
-"src/ui_workspace/render/private/ui_render/math_layout.hats" = 15
-"src/ui_workspace/tree/ui_tree.dats" = 5
+# ATS014: non-tail recursion is rejected unless listed here. Each entry is a
+# tree-shaped recursion whose depth has a small static bound independent of the
+# input, so its stack use is bounded; everything linear must be an accumulator,
+# an in-place walk (&T >> _ with fold@) or a fixed arena instead.
+# List the current ones: ats_purity.py --list-non-tail
+[[bounded_recursion]]
+file = "src/data_font/resources/font_geometry.dats"
+names = ["quad_with_fuel"]
+bound = "4 (call site)"
+reason = "Midpoint subdivision of a quadratic segment: depth 4, so at most 5 frames."
+
+[[bounded_recursion]]
+file = "src/data_font/resources/font_geometry.dats"
+names = ["cubic_subdiv"]
+bound = "6 (static metric d)"
+reason = "Cubic subdivision until flat or depth 0; starts at 6."
+
+[[bounded_recursion]]
+file = "src/data_font/raster/font_outline_compound.dats"
+names = ["comp_loop", "comp_place"]
+bound = "8 (depth > 8 stops)"
+reason = "Composite glyphs nest other glyphs; load_glyph refuses depth above 8 (TrueType nesting is shallow)."
+
+[[bounded_recursion]]
+file = "src/ui_workspace/render/private/ui_render/math_layout.hats"
+names = ["mseq", "mfrac", "msqrt", "maccent", "mnamed", "mcmd_frac", "mcmd_sqrt", "mcmd_accent", "mcmd_group", "mitem", "mitem_scripted"]
+bound = "MATH_MAX_LEVEL = 6"
+reason = "Recursive descent over TeX groups; every nested row goes through mctx_sub (lvl + 1) and mrow lays out raw text past level 6, so input nesting cannot grow the stack."
+
+[[bounded_recursion]]
+file = "src/ui_workspace/tree/ui_tree.dats"
+names = ["scan_dir_impl", "scan_open", "scan_step", "scan_entry"]
+bound = "MAX_TREE_DEPTH = 6"
+reason = "File tree scan descends into subdirectories; scan_dir_impl stops past depth 6 (and at MAX_TREE_ITEMS)."
+
+[[bounded_recursion]]
+file = "src/ui_workspace/tree/ui_tree.dats"
+names = ["copy_dir_step"]
+bound = "16 (static metric depth)"
+reason = "Directory copy: copy_dir_tree starts at depth 16 and the lexicographic metric (depth, ...) decreases on every descent."
+
+[[bounded_recursion]]
+file = "src/search/ix_build.dats"
+names = ["handle_dir_child", "walk_dir_with_fuel"]
+bound = "MAX_INDEX_DEPTH = 12"
+reason = "Index walk descends into subdirectories only below depth 12; deeper ones are marked truncated."
+
+[[bounded_recursion]]
+file = "src/os/vault_path.dats"
+names = ["search_dir", "search_subs"]
+bound = "VAULT_SEARCH_DEPTH + 1 = 13 (static metric d)"
+reason = "Depth-first vault search for a relative name; the static depth index d decreases per level."
 
 # ATS015: dynamic Buf offset accesses (buf_get / buf_set / buf_get32 / ...) per
 # file. Each one is checked at run time; BufN + bufn_* is proven at compile

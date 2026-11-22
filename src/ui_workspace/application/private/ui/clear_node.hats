@@ -1,21 +1,14 @@
-fun clear_node_fuel_exhausted(ts: Tabs, idx: int): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
+(* In place: clears tab idx; the tabs before it are touched. *)
+fun clear_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: &Tabs >> _, idx: int): void =
+  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ ts of
+  | TNil() => ()
+  | @TCons(doc, path, title, sc, rest) =>
+    if ieq(idx, 0) then let val () = clear_doc(doc) prval () = fold@(ts) in () end
+    else let val () = doc_touch(doc) val () = clear_node_with_fuel(recfuel - 1, rest, isub(idx, 1)) prval () = fold@(ts) in () end
 
-fun clear_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs, idx: int): Tabs =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => TNil()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = if ieq(idx, 0) then clear_doc(doc) else let
-          val () = doc_touch(doc)
-        in
-          ()
-        end
-      in
-        if ieq(idx, 0) then TCons(doc, path, title, sc, rest) else TCons(doc, path, title, sc, clear_node_with_fuel(recfuel - 1, rest, isub(idx, 1)))
-      end
-  ) else clear_node_fuel_exhausted(ts, idx)
-
-fun clear_node(ts: Tabs, idx: int): Tabs = clear_node_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx)
+fun clear_node(ts: Tabs, idx: int): Tabs = let
+  var cells = ts val () = clear_node_with_fuel(airlock_nat(MAX_REC_FUEL), cells, idx)
+in cells end
 
 fun clear_go(ts: Tabs, idx: int, go: Toggle): Tabs =
   if is_on(go) then clear_node(ts, idx) else ts
