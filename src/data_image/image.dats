@@ -264,7 +264,7 @@ end
 fun pix(im: !Image, i: int): int =
   case+ im of
   | @IMG(s) => let
-      val v = buf_get_or_zero(s.px, i)
+      val v = buf_peek(s.px, i)
     in
       fold@(im); v
     end

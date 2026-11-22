@@ -33,11 +33,11 @@ fun append_scalar(text: &Buf >> _,starts: &Buf >> _,ends: &Buf >> _,cp: int,star
     else if ieq(size,3) then UTF8_THREE_BYTE_BASE else UTF8_FOUR_BYTE_BASE
   val ()=append_byte(text,starts,ends,iadd(base,idiv(cp,divisor)),start,finish)
 in continuation(airlock_nat(imax(0,isub(size,1))),text,starts,ends,cp,idiv(divisor,UTF8_CONTINUATION_RADIX),start,finish) end
-fun fold{t,e,n:nat | 4*(3+2*e) <= t} .<n>. (left: int(n),table: !BufN(t),count: int(e),source: !Buf,p: int,length: int,
+fun fold{t,e,l,p:nat | 4*(3+2*e) <= t; p <= l} .<l-p>. (table: !BufN(t),count: int(e),source: !Buf,p: int(p),length: int(l),
   text: &Buf >> _,starts: &Buf >> _,ends: &Buf >> _): void =
-  if ige(p,length) then () else if left = 0 then () else let
-    val unit=utf8_unit(utf8_step(source,length,p),p)
+  if p >= length then () else let
+    val unit=utf8_unit_of{p}{l}(utf8_advance(source,length,p))
     val ()=append_scalar(text,starts,ends,literal_case_lookup(table,count,unit.cp),p,unit.next)
-  in fold(left-1,table,count,source,unit.next,length,text,starts,ends) end
+  in fold(table,count,source,unit.next,length,text,starts,ends) end
 implement literal_fold(table,count,source,text,starts,ends) =
-  fold(airlock_nat(iadd(buf_len(source),1)),table,count,source,0,buf_len(source),text,starts,ends)
+  fold(table,count,source,0,airlock_nat(buf_len(source)),text,starts,ends)

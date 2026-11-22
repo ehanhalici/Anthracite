@@ -5,4 +5,7 @@ staload "data_text/utf8/utf8.sats"
 fun bidi_resolve_neutrals{w,s:nat}(work: !BidiWorkOf(w), seq: !BidiSequenceOf(s)): void
 fun bidi_implicit_levels{w,s:nat}(work: !BidiWorkOf(w), seq: !BidiSequenceOf(s)): void
 (* P2 through I2 for one paragraph. Layout applies L1/L2 separately per line. *)
-fun bidi_resolve{w:nat}(work: !BidiWorkOf(w), text: !ScalarText, brackets: !BidiBrackets, direction: ParagraphDirection): int
+(* ok is false when a stored link or pair of the paragraph is inconsistent; the
+   caller rejects the text. base is the paragraph embedding level. *)
+typedef BidiResolution = @{ok=bool,base=int}
+fun bidi_resolve{w:nat}(work: !BidiWorkOf(w), text: !ScalarText, brackets: !BidiBrackets, direction: ParagraphDirection): BidiResolution
