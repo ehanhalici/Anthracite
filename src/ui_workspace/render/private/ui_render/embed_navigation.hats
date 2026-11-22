@@ -52,10 +52,8 @@ and embed_link_child{n:nat} .<n,2>. (fuel: int(n),f: !Font,r: !Rend,parent: !Doc
   val height=prepare_embed_hit_view(f,r,child,path,anchor,embed_scope(parent,node),nested,vault,cache)
   val target=embedded_target(child,embed_scope(parent,node),anchor)
 in embed_link_hit(fuel,f,r,child,path,target,nested,x,y,vault,cache,scratch) end
-fun link_prefix_bytes{n:nat} .<n>. (left: int(n),path: !Buf,token: string,index: int): bool =
-  if left = 0 then true else ieq(buf_get(path,index),c_str_byte(token,index)) andalso link_prefix_bytes(left-1,path,token,iadd(index,1))
 fun link_path_prefix(path: !Buf,token: string): bool = let val length=c_strlen(token)
-in ige(buf_len(path),length) andalso link_prefix_bytes(airlock_nat(length),path,token,0) end
+in ige(buf_len(path),length) andalso buf_has_str_at(path,0,token,false) end
 fun embed_external_path(path: !Buf): bool =
   link_path_prefix(path,"http://") orelse link_path_prefix(path,"https://")
   orelse link_path_prefix(path,"mailto:") orelse link_path_prefix(path,"ftp://")

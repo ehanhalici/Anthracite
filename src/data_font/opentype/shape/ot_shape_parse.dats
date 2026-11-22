@@ -1,5 +1,5 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
-fun filled{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),s: OtShapeSchedule(kind),
+fun filled{kind:int}{n:nat}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),s: OtShapeSchedule(kind,n),
   remaining: &int >> int): OtShapeRead(kind) =
   case+ ot_shape_fill(b,t,c,s,remaining) of | ~None_vt() => ShapeAccepted(s)
     | ~Some_vt(e) => let val ()=ot_shape_schedule_dispose(s) in ShapeRejected(e) end

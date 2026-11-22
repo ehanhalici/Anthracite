@@ -100,3 +100,40 @@ fun anth_i2lint(n: int): lint
 fun anth_i2sz(n: int): size_t
 fun anth_d2f(d: double): float
 fun anth_u2i(v: uint): int
+
+(* ---- total range scans over the logical bytes [0, len) ----
+   The bounds are clamped, never trusted: a range that is empty, negative or
+   past the length is simply empty. Every loop is proven in mem.dats with a
+   real metric against the owner's static length, so callers need no index
+   check and the scans have no failure path. The result is ~1 (no byte of the
+   range matches) or an index r with from <= r < to (and r < len). *)
+fun buf_find_byte{f,t:int}(b: !Buf, from: int(f), to: int(t), c: int)
+  : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
+(* The last such index. *)
+fun buf_rfind_byte{f,t:int}(b: !Buf, from: int(f), to: int(t), c: int)
+  : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
+(* First byte of the range that is c1 or c2 / that is neither c1 nor c2. *)
+fun buf_find_either{f,t:int}(b: !Buf, from: int(f), to: int(t), c1: int, c2: int)
+  : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
+fun buf_skip_either{f,t:int}(b: !Buf, from: int(f), to: int(t), c1: int, c2: int)
+  : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
+(* The last byte of the range that is neither c1 nor c2. *)
+fun buf_rskip_either{f,t:int}(b: !Buf, from: int(f), to: int(t), c1: int, c2: int)
+  : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
+(* The byte at i, or ~1 when i is outside [0, len): the absent case is a value
+   the caller must handle, never a silent 0. *)
+fun buf_peek(b: !Buf, i: int): [v:int | v >= ~1; v < 256] int(v)
+(* True iff 0 <= i < len and the byte at i is c (false outside the length: the
+   byte does not exist, so it is not c). *)
+fun buf_byte_is(b: !Buf, i: int, c: int): bool
+(* True iff both ranges [ao, ao+n) of a and [bo, bo+n) of b lie inside the
+   lengths and hold the same bytes; false when either range does not fit. *)
+fun buf_range_eq(a: !Buf, ao: int, b: !Buf, bo: int, n: int): bool
+(* True iff the whole string s lies inside the length at offset off and equals
+   the bytes there; ci compares ASCII letters without case. *)
+fun buf_has_str_at(b: !Buf, off: int, s: string, ci: bool): bool
+(* Store the NUL terminator at index len (inside the allocation: the
+   allocation holds capacity + 1 bytes), so buf_cstr reads the logical bytes. *)
+fun buf_terminate(b: !Buf): void
+(* Append the bytes of s in [from, min(to, strlen s)) (clamped like the scans). *)
+fun buf_push_cstr_range(b: &Buf >> _, s: string, from: int, to: int): void

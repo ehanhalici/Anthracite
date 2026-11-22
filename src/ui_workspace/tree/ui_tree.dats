@@ -176,23 +176,19 @@ end
 
 fun rn_is_ws(b: int): bool = ieq(b, 32) orelse ieq(b, 9)
 
-fun rn_trim_left_m {rem:nat} .<rem>. (b: !Buf, i: int, n: int, rem: int(rem)): int =
-  if rem = 0 then n
-  else if ige(i, n) then n
-  else if rn_is_ws(buf_get(b, i)) then rn_trim_left_m(b, iadd(i, 1), n, rem - 1)
-  else i
+fun rn_trim_left(b: !Buf, n: int): int = let
+  val r = buf_skip_either(b, 0, airlock_int(n), 32, 9)
+in
+  if ige(r, 0) then r else n
+end
 
-fun rn_trim_right_m {rem:nat} .<rem>. (b: !Buf, st: int, en: int, rem: int(rem)): int =
-  if rem = 0 then st
-  else if ile(en, st) then st
-  else if rn_is_ws(buf_get(b, isub(en, 1))) then rn_trim_right_m(b, st, isub(en, 1), rem - 1)
-  else en
+fun rn_trim_right(b: !Buf, st: int, n: int): int = let
+  val r = buf_rskip_either(b, airlock_int(st), airlock_int(n), 32, 9)
+in
+  if ige(r, 0) then iadd(r, 1) else st
+end
 
-fun rn_has_slash_m {rem:nat} .<rem>. (b: !Buf, i: int, en: int, rem: int(rem)): bool =
-  if rem = 0 then false
-  else if ige(i, en) then false
-  else if ieq(buf_get(b, i), 47) then true
-  else rn_has_slash_m(b, iadd(i, 1), en, rem - 1)
+fun rn_has_slash(b: !Buf, en: int): bool = ige(buf_find_byte(b, 0, airlock_int(en), 47), 0)
 
 fun rename_trimmed_step(old: !Buf, trimmed: !Buf, out_new: &Buf >> Buf): bool = let
   var dir = buf_make(DO_RENAME_DIR_INITIAL_BYTES)
@@ -216,7 +212,7 @@ fun rn_validate_and_go(old: !Buf, trimmed: !Buf, out_new: &Buf >> Buf): bool = l
   val tlen = buf_len(trimmed)
   val ts = buffer_c_string(trimmed)
   val bad = ieq(c_strcmp(ts, "."), 0) orelse ieq(c_strcmp(ts, ".."), 0)
-    orelse rn_has_slash_m(trimmed, 0, tlen, airlock_nat(tlen))
+    orelse rn_has_slash(trimmed, tlen)
 in
   if bad then false else rename_trimmed_step(old, trimmed, out_new)
 end
@@ -224,8 +220,8 @@ end
 implement do_rename_resolved(old, name, out_new) = let
   val () = buffer_clear(out_new)
   val n = buf_len(name)
-  val st = rn_trim_left_m(name, 0, n, airlock_nat(n))
-  val en = rn_trim_right_m(name, st, n, airlock_nat(n))
+  val st = rn_trim_left(name, n)
+  val en = rn_trim_right(name, st, n)
 in
   if ige(st, en) then false
   else let
@@ -251,17 +247,11 @@ implement do_delete(path) = let
 in
 end
 
-fun last_dot_m {rem:nat} .<rem>. (b: !Buf, i: int, last_d: int, rem: int(rem)): int =
-  if rem = 0 then last_d
-  else let
-    val d2 = if ieq(buf_get(b, i), 46) andalso igt(i, 0) then i else last_d
-  in
-    last_dot_m(b, iadd(i, 1), d2, rem - 1)
-  end
+fun last_dot(b: !Buf, n: int): int = buf_rfind_byte(b, 1, airlock_int(n), 46)
 
 fun split_stem_ext(name: !Buf, is_dir: bool, stem: &Buf >> Buf, ext: &Buf >> Buf): void = let
   val n = buf_len(name)
-  val dot = if is_dir orelse ile(n, 1) then ~1 else last_dot_m(name, 0, ~1, airlock_nat(n))
+  val dot = if is_dir orelse ile(n, 1) then ~1 else last_dot(name, n)
   val () = buffer_clear(stem)
   val () = buffer_clear(ext)
 in
@@ -276,7 +266,7 @@ fun make_dup_candidate(dir: !Buf, stem: !Buf, ext: !Buf, n: int, dst: &Buf >> Bu
   val () = buffer_clear(dst)
   val dlen = buf_len(dir)
   val () = buffer_append_all(dst, dir)
-  val () = if igt(dlen, 0) andalso ine(buf_get(dir, isub(dlen, 1)), 47) then buffer_push_byte(dst, 47) else ()
+  val () = if igt(dlen, 0) andalso not(buf_byte_is(dir, isub(dlen, 1), 47)) then buffer_push_byte(dst, 47) else ()
   val () = buffer_append_all(dst, stem)
   val () = buffer_push_byte(dst, 32)
   val () = buffer_append_integer(dst, n)
@@ -380,31 +370,27 @@ in
   end
 end
 
-fun buf_prefix_eq_m {rem:nat} .<rem>. (a: !Buf, b: !Buf, i: int, rem: int(rem)): bool =
-  if rem = 0 then true
-  else ieq(buf_get(a, i), buf_get(b, i)) andalso buf_prefix_eq_m(a, b, iadd(i, 1), rem - 1)
-
 fun has_dotdot_segment_m {rem:nat} .<rem>. (
   b: !Buf, i: int, en: int, at_seg_start: bool, rem: int(rem)
 ): bool =
   if rem = 0 then false
   else if ige(i, en) then false
   else let
-    val c = buf_get(b, i)
+    val c = buf_peek(b, i)
   in
-    if at_seg_start andalso ieq(c, 46) andalso ilt(iadd(i, 1), en) andalso ieq(buf_get(b, iadd(i, 1)), 46)
-       andalso (ieq(iadd(i, 2), en) orelse ieq(buf_get(b, iadd(i, 2)), 47)) then true
+    if at_seg_start andalso ieq(c, 46) andalso ilt(iadd(i, 1), en) andalso buf_byte_is(b, iadd(i, 1), 46)
+       andalso (ieq(iadd(i, 2), en) orelse buf_byte_is(b, iadd(i, 2), 47)) then true
     else has_dotdot_segment_m(b, iadd(i, 1), en, ieq(c, 47), rem - 1)
   end
 
 fun path_strictly_inside_vault(vault: !Buf, target: !Buf): bool = let
   val vlen0 = buf_len(vault)
-  val vlen = if igt(vlen0, 1) andalso ieq(buf_get(vault, isub(vlen0, 1)), 47) then isub(vlen0, 1) else vlen0
+  val vlen = if igt(vlen0, 1) andalso buf_byte_is(vault, isub(vlen0, 1), 47) then isub(vlen0, 1) else vlen0
   val tlen = buf_len(target)
 in
   igt(vlen, 0) andalso igt(tlen, iadd(vlen, 1))
-    andalso ieq(buf_get(target, vlen), 47)
-    andalso buf_prefix_eq_m(target, vault, 0, airlock_nat(vlen))
+    andalso buf_byte_is(target, vlen, 47)
+    andalso buf_range_eq(target, 0, vault, 0, vlen)
     andalso not(has_dotdot_segment_m(target, iadd(vlen, 1), tlen, true, airlock_nat(imax(0, isub(tlen, iadd(vlen, 1))))))
 end
 

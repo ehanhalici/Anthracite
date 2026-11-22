@@ -15,7 +15,8 @@ implement glyph_property_rows_append(cache,property) = let
   val+ ~GlyphPropertyRows(rows,count,filled)=cache
   val ()=arrayptr_set_at<GlyphProperty>(rows,g1int2uint_int_size(filled),property)
 in GlyphPropertyRows(rows,count,filled+1) end
+implement glyph_property_rows_count(cache) = let val+ GlyphPropertyRows(rows,count,filled)=cache in count end
 implement glyph_property_rows_get(cache,index) = let val+ GlyphPropertyRows(rows,count,filled)=cache in
-  arrayptr_get_at<GlyphProperty>(rows,g1int2uint_int_size(airlock_below(index,count))) end
+  arrayptr_get_at<GlyphProperty>(rows,g1int2uint_int_size(index)) end
 implement glyph_property_rows_dispose(cache) = let val+ ~GlyphPropertyRows(rows,count,filled)=cache in
   arrayptr_free(rows) end

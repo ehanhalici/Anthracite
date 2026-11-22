@@ -1,29 +1,14 @@
-fun km_skip_ws_m {rem:nat} .<rem>. (b: !Buf, i: int, rem: int(rem)): int =
-  if rem = 0 then i
-  else if ieq(buf_get(b, i), CHAR_SPACE) orelse ieq(buf_get(b, i), CHAR_TAB) then
-    km_skip_ws_m(b, iadd(i, 1), rem - 1)
-  else i
+fun km_skip_ws(b: !Buf, i: int, en: int): int = let
+  val r = buf_skip_either(b, airlock_int(i), airlock_int(en), CHAR_SPACE, CHAR_TAB)
+in
+  if ige(r, 0) then r else en
+end
 
-fun km_skip_ws(b: !Buf, i: int, en: int): int =
-  if ige(i, en) then en else km_skip_ws_m(b, i, airlock_span(i, en))
-
-fun km_find_ws_m {rem:nat} .<rem>. (b: !Buf, i: int, rem: int(rem)): int =
-  if rem = 0 then i
-  else if ieq(buf_get(b, i), CHAR_SPACE) orelse ieq(buf_get(b, i), CHAR_TAB) then i
-  else km_find_ws_m(b, iadd(i, 1), rem - 1)
-
-fun km_find_ws(b: !Buf, i: int, en: int): int =
-  if ige(i, en) then en else km_find_ws_m(b, i, airlock_span(i, en))
-
-fun km_find_sep_m {rem:nat} .<rem>. (b: !Buf, i: int, rem: int(rem)): int =
-  if rem = 0 then i
-  else let val c = buf_get(b, i) in
-    if ieq(c, CHAR_PLUS) orelse ieq(c, CHAR_MINUS) then i
-    else km_find_sep_m(b, iadd(i, 1), rem - 1)
-  end
-
-fun km_find_sep(b: !Buf, i: int, en: int): int =
-  if ige(i, en) then en else km_find_sep_m(b, i, airlock_span(i, en))
+fun km_find_ws(b: !Buf, i: int, en: int): int = let
+  val r = buf_find_either(b, airlock_int(i), airlock_int(en), CHAR_SPACE, CHAR_TAB)
+in
+  if ige(r, 0) then r else en
+end
 
 fun km_parse_key_name_a(b: !Buf, st: int, en: int): int =
   if km_slice_eq(b, st, en, "left") then KEYCODE_LEFT
@@ -47,7 +32,11 @@ fun km_parse_key_name_a(b: !Buf, st: int, en: int): int =
 fun km_parse_key_name(b: !Buf, st: int, en: int): int = let
   val n = isub(en, st)
 in
-  if ieq(n, 1) then km_lower_byte(buf_get(b, st))
+  if ieq(n, 1) then let
+    val c = buf_peek(b, st)
+  in
+    if ilt(c, 0) then 0 else km_lower_byte(c)
+  end
   else km_parse_key_name_a(b, st, en)
 end
 
@@ -57,16 +46,21 @@ fun km_mod_bit(b: !Buf, st: int, en: int): int =
   else if km_slice_eq(b, st, en, "shift") orelse km_slice_eq(b, st, en, "s") then KEYMOD_SHIFT
   else 0
 
-fun km_parse_chord_m {rem:nat} .<rem>. (
-  b: !Buf, i: int, en: int, mods: &int >> _, key: &int >> _, rem: int(rem)
+(* i <= en are static, every step consumes the separator found in [i, en): the
+   metric en - i falls. *)
+fun km_parse_chord_m {i,e:nat | i <= e} .<e-i>. (
+  b: !Buf, i: int(i), en: int(e), mods: &int >> _, key: &int >> _
 ): bool =
-  if rem = 0 then igt(key, 0)
-  else if ige(i, en) then igt(key, 0)
+  if i >= en then igt(key, 0)
   else let
-    val sep = km_find_sep(b, i, en)
-    val is_last = ige(sep, en) orelse (ieq(sep, i) andalso ieq(isub(en, i), 1))
+    val sep = buf_find_either(b, i, en, CHAR_PLUS, CHAR_MINUS)
   in
-    if is_last then let
+    if sep < 0 then let
+      val k = km_parse_key_name(b, i, en)
+      val () = key := k
+    in
+      igt(k, 0)
+    end else if sep = i andalso en - i = 1 then let
       val k = km_parse_key_name(b, i, en)
       val () = key := k
     in
@@ -78,7 +72,7 @@ fun km_parse_chord_m {rem:nat} .<rem>. (
       else let
         val () = mods := anth_ior(mods, mb)
       in
-        km_parse_chord_m(b, iadd(sep, 1), en, mods, key, rem - 1)
+        km_parse_chord_m(b, sep + 1, en, mods, key)
       end
     end
   end
@@ -86,7 +80,9 @@ fun km_parse_chord_m {rem:nat} .<rem>. (
 fun km_parse_one_chord(b: !Buf, st: int, en: int, out_m: &int >> _, out_k: &int >> _): bool = let
   var m: int = 0
   var k: int = 0
-  val ok = if ilt(st, en) then km_parse_chord_m(b, st, en, m, k, airlock_span(st, en)) else false
+  val s = airlock_int(st)
+  val e = airlock_int(en)
+  val ok = if s >= 0 then (if s < e then km_parse_chord_m(b, s, e, m, k) else false) else false
   val () = out_m := m
   val () = out_k := k
 in

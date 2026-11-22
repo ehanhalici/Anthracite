@@ -12,8 +12,8 @@ fun rows{n:nat} .<n>. (left: int(n),r: !GlyphRun(1),o: !Buf,node: int,index: int
   if left = 0 then iadd(acc,if ieq(node,~1) then 0 else 1) else let val row=glyph_run_query(r,node)
     val ok=ieq(row.core.glyph,ot_fixture_read16(o,imul(index,2)))
   in rows(left-1,r,o,row.links.next,iadd(index,1),iadd(acc,if ok then 0 else 1)) end
-fun example(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !GlyphMetadata,g: !OtSubstitutionGraph,
-  s: !OtShapeSchedule(1),text: string,words: string): int = let
+fun example{sq:nat}(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !GlyphMetadata,g: !OtSubstitutionGraph,
+  s: !OtShapeSchedule(1,sq),text: string,words: string): int = let
   val bytes=nominal_test_bytes(text) val decoded=nominal_test_decode(bytes) val masks=nominal_test_mask()
   val source=glyph_arabic_prepare(joining,masks,@{before=BoundaryNone(),after=BoundaryNone()},nominal_test_run(face,db,decoded))
   val+ SfntFace(b,info)=face
@@ -26,15 +26,15 @@ fun example(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !GlyphMet
   val ()=glyph_run_dispose(r) and ()=buf_free(expected) and ()=arabic_mask_dispose(masks)
   val ()=scalar_dispose(decoded) and ()=buf_free(bytes)
 in errors end
-fun scheduled(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !GlyphMetadata,g: !OtSubstitutionGraph,
-  s: OtShapeSchedule(1)): int = let
+fun scheduled{sq:nat}(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !GlyphMetadata,g: !OtSubstitutionGraph,
+  s: OtShapeSchedule(1,sq)): int = let
   val errors=example(face,db,joining,m,g,s,"بَب","0013 0141 017A 000F 0141")
     +example(face,db,joining,m,g,s,"سلام","0023 0045 000B 0048")
     +example(face,db,joining,m,g,s,"الله","0008 0046 0044 0051")
   val ()=ot_shape_schedule_dispose(s)
 in errors end
-fun graph(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !GlyphMetadata,
-  t: !OtLayoutTable(1,0),s: OtShapeSchedule(1)): int = let val+ SfntFace(b,info)=face
+fun graph{sq:nat}(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !GlyphMetadata,
+  t: !OtLayoutTable(1,0),s: OtShapeSchedule(1,sq)): int = let val+ SfntFace(b,info)=face
 in case+ ot_substitution_graph_parse(b,t,3,info.glyphs) of
   | ~SubstitutionGraphRejected(e) => let val ()=ot_shape_schedule_dispose(s) in 1 end
   | ~SubstitutionGraphAccepted(g) => let val errors=scheduled(face,db,joining,m,g,s)

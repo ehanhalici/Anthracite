@@ -272,7 +272,7 @@ fun draw_tab_frame(f: !Font, r: !Rend, title: !Buf, bx: int, tab_w: int, i: int,
 
 fun tab_pane_match(filter: int, tab_pane: !Buf, i: int): bool =
   if filter < 0 then true
-  else if i < buf_len(tab_pane) then ieq(buf_get(tab_pane, i), filter)
+  else if i < buf_len(tab_pane) then buf_byte_is(tab_pane, i, filter)
   else ieq(0, filter)
 
 fun count_pane_tabs {n:nat} .<n>. (

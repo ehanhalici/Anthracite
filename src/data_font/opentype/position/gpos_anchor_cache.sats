@@ -12,4 +12,4 @@ fun ot_anchor_cache_get{n:nat}(cache: !OtAnchorCache(n,n),index: int): OtAnchorS
 fun ot_anchor_cache_dispose{n,i:nat}(cache: OtAnchorCache(n,i)): void
 (* fields is a uint32 list of Offset16 field locations. The parent base and
    immutable referenced bytes stay borrowed; absent slots are typed. *)
-fun ot_anchor_cache_read(b: !Buf,parent: OtSpan,fields: !Buf,floor: int,presence: OtAnchorPresence): OtAnchorCacheRead
+fun ot_anchor_cache_read(b: !Buf,parent: OtSpan,fields: &Buf >> _,floor: int,presence: OtAnchorPresence): OtAnchorCacheRead

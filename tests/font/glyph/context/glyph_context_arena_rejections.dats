@@ -5,23 +5,24 @@ fun append(arena: &GlyphContextArena >> GlyphContextArena): int = let var remain
   val a=glyph_context_arena_append(arena,2,remaining)
   val c=glyph_context_arena_append(arena,3,remaining)
   val overflow=glyph_context_arena_append(arena,4,remaining)
-  val chain=glyph_context_chain_push(arena,glyph_context_chain_empty(),a.id)
-  val chain=glyph_context_chain_push(arena,chain,c.id)
+  val first=glyph_context_chain_push(arena,glyph_context_chain_empty(),a.id)
+  val second=glyph_context_chain_push(arena,first.chain,c.id)
+  val chain=second.chain
   val badIndex=glyph_context_arena_node(arena,chain,2,remaining)
   val ()=remaining := 0
   val limited=glyph_context_arena_node(arena,chain,0,remaining)
   val ok=reverse_pass_ready(a.status) andalso reverse_pass_ready(c.status)
-    andalso rejected(overflow.status) andalso rejected(badIndex.status) andalso rejected(limited.status)
+    andalso reverse_pass_ready(first.status) andalso reverse_pass_ready(second.status) andalso rejected(overflow.status) andalso rejected(badIndex.status) andalso rejected(limited.status)
 in if ok then 0 else 1 end
 fun reference(arena: &GlyphContextArena >> GlyphContextArena): int = let var errors: int=0 and remaining: int=32
   val r=reverse_pass_run(2,errors)
   val+ GlyphRun(phase,meta,s)=r
   val bad=glyph_context_arena_rebase(arena,@{head=0,tail=1,count=SIGNED_INT_MAX_VALUE},s,meta,@{node=0,first=0,added=0},remaining)
   val insert=glyph_context_arena_rebase(arena,@{head=0,tail=1,count=2},s,meta,@{node=0,first=SIGNED_INT_MAX_VALUE,added=2},remaining)
-  val ()=glyph_context_arena_link(arena,1,0)
+  val linked=glyph_context_arena_link(arena,1,0)
   val cycle=glyph_context_arena_rebase(arena,@{head=0,tail=1,count=2},s,meta,@{node=0,first=0,added=0},remaining)
   val ()=glyph_run_dispose(r)
-in iadd(errors,if rejected(bad.status) andalso rejected(insert.status) andalso rejected(cycle.status) then 0 else 1) end
+in iadd(errors,if linked andalso rejected(bad.status) andalso rejected(insert.status) andalso rejected(cycle.status) then 0 else 1) end
 implement context_arena_rejections() = let var arena: GlyphContextArena=glyph_context_arena_make(2)
   val errors=append(arena)+reference(arena)
   val ()=glyph_context_arena_reset(arena)

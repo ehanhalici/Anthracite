@@ -1,30 +1,45 @@
-fun has_esc_byte(b: !Buf, n: int, i: int): bool =
-  if ige(i, n) then false
-  else has_esc_loop(b, airlock_span(i, n), i)
+(* The scratch holds n raw bytes the C side wrote (its logical length is not
+   set), so the escape scan runs on the capacity-indexed view. *)
+fun has_esc_run{m:nat}{n,i:nat | n <= m; i <= n} .<n-i>. (b: !BufN(m), n: int(n), i: int(i)): bool =
+  if i >= n then false
+  else if ieq(bufn_get(b, i), CHAR_ESC) then true
+  else has_esc_run(b, n, i + 1)
 
-fun compact_loop {rem:nat} .<rem>. (b: !Buf, n: int, rem: int(rem), r: int, w: int): int =
-  if rem > 0 then let
-    val byte = buf_get(b, r)
+(* Keep tab, newline and printable bytes of the first n bytes, in place. The
+   indexed view makes the read index r and the write index w <= r static facts.
+   An n beyond the capacity is rejected like an escape byte (result 0). *)
+fun compact_loop{m:nat}{n,r,w:nat | n <= m; w <= r; r <= n} .<n-r>. (
+  b: !BufN(m), n: int(n), r: int(r), w: int(w)
+) : int =
+  if r < n then let
+    val byte = bufn_get(b, r)
     val keep = (ige(byte, CHAR_SPACE) andalso ine(byte, CHAR_DEL)) orelse ieq(byte, CHAR_TAB) orelse ieq(byte, CHAR_LF)
   in
     if keep then let
-      val () = buf_set(b, w, byte)
+      val () = bufn_set(b, w, byte)
     in
-      compact_loop(b, n, rem - 1, iadd(r, 1), iadd(w, 1))
-    end else compact_loop(b, n, rem - 1, iadd(r, 1), w)
+      compact_loop(b, n, r + 1, w + 1)
+    end else compact_loop(b, n, r + 1, w)
   end
   else w
 
-fun compact_bytes(b: !Buf, n: int, r: int, w: int): int =
-  if ige(r, n) then w
-  else compact_loop(b, n, airlock_span(r, n), r, w)
+fun compact_in{m:nat}(b: !BufN(m), n0: int): int = let
+  val n = airlock_int(n0)
+  val cap = bufn_capacity(b)
+in
+  if n >= 0 then
+    (if n <= cap then (if has_esc_run(b, n, 0) then 0 else compact_loop(b, n, 0, 0)) else 0)
+  else 0
+end
 
-implement filter_text(b, n) =
-  if has_esc_byte(b, n, 0) then 0
-  else compact_bytes(b, n, 0, 0)
+implement filter_text(b, n) = let
+  val () = buf_index_var(b)
+  val w = compact_in(b, n)
+  val () = buf_unindex_var(b)
+in w end
 
 implement scan_skip(name) =
-  ieq(buf_len(name), 0) orelse ieq(buf_get(name, 0), CHAR_DOT)
+  ieq(buf_len(name), 0) orelse buf_byte_is(name, 0, CHAR_DOT)
 
 (* A row of a metadata table is checked once against the number of whole rows
    the capacity holds (airlock_below, abort when out of range); the words of

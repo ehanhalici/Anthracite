@@ -3,8 +3,9 @@ fun append{n:nat} .<n>. (left: int(n),arena: &GlyphContextArena >> GlyphContextA
   node: int,remaining: &int >> int): GlyphContextChainRead =
   if left = 0 then @{status=GlyphPassApplied(),chain=chain} else let
     val slot=glyph_context_arena_append(arena,node,remaining)
-    val next=glyph_context_chain_push(arena,chain,slot.id)
-  in append(left-1,arena,next,iadd(node,1),remaining) end
+    val pushed=glyph_context_chain_push(arena,chain,slot.id)
+  in if reverse_pass_ready(pushed.status) then append(left-1,arena,pushed.chain,iadd(node,1),remaining)
+    else @{status=pushed.status,chain=chain} end
 implement context_arena_stress() = let
   var arena: GlyphContextArena=glyph_context_arena_make(WORD16_SIGN_BIT)
   var remaining: int=WORD16_MODULUS
