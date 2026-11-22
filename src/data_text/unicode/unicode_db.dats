@@ -80,16 +80,14 @@ implement unicode_load(path) =
   | ~TextFile(b) => accept_database(b)
   | ~TextFileError(code) => UnicodeDataError()
 
-fun lookup_exhausted(): int = anth_die_int()
-
-fun lookup{c,n:nat | 12 + 12*n <= c}{f:nat} .<f>. (fuel: int(f), b: !BufN(c), count: int(n), cp: int, lo: natLte(n), hi: natLte(n)): int =
-  if lo >= hi then 0 else if fuel = 0 then lookup_exhausted() else let
-    val mid = airlock_int(lo + half(hi - lo))
-  in if mid < 0 then 0 else if mid >= count then 0 else let
+fun lookup{c,n:nat | 12 + 12*n <= c}{lo,hi:nat | lo <= hi; hi <= n} .<hi-lo>. (b: !BufN(c), count: int(n), cp: int, lo: int(lo), hi: int(hi)): int =
+  if lo >= hi then 0 else let
+    val mid = lo + (hi - lo) / 2
+  in let
       val start = range_word(b, count, mid, 0) val finish = range_word(b, count, mid, 1)
     in
-      if ilt(cp, start) then lookup(fuel - 1, b, count, cp, lo, mid)
-      else if igt(cp, finish) then lookup(fuel - 1, b, count, cp, mid + 1, hi)
+      if ilt(cp, start) then lookup(b, count, cp, lo, mid)
+      else if igt(cp, finish) then lookup(b, count, cp, mid + 1, hi)
       else range_word(b, count, mid, 2)
     end end
 fun dense_value{c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s < UNICODE_DENSE_SCALARS}(
@@ -98,13 +96,13 @@ fun dense_value{c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s < 
 fun properties(db: !UnicodeDb, cp: int): int = let
   val+ UnicodeDb(b, count) = db val s = airlock_int(cp)
 in
-  if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_value(b, count, s) else lookup(count + 1, b, count, cp, 0, count))
-  else lookup(count + 1, b, count, cp, 0, count)
+  if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_value(b, count, s) else lookup(b, count, cp, 0, count))
+  else lookup(b, count, cp, 0, count)
 end
 fun dense_match{c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
   b: !BufN(c), count: int(n), scalar: int(s)): bool =
   if scalar < UNICODE_DENSE_SCALARS then
-    ieq(dense_value(b, count, scalar), lookup(count + 1, b, count, scalar, 0, count)) andalso dense_match(b, count, scalar + 1)
+    ieq(dense_value(b, count, scalar), lookup(b, count, scalar, 0, count)) andalso dense_match(b, count, scalar + 1)
   else true
 implement unicode_properties_dense_match(db) = let val+ UnicodeDb(b, count) = db in dense_match(b, count, 0) end
 

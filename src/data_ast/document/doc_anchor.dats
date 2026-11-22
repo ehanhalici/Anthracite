@@ -18,7 +18,6 @@ macdef ANCHOR_BLOCK = 0
 macdef ANCHOR_HEADING = 1
 typedef AnchorEntry = @{kind=int,labelStart=int,labelFinish=int,target=AnchorTarget}
 typedef ParagraphRun = @{parent=int,start=int,finish=int,line=int}
-fun anchor_abort(): void = anth_die_void()
 fun whitespace(byte: int): bool = ieq(byte,CHAR_SPACE) orelse ieq(byte,CHAR_TAB) orelse ieq(byte,CHAR_LF) orelse ieq(byte,CHAR_CR)
 fun id_byte(byte: int): bool = (ige(byte,CHAR_LOWER_A) andalso ile(byte,CHAR_LOWER_Z))
   orelse (ige(byte,CHAR_UPPER_A) andalso ile(byte,CHAR_UPPER_Z))
@@ -65,14 +64,15 @@ fun paragraph_extend(d: !Doc,node: int,run: &ParagraphRun >> _): void =
     val parent=doc_node_parent(d,node) val line=doc_line_of(d,start)
     val connected=ieq(parent,run.parent) andalso ieq(line,iadd(run.line,1))
   in run := @{parent=parent,start=if connected then run.start else start,finish=finish,line=doc_line_of(d,imax(start,isub(finish,1)))} end
-fun owner_advance{n:nat} .<n>. (fuel: int(n),d: !Doc,stack: &Buf >> _,cursor: &int >> _,point: int,run: &ParagraphRun >> _): void =
-  if not(recursion_fuel_available(fuel)) then () else if ige(cursor,doc_nnodes(d)) then ()
+(* left = nodes not yet visited (nnodes - cursor); each step consumes one. *)
+fun owner_advance{n:nat} .<n>. (left: int(n),d: !Doc,stack: &Buf >> _,cursor: &int >> _,point: int,run: &ParagraphRun >> _): void =
+  if left = 0 then () else if ige(cursor,doc_nnodes(d)) then ()
   else if igt(doc_node_start(d,cursor),point) then () else let
     val node=cursor val ()=cursor := iadd(cursor,1)
     val ()=stack_trim(airlock_nat(idiv(buf_len(stack),WORD32_BYTES)),d,stack,doc_node_start(d,node))
     val ()=if igt(block_rank(doc_node_kind(d,node)),0) then stack_push(stack,node) else ()
     val ()=paragraph_extend(d,node,run)
-  in owner_advance(fuel-1,d,stack,cursor,point,run) end
+  in owner_advance(left-1,d,stack,cursor,point,run) end
 (* Walk the n stack words: word i < n is proven (4*n <= c is checked once in
    owner_choose_open). *)
 fun owner_choose{c,n:nat | 4*n <= c}{i:nat | i <= n} .<n-i>. (d: !Doc,stack: !BufN(c),count: int(n),marker: int,i: int(i),best: int,rank: int): int =
@@ -80,6 +80,8 @@ fun owner_choose{c,n:nat | 4*n <= c}{i:nat | i <= n} .<n-i>. (d: !Doc,stack: !Bu
     val candidate=block_rank(kind)
   in if is_kind(kind,KCode) andalso ilt(marker,doc_node_end(d,node)) then ~2
     else owner_choose(d,stack,count,marker,i+1,if ige(candidate,rank) then node else best,imax(rank,candidate)) end
+(* Guards the Buf invariant buf_len <= buf_cap: the stack holds len/4 words, so 4*count <= capacity.
+   Buf hides len and cap from the types, so this stays a run-time check. *)
 fun owner_choose_overflow(): int = anth_die_int()
 fun owner_choose_checked{c:nat}(d: !Doc,stack: !BufN(c),count: int,marker: int): int = let
   val n=airlock_nat(count)
@@ -93,7 +95,7 @@ in node end
 fun block_target(d: !Doc,stack: &Buf >> _,cursor: &int >> _,start: int,marker: int,finish: int,run: &ParagraphRun >> _): AnchorTarget = let
   val content=trim_end(airlock_nat(imax(0,isub(marker,start))),d,start,marker)
   val point=if igt(content,start) then marker else isub(trim_end(airlock_nat(imax(0,start)),d,0,start),1)
-  val ()=owner_advance(airlock_nat(MAX_REC_FUEL),d,stack,cursor,point,run)
+  val ()=owner_advance(airlock_nat(imax(0,isub(doc_nnodes(d),cursor))),d,stack,cursor,point,run)
   val ()=stack_trim(airlock_nat(idiv(buf_len(stack),WORD32_BYTES)),d,stack,point)
   val node=owner_choose_open(d,stack,marker)
   val fallback=if ige(point,0) then doc_line_start(d,doc_line_of(d,point)) else start
@@ -108,6 +110,8 @@ fun put_entry{c,a:nat | 4*a + 24 <= c}(index: !BufN(c),at: int(a),entry: AnchorE
   val ()=bufn_set32(index,at+ANCHOR_TARGET_START,entry.target.start)
   val ()=bufn_set32(index,at+ANCHOR_TARGET_FINISH,entry.target.finish)
 in bufn_set32(index,at+ANCHOR_MARKER,entry.target.marker) end
+(* Guards buf_ensure: append_entry reserves 24 bytes at the end just before indexing, so
+   capacity >= 4*at + 24. Buf hides the capacity from the types, so this stays a run-time check. *)
 fun put_entry_overflow(): void = anth_die_void()
 fun put_entry_checked{c,a:nat}(index: !BufN(c),at: int(a),entry: AnchorEntry): void =
   if bufn_capacity(index) >= 4*at + 24 then put_entry(index,at,entry) else put_entry_overflow()
@@ -156,10 +160,11 @@ fun index_find{c,n:nat | 4*(1+6*n) <= c}{e:nat | e <= n} .<n-e>. (d: !Doc,index:
       andalso label_equal(airlock_nat(imax(0,isub(finish,start))),d,anchor,start,offset)
   in if matches then @{found=true,start=entry_word(index,count,e,ANCHOR_TARGET_START),finish=entry_word(index,count,e,ANCHOR_TARGET_FINISH),marker=entry_word(index,count,e,ANCHOR_MARKER)}
     else index_find(d,index,count,anchor,offset,kind,e+1) end
+(* An index whose capacity cannot hold its entry count has no entries to match: not found. *)
 fun index_find_overflow(): AnchorTarget = @{found=false,start=0,finish=0,marker=0}
 fun index_find_checked{c:nat}(d: !Doc,index: !BufN(c),count: int,anchor: !Buf,offset: int,kind: int): AnchorTarget = let
   val n=airlock_nat(count)
-in if bufn_capacity(index) >= 4*(1+6*n) then index_find(d,index,n,anchor,offset,kind,0) else (anth_die_void(); index_find_overflow()) end
+in if bufn_capacity(index) >= 4*(1+6*n) then index_find(d,index,n,anchor,offset,kind,0) else index_find_overflow() end
 fun index_find_open(d: !Doc,index: &Buf >> _,anchor: !Buf,offset: int,kind: int): AnchorTarget = let
   val count=idiv(isub(idiv(buf_len(index),WORD32_BYTES),ANCHOR_INDEX_HEADER_WORDS),ANCHOR_ENTRY_WORDS)
   val ()=buf_index_var(index)

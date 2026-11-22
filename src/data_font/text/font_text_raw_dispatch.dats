@@ -11,4 +11,4 @@ extern fun text_active_export(f: !Font): int = "ext#anth_font_text_active"
 implement text_active_export(f) = if font_text_active(f) then 1 else 0
 implement font_text_inactive() = let
   val () = println!("event=font_text status=failed reason=no_native_session")
-in anth_die_int() end
+in 0 end

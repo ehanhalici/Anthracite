@@ -15,11 +15,10 @@ staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 fun owner_id(core: GlyphCore,node: int): int = case+ core.association of
   | LigatureOwner() => node | Unassociated() => ~1 | LigatureMark() => ~1 | LigatureForward() => ~1
-fun affinity_invariant(): int = anth_die_int()
 fun skipped{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   f: OtLookupFlags,set: int,node: int,owner: int,remaining: &int >> _): GlyphLigatureAffinity =
   if ilt(node,0) then LigatureIncompatible() else if ile(remaining,0) then LigatureAffinityCapacity()
-  else if left = 0 then let val failed=affinity_invariant() in LigatureIncompatible() end else let
+  else if left = 0 then LigatureIncompatible() else let
     val ()=remaining := isub(remaining,1)
     val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
   in if ieq(node,owner) then (if glyph_metadata_allows_core(b,m,f,set,core) then LigatureIncompatible() else LigatureCompatible())

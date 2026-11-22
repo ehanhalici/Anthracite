@@ -57,15 +57,20 @@ in
   eq
 end
 
+(* Operators of the first two terms: words 0 and 4 (the terms hold 4 words each). *)
+fun first_two_ops{c:nat}(terms: !BufN(c)): bool =
+  if bufn_capacity(terms) >= 20 then ieq(bufn_get32(terms, 0), 1) andalso ieq(bufn_get32(terms, 4), 2) else false
+
 fun test_query_parse(): bool = let
   var q = buf_make(TEST_QUERY_PARSE_BUFFER_INITIAL_BYTES)
   val () = buffer_append_string(q, "#tag [[target")
   var pool = buf_make(TEST_QUERY_PARSE_POOL_INITIAL_BYTES)
   var terms = buf_make(TEST_QUERY_PARSE_TERMS_INITIAL_BYTES)
   val n = ix_query_parse(q, pool, terms)
-  val t0 = buf_get32(terms, 0)
-  val t1 = buf_get32(terms, 4)
-  val ok = ieq(n, 2) andalso ieq(t0, 1) andalso ieq(t1, 2)
+  val () = buf_index_var(terms)
+  val ops = first_two_ops(terms)
+  val () = buf_unindex_var(terms)
+  val ok = ieq(n, 2) andalso ops
   val () = buf_free(q)
   val () = buf_free(pool)
   val () = buf_free(terms)

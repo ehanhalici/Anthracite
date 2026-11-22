@@ -8,6 +8,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/resources/private/font_storage.sats"
 staload "data_font/resources/font_registry.sats"
 
+(* Invariant: the registry id counter needs 2^31 font loads to overflow. *)
 fun exhausted(): int = anth_die_int()
 fun bounded(value: int): int = if ige(value,SIGNED_INT_MAX_VALUE) then exhausted() else value
 

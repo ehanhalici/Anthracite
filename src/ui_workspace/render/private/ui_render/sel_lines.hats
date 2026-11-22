@@ -275,18 +275,16 @@ fun tab_pane_match(filter: int, tab_pane: !Buf, i: int): bool =
   else if i < buf_len(tab_pane) then ieq(buf_get(tab_pane, i), filter)
   else ieq(0, filter)
 
-fun count_pane_tabs_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), ts: !Tabs, i: int, filter: int, tab_pane: !Buf, acc: int
+fun count_pane_tabs {n:nat} .<n>. (
+  ts: !TabList(n), i: int, filter: int, tab_pane: !Buf, acc: int
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | TNil() => acc
-    | TCons(_, _, _, _, rest) => let
-        val next_acc = if tab_pane_match(filter, tab_pane, i) then iadd(acc, 1) else acc
-      in
-        count_pane_tabs_with_fuel(recfuel - 1, rest, iadd(i, 1), filter, tab_pane, next_acc)
-      end
-  ) else acc
+  case+ ts of
+  | TNil() => acc
+  | TCons(_, _, _, _, rest) => let
+      val next_acc = if tab_pane_match(filter, tab_pane, i) then iadd(acc, 1) else acc
+    in
+      count_pane_tabs(rest, iadd(i, 1), filter, tab_pane, next_acc)
+    end
 
 implement tab_box_width_for_bar(avail_w, pane_tabs) =
   if ile(avail_w, 0) orelse ile(pane_tabs, 0) then UI_TAB_FIXED_WIDTH

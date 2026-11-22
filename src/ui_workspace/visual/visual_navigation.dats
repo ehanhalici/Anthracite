@@ -46,14 +46,13 @@ in case+ m of | MoveUp() => doc_set_caret_move(d,target) | MoveDown() => doc_set
 fun command(f: !Font,r: !Rend,d: !Doc,cmd: Cmd,scratch: &Buf >> _): Cmd =
   if not(font_text_active(f)) then cmd else case+ vertical_of(cmd) of
     | ~None_vt() => cmd | ~Some_vt(m) => if not(refresh(f,r,d)) then cmd else let val ()=move(f,d,m,scratch) in CMD_NONE() end
-fun exhausted(cmd: Cmd): Cmd = let val ()=anth_die_void() in cmd end
 (* In place: runs cmd on tab idx (unchanged past the end). *)
-fun walk{n:nat} .<n>. (fuel: int(n),f: !Font,r: !Rend,ts: &Tabs >> _,idx: int,cmd: Cmd,scratch: &Buf >> _): Cmd =
-  if fuel = 0 then exhausted(cmd) else case+ ts of
+fun walk{n:nat} .<n>. (f: !Font,r: !Rend,ts: &TabList(n) >> TabList(n),idx: int,cmd: Cmd,scratch: &Buf >> _): Cmd =
+  case+ ts of
     | TNil() => cmd
     | @TCons(d,path,title,scroll,rest) =>
       if ieq(idx,0) then let val result=command(f,r,d,cmd,scratch) prval ()=fold@(ts) in result end
-      else let val result=walk(fuel-1,f,r,rest,isub(idx,1),cmd,scratch) prval ()=fold@(ts) in result end
+      else let val result=walk(f,r,rest,isub(idx,1),cmd,scratch) prval ()=fold@(ts) in result end
 implement tabs_visual_vertical(f,r,ts,idx,cmd,scratch) = let
-  var cells=ts val result=walk(airlock_nat(MAX_REC_FUEL),f,r,cells,idx,cmd,scratch)
+  var cells=ts val result=walk(f,r,cells,idx,cmd,scratch)
 in (cells,result) end

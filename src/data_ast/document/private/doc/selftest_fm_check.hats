@@ -206,23 +206,19 @@ end
 fun eqb(d: !Doc, i: int, b: int): int =
   (if ieq(doc_byte(d, i), b) then 1 else 0)
 
-fun text_covers_fuel_exhausted(d: !Doc, i: int, n: int, p: int): int = anth_die_int()
-
-fun text_covers_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, n: int, p: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun text_covers_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int, p: int): int =
+  if left = 0 then 0 else (
     if ige(i, n) then 0
     else if is_kind(doc_node_kind(d, i), KText) andalso ile(doc_node_start(d, i), p) andalso ilt(p, doc_node_end(d, i)) then 1
-    else text_covers_with_fuel(recfuel - 1, d, iadd(i, 1), n, p)
-  ) else text_covers_fuel_exhausted(d, i, n, p)
+    else text_covers_left(left - 1, d, iadd(i, 1), n, p)
+  )
 
 fun text_covers(d: !Doc, p: int): int =
-  text_covers_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, doc_nnodes(d), p)
+  text_covers_left(airlock_nat(imax(0, isub((doc_nnodes(d)), 0))), d, 0, doc_nnodes(d), p)
 
-fun span_covered_fuel_exhausted(d: !Doc, p: int, n: int): int = anth_die_int()
-
-fun span_covered_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: int, n: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun span_covered_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int, n: int): int =
+  if left = 0 then 1 else (
     if ige(p, n) then 1
     else if ieq(text_covers(d, p), 0) then 0
-    else span_covered_with_fuel(recfuel - 1, d, iadd(p, 1), n)
-  ) else span_covered_fuel_exhausted(d, p, n)
+    else span_covered_left(left - 1, d, iadd(p, 1), n)
+  )

@@ -17,11 +17,20 @@ fun walk{n:nat} .<n>. (left: int(n),meta: !Buf,collapsed: !Buf,target: int,i: in
 implement search_visible_count(meta,collapsed) = walk(airlock_nat(idiv(buf_len(meta),imul(SEARCH_RESULT_WORDS,WORD32_BYTES))),meta,collapsed,~1,0,0,false)
 implement search_source_row(meta,collapsed,visible) =
   if ilt(visible,0) then ~1 else walk(airlock_nat(idiv(buf_len(meta),imul(SEARCH_RESULT_WORDS,WORD32_BYTES))),meta,collapsed,visible,0,0,false)
+(* The flag byte of row < capacity is read and flipped under one guard. *)
+fun flip_group{c:nat}(collapsed: !BufN(c),row: int): void = let
+  val r=airlock_int(row)
+in if r >= 0 then (
+    if r < bufn_capacity(collapsed) then bufn_set(collapsed,r,if ieq(bufn_get(collapsed,r),1) then 0 else 1)
+    else anth_die_void())
+  else anth_die_void() end
 implement search_toggle_group(meta,collapsed,row) =
   if not(search_row_is_header(meta,row)) then false else let
     val ()=buf_ensure(collapsed,iadd(row,1))
-    val old=buf_get(collapsed,row) val length=buf_len(collapsed)
-    val ()=buf_set(collapsed,row,if ieq(old,1) then 0 else 1)
+    val length=buf_len(collapsed)
+    val ()=buf_index_var(collapsed)
+    val ()=flip_group(collapsed,row)
+    val ()=buf_unindex_var(collapsed)
     val ()=buf_set_len(collapsed,imax(length,iadd(row,1)))
   in true end
 fun next_result{n:nat} .<n>. (left: int(n),meta: !Buf,row: int,direction: int,count: int): int =

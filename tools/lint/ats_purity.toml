@@ -74,6 +74,7 @@ files = [
   "tests/memory/copy_boundary_contracts.c",
   "tests/performance/performance_counter_contracts.c",
   "tests/runtime/arena_contracts.c",
+  "tests/runtime/kernel_stress_contracts.c",
 ]
 # Boundary adapters that must stay loop-free (one-line macros only).
 loop_free = [
@@ -98,6 +99,7 @@ loop_free = [
 "src/core_runtime/perf_sampler.c" = 8
 "tests/memory/copy_boundary_contracts.c" = 7
 "tests/runtime/arena_contracts.c" = 32
+"tests/runtime/kernel_stress_contracts.c" = 27
 
 # ATS010: functions that are meant not to terminate. ATS2 proves termination,
 # not liveness; these are covered by runtime contracts instead.
@@ -137,12 +139,7 @@ reason = "Session event loop: runs until the window closes (plat_running). A fra
 [raw_memory]
 files = [
   "src/mem.dats",
-  "src/core_render/private/render/rend_quad_pixels.hats",
-  "src/data_ast/document/private/doc/doc_insert_reparse.hats",
-  "src/data_ast/document/private/doc/line_heading_pad.hats",
-  "src/ui_workspace/widgets/private/ui_widgets/ui_button.hats",
   "tests/memory/word_boundary_contracts.dats",
-  "tests/workspace/incremental_parser_contracts.dats",
 ]
 
 # ATS014: non-tail recursion is rejected unless listed here. Each entry is a
@@ -152,9 +149,9 @@ files = [
 # List the current ones: ats_purity.py --list-non-tail
 [[bounded_recursion]]
 file = "src/data_font/resources/font_geometry.dats"
-names = ["quad_with_fuel"]
-bound = "4 (call site)"
-reason = "Midpoint subdivision of a quadratic segment: depth 4, so at most 5 frames."
+names = ["quad_subdiv"]
+bound = "4 (static metric d)"
+reason = "Midpoint subdivision of a quadratic segment, indexed by its depth d (no fuel): starts at 4, so at most 5 frames."
 
 [[bounded_recursion]]
 file = "src/data_font/resources/font_geometry.dats"
@@ -288,7 +285,7 @@ reason = "Depth-first vault search for a relative name; the static depth index d
 "src/data_text/bidi/bidi_document_line.dats" = 2
 "src/data_text/bidi/bidi_document_storage.dats" = 3
 "src/data_text/bidi/bidi_isolates.dats" = 2
-"src/data_text/bidi/bidi_line_order.dats" = 9
+"src/data_text/bidi/bidi_line_order.dats" = 1
 "src/data_text/bidi/bidi_mirror_source.dats" = 5
 "src/data_text/bidi/bidi_run_sequence.dats" = 1
 "src/data_text/bidi/bidi_run_storage.dats" = 18
@@ -318,20 +315,9 @@ reason = "Depth-first vault search for a relative name; the static depth index d
 "src/data_text/word_break/word_segment.dats" = 2
 "src/os/selftest_fixture.dats" = 1
 "src/os/vault_path.dats" = 6
-"src/search/ix_build.dats" = 13
-"src/search/ix_fold.dats" = 5
-"src/search/ix_match.dats" = 22
-"src/search/ix_query.dats" = 5
-"src/search/ix_store.dats" = 8
-"src/search/ix_test.dats" = 2
-"src/search/literal/literal_case_map.dats" = 8
-"src/search/literal/literal_fold.dats" = 1
-"src/search/literal/literal_search.dats" = 10
+"src/search/ix_store.dats" = 5
 "src/search/parallel/search_parallel.dats" = 22
-"src/search/private/ix_query/skip_whitespace.hats" = 1
-"src/search/results/search_file_cache.dats" = 1
-"src/search/results/search_result_tree.dats" = 4
-"src/search/results/search_results.dats" = 12
+"src/search/results/search_result_tree.dats" = 2
 "src/ui_workspace/application/private/ui/clear_node.hats" = 4
 "src/ui_workspace/application/private/ui/down_menu_clip.hats" = 3
 "src/ui_workspace/application/private/ui/draw_side_body.hats" = 2
@@ -405,7 +391,6 @@ reason = "Depth-first vault search for a relative name; the static depth index d
 "tests/memory/bufn_contracts.dats" = 1
 "tests/memory/core_contracts.dats" = 10
 "tests/memory/word_boundary_contracts.dats" = 7
-"tests/runtime/recursion_fuel_contracts.dats" = 1
 "tests/search/literal_search_contracts.dats" = 2
 "tests/search/search_results_contracts.dats" = 3
 "tests/text/arabic/joining/arabic_join_fixture.dats" = 1
@@ -563,7 +548,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/normalization/normalization_expand_count.dats" = 1
 "src/data_text/unicode/buf_view.hats" = 4
 "src/data_text/unicode/unicode_sort.dats" = 1
-"src/search/ix_store.dats" = 1
 "src/ui_workspace/application/private/ui/free_input_bufs.hats" = 1
 "src/ui_workspace/application/private/ui/pane_header.hats" = 1
 "src/ui_workspace/application/private/ui/tree_expander_hit.hats" = 6

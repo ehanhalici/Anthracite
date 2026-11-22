@@ -16,7 +16,6 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_single_work.sats"
-fun single_position_graph_failed(): int = anth_die_int()
 fun apply{n:nat}(b: !Buf,t: !GposSingle,scale: GlyphScale,cache: !GlyphPositionCache(n),
   node: int,core: GlyphCore,matches: &int >> _): GlyphPositionStatus = let val query=gpos_single_query(b,t,core.glyph)
 in if not(query.matched) then PositionReady() else let
@@ -28,8 +27,8 @@ in change.status end end
 fun walk{n,m,k:nat} .<k>. (left: int(k),b: !Buf,t: !GposSingle,metadata: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,scale: GlyphScale,flags: OtLookupFlags,set: int,selection: GlyphSelection,
   cache: !GlyphPositionCache(m),node: int,matches: &int >> _): GlyphPositionStatus =
-  if left = 0 then (if ieq(node,~1) then PositionReady() else let val failed=single_position_graph_failed() in PositionReference() end)
-  else if not(glyph_run_node(s,meta,node)) then let val failed=single_position_graph_failed() in PositionReference() end else let
+  if left = 0 then (if ieq(node,~1) then PositionReady() else PositionReference())
+  else if not(glyph_run_node(s,meta,node)) then PositionReference() else let
     val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
     val status=if glyph_position_eligible(b,metadata,flags,set,selection,core)
       then apply(b,t,scale,cache,node,core,matches) else PositionReady()

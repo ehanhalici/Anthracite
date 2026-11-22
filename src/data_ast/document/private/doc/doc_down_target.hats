@@ -36,51 +36,43 @@ fun doc_char_class(b: int): CharClass =
   else if (b >= 97 andalso b <= 122) orelse (b >= 65 andalso b <= 90) orelse (b >= 48 andalso b <= 57) orelse (b >= 128) then ClassWord()
   else ClassOther()
 
-fun blank_back_fuel_exhausted(d: !Doc, i: int): int = anth_die_int()
-
-fun blank_back_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun blank_back_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): int =
+  if left = 0 then i else (
     if i > 0 andalso is_class(doc_char_class(doc_byte(d, isub(i, 1))), ClassBlank) then
-      blank_back_with_fuel(recfuel - 1, d, utf8_prev(d, i))
+      blank_back_left(left - 1, d, utf8_prev(d, i))
     else i
-  ) else blank_back_fuel_exhausted(d, i)
+  )
 
-fun class_back_fuel_exhausted(d: !Doc, i: int, cls: CharClass): int = anth_die_int()
-
-fun class_back_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, cls: CharClass): int =
-  if recursion_fuel_available(recfuel) then (
+fun class_back_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, cls: CharClass): int =
+  if left = 0 then i else (
     if i > 0 andalso is_class(doc_char_class(doc_byte(d, isub(i, 1))), cls) then
-      class_back_with_fuel(recfuel - 1, d, utf8_prev(d, i), cls)
+      class_back_left(left - 1, d, utf8_prev(d, i), cls)
     else i
-  ) else class_back_fuel_exhausted(d, i, cls)
+  )
 
 fun word_left_pos(d: !Doc, cur: int): int =
   if cur <= 0 then 0
   else let
-    val i = blank_back_with_fuel(airlock_nat(MAX_REC_FUEL), d, cur)
+    val i = blank_back_left(airlock_nat(imax(0, cur)), d, cur)
   in
-    if i > 0 then class_back_with_fuel(airlock_nat(MAX_REC_FUEL), d, i, doc_char_class(doc_byte(d, isub(i, 1)))) else i
+    if i > 0 then class_back_left(airlock_nat(imax(0, i)), d, i, doc_char_class(doc_byte(d, isub(i, 1)))) else i
   end
 
-fun skip_class_run_fuel_exhausted(d: !Doc, i: int, len: int, cls: CharClass): int = anth_die_int()
-
-fun skip_class_run_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, len: int, cls: CharClass): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, len) andalso is_class(doc_char_class(doc_byte(d, i)), cls) then skip_class_run_with_fuel(recfuel - 1, d, utf8_next(d, i), len, cls)
+fun skip_class_run_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, len: int, cls: CharClass): int =
+  if left = 0 then i else (
+    if ilt(i, len) andalso is_class(doc_char_class(doc_byte(d, i)), cls) then skip_class_run_left(left - 1, d, utf8_next(d, i), len, cls)
     else i
-  ) else skip_class_run_fuel_exhausted(d, i, len, cls)
+  )
 
-fun skip_class_run(d: !Doc, i: int, len: int, cls: CharClass): int = skip_class_run_with_fuel(airlock_nat(MAX_REC_FUEL), d, i, len, cls)
+fun skip_class_run(d: !Doc, i: int, len: int, cls: CharClass): int = skip_class_run_left(airlock_nat(imax(0, isub(len, i))), d, i, len, cls)
 
-fun skip_blank_run_fuel_exhausted(d: !Doc, i: int, len: int): int = anth_die_int()
-
-fun skip_blank_run_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, len: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(i, len) andalso is_class(doc_char_class(doc_byte(d, i)), ClassBlank) andalso ine(doc_byte(d, i), CHAR_LF) then skip_blank_run_with_fuel(recfuel - 1, d, utf8_next(d, i), len)
+fun skip_blank_run_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, len: int): int =
+  if left = 0 then i else (
+    if ilt(i, len) andalso is_class(doc_char_class(doc_byte(d, i)), ClassBlank) andalso ine(doc_byte(d, i), CHAR_LF) then skip_blank_run_left(left - 1, d, utf8_next(d, i), len)
     else i
-  ) else skip_blank_run_fuel_exhausted(d, i, len)
+  )
 
-fun skip_blank_run(d: !Doc, i: int, len: int): int = skip_blank_run_with_fuel(airlock_nat(MAX_REC_FUEL), d, i, len)
+fun skip_blank_run(d: !Doc, i: int, len: int): int = skip_blank_run_left(airlock_nat(imax(0, isub(len, i))), d, i, len)
 
 fun word_right_pos(d: !Doc, cur: int): int = let
   val len = d_len(d)
@@ -209,43 +201,36 @@ implement doc_doc_start_select(d) = doc_set_caret_extend(d, 0)
 implement doc_doc_end_move(d) = doc_set_caret_move(d, d_len(d))
 implement doc_doc_end_select(d) = doc_set_caret_extend(d, d_len(d))
 
-fun page_up_move_fuel_exhausted(d: !Doc, k: int, nlines: int): void = anth_die_void()
-
-fun page_up_move_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, k: int, nlines: int): void =
-  if recursion_fuel_available(recfuel) then (
+fun page_up_move_left {k:nat} .<k>. (left: int(k), d: !Doc, k: int, nlines: int): void =
+  if left = 0 then () else (
     if k < nlines then let
       val () = doc_up_move(d)
     in
-      page_up_move_with_fuel(recfuel - 1, d, iadd(k, 1), nlines)
+      page_up_move_left(left - 1, d, iadd(k, 1), nlines)
     end else ()
-  ) else page_up_move_fuel_exhausted(d, k, nlines)
+  )
 
-implement doc_page_up_move(d, nlines) = page_up_move_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nlines)
+implement doc_page_up_move(d, nlines) = page_up_move_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
 
-fun page_up_select_fuel_exhausted(d: !Doc, k: int, nlines: int): void = anth_die_void()
-
-fun page_up_select_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, k: int, nlines: int): void =
-  if recursion_fuel_available(recfuel) then (
+fun page_up_select_left {k:nat} .<k>. (left: int(k), d: !Doc, k: int, nlines: int): void =
+  if left = 0 then () else (
     if k < nlines then let
       val () = doc_up_select(d)
     in
-      page_up_select_with_fuel(recfuel - 1, d, iadd(k, 1), nlines)
+      page_up_select_left(left - 1, d, iadd(k, 1), nlines)
     end else ()
-  ) else page_up_select_fuel_exhausted(d, k, nlines)
+  )
 
-implement doc_page_up_select(d, nlines) = page_up_select_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nlines)
+implement doc_page_up_select(d, nlines) = page_up_select_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
 
-fun page_down_move_fuel_exhausted(d: !Doc, k: int, nlines: int): void = anth_die_void()
-
-fun page_down_move_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, k: int, nlines: int): void =
-  if recursion_fuel_available(recfuel) then (
+fun page_down_move_left {k:nat} .<k>. (left: int(k), d: !Doc, k: int, nlines: int): void =
+  if left = 0 then () else (
     if k < nlines then let
       val () = doc_down_move(d)
     in
-      page_down_move_with_fuel(recfuel - 1, d, iadd(k, 1), nlines)
+      page_down_move_left(left - 1, d, iadd(k, 1), nlines)
     end else ()
-  ) else page_down_move_fuel_exhausted(d, k, nlines)
+  )
 
-implement doc_page_down_move(d, nlines) = page_down_move_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nlines)
+implement doc_page_down_move(d, nlines) = page_down_move_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
 
-fun page_down_select_fuel_exhausted(d: !Doc, k: int, nlines: int): void = anth_die_void()

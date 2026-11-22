@@ -53,19 +53,15 @@ in
     doc_node_set_hidden(d, i, Off)
 end
 
-fun sync_nodes_hidden_m_fuel_exhausted(d: !Doc, i: int, n: int): void = anth_die_void()
-
-fun sync_nodes_hidden_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, n: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun sync_nodes_hidden_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): void =
+  if left = 0 then () else (
     if i >= n then ()
     else let
       val () = sync_one_node_hidden(d, i)
     in
-      sync_nodes_hidden_with_fuel(recfuel - 1, d, iadd(i, 1), n)
+      sync_nodes_hidden_left(left - 1, d, iadd(i, 1), n)
     end
-  ) else sync_nodes_hidden_m_fuel_exhausted(d, i, n)
+  )
 
 implement doc_compute_foldability(d) = let
   val () = performance_note(PERF_FOLD_PREPARES, 1)
@@ -77,9 +73,9 @@ implement doc_compute_foldability(d) = let
   val () = doc_put_hidden(d, h)
   val nn = d_nnodes(d)
   var cursor: int = 0
-  val () = clear_flags_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nn)
+  val () = clear_flags_left(airlock_nat(imax(0, isub(nn, 0))), d, 0, nn)
   val () = stamp_regions_with_fuel(airlock_nat(imax(0, nreg)), d, 0, nn, cursor, ~1, ~1)
-  val () = sync_nodes_hidden_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nn)
+  val () = sync_nodes_hidden_left(airlock_nat(imax(0, isub(nn, 0))), d, 0, nn)
 in
 end
 
@@ -123,25 +119,21 @@ in
   end
 end
 
-fun apply_nodes_vis_m_fuel_exhausted(d: !Doc, i: int, n: int, lh: int): void = anth_die_void()
-
-fun apply_nodes_vis_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, n: int, lh: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun apply_nodes_vis_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int, lh: int): void =
+  if left = 0 then () else (
     if i >= n then ()
     else let
       val () = apply_one_node_vis(d, i, lh)
     in
-      apply_nodes_vis_with_fuel(recfuel - 1, d, iadd(i, 1), n, lh)
+      apply_nodes_vis_left(left - 1, d, iadd(i, 1), n, lh)
     end
-  ) else apply_nodes_vis_m_fuel_exhausted(d, i, n, lh)
+  )
 
 implement doc_layout_ast_prepare(d, line_height) = let
   val () = doc_compute_foldability(d)
   val nodes = d_nnodes(d)
 in
-  apply_nodes_vis_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nodes, line_height)
+  apply_nodes_vis_left(airlock_nat(imax(0, isub(nodes, 0))), d, 0, nodes, line_height)
 end
 
 implement doc_layout_line_hidden(d, start, stop, node_count) = let
@@ -150,10 +142,8 @@ in
   doc_is_line_hidden(d, line)
 end
 
-fun widget_h_fuel_exhausted(d: !Doc, st: int, en: int, i: int, n: int, acc: int): int = anth_die_int()
-
-fun widget_h_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, st: int, en: int, i: int, n: int, acc: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun widget_h_left {k:nat} .<k>. (left: int(k), d: !Doc, st: int, en: int, i: int, n: int, acc: int): int =
+  if left = 0 then acc else (
     if ige(i, n) then acc
     else let
       val k = doc_node_kind(d, i)
@@ -163,11 +153,11 @@ fun widget_h_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc
       val wh = if is_kind(k, KMathb) andalso ieq(h, 0) then 24 else h
       val use = if is_off(doc_node_hidden(d, i)) andalso ige(ns, st) andalso ilt(ns, en) andalso is_widget andalso igt(wh, acc) then wh else acc
     in
-      widget_h_with_fuel(recfuel - 1, d, st, en, iadd(i, 1), n, use)
+      widget_h_left(left - 1, d, st, en, iadd(i, 1), n, use)
     end
-  ) else widget_h_fuel_exhausted(d, st, en, i, n, acc)
+  )
 
-fun widget_h(d: !Doc, st: int, en: int, i: int, n: int, acc: int): int = widget_h_with_fuel(airlock_nat(MAX_REC_FUEL), d, st, en, i, n, acc)
+fun widget_h(d: !Doc, st: int, en: int, i: int, n: int, acc: int): int = widget_h_left(airlock_nat(imax(0, isub(n, i))), d, st, en, i, n, acc)
 
 implement doc_layout_widget_height(d, start, stop, node_count) =
   widget_h(d, start, stop, 0, node_count, 0)
@@ -180,18 +170,14 @@ fun line_heading_extra(k: NodeKind, lh: int): int =
   else if is_kind(k, KH5) then 8
   else 0
 
-fun line_heading_pad_fuel_exhausted(d: !Doc, st: int, en: int, i: int, n: int, lh: int, acc: int): int = anth_die_int()
-
-fun line_heading_pad_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, st: int, en: int, i: int, n: int, lh: int, acc: int
-): int =
-  if recursion_fuel_available(recfuel) then (
+fun line_heading_pad_left {k:nat} .<k>. (left: int(k), d: !Doc, st: int, en: int, i: int, n: int, lh: int, acc: int): int =
+  if left = 0 then acc else (
     if ige(i, n) then acc
     else let
       val k = doc_node_kind(d, i)
       val ns = doc_node_start(d, i)
       val ex = if ige(ns, st) andalso ilt(ns, en) then line_heading_extra(k, lh) else 0
     in
-      line_heading_pad_with_fuel(recfuel - 1, d, st, en, iadd(i, 1), n, lh, imax(acc, ex))
+      line_heading_pad_left(left - 1, d, st, en, iadd(i, 1), n, lh, imax(acc, ex))
     end
-  ) else line_heading_pad_fuel_exhausted(d, st, en, i, n, lh, acc)
+  )

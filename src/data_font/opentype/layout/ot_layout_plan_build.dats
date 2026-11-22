@@ -11,6 +11,7 @@ staload "data_font/opentype/layout/ot_layout_parse.sats"
 staload "data_font/opentype/layout/ot_layout_plan.sats"
 staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
+(* Invariant: counts and prefix sums come from the same edge traversal, so they agree. *)
 fun plan_mismatch(): void = anth_die_void()
 
 (* offsets[i] for i < l into cursors[i]: i + n = l. *)

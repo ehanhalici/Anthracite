@@ -3,9 +3,11 @@ staload "data_ast/document/doc.sats"
 staload "os/file_stamp.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 
-datavtype Tabs =
-  | TNil of ()
-  | TCons of (Doc, Buf, Buf, int, Tabs)
+(* The tab list, indexed by its length: every walker terminates on n. *)
+datavtype TabList(n:int) =
+  | TNil(0) of ()
+  | {n:nat} TCons(n+1) of (Doc, Buf, Buf, int, TabList(n))
+vtypedef Tabs = [n:nat] TabList(n)
 
 datavtype Pair = PAIR of (Tabs, Tabs)
 
@@ -65,7 +67,7 @@ fun tabs_select_word_at(ts: Tabs, idx: int, pos: int): Tabs
 fun tabs_find_path(ts: !Tabs, p: !Buf): int
 fun tabs_caret(ts: !Tabs, idx: int): int
 fun tabs_anchor(ts: !Tabs, idx: int): int
-fun tabs_copy_doc_text(ts: !Tabs, p: !Buf, dst: &Buf >> _): int
+fun tabs_copy_doc_text{n:nat}(ts: !TabList(n), p: !Buf, dst: &Buf >> _): int
 fun tabs_sync_cursor_focus(ts: !Tabs, focused: bool, active_idx: int): void
 fun tabs_wrap(ts: Tabs, idx: int, pre: string, plen: int, suf: string, suflen: int): Tabs
 fun tabs_set_line_prefix(ts: Tabs, idx: int, pre: string, plen: int): Tabs

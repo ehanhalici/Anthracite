@@ -1,40 +1,32 @@
-fun hist_free_fuel_exhausted(h: Hist): void = let val ()=anth_die_drop(h) in anth_die_void() end
+fun hist_free_n {n:nat} .<n>. (h: HistN(n)): void =
+  case+ h of
+  | ~HNil() => ()
+  | ~HCons(b, _, rest) => let
+      val () = buf_free(b)
+    in
+      hist_free_n(rest)
+    end
 
-fun hist_free_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: Hist): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ h of
-    | ~HNil() => ()
-    | ~HCons(b, _, rest) => let
-        val () = buf_free(b)
-      in
-        hist_free_with_fuel(recfuel - 1, rest)
-      end
-  ) else hist_free_fuel_exhausted(h)
+fun hist_free(h: Hist): void = hist_free_n(h)
 
-fun hist_free(h: Hist): void = hist_free_with_fuel(airlock_nat(MAX_REC_FUEL), h)
-
-(* In place: frees the last (oldest) entry. *)
-fun hist_drop_oldest_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: &Hist >> _): void =
-  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ h of
+(* In place: frees the last (oldest) entry; the chain never grows. *)
+fun hist_drop_oldest_n {n:nat} .<n>. (h: &HistN(n) >> HistN(m)): #[m:nat | m <= n] void =
+  case+ h of
   | HNil() => ()
   | @HCons(_, _, rest) => (case+ rest of
-    | HNil() => let prval () = fold@(h) val last = h val () = h := HNil() in hist_free(last) end
-    | HCons(_, _, _) => let val () = hist_drop_oldest_with_fuel(recfuel - 1, rest) prval () = fold@(h) in () end)
+    | HNil() => let prval () = fold@(h) val last = h val () = h := HNil() in hist_free_n(last) end
+    | HCons(_, _, _) => let val () = hist_drop_oldest_n(rest) prval () = fold@(h) in () end)
 
 fun hist_drop_oldest(h: Hist): Hist = let
-  var cells = h val () = hist_drop_oldest_with_fuel(airlock_nat(MAX_REC_FUEL), cells)
+  var cells = h val () = hist_drop_oldest_n(cells)
 in cells end
 
-fun hist_len_fuel_exhausted(h: !Hist): int = anth_die_int()
+fun hist_len_n {n:nat} .<n>. (h: !HistN(n), acc: int): int =
+  case+ h of
+  | HNil() => acc
+  | HCons(_, _, rest) => hist_len_n(rest, iadd(acc, 1))
 
-fun hist_len_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), h: !Hist, acc: int): int =
-  if recursion_fuel_available(recfuel) then (
-    case+ h of
-    | HNil() => acc
-    | HCons(_, _, rest) => hist_len_with_fuel(recfuel - 1, rest, iadd(acc, 1))
-  ) else hist_len_fuel_exhausted(h)
-
-fun hist_len(h: !Hist): int = hist_len_with_fuel(airlock_nat(MAX_REC_FUEL), h, 0)
+fun hist_len(h: !Hist): int = hist_len_n(h, 0)
 
 fun hist_trim(h: Hist): Hist =
   case+ ige(hist_len(h), 35) of
@@ -221,13 +213,9 @@ fun fold_set(d: !Doc, idx: int, v: int): void =
       fold@(d)
     end
 
-fun fold_has_fuel_exhausted(d: !Doc, off: int, i: int, n: int): bool = anth_die_bool()
-
-fun fold_has_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, off: int, i: int, n: int
-): bool =
-  if recursion_fuel_available(recfuel) then (
+fun fold_has_left {k:nat} .<k>. (left: int(k), d: !Doc, off: int, i: int, n: int): bool =
+  if left = 0 then false else (
     if i >= n then false
     else if ieq(fold_get(d, i), off) then true
-    else fold_has_with_fuel(recfuel - 1, d, off, iadd(i, 1), n)
-  ) else fold_has_fuel_exhausted(d, off, i, n)
+    else fold_has_left(left - 1, d, off, iadd(i, 1), n)
+  )

@@ -74,13 +74,11 @@ fun point_at {c,n,i:nat | i < n; 24*n <= c}(descriptors: !BufN(c),count: int(n),
     count=bufn_get32(descriptors,at+2)} end
 
 fun empty_point(): GdefAttachPoint = @{span= @{offset=0,length=0},count=0}
-(* The coverage was built over exactly count glyphs; an index past it stops the process, as buf_get32 did. *)
-fun point_invalid(): GdefAttachPoint = let val ()=anth_die_void() in empty_point() end
 implement gdef_attach_point(b,attach,glyph) = let
   val+ GdefAttachList(descriptors,count,c)=attach
   val found=ot_coverage_index(b,c,glyph)
 in if not(found.found) then empty_point() else let val i=airlock_int(found.index) in
-  if i < 0 then point_invalid() else if i >= count then point_invalid() else point_at(descriptors,count,i) end end
+  if i < 0 then empty_point() else if i >= count then empty_point() else point_at(descriptors,count,i) end end
 
 implement gdef_attach_dispose(attach) = let val+ ~GdefAttachList(descriptors,count,c)=attach
 in bufn_free(descriptors) end

@@ -1,7 +1,7 @@
 (* i < j <= n: a UTF-8 step is at least one byte and is clamped at n. *)
-fun fit_bytes_m {i,n:int | 0 <= i; i <= n} .<n - i>. (f: !Font, r: !Rend, p: ptr, n: int(n), max_w: int, i: int(i), last_fit: int): int =
+fun fit_bytes_m {c:nat}{i,n:int | 0 <= i; i <= n; n <= c} .<n - i>. (f: !Font, r: !Rend, p: ptr, src: !BufN(c), n: int(n), max_w: int, i: int(i), last_fit: int): int =
   if i < n then let
-    val k = fit_step(p, n, i)
+    val k = fit_step(src, i)
   in
     if i + k >= n then let
       val w = font_width(f, r, p, n)
@@ -10,19 +10,34 @@ fun fit_bytes_m {i,n:int | 0 <= i; i <= n} .<n - i>. (f: !Font, r: !Rend, p: ptr
     end else let
       val w = font_width(f, r, p, i + k)
     in
-      if ile(w, max_w) then fit_bytes_m(f, r, p, n, max_w, i + k, iadd(i, k))
+      if ile(w, max_w) then fit_bytes_m(f, r, p, src, n, max_w, i + k, iadd(i, k))
       else last_fit
     end
   end else last_fit
+
+fun fit_indexed {c:nat} (f: !Font, r: !Rend, p: ptr, src: !BufN(c), cap: int(c), n: int, max_w: int): int = let
+  val sn = airlock_int(n)
+in
+  if sn < 0 then 0 else if sn <= cap then fit_bytes_m(f, r, p, src, sn, max_w, 0, 0) else 0
+end
+
+fun fit_in_copy(f: !Font, r: !Rend, p: ptr, copy: &Buf >> _, n: int, max_w: int): int = let
+  val () = buf_index_var(copy)
+  val cap = bufn_capacity(copy)
+  val fit = fit_indexed(f, r, p, copy, cap, n, max_w)
+  val () = buf_unindex_var(copy)
+in fit end
 
 fun fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: int, max_w: int): int =
   if ile(n, 0) orelse ile(max_w, 0) then 0
   else if ile(font_width(f, r, p, n), max_w) then n
   else let
-    val sn = airlock_int(n)
-  in
-    if sn < 0 then 0 else fit_bytes_m(f, r, p, sn, max_w, 0, 0)
-  end
+    (* the bytes are read from a checked copy, never through the raw pointer *)
+    var copy = buf_make(n)
+    val () = buf_append(copy, p, n)
+    val fit = fit_in_copy(f, r, p, copy, n, max_w)
+    val () = buf_free(copy)
+  in fit end
 
 implement ui_fit_str_bytes(f, r, p, n, max_w) =
   fit_str_bytes(f, r, p, n, max_w)

@@ -12,7 +12,6 @@ macdef VISUAL_ROW_HEIGHT = 6
 macdef VISUAL_ROW_ASCENT = 7
 macdef VISUAL_ROW_TOP = 8
 macdef VISUAL_ROW_MAX_COUNT = 107374180
-macdef VISUAL_ROW_SEARCH_FUEL = 32
 (* Row plans kept per document (row index mod entries, tagged by row): large,
    since RAM is cheap and a kept plan saves reshaping the row on every revisit;
    bounded by VISUAL_ROW_PLAN_BUDGET_BYTES of plan memory. *)

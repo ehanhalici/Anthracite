@@ -1,8 +1,7 @@
 fun down_menu_clip(s: &App_record >> _, p: !Plat, ts0: !Tabs, idx: int, cut: Toggle, copy: Toggle, imgcopy: Toggle, paste: Toggle, imgrev: Toggle): void = let
   val () = copy_if(ts0, idx, s.clip, toggle_of(is_on(cut) orelse is_on(copy)))
-  val () = if is_on(copy) andalso ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0) then
-    copy_fallback_node_with_fuel(airlock_nat(MAX_REC_FUEL), ts0, idx, s.hiti, s.clip)
-  else ()
+  val fallback = is_on(copy) andalso ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
+  val () = copy_fallback_if(ts0, idx, s.hiti, s.clip, fallback)
   val () = clip_image(ts0, idx, s.hiti, s.vault, s.clip, imgcopy)
   val own = is_on(cut) orelse is_on(copy) orelse is_on(imgcopy)
   val () = if own then plat_own(p, false) else ()
@@ -144,7 +143,8 @@ fun tree_open_replace_active(s: &App_record >> _, ts: Tabs, path: Buf): Tabs = l
   var old_sc: int = 0; var old_c: int = 0
   val () = capture_old_preview(s, ts, target, has_prev, old_p, old_sc, old_c)
   val res = tabs_open_at(ts, target, path)
-  val act = if has_prev then target else isub(tabs_len(res), 1)
+  val res_len = tabs_len(res)
+  val act = if has_prev then target else isub(res_len, 1)
   val () = push_replaced_history(s, res, target, has_prev, old_p, old_sc, old_c)
   val () = buf_free(old_p)
   val () = finish_tree_open_session(s, res, act)

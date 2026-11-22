@@ -19,6 +19,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
+(* Invariant: Vacant is only the transient placeholder of an array_exch loan. *)
 fun lookup_refresh_failed(): int = anth_die_int()
 fun accepted{n:nat}(b: !Buf,p: !OtPositionPayload,m: !GlyphMetadata,s: !GlyphStorage(n),core: GlyphCore,previous: int): bool = case+ p of
   | PositionPayloadVacant() => let val failed=lookup_refresh_failed() in false end

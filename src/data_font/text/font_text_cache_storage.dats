@@ -1,4 +1,5 @@
 #include "data_font/text/font_text_internal.hats"
+(* Invariant: cache chains are bounded by MAX_REC_FUEL entries; a linear tail cannot be dropped silently. *)
 fun release_exhausted(slot: Option_vt(FontTextCache)): void = let val ()=anth_die_drop(slot) in anth_die_void() end
 fun release{n:nat} .<n>. (fuel: int(n),slot: Option_vt(FontTextCache)): void =
   if fuel > 0 then case+ slot of

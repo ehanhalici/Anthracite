@@ -27,6 +27,7 @@ fun buf_append_str(b: &Buf >> _, s: string): void =
   buf_append(b, c_str_ptr(s), c_strlen(s))
 
 (* Record i of meta: path offset, path bytes, name offset, name bytes. *)
+(* Invariant: buf_ensure just reserved 16*(i+1) bytes for record i. *)
 fun meta_overflow(): void = anth_die_void()
 
 (* Record i occupies words 4i .. 4i+3: 16*i+16 <= c proves all four offsets. *)

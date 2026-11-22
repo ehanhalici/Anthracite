@@ -89,29 +89,27 @@ implement property_load(path,domain) = case+ text_file_read(path) of
   | ~TextFileError(code) => PropertyRejected(@{failure=PropertyIo(),code=code})
   | ~TextFile(b) => property_parse(b,domain)
 
-fun property_exhausted(): int = anth_die_int()
-
-fun search{c,n:nat | 16 + 12*n <= c}{f:nat} .<f>. (
-  fuel: int(f), b: !BufN(c), count: int(n), cp: int, low: natLte(n), high: natLte(n)
+fun search{c,n:nat | 16 + 12*n <= c}{low,high:nat | low <= high; high <= n} .<high-low>. (
+  b: !BufN(c), count: int(n), cp: int, low: int(low), high: int(high)
 ): int =
-  if low >= high then 0 else if fuel = 0 then property_exhausted() else let
-    val mid = airlock_int(low + half(high - low))
-  in if mid < 0 then 0 else if mid >= count then 0 else let
+  if low >= high then 0 else let
+    val mid = low + (high - low) / 2
+  in let
       val first = range_word(b, count, mid, 0) val last = range_word(b, count, mid, 1)
-    in if ilt(cp,first) then search(fuel-1, b, count, cp, low, mid)
-      else if igt(cp,last) then search(fuel-1, b, count, cp, mid + 1, high)
+    in if ilt(cp,first) then search(b, count, cp, low, mid)
+      else if igt(cp,last) then search(b, count, cp, mid + 1, high)
       else range_word(b, count, mid, 2) end end
 fun dense_value{c,n:nat | 16 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s < UNICODE_DENSE_SCALARS}(
   b: !BufN(c), count: int(n), scalar: int(s)): int = bufn_get32(b, 4 + 3*count + scalar)
 
 implement property_value(map,cp) = let val+ PropertyMap(b,count) = map val s = airlock_int(cp) in
   if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_value(b,count,s)
-    else search(count + 1,b,count,cp,0,count))
-  else search(count + 1,b,count,cp,0,count) end
+    else search(b,count,cp,0,count))
+  else search(b,count,cp,0,count) end
 fun dense_match{c,n:nat | 16 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
   b: !BufN(c),count: int(n),scalar: int(s)): bool =
   if scalar < UNICODE_DENSE_SCALARS then
-    ieq(dense_value(b,count,scalar),search(count + 1,b,count,scalar,0,count)) andalso dense_match(b,count,scalar + 1)
+    ieq(dense_value(b,count,scalar),search(b,count,scalar,0,count)) andalso dense_match(b,count,scalar + 1)
   else true
 implement property_dense_match(map) = let val+ PropertyMap(b,count) = map in dense_match(b,count,0) end
 

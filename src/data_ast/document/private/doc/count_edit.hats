@@ -1,54 +1,38 @@
-fun count_edit_fuel_exhausted(d: !Doc, j: int, en: int, cnt: int): int = anth_die_int()
-
-fun count_edit_nls_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, j: int, en: int, cnt: int
-): int =
-  if recursion_fuel_available(recfuel) then (
+fun count_edit_nls_left {k:nat} .<k>. (left: int(k), d: !Doc, j: int, en: int, cnt: int): int =
+  if left = 0 then cnt else (
     if ige(j, en) then cnt
     else let
       val b = doc_byte(d, j)
       val nxt_cnt = (if ieq(b, 10) then iadd(cnt, 1) else cnt)
     in
-      count_edit_nls_with_fuel(recfuel - 1, d, iadd(j, 1), en, nxt_cnt)
+      count_edit_nls_left(left - 1, d, iadd(j, 1), en, nxt_cnt)
     end
-  ) else count_edit_fuel_exhausted(d, j, en, cnt)
+  )
 
-fun shift_lines_fuel_exhausted(d: !Doc, cur: int, n: int, delta: int): void = anth_die_void()
-
-fun shift_lines_inplace_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, cur: int, n: int, delta: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun shift_lines_inplace_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, n: int, delta: int): void =
+  if left = 0 then () else (
     if ige(cur, n) then ()
     else let
       val st = doc_line_start(d, cur)
       val () = d_line_set(d, cur, iadd(st, delta))
     in
-      shift_lines_inplace_with_fuel(recfuel - 1, d, iadd(cur, 1), n, delta)
+      shift_lines_inplace_left(left - 1, d, iadd(cur, 1), n, delta)
     end
-  ) else shift_lines_fuel_exhausted(d, cur, n, delta)
+  )
 
-fun copy_keep_fuel_exhausted(d: !Doc, dst: !Buf, cur: int, n: int): void = anth_die_void()
-
-fun copy_keep_lines_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, dst: !Buf, cur: int, n: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun copy_keep_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, dst: !Buf, cur: int, n: int): void =
+  if left = 0 then () else (
     if ige(cur, n) then ()
     else let
       val st = doc_line_start(d, cur)
       val () = buf_set32(dst, cur, st)
     in
-      copy_keep_lines_with_fuel(recfuel - 1, d, dst, iadd(cur, 1), n)
+      copy_keep_lines_left(left - 1, d, dst, iadd(cur, 1), n)
     end
-  ) else copy_keep_fuel_exhausted(d, dst, cur, n)
+  )
 
-fun scan_add_edit_fuel_exhausted(d: !Doc, j: int, en: int, dst: !Buf, cur_idx: int): int = anth_die_int()
-
-fun scan_add_edit_nls_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, j: int, en: int, dst: !Buf, cur_idx: int
-): int =
-  if recursion_fuel_available(recfuel) then (
+fun scan_add_edit_nls_left {k:nat} .<k>. (left: int(k), d: !Doc, j: int, en: int, dst: !Buf, cur_idx: int): int =
+  if left = 0 then cur_idx else (
     if ige(j, en) then cur_idx
     else let
       val b = doc_byte(d, j)
@@ -56,25 +40,21 @@ fun scan_add_edit_nls_with_fuel {recfuel:nat} .<recfuel>. (
       if ieq(b, 10) then let
         val () = buf_set32(dst, cur_idx, iadd(j, 1))
       in
-        scan_add_edit_nls_with_fuel(recfuel - 1, d, iadd(j, 1), en, dst, iadd(cur_idx, 1))
-      end else scan_add_edit_nls_with_fuel(recfuel - 1, d, iadd(j, 1), en, dst, cur_idx)
+        scan_add_edit_nls_left(left - 1, d, iadd(j, 1), en, dst, iadd(cur_idx, 1))
+      end else scan_add_edit_nls_left(left - 1, d, iadd(j, 1), en, dst, cur_idx)
     end
-  ) else scan_add_edit_fuel_exhausted(d, j, en, dst, cur_idx)
+  )
 
-fun copy_tail_fuel_exhausted(d: !Doc, cur: int, n: int, dst: !Buf, cur_idx: int, delta: int): void = anth_die_void()
-
-fun copy_tail_shifted_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, cur: int, n: int, dst: !Buf, cur_idx: int, delta: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun copy_tail_shifted_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, n: int, dst: !Buf, cur_idx: int, delta: int): void =
+  if left = 0 then () else (
     if ige(cur, n) then ()
     else let
       val st = doc_line_start(d, cur)
       val () = buf_set32(dst, cur_idx, iadd(st, delta))
     in
-      copy_tail_shifted_with_fuel(recfuel - 1, d, iadd(cur, 1), n, dst, iadd(cur_idx, 1), delta)
+      copy_tail_shifted_left(left - 1, d, iadd(cur, 1), n, dst, iadd(cur_idx, 1), delta)
     end
-  ) else copy_tail_fuel_exhausted(d, cur, n, dst, cur_idx, delta)
+  )
 
 fun lines_apply_splice(
   d: !Doc, keep: int, tail: int, old_n: int, added: int, delta: int, at: int, newlen: int
@@ -82,9 +62,9 @@ fun lines_apply_splice(
   val deleted = isub(tail, keep)
   val new_n = isub(iadd(old_n, added), deleted)
   var new_b = buf_make(imax(4096, imul(iadd(new_n, 4), 4)))
-  val () = copy_keep_lines_with_fuel(airlock_nat(MAX_REC_FUEL), d, new_b, 0, keep)
-  val after_nl = scan_add_edit_nls_with_fuel(airlock_nat(MAX_REC_FUEL), d, at, iadd(at, newlen), new_b, keep)
-  val () = copy_tail_shifted_with_fuel(airlock_nat(MAX_REC_FUEL), d, tail, old_n, new_b, after_nl, delta)
+  val () = copy_keep_lines_left(airlock_nat(imax(0, isub(keep, 0))), d, new_b, 0, keep)
+  val after_nl = scan_add_edit_nls_left(airlock_nat(imax(0, isub((iadd(at, newlen)), at))), d, at, iadd(at, newlen), new_b, keep)
+  val () = copy_tail_shifted_left(airlock_nat(imax(0, isub(old_n, tail))), d, tail, old_n, new_b, after_nl, delta)
   val () = d_lines_replace(d, new_b)
 in
   d_set_nlines(d, new_n)
@@ -97,14 +77,14 @@ in
   else let
     val delta = isub(newlen, oldlen)
     val l0 = doc_line_of(d, at)
-    val keep = find_keep_lines_with_fuel(airlock_nat(MAX_REC_FUEL), d, at, l0, old_n)
+    val keep = find_keep_lines_left(airlock_nat(imax(0, isub(old_n, l0))), d, at, l0, old_n)
     val max_del = iadd(at, oldlen)
-    val tail = find_tail_line_with_fuel(airlock_nat(MAX_REC_FUEL), d, max_del, keep, old_n)
-    val added = count_edit_nls_with_fuel(airlock_nat(MAX_REC_FUEL), d, at, iadd(at, newlen), 0)
+    val tail = find_tail_line_left(airlock_nat(imax(0, isub(old_n, keep))), d, max_del, keep, old_n)
+    val added = count_edit_nls_left(airlock_nat(imax(0, isub((iadd(at, newlen)), at))), d, at, iadd(at, newlen), 0)
     val deleted = isub(tail, keep)
   in
     if ieq(deleted, 0) andalso ieq(added, 0) then (
-      if ine(delta, 0) then shift_lines_inplace_with_fuel(airlock_nat(MAX_REC_FUEL), d, tail, old_n, delta)
+      if ine(delta, 0) then shift_lines_inplace_left(airlock_nat(imax(0, isub(old_n, tail))), d, tail, old_n, delta)
       else ()
     ) else lines_apply_splice(d, keep, tail, old_n, added, delta, at, newlen)
   end

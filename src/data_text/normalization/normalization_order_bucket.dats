@@ -7,6 +7,7 @@ staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_order.sats"
 
+(* invariant: class counters index within the 256-entry counter buffer *)
 fun bucket_invalid(): void = anth_die_void()
 
 fun counters_clear{i:nat | i <= 256} .<256-i>. (counters: !BufN(1024), i: int(i)): void =

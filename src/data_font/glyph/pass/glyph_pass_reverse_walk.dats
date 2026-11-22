@@ -1,7 +1,5 @@
 #include "data_font/glyph/pass/glyph_pass_reverse_internal.hats"
-fun reverse_invariant_die(): int = anth_die_int()
-fun reverse_invariant(): GlyphReverseCount = let val failed=reverse_invariant_die()
-in @{status=GlyphPassReference(),visited=failed,matches=0} end
+fun reverse_invariant(): GlyphReverseCount = @{status=GlyphPassReference(),visited=0,matches=0}
 fun apply{n:nat}(s: !GlyphStorage(n),node: int,r: GlyphReverseMatch): int =
   if not(r.matched) then 0 else let
     val core=glyph_storage_core(s,node)

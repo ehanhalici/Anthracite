@@ -5,11 +5,12 @@ implement search_job_clear(s) = let
   val ()=s.search_state := SEARCH_IDLE val ()=s.search_cursor := 0
   val ()=s.search_skipped := false
 in () end
-fun search_doc_stamp{n:nat} .<n>. (left: int(n),tabs: !Tabs,index: int): SearchDocumentStamp =
-  if left = 0 then @{document=the_null_ptr,generation= ~1} else case+ tabs of
+fun search_doc_stamp{n:nat} .<n>. (tabs: !TabList(n),index: int): SearchDocumentStamp =
+  case+ tabs of
   | TNil() => @{document=the_null_ptr,generation= ~1}
   | TCons(doc,path,title,scroll,rest) => if ieq(index,0) then
-      @{document=doc_identity(doc),generation=doc_parse_generation(doc)} else search_doc_stamp(left-1,rest,isub(index,1))
+      @{document=doc_identity(doc),generation=doc_parse_generation(doc)} else search_doc_stamp(rest,isub(index,1))
+fun search_doc_stamp_of(tabs: !Tabs,index: int): SearchDocumentStamp = search_doc_stamp(tabs,index)
 fun search_results_clear(s: &App_record >> _): void = let
   val ()=buffer_clear(s.hits) val ()=buffer_clear(s.hmeta) val ()=buffer_clear(s.hjump)
   val ()=buf_zero(s.ixq) val ()=s.hn := 0 val ()=s.hscroll := 0
@@ -24,7 +25,7 @@ fun search_catalog_prepare(s: &App_record >> _): void =
 fun search_job_begin(s: &App_record >> _): void = let
   val ()=search_job_clear(s) val ()=search_results_clear(s)
   val ()=s.search_document := pane_of(s.focus,s.active,s.righti)
-  val ()=s.search_source := search_doc_stamp(airlock_nat(MAX_REC_FUEL),s.tabs,s.search_document)
+  val ()=s.search_source := search_doc_stamp_of(s.tabs,s.search_document)
 in if ieq(buf_len(s.query),0) then () else case+ literal_pattern_open_default(s.query) of
   | ~None_vt() => s.search_state := SEARCH_UNAVAILABLE
   | ~Some_vt(pattern) => let val old=s.search_pattern
@@ -35,11 +36,11 @@ in if ieq(buf_len(s.query),0) then () else case+ literal_pattern_open_default(s.
        in catalog order as workers finish (search_parallel_frame). *)
     val ()=if ieq(s.scope,SEARCH_SCOPE_VAULT) andalso search_parallel_available() then search_parallel_begin(s.ixf) else ()
   in s.search_state := SEARCH_RUNNING end end
-fun append_search_document{n:nat} .<n>. (left: int(n),tabs: !Tabs,index: int,pattern: !LiteralPattern,
+fun append_search_document{n:nat} .<n>. (tabs: !TabList(n),index: int,pattern: !LiteralPattern,
   hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult =
-  if left = 0 then @{matches=0,truncated=true} else case+ tabs of
+  case+ tabs of
   | TNil() => @{matches=0,truncated=false}
-  | TCons(doc,path,title,scroll,rest) => if igt(index,0) then append_search_document(left-1,rest,isub(index,1),pattern,hits,meta,jumps,rows)
+  | TCons(doc,path,title,scroll,rest) => if igt(index,0) then append_search_document(rest,isub(index,1),pattern,hits,meta,jumps,rows)
     else let var source=buf_make(doc_len(doc)) val length=doc_len(doc)
       val copied=doc_slice_buf(doc,0,length,source,length) val ()=buf_set_len(source,copied)
       val result=search_append_matches(source,path,pattern,0,hits,meta,jumps,rows)
@@ -56,7 +57,7 @@ in result end
 fun search_with_pattern{b:bool}(slot: !option_vt(LiteralPattern,b),scope: int,document: int,file: int,
   files: !Buf,paths: !Buf,tabs: !Tabs,hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult =
   case+ slot of | None_vt() => @{matches=0,truncated=true} | Some_vt(pattern) =>
-    if ieq(scope,SEARCH_SCOPE_DOCUMENT) then append_search_document(airlock_nat(MAX_REC_FUEL),tabs,document,pattern,hits,meta,jumps,rows)
+    if ieq(scope,SEARCH_SCOPE_DOCUMENT) then append_search_document(tabs,document,pattern,hits,meta,jumps,rows)
     else append_search_file(files,paths,tabs,pattern,file,hits,meta,jumps,rows)
 fun search_process_one(s: &App_record >> _): void = let
   val result=search_with_pattern(s.search_pattern,s.scope,s.search_document,s.search_cursor,
@@ -73,7 +74,7 @@ fun search_drain{n:nat} .<n>. (left: int(n),s: &App_record >> _,deadline: lint):
     in search_drain(left-1,s,deadline) end end
 fun search_refresh_document(s: &App_record >> _): void =
   if ieq(s.scope,SEARCH_SCOPE_DOCUMENT) andalso igt(buf_len(s.query),0) then let
-    val index=pane_of(s.focus,s.active,s.righti) val current=search_doc_stamp(airlock_nat(MAX_REC_FUEL),s.tabs,index)
+    val index=pane_of(s.focus,s.active,s.righti) val current=search_doc_stamp_of(s.tabs,index)
     val changed=current.document <> s.search_source.document orelse ine(current.generation,s.search_source.generation)
   in if changed then search_job_begin(s) else () end else ()
 fun search_parallel_with{b:bool}(slot: !option_vt(LiteralPattern,b),files: !Buf,paths: !Buf,query: !Buf,map: !Buf,

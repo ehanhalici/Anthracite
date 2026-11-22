@@ -86,14 +86,14 @@ in
   buf_free(shown)
 end
 
-fun copy_node_file_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void =
-  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ ts of
+fun copy_node_file_walk{n:nat} .<n>. (ts: !TabList(n), idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void =
+  case+ ts of
   | TNil() => buffer_preserve(clip)
   | TCons(doc, _, _, _, rest) =>
     if ieq(i, idx) then copy_node_here(doc, ni, vault, clip)
-    else copy_node_file_with_fuel(recfuel - 1, rest, idx, ni, vault, clip, iadd(i, 1))
+    else copy_node_file_walk(rest, idx, ni, vault, clip, iadd(i, 1))
 
-fun copy_node_file(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void = copy_node_file_with_fuel(airlock_nat(MAX_REC_FUEL), ts, idx, ni, vault, clip, i)
+fun copy_node_file(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void = copy_node_file_walk(ts, idx, ni, vault, clip, i)
 
 fun clip_image(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, go: Toggle): void =
   if is_on(go) then copy_node_file(ts, idx, ni, vault, clip, 0) else buffer_preserve(clip)
@@ -122,8 +122,8 @@ fun node_field(doc: !Doc, ni: int, field: int): int =
   end
 
 (* In place: deletes node ni of tab idx; the tabs before it are touched. *)
-fun del_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: &Tabs >> _, idx: int, ni: int): void =
-  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ ts of
+fun del_node_walk{n:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int, ni: int): void =
+  case+ ts of
   | TNil() => ()
   | @TCons(doc, path, title, sc, rest) => let
       val a = node_field(doc, ni, 1)
@@ -132,11 +132,11 @@ fun del_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: &Ta
       val () = span_if(doc, a, b, toggle_of(go))
     in
       if ieq(idx, 0) then let prval () = fold@(ts) in () end
-      else let val () = del_node_with_fuel(recfuel - 1, rest, isub(idx, 1), ni) prval () = fold@(ts) in () end
+      else let val () = del_node_walk(rest, isub(idx, 1), ni) prval () = fold@(ts) in () end
     end
 
 fun del_node(ts: Tabs, idx: int, ni: int): Tabs = let
-  var cells = ts val () = del_node_with_fuel(airlock_nat(MAX_REC_FUEL), cells, idx, ni)
+  var cells = ts val () = del_node_walk(cells, idx, ni)
 in cells end
 
 fun del_go(ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =

@@ -8,60 +8,71 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_line.sats"
 #include "data_text/unicode/buf_view.hats"
 typedef OrderLevels = @{minimum=int, maximum=int}
-fun order_exhausted(): int = anth_die_int()
+(* The output holds m entries (4*m <= c, checked once where it is allocated);
+   every index below is proven against m. *)
+fun collect {c,n,k:nat | 4*(k+n) <= c} .<n>. (
+  n: int(n), work: !BidiWork, output: !BufN(c), i: int, count: int(k)
+): [t:int | k <= t; t <= k+n] int(t) =
+  if n = 0 then count
+  else if bidi_class_is_removed(bidi_original(work,i)) then collect(n-1,work,output,iadd(i,1),count)
+  else let
+    val () = bufn_set32(output,count,i)
+  in collect(n-1,work,output,iadd(i,1),count+1) end
 
-fun collect {c,n:nat} .<n>. (n: int(n), work: !BidiWork, output: !BufN(c), i: int, count: int): int =
-  if n = 0 then count else let
-    val removed = bidi_class_is_removed(bidi_original(work,i))
-    val () = if removed then () else bv_set32(output,count,i)
-    val next = if removed then count else iadd(count,1)
-  in collect(n-1,work,output,iadd(i,1),next) end
-
-fun limits {c,n:nat} .<n>. (n: int(n), work: !BidiWork, output: !BufN(c), i: int, state: OrderLevels): OrderLevels =
-  if n = 0 then state else let
-    val level = bidi_level(work,bv_get32(output,i))
+fun limits {c,t,i:nat | 4*t <= c; i <= t} .<t-i>. (
+  t: int(t), work: !BidiWork, output: !BufN(c), i: int(i), state: OrderLevels): OrderLevels =
+  if i >= t then state else let
+    val level = bidi_level(work,bufn_get32(output,i))
     val minimum = if ieq(imod(level,2),1) then imin(state.minimum,level) else state.minimum
     val next = @{minimum=minimum,maximum=imax(state.maximum,level)}
-  in limits(n-1,work,output,iadd(i,1),next) end
+  in limits(t,work,output,i+1,next) end
 
-fun reverse {c,n:nat} .<n>. (n: int(n), output: !BufN(c), left: int, right: int): void =
+fun reverse {c,n,l,r:nat | 4*(l+n) <= c; 4*(r+1) <= c; n <= r+1} .<n>. (
+  n: int(n), output: !BufN(c), left: int(l), right: int(r)): void =
   if n = 0 then () else let
-    val old = bv_get32(output,left)
-    val () = bv_set32(output,left,bv_get32(output,right))
-    val () = bv_set32(output,right,old)
-  in reverse(n-1,output,iadd(left,1),isub(right,1)) end
+    val old = bufn_get32(output,left)
+    val () = bufn_set32(output,left,bufn_get32(output,right))
+    val () = bufn_set32(output,right,old)
+  in if right = 0 then () else reverse(n-1,output,left+1,right-1) end
 
-fun span_end {c,n:nat} .<n>. (n: int(n), work: !BidiWork, output: !BufN(c), i: int, total: int, level: int): int =
-  if ige(i,total) then i else if n = 0 then order_exhausted()
-  else if ilt(bidi_level(work,bv_get32(output,i)),level) then i
-  else span_end(n-1,work,output,iadd(i,1),total,level)
+fun span_end {c,total,i:nat | 4*total <= c; i <= total} .<total-i>. (
+  work: !BidiWork, output: !BufN(c), i: int(i), total: int(total), level: int
+): [j:int | i <= j; j <= total] int(j) =
+  if i >= total then i
+  else if ilt(bidi_level(work,bufn_get32(output,i)),level) then i
+  else span_end(work,output,i+1,total,level)
 
-fun reverse_group{c:nat}(work: !BidiWork, output: !BufN(c), i: int, total: int, level: int): int = let
-  val finish = span_end(airlock_nat(iadd(total,1)),work,output,i,total,level)
-  val half = idiv(isub(finish,i),2)
-  val () = reverse(airlock_nat(half),output,i,isub(finish,1))
+fun reverse_group {c,total,i:nat | 4*total <= c; i < total} (
+  work: !BidiWork, output: !BufN(c), i: int(i), total: int(total), level: int
+): [j:int | i < j; j <= total] int(j) = let
+  val finish = span_end(work,output,i+1,total,level)
+  val () = reverse((finish-i)/2,output,i,finish-1)
 in finish end
 
-fun reorder_level {c,n:nat} .<n>. (
-  n: int(n), work: !BidiWork, output: !BufN(c), i: int, total: int, level: int
-): void = if ige(i,total) then () else if n = 0 then let val stop = order_exhausted() in () end else let
-  val current = bidi_level(work,bv_get32(output,i))
-  val next = if ilt(current,level) then iadd(i,1) else reverse_group(work,output,i,total,level)
-in reorder_level(n-1,work,output,next,total,level) end
+fun reorder_level {c,total,i:nat | 4*total <= c; i <= total} .<total-i>. (
+  work: !BidiWork, output: !BufN(c), i: int(i), total: int(total), level: int
+): void = if i >= total then ()
+  else if ilt(bidi_level(work,bufn_get32(output,i)),level) then reorder_level(work,output,i+1,total,level)
+  else reorder_level(work,output,reverse_group(work,output,i,total,level),total,level)
 
-fun reorder {c,n:nat} .<n>. (
-  n: int(n), work: !BidiWork, output: !BufN(c), total: int, level: int
+fun reorder {c,total,n:nat | 4*total <= c} .<n>. (
+  n: int(n), work: !BidiWork, output: !BufN(c), total: int(total), level: int
 ): void = if n = 0 then () else let
-  val () = reorder_level(airlock_nat(iadd(total,1)),work,output,0,total,level)
+  val () = reorder_level(work,output,0,total,level)
 in reorder(n-1,work,output,total,isub(level,1)) end
 
-implement bidi_line_order(work,start,finish) = let
-  val [c:int] output = buf_index_open(buf_make(imul(isub(finish,start),4)))
-  val total = collect(airlock_nat(isub(finish,start)),work,output,start,0)
-  val range = limits(airlock_nat(total),work,output,0,@{minimum=127,maximum=0})
+fun order_of{c,m:nat | 4*m <= c}(work: !BidiWork, output: BufN(c), start: int, m: int(m)): BidiOrder = let
+  val total = collect(m,work,output,start,0)
+  val range = limits(total,work,output,0,@{minimum=127,maximum=0})
   val steps = imax(0,iadd(isub(range.maximum,range.minimum),1))
   val () = reorder(airlock_nat(steps),work,output,total,range.maximum)
 in BidiOrder(buf_index_close(output),total) end
+
+implement bidi_line_order(work,start,finish) = let
+  val m = airlock_nat(imax(0,isub(finish,start)))
+  val [c:int] output = buf_index_open(buf_make(imul(m,4)))
+in if bufn_capacity(output) >= 4*m then order_of(work,output,start,m)
+  else BidiOrder(buf_index_close(output),0) end
 
 implement bidi_order_count(order) = let val+ BidiOrder(output,total) = order in total end
 implement bidi_order_index(order,i) = case+ order of

@@ -12,9 +12,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/core/glyph_neighbor_types.sats"
 staload "data_font/glyph/core/glyph_neighbor_work.sats"
-fun neighbor_failed(): int = anth_die_int()
-fun neighbor_invariant(): GlyphNeighbor = let val failed=neighbor_failed() in
-  @{status=NeighborNode(),node=failed,core=glyph_core_empty()} end
+fun neighbor_invariant(): GlyphNeighbor = @{status=NeighborNode(),node= ~1,core=glyph_core_empty()}
 fun adjacent{n:nat}(s: !GlyphStorage(n),node: int,travel: GlyphTravel): int = let
   val links=glyph_storage_links(s,node)
 in case+ travel of | GlyphForward() => links.next | GlyphBackward() => links.previous end

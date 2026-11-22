@@ -16,7 +16,7 @@ macdef SEARCH_JUMP_COLUMN = 2
 typedef SearchAppendResult = @{matches=int,truncated=bool}
 fun search_append_matches(source: !Buf,path: !Buf,pattern: !LiteralPattern,file: int,
   text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult
-fun search_append_file(path: !Buf,tabs: !Tabs,pattern: !LiteralPattern,file: int,
+fun search_append_file{n:nat}(path: !Buf,tabs: !TabList(n),pattern: !LiteralPattern,file: int,
   text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult
 (* File bytes as search reads them from disk (VFS shadow first), never from tabs. *)
 fun search_disk_source(path: !Buf): Option_vt(Buf)

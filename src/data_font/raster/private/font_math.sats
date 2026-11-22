@@ -8,4 +8,8 @@ staload "data_font/glyph/core/glyph_component.sats"
 
 fun bit(a: int, m: int): int
 fun iround(d: double): int
+(* Checked double -> int: NaN reads as 0, +-Inf and magnitudes past FONT_COORD_LIMIT clamp to +-FONT_COORD_LIMIT. *)
+fun font_finite(d: double): double
+(* num/den as a finite double; a zero or negative den (degenerate scale) reads as 0.0. *)
+fun font_ratio(num: int, den: int): double
 fun font_mod(a: int, m: int): int

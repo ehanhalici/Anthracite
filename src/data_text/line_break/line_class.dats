@@ -38,6 +38,7 @@ implement line_class_code(k) = case+ k of
   | LGL() => 48
   | LMissing() => ~1
 
+(* invariant: break codes come from line_break_code; Pending is resolved first *)
 fun invalid_boundary(): LineBreak = anth_die_box()
 implement line_break_of(code) = case+ code of
   | 0 => BreakForbidden() | 1 => BreakOptional() | 2 => BreakMandatory()

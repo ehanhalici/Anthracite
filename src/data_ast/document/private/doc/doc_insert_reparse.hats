@@ -7,7 +7,7 @@ in
   fold_apply(d)
 end
 
-fun doc_insert_core(d: !Doc, p: ptr, n: int): void = let
+fun doc_insert_core(d: !Doc, src: !Buf, n: int): void = let
   var a: int = 0
   var b: int = 0
   val () = sel_span(d, a, b)
@@ -15,7 +15,7 @@ fun doc_insert_core(d: !Doc, p: ptr, n: int): void = let
   val at = d_caret(d)
   val old = d_len(d)
   val () = gap_move(d, at)
-  val () = gap_put(d, p, n)
+  val () = gap_put(d, src, n)
   val () = d_set_caret(d, iadd(at, n))
   val () = d_set_anchor(d, iadd(at, n))
   val () = d_bump_ver(d)
@@ -24,36 +24,55 @@ in
   doc_insert_reparse(d, at, n, old, isub(d_len(d), old))
 end
 
-implement doc_insert(d, p, n) = let
-  val () = if ieq(n, 1) then let
-      val b = mem_byte(p, 1, 0)
-    in
-      if ieq(b, 32) orelse ieq(b, 10) then doc_record(d, OpBreak) else doc_record(d, OpChar)
-    end else doc_record(d, OpBreak)
+(* Record the edit kind from the first byte of a one-byte insertion (the Buf is NUL-terminated
+   past its length, so byte 0 exists). *)
+fun doc_insert_record(d: !Doc, src: !Buf, n: int): void =
+  if ieq(n, 1) then let
+    val b = c_str_byte(buf_cstr(src), 0)
+  in
+    if ieq(b, 32) orelse ieq(b, 10) then doc_record(d, OpBreak) else doc_record(d, OpChar)
+  end else doc_record(d, OpBreak)
+
+implement doc_insert_buf(d, src, n) = let
+  val () = doc_insert_record(d, src, n)
 in
-  doc_insert_core(d, p, n)
+  doc_insert_core(d, src, n)
 end
 
-implement doc_insert_buf(d, src, n) =
-  doc_insert(d, buf_ptr(src), n)
+(* Copy a C address range into an owned Buf once at the boundary. *)
+fun doc_fill_ptr_buf(tmp: &Buf >> _, p: ptr, n: int): void =
+  if igt(n, 0) then buf_append(tmp, p, n) else ()
 
-fun utf8_back_fuel_exhausted(d: !Doc, k: int, limit: int): int = anth_die_int()
+implement doc_insert(d, p, n) = let
+  var tmp = buf_make(iadd(imax(n, 0), 1))
+  val () = doc_fill_ptr_buf(tmp, p, n)
+  val () = doc_insert_buf(d, tmp, n)
+in
+  buf_free(tmp)
+end
 
-fun utf8_back {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, k: int, limit: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ile(k, 0) then 0
-    else if ile(limit, 0) then k
-    else let
-      val b = doc_byte(d, isub(k, 1))
-    in
-      if b < 128 orelse b >= 192 then isub(k, 1)
-      else utf8_back(recfuel - 1, d, isub(k, 1), isub(limit, 1))
-    end
-  ) else utf8_back_fuel_exhausted(d, k, limit)
+fun doc_insert_core_str(d: !Doc, s: string, n: int): void = let
+  var tmp = buf_make(iadd(imax(n, 0), 1))
+  val () = doc_fill_ptr_buf(tmp, c_str_ptr(s), n)
+  val () = doc_insert_core(d, tmp, n)
+in
+  buf_free(tmp)
+end
+
+(* left = continuation bytes still allowed to step over (a UTF-8 sequence has at most 3). *)
+fun utf8_back {k:nat} .<k>. (left: int(k), d: !Doc, pos: int): int =
+  if ile(pos, 0) then 0
+  else if left = 0 then pos
+  else let
+    val b = doc_byte(d, isub(pos, 1))
+  in
+    if b < 128 orelse b >= 192 then isub(pos, 1)
+    else utf8_back(left - 1, d, isub(pos, 1))
+  end
 
 fun utf8_prev(d: !Doc, i: int): int =
   if ile(i, 1) then 0
-  else utf8_back(airlock_nat(MAX_REC_FUEL), d, i, 4)
+  else utf8_back(4, d, i)
 
 fun utf8_align(d: !Doc, i: int): int =
   if ile(i, 0) then 0

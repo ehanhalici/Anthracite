@@ -11,8 +11,10 @@ staload "data_text/source/text_source.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_exclusions.sats"
+(* invariant: exclusion line scan advances at least one byte per line *)
 fun exclusion_exhausted(): int = anth_die_int()
 
+(* invariant: exclusion ranges are validated against 0..1114111 before filling *)
 fun mask_invalid(): void = anth_die_void()
 
 (* The mask has one byte per scalar (1114112); a range [first, last] is checked

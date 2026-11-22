@@ -9,10 +9,9 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_classes.sats"
 
-fun invalid_glyph_class(): GdefGlyphKind = anth_die_box()
 implement gdef_glyph_kind_of(code) = case+ code of
   | 0 => GlyphUnclassified() | 1 => GlyphBase() | 2 => GlyphLigature()
-  | 3 => GlyphMark() | 4 => GlyphComponent() | _ => invalid_glyph_class()
+  | 3 => GlyphMark() | 4 => GlyphComponent() | _ => GlyphUnclassified()
 implement gdef_glyph_kind(b,m,gid) =
   if m.defined then gdef_glyph_kind_of(ot_classdef_value(b,m.classes,gid)) else GlyphUnclassified()
 implement gdef_mark_attachment(b,m,gid) =

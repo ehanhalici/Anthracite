@@ -38,6 +38,7 @@ fun explicit_command(work: !BidiWork, status: !BidiStatus, counts: EmbeddingCoun
   | EndParagraph() => let val () = bidi_set_level(work,i,base) in counts end
   | OrdinaryCharacter() => let val () = apply_override(work,status,i) in counts end
 
+(* invariant: the explicit pass advances one scalar per step *)
 fun explicit_exhausted(): void = anth_die_void()
 
 fun apply_all {n:nat} .<n>. (

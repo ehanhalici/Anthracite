@@ -27,29 +27,38 @@ staload "search/ix_match.sats"
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
-fun buf_push32(b: &Buf >> _, v: int): void = let
-  val n = buf_len(b)
-  val idx = idiv(n, 4)
-  val need = iadd(n, 4)
-  val () = if buf_cap(b) < need then buf_resize(b, imax(16, imul(need, 2))) else ()
-  val () = buf_set_len(b, need)
-  val () = buf_set32(b, idx, v)
-in
-end
+#include "search/private/ix_words/ix_push32.hats"
 
 fun push_jump(hjump: &Buf >> _, fid: int, line: int, col: int): void = (
-  buf_push32(hjump, fid);
-  buf_push32(hjump, line);
-  buf_push32(hjump, col)
+  ix_push32(hjump, fid);
+  ix_push32(hjump, line);
+  ix_push32(hjump, col)
 )
+
+(* A hit record is 4 words at hit number hn; the buffer was just grown to hold
+   it, and the record is proven against the capacity once. *)
+fun put_hit_record{c:nat}(hmeta: !BufN(c), hn: int, w0: int, w1: int, w2: int, w3: int): void = let
+  val at = airlock_int(imul(hn, 4))
+in
+  if at >= 0 then (
+    if 4*(at + 4) <= bufn_capacity(hmeta) then let
+      val () = bufn_set32(hmeta, at, w0)
+      val () = bufn_set32(hmeta, at + 1, w1)
+      val () = bufn_set32(hmeta, at + 2, w2)
+    in bufn_set32(hmeta, at + 3, w3) end
+    else anth_die_void())
+  else anth_die_void()
+end
+
+fun write_hit_record(hmeta: &Buf >> _, hn: int, w0: int, w1: int, w2: int, w3: int): void = let
+  val () = buf_index_var(hmeta)
+  val () = put_hit_record(hmeta, hn, w0, w1, w2, w3)
+in buf_unindex_var(hmeta) end
 
 fun push_header(hits: &Buf >> _, hmeta: &Buf >> _, hn: &int >> _, path: !Buf, line: int): void = let
   val () = buf_ensure(hmeta, imul(iadd(hn, 2), 16))
-  val () = buf_set32(hmeta, imul(hn, 4), ~1)
   val plen = buf_len(path)
-  val () = buf_set32(hmeta, iadd(imul(hn, 4), 1), buf_len(hits))
-  val () = buf_set32(hmeta, iadd(imul(hn, 4), 2), plen)
-  val () = buf_set32(hmeta, iadd(imul(hn, 4), 3), line)
+  val () = write_hit_record(hmeta, hn, ~1, buf_len(hits), plen, line)
   val () = buffer_append_range(hits, path, 0, plen)
 in
   hn := iadd(hn, 1)
@@ -57,98 +66,107 @@ end
 
 fun push_hit(hits: &Buf >> _, hmeta: &Buf >> _, hn: &int >> _, b: !Buf, qlen: int, ls: int, le: int, at: int): void = let
   val () = buf_ensure(hmeta, imul(iadd(hn, 1), 16))
-  val () = buf_set32(hmeta, imul(hn, 4), isub(at, ls))
-  val () = buf_set32(hmeta, iadd(imul(hn, 4), 1), buf_len(hits))
-  val () = buf_set32(hmeta, iadd(imul(hn, 4), 2), isub(le, ls))
-  val () = buf_set32(hmeta, iadd(imul(hn, 4), 3), qlen)
+  val () = write_hit_record(hmeta, hn, isub(at, ls), buf_len(hits), isub(le, ls), qlen)
   val () = buffer_append_range(hits, b, ls, le)
 in
   hn := iadd(hn, 1)
 end
 
-fun bloom_check_term(ixb: !Buf, fid: int, pool: !Buf, toff: int, tlen: int): bool =
+(* The query terms are 4 words each (op, offset, length, aux) in terms, their
+   text in pool. n terms fit terms (16*n <= capacity, checked once per search);
+   each term's text range is checked against pool once, where it is read. *)
+fun bloom_check_term{pc:nat}(ixb: !Buf, fid: int, pool: !BufN(pc), toff: int, tlen: int): bool =
   if ilt(tlen, 3) then true
   else let
-    val b0 = buf_get(pool, toff)
-    val b1 = buf_get(pool, iadd(toff, 1))
-    val b2 = buf_get(pool, iadd(toff, 2))
+    val o = airlock_int(toff)
   in
-    ix_bloom_test_trigram(ixb, fid, b0, b1, b2)
+    if o >= 0 then (
+      if o + 3 <= bufn_capacity(pool) then
+        ix_bloom_test_trigram(ixb, fid, bufn_get(pool, o), bufn_get(pool, o + 1), bufn_get(pool, o + 2))
+      else true
+    ) else true
   end
 
-(* left = nterms - ti terms remain; each step checks one. *)
-fun bloom_check_terms_left {k:nat} .<k>. (left: int(k), ixb: !Buf, fid: int, pool: !Buf, terms: !Buf, ti: int): bool =
-  if left = 0 then true
+fun bloom_check_terms_left{pc,tc,n,ti:nat | 16*n <= tc; ti <= n} .<n-ti>. (ixb: !Buf, fid: int, pool: !BufN(pc), terms: !BufN(tc), n: int(n), ti: int(ti)): bool =
+  if ti >= n then true
   else let
-    val op_c = buf_get32(terms, imul(ti, 4))
-    val toff = buf_get32(terms, iadd(imul(ti, 4), 1))
-    val tlen = buf_get32(terms, iadd(imul(ti, 4), 2))
+    val op_c = bufn_get32(terms, 4*ti)
+    val toff = bufn_get32(terms, 4*ti + 1)
+    val tlen = bufn_get32(terms, 4*ti + 2)
   in
-    if op_c != 0 then bloom_check_terms_left(left - 1, ixb, fid, pool, terms, iadd(ti, 1))
+    if op_c != 0 then bloom_check_terms_left(ixb, fid, pool, terms, n, ti + 1)
     else if not(bloom_check_term(ixb, fid, pool, toff, tlen)) then false
-    else bloom_check_terms_left(left - 1, ixb, fid, pool, terms, iadd(ti, 1))
+    else bloom_check_terms_left(ixb, fid, pool, terms, n, ti + 1)
   end
 
-fun bloom_check_terms(ixb: !Buf, fid: int, pool: !Buf, terms: !Buf, nterms: int): bool =
-  bloom_check_terms_left(airlock_nat(imax(0, nterms)), ixb, fid, pool, terms, 0)
+fun bloom_check_terms{pc,tc:nat}(ixb: !Buf, fid: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int): bool = let
+  val n = airlock_int(nterms)
+in
+  if n >= 0 then (if 16*n <= bufn_capacity(terms) then bloom_check_terms_left(ixb, fid, pool, terms, n, 0) else true)
+  else true
+end
 
 (* Naive search: the candidate start s and the matched prefix length j (the
    haystack cursor is s + j). A match extends j; a mismatch moves the start on
-   by one. (hlen - s, nlen - j) decreases lexicographically. *)
-fun buf_find_sub_at {h,n,s,j:int | 0 <= s; s <= h; 0 <= j; j <= n} .<h-s, n-j>. (
-  haystack: !Buf, hlen: int(h), needle: !Buf, nlen: int(n), s: int(s), j: int(j)
+   by one. (hlen - s, nlen - j) decreases lexicographically. The needle is the
+   range [no, no + n) of its owner. *)
+fun buf_find_sub_at{hc,nc,h,no,n,s,j:nat | h <= hc; no + n <= nc; s <= h; j <= n} .<h-s, n-j>. (
+  haystack: !BufN(hc), hlen: int(h), needle: !BufN(nc), no: int(no), nlen: int(n), s: int(s), j: int(j)
 ): int =
   if j >= nlen then s
   else if s + j >= hlen then ~1
-  else if ieq(buf_get(haystack, s + j), buf_get(needle, j)) then
-    buf_find_sub_at(haystack, hlen, needle, nlen, s, j + 1)
+  else if ieq(bufn_get(haystack, s + j), bufn_get(needle, no + j)) then
+    buf_find_sub_at(haystack, hlen, needle, no, nlen, s, j + 1)
   else
-    buf_find_sub_at(haystack, hlen, needle, nlen, s + 1, 0)
+    buf_find_sub_at(haystack, hlen, needle, no, nlen, s + 1, 0)
 
-fun buf_find_sub(haystack: !Buf, hlen: int, needle: !Buf, nlen: int): int =
-  if ilt(hlen, nlen) then ~1
-  else if ieq(nlen, 0) then 0
-  else let
-    val h = airlock_nat(hlen)
-    val n = airlock_nat(nlen)
-  in
-    if n > h then ~1
-    else buf_find_sub_at(haystack, h, needle, n, 0, 0)
-  end
-
-fun match_line_term(fline: !Buf, flen: int, pool: !Buf, toff: int, tlen: int): int = let
-  var nbuf = buf_make(iadd(tlen, 1))
-  val () = buffer_append_range(nbuf, pool, toff, iadd(toff, tlen))
-  val pos = buf_find_sub(fline, flen, nbuf, tlen)
-  val () = buf_free(nbuf)
+fun buf_find_sub{hc,nc:nat}(haystack: !BufN(hc), hlen: int, needle: !BufN(nc), noff: int, nlen: int): int = let
+  val h = airlock_int(hlen)
+  val n = airlock_int(nlen)
+  val o = airlock_int(noff)
 in
-  pos
+  if h < 0 then ~1 else if n < 0 then ~1 else if o < 0 then ~1
+  else if h > bufn_capacity(haystack) then ~1
+  else if o + n > bufn_capacity(needle) then ~1
+  else if h < n then ~1
+  else if n = 0 then 0
+  else buf_find_sub_at(haystack, h, needle, o, n, 0, 0)
 end
 
 (* left = nterms - ti terms remain; each step matches one. *)
-fun match_line_all_left {k:nat} .<k>. (left: int(k), fline: !Buf, flen: int, pool: !Buf, terms: !Buf, ti: int, first_pos: &int >> _): bool =
-  if left = 0 then true
+fun match_line_all_left{hc,pc,tc,n,ti:nat | 16*n <= tc; ti <= n} .<n-ti>. (hay: !BufN(hc), flen: int, pool: !BufN(pc), terms: !BufN(tc), n: int(n), ti: int(ti), first_pos: &int >> _): bool =
+  if ti >= n then true
   else let
-    val op_c = buf_get32(terms, imul(ti, 4))
-    val toff = buf_get32(terms, iadd(imul(ti, 4), 1))
-    val tlen = buf_get32(terms, iadd(imul(ti, 4), 2))
+    val op_c = bufn_get32(terms, 4*ti)
+    val toff = bufn_get32(terms, 4*ti + 1)
+    val tlen = bufn_get32(terms, 4*ti + 2)
   in
-    if op_c != 0 then match_line_all_left(left - 1, fline, flen, pool, terms, iadd(ti, 1), first_pos)
+    if op_c != 0 then match_line_all_left(hay, flen, pool, terms, n, ti + 1, first_pos)
     else let
-      val pos = match_line_term(fline, flen, pool, toff, tlen)
+      val pos = buf_find_sub(hay, flen, pool, toff, tlen)
     in
       if ilt(pos, 0) then false
       else let
         val () = if ilt(first_pos, 0) then first_pos := pos else ()
       in
-        match_line_all_left(left - 1, fline, flen, pool, terms, iadd(ti, 1), first_pos)
+        match_line_all_left(hay, flen, pool, terms, n, ti + 1, first_pos)
       end
     end
   end
 
-fun push_matched_hit(d: !Doc, fid: int, path: !Buf, line: int, ls: int, le: int, terms: !Buf, orig_col: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void = let
+fun match_line_checked{hc,pc,tc:nat}(hay: !BufN(hc), flen: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int, first_pos: &int >> _): bool = let
+  val n = airlock_int(nterms)
+in
+  if n >= 0 then (if 16*n <= bufn_capacity(terms) then match_line_all_left(hay, flen, pool, terms, n, 0, first_pos) else false)
+  else false
+end
+
+fun query_length{tc:nat}(terms: !BufN(tc)): int =
+  if bufn_capacity(terms) >= 12 then bufn_get32(terms, 2) else 0
+
+fun push_matched_hit{tc:nat}(d: !Doc, fid: int, path: !Buf, line: int, ls: int, le: int, terms: !BufN(tc), orig_col: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void = let
   val () = if ieq(headed, 0) then (push_header(hits, hmeta, hn, path, ~1); push_jump(hjump, fid, 0, 0); headed := 1) else ()
-  val qlen = buf_get32(terms, 2)
+  val qlen = query_length(terms)
   var raw_line = buf_make(iadd(isub(le, ls), 1))
   var raw_omap = buf_make(PUSH_MATCHED_HIT_RAW_OMAP_INITIAL_BYTES)
   val () = fold_range_doc(d, ls, le, raw_line, raw_omap)
@@ -161,15 +179,18 @@ in
   hfile := iadd(hfile, 1)
 end
 
-fun get_col_offset(omap: !Buf, first_pos: int, ls: int): int = let
-  val olen = idiv(buf_len(omap), 4)
+fun get_col_offset{oc:nat}(omap: !BufN(oc), first_pos: int, ls: int): int = let
+  val olen = idiv(bufn_len(omap), 4)
+  val p = airlock_int(first_pos)
 in
   (* first_pos = ~1: no match on this line, nothing to map. *)
-  if ige(first_pos, 0) andalso ilt(first_pos, olen) then isub(buf_get32(omap, first_pos), ls)
-  else first_pos
+  if ige(first_pos, 0) andalso ilt(first_pos, olen) then (
+    if p >= 0 then (if 4*p + 4 <= bufn_capacity(omap) then isub(bufn_get32(omap, p), ls) else first_pos)
+    else first_pos
+  ) else first_pos
 end
 
-fun scan_one_line(d: !Doc, fid: int, path: !Buf, line: int, nlines: int, pool: !Buf, terms: !Buf, nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void = let
+fun scan_one_line{pc,tc:nat}(d: !Doc, fid: int, path: !Buf, line: int, nlines: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void = let
   val ls = doc_line_start(d, line)
   val le = if ilt(iadd(line, 1), nlines) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
   var fline = buf_make(SCAN_ONE_LINE_FLINE_INITIAL_BYTES)
@@ -177,8 +198,12 @@ fun scan_one_line(d: !Doc, fid: int, path: !Buf, line: int, nlines: int, pool: !
   val () = fold_range_doc(d, ls, le, fline, omap)
   val flen = buf_len(fline)
   var first_pos: int = ~1
-  val matched = match_line_all_left(airlock_nat(imax(0, nterms)), fline, flen, pool, terms, 0, first_pos)
+  val () = buf_index_var(fline)
+  val matched = match_line_checked(fline, flen, pool, terms, nterms, first_pos)
+  val () = buf_unindex_var(fline)
+  val () = buf_index_var(omap)
   val orig_col = get_col_offset(omap, first_pos, ls)
+  val () = buf_unindex_var(omap)
   val () = buf_free(fline)
   val () = buf_free(omap)
 in
@@ -188,7 +213,7 @@ in
 end
 
 (* left = nlines - line lines remain; each step scans one. *)
-fun scan_doc_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, fid: int, path: !Buf, nlines: int, line: int, pool: !Buf, terms: !Buf, nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void =
+fun scan_doc_lines_left{k,pc,tc:nat} .<k>. (left: int(k), d: !Doc, fid: int, path: !Buf, nlines: int, line: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void =
   if left = 0 then ()
   else if ige(hfile, MAX_HITS_PER_FILE) orelse ige(hn, MAX_SEARCH_HITS) then ()
   else let
@@ -216,7 +241,7 @@ in
   end
 end
 
-fun match_file_content(path: !Buf, fid: int, tabs: !Tabs, pool: !Buf, terms: !Buf, nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _): int = let
+fun match_file_content{pc,tc:nat}(path: !Buf, fid: int, tabs: !Tabs, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _): int = let
   val doc = doc_open()
   val ok = load_match_doc(doc, path, tabs)
 in
@@ -231,7 +256,7 @@ in
   end else (doc_free(doc); 0)
 end
 
-fun match_indexed_file(fid: int,tabs: !Tabs,ixf: !Buf,ixp: !Buf,pool: !Buf,terms: !Buf,nterms: int,
+fun match_indexed_file{pc,tc:nat}(fid: int,tabs: !Tabs,ixf: !Buf,ixp: !Buf,pool: !BufN(pc),terms: !BufN(tc),nterms: int,
   hits: &Buf >> _,hmeta: &Buf >> _,hjump: &Buf >> _,hn: &int >> _): int = let
   val offset=ix_file_get(ixf,fid,IX_F_PATHOFF)
   val size=ix_file_get(ixf,fid,IX_F_PATHLEN)
@@ -242,7 +267,7 @@ fun match_indexed_file(fid: int,tabs: !Tabs,ixf: !Buf,ixp: !Buf,pool: !Buf,terms
 in count end
 
 (* left = nfiles - fid files remain; each step visits one. *)
-fun match_files_left {k:nat} .<k>. (left: int(k), fid: int, tabs: !Tabs, ixf: !Buf, ixp: !Buf, ixb: !Buf, pool: !Buf, terms: !Buf, nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, nfiles_hit: &int >> _, is_partial: &int >> _): void =
+fun match_files_left {k,pc,tc:nat} .<k>. (left: int(k), fid: int, tabs: !Tabs, ixf: !Buf, ixp: !Buf, ixb: !Buf, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, nfiles_hit: &int >> _, is_partial: &int >> _): void =
   if left = 0 then ()
   else if ige(hn,MAX_SEARCH_HITS) then is_partial := 1
   else let
@@ -255,6 +280,14 @@ fun match_files_left {k:nat} .<k>. (left: int(k), fid: int, tabs: !Tabs, ixf: !B
   in match_files_left(left-1,iadd(fid,1),tabs,ixf,ixp,ixb,pool,terms,nterms,
     hits,hmeta,hjump,hn,nfiles_hit,is_partial) end
 
+fun match_indexed(tabs: !Tabs, nfiles: int, ixf: !Buf, ixp: !Buf, ixb: !Buf, pool: &Buf >> _, terms: &Buf >> _, nterms: int,
+  hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, nfiles_hit: &int >> _, is_partial: &int >> _): void = let
+  val () = buf_index_var(pool)
+  val () = buf_index_var(terms)
+  val () = match_files_left(airlock_nat(imax(0, nfiles)), 0, tabs, ixf, ixp, ixb, pool, terms, nterms, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
+  val () = buf_unindex_var(terms)
+in buf_unindex_var(pool) end
+
 implement ix_match_search(q, vault, tabs, ixf, ixs, ixp, ixb, hits, hmeta, hjump, hn, nfiles_hit, is_partial) = let
   var pool = buf_make(IX_MATCH_SEARCH_POOL_INITIAL_BYTES)
   var terms = buf_make(IX_MATCH_SEARCH_TERMS_INITIAL_BYTES)
@@ -262,7 +295,7 @@ implement ix_match_search(q, vault, tabs, ixf, ixs, ixp, ixb, hits, hmeta, hjump
   val nfiles = ix_file_count(ixf)
 in
   if igt(nterms, 0) then let
-    val () = match_files_left(airlock_nat(imax(0, nfiles)), 0, tabs, ixf, ixp, ixb, pool, terms, nterms, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
+    val () = match_indexed(tabs, nfiles, ixf, ixp, ixb, pool, terms, nterms, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
     val () = buf_free(pool)
     val () = buf_free(terms)
   in
@@ -278,7 +311,11 @@ fun check_match_at(d: !Doc, p: int, q: !Buf, qlen: int): bool = let
   val () = fold_range_buf(q, 0, qlen, qbuf, qomap)
   val fl = buf_len(fbuf)
   val ql = buf_len(qbuf)
-  val pos = buf_find_sub(fbuf, fl, qbuf, ql)
+  val () = buf_index_var(fbuf)
+  val () = buf_index_var(qbuf)
+  val pos = buf_find_sub(fbuf, fl, qbuf, 0, ql)
+  val () = buf_unindex_var(qbuf)
+  val () = buf_unindex_var(fbuf)
   val () = buf_free(fbuf)
   val () = buf_free(omap)
   val () = buf_free(qbuf)

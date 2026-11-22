@@ -1,5 +1,6 @@
 #include "data_text/arabic/marks/arabic_marks_internal.hats"
 #include "data_text/unicode/buf_view.hats"
+(* invariant: the permutation is a bijection on the group, so cycles close *)
 fun arabic_permutation_failed(): void = anth_die_void()
 fun cycle{p,n:nat} .<n>. (left: int(n),source: !ScalarText,permutation: !BufN(p),start: int,node: int,carry: ArabicMarkUnit): void =
   if left = 0 then arabic_permutation_failed() else let val target=bv_get32(permutation,node)

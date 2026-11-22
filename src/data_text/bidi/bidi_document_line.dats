@@ -12,6 +12,7 @@ staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_document.sats"
 staload "data_text/bidi/bidi_line.sats"
 #include "data_text/unicode/buf_view.hats"
+(* invariant: line ranges lie inside the document paragraph table *)
 fun document_invalid_line(): BidiOrder = anth_die_box()
 
 fun copy_levels {n:nat} .<n>. (
