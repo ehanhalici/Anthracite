@@ -24,8 +24,9 @@ fun expanded(arena: &GlyphContextArena >> GlyphContextArena,a: GlyphContextChain
   source: !GlyphRun(1),remaining: &int >> int,errors: &int >> int): GlyphRun(1) = let
   val clone=glyph_run_clone(source)
   val reserved=run_test_take(glyph_run_reserve(clone,6),run_test_updated,errors)
-  val output=buf_make(12)
-  val ()=buf_set32(output,0,20) and ()=buf_set32(output,1,21) and ()=buf_set32(output,2,22)
+  val output=bufn_make(12)
+  val ()=bufn_set32(output,0,20) and ()=bufn_set32(output,1,21) and ()=bufn_set32(output,2,22)
+  val output=buf_index_close(output)
   val run=run_test_take(glyph_run_multiple(reserved,1,output,3),run_test_updated,errors)
   val ()=buf_free(output)
   val insertion: GlyphContextInsertion= @{node=1,first=4,added=2}

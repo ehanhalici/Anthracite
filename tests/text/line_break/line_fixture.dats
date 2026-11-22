@@ -10,14 +10,14 @@ staload "text/line_break/line_fixture.sats"
 
 fun fixture_exhausted(): int = anth_die_int()
 
-fun mark(source: !Buf,p: int,expected: !Buf,index: int): void = let
+fun mark{e,k:nat | k < e}(source: !Buf,p: int,expected: !BufN(e),index: int(k)): void = let
   val marker = buf_get(source,iadd(p,1))
 in if ine(buf_get(source,p),195) orelse not(ieq(marker,183) orelse ieq(marker,151))
   then let val code=fixture_exhausted() in seen_int(code) end
-  else buf_set(expected,index,if ieq(marker,183) then 1 else 0) end
+  else bufn_set(expected,index,if ieq(marker,183) then 1 else 0) end
 
-fun parse {fuel:nat} .<fuel>. (fuel: int(fuel),source: !Buf,pos: int,en: int,
-  cps: !Buf,starts: !Buf,ends: !Buf,expected: !Buf,count: int): int =
+fun parse {a,b,c,e,fuel,k:nat | 4*(fuel+k) <= a; 4*(fuel+k) <= b; 4*(fuel+k) <= c; fuel+k <= e} .<fuel>. (fuel: int(fuel),source: !Buf,pos: int,en: int,
+  cps: !BufN(a),starts: !BufN(b),ends: !BufN(c),expected: !BufN(e),count: int(k)): int =
   if fuel = 0 then fixture_exhausted() else let
     val p = text_skip_space(source,pos,en)
     val () = mark(source,p,expected,count)
@@ -25,16 +25,17 @@ fun parse {fuel:nat} .<fuel>. (fuel: int(fuel),source: !Buf,pos: int,en: int,
     val token_start = next
   in if ige(next,en) orelse ieq(buf_get(source,next),35) then count else let
     val cp = text_hex(source,next,en)
-    val () = buf_set32(cps,count,cp)
-    val () = buf_set32(starts,count,token_start)
-    val () = buf_set32(ends,count,next)
-  in parse(fuel-1,source,next,en,cps,starts,ends,expected,iadd(count,1)) end end
+    val () = bufn_set32(cps,count,cp)
+    val () = bufn_set32(starts,count,token_start)
+    val () = bufn_set32(ends,count,next)
+  in parse(fuel-1,source,next,en,cps,starts,ends,expected,count+1) end end
 
 implement line_fixture_parse(source,start,en) = let
   val capacity = iadd(isub(en,start),1)
-  val cps = buf_make(imul(capacity,4))
-  val starts = buf_make(imul(capacity,4))
-  val ends = buf_make(imul(capacity,4))
-  val expected = buf_make(capacity)
-  val count = parse(airlock_nat(capacity),source,start,en,cps,starts,ends,expected,0)
-in LineFixture(ScalarText(cps,starts,ends,count,0),expected) end
+  val [m:int] cap = airlock_pos(imax(capacity,1))
+  val cps = bufn_make(4*cap)
+  val starts = bufn_make(4*cap)
+  val ends = bufn_make(4*cap)
+  val expected = bufn_make(cap)
+  val count = parse(cap,source,start,en,cps,starts,ends,expected,0)
+in LineFixture(ScalarText(buf_index_close(cps),buf_index_close(starts),buf_index_close(ends),count,0),buf_index_close(expected)) end

@@ -19,14 +19,19 @@ fun single(run: GlyphRun(1),errors: &int >> _): GlyphRun(1) = let
   val v=glyph_run_query(run,0)
   val ()=if ieq(v.core.glyph,0) then () else errors := iadd(errors,1)
 in run end
+fun overwrite{n:nat}(b: !BufN(n)): void =
+  if bufn_capacity(b) >= 8 then (bufn_set32(b,0,77); bufn_set32(b,1,128)) else ()
 fun expanded(run: GlyphRun(1),errors: &int >> _): GlyphRun(1) = let
-  val output=buf_make(12)
-  val ()=buf_set32(output,0,3) and ()=buf_set32(output,1,4) and ()=buf_set32(output,2,5)
+  val first=bufn_make(12)
+  val ()=bufn_set32(first,0,3) and ()=bufn_set32(first,1,4) and ()=bufn_set32(first,2,5)
+  var output: Buf=buf_index_close(first)
   val run=run_test_take(glyph_run_multiple(run,0,output,3),run_test_updated,errors)
   val checked=check_source(run,0,3,~1,2)+check_source(run,2,4,0,3)+check_source(run,3,5,2,1)
   val meta=glyph_run_meta(run)
   val ()=errors := iadd(errors,iadd(checked,if ieq(meta.used,4) andalso ieq(meta.live,4) andalso ieq(meta.tail,1) then 0 else 1))
-  val ()=buf_set32(output,0,77) and ()=buf_set32(output,1,128)
+  val ()=buf_index_var(output)
+  val ()=overwrite(output)
+  val ()=buf_unindex_var(output)
   val run=run_test_take(glyph_run_multiple(run,0,output,3),run_test_rejected,errors)
   val ()=errors := iadd(errors,check_source(run,0,3,~1,2))
   val ()=buf_free(output)
@@ -40,8 +45,9 @@ fun rejected(run: GlyphRun(1),errors: &int >> _): GlyphRun(1) = let
 in run end
 fun capacity(): int = let var errors: int=0
   val run=glyph_run_substitute(run_test_nominal(2,2,errors))
-  val output=buf_make(8)
-  val ()=buf_set32(output,0,77) and ()=buf_set32(output,1,78)
+  val output=bufn_make(8)
+  val ()=bufn_set32(output,0,77) and ()=bufn_set32(output,1,78)
+  val output=buf_index_close(output)
   val run=run_test_take(glyph_run_multiple(run,0,output,2),run_test_rejected,errors)
   val run=run_test_take(glyph_run_multiple(run,0,output,0),run_test_rejected,errors)
   val run=run_test_take(glyph_run_multiple(run,0,output,SIGNED_INT_MAX_VALUE),run_test_rejected,errors)

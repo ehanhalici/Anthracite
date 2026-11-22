@@ -26,20 +26,20 @@ fun boundary_of(test: Stress,i: int,n: int): int =
   | StressSpaces() => 0
   | StressMarks() => if ieq(i,isub(n,1)) then 1 else 0
 
-fun fill {fuel:nat} .<fuel>. (fuel: int(fuel),test: Stress,cps: !Buf,starts: !Buf,
-  ends: !Buf,i: int,n: int): void =
+fun fill {a,b,c,fuel,i:nat | 4*(fuel+i) <= a; 4*(fuel+i) <= b; 4*(fuel+i) <= c} .<fuel>. (fuel: int(fuel),test: Stress,
+  cps: !BufN(a),starts: !BufN(b),ends: !BufN(c),i: int(i),n: int): void =
   if fuel = 0 then () else let
-    val ()=buf_set32(cps,i,cp_of(test,i,n))
-    val ()=buf_set32(starts,i,imul(i,4))
-    val ()=buf_set32(ends,i,imul(iadd(i,1),4))
-  in fill(fuel-1,test,cps,starts,ends,iadd(i,1),n) end
+    val ()=bufn_set32(cps,i,cp_of(test,i,n))
+    val ()=bufn_set32(starts,i,imul(i,4))
+    val ()=bufn_set32(ends,i,imul(iadd(i,1),4))
+  in fill(fuel-1,test,cps,starts,ends,i+1,n) end
 
-fun text_of(test: Stress,n: int): ScalarText = let
-  val cps=buf_make(imul(n,4))
-  val starts=buf_make(imul(n,4))
-  val ends=buf_make(imul(n,4))
-  val ()=fill(airlock_nat(n),test,cps,starts,ends,0,n)
-in ScalarText(cps,starts,ends,n,0) end
+fun text_of{n:pos}(test: Stress,n: int(n)): ScalarText = let
+  val cps=bufn_make(4*n)
+  val starts=bufn_make(4*n)
+  val ends=bufn_make(4*n)
+  val ()=fill(n,test,cps,starts,ends,0,n)
+in ScalarText(buf_index_close(cps),buf_index_close(starts),buf_index_close(ends),n,0) end
 
 fun differences {fuel:nat} .<fuel>. (fuel: int(fuel),test: Stress,
   result: !LineBreakMap,i: int,n: int,errors: int): int =
@@ -48,8 +48,8 @@ fun differences {fuel:nat} .<fuel>. (fuel: int(fuel),test: Stress,
     val want=boundary_of(test,i,n)
   in differences(fuel-1,test,result,iadd(i,1),n,iadd(errors,if ieq(actual,want) then 0 else 1)) end
 
-fun check(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
-  db: !UnicodeDb,test: Stress,n: int): int = let
+fun check{n:pos}(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
+  db: !UnicodeDb,test: Stress,n: int(n)): int = let
   val baseline=mem_live()
   val text=text_of(test,n)
   val result=line_boundaries(map,width,category,db,text)

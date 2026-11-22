@@ -13,12 +13,12 @@ staload "data_text/grapheme/grapheme.sats"
 fun test_exhausted(): int = anth_die_int()
 
 fun sample(a: int,b: int,c: int,d: int): Buf = let
-  val source = buf_make(4)
-  val () = buf_set(source,0,a)
-  val () = buf_set(source,1,b)
-  val () = buf_set(source,2,c)
-  val () = buf_set(source,3,d)
-in source end
+  val source = bufn_make(4)
+  val () = bufn_set(source,0,a)
+  val () = bufn_set(source,1,b)
+  val () = bufn_set(source,2,c)
+  val () = bufn_set(source,3,d)
+in buf_index_close(source) end
 
 fun expect_scalar(a: int,b: int,c: int,d: int,n: int,cp: int): int = let
   val source = sample(a,b,c,d)
@@ -63,17 +63,18 @@ fun span_case(): int = let
   val () = buf_free(b)
 in errors end
 
-fun fill_long {n:nat} .<n>. (n: int(n), b: !Buf, p: int): void =
+fun fill_long {c,n,p:nat | p+4*n <= c} .<n>. (n: int(n), b: !BufN(c), p: int(p)): void =
   if n = 0 then () else let
-    val () = buf_set(b,p,196)
-    val () = buf_set(b,iadd(p,1),176)
-    val () = buf_set(b,iadd(p,2),216)
-    val () = buf_set(b,iadd(p,3),168)
-  in fill_long(n-1,b,iadd(p,4)) end
+    val () = bufn_set(b,p,196)
+    val () = bufn_set(b,p+1,176)
+    val () = bufn_set(b,p+2,216)
+    val () = bufn_set(b,p+3,168)
+  in fill_long(n-1,b,p+4) end
 
 fun long_case(): int = let
-  val b = buf_make(WORD16_MODULUS)
-  val () = fill_long(16384,b,0)
+  val bn = bufn_make(WORD16_MODULUS)
+  val () = fill_long(16384,bn,0)
+  val b = buf_index_close(bn)
   val errors = case+ text_decode(b,WORD16_MODULUS) of
     | ~InvalidTextSpan() => 1
     | ~DecodedText(text) => let

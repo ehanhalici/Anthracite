@@ -14,47 +14,50 @@ staload "data_text/word_break/word_types.sats"
 typedef test_summary = @{cases=int,errors=int}
 fun test_exhausted(): int = anth_die_int()
 
-fun parse_sequence {fuel:nat} .<fuel>. (
-  fuel: int(fuel), source: !Buf, pos: int, en: int, cps: !Buf,
-  starts: !Buf, ends: !Buf, expected: !Buf, count: int
+fun parse_sequence {a,b,c,e,fuel,k:nat | 4*(fuel+k) <= a; 4*(fuel+k) <= b; 4*(fuel+k) <= c; fuel+k <= e} .<fuel>. (
+  fuel: int(fuel), source: !Buf, pos: int, en: int, cps: !BufN(a),
+  starts: !BufN(b), ends: !BufN(c), expected: !BufN(e), count: int(k)
 ): int =
   if fuel = 0 then test_exhausted() else let
     val p = text_skip_space(source,pos,en)
     val marker = buf_get(source,iadd(p,1))
     val valid = ieq(buf_get(source,p),195) andalso (ieq(marker,183) orelse ieq(marker,151))
-    val () = buf_set(expected,count,if ieq(marker,183) then 1 else 0)
+    val () = bufn_set(expected,count,if ieq(marker,183) then 1 else 0)
     var next: int = text_skip_space(source,iadd(p,2),en)
     val token_start = next
   in if not(valid) then ~1 else if ige(next,en) orelse ieq(buf_get(source,next),35) then count else let
       val cp = text_hex(source,next,en)
-      val () = buf_set32(cps,count,cp)
-      val () = buf_set32(starts,count,token_start)
-      val () = buf_set32(ends,count,next)
-    in parse_sequence(fuel-1,source,next,en,cps,starts,ends,expected,iadd(count,1)) end end
+      val () = bufn_set32(cps,count,cp)
+      val () = bufn_set32(starts,count,token_start)
+      val () = bufn_set32(ends,count,next)
+    in parse_sequence(fuel-1,source,next,en,cps,starts,ends,expected,count+1) end end
 
-fun differences {n:nat} .<n>. (n: int(n), actual: !Buf, expected: !Buf, i: int, errors: int): int =
-  if n = 0 then errors else differences(n-1,actual,expected,iadd(i,1),
-    iadd(errors,if ieq(buf_get(actual,i),buf_get(expected,i)) then 0 else 1))
+fun differences {a,e,n,i:nat} .<n>. (n: int(n), actual: !BufN(a), expected: !BufN(e), i: int(i), errors: int): int =
+  if n = 0 then errors else if i < bufn_capacity(actual) then
+    (if i < bufn_capacity(expected) then differences(n-1,actual,expected,i+1,
+      iadd(errors,if ieq(bufn_get(actual,i),bufn_get(expected,i)) then 0 else 1)) else iadd(errors,1))
+  else iadd(errors,1)
 
-fun check_result(map: !PropertyMap(1), db: !UnicodeDb, cps: Buf, starts: Buf, ends: Buf, expected: !Buf, n: int): int =
+fun check_result{e:nat}(map: !PropertyMap(1), db: !UnicodeDb, cps: Buf, starts: Buf, ends: Buf, expected: !BufN(e), n: int): int =
   if ilt(n,0) then let val () = buf_free(cps) val () = buf_free(starts) val () = buf_free(ends) in 1 end
   else let
     val text = ScalarText(cps,starts,ends,n,0)
-    val actual = word_boundaries(map,db,text)
+    val [a:int] actual = buf_index_open(word_boundaries(map,db,text))
     val errors = differences(airlock_nat(iadd(n,1)),actual,expected,0,0)
-    val () = buf_free(actual)
+    val () = bufn_free(actual)
     val () = scalar_dispose(text)
   in errors end
 
 fun check_line(map: !PropertyMap(1), db: !UnicodeDb, source: !Buf, pos: int, en: int): int = let
   val capacity = iadd(isub(en,pos),1)
-  val cps = buf_make(imul(capacity,4))
-  val starts = buf_make(imul(capacity,4))
-  val ends = buf_make(imul(capacity,4))
-  val expected = buf_make(capacity)
-  val count = parse_sequence(airlock_nat(capacity),source,pos,en,cps,starts,ends,expected,0)
-  val errors = check_result(map,db,cps,starts,ends,expected,count)
-  val () = buf_free(expected)
+  val [m:int] cap = airlock_pos(imax(capacity,1))
+  val cps = bufn_make(4*cap)
+  val starts = bufn_make(4*cap)
+  val ends = bufn_make(4*cap)
+  val expected = bufn_make(cap)
+  val count = parse_sequence(cap,source,pos,en,cps,starts,ends,expected,0)
+  val errors = check_result(map,db,buf_index_close(cps),buf_index_close(starts),buf_index_close(ends),expected,count)
+  val () = bufn_free(expected)
 in errors end
 
 fun report_mismatch(line: int, errors: int): void =

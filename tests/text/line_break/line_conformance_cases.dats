@@ -19,26 +19,27 @@ fun cases_exhausted(): int = anth_die_int()
 fun allowed(d: LineBreak): int = case+ d of
   | BreakForbidden() => 0 | BreakOptional() => 1 | BreakMandatory() => 1
 
-fun compare {fuel:nat} .<fuel>. (fuel: int(fuel),actual: !LineBreakMap,expected: !Buf,
-  i: int,n: int,errors: int,line: int): int =
-  if igt(i,n) then errors else if fuel = 0 then cases_exhausted() else let
-    val want=buf_get(expected,i)
+fun compare {e,fuel,i:nat} .<fuel>. (fuel: int(fuel),actual: !LineBreakMap,expected: !BufN(e),
+  i: int(i),n: int,errors: int,line: int): int =
+  if igt(i,n) then errors else if fuel = 0 then cases_exhausted() else if i >= bufn_capacity(expected) then iadd(errors,1) else let
+    val want=bufn_get(expected,i)
     val got=allowed(line_break_at(actual,i))
     val error=if ieq(want,got) then 0 else 1
     val ()=if igt(error,0) then println!("event=line_mismatch line=",line,
       " scalar=",i," expected=",want," actual=",got) else ()
-  in compare(fuel-1,actual,expected,iadd(i,1),n,iadd(errors,error),line) end
+  in compare(fuel-1,actual,expected,i+1,n,iadd(errors,error),line) end
 
 fun check(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
   emoji: !UnicodeDb,source: !Buf,start: int,en: int,line: int): int = let
   val baseline=mem_live()
-  val+ ~LineFixture(text,expected)=line_fixture_parse(source,start,en)
+  val+ ~LineFixture(text,expected0)=line_fixture_parse(source,start,en)
+  val [e:int] expected=buf_index_open(expected0)
   val n=scalar_count(text)
   val actual=line_boundaries(map,width,category,emoji,text)
   val errors=compare(airlock_nat(iadd(n,2)),actual,expected,0,n,0,line)
   val ()=line_breaks_dispose(actual)
   val ()=scalar_dispose(text)
-  val ()=buf_free(expected)
+  val ()=bufn_free(expected)
 in iadd(errors,if ieq(mem_live(),baseline) then 0 else 1) end
 
 fun lines {fuel:nat} .<fuel>. (fuel: int(fuel),map: !PropertyMap(4),width: !PropertyMap(5),

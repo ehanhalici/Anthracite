@@ -11,22 +11,23 @@ staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
 fun fixture_parse_exhausted(): int = anth_die_int()
 
-fun parse_cps {n:nat} .<n>. (n: int(n), source: !Buf, p: int, en: int, output: !Buf, count: int): int =
+fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), source: !Buf, p: int, en: int, output: !BufN(c), count: int(k)): int =
   if ige(p,en) then count else if n = 0 then fixture_parse_exhausted() else let
     var next: int = text_skip_space(source,p,en)
   in if ige(next,en) then count else let
       val cp = text_hex(source,next,en)
       val () = if ilt(cp,0) then let val stop = fixture_parse_exhausted() in () end else ()
-      val () = buf_set32(output,count,cp)
-    in parse_cps(n-1,source,text_skip_space(source,next,en),en,output,iadd(count,1)) end end
+      val () = bufn_set32(output,count,cp)
+    in parse_cps(n-1,source,text_skip_space(source,next,en),en,output,count+1) end end
 
 implement bidi_fixture_text(source,start,finish) = let
   val capacity = iadd(isub(finish,start),1)
-  val cps = buf_make(imul(capacity,4))
-  val starts = buf_make(imul(capacity,4))
-  val ends = buf_make(imul(capacity,4))
-  val count = parse_cps(airlock_nat(capacity),source,start,finish,cps,0)
-in ScalarText(cps,starts,ends,count,0) end
+  val [m:int] cap = airlock_pos(imax(capacity,1))
+  val cps = bufn_make(4*cap)
+  val starts = bufn_make(4*cap)
+  val ends = bufn_make(4*cap)
+  val count = parse_cps(cap,source,start,finish,cps,0)
+in ScalarText(buf_index_close(cps),buf_index_close(starts),buf_index_close(ends),count,0) end
 
 fun digits {n:nat} .<n>. (n: int(n), source: !Buf, p: &int >> _, finish: int, value: int): int =
   if ige(p,finish) then value else if n = 0 then fixture_parse_exhausted() else let

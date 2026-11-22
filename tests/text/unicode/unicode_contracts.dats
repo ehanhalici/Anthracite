@@ -41,16 +41,16 @@ fun source_errors(): int =
   + bad_mirrors("0028; 0029\n0028; 0029\n")
   + bad_mirrors("D800; 0029\n")
 
-fun map_fixture(): Buf = let
-  val b = buf_make(28)
-  val () = buf_set_len(b,28)
-  val () = buf_set32(b,0,PROPERTY_MAGIC)
-  val () = buf_set32(b,1,PROPERTY_VERSION)
-  val () = buf_set32(b,2,1)
-  val () = buf_set32(b,3,1)
-  val () = buf_set32(b,4,0)
-  val () = buf_set32(b,5,UNICODE_MAX_SCALAR)
-  val () = buf_set32(b,6,0)
+fun map_fixture(): BufN(28) = let
+  val b = bufn_make(28)
+  val () = bufn_set_len(b,28)
+  val () = bufn_set32(b,0,PROPERTY_MAGIC)
+  val () = bufn_set32(b,1,PROPERTY_VERSION)
+  val () = bufn_set32(b,2,1)
+  val () = bufn_set32(b,3,1)
+  val () = bufn_set32(b,4,0)
+  val () = bufn_set32(b,5,UNICODE_MAX_SCALAR)
+  val () = bufn_set32(b,6,0)
 in b end
 
 fun rejected{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): int = case+ property_parse(bytes,domain) of
@@ -58,24 +58,24 @@ fun rejected{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): int = case+ pr
   | ~PropertyLoaded(map) => let val () = property_dispose(map) in 1 end
 
 fun truncations {n:nat} .<n>. (n: int(n), size: int): int = if n = 0 then 0 else let
-  val bytes = map_fixture()
+  val bytes = buf_index_close(map_fixture())
   val () = buf_set_len(bytes,size)
   val errors = rejected(bytes,WordProperty())
 in iadd(errors,truncations(n-1,iadd(size,1))) end
 
-fun check_domain(): int = rejected(map_fixture(),BidiProperty())
+fun check_domain(): int = rejected(buf_index_close(map_fixture()),BidiProperty())
 fun check_value(): int = let
   val bytes = map_fixture()
-  val () = buf_set32(bytes,6,19)
-in rejected(bytes,WordProperty()) end
+  val () = bufn_set32(bytes,6,19)
+in rejected(buf_index_close(bytes),WordProperty()) end
 fun check_range(): int = let
   val bytes = map_fixture()
-  val () = buf_set32(bytes,4,1)
-in rejected(bytes,WordProperty()) end
+  val () = bufn_set32(bytes,4,1)
+in rejected(buf_index_close(bytes),WordProperty()) end
 fun check_version(): int = let
   val bytes = map_fixture()
-  val () = buf_set32(bytes,1,170000)
-in rejected(bytes,WordProperty()) end
+  val () = bufn_set32(bytes,1,170000)
+in rejected(buf_index_close(bytes),WordProperty()) end
 
 fun mirror_rows {n:nat} .<n>. (n: int(n), data: !BidiMirrors, i: int, errors: int): int =
   if n = 0 then errors else let

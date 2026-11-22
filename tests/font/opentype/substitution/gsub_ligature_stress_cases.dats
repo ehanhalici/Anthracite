@@ -33,11 +33,14 @@ fun budget(b: !Buf,t: !GsubLigatures,input: !Buf): int = let
   val exhausted=case+ r.status of | LigatureBudget() => true | LigatureHit() => false | LigatureMiss() => false
   val+ GsubLigatures(info)=t
 in if exhausted andalso not(r.result.matched) andalso ieq(remaining,0) andalso ieq(info.maximum,WORD16_MAX_VALUE) then 0 else 1 end
+fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 262140 then bufn_set32(b,65534,1) else ()
 fun parsed(b: !Buf): int = case+ gsub_ligatures_parse(b,ot_fixture_span(b),2) of
   | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
-    val input=buf_make(262140)
+    var input: Buf=buf_make(262140)
     val errors=matched(b,t,input)+work(b,t)+budget(b,t,input)
-    val ()=buf_set32(input,65534,1)
+    val ()=buf_index_var(input)
+    val ()=poke(input)
+    val ()=buf_unindex_var(input)
     val bad=gsub_ligatures_match(b,t,input,WORD16_MAX_VALUE,0)
     val ()=buf_free(input) and ()=gsub_ligatures_dispose(t)
   in iadd(errors,if bad.matched then 1 else 0) end

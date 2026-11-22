@@ -17,11 +17,11 @@ fun scalar_of(code: int): int = case+ code of
   | 0 => 32 | 1 => 1575 | 2 => 69337 | 3 => 1576 | 4 => 8205 | 5 => 1614 | _ => invalid_fixture()
 implement arabic_test_rule_kind(index,i) =
   arabic_joining_of(if ieq(i,0) then idiv(index,36) else if ieq(i,1) then imod(idiv(index,6),6) else imod(index,6))
-fun append(b: &Buf >> _,scratch: !Buf,code: int): void = let
+fun append(b: &Buf >> _,scratch: &Buf >> _,code: int): void = let
   val count=utf8_test_write(scratch,scalar_of(code))
 in buf_append_at(b,scratch,0,count) end
 implement arabic_test_rule_source(index) = let
-  var b=buf_make(12) val scratch=buf_make(4)
+  var b=buf_make(12) var scratch: Buf=buf_make(4)
   val ()=append(b,scratch,idiv(index,36))
   val ()=append(b,scratch,imod(idiv(index,6),6))
   val ()=append(b,scratch,imod(index,6)) val ()=buf_free(scratch)

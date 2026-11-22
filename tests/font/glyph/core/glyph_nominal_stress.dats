@@ -13,11 +13,10 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
-fun bytes{n:nat} .<n>. (left: int(n),b: !Buf,i: int): void = if left = 0 then () else let
-  val at=imul(i,2)
-  val ()=buf_set(b,at,if ieq(imod(i,2),0) then 216 else 217)
-  val ()=buf_set(b,iadd(at,1),if ieq(imod(i,2),0) then 168 else 142)
-in bytes(left-1,b,iadd(i,1)) end
+fun bytes{c,n,i:nat | 2*(n+i) <= c} .<n>. (left: int(n),b: !BufN(c),i: int(i)): void = if left = 0 then () else let
+  val ()=bufn_set(b,2*i,if ieq(imod(i,2),0) then 216 else 217)
+  val ()=bufn_set(b,2*i+1,if ieq(imod(i,2),0) then 168 else 142)
+in bytes(left-1,b,i+1) end
 fun rows{n:nat} .<n>. (left: int(n),face: !SfntFace,run: !GlyphRun(0),i: int,acc: int): int =
   if left = 0 then acc else let val v=glyph_run_query(run,i)
     val cp=if ieq(imod(i,2),0) then 1576 else 1614
@@ -25,8 +24,8 @@ fun rows{n:nat} .<n>. (left: int(n),face: !SfntFace,run: !GlyphRun(0),i: int,acc
       andalso ieq(v.core.sourceStart,imul(i,2)) andalso ieq(v.core.sourceEnd,imul(iadd(i,1),2))
       andalso ieq(v.core.cluster,imul(idiv(i,2),4)) andalso g0uint_eq_uint(v.core.mask,2147483663u)
   in rows(left-1,face,run,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
-implement nominal_test_stress(face,db) = let val b=buf_make(WORD16_MODULUS)
-  val ()=bytes(WORD16_SIGN_BIT,b,0) and ()=buf_set_len(b,WORD16_MODULUS)
+implement nominal_test_stress(face,db) = let val bn=bufn_make(WORD16_MODULUS)
+  val ()=bytes(WORD16_SIGN_BIT,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,WORD16_MODULUS)
   val text=nominal_test_decode(b) val run=nominal_test_run(face,db,text)
   val errors=rows(WORD16_SIGN_BIT,face,run,0,0)
   val meta=glyph_run_meta(run)

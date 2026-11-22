@@ -30,8 +30,7 @@ in if ok then 0 else 1 end
 
 fun unsigned_bytes(): int = let
   val b = component_bytes(0,0,0)
-  val () = buf_set(b,4,200)
-  val () = buf_set(b,5,250)
+  val () = fixture_put16(b,4,51450) (* bytes 200, 250 *)
   val ok = case+ read_component(b,6) of
     | ~InvalidComponent() => false
     | ~ParsedComponent(c) => c.placement.points andalso ieq(c.placement.first,200) andalso ieq(c.placement.second,250)
@@ -40,8 +39,7 @@ in if ok then 0 else 1 end
 
 fun signed_bytes(): int = let
   val b = component_bytes(2,0,0)
-  val () = buf_set(b,4,200)
-  val () = buf_set(b,5,250)
+  val () = fixture_put16(b,4,51450) (* bytes 200, 250 *)
   val ok = case+ read_component(b,6) of
     | ~InvalidComponent() => false
     | ~ParsedComponent(c) => if c.placement.points then false else ieq(c.placement.first,~56) andalso ieq(c.placement.second,~6)

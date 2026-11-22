@@ -16,13 +16,16 @@ fun entries(f: !Font): int = let val state=font_text_take(f)
   in count(airlock_nat(129),cache,0) end
   val ()=font_text_put(f,state)
 in total end
-fun fill{n:nat} .<n>. (left: int(n),f: !Font,b: !Buf,i: int): void =
-  if left > 0 then let val ()=buf_set(b,0,iadd(65,imod(i,26)))
-    val ()=buf_set(b,1,iadd(65,idiv(i,26)))
+fun put_pair{n:nat}(b: !BufN(n),x: int,y: int): void =
+  if bufn_capacity(b) >= 2 then (bufn_set(b,0,x); bufn_set(b,1,y)) else ()
+fun fill{n:nat} .<n>. (left: int(n),f: !Font,b: &Buf >> _,i: int): void =
+  if left > 0 then let val ()=buf_index_var(b)
+    val ()=put_pair(b,iadd(65,imod(i,26)),iadd(65,idiv(i,26)))
+    val ()=buf_unindex_var(b)
     val width=case+ font_text_width(f,b,2) of
       | ~FontTextValue(value) => value | ~FontTextInactive() => exhausted() | ~FontTextFailed(error) => exhausted()
   in fill(left-1,f,b,iadd(i,1)) end else ()
-implement native_text_cache_cases(f) = let val before=entries(f) val b=buf_make(2)
+implement native_text_cache_cases(f) = let val before=entries(f) var b: Buf=buf_make(2)
   val ()=fill(airlock_nat(3),f,b,0) val warm=entries(f)
   val ()=fill(airlock_nat(3),f,b,0) val reused=entries(f)
   val ()=fill(airlock_nat(160),f,b,0) val bounded=entries(f) val ()=buf_free(b)
