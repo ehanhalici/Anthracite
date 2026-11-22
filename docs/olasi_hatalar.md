@@ -2,7 +2,7 @@
 
 Bu listede yalnız açık sorunlar tutulur. Çözülen maddeler listeden çıkarılır;
 kanıtları, düzeltmeleri ve test kayıtları Git geçmişinden erişilebilir.
-Son kullanılan kimlik BUG-043'tür; yeni bulgular BUG-044'ten devam eder.
+Son kullanılan kimlik BUG-044'tür; yeni bulgular BUG-045'ten devam eder.
 Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
@@ -72,3 +72,18 @@ Sessiz sınır dışı erişim politikası kaldırıldı: `buf_get`/`buf_set`/`b
   `EvSelClear` olayı eklendi. Sahiplik `plat_owns` (XGetSelectionOwner) ile
   doğrulanıyor; `lost` ve `refused` durumlarında 3 deneme yapılıyor.
   20 ardışık koşunun 20'si ilk denemede `received` verdi.
+
+## BUG-044: Katlama ofsetleri yanlış sözcük indisine yazılıyordu
+
+- **Kanıt:** `fold_add` (`fold_has.hats`) 32 bit ofseti `s.folds` içine bayt
+  uzunluğunun kendisini sözcük indisi alarak (`len`) yazıyordu; `fold_get`/`fold_set` ise sözcük `4*idx` adresliyordu. Girdi k bayt
+  16k'ye düşerken yalnızca 4k+4 bayt ayrılıyordu. Okuma ve yazma birbiriyle
+  uyuştuğu için gizli kalıyordu. Fiziksel kapasite (ikiye katlanarak büyür)
+  yetmediğinde sıkı erişimci `event=buf_bounds` / `airlock_word` başarısızlığıyla
+  süreci durduruyordu (çok sayıda katlaması olan belge).
+- **Düzeltme:** Girdi k her yerde sözcük k'dır: `fold_add` sözcük `len/4`
+  yazar, `fold_get`/`fold_set` sözcük `idx` kullanır. `folds` tamponu başka
+  yerde doğrudan okunmuyor (`d_folds_trunc`/`d_folds_clear` yalnızca uzunluğu
+  değiştirir) ve diske yazılmıyor; kalıcı biçim değişmedi.
+- **Test:** `fold_many_contracts` (2000 katlama ekler, `fold_has`, silme,
+  `folds_apply_edit` ile kaydırma, `mem_live` dengesi).
