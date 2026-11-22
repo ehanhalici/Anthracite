@@ -79,14 +79,14 @@ in if ilt(node,0) orelse not(is_kind(doc_node_kind(parent,node),KEmbed)) then fa
     val selected=select_path(f,r,parent,node,anchor,shown,box,x,y,vault,cache,scratch,extend)
     val ()=release_embed_paths(shown,relative,full,anchor)
   in selected end end
-fun select_tab{n:nat} .<n>. (fuel: int(n),f: !Font,r: !Rend,tabs: !Tabs,index: int,x: int,y: int,ox: int,width: int,
+fun select_tab{n:nat} .<n>. (f: !Font,r: !Rend,tabs: !TabList(n),index: int,x: int,y: int,ox: int,width: int,
   lh: int,vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,extend: bool): bool =
-  if not(recursion_fuel_available(fuel)) then false else case+ tabs of
+  case+ tabs of
   | TNil() => false | TCons(doc,path,title,scroll,rest) =>
     if ieq(index,0) then select_document(f,r,doc,x,y,ox,width,scroll,lh,vault,cache,scratch,extend)
-    else select_tab(fuel-1,f,r,rest,isub(index,1),x,y,ox,width,lh,vault,cache,scratch,extend)
+    else select_tab(f,r,rest,isub(index,1),x,y,ox,width,lh,vault,cache,scratch,extend)
 implement tabs_embed_select(f,r,tabs,index,x,y,ox,width,lh,vault,cache,scratch,extend) =
-  select_tab(airlock_nat(MAX_REC_FUEL),f,r,tabs,index,x,y,ox,width,
+  select_tab(f,r,tabs,index,x,y,ox,width,
     if font_text_active(f) then font_document_line_height(f,lh) else lh,vault,cache,scratch,extend)
 implement draw_embed_selection(f,r,cache,parent,node,child,colx,oy,scroll,lh,ph,scratch) =
   case+ selection_info(airlock_nat(MAX_REC_FUEL),cache) of | ~None_vt() => () | ~Some_vt(info) =>

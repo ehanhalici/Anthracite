@@ -1,4 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_stack_internal.hats"
+(* Invariant: the nesting maximum is a compile-time engine constant within 1..limit. *)
 fun substitution_stack_failed(): int = anth_die_int()
 implement glyph_substitution_stack_make(maximum) = let
   val bytes=g0uint2int_size_int(sizeof<GlyphSubstitutionFrame>)

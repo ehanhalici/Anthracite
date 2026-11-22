@@ -21,6 +21,7 @@ fun pair_count {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, i: int, tot
 implement normalization_draft_pair_count(draft) =
   pair_count(airlock_nat(normalization_draft_count(draft)),draft,0,0)
 
+(* invariant: output sized from the counted pairs of the same draft *)
 fun pair_overflow(): void = anth_die_void()
 
 (* The output holds count pairs of three words, fixed when it is allocated; each

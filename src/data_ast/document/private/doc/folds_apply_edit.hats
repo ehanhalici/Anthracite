@@ -1,5 +1,5 @@
 implement folds_apply_edit(d, at, del_bytes, ins_bytes) =
-  folds_apply_edit_with_fuel(airlock_nat(MAX_REC_FUEL), d, at, del_bytes, ins_bytes, 0)
+  folds_apply_edit_left(airlock_nat(imax(0, isub(fold_count(d), 0))), d, at, del_bytes, ins_bytes, 0)
 
 fun fold_clear(d: !Doc): void = d_folds_clear(d)
 

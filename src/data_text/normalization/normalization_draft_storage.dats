@@ -8,7 +8,9 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_row.sats"
 
+(* invariant: draft row indices are below normalization_draft_count (callers loop on it) *)
 fun draft_row_invalid(): NormalizationRow = let val () = anth_die_void() in normalization_default_row(0) end
+(* invariant: capacity covers 36*count bytes (draft built by normalization_source) *)
 fun draft_find_invalid(): int = anth_die_int()
 
 (* One check per row: the row's nine words lie inside the capacity; the nine

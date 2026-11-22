@@ -27,24 +27,24 @@ fun separators {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i:
     val () = bidi_sequence_set(work,seq,i,next)
   in separators(n-1,work,seq,iadd(i,1)) end
 
-fun weak_exhausted(): int = anth_die_int()
-
-fun terminator_end {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: int): int =
-  if ige(i,bidi_sequence_count(seq)) then i else if n = 0 then weak_exhausted()
+fun terminator_end {c,i:nat | i <= c} .<c-i>. (
+  c: int(c), work: !BidiWork, seq: !BidiSequence, i: int(i)): [j:int | i <= j; j <= c] int(j) =
+  if i >= c then i
   else if not(bidi_is_et(bidi_sequence_class(work,seq,i))) then i
-  else terminator_end(n-1,work,seq,iadd(i,1))
+  else terminator_end(c,work,seq,i+1)
 
-fun resolve_group(work: !BidiWork, seq: !BidiSequence, start: int): int = let
-  val finish = terminator_end(airlock_nat(iadd(bidi_sequence_count(seq),1)),work,seq,start)
+(* start is a terminator: the group ends strictly after it. *)
+fun resolve_group {c,i:nat | i < c} (
+  c: int(c), work: !BidiWork, seq: !BidiSequence, start: int(i)): [j:int | i < j; j <= c] int(j) = let
+  val finish = terminator_end(c,work,seq,start+1)
   val joins = bidi_is_en(adjacent(work,seq,isub(start,1))) orelse bidi_is_en(adjacent(work,seq,finish))
   val () = if joins then bidi_sequence_fill(work,seq,start,finish,BEN()) else ()
 in finish end
 
-fun terminators {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: int): void =
-  if ige(i,bidi_sequence_count(seq)) then () else if n = 0 then let val stop = weak_exhausted() in () end
-  else let
-    val next = if bidi_is_et(bidi_sequence_class(work,seq,i)) then resolve_group(work,seq,i) else iadd(i,1)
-  in terminators(n-1,work,seq,next) end
+fun terminators {c,i:nat | i <= c} .<c-i>. (c: int(c), work: !BidiWork, seq: !BidiSequence, i: int(i)): void =
+  if i >= c then ()
+  else if bidi_is_et(bidi_sequence_class(work,seq,i)) then terminators(c,work,seq,resolve_group(c,work,seq,i))
+  else terminators(c,work,seq,i+1)
 
 fun remaining {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: int): void =
   if n = 0 then () else let
@@ -55,5 +55,5 @@ fun remaining {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: 
 implement bidi_weak_numbers(work,seq) = let
   val n = airlock_nat(bidi_sequence_count(seq))
   val () = separators(n,work,seq,0)
-  val () = terminators(n+1,work,seq,0)
+  val () = terminators(n,work,seq,0)
 in remaining(n,work,seq,0) end

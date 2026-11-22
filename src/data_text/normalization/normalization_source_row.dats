@@ -11,30 +11,27 @@ staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_source.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_row.sats"
-fun norm_source_exhausted(): int = anth_die_int()
-
-fun word_invalid(): void = anth_die_void()
-fun row_invalid(): int = anth_die_int()
-
 (* The grown buffers are viewed indexed for one record: a single check that the
-   record's words lie in the capacity, then the accesses are proven. *)
-fun set_word{c:nat}(maps: !BufN(c), at: int, cp: int): void = let
+   record's words lie in the capacity, then the accesses are proven. A record
+   outside the capacity is refused (false) and the draft is rejected. *)
+fun set_word{c:nat}(maps: !BufN(c), at: int, cp: int): bool = let
   val k = airlock_int(at)
-in if k >= 0 then (if bufn_capacity(maps) >= 4*k+4 then bufn_set32(maps,k,cp) else word_invalid()) else word_invalid() end
+in if k >= 0 then (if bufn_capacity(maps) >= 4*k+4 then let val () = bufn_set32(maps,k,cp) in true end else false) else false end
 
-fun store_word(maps: &Buf >> _, at: int, cp: int): void = let
+fun store_word(maps: &Buf >> _, at: int, cp: int): bool = let
   val () = buf_index_var(maps)
-  val () = set_word(maps,at,cp)
+  val ok = set_word(maps,at,cp)
   val () = buf_unindex_var(maps)
-in () end
+in ok end
 
+(* A missing previous row yields the maximal scalar so the new row is refused. *)
 fun previous_scalar{c:nat}(rows: !BufN(c), previous: int): int = let
   val k = airlock_int(previous)
-in if k >= 0 then (if bufn_capacity(rows) >= 36*k+36 then bufn_get32(rows,9*k) else row_invalid()) else row_invalid() end
+in if k >= 0 then (if bufn_capacity(rows) >= 36*k+36 then bufn_get32(rows,9*k) else 2147483647) else 2147483647 end
 
-fun write_row_at{c:nat}(rows: !BufN(c), at: int, row: NormalizationRow): void = let
+fun write_row_at{c:nat}(rows: !BufN(c), at: int, row: NormalizationRow): bool = let
   val k = airlock_int(at)
-in if k >= 0 then (if bufn_capacity(rows) >= 36*k+36 then normalization_row_write(rows,9*k,row) else word_invalid()) else word_invalid() end
+in if k >= 0 then (if bufn_capacity(rows) >= 36*k+36 then let val () = normalization_row_write(rows,9*k,row) in true end else false) else false end
 
 fun previous_cp(rows: &Buf >> _, count: int): int = let
   val () = buf_index_var(rows)
@@ -42,21 +39,29 @@ fun previous_cp(rows: &Buf >> _, count: int): int = let
   val () = buf_unindex_var(rows)
 in cp end
 
-fun put_row(rows: &Buf >> _, at: int, row: NormalizationRow): void = let
+fun put_row(rows: &Buf >> _, at: int, row: NormalizationRow): bool = let
   val () = buf_index_var(rows)
-  val () = write_row_at(rows,at,row)
+  val ok = write_row_at(rows,at,row)
   val () = buf_unindex_var(rows)
-in () end
+in ok end
 
-fun mapping_values {n:nat} .<n>. (n: int(n), source: !Buf, p: int, finish: int, maps: &Buf >> _, count: int): int =
-  if ige(p,finish) then count else if n = 0 then norm_source_exhausted() else let
-    var next: int = p
-    val cp = text_hex(source,next,finish)
-    val valid = normalization_scalar_valid(cp) andalso igt(next,p)
-  in if not(valid) then ~1 else let
+(* Space-separated scalars in [p, len): the remaining span len - p is the measure. *)
+fun mapping_values {len,p:nat | p <= len} .<len-p>. (
+  len: int(len), source: !Buf, p: int(p), maps: &Buf >> _, count: int): int =
+  if p >= len then count else let
+    val parsed = text_hex_span(source,p,len)
+    val cp = parsed.0
+    val next = parsed.1
+  in if not(normalization_scalar_valid(cp)) then ~1
+    else if next <= p then ~1 else let
       val () = buf_ensure(maps,imul(iadd(count,1),4))
-      val () = store_word(maps,count,cp)
-    in mapping_values(n-1,source,text_skip_space(source,next,finish),finish,maps,iadd(count,1)) end end
+    in if not(store_word(maps,count,cp)) then ~1
+      else mapping_values(len,source,text_skip_span(source,next,len),maps,iadd(count,1)) end end
+
+fun mapping_values_from(source: !Buf, start: int, finish: int, maps: &Buf >> _, count: int): int = let
+  val len = airlock_nat(imax(0,finish))
+  val p = airlock_nat(imax(0,start))
+in if p <= len then mapping_values(len,source,p,maps,count) else count end
 
 fun store_row(rows: &Buf >> _, row: NormalizationRow, counts: DraftCounts, total: int): DraftCounts =
   if ieq(row.ccc,0) andalso not(normalization_has_mapping(row.kind)) then
@@ -68,15 +73,15 @@ fun store_row(rows: &Buf >> _, row: NormalizationRow, counts: DraftCounts, total
   in if not(valid) then @{rows=counts.rows,mappings=total,valid=false} else let
       val at = counts.rows
       val () = buf_ensure(rows,imul(iadd(imul(at,NORMALIZATION_ROW_WORDS),NORMALIZATION_ROW_WORDS),4))
-      val () = put_row(rows,at,row)
-    in @{rows=iadd(counts.rows,1),mappings=total,valid=true} end end
+    in if put_row(rows,at,row) then @{rows=iadd(counts.rows,1),mappings=total,valid=true}
+      else @{rows=counts.rows,mappings=total,valid=false} end end
 
 fun emit_mapping(
   source: !Buf, rows: &Buf >> _, maps: &Buf >> _, counts: DraftCounts,
   cp: int, ccc: int, start: int, finish: int
 ): DraftCounts = let
   val header = normalization_mapping_header(source,start,finish)
-  val total = if header.valid then mapping_values(airlock_nat(iadd(isub(finish,header.start),1)),source,header.start,finish,maps,counts.mappings) else ~1
+  val total = if header.valid then mapping_values_from(source,header.start,finish,maps,counts.mappings) else ~1
   val size = isub(total,counts.mappings)
   val valid = header.valid andalso ige(total,0)
     andalso (not(normalization_has_mapping(header.kind)) orelse igt(size,0))

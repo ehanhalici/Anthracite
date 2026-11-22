@@ -7,11 +7,10 @@ staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
-fun coverage_exhausted(): int = anth_die_int()
 
 fun list_index {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,s: OtSpan,
   gid: int,lo: int,hi: int): int =
-  if ige(lo,hi) then ~1 else if fuel = 0 then coverage_exhausted() else let
+  if ige(lo,hi) then ~1 else if fuel = 0 then ~1 else let
     val mid=iadd(lo,idiv(isub(hi,lo),2))
     val value=ot_u16(b,s,iadd(4,imul(mid,2)))
   in if ilt(gid,value) then list_index(fuel-1,b,s,gid,lo,mid)
@@ -20,7 +19,7 @@ fun list_index {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,s: OtSpan,
 
 fun range_index {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,s: OtSpan,
   gid: int,lo: int,hi: int): int =
-  if ige(lo,hi) then ~1 else if fuel = 0 then coverage_exhausted() else let
+  if ige(lo,hi) then ~1 else if fuel = 0 then ~1 else let
     val mid=iadd(lo,idiv(isub(hi,lo),2))
     val row=ot_range(b,s,mid)
   in if ilt(gid,row.first) then range_index(fuel-1,b,s,gid,lo,mid)

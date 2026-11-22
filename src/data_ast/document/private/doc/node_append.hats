@@ -1,7 +1,7 @@
 fun node_append(d: !Doc, kind: NodeKind, st: int, en: int, depth: int, aux: int): void = let
   val () = node_room(d)
   val i = d_nnodes(d)
-  val () = zero_node_with_fuel(airlock_nat(MAX_REC_FUEL), d, i, 0)
+  val () = zero_node_left(airlock_nat(imax(0, isub(AST_NODE_WORDS, 0))), d, i, 0)
   val () = node_field_set(d, i, NF_KIND, kind_code(kind))
   val () = node_field_set(d, i, NF_START, st)
   val () = node_field_set(d, i, NF_END, en)
@@ -52,16 +52,12 @@ in
   end
 end
 
-fun doc_find_child_fuel_exhausted(d: !Doc, c: int, kind: NodeKind): int = anth_die_int()
-
-fun doc_find_child_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, c: int, kind: NodeKind
-): int =
-  if recursion_fuel_available(recfuel) then (
+fun doc_find_child_left {k:nat} .<k>. (left: int(k), d: !Doc, c: int, kind: NodeKind): int =
+  if left = 0 then ~1 else (
     if c < 0 orelse c >= d_nnodes(d) then ~1
     else if is_kind(doc_node_kind(d, c), kind) then c
-    else doc_find_child_with_fuel(recfuel - 1, d, doc_node_next_sib(d, c), kind)
-  ) else doc_find_child_fuel_exhausted(d, c, kind)
+    else doc_find_child_left(left - 1, d, doc_node_next_sib(d, c), kind)
+  )
 
 implement doc_find_child(d, i, kind) = let
   val n = d_nnodes(d)
@@ -70,7 +66,7 @@ in
   else let
     val fc = doc_node_first_child(d, i)
   in
-    doc_find_child_with_fuel(airlock_nat(MAX_REC_FUEL), d, fc, kind)
+    doc_find_child_left(airlock_nat(d_nnodes(d)), d, fc, kind)
   end
 end
 
@@ -166,15 +162,13 @@ in
   end
 end
 
-fun count_nl_fuel_exhausted(d: !Doc, p: int, en: int, lines: int): int = anth_die_int()
-
-fun count_nl_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: int, en: int, lines: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun count_nl_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int, en: int, lines: int): int =
+  if left = 0 then lines else (
     if ige(p, en) then lines
-    else count_nl_with_fuel(recfuel - 1, d, iadd(p, 1), en, (if ieq(doc_byte(d, p), CHAR_LF) then iadd(lines, 1) else lines))
-  ) else count_nl_fuel_exhausted(d, p, en, lines)
+    else count_nl_left(left - 1, d, iadd(p, 1), en, (if ieq(doc_byte(d, p), CHAR_LF) then iadd(lines, 1) else lines))
+  )
 
-fun count_nl(d: !Doc, p: int, en: int, lines: int): int = count_nl_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, lines)
+fun count_nl(d: !Doc, p: int, en: int, lines: int): int = count_nl_left(airlock_nat(imax(0, isub(en, p))), d, p, en, lines)
 
 implement doc_is_foldable(d, i) = let
   val n = d_nnodes(d)
@@ -183,12 +177,8 @@ in
   else iand(doc_node_flags(d, i), FL_FOLDABLE) != 0
 end
 
-fun clear_flags_m_fuel_exhausted(d: !Doc, i: int, n: int): void = anth_die_void()
-
-fun clear_flags_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, n: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun clear_flags_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): void =
+  if left = 0 then () else (
     if i >= n then ()
     else let
       val fl = doc_node_flags(d, i)
@@ -196,9 +186,9 @@ fun clear_flags_with_fuel {recfuel:nat} .<recfuel>. (
       val () = node_field_set(d, i, NF_FLAGS, new_fl)
       val () = node_field_set(d, i, NF_COLLAPSED, 0)
     in
-      clear_flags_with_fuel(recfuel - 1, d, iadd(i, 1), n)
+      clear_flags_left(left - 1, d, iadd(i, 1), n)
     end
-  ) else clear_flags_m_fuel_exhausted(d, i, n)
+  )
 
 fun node_block_rank(k: NodeKind): int =
   if is_heading(k) then 4

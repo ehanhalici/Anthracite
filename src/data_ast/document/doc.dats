@@ -50,9 +50,12 @@ staload "data_ast/folding/fold_region.sats"
 #define DOC_OP_TYPING 1
 #define DOC_OP_BATCH 2
 
-datavtype Hist =
-  | HNil of ()
-  | HCons of (Buf, int, Hist)
+(* HistN(n): a snapshot chain of exactly n entries, so every walk has the
+   length as its termination metric (no fuel). Hist hides the length. *)
+datavtype HistN(int) =
+  | HNil(0) of ()
+  | {n:nat} HCons(n+1) of (Buf, int, HistN(n))
+vtypedef Hist = [n:nat] HistN(n)
 
 
 (* Private implementation groups share this owner and its linear representation. *)

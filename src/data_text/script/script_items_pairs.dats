@@ -1,5 +1,6 @@
 #include "data_text/script/script_items_internal.hats"
 #include "data_text/unicode/buf_view.hats"
+(* invariant: pair slots are below the workspace stack capacity *)
 fun script_pair_failed(): int = anth_die_int()
 (* heads: one word per bracket slot; cleared through the indexed view, every
    word offset below 4*n <= c is proven. *)

@@ -1,5 +1,5 @@
 implement fold_has(d, off) =
-  fold_has_with_fuel(airlock_nat(MAX_REC_FUEL), d, off, 0, fold_count(d))
+  fold_has_left(airlock_nat(imax(0, isub((fold_count(d)), 0))), d, off, 0, fold_count(d))
 
 (* Append one fold offset after buf_ensure(len+4). Entry k lives at word k
    (byte 4k), so the word index is len/4; it is checked once against the
@@ -105,22 +105,16 @@ implement doc_region_offset(d, idx) =
       fold@(d); o
     end
 
-fun fold_del_shift_fuel_exhausted(d: !Doc, i: int, n: int): void = anth_die_void()
-
-fun fold_del_shift_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, n: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun fold_del_shift_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): void =
+  if left = 0 then () else (
     if i >= n then ()
     else let
       val v = fold_get(d, iadd(i, 1))
       val () = fold_set(d, i, v)
     in
-      fold_del_shift_with_fuel(recfuel - 1, d, iadd(i, 1), n)
+      fold_del_shift_left(left - 1, d, iadd(i, 1), n)
     end
-  ) else fold_del_shift_fuel_exhausted(d, i, n)
-
-fun fold_del_find_fuel_exhausted(d: !Doc, off: int, i: int, n: int): void = anth_die_void()
+  )
 
 fun d_folds_trunc(d: !Doc): void =
   case+ d of
@@ -143,57 +137,45 @@ fun d_folds_clear(d: !Doc): void =
       fold@(d)
     end
 
-fun fold_del_find_fuel_exhausted(d: !Doc, off: int, i: int, n: int): void = anth_die_void()
-
-fun fold_del_find_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, off: int, i: int, n: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun fold_del_find_left {k:nat} .<k>. (left: int(k), d: !Doc, off: int, i: int, n: int): void =
+  if left = 0 then () else (
     if i >= n then ()
     else if fold_get(d, i) = off then let
-      val () = fold_del_shift_with_fuel(airlock_nat(MAX_REC_FUEL), d, i, isub(n, 1))
+      val () = fold_del_shift_left(airlock_nat(imax(0, isub((isub(n, 1)), i))), d, i, isub(n, 1))
       val () = d_folds_trunc(d)
     in
-    end else fold_del_find_with_fuel(recfuel - 1, d, off, iadd(i, 1), n)
-  ) else fold_del_find_fuel_exhausted(d, off, i, n)
+    end else fold_del_find_left(left - 1, d, off, iadd(i, 1), n)
+  )
 
 implement fold_del(d, off) =
-  fold_del_find_with_fuel(airlock_nat(MAX_REC_FUEL), d, off, 0, fold_count(d))
+  fold_del_find_left(airlock_nat(imax(0, isub((fold_count(d)), 0))), d, off, 0, fold_count(d))
 
-fun fold_shift_fuel_exhausted(d: !Doc, at: int, delta: int, i: int, n: int): void = anth_die_void()
-
-fun fold_shift_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, at: int, delta: int, i: int, n: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun fold_shift_left {k:nat} .<k>. (left: int(k), d: !Doc, at: int, delta: int, i: int, n: int): void =
+  if left = 0 then () else (
     if i >= n then ()
     else let
       val v = fold_get(d, i)
       val () = if v >= at then fold_set(d, i, iadd(v, delta)) else ()
     in
-      fold_shift_with_fuel(recfuel - 1, d, at, delta, iadd(i, 1), n)
+      fold_shift_left(left - 1, d, at, delta, iadd(i, 1), n)
     end
-  ) else fold_shift_fuel_exhausted(d, at, delta, i, n)
+  )
 
 fun fold_shift(d: !Doc, at: int, delta: int): void =
-  fold_shift_with_fuel(airlock_nat(MAX_REC_FUEL), d, at, delta, 0, fold_count(d))
-
-fun folds_apply_edit_fuel_exhausted(d: !Doc, at: int, del_bytes: int, ins_bytes: int, i: int): void = anth_die_void()
+  fold_shift_left(airlock_nat(imax(0, isub((fold_count(d)), 0))), d, at, delta, 0, fold_count(d))
 
 fun update_edited_fold(d: !Doc, i: int, off: int, at: int, deleted: int, inserted: int): int =
   if ilt(off, at) then iadd(i, 1)
   else if ilt(off, iadd(at, deleted)) then (fold_del(d, off); i)
   else (fold_set(d, i, iadd(off, isub(inserted, deleted))); iadd(i, 1))
 
-fun folds_apply_edit_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, at: int, del_bytes: int, ins_bytes: int, i: int
-): void =
-  if recursion_fuel_available(recfuel) then (
+fun folds_apply_edit_left {k:nat} .<k>. (left: int(k), d: !Doc, at: int, del_bytes: int, ins_bytes: int, i: int): void =
+  if left = 0 then () else (
     if i >= fold_count(d) then ()
     else let
       val off = fold_get(d, i)
       val next = update_edited_fold(d, i, off, at, del_bytes, ins_bytes)
     in
-      folds_apply_edit_with_fuel(recfuel - 1, d, at, del_bytes, ins_bytes, next)
+      folds_apply_edit_left(left - 1, d, at, del_bytes, ins_bytes, next)
     end
-  ) else folds_apply_edit_fuel_exhausted(d, at, del_bytes, ins_bytes, i)
+  )

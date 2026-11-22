@@ -1,30 +1,28 @@
 (* In place: draws the tab frames of the pane, left to right. *)
-fun draw_tabrow_pane_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, ts: &Tabs >> _, x: int, box_w: int, active: int, i: int,
+fun draw_tabrow_pane_walk {n:nat} .<n>. (
+  f: !Font, r: !Rend, ts: &TabList(n) >> TabList(n), x: int, box_w: int, active: int, i: int,
   filter: int, tab_pane: !Buf, hx: int, hy: int, prev_plain: bool
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | TNil() => ()
-    | @TCons(doc, path, title, sc, rest) => let
-        val match = tab_pane_match(filter, tab_pane, i)
-        val next_x = (if match then iadd(x, box_w) else x)
-        val tb_h = chrome_topbar_h(font_line_h(f))
-        val plain = not(ieq(i, active)) andalso not(tab_is_hovered(x, box_w, tb_h, hx, hy))
-        val () = if match then draw_tab_frame_hover(f, r, title, x, box_w, i, active, hx, hy, prev_plain) else ()
-        val () = touch_doc(doc)
-        val () = seen_int(sc)
-        val nxt_plain = if match then plain else prev_plain
-        val () = draw_tabrow_pane_with_fuel(recfuel - 1, f, r, rest, next_x, box_w, active, iadd(i, 1), filter, tab_pane, hx, hy, nxt_plain)
-        prval () = fold@(ts)
-      in () end
-  ) else anth_die_void()
+  case+ ts of
+  | TNil() => ()
+  | @TCons(doc, path, title, sc, rest) => let
+      val match = tab_pane_match(filter, tab_pane, i)
+      val next_x = (if match then iadd(x, box_w) else x)
+      val tb_h = chrome_topbar_h(font_line_h(f))
+      val plain = not(ieq(i, active)) andalso not(tab_is_hovered(x, box_w, tb_h, hx, hy))
+      val () = if match then draw_tab_frame_hover(f, r, title, x, box_w, i, active, hx, hy, prev_plain) else ()
+      val () = touch_doc(doc)
+      val () = seen_int(sc)
+      val nxt_plain = if match then plain else prev_plain
+      val () = draw_tabrow_pane_walk(f, r, rest, next_x, box_w, active, iadd(i, 1), filter, tab_pane, hx, hy, nxt_plain)
+      prval () = fold@(ts)
+    in () end
 
 implement draw_tabrow_pane_hover(f, r, ts, x, avail_w, active, i, filter, tab_pane, hx, hy) = let
-  val n = count_pane_tabs_with_fuel(airlock_nat(MAX_REC_FUEL), ts, i, filter, tab_pane, 0)
+  val n = count_pane_tabs(ts, i, filter, tab_pane, 0)
   val box_w = tab_box_width_for_bar(avail_w, n)
   var cells = ts
-  val () = draw_tabrow_pane_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, cells, x, box_w, active, i, filter, tab_pane, hx, hy, false)
+  val () = draw_tabrow_pane_walk(f, r, cells, x, box_w, active, i, filter, tab_pane, hx, hy, false)
 in cells end
 
 implement draw_tabrow_pane_w(f, r, ts, x, avail_w, active, i, filter, tab_pane) =
@@ -41,8 +39,6 @@ in
   res
 end
 
-fun tab_hit_test_impl_fuel_exhausted(f: !Font, r: !Rend, ts: !Tabs, x: int, click_x: int, i: int, out_ti: &int >> _, out_close: &bool >> _): void = anth_die_void()
-
 fun tab_hit_step(tab_w: int, x: int, click_x: int, i: int, out_ti: &int >> _, out_close: &bool >> _): int = let
   val close_w = if ige(tab_w, 44) then 24 else imin(16, idiv(tab_w, 2))
   val close_x = isub(iadd(x, tab_w), close_w)
@@ -52,27 +48,25 @@ in
   ) else tab_w
 end
 
-fun tab_hit_test_pane_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, ts: !Tabs, x: int, box_w: int, click_x: int, i: int,
+fun tab_hit_test_pane_walk {n:nat} .<n>. (
+  f: !Font, r: !Rend, ts: !TabList(n), x: int, box_w: int, click_x: int, i: int,
   filter: int, tab_pane: !Buf, out_ti: &int >> _, out_close: &bool >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | TNil() => ()
-    | TCons(_, _, title, _, rest) =>
-        if tab_pane_match(filter, tab_pane, i) then let
-          val tab_w = tab_hit_step(box_w, x, click_x, i, out_ti, out_close)
-        in
-          if ige(out_ti, 0) then ()
-          else tab_hit_test_pane_with_fuel(recfuel - 1, f, r, rest, iadd(x, tab_w), box_w, click_x, iadd(i, 1), filter, tab_pane, out_ti, out_close)
-        end else tab_hit_test_pane_with_fuel(recfuel - 1, f, r, rest, x, box_w, click_x, iadd(i, 1), filter, tab_pane, out_ti, out_close)
-  ) else tab_hit_test_impl_fuel_exhausted(f, r, ts, x, click_x, i, out_ti, out_close)
+  case+ ts of
+  | TNil() => ()
+  | TCons(_, _, title, _, rest) =>
+      if tab_pane_match(filter, tab_pane, i) then let
+        val tab_w = tab_hit_step(box_w, x, click_x, i, out_ti, out_close)
+      in
+        if ige(out_ti, 0) then ()
+        else tab_hit_test_pane_walk(f, r, rest, iadd(x, tab_w), box_w, click_x, iadd(i, 1), filter, tab_pane, out_ti, out_close)
+      end else tab_hit_test_pane_walk(f, r, rest, x, box_w, click_x, iadd(i, 1), filter, tab_pane, out_ti, out_close)
 
 implement tab_hit_test_pane_w(f, r, ts, start_x, avail_w, click_x, filter, tab_pane, out_ti, out_close) = let
-  val n = count_pane_tabs_with_fuel(airlock_nat(MAX_REC_FUEL), ts, 0, filter, tab_pane, 0)
+  val n = count_pane_tabs(ts, 0, filter, tab_pane, 0)
   val box_w = tab_box_width_for_bar(avail_w, n)
 in
-  tab_hit_test_pane_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, ts, start_x, box_w, click_x, 0, filter, tab_pane, out_ti, out_close)
+  tab_hit_test_pane_walk(f, r, ts, start_x, box_w, click_x, 0, filter, tab_pane, out_ti, out_close)
 end
 
 implement tab_hit_test_pane(f, r, ts, start_x, click_x, filter, tab_pane, out_ti, out_close) =
@@ -96,31 +90,29 @@ end
 implement tab_find_at_x(f, r, ts, start_x, hover_x, filter, tab_pane) =
   tab_find_at_x_w(f, r, ts, start_x, 0, hover_x, filter, tab_pane)
 
-fun tab_hover_info_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, ts: !Tabs, x: int, box_w: int, hover_x: int, i: int,
+fun tab_hover_info_m {n:nat} .<n>. (
+  f: !Font, r: !Rend, ts: !TabList(n), x: int, box_w: int, hover_x: int, i: int,
   filter: int, tab_pane: !Buf, out_ti: &int >> _, out_bx: &int >> _, out_over: &bool >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | TNil() => ()
-    | TCons(_, _, title, _, rest) =>
-        if tab_pane_match(filter, tab_pane, i) then (
-          if ige(hover_x, x) andalso ilt(hover_x, iadd(x, box_w)) then let
-            val tlen = buf_len(title)
-            val tw = if igt(tlen, 0) then font_width_buf(f, r, title, tlen) else 0
-            val close_pad = if ige(box_w, 44) then 30 else 18
-            val () = (out_ti := i; out_bx := x)
-          in
-            out_over := igt(tw, isub(box_w, close_pad))
-          end else tab_hover_info_m(recfuel - 1, f, r, rest, iadd(x, box_w), box_w, hover_x, iadd(i, 1), filter, tab_pane, out_ti, out_bx, out_over)
-        ) else tab_hover_info_m(recfuel - 1, f, r, rest, x, box_w, hover_x, iadd(i, 1), filter, tab_pane, out_ti, out_bx, out_over)
-  ) else ()
+  case+ ts of
+  | TNil() => ()
+  | TCons(_, _, title, _, rest) =>
+      if tab_pane_match(filter, tab_pane, i) then (
+        if ige(hover_x, x) andalso ilt(hover_x, iadd(x, box_w)) then let
+          val tlen = buf_len(title)
+          val tw = if igt(tlen, 0) then font_width_buf(f, r, title, tlen) else 0
+          val close_pad = if ige(box_w, 44) then 30 else 18
+          val () = (out_ti := i; out_bx := x)
+        in
+          out_over := igt(tw, isub(box_w, close_pad))
+        end else tab_hover_info_m(f, r, rest, iadd(x, box_w), box_w, hover_x, iadd(i, 1), filter, tab_pane, out_ti, out_bx, out_over)
+      ) else tab_hover_info_m(f, r, rest, x, box_w, hover_x, iadd(i, 1), filter, tab_pane, out_ti, out_bx, out_over)
 
 implement tab_hover_info_w(f, r, ts, start_x, avail_w, hover_x, filter, tab_pane, out_ti, out_bx, out_over) = let
-  val n = count_pane_tabs_with_fuel(airlock_nat(MAX_REC_FUEL), ts, 0, filter, tab_pane, 0)
+  val n = count_pane_tabs(ts, 0, filter, tab_pane, 0)
   val box_w = tab_box_width_for_bar(avail_w, n)
 in
-  tab_hover_info_m(airlock_nat(MAX_REC_FUEL), f, r, ts, start_x, box_w, hover_x, 0, filter, tab_pane, out_ti, out_bx, out_over)
+  tab_hover_info_m(f, r, ts, start_x, box_w, hover_x, 0, filter, tab_pane, out_ti, out_bx, out_over)
 end
 
 implement tab_hover_info(f, r, ts, start_x, hover_x, filter, tab_pane, out_ti, out_bx, out_over) =
@@ -235,26 +227,24 @@ in if ilt(line,0) then scroll else let
     val centered=isub(iadd(target_y,idiv(line_height,2)),idiv(ph,2))
   in imin(imax(0,isub(raw_height,line_height)),imax(0,centered)) end end
 
-fun draw_focus_impl_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, ts: &Tabs >> _, idx: int, ox: int, oy: int, pw: int, ph: int, lh: int,
+fun draw_focus_impl_walk {n:nat} .<n>. (
+  f: !Font, r: !Rend, ts: &TabList(n) >> TabList(n), idx: int, ox: int, oy: int, pw: int, ph: int, lh: int,
   vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, viewmode: ViewMode,
   shover: Toggle, sdrag: Toggle, hovy: int, out_h: &int >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | TNil() => seal_cs(c, scratch)
-    | @TCons(doc, path, title, sc, rest) => let
-        val scroll=if ieq(i,idx) then pending_anchor_scroll(f,r,doc,ox,pw,ph,lh,vault,c,sc,viewmode,scratch) else sc
-        val adjusted = if ieq(i, idx) then draw_tab_content_ex(f, r, doc, path, ox, oy, pw, ph, scroll, lh, vault, c, scratch, viewmode, shover, sdrag, hovy, out_h) else scroll
-        val () = sc := adjusted
-        val () = draw_focus_impl_with_fuel(recfuel - 1, f, r, rest, idx, ox, oy, pw, ph, lh, vault, c, scratch, iadd(i, 1), viewmode, shover, sdrag, hovy, out_h)
-        prval () = fold@(ts)
-      in () end
-  ) else anth_die_void()
+  case+ ts of
+  | TNil() => seal_cs(c, scratch)
+  | @TCons(doc, path, title, sc, rest) => let
+      val scroll=if ieq(i,idx) then pending_anchor_scroll(f,r,doc,ox,pw,ph,lh,vault,c,sc,viewmode,scratch) else sc
+      val adjusted = if ieq(i, idx) then draw_tab_content_ex(f, r, doc, path, ox, oy, pw, ph, scroll, lh, vault, c, scratch, viewmode, shover, sdrag, hovy, out_h) else scroll
+      val () = sc := adjusted
+      val () = draw_focus_impl_walk(f, r, rest, idx, ox, oy, pw, ph, lh, vault, c, scratch, iadd(i, 1), viewmode, shover, sdrag, hovy, out_h)
+      prval () = fold@(ts)
+    in () end
 
 implement draw_focus_pane(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode, shover, sdrag, hovy, out_h) = let
   var cells = ts
-  val () = draw_focus_impl_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, cells, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode, shover, sdrag, hovy, out_h)
+  val () = draw_focus_impl_walk(f, r, cells, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode, shover, sdrag, hovy, out_h)
 in cells end
 
 implement draw_right(f, r, ts, split, idx, ox, oy, pw, ph, lh, vault, c, scratch, viewmode) =

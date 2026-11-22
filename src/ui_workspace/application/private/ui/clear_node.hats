@@ -1,13 +1,13 @@
 (* In place: clears tab idx; the tabs before it are touched. *)
-fun clear_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: &Tabs >> _, idx: int): void =
-  if not(recursion_fuel_available(recfuel)) then anth_die_void() else case+ ts of
+fun clear_node_walk{n:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int): void =
+  case+ ts of
   | TNil() => ()
   | @TCons(doc, path, title, sc, rest) =>
     if ieq(idx, 0) then let val () = clear_doc(doc) prval () = fold@(ts) in () end
-    else let val () = doc_touch(doc) val () = clear_node_with_fuel(recfuel - 1, rest, isub(idx, 1)) prval () = fold@(ts) in () end
+    else let val () = doc_touch(doc) val () = clear_node_walk(rest, isub(idx, 1)) prval () = fold@(ts) in () end
 
 fun clear_node(ts: Tabs, idx: int): Tabs = let
-  var cells = ts val () = clear_node_with_fuel(airlock_nat(MAX_REC_FUEL), cells, idx)
+  var cells = ts val () = clear_node_walk(cells, idx)
 in cells end
 
 fun clear_go(ts: Tabs, idx: int, go: Toggle): Tabs =

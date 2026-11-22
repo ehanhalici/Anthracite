@@ -119,21 +119,18 @@ implement grapheme_step(db, state, cp) = let
     emoji=emoji_next(state.emoji,k,emoji), conjunct=conjunct_next(state.conjunct,incb)}
 in @{boundary=stop,state=next} end
 
-fun grapheme_exhausted(): void = anth_die_void()
-
-fun segment {fuel:nat} .<fuel>. (
-  fuel: int(fuel), db: !UnicodeDb, text: !ScalarText, i: int,
-  n: int, state: GraphemeState, result: !Buf
+fun segment {n,i:nat | i <= n} .<n-i>. (
+  db: !UnicodeDb, text: !ScalarText, i: int(i),
+  n: int(n), state: GraphemeState, result: !Buf
 ): void =
-  if ige(i,n) then buf_set(result,n,1)
-  else if fuel > 0 then let
+  if i >= n then buf_set(result,n,1)
+  else let
     val step = grapheme_step(db,state,scalar_value(text,i))
     val () = buf_set(result,i,if step.boundary then 1 else 0)
-  in segment(fuel-1,db,text,iadd(i,1),n,step.state,result) end
-  else grapheme_exhausted()
+  in segment(db,text,i+1,n,step.state,result) end
 
 implement grapheme_boundaries(db,text) = let
-  val n = scalar_count(text)
+  val n = airlock_nat(scalar_count(text))
   val result = buf_make(iadd(n,1))
-  val () = segment(airlock_nat(n),db,text,0,n,grapheme_initial(),result)
+  val () = segment(db,text,0,n,grapheme_initial(),result)
 in result end

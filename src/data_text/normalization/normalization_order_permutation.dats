@@ -7,6 +7,7 @@ staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_order.sats"
 
+(* invariant: the permutation cycle walk ends within the segment length *)
 fun permutation_exhausted(): void = anth_die_void()
 
 fun read_scalar{n,c,k:nat | n <= c; k < n}(cols: !ScalarCols(n), classes: !BufN(c), k: int(k)): NormalizationOrderScalar = let

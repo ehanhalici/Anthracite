@@ -50,13 +50,10 @@ in
   else vault_conf_dir_fill(vault, dst, base)
 end
 
-(* left = number of tabs still in ts (tabs_len); each step consumes one. *)
-fun tabs_to_json_left {k:nat} .<k>. (left: int(k), ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf, i: int): void =
-  if left = 0 then ()
-  else (
-    case+ ts of
-    | TNil() => ()
-    | TCons(doc, path, title, sc, rest) => let
+fun tabs_to_json_walk {n:nat} .<n>. (ts: !TabList(n), tab_pane: !Buf, dst: &Buf >> Buf, i: int): void =
+  case+ ts of
+  | TNil() => ()
+  | TCons(doc, path, title, sc, rest) => let
       val () = if igt(i, 0) then buffer_append_string(dst, ",\n") else ()
       val () = buffer_append_string(dst, "    {\"path\": \"")
       val () = buffer_append_all(dst, path)
@@ -67,12 +64,11 @@ fun tabs_to_json_left {k:nat} .<k>. (left: int(k), ts: !Tabs, tab_pane: !Buf, ds
       val () = buffer_append_integer(dst, pn)
       val () = buffer_append_string(dst, "}")
     in
-      tabs_to_json_left(left - 1, rest, tab_pane, dst, iadd(i, 1))
+      tabs_to_json_walk(rest, tab_pane, dst, iadd(i, 1))
     end
-  )
 
 fun tabs_to_json(ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf, i: int): void =
-  tabs_to_json_left(airlock_nat(imax(0, tabs_len(ts))), ts, tab_pane, dst, i)
+  tabs_to_json_walk(ts, tab_pane, dst, i)
 
 fun session_path_into(vault: string, spath: &Buf >> Buf): void = let
   var vdir = buf_make(BUF_SZ_PATH)

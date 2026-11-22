@@ -8,7 +8,9 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_status.sats"
 #include "data_text/unicode/buf_view.hats"
 
+(* invariant: pops never cross the base entry (callers test depth first) *)
 fun status_invalid(): void = anth_die_void()
+(* invariant: override codes are written only by override_code *)
 fun override_invalid(): BidiOverride = anth_die_box()
 fun entry_invalid(): BidiEntry = anth_die_box()
 

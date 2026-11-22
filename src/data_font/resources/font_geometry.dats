@@ -23,7 +23,7 @@ staload "data_font/raster/private/font_math.sats"
 staload "data_font/resources/private/font_geometry.sats"
 
 (* Quadratic subdivision halves the curve depth times: depth is the measure. *)
-fun quad_with_fuel {d:nat} .<d>. (f: !Font, x0: int, y0: int, x1: int, y1: int, x2: int, y2: int, depth: int(d)): void =
+fun quad_subdiv {d:nat} .<d>. (f: !Font, x0: int, y0: int, x1: int, y1: int, x2: int, y2: int, depth: int(d)): void =
   if depth = 0 then edge_push(f, x0, y0, x2, y2)
   else let
     val mx01 = (x0 + x1) / 2
@@ -32,9 +32,9 @@ fun quad_with_fuel {d:nat} .<d>. (f: !Font, x0: int, y0: int, x1: int, y1: int, 
     val my12 = (y1 + y2) / 2
     val mx = (mx01 + mx12) / 2
     val my = (my01 + my12) / 2
-    val () = quad_with_fuel(f, x0, y0, mx01, my01, mx, my, depth - 1)
+    val () = quad_subdiv(f, x0, y0, mx01, my01, mx, my, depth - 1)
   in
-    quad_with_fuel(f, mx, my, mx12, my12, x2, y2, depth - 1)
+    quad_subdiv(f, mx, my, mx12, my12, x2, y2, depth - 1)
   end
 
 fun push_out(f: !Font, n: int, x: int, y: int, on: int): int =
@@ -126,7 +126,7 @@ fun emit_curve_at(f: !Font, i: int, n: int, minx: int, maxy: int, sc: double): v
   val x2 = pt_x(f, iadd(FONT_OUTLINE_INITIAL_POINTS, p2))
   val y2 = pt_y(f, iadd(FONT_OUTLINE_INITIAL_POINTS, p2))
 in
-  quad_with_fuel(f, pix_x(x0, minx, sc), pix_y(y0, maxy, sc),
+  quad_subdiv(f, pix_x(x0, minx, sc), pix_y(y0, maxy, sc),
           pix_x(x1, minx, sc), pix_y(y1, maxy, sc),
           pix_x(x2, minx, sc), pix_y(y2, maxy, sc), 4)
 end

@@ -2,6 +2,7 @@
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
+(* Invariant: each run slot is installed once; a second install is a layout-engine bug. *)
 fun span_slot_failed(): void = anth_die_void()
 fun install(slot: &FontSpanSlot >> _,run: FontNativeRun): void = case+ slot of
   | ~None_vt() => slot := Some_vt(run)

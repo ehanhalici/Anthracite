@@ -21,9 +21,21 @@ staload "data_font/raster/private/font_math.sats"
 
 implement bit(a, m) = anth_bit(a, m)
 
-implement iround(d) =
-  if d >= 0.0 then n_d2i(n_floor(d + 0.5))
-  else 0 - n_d2i(n_floor((0.0 - d) + 0.5))
+(* Coordinates stay below 2^29 so sums and differences of two of them cannot overflow an int. *)
+macdef FONT_COORD_LIMIT = 536870911.0
+
+implement font_finite(d) =
+  if d >= 0.0 then (if d >= FONT_COORD_LIMIT then FONT_COORD_LIMIT else d)
+  else if d < 0.0 then (if d <= ~FONT_COORD_LIMIT then ~FONT_COORD_LIMIT else d)
+  else 0.0
+
+implement font_ratio(num, den) =
+  if den <= 0 then 0.0 else font_finite(n_i2d(num) / n_i2d(den))
+
+implement iround(d) = let val c = font_finite(d) in
+  if c >= 0.0 then n_d2i(n_floor(c + 0.5))
+  else 0 - n_d2i(n_floor((0.0 - c) + 0.5))
+end
 
 implement font_mod(a, m) = let
   val r = a - idiv(a, m) * m

@@ -8,11 +8,10 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
-fun glyph_selection_exhausted(): GlyphEditStatus = anth_die_box()
 fun walk {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),nodes: !Buf,count: int,
   cursor: int,index: int,components: int): GlyphEditStatus =
   if ieq(index,count) then GlyphUpdated() else if ilt(cursor,0) then GlyphOrder()
-  else if remaining = 0 then glyph_selection_exhausted() else let
+  else if remaining = 0 then GlyphOrder() else let
     val target=buf_get32(nodes,index)
     val links=glyph_storage_links(s,cursor)
   in if ine(cursor,target) then walk(remaining-1,s,nodes,count,links.next,index,components) else let

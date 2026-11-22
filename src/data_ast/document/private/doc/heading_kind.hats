@@ -87,10 +87,8 @@ fun lor_int(a: int, b: int): int =
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
-fun ast_style_fuel_exhausted(d: !Doc, cur: int, acc: int): int = anth_die_int()
-
-fun ast_style_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, cur: int, acc: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun ast_style_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, acc: int): int =
+  if left = 0 then acc else (
     if cur < 0 then acc
     else let
       val k = doc_node_kind(d, cur)
@@ -100,15 +98,15 @@ fun ast_style_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Do
       val p = doc_node_parent(d, cur)
       val n_acc = lor_int(acc, lor_int(bit, err_bit))
     in
-      ast_style_with_fuel(recfuel - 1, d, p, n_acc)
+      ast_style_left(left - 1, d, p, n_acc)
     end
-  ) else ast_style_fuel_exhausted(d, cur, acc)
+  )
 
 implement ast_style(d, i) = let
   val self_fl = doc_node_flags(d, i)
   val init_err = (if iand(self_fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
 in
-  ast_style_with_fuel(airlock_nat(MAX_REC_FUEL), d, doc_node_parent(d, i), init_err)
+  ast_style_left(airlock_nat(iadd(d_nnodes(d), 1)), d, doc_node_parent(d, i), init_err)
 end
 
 implement doc_heading_scale_of(k) =
@@ -275,13 +273,11 @@ fun node_room(d: !Doc): void =
       fold@(d)
     end
 
-fun zero_node_fuel_exhausted(d: !Doc, i: int, f: int): void = anth_die_void()
-
-fun zero_node_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, i: int, f: int): void =
-  if recursion_fuel_available(recfuel) then (
+fun zero_node_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, f: int): void =
+  if left = 0 then () else (
     if f < AST_NODE_WORDS then let
       val () = node_field_set(d, i, f, 0)
     in
-      zero_node_with_fuel(recfuel - 1, d, i, iadd(f, 1))
+      zero_node_left(left - 1, d, i, iadd(f, 1))
     end else ()
-  ) else zero_node_fuel_exhausted(d, i, f)
+  )

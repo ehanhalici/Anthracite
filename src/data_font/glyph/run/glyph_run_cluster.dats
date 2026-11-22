@@ -7,6 +7,7 @@ staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
+(* Invariant: [first,last] is a forward path of the run list of at most meta.live nodes (checked by glyph_run_selection). *)
 fun cluster_exhausted(): int = anth_die_int()
 fun cluster_failed(): void = anth_die_void()
 fun minimum{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),node: int,last: int,value: int): int =

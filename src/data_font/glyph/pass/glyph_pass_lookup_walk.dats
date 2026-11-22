@@ -14,6 +14,7 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "data_font/glyph/pass/glyph_pass_lookup_work.sats"
+(* Invariant: run list has meta.live live nodes and ends at -1 (engine-built, not font data). *)
 fun lookup_invariant(): int = anth_die_int()
 fun replace{n:nat}(b: !Buf,t: !OtSingleLookup,s: !GlyphStorage(n),node: int,core: GlyphCore): int = let
   val result=ot_single_lookup_query(b,t,core.glyph)

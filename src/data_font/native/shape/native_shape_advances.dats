@@ -2,6 +2,7 @@
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
+(* Invariant: the run linked list is acyclic with meta.live live nodes, built by the engine (not font data). *)
 fun native_advance_graph_failed(): void = anth_die_void()
 fun mark(kind: GdefGlyphKind): bool = case+ kind of | GlyphMark() => true
   | GlyphBase() => false | GlyphLigature() => false | GlyphComponent() => false | GlyphUnclassified() => false

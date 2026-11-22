@@ -15,6 +15,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "font/text/run/font_run_render_contracts.sats"
 staload "font/native/ownership/font_native_contracts.sats"
+#include "font/raster/font_numeric_guards.hats"
 
 fun glyph(f: !Font, r: !Rend, cp: int): gmet = let
   var g: gmet = @{ax=0,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=Off()}
@@ -85,9 +86,10 @@ fun test_faces(r: !Rend): int = let
   val native: int = id_test_faces(r,c_argv(3),c_argv(4))
   val positioned: int = run_render_test_faces(r,c_argv(3),c_argv(4))
   val owned: int = native_font_suite(r)
+  val numeric: int = numeric_guard_cases()
   val leak_errors: int = if ieq(before,mem_live()) then 0 else 1
   val () = report_result(outlines,marks,isolated,leak_errors)
-in iadd(owned,iadd(iadd(outlines,marks),iadd(isolated,iadd(native,iadd(positioned,leak_errors))))) end
+in iadd(owned,iadd(iadd(outlines,marks),iadd(isolated,iadd(native,iadd(positioned,iadd(numeric,leak_errors)))))) end
 
 fun with_display(): int = let
   val p = plat_open()

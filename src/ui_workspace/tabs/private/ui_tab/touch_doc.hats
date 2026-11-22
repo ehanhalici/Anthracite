@@ -1,35 +1,27 @@
 implement touch_doc(d) = doc_touch(d)
 
-fun tabs_free_fuel_exhausted(ts: Tabs): void = let val ()=anth_die_drop(ts) in anth_die_void() end
+fun tabs_free_walk{n:nat} .<n>. (ts: TabList(n)): void =
+  case+ ts of
+  | ~TNil() => ()
+  | ~TCons(doc, path, title, sc, rest) => let
+      val () = doc_free(doc)
+      val () = buf_free(path)
+      val () = buf_free(title)
+      val () = seen_int(sc)
+    in
+      tabs_free_walk(rest)
+    end
 
-fun tabs_free_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: Tabs): void =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | ~TNil() => ()
-    | ~TCons(doc, path, title, sc, rest) => let
-        val () = doc_free(doc)
-        val () = buf_free(path)
-        val () = buf_free(title)
-        val () = seen_int(sc)
-      in
-        tabs_free_with_fuel(recfuel - 1, rest)
-      end
-  ) else tabs_free_fuel_exhausted(ts)
+implement tabs_free(ts) = tabs_free_walk(ts)
 
-implement tabs_free(ts) = tabs_free_with_fuel(airlock_nat(MAX_REC_FUEL), ts)
+fun tabs_len_walk{n:nat} .<n>. (ts: !TabList(n), acc: int): int =
+  case+ ts of
+  | TNil() => acc
+  | TCons(doc, _p, _t, _s, rest) => let
+      val () = doc_touch(doc)
+    in tabs_len_walk(rest, iadd(acc, 1)) end
 
-fun tabs_len_fuel_exhausted(ts: !Tabs): int = anth_die_int()
-
-fun tabs_len_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, acc: int): int =
-  if recursion_fuel_available(recfuel) then (
-    case+ ts of
-    | TNil() => acc
-    | TCons(doc, _p, _t, _s, rest) => let
-        val () = doc_touch(doc)
-      in tabs_len_with_fuel(recfuel - 1, rest, iadd(acc, 1)) end
-  ) else tabs_len_fuel_exhausted(ts)
-
-implement tabs_len(ts) = tabs_len_with_fuel(airlock_nat(MAX_REC_FUEL), ts, 0)
+implement tabs_len(ts) = tabs_len_walk(ts, 0)
 
 fun save_ok(doc: !Doc, path: !Buf): bool =
   if is_image_path(path) then true
@@ -71,14 +63,12 @@ implement tabs_drop(ts, i) = let
   var cells = ts val () = tabs_drop_at(airlock_nat(iadd(imax(0, i), 1)), cells, i)
 in cells end
 
-fun tabs_append_at{f:nat} .<f>. (fuel: int(f), ts: &Tabs >> _, doc: Doc, path: Buf, title: Buf, sc: int): void =
-  if not(recursion_fuel_available(fuel)) then let
-    val () = doc_free(doc) val () = buf_free(path) in buf_free(title) end
-  else case+ ts of
+fun tabs_append_at{n:nat} .<n>. (ts: &TabList(n) >> TabList(n+1), doc: Doc, path: Buf, title: Buf, sc: int): void =
+  case+ ts of
   | ~TNil() => ts := TCons(doc, path, title, sc, TNil())
-  | @TCons(_, _, _, _, rest) => let val () = tabs_append_at(fuel - 1, rest, doc, path, title, sc) prval () = fold@(ts) in () end
+  | @TCons(_, _, _, _, rest) => let val () = tabs_append_at(rest, doc, path, title, sc) prval () = fold@(ts) in () end
 fun tabs_append_impl(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs = let
-  var cells = ts val () = tabs_append_at(airlock_nat(MAX_REC_FUEL), cells, doc, path, title, sc)
+  var cells = ts val () = tabs_append_at(cells, doc, path, title, sc)
 in cells end
 
 implement tabs_append(ts, doc, path, title, sc) =
@@ -88,10 +78,8 @@ implement tabs_add(ts, doc, path, title) =
   tabs_append_impl(ts, doc, path, title, 0)
 
 (* Tab idx gets the new document (scroll 0); past the end it is appended. *)
-fun tabs_replace_at{f:nat} .<f>. (fuel: int(f), ts: &Tabs >> _, idx: int, doc: Doc, path: Buf, title: Buf): void =
-  if not(recursion_fuel_available(fuel)) then let
-    val () = doc_free(doc) val () = buf_free(path) in buf_free(title) end
-  else case+ ts of
+fun tabs_replace_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), idx: int, doc: Doc, path: Buf, title: Buf): void =
+  case+ ts of
   | ~TNil() => ts := TCons(doc, path, title, 0, TNil())
   | @TCons(d, p, t, sc, rest) =>
     if ieq(idx, 0) then let
@@ -99,9 +87,9 @@ fun tabs_replace_at{f:nat} .<f>. (fuel: int(f), ts: &Tabs >> _, idx: int, doc: D
       val () = d := doc val () = p := path val () = t := title val () = sc := 0
       prval () = fold@(ts)
     in () end
-    else let val () = tabs_replace_at(fuel - 1, rest, isub(idx, 1), doc, path, title) prval () = fold@(ts) in () end
+    else let val () = tabs_replace_at(rest, isub(idx, 1), doc, path, title) prval () = fold@(ts) in () end
 implement tabs_replace(ts, idx, doc, path, title) = let
-  var cells = ts val () = tabs_replace_at(airlock_nat(MAX_REC_FUEL), cells, idx, doc, path, title)
+  var cells = ts val () = tabs_replace_at(cells, idx, doc, path, title)
 in cells end
 
 macdef PAGE_STEP_LINES = 15

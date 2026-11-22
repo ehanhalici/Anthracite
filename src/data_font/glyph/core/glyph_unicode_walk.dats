@@ -1,4 +1,5 @@
 #include "data_font/glyph/core/glyph_unicode_internal.hats"
+(* Invariant: run list has meta.live live nodes and ends at -1 (engine-built, not font data). *)
 fun glyph_unicode_exhausted(): void = anth_die_void()
 fun walk{n,k:nat} .<k>. (left: int(k),category: !PropertyMap(6),ignorables: !PropertyMap(8),
   s: !GlyphStorage(n),meta: GlyphRunMeta,node: int): void =

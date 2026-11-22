@@ -45,20 +45,19 @@ fun source_row{kind:int}(domain: PropertyDomain(kind), b: !Buf, p: int, en: int,
   else if ieq(buf_get(b,p),CHAR_HASH) then true
   else if requested(domain,b,p,en) then apply_row(domain,b,p,en,dense) else true
 
-fun property_source_exhausted(): int = anth_die_int()
-
-fun source_lines {n:nat}{kind:int} .<n>. (
-  n: int(n), domain: PropertyDomain(kind), b: !Buf, p: int, en: int, dense: !Buf, errors: int
+fun source_lines {len,p:nat | p <= len}{kind:int} .<len-p>. (
+  len: int(len), domain: PropertyDomain(kind), b: !Buf, p: int(p), dense: !Buf, errors: int
 ): int =
-  if ige(p,en) then errors else if n = 0 then property_source_exhausted() else let
-    val finish = text_line_end(b,p,en)
+  if p >= len then errors else let
+    val finish = text_line_span(b,p,len)
     val valid = source_row(domain,b,text_skip_space(b,p,finish),finish,dense)
-  in source_lines(n-1,domain,b,iadd(finish,1),en,dense,iadd(errors,if valid then 0 else 1)) end
+    val errors1 = iadd(errors,if valid then 0 else 1)
+  in if finish < len then source_lines(len,domain,b,finish+1,dense,errors1) else errors1 end
 
 implement property_source_read(domain,path,dense) = case+ text_file_read(path) of
   | ~TextFileError(code) => false
   | ~TextFile(b) => let
       val n = buf_len(b)
-      val valid = igt(n,0) andalso ieq(source_lines(airlock_nat(n),domain,b,0,n,dense,0),0)
+      val valid = igt(n,0) andalso ieq(source_lines(airlock_nat(n),domain,b,0,dense,0),0)
       val () = buf_free(b)
     in valid end

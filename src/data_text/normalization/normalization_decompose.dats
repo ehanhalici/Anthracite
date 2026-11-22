@@ -10,6 +10,7 @@ staload "data_text/normalization/normalization_engine.sats"
 staload "data_text/normalization/normalization_expand.sats"
 staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/normalization/normalization_data.sats"
+(* invariant: counting and emitting passes run the same pure expansion *)
 fun decompose_mismatch(): int = anth_die_int()
 
 fun decompose{n:nat}{t,c,sw:nat | 4*sw <= c; 1 <= sw} .<n>. (

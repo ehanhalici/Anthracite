@@ -9,15 +9,17 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 
-fun neutral_exhausted(): int = anth_die_int()
-
-fun neutral_end {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: int): int =
-  if ige(i,bidi_sequence_count(seq)) then i else if n = 0 then neutral_exhausted()
+fun neutral_end {c,i:nat | i <= c} .<c-i>. (
+  c: int(c), work: !BidiWork, seq: !BidiSequence, i: int(i)): [j:int | i <= j; j <= c] int(j) =
+  if i >= c then i
   else if not(bidi_is_neutral(bidi_sequence_class(work,seq,i))) then i
-  else neutral_end(n-1,work,seq,iadd(i,1))
+  else neutral_end(c,work,seq,i+1)
 
-fun resolve_group(work: !BidiWork, seq: !BidiSequence, start: int, left: BidiClass): int = let
-  val finish = neutral_end(airlock_nat(iadd(bidi_sequence_count(seq),1)),work,seq,start)
+(* start is neutral: the group ends strictly after it. *)
+fun resolve_group {c,i:nat | i < c} (
+  c: int(c), work: !BidiWork, seq: !BidiSequence, start: int(i), left: BidiClass
+): [j:int | i < j; j <= c] int(j) = let
+  val finish = neutral_end(c,work,seq,start+1)
   val after = if ieq(finish,bidi_sequence_count(seq)) then bidi_sequence_eos(seq)
     else bidi_sequence_class(work,seq,finish)
   val right = bidi_numeric_direction(after)
@@ -26,13 +28,13 @@ fun resolve_group(work: !BidiWork, seq: !BidiSequence, start: int, left: BidiCla
   val () = bidi_sequence_fill(work,seq,start,finish,direction)
 in finish end
 
-fun resolve {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: int, left: BidiClass): void =
-  if ige(i,bidi_sequence_count(seq)) then () else if n = 0 then let val stop = neutral_exhausted() in () end
-  else let
-    val kind = bidi_sequence_class(work,seq,i)
-    val next = if bidi_is_neutral(kind) then resolve_group(work,seq,i,left) else iadd(i,1)
-    val strong = bidi_numeric_direction(bidi_sequence_class(work,seq,isub(next,1)))
-  in resolve(n-1,work,seq,next,strong) end
+fun resolve {c,i:nat | i <= c} .<c-i>. (
+  c: int(c), work: !BidiWork, seq: !BidiSequence, i: int(i), left: BidiClass): void =
+  if i >= c then ()
+  else if bidi_is_neutral(bidi_sequence_class(work,seq,i)) then let
+    val next = resolve_group(c,work,seq,i,left)
+  in resolve(c,work,seq,next,bidi_numeric_direction(bidi_sequence_class(work,seq,isub(next,1)))) end
+  else resolve(c,work,seq,i+1,bidi_numeric_direction(bidi_sequence_class(work,seq,i)))
 
 implement bidi_resolve_neutrals(work,seq) =
-  resolve(airlock_nat(iadd(bidi_sequence_count(seq),1)),work,seq,0,bidi_sequence_sos(seq))
+  resolve(airlock_nat(bidi_sequence_count(seq)),work,seq,0,bidi_sequence_sos(seq))
