@@ -34,10 +34,27 @@ staload "data_font/resources/font_registry.sats"
 #define FONT_MAX_POINTS 3000
 #define FONT_OUTLINE_INITIAL_POINTS 3200
 #define FONT_MAX_EDGES 10000
+(* Fixed-capacity work tables of the Font owner: capacity is a static index (BufN), so
+   every access below is an index proven against it (words: 4 bytes each). *)
+#define FONT_POINT_WORDS 8192
+#define FONT_POINT_BYTES 32768
+#define FONT_FLAG_BYTES 8192
+#define FONT_END_WORDS 512
+#define FONT_END_BYTES 2048
+#define FONT_EDGE_WORDS 40000
+#define FONT_EDGE_BYTES 160000
+#define FONT_COVERAGE_BYTES 65536
+#define FONT_CACHE_WORDS 12288
+#define FONT_CACHE_BYTES 49152
+#define FONT_CFF_STACK_WORDS 64
+#define FONT_CFF_STACK_BYTES 256
+#define FONT_CFF_RETURN_WORDS 48
+#define FONT_CFF_RETURN_BYTES 192
 
 datavtype Font_ = FONT of @{
-  file= Buf, fb_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, atlas= Buf, cache= Buf
-, xs= Buf, ys= Buf, fl= Buf, ends= Buf, edges= Buf, cov= Buf
+  file= Buf, fb_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, atlas= Buf, cache= BufN(FONT_CACHE_BYTES)
+, xs= BufN(FONT_POINT_BYTES), ys= BufN(FONT_POINT_BYTES), fl= BufN(FONT_FLAG_BYTES)
+, ends= BufN(FONT_END_BYTES), edges= BufN(FONT_EDGE_BYTES), cov= BufN(FONT_COVERAGE_BYTES)
 , px= int, units= int, asc= int, desc= int, lgap= int
 , num_h= int, nglyph= int, loca_fmt= Toggle
 , cmap_off= int, glyf_off= int, loca_off= int, hmtx_off= int, kern_off= int
@@ -52,7 +69,7 @@ datavtype Font_ = FONT of @{
 , native_primary= Option_vt(NativeShapeCache), native_fallback= Option_vt(NativeShapeCache)
 , native_generation= int, native_fb_generation= int
 , cff_ctx= SfntCffContext, fb_cff_ctx= SfntCffContext
-, cff_stk= Buf, cff_ret= Buf
+, cff_stk= BufN(FONT_CFF_STACK_BYTES), cff_ret= BufN(FONT_CFF_RETURN_BYTES)
 , text_session= Option_vt(FontTextSession)
 , registry= int
 (* Face files this Font was loaded from, so another thread can open the same faces. *)

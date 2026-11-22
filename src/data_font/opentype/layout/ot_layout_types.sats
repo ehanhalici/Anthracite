@@ -20,8 +20,12 @@ typedef OtLookupInfo(kind:int) = @{span=OtSpan,action=OtLookupKind(kind),
 datavtype OtLayoutTable(kind:int,phase:int) = OtLayoutStructure(kind,0) of OtLayoutInfo
 datavtype OtLayoutRead(kind:int) =
   | LayoutAccepted(kind) of OtLayoutTable(kind,0) | LayoutRejected(kind) of OtError
-datavtype OtFeatureSet = OtFeatureSet of (Buf,int)
+(* Sorted four-byte tag words: n of them in a table of c >= 4n bytes. *)
+datavtype OtFeatureSet = {c,n:nat | 4*n <= c} OtFeatureSet of (BufN(c),int(n))
 datavtype OtFeatureSetRead = FeatureSetAccepted of OtFeatureSet | FeatureSetRejected of OtErrorReason
 (* Ascending lookup IDs and CSR feature-owner indices, not per-glyph masks.
-   Later script stages derive glyph eligibility from this preserved provenance. *)
-datavtype OtStagePlan(kind:int) = OtStagePlan(kind) of (Buf,Buf,Buf,int,int)
+   Later script stages derive glyph eligibility from this preserved provenance.
+   ids holds n words, offsets l+1 words (one per lookup index plus the end), owners m words:
+   the capacities c1, c2, c3 carry that as 4*n <= c1, 4*(l+1) <= c2, 4*m <= c3. *)
+datavtype OtStagePlan(kind:int) = {c1,c2,c3,l,n,m:nat | 4*n <= c1; 4*(l+1) <= c2; 4*m <= c3}
+  OtStagePlan(kind) of (BufN(c1),BufN(c2),BufN(c3),int(l),int(n),int(m))

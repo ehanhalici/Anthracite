@@ -12,6 +12,6 @@ fun walk{kind:int}{n:nat} .<n>. (left: int(n),b: !Buf,t: !OtLayoutTable(kind,0),
   in walk(left-1,b,t,p,c,index,iadd(at,1),merge(selection,selected)) end
 implement ot_shape_plan_selection(b,t,p,c,index) =
   walk(airlock_nat(ot_plan_feature_count(p,index)),b,t,p,c,index,0,@{kind=GlyphMasked(),mask=0u})
-implement ot_shape_plan_cost(p,remaining) = let val+ OtStagePlan(ids,offsets,owners,count,total)=p
+implement ot_shape_plan_cost(p,remaining) = let val+ OtStagePlan(ids,offsets,owners,l,count,total)=p
   val cost=iadd(count,total)
 in if igt(cost,remaining) then false else let val ()=remaining := isub(remaining,cost) in true end end

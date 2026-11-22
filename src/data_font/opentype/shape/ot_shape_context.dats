@@ -1,13 +1,17 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 staload "os/fs.sats"
 fun shape_literal_failed(): int = anth_die_int()
-fun copy{n:nat} .<n>. (left: int(n),text: string,b: !Buf,index: int): void =
-  if left = 0 then () else let val ()=buf_set(b,index,c_str_byte(text,index))
-  in copy(left-1,text,b,iadd(index,1)) end
+(* Byte index i < c holds from the invariant i + left <= c. *)
+fun copy{c,i,n:nat | i+n <= c} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void =
+  if left = 0 then () else let val ()=bufn_set(b,index,c_str_byte(text,index))
+  in copy(left-1,text,b,index+1) end
+(* n bytes; one spare byte keeps an empty table allocated. *)
+fun bytes_store{n:nat}(n: int(n)): [c:nat | n <= c] BufN(c) =
+  if n = 0 then bufn_make(1) else bufn_make(n)
 fun feature_set(text: string): OtFeatureSetRead = let
-  val size=c_strlen(text) val b=buf_make(size)
-  val ()=copy(airlock_nat(size),text,b,0) val ()=buf_set_len(b,size)
-in ot_feature_set_parse(b) end
+  val size=airlock_nat(c_strlen(text)) val b=bytes_store(size)
+  val ()=copy(size,text,b,0) val ()=bufn_set_len(b,size)
+in ot_feature_set_parse(buf_index_close(b)) end
 fun contains(tag: OtTag,text: string): bool = case+ feature_set(text) of
   | ~FeatureSetRejected(e) => let val failed=shape_literal_failed() in ieq(failed,1) end
   | ~FeatureSetAccepted(set) => let val result=ot_feature_set_contains(set,tag)

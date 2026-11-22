@@ -10,11 +10,13 @@ staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_cursive_work.sats"
-fun fill {n:nat} .<n>. (n: int(n),fields: !Buf,index: int): void =
-  if n = 0 then () else let val ()=buf_set32(fields,index,iadd(6,imul(index,2)))
-  in fill(n-1,fields,iadd(index,1)) end
-implement gpos_cursive_fields(count) = let
-  val slots=imul(count,2) val b=buf_make(imul(slots,4))
-  val ()=buf_set_len(b,imul(slots,4))
-  val ()=fill(airlock_nat(slots),b,0)
-in b end
+(* Word i of 2k words: 4*(i+n) <= c is the proof, with i+n <= 2k. *)
+fun fill {c,n,i:nat | 4*(i+n) <= c} .<n>. (n: int(n),fields: !BufN(c),index: int(i)): void =
+  if n = 0 then () else let val ()=bufn_set32(fields,index,6+index*2)
+  in fill(n-1,fields,index+1) end
+implement gpos_cursive_fields(count) = let val k=airlock_nat(count) in
+  if k = 0 then buf_make(0) else let
+    val b=bufn_make(8*k)
+    val ()=bufn_set_len(b,8*k)
+    val ()=fill(2*k,b,0)
+  in buf_index_close(b) end end

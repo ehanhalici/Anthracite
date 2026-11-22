@@ -13,32 +13,43 @@ staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "data_font/opentype/layout/ot_layout_feature_set.sats"
 staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 
-fun select {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,l: OtLanguageInfo,
-  set: !OtFeatureSet,selected: !Buf,i: int): void =
+(* A selected feature index comes from the font (checked against the feature count by
+   ot_language_validate); it is parsed once more here into a proven flag offset. *)
+fun select {n,f,c:nat | f <= c} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,l: OtLanguageInfo,
+  set: !OtFeatureSet,flags: !BufN(c),features: int(f),i: int): void =
   if n = 0 then () else let
     val index=ot_u16(b,l.span,iadd(6,imul(i,2)))
     val tag=ot_record_tag(b,info.features,index)
-    val ()=if ot_feature_set_contains(set,tag) then buf_set(selected,index,1) else ()
-  in select(n-1,b,info,l,set,selected,iadd(i,1)) end
+    val ()=if ot_feature_set_contains(set,tag) then bufn_set(flags,airlock_below(index,features),1) else ()
+  in select(n-1,b,info,l,set,flags,features,iadd(i,1)) end
+
+(* One flag byte per feature; one spare byte keeps an empty table allocated. *)
+fun flag_store {f:nat}(f: int(f)): [c:nat | f <= c] BufN(c) =
+  if f = 0 then bufn_make(1) else bufn_make(f)
 
 implement ot_plan_selection_requested(b,info,language,set) = let
-  val selected=buf_make(info.features.count)
+  val f=airlock_nat(info.features.count)
+  val [c:int] flags=flag_store(f)
   val ()=case+ language.kind of
     | ChildMissing() => () | ChildInvalid() => ()
     | ChildPresent() => let val l=ot_language_info(b,language.span) in
-      select(airlock_nat(l.count),b,info,l,set,selected,0) end
-in selected end
+      select(airlock_nat(l.count),b,info,l,set,flags,f,0) end
+in OtFeatureSelection(flags,f) end
 implement ot_plan_selection(b,info,language,set) = let
   val selected=ot_plan_selection_requested(b,info,language,set)
+  val+ OtFeatureSelection(flags,f)=selected
   val ()=case+ language.kind of
     | ChildMissing() => () | ChildInvalid() => ()
     | ChildPresent() => let val l=ot_language_info(b,language.span) in
-      if l.required.found then buf_set(selected,l.required.index,1) else () end
+      if l.required.found then bufn_set(flags,airlock_below(l.required.index,f),1) else () end
 in selected end
+implement ot_plan_selection_dispose(selected) = let val+ ~OtFeatureSelection(flags,f)=selected in bufn_free(flags) end
 
-fun cost {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,selected: !Buf,i: int,total: int): int =
+(* Feature i < f holds from the invariant i + n = f. *)
+fun cost {n,f,i,c:nat | i+n == f; f <= c} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,flags: !BufN(c),all: int(f),i: int(i),total: int): int =
   if n = 0 then total else let
-    val extra=if ieq(buf_get(selected,i),0) then 0 else let val f=ot_feature_at(b,info,i) in iadd(f.count,1) end
+    val extra=if ieq(bufn_get(flags,i),0) then 0 else let val f=ot_feature_at(b,info,i) in iadd(f.count,1) end
   in if igt(extra,isub(MAX_REC_FUEL,total)) then ~1
-    else cost(n-1,b,info,selected,iadd(i,1),iadd(total,extra)) end
-implement ot_plan_reference_cost(b,info,selected) = cost(airlock_nat(info.features.count),b,info,selected,0,0)
+    else cost(n-1,b,info,flags,all,i+1,iadd(total,extra)) end
+implement ot_plan_reference_cost(b,info,selected) = let val+ OtFeatureSelection(flags,f)=selected
+in cost(f,b,info,flags,f,0,0) end

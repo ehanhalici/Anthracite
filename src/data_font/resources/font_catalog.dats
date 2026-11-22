@@ -27,14 +27,25 @@ fun buf_append_str(b: &Buf >> _, s: string): void =
   buf_append(b, c_str_ptr(s), c_strlen(s))
 
 (* Record i of meta: path offset, path bytes, name offset, name bytes. *)
+fun meta_overflow(): void = anth_die_void()
+
+(* Record i occupies words 4i .. 4i+3: 16*i+16 <= c proves all four offsets. *)
+fun meta_words {c,i:nat | 16*i+16 <= c}(meta: !BufN(c), i: int(i), poff: int, plen: int, noff: int, nlen: int): void = let
+  val () = bufn_set32(meta, 4*i, poff)
+  val () = bufn_set32(meta, 4*i + 1, plen)
+  val () = bufn_set32(meta, 4*i + 2, noff)
+in bufn_set32(meta, 4*i + 3, nlen) end
+
+fun meta_words_checked {c,i:nat}(meta: !BufN(c), i: int(i), poff: int, plen: int, noff: int, nlen: int): void =
+  if bufn_capacity(meta) >= 16*i + 16 then meta_words(meta, i, poff, plen, noff, nlen) else meta_overflow()
+
 fun meta_put(meta: &Buf >> _, idx: int, poff: int, plen: int, noff: int, nlen: int): void = let
   val () = buf_ensure(meta, imul(iadd(idx, 1), META_RECORD_BYTES))
-  val base = imul(idx, META_RECORD_WORDS)
-  val () = buf_set32(meta, base, poff)
-  val () = buf_set32(meta, iadd(base, 1), plen)
-  val () = buf_set32(meta, iadd(base, 2), noff)
-  val () = buf_set32(meta, iadd(base, 3), nlen)
+  val i = airlock_nat(idx)
+  val () = buf_index_var(meta)
+  val () = meta_words_checked(meta, i, poff, plen, noff, nlen)
 in
+  buf_unindex_var(meta)
 end
 
 fun list_one(index: int, paths: &Buf >> _, names: &Buf >> _, meta: &Buf >> _): void = let

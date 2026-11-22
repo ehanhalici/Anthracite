@@ -1,7 +1,12 @@
+(* The coverage table is cleared word by word: 4*i+4 <= c holds from the invariant i + r = c/4. *)
+fun zero_words {c:nat}{i,r:nat | 4*(i+r) <= c} .<r>. (b: !BufN(c), i: int(i), r: int(r)): void =
+  if r = 0 then () else let val () = bufn_set32(b, i, 0) in zero_words(b, i + 1, r - 1) end
+fun bufn_zero_words(b: !BufN(FONT_COVERAGE_BYTES)): void = let val () = zero_words(b, 0, 16384) in bufn_set_len(b, 0) end
+
 implement pt_x(f, i) =
   case+ f of
   | @FONT(s) => let
-      val v = buf_get32(s.xs, i)
+      val v = bufn_get32(s.xs, airlock_below(i, FONT_POINT_WORDS))
     in
       fold@(f); v
     end
@@ -9,7 +14,7 @@ implement pt_x(f, i) =
 implement pt_y(f, i) =
   case+ f of
   | @FONT(s) => let
-      val v = buf_get32(s.ys, i)
+      val v = bufn_get32(s.ys, airlock_below(i, FONT_POINT_WORDS))
     in
       fold@(f); v
     end
@@ -17,7 +22,7 @@ implement pt_y(f, i) =
 implement pt_on(f, i) =
   case+ f of
   | @FONT(s) => let
-      val v = buf_get(s.fl, i)
+      val v = bufn_get(s.fl, airlock_below(i, FONT_FLAG_BYTES))
     in
       fold@(f); v
     end
@@ -25,7 +30,7 @@ implement pt_on(f, i) =
 implement end_set(f, i, v) =
   case+ f of
   | @FONT(s) => let
-      val () = buf_set32(s.ends, i, v)
+      val () = bufn_set32(s.ends, airlock_below(i, FONT_END_WORDS), v)
     in
       fold@(f)
     end
@@ -33,7 +38,7 @@ implement end_set(f, i, v) =
 implement end_get(f, i) =
   case+ f of
   | @FONT(s) => let
-      val v = buf_get32(s.ends, i)
+      val v = bufn_get32(s.ends, airlock_below(i, FONT_END_WORDS))
     in
       fold@(f); v
     end
@@ -42,10 +47,10 @@ fun edge_store(f: !Font, n: int, x0: int, y0: int, x1: int, y1: int): void =
   case+ f of
   | @FONT(s) => let
       val b = n * 4
-      val () = buf_set32(s.edges, b, x0)
-      val () = buf_set32(s.edges, b + 1, y0)
-      val () = buf_set32(s.edges, b + 2, x1)
-      val () = buf_set32(s.edges, b + 3, y1)
+      val () = bufn_set32(s.edges, airlock_below(b, FONT_EDGE_WORDS), x0)
+      val () = bufn_set32(s.edges, airlock_below(b + 1, FONT_EDGE_WORDS), y0)
+      val () = bufn_set32(s.edges, airlock_below(b + 2, FONT_EDGE_WORDS), x1)
+      val () = bufn_set32(s.edges, airlock_below(b + 3, FONT_EDGE_WORDS), y1)
       val () = s.nedges := n + 1
     in
       fold@(f)
@@ -63,7 +68,7 @@ implement edge_push(f, x0, y0, x1, y1) =
 implement edge_get(f, e, k) =
   case+ f of
   | @FONT(s) => let
-      val v = buf_get32(s.edges, e * 4 + k)
+      val v = bufn_get32(s.edges, airlock_below(e * 4 + k, FONT_EDGE_WORDS))
     in
       fold@(f); v
     end
@@ -71,7 +76,7 @@ implement edge_get(f, e, k) =
 implement set_x(f, i, x) =
   case+ f of
   | @FONT(s) => let
-      val () = buf_set32(s.xs, i, x)
+      val () = bufn_set32(s.xs, airlock_below(i, FONT_POINT_WORDS), x)
     in
       fold@(f)
     end
@@ -80,7 +85,7 @@ implement set_x(f, i, x) =
 implement set_fl(f, i, v) =
   case+ f of
   | @FONT(s) => let
-      val () = buf_set(s.fl, i, v)
+      val () = bufn_set(s.fl, airlock_below(i, FONT_FLAG_BYTES), v)
     in
       fold@(f)
     end
@@ -93,7 +98,7 @@ implement component_at(f, span, p) = case+ f of
 implement zero_cov(f) =
   case+ f of
   | @FONT(s) => let
-      val () = buf_zero(s.cov)
+      val () = bufn_zero_words(s.cov)
     in
       fold@(f)
     end
@@ -101,7 +106,7 @@ implement zero_cov(f) =
 implement cov_set(f, i, v) =
   case+ f of
   | @FONT(s) => let
-      val () = if i >= 0 then buf_set(s.cov, i, v) else ()
+      val () = if i >= 0 then bufn_set(s.cov, airlock_below(i, FONT_COVERAGE_BYTES), v) else ()
     in
       fold@(f)
     end
@@ -109,7 +114,7 @@ implement cov_set(f, i, v) =
 implement cov_get(f, i) =
   case+ f of
   | @FONT(s) => let
-      val v = if i >= 0 then buf_get(s.cov, i) else 0
+      val v = if i >= 0 then bufn_get(s.cov, airlock_below(i, FONT_COVERAGE_BYTES)) else 0
     in
       fold@(f); v
     end
@@ -133,7 +138,7 @@ implement atlas_get(f, x, y) =
 implement cache_i(f, slot, k) =
   case+ f of
   | @FONT(s) => let
-      val v = buf_get32(s.cache, slot * 12 + k)
+      val v = bufn_get32(s.cache, airlock_below(slot * 12 + k, FONT_CACHE_WORDS))
     in
       fold@(f); v
     end
@@ -141,7 +146,7 @@ implement cache_i(f, slot, k) =
 implement cache_s(f, slot, k, v) =
   case+ f of
   | @FONT(s) => let
-      val () = buf_set32(s.cache, slot * 12 + k, v)
+      val () = bufn_set32(s.cache, airlock_below(slot * 12 + k, FONT_CACHE_WORDS), v)
     in
       fold@(f)
     end
@@ -216,24 +221,24 @@ implement font_cff_lsubr_span(f, gid, idx) = case+ f of
 
 implement font_cff_stk_get(f, i) = case+ f of
   | @FONT(s) => let
-      val v = if ige(i, 0) andalso ilt(i, 64) then buf_get32(s.cff_stk, i) else 0
+      val v = if ige(i, 0) andalso ilt(i, 64) then bufn_get32(s.cff_stk, airlock_below(i, FONT_CFF_STACK_WORDS)) else 0
     in fold@(f); v end
 
 implement font_cff_stk_set(f, i, v) = case+ f of
   | @FONT(s) => let
-      val () = if ige(i, 0) andalso ilt(i, 64) then buf_set32(s.cff_stk, i, v) else ()
+      val () = if ige(i, 0) andalso ilt(i, 64) then bufn_set32(s.cff_stk, airlock_below(i, FONT_CFF_STACK_WORDS), v) else ()
     in fold@(f) end
 
 implement font_cff_ret_get(f, frame, k) = case+ f of
   | @FONT(s) => let
       val v = if ige(frame, 0) andalso ilt(frame, 16) andalso ige(k, 0) andalso ilt(k, 3)
-              then buf_get32(s.cff_ret, iadd(imul(frame, 3), k)) else 0
+              then bufn_get32(s.cff_ret, airlock_below(iadd(imul(frame, 3), k), FONT_CFF_RETURN_WORDS)) else 0
     in fold@(f); v end
 
 implement font_cff_ret_set(f, frame, k, v) = case+ f of
   | @FONT(s) => let
       val () = if ige(frame, 0) andalso ilt(frame, 16) andalso ige(k, 0) andalso ilt(k, 3)
-               then buf_set32(s.cff_ret, iadd(imul(frame, 3), k), v) else ()
+               then bufn_set32(s.cff_ret, airlock_below(iadd(imul(frame, 3), k), FONT_CFF_RETURN_WORDS), v) else ()
     in fold@(f) end
 
 implement font_cff_i32(f, off) = let

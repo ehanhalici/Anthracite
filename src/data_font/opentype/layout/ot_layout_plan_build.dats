@@ -13,32 +13,40 @@ staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
 fun plan_mismatch(): void = anth_die_void()
 
-fun copy {n:nat} .<n>. (n: int(n),source: !Buf,output: !Buf,i: int): void =
-  if n = 0 then () else let val ()=buf_set32(output,i,buf_get32(source,i)) in copy(n-1,source,output,iadd(i,1)) end
+(* offsets[i] for i < l into cursors[i]: i + n = l. *)
+fun copy {c1,c2,l,i,n:nat | 4*(l+1) <= c1; 4*l <= c2; i+n == l} .<n>. (n: int(n),source: !BufN(c1),output: !BufN(c2),lookups: int(l),i: int(i)): void =
+  if n = 0 then () else let val ()=bufn_set32(output,i,bufn_get32(source,i)) in copy(n-1,source,output,lookups,i+1) end
 
-fun build{kind:int}(b: !Buf,info: OtLayoutInfo,selected: !Buf): OtStagePlan(kind) = let
-  val counts=buf_make(imul(info.lookupCount,4))
-  val seen=buf_make(imul(info.lookupCount,4))
-  val total=ot_plan_count_edges(b,info,selected,counts,seen)
-  val offsets=buf_make(imul(iadd(info.lookupCount,1),4))
-  val ids=buf_make(imul(info.lookupCount,4))
-  val size=ot_plan_lookup_ids(counts,ids,info.lookupCount)
-  val owners=buf_make(imul(total,4))
-  val cursors=buf_make(imul(info.lookupCount,4))
-  val checked=ot_plan_prefix(counts,offsets,info.lookupCount)
+(* n words; one spare byte keeps an empty table allocated. *)
+fun words_store {n:nat}(n: int(n)): [c:nat | 4*n <= c] BufN(c) =
+  if n = 0 then bufn_make(1) else bufn_make(4*n)
+
+fun build{kind:int}(b: !Buf,info: OtLayoutInfo,selected: !OtFeatureSelection): OtStagePlan(kind) = let
+  val l=airlock_nat(info.lookupCount)
+  val counts=words_store(l)
+  val seen=words_store(l)
+  val total=ot_plan_count_edges(b,info,selected,l,counts,seen)
+  val ()=bufn_free(seen)
+  val offsets=words_store(l+1)
+  val ids=words_store(l)
+  val size=ot_plan_lookup_ids(counts,ids,l)
+  val m=airlock_nat(total)
+  val owners=words_store(m)
+  val cursors=words_store(l)
+  val checked=ot_plan_prefix(counts,offsets,l)
   val ()=if ine(checked,total) then plan_mismatch() else ()
-  val ()=copy(airlock_nat(info.lookupCount),offsets,cursors,0)
-  val ()=buf_zero(seen)
-  val ()=ot_plan_fill(b,info,selected,cursors,seen,owners)
-  val ()=buf_free(counts) and ()=buf_free(seen) and ()=buf_free(cursors)
-in OtStagePlan(ids,offsets,owners,size,total) end
+  val ()=copy(l,offsets,cursors,l,0)
+  val seen=words_store(l)
+  val ()=ot_plan_fill(b,info,selected,l,cursors,seen,owners,m)
+  val ()=bufn_free(counts) and ()=bufn_free(seen) and ()=bufn_free(cursors)
+in OtStagePlan(ids,offsets,owners,l,airlock_below(size,l+1),m) end
 
-fun finish{kind:int}(b: !Buf,info: OtLayoutInfo,selection: Buf,cost: int): OtPlanRead(kind) =
-  if ilt(cost,0) then let val ()=buf_free(selection)
+fun finish{kind:int}(b: !Buf,info: OtLayoutInfo,selection: OtFeatureSelection,cost: int): OtPlanRead(kind) =
+  if ilt(cost,0) then let val ()=ot_plan_selection_dispose(selection)
     in PlanRejected(ot_error(OtCapacity(),info.span)) end
   else let
     val plan: OtStagePlan(kind)=build(b,info,selection)
-    val ()=buf_free(selection)
+    val ()=ot_plan_selection_dispose(selection)
   in PlanAccepted(plan) end
 
 fun selected{kind:int}(b: !Buf,info: OtLayoutInfo,language: OtChild,set: !OtFeatureSet): OtPlanRead(kind) = let

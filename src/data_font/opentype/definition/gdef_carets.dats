@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 (* Initial allocation policy; capacities are measured in bytes. *)
-macdef GDEF_CARETS_PARSE_BUFFER_INITIAL_BYTES = 0
+macdef GDEF_CARETS_PARSE_BUFFER_INITIAL_BYTES = 1
 
 staload "mem.sats"
 staload "airlock.sats"
@@ -19,8 +19,9 @@ fun covered(b: !Buf,s: OtSpan,child: OtChild,glyphs: int): OtCoverageRead = case
   | ChildInvalid() => CoverageRejected(ot_error(OtBounds(),s))
   | ChildPresent() => ot_coverage_parse(b,child.span,glyphs)
 
-fun lig_glyph {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,output: !Buf,index: int,
-  glyphs: int): Option_vt(OtError) =
+(* Descriptor index < count holds from the loop invariant index + n = count. *)
+fun lig_glyph {c,count,i,n:nat | i+n == count; 28*count <= c} .<n>. (n: int(n),b: !Buf,s: OtSpan,
+  output: !BufN(c),total: int(count),index: int(i),glyphs: int): Option_vt(OtError) =
   if n = 0 then None_vt() else let
     val relative=ot_u32(b,s,iadd(4,imul(index,4)))
     val child=ot_optional_child(s,relative,iadd(4,imul(n,4)))
@@ -32,17 +33,22 @@ fun lig_glyph {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,output: !Buf,index: int
       val count=ot_u16(b,ligspan,0)
     in if not(ot_rows_fit(ligspan,2,count,2)) then Some_vt(ot_error(OtBounds(),ligspan))
       else let
-        val ()=buf_set32(output,imul(index,7),ligspan.offset)
-        val ()=buf_set32(output,iadd(imul(index,7),1),ligspan.length)
-        val ()=buf_set32(output,iadd(imul(index,7),2),count)
-      in lig_glyph(n-1,b,s,output,iadd(index,1),glyphs) end end end
+        val ()=bufn_set32(output,7*index,ligspan.offset)
+        val ()=bufn_set32(output,7*index+1,ligspan.length)
+        val ()=bufn_set32(output,7*index+2,count)
+      in lig_glyph(n-1,b,s,output,total,index+1,glyphs) end end end
+
+(* Storage for n descriptors; one spare byte keeps an empty table allocated. *)
+fun descriptor_store {n:nat}(n: int(n)): [c:nat | 28*n <= c] BufN(c) =
+  if n = 0 then bufn_make(1) else bufn_make(28*n)
 
 fun compile(b: !Buf,s: OtSpan,count: int,glyphs: int,c: OtCoverageInfo): GdefLigCaretsRead = let
-  val output=buf_make(imul(count,28))
-  val errors=lig_glyph(airlock_nat(count),b,s,output,0,glyphs)
+  val n=airlock_nat(count)
+  val output=descriptor_store(n)
+  val errors=lig_glyph(n,b,s,output,n,0,glyphs)
 in case+ errors of
-  | ~None_vt() => GdefLigCaretsAccepted(GdefLigCarets(output,count,c))
-  | ~Some_vt(e) => let val ()=buf_free(output) in GdefLigCaretsRejected(e) end end
+  | ~None_vt() => GdefLigCaretsAccepted(GdefLigCarets(output,n,c))
+  | ~Some_vt(e) => let val ()=bufn_free(output) in GdefLigCaretsRejected(e) end end
 
 fun parse_present(b: !Buf,s: OtSpan,glyphs: int): GdefLigCaretsRead =
   if not(ot_span_valid(b,s)) orelse ilt(s.length,4) then GdefLigCaretsRejected(ot_error(OtBounds(),s))
@@ -56,22 +62,25 @@ fun parse_present(b: !Buf,s: OtSpan,glyphs: int): GdefLigCaretsRead =
 implement gdef_carets_parse(b,h,glyphs) =
   if not(ot_glyph_domain_valid(glyphs)) then GdefLigCaretsRejected(ot_error(OtGlyphDomain(),h.span)) else
     case+ h.carets.kind of
-    | ChildMissing() => GdefLigCaretsAccepted(GdefLigCarets(buf_make(GDEF_CARETS_PARSE_BUFFER_INITIAL_BYTES),0,
+    | ChildMissing() => GdefLigCaretsAccepted(GdefLigCarets(bufn_make(GDEF_CARETS_PARSE_BUFFER_INITIAL_BYTES),0,
         @{span= @{offset=0,length=0},encoding=OtList(),count=0,total=0}))
     | ChildInvalid() => GdefLigCaretsRejected(ot_error(OtBounds(),h.span))
     | ChildPresent() => parse_present(b,h.carets.span,glyphs)
 
 implement gdef_carets_count(carets) = let val+ GdefLigCarets(descriptors,count,c)=carets in count end
 
-fun lig_at(descriptors: !Buf,index: int): GdefLigGlyph = let val at=imul(index,7) in
-  @{span= @{offset=buf_get32(descriptors,at),length=buf_get32(descriptors,iadd(at,1))},
-    carets=buf_get32(descriptors,iadd(at,2))} end
+fun lig_at {c,n,i:nat | i < n; 28*n <= c}(descriptors: !BufN(c),count: int(n),index: int(i)): GdefLigGlyph = let val at=7*index in
+  @{span= @{offset=bufn_get32(descriptors,at),length=bufn_get32(descriptors,at+1)},
+    carets=bufn_get32(descriptors,at+2)} end
 
 fun empty_lig(): GdefLigGlyph = @{span= @{offset=0,length=0},carets=0}
+(* The coverage was built over exactly count glyphs; an index past it stops the process, as buf_get32 did. *)
+fun lig_invalid(): GdefLigGlyph = let val ()=anth_die_void() in empty_lig() end
 implement gdef_carets_ligature(b,carets,glyph) = let
   val+ GdefLigCarets(descriptors,count,c)=carets
   val found=ot_coverage_index(b,c,glyph)
-in if not(found.found) then empty_lig() else lig_at(descriptors,found.index) end
+in if not(found.found) then empty_lig() else let val i=airlock_int(found.index) in
+  if i < 0 then lig_invalid() else if i >= count then lig_invalid() else lig_at(descriptors,count,i) end end
 
 fun caret_signed16(raw: int): int = if ige(raw,WORD16_SIGN_BIT) then isub(raw,WORD16_MODULUS) else raw
 fun empty_caret(): GdefCaretValue = @{kind=CaretCoordinate(),value=0,device= @{offset=0,length=0}}
@@ -94,4 +103,4 @@ fun caret_value(b: !Buf,lig: GdefLigGlyph,index: int): GdefCaretValue =
 implement gdef_caret_value(b,carets,lig,index) = caret_value(b,lig,index)
 
 implement gdef_carets_dispose(carets) = let val+ ~GdefLigCarets(descriptors,count,c)=carets
-in buf_free(descriptors) end
+in bufn_free(descriptors) end

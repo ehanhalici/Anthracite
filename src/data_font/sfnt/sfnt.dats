@@ -69,67 +69,77 @@ fun directory_valid {n:nat} .<n>. (
     else directory_valid(n-1,b,iadd(p,16),tag,floor,dir_off,dir_end)
   end
 
-fun index_fill {n:nat} .<n>. (n: int(n), indices: !Buf, i: int): void =
-  if n = 0 then () else let val () = buf_set32(indices,i,i) in index_fill(n-1,indices,iadd(i,1)) end
+(* The sort permutes table-record indices, n words per buffer (4*n <= c). The radix
+   bucket is parsed once into [0,256) and the write position once into [0,n). *)
+fun index_fill {c,n,i,r:nat | i+r == n; 4*n <= c} .<r>. (r: int(r), indices: !BufN(c), count: int(n), i: int(i)): void =
+  if r = 0 then () else let val () = bufn_set32(indices,i,i) in index_fill(r-1,indices,count,i+1) end
 
-fun offset_digit(b: !Buf, rec_off: int, index: int, divisor: int): int =
+fun offset_bucket(b: !Buf, rec_off: int, index: int, divisor: int): int =
   imod(idiv(sfnt_be32(b,iadd(iadd(rec_off,8),imul(index,16))),divisor),256)
 
-fun radix_count {n:nat} .<n>. (
-  n: int(n), b: !Buf, rec_off: int, indices: !Buf, counts: !Buf, i: int, divisor: int
+fun radix_count {c1,c2,n,i,r:nat | i+r == n; 4*n <= c1; 1024 <= c2} .<r>. (
+  r: int(r), b: !Buf, rec_off: int, indices: !BufN(c1), count: int(n), counts: !BufN(c2), i: int(i), divisor: int
 ): void =
-  if n = 0 then () else let
-    val digit = offset_digit(b,rec_off,buf_get32(indices,i),divisor)
-    val () = buf_set32(counts,digit,iadd(buf_get32(counts,digit),1))
-  in radix_count(n-1,b,rec_off,indices,counts,iadd(i,1),divisor) end
+  if r = 0 then () else let
+    val bucket = airlock_below(offset_bucket(b,rec_off,bufn_get32(indices,i),divisor),256)
+    val () = bufn_set32(counts,bucket,iadd(bufn_get32(counts,bucket),1))
+  in radix_count(r-1,b,rec_off,indices,count,counts,i+1,divisor) end
 
-fun radix_prefix {n:nat} .<n>. (n: int(n), counts: !Buf, i: int, total: int): void =
-  if n = 0 then () else let
-    val count = buf_get32(counts,i)
-    val () = buf_set32(counts,i,total)
-  in radix_prefix(n-1,counts,iadd(i,1),iadd(total,count)) end
+fun radix_prefix {c:nat | 1024 <= c}{i,r:nat | i+r == 256} .<r>. (r: int(r), counts: !BufN(c), i: int(i), total: int): void =
+  if r = 0 then () else let
+    val count = bufn_get32(counts,i)
+    val () = bufn_set32(counts,i,total)
+  in radix_prefix(r-1,counts,i+1,iadd(total,count)) end
 
-fun radix_scatter {n:nat} .<n>. (
-  n: int(n), b: !Buf, rec_off: int, input: !Buf, output: !Buf, counts: !Buf, i: int, divisor: int
+fun radix_scatter {c1,c2,c3,n,i,r:nat | i+r == n; 4*n <= c1; 4*n <= c2; 1024 <= c3} .<r>. (
+  r: int(r), b: !Buf, rec_off: int, input: !BufN(c1), output: !BufN(c2), count: int(n), counts: !BufN(c3), i: int(i), divisor: int
 ): void =
-  if n = 0 then () else let
-    val index = buf_get32(input,i)
-    val digit = offset_digit(b,rec_off,index,divisor)
-    val at = buf_get32(counts,digit)
-    val () = buf_set32(output,at,index)
-    val () = buf_set32(counts,digit,iadd(at,1))
-  in radix_scatter(n-1,b,rec_off,input,output,counts,iadd(i,1),divisor) end
+  if r = 0 then () else let
+    val index = bufn_get32(input,i)
+    val bucket = airlock_below(offset_bucket(b,rec_off,index,divisor),256)
+    val at = airlock_below(bufn_get32(counts,bucket),count)
+    val () = bufn_set32(output,at,index)
+    val () = bufn_set32(counts,bucket,iadd(at,1))
+  in radix_scatter(r-1,b,rec_off,input,output,count,counts,i+1,divisor) end
 
-fun radix_passes {n:nat} .<n>. (
-  n: int(n), b: !Buf, rec_off: int, input: !Buf, output: !Buf, counts: !Buf, count: int, divisor: int
+fun counts_zero {c:nat | 1024 <= c}{i,r:nat | i+r == 256} .<r>. (r: int(r), counts: !BufN(c), i: int(i)): void =
+  if r = 0 then () else let val () = bufn_set32(counts,i,0) in counts_zero(r-1,counts,i+1) end
+
+fun radix_passes {c1,c2,c3,n,p:nat | 4*n <= c1; 4*n <= c2; 1024 <= c3} .<p>. (
+  p: int(p), b: !Buf, rec_off: int, input: !BufN(c1), output: !BufN(c2), counts: !BufN(c3), count: int(n), divisor: int
 ): void =
-  if n = 0 then () else let
-    val () = buf_zero(counts)
-    val () = radix_count(airlock_nat(count),b,rec_off,input,counts,0,divisor)
+  if p = 0 then () else let
+    val () = counts_zero(256,counts,0)
+    val () = radix_count(count,b,rec_off,input,count,counts,0,divisor)
     val () = radix_prefix(256,counts,0,0)
-    val () = radix_scatter(airlock_nat(count),b,rec_off,input,output,counts,0,divisor)
-    val next = if n = 1 then divisor else imul(divisor,256)
-  in radix_passes(n-1,b,rec_off,output,input,counts,count,next) end
+    val () = radix_scatter(count,b,rec_off,input,output,count,counts,0,divisor)
+    val next = if p = 1 then divisor else imul(divisor,256)
+  in radix_passes(p-1,b,rec_off,output,input,counts,count,next) end
 
-fun disjoint_ranges {n:nat} .<n>. (
-  n: int(n), b: !Buf, rec_off: int, sorted: !Buf, i: int, previous_end: int
+fun disjoint_ranges {c,n,i,r:nat | i+r == n; 4*n <= c} .<r>. (
+  r: int(r), b: !Buf, rec_off: int, sorted: !BufN(c), count: int(n), i: int(i), previous_end: int
 ): bool =
-  if n = 0 then true else let
-    val span = table_span(b,iadd(rec_off,imul(buf_get32(sorted,i),16)))
-  in if ieq(span.length,0) then disjoint_ranges(n-1,b,rec_off,sorted,iadd(i,1),previous_end)
+  if r = 0 then true else let
+    val span = table_span(b,iadd(rec_off,imul(bufn_get32(sorted,i),16)))
+  in if ieq(span.length,0) then disjoint_ranges(r-1,b,rec_off,sorted,count,i+1,previous_end)
     else if ilt(span.offset,previous_end) then false
-    else disjoint_ranges(n-1,b,rec_off,sorted,iadd(i,1),iadd(span.offset,span.length)) end
+    else disjoint_ranges(r-1,b,rec_off,sorted,count,i+1,iadd(span.offset,span.length)) end
 
-fun tables_disjoint(b: !Buf, rec_off: int, count: int): bool = let
-  val indices = buf_make(imul(count,4))
-  val scratch = buf_make(imul(count,4))
-  val counts = buf_make(TABLES_DISJOINT_COUNTS_INITIAL_BYTES)
-  val () = index_fill(airlock_nat(count),indices,0)
+(* n words; one spare byte keeps an empty table allocated. *)
+fun words_store {n:nat}(n: int(n)): [c:nat | 4*n <= c] BufN(c) =
+  if n = 0 then bufn_make(1) else bufn_make(4*n)
+
+fun tables_disjoint(b: !Buf, rec_off: int, total: int): bool = let
+  val count = airlock_nat(total)
+  val indices = words_store(count)
+  val scratch = words_store(count)
+  val counts = bufn_make(TABLES_DISJOINT_COUNTS_INITIAL_BYTES)
+  val () = index_fill(count,indices,count,0)
   val () = radix_passes(4,b,rec_off,indices,scratch,counts,count,1)
-  val result = disjoint_ranges(airlock_nat(count),b,rec_off,indices,0,0)
-  val () = buf_free(indices)
-  val () = buf_free(scratch)
-  val () = buf_free(counts)
+  val result = disjoint_ranges(count,b,rec_off,indices,count,0,0)
+  val () = bufn_free(indices)
+  val () = bufn_free(scratch)
+  val () = bufn_free(counts)
 in result end
 
 fun directory_header_at(b: !Buf, dir_off: int, floor: int): bool =
