@@ -14,9 +14,9 @@ fun lines{n:nat} .<n>. (left: int(n),aliases: !ScriptAliases,b: !Buf,dense: !Buf
   in ok andalso lines(left-1,aliases,b,dense,iadd(finish,1),en) end
 implement script_source_compile(aliases,path,output) = case+ text_file_read(path) of
   | ~TextFileError(code) => false | ~TextFile(b) => let
-    val dense=buf_make(imul(UNICODE_SCALAR_LIMIT,4))
+    var dense: Buf=buf_make(imul(UNICODE_SCALAR_LIMIT,4))
     val ()=assign(1114112,dense,0,SCRIPT_UNKNOWN)
     val valid=lines(airlock_nat(buf_len(b)),aliases,b,dense,0,buf_len(b))
-    val written=valid andalso property_write(ScriptProperty(),dense,output)
+    val written=if valid then property_write(ScriptProperty(),dense,output) else false
     val ()=buf_free(b) and ()=buf_free(dense)
   in written end

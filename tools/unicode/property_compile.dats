@@ -19,9 +19,9 @@ fun domain_of(name: string): Option_vt(AnyPropertyDomain) =
   else if ieq(c_strcmp(name,"modifier-mark"),0) then Some_vt(ModifierMarkProperty()) else None_vt()
 
 fun compile{kind:int}(domain: PropertyDomain(kind)): bool = let
-  val dense = buf_make(imul(UNICODE_SCALAR_LIMIT,4))
+  var dense: Buf = buf_make(imul(UNICODE_SCALAR_LIMIT,4))
   val loaded = property_source_read(domain,c_argv(2),dense)
-  val ok = loaded andalso property_write(domain,dense,c_argv(3))
+  val ok = if loaded then property_write(domain,dense,c_argv(3)) else false
   val () = buf_free(dense)
 in ok end
 

@@ -18,17 +18,18 @@ fun source_range_of{kind:int}(domain: PropertyDomain(kind), b: !Buf, start: int,
   val field = text_skip_space(b,iadd(text_find_byte(b,p,en,59),1),en)
 in @{first=first,last=last,value=property_symbol_of(domain,b,field,en)} end
 
-fun assign_range {n:nat} .<n>. (n: int(n), dense: !Buf, cp: int, value: int): void =
-  if n = 0 then () else let val () = buf_set32(dense,cp,value) in
-    assign_range(n-1,dense,iadd(cp,1),value) end
+fun assign_range {n,p,d:nat | p+n <= 1114112; 4*1114112 <= d} .<n>. (n: int(n), dense: !BufN(d), cp: int(p), value: int): void =
+  if n = 0 then () else let val () = bufn_set32(dense,cp,value) in
+    assign_range(n-1,dense,cp+1,value) end
 
-fun apply_row{kind:int}(domain: PropertyDomain(kind), b: !Buf, p: int, en: int, dense: !Buf): bool = let
+fun assign_checked{d:nat | 4*1114112 <= d}(dense: !BufN(d), first: [f:int] int(f), last: [l:int] int(l), value: int): bool =
+  if first >= 0 then (if last >= first then (if last < 1114112 then let
+    val () = assign_range(last-first+1,dense,first,value) in true end else false) else false) else false
+
+fun apply_row{kind:int}{d:nat | 4*1114112 <= d}(domain: PropertyDomain(kind), b: !Buf, p: int, en: int, dense: !BufN(d)): bool = let
   val row = source_range_of(domain,b,p,en)
-  val valid = ige(row.first,0) andalso ige(row.last,row.first) andalso ilt(row.last,UNICODE_SCALAR_LIMIT)
-    andalso ige(row.value,0) andalso ile(row.value,property_domain_max(domain))
-in if not(valid) then false else let
-    val () = assign_range(airlock_nat(iadd(isub(row.last,row.first),1)),dense,row.first,row.value)
-  in true end end
+in if ilt(row.value,0) orelse igt(row.value,property_domain_max(domain)) then false
+  else assign_checked(dense,airlock_int(row.first),airlock_int(row.last),row.value) end
 
 fun requested{kind:int}(domain: PropertyDomain(kind),b: !Buf,p: int,en: int): bool = case+ domain of
   | IgnorableProperty() => let val field=text_skip_space(b,iadd(text_find_byte(b,p,en,59),1),en)
@@ -37,7 +38,7 @@ fun requested{kind:int}(domain: PropertyDomain(kind),b: !Buf,p: int,en: int): bo
     in text_token_is(b,field,en,"Modifier_Combining_Mark") end
   | ScriptProperty() => true | WordProperty() => true | BidiProperty() => true
   | JoiningProperty() => true | LineProperty() => true | EastAsianProperty() => true | CategoryProperty() => true
-fun source_row{kind:int}(domain: PropertyDomain(kind), b: !Buf, p: int, en: int, dense: !Buf): bool =
+fun source_row{kind:int}{d:nat | 4*1114112 <= d}(domain: PropertyDomain(kind), b: !Buf, p: int, en: int, dense: !BufN(d)): bool =
   if ige(p,en) then true
   else if text_token_is(b,p,en,"# @missing:") then
     let val start=text_skip_space(b,iadd(p,11),en)
@@ -45,8 +46,8 @@ fun source_row{kind:int}(domain: PropertyDomain(kind), b: !Buf, p: int, en: int,
   else if ieq(buf_get(b,p),CHAR_HASH) then true
   else if requested(domain,b,p,en) then apply_row(domain,b,p,en,dense) else true
 
-fun source_lines {len,p:nat | p <= len}{kind:int} .<len-p>. (
-  len: int(len), domain: PropertyDomain(kind), b: !Buf, p: int(p), dense: !Buf, errors: int
+fun source_lines {len,p,d:nat | p <= len; 4*1114112 <= d}{kind:int} .<len-p>. (
+  len: int(len), domain: PropertyDomain(kind), b: !Buf, p: int(p), dense: !BufN(d), errors: int
 ): int =
   if p >= len then errors else let
     val finish = text_line_span(b,p,len)
@@ -54,10 +55,18 @@ fun source_lines {len,p:nat | p <= len}{kind:int} .<len-p>. (
     val errors1 = iadd(errors,if valid then 0 else 1)
   in if finish < len then source_lines(len,domain,b,finish+1,dense,errors1) else errors1 end
 
-implement property_source_read(domain,path,dense) = case+ text_file_read(path) of
-  | ~TextFileError(code) => false
-  | ~TextFile(b) => let
-      val n = buf_len(b)
-      val valid = igt(n,0) andalso ieq(source_lines(airlock_nat(n),domain,b,0,dense,0),0)
-      val () = buf_free(b)
-    in valid end
+fun read_rows{kind:int}{d:nat | 4*1114112 <= d}(domain: PropertyDomain(kind), b: !Buf, dense: !BufN(d)): bool = let
+  val n = buf_len(b)
+in igt(n,0) andalso ieq(source_lines(airlock_nat(n),domain,b,0,dense,0),0) end
+
+fun read_dense{kind:int}{d:nat}(domain: PropertyDomain(kind), path: string, dense: !BufN(d)): bool =
+  if bufn_capacity(dense) >= 4*1114112 then (case+ text_file_read(path) of
+    | ~TextFileError(code) => false
+    | ~TextFile(b) => let val valid = read_rows(domain,b,dense) val () = buf_free(b) in valid end)
+  else false
+
+implement property_source_read(domain,path,dense) = let
+  val () = buf_index_var(dense)
+  val ok = read_dense(domain,path,dense)
+  val () = buf_unindex_var(dense)
+in ok end
