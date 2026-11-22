@@ -6,12 +6,14 @@ fun owner{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),in
   if c.required.found andalso ieq(index,c.required.index) then @{kind=GlyphAll(),mask=0u}
   else let val info=ot_layout_info(t)
   in ot_shape_feature_selection(ot_record_tag(b,info.features,index),c.masks) end
-fun walk{kind:int}{n:nat} .<n>. (left: int(n),b: !Buf,t: !OtLayoutTable(kind,0),p: !OtStagePlan(kind),
-  c: OtShapeContext(kind),index: int,at: int,selection: GlyphSelection): GlyphSelection =
-  if left = 0 then selection else let val selected=owner(b,t,c,ot_plan_feature(p,index,at))
-  in walk(left-1,b,t,p,c,index,iadd(at,1),merge(selection,selected)) end
-implement ot_shape_plan_selection(b,t,p,c,index) =
-  walk(airlock_nat(ot_plan_feature_count(p,index)),b,t,p,c,index,0,@{kind=GlyphMasked(),mask=0u})
-implement ot_shape_plan_cost(p,remaining) = let val+ OtStagePlan(ids,offsets,owners,l,count,total)=p
+(* The owner slots start .. start+left of the plan are proven by the entry row. *)
+fun walk{kind:int}{n,m,s,r,j:nat | s+j+r <= m} .<r>. (left: int(r),b: !Buf,t: !OtLayoutTable(kind,0),p: !OtStagePlan(kind,n,m),
+  c: OtShapeContext(kind),start: int(s),at: int(j),selection: GlyphSelection): GlyphSelection =
+  if left = 0 then selection else let val selected=owner(b,t,c,ot_plan_owner(p,start,at))
+  in walk(left-1,b,t,p,c,start,at+1,merge(selection,selected)) end
+implement ot_shape_plan_selection{kind}{n,m,i}(b,t,p,c,index) = let
+  val @(start,count)=ot_plan_row(p,index)
+in walk(count,b,t,p,c,start,0,@{kind=GlyphMasked(),mask=0u}) end
+implement ot_shape_plan_cost(p,remaining) = let val+ OtStagePlan(entries,owners,count,total)=p
   val cost=iadd(count,total)
 in if igt(cost,remaining) then false else let val ()=remaining := isub(remaining,cost) in true end end

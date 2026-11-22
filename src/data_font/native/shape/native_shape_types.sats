@@ -16,8 +16,8 @@ staload "data_text/normalization/normalization_types.sats"
 datavtype NativeSubstitution = NativeSubMissing | NativeSubTables of (OtLayoutTable(1,0),OtSubstitutionGraph)
 datavtype NativePositioning = NativePosMissing | NativePosTables of (OtLayoutTable(2,0),OtPositionGraph)
 typedef NativeFaceIdentity = @{font=int,glyphs=int,units=int}
-datavtype NativeSubPlan = NativeSubNoPlan | NativeSubPlan of OtShapeSchedule(1)
-datavtype NativePosPlan = NativePosNoPlan | NativePosPlan of OtShapeSchedule(2)
+datavtype NativeSubPlan = NativeSubNoPlan | {n:nat} NativeSubPlan of OtShapeSchedule(1,n)
+datavtype NativePosPlan = NativePosNoPlan | {n:nat} NativePosPlan of OtShapeSchedule(2,n)
 typedef NativePlanInfo = @{face=NativeFaceIdentity,request=OtShapeRequest,masks=OtShapeMasks}
 datavtype NativeShapePlan = NativeShapePlan of (NativeSubPlan,NativePosPlan,NativePlanInfo)
 (* Most recently used plans of one face; a plan's own info is its key. *)

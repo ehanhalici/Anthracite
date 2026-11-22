@@ -19,8 +19,9 @@ fun consume{kind:int}(info: OtContextInfo,domain: OtLayoutDomain(kind),
   | ~CoverageCacheRejected(e) => ContextRejected(e)
   | ~CoverageCacheAccepted(cache) => ContextAccepted(OtContextProgram(info,domain,cache)) end
 fun coverages{kind:int}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind)): OtContextRead(kind) = let
-  val fields=ot_context_fields(info)
-in consume(info,domain,fields,ot_cov_cache_read(b,info.span,fields,info.floor,info.glyphs)) end
+  var fields: Buf=ot_context_fields(info)
+val result=ot_cov_cache_read(b,info.span,fields,info.floor,info.glyphs)
+in consume(info,domain,fields,result) end
 fun validated{kind:int}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind)): OtContextRead(kind) =
   case+ ot_context_validate(b,info,domain) of
   | ~Some_vt(e) => ContextRejected(e) | ~None_vt() => coverages(b,info,domain)

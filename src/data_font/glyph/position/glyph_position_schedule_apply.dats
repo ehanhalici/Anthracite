@@ -1,12 +1,12 @@
 #include "data_font/glyph/position/glyph_position_schedule_internal.hats"
-fun allocated(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2),m: !GlyphMetadata,p: GlyphPositioned(0),
+fun allocated{sq:nat}(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2,sq),m: !GlyphMetadata,p: GlyphPositioned(0),
   d: GlyphPositionDirection,capacity: GlyphPositionLookupGraphCapacity): GlyphPositionStageResult = let
   val+ OtPositionGraph(font,glyphs,limits,entries)=g
 in case+ glyph_window_make(limits) of
   | ~WindowRejected(status) => PositionStageResult(p,glyph_position_lookup_graph_window_status(status),0,0)
   | ~WindowAllocated(w) => let val result=glyph_position_schedule_execute(b,g,s,m,p,d,w,capacity)
     val ()=glyph_window_dispose(w) in result end end
-fun checked(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2),m: !GlyphMetadata,p: GlyphPositioned(0),
+fun checked{sq:nat}(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2,sq),m: !GlyphMetadata,p: GlyphPositioned(0),
   d: GlyphPositionDirection): GlyphPositionStageResult = let
   val+ PositionAccumulating(run,scale)=p val+ OtPositionGraph(font,glyphs,limits,entries)=g
   val+ OtPositionGraphEntries(pf,gc | rows,total,filled)=entries

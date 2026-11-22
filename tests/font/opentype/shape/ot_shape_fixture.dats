@@ -1,5 +1,5 @@
 #include "font/opentype/shape/ot_shape_test.hats"
-fun shape_test_failed(): OtShapeSchedule(1) = anth_die_box()
+fun shape_test_failed(): [n:nat] OtShapeSchedule(1,n) = anth_die_box()
 fun append_words(b: &Buf >> Buf,words: string): void = let val child=ot_fixture_words(words)
   val ()=buf_append_at(b,child,8,isub(buf_len(child),8)) in buf_free(child) end
 fun lookup(b: &Buf >> Buf,words: string,index: int): void = let val relative=isub(buf_len(b),108)
