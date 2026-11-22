@@ -25,7 +25,7 @@ fun row{k,c:nat | 8*(c+1) <= k}(source: !Buf, output: !BufN(k), start: int, fini
   val mirror = text_hex(source,position,finish)
   val valid = scalar_valid(cp) andalso scalar_valid(mirror)
     andalso igt(first_end,start) andalso igt(position,paired_start)
-    andalso ieq(buf_get(source,separator),CHAR_SEMICOLON)
+    andalso ieq(buf_peek(source,separator),CHAR_SEMICOLON)
 in if not(valid) then ~1 else let
     val () = bufn_set32(output,2*count,cp)
     val () = bufn_set32(output,2*count+1,mirror)
@@ -35,7 +35,7 @@ fun line{k,len,p,f,c:nat | p <= f; f <= len; c <= p; 8*len <= k}(
   len: int(len), source: !Buf, output: !BufN(k), p: int(p), finish: int(f), count: int(c)): [r:int | ~1 <= r; r <= f] int(r) = let
   val start = text_skip_span(source,p,finish)
 in if start >= finish then count
-  else if ieq(buf_get(source,start),CHAR_HASH) then count
+  else if ieq(buf_peek(source,start),CHAR_HASH) then count
   else row(source,output,start,finish,count) end
 
 fun rows {k,len,p,c:nat | p <= len; c <= p; 8*len <= k} .<len-p>. (

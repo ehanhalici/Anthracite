@@ -20,15 +20,19 @@ fun check_case(source: !Buf, start: int, finish: int, map: !PropertyMap(2), brac
   val text = bidi_fixture_text(source,start,isub(fields.direction,1))
   val [wn:int] work = bidi_make(map,text)
   var position: int = fields.direction
-  val direction = bidi_direction_of(bidi_fixture_decimal(source,position,finish))
-  val base = bidi_resolve(work,text,brackets,direction)
+  val parsed = bidi_direction_of(bidi_fixture_decimal(source,position,finish))
+  val direction_error: int = case+ parsed of | None_vt() => 1 | Some_vt(d) => 0
+  val direction = case+ parsed of | ~None_vt() => AutoLtr() | ~Some_vt(d) => d
+  val resolution = bidi_resolve(work,text,brackets,direction)
+  val base = resolution.base
   val () = position := fields.base
   val expected = bidi_fixture_decimal(source,position,finish)
   val order = bidi_line_whole(work,base)
   val base_error: int = if ieq(base,expected) then 0 else 1
   val level_errors = bidi_fixture_check_levels(source,fields.levels,isub(fields.order,1),work)
   val order_errors = bidi_fixture_check_order(source,fields.order,finish,order)
-  val errors = iadd(base_error,iadd(level_errors,order_errors))
+  val resolve_error: int = if resolution.ok then 0 else 1
+  val errors = iadd(direction_error,iadd(resolve_error,iadd(base_error,iadd(level_errors,order_errors))))
   val () = bidi_order_dispose(order)
   val () = bidi_dispose(work)
   val () = scalar_dispose(text)

@@ -10,7 +10,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 #include "data_text/unicode/buf_slot.hats"
 
 
-fun kind_at(source: !Buf, p: int): int = case+ buf_get(source,p) of
+fun kind_at(source: !Buf, p: int): int = case+ buf_peek(source,p) of
   | 111 => 1 | 99 => 2 | _ => ~1
 
 fun scalar_valid(cp: int): bool =
@@ -29,7 +29,7 @@ fun parse_row(source: !Buf, p: int, en: int): ParsedRow = let
   val paired_end = next
   val sep2 = text_skip_space(source,next,en)
   val kind = kind_at(source,text_skip_space(source,iadd(sep2,1),en))
-  val valid = ieq(buf_get(source,sep1),CHAR_SEMICOLON) andalso ieq(buf_get(source,sep2),CHAR_SEMICOLON)
+  val valid = ieq(buf_peek(source,sep1),CHAR_SEMICOLON) andalso ieq(buf_peek(source,sep2),CHAR_SEMICOLON)
     andalso igt(first_end,p) andalso igt(paired_end,paired_start)
     andalso scalar_valid(cp) andalso scalar_valid(paired) andalso igt(kind,0)
 in @{cp=cp,paired=paired,kind=kind,valid=valid} end
@@ -51,7 +51,7 @@ fun line{k,len,p,f,c:nat | p <= f; f <= len; c <= p; 12*len <= k}(
   len: int(len), source: !Buf, output: !BufN(k), p: int(p), finish: int(f), count: int(c)): [r:int | ~1 <= r; r <= f] int(r) = let
   val start = text_skip_span(source,p,finish)
 in if start >= finish then count
-  else if ieq(buf_get(source,start),CHAR_HASH) then count
+  else if ieq(buf_peek(source,start),CHAR_HASH) then count
   else row(source,output,start,finish,count) end
 
 fun rows {k,len,p,c:nat | p <= len; c <= p; 12*len <= k} .<len-p>. (

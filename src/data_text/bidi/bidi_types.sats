@@ -18,15 +18,20 @@ datavtype BidiWorkOf(n:int) = {a,b,c,m:nat | n <= a; n <= b; n <= c; 4*n <= m}
 vtypedef BidiWork = [n:nat] BidiWorkOf(n)
 fun bidi_class_of(code: int): BidiClass
 fun bidi_class_code(kind: BidiClass): int
-fun bidi_direction_of(code: int): ParagraphDirection
+(* None for a code outside 0..3: the caller owns the rejection. *)
+fun bidi_direction_of(code: int): Option_vt(ParagraphDirection)
 fun bidi_class_is_strong(kind: BidiClass): bool
 fun bidi_class_is_ltr(kind: BidiClass): bool
 fun bidi_class_is_isolate(kind: BidiClass): bool
 fun bidi_class_is_pdi(kind: BidiClass): bool
 fun bidi_class_is_removed(kind: BidiClass): bool
 
+(* The work of a whole text. *)
 fun bidi_make(map: !PropertyMap(2), text: !ScalarText): BidiWork
-fun bidi_make_range(map: !PropertyMap(2), text: !ScalarText, start: int, finish: int): BidiWork
+(* The work of the scalars start <= i < finish; WorkRejected unless
+   0 <= start <= finish <= the scalar count. *)
+datavtype BidiWorkMade = {n:nat} WorkMade of BidiWorkOf(n) | WorkRejected of ()
+fun bidi_make_range(map: !PropertyMap(2), text: !ScalarText, start: int, finish: int): BidiWorkMade
 fun bidi_count{n:nat}(work: !BidiWorkOf(n)): int(n)
 fun bidi_source_index{n:nat}(work: !BidiWorkOf(n), i: int): int
 (* A position the caller read from stored data, parsed once: the only run-time

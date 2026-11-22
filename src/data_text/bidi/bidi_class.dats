@@ -5,9 +5,6 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 
-(* invariant: direction codes come from the paragraph direction enum *)
-fun bidi_invalid_direction(): ParagraphDirection = anth_die_box()
-
 implement bidi_class_of(code) = case+ code of
   | 0 => BL() | 1 => BR() | 2 => BAL() | 3 => BEN()
   | 4 => BES() | 5 => BET() | 6 => BAN() | 7 => BCS()
@@ -26,8 +23,8 @@ implement bidi_class_code(kind) = case+ kind of
   | BLRI() => 20 | BRLI() => 21 | BPDI() => 22
 
 implement bidi_direction_of(code) = case+ code of
-  | 0 => ForceLtr() | 1 => ForceRtl() | 2 => AutoLtr() | 3 => AutoRtl()
-  | _ => bidi_invalid_direction()
+  | 0 => Some_vt(ForceLtr()) | 1 => Some_vt(ForceRtl()) | 2 => Some_vt(AutoLtr()) | 3 => Some_vt(AutoRtl())
+  | _ => None_vt()
 
 implement bidi_class_is_ltr(kind) = case+ kind of
   | BL() => true | BR() => false | BAL() => false | BEN() => false
