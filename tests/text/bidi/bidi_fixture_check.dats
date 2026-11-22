@@ -11,8 +11,8 @@ staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
 fun fixture_parse_exhausted(): int = anth_die_int()
 
-fun levels {n:nat} .<n>. (
-  n: int(n), source: !Buf, p: int, finish: int, work: !BidiWork, i: int, errors: int
+fun levels {w:nat}{n:nat} .<n>. (
+  n: int(n), source: !Buf, p: int, finish: int, work: !BidiWorkOf(w), i: int, errors: int
 ): int = if ige(text_skip_space(source,p,finish),finish) then
     iadd(errors,if ieq(i,bidi_count(work)) then 0 else 1)
   else if n = 0 then fixture_parse_exhausted() else let

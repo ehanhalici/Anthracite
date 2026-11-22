@@ -25,7 +25,7 @@ fun increment(kind: BidiClass, level: int): int = case+ kind of
   | BFSI() => implicit_invalid() | BLRI() => implicit_invalid() | BRLI() => implicit_invalid()
   | BPDI() => implicit_invalid()
 
-fun resolve {n:nat} .<n>. (n: int(n), work: !BidiWork, seq: !BidiSequence, i: int): void =
+fun resolve {s:nat}{w:nat}{n:nat} .<n>. (n: int(n), work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), i: int): void =
   if n = 0 then () else let
     val cp = bidi_sequence_index(seq,i)
     val level = bidi_level(work,cp)

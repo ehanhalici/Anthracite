@@ -8,7 +8,7 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_line.sats"
 
-fun reset_one(work: !BidiWork, i: int, base: int, trailing: bool): bool = let
+fun reset_one {w:nat}(work: !BidiWorkOf(w), i: int, base: int, trailing: bool): bool = let
   val kind = bidi_original(work,i)
 in if bidi_class_is_removed(kind) then trailing else if bidi_is_line_separator(kind) then let
     val () = bidi_set_level(work,i,base)
@@ -16,8 +16,8 @@ in if bidi_class_is_removed(kind) then trailing else if bidi_is_line_separator(k
     val () = if trailing then bidi_set_level(work,i,base) else ()
   in trailing end end
 
-fun reset {n:nat} .<n>. (
-  n: int(n), work: !BidiWork, i: int, base: int, trailing: bool
+fun reset {w:nat}{n:nat} .<n>. (
+  n: int(n), work: !BidiWorkOf(w), i: int, base: int, trailing: bool
 ): void = if n = 0 then () else let
   val next = reset_one(work,i,base,trailing)
 in reset(n-1,work,isub(i,1),base,next) end

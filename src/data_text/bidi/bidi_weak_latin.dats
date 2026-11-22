@@ -9,8 +9,8 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_weak.sats"
 
-fun latin {n:nat} .<n>. (
-  n: int(n), work: !BidiWork, seq: !BidiSequence, i: int, strong: BidiClass
+fun latin {s:nat}{w:nat}{n:nat} .<n>. (
+  n: int(n), work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), i: int, strong: BidiClass
 ): void = if n = 0 then () else let
   val kind = bidi_sequence_class(work,seq,i)
   val next = if bidi_class_is_strong(kind) then kind else strong

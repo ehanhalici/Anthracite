@@ -8,22 +8,22 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_status.sats"
 staload "data_text/bidi/bidi_event.sats"
 
-fun isolate_direction(work: !BidiWork, i: int): EmbeddingDirection = let
+fun isolate_direction {w:nat}(work: !BidiWorkOf(w), i: int): EmbeddingDirection = let
   val matching = bidi_match(work,i)
   val finish = if ilt(matching,0) then bidi_count(work) else matching
   val level = bidi_first_strong_level(work,iadd(i,1),finish)
 in if ieq(level,0) then EmbedLeft() else EmbedRight() end
 
-fun apply_override(work: !BidiWork, status: !BidiStatus, i: int): void =
+fun apply_override {w:nat}(work: !BidiWorkOf(w), status: !BidiStatus, i: int): void =
   bidi_set_class(work,i,bidi_override_class(status,bidi_original(work,i)))
 
-fun close_isolate(work: !BidiWork, status: !BidiStatus, counts: EmbeddingCounts, i: int): EmbeddingCounts = let
+fun close_isolate {w:nat}(work: !BidiWorkOf(w), status: !BidiStatus, counts: EmbeddingCounts, i: int): EmbeddingCounts = let
   val next = bidi_pop_isolate(status,counts)
   val () = bidi_set_level(work,i,bidi_status_level(status))
   val () = apply_override(work,status,i)
 in next end
 
-fun explicit_command(work: !BidiWork, status: !BidiStatus, counts: EmbeddingCounts, i: int, base: int): EmbeddingCounts =
+fun explicit_command {w:nat}(work: !BidiWorkOf(w), status: !BidiStatus, counts: EmbeddingCounts, i: int, base: int): EmbeddingCounts =
   case+ bidi_event_of(bidi_original(work,i)) of
   | EmbedL() => bidi_push_embedding(status,counts,EmbedLeft(),OverrideNone())
   | EmbedR() => bidi_push_embedding(status,counts,EmbedRight(),OverrideNone())
@@ -41,8 +41,8 @@ fun explicit_command(work: !BidiWork, status: !BidiStatus, counts: EmbeddingCoun
 (* invariant: the explicit pass advances one scalar per step *)
 fun explicit_exhausted(): void = anth_die_void()
 
-fun apply_all {n:nat} .<n>. (
-  n: int(n), work: !BidiWork, status: !BidiStatus, counts: EmbeddingCounts, i: int, base: int
+fun apply_all {w:nat}{n:nat} .<n>. (
+  n: int(n), work: !BidiWorkOf(w), status: !BidiStatus, counts: EmbeddingCounts, i: int, base: int
 ): void =
   if n = 0 then () else let
     val () = bidi_set_level(work,i,bidi_status_level(status))

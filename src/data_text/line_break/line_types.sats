@@ -19,8 +19,16 @@ typedef LineToken = @{kind=LineClass,cp=int,facts=LineFacts,zwj=bool,source=int}
 typedef LineState = @{anchor=int,numeric=bool,beforeNumeric=bool,regional=int}
 typedef LineContext = @{left=LineToken,right=LineToken,before=LineToken,
   next=LineToken,next2=LineToken,anchor=LineToken,beforeAnchor=LineToken,state=LineState}
-datavtype LineTokens = LineTokens of (Buf,Buf,Buf,Buf,Buf,int)
-datavtype LineBreakMap = LineBreakMap of (Buf,int)
+(* cap tokens: the four word columns hold 4*cap bytes and the join flags cap
+   bytes, checked once when the tokens are made; count (<= cap) is the number
+   of tokens written. Every put and mark below cap is proven. *)
+datavtype LineTokensOf(cap:int) = {a,b,c,d,e:nat | 4*cap <= a; 4*cap <= b; 4*cap <= c; 4*cap <= d; cap <= e}{n:nat | n <= cap}
+  LineTokensOf(cap) of (BufN(a),BufN(b),BufN(c),BufN(d),BufN(e),int(n))
+vtypedef LineTokens = [cap:nat] LineTokensOf(cap)
+(* n scalars have n+1 boundary slots (index n is the end of text): the byte
+   column is allocated for them once, so a checked slot is a proven offset. *)
+datavtype LineBreakMapOf(n:int) = {c:nat | n+1 <= c} LineBreakMap(n) of (BufN(c),int(n))
+vtypedef LineBreakMap = [n:nat] LineBreakMapOf(n)
 
 fun line_class_of(code: int): LineClass
 fun line_class_code(kind: LineClass): int

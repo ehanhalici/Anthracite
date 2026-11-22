@@ -6,7 +6,6 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_status.sats"
-#include "data_text/unicode/buf_view.hats"
 
 (* invariant: pops never cross the base entry (callers test depth first) *)
 fun status_invalid(): void = anth_die_void()
@@ -27,35 +26,39 @@ fun entry_of(value: int): BidiEntry = case+ value of
 implement bidi_status_make(base) = let
   val levels = bufn_make(BIDI_STATUS_CAPACITY)
   val () = bufn_set(levels,0,base)
-in BidiStatus(buf_index_close(levels),buf_make(BIDI_STATUS_CAPACITY),buf_make(BIDI_STATUS_CAPACITY),1) end
+in BidiStatus(levels,bufn_make(BIDI_STATUS_CAPACITY),bufn_make(BIDI_STATUS_CAPACITY),1) end
 
-implement bidi_status_level(status) = case+ status of
-  | @BidiStatus(levels,overrides,isolates,n) => let
-      val k = field_get(levels,isub(n,1)) prval () = fold@(status) in k end
-implement bidi_status_override(status) = case+ status of
-  | @BidiStatus(levels,overrides,isolates,n) => let
-      val k = field_get(overrides,isub(n,1)) prval () = fold@(status) in override_of(k) end
-implement bidi_status_isolate(status) = case+ status of
-  | @BidiStatus(levels,overrides,isolates,n) => let
-      val k = field_get(isolates,isub(n,1)) prval () = fold@(status)
-    in case+ entry_of(k) of | IsolateEntry() => true | EmbeddingEntry() => false end
+implement bidi_status_level(status) = let
+  val+ BidiStatus(levels,overrides,isolates,n) = status
+in bufn_get(levels,n-1) end
+implement bidi_status_override(status) = let
+  val+ BidiStatus(levels,overrides,isolates,n) = status
+in override_of(bufn_get(overrides,n-1)) end
+implement bidi_status_isolate(status) = let
+  val+ BidiStatus(levels,overrides,isolates,n) = status
+in case+ entry_of(bufn_get(isolates,n-1)) of | IsolateEntry() => true | EmbeddingEntry() => false end
 implement bidi_status_depth(status) = let val+ BidiStatus(levels,overrides,isolates,n) = status in n end
+
+fun write_entry{d:nat | d < BIDI_STATUS_SLOTS}(
+  levels: !BufN(BIDI_STATUS_SLOTS), overrides: !BufN(BIDI_STATUS_SLOTS), isolates: !BufN(BIDI_STATUS_SLOTS),
+  n: int(d), level: int, override: BidiOverride, entry: BidiEntry): void = let
+  val () = bufn_set(levels,n,level)
+  val () = bufn_set(overrides,n,override_code(override))
+in bufn_set(isolates,n,entry_code(entry)) end
 
 implement bidi_status_push(status,level,override,entry) = case+ status of
   | @BidiStatus(levels,overrides,isolates,n) => let
-      val () = if ige(n,BIDI_STATUS_CAPACITY) orelse ilt(level,0) orelse igt(level,BIDI_MAX_DEPTH)
-        then status_invalid() else ()
-      val () = field_set(levels,n,level)
-      val () = field_set(overrides,n,override_code(override))
-      val () = field_set(isolates,n,entry_code(entry))
-      val () = n := iadd(n,1)
-    in fold@(status) end
+      val () = if ilt(level,0) orelse igt(level,BIDI_MAX_DEPTH) then status_invalid() else ()
+    in if n < BIDI_STATUS_CAPACITY then let
+        val () = write_entry(levels,overrides,isolates,n,level,override,entry)
+        val () = n := n+1
+      in fold@(status) end
+      else let val () = status_invalid() in fold@(status) end end
 
 implement bidi_status_pop(status) = case+ status of
-  | @BidiStatus(levels,overrides,isolates,n) => let
-      val () = if ile(n,1) then status_invalid() else ()
-      val () = n := isub(n,1)
-    in fold@(status) end
+  | @BidiStatus(levels,overrides,isolates,n) =>
+      if n >= 2 then let val () = n := n-1 in fold@(status) end
+      else let val () = status_invalid() in fold@(status) end
 
 implement bidi_new_level(status,direction) = let val level = bidi_status_level(status) in
   case+ direction of
@@ -67,6 +70,6 @@ implement bidi_override_class(status,original) = case+ bidi_status_override(stat
 
 implement bidi_status_dispose(status) = let
   val+ ~BidiStatus(levels,overrides,isolates,n) = status
-  val () = buf_free(levels)
-  val () = buf_free(overrides)
-in buf_free(isolates) end
+  val () = bufn_free(levels)
+  val () = bufn_free(overrides)
+in bufn_free(isolates) end

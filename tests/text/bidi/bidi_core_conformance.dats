@@ -33,7 +33,7 @@ in ScalarText(cps,starts,ends,count,0) end
 
 fun check_pair(map: !PropertyMap(2)): int = let
   val text = fixture("0061 2067 05D0 2066 0062 2069 2069 05D1")
-  val work = bidi_make(map,text)
+  val [wn:int] work = bidi_make(map,text)
   val () = bidi_match_isolates(work)
   val pairs = ieq(bidi_match(work,1),6) andalso ieq(bidi_match(work,3),5)
     andalso ieq(bidi_match(work,6),1) andalso ieq(bidi_match(work,0),~1)
@@ -48,7 +48,7 @@ in if pairs andalso levels andalso ieq(base,0) then 0 else 1 end
 
 fun check_direction(map: !PropertyMap(2), value: string, expected: int): int = let
   val text = fixture(value)
-  val work = bidi_make(map,text)
+  val [wn:int] work = bidi_make(map,text)
   val () = bidi_match_isolates(work)
   val level = bidi_paragraph_level(work,AutoLtr())
   val () = bidi_dispose(work)
@@ -57,7 +57,7 @@ in if ieq(level,expected) then 0 else 1 end
 
 fun check_override(map: !PropertyMap(2)): int = let
   val text = fixture("202E 0061 2066 0062 2069 0063 202C 0064")
-  val work = bidi_make(map,text)
+  val [wn:int] work = bidi_make(map,text)
   val () = bidi_match_isolates(work)
   val () = bidi_explicit_levels(work,0)
   val classes = not(bidi_class_is_ltr(bidi_current(work,1)))

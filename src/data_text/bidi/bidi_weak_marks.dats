@@ -18,7 +18,7 @@ fun mark_type(kind: BidiClass, previous: BidiClass): BidiClass =
 fun number_type(kind: BidiClass, strong: BidiClass): BidiClass =
   if bidi_is_en(kind) andalso bidi_is_arabic(strong) then BAN() else kind
 
-fun resolve_one(work: !BidiWork, seq: !BidiSequence, i: int, state: WeakContext): WeakContext = let
+fun resolve_one {s:nat}{w:nat}(work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), i: int, state: WeakContext): WeakContext = let
   val marked = mark_type(bidi_sequence_class(work,seq,i),state.previous)
   val numbered = number_type(marked,state.strong)
   val strong = if bidi_class_is_strong(marked) then marked else state.strong
@@ -26,8 +26,8 @@ fun resolve_one(work: !BidiWork, seq: !BidiSequence, i: int, state: WeakContext)
   val () = bidi_sequence_set(work,seq,i,resolved)
 in @{previous=marked,strong=strong} end
 
-fun resolve {n:nat} .<n>. (
-  n: int(n), work: !BidiWork, seq: !BidiSequence, i: int, state: WeakContext
+fun resolve {s:nat}{w:nat}{n:nat} .<n>. (
+  n: int(n), work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), i: int, state: WeakContext
 ): void = if n = 0 then () else let
   val next = resolve_one(work,seq,i,state)
 in resolve(n-1,work,seq,iadd(i,1),next) end
