@@ -1,5 +1,13 @@
 implement fold_has(d, off) =
-  fold_has_left(airlock_nat(imax(0, isub((fold_count(d)), 0))), d, off, 0, fold_count(d))
+  case+ d of
+  | @DOC(s) => let
+      val () = buf_index_var(s.folds)
+      val m = bufn_len(s.folds)
+      val r = folds_has_at(s.folds, m, 0, off)
+      val () = buf_unindex_var(s.folds)
+    in
+      fold@(d); r
+    end
 
 (* Append one fold offset. Entry k lives at word k (byte 4k), so the word index
    is len/4; the table is grown to hold it (no-op when it already does) and the
@@ -108,28 +116,6 @@ implement doc_region_offset(d, idx) =
       fold@(d); o
     end
 
-fun fold_del_shift_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): void =
-  if left = 0 then () else (
-    if i >= n then ()
-    else let
-      val v = fold_get(d, iadd(i, 1))
-      val () = fold_set(d, i, v)
-    in
-      fold_del_shift_left(left - 1, d, iadd(i, 1), n)
-    end
-  )
-
-fun d_folds_trunc(d: !Doc): void =
-  case+ d of
-  | @DOC(s) => let
-      val b = s.folds
-      val n = buf_len(b)
-      val () = buf_set_len(b, isub(n, 4))
-      val () = s.folds := b
-    in
-      fold@(d)
-    end
-
 fun d_folds_clear(d: !Doc): void =
   case+ d of
   | @DOC(s) => let
@@ -140,45 +126,23 @@ fun d_folds_clear(d: !Doc): void =
       fold@(d)
     end
 
-fun fold_del_find_left {k:nat} .<k>. (left: int(k), d: !Doc, off: int, i: int, n: int): void =
-  if left = 0 then () else (
-    if i >= n then ()
-    else if fold_get(d, i) = off then let
-      val () = fold_del_shift_left(airlock_nat(imax(0, isub((isub(n, 1)), i))), d, i, isub(n, 1))
-      val () = d_folds_trunc(d)
-    in
-    end else fold_del_find_left(left - 1, d, off, iadd(i, 1), n)
-  )
-
 implement fold_del(d, off) =
-  fold_del_find_left(airlock_nat(imax(0, isub((fold_count(d)), 0))), d, off, 0, fold_count(d))
-
-fun fold_shift_left {k:nat} .<k>. (left: int(k), d: !Doc, at: int, delta: int, i: int, n: int): void =
-  if left = 0 then () else (
-    if i >= n then ()
-    else let
-      val v = fold_get(d, i)
-      val () = if v >= at then fold_set(d, i, iadd(v, delta)) else ()
+  case+ d of
+  | @DOC(s) => let
+      val () = buf_index_var(s.folds)
+      val () = folds_del_open(s.folds, off)
+      val () = buf_unindex_var(s.folds)
     in
-      fold_shift_left(left - 1, d, at, delta, iadd(i, 1), n)
+      fold@(d)
     end
-  )
 
 fun fold_shift(d: !Doc, at: int, delta: int): void =
-  fold_shift_left(airlock_nat(imax(0, isub((fold_count(d)), 0))), d, at, delta, 0, fold_count(d))
-
-fun update_edited_fold(d: !Doc, i: int, off: int, at: int, deleted: int, inserted: int): int =
-  if ilt(off, at) then iadd(i, 1)
-  else if ilt(off, iadd(at, deleted)) then (fold_del(d, off); i)
-  else (fold_set(d, i, iadd(off, isub(inserted, deleted))); iadd(i, 1))
-
-fun folds_apply_edit_left {k:nat} .<k>. (left: int(k), d: !Doc, at: int, del_bytes: int, ins_bytes: int, i: int): void =
-  if left = 0 then () else (
-    if i >= fold_count(d) then ()
-    else let
-      val off = fold_get(d, i)
-      val next = update_edited_fold(d, i, off, at, del_bytes, ins_bytes)
+  case+ d of
+  | @DOC(s) => let
+      val () = buf_index_var(s.folds)
+      val m = bufn_len(s.folds)
+      val () = folds_shift_at(s.folds, m, 0, at, delta)
+      val () = buf_unindex_var(s.folds)
     in
-      folds_apply_edit_left(left - 1, d, at, del_bytes, ins_bytes, next)
+      fold@(d)
     end
-  )

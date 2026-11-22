@@ -1,5 +1,14 @@
 implement folds_apply_edit(d, at, del_bytes, ins_bytes) =
-  folds_apply_edit_left(airlock_nat(imax(0, isub(fold_count(d), 0))), d, at, del_bytes, ins_bytes, 0)
+  case+ d of
+  | @DOC(s) => let
+      val () = buf_index_var(s.folds)
+      val m = bufn_len(s.folds)
+      val kept = folds_edit_at(s.folds, m, 0, 0, at, del_bytes, ins_bytes)
+      val () = bufn_set_len(s.folds, 4 * kept)
+      val () = buf_unindex_var(s.folds)
+    in
+      fold@(d)
+    end
 
 fun fold_clear(d: !Doc): void = d_folds_clear(d)
 
@@ -12,8 +21,6 @@ fun document_field_get(d: !Doc, w: int): int =
         else if w = DOC_FIELD_LEN then s.len
         else if w = DOC_FIELD_CARET then s.caret
         else if w = DOC_FIELD_ANCHOR then s.anchor
-        else if w = DOC_FIELD_NLINES then s.nlines
-        else if w = DOC_FIELD_NNODES then s.nnodes
         else s.span
     in
       fold@(d); v
@@ -28,8 +35,6 @@ fun document_field_set(d: !Doc, w: int, v: int): void =
         else if w = DOC_FIELD_LEN then s.len := v
         else if w = DOC_FIELD_CARET then s.caret := v
         else if w = DOC_FIELD_ANCHOR then s.anchor := v
-        else if w = DOC_FIELD_NLINES then s.nlines := v
-        else if w = DOC_FIELD_NNODES then s.nnodes := v
         else s.span := v
     in
       fold@(d)
@@ -40,8 +45,22 @@ fun d_hi(d: !Doc): int = document_field_get(d, DOC_FIELD_HI)
 fun d_len(d: !Doc): int = document_field_get(d, DOC_FIELD_LEN)
 fun d_caret(d: !Doc): int = document_field_get(d, DOC_FIELD_CARET)
 fun d_anchor(d: !Doc): int = document_field_get(d, DOC_FIELD_ANCHOR)
-fun d_nlines(d: !Doc): int = document_field_get(d, DOC_FIELD_NLINES)
-fun d_nnodes(d: !Doc): int = document_field_get(d, DOC_FIELD_NNODES)
+(* The counts are the logical lengths of their tables (see gap_buf_make). *)
+fun d_nlines(d: !Doc): int =
+  case+ d of
+  | @DOC(s) => let
+      val n = idiv(buf_len(s.lines), 4)
+    in
+      fold@(d); n
+    end
+
+fun d_nnodes(d: !Doc): int =
+  case+ d of
+  | @DOC(s) => let
+      val n = idiv(buf_len(s.nodes), AST_NODE_WORDS * 4)
+    in
+      fold@(d); n
+    end
 fun d_span(d: !Doc): int = document_field_get(d, DOC_FIELD_SPAN)
 
 fun d_set_lo(d: !Doc, v: int): void = document_field_set(d, DOC_FIELD_LO, v)
@@ -49,8 +68,23 @@ fun d_set_hi(d: !Doc, v: int): void = document_field_set(d, DOC_FIELD_HI, v)
 fun d_set_len(d: !Doc, v: int): void = document_field_set(d, DOC_FIELD_LEN, v)
 fun d_set_caret(d: !Doc, v: int): void = document_field_set(d, DOC_FIELD_CARET, v)
 fun d_set_anchor(d: !Doc, v: int): void = document_field_set(d, DOC_FIELD_ANCHOR, v)
-fun d_set_nlines(d: !Doc, v: int): void = document_field_set(d, DOC_FIELD_NLINES, v)
-fun d_set_nnodes(d: !Doc, v: int): void = document_field_set(d, DOC_FIELD_NNODES, v)
+(* Declare that the first v line starts / v nodes are in their table (the words
+   were stored before; the length stays within the capacity). *)
+fun d_set_nlines(d: !Doc, v: int): void =
+  case+ d of
+  | @DOC(s) => let
+      val () = buf_set_len(s.lines, imul(v, 4))
+    in
+      fold@(d)
+    end
+
+fun d_set_nnodes(d: !Doc, v: int): void =
+  case+ d of
+  | @DOC(s) => let
+      val () = buf_set_len(s.nodes, imul(v, AST_NODE_WORDS * 4))
+    in
+      fold@(d)
+    end
 fun d_set_span(d: !Doc, v: int): void = document_field_set(d, DOC_FIELD_SPAN, v)
 
 implement doc_len(d) = d_len(d)
@@ -120,29 +154,18 @@ fun put_rhist(d: !Doc, h: Hist): void =
       hist_free(old)
     end
 
-fun gap_get(d: !Doc, i: int): int =
+(* The byte at logical position i: the physical position is i before the gap
+   and hi + (i - lo) after it. The gap buffer's logical length is its capacity
+   (gap_buf_make), so buf_peek is the total read: a position that is not a byte
+   of the document (i < 0 or i >= length) reads ~1, never a byte value. *)
+implement doc_byte(d, i) =
   case+ d of
   | @DOC(s) => let
-      val v = buf_get(s.gap, i)
+      val p = if i < s.lo then i else iadd(s.hi, isub(i, s.lo))
+      val v = buf_peek(s.gap, p)
     in
       fold@(d); v
     end
-
-fun gap_set(d: !Doc, i: int, v: int): void =
-  case+ d of
-  | @DOC(s) => let
-      val () = buf_set(s.gap, i, v)
-    in
-      fold@(d)
-    end
-
-implement doc_byte(d, i) = let
-  val lo = d_lo(d)
-  val hi = d_hi(d)
-  val p = if i < lo then i else iadd(hi, isub(i, lo))
-in
-  gap_get(d, p)
-end
 
 fun copy_bytes_forward(src: !Buf, so: int, dst: !Buf, dst0: int, n: int): void =
   buf_copy_range(dst, dst0, src, so, n)
@@ -160,7 +183,7 @@ fun gap_grow(d: !Doc, need: int): void = let
   val b0 = take_gap(d)
   val cap = buf_cap(b0)
   val want = imax(imul(cap, 2), iadd(iadd(len, need), 64))
-  val b1 = buf_make(want)
+  val b1 = gap_buf_make(want)
   val tail = isub(len, lo)
   val nhi = isub(want, tail)
   val () = copy_bytes_forward(b0, 0, b1, 0, lo)

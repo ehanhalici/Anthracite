@@ -56,7 +56,7 @@ datavtype Doc_ = DOC of @{
 , uhist= Hist, rhist= Hist
 , lo= int, hi= int, len= int
 , caret= int, anchor= int, cursor_active= int
-, nlines= int, nnodes= int, span= int
+, span= int
 , last_op= EditOp, typing_cnt= int, is_md= Toggle
 , ver= int, folds= Buf
 , flash_line= int, flash_start= int, flash_end= int, flash_time= lint, embed_level= int
@@ -64,17 +64,32 @@ datavtype Doc_ = DOC of @{
 , view_start= int, view_finish= int, parse_generation= int
 , regions= Buf, hidden= Buf
 }
+(* The gap buffer's logical length is its capacity: every byte of the allocation is
+   addressable, so buf_peek can serve the document read (doc_byte). The line
+   table's logical length is four bytes per line start and the node table's is
+   NODE_BYTES per node, so the counts nlines and nnodes are those lengths and no
+   second field can disagree with the table. *)
+fun gap_buf_make(n: int): Buf = let
+  val b = buf_make(n)
+  val () = buf_set_len(b, buf_cap(b))
+in b end
+
+fun lines_buf_make(): Buf = let
+  val b = buf_make(64 * 4)
+  val () = buf_set_len(b, 4)
+in b end
+
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume Doc = Doc_
 #include "data_ast/layout/private/doc_visual_owner.hats"
 #include "data_ast/layout/private/doc_visual_index_impl.hats"
 
 implement doc_open() = DOC(@{
-  gap= buf_make(DOC_OPEN_GAP_INITIAL_BYTES), lines= buf_make(64 * 4), nodes= buf_make(64 * AST_NODE_WORDS * 4), lay= layout_open(), visual= None_vt(), media= buf_make(0), anchors= buf_make(0)
+  gap= gap_buf_make(DOC_OPEN_GAP_INITIAL_BYTES), lines= lines_buf_make(), nodes= buf_make(64 * AST_NODE_WORDS * 4), lay= layout_open(), visual= None_vt(), media= buf_make(0), anchors= buf_make(0)
 , uhist= HNil(), rhist= HNil()
 , lo= 0, hi= 256, len= 0
 , caret= 0, anchor= 0, cursor_active= 0
-, nlines= 1, nnodes= 0, span= 0
+, span= 0
 , last_op= OpNone, typing_cnt= 0, is_md= On
 , ver= 0, folds= buf_make(64 * 4)
 , flash_line= ~1, flash_start= 0, flash_end= 0, flash_time= 0L, embed_level= 0
@@ -206,25 +221,66 @@ implement fold_count(d) =
       fold@(d); n
     end
 
-fun fold_get(d: !Doc, idx: int): int =
-  case+ d of
-  | @DOC(s) => let
-      val v = buf_get32(s.folds, idx)
-    in
-      fold@(d); v
-    end
+(* The fold table: one word per folded offset, the count is the logical length
+   divided by 4. Every walk runs over the table opened as a BufN: the logical
+   length m is at most the capacity (an index fact of bufn_len), a word i is
+   read or written only under 4*i + 4 <= m, and the metric is the bytes left
+   (m - 4*i), so no index is checked and nothing can fail. *)
+fun folds_has_at{c,m,i:nat | m <= c; 4*i <= m} .<m-4*i>. (
+  b: !BufN(c), m: int(m), i: int(i), off: int
+): bool =
+  if 4*i + 4 <= m then
+    (if ieq(bufn_get32(b, i), off) then true else folds_has_at(b, m, i + 1, off))
+  else false
 
-fun fold_set(d: !Doc, idx: int, v: int): void =
-  case+ d of
-  | @DOC(s) => let
-      val () = word_store(s.folds, idx, v)
-    in
-      fold@(d)
-    end
+(* The index of the first word equal to off, or ~1. *)
+fun folds_find_at{c,m,i:nat | m <= c; 4*i <= m} .<m-4*i>. (
+  b: !BufN(c), m: int(m), i: int(i), off: int
+): [r:int | r >= ~1; r < 0 || 4*r + 4 <= m] int(r) =
+  if 4*i + 4 <= m then
+    (if ieq(bufn_get32(b, i), off) then i else folds_find_at(b, m, i + 1, off))
+  else ~1
 
-fun fold_has_left {k:nat} .<k>. (left: int(k), d: !Doc, off: int, i: int, n: int): bool =
-  if left = 0 then false else (
-    if i >= n then false
-    else if ieq(fold_get(d, i), off) then true
-    else fold_has_left(left - 1, d, off, iadd(i, 1), n)
-  )
+(* Close the gap left by word j: every later word moves down by one. *)
+fun folds_shift_down{c,m,j:nat | m <= c; 4*j + 4 <= m} .<m-4*j>. (
+  b: !BufN(c), m: int(m), j: int(j)
+): void =
+  if 4*j + 8 <= m then let
+    val () = bufn_set32(b, j, bufn_get32(b, j + 1))
+  in folds_shift_down(b, m, j + 1) end else ()
+
+fun folds_del_open{c:nat}(b: !BufN(c), off: int): void = let
+  val m = bufn_len(b)
+  val r = folds_find_at(b, m, 0, off)
+in
+  if r >= 0 then let
+    val () = folds_shift_down(b, m, r)
+  in bufn_set_len(b, m - 4) end else ()
+end
+
+(* Every word at or after `at` moves by delta. *)
+fun folds_shift_at{c,m,i:nat | m <= c; 4*i <= m} .<m-4*i>. (
+  b: !BufN(c), m: int(m), i: int(i), at: int, delta: int
+): void =
+  if 4*i + 4 <= m then let
+    val v = bufn_get32(b, i)
+    val () = if v >= at then bufn_set32(b, i, iadd(v, delta)) else ()
+  in folds_shift_at(b, m, i + 1, at, delta) end else ()
+
+(* One pass over the words with a read cursor r and a write cursor w <= r: words
+   before the edit stay, words inside the deleted span [at, at + del) are
+   dropped, later words move by ins - del. The result is the number of words kept. *)
+fun folds_edit_at{c,m,r,w:nat | m <= c; 4*r <= m; w <= r} .<m-4*r>. (
+  b: !BufN(c), m: int(m), r: int(r), w: int(w), at: int, del: int, ins: int
+): [k:nat | 4*k <= m] int(k) =
+  if 4*r + 4 <= m then let
+    val off = bufn_get32(b, r)
+  in
+    if ilt(off, at) then let
+      val () = bufn_set32(b, w, off)
+    in folds_edit_at(b, m, r + 1, w + 1, at, del, ins) end
+    else if ilt(off, iadd(at, del)) then folds_edit_at(b, m, r + 1, w, at, del, ins)
+    else let
+      val () = bufn_set32(b, w, iadd(off, isub(ins, del)))
+    in folds_edit_at(b, m, r + 1, w + 1, at, del, ins) end
+  end else w

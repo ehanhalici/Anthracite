@@ -37,10 +37,23 @@ in
   end
 end
 
+(* The start of line i. A line that is not in the table (i < 0 or i >= the line
+   count, which is the table's logical length / 4) has no start: 0, as the
+   interface documents. The word is read under 4*i + 4 <= the logical length,
+   which the owner type bounds by the capacity. *)
+fun line_word_in{c:nat}(lines: !BufN(c), i: int): int = let
+  val m = bufn_len(lines)
+  val [k:int] k = airlock_int(i)
+in
+  if k >= 0 then (if 4*k + 4 <= m then bufn_get32(lines, k) else 0) else 0
+end
+
 implement doc_line_start(d, i) =
   case+ d of
   | @DOC(s) => let
-      val v = if i >= 0 andalso i < s.nlines then buf_get32(s.lines, i) else 0
+      val () = buf_index_var(s.lines)
+      val v = line_word_in(s.lines, i)
+      val () = buf_unindex_var(s.lines)
     in
       fold@(d); v
     end
@@ -60,7 +73,7 @@ implement doc_layout_store_line(d, line, y, step) =
 implement doc_line_y(d, i) =
   case+ d of
   | @DOC(s) => let
-      val v = layout_line_y(s.lay, i, s.nlines)
+      val v = layout_line_y(s.lay, i, idiv(buf_len(s.lines), 4))
     in
       fold@(d); v
     end
@@ -68,7 +81,7 @@ implement doc_line_y(d, i) =
 implement doc_line_step(d, i) =
   case+ d of
   | @DOC(s) => let
-      val v = layout_line_step(s.lay, i, s.nlines)
+      val v = layout_line_step(s.lay, i, idiv(buf_len(s.lines), 4))
     in
       fold@(d); v
     end
@@ -96,22 +109,32 @@ fun store_line_start(lines: &Buf >> Buf, ln: int, off: int): void = let
 in
 end
 
-fun gap_byte_at(gap: !Buf, lo: int, hi: int, i: int): int =
-  if ilt(i, lo) then buf_get(gap, i)
-  else buf_get(gap, iadd(hi, isub(i, lo)))
-
-fun rebuild_scan_left {k:nat} .<k>. (left: int(k), lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, i: int, ln: int): int =
-  if left = 0 then ln else (
-    if ige(i, n) then ln
-    else if ieq(gap_byte_at(gap, lo, hi, i), 10) then let
-      val () = store_line_start(lines, ln, iadd(i, 1))
+(* Line starts of the physical byte range [from, to) of the gap buffer: each
+   newline at physical position r starts a line at logical position
+   r + base + 1. buf_find_byte is the total scan (its result is ~1 or an index
+   inside the range), so no byte offset is checked here; left is the range still
+   to scan, every hit consumes at least one position. *)
+fun rebuild_phys_left {k:nat} .<k>. (
+  left: int(k), lines: &Buf >> Buf, gap: !Buf, from: int, to: int, base: int, ln: int
+): int =
+  if left = 0 then ln else let
+    val [f:int] f = airlock_int(from)
+    val [t:int] t = airlock_int(to)
+    val r = buf_find_byte(gap, f, t, 10)
+  in
+    if r < 0 then ln else let
+      val () = store_line_start(lines, ln, iadd(iadd(r, base), 1))
     in
-      rebuild_scan_left(left - 1, lines, gap, lo, hi, n, iadd(i, 1), iadd(ln, 1))
+      rebuild_phys_left(left - 1, lines, gap, iadd(r, 1), to, base, iadd(ln, 1))
     end
-    else rebuild_scan_left(left - 1, lines, gap, lo, hi, n, iadd(i, 1), ln)
-  )
+  end
 
-fun rebuild_scan(lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, i: int, ln: int): int = rebuild_scan_left(airlock_nat(imax(0, isub(n, i))), lines, gap, lo, hi, n, i, ln)
+fun rebuild_scan(lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, ln: int): int = let
+  val ln1 = rebuild_phys_left(airlock_nat(imax(0, lo)), lines, gap, 0, lo, 0, ln)
+  val after = iadd(hi, isub(n, lo))
+in
+  rebuild_phys_left(airlock_nat(imax(0, isub(after, hi))), lines, gap, hi, after, isub(lo, hi), ln1)
+end
 
 fun rebuild_lines(d: !Doc): void =
   case+ d of
@@ -121,9 +144,9 @@ fun rebuild_lines(d: !Doc): void =
       val hi = s.hi
       val () = if buf_cap(s.lines) < 4096 then buf_resize(s.lines, 4096) else ()
       val () = lines_put(s.lines, 0, 0)
-      val ln = rebuild_scan(s.lines, s.gap, lo, hi, n, 0, 1)
+      val ln = rebuild_scan(s.lines, s.gap, lo, hi, n, 1)
     in
-      s.nlines := ln;
+      buf_set_len(s.lines, imul(ln, 4));
       fold@(d)
     end
 
