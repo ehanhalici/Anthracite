@@ -8,8 +8,9 @@ fun normalization_order_span{c,t,s:nat | t <= c; s < t}(classes: !BufN(c), t: in
 fun normalization_order_maximum{c,t:nat | t <= c}(classes: !BufN(c), t: int(t)): int
 (* Sorts the segment [s, s+z) of the n scalars by class (stable counting sort).
    The caller proves the segment inside the columns and the permutation
-   capacity p covering z words. *)
+   capacity p covering z words. false: the stored counters or permutation words
+   were inconsistent and the segment is rejected (the columns are then unspecified). *)
 fun normalization_order_segment{n,c,p,s,z:nat | n <= c; s+z <= n; 4*z <= p}(
-  cols: !ScalarCols(n), classes: !BufN(c), permutation: !BufN(p), counters: !BufN(1024), s: int(s), z: int(z)): void
+  cols: !ScalarCols(n), classes: !BufN(c), permutation: !BufN(p), counters: !BufN(1024), s: int(s), z: int(z)): bool
 fun normalization_order_permute{n,c,p,s,z:nat | n <= c; s+z <= n; 4*z <= p}(
-  cols: !ScalarCols(n), classes: !BufN(c), permutation: !BufN(p), s: int(s), z: int(z)): void
+  cols: !ScalarCols(n), classes: !BufN(c), permutation: !BufN(p), s: int(s), z: int(z)): bool

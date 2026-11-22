@@ -46,22 +46,20 @@ fun propagate_edge(draft: !NormalizationDraft, graph: !NormalizationGraph, edge:
   val () = normalization_draft_update(draft,parent,stored)
 in if ready then norm_graph_push(graph,parent) else () end
 
-(* invariant: edge/node chains are acyclic and bounded by the edge count *)
-fun graph_exhausted(): void = anth_die_void()
-
+(* false: an edge chain or the queue outran its bound (a cycle): the graph is rejected. *)
 fun propagate {n:nat} .<n>. (
   n: int(n), draft: !NormalizationDraft, graph: !NormalizationGraph, edge: int, value: NormalizationRow
-): void = if ilt(edge,0) then () else if n = 0 then graph_exhausted() else let
+): bool = if ilt(edge,0) then true else if n = 0 then false else let
   val () = propagate_edge(draft,graph,edge,value)
 in propagate(n-1,draft,graph,norm_graph_next(graph,edge),value) end
 
-fun queue {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, graph: !NormalizationGraph): void = let
+fun queue {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, graph: !NormalizationGraph): bool = let
   val node = norm_graph_pop(graph)
-in if ilt(node,0) then () else if n = 0 then graph_exhausted() else let
+in if ilt(node,0) then true else if n = 0 then false else let
     val value = normalization_draft_row(draft,node)
     val edge = norm_graph_head(graph,node)
-    val () = propagate(airlock_nat(iadd(normalization_draft_mappings(draft),1)),draft,graph,edge,value)
-  in queue(n-1,draft,graph) end end
+    val settled = propagate(airlock_nat(iadd(normalization_draft_mappings(draft),1)),draft,graph,edge,value)
+  in if settled then queue(n-1,draft,graph) else false end end
 
 fun lengths_valid {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, i: int): bool =
   if n = 0 then true else let
@@ -72,7 +70,7 @@ implement normalization_draft_graph(draft) = let
   val n = normalization_draft_count(draft)
   val graph = norm_graph_make(n,normalization_draft_mappings(draft))
   val () = build(airlock_nat(n),draft,graph,0)
-  val () = queue(airlock_nat(iadd(n,1)),draft,graph)
-  val complete = ieq(norm_graph_processed(graph),n) andalso lengths_valid(airlock_nat(n),draft,0)
+  val queued = queue(airlock_nat(iadd(n,1)),draft,graph)
+  val complete = queued andalso norm_graph_valid(graph) andalso ieq(norm_graph_processed(graph),n) andalso lengths_valid(airlock_nat(n),draft,0)
   val () = norm_graph_dispose(graph)
 in complete end

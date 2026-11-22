@@ -1,18 +1,19 @@
 #include "data_text/script/script_items_internal.hats"
-#include "data_text/unicode/buf_view.hats"
-(* invariant: the bounds field marks a boundary at the end of the text *)
-fun script_cluster_failed(): int = anth_die_int()
-fun finish{n:nat} .<n>. (left: int(n),bounds: &Buf >> _,index: int): int =
-  if left = 0 then script_cluster_failed() else if ieq(field_get(bounds,index),1) then index
-  else finish(left-1,bounds,iadd(index,1))
+(* The first boundary mark at or after index; the bounds hold m+1 marks, so
+   every probe is a proven byte offset. false: no mark up to the end. *)
+fun scan{m,b,i:nat | m+1 <= b; i <= m} .<m-i>. (bounds: !BufN(b),m: int(m),index: int(i)): [j:int | i <= j; j <= m] @(bool,int(j)) =
+  if bufn_get(bounds,index) = 1 then @(true,index)
+  else if index < m then scan(bounds,m,index+1) else @(false,index)
 fun representative{n:nat} .<n>. (left: int(n),data: !ScriptData,text: !ScalarText,index: int,saved: ScriptSet): ScriptSet =
   if left = 0 then saved else let val set=script_data_set(data,scalar_value(text,index))
     val ordinary=ieq(set.script.code,SCRIPT_COMMON) orelse ieq(set.script.code,SCRIPT_INHERITED)
   in if not(ordinary) then set else let val next=if script_items_wild(saved) andalso not(script_items_wild(set)) then set else saved
     in representative(left-1,data,text,iadd(index,1),next) end end
-implement script_items_cluster(data,text,w,start) = let
-  val endpos=(case+ w of | @ScriptItemsWorkspace(output,bounds,stack,heads,candidates,n) =>
-    let val e=finish(airlock_nat(isub(n,start)),bounds,iadd(start,1)) prval () = fold@(w) in e end)
-  val base=script_data_set(data,scalar_value(text,start))
-  val set=representative(airlock_nat(isub(endpos,start)),data,text,start,base)
-in @{first=start,finish=endpos,set=set} end
+fun grouped{i,j:nat | i < j}(data: !ScriptData,text: !ScalarText,start: int(i),finish: int(j)): ScriptSet =
+  representative(finish-start,data,text,start,script_data_set(data,scalar_value(text,start)))
+fun probe{m,n,k,i:nat | i < m}(w: !ScriptItemsWorkspace(m,n,k),m: int(m),start: int(i)): [j:int | i < j; j <= m] @(bool,int(j)) =
+  case+ w of | @ScriptItemsWorkspace(output,bounds,stack,heads,candidates) =>
+    let val r = scan(bounds,m,start+1) prval () = fold@(w) in r end
+implement script_items_cluster{m,n,k,i}(data,text,w,m,start) = let
+  val @(found,finish) = probe(w,m,start)
+in @(found,finish,grouped(data,text,start,finish)) end

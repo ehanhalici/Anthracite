@@ -9,11 +9,13 @@ staload "data_text/normalization/normalization_engine.sats"
 fun decomposed(data: !NormalizationData,text: !ScalarText,start: int,finish: int,scope: DecompositionScope): NormalizationResult =
   case+ normalization_decompose_range(data,text,start,finish,scope) of
   | ~ExpansionRejected(e) => CannotNormalize(e)
-  | ~ExpandedText(expanded) => NormalizedText(normalization_finish(normalization_order(data,expanded)))
+  | ~ExpandedText(expanded) => (case+ normalization_order(data,expanded) of
+    | ~OrderRejected(e) => CannotNormalize(e) | ~OrderedText(ordered) => NormalizedText(normalization_finish(ordered)))
 fun composed(data: !NormalizationData,text: !ScalarText,start: int,finish: int,scope: DecompositionScope): NormalizationResult =
   case+ normalization_decompose_range(data,text,start,finish,scope) of
   | ~ExpansionRejected(e) => CannotNormalize(e)
-  | ~ExpandedText(expanded) => NormalizedText(normalization_compose(data,normalization_order(data,expanded)))
+  | ~ExpandedText(expanded) => (case+ normalization_order(data,expanded) of
+    | ~OrderRejected(e) => CannotNormalize(e) | ~OrderedText(ordered) => NormalizedText(normalization_compose(data,ordered)))
 implement normalization_apply_range(data,text,start,finish,form) = case+ form of
   | NFC() => composed(data,text,start,finish,CanonicalScope())
   | NFD() => decomposed(data,text,start,finish,CanonicalScope())

@@ -5,7 +5,7 @@ staload "data_text/utf8/utf8.sats"
 datatype NormalizationForm = NFC | NFD | NFKC | NFKD
 datatype DecompositionScope = CanonicalScope | CompatibilityScope
 datatype DecompositionKind = NoMapping | CanonicalMapping | CompatibilityMapping
-datatype NormalizationErrorReason = NormIoReason | NormHeaderReason | NormRangesReason | NormGraphReason | NormSourceReason | NormLengthReason
+datatype NormalizationErrorReason = NormIoReason | NormHeaderReason | NormRangesReason | NormGraphReason | NormSourceReason | NormLengthReason | NormInternalReason
 typedef NormalizationError = @{reason=NormalizationErrorReason, detail=int}
 
 typedef NormalizationHeader = @{rows=int, mappings=int, pairs=int, expansion=int, depth=int}

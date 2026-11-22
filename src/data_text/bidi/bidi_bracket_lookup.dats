@@ -20,19 +20,21 @@ implement bidi_bracket_canonical(cp) = if ieq(cp,9002) then 12297 else cp
 fun row_word{c,n:nat | 12*n <= c}{r:nat | r < n}{f:nat | f < 3}(rows: !BufN(c), count: int(n), r: int(r), field: int(f)): int =
   bufn_get32(rows, 3*r + field)
 (* Row of cp by binary search, ~1 when absent. *)
-fun find{c,n:nat | 12*n <= c}{low,high:nat | low <= high; high <= n} .<high-low>. (rows: !BufN(c), count: int(n), cp: int, low: int(low), high: int(high)): int =
+fun find{c,n:nat | 12*n <= c}{low,high:nat | low <= high; high <= n} .<high-low>. (rows: !BufN(c), count: int(n), cp: int, low: int(low), high: int(high)): [i:int | ~1 <= i; i < n] int(i) =
   if low >= high then ~1 else let
     val mid = low + (high - low) / 2
   in let val value = row_word(rows, count, mid, 0) in
     if ilt(cp,value) then find(rows,count,cp,low,mid)
     else if igt(cp,value) then find(rows,count,cp,mid + 1,high) else mid end end
 
+implement bidi_bracket_slot(rows,count,cp) = find(rows,count,cp,0,count)
+implement bidi_bracket_row(rows,count,slot) =
+  @{kind=bidi_bracket_kind_of(row_word(rows,count,slot,2)),paired=row_word(rows,count,slot,1)}
 implement bidi_bracket_index(data,cp) = let val+ BidiBrackets(rows,count)=data
-in find(rows,count,cp,0,count) end
+in bidi_bracket_slot(rows,count,cp) end
 implement bidi_bracket_info(data,cp) = let
   val+ BidiBrackets(rows,count) = data
-  val index = airlock_int(find(rows,count,cp,0,count))
-in if index < 0 then @{kind=NoBracket(),paired=cp} else if index >= count then @{kind=NoBracket(),paired=cp}
-  else @{kind=bidi_bracket_kind_of(row_word(rows,count,index,2)),paired=row_word(rows,count,index,1)} end
+  val slot = bidi_bracket_slot(rows,count,cp)
+in if slot < 0 then @{kind=NoBracket(),paired=cp} else bidi_bracket_row(rows,count,slot) end
 
 implement bidi_brackets_dispose(data) = let val+ ~BidiBrackets(rows,count) = data in bufn_free(rows) end

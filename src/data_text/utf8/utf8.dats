@@ -7,14 +7,15 @@ staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
 #include "data_text/unicode/buf_slot.hats"
-fun decode_owned(source: !Buf,length: int,m: Utf8Measure): ScalarText = let
+fun decode_owned(source: !Buf,length: int,m: Utf8Measure): DecodeResult = let
   val count=airlock_nat(m.count)
   val [a:int] values=alloc(4*count)
   val [b:int] starts=alloc(4*count)
   val [c:int] ends=alloc(4*count)
-  val ()=utf8_store(source,length,values,starts,ends,count)
-in ScalarText(buf_index_close(values),buf_index_close(starts),buf_index_close(ends),count,m.errors) end
+  val stored=utf8_store(source,length,values,starts,ends,count)
+in if stored then DecodedText(ScalarText(buf_index_close(values),buf_index_close(starts),buf_index_close(ends),count,m.errors))
+  else let val ()=bufn_free(values) and ()=bufn_free(starts) and ()=bufn_free(ends) in InvalidTextSpan() end end
 implement text_decode(source,length) =
   if ilt(length,0) orelse igt(length,buf_cap(source)) orelse igt(length,MAX_REC_FUEL)
   then InvalidTextSpan()
-  else DecodedText(decode_owned(source,length,utf8_measure(source,length)))
+  else decode_owned(source,length,utf8_measure(source,length))

@@ -34,6 +34,6 @@ implement script_source_compile(aliases,path,output) = case+ text_file_read(path
     val b = buf_index_open(b0)
     var dense: Buf = buf_make(SCRIPT_DENSE_BYTES)
     val valid = dense_fill(aliases,b,dense)
-    val written = valid andalso property_write(ScriptProperty(),dense,output)
+    val written = if valid then property_write(ScriptProperty(),dense,output) else false
     val ()=bufn_free(b) and ()=buf_free(dense)
   in written end

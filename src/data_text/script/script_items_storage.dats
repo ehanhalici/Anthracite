@@ -1,17 +1,28 @@
 #include "data_text/script/script_items_internal.hats"
-fun finish(w: ScriptItemsWorkspace,status: ScriptItemsStatus): ScriptItemsRead = let
-  val+ ~ScriptItemsWorkspace(output,bounds,stack,heads,candidates,n)=w
-  val ()=buf_free(bounds) and ()=buf_free(stack) and ()=buf_free(heads) and ()=buf_free(candidates)
-in case+ status of | ScriptItemsReady() => ScriptItemsAccepted(ScriptItems(output,n))
-  | ScriptItemsCapacity() => let val ()=buf_free(output) in ScriptItemsRejected(status) end end
+#include "data_text/unicode/buf_slot.hats"
+fun finish{m,n,k:nat}(w: ScriptItemsWorkspace(m,n,k),status: ScriptItemsStatus,count: int): ScriptItemsRead = let
+  val+ ~ScriptItemsWorkspace(output,bounds,stack,heads,candidates)=w
+  val ()=bufn_free(bounds) and ()=bufn_free(stack) and ()=bufn_free(heads) and ()=bufn_free(candidates)
+in case+ status of | ScriptItemsReady() => ScriptItemsAccepted(ScriptItems(buf_index_close(output),count))
+  | ScriptItemsCapacity() => let val ()=bufn_free(output) in ScriptItemsRejected(status) end end
+fun workspace{m,n,k,c:nat | 12*n <= c}(data: !ScriptData,bidi: !PropertyMap(2),text: !ScalarText,rows: !BufN(c),
+  total: int(n),m: int(m),k: int(k),bounds: [b:nat | m+1 <= b] BufN(b),remaining: &int >> int): ScriptItemsRead = let
+  val [o:int] output=alloc(4*m) val [s:int] stack=alloc(12*m) val [h:int] heads=alloc(4*total)
+  val [q:int] candidates=alloc(4*k)
+  val w=ScriptItemsWorkspace(output,bounds,stack,heads,candidates)
+  val ()=script_items_pair_reset(w,total)
+  val status=script_items_walk(data,bidi,text,rows,total,w,m,k,remaining)
+in finish(w,status,m) end
+(* The boundary marks cover m+1 positions; anything shorter is rejected, not read. *)
+fun marked{m,n,k,c:nat | 12*n <= c}(data: !ScriptData,bidi: !PropertyMap(2),text: !ScalarText,rows: !BufN(c),
+  total: int(n),m: int(m),k: int(k),bounds: [b:nat] BufN(b),remaining: &int >> int): ScriptItemsRead =
+  if bufn_capacity(bounds) >= m+1 then workspace(data,bidi,text,rows,total,m,k,bounds,remaining)
+  else let val ()=bufn_free(bounds) in ScriptItemsRejected(ScriptItemsCapacity()) end
 fun allocated(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),text: !ScalarText,
-  brackets: !BidiBrackets,remaining: &int >> int): ScriptItemsRead = let val count=scalar_count(text)
-  val+ BidiBrackets(rows,total)=brackets val capacity=script_data_capacity(data)
-  val w=ScriptItemsWorkspace(buf_make(imul(count,4)),grapheme_boundaries(db,text),
-    buf_make(imul(count,12)),buf_make(imul(total,4)),buf_make(imul(capacity,4)),count)
-  val ()=script_items_pair_reset(w)
-  val status=script_items_walk(data,bidi,text,brackets,w,remaining)
-in finish(w,status) end
+  brackets: !BidiBrackets,remaining: &int >> int): ScriptItemsRead = let
+  val+ BidiBrackets(rows,total)=brackets
+  val [m:int] m=airlock_nat(scalar_count(text)) val [k:int] k=airlock_nat(script_data_capacity(data))
+in marked(data,bidi,text,rows,total,m,k,buf_index_open(grapheme_boundaries(db,text)),remaining) end
 fun checked(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),text: !ScalarText,
   brackets: !BidiBrackets,remaining: &int >> int): ScriptItemsRead = let
   val count=scalar_count(text) val capacity=script_data_capacity(data)
