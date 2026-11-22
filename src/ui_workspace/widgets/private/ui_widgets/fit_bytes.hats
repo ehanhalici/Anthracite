@@ -15,16 +15,12 @@ fun fit_bytes_m {c:nat}{i,n:int | 0 <= i; i <= n; n <= c} .<n - i>. (f: !Font, r
     end
   end else last_fit
 
-fun fit_indexed {c:nat} (f: !Font, r: !Rend, p: ptr, src: !BufN(c), cap: int(c), n: int, max_w: int): int = let
-  val sn = airlock_int(n)
-in
-  if sn < 0 then 0 else if sn <= cap then fit_bytes_m(f, r, p, src, sn, max_w, 0, 0) else 0
-end
-
+(* The copy was made for n bytes; bufn_ensure states n <= capacity as a static index. *)
 fun fit_in_copy(f: !Font, r: !Rend, p: ptr, copy: &Buf >> _, n: int, max_w: int): int = let
+  val sn = airlock_nat(n)
   val () = buf_index_var(copy)
-  val cap = bufn_capacity(copy)
-  val fit = fit_indexed(f, r, p, copy, cap, n, max_w)
+  val () = bufn_ensure(copy, sn)
+  val fit = fit_bytes_m(f, r, p, copy, sn, max_w, 0, 0)
   val () = buf_unindex_var(copy)
 in fit end
 

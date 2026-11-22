@@ -100,13 +100,13 @@ fun sanitize_plain_paste_in{c,i,j,rem:nat | j <= i; i + rem <= c} .<rem>. (
     else sanitize_plain_paste_in(b, i + 1, j, rem - 1)
   end
 
-fun sanitize_plain_paste_checked{c:nat}(b: !BufN(c), n: int): int = let
-  val m = airlock_nat(n)
-in if m <= bufn_capacity(b) then sanitize_plain_paste_in(b, 0, 0, m) else 0 end
-
+(* The read count never exceeds the scratch capacity (plat_read_buf fills at most
+   cap bytes); bufn_ensure states that as a static index (a no-op while it holds). *)
 fun sanitize_plain_paste_m(b: &Buf >> _, n: int): int = let
+  val m = airlock_nat(n)
   val () = buf_index_var(b)
-  val r = sanitize_plain_paste_checked(b, n)
+  val () = bufn_ensure(b, m)
+  val r = sanitize_plain_paste_in(b, 0, 0, m)
   val () = buf_unindex_var(b)
 in r end
 

@@ -115,8 +115,9 @@ fun selftest_named_tab(tabs: Tabs,path: string,title: string): Tabs = let
 in tabs_append(tabs,document,path_buffer,title_buffer,0) end
 
 (* The first three bytes of a pane table, read after one capacity test. *)
-fun first_three_in{c:nat}(b: !BufN(c)): @(int, int, int) =
-  if bufn_capacity(b) >= 3 then @(bufn_get(b, 0), bufn_get(b, 1), bufn_get(b, 2)) else @(~1, ~1, ~1)
+fun first_three_in{c:nat}(b: &BufN(c) >> BufN(c2)): #[c2:nat] @(int, int, int) = let
+  val () = bufn_ensure(b, 3)
+in @(bufn_get(b, 0), bufn_get(b, 1), bufn_get(b, 2)) end
 fun first_three(b: &Buf >> _): @(int, int, int) = let
   val () = buf_index_var(b)
   val r = first_three_in(b)
@@ -124,13 +125,12 @@ fun first_three(b: &Buf >> _): @(int, int, int) = let
 in r end
 
 (* One tree metadata row (depth 0, dir 1, text 0..3): four proven writes. *)
-fun fill_session_row_in{c:nat}(m: !BufN(c)): void =
-  if bufn_capacity(m) >= 16 then let
-    val () = bufn_set32(m, 0, 0)
-    val () = bufn_set32(m, 1, 1)
-    val () = bufn_set32(m, 2, 0)
-  in bufn_set32(m, 3, 3) end
-  else ()
+fun fill_session_row_in{c:nat}(m: &BufN(c) >> BufN(c2)): #[c2:nat] void = let
+  val () = bufn_ensure(m, 16)
+  val () = bufn_set32(m, 0, 0)
+  val () = bufn_set32(m, 1, 1)
+  val () = bufn_set32(m, 2, 0)
+in bufn_set32(m, 3, 3) end
 fun fill_session_row(meta: &Buf >> _): void = let
   val () = buf_index_var(meta)
   val () = fill_session_row_in(meta)

@@ -258,9 +258,10 @@ implement visual_wrap_build(f,r,d,rows,exact) = fill(f,r,d,rows,exact)
    storage, chosen pending lines are shaped in place. Row indices after the
    first shaped line shift, so cached plans from there on are dropped first. *)
 (* Line `line` spans rows [first, next): the two words are one checked record. *)
-fun line_pair_in{c:nat}(lines: !BufN(c),line: int): @(int,int) = let
+fun line_pair_in{c:nat}(lines: &BufN(c) >> BufN(c2),line: int): #[c2:nat] @(int,int) = let
   val k=airlock_nat(line)
-in if bufn_capacity(lines) >= 4*k+8 then @(bufn_get32(lines,k),bufn_get32(lines,k+1)) else @(0,0) end
+  val ()=bufn_ensure(lines,4*k+8)
+in @(bufn_get32(lines,k),bufn_get32(lines,k+1)) end
 fun line_pair(lines: &Buf >> _,line: int): @(int,int) = let
   val ()=buf_index_var(lines)
   val r=line_pair_in(lines,line)
@@ -350,19 +351,20 @@ in paragraph end
 macdef SHAPED_LINE_WORDS = 2
 macdef SHAPED_LINE_FIRST = 0
 macdef SHAPED_LINE_COUNT = 1
-(* Line l owns words 2l and 2l + 1; the capacity test proves the write. *)
-fun shaped_clear{c,n,l:nat} .<n>. (left: int(n),index: !BufN(c),line: int(l)): void =
+(* Line l owns words 2l and 2l + 1; the caller states 8 * (l + n) <= c once. *)
+fun shaped_clear{c,n,l:nat | 8*(l+n) <= c} .<n>. (left: int(n),index: !BufN(c),line: int(l)): void =
   if left = 0 then ()
-  else if bufn_capacity(index) >= SHAPED_LINE_WORDS*4*line + SHAPED_LINE_WORDS*4 then let
+  else let
     val ()=bufn_set32(index,SHAPED_LINE_WORDS*line+SHAPED_LINE_COUNT,~1)
   in shaped_clear(left-1,index,line+1) end
-  else ()  (* invariant: the index holds two words per line *)
 implement visual_shaped_make(lines) = let
   val n=imax(0,lines) val bytes=imul(imax(1,imul(n,SHAPED_LINE_WORDS)),WORD32_BYTES)
-  val index0=buf_make(bytes) val ()=buf_set_len(index0,bytes)
-  val [c:int] opened=buf_index_open(index0)
-  val ()=shaped_clear(airlock_nat(n),opened,0)
-  val index=buf_index_close(opened)
+  var index=buf_make(bytes) val ()=buf_set_len(index,bytes)
+  val m=airlock_nat(n)
+  val ()=buf_index_var(index)
+  val ()=bufn_ensure(index,8*m)
+  val ()=shaped_clear(m,index,0)
+  val ()=buf_unindex_var(index)
 in VisualShaped(buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES),index,visual_paragraphs_make(n),0) end
 implement visual_shaped_dispose(shaped) = let val+ ~VisualShaped(rows,index,paragraphs,count)=shaped
   val ()=buf_free(rows) val ()=buf_free(index)
@@ -375,29 +377,28 @@ fun shift_rows{c,n,r:nat | 36*(r+n) <= c} .<n>. (left: int(n),out: !BufN(c),row:
     val ()=bufn_set32(out,9*row+VISUAL_ROW_FINISH,iadd(a,bufn_get32(out,9*row+VISUAL_ROW_FINISH)))
     val ()=bufn_set32(out,9*row+VISUAL_ROW_LINE,line)
   in shift_rows(left-1,out,row+1,a,line) end
-fun shift_span{c:nat}(out: !BufN(c),first: int,count: int,a: int,line: int): void = let
+fun shift_span{c:nat}(out: &BufN(c) >> BufN(c2),first: int,count: int,a: int,line: int): #[c2:nat] void = let
   val r=airlock_nat(first) val n=airlock_nat(count)
-in if not(ieq(VISUAL_ROW_WORDS,9)) then ()
-  else if bufn_capacity(out) >= 36*(r+n) then shift_rows(n,out,r,a,line) else () end
+  val ()=bufn_ensure(out,36*(r+n))
+in shift_rows(n,out,r,a,line) end
 fun shift_rows_of(out: &Buf >> _,first: int,count: int,a: int,line: int): void = let
   val ()=buf_index_var(out)
   val ()=shift_span(out,first,count,a,line)
 in buf_unindex_var(out) end
 (* Line record (first, count): one checked record, two proven writes. *)
-fun shaped_note_in{c:nat}(index: !BufN(c),line: int,first: int,count: int): void = let
+fun shaped_note_in{c:nat}(index: &BufN(c) >> BufN(c2),line: int,first: int,count: int): #[c2:nat] void = let
   val k=airlock_nat(imul(line,SHAPED_LINE_WORDS))
-in if bufn_capacity(index) >= 4*k+4*SHAPED_LINE_WORDS then let
-    val ()=bufn_set32(index,k+SHAPED_LINE_FIRST,first)
-  in bufn_set32(index,k+SHAPED_LINE_COUNT,count) end
-  else () end
+  val ()=bufn_ensure(index,4*k+4*SHAPED_LINE_WORDS)
+  val ()=bufn_set32(index,k+SHAPED_LINE_FIRST,first)
+in bufn_set32(index,k+SHAPED_LINE_COUNT,count) end
 fun shaped_note(index: &Buf >> _,line: int,first: int,count: int): void = let
   val ()=buf_index_var(index)
   val ()=shaped_note_in(index,line,first,count)
 in buf_unindex_var(index) end
-fun shaped_line_in{c:nat}(index: !BufN(c),line: int): @(int,int) = let
+fun shaped_line_in{c:nat}(index: &BufN(c) >> BufN(c2),line: int): #[c2:nat] @(int,int) = let
   val k=airlock_nat(imul(line,SHAPED_LINE_WORDS))
-in if bufn_capacity(index) >= 4*k+4*SHAPED_LINE_WORDS then @(bufn_get32(index,k+SHAPED_LINE_FIRST),bufn_get32(index,k+SHAPED_LINE_COUNT))
-  else @(0,~1) end
+  val ()=bufn_ensure(index,4*k+4*SHAPED_LINE_WORDS)
+in @(bufn_get32(index,k+SHAPED_LINE_FIRST),bufn_get32(index,k+SHAPED_LINE_COUNT)) end
 fun shaped_line(shaped: !VisualShaped,line: int): @(int,int) = let
   val+ @VisualShaped(rows,index,paragraphs,count)=shaped
   val ()=buf_index_var(index)

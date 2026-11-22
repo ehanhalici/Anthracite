@@ -60,15 +60,16 @@ typedef DownHit = @{
 }
 
 (* First tab of [i, min(len, n)) in the pane, ~1 when none: i < n is proven. *)
-fun pane_first_in{n:nat}{i:nat | i <= n} .<n - i>. (b: !BufN(n), pane: int, i: int(i)): int =
-  if i >= bufn_capacity(b) then ~1
-  else if i >= bufn_len(b) then ~1
+fun pane_first_in{n,l:nat | l <= n}{i:nat | i <= l} .<l - i>. (b: !BufN(n), pane: int, i: int(i), l: int(l)): int =
+  if i >= l then ~1
   else if bufn_get(b, i) = pane then i
-  else pane_first_in(b, pane, i + 1)
+  else pane_first_in(b, pane, i + 1, l)
 
 fun tab_pane_find_first(b: &Buf >> _, pane: int): int = let
+  val l = airlock_nat(buf_len(b))
   val () = buf_index_var(b)
-  val r = pane_first_in(b, pane, 0)
+  val () = bufn_ensure(b, l)
+  val r = pane_first_in(b, pane, 0, l)
   val () = buf_unindex_var(b)
 in r end
 

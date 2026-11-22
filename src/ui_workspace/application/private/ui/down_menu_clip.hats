@@ -24,14 +24,15 @@ fun tab_pane_shift_down{c,k,i:nat | i + k + 1 <= c} .<k>. (b: !BufN(c), i: int(i
     tab_pane_shift_down(b, i + 1, left - 1)
   end
 
-fun tab_pane_shift_span{c:nat}(b: !BufN(c), i: int, n: int): void =
-  if i >= isub(n, 1) then ()
-  else let
-    val a = airlock_nat(i)
-    val k = airlock_nat(isub(isub(n, 1), i))
-  in
-    if bufn_capacity(b) >= a + k + 1 then tab_pane_shift_down(b, a, k) else ()
-  end
+(* The shifted range [i, n) lies inside the table; bufn_ensure states that as a
+   static index (a no-op while the length is inside the capacity). *)
+fun tab_pane_shift_span{c:nat}(b: &BufN(c) >> BufN(c2), i: int, n: int): #[c2:nat] void = let
+  val a = airlock_nat(imax(0, i))
+  val k = airlock_nat(imax(0, isub(isub(n, 1), i)))
+  val () = bufn_ensure(b, a + k + 1)
+in
+  if i >= isub(n, 1) then () else tab_pane_shift_down(b, a, k)
+end
 
 fun tab_pane_del_at(b: &Buf >> _, ti: int): void = let
   val n = buf_len(b)

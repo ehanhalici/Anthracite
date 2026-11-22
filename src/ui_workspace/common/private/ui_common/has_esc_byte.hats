@@ -26,21 +26,19 @@ implement filter_text(b, n) =
 implement scan_skip(name) =
   ieq(buf_len(name), 0) orelse ieq(buf_get(name, 0), CHAR_DOT)
 
-(* A row of a 4-word metadata table is checked once (row * 4 + 3 words inside
-   the capacity); the four reads are then proven. *)
+(* A row of a metadata table is checked once against the number of whole rows
+   the capacity holds (airlock_below, abort when out of range); the words of
+   the row are then proven. *)
 fun quad_in{n:nat}(m: !BufN(n), row: int): @(int, int, int, int) = let
-  val k = airlock_word(imul(row, 4), bufn_capacity(m))
+  val k = airlock_below(row, bufn_capacity(m) / 16)
 in
-  if bufn_capacity(m) >= 4 * k + 16 then
-    @(bufn_get32(m, k), bufn_get32(m, k + 1), bufn_get32(m, k + 2), bufn_get32(m, k + 3))
-  else @(0, 0, 0, 0)
+  @(bufn_get32(m, 4 * k), bufn_get32(m, 4 * k + 1), bufn_get32(m, 4 * k + 2), bufn_get32(m, 4 * k + 3))
 end
 
 fun triple_in{n:nat}(m: !BufN(n), row: int): @(int, int, int) = let
-  val k = airlock_word(imul(row, 3), bufn_capacity(m))
+  val k = airlock_below(row, bufn_capacity(m) / 12)
 in
-  if bufn_capacity(m) >= 4 * k + 12 then @(bufn_get32(m, k), bufn_get32(m, k + 1), bufn_get32(m, k + 2))
-  else @(0, 0, 0)
+  @(bufn_get32(m, 3 * k), bufn_get32(m, 3 * k + 1), bufn_get32(m, 3 * k + 2))
 end
 
 implement meta_triple(meta, row) = let

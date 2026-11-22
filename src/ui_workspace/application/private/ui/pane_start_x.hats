@@ -7,25 +7,27 @@ in
 end
 
 (* Panes of tabs [i, min(len, n)) read through the indexed view: i < n is proven. *)
-fun pane_count_in{n:nat}{i:nat | i <= n} .<n - i>. (tp: !BufN(n), i: int(i), pane: int, acc: int): int =
-  if i >= bufn_capacity(tp) then acc
-  else if i >= bufn_len(tp) then acc
-  else pane_count_in(tp, i + 1, pane, if ieq(bufn_get(tp, i), pane) then iadd(acc, 1) else acc)
+fun pane_count_in{n,l:nat | l <= n}{i:nat | i <= l} .<l - i>. (tp: !BufN(n), l: int(l), i: int(i), pane: int, acc: int): int =
+  if i >= l then acc
+  else pane_count_in(tp, l, i + 1, pane, if ieq(bufn_get(tp, i), pane) then iadd(acc, 1) else acc)
 
 fun tab_pane_count(tp: &Buf >> _, pane: int): int = let
+  val l = airlock_nat(buf_len(tp))
   val () = buf_index_var(tp)
-  val r = pane_count_in(tp, 0, pane, 0)
+  val () = bufn_ensure(tp, l)
+  val r = pane_count_in(tp, l, 0, pane, 0)
   val () = buf_unindex_var(tp)
 in r end
 
-fun pane_last_in{n:nat}{i:nat | i <= n} .<n - i>. (tp: !BufN(n), i: int(i), pane: int, best: int): int =
-  if i >= bufn_capacity(tp) then best
-  else if i >= bufn_len(tp) then best
-  else pane_last_in(tp, i + 1, pane, if ieq(bufn_get(tp, i), pane) then i else best)
+fun pane_last_in{n,l:nat | l <= n}{i:nat | i <= l} .<l - i>. (tp: !BufN(n), l: int(l), i: int(i), pane: int, best: int): int =
+  if i >= l then best
+  else pane_last_in(tp, l, i + 1, pane, if ieq(bufn_get(tp, i), pane) then i else best)
 
 fun tab_pane_find_last(tp: &Buf >> _, pane: int): int = let
+  val l = airlock_nat(buf_len(tp))
   val () = buf_index_var(tp)
-  val r = pane_last_in(tp, 0, pane, ~1)
+  val () = bufn_ensure(tp, l)
+  val r = pane_last_in(tp, l, 0, pane, ~1)
   val () = buf_unindex_var(tp)
 in r end
 
