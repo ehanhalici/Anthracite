@@ -1,13 +1,22 @@
 implement fold_has(d, off) =
   fold_has_with_fuel(airlock_nat(MAX_REC_FUEL), d, off, 0, fold_count(d))
 
+(* Append one fold offset after buf_ensure(len+4). The word index is the byte
+   length itself (fold_get/fold_set address word 4*idx, so folds are stored
+   sparsely); it is checked once against the capacity, then written through
+   the indexed view. *)
+fun fold_put{c:nat}(folds: !BufN(c), len: int, off: int): void =
+  bufn_set32(folds, airlock_word(len, bufn_capacity(folds)), off)
+
 implement fold_add(d, off) =
   if fold_has(d, off) then ()
   else case+ d of
   | @DOC(s) => let
       val len = buf_len(s.folds)
       val () = buf_ensure(s.folds, iadd(len, 4))
-      val () = buf_set32(s.folds, len, off)
+      val () = buf_index_var(s.folds)
+      val () = fold_put(s.folds, len, off)
+      val () = buf_unindex_var(s.folds)
       val () = buf_set_len(s.folds, iadd(len, 4))
     in
       fold@(d)

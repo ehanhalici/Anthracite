@@ -1,17 +1,40 @@
 implement fold_region_count(regions) =
   idiv(buf_len(regions), FR_ENTRY_BYTES)
 
-implement fold_region_owner(regions, idx) =
-  buf_get32(regions, iadd(imul(idx, FR_ENTRY_WORDS), FR_OWNER))
+(* The public readers borrow the owner (!Buf), so the record index (data) stays
+   a checked offset; all four share this single read. *)
+fun region_word(regions: !Buf, idx: int, field: int): int =
+  buf_get32(regions, iadd(imul(idx, FR_ENTRY_WORDS), field))
 
-implement fold_region_end(regions, idx) =
-  buf_get32(regions, iadd(imul(idx, FR_ENTRY_WORDS), FR_END))
+implement fold_region_owner(regions, idx) = region_word(regions, idx, FR_OWNER)
+implement fold_region_end(regions, idx) = region_word(regions, idx, FR_END)
+implement fold_region_offset(regions, idx) = region_word(regions, idx, FR_OFFSET)
+implement fold_region_kind(regions, idx) = region_word(regions, idx, FR_KIND)
 
-implement fold_region_offset(regions, idx) =
-  buf_get32(regions, iadd(imul(idx, FR_ENTRY_WORDS), FR_OFFSET))
+(* Record n of the table: words 4n..4n+3; capacity c holds n+1 records. *)
+fun put_region{c,n:nat | 16*n + 16 <= c}(
+  regions: !BufN(c), n: int(n), owner: int, fend: int, off: int, kind: int
+): void = let
+  val () = bufn_set32(regions, 4*n + FR_OWNER, owner)
+  val () = bufn_set32(regions, 4*n + FR_END, fend)
+  val () = bufn_set32(regions, 4*n + FR_OFFSET, off)
+in bufn_set32(regions, 4*n + FR_KIND, kind) end
 
-implement fold_region_kind(regions, idx) =
-  buf_get32(regions, iadd(imul(idx, FR_ENTRY_WORDS), FR_KIND))
+fun region_table_overflow(): void = anth_die_void()
+
+fun put_region_checked{c,n:nat}(
+  regions: !BufN(c), n: int(n), owner: int, fend: int, off: int, kind: int
+): void =
+  if bufn_capacity(regions) >= 16 * n + 16 then put_region(regions, n, owner, fend, off, kind)
+  else region_table_overflow()
+
+fun region_append_open{n:nat}(
+  regions: &Buf >> _, n: int(n), owner: int, fend: int, off: int, kind: int
+): void = let
+  val () = buf_index_var(regions)
+  val () = put_region_checked(regions, n, owner, fend, off, kind)
+  val () = buf_unindex_var(regions)
+in end
 
 fun fold_region_append(
   regions: &Buf >> _, owner: int, fend: int, off: int, kind: int
@@ -21,10 +44,7 @@ fun fold_region_append(
     val base = imul(n, FR_ENTRY_WORDS)
     val nbytes = imul(iadd(base, FR_ENTRY_WORDS), BYTES_PER_WORD)
     val () = buf_ensure(regions, nbytes)
-    val () = buf_set32(regions, iadd(base, FR_OWNER), owner)
-    val () = buf_set32(regions, iadd(base, FR_END), fend)
-    val () = buf_set32(regions, iadd(base, FR_OFFSET), off)
-    val () = buf_set32(regions, iadd(base, FR_KIND), kind)
+    val () = region_append_open(regions, airlock_nat(n), owner, fend, off, kind)
     val () = buf_set_len(regions, nbytes)
   in
   end else ()
@@ -119,13 +139,22 @@ in
   line_heading_rank_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, 0)
 end
 
-fun mark_delim_range_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), delim_buf: !Buf, line: int, finish: int
+(* Per-line delimiter flags: a BufN holding one byte per line. The line comes
+   from data, so each access is airlocked against the capacity (checked
+   offset, same abort as before), then goes through the proven accessor. *)
+fun delim_set{c:nat}(delim_buf: !BufN(c), line: int): void =
+  bufn_set(delim_buf, airlock_below(line, bufn_capacity(delim_buf)), 1)
+
+fun delim_get{c:nat}(delim_buf: !BufN(c), line: int): int =
+  bufn_get(delim_buf, airlock_below(line, bufn_capacity(delim_buf)))
+
+fun mark_delim_range_with_fuel {c:nat}{recfuel:nat} .<recfuel>. (
+  recfuel: int(recfuel), delim_buf: !BufN(c), line: int, finish: int
 ): void =
   if recursion_fuel_available(recfuel) then (
     if line >= finish then ()
     else let
-      val () = buf_set(delim_buf, line, 1)
+      val () = delim_set(delim_buf, line)
     in
       mark_delim_range_with_fuel(recfuel - 1, delim_buf, iadd(line, 1), finish)
     end
@@ -134,8 +163,8 @@ fun mark_delim_range_with_fuel {recfuel:nat} .<recfuel>. (
 fun check_node_delimited(k: NodeKind): bool =
   is_kind(k, KCode) orelse is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KFm)
 
-fun collect_one_delimited(
-  d: !Doc, i: int, regions: &Buf >> _, delim_buf: !Buf
+fun collect_one_delimited{c:nat}(
+  d: !Doc, i: int, regions: &Buf >> _, delim_buf: !BufN(c)
 ): void = let
   val k = doc_node_kind(d, i)
 in
@@ -154,10 +183,10 @@ in
   end else ()
 end
 
-fun collect_delimited_m_fuel_exhausted(d: !Doc, i: int, n: int, regions: &Buf >> _, delim_buf: !Buf): void = anth_die_void()
+fun collect_delimited_m_fuel_exhausted(): void = anth_die_void()
 
-fun collect_delimited_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, n: int, regions: &Buf >> _, delim_buf: !Buf
+fun collect_delimited_with_fuel {c:nat}{recfuel:nat} .<recfuel>. (
+  recfuel: int(recfuel), d: !Doc, i: int, n: int, regions: &Buf >> _, delim_buf: !BufN(c)
 ): void =
   if recursion_fuel_available(recfuel) then (
     if i >= n then ()
@@ -166,7 +195,7 @@ fun collect_delimited_with_fuel {recfuel:nat} .<recfuel>. (
     in
       collect_delimited_with_fuel(recfuel - 1, d, iadd(i, 1), n, regions, delim_buf)
     end
-  ) else collect_delimited_m_fuel_exhausted(d, i, n, regions, delim_buf)
+  ) else collect_delimited_m_fuel_exhausted()
 
 (* StackFrame structure layout (4 32-bit words = 16 bytes):
  * [0]: line (owner line)
@@ -194,6 +223,31 @@ in
   else isub(idiv(len, BYTES_PER_WORD), STACK_FRAME_WORDS)
 end
 
+(* Frame f: words 4f..4f+3; capacity c holds f+1 frames. *)
+fun put_frame{c,f:nat | 16*f + 16 <= c}(
+  stk: !BufN(c), f: int(f), line: int, ind: int, rank: int, last: int
+): void = let
+  val () = bufn_set32(stk, 4*f + STACK_FLD_LINE, line)
+  val () = bufn_set32(stk, 4*f + STACK_FLD_IND, ind)
+  val () = bufn_set32(stk, 4*f + STACK_FLD_RANK, rank)
+in bufn_set32(stk, 4*f + STACK_FLD_LAST, last) end
+
+fun stack_overflow(): void = anth_die_void()
+
+fun put_frame_checked{c,f:nat}(
+  stk: !BufN(c), f: int(f), line: int, ind: int, rank: int, last: int
+): void =
+  if bufn_capacity(stk) >= 16 * f + 16 then put_frame(stk, f, line, ind, rank, last)
+  else stack_overflow()
+
+fun stack_frame_open{f:nat}(
+  stk: &Buf >> _, f: int(f), line: int, ind: int, rank: int, last: int
+): void = let
+  val () = buf_index_var(stk)
+  val () = put_frame_checked(stk, f, line, ind, rank, last)
+  val () = buf_unindex_var(stk)
+in end
+
 fun stack_push(
   stk: &Buf >> _, line: int, ind: int, rank: int, last: int
 ): void = let
@@ -201,10 +255,7 @@ fun stack_push(
   val base = imul(frames, STACK_FRAME_WORDS)
   val nbytes = imul(iadd(base, STACK_FRAME_WORDS), BYTES_PER_WORD)
   val () = buf_ensure(stk, nbytes)
-  val () = buf_set32(stk, iadd(base, STACK_FLD_LINE), line)
-  val () = buf_set32(stk, iadd(base, STACK_FLD_IND), ind)
-  val () = buf_set32(stk, iadd(base, STACK_FLD_RANK), rank)
-  val () = buf_set32(stk, iadd(base, STACK_FLD_LAST), last)
+  val () = stack_frame_open(stk, airlock_nat(frames), line, ind, rank, last)
   val () = buf_set_len(stk, nbytes)
 in
 end

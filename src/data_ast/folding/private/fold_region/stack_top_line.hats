@@ -1,37 +1,56 @@
-fun stack_top_line(stk: !Buf): int = let
+(* The top frame's word index comes from the stack length (data): proven once
+   per access against the capacity, then read/written through the BufN view. *)
+fun stack_word_get(stk: &Buf >> _, w: int): int = let
+  val () = buf_index_var(stk)
+  val word = airlock_word(w, bufn_capacity(stk))
+  val v = bufn_get32(stk, word)
+  val () = buf_unindex_var(stk)
+in v end
+
+fun stack_word_set(stk: &Buf >> _, w: int, v: int): void = let
+  val () = buf_index_var(stk)
+  val word = airlock_word(w, bufn_capacity(stk))
+  val () = bufn_set32(stk, word, v)
+  val () = buf_unindex_var(stk)
+in end
+
+fun stack_top_line(stk: &Buf >> _): int = let
   val base = stack_top_base_word(stk)
 in
-  if base < 0 then ~1 else buf_get32(stk, iadd(base, STACK_FLD_LINE))
+  if base < 0 then ~1 else stack_word_get(stk, iadd(base, STACK_FLD_LINE))
 end
 
-fun stack_top_ind(stk: !Buf): int = let
+fun stack_top_ind(stk: &Buf >> _): int = let
   val base = stack_top_base_word(stk)
 in
-  if base < 0 then ~1 else buf_get32(stk, iadd(base, STACK_FLD_IND))
+  if base < 0 then ~1 else stack_word_get(stk, iadd(base, STACK_FLD_IND))
 end
 
-fun stack_top_rank(stk: !Buf): int = let
+fun stack_top_rank(stk: &Buf >> _): int = let
   val base = stack_top_base_word(stk)
 in
-  if base < 0 then 0 else buf_get32(stk, iadd(base, STACK_FLD_RANK))
+  if base < 0 then 0 else stack_word_get(stk, iadd(base, STACK_FLD_RANK))
 end
 
-fun stack_top_last(stk: !Buf): int = let
+fun stack_top_last(stk: &Buf >> _): int = let
   val base = stack_top_base_word(stk)
 in
-  if base < 0 then ~1 else buf_get32(stk, iadd(base, STACK_FLD_LAST))
+  if base < 0 then ~1 else stack_word_get(stk, iadd(base, STACK_FLD_LAST))
 end
 
-fun stack_set_top_last(stk: !Buf, last: int): void = let
+fun stack_set_top_last(stk: &Buf >> _, last: int): void = let
   val base = stack_top_base_word(stk)
 in
-  if base >= 0 then buf_set32(stk, iadd(base, STACK_FLD_LAST), last) else ()
+  if base >= 0 then stack_word_set(stk, iadd(base, STACK_FLD_LAST), last) else ()
 end
 
-fun stack_extend_last(stk: !Buf, line: int): void =
-  stack_set_top_last(stk, imax(stack_top_last(stk), line))
+fun stack_extend_last(stk: &Buf >> _, line: int): void = let
+  val last = stack_top_last(stk)
+in
+  stack_set_top_last(stk, imax(last, line))
+end
 
-fun stack_propagate_last(stk: !Buf, last: int): void =
+fun stack_propagate_last(stk: &Buf >> _, last: int): void =
   if stack_is_empty(stk) then () else stack_extend_last(stk, last)
 
 fun stack_pop_one(
@@ -114,10 +133,10 @@ fun process_indented_line(
     stack_push(stk, line, indent, 0, line)
   end
 
-fun process_one_line(
-  d: !Doc, line: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !Buf, nlines: int
+fun process_one_line{c:nat}(
+  d: !Doc, line: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c), nlines: int
 ): void = let
-  val is_delim = buf_get(delim_buf, line)
+  val is_delim = delim_get(delim_buf, line)
 in
   if ieq(is_delim, 1) then ()
   else let
@@ -133,10 +152,10 @@ in
   end
 end
 
-fun scan_lines_m_fuel_exhausted(d: !Doc, line: int, nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !Buf): void = anth_die_void()
+fun scan_lines_m_fuel_exhausted(): void = anth_die_void()
 
-fun scan_lines_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, line: int, nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !Buf
+fun scan_lines_with_fuel {c:nat}{recfuel:nat} .<recfuel>. (
+  recfuel: int(recfuel), d: !Doc, line: int, nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c)
 ): void =
   if recursion_fuel_available(recfuel) then (
     if line >= nlines then ()
@@ -145,4 +164,4 @@ fun scan_lines_with_fuel {recfuel:nat} .<recfuel>. (
     in
       scan_lines_with_fuel(recfuel - 1, d, iadd(line, 1), nlines, stk, regions, delim_buf)
     end
-  ) else scan_lines_m_fuel_exhausted(d, line, nlines, stk, regions, delim_buf)
+  ) else scan_lines_m_fuel_exhausted()

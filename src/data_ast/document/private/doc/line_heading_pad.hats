@@ -113,6 +113,10 @@ end
 implement doc_slice_buf(d, a, b, dst, cap) =
   doc_slice(d, a, b, buf_ptr(dst), cap)
 
+(* The NUL terminator at byte n of the n+1 bytes just resized. *)
+fun text_terminate{c:nat}(dst: !BufN(c), n: int): void =
+  bufn_set(dst, airlock_below(n, bufn_capacity(dst)), 0)
+
 implement doc_text(d, dst) = let
   val n = d_len(d)
   val () = buf_resize(dst, iadd(n, 1))
@@ -121,7 +125,9 @@ implement doc_text(d, dst) = let
   val () = if igt(lo, 0) then doc_gap_copy_to_buf(d, 0, dst, 0, lo) else ()
   val tail = isub(n, lo)
   val () = if igt(tail, 0) then doc_gap_copy_to_buf(d, hi, dst, lo, tail) else ()
-  val () = buf_set(dst, n, 0)
+  val () = buf_index_var(dst)
+  val () = text_terminate(dst, n)
+  val () = buf_unindex_var(dst)
 in
   buf_set_len(dst, n)
 end

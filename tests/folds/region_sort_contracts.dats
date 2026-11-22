@@ -43,11 +43,12 @@ fun verify{n:nat} .<n>. (left: int(n), b: !Buf, original: !Buf, seen: !Buf, inde
 
 fun run_case(count: int, code: int): int = let
   val before = mem_live()
-  val b = buf_make(imul(count, FR_ENTRY_BYTES))
+  var b = buf_make(imul(count, FR_ENTRY_BYTES))
   val () = buf_set_len(b, imul(count, FR_ENTRY_BYTES))
   val () = fill(airlock_nat(count), b, 0, count, code)
-  val original = buf_make(buf_len(b))
-  val () = buf_copy_range(original, 0, b, 0, buf_len(b))
+  val size = buf_len(b)
+  val original = buf_make(size)
+  val () = buf_copy_range(original, 0, b, 0, size)
   val work = regions_sort_work(b)
   val seen = buf_make(count)
   val errors = verify(airlock_nat(count), b, original, seen, 0, count, 0)
