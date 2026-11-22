@@ -33,19 +33,13 @@ in if k >= 0 then (if k < t then let
       val () = bufn_set32(ends,k,span.finish)
     in iadd(output,1) end else emit_overflow()) else emit_overflow() end
 
-fun push_mapping{c,sw:nat | 4*sw <= c}{n,q:nat | q+n <= sw} .<n>. (
-  n: int(n), data: !NormalizationData, stack: !BufN(c), sw: int(sw), q: int(q), at: int
-): void = if n = 0 then () else let
-  val () = bufn_set32(stack,q,normalization_mapping(data,at))
-in push_mapping(n-1,data,stack,sw,q+1,isub(at,1)) end
-
 fun push_span{c,sw,q:nat | 4*sw <= c; q <= sw}(
   data: !NormalizationData, stack: !BufN(c), sw: int(sw), q: int(q), row: NormalizationRow, output: int
 ): [r:nat | r <= sw] @(int(r), int) = let
   val n = airlock_nat(row.count)
-in if q + n <= sw then let
-    val () = push_mapping(n,data,stack,sw,q,isub(iadd(row.offset,row.count),1))
-  in @(q+n,output) end else stack_overflow(output) end
+in if q + n <= sw then
+    (if normalization_push_mapping(data,stack,sw,q,n,row.offset) then @(q+n,output) else stack_overflow(output))
+  else stack_overflow(output) end
 
 fun push_hangul{c,sw,q:nat | 4*sw <= c; q <= sw}(
   stack: !BufN(c), sw: int(sw), q: int(q), parts: HangulParts, output: int

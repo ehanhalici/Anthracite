@@ -29,6 +29,9 @@ datavtype NormalizationLoad = NormalizationLoaded of NormalizationData | Normali
 datavtype ScalarCols(n:int) = {a,b,c:nat | 4*n <= a; 4*n <= b; 4*n <= c} ScalarCols(n) of (BufN(a), BufN(b), BufN(c))
 datavtype NormalText(int) = {phase:int}{n:nat} NormalText(phase) of (ScalarCols(n), int(n), int)
 
+(* Limit of the per-scalar expansion work (depth * expansion + 1 steps, and the expansion stack)
+   a table header may declare: a validation cap that keeps the product inside int. *)
+macdef NORMALIZATION_WORK_LIMIT = 268435456
 macdef NORMALIZATION_MAGIC = 1096110670
 macdef NORMALIZATION_VERSION = 180000
 macdef NORMALIZATION_HEADER_WORDS = 8

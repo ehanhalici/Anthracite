@@ -25,14 +25,10 @@ fun convert {c,count,i,n:nat | i+n == count; 4*count <= c} .<n>. (n: int(n),b: !
 
 fun reject(b: Buf,reason: OtErrorReason): OtFeatureSetRead = let val ()=buf_free(b) in FeatureSetRejected(reason) end
 
-(* The sort is a Buf routine: leave the indexed view for it and re-open, checking the
-   capacity once more for the new index. *)
-fun sorted {c,n:nat | 4*n <= c}(b: BufN(c),count: int(n)): OtFeatureSetRead = let
-  val raw=buf_index_close(b)
-  val ()=word_rows_sort(raw,count,1,0)
-  val [c2:int] table=buf_index_open(raw)
-in if bufn_capacity(table) >= 4*count then FeatureSetAccepted(OtFeatureSet(table,count))
-  else let val ()=bufn_free(table) in FeatureSetRejected(OtBounds()) end end
+(* The tags are ordered in place; a table the sort cannot order (a negative tag word) is rejected. *)
+fun sorted {c,n:nat | 4*n <= c}(b: BufN(c),count: int(n)): OtFeatureSetRead =
+  if word_rows_sort(b,count,1,0) then FeatureSetAccepted(OtFeatureSet(b,count))
+  else let val ()=bufn_free(b) in FeatureSetRejected(OtFormat()) end
 
 fun checked {n:nat}(b: Buf,count: int(n),size: int): OtFeatureSetRead = let
   val [c:int] table=buf_index_open(b)

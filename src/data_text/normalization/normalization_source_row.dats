@@ -94,7 +94,7 @@ in if not(valid) then @{rows=counts.rows,mappings=counts.mappings,valid=false}
 implement normalization_source_row(source,start,finish,rows,maps,counts) = let
   var position: int = start
   val cp = text_hex(source,position,finish)
-  val cp_valid = igt(position,start) andalso ieq(buf_get(source,position),CHAR_SEMICOLON) andalso ige(cp,0) andalso ilt(cp,1114112)
+  val cp_valid = igt(position,start) andalso ieq(buf_peek(source,position),CHAR_SEMICOLON) andalso ige(cp,0) andalso ilt(cp,1114112)
   val ccc_start = text_field(source,start,finish,3)
   val ccc_end = text_find_byte(source,ccc_start,finish,59)
   val () = position := ccc_start

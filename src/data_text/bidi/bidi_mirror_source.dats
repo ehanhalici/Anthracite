@@ -55,10 +55,8 @@ fun rejected{c:nat}(output: BufN(c)): MirrorLoad = let val () = bufn_free(output
 fun table{k,n:nat}(rows: BufN(k), count: int(n)): MirrorLoad =
   if bufn_capacity(rows) >= 8*count then (if unique_rows(count,rows,0,~1) then MirrorsLoaded(BidiMirrors(rows,count)) else rejected(rows))
   else rejected(rows)
-fun sorted{k,n:nat}(output: BufN(k), count: int(n)): MirrorLoad = let
-  val plain = buf_index_close(output)
-  val () = unicode_rows_sort(plain,count,2,0)
-in table(buf_index_open(plain),count) end
+fun sorted{k,n:nat}(output: BufN(k), count: int(n)): MirrorLoad =
+  if unicode_rows_sort(output,count,2,0) then table(output,count) else rejected(output)
 fun parsed{k,len:nat | 8*len <= k}(len: int(len), source: !Buf, output: BufN(k)): MirrorLoad = let
   val [r:int] count = rows(len,source,output,0,0)
 in if count < 1 then rejected(output) else sorted(output,count) end

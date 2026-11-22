@@ -24,7 +24,7 @@ in
 end
 
 fun find_byte {n,p:nat} .<n>. (n: int(n), b: !Buf, p: int(p), ch: int): [q:int | p <= q; q <= p+n] int(q) =
-  if n = 0 then p else if ieq(buf_get(b, p), ch) then p else find_byte(n - 1, b, p + 1, ch)
+  if n = 0 then p else if ieq(buf_peek(b, p), ch) then p else find_byte(n - 1, b, p + 1, ch)
 
 implement text_line_span(b, p, endpos) = find_byte(endpos - p, b, p, 10)
 
@@ -35,7 +35,7 @@ in if p0 <= len then find_byte(len - p0, b, p0, value) else p end
 implement text_line_end(b, p, endpos) = text_find_byte(b, p, endpos, 10)
 
 fun skip_blank {n,p:nat} .<n>. (n: int(n), b: !Buf, p: int(p)): [q:int | p <= q; q <= p+n] int(q) =
-  if n = 0 then p else let val c = buf_get(b, p) in
+  if n = 0 then p else let val c = buf_peek(b, p) in
     if ieq(c, 32) orelse ieq(c, 9) orelse ieq(c, 13) then skip_blank(n - 1, b, p + 1) else p
   end
 
@@ -51,7 +51,7 @@ fun hex_digit(c: int): int =
   else if ige(c, 97) andalso ile(c, 102) then isub(c, 87) else ~1
 
 fun hex_run {n,p:nat} .<n>. (n: int(n), b: !Buf, p: int(p), value: int): [q:int | p <= q; q <= p+n] @(int, int(q)) =
-  if n = 0 then @(value, p) else let val digit = hex_digit(buf_get(b, p)) in
+  if n = 0 then @(value, p) else let val digit = hex_digit(buf_peek(b, p)) in
     if ilt(digit, 0) then @(value, p)
     else if igt(value, 134217727) then @(~1, p)
     else hex_run(n - 1, b, p + 1, iadd(imul(value, 16), digit))
@@ -67,7 +67,7 @@ fun token_matches {n:nat} .<n>. (
   n: int(n), b: !Buf, p: int, token: string, at: int
 ): bool =
   if n = 0 then true
-  else if ine(buf_get(b, p), c_str_byte(token, at)) then false
+  else if ine(buf_peek(b, p), c_str_byte(token, at)) then false
   else token_matches(n - 1, b, iadd(p, 1), token, iadd(at, 1))
 
 fun token_delimiter(c: int): bool =
@@ -78,6 +78,6 @@ implement text_token_is(b, start, endpos, token) = let
   val finish = iadd(start, size)
 in
   if igt(finish, endpos) then false
-  else if ilt(finish, endpos) andalso not(token_delimiter(buf_get(b, finish))) then false
+  else if ilt(finish, endpos) andalso not(token_delimiter(buf_peek(b, finish))) then false
   else token_matches(airlock_nat(size), b, start, token, 0)
 end

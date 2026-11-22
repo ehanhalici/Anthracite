@@ -22,13 +22,13 @@ in decompose(n-1,data,text,scope,cols,t,stack,sw,iadd(i,1),next) end
 fun cols_make{n:nat}(n: int(n)): ScalarCols(n) =
   ScalarCols(bufn_make(4*n+4),bufn_make(4*n+4),bufn_make(4*n+4))
 
-fun expand_text(data: !NormalizationData, text: !ScalarText,start: int,finish: int, scope: DecompositionScope, total: int): NormalizationExpansion = let
+fun expand_text{s,f:nat | s <= f}(data: !NormalizationData, text: !ScalarText,start: int(s),finish: int(f), scope: DecompositionScope, total: int): NormalizationExpansion = let
   val t = airlock_nat(total)
   val cols = cols_make(t)
   val h = normalization_header(data)
   val e = airlock_nat(h.expansion)
   val stack = bufn_make(4*e+4)
-  val actual = decompose(airlock_span(start,finish),data,text,scope,cols,t,stack,e+1,start,0)
+  val actual = decompose(finish-start,data,text,scope,cols,t,stack,e+1,start,0)
   val () = bufn_free(stack)
 in if ieq(actual,total) then ExpandedText(NormalText(cols,t,scalar_errors(text))) else let
     val+ ~ScalarCols(values,starts,ends) = cols
@@ -36,7 +36,11 @@ in if ieq(actual,total) then ExpandedText(NormalText(cols,t,scalar_errors(text))
   in ExpansionRejected(NormLength()) end end
 
 implement normalization_decompose(data,text,scope) = normalization_decompose_range(data,text,0,scalar_count(text),scope)
-implement normalization_decompose_range(data,text,start,finish,scope) =
-  if ilt(start,0) orelse ilt(finish,start) orelse igt(finish,scalar_count(text)) then ExpansionRejected(NormSource())
+fun decompose_checked{s,f:nat | s <= f}(data: !NormalizationData, text: !ScalarText,start: int(s),finish: int(f), scope: DecompositionScope): NormalizationExpansion =
+  if igt(finish,scalar_count(text)) then ExpansionRejected(NormSource())
   else let val total=normalization_expanded_count_range(data,text,start,finish,scope)
   in if ilt(total,0) then ExpansionRejected(NormLength()) else expand_text(data,text,start,finish,scope,total) end
+implement normalization_decompose_range(data,text,start,finish,scope) = let
+  val s = airlock_int(start) val f = airlock_int(finish)
+in if s < 0 then ExpansionRejected(NormSource()) else if f < s then ExpansionRejected(NormSource())
+  else decompose_checked(data,text,s,f,scope) end

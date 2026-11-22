@@ -21,7 +21,7 @@ fun known_tag(source: !Buf, start: int, finish: int): bool =
 
 implement normalization_mapping_header(source,start,finish) =
   if ieq(start,finish) then @{kind=NoMapping(),start=start,valid=true}
-  else if ine(buf_get(source,start),CHAR_LT) then @{kind=CanonicalMapping(),start=start,valid=true}
+  else if ine(buf_peek(source,start),CHAR_LT) then @{kind=CanonicalMapping(),start=start,valid=true}
   else let
     val closing = text_find_byte(source,iadd(start,1),finish,62)
     val valid = ilt(closing,finish) andalso known_tag(source,iadd(start,1),closing)

@@ -34,6 +34,7 @@ implement ot_fixture_words(s) = let
   val b=buf_make(iadd(n,8))
   val ()=copy(airlock_nat(n),s,sn,0)
   val source=buf_index_close(sn)
+  val () = buf_set_len(source,n)
   val count=words(airlock_nat(iadd(n,1)),source,0,n,b,0)
   val ()=buf_free(source)
   val ()=buf_set_len(b,iadd(8,imul(count,2)))
