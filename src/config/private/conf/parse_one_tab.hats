@@ -19,24 +19,26 @@ in
   end
 end
 
-fun parse_tabs_rec_fuel_exhausted(content: !Buf, cursor: int, ts: Tabs, tab_pane: &Buf >> Buf): Tabs = let val ()=anth_die_drop(ts) in anth_die_box() end
-
-fun parse_tabs_rec_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), content: !Buf, cursor: int, ts: Tabs, tab_pane: &Buf >> Buf
+(* left bounds the bytes still to scan (len - cursor); every tab entry moves the
+   cursor forward by at least KEY_PATH_LEN, so left reaches 0 no later than the
+   cursor reaches the end of the content. *)
+fun parse_tabs_rec_left {k:nat} .<k>. (
+  left: int(k), content: !Buf, cursor: int, ts: Tabs, tab_pane: &Buf >> Buf
 ): Tabs =
-  if recursion_fuel_available(recfuel) then let
+  if left = 0 then ts
+  else let
     val p_pos = find_substr(content, KEY_PATH, cursor)
   in
     if ilt(p_pos, 0) then ts
     else let
       val ts_next = parse_one_tab(content, p_pos, ts, tab_pane)
     in
-      parse_tabs_rec_with_fuel(recfuel - 1, content, iadd(p_pos, KEY_PATH_LEN), ts_next, tab_pane)
+      parse_tabs_rec_left(left - 1, content, iadd(p_pos, KEY_PATH_LEN), ts_next, tab_pane)
     end
-  end else parse_tabs_rec_fuel_exhausted(content, cursor, ts, tab_pane)
+  end
 
 fun parse_tabs_rec(content: !Buf, cursor: int, ts: Tabs, tab_pane: &Buf >> Buf): Tabs =
-  parse_tabs_rec_with_fuel(airlock_nat(MAX_REC_FUEL), content, cursor, ts, tab_pane)
+  parse_tabs_rec_left(airlock_nat(imax(0, isub(buf_len(content), cursor))), content, cursor, ts, tab_pane)
 
 fun parse_open_dirs_step(content: !Buf, q1: int, q2: int, open_dirs: &Buf >> Buf, tmp: &Buf >> Buf): void = let
   val () = buffer_clear(tmp)
@@ -48,27 +50,29 @@ fun parse_open_dirs_step(content: !Buf, q1: int, q2: int, open_dirs: &Buf >> Buf
 in
 end
 
-fun parse_open_dirs_rec_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), content: !Buf, cursor: int, end_pos: int,
+(* left bounds the bytes still to scan (end_pos - cursor); every quoted entry
+   moves the cursor past its closing quote. *)
+fun parse_open_dirs_rec_left {k:nat} .<k>. (
+  left: int(k), content: !Buf, cursor: int, end_pos: int,
   open_dirs: &Buf >> Buf, tmp: &Buf >> Buf
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(cursor, end_pos) then let
-      val q1 = skip_to_char(content, cursor, end_pos, CHAR_QUOTE)
+  if left = 0 then ()
+  else if ige(cursor, end_pos) then ()
+  else let
+    val q1 = skip_to_char(content, cursor, end_pos, CHAR_QUOTE)
+  in
+    if ige(q1, end_pos) then ()
+    else let
+      val q2 = skip_to_char(content, iadd(q1, 1), end_pos, CHAR_QUOTE)
     in
-      if ige(q1, end_pos) then ()
+      if ige(q2, end_pos) then ()
       else let
-        val q2 = skip_to_char(content, iadd(q1, 1), end_pos, CHAR_QUOTE)
+        val () = parse_open_dirs_step(content, q1, q2, open_dirs, tmp)
       in
-        if ige(q2, end_pos) then ()
-        else let
-          val () = parse_open_dirs_step(content, q1, q2, open_dirs, tmp)
-        in
-          parse_open_dirs_rec_with_fuel(recfuel - 1, content, iadd(q2, 1), end_pos, open_dirs, tmp)
-        end
+        parse_open_dirs_rec_left(left - 1, content, iadd(q2, 1), end_pos, open_dirs, tmp)
       end
-    end else ()
-  ) else ()
+    end
+  end
 
 fun parse_open_dirs(content: !Buf, open_dirs: &Buf >> Buf): void = let
   val () = buffer_clear(open_dirs)
@@ -81,7 +85,7 @@ in
   in
     if ilt(lb, rb) andalso ilt(rb, n) then let
       var tmp = buf_make(BUF_SZ_PATH)
-      val () = parse_open_dirs_rec_with_fuel(airlock_nat(MAX_REC_FUEL), content, iadd(lb, 1), rb, open_dirs, tmp)
+      val () = parse_open_dirs_rec_left(airlock_nat(imax(0, isub(rb, iadd(lb, 1)))), content, iadd(lb, 1), rb, open_dirs, tmp)
       val () = buf_free(tmp)
     in
     end else ()

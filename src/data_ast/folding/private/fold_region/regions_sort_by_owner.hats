@@ -11,10 +11,10 @@ implement fold_region_build(d, regions) = let
   val () = buf_zero(delim_buf)
   val () = buf_set_len(delim_buf, nlines)
   val () = buf_index_var(delim_buf)
-  val () = collect_delimited_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, doc_nnodes(d), regions, delim_buf)
+  val () = collect_delimited_left(airlock_nat(imax(0, doc_nnodes(d))), d, 0, regions, delim_buf)
   var stk = buf_make(INITIAL_STACK_BYTES)
-  val () = scan_lines_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nlines, stk, regions, delim_buf)
-  val () = stack_drain_all_with_fuel(airlock_nat(MAX_REC_FUEL), stk, regions, nlines, d)
+  val () = scan_lines_left(airlock_nat(imax(0, nlines)), d, 0, nlines, stk, regions, delim_buf)
+  val () = stack_drain_all(stk, regions, nlines, d)
   val () = buf_free(stk)
   val () = buf_unindex_var(delim_buf)
   val () = buf_free(delim_buf)
@@ -34,23 +34,22 @@ fun sweep_one_region{c:nat}(
 in
   if ilt(owner, cover_end) then ()
   else if fold_has(d, off) then let
-    val () = mark_hidden_lines_with_fuel(airlock_nat(MAX_REC_FUEL), hidden, iadd(owner, 1), fend)
+    val () = mark_hidden_lines(hidden, iadd(owner, 1), fend)
     val () = cover_end := imax(cover_end, fend)
   in
   end else ()
 end
 
-fun sweep_regions_with_fuel {c:nat}{recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, regions: !Buf, r: int, nreg: int, hidden: !BufN(c), cover_end: &int >> _
+(* left = nreg - r regions remain; each step sweeps one. *)
+fun sweep_regions_left {c:nat}{k:nat} .<k>. (
+  left: int(k), d: !Doc, regions: !Buf, r: int, hidden: !BufN(c), cover_end: &int >> _
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if r >= nreg then ()
-    else let
-      val () = sweep_one_region(d, regions, r, hidden, cover_end)
-    in
-      sweep_regions_with_fuel(recfuel - 1, d, regions, iadd(r, 1), nreg, hidden, cover_end)
-    end
-  ) else ()
+  if left = 0 then ()
+  else let
+    val () = sweep_one_region(d, regions, r, hidden, cover_end)
+  in
+    sweep_regions_left(left - 1, d, regions, iadd(r, 1), hidden, cover_end)
+  end
 
 implement fold_regions_compute_hidden(d, regions, hidden) = let
   val nlines = doc_nlines(d)
@@ -61,7 +60,7 @@ implement fold_regions_compute_hidden(d, regions, hidden) = let
   val nreg = fold_region_count(regions)
 
   val () = buf_index_var(hidden)
-  val () = sweep_regions_with_fuel(airlock_nat(MAX_REC_FUEL), d, regions, 0, nreg, hidden, cover_end)
+  val () = sweep_regions_left(airlock_nat(imax(0, nreg)), d, regions, 0, hidden, cover_end)
 in
   buf_unindex_var(hidden)
 end

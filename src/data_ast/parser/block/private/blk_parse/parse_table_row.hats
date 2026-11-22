@@ -5,7 +5,7 @@ fun parse_table_row(
   val r_node = doc_node_add(d, KTableRow, ls, le, parent, prev, 0, flg)
 in
   if ige(r_node, 0) then let
-    val () = parse_table_cells_with_fuel(airlock_nat(MAX_REC_FUEL), d, r_node, ls, le, ~1, 0)
+    val () = parse_table_cells(d, r_node, ls, le, ~1, 0)
     val () = doc_node_close(d, r_node, le, ls, le)
   in
     r_node
@@ -15,19 +15,13 @@ end
 fun is_delim_char(b: int): bool =
   ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_COLON) orelse ieq(b, CHAR_PIPE) orelse ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
 
-fun check_is_delim_fuel_exhausted(d: !Doc, p: int, le: int): bool = anth_die_bool()
-
-fun check_is_delim_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, le: int
-): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, le) then true
-    else if is_delim_char(doc_byte(d, p)) then check_is_delim_with_fuel(recfuel - 1, d, iadd(p, 1), le)
-    else false
-  ) else check_is_delim_fuel_exhausted(d, p, le)
+fun check_is_delim_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): bool =
+  if left = 0 then true
+  else if is_delim_char(doc_byte(d, p)) then check_is_delim_left(left - 1, d, iadd(p, 1))
+  else false
 
 fun is_table_delim_line(d: !Doc, p: int, le: int): bool =
-  check_is_delim_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, le)
+  check_is_delim_left(airlock_nat(imax(0, isub(le, p))), d, p)
 
 fun parse_table_block(
   d: !Doc, stk: &Buf >> _, ls1: int, le1: int, ls2: int, le2: int, ls3: int, le3: int,
@@ -110,7 +104,7 @@ fun try_frontmatter(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, len: i
      andalso ieq(doc_byte(d, 1), CHAR_MINUS) andalso ieq(doc_byte(d, 2), CHAR_MINUS) then let
     var c_st: int = ~1
     var c_en: int = ~1
-    val found = find_close_fence_with_fuel(airlock_nat(MAX_REC_FUEL), d, nxt, len, 45, 3, c_st, c_en)
+    val found = find_close_fence(d, nxt, len, 45, 3, c_st, c_en)
   in
     if found then let
       val fm = add_child_node(d, stk, KFm, 0, c_en, 0, 0)
@@ -126,14 +120,14 @@ fun try_frontmatter(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, len: i
     end else ~1
   end else ~1
 
-fun find_fndef_colon_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, le: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(iadd(p, 1), le) then ~1
-    else if ieq(doc_byte(d, p), CHAR_RBRACKET) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_COLON) then p
-    else find_fndef_colon_with_fuel(recfuel - 1, d, iadd(p, 1), le)
-  ) else ~1
+(* left = le - p: the colon pair needs two bytes, so one or none left is a miss. *)
+fun find_fndef_colon_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+  if left <= 1 then ~1
+  else if ieq(doc_byte(d, p), CHAR_RBRACKET) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_COLON) then p
+  else find_fndef_colon_left(left - 1, d, iadd(p, 1))
+
+fun find_fndef_colon(d: !Doc, p: int, le: int): int =
+  find_fndef_colon_left(airlock_nat(imax(0, isub(le, p))), d, p)
 
 fun parse_footnote_body(d: !Doc,parent: int,start: int,finish: int,previous: int): void = let
   val paragraph=doc_node_add(d,KPara,start,finish,parent,previous,0,0)
@@ -144,7 +138,7 @@ in doc_node_close(d,paragraph,finish,start,finish) end else () end
 
 fun try_fndef(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
   if ieq(b, CHAR_LBRACKET) andalso ilt(iadd(p, 1), le) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_CARET) then let
-    val colon = find_fndef_colon_with_fuel(airlock_nat(MAX_REC_FUEL), d, iadd(p, 2), le)
+    val colon = find_fndef_colon(d, iadd(p, 2), le)
   in
     if igt(colon, 0) then let
       val fnd = add_child_node(d, stk, KFndef, cur, le, 0, 0)
@@ -183,31 +177,23 @@ in if ige(frontmatter,0) then frontmatter else let
 in if ige(heading,0) then heading else dispatch_fenced_block(d,stk,cur,le,nxt,len,p,byte) end end
 
 
-fun bsearch_resync_fuel_exhausted(): int = anth_die_int()
-fun bsearch_resync_out_of_range(): int = anth_die_int()
-
 (* Resync table: entry m of n holds (start, old index) at words 2m and 2m+1;
    8n <= c bytes, checked once where the table is opened (blk_parse_until). *)
 fun resync_word{c,n:nat | 8*n <= c}{m:nat | m < n}{f:nat | f < 2}(
   resync: !BufN(c), count: int(n), m: int(m), field: int(f)
 ): int = bufn_get32(resync, 2*m + field)
 
-fun bsearch_resync_with_fuel{c,n:nat | 8*n <= c}{recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), resync: !BufN(c), nres: int(n), target: int, lo: int, hi: int
+(* Binary search over entries lo..hi (static, hi < n); the candidate count
+   hi+1-lo strictly shrinks, and mid stays inside the table by construction. *)
+fun bsearch_resync_range{c,n:nat | 8*n <= c}{lo,hi:int | 0 <= lo; lo <= hi+1; hi < n} .<hi+1-lo>. (
+  resync: !BufN(c), nres: int(n), target: int, lo: int(lo), hi: int(hi)
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if igt(lo, hi) then ~1
-    else let
-      val mid = airlock_int(iadd(lo, idiv(isub(hi, lo), 2)))
-    in
-      if mid < 0 then bsearch_resync_out_of_range()
-      else if mid >= nres then bsearch_resync_out_of_range()
-      else let
-        val st = resync_word(resync, nres, mid, 0)
-      in
-        if ieq(st, target) then resync_word(resync, nres, mid, 1)
-        else if ilt(st, target) then bsearch_resync_with_fuel(recfuel - 1, resync, nres, target, iadd(mid, 1), hi)
-        else bsearch_resync_with_fuel(recfuel - 1, resync, nres, target, lo, isub(mid, 1))
-      end
-    end
-  ) else bsearch_resync_fuel_exhausted()
+  if lo > hi then ~1
+  else let
+    val mid = lo + (hi - lo) / 2
+    val st = resync_word(resync, nres, mid, 0)
+  in
+    if ieq(st, target) then resync_word(resync, nres, mid, 1)
+    else if ilt(st, target) then bsearch_resync_range(resync, nres, target, mid + 1, hi)
+    else bsearch_resync_range(resync, nres, target, lo, mid - 1)
+  end

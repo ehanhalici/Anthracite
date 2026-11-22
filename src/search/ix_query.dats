@@ -42,19 +42,21 @@ end
 
 #include "search/private/ix_query/skip_whitespace.hats"
 
-fun scan_quote_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), q: !Buf, p: int, n: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(p, n) andalso ine(buf_get(q, p), CHAR_QUOTE) then
-      scan_quote_with_fuel(recfuel - 1, q, iadd(p, 1), n)
-    else p
-  ) else p
+fun scan_quote_left{k:nat} .<k>. (left: int(k), q: !Buf, p: int): int =
+  if left = 0 then p
+  else if ine(buf_get(q, p), CHAR_QUOTE) then scan_quote_left(left - 1, q, iadd(p, 1))
+  else p
 
-fun scan_word_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), q: !Buf, p: int, n: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(p, n) andalso igt(buf_get(q, p), CHAR_SPACE) then
-      scan_word_with_fuel(recfuel - 1, q, iadd(p, 1), n)
-    else p
-  ) else p
+fun scan_quote(q: !Buf, p: int, n: int): int =
+  scan_quote_left(airlock_nat(imax(0, isub(n, p))), q, p)
+
+fun scan_word_left{k:nat} .<k>. (left: int(k), q: !Buf, p: int): int =
+  if left = 0 then p
+  else if igt(buf_get(q, p), CHAR_SPACE) then scan_word_left(left - 1, q, iadd(p, 1))
+  else p
+
+fun scan_word(q: !Buf, p: int, n: int): int =
+  scan_word_left(airlock_nat(imax(0, isub(n, p))), q, p)
 
 fun matches_ascii_tail{remaining:nat} .<remaining>. (
   remaining: int(remaining),q: !Buf,position: int,text: string,index: int
@@ -107,7 +109,7 @@ fun append_query_term(
 
 fun parse_quoted_term(q: !Buf,p: int,n: int,pool: &Buf >> _,terms: &Buf >> _,omap: &Buf >> _): int = let
   val start=iadd(p,1)
-  val finish=scan_quote_with_fuel(airlock_nat(MAX_REC_FUEL),q,start,n)
+  val finish=scan_quote(q,start,n)
   val ()=append_query_term(q,start,finish,QPlain(),pool,terms,omap)
 in if ilt(finish,n) then iadd(finish,1) else finish end
 
@@ -115,7 +117,7 @@ fun parse_unquoted_term(q: !Buf,p: int,n: int,pool: &Buf >> _,terms: &Buf >> _,o
   var skip: int=0
   val operator=detect_query_operator(q,p,n,skip)
   val start=iadd(p,skip)
-  val finish=scan_word_with_fuel(airlock_nat(MAX_REC_FUEL),q,start,n)
+  val finish=scan_word(q,start,n)
   val ()=append_query_term(q,start,finish,operator,pool,terms,omap)
 in finish end
 
@@ -123,29 +125,30 @@ fun parse_term(q: !Buf,p: int,n: int,pool: &Buf >> _,terms: &Buf >> _,omap: &Buf
   if ieq(buf_get(q,p),CHAR_QUOTE) then parse_quoted_term(q,p,n,pool,terms,omap)
   else parse_unquoted_term(q,p,n,pool,terms,omap)
 
-fun parse_loop_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), q: !Buf, p: int, n: int, cnt: int, pool: &Buf >> _, terms: &Buf >> _, omap: &Buf >> _): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(cnt, MAX_QUERY_TERMS) orelse ige(p, n) then cnt
+(* left bounds the bytes still to parse (n - p); every term consumes at least
+   one byte. *)
+fun parse_loop_left {k:nat} .<k>. (left: int(k), q: !Buf, p: int, n: int, cnt: int, pool: &Buf >> _, terms: &Buf >> _, omap: &Buf >> _): int =
+  if left = 0 then cnt
+  else if ige(cnt, MAX_QUERY_TERMS) orelse ige(p, n) then cnt
+  else let
+    val p0 = skip_ws(q, p, n)
+  in
+    if ige(p0, n) then cnt
     else let
-      val p0 = skip_ws_with_fuel(airlock_nat(MAX_REC_FUEL), q, p, n)
+      val cur_terms = buf_len(terms)
+      val p1 = parse_term(q, p0, n, pool, terms, omap)
+      val added = (if igt(buf_len(terms), cur_terms) then 1 else 0) : int
     in
-      if ige(p0, n) then cnt
-      else let
-        val cur_terms = buf_len(terms)
-        val p1 = parse_term(q, p0, n, pool, terms, omap)
-        val added = (if igt(buf_len(terms), cur_terms) then 1 else 0) : int
-      in
-        parse_loop_with_fuel(recfuel - 1, q, p1, n, iadd(cnt, added), pool, terms, omap)
-      end
+      parse_loop_left(left - 1, q, p1, n, iadd(cnt, added), pool, terms, omap)
     end
-  ) else cnt
+  end
 
 implement ix_query_parse(q, pool, terms) = let
   val n = buf_len(q)
   val () = buf_set_len(pool, 0)
   val () = buf_set_len(terms, 0)
   var omap = buf_make(IX_QUERY_PARSE_OMAP_INITIAL_BYTES)
-  val cnt = parse_loop_with_fuel(airlock_nat(MAX_REC_FUEL), q, 0, n, 0, pool, terms, omap)
+  val cnt = parse_loop_left(airlock_nat(imax(0, n)), q, 0, n, 0, pool, terms, omap)
   val () = buf_free(omap)
 in
   cnt

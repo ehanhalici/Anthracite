@@ -4,7 +4,7 @@ fun parse_fenced_code(
 ): void = let
   var c_st: int = ~1
   var c_en: int = ~1
-  val found = find_close_fence_with_fuel(airlock_nat(MAX_REC_FUEL), d, ln_end, doc_len(d), ch, flen, c_st, c_en)
+  val found = find_close_fence(d, ln_end, doc_len(d), ch, flen, c_st, c_en)
   val code_end = (if found then c_en else doc_len(d))
   val f_t = (if ieq(ch, CHAR_TILDE) then FL_TILDE else 0)
   val f_c = (if found then FL_CLOSED else FL_ERROR)
@@ -51,20 +51,17 @@ in
   end else ()
 end
 
-fun parse_callout_name_fuel_exhausted(d: !Doc, p: int, le: int): int = anth_die_int()
+fun parse_callout_name_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+  if left = 0 then p
+  else let
+    val b = doc_byte(d, p)
+  in
+    if ieq(b, CHAR_RBRACKET) orelse ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then p
+    else parse_callout_name_left(left - 1, d, iadd(p, 1))
+  end
 
-fun parse_callout_name_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, le: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, le) then p
-    else let
-      val b = doc_byte(d, p)
-    in
-      if ieq(b, CHAR_RBRACKET) orelse ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then p
-      else parse_callout_name_with_fuel(recfuel - 1, d, iadd(p, 1), le)
-    end
-  ) else parse_callout_name_fuel_exhausted(d, p, le)
+fun parse_callout_name(d: !Doc, p: int, le: int): int =
+  parse_callout_name_left(airlock_nat(imax(0, isub(le, p))), d, p)
 
 fun is_callout_head(d: !Doc, p: int, le: int): bool =
   if ilt(iadd(p, 3), le) andalso ieq(doc_byte(d, p), CHAR_LBRACKET) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_EXCL) then true
@@ -120,25 +117,31 @@ in
   else ~1
 end
 
-fun callout_body_lines{recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, node: int, line: int, previous: int, finish: &int >> _
+(* left bounds the bytes still to scan (doc_len - line); each line consumes at
+   least one byte. *)
+fun callout_body_lines_left{k:nat} .<k>. (
+  left: int(k), d: !Doc, node: int, line: int, previous: int, finish: &int >> _
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(line, doc_len(d)) then line else let
-      val line_finish = line_end(d, line)
-      val content = callout_body_start(d, line, line_finish)
-    in if ilt(content, 0) then line else let
-      val sibling = callout_add_body(d, node, previous, content, line_finish)
-      val () = finish := line_finish
-    in callout_body_lines(recfuel-1, d, node, line_next(d, line), sibling, finish) end end
-  ) else line
+  if left = 0 then line
+  else if ige(line, doc_len(d)) then line else let
+    val line_finish = line_end(d, line)
+    val content = callout_body_start(d, line, line_finish)
+  in if ilt(content, 0) then line else let
+    val sibling = callout_add_body(d, node, previous, content, line_finish)
+    val () = finish := line_finish
+  in callout_body_lines_left(left - 1, d, node, line_next(d, line), sibling, finish) end end
+
+fun callout_body_lines(
+  d: !Doc, node: int, line: int, previous: int, finish: &int >> _
+): int =
+  callout_body_lines_left(airlock_nat(imax(0, isub(doc_len(d), line))), d, node, line, previous, finish)
 
 fun parse_callout_block(
   d: !Doc, stk: &Buf >> _, ls: int, le: int, p: int,
   next_pos: &int >> _
 ): void = let
   val type_st = iadd(p, 2)
-  val type_en = parse_callout_name_with_fuel(airlock_nat(MAX_REC_FUEL), d, type_st, le)
+  val type_en = parse_callout_name(d, type_st, le)
   var fold_aux: int = 0
   var mark_end: int = type_en
   val () = callout_fold_check(d, le, type_en, fold_aux, mark_end)
@@ -148,7 +151,7 @@ fun parse_callout_block(
 in
   if ige(c_node, 0) then let
     val head = callout_add_head(d, c_node, p, le, type_st, type_en, mark2_en)
-    val next_line = callout_body_lines(airlock_nat(MAX_REC_FUEL), d, c_node, line_next(d, ls), head, callout_end)
+    val next_line = callout_body_lines(d, c_node, line_next(d, ls), head, callout_end)
     val () = doc_node_close(d, c_node, callout_end, p, callout_end)
     val () = next_pos := next_line
   in
@@ -226,27 +229,27 @@ fun find_next_pipe_left{k:nat} .<k>. (left: int k, d: !Doc, p: int): int =
   else find_next_pipe_left(left - 1, d, iadd(p, 1))
 fun find_next_pipe(d: !Doc, p: int, le: int): int = find_next_pipe_left(airlock_nat(imax(0, isub(le, p))), d, p)
 
-fun parse_table_cells_fuel_exhausted(d: !Doc, row: int, p: int, le: int, prev: int, col: int): void = anth_die_void()
-
-fun parse_table_cells_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, row: int, p: int, le: int, prev: int, col: int
+(* left bounds the bytes still to scan (le - p); every cell ends past its pipe. *)
+fun parse_table_cells_left{k:nat} .<k>. (
+  left: int(k), d: !Doc, row: int, p: int, le: int, prev: int, col: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(p, le) then ()
-    else if ieq(doc_byte(d, p), CHAR_PIPE) then let
-      val m = doc_node_add(d, KMark, p, iadd(p, 1), row, prev, 0, 0)
-      val cell_st = iadd(p, 1)
-      val pipe_pos = find_next_pipe(d, cell_st, le)
-      val cell_en = (if ige(pipe_pos, 0) then pipe_pos else le)
+  if left = 0 then ()
+  else if ige(p, le) then ()
+  else if ieq(doc_byte(d, p), CHAR_PIPE) then let
+    val m = doc_node_add(d, KMark, p, iadd(p, 1), row, prev, 0, 0)
+    val cell_st = iadd(p, 1)
+    val pipe_pos = find_next_pipe(d, cell_st, le)
+    val cell_en = (if ige(pipe_pos, 0) then pipe_pos else le)
+  in
+    if igt(cell_en, cell_st) then let
+      val cell = doc_node_add(d, KTableCell, cell_st, cell_en, row, m, col, 0)
+      var sib: int = ~1
+      val () = inl_parse_depth(d, cell, cell_st, cell_en, 0, sib)
+      val () = doc_node_close(d, cell, cell_en, cell_st, cell_en)
     in
-      if igt(cell_en, cell_st) then let
-        val cell = doc_node_add(d, KTableCell, cell_st, cell_en, row, m, col, 0)
-        var sib: int = ~1
-        val () = inl_parse_depth(d, cell, cell_st, cell_en, 0, sib)
-        val () = doc_node_close(d, cell, cell_en, cell_st, cell_en)
-      in
-        parse_table_cells_with_fuel(recfuel - 1, d, row, cell_en, le, cell, iadd(col, 1))
-      end else parse_table_cells_with_fuel(recfuel - 1, d, row, cell_en, le, m, col)
-    end else ()
-  ) else parse_table_cells_fuel_exhausted(d, row, p, le, prev, col)
+      parse_table_cells_left(left - 1, d, row, cell_en, le, cell, iadd(col, 1))
+    end else parse_table_cells_left(left - 1, d, row, cell_en, le, m, col)
+  end else ()
 
+fun parse_table_cells(d: !Doc, row: int, p: int, le: int, prev: int, col: int): void =
+  parse_table_cells_left(airlock_nat(imax(0, isub(le, p))), d, row, p, le, prev, col)

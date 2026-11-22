@@ -50,10 +50,10 @@ in
   else vault_conf_dir_fill(vault, dst, base)
 end
 
-fun tabs_to_json_fuel_exhausted(ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf, i: int): void = anth_die_void()
-
-fun tabs_to_json_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf, i: int): void =
-  if recursion_fuel_available(recfuel) then (
+(* left = number of tabs still in ts (tabs_len); each step consumes one. *)
+fun tabs_to_json_left {k:nat} .<k>. (left: int(k), ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf, i: int): void =
+  if left = 0 then ()
+  else (
     case+ ts of
     | TNil() => ()
     | TCons(doc, path, title, sc, rest) => let
@@ -67,12 +67,12 @@ fun tabs_to_json_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), ts:
       val () = buffer_append_integer(dst, pn)
       val () = buffer_append_string(dst, "}")
     in
-      tabs_to_json_with_fuel(recfuel - 1, rest, tab_pane, dst, iadd(i, 1))
+      tabs_to_json_left(left - 1, rest, tab_pane, dst, iadd(i, 1))
     end
-  ) else tabs_to_json_fuel_exhausted(ts, tab_pane, dst, i)
+  )
 
 fun tabs_to_json(ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf, i: int): void =
-  tabs_to_json_with_fuel(airlock_nat(MAX_REC_FUEL), ts, tab_pane, dst, i)
+  tabs_to_json_left(airlock_nat(imax(0, tabs_len(ts))), ts, tab_pane, dst, i)
 
 fun session_path_into(vault: string, spath: &Buf >> Buf): void = let
   var vdir = buf_make(BUF_SZ_PATH)
@@ -126,27 +126,28 @@ fun open_dirs_item(dst: &Buf >> Buf, open_dirs: !Buf, cur: int, e: int, idx: int
 in
 end
 
-fun open_dirs_to_json_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), open_dirs: !Buf, dst: &Buf >> Buf, cur: int, n: int, idx: int
+(* left bounds the bytes still to scan (n - cur); every entry ends at or after
+   cur and the cursor moves one past it. *)
+fun open_dirs_to_json_left {k:nat} .<k>. (
+  left: int(k), open_dirs: !Buf, dst: &Buf >> Buf, cur: int, n: int, idx: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(cur, n) then let
-      val e = skip_to_char(open_dirs, cur, n, CHAR_LF)
-      val len = isub(e, cur)
-      val is_nonempty = igt(len, 0)
-      val () = if is_nonempty then open_dirs_item(dst, open_dirs, cur, e, idx) else ()
-      val nxt_idx = if is_nonempty then iadd(idx, 1) else idx
-    in
-      open_dirs_to_json_with_fuel(recfuel - 1, open_dirs, dst, iadd(e, 1), n, nxt_idx)
-    end else ()
-  ) else ()
+  if left = 0 then ()
+  else if ilt(cur, n) then let
+    val e = skip_to_char(open_dirs, cur, n, CHAR_LF)
+    val len = isub(e, cur)
+    val is_nonempty = igt(len, 0)
+    val () = if is_nonempty then open_dirs_item(dst, open_dirs, cur, e, idx) else ()
+    val nxt_idx = if is_nonempty then iadd(idx, 1) else idx
+  in
+    open_dirs_to_json_left(left - 1, open_dirs, dst, iadd(e, 1), n, nxt_idx)
+  end else ()
 
 fun open_dirs_to_json(open_dirs: !Buf, dst: &Buf >> Buf): void = let
   val n = buf_len(open_dirs)
   val () = buffer_append_string(dst, ",\n  \"open_dirs\": [")
   val () = if igt(n, 0) then (
     buffer_append_string(dst, "\n");
-    open_dirs_to_json_with_fuel(airlock_nat(MAX_REC_FUEL), open_dirs, dst, 0, n, 0);
+    open_dirs_to_json_left(airlock_nat(n), open_dirs, dst, 0, n, 0);
     buffer_append_string(dst, "\n  ")
   ) else ()
   val () = buffer_append_string(dst, "]\n")

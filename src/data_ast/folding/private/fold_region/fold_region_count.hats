@@ -49,94 +49,73 @@ fun fold_region_append(
   in
   end else ()
 
-fun fold_region_of_line_fuel_exhausted(regions: !Buf, line: int, i: int, n: int): int = anth_die_int()
-
-fun fold_region_of_line_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), regions: !Buf, line: int, i: int, n: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then ~1
-    else if ieq(fold_region_owner(regions, i), line) then i
-    else fold_region_of_line_with_fuel(recfuel - 1, regions, line, iadd(i, 1), n)
-  ) else fold_region_of_line_fuel_exhausted(regions, line, i, n)
+(* left = n - i records remain; each step consumes one. *)
+fun fold_region_of_line_left{k:nat} .<k>. (left: int(k), regions: !Buf, line: int, i: int): int =
+  if left = 0 then ~1
+  else if ieq(fold_region_owner(regions, i), line) then i
+  else fold_region_of_line_left(left - 1, regions, line, iadd(i, 1))
 
 implement fold_region_of_line(regions, line) =
-  fold_region_of_line_with_fuel(airlock_nat(MAX_REC_FUEL), regions, line, 0, fold_region_count(regions))
+  fold_region_of_line_left(airlock_nat(fold_region_count(regions)), regions, line, 0)
 
-fun fold_region_find_by_offset_fuel_exhausted(regions: !Buf, off: int, i: int, n: int): int = anth_die_int()
-
-fun fold_region_find_by_offset_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), regions: !Buf, off: int, i: int, n: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then ~1
-    else if ieq(fold_region_offset(regions, i), off) then i
-    else fold_region_find_by_offset_with_fuel(recfuel - 1, regions, off, iadd(i, 1), n)
-  ) else fold_region_find_by_offset_fuel_exhausted(regions, off, i, n)
+fun fold_region_find_by_offset_left{k:nat} .<k>. (left: int(k), regions: !Buf, off: int, i: int): int =
+  if left = 0 then ~1
+  else if ieq(fold_region_offset(regions, i), off) then i
+  else fold_region_find_by_offset_left(left - 1, regions, off, iadd(i, 1))
 
 implement fold_region_find_by_offset(regions, off) =
-  fold_region_find_by_offset_with_fuel(airlock_nat(MAX_REC_FUEL), regions, off, 0, fold_region_count(regions))
+  fold_region_find_by_offset_left(airlock_nat(fold_region_count(regions)), regions, off, 0)
 
-fun line_skip_ws_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if p >= en then en
-    else let
-      val b = doc_byte(d, p)
-    in
-      if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then line_skip_ws_with_fuel(recfuel - 1, d, iadd(p, 1), en)
-      else p
-    end
-  ) else en
+fun line_skip_ws_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int, en: int): int =
+  if left = 0 then en
+  else let
+    val b = doc_byte(d, p)
+  in
+    if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then line_skip_ws_left(left - 1, d, iadd(p, 1), en)
+    else p
+  end
 
-fun line_visual_indent_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int, col: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if p >= en then col
-    else let
-      val b = doc_byte(d, p)
-    in
-      if ieq(b, CHAR_SPACE) then line_visual_indent_with_fuel(recfuel - 1, d, iadd(p, 1), en, iadd(col, 1))
-      else if ieq(b, CHAR_TAB) then line_visual_indent_with_fuel(recfuel - 1, d, iadd(p, 1), en, iadd(col, TAB_WIDTH_SPACES))
-      else col
-    end
-  ) else col
+fun line_visual_indent_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int, col: int): int =
+  if left = 0 then col
+  else let
+    val b = doc_byte(d, p)
+  in
+    if ieq(b, CHAR_SPACE) then line_visual_indent_left(left - 1, d, iadd(p, 1), iadd(col, 1))
+    else if ieq(b, CHAR_TAB) then line_visual_indent_left(left - 1, d, iadd(p, 1), iadd(col, TAB_WIDTH_SPACES))
+    else col
+  end
 
-fun line_is_empty_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int
-): bool =
-  if recursion_fuel_available(recfuel) then (
-    if p >= en then true
-    else let
-      val b = doc_byte(d, p)
-    in
-      if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR) then
-        line_is_empty_with_fuel(recfuel - 1, d, iadd(p, 1), en)
-      else false
-    end
-  ) else true
+fun line_visual_indent(d: !Doc, p: int, en: int): int =
+  line_visual_indent_left(airlock_nat(imax(0, isub(en, p))), d, p, 0)
 
-fun line_heading_rank_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, p: int, en: int, hashes: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if p >= en then (if igt(hashes, 0) andalso ile(hashes, MAX_HEADING_LEVEL) then hashes else 0)
-    else let
-      val b = doc_byte(d, p)
-    in
-      if ieq(b, CHAR_HASH) then line_heading_rank_with_fuel(recfuel - 1, d, iadd(p, 1), en, iadd(hashes, 1))
-      else if igt(hashes, 0) andalso ile(hashes, MAX_HEADING_LEVEL) andalso (ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR)) then
-        hashes
-      else 0
-    end
-  ) else 0
+fun line_is_empty_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): bool =
+  if left = 0 then true
+  else let
+    val b = doc_byte(d, p)
+  in
+    if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR) then
+      line_is_empty_left(left - 1, d, iadd(p, 1))
+    else false
+  end
+
+fun line_is_empty(d: !Doc, p: int, en: int): bool =
+  line_is_empty_left(airlock_nat(imax(0, isub(en, p))), d, p)
+
+fun line_heading_rank_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int, hashes: int): int =
+  if left = 0 then (if igt(hashes, 0) andalso ile(hashes, MAX_HEADING_LEVEL) then hashes else 0)
+  else let
+    val b = doc_byte(d, p)
+  in
+    if ieq(b, CHAR_HASH) then line_heading_rank_left(left - 1, d, iadd(p, 1), iadd(hashes, 1))
+    else if igt(hashes, 0) andalso ile(hashes, MAX_HEADING_LEVEL) andalso (ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR)) then
+      hashes
+    else 0
+  end
 
 fun line_heading_rank(d: !Doc, st: int, en: int): int = let
-  val p = line_skip_ws_with_fuel(airlock_nat(MAX_REC_FUEL), d, st, en)
+  val p = line_skip_ws_left(airlock_nat(imax(0, isub(en, st))), d, st, en)
 in
-  line_heading_rank_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, en, 0)
+  line_heading_rank_left(airlock_nat(imax(0, isub(en, p))), d, p, 0)
 end
 
 (* Per-line delimiter flags: a BufN holding one byte per line. The line comes
@@ -148,17 +127,19 @@ fun delim_set{c:nat}(delim_buf: !BufN(c), line: int): void =
 fun delim_get{c:nat}(delim_buf: !BufN(c), line: int): int =
   bufn_get(delim_buf, airlock_below(line, bufn_capacity(delim_buf)))
 
-fun mark_delim_range_with_fuel {c:nat}{recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), delim_buf: !BufN(c), line: int, finish: int
+(* left = finish - line lines remain; each step marks one. *)
+fun mark_delim_range_left {c:nat}{k:nat} .<k>. (
+  left: int(k), delim_buf: !BufN(c), line: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if line >= finish then ()
-    else let
-      val () = delim_set(delim_buf, line)
-    in
-      mark_delim_range_with_fuel(recfuel - 1, delim_buf, iadd(line, 1), finish)
-    end
-  ) else ()
+  if left = 0 then ()
+  else let
+    val () = delim_set(delim_buf, line)
+  in
+    mark_delim_range_left(left - 1, delim_buf, iadd(line, 1))
+  end
+
+fun mark_delim_range {c:nat}(delim_buf: !BufN(c), line: int, finish: int): void =
+  mark_delim_range_left(airlock_nat(imax(0, isub(finish, line))), delim_buf, line)
 
 fun check_node_delimited(k: NodeKind): bool =
   is_kind(k, KCode) orelse is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KFm)
@@ -177,25 +158,22 @@ in
     if igt(l_en, l_st) then let
       val fend = iadd(l_en, 1)
       val () = fold_region_append(regions, l_st, fend, doc_line_start(d, l_st), FR_DELIMITED)
-      val () = mark_delim_range_with_fuel(airlock_nat(MAX_REC_FUEL), delim_buf, iadd(l_st, 1), fend)
+      val () = mark_delim_range(delim_buf, iadd(l_st, 1), fend)
     in
     end else ()
   end else ()
 end
 
-fun collect_delimited_m_fuel_exhausted(): void = anth_die_void()
-
-fun collect_delimited_with_fuel {c:nat}{recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, n: int, regions: &Buf >> _, delim_buf: !BufN(c)
+(* left = n - i nodes remain; each step visits one. *)
+fun collect_delimited_left {c:nat}{k:nat} .<k>. (
+  left: int(k), d: !Doc, i: int, regions: &Buf >> _, delim_buf: !BufN(c)
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then ()
-    else let
-      val () = collect_one_delimited(d, i, regions, delim_buf)
-    in
-      collect_delimited_with_fuel(recfuel - 1, d, iadd(i, 1), n, regions, delim_buf)
-    end
-  ) else collect_delimited_m_fuel_exhausted()
+  if left = 0 then ()
+  else let
+    val () = collect_one_delimited(d, i, regions, delim_buf)
+  in
+    collect_delimited_left(left - 1, d, iadd(i, 1), regions, delim_buf)
+  end
 
 (* StackFrame structure layout (4 32-bit words = 16 bytes):
  * [0]: line (owner line)

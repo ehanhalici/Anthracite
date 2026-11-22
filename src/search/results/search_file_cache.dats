@@ -14,7 +14,7 @@ macdef PATH_HASH_MULTIPLIER = 31
 macdef PATH_HASH_MODULUS = 16777213
 
 (* All buckets start empty, so building from the back is the same list. *)
-fun buckets_make{n:nat} .<n>. (left: int(n),built: FileBuckets): FileBuckets =
+fun buckets_make{n,m:nat} .<n>. (left: int(n),built: FileBuckets(m)): FileBuckets(n+m) =
   if left = 0 then built else buckets_make(left-1,FileBucketsCons(FileEntriesNil(),built))
 implement search_file_cache_make() = FileCache(buckets_make(SEARCH_FILE_CACHE_BUCKETS,FileBucketsNil()),0)
 
@@ -24,11 +24,9 @@ fun entries_free_with_fuel{f:nat} .<f>. (fuel: int f, e: FileEntries): void =
     | ~FileEntriesCons(path,stamp,bytes,rest) => let val ()=buf_free(path) val ()=buf_free(bytes) in entries_free_with_fuel(fuel-1,rest) end)
   else anth_die_drop(e)
 fun entries_free(e: FileEntries): void = entries_free_with_fuel(airlock_nat(MAX_REC_FUEL),e)
-fun buckets_free_with_fuel{f:nat} .<f>. (fuel: int f, b: FileBuckets): void =
-  if recursion_fuel_available(fuel) then (case+ b of
-    | ~FileBucketsNil() => () | ~FileBucketsCons(e,rest) => let val ()=entries_free(e) in buckets_free_with_fuel(fuel-1,rest) end)
-  else anth_die_drop(b)
-fun buckets_free(b: FileBuckets): void = buckets_free_with_fuel(airlock_nat(MAX_REC_FUEL),b)
+fun buckets_free{n:nat} .<n>. (b: FileBuckets(n)): void = case+ b of
+  | ~FileBucketsNil() => ()
+  | ~FileBucketsCons(e,rest) => let val ()=entries_free(e) in buckets_free(rest) end
 implement search_file_cache_free(cache) = let val+ ~FileCache(buckets,bytes)=cache in buckets_free(buckets) end
 
 fun hash_text{n:nat} .<n>. (left: int(n),text: string,i: int,h: int): int =
@@ -59,23 +57,23 @@ fun chain_take{n:nat} .<n>. (left: int(n),e: &FileEntries >> _,path: string,now:
       val ()=buf_free(p) val ()=buf_free(data) val ()=free@(e) val ()=e := tail
     in None_vt() end
 
-fun bucket_take{n:nat} .<n>. (left: int(n),b: &FileBuckets >> _,k: int,path: string,now: FileStamp,bytes: &int >> _): Option_vt(Buf) =
-  if left = 0 then None_vt() else case+ b of
+fun bucket_take{n:nat} .<n>. (b: &FileBuckets(n) >> _,k: int,path: string,now: FileStamp,bytes: &int >> _): Option_vt(Buf) =
+  case+ b of
   | FileBucketsNil() => None_vt()
   | @FileBucketsCons(e,rest) => let
       val r=(if ieq(k,0) then chain_take(airlock_nat(MAX_REC_FUEL),e,path,now,bytes)
-        else bucket_take(left-1,rest,isub(k,1),path,now,bytes)): Option_vt(Buf)
+        else bucket_take(rest,isub(k,1),path,now,bytes)): Option_vt(Buf)
       prval ()=fold@(b)
     in r end
 
-fun bucket_put{n:nat} .<n>. (left: int(n),b: &FileBuckets >> _,k: int,entry: FileEntries): void =
-  if left = 0 then entries_free(entry) else case+ b of
+fun bucket_put{n:nat} .<n>. (b: &FileBuckets(n) >> _,k: int,entry: FileEntries): void =
+  case+ b of
   | FileBucketsNil() => entries_free(entry)
   | @FileBucketsCons(e,rest) => let
       val ()=(if ieq(k,0) then (case+ entry of
           | ~FileEntriesNil() => ()
           | ~FileEntriesCons(p,stamp,data,none) => let val ()=entries_free(none) in e := FileEntriesCons(p,stamp,data,e) end)
-        else bucket_put(left-1,rest,isub(k,1),entry)): void
+        else bucket_put(rest,isub(k,1),entry)): void
       prval ()=fold@(b)
     in () end
 
@@ -89,7 +87,7 @@ fun keep(cache: &FileCache >> _,path: string,now: FileStamp,data: !Buf): void = 
   val ()=if igt(iadd(bytes,buf_len(data)),SEARCH_FILE_CACHE_BUDGET_BYTES) then let
       val old=buckets val ()=buckets := buckets_make(SEARCH_FILE_CACHE_BUCKETS,FileBucketsNil()) val ()=buckets_free(old)
     in bytes := 0 end else ()
-  val ()=bucket_put(airlock_nat(SEARCH_FILE_CACHE_BUCKETS),buckets,bucket_of(path),
+  val ()=bucket_put(buckets,bucket_of(path),
     FileEntriesCons(path_buf(path),now,copy_of(data),FileEntriesNil()))
   val ()=bytes := iadd(bytes,buf_len(data))
   prval ()=fold@(cache)
@@ -97,7 +95,7 @@ in () end
 
 fun cached(cache: &FileCache >> _,path: string,now: FileStamp): Option_vt(Buf) = let
   val+ @FileCache(buckets,bytes)=cache
-  val r=bucket_take(airlock_nat(SEARCH_FILE_CACHE_BUCKETS),buckets,bucket_of(path),path,now,bytes)
+  val r=bucket_take(buckets,bucket_of(path),path,now,bytes)
   prval ()=fold@(cache)
 in r end
 

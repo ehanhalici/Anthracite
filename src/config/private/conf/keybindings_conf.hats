@@ -56,12 +56,13 @@ in
   buf_free(cbuf)
 end
 
-fun parse_keybindings_fuel_exhausted(content: !Buf, cursor: int, km: &Buf >> _): void = anth_die_void()
-
-fun parse_keybindings_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), content: !Buf, cursor: int, km: &Buf >> _
+(* left bounds the bytes still to scan (len - cursor); every binding moves the
+   cursor forward by at least KEY_BIND_KEY_LEN. *)
+fun parse_keybindings_left {k:nat} .<k>. (
+  left: int(k), content: !Buf, cursor: int, km: &Buf >> _
 ): void =
-  if recursion_fuel_available(recfuel) then let
+  if left = 0 then ()
+  else let
     val kpos = find_substr(content, KEY_BIND_KEY, cursor)
   in
     if ilt(kpos, 0) then ()
@@ -69,9 +70,9 @@ fun parse_keybindings_with_fuel {recfuel:nat} .<recfuel>. (
       val rbrace = skip_to_char(content, kpos, buf_len(content), CHAR_RBRACE)
       val () = parse_one_keybinding(content, kpos, rbrace, km)
     in
-      parse_keybindings_with_fuel(recfuel - 1, content, iadd(kpos, KEY_BIND_KEY_LEN), km)
+      parse_keybindings_left(left - 1, content, iadd(kpos, KEY_BIND_KEY_LEN), km)
     end
-  end else parse_keybindings_fuel_exhausted(content, cursor, km)
+  end
 
 fun write_default_keybindings(kpath: string): void = let
   var def_json = buf_make(BUF_SZ_LARGE)
@@ -86,7 +87,7 @@ fun load_or_init_keybindings(kpath: !Buf, content: &Buf >> Buf, km: &Buf >> _): 
   val has_path = igt(buf_len(kpath), 0)
   val r_ok = if has_path then read_file(kp, content) else false
 in
-  if r_ok then parse_keybindings_with_fuel(airlock_nat(MAX_REC_FUEL), content, 0, km)
+  if r_ok then parse_keybindings_left(airlock_nat(buf_len(content)), content, 0, km)
   else if has_path then (if ieq(fs_exists(kp), 0) then write_default_keybindings(kp) else ())
   else ()
 end

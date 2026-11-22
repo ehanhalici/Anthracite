@@ -110,46 +110,46 @@ in dump_char(dst, 93) end
 
 (* Pre-order over the subtree of root without a stack, through the parent links:
    going down to a first child writes "(", across to a sibling " ", back up ")".
-   descend: i is still to be written; otherwise its subtree is done. *)
-fun dump_tree_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, root: int, i: int, descend: bool, dst: &Buf >> _
+   descend: i is still to be written; otherwise its subtree is done.
+   left bounds the steps still allowed: a pre-order walk of a tree of n nodes
+   takes at most two steps per node (down to it, back up from it), so
+   2n + 2 steps cover every subtree of the document. *)
+fun dump_tree_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, root: int, i: int, descend: bool, dst: &Buf >> _
 ): void =
-  if not(recursion_fuel_available(recfuel)) then anth_die_void()
+  if left = 0 then ()
   else if descend then let
       val () = dump_label(d, i, dst)
       val fc = doc_node_first_child(d, i)
     in
-      if node_valid(d, fc) then let val () = dump_char(dst, 40) in dump_tree_with_fuel(recfuel - 1, d, root, fc, true, dst) end
-      else dump_tree_with_fuel(recfuel - 1, d, root, i, false, dst)
+      if node_valid(d, fc) then let val () = dump_char(dst, 40) in dump_tree_left(left - 1, d, root, fc, true, dst) end
+      else dump_tree_left(left - 1, d, root, i, false, dst)
     end
   else if ieq(i, root) then ()
   else let val s = doc_node_next_sib(d, i) in
-    if node_valid(d, s) then let val () = dump_char(dst, 32) in dump_tree_with_fuel(recfuel - 1, d, root, s, true, dst) end
+    if node_valid(d, s) then let val () = dump_char(dst, 32) in dump_tree_left(left - 1, d, root, s, true, dst) end
     else let val p = doc_node_parent(d, i) val () = dump_char(dst, 41) in
-      if node_valid(d, p) then dump_tree_with_fuel(recfuel - 1, d, root, p, false, dst) else () end
+      if node_valid(d, p) then dump_tree_left(left - 1, d, root, p, false, dst) else () end
   end
 
-fun dump_node_with_fuel {recfuel:nat} (recfuel: int(recfuel), d: !Doc, i: int, dst: &Buf >> _): void =
-  dump_tree_with_fuel(recfuel, d, i, i, true, dst)
+fun dump_node(d: !Doc, i: int, n: int, dst: &Buf >> _): void =
+  dump_tree_left(airlock_nat(iadd(imul(2, imax(0, n)), 2)), d, i, i, true, dst)
 
-fun dump_roots_fuel_exhausted(d: !Doc, i: int, n: int, dst: &Buf >> _, is_first: bool): void = anth_die_void()
-
-fun dump_roots_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, n: int, dst: &Buf >> _, is_first: bool
+(* left = n - i nodes remain; each step visits one. *)
+fun dump_roots_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, i: int, n: int, dst: &Buf >> _, is_first: bool
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if i >= n then ()
-    else if doc_node_parent(d, i) < 0 then let
-      val () = if not(is_first) then dump_char(dst, 32) else ()
-      val () = dump_node_with_fuel(recfuel - 1, d, i, dst)
-    in
-      dump_roots_with_fuel(recfuel - 1, d, iadd(i, 1), n, dst, false)
-    end else dump_roots_with_fuel(recfuel - 1, d, iadd(i, 1), n, dst, is_first)
-  ) else dump_roots_fuel_exhausted(d, i, n, dst, is_first)
+  if left = 0 then ()
+  else if doc_node_parent(d, i) < 0 then let
+    val () = if not(is_first) then dump_char(dst, 32) else ()
+    val () = dump_node(d, i, n, dst)
+  in
+    dump_roots_left(left - 1, d, iadd(i, 1), n, dst, false)
+  end else dump_roots_left(left - 1, d, iadd(i, 1), n, dst, is_first)
 
 implement ast_dump(d, dst) = let
   val n = doc_nnodes(d)
 in
-  if n > 0 then dump_roots_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, n, dst, true)
+  if n > 0 then dump_roots_left(airlock_nat(n), d, 0, n, dst, true)
   else ()
 end

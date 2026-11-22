@@ -112,22 +112,20 @@ in
   bloom_test_bit(ixb, fid, h1) andalso bloom_test_bit(ixb, fid, h2)
 end
 
-fun zero_pad_fuel_exhausted(b: &Buf >> _, cur: int, target: int): void = anth_die_void()
-
-fun zero_pad_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: &Buf >> _, cur: int, target: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(cur, target) then let
-      val () = buf_push(b, 0)
-    in
-      zero_pad_with_fuel(recfuel - 1, b, iadd(cur, 1), target)
-    end else ()
-  ) else zero_pad_fuel_exhausted(b, cur, target)
+(* left = target - cur bytes remain; each step appends one. *)
+fun zero_pad_left {k:nat} .<k>. (left: int(k), b: &Buf >> _): void =
+  if left = 0 then ()
+  else let
+    val () = buf_push(b, 0)
+  in
+    zero_pad_left(left - 1, b)
+  end
 
 implement ix_bloom_ensure(ixb, nfiles) = let
   val target = imul(nfiles, BLOOM_BYTES_PER_FILE)
   val cur = buf_len(ixb)
 in
   if ilt(cur, target) then
-    zero_pad_with_fuel(airlock_nat(MAX_REC_FUEL), ixb, cur, target)
+    zero_pad_left(airlock_nat(isub(target, cur)), ixb)
   else ()
 end

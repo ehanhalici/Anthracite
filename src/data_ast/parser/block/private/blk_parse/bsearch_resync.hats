@@ -3,9 +3,7 @@ macdef SAVED_AST_NODE_BYTES = SAVED_AST_NODE_WORDS * WORD32_BYTES
 
 fun bsearch_resync{c,n:nat | 8*n <= c}(resync: !BufN(c), nres: int(n), target: int): int =
   if nres <= 0 then ~1
-  else bsearch_resync_with_fuel(airlock_nat(MAX_REC_FUEL), resync, nres, target, 0, isub(nres, 1))
-
-fun parse_lines_fuel_exhausted(d: !Doc, cur: int, len: int, stk: &Buf >> _): int = anth_die_int()
+  else bsearch_resync_range(resync, nres, target, 0, nres - 1)
 
 fun check_resync_hit{c,n:nat | 8*n <= c}(resync: !BufN(c), nres: int(n), cur: int, minpos: int, delta: int): int =
   if nres > 0 andalso ige(cur, minpos) then bsearch_resync(resync, nres, isub(cur, delta))
@@ -17,30 +15,31 @@ fun line_content_start(d: !Doc,start: int,finish: int): int = let
   val ()=indent_cols(d,start,finish,columns,position)
 in position end
 
-fun parse_lines_resync_with_fuel {c,n:nat | 8*n <= c}{recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, cur: int, len: int, stk: &Buf >> _,
+(* left bounds the bytes still to parse (len - cur); every line consumes at
+   least one byte, so left reaches 0 no later than cur reaches len. *)
+fun parse_lines_resync_left {c,n:nat | 8*n <= c}{k:nat} .<k>. (
+  left: int(k), d: !Doc, cur: int, len: int, stk: &Buf >> _,
   resync: !BufN(c), nres: int(n), delta: int, minpos: int, matched_old: &int >> _
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(cur, len) then cur
+  if left = 0 then cur
+  else if ige(cur, len) then cur
+  else let
+    val le = line_end(d, cur)
+    val nxt = line_next(d, cur)
+    val p = line_content_start(d,cur,le)
+  in
+    if ige(p, le) then parse_lines_resync_left(left - 1, d, nxt, len, stk, resync, nres, delta, minpos, matched_old)
     else let
-      val le = line_end(d, cur)
-      val nxt = line_next(d, cur)
-      val p = line_content_start(d,cur,le)
+      val hit = check_resync_hit(resync, nres, cur, minpos, delta)
     in
-      if ige(p, le) then parse_lines_resync_with_fuel(recfuel - 1, d, nxt, len, stk, resync, nres, delta, minpos, matched_old)
+      if ige(hit, 0) then (matched_old := hit; cur)
       else let
-        val hit = check_resync_hit(resync, nres, cur, minpos, delta)
+        val next_pos = dispatch_line(d, stk, cur, le, nxt, len, p)
       in
-        if ige(hit, 0) then (matched_old := hit; cur)
-        else let
-          val next_pos = dispatch_line(d, stk, cur, le, nxt, len, p)
-        in
-          parse_lines_resync_with_fuel(recfuel - 1, d, next_pos, len, stk, resync, nres, delta, minpos, matched_old)
-        end
+        parse_lines_resync_left(left - 1, d, next_pos, len, stk, resync, nres, delta, minpos, matched_old)
       end
     end
-  ) else parse_lines_fuel_exhausted(d, cur, len, stk)
+  end
 
 fun resync_table_overflow(): int = anth_die_int()
 
@@ -54,7 +53,7 @@ fun parse_with_resync{c:nat}(
   val count = airlock_nat(imax(0, nres))
 in
   if bufn_capacity(resync) >= 8 * count then
-    parse_lines_resync_with_fuel(airlock_nat(MAX_REC_FUEL), d, from, len, stk, resync, count, delta, minpos, matched_old)
+    parse_lines_resync_left(airlock_nat(imax(0, isub(len, from))), d, from, len, stk, resync, count, delta, minpos, matched_old)
   else resync_table_overflow()
 end
 
@@ -119,18 +118,20 @@ fun save_node_flds2(d: !Doc, dst: &Buf >> _, cur: int): void = (
   buf_push32(dst, doc_get(d, cur, 15))
 )
 
-fun save_old_nodes_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, dst: &Buf >> _, cur: int, total: int
+(* left = total - cur nodes remain; each step saves one. *)
+fun save_old_nodes_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, dst: &Buf >> _, cur: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(cur, total) then ()
-    else let
-      val () = save_node_flds1(d, dst, cur)
-      val () = save_node_flds2(d, dst, cur)
-    in
-      save_old_nodes_with_fuel(recfuel - 1, d, dst, iadd(cur, 1), total)
-    end
-  ) else ()
+  if left = 0 then ()
+  else let
+    val () = save_node_flds1(d, dst, cur)
+    val () = save_node_flds2(d, dst, cur)
+  in
+    save_old_nodes_left(left - 1, d, dst, iadd(cur, 1))
+  end
+
+fun save_old_nodes(d: !Doc, dst: &Buf >> _, cur: int, total: int): void =
+  save_old_nodes_left(airlock_nat(imax(0, isub(total, cur))), d, dst, cur)
 
 (* Saved node i of t: 16 words (SAVED_AST_NODE_WORDS = NF_FLAGS + 1) at word
    16*i. The capacity c holds all t nodes (64*t <= c), checked once where the
@@ -216,42 +217,48 @@ in
   ) else ()
 end
 
-fun copy_tail_nodes_with_fuel{c,t:nat | 64*t <= c}{recfuel:nat}{i:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, old_b: !BufN(c), total: int(t), cur: int(i), delta: int, idxdelta: int
+fun copy_tail_nodes{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
+  d: !Doc, old_b: !BufN(c), total: int(t), cur: int(i), delta: int, idxdelta: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if cur >= total then ()
-    else let
-      val () = copy_one_node(d, old_b, total, cur, delta, idxdelta)
-    in
-      copy_tail_nodes_with_fuel(recfuel - 1, d, old_b, total, cur + 1, delta, idxdelta)
-    end
-  ) else ()
+  if cur >= total then ()
+  else let
+    val () = copy_one_node(d, old_b, total, cur, delta, idxdelta)
+  in
+    copy_tail_nodes(d, old_b, total, cur + 1, delta, idxdelta)
+  end
 
-fun copy_head_nodes_with_fuel{c,t:nat | 64*t <= c}{recfuel:nat}{i:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, old_b: !BufN(c), total: int(t), cur: int(i), n: int
+(* The start index comes from saved data: proven against the table size once. *)
+fun copy_tail_from{c,t:nat | 64*t <= c}(
+  d: !Doc, old_b: !BufN(c), total: int(t), cur: int, delta: int, idxdelta: int
+): void = let
+  val i = airlock_int(cur)
+in
+  if i < 0 then ()
+  else if i > total then ()
+  else copy_tail_nodes(d, old_b, total, i, delta, idxdelta)
+end
+
+fun copy_head_nodes{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
+  d: !Doc, old_b: !BufN(c), total: int(t), cur: int(i), n: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(cur, n) then ()
-    else if cur >= total then let val _ = saved_node_out_of_range() in end
-    else let
-      val () = copy_one_node(d, old_b, total, cur, 0, 0)
-    in
-      copy_head_nodes_with_fuel(recfuel - 1, d, old_b, total, cur + 1, n)
-    end
-  ) else ()
+  if ige(cur, n) then ()
+  else if cur >= total then let val _ = saved_node_out_of_range() in end
+  else let
+    val () = copy_one_node(d, old_b, total, cur, 0, 0)
+  in
+    copy_head_nodes(d, old_b, total, cur + 1, n)
+  end
 
-fun find_last_top_fuel_exhausted(d: !Doc, cur: int, to_i: int, last: int): int = anth_die_int()
-
-fun find_last_top_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, cur: int, to_i: int, last: int
+(* left bounds the nodes still to visit (to_i - cur); each step moves at least
+   one node forward. *)
+fun find_last_top_left {k:nat} .<k>. (
+  left: int(k), d: !Doc, cur: int, to_i: int, last: int
 ): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(cur, to_i) then last
-    else let
-      val sub = doc_node_subend(d, cur)
-      val next_i = (if igt(sub, cur) then sub else iadd(cur, 1))
-    in
-      find_last_top_with_fuel(recfuel - 1, d, next_i, to_i, cur)
-    end
-  ) else find_last_top_fuel_exhausted(d, cur, to_i, last)
+  if left = 0 then last
+  else if ige(cur, to_i) then last
+  else let
+    val sub = doc_node_subend(d, cur)
+    val next_i = (if igt(sub, cur) then sub else iadd(cur, 1))
+  in
+    find_last_top_left(left - 1, d, next_i, to_i, cur)
+  end

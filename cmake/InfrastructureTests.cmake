@@ -55,11 +55,6 @@ add_test(NAME selftest_fixture_contracts COMMAND selftest_fixture_contracts)
 anthracite_contract_test(recursion_fuel_contracts tests/runtime/recursion_fuel_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 add_test(NAME recursion_fuel_contracts COMMAND recursion_fuel_contracts)
-foreach(mode fold query)
-  add_test(NAME recursion_fuel_${mode}_exhausted COMMAND "${CMAKE_COMMAND}"
-    "-DEXECUTABLE=$<TARGET_FILE:recursion_fuel_contracts>" "-DMODE=--${mode}"
-    -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_recursion_abort.cmake")
-endforeach()
 
 anthracite_contract_test(core_contracts tests/memory/core_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
