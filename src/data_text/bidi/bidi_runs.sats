@@ -18,7 +18,9 @@ fun bidi_runs_capacity{n:nat}(runs: !BidiRunsOf(n)): int(n)
 fun bidi_runs_build{n:nat}(runs: !BidiRunsOf(n), work: !BidiWorkOf(n)): RunCountsOf(n)
 fun bidi_runs_link{n:nat}(runs: !BidiRunsOf(n), work: !BidiWorkOf(n), counts: RunCountsOf(n), base: int): void
 (* The isolating run sequence rooted at run i, following the stored links. *)
-fun bidi_runs_sequence{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), root: int(i)): BidiSequence
+datavtype BidiSequenceBuilt = {s:nat} SequenceBuilt of BidiSequenceOf(s) | SequenceBroken of ()
+(* SequenceBroken when a stored link does not lead to a later run. *)
+fun bidi_runs_sequence{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), root: int(i)): BidiSequenceBuilt
 (* A run or scalar position read from a stored column, parsed once: the only
    run-time check of this owner. *)
 fun bidi_run_ix{n:nat}(runs: !BidiRunsOf(n), i: int): Ix(n)

@@ -19,7 +19,8 @@ fun bidi_document_level_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i
 fun bidi_document_base_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i)): int
 fun bidi_document_paragraph_end_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i)): int
 fun bidi_document_store{n:nat}(document: !BidiDocumentOf(n), i: int, level: int, base: int, paragraph_end: int): void
-fun bidi_document_make(map: !PropertyMap(2), text: !ScalarText, brackets: !BidiBrackets, direction: ParagraphDirection): BidiDocument
+datavtype BidiDocumentBuilt = {n:nat} DocumentBuilt of BidiDocumentOf(n) | DocumentRejected of ()
+fun bidi_document_make(map: !PropertyMap(2), text: !ScalarText, brackets: !BidiBrackets, direction: ParagraphDirection): BidiDocumentBuilt
 fun bidi_document_count{n:nat}(document: !BidiDocumentOf(n)): int(n)
 fun bidi_document_level{n:nat}(document: !BidiDocumentOf(n), i: int): int
 fun bidi_document_base{n:nat}(document: !BidiDocumentOf(n), i: int): int
@@ -27,4 +28,6 @@ fun bidi_document_paragraph_end{n:nat}(document: !BidiDocumentOf(n), i: int): in
 fun bidi_document_dispose(document: BidiDocument): void
 (* Borrow paragraph levels; L1 changes only this line's temporary work buffer.
    The result maps visual positions to original source scalar indices. *)
-fun bidi_document_line(document: !BidiDocument, map: !PropertyMap(2), text: !ScalarText, start: int, finish: int): BidiOrder
+datavtype BidiLineOrdered = {t:nat} LineOrdered of BidiOrderOf(t) | LineRejected of ()
+(* LineRejected unless the line lies inside one paragraph of the document of this text. *)
+fun bidi_document_line(document: !BidiDocument, map: !PropertyMap(2), text: !ScalarText, start: int, finish: int): BidiLineOrdered

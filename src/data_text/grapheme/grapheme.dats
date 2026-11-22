@@ -119,18 +119,19 @@ implement grapheme_step(db, state, cp) = let
     emoji=emoji_next(state.emoji,k,emoji), conjunct=conjunct_next(state.conjunct,incb)}
 in @{boundary=stop,state=next} end
 
-fun segment {n,i:nat | i <= n} .<n-i>. (
+(* The result holds n+1 flags (capacity c > n): every write is proven. *)
+fun segment {n,i,c:nat | i <= n; n < c} .<n-i>. (
   db: !UnicodeDb, text: !ScalarText, i: int(i),
-  n: int(n), state: GraphemeState, result: !Buf
+  n: int(n), state: GraphemeState, result: !BufN(c)
 ): void =
-  if i >= n then buf_set(result,n,1)
+  if i >= n then bufn_set(result,n,1)
   else let
     val step = grapheme_step(db,state,scalar_value(text,i))
-    val () = buf_set(result,i,if step.boundary then 1 else 0)
+    val () = bufn_set(result,i,if step.boundary then 1 else 0)
   in segment(db,text,i+1,n,step.state,result) end
 
 implement grapheme_boundaries(db,text) = let
   val n = airlock_nat(scalar_count(text))
-  val result = buf_make(iadd(n,1))
+  val result = bufn_make(n+1)
   val () = segment(db,text,0,n,grapheme_initial(),result)
-in result end
+in buf_index_close(result) end
