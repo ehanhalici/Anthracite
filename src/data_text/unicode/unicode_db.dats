@@ -52,13 +52,24 @@ fun indexed{c,n:nat}(table: BufN(c), count: int(n)): UnicodeLoad =
      else rejected(buf_index_close(table)))
   else rejected(buf_index_close(table))
 
+(* The raw file is indexed first: words 0..2 are proven readable once the
+   capacity covers the 12-byte header. *)
+fun header_count{c:nat}(b: !BufN(c)): int =
+  if bufn_capacity(b) < 12 then 0 else bufn_get32(b, 2)
+fun header_ok{c:nat}(b: !BufN(c)): bool =
+  if bufn_capacity(b) < 12 then false else let
+    val length = bufn_len(b)
+    val count = bufn_get32(b, 2)
+  in ige(length, 12) andalso ieq(bufn_get32(b, 0), 1096106837)
+    andalso ieq(bufn_get32(b, 1), 180000) andalso igt(count, 0) end
+
 fun accept_database(b: Buf): UnicodeLoad = let
-  val length = buf_len(b)
-  val count = buf_get32(b, 2)
-  val header_ok = ige(length, 12) andalso ieq(buf_get32(b, 0), 1096106837)
-    andalso ieq(buf_get32(b, 1), 180000) andalso igt(count, 0)
-  val size_ok = header_ok andalso ieq(imod(isub(length, 12), 12), 0)
+  val [c0:int] raw = buf_index_open(b)
+  val length = bufn_len(raw)
+  val count = header_count(raw)
+  val size_ok = header_ok(raw) andalso ieq(imod(isub(length, 12), 12), 0)
     andalso ieq(count, idiv(isub(length, 12), 12))
+  val b = buf_index_close(raw)
 in
   if size_ok then let val n = airlock_nat(count) val [c:int] table = buf_index_open(grown(b, n)) in indexed(table, n) end
   else rejected(b)

@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_runs.sats"
+#include "data_text/unicode/buf_view.hats"
 
 implement bidi_runs_make(capacity) = let
   val size = imul(capacity,4)
@@ -32,21 +33,57 @@ implement bidi_runs_dispose(runs) = let
   val () = buf_free(after)
 in buf_free(levels) end
 
-implement bidi_run_active(runs,i) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_get32(active,i) end
-implement bidi_run_set_active(runs,i,value) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_set32(active,i,value) end
-implement bidi_run_map(runs,i) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_get32(mapping,i) end
-implement bidi_run_set_map(runs,i,value) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_set32(mapping,i,value) end
-implement bidi_run_start(runs,i) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_get32(starts,i) end
-implement bidi_run_set_start(runs,i,value) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_set32(starts,i,value) end
-implement bidi_run_end(runs,i) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_get32(ends,i) end
-implement bidi_run_set_end(runs,i,value) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_set32(ends,i,value) end
-implement bidi_run_next(runs,i) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_get32(links,i) end
-implement bidi_run_set_next(runs,i,value) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_set32(links,i,value) end
-implement bidi_run_before(runs,i) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_get32(before,i) end
-implement bidi_run_set_before(runs,i,value) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_set32(before,i,value) end
-implement bidi_run_after(runs,i) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_get32(after,i) end
-implement bidi_run_set_after(runs,i,value) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_set32(after,i,value) end
-implement bidi_run_level(runs,i) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_get32(levels,i) end
-implement bidi_run_set_level(runs,i,value) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_set32(levels,i,value) end
-implement bidi_run_incoming(runs,i) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in igt(buf_get32(incoming,i),0) end
-implement bidi_run_set_incoming(runs,i) = let val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) = runs in buf_set32(incoming,i,1) end
+implement bidi_run_active(runs,i) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val k = field_get32(active,i) prval () = fold@(runs) in k end
+implement bidi_run_set_active(runs,i,value) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val () = field_set32(active,i,value) in fold@(runs) end
+implement bidi_run_map(runs,i) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val k = field_get32(mapping,i) prval () = fold@(runs) in k end
+implement bidi_run_set_map(runs,i,value) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val () = field_set32(mapping,i,value) in fold@(runs) end
+implement bidi_run_start(runs,i) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val k = field_get32(starts,i) prval () = fold@(runs) in k end
+implement bidi_run_set_start(runs,i,value) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val () = field_set32(starts,i,value) in fold@(runs) end
+implement bidi_run_end(runs,i) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val k = field_get32(ends,i) prval () = fold@(runs) in k end
+implement bidi_run_set_end(runs,i,value) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val () = field_set32(ends,i,value) in fold@(runs) end
+implement bidi_run_next(runs,i) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val k = field_get32(links,i) prval () = fold@(runs) in k end
+implement bidi_run_set_next(runs,i,value) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val () = field_set32(links,i,value) in fold@(runs) end
+implement bidi_run_before(runs,i) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val k = field_get32(before,i) prval () = fold@(runs) in k end
+implement bidi_run_set_before(runs,i,value) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val () = field_set32(before,i,value) in fold@(runs) end
+implement bidi_run_after(runs,i) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val k = field_get32(after,i) prval () = fold@(runs) in k end
+implement bidi_run_set_after(runs,i,value) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val () = field_set32(after,i,value) in fold@(runs) end
+implement bidi_run_level(runs,i) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val k = field_get32(levels,i) prval () = fold@(runs) in k end
+implement bidi_run_set_level(runs,i,value) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val () = field_set32(levels,i,value) in fold@(runs) end
+implement bidi_run_incoming(runs,i) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val k = field_get32(incoming,i) prval () = fold@(runs) in igt(k,0) end
+implement bidi_run_set_incoming(runs,i) = case+ runs of
+  | @BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels) => let
+      val () = field_set32(incoming,i,1) in fold@(runs) end

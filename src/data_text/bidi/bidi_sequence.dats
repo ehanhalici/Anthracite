@@ -6,9 +6,12 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_sequence.sats"
+#include "data_text/unicode/buf_view.hats"
 
 implement bidi_sequence_count(seq) = let val+ BidiSequence(indices,n,sos,eos,level) = seq in n end
-implement bidi_sequence_index(seq,i) = let val+ BidiSequence(indices,n,sos,eos,level) = seq in buf_get32(indices,i) end
+implement bidi_sequence_index(seq,i) = case+ seq of
+  | @BidiSequence(indices,n,sos,eos,level) => let
+      val k = field_get32(indices,i) prval () = fold@(seq) in k end
 implement bidi_sequence_sos(seq) = let val+ BidiSequence(indices,n,sos,eos,level) = seq in sos end
 implement bidi_sequence_eos(seq) = let val+ BidiSequence(indices,n,sos,eos,level) = seq in eos end
 implement bidi_sequence_level(seq) = let val+ BidiSequence(indices,n,sos,eos,level) = seq in level end

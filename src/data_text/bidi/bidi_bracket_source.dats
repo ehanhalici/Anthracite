@@ -7,6 +7,7 @@ staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
+#include "data_text/unicode/buf_view.hats"
 
 fun bracket_source_exhausted(): int = anth_die_int()
 
@@ -34,17 +35,17 @@ fun parse_row(source: !Buf, p: int, en: int): ParsedRow = let
     andalso scalar_valid(cp) andalso scalar_valid(paired) andalso igt(kind,0)
 in @{cp=cp,paired=paired,kind=kind,valid=valid} end
 
-fun row(source: !Buf, rows: !Buf, p: int, en: int, count: int): int = let
+fun row{c:nat}(source: !Buf, rows: !BufN(c), p: int, en: int, count: int): int = let
   val parsed = parse_row(source,p,en)
-  val previous = if ieq(count,0) then ~1 else buf_get32(rows,imul(isub(count,1),3))
+  val previous = if ieq(count,0) then ~1 else bv_get32(rows,imul(isub(count,1),3))
 in if not(parsed.valid) orelse ile(parsed.cp,previous) then ~1 else let
     val at = imul(count,3)
-    val () = buf_set32(rows,at,parsed.cp)
-    val () = buf_set32(rows,iadd(at,1),parsed.paired)
-    val () = buf_set32(rows,iadd(at,2),parsed.kind)
+    val () = bv_set32(rows,at,parsed.cp)
+    val () = bv_set32(rows,iadd(at,1),parsed.paired)
+    val () = bv_set32(rows,iadd(at,2),parsed.kind)
   in iadd(count,1) end end
 
-fun rows {n:nat} .<n>. (n: int(n), source: !Buf, output: !Buf, p: int, count: int): int =
+fun rows {c,n:nat} .<n>. (n: int(n), source: !Buf, output: !BufN(c), p: int, count: int): int =
   if ige(p,buf_len(source)) then count else if n = 0 then bracket_source_exhausted() else let
     val finish = text_line_end(source,p,buf_len(source))
     val start = text_skip_space(source,p,finish)
@@ -80,9 +81,9 @@ fun accept(output: Buf, count: int): BracketLoad =
   if ile(count,0) then rejected(output) else indexed(output,airlock_nat(count))
 
 implement bidi_brackets_parse(source) = let
-  val output = buf_make(imul(buf_len(source),12))
+  val [c:int] output = buf_index_open(buf_make(imul(buf_len(source),12)))
   val count = rows(airlock_nat(iadd(buf_len(source),1)),source,output,0,0)
-in accept(output,count) end
+in accept(buf_index_close(output),count) end
 
 implement bidi_brackets_load(path) = case+ text_file_read(path) of
   | ~TextFileError(code) => BracketsRejected(@{failure=BracketIo(),code=code})

@@ -4,8 +4,8 @@ fun end_of{n:nat} .<n>. (left: int(n),data: !NormalizationData,source: !ScalarTe
   if ige(index,count) then index else if left = 0 then arabic_group_fuel_failed() else let
     val info=normalization_info(data,scalar_value(source,index))
   in if ieq(info.ccc,0) then index else end_of(left-1,data,source,iadd(index,1),count) end
-fun walk{n:nat} .<n>. (left: int(n),data: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,
-  roles: !Buf,permutation: !Buf,counts: !Buf,index: int,count: int): void =
+fun walk{r,p,n:nat} .<n>. (left: int(n),data: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,
+  roles: !BufN(r),permutation: !BufN(p),counts: !ArabicRoleCounts,index: int,count: int): void =
   if ige(index,count) then () else if left = 0 then let val failed=arabic_group_fuel_failed() in seen_int(failed) end else let
     val info=normalization_info(data,scalar_value(source,index))
     val finish=if ieq(info.ccc,0) then iadd(index,1) else end_of(airlock_nat(isub(count,index)),data,source,index,count)

@@ -11,6 +11,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_document.sats"
 staload "data_text/bidi/bidi_predicates.sats"
+#include "data_text/unicode/buf_view.hats"
 fun paragraph_scan_exhausted(): int = anth_die_int()
 
 fun paragraph_end {n:nat} .<n>. (n: int(n), map: !PropertyMap(2), text: !ScalarText, i: int): int =
@@ -25,11 +26,13 @@ fun paragraph_end {n:nat} .<n>. (n: int(n), map: !PropertyMap(2), text: !ScalarT
 fun store_paragraph {n:nat} .<n>. (
   n: int(n), document: !BidiDocument, work: !BidiWork, i: int, finish: int, base: int
 ): void = if n = 0 then () else let
-  val+ BidiDocument(levels,bases,ends,total) = document
   val source = bidi_source_index(work,i)
-  val () = buf_set(levels,source,bidi_level(work,i))
-  val () = buf_set(bases,source,base)
-  val () = buf_set32(ends,source,finish)
+  val level = bidi_level(work,i)
+  val () = (case+ document of
+    | @BidiDocument(levels,bases,ends,total) => let
+        val () = field_set(levels,source,level)
+        val () = field_set(bases,source,base)
+        val () = field_set32(ends,source,finish) in fold@(document) end)
 in store_paragraph(n-1,document,work,iadd(i,1),finish,base) end
 
 fun build_paragraph(

@@ -11,6 +11,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_document.sats"
 staload "data_text/bidi/bidi_line.sats"
+#include "data_text/unicode/buf_view.hats"
 fun document_invalid_line(): BidiOrder = anth_die_box()
 
 fun copy_levels {n:nat} .<n>. (
@@ -22,8 +23,10 @@ in copy_levels(n-1,document,work,iadd(i,1)) end
 
 fun source_indices {n:nat} .<n>. (n: int(n), order: !BidiOrder, i: int, start: int): void =
   if n = 0 then () else let
-    val+ BidiOrder(indices,total) = order
-    val () = buf_set32(indices,i,iadd(start,buf_get32(indices,i)))
+    val () = (case+ order of
+      | @BidiOrder(indices,total) => let
+          val old = field_get32(indices,i)
+          val () = field_set32(indices,i,iadd(start,old)) in fold@(order) end)
   in source_indices(n-1,order,iadd(i,1),start) end
 
 fun line_valid(document: !BidiDocument, text: !ScalarText, start: int, finish: int): bool =
