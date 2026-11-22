@@ -14,6 +14,7 @@ staload "data_font/opentype/layout/ot_layout_feature_set.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
+#include "font/opentype/layout/ot_layout_plan_probe.hats"
 
 datatype FallbackCase = NamedOnly | MissingDflt | SharedDflt
 fun modify(b: !Buf,which: FallbackCase): void = case+ which of
@@ -24,11 +25,11 @@ fun language(b: !Buf,info: OtLayoutInfo,which: FallbackCase): OtChild = case+ wh
   | NamedOnly() => ot_language_named(b,ot_script_select(b,info,layout_tag("latn")),layout_tag("ENG "))
   | MissingDflt() => ot_language_default(b,ot_script_select(b,info,layout_tag("zyyy")))
   | SharedDflt() => ot_language_named(b,ot_script_select(b,info,layout_tag("arab")),layout_tag("TRK "))
-fun inspect(plan: !OtStagePlan(1),which: FallbackCase): int = case+ which of
+fun inspect{n,m:nat}(plan: !OtStagePlan(1,n,m),which: FallbackCase): int = case+ which of
   | NamedOnly() => if ieq(ot_plan_lookup_count(plan),0) then 0 else 1
   | MissingDflt() => if ieq(ot_plan_lookup_count(plan),0) then 0 else 1
   | SharedDflt() => if ine(ot_plan_lookup_count(plan),2) then 1
-    else if ine(ot_plan_lookup(plan,0),1) orelse ine(ot_plan_lookup(plan,1),2) then 1 else 0
+    else if ine(probe_lookup(plan,0),1) orelse ine(probe_lookup(plan,1),2) then 1 else 0
 fun plan(b: !Buf,t: !OtLayoutTable(1,0),set: !OtFeatureSet,which: FallbackCase): int = let
   val l=language(b,ot_layout_info(t),which)
 in case+ ot_stage_plan(b,t,l,set) of

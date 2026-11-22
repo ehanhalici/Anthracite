@@ -15,6 +15,6 @@ fun ot_shape_fill{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(
   remaining: &int >> int): Option_vt(OtError)
 fun ot_shape_schedule_make{kind:int}(count: int,font: int,glyphs: int): OtShapeSchedule(kind)
 fun ot_shape_schedule_set{kind:int}(s: !OtShapeSchedule(kind),index: int,row: OtShapeLookup): void
-fun ot_shape_plan_cost{kind:int}(plan: !OtStagePlan(kind),remaining: &int >> int): bool
-fun ot_shape_plan_selection{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),p: !OtStagePlan(kind),
-  c: OtShapeContext(kind),index: int): GlyphSelection
+fun ot_shape_plan_cost{kind:int}{n,m:nat}(plan: !OtStagePlan(kind,n,m),remaining: &int >> int): bool
+fun ot_shape_plan_selection{kind:int}{n,m,i:nat | i < n}(b: !Buf,t: !OtLayoutTable(kind,0),p: !OtStagePlan(kind,n,m),
+  c: OtShapeContext(kind),index: int(i)): GlyphSelection

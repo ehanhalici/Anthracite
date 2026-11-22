@@ -14,7 +14,7 @@ staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
 implement gpos_mark_anchors(b,s,count,floor,role,presence) =
   if not(ot_anchor_cache_capacity(count)) then AnchorCacheRejected(ot_error(OtCapacity(),s)) else let
-    val fields=gpos_mark_fields(count,role)
+    var fields: Buf=gpos_mark_fields(count,role)
     val read=ot_anchor_cache_read(b,s,fields,floor,presence)
     val ()=buf_free(fields)
   in read end

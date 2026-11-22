@@ -9,7 +9,7 @@ staload "data_font/glyph/position/glyph_position_stage_types.sats"
    Script-specific stages with different masks are separate stage owners.
    Parse once per immutable font/plan; execute without reparsing or copying
    font bytes. One scratch position column makes the entire stage atomic. *)
-fun glyph_position_stage_parse(b: !Buf,table: !OtLayoutTable(2,0),plan: !OtStagePlan(2),metadata: !GlyphMetadata,
+fun glyph_position_stage_parse{n,m:nat}(b: !Buf,table: !OtLayoutTable(2,0),plan: !OtStagePlan(2,n,m),metadata: !GlyphMetadata,
   selection: GlyphSelection): GlyphPositionStageRead
 fun glyph_position_stage_apply(b: !Buf,stage: !GlyphPositionStage,metadata: !GlyphMetadata,
   positioned: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult

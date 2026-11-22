@@ -19,4 +19,4 @@ fun layout_test_params(): int
 datatype LayoutTestFont = LayoutLatin | LayoutArabic
 fun layout_test_font(path: string,font: LayoutTestFont): int
 fun layout_font_script(font: LayoutTestFont): OtTag
-fun layout_font_plan_check{kind:int}(plan: !OtStagePlan(kind),font: LayoutTestFont,domain: OtLayoutDomain(kind)): int
+fun layout_font_plan_check{kind:int}{n,m:nat}(plan: !OtStagePlan(kind,n,m),font: LayoutTestFont,domain: OtLayoutDomain(kind)): int

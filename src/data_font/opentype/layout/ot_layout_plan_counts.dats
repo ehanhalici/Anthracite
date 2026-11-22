@@ -40,12 +40,3 @@ fun prefixes {c1,c2,l,i,r:nat | 4*l <= c1; 4*(l+1) <= c2; i+r == l} .<r>. (r: in
   val ()=bufn_set32(offsets,i,total)
 in if r = 0 then total else prefixes(r-1,counts,offsets,all,i+1,iadd(total,bufn_get32(counts,i))) end
 implement ot_plan_prefix(counts,offsets,n) = prefixes(n,counts,offsets,n,0,0)
-
-(* Present lookups are written compactly: the write slot x never passes i. *)
-fun ids {c1,c2,l,i,r,x:nat | 4*l <= c1; 4*l <= c2; i+r == l; x <= i} .<r>. (r: int(r),counts: !BufN(c1),output: !BufN(c2),all: int(l),
-  i: int(i),index: int(x)): [y:nat | y <= l] int(y) =
-  if r = 0 then index else
-    if igt(bufn_get32(counts,i),0) then let val ()=bufn_set32(output,index,i)
-      in ids(r-1,counts,output,all,i+1,index+1) end
-    else ids(r-1,counts,output,all,i+1,index)
-implement ot_plan_lookup_ids(counts,output,n) = ids(n,counts,output,n,0,0)

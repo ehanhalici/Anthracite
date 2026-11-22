@@ -16,7 +16,7 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/position/gpos_cursive_work.sats"
 fun anchors(b: !Buf,s: OtSpan,c: OtCoverageInfo,count: int,floor: int,glyphs: int): GposCursiveRead =
   if ine(c.total,count) then CursiveRejected(ot_error(OtCoverageIndex(),s)) else let
-    val fields=gpos_cursive_fields(count)
+    var fields: Buf=gpos_cursive_fields(count)
     val read=ot_anchor_cache_read(b,s,fields,floor,AnchorOptional())
     val ()=buf_free(fields)
   in case+ read of | ~AnchorCacheRejected(e) => CursiveRejected(e)
