@@ -226,6 +226,22 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
 
 ---
 
+### ThreadSanitizer paketi
+
+Yarışlar tiple ifade edilemez; `tsan` etiketli testler ayrı bir dizinde TSan ile koşulur:
+
+```
+cmake -S . -B build-tsan -DANTHRACITE_TSAN=ON
+cmake --build build-tsan --parallel 8 -- -k
+cd build-tsan && ctest -L tsan --output-on-failure
+```
+
+Etiketli testler: `arena_contracts`, `kernel_stress_{pool,ring,arena,stats}`
+(`tests/runtime/kernel_stress_contracts.c`: havuz başlatma yarışı, dolu sonuç
+halkası, arena başlatma ve iş parçacığı devri, istatistik satırları),
+`closed_tab_contracts`, `parallel_wrap_contracts`, `parallel_search_contracts`.
+Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme değişmez.
+
 ## 5. Dürüst Sınırlar (Kanıtlanamayanlar)
 
 - **C kütüphanesi sözleşmeleri:** `snprintf`/`fgets`'in kapasiteye uyması,
