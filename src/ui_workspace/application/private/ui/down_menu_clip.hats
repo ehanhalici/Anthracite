@@ -30,7 +30,7 @@ fun tab_pane_shift_span{c:nat}(b: !BufN(c), i: int, n: int): void =
     val a = airlock_nat(i)
     val k = airlock_nat(isub(isub(n, 1), i))
   in
-    if bufn_capacity(b) >= a + k + 1 then tab_pane_shift_down(b, a, k) else anth_die_void()
+    if bufn_capacity(b) >= a + k + 1 then tab_pane_shift_down(b, a, k) else ()
   end
 
 fun tab_pane_del_at(b: &Buf >> _, ti: int): void = let

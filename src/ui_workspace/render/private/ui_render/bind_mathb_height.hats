@@ -94,18 +94,18 @@ fun seed_media(d: !Doc,lh: int): void = let
   var index=doc_media_take(d) val ()=media_index_prepare(d,index)
   val ()=seed_media_index(airlock_nat(isub(idiv(buf_len(index),WORD32_BYTES),1)),d,index,1,lh)
 in doc_media_put(d,index) end
-fun prepare_visible_exhausted(): int = anth_die_int()
+(* Convergence loop (layout stabilises when no media height changes): no measure exists;
+   running out of fuel keeps the last computed height instead of aborting. *)
 fun prepare_visible{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,
   vault: !Buf,lh: int,width: int,mode: ViewMode): int =
-  if not(recursion_fuel_available(fuel)) then prepare_visible_exhausted() else let
+  if not(recursion_fuel_available(fuel)) then prepare_layout_geometry(f,r,d,cache,lh,width,mode) else let
     val version=doc_layout_version(d)
     val ()=bind_media(f,d,cache,r,vault,lh,width,0)
     val height=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
   in if ieq(version,doc_layout_version(d)) then height else prepare_visible(fuel-1,f,d,cache,r,vault,lh,width,mode) end
-fun prepare_nearby_exhausted(): int = anth_die_int()
 fun prepare_nearby{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
   lh: int,width: int,mode: ViewMode): int =
-  if not(recursion_fuel_available(fuel)) then prepare_nearby_exhausted() else let
+  if not(recursion_fuel_available(fuel)) then prepare_layout_geometry(f,r,d,cache,lh,width,mode) else let
   val previous=work_scope(cache)
   val version=doc_layout_version(d)
   val visible=prepare_visible(airlock_nat(MAX_REC_FUEL),f,d,cache,r,vault,lh,width,mode)

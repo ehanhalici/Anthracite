@@ -518,8 +518,6 @@ implement draw_prompt(f, r, b, prompt) =
   in
   end else seen_buf(b)
 
-fun utf8_menu_back_fuel_exhausted(b: !Buf, n: int, k: int): int = anth_die_int()
-
 fun buf_utf8_prev(b: !Buf, n: int): int =
   if n <= 1 then 0
   else let
@@ -532,7 +530,7 @@ fun buf_utf8_prev(b: !Buf, n: int): int =
           if by < 128 orelse by >= 192 then isub(k, 1)
           else back(b, n, isub(k, 1), lim - 1)
         end
-      ) else utf8_menu_back_fuel_exhausted(b, n, k)
+      ) else isub(n, 1)  (* four continuation bytes: malformed, drop one byte *)
   in
     back(b, n, n, 4)
   end
@@ -549,24 +547,21 @@ in
   end else EditChanged
 end
 
-fun push_typed_fuel_exhausted(b: &Buf >> Buf, scratch: !Buf, j: int, n: int): void = anth_die_void()
-
-fun push_typed_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: &Buf >> Buf, scratch: !Buf, j: int, n: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(j, n) then let
-      val by = buf_get(scratch, j)
-      val () = if ige(by, 32) andalso ine(by, 127) then buf_push(b, by) else ()
-    in
-      push_typed_with_fuel(recfuel - 1, b, scratch, iadd(j, 1), n)
-    end else ()
-  ) else push_typed_fuel_exhausted(b, scratch, j, n)
+(* left = typed bytes still to copy (n - j). *)
+fun push_typed_run {k:nat} .<k>. (left: int(k), b: &Buf >> Buf, scratch: !Buf, j: int): void =
+  if left = 0 then () else let
+    val by = buf_get(scratch, j)
+    val () = if ige(by, 32) andalso ine(by, 127) then buf_push(b, by) else ()
+  in
+    push_typed_run(left - 1, b, scratch, iadd(j, 1))
+  end
 
 fun edit_insert_typed(b: &Buf >> Buf, ev: &event, scratch: &Buf >> Buf): int = let
   val before = buf_len(b)
   val cap = buf_cap(scratch)
   val raw_n = ev_text_buf(ev, scratch, cap)
   val n = filter_text(scratch, raw_n)
-  val () = push_typed_with_fuel(airlock_nat(MAX_REC_FUEL), b, scratch, 0, n)
+  val () = push_typed_run(airlock_nat(imax(0, n)), b, scratch, 0)
 in
   isub(buf_len(b), before)
 end

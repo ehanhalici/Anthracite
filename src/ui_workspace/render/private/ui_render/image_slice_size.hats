@@ -116,7 +116,7 @@ fun measure_embedded_height(f: !Font,c: &Cache >> _,r: !Rend,vault: !Buf,shown: 
   if igt(level,MAX_EMBED_DEPTH) then iadd(lh,8) else let
     val mtime=embedded_source_stamp(buf_cstr(shown))
   in if not(mtime.file.exists) then iadd(lh,EMBED_FRAME_PADDING_PIXELS)
-    else if not(work_has_document(airlock_nat(MAX_REC_FUEL),c,shown,mtime)) andalso not(work_allow(c)) then ~1
+    else if not(work_has_document(c,shown,mtime)) andalso not(work_allow(c)) then ~1
     else measure_loaded_embed(f,c,r,vault,shown,anchor,scope,level,lh,colw,mtime) end
 
 fun embedded_height(f: !Font,d: !Doc, i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, colw: int): int = let

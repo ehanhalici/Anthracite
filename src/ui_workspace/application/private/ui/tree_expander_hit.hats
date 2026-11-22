@@ -37,8 +37,8 @@ fun relative_prefix_checked{c1,c2:nat}(text: !BufN(c1), off: int, vault: !BufN(c
   val o = airlock_nat(off)
   val m = airlock_nat(n)
 in
-  if o + m <= bufn_capacity(text) then (if m <= bufn_capacity(vault) then relative_prefix_in(text, o, vault, 0, m) else anth_die_bool())
-  else anth_die_bool()
+  if o + m <= bufn_capacity(text) then (if m <= bufn_capacity(vault) then relative_prefix_in(text, o, vault, 0, m) else false)
+  else false
 end
 
 fun search_relative_prefix(n: int,text: &Buf >> _,off: int,vault: &Buf >> _): bool = let
@@ -69,7 +69,7 @@ fun norm_range_in{c,i,k:nat | i + k <= c} .<k>. (
 fun norm_range_checked{c:nat}(src: !BufN(c), i: int, en: int, dst: &Buf >> _, prev_sp: bool, collapse: bool): bool = let
   val s = airlock_nat(i)
   val k = airlock_span(i, en)
-in if s + k <= bufn_capacity(src) then norm_range_in(src, s, dst, prev_sp, collapse, k) else anth_die_bool() end
+in if s + k <= bufn_capacity(src) then norm_range_in(src, s, dst, prev_sp, collapse, k) else prev_sp end
 
 fun norm_range_loop(src: &Buf >> _, i: int, en: int, dst: &Buf >> _, prev_sp: bool, collapse: bool): bool =
   if ige(i, en) then prev_sp
@@ -81,13 +81,13 @@ fun norm_range_loop(src: &Buf >> _, i: int, en: int, dst: &Buf >> _, prev_sp: bo
 
 fun trim_back_in{c,e:nat | e <= c} .<e>. (b: !BufN(c), st: int, en: int(e)): int =
   if ile(en, st) then st
-  else if en < 1 then anth_die_int()
+  else if en < 1 then en
   else if ieq(bufn_get(b, en - 1), 32) then trim_back_in(b, st, en - 1)
   else en
 
 fun trim_back_checked{c:nat}(b: !BufN(c), st: int, en: int): int = let
   val e = airlock_nat(en)
-in if e <= bufn_capacity(b) then trim_back_in(b, st, e) else anth_die_int() end
+in if e <= bufn_capacity(b) then trim_back_in(b, st, e) else en end
 
 fun trim_sp_back(b: &Buf >> _, st: int, en: int): int =
   if ilt(st, en) then let
@@ -105,7 +105,7 @@ fun skip_fwd_in{c,s,k:nat | s + k <= c} .<k>. (b: !BufN(c), s: int(s), en: int, 
 fun skip_fwd_checked{c:nat}(b: !BufN(c), st: int, en: int): int = let
   val s = airlock_nat(st)
   val k = airlock_span(st, en)
-in if s + k <= bufn_capacity(b) then skip_fwd_in(b, s, en, k) else anth_die_int() end
+in if s + k <= bufn_capacity(b) then skip_fwd_in(b, s, en, k) else st end
 
 fun skip_sp_fwd(b: &Buf >> _, st: int, en: int): int =
   if ilt(st, en) then let
@@ -155,7 +155,7 @@ fun skip_utf8_in{c,i,k:nat | i + k <= c} .<k>. (b: !BufN(c), i: int(i), en: int,
 fun skip_utf8_checked{c:nat}(b: !BufN(c), i: int, en: int): int = let
   val s = airlock_nat(i)
   val k = airlock_span(i, en)
-in if s + k <= bufn_capacity(b) then skip_utf8_in(b, s, en, k) else anth_die_int() end
+in if s + k <= bufn_capacity(b) then skip_utf8_in(b, s, en, k) else imin(i, en) end
 
 fun skip_utf8_cont(b: &Buf >> _, i: int, en: int): int =
   if ige(i, en) then imin(i, en)
@@ -173,7 +173,7 @@ fun find_sp_in{c,i,k:nat | i + k <= c} .<k>. (b: !BufN(c), i: int(i), en: int, k
 fun find_sp_checked{c:nat}(b: !BufN(c), i: int, en: int): int = let
   val s = airlock_nat(i)
   val k = airlock_span(i, en)
-in if s + k <= bufn_capacity(b) then find_sp_in(b, s, en, k) else anth_die_int() end
+in if s + k <= bufn_capacity(b) then find_sp_in(b, s, en, k) else en end
 
 fun find_next_sp(b: &Buf >> _, i: int, en: int): int =
   if ige(i, en) then en
@@ -211,7 +211,7 @@ fun last_sp_in{c,i,k:nat | i + k <= c} .<k>. (b: !BufN(c), i: int(i), best: int,
 fun last_sp_checked{c:nat}(b: !BufN(c), i: int, en: int, best: int): int = let
   val s = airlock_nat(i)
   val k = airlock_span(i, en)
-in if s + k <= bufn_capacity(b) then last_sp_in(b, s, best, k) else anth_die_int() end
+in if s + k <= bufn_capacity(b) then last_sp_in(b, s, best, k) else best end
 
 fun last_sp(b: &Buf >> _, i: int, en: int, best: int): int =
   if ige(i, en) then best
@@ -417,17 +417,16 @@ in
   search_rows(airlock_nat(imax(0,g.rows)),f,r,s,0)
 end
 
-fun draw_inline_guides_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), r: !Rend, y: int, h: int, d: int, depth: int
+(* left = guides still to draw (depth - d). *)
+fun draw_inline_guides_m {n:nat} .<n>. (
+  left: int(n), r: !Rend, y: int, h: int, d: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(d, depth) then let
-      val gx = iadd(18, imul(d, UI_TREE_INDENT_PIXELS))
-      val () = rend_rect(r, gx, y, 1, h, col_tree_guide())
-    in
-      draw_inline_guides_m(recfuel - 1, r, y, h, iadd(d, 1), depth)
-    end else ()
-  ) else ()
+  if left = 0 then () else let
+    val gx = iadd(18, imul(d, UI_TREE_INDENT_PIXELS))
+    val () = rend_rect(r, gx, y, 1, h, col_tree_guide())
+  in
+    draw_inline_guides_m(left - 1, r, y, h, iadd(d, 1))
+  end
 
 fun draw_tree_row(f: !Font, r: !Rend, s: &App_record, source: int, viewrow: int, sidew: int): void = let
   val depth = meta_depth(s.tmeta, source)
@@ -440,7 +439,7 @@ fun draw_tree_row(f: !Font, r: !Rend, s: &App_record, source: int, viewrow: int,
 in
   if is_prompt_rename(s.prompt) andalso is_sel then let
     val () = rend_rrect(r, 6, iadd(row_y, 2), imax(1, isub(sidew, 12)), imax(1, isub(row_h, 4)), 6, col_accent_soft())
-    val () = if igt(depth, 0) then draw_inline_guides_m(airlock_nat(MAX_REC_FUEL), r, row_y, row_h, 0, depth) else ()
+    val () = if igt(depth, 0) then draw_inline_guides_m(airlock_nat(depth), r, row_y, row_h, 0) else ()
     val exp_x = iadd(14, imul(depth, UI_TREE_INDENT_PIXELS))
     val () = if is_dir_mark(mark, DirYes) then
       ui_expander(f, r, exp_x, iadd(row_y, idiv(isub(row_h, 8), 2)), toggle_of(tree_row_is_open(s, source)), Off)
@@ -469,28 +468,25 @@ in
   end
 end
 
-fun file_rows_fuel_exhausted(f: !Font, r: !Rend, s: &App_record, viewrow: int, limit: int, sidew: int): void = anth_die_void()
-
-fun file_rows_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, s: &App_record, viewrow: int, limit: int, sidew: int
+(* left = rows still to draw (limit - viewrow). *)
+fun file_rows_with_fuel {n:nat} .<n>. (
+  left: int(n), f: !Font, r: !Rend, s: &App_record, viewrow: int, sidew: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(viewrow, limit) then let
-      val source = tree_source_for_view(s, iadd(s.treescroll, viewrow))
-    in
-      if ige(source, 0) then (
-        draw_tree_row(f, r, s, source, viewrow, sidew);
-        file_rows_with_fuel(recfuel - 1, f, r, s, iadd(viewrow, 1), limit, sidew)
-      ) else ()
-    end else ()
-  ) else file_rows_fuel_exhausted(f, r, s, viewrow, limit, sidew)
+  if left = 0 then () else let
+    val source = tree_source_for_view(s, iadd(s.treescroll, viewrow))
+  in
+    if ige(source, 0) then (
+      draw_tree_row(f, r, s, source, viewrow, sidew);
+      file_rows_with_fuel(left - 1, f, r, s, iadd(viewrow, 1), sidew)
+    ) else ()
+  end
 
 fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int): void = let
   val top_y = tree_top_y_of(s)
   val visible_h = imax(0, isub(h, top_y))
   val rows = imax(1, idiv(visible_h, tree_row_h(s.fontpx)))
   val total = tree_visible_count(s)
-  val () = file_rows_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, s, 0, rows, sidew)
+  val () = file_rows_with_fuel(airlock_nat(rows), f, r, s, 0, sidew)
   val shover = ige(s.hoverx, isub(sidew, UI_SCROLLBAR_HIT_WIDTH)) andalso ilt(s.hoverx, sidew) andalso ige(s.hovery, top_y)
   val sdrag = is_drag_tree_scroll(s.drag)
 in
@@ -596,16 +592,13 @@ in
   end
 end
 
-fun font_rows_fuel_exhausted(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout, fi: int, fcnt: int, body_y: int, h: int): void = anth_die_void()
-
-fun font_rows_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), f: !Font, r: !Rend, s: &App_record, lay: CfgLayout, fi: int, fcnt: int, body_y: int, h: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(fi, fcnt) then let
-      val () = draw_config_font_row(f, r, s, lay, fi, body_y, h)
-    in
-      font_rows_with_fuel(recfuel - 1, f, r, s, lay, iadd(fi, 1), fcnt, body_y, h)
-    end else ()
-  ) else font_rows_fuel_exhausted(f, r, s, lay, fi, fcnt, body_y, h)
+(* left = font rows still to draw (fcnt - fi). *)
+fun font_rows_with_fuel {n:nat} .<n>. (left: int(n), f: !Font, r: !Rend, s: &App_record, lay: CfgLayout, fi: int, body_y: int, h: int): void =
+  if left = 0 then () else let
+    val () = draw_config_font_row(f, r, s, lay, fi, body_y, h)
+  in
+    font_rows_with_fuel(left - 1, f, r, s, lay, iadd(fi, 1), body_y, h)
+  end
 
 fun draw_keymap_line(f: !Font, r: !Rend, sidew: int, y: int, kb_rh: int, line: !Buf): int = let
   val n = buf_len(line)
@@ -619,22 +612,23 @@ in
   ) else 0
 end
 
-fun draw_keymap_rows_m {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, r: !Rend, s: &App_record,
-  idx: int, total: int, y: int, step_y: int, shown: int
+(* left = entries still to visit (total - idx). *)
+fun draw_keymap_rows_m {n:nat} .<n>. (
+  left: int(n), f: !Font, r: !Rend, s: &App_record,
+  idx: int, y: int, step_y: int, shown: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(idx, total) andalso ilt(shown, UI_KEYMAP_MAX_SHOW) then let
-      var line = buf_make(64)
-      val () = keymap_format_entry(s.keymap, idx, line)
-      val drew = draw_keymap_line(f, r, s.sidew, y, step_y, line)
-      val () = buf_free(line)
-    in
-      draw_keymap_rows_m(recfuel - 1, f, r, s, iadd(idx, 1), total,
-        if igt(drew, 0) then iadd(y, step_y) else y,
-        step_y, iadd(shown, drew))
-    end else ()
-  ) else ()
+  if left = 0 then ()
+  else if ige(shown, UI_KEYMAP_MAX_SHOW) then ()
+  else let
+    var line = buf_make(64)
+    val () = keymap_format_entry(s.keymap, idx, line)
+    val drew = draw_keymap_line(f, r, s.sidew, y, step_y, line)
+    val () = buf_free(line)
+  in
+    draw_keymap_rows_m(left - 1, f, r, s, iadd(idx, 1),
+      if igt(drew, 0) then iadd(y, step_y) else y,
+      step_y, iadd(shown, drew))
+  end
 
 fun draw_sidebar_keybindings(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout): void = let
   val body_y = doc_top_y_of(s)
@@ -646,7 +640,7 @@ fun draw_sidebar_keybindings(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout)
   val total = keymap_count(s.keymap)
   val kb_rh = imax(24, iadd(lay.lh, 6))
 in
-  draw_keymap_rows_m(airlock_nat(MAX_REC_FUEL), f, r, s, 0, total, lay.kb_rows_y, kb_rh, 0)
+  draw_keymap_rows_m(airlock_nat(imax(0, total)), f, r, s, 0, lay.kb_rows_y, kb_rh, 0)
 end
 
 fun sidebar_config_content_h(s: &App_record, lh: int): int = let
@@ -672,7 +666,7 @@ fun draw_sidebar_config(f: !Font, r: !Rend, s: &App_record, h: int): void = let
   val () = draw_config_vault_section(f, r, s, lay)
   val () = draw_config_font_sliders(f, r, s, lay)
   val () = ui_draw_fitted_text(f, r, UI_CFG_SLIDER_X, lay.eng_title_y, imax(40, isub(s.sidew, 24)), lay.lh, 0, 0, Off, ui_text_engine_title(f), col_muted())
-  val () = font_rows_with_fuel(airlock_nat(MAX_REC_FUEL), f, r, s, lay, 0, s.fcnt, body_y, h)
+  val () = font_rows_with_fuel(airlock_nat(imax(0, s.fcnt)), f, r, s, lay, 0, body_y, h)
   val () = draw_sidebar_keybindings(f, r, s, lay)
   val () = rend_clip_pop(r)
   val ch = sidebar_config_content_h(s, font_line_h(f))

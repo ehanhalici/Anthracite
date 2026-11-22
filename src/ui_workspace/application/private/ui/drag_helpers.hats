@@ -198,7 +198,7 @@ fun draw_file_drag_sidebar_target(f: !Font, r: !Rend, s: &App_record, h: int): v
   val top_y = tree_top_y_of(s)
 in
   if valid andalso is_dir_mark(meta_dir(s.tmeta, row), DirYes) then let
-    val vr = isub(tree_view_index_of_source_m(airlock_nat(MAX_REC_FUEL), s, row, 0), s.treescroll)
+    val vr = isub(tree_view_index_of_source(s, row), s.treescroll)
     val row_h = tree_row_h(s.fontpx)
     val ry = iadd(top_y, imul(vr, row_h))
   in

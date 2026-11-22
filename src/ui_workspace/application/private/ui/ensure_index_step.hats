@@ -180,17 +180,14 @@ implement app_idle_wait(a) = case+ a of | @APP(s) => let
     else if ilt(d2, 0) then d1
     else imin(d1, d2)
 in fold@(a); delay end
-fun find_wiki_fuel_exhausted(doc: !Doc, caret: int, k: int): int = anth_die_int()
+(* left = nodes still to visit (nnodes - k). *)
+fun find_wiki_run {n:nat} .<n>. (left: int(n), doc: !Doc, caret: int, k: int): int =
+  if left = 0 then ~1
+  else if ile(doc_node_start(doc,k),caret) andalso ilt(caret,doc_node_end(doc,k)) andalso
+    (is_kind(doc_node_kind(doc,k),KWiki) orelse is_kind(doc_node_kind(doc,k),KEmbed)) then k
+  else find_wiki_run(left - 1, doc, caret, iadd(k, 1))
 
-fun find_wiki_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), doc: !Doc, caret: int, k: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(k, doc_nnodes(doc)) then ~1
-    else if ile(doc_node_start(doc,k),caret) andalso ilt(caret,doc_node_end(doc,k)) andalso
-      (is_kind(doc_node_kind(doc,k),KWiki) orelse is_kind(doc_node_kind(doc,k),KEmbed)) then k
-    else find_wiki_with_fuel(recfuel - 1, doc, caret, iadd(k, 1))
-  ) else find_wiki_fuel_exhausted(doc, caret, k)
-
-fun find_wiki(doc: !Doc, caret: int, k: int): int = find_wiki_with_fuel(airlock_nat(MAX_REC_FUEL), doc, caret, k)
+fun find_wiki(doc: !Doc, caret: int, k: int): int = find_wiki_run(airlock_nat(imax(0, isub(doc_nnodes(doc), k))), doc, caret, k)
 
 fun open_or(rest: Tabs, owned: Buf, go: Toggle): Tabs =
   if is_on(go) then tabs_open(rest, owned)
@@ -200,15 +197,15 @@ fun open_or(rest: Tabs, owned: Buf, go: Toggle): Tabs =
     rest
   end
 
-fun doc_seek_sub_at_fuel_exhausted(d: !Doc, n: int, a: !Buf, al: int, dp: int, ai: int): bool = anth_die_bool()
-
-fun doc_seek_sub_at_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, n: int, a: !Buf, al: int, dp: int, ai: int
+(* left = anchor bytes still to compare (al - ai). *)
+fun doc_seek_sub_at_run {k:nat} .<k>. (
+  left: int(k), d: !Doc, n: int, a: !Buf, dp: int, ai: int
 ): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ige(ai, al) then true
-    else if ige(dp, n) then false
-    else if ieq(doc_byte(d, dp), buf_get(a, ai)) then
-      doc_seek_sub_at_with_fuel(recfuel - 1, d, n, a, al, iadd(dp, 1), iadd(ai, 1))
-    else false
-  ) else doc_seek_sub_at_fuel_exhausted(d, n, a, al, dp, ai)
+  if left = 0 then true
+  else if ige(dp, n) then false
+  else if ieq(doc_byte(d, dp), buf_get(a, ai)) then
+    doc_seek_sub_at_run(left - 1, d, n, a, iadd(dp, 1), iadd(ai, 1))
+  else false
+
+fun doc_seek_sub_at(d: !Doc, n: int, a: !Buf, al: int, dp: int, ai: int): bool =
+  doc_seek_sub_at_run(airlock_nat(imax(0, isub(al, ai))), d, n, a, dp, ai)

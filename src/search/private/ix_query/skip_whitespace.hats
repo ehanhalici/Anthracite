@@ -1,8 +1,5 @@
-(* left = n - p bytes remain; each step consumes one. *)
-fun skip_ws_left{k:nat} .<k>. (left: int(k), q: !Buf, p: int): int =
-  if left = 0 then p
-  else if ile(buf_get(q, p), CHAR_SPACE) then skip_ws_left(left - 1, q, iadd(p, 1))
-  else p
-
-fun skip_ws(q: !Buf, p: int, n: int): int =
-  skip_ws_left(airlock_nat(imax(0, isub(n, p))), q, p)
+(* The query copy holds n bytes inside its capacity c (n <= c, checked once);
+   position p < n is therefore in range for every read, and n - p is the
+   termination metric. *)
+fun skip_ws{c,n,p:nat | p <= n; n <= c} .<n-p>. (q: !BufN(c), n: int(n), p: int(p)): [r:int | p <= r; r <= n] int(r) =
+  if p < n then (if ile(bufn_get(q, p), CHAR_SPACE) then skip_ws(q, n, p + 1) else p) else p

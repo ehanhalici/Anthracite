@@ -19,9 +19,10 @@ fun link_hit_record(doc: !Doc,path: !Buf,node: int): EmbedLinkHit =
   if ilt(node,0) then link_hit_none() else @{child=doc_identity(doc),version=doc_parse_generation(doc),node=node,source=embedded_source_stamp(buf_cstr(path))}
 fun prefer_nested_link(hit: EmbedLinkHit,doc: !Doc,path: !Buf,node: int): EmbedLinkHit =
   if ige(hit.node,0) then hit else link_hit_record(doc,path,node)
+(* fuel counts embed nesting levels (at most MAX_EMBED_DEPTH + 1): a natural counter. *)
 fun embed_link_hit{n:nat} .<n,1>. (fuel: int(n),f: !Font,r: !Rend,doc: !Doc,path: !Buf,target: AnchorTarget,
   box: EmbedHitBox,x: int,y: int,vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _): EmbedLinkHit =
-  if not(recursion_fuel_available(fuel)) then link_hit_none() else if not(target.found) then link_hit_none() else let
+  if fuel = 0 then link_hit_none() else if not(target.found) then link_hit_none() else let
     val scroll=doc_line_y(doc,doc_line_of(doc,target.start))
     val height=embedded_target_height(doc,target,box.lh)
     val inside=ige(x,box.x) andalso ilt(x,iadd(box.x,box.width)) andalso ige(y,box.y) andalso ilt(y,iadd(box.y,height))
@@ -69,15 +70,15 @@ fun embed_link_target(doc: !Doc,current: !Buf,node: int,vault: !Buf,path: &Buf >
       val ()=with_md(full,path) in buf_free(full) end
   val ()=buf_free(relative)
 in if external then EmbedNavigationExternal() else EmbedNavigationFile() end
-fun embed_link_resolve{n:nat} .<n>. (fuel: int(n),cache: !Cache,hit: EmbedLinkHit,vault: !Buf,path: &Buf >> _,anchor: &Buf >> _): EmbedNavigationKind =
-  if not(recursion_fuel_available(fuel)) then EmbedNavigationNone() else case+ cache of
+fun embed_link_resolve{n:nat} .<n>. (cache: !CacheList(n),hit: EmbedLinkHit,vault: !Buf,path: &Buf >> _,anchor: &Buf >> _): EmbedNavigationKind =
+  case+ cache of
   | CNil() => EmbedNavigationNone()
-  | CWork(s,pins,rest) => embed_link_resolve(fuel-1,rest,hit,vault,path,anchor)
-  | CSelection(s,p,rest) => embed_link_resolve(fuel-1,rest,hit,vault,path,anchor)
-  | CCons(p,t,w,h,rest) => embed_link_resolve(fuel-1,rest,hit,vault,path,anchor)
-  | CView(p,s,state,rest) => embed_link_resolve(fuel-1,rest,hit,vault,path,anchor)
+  | CWork(s,pins,rest) => embed_link_resolve(rest,hit,vault,path,anchor)
+  | CSelection(s,p,rest) => embed_link_resolve(rest,hit,vault,path,anchor)
+  | CCons(p,t,w,h,rest) => embed_link_resolve(rest,hit,vault,path,anchor)
+  | CView(p,s,state,rest) => embed_link_resolve(rest,hit,vault,path,anchor)
   | CEmbed(p,s,d,w,h,rest) =>
-    if doc_identity(d) <> hit.child then embed_link_resolve(fuel-1,rest,hit,vault,path,anchor)
+    if doc_identity(d) <> hit.child then embed_link_resolve(rest,hit,vault,path,anchor)
     else if ine(doc_parse_generation(d),hit.version) orelse not(embedded_source_equal(s,hit.source))
       orelse not(embedded_source_equal(s,embedded_source_stamp(buf_cstr(p)))) then EmbedNavigationNone()
     else embed_link_target(d,p,hit.node,vault,path,anchor)

@@ -20,7 +20,7 @@ fun selftest_live_preview_heading(r: !Rend): int = let
   val () = doc_insert(d, c_str_ptr(txt), c_strlen(txt))
   val () = doc_set_cursor_active(d, true)
   val () = doc_set_caret_move(d, 15)
-  var cache = CNil(); var vault = buf_make(8); var scratch = buf_make(256)
+  var cache: Cache = CNil(); var vault = buf_make(8); var scratch = buf_make(256)
   val h = prepare_document_layout(f, d, cache, r, vault, lh, 720, ViewEdit)
   val h_step = doc_line_step(d, 0)
   val b_step = doc_line_step(d, 1)
@@ -135,7 +135,7 @@ fun selftest_draw(r: !Rend, doc: Doc, cache0: Cache, vault: Buf, scratch0: Buf):
   val fnt = font_open()
   val _ = workspace_font_start(fnt)
   val () = rend_begin(r, 800, 600)
-  var cache = cache0
+  var cache: Cache = cache0
   var scratch = scratch0
   val () = selftest_draw_doc(fnt, r, doc, vault, cache, scratch)
   val () = selftest_widgets_a(fnt, r, scratch)

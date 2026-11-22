@@ -17,8 +17,8 @@ fun span_fill{c,n,i:nat | i + n <= c} .<n>. (left: int(n),mask: !BufN(c),i: int(
   if left = 0 then () else let val ()=bufn_set(mask,i,v) in span_fill(left-1,mask,i+1,v) end
 fun span_fill_in{c:nat}(mask: !BufN(c),lo: int,hi: int,v: int): void = let
   val a=airlock_nat(lo) val b=airlock_nat(hi)
-in if a > b then anth_die_void()
-  else if b <= bufn_capacity(mask) then span_fill(b - a,mask,a,v) else anth_die_void() end
+in if a > b then ()
+  else if b <= bufn_capacity(mask) then span_fill(b - a,mask,a,v) else () end
 fun mask_fill(mask: &Buf >> _,lo: int,hi: int,v: int): void = let
   val ()=buf_index_var(mask)
   val ()=span_fill_in(mask,lo,hi,v)
@@ -141,9 +141,9 @@ fun project_all{cm,ct,cp:nat}(d: !Doc, mask: !BufN(cm), text: !BufN(ct), map: !B
   val nn = airlock_nat(n)
 in if bufn_capacity(mask) >= nn then
     (if bufn_capacity(text) >= 3*nn then
-      (if bufn_capacity(map) >= 4*nn + 4 then project(nn, d, mask, text, map, 0, 0) else anth_die_int())
-     else anth_die_int())
-  else anth_die_int() end
+      (if bufn_capacity(map) >= 4*nn + 4 then project(nn, d, mask, text, map, 0, 0) else 0)
+     else 0)
+  else 0 end
 
 fun project_buffers(d: !Doc, mask: &Buf >> _, text: &Buf >> _, map: &Buf >> _, n: int): int = let
   val () = buf_index_var(mask)
@@ -155,9 +155,10 @@ fun project_buffers(d: !Doc, mask: &Buf >> _, text: &Buf >> _, map: &Buf >> _, n
   val () = buf_unindex_var(mask)
 in length end
 
-fun capacity(): VisualRows = anth_die_box()
+(* A document past this size gets an empty projection: the byte counts below stay inside int. *)
+macdef VISUAL_PROJECTION_MAX_BYTES = 268435454
 implement visual_projection_make(d, key) =
-  if igt(doc_len(d), isub(MAX_REC_FUEL, 2)) then capacity() else let val n = doc_len(d)
+  let val n = if igt(doc_len(d), VISUAL_PROJECTION_MAX_BYTES) then 0 else doc_len(d)
     var mask = buf_make(imax(1, n)) val () = buf_zero(mask)
     val () = mask_fill(mask, 0, n, 1)
     val () = nodes(airlock_nat(doc_nnodes(d)), d, key, mask, 0)

@@ -100,23 +100,26 @@ fun skip_to_lf(b: !Buf, i: int, n: int): int =
   if ige(i, n) then n
   else skip_to_lf_m(b, i, airlock_span(i, n))
 
-fun is_in_lines_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), lines: !Buf, p: !Buf, cur: int, n: int
+(* left = bytes of lines[cur, n) still unvisited; every step moves cur past a newline, and the
+   step is taken only when the remaining span shrinks. *)
+fun is_in_lines_run {k:nat} .<k>. (
+  left: int(k), lines: !Buf, p: !Buf, cur: int, n: int
 ): bool =
-  if recursion_fuel_available(recfuel) then (
-    if ilt(cur, n) then let
-      val e = skip_to_lf(lines, cur, n)
-      val len = isub(e, cur)
-      val plen = buf_len(p)
-      val matches = ieq(len, plen) andalso buf_span_eq_m(lines, cur, p, 0, airlock_nat(imax(0, len)))
-    in
-      if matches then true
-      else is_in_lines_with_fuel(recfuel - 1, lines, p, iadd(e, 1), n)
-    end else false
-  ) else false
+  if left = 0 then false
+  else let
+    val e = skip_to_lf(lines, cur, n)
+    val len = isub(e, cur)
+    val plen = buf_len(p)
+    val matches = ieq(len, plen) andalso buf_span_eq_m(lines, cur, p, 0, airlock_nat(imax(0, len)))
+    val next_left = airlock_nat(imax(0, isub(n, iadd(e, 1))))
+  in
+    if matches then true
+    else if next_left < left then is_in_lines_run(next_left, lines, p, iadd(e, 1), n)
+    else false
+  end
 
 fun is_in_lines(lines: !Buf, p: !Buf): bool =
-  is_in_lines_with_fuel(airlock_nat(MAX_REC_FUEL), lines, p, 0, buf_len(lines))
+  is_in_lines_run(airlock_nat(imax(0, buf_len(lines))), lines, p, 0, buf_len(lines))
 
 fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: int): int =
   if is_dir_mark(meta_dir(meta, i), DirYes) andalso igt(buf_len(open_dirs), 0) then let

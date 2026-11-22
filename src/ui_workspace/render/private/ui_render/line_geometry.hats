@@ -54,50 +54,47 @@ in
   row_base_pos(f, r, d, ls, le, colx, scratch)
 end
 
-fun cache_free_fuel_exhausted(c: Cache): void = let val ()=anth_die_drop(c) in anth_die_void() end
 fun cache_view_release(state: EmbedViewState): void = case+ state of
   | ~EmbedViewPending() => () | ~EmbedViewReady(key,geometry) => doc_geometry_dispose(geometry)
 fun free_cached_texture(path: Buf,texture: uint): void = let val ()=buf_free(path) in rend_tex_free(texture) end
 fun free_cached_document(path: Buf,doc: Doc): void = let val ()=buf_free(path) in doc_free(doc) end
 
-fun cache_free_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), c: Cache): void =
-  if recursion_fuel_available(recfuel) then (
+fun cache_free_walk{n:nat} .<n>. (c: CacheList(n)): void =
     case+ c of
     | ~CNil() => ()
     | ~CWork(state,pins,rest) => let val ()=work_pins_free(pins)
-      in cache_free_with_fuel(recfuel-1,rest) end
+      in cache_free_walk(rest) end
     | ~CView(path,stamp,state,rest) => let val ()=buf_free(path) val ()=cache_view_release(state)
-      in cache_free_with_fuel(recfuel-1,rest) end
+      in cache_free_walk(rest) end
     | ~CSelection(_,path,rest) => let val ()=buf_free(path)
-      in cache_free_with_fuel(recfuel-1,rest) end
+      in cache_free_walk(rest) end
     | ~CCons(p, t, _, _, rest) => let
         val () = free_cached_texture(p,t)
       in
-        cache_free_with_fuel(recfuel - 1, rest)
+        cache_free_walk(rest)
       end
     | ~CEmbed(p, _, doc, _, _, rest) => let
         val () = free_cached_document(p,doc)
       in
-        cache_free_with_fuel(recfuel - 1, rest)
+        cache_free_walk(rest)
       end
-  ) else cache_free_fuel_exhausted(c)
 
-implement cache_free(c) = cache_free_with_fuel(airlock_nat(MAX_REC_FUEL), c)
+implement cache_free(c) = cache_free_walk(c)
 
 (* Texture entry of path: a read-only walk (the cache is not rebuilt). *)
-fun cache_lookup_at{n:nat} .<n>. (fuel: int(n), c: !Cache, path: !Buf, tex: &uint >> _, w: &int >> _, h: &int >> _, hit: &Toggle >> _): void =
-  if not(recursion_fuel_available(fuel)) then hit := Off else case+ c of
+fun cache_lookup_at{n:nat} .<n>. (c: !CacheList(n), path: !Buf, tex: &uint >> _, w: &int >> _, h: &int >> _, hit: &Toggle >> _): void =
+  case+ c of
   | CNil() => hit := Off
-  | CSelection(_, _, rest) => cache_lookup_at(fuel - 1, rest, path, tex, w, h, hit)
-  | CWork(_, _, rest) => cache_lookup_at(fuel - 1, rest, path, tex, w, h, hit)
-  | CView(_, _, _, rest) => cache_lookup_at(fuel - 1, rest, path, tex, w, h, hit)
-  | CEmbed(_, _, _, _, _, rest) => cache_lookup_at(fuel - 1, rest, path, tex, w, h, hit)
+  | CSelection(_, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
+  | CWork(_, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
+  | CView(_, _, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
+  | CEmbed(_, _, _, _, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
   | CCons(p, t, iw, ih, rest) =>
     if buffer_equal_from(p, path, 0) then (tex := t; w := iw; h := ih; hit := On)
-    else cache_lookup_at(fuel - 1, rest, path, tex, w, h, hit)
+    else cache_lookup_at(rest, path, tex, w, h, hit)
 
 fun cache_lookup(c: Cache, path: !Buf, tex: &uint >> _, w: &int >> _, h: &int >> _, hit: &Toggle >> _): Cache = let
-  val () = cache_lookup_at(airlock_nat(MAX_REC_FUEL), c, path, tex, w, h, hit) in c end
+  val () = cache_lookup_at(c, path, tex, w, h, hit) in c end
 
 fun cache_put(c: Cache, path: Buf, tex: uint, w: int, h: int): Cache =
   CCons(path, tex, w, h, c)
@@ -105,64 +102,61 @@ fun cache_put(c: Cache, path: Buf, tex: uint, w: int, h: int): Cache =
 #define MAX_EMBED_CACHE_ENTRIES 48
 
 (* Unlinks embed entries of path in place: a current one is returned, stale ones are freed. *)
-fun cache_take_embed_at{n:nat} .<n>. (fuel: int(n), c: &Cache >> _, path: !Buf, cur_mt: EmbedSourceStamp): Option_vt(Doc) =
-  if not(recursion_fuel_available(fuel)) then None_vt() else case+ c of
+fun cache_take_embed_at{n:nat} .<n>. (c: &CacheList(n) >> [m:nat] CacheList(m), path: !Buf, cur_mt: EmbedSourceStamp): Option_vt(Doc) =
+  case+ c of
   | CNil() => None_vt()
-  | @CWork(_, _, rest) => let val r = cache_take_embed_at(fuel - 1, rest, path, cur_mt) prval () = fold@(c) in r end
-  | @CView(_, _, _, rest) => let val r = cache_take_embed_at(fuel - 1, rest, path, cur_mt) prval () = fold@(c) in r end
-  | @CSelection(_, _, rest) => let val r = cache_take_embed_at(fuel - 1, rest, path, cur_mt) prval () = fold@(c) in r end
-  | @CCons(_, _, _, _, rest) => let val r = cache_take_embed_at(fuel - 1, rest, path, cur_mt) prval () = fold@(c) in r end
-  | @CEmbed(p, mt, doc, _, _, rest) =>
+  | @CWork(_, _, rest) => let val r = cache_take_embed_at(rest, path, cur_mt) prval () = fold@(c) in r end
+  | @CView(_, _, _, rest) => let val r = cache_take_embed_at(rest, path, cur_mt) prval () = fold@(c) in r end
+  | @CSelection(_, _, rest) => let val r = cache_take_embed_at(rest, path, cur_mt) prval () = fold@(c) in r end
+  | @CCons(_, _, _, _, rest) => let val r = cache_take_embed_at(rest, path, cur_mt) prval () = fold@(c) in r end
+  | @CEmbed{k}(p, mt, doc, _, _, rest) =>
     if buffer_equal_from(p, path, 0) then let
       val current = embedded_source_equal(mt, cur_mt)
-      val tail = rest val found = doc val () = buf_free(p) val () = free@(c) val () = c := tail
-    in if current then Some_vt(found) else let val () = doc_free(found) in cache_take_embed_at(fuel - 1, c, path, cur_mt) end end
-    else let val r = cache_take_embed_at(fuel - 1, rest, path, cur_mt) prval () = fold@(c) in r end
+      val tail = rest val found = doc val () = buf_free(p) val () = free@{k}{0}(c) val () = c := tail
+    in if current then Some_vt(found) else let val () = doc_free(found) in cache_take_embed_at(c, path, cur_mt) end end
+    else let val r = cache_take_embed_at(rest, path, cur_mt) prval () = fold@(c) in r end
 
-fun cache_take_embed(c: Cache, path: !Buf, cur_mt: EmbedSourceStamp): @(Option_vt(Doc), Cache) = let
-  var cells = c val doc = cache_take_embed_at(airlock_nat(MAX_REC_FUEL), cells, path, cur_mt)
-in @(doc, cells) end
+fun cache_take_embed(c: &Cache >> _, path: !Buf, cur_mt: EmbedSourceStamp): Option_vt(Doc) =
+  cache_take_embed_at(c, path, cur_mt)
 
-fun count_embeds_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), c: !Cache, acc: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun count_embeds{n:nat} .<n>. (c: !CacheList(n), acc: int): int =
     case+ c of
     | CNil() => acc
-    | CWork(state,pins,rest) => count_embeds_with_fuel(recfuel-1,rest,acc)
-    | CView(_,_,_,rest) => count_embeds_with_fuel(recfuel-1,rest,acc)
-    | CSelection(_,_,rest) => count_embeds_with_fuel(recfuel-1,rest,acc)
-    | CCons(_, _, _, _, rest) => count_embeds_with_fuel(recfuel - 1, rest, acc)
-    | CEmbed(_, _, _, _, _, rest) => count_embeds_with_fuel(recfuel - 1, rest, iadd(acc, 1))
-  ) else acc
+    | CWork(state,pins,rest) => count_embeds(rest,acc)
+    | CView(_,_,_,rest) => count_embeds(rest,acc)
+    | CSelection(_,_,rest) => count_embeds(rest,acc)
+    | CCons(_, _, _, _, rest) => count_embeds(rest, acc)
+    | CEmbed(_, _, _, _, _, rest) => count_embeds(rest, iadd(acc, 1))
 
 fun retain_embed_position(path: !Buf,pinned: !Buf,keep: int,position: &int >> _): bool =
   if igt(buf_len(pinned),0) andalso buffer_equal_from(path,pinned,0) then true else let
     val retain=ilt(position,keep) val ()=position := iadd(position,1)
   in retain end
 (* Keeps the pinned embed and the first keep others; frees the remaining embeds in place. *)
-fun trim_embeds_at{n:nat} .<n>. (fuel: int(n), c: &Cache >> _, keep: int, pinned: !Buf, cur: &int >> _): void =
-  if not(recursion_fuel_available(fuel)) then () else case+ c of
+fun trim_embeds_at{n:nat} .<n>. (c: &CacheList(n) >> [m:nat] CacheList(m), keep: int, pinned: !Buf, cur: &int >> _): void =
+  case+ c of
   | CNil() => ()
-  | @CWork(_, _, rest) => let val () = trim_embeds_at(fuel - 1, rest, keep, pinned, cur) prval () = fold@(c) in () end
-  | @CView(_, _, _, rest) => let val () = trim_embeds_at(fuel - 1, rest, keep, pinned, cur) prval () = fold@(c) in () end
-  | @CSelection(_, _, rest) => let val () = trim_embeds_at(fuel - 1, rest, keep, pinned, cur) prval () = fold@(c) in () end
-  | @CCons(_, _, _, _, rest) => let val () = trim_embeds_at(fuel - 1, rest, keep, pinned, cur) prval () = fold@(c) in () end
-  | @CEmbed(p, _, doc, _, _, rest) =>
+  | @CWork(_, _, rest) => let val () = trim_embeds_at(rest, keep, pinned, cur) prval () = fold@(c) in () end
+  | @CView(_, _, _, rest) => let val () = trim_embeds_at(rest, keep, pinned, cur) prval () = fold@(c) in () end
+  | @CSelection(_, _, rest) => let val () = trim_embeds_at(rest, keep, pinned, cur) prval () = fold@(c) in () end
+  | @CCons(_, _, _, _, rest) => let val () = trim_embeds_at(rest, keep, pinned, cur) prval () = fold@(c) in () end
+  | @CEmbed{k}(p, _, doc, _, _, rest) =>
     if retain_embed_position(p, pinned, keep, cur) then let
-      val () = trim_embeds_at(fuel - 1, rest, keep, pinned, cur) prval () = fold@(c) in () end
-    else let val tail = rest val () = buf_free(p) val () = doc_free(doc) val () = free@(c) val () = c := tail
-      in trim_embeds_at(fuel - 1, c, keep, pinned, cur) end
+      val () = trim_embeds_at(rest, keep, pinned, cur) prval () = fold@(c) in () end
+    else let val tail = rest val () = buf_free(p) val () = doc_free(doc) val () = free@{k}{0}(c) val () = c := tail
+      in trim_embeds_at(c, keep, pinned, cur) end
 
 extern fun cache_pin_path(cache: !Cache,path: &Buf >> _): void
 extern fun cache_pin_info(cache: !Cache): Option_vt(EmbeddedSelection)
 extern fun selection_info_dispose(info: Option_vt(EmbeddedSelection)): void
 fun cache_put_embed_trimmed(c: Cache, path: Buf, mt: EmbedSourceStamp, doc: Doc, cw: int, lh: int): Cache = let
-  val n = count_embeds_with_fuel(airlock_nat(MAX_REC_FUEL), c, 0)
+  val n = count_embeds(c, 0)
 in
   if ige(n, MAX_EMBED_CACHE_ENTRIES) then let
     var cur: int = 0
     var pinned: Buf=buf_make(0) val ()=cache_pin_path(c,pinned)
     val keep=isub(isub(MAX_EMBED_CACHE_ENTRIES,1),if igt(buf_len(pinned),0) then 1 else 0)
-    var c2 = c val () = trim_embeds_at(airlock_nat(MAX_REC_FUEL),c2,keep,pinned,cur)
+    var c2 = c val () = trim_embeds_at(c2,keep,pinned,cur)
     val ()=buf_free(pinned)
   in
     CEmbed(path, mt, doc, cw, lh, c2)
@@ -172,7 +166,7 @@ end
 
 fun cache_put_embed(c0: Cache,path: Buf,stamp: EmbedSourceStamp,doc: Doc,width: int,height: int): Cache = let
   var cache: Cache=c0
-  val ()=if ige(count_embeds_with_fuel(airlock_nat(MAX_REC_FUEL),cache,0),MAX_EMBED_CACHE_ENTRIES) then work_promote_documents(cache) else ()
+  val ()=if ige(count_embeds(cache,0),MAX_EMBED_CACHE_ENTRIES) then work_promote_documents(cache) else ()
   val owned: Cache=cache
 in cache_put_embed_trimmed(owned,path,stamp,doc,width,height) end
 
