@@ -228,24 +228,22 @@ implement font_cff_lsubr_span(f, gid, idx) = case+ f of
 
 implement font_cff_stk_get(f, i) = case+ f of
   | @FONT(s) => let
-      val v = if ige(i, 0) andalso ilt(i, 64) then bufn_get32(s.cff_stk, airlock_below(i, FONT_CFF_STACK_WORDS)) else 0
+      val v = bufn_get32(s.cff_stk, i)
     in fold@(f); v end
 
 implement font_cff_stk_set(f, i, v) = case+ f of
   | @FONT(s) => let
-      val () = if ige(i, 0) andalso ilt(i, 64) then bufn_set32(s.cff_stk, airlock_below(i, FONT_CFF_STACK_WORDS), v) else ()
+      val () = bufn_set32(s.cff_stk, i, v)
     in fold@(f) end
 
 implement font_cff_ret_get(f, frame, k) = case+ f of
   | @FONT(s) => let
-      val v = if ige(frame, 0) andalso ilt(frame, 16) andalso ige(k, 0) andalso ilt(k, 3)
-              then bufn_get32(s.cff_ret, airlock_below(iadd(imul(frame, 3), k), FONT_CFF_RETURN_WORDS)) else 0
+      val v = bufn_get32(s.cff_ret, frame * 3 + k)
     in fold@(f); v end
 
 implement font_cff_ret_set(f, frame, k, v) = case+ f of
   | @FONT(s) => let
-      val () = if ige(frame, 0) andalso ilt(frame, 16) andalso ige(k, 0) andalso ilt(k, 3)
-               then bufn_set32(s.cff_ret, airlock_below(iadd(imul(frame, 3), k), FONT_CFF_RETURN_WORDS), v) else ()
+      val () = bufn_set32(s.cff_ret, frame * 3 + k, v)
     in fold@(f) end
 
 implement font_cff_i32(f, off) = let

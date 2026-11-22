@@ -98,8 +98,10 @@ fun font_cff_gsubr_count(f: !Font): int
 fun font_cff_gsubr_span(f: !Font, idx: int): SfntOptional
 fun font_cff_lsubr_count(f: !Font, gid: int): int
 fun font_cff_lsubr_span(f: !Font, gid: int, idx: int): SfntOptional
-fun font_cff_stk_get(f: !Font, i: int): int
-fun font_cff_stk_set(f: !Font, i: int, v: int): void
-fun font_cff_ret_get(f: !Font, frame: int, k: int): int
-fun font_cff_ret_set(f: !Font, frame: int, k: int, v: int): void
+(* The CFF operand stack has 64 words (the VM keeps at most 48 values); the return stack holds
+   16 frames of 3 words (caller offset, length, resume pc). *)
+fun font_cff_stk_get {i:nat | i < 64} (f: !Font, i: int(i)): int
+fun font_cff_stk_set {i:nat | i < 64} (f: !Font, i: int(i), v: int): void
+fun font_cff_ret_get {fr,k:nat | fr < 16; k < 3} (f: !Font, frame: int(fr), k: int(k)): int
+fun font_cff_ret_set {fr,k:nat | fr < 16; k < 3} (f: !Font, frame: int(fr), k: int(k), v: int): void
 fun font_cff_i32(f: !Font, off: int): int

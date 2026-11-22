@@ -27,9 +27,6 @@ fun buf_append_str(b: &Buf >> _, s: string): void =
   buf_append(b, c_str_ptr(s), c_strlen(s))
 
 (* Record i of meta: path offset, path bytes, name offset, name bytes. *)
-(* Invariant: buf_ensure just reserved 16*(i+1) bytes for record i. *)
-fun meta_overflow(): void = anth_die_void()
-
 (* Record i occupies words 4i .. 4i+3: 16*i+16 <= c proves all four offsets. *)
 fun meta_words {c,i:nat | 16*i+16 <= c}(meta: !BufN(c), i: int(i), poff: int, plen: int, noff: int, nlen: int): void = let
   val () = bufn_set32(meta, 4*i, poff)
@@ -37,19 +34,22 @@ fun meta_words {c,i:nat | 16*i+16 <= c}(meta: !BufN(c), i: int(i), poff: int, pl
   val () = bufn_set32(meta, 4*i + 2, noff)
 in bufn_set32(meta, 4*i + 3, nlen) end
 
-fun meta_words_checked {c,i:nat}(meta: !BufN(c), i: int(i), poff: int, plen: int, noff: int, nlen: int): void =
-  if bufn_capacity(meta) >= 16*i + 16 then meta_words(meta, i, poff, plen, noff, nlen) else meta_overflow()
+(* The record is stored when the meta table holds its words; a table that cannot (buf_ensure
+   could not grow it) reports false and the listing stops there. *)
+fun meta_words_checked {c,i:nat}(meta: !BufN(c), i: int(i), poff: int, plen: int, noff: int, nlen: int): bool =
+  if bufn_capacity(meta) >= 16*i + 16 then let val () = meta_words(meta, i, poff, plen, noff, nlen) in true end else false
 
-fun meta_put(meta: &Buf >> _, idx: int, poff: int, plen: int, noff: int, nlen: int): void = let
+fun meta_put(meta: &Buf >> _, idx: int, poff: int, plen: int, noff: int, nlen: int): bool = let
   val () = buf_ensure(meta, imul(iadd(idx, 1), META_RECORD_BYTES))
   val i = airlock_nat(idx)
   val () = buf_index_var(meta)
-  val () = meta_words_checked(meta, i, poff, plen, noff, nlen)
+  val stored = meta_words_checked(meta, i, poff, plen, noff, nlen)
+  val () = buf_unindex_var(meta)
 in
-  buf_unindex_var(meta)
+  stored
 end
 
-fun list_one(index: int, paths: &Buf >> _, names: &Buf >> _, meta: &Buf >> _): void = let
+fun list_one(index: int, paths: &Buf >> _, names: &Buf >> _, meta: &Buf >> _): bool = let
   val face_ref = embedded_font_ref(index)
   val name = embedded_font_name(index)
   val poff = buf_len(paths)
@@ -60,22 +60,20 @@ in
   meta_put(meta, index, poff, c_strlen(face_ref), noff, c_strlen(name))
 end
 
-fun list_from {n:nat} .<n>. (rem: int(n), index: int, paths: &Buf >> _, names: &Buf >> _, meta: &Buf >> _): void =
-  if rem = 0 then ()
-  else let
-    val () = list_one(index, paths, names, meta)
-  in
-    list_from(rem - 1, iadd(index, 1), paths, names, meta)
-  end
+(* Returns the number of records listed. *)
+fun list_from {n:nat} .<n>. (rem: int(n), index: int, paths: &Buf >> _, names: &Buf >> _, meta: &Buf >> _): int =
+  if rem = 0 then index
+  else if list_one(index, paths, names, meta) then list_from(rem - 1, iadd(index, 1), paths, names, meta)
+  else index
 
 implement font_list_embedded(paths, names, meta, cnt) = let
   val () = buf_set_len(paths, 0)
   val () = buf_set_len(names, 0)
   val () = buf_set_len(meta, 0)
   val total = embedded_font_count()
-  val () = list_from(airlock_nat(total), 0, paths, names, meta)
+  val listed = list_from(airlock_nat(total), 0, paths, names, meta)
 in
-  cnt := total
+  cnt := listed
 end
 
 fun load_embedded_from {n:nat} .<n>. (rem: int(n), f: !Font, index: int): bool =

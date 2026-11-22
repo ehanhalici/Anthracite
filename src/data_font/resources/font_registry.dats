@@ -8,12 +8,12 @@ staload "data_font/resources/font.sats"
 staload "data_font/resources/private/font_storage.sats"
 staload "data_font/resources/font_registry.sats"
 
-(* Invariant: the registry id counter needs 2^31 font loads to overflow. *)
-fun exhausted(): int = anth_die_int()
-fun bounded(value: int): int = if ige(value,SIGNED_INT_MAX_VALUE) then exhausted() else value
+(* Registry ids count font loads from 1; the counter wraps back to 1 after 2^31-1 loads,
+   as every generation counter does (ids are only compared between live fonts). *)
+fun next_id(current: int): int = if ige(current,SIGNED_INT_MAX_VALUE) then 1 else iadd(current,1)
 
 implement font_registry_next() = let
-  val value=bounded(iadd(font_registry_load(),1))
+  val value=next_id(font_registry_load())
   val ()=font_registry_store(value)
 in value end
 

@@ -110,26 +110,27 @@ fun swap_fb_loca(f: !Font): void =
       fold@(f)
     end
 
-(* Invariant: the fallback swap is always paired, so fb_file holds the swapped-out source. *)
-fun missing_fallback(): Buf = anth_die_box()
-
-fun fallback_source(file: Option_vt(Buf)): Buf = case+ file of
-  | ~Some_vt(b) => b | ~None_vt() => missing_fallback()
-
-fun swap_fb_source(f: !Font): void = case+ f of
+(* The face fields swap with the fallback only when a fallback source is installed; the result says
+   whether the swap happened, so the callers never swap half a face. *)
+fun swap_fb_source(f: !Font): bool = case+ f of
   | @FONT(s) => let
       val fb = s.fb_file
-      val source = fallback_source(fb)
-      val previous = s.file
-      val () = s.file := source
-      val () = s.fb_file := Some_vt(previous)
-      val ti = s.info; val () = s.info := s.fb_info; val () = s.fb_info := ti
-      val tc = s.cff_ctx; val () = s.cff_ctx := s.fb_cff_ctx; val () = s.fb_cff_ctx := tc
-      val tk = s.kern_off; val () = s.kern_off := s.fb_kern; val () = s.fb_kern := tk
-    in fold@(f) end
+    in
+      case+ fb of
+      | ~Some_vt(source) => let
+          val previous = s.file
+          val () = s.file := source
+          val () = s.fb_file := Some_vt(previous)
+          val ti = s.info; val () = s.info := s.fb_info; val () = s.fb_info := ti
+          val tc = s.cff_ctx; val () = s.cff_ctx := s.fb_cff_ctx; val () = s.fb_cff_ctx := tc
+          val tk = s.kern_off; val () = s.kern_off := s.fb_kern; val () = s.fb_kern := tk
+        in fold@(f); true end
+      | ~None_vt() => let
+          val () = s.fb_file := None_vt()
+        in fold@(f); false end
+    end
 
-implement swap_fb(f) = let
-  val () = swap_fb_source(f)
+fun swap_fb_fields(f: !Font): void = let
 in
   case+ f of
   | @FONT(s) => let
@@ -147,6 +148,8 @@ in
       swap_fb_loca(f)
     end
 end
+
+implement swap_fb(f) = if swap_fb_source(f) then swap_fb_fields(f) else ()
 
 
 (* The CFF context is built on the font blob, which then moves on to the Font. *)
