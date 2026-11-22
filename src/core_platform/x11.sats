@@ -103,7 +103,7 @@ fun x_swap(dpy: ptr, win: ulint): void = "mac#anth_swap"
 fun x_destroy_ctx(dpy: ptr, ctx: ptr): void = "mac#anth_destroy_ctx"
 fun x_open_im(dpy: ptr, win: ulint, im: &ptr >> _, ic: &ptr >> _): void = "mac#anth_open_im"
 fun x_close_im(im: ptr, ic: ptr): void = "mac#anth_close_im"
-fun x_fd(dpy: ptr): int = "mac#ConnectionNumber"
+fun x_fd(dpy: ptr): int = "mac#anth_x_fd"
 fun x_poll(fd: int, ms: int): int = "mac#anth_poll"
 fun x_next(dpy: ptr, ic: ptr, wm: ulint, ev: &event? >> event): void = "mac#anth_next"
 

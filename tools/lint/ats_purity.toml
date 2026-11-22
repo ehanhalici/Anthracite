@@ -519,3 +519,40 @@ reason = "Depth-first vault search for a relative name; the static depth index d
 "tools/script/script_source_compile.dats" = 2
 "tools/script/script_source_range.dats" = 12
 "tools/unicode/unicode_compile.dats" = 12
+
+# tools/lint/c_bindings.py: a "mac#" binding whose C name is a function-like macro
+# has no C prototype, so its ATS types cannot be checked. Project macros are
+# typed `static inline` functions instead; only a macro that genuinely cannot
+# be a function may be listed here (file of the ATS binding, C name, reason).
+# src/airlock.sats: the die family is a type-generic noreturn expression (the
+# macro adapts to the ATS result type) and anth_airlock_int is an identity
+# conversion between g0 and g1 integers / strings, which is the airlock itself.
+[[c_macro_bindings]]
+file = "src/airlock.sats"
+name = "anth_die_void"
+reason = "die_owner: noreturn die adapter, type-generic over the expected result"
+
+[[c_macro_bindings]]
+file = "src/airlock.sats"
+name = "anth_die_int"
+reason = "die_owner: noreturn die adapter, type-generic over the expected result"
+
+[[c_macro_bindings]]
+file = "src/airlock.sats"
+name = "anth_die_bool"
+reason = "die_owner: noreturn die adapter, type-generic over the expected result"
+
+[[c_macro_bindings]]
+file = "src/airlock.sats"
+name = "anth_die_dbl"
+reason = "die_owner: noreturn die adapter, type-generic over the expected result"
+
+[[c_macro_bindings]]
+file = "src/airlock.sats"
+name = "anth_die_box"
+reason = "die_owner: noreturn die adapter, type-generic over the expected result"
+
+[[c_macro_bindings]]
+file = "src/airlock.sats"
+name = "anth_airlock_int"
+reason = "airlock identity: one macro serves int, int(i) and string with different ATS indices"

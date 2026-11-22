@@ -182,6 +182,7 @@ static inline void anth_close_im(void *im, void *ic) {
   if (im) XCloseIM((XIM)im);
 }
 
+static inline int anth_x_fd(Display *dpy) { return ConnectionNumber(dpy); }
 static inline int anth_poll(int fd, int ms) {
   if (anth_sig_exit) return 0;
   struct pollfd p;

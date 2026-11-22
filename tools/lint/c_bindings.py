@@ -8,9 +8,16 @@ same headers the generated C sees); clang's JSON AST gives each function's
 parameter and result types. Compared per binding:
 
   error  : unresolved C symbol, parameter count, class (integer / floating /
-           pointer / void) or integer width differs
-  note   : same-width integer with different signedness (int vs GLenum), and
-           bindings to function-like macros, whose types C does not declare
+           pointer / void) or integer width differs; a binding to a
+           function-like macro (C declares no types for it, so nothing can be
+           compared) unless it is listed in the [[c_macro_bindings]] table of
+           ats_purity.toml (file, name, reason); a listed entry that no longer
+           binds a macro is an error too, so the list cannot rot
+  note   : same-width integer with different signedness (int vs GLenum)
+
+A project macro is turned into a `static inline` function with explicit C
+parameter and result types, which makes it checkable; only macros that cannot
+be a function (type-generic, lvalue use) belong in the allow-list.
 
   c_bindings.py --build-dir build [--verbose]
 Exit 1 on any error. Needs clang and PATSHOME (run inside nix-shell / CTest).
@@ -26,6 +33,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ats_purity as gate  # noqa: E402
@@ -51,8 +59,14 @@ ATS_SCALAR = {"int": ("int", 32, True), "bool": ("int", 32, True), "uint": ("int
 NAT_INDEXED = re.compile(r"^(int|natLt|natLte|Ix|intGte|intLt|intBtw|uint)\b")
 
 
+ALIASES: dict = {}   # `typedef hid = natLt(HEAPS)` style aliases of the scanned sources
+
+
 def ats_class(text: str) -> tuple:
     t = text.strip()
+    head0 = re.match(r"!?\s*([A-Za-z_]\w*)\s*$", t)
+    if head0 and head0.group(1) in ALIASES:
+        t = ALIASES[head0.group(1)]
     if t.startswith("&"):
         return ("pointer", 64, True)
     t = t.lstrip("!").strip()
@@ -108,6 +122,9 @@ def ats_bindings(files: dict, cfg: gate.Config) -> list[dict]:
     exported = {m.group(1) for s in sources
                 for m in re.finditer(r"\bimplement\s+(?:\{[^}]*\}\s*)*(\w+)", s.code)}
     found = []
+    for src in sources:
+        for m in re.finditer(r"\btypedef\s+(\w+)\s*=\s*([^\n]+)", src.code):
+            ALIASES.setdefault(m.group(1), m.group(2).strip())
     for src in sources:
         if not cfg.is_boundary(src.path):
             continue
@@ -203,11 +220,22 @@ def main(argv: list[str]) -> int:
     files = gate.read_tree(False)
     bindings = ats_bindings(files, cfg)
     funcs, macros = clang_view(probe_source(files, cfg), pathlib.Path(args.build_dir))
-    errors, notes = [], []
+    allowed = {(e["file"], e["name"]): e["reason"] for e in
+               tomllib.loads(gate.CONFIG.read_text()).get("c_macro_bindings", [])}
+    errors, notes, used = [], [], set()
     for b in bindings:
         e, n = compare(b, funcs, macros)
+        if any("macro binding" in line for line in n):
+            key = (b["path"], b["c"])
+            if key in allowed:
+                used.add(key)
+            else:
+                e.append(f"{b['path']}:{b['line']} {b['ats']} -> {b['c']}: macro binding, C declares no types for it; "
+                         f"make it a typed static inline function or add it to [[c_macro_bindings]]")
         errors += e
         notes += n
+    for file, name in sorted(set(allowed) - used):
+        errors.append(f"{file}: [[c_macro_bindings]] entry '{name}' binds no macro any more; remove it")
     for line in errors:
         print("error:", line)
     if args.verbose:
@@ -215,7 +243,8 @@ def main(argv: list[str]) -> int:
             print("note:", line)
     macro_count = sum(1 for n in notes if "macro binding" in n)
     print(f"event=c_bindings status={'failed' if errors else 'ok'} bindings={len(bindings)} "
-          f"errors={len(errors)} macro_bindings={macro_count} notes={len(notes) - macro_count}", file=sys.stderr)
+          f"errors={len(errors)} macro_bindings={macro_count} allow_listed={len(used)} "
+          f"notes={len(notes) - macro_count}", file=sys.stderr)
     return 1 if errors else 0
 
 
