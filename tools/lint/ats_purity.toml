@@ -74,6 +74,7 @@ files = [
   "tests/memory/copy_boundary_contracts.c",
   "tests/performance/performance_counter_contracts.c",
   "tests/runtime/arena_contracts.c",
+  "tests/runtime/kernel_stress_contracts.c",
 ]
 # Boundary adapters that must stay loop-free (one-line macros only).
 loop_free = [
@@ -98,6 +99,7 @@ loop_free = [
 "src/core_runtime/perf_sampler.c" = 8
 "tests/memory/copy_boundary_contracts.c" = 7
 "tests/runtime/arena_contracts.c" = 32
+"tests/runtime/kernel_stress_contracts.c" = 27
 
 # ATS010: functions that are meant not to terminate. ATS2 proves termination,
 # not liveness; these are covered by runtime contracts instead.
@@ -137,12 +139,9 @@ reason = "Session event loop: runs until the window closes (plat_running). A fra
 [raw_memory]
 files = [
   "src/mem.dats",
-  "src/core_render/private/render/rend_quad_pixels.hats",
   "src/data_ast/document/private/doc/doc_insert_reparse.hats",
   "src/data_ast/document/private/doc/line_heading_pad.hats",
-  "src/ui_workspace/widgets/private/ui_widgets/ui_button.hats",
   "tests/memory/word_boundary_contracts.dats",
-  "tests/workspace/incremental_parser_contracts.dats",
 ]
 
 # ATS014: non-tail recursion is rejected unless listed here. Each entry is a
