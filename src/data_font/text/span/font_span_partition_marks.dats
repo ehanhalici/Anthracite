@@ -5,19 +5,23 @@ fun partition_failed(): void = anth_die_void()
 typedef PartitionPrevious = @{started=bool,candidate=FontSpanCandidate}
 fun cut(previous: PartitionPrevious,next: FontSpanCandidate): int =
   if previous.started andalso font_span_candidate_same(previous.candidate,next) then 0 else 1
-fun clusters{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
+(* left counts the items still to cover; each cluster or item ends strictly past
+   its start, so a step that does not advance is a broken analysis. *)
+fun clusters{k:nat} .<k>. (left: int(k),f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
   cuts: !Buf,start: int,limit: int,previous: PartitionPrevious): void =
-  if ige(start,limit) then () else if fuel = 0 then partition_failed() else let
+  if left = 0 then () else let
     val finish=font_span_cluster_finish(a,start,limit)
     val item=native_text_item_read(a,start,finish) val face=font_span_candidate(f,assets,a,item)
     val ()=buf_set(cuts,start,cut(previous,face))
-  in clusters(fuel-1,f,assets,a,cuts,finish,limit,@{started=true,candidate=face}) end
-fun items{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
-  cuts: !Buf,start: int,limit: int): void =
-  if ige(start,limit) then () else if fuel = 0 then partition_failed() else let
+  in if ile(finish,start) then partition_failed() else let val step=airlock_pos(isub(finish,start)) in
+    if step < left then clusters(left-step,f,assets,a,cuts,finish,limit,@{started=true,candidate=face}) else () end end
+fun items{k:nat} .<k>. (left: int(k),f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
+  cuts: !Buf,start: int): void =
+  if left = 0 then () else let
     val finish=native_text_item_finish(a,start)
     val initial: PartitionPrevious= @{started=false,candidate=SpanMissingCandidate()}
-    val ()=clusters(MAX_REC_FUEL,f,assets,a,cuts,start,finish,initial)
-  in items(fuel-1,f,assets,a,cuts,finish,limit) end
+    val ()=clusters(airlock_nat(imax(0,isub(finish,start))),f,assets,a,cuts,start,finish,initial)
+  in if ile(finish,start) then partition_failed() else let val step=airlock_pos(isub(finish,start)) in
+    if step < left then items(left-step,f,assets,a,cuts,finish) else () end end
 implement font_span_partition_mark(f,assets,a,cuts) =
-  items(MAX_REC_FUEL,f,assets,a,cuts,0,native_text_analysis_count(a))
+  items(airlock_nat(imax(0,native_text_analysis_count(a))),f,assets,a,cuts,0)

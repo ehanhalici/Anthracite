@@ -14,9 +14,10 @@ datavtype Pair = PAIR of (Tabs, Tabs)
    identifies the kept content exactly; a reopen of the unchanged file reuses
    the document, any later change on disk drops it. At most
    CLOSED_DOCS_MAX_ENTRIES documents and CLOSED_DOCS_BUDGET_BYTES (estimated). *)
-datavtype ClosedDocs =
-  | ClosedNone of ()
-  | ClosedKept of (Buf, FileStamp, int, Doc, ClosedDocs)
+datavtype ClosedDocList(n:int) =
+  | ClosedNone(0) of ()
+  | {n:nat} ClosedKept(n+1) of (Buf, FileStamp, int, Doc, ClosedDocList(n))
+vtypedef ClosedDocs = [n:nat] ClosedDocList(n)
 fun closed_docs_free(kept: ClosedDocs): void
 fun closed_docs_count(kept: !ClosedDocs): int
 (* Same as tabs_drop / tabs_open, but closing keeps the document and opening
