@@ -22,6 +22,12 @@ add_test(NAME ats_purity_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/t
 add_test(NAME c_bindings COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/c_bindings.py"
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(c_bindings PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
+# Second opinion from the compiler: patsopt --jsonize-2 on every unit, compared with the gate policy.
+add_test(NAME ats_ast_check COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/ats_ast_check.py"
+  --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
+set_tests_properties(ats_ast_check PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}" TIMEOUT 900)
+add_test(NAME ats_ast_check_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_ats_ast_check.py")
+set_tests_properties(ats_ast_check_rules PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
 # Counter budgets need an X display (or Xvfb); skipped with code 77 otherwise.
 add_test(NAME performance_budgets COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/performance/perf_budget.py"
   "$<TARGET_FILE:document_performance>" "$<TARGET_FILE:search_performance>")
