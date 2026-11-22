@@ -41,34 +41,47 @@ macdef COMP_PLANE_OFF = 13
 macdef COMP_COEFF_OFF = 14
 macdef META_ORDER_BASE = 84
 
-fun comp_get(meta: !Buf, c: int, fld: int): int =
-  buf_get32(meta, iadd(iadd(META_HEADER_WORDS, imul(iand(c, 3), COMP_STRIDE)), fld))
+(* Component records are at word 20 + 16 * (c & 3); order slots at word 84 + (i & 3). *)
+fun comp_get{f:nat | f < 16}(meta: !BufN(512), c: int, fld: int(f)): int = let
+  val c3 = mask3(c)
+in
+  bufn_get32(meta, 20 + 16*c3 + fld)
+end
 
-fun comp_set(meta: !Buf, c: int, fld: int, v: int): void =
-  buf_set32(meta, iadd(iadd(META_HEADER_WORDS, imul(iand(c, 3), COMP_STRIDE)), fld), v)
+fun comp_set{f:nat | f < 16}(meta: !BufN(512), c: int, fld: int(f), v: int): void = let
+  val c3 = mask3(c)
+in
+  bufn_set32(meta, 20 + 16*c3 + fld, v)
+end
 
-fun order_get(meta: !Buf, i: int): int =
-  buf_get32(meta, iadd(META_ORDER_BASE, iand(i, 3)))
+fun order_get(meta: !BufN(512), i: int): int = let
+  val i3 = mask3(i)
+in
+  bufn_get32(meta, 84 + i3)
+end
 
-fun order_set(meta: !Buf, i: int, v: int): void =
-  buf_set32(meta, iadd(META_ORDER_BASE, iand(i, 3)), v)
+fun order_set(meta: !BufN(512), i: int, v: int): void = let
+  val i3 = mask3(i)
+in
+  bufn_set32(meta, 84 + i3, v)
+end
 
-fun jpeg_is_jfif(src: !Buf, offset: int): bool =
-  ieq(buf_get_or_zero(src, offset), char2int0('J')) andalso
-  ieq(buf_get_or_zero(src, iadd(offset, 1)), char2int0('F')) andalso
-  ieq(buf_get_or_zero(src, iadd(offset, 2)), char2int0('I')) andalso
-  ieq(buf_get_or_zero(src, iadd(offset, 3)), char2int0('F')) andalso
-  ieq(buf_get_or_zero(src, iadd(offset, 4)), 0)
+fun jpeg_is_jfif {c:nat}(src: !BufN(c), offset: int): bool =
+  ieq(src_byte(src, offset), char2int0('J')) andalso
+  ieq(src_byte(src, iadd(offset, 1)), char2int0('F')) andalso
+  ieq(src_byte(src, iadd(offset, 2)), char2int0('I')) andalso
+  ieq(src_byte(src, iadd(offset, 3)), char2int0('F')) andalso
+  ieq(src_byte(src, iadd(offset, 4)), 0)
 
-fun jpeg_is_adobe(src: !Buf, offset: int): bool =
-  ieq(buf_get_or_zero(src, offset), char2int0('A')) andalso
-  ieq(buf_get_or_zero(src, iadd(offset, 1)), char2int0('d')) andalso
-  ieq(buf_get_or_zero(src, iadd(offset, 2)), char2int0('o')) andalso
-  ieq(buf_get_or_zero(src, iadd(offset, 3)), char2int0('b')) andalso
-  ieq(buf_get_or_zero(src, iadd(offset, 4)), char2int0('e')) andalso
-  ieq(buf_get_or_zero(src, iadd(offset, 5)), 0)
+fun jpeg_is_adobe {c:nat}(src: !BufN(c), offset: int): bool =
+  ieq(src_byte(src, offset), char2int0('A')) andalso
+  ieq(src_byte(src, iadd(offset, 1)), char2int0('d')) andalso
+  ieq(src_byte(src, iadd(offset, 2)), char2int0('o')) andalso
+  ieq(src_byte(src, iadd(offset, 3)), char2int0('b')) andalso
+  ieq(src_byte(src, iadd(offset, 4)), char2int0('e')) andalso
+  ieq(src_byte(src, iadd(offset, 5)), 0)
 
-fun parse_color_marker(src: !Buf, nsrc: int, bst: &JpgBits >> _, meta: !Buf, marker: int): bool = let
+fun parse_color_marker {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, meta: !BufN(512), marker: int): bool = let
   val length_bytes = be16_at(src, bst.src_pos)
   val end_offset = iadd(bst.src_pos, length_bytes)
   val payload = iadd(bst.src_pos, WORD16_BYTES)
@@ -77,18 +90,18 @@ in
   if ilt(length_bytes, WORD16_BYTES) orelse igt(end_offset, nsrc) then false
   else let
     val () = if ieq(marker, JPG_MARK_APP0) andalso ige(payload_bytes, JPG_JFIF_TAG_BYTES) andalso jpeg_is_jfif(src, payload)
-      then buf_set32(meta, META_JFIF, 1) else ()
+      then bufn_set32(meta, META_JFIF, 1) else ()
     val () = if ieq(marker, JPG_MARK_APP14) andalso ige(payload_bytes, JPG_ADOBE_PAYLOAD_BYTES) andalso jpeg_is_adobe(src, payload)
-      then buf_set32(meta, META_APP14, buf_get_or_zero(src, iadd(payload, JPG_ADOBE_TRANSFORM_OFFSET))) else ()
+      then bufn_set32(meta, META_APP14, src_byte(src, iadd(payload, JPG_ADOBE_TRANSFORM_OFFSET))) else ()
     val () = bst.src_pos := end_offset
   in true end
 end
 
-fun skip_ff_bytes {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, nsrc: int, pos: int): MarkerRead =
+fun skip_ff_bytes {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), nsrc: int, pos: int): MarkerRead =
   if recursion_fuel_available(recfuel) then (
     if ige(pos, nsrc) then @{pos= pos, mark= JPG_MARK_NONE}
     else let
-      val b = buf_get_or_zero(src, pos)
+      val b = src_byte(src, pos)
       val p1 = iadd(pos, 1)
     in
       if ieq(b, 255) then skip_ff_bytes(recfuel - 1, src, nsrc, p1)
@@ -96,14 +109,14 @@ fun skip_ff_bytes {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, n
     end
   ) else @{pos= pos, mark= JPG_MARK_NONE}
 
-fun get_marker(src: !Buf, nsrc: int, bst: &JpgBits >> _): int =
+fun get_marker {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): int =
   if bst.marker <> JPG_MARK_NONE then let
     val m = bst.marker
     val () = bst.marker := JPG_MARK_NONE
   in m end
   else if ige(bst.src_pos, nsrc) then JPG_MARK_NONE
   else let
-    val b = buf_get_or_zero(src, bst.src_pos)
+    val b = src_byte(src, bst.src_pos)
     val () = bst.src_pos := iadd(bst.src_pos, 1)
   in
     if ine(b, 255) then JPG_MARK_NONE
@@ -113,12 +126,12 @@ fun get_marker(src: !Buf, nsrc: int, bst: &JpgBits >> _): int =
     in res.mark end
   end
 
-fun parse_dqt_entries {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, p: int, dqt: !Buf, t: int, sixteen: int, i: int): int =
+fun parse_dqt_entries {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, dqt: !BufN(1024), t: int, sixteen: int, i: int): int =
   if recursion_fuel_available(recfuel) then (
     if ige(i, 64) then p
     else let
       val zig = dezigzag(i)
-      val v = if sixteen <> 0 then be16_at(src, p) else buf_get_or_zero(src, p)
+      val v = if sixteen <> 0 then be16_at(src, p) else src_byte(src, p)
       val p_next = iadd(p, if sixteen <> 0 then 2 else 1)
       val () = dequant_set(dqt, t, zig, v)
     in
@@ -126,11 +139,11 @@ fun parse_dqt_entries {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Bu
     end
   ) else p
 
-fun parse_dqt_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, p: int, end_p: int, dqt: !Buf): bool =
+fun parse_dqt_loop {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, end_p: int, dqt: !BufN(1024)): bool =
   if recursion_fuel_available(recfuel) then (
     if ige(p, end_p) then true
     else let
-      val q = buf_get_or_zero(src, p)
+      val q = src_byte(src, p)
       val sixteen = ishr(q, 4)
       val t = iand(q, 15)
       val p1 = iadd(p, 1)
@@ -144,7 +157,7 @@ fun parse_dqt_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, 
     end
   ) else false
 
-fun parse_dqt(src: !Buf, nsrc: int, bst: &JpgBits >> _, dqt: !Buf): bool = let
+fun parse_dqt {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, dqt: !BufN(1024)): bool = let
   val len = be16_at(src, bst.src_pos)
   val end_p = iadd(bst.src_pos, len)
   val () = bst.src_pos := iadd(bst.src_pos, 2)
@@ -156,18 +169,18 @@ in
   in ok end
 end
 
-fun read_huff_values {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, p: int, hb: !Buf, t: int, nsymbols: int, i: int): int =
+fun read_huff_values {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, hb: !BufN(21056), t: int, nsymbols: int, i: int): int =
   if recursion_fuel_available(recfuel) then (
     if ige(i, nsymbols) then p
     else let
-      val v = buf_get_or_zero(src, p)
+      val v = src_byte(src, p)
       val () = huff_val_set(hb, t, i, v)
     in
       read_huff_values(recfuel - 1, src, iadd(p, 1), hb, t, nsymbols, iadd(i, 1))
     end
   ) else p
 
-fun parse_dht_one(src: !Buf, p1: int, tc: int, th: int, hdc: !Buf, hac: !Buf, fab: !Buf): int =
+fun parse_dht_one {c:nat}(src: !BufN(c), p1: int, tc: int, th: int, hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192)): int =
   if tc = 0 then let
     val nsymbols = build_huffman_table(hdc, th, src, p1)
     val p2 = iadd(p1, 16)
@@ -182,11 +195,11 @@ fun parse_dht_one(src: !Buf, p1: int, tc: int, th: int, hdc: !Buf, hac: !Buf, fa
     p3
   end
 
-fun parse_dht_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, p: int, end_p: int, hdc: !Buf, hac: !Buf, fab: !Buf): bool =
+fun parse_dht_loop {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, end_p: int, hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192)): bool =
   if recursion_fuel_available(recfuel) then (
     if ige(p, end_p) then true
     else let
-      val q = buf_get_or_zero(src, p)
+      val q = src_byte(src, p)
       val tc = ishr(q, 4)
       val th = iand(q, 15)
       val p1 = iadd(p, 1)
@@ -200,7 +213,7 @@ fun parse_dht_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, 
     end
   ) else false
 
-fun parse_dht(src: !Buf, nsrc: int, bst: &JpgBits >> _, hdc: !Buf, hac: !Buf, fab: !Buf): bool = let
+fun parse_dht {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, hdc: !BufN(21056), hac: !BufN(21056), fab: !BufN(8192)): bool = let
   val len = be16_at(src, bst.src_pos)
   val end_p = iadd(bst.src_pos, len)
   val () = bst.src_pos := iadd(bst.src_pos, 2)
@@ -212,31 +225,31 @@ in
   in ok end
 end
 
-fun parse_dri(src: !Buf, nsrc: int, bst: &JpgBits >> _, meta: !Buf): bool = let
+fun parse_dri {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, meta: !BufN(512)): bool = let
   val len = be16_at(src, bst.src_pos)
 in
   if ine(len, 4) orelse igt(iadd(bst.src_pos, 4), nsrc) then false
   else let
     val ri = be16_at(src, iadd(bst.src_pos, 2))
-    val () = buf_set32(meta, META_RESTART_INTERVAL, ri)
+    val () = bufn_set32(meta, META_RESTART_INTERVAL, ri)
     val () = bst.src_pos := iadd(bst.src_pos, 4)
   in true end
 end
 
-fun calc_mcu_info(meta: !Buf, w: int, h: int, h_max: int, v_max: int): void = let
+fun calc_mcu_info(meta: !BufN(512), w: int, h: int, h_max: int, v_max: int): void = let
   val mcu_w = imul(h_max, 8)
   val mcu_h = imul(v_max, 8)
   val mcu_x = idiv(iadd(iadd(w, mcu_w), ~1), mcu_w)
   val mcu_y = idiv(iadd(iadd(h, mcu_h), ~1), mcu_h)
-  val () = buf_set32(meta, META_HMAX, h_max)
-  val () = buf_set32(meta, META_VMAX, v_max)
-  val () = buf_set32(meta, META_MCU_W, mcu_w)
-  val () = buf_set32(meta, META_MCU_H, mcu_h)
-  val () = buf_set32(meta, META_MCU_X, mcu_x)
-  val () = buf_set32(meta, META_MCU_Y, mcu_y)
+  val () = bufn_set32(meta, META_HMAX, h_max)
+  val () = bufn_set32(meta, META_VMAX, v_max)
+  val () = bufn_set32(meta, META_MCU_W, mcu_w)
+  val () = bufn_set32(meta, META_MCU_H, mcu_h)
+  val () = bufn_set32(meta, META_MCU_X, mcu_x)
+  val () = bufn_set32(meta, META_MCU_Y, mcu_y)
 in () end
 
-fun init_comp_dims(meta: !Buf, w: int, h: int, h_max: int, v_max: int, mcu_x: int, mcu_y: int, i: int): void = let
+fun init_comp_dims(meta: !BufN(512), w: int, h: int, h_max: int, v_max: int, mcu_x: int, mcu_y: int, i: int): void = let
   val ch = comp_get(meta, i, COMP_H)
   val cv = comp_get(meta, i, COMP_V)
   val cx = idiv(iadd(imul(w, ch), isub(h_max, 1)), h_max)
@@ -251,7 +264,7 @@ fun init_comp_dims(meta: !Buf, w: int, h: int, h_max: int, v_max: int, mcu_x: in
   val () = comp_set(meta, i, COMP_COEFF_H, idiv(h2, 8))
 in () end
 
-fun check_subsampling {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !Buf, ncomp: int, h_max: int, v_max: int, i: int): bool =
+fun check_subsampling {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !BufN(512), ncomp: int, h_max: int, v_max: int, i: int): bool =
   if recursion_fuel_available(recfuel) then (
     if ige(i, ncomp) then true
     else let
@@ -265,7 +278,7 @@ fun check_subsampling {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !B
     end
   ) else false
 
-fun setup_comps_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !Buf, ncomp: int, w: int, h: int, h_max: int, v_max: int, mx: int, my: int, i: int): void =
+fun setup_comps_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !BufN(512), ncomp: int, w: int, h: int, h_max: int, v_max: int, mx: int, my: int, i: int): void =
   if recursion_fuel_available(recfuel) then (
     if ige(i, ncomp) then ()
     else let
@@ -277,13 +290,13 @@ fun setup_comps_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !Bu
 
 typedef SofComps = @{p= int, h_max= int, v_max= int}
 
-fun parse_sof_comps {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, p: int, meta: !Buf, ncomp: int, i: int, h_max: int, v_max: int): SofComps =
+fun parse_sof_comps {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, meta: !BufN(512), ncomp: int, i: int, h_max: int, v_max: int): SofComps =
   if recursion_fuel_available(recfuel) then (
     if ige(i, ncomp) then @{p= p, h_max= h_max, v_max= v_max}
     else let
-      val cid = buf_get_or_zero(src, p)
-      val q = buf_get_or_zero(src, iadd(p, 1))
-      val tq = buf_get_or_zero(src, iadd(p, 2))
+      val cid = src_byte(src, p)
+      val q = src_byte(src, iadd(p, 1))
+      val tq = src_byte(src, iadd(p, 2))
       val ch = ishr(q, 4)
       val cv = iand(q, 15)
       val () = comp_set(meta, i, COMP_ID, cid)
@@ -297,19 +310,19 @@ fun parse_sof_comps {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf,
     end
   ) else @{p= p, h_max= h_max, v_max= v_max}
 
-fun sof_setup_meta(meta: !Buf, w: int, h: int, c: int, res: SofComps): void = let
+fun sof_setup_meta(meta: !BufN(512), w: int, h: int, c: int, res: SofComps): void = let
   val () = calc_mcu_info(meta, w, h, res.h_max, res.v_max)
-  val mx = buf_get32(meta, META_MCU_X)
-  val my = buf_get32(meta, META_MCU_Y)
+  val mx = bufn_get32(meta, META_MCU_X)
+  val my = bufn_get32(meta, META_MCU_Y)
 in
   setup_comps_loop(airlock_nat(MAX_REC_FUEL), meta, c, w, h, res.h_max, res.v_max, mx, my, 0)
 end
 
-fun parse_sof_body(src: !Buf, bst: &JpgBits >> _, meta: !Buf, prog: int, len: int, w: int, h: int, c: int): bool = let
-  val () = buf_set32(meta, META_WIDTH, w)
-  val () = buf_set32(meta, META_HEIGHT, h)
-  val () = buf_set32(meta, META_NCOMP, c)
-  val () = buf_set32(meta, META_PROGRESSIVE, prog)
+fun parse_sof_body {c:nat}(src: !BufN(c), bst: &JpgBits >> _, meta: !BufN(512), prog: int, len: int, w: int, h: int, c: int): bool = let
+  val () = bufn_set32(meta, META_WIDTH, w)
+  val () = bufn_set32(meta, META_HEIGHT, h)
+  val () = bufn_set32(meta, META_NCOMP, c)
+  val () = bufn_set32(meta, META_PROGRESSIVE, prog)
   val res = parse_sof_comps(airlock_nat(MAX_REC_FUEL), src, iadd(bst.src_pos, 8), meta, c, 0, 1, 1)
   val () = bst.src_pos := iadd(bst.src_pos, len)
   val valid_subs = check_subsampling(airlock_nat(MAX_REC_FUEL), meta, c, res.h_max, res.v_max, 0)
@@ -320,12 +333,12 @@ in
   in true end
 end
 
-fun parse_sof(src: !Buf, nsrc: int, bst: &JpgBits >> _, meta: !Buf, prog: int): bool = let
+fun parse_sof {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, meta: !BufN(512), prog: int): bool = let
   val len = be16_at(src, bst.src_pos)
-  val p = buf_get_or_zero(src, iadd(bst.src_pos, 2))
+  val p = src_byte(src, iadd(bst.src_pos, 2))
   val h = be16_at(src, iadd(bst.src_pos, 3))
   val w = be16_at(src, iadd(bst.src_pos, 5))
-  val c = buf_get_or_zero(src, iadd(bst.src_pos, 7))
+  val c = src_byte(src, iadd(bst.src_pos, 7))
 in
   if ine(p, 8) orelse ile(w, 0) orelse ile(h, 0) orelse igt(w, JPG_MAX_DIM_PIXELS)
      orelse igt(h, JPG_MAX_DIM_PIXELS) orelse (c <> 1 andalso c <> 3 andalso c <> 4)
@@ -333,19 +346,19 @@ in
   else parse_sof_body(src, bst, meta, prog, len, w, h, c)
 end
 
-fun find_comp_id {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !Buf, ncomp: int, cid: int, i: int): int =
+fun find_comp_id {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), meta: !BufN(512), ncomp: int, cid: int, i: int): int =
   if recursion_fuel_available(recfuel) then (
     if ige(i, ncomp) then ~1
     else if ieq(comp_get(meta, i, COMP_ID), cid) then i
     else find_comp_id(recfuel - 1, meta, ncomp, cid, iadd(i, 1))
   ) else ~1
 
-fun parse_sos_comps {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, p: int, meta: !Buf, ncomp: int, ns: int, i: int): bool =
+fun parse_sos_comps {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), p: int, meta: !BufN(512), ncomp: int, ns: int, i: int): bool =
   if recursion_fuel_available(recfuel) then (
     if ige(i, ns) then true
     else let
-      val cid = buf_get_or_zero(src, p)
-      val q = buf_get_or_zero(src, iadd(p, 1))
+      val cid = src_byte(src, p)
+      val q = src_byte(src, iadd(p, 1))
       val which = find_comp_id(airlock_nat(MAX_REC_FUEL), meta, ncomp, cid, 0)
     in
       if ilt(which, 0) orelse ige(ishr(q, 4), JPG_MAX_TABLES) orelse ige(iand(q, 15), JPG_MAX_TABLES) then false
@@ -359,15 +372,15 @@ fun parse_sos_comps {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf,
     end
   ) else false
 
-fun sos_init_scan(src: !Buf, bst: &JpgBits >> _, meta: !Buf, len: int, ns: int): void = let
+fun sos_init_scan {c:nat}(src: !BufN(c), bst: &JpgBits >> _, meta: !BufN(512), len: int, ns: int): void = let
   val p_spec = iadd(bst.src_pos, iadd(3, imul(ns, 2)))
-  val ss = buf_get_or_zero(src, p_spec)
-  val se = buf_get_or_zero(src, iadd(p_spec, 1))
-  val aa = buf_get_or_zero(src, iadd(p_spec, 2))
-  val () = buf_set32(meta, META_SPEC_START, ss)
-  val () = buf_set32(meta, META_SPEC_END, se)
-  val () = buf_set32(meta, META_SUCC_HIGH, ishr(aa, 4))
-  val () = buf_set32(meta, META_SUCC_LOW, iand(aa, 15))
+  val ss = src_byte(src, p_spec)
+  val se = src_byte(src, iadd(p_spec, 1))
+  val aa = src_byte(src, iadd(p_spec, 2))
+  val () = bufn_set32(meta, META_SPEC_START, ss)
+  val () = bufn_set32(meta, META_SPEC_END, se)
+  val () = bufn_set32(meta, META_SUCC_HIGH, ishr(aa, 4))
+  val () = bufn_set32(meta, META_SUCC_LOW, iand(aa, 15))
   val () = bst.src_pos := iadd(bst.src_pos, len)
   val () = bst.code_buf := 0
   val () = bst.code_bits := 0
@@ -376,29 +389,29 @@ fun sos_init_scan(src: !Buf, bst: &JpgBits >> _, meta: !Buf, len: int, ns: int):
 in
 end
 
-fun jpeg_scan_parameters_valid(meta: !Buf): bool = let
-  val start = buf_get32(meta, META_SPEC_START)
-  val finish = buf_get32(meta, META_SPEC_END)
-  val high = buf_get32(meta, META_SUCC_HIGH)
-  val low = buf_get32(meta, META_SUCC_LOW)
-  val progressive = buf_get32(meta, META_PROGRESSIVE)
+fun jpeg_scan_parameters_valid(meta: !BufN(512)): bool = let
+  val start = bufn_get32(meta, META_SPEC_START)
+  val finish = bufn_get32(meta, META_SPEC_END)
+  val high = bufn_get32(meta, META_SUCC_HIGH)
+  val low = bufn_get32(meta, META_SUCC_LOW)
+  val progressive = bufn_get32(meta, META_PROGRESSIVE)
 in
   if ieq(progressive, 0) then ieq(start, 0) andalso ieq(high, 0) andalso ieq(low, 0)
   else ile(start, JPG_DCT_BLOCK_SIZE - 1) andalso ile(finish, JPG_DCT_BLOCK_SIZE - 1)
     andalso ile(start, finish) andalso ile(high, JPG_MAX_SUCCESSIVE_BITS) andalso ile(low, JPG_MAX_SUCCESSIVE_BITS)
     andalso (ieq(high, 0) orelse ieq(high, iadd(low, 1)))
-    andalso (if ieq(start, 0) then ieq(finish, 0) else ieq(buf_get32(meta, META_SCAN_N), 1))
+    andalso (if ieq(start, 0) then ieq(finish, 0) else ieq(bufn_get32(meta, META_SCAN_N), 1))
 end
 
-fun parse_sos(src: !Buf, nsrc: int, bst: &JpgBits >> _, meta: !Buf): bool = let
+fun parse_sos {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, meta: !BufN(512)): bool = let
   val len = be16_at(src, bst.src_pos)
-  val ns = buf_get_or_zero(src, iadd(bst.src_pos, 2))
-  val ncomp = buf_get32(meta, META_NCOMP)
+  val ns = src_byte(src, iadd(bst.src_pos, 2))
+  val ncomp = bufn_get32(meta, META_NCOMP)
 in
   if ilt(ns, 1) orelse igt(ns, 4) orelse igt(ns, ncomp)
      orelse ine(len, iadd(6, imul(ns, 2))) orelse igt(iadd(bst.src_pos, len), nsrc) then false
   else let
-    val () = buf_set32(meta, META_SCAN_N, ns)
+    val () = bufn_set32(meta, META_SCAN_N, ns)
     val ok = parse_sos_comps(airlock_nat(MAX_REC_FUEL), src, iadd(bst.src_pos, 3), meta, ncomp, ns, 0)
   in
     if not(ok) then false
@@ -408,7 +421,7 @@ in
   end
 end
 
-fun skip_marker_segment(src: !Buf, nsrc: int, bst: &JpgBits >> _): bool = let
+fun skip_marker_segment {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): bool = let
   val len = be16_at(src, bst.src_pos)
   val next_p = iadd(bst.src_pos, len)
 in

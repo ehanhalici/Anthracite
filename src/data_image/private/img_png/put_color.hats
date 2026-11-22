@@ -88,20 +88,20 @@ end
 
 fun seal(b: &Buf >> _): int = 0
 
-fun inflate_or(src: !Buf, n: int, dst: &Buf >> _, go: Toggle): int =
+fun inflate_or {c:nat}(src: !BufN(c), n: int, dst: &Buf >> _, go: Toggle): int =
   if is_on(go) then inflate(src, n, dst)
   else let
-    val () = seen_buf(src)
+    val () = seen_int(bufn_len(src))
   in
     seal(dst)
   end
 
-fun unfilter_or(inf: !Buf, w: int, h: int, bpp: int, raw: &Buf >> _, go: Toggle): int =
+fun unfilter_or {ci,nr:nat}(inf: !BufN(ci), w: int, h: int, bpp: int, raw: !BufN(nr), go: Toggle): int =
   if is_on(go) then unfilter(inf, w, h, bpp, raw)
   else let
-    val () = seen_buf(inf)
+    val () = seen_int(bufn_len(inf))
   in
-    seal(raw)
+    0
   end
 
 fun expand_or(raw: &Buf >> _, dst: &Buf >> _, w: int, h: int, kind: int, go: Toggle): int =
@@ -115,15 +115,15 @@ fun expand_or(raw: &Buf >> _, dst: &Buf >> _, w: int, h: int, kind: int, go: Tog
     seal(dst)
   end
 
-fun png_copy(src: !Buf, idat: &Buf >> _, data: int, ln: int): void =
-  buf_append_at(idat, src, data, ln)
+fun png_copy(orig: !Buf, idat: &Buf >> _, data: int, ln: int): void =
+  buf_append_at(idat, orig, data, ln)
 
-fun png_ihdr(src: !Buf, data: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): void = let
+fun png_ihdr {c:nat}(src: !BufN(c), data: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): void = let
   val () = w := be32(src, data)
   val () = h := be32(src, iadd(data, 4))
-  val () = depth := buf_get_or_zero(src, iadd(data, 8))
-  val () = kind := buf_get_or_zero(src, iadd(data, 9))
-  val () = inter := buf_get_or_zero(src, iadd(data, 12))
+  val () = depth := src_byte(src, iadd(data, 8))
+  val () = kind := src_byte(src, iadd(data, 9))
+  val () = inter := src_byte(src, iadd(data, 12))
 in
 end
 
@@ -138,62 +138,75 @@ fun tag_code(t: PngTag): int = case+ t of
 
 fun is_tag(a: PngTag, b: PngTag): bool = tag_code(a) = tag_code(b)
 
-fun png_tag(src: !Buf, p: int, ln: int, data: int, nxt: int): PngTag =
-  if ilt(nxt, data) orelse igt(nxt, buf_len(src)) then TagBad()
+fun png_tag {c:nat}(src: !BufN(c), p: int, ln: int, data: int, nxt: int): PngTag =
+  if ilt(nxt, data) orelse igt(nxt, bufn_len(src)) then TagBad()
   else if four(src, iadd(p, 4), 73, 72, 68, 82) then TagIhdr()
   else if four(src, iadd(p, 4), 73, 68, 65, 84) then TagIdat()
   else if four(src, iadd(p, 4), 73, 69, 78, 68) then TagIend()
   else TagOther()
 
-fun png_chunks_fuel_exhausted(src: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): int = anth_die_int()
+fun png_chunks_fuel_exhausted {c:nat}(src: !BufN(c), orig: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): int = anth_die_int()
 
-fun png_chunks_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): int =
+fun png_chunks_with_fuel {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), orig: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): int =
   if recursion_fuel_available(recfuel) then (
-    if ige(iadd(p, 8), buf_len(src)) then 0
+    if ige(iadd(p, 8), bufn_len(src)) then 0
     else let
       val ln = be32(src, p)
       val data = iadd(p, 8)
       val nxt = iadd(data, iadd(ln, 4))
       val tag = png_tag(src, p, ln, data, nxt)
       val () = if is_tag(tag, TagIhdr) then png_ihdr(src, data, w, h, kind, depth, inter) else ()
-      val () = if is_tag(tag, TagIdat) then png_copy(src, idat, data, ln) else ()
+      val () = if is_tag(tag, TagIdat) then png_copy(orig, idat, data, ln) else ()
     in
       if is_tag(tag, TagBad) then 0
       else if is_tag(tag, TagIend) then 1
-      else png_chunks_with_fuel(recfuel - 1, src, idat, nxt, w, h, kind, depth, inter)
+      else png_chunks_with_fuel(recfuel - 1, src, orig, idat, nxt, w, h, kind, depth, inter)
     end
-  ) else png_chunks_fuel_exhausted(src, idat, p, w, h, kind, depth, inter)
+  ) else png_chunks_fuel_exhausted(src, orig, idat, p, w, h, kind, depth, inter)
 
-fun png_chunks(src: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): bool = ieq(png_chunks_with_fuel(airlock_nat(MAX_REC_FUEL), src, idat, p, w, h, kind, depth, inter), 1)
+fun png_chunks {c:nat}(src: !BufN(c), orig: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): bool = ieq(png_chunks_with_fuel(airlock_nat(MAX_REC_FUEL), src, orig, idat, p, w, h, kind, depth, inter), 1)
 
 fun png_bpp(kind: int): int = color_bpp(color_of(kind))
 
 fun png_fit(w: int, h: int): bool =
   igt(w, 0) andalso igt(h, 0) andalso ile(w, 8192) andalso ile(h, 8192) andalso ile(imul(w, h), 1048576)
 
-fun png_inflate(idat: !Buf, saw: Toggle, inf: &Buf >> _): bool = let
-  val nlen = buf_len(idat)
+fun png_inflate {c:nat}(idat: !BufN(c), saw: Toggle, inf: &Buf >> _): bool = let
+  val nlen = bufn_len(idat)
   val goz = is_on(saw) andalso igt(nlen, 2)
 in
   ieq(inflate_or(idat, nlen, inf, toggle_of(goz)), 1)
 end
 
+(* Every whole word of the raw buffer is cleared. *)
+fun zero_raw_loop{nr:nat}{i:nat | i <= nr} .<nr-i>. (raw: !BufN(nr), i: int(i)): void =
+  if 4*i + 4 > bufn_capacity(raw) then ()
+  else let
+    val () = bufn_set32(raw, i, 0)
+  in
+    zero_raw_loop(raw, i + 1)
+  end
+
 fun png_raw_init(w: int, h: int, kind: int): Buf = let
   val bpp = png_bpp(kind)
   var raw = buf_make(imax(16, imul(imul(w, bpp), h)))
   val () = buf_set_len(raw, imul(imul(w, imax(bpp, 1)), h))
-  val rcap = buf_cap(raw)
-  val () = zero_buffer_range(raw, 0, idiv(rcap, 4))
+  val () = buf_index_var(raw)
+  val () = zero_raw_loop(raw, 0)
+  val () = buf_unindex_var(raw)
 in
   raw
 end
 
-fun png_unfilter(inf: !Buf, raw: &Buf >> _, w: int, h: int, kind: int, depth: int, inter: Toggle, okz: Toggle): bool = let
+fun png_unfilter {ci:nat}(inf: !BufN(ci), raw: &Buf >> _, w: int, h: int, kind: int, depth: int, inter: Toggle, okz: Toggle): bool = let
   val bpp = png_bpp(kind)
   val fit = png_fit(w, h)
   val gou = is_on(okz) andalso fit andalso ieq(depth, 8) andalso is_off(inter) andalso igt(bpp, 0)
+  val () = buf_index_var(raw)
+  val ok = unfilter_or(inf, w, h, bpp, raw, toggle_of(gou))
+  val () = buf_unindex_var(raw)
 in
-  ieq(unfilter_or(inf, w, h, bpp, raw, toggle_of(gou)), 1)
+  ieq(ok, 1)
 end
 
 fun png_expand_buf(raw: &Buf >> _, w: int, h: int, kind: int, oku: Toggle): Buf = let
@@ -218,6 +231,33 @@ fun png_result(dst: Buf, oku: Toggle): Buf =
     buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES)
   end
 
+(* The decoder reads owned copies of the borrowed input and of the inflated
+   stream; a byte outside [0, capacity) reads as 0. *)
+fun png_copy_in(src: !Buf): Buf = let
+  val cap = buf_cap(src)
+  var cp: Buf = buf_make(cap)
+  val () = buf_copy_range(cp, 0, src, 0, cap)
+  val () = buf_set_len(cp, buf_len(src))
+in
+  cp
+end
+
+fun png_inflate_open(idat: &Buf >> _, saw: Toggle, inf: &Buf >> _): bool = let
+  val () = buf_index_var(idat)
+  val okz = png_inflate(idat, saw, inf)
+  val () = buf_unindex_var(idat)
+in
+  okz
+end
+
+fun png_unfilter_open(inf: &Buf >> _, raw: &Buf >> _, w: int, h: int, kind: int, depth: int, inter: Toggle, okz: Toggle): bool = let
+  val () = buf_index_var(inf)
+  val oku = png_unfilter(inf, raw, w, h, kind, depth, inter, okz)
+  val () = buf_unindex_var(inf)
+in
+  oku
+end
+
 implement decode_png(src, wout, hout) = let
   var w: int = 0
   var h: int = 0
@@ -225,11 +265,15 @@ implement decode_png(src, wout, hout) = let
   var depth: int = 0
   var inter: int = 0
   var idat = buf_make(DECODE_PNG_IDAT_INITIAL_BYTES)
-  val saw = png_chunks(src, idat, 8, w, h, kind, depth, inter)
+  var cp: Buf = png_copy_in(src)
+  val () = buf_index_var(cp)
+  val saw = png_chunks(cp, src, idat, 8, w, h, kind, depth, inter)
+  val () = buf_unindex_var(cp)
+  val () = buf_free(cp)
   var inf = buf_make(DECODE_PNG_INF_INITIAL_BYTES)
-  val okz = png_inflate(idat, toggle_of(saw), inf)
+  val okz = png_inflate_open(idat, toggle_of(saw), inf)
   var raw = png_raw_init(w, h, kind)
-  val oku = png_unfilter(inf, raw, w, h, kind, depth, toggle_of(ieq(inter, 1)), toggle_of(okz))
+  val oku = png_unfilter_open(inf, raw, w, h, kind, depth, toggle_of(ieq(inter, 1)), toggle_of(okz))
   var dst = png_expand_buf(raw, w, h, kind, toggle_of(oku))
   val () = png_store_dims(toggle_of(oku), w, h, wout, hout)
   val () = buf_free(idat)

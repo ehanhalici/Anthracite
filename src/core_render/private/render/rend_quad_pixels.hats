@@ -225,8 +225,14 @@ implement rend_tex_sub_r8(r, tex, x, y, w, h, pixels) = let
 in
 end
 
+(* The GL upload starts at byte off of the Buf owner; an off outside the
+   allocation uploads nothing. The pointer is only handed to GL, never read. *)
 implement rend_tex_sub_buf(r, tex, x, y, w, h, pixels, off) =
-  rend_tex_sub_r8(r, tex, x, y, w, h, mem_ptr_at(buf_ptr(pixels), buf_cap(pixels), off))
+  if ige(off, 0) then
+    if ilt(off, buf_cap(pixels)) then
+      rend_tex_sub_r8(r, tex, x, y, w, h, ptr_add<byte>(buf_ptr(pixels), off))
+    else ()
+  else ()
 
 implement rend_tex_rgba(r, w, h, pixels) = let
   var tex: uint = u0()

@@ -74,6 +74,7 @@ files = [
   "tests/memory/copy_boundary_contracts.c",
   "tests/performance/performance_counter_contracts.c",
   "tests/runtime/arena_contracts.c",
+  "tests/runtime/kernel_stress_contracts.c",
 ]
 # Boundary adapters that must stay loop-free (one-line macros only).
 loop_free = [
@@ -98,6 +99,7 @@ loop_free = [
 "src/core_runtime/perf_sampler.c" = 8
 "tests/memory/copy_boundary_contracts.c" = 7
 "tests/runtime/arena_contracts.c" = 32
+"tests/runtime/kernel_stress_contracts.c" = 27
 
 # ATS010: functions that are meant not to terminate. ATS2 proves termination,
 # not liveness; these are covered by runtime contracts instead.
@@ -137,12 +139,9 @@ reason = "Session event loop: runs until the window closes (plat_running). A fra
 [raw_memory]
 files = [
   "src/mem.dats",
-  "src/core_render/private/render/rend_quad_pixels.hats",
   "src/data_ast/document/private/doc/doc_insert_reparse.hats",
   "src/data_ast/document/private/doc/line_heading_pad.hats",
-  "src/ui_workspace/widgets/private/ui_widgets/ui_button.hats",
   "tests/memory/word_boundary_contracts.dats",
-  "tests/workspace/incremental_parser_contracts.dats",
 ]
 
 # ATS014: non-tail recursion is rejected unless listed here. Each entry is a
@@ -277,18 +276,6 @@ reason = "Depth-first vault search for a relative name; the static depth index d
 "src/data_font/text/span/font_span_space_shape.dats" = 1
 "src/data_font/text/span/font_span_wrap_metrics.dats" = 5
 "src/data_image/image.dats" = 1
-"src/data_image/private/img_jpg/jpeg_baseline.hats" = 9
-"src/data_image/private/img_jpg/jpeg_color.hats" = 3
-"src/data_image/private/img_jpg/stb_jpg_constants.hats" = 2
-"src/data_image/private/img_jpg/stb_jpg_decode.hats" = 19
-"src/data_image/private/img_jpg/stb_jpg_huffman.hats" = 17
-"src/data_image/private/img_jpg/stb_jpg_markers.hats" = 60
-"src/data_image/private/img_jpg/stb_jpg_scan.hats" = 19
-"src/data_image/private/img_jpg/stb_jpg_tables.hats" = 2
-"src/data_image/private/img_png/dbase0.hats" = 6
-"src/data_image/private/img_png/pow2.hats" = 15
-"src/data_image/private/img_png/put_color.hats" = 3
-"src/data_image/private/img_png/read_lens.hats" = 17
 "src/data_text/arabic/marks/arabic_marks_classify.dats" = 3
 "src/data_text/arabic/marks/arabic_marks_permute.dats" = 3
 "src/data_text/arabic/marks/arabic_marks_storage.dats" = 4
@@ -568,7 +555,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text/span/font_span_partition_storage.dats" = 1
 "src/data_font/text/span/font_span_query.dats" = 2
 "src/data_font/text/span/font_span_runs_access.dats" = 5
-"src/data_image/private/img_jpg/stb_jpg_constants.hats" = 3
 "src/data_text/arabic/marks/arabic_marks_classify.dats" = 2
 "src/data_text/line_break/line_break_map.dats" = 1
 "src/data_text/line_break/line_tokens_storage.dats" = 1
