@@ -87,24 +87,35 @@ fun on_wheel(a: !App, ev: &event, w: int, h: int): void =
       fold@(a)
     end
 
-fun sanitize_plain_paste_m {rem:nat} .<rem>. (
-  b: !Buf, i: int, j: int, rem: int(rem)
-): int =
+(* Compacts b[0, n) in place: j <= i < i + rem <= c keeps the read and the write proven. *)
+fun sanitize_plain_paste_in{c,i,j,rem:nat | j <= i; i + rem <= c} .<rem>. (
+  b: !BufN(c), i: int(i), j: int(j), rem: int(rem)
+): [r:nat | r <= j + rem] int(r) =
   if rem = 0 then j
   else let
-    val c = buf_get(b, i)
+    val c = bufn_get(b, i)
     val keep = ige(c, 32) orelse ieq(c, 9) orelse ieq(c, 10)
-    val nj = if keep then (buf_set(b, j, c); iadd(j, 1)) else j
   in
-    sanitize_plain_paste_m(b, iadd(i, 1), nj, rem - 1)
+    if keep then let val () = bufn_set(b, j, c) in sanitize_plain_paste_in(b, i + 1, j + 1, rem - 1) end
+    else sanitize_plain_paste_in(b, i + 1, j, rem - 1)
   end
+
+fun sanitize_plain_paste_checked{c:nat}(b: !BufN(c), n: int): int = let
+  val m = airlock_nat(n)
+in if m <= bufn_capacity(b) then sanitize_plain_paste_in(b, 0, 0, m) else anth_die_int() end
+
+fun sanitize_plain_paste_m(b: &Buf >> _, n: int): int = let
+  val () = buf_index_var(b)
+  val r = sanitize_plain_paste_checked(b, n)
+  val () = buf_unindex_var(b)
+in r end
 
 fun on_sel_paste(s: &App_record >> _, p: !Plat, ev: &event): void = let
   val cap = buf_cap(s.scratch)
   val raw_n = plat_read_buf(p, ev, s.scratch, cap)
   val n =
     if is_on(s.paste_plain) andalso igt(raw_n, 0) then
-      sanitize_plain_paste_m(s.scratch, 0, 0, airlock_nat(raw_n))
+      sanitize_plain_paste_m(s.scratch, raw_n)
     else raw_n
   val idx = pane_of(s.focus, s.active, s.righti)
   val ts = s.tabs
