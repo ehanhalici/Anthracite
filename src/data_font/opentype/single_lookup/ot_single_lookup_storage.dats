@@ -17,7 +17,8 @@ implement ot_single_tables_append(tables,info) = let
   val+ ~OtSingleTables(rows,count,filled)=tables
   val ()=arrayptr_set_at<GsubSingleInfo>(rows,g1int2uint_int_size(filled),info)
 in OtSingleTables(rows,count,filled+1) end
+implement ot_single_tables_count(tables) = let val+ OtSingleTables(rows,count,filled)=tables in count end
 implement ot_single_tables_get(tables,index) = let val+ OtSingleTables(rows,count,filled)=tables in
-  arrayptr_get_at<GsubSingleInfo>(rows,g1int2uint_int_size(airlock_below(index,count))) end
+  arrayptr_get_at<GsubSingleInfo>(rows,g1int2uint_int_size(index)) end
 implement ot_single_tables_dispose(tables) = let val+ ~OtSingleTables(rows,count,filled)=tables in
   arrayptr_free(rows) end
