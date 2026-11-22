@@ -28,11 +28,11 @@ fun checked(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),text: !Scalar
   val count=scalar_count(text) val capacity=script_data_capacity(data)
   val+ BidiBrackets(rows,total)=brackets
   val fixed=iadd(iadd(1,imul(total,4)),imul(capacity,4))
-in if igt(fixed,MAX_REC_FUEL) orelse igt(count,idiv(isub(MAX_REC_FUEL,fixed),17))
+in if igt(fixed,SCRIPT_ITEMS_ALLOCATION_LIMIT) orelse igt(count,idiv(isub(SCRIPT_ITEMS_ALLOCATION_LIMIT,fixed),17))
   then ScriptItemsRejected(ScriptItemsCapacity()) else allocated(data,db,bidi,text,brackets,remaining) end
 implement script_items_budget(data,db,bidi,text,brackets,remaining) = let
   val capacity=script_data_capacity(data) val+ BidiBrackets(rows,total)=brackets
-in if igt(capacity,idiv(MAX_REC_FUEL,4)) orelse igt(total,idiv(MAX_REC_FUEL,4))
+in if igt(capacity,idiv(SCRIPT_ITEMS_ALLOCATION_LIMIT,4)) orelse igt(total,idiv(SCRIPT_ITEMS_ALLOCATION_LIMIT,4))
   then ScriptItemsRejected(ScriptItemsCapacity()) else checked(data,db,bidi,text,brackets,remaining) end
-implement script_items_make(data,db,bidi,text,brackets) = let var remaining: int=MAX_REC_FUEL
+implement script_items_make(data,db,bidi,text,brackets) = let var remaining: int=SCRIPT_ITEMS_WORK_BUDGET
 in script_items_budget(data,db,bidi,text,brackets,remaining) end

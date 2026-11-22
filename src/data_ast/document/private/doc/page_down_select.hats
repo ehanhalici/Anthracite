@@ -58,7 +58,7 @@ end
 fun replace_all_raw(d: !Doc, src: !Buf, n: int): void = let
   val b = take_gap(d)
   val () = buf_free(b)
-  val nb = buf_make(imax(256, iadd(n, 64)))
+  val nb = gap_buf_make(imax(256, iadd(n, 64)))
   val c = buf_cap(nb)
   val () = put_gap(d, nb)
   val () = d_set_lo(d, 0)

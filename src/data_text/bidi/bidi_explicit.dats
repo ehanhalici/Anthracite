@@ -17,16 +17,16 @@ fun isolate_direction {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), i: int(i)): E
   val level = bidi_first_strong_level(work,iadd(i,1),isolate_end(work,i))
 in if ieq(level,0) then EmbedLeft() else EmbedRight() end
 
-fun apply_override {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: !BidiStatus, i: int(i)): void =
+fun apply_override {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: &BidiStatus >> _, i: int(i)): void =
   bidi_set_class_at(work,i,bidi_override_class(status,bidi_original_at(work,i)))
 
-fun close_isolate {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: !BidiStatus, counts: EmbeddingCounts, i: int(i)): EmbeddingCounts = let
+fun close_isolate {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: &BidiStatus >> _, counts: EmbeddingCounts, i: int(i)): EmbeddingCounts = let
   val next = bidi_pop_isolate(status,counts)
   val () = bidi_set_level_at(work,i,bidi_status_level(status))
   val () = apply_override(work,status,i)
 in next end
 
-fun explicit_command {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: !BidiStatus, counts: EmbeddingCounts, i: int(i), base: int): EmbeddingCounts =
+fun explicit_command {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: &BidiStatus >> _, counts: EmbeddingCounts, i: int(i), base: int): EmbeddingCounts =
   case+ bidi_event_of(bidi_original_at(work,i)) of
   | EmbedL() => bidi_push_embedding(status,counts,EmbedLeft(),OverrideNone())
   | EmbedR() => bidi_push_embedding(status,counts,EmbedRight(),OverrideNone())
@@ -42,7 +42,7 @@ fun explicit_command {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: !BidiS
   | OrdinaryCharacter() => let val () = apply_override(work,status,i) in counts end
 
 fun apply_all {w:nat}{m,i:nat | i+m <= w} .<m>. (
-  m: int(m), work: !BidiWorkOf(w), status: !BidiStatus, counts: EmbeddingCounts, i: int(i), base: int
+  m: int(m), work: !BidiWorkOf(w), status: &BidiStatus >> _, counts: EmbeddingCounts, i: int(i), base: int
 ): void =
   if m = 0 then () else let
     val () = bidi_set_level_at(work,i,bidi_status_level(status))
@@ -50,7 +50,7 @@ fun apply_all {w:nat}{m,i:nat | i+m <= w} .<m>. (
   in apply_all(m-1,work,status,next,i+1,base) end
 
 implement bidi_explicit_levels(work,base) = let
-  val status = bidi_status_make(base)
+  var status: BidiStatus = bidi_status_make(base)
   val counts = @{overflow_isolates=0,overflow_embeddings=0,valid_isolates=0}
   val () = apply_all(bidi_count(work),work,status,counts,0,base)
 in bidi_status_dispose(status) end

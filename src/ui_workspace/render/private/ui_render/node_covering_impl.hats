@@ -14,6 +14,7 @@ fun click_place(f: !Font, r: !Rend, d: !Doc, x: int, rst: int, ren: int, colx: i
   val base_x = row_base_pos(f, r, d, p_rst, p_ren, colx, scratch)
   val scap = buf_cap(scratch)
   val llen = doc_slice_buf(d, p_rst, p_ren, scratch, scap)
+  val () = buf_set_len(scratch, llen)
   val target_x = isub(x, base_x)
   val off = line_click_offset(f, r, scratch, llen, target_x)
   val i0 = iadd(p_rst, off)

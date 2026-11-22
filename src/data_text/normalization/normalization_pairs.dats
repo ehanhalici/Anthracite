@@ -38,8 +38,6 @@ implement normalization_draft_pairs(draft) = let
   val n = airlock_nat(normalization_draft_count(draft))
   val output = bufn_make(12*n+4)
   val count = emit(n,draft,output,0,0)
-  val sorted = buf_index_close(output)
-  val () = unicode_rows_sort(sorted,count,3,1)
-  val () = unicode_rows_sort(sorted,count,3,0)
-  val () = buf_set_len(sorted,12*count)
-in sorted end
+in if unicode_rows_sort(output,count,3,1) then (if unicode_rows_sort(output,count,3,0) then DraftPairs(output,count)
+    else let val () = bufn_free(output) in DraftPairsRejected() end)
+  else let val () = bufn_free(output) in DraftPairsRejected() end end

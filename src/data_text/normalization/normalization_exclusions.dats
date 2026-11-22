@@ -25,7 +25,7 @@ fun exclusion_row(source: !Buf, start: int, finish: int, mask: !BufN(1114112)): 
 in if not(text_token_is(source,field,finish,"Full_Composition_Exclusion")) then true else let
     var position: int = start
     val first = airlock_int(text_hex(source,position,semicolon))
-    val last = airlock_int(if ieq(buf_get(source,position),CHAR_DOT) then let
+    val last = airlock_int(if ieq(buf_peek(source,position),CHAR_DOT) then let
       val () = position := iadd(position,2)
     in text_hex(source,position,semicolon) end else first)
   in if first < 0 then false else if last < first then false else if last >= 1114112 then false
@@ -36,7 +36,7 @@ fun lines {n:nat} .<n>. (n: int(n), source: !Buf, mask: !BufN(1114112), p: int):
   if ige(p,buf_len(source)) then 0 else if n = 0 then exclusion_exhausted() else let
     val finish = text_line_end(source,p,buf_len(source))
     val start = text_skip_space(source,p,finish)
-    val comment = ige(start,finish) orelse ieq(buf_get(source,start),CHAR_HASH)
+    val comment = ige(start,finish) orelse ieq(buf_peek(source,start),CHAR_HASH)
     val valid = comment orelse exclusion_row(source,start,finish,mask)
   in if not(valid) then 1 else lines(n-1,source,mask,iadd(finish,1)) end
 
@@ -58,4 +58,4 @@ implement normalization_draft_exclude(draft,source) = let
   val valid = ieq(lines(airlock_nat(iadd(buf_len(source),1)),source,mask,0),0)
   val () = if valid then apply(airlock_nat(normalization_draft_count(draft)),draft,mask,0) else ()
   val () = bufn_free(mask)
-in valid end
+in valid andalso normalization_draft_valid(draft) end

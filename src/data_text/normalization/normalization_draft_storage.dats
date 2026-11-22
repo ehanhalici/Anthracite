@@ -8,50 +8,47 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_row.sats"
 
-(* invariant: draft row indices are below normalization_draft_count (callers loop on it) *)
-fun draft_row_invalid(): NormalizationRow = let val () = anth_die_void() in normalization_default_row(0) end
-(* invariant: capacity covers 36*count bytes (draft built by normalization_source) *)
-fun draft_find_invalid(): int = anth_die_int()
-
-(* One check per row: the row's nine words lie inside the capacity; the nine
-   accesses are then proven. *)
-fun read_row{c:nat}(rows: !BufN(c), i: int): NormalizationRow = let
+(* The capacities cover n rows and m mapping words by construction (the draft type),
+   so a row or word whose index is below its count is read and written proven; an
+   index outside the counts sets the invalid flag instead of touching memory. *)
+fun read_row{c,n:nat | 36*n <= c}(rows: !BufN(c), n: int(n), i: int): @(bool, NormalizationRow) = let
   val k = airlock_int(i)
-in if k >= 0 then (if bufn_capacity(rows) >= 36*k+36 then normalization_row_read(rows,9*k) else draft_row_invalid())
-  else draft_row_invalid() end
-fun write_row{c:nat}(rows: !BufN(c), i: int, row: NormalizationRow): void = let
-  val k = airlock_int(i)
-in if k >= 0 then (if bufn_capacity(rows) >= 36*k+36 then normalization_row_write(rows,9*k,row) else anth_die_void())
-  else anth_die_void() end
-fun find_row{c:nat}(rows: !BufN(c), n: int, cp: int): int = let
-  val k = airlock_nat(n)
-in if bufn_capacity(rows) >= 36*k then normalization_row_search(rows,k,cp) else draft_find_invalid() end
+in if k >= 0 then (if k < n then @(true,normalization_row_read(rows,9*k)) else @(false,normalization_default_row(0)))
+  else @(false,normalization_default_row(0)) end
 
-implement normalization_draft_count(draft) = let val+ NormalizationDraft(rows,maps,n,m) = draft in n end
-implement normalization_draft_mappings(draft) = let val+ NormalizationDraft(rows,maps,n,m) = draft in m end
+fun write_row{c,n:nat | 36*n <= c}(rows: !BufN(c), n: int(n), i: int, row: NormalizationRow): bool = let
+  val k = airlock_int(i)
+in if k >= 0 then (if k < n then let val () = normalization_row_write(rows,9*k,row) in true end else false) else false end
+
+fun read_word{d,m:nat | 4*m <= d}(maps: !BufN(d), m: int(m), i: int): @(bool, int) = let
+  val k = airlock_int(i)
+in if k >= 0 then (if k < m then @(true,bufn_get32(maps,k)) else @(false,0)) else @(false,0) end
+
+implement normalization_draft_valid(draft) = let val+ NormalizationDraft(rows,maps,n,m,bad) = draft in not(bad) end
+implement normalization_draft_count(draft) = let val+ NormalizationDraft(rows,maps,n,m,bad) = draft in n end
+implement normalization_draft_mappings(draft) = let val+ NormalizationDraft(rows,maps,n,m,bad) = draft in m end
 implement normalization_draft_row(draft,i) = let
-  val @NormalizationDraft(rows,maps,n,m) = draft
-  val () = buf_index_var(rows)
-  val row = read_row(rows,i)
-  val () = buf_unindex_var(rows)
+  val @NormalizationDraft(rows,maps,n,m,bad) = draft
+  val row = read_row(rows,n,i)
+  val () = if not(row.0) then bad := true else ()
   prval () = fold@(draft)
-in row end
+in row.1 end
 implement normalization_draft_find(draft,cp) = let
-  val @NormalizationDraft(rows,maps,n,m) = draft
-  val () = buf_index_var(rows)
-  val found = find_row(rows,n,cp)
-  val () = buf_unindex_var(rows)
+  val+ NormalizationDraft(rows,maps,n,m,bad) = draft
+in normalization_row_search(rows,n,cp) end
+implement normalization_draft_mapping(draft,i) = let
+  val @NormalizationDraft(rows,maps,n,m,bad) = draft
+  val word = read_word(maps,m,i)
+  val () = if not(word.0) then bad := true else ()
   prval () = fold@(draft)
-in found end
-implement normalization_draft_mapping(draft,i) = let val+ NormalizationDraft(rows,maps,n,m) = draft in buf_get32(maps,i) end
+in word.1 end
 implement normalization_draft_update(draft,i,row) = let
-  val @NormalizationDraft(rows,maps,n,m) = draft
-  val () = buf_index_var(rows)
-  val () = write_row(rows,i,row)
-  val () = buf_unindex_var(rows)
+  val @NormalizationDraft(rows,maps,n,m,bad) = draft
+  val stored = write_row(rows,n,i,row)
+  val () = if not(stored) then bad := true else ()
   prval () = fold@(draft)
 in () end
 implement normalization_draft_dispose(draft) = let
-  val+ ~NormalizationDraft(rows,maps,n,m) = draft
-  val () = buf_free(rows)
-in buf_free(maps) end
+  val+ ~NormalizationDraft(rows,maps,n,m,bad) = draft
+  val () = bufn_free(rows)
+in bufn_free(maps) end

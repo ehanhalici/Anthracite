@@ -32,7 +32,7 @@ fun fields_valid{c:nat | 32 <= c}(b: !BufN(c), h: NormalizationHeader): bool =
   andalso ieq(header_word(b,0),NORMALIZATION_MAGIC) andalso ieq(header_word(b,1),NORMALIZATION_VERSION)
   andalso ieq(header_word(b,7),0) andalso sizes_valid(bufn_len(b),h)
   andalso ige(h.depth,1) andalso ile(h.depth,iadd(h.rows,1))
-  andalso ige(h.expansion,3) andalso ile(h.expansion,idiv(MAX_REC_FUEL,iadd(h.depth,1)))
+  andalso ige(h.expansion,3) andalso ile(h.expansion,idiv(NORMALIZATION_WORK_LIMIT,iadd(h.depth,1)))
 
 implement normalization_header_valid(bytes,h) =
   if bufn_capacity(bytes) >= 32 then fields_valid(bytes,h) else false

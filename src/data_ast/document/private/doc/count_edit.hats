@@ -90,10 +90,19 @@ in
   end
 end
 
+(* Word f of node i: word 16*i + f of the node table. The node comes from the
+   caller (data), so the word is checked once against the capacity (airlock_word
+   stops the process on a node that is not in the table, as the checked reader
+   did); the read itself is then proven. *)
+fun node_word_in{c:nat}(nodes: !BufN(c), w: int): int =
+  bufn_get32(nodes, airlock_word(w, bufn_capacity(nodes)))
+
 fun node_field_get(d: !Doc, i: int, f: int): int =
   case+ d of
   | @DOC(s) => let
-      val v = buf_get32(s.nodes, iadd(imul(i, AST_NODE_WORDS), f))
+      val () = buf_index_var(s.nodes)
+      val v = node_word_in(s.nodes, iadd(imul(i, AST_NODE_WORDS), f))
+      val () = buf_unindex_var(s.nodes)
     in
       fold@(d); v
     end

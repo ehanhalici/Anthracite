@@ -200,7 +200,7 @@ implement doc_node_collapsed(d, i) = toggle_of(ieq(node_field_get(d, i, NF_COLLA
 implement doc_node_height(d, i) =
   case+ d of
   | @DOC(s) => let
-      val h = layout_node_height(s.lay, i, s.nlines)
+      val h = layout_node_height(s.lay, i, idiv(buf_len(s.lines), 4))
     in
       fold@(d); h
     end
@@ -210,7 +210,7 @@ implement doc_node_aux(d, i) = node_field_get(d, i, NF_AUX)
 implement doc_node_y(d, i) =
   case+ d of
   | @DOC(s) => let
-      val y = layout_node_y(s.lay, i, s.nlines)
+      val y = layout_node_y(s.lay, i, idiv(buf_len(s.lines), 4))
     in
       fold@(d); y
     end
@@ -262,7 +262,7 @@ implement doc_set(d, i, f, v) =
 fun node_room(d: !Doc): void =
   case+ d of
   | @DOC(s) => let
-      val need = imul(iadd(s.nnodes, 2), AST_NODE_WORDS * 4)
+      val need = imul(iadd(idiv(buf_len(s.nodes), AST_NODE_WORDS * 4), 2), AST_NODE_WORDS * 4)
       val () = if buf_cap(s.nodes) < need then buf_resize(s.nodes, imul(need, 2)) else ()
     in
       fold@(d)

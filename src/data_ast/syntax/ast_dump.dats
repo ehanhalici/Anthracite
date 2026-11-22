@@ -77,7 +77,7 @@ fun dump_str_m {rem:nat} .<rem>. (
 fun dump_str(dst: &Buf >> _, s: string): void = let
   val n = c_strlen(s)
 in
-  dump_str_m(dst, s, airlock_span(0, n), 0)
+  dump_str_m(dst, s, airlock_nat(n), 0)
 end
 
 (* Largest power of ten whose leading digit of v is nonzero (k bounds the steps). *)

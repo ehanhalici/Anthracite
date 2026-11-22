@@ -21,5 +21,5 @@ implement ot_ligation_tables_append(t,info) = let val+ ~OtLigationTables(rows,n,
   val ()=arrayptr_set_at<GsubLigatureInfo>(rows,i2sz(i),info)
 in OtLigationTables(rows,n,i+1) end
 implement ot_ligation_tables_get(t,index) = let val+ OtLigationTables(rows,n,i)=t
-in arrayptr_get_at<GsubLigatureInfo>(rows,i2sz(airlock_below(index,i))) end
+in arrayptr_get_at<GsubLigatureInfo>(rows,i2sz(index)) end
 implement ot_ligation_tables_dispose(t) = let val+ ~OtLigationTables(rows,n,i)=t in arrayptr_free(rows) end

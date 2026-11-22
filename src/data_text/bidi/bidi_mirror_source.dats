@@ -25,7 +25,7 @@ fun row{k,c:nat | 8*(c+1) <= k}(source: !Buf, output: !BufN(k), start: int, fini
   val mirror = text_hex(source,position,finish)
   val valid = scalar_valid(cp) andalso scalar_valid(mirror)
     andalso igt(first_end,start) andalso igt(position,paired_start)
-    andalso ieq(buf_get(source,separator),CHAR_SEMICOLON)
+    andalso ieq(buf_peek(source,separator),CHAR_SEMICOLON)
 in if not(valid) then ~1 else let
     val () = bufn_set32(output,2*count,cp)
     val () = bufn_set32(output,2*count+1,mirror)
@@ -35,7 +35,7 @@ fun line{k,len,p,f,c:nat | p <= f; f <= len; c <= p; 8*len <= k}(
   len: int(len), source: !Buf, output: !BufN(k), p: int(p), finish: int(f), count: int(c)): [r:int | ~1 <= r; r <= f] int(r) = let
   val start = text_skip_span(source,p,finish)
 in if start >= finish then count
-  else if ieq(buf_get(source,start),CHAR_HASH) then count
+  else if ieq(buf_peek(source,start),CHAR_HASH) then count
   else row(source,output,start,finish,count) end
 
 fun rows {k,len,p,c:nat | p <= len; c <= p; 8*len <= k} .<len-p>. (
@@ -55,10 +55,8 @@ fun rejected{c:nat}(output: BufN(c)): MirrorLoad = let val () = bufn_free(output
 fun table{k,n:nat}(rows: BufN(k), count: int(n)): MirrorLoad =
   if bufn_capacity(rows) >= 8*count then (if unique_rows(count,rows,0,~1) then MirrorsLoaded(BidiMirrors(rows,count)) else rejected(rows))
   else rejected(rows)
-fun sorted{k,n:nat}(output: BufN(k), count: int(n)): MirrorLoad = let
-  val plain = buf_index_close(output)
-  val () = unicode_rows_sort(plain,count,2,0)
-in table(buf_index_open(plain),count) end
+fun sorted{k,n:nat}(output: BufN(k), count: int(n)): MirrorLoad =
+  if unicode_rows_sort(output,count,2,0) then table(output,count) else rejected(output)
 fun parsed{k,len:nat | 8*len <= k}(len: int(len), source: !Buf, output: BufN(k)): MirrorLoad = let
   val [r:int] count = rows(len,source,output,0,0)
 in if count < 1 then rejected(output) else sorted(output,count) end

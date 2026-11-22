@@ -18,13 +18,16 @@ staload "ui_workspace/visual/visual_layout.sats"
 (* source: Font source id; workers reopen their font when it changes. *)
 typedef WrapStamp = @{document=ptr,build=int,px=int,source=int}
 (* Line records (WRAP_JOB_LINE_WORDS each), the concatenated line text, the
-   record count, and the main Font's primary and fallback face paths. *)
-datavtype WrapJob = WrapJob of (WrapStamp,Buf,Buf,int,Buf,Buf)
+   record count n, and the main Font's primary and fallback face paths. The
+   record table holds the n records in 36 * n <= c bytes (WRAP_JOB_LINE_WORDS = 9),
+   so a worker reads every record word proven. *)
+datavtype WrapJob = {n,c:nat | 36*n <= c} WrapJob of (WrapStamp,BufN(c),Buf,int(n),Buf,Buf)
 datavtype WrapParagraphList(n:int) = WrapParagraphsNil(0) | {n:nat} WrapParagraphsCons(n+1) of (Option_vt(VisualParagraph),WrapParagraphList(n))
 vtypedef WrapParagraphs = [n:nat] WrapParagraphList(n)
 (* Rows (relative offsets), per-line records (WRAP_RESULT_LINE_WORDS each),
-   paragraphs in reverse record order, record count, status code. *)
-datavtype WrapResult = WrapResult of (WrapStamp,Buf,Buf,WrapParagraphs,int,int)
+   paragraphs in reverse record order, record count n, status code. The record
+   table holds the n records in 16 * n <= c bytes (WRAP_RESULT_LINE_WORDS = 4). *)
+datavtype WrapResult = {n,c:nat | 16*n <= c} WrapResult of (WrapStamp,Buf,BufN(c),WrapParagraphList(n),int(n),int)
 (* Worker side (see ui_workspace/workers/worker_context.dats): a worker keeps
    its Font while jobs carry the same source id, and reopens it otherwise. *)
 fun wrap_job_source(job: !WrapJob): int

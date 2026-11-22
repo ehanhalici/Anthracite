@@ -24,7 +24,9 @@ implement font_span_order(assets,layout) = let
   val+ FontSpanLayout(a,items,runs,parts,order,n,width,direction)=layout
   val+ NativeTextAnalysis(text,doc,scripts,breaks,graphemes,source_length)=a
   val+ NativeTextAssets(aux,words,lines,east)=assets val+ NativeTextAux(base,s,b,br,mirrors)=aux
-  val visual=bidi_document_line(doc,b,text,0,scalar_count(text))
-  val result=ordered(layout,visual,airlock_nat(scalar_count(text)))
-  val ()=bidi_order_dispose(visual)
-in result end
+in case+ bidi_document_line(doc,b,text,0,scalar_count(text)) of
+  | ~LineRejected() => false
+  | ~LineOrdered(visual) => let
+    val result=ordered(layout,visual,airlock_nat(scalar_count(text)))
+    val ()=bidi_order_dispose(visual)
+  in result end end

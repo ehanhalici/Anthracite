@@ -44,8 +44,10 @@ fun visual_wrap_lines(f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows,
 fun visual_wrap_line_input(d: !Doc,rows: !VisualRows,line: int,cur: &int >> _): VisualLineInput
 (* Shapes one projected line held alone in `text` (offsets 0..length) without
    any document: appends its rows to `out` (offsets relative to the line,
-   line field 0) and returns its paragraph analysis. Used by workers. *)
-fun visual_wrap_segment(f: !Font,text: !Buf,length: int,target: int,style: VisualRowStyle,out: &Buf >> _): Option_vt(VisualParagraph)
+   line field 0) and returns its paragraph analysis. Used by workers.
+   complete=false: the row table filled up; nothing was appended to `out`. *)
+fun visual_wrap_segment(f: !Font,text: !Buf,length: int,target: int,style: VisualRowStyle,out: &Buf >> _,
+  complete: &bool >> _): Option_vt(VisualParagraph)
 fun visual_shaped_make(lines: int): VisualShaped
 fun visual_shaped_dispose(shaped: VisualShaped): void
 fun visual_shaped_count(shaped: !VisualShaped): int

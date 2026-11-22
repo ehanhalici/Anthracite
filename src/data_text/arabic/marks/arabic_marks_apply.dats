@@ -12,7 +12,7 @@ fun permuted{n:nat}(data: !NormalizationData,mcm: !PropertyMap(9),source: Scalar
 in finished(source,ok,count) end
 fun reordered(data: !NormalizationData,mcm: !PropertyMap(9),source: ScalarText): ArabicMarkResult = let
   val count=scalar_count(source)
-in if igt(count,idiv(isub(MAX_REC_FUEL,16),5)) then let val ()=scalar_dispose(source)
+in if igt(count,ARABIC_MARKS_COUNT_LIMIT) then let val ()=scalar_dispose(source)
   in ArabicMarksRejected(@{reason=NormLengthReason(),detail=count}) end else permuted(data,mcm,source,airlock_nat(count)) end
 implement arabic_marks_apply(data,mcm,source) = arabic_marks_apply_range(data,mcm,source,0,scalar_count(source))
 implement arabic_marks_apply_range(data,mcm,source,start,finish) = case+ normalization_apply_range(data,source,start,finish,NFD()) of

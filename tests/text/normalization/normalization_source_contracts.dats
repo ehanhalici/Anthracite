@@ -65,13 +65,10 @@ fun fill_rows {c,m:nat}(rows: !BufN(c), maps: !BufN(m)): void =
   if bufn_capacity(rows) >= 36*31 then (if bufn_capacity(maps) >= 8*31 then doubling_rows(31,rows,maps,0) else ()) else ()
 
 fun expansion_overflow(): int = let
-  var rows = buf_make(imul(imul(31,NORMALIZATION_ROW_WORDS),4))
+  val rows = bufn_make(1116)
   val maps = bufn_make(248)
-  val () = buf_index_var(rows)
   val () = fill_rows(rows,maps)
-  val () = buf_unindex_var(rows)
-  val maps = buf_index_close(maps)
-  val draft = NormalizationDraft(rows,maps,31,62)
+  val draft = NormalizationDraft(rows,maps,31,62,false)
   val accepted = normalization_draft_graph(draft)
   val () = normalization_draft_dispose(draft)
 in if accepted then 1 else 0 end

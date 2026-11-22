@@ -5,7 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_ast/folding/fold_region.sats"
-#include "data_ast/folding/private/fold_region/regions_radix_sort.hats"
+#include "data_ast/folding/private/fold_region/regions_merge_sort.hats"
 
 macdef TERNARY_CASE_COUNT = 6561 (* Every eight-owner sequence over {-1,0,1}. *)
 macdef SIGNED_OWNER_MAX = 2147483647
@@ -60,15 +60,14 @@ fun check_sorted(b: &Buf >> _, count: int): int = let
   val size = buf_len(b)
   val original = buf_make(size)
   val () = buf_copy_range(original, 0, b, 0, size)
-  val work = regions_sort_work(b)
+  val () = regions_sort_in_place(b)
   val seen = buf_make(count)
   val bi = buf_index_open(b) and oi = buf_index_open(original) and si = buf_index_open(seen)
   val errors = verify(airlock_nat(count), bi, oi, si, 0, count, 0)
-  val expected = if ilt(count, 2) then 0 else imul(WORD32_BYTES, iadd(imul(2, count), REGION_RADIX_BUCKETS))
   val () = bufn_free(si)
   val () = bufn_free(oi)
   val () = b := buf_index_close(bi)
-in iadd(errors, if ieq(work, expected) then 0 else 1) end
+in errors end
 
 fun run_case(count: int, code: int): int = let
   val before = mem_live()
