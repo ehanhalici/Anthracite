@@ -74,32 +74,29 @@ in r end
 
 fun tab_pane_has(b: &Buf >> _, pane: int): bool = ige(tab_pane_find_first(b, pane), 0)
 
-fun sync_tab_pane_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if buf_len(tab_pane) < n then let
-      val () = buf_push(tab_pane, 0)
-    in
-      sync_tab_pane_with_fuel(recfuel - 1, tab_pane, n, sp, righti)
-    end else if buf_len(tab_pane) > n then buf_set_len(tab_pane, n)
-    else ()
-  ) else ()
+(* left = pane entries still to append (n - length). *)
+fun tab_pane_grow{k:nat} .<k>. (left: int(k), tab_pane: &Buf >> _): void =
+  if left = 0 then () else let
+    val () = buf_push(tab_pane, 0)
+  in
+    tab_pane_grow(left - 1, tab_pane)
+  end
 
 fun sync_tab_pane(tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void =
-  sync_tab_pane_with_fuel(airlock_nat(MAX_REC_FUEL), tab_pane, n, sp, righti)
+  if buf_len(tab_pane) < n then tab_pane_grow(airlock_nat(isub(n, buf_len(tab_pane))), tab_pane)
+  else if buf_len(tab_pane) > n then buf_set_len(tab_pane, n)
+  else ()
 
-fun tab_pane_fill_all_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), b: !Buf, n: int, v: int, i: int
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if i < n andalso i < buf_len(b) then let
-      val () = buf_set(b, i, v)
-    in
-      tab_pane_fill_all_with_fuel(recfuel - 1, b, n, v, i + 1)
-    end else ()
-  ) else ()
+(* left = entries still to set (min(n, length) - i). *)
+fun tab_pane_fill_run {k:nat} .<k>. (left: int(k), b: !Buf, v: int, i: int): void =
+  if left = 0 then () else let
+    val () = buf_set(b, i, v)
+  in
+    tab_pane_fill_run(left - 1, b, v, i + 1)
+  end
 
 fun tab_pane_fill_all(b: !Buf, n: int, v: int): void =
-  tab_pane_fill_all_with_fuel(airlock_nat(MAX_REC_FUEL), b, n, v, 0)
+  tab_pane_fill_run(airlock_nat(imax(0, imin(n, buf_len(b)))), b, v, 0)
 
 fun tab_pane_init_split(b: &Buf >> _, n: int, right_i: int): void = let
   val () = sync_tab_pane(b, n, On, right_i)

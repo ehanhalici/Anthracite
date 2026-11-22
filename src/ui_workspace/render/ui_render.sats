@@ -22,13 +22,15 @@ datavtype EmbedPins(int) =
   | {n:nat} EmbedPinsCons(n+1) of (Buf,EmbedSourceStamp,VisualKey,EmbedPins(n))
 vtypedef EmbedPinsAll = [n:nat] EmbedPins(n)
 
-datavtype Cache =
-  | CNil of ()
-  | CCons of (Buf, uint, int, int, Cache)
-  | CEmbed of (Buf, EmbedSourceStamp, Doc, int, int, Cache)
-  | CSelection of (EmbeddedSelection,Buf,Cache)
-  | CView of (Buf,EmbedSourceStamp,EmbedViewState,Cache)
-  | CWork of (EmbedWorkState,EmbedPinsAll,Cache)
+(* The render cache, indexed by its length: every walker terminates on n. *)
+datavtype CacheList(n:int) =
+  | CNil(0) of ()
+  | {n:nat} CCons(n+1) of (Buf, uint, int, int, CacheList(n))
+  | {n:nat} CEmbed(n+1) of (Buf, EmbedSourceStamp, Doc, int, int, CacheList(n))
+  | {n:nat} CSelection(n+1) of (EmbeddedSelection,Buf,CacheList(n))
+  | {n:nat} CView(n+1) of (Buf,EmbedSourceStamp,EmbedViewState,CacheList(n))
+  | {n:nat} CWork(n+1) of (EmbedWorkState,EmbedPinsAll,CacheList(n))
+vtypedef Cache = [n:nat] CacheList(n)
 
 fun cache_work_begin(cache: &Cache >> _): void
 fun cache_work_pending(cache: !Cache): bool

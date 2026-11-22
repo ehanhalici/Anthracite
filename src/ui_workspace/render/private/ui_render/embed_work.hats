@@ -13,53 +13,53 @@ fun work_pins_free{n:nat} .<n>. (pins: EmbedPins(n)): void =
   case+ pins of | ~EmbedPinsNil() => () | ~EmbedPinsCons(path,stamp,key,rest) =>
     let val ()=buf_free(path) in work_pins_free(rest) end
 (* Unlinks every work entry in place. *)
-fun work_remove_at{n:nat} .<n>. (fuel: int(n),cache: &Cache >> _): void =
-  if not(recursion_fuel_available(fuel)) then () else case+ cache of
+fun work_remove_at{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m)): void =
+  case+ cache of
   | CNil() => ()
-  | @CWork(_,pins,rest) => let val tail=rest val ()=work_pins_free(pins)
-      val ()=free@(cache) val ()=cache := tail in work_remove_at(fuel-1,cache) end
-  | @CCons(_,_,_,_,rest) => let val ()=work_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
-  | @CEmbed(_,_,_,_,_,rest) => let val ()=work_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
-  | @CSelection(_,_,rest) => let val ()=work_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
-  | @CView(_,_,_,rest) => let val ()=work_remove_at(fuel-1,rest) prval ()=fold@(cache) in () end
+  | @CWork{k}(_,pins,rest) => let val tail=rest val ()=work_pins_free(pins)
+      val ()=free@{k}{0}(cache) val ()=cache := tail in work_remove_at(cache) end
+  | @CCons(_,_,_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
+  | @CEmbed(_,_,_,_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
+  | @CSelection(_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
+  | @CView(_,_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
 implement cache_work_begin(cache) = let
-  val ()=work_remove_at(airlock_nat(MAX_REC_FUEL),cache)
+  val ()=work_remove_at(cache)
   val state: EmbedWorkState= @{enabled=true,deadline=0L,pending=false,scope=work_scope_empty()}
 in cache := CWork(state,EmbedPinsNil(),cache) end
-fun work_state{n:nat} .<n>. (fuel: int(n),cache: !Cache): EmbedWorkState =
-  if not(recursion_fuel_available(fuel)) then @{enabled=false,deadline=0L,pending=false,scope=work_scope_empty()} else case+ cache of
+fun work_state{n:nat} .<n>. (cache: !CacheList(n)): EmbedWorkState =
+  case+ cache of
   | CNil() => @{enabled=false,deadline=0L,pending=false,scope=work_scope_empty()}
   | CWork(state,pins,rest) => state
-  | CCons(p,t,w,h,rest) => work_state(fuel-1,rest)
-  | CEmbed(p,s,d,w,h,rest) => work_state(fuel-1,rest)
-  | CSelection(s,p,rest) => work_state(fuel-1,rest)
-  | CView(p,s,state,rest) => work_state(fuel-1,rest)
-fun work_update{n:nat} .<n>. (fuel: int(n),cache: !Cache,state: EmbedWorkState): void =
-  if not(recursion_fuel_available(fuel)) then () else case+ cache of
+  | CCons(p,t,w,h,rest) => work_state(rest)
+  | CEmbed(p,s,d,w,h,rest) => work_state(rest)
+  | CSelection(s,p,rest) => work_state(rest)
+  | CView(p,s,state,rest) => work_state(rest)
+fun work_update{n:nat} .<n>. (cache: !CacheList(n),state: EmbedWorkState): void =
+  case+ cache of
   | CNil() => ()
   | @CWork(old,pins,rest) => (old := state; fold@(cache))
-  | CCons(p,t,w,h,rest) => work_update(fuel-1,rest,state)
-  | CEmbed(p,s,d,w,h,rest) => work_update(fuel-1,rest,state)
-  | CSelection(s,p,rest) => work_update(fuel-1,rest,state)
-  | CView(p,s,view,rest) => work_update(fuel-1,rest,state)
-fun work_scope(cache: !Cache): EmbedWorkScope = let val state=work_state(airlock_nat(MAX_REC_FUEL),cache) in state.scope end
+  | CCons(p,t,w,h,rest) => work_update(rest,state)
+  | CEmbed(p,s,d,w,h,rest) => work_update(rest,state)
+  | CSelection(s,p,rest) => work_update(rest,state)
+  | CView(p,s,view,rest) => work_update(rest,state)
+fun work_scope(cache: !Cache): EmbedWorkScope = let val state=work_state(cache) in state.scope end
 fun work_set_scope(cache: !Cache,scope: EmbedWorkScope): void = let
-  var state: EmbedWorkState=work_state(airlock_nat(MAX_REC_FUEL),cache)
+  var state: EmbedWorkState=work_state(cache)
   val ()=state.scope := scope
-in work_update(airlock_nat(MAX_REC_FUEL),cache,state) end
+in work_update(cache,state) end
 fun work_mark_pending(cache: !Cache): void = let
-  var state: EmbedWorkState=work_state(airlock_nat(MAX_REC_FUEL),cache)
+  var state: EmbedWorkState=work_state(cache)
   val ()=state.pending := true
-in work_update(airlock_nat(MAX_REC_FUEL),cache,state) end
-implement cache_work_pending(cache) = let val state=work_state(airlock_nat(MAX_REC_FUEL),cache) in state.pending end
+in work_update(cache,state) end
+implement cache_work_pending(cache) = let val state=work_state(cache) in state.pending end
 fun work_allow(cache: !Cache): bool = let
-  var state: EmbedWorkState=work_state(airlock_nat(MAX_REC_FUEL),cache)
+  var state: EmbedWorkState=work_state(cache)
 in if not(state.scope.active) orelse state.scope.foreground then true else let
     val now=mono_ns()
     val ()=if state.deadline = 0L then state.deadline := now+EMBED_BACKGROUND_BUDGET_NS else ()
     val allowed: bool=now < state.deadline
     val ()=if allowed then () else state.pending := true
-    val ()=work_update(airlock_nat(MAX_REC_FUEL),cache,state)
+    val ()=work_update(cache,state)
   in allowed end end
 fun work_top(d: !Doc,scope: EmbedWorkScope): int =
   iadd(if ilt(scope.anchorLine,0) then 0 else doc_line_y(d,scope.anchorLine),scope.scroll)
@@ -80,15 +80,15 @@ fun work_focus(d: !Doc,node: int,cache: !Cache): void = let
   val ()=scope.foreground := foreground
   val ()=scope.childDelta := delta
 in work_set_scope(cache,scope) end
-fun work_has_document{n:nat} .<n>. (fuel: int(n),cache: !Cache,path: !Buf,stamp: EmbedSourceStamp): bool =
-  if not(recursion_fuel_available(fuel)) then false else case+ cache of
+fun work_has_document{n:nat} .<n>. (cache: !CacheList(n),path: !Buf,stamp: EmbedSourceStamp): bool =
+  case+ cache of
   | CNil() => false
-  | CWork(state,pins,rest) => work_has_document(fuel-1,rest,path,stamp)
-  | CCons(p,t,w,h,rest) => work_has_document(fuel-1,rest,path,stamp)
-  | CSelection(s,p,rest) => work_has_document(fuel-1,rest,path,stamp)
-  | CView(p,s,state,rest) => work_has_document(fuel-1,rest,path,stamp)
+  | CWork(state,pins,rest) => work_has_document(rest,path,stamp)
+  | CCons(p,t,w,h,rest) => work_has_document(rest,path,stamp)
+  | CSelection(s,p,rest) => work_has_document(rest,path,stamp)
+  | CView(p,s,state,rest) => work_has_document(rest,path,stamp)
   | CEmbed(p,s,d,w,h,rest) => (buffer_equal_from(p,path,0) andalso embedded_source_equal(s,stamp))
-    orelse work_has_document(fuel-1,rest,path,stamp)
+    orelse work_has_document(rest,path,stamp)
 fun work_pin_exists{n:nat} .<n>. (pins: !EmbedPins(n),path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): bool =
   case+ pins of
   | EmbedPinsNil() => false | EmbedPinsCons(p,s,k,rest) =>
@@ -102,16 +102,16 @@ fun work_pins_add(pins: &EmbedPinsAll >> EmbedPinsAll,go: bool,path: !Buf,stamp:
   if not(go) then () else if work_pins_known(pins,path,stamp,key) then () else let
     var copy: Buf=buf_make(buf_len(path)) val ()=buffer_append_range(copy,path,0,buf_len(path))
   in work_pins_push(pins,copy,stamp,key) end
-fun work_pin_add{n:nat} .<n>. (fuel: int(n),cache: !Cache,path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): void =
-  if not(recursion_fuel_available(fuel)) then () else case+ cache of
+fun work_pin_add{n:nat} .<n>. (cache: !CacheList(n),path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): void =
+  case+ cache of
   | CNil() => ()
   | @CWork(state,pins,rest) => let
       val ()=work_pins_add(pins,state.scope.active andalso state.scope.foreground,path,stamp,key)
     in fold@(cache) end
-  | CCons(p,t,w,h,rest) => work_pin_add(fuel-1,rest,path,stamp,key)
-  | CEmbed(p,s,d,w,h,rest) => work_pin_add(fuel-1,rest,path,stamp,key)
-  | CSelection(s,p,rest) => work_pin_add(fuel-1,rest,path,stamp,key)
-  | CView(p,s,state,rest) => work_pin_add(fuel-1,rest,path,stamp,key)
+  | CCons(p,t,w,h,rest) => work_pin_add(rest,path,stamp,key)
+  | CEmbed(p,s,d,w,h,rest) => work_pin_add(rest,path,stamp,key)
+  | CSelection(s,p,rest) => work_pin_add(rest,path,stamp,key)
+  | CView(p,s,state,rest) => work_pin_add(rest,path,stamp,key)
 extern fun work_clone_pins(cache: !Cache): EmbedPinsAll
 extern fun work_promote_documents(cache: &Cache >> _): void
 fun work_paint_scope(cache: !Cache,delta: int,height: int): EmbedWorkScope = let

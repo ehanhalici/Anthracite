@@ -142,21 +142,19 @@ in cells end
 fun del_go(ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
   if is_on(go) then del_node(ts, idx, ni) else ts
 
-fun strip_into_fuel_exhausted(src: !Buf, dst: &Buf >> _, i: int): void = anth_die_void()
+(* left = source bytes still to copy (length - i). *)
+fun strip_into_run {k:nat} .<k>. (left: int(k), src: !Buf, dst: &Buf >> _, i: int): void =
+  if left = 0 then buffer_preserve(dst)
+  else let
+    val c = buf_get(src, i)
+    val drop = ieq(c, 42) orelse ieq(c, 61) orelse ieq(c, 91) orelse ieq(c, 93) orelse ieq(c, 96)
+    val () = push_if(dst, toggle_of(not(drop)), c)
+  in
+    strip_into_run(left - 1, src, dst, iadd(i, 1))
+  end
 
-fun strip_into_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, dst: &Buf >> _, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, buf_len(src)) then buffer_preserve(dst)
-    else let
-      val c = buf_get(src, i)
-      val drop = ieq(c, 42) orelse ieq(c, 61) orelse ieq(c, 91) orelse ieq(c, 93) orelse ieq(c, 96)
-      val () = push_if(dst, toggle_of(not(drop)), c)
-    in
-      strip_into_with_fuel(recfuel - 1, src, dst, iadd(i, 1))
-    end
-  ) else strip_into_fuel_exhausted(src, dst, i)
-
-fun strip_into(src: !Buf, dst: &Buf >> _, i: int): void = strip_into_with_fuel(airlock_nat(MAX_REC_FUEL), src, dst, i)
+fun strip_into(src: !Buf, dst: &Buf >> _, i: int): void =
+  strip_into_run(airlock_nat(imax(0, isub(buf_len(src), i))), src, dst, i)
 
 fun clear_span_stripped(doc: !Doc, lo: int, hi: int): void = let
   var raw = buf_make(iadd(isub(hi, lo), 2))

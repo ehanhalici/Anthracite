@@ -215,7 +215,7 @@ in if ilt(line,0) then scroll else let
     val line_height=if font_text_active(f) then font_document_line_height(f,lh) else lh
     (* Anchor the viewport on the target so a deferred document shapes the band
        around it instead of the whole file; lines above keep estimated heights. *)
-    val state=work_state(airlock_nat(MAX_REC_FUEL),cache)
+    val state=work_state(cache)
     val scope: EmbedWorkScope= @{active=state.enabled,document=doc_identity(doc),anchorLine=line,
       scroll=isub(idiv(line_height,2),idiv(ph,2)),height=ph,foreground=true,childDelta=0,band=EmbedWorkVisible()}
     val ()=work_set_scope(cache,scope)

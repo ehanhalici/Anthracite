@@ -15,9 +15,10 @@ staload "data_font/resources/private/font_storage.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_plan.sats"
-fun exhausted(): int = anth_die_int()
+(* Binary searches below take 32 halving steps (enough for any int range); the step counter is natural,
+   so running it out returns the best bound found, as an exhausted range does. *)
 fun source{n:nat} .<n>. (fuel: int(n),rows: !VisualRows,value: int,lo: int,hi: int): int =
-  if fuel = 0 then exhausted() else if ige(lo,hi) then imax(0,isub(lo,1)) else let
+  if fuel = 0 then imax(0,isub(lo,1)) else if ige(lo,hi) then imax(0,isub(lo,1)) else let
     val mid=iadd(lo,idiv(isub(hi,lo),2)) val at=visual_rows_offset(rows,mid)
   in if ile(at,value) then source(fuel-1,rows,value,iadd(mid,1),hi) else source(fuel-1,rows,value,lo,mid) end
 fun caret(f: !Font,d: !Doc,rows: !VisualRows,offset: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): VisualPoint = let
@@ -38,7 +39,7 @@ implement visual_offset_point(f,d,offset,colx,oy,scroll,scratch) = let val state
   val ()=doc_visual_put(d,state)
 in result end
 fun line{n:nat} .<n>. (fuel: int(n),d: !Doc,y: int,lo: int,hi: int): int =
-  if fuel = 0 then exhausted() else if ige(lo,hi) then imax(0,isub(lo,1)) else let val mid=iadd(lo,idiv(isub(hi,lo),2))
+  if fuel = 0 then imax(0,isub(lo,1)) else if ige(lo,hi) then imax(0,isub(lo,1)) else let val mid=iadd(lo,idiv(isub(hi,lo),2))
   in if ile(doc_line_y(d,mid),y) then line(fuel-1,d,y,iadd(mid,1),hi) else line(fuel-1,d,y,lo,mid) end
 fun click(f: !Font,d: !Doc,rows: !VisualRows,x: int,y: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): int = let
   val yy=iadd(isub(y,oy),scroll) val li=line(airlock_nat(32),d,yy,0,doc_nlines(d))

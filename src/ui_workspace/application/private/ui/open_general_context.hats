@@ -176,31 +176,28 @@ in
   s.sidew := imax(UI_SIDEBAR_MIN_WIDTH, imin(max_width, x))
 end
 
-fun tab_pane_shift_l_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, cur: int, target: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if cur < target then let
-      val () = buf_set(b, cur, buf_get(b, cur + 1))
-    in
-      tab_pane_shift_l_with_fuel(recfuel - 1, b, cur + 1, target)
-    end else ()
-  ) else ()
+(* left = positions still to move (target - cur), resp. (cur - target). *)
+fun tab_pane_shift_l_with_fuel {k:nat} .<k>. (left: int(k), b: !Buf, cur: int): void =
+  if left = 0 then () else let
+    val () = buf_set(b, cur, buf_get(b, cur + 1))
+  in
+    tab_pane_shift_l_with_fuel(left - 1, b, cur + 1)
+  end
 
-fun tab_pane_shift_r_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: !Buf, cur: int, target: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if cur > target then let
-      val () = buf_set(b, cur, buf_get(b, cur - 1))
-    in
-      tab_pane_shift_r_with_fuel(recfuel - 1, b, cur - 1, target)
-    end else ()
-  ) else ()
+fun tab_pane_shift_r_with_fuel {k:nat} .<k>. (left: int(k), b: !Buf, cur: int): void =
+  if left = 0 then () else let
+    val () = buf_set(b, cur, buf_get(b, cur - 1))
+  in
+    tab_pane_shift_r_with_fuel(left - 1, b, cur - 1)
+  end
 
 fun tab_pane_move(b: !Buf, from_i: int, to_i: int): void = let
   val n = buf_len(b)
 in
   if from_i >= 0 andalso from_i < n andalso to_i >= 0 andalso to_i < n andalso ine(from_i, to_i) then let
     val p = buf_get(b, from_i)
-    val () = if from_i < to_i then tab_pane_shift_l_with_fuel(airlock_nat(MAX_REC_FUEL), b, from_i, to_i)
-             else tab_pane_shift_r_with_fuel(airlock_nat(MAX_REC_FUEL), b, from_i, to_i)
+    val () = if from_i < to_i then tab_pane_shift_l_with_fuel(airlock_nat(isub(to_i, from_i)), b, from_i)
+             else tab_pane_shift_r_with_fuel(airlock_nat(isub(from_i, to_i)), b, from_i)
     val () = buf_set(b, to_i, p)
   in
   end else ()

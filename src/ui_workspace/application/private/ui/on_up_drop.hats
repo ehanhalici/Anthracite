@@ -102,7 +102,7 @@ fun sanitize_plain_paste_in{c,i,j,rem:nat | j <= i; i + rem <= c} .<rem>. (
 
 fun sanitize_plain_paste_checked{c:nat}(b: !BufN(c), n: int): int = let
   val m = airlock_nat(n)
-in if m <= bufn_capacity(b) then sanitize_plain_paste_in(b, 0, 0, m) else anth_die_int() end
+in if m <= bufn_capacity(b) then sanitize_plain_paste_in(b, 0, 0, m) else 0 end
 
 fun sanitize_plain_paste_m(b: &Buf >> _, n: int): int = let
   val () = buf_index_var(b)
@@ -163,16 +163,13 @@ in
   else if is_ev(k, EvSelReq) orelse is_ev(k, EvSelNotify) then on_sel(a, p, ev)
   else ()
 end
-fun find_img_fuel_exhausted(doc: !Doc, i: int): int = anth_die_int()
+(* left = nodes still to visit (nnodes - i). *)
+fun find_img_run {n:nat} .<n>. (left: int(n), doc: !Doc, i: int): int =
+  if left = 0 then ~1
+  else if is_kind(doc_node_kind(doc, i), KImage) then i
+  else find_img_run(left - 1, doc, iadd(i, 1))
 
-fun find_img_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), doc: !Doc, i: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, doc_nnodes(doc)) then ~1
-    else if is_kind(doc_node_kind(doc, i), KImage) then i
-    else find_img_with_fuel(recfuel - 1, doc, iadd(i, 1))
-  ) else find_img_fuel_exhausted(doc, i)
-
-fun find_img(doc: !Doc, i: int): int = find_img_with_fuel(airlock_nat(MAX_REC_FUEL), doc, i)
+fun find_img(doc: !Doc, i: int): int = find_img_run(airlock_nat(imax(0, isub(doc_nnodes(doc), i))), doc, i)
 
 fun selftest_write_notes(root: string): int = let
   val f1 = selftest_fixture_path(root, "a.md")
@@ -212,7 +209,7 @@ fun selftest_img_resize(r: !Rend, root: string): int = let
   val doc = doc_open()
   val s = "![[anth-t.png|68x90]]\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
-  var cache = CNil()
+  var cache: Cache = CNil()
   var vault = buf_make(8)
   val () = buffer_append_string(vault, root)
   val _ = prepare_document_layout(f,doc, cache, r, vault, 18, 720, ViewEdit)

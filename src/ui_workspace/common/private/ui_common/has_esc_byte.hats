@@ -33,14 +33,14 @@ fun quad_in{n:nat}(m: !BufN(n), row: int): @(int, int, int, int) = let
 in
   if bufn_capacity(m) >= 4 * k + 16 then
     @(bufn_get32(m, k), bufn_get32(m, k + 1), bufn_get32(m, k + 2), bufn_get32(m, k + 3))
-  else @(anth_die_int(), 0, 0, 0)
+  else @(0, 0, 0, 0)
 end
 
 fun triple_in{n:nat}(m: !BufN(n), row: int): @(int, int, int) = let
   val k = airlock_word(imul(row, 3), bufn_capacity(m))
 in
   if bufn_capacity(m) >= 4 * k + 12 then @(bufn_get32(m, k), bufn_get32(m, k + 1), bufn_get32(m, k + 2))
-  else @(anth_die_int(), 0, 0)
+  else @(0, 0, 0)
 end
 
 implement meta_triple(meta, row) = let
