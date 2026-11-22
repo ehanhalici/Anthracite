@@ -18,38 +18,39 @@ implement conjunct_class_of(code) =
   case+ code of
   | 1 => InConsonant() | 2 => InExtend() | 3 => InLinker() | _ => InNone()
 
-fun ranges_valid {n:nat} .<n>. (
-  n: int(n), b: !Buf, at: int, previous: int
-): bool =
-  if n = 0 then ieq(previous, UNICODE_MAX_SCALAR) else let
-    val start = buf_get32(b, at)
-    val finish = buf_get32(b, iadd(at, 1))
-    val packed = buf_get32(b, iadd(at, 2))
+(* Range r of n: words 3+3r (start), 4+3r (finish), 5+3r (packed). *)
+fun range_word{c,n:nat | 12 + 12*n <= c}{r:nat | r < n}{f:nat | f < 3}(b: !BufN(c), count: int(n), r: int(r), field: int(f)): int =
+  bufn_get32(b, 3 + 3*r + field)
+fun ranges_valid{c,n:nat | 12 + 12*n <= c}{r:nat | r <= n} .<n-r>. (b: !BufN(c), count: int(n), r: int(r), previous: int): bool =
+  if r >= count then ieq(previous, UNICODE_MAX_SCALAR) else let
+    val start = range_word(b, count, r, 0) val finish = range_word(b, count, r, 1) val packed = range_word(b, count, r, 2)
   in
     if ine(start, iadd(previous, 1)) orelse ilt(finish, start) orelse igt(finish, UNICODE_MAX_SCALAR)
       orelse ilt(packed, 0) orelse igt(packed, 127)
       orelse igt(imod(packed, 16), 13) then false
-    else ranges_valid(n - 1, b, iadd(at, 3), finish)
+    else ranges_valid(b, count, r + 1, finish)
   end
-
-fun dense_base(count: int): int = iadd(3, imul(count, 3))
-fun dense_span {n:nat} .<n>. (n: int(n), b: !Buf, at: int, value: int): void =
-  if n = 0 then () else let val () = buf_set32(b, at, value) in dense_span(n - 1, b, iadd(at, 1), value) end
-fun dense_fill {n:nat} .<n>. (n: int(n), b: !Buf, at: int, base: int): void =
-  if n = 0 then () else let val first = buf_get32(b, at) in
-    if ige(first, UNICODE_DENSE_SCALARS) then () else let
-      val last = imin(buf_get32(b, iadd(at, 1)), isub(UNICODE_DENSE_SCALARS, 1))
-      val () = dense_span(airlock_nat(iadd(isub(last, first), 1)), b, iadd(base, first), buf_get32(b, iadd(at, 2)))
-    in dense_fill(n - 1, b, iadd(at, 3), base) end end
+fun dense_span{c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
+  b: !BufN(c), count: int(n), s: int(s), last: int, value: int): void =
+  if s < UNICODE_DENSE_SCALARS then
+    (if s <= last then let val () = bufn_set32(b, 3 + 3*count + s, value) in dense_span(b, count, s + 1, last, value) end else ())
+  else ()
 (* Called after validation: ranges are contiguous from 0, so all slots are written. *)
-fun with_dense(b0: Buf, count: int): Buf = let
-  var b: Buf = b0
-  val base = dense_base(count)
-  val bytes = imul(iadd(base, UNICODE_DENSE_SCALARS), WORD32_BYTES)
-  val () = buf_ensure(b, bytes)
-  val () = buf_set_len(b, bytes)
-  val () = dense_fill(airlock_nat(count), b, 3, base)
+fun dense_fill{c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{r:nat | r <= n} .<n-r>. (b: !BufN(c), count: int(n), r: int(r)): void =
+  if r >= count then () else let val first = airlock_int(range_word(b, count, r, 0)) in
+    if first < 0 then () else if first >= UNICODE_DENSE_SCALARS then ()
+    else let val () = dense_span(b, count, first, range_word(b, count, r, 1), range_word(b, count, r, 2))
+      in dense_fill(b, count, r + 1) end end
+fun grown(b0: Buf, count: int): Buf = let
+  var b: Buf = b0 val bytes = imul(iadd(iadd(3, imul(count, 3)), UNICODE_DENSE_SCALARS), WORD32_BYTES)
+  val () = buf_ensure(b, bytes) val () = buf_set_len(b, bytes)
 in b end
+fun rejected(b: Buf): UnicodeLoad = let val () = buf_free(b) in UnicodeDataError() end
+fun indexed{c,n:nat}(table: BufN(c), count: int(n)): UnicodeLoad =
+  if bufn_capacity(table) >= 12 + 12*count + 4*UNICODE_DENSE_SCALARS then
+    (if ranges_valid(table, count, 0, ~1) then let val () = dense_fill(table, count, 0) in UnicodeLoaded(UnicodeDb(table, count)) end
+     else rejected(buf_index_close(table)))
+  else rejected(buf_index_close(table))
 
 fun accept_database(b: Buf): UnicodeLoad = let
   val length = buf_len(b)
@@ -58,10 +59,9 @@ fun accept_database(b: Buf): UnicodeLoad = let
     andalso ieq(buf_get32(b, 1), 180000) andalso igt(count, 0)
   val size_ok = header_ok andalso ieq(imod(isub(length, 12), 12), 0)
     andalso ieq(count, idiv(isub(length, 12), 12))
-  val valid = size_ok andalso ranges_valid(airlock_nat(imax(0, count)), b, 3, ~1)
 in
-  if valid then UnicodeLoaded(UnicodeDb(with_dense(b, count), count))
-  else let val () = buf_free(b) in UnicodeDataError() end
+  if size_ok then let val n = airlock_nat(count) val [c:int] table = buf_index_open(grown(b, n)) in indexed(table, n) end
+  else rejected(b)
 end
 
 implement unicode_load(path) =
@@ -71,35 +71,33 @@ implement unicode_load(path) =
 
 fun lookup_exhausted(): int = anth_die_int()
 
-fun lookup {fuel:nat} .<fuel>. (
-  fuel: int(fuel), b: !Buf, cp: int, lo: int, hi: int
-): int =
-  if ige(lo, hi) then 0 else if fuel = 0 then lookup_exhausted() else let
-    val mid = iadd(lo, idiv(isub(hi, lo), 2))
-    val at = iadd(3, imul(mid, 3))
-    val start = buf_get32(b, at)
-    val finish = buf_get32(b, iadd(at, 1))
-  in
-    if ilt(cp, start) then lookup(fuel - 1, b, cp, lo, mid)
-    else if igt(cp, finish) then lookup(fuel - 1, b, cp, iadd(mid, 1), hi)
-    else buf_get32(b, iadd(at, 2))
-  end
+fun lookup{c,n:nat | 12 + 12*n <= c}{f:nat} .<f>. (fuel: int(f), b: !BufN(c), count: int(n), cp: int, lo: natLte(n), hi: natLte(n)): int =
+  if lo >= hi then 0 else if fuel = 0 then lookup_exhausted() else let
+    val mid = airlock_int(lo + half(hi - lo))
+  in if mid < 0 then 0 else if mid >= count then 0 else let
+      val start = range_word(b, count, mid, 0) val finish = range_word(b, count, mid, 1)
+    in
+      if ilt(cp, start) then lookup(fuel - 1, b, count, cp, lo, mid)
+      else if igt(cp, finish) then lookup(fuel - 1, b, count, cp, mid + 1, hi)
+      else range_word(b, count, mid, 2)
+    end end
+fun dense_value{c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s < UNICODE_DENSE_SCALARS}(
+  b: !BufN(c), count: int(n), scalar: int(s)): int = bufn_get32(b, 3 + 3*count + scalar)
 
 fun properties(db: !UnicodeDb, cp: int): int = let
-  val+ UnicodeDb(b, count) = db
+  val+ UnicodeDb(b, count) = db val s = airlock_int(cp)
 in
-  if ige(cp, 0) andalso ilt(cp, UNICODE_DENSE_SCALARS) then buf_get32(b, iadd(dense_base(count), cp))
-  else lookup(airlock_nat(iadd(count, 1)), b, cp, 0, count)
+  if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_value(b, count, s) else lookup(count + 1, b, count, cp, 0, count))
+  else lookup(count + 1, b, count, cp, 0, count)
 end
-implement unicode_properties_dense_match(db) = let
-  val+ UnicodeDb(b, count) = db
-  fun go {n:nat} .<n>. (n: int(n), b: !Buf, count: int, cp: int): bool =
-    if n = 0 then true
-    else ieq(buf_get32(b, iadd(dense_base(count), cp)), lookup(airlock_nat(iadd(count, 1)), b, cp, 0, count))
-      andalso go(n - 1, b, count, iadd(cp, 1))
-in go(airlock_nat(UNICODE_DENSE_SCALARS), b, count, 0) end
+fun dense_match{c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
+  b: !BufN(c), count: int(n), scalar: int(s)): bool =
+  if scalar < UNICODE_DENSE_SCALARS then
+    ieq(dense_value(b, count, scalar), lookup(count + 1, b, count, scalar, 0, count)) andalso dense_match(b, count, scalar + 1)
+  else true
+implement unicode_properties_dense_match(db) = let val+ UnicodeDb(b, count) = db in dense_match(b, count, 0) end
 
 implement unicode_grapheme(db, cp) = grapheme_class_of(imod(properties(db, cp), 16))
 implement unicode_conjunct(db, cp) = conjunct_class_of(imod(idiv(properties(db, cp), 16), 4))
 implement unicode_pictographic(db, cp) = ige(properties(db, cp), 64)
-implement unicode_dispose(db) = let val+ ~UnicodeDb(b, count) = db in buf_free(b) end
+implement unicode_dispose(db) = let val+ ~UnicodeDb(b, count) = db in bufn_free(b) end

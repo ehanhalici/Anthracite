@@ -42,13 +42,16 @@ fun unique_rows {n:nat} .<n>. (n: int(n), output: !Buf, i: int, previous: int): 
     val cp = buf_get32(output,imul(i,2))
   in igt(cp,previous) andalso unique_rows(n-1,output,iadd(i,1),cp) end
 
+fun rejected(output: Buf): MirrorLoad = let val () = buf_free(output) in MirrorsRejected(MirrorData()) end
+(* Sorted, unique rows become the indexed table (capacity checked once). *)
+fun indexed{n:nat}(output: Buf, count: int(n)): MirrorLoad = let
+  val [c:int] rows = buf_index_open(output)
+in if bufn_capacity(rows) >= 8*count then MirrorsLoaded(BidiMirrors(rows,count)) else rejected(buf_index_close(rows)) end
 fun accept(output: Buf, count: int): MirrorLoad =
-  if ile(count,0) then let val () = buf_free(output) in MirrorsRejected(MirrorData()) end else let
+  if ile(count,0) then rejected(output) else let
     val () = unicode_rows_sort(output,count,2,0)
     val valid = unique_rows(airlock_nat(count),output,0,~1)
-  in if valid then MirrorsLoaded(BidiMirrors(output,count)) else let
-      val () = buf_free(output)
-    in MirrorsRejected(MirrorData()) end end
+  in if valid then indexed(output,airlock_nat(count)) else rejected(output) end
 
 implement bidi_mirrors_parse(source) = let
   val output = buf_make(imul(buf_len(source),8))

@@ -62,17 +62,22 @@ in ieq(second.paired,cp) andalso
 fun pairs_valid {n:nat} .<n>. (n: int(n), data: !BidiBrackets, i: int): bool =
   if n = 0 then true else let
     val+ BidiBrackets(output,count) = data
-    val cp = buf_get32(output,imul(i,3))
+    val r = airlock_int(i)
+    val cp = (if r < 0 then ~1 else if r >= count then ~1 else bufn_get32(output,3*r)): int
   in pair_valid(data,cp) andalso pairs_valid(n-1,data,iadd(i,1)) end
 
-fun accept(output: Buf, count: int): BracketLoad =
-  if ile(count,0) then let val () = buf_free(output) in BracketsRejected(BracketData()) end
-  else let
-    val data = BidiBrackets(output,count)
-    val valid = pairs_valid(airlock_nat(count),data,0)
+fun rejected(output: Buf): BracketLoad = let val () = buf_free(output) in BracketsRejected(BracketData()) end
+(* Rows are checked against the buffer once; afterwards every lookup is proven. *)
+fun indexed{n:nat}(output: Buf, count: int(n)): BracketLoad = let
+  val [c:int] rows = buf_index_open(output)
+in if bufn_capacity(rows) < 12*count then rejected(buf_index_close(rows)) else let
+    val data = BidiBrackets(rows,count)
+    val valid = pairs_valid(count,data,0)
   in if valid then BracketsLoaded(data) else let
       val () = bidi_brackets_dispose(data)
-    in BracketsRejected(BracketData()) end end
+    in BracketsRejected(BracketData()) end end end
+fun accept(output: Buf, count: int): BracketLoad =
+  if ile(count,0) then rejected(output) else indexed(output,airlock_nat(count))
 
 implement bidi_brackets_parse(source) = let
   val output = buf_make(imul(buf_len(source),12))

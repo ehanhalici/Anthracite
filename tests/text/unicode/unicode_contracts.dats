@@ -80,9 +80,11 @@ in rejected(bytes,WordProperty()) end
 fun mirror_rows {n:nat} .<n>. (n: int(n), data: !BidiMirrors, i: int, errors: int): int =
   if n = 0 then errors else let
     val+ BidiMirrors(rows,count) = data
-    val cp = buf_get32(rows,imul(i,2))
-    val expected = buf_get32(rows,iadd(imul(i,2),1))
-    val valid = ieq(bidi_mirror_codepoint(data,cp,1),expected)
+    val r = airlock_int(i)
+    val inside = r >= 0 andalso r < count
+    val cp = (if r < 0 then 0 else if r >= count then 0 else bufn_get32(rows,2*r)): int
+    val expected = (if r < 0 then ~1 else if r >= count then ~1 else bufn_get32(rows,2*r + 1)): int
+    val valid = inside andalso ieq(bidi_mirror_codepoint(data,cp,1),expected)
       andalso ieq(bidi_mirror_codepoint(data,cp,2),cp)
       andalso ieq(bidi_mirror_codepoint(data,cp,125),expected)
   in mirror_rows(n-1,data,iadd(i,1),iadd(errors,if valid then 0 else 1)) end

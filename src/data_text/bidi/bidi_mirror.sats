@@ -1,5 +1,6 @@
 staload "mem.sats"
-datavtype BidiMirrors = BidiMirrors of (Buf, int)
+(* n rows of 2 words (scalar, mirrored scalar), sorted; capacity c covers them. *)
+datavtype BidiMirrors = {c,n:nat | 8*n <= c} BidiMirrors of (BufN(c), int(n))
 datatype MirrorError = MirrorIo of int | MirrorData
 datavtype MirrorLoad = MirrorsLoaded of BidiMirrors | MirrorsRejected of MirrorError
 fun bidi_mirrors_load(path: string): MirrorLoad

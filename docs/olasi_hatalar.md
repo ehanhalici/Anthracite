@@ -2,7 +2,7 @@
 
 Bu listede yalnız açık sorunlar tutulur. Çözülen maddeler listeden çıkarılır;
 kanıtları, düzeltmeleri ve test kayıtları Git geçmişinden erişilebilir.
-Son kullanılan kimlik BUG-042'dir; yeni bulgular BUG-043'ten devam eder.
+Son kullanılan kimlik BUG-043'tür; yeni bulgular BUG-044'ten devam eder.
 Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
@@ -56,3 +56,15 @@ Sessiz sınır dışı erişim politikası kaldırıldı: `buf_get`/`buf_set`/`b
 `buf_set32`/`buf_set_f32` ihlalde `event=buf_bounds status=failed` ile durur
 (`buf_bounds_abort` testi). Güvenilmeyen dosya ayrıştırıcıları (görüntü
 çözücüleri) bilerek `buf_get_or_zero` kullanır.
+
+## BUG-043: `graphics_selftest` pano denetiminde aralıklı `clip=0`
+
+- **Kanıt:** Tam CTest koşusunda bir kez `budget ... clip=0` ve
+  `event=selftest status=failed` görüldü. Aynı test hemen ardından tek başına üç kez
+  koşulduğunda üçünde de geçti. Değişiklik, X11 pano kodu ve bellek dengesi
+  (`delta_bytes=0`) ile ilgili değil.
+- **Olası neden (doğrulanmadı):** Selftest, X seçim sahipliğini alıp kendi panosunu
+  geri okuyor. Masaüstündeki bir pano yöneticisi sahipliği o arada kaparsa okuma
+  boş dönüyor. `clipboard_selftest` beklemesi, sahipliği kaybetme durumunu ayırt etmiyor.
+- **Sonraki adım:** `SelectionClear` olayında açık bir "sahiplik kaybedildi"
+  sonucu döndürüp testte yeniden denemek ve ayrıca raporlamak.

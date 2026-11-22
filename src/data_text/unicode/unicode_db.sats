@@ -4,7 +4,9 @@ datatype GraphemeClass =
   | GOther | GCR | GLF | GControl | GExtend | GZWJ | GRegional
   | GPrepend | GSpacing | GL | GV | GT | GLV | GLVT
 datatype ConjunctClass = InNone | InConsonant | InExtend | InLinker
-datavtype UnicodeDb = UnicodeDb of (Buf, int)
+#include "foundation/units.hats"
+(* Header (3 words), n ranges (3 words), dense array; capacity c covers it. *)
+datavtype UnicodeDb = {c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c} UnicodeDb of (BufN(c), int(n))
 datavtype UnicodeLoad = UnicodeLoaded of UnicodeDb | UnicodeDataError of ()
 
 fun unicode_load(path: string): UnicodeLoad

@@ -6,7 +6,12 @@ datatype PropertyDomain(int) =
   | ScriptProperty(7) | IgnorableProperty(8) | ModifierMarkProperty(9)
 typedef AnyPropertyDomain = [kind:int] PropertyDomain(kind)
 datatype PropertyError = PropertyIo of int | PropertyHeader | PropertyRanges
-datavtype PropertyMap(int) = {kind:int} PropertyMap(kind) of (Buf, int)
+#include "foundation/units.hats"
+(* Parsed table: header (4 words), n ranges (3 words each), then the dense
+   array of UNICODE_DENSE_SCALARS values. The capacity index c covers all of
+   it, so every lookup reads at a proven word offset (no run-time check). *)
+datavtype PropertyMap(int) =
+  {kind:int}{c,n:nat | 16 + 12*n + 4*UNICODE_DENSE_SCALARS <= c} PropertyMap(kind) of (BufN(c), int(n))
 datavtype PropertyLoad(int) =
   | {kind:int} PropertyLoaded(kind) of PropertyMap(kind)
   | {kind:int} PropertyRejected(kind) of PropertyError

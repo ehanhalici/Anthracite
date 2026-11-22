@@ -20,21 +20,22 @@ implement bidi_bracket_is_close(kind) = case+ kind of
   | NoBracket() => false | OpenBracket() => false | CloseBracket() => true
 implement bidi_bracket_canonical(cp) = if ieq(cp,9002) then 12297 else cp
 
-fun find {n:nat} .<n>. (n: int(n), rows: !Buf, cp: int, low: int, high: int): int =
-  if ige(low,high) then ~1 else if n = 0 then bracket_exhausted() else let
-    val mid = iadd(low,idiv(isub(high,low),2))
-    val value = buf_get32(rows,imul(mid,3))
-  in if ilt(cp,value) then find(n-1,rows,cp,low,mid)
-    else if igt(cp,value) then find(n-1,rows,cp,iadd(mid,1),high) else mid end
+fun row_word{c,n:nat | 12*n <= c}{r:nat | r < n}{f:nat | f < 3}(rows: !BufN(c), count: int(n), r: int(r), field: int(f)): int =
+  bufn_get32(rows, 3*r + field)
+(* Row of cp by binary search, ~1 when absent. *)
+fun find{c,n:nat | 12*n <= c}{f:nat} .<f>. (fuel: int(f), rows: !BufN(c), count: int(n), cp: int, low: natLte(n), high: natLte(n)): int =
+  if low >= high then ~1 else if fuel = 0 then bracket_exhausted() else let
+    val mid = airlock_int(low + half(high - low))
+  in if mid < 0 then ~1 else if mid >= count then ~1 else let val value = row_word(rows, count, mid, 0) in
+    if ilt(cp,value) then find(fuel-1,rows,count,cp,low,mid)
+    else if igt(cp,value) then find(fuel-1,rows,count,cp,mid + 1,high) else mid end end
 
 implement bidi_bracket_index(data,cp) = let val+ BidiBrackets(rows,count)=data
-in find(airlock_nat(iadd(count,1)),rows,cp,0,count) end
+in find(count + 1,rows,count,cp,0,count) end
 implement bidi_bracket_info(data,cp) = let
   val+ BidiBrackets(rows,count) = data
-  val index = find(airlock_nat(iadd(count,1)),rows,cp,0,count)
-in if ilt(index,0) then @{kind=NoBracket(),paired=cp} else let
-    val at = imul(index,3)
-    val kind = bidi_bracket_kind_of(buf_get32(rows,iadd(at,2)))
-  in @{kind=kind,paired=buf_get32(rows,iadd(at,1))} end end
+  val index = airlock_int(find(count + 1,rows,count,cp,0,count))
+in if index < 0 then @{kind=NoBracket(),paired=cp} else if index >= count then @{kind=NoBracket(),paired=cp}
+  else @{kind=bidi_bracket_kind_of(row_word(rows,count,index,2)),paired=row_word(rows,count,index,1)} end
 
-implement bidi_brackets_dispose(data) = let val+ ~BidiBrackets(rows,count) = data in buf_free(rows) end
+implement bidi_brackets_dispose(data) = let val+ ~BidiBrackets(rows,count) = data in bufn_free(rows) end

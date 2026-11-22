@@ -1,7 +1,9 @@
 staload "mem.sats"
 datatype BracketKind = NoBracket | OpenBracket | CloseBracket
 typedef BracketInfo = @{kind=BracketKind, paired=int}
-datavtype BidiBrackets = BidiBrackets of (Buf, int)
+(* n rows of 3 words (scalar, paired scalar, kind) in a buffer whose capacity
+   c covers them, so lookups read at proven offsets. *)
+datavtype BidiBrackets = {c,n:nat | 12*n <= c} BidiBrackets of (BufN(c), int(n))
 datatype BracketError = BracketIo of int | BracketData
 datavtype BracketLoad = BracketsLoaded of BidiBrackets | BracketsRejected of BracketError
 fun bidi_brackets_load(path: string): BracketLoad
