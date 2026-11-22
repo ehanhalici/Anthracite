@@ -16,7 +16,9 @@ macdef MATH_BLOCK_VERTICAL_PADDING_PIXELS = 10
 
 typedef MBox = @{w=int, a=int, d=int}
 typedef MItem = @{e=int, w=int, a=int, d=int, k=int}
-typedef MCtx = @{sn=int, sd=int, x=int, y=int, lh=int, asc=int, disp=int, lvl=int}
+(* The nesting level is a static index: lvl is int(l), so the recursive group below
+   has the lexicographic metric .<7 - l, rank, b - p>. (no fuel). *)
+typedef MCtx(l:int) = @{sn=int, sd=int, x=int, y=int, lh=int, asc=int, disp=int, lvl=int(l)}
 typedef MScr = @{us=int, ue=int, ds=int, de=int, nx=int}
 typedef MPlace = @{bx=int, ux=int, uy=int, vx=int, vy=int, w=int, a=int, d=int}
 
@@ -26,23 +28,31 @@ fun mitem_of(e: int, bx: MBox, k: int): MItem = @{e=e, w=bx.w, a=bx.a, d=bx.d, k
 
 fun mitem_zero(e: int): MItem = @{e=e, w=0, a=0, d=0, k=0}
 
-fun mpx(c: MCtx, v: int): int = idiv(imul(v, c.sn), c.sd)
+fun mpx{l:int}(c: MCtx(l), v: int): int = idiv(imul(v, c.sn), c.sd)
 
-fun mctx_at(c: MCtx, x: int, y: int): MCtx =
+fun mctx_at{l:int}(c: MCtx(l), x: int, y: int): MCtx(l) =
   @{sn=c.sn, sd=c.sd, x=x, y=y, lh=c.lh, asc=c.asc, disp=c.disp, lvl=c.lvl}
 
-fun mctx_sub(c: MCtx, sn: int, sd: int, x: int, y: int): MCtx = let
+(* Scaled copy at the same nesting level (an n-ary operator's limits size). *)
+fun mctx_scale{l:int}(c: MCtx(l), sn: int, sd: int, x: int, y: int): MCtx(l) = let
   val n = imul(c.sn, sn)
   val m = imul(c.sd, sd)
   val small = ilt(imul(n, 2), m)
 in
   @{sn=(if small then 1 else n), sd=(if small then 2 else m), x=x, y=y,
-    lh=c.lh, asc=c.asc, disp=c.disp, lvl=iadd(c.lvl, 1)}
+    lh=c.lh, asc=c.asc, disp=c.disp, lvl=c.lvl}
+end
+
+(* A nested row: one level deeper. *)
+fun mctx_sub{l:int}(c: MCtx(l), sn: int, sd: int, x: int, y: int): MCtx(l+1) = let
+  val s = mctx_scale(c, sn, sd, x, y)
+in
+  @{sn=s.sn, sd=s.sd, x=x, y=y, lh=c.lh, asc=c.asc, disp=c.disp, lvl=c.lvl + 1}
 end
 
 (* ---- Atomlar ---- *)
 
-fun matom_buf(f: !Font, r: !Rend, txt: !Buf, n: int, c: MCtx, paint: Toggle): MBox = let
+fun matom_buf{l:int}(f: !Font, r: !Rend, txt: !Buf, n: int, c: MCtx(l), paint: Toggle): MBox = let
   val w = idiv(imul(font_width_buf(f, r, txt, n), c.sn), c.sd)
   val a = mpx(c, c.asc)
   val dd = mpx(c, isub(c.lh, c.asc))
@@ -51,7 +61,7 @@ in
   mbox_make(w, a, dd)
 end
 
-fun matom_str(f: !Font, r: !Rend, s: string, c: MCtx, paint: Toggle): MBox = let
+fun matom_str{l:int}(f: !Font, r: !Rend, s: string, c: MCtx(l), paint: Toggle): MBox = let
   var tb = buf_make(MATH_ATOM_BUFFER_BYTES)
   val () = buffer_append_string(tb, s)
   val n = buf_len(tb)
@@ -64,7 +74,7 @@ end
 fun math_is_binary_op(b: int): bool =
   ieq(b, 43) orelse ieq(b, 45) orelse ieq(b, 61) orelse ieq(b, 60) orelse ieq(b, 62)
 
-fun matom_doc(f: !Font, r: !Rend, d: !Doc, p: int, e: int, c: MCtx, paint: Toggle): MBox = let
+fun matom_doc{l:int}(f: !Font, r: !Rend, d: !Doc, p: int, e: int, c: MCtx(l), paint: Toggle): MBox = let
   var tb = buf_make(MATH_ATOM_BUFFER_BYTES)
   val n = doc_slice_buf(d, p, e, tb, 31)
   val () = buf_set_len(tb, n)
@@ -75,7 +85,7 @@ in
   mbox_make(iadd(box.w, imul(pad, 2)), box.a, box.d)
 end
 
-fun mraw_doc(f: !Font, r: !Rend, d: !Doc, a: int, b: int, c: MCtx, paint: Toggle): MBox = let
+fun mraw_doc{l:int}(f: !Font, r: !Rend, d: !Doc, a: int, b: int, c: MCtx(l), paint: Toggle): MBox = let
   var tb = buf_make(MATH_RAW_BUFFER_BYTES)
   val n = doc_slice_buf(d, a, b, tb, 255)
   val () = buf_set_len(tb, n)
@@ -199,7 +209,7 @@ end
 fun mscr_scan(d: !Doc, b: int, q: int): MScr =
   mscr_take(d, b, mscr_take(d, b, mscr_empty(q)))
 
-fun mscr_place(c: MCtx, bi: MItem, sc: MScr, sup: MBox, sub: MBox): MPlace = let
+fun mscr_place{l:int}(c: MCtx(l), bi: MItem, sc: MScr, sup: MBox, sub: MBox): MPlace = let
   val lh = mpx(c, c.lh)
   val gap = iadd(idiv(lh, 10), 1)
   val has_u = ige(sc.us, 0)
@@ -253,7 +263,7 @@ fun math_font_safe(sym: string): string =
   else if ieq(c_strcmp(sym, "Π"), 0) then "∏"
   else sym
 
-fun msymbol(f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle): MItem =
+fun msymbol{l:int}(f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle): MItem =
   if ige(iadd(p, 1), b) then mitem_zero(b)
   else let
     val ch = doc_byte(d, iadd(p, 1))
@@ -269,263 +279,298 @@ fun msymbol(f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle)
 fun mrule(r: !Rend, x: int, y: int, w: int, h: int): void =
   if igt(w, 0) then rend_rect(r, x, y, w, h, col_math()) else ()
 
-fun mrow {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, a: int, b: int, c: MCtx, paint: Toggle
+(* Non-recursive tail of a named command: n-ary operators, symbols and plain names. *)
+fun mnamed_flat{l:int}(
+  f: !Font, r: !Rend, d: !Doc, code: int, sym: string, name: string, ce: int, c: MCtx(l), paint: Toggle
+): MItem =
+  if ieq(code, 11) then mitem_zero(ce)
+  else if ige(code, 9) then let
+    val cs = if ieq(c.disp, 1) then mctx_scale(c, 5, 4, c.x, c.y) else c
+    val bx = if ieq(code, 9) andalso ieq(c_strcmp(name, "lim"), 0) then matom_str(f, r, name, c, paint)
+      else matom_str(f, r, sym, cs, paint)
+  in
+    mitem_of(ce, bx, (if ieq(code, 9) then 1 else 2))
+  end
+  else if igt(c_strlen(sym), 0) then mitem_of(ce, matom_str(f, r, math_font_safe(sym), c, paint), 0)
+  else mitem_of(ce, matom_str(f, r, name, c, paint), 0)
+
+(* One codepoint of source as an atom item. *)
+fun matom_item{l:int}(f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle): MItem = let
+  val e = imin(b, doc_advance_cps(d, p, b, 1))
+in
+  mitem_of(e, matom_doc(f, r, d, p, e, c, paint), 0)
+end
+
+(* The delimiter after \left / \right is a symbol: a named delimiter looks its
+   symbol up and never re-enters the structural commands (frac, sqrt, left, ...). *)
+fun mdelim_named{l:int}(f: !Font, r: !Rend, d: !Doc, ns: int, ce: int, c: MCtx(l), paint: Toggle): MItem = let
+  var cb = buf_make(MATH_NAME_BUFFER_BYTES)
+  val clen = doc_slice_buf(d, ns, ce, cb, 31)
+  val () = buf_set_len(cb, clen)
+  val code = mcmd_code(cb)
+  val name = buffer_c_string(cb)
+  val sym = math_cmd_lookup(name)
+  val res = if ige(code, 1) andalso ile(code, 8) then mitem_zero(ce)
+    else mnamed_flat(f, r, d, code, sym, name, ce, c, paint)
+  val () = buf_free(cb)
+in
+  res
+end
+
+fun mdelim_command{l:int}(f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle): MItem = let
+  val ns = iadd(p, 1)
+  val ce = scan_alpha_end(d, ns, b)
+in
+  if igt(ce, ns) then mdelim_named(f, r, d, ns, ce, c, paint)
+  else msymbol(f, r, d, p, b, c, paint)
+end
+
+(* Next item end: one step of the sequence (strictly after q, within b). *)
+fun mseq_next {q,b:int | q < b}(e: int, q: int(q), b: int(b)): [n:int | q < n; n <= b] int(n) = let
+  val [x:int] x = airlock_int(e)
+in
+  if x >= b then b else if x > q then x else q + 1
+end
+
+(* Recursive descent over TeX groups. Metric .<7 - l, rank, b - p>.: every
+   nested row is laid out at level l + 1 (mctx_sub) and level 7 is raw text, so
+   the first component falls on each descent; inside one level the rank falls
+   along the call chain (mrow > mseq > mitem > mbase > mcmd > mnamed > ...) and
+   mseq, the only same-rank recursion, consumes at least one byte of [p, b). *)
+fun mrow {l:nat | l <= 7} .<7-l, 40, 0>. (
+  f: !Font, r: !Rend, d: !Doc, a0: int, b0: int, c: MCtx(l), paint: Toggle
 ): MBox =
-  if recursion_fuel_available(fuel) then (
-    if igt(c.lvl, MATH_MAX_LEVEL) then mraw_doc(f, r, d, a, b, c, paint)
+  if c.lvl > 6 then mraw_doc(f, r, d, a0, b0, c, paint)
+  else let
+    val ov = find_over(d, a0, b0)
+    val [a:int] a = airlock_int(a0)
+    val [b:int] b = airlock_int(b0)
+  in
+    if ige(ov, 0) then mfrac(f, r, d, a0, ov, iadd(ov, 5), b0, c, paint)
+    else if a <= b then mseq(f, r, d, a, b, c, paint, 0, 0, 0)
+    else mbox_make(0, 0, 0)
+  end
+
+and mseq {l:nat | l <= 6}{p,b:int | p <= b} .<7-l, 36, b-p>. (
+  f: !Font, r: !Rend, d: !Doc, p: int(p), b: int(b), c: MCtx(l), paint: Toggle, w: int, a: int, dd: int
+): MBox = let
+  val q = math_skip_sp_m(d, p, b)
+in
+  if q >= b then mbox_make(w, a, dd)
+  else let
+    val it = mitem(f, r, d, q, b, mctx_at(c, iadd(c.x, w), c.y), paint)
+    val ne = mseq_next(it.e, q, b)
+  in
+    mseq(f, r, d, ne, b, c, paint, iadd(w, it.w), imax(a, it.a), imax(dd, it.d))
+  end
+end
+
+and mfrac {l:nat | l <= 6} .<7-l, 20, 0>. (
+  f: !Font, r: !Rend, d: !Doc, ns: int, ne: int, ds: int, de: int, c: MCtx(l), paint: Toggle
+): MBox = let
+  val cn = if ieq(c.disp, 1) then mctx_sub(c, 1, 1, 0, 0) else mctx_sub(c, 7, 10, 0, 0)
+  val nb = mrow(f, r, d, ns, ne, cn, Off)
+  val db = mrow(f, r, d, ds, de, cn, Off)
+  val t = imax(1, idiv(mpx(c, c.lh), 14))
+  val gap = iadd(mpx(c, idiv(c.lh, 10)), 1)
+  val axis = mpx(c, idiv(imul(c.lh, 3), 10))
+  val fw = iadd(imax(nb.w, db.w), imul(mpx(c, 3), 2))
+  val rule_y = isub(c.y, iadd(axis, idiv(t, 2)))
+  val ny = isub(isub(rule_y, gap), nb.d)
+  val dy = iadd(iadd(iadd(rule_y, t), gap), db.a)
+  val () = if is_on(paint) then let
+      val () = mrule(r, c.x, rule_y, fw, t)
+      val _n = mrow(f, r, d, ns, ne, mctx_at(cn, iadd(c.x, idiv(isub(fw, nb.w), 2)), ny), On)
+      val _d = mrow(f, r, d, ds, de, mctx_at(cn, iadd(c.x, idiv(isub(fw, db.w), 2)), dy), On)
+    in
+    end else ()
+  val up = isub(c.y, ny)
+  val dn = isub(iadd(dy, db.d), c.y)
+in
+  mbox_make(fw, iadd(up, nb.a), imax(0, dn))
+end
+
+and msqrt {l:nat | l <= 6} .<7-l, 20, 0>. (
+  f: !Font, r: !Rend, d: !Doc, s: int, e: int, c: MCtx(l), paint: Toggle
+): MBox = let
+  val cb = mctx_sub(c, 1, 1, 0, 0)
+  val body = mrow(f, r, d, s, e, cb, Off)
+  val t = imax(1, idiv(mpx(c, c.lh), 14))
+  val gap = iadd(t, mpx(c, 2))
+  val h = iadd(iadd(body.a, body.d), iadd(gap, t))
+  val rw = imax(mpx(c, idiv(c.lh, 2)), idiv(h, 3))
+  val ytop = isub(c.y, iadd(iadd(body.a, gap), t))
+  val ybot = iadd(c.y, body.d)
+  val ymid = iadd(ytop, idiv(imul(isub(ybot, ytop), 55), 100))
+  val xk = iadd(c.x, idiv(imul(rw, 3), 10))
+  val () = if is_on(paint) then let
+      val () = mstroke(r, c.x, ymid, xk, ybot, t)
+      val () = mstroke(r, xk, ybot, iadd(c.x, rw), ytop, iadd(t, 1))
+      val () = mrule(r, iadd(c.x, rw), ytop, iadd(body.w, 2), t)
+      val _b = mrow(f, r, d, s, e, mctx_at(cb, iadd(iadd(c.x, rw), 1), c.y), On)
+    in
+    end else ()
+in
+  mbox_make(iadd(iadd(rw, body.w), 2), iadd(iadd(body.a, gap), t), body.d)
+end
+
+and maccent {l:nat | l <= 6} .<7-l, 20, 0>. (
+  f: !Font, r: !Rend, d: !Doc, code: int, s: int, e: int, c: MCtx(l), paint: Toggle
+): MBox = let
+  val cb = mctx_sub(c, 1, 1, c.x, c.y)
+  val body = mrow(f, r, d, s, e, cb, paint)
+  val t = imax(1, idiv(mpx(c, c.lh), 14))
+  val ytop = isub(c.y, iadd(body.a, mpx(c, 2)))
+  val () = if is_on(paint) then (
+    if ieq(code, 3) then mrule(r, c.x, ytop, body.w, t)
     else let
-      val ov = find_over(d, a, b)
+      val s_acc = if ieq(code, 4) then "^" else if ieq(code, 5) then "→" else "~"
+      val ca = mctx_sub(c, 7, 10, c.x, iadd(isub(c.y, body.a), mpx(c, idiv(imul(c.asc, 6), 10))))
+      val aw = matom_str(f, r, s_acc, ca, Off)
+      val _a = matom_str(f, r, s_acc, mctx_at(ca, iadd(c.x, idiv(isub(body.w, aw.w), 2)), ca.y), On)
     in
-      if ige(ov, 0) then mfrac(fuel - 1, f, r, d, a, ov, iadd(ov, 5), b, c, paint)
-      else mseq(fuel - 1, f, r, d, a, b, c, paint, 0, 0, 0)
     end
-  ) else mbox_make(0, 0, 0)
+  ) else ()
+in
+  mbox_make(body.w, iadd(body.a, iadd(t, mpx(c, 3))), body.d)
+end
 
-and mseq {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle, w: int, a: int, dd: int
-): MBox =
-  if recursion_fuel_available(fuel) then (
-    let
-      val q = math_skip_sp(d, p, b)
+and mnamed {l:nat | l <= 6} .<7-l, 28, 0>. (
+  f: !Font, r: !Rend, d: !Doc, ns: int, ce: int, b: int, c: MCtx(l), paint: Toggle
+): MItem = let
+  var cb = buf_make(MATH_NAME_BUFFER_BYTES)
+  val clen = doc_slice_buf(d, ns, ce, cb, 31)
+  val () = buf_set_len(cb, clen)
+  val code = mcmd_code(cb)
+  val sym = math_cmd_lookup(buffer_c_string(cb))
+  val res = mnamed_code(f, r, d, code, sym, buffer_c_string(cb), ce, b, c, paint)
+  val () = buf_free(cb)
+in
+  res
+end
+
+and mnamed_code {l:nat | l <= 6} .<7-l, 26, 0>. (
+  f: !Font, r: !Rend, d: !Doc, code: int, sym: string, name: string, ce: int, b: int, c: MCtx(l), paint: Toggle
+): MItem =
+  if ieq(code, 1) then mcmd_frac(f, r, d, ce, b, c, paint)
+  else if ieq(code, 2) then mcmd_sqrt(f, r, d, ce, b, c, paint)
+  else if ige(code, 3) andalso ile(code, 6) then mcmd_accent(f, r, d, code, ce, b, c, paint)
+  else if ieq(code, 7) then mcmd_delim(f, r, d, ce, b, c, paint)
+  else if ieq(code, 8) then mcmd_group(f, r, d, ce, b, c, paint)
+  else mnamed_flat(f, r, d, code, sym, name, ce, c, paint)
+
+and mcmd_frac {l:nat | l <= 6} .<7-l, 24, 0>. (
+  f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle
+): MItem = let
+  val @(ns, ne, p1) = moperand(d, p, b)
+  val @(ds, de, p2) = moperand(d, p1, b)
+in
+  mitem_of(p2, mfrac(f, r, d, ns, ne, ds, de, c, paint), 0)
+end
+
+and mcmd_sqrt {l:nat | l <= 6} .<7-l, 24, 0>. (
+  f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle
+): MItem = let
+  val q = math_skip_sp(d, p, b)
+  val q2 = if ilt(q, b) andalso ieq(doc_byte(d, q), MATH_LBRACKET) then iadd(find_bracket_close(d, q, b), 1) else p
+  val @(s, e, nx) = moperand(d, q2, b)
+in
+  mitem_of(nx, msqrt(f, r, d, s, e, c, paint), 0)
+end
+
+and mcmd_accent {l:nat | l <= 6} .<7-l, 24, 0>. (
+  f: !Font, r: !Rend, d: !Doc, code: int, p: int, b: int, c: MCtx(l), paint: Toggle
+): MItem = let
+  val @(s, e, nx) = moperand(d, p, b)
+in
+  mitem_of(nx, maccent(f, r, d, code, s, e, c, paint), 0)
+end
+
+and mcmd_group {l:nat | l <= 6} .<7-l, 22, 0>. (
+  f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle
+): MItem = let
+  val @(s, e, nx) = moperand(d, p, b)
+in
+  mitem_of(nx, mrow(f, r, d, s, e, mctx_sub(c, 1, 1, c.x, c.y), paint), 0)
+end
+
+and mcmd_delim {l:nat | l <= 6} .<7-l, 24, 0>. (
+  f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle
+): MItem = let
+  val q = math_skip_sp(d, p, b)
+in
+  if ige(q, b) then mitem_zero(b)
+  else let
+    val ch = doc_byte(d, q)
+  in
+    if ieq(ch, MATH_DOT) then mitem_zero(iadd(q, 1))
+    else if ieq(ch, CHAR_LBRACE) then mcmd_group(f, r, d, q, b, c, paint)
+    else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then mitem_zero(iadd(q, 1))
+    else if ieq(ch, MATH_BACKSLASH) then mdelim_command(f, r, d, q, b, c, paint)
+    else matom_item(f, r, d, q, b, c, paint)
+  end
+end
+
+and mbase {l:nat | l <= 6} .<7-l, 32, 0>. (
+  f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle
+): MItem = let
+  val ch = doc_byte(d, p)
+in
+  if ieq(ch, MATH_BACKSLASH) then mcmd(f, r, d, p, b, c, paint)
+  else if ieq(ch, CHAR_LBRACE) then mcmd_group(f, r, d, p, b, c, paint)
+  else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then mitem_zero(iadd(p, 1))
+  else matom_item(f, r, d, p, b, c, paint)
+end
+
+and mcmd {l:nat | l <= 6} .<7-l, 30, 0>. (
+  f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle
+): MItem = let
+  val ns = iadd(p, 1)
+  val ce = scan_alpha_end(d, ns, b)
+in
+  if igt(ce, ns) then mnamed(f, r, d, ns, ce, b, c, paint)
+  else msymbol(f, r, d, p, b, c, paint)
+end
+
+and mitem {l:nat | l <= 6} .<7-l, 34, 0>. (
+  f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle
+): MItem = let
+  val bi = mbase(f, r, d, p, b, c, Off)
+  val sc = mscr_scan(d, b, bi.e)
+  val has = ige(sc.us, 0) orelse ige(sc.ds, 0)
+in
+  if has then mitem_scripted(f, r, d, p, b, c, paint, bi, sc)
+  else if is_on(paint) then mbase(f, r, d, p, b, c, On)
+  else bi
+end
+
+and mitem_scripted {l:nat | l <= 6} .<7-l, 33, 0>. (
+  f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx(l), paint: Toggle, bi: MItem, sc: MScr
+): MItem = let
+  val cs = mctx_sub(c, 7, 10, 0, 0)
+  val sup = if ige(sc.us, 0) then mrow(f, r, d, sc.us, sc.ue, cs, Off) else mbox_make(0, 0, 0)
+  val sub = if ige(sc.ds, 0) then mrow(f, r, d, sc.ds, sc.de, cs, Off) else mbox_make(0, 0, 0)
+  val pl = mscr_place(c, bi, sc, sup, sub)
+  val () = if is_on(paint) then let
+      val _b = mbase(f, r, d, p, b, mctx_at(c, pl.bx, c.y), On)
+      val _u = if ige(sc.us, 0) then mrow(f, r, d, sc.us, sc.ue, mctx_at(cs, pl.ux, pl.uy), On) else mbox_make(0, 0, 0)
+      val _v = if ige(sc.ds, 0) then mrow(f, r, d, sc.ds, sc.de, mctx_at(cs, pl.vx, pl.vy), On) else mbox_make(0, 0, 0)
     in
-      if ige(q, b) then mbox_make(w, a, dd)
-      else let
-        val it = mitem(fuel - 1, f, r, d, q, b, mctx_at(c, iadd(c.x, w), c.y), paint)
-        val ne = imax(it.e, iadd(q, 1))
-      in
-        mseq(fuel - 1, f, r, d, ne, b, c, paint, iadd(w, it.w), imax(a, it.a), imax(dd, it.d))
-      end
-    end
-  ) else mbox_make(w, a, dd)
-
-and mfrac {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, ns: int, ne: int, ds: int, de: int, c: MCtx, paint: Toggle
-): MBox =
-  if recursion_fuel_available(fuel) then let
-    val cn = if ieq(c.disp, 1) then mctx_sub(c, 1, 1, 0, 0) else mctx_sub(c, 7, 10, 0, 0)
-    val nb = mrow(fuel - 1, f, r, d, ns, ne, cn, Off)
-    val db = mrow(fuel - 1, f, r, d, ds, de, cn, Off)
-    val t = imax(1, idiv(mpx(c, c.lh), 14))
-    val gap = iadd(mpx(c, idiv(c.lh, 10)), 1)
-    val axis = mpx(c, idiv(imul(c.lh, 3), 10))
-    val fw = iadd(imax(nb.w, db.w), imul(mpx(c, 3), 2))
-    val rule_y = isub(c.y, iadd(axis, idiv(t, 2)))
-    val ny = isub(isub(rule_y, gap), nb.d)
-    val dy = iadd(iadd(iadd(rule_y, t), gap), db.a)
-    val () = if is_on(paint) then let
-        val () = mrule(r, c.x, rule_y, fw, t)
-        val _n = mrow(fuel - 1, f, r, d, ns, ne, mctx_at(cn, iadd(c.x, idiv(isub(fw, nb.w), 2)), ny), On)
-        val _d = mrow(fuel - 1, f, r, d, ds, de, mctx_at(cn, iadd(c.x, idiv(isub(fw, db.w), 2)), dy), On)
-      in
-      end else ()
-    val up = isub(c.y, ny)
-    val dn = isub(iadd(dy, db.d), c.y)
-  in
-    mbox_make(fw, iadd(up, nb.a), imax(0, dn))
-  end else mbox_make(0, 0, 0)
-
-and msqrt {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, s: int, e: int, c: MCtx, paint: Toggle
-): MBox =
-  if recursion_fuel_available(fuel) then let
-    val cb = mctx_sub(c, 1, 1, 0, 0)
-    val body = mrow(fuel - 1, f, r, d, s, e, cb, Off)
-    val t = imax(1, idiv(mpx(c, c.lh), 14))
-    val gap = iadd(t, mpx(c, 2))
-    val h = iadd(iadd(body.a, body.d), iadd(gap, t))
-    val rw = imax(mpx(c, idiv(c.lh, 2)), idiv(h, 3))
-    val ytop = isub(c.y, iadd(iadd(body.a, gap), t))
-    val ybot = iadd(c.y, body.d)
-    val ymid = iadd(ytop, idiv(imul(isub(ybot, ytop), 55), 100))
-    val xk = iadd(c.x, idiv(imul(rw, 3), 10))
-    val () = if is_on(paint) then let
-        val () = mstroke(r, c.x, ymid, xk, ybot, t)
-        val () = mstroke(r, xk, ybot, iadd(c.x, rw), ytop, iadd(t, 1))
-        val () = mrule(r, iadd(c.x, rw), ytop, iadd(body.w, 2), t)
-        val _b = mrow(fuel - 1, f, r, d, s, e, mctx_at(cb, iadd(iadd(c.x, rw), 1), c.y), On)
-      in
-      end else ()
-  in
-    mbox_make(iadd(iadd(rw, body.w), 2), iadd(iadd(body.a, gap), t), body.d)
-  end else mbox_make(0, 0, 0)
-
-and maccent {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, code: int, s: int, e: int, c: MCtx, paint: Toggle
-): MBox =
-  if recursion_fuel_available(fuel) then let
-    val cb = mctx_sub(c, 1, 1, c.x, c.y)
-    val body = mrow(fuel - 1, f, r, d, s, e, cb, paint)
-    val t = imax(1, idiv(mpx(c, c.lh), 14))
-    val ytop = isub(c.y, iadd(body.a, mpx(c, 2)))
-    val () = if is_on(paint) then (
-      if ieq(code, 3) then mrule(r, c.x, ytop, body.w, t)
-      else let
-        val s_acc = if ieq(code, 4) then "^" else if ieq(code, 5) then "→" else "~"
-        val ca = mctx_sub(c, 7, 10, c.x, iadd(isub(c.y, body.a), mpx(c, idiv(imul(c.asc, 6), 10))))
-        val aw = matom_str(f, r, s_acc, ca, Off)
-        val _a = matom_str(f, r, s_acc, mctx_at(ca, iadd(c.x, idiv(isub(body.w, aw.w), 2)), ca.y), On)
-      in
-      end
-    ) else ()
-  in
-    mbox_make(body.w, iadd(body.a, iadd(t, mpx(c, 3))), body.d)
-  end else mbox_make(0, 0, 0)
-
-and mnamed {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, ns: int, ce: int, b: int, c: MCtx, paint: Toggle
-): MItem =
-  if recursion_fuel_available(fuel) then let
-    var cb = buf_make(MATH_NAME_BUFFER_BYTES)
-    val clen = doc_slice_buf(d, ns, ce, cb, 31)
-    val () = buf_set_len(cb, clen)
-    val code = mcmd_code(cb)
-    val sym = math_cmd_lookup(buffer_c_string(cb))
-    val res = mnamed_code(fuel - 1, f, r, d, code, sym, buffer_c_string(cb), ce, b, c, paint)
-    val () = buf_free(cb)
-  in
-    res
-  end else mitem_zero(ce)
-
-and mnamed_code {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, code: int, sym: string, name: string, ce: int, b: int, c: MCtx, paint: Toggle
-): MItem =
-  if recursion_fuel_available(fuel) then (
-    if ieq(code, 1) then mcmd_frac(fuel - 1, f, r, d, ce, b, c, paint)
-    else if ieq(code, 2) then mcmd_sqrt(fuel - 1, f, r, d, ce, b, c, paint)
-    else if ige(code, 3) andalso ile(code, 6) then mcmd_accent(fuel - 1, f, r, d, code, ce, b, c, paint)
-    else if ieq(code, 7) then mcmd_delim(fuel - 1, f, r, d, ce, b, c, paint)
-    else if ieq(code, 8) then mcmd_group(fuel - 1, f, r, d, ce, b, c, paint)
-    else if ieq(code, 11) then mitem_zero(ce)
-    else if ige(code, 9) then let
-      val cs = if ieq(c.disp, 1) then mctx_sub(c, 5, 4, c.x, c.y) else c
-      val bx = if ieq(code, 9) andalso ieq(c_strcmp(name, "lim"), 0) then matom_str(f, r, name, c, paint)
-        else matom_str(f, r, sym, cs, paint)
-    in
-      mitem_of(ce, bx, (if ieq(code, 9) then 1 else 2))
-    end
-    else if igt(c_strlen(sym), 0) then mitem_of(ce, matom_str(f, r, math_font_safe(sym), c, paint), 0)
-    else mitem_of(ce, matom_str(f, r, name, c, paint), 0)
-  ) else mitem_zero(ce)
-
-and mcmd_frac {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle
-): MItem =
-  if recursion_fuel_available(fuel) then let
-    val @(ns, ne, p1) = moperand(d, p, b)
-    val @(ds, de, p2) = moperand(d, p1, b)
-  in
-    mitem_of(p2, mfrac(fuel - 1, f, r, d, ns, ne, ds, de, c, paint), 0)
-  end else mitem_zero(p)
-
-and mcmd_sqrt {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle
-): MItem =
-  if recursion_fuel_available(fuel) then let
-    val q = math_skip_sp(d, p, b)
-    val q2 = if ilt(q, b) andalso ieq(doc_byte(d, q), MATH_LBRACKET) then iadd(find_bracket_close(d, q, b), 1) else p
-    val @(s, e, nx) = moperand(d, q2, b)
-  in
-    mitem_of(nx, msqrt(fuel - 1, f, r, d, s, e, c, paint), 0)
-  end else mitem_zero(p)
-
-and mcmd_accent {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, code: int, p: int, b: int, c: MCtx, paint: Toggle
-): MItem =
-  if recursion_fuel_available(fuel) then let
-    val @(s, e, nx) = moperand(d, p, b)
-  in
-    mitem_of(nx, maccent(fuel - 1, f, r, d, code, s, e, c, paint), 0)
-  end else mitem_zero(p)
-
-and mcmd_group {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle
-): MItem =
-  if recursion_fuel_available(fuel) then let
-    val @(s, e, nx) = moperand(d, p, b)
-  in
-    mitem_of(nx, mrow(fuel - 1, f, r, d, s, e, mctx_sub(c, 1, 1, c.x, c.y), paint), 0)
-  end else mitem_zero(p)
-
-and mcmd_delim {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle
-): MItem =
-  if recursion_fuel_available(fuel) then let
-    val q = math_skip_sp(d, p, b)
-  in
-    if ige(q, b) then mitem_zero(b)
-    else if ieq(doc_byte(d, q), MATH_DOT) then mitem_zero(iadd(q, 1))
-    else mbase(fuel - 1, f, r, d, q, b, c, paint)
-  end else mitem_zero(p)
-
-and mbase {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle
-): MItem =
-  if recursion_fuel_available(fuel) then let
-    val ch = doc_byte(d, p)
-  in
-    if ieq(ch, MATH_BACKSLASH) then mcmd(fuel - 1, f, r, d, p, b, c, paint)
-    else if ieq(ch, CHAR_LBRACE) then mcmd_group(fuel - 1, f, r, d, p, b, c, paint)
-    else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then mitem_zero(iadd(p, 1))
-    else let
-      val e = imin(b, doc_advance_cps(d, p, b, 1))
-    in
-      mitem_of(e, matom_doc(f, r, d, p, e, c, paint), 0)
-    end
-  end else mitem_zero(iadd(p, 1))
-
-and mcmd {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle
-): MItem =
-  if recursion_fuel_available(fuel) then let
-    val ns = iadd(p, 1)
-    val ce = scan_alpha_end(d, ns, b)
-  in
-    if igt(ce, ns) then mnamed(fuel - 1, f, r, d, ns, ce, b, c, paint)
-    else msymbol(f, r, d, p, b, c, paint)
-  end else mitem_zero(iadd(p, 1))
-
-and mitem {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle
-): MItem =
-  if recursion_fuel_available(fuel) then let
-    val bi = mbase(fuel - 1, f, r, d, p, b, c, Off)
-    val sc = mscr_scan(d, b, bi.e)
-    val has = ige(sc.us, 0) orelse ige(sc.ds, 0)
-  in
-    if has then mitem_scripted(fuel - 1, f, r, d, p, b, c, paint, bi, sc)
-    else if is_on(paint) then mbase(fuel - 1, f, r, d, p, b, c, On)
-    else bi
-  end else mitem_zero(iadd(p, 1))
-
-and mitem_scripted {n:nat} .<n>. (
-  fuel: int(n), f: !Font, r: !Rend, d: !Doc, p: int, b: int, c: MCtx, paint: Toggle, bi: MItem, sc: MScr
-): MItem =
-  if recursion_fuel_available(fuel) then let
-    val cs = mctx_sub(c, 7, 10, 0, 0)
-    val sup = if ige(sc.us, 0) then mrow(fuel - 1, f, r, d, sc.us, sc.ue, cs, Off) else mbox_make(0, 0, 0)
-    val sub = if ige(sc.ds, 0) then mrow(fuel - 1, f, r, d, sc.ds, sc.de, cs, Off) else mbox_make(0, 0, 0)
-    val pl = mscr_place(c, bi, sc, sup, sub)
-    val () = if is_on(paint) then let
-        val _b = mbase(fuel - 1, f, r, d, p, b, mctx_at(c, pl.bx, c.y), On)
-        val _u = if ige(sc.us, 0) then mrow(fuel - 1, f, r, d, sc.us, sc.ue, mctx_at(cs, pl.ux, pl.uy), On) else mbox_make(0, 0, 0)
-        val _v = if ige(sc.ds, 0) then mrow(fuel - 1, f, r, d, sc.ds, sc.de, mctx_at(cs, pl.vx, pl.vy), On) else mbox_make(0, 0, 0)
-      in
-      end else ()
-  in
-    @{e=sc.nx, w=pl.w, a=pl.a, d=pl.d, k=0}
-  end else mitem_zero(iadd(p, 1))
+    end else ()
+in
+  @{e=sc.nx, w=pl.w, a=pl.a, d=pl.d, k=0}
+end
 
 (* ---- Girişler ---- *)
 
-fun mctx_root(f: !Font, disp: int, x: int, y: int): MCtx =
+fun mctx_root(f: !Font, disp: int, x: int, y: int): MCtx(0) =
   @{sn=1, sd=1, x=x, y=y, lh=font_line_h(f), asc=font_asc(f), disp=disp, lvl=0}
 
 fun math_layout_measure(f: !Font, r: !Rend, d: !Doc, st: int, en: int, disp: int): MBox =
-  mrow(airlock_nat(MAX_REC_FUEL), f, r, d, st, en, mctx_root(f, disp, 0, 0), Off)
+  mrow(f, r, d, st, en, mctx_root(f, disp, 0, 0), Off)
 
 fun math_layout_paint(f: !Font, r: !Rend, d: !Doc, st: int, en: int, disp: int, x: int, base: int): void = let
-  val _bx = mrow(airlock_nat(MAX_REC_FUEL), f, r, d, st, en, mctx_root(f, disp, x, base), On)
+  val _bx = mrow(f, r, d, st, en, mctx_root(f, disp, x, base), On)
 in
 end
 

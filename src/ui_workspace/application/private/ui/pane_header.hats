@@ -43,7 +43,7 @@ in
 end
 
 fun validate_pane_left(s: &App_record >> _, n: int): void = let
-  val act_ok = ige(s.active, 0) andalso ilt(s.active, n) andalso ieq(buf_get(s.tab_pane, s.active), 0)
+  val act_ok = ige(s.active, 0) andalso ilt(s.active, n) andalso ieq(tab_pane_at(s.tab_pane, s.active), 0)
 in
   if not(act_ok) then let
     val f_left = tab_pane_find_first(s.tab_pane, 0)
@@ -52,7 +52,7 @@ in
 end
 
 fun validate_pane_right(s: &App_record >> _, n: int): void = let
-  val right_ok = ige(s.righti, 0) andalso ilt(s.righti, n) andalso ieq(buf_get(s.tab_pane, s.righti), 1)
+  val right_ok = ige(s.righti, 0) andalso ilt(s.righti, n) andalso ieq(tab_pane_at(s.tab_pane, s.righti), 1)
 in
   if not(right_ok) then let
     val f_right = tab_pane_find_first(s.tab_pane, 1)
@@ -72,9 +72,11 @@ in
   ) else ()
 end
 
-(* Tabs 0 and 1 of a two-byte pane table sit in panes 0 and 1: the capacity test proves both writes. *)
-fun mark_split_in{c:nat}(tp: !BufN(c)): void =
-  if bufn_capacity(tp) >= 2 then let val () = bufn_set(tp, 0, 0) in bufn_set(tp, 1, 1) end else ()
+(* Tabs 0 and 1 of the pane table sit in panes 0 and 1; the table holds both bytes (static index). *)
+fun mark_split_in{c:nat}(tp: &BufN(c) >> BufN(c2)): #[c2:nat] void = let
+  val () = bufn_reserve(tp, 2)
+  val () = bufn_set(tp, 0, 0)
+in bufn_set(tp, 1, 1) end
 fun mark_split_panes(tp: &Buf >> _): void = let
   val () = buf_index_var(tp)
   val () = mark_split_in(tp)

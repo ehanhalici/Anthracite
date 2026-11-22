@@ -176,32 +176,43 @@ in
   s.sidew := imax(UI_SIDEBAR_MIN_WIDTH, imin(max_width, x))
 end
 
-(* left = positions still to move (target - cur), resp. (cur - target). *)
-fun tab_pane_shift_l_with_fuel {k:nat} .<k>. (left: int(k), b: !Buf, cur: int): void =
+(* b[cur] := b[cur - 1] for `left` positions, downward; left <= cur and cur < c prove both accesses. *)
+fun tab_pane_shift_r{c,k,cur:nat | k <= cur; cur < c} .<k>. (b: !BufN(c), cur: int(cur), left: int(k)): void =
   if left = 0 then () else let
-    val () = buf_set(b, cur, buf_get(b, cur + 1))
+    val () = bufn_set(b, cur, bufn_get(b, cur - 1))
   in
-    tab_pane_shift_l_with_fuel(left - 1, b, cur + 1)
+    tab_pane_shift_r(b, cur - 1, left - 1)
   end
 
-fun tab_pane_shift_r_with_fuel {k:nat} .<k>. (left: int(k), b: !Buf, cur: int): void =
-  if left = 0 then () else let
-    val () = buf_set(b, cur, buf_get(b, cur - 1))
-  in
-    tab_pane_shift_r_with_fuel(left - 1, b, cur - 1)
-  end
-
-fun tab_pane_move(b: !Buf, from_i: int, to_i: int): void = let
-  val n = buf_len(b)
+(* Moves the pane entry of tab from_i to to_i, shifting the entries between. *)
+fun tab_pane_move_in{c:nat}(b: !BufN(c), from_i: int, to_i: int): void = let
+  val [l:int] l = bufn_len(b)
+  val [f:int] f = airlock_int(from_i)
+  val [t:int] t = airlock_int(to_i)
 in
-  if from_i >= 0 andalso from_i < n andalso to_i >= 0 andalso to_i < n andalso ine(from_i, to_i) then let
-    val p = buf_get(b, from_i)
-    val () = if from_i < to_i then tab_pane_shift_l_with_fuel(airlock_nat(isub(to_i, from_i)), b, from_i)
-             else tab_pane_shift_r_with_fuel(airlock_nat(isub(from_i, to_i)), b, from_i)
-    val () = buf_set(b, to_i, p)
-  in
-  end else ()
+  if f >= 0 then (
+    if f < l then (
+      if t >= 0 then (
+        if t < l then (
+          if f < t then let
+            val p = bufn_get(b, f)
+            val () = tab_pane_shift_down(b, f, t - f)
+          in bufn_set(b, t, p) end
+          else if t < f then let
+            val p = bufn_get(b, f)
+            val () = tab_pane_shift_r(b, f, f - t)
+          in bufn_set(b, t, p) end
+          else ()
+        ) else ()
+      ) else ()
+    ) else ()
+  ) else ()
 end
+
+fun tab_pane_move(b: &Buf >> _, from_i: int, to_i: int): void = let
+  val () = buf_index_var(b)
+  val () = tab_pane_move_in(b, from_i, to_i)
+in buf_unindex_var(b) end
 
 fun reorder_index(idx: int, from_i: int, to_i: int): int =
   if ieq(idx, from_i) then to_i

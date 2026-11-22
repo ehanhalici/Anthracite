@@ -201,8 +201,14 @@ in
   ts
 end
 
+fun put_newline_byte(scratch: &Buf >> _): void = let
+  val () = buf_index_var(scratch)
+  val () = bufn_reserve(scratch, 1)
+  val () = bufn_set(scratch, 0, 10)
+in buf_unindex_var(scratch) end
+
 fun apply_key_newline(ts: Tabs, idx: int, scratch: &Buf >> _): Tabs = let
-  val () = buf_set(scratch, 0, 10)
+  val () = put_newline_byte(scratch)
   val ts2 = tabs_ins_buf(ts, idx, scratch, 1)
   val () = tabs_sync_vfs(ts2, idx)
 in

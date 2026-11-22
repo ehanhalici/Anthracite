@@ -89,16 +89,16 @@ in
 end
 
 (* http, www., mail, ftp: first four bytes; every scheme needs n >= 4, so the capacity test proves the reads. *)
-fun scheme_prefix{c:nat}(b: !BufN(c), n: int): bool =
-  if bufn_capacity(b) >= 4 then let
-    val b0 = bufn_get(b, 0) val b1 = bufn_get(b, 1) val b2 = bufn_get(b, 2) val b3 = bufn_get(b, 3)
-  in
-    if n >= 7 andalso ieq(b0, 104) andalso ieq(b1, 116) andalso ieq(b2, 116) andalso ieq(b3, 112) then true
-    else if n >= 4 andalso ieq(b0, 119) andalso ieq(b1, 119) andalso ieq(b2, 119) andalso ieq(b3, CHAR_DOT) then true
-    else if n >= 7 andalso ieq(b0, 109) andalso ieq(b1, CHAR_LOWER_A) andalso ieq(b2, 105) andalso ieq(b3, 108) then true
-    else if n >= 6 andalso ieq(b0, 102) andalso ieq(b1, 116) andalso ieq(b2, 112) andalso ieq(b3, CHAR_COLON) then true
-    else false
-  end else false
+fun scheme_prefix{c:nat}(b: &BufN(c) >> BufN(c2), n: int): #[c2:nat] bool = let
+  val () = bufn_reserve(b, 4)
+  val b0 = bufn_get(b, 0) val b1 = bufn_get(b, 1) val b2 = bufn_get(b, 2) val b3 = bufn_get(b, 3)
+in
+  if n >= 7 andalso ieq(b0, 104) andalso ieq(b1, 116) andalso ieq(b2, 116) andalso ieq(b3, 112) then true
+  else if n >= 4 andalso ieq(b0, 119) andalso ieq(b1, 119) andalso ieq(b2, 119) andalso ieq(b3, CHAR_DOT) then true
+  else if n >= 7 andalso ieq(b0, 109) andalso ieq(b1, CHAR_LOWER_A) andalso ieq(b2, 105) andalso ieq(b3, 108) then true
+  else if n >= 6 andalso ieq(b0, 102) andalso ieq(b1, 116) andalso ieq(b2, 112) andalso ieq(b3, CHAR_COLON) then true
+  else false
+end
 
 fun is_external_prefix(b: &Buf >> _): bool = let
   val n = buf_len(b)

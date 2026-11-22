@@ -7,25 +7,25 @@ in
 end
 
 (* Panes of tabs [i, min(len, n)) read through the indexed view: i < n is proven. *)
-fun pane_count_in{n:nat}{i:nat | i <= n} .<n - i>. (tp: !BufN(n), i: int(i), pane: int, acc: int): int =
-  if i >= bufn_capacity(tp) then acc
-  else if i >= bufn_len(tp) then acc
-  else pane_count_in(tp, i + 1, pane, if ieq(bufn_get(tp, i), pane) then iadd(acc, 1) else acc)
+fun pane_count_in{n,l:nat | l <= n}{i:nat | i <= l} .<l - i>. (tp: !BufN(n), l: int(l), i: int(i), pane: int, acc: int): int =
+  if i >= l then acc
+  else pane_count_in(tp, l, i + 1, pane, if ieq(bufn_get(tp, i), pane) then iadd(acc, 1) else acc)
 
 fun tab_pane_count(tp: &Buf >> _, pane: int): int = let
   val () = buf_index_var(tp)
-  val r = pane_count_in(tp, 0, pane, 0)
+  val l = bufn_len(tp)
+  val r = pane_count_in(tp, l, 0, pane, 0)
   val () = buf_unindex_var(tp)
 in r end
 
-fun pane_last_in{n:nat}{i:nat | i <= n} .<n - i>. (tp: !BufN(n), i: int(i), pane: int, best: int): int =
-  if i >= bufn_capacity(tp) then best
-  else if i >= bufn_len(tp) then best
-  else pane_last_in(tp, i + 1, pane, if ieq(bufn_get(tp, i), pane) then i else best)
+fun pane_last_in{n,l:nat | l <= n}{i:nat | i <= l} .<l - i>. (tp: !BufN(n), l: int(l), i: int(i), pane: int, best: int): int =
+  if i >= l then best
+  else pane_last_in(tp, l, i + 1, pane, if ieq(bufn_get(tp, i), pane) then i else best)
 
 fun tab_pane_find_last(tp: &Buf >> _, pane: int): int = let
   val () = buf_index_var(tp)
-  val r = pane_last_in(tp, 0, pane, ~1)
+  val l = bufn_len(tp)
+  val r = pane_last_in(tp, l, 0, pane, ~1)
   val () = buf_unindex_var(tp)
 in r end
 
@@ -41,7 +41,7 @@ end
 
 fun transfer_dragged_tab_pane(s: &App_record >> _, target_pane: int): void = let
   val ti = s.dragi
-  val () = if ilt(ti, buf_len(s.tab_pane)) then buf_set(s.tab_pane, ti, target_pane) else ()
+  val () = tab_pane_put(s.tab_pane, ti, target_pane)
   val () = s.focus := toggle_of(ieq(target_pane, 1))
 in
   if ieq(target_pane, 1) then (
@@ -65,11 +65,11 @@ fun motion_tab_reorder(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, 
   if ilt(y, s.tb_h) andalso ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs)) then let
     val sidew = if not(is_side_none(s.side)) then s.sidew else 0
     val mid = iadd(sidew, idiv(isub(w, sidew), 2))
-    val p0 = if s.dragi < buf_len(s.tab_pane) then buf_get(s.tab_pane, s.dragi) else 0
+    val p0 = tab_pane_at(s.tab_pane, s.dragi)
     val want_p = if is_on(s.split) then (if ige(x, mid) then 1 else 0) else p0
     val can_xfer = is_on(s.split) andalso ine(p0, want_p) andalso igt(tab_pane_count(s.tab_pane, p0), 1)
     val () = if can_xfer then transfer_dragged_tab_pane(s, want_p) else ()
-    val p = if s.dragi < buf_len(s.tab_pane) then buf_get(s.tab_pane, s.dragi) else 0
+    val p = tab_pane_at(s.tab_pane, s.dragi)
     val flt = if is_on(s.split) then p else ~1
     val sx = pane_start_x(s, w, p)
     val bx_btn = topbar_mode_btn_x(w, s.modew)
@@ -168,7 +168,7 @@ implement app_motion_changes(a,ev) = case+ a of
 
 fun on_up_move_to_right(s: &App_record >> _, ti: int): void = let
   val n = tabs_len(s.tabs)
-  val () = buf_set(s.tab_pane, ti, 1)
+  val () = tab_pane_put(s.tab_pane, ti, 1)
   val () = s.righti := ti
   val () = s.focus := On
   val () = s.cursor_pane := 1
@@ -186,7 +186,7 @@ end
 
 fun on_up_move_to_left(s: &App_record >> _, ti: int): void = let
   val n = tabs_len(s.tabs)
-  val () = buf_set(s.tab_pane, ti, 0)
+  val () = tab_pane_put(s.tab_pane, ti, 0)
   val () = s.active := ti
   val () = s.focus := Off
   val () = s.cursor_pane := 0
@@ -204,7 +204,7 @@ end
 
 fun apply_tab_drop(s: &App_record >> _,tab: int,count: int,to_right: bool,to_left: bool): void =
   if ige(tab,0) andalso ilt(tab,count) then let
-    val pane=if tab < buf_len(s.tab_pane) then buf_get(s.tab_pane,tab) else 0
+    val pane=tab_pane_at(s.tab_pane, tab)
   in
     if not(is_on(s.split)) then (
       if to_right then (
@@ -317,7 +317,7 @@ in
     val () = app_sync_tab_hists(s, ts2)
     val ph = s.tabs; val () = s.tabs := ts2; val () = tabs_free(ph)
     val () = sync_tab_pane(s.tab_pane, ntabs, s.split, s.righti)
-    val () = if ilt(ni, buf_len(s.tab_pane)) then buf_set(s.tab_pane, ni, target_pane) else ()
+    val () = tab_pane_put(s.tab_pane, ni, target_pane)
     val () = if is_on(s.split) andalso ieq(target_pane, 1) then (s.righti := ni; s.focus := On)
              else (s.active := ni; s.focus := Off)
   in save_app_session(s) end

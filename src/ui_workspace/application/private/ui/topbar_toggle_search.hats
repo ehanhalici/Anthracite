@@ -78,7 +78,7 @@ fun editor_wiki_focus_act(s: &App_record >> _, cur_len: int, target_act: int): v
   val () = s.flash_until_ns := mono_ns()+UI_NAVIGATION_FLASH_NS
   val () = sync_open_dirs_from_tree(s)
   val () = sync_tab_pane(s.tab_pane, cur_len, s.split, s.righti)
-  val pane = if ilt(target_act, buf_len(s.tab_pane)) then buf_get(s.tab_pane, target_act) else 0
+  val pane = tab_pane_at(s.tab_pane, target_act)
   val () = if ieq(pane, 1) then (s.righti := target_act; s.focus := On)
            else (s.active := target_act; s.focus := Off)
 in
@@ -117,8 +117,8 @@ fun app_wiki_go(
   else app_embedded_nav_in_place(s, ts, idx, target_act)
 
 fun assign_new_tab_pane(s: &App_record >> _, origin_pane: int, old_len: int, cur_len: int, target_act: int): void =
-  if igt(cur_len, old_len) andalso ige(target_act, old_len) andalso ilt(target_act, buf_len(s.tab_pane)) then
-    buf_set(s.tab_pane, target_act, origin_pane)
+  if igt(cur_len, old_len) andalso ige(target_act, old_len) then
+    tab_pane_put(s.tab_pane, target_act, origin_pane)
   else ()
 
 fun editor_post_click(

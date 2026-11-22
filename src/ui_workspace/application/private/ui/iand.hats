@@ -60,19 +60,48 @@ typedef DownHit = @{
 }
 
 (* First tab of [i, min(len, n)) in the pane, ~1 when none: i < n is proven. *)
-fun pane_first_in{n:nat}{i:nat | i <= n} .<n - i>. (b: !BufN(n), pane: int, i: int(i)): int =
-  if i >= bufn_capacity(b) then ~1
-  else if i >= bufn_len(b) then ~1
+fun pane_first_in{n,l:nat | l <= n}{i:nat | i <= l} .<l - i>. (b: !BufN(n), pane: int, i: int(i), l: int(l)): int =
+  if i >= l then ~1
   else if bufn_get(b, i) = pane then i
-  else pane_first_in(b, pane, i + 1)
+  else pane_first_in(b, pane, i + 1, l)
 
 fun tab_pane_find_first(b: &Buf >> _, pane: int): int = let
   val () = buf_index_var(b)
-  val r = pane_first_in(b, pane, 0)
+  val l = bufn_len(b)
+  val r = pane_first_in(b, pane, 0, l)
   val () = buf_unindex_var(b)
 in r end
 
 fun tab_pane_has(b: &Buf >> _, pane: int): bool = ige(tab_pane_find_first(b, pane), 0)
+
+(* Pane of tab i: the table holds one byte per tab, so a tab outside [0, len) is in
+   pane 0 (explicit, as the guarded reads were). The index is tested against
+   bufn_len, a static bound by the capacity, so the read is proven. *)
+fun tab_pane_at_in{c:nat}(b: !BufN(c), i: int): int = let
+  val [l:int] l = bufn_len(b)
+  val [k:int] k = airlock_int(i)
+in
+  if k >= 0 then (if k < l then bufn_get(b, k) else 0) else 0
+end
+
+fun tab_pane_at(b: &Buf >> _, i: int): int = let
+  val () = buf_index_var(b)
+  val v = tab_pane_at_in(b, i)
+  val () = buf_unindex_var(b)
+in v end
+
+(* Stores the pane of tab i; a tab outside [0, len) has no entry. *)
+fun tab_pane_put_in{c:nat}(b: !BufN(c), i: int, v: int): void = let
+  val [l:int] l = bufn_len(b)
+  val [k:int] k = airlock_int(i)
+in
+  if k >= 0 then (if k < l then bufn_set(b, k, v) else ()) else ()
+end
+
+fun tab_pane_put(b: &Buf >> _, i: int, v: int): void = let
+  val () = buf_index_var(b)
+  val () = tab_pane_put_in(b, i, v)
+in buf_unindex_var(b) end
 
 (* left = pane entries still to append (n - length). *)
 fun tab_pane_grow{k:nat} .<k>. (left: int(k), tab_pane: &Buf >> _): void =

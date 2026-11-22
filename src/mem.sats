@@ -41,7 +41,8 @@ fun buf_index_close{n:nat}(b: BufN(n)): Buf
 fun bufn_capacity{n:nat}(b: !BufN(n)): int(n)
 fun bufn_len{n:nat}(b: !BufN(n)): [m:nat | m <= n] int(m)
 fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)): void
-fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): int
+(* A byte is 0..255: the value is a static fact for the caller. *)
+fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): [v:nat | v < 256] int(v)
 fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int): void
 fun bufn_get32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i)): int
 fun bufn_set32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: int): void

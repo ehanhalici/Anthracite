@@ -150,50 +150,45 @@ in
   ilt(line, l0) orelse igt(line, l1)
 end
 
-fun find_line_heading_scan {recfuel:nat} .<recfuel>. (
-  fuel: int(recfuel), d: !Doc, i: int, nn: int, st: int, en: int
+fun find_line_heading_scan {i,nn:int | i <= nn} .<nn-i>. (
+  d: !Doc, i: int(i), nn: int(nn), st: int, en: int
 ): NodeKind =
-  if recursion_fuel_available(fuel) then (
-    if ige(i, nn) then KNone
+  if i >= nn then KNone
+  else let
+    val ns = doc_node_start(d, i)
+  in
+    if ige(ns, en) then KNone
     else let
-      val ns = doc_node_start(d, i)
+      val k = doc_node_kind(d, i)
     in
-      if ige(ns, en) then KNone
-      else let
-        val k = doc_node_kind(d, i)
-      in
-        if ige(ns, st) andalso is_heading(k) then k
-        else find_line_heading_scan(fuel - 1, d, iadd(i, 1), nn, st, en)
-      end
+      if ige(ns, st) andalso is_heading(k) then k
+      else find_line_heading_scan(d, i + 1, nn, st, en)
     end
-  ) else KNone
+  end
 
-fun find_line_first_node {recfuel:nat} .<recfuel>. (
-  fuel: int(recfuel), d: !Doc, lo: int, hi: int, st: int
-): int =
-  if recursion_fuel_available(fuel) then (
-    if ige(lo, hi) then lo
-    else let
-      val mid = iadd(lo, idiv(isub(hi, lo), 2))
-    in
-      if ilt(doc_node_start(d, mid), st) then
-        find_line_first_node(fuel - 1, d, iadd(mid, 1), hi, st)
-      else
-        find_line_first_node(fuel - 1, d, lo, mid, st)
-    end
-  ) else lo
+fun find_line_first_node {lo,hi:int | lo <= hi} .<hi-lo>. (
+  d: !Doc, lo: int(lo), hi: int(hi), st: int
+): [r:int | lo <= r; r <= hi] int(r) =
+  if lo >= hi then lo
+  else let
+    val mid = lo + (hi - lo) / 2
+  in
+    if ilt(doc_node_start(d, mid), st) then find_line_first_node(d, mid + 1, hi, st)
+    else find_line_first_node(d, lo, mid, st)
+  end
 
 implement doc_line_heading_kind(d, line) = let
-  val nn = doc_nnodes(d)
+  val [n:int] n = airlock_int(doc_nnodes(d))
   val nlines = doc_nlines(d)
 in
-  if ile(nn, 0) orelse ilt(line, 0) orelse ige(line, nlines) then KNone
+  if n <= 0 then KNone
+  else if ilt(line, 0) orelse ige(line, nlines) then KNone
   else let
     val st = doc_line_start(d, line)
     val en = if ilt(iadd(line, 1), nlines) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
-    val i0 = find_line_first_node(airlock_nat(32), d, 0, nn, st)
+    val i0 = find_line_first_node(d, 0, n, st)
   in
-    find_line_heading_scan(airlock_nat(MAX_REC_FUEL), d, i0, nn, st, en)
+    find_line_heading_scan(d, i0, n, st, en)
   end
 end
 

@@ -137,7 +137,7 @@ in
   if sp <= se then scan_alpha_end_m(d, sp, se) else p
 end
 
-fun math_skip_sp_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e)): int =
+fun math_skip_sp_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e)): [q:int | p <= q; q <= e] int(q) =
   if p < e then (
     if is_math_space(doc_byte(d, p)) then math_skip_sp_m(d, p + 1, e) else p
   ) else p

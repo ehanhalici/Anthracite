@@ -10,19 +10,18 @@ in
   else true
 end
 
-fun find_task_node_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, i: int, n: int
-): int =
-  if recursion_fuel_available(recfuel) then (
-    if i < 0 orelse i >= n then ~1
-    else if is_kind(doc_node_kind(d, i), KTask) then i
-    else let
-      val p = doc_node_parent(d, i)
-    in
-      if ige(p, 0) andalso ilt(p, n) then find_task_node_with_fuel(recfuel - 1, d, p, n)
-      else ~1
-    end
-  ) else ~1
+(* Climbs parent links; a parent always precedes its child in node order
+   (doc_node_add rejects a later parent), so the index i falls each step. *)
+fun find_task_node_up {i:nat} .<i>. (d: !Doc, i: int(i)): int =
+  if is_kind(doc_node_kind(d, i), KTask) then i
+  else let
+    val [p:int] p = airlock_int(doc_node_parent(d, i))
+  in
+    if p >= 0 then (if p < i then find_task_node_up(d, p) else ~1) else ~1
+  end
+
+fun find_task_node(d: !Doc, i: int, n: int): int =
+  if i < 0 orelse i >= n then ~1 else find_task_node_up(d, airlock_nat(i))
 
 fun fold_region_offset_d(d: !Doc, reg: int): int =
   case+ d of
@@ -52,22 +51,20 @@ in
   end
 end
 
-fun deep_toggle_one_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, r: int, nreg: int, owner_l: int, fend_l: int, target_coll: int
+fun deep_toggle_one {r,nreg:int | r <= nreg} .<nreg-r>. (
+  d: !Doc, r: int(r), nreg: int(nreg), owner_l: int, fend_l: int, target_coll: int
 ): void =
-  if recursion_fuel_available(recfuel) then (
-    if r >= nreg then ()
-    else let
-      val o = doc_region_owner(d, r)
+  if r >= nreg then ()
+  else let
+    val o = doc_region_owner(d, r)
+  in
+    if ige(o, owner_l) andalso ilt(o, fend_l) then let
+      val off = fold_region_offset_d(d, r)
+      val () = if ieq(target_coll, 1) then fold_add(d, off) else fold_del(d, off)
     in
-      if ige(o, owner_l) andalso ilt(o, fend_l) then let
-        val off = fold_region_offset_d(d, r)
-        val () = if ieq(target_coll, 1) then fold_add(d, off) else fold_del(d, off)
-      in
-        deep_toggle_one_with_fuel(recfuel - 1, d, iadd(r, 1), nreg, owner_l, fend_l, target_coll)
-      end else deep_toggle_one_with_fuel(recfuel - 1, d, iadd(r, 1), nreg, owner_l, fend_l, target_coll)
-    end
-  ) else ()
+      deep_toggle_one(d, r + 1, nreg, owner_l, fend_l, target_coll)
+    end else deep_toggle_one(d, r + 1, nreg, owner_l, fend_l, target_coll)
+  end
 
 fun toggle_region_subtree(d: !Doc, reg: int): void =
   if reg < 0 then ()
@@ -77,7 +74,8 @@ fun toggle_region_subtree(d: !Doc, reg: int): void =
       val off = fold_region_offset_d(d, reg)
       val target_coll = (if fold_has(d, off) then 0 else 1) : int
       val nreg = doc_region_count(d)
-      val () = deep_toggle_one_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nreg, owner_l, fend_l, target_coll)
+      val [nr:int] nr = airlock_int(nreg)
+      val () = if nr >= 0 then deep_toggle_one(d, 0, nr, owner_l, fend_l, target_coll) else ()
       val () = d_bump_ver(d)
     in
       doc_compute_foldability(d)
@@ -112,7 +110,7 @@ end
 
 implement doc_toggle_task(d, i0) = let
   val n = d_nnodes(d)
-  val i = find_task_node_with_fuel(airlock_nat(MAX_REC_FUEL), d, i0, n)
+  val i = find_task_node(d, i0, n)
 in
   if i < 0 orelse i >= n then ()
   else if not(is_kind(doc_node_kind(d, i), KTask)) then ()

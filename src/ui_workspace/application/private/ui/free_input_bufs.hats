@@ -145,8 +145,32 @@ fun tree_open_defaults(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, open_rows: 
   if igt(n, 0) then tree_open_defaults_m(tree, meta, open_dirs, open_rows, 0, airlock_nat(n))
   else buffer_preserve(open_rows)
 
-fun tree_row_open_state(s: &App_record, row: int): Toggle =
-  tree_open_of_code(buf_get(s.topen, row))
+(* Open state of tree row `row`: one code byte per row; a row beyond the table is
+   closed (explicit), the read is proven by bufn_len <= capacity. *)
+fun tree_open_at_in{c:nat}(b: !BufN(c), row: int): Toggle = let
+  val [l:int] l = bufn_len(b)
+  val [k:int] k = airlock_int(row)
+in
+  if k >= 0 then (if k < l then tree_open_of_code(bufn_get(b, k)) else Off) else Off
+end
+
+fun tree_row_open_state(s: &App_record, row: int): Toggle = let
+  val () = buf_index_var(s.topen)
+  val v = tree_open_at_in(s.topen, row)
+  val () = buf_unindex_var(s.topen)
+in v end
+
+fun tree_open_put_in{c:nat}(b: !BufN(c), row: int, code: int): void = let
+  val [l:int] l = bufn_len(b)
+  val [k:int] k = airlock_int(row)
+in
+  if k >= 0 then (if k < l then bufn_set(b, k, code) else ()) else ()
+end
+
+fun tree_open_put(s: &App_record >> _, row: int, code: int): void = let
+  val () = buf_index_var(s.topen)
+  val () = tree_open_put_in(s.topen, row, code)
+in buf_unindex_var(s.topen) end
 
 fun tree_row_is_open(s: &App_record, row: int): bool =
   is_dir_mark(meta_dir(s.tmeta, row), DirYes) andalso is_on(tree_row_open_state(s, row))
@@ -209,7 +233,7 @@ fun tree_toggle_source(s: &App_record >> _, source: int): void =
     val next = case+ current of | Off() => On | On() => Off
     val () = s.drag := DragNone
     val () = s.dragi := ~1
-    val () = buf_set(s.topen, source, tree_open_code(next))
+    val () = tree_open_put(s, source, tree_open_code(next))
     val () = sync_open_dirs_from_tree(s)
   in
     save_app_session(s)
