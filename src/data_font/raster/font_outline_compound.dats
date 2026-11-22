@@ -27,22 +27,36 @@ fun outline_span(f: !Font, gid: int): SfntSpan = let
   val finish = loca_at(f,iadd(gid,1))
 in @{offset=iadd(font_get_glyf_off(f),start),length=isub(finish,start)} end
 
-fun translate_points {n:nat} .<n>. (
-  n: int(n), f: !Font, i: int, dx: int, dy: int
+fun translate_points {n,i:nat | i + n <= POINT_LIMIT} .<n>. (
+  n: int(n), f: !Font, i: int(i), dx: int, dy: int
 ): void =
   if n = 0 then () else let
     val () = pt_set(f,i,iadd(pt_x(f,i),dx),iadd(pt_y(f,i),dy),pt_on(f,i))
-  in translate_points(n-1,f,iadd(i,1),dx,dy) end
+  in translate_points(n-1,f,i+1,dx,dy) end
 
-fun align_component(f: !Font, placement: ComponentPlacement, parent: int, child: int): void =
+(* The matching points pa and pb come from the component record: one check that pa lies in
+   the parent's points and pb in the child's (below the current count), else no alignment. *)
+fun align_points {c,fin:nat | c <= fin; fin <= POINT_LIMIT} (
+  f: !Font, parent: PointCount, child: int(c), finish: int(fin), pa: int, pb: int
+): void = let
+  val a = airlock_int(pa)
+  val b = airlock_int(pb)
+in
+  if a < parent then ()
+  else if a >= child then ()
+  else if b < child then ()
+  else if b >= finish then ()
+  else translate_points(finish - child,f,child,
+    isub(pt_x(f,a),pt_x(f,b)),isub(pt_y(f,a),pt_y(f,b)))
+end
+
+fun align_component(f: !Font, placement: ComponentPlacement, parent: PointCount, child: PointCount): void =
   if not(placement.points) then () else let
       val finish = font_get_point_count(f)
-      val pa = iadd(parent,placement.first)
-      val pb = iadd(child,placement.second)
-    in if ilt(pa,parent) orelse ige(pa,child) orelse ilt(pb,child) orelse ige(pb,finish)
-      then ()
-      else translate_points(airlock_nat(isub(finish,child)),f,child,
-        isub(pt_x(f,pa),pt_x(f,pb)),isub(pt_y(f,pa),pt_y(f,pb))) end
+    in
+      if finish < child then ()
+      else align_points(f,parent,child,finish,iadd(parent,placement.first),iadd(child,placement.second))
+    end
 
 (* Component glyphs nest at most 8 levels deep: the depth is the first
    measure. Within a level load_glyph > comp_loop > comp_place, and comp_loop
@@ -65,7 +79,7 @@ fun load_glyph {d:nat | d <= 9} .<9-d, 2, 0, 0>. (
 
 and comp_loop {d,k:nat | d <= 8} .<9-d, 1, k, 1>. (
   f: !Font, span: SfntSpan, p: int,
-  xf: GlyphTransform, depth: int(d), parent: int, left: int(k)
+  xf: GlyphTransform, depth: int(d), parent: PointCount, left: int(k)
 ): void =
   if left = 0 then () else case+ component_at(f,span,p) of
   | ~InvalidComponent() => ()
@@ -76,7 +90,7 @@ and comp_loop {d,k:nat | d <= 8} .<9-d, 1, k, 1>. (
 (* The next component starts past this one, inside the bytes still unread. *)
 and comp_advance {d,k:nat | d <= 8} .<9-d, 1, k, 0>. (
   f: !Font, span: SfntSpan, p: int, next: int,
-  xf: GlyphTransform, depth: int(d), parent: int, left: int(k)
+  xf: GlyphTransform, depth: int(d), parent: PointCount, left: int(k)
 ): void =
   if ile(next,p) then () else let
     val step = airlock_pos(isub(next,p))
@@ -85,7 +99,7 @@ and comp_advance {d,k:nat | d <= 8} .<9-d, 1, k, 0>. (
 
 and comp_place {d:nat | d <= 8} .<9-d, 0, 0, 0>. (
   f: !Font, child: GlyphComponent, parent_xf: GlyphTransform,
-  depth: int(d), parent: int
+  depth: int(d), parent: PointCount
 ): void = let
     val base = font_get_point_count(f)
     val xf = glyph_component_transform(parent_xf,child)

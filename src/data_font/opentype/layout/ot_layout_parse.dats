@@ -21,7 +21,7 @@ fun features{kind:int}(b: !Buf,info: OtLayoutInfo,remaining: &int >> _): OtLayou
   case+ ot_features_work(b,info,remaining) of
   | ~Some_vt(e) => LayoutRejected(e) | ~None_vt() => scripts(b,info,remaining)
 fun structure{kind:int}(b: !Buf,info: OtLayoutInfo,domain: OtLayoutDomain(kind),caps: OtGdefCapabilities): OtLayoutRead(kind) = let
-  var remaining: int=MAX_REC_FUEL
+  var remaining: int=OT_WORK_BUDGET
 in case+ ot_lookups_work(b,info,domain,caps,remaining) of
   | ~Some_vt(e) => LayoutRejected(e) | ~None_vt() => features(b,info,remaining) end
 

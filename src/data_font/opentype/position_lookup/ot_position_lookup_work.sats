@@ -6,7 +6,7 @@ fun ot_position_payload_parse(b: !Buf,s: OtSpan,glyphs: int,action: OtLookupKind
 fun ot_position_payload_resolve(b: !Buf,s: OtSpan,glyphs: int,action: OtLookupKind(2)): OtPositionPayloadRead
 fun ot_position_payload_dispose(payload: OtPositionPayload): void
 fun ot_position_payload_bytes(payload: !OtPositionPayload): llint
-fun ot_position_payload_action(payload: !OtPositionPayload): OtLookupKind(2)
+fun ot_position_payload_action(payload: !OtPositionPayload,fallback: OtLookupKind(2)): OtLookupKind(2)
 fun ot_position_payload_charge(payload: !OtPositionPayload,remaining: &int >> _): bool
 fun ot_position_tables_read(b: !Buf,h: OtLookupInfo(2),glyphs: int): OtPositionTablesRead
 fun ot_position_tables_make{n:nat}(rows: list_vt(OtPositionPayload,n),count: int(n)): OtPositionTables(n,n)

@@ -6,6 +6,9 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
-fun contours(f: !Font, ci: int, nends: int, minx: int, maxy: int, sc: double): void
-fun cff_contours(f: !Font, ci: int, nends: int, minx: int, maxy: int, sc: double): void
-fun bbox(f: !Font, i: int, n: int, minx: &int, miny: &int, maxx: &int, maxy: &int): void
+staload "data_font/resources/private/font_storage.sats"
+
+(* Edges of the nends contours / bounding box of the n decoded points. *)
+fun contours(f: !Font, nends: ContourCount, minx: int, maxy: int, sc: double): void
+fun cff_contours(f: !Font, nends: ContourCount, minx: int, maxy: int, sc: double): void
+fun bbox(f: !Font, n: PointCount, minx: &int >> _, miny: &int >> _, maxx: &int >> _, maxy: &int >> _): void

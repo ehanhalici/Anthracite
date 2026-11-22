@@ -56,7 +56,7 @@ implement font_use_fallback_file(f,path) = case+ open_face(path) of
       val () = install_fallback(f,b,info)
       val () = font_note_fallback_path(f,path)
       val () = clear_atlas(f)
-      val () = clear_cache(f,0)
+      val () = clear_cache(f)
       val () = drop_tex(f)
     in true end
 

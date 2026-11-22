@@ -6,12 +6,10 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/definition/gdef_mark_storage.sats"
+(* The encoding is a two-valued flag word written only by encoding_code: 1 = ranges, 0 = list. *)
 fun encoding_code(encoding: OtEncoding): int = case+ encoding of
-  | OtList() => 1 | OtRanges() => 2
-(* Invariant: the code was written by encoding_code in this module (1 or 2), not read from the font. *)
-fun descriptor_exhausted(): OtEncoding = anth_die_box()
-fun encoding_of(code: int): OtEncoding = case+ code of
-  | 1 => OtList() | 2 => OtRanges() | _ => descriptor_exhausted()
+  | OtList() => 0 | OtRanges() => 1
+fun encoding_of(code: int): OtEncoding = if ieq(code, 1) then OtRanges() else OtList()
 
 implement gdef_mark_descriptor_put(b,count,index,c) = let val at=5*index in
   bufn_set32(b,at,c.span.offset); bufn_set32(b,at+1,c.span.length);

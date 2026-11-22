@@ -21,9 +21,13 @@ staload "data_font/raster/private/font_outline_cff.sats"
 #define CFF_OUTLINE_MAX_POINTS 3000
 #define CFF_OUTLINE_MAX_ENDS 512
 
+(* The operand stack holds at most 48 values (of its 64 words) and the subroutine nesting at
+   most 16 frames: both bounds are in the type of the VM state. *)
+typedef CffSp = [s:nat | s <= 48] int(s)
+typedef CffDepth = [d:nat | d <= 16] int(d)
 typedef CffVm = @{
   gid=int, off=int, len=int, pc=int,
-  sp=int, depth=int, nstems=int, have_width=bool,
+  sp=CffSp, depth=CffDepth, nstems=int, have_width=bool,
   x16=int, y16=int, cur_start=int, done=bool
 }
 
@@ -37,14 +41,31 @@ fun fx_round(v: int): int =
   else if ile(v, ~2147450880) then ~32768
   else isub(0, idiv(iadd(isub(0, v), 32768), WORD16_MODULUS))
 
+(* A point beyond the 3000-point glyph limit is not recorded and a contour end beyond the
+   512-entry table is not recorded: both counts stay at their capacity. *)
 fun push_pt(f: !Font, x16: int, y16: int, fl: int): void = let
   val n = font_get_point_count(f)
 in
-  if ige(n, 0) andalso ilt(n, CFF_OUTLINE_MAX_POINTS) then let
+  if n < CFF_OUTLINE_MAX_POINTS then let
     val () = pt_set(f, n, fx_round(x16), fx_round(y16), fl)
   in
-    font_set_point_count(f, iadd(n, 1))
+    font_set_point_count(f, n + 1)
   end else ()
+end
+
+(* A contour of at least two points is closed by recording its end; a shorter one is dropped
+   by truncating the point table back to its start (a truncation never grows the table). *)
+fun record_end(f: !Font, npts: PointCount, nends: ContourCount): void =
+  if nends < CFF_OUTLINE_MAX_ENDS then let
+    val () = end_set(f, nends, npts - 1)
+  in
+    font_set_contour_count(f, nends + 1)
+  end else ()
+
+fun truncate_points(f: !Font, npts: PointCount, cur_start: int): void = let
+  val cs = airlock_int(cur_start)
+in
+  if cs < 0 then () else if cs <= npts then font_set_point_count(f, cs) else ()
 end
 
 fun close_contour(f: !Font, cur_start: int): int =
@@ -52,23 +73,19 @@ fun close_contour(f: !Font, cur_start: int): int =
   else let
     val npts = font_get_point_count(f)
     val nends = font_get_contour_count(f)
-  in
-    if igt(isub(npts, cur_start), 1) andalso ige(nends, 0) andalso ilt(nends, CFF_OUTLINE_MAX_ENDS) then let
-      val () = end_set(f, nends, isub(npts, 1))
-      val () = font_set_contour_count(f, iadd(nends, 1))
-    in ~1 end
-    else let
-      val () = font_set_point_count(f, cur_start)
-    in ~1 end
-  end
+    val () = if igt(isub(npts, cur_start), 1) then record_end(f, npts, nends) else truncate_points(f, npts, cur_start)
+  in ~1 end
 
-fun vm_with_cursor(v: CffVm, sp: int, pc: int, x16: int, y16: int, cs: int, hw: bool): CffVm =
+fun vm_with_cursor(v: CffVm, sp: CffSp, pc: int, x16: int, y16: int, cs: int, hw: bool): CffVm =
   @{gid=v.gid, off=v.off, len=v.len, pc=pc, sp=sp, depth=v.depth,
     nstems=v.nstems, have_width=hw, x16=x16, y16=y16, cur_start=cs, done=v.done}
 
+(* A value pushed onto a full operand stack is dropped (the stack keeps its 48 values). *)
+fun push_value(f: !Font, sp: CffSp, fx: int): CffSp =
+  if sp < 48 then let val () = font_cff_stk_set(f, sp, fx) in sp + 1 end else sp
+
 fun vm_push_op(f: !Font, v: CffVm, fx: int, npc: int): CffVm = let
-  val () = if ilt(v.sp, 48) then font_cff_stk_set(f, v.sp, fx) else ()
-  val nsp = if ilt(v.sp, 48) then iadd(v.sp, 1) else v.sp
+  val nsp = push_value(f, v.sp, fx)
 in
   vm_with_cursor(v, nsp, npc, v.x16, v.y16, v.cur_start, v.have_width)
 end
@@ -97,117 +114,130 @@ in
   @(p3x, p3y)
 end
 
-fun run_rlineto {n:nat} .<n>. (
-  rem: int(n), f: !Font, i: int, sp: int, x16: int, y16: int
+fun run_rlineto {n,i,sp:nat | sp <= 48} .<n>. (
+  rem: int(n), f: !Font, i: int(i), sp: int(sp), x16: int, y16: int
 ): @(int, int) =
   if rem = 0 then @(x16, y16)
-  else if igt(iadd(i, 2), sp) then @(x16, y16)
+  else if i + 2 > sp then @(x16, y16)
   else let
     val nx = iadd(x16, font_cff_stk_get(f, i))
-    val ny = iadd(y16, font_cff_stk_get(f, iadd(i, 1)))
+    val ny = iadd(y16, font_cff_stk_get(f, i + 1))
     val () = push_pt(f, nx, ny, 1)
   in
-    run_rlineto(rem - 1, f, iadd(i, 2), sp, nx, ny)
+    run_rlineto(rem - 1, f, i + 2, sp, nx, ny)
   end
 
-fun run_alt_lineto {n:nat} .<n>. (
-  rem: int(n), f: !Font, i: int, sp: int, is_x: bool, x16: int, y16: int
+fun run_alt_lineto {n,i,sp:nat | sp <= 48} .<n>. (
+  rem: int(n), f: !Font, i: int(i), sp: int(sp), is_x: bool, x16: int, y16: int
 ): @(int, int) =
   if rem = 0 then @(x16, y16)
-  else if ige(i, sp) then @(x16, y16)
+  else if i >= sp then @(x16, y16)
   else let
     val d = font_cff_stk_get(f, i)
     val nx = if is_x then iadd(x16, d) else x16
     val ny = if is_x then y16 else iadd(y16, d)
     val () = push_pt(f, nx, ny, 1)
   in
-    run_alt_lineto(rem - 1, f, iadd(i, 1), sp, not(is_x), nx, ny)
+    run_alt_lineto(rem - 1, f, i + 1, sp, not(is_x), nx, ny)
   end
 
-fun run_rrcurveto {n:nat} .<n>. (
-  rem: int(n), f: !Font, i: int, lim: int, x16: int, y16: int
+fun run_rrcurveto {n,i,lim:nat | lim <= 48} .<n>. (
+  rem: int(n), f: !Font, i: int(i), lim: int(lim), x16: int, y16: int
 ): @(int, int) =
   if rem = 0 then @(x16, y16)
-  else if igt(iadd(i, 6), lim) then @(x16, y16)
+  else if i + 6 > lim then @(x16, y16)
   else let
     val @(nx, ny) = emit_cubic(f, x16, y16,
-      font_cff_stk_get(f, i), font_cff_stk_get(f, iadd(i, 1)),
-      font_cff_stk_get(f, iadd(i, 2)), font_cff_stk_get(f, iadd(i, 3)),
-      font_cff_stk_get(f, iadd(i, 4)), font_cff_stk_get(f, iadd(i, 5)))
+      font_cff_stk_get(f, i), font_cff_stk_get(f, i + 1),
+      font_cff_stk_get(f, i + 2), font_cff_stk_get(f, i + 3),
+      font_cff_stk_get(f, i + 4), font_cff_stk_get(f, i + 5))
   in
-    run_rrcurveto(rem - 1, f, iadd(i, 6), lim, nx, ny)
+    run_rrcurveto(rem - 1, f, i + 6, lim, nx, ny)
   end
 
-fun run_vvcurveto {n:nat} .<n>. (
-  rem: int(n), f: !Font, i: int, sp: int, dx1_first: int, first: bool, x16: int, y16: int
+fun run_vvcurveto {n,i,sp:nat | sp <= 48} .<n>. (
+  rem: int(n), f: !Font, i: int(i), sp: int(sp), dx1_first: int, first: bool, x16: int, y16: int
 ): @(int, int) =
   if rem = 0 then @(x16, y16)
-  else if igt(iadd(i, 4), sp) then @(x16, y16)
+  else if i + 4 > sp then @(x16, y16)
   else let
     val dx1 = if first then dx1_first else 0
     val @(nx, ny) = emit_cubic(f, x16, y16,
       dx1, font_cff_stk_get(f, i),
-      font_cff_stk_get(f, iadd(i, 1)), font_cff_stk_get(f, iadd(i, 2)),
-      0, font_cff_stk_get(f, iadd(i, 3)))
+      font_cff_stk_get(f, i + 1), font_cff_stk_get(f, i + 2),
+      0, font_cff_stk_get(f, i + 3))
   in
-    run_vvcurveto(rem - 1, f, iadd(i, 4), sp, 0, false, nx, ny)
+    run_vvcurveto(rem - 1, f, i + 4, sp, 0, false, nx, ny)
   end
 
-fun run_hhcurveto {n:nat} .<n>. (
-  rem: int(n), f: !Font, i: int, sp: int, dy1_first: int, first: bool, x16: int, y16: int
+fun run_hhcurveto {n,i,sp:nat | sp <= 48} .<n>. (
+  rem: int(n), f: !Font, i: int(i), sp: int(sp), dy1_first: int, first: bool, x16: int, y16: int
 ): @(int, int) =
   if rem = 0 then @(x16, y16)
-  else if igt(iadd(i, 4), sp) then @(x16, y16)
+  else if i + 4 > sp then @(x16, y16)
   else let
     val dy1 = if first then dy1_first else 0
     val @(nx, ny) = emit_cubic(f, x16, y16,
       font_cff_stk_get(f, i), dy1,
-      font_cff_stk_get(f, iadd(i, 1)), font_cff_stk_get(f, iadd(i, 2)),
-      font_cff_stk_get(f, iadd(i, 3)), 0)
+      font_cff_stk_get(f, i + 1), font_cff_stk_get(f, i + 2),
+      font_cff_stk_get(f, i + 3), 0)
   in
-    run_hhcurveto(rem - 1, f, iadd(i, 4), sp, 0, false, nx, ny)
+    run_hhcurveto(rem - 1, f, i + 4, sp, 0, false, nx, ny)
   end
 
 fun emit_alt_cubic(f: !Font, vert: bool, x16: int, y16: int, a0: int, a1: int, a2: int, a3: int, extra: int): @(int, int) =
   if vert then emit_cubic(f, x16, y16, 0, a0, a1, a2, a3, extra)
   else emit_cubic(f, x16, y16, a0, 0, a1, a2, extra, a3)
 
-fun run_alt_curveto {n:nat} .<n>. (
-  rem: int(n), f: !Font, i: int, sp: int, vert: bool, x16: int, y16: int
+(* The optional fifth operand of an alternating curve is the last stack value. *)
+fun alt_extra {i,sp:nat | i + 4 <= sp; sp <= 48} (f: !Font, i: int(i), sp: int(sp)): int =
+  if sp - i = 5 then font_cff_stk_get(f, i + 4) else 0
+
+fun run_alt_curveto {n,i,sp:nat | sp <= 48} .<n>. (
+  rem: int(n), f: !Font, i: int(i), sp: int(sp), vert: bool, x16: int, y16: int
 ): @(int, int) =
   if rem = 0 then @(x16, y16)
-  else if igt(iadd(i, 4), sp) then @(x16, y16)
+  else if i + 4 > sp then @(x16, y16)
   else let
-    val tail = isub(sp, i)
-    val has_extra = ieq(tail, 5)
-    val extra = if has_extra then font_cff_stk_get(f, iadd(i, 4)) else 0
+    val has_extra = (sp - i = 5)
+    val extra = alt_extra(f, i, sp)
     val @(nx, ny) = emit_alt_cubic(f, vert, x16, y16,
-      font_cff_stk_get(f, i), font_cff_stk_get(f, iadd(i, 1)),
-      font_cff_stk_get(f, iadd(i, 2)), font_cff_stk_get(f, iadd(i, 3)), extra)
-    val step = if has_extra then 5 else 4
+      font_cff_stk_get(f, i), font_cff_stk_get(f, i + 1),
+      font_cff_stk_get(f, i + 2), font_cff_stk_get(f, i + 3), extra)
   in
-    run_alt_curveto(rem - 1, f, iadd(i, step), sp, not(vert), nx, ny)
+    if has_extra then run_alt_curveto(rem - 1, f, i + 5, sp, not(vert), nx, ny)
+    else run_alt_curveto(rem - 1, f, i + 4, sp, not(vert), nx, ny)
   end
 
-fun run_rcurveline(f: !Font, v: CffVm): CffVm =
-  if ilt(v.sp, 2) then vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, v.have_width)
-  else let
-    val clim = isub(v.sp, 2)
-    val @(cx, cy) = run_rrcurveto(airlock_nat(imax(0, v.sp)), f, 0, clim, v.x16, v.y16)
-    val @(nx, ny) = run_rlineto(1, f, clim, v.sp, cx, cy)
-  in
-    vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width)
-  end
+fun run_rcurveline_at {sp:nat | 2 <= sp; sp <= 48} (f: !Font, v: CffVm, sp: int(sp)): CffVm = let
+  val clim = sp - 2
+  val @(cx, cy) = run_rrcurveto(sp, f, 0, clim, v.x16, v.y16)
+  val @(nx, ny) = run_rlineto(1, f, clim, sp, cx, cy)
+in
+  vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width)
+end
 
-fun run_rlinecurve(f: !Font, v: CffVm): CffVm =
-  if ilt(v.sp, 6) then vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, v.have_width)
-  else let
-    val llim = isub(v.sp, 6)
-    val @(lx, ly) = run_rlineto(airlock_nat(imax(0, v.sp)), f, 0, llim, v.x16, v.y16)
-    val @(nx, ny) = run_rrcurveto(1, f, llim, v.sp, lx, ly)
-  in
-    vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width)
-  end
+fun run_rcurveline(f: !Font, v: CffVm): CffVm = let
+  val sp = v.sp
+in
+  if sp < 2 then vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, v.have_width)
+  else run_rcurveline_at(f, v, sp)
+end
+
+fun run_rlinecurve_at {sp:nat | 6 <= sp; sp <= 48} (f: !Font, v: CffVm, sp: int(sp)): CffVm = let
+  val llim = sp - 6
+  val @(lx, ly) = run_rlineto(sp, f, 0, llim, v.x16, v.y16)
+  val @(nx, ny) = run_rrcurveto(1, f, llim, sp, lx, ly)
+in
+  vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width)
+end
+
+fun run_rlinecurve(f: !Font, v: CffVm): CffVm = let
+  val sp = v.sp
+in
+  if sp < 6 then vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, v.have_width)
+  else run_rlinecurve_at(f, v, sp)
+end
 
 fun run_flex_pair(f: !Font, x16: int, y16: int,
   dx1: int, dy1: int, dx2: int, dy2: int, dx3: int, dy3: int,
@@ -217,7 +247,7 @@ in
   emit_cubic(f, mx, my, dx4, dy4, dx5, dy5, dx6, dy6)
 end
 
-fun sk(f: !Font, k: int): int = font_cff_stk_get(f, k)
+fun sk {k:nat | k < 64} (f: !Font, k: int(k)): int = font_cff_stk_get(f, k)
 
 fun run_flex1(f: !Font, v: CffVm): CffVm =
   if ilt(v.sp, 11) then vm_with_cursor(v, 0, iadd(v.pc, 2), v.x16, v.y16, v.cur_start, v.have_width)
@@ -260,42 +290,55 @@ fun run_op2(f: !Font, v: CffVm): CffVm =
 fun lookup_subr_span(f: !Font, gid: int, is_global: bool, bidx: int): SfntOptional =
   if is_global then font_cff_gsubr_span(f, bidx) else font_cff_lsubr_span(f, gid, bidx)
 
-fun vm_call_subr(f: !Font, v: CffVm, is_global: bool): CffVm =
-  if ile(v.sp, 0) orelse ige(v.depth, 16) then
-    vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, v.have_width)
-  else let
-    val nsp = isub(v.sp, 1)
-    val raw = font_cff_stk_get(f, nsp)
-    val idx = idiv(raw, WORD16_MODULUS)
-    val cnt = if is_global then font_cff_gsubr_count(f) else font_cff_lsubr_count(f, v.gid)
-    val bidx = iadd(idx, sfnt_cff_subr_bias(cnt))
-  in case+ lookup_subr_span(f, v.gid, is_global, bidx) of
-    | ~NoSfntTable() => vm_with_cursor(v, nsp, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, v.have_width)
-    | ~HasSfntTable(span) => let
-        val () = font_cff_ret_set(f, v.depth, 0, v.off)
-        val () = font_cff_ret_set(f, v.depth, 1, v.len)
-        val () = font_cff_ret_set(f, v.depth, 2, iadd(v.pc, 1))
-      in
-        @{gid=v.gid, off=span.offset, len=span.length, pc=0, sp=nsp, depth=iadd(v.depth, 1),
-          nstems=v.nstems, have_width=v.have_width, x16=v.x16, y16=v.y16, cur_start=v.cur_start, done=false}
-      end
-  end
+fun call_subr_at {sp,d:nat | 1 <= sp; sp <= 48; d < 16} (f: !Font, v: CffVm, is_global: bool, sp: int(sp), depth: int(d)): CffVm = let
+  val nsp = sp - 1
+  val raw = font_cff_stk_get(f, nsp)
+  val idx = idiv(raw, WORD16_MODULUS)
+  val cnt = if is_global then font_cff_gsubr_count(f) else font_cff_lsubr_count(f, v.gid)
+  val bidx = iadd(idx, sfnt_cff_subr_bias(cnt))
+in case+ lookup_subr_span(f, v.gid, is_global, bidx) of
+  | ~NoSfntTable() => vm_with_cursor(v, nsp, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, v.have_width)
+  | ~HasSfntTable(span) => let
+      val () = font_cff_ret_set(f, depth, 0, v.off)
+      val () = font_cff_ret_set(f, depth, 1, v.len)
+      val () = font_cff_ret_set(f, depth, 2, iadd(v.pc, 1))
+    in
+      @{gid=v.gid, off=span.offset, len=span.length, pc=0, sp=nsp, depth=depth + 1,
+        nstems=v.nstems, have_width=v.have_width, x16=v.x16, y16=v.y16, cur_start=v.cur_start, done=false}
+    end
+end
 
-fun vm_ret_subr(f: !Font, v: CffVm): CffVm =
-  if ile(v.depth, 0) then let
+fun vm_call_subr(f: !Font, v: CffVm, is_global: bool): CffVm = let
+  val sp = v.sp
+  val depth = v.depth
+in
+  if sp <= 0 then
+    vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, v.have_width)
+  else if depth >= 16 then
+    vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, v.have_width)
+  else call_subr_at(f, v, is_global, sp, depth)
+end
+
+fun ret_frame {d:nat | 1 <= d; d <= 16} (f: !Font, v: CffVm, depth: int(d)): CffVm = let
+  val nd = depth - 1
+  val roff = font_cff_ret_get(f, nd, 0)
+  val rlen = font_cff_ret_get(f, nd, 1)
+  val rpc = font_cff_ret_get(f, nd, 2)
+in
+  @{gid=v.gid, off=roff, len=rlen, pc=rpc, sp=v.sp, depth=nd,
+    nstems=v.nstems, have_width=v.have_width, x16=v.x16, y16=v.y16, cur_start=v.cur_start, done=false}
+end
+
+fun vm_ret_subr(f: !Font, v: CffVm): CffVm = let
+  val depth = v.depth
+in
+  if depth <= 0 then let
     val cs = close_contour(f, v.cur_start)
   in
     @{gid=v.gid, off=v.off, len=v.len, pc=v.len, sp=0, depth=0,
       nstems=v.nstems, have_width=v.have_width, x16=v.x16, y16=v.y16, cur_start=cs, done=true}
-  end else let
-    val nd = isub(v.depth, 1)
-    val roff = font_cff_ret_get(f, nd, 0)
-    val rlen = font_cff_ret_get(f, nd, 1)
-    val rpc = font_cff_ret_get(f, nd, 2)
-  in
-    @{gid=v.gid, off=roff, len=rlen, pc=rpc, sp=v.sp, depth=nd,
-      nstems=v.nstems, have_width=v.have_width, x16=v.x16, y16=v.y16, cur_start=v.cur_start, done=false}
-  end
+  end else ret_frame(f, v, depth)
+end
 
 fun vm_stems(v: CffVm, is_mask: bool): CffVm = let
   val nst = iadd(v.nstems, idiv(v.sp, 2))
@@ -306,37 +349,64 @@ in
     nstems=nst, have_width=true, x16=v.x16, y16=v.y16, cur_start=v.cur_start, done=false}
 end
 
-fun vm_curve_or_line(f: !Font, v: CffVm, b0: int): CffVm =
+(* With an odd operand count the first operand of vv/hh curves is the extra leading delta. *)
+fun odd_start(sp: CffSp): [i:nat | i <= 1] int(i) = if ieq(imod(sp, 4), 1) then 1 else 0
+
+fun vm_vvcurve(f: !Font, v: CffVm, sp: CffSp): CffVm = let
+  val start_i = odd_start(sp)
+  val dx1 = if start_i = 1 then font_cff_stk_get(f, 0) else 0
+  val @(nx, ny) = run_vvcurveto(sp, f, start_i, sp, dx1, true, v.x16, v.y16)
+in vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width) end
+
+fun vm_hhcurve(f: !Font, v: CffVm, sp: CffSp): CffVm = let
+  val start_i = odd_start(sp)
+  val dy1 = if start_i = 1 then font_cff_stk_get(f, 0) else 0
+  val @(nx, ny) = run_hhcurveto(sp, f, start_i, sp, dy1, true, v.x16, v.y16)
+in vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width) end
+
+fun vm_curve_or_line(f: !Font, v: CffVm, b0: int): CffVm = let
+  val sp = v.sp
+in
   if ieq(b0, 5) then let
-    val @(nx, ny) = run_rlineto(airlock_nat(imax(0, v.sp)), f, 0, v.sp, v.x16, v.y16)
+    val @(nx, ny) = run_rlineto(sp, f, 0, sp, v.x16, v.y16)
   in vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width) end
   else if ieq(b0, 6) then let
-    val @(nx, ny) = run_alt_lineto(airlock_nat(imax(0, v.sp)), f, 0, v.sp, true, v.x16, v.y16)
+    val @(nx, ny) = run_alt_lineto(sp, f, 0, sp, true, v.x16, v.y16)
   in vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width) end
   else if ieq(b0, 7) then let
-    val @(nx, ny) = run_alt_lineto(airlock_nat(imax(0, v.sp)), f, 0, v.sp, false, v.x16, v.y16)
+    val @(nx, ny) = run_alt_lineto(sp, f, 0, sp, false, v.x16, v.y16)
   in vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width) end
   else if ieq(b0, 8) then let
-    val @(nx, ny) = run_rrcurveto(airlock_nat(imax(0, v.sp)), f, 0, v.sp, v.x16, v.y16)
+    val @(nx, ny) = run_rrcurveto(sp, f, 0, sp, v.x16, v.y16)
   in vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width) end
   else if ieq(b0, 24) then run_rcurveline(f, v)
   else if ieq(b0, 25) then run_rlinecurve(f, v)
-  else if ieq(b0, 26) then let
-    val odd = ieq(imod(v.sp, 4), 1)
-    val start_i = if odd then 1 else 0
-    val dx1 = if odd then font_cff_stk_get(f, 0) else 0
-    val @(nx, ny) = run_vvcurveto(airlock_nat(imax(0, v.sp)), f, start_i, v.sp, dx1, true, v.x16, v.y16)
-  in vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width) end
-  else if ieq(b0, 27) then let
-    val odd = ieq(imod(v.sp, 4), 1)
-    val start_i = if odd then 1 else 0
-    val dy1 = if odd then font_cff_stk_get(f, 0) else 0
-    val @(nx, ny) = run_hhcurveto(airlock_nat(imax(0, v.sp)), f, start_i, v.sp, dy1, true, v.x16, v.y16)
-  in vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width) end
+  else if ieq(b0, 26) then vm_vvcurve(f, v, sp)
+  else if ieq(b0, 27) then vm_hhcurve(f, v, sp)
   else if ieq(b0, 30) orelse ieq(b0, 31) then let
-    val @(nx, ny) = run_alt_curveto(airlock_nat(imax(0, v.sp)), f, 0, v.sp, ieq(b0, 30), v.x16, v.y16)
+    val @(nx, ny) = run_alt_curveto(sp, f, 0, sp, ieq(b0, 30), v.x16, v.y16)
   in vm_with_cursor(v, 0, iadd(v.pc, 1), nx, ny, v.cur_start, v.have_width) end
   else vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, v.have_width)
+end
+
+(* The first operand of a moveto is skipped when it is the leading width. *)
+fun arg_base(have_width: bool, sp: CffSp, threshold: int): [b:nat | b <= 1] int(b) =
+  if not(have_width) andalso igt(sp, threshold) then 1 else 0
+
+fun vm_moveto_xy(f: !Font, v: CffVm): CffVm =
+  if ilt(v.sp, 2) then vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, true)
+  else let val b = arg_base(v.have_width, v.sp, 2)
+  in cff_moveto(f, v, font_cff_stk_get(f, b), font_cff_stk_get(f, b + 1)) end
+
+fun vm_moveto_x(f: !Font, v: CffVm): CffVm =
+  if ilt(v.sp, 1) then vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, true)
+  else let val b = arg_base(v.have_width, v.sp, 1)
+  in cff_moveto(f, v, font_cff_stk_get(f, b), 0) end
+
+fun vm_moveto_y(f: !Font, v: CffVm): CffVm =
+  if ilt(v.sp, 1) then vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, true)
+  else let val b = arg_base(v.have_width, v.sp, 1)
+  in cff_moveto(f, v, 0, font_cff_stk_get(f, b)) end
 
 fun vm_step_op(f: !Font, v: CffVm, b0: int): CffVm =
   if ieq(b0, 1) orelse ieq(b0, 3) orelse ieq(b0, 18) orelse ieq(b0, 23) then vm_stems(v, false)
@@ -348,19 +418,10 @@ fun vm_step_op(f: !Font, v: CffVm, b0: int): CffVm =
   else if ieq(b0, 14) then let val cs = close_contour(f, v.cur_start) in
     @{gid=v.gid, off=v.off, len=v.len, pc=v.len, sp=0, depth=0,
       nstems=v.nstems, have_width=true, x16=v.x16, y16=v.y16, cur_start=cs, done=true} end
-  else if ieq(b0, 21) then (
-    if ilt(v.sp, 2) then vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, true)
-    else let val b = if not(v.have_width) andalso igt(v.sp, 2) then 1 else 0
-    in cff_moveto(f, v, font_cff_stk_get(f, b), font_cff_stk_get(f, iadd(b, 1))) end
-  ) else if ieq(b0, 22) then (
-    if ilt(v.sp, 1) then vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, true)
-    else let val b = if not(v.have_width) andalso igt(v.sp, 1) then 1 else 0
-    in cff_moveto(f, v, font_cff_stk_get(f, b), 0) end
-  ) else if ieq(b0, 4) then (
-    if ilt(v.sp, 1) then vm_with_cursor(v, 0, iadd(v.pc, 1), v.x16, v.y16, v.cur_start, true)
-    else let val b = if not(v.have_width) andalso igt(v.sp, 1) then 1 else 0
-    in cff_moveto(f, v, 0, font_cff_stk_get(f, b)) end
-  ) else vm_curve_or_line(f, v, b0)
+  else if ieq(b0, 21) then vm_moveto_xy(f, v)
+  else if ieq(b0, 22) then vm_moveto_x(f, v)
+  else if ieq(b0, 4) then vm_moveto_y(f, v)
+  else vm_curve_or_line(f, v, b0)
 
 fun vm_step_byte(f: !Font, v: CffVm): CffVm = let
   val at = iadd(v.off, v.pc)
@@ -386,14 +447,22 @@ in
 end
 
 
-fun cff_vm_run {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), f: !Font, v: CffVm
-): void =
-  if recursion_fuel_available(recfuel) then (
-    if v.done then ()
-    else if ige(v.pc, v.len) then cff_vm_run(recfuel - 1, f, vm_ret_subr(f, v))
-    else cff_vm_run(recfuel - 1, f, vm_step_byte(f, v))
-  ) else ()
+(* Execution budget for untrusted charstring programs: every executed step
+   (operand push or operator) spends one unit; the static budget is the
+   termination metric and an exhausted budget rejects the glyph. *)
+#define CFF_OPERATION_BUDGET 4194304
+
+fun cff_vm_run {k:nat} .<k>. (budget: int(k), f: !Font, v: CffVm): bool =
+  if v.done then true
+  else if budget = 0 then false
+  else if ige(v.pc, v.len) then cff_vm_run(budget - 1, f, vm_ret_subr(f, v))
+  else cff_vm_run(budget - 1, f, vm_step_byte(f, v))
+
+fun reject_cff_outline(f: !Font): void = let
+  val () = font_set_point_count(f, 0)
+in
+  font_set_contour_count(f, 0)
+end
 
 implement load_cff_outline(f, gid) = let
   val () = font_set_point_count(f, 0)
@@ -408,7 +477,8 @@ in
         sp=0, depth=0, nstems=0, have_width=false,
         x16=0, y16=0, cur_start= ~1, done=false
       }
+      val finished = cff_vm_run(CFF_OPERATION_BUDGET, f, v0)
     in
-      cff_vm_run(airlock_nat(MAX_REC_FUEL), f, v0)
+      if finished then () else reject_cff_outline(f)
     end
 end

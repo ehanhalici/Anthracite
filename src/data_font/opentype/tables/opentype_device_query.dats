@@ -13,7 +13,7 @@ fun delta_at(b: !Buf,d: OtDeviceInfo,index: int): int = let
   val read_bits=ot_packing_bits(d.packing)
   val per_word=idiv(16,read_bits)
   val word=ot_u16(b,d.span,iadd(6,imul(idiv(index,per_word),2)))
-  val shift=isub(16,imul(iadd(imod(index,per_word),1),read_bits))
+  val shift=ot_mod16(isub(16,imul(iadd(imod(index,per_word),1),read_bits)))
   val base=ot_packing_base(d.packing)
   val raw=imod(idiv(word,ot_power2(shift)),base)
 in if ige(raw,idiv(base,2)) then isub(raw,base) else raw end

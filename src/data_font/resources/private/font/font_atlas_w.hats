@@ -28,7 +28,9 @@ implement put_file(f, b) =
 implement file_u8(f, o) =
   case+ f of
   | @FONT(s) => let
+      val () = buf_index_var(s.file)
       val v = u8(s.file, o)
+      val () = buf_unindex_var(s.file)
     in
       fold@(f); v
     end
@@ -36,7 +38,9 @@ implement file_u8(f, o) =
 implement file_u16(f, o) =
   case+ f of
   | @FONT(s) => let
+      val () = buf_index_var(s.file)
       val v = u16(s.file, o)
+      val () = buf_unindex_var(s.file)
     in
       fold@(f); v
     end
@@ -44,7 +48,9 @@ implement file_u16(f, o) =
 fun file_u32(f: !Font, o: int): int =
   case+ f of
   | @FONT(s) => let
+      val () = buf_index_var(s.file)
       val v = u32(s.file, o)
+      val () = buf_unindex_var(s.file)
     in
       fold@(f); v
     end
@@ -52,16 +58,22 @@ fun file_u32(f: !Font, o: int): int =
 implement file_i16(f, o) =
   case+ f of
   | @FONT(s) => let
+      val () = buf_index_var(s.file)
       val v = i16(s.file, o)
+      val () = buf_unindex_var(s.file)
     in
       fold@(f); v
     end
 
 
+fun zero_atlas(b: !BufN(FONT_ATLAS_BYTES)): void = let
+  val () = zero_words(b, 0, 262144)
+in bufn_set_len(b, 0) end
+
 implement clear_atlas(f) =
   case+ f of
   | @FONT(s) => let
-      val () = buf_zero(s.atlas)
+      val () = zero_atlas(s.atlas)
       val () = s.pen_x := 2
       val () = s.pen_y := 2
       val () = s.row_h := 0
@@ -98,26 +110,27 @@ fun swap_fb_loca(f: !Font): void =
       fold@(f)
     end
 
-(* Invariant: the fallback swap is always paired, so fb_file holds the swapped-out source. *)
-fun missing_fallback(): Buf = anth_die_box()
-
-fun fallback_source(file: Option_vt(Buf)): Buf = case+ file of
-  | ~Some_vt(b) => b | ~None_vt() => missing_fallback()
-
-fun swap_fb_source(f: !Font): void = case+ f of
+(* The face fields swap with the fallback only when a fallback source is installed; the result says
+   whether the swap happened, so the callers never swap half a face. *)
+fun swap_fb_source(f: !Font): bool = case+ f of
   | @FONT(s) => let
       val fb = s.fb_file
-      val source = fallback_source(fb)
-      val previous = s.file
-      val () = s.file := source
-      val () = s.fb_file := Some_vt(previous)
-      val ti = s.info; val () = s.info := s.fb_info; val () = s.fb_info := ti
-      val tc = s.cff_ctx; val () = s.cff_ctx := s.fb_cff_ctx; val () = s.fb_cff_ctx := tc
-      val tk = s.kern_off; val () = s.kern_off := s.fb_kern; val () = s.fb_kern := tk
-    in fold@(f) end
+    in
+      case+ fb of
+      | ~Some_vt(source) => let
+          val previous = s.file
+          val () = s.file := source
+          val () = s.fb_file := Some_vt(previous)
+          val ti = s.info; val () = s.info := s.fb_info; val () = s.fb_info := ti
+          val tc = s.cff_ctx; val () = s.cff_ctx := s.fb_cff_ctx; val () = s.fb_cff_ctx := tc
+          val tk = s.kern_off; val () = s.kern_off := s.fb_kern; val () = s.fb_kern := tk
+        in fold@(f); true end
+      | ~None_vt() => let
+          val () = s.fb_file := None_vt()
+        in fold@(f); false end
+    end
 
-implement swap_fb(f) = let
-  val () = swap_fb_source(f)
+fun swap_fb_fields(f: !Font): void = let
 in
   case+ f of
   | @FONT(s) => let
@@ -135,6 +148,8 @@ in
       swap_fb_loca(f)
     end
 end
+
+implement swap_fb(f) = if swap_fb_source(f) then swap_fb_fields(f) else ()
 
 
 (* The CFF context is built on the font blob, which then moves on to the Font. *)
@@ -216,9 +231,9 @@ implement pt_set(f, i, x, y, on) = let
   val () =
     case+ f of
     | @FONT(s) => let
-        val () = bufn_set32(s.xs, airlock_below(i, FONT_POINT_WORDS), x)
-        val () = bufn_set32(s.ys, airlock_below(i, FONT_POINT_WORDS), y)
-        val () = bufn_set(s.fl, airlock_below(i, FONT_FLAG_BYTES), on)
+        val () = bufn_set32(s.xs, i, x)
+        val () = bufn_set32(s.ys, i, y)
+        val () = bufn_set(s.fl, i, on)
       in
         fold@(f)
       end

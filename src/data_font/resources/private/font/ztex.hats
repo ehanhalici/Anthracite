@@ -1,18 +1,29 @@
 fun ztex(): uint = u_zero()
 
-fun u8(b: !Buf, o: int): int =
-  if o < 0 then 0 else buf_get(b, o)
+(* The words are cleared one by one: 4*i+4 <= c holds from the invariant i + r = c/4. *)
+fun zero_words {c:nat}{i,r:nat | 4*(i+r) <= c} .<r>. (b: !BufN(c), i: int(i), r: int(r)): void =
+  if r = 0 then () else let val () = bufn_set32(b, i, 0) in zero_words(b, i + 1, r - 1) end
 
-fun u16(b: !Buf, o: int): int = u8(b, o) * 256 + u8(b, o + 1)
+(* The font blob is read through its indexed view: an offset is parsed once against the
+   capacity (a table that points past the end of the file reads as 0, so the truncated
+   structure fails its own validation) and the byte read itself is proven. *)
+fun u8 {c:nat} (b: !BufN(c), o: int): int = let
+  val k = airlock_int(o)
+  val cap = bufn_capacity(b)
+in
+  if k < 0 then 0 else if k < cap then bufn_get(b, k) else 0
+end
 
-fun u32(b: !Buf, o: int): int = let
+fun u16 {c:nat} (b: !BufN(c), o: int): int = u8(b, o) * 256 + u8(b, o + 1)
+
+fun u32 {c:nat} (b: !BufN(c), o: int): int = let
   val hi = u16(b, o)
   val lo = u16(b, o + 2)
 in
   anth_u32(hi, lo)
 end
 
-fun i16(b: !Buf, o: int): int = let
+fun i16 {c:nat} (b: !BufN(c), o: int): int = let
   val v = u16(b, o)
 in
   if v >= WORD16_SIGN_BIT then v - WORD16_MODULUS else v
@@ -20,7 +31,7 @@ end
 
 implement font_open() = FONT(@{
   file= buf_make(FONT_OPEN_FILE_INITIAL_BYTES), fb_file= None_vt(), info= sfnt_metadata_empty(), fb_info= sfnt_metadata_empty()
-, atlas= buf_make(FONT_ATLAS_WIDTH_PIXELS * FONT_ATLAS_HEIGHT_PIXELS), cache= bufn_make(FONT_CACHE_BYTES)
+, atlas= bufn_make(FONT_ATLAS_BYTES), cache= bufn_make(FONT_CACHE_BYTES)
 , xs= bufn_make(FONT_POINT_BYTES), ys= bufn_make(FONT_POINT_BYTES), fl= bufn_make(FONT_FLAG_BYTES)
 , ends= bufn_make(FONT_END_BYTES), edges= bufn_make(FONT_EDGE_BYTES), cov= bufn_make(FONT_COVERAGE_BYTES)
 , px= 16, units= 0, asc= 0, desc= 0, lgap= 0
@@ -54,7 +65,7 @@ implement font_free(f) = let
   val () = release_fallback(s.fb_file)
   val () = buf_free(s.primary_path)
   val () = buf_free(s.fallback_path)
-  val () = buf_free(s.atlas)
+  val () = bufn_free(s.atlas)
   val () = bufn_free(s.cache)
   val () = bufn_free(s.xs)
   val () = bufn_free(s.ys)

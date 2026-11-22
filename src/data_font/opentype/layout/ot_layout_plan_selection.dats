@@ -49,7 +49,7 @@ implement ot_plan_selection_dispose(selected) = let val+ ~OtFeatureSelection(fla
 fun cost {n,f,i,c:nat | i+n == f; f <= c} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,flags: !BufN(c),all: int(f),i: int(i),total: int): int =
   if n = 0 then total else let
     val extra=if ieq(bufn_get(flags,i),0) then 0 else let val f=ot_feature_at(b,info,i) in iadd(f.count,1) end
-  in if igt(extra,isub(MAX_REC_FUEL,total)) then ~1
+  in if igt(extra,isub(OT_WORK_BUDGET,total)) then ~1
     else cost(n-1,b,info,flags,all,i+1,iadd(total,extra)) end
 implement ot_plan_reference_cost(b,info,selected) = let val+ OtFeatureSelection(flags,f)=selected
 in cost(f,b,info,flags,f,0,0) end

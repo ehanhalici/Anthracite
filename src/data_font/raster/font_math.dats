@@ -37,8 +37,17 @@ implement iround(d) = let val c = font_finite(d) in
   else 0 - n_d2i(n_floor((0.0 - c) + 0.5))
 end
 
+fun mod_nat {m:pos}{a:nat} (a: int(a), m: int(m)): [r:nat | r < m] int(r) = let
+  val (_ | r) = g1int_nmod2(a, m)
+in r end
+
 implement font_mod(a, m) = let
-  val r = a - idiv(a, m) * m
+  val a1 = airlock_int(a)
 in
-  if r < 0 then r + m else r
+  if a1 >= 0 then mod_nat(a1, m)
+  else let
+    val r = mod_nat(~a1, m)
+  in
+    if r = 0 then 0 else m - r
+  end
 end

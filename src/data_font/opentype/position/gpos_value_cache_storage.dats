@@ -12,7 +12,7 @@ staload "data_font/opentype/position/gpos_value_cache_types.sats"
 staload "data_font/opentype/position/gpos_value_cache.sats"
 implement ot_value_cache_capacity(count) = let
   val bytes=g0uint2int_size_int(sizeof<OtValueInfo>)
-in ige(count,0) andalso ile(count,idiv(MAX_REC_FUEL,bytes)) end
+in ige(count,0) andalso ile(count,idiv(OT_WORK_BUDGET,bytes)) end
 implement ot_value_cache_make(count) = let
   val rows=arrayptr_make_elt<OtValueInfo>(g1int2uint_int_size(count),ot_value_zero())
 in OtValueCache(rows,count,0) end

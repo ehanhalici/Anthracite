@@ -1,7 +1,5 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 staload "os/fs.sats"
-(* Invariant: feature tag lists are compile-time literals that always parse. *)
-fun shape_literal_failed(): int = anth_die_int()
 (* Byte index i < c holds from the invariant i + left <= c. *)
 fun copy{c,i,n:nat | i+n <= c} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void =
   if left = 0 then () else let val ()=bufn_set(b,index,c_str_byte(text,index))
@@ -14,7 +12,7 @@ fun feature_set(text: string): OtFeatureSetRead = let
   val ()=copy(size,text,b,0) val ()=bufn_set_len(b,size)
 in ot_feature_set_parse(buf_index_close(b)) end
 fun contains(tag: OtTag,text: string): bool = case+ feature_set(text) of
-  | ~FeatureSetRejected(e) => let val failed=shape_literal_failed() in ieq(failed,1) end
+  | ~FeatureSetRejected(e) => false (* an unparsable tag list names no tag *)
   | ~FeatureSetAccepted(set) => let val result=ot_feature_set_contains(set,tag)
     val ()=ot_feature_set_dispose(set) in result end
 fun required_stage{kind:int}{n:nat} .<n>. (left: int(n),domain: OtLayoutDomain(kind),r: OtShapeRequest,

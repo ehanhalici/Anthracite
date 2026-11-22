@@ -24,5 +24,5 @@ fun read{n,k:nat} .<n>. (left: int(n),b: !Buf,h: OtLookupInfo(2),glyphs: int,
     then read(left-1,b,h,glyphs,list_vt_cons(p,xs),count+1,remaining)
     else let val ()=ot_position_payload_dispose(p) and ()=ot_position_payload_list_dispose(xs)
       in PositionTablesRejected(ot_error(OtCapacity(),h.span)) end
-implement ot_position_tables_read(b,h,glyphs) = let var remaining: int=MAX_REC_FUEL
+implement ot_position_tables_read(b,h,glyphs) = let var remaining: int=OT_WORK_BUDGET
 in read(airlock_nat(h.count),b,h,glyphs,list_vt_nil(),0,remaining) end

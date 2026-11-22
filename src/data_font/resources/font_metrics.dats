@@ -48,7 +48,7 @@ implement store_ttf_metrics(f) = let
   val () = font_set_ascender_px(f, ttf_ascent_px(px, units, asc))
   val () = font_set_has_ttf(f, On())
   val () = clear_atlas(f)
-  val () = clear_cache(f, 0)
+  val () = clear_cache(f)
   val () = drop_tex(f)
 in
 end

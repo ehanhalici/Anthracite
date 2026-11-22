@@ -52,5 +52,5 @@ implement ot_features_work(b,info,remaining) =
     | ~Some_vt(e) => Some_vt(e)
     | ~None_vt() => ot_feature_variations_validate(b,info,remaining)
 
-implement ot_features_validate(b,info) = let var remaining: int=MAX_REC_FUEL in
+implement ot_features_validate(b,info) = let var remaining: int=OT_WORK_BUDGET in
   ot_features_work(b,info,remaining) end

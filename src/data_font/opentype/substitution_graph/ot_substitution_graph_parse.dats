@@ -19,4 +19,4 @@ fun read{n,k:nat} .<n>. (left: int(n),b: !Buf,info: OtLayoutInfo,font: int,glyph
 implement ot_substitution_graph_parse(b,table,font,glyphs) = let val info=ot_layout_info(table)
 in if ilt(font,0) orelse not(ot_glyph_domain_valid(glyphs)) then SubstitutionGraphRejected(ot_error(OtGlyphDomain(),info.span))
   else read(airlock_nat(info.lookupCount),b,info,font,glyphs,list_vt_nil(),0,
-    @{back=0,input=1,look=0},g0int2int_int_llint(MAX_REC_FUEL)) end
+    @{back=0,input=1,look=0},g0int2int_int_llint(OT_WORK_BUDGET)) end

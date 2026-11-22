@@ -33,5 +33,5 @@ implement gsub_sequences_parse_work(b,s,glyphs,domain,remaining) =
   in if not(ot_rows_fit(s,6,count,2)) then SequencesRejected(ot_error(OtBounds(),s))
     else if not(ot_layout_charge(remaining,iadd(count,1))) then SequencesRejected(ot_error(OtCapacity(),s))
     else covered(b,s,glyphs,count,domain,remaining) end
-implement gsub_sequences_parse(b,s,glyphs,domain) = let var remaining: int=MAX_REC_FUEL in
+implement gsub_sequences_parse(b,s,glyphs,domain) = let var remaining: int=OT_WORK_BUDGET in
   gsub_sequences_parse_work(b,s,glyphs,domain,remaining) end
