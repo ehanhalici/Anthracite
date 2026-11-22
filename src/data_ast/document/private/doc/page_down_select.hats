@@ -1,13 +1,13 @@
-fun page_down_select_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, k: int, nlines: int): void =
-  if recursion_fuel_available(recfuel) then (
+fun page_down_select_left {k:nat} .<k>. (left: int(k), d: !Doc, k: int, nlines: int): void =
+  if left = 0 then () else (
     if k < nlines then let
       val () = doc_down_select(d)
     in
-      page_down_select_with_fuel(recfuel - 1, d, iadd(k, 1), nlines)
+      page_down_select_left(left - 1, d, iadd(k, 1), nlines)
     end else ()
-  ) else page_down_select_fuel_exhausted(d, k, nlines)
+  )
 
-implement doc_page_down_select(d, nlines) = page_down_select_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, nlines)
+implement doc_page_down_select(d, nlines) = page_down_select_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
 
 implement doc_save(d, path) = let
   var b = buf_make(DOC_SAVE_BUFFER_INITIAL_BYTES)
@@ -55,7 +55,7 @@ in
   end
 end
 
-fun replace_all_raw(d: !Doc, p: ptr, n: int): void = let
+fun replace_all_raw(d: !Doc, src: !Buf, n: int): void = let
   val b = take_gap(d)
   val () = buf_free(b)
   val nb = buf_make(imax(256, iadd(n, 64)))
@@ -70,7 +70,7 @@ fun replace_all_raw(d: !Doc, p: ptr, n: int): void = let
   val () = d_line_set(d, 0, 0)
   val () = doc_clear_nodes(d)
   val () = doc_visual_put(d, None_vt())
-  val () = if igt(n, 0) then gap_put(d, p, n) else ()
+  val () = if igt(n, 0) then gap_put(d, src, n) else ()
   val () = d_bump_ver(d)
   val () = rebuild_lines(d)
   val () = ast_parse_all(d)
@@ -78,26 +78,17 @@ in
   fold_apply(d)
 end
 
-fun replace_all(d: !Doc, p: ptr, n: int): void = let
+fun replace_all(d: !Doc, src: !Buf, n: int): void = let
   val () = put_uhist(d, HNil())
   val () = put_rhist(d, HNil())
   val () = fold_clear(d)
 in
-  replace_all_raw(d, p, n)
+  replace_all_raw(d, src, n)
 end
-
-fun replace_all_buf(d: !Doc, src: !Buf, n: int): void =
-  replace_all(d, buf_ptr(src), n)
-
-fun replace_raw_buf(d: !Doc, src: !Buf, n: int): void =
-  replace_all_raw(d, buf_ptr(src), n)
-
-fun insert_core_buf(d: !Doc, src: !Buf, n: int): void =
-  doc_insert_core(d, buf_ptr(src), n)
 
 fun restore_snapshot(d: !Doc, snap_b: Buf, snap_c: int): void = let
   val sn = buf_len(snap_b)
-  val () = replace_raw_buf(d, snap_b, sn)
+  val () = replace_all_raw(d, snap_b, sn)
   val () = doc_set_caret_move(d, snap_c)
   val () = buf_free(snap_b)
 in
@@ -137,9 +128,9 @@ fun wrap_selection(d: !Doc, a: int, b: int, pre: string, plen: int, suf: string,
   val () = seen_int(doc_slice_buf(d, a, b, sel_buf, slen))
   val () = buf_set_len(sel_buf, slen)
   val () = remove_between(d, a, b)
-  val () = doc_insert_core(d, c_str_ptr(pre), plen)
-  val () = insert_core_buf(d, sel_buf, slen)
-  val () = doc_insert_core(d, c_str_ptr(suf), suflen)
+  val () = doc_insert_core_str(d, pre, plen)
+  val () = doc_insert_core(d, sel_buf, slen)
+  val () = doc_insert_core_str(d, suf, suflen)
   val () = buf_free(sel_buf)
   val new_pos = iadd(a, iadd(plen, iadd(slen, suflen)))
 in
@@ -147,8 +138,8 @@ in
 end
 
 fun wrap_at_caret(d: !Doc, a: int, pre: string, plen: int, suf: string, suflen: int): void = let
-  val () = doc_insert_core(d, c_str_ptr(pre), plen)
-  val () = doc_insert_core(d, c_str_ptr(suf), suflen)
+  val () = doc_insert_core_str(d, pre, plen)
+  val () = doc_insert_core_str(d, suf, suflen)
   val mid = iadd(a, plen)
 in
   doc_set_caret_move(d, mid)
@@ -187,7 +178,7 @@ fun read_doc_bytes(d: !Doc, path: string, fd: int, sz: int): bool = let
   val () = fs_close(fd)
   val () = buf_set_len(b, if n > 0 then n else 0)
   val () = doc_set_md(d, toggle_of(is_markdown_path(path)))
-  val () = replace_all_buf(d, b, if n > 0 then n else 0)
+  val () = replace_all(d, b, if n > 0 then n else 0)
   val () = buf_free(b)
 in
   true

@@ -1,20 +1,7 @@
-fun gap_room_fuel_exhausted(d: !Doc, n: int): void = anth_die_void()
-
-fun gap_room_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, n: int): void =
-  if recursion_fuel_available(recfuel) then (
-  let
-    val lo = d_lo(d)
-    val hi = d_hi(d)
-  in
-    if isub(hi, lo) >= n then () else let
-      val () = gap_grow(d, n)
-    in
-      gap_room_with_fuel(recfuel - 1, d, n)
-    end
-  end
-  ) else gap_room_fuel_exhausted(d, n)
-
-fun gap_room(d: !Doc, n: int): void = gap_room_with_fuel(airlock_nat(MAX_REC_FUEL), d, n)
+(* gap_grow allocates want >= len + need + 64, so the gap it leaves is at
+   least need + 64: a single growth always provides the room (no loop). *)
+fun gap_room(d: !Doc, n: int): void =
+  if isub(d_hi(d), d_lo(d)) >= n then () else gap_grow(d, n)
 
 fun take_layout(d: !Doc): Buf =
   case+ d of
@@ -109,20 +96,18 @@ fun gap_byte_at(gap: !Buf, lo: int, hi: int, i: int): int =
   if ilt(i, lo) then buf_get(gap, i)
   else buf_get(gap, iadd(hi, isub(i, lo)))
 
-fun rebuild_scan_fuel_exhausted(lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, i: int, ln: int): int = anth_die_int()
-
-fun rebuild_scan_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, i: int, ln: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun rebuild_scan_left {k:nat} .<k>. (left: int(k), lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, i: int, ln: int): int =
+  if left = 0 then ln else (
     if ige(i, n) then ln
     else if ieq(gap_byte_at(gap, lo, hi, i), 10) then let
       val () = store_line_start(lines, ln, iadd(i, 1))
     in
-      rebuild_scan_with_fuel(recfuel - 1, lines, gap, lo, hi, n, iadd(i, 1), iadd(ln, 1))
+      rebuild_scan_left(left - 1, lines, gap, lo, hi, n, iadd(i, 1), iadd(ln, 1))
     end
-    else rebuild_scan_with_fuel(recfuel - 1, lines, gap, lo, hi, n, iadd(i, 1), ln)
-  ) else rebuild_scan_fuel_exhausted(lines, gap, lo, hi, n, i, ln)
+    else rebuild_scan_left(left - 1, lines, gap, lo, hi, n, iadd(i, 1), ln)
+  )
 
-fun rebuild_scan(lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, i: int, ln: int): int = rebuild_scan_with_fuel(airlock_nat(MAX_REC_FUEL), lines, gap, lo, hi, n, i, ln)
+fun rebuild_scan(lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, i: int, ln: int): int = rebuild_scan_left(airlock_nat(imax(0, isub(n, i))), lines, gap, lo, hi, n, i, ln)
 
 fun rebuild_lines(d: !Doc): void =
   case+ d of
@@ -138,21 +123,19 @@ fun rebuild_lines(d: !Doc): void =
       fold@(d)
     end
 
-fun line_bsearch_fuel_exhausted(d: !Doc, off: int, lo: int, hi: int, best: int): int = anth_die_int()
-
-fun line_bsearch_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, off: int, lo: int, hi: int, best: int): int =
-  if recursion_fuel_available(recfuel) then (
+fun line_bsearch_left {k:nat} .<k>. (left: int(k), d: !Doc, off: int, lo: int, hi: int, best: int): int =
+  if left = 0 then best else (
     if igt(lo, hi) then best
     else let
       val mid = iadd(lo, idiv(isub(hi, lo), 2))
       val st = doc_line_start(d, mid)
     in
-      if ile(st, off) then line_bsearch_with_fuel(recfuel - 1, d, off, iadd(mid, 1), hi, mid)
-      else line_bsearch_with_fuel(recfuel - 1, d, off, lo, isub(mid, 1), best)
+      if ile(st, off) then line_bsearch_left(left - 1, d, off, iadd(mid, 1), hi, mid)
+      else line_bsearch_left(left - 1, d, off, lo, isub(mid, 1), best)
     end
-  ) else line_bsearch_fuel_exhausted(d, off, lo, hi, best)
+  )
 
-fun line_bsearch(d: !Doc, off: int, lo: int, hi: int, best: int): int = line_bsearch_with_fuel(airlock_nat(MAX_REC_FUEL), d, off, lo, hi, best)
+fun line_bsearch(d: !Doc, off: int, lo: int, hi: int, best: int): int = line_bsearch_left(airlock_nat(imax(0, isub(iadd(hi, 1), lo))), d, off, lo, hi, best)
 
 implement doc_line_of(d, off) = let
   val n = d_nlines(d)
@@ -179,32 +162,24 @@ fun d_lines_replace(d: !Doc, b: Buf): void =
       fold@(d)
     end
 
-fun find_keep_fuel_exhausted(d: !Doc, at: int, cur: int, n: int): int = anth_die_int()
-
-fun find_keep_lines_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, at: int, cur: int, n: int
-): int =
-  if recursion_fuel_available(recfuel) then (
+fun find_keep_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, at: int, cur: int, n: int): int =
+  if left = 0 then n else (
     if ige(cur, n) then n
     else let
       val st = doc_line_start(d, cur)
     in
-      if ile(st, at) then find_keep_lines_with_fuel(recfuel - 1, d, at, iadd(cur, 1), n)
+      if ile(st, at) then find_keep_lines_left(left - 1, d, at, iadd(cur, 1), n)
       else cur
     end
-  ) else find_keep_fuel_exhausted(d, at, cur, n)
+  )
 
-fun find_tail_fuel_exhausted(d: !Doc, max_del: int, cur: int, n: int): int = anth_die_int()
-
-fun find_tail_line_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, max_del: int, cur: int, n: int
-): int =
-  if recursion_fuel_available(recfuel) then (
+fun find_tail_line_left {k:nat} .<k>. (left: int(k), d: !Doc, max_del: int, cur: int, n: int): int =
+  if left = 0 then n else (
     if ige(cur, n) then n
     else let
       val st = doc_line_start(d, cur)
     in
-      if ile(st, max_del) then find_tail_line_with_fuel(recfuel - 1, d, max_del, iadd(cur, 1), n)
+      if ile(st, max_del) then find_tail_line_left(left - 1, d, max_del, iadd(cur, 1), n)
       else cur
     end
-  ) else find_tail_fuel_exhausted(d, max_del, cur, n)
+  )

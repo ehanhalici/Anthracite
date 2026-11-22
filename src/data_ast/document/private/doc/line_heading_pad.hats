@@ -1,5 +1,5 @@
 fun line_heading_pad(d: !Doc, st: int, en: int, i: int, n: int, lh: int): int =
-  line_heading_pad_with_fuel(airlock_nat(MAX_REC_FUEL), d, st, en, i, n, lh, 0)
+  line_heading_pad_left(airlock_nat(imax(0, isub(n, i))), d, st, en, i, n, lh, 0)
 
 implement doc_layout_heading_padding(d, start, stop, node_count, line_height) =
   line_heading_pad(d, start, stop, 0, node_count, line_height)
@@ -16,21 +16,18 @@ in
   fold_apply(d)
 end
 
-fun gap_put_fuel_exhausted(d: !Doc, p: ptr, n: int, lo: int, i: int): void = anth_die_void()
-
-fun gap_put_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), d: !Doc, p: ptr, n: int, lo: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if i < n then let
-      val () = gap_set(d, iadd(lo, i), mem_byte(p, n, i))
+fun gap_copy_in(d: !Doc, src: !Buf, n: int, lo: int): void =
+  case+ d of
+  | @DOC(s) => let
+      val () = buf_copy_range(s.gap, lo, src, 0, n)
     in
-      gap_put_with_fuel(recfuel - 1, d, p, n, lo, iadd(i, 1))
-    end else ()
-  ) else gap_put_fuel_exhausted(d, p, n, lo, i)
+      fold@(d)
+    end
 
-fun gap_put(d: !Doc, p: ptr, n: int): void = let
+fun gap_put(d: !Doc, src: !Buf, n: int): void = let
   val () = gap_room(d, n)
   val lo = d_lo(d)
-  val () = gap_put_with_fuel(airlock_nat(MAX_REC_FUEL), d, p, n, lo, 0)
+  val () = gap_copy_in(d, src, n, lo)
 in
   d_set_lo(d, iadd(lo, n));
   d_set_len(d, iadd(d_len(d), n))

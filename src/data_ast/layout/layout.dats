@@ -37,6 +37,9 @@ fun line_base_word(index: int): int = iadd(LH_DATA, imul(index, LAYOUT_RECORD_WO
 fun node_base_word(index: int, line_count: int): int =
   iadd(line_base_word(line_count), imul(index, LAYOUT_RECORD_WORDS))
 
+(* Guards the layout owner invariant capacity >= LAYOUT_HEADER_BYTES: layout_open allocates
+   LAYOUT_INITIAL_CAPACITY_BYTES (>= header) and no accessor shrinks it. Buf hides the
+   capacity from the types, so the header words are checked once per call. *)
 fun hdr_get{c:nat}{f:nat | f < 10}(b: !BufN(c), f: int(f)): int =
   if bufn_capacity(b) >= LAYOUT_HEADER_BYTES then bufn_get32(b, f) else anth_die_int()
 fun hdr_set{c:nat}{f:nat | f < 10}(b: !BufN(c), f: int(f), v: int): void =
@@ -51,6 +54,9 @@ fun rec_put_y{c:nat}(b: !BufN(c), base: int, y: int): void =
   bufn_set32(b, airlock_word(base, bufn_capacity(b)), y)
 fun rec_put_extent{c:nat}(b: !BufN(c), base: int, v: int): void =
   bufn_set32(b, airlock_word(iadd(base, 1), bufn_capacity(b)), v)
+(* Guards the record-base parity: base = LH_DATA + 2 * index is even, so k = base + 1 >= 1 and
+   word k - 1 exists; airlock_word already stops on every other out-of-range word. The type
+   of k cannot see the parity, hence the unreachable else. *)
 fun rec_put{c:nat}(b: !BufN(c), base: int, y: int, extent: int): void = let
   val k = airlock_word(iadd(base, 1), bufn_capacity(b))
 in

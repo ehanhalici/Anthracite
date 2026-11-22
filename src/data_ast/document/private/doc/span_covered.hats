@@ -1,5 +1,5 @@
 fun span_covered(d: !Doc): int =
-  span_covered_with_fuel(airlock_nat(MAX_REC_FUEL), d, 0, doc_len(d))
+  span_covered_left(airlock_nat(imax(0, isub((doc_len(d)), 0))), d, 0, doc_len(d))
 
 fun mid_bytes(d: !Doc): int =
   (if ieq(doc_len(d), 5) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 99), 1) andalso ieq(eqb(d, 3, 101), 1) andalso ieq(eqb(d, 4, 102), 1) andalso ieq(doc_caret(d), 3) then 1 else 0)
@@ -70,37 +70,29 @@ in
   (if ieq(mid, 1) andalso ieq(tail, 1) andalso ieq(utf, 1) andalso ieq(twice, 1) then 1 else 0)
 end
 
-fun find_kind_node_fuel_exhausted(d: !Doc, k: NodeKind, i: int, n: int): int = anth_die_int()
-
-fun find_kind_node_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, k: NodeKind, i: int, n: int
-): int =
-  if recursion_fuel_available(recfuel) then (
+fun find_kind_node_left {k:nat} .<k>. (left: int(k), d: !Doc, k: NodeKind, i: int, n: int): int =
+  if left = 0 then ~1 else (
     if i >= n then ~1
     else if is_kind(doc_node_kind(d, i), k) then i
-    else find_kind_node_with_fuel(recfuel - 1, d, k, iadd(i, 1), n)
-  ) else find_kind_node_fuel_exhausted(d, k, i, n)
+    else find_kind_node_left(left - 1, d, k, iadd(i, 1), n)
+  )
 
 fun find_kind_node(d: !Doc, k: NodeKind, i: int): int =
-  find_kind_node_with_fuel(airlock_nat(MAX_REC_FUEL), d, k, i, d_nnodes(d))
+  find_kind_node_left(airlock_nat(imax(0, isub((d_nnodes(d)), i))), d, k, i, d_nnodes(d))
 
-fun find_heading_by_hashes_fuel_exhausted(d: !Doc, hcount: int, i: int, n: int): int = anth_die_int()
-
-fun find_heading_by_hashes_with_fuel {recfuel:nat} .<recfuel>. (
-  recfuel: int(recfuel), d: !Doc, hcount: int, i: int, n: int
-): int =
-  if recursion_fuel_available(recfuel) then (
+fun find_heading_by_hashes_left {k:nat} .<k>. (left: int(k), d: !Doc, hcount: int, i: int, n: int): int =
+  if left = 0 then ~1 else (
     if i >= n then ~1
     else let
       val k = doc_node_kind(d, i)
     in
       if is_heading(k) andalso ieq(doc_node_aux(d, i), hcount) then i
-      else find_heading_by_hashes_with_fuel(recfuel - 1, d, hcount, iadd(i, 1), n)
+      else find_heading_by_hashes_left(left - 1, d, hcount, iadd(i, 1), n)
     end
-  ) else find_heading_by_hashes_fuel_exhausted(d, hcount, i, n)
+  )
 
 fun find_heading_by_hashes(d: !Doc, hcount: int, i: int): int =
-  find_heading_by_hashes_with_fuel(airlock_nat(MAX_REC_FUEL), d, hcount, i, d_nnodes(d))
+  find_heading_by_hashes_left(airlock_nat(imax(0, isub((d_nnodes(d)), i))), d, hcount, i, d_nnodes(d))
 
 fun selftest_check_head_preserve(): int = let
   val d = doc_open()
