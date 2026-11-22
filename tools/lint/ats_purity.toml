@@ -169,7 +169,7 @@ reason = "Composite glyphs nest other glyphs; load_glyph refuses depth above 8 (
 file = "src/ui_workspace/render/private/ui_render/math_layout.hats"
 names = ["mseq", "mfrac", "msqrt", "maccent", "mnamed", "mcmd_frac", "mcmd_sqrt", "mcmd_accent", "mcmd_group", "mitem", "mitem_scripted"]
 bound = "MATH_MAX_LEVEL = 6"
-reason = "Recursive descent over TeX groups; every nested row goes through mctx_sub (lvl + 1) and mrow lays out raw text past level 6, so input nesting cannot grow the stack."
+reason = "Recursive descent over TeX groups with metric .<7-l, rank, b-p>.: MCtx(l) carries the level, every nested row goes through mctx_sub (l + 1), and \\left delimiters take a non-recursive path, so depth is at most 7 group levels."
 
 [[bounded_recursion]]
 file = "src/ui_workspace/tree/ui_tree.dats"
