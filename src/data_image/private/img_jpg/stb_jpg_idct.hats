@@ -48,47 +48,52 @@ in
     t3= iadd(iadd(imul(s1, IDCT_CONST_1_501), o1), o4)}
 end
 
-fun idct_col_save(val_buf: !Buf, c: int, ev: IdctEven, od: IdctOdd): void = let
-  val () = buf_set32(val_buf, c, ashr(iadd(ev.x0, od.t3), 10))
-  val () = buf_set32(val_buf, iadd(c, 56), ashr(isub(ev.x0, od.t3), 10))
-  val () = buf_set32(val_buf, iadd(c, 8), ashr(iadd(ev.x1, od.t2), 10))
-  val () = buf_set32(val_buf, iadd(c, 48), ashr(isub(ev.x1, od.t2), 10))
-  val () = buf_set32(val_buf, iadd(c, 16), ashr(iadd(ev.x2, od.t1), 10))
-  val () = buf_set32(val_buf, iadd(c, 40), ashr(isub(ev.x2, od.t1), 10))
-  val () = buf_set32(val_buf, iadd(c, 24), ashr(iadd(ev.x3, od.t0), 10))
-  val () = buf_set32(val_buf, iadd(c, 32), ashr(isub(ev.x3, od.t0), 10))
+(* Everything below works on local BufN views (buf_index_var). The value buffer
+   is 64 words and the coefficient block is 64 words at word sbase: the capacity
+   of each is checked once per block in idct_block_bn, which gives the loop
+   counters (c, r < 8) proven word indices. The destination plane is checked
+   once per 8-byte row. *)
+fun idct_col_save{nv:nat | nv >= 256}{c:nat | c < 8}(val_buf: !BufN(nv), c: int(c), ev: IdctEven, od: IdctOdd): void = let
+  val () = bufn_set32(val_buf, c, ashr(iadd(ev.x0, od.t3), 10))
+  val () = bufn_set32(val_buf, c + 56, ashr(isub(ev.x0, od.t3), 10))
+  val () = bufn_set32(val_buf, c + 8, ashr(iadd(ev.x1, od.t2), 10))
+  val () = bufn_set32(val_buf, c + 48, ashr(isub(ev.x1, od.t2), 10))
+  val () = bufn_set32(val_buf, c + 16, ashr(iadd(ev.x2, od.t1), 10))
+  val () = bufn_set32(val_buf, c + 40, ashr(isub(ev.x2, od.t1), 10))
+  val () = bufn_set32(val_buf, c + 24, ashr(iadd(ev.x3, od.t0), 10))
+  val () = bufn_set32(val_buf, c + 32, ashr(isub(ev.x3, od.t0), 10))
 in
 end
 
-fun idct_col_shortcut(val_buf: !Buf, c: int, d0: int): void = let
+fun idct_col_shortcut{nv:nat | nv >= 256}{c:nat | c < 8}(val_buf: !BufN(nv), c: int(c), d0: int): void = let
   val term = imul(d0, 4)
-  val () = buf_set32(val_buf, c, term)
-  val () = buf_set32(val_buf, iadd(c, 8), term)
-  val () = buf_set32(val_buf, iadd(c, 16), term)
-  val () = buf_set32(val_buf, iadd(c, 24), term)
-  val () = buf_set32(val_buf, iadd(c, 32), term)
-  val () = buf_set32(val_buf, iadd(c, 40), term)
-  val () = buf_set32(val_buf, iadd(c, 48), term)
-  val () = buf_set32(val_buf, iadd(c, 56), term)
+  val () = bufn_set32(val_buf, c, term)
+  val () = bufn_set32(val_buf, c + 8, term)
+  val () = bufn_set32(val_buf, c + 16, term)
+  val () = bufn_set32(val_buf, c + 24, term)
+  val () = bufn_set32(val_buf, c + 32, term)
+  val () = bufn_set32(val_buf, c + 40, term)
+  val () = bufn_set32(val_buf, c + 48, term)
+  val () = bufn_set32(val_buf, c + 56, term)
 in
 end
 
-fun idct_col_full(val_buf: !Buf, c: int, d0: int, d1: int, d2: int, d3: int, d4: int, d5: int, d6: int, d7: int): void = let
+fun idct_col_full{nv:nat | nv >= 256}{c:nat | c < 8}(val_buf: !BufN(nv), c: int(c), d0: int, d1: int, d2: int, d3: int, d4: int, d5: int, d6: int, d7: int): void = let
   val ev = idct_calc_even(d0, d2, d4, d6, IDCT_COL_BIAS)
   val od = idct_calc_odd(d1, d3, d5, d7)
 in
   idct_col_save(val_buf, c, ev, od)
 end
 
-fun idct_col(val_buf: !Buf, data: !Buf, sbase: int, c: int): void = let
-  val d0 = buf_get32(data, iadd(sbase, c))
-  val d1 = buf_get32(data, iadd(sbase, iadd(c, 8)))
-  val d2 = buf_get32(data, iadd(sbase, iadd(c, 16)))
-  val d3 = buf_get32(data, iadd(sbase, iadd(c, 24)))
-  val d4 = buf_get32(data, iadd(sbase, iadd(c, 32)))
-  val d5 = buf_get32(data, iadd(sbase, iadd(c, 40)))
-  val d6 = buf_get32(data, iadd(sbase, iadd(c, 48)))
-  val d7 = buf_get32(data, iadd(sbase, iadd(c, 56)))
+fun idct_col{nv,nd,sb:nat | nv >= 256; 4*sb + 256 <= nd}{c:nat | c < 8}(val_buf: !BufN(nv), data: !BufN(nd), sb: int(sb), c: int(c)): void = let
+  val d0 = bufn_get32(data, sb + c)
+  val d1 = bufn_get32(data, sb + c + 8)
+  val d2 = bufn_get32(data, sb + c + 16)
+  val d3 = bufn_get32(data, sb + c + 24)
+  val d4 = bufn_get32(data, sb + c + 32)
+  val d5 = bufn_get32(data, sb + c + 40)
+  val d6 = bufn_get32(data, sb + c + 48)
+  val d7 = bufn_get32(data, sb + c + 56)
 in
   if ieq(d1, 0) andalso ieq(d2, 0) andalso ieq(d3, 0) andalso ieq(d4, 0)
      andalso ieq(d5, 0) andalso ieq(d6, 0) andalso ieq(d7, 0) then
@@ -96,63 +101,81 @@ in
   else idct_col_full(val_buf, c, d0, d1, d2, d3, d4, d5, d6, d7)
 end
 
-fun idct_cols_fuel_exhausted(val_buf: !Buf, data: !Buf, sbase: int, c: int): void = anth_die_void()
+fun idct_cols{nv,nd,sb:nat | nv >= 256; 4*sb + 256 <= nd}{c:nat | c <= 8} .<8-c>. (
+  val_buf: !BufN(nv), data: !BufN(nd), sb: int(sb), c: int(c)): void =
+  if c >= 8 then ()
+  else let
+    val () = idct_col(val_buf, data, sb, c)
+  in
+    idct_cols(val_buf, data, sb, c + 1)
+  end
 
-fun idct_cols_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), val_buf: !Buf, data: !Buf, sbase: int, c: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(c, 8) then ()
-    else let
-      val () = idct_col(val_buf, data, sbase, c)
-    in
-      idct_cols_with_fuel(recfuel - 1, val_buf, data, sbase, iadd(c, 1))
-    end
-  ) else idct_cols_fuel_exhausted(val_buf, data, sbase, c)
-
-fun idct_row_save(dst: !Buf, dbase: int, ev: IdctEven, od: IdctOdd): void = let
-  val () = buf_set(dst, dbase, clamp255(ashr(iadd(ev.x0, od.t3), 17)))
-  val () = buf_set(dst, iadd(dbase, 7), clamp255(ashr(isub(ev.x0, od.t3), 17)))
-  val () = buf_set(dst, iadd(dbase, 1), clamp255(ashr(iadd(ev.x1, od.t2), 17)))
-  val () = buf_set(dst, iadd(dbase, 6), clamp255(ashr(isub(ev.x1, od.t2), 17)))
-  val () = buf_set(dst, iadd(dbase, 2), clamp255(ashr(iadd(ev.x2, od.t1), 17)))
-  val () = buf_set(dst, iadd(dbase, 5), clamp255(ashr(isub(ev.x2, od.t1), 17)))
-  val () = buf_set(dst, iadd(dbase, 3), clamp255(ashr(iadd(ev.x3, od.t0), 17)))
-  val () = buf_set(dst, iadd(dbase, 4), clamp255(ashr(isub(ev.x3, od.t0), 17)))
+fun idct_row_save{nd:nat}{b:nat | b + 8 <= nd}(dst: !BufN(nd), b: int(b), ev: IdctEven, od: IdctOdd): void = let
+  val () = bufn_set(dst, b, clamp255(ashr(iadd(ev.x0, od.t3), 17)))
+  val () = bufn_set(dst, b + 7, clamp255(ashr(isub(ev.x0, od.t3), 17)))
+  val () = bufn_set(dst, b + 1, clamp255(ashr(iadd(ev.x1, od.t2), 17)))
+  val () = bufn_set(dst, b + 6, clamp255(ashr(isub(ev.x1, od.t2), 17)))
+  val () = bufn_set(dst, b + 2, clamp255(ashr(iadd(ev.x2, od.t1), 17)))
+  val () = bufn_set(dst, b + 5, clamp255(ashr(isub(ev.x2, od.t1), 17)))
+  val () = bufn_set(dst, b + 3, clamp255(ashr(iadd(ev.x3, od.t0), 17)))
+  val () = bufn_set(dst, b + 4, clamp255(ashr(isub(ev.x3, od.t0), 17)))
 in
 end
 
-fun idct_row(dst: !Buf, dbase: int, val_buf: !Buf, r: int): void = let
-  val rbase = imul(r, 8)
-  val v0 = buf_get32(val_buf, rbase)
-  val v1 = buf_get32(val_buf, iadd(rbase, 1))
-  val v2 = buf_get32(val_buf, iadd(rbase, 2))
-  val v3 = buf_get32(val_buf, iadd(rbase, 3))
-  val v4 = buf_get32(val_buf, iadd(rbase, 4))
-  val v5 = buf_get32(val_buf, iadd(rbase, 5))
-  val v6 = buf_get32(val_buf, iadd(rbase, 6))
-  val v7 = buf_get32(val_buf, iadd(rbase, 7))
+fun idct_row{nd,nv:nat | nv >= 256}{b:nat | b + 8 <= nd}{r:nat | r < 8}(
+  dst: !BufN(nd), b: int(b), val_buf: !BufN(nv), r: int(r)): void = let
+  val v0 = bufn_get32(val_buf, 8*r)
+  val v1 = bufn_get32(val_buf, 8*r + 1)
+  val v2 = bufn_get32(val_buf, 8*r + 2)
+  val v3 = bufn_get32(val_buf, 8*r + 3)
+  val v4 = bufn_get32(val_buf, 8*r + 4)
+  val v5 = bufn_get32(val_buf, 8*r + 5)
+  val v6 = bufn_get32(val_buf, 8*r + 6)
+  val v7 = bufn_get32(val_buf, 8*r + 7)
   val ev = idct_calc_even(v0, v2, v4, v6, IDCT_ROW_BIAS)
   val od = idct_calc_odd(v1, v3, v5, v7)
 in
-  idct_row_save(dst, dbase, ev, od)
+  idct_row_save(dst, b, ev, od)
 end
 
-fun idct_rows_fuel_exhausted(dst: !Buf, out_off: int, out_stride: int, val_buf: !Buf, r: int): void = anth_die_void()
+(* One check per destination row: the 8 bytes at out_off + r * out_stride. *)
+fun idct_rows{nd,nv:nat | nv >= 256}{r:nat | r <= 8} .<8-r>. (
+  dst: !BufN(nd), out_off: int, out_stride: int, val_buf: !BufN(nv), r: int(r)): void =
+  if r >= 8 then ()
+  else let
+    val db = airlock_int(iadd(out_off, imul(r, out_stride)))
+    val () =
+      if db >= 0 then
+        (if db + 8 <= bufn_capacity(dst) then idct_row(dst, db, val_buf, r) else anth_die_void())
+      else anth_die_void()
+  in
+    idct_rows(dst, out_off, out_stride, val_buf, r + 1)
+  end
 
-fun idct_rows_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), dst: !Buf, out_off: int, out_stride: int, val_buf: !Buf, r: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(r, 8) then ()
-    else let
-      val dbase = iadd(out_off, imul(r, out_stride))
-      val () = idct_row(dst, dbase, val_buf, r)
-    in
-      idct_rows_with_fuel(recfuel - 1, dst, out_off, out_stride, val_buf, iadd(r, 1))
-    end
-  ) else idct_rows_fuel_exhausted(dst, out_off, out_stride, val_buf, r)
-
-fun stbi_idct_block(dst: !Buf, out_off: int, out_stride: int, data: !Buf, sbase: int, val_buf: !Buf): void = let
-  val () = idct_cols_with_fuel(airlock_nat(MAX_REC_FUEL), val_buf, data, sbase, 0)
+(* One check per block: the value buffer holds 64 words and the coefficient
+   block is the 64 words at word sbase. *)
+fun idct_block_bn{np,nd,nv:nat}(dst: !BufN(np), out_off: int, out_stride: int, data: !BufN(nd), sbase: int, val_buf: !BufN(nv)): void = let
+  val sb = airlock_int(sbase)
 in
-  idct_rows_with_fuel(airlock_nat(MAX_REC_FUEL), dst, out_off, out_stride, val_buf, 0)
+  if bufn_capacity(val_buf) >= 256 then
+    (if sb >= 0 then
+      (if 4*sb + 256 <= bufn_capacity(data) then let
+         val () = idct_cols(val_buf, data, sb, 0)
+       in idct_rows(dst, out_off, out_stride, val_buf, 0) end
+       else anth_die_void())
+     else anth_die_void())
+  else anth_die_void()
+end
+
+fun stbi_idct_block(dst: &Buf >> _, out_off: int, out_stride: int, data: &Buf >> _, sbase: int, val_buf: &Buf >> _): void = let
+  val () = buf_index_var(dst)
+  val () = buf_index_var(data)
+  val () = buf_index_var(val_buf)
+  val () = idct_block_bn(dst, out_off, out_stride, data, sbase, val_buf)
+  val () = buf_unindex_var(val_buf)
+  val () = buf_unindex_var(data)
+  val () = buf_unindex_var(dst)
+in
 end
 
 #endif

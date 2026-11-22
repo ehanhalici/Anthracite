@@ -5,7 +5,7 @@
    component has sampling factors greater than one in the frame header. *)
 fun decode_baseline_single_loop {fuel:nat} .<fuel>. (
   fuel: int(fuel), src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf,
-  dqt: !Buf, planes: !Buf, scratch: !Buf, block: !Buf, component: int,
+  dqt: &Buf >> _, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, component: int,
   x: int, y: int, width: int, height: int, bits: &JpgBits >> _, scan: &ScanState >> _
 ): bool =
   if fuel > 0 then (
@@ -20,7 +20,7 @@ fun decode_baseline_single_loop {fuel:nat} .<fuel>. (
     end
   ) else false
 
-fun decode_baseline_single_comp(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: !Buf, planes: !Buf, scratch: !Buf, block: !Buf, bits: &JpgBits >> _, scan: &ScanState >> _): bool = let
+fun decode_baseline_single_comp(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: &Buf >> _, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, bits: &JpgBits >> _, scan: &ScanState >> _): bool = let
   val component = order_get(meta, 0)
   val width = idiv(iadd(comp_get(meta, component, COMP_X), JPG_BLOCK_SIDE_PIXELS - 1), JPG_BLOCK_SIDE_PIXELS)
   val height = idiv(iadd(comp_get(meta, component, COMP_Y), JPG_BLOCK_SIDE_PIXELS - 1), JPG_BLOCK_SIDE_PIXELS)
@@ -28,7 +28,7 @@ in
   decode_baseline_single_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, meta, hdc, hac, fab, dqt, planes, scratch, block, component, 0, 0, width, height, bits, scan)
 end
 
-fun decode_one_baseline_scan(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: !Buf, planes: !Buf, scratch: !Buf, block: !Buf, bits: &JpgBits >> _): bool = let
+fun decode_one_baseline_scan(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: &Buf >> _, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, bits: &JpgBits >> _): bool = let
   val () = reset_entropy_for_scan(meta, bits)
   val count = buf_get32(meta, META_SCAN_N)
   var scan: ScanState = scan_state_init(buf_get32(meta, META_RESTART_INTERVAL))
@@ -53,7 +53,7 @@ fun mark_baseline_components {fuel:nat} .<fuel>. (fuel: int(fuel), meta: !Buf, i
     end else ()
   ) else ()
 
-fun baseline_scan_step(src: !Buf, nsrc: int, bits: &JpgBits >> _, meta: !Buf, dqt: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, planes: !Buf, scratch: !Buf, block: !Buf, marker: int, next_marker: &int >> _): bool =
+fun baseline_scan_step(src: !Buf, nsrc: int, bits: &JpgBits >> _, meta: !Buf, dqt: &Buf >> _, hdc: !Buf, hac: !Buf, fab: !Buf, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, marker: int, next_marker: &int >> _): bool =
   if ieq(marker, JPG_MARK_SOS) then let
     val header_ok = parse_sos(src, nsrc, bits, meta)
     val ok = if header_ok then decode_one_baseline_scan(src, nsrc, meta, hdc, hac, fab, dqt, planes, scratch, block, bits) else false
@@ -66,8 +66,8 @@ fun baseline_scan_step(src: !Buf, nsrc: int, bits: &JpgBits >> _, meta: !Buf, dq
   in ok end
 
 fun baseline_scans_loop {fuel:nat} .<fuel>. (
-  fuel: int(fuel), src: !Buf, nsrc: int, bits: &JpgBits >> _, meta: !Buf, dqt: !Buf,
-  hdc: !Buf, hac: !Buf, fab: !Buf, planes: !Buf, scratch: !Buf, block: !Buf, marker: int
+  fuel: int(fuel), src: !Buf, nsrc: int, bits: &JpgBits >> _, meta: !Buf, dqt: &Buf >> _,
+  hdc: !Buf, hac: !Buf, fab: !Buf, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, marker: int
 ): bool =
   if fuel > 0 then (
     if ieq(marker, JPG_MARK_EOI) then ieq(buf_get32(meta, META_DECODED_COMPONENTS), bmask(buf_get32(meta, META_NCOMP)))
@@ -81,7 +81,7 @@ fun baseline_scans_loop {fuel:nat} .<fuel>. (
     end
   ) else false
 
-fun decode_baseline_all(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: !Buf, planes: !Buf, scratch: !Buf, block: !Buf, bits: &JpgBits >> _): bool = let
+fun decode_baseline_all(src: !Buf, nsrc: int, meta: !Buf, hdc: !Buf, hac: !Buf, fab: !Buf, dqt: &Buf >> _, planes: &Buf >> _, scratch: &Buf >> _, block: &Buf >> _, bits: &JpgBits >> _): bool = let
   val marker = get_marker(src, nsrc, bits)
 in
   baseline_scans_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, bits, meta, dqt, hdc, hac, fab, planes, scratch, block, marker)
