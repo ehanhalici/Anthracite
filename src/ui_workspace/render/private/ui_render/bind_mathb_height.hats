@@ -124,34 +124,42 @@ fun seed_media(d: !Doc,lh: int): void = let
   val ()=seed_media_all(d,index,lh)
   val ()=buf_unindex_var(index)
 in doc_media_put(d,index) end
-(* Convergence loop (layout stabilises when no media height changes): no measure exists;
-   running out of fuel keeps the last computed height instead of aborting. *)
+(* Convergence loops (layout stabilises when no media height changes). A pass
+   binds the media in view and re-lays out; the loop ends when the layout version
+   no longer moves. Media heights settle within a few passes, so each loop is
+   bounded by MEDIA_CONVERGENCE_PASSES (the static metric n of the recursion).
+   Running out of passes is an explicit result: the pair is (height, converged)
+   and prepare_scheduled turns "not converged" into a pending-work mark, so the
+   next frame continues the layout instead of silently keeping the last height. *)
+#define MEDIA_CONVERGENCE_PASSES 16
 fun prepare_visible{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,
-  vault: !Buf,lh: int,width: int,mode: ViewMode): int =
-  if not(recursion_fuel_available(fuel)) then prepare_layout_geometry(f,r,d,cache,lh,width,mode) else let
+  vault: !Buf,lh: int,width: int,mode: ViewMode): @(int, bool) =
+  if fuel = 0 then @(prepare_layout_geometry(f,r,d,cache,lh,width,mode), false) else let
     val version=doc_layout_version(d)
     val ()=bind_media(f,d,cache,r,vault,lh,width,0)
     val height=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
-  in if ieq(version,doc_layout_version(d)) then height else prepare_visible(fuel-1,f,d,cache,r,vault,lh,width,mode) end
+  in if ieq(version,doc_layout_version(d)) then @(height, true) else prepare_visible(fuel-1,f,d,cache,r,vault,lh,width,mode) end
 fun prepare_nearby{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
-  lh: int,width: int,mode: ViewMode): int =
-  if not(recursion_fuel_available(fuel)) then prepare_layout_geometry(f,r,d,cache,lh,width,mode) else let
+  lh: int,width: int,mode: ViewMode): @(int, bool) =
+  if fuel = 0 then @(prepare_layout_geometry(f,r,d,cache,lh,width,mode), false) else let
   val previous=work_scope(cache)
   val version=doc_layout_version(d)
-  val visible=prepare_visible(airlock_nat(MAX_REC_FUEL),f,d,cache,r,vault,lh,width,mode)
+  val @(visible, c1)=prepare_visible(MEDIA_CONVERGENCE_PASSES,f,d,cache,r,vault,lh,width,mode)
   var overscan: EmbedWorkScope=previous val ()=overscan.band := EmbedWorkOverscan()
   val ()=work_set_scope(cache,overscan)
   val ()=bind_media(f,d,cache,r,vault,lh,width,0)
   val background=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
   val ()=work_set_scope(cache,previous)
-  val height=prepare_visible(airlock_nat(MAX_REC_FUEL),f,d,cache,r,vault,lh,width,mode)
-in if ieq(version,doc_layout_version(d)) orelse cache_work_pending(cache) then height
+  val @(height, c2)=prepare_visible(MEDIA_CONVERGENCE_PASSES,f,d,cache,r,vault,lh,width,mode)
+in if ieq(version,doc_layout_version(d)) orelse cache_work_pending(cache) then @(height, c1 andalso c2)
   else prepare_nearby(fuel-1,f,d,cache,r,vault,lh,width,mode) end
 fun prepare_scheduled(f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
   lh: int,width: int,mode: ViewMode): int = let
   val ()=seed_media(d,lh)
   val initial=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
-in prepare_nearby(airlock_nat(MAX_REC_FUEL),f,d,cache,r,vault,lh,width,mode) end
+  val @(height, converged)=prepare_nearby(MEDIA_CONVERGENCE_PASSES,f,d,cache,r,vault,lh,width,mode)
+  val ()=if converged then () else work_mark_pending(cache)
+in height end
 fun prepare_document_layout_now(f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
   lh: int,width: int,mode: ViewMode): int = let
   val scope=work_scope(cache)
