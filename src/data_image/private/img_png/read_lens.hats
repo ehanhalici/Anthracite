@@ -1,6 +1,6 @@
-fun read_lens(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, nlen: int, i: int, prev: int): int = read_lens_with_fuel(airlock_nat(MAX_REC_FUEL), src, n, st, tab, nlen, i, prev)
+fun read_lens {c:nat}(src: !BufN(c), n: int, st: &BitS >> _, tab: !BufN(16384), nlen: int, i: int, prev: int): int = read_lens_with_fuel(airlock_nat(MAX_REC_FUEL), src, n, st, tab, nlen, i, prev)
 
-fun decode_dyn(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int = let
+fun decode_dyn {c:nat}(src: !BufN(c), n: int, st: &BitS >> _, tab: !BufN(16384), dst: &Buf >> _): int = let
   val hlit = iadd(read_bits(src, n, st, 5), 257)
   val hdist = iadd(read_bits(src, n, st, 5), 1)
   val hclen = iadd(read_bits(src, n, st, 4), 4)
@@ -15,7 +15,7 @@ in
   if ieq(ok, 0) then 0 else symloop(src, n, st, tab, dst)
 end
 
-fun decode_fixed(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int = let
+fun decode_fixed {c:nat}(src: !BufN(c), n: int, st: &BitS >> _, tab: !BufN(16384), dst: &Buf >> _): int = let
   val () = set_fixed(tab, 0)
   val () = set_dist5(tab, 0)
   val () = huff_build(tab, LN, 288, LC, LS)
@@ -24,23 +24,23 @@ in
   symloop(src, n, st, tab, dst)
 end
 
-fun u16(src: !Buf, i: int): int = iadd(buf_get_or_zero(src, i), ishl(buf_get_or_zero(src, iadd(i, 1)), 8))
+fun u16 {c:nat}(src: !BufN(c), i: int): int = iadd(src_byte(src, i), ishl(src_byte(src, iadd(i, 1)), 8))
 
-fun stored_cp_fuel_exhausted(src: !Buf, dst: &Buf >> _, at: int, ln: int, i: int): void = anth_die_void()
+fun stored_cp_fuel_exhausted {c:nat}(src: !BufN(c), dst: &Buf >> _, at: int, ln: int, i: int): void = anth_die_void()
 
-fun stored_cp_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, dst: &Buf >> _, at: int, ln: int, i: int): void =
+fun stored_cp_with_fuel {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), dst: &Buf >> _, at: int, ln: int, i: int): void =
   if recursion_fuel_available(recfuel) then (
     if ige(i, ln) then ()
     else let
-      val () = buf_push(dst, buf_get_or_zero(src, iadd(at, i)))
+      val () = buf_push(dst, src_byte(src, iadd(at, i)))
     in
       stored_cp_with_fuel(recfuel - 1, src, dst, at, ln, iadd(i, 1))
     end
   ) else stored_cp_fuel_exhausted(src, dst, at, ln, i)
 
-fun stored_cp(src: !Buf, dst: &Buf >> _, at: int, ln: int, i: int): void = stored_cp_with_fuel(airlock_nat(MAX_REC_FUEL), src, dst, at, ln, i)
+fun stored_cp {c:nat}(src: !BufN(c), dst: &Buf >> _, at: int, ln: int, i: int): void = stored_cp_with_fuel(airlock_nat(MAX_REC_FUEL), src, dst, at, ln, i)
 
-fun decode_stored(src: !Buf, n: int, st: &BitS >> _, dst: &Buf >> _): int = let
+fun decode_stored {c:nat}(src: !BufN(c), n: int, st: &BitS >> _, dst: &Buf >> _): int = let
   val () = bitalign(st)
   val ln = u16(src, st.p)
   val nlen = u16(src, iadd(st.p, 2))
@@ -63,9 +63,9 @@ fun block_of(n: int): DeflateBlock =
   else if ieq(n, 2) then BlkDyn()
   else BlkBad()
 
-fun blocks_fuel_exhausted(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int = anth_die_int()
+fun blocks_fuel_exhausted {c:nat}(src: !BufN(c), n: int, st: &BitS >> _, tab: !BufN(16384), dst: &Buf >> _): int = anth_die_int()
 
-fun blocks_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int =
+fun blocks_with_fuel {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), n: int, st: &BitS >> _, tab: !BufN(16384), dst: &Buf >> _): int =
   if recursion_fuel_available(recfuel) then (
     if is_on(st.err) then 0
     else let
@@ -83,25 +83,25 @@ fun blocks_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf
     end
   ) else blocks_fuel_exhausted(src, n, st, tab, dst)
 
-fun blocks(src: !Buf, n: int, st: &BitS >> _, tab: !Buf, dst: &Buf >> _): int = blocks_with_fuel(airlock_nat(MAX_REC_FUEL), src, n, st, tab, dst)
+fun blocks {c:nat}(src: !BufN(c), n: int, st: &BitS >> _, tab: !BufN(16384), dst: &Buf >> _): int = blocks_with_fuel(airlock_nat(MAX_REC_FUEL), src, n, st, tab, dst)
 
-fun inflate(src: !Buf, n: int, dst: &Buf >> _): int = let
-  val cmf = buf_get_or_zero(src, 0)
-  val flg = buf_get_or_zero(src, 1)
-  val tab = buf_make(INFLATE_TAB_INITIAL_BYTES)
+fun inflate {c:nat}(src: !BufN(c), n: int, dst: &Buf >> _): int = let
+  val cmf = src_byte(src, 0)
+  val flg = src_byte(src, 1)
+  val tab = bufn_make(INFLATE_TAB_INITIAL_BYTES)
   var st: BitS = @{p= 2, nb= 0, acc= 0, err= Off}
   val () = if iand(flg, 32) <> 0 then st.p := iadd(st.p, 4) else ()
   val ok = if ine(iand(cmf, 15), 8) then 0 else blocks(src, n, st, tab, dst)
-  val () = buf_free(tab)
+  val () = bufn_free(tab)
 in
   ok
 end
 
-fun be32(src: !Buf, i: int): int =
-  iadd(ishl(buf_get_or_zero(src, i), 24), iadd(ishl(buf_get_or_zero(src, iadd(i, 1)), 16), iadd(ishl(buf_get_or_zero(src, iadd(i, 2)), 8), buf_get_or_zero(src, iadd(i, 3)))))
+fun be32 {c:nat}(src: !BufN(c), i: int): int =
+  iadd(ishl(src_byte(src, i), 24), iadd(ishl(src_byte(src, iadd(i, 1)), 16), iadd(ishl(src_byte(src, iadd(i, 2)), 8), src_byte(src, iadd(i, 3)))))
 
-fun four(src: !Buf, i: int, a: int, b: int, c: int, d: int): bool =
-  ieq(buf_get_or_zero(src, i), a) andalso ieq(buf_get_or_zero(src, iadd(i, 1)), b) andalso ieq(buf_get_or_zero(src, iadd(i, 2)), c) andalso ieq(buf_get_or_zero(src, iadd(i, 3)), d)
+fun four {c:nat}(src: !BufN(c), i: int, a: int, b: int, c: int, d: int): bool =
+  ieq(src_byte(src, i), a) andalso ieq(src_byte(src, iadd(i, 1)), b) andalso ieq(src_byte(src, iadd(i, 2)), c) andalso ieq(src_byte(src, iadd(i, 3)), d)
 
 fun paeth(a: int, b: int, c: int): int = let
   val p = isub(iadd(a, b), c)
@@ -111,9 +111,6 @@ fun paeth(a: int, b: int, c: int): int = let
 in
   if ile(pa, pb) andalso ile(pa, pc) then a else if ile(pb, pc) then b else c
 end
-
-fun out_at(raw: !Buf, stride: int, x: int, y: int): int =
-  if ilt(x, 0) orelse ilt(y, 0) then 0 else buf_get_or_zero(raw, iadd(imul(y, stride), x))
 
 datatype PngFilt = FiltNone | FiltSub | FiltUp | FiltAvg | FiltPaeth
 
@@ -131,42 +128,64 @@ fun pred_of(f: PngFilt, left: int, up: int, ul: int): int = case+ f of
   | FiltPaeth() => paeth(left, up, ul)
   | FiltNone() => 0
 
-fun unfilter_row_fuel_exhausted(src: !Buf, raw: &Buf >> _, base: int, stride: int, bpp: int, y: int, f: PngFilt, x: int): void = anth_die_void()
+(* One raw row: ys is its first byte and ys + stride <= nr (checked once per
+   row); yu is the row above (hasup) with yu + stride <= nr. The neighbours
+   are read exactly as out_at did: left of the row start and above the first
+   row read as 0. *)
+fun unfilter_px{ci,nr:nat}{ys,stride,yu:nat | ys + stride <= nr; yu + stride <= nr}{x:nat | x <= stride} .<stride-x>. (
+  inf: !BufN(ci), raw: !BufN(nr), base: int, ys: int(ys), yu: int(yu), hasup: bool,
+  stride: int(stride), bpp: int, f: PngFilt, x: int(x)): void =
+  if x >= stride then ()
+  else let
+    val v = src_byte(inf, iadd(base, x))
+    val xb = airlock_int(isub(x, bpp))
+    val left = if xb >= 0 then (if xb < stride then bufn_get(raw, ys + xb) else 0) else 0
+    val up = if hasup then bufn_get(raw, yu + x) else 0
+    val ul = if hasup then (if xb >= 0 then (if xb < stride then bufn_get(raw, yu + xb) else 0) else 0) else 0
+    val pred = pred_of(f, left, up, ul)
+    val () = bufn_set(raw, ys + x, iand(iadd(v, pred), 255))
+  in
+    unfilter_px(inf, raw, base, ys, yu, hasup, stride, bpp, f, x + 1)
+  end
 
-fun unfilter_row_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !Buf, raw: &Buf >> _, base: int, stride: int, bpp: int, y: int, f: PngFilt, x: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(x, stride) then ()
-    else let
-      val v = buf_get_or_zero(src, iadd(base, x))
-      val left = out_at(raw, stride, isub(x, bpp), y)
-      val up = out_at(raw, stride, x, isub(y, 1))
-      val ul = out_at(raw, stride, isub(x, bpp), isub(y, 1))
-      val pred = pred_of(f, left, up, ul)
-      val () = buf_set(raw, iadd(imul(y, stride), x), iand(iadd(v, pred), 255))
-    in
-      unfilter_row_with_fuel(recfuel - 1, src, raw, base, stride, bpp, y, f, iadd(x, 1))
-    end
-  ) else unfilter_row_fuel_exhausted(src, raw, base, stride, bpp, y, f, x)
+fun unfilter_row_up{ci,nr:nat}{ys,s:nat | ys + s <= nr}(
+  inf: !BufN(ci), raw: !BufN(nr), base: int, ys: int(ys), s: int(s), bpp: int, y: int, f: PngFilt): void =
+  if y >= 1 then let
+    val yu = airlock_int(imul(isub(y, 1), s))
+  in
+    if yu >= 0 then
+      (if yu + s <= bufn_capacity(raw) then unfilter_px(inf, raw, base, ys, yu, true, s, bpp, f, 0) else anth_die_void())
+    else anth_die_void()
+  end
+  else unfilter_px(inf, raw, base, ys, 0, false, s, bpp, f, 0)
 
-fun unfilter_row(src: !Buf, raw: &Buf >> _, base: int, stride: int, bpp: int, y: int, f: int, x: int): void = unfilter_row_with_fuel(airlock_nat(MAX_REC_FUEL), src, raw, base, stride, bpp, y, filt_of(f), x)
+fun unfilter_row{ci,nr:nat}(inf: !BufN(ci), raw: !BufN(nr), base: int, stride: int, bpp: int, y: int, f: int): void = let
+  val s = airlock_int(stride)
+  val ys = airlock_int(imul(y, stride))
+in
+  if s < 0 then anth_die_void()
+  else if ys < 0 then anth_die_void()
+  else if ys + s > bufn_capacity(raw) then anth_die_void()
+  else unfilter_row_up(inf, raw, base, ys, s, bpp, y, filt_of(f))
+end
 
-fun unfilter_rows_fuel_exhausted(inf: !Buf, raw: &Buf >> _, stride: int, bpp: int, h: int, y: int, p: int): int = anth_die_int()
+fun unfilter_rows_fuel_exhausted {ci:nat}{nr:nat}(inf: !BufN(ci), raw: !BufN(nr), stride: int, bpp: int, h: int, y: int, p: int): int = anth_die_int()
 
-fun unfilter_rows_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), inf: !Buf, raw: &Buf >> _, stride: int, bpp: int, h: int, y: int, p: int): int =
+fun unfilter_rows_with_fuel {ci:nat}{nr:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), inf: !BufN(ci), raw: !BufN(nr), stride: int, bpp: int, h: int, y: int, p: int): int =
   if recursion_fuel_available(recfuel) then (
     if ige(y, h) then 1
-    else if ige(p, buf_len(inf)) then 0
+    else if ige(p, bufn_len(inf)) then 0
     else let
-      val f = buf_get_or_zero(inf, p)
-      val () = unfilter_row(inf, raw, iadd(p, 1), stride, bpp, y, f, 0)
+      val f = src_byte(inf, p)
+      val () = unfilter_row(inf, raw, iadd(p, 1), stride, bpp, y, f)
     in
       unfilter_rows_with_fuel(recfuel - 1, inf, raw, stride, bpp, h, iadd(y, 1), iadd(p, iadd(stride, 1)))
     end
   ) else unfilter_rows_fuel_exhausted(inf, raw, stride, bpp, h, y, p)
 
-fun unfilter_rows(inf: !Buf, raw: &Buf >> _, stride: int, bpp: int, h: int, y: int, p: int): int = unfilter_rows_with_fuel(airlock_nat(MAX_REC_FUEL), inf, raw, stride, bpp, h, y, p)
+fun unfilter_rows {ci:nat}{nr:nat}(inf: !BufN(ci), raw: !BufN(nr), stride: int, bpp: int, h: int, y: int, p: int): int = unfilter_rows_with_fuel(airlock_nat(MAX_REC_FUEL), inf, raw, stride, bpp, h, y, p)
 
-fun unfilter(inf: !Buf, w: int, h: int, bpp: int, raw: &Buf >> _): int =
+fun unfilter {ci:nat}{nr:nat}(inf: !BufN(ci), w: int, h: int, bpp: int, raw: !BufN(nr)): int =
   unfilter_rows(inf, raw, imul(w, bpp), bpp, h, 0, 0)
 
 fun append_rgba_pixel(dst: &Buf >> _, r: int, g: int, b: int, a: int): void = let
