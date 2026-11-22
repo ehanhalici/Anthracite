@@ -12,25 +12,28 @@ staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/normalization/normalization_data.sats"
 fun decompose_mismatch(): int = anth_die_int()
 
-fun decompose {n:nat} .<n>. (
+fun decompose{n:nat}{t,c,sw:nat | 4*sw <= c; 1 <= sw} .<n>. (
   n: int(n), data: !NormalizationData, text: !ScalarText, scope: DecompositionScope,
-  values: !Buf, starts: !Buf, ends: !Buf, stack: !Buf, i: int, output: int
+  cols: !ScalarCols(t), t: int(t), stack: !BufN(c), sw: int(sw), i: int, output: int
 ): int = if n = 0 then output else let
   val cp = scalar_value(text,i)
   val span = @{start=scalar_start(text,i),finish=scalar_end(text,i)}
-  val next = normalization_expand_scalar(data,scope,cp,span,values,starts,ends,stack,output)
-in decompose(n-1,data,text,scope,values,starts,ends,stack,iadd(i,1),next) end
+  val next = normalization_expand_scalar(data,scope,cp,span,cols,t,stack,sw,output)
+in decompose(n-1,data,text,scope,cols,t,stack,sw,iadd(i,1),next) end
+
+fun cols_make{n:nat}(n: int(n)): ScalarCols(n) =
+  ScalarCols(bufn_make(4*n+4),bufn_make(4*n+4),bufn_make(4*n+4))
 
 fun expand_text(data: !NormalizationData, text: !ScalarText,start: int,finish: int, scope: DecompositionScope, total: int): NormalizationExpansion = let
-  val values = buf_make(imul(total,4))
-  val starts = buf_make(imul(total,4))
-  val ends = buf_make(imul(total,4))
+  val t = airlock_nat(total)
+  val cols = cols_make(t)
   val h = normalization_header(data)
-  val stack = buf_make(imul(iadd(h.expansion,1),4))
-  val actual = decompose(airlock_span(start,finish),data,text,scope,values,starts,ends,stack,start,0)
-  val () = buf_free(stack)
+  val e = airlock_nat(h.expansion)
+  val stack = bufn_make(4*e+4)
+  val actual = decompose(airlock_span(start,finish),data,text,scope,cols,t,stack,e+1,start,0)
+  val () = bufn_free(stack)
   val () = if ine(actual,total) then let val stop = decompose_mismatch() in () end else ()
-in ExpandedText(NormalText(values,starts,ends,total,scalar_errors(text))) end
+in ExpandedText(NormalText(cols,t,scalar_errors(text))) end
 
 implement normalization_decompose(data,text,scope) = normalization_decompose_range(data,text,0,scalar_count(text),scope)
 implement normalization_decompose_range(data,text,start,finish,scope) =
