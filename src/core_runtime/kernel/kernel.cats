@@ -273,7 +273,7 @@ typedef struct {
   alignas(64) void *free_list[ANTH_NCLASS];
   int64_t bump[ANTH_NCLASS], bump_end[ANTH_NCLASS];          /* arena offsets */
   int segment; int next_page; int index;
-  int owner_slot; /* owner's stats slot + 1: set once, read by every freeing thread */
+  _Atomic int owner_slot; /* owner's stats slot + 1: written by the owner (again when an adopting thread takes the heap), read by every freeing thread: relaxed atomic, it is only a statistics tag */
   /* Owner writes, statistics read: relaxed atomics, no RMW. */
   _Atomic uint64_t remote_frees; _Atomic uint64_t segments;
   /* Written by other threads: alone on its own line. */
@@ -351,8 +351,8 @@ static inline void anth_k_heap_set_segments(int h, long v) { atomic_store_explic
 static inline void * anth_k_heap_remote_take(int h) { return atomic_exchange_explicit(&ANTH_H(h).remote, NULL, memory_order_acquire); }
 static inline void * anth_k_heap_remote_load(int h) { return atomic_load_explicit(&ANTH_H(h).remote, memory_order_relaxed); }
 static inline int anth_k_heap_remote_cas(int h, void *seen, void *p) { return __extension__({ void *anth_k_seen = (seen); atomic_compare_exchange_weak_explicit(&ANTH_H(h).remote, &anth_k_seen, (p), memory_order_release, memory_order_relaxed); }); }
-static inline int anth_k_heap_owner_slot(int h) { return (ANTH_H(h).owner_slot); }
-static inline void anth_k_heap_set_owner_slot(int h, int v) { ((void)(ANTH_H(h).owner_slot = (v))); }
+static inline int anth_k_heap_owner_slot(int h) { return atomic_load_explicit(&ANTH_H(h).owner_slot, memory_order_relaxed); }
+static inline void anth_k_heap_set_owner_slot(int h, int v) { atomic_store_explicit(&ANTH_H(h).owner_slot, (v), memory_order_relaxed); }
 static inline void * anth_k_heap_address(int h) { return ((void *)&ANTH_H(h)); }
 static inline long anth_k_heap_bytes(void) { return ((long)sizeof(AnthHeapRoot)); }
 static inline void * anth_k_block_next(void *p) { return (*(void **)(p)); }

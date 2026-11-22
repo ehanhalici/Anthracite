@@ -185,6 +185,16 @@ add_test(NAME arena_contracts COMMAND arena_contracts)
 set_tests_properties(arena_contracts PROPERTIES LABELS "runtime;tsan" TIMEOUT 600)
 add_test(NAME arena_scaling_contracts COMMAND arena_contracts --scaling)
 set_tests_properties(arena_scaling_contracts PROPERTIES LABELS perf SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 300)
+# Concurrency stress (tsan label): pool start race, full result ring, arena
+# start race and thread churn, statistics rows beyond the table. One process per
+# mode (the pool is a singleton); exit 77 skips when no worker can start.
+add_executable(kernel_stress_contracts EXCLUDE_FROM_ALL tests/runtime/kernel_stress_contracts.c)
+target_include_directories(kernel_stress_contracts PRIVATE "${CMAKE_SOURCE_DIR}/src")
+set_target_properties(kernel_stress_contracts PROPERTIES C_STANDARD 11)
+foreach(mode pool ring arena stats)
+  add_test(NAME kernel_stress_${mode} COMMAND kernel_stress_contracts ${mode})
+  set_tests_properties(kernel_stress_${mode} PROPERTIES LABELS "runtime;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 900)
+endforeach()
 anthracite_contract_test(closed_tab_contracts tests/workspace/closed_tab_contracts.dats)
 target_link_libraries(closed_tab_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

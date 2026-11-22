@@ -72,3 +72,22 @@ Sessiz sınır dışı erişim politikası kaldırıldı: `buf_get`/`buf_set`/`b
   `EvSelClear` olayı eklendi. Sahiplik `plat_owns` (XGetSelectionOwner) ile
   doğrulanıyor; `lost` ve `refused` durumlarında 3 deneme yapılıyor.
   20 ardışık koşunun 20'si ilk denemede `received` verdi.
+
+## BUG-045: Arena yığın `owner_slot` alanı atomik olmayan yarıştı
+
+- **Kanıt:** `build-tsan` (`-DANTHRACITE_TSAN=ON`) altında
+  `kernel_stress_arena` ThreadSanitizer `data race` bildirdi:
+  `anth_k_heap_owner_slot` (okuma, serbest bırakan iş parçacığı) ile
+  `anth_k_heap_set_owner_slot` (yazma, `claim_slot` içinden) aynı `int` üzerinde.
+- **Neden:** `AnthHeapRoot.owner_slot` düz `int` idi. Yığının sahibi onu ilk
+  istatistik satırını talep ettiğinde (ve yığını devralan yeni iş parçacığı
+  tekrar) yazar; başka iş parçacıkları bir bloğu uzaktan serbest bırakırken
+  `foreign_slot` ile eşzamanlı okur. Bu, C11'de tanımsız davranıştır. Değer yalnız
+  bir istatistik etiketidir; eski değeri okumak canlı bayt hesabını geçici olarak
+  yanlış satıra yazabilirdi.
+- **Düzeltme:** Alan `_Atomic int` oldu, okuma ve yazma
+  `memory_order_relaxed` ile yapılır (`kernel.cats`). Başka veri bu alan
+  üzerinden yayımlanmadığı için daha güçlü sıralama gerekmez.
+- **Test:** `kernel_stress_arena` (`tests/runtime/kernel_stress_contracts.c arena`,
+  etiket `tsan`): sekiz iş parçacığı, altı tur, posta kutusu ile bloklar başka
+  iş parçacığınca serbest bırakılır; düzeltmeden önce TSan uyarısı verir.
