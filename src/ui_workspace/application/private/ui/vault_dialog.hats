@@ -38,13 +38,10 @@ fun vault_in_rect(x: int, y: int, rx: int, ry: int, rw: int, rh: int): bool =
   ige(x, rx) andalso ilt(x, iadd(rx, rw)) andalso ige(y, ry) andalso ilt(y, iadd(ry, rh))
 
 fun vault_row_fill(s: &App_record, vi: int, name: &Buf >> _, path: &Buf >> _): void = let
-  val poff = buf_get32(s.vmeta, imul(vi, 4))
-  val plen = buf_get32(s.vmeta, iadd(imul(vi, 4), 1))
-  val noff = buf_get32(s.vmeta, iadd(imul(vi, 4), 2))
-  val nlen = buf_get32(s.vmeta, iadd(imul(vi, 4), 3))
-  val () = buffer_append_range(path, s.vpaths, poff, iadd(poff, plen))
+  val row = path_meta_row(s.vmeta, vi)
+  val () = buffer_append_range(path, s.vpaths, row.path_off, iadd(row.path_off, row.path_len))
 in
-  buffer_append_range(name, s.vnames, noff, iadd(noff, nlen))
+  buffer_append_range(name, s.vnames, row.name_off, iadd(row.name_off, row.name_len))
 end
 
 (* ---- Yol kırma ---- *)

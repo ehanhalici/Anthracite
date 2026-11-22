@@ -58,7 +58,8 @@ fun selftest_search_click(s: &App_record >> _,f: !Font,r: !Rend): bool = let
   val timed=search_flash_wait(mono_ns(),s.flash_until_ns) > 0
 in jumped andalso ige(line,60) andalso timed end
 fun selftest_search_group_click(s: &App_record >> _): bool = let
-  val hdr_cnt = buf_get32(s.hmeta, SEARCH_RESULT_MATCH_LENGTH)
+  val hdr_hit = search_result_row(s.hmeta, 0)
+  val hdr_cnt = hdr_hit.match_length
   val g=s.search_layout val old=s.tabs val ()=s.tabs := TNil()
   val closed=handle_search_click(s,old,12,g.resultsTop) val empty=s.tabs val ()=s.tabs := closed val ()=tabs_free(empty)
   val hidden=search_visible_count(s.hmeta,s.ixq)

@@ -32,9 +32,10 @@ fun open_hit_jump(s: &App_record >> _, srow: int): void = let
   val base = imul(srow, SEARCH_JUMP_WORDS)
 in
   if ilt(iadd(base, 2), nwords) then let
-    val () = s.jump_fid := buf_get32(s.hjump, iadd(base,SEARCH_JUMP_FILE))
-    val () = s.jump_line := buf_get32(s.hjump, iadd(base,SEARCH_JUMP_LINE))
-    val () = s.jump_col := buf_get32(s.hjump, iadd(base,SEARCH_JUMP_COLUMN))
+    val j = meta_triple(s.hjump, srow)
+    val () = s.jump_fid := (if ieq(SEARCH_JUMP_FILE, 0) then j.0 else if ieq(SEARCH_JUMP_FILE, 1) then j.1 else j.2)
+    val () = s.jump_line := (if ieq(SEARCH_JUMP_LINE, 0) then j.0 else if ieq(SEARCH_JUMP_LINE, 1) then j.1 else j.2)
+    val () = s.jump_col := (if ieq(SEARCH_JUMP_COLUMN, 0) then j.0 else if ieq(SEARCH_JUMP_COLUMN, 1) then j.1 else j.2)
   in
   end else let
     val () = s.jump_fid := ~1

@@ -28,15 +28,21 @@ fun base_name(path: !Buf, dst: &Buf >> Buf): void
 fun base_name_no_md(path: !Buf, dst: &Buf >> Buf): void
 fun dirname_of(path: !Buf, dst: &Buf >> Buf): void
 fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf): void
-fun row_path(text: !Buf, meta: !Buf, row: int, dst: &Buf >> Buf): void
+fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf): void
 fun has_dot_char(b: !Buf, i: int): bool
 fun texture_is_valid(t: uint): int
 fun filter_text(b: !Buf, n: int): int
 fun scan_skip(name: !Buf): bool
-fun meta_dir(meta: !Buf, row: int): DirMark
-fun meta_depth(meta: !Buf, row: int): int
-fun meta_text_off(meta: !Buf, row: int): int
-fun meta_text_len(meta: !Buf, row: int): int
+typedef TreeRow = @{depth= int, dir= DirMark, text_off= int, text_len= int}
+typedef PathRow = @{path_off= int, path_len= int, name_off= int, name_len= int}
+fun meta_quad(meta: &Buf >> _, row: int): @(int, int, int, int)
+fun meta_triple(meta: &Buf >> _, row: int): @(int, int, int)
+fun tree_meta_row(meta: &Buf >> _, row: int): TreeRow
+fun path_meta_row(meta: &Buf >> _, row: int): PathRow
+fun meta_dir(meta: &Buf >> _, row: int): DirMark
+fun meta_depth(meta: &Buf >> _, row: int): int
+fun meta_text_off(meta: &Buf >> _, row: int): int
+fun meta_text_len(meta: &Buf >> _, row: int): int
 fun path_is_dir(path: string): bool
 fun child_kind(child: !Buf, skip: Toggle, isdir: DirMark): DirMark
 

@@ -243,7 +243,7 @@ fun key_dispatch(ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scr
     end
   else apply_key(ts, idx, cmd, vault, clip, scratch, p, paste)
 
-fun row_if(tree: !Buf, meta: !Buf, sel: int, cur: &Buf >> _, go: Toggle): void =
+fun row_if(tree: !Buf, meta: &Buf >> _, sel: int, cur: &Buf >> _, go: Toggle): void =
   if is_on(go) then row_path(tree, meta, sel, cur) else buffer_preserve(cur)
 
 fun fill_dir_cwd(dir: &Buf >> _): void = let

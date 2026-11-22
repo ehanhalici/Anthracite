@@ -120,41 +120,53 @@ fun resolve_vault_buffer(vb: &Buf >> Buf, out_vsel: &int >> int): void =
 fun font_byte_lower(b: int): int =
   if ige(b, 65) andalso ile(b, 90) then iadd(b, 32) else b
 
-fun fname_has_regular_at(b: !Buf, off: int): bool =
-  ieq(font_byte_lower(buf_get(b, off)), 114) andalso
-  ieq(font_byte_lower(buf_get(b, iadd(off, 1))), 101) andalso
-  ieq(font_byte_lower(buf_get(b, iadd(off, 2))), 103) andalso
-  ieq(font_byte_lower(buf_get(b, iadd(off, 3))), 117) andalso
-  ieq(font_byte_lower(buf_get(b, iadd(off, 4))), 108) andalso
-  ieq(font_byte_lower(buf_get(b, iadd(off, 5))), 97) andalso
-  ieq(font_byte_lower(buf_get(b, iadd(off, 6))), 114)
+(* b[off, off + 7) is "regular" up to ASCII case; the caller proved off + 7 <= n. *)
+fun regular_at{n:nat}{o:nat | o + 7 <= n}(b: !BufN(n), off: int(o)): bool =
+  ieq(font_byte_lower(bufn_get(b, off)), 114) andalso
+  ieq(font_byte_lower(bufn_get(b, off + 1)), 101) andalso
+  ieq(font_byte_lower(bufn_get(b, off + 2)), 103) andalso
+  ieq(font_byte_lower(bufn_get(b, off + 3)), 117) andalso
+  ieq(font_byte_lower(bufn_get(b, off + 4)), 108) andalso
+  ieq(font_byte_lower(bufn_get(b, off + 5)), 97) andalso
+  ieq(font_byte_lower(bufn_get(b, off + 6)), 114)
 
-fun fname_has_regular_m {n:nat} .<n>. (
-  rem: int(n), b: !Buf, off: int, len: int, p: int
+(* The name occupies [o, o + l) inside the capacity, so every window is proven. *)
+fun regular_scan{n,o,l:nat | o + l <= n}{p:nat | p <= l} .<l - p>. (
+  b: !BufN(n), o: int(o), l: int(l), p: int(p)
 ): bool =
-  if rem = 0 then false
-  else if igt(iadd(p, 7), len) then false
-  else if fname_has_regular_at(b, iadd(off, p)) then true
-  else fname_has_regular_m(rem - 1, b, off, len, iadd(p, 1))
+  if p + 7 > l then false
+  else if regular_at(b, o + p) then true
+  else regular_scan(b, o, l, p + 1)
+
+fun regular_name{n:nat}(b: !BufN(n), off: int, len: int): bool = let
+  val o = airlock_nat(off)
+  val l = airlock_nat(len)
+in
+  if o + l <= bufn_capacity(b) then regular_scan(b, o, l, 0) else anth_die_bool()
+end
+
+fun fname_has_regular(names: &Buf >> _, off: int, len: int): bool = let
+  val () = buf_index_var(names)
+  val r = regular_name(names, off, len)
+  val () = buf_unindex_var(names)
+in r end
 
 fun pick_regular_font_idx_m {n:nat} .<n>. (
-  rem: int(n), fnames: !Buf, fmeta: !Buf, i: int
+  rem: int(n), fnames: &Buf >> _, fmeta: &Buf >> _, i: int
 ): int =
   if rem = 0 then 0
   else let
-    val noff = buf_get32(fmeta, iadd(imul(i, 4), 2))
-    val nlen = buf_get32(fmeta, iadd(imul(i, 4), 3))
-    val ok = ige(nlen, 7) andalso fname_has_regular_m(airlock_nat(isub(nlen, 6)), fnames, noff, nlen, 0)
+    val row = path_meta_row(fmeta, i)
+    val ok = ige(row.name_len, 7) andalso fname_has_regular(fnames, row.name_off, row.name_len)
   in
     if ok then i else pick_regular_font_idx_m(rem - 1, fnames, fmeta, iadd(i, 1))
   end
 
-fun pick_first_font(fpath: &Buf >> Buf, fnames: !Buf, fpaths: !Buf, fmeta: !Buf, fcnt: int): void =
+fun pick_first_font(fpath: &Buf >> Buf, fnames: &Buf >> _, fpaths: !Buf, fmeta: &Buf >> _, fcnt: int): void =
   if ieq(buf_len(fpath), 0) andalso igt(fcnt, 0) then let
     val sel = pick_regular_font_idx_m(airlock_nat(fcnt), fnames, fmeta, 0)
-    val poff = buf_get32(fmeta, imul(sel, 4))
-    val plen = buf_get32(fmeta, iadd(imul(sel, 4), 1))
-    val () = buffer_append_range(fpath, fpaths, poff, iadd(poff, plen))
+    val row = path_meta_row(fmeta, sel)
+    val () = buffer_append_range(fpath, fpaths, row.path_off, iadd(row.path_off, row.path_len))
   in
     ()
   end else ()
@@ -189,7 +201,7 @@ in
 end
 
 fun open_init_session(
-  vb: !Buf, f_vsel: Toggle, fnames: !Buf, fpaths: !Buf, fmeta: !Buf, fcnt: int,
+  vb: !Buf, f_vsel: Toggle, fnames: &Buf >> _, fpaths: !Buf, fmeta: &Buf >> _, fcnt: int,
   tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf
 ): @(Tabs, Buf, int, int, int, int, int, int, int, int) = let
   var fpath = buf_make(OPEN_INIT_SESSION_FPATH_INITIAL_BYTES)
@@ -262,7 +274,9 @@ end
 
 implement app_open(vault) = let
   val @(vb, f_vsel) = open_resolve_vault(vault)
-  val @(fpaths, fnames, fmeta, fcnt) = open_scan_fonts()
+  val @(fpaths, fnames0, fmeta0, fcnt) = open_scan_fonts()
+  var fnames = fnames0
+  var fmeta = fmeta0
   val @(vpaths, vnames, vmeta, vcnt) = open_scan_vaults()
   var tab_pane = buf_make(APP_OPEN_TAB_PANE_INITIAL_BYTES)
   var open_dirs = buf_make(APP_OPEN_OPEN_DIRS_INITIAL_BYTES)

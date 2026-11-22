@@ -33,8 +33,9 @@ end
 
 fun config_select_font(s: &App_record >> _, f: !Font, sel_fi: int): void =
   if ige(sel_fi, 0) andalso ilt(sel_fi, s.fcnt) then let
-    val poff = buf_get32(s.fmeta, imul(sel_fi, 4))
-    val plen = buf_get32(s.fmeta, iadd(imul(sel_fi, 4), 1))
+    val row = path_meta_row(s.fmeta, sel_fi)
+    val poff = row.path_off
+    val plen = row.path_len
     val () = buffer_clear(s.font_path)
     val () = buffer_append_range(s.font_path, s.fpaths, poff, iadd(poff, plen))
     val () = font_load_report(f, buffer_c_string(s.font_path))
