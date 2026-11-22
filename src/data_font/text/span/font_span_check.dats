@@ -2,14 +2,14 @@
 fun skip(kind: FontSpanPartKind): bool = case+ kind of
   | SpanTextPart() => false | SpanTabPart() => false
   | SpanLineEndPart() => false | SpanSkipPart() => true
-fun check{n:nat} .<n>. (left: int(n),f: !Font,runs: !FontSpanRuns,layout: !FontSpanLayout,
-  index: int): FontRunStatus =
+fun check{m,n,i:nat | i+m <= n} .<m>. (left: int(m),f: !Font,runs: !FontSpanRunsOf(n),layout: !FontSpanLayoutOf(n),
+  index: int(i)): FontRunStatus =
   if left = 0 then FontRunReady() else let
-    val row=font_span_part(layout,index)
+    val row=font_span_part_at(layout,index)
   in case+ skip(row.kind) of
-    | true => check(left-1,f,runs,layout,iadd(index,1))
+    | true => check(left-1,f,runs,layout,index+1)
     | false => case+ font_span_runs_check(runs,index,f) of
-      | FontRunReady() => check(left-1,f,runs,layout,iadd(index,1))
+      | FontRunReady() => check(left-1,f,runs,layout,index+1)
       | FontRunFace() => FontRunFace() | FontRunScale() => FontRunScale()
       | FontRunOverflow() => FontRunOverflow() | FontRunRaster() => FontRunRaster()
       | FontRunGraph() => FontRunGraph() end

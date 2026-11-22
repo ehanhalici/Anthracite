@@ -32,13 +32,13 @@ in case+ native_text_item_shape(b,info,cache,assets,a,contexts,item,ShapeDefault
   | ~NativeItemShaped(run) => counted(assets,run,item,stats)
   | ~NativeItemUnsupported(s) => failed(stats) | ~NativeItemPlanError(e) => failed(stats)
   | ~NativeItemTextError(e) => failed(stats) | ~NativeItemRunError(e) => failed(stats) end
-fun walk{n:nat} .<n>. (left: int(n),assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
-  items: !NativeTextItems,latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,ac: !NativeShapeCache,
-  index: int,stats: PipelineNoteStats): PipelineNoteStats = if left = 0 then stats else let
+fun walk{m,n,i:nat | i+m <= n} .<m>. (left: int(m),assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+  items: !NativeTextItemsOf(n),latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,ac: !NativeShapeCache,
+  index: int(i),stats: PipelineNoteStats): PipelineNoteStats = if left = 0 then stats else let
     val item=native_text_items_at(items,index)
     val next=if ieq(item.script.code,1098015074) then shaped(assets,a,contexts,arabic,ac,item,stats)
       else shaped(assets,a,contexts,latin,lc,item,stats)
-  in walk(left-1,assets,a,contexts,items,latin,lc,arabic,ac,iadd(index,1),next) end
+  in walk(left-1,assets,a,contexts,items,latin,lc,arabic,ac,index+1,next) end
 implement pipeline_note_walk(assets,a,contexts,items,latin,lc,arabic,ac) = let val count=native_text_items_count(items)
-in walk(airlock_nat(count),assets,a,contexts,items,latin,lc,arabic,ac,0,
+in walk(count,assets,a,contexts,items,latin,lc,arabic,ac,0,
   @{items=count,glyphs=0,missing=0,spans=0,marks=0,advances=0,failures=0}) end

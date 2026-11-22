@@ -17,42 +17,45 @@ fun member(a: !NativeTextAnalysis,item: NativeTextItem,index: int): bool = let
 in key andalso ige(scalar_start(text,index),item.sourceStart) andalso ile(scalar_end(text,index),item.sourceEnd) end
 fun members{n:nat} .<n>. (left: int(n),a: !NativeTextAnalysis,item: NativeTextItem,index: int): bool =
   if left = 0 then true else member(a,item,index) andalso members(left-1,a,item,iadd(index,1))
-fun coverage{fuel:nat} .<fuel>. (fuel: int(fuel),a: !NativeTextAnalysis,items: !NativeTextItems,
-  row: int,start: int): bool =
-  if fuel = 0 then false
-  else if ige(row,native_text_items_count(items)) then ieq(start,native_text_analysis_count(a)) else let
-    val item=native_text_items_at(items,row) val script=native_text_analysis_script(a,item.start)
-    val good=ieq(item.start,start) andalso igt(item.finish,start) andalso boundary(a,item.start)
+fun covered_item(a: !NativeTextAnalysis,item: NativeTextItem,start: int): bool = let val script=native_text_analysis_script(a,item.start)
+in ieq(item.start,start) andalso igt(item.finish,start) andalso boundary(a,item.start)
       andalso boundary(a,item.finish) andalso ieq(item.level,native_text_analysis_level(a,item.start))
       andalso ieq(item.script.code,script.code) andalso ilt(item.sourceStart,item.sourceEnd)
-      andalso members(airlock_nat(isub(item.finish,item.start)),a,item,item.start)
-  in good andalso coverage(fuel-1,a,items,iadd(row,1),item.finish) end
-fun starts{fuel:nat} .<fuel>. (fuel: int(fuel),items: !NativeTextItems,row: int,index: int): bool =
+      andalso members(airlock_nat(isub(item.finish,item.start)),a,item,item.start) end
+fun coverage{n,fuel:nat} .<fuel>. (fuel: int(fuel),a: !NativeTextAnalysis,items: !NativeTextItemsOf(n),
+  row: int,start: int): bool =
   if fuel = 0 then false
-  else if ige(row,native_text_items_count(items)) then false else let val item=native_text_items_at(items,row)
-  in ieq(item.start,index) orelse starts(fuel-1,items,iadd(row,1),index) end
+  else case+ native_text_items_get(items,row) of
+    | ~None_vt() => ieq(start,native_text_analysis_count(a))
+    | ~Some_vt(item) => covered_item(a,item,start) andalso coverage(fuel-1,a,items,iadd(row,1),item.finish)
+fun starts{n,fuel:nat} .<fuel>. (fuel: int(fuel),items: !NativeTextItemsOf(n),row: int,index: int): bool =
+  if fuel = 0 then false
+  else case+ native_text_items_get(items,row) of
+    | ~None_vt() => false
+    | ~Some_vt(item) => ieq(item.start,index) orelse starts(fuel-1,items,iadd(row,1),index)
 fun rtl(item: NativeTextItem): bool = case+ native_text_item_direction(item) of
   | ShapeRTL() => true | ShapeLTR() => false
-fun mixed_items(items: !NativeTextItems): bool =
-  if ine(native_text_items_count(items),2) then false else let
+fun mixed_items{n:nat}(items: !NativeTextItemsOf(n)): bool = let val count=native_text_items_count(items)
+in if count = 2 then let
     val first=native_text_items_at(items,0) val last=native_text_items_at(items,1)
   in ieq(first.finish,7) andalso ieq(last.start,7) andalso ieq(last.finish,10)
-    andalso rtl(last) andalso ieq(last.sourceEnd,15) end
-fun normalized_items(items: !NativeTextItems): bool =
-  if ine(native_text_items_count(items),1) then false else let val item=native_text_items_at(items,0)
-  in ieq(item.sourceEnd,7) end
-fun expectation(items: !NativeTextItems,kind: ItemCase): bool = case+ kind of
+    andalso rtl(last) andalso ieq(last.sourceEnd,15) end else false end
+fun normalized_items{n:nat}(items: !NativeTextItemsOf(n)): bool = let val count=native_text_items_count(items)
+in if count = 1 then let val item=native_text_items_at(items,0)
+  in ieq(item.sourceEnd,7) end else false end
+fun expectation{n:nat}(items: !NativeTextItemsOf(n),kind: ItemCase): bool = case+ kind of
   | ItemEmpty() => ieq(native_text_items_count(items),0)
   | ItemMixed() => mixed_items(items)
   | ItemCrLf() => not(starts(airlock_nat(iadd(native_text_items_count(items),1)),items,0,2)) andalso starts(airlock_nat(iadd(native_text_items_count(items),1)),items,0,3)
   | ItemNormalized() => normalized_items(items)
   | ItemGeneral() => ige(native_text_items_count(items),1)
   | ItemStress() => ieq(native_text_items_count(items),WORD16_MODULUS)
+fun items_checked{n:nat}(a: !NativeTextAnalysis,items: NativeTextItemsOf(n),kind: ItemCase): int = let
+  val ok=coverage(airlock_nat(iadd(native_text_items_count(items),1)),a,items,0,0) andalso expectation(items,kind)
+  val ()=native_text_items_dispose(items) in if ok then 0 else 1 end
 fun analyzed(a: NativeTextAnalysis,kind: ItemCase): int = let
   val errors=case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1
-    | ~NativeItemsAccepted(items) => let
-      val ok=coverage(airlock_nat(iadd(native_text_items_count(items),1)),a,items,0,0) andalso expectation(items,kind)
-      val ()=native_text_items_dispose(items) in if ok then 0 else 1 end
+    | ~NativeItemsAccepted(items) => items_checked(a,items,kind)
   val ()=native_text_analysis_dispose(a)
 in errors end
 fun check(assets: !NativeTextAssets,text: string,kind: ItemCase): int = let val source=bytes(text)

@@ -13,16 +13,16 @@ fun flags_fill{n,c:nat} .<n>. (left: int(n),a: !NativeTextAnalysis,flags: !BufN(
     val ok=if native_text_analysis_grapheme(a,i) then
       flag_put(flags,scalar_start(text,i),break_code(native_text_analysis_break(a,i))) else true
   in if ok then flags_fill(left-1,a,flags,iadd(i,1)) else false end
-fun parts_fill{n,c,d,L:nat | L+1 <= c; 4*L+4 <= d} .<n>. (left: int(n),layout: !FontSpanLayout,flags: !BufN(c),advances: !BufN(d),
-  i: int,length: int(L)): bool =
+fun parts_fill{m,n,i,c,d,L:nat | i+m <= n; L+1 <= c; 4*L+4 <= d} .<m>. (left: int(m),layout: !FontSpanLayoutOf(n),flags: !BufN(c),advances: !BufN(d),
+  i: int(i),length: int(L)): bool =
   if left = 0 then true else let
-    val part=font_span_part(layout,i)
+    val part=font_span_part_at(layout,i)
     val+ FontSpanLayout(a,items,runs,parts,order,count,width,direction)=layout
     val ok=case+ part.kind of
       | SpanTextPart() => let val ()=font_span_runs_advances(runs,i,flags,advances,length) in true end
       | SpanTabPart() => advance_put(advances,part.sourceEnd,part.width)
       | SpanLineEndPart() => true | SpanSkipPart() => true
-  in if ok then parts_fill(left-1,layout,flags,advances,iadd(i,1),length) else false end
+  in if ok then parts_fill(left-1,layout,flags,advances,i+1,length) else false end
 fun prefix_fill{n,i,d,L:nat | 4*L+4 <= d; i+n <= L+1} .<n>. (left: int(n),advances: !BufN(d),i: int(i),length: int(L),total: llint): void =
   if left = 0 then () else let
     val next=total+g0int2int_int_llint(bufn_get32(advances,i))
@@ -40,7 +40,7 @@ in @(buf_index_close(plain),buf_index_close(zero)) end
 fun finished{L:nat}(flags: BufN(L+1),advances: BufN(4*L+4),length: int(L),ok: bool): @(Buf,Buf) =
   if ok then let val ()=prefix_fill(length,advances,1,length,0LL) in @(buf_index_close(flags),buf_index_close(advances)) end
   else unbroken(flags,advances,length)
-fun filled{L:nat}(layout: !FontSpanLayout,length: int(L)): @(Buf,Buf) = let
+fun filled{n,L:nat}(layout: !FontSpanLayoutOf(n),length: int(L)): @(Buf,Buf) = let
   val flags=bufn_make(length+1) val advances=bufn_make(4*length+4)
   val+ FontSpanLayout(a,items,runs,parts,order,count,width,direction)=layout
   val scanned=flags_fill(airlock_nat(native_text_analysis_count(a)),a,flags,0)

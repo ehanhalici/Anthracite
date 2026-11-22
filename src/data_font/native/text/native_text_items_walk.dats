@@ -6,12 +6,13 @@ fun measure{k:nat} .<k>. (left: int(k),a: !NativeTextAnalysis,index: int,count: 
     val next=native_text_item_finish(a,index)
   in if ile(next,index) then @{valid=false,count=0} else let val step=airlock_pos(isub(next,index)) in
     if step < left then measure(left-step,a,next,iadd(count,1)) else @{valid=true,count=iadd(count,1)} end end
-fun fill{k:nat} .<k>. (left: int(k),a: !NativeTextAnalysis,items: !NativeTextItems,
-  index: int,row: int): bool =
-  if left = 0 then true else let
+(* A row at or past the allocated count is a broken measure: reported as false, never written. *)
+fun fill{k,n,r:nat} .<k>. (left: int(k),a: !NativeTextAnalysis,items: !NativeTextItemsOf(n),
+  index: int,row: int(r)): bool =
+  if left = 0 then true else if row >= native_text_items_count(items) then false else let
     val finish=native_text_item_finish(a,index)
     val ()=native_text_items_set(items,row,native_text_item_read(a,index,finish))
   in if ile(finish,index) then false else let val step=airlock_pos(isub(finish,index)) in
-    if step < left then fill(left-step,a,items,finish,iadd(row,1)) else true end end
+    if step < left then fill(left-step,a,items,finish,row+1) else true end end
 implement native_text_items_measure(a) = measure(airlock_nat(imax(0,native_text_analysis_count(a))),a,0,0)
 implement native_text_items_fill(a,items) = fill(airlock_nat(imax(0,native_text_analysis_count(a))),a,items,0,0)

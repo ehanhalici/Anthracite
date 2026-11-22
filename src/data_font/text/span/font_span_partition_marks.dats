@@ -7,16 +7,19 @@ fun cut(previous: PartitionPrevious,next: FontSpanCandidate): int =
   if previous.started andalso font_span_candidate_same(previous.candidate,next) then 0 else 1
 (* left counts the items still to cover; each cluster or item ends strictly past
    its start, so a step that does not advance is a broken analysis. *)
-fun clusters{k:nat} .<k>. (left: int(k),f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
-  cuts: !Buf,start: int,limit: int,previous: PartitionPrevious): bool =
+(* A cluster start comes from the analysis: parsed once against the cut table; one past it is a broken analysis (false). *)
+fun cut_put{c:nat}(cuts: !BufN(c),at: int,code: int): bool = let val s=airlock_int(at)
+in if s >= 0 then (if s < bufn_capacity(cuts) then let val ()=bufn_set(cuts,s,code) in true end else false) else false end
+fun clusters{k,c:nat} .<k>. (left: int(k),f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
+  cuts: !BufN(c),start: int,limit: int,previous: PartitionPrevious): bool =
   if left = 0 then true else let
     val finish=font_span_cluster_finish(a,start,limit)
     val item=native_text_item_read(a,start,finish) val face=font_span_candidate(f,assets,a,item)
-    val ()=buf_set(cuts,start,cut(previous,face))
-  in if ile(finish,start) then false else let val step=airlock_pos(isub(finish,start)) in
+    val placed=cut_put(cuts,start,cut(previous,face))
+  in if not(placed) then false else if ile(finish,start) then false else let val step=airlock_pos(isub(finish,start)) in
     if step < left then clusters(left-step,f,assets,a,cuts,finish,limit,@{started=true,candidate=face}) else true end end
-fun items{k:nat} .<k>. (left: int(k),f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
-  cuts: !Buf,start: int): bool =
+fun items{k,c:nat} .<k>. (left: int(k),f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
+  cuts: !BufN(c),start: int): bool =
   if left = 0 then true else let
     val finish=native_text_item_finish(a,start)
     val initial: PartitionPrevious= @{started=false,candidate=SpanMissingCandidate()}

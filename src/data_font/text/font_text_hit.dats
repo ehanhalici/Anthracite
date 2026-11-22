@@ -7,11 +7,11 @@ fun snap{n:nat} .<n>. (left: int(n),a: !NativeTextAnalysis,source: int,length: i
   if left = 0 then length else let val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
     val start=scalar_start(text,i)
   in if native_text_analysis_grapheme(a,i) andalso ige(start,source) then start else snap(left-1,a,source,length,iadd(i,1)) end
-fun click_offset(layout: !FontSpanLayout,source: int,length: int): int = let
+fun click_offset{n:nat}(layout: !FontSpanLayoutOf(n),source: int,length: int): int = let
   val+ FontSpanLayout(a,items,runs,parts,order,n,width,direction)=layout
 in snap(airlock_nat(native_text_analysis_count(a)),a,source,length,0) end
 fun rounded(value: int): int = iadd(idiv(value,64),if ige(imod(value,64),32) then 1 else if ile(imod(value,64),~32) then ~1 else 0)
-fun bounded(layout: !FontSpanLayout,query: TextQuery,length: int): TextQuery =
+fun bounded{n:nat}(layout: !FontSpanLayoutOf(n),query: TextQuery,length: int): TextQuery =
   @{caret=query.caret,value=imin(if query.caret then length else font_span_width(layout),imax(0,query.value))}
 implement font_span_text_hit(layout,query,length) = let
   val raw=font_span_hit(layout,bounded(layout,query,length))

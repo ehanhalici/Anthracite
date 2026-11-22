@@ -15,35 +15,26 @@ fun spans(f: !Font,assets: !NativeTextAssets,s: string): FontSpanRead = let
   val b=bytes(s) val result=font_span_make(f,assets,b,buf_len(b),options())
   val ()=buf_free(b)
 in result end
-fun drawn(f: !Font,r: !Rend,layout: !FontSpanLayout): bool =
+fun drawn{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n)): bool =
   ready(font_span_draw(f,r,layout,30.0,70.0,0xFFFFFFFFu))
-fun notdef(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let
-  val errors=case+ spans(f,assets,"😀") of
-    | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => let
-      val row=font_span_part(layout,0)
-      val ok=igt(font_span_width(layout),0) andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,4)
-        andalso drawn(f,r,layout)
-      val ()=font_span_dispose(layout)
-    in if ok then 0 else 1 end
-in errors end
-fun hebrew(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let
-  val errors=case+ spans(f,assets,"שלום") of
-    | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => let
-      val width=font_span_width(layout)
-      val ok=igt(width,0) andalso drawn(f,r,layout)
-      val ()=println!("event=native_span_missing_hebrew width=",width," ok=",ok)
-      val ()=font_span_dispose(layout)
-    in if ok then 0 else 1 end
-in errors end
-fun surrounded(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let
-  val errors=case+ spans(f,assets,"İשלום") of
-    | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => let
-      val width=font_span_width(layout)
-      val ok=igt(width,0) andalso drawn(f,r,layout)
-      val ()=println!("event=native_span_missing_surrounded width=",width," ok=",ok)
-      val ()=font_span_dispose(layout)
-    in if ok then 0 else 1 end
-in errors end
+fun notdef_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
+  val row=font_span_part(layout,0)
+  val ok=igt(font_span_width(layout),0) andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,4)
+    andalso drawn(f,r,layout)
+  val ()=font_span_dispose(layout)
+in if ok then 0 else 1 end
+fun notdef(f: !Font,r: !Rend,assets: !NativeTextAssets): int = case+ spans(f,assets,"😀") of
+  | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => notdef_checked(f,r,layout)
+fun script_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n),label: string): int = let
+  val width=font_span_width(layout)
+  val ok=igt(width,0) andalso drawn(f,r,layout)
+  val ()=println!("event=native_span_missing_",label," width=",width," ok=",ok)
+  val ()=font_span_dispose(layout)
+in if ok then 0 else 1 end
+fun hebrew(f: !Font,r: !Rend,assets: !NativeTextAssets): int = case+ spans(f,assets,"שלום") of
+  | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => script_checked(f,r,layout,"hebrew")
+fun surrounded(f: !Font,r: !Rend,assets: !NativeTextAssets): int = case+ spans(f,assets,"İשלום") of
+  | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => script_checked(f,r,layout,"surrounded")
 fun still_accepted(f: !Font,r: !Rend,assets: !NativeTextAssets,s: string): int = let
   val b=bytes(s) val errors=case+ font_span_make(f,assets,b,buf_len(b),options()) of
     | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => let

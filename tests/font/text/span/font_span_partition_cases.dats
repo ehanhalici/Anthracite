@@ -11,19 +11,19 @@ in b end
 fun ready(s: FontRunStatus): bool = case+ s of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false
   | FontRunOverflow() => false | FontRunRaster() => false | FontRunGraph() => false
-fun alternating(f: !Font,r: !Rend,layout: !FontSpanLayout): bool = let
+fun alternating{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n)): bool = let
   val first=font_span_part(layout,0) and middle=font_span_part(layout,1) and last=font_span_part(layout,2)
   val primary=font_native_current(f,GlyphPrimaryFace()) and fallback=font_native_current(f,GlyphFallbackFace())
 in ieq(first.sourceStart,0) andalso ieq(first.sourceEnd,1) andalso ieq(middle.sourceStart,1)
   andalso ieq(middle.sourceEnd,2) andalso ieq(last.sourceStart,2) andalso ieq(last.sourceEnd,3)
   andalso ieq(primary.font,91) andalso ieq(fallback.font,92) andalso ieq(font_span_width(layout),617)
   andalso ready(font_span_draw(f,r,layout,20.0,220.0,0xFFFFFFFFu)) end
-fun cluster(f: !Font,r: !Rend,layout: !FontSpanLayout): bool = let
+fun cluster{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n)): bool = let
   val first=font_span_part(layout,0) and last=font_span_part(layout,1)
 in ieq(first.start,0) andalso ieq(first.finish,2) andalso ieq(first.sourceStart,0) andalso ieq(first.sourceEnd,3)
   andalso ieq(last.start,2) andalso ieq(last.sourceStart,3) andalso ieq(last.sourceEnd,4)
   andalso ready(font_span_draw(f,r,layout,20.0,250.0,0xFFFFFFFFu)) end
-fun examined(f: !Font,r: !Rend,layout: FontSpanLayout,count: int): int = let
+fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n),count: int): int = let
   val+ FontSpanLayout(a,items,runs,rows,order,n,width,direction)=layout
   val ok=if ine(n,count) then false else if ieq(count,3) then alternating(f,r,layout) else cluster(f,r,layout)
   val ()=font_span_dispose(layout)

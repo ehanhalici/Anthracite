@@ -12,14 +12,14 @@ typedef FontSpanOptions = @{primary=int,fallback=int,scale=NativeShapeScale}
 fun font_span_make(f: !Font,assets: !NativeTextAssets,source: !Buf,length: int,options: FontSpanOptions): FontSpanRead
 fun font_span_from_analysis(f: !Font,assets: !NativeTextAssets,analysis: NativeTextAnalysis,
   length: int,options: FontSpanOptions): FontSpanRead
-fun font_span_width(layout: !FontSpanLayout): int
-fun font_span_direction(layout: !FontSpanLayout): int
-fun font_span_draw(f: !Font,r: !Rend,layout: !FontSpanLayout,x: double,baseline: double,color: uint): FontRunStatus
-fun font_span_dispose(layout: FontSpanLayout): void
-fun font_span_check(f: !Font,layout: !FontSpanLayout): FontRunStatus
+fun font_span_width{n:nat}(layout: !FontSpanLayoutOf(n)): int
+fun font_span_direction{n:nat}(layout: !FontSpanLayoutOf(n)): int
+fun font_span_draw{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n),x: double,baseline: double,color: uint): FontRunStatus
+fun font_span_dispose{n:nat}(layout: FontSpanLayoutOf(n)): void
+fun font_span_check{n:nat}(f: !Font,layout: !FontSpanLayoutOf(n)): FontRunStatus
 (* Byte-indexed EGC/break flags and logical prefix advances in 26.6 units.
    Interior ligature boundaries are excluded; actual rows are shaped separately. *)
-fun font_span_wrap_metrics(layout: !FontSpanLayout,length: int): @(Buf,Buf)
+fun font_span_wrap_metrics{n:nat}(layout: !FontSpanLayoutOf(n),length: int): @(Buf,Buf)
 (* Owned payload capacities plus a conservative allowance for allocation /
    constructor headers. Shared font/Unicode assets are not charged per view. *)
-fun font_span_memory_bytes(layout: !FontSpanLayout): llint
+fun font_span_memory_bytes{n:nat}(layout: !FontSpanLayoutOf(n)): llint

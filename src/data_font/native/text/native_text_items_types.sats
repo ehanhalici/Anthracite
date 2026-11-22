@@ -4,7 +4,9 @@ staload "data_text/script/script_types.sats"
    they are not visual glyph order, font selections or pixel line boxes. *)
 typedef NativeTextItem = @{start=int,finish=int,sourceStart=int,sourceEnd=int,
   level=int,script=ScriptCode}
-datavtype NativeTextItems = {n:nat} NativeTextItems of (arrayptr(NativeTextItem,n),int(n))
+(* n items in n rows, allocated once: a row below n is a proven index. *)
+datavtype NativeTextItemsOf(n:int) = {n:nat} NativeTextItems(n) of (arrayptr(NativeTextItem,n),int(n))
+vtypedef NativeTextItems = [n:nat] NativeTextItemsOf(n)
 datatype NativeItemsFailure = ItemsCapacity | ItemsAdvance
 datavtype NativeItemsRead = NativeItemsAccepted of NativeTextItems
   | NativeItemsRejected of NativeItemsFailure

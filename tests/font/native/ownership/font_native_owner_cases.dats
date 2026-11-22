@@ -61,13 +61,16 @@ fun fallback(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,
   item: NativeTextItem,primary: !FontNativeRun): int = case+ shape(f,assets,a,contexts,item,GlyphFallbackFace(),52) of
   | ~None_vt() => 1 | ~Some_vt(run) => let val errors=pair(f,r,assets,a,contexts,item,primary,run)
     val ()=font_native_run_dispose(run) in errors end
-fun primary(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
-  items: !NativeTextItems): int = case+ shape(f,assets,a,contexts,native_text_items_at(items,0),GlyphPrimaryFace(),51) of
+fun primary_run{n:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+  items: !NativeTextItemsOf(n),first: NativeTextItem,second: NativeTextItem): int = case+ shape(f,assets,a,contexts,first,GlyphPrimaryFace(),51) of
   | ~None_vt() => 1 | ~Some_vt(run) => let
-    val stable=resized(f,run) andalso registry(f,assets,a,contexts,native_text_items_at(items,0))
+    val stable=resized(f,run) andalso registry(f,assets,a,contexts,first)
       andalso ready(font_native_run_check(f,run))
-    val errors=fallback(f,r,assets,a,contexts,native_text_items_at(items,1),run)
+    val errors=fallback(f,r,assets,a,contexts,second,run)
     val ()=font_native_run_dispose(run) in if stable then errors else iadd(errors,1) end
+fun primary{n:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+  items: !NativeTextItemsOf(n)): int = let val count=native_text_items_count(items)
+in if count >= 2 then primary_run(f,r,assets,a,contexts,items,native_text_items_at(items,0),native_text_items_at(items,1)) else 1 end
 implement native_font_cases(r,assets,a,contexts,items) = let val f=font_open()
   val loaded=font_use_file(f,c_argv(3)) and fb=font_use_fallback_file(f,c_argv(4))
   val ()=font_set_px(f,16)

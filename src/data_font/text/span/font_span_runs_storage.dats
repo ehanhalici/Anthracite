@@ -8,7 +8,7 @@ fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
     val ()=ptr_set<FontSpanSlot>(head | p,None_vt())
     prval done=array_v_extend(done,head)
   in initialize(done,tail | ptr_add<FontSpanSlot>(p,1),i+1,n) end
-implement font_span_runs_make(count) = let val n=airlock_nat(count)
+implement font_span_runs_make(n) = let
   val (pf,gc | p)=array_ptr_alloc<FontSpanSlot>(i2sz(n))
   val (initialized | ())=initialize(array_v_nil(),pf | p,0,n)
 in FontSpanRuns(initialized,gc | p,n) end
