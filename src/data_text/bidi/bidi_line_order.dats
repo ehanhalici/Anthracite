@@ -10,15 +10,16 @@ staload "data_text/bidi/bidi_line.sats"
 typedef OrderLevels = @{minimum=int, maximum=int}
 (* The output holds m entries (4*m <= c, checked once where it is allocated);
    every index below is proven against m. *)
-fun collect {w:nat}{c,n,k:nat | 4*(k+n) <= c} .<n>. (
-  n: int(n), work: !BidiWorkOf(w), output: !BufN(c), i: int, count: int(k)
-): [t:int | k <= t; t <= k+n] int(t) =
-  if n = 0 then count
-  else if bidi_class_is_removed(bidi_original(work,i)) then collect(n-1,work,output,iadd(i,1),count)
+fun collect {w:nat}{c,m,i,k:nat | 4*(k+m) <= c; i+m <= w} .<m>. (
+  m: int(m), work: !BidiWorkOf(w), output: !BufN(c), i: int(i), count: int(k)
+): [t:int | k <= t; t <= k+m] int(t) =
+  if m = 0 then count
+  else if bidi_class_is_removed(bidi_original_at(work,i)) then collect(m-1,work,output,i+1,count)
   else let
     val () = bufn_set32(output,count,i)
-  in collect(n-1,work,output,iadd(i,1),count+1) end
+  in collect(m-1,work,output,i+1,count+1) end
 
+(* The levels of the stored positions: each one is parsed against the work. *)
 fun limits {w:nat}{c,t,i:nat | 4*t <= c; i <= t} .<t-i>. (
   t: int(t), work: !BidiWorkOf(w), output: !BufN(c), i: int(i), state: OrderLevels): OrderLevels =
   if i >= t then state else let
@@ -61,23 +62,30 @@ fun reorder {w:nat}{c,total,n:nat | 4*total <= c} .<n>. (
   val () = reorder_level(work,output,0,total,level)
 in reorder(n-1,work,output,total,isub(level,1)) end
 
-fun order_of{w,c,m:nat | 4*m <= c}(work: !BidiWorkOf(w), output: BufN(c), start: int, m: int(m)): BidiOrder = let
-  val total = collect(m,work,output,start,0)
+fun order_of{w,c,m:nat | 4*m <= c; m <= w}(work: !BidiWorkOf(w), output: BufN(c), m: int(m)): BidiOrder = let
+  val total = collect(m,work,output,0,0)
   val range = limits(total,work,output,0,@{minimum=127,maximum=0})
   val steps = imax(0,iadd(isub(range.maximum,range.minimum),1))
   val () = reorder(airlock_nat(steps),work,output,total,range.maximum)
 in BidiOrder(output,total) end
 
-implement bidi_line_order(work,start,finish) = let
-  val m = airlock_nat(imax(0,isub(finish,start)))
-  val [c:int] output = alloc(4*m)
-in order_of(work,output,start,m) end
+implement bidi_line_order(work,finish) = let
+  val [c:int] output = alloc(4*finish)
+in order_of(work,output,finish) end
+
+implement bidi_line_whole(work,base) = let
+  val n = bidi_count(work)
+  val () = bidi_line_reset(work,n,base)
+in bidi_line_order(work,n) end
 
 implement bidi_order_count(order) = let val+ BidiOrder(output,total) = order in total end
-implement bidi_order_index(order,i) = let
+implement bidi_order_ix(order,i) = let
   val+ BidiOrder(output,total) = order
-  val k = slot_check(i,total)
-in if k >= 0 then bufn_get32(output,k) else anth_die_int() end
+in airlock_below(i,total) end
+implement bidi_order_at(order,i) = let
+  val+ BidiOrder(output,total) = order
+in bufn_get32(output,i) end
+implement bidi_order_index(order,i) = bidi_order_at(order,bidi_order_ix(order,i))
 
 fun shift{c,n,i:nat | 4*(i+n) <= c} .<n>. (n: int(n), output: !BufN(c), i: int(i), start: int): void =
   if n = 0 then () else let
