@@ -51,18 +51,29 @@ fun ior(a: int, b: int): int =
 fun ixor(a: int, b: int): int =
   g0uint2int_uint_int(g0uint_lxor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
 
-fun ishl(a: int, n: int): int =
-  if ilt(n, 0) orelse ige(n, 32) then 0
-  else g0uint2int_uint_int(g0uint_lsl(g0int2uint_int_uint(a), airlock_below(n, 32)))
+fun ishl(a: int, n: int): int = let
+  val k = airlock_int(n)
+in
+  if k < 0 then 0
+  else if k >= 32 then 0
+  else g0uint2int_uint_int(g0uint_lsl(g0int2uint_int_uint(a), k))
+end
 
-fun ishr(a: int, n: int): int =
-  if ilt(n, 0) orelse ige(n, 32) then 0
-  else g0uint2int_uint_int(g0uint_lsr(g0int2uint_int_uint(a), airlock_below(n, 32)))
+fun ishr(a: int, n: int): int = let
+  val k = airlock_int(n)
+in
+  if k < 0 then 0
+  else if k >= 32 then 0
+  else g0uint2int_uint_int(g0uint_lsr(g0int2uint_int_uint(a), k))
+end
 
-fun ashr(a: int, n: int): int =
-  if ilt(n, 0) then a
-  else if ige(n, 31) then (if ilt(a, 0) then ~1 else 0)
-  else g0int_asr(a, airlock_below(n, 32))
+fun ashr(a: int, n: int): int = let
+  val k = airlock_int(n)
+in
+  if k < 0 then a
+  else if k >= 31 then (if ilt(a, 0) then ~1 else 0)
+  else g0int_asr(a, k)
+end
 
 fun clamp255(x: int): int =
   if ilt(x, 0) then 0 else if igt(x, 255) then 255 else x
@@ -83,5 +94,38 @@ fun jbias(n: int): int =
   else if ieq(n, 12) then ~4095 else if ieq(n, 13) then ~8191 else if ieq(n, 14) then ~16383
   else if ieq(n, 15) then ~32767 else 0
 
-fun be16_at(b: !Buf, p: int): int =
-  iadd(ishl(buf_get_or_zero(b, p), 8), buf_get_or_zero(b, iadd(p, 1)))
+(* The decoder reads an owned copy of the input; a byte outside [0, capacity)
+   reads as 0 (a truncated file fails its own validation). *)
+fun src_byte{c:nat}(src: !BufN(c), p: int): int = let
+  val q = airlock_int(p)
+in
+  if q >= 0 then (if q < bufn_capacity(src) then bufn_get(src, q) else 0) else 0
+end
+
+fun be16_at{c:nat}(b: !BufN(c), p: int): int =
+  iadd(ishl(src_byte(b, p), 8), src_byte(b, iadd(p, 1)))
+
+(* Masked indices: the result is proven below its bound. *)
+fun mask3(x: int): [k:nat | k < 4] int(k) = let
+  val m = airlock_int(iand(x, 3))
+in
+  if m >= 0 then (if m < 4 then m else 0) else 0
+end
+
+fun mask6(x: int): [k:nat | k < 64] int(k) = let
+  val m = airlock_int(iand(x, 63))
+in
+  if m >= 0 then (if m < 64 then m else 0) else 0
+end
+
+fun mask8(x: int): [k:nat | k < 256] int(k) = let
+  val m = airlock_int(iand(x, 255))
+in
+  if m >= 0 then (if m < 256 then m else 0) else 0
+end
+
+fun mask9(x: int): [k:nat | k < 512] int(k) = let
+  val m = airlock_int(iand(x, 511))
+in
+  if m >= 0 then (if m < 512 then m else 0) else 0
+end
