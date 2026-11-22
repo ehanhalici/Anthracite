@@ -9,10 +9,10 @@ staload "data_text/utf8/utf8_work.sats"
 fun available{l,o:nat | o < l}(limit: int(l),offset: int(o)): [a:int | 1 <= a; a <= 4; o+a <= l] int(a) =
   if limit - offset >= 4 then 4 else limit - offset
 fun byte_at{l,o:nat | o < l}(source: !Buf,limit: int(l),offset: int(o),relative: int): int =
-  if ilt(relative,limit-offset) then buf_get(source,iadd(offset,relative)) else 0
+  if ilt(relative,limit-offset) then buf_get(source,iadd(offset,relative)) else 0 (* beyond the limit: not part of the window *)
 implement utf8_advance(source,limit,offset) = let
   val [a:int] size=available(limit,offset)
-  val window: Utf8WindowOf(a)= @{available=size,first=buf_get(source,offset),
+  val window: Utf8WindowOf(a)= @{available=size,first=byte_at(source,limit,offset,0),
     second=byte_at(source,limit,offset,1),third=byte_at(source,limit,offset,2),fourth=byte_at(source,limit,offset,3)}
 in utf8_window_advance(window,offset) end
 fun bounded{l:nat}(source: !Buf,limit: int(l),offset: int): Utf8Step = let val [i:int] o=airlock_int(offset)

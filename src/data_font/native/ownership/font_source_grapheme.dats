@@ -9,7 +9,7 @@ fun query{active:bool}(state: !option_vt(FontTextSession,active),b: !Buf,n: int,
     val+ NativeTextAux(base,scripts,bidi,brackets,mirrors)=aux
     val+ NativeTextBase(shape,normalization,modifiers)=base
     val+ NativeShapeData(db,category,ignorable,joining)=shape
-  in Some_vt(source_grapheme_query(db,b,n,at)) end
+  in source_grapheme_query(db,b,n,at) end
 implement font_source_grapheme_query(f,b,n,at) = let
   val state=font_text_take(f) val result=query(state,b,n,at)
   val ()=font_text_put(f,state)

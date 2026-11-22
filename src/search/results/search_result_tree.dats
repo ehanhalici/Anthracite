@@ -5,12 +5,19 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "search/results/search_results.sats"
+(* SEARCH_RESULT_FILE_HEADER is ~1: all four bytes of the match word are 255,
+   whatever the byte order. buf_byte_is is false outside the length, so a row
+   past the table is not a header and no offset is trusted. *)
+macdef WORD_BYTE_ALL_ONES = 255
+fun word_is_all_ones(meta: !Buf,at: int): bool =
+  buf_byte_is(meta,at,WORD_BYTE_ALL_ONES) andalso buf_byte_is(meta,iadd(at,1),WORD_BYTE_ALL_ONES)
+  andalso buf_byte_is(meta,iadd(at,2),WORD_BYTE_ALL_ONES) andalso buf_byte_is(meta,iadd(at,3),WORD_BYTE_ALL_ONES)
 implement search_row_is_header(meta,row) = ige(row,0) andalso ilt(row,idiv(buf_len(meta),imul(SEARCH_RESULT_WORDS,WORD32_BYTES)))
-  andalso ieq(buf_get32(meta,iadd(imul(row,SEARCH_RESULT_WORDS),SEARCH_RESULT_MATCH)),SEARCH_RESULT_FILE_HEADER)
+  andalso word_is_all_ones(meta,imul(iadd(imul(row,SEARCH_RESULT_WORDS),SEARCH_RESULT_MATCH),WORD32_BYTES))
 fun walk{n:nat} .<n>. (left: int(n),meta: !Buf,collapsed: !Buf,target: int,i: int,visible: int,hidden: bool): int =
   if left = 0 then (if ilt(target,0) then visible else ~1) else let
     val header=search_row_is_header(meta,i) val skip: bool=if header then false else hidden
-    val hide_children=if header then ilt(i,buf_len(collapsed)) andalso ieq(buf_get(collapsed,i),1) else hidden
+    val hide_children=if header then buf_byte_is(collapsed,i,1) else hidden
     val selected: bool=if skip then false else ieq(visible,target)
   in if selected then i
     else walk(left-1,meta,collapsed,target,iadd(i,1),iadd(visible,if skip then 0 else 1),hide_children) end

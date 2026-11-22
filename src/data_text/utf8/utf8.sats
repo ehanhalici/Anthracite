@@ -30,8 +30,11 @@ fun utf8_step(source: !Buf, limit: int, offset: int): Utf8Step
 (* The step at an offset below the limit; the limit is within the readable
    capacity of the source (a read beyond it stops the process). *)
 fun utf8_advance{l,o:nat | o < l}(source: !Buf, limit: int(l), offset: int(o)): Utf8Advance(o,l)
-(* Length is a readable capacity span, bounded by MAX_REC_FUEL. Decoding
-   measures first, then allocates exactly three words per emitted scalar. *)
+(* Length is a readable capacity span of at most UTF8_DECODE_MAX_BYTES (a
+   length cap, not recursion fuel: 4 * count of the three columns stays below
+   2^31, the signed int range). Decoding measures first, then allocates
+   exactly three words per emitted scalar. *)
+macdef UTF8_DECODE_MAX_BYTES = 268435456
 fun text_decode(source: !Buf, length: int): DecodeResult
 fun scalar_count(text: !ScalarText): int
 fun scalar_errors(text: !ScalarText): int

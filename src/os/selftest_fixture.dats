@@ -21,6 +21,5 @@ implement selftest_fixture_path(root, relative) = let
   val () = buf_append(path, c_str_ptr(root), c_strlen(root))
   val () = buf_push(path, CHAR_SLASH)
   val () = buf_append(path, c_str_ptr(relative), c_strlen(relative))
-  val length = buf_len(path)
-  val () = buf_set(path, length, 0)
+  val () = buf_terminate(path)
 in path end

@@ -32,6 +32,5 @@ vtypedef LineBreakMap = [n:nat] LineBreakMapOf(n)
 
 fun line_class_of(code: int): LineClass
 fun line_class_code(kind: LineClass): int
-fun line_break_of(code: int): LineBreak
 fun line_break_code(boundary: LineBreak): int
 fun line_finalize(decision: LineDecision): LineBreak

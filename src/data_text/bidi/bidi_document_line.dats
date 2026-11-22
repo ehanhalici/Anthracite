@@ -11,10 +11,6 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_document.sats"
 staload "data_text/bidi/bidi_line.sats"
-(* invariant: line ranges lie inside the document paragraph table *)
-(* A line outside the document is a contract violation of the caller. *)
-fun document_invalid_line(): BidiOrder = anth_die_box()
-
 fun copy_levels {d:nat}{w:nat}{m,i:nat | i+m <= w} .<m>. (
   m: int(m), document: !BidiDocumentOf(d), work: !BidiWorkOf(w), i: int(i)
 ): void = if m = 0 then () else let
@@ -27,15 +23,18 @@ fun line_valid {d:nat}(document: !BidiDocumentOf(d), text: !ScalarText, start: i
   andalso ile(finish,bidi_document_count(document))
   andalso (ieq(start,finish) orelse ile(finish,bidi_document_paragraph_end(document,start)))
 
+fun ordered_line {d:nat}(document: !BidiDocumentOf(d), work: BidiWork, start: int): BidiLineOrdered = let
+  val n = bidi_count(work)
+  val () = copy_levels(n,document,work,0)
+  val base = if n = 0 then 0 else bidi_document_base(document,start)
+  val () = bidi_line_reset(work,n,base)
+  val order = bidi_line_order(work,n)
+  val () = bidi_order_shift(order,start)
+  val () = bidi_dispose(work)
+in LineOrdered(order) end
+
 implement bidi_document_line(document,map,text,start,finish) =
-  if not(line_valid(document,text,start,finish)) then document_invalid_line()
-  else let
-    val work = bidi_make_range(map,text,start,finish)
-    val n = bidi_count(work)
-    val () = copy_levels(n,document,work,0)
-    val base = if n = 0 then 0 else bidi_document_base(document,start)
-    val () = bidi_line_reset(work,n,base)
-    val order = bidi_line_order(work,n)
-    val () = bidi_order_shift(order,start)
-    val () = bidi_dispose(work)
-  in order end
+  if not(line_valid(document,text,start,finish)) then LineRejected()
+  else case+ bidi_make_range(map,text,start,finish) of
+  | ~WorkRejected() => LineRejected()
+  | ~WorkMade(work) => ordered_line(document,work,start)

@@ -16,6 +16,6 @@ fun decode_owned(source: !Buf,length: int,m: Utf8Measure): DecodeResult = let
 in if stored then DecodedText(ScalarText(buf_index_close(values),buf_index_close(starts),buf_index_close(ends),count,m.errors))
   else let val ()=bufn_free(values) and ()=bufn_free(starts) and ()=bufn_free(ends) in InvalidTextSpan() end end
 implement text_decode(source,length) =
-  if ilt(length,0) orelse igt(length,buf_cap(source)) orelse igt(length,MAX_REC_FUEL)
+  if ilt(length,0) orelse igt(length,buf_cap(source)) orelse igt(length,UTF8_DECODE_MAX_BYTES)
   then InvalidTextSpan()
   else decode_owned(source,length,utf8_measure(source,length))

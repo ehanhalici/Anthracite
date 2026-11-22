@@ -21,21 +21,22 @@ fun future {n,i:nat | i <= n} (map: !PropertyMap(1), text: !ScalarText, i: int(i
   val index = next_index(map,text,i,n)
 in if index >= n then WMissing() else word_kind_of(property_value(map,scalar_value(text,index))) end
 
-fun segment {n,i:nat | i <= n} .<n-i>. (
+(* The output holds n+1 flags (capacity c > n): every write is proven. *)
+fun segment {n,i,c:nat | i <= n; n < c} .<n-i>. (
   map: !PropertyMap(1), db: !UnicodeDb, text: !ScalarText,
-  i: int(i), n: int(n), state: WordState, output: !Buf
+  i: int(i), n: int(n), state: WordState, output: !BufN(c)
 ): void =
-  if i >= n then buf_set(output,n,1)
+  if i >= n then bufn_set(output,n,1)
   else let
     val cp = scalar_value(text,i)
     val k = word_kind_of(property_value(map,cp))
     val next = if word_needs_future(k) then future(map,text,i+1,n) else WMissing()
     val step = word_step(map,db,state,cp,next)
-    val () = buf_set(output,i,if step.boundary then 1 else 0)
+    val () = bufn_set(output,i,if step.boundary then 1 else 0)
   in segment(map,db,text,i+1,n,step.state,output) end
 
 implement word_boundaries(map,db,text) = let
   val n = airlock_nat(scalar_count(text))
-  val output = buf_make(iadd(n,1))
+  val output = bufn_make(n+1)
   val () = segment(map,db,text,0,n,word_initial(),output)
-in output end
+in buf_index_close(output) end

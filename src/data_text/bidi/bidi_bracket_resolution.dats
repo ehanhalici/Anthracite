@@ -54,19 +54,18 @@ in if not(bidi_class_is_strong(direction)) then () else let
     val () = set_bracket(work,seq,opening,direction)
   in set_bracket(work,seq,closing,direction) end end
 
-(* invariant: bidi_bracket_pairs stores, for an opening bracket, the later position of its closing bracket *)
-fun pair_invalid(): void = anth_die_void()
-
-(* The stored closing position is parsed once per pair, against the sequence. *)
+(* The stored closing position is parsed once per pair, against the sequence;
+   false when a stored position is not a later position of the sequence. *)
 fun resolve {s:nat}{w:nat}{c:nat | 4*s <= c}{m,i:nat | i+m <= s} .<m>. (
   m: int(m), work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), pairs: !BufN(c), i: int(i)
-): void = if m = 0 then () else let
+): bool = if m = 0 then true else let
   val closing = airlock_int(bufn_get32(pairs,i))
-  val () = if closing < 0 then () else if closing > i then (if closing < bidi_sequence_count(seq)
-    then resolve_pair(work,seq,i,closing) else pair_invalid()) else pair_invalid()
-in resolve(m-1,work,seq,pairs,i+1) end
+in if closing < 0 then resolve(m-1,work,seq,pairs,i+1)
+  else if closing <= i then false
+  else if closing >= bidi_sequence_count(seq) then false
+  else let val () = resolve_pair(work,seq,i,closing) in resolve(m-1,work,seq,pairs,i+1) end end
 
 implement bidi_resolve_brackets(data,text,work,seq) = let
   val pairs = bidi_bracket_pairs(data,text,work,seq)
-  val () = resolve(bidi_sequence_count(seq),work,seq,pairs,0)
-in bufn_free(pairs) end
+  val ok = resolve(bidi_sequence_count(seq),work,seq,pairs,0)
+in let val () = bufn_free(pairs) in ok end end

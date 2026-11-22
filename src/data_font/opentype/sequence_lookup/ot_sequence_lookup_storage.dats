@@ -16,6 +16,7 @@ in OtSequenceTables(rows,count,0) end
 implement ot_sequence_tables_append(t,info) = let val+ ~OtSequenceTables(rows,count,filled)=t
   val ()=arrayptr_set_at<GsubSequenceInfo>(rows,g1int2uint_int_size(filled),info)
 in OtSequenceTables(rows,count,filled+1) end
+implement ot_sequence_tables_count(t) = let val+ OtSequenceTables(rows,count,filled)=t in count end
 implement ot_sequence_tables_get(t,index) = let val+ OtSequenceTables(rows,count,filled)=t in
-  arrayptr_get_at<GsubSequenceInfo>(rows,g1int2uint_int_size(airlock_below(index,count))) end
+  arrayptr_get_at<GsubSequenceInfo>(rows,g1int2uint_int_size(index)) end
 implement ot_sequence_tables_dispose(t) = let val+ ~OtSequenceTables(rows,count,filled)=t in arrayptr_free(rows) end
