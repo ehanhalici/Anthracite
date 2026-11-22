@@ -19,23 +19,27 @@ typedef JpgBits = @{
   src_pos= int
 }
 
-(* Four tables of 1316 words in one owner. A word at table-relative index e is
-   stopped (as buf_get32 did) when it falls outside the whole owner; the
-   masked indices (fast, code, value) cannot. *)
+(* Four tables of 1316 words in one owner. Every table-relative index the
+   decoder forms is below 1316 (a Huffman table with more than 256 codes is
+   rejected before any size is stored); the clamp makes that a typed fact. *)
+fun huff_e(e: int): [k:nat | k < 1316] int(k) = let
+  val k = airlock_int(e)
+in
+  if k >= 0 then (if k < 1316 then k else 1315) else 0
+end
+
 fun huff_word_get(hb: !BufN(21056), t: int, e: int): int = let
   val t3 = mask3(t)
-  val ee = airlock_int(e)
-  val ix = 1316*t3 + ee
+  val ee = huff_e(e)
 in
-  if ix >= 0 then (if ix < 5264 then bufn_get32(hb, ix) else anth_die_int()) else anth_die_int()
+  bufn_get32(hb, 1316*t3 + ee)
 end
 
 fun huff_word_set(hb: !BufN(21056), t: int, e: int, v: int): void = let
   val t3 = mask3(t)
-  val ee = airlock_int(e)
-  val ix = 1316*t3 + ee
+  val ee = huff_e(e)
 in
-  if ix >= 0 then (if ix < 5264 then bufn_set32(hb, ix, v) else anth_die_void()) else anth_die_void()
+  bufn_set32(hb, 1316*t3 + ee, v)
 end
 
 fun huff_fast_get(hb: !BufN(21056), t: int, c: int): int = huff_word_get(hb, t, mask9(c))
@@ -82,20 +86,26 @@ fun bitstream_init(p0: int): JpgBits =
 
 typedef MarkerRead = @{pos= int, mark= int}
 
-fun read_escaped_marker {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), nsrc: int, pos: int): MarkerRead =
-  if recursion_fuel_available(recfuel) then (
-    if ige(pos, nsrc) then @{pos= pos, mark= JPG_MARK_NONE}
-    else let
-      val c = src_byte(src, pos)
-      val p1 = iadd(pos, 1)
-    in
-      if ieq(c, 255) then read_escaped_marker(recfuel - 1, src, nsrc, p1)
-      else @{pos= p1, mark= c}
-    end
-  ) else @{pos= pos, mark= JPG_MARK_NONE}
+(* Scan forward over 0xFF fill bytes: the cursor strictly increases towards
+   nsrc, so nsrc - pos is the measure. *)
+fun skip_ff_loop {c:nat}{n,p:nat | p <= n} .<n-p>. (src: !BufN(c), nsrc: int(n), pos: int(p)): MarkerRead =
+  if pos >= nsrc then @{pos= pos, mark= JPG_MARK_NONE}
+  else let
+    val c = src_byte(src, pos)
+  in
+    if ieq(c, 255) then skip_ff_loop(src, nsrc, pos + 1)
+    else @{pos= pos + 1, mark= c}
+  end
+
+fun skip_ff_bytes {c:nat}(src: !BufN(c), nsrc: int, pos: int): MarkerRead = let
+  val nn = nat_of(nsrc)
+  val pp = nat_of(pos)
+in
+  if pp <= nn then skip_ff_loop(src, nn, pp) else @{pos= pos, mark= JPG_MARK_NONE}
+end
 
 fun grow_buffer_escaped {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): void = let
-  val res = read_escaped_marker(airlock_nat(MAX_REC_FUEL), src, nsrc, bst.src_pos)
+  val res = skip_ff_bytes(src, nsrc, bst.src_pos)
   val () = bst.src_pos := res.pos
 in
   if ine(res.mark, 0) then let
@@ -119,17 +129,18 @@ fun grow_buffer_byte {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): void
     in () end else grow_buffer_escaped(src, nsrc, bst)
   end
 
-fun grow_buffer_loop {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), nsrc: int, bst: &JpgBits >> _): void =
-  if recursion_fuel_available(recfuel) then (
-    if bst.code_bits <= 24 andalso bst.nomore = 0 then let
-      val () = grow_buffer_byte(src, nsrc, bst)
-    in
-      grow_buffer_loop(recfuel - 1, src, nsrc, bst)
-    end else ()
-  ) else ()
+(* Each byte read adds 8 bits or ends the stream, so from 0..24 held bits at
+   most four reads fill the window. *)
+fun grow_buffer_loop {c:nat}{k:nat} .<k>. (k: int(k), src: !BufN(c), nsrc: int, bst: &JpgBits >> _): void =
+  if k <= 0 then ()
+  else if bst.code_bits <= 24 andalso bst.nomore = 0 then let
+    val () = grow_buffer_byte(src, nsrc, bst)
+  in
+    grow_buffer_loop(k - 1, src, nsrc, bst)
+  end else ()
 
 fun grow_buffer {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): void =
-  grow_buffer_loop(airlock_nat(MAX_REC_FUEL), src, nsrc, bst)
+  grow_buffer_loop(4, src, nsrc, bst)
 
 fun extend_receive {c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, n: int): int = let
   val () = if bst.code_bits < n then grow_buffer(src, nsrc, bst) else ()
@@ -171,16 +182,15 @@ in
   end
 end
 
-fun huff_slow_step {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hb: !BufN(21056), t: int, temp: int, k: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(k, 17) then 17
-    else if ilt(temp, huff_maxcode_get(hb, t, k)) then k
-    else huff_slow_step(recfuel - 1, hb, t, temp, iadd(k, 1))
-  ) else 17
+(* Code lengths 10..16 (the fast table covers shorter ones); 17 means none. *)
+fun huff_slow_step {k:nat | k <= 17} .<17-k>. (hb: !BufN(21056), t: int, temp: int, k: int(k)): int =
+  if k >= 17 then 17
+  else if ilt(temp, huff_maxcode_get(hb, t, k)) then k
+  else huff_slow_step(hb, t, temp, k + 1)
 
 fun huff_decode_slow(hb: !BufN(21056), t: int, bst: &JpgBits >> _): int = let
   val temp = iand(ishr(bst.code_buf, 16), 65535)
-  val k = huff_slow_step(airlock_nat(MAX_REC_FUEL), hb, t, temp, 10)
+  val k = huff_slow_step(hb, t, temp, 10)
 in
   if ieq(k, 17) orelse igt(k, bst.code_bits) then ~1
   else let
@@ -214,95 +224,103 @@ in
   end else huff_decode_slow(hb, t, bst)
 end
 
-fun fill_size_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hb: !BufN(21056), t: int, sz: int, count: int, k: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ile(count, 0) then k
-    else let
-      val () = huff_size_set(hb, t, k, sz)
-    in
-      fill_size_loop(recfuel - 1, hb, t, sz, isub(count, 1), iadd(k, 1))
-    end
-  ) else k
+fun fill_size_loop {c:nat} .<c>. (hb: !BufN(21056), t: int, sz: int, count: int(c), k: int): int =
+  if count <= 0 then k
+  else let
+    val () = huff_size_set(hb, t, k, sz)
+  in
+    fill_size_loop(hb, t, sz, count - 1, iadd(k, 1))
+  end
 
-fun build_huff_sizes {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hb: !BufN(21056), t: int, src: !BufN(c), soff: int, i: int, k: int): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, 16) then let
-      val () = huff_size_set(hb, t, k, 0)
-    in k end
-    else let
-      val cnt = src_byte(src, iadd(soff, i))
-      val k2 = fill_size_loop(airlock_nat(MAX_REC_FUEL), hb, t, iadd(i, 1), cnt, k)
-    in
-      build_huff_sizes(recfuel - 1, hb, t, src, soff, iadd(i, 1), k2)
-    end
-  ) else k
+fun build_huff_sizes {c:nat}{i:nat | i <= 16} .<16-i>. (hb: !BufN(21056), t: int, src: !BufN(c), soff: int, i: int(i), k: int): int =
+  if i >= 16 then let
+    val () = huff_size_set(hb, t, k, 0)
+  in k end
+  else let
+    val cnt = src_byte(src, iadd(soff, i))
+    val k2 = fill_size_loop(hb, t, iadd(i, 1), nat_of(cnt), k)
+  in
+    build_huff_sizes(hb, t, src, soff, i + 1, k2)
+  end
 
 typedef CodeState = @{code= int, k= int}
 
-fun build_codes_inner {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hb: !BufN(21056), t: int, j: int, code: int, k: int): CodeState =
-  if recursion_fuel_available(recfuel) then (
-    if ieq(huff_size_get(hb, t, k), j) then let
-      val () = huff_code_set(hb, t, k, code)
-    in
-      build_codes_inner(recfuel - 1, hb, t, j, iadd(code, 1), iadd(k, 1))
-    end else @{code= code, k= k}
-  ) else @{code= code, k= k}
+(* The size list ends in a 0 terminator (at most 256 entries), so the walk
+   stops by index 256. *)
+fun build_codes_inner {k:nat | k <= 256} .<256-k>. (hb: !BufN(21056), t: int, j: int, code: int, k: int(k)): CodeState =
+  if k >= 256 then @{code= code, k= k}
+  else if ieq(huff_size_get(hb, t, k), j) then let
+    val () = huff_code_set(hb, t, k, code)
+  in
+    build_codes_inner(hb, t, j, iadd(code, 1), k + 1)
+  end else @{code= code, k= k}
 
-fun build_huff_codes {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hb: !BufN(21056), t: int, j: int, code: int, k: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if igt(j, 16) then huff_maxcode_set(hb, t, 17, 2147483647)
-    else let
-      val () = huff_delta_set(hb, t, j, isub(k, code))
-      val res = build_codes_inner(airlock_nat(MAX_REC_FUEL), hb, t, j, code, k)
-      val () = huff_maxcode_set(hb, t, j, ishl(res.code, isub(16, j)))
-    in
-      build_huff_codes(recfuel - 1, hb, t, iadd(j, 1), ishl(res.code, 1), res.k)
-    end
-  ) else ()
-
-fun fill_fast_entries {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hb: !BufN(21056), t: int, sym: int, base: int, count: int, j: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(j, count) then ()
-    else let
-      val () = huff_fast_set(hb, t, iadd(base, j), sym)
-    in
-      fill_fast_entries(recfuel - 1, hb, t, sym, base, count, iadd(j, 1))
-    end
-  ) else ()
-
-fun init_fast_table {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hb: !BufN(21056), t: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, 512) then ()
-    else let
-      val () = huff_fast_set(hb, t, i, 255)
-    in
-      init_fast_table(recfuel - 1, hb, t, iadd(i, 1))
-    end
-  ) else ()
-
-fun build_fast_huff {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), hb: !BufN(21056), t: int, nsymbols: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, nsymbols) then ()
-    else let
-      val s = huff_size_get(hb, t, i)
-    in
-      if ile(s, 9) andalso igt(s, 0) then let
-        val c = ishl(huff_code_get(hb, t, i), isub(9, s))
-        val m = ishl(1, isub(9, s))
-        val () = fill_fast_entries(airlock_nat(MAX_REC_FUEL), hb, t, i, c, m, 0)
-      in
-        build_fast_huff(recfuel - 1, hb, t, nsymbols, iadd(i, 1))
-      end else build_fast_huff(recfuel - 1, hb, t, nsymbols, iadd(i, 1))
-    end
-  ) else ()
-
-fun build_huffman_table {c:nat}(hb: !BufN(21056), t: int, src: !BufN(c), soff: int): int = let
-  val nsymbols = build_huff_sizes(airlock_nat(MAX_REC_FUEL), hb, t, src, soff, 0, 0)
-  val () = build_huff_codes(airlock_nat(MAX_REC_FUEL), hb, t, 1, 0, 0)
-  val () = init_fast_table(airlock_nat(MAX_REC_FUEL), hb, t, 0)
-  val () = build_fast_huff(airlock_nat(MAX_REC_FUEL), hb, t, nsymbols, 0)
+fun build_codes_from(hb: !BufN(21056), t: int, j: int, code: int, k: int): CodeState = let
+  val kk = nat_of(k)
 in
-  nsymbols
+  if kk <= 256 then build_codes_inner(hb, t, j, code, kk) else @{code= code, k= k}
+end
+
+fun build_huff_codes_loop {j:nat | j <= 17} .<17-j>. (hb: !BufN(21056), t: int, j: int(j), code: int, k: int): void =
+  if j >= 17 then huff_maxcode_set(hb, t, 17, 2147483647)
+  else let
+    val () = huff_delta_set(hb, t, j, isub(k, code))
+    val res = build_codes_from(hb, t, j, code, k)
+    val () = huff_maxcode_set(hb, t, j, ishl(res.code, isub(16, j)))
+  in
+    build_huff_codes_loop(hb, t, j + 1, ishl(res.code, 1), res.k)
+  end
+
+fun build_huff_codes(hb: !BufN(21056), t: int): void = build_huff_codes_loop(hb, t, 1, 0, 0)
+
+fun fill_fast_entries {n,j:nat | j <= n} .<n-j>. (hb: !BufN(21056), t: int, sym: int, base: int, count: int(n), j: int(j)): void =
+  if j >= count then ()
+  else let
+    val () = huff_fast_set(hb, t, iadd(base, j), sym)
+  in
+    fill_fast_entries(hb, t, sym, base, count, j + 1)
+  end
+
+fun init_fast_table {i:nat | i <= 512} .<512-i>. (hb: !BufN(21056), t: int, i: int(i)): void =
+  if i >= 512 then ()
+  else let
+    val () = huff_fast_set(hb, t, i, 255)
+  in
+    init_fast_table(hb, t, i + 1)
+  end
+
+fun build_fast_one(hb: !BufN(21056), t: int, i: int): void = let
+  val s = huff_size_get(hb, t, i)
+in
+  if ile(s, 9) andalso igt(s, 0) then let
+    val c = ishl(huff_code_get(hb, t, i), isub(9, s))
+    val m = ishl(1, isub(9, s))
+  in
+    fill_fast_entries(hb, t, i, c, nat_of(m), 0)
+  end else ()
+end
+
+fun build_fast_huff {n,i:nat | i <= n} .<n-i>. (hb: !BufN(21056), t: int, nsymbols: int(n), i: int(i)): void =
+  if i >= nsymbols then ()
+  else let
+    val () = build_fast_one(hb, t, i)
+  in
+    build_fast_huff(hb, t, nsymbols, i + 1)
+  end
+
+(* A table holds at most 256 codes; more is a corrupt DHT and the table is
+   refused (-1) before any size beyond the table is stored. *)
+fun build_huffman_table {c:nat}(hb: !BufN(21056), t: int, src: !BufN(c), soff: int): int = let
+  val nsymbols = build_huff_sizes(hb, t, src, soff, 0, 0)
+in
+  if igt(nsymbols, JPG_HUFF_SYMBOLS) then ~1
+  else let
+    val () = build_huff_codes(hb, t)
+    val () = init_fast_table(hb, t, 0)
+    val () = build_fast_huff(hb, t, nat_of(nsymbols), 0)
+  in
+    nsymbols
+  end
 end
 
 fun pack_fast_ac_entry(i: int, run: int, magbits: int, len: int): int = let
@@ -333,17 +351,15 @@ in
   end else ()
 end
 
-fun build_fast_ac_loop {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), fab: !BufN(8192), hb: !BufN(21056), t: int, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, 512) then ()
-    else let
-      val () = fast_ac_one(fab, hb, t, i)
-    in
-      build_fast_ac_loop(recfuel - 1, fab, hb, t, iadd(i, 1))
-    end
-  ) else ()
+fun build_fast_ac_loop {i:nat | i <= 512} .<512-i>. (fab: !BufN(8192), hb: !BufN(21056), t: int, i: int(i)): void =
+  if i >= 512 then ()
+  else let
+    val () = fast_ac_one(fab, hb, t, i)
+  in
+    build_fast_ac_loop(fab, hb, t, i + 1)
+  end
 
 fun build_fast_ac(fab: !BufN(8192), hb: !BufN(21056), t: int): void =
-  build_fast_ac_loop(airlock_nat(MAX_REC_FUEL), fab, hb, t, 0)
+  build_fast_ac_loop(fab, hb, t, 0)
 
 #endif

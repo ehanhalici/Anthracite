@@ -194,23 +194,19 @@ fun jpg_byte(i: int): int =
   else if ilt(i, 576) then jpg_byte_7(i)
   else jpg_byte_8(i)
 
-fun push_jpg_fuel_exhausted(b: &Buf >> _, i: int): void = anth_die_void()
+fun push_jpg_loop {i:nat | i <= 631} .<631-i>. (b: &Buf >> _, i: int(i)): void =
+  if i >= 631 then ()
+  else let
+    val () = buf_push(b, jpg_byte(i))
+  in
+    push_jpg_loop(b, i + 1)
+  end
 
-fun push_jpg_with_fuel {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), b: &Buf >> _, i: int): void =
-  if recursion_fuel_available(recfuel) then (
-    if ige(i, 631) then ()
-    else let
-      val () = buf_push(b, jpg_byte(i))
-    in
-      push_jpg_with_fuel(recfuel - 1, b, iadd(i, 1))
-    end
-  ) else push_jpg_fuel_exhausted(b, i)
-
-fun push_jpg(b: &Buf >> _, i: int): void = push_jpg_with_fuel(airlock_nat(MAX_REC_FUEL), b, i)
+fun push_jpg(b: &Buf >> _): void = push_jpg_loop(b, 0)
 
 implement make_jpg() = let
   var jb = buf_make(640)
-  val () = push_jpg(jb, 0)
+  val () = push_jpg(jb)
 in
   jb
 end

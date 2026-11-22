@@ -46,44 +46,43 @@ fun expand_px4{nr:nat}{b,w:nat | b + 4*w <= nr}{x:nat | x <= w} .<w-x>. (
     expand_px4(dst, raw, b, w, x + 1)
   end
 
-(* The raw buffer holds w * bpp * h bytes (png_raw_init), so every row span
-   fits; a failing check is a contract violation (abort), not a data case. *)
-fun expand_row{nr:nat}{w:nat}(dst: &Buf >> _, raw: !BufN(nr), y: int, w: int(w), kind: PngColor): void =
+(* The raw buffer holds w * bpp * h bytes (png_raw_init) for validated
+   dimensions, so every row span fits; if one did not, the row is not written
+   and false rejects the image. *)
+fun expand_row{nr:nat}{w:nat}(dst: &Buf >> _, raw: !BufN(nr), y: int, w: int(w), kind: PngColor): bool =
   case+ kind of
   | ColGray() => let val b = airlock_int(imul(y, w)) in
-      if b >= 0 then (if b + w <= bufn_capacity(raw) then expand_px1(dst, raw, b, w, 0) else anth_die_void()) else anth_die_void() end
+      if b >= 0 then (if b + w <= bufn_capacity(raw) then let val () = expand_px1(dst, raw, b, w, 0) in true end else false) else false end
   | ColGrayA() => let val b = airlock_int(imul(y, imul(w, 2))) in
-      if b >= 0 then (if b + 2*w <= bufn_capacity(raw) then expand_px2(dst, raw, b, w, 0) else anth_die_void()) else anth_die_void() end
+      if b >= 0 then (if b + 2*w <= bufn_capacity(raw) then let val () = expand_px2(dst, raw, b, w, 0) in true end else false) else false end
   | ColRgb() => let val b = airlock_int(imul(y, imul(w, 3))) in
-      if b >= 0 then (if b + 3*w <= bufn_capacity(raw) then expand_px3(dst, raw, b, w, 0) else anth_die_void()) else anth_die_void() end
+      if b >= 0 then (if b + 3*w <= bufn_capacity(raw) then let val () = expand_px3(dst, raw, b, w, 0) in true end else false) else false end
   | ColRgba() => let val b = airlock_int(imul(y, imul(w, 4))) in
-      if b >= 0 then (if b + 4*w <= bufn_capacity(raw) then expand_px4(dst, raw, b, w, 0) else anth_die_void()) else anth_die_void() end
+      if b >= 0 then (if b + 4*w <= bufn_capacity(raw) then let val () = expand_px4(dst, raw, b, w, 0) in true end else false) else false end
   | ColOther() => let val b = airlock_int(imul(y, imul(w, 4))) in
-      if b >= 0 then (if b + 4*w <= bufn_capacity(raw) then expand_px4(dst, raw, b, w, 0) else anth_die_void()) else anth_die_void() end
+      if b >= 0 then (if b + 4*w <= bufn_capacity(raw) then let val () = expand_px4(dst, raw, b, w, 0) in true end else false) else false end
 
 fun expand_rows{nr:nat}{w,h:nat}{y:nat | y <= h} .<h-y>. (
-  dst: &Buf >> _, raw: !BufN(nr), w: int(w), h: int(h), kind: PngColor, y: int(y)): void =
-  if y >= h then ()
-  else let
-    val () = expand_row(dst, raw, y, w, kind)
-  in
-    expand_rows(dst, raw, w, h, kind, y + 1)
-  end
+  dst: &Buf >> _, raw: !BufN(nr), w: int(w), h: int(h), kind: PngColor, y: int(y)): bool =
+  if y >= h then true
+  else if expand_row(dst, raw, y, w, kind) then expand_rows(dst, raw, w, h, kind, y + 1)
+  else false
 
-fun expand_bn{nr:nat}(raw: !BufN(nr), dst: &Buf >> _, w: int, h: int, kind: PngColor): void = let
+fun expand_bn{nr:nat}(raw: !BufN(nr), dst: &Buf >> _, w: int, h: int, kind: PngColor): bool = let
   val ww = airlock_int(w)
   val hh = airlock_int(h)
 in
-  if ww <= 0 then ()
-  else if hh <= 0 then ()
+  if ww <= 0 then true
+  else if hh <= 0 then true
   else expand_rows(dst, raw, ww, hh, kind, 0)
 end
 
-fun expand(raw: &Buf >> _, dst: &Buf >> _, w: int, h: int, kind: int, y: int, x: int): void = let
+fun expand(raw: &Buf >> _, dst: &Buf >> _, w: int, h: int, kind: int, y: int, x: int): bool = let
   val () = buf_index_var(raw)
-  val () = expand_bn(raw, dst, w, h, color_of(kind))
+  val ok = expand_bn(raw, dst, w, h, color_of(kind))
+  val () = buf_unindex_var(raw)
 in
-  buf_unindex_var(raw)
+  ok
 end
 
 fun seal(b: &Buf >> _): int = 0
@@ -105,11 +104,8 @@ fun unfilter_or {ci,nr:nat}(inf: !BufN(ci), w: int, h: int, bpp: int, raw: !BufN
   end
 
 fun expand_or(raw: &Buf >> _, dst: &Buf >> _, w: int, h: int, kind: int, go: Toggle): int =
-  if is_on(go) then let
-    val () = expand(raw, dst, w, h, kind, 0, 0)
-  in
-    1
-  end else let
+  if is_on(go) then (if expand(raw, dst, w, h, kind, 0, 0) then 1 else 0)
+  else let
     val () = seen_buf(raw)
   in
     seal(dst)
@@ -145,26 +141,35 @@ fun png_tag {c:nat}(src: !BufN(c), p: int, ln: int, data: int, nxt: int): PngTag
   else if four(src, iadd(p, 4), 73, 69, 78, 68) then TagIend()
   else TagOther()
 
-fun png_chunks_fuel_exhausted {c:nat}(src: !BufN(c), orig: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): int = anth_die_int()
-
-fun png_chunks_with_fuel {c:nat} {recfuel:nat} .<recfuel>. (recfuel: int(recfuel), src: !BufN(c), orig: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): int =
-  if recursion_fuel_available(recfuel) then (
-    if ige(iadd(p, 8), bufn_len(src)) then 0
+(* A chunk spans at least 12 bytes, so the cursor strictly advances; it stays
+   within the buffer capacity c, and c - p is the measure. *)
+fun png_chunks_loop {c:nat}{p:nat | p <= c} .<c-p>. (src: !BufN(c), orig: !Buf, idat: &Buf >> _, p: int(p), w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): int =
+  if ige(iadd(p, 8), bufn_len(src)) then 0
+  else let
+    val ln = be32(src, p)
+    val data = iadd(p, 8)
+    val nxt = iadd(data, iadd(ln, 4))
+    val tag = png_tag(src, p, ln, data, nxt)
+    val () = if is_tag(tag, TagIhdr) then png_ihdr(src, data, w, h, kind, depth, inter) else ()
+    val () = if is_tag(tag, TagIdat) then png_copy(orig, idat, data, ln) else ()
+  in
+    if is_tag(tag, TagBad) then 0
+    else if is_tag(tag, TagIend) then 1
     else let
-      val ln = be32(src, p)
-      val data = iadd(p, 8)
-      val nxt = iadd(data, iadd(ln, 4))
-      val tag = png_tag(src, p, ln, data, nxt)
-      val () = if is_tag(tag, TagIhdr) then png_ihdr(src, data, w, h, kind, depth, inter) else ()
-      val () = if is_tag(tag, TagIdat) then png_copy(orig, idat, data, ln) else ()
+      val nx = airlock_int(nxt)
     in
-      if is_tag(tag, TagBad) then 0
-      else if is_tag(tag, TagIend) then 1
-      else png_chunks_with_fuel(recfuel - 1, src, orig, idat, nxt, w, h, kind, depth, inter)
+      if nx > p then (if nx <= bufn_capacity(src) then png_chunks_loop(src, orig, idat, nx, w, h, kind, depth, inter) else 0)
+      else 0
     end
-  ) else png_chunks_fuel_exhausted(src, orig, idat, p, w, h, kind, depth, inter)
+  end
 
-fun png_chunks {c:nat}(src: !BufN(c), orig: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): bool = ieq(png_chunks_with_fuel(airlock_nat(MAX_REC_FUEL), src, orig, idat, p, w, h, kind, depth, inter), 1)
+fun png_chunks {c:nat}(src: !BufN(c), orig: !Buf, idat: &Buf >> _, p: int, w: &int >> _, h: &int >> _, kind: &int >> _, depth: &int >> _, inter: &int >> _): bool = let
+  val pp = airlock_int(p)
+in
+  if pp < 0 then false
+  else if pp > bufn_capacity(src) then false
+  else ieq(png_chunks_loop(src, orig, idat, pp, w, h, kind, depth, inter), 1)
+end
 
 fun png_bpp(kind: int): int = color_bpp(color_of(kind))
 
@@ -187,7 +192,7 @@ fun zero_raw_loop{nr:nat}{i:nat | i <= nr} .<nr-i>. (raw: !BufN(nr), i: int(i)):
     zero_raw_loop(raw, i + 1)
   end
 
-fun png_raw_init(w: int, h: int, kind: int): Buf = let
+fun png_raw_fit(w: int, h: int, kind: int): Buf = let
   val bpp = png_bpp(kind)
   var raw = buf_make(imax(16, imul(imul(w, bpp), h)))
   val () = buf_set_len(raw, imul(imul(w, imax(bpp, 1)), h))
@@ -197,6 +202,11 @@ fun png_raw_init(w: int, h: int, kind: int): Buf = let
 in
   raw
 end
+
+(* Dimensions outside the accepted range get a minimal buffer: the products
+   above are only formed for validated dimensions. *)
+fun png_raw_init(w: int, h: int, kind: int): Buf =
+  if png_fit(w, h) then png_raw_fit(w, h, kind) else buf_make(16)
 
 fun png_unfilter {ci:nat}(inf: !BufN(ci), raw: &Buf >> _, w: int, h: int, kind: int, depth: int, inter: Toggle, okz: Toggle): bool = let
   val bpp = png_bpp(kind)
@@ -209,9 +219,12 @@ in
   ieq(ok, 1)
 end
 
-fun png_expand_buf(raw: &Buf >> _, w: int, h: int, kind: int, oku: Toggle): Buf = let
-  var dst = buf_make(imax(16, imul(imul(w, h), 4)))
-  val () = seen_int(expand_or(raw, dst, w, h, kind, oku))
+fun png_expand_size(w: int, h: int): int =
+  if png_fit(w, h) then imax(16, imul(imul(w, h), 4)) else 16
+
+fun png_expand_buf(raw: &Buf >> _, w: int, h: int, kind: int, oku: Toggle, okx: &int >> _): Buf = let
+  var dst = buf_make(png_expand_size(w, h))
+  val () = okx := expand_or(raw, dst, w, h, kind, oku)
 in
   dst
 end
@@ -274,13 +287,15 @@ implement decode_png(src, wout, hout) = let
   val okz = png_inflate_open(idat, toggle_of(saw), inf)
   var raw = png_raw_init(w, h, kind)
   val oku = png_unfilter_open(inf, raw, w, h, kind, depth, toggle_of(ieq(inter, 1)), toggle_of(okz))
-  var dst = png_expand_buf(raw, w, h, kind, toggle_of(oku))
-  val () = png_store_dims(toggle_of(oku), w, h, wout, hout)
+  var okx: int = 0
+  var dst = png_expand_buf(raw, w, h, kind, toggle_of(oku), okx)
+  val oke = oku andalso ieq(okx, 1)
+  val () = png_store_dims(toggle_of(oke), w, h, wout, hout)
   val () = buf_free(idat)
   val () = buf_free(inf)
   val () = buf_free(raw)
 in
-  png_result(dst, toggle_of(oku))
+  png_result(dst, toggle_of(oke))
 end
 
 fun png_byte(i: int): int =
@@ -304,4 +319,3 @@ fun png_byte(i: int): int =
   if ieq(i, 68) then 130 else
   0
 
-fun push_png_fuel_exhausted(b: &Buf >> _, i: int): void = anth_die_void()
