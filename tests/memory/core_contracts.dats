@@ -41,7 +41,7 @@ fun fill_layout{n:nat} .<n>. (remaining: int(n),b: &Buf >> _,i: int): void =
     val ()=layout_line_put(b,i,imul(i,3),iadd(i,1),RECORD_COUNT)
   in fill_layout(remaining-1,b,iadd(i,1)) end else ()
 
-fun check_layout{n:nat} .<n>. (remaining: int(n),b: !Buf,i: int,acc: int): int =
+fun check_layout{n:nat} .<n>. (remaining: int(n),b: &Buf >> _,i: int,acc: int): int =
   if remaining > 0 then let
     val ok=ieq(layout_line_y(b,i,RECORD_COUNT),imul(i,3))
       andalso ieq(layout_line_step(b,i,RECORD_COUNT),iadd(i,1))
