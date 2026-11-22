@@ -56,13 +56,20 @@ fun record_style(records: !Buf,i: int): VisualRowStyle =
   @{px=record_get(records,i,WRAP_JOB_PX),height=record_get(records,i,WRAP_JOB_HEIGHT),
     ascent=record_get(records,i,WRAP_JOB_ASCENT),top=record_get(records,i,WRAP_JOB_TOP)}
 fun row_total(rows: !Buf): int = idiv(buf_len(rows),imul(VISUAL_ROW_WORDS,WORD32_BYTES))
-fun info_put(info: !Buf,i: int,line: int,start: int,first: int,count: int): void = let
-  val base=imul(i,WRAP_RESULT_LINE_WORDS)
-  val ()=buf_set32(info,iadd(base,WRAP_RESULT_LINE),line) val ()=buf_set32(info,iadd(base,WRAP_RESULT_START),start)
-  val ()=buf_set32(info,iadd(base,WRAP_RESULT_FIRST),first)
-in buf_set32(info,iadd(base,WRAP_RESULT_COUNT),count) end
+(* The result record i (4 words) is checked once; its four writes are proven. *)
+fun info_fill{n:nat}(info: !BufN(n),i: int,line: int,start: int,first: int,count: int): void = let
+  val k=airlock_nat(imul(i,WRAP_RESULT_LINE_WORDS))
+in if bufn_capacity(info) >= 4*k+16 then let
+    val ()=bufn_set32(info,k+WRAP_RESULT_LINE,line) val ()=bufn_set32(info,k+WRAP_RESULT_START,start)
+    val ()=bufn_set32(info,k+WRAP_RESULT_FIRST,first)
+  in bufn_set32(info,k+WRAP_RESULT_COUNT,count) end
+  else anth_die_void() end
+fun info_put(info: &Buf >> _,i: int,line: int,start: int,first: int,count: int): void = let
+  val ()=buf_index_var(info)
+  val ()=info_fill(info,i,line,start,first,count)
+in buf_unindex_var(info) end
 
-fun shape_record(f: !Font,records: !Buf,text: !Buf,i: int,scratch: &Buf >> _,rows: &Buf >> _,info: !Buf,
+fun shape_record(f: !Font,records: !Buf,text: !Buf,i: int,scratch: &Buf >> _,rows: &Buf >> _,info: &Buf >> _,
   done: WrapParagraphList): WrapParagraphList = let
   val length=record_get(records,i,WRAP_JOB_LENGTH)
   val ()=buf_set_len(scratch,0) val ()=buf_append_at(scratch,text,record_get(records,i,WRAP_JOB_TEXT),length)
@@ -72,7 +79,7 @@ fun shape_record(f: !Font,records: !Buf,text: !Buf,i: int,scratch: &Buf >> _,row
 in WrapParagraphsCons(paragraph,done) end
 
 fun shape_records{n:nat} .<n>. (left: int(n),f: !Font,records: !Buf,text: !Buf,i: int,scratch: &Buf >> _,
-  rows: &Buf >> _,info: !Buf,done: WrapParagraphList): WrapParagraphList =
+  rows: &Buf >> _,info: &Buf >> _,done: WrapParagraphList): WrapParagraphList =
   if left = 0 then done else let val next=shape_record(f,records,text,i,scratch,rows,info,done)
   in shape_records(left-1,f,records,text,iadd(i,1),scratch,rows,info,next) end
 
@@ -84,7 +91,7 @@ fun shaped_job(f: !Font,job: WrapJob): WrapResult = let
   val ()=buf_free(primary) val ()=buf_free(fallback)
   val ()=if ine(font_get_px(f),stamp.px) then font_set_px(f,stamp.px) else ()
   var rows=buf_make(WRAP_INITIAL_BYTES) var scratch=buf_make(WRAP_INITIAL_BYTES)
-  val info=info_make(count)
+  var info=info_make(count)
   val paragraphs=shape_records(airlock_nat(imax(0,count)),f,records,text,0,scratch,rows,info,WrapParagraphsNil())
   val ()=buf_free(scratch) val ()=buf_free(records) val ()=buf_free(text)
 in WrapResult(stamp,rows,info,paragraphs,count,WRAP_STATUS_OK) end
@@ -147,20 +154,28 @@ fun collect{n:nat} .<n>. (left: int(n),worker: int,stamp: WrapStamp,shaped: &Vis
   in collect(left-1,iadd(worker,1),stamp,shaped) end
 
 (* ---- main side: dispatch ---- *)
+(* The job record at word `base` (9 words) is checked once; its nine writes are proven. *)
+fun job_fill{n:nat}(records: !BufN(n),base: int,input: VisualLineInput,length: int,text_at: int): void = let
+  val k=airlock_nat(base)
+in if bufn_capacity(records) >= 4*k+36 then let
+    val ()=bufn_set32(records,k+WRAP_JOB_LINE,input.line)
+    val ()=bufn_set32(records,k+WRAP_JOB_START,input.a)
+    val ()=bufn_set32(records,k+WRAP_JOB_LENGTH,length)
+    val ()=bufn_set32(records,k+WRAP_JOB_TEXT,text_at)
+    val ()=bufn_set32(records,k+WRAP_JOB_TARGET,input.target)
+    val ()=bufn_set32(records,k+WRAP_JOB_PX,input.style.px)
+    val ()=bufn_set32(records,k+WRAP_JOB_HEIGHT,input.style.height)
+    val ()=bufn_set32(records,k+WRAP_JOB_ASCENT,input.style.ascent)
+  in bufn_set32(records,k+WRAP_JOB_TOP,input.style.top) end
+  else anth_die_void() end
 fun append_record(records: &Buf >> _,text: &Buf >> _,source: !Buf,input: VisualLineInput): void = let
   val at=buf_len(records) val bytes=imul(WRAP_JOB_LINE_WORDS,WORD32_BYTES)
   val ()=buf_ensure(records,iadd(at,bytes)) val ()=buf_set_len(records,iadd(at,bytes))
   val i=idiv(at,bytes) val base=imul(i,WRAP_JOB_LINE_WORDS)
   val length=isub(input.b,input.a)
-  val ()=buf_set32(records,iadd(base,WRAP_JOB_LINE),input.line)
-  val ()=buf_set32(records,iadd(base,WRAP_JOB_START),input.a)
-  val ()=buf_set32(records,iadd(base,WRAP_JOB_LENGTH),length)
-  val ()=buf_set32(records,iadd(base,WRAP_JOB_TEXT),buf_len(text))
-  val ()=buf_set32(records,iadd(base,WRAP_JOB_TARGET),input.target)
-  val ()=buf_set32(records,iadd(base,WRAP_JOB_PX),input.style.px)
-  val ()=buf_set32(records,iadd(base,WRAP_JOB_HEIGHT),input.style.height)
-  val ()=buf_set32(records,iadd(base,WRAP_JOB_ASCENT),input.style.ascent)
-  val ()=buf_set32(records,iadd(base,WRAP_JOB_TOP),input.style.top)
+  val ()=buf_index_var(records)
+  val ()=job_fill(records,base,input,length,buf_len(text))
+  val ()=buf_unindex_var(records)
 in buf_append_at(text,source,input.a,length) end
 
 fun job_full(records: !Buf,text: !Buf): bool =
