@@ -71,6 +71,6 @@ implement normalization_draft_graph(draft) = let
   val graph = norm_graph_make(n,normalization_draft_mappings(draft))
   val () = build(airlock_nat(n),draft,graph,0)
   val queued = queue(airlock_nat(iadd(n,1)),draft,graph)
-  val complete = queued andalso ieq(norm_graph_processed(graph),n) andalso lengths_valid(airlock_nat(n),draft,0)
+  val complete = queued andalso norm_graph_valid(graph) andalso ieq(norm_graph_processed(graph),n) andalso lengths_valid(airlock_nat(n),draft,0)
   val () = norm_graph_dispose(graph)
 in complete end

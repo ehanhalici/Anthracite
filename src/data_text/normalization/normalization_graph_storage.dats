@@ -6,9 +6,11 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/normalization/normalization_graph.sats"
 
-(* invariant: graph slots are below the counts sized when the graph is made *)
-fun graph_invalid(): int = anth_die_int()
-fun graph_invalid_void(): void = anth_die_void()
+(* A handle outside the counts fixed at make time is never followed: it sets the
+   rejected flag (meta word 3), reads as ~1, and norm_graph_valid reports it. *)
+fun reject(meta: !BufN(16)): void = bufn_set32(meta,3,1)
+fun graph_invalid(meta: !BufN(16)): int = let val () = reject(meta) in ~1 end
+fun graph_invalid_void(meta: !BufN(16)): void = reject(meta)
 
 fun init_heads{r,i:nat | i <= r} .<r-i>. (heads: !BufN(4*r+4), r: int(r), i: int(i)): void =
   if i >= r then () else let val () = bufn_set32(heads,i,~1) in init_heads(heads,r,i+1) end
@@ -18,7 +20,7 @@ implement norm_graph_make(rows,mappings) = let
   val e = airlock_nat(mappings)
   val heads = bufn_make(4*r+4)
   val () = init_heads(heads,r,0)
-in NormalizationGraph(heads,bufn_make(4*r+4),bufn_make(4*e+4),bufn_make(4*e+4),bufn_make(4*r+4),bufn_make(12),r,e) end
+in NormalizationGraph(heads,bufn_make(4*r+4),bufn_make(4*e+4),bufn_make(4*e+4),bufn_make(4*r+4),bufn_make(16),r,e) end
 
 (* A node or edge handle is an int read from the graph's own words or supplied
    by the builder: each public operation checks its handles once against the
@@ -26,22 +28,22 @@ in NormalizationGraph(heads,bufn_make(4*r+4),bufn_make(4*e+4),bufn_make(4*e+4),b
 implement norm_graph_head(graph,node) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
   val k = airlock_int(node)
-in if k >= 0 then (if k < r then bufn_get32(heads,k) else graph_invalid()) else graph_invalid() end
+in if k >= 0 then (if k < r then bufn_get32(heads,k) else graph_invalid(meta)) else graph_invalid(meta) end
 implement norm_graph_pending(graph,node) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
   val k = airlock_int(node)
-in if k >= 0 then (if k < r then bufn_get32(pending,k) else graph_invalid()) else graph_invalid() end
+in if k >= 0 then (if k < r then bufn_get32(pending,k) else graph_invalid(meta)) else graph_invalid(meta) end
 implement norm_graph_target(graph,edge) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
   val k = airlock_int(edge)
-in if k >= 0 then (if k < e then bufn_get32(targets,k) else graph_invalid()) else graph_invalid() end
+in if k >= 0 then (if k < e then bufn_get32(targets,k) else graph_invalid(meta)) else graph_invalid(meta) end
 implement norm_graph_next(graph,edge) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
   val k = airlock_int(edge)
-in if k >= 0 then (if k < e then bufn_get32(next,k) else graph_invalid()) else graph_invalid() end
+in if k >= 0 then (if k < e then bufn_get32(next,k) else graph_invalid(meta)) else graph_invalid(meta) end
 
 fun link{r,e,c,p,k:nat | c < r; p < r; k < e}(
-  heads: !BufN(4*r+4), pending: !BufN(4*r+4), targets: !BufN(4*e+4), next: !BufN(4*e+4), meta: !BufN(12),
+  heads: !BufN(4*r+4), pending: !BufN(4*r+4), targets: !BufN(4*e+4), next: !BufN(4*e+4), meta: !BufN(16),
   r: int(r), e: int(e), child: int(c), parent: int(p), edge: int(k)
 ): void = let
   val () = bufn_set32(targets,edge,parent)
@@ -51,52 +53,53 @@ fun link{r,e,c,p,k:nat | c < r; p < r; k < e}(
 in bufn_set32(meta,0,iadd(edge,1)) end
 
 fun add_checked{r,e:nat}(
-  heads: !BufN(4*r+4), pending: !BufN(4*r+4), targets: !BufN(4*e+4), next: !BufN(4*e+4), meta: !BufN(12),
+  heads: !BufN(4*r+4), pending: !BufN(4*r+4), targets: !BufN(4*e+4), next: !BufN(4*e+4), meta: !BufN(16),
   r: int(r), e: int(e), child: int, parent: int
 ): void = let
   val c = airlock_int(child)
   val p = airlock_int(parent)
   val k = airlock_int(bufn_get32(meta,0))
 in if c >= 0 then (if c < r then (if p >= 0 then (if p < r then (if k >= 0 then (if k < e then link(heads,pending,targets,next,meta,r,e,c,p,k)
-  else graph_invalid_void()) else graph_invalid_void()) else graph_invalid_void()) else graph_invalid_void()) else graph_invalid_void()) else graph_invalid_void() end
+  else graph_invalid_void(meta)) else graph_invalid_void(meta)) else graph_invalid_void(meta)) else graph_invalid_void(meta)) else graph_invalid_void(meta)) else graph_invalid_void(meta) end
 
 implement norm_graph_add(graph,child,parent) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
 in add_checked(heads,pending,targets,next,meta,r,e,child,parent) end
 
-fun push_checked{r:nat}(queue: !BufN(4*r+4), meta: !BufN(12), r: int(r), node: int): void = let
+fun push_checked{r:nat}(queue: !BufN(4*r+4), meta: !BufN(16), r: int(r), node: int): void = let
   val tail = airlock_int(bufn_get32(meta,2))
 in if tail >= 0 then (if tail < r then let
       val () = bufn_set32(queue,tail,node)
-    in bufn_set32(meta,2,tail+1) end else graph_invalid_void()) else graph_invalid_void() end
+    in bufn_set32(meta,2,tail+1) end else graph_invalid_void(meta)) else graph_invalid_void(meta) end
 
 implement norm_graph_push(graph,node) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
 in push_checked(queue,meta,r,node) end
 
-fun pop_checked{r:nat}(queue: !BufN(4*r+4), meta: !BufN(12), r: int(r)): int = let
+fun pop_checked{r:nat}(queue: !BufN(4*r+4), meta: !BufN(16), r: int(r)): int = let
   val head = airlock_int(bufn_get32(meta,1))
   val tail = bufn_get32(meta,2)
 in if ige(head,tail) then ~1 else if head >= 0 then (if head < r then let
       val node = bufn_get32(queue,head)
-    in let val () = bufn_set32(meta,1,head+1) in node end end else graph_invalid()) else graph_invalid() end
+    in let val () = bufn_set32(meta,1,head+1) in node end end else graph_invalid(meta)) else graph_invalid(meta) end
 
 implement norm_graph_pop(graph) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
 in pop_checked(queue,meta,r) end
 
+implement norm_graph_valid(graph) = let val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph in ieq(bufn_get32(meta,3),0) end
 implement norm_graph_processed(graph) = let val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph in bufn_get32(meta,1) end
 
-fun complete_checked{r:nat}(pending: !BufN(4*r+4), r: int(r), node: int): bool = let
+fun complete_checked{r:nat}(pending: !BufN(4*r+4), meta: !BufN(16), r: int(r), node: int): bool = let
   val k = airlock_int(node)
 in if k >= 0 then (if k < r then let
       val old = bufn_get32(pending,k)
       val () = bufn_set32(pending,k,isub(old,1))
-    in ieq(old,1) end else anth_die_bool()) else anth_die_bool() end
+    in ieq(old,1) end else let val () = reject(meta) in false end) else let val () = reject(meta) in false end end
 
 implement norm_graph_complete_dependency(graph,node) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
-in complete_checked(pending,r,node) end
+in complete_checked(pending,meta,r,node) end
 
 implement norm_graph_dispose(graph) = let
   val+ ~NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
