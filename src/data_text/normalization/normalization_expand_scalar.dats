@@ -36,8 +36,9 @@ in if k >= 0 then (if k < t then let
 fun push_span{c,sw,q:nat | 4*sw <= c; q <= sw}(
   data: !NormalizationData, stack: !BufN(c), sw: int(sw), q: int(q), row: NormalizationRow, output: int
 ): [r:nat | r <= sw] @(int(r), int) = let
-  val n = airlock_nat(row.count)
-in if q + n <= sw then
+  val n = airlock_int(row.count)
+in if n < 0 then stack_overflow(output)
+  else if q + n <= sw then
     (if normalization_push_mapping(data,stack,sw,q,n,row.offset) then @(q+n,output) else stack_overflow(output))
   else stack_overflow(output) end
 
@@ -79,4 +80,5 @@ implement normalization_expand_scalar(data,scope,cp,span,cols,t,stack,sw,output)
   val h = normalization_header(data)
   val fuel = iadd(imul(h.depth,h.expansion),1)
   val () = bufn_set32(stack,0,cp)
-in expand(airlock_nat(fuel),data,scope,span,cols,t,stack,sw,1,output) end
+  val steps = airlock_int(fuel)
+in if steps < 0 then expand_exhausted() else expand(steps,data,scope,span,cols,t,stack,sw,1,output) end

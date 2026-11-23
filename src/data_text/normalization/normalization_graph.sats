@@ -6,7 +6,7 @@ staload "mem.sats"
    norm_graph_valid reports it, so the builder rejects the table. *)
 datavtype NormalizationGraph = {r,e:nat}
   NormalizationGraph of (BufN(4*r+4), BufN(4*r+4), BufN(4*e+4), BufN(4*e+4), BufN(4*r+4), BufN(16), int(r), int(e))
-fun norm_graph_make(rows: int, mappings: int): NormalizationGraph
+fun norm_graph_make{r,e:nat}(rows: int(r), mappings: int(e)): NormalizationGraph
 fun norm_graph_dispose(graph: NormalizationGraph): void
 fun norm_graph_head(graph: !NormalizationGraph, node: int): int
 fun norm_graph_pending(graph: !NormalizationGraph, node: int): int

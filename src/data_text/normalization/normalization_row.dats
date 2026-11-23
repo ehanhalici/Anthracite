@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_row.sats"
 implement normalization_kind_of(code) = case+ code of
@@ -38,7 +37,7 @@ in bufn_set32(rows,w+8,if row.excluded then 1 else 0) end
 
 fun search{c,n,low,high:nat | 36*n <= c; low <= high; high <= n} .<high-low>. (
   rows: !BufN(c), n: int(n), cp: int, low: int(low), high: int(high)
-): int = if low >= high then ~1 else let
+): [k:int | k >= ~1; k < n] int(k) = if low >= high then ~1 else let
     val mid = low + half(high - low)
     val value = bufn_get32(rows,9*mid)
   in if ilt(cp,value) then search(rows,n,cp,low,mid)

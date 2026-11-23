@@ -11,8 +11,8 @@ datavtype NormalizationDraft = {c,d,n,m:nat | 36*n <= c; 4*m <= d}
 datavtype NormalizationDraftLoad = DraftLoaded of NormalizationDraft | DraftRejected of NormalizationError
 typedef DraftCounts = @{rows=int, mappings=int, valid=bool}
 fun normalization_draft_valid(draft: !NormalizationDraft): bool
-fun normalization_draft_count(draft: !NormalizationDraft): int
-fun normalization_draft_mappings(draft: !NormalizationDraft): int
+fun normalization_draft_count(draft: !NormalizationDraft): [n:nat] int(n)
+fun normalization_draft_mappings(draft: !NormalizationDraft): [m:nat] int(m)
 fun normalization_draft_row(draft: !NormalizationDraft, i: int): NormalizationRow
 fun normalization_draft_find(draft: !NormalizationDraft, cp: int): int
 fun normalization_draft_mapping(draft: !NormalizationDraft, i: int): int

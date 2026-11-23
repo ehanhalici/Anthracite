@@ -32,8 +32,10 @@ in ieq(row.depth,final.depth) andalso ieq(row.canonical,final.canonical)
 fun graph_row_valid(data: !NormalizationData, row: NormalizationRow): bool =
   if not(normalization_has_mapping(row.kind)) then true else let
     val initial = normalization_graph_initial(row)
-    val value = children(airlock_nat(row.count),data,row.offset,row.depth,initial)
-  in value.0 andalso final_matches(row,value.1) end
+    val n = airlock_int(row.count)
+  in if n < 0 then false else let
+      val value = children(n,data,row.offset,row.depth,initial)
+    in value.0 andalso final_matches(row,value.1) end end
 
 fun rows {n:nat} .<n>. (n: int(n), data: !NormalizationData, i: int): bool =
   if n = 0 then true else let
@@ -41,5 +43,5 @@ fun rows {n:nat} .<n>. (n: int(n), data: !NormalizationData, i: int): bool =
   in row.0 andalso graph_row_valid(data,row.1) andalso rows(n-1,data,iadd(i,1)) end
 
 implement normalization_graph_valid(data) = let
-  val header = normalization_header(data)
-in rows(airlock_nat(header.rows),data,0) end
+  val r = normalization_row_total(data)
+in rows(r,data,0) end

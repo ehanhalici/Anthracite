@@ -59,9 +59,9 @@ fun mapping_values {len,p:nat | p <= len} .<len-p>. (
       else mapping_values(len,source,text_skip_span(source,next,len),maps,iadd(count,1)) end end
 
 fun mapping_values_from(source: !Buf, start: int, finish: int, maps: &Buf >> _, count: int): int = let
-  val len = airlock_nat(imax(0,finish))
-  val p = airlock_nat(imax(0,start))
-in if p <= len then mapping_values(len,source,p,maps,count) else count end
+  val len = airlock_int(finish)
+  val p = airlock_int(start)
+in if p < 0 then ~1 else if p <= len then mapping_values(len,source,p,maps,count) else count end
 
 fun store_row(rows: &Buf >> _, row: NormalizationRow, counts: DraftCounts, total: int): DraftCounts =
   if ieq(row.ccc,0) andalso not(normalization_has_mapping(row.kind)) then

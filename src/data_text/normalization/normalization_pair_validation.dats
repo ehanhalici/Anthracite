@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_validation.sats"
 staload "data_text/normalization/normalization_row.sats"
@@ -48,5 +47,6 @@ fun expected_pairs {n:nat} .<n>. (n: int(n), data: !NormalizationData, i: int, t
 
 implement normalization_pairs_valid(data) = let
   val h = normalization_header(data)
-in ieq(h.pairs,expected_pairs(airlock_nat(h.rows),data,0,0))
-  andalso pairs(airlock_nat(h.pairs),data,0,~1,~1) end
+  val r = normalization_row_total(data) val p = normalization_pair_total(data)
+in ieq(h.pairs,expected_pairs(r,data,0,0))
+  andalso pairs(p,data,0,~1,~1) end

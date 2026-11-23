@@ -4,7 +4,6 @@
 #include "common.hats"
 staload "mem.sats"
 staload "os/fs_buf.sats"
-staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_row.sats"
@@ -71,8 +70,8 @@ fun write_out{pc,n,m,p:nat | 12*p <= pc}(
 in ieq(written,1) end
 
 implement normalization_draft_write(draft,path) = let
-  val n = airlock_nat(normalization_draft_count(draft))
-  val m = airlock_nat(normalization_draft_mappings(draft))
+  val n = normalization_draft_count(draft)
+  val m = normalization_draft_mappings(draft)
 in case+ normalization_draft_pairs(draft) of
   | ~DraftPairsRejected() => false
   | ~DraftPairs(pairs,p) => let

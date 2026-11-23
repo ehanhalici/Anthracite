@@ -4,6 +4,9 @@ staload "data_text/normalization/normalization_types.sats"
    rejected (and freed) when the header does not cover the buffer. *)
 fun normalization_data_open(bytes: Buf, header: NormalizationHeader): NormalizationLoad
 fun normalization_header(data: !NormalizationData): NormalizationHeader
+(* The row and pair counts the table was opened with (the header's, proven natural). *)
+fun normalization_row_total(data: !NormalizationData): [r:nat] int(r)
+fun normalization_pair_total(data: !NormalizationData): [p:nat] int(p)
 fun normalization_info(data: !NormalizationData, cp: int): NormalizationRow
 (* Row i of the table; @(false, _) when i is outside [0, rows): the row is then meaningless. *)
 fun normalization_row_at(data: !NormalizationData, i: int): @(bool, NormalizationRow)

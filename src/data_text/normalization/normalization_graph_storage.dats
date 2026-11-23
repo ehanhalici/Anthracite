@@ -15,9 +15,7 @@ fun graph_invalid_void(meta: !BufN(16)): void = reject(meta)
 fun init_heads{r,i:nat | i <= r} .<r-i>. (heads: !BufN(4*r+4), r: int(r), i: int(i)): void =
   if i >= r then () else let val () = bufn_set32(heads,i,~1) in init_heads(heads,r,i+1) end
 
-implement norm_graph_make(rows,mappings) = let
-  val r = airlock_nat(rows)
-  val e = airlock_nat(mappings)
+implement norm_graph_make{r0,e0}(r,e) = let
   val heads = bufn_make(4*r+4)
   val () = init_heads(heads,r,0)
 in NormalizationGraph(heads,bufn_make(4*r+4),bufn_make(4*e+4),bufn_make(4*e+4),bufn_make(4*r+4),bufn_make(16),r,e) end

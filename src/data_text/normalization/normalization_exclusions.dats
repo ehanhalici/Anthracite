@@ -55,7 +55,8 @@ fun apply {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, mask: !BufN(1114
 
 implement normalization_draft_exclude(draft,source) = let
   val mask = bufn_make(NORMALIZATION_DRAFT_EXCLUDE_MASK_INITIAL_BYTES)
-  val valid = ieq(lines(airlock_nat(iadd(buf_len(source),1)),source,mask,0),0)
-  val () = if valid then apply(airlock_nat(normalization_draft_count(draft)),draft,mask,0) else ()
+  val len = airlock_int(buf_len(source))
+  val valid = if len >= 0 then ieq(lines(len+1,source,mask,0),0) else false
+  val () = if valid then apply(normalization_draft_count(draft),draft,mask,0) else ()
   val () = bufn_free(mask)
 in valid andalso normalization_draft_valid(draft) end
