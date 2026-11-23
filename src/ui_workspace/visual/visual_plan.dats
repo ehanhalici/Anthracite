@@ -19,7 +19,7 @@ macdef SHAPE_UNITS_PER_PIXEL = 64
 macdef MAX_QUERY_PIXELS = 33554431
 fun fallback(f: !Font,rows: !VisualRows,row: VisualRow,scratch: &Buf >> _): FontSpanRead = let
   val+ VisualRows(text,map,lines,data,count,key,plans)=rows
-  val ()=buf_set_len(scratch,0) val ()=buf_append_at(scratch,text,row.start,isub(row.finish,row.start))
+  val ()=buf_clear(scratch) val ()=buf_append_at(scratch,text,row.start,isub(row.finish,row.start))
 in font_text_row_plan(f,scratch,isub(row.finish,row.start)) end
 fun from_paragraph(f: !Font,rows: !VisualRows,row: VisualRow,paragraph: VisualParagraph): FontSpanRead = let
   val+ VisualParagraph(analysis,base,length,bytes)=paragraph

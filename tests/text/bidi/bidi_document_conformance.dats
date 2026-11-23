@@ -21,7 +21,7 @@ staload "text/bidi/bidi_fixture.sats"
 fun fixture(value: string): ScalarText = let
   val size = c_strlen(value)
   var source = buf_make(iadd(size,1))
-  val () = buf_append(source,c_str_ptr(value),size)
+  val () = buf_append(source,c_str_ptr(value),airlock_nat(size))
   val text = bidi_fixture_text(source,0,size)
   val () = buf_free(source)
 in text end

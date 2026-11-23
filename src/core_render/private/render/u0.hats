@@ -179,7 +179,7 @@ implement rend_begin(r, w, h) =
       val () = s.vw := (if w > 0 then w else 1)
       val () = s.vh := (if h > 0 then h else 1)
       val () = s.nvert := 0
-      val () = buf_set_len(s.clips,0)
+      val () = buf_clear(s.clips)
       val () = s.mode := ShadeNone
       val () = glViewport(0, 0, s.vw, s.vh)
       val () = glDisable(GL_SCISSOR_TEST)

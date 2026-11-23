@@ -90,8 +90,7 @@ fun split_pane_single(s: &App_record >> _): void = let
   val () = s.tabs := ts2
   val () = tabs_free(ph)
   val () = app_clone_tab_hist(s, 0)
-  val () = buf_ensure(s.tab_pane, 2)
-  val () = buf_set_len(s.tab_pane, 2)
+  val () = buf_extend(s.tab_pane, 2)
   val () = mark_split_panes(s.tab_pane)
   val () = s.active := 0
   val () = s.righti := 1

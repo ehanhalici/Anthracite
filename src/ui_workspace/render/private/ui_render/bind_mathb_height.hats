@@ -48,8 +48,8 @@ fun media_index_append(index: &Buf >> _,node: int): void = let
   val ()=buf_index_var(index)
   val ()=bufn_reserve(index,4*k+4)
   val ()=bufn_set32(index,k,node)
-  val ()=buf_unindex_var(index)
-in buf_set_len(index,iadd(length,WORD32_BYTES)) end
+  val ()=bufn_set_len(index,4*k+4)
+in buf_unindex_var(index) end
 fun media_index_stamp(index: &Buf >> _,generation: int): void = let
   val ()=buf_index_var(index)
   val ()=bufn_reserve(index,4)
@@ -70,7 +70,7 @@ fun media_index_fill{n:nat} .<n>. (left: int(n),d: !Doc,index: &Buf >> _,i: int)
 fun media_index_prepare(d: !Doc,index: &Buf >> _): void =
   if media_index_current(index,doc_parse_generation(d)) then () else let
     val ()=performance_note(PERF_MEDIA_INDEX_BUILDS,1)
-    val ()=buf_ensure(index,WORD32_BYTES) val ()=buf_set_len(index,WORD32_BYTES)
+    val ()=buf_extend(index,WORD32_BYTES)
     val ()=media_index_fill(airlock_nat(doc_nnodes(d)),d,index,0)
   in media_index_stamp(index,doc_parse_generation(d)) end
 fun bind_media_index{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (f: !Font,d: !Doc,cc: &Cache >> _,r: !Rend,
@@ -283,12 +283,13 @@ in
   if sz <= 0 orelse sz > 50000000 then ()
   else let
     val fd = fs_open_read(p)
-    var b = buf_make(iadd(sz, 1))
+    var b: Buf = buf_make(iadd(sz, 1))
     val n0 = read_available_file_bytes(b, fd, sz)
     val () = if fd >= 0 then fs_close(fd) else ()
     val n = if igt(n0, 0) then n0 else 0
-    val () = buf_set_len(b, n)
-    val () = paint_file(f, r, b, n, nlines, x, lh, c, 0, 0, x, y)
+    val fitted = buf_set_len_checked(b, n)
+    val () = if fitted then paint_file(f, r, b, n, nlines, x, lh, c, 0, 0, x, y)
+      else println!("event=paint_file status=failed reason=length_outside_capacity")
   in
     buf_free(b)
   end

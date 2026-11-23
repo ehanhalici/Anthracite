@@ -59,7 +59,7 @@ fun bool_code(value: bool): int = if value then 1 else 0
 implement search_job_pattern(slot,key,job) = let val+ SearchJob(stamp,query,map,paths,records,count)=job
 in if buffer_equal_from(key,query,0) then slot else let
     val ()=literal_pattern_release(slot)
-    val ()=buf_set_len(key,0) val ()=buf_append_at(key,query,0,buf_len(query))
+    val ()=buf_clear(key) val ()=buf_append_at(key,query,0,buf_len(query))
   in literal_pattern_open(query,buffer_c_string(map)) end end
 
 (* Job record i of n: words 3*i .. 3*i+2, proven by 12*(i+1) <= c. *)
@@ -248,21 +248,21 @@ fun meta_get{cm,i,f:nat | 16*i + 16 <= cm; f < 4}(meta: !BufN(cm),row: int(i),fi
 fun jump_get{cj,i,f:nat | 12*i + 12 <= cj; f < 3}(jumps: !BufN(cj),row: int(i),field: int(f)): int =
   bufn_get32(jumps,SEARCH_JUMP_WORDS * row + field)
 (* left rows remain from row on, row + left <= r. *)
-fun copy_meta{cm,k,i:nat | 16*(i+k) <= cm} .<k>. (left: int(k),source: !BufN(cm),row: int(i),shift: int,meta: &Buf >> _,at: int): void =
-  if left = 0 then () else let
+fun copy_meta{cm,k,i:nat | 16*(i+k) <= cm} .<k>. (left: int(k),source: !BufN(cm),row: int(i),shift: int,meta: &Buf >> _,at: int): bool =
+  if left = 0 then true else let
     val ()=meta_put(meta,at,SEARCH_RESULT_MATCH,meta_get(source,row,SEARCH_RESULT_MATCH))
     val ()=meta_put(meta,at,SEARCH_RESULT_TEXT,iadd(meta_get(source,row,SEARCH_RESULT_TEXT),shift))
     val ()=meta_put(meta,at,SEARCH_RESULT_LENGTH,meta_get(source,row,SEARCH_RESULT_LENGTH))
     val ()=meta_put(meta,at,SEARCH_RESULT_MATCH_LENGTH,meta_get(source,row,SEARCH_RESULT_MATCH_LENGTH))
-    val ()=buf_set_len(meta,imul(iadd(imul(at,SEARCH_RESULT_WORDS),SEARCH_RESULT_WORDS),WORD32_BYTES))
-  in copy_meta(left-1,source,row+1,shift,meta,iadd(at,1)) end
-fun copy_jumps{cj,k,i:nat | 12*(i+k) <= cj} .<k>. (left: int(k),source: !BufN(cj),row: int(i),jumps: &Buf >> _,at: int): void =
-  if left = 0 then () else let
+    val fitted=buf_set_len_checked(meta,imul(iadd(imul(at,SEARCH_RESULT_WORDS),SEARCH_RESULT_WORDS),WORD32_BYTES))
+  in if fitted then copy_meta(left-1,source,row+1,shift,meta,iadd(at,1)) else false end
+fun copy_jumps{cj,k,i:nat | 12*(i+k) <= cj} .<k>. (left: int(k),source: !BufN(cj),row: int(i),jumps: &Buf >> _,at: int): bool =
+  if left = 0 then true else let
     val ()=jump_put(jumps,at,SEARCH_JUMP_FILE,jump_get(source,row,SEARCH_JUMP_FILE))
     val ()=jump_put(jumps,at,SEARCH_JUMP_LINE,jump_get(source,row,SEARCH_JUMP_LINE))
     val ()=jump_put(jumps,at,SEARCH_JUMP_COLUMN,jump_get(source,row,SEARCH_JUMP_COLUMN))
-    val ()=buf_set_len(jumps,imul(iadd(imul(at,SEARCH_JUMP_WORDS),SEARCH_JUMP_WORDS),WORD32_BYTES))
-  in copy_jumps(left-1,source,row+1,jumps,iadd(at,1)) end
+    val fitted=buf_set_len_checked(jumps,imul(iadd(imul(at,SEARCH_JUMP_WORDS),SEARCH_JUMP_WORDS),WORD32_BYTES))
+  in if fitted then copy_jumps(left-1,source,row+1,jumps,iadd(at,1)) else false end
 
 (* 200 is SEARCH_RESULT_LIMIT: the arithmetic below fails to typecheck if the macro differs.
    Rows [f, f+c) of the r rows the worker sealed, c >= 1: taking min(c, room) of them,
@@ -276,12 +276,13 @@ fun take_checked{cm,cj,f,c,rw:nat | 16*(f+c) <= cm; 12*(f+c) <= cj; c >= 1; rw +
   val finish=iadd(meta_get(meta,last,SEARCH_RESULT_TEXT),meta_get(meta,last,SEARCH_RESULT_LENGTH))
   val shift=isub(buf_len(hits),start)
   val ()=buf_append_at(hits,text,start,isub(finish,start))
-  val ()=copy_meta(k,meta,first,shift,hmeta,rows)
+  val copied_meta=copy_meta(k,meta,first,shift,hmeta,rows)
   val taken=imax(0,isub(k,1))
-  val ()=meta_put(hmeta,rows,SEARCH_RESULT_MATCH_LENGTH,taken)
-  val ()=copy_jumps(k,jumps,first,hjumps,rows)
-  val ()=rows := iadd(rows,k)
-in @{matches=taken,truncated=ilt(taken,matches) orelse truncated} end
+  val ()=if copied_meta then meta_put(hmeta,rows,SEARCH_RESULT_MATCH_LENGTH,taken) else ()
+  val copied_jumps=if copied_meta then copy_jumps(k,jumps,first,hjumps,rows) else false
+  val ()=if copied_jumps then rows := iadd(rows,k) else ()
+in if copied_jumps then @{matches=taken,truncated=ilt(taken,matches) orelse truncated}
+  else @{matches=0,truncated=true} end
 
 fun take_rows{cm,cj,r:nat | 16*r <= cm; 12*r <= cj}(text: !Buf,meta: !BufN(cm),jumps: !BufN(cj),r: int(r),first: int,count: int,matches: int,truncated: bool,
   hits: &Buf >> _,hmeta: &Buf >> _,hjumps: &Buf >> _,rows: &int >> _): SearchAppendResult =

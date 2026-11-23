@@ -16,7 +16,7 @@ staload "data_text/normalization/normalization_graph_build.sats"
 fun bytes(value: string): Buf = let
   val size = c_strlen(value)
   var result = buf_make(iadd(size,1))
-  val () = buf_append(result,c_str_ptr(value),size)
+  val () = buf_append(result,c_str_ptr(value),airlock_nat(size))
 in result end
 
 fun rejected(value: string): int = let

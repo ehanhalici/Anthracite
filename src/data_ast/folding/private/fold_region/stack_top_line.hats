@@ -37,6 +37,15 @@ end
 fun stack_propagate_last(stk: &Buf >> _, last: int): void =
   if stack_is_empty(stk) then () else stack_extend_last(stk, last)
 
+(* The caller has seen a whole frame (len >= 16): dropping it keeps the length within the capacity. *)
+fun stack_drop_open{n:nat}(stk: !BufN(n)): void = let
+  val m = bufn_len(stk)
+in if m >= 16 then bufn_set_len(stk, m - 16) else () end
+fun stack_drop_frame(stk: &Buf >> _): void = let
+  val () = buf_index_var(stk)
+  val () = stack_drop_open(stk)
+in buf_unindex_var(stk) end
+
 fun stack_pop_one(
   stk: &Buf >> _, regions: &Buf >> _, close_line: int, d: !Doc
 ): void = let
@@ -46,7 +55,7 @@ in
     val line = stack_top_line(stk)
     val rank = stack_top_rank(stk)
     val last = stack_top_last(stk)
-    val () = buf_set_len(stk, isub(len, SIZEOF_STACKFRAME))
+    val () = stack_drop_frame(stk)
     val () = stack_propagate_last(stk, last)
   in
     if igt(rank, 0) then (

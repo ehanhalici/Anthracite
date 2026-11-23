@@ -40,7 +40,7 @@ in
     val () = buf_index_var(b)
     val () = tab_pane_shift_span(b, ti)
     val () = buf_unindex_var(b)
-    val () = buf_set_len(b, isub(n, 1))
+    val () = buf_truncate(b, airlock_nat(isub(n, 1)))
   in
   end else ()
 end

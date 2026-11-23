@@ -1,5 +1,5 @@
 implement buffer_preserve(b) = ()
-implement buffer_clear(b) = buf_set_len(b, 0)
+implement buffer_clear(b) = buf_clear(b)
 implement buffer_push_byte(b, v) = buf_push(b, v)
 
 implement push_if(b, go, v) =
@@ -18,7 +18,7 @@ fun bcat_copy(dst: &Buf >> Buf, src: !Buf, i: int, count: int): void = let
   val at = buf_len(dst)
   val () = buf_ensure(dst, iadd(iadd(at, count), 1))
   val () = buf_copy_range(dst, at, src, i, count)
-  val () = buf_set_len(dst, iadd(at, count))
+  val () = buf_extend(dst, airlock_nat(iadd(at, count)))
 in buf_terminate(dst) end
 
 implement buffer_append_range(dst, src, i, n) =
@@ -81,7 +81,7 @@ implement ends_ci(b, s) = buf_has_str_at(b, isub(buf_len(b), c_strlen(s)), s, tr
 implement strip_md_ext(b) = let
   val n = buf_len(b)
 in
-  if igt(n, 3) andalso ends_ci(b, ".md") then buf_set_len(b, isub(n, 3))
+  if igt(n, 3) andalso ends_ci(b, ".md") then buf_truncate(b, airlock_nat(isub(n, 3)))
   else ()
 end
 

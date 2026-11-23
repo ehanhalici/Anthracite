@@ -24,7 +24,7 @@ staload "data_text/source/text_source.sats"
 staload "data_font/resources/private/font_catalog.sats"
 
 fun buf_append_str(b: &Buf >> _, s: string): void =
-  buf_append(b, c_str_ptr(s), c_strlen(s))
+  buf_append(b, c_str_ptr(s), airlock_nat(c_strlen(s)))
 
 (* Record i of meta: path offset, path bytes, name offset, name bytes. *)
 (* Record i occupies words 4i .. 4i+3: 16*i+16 <= c proves all four offsets. *)
@@ -67,9 +67,9 @@ fun list_from {n:nat} .<n>. (rem: int(n), index: int, paths: &Buf >> _, names: &
   else index
 
 implement font_list_embedded(paths, names, meta, cnt) = let
-  val () = buf_set_len(paths, 0)
-  val () = buf_set_len(names, 0)
-  val () = buf_set_len(meta, 0)
+  val () = buf_clear(paths)
+  val () = buf_clear(names)
+  val () = buf_clear(meta)
   val total = embedded_font_count()
   val listed = list_from(airlock_nat(total), 0, paths, names, meta)
 in

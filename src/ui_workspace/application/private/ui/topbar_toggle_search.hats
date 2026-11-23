@@ -331,8 +331,9 @@ fun copy_node_span_here(doc: !Doc, ni: int, dst: &Buf >> _): void =
     val () = buf_ensure(dst, iadd(isub(en, st), 2))
     val cap = buf_cap(dst)
     val n = doc_slice_buf(doc, st, en, dst, cap)
+    val fitted = buf_set_len_checked(dst, if n > 0 then n else 0)
   in
-    buf_set_len(dst, if n > 0 then n else 0)
+    if fitted then () else println!("event=copy_node_span status=failed reason=length_outside_capacity")
   end else ()
 
 fun copy_fallback_node_walk {n:nat} .<n>. (ts: !TabList(n), idx: int, ni: int, dst: &Buf >> _): void =

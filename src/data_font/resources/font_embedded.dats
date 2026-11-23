@@ -27,7 +27,7 @@ implement embedded_font_find(face_ref) = find_from(airlock_nat(embedded_total_c(
 fun copy_face(index: int): TextFileResult = let
   val size = embedded_bytes_at_c(index)
   var image = buf_make(size)
-  val () = buf_append(image, embedded_begin_at_c(index), size)
+  val () = buf_append(image, embedded_begin_at_c(index), airlock_nat(size))
 in TextFile(image) end
 
 implement embedded_font_read(face_ref) = let

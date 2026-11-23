@@ -39,7 +39,7 @@ fun write_rows{kind:int}{d:nat | 4*1114112 <= d}(domain: PropertyDomain(kind), d
   val count = compress(UNICODE_MAX_SCALAR,dense,1,0,bufn_get32(dense,0),output,0)
   val () = header(output,domain,count)
   val size = iadd(16,imul(count,12))
-  val () = buf_set_len(output,size)
+  val () = buf_extend(output,airlock_nat(size))
   val written = fs_write_buf(path,output,size)
   val () = buf_free(output)
 in ieq(written,1) end

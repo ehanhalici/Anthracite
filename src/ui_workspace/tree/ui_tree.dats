@@ -97,8 +97,7 @@ and scan_step {d,b:nat | d <= 6} .<7-d, 2, b>. (depth: int(d), left: int(b), dp:
     scan_step(depth, left - 1, dp, path, meta, text, n, name, isdir)
   end
 and scan_entry {d:nat | d <= 6} .<7-d, 1, 0>. (depth: int(d), path: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void = let
-  val ns = buf_cstr(name)
-  val () = buf_set_len(name, c_strlen(ns))
+  val () = buf_trim_nul(name)
   val skip = scan_skip(name)
   val child = join2(path, name)
   val isd = child_kind(child, toggle_of(skip), dir_mark_of(isdir))
@@ -297,8 +296,7 @@ and copy_dir_step {depth:pos}{rem:nat} .<depth, 1, rem>. (
   in
     if ieq(has_next, 0) then (buf_free(name); true)
     else let
-      val nlen = c_strlen(buf_cstr(name))
-      val () = buf_set_len(name, nlen)
+      val () = buf_trim_nul(name)
       val ok_entry = copy_dir_entry(depth, src, dst, name, isdir)
       val () = buf_free(name)
     in

@@ -69,7 +69,7 @@ fun dense_fill{c,n:nat | 16 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{r:nat | r <= 
       in dense_fill(b, count, r + 1) end end
 fun grown(b0: Buf, count: int): Buf = let
   var b: Buf = b0 val bytes = imul(iadd(iadd(4, imul(count, 3)), UNICODE_DENSE_SCALARS), WORD32_BYTES)
-  val () = buf_ensure(b, bytes) val () = buf_set_len(b, bytes)
+  val () = buf_extend(b, airlock_nat(bytes))
 in b end
 fun indexed_load{kind:int}{c,n:nat}(table: BufN(c), count: int(n), domain: PropertyDomain(kind)): PropertyLoad(kind) =
   if bufn_capacity(table) >= 16 + 12*count + 4*UNICODE_DENSE_SCALARS then

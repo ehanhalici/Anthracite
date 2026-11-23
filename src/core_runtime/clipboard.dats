@@ -42,8 +42,8 @@ in
   else if is_ev(k, EvSelClear) then ClipLost()
   else if is_ev(k, EvSelNotify) then let
     val nr = plat_read_buf(p, ev, dst, buf_cap(dst))
-    val () = buf_set_len(dst, if nr > 0 then nr else 0)
-  in if nr > 0 then ClipReceived() else ClipRefused() end
+    val ok = buf_set_len_checked(dst, if nr > 0 then nr else 0)
+  in if nr > 0 andalso ok then ClipReceived() else ClipRefused() end
   else ClipTimedOut()
 end
 

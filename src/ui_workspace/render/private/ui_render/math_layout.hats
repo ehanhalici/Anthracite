@@ -62,7 +62,7 @@ in
 end
 
 fun matom_str{l:int}(f: !Font, r: !Rend, s: string, c: MCtx(l), paint: Toggle): MBox = let
-  var tb = buf_make(MATH_ATOM_BUFFER_BYTES)
+  var tb: Buf = buf_make(MATH_ATOM_BUFFER_BYTES)
   val () = buffer_append_string(tb, s)
   val n = buf_len(tb)
   val box = matom_buf(f, r, tb, n, c, paint)
@@ -75,9 +75,10 @@ fun math_is_binary_op(b: int): bool =
   ieq(b, 43) orelse ieq(b, 45) orelse ieq(b, 61) orelse ieq(b, 60) orelse ieq(b, 62)
 
 fun matom_doc{l:int}(f: !Font, r: !Rend, d: !Doc, p: int, e: int, c: MCtx(l), paint: Toggle): MBox = let
-  var tb = buf_make(MATH_ATOM_BUFFER_BYTES)
+  var tb: Buf = buf_make(MATH_ATOM_BUFFER_BYTES)
   val n = doc_slice_buf(d, p, e, tb, 31)
-  val () = buf_set_len(tb, n)
+  val fitted = buf_set_len_checked(tb, n)
+  val n = if fitted then n else let val () = println!("event=buf_length status=failed reason=length_outside_capacity") in 0 end
   val pad = if ieq(isub(e, p), 1) andalso math_is_binary_op(doc_byte(d, p)) then mpx(c, imax(2, idiv(c.lh, 6))) else 0
   val box = matom_buf(f, r, tb, n, mctx_at(c, iadd(c.x, pad), c.y), paint)
   val () = buf_free(tb)
@@ -86,9 +87,10 @@ in
 end
 
 fun mraw_doc{l:int}(f: !Font, r: !Rend, d: !Doc, a: int, b: int, c: MCtx(l), paint: Toggle): MBox = let
-  var tb = buf_make(MATH_RAW_BUFFER_BYTES)
+  var tb: Buf = buf_make(MATH_RAW_BUFFER_BYTES)
   val n = doc_slice_buf(d, a, b, tb, 255)
-  val () = buf_set_len(tb, n)
+  val fitted = buf_set_len_checked(tb, n)
+  val n = if fitted then n else let val () = println!("event=buf_length status=failed reason=length_outside_capacity") in 0 end
   val box = matom_buf(f, r, tb, n, c, paint)
   val () = buf_free(tb)
 in
@@ -304,9 +306,10 @@ end
 (* The delimiter after \left / \right is a symbol: a named delimiter looks its
    symbol up and never re-enters the structural commands (frac, sqrt, left, ...). *)
 fun mdelim_named{l:int}(f: !Font, r: !Rend, d: !Doc, ns: int, ce: int, c: MCtx(l), paint: Toggle): MItem = let
-  var cb = buf_make(MATH_NAME_BUFFER_BYTES)
+  var cb: Buf = buf_make(MATH_NAME_BUFFER_BYTES)
   val clen = doc_slice_buf(d, ns, ce, cb, 31)
-  val () = buf_set_len(cb, clen)
+  val fitted = buf_set_len_checked(cb, clen)
+  val () = if fitted then () else println!("event=buf_length status=failed reason=length_outside_capacity")
   val code = mcmd_code(cb)
   val name = buffer_c_string(cb)
   val sym = math_cmd_lookup(name)
@@ -438,9 +441,10 @@ end
 and mnamed {l:nat | l <= 6} .<7-l, 28, 0>. (
   f: !Font, r: !Rend, d: !Doc, ns: int, ce: int, b: int, c: MCtx(l), paint: Toggle
 ): MItem = let
-  var cb = buf_make(MATH_NAME_BUFFER_BYTES)
+  var cb: Buf = buf_make(MATH_NAME_BUFFER_BYTES)
   val clen = doc_slice_buf(d, ns, ce, cb, 31)
-  val () = buf_set_len(cb, clen)
+  val fitted = buf_set_len_checked(cb, clen)
+  val () = if fitted then () else println!("event=buf_length status=failed reason=length_outside_capacity")
   val code = mcmd_code(cb)
   val sym = math_cmd_lookup(buffer_c_string(cb))
   val res = mnamed_code(f, r, d, code, sym, buffer_c_string(cb), ce, b, c, paint)
