@@ -10,6 +10,7 @@ staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/resources/font_paint.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
+staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/private/font_run_work.sats"
 staload "core_render/render.sats"
@@ -27,4 +28,6 @@ fun walk{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !GlyphPositioned(1),tok
     | FontRunRaster() => status | FontRunGraph() => status end
 implement font_position_paint(f,r,p,token,range,x,y,c) = let
   val meta=glyph_position_meta(p) val extent=font_run_measure(p)
-in walk(airlock_nat(meta.live),f,r,p,token,range,x,y,c,meta.head,font_run_initial(glyph_position_direction(p),extent)) end
+  val live=airlock_int(meta.live)
+in if live >= 0 then walk(live,f,r,p,token,range,x,y,c,meta.head,font_run_initial(glyph_position_direction(p),extent))
+  else let val ()=glyph_position_live_log("font_position_paint") in FontRunGraph() end end

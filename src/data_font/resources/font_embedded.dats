@@ -11,24 +11,35 @@ staload "data_font/resources/font_embedded.sats"
 staload "data_font/resources/font_embedded_c.sats"
 
 
-implement embedded_font_count() = embedded_total_c()
+(* The table size is a build-time constant; the test keeps a negative value from ever being read as a count. *)
+implement embedded_font_count() = let
+  val n = airlock_int(embedded_total_c())
+in
+  if n >= 0 then n
+  else let val () = println! ("event=embedded_font_count status=rejected reason=negative_count") in 0 end
+end
 implement embedded_font_ref(index) = embedded_ref_at_c(index)
 implement embedded_font_name(index) = embedded_name_at_c(index)
 implement embedded_font_default_ref() = embedded_default_c()
 implement embedded_font_is_ref(path) = embedded_has_prefix_c(path)
 
-fun find_from {n:nat} .<n>. (rem: int(n), face_ref: string, index: int): int =
+fun find_from {n,i:nat} .<n>. (rem: int(n), face_ref: string, index: int(i)): [r:int | r >= ~1] int(r) =
   if rem = 0 then ~1
   else if ieq(c_strcmp(embedded_ref_at_c(index), face_ref), 0) then index
-  else find_from(rem - 1, face_ref, iadd(index, 1))
+  else find_from(rem - 1, face_ref, index + 1)
 
-implement embedded_font_find(face_ref) = find_from(airlock_nat(embedded_total_c()), face_ref, 0)
+implement embedded_font_find(face_ref) = find_from(embedded_font_count(), face_ref, 0)
 
 fun copy_face(index: int): TextFileResult = let
-  val size = embedded_bytes_at_c(index)
-  var image = buf_make(size)
-  val () = buf_append(image, embedded_begin_at_c(index), airlock_nat(size))
-in TextFile(image) end
+  val size = airlock_int(embedded_bytes_at_c(index))
+in
+  if size >= 0 then let
+    var image = buf_make(size)
+    val () = buf_append(image, embedded_begin_at_c(index), size)
+  in TextFile(image) end
+  else let val () = println! ("event=embedded_font_read status=rejected reason=negative_size")
+  in TextFileError(size) end
+end
 
 implement embedded_font_read(face_ref) = let
   val index = embedded_font_find(face_ref)

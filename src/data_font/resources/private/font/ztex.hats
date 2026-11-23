@@ -162,8 +162,12 @@ implement font_get_pen_y(f) = case+ f of
 implement font_get_row_h(f) = case+ f of
   | @FONT(s) => let val value = s.row_h in fold@(f); value end
 
-implement font_set_px_val(f, v) = case+ f of
-  | @FONT(s) => let val () = s.px := v in fold@(f) end
+(* The pixel size, line height and ascender fields are naturals: the setters test the incoming
+   value once, a negative one is logged and refused (the stored value stays), never clamped. *)
+implement font_set_px_val(f, v) = let val i = airlock_int(v) in
+  if i >= 0 then (case+ f of | @FONT(s) => let val () = s.px := i in fold@(f) end)
+  else println! ("event=font_set_px_val status=rejected reason=negative_px")
+end
 
 implement font_set_units(f, v) = case+ f of
   | @FONT(s) => let val () = s.units := v in fold@(f) end
@@ -222,11 +226,15 @@ implement font_set_row_h(f, v) = case+ f of
 implement font_set_has_ttf(f, v) = case+ f of
   | @FONT(s) => let val () = s.has_ttf := v in fold@(f) end
 
-implement font_set_line_h(f, v) = case+ f of
-  | @FONT(s) => let val () = s.line_h := v in fold@(f) end
+implement font_set_line_h(f, v) = let val i = airlock_int(v) in
+  if i >= 0 then (case+ f of | @FONT(s) => let val () = s.line_h := i in fold@(f) end)
+  else println! ("event=font_set_line_h status=rejected reason=negative_line_height")
+end
 
-implement font_set_ascender_px(f, v) = case+ f of
-  | @FONT(s) => let val () = s.asc_px := v in fold@(f) end
+implement font_set_ascender_px(f, v) = let val i = airlock_int(v) in
+  if i >= 0 then (case+ f of | @FONT(s) => let val () = s.asc_px := i in fold@(f) end)
+  else println! ("event=font_set_ascender_px status=rejected reason=negative_ascender")
+end
 
 implement font_has_ttf(f) = case+ f of
   | @FONT(s) => let val value = s.has_ttf in fold@(f); value end
