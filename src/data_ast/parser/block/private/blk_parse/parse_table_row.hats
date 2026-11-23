@@ -27,9 +27,8 @@ in
 end
 
 fun parse_table_block{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls1: int, le1: int, ls2: int, le2: int, ls3: int, le3: int,
-  next_pos: &int >> _
-): void = let
+  d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls1: int, le1: int, ls2: int, le2: int, ls3: int, le3: int
+): bool = let
   val tbl_end = (if igt(le3, 0) then le3 else le2)
   val t_node = add_child_node(d, stk, KTable, ls1, tbl_end, 0, 0)
 in
@@ -38,95 +37,119 @@ in
     val d1 = parse_table_delim(d, t_node, r1, ls2, le2)
     val _ = (if igt(le3, 0) then parse_table_row(d, t_node, d1, ls3, le3, false) else ~1)
     val () = doc_node_close(d, t_node, tbl_end, ls1, tbl_end)
-    val () = next_pos := (if igt(le3, 0) then line_next(d, ls3) else line_next(d, ls2))
   in
-  end else ()
+    true
+  end else false
 end
 
-fun try_heading{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
+fun try_heading{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), p: int, b: int
+): Option_vt(blk_end(cur, t)) =
   if ieq(b, CHAR_HASH) then let
     val hashes = count_char(d, p, le, 35)
   in
     if ige(hashes, 1) andalso ile(hashes, 6) andalso (
       ige(iadd(p, hashes), le) orelse is_space_tab_in(d, iadd(p, hashes), le)
-    ) then (parse_atx_heading(d, stk, cur, le, p, hashes); nxt)
-    else ~1
-  end else ~1
+    ) then (parse_atx_heading(d, stk, cur, le, p, hashes); Some_vt(nxt))
+    else None_vt()
+  end else None_vt()
 
-fun try_fence{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
+fun try_fence{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), len: int(t), p: int, b: int
+): Option_vt(blk_end(cur, t)) =
   if (ieq(b, CHAR_BACKTICK) orelse ieq(b, CHAR_TILDE)) andalso ige(count_char(d, p, le, b), 3) then let
-    var next_p: int = nxt
     val fence_n = count_char(d, p, le, b)
-    val () = parse_fenced_code(d, stk, cur, le, p, b, fence_n, nxt, next_p)
   in
-    next_p
-  end else ~1
+    Some_vt(parse_fenced_code(d, stk, cur, le, p, b, fence_n, nxt, len))
+  end else None_vt()
 
-fun try_quote_callout{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, len: int, p: int, b: int): int =
+fun try_quote_callout{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), len: int(t), p: int, b: int
+): Option_vt(blk_end(cur, t)) =
   if ieq(b, CHAR_GT) then let
     val c_st = (if is_byte_in(d, iadd(p, 1), le, CHAR_SPACE) then iadd(p, 2) else iadd(p, 1))
   in
-    if is_callout_head(d, c_st, le) then let
-      var next_pos: int = nxt
-      val () = parse_callout_block(d, stk, cur, le, c_st, next_pos)
-      val () = seen_int(len)
-    in
-      next_pos
-    end else (parse_quote(d, stk, cur, le, p); nxt)
-  end else ~1
+    if is_callout_head(d, c_st, le) then Some_vt(parse_callout_block(d, stk, cur, le, c_st, nxt, len))
+    else (parse_quote(d, stk, cur, le, p); Some_vt(nxt))
+  end else None_vt()
 
 fun is_ul_bullet_byte(b: int): bool =
   ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_STAR) orelse ieq(b, CHAR_PLUS)
 
-fun try_list_or_table{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, len: int, p: int, b: int): int =
-  if is_ul_bullet_byte(b) andalso is_space_tab_in(d, iadd(p, 1), le) then (
-    parse_list_item(d, stk, cur, le, p); nxt
-  ) else if is_ascii_digit(b) andalso igt(ordered_marker_width(d, p, le), 0) then (
-    let val mw = ordered_marker_width(d, p, le) in parse_list_line(d, stk, cur, le, p, KOl, mw); nxt end
-  ) else if ieq(b, CHAR_PIPE) then let
-    val l2_st = nxt
-    val l2_le = (if ilt(l2_st, len) then line_end(d, l2_st) else ~1)
+(* A table: this line, a delimiter line (at nxt) and, when there is one, a body
+   line. The table ends after the last line it took: that line starts at or
+   after nxt and the line after it starts strictly later (line_next_lt), so the
+   result is past cur. A table node that could not be added leaves the line
+   to the next step (nxt). *)
+fun table_block_end{t,cur,nxt:nat | cur < nxt; nxt < t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), len: int(t), l2_le: int
+): blk_end(cur, t) = let
+  val l3_st = line_next_at(d, nxt, len)
+in
+  if l3_st < len then let
+    val l3_le = line_end(d, l3_st)
+    val ok = parse_table_block(d, stk, cur, le, nxt, l2_le, l3_st, l3_le)
   in
-    if igt(l2_le, 0) andalso is_table_delim_line(d, l2_st, l2_le) then let
-      val l3_st = line_next(d, l2_st)
-      val l3_le = (if ilt(l3_st, len) then line_end(d, l3_st) else ~1)
-      var next_p: int = nxt
-      val () = parse_table_block(d, stk, cur, le, l2_st, l2_le, l3_st, l3_le, next_p)
-    in
-      next_p
-    end else ~1
-  end else ~1
+    if ok then (if igt(l3_le, 0) then line_next_lt(d, l3_st, len) else line_next_lt(d, nxt, len)) else nxt
+  end else let
+    val ok = parse_table_block(d, stk, cur, le, nxt, l2_le, l3_st, ~1)
+  in
+    if ok then line_next_lt(d, nxt, len) else nxt
+  end
+end
 
-fun try_hr{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int = let
+fun try_list_or_table{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), len: int(t), p: int, b: int
+): Option_vt(blk_end(cur, t)) =
+  if is_ul_bullet_byte(b) andalso is_space_tab_in(d, iadd(p, 1), le) then (
+    parse_list_item(d, stk, cur, le, p); Some_vt(nxt)
+  ) else if is_ascii_digit(b) andalso igt(ordered_marker_width(d, p, le), 0) then (
+    let val mw = ordered_marker_width(d, p, le) in parse_list_line(d, stk, cur, le, p, KOl, mw); Some_vt(nxt) end
+  ) else if ieq(b, CHAR_PIPE) then (
+    if nxt < len then let
+      val l2_le = line_end(d, nxt)
+    in
+      if igt(l2_le, 0) andalso is_table_delim_line(d, nxt, l2_le)
+      then Some_vt(table_block_end(d, stk, cur, le, nxt, len, l2_le))
+      else None_vt()
+    end else None_vt()
+  ) else None_vt()
+
+fun try_hr{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), p: int, b: int
+): Option_vt(blk_end(cur, t)) = let
   val run = count_char(d, p, le, b)
   val rest_blank = is_blank(d, iadd(p, run), le)
 in
   if (ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_STAR) orelse ieq(b, CHAR_UNDERSCORE)) andalso ige(run, 3)
      andalso rest_blank then (
-    parse_hr(d, stk, cur, le); nxt
-  ) else ~1
+    parse_hr(d, stk, cur, le); Some_vt(nxt)
+  ) else None_vt()
 end
 
-fun try_frontmatter{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, len: int): int =
+fun try_frontmatter{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), len: int(t)
+): Option_vt(blk_end(cur, t)) =
   if ieq(cur, 0) andalso ige(le, 3) andalso is_byte_in(d, 0, le, CHAR_MINUS)
      andalso is_byte_in(d, 1, le, CHAR_MINUS) andalso is_byte_in(d, 2, le, CHAR_MINUS) then let
     var c_st: int = ~1
     var c_en: int = ~1
-    val found = find_close_fence(d, nxt, len, 45, 3, c_st, c_en)
   in
-    if found then let
-      val fm = add_child_node(d, stk, KFm, 0, c_en, 0, 0)
-      val () = if ige(fm, 0) then let
-        val m1 = doc_node_add(d, KMark, 0, 3, fm, ~1, 0, 0)
-        val raw = (if igt(c_st, nxt) then doc_node_add(d, KRaw, nxt, isub(c_st, 1), fm, m1, 0, 0) else m1)
-        val _ = doc_node_add(d, KMark, c_st, c_en, fm, raw, 0, 0)
-        val () = doc_node_close(d, fm, c_en, nxt, isub(c_st, 1))
+    case+ find_close_fence_at(d, nxt, len, 45, 3, c_st, c_en) of
+    | ~Some_vt(cs) => let
+        val fm = add_child_node(d, stk, KFm, 0, c_en, 0, 0)
+        val () = if ige(fm, 0) then let
+          val m1 = doc_node_add(d, KMark, 0, 3, fm, ~1, 0, 0)
+          val raw = (if igt(c_st, nxt) then doc_node_add(d, KRaw, nxt, isub(c_st, 1), fm, m1, 0, 0) else m1)
+          val _ = doc_node_add(d, KMark, c_st, c_en, fm, raw, 0, 0)
+          val () = doc_node_close(d, fm, c_en, nxt, isub(c_st, 1))
+        in
+        end else ()
       in
-      end else ()
-    in
-      line_next(d, c_st)
-    end else ~1
-  end else ~1
+        Some_vt(line_next_lt(d, cs, len))
+      end
+    | ~None_vt() => None_vt()
+  end else None_vt()
 
 (* The position of the first "]:" in [p, e), or ~1: the pair needs two bytes. *)
 fun find_fndef_colon_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): int =
@@ -149,7 +172,9 @@ in if ige(paragraph,0) then let
 val () = doc_node_close(d,paragraph,finish,start,finish)
 in end else () end
 
-fun try_fndef{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
+fun try_fndef{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), p: int, b: int
+): Option_vt(blk_end(cur, t)) =
   if ieq(b, CHAR_LBRACKET) andalso is_byte_in(d, iadd(p, 1), le, CHAR_CARET) then let
     val colon = find_fndef_colon(d, iadd(p, 2), le)
   in
@@ -164,30 +189,51 @@ fun try_fndef{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: in
       in
       end else ()
     in
-      nxt
-    end else ~1
-  end else ~1
+      Some_vt(nxt)
+    end else None_vt()
+  end else None_vt()
 
-fun dispatch_plain_block{tD1:nat}(d: &DocText(tD1) >> DocText(tD1),stk: &Buf >> _,cur: int,le: int,nxt: int,len: int,p: int,b: int): int = let
-  val list_or_table=try_list_or_table(d,stk,cur,le,nxt,len,p,b)
-in if ige(list_or_table,0) then list_or_table else let
-  val footnote=try_fndef(d,stk,cur,le,nxt,p,b)
-in if ige(footnote,0) then footnote else let
-  val rule=try_hr(d,stk,cur,le,nxt,p,b)
-in if ige(rule,0) then rule else (parse_para_line(d,stk,cur,le); nxt) end end end
+(* Every line is some block: the paragraph is the last resort, so a dispatch
+   never declines and always ends past cur (the type). *)
+fun dispatch_plain_block{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), len: int(t), p: int, b: int
+): blk_end(cur, t) =
+  case+ try_list_or_table(d, stk, cur, le, nxt, len, p, b) of
+  | ~Some_vt(q) => q
+  | ~None_vt() =>
+    (case+ try_fndef(d, stk, cur, le, nxt, p, b) of
+    | ~Some_vt(q) => q
+    | ~None_vt() =>
+      (case+ try_hr(d, stk, cur, le, nxt, p, b) of
+      | ~Some_vt(q) => q
+      | ~None_vt() => (parse_para_line(d, stk, cur, le); nxt)))
 
-fun dispatch_fenced_block{tD1:nat}(d: &DocText(tD1) >> DocText(tD1),stk: &Buf >> _,cur: int,le: int,nxt: int,len: int,p: int,b: int): int = let
-  val fence=try_fence(d,stk,cur,le,nxt,p,b)
-in if ige(fence,0) then fence else let
-  val quote=try_quote_callout(d,stk,cur,le,nxt,len,p,b)
-in if ige(quote,0) then quote else dispatch_plain_block(d,stk,cur,le,nxt,len,p,b) end end
+fun dispatch_fenced_block{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), len: int(t), p: int, b: int
+): blk_end(cur, t) =
+  case+ try_fence(d, stk, cur, le, nxt, len, p, b) of
+  | ~Some_vt(q) => q
+  | ~None_vt() =>
+    (case+ try_quote_callout(d, stk, cur, le, nxt, len, p, b) of
+    | ~Some_vt(q) => q
+    | ~None_vt() => dispatch_plain_block(d, stk, cur, le, nxt, len, p, b))
 
-(* byte is the byte at p, a position inside the line (the caller read it). *)
-fun dispatch_line{tD1:nat}(d: &DocText(tD1) >> DocText(tD1),stk: &Buf >> _,cur: int,le: int,nxt: int,len: int,p: int,byte: int): int = let
-  val frontmatter=if ieq(cur,0) then try_frontmatter(d,stk,cur,le,nxt,len) else ~1
-in if ige(frontmatter,0) then frontmatter else let
-  val heading=try_heading(d,stk,cur,le,nxt,p,byte)
-in if ige(heading,0) then heading else dispatch_fenced_block(d,stk,cur,le,nxt,len,p,byte) end end
+fun dispatch_heading{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), len: int(t), p: int, b: int
+): blk_end(cur, t) =
+  case+ try_heading(d, stk, cur, le, nxt, p, b) of
+  | ~Some_vt(q) => q
+  | ~None_vt() => dispatch_fenced_block(d, stk, cur, le, nxt, len, p, b)
+
+(* b is the byte at p, a position inside the line (the caller read it). *)
+fun dispatch_line{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int, nxt: int(nxt), len: int(t), p: int, b: int
+): blk_end(cur, t) =
+  if ieq(cur, 0) then (
+    case+ try_frontmatter(d, stk, cur, le, nxt, len) of
+    | ~Some_vt(q) => q
+    | ~None_vt() => dispatch_heading(d, stk, cur, le, nxt, len, p, b)
+  ) else dispatch_heading(d, stk, cur, le, nxt, len, p, b)
 
 
 (* Resync table: entry m of n holds (start, old index) at words 2m and 2m+1;

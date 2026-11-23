@@ -18,6 +18,11 @@ fun emit_text{tD1:nat}(
 (* Every scan below runs over a text range [p, e) with p <= e <= t as static
    indices, parsed once by text_span; a byte read is under p < e <= t. *)
 
+(* What a construct tried at p over the range [p, e) returns: the end q of what
+   it built, as a proof p < q <= e (Some_vt), or that it declined (None_vt).
+   The scan then moves to q, so e - p falls by the type of the result. *)
+typedef inl_end(p:int, e:int) = [q:int | p < q; q <= e] int(q)
+
 (* Is the byte at i, inside the range [0, e), the byte ch / a space or tab? *)
 fun is_byte_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, ch: int): bool =
   case+ doc_byte_in(d, i, e) of
@@ -34,30 +39,30 @@ fun is_punct_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
   | ~Some_vt(b) => is_ascii_punct(b)
   | ~None_vt() => false
 
-(* The first byte ch in [p, e), or ~1. *)
-fun find_char_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e), ch: int): int =
+(* The first byte ch in [p, e): its position q, p <= q < e, or None. *)
+fun find_char_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), ch: int
+): Option_vt([q:int | p <= q; q < e] int(q)) =
   if p < e then (
-    if ieq(doc_byte_at(d, p), ch) then p else find_char_at(d, p + 1, e, ch)
-  ) else ~1
+    if ieq(doc_byte_at(d, p), ch) then Some_vt(p) else find_char_at(d, p + 1, e, ch)
+  ) else None_vt()
 
 fun find_char{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): int = let
   val @(p0, e0) = text_span(d, p, en)
 in
-  find_char_at(d, p0, e0, ch)
+  case+ find_char_at(d, p0, e0, ch) of
+  | ~Some_vt(q) => q
+  | ~None_vt() => ~1
 end
 
-(* The first pair b1 b2 in [p, e), or ~1: a pair needs two bytes. *)
-fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e), b1: int, b2: int): int =
+(* The first pair b1 b2 in [p, e): its position q, with q + 2 <= e, or None. *)
+fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), b1: int, b2: int
+): Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
   if p + 1 < e then (
-    if ieq(doc_byte_at(d, p), b1) andalso ieq(doc_byte_at(d, p + 1), b2) then p
+    if ieq(doc_byte_at(d, p), b1) andalso ieq(doc_byte_at(d, p + 1), b2) then Some_vt(p)
     else find_pair_at(d, p + 1, e, b1, b2)
-  ) else ~1
-
-fun find_pair{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, b1: int, b2: int): int = let
-  val @(p0, e0) = text_span(d, p, en)
-in
-  find_pair_at(d, p0, e0, b1, b2)
-end
+  ) else None_vt()
 
 (* The end of the run of ch starting at p. *)
 fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
@@ -73,63 +78,62 @@ in
   isub(run_end_at(d, p0, e0, ch), p0)
 end
 
-(* The first backtick run of exactly n in [p, e), or ~1: a run of c >= 1 is
-   skipped whole, and p + 1 is the least step, so e - p falls. *)
-fun find_bt_run_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e), len: int): int =
+(* The first backtick run of exactly len in [p, e): its start c, with c + len <= e,
+   or None. A run of c >= 1 is skipped whole, and p + 1 is the least step, so
+   e - p falls. *)
+fun find_bt_run_at{n,t,p,e,len:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), len: int(len)
+): Option_vt([c:int | p <= c; c + len <= e] int(c)) =
   if p < e then (
     if ieq(doc_byte_at(d, p), CHAR_BACKTICK) then let
       val q = run_end_at(d, p, e, CHAR_BACKTICK)
     in
-      if ieq(isub(q, p), len) then p
+      if q - p = len then Some_vt(p)
       else if q > p then find_bt_run_at(d, q, e, len)
       else find_bt_run_at(d, p + 1, e, len)
     end else find_bt_run_at(d, p + 1, e, len)
-  ) else ~1
+  ) else None_vt()
 
-fun find_bt_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, n: int): int = let
-  val @(p0, e0) = text_span(d, p, en)
-in
-  find_bt_run_at(d, p0, e0, n)
-end
-
-fun codespan_unclosed{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, n: int
-): int = let
+fun codespan_unclosed{t,p,en,n:nat | p < en; en <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int, n: int(n)
+): Option_vt(inl_end(p, en)) = let
   val () = emit_text(d, parent, last_sib, txt_st, p)
   val cs = doc_node_add(d, KCodeSpan, p, en, parent, last_sib, 0, FL_ERROR)
 in
   if ige(cs, 0) then let
-    val m1 = doc_node_add(d, KMark, p, iadd(p, n), cs, ~1, 0, FL_ERROR)
-    val raw = (if igt(en, iadd(p, n)) then doc_node_add(d, KRaw, iadd(p, n), en, cs, m1, 0, FL_ERROR) else m1)
-    val () = doc_node_close(d, cs, en, iadd(p, n), en)
+    val m1 = doc_node_add(d, KMark, p, p + n, cs, ~1, 0, FL_ERROR)
+    val raw = (if igt(en, p + n) then doc_node_add(d, KRaw, p + n, en, cs, m1, 0, FL_ERROR) else m1)
+    val () = doc_node_close(d, cs, en, p + n, en)
     val () = last_sib := cs
   in
-    en
-  end else ~1
+    Some_vt(en)
+  end else None_vt()
 end
 
-fun try_codespan{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
-): int = let
-  val n = count_char_run(d, p, en, 96)
-  val c_pos = find_bt_run(d, iadd(p, n), en, n)
+(* The backtick at p opens a run of n >= 1 (its end is found from p + 1). *)
+fun try_codespan{t,p,en:nat | p < en; en <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int
+): Option_vt(inl_end(p, en)) = let
+  val q = run_end_at(d, p + 1, en, CHAR_BACKTICK)
+  val n = q - p
 in
-  if igt(c_pos, 0) then let
-    val () = emit_text(d, parent, last_sib, txt_st, p)
-    val span_end = iadd(c_pos, n)
-    val cs = doc_node_add(d, KCodeSpan, p, span_end, parent, last_sib, 0, FL_CLOSED)
-  in
-    if ige(cs, 0) then let
-      val m1 = doc_node_add(d, KMark, p, iadd(p, n), cs, ~1, 0, 0)
-      val raw = (if igt(c_pos, iadd(p, n)) then doc_node_add(d, KRaw, iadd(p, n), c_pos, cs, m1, 0, 0) else m1)
-      val _ = doc_node_add(d, KMark, c_pos, span_end, cs, raw, 0, 0)
-      val () = doc_node_close(d, cs, span_end, iadd(p, n), c_pos)
-      val () = last_sib := cs
+  case+ find_bt_run_at(d, q, en, n) of
+  | ~Some_vt(c_pos) => let
+      val () = emit_text(d, parent, last_sib, txt_st, p)
+      val span_end = c_pos + n
+      val cs = doc_node_add(d, KCodeSpan, p, span_end, parent, last_sib, 0, FL_CLOSED)
     in
-      span_end
-    end else ~1
-  end else if igt(en, iadd(p, n)) then codespan_unclosed(d, parent, last_sib, p, en, txt_st, n)
-  else ~1
+      if ige(cs, 0) then let
+        val m1 = doc_node_add(d, KMark, p, p + n, cs, ~1, 0, 0)
+        val raw = (if igt(c_pos, p + n) then doc_node_add(d, KRaw, p + n, c_pos, cs, m1, 0, 0) else m1)
+        val _ = doc_node_add(d, KMark, c_pos, span_end, cs, raw, 0, 0)
+        val () = doc_node_close(d, cs, span_end, p + n, c_pos)
+        val () = last_sib := cs
+      in
+        Some_vt(span_end)
+      end else None_vt()
+    end
+  | ~None_vt() => if en > q then codespan_unclosed(d, parent, last_sib, p, en, txt_st, n) else None_vt()
 end
 
 fun wiki_add_anchor{tD1:nat}(
@@ -202,20 +206,20 @@ fun wiki_node_kind{nD1,tD1:nat}(is_embed: bool, d: !DocOf(nD1, tD1), st: int, en
   if is_embed andalso doc_is_image_target(d, st, en) then KImage
   else (if is_embed then KEmbed else KWiki)
 
-fun wiki_unclosed{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, is_embed: bool
-): int = let
+fun wiki_unclosed{t,p,en,m:nat | p + m <= en; p < en; en <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int,
+  is_embed: bool, mlen: int(m)
+): Option_vt(inl_end(p, en)) = let
   val () = emit_text(d, parent, last_sib, txt_st, p)
-  val mlen = (if is_embed then 3 else 2)
   val k = (if is_embed then KEmbed else KWiki)
   val w_node = doc_node_add(d, k, p, en, parent, last_sib, 0, FL_ERROR)
 in
   if ige(w_node, 0) then let
-    val m1 = doc_node_add(d, KMark, p, iadd(p, mlen), w_node, ~1, 0, FL_ERROR)
-    val raw = (if igt(en, iadd(p, mlen)) then doc_node_add(d, KRaw, iadd(p, mlen), en, w_node, m1, 0, FL_ERROR) else m1)
-    val () = doc_node_close(d, w_node, en, iadd(p, mlen), en)
+    val m1 = doc_node_add(d, KMark, p, p + mlen, w_node, ~1, 0, FL_ERROR)
+    val raw = (if igt(en, p + mlen) then doc_node_add(d, KRaw, p + mlen, en, w_node, m1, 0, FL_ERROR) else m1)
+    val () = doc_node_close(d, w_node, en, p + mlen, en)
     val () = last_sib := w_node
   in
-    en
-  end else ~1
+    Some_vt(en)
+  end else None_vt()
 end

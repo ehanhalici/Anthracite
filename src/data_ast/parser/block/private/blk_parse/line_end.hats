@@ -1,6 +1,11 @@
 (* Every scan below runs over a text range [p, e) with p <= e <= t as static
    indices, parsed once by text_span; a byte read is under p < e <= t. *)
 
+(* What a block constructor tried at the line starting at cur (cur < t) returns:
+   the start q of the next line to parse, as a proof cur < q <= t, so the line
+   loop's t - cur falls by the type. *)
+typedef blk_end(cur:int, t:int) = [q:int | cur < q; q <= t] int(q)
+
 (* The end of the line starting at ls (a CR before the LF is not part of it). *)
 fun line_end_at{n,t,ls,p:nat | ls <= p; p <= t} .<t-p>. (
   d: !DocOf(n, t), ls: int(ls), p: int(p), e: int(t)
@@ -162,10 +167,11 @@ in
 end
 
 (* Scan the lines from cur for a closing fence; each line starts strictly
-   after the one before it, so t - cur falls. *)
+   after the one before it, so t - cur falls. The fence line it finds starts at
+   cs, cur <= cs < t (c_st and c_en are its start and end). *)
 fun find_close_fence_at{n,t,cur:nat | cur <= t} .<t-cur>. (
   d: !DocOf(n, t), cur: int(cur), len: int(t), ch: int, flen: int, c_st: &int >> _, c_en: &int >> _
-): bool =
+): Option_vt([cs:int | cur <= cs; cs < t] int(cs)) =
   if cur < len then let
     val le = line_end_at(d, cur, cur, len)
     val nxt = line_next_lt(d, cur, len)
@@ -175,17 +181,9 @@ fun find_close_fence_at{n,t,cur:nat | cur <= t} .<t-cur>. (
     val run = count_char(d, p, le, ch)
   in
     if ile(cols, 3) andalso ige(run, flen) andalso is_blank(d, iadd(p, run), le) then (
-      c_st := cur; c_en := le; true
+      c_st := cur; c_en := le; Some_vt(cur)
     ) else find_close_fence_at(d, nxt, len, ch, flen, c_st, c_en)
-  end else false
-
-fun find_close_fence{nD1,tD1:nat}(
-  d: !DocOf(nD1, tD1), cur: int, len: int, ch: int, flen: int, c_st: &int >> _, c_en: &int >> _
-): bool = let
-  val @(p0, _) = text_span(d, cur, len)
-in
-  find_close_fence_at(d, p0, doc_text_len(d), ch, flen, c_st, c_en)
-end
+  end else None_vt()
 
 fun skip_spaces_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): int =
   if p < e then (
