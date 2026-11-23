@@ -14,38 +14,47 @@ in
     else if si <= tl then doc_buf_push_range_m(d, si, tl, dst) else ()) else ()) else ()
 end
 
-implement take_path(d, i, dst) = let
-  val () = buffer_clear(dst)
+(* An index outside the nodes names no node: the destination stays empty. *)
+fun take_path_at{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), dst: &Buf >> _): void = let
   val kd = doc_find_child(d, i, KLinkDest)
   val kw = (if ilt(kd, 0) then doc_find_child(d, i, KWikiTarget) else ~1)
   val target = (if ige(kd, 0) then kd else kw)
 in
-  if ige(target, 0) then let
-    val cs = doc_node_start(d, target)
-    val ce = doc_node_end(d, target)
-  in
-    doc_buf_push_range(d, cs, ce, dst)
-  end else let
-    val a0 = doc_node_start(d, i)
-    val b0 = doc_node_end(d, i)
-  in
-    take_path_run(d, ScanSeek(), a0, b0, dst)
-  end
+  case+ node_ix(doc_node_count(d), target) of
+  | ~Some_vt(x) => doc_buf_push_range(d, doc_node_start_at(d, x), doc_node_end_at(d, x), dst)
+  | ~None_vt() => take_path_run(d, ScanSeek(), doc_node_start_at(d, i), doc_node_end_at(d, i), dst)
 end
 
-implement take_anchor(d, i, dst) = let
+implement take_path(d, i, dst) = let
   val () = buffer_clear(dst)
+in
+  case+ node_ix(doc_node_count(d), i) of
+  | ~Some_vt(x) => take_path_at(d, x, dst)
+  | ~None_vt() => ()
+end
+
+fun take_anchor_at{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), dst: &Buf >> _): void = let
   val kb = doc_find_child(d, i, KWikiBlock)
   val kh = (if ilt(kb, 0) then doc_find_child(d, i, KWikiHeading) else ~1)
   val target = (if ige(kb, 0) then kb else kh)
 in
-  if ige(target, 0) then let
-    val cs0 = doc_node_start(d, target)
-    val ce = doc_node_end(d, target)
-    val cs = (if ilt(cs0, ce) andalso doc_byte_is(d, cs0, CHAR_HASH) then iadd(cs0, 1) else cs0)
-  in
-    doc_buf_push_range(d, cs, ce, dst)
-  end else ()
+  case+ node_ix(doc_node_count(d), target) of
+  | ~Some_vt(x) => let
+      val cs0 = doc_node_start_at(d, x)
+      val ce = doc_node_end_at(d, x)
+      val cs = (if ilt(cs0, ce) andalso doc_byte_is(d, cs0, CHAR_HASH) then iadd(cs0, 1) else cs0)
+    in
+      doc_buf_push_range(d, cs, ce, dst)
+    end
+  | ~None_vt() => ()
+end
+
+implement take_anchor(d, i, dst) = let
+  val () = buffer_clear(dst)
+in
+  case+ node_ix(doc_node_count(d), i) of
+  | ~Some_vt(x) => take_anchor_at(d, x, dst)
+  | ~None_vt() => ()
 end
 
 implement resolve_path(vault, rel, dst) = vault_resolve(vault, rel, dst)
