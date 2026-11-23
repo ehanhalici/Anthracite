@@ -69,10 +69,10 @@ fun refresh_all{nf:nat}(files: !IxFilesOf(nf),paths: !Buf,query: !Buf,tabs: !Tab
   if search_parallel_available() then let
     var map=buf_make(0) val ()=search_case_map_path(map)
     val ()=search_parallel_begin(files)
-    val ()=refresh_parallel(airlock_nat(SEARCH_PARALLEL_POLL_LIMIT),files,paths,query,map,tabs,pattern,hits,meta,jumps,rows)
+    val ()=refresh_parallel(SEARCH_PARALLEL_POLL_LIMIT,files,paths,query,map,tabs,pattern,hits,meta,jumps,rows)
     (* A run cut short by the row limit still has chunks on workers: wait for
        them so this call returns with nothing of its own left in flight. *)
-    val ()=settle(airlock_nat(SEARCH_PARALLEL_POLL_LIMIT))
+    val ()=settle(SEARCH_PARALLEL_POLL_LIMIT)
   in buf_free(map) end
   else refresh_files(ix_file_count(files),files,paths,pattern,tabs,0,hits,meta,jumps,rows)
 fun refresh_pattern(pattern: LiteralPattern,query: !Buf,vault: !Buf,hits: &Buf >> _,meta: &Buf >> _,rows: &int >> _): void = let

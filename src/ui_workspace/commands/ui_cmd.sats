@@ -61,7 +61,8 @@ datatype Cmd =
   | CMD_DOC_FONT_DECREASE
   | CMD_SPLIT_TOGGLE
 
-fun cmd_code(k: Cmd): int
+(* The stable number of a command: 0 (none) to 66. *)
+fun cmd_code(k: Cmd): [r:nat | r <= 66] int(r)
 fun cmd_of_code(n: int): Cmd
 fun is_cmd(a: Cmd, b: Cmd): bool
 

@@ -4,7 +4,7 @@ in tabs_at<>(ts, idx) end
 implement tabs_jump(ts, idx, line, col) = tabs_jump_span(ts, idx, line, col, 0)
 
 (* The walk ends at cell idx; a negative idx never matches and finds the default. *)
-fun tabs_find_doc_walk{n:nat} .<n>. (ts: !TabList(n), idx: int, q: !Buf, from: int, dir: int): int =
+fun tabs_find_doc_walk{n:nat} .<n>. (ts: !TabList(n), idx: int, q: !Buf, from: int, dir: int): [r:int | r >= ~1] int(r) =
   case+ ts of
   | TNil() => ~1
   | TCons(doc, path, title, sc, rest) =>
@@ -29,14 +29,14 @@ implement tabs_select_word_at(ts, idx, pos) = let
   implement tab_at$work<>(doc, path, title, scroll) = let val _ = doc_select_word_at(doc, pos) in () end
 in tabs_at<>(ts, idx) end
 
-fun tabs_find_path_walk{n:nat} .<n>. (ts: !TabList(n), p: !Buf, cur: int): int =
+fun tabs_find_path_walk{n,c:nat} .<n>. (ts: !TabList(n), p: !Buf, cur: int(c)): [r:int | r >= ~1] int(r) =
   case+ ts of
   | TNil() => ~1
   | TCons(doc, path, title, sc, rest) => let
       val found = ieq(c_strcmp(buffer_c_string(path), buffer_c_string(p)), 0)
     in
       if found then cur
-      else tabs_find_path_walk(rest, p, iadd(cur, 1))
+      else tabs_find_path_walk(rest, p, cur + 1)
     end
 
 implement tabs_find_path(ts, p) = tabs_find_path_walk(ts, p, 0)
@@ -48,7 +48,16 @@ fun tabs_caret_walk{n:nat} .<n>. (ts: !TabList(n), idx: int): int =
       if ieq(idx, 0) then doc_caret(doc)
       else tabs_caret_walk(rest, isub(idx, 1))
 
-implement tabs_caret(ts, idx) = tabs_caret_walk(ts, idx)
+(* A byte offset is never negative; a negative value from the document is rejected visibly and reads 0. *)
+fun offset_nat(what: string, v: int): [p:nat] int(p) = let
+  val p = airlock_int(v)
+in
+  if p >= 0 then p else let
+    val () = println! ("event=tab_offset status=rejected reason=negative what=", what, " value=", p)
+  in 0 end
+end
+
+implement tabs_caret(ts, idx) = offset_nat("caret", tabs_caret_walk(ts, idx))
 
 fun tabs_anchor_walk{n:nat} .<n>. (ts: !TabList(n), idx: int): int =
   case+ ts of
@@ -57,9 +66,9 @@ fun tabs_anchor_walk{n:nat} .<n>. (ts: !TabList(n), idx: int): int =
       if ieq(idx, 0) then doc_anchor(doc)
       else tabs_anchor_walk(rest, isub(idx, 1))
 
-implement tabs_anchor(ts, idx) = tabs_anchor_walk(ts, idx)
+implement tabs_anchor(ts, idx) = offset_nat("anchor", tabs_anchor_walk(ts, idx))
 
-fun tabs_copy_doc_text_walk{n:nat} .<n>. (ts: !TabList(n), p: !Buf, dst: &Buf >> _): int =
+fun tabs_copy_doc_text_walk{n:nat} .<n>. (ts: !TabList(n), p: !Buf, dst: &Buf >> _): [r:nat | r <= 1] int(r) =
   case+ ts of
   | TNil() => 0
   | TCons(doc, path, title, sc, rest) =>

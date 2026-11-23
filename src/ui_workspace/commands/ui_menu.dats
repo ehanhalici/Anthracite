@@ -21,7 +21,18 @@ implement key_is(ev, k) = ieq(x_key_is(ev, key_id(k)), 1)
 implement ctrl_on(ev) = anth_iand(ev_mods(ev), mod_ctrl()) <> 0
 implement shift_on(ev) = anth_iand(ev_mods(ev), mod_shift()) <> 0
 implement alt_on(ev) = anth_iand(ev_mods(ev), mod_alt()) <> 0
-implement key_char(ev) = ev_key_char(ev)
+(* The C side returns 'a'..'z', '0'..'9' or 0; any other value is rejected visibly and reads as no key. *)
+implement key_char(ev) = let
+  val c = airlock_int(ev_key_char(ev))
+in
+  if c >= 0 then (
+    if c <= 122 then c else let
+      val () = println! ("event=key_char status=rejected reason=out_of_range value=", c)
+    in 0 end
+  ) else let
+    val () = println! ("event=key_char status=rejected reason=negative value=", c)
+  in 0 end
+end
 
 implement text_row(t) = case+ t of
   | TextCut() => 0
@@ -98,26 +109,26 @@ implement is_sub_none(s) = ieq(sub_menu_code(s), 0)
 implement sub_menu_eq(a, b) = ieq(sub_menu_code(a), sub_menu_code(b))
 
 (* Codes: 0 none, 100+ wrap, 200+ prefix, 300+ insert, 400+ clip, 500+ tree. *)
-fun wrap_edit_code(e: WrapEdit): int =
+fun wrap_edit_code(e: WrapEdit): [r:nat | r <= 8] int(r) =
   case+ e of
   | WrapWikiLink() => 0 | WrapExtLink() => 1 | WrapBold() => 2 | WrapItalic() => 3 | WrapStrike() => 4
   | WrapHighlight() => 5 | WrapFootnote() => 6 | WrapCodeBlock() => 7 | WrapMathBlock() => 8
 
-fun prefix_edit_code(e: PrefixEdit): int =
+fun prefix_edit_code(e: PrefixEdit): [r:nat | r <= 8] int(r) =
   case+ e of
   | PrefixBulletList() => 0 | PrefixNumberList() => 1 | PrefixTaskList() => 2
   | PrefixHeading1() => 3 | PrefixHeading2() => 4 | PrefixHeading3() => 5
   | PrefixHeading4() => 6 | PrefixHeading5() => 7 | PrefixHeading6() => 8
 
-fun insert_edit_code(e: InsertEdit): int =
+fun insert_edit_code(e: InsertEdit): [r:nat | r <= 2] int(r) =
   case+ e of | InsertTable() => 0 | InsertCallout() => 1 | InsertHr() => 2
 
-fun clip_action_code(c: ClipAction): int =
+fun clip_action_code(c: ClipAction): [r:nat | r <= 7] int(r) =
   case+ c of
   | ClipCut() => 0 | ClipCopy() => 1 | ClipPaste() => 2 | ClipPastePlain() => 3
   | ClipSelectAll() => 4 | ClipImgCopy() => 5 | ClipImgReveal() => 6 | ClipImgRemove() => 7
 
-fun tree_action_code(t: TreeAction): int =
+fun tree_action_code(t: TreeAction): [r:nat | r <= 4] int(r) =
   case+ t of
   | TreeActNewNote() => 0 | TreeActNewDir() => 1 | TreeActDuplicate() => 2
   | TreeActRename() => 3 | TreeActDelete() => 4
@@ -125,11 +136,11 @@ fun tree_action_code(t: TreeAction): int =
 implement context_action_code(a) =
   case+ a of
   | CtxNone() => 0
-  | CtxWrap(w) => iadd(100, wrap_edit_code(w))
-  | CtxPrefix(p) => iadd(200, prefix_edit_code(p))
-  | CtxInsert(i) => iadd(300, insert_edit_code(i))
-  | CtxClip(c) => iadd(400, clip_action_code(c))
-  | CtxTree(t) => iadd(500, tree_action_code(t))
+  | CtxWrap(w) => 100 + wrap_edit_code(w)
+  | CtxPrefix(p) => 200 + prefix_edit_code(p)
+  | CtxInsert(i) => 300 + insert_edit_code(i)
+  | CtxClip(c) => 400 + clip_action_code(c)
+  | CtxTree(t) => 500 + tree_action_code(t)
 
 implement context_action_free(a) =
   case+ a of
@@ -170,7 +181,7 @@ fun sub_sep_before(sub: SubmenuL1, i: int): bool =
   | SubFormat() => false
   | SubInsert() => false
 
-fun var_sep_count_before(mv: MenuVariant, i: int): int =
+fun var_sep_count_before(mv: MenuVariant, i: int): [s:nat | s <= 2] int(s) =
   case+ mv of
   | MenuVarEditText() => if ige(i, 5) then 2 else if ige(i, 2) then 1 else 0
   | MenuVarTreeItem() => if ige(i, 4) then 1 else 0
@@ -178,7 +189,7 @@ fun var_sep_count_before(mv: MenuVariant, i: int): int =
   | MenuVarReadText() => 0
   | MenuVarTreeEmpty() => 0
 
-fun sub_sep_count_before(sub: SubmenuL1, i: int): int =
+fun sub_sep_count_before(sub: SubmenuL1, i: int): [s:nat | s <= 1] int(s) =
   case+ sub of
   | SubParagraph() => if ige(i, 3) then 1 else 0
   | SubNone() => 0
@@ -186,21 +197,21 @@ fun sub_sep_count_before(sub: SubmenuL1, i: int): int =
   | SubInsert() => 0
 
 implement menu_var_row_y(mv, idx) =
-  iadd(UI_MENU_PAD_Y, iadd(imul(idx, UI_MENU_ITEM_HEIGHT), imul(var_sep_count_before(mv, idx), UI_MENU_SEP_H)))
+  UI_MENU_PAD_Y + idx * UI_MENU_ITEM_HEIGHT + var_sep_count_before(mv, idx) * UI_MENU_SEP_H
 
 implement menu_sub_row_y(sub, idx) =
-  iadd(UI_MENU_PAD_Y, iadd(imul(idx, UI_MENU_ITEM_HEIGHT), imul(sub_sep_count_before(sub, idx), UI_MENU_SEP_H)))
+  UI_MENU_PAD_Y + idx * UI_MENU_ITEM_HEIGHT + sub_sep_count_before(sub, idx) * UI_MENU_SEP_H
 
 implement menu_var_height(mv) = let
   val n = menu_var_count(mv)
 in
-  if igt(n, 0) then iadd(menu_var_row_y(mv, n), UI_MENU_PAD_Y) else 0
+  if n > 0 then menu_var_row_y(mv, n) + UI_MENU_PAD_Y else 0
 end
 
 implement menu_sub_height(sub) = let
   val n = menu_sub_count(sub)
 in
-  if igt(n, 0) then iadd(menu_sub_row_y(sub, n), UI_MENU_PAD_Y) else 0
+  if n > 0 then menu_sub_row_y(sub, n) + UI_MENU_PAD_Y else 0
 end
 
 fun edit_text_action(i: int): ContextAction =
@@ -341,40 +352,40 @@ implement menu_var_row_for_sub(mv, sub) =
   | MenuVarTreeItem() => ~1
   | MenuVarTreeEmpty() => ~1
 
-fun hit_root_m {rem:nat} .<rem>. (
-  rem: int(rem), mv: MenuVariant, my: int, i: int, y: int
-): int =
+fun hit_root_m {rem,i:nat} .<rem>. (
+  rem: int(rem), mv: MenuVariant, my: int, i: int(i), y: int
+): [r:int | r >= ~1; r < i + rem] int(r) =
   if rem = 0 then ~1
   else let
     val ry = iadd(my, menu_var_row_y(mv, i))
   in
     if ige(y, ry) andalso ilt(y, iadd(ry, UI_MENU_ITEM_HEIGHT)) then i
-    else hit_root_m(rem - 1, mv, my, iadd(i, 1), y)
+    else hit_root_m(rem - 1, mv, my, i + 1, y)
   end
 
-fun hit_sub_m {rem:nat} .<rem>. (
-  rem: int(rem), sub: SubmenuL1, sy: int, i: int, y: int
-): int =
+fun hit_sub_m {rem,i:nat} .<rem>. (
+  rem: int(rem), sub: SubmenuL1, sy: int, i: int(i), y: int
+): [r:int | r >= ~1; r < i + rem] int(r) =
   if rem = 0 then ~1
   else let
     val ry = iadd(sy, menu_sub_row_y(sub, i))
   in
     if ige(y, ry) andalso ilt(y, iadd(ry, UI_MENU_ITEM_HEIGHT)) then i
-    else hit_sub_m(rem - 1, sub, sy, iadd(i, 1), y)
+    else hit_sub_m(rem - 1, sub, sy, i + 1, y)
   end
 
 implement menu_hit_root(mv, mx, my, mw, x, y) = let
   val n = menu_var_count(mv)
 in
   if ile(n, 0) orelse ilt(x, mx) orelse ige(x, iadd(mx, mw)) then ~1
-  else hit_root_m(airlock_nat(n), mv, my, 0, y)
+  else hit_root_m(n, mv, my, 0, y)
 end
 
 implement menu_hit_sub(sub, sx, sy, sw, x, y) = let
   val n = menu_sub_count(sub)
 in
   if ile(n, 0) orelse ilt(x, sx) orelse ige(x, iadd(sx, sw)) then ~1
-  else hit_sub_m(airlock_nat(n), sub, sy, 0, y)
+  else hit_sub_m(n, sub, sy, 0, y)
 end
 
 implement menu_sub_pos(mv, sub, mx, my, mw, sub_w, w, h, sx, sy, sw) = let
@@ -384,7 +395,7 @@ implement menu_sub_pos(mv, sub, mx, my, mw, sub_w, w, h, sx, sy, sw) = let
   val right_x = isub(iadd(mx, mw), 4)
   val sx_raw = if ile(iadd(right_x, sw_val), isub(w, 4)) then right_x else imax(4, iadd(isub(mx, sw_val), 4))
   val max_sx = imax(4, isub(w, iadd(sw_val, 4)))
-  val y_off = if ige(r_idx, 0) then isub(menu_var_row_y(mv, r_idx), UI_MENU_PAD_Y) else 0
+  val y_off = if r_idx >= 0 then isub(menu_var_row_y(mv, r_idx), UI_MENU_PAD_Y) else 0
   val sy_raw = iadd(my, y_off)
   val max_sy = imax(4, isub(h, iadd(sh, 4)))
 in
@@ -400,44 +411,50 @@ in
   my := imax(4, imin(max_y, my))
 end
 
-fun measure_var_w_m {rem:nat} .<rem>. (
-  rem: int(rem), f: !Font, r: !Rend, mv: MenuVariant, i: int, best: int
-): int =
+fun nat_max{a,b:nat}(a: int(a), b: int(b)): [c:nat | c >= a; c >= b] int(c) =
+  if a > b then a else b
+
+fun menu_pad_r(has_sub: bool): [p:nat] int(p) =
+  if has_sub then UI_MENU_SUB_PAD_R else UI_MENU_PAD_R
+
+fun measure_var_w_m {rem,b:nat} .<rem>. (
+  rem: int(rem), f: !Font, r: !Rend, mv: MenuVariant, i: int, best: int(b)
+): [w:nat] int(w) =
   if rem = 0 then best
   else let
     val lbl = menu_var_label(mv, i)
     val tw = font_width(f, r, c_str_ptr(lbl), c_strlen(lbl))
     val has_sub = not(is_sub_none(menu_var_submenu(mv, i)))
-    val pr = if has_sub then UI_MENU_SUB_PAD_R else UI_MENU_PAD_R
-    val rw = iadd(UI_MENU_PAD_L, iadd(tw, pr))
+    val pr = menu_pad_r(has_sub)
+    val rw = tw + UI_MENU_PAD_L + pr
   in
-    measure_var_w_m(rem - 1, f, r, mv, iadd(i, 1), imax(best, rw))
+    measure_var_w_m(rem - 1, f, r, mv, iadd(i, 1), nat_max(best, rw))
   end
 
 implement menu_var_measure_width(f, r, mv) =
-  measure_var_w_m(airlock_nat(menu_var_count(mv)), f, r, mv, 0, UI_MENU_WIDTH)
+  measure_var_w_m(menu_var_count(mv), f, r, mv, 0, UI_MENU_WIDTH)
 
-fun measure_sub_w_m {rem:nat} .<rem>. (
-  rem: int(rem), f: !Font, r: !Rend, sub: SubmenuL1, i: int, best: int
-): int =
+fun measure_sub_w_m {rem,b:nat} .<rem>. (
+  rem: int(rem), f: !Font, r: !Rend, sub: SubmenuL1, i: int, best: int(b)
+): [w:nat] int(w) =
   if rem = 0 then best
   else let
     val lbl = menu_sub_label(sub, i)
     val tw = font_width(f, r, c_str_ptr(lbl), c_strlen(lbl))
-    val rw = iadd(UI_MENU_PAD_L, iadd(tw, UI_MENU_PAD_R))
+    val rw = tw + UI_MENU_PAD_L + UI_MENU_PAD_R
   in
-    measure_sub_w_m(rem - 1, f, r, sub, iadd(i, 1), imax(best, rw))
+    measure_sub_w_m(rem - 1, f, r, sub, iadd(i, 1), nat_max(best, rw))
   end
 
 implement menu_sub_measure_width(f, r, sub) =
-  measure_sub_w_m(airlock_nat(menu_sub_count(sub)), f, r, sub, 0, UI_MENU_SUB_MIN_WIDTH)
+  measure_sub_w_m(menu_sub_count(sub), f, r, sub, 0, UI_MENU_SUB_MIN_WIDTH)
 
 implement menu_compute_width(f, r) = let
-  val r1 = imax(menu_var_measure_width(f, r, MenuVarEditText), menu_var_measure_width(f, r, MenuVarImage))
-  val r2 = imax(r1, menu_var_measure_width(f, r, MenuVarTreeItem))
-  val s1 = imax(menu_sub_measure_width(f, r, SubFormat), menu_sub_measure_width(f, r, SubParagraph))
+  val r1 = nat_max(menu_var_measure_width(f, r, MenuVarEditText), menu_var_measure_width(f, r, MenuVarImage))
+  val r2 = nat_max(r1, menu_var_measure_width(f, r, MenuVarTreeItem))
+  val s1 = nat_max(menu_sub_measure_width(f, r, SubFormat), menu_sub_measure_width(f, r, SubParagraph))
 in
-  imax(r2, imax(s1, menu_sub_measure_width(f, r, SubInsert)))
+  nat_max(r2, nat_max(s1, menu_sub_measure_width(f, r, SubInsert)))
 end
 
 fun draw_menu_row(
@@ -463,9 +480,9 @@ fun var_is_danger(mv: MenuVariant, i: int): bool =
   | MenuVarReadText() => false
   | MenuVarTreeEmpty() => false
 
-fun draw_root_rows_m {n:nat} .<n>. (
+fun draw_root_rows_m {n,i:nat} .<n>. (
   left: int(n), f: !Font, r: !Rend, mv: MenuVariant, sub: SubmenuL1,
-  mx: int, my: int, mw: int, idx: int, hit_i: int
+  mx: int, my: int, mw: int, idx: int(i), hit_i: int
 ): void =
   if left = 0 then ()
   else let
@@ -475,12 +492,12 @@ fun draw_root_rows_m {n:nat} .<n>. (
     val () = draw_menu_row(f, r, mx, iy, mw, menu_var_label(mv, idx),
       var_sep_before(mv, idx), ieq(hit_i, idx) orelse sub_open, not(is_sub_none(row_sub)), var_is_danger(mv, idx))
   in
-    draw_root_rows_m(left - 1, f, r, mv, sub, mx, my, mw, iadd(idx, 1), hit_i)
+    draw_root_rows_m(left - 1, f, r, mv, sub, mx, my, mw, idx + 1, hit_i)
   end
 
-fun draw_sub_rows_m {n:nat} .<n>. (
+fun draw_sub_rows_m {n,i:nat} .<n>. (
   left: int(n), f: !Font, r: !Rend, sub: SubmenuL1,
-  sx: int, sy: int, sw: int, idx: int, hit_i: int
+  sx: int, sy: int, sw: int, idx: int(i), hit_i: int
 ): void =
   if left = 0 then ()
   else let
@@ -488,7 +505,7 @@ fun draw_sub_rows_m {n:nat} .<n>. (
     val () = draw_menu_row(f, r, sx, iy, sw, menu_sub_label(sub, idx),
       sub_sep_before(sub, idx), ieq(hit_i, idx), false, false)
   in
-    draw_sub_rows_m(left - 1, f, r, sub, sx, sy, sw, iadd(idx, 1), hit_i)
+    draw_sub_rows_m(left - 1, f, r, sub, sx, sy, sw, idx + 1, hit_i)
   end
 
 implement draw_menu_v2(f, r, mv, sub, mx, my, mw, sx, sy, sw, hx, hy) = let
@@ -497,7 +514,7 @@ implement draw_menu_v2(f, r, mv, sub, mx, my, mw, sx, sy, sw, hx, hy) = let
   val hit_r = menu_hit_root(mv, mx, my, mw, hx, hy)
   val () = if igt(n, 0) then (
     ui_pane_begin(r, mx, my, mw, mh, col_menu());
-    draw_root_rows_m(airlock_nat(n), f, r, mv, sub, mx, my, mw, 0, hit_r)
+    draw_root_rows_m(n, f, r, mv, sub, mx, my, mw, 0, hit_r)
   ) else ()
   val sn = menu_sub_count(sub)
   val sh = menu_sub_height(sub)
@@ -505,7 +522,7 @@ implement draw_menu_v2(f, r, mv, sub, mx, my, mw, sx, sy, sw, hx, hy) = let
 in
   if igt(sn, 0) then (
     ui_pane_begin(r, sx, sy, sw, sh, col_menu());
-    draw_sub_rows_m(airlock_nat(sn), f, r, sub, sx, sy, sw, 0, hit_s)
+    draw_sub_rows_m(sn, f, r, sub, sx, sy, sw, 0, hit_s)
   ) else ()
 end
 
@@ -517,32 +534,33 @@ implement draw_prompt(f, r, b, prompt) =
     val n = buf_len(b)
     val () = ui_line_edit_draw(f, r, 16, 92, 248, 26, b, n, n, On, "İsim girin...")
   in
-  end else seen_buf(b)
+  end else seen_buf(b) (* only the new-file and new-folder prompts draw a box; for any other kind b is merely borrowed *)
 
-fun buf_utf8_prev(b: !Buf, n: int): int =
+(* The start of the UTF-8 character that ends at n (at most n bytes back, so prev <= n). *)
+fun buf_utf8_prev{n:nat}(b: !Buf, n: int(n)): [p:nat | p <= n] int(p) =
   if n <= 1 then 0
   else let
-    fun back {lim:nat} .<lim>. (b: !Buf, n: int, k: int, lim: int(lim)): int =
+    fun back {lim,k:nat | k <= n} .<lim>. (b: !Buf, k: int(k), lim: int(lim)): [p:nat | p <= n] int(p) =
       if lim > 0 then (
         if k <= 0 then 0
         else let
-          val by = buf_peek(b, isub(k, 1))
+          val by = buf_peek(b, k - 1)
         in
-          if by < 128 orelse by >= 192 then isub(k, 1)
-          else back(b, n, isub(k, 1), lim - 1)
+          if by < 128 orelse by >= 192 then k - 1
+          else back(b, k - 1, lim - 1)
         end
-      ) else isub(n, 1)  (* four continuation bytes: malformed, drop one byte *)
+      ) else n - 1  (* four continuation bytes: malformed, drop one byte *)
   in
-    back(b, n, n, 4)
+    back(b, n, 4)
   end
 
 
 fun edit_backspace(b: &Buf >> Buf): EditResult = let
-  val n = buf_len(b)
+  val n = airlock_int(buf_len(b))
 in
-  if igt(n, 0) then let
+  if n > 0 then let
     val prev = buf_utf8_prev(b, n)
-    val () = buf_truncate(b, airlock_nat(prev))
+    val () = buf_truncate(b, prev)
   in
     EditChanged
   end else EditChanged
@@ -597,8 +615,8 @@ implement act_prompt(dir, cur, name, kind) =
   else if is_prompt_newfolder(kind) then do_create(dir, name, true)
   else if is_prompt_rename(kind) then do_rename(cur, name)
   else let
-    val () = seen_buf(dir)
-    val () = seen_buf(cur)
-    val () = seen_buf(name)
+    val () = seen_buf(dir) (* no such prompt kind needs a path: the buffers are only borrowed *)
+    val () = seen_buf(cur) (* same: nothing to act on *)
+    val () = seen_buf(name) (* same: nothing to act on *)
   in
   end

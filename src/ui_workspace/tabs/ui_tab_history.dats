@@ -37,10 +37,10 @@ fun he_len_m{n:nat} .<n>. (es: !HistEntries(n), acc: int): int =
 
 fun he_len(es: !HistEntryList): int = he_len_m(es, 0)
 
-fun th_len_m{n:nat} .<n>. (hl: !TabHists(n), acc: int): int =
+fun th_len_m{n,a:nat} .<n>. (hl: !TabHists(n), acc: int(a)): int(n + a) =
   case+ hl of
   | THNil() => acc
-  | THCons(_, _, rest) => th_len_m(rest, iadd(acc, 1))
+  | THCons(_, _, rest) => th_len_m(rest, acc + 1)
 
 implement tab_hist_len(hl) = th_len_m(hl, 0)
 

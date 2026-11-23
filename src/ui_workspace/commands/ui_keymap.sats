@@ -34,14 +34,16 @@ macdef KEYMAP_FLD_CMD = 4
 macdef KEYMAP_FLD_ARG = 5
 macdef KEYMAP_ENTRY_BYTES = 24
 
-fun keymap_count(km: !Buf): int
+fun keymap_count(km: !Buf): [n:nat] int(n)
 fun keymap_clear(km: &Buf >> _): void
 fun keymap_bind(km: &Buf >> _, mod1: int, key1: int, mod2: int, key2: int, cmd: Cmd): void
 fun keymap_unbind(km: &Buf >> _, mod1: int, key1: int, mod2: int, key2: int): void
 fun keymap_load_defaults(km: &Buf >> _): void
 
-fun keymap_event_mods(ev: &event): int
-fun keymap_event_key(ev: &event): int
+(* The KEYMOD_* bits held by the event, 0 to 7. *)
+fun keymap_event_mods(ev: &event): [r:nat | r <= 7] int(r)
+(* The event key as a printable ASCII code, a KEYCODE_* value up to F12 (283), or 0 for no key. *)
+fun keymap_event_key(ev: &event): [r:nat | r <= 283] int(r)
 fun keymap_resolve(
   km: &Buf >> _, chord_active: &Toggle >> _, chord_mods: &int >> _, chord_key: &int >> _,
   mods: int, key: int, act: Toggle

@@ -2,6 +2,8 @@
    only boundary is the stat call, wrapped by os/file_stamp. *)
 macdef CLOSED_DOCS_MAX_ENTRIES = 32
 macdef CLOSED_DOCS_BUDGET_BYTES = 268435456
+(* The walks over the kept list take one step more than the entry limit, so the limit itself is reached. *)
+macdef CLOSED_DOCS_WALK_FUEL = 33
 (* Rough resident size of a kept document: text plus rows, analyses, layout. *)
 macdef CLOSED_DOC_BYTES_PER_TEXT_BYTE = 16
 macdef CLOSED_DOC_TEXT_LIMIT_BYTES = 16777216
@@ -19,10 +21,10 @@ fun closed_docs_free_walk{n:nat} .<n>. (kept: ClosedDocList(n)): void =
       val () = buf_free(path) val () = doc_free(doc) in closed_docs_free_walk(rest) end
 implement closed_docs_free(kept) = closed_docs_free_walk(kept)
 
-fun closed_count{n:nat} .<n>. (left: int(n), kept: !ClosedDocs, acc: int): int =
+fun closed_count{n,a:nat} .<n>. (left: int(n), kept: !ClosedDocs, acc: int(a)): [c:nat] int(c) =
   if left = 0 then acc else case+ kept of
-  | ClosedNone() => acc | ClosedKept(path, stamp, bytes, doc, rest) => closed_count(left - 1, rest, iadd(acc, 1))
-implement closed_docs_count(kept) = closed_count(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, 0)
+  | ClosedNone() => acc | ClosedKept(path, stamp, bytes, doc, rest) => closed_count(left - 1, rest, acc + 1)
+implement closed_docs_count(kept) = closed_count(CLOSED_DOCS_WALK_FUEL, kept, 0)
 
 fun closed_drop_all(kept: ClosedDocs): ClosedDocs = let val () = closed_docs_free(kept) in ClosedNone() end
 (* Keeps the first entries while both limits hold; frees the rest (in place). *)
@@ -54,16 +56,17 @@ fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _): void =
   | ~None_vt() => doc_free(doc)
   | ~Some_vt(stamp) => let
       val bytes = imul(imin(doc_text_len(doc), CLOSED_DOC_TEXT_LIMIT_BYTES), CLOSED_DOC_BYTES_PER_TEXT_BYTE)
-      val stale = closed_take(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, path, stamp)
+      val stale = closed_take(CLOSED_DOCS_WALK_FUEL, kept, path, stamp)
       val () = case+ stale of | ~None_vt() => () | ~Some_vt(old) => doc_free(old)
       val () = kept := ClosedKept(buffer_clone(path), stamp, bytes, doc, kept)
-    in closed_trim_at(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, 0, 0) end
+    in closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, 0) end
 
 (* Tab closing as in drop_head: save first; a failed save keeps the tab. *)
 fun drop_head_kept(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs, kept: &ClosedDocs >> _): Tabs =
   if save_ok(doc, path) then let
     val () = if is_image_file(path) orelse closed_disabled() then doc_free(doc) else closed_keep(doc, path, kept)
-    val () = buf_free(path) val () = buf_free(title) val () = seen_int(sc)
+    val () = buf_free(path) val () = buf_free(title)
+    val () = seen_int(sc) (* the scroll offset of a closed tab is not kept with its document *)
   in rest end
   else TCons(doc, path, title, sc, rest)
 
@@ -82,7 +85,7 @@ in cells end
 fun kept_document(path: !Buf, kept: &ClosedDocs >> _): Option_vt(Doc) =
   case+ closed_stamp(path) of
   | ~None_vt() => None_vt()
-  | ~Some_vt(now) => closed_take(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, path, now)
+  | ~Some_vt(now) => closed_take(CLOSED_DOCS_WALK_FUEL, kept, path, now)
 implement tabs_open_kept(ts, path, kept) =
   if is_image_file(path) orelse closed_disabled() then tabs_open(ts, path)
   else case+ kept_document(path, kept) of

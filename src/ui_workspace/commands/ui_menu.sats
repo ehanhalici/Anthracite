@@ -12,7 +12,8 @@ fun key_is(ev: &event, k: Key): bool
 fun ctrl_on(ev: &event): bool
 fun shift_on(ev: &event): bool
 fun alt_on(ev: &event): bool
-fun key_char(ev: &event): int
+(* The pressed letter or digit as lower-case ASCII, or 0 when the key is neither. *)
+fun key_char(ev: &event): [r:nat | r <= 122] int(r)
 
 datatype TextItem = TextCut | TextCopy | TextPaste | TextClear
 datatype ImageItem = ImageCopy | ImageReveal | ImageDelete
@@ -55,34 +56,39 @@ datavtype ContextAction =
   | CtxClip of ClipAction
   | CtxTree of TreeAction
 
-(* Total, injective numbering of ContextAction (equality and tests). *)
-fun context_action_code(a: !ContextAction): int
+(* Total, injective numbering of ContextAction (equality and tests): 0 none, 100+ wrap, 200+ prefix,
+   300+ insert, 400+ clip, 500+ tree. *)
+fun context_action_code(a: !ContextAction): [r:nat | r <= 508] int(r)
 fun context_action_free(a: ContextAction): void
-fun sub_menu_code(s: SubmenuL1): int
+fun sub_menu_code(s: SubmenuL1): [r:nat | r <= 3] int(r)
 
-fun text_row(t: TextItem): int
-fun image_row(t: ImageItem): int
-fun tree_row(t: TreeItem): int
+fun text_row(t: TextItem): [r:nat | r <= 3] int(r)
+fun image_row(t: ImageItem): [r:nat | r <= 2] int(r)
+fun tree_row(t: TreeItem): [r:nat | r <= 3] int(r)
 
 fun is_sub_none(s: SubmenuL1): bool
 fun sub_menu_eq(a: SubmenuL1, b: SubmenuL1): bool
-fun menu_var_count(mv: MenuVariant): int
-fun menu_sub_count(sub: SubmenuL1): int
-fun menu_var_row_y(mv: MenuVariant, idx: int): int
-fun menu_sub_row_y(sub: SubmenuL1, idx: int): int
-fun menu_var_height(mv: MenuVariant): int
-fun menu_sub_height(sub: SubmenuL1): int
+fun menu_var_count(mv: MenuVariant): [n:nat | n <= 10] int(n)
+fun menu_sub_count(sub: SubmenuL1): [n:nat | n <= 9] int(n)
+(* Pixel offset of row idx from the menu top (separators included). *)
+fun menu_var_row_y{i:nat}(mv: MenuVariant, idx: int(i)): [y:nat] int(y)
+fun menu_sub_row_y{i:nat}(sub: SubmenuL1, idx: int(i)): [y:nat] int(y)
+fun menu_var_height(mv: MenuVariant): [h:nat] int(h)
+fun menu_sub_height(sub: SubmenuL1): [h:nat] int(h)
 fun menu_var_action(mv: MenuVariant, idx: int): ContextAction
 fun menu_sub_action(sub: SubmenuL1, idx: int): ContextAction
 fun menu_var_submenu(mv: MenuVariant, idx: int): SubmenuL1
 fun menu_var_label(mv: MenuVariant, idx: int): string
 fun menu_sub_label(sub: SubmenuL1, idx: int): string
-fun menu_var_row_for_sub(mv: MenuVariant, sub: SubmenuL1): int
-fun menu_var_measure_width(f: !Font, r: !Rend, mv: MenuVariant): int
-fun menu_sub_measure_width(f: !Font, r: !Rend, sub: SubmenuL1): int
-fun menu_hit_root(mv: MenuVariant, mx: int, my: int, mw: int, x: int, y: int): int
-fun menu_hit_sub(sub: SubmenuL1, sx: int, sy: int, sw: int, x: int, y: int): int
+(* The root row that opens sub, or ~1 when no row of mv opens it. *)
+fun menu_var_row_for_sub(mv: MenuVariant, sub: SubmenuL1): [r:int | r >= ~1; r <= 4] int(r)
+fun menu_var_measure_width(f: !Font, r: !Rend, mv: MenuVariant): [w:nat] int(w)
+fun menu_sub_measure_width(f: !Font, r: !Rend, sub: SubmenuL1): [w:nat] int(w)
+(* The root row under (x, y), or ~1 when the point is outside the menu rows. *)
+fun menu_hit_root(mv: MenuVariant, mx: int, my: int, mw: int, x: int, y: int): [r:int | r >= ~1; r <= 9] int(r)
+(* The submenu row under (x, y), or ~1 when the point is outside the submenu rows. *)
+fun menu_hit_sub(sub: SubmenuL1, sx: int, sy: int, sw: int, x: int, y: int): [r:int | r >= ~1; r <= 8] int(r)
 fun menu_sub_pos(mv: MenuVariant, sub: SubmenuL1, mx: int, my: int, mw: int, sub_w: int, w: int, h: int, sx: &int >> _, sy: &int >> _, sw: &int >> _): void
 fun menu_clamp_root(mv: MenuVariant, mx: &int >> _, my: &int >> _, mw: int, w: int, h: int): void
-fun menu_compute_width(f: !Font, r: !Rend): int
+fun menu_compute_width(f: !Font, r: !Rend): [w:nat] int(w)
 fun draw_menu_v2(f: !Font, r: !Rend, mv: MenuVariant, sub: SubmenuL1, mx: int, my: int, mw: int, sx: int, sy: int, sw: int, hx: int, hy: int): void
