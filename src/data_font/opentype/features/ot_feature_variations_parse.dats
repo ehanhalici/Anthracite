@@ -64,7 +64,7 @@ fun validate_condition(b: !Buf, s: OtSpan): bool =
     val fmt = ot_u16(b, s, 0)
     val minVal = sfnt_signed16(b, iadd(s.offset, 4))
     val maxVal = sfnt_signed16(b, iadd(s.offset, 6))
-  in ieq(fmt, 1) andalso ile(minVal, maxVal) end
+  in ieq(fmt, 1) andalso ige(minVal, ~32768) andalso ile(minVal, maxVal) end
 
 fun validate_conditions {n:nat} .<n>. (
   n: int(n), b: !Buf, s: OtSpan, floor: int, i: int
