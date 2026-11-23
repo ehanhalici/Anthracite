@@ -142,12 +142,18 @@ fun put_vertex{c,v:nat | 32*(v+1) <= c}(b: !BufN(c), vi: int(v), x: float, y: fl
   val () = bufn_set_f32(b, 8*vi + 7, w)
 in
 end
+(* nvert only starts at 0 and grows by one, so a negative count is a broken
+   renderer invariant: the vertex is dropped with a visible reject line. *)
 fun put_vertex_open(b: &Buf >> _, n: int, x: float, y: float, cr: float, cg: float, cb: float, ca: float, u: float, v: float): void = let
-  val () = buf_index_var(b)
-  val vi = airlock_nat(imax(0, n))
-  val () = bufn_reserve(b, 32 * (vi + 1))
-  val () = put_vertex(b, vi, x, y, cr, cg, cb, ca, u, v)
-in buf_unindex_var(b) end
+  val vi = airlock_int(n)
+in
+  if vi >= 0 then let
+    val () = buf_index_var(b)
+    val () = bufn_reserve(b, 32 * (vi + 1))
+    val () = put_vertex(b, vi, x, y, cr, cg, cb, ca, u, v)
+  in buf_unindex_var(b) end
+  else println! ("event=render_push status=rejected reason=negative_vertex_count")
+end
 
 (* A full batch is flushed first (nvert is 0 afterwards), then the vertex is
    written at the current count: no retry, so no recursion. *)

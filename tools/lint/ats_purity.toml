@@ -254,7 +254,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [silent_clamps]
 "src/config/private/conf/extract_vault_name.hats" = 3
 "src/config/private/conf/parse_one_tab.hats" = 1
-"src/core_render/private/render/u0.hats" = 1
 "src/data_ast/document/doc_anchor.dats" = 1
 "src/data_ast/document/doc_text_navigation.dats" = 4
 "src/data_ast/document/private/doc/count_edit.hats" = 7
@@ -300,7 +299,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/config/private/conf/keybindings_conf.hats" = 1
 "src/config/private/conf/parse_one_tab.hats" = 2
 "src/config/private/conf/read_file.hats" = 5
-"src/core_render/private/render/u0.hats" = 1
 "src/core_runtime/event_loop.dats" = 1
 "src/core_runtime/kernel/arena.dats" = 1
 "src/core_runtime/kernel/workers.dats" = 1
