@@ -132,5 +132,5 @@ implement editor_fsm_selftest() = let
   val ok3 = editor_fsm_is_modal(s4)
   val s5 = editor_fsm_step(s4, ActDismissPrompt())
 in
-  if ok1 andalso ok2 andalso ok3 then 1 else 0
+  ok1 andalso ok2 andalso ok3
 end
