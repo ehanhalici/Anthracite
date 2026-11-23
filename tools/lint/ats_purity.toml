@@ -200,14 +200,6 @@ reason = "Depth-first vault search for a relative name; the static depth index d
 # time. Frozen at the current count; lower an entry when code moves to BufN.
 # Regenerate: ats_purity.py --freeze-offsets
 [dynamic_buf_offsets]
-"src/data_font/native/text/native_text_analysis_query.dats" = 1
-"src/data_font/text/font_text_cache_key.dats" = 2
-"src/data_font/text/font_text_metrics_key.dats" = 2
-"src/data_font/text/font_text_metrics_storage.dats" = 1
-"src/data_text/utf8/utf8_scalar.dats" = 3
-"src/data_text/utf8/utf8_step.dats" = 1
-"src/search/ix_store.dats" = 5
-"src/search/parallel/search_parallel.dats" = 6
 
 # tools/lint/c_bindings.py: a "mac#" binding whose C name is a function-like macro
 # has no C prototype, so its ATS types cannot be checked. Project macros are
@@ -252,18 +244,13 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [runtime_index_checks]
 "src/data_ast/document/private/doc/count_edit.hats" = 1
 "src/data_ast/document/private/doc/folds_apply_edit.hats" = 1
-"src/data_ast/folding/private/fold_region/fold_region_count.hats" = 1
-"src/data_ast/folding/private/fold_region/mark_hidden_lines.hats" = 2
 "src/data_ast/layout/visual_rows_storage.dats" = 2
-"src/data_ast/parser/block/private/blk_parse/line_end.hats" = 2
 "src/data_font/opentype/context/ot_context_result.dats" = 1
 "src/data_font/opentype/coverage/ot_cov_cache_storage.dats" = 1
-"src/data_font/text/span/font_span_query.dats" = 1
 "src/data_text/bidi/bidi_buffer.dats" = 1
 "src/data_text/bidi/bidi_document_storage.dats" = 1
 "src/data_text/bidi/bidi_line_order.dats" = 1
 "src/data_text/bidi/bidi_run_storage.dats" = 1
 "src/data_text/line_break/line_break_map.dats" = 1
-"src/ui_workspace/common/private/ui_common/has_esc_byte.hats" = 2
 "tests/memory/airlock_conformance.dats" = 5
 "tests/memory/bufn_contracts.dats" = 3
