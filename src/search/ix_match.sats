@@ -11,5 +11,7 @@ fun ix_match_search(q: !Buf, vault: !Buf, tabs: !Tabs, ixf: !IxFiles, ixs: !Buf,
                     hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _,
                     nfiles_hit: &int >> _, is_partial: &int >> _): void
 
-fun ix_doc_find{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: !Buf, from_pos: int, dir: int): int
+(* The document position of the first match of q from from_pos (dir > 0 forwards,
+   otherwise backwards), or ~1 when there is none. *)
+fun ix_doc_find{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: !Buf, from_pos: int, dir: int): [r:int | r >= ~1] int(r)
 fun doc_reveal{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void

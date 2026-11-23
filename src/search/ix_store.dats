@@ -10,7 +10,6 @@ staload "search/ix_store.sats"
 macdef BLOOM_HASH_FIRST_MULTIPLIER = 31
 macdef BLOOM_HASH_SECOND_PREFIX_MULTIPLIER = 17
 macdef BLOOM_HASH_SECOND_SUFFIX_MULTIPLIER = 37
-macdef BYTE_BIT_INDEX_MASK = BYTE_BITS - 1
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
@@ -68,7 +67,15 @@ implement ix_file_add(ixf, poff, plen, sz, mt, st, dver, sfirst, scnt) = let
   val () = ixf := IxFiles(b, n + 1)
 in n end
 
-implement ix_sym_count(ixs) = idiv(buf_len(ixs), IX_SYM_BYTES)
+(* A byte length is never negative, so the count is never negative; the logged
+   fallback answers "no symbols" if it ever were. *)
+implement ix_sym_count(ixs) = let
+  val n = airlock_int(idiv(buf_len(ixs), IX_SYM_BYTES))
+in
+  if n >= 0 then n else let
+    val () = println!("event=ix_store status=rejected reason=negative_symbol_count value=", n)
+  in 0 end
+end
 
 implement ix_sym_add(ixs, fid, kind, st, en, line, toff, tlen, aux) = let
   val sid = ix_sym_count(ixs)
@@ -98,8 +105,10 @@ in
   if ilt(m, 0) then iadd(m, BLOOM_BITS_PER_FILE) else m
 end
 
-fun byte_bit_mask(bit: int): int =
-  g0uint2int_uint_int(g0uint_lsl(g0int2uint_int_uint(1), airlock_nat(iand(bit, BYTE_BIT_INDEX_MASK))))
+(* The mask of bit number bit within its byte: 1 shifted by bit mod 8. *)
+fun byte_bit_mask{b:nat}(bit: int(b)): int = let
+  val (_ | shift) = nmod2_g1int_int1<intknd>(bit, BYTE_BITS)
+in g0uint2int_uint_int(g0uint_lsl(g0int2uint_int_uint(1), shift)) end
 
 (* The filter of file fid is the 256 bytes at 256*fid; bit b < 2048 lives in its
    byte b / 8. Plain branches against the capacity prove the byte, so a file the
@@ -111,7 +120,7 @@ in
   if f >= 0 then (if b >= 0 then (if b < 2048 then (if 256*f + 256 <= bufn_len(ixb) then let
       val off = 256*f + b / 8
       val cur = bufn_get(ixb, off)
-      val bit_val = byte_bit_mask(iand(bit_idx, BYTE_BIT_INDEX_MASK))
+      val bit_val = byte_bit_mask(b)
       val nxt = g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(cur), g0int2uint_int_uint(bit_val)))
     in bufn_set(ixb, off, nxt); true end else false) else false) else false) else false
 end
@@ -123,7 +132,7 @@ fun bloom_test_bit_in{c:nat}(ixb: !BufN(c), fid: int, bit_idx: int): bool = let
 in
   if f >= 0 then (if b >= 0 then (if b < 2048 then (if 256*f + 256 <= bufn_len(ixb) then let
       val cur = bufn_get(ixb, 256*f + b / 8)
-      val bit_val = byte_bit_mask(iand(bit_idx, BYTE_BIT_INDEX_MASK))
+      val bit_val = byte_bit_mask(b)
     in iand(cur, bit_val) != 0 end else true) else true) else true) else true
 end
 
@@ -161,8 +170,7 @@ fun zero_pad_left {k:nat} .<k>. (left: int(k), b: &Buf >> _): void =
 implement ix_bloom_ensure(ixb, nfiles) = let
   val target = imul(nfiles, BLOOM_BYTES_PER_FILE)
   val cur = buf_len(ixb)
+  val missing = airlock_int(isub(target, cur))
 in
-  if ilt(cur, target) then
-    zero_pad_left(airlock_nat(isub(target, cur)), ixb)
-  else ()
+  if missing > 0 then zero_pad_left(missing, ixb) else ()
 end

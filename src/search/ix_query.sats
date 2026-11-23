@@ -11,9 +11,11 @@ datatype QOp =
   | QTask of ()
   | QCode of ()
 
-fun qop_code(qop: QOp): int
+(* The stored word of an operator: 0 plain .. 6 code. *)
+fun qop_code(qop: QOp): [c:nat | c <= 6] int(c)
 fun qop_of(code: int): QOp
 
 macdef MAX_QUERY_TERMS = 8
 
-fun ix_query_parse(q: !Buf, pool: &Buf >> _, terms: &Buf >> _): int
+(* The number of terms parsed: 0..8 (MAX_QUERY_TERMS). *)
+fun ix_query_parse(q: !Buf, pool: &Buf >> _, terms: &Buf >> _): [n:nat | n <= 8] int(n)
