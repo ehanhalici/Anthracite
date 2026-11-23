@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -36,7 +37,7 @@ fun versions(): int = let
   val errors=layout_reject(b,ot_fixture_span(b),OtSubstitution(),caps)
   val ()=buf_free(b)
 in errors+changed(0,2)+changed(2,2) end
-implement layout_test_structure() = let
+implement layout_test_structure() = test_errors_nat(let
   val b=layout_fixture()
   val room=airlock_int(isub(buf_len(b),8))
   val swept: int=if room >= 0 then cuts(room,b,0,0) else 1
@@ -49,4 +50,4 @@ in errors+versions()+small("0001 0000 000A 000C 000E 0000 0000 0000")+
   changed(18,16705)+changed(20,0)+changed(24,0)+changed(24,3)+
   changed(38,1)+changed(42,0)+changed(44,1)+changed(46,4)+changed(50,4)+
   changed(72,25)+changed(94,WORD16_MAX_VALUE)+changed(96,4)+changed(66,WORD16_MAX_VALUE)+
-  changed(124,0)+changed(132,0)+changed(134,32)+changed(136,WORD16_MAX_VALUE)+changed(138,7) end
+  changed(124,0)+changed(132,0)+changed(134,32)+changed(136,WORD16_MAX_VALUE)+changed(138,7) end)

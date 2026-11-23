@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -74,5 +75,5 @@ fun check(test: Stress): int = let
   val ()=buf_free(b)
 in errors end
 
-implement ot_test_stress() =
-  check(CoverageList())+check(CoverageRanges())+check(ClassList())+check(ClassRanges())
+implement ot_test_stress() = test_errors_nat(
+  check(CoverageList())+check(CoverageRanges())+check(ClassList())+check(ClassRanges()))

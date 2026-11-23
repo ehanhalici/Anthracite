@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -42,5 +43,5 @@ fun check(which: PairFixture): int = let val b=gpos_pair_fixture(which)
     in iadd(errors,if missing.matched orelse negative.matched then 1 else 0) end
   val ()=buf_free(b)
 in errors end
-implement gpos_pair_test_matches() = check(GlyphPairs())+check(ClassPairs())+
-  check(ZeroPairs())+check(DevicePairs())+check(AbsentSecond())
+implement gpos_pair_test_matches() = test_errors_nat(check(GlyphPairs())+check(ClassPairs())+
+  check(ZeroPairs())+check(DevicePairs())+check(AbsentSecond()))

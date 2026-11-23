@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -45,9 +46,9 @@ fun alternate(b: !Buf): int = case+ gsub_sequences_parse(b,ot_fixture_span(b),1,
     val ok=r.matched andalso ieq(r.glyph,0) andalso not(bad.matched)
     val ()=gsub_sequences_dispose(t)
   in if ok then 0 else 1 end
-implement sequence_test_stress() = let
+implement sequence_test_stress() = test_errors_nat(let
   var b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 FFFF")
   val ()=buf_extend(b,131094)
   val errors=multiple(b)+alternate(b)
   val ()=buf_free(b)
-in errors end
+in errors end)

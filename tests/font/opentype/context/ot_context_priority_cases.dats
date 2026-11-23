@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -72,7 +73,7 @@ fun limited_priority(): int = let
     in if ok then 0 else 1 end
   val ()=buf_free(b)
 in errors end
-implement context_test_priority() = let
+implement context_test_priority() = test_errors_nat(let
   val n=context_fixture(PlainCoverage())
   val ()=ot_fixture_put16(n,4,0)
   val no_actions=noop(n,ContextPlain())
@@ -82,4 +83,4 @@ implement context_test_priority() = let
   val ()=ot_fixture_put16(b,16,16) and ()=ot_fixture_put16(b,18,6)
   val second=priority(b,3,2)
   val ()=buf_free(b)
-in no_actions+first+second+empty_set()+ignored_extra()+limited_priority() end
+in no_actions+first+second+empty_set()+ignored_extra()+limited_priority() end)

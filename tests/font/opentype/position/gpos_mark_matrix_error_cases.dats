@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -33,7 +34,7 @@ fun domains(): int = let val b=mark_matrix_fixture()
     truncations(b)
   val ()=buf_free(b)
 in errors end
-implement mark_matrix_test_errors() = domains()+
+implement mark_matrix_test_errors() = test_errors_nat(domains()+
   change(0,2)+change(2,0)+change(4,10)+change(6,0)+change(8,0)+change(10,0)+
   change(28,1)+change(30,2)+change(32,0)+change(36,0)+change(50,1)+change(52,8)+
-  change(34,2)+change(60,4)
+  change(34,2)+change(60,4))

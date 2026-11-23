@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -26,6 +27,6 @@ fun check(words: string,kind: OtAnchorKind,point: int): int = let
     in if typed andalso ieq(a.x,~WORD16_SIGN_BIT) andalso ieq(a.y,32767) andalso ieq(a.point,point) andalso pixels then 0 else 1 end
   val ()=buf_free(b)
 in errors end
-implement gpos_test_anchors() = check("0001 8000 7FFF",AnchorCoordinates(),0)+
+implement gpos_test_anchors() = test_errors_nat(check("0001 8000 7FFF",AnchorCoordinates(),0)+
   check("0002 8000 7FFF FFFF",AnchorContour(),WORD16_MAX_VALUE)+
-  check("0003 8000 7FFF 000A 0012 0005 0006 0001 B000 FFFF FFFE 8000",AnchorDevices(),0)
+  check("0003 8000 7FFF 000A 0012 0005 0006 0001 B000 FFFF FFFE 8000",AnchorDevices(),0))

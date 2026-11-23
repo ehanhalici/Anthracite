@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -45,5 +46,5 @@ fun device(): int = let
     in if r.matched andalso ieq(sample.xPlace.pixels,~2) then 0 else 1 end
   val ()=buf_free(b)
 in errors end
-implement gpos_single_test_matches() =
-  fixture("0001 000A 0005 FFFF 0002 0001 0002 0005 0006")+indexed()+zero()+device()
+implement gpos_single_test_matches() = test_errors_nat(
+  fixture("0001 000A 0005 FFFF 0002 0001 0002 0005 0006")+indexed()+zero()+device())

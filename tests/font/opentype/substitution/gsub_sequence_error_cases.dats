@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/nat_ix.hats"
@@ -39,7 +40,7 @@ fun empty_multiple(): int = let
   val errors=reject(b,ot_fixture_span(b),1,GsubMultiple())
   val ()=buf_free(b)
 in errors end
-implement sequence_test_errors() = let
+implement sequence_test_errors() = test_errors_nat(let
   val b=sequence_fixture()
   val errors=cuts_of(isub(buf_len(b),8),b)+
     reject(b,ot_fixture_span(b),0,GsubMultiple())+reject(b,ot_fixture_span(b),WORD16_MODULUS,GsubMultiple())+
@@ -47,4 +48,4 @@ implement sequence_test_errors() = let
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},8,GsubMultiple())
   val ()=buf_free(b)
 in errors+empty_multiple()+change(0,2)+change(2,0)+change(2,9)+change(4,3)+
-  change(6,0)+change(6,9)+change(6,WORD16_MAX_VALUE)+change(12,3)+change(18,WORD16_MAX_VALUE)+change(20,8) end
+  change(6,0)+change(6,9)+change(6,WORD16_MAX_VALUE)+change(12,3)+change(18,WORD16_MAX_VALUE)+change(20,8) end)

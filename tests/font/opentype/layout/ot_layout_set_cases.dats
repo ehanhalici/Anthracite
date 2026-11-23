@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -51,5 +52,5 @@ fun maximum(): int = let
 in case+ ot_feature_set_parse(b) of
   | ~FeatureSetRejected(e) => 1 | ~FeatureSetAccepted(set) => let
     val errors=membership(set) val ()=ot_feature_set_dispose(set) in errors end end
-implement layout_test_sets() = accepted()+empty()+oversized()+rejected("lig")+rejected("liga?")+
-  rejected("\001iga")+bad_tag("lig")+bad_tag("ligaa")+bad_tag("\001iga")+maximum()
+implement layout_test_sets() = test_errors_nat(accepted()+empty()+oversized()+rejected("lig")+rejected("liga?")+
+  rejected("\001iga")+bad_tag("lig")+bad_tag("ligaa")+bad_tag("\001iga")+maximum())

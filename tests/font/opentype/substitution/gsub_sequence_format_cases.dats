@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -60,11 +61,11 @@ fun empty_set(): int = let
     in if ok then 0 else 1 end
   val ()=buf_free(b)
 in errors end
-implement sequence_test_formats() = let
+implement sequence_test_formats() = test_errors_nat(let
   val b=sequence_fixture()
   val errors=multiple(b)+alternatives(b)+empty_set()
   val ()=buf_free(b)
   val r=ot_fixture_words("0001 000A 0002 001A 0022 0002 0002 0002 0002 0000 0005 0005 0001 0003 0007 0000 0007 0001 0004")
   val ranges=multiple(r)+alternatives(r)
   val ()=buf_free(r)
-in errors+ranges end
+in errors+ranges end)

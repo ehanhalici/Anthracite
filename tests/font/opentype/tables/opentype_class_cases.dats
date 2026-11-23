@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -36,9 +37,9 @@ fun check(s: string,test: ClassCase,maximum: int): int = let
   val ()=buf_free(b)
 in iadd(errors,if ieq(mem_live(),baseline) then 0 else 1) end
 
-implement ot_test_classes() = let
+implement ot_test_classes() = test_errors_nat(let
   val a=check("0001 0002 0003 0001 0000 FFFF",ClList(),WORD16_MAX_VALUE)
   val b=check("0002 0003 0000 0001 0001 0003 0003 0000 FFFD FFFE FFFF",ClRanges(),WORD16_MAX_VALUE)
   val c=check("0001 0000 0000",ClEmpty(),0)
   val d=check("0002 0000",ClEmpty(),0)
-in a+b+c+d end
+in a+b+c+d end)

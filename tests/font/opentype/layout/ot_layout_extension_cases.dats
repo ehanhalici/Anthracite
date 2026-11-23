@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -29,7 +30,7 @@ fun changed{kind:int}(domain: OtLayoutDomain(kind),outer: int,at: int,value: int
 in errors end
 fun cuts{n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
   if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,layout_reject(b,@{offset=8,length=length},OtSubstitution(),caps)))
-implement layout_test_extensions() = let
+implement layout_test_extensions() = test_errors_nat(let
   val b=fixture()
   val room=airlock_int(isub(buf_len(b),8))
   val truncated: int=if room >= 0 then cuts(room,b,0,0) else 1
@@ -37,4 +38,4 @@ implement layout_test_extensions() = let
 in iadd(valid(),truncated)+changed(OtSubstitution(),7,40,2)+changed(OtSubstitution(),7,40,7)+
   changed(OtSubstitution(),7,38,2)+changed(OtSubstitution(),7,44,0)+
   changed(OtSubstitution(),7,44,9)+changed(OtSubstitution(),7,42,WORD16_SIGN_BIT)+
-  changed(OtPositioning(),9,40,2)+changed(OtPositioning(),9,40,9) end
+  changed(OtPositioning(),9,40,2)+changed(OtPositioning(),9,40,9) end)

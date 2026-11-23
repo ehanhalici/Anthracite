@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -53,11 +54,11 @@ fun large(): int = let
   val errors=target(b,OtSubstitution(),65544)+extended_single(b)
   val ()=buf_free(b)
 in errors end
-implement sequence_test_extension() = let
+implement sequence_test_extension() = test_errors_nat(let
   val b=ot_fixture_words("0001 0001 0000 0008 0001")
   val errors=target(b,OtSubstitution(),16)+target(b,OtPositioning(),16)+cuts(10,b,0,0)
   val ()=ot_fixture_put16(b,2,9)
   val rejected=reject(b,OtPositioning())
   val ()=buf_free(b)
 in errors+rejected+large()+change(0,2)+change(2,0)+change(2,7)+change(2,9)+
-  change(4,WORD16_SIGN_BIT)+change(6,0)+change(6,7)+change(6,9)+change(6,WORD16_MAX_VALUE) end
+  change(4,WORD16_SIGN_BIT)+change(6,0)+change(6,7)+change(6,9)+change(6,WORD16_MAX_VALUE) end)

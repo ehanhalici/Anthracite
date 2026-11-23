@@ -1,6 +1,6 @@
 staload "mem.sats"
 fun reverse_fixture(): Buf
-fun reverse_test_context(): int
-fun reverse_test_errors(): int
-fun reverse_test_cache(): int
-fun reverse_test_stress(): int
+fun reverse_test_context(): [ne:nat] int(ne)
+fun reverse_test_errors(): [ne:nat] int(ne)
+fun reverse_test_cache(): [ne:nat] int(ne)
+fun reverse_test_stress(): [ne:nat] int(ne)

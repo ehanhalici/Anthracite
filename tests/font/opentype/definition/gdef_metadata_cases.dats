@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -62,7 +63,7 @@ fun malformed_class(): int = let
   val ()=buf_free(b)
 in errors end
 
-implement gdef_test_metadata() =
+implement gdef_test_metadata() = test_errors_nat(
   valid_metadata()+malformed_class()+
   absent("0001 0000 0000 0000 0000 0000")+
   absent("0001 0002 0000 0000 0000 0000 0000")+
@@ -72,4 +73,4 @@ implement gdef_test_metadata() =
   reject("0001 0003 0000 0000 0000 0000 0000")+
   reject("0001 0000 0002 0000 0000 0000")+
   reject("0001 0000 FFFF 0000 0000 0000")+
-  reject("0001 0003 0000 0000 0000 0000 0000 8000 0000")
+  reject("0001 0003 0000 0000 0000 0000 0000 8000 0000"))

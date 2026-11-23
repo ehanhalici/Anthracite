@@ -1,4 +1,5 @@
 #include "font/opentype/shape/ot_shape_test.hats"
+#include "support/test_errors.hats"
 fun ready(status: GlyphPassStatus): bool = case+ status of | GlyphPassApplied() => true
   | GlyphPassDomain() => false | GlyphPassReference() => false | GlyphPassCapacity() => false
 fun applied(m: !GlyphMetadata,required: int): int = let
@@ -21,7 +22,7 @@ fun rollback(m: !GlyphMetadata): int = let
   val ok=rejected andalso ieq(count,0) andalso ieq(matches,0) andalso ieq(row.core.glyph,5)
   val ()=glyph_run_dispose(r) and ()=ot_shape_schedule_dispose(s) and ()=ot_substitution_graph_dispose(g) and ()=buf_free(b)
 in iadd(errors,if ok then 0 else 1) end
-implement shape_test_execution() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement shape_test_execution() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=applied(m,WORD16_MAX_VALUE)+applied(m,1)+rollback(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

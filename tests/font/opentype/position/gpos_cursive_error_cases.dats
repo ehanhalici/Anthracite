@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -38,6 +39,6 @@ fun presence(): int = let val b=ot_fixture_words("0000")
     | ~AnchorSlotRejected(e) => 1 | ~AnchorSlotAccepted(v) => (case+ v.kind of | AnchorMissing() => 0 | AnchorPresent() => 1)
   val ()=buf_free(b)
 in iadd(required,optional) end
-implement gpos_cursive_test_errors() = domains()+presence()+
+implement gpos_cursive_test_errors() = test_errors_nat(domains()+presence()+
   change(0,2)+change(2,0)+change(2,12)+change(4,1)+change(6,4)+change(8,WORD16_MAX_VALUE)+
-  change(10,4)+change(22,4)+change(28,4)+change(14,3)
+  change(10,4)+change(22,4)+change(28,4)+change(14,3))

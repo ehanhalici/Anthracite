@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/nat_ix.hats"
@@ -54,7 +55,7 @@ fun outside(): int = let
     single_reject(b,@{offset=SIGNED_INT_MAX_VALUE,length=1},8)
   val ()=buf_free(b)
 in errors end
-implement single_test_mutations() = outside()+causes()+
+implement single_test_mutations() = test_errors_nat(outside()+causes()+
   truncations("0001 0006 0001 0001 0003 0000 0002 0004")+
   truncations("0002 000C 0003 0007 0000 0005 0001 0003 0001 0003 0006")+
   bad("0003 0006 0000 0001 0000",8)+bad("0001 0000 0000 0001 0000",8)+
@@ -65,4 +66,4 @@ implement single_test_mutations() = outside()+causes()+
   bad("0002 000A 0002 0001 0002 0001 0003 0000 0001 0002",8)+
   bad("0002 0008 0001 0008 0001 0001 0000",8)+
   bad("0002 0008 0002 0001 0001 0001 0000",8)+
-  bad("0002 000A 0002 0001 0002 0001 0002 0001 0001",8)
+  bad("0002 000A 0002 0001 0002 0001 0002 0001 0001",8))

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -33,4 +34,4 @@ fun masks {n:nat} .<n>. (n: int(n),code: int,acc: int): int =
       | ~ValueFormatRejected() => if igt(code,255) then 0 else 1
       | ~ValueFormatAccepted(f) => if igt(code,255) then 1 else valid(code,f)
   in masks(n-1,iadd(code,1),iadd(acc,errors)) end
-implement gpos_test_formats() = masks(WORD16_MODULUS,0,0)
+implement gpos_test_formats() = test_errors_nat(masks(WORD16_MODULUS,0,0))

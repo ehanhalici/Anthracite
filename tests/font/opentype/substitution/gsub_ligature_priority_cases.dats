@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -45,10 +46,10 @@ fun empty(): int = let
     in errors end
   val ()=buf_free(b)
 in errors end
-implement ligature_test_priority() = let
+implement ligature_test_priority() = test_errors_nat(let
   val b=ligature_fixture()
   val first=queries(b,9)
   val ()=ot_fixture_put16(b,16,14) and ()=ot_fixture_put16(b,18,8)
   val second=queries(b,8)
   val ()=buf_free(b)
-in first+second+empty() end
+in first+second+empty() end)

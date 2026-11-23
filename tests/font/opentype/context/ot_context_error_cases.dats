@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -50,11 +51,11 @@ fun expanded_position(): int = let
     | ~ContextRejected(e) => 0 | ~ContextAccepted(p) => let val ()=ot_context_dispose(p) in 1 end
   val ()=buf_free(b)
 in iadd(substitution,positioning) end
-implement context_test_errors() = domains()+expanded_position()+
+implement context_test_errors() = test_errors_nat(domains()+expanded_position()+
   truncated(PlainGlyph())+truncated(PlainClass())+truncated(PlainCoverage())+
   truncated(ChainGlyph())+truncated(ChainClass())+truncated(ChainCoverage())+
   change(PlainGlyph(),0,4)+change(PlainGlyph(),2,0)+change(PlainGlyph(),6,7)+
   change(PlainCoverage(),2,0)+change(PlainCoverage(),6,0)+
   change(PlainCoverage(),12,3)+change(PlainClass(),4,0)+
   change(ChainClass(),4,0)+change(ChainClass(),6,0)+change(ChainClass(),8,0)+
-  change(ChainCoverage(),2,WORD16_MAX_VALUE)
+  change(ChainCoverage(),2,WORD16_MAX_VALUE))

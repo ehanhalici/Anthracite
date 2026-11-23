@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/nat_ix.hats"
@@ -69,7 +70,7 @@ fun gsub(b: !Buf,info: SfntInfo): int = case+ sfnt_table(b,info.tables,TableGsub
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) =>
       if not(ot_rows_fit(h.lookups,2,h.lookupCount,2)) then 1 else reference(b,h,info.glyphs)
 fun face(face: !SfntFace): int = let val+ SfntFace(b,info)=face in gsub(b,info) end
-implement sequence_test_fonts(path) = case+ sfnt_open(path) of
+implement sequence_test_fonts(path) = test_errors_nat(case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors=face(f) val ()=sfnt_dispose(f)
-  in errors end
+  in errors end)

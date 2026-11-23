@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -34,7 +35,7 @@ fun domains(): int = let
     reject(b,@{offset= ~1,length=12},10)+reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},10)
   val ()=buf_free(b)
 in errors end
-implement gpos_single_test_errors() = domains()+
+implement gpos_single_test_errors() = test_errors_nat(domains()+
   fixture("0001 000A 0005 FFFF 0002 0001 0002 0005 0006")+
   fixture("0002 0010 0005 0002 FFFF 0002 0003 FFFC 0001 0002 0005 0006")+
   malformed("0003 0006 0000 0001 0001 0005")+
@@ -43,4 +44,4 @@ implement gpos_single_test_errors() = domains()+
   malformed("0001 0004 0000 0001 0001 0005")+
   malformed("0002 0008 0000 0001 0001 0002 0005 0006")+
   malformed("0001 0008 0010 0006 0001 0001 0005")+
-  malformed("0002 0010 0010 0002 0016 0006 0000 0000 0001 0002 0005 0006 0005 0006 0001 B000")
+  malformed("0002 0010 0010 0002 0016 0006 0000 0000 0001 0002 0005 0006 0005 0006 0001 B000"))

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -86,5 +87,5 @@ fun run(b: !Buf): int =
       other(b,t,"",RequiredPlan())+other(b,t,"rligliga",FullPlan())+boundaries(b,t)
     val ()=ot_layout_dispose(t)
   in errors end
-implement layout_test_selection() = let val b=layout_fixture()
-  val errors=run(b) val ()=buf_free(b) in errors end
+implement layout_test_selection() = test_errors_nat(let val b=layout_fixture()
+  val errors=run(b) val ()=buf_free(b) in errors end)

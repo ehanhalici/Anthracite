@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -39,10 +40,10 @@ fun check(s: string,test: CoverageCase,total: int): int = let
   val ()=buf_free(b)
 in iadd(errors,if ieq(mem_live(),baseline) then 0 else 1) end
 
-implement ot_test_coverages() = let
+implement ot_test_coverages() = test_errors_nat(let
   val a=check("0001 0004 0000 0003 000A FFFE",CovList(),4)
   val b=check("0002 0003 0000 0001 0000 0003 0003 0002 FFFD FFFE 0003",CovRanges(),5)
   val c=check("0002 0001 0000 FFFE 0000",CovFull(),WORD16_MAX_VALUE)
   val d=check("0001 0000",CovEmpty(),0)
   val e=check("0002 0000",CovEmpty(),0)
-in a+b+c+d+e end
+in a+b+c+d+e end)

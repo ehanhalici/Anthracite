@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -49,4 +50,4 @@ fun empty_values(): int = let
       val errors=zero_queries(WORD16_MAX_VALUE,b,t,0,0) val ()=gpos_single_dispose(t) in errors end
   val ()=buf_free(b)
 in errors end
-implement gpos_single_test_stress() = indexed()+empty_values()
+implement gpos_single_test_stress() = test_errors_nat(indexed()+empty_values())
