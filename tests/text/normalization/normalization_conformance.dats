@@ -50,7 +50,8 @@ fun lines {n:nat} .<n>. (
 fun test_source(data: !NormalizationData, source: !Buf): int = let
   val mask = bufn_make(1114112)
   val initial = @{part=SpecificPart(),scores= @{cases=0,errors=0}}
-  val state = lines(airlock_nat(iadd(buf_len(source),1)),data,source,mask,0,initial)
+  val state = (let val fuel = airlock_int(iadd(buf_len(source),1)) in
+    if fuel >= 0 then lines(fuel,data,source,mask,0,initial) else @{part=SpecificPart(),scores= @{cases=0,errors=1}} end): NormalizationTestState
   val () = println!("event=normalization_conformance cases=",state.scores.cases," checks=",imul(state.scores.cases,20)," errors=",state.scores.errors)
   val stable_errors = normalization_fixture_stable(data,mask)
   val () = bufn_free(mask)

@@ -12,7 +12,7 @@ staload "data_text/bidi/bidi_types.sats"
 #include "text/bidi/bidi_probe.hats"
 staload "data_text/bidi/bidi_status.sats"
 fun fixture_exhausted(): int = anth_die_int()
-fun fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code); count end
+fun fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *); count end
 
 fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), input: !Buf, p: int, en: int, cps: !BufN(c), count: int(k)): [r:nat | r <= n+k] int(r) =
   if ige(p,en) then count else if n = 0 then fixture_exhausted_at(count) else let
@@ -22,10 +22,13 @@ fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), input: !Buf, p: int, 
       val () = bufn_set32(cps,count,cp)
     in parse_cps(n-1,input,text_skip_space(input,next,en),en,cps,count+1) end end
 
+fun append_checked(b: &Buf >> Buf,value: string,size: int): void = let val n=airlock_int(size) in
+  if n >= 0 then buf_append(b,c_str_ptr(value),n)
+  else let val () = println!("event=test_fixture status=rejected reason=negative_length") in anth_die_void() end end
 fun fixture(value: string): ScalarText = let
   val size = c_strlen(value)
   var input = buf_make(iadd(size,1))
-  val () = buf_append(input,c_str_ptr(value),airlock_nat(size))
+  val () = append_checked(input,value,size)
   val [m:int] cap = airlock_pos(iadd(size,1))
   val cps = bufn_make(4*cap)
   val starts = bufn_make(4*cap)

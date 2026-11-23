@@ -8,9 +8,11 @@ fun window_levels{n,p,w:nat} .<n>. (left: int(n),parent: !NativeTextAnalysisOf(p
     val script=native_text_analysis_script(parent,iadd(first,index)) val window_script=native_text_analysis_script(window,index)
   in ieq(script.code,window_script.code) andalso ieq(probe_analysis_level(parent,iadd(first,index)),probe_analysis_level(window,index))
     andalso window_levels(left-1,parent,window,first,iadd(index,1)) end
+fun window_levels_checked{p,w:nat}(count: int,parent: !NativeTextAnalysisOf(p),window: !NativeTextAnalysisOf(w),first: int): bool = let
+  val n=airlock_int(count) in if n >= 0 then window_levels(n,parent,window,first,0) else false end
 fun window_orders_of{t,u:nat}(whole_order: !BidiOrderOf(t),local_order: !BidiOrderOf(u),first: int,count: int): bool =
   ieq(bidi_order_count(whole_order),bidi_order_count(local_order))
-    andalso window_order(airlock_nat(count),whole_order,local_order,first,0)
+    andalso (let val n=airlock_int(count) in if n >= 0 then window_order(n,whole_order,local_order,first,0) else false end)
 fun window_orders_local{t,k:nat}(whole_order: !BidiOrderOf(t),bidi: !BidiDocumentOf(k),text: !ScalarTextOf(k),map: !PropertyMap(2),first: int,count: int): bool =
   case+ bidi_document_line(bidi,map,text,0,count) of
   | ~LineRejected() => false
@@ -25,7 +27,7 @@ fun window_examined(assets: !NativeTextAssets,parent: !NativeTextAnalysis,window
   val+ NativeTextAssets(aux,words,lines,east)=assets val+ NativeTextAux(data,s,map,br,mirrors)=aux
   val+ NativeTextAnalysis(old,old_bidi,os,ob,og,old_length)=parent
   val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=window val count=scalar_count(text)
-  val inherited=window_levels(airlock_nat(count),parent,window,first,0)
+  val inherited=window_levels_checked(count,parent,window,first)
   val order=window_orders(old_bidi,old,bidi,text,map,first,count)
   val correct=ieq(source_length,length) andalso inherited andalso order
     andalso (ieq(count,0) orelse ieq(probe_doc_base(bidi,0),base))

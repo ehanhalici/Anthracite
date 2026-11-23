@@ -111,17 +111,23 @@ fun shift_ttc_tables {n:nat} .<n>. (
 
 fun wrap_in_ttc(src: !Buf): Buf = let
   val n = buf_len(src)
+  val total = airlock_int(iadd(n, 16))
+  val nt = airlock_int(sfnt_be16(src, 4))
+in if total >= 0 then (if nt >= 0 then let
   var dst = buf_make(iadd(n, 16))
-  val () = buf_extend(dst, airlock_nat(iadd(n, 16)))
+  val () = buf_extend(dst, total)
   val () = fixture_put32(dst, 0, 1953784678)
   val () = fixture_put16(dst, 4, 1)
   val () = fixture_put16(dst, 6, 0)
   val () = fixture_put32(dst, 8, 1)
   val () = fixture_put32(dst, 12, 16)
   val () = buf_copy_range(dst, 16, src, 0, n)
-  val nt = sfnt_be16(dst, 20)
-  val () = shift_ttc_tables(airlock_nat(nt), dst, 28, 16)
-in dst end
+  val () = shift_ttc_tables(nt, dst, 28, 16)
+in dst end else let
+  val () = println!("event=test_fixture status=rejected reason=negative_table_count")
+in anth_die_box() end) else let
+  val () = println!("event=test_fixture status=rejected reason=negative_length")
+in anth_die_box() end end
 
 fun ttc_cases(): int = let
   val base = fixture_font(Fixture4())

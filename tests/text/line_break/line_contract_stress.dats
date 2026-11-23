@@ -56,7 +56,7 @@ fun check{n:pos}(map: !PropertyMap(4),width: !PropertyMap(5),category: !Property
   val errors: int=case+ line_boundaries(map,width,category,db,text) of
     | ~LineBoundariesRejected() => 1
     | ~LineBoundariesMade(result) => let
-        val errors=differences(airlock_nat(iadd(n,1)),test,result,0,n,0)
+        val errors=(let val fuel=airlock_int(iadd(n,1)) in if fuel >= 0 then differences(fuel,test,result,0,n,0) else 1 end): int
         val ()=line_breaks_dispose(result)
       in errors end
   val ()=scalar_dispose(text)

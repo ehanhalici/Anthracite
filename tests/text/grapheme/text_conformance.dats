@@ -115,7 +115,8 @@ fun check_sequence {fuel:nat} .<fuel>. (
 
 fun check_line(db: !UnicodeDb, source: !Buf, pos: int, en: int, line: int): int =
   if ige(pos,en) orelse text_token_is(source,pos,iadd(pos,1),"#") then 0 else let
-    val errors = check_sequence(airlock_nat(iadd(isub(en,pos),1)),db,source,pos,en,grapheme_initial(),0)
+    val errors = (let val fuel = airlock_int(iadd(isub(en,pos),1)) in
+      if fuel >= 0 then check_sequence(fuel,db,source,pos,en,grapheme_initial(),0) else 1 end): int
     val () = if igt(errors,0) then println!("event=grapheme_mismatch line=",line," count=",errors) else ()
   in errors end
 
@@ -136,7 +137,8 @@ fun check_file(db: !UnicodeDb, path: string): conformance_summary =
   | ~TextFileError(code) => @{errors=1,cases=0}
   | ~TextFile(source) => let
       val n = buf_len(source)
-      val summary = check_lines(airlock_nat(n),db,source,0,n,1,@{errors=0,cases=0})
+      val summary = (let val fuel = airlock_int(n) in
+        if fuel >= 0 then check_lines(fuel,db,source,0,n,1,@{errors=0,cases=0}) else @{errors=1,cases=0} end): conformance_summary
       val () = buf_free(source)
     in summary end
 

@@ -34,16 +34,19 @@ fun token_match{n,p,i,k:nat | p+k <= n; i <= k} .<k-i>. (b: !BufN(n), p: int(p),
 
 (* token at p inside the text [0, e): followed by a delimiter or by the end. *)
 fun scan_token{n,e,p:nat | p <= e; e <= n}(b: !BufN(n), e: int(e), p: int(p), token: string): bool = let
-  val [k:int] k = airlock_nat(c_strlen(token))
-in if p + k > e then false
+  val [k:int] k = airlock_int(c_strlen(token))
+in if k < 0 then let val () = println!("event=script_scan status=rejected reason=negative_token_length") in anth_die_bool() end
+  else if p + k > e then false
   else if p + k < e then (if token_delim(bufn_get(b,p+k)) then token_match(b,p,token,0,k) else false)
   else token_match(b,p,token,0,k) end
 
 
 (* Word i of an owned table: the table grows to hold it first, so the store is proven. *)
 fun word_put(b: &Buf >> Buf,i: int,v: int): void = let
-  val k = airlock_nat(i)
+  val k = airlock_int(i)
+in if k >= 0 then let
   val () = buf_index_var(b)
   val () = bufn_reserve(b,4*k+4)
   val () = bufn_set32(b,k,v)
 in buf_unindex_var(b) end
+  else let val () = println!("event=script_scan status=rejected reason=negative_word_index") in anth_die_void() end end

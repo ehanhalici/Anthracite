@@ -9,7 +9,7 @@ staload "data_text/source/text_source.sats"
 staload "data_text/source/text_fields.sats"
 staload "text/utf8/scalar_fixture.sats"
 fun scalar_fixture_exhausted(): int = anth_die_int()
-fun scalar_fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code); count end
+fun scalar_fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *); count end
 
 fun cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), source: !Buf, p: int, finish: int, values: !BufN(c), count: int(k)): [r:nat | r <= n+k] int(r) =
   if ige(text_skip_space(source,p,finish),finish) then count else if n = 0 then scalar_fixture_exhausted_at(count) else let

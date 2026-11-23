@@ -14,12 +14,14 @@ fun analyzed{k:nat}(r: !Rend,assets: !NativeTextAssets,a: NativeTextAnalysisOf(k
       val ()=native_text_context_dispose(contexts) in result end
   val ()=native_text_analysis_dispose(a)
 in errors end
-fun loaded(r: !Rend,assets: !NativeTextAssets): int = let val text="Ş İ بَّ" val size=c_strlen(text)
-  val bn=bufn_make(airlock_pos(imax(size,1))) val ()=copy(airlock_nat(size),text,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(size))
+fun loaded(r: !Rend,assets: !NativeTextAssets): int = let val text="Ş İ بَّ" val size=airlock_int(c_strlen(text))
+  val bn=bufn_make(airlock_pos(imax(size,1)))
+in if size >= 0 then let
+  val ()=copy(size,text,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,size)
   val errors=case+ native_text_analyze(assets,b,size,AutoLtr()) of
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(r,assets,a)
   val ()=buf_free(b)
-in errors end
+in errors end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in 1 end end
 implement native_font_suite(r) = if ine(c_argc(),7) then 0 else
   case+ native_text_assets_load(@{generated=c_argv(5),source=c_argv(6)}) of
   | ~NativeAssetsRejected(e) => 1 | ~NativeAssetsAccepted(assets) => let

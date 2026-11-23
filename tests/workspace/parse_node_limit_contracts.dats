@@ -33,7 +33,7 @@ fun text_intact{nD1,tD1,k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int,
 
 implement main0() = let
   val before = mem_live()
-  val lines = airlock_nat(LINE_COUNT)
+  val lines = LINE_COUNT
   val total = imul(2, LINE_COUNT)
   var src = buf_make(total)
   val () = fill(lines, src)

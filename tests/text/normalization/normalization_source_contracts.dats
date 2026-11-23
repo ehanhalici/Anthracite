@@ -13,10 +13,13 @@ staload "data_text/normalization/normalization_source.sats"
 staload "data_text/normalization/normalization_graph.sats"
 staload "data_text/normalization/normalization_graph_build.sats"
 
+fun append_checked(b: &Buf >> Buf,value: string,size: int): void = let val n=airlock_int(size) in
+  if n >= 0 then buf_append(b,c_str_ptr(value),n)
+  else let val () = println!("event=test_fixture status=rejected reason=negative_length") in anth_die_void() end end
 fun bytes(value: string): Buf = let
   val size = c_strlen(value)
   var result = buf_make(iadd(size,1))
-  val () = buf_append(result,c_str_ptr(value),airlock_nat(size))
+  val () = append_checked(result,value,size)
 in result end
 
 fun rejected(value: string): int = let

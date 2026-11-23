@@ -42,7 +42,7 @@ fun check_result{a,b,c,e:nat}{n:int | 4*n <= a; 4*n <= b; 4*n <= c}(map: !Proper
   else let
     val text = ScalarText(cps,starts,ends,n,0)
     val [a:int] actual = buf_index_open(word_boundaries(map,db,text))
-    val errors = differences(airlock_nat(iadd(n,1)),actual,expected,0,0)
+    val errors = (let val fuel = airlock_int(iadd(n,1)) in if fuel >= 0 then differences(fuel,actual,expected,0,0) else 1 end): int
     val () = bufn_free(actual)
     val () = scalar_dispose(text)
   in errors end
@@ -80,7 +80,8 @@ fun check_file(map: !PropertyMap(1), db: !UnicodeDb, path: string): test_summary
   | ~TextFileError(code) => @{cases=0,errors=1}
   | ~TextFile(source) => let
       val n = buf_len(source)
-      val summary = check_lines(airlock_nat(n),map,db,source,0,n,1,@{cases=0,errors=0})
+      val summary = (let val fuel = airlock_int(n) in
+        if fuel >= 0 then check_lines(fuel,map,db,source,0,n,1,@{cases=0,errors=0}) else @{cases=0,errors=1} end): test_summary
       val () = buf_free(source)
     in summary end
 

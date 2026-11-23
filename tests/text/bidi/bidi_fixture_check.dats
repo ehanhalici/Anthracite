@@ -22,8 +22,10 @@ fun levels {w:nat}{n:nat} .<n>. (
     val error = if removed then 0 else if ieq(expected,probe_level(work,i)) then 0 else 1
   in levels(n-1,source,next,finish,work,iadd(i,1),iadd(errors,error)) end
 
+fun levels_checked {w:nat}(count: int,source: !Buf,start: int,finish: int,work: !BidiWorkOf(w)): int = let
+  val n=airlock_int(count) in if n >= 0 then levels(n,source,start,finish,work,0,0) else 1 end
 implement bidi_fixture_check_levels(source,start,finish,work) =
-  levels(airlock_nat(iadd(isub(finish,start),1)),source,start,finish,work,0,0)
+  levels_checked(iadd(isub(finish,start),1),source,start,finish,work)
 
 fun indices {n:nat} .<n>. (
   n: int(n), source: !Buf, p: int, finish: int, order: !BidiOrder, i: int, errors: int
@@ -35,5 +37,7 @@ fun indices {n:nat} .<n>. (
     val error = if ilt(i,bidi_order_count(order)) andalso ieq(expected,probe_order(order,i)) then 0 else 1
   in indices(n-1,source,next,finish,order,iadd(i,1),iadd(errors,error)) end
 
+fun indices_checked(count: int,source: !Buf,start: int,finish: int,order: !BidiOrder): int = let
+  val n=airlock_int(count) in if n >= 0 then indices(n,source,start,finish,order,0,0) else 1 end
 implement bidi_fixture_check_order(source,start,finish,order) =
-  indices(airlock_nat(iadd(isub(finish,start),1)),source,start,finish,order,0,0)
+  indices_checked(iadd(isub(finish,start),1),source,start,finish,order)

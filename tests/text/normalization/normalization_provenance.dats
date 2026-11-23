@@ -11,10 +11,13 @@ staload "data_text/normalization/normalization_engine.sats"
 staload "text/normalization/normalization_contracts.sats"
 fun provenance_invalid_fixture(): ScalarText = anth_die_box()
 
+fun append_checked(b: &Buf >> Buf,value: string,size: int): void = let val n=airlock_int(size) in
+  if n >= 0 then buf_append(b,c_str_ptr(value),n)
+  else let val () = println!("event=test_fixture status=rejected reason=negative_length") in anth_die_void() end end
 fun fixture(value: string): ScalarText = let
   val size = c_strlen(value)
   var bytes = buf_make(iadd(size,1))
-  val () = buf_append(bytes,c_str_ptr(value),airlock_nat(size))
+  val () = append_checked(bytes,value,size)
   val result = text_decode(bytes,size)
   val () = buf_free(bytes)
 in case+ result of

@@ -6,11 +6,12 @@ staload "mem.sats"
 staload "os/fs.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_anchor.sats"
-fun bytes(text: string): Buf = let val length=c_strlen(text) val bn=bufn_make(airlock_pos(imax(length,1)))
+fun bytes(text: string): Buf = let val length=airlock_int(c_strlen(text)) val bn=bufn_make(airlock_pos(imax(length,1)))
   fun fill{c,n,i:nat} .<n>. (left: int(n),b: !BufN(c),i: int(i)): void =
     if left = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(text,i)) in fill(left-1,b,i+1) end else ()
-  val ()=fill(airlock_nat(length),bn,0) var buffer=buf_index_close(bn) val ()=buf_extend(buffer,airlock_nat(length))
-in buffer end
+in if length >= 0 then let
+  val ()=fill(length,bn,0) var buffer=buf_index_close(bn) val ()=buf_extend(buffer,length)
+in buffer end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 fun expect{nD1,tD1:nat}(d: !DocOf(nD1, tD1),label: string,first: int,last: int): int = let
   val anchor=bytes(label) val target=doc_resolve_anchor(d,anchor) val ()=buf_free(anchor)
   val finish: int=if last < doc_nlines(d) then doc_line_start(d,last) else doc_text_len(d)

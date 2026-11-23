@@ -59,7 +59,8 @@ fun lines {n:nat} .<n>. (
 fun test_file(map: !PropertyMap(2), brackets: !BidiBrackets): int = case+ text_file_read(c_argv(3)) of
   | ~TextFileError(code) => 1
   | ~TextFile(source) => let
-      val scores = lines(airlock_nat(iadd(buf_len(source),1)),source,map,brackets,0,@{cases=0,errors=0})
+      val scores = (let val fuel = airlock_int(iadd(buf_len(source),1)) in
+        if fuel >= 0 then lines(fuel,source,map,brackets,0,@{cases=0,errors=0}) else @{cases=0,errors=1} end): Scores
       val () = buf_free(source)
       val () = println!("event=bidi_character_conformance cases=",scores.cases," errors=",scores.errors)
     in iadd(scores.errors,if ieq(scores.cases,91707) then 0 else 1) end

@@ -17,14 +17,15 @@ fun copy {c,n,i:nat} .<n>. (n: int(n),b: !BufN(c),s: string,i: int(i)): void =
   if n = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(n-1,b,s,i+1) end else ()
 
 fun fixture(s: string): DecodeResult = let
-  val n=c_strlen(s)
+  val n=airlock_int(c_strlen(s))
   val bn=bufn_make(airlock_pos(imax(n,1)))
-  val ()=copy(airlock_nat(n),bn,s,0)
+in if n >= 0 then let
+  val ()=copy(n,bn,s,0)
   var source=buf_index_close(bn)
-  val ()=buf_extend(source,airlock_nat(n))
+  val ()=buf_extend(source,n)
   val result=text_decode(source,n)
   val ()=buf_free(source)
-in result end
+in result end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 
 fun differences {n,k:nat} .<n>. (n: int(n),map: !LineBreakMapOf(k),want: string,i: int,errors: int): int =
   if n = 0 then errors else let
@@ -41,7 +42,7 @@ fun check(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
     val errors: int=case+ line_boundaries(map,width,category,db,text) of
       | ~LineBoundariesRejected() => 1
       | ~LineBoundariesMade(actual) => let
-          val errors=differences(airlock_nat(iadd(n,1)),actual,want,0,0)
+          val errors=(let val fuel=airlock_int(iadd(n,1)) in if fuel >= 0 then differences(fuel,actual,want,0,0) else 1 end): int
           val ()=line_breaks_dispose(actual)
         in errors end
     val ()=scalar_dispose(text)

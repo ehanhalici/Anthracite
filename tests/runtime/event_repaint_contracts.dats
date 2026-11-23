@@ -44,11 +44,11 @@ fun drain_sim {batch:nat} .<batch>. (
 
 fun batch_burst(): int = let
   var pending: int = 100
-  val r1 = drain_sim(airlock_nat(EVENT_DRAIN_BATCH_LIMIT), pending, RepaintClean())
+  val r1 = drain_sim(EVENT_DRAIN_BATCH_LIMIT, pending, RepaintClean())
   val f1_ok = needed(r1) andalso ieq(pending, isub(100, EVENT_DRAIN_BATCH_LIMIT))
-  val r2 = drain_sim(airlock_nat(EVENT_DRAIN_BATCH_LIMIT), pending, RepaintClean())
+  val r2 = drain_sim(EVENT_DRAIN_BATCH_LIMIT, pending, RepaintClean())
   val f2_ok = needed(r2) andalso ieq(pending, 0)
-  val r3 = drain_sim(airlock_nat(EVENT_DRAIN_BATCH_LIMIT), pending, RepaintClean())
+  val r3 = drain_sim(EVENT_DRAIN_BATCH_LIMIT, pending, RepaintClean())
   val f3_ok = not(needed(r3)) andalso ieq(pending, 0)
 in
   if f1_ok andalso f2_ok andalso f3_ok then 0 else 1

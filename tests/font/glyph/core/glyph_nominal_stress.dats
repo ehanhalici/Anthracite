@@ -25,7 +25,7 @@ fun rows{n:nat} .<n>. (left: int(n),face: !SfntFace,run: !GlyphRun(0),i: int,acc
       andalso ieq(v.core.cluster,imul(idiv(i,2),4)) andalso g0uint_eq_uint(v.core.mask,2147483663u)
   in rows(left-1,face,run,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
 implement nominal_test_stress(face,db) = let val bn=bufn_make(WORD16_MODULUS)
-  val ()=bytes(WORD16_SIGN_BIT,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(WORD16_MODULUS))
+  val ()=bytes(WORD16_SIGN_BIT,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,WORD16_MODULUS)
   val text=nominal_test_decode(b) val run=nominal_test_run(face,db,text)
   val errors=rows(WORD16_SIGN_BIT,face,run,0,0)
   val meta=glyph_run_meta(run)

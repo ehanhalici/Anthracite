@@ -21,7 +21,8 @@ fun sequence(arena: !GlyphContextArena,r: GlyphContextChainRead,ids: string,rema
       val error=if reverse_pass_ready(node.status) andalso ieq(node.node,ot_fixture_read16(expected,imul(index,2))) then 0 else 1
     in check(left-1,arena,chain,expected,iadd(index,1),remaining,iadd(acc,error)) end
   val count=idiv(isub(buf_len(expected),8),2)
-  val errors=check(airlock_nat(count),arena,r.chain,expected,0,remaining,0)
+  val check_n=airlock_int(count)
+  val errors=(if check_n >= 0 then check(check_n,arena,r.chain,expected,0,remaining,0) else 1): int
   val status=reverse_pass_ready(r.status) andalso ieq(r.chain.count,count)
   val ()=buf_free(expected)
 in iadd(errors,if status then 0 else 1) end

@@ -37,9 +37,9 @@ fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),input: int,i: int,errors:
       sourceStart=imul(i,2),sourceEnd=imul(iadd(i,1),2),cluster=i,mask=if ieq(imod(i,2),0) then 1u else 2u}
     val next=run_test_take(glyph_run_append(run,seed),run_test_updated,errors)
   in append(left-1,next,input,iadd(i,1),errors) end
-implement seq_test_nominal(glyphs,input,count,errors) = case+ glyph_run_make(3,glyphs,imul(count,2),count) of
+implement seq_test_nominal(glyphs,input,count,errors) = let val n=airlock_int(count) in if n >= 0 then (case+ glyph_run_make(3,glyphs,imul(count,2),count) of
   | ~GlyphRunRejected(status) => seq_run_failed()
-  | ~GlyphRunCreated(run) => glyph_run_substitute(append(airlock_nat(count),run,input,0,errors))
+  | ~GlyphRunCreated(run) => glyph_run_substitute(append(n,run,input,0,errors))) else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in seq_run_failed() end end
 implement seq_test_core_cluster(run,node,glyph,source,cluster) = let val v=glyph_run_query(run,node)
   val found=case+ v.kind of | GlyphPresent() => true | GlyphMissing() => false
   val mask: uint=if ieq(imod(source,2),0) then 1u else 2u
@@ -58,6 +58,7 @@ fun list{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,p
   in list(left-1,run,expected,v.links.next,node,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
 implement seq_test_list(run,s) = let val expected=ot_fixture_words(s)
   val count=idiv(isub(buf_len(expected),8),2) and meta=glyph_run_meta(run)
-  val errors=list(airlock_nat(count),run,expected,meta.head,~1,0,0)
+  val list_n=airlock_int(count)
+  val errors=(if list_n >= 0 then list(list_n,run,expected,meta.head,~1,0,0) else 1): int
   val ()=buf_free(expected)
 in iadd(errors,if ieq(meta.live,count) then 0 else 1) end

@@ -432,10 +432,14 @@ fun insert_bytes{remaining:nat} .<remaining>. (remaining: int(remaining),documen
     val ()=bufn_free(byte)
   in insert_bytes(remaining-1,document,text,iadd(index,1)) end else ()
 
+fun insert_checked(text: string,document: &Doc >> Doc): void = let val n=airlock_int(c_strlen(text)) in
+  if n >= 0 then insert_bytes(n,document,text,0)
+  else let val () = println!("event=test_fixture status=rejected reason=negative_length") in anth_die_void() end end
+
 fun compare_document(text: string): int = let
   var incremental: Doc = doc_open()
   var reference: Doc = doc_open()
-  val ()=insert_bytes(airlock_nat(c_strlen(text)),incremental,text,0)
+  val ()=insert_checked(text,incremental)
   val ()=doc_insert(reference,c_str_ptr(text),c_strlen(text))
   val ()=ast_parse_all(reference)
   var actual: Buf=buf_make(TEST_BUFFER_BYTES)

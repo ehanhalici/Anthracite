@@ -9,12 +9,12 @@ staload "data_text/utf8/utf8.sats"
 staload "text/line_break/line_fixture.sats"
 
 fun fixture_exhausted(): int = anth_die_int()
-fun fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code); count end
+fun fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *); count end
 
 fun mark{e,k:nat | k < e}(source: !Buf,p: int,expected: !BufN(e),index: int(k)): void = let
   val breaks = text_token_is(source,p,iadd(p,2),"÷")
 in if not(breaks orelse text_token_is(source,p,iadd(p,2),"×"))
-  then let val code=fixture_exhausted() in seen_int(code) end
+  then let val code=fixture_exhausted() in seen_int(code) (* the call aborts; the code only types the branch *) end
   else bufn_set(expected,index,if breaks then 1 else 0) end
 
 fun parse {a,b,c,e,fuel,k:nat | 4*(fuel+k) <= a; 4*(fuel+k) <= b; 4*(fuel+k) <= c; fuel+k <= e} .<fuel>. (fuel: int(fuel),source: !Buf,pos: int,en: int,

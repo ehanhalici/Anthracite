@@ -20,7 +20,9 @@ fun counted(assets: !NativeTextAssets,run: GlyphPositioned(1),item: NativeTextIt
   val+ NativeTextAssets(aux,w,l,e)=assets val+ NativeTextAux(base,s,b,br,m)=aux
   val+ NativeTextBase(data,n,mcm)=base val+ NativeShapeData(db,category,ignored,joining)=data
   val meta=glyph_position_meta(run)
-  val next=glyphs(airlock_nat(meta.live),run,category,item,meta.head,stats)
+  val live=airlock_int(meta.live)
+  val next=if live >= 0 then glyphs(live,run,category,item,meta.head,stats) else @{items=stats.items,glyphs=stats.glyphs,missing=stats.missing,spans=stats.spans,marks=stats.marks,
+    advances=stats.advances,failures=iadd(stats.failures,1)}
   val ()=glyph_position_dispose(run)
 in next end
 fun failed(stats: PipelineNoteStats): PipelineNoteStats = @{items=stats.items,glyphs=stats.glyphs,

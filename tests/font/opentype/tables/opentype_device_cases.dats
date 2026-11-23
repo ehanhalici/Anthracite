@@ -15,9 +15,12 @@ fun expected(packing: OtPacking,word: int,index: int): int = let
   val read_bits=case+ packing of | OtBits2() => 2 | OtBits4() => 4 | OtBits8() => 8
   val base=case+ packing of | OtBits2() => 4 | OtBits4() => 16 | OtBits8() => 256
   val shift=isub(16,imul(iadd(index,1),read_bits))
-  val raw=g0uint_lsr(g0int2uint_int_uint(word),airlock_nat(shift))
+  val shift_n=airlock_int(shift)
+in if shift_n >= 0 then let
+  val raw=g0uint_lsr(g0int2uint_int_uint(word),shift_n)
   val value=g0uint2int_uint_int(g0uint_land(raw,g0int2uint_int_uint(isub(base,1))))
 in if ilt(value,idiv(base,2)) then value else isub(value,base) end
+else let val ()=println!("event=test_oracle status=rejected reason=negative_shift") in anth_die_int() end end
 
 fun positions {n:nat} .<n>. (n: int(n),b: !Buf,d: OtDeviceInfo,word: int,index: int,errors: int): int =
   if n = 0 then errors else let
@@ -29,7 +32,8 @@ fun words {n:nat} .<n>. (n: int(n),b: !Buf,d: OtDeviceInfo,word: int,errors: int
   if n = 0 then errors else let
     val ()=ot_fixture_put16(b,6,word)
     val count=iadd(isub(d.last,d.first),1)
-    val next=positions(airlock_nat(count),b,d,word,0,errors)
+    val pos_n=airlock_int(count)
+    val next=(if pos_n >= 0 then positions(pos_n,b,d,word,0,errors) else iadd(errors,1)): int
   in words(n-1,b,d,iadd(word,1),next) end
 
 fun parsed(b: !Buf): int = case+ ot_device_parse(b,ot_fixture_span(b)) of
