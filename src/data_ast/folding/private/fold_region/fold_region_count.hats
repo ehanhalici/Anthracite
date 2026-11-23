@@ -76,56 +76,95 @@ in r end
 implement fold_region_of_line(regions, line) = region_find(regions, 0, line)
 implement fold_region_find_by_offset(regions, off) = region_find(regions, 2, off)
 
-fun line_skip_ws_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, en: int): int =
-  if left = 0 then en
+(* The line scans below walk the bytes [p, e) with e <= t proven; the wrappers
+   parse the plain line bounds once: a range that is empty, starts below 0 or
+   at/after the end of the text stops the scan (its empty-range result), and an
+   end past the text is the end of the text. *)
+fun line_skip_ws{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e)
+): [q:nat | p <= q; q <= e] int(q) =
+  if p >= e then e
   else let
-    val b = doc_peek(d, p)
+    val b = doc_byte_at(d, p)
   in
-    if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then line_skip_ws_left(left - 1, d, iadd(p, 1), en)
+    if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then line_skip_ws(d, p + 1, e)
     else p
   end
 
-fun line_visual_indent_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, col: int): int =
-  if left = 0 then col
+fun line_visual_indent_scan{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), col: int
+): int =
+  if p >= e then col
   else let
-    val b = doc_peek(d, p)
+    val b = doc_byte_at(d, p)
   in
-    if ieq(b, CHAR_SPACE) then line_visual_indent_left(left - 1, d, iadd(p, 1), iadd(col, 1))
-    else if ieq(b, CHAR_TAB) then line_visual_indent_left(left - 1, d, iadd(p, 1), iadd(col, TAB_WIDTH_SPACES))
+    if ieq(b, CHAR_SPACE) then line_visual_indent_scan(d, p + 1, e, iadd(col, 1))
+    else if ieq(b, CHAR_TAB) then line_visual_indent_scan(d, p + 1, e, iadd(col, TAB_WIDTH_SPACES))
     else col
   end
 
-fun line_visual_indent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int =
-  line_visual_indent_left(airlock_nat(imax(0, isub(en, p))), d, p, 0)
+fun line_visual_indent{n,t:nat}(d: !DocOf(n, t), p0: int, en0: int): int = let
+  val t = doc_text_len(d)
+  val [p:int] p = airlock_int(p0)
+  val [e:int] e = airlock_int(en0)
+in
+  if p < 0 then 0
+  else if e > t then (if p >= t then 0 else line_visual_indent_scan(d, p, t, 0))
+  else if p >= e then 0
+  else line_visual_indent_scan(d, p, e, 0)
+end
 
-fun line_is_empty_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): bool =
-  if left = 0 then true
+fun line_is_empty_scan{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e)
+): bool =
+  if p >= e then true
   else let
-    val b = doc_peek(d, p)
+    val b = doc_byte_at(d, p)
   in
     if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR) then
-      line_is_empty_left(left - 1, d, iadd(p, 1))
+      line_is_empty_scan(d, p + 1, e)
     else false
   end
 
-fun line_is_empty{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): bool =
-  line_is_empty_left(airlock_nat(imax(0, isub(en, p))), d, p)
+fun line_is_empty{n,t:nat}(d: !DocOf(n, t), p0: int, en0: int): bool = let
+  val t = doc_text_len(d)
+  val [p:int] p = airlock_int(p0)
+  val [e:int] e = airlock_int(en0)
+in
+  if p < 0 then true
+  else if e > t then (if p >= t then true else line_is_empty_scan(d, p, t))
+  else if p >= e then true
+  else line_is_empty_scan(d, p, e)
+end
 
-fun line_heading_rank_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, hashes: int): int =
-  if left = 0 then (if igt(hashes, 0) andalso ile(hashes, MAX_HEADING_LEVEL) then hashes else 0)
+fun line_heading_rank_scan{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), hashes: int
+): int =
+  if p >= e then (if igt(hashes, 0) andalso ile(hashes, MAX_HEADING_LEVEL) then hashes else 0)
   else let
-    val b = doc_peek(d, p)
+    val b = doc_byte_at(d, p)
   in
-    if ieq(b, CHAR_HASH) then line_heading_rank_left(left - 1, d, iadd(p, 1), iadd(hashes, 1))
+    if ieq(b, CHAR_HASH) then line_heading_rank_scan(d, p + 1, e, iadd(hashes, 1))
     else if igt(hashes, 0) andalso ile(hashes, MAX_HEADING_LEVEL) andalso (ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR)) then
       hashes
     else 0
   end
 
-fun line_heading_rank{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): int = let
-  val p = line_skip_ws_left(airlock_nat(imax(0, isub(en, st))), d, st, en)
+fun line_heading_rank_in{n,t:nat}{p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), e: int(e)): int = let
+  val q = line_skip_ws(d, p, e)
 in
-  line_heading_rank_left(airlock_nat(imax(0, isub(en, p))), d, p, 0)
+  line_heading_rank_scan(d, q, e, 0)
+end
+
+fun line_heading_rank{n,t:nat}(d: !DocOf(n, t), st: int, en: int): int = let
+  val t = doc_text_len(d)
+  val [p:int] p = airlock_int(st)
+  val [e:int] e = airlock_int(en)
+in
+  if p < 0 then 0
+  else if e > t then (if p >= t then 0 else line_heading_rank_in(d, p, t))
+  else if p >= e then 0
+  else line_heading_rank_in(d, p, e)
 end
 
 (* Per-line delimiter flags: a BufN holding one byte per line (its logical length
@@ -135,14 +174,14 @@ end
 fun check_node_delimited(k: NodeKind): bool =
   is_kind(k, KCode) orelse is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KFm)
 
-fun collect_one_delimited{nD1,tD1:nat}{c:nat}(
-  d: !DocOf(nD1, tD1), i: int, regions: &Buf >> _, delim_buf: !BufN(c)
+fun collect_one_delimited{n,t:nat}{c:nat}{i:nat | i < n}(
+  d: !DocOf(n, t), i: int(i), regions: &Buf >> _, delim_buf: !BufN(c)
 ): void = let
-  val k = doc_node_kind(d, i)
+  val k = doc_node_kind_at(d, i)
 in
   if check_node_delimited(k) then let
-    val st = doc_node_start(d, i)
-    val en = doc_node_end(d, i)
+    val st = doc_node_start_at(d, i)
+    val en = doc_node_end_at(d, i)
     val l_st = doc_line_of(d, st)
     val l_en = doc_line_of(d, imax(st, isub(en, 1)))
   in
@@ -155,15 +194,15 @@ in
   end else ()
 end
 
-(* left = n - i nodes remain; each step visits one. *)
-fun collect_delimited_left{nD1,tD1:nat} {c:nat}{k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), i: int, regions: &Buf >> _, delim_buf: !BufN(c)
+(* Each step visits one node of the n. *)
+fun collect_delimited{n,t:nat}{c:nat}{i:nat | i <= n} .<n-i>. (
+  d: !DocOf(n, t), n: int(n), i: int(i), regions: &Buf >> _, delim_buf: !BufN(c)
 ): void =
-  if left = 0 then ()
+  if i >= n then ()
   else let
     val () = collect_one_delimited(d, i, regions, delim_buf)
   in
-    collect_delimited_left(left - 1, d, iadd(i, 1), regions, delim_buf)
+    collect_delimited(d, n, i + 1, regions, delim_buf)
   end
 
 (* StackFrame structure layout (4 32-bit words = 16 bytes):

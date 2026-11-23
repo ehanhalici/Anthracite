@@ -91,14 +91,20 @@ in
   ok1 andalso ok2
 end
 
+(* 1 collapsed, 0 open, ~1 when the node i is not in the document. *)
+fun collapsed_state{n,t:nat}(d: !DocOf(n, t), i: int): int =
+  case+ node_ix(doc_node_count(d), i) of
+  | ~None_vt() => ~1
+  | ~Some_vt(k) => if is_on(doc_node_collapsed_at(d, k)) then 1 else 0
+
 fun test_doc_find_and_reveal(): bool = let
   var doc: Doc = doc_open()
   val text = "## Baslik\nGizli metin burada\n"
   val () = doc_insert(doc, c_str_ptr(text), c_strlen(text))
   val () = doc_toggle(doc, 0)
-  val c1 = is_on(doc_node_collapsed(doc, 0))
+  val c1 = ieq(collapsed_state(doc, 0), 1)
   val () = doc_reveal(doc, 15)
-  val c2 = is_off(doc_node_collapsed(doc, 0))
+  val c2 = ieq(collapsed_state(doc, 0), 0)
   var q = buf_make(TEST_DOC_FIND_AND_REVEAL_BUFFER_INITIAL_BYTES)
   val () = buffer_append_string(q, "burada")
   val p = ix_doc_find(doc, q, 0, 1)

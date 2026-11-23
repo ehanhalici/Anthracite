@@ -1,13 +1,13 @@
 (* Over 2^28 words the bottom index is not built; doc_visual_node_bottom then reports None_vt. *)
 fun visual_index_capacity(rows: VisualRows): VisualRows = rows
 (* Node i of nn lands at word b + i; the table was grown to 4(b+nn) bytes first, so each store is proven. *)
-fun visual_prefix{nD1,tD1:nat}{c,b,n,i:nat | 4*(b+n) <= c; i <= n} .<n-i>. (d: !DocOf(nD1, tD1),data: !BufN(c),nn: int(n),base: int(b),i: int(i),previous: int): void =
+fun visual_prefix{n,t:nat}{c,b,i:nat | 4*(b+n) <= c; i <= n} .<n-i>. (d: !DocOf(n, t),data: !BufN(c),nn: int(n),base: int(b),i: int(i),previous: int): void =
   if i < nn then let
-    val bottom=imax(previous,iadd(doc_node_y(d,i),doc_node_height(d,i)))
+    val bottom=imax(previous,iadd(doc_node_y_at(d,i),doc_node_height_at(d,i)))
     val ()=bufn_set32(data,base+i,bottom)
   in visual_prefix(d,data,nn,base,i+1,bottom) end else ()
 fun visual_prefix_open{nD1,tD1:nat}(d: !DocOf(nD1, tD1),data: &Buf >> Buf,rows: int): void = let
-  val [nn:int] nn=airlock_nat(doc_nnodes(d))
+  val nn=doc_node_count(d)
   val [b:int] b=airlock_nat(imul(rows,VISUAL_ROW_WORDS))
   val ()=buf_index_var(data)
   val ()=bufn_reserve(data,4*(b+nn))

@@ -339,21 +339,15 @@ in
   else find_sub_doc(d, dlen, from_pos, q, qlen, dir)
 end
 
-(* left = n - i nodes remain; each step visits one. *)
-fun reveal_loop_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, off: int): void =
-  if left = 0 then ()
+(* Each step visits one of the n nodes. *)
+fun reveal_loop{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i), off: int): void =
+  if i >= n then ()
   else let
-    val k = doc_node_kind(d, i)
-    val st = doc_node_start(d, i)
+    val () =
+      if is_on(doc_node_collapsed_at(d,i)) andalso ige(off,doc_node_fold_body_start(d,i))
+        andalso ilt(off,doc_node_fold_end(d,i)) then doc_toggle(d, i) else ()
   in
-    if is_on(doc_node_collapsed(d,i)) andalso ige(off,doc_node_fold_body_start(d,i))
-      andalso ilt(off,doc_node_fold_end(d,i)) then let
-      val () = doc_toggle(d, i)
-    in
-      reveal_loop_left(left - 1, d, iadd(i, 1), off)
-    end else
-      reveal_loop_left(left - 1, d, iadd(i, 1), off)
+    reveal_loop(d, n, i + 1, off)
   end
 
-implement doc_reveal(d, off) =
-  reveal_loop_left(airlock_nat(imax(0, doc_nnodes(d))), d, 0, off)
+implement doc_reveal(d, off) = reveal_loop(d, doc_node_count(d), 0, off)

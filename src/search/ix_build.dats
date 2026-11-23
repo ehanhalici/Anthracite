@@ -63,40 +63,42 @@ fun feed_bloom_leaf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, ixb: &Buf >> _, 
   in
   end else ()
 
-fun extract_heading{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: NodeKind, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
-  val cs0 = doc_node_cstart(d, i)
-  val ce0 = doc_node_cend(d, i)
-  val cs = if igt(ce0, cs0) then cs0 else doc_node_start(d, i)
-  val ce = if igt(ce0, cs0) then ce0 else doc_node_end(d, i)
+fun extract_heading{nD1,tD1:nat}{i:nat | i < nD1}(d: !DocOf(nD1, tD1), fid: int, i: int(i), k: NodeKind, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
+  val cs0 = doc_node_cstart_at(d, i)
+  val ce0 = doc_node_cend_at(d, i)
+  val cs = if igt(ce0, cs0) then cs0 else doc_node_start_at(d, i)
+  val ce = if igt(ce0, cs0) then ce0 else doc_node_end_at(d, i)
   val toff = buf_len(ixp)
   val () = buf_clear(omap)
   val () = fold_range_doc(d, cs, ce, ixp, omap)
   val tlen = isub(buf_len(ixp), toff)
   val line = doc_line_of(d, cs)
-  val aux = doc_node_aux(d, i)
-  val _ = ix_sym_add(ixs, fid, kind_code(k), doc_node_start(d, i), doc_node_end(d, i), line, toff, tlen, aux)
+  val aux = doc_node_aux_at(d, i)
+  val _ = ix_sym_add(ixs, fid, kind_code(k), doc_node_start_at(d, i), doc_node_end_at(d, i), line, toff, tlen, aux)
 in
 end
 
-fun extract_child_sym{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: NodeKind, ck: NodeKind, aux: int, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
+fun extract_child_sym{nD1,tD1:nat}{i:nat | i < nD1}(d: !DocOf(nD1, tD1), fid: int, i: int(i), k: NodeKind, ck: NodeKind, aux: int, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
   val c = doc_find_child(d, i, ck)
 in
-  if ige(c, 0) then let
-    val cs = doc_node_start(d, c)
-    val ce = doc_node_end(d, c)
+  case+ node_ix(doc_node_count(d), c) of
+  | ~None_vt() => ()
+  | ~Some_vt(c) => let
+    val cs = doc_node_start_at(d, c)
+    val ce = doc_node_end_at(d, c)
     val toff = buf_len(ixp)
     val () = buf_clear(omap)
     val () = fold_range_doc(d, cs, ce, ixp, omap)
     val tlen = isub(buf_len(ixp), toff)
     val line = doc_line_of(d, cs)
-    val _ = ix_sym_add(ixs, fid, kind_code(k), doc_node_start(d, i), doc_node_end(d, i), line, toff, tlen, aux)
+    val _ = ix_sym_add(ixs, fid, kind_code(k), doc_node_start_at(d, i), doc_node_end_at(d, i), line, toff, tlen, aux)
   in
-  end else ()
+  end
 end
 
-fun extract_sym_leaf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: NodeKind, aux: int, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
-  val cs = doc_node_start(d, i)
-  val ce = doc_node_end(d, i)
+fun extract_sym_leaf{nD1,tD1:nat}{i:nat | i < nD1}(d: !DocOf(nD1, tD1), fid: int, i: int(i), k: NodeKind, aux: int, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
+  val cs = doc_node_start_at(d, i)
+  val ce = doc_node_end_at(d, i)
   val toff = buf_len(ixp)
   val () = buf_clear(omap)
   val () = fold_range_doc(d, cs, ce, ixp, omap)
@@ -106,13 +108,13 @@ fun extract_sym_leaf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: Node
 in
 end
 
-fun extract_one_sym{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: NodeKind, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void =
+fun extract_one_sym{nD1,tD1:nat}{i:nat | i < nD1}(d: !DocOf(nD1, tD1), fid: int, i: int(i), k: NodeKind, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void =
   if is_heading(k) then extract_heading(d, fid, i, k, ixs, ixp, omap)
   else if is_kind(k, KTag) then extract_sym_leaf(d, fid, i, k, 0, ixs, ixp, omap)
   else if is_kind(k, KWiki) then extract_child_sym(d, fid, i, k, KWikiTarget, 0, ixs, ixp, omap)
   else if is_kind(k, KLink) then extract_child_sym(d, fid, i, k, KLinkDest, 0, ixs, ixp, omap)
-  else if is_kind(k, KTask) then extract_sym_leaf(d, fid, i, k, doc_node_aux(d, i), ixs, ixp, omap)
-  else if is_kind(k, KCallout) then extract_child_sym(d, fid, i, k, KInfo, doc_node_aux(d, i), ixs, ixp, omap)
+  else if is_kind(k, KTask) then extract_sym_leaf(d, fid, i, k, doc_node_aux_at(d, i), ixs, ixp, omap)
+  else if is_kind(k, KCallout) then extract_child_sym(d, fid, i, k, KInfo, doc_node_aux_at(d, i), ixs, ixp, omap)
   else if is_kind(k, KCode) then extract_child_sym(d, fid, i, k, KInfo, 0, ixs, ixp, omap)
   else ()
 
@@ -122,33 +124,33 @@ fun is_searchable_leaf(k: NodeKind, flags: int): bool =
   else if iand(flags, FL_READ_HIDDEN) != 0 then false
   else true
 
-fun extract_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, fbuf: &Buf >> _, omap: &Buf >> _): void = let
-  val k = doc_node_kind(d, i)
-  val flags = doc_node_flags(d, i)
+fun extract_node{nD1,tD1:nat}{i:nat | i < nD1}(d: !DocOf(nD1, tD1), fid: int, i: int(i), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, fbuf: &Buf >> _, omap: &Buf >> _): void = let
+  val k = doc_node_kind_at(d, i)
+  val flags = doc_node_flags_at(d, i)
   val () = extract_one_sym(d, fid, i, k, ixs, ixp, omap)
   val () = if is_searchable_leaf(k, flags) then
-    feed_bloom_leaf(d, fid, ixb, doc_node_start(d, i), doc_node_end(d, i), fbuf, omap)
+    feed_bloom_leaf(d, fid, ixb, doc_node_start_at(d, i), doc_node_end_at(d, i), fbuf, omap)
   else ()
 in
 end
 
-(* left = n - i nodes remain; each step extracts one. *)
-fun extract_loop_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), fid: int, i: int,
+(* Each step extracts one of the n nodes. *)
+fun extract_loop{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
+  d: !DocOf(nD1, tD1), n: int(nD1), fid: int, i: int(i),
   ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, fbuf: &Buf >> _, omap: &Buf >> _
 ): void =
-  if left = 0 then ()
+  if i >= n then ()
   else let
     val () = extract_node(d, fid, i, ixs, ixp, ixb, fbuf, omap)
   in
-    extract_loop_left(left - 1, d, fid, iadd(i, 1), ixs, ixp, ixb, fbuf, omap)
+    extract_loop(d, n, fid, i + 1, ixs, ixp, ixb, fbuf, omap)
   end
 
 implement ix_extract_doc(d, fid, ixs, ixp, ixb) = let
-  val n = doc_nnodes(d)
+  val n = doc_node_count(d)
   var fbuf = buf_make(IX_EXTRACT_DOC_FBUF_INITIAL_BYTES)
   var omap = buf_make(IX_EXTRACT_DOC_OMAP_INITIAL_BYTES)
-  val () = extract_loop_left(airlock_nat(imax(0, n)), d, fid, 0, ixs, ixp, ixb, fbuf, omap)
+  val () = extract_loop(d, n, fid, 0, ixs, ixp, ixb, fbuf, omap)
   val () = buf_free(omap)
   val () = buf_free(fbuf)
 in
