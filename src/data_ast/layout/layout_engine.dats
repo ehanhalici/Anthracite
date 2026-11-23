@@ -14,7 +14,14 @@ staload "data_ast/document/doc_layout_cache.sats"
 staload "data_ast/document/doc_layout_input.sats"
 staload "data_ast/document/doc_visual.sats"
 macdef MATH_BLOCK_PADDING_PIXELS = 12
-implement doc_math_block_height(lh) = iadd(lh,MATH_BLOCK_PADDING_PIXELS)
+implement doc_math_block_height(lh) = let
+  val [l:int] l = airlock_int(lh)
+in
+  if l >= 0 then l + MATH_BLOCK_PADDING_PIXELS
+  else let
+    val () = println! ("event=math_block_height status=rejected reason=negative_line_height value=", l)
+  in MATH_BLOCK_PADDING_PIXELS end
+end
 
 
 
@@ -139,13 +146,11 @@ fun assign_lines_left{n,t:nat} {k:nat} .<k>. (
     assign_lines_left(left - 1, d, lh, iadd(line, 1), iadd(y, step), is_read, wc, cur)
   end
 
-fun assign_lines_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, line: int, y: int, is_read: int, wc: int, cur: &int >> _): int =
-  assign_lines_left(airlock_nat(imax(0, isub(doc_nlines(d), line))), d, lh, line, y, is_read, wc, cur)
-
-fun assign_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, line: int, y: int): int = let
-  var cur: int = 0
+(* Lines [line, nlines) remain; a line past the end leaves nothing to lay out. *)
+fun assign_lines_from{nD1,tD1:nat}{l:nat}(d: !DocOf(nD1, tD1), lh: int, line: int(l), y: int, is_read: int, wc: int, cur: &int >> _): int = let
+  val nlines = doc_nlines(d)
 in
-  assign_lines_from(d, lh, line, y, 0, 80, cur)
+  if line < nlines then assign_lines_left(nlines - line, d, lh, line, y, is_read, wc, cur) else y
 end
 
 fun stamp_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t),i: int(i),k: NodeKind): void =
@@ -191,8 +196,8 @@ fun fill_liney_left{nD1,tD1:nat} {k:nat} .<k>. (
     fill_liney_left(left - 1, d, iadd(i, 1), lh, iadd(y, step), wc)
   end
 
-fun fill_plain_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, nlines: int, wc: int): int =
-  fill_liney_left(airlock_nat(imax(0, nlines)), d, 0, lh, 0, wc)
+fun fill_plain_lines{nD1,tD1:nat}{n:nat}(d: !DocOf(nD1, tD1), lh: int, nlines: int(n), wc: int): int =
+  fill_liney_left(nlines, d, 0, lh, 0, wc)
 
 fun doc_layout_calc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, n: int, is_read: int, colw: int): int = let
   val wc = doc_wrap_cols(colw)
@@ -230,21 +235,76 @@ fun restamp{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),n: int(n),lh: int,
         val ()=doc_layout_store_node_y(d,i,stamp_y(d,lh,is_read,wc,i))
       in stamp_height(d,i,doc_node_kind_at(d,i)) end else ()
   in restamp(d,n,lh,is_read,wc,i+1,from) end
-fun doc_layout_update{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int,is_read: int,colw: int,first: int,last: int): int = let
+(* first is a line of the document (the caller rejects a dirty range outside it before
+   calling); last is clamped to the final line, since the rows of trailing lines may
+   have changed after the range was marked. *)
+fun doc_layout_update{nD1,tD1:nat}{n:nat}{a:nat | a < n}(
+  d: !DocOf(nD1, tD1),lh: int,is_read: int,colw: int,nlines: int(n),a: int(a),last: int
+): int = let
   val wc=doc_wrap_cols(colw)
-  val nlines=doc_nlines(d)
-  val a=imax(0,first) val b=imin(isub(nlines,1),last)
+  val [l:int] l=airlock_int(last)
+  val [b:int] b=((if l < nlines - 1 then l else nlines - 1): [b:int] int(b))
   var cur: int=0
-  val ()=restep(airlock_nat(iadd(imax(0,isub(b,a)),1)),d,lh,is_read,wc,a,b,cur)
+  val ()=(if b >= a then restep(b - a + 1,d,lh,is_read,wc,a,b,cur) else ())
   val start_y=if igt(a,0) then iadd(doc_line_y(d,isub(a,1)),doc_line_step(d,isub(a,1))) else 0
-  val height=reflow(airlock_nat(iadd(imax(0,isub(nlines,a)),1)),d,a,start_y)
+  val height=reflow(nlines - a + 1,d,a,start_y)
   val ()=restamp(d,doc_node_count(d),lh,is_read,wc,0,doc_line_start(d,a))
 in height end
 
 implement doc_wrap_cols(colw) = let
-  val width = isub(colw, 16)
+  val [c:int] c = airlock_int(idiv(isub(colw, 16), 9))
 in
-  imin(120, imax(25, idiv(width, 9)))
+  if c <= 25 then 25 else if c >= 120 then 120 else c
+end
+
+(* A document height is a pixel extent: a negative sum cannot be laid out, so it is
+   rejected visibly (the document then has no height) rather than carried on. *)
+fun layout_height(what: string, h: int): [n:nat] int(n) = let
+  val [i:int] i = airlock_int(h)
+in
+  if i >= 0 then i
+  else let
+    val () = println! ("event=doc_layout status=rejected reason=negative_height source=", what, " value=", i)
+  in 0 end
+end
+
+fun layout_rebuild{nD1,tD1:nat}(
+  d: !DocOf(nD1, tD1), lh: int, is_read: int, colw: int, version: int, key: int, wrap: int
+): [n:nat] int(n) = let
+  val () = performance_note(PERF_LAYOUT_BUILDS, 1)
+  val height = layout_height("build", doc_layout_calc(d, lh, doc_nnodes(d), is_read, colw))
+  val () = doc_visual_index(d)
+  val () = doc_layout_cache_store(d, version, key, height, is_read, wrap)
+in
+  height
+end
+
+(* The cache matches: re-lay out only the dirty rows, or keep the cached height. *)
+fun layout_cached{nD1,tD1:nat}(
+  d: !DocOf(nD1, tD1), lh: int, is_read: int, colw: int, version: int, key: int, wrap: int
+): [n:nat] int(n) = let
+  val @(first, last) = doc_layout_dirty_rows(d)
+  val [f:int] f = airlock_int(first)
+in
+  if f < 0 then layout_height("cache", doc_layout_cache_height(d))
+  else if is_off(doc_is_md(d)) orelse ieq(doc_nnodes(d), 0) then layout_height("cache", doc_layout_cache_height(d))
+  else let
+    val nlines = doc_nlines(d)
+  in
+    if f < nlines then let
+      val () = performance_note(PERF_LAYOUT_UPDATES, 1)
+      val height = layout_height("update", doc_layout_update(d, lh, is_read, colw, nlines, f, last))
+      val () = doc_visual_index(d)
+      val () = doc_layout_cache_store(d, version, key, height, is_read, wrap)
+    in
+      height
+    end else let
+      (* A dirty range starting past the last line cannot be re-laid out in place. *)
+      val () = println! ("event=doc_layout_update status=rejected reason=dirty_range_past_end first=", f, " lines=", nlines)
+    in
+      layout_rebuild(d, lh, is_read, colw, version, key, wrap)
+    end
+  end
 end
 
 implement doc_layout_mode(d, line_height, is_read, colw) = let
@@ -253,27 +313,9 @@ implement doc_layout_mode(d, line_height, is_read, colw) = let
   val version = doc_layout_version(d)
   val wrap = doc_wrap_cols(colw)
   val key = iadd(lh, imul(wrap, 1000))
-  val result =
-    if doc_layout_cache_match(d, version, key, is_read) then let
-      val @(first, last) = doc_layout_dirty_rows(d)
-    in
-      if ilt(first, 0) orelse is_off(doc_is_md(d)) orelse ieq(doc_nnodes(d), 0) then doc_layout_cache_height(d)
-      else let
-        val () = performance_note(PERF_LAYOUT_UPDATES, 1)
-        val height = doc_layout_update(d, lh, is_read, colw, first, last)
-        val () = doc_visual_index(d)
-        val () = doc_layout_cache_store(d, version, key, height, is_read, wrap)
-      in
-        height
-      end
-    end else let
-      val () = performance_note(PERF_LAYOUT_BUILDS, 1)
-      val height = doc_layout_calc(d, lh, doc_nnodes(d), is_read, colw)
-      val () = doc_visual_index(d)
-      val () = doc_layout_cache_store(d, version, key, height, is_read, wrap)
-    in
-      height
-    end
+  val result: [h:nat] int(h) =
+    if doc_layout_cache_match(d, version, key, is_read) then layout_cached(d, lh, is_read, colw, version, key, wrap)
+    else layout_rebuild(d, lh, is_read, colw, version, key, wrap)
   val () = performance_phase_end(PERF_PHASE_DOC_LAYOUT, t0)
 in
   result

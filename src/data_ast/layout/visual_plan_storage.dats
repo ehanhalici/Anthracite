@@ -15,7 +15,14 @@ fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
     val ()=ptr_set<VisualPlanSlot>(head | p,VisualPlanEmpty())
     prval done=array_v_extend(done,head)
   in initialize(done,tail | ptr_add<VisualPlanSlot>(p,1),i+1,n) end
-implement visual_plans_make(count,lines) = let val n=airlock_nat(imax(0,imin(count,VISUAL_ROW_PLAN_CACHE_ENTRIES)))
+(* The cache holds at most VISUAL_ROW_PLAN_CACHE_ENTRIES slots; a negative count is
+   rejected visibly: the table is made with no slots. *)
+fun slot_count(count: int): [n:nat] int(n) = let val [c:int] c=airlock_int(count)
+in if c < 0 then let
+    val ()=println!("event=visual_plans_make status=rejected reason=negative_count value=",c)
+  in 0 end
+  else if c < VISUAL_ROW_PLAN_CACHE_ENTRIES then c else VISUAL_ROW_PLAN_CACHE_ENTRIES end
+implement visual_plans_make(count,lines) = let val n=slot_count(count)
   val (pf,gc | p)=array_ptr_alloc<VisualPlanSlot>(i2sz(n)) val (ready | ())=initialize(array_v_nil(),pf | p,0,n)
 in VisualPlans(ready,gc | p,n,visual_paragraphs_make(lines),0LL) end
 fun release(slot: VisualPlanSlot): void = case+ slot of

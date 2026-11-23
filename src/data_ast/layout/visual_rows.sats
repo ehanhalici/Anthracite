@@ -35,12 +35,13 @@ datavtype VisualParagraphs = {n:nat}{l:addr} VisualParagraphs of
 datavtype VisualPlans = {n:nat}{l:addr} VisualPlans of
   (array_v(VisualPlanSlot,l,n),mfree_gc_v(l) | ptr(l),int(n),VisualParagraphs,llint)
 datavtype VisualRows = VisualRows of (Buf,Buf,Buf,Buf,int,VisualKey,VisualPlans)
+(* A negative count is rejected visibly and makes the table with no slots. *)
 fun visual_plans_make(count: int,lines: int): VisualPlans
 fun visual_plans_take(plans: !VisualPlans,row: int): Option_vt(FontSpanLayout)
 fun visual_plans_put(plans: !VisualPlans,row: int,layout: FontSpanLayout): void
 fun visual_plans_dispose(plans: VisualPlans): void
 fun visual_plans_bytes(plans: !VisualPlans): llint
-fun visual_paragraphs_make(count: int): VisualParagraphs
+fun visual_paragraphs_make(count: int): VisualParagraphs  (* a negative count: rejected visibly, no slots *)
 fun visual_paragraphs_dispose(paragraphs: VisualParagraphs): void
 fun visual_paragraphs_take(paragraphs: !VisualParagraphs,line: int): Option_vt(VisualParagraph)
 fun visual_paragraphs_put(paragraphs: !VisualParagraphs,line: int,paragraph: VisualParagraph): void
@@ -70,6 +71,7 @@ fun visual_rows_line_pending(rows: !VisualRows,line: int): LinePending
 (* The same test on the detached line table and row data of n rows (a splice source). *)
 fun visual_lines_pending(lines: &Buf >> _,data: &Buf >> _,n: int,line: int): LinePending
 (* Pending-line count lives in the word after the line index (see visual_projection_make). *)
-fun visual_rows_pending(rows: !VisualRows): int
+fun visual_rows_pending(rows: !VisualRows): [n:nat] int(n)
+(* A negative count is rejected visibly and the stored count stays. *)
 fun visual_rows_set_pending(rows: !VisualRows,count: int): void
 fun visual_plans_forget_from(plans: !VisualPlans,row: int): void
