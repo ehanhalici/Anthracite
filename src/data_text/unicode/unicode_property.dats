@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/nat_ix.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
@@ -47,13 +48,13 @@ in PropertyRejected(error) end
 fun range_word{c,n:nat | 16 + 12*n <= c}{r:nat | r < n}{f:nat | f < 3}(b: !BufN(c), count: int(n), r: int(r), field: int(f)): int =
   bufn_get32(b, 4 + 3*r + field)
 fun ranges_valid{c,n:nat | 16 + 12*n <= c}{r:nat | r <= n}{kind:int} .<n-r>. (
-  b: !BufN(c), count: int(n), r: int(r), previous: int, domain: PropertyDomain(kind)
+  b: !BufN(c), count: int(n), r: int(r), expected: int, domain: PropertyDomain(kind)
 ): bool =
-  if r >= count then ieq(previous,isub(UNICODE_SCALAR_LIMIT,1)) else let
+  if r >= count then ieq(expected,UNICODE_SCALAR_LIMIT) else let
     val first = range_word(b,count,r,0) val last = range_word(b,count,r,1) val value = range_word(b,count,r,2)
-  in if ine(first,iadd(previous,1)) orelse ilt(last,first) orelse ige(last,UNICODE_SCALAR_LIMIT)
+  in if ine(first,expected) orelse ilt(last,first) orelse ige(last,UNICODE_SCALAR_LIMIT)
       orelse not(property_serialized_value_valid(domain,value)) then false
-    else ranges_valid(b,count,r + 1,last,domain) end
+    else ranges_valid(b,count,r + 1,iadd(last,1),domain) end
 (* Dense slots [first, last] (clipped to the dense array) take value. *)
 fun dense_span{c,n:nat | 16 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
   b: !BufN(c), count: int(n), s: int(s), last: int, value: int): void =
@@ -67,13 +68,13 @@ fun dense_fill{c,n:nat | 16 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{r:nat | r <= 
     if first < 0 then () else if first >= UNICODE_DENSE_SCALARS then ()
     else let val () = dense_span(b, count, first, range_word(b,count,r,1), range_word(b,count,r,2))
       in dense_fill(b, count, r + 1) end end
-fun grown(b0: Buf, count: int): Buf = let
-  var b: Buf = b0 val bytes = imul(iadd(iadd(4, imul(count, 3)), UNICODE_DENSE_SCALARS), WORD32_BYTES)
-  val () = buf_extend(b, airlock_nat(bytes))
+fun grown{n:nat}(b0: Buf, count: int(n)): Buf = let
+  var b: Buf = b0 val bytes = (4 + 3*count + UNICODE_DENSE_SCALARS) * WORD32_BYTES
+  val () = buf_extend(b, bytes)
 in b end
 fun indexed_load{kind:int}{c,n:nat}(table: BufN(c), count: int(n), domain: PropertyDomain(kind)): PropertyLoad(kind) =
   if bufn_capacity(table) >= 16 + 12*count + 4*UNICODE_DENSE_SCALARS then
-    (if ranges_valid(table, count, 0, ~1, domain) then let val () = dense_fill(table, count, 0)
+    (if ranges_valid(table, count, 0, 0, domain) then let val () = dense_fill(table, count, 0)
       in PropertyLoaded(PropertyMap(table, count)) end
      else reject_map(buf_index_close(table), @{failure=PropertyRanges(),code=0}))
   else reject_map(buf_index_close(table), @{failure=PropertyRanges(),code=0})
@@ -81,9 +82,13 @@ fun indexed_load{kind:int}{c,n:nat}(table: BufN(c), count: int(n), domain: Prope
 implement property_parse(b,domain) = let
   val [c0:int] raw = buf_index_open(b)
 in if not(header_valid(raw,domain)) then reject_map(buf_index_close(raw),@{failure=PropertyHeader(),code=0}) else let
-    val count = airlock_nat(header_count(raw))
-    val [c:int] table = buf_index_open(grown(buf_index_close(raw), count))
-  in indexed_load(table, count, domain) end end
+  in case+ nat_ix(header_count(raw)) of
+    | ~Some_vt(count) => let
+        val [c:int] table = buf_index_open(grown(buf_index_close(raw), count))
+      in indexed_load(table, count, domain) end
+    | ~None_vt() => let
+        val () = println!("event=unicode_property status=rejected reason=negative_range_count")
+      in reject_map(buf_index_close(raw),@{failure=PropertyHeader(),code=0}) end end end
 
 implement property_load(path,domain) = case+ text_file_read(path) of
   | ~TextFileError(code) => PropertyRejected(@{failure=PropertyIo(),code=code})

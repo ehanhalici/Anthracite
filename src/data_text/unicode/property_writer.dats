@@ -37,10 +37,10 @@ in buf_unindex_var(output) end
 
 fun write_rows{kind:int}{d:nat | 4*1114112 <= d}(domain: PropertyDomain(kind), dense: !BufN(d), path: string): bool = let
   var output = buf_make(WORD16_MODULUS)
-  val count = compress(UNICODE_MAX_SCALAR,dense,1,0,bufn_get32(dense,0),output,0)
+  val [c:int] count = compress(UNICODE_MAX_SCALAR,dense,1,0,bufn_get32(dense,0),output,0)
   val () = header(output,domain,count)
-  val size = iadd(16,imul(count,12))
-  val () = buf_extend(output,airlock_nat(size))
+  val size = 16 + 12*count
+  val () = buf_extend(output,size)
   val written = fs_write_buf(path,output,size)
   val () = buf_free(output)
 in ieq(written,1) end

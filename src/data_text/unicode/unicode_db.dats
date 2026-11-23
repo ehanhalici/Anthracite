@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/nat_ix.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
@@ -21,14 +22,14 @@ implement conjunct_class_of(code) =
 (* Range r of n: words 3+3r (start), 4+3r (finish), 5+3r (packed). *)
 fun range_word{c,n:nat | 12 + 12*n <= c}{r:nat | r < n}{f:nat | f < 3}(b: !BufN(c), count: int(n), r: int(r), field: int(f)): int =
   bufn_get32(b, 3 + 3*r + field)
-fun ranges_valid{c,n:nat | 12 + 12*n <= c}{r:nat | r <= n} .<n-r>. (b: !BufN(c), count: int(n), r: int(r), previous: int): bool =
-  if r >= count then ieq(previous, UNICODE_MAX_SCALAR) else let
+fun ranges_valid{c,n:nat | 12 + 12*n <= c}{r:nat | r <= n} .<n-r>. (b: !BufN(c), count: int(n), r: int(r), expected: int): bool =
+  if r >= count then ieq(expected, UNICODE_MAX_SCALAR + 1) else let
     val start = range_word(b, count, r, 0) val finish = range_word(b, count, r, 1) val packed = range_word(b, count, r, 2)
   in
-    if ine(start, iadd(previous, 1)) orelse ilt(finish, start) orelse igt(finish, UNICODE_MAX_SCALAR)
+    if ine(start, expected) orelse ilt(finish, start) orelse igt(finish, UNICODE_MAX_SCALAR)
       orelse ilt(packed, 0) orelse igt(packed, 127)
       orelse igt(imod(packed, 16), 13) then false
-    else ranges_valid(b, count, r + 1, finish)
+    else ranges_valid(b, count, r + 1, iadd(finish, 1))
   end
 fun dense_span{c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
   b: !BufN(c), count: int(n), s: int(s), last: int, value: int): void =
@@ -41,14 +42,14 @@ fun dense_fill{c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{r:nat | r <= 
     if first < 0 then () else if first >= UNICODE_DENSE_SCALARS then ()
     else let val () = dense_span(b, count, first, range_word(b, count, r, 1), range_word(b, count, r, 2))
       in dense_fill(b, count, r + 1) end end
-fun grown(b0: Buf, count: int): Buf = let
-  var b: Buf = b0 val bytes = imul(iadd(iadd(3, imul(count, 3)), UNICODE_DENSE_SCALARS), WORD32_BYTES)
-  val () = buf_extend(b, airlock_nat(bytes))
+fun grown{n:nat}(b0: Buf, count: int(n)): Buf = let
+  var b: Buf = b0 val bytes = (3 + 3*count + UNICODE_DENSE_SCALARS) * WORD32_BYTES
+  val () = buf_extend(b, bytes)
 in b end
 fun rejected(b: Buf): UnicodeLoad = let val () = buf_free(b) in UnicodeDataError() end
 fun indexed{c,n:nat}(table: BufN(c), count: int(n)): UnicodeLoad =
   if bufn_capacity(table) >= 12 + 12*count + 4*UNICODE_DENSE_SCALARS then
-    (if ranges_valid(table, count, 0, ~1) then let val () = dense_fill(table, count, 0) in UnicodeLoaded(UnicodeDb(table, count)) end
+    (if ranges_valid(table, count, 0, 0) then let val () = dense_fill(table, count, 0) in UnicodeLoaded(UnicodeDb(table, count)) end
      else rejected(buf_index_close(table)))
   else rejected(buf_index_close(table))
 
@@ -71,7 +72,12 @@ fun accept_database(b: Buf): UnicodeLoad = let
     andalso ieq(count, idiv(isub(length, 12), 12))
   val b = buf_index_close(raw)
 in
-  if size_ok then let val n = airlock_nat(count) val [c:int] table = buf_index_open(grown(b, n)) in indexed(table, n) end
+  if size_ok then
+    (case+ nat_ix(count) of
+     | ~Some_vt(n) => let val [c:int] table = buf_index_open(grown(b, n)) in indexed(table, n) end
+     | ~None_vt() => let
+         val () = println!("event=unicode_db status=rejected reason=negative_range_count")
+       in rejected(b) end)
   else rejected(b)
 end
 
