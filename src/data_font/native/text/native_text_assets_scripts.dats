@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_assets_internal.hats"
+#include "data_font/private/native_text_assets_internal.hats"
 fun mirrors(location: NativeAssetLocation,base: NativeTextBase,s: ScriptData,b: PropertyMap(2),brackets: BidiBrackets): NativeTextAssetsRead = let
   val path=native_asset_path(location,AssetMirrors()) val result=bidi_mirrors_load(buf_cstr(path)) val ()=buf_free(path)
 in case+ result of | ~MirrorsLoaded(m) => native_text_asset_boundaries(location,NativeTextAux(base,s,b,brackets,m))

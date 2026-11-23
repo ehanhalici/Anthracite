@@ -7,7 +7,7 @@ staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/run/font_run.sats"
-staload "data_font/text/run/private/font_run_work.sats"
+staload "data_font/private/font_run_work.sats"
 fun measured(f: !Font,r: !Rend,p: !GlyphPositioned(1),b: FontRunBinding,x: double,y: double,c: uint): FontRunExtent = let
   val extent=font_run_measure(p)
 in case+ extent.status of | FontRunReady() => font_run_walk(f,r,p,b,x,y,c,extent)

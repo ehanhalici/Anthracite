@@ -6,7 +6,6 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
-fun font_get_px(f: !Font): int
 fun f_registry(f: !Font): int
 fun font_get_units(f: !Font): int
 fun font_get_ascender(f: !Font): int
@@ -42,7 +41,6 @@ fun font_get_edge_count(f: !Font): EdgeCount
 fun font_get_pen_x(f: !Font): int
 fun font_get_pen_y(f: !Font): int
 fun font_get_row_h(f: !Font): int
-fun font_set_px_val(f: !Font, v: int): void
 fun font_set_units(f: !Font, v: int): void
 fun font_set_ascender(f: !Font, v: int): void
 fun font_set_descender(f: !Font, v: int): void

@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 (* Kasa seçme penceresi: ekrana ortalı, tek sütunlu (üstte kasalar, altta yeni kasa).
    Yazı boyutu editörün yazı boyutudur; bütün dikey ölçüler satır yüksekliğinden
    türer. Uzun yollar satır sonunda kırılır (en çok VAULT_DIALOG_MAX_PATH_LINES satır,

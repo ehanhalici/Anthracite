@@ -9,8 +9,8 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/text/run/font_run.sats"
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/text/run/private/font_run_work.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_run_work.sats"
 fun primary(f: !Font,meta: GlyphRunMeta,scale: GlyphScale): FontRunStatus =
   if is_off(font_has_ttf(f)) orelse ine(meta.glyphs,font_get_glyph_count(f)) orelse ine(scale.units,font_get_units(f))
   then FontRunFace() else FontRunReady()

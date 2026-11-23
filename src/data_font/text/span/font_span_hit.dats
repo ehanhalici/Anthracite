@@ -1,5 +1,7 @@
 #include "data_font/text/span/font_span_internal.hats"
 staload "data_font/resources/font_hit.sats"
+staload "data_font/text/span/font_span_hit.sats"
+staload "data_font/raster/font_position.sats"
 fun queried{b:bool}(slot: !option_vt(FontNativeRun,b),offset: int,query: TextQuery,best: TextHit): TextHit = case+ slot of
   | None_vt() => best | Some_vt(run) => let val+ FontNativeRun(p,token)=run in font_position_hit(p,offset,query,best) end
 fun text{n,i:nat | i < n}(runs: !FontSpanRunsOf(n),i: int(i),offset: int,query: TextQuery,best: TextHit): TextHit = let

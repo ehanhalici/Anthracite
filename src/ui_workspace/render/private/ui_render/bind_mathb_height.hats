@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(k), lh: int): void = let
   val @(st, en) = mathb_slice_bounds(d, i)
   val mb = math_layout_measure(f, r, d, st, en, 1)

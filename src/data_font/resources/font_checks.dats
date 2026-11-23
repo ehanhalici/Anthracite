@@ -10,6 +10,7 @@ staload "os/fs.sats"
 staload "core_render/gl.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/atlas/font_glyph.sats"
 staload "data_font/resources/font_embedded.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
@@ -18,7 +19,7 @@ staload "data_text/source/text_source.sats"
 
 
 (* Font rendering selftests. *)
-staload "data_font/resources/private/font_storage.sats"
+staload "data_font/private/font_storage.sats"
 staload "data_font/resources/private/font_catalog.sats"
 
 macdef TTC_SAMPLE_REF = "embedded:SGr-Iosevka-Regular"

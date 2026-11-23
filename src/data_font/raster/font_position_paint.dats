@@ -4,13 +4,14 @@
 #include "common.hats"
 staload "airlock.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/raster/font_position.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/resources/font_paint.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
-staload "data_font/text/run/private/font_run_work.sats"
+staload "data_font/private/font_run_work.sats"
 staload "core_render/render.sats"
 fun step(f: !Font,r: !Rend,p: !GlyphPositioned(1),token: FontNativeToken,v: GlyphView,range: TextRange,
   origin: FontRunPen,x: double,y: double,c: uint): FontRunStatus =

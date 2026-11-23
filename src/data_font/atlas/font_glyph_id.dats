@@ -7,10 +7,10 @@ staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/atlas/private/font_cache_types.sats"
-staload "data_font/atlas/private/font_cache.sats"
-staload "data_font/raster/private/font_raster.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_cache_types.sats"
+staload "data_font/private/font_cache.sats"
+staload "data_font/private/font_raster.sats"
 fun reset(g: &gmet >> _): void = g := @{ax=0,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=Off()}
 fun fresh(f: !Font,r: !Rend,key: FontCacheKey,g: &gmet >> _): void = let
   val ()=raster_ttf(f,r,key.value,g)

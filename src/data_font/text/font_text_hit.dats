@@ -1,5 +1,7 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 staload "data_font/resources/font_hit.sats"
+staload "data_font/text/span/font_span_hit.sats"
+staload "data_font/text/font_text_hit.sats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/utf8/utf8.sats"

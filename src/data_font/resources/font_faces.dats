@@ -24,9 +24,9 @@ staload "data_text/source/text_source.sats"
 
 
 (* Validated primary and fallback face loading. *)
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/atlas/private/font_cache.sats"
-staload "data_font/resources/private/font_metrics.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_cache.sats"
+staload "data_font/private/font_metrics.sats"
 
 fun install_face_metrics(f: !Font, info: SfntInfo): void = let
   val () = font_set_units(f,info.units)

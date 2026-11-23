@@ -1,4 +1,4 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 (* The chain behind the head entry is indexed by its length: release and retain recurse on the
    structure, so no fuel is needed and a linear tail is never dropped. *)
 fun release{n:nat} .<n>. (chain: FontTextChain(n)): void = case+ chain of

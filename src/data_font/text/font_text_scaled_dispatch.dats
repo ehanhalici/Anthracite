@@ -1,6 +1,7 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 staload "data_font/text/private/font_text_dispatch.sats"
-staload "data_font/raster/private/font_math.sats"
+staload "data_font/private/font_math.sats"
+staload "data_font/text/font_text_draw.sats"
 fun ppem(px: int,num: int,den: int): int = let
   val product=g0int2int_int_llint(px)*g0int2int_int_llint(num)
   val value=product/g0int2int_int_llint(den)

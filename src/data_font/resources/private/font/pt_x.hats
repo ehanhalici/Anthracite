@@ -187,12 +187,12 @@ implement upload_atlas(f, r, tex, x, y, w, h) =
       fold@(f)
     end
 
-#include "data_font/native/ownership/private/font_native_binding_impl.hats"
+#include "data_font/resources/private/font_native_binding_impl.hats"
 staload "data_font/resources/font_document_metrics.sats"
 #include "data_font/resources/private/font_document_metrics_impl.hats"
-#include "data_font/native/ownership/private/font_native_shape_impl.hats"
-#include "data_font/native/ownership/private/font_native_coverage_impl.hats"
-#include "data_font/text/private/font_text_owner_impl.hats"
+#include "data_font/resources/private/font_native_shape_impl.hats"
+#include "data_font/resources/private/font_native_coverage_impl.hats"
+#include "data_font/resources/private/font_text_owner_impl.hats"
 
 implement font_outline_is_cff(f) = case+ f of
   | @FONT(s) => let

@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun tree_expander_hit(s: &App_record, source: int, x: int): bool =
   if ilt(source, 0) then false
   else (

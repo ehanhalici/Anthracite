@@ -10,8 +10,8 @@ staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/run/font_run.sats"
-staload "data_font/text/run/private/font_run_work.sats"
-staload "data_font/raster/private/font_math.sats"
+staload "data_font/private/font_run_work.sats"
+staload "data_font/private/font_math.sats"
 fun quad(f: !Font,r: !Rend,g: gmet,scale: GlyphScale,origin: FontRunPen,p: GlyphPosition,x: double,y: double,c: uint): int =
   if ieq(g.bw,0) orelse ieq(g.bh,0) then 0 else let
     val box=font_run_quad(origin,p,scale,g,x,y)

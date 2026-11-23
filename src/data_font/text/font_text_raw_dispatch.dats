@@ -1,5 +1,6 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 staload "data_font/text/private/font_text_dispatch.sats"
+staload "data_font/text/font_text_draw.sats"
 fun drawn(f: !Font,r: !Rend,source: Buf,n: int,x: int,y: int,color: uint): int = let
   val result=font_text_draw(f,r,source,n,x,y,color) val ()=buf_free(source)
 in font_text_result_pixels(result) end

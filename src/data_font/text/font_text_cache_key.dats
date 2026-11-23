@@ -1,4 +1,4 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 fun ready(s: FontRunStatus): bool = case+ s of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false
   | FontRunOverflow() => false | FontRunRaster() => false | FontRunGraph() => false

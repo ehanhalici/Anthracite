@@ -4,11 +4,12 @@
 #include "common.hats"
 staload "airlock.sats"
 staload "data_font/resources/font_hit.sats"
+staload "data_font/raster/font_position.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
-staload "data_font/text/run/private/font_run_work.sats"
+staload "data_font/private/font_run_work.sats"
 implement font_hit_edge(query,source,x,best) = let
   val distance=iabs(isub(query.value,if query.caret then source else x))
   val value=if query.caret then x else source

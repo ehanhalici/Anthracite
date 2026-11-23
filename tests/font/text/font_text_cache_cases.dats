@@ -1,7 +1,7 @@
 #include "font/native/ownership/font_native_test.hats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
-staload "data_font/text/private/font_text_owner.sats"
+staload "data_font/private/font_text_owner.sats"
 staload "core_runtime/event_repaint.sats"
 staload "core_platform/x11.sats"
 fun exhausted(): int = anth_die_int()

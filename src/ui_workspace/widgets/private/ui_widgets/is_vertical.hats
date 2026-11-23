@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 implement is_vertical(a) = case+ a of
   | Vertical() => true
   | Horizontal() => false

@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_assets_internal.hats"
+#include "data_font/private/native_text_assets_internal.hats"
 datatype AssetRoot = GeneratedAssetRoot | SourceAssetRoot
 typedef AssetPath = @{root=AssetRoot,name=string}
 fun file(kind: NativeAssetKind): AssetPath = case+ kind of

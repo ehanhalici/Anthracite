@@ -6,11 +6,12 @@ staload "airlock.sats"
 staload "mem.sats"
 staload "os/fs.sats"
 staload "data_font/resources/font_paint.sats"
+staload "data_font/raster/font_position.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
-staload "data_font/text/run/private/font_run_work.sats"
+staload "data_font/private/font_run_work.sats"
 staload "core_render/render.sats"
 fun box(r: !Rend,v: GlyphView,range: TextRange,origin: FontRunPen,x: double,y: double,h: int,c: uint): void =
   if igt(v.core.sourceEnd,range.start) andalso ilt(v.core.sourceStart,range.finish) andalso igt(v.position.xAdvance,0) then

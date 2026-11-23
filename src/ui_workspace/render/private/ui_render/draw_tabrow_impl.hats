@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 (* In place: draws the tab frames of the pane, left to right. *)
 fun draw_tabrow_pane_walk {n:nat} .<n>. (
   f: !Font, r: !Rend, ts: &TabList(n) >> TabList(n), x: int, box_w: int, active: int, i: int,

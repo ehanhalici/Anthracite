@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+staload "data_font/private/font_native_owner.sats"
 fun ready(status: FontRunStatus): bool = case+ status of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false
   | FontRunOverflow() => false | FontRunRaster() => false | FontRunGraph() => false

@@ -1,6 +1,7 @@
 staload "ui_workspace/text/ui_text_engine.sats"
 
 staload "ui_workspace/visual/ui_wrap_marker.sats"
+staload "data_font/text/font_text_draw.sats"
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
 

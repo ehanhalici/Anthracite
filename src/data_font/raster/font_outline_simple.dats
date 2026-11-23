@@ -19,8 +19,8 @@ staload "data_text/source/text_source.sats"
 #define FONT_OUTLINE_INITIAL_POINTS 3200
 
 (* Decoding simple TrueType contours. *)
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/raster/private/font_math.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_math.sats"
 staload "data_font/raster/private/font_outline_simple.sats"
 
 fun delta_of(short: int, same: int, byte: int, word: int): int =

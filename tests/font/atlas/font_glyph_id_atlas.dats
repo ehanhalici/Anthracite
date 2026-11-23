@@ -11,7 +11,7 @@ staload "data_font/atlas/font_glyph_id.sats"
 staload "core_render/render.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
 staload "core_render/gl.sats"
-staload "data_font/resources/private/font_storage.sats"
+staload "data_font/private/font_storage.sats"
 staload "font/resources/font_gl_airlock.sats"
 fun draw(f: !Font,r: !Rend,g: gmet): void = let
   val w=n_i2d(font_atlas_w(f)) and h=n_i2d(font_atlas_h(f))

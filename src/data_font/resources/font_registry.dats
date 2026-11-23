@@ -5,7 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/resources/font.sats"
-staload "data_font/resources/private/font_storage.sats"
+staload "data_font/private/font_storage.sats"
 staload "data_font/resources/font_registry.sats"
 
 (* Registry ids count font loads from 1; the counter wraps back to 1 after 2^31-1 loads,

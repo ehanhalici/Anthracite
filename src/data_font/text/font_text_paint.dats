@@ -1,5 +1,6 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 staload "data_font/resources/font_paint.sats"
+staload "data_font/text/span/font_span_paint.sats"
 staload "data_font/text/font_text_paint.sats"
 staload "data_font/resources/font_document_metrics.sats"
 fun pixels(value: int): int = iadd(idiv(value,64),if ieq(imod(value,64),0) then 0 else 1)

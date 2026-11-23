@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind,
                      oy: int, ph: int, scroll: int, lh: int, colx: int,
                      scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _,

@@ -18,9 +18,9 @@ staload "data_text/source/text_source.sats"
 #define FONT_OUTLINE_INITIAL_POINTS 3200
 
 (* Quadratic contour expansion and edge construction. *)
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/raster/private/font_math.sats"
-staload "data_font/resources/private/font_geometry.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_math.sats"
+staload "data_font/private/font_geometry.sats"
 
 (* Quadratic subdivision halves the curve depth times: depth is the measure. *)
 fun quad_subdiv {d:nat} .<d>. (f: !Font, x0: int, y0: int, x1: int, y1: int, x2: int, y2: int, depth: int(d)): void =

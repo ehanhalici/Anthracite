@@ -11,8 +11,6 @@ staload "data_font/resources/font.sats"
 staload "data_font/text/font_text.sats"
 staload "data_font/resources/font_hit.sats"
 staload "data_font/resources/font_document_metrics.sats"
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/text/private/font_text_dispatch.sats"
 staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_plan.sats"
 (* Binary searches below take 32 halving steps (enough for any int range); the step counter is natural,

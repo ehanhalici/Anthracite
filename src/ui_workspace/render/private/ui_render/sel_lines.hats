@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun sel_lines_m{nD1,tD1:nat} {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !DocOf(nD1, tD1), li: int(i), nl: int(n), l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
   if li < nl then (
     if ile(li, l1) then let

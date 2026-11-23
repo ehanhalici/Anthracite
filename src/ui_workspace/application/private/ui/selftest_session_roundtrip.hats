@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun selftest_prefs_roundtrip(): int = let
   val () = conf_save_prefs("fonts/test.ttf", 21, 44, 310)
   var p = buf_make(64)

@@ -17,10 +17,10 @@ staload "data_text/source/text_source.sats"
 
 
 (* Atlas packing and texture upload orchestration. *)
-staload "data_font/raster/private/font_math.sats"
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/atlas/private/font_cache.sats"
-staload "data_font/atlas/private/font_atlas.sats"
+staload "data_font/private/font_math.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_cache.sats"
+staload "data_font/private/font_atlas.sats"
 
 implement clamp_even(n) = let
   val c = (if n < 2 then 2 else (if n > 254 then 254 else n)) : int

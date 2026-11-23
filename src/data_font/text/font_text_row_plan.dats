@@ -1,4 +1,4 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 fun selected_plan(hit: Option_vt(FontTextCache),f: !Font,assets: !NativeTextAssets,
   source: !Buf,length: int,options: FontSpanOptions): FontSpanRead = case+ hit of
   | ~None_vt() => font_span_make(f,assets,source,length,options)

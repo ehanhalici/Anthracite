@@ -4,9 +4,9 @@
 #include "common.hats"
 staload "mem.sats"
 staload "data_font/resources/font.sats"
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/atlas/private/font_cache_types.sats"
-staload "data_font/atlas/private/font_cache.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_cache_types.sats"
+staload "data_font/private/font_cache.sats"
 staload "data_font/atlas/private/font_cache_work.sats"
 implement font_cache_read(f,slot,g) = fill_g(g,cache_i(f,slot,2),cache_i(f,slot,3),
   cache_i(f,slot,4),cache_i(f,slot,5),cache_i(f,slot,6),cache_i(f,slot,7),cache_i(f,slot,8))
