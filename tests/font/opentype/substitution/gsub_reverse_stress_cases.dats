@@ -33,14 +33,12 @@ in b end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 4 then bufn_set32(b,0,1) else ()
 fun parsed(b: !Buf): int = case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of
   | ~ReverseRejected(e) => 1 | ~ReverseAccepted(t) => let
-    var input: Buf=buf_make(131048)
+    val input=bufn_make(131048)
     val r=gsub_reverse_match(b,t,input,32762,32761)
-    val ()=buf_index_var(input)
     val ()=poke(input)
-    val ()=buf_unindex_var(input)
     val bad=gsub_reverse_match(b,t,input,32762,32761)
     val ok=r.matched andalso ieq(r.glyph,1) andalso not(bad.matched)
-    val ()=buf_free(input) and ()=gsub_reverse_dispose(t)
+    val ()=bufn_free(input) and ()=gsub_reverse_dispose(t)
   in if ok then 0 else 1 end
 implement reverse_test_stress() = let
   val b=fixture()

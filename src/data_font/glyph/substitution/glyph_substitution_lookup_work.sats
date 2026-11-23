@@ -18,7 +18,7 @@ fun glyph_substitution_scalar(b: !Buf,entry: !OtSubstitutionGraphEntry,run: !Gly
 fun glyph_substitution_multiple(b: !Buf,entry: !OtSubstitutionGraphEntry,run: &GlyphRun(1) >> GlyphRun(1),
   node: int,output: &Buf >> Buf,maximum: int,remaining: &int >> int): GlyphSubstitutionStep
 fun glyph_substitution_ligature{c,d:nat}(b: !Buf,entry: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
-  options: GlyphSubstitutionOptions,node: int,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),remaining: &int >> int): GlyphSubstitutionStep
+  options: GlyphSubstitutionOptions,node: int,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),remaining: &int >> int): GlyphSubstitutionStep
 fun glyph_substitution_reverse(b: !Buf,entry: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: !GlyphRun(1),
   options: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,remaining: &int >> int): GlyphSubstitutionStep
 fun glyph_substitution_context(b: !Buf,entry: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: !GlyphRun(1),
@@ -26,5 +26,5 @@ fun glyph_substitution_context(b: !Buf,entry: !OtSubstitutionGraphEntry,m: !Glyp
   remaining: &int >> int): GlyphSubstitutionStep
 fun glyph_substitution_step{c,d:nat}(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
   options: GlyphSubstitutionOptions,lookup: int,node: int,w: !GlyphContextWindow,
-  arena: &GlyphContextArena >> GlyphContextArena,output: &Buf >> Buf,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),maximum: int,
+  arena: &GlyphContextArena >> GlyphContextArena,output: &Buf >> Buf,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),maximum: int,
   remaining: &int >> int): GlyphSubstitutionStep

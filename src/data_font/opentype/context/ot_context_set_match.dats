@@ -11,12 +11,12 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
 staload "data_font/opentype/context/ot_context_work.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
-fun rules {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),
-  set: OtSpan,input: !Buf,count: int,start: int,inputLimit: int,index: int,atom: OtContextAtom): OtContextMatch(kind) =
+fun rules {n:nat}{kind:int}{c,k,s:nat | s < k; 4*k <= c} .<n>. (n: int(n),b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),
+  set: OtSpan,input: !BufN(c),count: int(k),start: int(s),inputLimit: int,index: int,atom: OtContextAtom): OtContextMatch(kind) =
   if n = 0 then ot_context_missing(domain) else let
     val child=ot_context_rule(b,set,index)
     val p=ot_context_rule_info(b,child.span,info.mode)
-    val matched=ot_context_pattern_fits_input(p,count,start,inputLimit) andalso ot_context_atoms_match(b,info,p,input,start,atom)
+    val matched=ot_context_atoms_match(b,info,p,input,count,start,inputLimit,atom)
   in if matched then ot_context_result(domain,p,index)
     else rules(n-1,b,info,domain,set,input,count,start,inputLimit,iadd(index,1),atom) end
 implement ot_context_sets_match(b,info,domain,input,count,start,inputLimit,index,atom) =

@@ -11,7 +11,8 @@ staload "data_font/opentype/tables/ot_item_variation_types.sats"
 staload "data_font/opentype/tables/ot_item_variation.sats"
 
 fun axis_scalar(start: int, peak: int, finish: int, c: int): int =
-  if igt(start, peak) orelse igt(peak, finish) then 0
+  if ilt(start, ~32768) orelse ilt(peak, ~32768) orelse ilt(finish, ~32768) then 0
+  else if igt(start, peak) orelse igt(peak, finish) then 0
   else if ieq(peak, 0) then WORD16_MODULUS
   else if ilt(c, start) orelse igt(c, finish) then 0
   else if ieq(c, peak) then WORD16_MODULUS

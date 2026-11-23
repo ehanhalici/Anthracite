@@ -28,11 +28,11 @@ implement glyph_ligature_apply(b,t,maximum,m,phase,meta,s,f,set,selection) = let
   val scratch=glyph_storage_make(count)
   val ()=glyph_storage_copy(s,scratch)
   val slots=airlock_pos(imax(maximum,1))
-  val glyphs=buf_make(imul(slots,4)) and nodes=bufn_make(4*slots)
+  val glyphs=bufn_make(4*slots) and nodes=bufn_make(4*slots)
   val weights=bufn_make(4*slots)
   var updated: GlyphRunMeta=meta and visited: int=0 and matches: int=0
   val status=glyph_ligature_walk(b,t,m,scratch,updated,f,set,selection,glyphs,nodes,weights,visited,matches)
-  val ()=buf_free(glyphs) and ()=bufn_free(nodes) and ()=bufn_free(weights)
+  val ()=bufn_free(glyphs) and ()=bufn_free(nodes) and ()=bufn_free(weights)
 in commit(phase,s,scratch,meta,updated,status,visited,matches) end
 implement glyph_ligature_check(m,meta,glyphs,f,set,count) = let
   val props=glyph_metadata_info(m)

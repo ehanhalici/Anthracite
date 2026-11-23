@@ -30,6 +30,10 @@ fun glyph_position_lookup_graph_map_dispose(map: GlyphPositionLookupGraphMap): v
 fun glyph_position_lookup_graph_map_build{n:nat}(b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,map: !GlyphPositionLookupGraphMap): GlyphPositionStatus
 fun glyph_position_lookup_graph_map_node(map: !GlyphPositionLookupGraphMap,lookup: int,node: int,sequence: int): int
+(* Mark (lookup,node) active: false when it is outside the map or already active (a cycle). *)
+fun glyph_position_lookup_graph_map_enter(map: !GlyphPositionLookupGraphMap,lookup: int,node: int): bool
+(* Clear the mark: false when (lookup,node) is outside the map. *)
+fun glyph_position_lookup_graph_map_leave(map: !GlyphPositionLookupGraphMap,lookup: int,node: int): bool
 fun glyph_position_lookup_graph_check(graph: !OtPositionGraph,m: !GlyphMetadata,meta: GlyphRunMeta,lookup: int): GlyphPositionStatus
 fun glyph_position_lookup_graph_validate(graph: !OtPositionGraph,m: !GlyphMetadata,meta: GlyphRunMeta): GlyphPositionStatus
 fun glyph_position_lookup_graph_parents{n:nat}(m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
@@ -49,21 +53,21 @@ fun glyph_position_lookup_graph_failed(status: GlyphPositionStatus,next: int): G
 fun glyph_position_lookup_graph_window_status(status: GlyphWindowStatus): GlyphPositionStatus
 fun glyph_position_lookup_graph_event_fault(status: GlyphPositionStatus): GlyphPositionLookupGraphEvent
 fun glyph_position_lookup_graph_event_continue(depth: int): GlyphPositionLookupGraphEvent
-fun glyph_position_lookup_graph_event_done(stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,active: !Buf,used: int,
+fun glyph_position_lookup_graph_event_done(stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
   depth: int,result: GlyphPairStep): GlyphPositionLookupGraphEvent
 fun glyph_position_lookup_graph_actions(b: !Buf,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
-  active: !Buf,used: int,depth: int): GlyphPositionLookupGraphEvent
+  depth: int): GlyphPositionLookupGraphEvent
 fun glyph_position_lookup_graph_transition{n:nat}(b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,
   parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
-  active: !Buf,depth: int,remaining: &int >> _): GlyphPositionLookupGraphEvent
+  depth: int,remaining: &int >> _): GlyphPositionLookupGraphEvent
 fun glyph_position_lookup_graph_nested{n:nat}(b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,lookup: int,node: int,
-  parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,active: !Buf,
+  parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
   remaining: &int >> _): GlyphPairStep
 fun glyph_position_lookup_graph_walk{n:nat}(b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,lookup: int,
-  parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,active: !Buf,
+  parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
   remaining: &int >> _,matches: &int >> _): GlyphPositionStatus
 fun glyph_position_lookup_graph_scratch{n:nat}(b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,selection: GlyphSelection,d: GlyphPositionDirection,lookup: int,w: !GlyphContextWindow,

@@ -14,7 +14,7 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_info.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup.sats"
-fun query{n,i:nat | i <= n} .<n-i>. (index: int(i),b: !Buf,t: !OtLigationTables(n,n),input: !Buf,
+fun query{n,i,c:nat | i <= n} .<n-i>. (index: int(i),b: !Buf,t: !OtLigationTables(n,n),input: !BufN(c),
   count: int,start: int,remaining: &int >> _): GsubLigatureMatch = let val+ OtLigationTables(rows,n,filled)=t
 in if index = n then @{status=LigatureMiss(),result= @{matched=false,glyph=0,components=0,rule=0}}
   else if ile(remaining,0) then @{status=LigatureBudget(),result= @{matched=false,glyph=0,components=0,rule=0}} else let

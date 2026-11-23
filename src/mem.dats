@@ -364,15 +364,8 @@ implement buf_index_close(b) = b
 implement bufn_capacity(b) = case+ b of | @BUF(A, cap, len) => let val c = cap in fold@(b); c end
 implement bufn_len(b) = case+ b of | @BUF(A, cap, len) => let val k = len in fold@(b); k end
 implement bufn_set_len(b, n) = case+ b of | @BUF(A, cap, len) => let val () = len := n in fold@(b) end
-(* An unsigned char is 0..255; the owner states it as an index fact. *)
-fun byte_value(c: int): [v:nat | v < 256] int(v) = let
-  val [v:int] v = airlock_int(c)
-in
-  if v >= 0 then (if v < 256 then v else let val () = anth_die_void() in 0 end)
-  else let val () = anth_die_void() in 0 end
-end
 implement bufn_get(b, i) = case+ b of
-  | @BUF(A, cap, len) => let val c = byte_value(byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i)))) in fold@(b); c end
+  | @BUF(A, cap, len) => let val c = byte_nat(arrayptr_get_at(A, g1int2uint_int_size(i))) in fold@(b); c end
 implement bufn_set(b, i, v) = case+ b of
   | @BUF(A, cap, len) => let val () = arrayptr_set_at(A, g1int2uint_int_size(i), int2byte0(v)) in fold@(b) end
 implement bufn_get32(b, i) = case+ b of
@@ -485,7 +478,7 @@ fun peek_in{l:addr}{n:nat}{m:nat | m <= n}(
   val k = airlock_int(i)
 in
   if k >= 0 then
-    (if k < len then byte_value(byte2int0(arrayptr_get_at(A, g1int2uint_int_size(k)))) else ~1)
+    (if k < len then byte_nat(arrayptr_get_at(A, g1int2uint_int_size(k))) else ~1)
   else ~1
 end
 
