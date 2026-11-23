@@ -42,4 +42,5 @@ fun editor_fsm_name(st: EditorState): string
 fun editor_fsm_step(st: EditorState, act: EditorAction): EditorState
 fun editor_fsm_is_editing(st: EditorState): bool
 fun editor_fsm_is_modal(st: EditorState): bool
-fun editor_fsm_selftest(): int
+(* True when the scripted transitions reach the expected editing / modal states. *)
+fun editor_fsm_selftest(): bool

@@ -26,15 +26,18 @@ fun is_image_path(path: !Buf): bool
 fun is_image_file(path: !Buf): bool
 fun draw_s(f: !Font, r: !Rend, x: int, y: int, s: string, c: uint): void
 fun join2(a: !Buf, b: !Buf): Buf
-fun last_slash(path: !Buf, i: int, a: int): int
+(* The offset just after the last "/", or 0 when the path holds no slash. *)
+fun last_slash(path: !Buf): [r:nat] int(r)
 fun base_name(path: !Buf, dst: &Buf >> Buf): void
 fun base_name_no_md(path: !Buf, dst: &Buf >> Buf): void
 fun dirname_of(path: !Buf, dst: &Buf >> Buf): void
 fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf): void
 fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf): void
 fun has_dot_char(b: !Buf, i: int): bool
-fun texture_is_valid(t: uint): int
-fun filter_text(b: &Buf >> _, n: int): int
+fun texture_is_valid(t: uint): bool
+(* The kept byte count of the first n bytes; a rejected input (negative n, n beyond the capacity,
+   an escape byte) is logged and gives 0. *)
+fun filter_text(b: &Buf >> _, n: int): [w:nat] int(w)
 fun scan_skip(name: !Buf): bool
 typedef TreeRow = @{depth= int, dir= DirMark, text_off= int, text_len= int}
 typedef PathRow = @{path_off= int, path_len= int, name_off= int, name_len= int}
@@ -99,10 +102,12 @@ fun is_drag_tree_scroll(x: DragKind): bool
 fun is_drag_editor_pan(x: DragKind): bool
 fun is_drag_editor_font_slider(x: DragKind): bool
 fun is_drag_doc_font_slider(x: DragKind): bool
-fun view_mode_code(v: ViewMode): int
+(* 0 = edit, 1 = read: the session file code. *)
+fun view_mode_code(v: ViewMode): [c:nat | c <= 1] int(c)
 fun view_mode_of_code(n: int): ViewMode
-fun chrome_topbar_h(line_h: int): int
-fun chrome_hdr_h(line_h: int): int
+(* At least UI_TOPBAR_HEIGHT / UI_PANE_HEADER_HEIGHT. *)
+fun chrome_topbar_h(line_h: int): [h:int | h >= 40] int(h)
+fun chrome_hdr_h(line_h: int): [h:int | h >= 32] int(h)
 
 
 

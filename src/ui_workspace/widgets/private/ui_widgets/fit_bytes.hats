@@ -1,6 +1,7 @@
 staload "data_font/text/font_text_draw.sats"
-(* i < j <= n: a UTF-8 step is at least one byte and is clamped at n. *)
-fun fit_bytes_m {c:nat}{i,n:int | 0 <= i; i <= n; n <= c} .<n - i>. (f: !Font, r: !Rend, p: ptr, src: !BufN(c), n: int(n), max_w: int, i: int(i), last_fit: int): int =
+(* i < j <= n: a UTF-8 step is at least one byte and is clamped at n. The result is the byte count
+   that fits: last_fit, or n when the whole tail fits. *)
+fun fit_bytes_m {c:nat}{i,n:int | 0 <= i; i <= n; n <= c} .<n - i>. (f: !Font, r: !Rend, p: ptr, src: !BufN(c), n: int(n), max_w: int, i: int(i), last_fit: [l:nat] int(l)): [k:nat] int(k) =
   if i < n then let
     val k = fit_step(src, i)
   in
@@ -11,30 +12,38 @@ fun fit_bytes_m {c:nat}{i,n:int | 0 <= i; i <= n; n <= c} .<n - i>. (f: !Font, r
     end else let
       val w = font_width(f, r, p, i + k)
     in
-      if ile(w, max_w) then fit_bytes_m(f, r, p, src, n, max_w, i + k, iadd(i, k))
+      if ile(w, max_w) then fit_bytes_m(f, r, p, src, n, max_w, i + k, i + k)
       else last_fit
     end
   end else last_fit
 
 (* The copy was made for n bytes; bufn_reserve states n <= capacity as a static index. *)
-fun fit_in_copy(f: !Font, r: !Rend, p: ptr, copy: &Buf >> _, n: int, max_w: int): int = let
-  val sn = airlock_nat(n)
+fun fit_in_copy{n:nat}(f: !Font, r: !Rend, p: ptr, copy: &Buf >> _, n: int(n), max_w: int): [k:nat] int(k) = let
   val () = buf_index_var(copy)
-  val () = bufn_reserve(copy, sn)
-  val fit = fit_bytes_m(f, r, p, copy, sn, max_w, 0, 0)
+  val () = bufn_reserve(copy, n)
+  val fit = fit_bytes_m(f, r, p, copy, n, max_w, 0, 0)
   val () = buf_unindex_var(copy)
 in fit end
 
-fun fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: int, max_w: int): int =
-  if ile(n, 0) orelse ile(max_w, 0) then 0
-  else if ile(font_width(f, r, p, n), max_w) then n
+(* The number of leading bytes of p[0, n) that fit max_w pixels. A negative n is rejected visibly
+   (0 bytes); no width or no bytes fit nothing. *)
+fun fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: int, max_w: int): [k:nat] int(k) = let
+  val m = airlock_int(n)
+in
+  if m < 0 then let
+    val () = println! ("event=fit_str_bytes status=rejected reason=negative_length length=", n)
+  in 0 end
+  else if ile(max_w, 0) then 0
+  else if m = 0 then 0
+  else if ile(font_width(f, r, p, m), max_w) then m
   else let
     (* the bytes are read from a checked copy, never through the raw pointer *)
-    var copy = buf_make(n)
-    val () = buf_append(copy, p, airlock_nat(n))
-    val fit = fit_in_copy(f, r, p, copy, n, max_w)
+    var copy = buf_make(m)
+    val () = buf_append(copy, p, m)
+    val fit = fit_in_copy(f, r, p, copy, m, max_w)
     val () = buf_free(copy)
   in fit end
+end
 
 implement ui_fit_str_bytes(f, r, p, n, max_w) =
   fit_str_bytes(f, r, p, n, max_w)
@@ -46,18 +55,13 @@ implement ui_inner_span(bw, pl, pr) =
 
 implement ui_align_in_span(cw, tw, centered) =
   if not(centered) then 0
-  else let
-    val rem = cw - tw
-    val d0 = airlock_nat(idiv(airlock_int0(rem), 2))
-  in
-    if d0 <= rem then d0 else 0
-  end
+  else (cw - tw) / 2
 
-fun ui_draw_fitted_raw(
-  f: !Font, r: !Rend, bx: int, by: int, bw: int, bh: int,
-  pad_l: int, pad_r: int, centered: Toggle, p: ptr, n: int, col: uint
+fun ui_draw_fitted_in{bwn,pl,pr:nat}(
+  f: !Font, r: !Rend, bx: int, by: int, bw: int(bwn), bh: int,
+  pad_l: int(pl), pad_r: int(pr), centered: Toggle, p: ptr, n: int, col: uint
 ): void = let
-  val (pf_span | off, cw) = ui_inner_span(airlock_nat(imax(0, bw)), airlock_nat(imax(0, pad_l)), airlock_nat(imax(0, pad_r)))
+  val (pf_span | off, cw) = ui_inner_span(bw, pad_l, pad_r)
   prval SpanFits() = pf_span
   val off_g = airlock_int0(off)
   val cw_g = airlock_int0(cw)
@@ -67,13 +71,13 @@ in
     val cx = iadd(bx, off_g)
     val ty = iadd(by, idiv(isub(bh, font_line_h(f)), 2))
     val () = rend_clip_push(r, cx, by, cw_g, bh)
-    val tw = font_width(f, r, p, n)
-    val tw_n = airlock_nat(imax(0, tw))
+    val tw_n = font_width(f, r, p, n)
     val () =
       if tw_n <= cw then let
         val dx = ui_align_in_span(cw, tw_n, is_on(centered))
         val dx_g = airlock_int0(dx)
       in
+        (* The drawn width carries no meaning here: the text is placed from the box. *)
         seen_int(font_draw(f, r, iadd(cx, dx_g), ty, p, n, col))
       end else let
         val ell_w = font_width(f, r, c_str_ptr("…"), 3)
@@ -86,12 +90,28 @@ in
         end else let
           val fit_n = fit_str_bytes(f, r, p, n, cw_g)
         in
+          (* The drawn width carries no meaning here: nothing follows the cut text. *)
           if igt(fit_n, 0) then seen_int(font_draw(f, r, cx, ty, p, fit_n, col)) else ()
         end
       end
   in
     rend_clip_pop(r)
   end
+end
+
+(* A box of no width draws nothing; a negative padding is rejected visibly, never clamped to 0. *)
+fun ui_draw_fitted_raw(
+  f: !Font, r: !Rend, bx: int, by: int, bw: int, bh: int,
+  pad_l: int, pad_r: int, centered: Toggle, p: ptr, n: int, col: uint
+): void = let
+  val w = airlock_int(bw)
+  val pl = airlock_int(pad_l)
+  val pr = airlock_int(pad_r)
+in
+  if w <= 0 then ()
+  else if pl < 0 then println! ("event=ui_draw_fitted status=rejected reason=negative_pad_left value=", pad_l)
+  else if pr < 0 then println! ("event=ui_draw_fitted status=rejected reason=negative_pad_right value=", pad_r)
+  else ui_draw_fitted_in(f, r, bx, by, w, bh, pl, pr, centered, p, n, col)
 end
 
 implement ui_draw_fitted_text(f, r, bx, by, bw, bh, pad_l, pad_r, centered, text, col) =
@@ -227,6 +247,7 @@ fun code_draw_line_num(f: !Font, r: !Rend, x: int, y: int, h: int, gutter_w: int
   val num_w = font_width_buf(f, r, num_b, num_len)
   val ty = iadd(y, idiv(isub(h, font_line_h(f)), 2))
   val num_x = isub(iadd(x, isub(gutter_w, 6)), num_w)
+  (* The drawn width carries no meaning here: the number is right-aligned by its measured width above. *)
   val () = seen_int(font_draw_buf(f, r, num_x, ty, num_b, num_len, col_muted()))
   val () = buf_free(num_b)
 in

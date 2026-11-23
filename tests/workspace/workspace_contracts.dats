@@ -561,13 +561,45 @@ in
   check(ok)
 end
 
+fun int_text_is(n: int, expected: string): bool = let
+  var b = buf_make(32)
+  val () = buffer_append_integer(b, n)
+  val ok = ieq(c_strcmp(buffer_c_string(b), expected), 0)
+  val () = buf_free(b)
+in ok end
+
+fun filter_case(first: int, second: int, n: int): int = let
+  var b = buf_make(16)
+  val () = buffer_push_byte(b, first)
+  val () = buffer_push_byte(b, second)
+  val () = buffer_push_byte(b, 98)
+  val w = filter_text(b, n)
+  val () = buf_free(b)
+in w end
+
+(* The text-input filter and the buffer helpers keep their hot-path answers and reject visibly. *)
+fun text_filter_contracts(): int = let
+  val ints_ok = int_text_is(0, "0") andalso int_text_is(1205, "1205") andalso int_text_is(~42, "-42")
+    andalso int_text_is(2147483647, "2147483647")
+  val kept_ok = ieq(filter_case(97, 9, 3), 3) andalso ieq(filter_case(97, 1, 3), 2)
+  val reject_ok = ieq(filter_case(97, 27, 3), 0) andalso ieq(filter_case(97, 98, 1000), 0) andalso ieq(filter_case(97, 98, ~1), 0)
+  var p = buf_make(16)
+  val () = buffer_append_string(p, "/a/b.md")
+  val slash_ok = ieq(last_slash(p), 3)
+  val () = buffer_append_string(p, "")
+  val () = buf_clear(p)
+  val () = buffer_append_string(p, "plain")
+  val none_ok = ieq(last_slash(p), 0)
+  val () = buf_free(p)
+in check(ints_ok andalso kept_ok andalso reject_ok andalso slash_ok andalso none_ok) end
+
 fun chrome_and_readable_contracts(): int = let
   val min_ok = ieq(chrome_topbar_h(16), UI_TOPBAR_HEIGHT) andalso ieq(chrome_hdr_h(16), UI_PANE_HEADER_HEIGHT)
   val big_ok = igt(chrome_topbar_h(50), UI_TOPBAR_HEIGHT) andalso igt(chrome_hdr_h(50), UI_PANE_HEADER_HEIGHT)
   val r_sm = ieq(readable_col_w(1400, 20), 850) andalso ieq(readable_col_x(0, 1400, 20), 275)
   val r_lg = igt(readable_col_w(1400, 50), 850) andalso ilt(readable_col_x(0, 1400, 50), 100)
 in
-  check(min_ok andalso big_ok andalso r_sm andalso r_lg)
+  iadd(text_filter_contracts(), check(min_ok andalso big_ok andalso r_sm andalso r_lg))
 end
 
 fun history_contracts(): int = let

@@ -190,7 +190,7 @@ implement draw_image_viewer(f, r, path, ox, oy, pw, ph, c, scratch) = let
   var ih: int = 0
   val tex = ensure_tex(c, path, r, iw, ih)
 in
-  if ine(texture_is_valid(tex), 0) andalso igt(iw, 0) andalso igt(ih, 0) then
+  if texture_is_valid(tex) andalso igt(iw, 0) andalso igt(ih, 0) then
     draw_image_viewer_tex(f, r, path, ox, oy, pw, ph, tex, iw, ih, scratch)
   else
     draw_image_viewer_failed(f, r, path, ox, oy, pw, ph, scratch)

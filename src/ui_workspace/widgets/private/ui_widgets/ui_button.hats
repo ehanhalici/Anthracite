@@ -94,6 +94,7 @@ fun line_edit_draw_box(
   else let
     val () = if ine(mark, cursor) andalso igt(n, 0) then
       line_edit_selection(f, r, x, y, h, pad_l, b, cursor, mark, n) else ()
+    (* The drawn width carries no meaning here: the caret is placed from the cursor, not from it. *)
     val () = seen_int(if igt(n, 0) then font_draw_buf(f, r, iadd(x, pad_l), ty, b, n, col_text()) else 0)
   in
     if is_on(is_focused) then line_edit_caret(f, r, x, y, h, pad_l, b, cursor, n) else ()

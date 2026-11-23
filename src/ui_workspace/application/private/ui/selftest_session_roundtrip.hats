@@ -341,7 +341,7 @@ implement app_selftest(r, root) = let
   val lp_ok = selftest_live_preview_heading(r)
   val chrome_ok = selftest_tabs(d1)
   val contain_ok = selftest_ui_containment(r)
-  val files_ok = if ieq(selftest_files(root),1) andalso ieq(editor_fsm_selftest(),1)
+  val files_ok = if ieq(selftest_files(root),1) andalso editor_fsm_selftest()
     andalso ieq(selftest_embed_navigation(root),1) then 1 else 0
   val () = selftest_draw(r, doc, cache, vault, scratch)
   val () = buf_free(d1)
