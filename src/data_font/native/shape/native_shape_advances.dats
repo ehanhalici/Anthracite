@@ -20,9 +20,14 @@ fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,m: 
     val core=glyph_storage_core(s,at) and p=glyph_storage_position(s,at) and links=glyph_storage_links(s,at)
     val ()=glyph_storage_set_position(s,at,cleared(m,core,p))
   in walk(left-1,s,meta,m,links.next) end
+fun walk_live{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,m: !GlyphMetadata,node: GlyphLink(n)): bool = let
+  val live=airlock_int(meta.live)
+in if live >= 0 then walk(live,s,meta,m,node)
+  else let val ()=println! ("event=native_shape_clear_advances status=rejected reason=negative_live_count")
+  in false end end
 fun started{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,m: !GlyphMetadata): bool = case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),s,meta,m,~1)
-  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),s,meta,m,first)
+  | ~GlyphLinkEnd() => walk_live(s,meta,m,~1)
+  | ~GlyphLinkAt(first) => walk_live(s,meta,m,first)
   | ~GlyphLinkBad() => false
 implement native_shape_clear_advances(cache,p) = let
   val+ NativeShapeCache(m,sub,pos,face,plans)=cache

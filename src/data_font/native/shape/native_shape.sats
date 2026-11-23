@@ -17,7 +17,7 @@ fun native_shape_plan_dispose(plan: NativeShapePlan): void
 fun native_shape_plan_take(b: !Buf,cache: !NativeShapeCache,request: OtShapeRequest,masks: OtShapeMasks): NativeShapePlanRead
 fun native_shape_plan_keep(cache: !NativeShapeCache,plan: NativeShapePlan): void
 fun native_shape_plans_dispose(plans: NativePlanCache): void
-fun native_shape_plans_count(cache: !NativeShapeCache): int
+fun native_shape_plans_count(cache: !NativeShapeCache): [n:nat] int(n)
 fun native_shape_text_parse(b: !Buf,info: SfntInfo,plan: !NativeShapePlan,normalization: !NormalizationData,
   mcm: !PropertyMap(9),source: !ScalarText): NativeShapeTextRead
 fun native_shape_text_dispose(text: NativeShapeText): void
