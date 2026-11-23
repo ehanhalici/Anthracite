@@ -13,10 +13,14 @@ fun list_valid {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,i: int,previous: int,g
     if ile(gid,previous) orelse ige(gid,glyphs) then false
     else list_valid(n-1,b,s,iadd(i,1),gid,glyphs) end
 
-fun parse_list(b: !Buf,s: OtSpan,count: int,glyphs: int): OtCoverageRead =
-  if not(ot_rows_fit(s,4,count,2)) then CoverageRejected(ot_error(OtBounds(),s))
-  else if not(list_valid(airlock_nat(count),b,s,0,~1,glyphs)) then CoverageRejected(ot_error(OtOrder(),s))
-  else let val t=airlock_nat(count) in CoverageAccepted(@{span=s,encoding=OtList(),count=count,total=t}) end
+fun bad_count(s: OtSpan): OtCoverageRead = let
+  val () = println!("event=coverage status=rejected reason=count_outside_file")
+in CoverageRejected(ot_error(OtBounds(),s)) end
+fun parse_list {c:int | c >= ~1} (b: !Buf,s: OtSpan,count: int(c),glyphs: int): OtCoverageRead =
+  if count < 0 then bad_count(s)
+  else if not(ot_rows_fit(s,4,count,2)) then CoverageRejected(ot_error(OtBounds(),s))
+  else if not(list_valid(count,b,s,0,~1,glyphs)) then CoverageRejected(ot_error(OtOrder(),s))
+  else CoverageAccepted(@{span=s,encoding=OtList(),count=count,total=count})
 
 fun ranges_count {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,i: int,
   previous: int,total: int,glyphs: int): int =
@@ -25,12 +29,14 @@ fun ranges_count {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,i: int,
     else if ine(row.value,total) then ~2
     else ranges_count(n-1,b,s,iadd(i,1),row.last,iadd(total,iadd(isub(row.last,row.first),1)),glyphs) end
 
-fun parse_ranges(b: !Buf,s: OtSpan,count: int,glyphs: int): OtCoverageRead =
-  if not(ot_rows_fit(s,4,count,6)) then CoverageRejected(ot_error(OtBounds(),s)) else let
-    val total=ranges_count(airlock_nat(count),b,s,0,~1,0,glyphs)
-  in if ieq(total,~1) then CoverageRejected(ot_error(OtOrder(),s))
-    else if ieq(total,~2) then CoverageRejected(ot_error(OtCoverageIndex(),s))
-    else let val t=airlock_nat(total) in CoverageAccepted(@{span=s,encoding=OtRanges(),count=count,total=t}) end end
+fun parse_ranges {c:int | c >= ~1} (b: !Buf,s: OtSpan,count: int(c),glyphs: int): OtCoverageRead =
+  if count < 0 then bad_count(s)
+  else if not(ot_rows_fit(s,4,count,6)) then CoverageRejected(ot_error(OtBounds(),s)) else let
+    val total=airlock_int(ranges_count(count,b,s,0,~1,0,glyphs))
+  in if total >= 0 then CoverageAccepted(@{span=s,encoding=OtRanges(),count=count,total=total})
+    else if total = ~1 then CoverageRejected(ot_error(OtOrder(),s))
+    else if total = ~2 then CoverageRejected(ot_error(OtCoverageIndex(),s))
+    else bad_count(s) end
 
 fun parse_encoding(b: !Buf,s: OtSpan,glyphs: int): OtCoverageRead =
   case+ ot_encoding_of(ot_u16(b,s,0)) of
