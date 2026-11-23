@@ -86,10 +86,10 @@ in merged end
 (* A segment of a source of at most WRAP_PREFIX_MAX_SOURCE_BYTES is shorter than that: a longer one is a broken segmentation (false). *)
 fun segment_step{c,d:nat}(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
   source: !Buf,flags: !BufN(c),advances: !BufN(d),base: int,finish: int,options: FontSpanOptions): bool = let
-  (* clamp: the segment window is empty when its end does not pass its base *)
-  val seg_len=airlock_int(imax(0,isub(finish,base)))
+  val seg_len=airlock_int(isub(finish,base))
 in if seg_len >= 0 then (if seg_len <= 536870910 then merged_segment(flags,advances,segment_tables(f,assets,cache,source,base,seg_len,options),base,finish)
-  else false) else false end
+  else false)
+  else let val ()=println! ("event=font_text_wrap_metrics status=rejected reason=inverted_segment") in false end end
 (* left is the number of source bytes past base; a segment ends at a mandatory
    break, so the cursor advances by a proven positive step. False when a segment does not fit the tables. *)
 fun segments{n,c,d:nat} .<n>. (left: int(n),f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,

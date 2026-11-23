@@ -47,9 +47,9 @@ fun cluster_add{c,d,L,b:nat | L+1 <= c; 4*L+4 <= d; b <= L}(v: GlyphView,flags: 
   val x=airlock_int(a)
 in if x >= 0 then (if x < b then cluster_interior(b-x-1,flags,x+1) else ()) else () end
 fun cluster_advance{c,d,L:nat | L+1 <= c; 4*L+4 <= d}(v: GlyphView,flags: !BufN(c),advances: !BufN(d),length: int(L)): void = let
-  (* clamp: the cluster start is clipped to the source window; an inverted interval is skipped just below *)
-  val a=imax(0,v.core.sourceStart) val b=airlock_int(imin(length,v.core.sourceEnd))
-in if ile(b,a) then () else if b >= 0 then (if b <= length then cluster_add(v,flags,advances,length,a,b) else ()) else () end
+  val a=v.core.sourceStart val b=airlock_int(imin(length,v.core.sourceEnd))
+in if ilt(a,0) then println! ("event=font_span_advances status=rejected reason=negative_cluster_start")
+  else if ile(b,a) then () else if b >= 0 then (if b <= length then cluster_add(v,flags,advances,length,a,b) else ()) else () end
 fun advances_walk{c,d,L,n:nat | L+1 <= c; 4*L+4 <= d} .<n>. (left: int(n),p: !GlyphPositioned(1),node: int,
   flags: !BufN(c),advances: !BufN(d),length: int(L)): void =
   if left = 0 then () else let val v=glyph_position_query(p,node)

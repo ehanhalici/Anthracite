@@ -1,6 +1,7 @@
 fun document_scaled(value: int,px: int,units: int): int =
-  (* clamp: a negative face metric scales to zero (no extent) rather than a negative pixel size *)
-  idiv(iadd(imul(imax(0,value),px),isub(units,1)),units)
+  if ilt(value,0) then let
+    val ()=println! ("event=font_document_metrics status=rejected reason=negative_face_metric value=",value) in 0 end
+  else idiv(iadd(imul(value,px),isub(units,1)),units)
 fun document_face(info: SfntMetadata,px: int): FontDocumentMetrics =
   if not(info.present) then @{ascent=0,descent=0,height=0}
   else let val face=info.info val a=document_scaled(face.ascender,px,face.units)
