@@ -8,7 +8,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
-fun attached(parent: int): GlyphPosition = @{xAdvance=0,yAdvance=0,xOffset= ~5,yOffset=7,
+fun attached(parent: GlyphLinkId): GlyphPosition = @{xAdvance=0,yAdvance=0,xOffset= ~5,yOffset=7,
   attachment=AttachmentMark(),parent=parent,anchorX=3,anchorY=4}
 fun cascade(run: GlyphRun(2),errors: &int >> _): GlyphRun(2) = let
   val run=run_test_take(glyph_run_set_position(run,1,attached(0)),run_test_updated,errors)

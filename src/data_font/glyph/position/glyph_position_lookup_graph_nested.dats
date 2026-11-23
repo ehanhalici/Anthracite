@@ -13,5 +13,8 @@ fun walk{n,f:nat} .<f>. (left: int(f),b: !Buf,g: !OtPositionGraph,m: !GlyphMetad
     | GraphContinue() => walk(left-1,b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,event.depth,remaining) end
 implement glyph_position_lookup_graph_nested(b,g,m,s,meta,scale,c,selection,d,lookup,node,parents,w,stack,map,remaining) = let
   val ok=glyph_position_lookup_graph_stack_set(stack,0,glyph_position_lookup_graph_enter(lookup,node))
-in if ok then walk(airlock_nat(imax(0,remaining)),b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,0,remaining)
-  else @{status=PositionReference(),next= ~1,matched=false} end
+  val budget=airlock_int(remaining)
+in if not(ok) then @{status=PositionReference(),next= ~1,matched=false}
+  else if budget < 0 then let val ()=glyph_position_live_log("glyph_position_lookup_graph_nested_budget")
+    in @{status=PositionCapacity(),next= ~1,matched=false} end
+  else walk(budget,b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,0,remaining) end

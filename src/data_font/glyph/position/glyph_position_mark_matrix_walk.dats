@@ -25,9 +25,9 @@ fun adopted{n:nat}(m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,sele
   case+ glyph_storage_node(s,v.node) of
   | ~GlyphNodeAbsent() => @{status=PositionReference(),node= ~1}
   | ~GlyphNodeAt(found) => @{status=PositionReady(),node=if glyph_position_is_mark(m,v.core)
-      andalso glyph_pass_selected(selection,v.core.mask) andalso glyph_position_mark_affinity(s,meta,node,found) then v.node else ~1}
+      andalso glyph_pass_selected(selection,v.core.mask) andalso glyph_position_mark_affinity(s,meta,node,found) then found else ~1}
 fun parent{n:nat}{kind:int}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  domain: GposMarkMatrixDomain(kind),f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),base: int): GlyphMarkParent = case+ domain of
+  domain: GposMarkMatrixDomain(kind),f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),base: GlyphLinkId): GlyphMarkParent = case+ domain of
   | MarkToBase() => @{status=PositionReady(),node=base}
   | MarkToMark() => let val v=glyph_neighbor_search(b,m,s,meta,glyph_position_mark_flags(f),set,node,GlyphBackward())
     in case+ v.status of | NeighborFound() => adopted(m,s,meta,selection,node,v)
@@ -37,21 +37,21 @@ fun parent{n:nat}{kind:int}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: 
       | NeighborReference() => @{status=PositionReference(),node= ~1} end
 fun candidate{n:nat}{kind:int}(b: !Buf,t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,
   s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,
-  c: !GlyphPositionCache(n),domain: GposMarkMatrixDomain(kind),node: GlyphNode(n),base: int,core: GlyphCore): GlyphMarkStep =
+  c: !GlyphPositionCache(n),domain: GposMarkMatrixDomain(kind),node: GlyphNode(n),base: GlyphLinkId,core: GlyphCore): GlyphMarkStep =
   if glyph_position_eligible(b,metadata,f,set,selection,core)
   then let val p=parent(b,metadata,s,meta,domain,f,set,selection,node,base) in
     if glyph_position_ready(p.status) then glyph_position_mark_matrix_step(b,t,metadata,s,meta,scale,c,node,p.node)
     else @{status=p.status,matched=false} end
   else @{status=PositionReady(),matched=false}
 fun next_base{n:nat}{kind:int}(b: !Buf,t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,s: !GlyphStorage(n),
-  selection: GlyphSelection,node: int,base: int,core: GlyphCore,previous: GlyphLink(n)): int =
+  selection: GlyphSelection,node: GlyphLinkId,base: GlyphLinkId,core: GlyphCore,previous: GlyphLink(n)): GlyphLinkId =
   if glyph_position_is_mark(metadata,core) then base
   else if not(glyph_pass_selected(selection,core.mask)) then base
   else if glyph_position_mark_base_accept(metadata,s,core,previous) orelse gpos_mark_matrix_target(b,t,core.glyph) then node
   else base
 fun walk{n:nat}{kind:int}{k:nat} .<k>. (left: int(k),b: !Buf,t: !GposMarkMatrix(kind),
   metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,
-  selection: GlyphSelection,c: !GlyphPositionCache(n),domain: GposMarkMatrixDomain(kind),node: GlyphLink(n),base: int,matches: &int >> _): GlyphPositionStatus =
+  selection: GlyphSelection,c: !GlyphPositionCache(n),domain: GposMarkMatrixDomain(kind),node: GlyphLink(n),base: GlyphLinkId,matches: &int >> _): GlyphPositionStatus =
   if node < 0 then PositionReady()
   else if left = 0 then PositionReference()
   else case+ glyph_run_live(s,meta,node) of
@@ -65,7 +65,8 @@ fun walk{n:nat}{kind:int}{k:nat} .<k>. (left: int(k),b: !Buf,t: !GposMarkMatrix(
     else walk(left-1,b,t,metadata,s,meta,scale,f,set,selection,c,domain,links.next,next,matches) end
 implement glyph_position_mark_matrix_walk(b,t,m,s,meta,scale,f,set,selection,c,matches) = let
   val+ GposMarkMatrix(domain,info,a,d)=t
-in case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),b,t,m,s,meta,scale,f,set,selection,c,domain,~1,~1,matches)
-  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),b,t,m,s,meta,scale,f,set,selection,c,domain,first,~1,matches)
+  val live=airlock_int(meta.live)
+in if live < 0 then glyph_position_live_rejected("glyph_position_mark_matrix_walk") else case+ glyph_storage_link(s,meta.head) of
+  | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,scale,f,set,selection,c,domain,~1,~1,matches)
+  | ~GlyphLinkAt(first) => walk(live,b,t,m,s,meta,scale,f,set,selection,c,domain,first,~1,matches)
   | ~GlyphLinkBad() => PositionReference() end

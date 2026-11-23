@@ -28,7 +28,7 @@ fun paired{n:nat}(b: !Buf,t: !GposPairs,s: !GlyphStorage(n),scale: GlyphScale,c:
   | ~GlyphNodeAbsent() => @{status=PositionReference(),next= ~1,matched=false}
   | ~GlyphNodeAt(at) => glyph_position_pair_apply(b,t,s,scale,c,node,at,core)
 fun linked{n:nat}(b: !Buf,t: !GposCursive,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),
-  f: OtLookupFlags,d: GlyphPositionDirection,first: int,second: GlyphNode(n),next: int): GlyphPairStep = case+ glyph_storage_node(s,first) of
+  f: OtLookupFlags,d: GlyphPositionDirection,first: int,second: GlyphNode(n),next: GlyphLinkId): GlyphPairStep = case+ glyph_storage_node(s,first) of
   | ~GlyphNodeAbsent() => @{status=PositionReference(),next=next,matched=false}
   | ~GlyphNodeAt(at) => let val a=glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,at,second)
     in @{status=a.status,next=next,matched=a.matched} end

@@ -24,7 +24,7 @@ fun paired{n:nat}(b: !Buf,t: !GposPairs,s: !GlyphStorage(n),scale: GlyphScale,ca
   | ~GlyphNodeAt(at) => glyph_position_pair_apply(b,t,s,scale,cache,node,at,core)
 fun chosen{n:nat}(b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(n),node: GlyphNode(n),
-  core: GlyphCore,next: int): GlyphPairStep = let val neighbor=glyph_neighbor_search(b,metadata,s,meta,f,set,node,GlyphForward())
+  core: GlyphCore,next: GlyphLinkId): GlyphPairStep = let val neighbor=glyph_neighbor_search(b,metadata,s,meta,f,set,node,GlyphForward())
 in case+ neighbor.status of
   | NeighborFound() => if glyph_pass_selected(selection,neighbor.core.mask)
     then paired(b,t,s,scale,cache,node,neighbor.node,core)
@@ -35,7 +35,7 @@ in case+ neighbor.status of
   | NeighborNode() => @{status=PositionReference(),next= ~1,matched=false} end
 fun candidate{n:nat}(b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(n),node: GlyphNode(n),
-  core: GlyphCore,next: int): GlyphPairStep =
+  core: GlyphCore,next: GlyphLinkId): GlyphPairStep =
   if glyph_position_eligible(b,metadata,f,set,selection,core)
   then chosen(b,t,metadata,s,meta,scale,f,set,selection,cache,node,core,next)
   else @{status=PositionReady(),next=next,matched=false}
@@ -54,4 +54,6 @@ fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,t: !GposPairs,metadata: !GlyphMeta
   in if not(glyph_position_ready(status)) then status
     else walk(left-1,b,t,metadata,s,meta,scale,f,set,selection,cache,next,matches) end
 implement glyph_position_pair_walk(b,t,m,s,meta,scale,f,set,selection,cache,matches) =
-  walk(airlock_nat(meta.live),b,t,m,s,meta,scale,f,set,selection,cache,meta.head,matches)
+  let val live=airlock_int(meta.live) in
+  if live < 0 then glyph_position_live_rejected("glyph_position_pair_walk")
+  else walk(live,b,t,m,s,meta,scale,f,set,selection,cache,meta.head,matches) end

@@ -21,7 +21,7 @@ fun table(b: !Buf): GposCursive = case+ gpos_cursive_parse(b,position_test_span(
   | ~CursiveRejected(e) => cursive_position_test_failed() | ~CursiveAccepted(t) => t
 fun flags(root: CursiveTestRoot): OtLookupFlags = @{rtl=case+ root of | FirstRoot() => false | LastRoot() => true,
   ignoreBase=false,ignoreLigature=false,ignoreMarks=false,useMarkSet=false,attachment=0}
-fun cursive(parent: int,y: int): GlyphPosition = @{xAdvance=0,yAdvance=0,xOffset=0,yOffset=y,
+fun cursive(parent: GlyphLinkId,y: int): GlyphPosition = @{xAdvance=0,yAdvance=0,xOffset=0,yOffset=y,
   attachment=AttachmentCursive(),parent=parent,anchorX=0,anchorY=0}
 fun check(d: GlyphPositionDirection,root: CursiveTestRoot,xa: int,xc: int,xoa: int,xoc: int,ya: int,yc: int): int = let
   val b=position_test_fixture("0001 000E 0002 0000 0016 001C 0000 0001 0002 0005 0006 0001 0064 00C8 0002 012C 0190 0007",TestBaseClasses())

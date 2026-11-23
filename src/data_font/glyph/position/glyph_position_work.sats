@@ -4,6 +4,9 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 fun glyph_position_ready(status: GlyphPositionStatus): bool
+(* Logs a visible rejection (a run whose live count is negative cannot be walked) and returns PositionReference. *)
+fun glyph_position_live_log(event: string): void
+fun glyph_position_live_rejected(event: string): GlyphPositionStatus
 fun glyph_position_checked(value: llint): GlyphCoordinate
 fun glyph_position_sum(first: int,second: int): GlyphCoordinate
 fun glyph_position_change(xa: GlyphCoordinate,ya: GlyphCoordinate,xo: GlyphCoordinate,yo: GlyphCoordinate,

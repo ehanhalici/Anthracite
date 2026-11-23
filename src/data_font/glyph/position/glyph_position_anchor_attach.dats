@@ -8,7 +8,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
-fun attached(old: GlyphPosition,parent: int,x: int,y: int): GlyphPosition =
+fun attached(old: GlyphPosition,parent: GlyphLinkId,x: int,y: int): GlyphPosition =
   @{xAdvance=old.xAdvance,yAdvance=old.yAdvance,xOffset=x,yOffset=y,
     attachment=AttachmentMark(),parent=parent,anchorX=0,anchorY=0}
 implement glyph_position_anchor_attach(b,s,c,cross,node,parent,mark,target) =

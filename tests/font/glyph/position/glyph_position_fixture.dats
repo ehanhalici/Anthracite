@@ -58,11 +58,12 @@ in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() |
 implement position_test_mask(p,node,mask) = let val+ PositionAccumulating(run,scale)=p
   val+ GlyphRun(phase,meta,s)=run
 in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => mask_at(s,at,mask) end
-fun create(b: !Buf,size: int,errors: &int >> _): GlyphPositioned(0) =
-  case+ glyph_run_make(3,128,imul(size,2),size) of
+fun create(b: !Buf,size: int,errors: &int >> _): GlyphPositioned(0) = let val n=airlock_int(size) in
+  if n < 0 then let val ()=println! ("event=position_fixture status=rejected reason=negative_size") in position_fixture_failed() end
+  else case+ glyph_run_make(3,128,imul(size,2),size) of
     | ~GlyphRunRejected(status) => position_fixture_failed()
-    | ~GlyphRunCreated(run) => PositionAccumulating(glyph_run_position(glyph_run_substitute(append(airlock_nat(size),run,b,0,errors))),
-        @{units=1024,xPpem=16,yPpem=16})
+    | ~GlyphRunCreated(run) => PositionAccumulating(glyph_run_position(glyph_run_substitute(append(n,run,b,0,errors))),
+        @{units=1024,xPpem=16,yPpem=16}) end
 implement position_test_run(words,errors) = let
   val b=ot_fixture_words(words)
   val size=idiv(isub(buf_len(b),8),2)

@@ -10,7 +10,8 @@ fun walk{n,r:nat} .<r>. (left: int(r),m: !GlyphMetadata,s: !GlyphStorage(n),meta
     val ()=glyph_position_parents_set(parents,at,previous)
     val keep=not(glyph_position_is_mark(m,core)) andalso glyph_pass_selected(selection,core.mask)
   in walk(left-1,m,s,meta,selection,parents,links.next,pick{n}(keep,at,previous)) end
-implement glyph_position_lookup_graph_parents(m,s,meta,selection,parents) = case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),m,s,meta,selection,parents,~1,~1)
-  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),m,s,meta,selection,parents,first,~1)
-  | ~GlyphLinkBad() => PositionReference()
+implement glyph_position_lookup_graph_parents(m,s,meta,selection,parents) = let val live=airlock_int(meta.live) in
+  if live < 0 then glyph_position_live_rejected("glyph_position_lookup_graph_parents") else case+ glyph_storage_link(s,meta.head) of
+  | ~GlyphLinkEnd() => walk(live,m,s,meta,selection,parents,~1,~1)
+  | ~GlyphLinkAt(first) => walk(live,m,s,meta,selection,parents,first,~1)
+  | ~GlyphLinkBad() => PositionReference() end

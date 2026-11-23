@@ -25,10 +25,11 @@ fun walk{n,k,w,o,m:nat | 4*(o+w) <= m} .<k>. (left: int(k),b: !Buf,md: !GlyphMet
     val links=glyph_storage_links(s,at)
   in if marked(b,md,s,h,nodes,ranks,o,wd,at,rank) then walk(left-1,b,md,s,meta,h,nodes,ranks,o,wd,links.next,rank) else PositionReference() end
 fun walked{n,w,o,m:nat | 4*(o+w) <= m}(b: !Buf,md: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,h: OtLookupInfo(2),
-  nodes: !BufN(m),ranks: !BufN(m),o: int(o),wd: int(w),rank: &int >> _): GlyphPositionStatus = case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),b,md,s,meta,h,nodes,ranks,o,wd,~1,rank)
-  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),b,md,s,meta,h,nodes,ranks,o,wd,first,rank)
-  | ~GlyphLinkBad() => PositionReference()
+  nodes: !BufN(m),ranks: !BufN(m),o: int(o),wd: int(w),rank: &int >> _): GlyphPositionStatus = let val live=airlock_int(meta.live) in
+  if live < 0 then glyph_position_live_rejected("glyph_position_lookup_graph_map_build") else case+ glyph_storage_link(s,meta.head) of
+  | ~GlyphLinkEnd() => walk(live,b,md,s,meta,h,nodes,ranks,o,wd,~1,rank)
+  | ~GlyphLinkAt(first) => walk(live,b,md,s,meta,h,nodes,ranks,o,wd,first,rank)
+  | ~GlyphLinkBad() => PositionReference() end
 (* Row index of the lookup: its row [index*w, index*w+w) lies inside the cells because index < l. *)
 fun tables{n,k,i,l,w,c:nat | i <= k; k <= l} .<k-i>. (pf: MUL(l,w,c) | index: int(i),b: !Buf,t: !OtPositionGraphEntries(k,k),
   md: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(4*c+4),ranks: !BufN(4*c+4),counts: !BufN(4*l+4),

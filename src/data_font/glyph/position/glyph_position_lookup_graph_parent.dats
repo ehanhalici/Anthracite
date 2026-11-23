@@ -22,4 +22,6 @@ fun required(p: !OtPositionPayload): bool = case+ p of | PositionPayloadBase(t) 
   | PositionPayloadCursive(t) => false | PositionPayloadMark(t) => false
 implement glyph_position_lookup_graph_parent(b,p,m,s,meta,node,parents,remaining) =
   if not(required(p)) then @{status=PositionReady(),node= ~1}
-  else walk(airlock_nat(meta.live),b,p,m,s,meta,glyph_position_parents_get(parents,node),parents,remaining)
+  else let val live=airlock_int(meta.live) in
+    if live < 0 then let val ()=glyph_position_live_log("glyph_position_lookup_graph_parent") in @{status=PositionReference(),node= ~1} end
+    else walk(live,b,p,m,s,meta,glyph_position_parents_get(parents,node),parents,remaining) end

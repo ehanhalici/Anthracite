@@ -15,7 +15,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_cursive_work.sats"
 fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,c: !GlyphPositionCache(n),
-  cursor: int,previous: int,parent: int,y: int): GlyphPositionStatus =
+  cursor: GlyphLinkId,previous: GlyphLinkId,parent: GlyphLinkId,y: int): GlyphPositionStatus =
   if ieq(cursor,parent) then PositionReady()
   else if left = 0 then PositionReference()
   else case+ glyph_run_live(s,meta,cursor) of
@@ -30,4 +30,6 @@ fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,c: 
 implement glyph_position_cursive_reverse(s,meta,c,child,parent) = let val p=glyph_position_cache_get(c,child) in
   case+ p.attachment of | AttachmentNone() => PositionReady() | AttachmentMark() => PositionReady()
   | AttachmentCursive() => let val ()=glyph_position_cache_set(c,child,glyph_position_cursive_detached(p))
-    in walk(airlock_nat(meta.live),s,meta,c,p.parent,child,parent,p.yOffset) end end
+    in let val live=airlock_int(meta.live) in
+      if live < 0 then glyph_position_live_rejected("glyph_position_cursive_reverse")
+      else walk(live,s,meta,c,p.parent,child,parent,p.yOffset) end end end

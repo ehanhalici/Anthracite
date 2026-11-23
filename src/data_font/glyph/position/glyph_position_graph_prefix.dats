@@ -25,7 +25,8 @@ fun walk{n,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
     val ()=glyph_position_graph_set_origin(g,at,origin)
     val links=glyph_storage_links(s,at)
   in walk(left-1,s,meta,cache,g,d,links.next,next) end
-implement glyph_position_graph_prefix(s,meta,c,g,d) = case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),s,meta,c,g,d,~1,@{x=0LL,y=0LL})
-  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),s,meta,c,g,d,first,@{x=0LL,y=0LL})
-  | ~GlyphLinkBad() => PositionReference()
+implement glyph_position_graph_prefix(s,meta,c,g,d) = let val live=airlock_int(meta.live) in
+  if live < 0 then glyph_position_live_rejected("glyph_position_graph_prefix") else case+ glyph_storage_link(s,meta.head) of
+  | ~GlyphLinkEnd() => walk(live,s,meta,c,g,d,~1,@{x=0LL,y=0LL})
+  | ~GlyphLinkAt(first) => walk(live,s,meta,c,g,d,first,@{x=0LL,y=0LL})
+  | ~GlyphLinkBad() => PositionReference() end

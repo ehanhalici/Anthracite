@@ -29,7 +29,7 @@ fun glyph_position_lookup_graph_map_make(lookups: int,used: int,cells: int): Gly
 fun glyph_position_lookup_graph_map_dispose(map: GlyphPositionLookupGraphMap): void
 fun glyph_position_lookup_graph_map_build{n:nat}(b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,map: !GlyphPositionLookupGraphMap): GlyphPositionStatus
-fun glyph_position_lookup_graph_map_node(map: !GlyphPositionLookupGraphMap,lookup: int,node: int,sequence: int): int
+fun glyph_position_lookup_graph_map_node(map: !GlyphPositionLookupGraphMap,lookup: int,node: int,sequence: int): GlyphLinkId
 (* Mark (lookup,node) active: false when it is outside the map or already active (a cycle). *)
 fun glyph_position_lookup_graph_map_enter(map: !GlyphPositionLookupGraphMap,lookup: int,node: int): bool
 (* Clear the mark: false when (lookup,node) is outside the map. *)
@@ -49,7 +49,7 @@ fun glyph_position_lookup_graph_step{n:nat}(b: !Buf,g: !OtPositionGraph,m: !Glyp
   scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,lookup: int,node: GlyphNode(n),
   parents: !GlyphPositionParents(n),w: !GlyphContextWindow,remaining: &int >> _): GlyphPositionLookupGraphStep
 fun glyph_position_lookup_graph_completed(result: GlyphPairStep): GlyphPositionLookupGraphStep
-fun glyph_position_lookup_graph_failed(status: GlyphPositionStatus,next: int): GlyphPositionLookupGraphStep
+fun glyph_position_lookup_graph_failed(status: GlyphPositionStatus,next: GlyphLinkId): GlyphPositionLookupGraphStep
 fun glyph_position_lookup_graph_window_status(status: GlyphWindowStatus): GlyphPositionStatus
 fun glyph_position_lookup_graph_event_fault(status: GlyphPositionStatus): GlyphPositionLookupGraphEvent
 fun glyph_position_lookup_graph_event_continue(depth: int): GlyphPositionLookupGraphEvent
