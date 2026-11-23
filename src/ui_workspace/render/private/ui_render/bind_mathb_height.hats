@@ -5,8 +5,8 @@ fun bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(f: !Font, r: !Rend, d: !DocO
   val old_h = doc_node_height_at(d, i)
   val () = if ine(old_h, dh) then doc_bump_ver(d) else ()
 in
-  doc_set(d, i, NF_HEIGHT, dh);
-  doc_set(d, i, NF_AUX, dh)
+  doc_set_at(d, i, NF_HEIGHT, dh);
+  doc_set_at(d, i, NF_AUX, dh)
 end
 
 fun bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font,d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int, shown: !Buf): void =
@@ -119,7 +119,7 @@ fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (d
         val estimate=if is_kind(k,KEmbed) then iadd(imul(lh,EMBED_ESTIMATED_LINES),EMBED_FRAME_PADDING_PIXELS)
           else if is_kind(k,KMathb) then doc_math_block_height(lh) else imul(lh,EMBED_ESTIMATED_LINES)
       in if media_in_view(d,nx) andalso not(is_on(doc_node_hidden_at(d,nx))) andalso ile(doc_node_height_at(d,nx),0) then
-        (doc_set(d,nx,NF_HEIGHT,estimate);doc_set(d,nx,NF_AUX,estimate);doc_bump_ver(d)) else () end)
+        (doc_set_at(d,nx,NF_HEIGHT,estimate);doc_set_at(d,nx,NF_AUX,estimate);doc_bump_ver(d)) else () end)
   in seed_media_index(d,index,i+1,w,lh) end
 fun seed_media_all{nD1,tD1:nat}{c:nat}(d: !DocOf(nD1, tD1),index: !BufN(c),lh: int): void = let
   val w=bufn_len(index)/4

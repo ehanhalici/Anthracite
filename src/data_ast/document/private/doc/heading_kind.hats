@@ -252,36 +252,6 @@ implement doc_node_y_at(d, i) =
       fold@(d); y
     end
 
-implement doc_node_kind(d, i) = kind_of(node_field_get(d, i, NF_KIND))
-implement doc_node_start(d, i) = node_field_get(d, i, NF_START)
-implement doc_node_end(d, i) = node_field_get(d, i, NF_END)
-implement doc_node_depth(d, i) = node_field_get(d, i, NF_DEPTH)
-implement doc_node_collapsed(d, i) = toggle_of(ieq(node_field_get(d, i, NF_COLLAPSED), 1))
-implement doc_node_height(d, i) =
-  case+ d of
-  | @DOC(s) => let
-      val h = layout_node_height(s.lay, i, idiv(buf_len(s.lines), 4))
-    in
-      fold@(d); h
-    end
-implement doc_node_parent(d, i) = node_field_get(d, i, NF_PARENT)
-implement doc_node_hidden(d, i) = toggle_of(ieq(node_field_get(d, i, NF_HIDDEN), 1))
-implement doc_node_aux(d, i) = node_field_get(d, i, NF_AUX)
-implement doc_node_y(d, i) =
-  case+ d of
-  | @DOC(s) => let
-      val y = layout_node_y(s.lay, i, idiv(buf_len(s.lines), 4))
-    in
-      fold@(d); y
-    end
-
-implement doc_node_first_child(d, i) = node_field_get(d, i, NF_FIRST_CHILD)
-implement doc_node_next_sib(d, i) = node_field_get(d, i, NF_NEXT_SIB)
-implement doc_node_cstart(d, i) = node_field_get(d, i, NF_CSTART)
-implement doc_node_cend(d, i) = node_field_get(d, i, NF_CEND)
-implement doc_node_subend(d, i) = node_field_get(d, i, NF_SUBEND)
-implement doc_node_flags(d, i) = node_field_get(d, i, NF_FLAGS)
-
 fun doc_node_set_height_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), h: int): void = let
   val line_count = d_nlines(d)
   val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
@@ -314,26 +284,4 @@ in
   case+ node_ix(n, node) of
   | ~None_vt() => ()
   | ~Some_vt(k) => doc_node_set_y_at(d, k, y)
-end
-
-implement doc_get(d, i, f) = let
-  val n = doc_node_count(d)
-in
-  case+ node_ix(n, i) of
-  | ~Some_vt(k) =>
-      if ieq(f, NF_HEIGHT) then doc_node_height_at(d, k)
-      else if ieq(f, NF_Y) then doc_node_y_at(d, k)
-      else node_field_get(d, i, f)
-  | ~None_vt() => node_field_get(d, i, f)
-end
-
-implement doc_set(d, i, f, v) = let
-  val n = doc_node_count(d)
-in
-  case+ node_ix(n, i) of
-  | ~Some_vt(k) =>
-      if ieq(f, NF_HEIGHT) then doc_node_set_height_at(d, k, v)
-      else if ieq(f, NF_Y) then doc_node_set_y_at(d, k, v)
-      else node_field_set(d, i, f, v)
-  | ~None_vt() => node_field_set(d, i, f, v)
 end

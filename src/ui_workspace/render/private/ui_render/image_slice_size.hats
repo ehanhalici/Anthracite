@@ -56,8 +56,8 @@ fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(
   val old_h = doc_node_height_at(d, i)
   val () = if ine(old_h, dh) then doc_bump_ver(d) else ()
 in
-  doc_set(d, i, NF_HEIGHT, dh);
-  doc_set(d, i, NF_AUX, dh)
+  doc_set_at(d, i, NF_HEIGHT, dh);
+  doc_set_at(d, i, NF_AUX, dh)
 end
 
 datatype EmbedScope = EmbedWhole | EmbedAnchored
@@ -140,7 +140,7 @@ fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(f: !Font, d: !DocOf(nD1, tD1
   val old_h = doc_node_height_at(d, i)
   val () = if ige(dh,0) andalso ine(old_h, dh) then doc_bump_ver(d) else ()
 in
-  if ige(dh,0) then (doc_set(d,i,NF_HEIGHT,dh); doc_set(d,i,NF_AUX,dh)) else ()
+  if ige(dh,0) then (doc_set_at(d,i,NF_HEIGHT,dh); doc_set_at(d,i,NF_AUX,dh)) else ()
 end
 
 fun adopt_media_path(hit: bool, found: Buf, shown: &Buf >> _): void =

@@ -344,8 +344,8 @@ fun reveal_loop{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i:
   if i >= n then ()
   else let
     val () =
-      if is_on(doc_node_collapsed_at(d,i)) andalso ige(off,doc_node_fold_body_start(d,i))
-        andalso ilt(off,doc_node_fold_end(d,i)) then doc_toggle(d, i) else ()
+      if is_on(doc_node_collapsed_at(d,i)) andalso ige(off,doc_node_fold_body_start_at(d,i))
+        andalso ilt(off,doc_node_fold_end_at(d,i)) then doc_toggle(d, i) else ()
   in
     reveal_loop(d, n, i + 1, off)
   end

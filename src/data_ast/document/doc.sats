@@ -89,29 +89,14 @@ fun doc_node_y_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
 fun doc_node_subend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
 fun doc_node_flags_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
 
-(* Node field readers: a node outside the node table stops the process. *)
-fun doc_node_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): NodeKind
-fun doc_node_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_depth{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_collapsed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): Toggle
-fun doc_node_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_parent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_first_child{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_next_sib{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): Toggle
-fun doc_node_aux{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_cstart{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_cend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_subend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_flags{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-
 (* No-op that forgets the indices: a branch that did not mutate calls it so both
    branches of an if end with the same (existential) owner type. *)
 fun doc_forget{n,t:nat}(d: &DocOf(n, t) >> Doc): void
 fun doc_node_add{n,t:nat}(d: &DocOf(n, t) >> DocText(t), kind: NodeKind, st: int, en: int, parent: int, prev_sib: int, aux: int, flags: int): int
-fun doc_node_close{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, en: int, cs: int, ce: int): void
+(* Close node i < n: end, content start/end and the sub-end (the node count). *)
+fun doc_node_close_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), en: int, cs: int, ce: int): void
+(* The same for a node index that comes from data: false when no such node. *)
+fun doc_node_close{n,t:nat}(d: !DocOf(n, t), i: int, en: int, cs: int, ce: int): bool
 fun doc_find_child{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, kind: NodeKind): int
 fun doc_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 fun doc_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
@@ -197,14 +182,15 @@ fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 (* The counts as static indices: the node count n and the text length t. *)
 fun doc_node_count{n,t:nat}(d: !DocOf(n, t)): int(n)
 fun doc_text_len{n,t:nat}(d: !DocOf(n, t)): int(t)
-(* The byte at p. p outside the text [0, t) stops the process at one
-   gate-counted boundary check; use doc_byte_at with a proven p < t where the
-   caller has the bound. *)
-fun doc_peek{n,t:nat}(d: !DocOf(n, t), p: int): [v:int | ~1 <= v; v < 256] int(v)
 (* The byte at p < t, a byte value (no check: p < t is the type). *)
 fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): [v:nat | v < 256] int(v)
-fun doc_get{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, f: int): int
-fun doc_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, f: int, v: int): void
+(* The byte at p, or ~1 (end of text) when p is not a byte of the text [0, t):
+   one plain branch on text_ix. A scan that reads it stops on ~1 because no
+   byte it looks for equals it. *)
+fun doc_byte_or_eof{n,t:nat}(d: !DocOf(n, t), p: int): [v:int | ~1 <= v; v < 256] int(v)
+(* Write field f < 16 (NF_ constants) of node i < n; NF_HEIGHT and NF_Y go to the
+   layout table, every other field to the node table. *)
+fun doc_set_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(d: !DocOf(n, t), i: int(i), f: int(f), v: int): void
 fun doc_push_node{n,t:nat}(d: &DocOf(n, t) >> DocText(t), kind: NodeKind, st: int, en: int, depth: int, aux: int): void
 fun doc_is_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool
 fun doc_line_node_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int
@@ -212,8 +198,8 @@ fun doc_compute_foldability{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_toggle{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
 fun doc_toggle_deep{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
 fun doc_toggle_task(d: &Doc >> Doc, i: int): void
-fun doc_node_fold_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_node_fold_body_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_fold_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_fold_body_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
 fun fold_has{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): bool
 fun fold_add{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void
 fun fold_del{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void

@@ -74,16 +74,19 @@ in
   else node_add_accept(d, n, kind, st, en, pa, ps, aux, flags)
 end
 
+implement doc_node_close_at(d, i, en, cs, ce) = let
+  val n = doc_node_count(d)
+  val () = node_put_at(d, i, 2, en)
+  val () = node_put_at(d, i, 11, cs)
+  val () = node_put_at(d, i, 12, ce)
+in node_put_at(d, i, 14, n) end
+
 implement doc_node_close(d, i, en, cs, ce) = let
   val n = doc_node_count(d)
 in
   case+ node_ix(n, i) of
-  | ~None_vt() => ()
-  | ~Some_vt(k) => let
-      val () = node_put_at(d, k, 2, en)
-      val () = node_put_at(d, k, 11, cs)
-      val () = node_put_at(d, k, 12, ce)
-    in node_put_at(d, k, 14, n) end
+  | ~None_vt() => false
+  | ~Some_vt(k) => let val () = doc_node_close_at(d, k, en, cs, ce) in true end
 end
 
 fun doc_find_child_left{n,t:nat}{k:nat} .<k>. (
@@ -170,14 +173,6 @@ in
   else doc_len(d)
 end
 
-implement doc_node_fold_body_start(d, i) = let
-  val n = doc_node_count(d)
-in
-  case+ node_ix(n, i) of
-  | ~None_vt() => 0
-  | ~Some_vt(k) => doc_node_fold_body_start_at(d, k)
-end
-
 implement doc_node_fold_end_at(d, i) = let
   val st = doc_node_start_at(d, i)
   val line = doc_line_of(d, st)
@@ -191,14 +186,6 @@ in
         else doc_len(d)
     | ~None_vt() => 0
   )
-end
-
-implement doc_node_fold_end(d, i) = let
-  val n = doc_node_count(d)
-in
-  case+ node_ix(n, i) of
-  | ~None_vt() => 0
-  | ~Some_vt(k) => doc_node_fold_end_at(d, k)
 end
 
 (* Newlines in [p, en): the bytes read are below en <= t. A range outside the
