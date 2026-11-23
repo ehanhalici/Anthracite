@@ -50,11 +50,17 @@ end
 (* The wait is bounded by the deadline and by a natural step budget (a polled
    wait or one handled event per step); an exhausted budget is a timeout. *)
 macdef CLIP_WAIT_STEPS = 1000000
+(* plat_wait: events ready (>= 0) or a failed poll (< 0); a failure is logged
+   and the step budget bounds the retries. *)
+fun clip_wait_logged(p: !Plat, ms: int): void = let
+  val ready = plat_wait(p, ms)
+in if ready < 0 then println!("event=plat_wait status=failed result=", ready) else () end
+
 fun clip_wait_steps {k:nat} .<k>. (left: int(k), p: !Plat, data: ptr, n: int,
   dst: !Buf, deadline: lint): ClipOutcome =
   if left = 0 then ClipTimedOut()
   else if mono_ns() >= deadline then ClipTimedOut()
-  else if plat_pending(p) = 0 then let val () = seen_int(plat_wait(p, CLIP_WAIT_MS)) in
+  else if plat_pending(p) = 0 then let val () = clip_wait_logged(p, CLIP_WAIT_MS) in
     clip_wait_steps(left - 1, p, data, n, dst, deadline) end
   else let
     var ev: event

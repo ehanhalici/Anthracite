@@ -266,8 +266,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/widgets/private/ui_widgets/fit_bytes.hats" = 4
 
 [airlock_nats]
-"src/core_runtime/event_loop.dats" = 1
-"src/core_runtime/selftest.dats" = 2
 "src/data_font/opentype/single_lookup/ot_single_lookup_ingest.dats" = 1
 "src/data_text/grapheme/source_grapheme.dats" = 1
 "src/data_text/line_break/line_engine.dats" = 1
@@ -391,10 +389,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "tools/script/text_scan.hats" = 2
 
 [unjustified_seen]
-"src/core_runtime/application.dats" = 1
-"src/core_runtime/clipboard.dats" = 1
-"src/core_runtime/event_loop.dats" = 2
-"src/core_runtime/selftest.dats" = 2
 "src/ui_workspace/application/private/ui/drag_helpers.hats" = 2
 "src/ui_workspace/application/private/ui/draw_side_body.hats" = 4
 "src/ui_workspace/application/private/ui/ensure_index_step.hats" = 1
@@ -442,5 +436,4 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "tests/workspace/source_edit_cases.dats" = 1
 
 [untyped_sentinels]
-"src/core_runtime/workers.sats" = 1
 "tools/script/script_compile.sats" = 1
