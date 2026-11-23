@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -36,7 +37,7 @@ in if a.found andalso b.found andalso ieq(a.owner,0) andalso ieq(b.owner,0)
   andalso ieq(a.component,1) andalso ieq(b.component,3) andalso ieq(a.components,4)
   andalso ieq(owner.core.sourceEnd,10) andalso ieq(meta.live,3)
   andalso ieq(inner_mark.core.cluster,0) andalso ieq(outside_mark.core.cluster,5) then 0 else 1 end
-implement run_test_ligatures() = let var errors: int=0
+implement run_test_ligatures() = test_errors_nat(let var errors: int=0
   val run=glyph_run_substitute(run_test_nominal(8,6,errors))
   val run=rejected(run,errors) val run=ligate(run,0,2,90,errors)
   val ()=errors := iadd(errors,links(run))
@@ -48,4 +49,4 @@ implement run_test_ligatures() = let var errors: int=0
   val run=run_test_take(glyph_run_bind_mark(run,0,0,0),run_test_rejected,errors)
   val run=run_test_take(glyph_run_bind_mark(run,1,0,4),run_test_rejected,errors)
   val ()=glyph_run_dispose(run)
-in errors end
+in errors end)

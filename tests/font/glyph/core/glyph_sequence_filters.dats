@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -54,8 +55,8 @@ fun one(flags: int,read_bits: int,matches: int,selection: GlyphSelection): int =
   val ()=if ieq(meta.used,iadd(6,matches)) andalso ieq(meta.live,meta.used) then () else errors := errors+1
   val ()=glyph_run_dispose(run) and ()=ot_sequence_lookup_dispose(t) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end
-implement seq_test_filters() = let val all: GlyphSelection= @{kind=GlyphAll(),mask=0u} in
+implement seq_test_filters() = test_errors_nat(let val all: GlyphSelection= @{kind=GlyphAll(),mask=0u} in
   one(0,63,6,all)+one(2,62,5,all)+one(4,61,5,all)+one(8,27,4,all)+one(14,24,2,all)
     +one(256,31,5,all)+one(16,31,5,all)+one(528,31,5,all)+one(536,27,4,all)
     +one(8,10,2,@{kind=GlyphMasked(),mask=2u})
-end
+end)

@@ -1,4 +1,5 @@
 #include "font/native/shape/native_shape_test.hats"
+#include "support/test_errors.hats"
 fun examples(face: !SfntFace,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,
   n: !NormalizationData,mcm: !PropertyMap(9),profile: OtShapeProfile): int = case+ profile of
   | ShapeCommonHorizontal() => native_test_example(face,cache,plan,data,n,mcm,"Ş İ","0120 0269 0000 0000 0003 0269 0000 0000 00F2 0269 0000 0000")
@@ -39,5 +40,5 @@ in case+ native_shape_cache_parse(b,info,3) of | ~NativeCacheRejected(e) => 1
 fun loaded(path: string,data: !NativeShapeData,n: !NormalizationData,mcm: !PropertyMap(9),profile: OtShapeProfile): int =
   case+ sfnt_open(path) of | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(face) => let
     val errors=cached(face,data,n,mcm,profile) val ()=sfnt_dispose(face) in errors end
-implement native_test_faces(data,n,mcm) = loaded(c_argv(1),data,n,mcm,ShapeCommonHorizontal())
-  +loaded(c_argv(2),data,n,mcm,ShapeArabicHorizontal())
+implement native_test_faces(data,n,mcm) = test_errors_nat(loaded(c_argv(1),data,n,mcm,ShapeCommonHorizontal())
+  +loaded(c_argv(2),data,n,mcm,ShapeArabicHorizontal()))

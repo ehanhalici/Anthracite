@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
@@ -47,5 +48,5 @@ fun data(latin: string,arabic: string,db: !UnicodeDb,path: string): int = case+ 
   | ~NormalizationRejected(e) => 1 | ~NormalizationLoaded(n) => let
     val e=face(latin,db,n)+face(arabic,db,n) val ()=normalization_dispose(n)
   in e end
-implement position_test_normalized(latin,arabic,unicode,normalization) = case+ unicode_load(unicode) of
-  | ~UnicodeDataError() => 1 | ~UnicodeLoaded(db) => let val e=data(latin,arabic,db,normalization) val ()=unicode_dispose(db) in e end
+implement position_test_normalized(latin,arabic,unicode,normalization) = test_errors_nat(case+ unicode_load(unicode) of
+  | ~UnicodeDataError() => 1 | ~UnicodeLoaded(db) => let val e=data(latin,arabic,db,normalization) val ()=unicode_dispose(db) in e end)

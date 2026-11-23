@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "flag.sats"
 staload "os/fs.sats"
@@ -46,10 +47,10 @@ fun font(primary: string,source: string,r: !Rend,slot: FontGlyphFace,d: GlyphPos
   val errors=loaded(f,r,source,slot,d,a,c)
   val ()=rend_flush(r) and ()=font_free(f)
 in iadd(errors,if installed andalso selected then 0 else 1) end
-implement run_render_test_faces(r,latin,arabic) = let
+implement run_render_test_faces(r,latin,arabic) = test_errors_nat(let
   val before=mem_live()
   val a=font(latin,latin,r,GlyphPrimaryFace(),PositionLTR(),65,86)+font(latin,latin,r,GlyphPrimaryFace(),PositionRTL(),65,86)
   val c=font(latin,arabic,r,GlyphFallbackFace(),PositionLTR(),1576,1578)+font(latin,arabic,r,GlyphFallbackFace(),PositionRTL(),1576,1578)
   val errors=iadd(iadd(a,c),if ieq(before,mem_live()) then 0 else 1)
   val ()=println!("event=font_run_render primary_errors=",a," fallback_errors=",c," total_errors=",errors)
-in errors end
+in errors end)

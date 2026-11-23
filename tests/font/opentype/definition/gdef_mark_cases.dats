@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -73,6 +74,6 @@ fun empty(): int = let
   val ()=buf_free(b)
 in errors end
 
-implement gdef_test_marks() =
+implement gdef_test_marks() = test_errors_nat(
   valid()+empty()+prefixes()+invalid(14,2)+invalid(20,0)+invalid(20,8)+invalid(18,WORD16_SIGN_BIT)+
-  invalid(24,WORD16_MAX_VALUE)+invalid(32,1)+invalid(42,16)+invalid(44,1)
+  invalid(24,WORD16_MAX_VALUE)+invalid(32,1)+invalid(42,16)+invalid(44,1))

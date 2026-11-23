@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -30,15 +31,15 @@ implement bidi_fixture_text(source,start,finish) = let
   val count = parse_cps(cap,source,start,finish,cps,0)
 in ScalarText(cps,starts,ends,count,0) end
 
-fun digits {n:nat} .<n>. (n: int(n), source: !Buf, p: &int >> _, finish: int, value: int): int =
-  if ige(p,finish) then value else if n = 0 then fixture_parse_exhausted() else let
+fun digits {n,v:nat} .<n>. (n: int(n), source: !Buf, p: &int >> _, finish: int, value: int(v)): [r:nat] int(r) =
+  if ige(p,finish) then value else if n = 0 then fixture_parse_exhausted_at(value) else let
     val byte = buf_peek(source,p)
-  in if ilt(byte,48) orelse igt(byte,57) then value else let
+  in if byte < 48 then value else if byte > 57 then value else let
       val () = p := iadd(p,1)
-    in digits(n-1,source,p,finish,iadd(imul(value,10),isub(byte,48))) end end
+    in digits(n-1,source,p,finish,value*10+(byte-48)) end end
 
-fun digits_checked(count: int, source: !Buf, p: &int >> int, finish: int): int = let val n = airlock_int(count) in
-  if n >= 0 then digits(n,source,p,finish,0) else fixture_parse_exhausted() end
+fun digits_checked(count: int, source: !Buf, p: &int >> int, finish: int): [r:nat] int(r) = let val n = airlock_int(count) in
+  if n >= 0 then digits(n,source,p,finish,0) else fixture_parse_exhausted_at(0) end
 implement bidi_fixture_decimal(source,position,finish) = let
   val () = position := text_skip_space(source,position,finish)
 in digits_checked(iadd(isub(finish,position),1),source,position,finish) end

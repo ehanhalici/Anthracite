@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -35,10 +36,10 @@ fun inspect(face: !SfntFace,db: !UnicodeDb,text: !ScalarText,length: int): int =
     " grapheme_clusters=",clusters," nominal_notdef=",missing," glyph_domain=",meta.glyphs," source_errors=",source_errors)
   val ()=glyph_run_dispose(run)
 in iadd(iadd(source_errors,malformed),if ok then 0 else 1) end
-implement nominal_test_file(face,db,path) = case+ text_file_read(path) of
+implement nominal_test_file(face,db,path) = test_errors_nat(case+ text_file_read(path) of
   | ~TextFileError(code) => let val ()=println!("event=glyph_nominal_note io_status=",code) in 1 end
   | ~TextFile(b) => let
     val text=nominal_test_decode(b)
     val errors=inspect(face,db,text,buf_len(b))
     val ()=scalar_dispose(text) and ()=buf_free(b)
-  in errors end
+  in errors end)

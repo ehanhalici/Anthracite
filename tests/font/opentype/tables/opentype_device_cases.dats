@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -58,6 +59,6 @@ fun variation(): int = let
   val ()=buf_free(b)
 in errors end
 
-implement ot_test_devices() =
+implement ot_test_devices() = test_errors_nat(
   check("000A 0011 0001 0000") + check("000A 000D 0002 0000") +
-  check("000A 000B 0003 0000") + variation()
+  check("000A 000B 0003 0000") + variation())

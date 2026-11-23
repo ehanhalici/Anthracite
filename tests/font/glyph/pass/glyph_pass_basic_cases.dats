@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -56,7 +57,7 @@ fun identity(): int = let
   in iadd(e,if ok then 0 else 1) end
   val ()=buf_free(b)
 in errors end
-implement pass_test_basic() = let
+implement pass_test_basic() = test_errors_nat(let
   val b=ot_fixture_words("0001 0006 0001 0002 0001 000A 0019 0000")
   val errors: int=case+ gsub_single_parse(b,ot_fixture_span(b),128) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
@@ -65,4 +66,4 @@ implement pass_test_basic() = let
   in e end
   val rejected=mismatch(b)
   val ()=buf_free(b)
-in iadd(errors,iadd(rejected,identity())) end
+in iadd(errors,iadd(rejected,identity())) end)

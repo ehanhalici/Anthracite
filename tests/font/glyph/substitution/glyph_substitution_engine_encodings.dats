@@ -1,4 +1,5 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
+#include "support/test_errors.hats"
 fun fixture(which: ContextFixture): Buf = let
   val p=context_fixture(which)
   val words=case+ context_fixture_mode(which) of | ContextPlain() => "0005 0008 0001 0008"
@@ -21,9 +22,9 @@ fun check(which: ContextFixture,m: !GlyphMetadata): int = let
     andalso ieq(a.core.sourceStart,4) andalso ieq(c.core.sourceStart,8)
   val ()=glyph_run_dispose(r) and ()=ot_substitution_graph_dispose(g) and ()=buf_free(b)
 in iadd(errors,if ok then 0 else 1) end
-implement substitution_engine_encodings() = let
+implement substitution_engine_encodings() = test_errors_nat(let
   val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=check(PlainGlyph(),m)+check(PlainClass(),m)+check(PlainCoverage(),m)
     +check(ChainGlyph(),m)+check(ChainClass(),m)+check(ChainCoverage(),m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

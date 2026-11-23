@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -71,4 +72,4 @@ fun huge_fixture(): Buf = let val b=buf_make(131102)
   val ()=ot_fixture_put16(b,14,14) and ()=ot_fixture_put16(b,16,1) and ()=ot_fixture_put16(b,18,1)
   val ()=ot_fixture_put16(b,20,10) and ()=ot_fixture_put16(b,22,WORD16_MAX_VALUE)
 in b end
-implement seq_test_stress() = expanded()+capacity(alias_fixture(),WORD16_SIGN_BIT)+capacity(huge_fixture(),WORD16_SIGN_BIT)
+implement seq_test_stress() = test_errors_nat(expanded()+capacity(alias_fixture(),WORD16_SIGN_BIT)+capacity(huge_fixture(),WORD16_SIGN_BIT))

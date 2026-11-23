@@ -1,4 +1,5 @@
 #include "font/native/text/native_pipeline_test.hats"
+#include "support/test_errors.hats"
 staload "data_font/native/text/native_text_items_work.sats"
 fun checked(run: GlyphPositioned(1)): int = let
   val meta=glyph_position_meta(run) val first=glyph_position_query(run,meta.head)
@@ -19,8 +20,8 @@ fun analyzed(assets: !NativeTextAssets,a: NativeTextAnalysis,arabic: !SfntFace,c
       val ()=native_text_context_dispose(contexts) in result end
   val ()=native_text_analysis_dispose(a)
 in errors end
-implement pipeline_joined_case(assets,arabic,cache) = let val bytes=pipeline_bytes("بَبَب")
+implement pipeline_joined_case(assets,arabic,cache) = test_errors_nat(let val bytes=pipeline_bytes("بَبَب")
   val errors=case+ native_text_analyze(assets,bytes,buf_len(bytes),AutoLtr()) of
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(assets,a,arabic,cache)
   val ()=buf_free(bytes)
-in errors end
+in errors end)

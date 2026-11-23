@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -32,7 +33,7 @@ fun inspect(run: !GlyphRun(1),first: int,second: int): int = let
     andalso ieq(a.core.sourceStart,0) andalso ieq(a.core.sourceEnd,2)
     andalso ieq(b.core.sourceStart,2) andalso ieq(b.core.sourceEnd,4) andalso ieq(b.core.cluster,1)
 in if ok then 0 else 1 end
-implement pass_font_run(b,t,glyphs,input,output) = let
+implement pass_font_run(b,t,glyphs,input,output) = test_errors_nat(let
   var errors: int=0
   val all=pass_test_take(glyph_pass_single(b,t,nominal(glyphs,input,errors),@{kind=GlyphAll(),mask=0u}),2,2,errors)
   val ()=errors := iadd(errors,inspect(all,output,output))
@@ -40,8 +41,8 @@ implement pass_font_run(b,t,glyphs,input,output) = let
   val masked=pass_test_take(glyph_pass_single(b,t,nominal(glyphs,input,errors),@{kind=GlyphMasked(),mask=1u}),2,1,errors)
   val ()=errors := iadd(errors,inspect(masked,output,input))
   val ()=glyph_run_dispose(masked)
-in errors end
-implement pass_font_lookup(b,t,metadata,glyphs,input,output) = let
+in errors end)
+implement pass_font_lookup(b,t,metadata,glyphs,input,output) = test_errors_nat(let
   var errors: int=0
   val all=pass_test_take(glyph_pass_lookup(b,t,metadata,nominal(glyphs,input,errors),@{kind=GlyphAll(),mask=0u}),2,2,errors)
   val ()=errors := iadd(errors,inspect(all,output,output))
@@ -49,4 +50,4 @@ implement pass_font_lookup(b,t,metadata,glyphs,input,output) = let
   val masked=pass_test_take(glyph_pass_lookup(b,t,metadata,nominal(glyphs,input,errors),@{kind=GlyphMasked(),mask=1u}),2,1,errors)
   val ()=errors := iadd(errors,inspect(masked,output,input))
   val ()=glyph_run_dispose(masked)
-in errors end
+in errors end)

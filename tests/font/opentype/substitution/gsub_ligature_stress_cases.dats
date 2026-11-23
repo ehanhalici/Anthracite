@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -42,9 +43,9 @@ fun parsed(b: !Buf): int = case+ gsub_ligatures_parse(b,ot_fixture_span(b),2) of
     val bad=gsub_ligatures_match(b,t,input,WORD16_MAX_VALUE,0)
     val ()=bufn_free(input) and ()=gsub_ligatures_dispose(t)
   in iadd(errors,if bad.matched then 1 else 0) end
-implement ligature_test_stress() = let
+implement ligature_test_stress() = test_errors_nat(let
   var b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0001 0004 0001 FFFF")
   val ()=buf_extend(b,131098)
   val errors=parsed(b)
   val ()=buf_free(b)
-in errors end
+in errors end)

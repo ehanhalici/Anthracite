@@ -11,6 +11,6 @@ fun shape_test_schedule(b: !Buf,m: !GlyphMetadata,required: int): [n:nat] OtShap
 fun shape_test_masks(): OtShapeMasks
 fun shape_test_request(): OtShapeRequest
 fun shape_test_run(errors: &int >> int): GlyphRun(1)
-fun shape_test_cases(): int
-fun shape_test_font(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3)): int
-fun shape_test_execution(): int
+fun shape_test_cases(): [ne:nat] int(ne)
+fun shape_test_font(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3)): [ne:nat] int(ne)
+fun shape_test_execution(): [ne:nat] int(ne)

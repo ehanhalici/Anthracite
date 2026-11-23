@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_window_test.hats"
+#include "support/test_errors.hats"
 fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),mb: !Buf,m: !GlyphMetadata,which: ContextFixture): int = let
   var errors: int=0 and remaining: int=32
   val r=ligation_test_run("0001 0002 0005 000C 0006 0007 0008",errors)
@@ -22,8 +23,8 @@ fun check(mb: !Buf,m: !GlyphMetadata,which: ContextFixture): int = let val b=con
   val errors=parsed(b,mb,m,which,OtSubstitution())+parsed(b,mb,m,which,OtPositioning())
   val ()=buf_free(b)
 in errors end
-implement window_test_basic() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement window_test_basic() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=check(b,m,PlainGlyph())+check(b,m,PlainClass())+check(b,m,PlainCoverage())
     +check(b,m,ChainGlyph())+check(b,m,ChainClass())+check(b,m,ChainCoverage())
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

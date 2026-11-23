@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
@@ -21,8 +22,8 @@ fun one(f: !Font,i: int,expected: int): int = let
 in if ieq(found,expected) andalso (ieq(found,0) orelse ieq(g.ax,i)) then 0 else 1 end
 fun rows{n:nat} .<n>. (left: int(n),f: !Font,i: int,acc: int): int =
   if left = 0 then acc else rows(left-1,f,iadd(i,1),iadd(acc,one(f,i,1)))
-implement id_test_cache_collision() = let val f=font_open()
+implement id_test_cache_collision() = test_errors_nat(let val f=font_open()
   val ()=fill(25,f,0)
   val errors=one(f,0,0)+rows(24,f,1,0)
   val ()=font_free(f)
-in errors end
+in errors end)

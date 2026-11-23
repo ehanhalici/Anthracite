@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -55,8 +56,8 @@ fun no_context(): int = let
     in errors end
   val ()=buf_free(b)
 in errors end
-implement reverse_test_context() = let
+implement reverse_test_context() = test_errors_nat(let
   val b=reverse_fixture()
   val errors=parsed(b)+no_context()
   val ()=buf_free(b)
-in errors end
+in errors end)

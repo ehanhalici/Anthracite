@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -33,7 +34,7 @@ fun foreign(b: !Buf,run: !GlyphRun(1),f: OtLookupFlags): int = let
     | NeighborEnd() => false | NeighborReference() => false | NeighborNode() => false
   val ()=glyph_metadata_dispose(m)
 in if rejected then 0 else 1 end
-implement lookup_test_neighbor_rejections() = let
+implement lookup_test_neighbor_rejections() = test_errors_nat(let
   val b=lookup_test_fixture(0) val m=lookup_test_metadata(b,3,128)
   val run=pass_test_run(6)
   val errors: int=case+ ot_lookup_flags_of(16) of
@@ -44,4 +45,4 @@ implement lookup_test_neighbor_rejections() = let
       val result=glyph_neighbor(b,m,positioned,f,0,1,GlyphForward())
     in if ieq(result.node,3) andalso ieq(result.core.glyph,13) then 0 else 1 end
   val ()=glyph_run_dispose(positioned) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in iadd(errors,phase_errors) end
+in iadd(errors,phase_errors) end)

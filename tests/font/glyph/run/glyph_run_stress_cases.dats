@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -46,4 +47,4 @@ fun expanded(): int = case+ glyph_run_make(3,WORD16_MAX_VALUE,2,WORD16_MAX_VALUE
     val ()=errors := iadd(errors,shared(WORD16_MAX_VALUE,run,0,0))
     val ()=glyph_run_dispose(run)
   in errors end
-implement run_test_stress() = scalar_edits()+expanded()
+implement run_test_stress() = test_errors_nat(scalar_edits()+expanded())

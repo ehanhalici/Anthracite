@@ -1,4 +1,5 @@
 #include "font/glyph/substitution/glyph_substitution_cache_test.hats"
+#include "support/test_errors.hats"
 fun inspect(g: !OtSubstitutionGraph,which: ContextFixture): int = let
   val+ OtSubstitutionGraph(font,glyphs,limits,entries)=g
   val+ OtSubstitutionGraphEntries(pf,gc | rows,count,filled)=entries
@@ -19,5 +20,5 @@ fun check(which: ContextFixture): int = let
     | ~SubstitutionGraphAccepted(g) => let val checked=inspect(g,which) val ()=ot_substitution_graph_dispose(g) in checked end
   val ()=buf_free(b) and ()=buf_free(root) and ()=buf_free(p) and ()=buf_free(second) and ()=buf_free(third)
 in error end
-implement substitution_cache_contexts() = check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())
-  +check(ChainGlyph())+check(ChainClass())+check(ChainCoverage())
+implement substitution_cache_contexts() = test_errors_nat(check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())
+  +check(ChainGlyph())+check(ChainClass())+check(ChainCoverage()))

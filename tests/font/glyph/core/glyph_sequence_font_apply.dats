@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -27,7 +28,7 @@ fun outputs{n:nat} .<n>. (left: int(n),b: !Buf,run: !GlyphRun(1),oracle: !Buf,at
     val expected=ot_fixture_read16(oracle,iadd(at,imul(i,2)))
     val errors=seq_test_core(run,node,expected,0)
   in outputs(left-1,b,run,oracle,at,v.links.next,iadd(i,1),iadd(acc,errors)) end
-implement seq_font_multiple(b,t,m,glyphs,input,oracle,at,count) = let var errors: int=0
+implement seq_font_multiple(b,t,m,glyphs,input,oracle,at,count) = test_errors_nat(let var errors: int=0
   val view=ot_multiple_lookup_query(b,t,input)
   val run=pass_test_take(glyph_pass_multiple(b,t,m,seq_test_nominal(glyphs,input,1,errors),
     @{kind=GlyphAll(),mask=0u}),1,1,errors)
@@ -37,7 +38,7 @@ implement seq_font_multiple(b,t,m,glyphs,input,oracle,at,count) = let var errors
   val meta=glyph_run_meta(run)
   val ()=if view.matched andalso ieq(view.count,count) andalso ieq(meta.live,count) then () else errors := errors+1
   val ()=glyph_run_dispose(run)
-in errors end
+in errors end)
 fun alternate(b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,glyphs: int,input: int,choice: int,expected: int): int = let
   var errors: int=0
   val r=ot_alternate_lookup_query(b,t,input,choice)
@@ -50,5 +51,5 @@ in errors end
 fun choices{n:nat} .<n>. (left: int(n),b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,
   glyphs: int,input: int,oracle: !Buf,at: int,i: int,acc: int): int = if left = 0 then acc else
   choices(left-1,b,t,m,glyphs,input,oracle,at,iadd(i,1),iadd(acc,alternate(b,t,m,glyphs,input,iadd(i,1),ot_fixture_read16(oracle,iadd(at,imul(i,2))))))
-implement seq_font_alternate(b,t,m,glyphs,input,oracle,at,count) = let val n=airlock_int(count) in
-  if n >= 0 then choices(n,b,t,m,glyphs,input,oracle,at,0,0) else 1 end
+implement seq_font_alternate(b,t,m,glyphs,input,oracle,at,count) = test_errors_nat(let val n=airlock_int(count) in
+  if n >= 0 then choices(n,b,t,m,glyphs,input,oracle,at,0,0) else 1 end)

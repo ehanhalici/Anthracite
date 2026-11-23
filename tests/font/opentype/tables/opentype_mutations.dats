@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -82,7 +83,7 @@ fun glyph_array_errors(): int = let
   val ()=buf_free(b)
 in iadd(negative,iadd(inside,outside)) end
 
-implement ot_test_mutations() = let
+implement ot_test_mutations() = test_errors_nat(let
   val a=prefixes("0001 0004 0000 0003 000A FFFE",CheckCoverage())
   val b=prefixes("0002 0002 0000 0001 0000 FFFD FFFE 0002",CheckCoverage())
   val c=prefixes("0001 0002 0003 0001 0000 FFFF",CheckClass())
@@ -90,4 +91,4 @@ implement ot_test_mutations() = let
   val e=prefixes("000A 0012 0001 0000 0000",CheckDevice())
   val f=spans(CheckCoverage())+spans(CheckClass())+spans(CheckDevice())
   val rows: int=if ot_rows_fit(@{offset=0,length=8},4,SIGNED_INT_MAX_VALUE,6) then 1 else 0
-in iadd(a+b+c+d+e+f,rows)+glyph_array_errors()+coverage_errors()+class_errors()+device_errors() end
+in iadd(a+b+c+d+e+f,rows)+glyph_array_errors()+coverage_errors()+class_errors()+device_errors() end)

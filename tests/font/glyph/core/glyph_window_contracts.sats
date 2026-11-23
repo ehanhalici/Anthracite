@@ -7,7 +7,7 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 fun window_test_make(limits: OtContextLimits): GlyphContextWindow
 fun window_test_gather(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),options: GlyphWindowSelection,
   node: int,w: !GlyphContextWindow,remaining: &int >> _): GlyphWindowSpan
-fun window_test_basic(): int
-fun window_test_masks(): int
-fun window_test_rejections(): int
-fun window_test_associations(): int
+fun window_test_basic(): [ne:nat] int(ne)
+fun window_test_masks(): [ne:nat] int(ne)
+fun window_test_rejections(): [ne:nat] int(ne)
+fun window_test_associations(): [ne:nat] int(ne)

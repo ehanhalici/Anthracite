@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -49,7 +50,7 @@ fun check(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
     val ()=if igt(errors,0) then println!("event=line_contract expected=",want," errors=",iadd(errors,0)) else ()
   in iadd(errors,if ieq(c_strlen(want),iadd(n,1)) then 0 else 1) end
 
-implement line_contract_units(map,width,category,db) = let
+implement line_contract_units(map,width,category,db) = test_errors_nat(let
   val baseline=mem_live()
   val a=check(map,width,category,db,"","2")
   val b=check(map,width,category,db,"a\r\nb","00022")
@@ -66,4 +67,4 @@ implement line_contract_units(map,width,category,db) = let
   val m=check(map,width,category,db,"Şİ","00002")
   val o=check(map,width,category,db,"🇹🇷🇦🇿","00102")
   val q=check(map,width,category,db,"👩‍💻","0002")
-in iadd(a+b+c+d+e+f+g+h+i+j+k+l+m+o+q,if ieq(mem_live(),baseline) then 0 else 1) end
+in iadd(a+b+c+d+e+f+g+h+i+j+k+l+m+o+q,if ieq(mem_live(),baseline) then 0 else 1) end)

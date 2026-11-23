@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -43,4 +44,4 @@ fun unfinished(): int = let
   val d=ot_cov_cache_append(c,info)
   val ()=ot_cov_cache_dispose(d)
 in 0 end
-implement reverse_test_cache() = filled()+unfinished()+invalid_fields()
+implement reverse_test_cache() = test_errors_nat(filled()+unfinished()+invalid_fields())

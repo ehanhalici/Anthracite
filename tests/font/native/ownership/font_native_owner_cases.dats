@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "support/test_errors.hats"
 staload "data_font/private/font_native_owner.sats"
 fun ready(status: FontRunStatus): bool = case+ status of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false
@@ -79,4 +80,4 @@ fun cases_in{kA:nat}{n:nat}{c:pos}(r: !Rend,assets: !NativeTextAssets,a: !Native
   val errors=if loaded andalso fb then primary(f,r,assets,a,contexts,items) else 1
   val ()=font_free(f)
 in errors end
-implement native_font_cases(r,assets,a,contexts,items) = cases_in(r,assets,a,contexts,items)
+implement native_font_cases(r,assets,a,contexts,items) = test_errors_nat(cases_in(r,assets,a,contexts,items))

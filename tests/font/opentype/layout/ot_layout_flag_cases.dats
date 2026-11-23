@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -43,7 +44,7 @@ fun kinds {n:nat} .<n>. (n: int(n),b: !Buf,code: int,acc: int): int =
     val pos: int=if ige(code,1) andalso ile(code,8) then layout_accept(b,OtPositioning(),caps)
       else layout_reject(b,span,OtPositioning(),caps)
   in kinds(n-1,b,iadd(code,1),iadd(acc,iadd(sub,pos))) end
-implement layout_test_flags() = let
+implement layout_test_flags() = test_errors_nat(let
   val absent= @{classes=false,attachments=false,markSets=0}
   val classes= @{classes=true,attachments=false,markSets=0}
   val attached= @{classes=true,attachments=true,markSets=0}
@@ -53,4 +54,4 @@ implement layout_test_flags() = let
   val ()=buf_free(b)
 in errors+flags(1,absent,0)+flags(2,absent,1)+flags(2,classes,0)+
   flags(4,absent,1)+flags(8,absent,1)+flags(8,classes,0)+flags(256,classes,1)+
-  flags(256,attached,0)+filtering(absent,1)+filtering(sets,0) end
+  flags(256,attached,0)+filtering(absent,1)+filtering(sets,0) end)

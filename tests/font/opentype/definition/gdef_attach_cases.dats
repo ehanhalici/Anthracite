@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -108,7 +109,7 @@ fun carets_reject(s: string): int = let
   val ()=buf_free(b)
 in errors end
 
-implement gdef_test_attach() =
+implement gdef_test_attach() = test_errors_nat(
   attach_case("0001 0000 0000 0018 0000 0000 0000 0000 0000 0000 0000 0000 000C 0002 0014 001C 0000 0000 0001 0002 0001 0003 0003 0001 0003 0005 0001 0009")
   +attach_absent("0001 0000 0000 0000 0000 0000")
   +attach_reject("0001 0000 0000 0006 0000 0000 0002 0002 0000 0000 000E 0000")
@@ -118,4 +119,4 @@ implement gdef_test_attach() =
   +carets_absent("0001 0000 0000 0000 0000 0000")
   +carets_reject("0001 0000 0000 0000 0006 0000 0002 0001 0000 0000 0016 0000")
   +carets_reject("0001 0000 0000 0000 0006 0000 0001 0001 0000 0000 0016 0000")
-  +carets_reject("0001 0000 0000 0000 0004 0000 0001 0001 0000 0000 0014 0000")
+  +carets_reject("0001 0000 0000 0000 0004 0000 0001 0001 0000 0000 0014 0000"))

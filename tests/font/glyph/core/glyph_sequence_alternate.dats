@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -36,7 +37,7 @@ fun run(b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,choice: int,matches: i
   val ()=errors := errors+seq_test_core(run,0,glyph,0)+seq_test_core(run,1,10,1)
   val ()=glyph_run_dispose(run)
 in errors end
-implement seq_test_alternate() = let val b=seq_test_fixture()
+implement seq_test_alternate() = test_errors_nat(let val b=seq_test_fixture()
   val ()=ot_fixture_put16(b,0,3) and ()=ot_fixture_put16(b,44,10)
   val t=seq_test_table(b,GsubAlternate()) and m=seq_test_metadata(b,3,128)
   val errors=query(b,t,0,false,10)+query(b,t,~1,false,10)+query(b,t,1,true,11)
@@ -47,4 +48,4 @@ implement seq_test_alternate() = let val b=seq_test_fixture()
   val ()=ot_fixture_put16(b,26,10)
   val identity=one(b,1,1,true,10)
   val ()=buf_free(b)
-in errors+priority+identity end
+in errors+priority+identity end)

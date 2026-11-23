@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -38,4 +39,4 @@ fun blocked(): int = let
   val ()=errors := errors+position_test_values(p,0,1024,0,0,0)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=gpos_pair_dispose(t) and ()=buf_free(b)
 in errors end
-implement position_test_pair_cases() = basic()+blocked()
+implement position_test_pair_cases() = test_errors_nat(basic()+blocked())

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/nat_ix.hats"
@@ -28,7 +29,7 @@ fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
 (* The window length comes from the fixture size: a negative one is a counted failure, not zero. *)
 fun cuts_of(x: int,b: !Buf): int = case+ nat_ix(x) of
   | ~Some_vt(n) => cuts(n,b,0,0) | ~None_vt() => 1
-implement ligature_test_errors() = let
+implement ligature_test_errors() = test_errors_nat(let
   val b=ligature_fixture()
   val errors=cuts_of(isub(buf_len(b),8),b)+reject(b,ot_fixture_span(b),0)+
     reject(b,ot_fixture_span(b),WORD16_MODULUS)+reject(b,@{offset= ~1,length=40},10)+
@@ -36,4 +37,4 @@ implement ligature_test_errors() = let
   val ()=buf_free(b)
 in errors+changed(0,2)+changed(2,0)+changed(4,2)+changed(6,0)+changed(6,7)+
   changed(10,2)+changed(14,WORD16_MAX_VALUE)+changed(16,0)+changed(16,7)+changed(16,WORD16_MAX_VALUE)+
-  changed(22,10)+changed(24,0)+changed(26,10)+changed(30,WORD16_MAX_VALUE) end
+  changed(22,10)+changed(24,0)+changed(26,10)+changed(30,WORD16_MAX_VALUE) end)

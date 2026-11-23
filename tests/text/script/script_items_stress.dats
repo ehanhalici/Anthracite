@@ -1,4 +1,5 @@
 #include "text/script/script_items_test.hats"
+#include "support/test_errors.hats"
 fun append{n:nat} .<n>. (left: int(n),b: &Buf >> Buf,byte: int): void =
   if left = 0 then () else let val ()=buf_push(b,byte) in append(left-1,b,byte) end
 fun rows{n:nat} .<n>. (left: int(n),items: !ScriptItems,index: int,code: int,errors: int): int =
@@ -20,4 +21,4 @@ fun unmatched(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),brackets: !
 in case+ result of | ~ScriptItemsRejected(e) => 1 | ~ScriptItemsAccepted(items) => let
   val errors=rows(65537,items,0,1281455214,0) val ()=script_items_dispose(items)
 in errors end end
-implement script_items_test_stress(data,db,bidi,brackets) = nested(data,db,bidi,brackets)+unmatched(data,db,bidi,brackets)
+implement script_items_test_stress(data,db,bidi,brackets) = test_errors_nat(nested(data,db,bidi,brackets)+unmatched(data,db,bidi,brackets))

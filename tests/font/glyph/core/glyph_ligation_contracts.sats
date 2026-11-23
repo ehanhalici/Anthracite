@@ -10,8 +10,8 @@ fun ligation_test_table(first: int,second: int,output: int): Buf
 fun ligation_test_parse(b: !Buf): GsubLigatures
 fun ligation_test_run(s: string,errors: &int >> _): GlyphRun(1)
 fun ligation_test_applied(run: GlyphRun(1),b: !Buf,metadata: !GlyphMetadata,flags: int,errors: &int >> _): GlyphRun(1)
-fun ligation_test_basic(): int
-fun ligation_test_associations(): int
-fun ligation_test_masks(): int
-fun ligation_test_cache(): int
-fun ligation_test_fonts(latin: string,arabic: string): int
+fun ligation_test_basic(): [ne:nat] int(ne)
+fun ligation_test_associations(): [ne:nat] int(ne)
+fun ligation_test_masks(): [ne:nat] int(ne)
+fun ligation_test_cache(): [ne:nat] int(ne)
+fun ligation_test_fonts(latin: string,arabic: string): [ne:nat] int(ne)

@@ -1,4 +1,5 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
+#include "support/test_errors.hats"
 fun context(index: int): Buf = let
   val b=ot_fixture_words("0007 0000 0001 0008 0003 0001 0001 000C 0000 0000 0001 0001 0005")
   val ()=ot_fixture_put16(b,18,index)
@@ -28,7 +29,7 @@ fun fixture{c:nat}(count: int(c)): Buf = let
   val ()=buf_append_at(b,g,8,isub(buf_len(g),8))
   val ()=buf_free(g)
 in b end
-implement position_context_stress() = let
+implement position_context_stress() = test_errors_nat(let
   var errors: int=0
   val b=fixture(2048) val m=position_test_metadata(b) val g=position_context_parse(b,m)
   val p=position_test_take(glyph_position_lookup_graph_lookup(b,g,m,position_test_run("0005",errors),0,
@@ -36,4 +37,4 @@ implement position_context_stress() = let
   val checked=position_test_values(p,0,1024,0,32,0)
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in iadd(errors,checked) end
+in iadd(errors,checked) end)

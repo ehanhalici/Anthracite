@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -26,5 +27,5 @@ fun check(words: string,matches: int,second: int): int = let
   val ()=errors := errors+position_test_values(p,0,1031,0,0,0)+position_test_values(p,1,second,0,0,0)+position_test_values(p,2,0,0,0,0)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=ot_position_lookup_dispose(t) and ()=buf_free(b)
 in errors end
-implement position_test_lookup_pair_cases() = check("0002 0000 0001 0008 0001 000C 0004 0001 0001 0012 0001 0001 0005 0001 0005 0007 0000",1,0)
-  +check("0002 0000 0001 0008 0001 000C 0004 0000 0001 0012 0001 0001 0005 0001 0005 0007",2,7)
+implement position_test_lookup_pair_cases() = test_errors_nat(check("0002 0000 0001 0008 0001 000C 0004 0001 0001 0012 0001 0001 0005 0001 0005 0007 0000",1,0)
+  +check("0002 0000 0001 0008 0001 000C 0004 0000 0001 0012 0001 0001 0005 0001 0005 0007",2,7))

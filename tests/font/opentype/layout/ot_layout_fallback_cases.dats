@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -59,4 +60,4 @@ fun duplicate_script(): int = let
   val errors=layout_reject(b,ot_fixture_span(b),OtSubstitution(),@{classes=false,attachments=false,markSets=0})
   val ()=buf_free(b)
 in errors end
-implement layout_test_fallback() = check(NamedOnly())+check(MissingDflt())+check(SharedDflt())+duplicate_script()
+implement layout_test_fallback() = test_errors_nat(check(NamedOnly())+check(MissingDflt())+check(SharedDflt())+duplicate_script())

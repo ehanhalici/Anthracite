@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -56,9 +57,9 @@ fun list{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,p
     val found=case+ v.kind of | GlyphPresent() => true | GlyphMissing() => false
     val ok=found andalso ieq(v.core.glyph,ot_fixture_read16(expected,imul(i,2))) andalso ieq(v.links.previous,previous)
   in list(left-1,run,expected,v.links.next,node,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
-implement seq_test_list(run,s) = let val expected=ot_fixture_words(s)
+implement seq_test_list(run,s) = test_errors_nat(let val expected=ot_fixture_words(s)
   val count=idiv(isub(buf_len(expected),8),2) and meta=glyph_run_meta(run)
   val list_n=airlock_int(count)
   val errors=(if list_n >= 0 then list(list_n,run,expected,meta.head,~1,0,0) else 1): int
   val ()=buf_free(expected)
-in iadd(errors,if ieq(meta.live,count) then 0 else 1) end
+in iadd(errors,if ieq(meta.live,count) then 0 else 1) end)

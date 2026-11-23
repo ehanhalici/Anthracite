@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
@@ -34,10 +35,11 @@ implement scalar_fixture_column(source,start,finish,column) = let
   val last = text_find_byte(source,first,finish,59)
 in scalar_fixture_parse(source,first,last) end
 
-fun differences {a,e,n,i:nat | i+n <= a; i+n <= e} .<n>. (n: int(n), actual: !ScalarTextOf(a), expected: !ScalarTextOf(e), i: int(i), errors: int): int =
+fun differences {a,e,n,i,m:nat | i+n <= a; i+n <= e} .<n>. (n: int(n), actual: !ScalarTextOf(a), expected: !ScalarTextOf(e), i: int(i), errors: int(m)): [r:nat] int(r) =
   if n = 0 then errors else let
     val same = ieq(scalar_value_at(actual,i),scalar_value_at(expected,i))
-  in differences(n-1,actual,expected,i+1,iadd(errors,if same then 0 else 1)) end
+    val miss = test_miss(same)
+  in differences(n-1,actual,expected,i+1,errors+miss) end
 
 implement scalar_fixture_differences(actual,expected) = let
   val a = scalar_count(actual) val e = scalar_count(expected)

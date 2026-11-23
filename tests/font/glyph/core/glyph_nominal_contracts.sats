@@ -13,10 +13,10 @@ fun nominal_test_mask(): ArabicMaskPlan
 fun nominal_test_bytes(source: string): Buf
 fun nominal_test_decode(b: !Buf): ScalarText
 fun nominal_test_run(face: !SfntFace,db: !UnicodeDb,text: !ScalarText): GlyphRun(0)
-fun nominal_test_mixed(face: !SfntFace,db: !UnicodeDb): int
-fun nominal_test_malformed(face: !SfntFace,db: !UnicodeDb): int
-fun nominal_test_stress(face: !SfntFace,db: !UnicodeDb): int
-fun nominal_test_arabic(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3)): int
+fun nominal_test_mixed(face: !SfntFace,db: !UnicodeDb): [ne:nat] int(ne)
+fun nominal_test_malformed(face: !SfntFace,db: !UnicodeDb): [ne:nat] int(ne)
+fun nominal_test_stress(face: !SfntFace,db: !UnicodeDb): [ne:nat] int(ne)
+fun nominal_test_arabic(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3)): [ne:nat] int(ne)
 fun nominal_test_arabic_run(face: !SfntFace,db: !UnicodeDb,text: !ScalarText,joining: !PropertyMap(3),errors: &int >> _): GlyphRun(1)
-fun nominal_test_fonts(latin: string,arabic: string,unicode: string,joining: string): int
-fun nominal_test_file(face: !SfntFace,db: !UnicodeDb,path: string): int
+fun nominal_test_fonts(latin: string,arabic: string,unicode: string,joining: string): [ne:nat] int(ne)
+fun nominal_test_file(face: !SfntFace,db: !UnicodeDb,path: string): [ne:nat] int(ne)

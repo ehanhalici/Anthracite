@@ -1,4 +1,5 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
+#include "support/test_errors.hats"
 fun check(which: ContextFixture): int = let
   var errors: int=0
   val b=position_context_program(which) val m=position_test_metadata(b) val g=position_context_parse(b,m)
@@ -8,5 +9,5 @@ fun check(which: ContextFixture): int = let
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in iadd(errors,checked) end
-implement position_context_encodings() = check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())
-  +check(ChainGlyph())+check(ChainClass())+check(ChainCoverage())
+implement position_context_encodings() = test_errors_nat(check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())
+  +check(ChainGlyph())+check(ChainClass())+check(ChainCoverage()))

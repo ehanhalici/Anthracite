@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -42,7 +43,7 @@ fun nested(m: !GlyphMetadata): int = let
   val ok=a.found andalso ieq(a.component,0) andalso ieq(owner.core.components,3)
   val ()=bufn_free(nodes) and ()=buf_free(b) and ()=glyph_run_dispose(run)
 in iadd(errors,if ok then 0 else 1) end
-implement ligation_test_associations() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement ligation_test_associations() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=pair(m,0,0,2)+pair(m,1,0,3)+pair(m,1,4,2)+nested(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

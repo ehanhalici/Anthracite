@@ -1,4 +1,5 @@
 #include "text/script/script_test.hats"
+#include "support/test_errors.hats"
 fun assign{n,cp:nat} .<n>. (left: int(n),dense: !BufN(1114112),cp: int(cp)): void =
   if left = 0 then () else if cp < bufn_capacity(dense) then let val ()=bufn_set(dense,cp,1) in assign(left-1,dense,cp+1) end else ()
 fun assign_checked(count: int,dense: !BufN(1114112),first: int): void = let val n=airlock_int(count) val cp=airlock_int(first) in
@@ -17,8 +18,8 @@ fun compare{n,cp:nat | n+cp <= 1114112} .<n>. (left: int(n),d: !PropertyMap(8),d
   in compare(left-1,d,dense,cp+1,iadd(errors,if ok then 0 else 1)) end
 fun lines_checked(limit: int,b: !Buf,dense: !BufN(1114112),p: int,en: int): void = let val n=airlock_int(limit) in
   if n >= 0 then lines(n,b,dense,p,en) else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in anth_die_void() end end
-implement script_test_ignorables(d,path) = case+ text_file_read(path) of | ~TextFileError(code) => 1
+implement script_test_ignorables(d,path) = test_errors_nat(case+ text_file_read(path) of | ~TextFileError(code) => 1
   | ~TextFile(b) => let val dense=bufn_make(1114112)
     val ()=lines_checked(buf_len(b),b,dense,0,buf_len(b))
     val errors=compare(1114112,d,dense,0,0) val ()=buf_free(b) and ()=bufn_free(dense)
-  in errors end
+  in errors end)

@@ -1,4 +1,5 @@
 #include "font/glyph/substitution/glyph_substitution_stage_test.hats"
+#include "support/test_errors.hats"
 fun ready(status: GlyphPassStatus): bool = case+ status of | GlyphPassApplied() => true
   | GlyphPassDomain() => false | GlyphPassReference() => false | GlyphPassCapacity() => false
 fun basic(m: !GlyphMetadata): int = let
@@ -43,7 +44,7 @@ fun empty(m: !GlyphMetadata): int = let
   val ok=ready(status) andalso ieq(applied,0) andalso ieq(matches,0) andalso ieq(row.core.glyph,5) andalso ieq(remaining,0)
   val ()=glyph_run_dispose(r) and ()=glyph_substitution_stage_dispose(stage) and ()=buf_free(b)
 in iadd(errors,if ok then 0 else 1) end
-implement substitution_stage_cases() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement substitution_stage_cases() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=basic(m)+rollback(m)+quota(m)+empty(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

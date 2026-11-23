@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -30,5 +31,5 @@ fun parsed(b: !Buf): int = case+ gpos_mark_ligature_parse(b,ot_fixture_span(b),1
       missing(b,t,7,5,~1)+missing(b,t,7,5,2)+missing(b,t,7,6,1)+missing(b,t,9,5,0)+missing(b,t,7,4,0)
     val ()=gpos_mark_ligature_dispose(t)
   in errors end
-implement mark_ligature_test_matches() = let val b=mark_ligature_fixture()
-  val errors=parsed(b) val ()=buf_free(b) in errors end
+implement mark_ligature_test_matches() = test_errors_nat(let val b=mark_ligature_fixture()
+  val errors=parsed(b) val ()=buf_free(b) in errors end)

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -32,10 +33,10 @@ fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): int =
   val ok=ieq(forward.node,32767) andalso ieq(forward.core.glyph,11)
     andalso ieq(forward.core.sourceEnd,WORD16_MODULUS) andalso ended
 in if ok then 0 else 1 end
-implement lookup_test_neighbor_stress() = let
+implement lookup_test_neighbor_stress() = test_errors_nat(let
   val b=lookup_test_fixture(0) val m=lookup_test_metadata(b,3,128)
   var errors: int=0 val run=nominal(errors)
   val extra: int=case+ ot_lookup_flags_of(8) of
     | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => inspect(b,m,run,f)
   val ()=glyph_run_dispose(run) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in iadd(errors,extra) end
+in iadd(errors,extra) end)

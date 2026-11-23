@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
@@ -62,9 +63,9 @@ fun check{n:pos}(map: !PropertyMap(4),width: !PropertyMap(5),category: !Property
   val ()=scalar_dispose(text)
 in iadd(errors,if ieq(mem_live(),baseline) then 0 else 1) end
 
-implement line_contract_stress(map,width,category,db) = let
+implement line_contract_stress(map,width,category,db) = test_errors_nat(let
   val a=check(map,width,category,db,StressMarks(),32771)
   val b=check(map,width,category,db,StressSpaces(),32770)
   val c=check(map,width,category,db,StressRegional(),WORD16_SIGN_BIT)
   val ()=println!("event=line_stress marks=32768 spaces=32768 regional=32768 errors=",a+b+c)
-in a+b+c end
+in a+b+c end)

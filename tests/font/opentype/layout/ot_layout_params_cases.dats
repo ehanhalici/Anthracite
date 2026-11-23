@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -249,7 +250,7 @@ fun ivar_cases(): int = let
   val () = buf_free(b)
 in err end
 
-implement layout_test_params() = let
+implement layout_test_params() = test_errors_nat(let
   val size=size_valid()+size_no_subfamily()+size_rejections()
   val stylistic=stylistic_valid()+stylistic_minor()+stylistic_short()
   val variant=variant_valid()+variant_rejections()+truncations()
@@ -257,4 +258,4 @@ implement layout_test_params() = let
   val variations=fvar_cases()+ivar_cases()
   val ()=println!("event=ot_layout_params size_errors=",size," stylistic_errors=",stylistic,
     " variant_errors=",variant," other_errors=",other," variations_errors=",variations)
-in size+stylistic+variant+other+variations end
+in size+stylistic+variant+other+variations end)

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
@@ -33,9 +34,9 @@ fun loaded(f: !Font,r: !Rend,latin: string,arabic: string): int = let
     +domain(f,r,GlyphFallbackFace(),~1)+domain(f,r,GlyphFallbackFace(),WORD16_MAX_VALUE)
   val after=id_test_read(f,r,GlyphPrimaryFace(),14,errors)
 in iadd(errors+outside,if a andalso b andalso id_test_geometry(before,after) then 0 else 1) end
-implement id_test_domains(r,latin,arabic) = let
+implement id_test_domains(r,latin,arabic) = test_errors_nat(let
   val f=font_open()
   val empty=unavailable(f,r,GlyphPrimaryFace())+unavailable(f,r,GlyphFallbackFace())
   val errors=loaded(f,r,latin,arabic)
   val ()=rend_flush(r) and ()=font_free(f)
-in empty+errors end
+in empty+errors end)

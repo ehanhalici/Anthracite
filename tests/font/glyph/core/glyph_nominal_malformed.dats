@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -25,9 +26,9 @@ fun rows{n:nat} .<n>. (left: int(n),face: !SfntFace,run: !GlyphRun(0),i: int,acc
     val ok=ieq(v.core.scalar,cp) andalso ieq(v.core.glyph,sfnt_glyph(face,cp))
       andalso ieq(v.core.sourceStart,i) andalso ieq(v.core.sourceEnd,iadd(i,1)) andalso ieq(v.core.cluster,i)
   in rows(left-1,face,run,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
-implement nominal_test_malformed(face,db) = let val b=fixture() val text=nominal_test_decode(b)
+implement nominal_test_malformed(face,db) = test_errors_nat(let val b=fixture() val text=nominal_test_decode(b)
   val run=nominal_test_run(face,db,text)
   val errors=rows(7,face,run,0,0)
   val ok=ieq(scalar_count(text),7) andalso ieq(scalar_errors(text),5)
   val ()=glyph_run_dispose(run) and ()=scalar_dispose(text) and ()=buf_free(b)
-in iadd(errors,if ok then 0 else 1) end
+in iadd(errors,if ok then 0 else 1) end)

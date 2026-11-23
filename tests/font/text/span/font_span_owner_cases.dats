@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "support/test_errors.hats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/text/span/private/font_span_work.sats"
@@ -38,7 +39,7 @@ in errors end
 fun initialized(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let
   val loaded=font_use_file(f,c_argv(3)) and fb=font_use_fallback_file(f,c_argv(4)) val ()=font_set_px(f,16)
 in if loaded andalso fb then mixed(f,r,assets)+empty(f,r,assets) else 1 end
-implement native_span_cases(r,assets) = let val f=font_open()
+implement native_span_cases(r,assets) = test_errors_nat(let val f=font_open()
   val errors=initialized(f,r,assets)
   val ()=font_free(f) val ()=println!("event=native_span_owner errors=",errors)
-in errors end
+in errors end)

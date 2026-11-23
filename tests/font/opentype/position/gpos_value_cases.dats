@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -40,4 +41,4 @@ fun formats {n:nat} .<n>. (n: int(n),code: int,acc: int): int =
   if n = 0 then acc else let val errors=case+ ot_value_format(code) of
     | ~ValueFormatRejected() => 1 | ~ValueFormatAccepted(f) => check(f)
   in formats(n-1,iadd(code,1),iadd(acc,errors)) end
-implement gpos_test_values() = formats(256,0,0)
+implement gpos_test_values() = test_errors_nat(formats(256,0,0))

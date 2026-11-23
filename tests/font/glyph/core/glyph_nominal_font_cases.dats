@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -36,8 +37,8 @@ fun joining(latin_path: string,arabic_path: string,db: !UnicodeDb,path: string):
     val errors=latin(latin_path,db)+arabic(arabic_path,db,map)
     val ()=property_dispose(map)
   in errors end
-implement nominal_test_fonts(latin,arabic,unicode,joining_path) = case+ unicode_load(unicode) of
+implement nominal_test_fonts(latin,arabic,unicode,joining_path) = test_errors_nat(case+ unicode_load(unicode) of
   | ~UnicodeDataError() => 1 | ~UnicodeLoaded(db) => let
     val errors=joining(latin,arabic,db,joining_path)
     val ()=unicode_dispose(db)
-  in errors end
+  in errors end)

@@ -1,4 +1,5 @@
 #include "font/native/text/native_pipeline_note.hats"
+#include "support/test_errors.hats"
 staload "data_text/source/text_source.sats"
 fun itemized(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
   latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,ac: !NativeShapeCache): int =
@@ -26,7 +27,7 @@ fun cached(assets: !NativeTextAssets,latin: !SfntFace,lc: !NativeShapeCache,arab
 in case+ native_shape_cache_parse(b,info,2) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(ac) => let
     val result=source(assets,latin,lc,arabic,ac,path) val ()=native_shape_cache_dispose(ac)
   in result end end
-implement pipeline_note_cases(assets,latin,arabic,path) = let val+ SfntFace(b,info)=latin
+implement pipeline_note_cases(assets,latin,arabic,path) = test_errors_nat(let val+ SfntFace(b,info)=latin
 in case+ native_shape_cache_parse(b,info,1) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(lc) => let
     val result=cached(assets,latin,lc,arabic,path) val ()=native_shape_cache_dispose(lc)
-  in result end end
+  in result end end)

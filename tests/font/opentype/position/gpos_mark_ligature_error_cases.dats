@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -44,7 +45,7 @@ fun empty_component(): int = let val b=mark_ligature_fixture()
     in if r.matched then 1 else 0 end
   val ()=buf_free(b)
 in errors end
-implement mark_ligature_test_errors() = domains()+empty_component()+
+implement mark_ligature_test_errors() = test_errors_nat(domains()+empty_component()+
   change(0,2)+change(2,0)+change(4,10)+change(6,0)+change(8,0)+change(10,0)+
   change(28,1)+change(30,2)+change(32,0)+change(36,0)+change(50,1)+
-  change(52,0)+change(54,4)+change(56,WORD16_MAX_VALUE)+change(58,8)+change(60,WORD16_MAX_VALUE)+change(84,WORD16_MAX_VALUE)
+  change(52,0)+change(54,4)+change(56,WORD16_MAX_VALUE)+change(58,8)+change(60,WORD16_MAX_VALUE)+change(84,WORD16_MAX_VALUE))

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
@@ -35,4 +36,4 @@ fun rollback(): int = let val b=fixture() val m=position_test_metadata(b)
   val ()=errors := errors+position_test_values(p,0,2147483646,0,0,0)+position_test_values(p,1,0,0,0,0)
   val ()=glyph_position_dispose(p) and ()=glyph_position_stage_dispose(stage) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end
-implement position_test_stage_cases() = basic()+rollback()
+implement position_test_stage_cases() = test_errors_nat(basic()+rollback())

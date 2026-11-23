@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_window_test.hats"
+#include "support/test_errors.hats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 fun masked_at{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
   var core: GlyphCore=glyph_storage_core(s,at)
@@ -41,7 +42,7 @@ fun shorter(mb: !Buf,m: !GlyphMetadata): int = let
   val next=parse(look,mb,m,r,ContextChained(),1)
   val ()=buf_free(look) and ()=glyph_run_dispose(r)
 in iadd(errors,iadd(e,next)) end
-implement window_test_masks() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement window_test_masks() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=surroundings(b,m)+shorter(b,m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -49,7 +50,7 @@ fun deltas {n:nat} .<n>. (n: int(n),b: !Buf,raw: int,total: int): int =
     val error: int=if ieq(raw,WORD16_MAX_VALUE) then single_reject(b,ot_fixture_span(b),WORD16_MAX_VALUE)
       else single_expect(b,ot_fixture_span(b),WORD16_MAX_VALUE,0,raw)
   in deltas(n-1,b,iadd(raw,1),iadd(total,error)) end
-implement single_test_stress() = let
+implement single_test_stress() = test_errors_nat(let
   val b=array_fixture()
   val ()=rows(32764,b,0)
   val a=parsed(b,32764,ReverseArray())
@@ -60,4 +61,4 @@ implement single_test_stress() = let
   val d=ot_fixture_words("0001 0006 0000 0001 0001 0000")
   val e=deltas(WORD16_MODULUS,d,0,0)
   val ()=buf_free(d)
-in a+c+e end
+in a+c+e end)

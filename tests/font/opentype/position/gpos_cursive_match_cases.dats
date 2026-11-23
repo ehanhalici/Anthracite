@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -27,9 +28,9 @@ fun sample(b: !Buf,t: !GposCursive): int = let
 in if a.matched andalso c.matched andalso not(missing.matched) andalso pair.matched
   andalso not(reverse.matched) andalso entry andalso exit andalso contour
   andalso ieq(pair.exit.anchor.x,100) andalso ieq(pair.entry.anchor.y,400) then 0 else 1 end
-implement gpos_cursive_test_matches() = let val b=gpos_cursive_fixture()
+implement gpos_cursive_test_matches() = test_errors_nat(let val b=gpos_cursive_fixture()
   val errors=case+ gpos_cursive_parse(b,ot_fixture_span(b),10) of
     | ~CursiveRejected(e) => 1 | ~CursiveAccepted(t) => let val errors=sample(b,t)
       val ()=gpos_cursive_dispose(t) in errors end
   val ()=buf_free(b)
-in errors end
+in errors end)

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -52,8 +53,8 @@ fun sparse(b: !Buf,t: !OtSequenceLookup(2),m: !GlyphMetadata): int = let var err
   val ()=case+ missing.kind of | GlyphMissing() => () | GlyphPresent() => errors := errors+1
   val ()=glyph_run_dispose(run) and ()=bufn_free(nodes)
 in errors end
-implement seq_test_multiple() = let val b=seq_test_fixture()
+implement seq_test_multiple() = test_errors_nat(let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
   val errors=all(b,t,m)+masked(b,t,m)+empty(b,t,m)+sparse(b,t,m)
   val ()=ot_sequence_lookup_dispose(t) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

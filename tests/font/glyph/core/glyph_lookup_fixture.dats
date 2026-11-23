@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -32,6 +33,6 @@ fun rows{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),expected: !Buf,i: int,acc: in
       andalso ieq(v.core.sourceStart,imul(i,2)) andalso ieq(v.core.sourceEnd,imul(iadd(i,1),2))
       andalso ieq(v.core.scalar,1576) andalso ieq(v.core.cluster,i)
   in rows(n-1,run,expected,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
-implement lookup_test_glyphs(run,s) = let val expected=ot_fixture_words(s)
+implement lookup_test_glyphs(run,s) = test_errors_nat(let val expected=ot_fixture_words(s)
   val errors=rows(6,run,expected,0,0) val ()=buf_free(expected)
-in errors end
+in errors end)

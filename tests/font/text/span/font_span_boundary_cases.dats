@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "support/test_errors.hats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/text/span/private/font_span_work.sats"
@@ -89,7 +90,7 @@ in if primary andalso fallback then let
   val ()=println!("event=native_span_checks long=",long_errors," paragraph=",paragraph_errors,
     " coverage=",coverage_errors," stale=",stale_errors)
 in long_errors+paragraph_errors+coverage_errors+stale_errors end else 1 end
-implement native_span_boundary_cases(r,assets) = let val f=font_open()
+implement native_span_boundary_cases(r,assets) = test_errors_nat(let val f=font_open()
   val errors=iadd(loaded(f,r,assets),arabic_primary(r,assets)) val ()=font_free(f)
   val ()=println!("event=native_span_boundaries errors=",errors)
-in errors end
+in errors end)

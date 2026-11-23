@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -15,7 +16,7 @@ staload "text/bidi/bidi_class_fixture.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_line.sats"
 
-implement bidi_class_test(source,start,finish,brackets,direction,expected) = let
+implement bidi_class_test(source,start,finish,brackets,direction,expected) = test_errors_nat(let
   val+ ~BidiClassFixture(text,work) = bidi_class_fixture(source,start,finish)
   val resolution = bidi_resolve(work,text,brackets,direction)
   val order = bidi_line_whole(work,resolution.base)
@@ -25,4 +26,4 @@ implement bidi_class_test(source,start,finish,brackets,direction,expected) = let
   val () = bidi_order_dispose(order)
   val () = bidi_dispose(work)
   val () = scalar_dispose(text)
-in iadd(rejected,iadd(levels,indices)) end
+in iadd(rejected,iadd(levels,indices)) end)

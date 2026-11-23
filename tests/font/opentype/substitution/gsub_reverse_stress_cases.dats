@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -40,8 +41,8 @@ fun parsed(b: !Buf): int = case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of
     val ok=r.matched andalso ieq(r.glyph,1) andalso not(bad.matched)
     val ()=bufn_free(input) and ()=gsub_reverse_dispose(t)
   in if ok then 0 else 1 end
-implement reverse_test_stress() = let
+implement reverse_test_stress() = test_errors_nat(let
   val b=fixture()
   val errors=parsed(b)
   val ()=buf_free(b)
-in errors end
+in errors end)

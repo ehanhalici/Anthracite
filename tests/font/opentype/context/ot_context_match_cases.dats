@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -59,5 +60,5 @@ fun check(which: ContextFixture): int = let
   val errors=parsed(b,which,OtSubstitution())+parsed(b,which,OtPositioning())
   val ()=buf_free(b)
 in errors end
-implement context_test_match() = check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())+
-  check(ChainGlyph())+check(ChainClass())+check(ChainCoverage())
+implement context_test_match() = test_errors_nat(check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())+
+  check(ChainGlyph())+check(ChainClass())+check(ChainCoverage()))

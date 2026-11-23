@@ -1,4 +1,5 @@
 #include "font/opentype/shape/ot_shape_test.hats"
+#include "support/test_errors.hats"
 staload "data_font/opentype/shape/ot_shape_work.sats"
 fun check_row{sq:nat}(s: !OtShapeSchedule(1,sq),index: int,id: int,stage: OtShapeStage,mask: uint): int = let
   val n=ot_shape_schedule_count(s) val i=airlock_int(index)
@@ -26,7 +27,7 @@ fun rejected(m: !GlyphMetadata): int = let
     | ~ShapeRejected(e) => 0 | ~ShapeAccepted(s) => let val ()=ot_shape_schedule_dispose(s) in 1 end
   val ()=ot_layout_dispose(t) and ()=buf_free(b)
 in errors end
-implement shape_test_cases() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement shape_test_cases() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=schedule(m,WORD16_MAX_VALUE)+schedule(m,0)+schedule(m,1)+rejected(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

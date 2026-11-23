@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -60,4 +61,4 @@ fun absent(): int = let
     in e+extra end
   val ()=buf_free(b)
 in errors end
-implement lookup_test_references() = mismatch(4,128,128)+mismatch(3,129,128)+mismatch(3,128,129)+bad_set()+absent()
+implement lookup_test_references() = test_errors_nat(mismatch(4,128,128)+mismatch(3,129,128)+mismatch(3,128,129)+bad_set()+absent())

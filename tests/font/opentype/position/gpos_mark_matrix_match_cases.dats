@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -32,4 +33,4 @@ fun check {kind:int}(domain: GposMarkMatrixDomain(kind)): int = let val b=mark_m
     in errors end
   val ()=buf_free(b)
 in errors end
-implement mark_matrix_test_matches() = check(MarkToBase())+check(MarkToMark())
+implement mark_matrix_test_matches() = test_errors_nat(check(MarkToBase())+check(MarkToMark()))

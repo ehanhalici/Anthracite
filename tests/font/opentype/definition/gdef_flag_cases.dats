@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -39,4 +40,4 @@ fun check(code: int): int = case+ ot_lookup_flags_of(code) of
 fun codes {n:nat} .<n>. (n: int(n),code: int,errors: int): int =
   if n = 0 then errors else codes(n-1,iadd(code,1),iadd(errors,check(code)))
 
-implement gdef_test_flags() = codes(WORD16_MODULUS,0,0)+check(~1)+check(WORD16_MODULUS)
+implement gdef_test_flags() = test_errors_nat(codes(WORD16_MODULUS,0,0)+check(~1)+check(WORD16_MODULUS))

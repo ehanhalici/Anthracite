@@ -4,7 +4,7 @@ datatype ContextFixture = PlainGlyph | PlainClass | PlainCoverage | ChainGlyph |
 fun context_fixture(which: ContextFixture): Buf
 fun context_fixture_mode(which: ContextFixture): OtContextMode
 fun context_fixture_classes(which: ContextFixture): bool
-fun context_test_match(): int
-fun context_test_priority(): int
-fun context_test_errors(): int
-fun context_test_stress(): int
+fun context_test_match(): [ne:nat] int(ne)
+fun context_test_priority(): [ne:nat] int(ne)
+fun context_test_errors(): [ne:nat] int(ne)
+fun context_test_stress(): [ne:nat] int(ne)

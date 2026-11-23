@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -62,4 +63,4 @@ fun face(f: !SfntFace,which: TestFace): int = let val+ SfntFace(b,info)=f in
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) => reference(b,h,info.glyphs,which) end
 fun loaded(path: string,which: TestFace): int = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let val errors=face(f,which) val ()=sfnt_dispose(f) in errors end
-implement mark_matrix_test_fonts(latin,arabic) = loaded(latin,LatinMarks())+loaded(arabic,ArabicMarks())
+implement mark_matrix_test_fonts(latin,arabic) = test_errors_nat(loaded(latin,LatinMarks())+loaded(arabic,ArabicMarks()))

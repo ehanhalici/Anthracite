@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
@@ -75,7 +76,7 @@ fun face(f: !SfntFace,font: SingleTestFont): int = let val+ SfntFace(b,info)=f i
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(metadata) => let
     val errors=table(b,info,metadata,font) val ()=glyph_metadata_dispose(metadata)
   in errors end end
-implement pass_test_font(path,font) = case+ sfnt_open(path) of
+implement pass_test_font(path,font) = test_errors_nat(case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors=face(f,font) val ()=sfnt_dispose(f)
-  in errors end
+  in errors end)

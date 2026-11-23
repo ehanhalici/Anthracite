@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -83,9 +84,9 @@ fun empty_lookup(): int = let
     in if not(result.matched) andalso ieq(result.glyph,10) andalso ieq(h.count,0) then 0 else 1 end
   val ()=buf_free(b)
 in errors end
-implement pass_test_cached() = let
+implement pass_test_cached() = test_errors_nat(let
   val b=fixture()
   val errors=inspect(b)+truncated(b)+rejected(b,ot_fixture_span(b),0)
   val ()=buf_free(b)
 in errors+special(0,10)+special(65526,0)+extension()+extended_priority()+mark_set()+empty_lookup()+changed(0,2)+changed(2,32)+
-  changed(8,0)+changed(24,3)+changed(28,127)+changed(30,3)+changed(36,10) end
+  changed(8,0)+changed(24,3)+changed(28,127)+changed(30,3)+changed(36,10) end)

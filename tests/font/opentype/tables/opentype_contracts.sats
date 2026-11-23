@@ -1,5 +1,5 @@
-fun ot_test_coverages(): int
-fun ot_test_classes(): int
-fun ot_test_devices(): int
-fun ot_test_mutations(): int
-fun ot_test_stress(): int
+fun ot_test_coverages(): [ne:nat] int(ne)
+fun ot_test_classes(): [ne:nat] int(ne)
+fun ot_test_devices(): [ne:nat] int(ne)
+fun ot_test_mutations(): [ne:nat] int(ne)
+fun ot_test_stress(): [ne:nat] int(ne)

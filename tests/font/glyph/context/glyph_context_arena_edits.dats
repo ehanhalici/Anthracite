@@ -1,4 +1,5 @@
 #include "font/glyph/context/glyph_context_arena_test.hats"
+#include "support/test_errors.hats"
 fun captured{n:nat}(arena: &GlyphContextArena >> GlyphContextArena,w: !GlyphContextWindow,m: !GlyphMetadata,
   b: !Buf,s: !GlyphStorage(n),meta: GlyphRunMeta,at: GlyphNode(n),count: int,remaining: &int >> int): GlyphContextChainRead = let
   val span=glyph_window_gather_limits(b,m,s,meta,@{flags=ligation_test_flags(0),set=0,
@@ -47,7 +48,7 @@ fun expanded(arena: &GlyphContextArena >> GlyphContextArena,a: GlyphContextChain
   val ()=errors := errors+sequence(arena,parent,"0000 0004 0005 0002 0003",remaining)
     +sequence(arena,child,"0004 0005 0002 0003",remaining)
 in run end
-implement context_arena_edits() = let
+implement context_arena_edits() = test_errors_nat(let
   var errors: int=0 and remaining: int=4096
   val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val run=ligation_test_run("0005 0006 0007 0008",errors)
@@ -61,4 +62,4 @@ implement context_arena_edits() = let
     andalso ieq(target.used,6) andalso ieq(target.live,5) then () else errors := iadd(errors,1)
   val ()=glyph_run_dispose(result) and ()=glyph_run_dispose(run) and ()=glyph_window_dispose(w)
   val ()=glyph_context_arena_dispose(arena) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

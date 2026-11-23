@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -56,4 +57,4 @@ fun ligature(): int = let
   val ()=errors := errors+position_test_values(p,1,0,0,470,560)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=gpos_mark_ligature_dispose(t) and ()=buf_free(b)
 in errors end
-implement position_test_mark_cases() = base(PositionLTR(),~934)+base(PositionRTL(),90)+mark()+ligature()
+implement position_test_mark_cases() = test_errors_nat(base(PositionLTR(),~934)+base(PositionRTL(),90)+mark()+ligature())

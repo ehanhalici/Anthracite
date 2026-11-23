@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "support/test_errors.hats"
 fun copy{c,n,i:nat} .<n>. (left: int(n),s: string,b: !BufN(c),index: int(i)): void = if left = 0 then () else if index < bufn_capacity(b) then let
   val ()=bufn_set(b,index,c_str_byte(s,index)) in copy(left-1,s,b,index+1) end else ()
 fun itemized_cases{kA:nat}{n:nat}{c:pos}(r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContextsOf(c),
@@ -22,7 +23,7 @@ in if size >= 0 then let
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(r,assets,a)
   val ()=buf_free(b)
 in errors end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in 1 end end
-implement native_font_suite(r) = if ine(c_argc(),7) then 0 else
+implement native_font_suite(r) = test_errors_nat(if ine(c_argc(),7) then 0 else
   case+ native_text_assets_load(@{generated=c_argv(5),source=c_argv(6)}) of
   | ~NativeAssetsRejected(e) => 1 | ~NativeAssetsAccepted(assets) => let
     val errors=iadd(iadd(iadd(loaded(r,assets),native_span_cases(r,assets)),native_span_boundary_cases(r,assets)),
@@ -30,4 +31,4 @@ implement native_font_suite(r) = if ine(c_argc(),7) then 0 else
         iadd(iadd(native_span_missing_cases(r,assets),native_doc_navigation_cases()),native_font_registry_cases())))
     val ()=native_text_assets_dispose(assets)
     val ()=println!("event=native_font_owner errors=",errors)
-  in errors end
+  in errors end)

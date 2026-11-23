@@ -1,4 +1,5 @@
 #include "font/native/text/native_pipeline_test.hats"
+#include "support/test_errors.hats"
 datatype BoundaryExpected = ExpectNone | ExpectDual | ExpectCausing
 fun matches(b: ArabicBoundary,e: BoundaryExpected): bool = case+ b of
   | BoundaryNone() => (case+ e of | ExpectNone() => true | ExpectDual() => false | ExpectCausing() => false)
@@ -20,7 +21,7 @@ fun check(assets: !NativeTextAssets,source: string,start: int,finish: int,
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => examined(assets,a,start,finish,before,after)
   val ()=buf_free(bytes)
 in errors end
-implement pipeline_context_cases(assets) = check(assets,"بَبَب",2,4,ExpectDual(),ExpectDual())
+implement pipeline_context_cases(assets) = test_errors_nat(check(assets,"بَبَب",2,4,ExpectDual(),ExpectDual())
   +check(assets,"ب\nب",2,3,ExpectNone(),ExpectNone())+check(assets,"ب\r\nب",3,4,ExpectNone(),ExpectNone())
   +check(assets,"ب‌ب",2,3,ExpectNone(),ExpectNone())+check(assets,"ب‍ب",2,3,ExpectCausing(),ExpectNone())
-  +check(assets,"",0,0,ExpectNone(),ExpectNone())
+  +check(assets,"",0,0,ExpectNone(),ExpectNone()))

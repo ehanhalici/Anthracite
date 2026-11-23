@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
@@ -45,9 +46,9 @@ fun empty(b: !Buf): int = case+ text_decode(b,0) of
     val ok=ieq(scalar_count(t),0) andalso ieq(scalar_errors(t),0)
     val ()=scalar_dispose(t)
   in if ok then 0 else 1 end
-implement utf8_test_storage() = let
+implement utf8_test_storage() = test_errors_nat(let
   val b=sample()
   val errors=exact(b)+empty(b)+invalid(b,~1)+invalid(b,16)+invalid(b,268435457)+
     ended(b,15,~1)+ended(b,15,15)+ended(b,16,0)+ended(b,~1,0)
   val ()=buf_free(b)
-in errors end
+in errors end)

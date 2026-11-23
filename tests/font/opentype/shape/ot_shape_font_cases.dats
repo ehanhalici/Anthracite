@@ -1,4 +1,5 @@
 #include "font/opentype/shape/ot_shape_test.hats"
+#include "support/test_errors.hats"
 staload "data_font/glyph/core/glyph_arabic.sats"
 staload "data_text/arabic/joining/arabic_join.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
@@ -40,9 +41,9 @@ in case+ ot_substitution_graph_parse(b,t,3,info.glyphs) of
   | ~SubstitutionGraphRejected(e) => let val ()=ot_shape_schedule_dispose(s) in 1 end
   | ~SubstitutionGraphAccepted(g) => let val errors=scheduled(face,db,joining,m,g,s)
     val ()=ot_substitution_graph_dispose(g) in errors end end
-implement shape_test_font(face,db,joining) = let
+implement shape_test_font(face,db,joining) = test_errors_nat(let
   val+ SfntFace(b,info)=face val m=nominal_test_metadata(b,info) val t=table(b,info,m)
   val errors=case+ ot_shape_schedule_parse(b,t,OtSubstitution(),shape_test_request(),shape_test_masks(),3,info.glyphs) of
     | ~ShapeRejected(e) => 1 | ~ShapeAccepted(s) => graph(face,db,joining,m,t,s)
   val ()=ot_layout_dispose(t) and ()=glyph_metadata_dispose(m)
-in errors end
+in errors end)

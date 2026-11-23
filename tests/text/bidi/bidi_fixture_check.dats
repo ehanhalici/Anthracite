@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -24,8 +25,8 @@ fun levels {w:nat}{n:nat} .<n>. (
 
 fun levels_checked {w:nat}(count: int,source: !Buf,start: int,finish: int,work: !BidiWorkOf(w)): int = let
   val n=airlock_int(count) in if n >= 0 then levels(n,source,start,finish,work,0,0) else 1 end
-implement bidi_fixture_check_levels(source,start,finish,work) =
-  levels_checked(iadd(isub(finish,start),1),source,start,finish,work)
+implement bidi_fixture_check_levels(source,start,finish,work) = test_errors_nat(
+  levels_checked(iadd(isub(finish,start),1),source,start,finish,work))
 
 fun indices {n:nat} .<n>. (
   n: int(n), source: !Buf, p: int, finish: int, order: !BidiOrder, i: int, errors: int
@@ -39,5 +40,5 @@ fun indices {n:nat} .<n>. (
 
 fun indices_checked(count: int,source: !Buf,start: int,finish: int,order: !BidiOrder): int = let
   val n=airlock_int(count) in if n >= 0 then indices(n,source,start,finish,order,0,0) else 1 end
-implement bidi_fixture_check_order(source,start,finish,order) =
-  indices_checked(iadd(isub(finish,start),1),source,start,finish,order)
+implement bidi_fixture_check_order(source,start,finish,order) = test_errors_nat(
+  indices_checked(iadd(isub(finish,start),1),source,start,finish,order))

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -27,9 +28,9 @@ fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposCursive,i: int,acc: int): i
     val exit=case+ r.exit.kind of | AnchorMissing() => true | AnchorPresent() => false
     val errors=if r.matched andalso entry andalso exit then 0 else 1
   in queries(n-1,b,t,iadd(i,1),iadd(acc,errors)) end
-implement gpos_cursive_test_stress() = let val b=fixture()
+implement gpos_cursive_test_stress() = test_errors_nat(let val b=fixture()
   val errors=case+ gpos_cursive_parse(b,ot_fixture_span(b),16382) of
     | ~CursiveRejected(e) => 1 | ~CursiveAccepted(t) => let val errors=queries(16382,b,t,0,0)
       val ()=gpos_cursive_dispose(t) in errors end
   val ()=buf_free(b)
-in errors end
+in errors end)

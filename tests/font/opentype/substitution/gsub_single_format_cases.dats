@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -32,7 +33,7 @@ fun empty(): int = let
     in errors end
   val ()=buf_free(b)
 in errors end
-implement single_test_formats() = empty()+
+implement single_test_formats() = test_errors_nat(empty()+
   expected("0001 0006 0001 0001 0003 0000 0002 0004",8,4,5)+
   expected("0001 0006 FFFE 0002 0002 0002 0004 0000 0008 000A 0003",12,2,0)+
   expected("0001 0006 FFFE 0001 0002 0000 0002",WORD16_MAX_VALUE,0,65534)+
@@ -42,4 +43,4 @@ implement single_test_formats() = empty()+
   expected("0001 0006 7FFF 0001 0001 FFFE",WORD16_MAX_VALUE,65534,32765)+
   expected("0001 0006 0000 0001 0001 0000",1,0,0)+
   expected("0002 000C 0003 0007 0000 0005 0001 0003 0001 0003 0006",8,3,0)+
-  expected("0002 000E 0004 0004 0003 0002 0001 0002 0002 0000 0001 0000 0003 0004 0002",8,4,1)
+  expected("0002 000E 0004 0004 0003 0002 0001 0002 0002 0000 0001 0000 0003 0004 0002",8,4,1))

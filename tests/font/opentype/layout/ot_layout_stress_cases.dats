@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -47,4 +48,4 @@ fun check(b: Buf): int = let
       val errors=request(b,t) val ()=ot_layout_dispose(t) in errors end
   val ()=buf_free(b)
 in errors end
-implement layout_test_stress() = check(language_fixture())+check(feature_fixture())
+implement layout_test_stress() = test_errors_nat(check(language_fixture())+check(feature_fixture()))

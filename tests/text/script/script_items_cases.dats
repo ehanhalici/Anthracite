@@ -1,4 +1,5 @@
 #include "text/script/script_items_test.hats"
+#include "support/test_errors.hats"
 fun compare{n:nat} .<n>. (left: int(n),items: !ScriptItems,expected: !Buf,index: int,errors: int): int =
   if left = 0 then errors else let val actual=script_items_code(items,index)
     val code=script_source_tag(expected,imul(index,5),buf_len(expected))
@@ -17,7 +18,7 @@ fun test(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),brackets: !BidiB
   val errors=consumed(result,expected)
   val ()=if ieq(errors,0) then () else println!("event=script_item_case text=",value," errors=",errors)
 in errors end
-implement script_items_test_cases(data,db,bidi,brackets) =
+implement script_items_test_cases(data,db,bidi,brackets) = test_errors_nat(
   test(data,db,bidi,brackets,"aب","Latn Arab")
   +test(data,db,bidi,brackets,"işğüöç أَب","Latn Latn Latn Latn Latn Latn Latn Arab Arab Arab")
   +test(data,db,bidi,brackets,"aְ","Latn Latn")+test(data,db,bidi,brackets,"◌ְ","Hebr Hebr")
@@ -30,4 +31,4 @@ implement script_items_test_cases(data,db,bidi,brackets) =
   +test(data,db,bidi,brackets,"ب(\n)a","Arab Arab Arab Latn Latn")
   +test(data,db,bidi,brackets,"a","Zzzz Latn")
   +test(data,db,bidi,brackets,"a‍ب","Latn Latn Arab")
-  +test(data,db,bidi,brackets,"","")
+  +test(data,db,bidi,brackets,"",""))

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/nat_ix.hats"
@@ -30,11 +31,11 @@ fun changed(at: int,value: int): int = let
   val errors=reject(b,ot_fixture_span(b),10)
   val ()=buf_free(b)
 in errors end
-implement reverse_test_errors() = let
+implement reverse_test_errors() = test_errors_nat(let
   val b=reverse_fixture()
   val errors=cuts_of(isub(buf_len(b),8),b)+reject(b,ot_fixture_span(b),0)+
     reject(b,ot_fixture_span(b),WORD16_MODULUS)+reject(b,@{offset= ~1,length=48},10)+
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},10)
   val ()=buf_free(b)
 in errors+changed(0,2)+changed(2,0)+changed(2,19)+changed(4,WORD16_MAX_VALUE)+changed(6,0)+
-  changed(10,WORD16_MAX_VALUE)+changed(12,WORD16_MAX_VALUE)+changed(14,1)+changed(16,10)+changed(22,3)+changed(26,5) end
+  changed(10,WORD16_MAX_VALUE)+changed(12,WORD16_MAX_VALUE)+changed(14,1)+changed(16,10)+changed(22,3)+changed(26,5) end)

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -31,7 +32,7 @@ fun check(b: !Buf,t: !OtLayoutTable(1,0),tags: string,count: int): int =
     val errors=requested(b,t,l,set,count)
     val ()=ot_feature_set_dispose(set)
   in errors end
-implement layout_test_stages() = let
+implement layout_test_stages() = test_errors_nat(let
   val b=layout_fixture()
   val errors: int=case+ ot_layout_parse(b,ot_fixture_span(b),OtSubstitution(),
     @{classes=false,attachments=false,markSets=0}) of
@@ -40,4 +41,4 @@ implement layout_test_stages() = let
       val ()=ot_layout_dispose(t)
     in e end
   val ()=buf_free(b)
-in errors end
+in errors end)

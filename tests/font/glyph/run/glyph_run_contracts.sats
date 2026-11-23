@@ -8,7 +8,7 @@ fun run_test_nominal(capacity: int,count: int,errors: &int >> _): GlyphRun(0)
 fun run_test_indices(a: int,b: int): [n:nat] BufN(n)
 fun run_test_outputs(a: int,b: int): BufN(8)
 fun run_test_nodes(a: int,b: int): BufN(8)
-fun run_test_basic(): int
-fun run_test_ligatures(): int
-fun run_test_positions(): int
-fun run_test_stress(): int
+fun run_test_basic(): [ne:nat] int(ne)
+fun run_test_ligatures(): [ne:nat] int(ne)
+fun run_test_positions(): [ne:nat] int(ne)
+fun run_test_stress(): [ne:nat] int(ne)

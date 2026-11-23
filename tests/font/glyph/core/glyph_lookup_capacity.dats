@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -24,11 +25,11 @@ fun check(b: !Buf,m: !GlyphMetadata): int = case+ ot_single_lookup_parse(b,ot_fi
     val ok=ieq(first.core.glyph,10) andalso ieq(last.core.glyph,25) andalso ieq(last.core.sourceEnd,WORD16_MODULUS)
     val ()=glyph_run_dispose(run) and ()=ot_single_lookup_dispose(table)
   in iadd(errors,if ok then 0 else 1) end
-implement lookup_test_capacity() = let
+implement lookup_test_capacity() = test_errors_nat(let
   val b=pass_test_large_lookup()
   val errors: int=case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
     | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(m) => let
       val e=check(b,m) val ()=glyph_metadata_dispose(m)
     in e end
   val ()=buf_free(b)
-in errors end
+in errors end)

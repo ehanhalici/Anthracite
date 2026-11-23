@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -33,11 +34,11 @@ fun repeated(): int = let
   val ()=glyph_run_dispose(second) and ()=ot_single_lookup_dispose(table) and ()=glyph_metadata_dispose(metadata)
   val ()=buf_free(b)
 in errors end
-implement lookup_test_filters() = let val all: GlyphSelection= @{kind=GlyphAll(),mask=0u} in
+implement lookup_test_filters() = test_errors_nat(let val all: GlyphSelection= @{kind=GlyphAll(),mask=0u} in
   one(0,6,"000B 000C 000D 000E 000F 0010",all)+one(2,5,"000A 000C 000D 000E 000F 0010",all)+
   one(4,5,"000B 000B 000D 000E 000F 0010",all)+one(8,4,"000B 000C 000C 000E 000F 000F",all)+
   one(14,2,"000A 000B 000C 000E 000F 000F",all)+one(256,5,"000B 000C 000D 000E 000F 000F",all)+
   one(16,5,"000B 000C 000D 000E 000F 000F",all)+one(528,5,"000B 000C 000D 000E 000F 000F",all)+
   one(536,4,"000B 000C 000C 000E 000F 000F",all)+
   one(8,2,"000A 000C 000C 000E 000E 000F",@{kind=GlyphMasked(),mask=2u})+repeated()
-end
+end)

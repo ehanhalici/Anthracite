@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
@@ -35,8 +36,8 @@ fun opened(r: !Rend,path: string,face: !SfntFace): int = let
   val errors=size(f,r,face,16)+size(f,r,face,24)+size(f,r,face,48)
   val ()=rend_flush(r) and ()=font_free(f)
 in iadd(errors,if loaded then 0 else 1) end
-implement id_test_primary(r,path) = case+ sfnt_open(path) of
+implement id_test_primary(r,path) = test_errors_nat(case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(face) => let
     val errors=opened(r,path,face)
     val ()=sfnt_dispose(face)
-  in errors end
+  in errors end)

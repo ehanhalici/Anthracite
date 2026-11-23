@@ -6,8 +6,8 @@ fun reverse_pass_parse(b: !Buf): OtReverseLookup
 fun reverse_pass_ready(s: GlyphPassStatus): bool
 fun reverse_pass_table(): Buf
 fun reverse_pass_run(count: int,errors: &int >> int): GlyphRun(1)
-fun reverse_pass_basic(): int
-fun reverse_pass_cache(): int
-fun reverse_pass_rollback(): int
-fun reverse_pass_masks(): int
-fun reverse_pass_stress(): int
+fun reverse_pass_basic(): [ne:nat] int(ne)
+fun reverse_pass_cache(): [ne:nat] int(ne)
+fun reverse_pass_rollback(): [ne:nat] int(ne)
+fun reverse_pass_masks(): [ne:nat] int(ne)
+fun reverse_pass_stress(): [ne:nat] int(ne)

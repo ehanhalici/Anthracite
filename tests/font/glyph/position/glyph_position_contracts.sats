@@ -13,20 +13,20 @@ fun position_test_set(p: !GlyphPositioned(0),node: int,value: GlyphPosition): vo
 fun position_test_mask(p: !GlyphPositioned(0),node: int,mask: uint): void
 fun position_test_take(result: GlyphPositionResult,visited: int,matches: int,errors: &int >> _): GlyphPositioned(0)
 fun position_test_frozen(result: GlyphPositionFinished,errors: &int >> _): GlyphPositioned(1)
-fun position_test_values{phase:int}(p: !GlyphPositioned(phase),node: int,xa: int,ya: int,xo: int,yo: int): int
+fun position_test_values{phase:int}(p: !GlyphPositioned(phase),node: int,xa: int,ya: int,xo: int,yo: int): [r:nat | r <= 1] int(r)
 fun position_test_flags(): OtLookupFlags
 fun position_test_all(): GlyphSelection
-fun position_test_scale_cases(): int
-fun position_test_single_cases(): int
-fun position_test_pair_cases(): int
-fun position_test_cursive_cases(): int
-fun position_test_mark_cases(): int
-fun position_test_graph_cases(): int
-fun position_test_lookup_cases(): int
-fun position_test_lookup_pair_cases(): int
-fun position_test_lookup_mark_cases(): int
-fun position_test_lookup_error_cases(): int
-fun position_test_measure_cases(): int
-fun position_test_stage_cases(): int
-fun position_test_fonts(latin: string,arabic: string,unicode: string,joining: string): int
-fun position_test_normalized(latin: string,arabic: string,unicode: string,normalization: string): int
+fun position_test_scale_cases(): [ne:nat] int(ne)
+fun position_test_single_cases(): [ne:nat] int(ne)
+fun position_test_pair_cases(): [ne:nat] int(ne)
+fun position_test_cursive_cases(): [ne:nat] int(ne)
+fun position_test_mark_cases(): [ne:nat] int(ne)
+fun position_test_graph_cases(): [ne:nat] int(ne)
+fun position_test_lookup_cases(): [ne:nat] int(ne)
+fun position_test_lookup_pair_cases(): [ne:nat] int(ne)
+fun position_test_lookup_mark_cases(): [ne:nat] int(ne)
+fun position_test_lookup_error_cases(): [ne:nat] int(ne)
+fun position_test_measure_cases(): [ne:nat] int(ne)
+fun position_test_stage_cases(): [ne:nat] int(ne)
+fun position_test_fonts(latin: string,arabic: string,unicode: string,joining: string): [ne:nat] int(ne)
+fun position_test_normalized(latin: string,arabic: string,unicode: string,normalization: string): [ne:nat] int(ne)

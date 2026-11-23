@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -51,7 +52,7 @@ fun extended(m: !GlyphMetadata): int = let
   val invalid=rejected(b)
   val ()=buf_free(b)
 in errors+invalid end
-implement ligation_test_cache() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement ligation_test_cache() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=direct(m)+extended(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

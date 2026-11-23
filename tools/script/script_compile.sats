@@ -6,7 +6,7 @@ typedef ScriptSourceCounts = @{valid=bool,rows=int,total=int}
 datavtype AliasList(int) = | AliasNil(0) | {c,k,l:nat | l <= k} AliasCons(c+1) of ([x:nat] int(x),BufN(k),int(l),AliasList(c))
 datavtype ScriptAliases = {c:nat} ScriptAliases of AliasList(c)
 fun script_source_range(b: !Buf,p: int,en: int): ScriptSourceRange
-fun script_source_tag(b: !Buf,p: int,en: int): int
+fun script_source_tag(b: !Buf,p: int,en: int): [t:int | t >= ~1] int(t)
 fun script_aliases_read(path: string): Option_vt(ScriptAliases)
 fun script_aliases_dispose(aliases: ScriptAliases): void
 (* The code of the alias named by the token at p inside the text [0, en) of b, or ~1 when no alias has that name; never below ~1. *)

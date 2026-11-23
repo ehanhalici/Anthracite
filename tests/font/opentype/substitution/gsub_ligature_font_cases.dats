@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/nat_ix.hats"
@@ -63,7 +64,7 @@ fun gsub(b: !Buf,info: SfntInfo,font: LigatureTestFont): int = case+ sfnt_table(
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) =>
       if not(ot_rows_fit(h.lookups,2,h.lookupCount,2)) then 1 else oracle(b,h,info.glyphs,font)
 fun face(face: !SfntFace,font: LigatureTestFont): int = let val+ SfntFace(b,info)=face in gsub(b,info,font) end
-implement ligature_test_font(path,font) = case+ sfnt_open(path) of
+implement ligature_test_font(path,font) = test_errors_nat(case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors=face(f,font) val ()=sfnt_dispose(f)
-  in errors end
+  in errors end)
