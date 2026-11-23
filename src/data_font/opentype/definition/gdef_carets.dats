@@ -82,22 +82,23 @@ in if not(found.found) then empty_lig() else let val i=airlock_int(found.index) 
   if i < 0 then empty_lig() else if i >= count then empty_lig() else lig_at(descriptors,count,i) end end
 
 fun caret_signed16(raw: int): int = if ige(raw,WORD16_SIGN_BIT) then isub(raw,WORD16_MODULUS) else raw
-fun empty_caret(): GdefCaretValue = @{kind=CaretCoordinate(),value=0,device= @{offset=0,length=0}}
+fun empty_caret(): GdefCaretValue = @{kind=CaretInvalid(),value=0,device= @{offset=0,length=0}}
 fun caret_value(b: !Buf,lig: GdefLigGlyph,index: int): GdefCaretValue =
   if ilt(index,0) orelse ige(index,lig.carets) then empty_caret() else let
     val relative=ot_u16(b,lig.span,iadd(2,imul(index,2)))
     val child=ot_optional_child(lig.span,relative,iadd(2,imul(lig.carets,2)))
   in case+ child.kind of
     | ChildMissing() => empty_caret() | ChildInvalid() => empty_caret()
-    | ChildPresent() => let val s=child.span val format=ot_u16(b,s,0)
+    | ChildPresent() => let val s=child.span
+      in if ilt(s.length,4) then empty_caret() else let val format=ot_u16(b,s,0)
       in case+ format of
         | 1 => @{kind=CaretCoordinate(),value=caret_signed16(ot_u16(b,s,2)),device= @{offset=0,length=0}}
         | 2 => @{kind=CaretContour(),value=ot_u16(b,s,2),device= @{offset=0,length=0}}
-        | 3 => let val relative=ot_u16(b,s,4)
+        | 3 => if ilt(s.length,6) then empty_caret() else let val relative=ot_u16(b,s,4)
           in if ilt(relative,0) orelse ige(relative,s.length) then empty_caret() else
             @{kind=CaretDevice(),value=caret_signed16(ot_u16(b,s,2)),
               device= @{offset=iadd(s.offset,relative),length=isub(s.length,relative)}} end
-        | _ => empty_caret() end end
+        | _ => empty_caret() end end end
 
 implement gdef_caret_value(b,carets,lig,index) = caret_value(b,lig,index)
 
