@@ -1,11 +1,13 @@
-fun node_covering_impl{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: int, i: int, best: int): int = let
-  val si = airlock_int(i)
+fun node_covering_impl{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: int): Option_vt(int) = let
   val sn = doc_node_count(d)
+  val best = node_covering_m(d, y, oy, scroll, 0, sn, ~1)
 in
-  if si >= 0 then (if si <= sn then node_covering_m(d, y, oy, scroll, si, sn, best) else best) else best
+  case+ node_ix(sn, best) of
+  | ~Some_vt(x) => Some_vt(x)
+  | ~None_vt() => None_vt()
 end
 
-implement node_covering(d, y, oy, scroll, i, best) = node_covering_impl(d, y, oy, scroll, i, best)
+implement node_covering(d, y, oy, scroll) = node_covering_impl(d, y, oy, scroll)
 
 fun click_place{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), x: int, rst: int, ren: int, colx: int, scratch: &Buf >> _, keep: Toggle): void = let
   val pfx = row_quote_prefix(d, rst)
@@ -39,7 +41,7 @@ fun click_doc{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), x: int, y: i
   val arr_min = gutter_num_end_x(f, r, colx)
   val is_arrow_col = ige(x, arr_min) andalso ilt(x, colx)
   val f_ni = (if is_arrow_col then doc_line_node_foldable(d, line) else ~1) : int
-  val ni = (if ige(f_ni, 0) then f_ni else node_covering_impl(d, y, oy, scroll, 0, ~1)) : int
+  val ni = (if ige(f_ni, 0) then f_ni else (case+ node_covering_impl(d, y, oy, scroll) of ~Some_vt(x) => x | ~None_vt() => ~1)) : int
   val hk = link_kind(d, ni)
   val was_raw = doc_cursor_active(d) andalso not(doc_line_is_preview(d, 0, line))
   val () = (hitk := hk; hiti := ni)
