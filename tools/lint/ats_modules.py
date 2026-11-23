@@ -82,7 +82,7 @@ def strip_comments(text):
 
 def files():
     for d, _, fs in os.walk(SRC):
-        if "/.claude" in rel(d):
+        if "/.claude" in "/" + rel(d):
             continue
         for f in fs:
             if f.endswith((".sats", ".dats", ".hats")):

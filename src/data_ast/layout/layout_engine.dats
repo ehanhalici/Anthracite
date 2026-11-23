@@ -9,8 +9,10 @@ staload "core_runtime/performance.sats"
 staload "flag.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
-staload "data_ast/layout/layout_internal.sats"
-staload "data_ast/layout/doc_visual.sats"
+staload "data_ast/layout/layout_engine.sats"
+staload "data_ast/document/doc_layout_cache.sats"
+staload "data_ast/document/doc_layout_input.sats"
+staload "data_ast/document/doc_visual.sats"
 macdef MATH_BLOCK_PADDING_PIXELS = 12
 implement doc_math_block_height(lh) = iadd(lh,MATH_BLOCK_PADDING_PIXELS)
 
@@ -238,12 +240,6 @@ fun doc_layout_update{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int,is_read: int,colw
   val height=reflow(airlock_nat(iadd(imax(0,isub(nlines,a)),1)),d,a,start_y)
   val ()=restamp(d,doc_node_count(d),lh,is_read,wc,0,doc_line_start(d,a))
 in height end
-
-implement doc_get_wrap(d) = let
-  val wrap = doc_layout_cached_wrap(d)
-in
-  if igt(wrap, 0) then wrap else 80
-end
 
 implement doc_wrap_cols(colw) = let
   val width = isub(colw, 16)

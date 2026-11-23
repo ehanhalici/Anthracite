@@ -41,9 +41,6 @@ fun heading_kind(hashes: int): NodeKind
 fun is_kind(k: NodeKind, expect: NodeKind): bool
 fun is_heading(k: NodeKind): bool
 fun is_inline(k: NodeKind): bool
-fun kind_is_leaf(k: NodeKind): bool
-fun kind_is_block(k: NodeKind): bool
-fun kind_is_container(k: NodeKind): bool
 fun heading_stops(k: NodeKind, limit: NodeKind): bool
 fun ast_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
 
@@ -225,15 +222,12 @@ fun folds_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, del_bytes: int, 
 fun doc_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 fun doc_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void
 fun lines_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, oldlen: int, newlen: int): void
-fun doc_layout{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int): int
-fun doc_layout_mode{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, is_read: int, colw: int): int
-fun doc_wrap_cols(colw: int): int
 fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_codepoints{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): int
+fun doc_advance_cps{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, k: int): int
 fun column_w(avail: int): int
 fun column_x(pane: int, avail: int): int
 fun readable_col_w(avail: int, lh: int): int
 fun readable_col_x(pane: int, avail: int, lh: int): int
-fun doc_codepoints{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): int
-fun doc_advance_cps{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, k: int): int
 fun doc_selftest(fixture_root: string): int
 fun doc_fold_dump(path: string): void
