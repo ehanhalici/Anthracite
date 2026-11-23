@@ -21,34 +21,39 @@ staload "ui_workspace/visual/visual_plan.sats"
 fun fixed_row(f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,c: uint,scratch: &Buf >> _): int = let
   val ()=performance_note(PERF_PAINT_ROWS,1)
-  val row=visual_rows_at(rows,i)
+  val @(ok,row)=visual_rows_at(rows,i)
+in if not(ok) then 0 else let
   val a=imax(range.start,row.start) val b=imin(range.finish,row.finish)
   val selected: TextRange= @{start=isub(a,row.start),finish=isub(b,row.start)}
   val sel_h=if igt(paint.height,0) then paint.height else row.height
   val operation: TextPaint= @{selection=paint.selection,range=selected,height=sel_h}
   val y=isub(iadd(oy,iadd(doc_line_y(d,row.line),iadd(row.top,imul(row.ordinal,row.height)))),scroll)
-in if ilt(a,b) then visual_plan_paint(f,r,rows,i,operation,colx,y,c,scratch) else 0 end
+in if ilt(a,b) then visual_plan_paint(f,r,rows,i,operation,colx,y,c,scratch) else 0 end end
 fun row_paint(f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,c: uint,scratch: &Buf >> _): int = let
-  val row=visual_rows_at(rows,i) val old=font_get_px(f) val ()=font_set_px_val(f,row.px)
+  val @(ok,row)=visual_rows_at(rows,i)
+in if not(ok) then 0 else let
+  val old=font_get_px(f) val ()=font_set_px_val(f,row.px)
   val result=fixed_row(f,r,d,rows,i,range,paint,colx,oy,scroll,lh,c,scratch)
   val ()=font_set_px_val(f,old)
-in result end
+in result end end
 (* widest: the widest row painted so far (rows paint left to right from 0). left = rows still to visit. *)
 fun walk{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,ph: int,c: uint,scratch: &Buf >> _,widest: int): int =
-  if left = 0 then widest else let val row=visual_rows_at(rows,i)
+  if left = 0 then widest else let val @(ok,row)=visual_rows_at(rows,i)
+  in if not(ok) then widest else let
     val y=isub(iadd(oy,iadd(doc_line_y(d,row.line),iadd(row.top,imul(row.ordinal,row.height)))),scroll)
   in if ige(row.start,range.finish) orelse igt(y,iadd(oy,ph)) then widest else let
     val width=if ile(doc_line_step(d,row.line),0) orelse ilt(iadd(y,row.height),oy) orelse igt(y,iadd(oy,ph)) then 0
       else row_paint(f,r,d,rows,i,range,paint,colx,oy,scroll,lh,c,scratch)
-  in walk(left-1,f,r,d,rows,iadd(i,1),range,paint,colx,oy,scroll,lh,ph,c,scratch,imax(widest,width)) end end
+  in walk(left-1,f,r,d,rows,iadd(i,1),range,paint,colx,oy,scroll,lh,ph,c,scratch,imax(widest,width)) end end end
 fun paint(f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,a: int,b: int,operation: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,ph: int,c: uint,scratch: &Buf >> _): int = let
-  val range: TextRange= @{start=visual_rows_offset(rows,a),finish=visual_rows_offset(rows,b)}
-  val i=visual_rows_find(rows,range.start)
+  val @(ok_a,off_a)=visual_rows_offset(rows,a) val @(ok_b,off_b)=visual_rows_offset(rows,b)
+  val range: TextRange= @{start=off_a,finish=off_b}
+  val @(ok_i,i)=visual_rows_find(rows,range.start)
   val+ VisualRows(t,m,l,data,count,key,plans)=rows
-in walk(airlock_nat(imax(0,isub(count,i))),f,r,d,rows,i,range,operation,colx,oy,scroll,lh,ph,c,scratch,0) end
+in if not(ok_a andalso ok_b andalso ok_i) then 0 else walk(airlock_nat(imax(0,isub(count,i))),f,r,d,rows,i,range,operation,colx,oy,scroll,lh,ph,c,scratch,0) end
 implement visual_draw_slice(f,r,d,a,b,colx,oy,scroll,lh,ph,c,scratch) = let
   val t0 = performance_now_ns()
   val state=doc_visual_take(d)

@@ -37,7 +37,8 @@ fun same_row(a: VisualRow,b: VisualRow): bool =
   andalso ieq(a.ordinal,b.ordinal) andalso ieq(a.px,b.px) andalso ieq(a.height,b.height)
   andalso ieq(a.ascent,b.ascent) andalso ieq(a.top,b.top)
 fun same_rows{n:nat} .<n>. (left: int(n),a: !VisualRows,b: !VisualRows,i: int,acc: int): int =
-  if left = 0 then acc else same_rows(left-1,a,b,iadd(i,1),iadd(acc,if same_row(visual_rows_at(a,i),visual_rows_at(b,i)) then 0 else 1))
+  if left = 0 then acc else let val @(ok_a,ra)=visual_rows_at(a,i) val @(ok_b,rb)=visual_rows_at(b,i)
+  in same_rows(left-1,a,b,iadd(i,1),iadd(acc,if ok_a andalso ok_b andalso same_row(ra,rb) then 0 else 1)) end
 fun compare_rows{x,y:bool}(a: !option_vt(VisualRows,x),b: !option_vt(VisualRows,y)): int = case+ a of
   | None_vt() => 1 | Some_vt(ra) => (case+ b of | None_vt() => 1 | Some_vt(rb) => let
       val+ VisualRows(t1,m1,l1,d1,n1,k1,p1)=ra val+ VisualRows(t2,m2,l2,d2,n2,k2,p2)=rb

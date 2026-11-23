@@ -98,11 +98,13 @@ fun copy_projected(child: !Doc,info: EmbeddedSelection,destination: &Buf >> _): 
   if info.child <> doc_identity(child) orelse ine(info.childVersion,doc_parse_generation(child)) then false else let
     val rows=visual_projection_make(child,info.view)
     val+ VisualRows(text,map,lines,data,n,key,plans)=rows
-    val a=visual_rows_offset(rows,imin(info.anchor,info.caret))
-    val b=visual_rows_offset(rows,imax(info.anchor,info.caret))
-    val ()=buffer_clear(destination) val ()=buffer_append_range(destination,text,a,isub(b,a))
+    val @(ok_a,a)=visual_rows_offset(rows,imin(info.anchor,info.caret))
+    val @(ok_b,b)=visual_rows_offset(rows,imax(info.anchor,info.caret))
+    val ()=buffer_clear(destination)
+    val copied=ok_a andalso ok_b andalso ilt(a,b)
+    val ()=if copied then buffer_append_range(destination,text,a,isub(b,a)) else ()
     val ()=visual_rows_dispose(rows)
-  in ilt(a,b) end
+  in copied end
 fun copy_document{n:nat} .<n>. (cache: !CacheList(n),path: !Buf,info: EmbeddedSelection,destination: &Buf >> _): bool =
   case+ cache of
   | CNil() => false | CSelection(selection,saved,rest) => copy_document(rest,path,info,destination)
