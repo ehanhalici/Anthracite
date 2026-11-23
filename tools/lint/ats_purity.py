@@ -49,6 +49,8 @@ RULES = {
     "ATS018": "airlock_nat (abort on a negative) above the frozen per-file count (carry the index or parse with nat_ix)",
     "ATS019": "seen_* without a justification comment above the frozen per-file count (handle the result)",
     "ATS020": "public .sats function documented with a ~1 sentinel but typed as plain int above the frozen count",
+    "ATS021": "imax(0, ...) clamp without a (* clamp: why *) justification above the frozen per-file count (prove, reject or justify)",
+    "ATS022": "public .sats function returning bare int above the frozen per-file count (range type, int(n), or a named kind from foundation/int_kinds.sats)",
 }
 
 
@@ -651,7 +653,7 @@ def rule_runtime_checks(src: Source, cfg: Config, report: Report) -> None:
                       f"{count} run-time index checks > frozen {frozen}: prove the index (static bounds, one span/record check)")
 
 
-# ATS017-ATS020 --------------------------------------------------------------
+# ATS017-ATS022 --------------------------------------------------------------
 # Per-file ratchets: the count may only go down; a module scan lowers its files.
 
 SILENT_CLAMP = re.compile(r"(?<!fun )\bairlock_nat\s*\(\s*imax\s*\(\s*0\s*,")
@@ -659,6 +661,10 @@ AIRLOCK_NAT = re.compile(r"(?<!fun )\bairlock_nat\s*\(")
 SEEN_CALL = re.compile(r"(?<!fun )\bseen_(?:int|uint|buf)\s*\(")
 SATS_FUN = re.compile(r"^[ \t]*fun\b[^\n]*?\)\s*:\s*int\s*(?:=\s*\"[^\"]*\")?\s*$", re.M)
 SENTINEL_DOC = re.compile(r"~1|-1\b")
+PLAIN_CLAMP = re.compile(r"(?<!fun )\bimax\s*\(\s*0\s*,")
+# A public declaration ending in ": int", possibly spread over several lines; C-bound
+# declarations (= "mac#..."/"ext#...") are the frozen C boundary and are not counted.
+BARE_INT_FUN = re.compile(r"^[ \t]*fun\b[^=;]*?\)\s*:\s*int\s*$", re.M)
 
 # key -> (toml table, rule)
 RATCHETS = {
@@ -666,6 +672,8 @@ RATCHETS = {
     "airlock_nats": ("airlock_nats", "ATS018"),
     "unjustified_seen": ("unjustified_seen", "ATS019"),
     "untyped_sentinels": ("untyped_sentinels", "ATS020"),
+    "unjustified_clamps": ("unjustified_clamps", "ATS021"),
+    "bare_int_returns": ("bare_int_returns", "ATS022"),
 }
 
 
@@ -679,6 +687,26 @@ def _seen_unjustified(src: Source) -> int:
         if "(*" not in here and "(*" not in above:
             count += 1
     return count
+
+
+def _justified(src: Source, pattern: "re.Pattern", marker: str) -> int:
+    lines = src.raw.split("\n")
+    count = 0
+    for m in pattern.finditer(src.code):
+        line, _ = src.position(m.start())
+        here = lines[line - 1]
+        above = lines[line - 2] if line >= 2 else ""
+        if marker not in here and marker not in above:
+            count += 1
+    return count
+
+
+def _public_sats(src: Source) -> bool:
+    return src.path.endswith(".sats") and "/private/" not in src.path and "_internal." not in src.path
+
+
+def _bare_int_returns(src: Source) -> int:
+    return len(BARE_INT_FUN.findall(src.code)) if _public_sats(src) else 0
 
 
 def _untyped_sentinels(src: Source) -> int:
@@ -708,6 +736,8 @@ def rule_ratchets(src: Source, cfg: Config, report: Report) -> None:
         "airlock_nats": len(AIRLOCK_NAT.findall(src.code)),
         "unjustified_seen": _seen_unjustified(src),
         "untyped_sentinels": _untyped_sentinels(src),
+        "unjustified_clamps": _justified(src, PLAIN_CLAMP, "(* clamp:"),
+        "bare_int_returns": _bare_int_returns(src),
     }
     for key, count in counts.items():
         COUNTS.setdefault(key, {})[src.path] = count
@@ -833,7 +863,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--freeze-checks", action="store_true",
                     help="print the [runtime_index_checks] table for the current tree")
     ap.add_argument("--freeze", choices=sorted(RATCHETS),
-                    help="print the toml table of one ATS017-ATS020 ratchet for the current tree")
+                    help="print the toml table of one ATS017-ATS022 ratchet for the current tree")
     args = ap.parse_args(argv)
     if args.list_rules:
         for rule, text in RULES.items():

@@ -124,6 +124,8 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS018 | `airlock_nat` (negatifte abort) kullanımı ratchet ile yalnız azalır: indeks baştan taşınır veya dış değer `Option` döndüren ayrıştırıcıdan geçer |
 | ATS019 | Gerekçe yorumu olmayan `seen_*` (ratchet): başarı/başarısızlık bildiren sonuç atılamaz; anlamsız değer atılıyorsa aynı ya da önceki satırda neden yazılır |
 | ATS020 | Açık `.sats` yüzünde belgesi `~1` diyen ama dönüş tipi aralıksız `int` olan fonksiyon (ratchet, hedef 0): aralık tipte yazılır (`[r:int \| r >= ~1 …]`) ya da `Option`/datatype döner |
+| ATS021 | Gerekçesiz `imax(0, …)` kırpması (dosya bazlı ratchet, `src/` hedefi 0): değer indeksli taşınır, gizli değişmezse `airlock_int` + test ile görünür ret olur; meşru geometri/pencere sınırıysa aynı ya da önceki satırda `(* clamp: neden *)` gerekçesi taşır |
+| ATS022 | Açık `.sats` yüzünde çıplak `int` dönen fonksiyon (dosya bazlı ratchet, yalnızca azalır): sayı/ofset `[n:nat] int(n)`, nöbetçi aralık tipi; doğası gereği işaretli ya da okumada kanıtlanamayan değer `src/foundation/int_kinds.sats` adlarından birini (`ScreenX`, `ScreenY`, `PixelDelta`, `ByteOffset`, `StoredWord`) döner. `= "mac#…"`/`"ext#…"` C sınırı sayılmaz |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
 `tools/lint/c_bindings.py` (CTest `c_bindings`), her `mac#`/`ext#`/`sta#`

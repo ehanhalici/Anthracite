@@ -168,6 +168,16 @@ class Rules(unittest.TestCase):
         neighbour = ("(* The index, or ~1 when absent. *)\nfun find(b: !Buf): [r:int | r >= ~1] int(r)\n"
                      "fun size(b: !Buf): int\n")
         self.assertEqual(one(neighbour, "ATS020", path="src/x/x.sats"), [])
+        self.assertIn("ATS021", one("val w = imax(0, isub(a, b))\n", "ATS021"))
+        self.assertEqual(one("(* clamp: a scroll past the top shows the first row *)\nval w = imax(0, s)\n", "ATS021"), [])
+        self.assertEqual(one("val w = imax(0, s) (* clamp: off-screen width draws nothing *)\n", "ATS021"), [])
+        self.assertEqual(one("val w = imax(1, s)\n", "ATS021"), [])
+        self.assertIn("ATS022", one("fun width(b: !Buf): int\n", "ATS022", path="src/x/x.sats"))
+        self.assertIn("ATS022", one("fun width(b: !Buf,\n  n: int): int\n", "ATS022", path="src/x/x.sats"))
+        self.assertEqual(one("fun width(b: !Buf): [n:nat] int(n)\n", "ATS022", path="src/x/x.sats"), [])
+        self.assertEqual(one("fun left(b: !Buf): ScreenX\n", "ATS022", path="src/x/x.sats"), [])
+        self.assertEqual(one("fun fd(): int = \"mac#anth_fd\"\n", "ATS022", path="src/x/x.sats"), [])
+        self.assertEqual(one("fun width(b: !Buf): int\n", "ATS022", path="src/x/private/x.sats"), [])
 
     def test_dynamic_offsets(self):
         self.assertIn("ATS015", one("val v = buf_get(b, i)\n", "ATS015"))
