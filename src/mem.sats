@@ -27,10 +27,6 @@ fun seen_uint(x: uint): void
 (* Set the length when 0 <= n <= capacity (true); otherwise the length is
    unchanged and the result is false. *)
 fun buf_set_len_checked(b: !Buf, n: int): bool
-(* TRANSITIONAL: the 16 remaining callers are all under src/data_ast/document (not
-   mine to edit). A length outside [0, capacity] stops the process. Delete this
-   with length_failed once those callers use buf_truncate / buf_extend / bufn_set_len. *)
-fun buf_set_len(b: !Buf, n: int): void
 fun buf_clear(b: !Buf): void
 (* length := capacity *)
 fun buf_fill(b: !Buf): void

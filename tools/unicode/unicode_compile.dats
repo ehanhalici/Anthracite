@@ -136,8 +136,9 @@ fun save_database{c:nat | 4456448 <= c}(dense: !BufN(c), path: string): bool = l
   val () = word_put(output,1,180000)
   val () = word_put(output,2,count)
   val size = imul(iadd(3,imul(count,3)),4)
-  val () = buf_set_len(output,size)
-  val written = fs_write_buf(path,output,size)
+  val sized = buf_set_len_checked(output,size)
+  val () = if sized then () else println!("event=unicode_compile status=failed reason=table_overflow size=", size)
+  val written = if sized then fs_write_buf(path,output,size) else 0
   val () = buf_free(output)
 in ieq(written,1) end
 

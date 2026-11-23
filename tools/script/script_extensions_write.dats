@@ -24,10 +24,10 @@ fun assembled{c,t:nat}(rows: &Buf >> Buf,tags: &Buf >> Buf,count: int(c),total: 
   val bytes = 16+16*count+4*total
   var output: Buf = buf_make(bytes)
   val () = word_put(output,0,SCRIPT_EXTENSIONS_MAGIC) and () = word_put(output,1,PROPERTY_VERSION)
-  val () = word_put(output,2,count) and () = word_put(output,3,total) val () = buf_set_len(output,16)
+  val () = word_put(output,2,count) and () = word_put(output,3,total) val () = buf_extend(output,16)
   val () = buf_append_at(output,rows,0,16*count)
   val () = tags_emit(tags,total,count,output)
-  val () = buf_set_len(output,bytes)
+  val () = buf_extend(output,16+16*count+4*total)
 in output end
 fun accepted(extensions: ScriptExtensions,expected: int,path: string): bool = let
   val+ ~ScriptExtensions(bn,count,total)=extensions

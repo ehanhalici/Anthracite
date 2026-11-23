@@ -71,16 +71,6 @@ fun gap_byte{t,lo,p:nat | p < t}(g: !GapOf(t, lo), p: int(p)): [v:nat | v < 256]
       if p < lo then let val v = bufn_get(b, p) in fold@(g); v end
       else let val v = bufn_get(b, p + (hi - lo)) in fold@(g); v end
 
-(* The byte at k, or ~1 outside [0, t): total, the absent case is a value. *)
-fun gap_peek{t,lo:nat}(g: !GapOf(t, lo), k: int): [v:int | ~1 <= v; v < 256] int(v) = let
-  val [p:int] p = airlock_int(k)
-  val len = gap_len(g)
-in
-  if p < 0 then ~1
-  else if p >= len then ~1
-  else gap_byte(g, p)
-end
-
 (* Slide the gap to logical position at <= t: bytes cross the gap, t is kept. *)
 fun gap_slide_back{t,m,lo,hi,a:nat | a < lo; lo <= hi; lo <= t; t + hi - lo <= m; a <= t}(
   b: BufN(m), lo: int(lo), hi: int(hi), len: int(t), at: int(a)

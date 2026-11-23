@@ -26,10 +26,6 @@ assume Buf = [n:nat] Buf_(n)
 assume BufN(n) = Buf_(n)
 
 
-fun length_failed(i: int, cap: int): void = let
-  val () = println!("event=buf_length status=failed length=", i, " capacity=", cap)
-in anth_die_void() end
-
 (* little-endian 32-bit word at byte offset 4*i (x86 native layout) *)
 
 fun word_get_at{l:addr}{n:nat}{i:nat | 4*i+4 <= n}(
@@ -144,12 +140,6 @@ implement buf_set_len_checked(b, n) =
     end
 
 (* Length zero is within every capacity: no check, no failure. *)
-implement buf_set_len(b, n) = let
-  val cap = buf_cap(b)
-in
-  if buf_set_len_checked(b, n) then () else length_failed(n, cap)
-end
-
 implement buf_clear(b) =
   case+ b of
   | @BUF(A, cap, len) => let

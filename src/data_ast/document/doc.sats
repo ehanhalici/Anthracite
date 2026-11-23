@@ -197,8 +197,9 @@ fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 (* The counts as static indices: the node count n and the text length t. *)
 fun doc_node_count{n,t:nat}(d: !DocOf(n, t)): int(n)
 fun doc_text_len{n,t:nat}(d: !DocOf(n, t)): int(t)
-(* The byte at p, or ~1 when p is outside the text [0, t): a total reader whose
-   absent case is a value the caller must handle (never a silent 0). *)
+(* The byte at p. p outside the text [0, t) stops the process at one
+   gate-counted boundary check; use doc_byte_at with a proven p < t where the
+   caller has the bound. *)
 fun doc_peek{n,t:nat}(d: !DocOf(n, t), p: int): [v:int | ~1 <= v; v < 256] int(v)
 (* The byte at p < t, a byte value (no check: p < t is the type). *)
 fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): [v:nat | v < 256] int(v)

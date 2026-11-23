@@ -50,7 +50,7 @@ sözleşmesinden okunur.
   sıfır-kopya dilimler (`!Buf`, `string`) ve $O(L+N)$ monotonik imleç geçişleri
   korunur.
 - **Kapsamlı Yaşam Döngüsü, RAII ve Atomik Kalıcılık:** Doğrusal tipler (`Buf`,
-  `Doc`, `Font`, `Image`, `Rend`, `Plat`, `App`) tam olarak bir kez serbest
+  `DocOf` (dışarıda `Doc = [n,t] DocOf(n,t)`), `Font`, `Image`, `Rend`, `Plat`, `App`) tam olarak bir kez serbest
   bırakılır. Kritik dosya yazımları geçici `.tmp` + `fsync` + atomik `rename`
   (`anth_atomic_write`) üzerinden yapılır.
 - **Yapılandırılmış Gözlemlenebilirlik:** Günlük çıktıları anahtar-değer
@@ -65,7 +65,7 @@ sözleşmesinden okunur.
 | Katman | Yasak (Tabu) | Zorunlu İkame |
 | --- | --- | --- |
 | **FFI & Tip Dönüşümü** | `$UNSAFE.cast`, denetlenmeyen `castfn`, `g1ofg0`/`g0ofg1` | `prfn`/`prfun` yapıcı lemmalar ve `airlock_*` kapıları |
-| **Opak Sahipler** | 9. bir `assume` eklemek | Yalnızca 8 onaylı sahip: `Buf`, `BufN`, `Doc`, `Font`, `Image`, `Rend`, `Plat`, `App` |
+| **Opak Sahipler** | 9. bir `assume` eklemek | Yalnızca 8 onaylı sahip: `Buf`, `BufN`, `DocOf`, `Font`, `Image`, `Rend`, `Plat`, `App` |
 | **Bellek Erişimi** | Ham `ptr` okuması/yazması, algoritmik `buf_ptr` | İndekslenmiş `ptr(l)` + doğrusal görünüm (`view`) veya `Buf` sözleşmesi |
 | **Özyineleme** | Metriksiz `fun` veya yakıtla sonlanan özyineleme | Her özyinelemede gerçek sonlanma metriği (`.<n>.`); boyut sınırı veya iş bütçesi gerekiyorsa adı ve gerekçesi olan bir sabit (`GLYPH_WORK_BUDGET`, `CAS_RETRY_LIMIT`) |
 | **Örüntü Eşleme** | `case-`, `case`, `| _ =>` joker dalı | Tam kapsamlı `case+` (exhaustive pattern matching) |

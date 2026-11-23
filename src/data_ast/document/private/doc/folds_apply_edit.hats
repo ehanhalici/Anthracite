@@ -132,9 +132,10 @@ fun put_rhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1), h: Hist): void =
 
 implement doc_forget(d) = ()
 
-implement doc_peek(d, p) =
-  case+ d of
-  | @DOC(s) => let val v = gap_peek(s.gap, p) in fold@(d); v end
+(* An offset that is not a byte of the text is a broken caller invariant: the
+   one boundary check below stops the process (counted by ATS016) instead of
+   handing ~1 to ~190 callers that do not test for it. *)
+implement doc_peek(d, p) = doc_byte_at(d, airlock_below(p, doc_text_len(d)))
 
 implement doc_byte_at(d, p) =
   case+ d of

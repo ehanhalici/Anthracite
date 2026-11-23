@@ -45,6 +45,6 @@ fun slice_copy(b: !Buf, p: int, en: int): Buf = let
   val len = imax(0, isub(en,p))
   var s: Buf = buf_make(iadd(len,1))
   val () = buf_copy_range(s,0,b,p,len)
-  val () = buf_set_len(s,len)
+  val () = buf_extend(s,airlock_nat(len))
 in s end
 
