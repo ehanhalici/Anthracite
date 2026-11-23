@@ -16,6 +16,7 @@ in tabs_at<>(ts, idx) end
 implement tabs_ins_buf(ts, idx, b, n) = tabs_ins(ts, idx, buf_ptr(b), n)
 
 implement tabs_scroll(ts, idx, dv, lim) = let
+  (* clamp: scrolling above the top stops at 0; a limit below 0 (short pane) pins the view at 0 *)
   implement tab_at$work<>(doc, path, title, scroll) = scroll := imax(0, imin(lim, iadd(scroll, dv)))
 in tabs_at<>(ts, idx) end
 
@@ -28,6 +29,7 @@ fun tabs_get_scroll_m{n:nat} .<n>. (ts: !TabList(n), idx: int): int =
 implement tabs_get_scroll(ts, idx) = tabs_get_scroll_m(ts, idx)
 
 implement tabs_set_scroll(ts, idx, sc) = let
+  (* clamp: a restored scroll above the top is clipped to 0 *)
   implement tab_at$work<>(doc, path, title, scroll) = scroll := imax(0, sc)
 in tabs_at<>(ts, idx) end
 
@@ -330,11 +332,13 @@ fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
   val after = if ige(c, iadd(ls, old_len)) then iadd(ls, iadd(plen, isub(c, iadd(ls, old_len)))) else iadd(ls, plen)
   val dl = doc_text_len(d)
 in
-  doc_set_caret_move(d, imax(0, imin(dl, after)))
+  doc_set_caret_move(d, imin(dl, after))
 end
 
 implement tabs_set_line_prefix(ts, idx, pre, plen) = let
-  implement tab_at$work<>(doc, path, title, scroll) = doc_apply_line_prefix(doc, pre, plen)
+  implement tab_at$work<>(doc, path, title, scroll) =
+    if ilt(plen, 0) then println!("event=tab_line_prefix status=rejected reason=negative_length plen=", plen)
+    else doc_apply_line_prefix(doc, pre, plen)
 in tabs_at<>(ts, idx) end
 
 fun tab_path_matches_target(path: !Buf, target: !Buf, is_dir: bool): bool = let
