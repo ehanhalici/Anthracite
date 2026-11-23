@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -28,5 +29,9 @@ in if filled = count then LigationTablesAccepted(t) else case+ payload(b,h,glyph
   | ~LigaturesAccepted(table) => let val+ ~GsubLigatures(info)=table in
     if ot_ligation_charge(b,info,remaining) then read(b,h,glyphs,append(info,t,maximum),remaining,maximum)
     else let val ()=ot_ligation_tables_dispose(t) in LigationTablesRejected(ot_error(OtCapacity(),h.span)) end end end
+(* The lookup header validated the subtable count; a negative one is rejected visibly. *)
 implement ot_ligation_tables_read(b,h,glyphs,maximum) = let var remaining: int=OT_WORK_BUDGET
-in read(b,h,glyphs,ot_ligation_tables_make(airlock_nat(h.count)),remaining,maximum) end
+in case+ nat_ix(h.count) of
+  | ~Some_vt(n) => read(b,h,glyphs,ot_ligation_tables_make(n),remaining,maximum)
+  | ~None_vt() => let val ()=println!("event=ligation_lookup_ingest status=rejected reason=negative_count")
+    in LigationTablesRejected(ot_error(OtBounds(),h.span)) end end
