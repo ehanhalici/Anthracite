@@ -63,9 +63,12 @@ fun visual_rows_close_line(rows: !VisualRows,line: int): void
 fun visual_rows_find(rows: !VisualRows,offset: int): @(bool,int)
 (* False: the table already holds VISUAL_ROW_MAX_COUNT rows and the row was not stored. *)
 fun visual_rows_append(rows: &VisualRows >> VisualRows,row: VisualRow): bool
-fun visual_rows_line_pending(rows: !VisualRows,line: int): bool
+(* LinePending: the line holds a placeholder row; LineSettled: it holds its rows;
+   LineOutsideTable: the line (or its row data) is not in the tables, the caller stops. *)
+datatype LinePending = LinePending | LineSettled | LineOutsideTable
+fun visual_rows_line_pending(rows: !VisualRows,line: int): LinePending
 (* The same test on the detached line table and row data of n rows (a splice source). *)
-fun visual_lines_pending(lines: &Buf >> _,data: &Buf >> _,n: int,line: int): bool
+fun visual_lines_pending(lines: &Buf >> _,data: &Buf >> _,n: int,line: int): LinePending
 (* Pending-line count lives in the word after the line index (see visual_projection_make). *)
 fun visual_rows_pending(rows: !VisualRows): int
 fun visual_rows_set_pending(rows: !VisualRows,count: int): void

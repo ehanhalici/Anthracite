@@ -327,6 +327,16 @@ in rows := VisualRows(t,m,l,data,iadd(n,count),k,plans) end
 fun within_budget(deadline: lint,wrapped: int): bool =
   ieq(wrapped,0) orelse deadline = 0L orelse mono_ns() < deadline
 
+(* Whether the old rows hold a placeholder for the line; a line outside the old tables is
+   reported and not chosen (it is copied, never shaped). *)
+fun old_line_pending(old_lines: &Buf >> _,old_data: &Buf >> _,old_n: int,line: int): bool =
+  case+ visual_lines_pending(old_lines,old_data,old_n,line) of
+  | LinePending() => true
+  | LineSettled() => false
+  | LineOutsideTable() => let
+      val ()=println!("event=visual_pending status=failed reason=line_outside_table line=",line)
+    in false end
+
 fun forget_plans_once(rows: !VisualRows,wrapped: int): void =
   if igt(wrapped,0) then () else let val+ VisualRows(t,m,l,data,count,key,plans)=rows
   in visual_plans_forget_from(plans,count) end
@@ -344,7 +354,7 @@ fun splice{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(n
   cur: &int >> _,scratch: &Buf >> _,wrapped: VisualWrapped,full: bool): VisualWrapped =
   if left = 0 then let val ()=close_lines(rows,line) in wrapped end else let
     val chosen=not(full) andalso ige(line,range.first) andalso ile(line,range.last)
-      andalso visual_lines_pending(old_lines,old_data,old_n,line) andalso within_budget(deadline,wrapped.count)
+      andalso old_line_pending(old_lines,old_data,old_n,line) andalso within_budget(deadline,wrapped.count)
     val stored=splice_line(f,r,d,rows,old_lines,old_data,line,chosen,cur,scratch,wrapped)
     val ()=if stored then () else rows_full()
     val next: VisualWrapped=if chosen then
@@ -352,8 +362,16 @@ fun splice{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(n
       else wrapped
   in splice(left-1,f,r,d,rows,old_lines,old_data,old_n,iadd(line,1),range,deadline,cur,scratch,next,full orelse not(stored)) end
 
+(* A line outside the tables stops the scan: it reports the event and answers "no pending line". *)
 fun has_pending_in{n:nat} .<n>. (left: int(n),rows: !VisualRows,line: int): bool =
-  if left = 0 then false else visual_rows_line_pending(rows,line) orelse has_pending_in(left-1,rows,iadd(line,1))
+  if left = 0 then false else (
+    case+ visual_rows_line_pending(rows,line) of
+    | LinePending() => true
+    | LineSettled() => has_pending_in(left-1,rows,iadd(line,1))
+    | LineOutsideTable() => let
+        val ()=println!("event=visual_pending status=failed reason=line_outside_table line=",line)
+      in false end
+  )
 
 implement visual_wrap_lines(f,r,d,rows,range,deadline) = let
   val nlines=doc_nlines(d)
@@ -501,7 +519,7 @@ in rows := VisualRows(t,m,l,data,iadd(n,rowcount),k,plans) end
 fun apply_lines{n:nat} .<n>. (left: int(n),rows: &VisualRows >> VisualRows,old_lines: &Buf >> _,old_data: &Buf >> _,old_n: int,
   shaped: !VisualShaped,line: int,wrapped: VisualWrapped): VisualWrapped =
   if left = 0 then let val ()=close_lines(rows,line) in wrapped end else let
-    val chosen=visual_lines_pending(old_lines,old_data,old_n,line) andalso shaped_has(shaped,line)
+    val chosen=old_line_pending(old_lines,old_data,old_n,line) andalso shaped_has(shaped,line)
     val ()=if chosen then let val ()=forget_plans_once(rows,wrapped.count) in take_shaped(rows,shaped,line) end
       else copy_line(rows,old_lines,old_data,line)
     val next: VisualWrapped=if chosen then

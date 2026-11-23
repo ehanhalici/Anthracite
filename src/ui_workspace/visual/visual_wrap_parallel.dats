@@ -180,11 +180,17 @@ fun fill{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),rows: !Visu
     val line=imod(iadd(start,v),doc_nlines(d))
     val ()=if ilt(line,previous) then cur := 0 else ()
     val ()=previous := line
-    val ()=if visual_rows_line_pending(rows,line) then let
+  in case+ visual_rows_line_pending(rows,line) of
+    | LinePending() => let
         val input=visual_wrap_line_input(d,rows,line,cur)
         val+ VisualRows(source,m,l,data,n,k,plans)=rows
-      in if input.shaped then append_record(records,text,source,input) else () end else ()
-  in fill(left-1,d,rows,records,text,iadd(v,1),start,cur,previous) end
+        val ()=if input.shaped then append_record(records,text,source,input) else ()
+      in fill(left-1,d,rows,records,text,iadd(v,1),start,cur,previous) end
+    | LineSettled() => fill(left-1,d,rows,records,text,iadd(v,1),start,cur,previous)
+    | LineOutsideTable() => let
+        val ()=println!("event=visual_pending status=failed reason=line_outside_table line=",line)
+      in v end
+  end
 
 (* The record count is the number of whole 36-byte records the table holds: a static bound. *)
 fun send_job{c:nat}(f: !Font,stamp: WrapStamp,worker: int,records: BufN(c),text: Buf): void = let
