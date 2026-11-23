@@ -10,6 +10,7 @@ macdef DO_RENAME_PATH_INITIAL_BYTES = 8
 
 
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/fs.sats"

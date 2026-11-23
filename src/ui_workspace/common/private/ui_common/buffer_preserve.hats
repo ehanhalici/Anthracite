@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 implement buffer_preserve(b) = ()
 implement buffer_clear(b) = buf_clear(b)
 implement buffer_push_byte(b, v) = buf_push(b, v)

@@ -12,7 +12,7 @@ staload "data_text/unicode/property_symbols.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 staload "text/bidi/bidi_fixture.sats"
 staload "text/bidi/bidi_class_fixture.sats"
-#include "data_text/unicode/buf_slot.hats"
+#include "data_text/private/buf_slot.hats"
 fun class_fixture_exhausted(): int = anth_die_int()
 
 fun count_values {n:nat} .<n>. (

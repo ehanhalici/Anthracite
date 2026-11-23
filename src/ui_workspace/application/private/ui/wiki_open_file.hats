@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 fun tabs_idx_path_eq(ts: !Tabs, idx: int, target: !Buf): bool = let
   var cp = buf_make(256)
   val () = tabs_get_path(ts, idx, cp)

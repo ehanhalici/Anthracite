@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 fun run_cmd(d: &Doc >> Doc, cmd: Cmd): void = let
   val () = run_motion_cmd(d, cmd)
 in

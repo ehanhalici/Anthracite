@@ -9,6 +9,7 @@ macdef META_RECORD_BYTES = 16
 macdef META_RECORD_WORDS = 4
 
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/fs.sats"

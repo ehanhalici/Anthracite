@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 fun selftest_embed_navigation(root: string): int = let
   var vault=buf_make(c_strlen(root)) val ()=buffer_append_string(vault,root)
   val path=selftest_fixture_path(root,"embed-navigation.md")

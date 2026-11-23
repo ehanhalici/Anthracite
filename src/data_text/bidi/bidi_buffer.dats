@@ -7,7 +7,7 @@ staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
-#include "data_text/unicode/buf_slot.hats"
+#include "data_text/private/buf_slot.hats"
 
 fun fill{a,b,t,k,s:nat | t <= a; t <= b; s+t <= k}{n,i:nat | i+n <= t} .<n>. (
   n: int(n), map: !PropertyMap(2), text: !ScalarTextOf(k), original: !BufN(a),

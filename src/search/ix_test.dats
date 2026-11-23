@@ -23,6 +23,7 @@ macdef TEST_SEARCH_MATCH_VAULT_INITIAL_BYTES = 4
 
 
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "flag.sats"
 staload "os/fs.sats"
 staload "os/selftest_fixture.sats"

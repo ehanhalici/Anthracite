@@ -6,7 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
-#include "data_text/unicode/buf_slot.hats"
+#include "data_text/private/buf_slot.hats"
 fun decode_owned(source: !Buf,length: int,m: Utf8Measure): DecodeResult = let
   val count=airlock_nat(m.count)
   val [a:int] values=alloc(4*count)

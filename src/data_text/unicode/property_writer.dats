@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "airlock.sats"
 staload "data_text/unicode/property_writer.sats"

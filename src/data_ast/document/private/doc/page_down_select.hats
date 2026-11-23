@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 fun page_down_select_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: int, nlines: int): void =
   if left = 0 then () else (
     if k < nlines then let

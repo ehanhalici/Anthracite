@@ -9,6 +9,7 @@ macdef IMG_LOAD_IMPL_RAW_INITIAL_BYTES = 64
 
 
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/fs.sats"

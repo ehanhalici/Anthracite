@@ -7,7 +7,7 @@ staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_mirror.sats"
-#include "data_text/unicode/buf_slot.hats"
+#include "data_text/private/buf_slot.hats"
 staload "data_text/unicode/unicode_sort.sats"
 
 fun scalar_valid(cp: int): bool =

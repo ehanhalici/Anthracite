@@ -2,7 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-#include "data_text/utf8/utf8_encoding.hats"
+#include "foundation/utf8_encoding.hats"
 staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"

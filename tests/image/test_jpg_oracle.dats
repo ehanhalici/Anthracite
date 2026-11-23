@@ -3,6 +3,7 @@
 #include "common.hats"
 
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "data_image/img_jpg.sats"

@@ -35,8 +35,6 @@ datavtype SearchResultOf(n:int,r:int) = {cd,cm,cj:nat | 20*n <= cd; 16*r <= cm; 
   SearchResult(n,r) of (SearchStamp,Buf,BufN(cm),BufN(cj),BufN(cd),int(n),int(r))
 vtypedef SearchResult = [n,r:nat] SearchResultOf(n,r)
 (* Typed transfer through the pool (ui_workspace/workers/worker_jobs.dats). *)
-fun search_job_submit(worker: int,job: SearchJob): void
-fun search_result_take(worker: int): SearchResult
 fun search_result_park(chunk: int,result: SearchResult): void = "mac#anth_k_park_box"
 fun search_result_unpark(chunk: int): SearchResult = "mac#anth_k_unpark_box"
 

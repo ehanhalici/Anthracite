@@ -77,13 +77,6 @@ fun buf_append_at(dst: &Buf >> _, src: !Buf, st: int, n: int): void
 fun buf_copy_range(dst: !Buf, dst_off: int, src: !Buf, src_off: int, n: int): void
 fun buf_move_within(b: !Buf, dst_off: int, src_off: int, n: int): void
 fun buf_copy_to_ptr(src: !Buf, src_off: int, dst: ptr, dst_cap: int, dst_off: int, n: int): void
-fun fs_read_buf(fd: int, b: !Buf, n: int): int
-fun fs_write_buf(path: string, b: !Buf, n: int): int
-fun dir_next_buf(d: ptr, name: !Buf, namemax: int, isdir: &int >> _): int
-fun fs_vfs_buf(path: string, dst: !Buf, dstmax: int): void
-fun c_cwd_buf(dst: !Buf, n: int): int
-fun c_fc_font_buf(dst: !Buf, n: int): int
-fun c_fc_arabic_font_buf(dst: !Buf, n: int): int
 
 (* A stored byte read back as an int is 0..255 by the C conversion rules. *)
 fun byte_nat(b: byte): [v:nat | v < 256] int(v) = "mac#anth_byte_nat"
