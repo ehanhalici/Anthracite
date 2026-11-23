@@ -1,5 +1,15 @@
-implement fold_region_count(regions) =
-  idiv(buf_len(regions), FR_ENTRY_BYTES)
+(* A table length is a byte count: a negative one is not a table, so it is
+   rejected visibly and read as empty. *)
+fun table_len(what: string, b: !Buf): [n:nat] int(n) = let
+  val [l:int] l = airlock_int(buf_len(b))
+in
+  if l >= 0 then l
+  else let
+    val () = println!("event=fold_table status=rejected reason=negative_length table=", what, " value=", l)
+  in 0 end
+end
+
+implement fold_region_count(regions) = table_len("regions", regions) / FR_ENTRY_BYTES
 
 (* Record r under 16*r + 16 <= m <= capacity: all four words are proven. *)
 fun region_at{c,m,r:nat | m <= c; 16*r + 16 <= m}{f:nat | f < 4}(
@@ -37,10 +47,9 @@ in bufn_set32(regions, 4*n + FR_KIND, kind) end
 
 (* The table grows through bufn_reserve, whose result capacity is a static
    index, so the record write is proven (no overflow path). *)
-fun region_append_open(
-  regions: &Buf >> _, n: int, owner: int, fend: int, off: int, kind: int
+fun region_append_open{k:nat}(
+  regions: &Buf >> _, k: int(k), owner: int, fend: int, off: int, kind: int
 ): void = let
-  val [k:int] k = airlock_nat(n)
   val () = buf_index_var(regions)
   val () = bufn_reserve(regions, 16 * k + 16)
   val () = put_region(regions, k, owner, fend, off, kind)
@@ -61,12 +70,12 @@ fun fold_region_append(
    left, so no index is checked. *)
 fun region_find_at{c,m,r:nat | m <= c; 16*r <= m}{f:nat | f < 4} .<m-16*r>. (
   regions: !BufN(c), m: int(m), r: int(r), f: int(f), v: int
-): int =
+): [q:int | q >= ~1] int(q) =
   if 16*r + 16 <= m then
     (if ieq(region_at(regions, m, r, f), v) then r else region_find_at(regions, m, r + 1, f, v))
   else ~1
 
-fun region_find{f:nat | f < 4}(regions: &Buf >> _, f: int(f), v: int): int = let
+fun region_find{f:nat | f < 4}(regions: &Buf >> _, f: int(f), v: int): [q:int | q >= ~1] int(q) = let
   val () = buf_index_var(regions)
   val m = bufn_len(regions)
   val r = region_find_at(regions, m, 0, f, v)
@@ -218,8 +227,8 @@ macdef STACK_FLD_LAST = 3
 macdef STACK_FRAME_WORDS = 4
 macdef SIZEOF_STACKFRAME = STACK_FRAME_WORDS * BYTES_PER_WORD
 
-fun stack_frame_count(stk: !Buf): int =
-  idiv(buf_len(stk), SIZEOF_STACKFRAME)
+fun stack_frame_count(stk: !Buf): [n:nat] int(n) =
+  table_len("stack", stk) / SIZEOF_STACKFRAME
 
 fun stack_is_empty(stk: !Buf): bool =
   ilt(buf_len(stk), SIZEOF_STACKFRAME)
@@ -242,10 +251,9 @@ in bufn_set32(stk, 4*f + STACK_FLD_LAST, last) end
 
 (* Growth goes through bufn_reserve: the capacity after it is a static index, so
    the frame write is proven. *)
-fun stack_frame_open(
-  stk: &Buf >> _, frames: int, line: int, ind: int, rank: int, last: int
+fun stack_frame_open{f:nat}(
+  stk: &Buf >> _, f: int(f), line: int, ind: int, rank: int, last: int
 ): void = let
-  val [f:int] f = airlock_nat(frames)
   val () = buf_index_var(stk)
   val () = bufn_reserve(stk, 16 * f + 16)
   val () = put_frame(stk, f, line, ind, rank, last)

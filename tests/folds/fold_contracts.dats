@@ -50,10 +50,13 @@ fun run(path: string): int = let
   var regions: Buf=buf_make(1)
   val count=fold_region_build(d,regions)
   val errors=check_regions(airlock_nat(count),d,regions,0,0)
+  (* The count agrees with the build, and a line or offset that owns no record is ~1. *)
+  val lookups=if ieq(fold_region_count(regions),count) andalso ieq(fold_region_of_line(regions,~5),~1)
+    andalso ieq(fold_region_find_by_offset(regions,~7),~1) then 0 else 1
   val ()=buf_free(regions)
   val ()=doc_free(d)
   val health=if loaded andalso ieq(before,mem_live()) then 0 else 1
-in iadd(errors,health) end
+in iadd(iadd(errors,lookups),health) end
 
 implement main0() =
   if ine(c_argc(),2) then exit(2) else let

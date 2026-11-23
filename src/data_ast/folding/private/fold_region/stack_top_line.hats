@@ -85,7 +85,7 @@ fun stack_unwind_heading_left{nD1,tD1:nat} {k:nat} .<k>. (
   end
 
 fun stack_unwind_heading{nD1,tD1:nat}(stk: &Buf >> _, regions: &Buf >> _, rank: int, cur_line: int, d: !DocOf(nD1, tD1)): void =
-  stack_unwind_heading_left(airlock_nat(stack_frame_count(stk)), stk, regions, rank, cur_line, d)
+  stack_unwind_heading_left(stack_frame_count(stk), stk, regions, rank, cur_line, d)
 
 fun stack_unwind_indent_left{nD1,tD1:nat} {k:nat} .<k>. (
   left: int(k), stk: &Buf >> _, regions: &Buf >> _, ind: int, cur_line: int, d: !DocOf(nD1, tD1)
@@ -104,7 +104,7 @@ fun stack_unwind_indent_left{nD1,tD1:nat} {k:nat} .<k>. (
   end
 
 fun stack_unwind_indent{nD1,tD1:nat}(stk: &Buf >> _, regions: &Buf >> _, ind: int, cur_line: int, d: !DocOf(nD1, tD1)): void =
-  stack_unwind_indent_left(airlock_nat(stack_frame_count(stk)), stk, regions, ind, cur_line, d)
+  stack_unwind_indent_left(stack_frame_count(stk), stk, regions, ind, cur_line, d)
 
 fun stack_drain_all_left{nD1,tD1:nat} {k:nat} .<k>. (
   left: int(k), stk: &Buf >> _, regions: &Buf >> _, nlines: int, d: !DocOf(nD1, tD1)
@@ -117,7 +117,7 @@ fun stack_drain_all_left{nD1,tD1:nat} {k:nat} .<k>. (
   end
 
 fun stack_drain_all{nD1,tD1:nat}(stk: &Buf >> _, regions: &Buf >> _, nlines: int, d: !DocOf(nD1, tD1)): void =
-  stack_drain_all_left(airlock_nat(stack_frame_count(stk)), stk, regions, nlines, d)
+  stack_drain_all_left(stack_frame_count(stk), stk, regions, nlines, d)
 
 fun process_indented_line{nD1,tD1:nat}(
   d: !DocOf(nD1, tD1), line: int, start: int, finish: int, stk: &Buf >> _, regions: &Buf >> _
