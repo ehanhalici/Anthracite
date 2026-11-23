@@ -21,7 +21,7 @@ fun marked{m,n,k,c:nat | 12*n <= c}(data: !ScriptData,bidi: !PropertyMap(2),text
 fun allocated(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),text: !ScalarText,
   brackets: !BidiBrackets,remaining: &int >> int): ScriptItemsRead = let
   val+ BidiBrackets(rows,total)=brackets
-  val m=scalar_count(text) val [k:int] k=airlock_nat(script_data_capacity(data))
+  val m=scalar_count(text) val [k:int] k=script_data_capacity(data)
 in marked(data,bidi,text,rows,total,m,k,grapheme_boundaries(db,text),remaining) end
 fun checked(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),text: !ScalarText,
   brackets: !BidiBrackets,remaining: &int >> int): ScriptItemsRead = let
