@@ -323,7 +323,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/parser/block/private/blk_parse/bsearch_resync.hats" = 1
 "src/data_ast/parser/block/private/blk_parse/find_last_top.hats" = 4
 "src/data_ast/selftest/ast_test.dats" = 1
-"src/data_ast/syntax/ast_dump.dats" = 3
 "src/data_font/opentype/single_lookup/ot_single_lookup_ingest.dats" = 1
 "src/data_text/grapheme/source_grapheme.dats" = 1
 "src/data_text/line_break/line_engine.dats" = 1

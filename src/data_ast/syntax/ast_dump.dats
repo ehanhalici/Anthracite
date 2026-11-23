@@ -75,9 +75,11 @@ fun dump_str_m {rem:nat} .<rem>. (
   end else ()
 
 fun dump_str(dst: &Buf >> _, s: string): void = let
-  val n = c_strlen(s)
+  val n = airlock_int(c_strlen(s))
 in
-  dump_str_m(dst, s, airlock_nat(n), 0)
+  (* strlen is never negative; the test narrows the index and the fallback is logged. *)
+  if n >= 0 then dump_str_m(dst, s, n, 0)
+  else println! ("event=ast_dump status=rejected reason=negative_string_length")
 end
 
 (* Largest power of ten whose leading digit of v is nonzero (k bounds the steps). *)
@@ -90,14 +92,20 @@ fun dump_places{k:nat} .<k>. (k: int(k), dst: &Buf >> _, v: int, place: int): vo
 fun dump_digits {v:nat} (dst: &Buf >> _, v: int(v)): void =
   if v > 0 then dump_places(11, dst, v, dump_place(10, v, 1)) else ()
 
-fun dump_int(dst: &Buf >> _, v: int): void =
-  if v < 0 then let
+fun dump_int(dst: &Buf >> _, v: int): void = let
+  val m = airlock_int(v)
+in
+  if m > 0 then dump_digits(dst, m)
+  else if m = 0 then dump_char(dst, 48)
+  else let
     val () = dump_char(dst, 126) (* ~ *)
-    val pv = ~v
-    val () = if pv = 0 then dump_char(dst, 48) else dump_digits(dst, airlock_nat(pv))
+    val pm = airlock_int(~m)
   in
-  end else if v = 0 then dump_char(dst, 48)
-  else dump_digits(dst, airlock_nat(v))
+    (* ~m is positive for every negative m except the most negative int. *)
+    if pm > 0 then dump_digits(dst, pm)
+    else println! ("event=ast_dump status=rejected reason=int_not_negatable")
+  end
+end
 
 fun dump_label{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), dst: &Buf >> _): void = let
   val () = dump_str(dst, kind_name(doc_node_kind_at(d, i)))
