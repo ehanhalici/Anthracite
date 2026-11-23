@@ -12,10 +12,12 @@ fun check{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,no
   in case+ glyph_run_live(s,meta,node) of
     | ~GlyphNodeAbsent() => GlyphPassReference()
     | ~GlyphNodeAt(live) => check(left-1,s,meta,iadd(node,1),remaining) end
-implement glyph_context_arena_insertion_valid(s,meta,insertion,remaining) =
-  if ilt(insertion.added,0) orelse ilt(insertion.first,0) orelse igt(insertion.first,meta.used)
-    orelse igt(insertion.added,isub(meta.used,insertion.first)) then GlyphPassReference()
-  else if ile(insertion.added,0) then check(airlock_nat(insertion.added),s,meta,insertion.first,remaining)
+implement glyph_context_arena_insertion_valid(s,meta,insertion,remaining) = let val added=airlock_int(insertion.added) in
+  if added < 0 then let val ()=println! ("event=glyph_context_insertion status=rejected reason=negative_added")
+    in GlyphPassReference() end
+  else if ilt(insertion.first,0) orelse igt(insertion.first,meta.used)
+    orelse igt(added,isub(meta.used,insertion.first)) then GlyphPassReference()
+  else if added <= 0 then check(added,s,meta,insertion.first,remaining)
   else case+ glyph_run_live(s,meta,insertion.node) of
     | ~GlyphNodeAbsent() => GlyphPassReference()
-    | ~GlyphNodeAt(live) => check(airlock_nat(insertion.added),s,meta,insertion.first,remaining)
+    | ~GlyphNodeAt(live) => check(added,s,meta,insertion.first,remaining) end
