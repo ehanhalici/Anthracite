@@ -11,23 +11,17 @@ datavtype BidiDocumentOf(n:int) = {a,b,c:nat | n <= a; n <= b; 4*n <= c}
 vtypedef BidiDocument = [n:nat] BidiDocumentOf(n)
 (* Zeroed columns for n scalars, filled by bidi_document_store. *)
 fun bidi_document_blank{n:nat}(count: int(n)): BidiDocumentOf(n)
-(* A scalar index from outside, parsed once against the count: the only
-   run-time check of this owner (it stops the process when out of range). *)
-fun bidi_document_ix{n:nat}(document: !BidiDocumentOf(n), i: int): Ix(n)
 fun bidi_document_store_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i), level: int, base: int, paragraph_end: int): void
 fun bidi_document_level_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i)): int
 fun bidi_document_base_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i)): int
 fun bidi_document_paragraph_end_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i)): int
-fun bidi_document_store{n:nat}(document: !BidiDocumentOf(n), i: int, level: int, base: int, paragraph_end: int): void
-datavtype BidiDocumentBuilt = {n:nat} DocumentBuilt of BidiDocumentOf(n) | DocumentRejected of ()
-fun bidi_document_make(map: !PropertyMap(2), text: !ScalarText, brackets: !BidiBrackets, direction: ParagraphDirection): BidiDocumentBuilt
+(* The document of a text of k scalars has k entries. *)
+datavtype BidiDocumentBuilt(k:int) = {k:nat} DocumentBuilt(k) of BidiDocumentOf(k) | DocumentRejected(k) of ()
+fun bidi_document_make{k:nat}(map: !PropertyMap(2), text: !ScalarTextOf(k), brackets: !BidiBrackets, direction: ParagraphDirection): BidiDocumentBuilt(k)
 fun bidi_document_count{n:nat}(document: !BidiDocumentOf(n)): int(n)
-fun bidi_document_level{n:nat}(document: !BidiDocumentOf(n), i: int): int
-fun bidi_document_base{n:nat}(document: !BidiDocumentOf(n), i: int): int
-fun bidi_document_paragraph_end{n:nat}(document: !BidiDocumentOf(n), i: int): int
 fun bidi_document_dispose(document: BidiDocument): void
 (* Borrow paragraph levels; L1 changes only this line's temporary work buffer.
    The result maps visual positions to original source scalar indices. *)
 datavtype BidiLineOrdered = {t:nat} LineOrdered of BidiOrderOf(t) | LineRejected of ()
 (* LineRejected unless the line lies inside one paragraph of the document of this text. *)
-fun bidi_document_line(document: !BidiDocument, map: !PropertyMap(2), text: !ScalarText, start: int, finish: int): BidiLineOrdered
+fun bidi_document_line{k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: !ScalarTextOf(k), start: int, finish: int): BidiLineOrdered

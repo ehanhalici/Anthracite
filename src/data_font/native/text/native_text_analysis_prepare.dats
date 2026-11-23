@@ -9,9 +9,12 @@ in case+ script_items_make(s,db,b,text,brackets) of
   | ~ScriptItemsAccepted(items) => (case+ bidi_document_make(b,text,brackets,direction) of
     | ~DocumentRejected() => let val ()=script_items_dispose(items) val ()=scalar_dispose(text)
       in NativeAnalysisRejected(@{reason=AnalysisBidi(),detail=0}) end
-    | ~DocumentBuilt(bidi) => let
-      val breaks=line_boundaries(lines,east,c,db,text) val graphemes=grapheme_boundaries(db,text)
-    in NativeAnalysisAccepted(NativeTextAnalysis(text,bidi,items,breaks,graphemes,source_length)) end) end
+    | ~DocumentBuilt(bidi) => (case+ line_boundaries(lines,east,c,db,text) of
+      | ~LineBoundariesRejected() => let val ()=bidi_document_dispose(bidi) val ()=script_items_dispose(items)
+          val ()=scalar_dispose(text)
+        in NativeAnalysisRejected(@{reason=AnalysisBreaks(),detail=0}) end
+      | ~LineBoundariesMade(breaks) => let val graphemes=grapheme_boundaries(db,text)
+        in NativeAnalysisAccepted(NativeTextAnalysis(text,bidi,items,breaks,graphemes,source_length)) end)) end
 fun normalized(assets: !NativeTextAssets,text: ScalarText,direction: ParagraphDirection,source_length: int): NativeAnalysisRead = let
   val+ NativeTextAssets(aux,words,lines,east)=assets val+ NativeTextAux(base,s,b,brackets,mirrors)=aux
   val+ NativeTextBase(shape,n,mcm)=base val result=normalization_apply(n,text,NFC())

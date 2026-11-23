@@ -1,4 +1,5 @@
 #include "data_font/native/text/native_text_analysis_internal.hats"
+#include "font/native/text/native_probe.hats"
 staload "font/native/text/native_text_item_cases.sats"
 fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void = if left = 0 then () else if index < bufn_capacity(b) then let
   val ()=bufn_set(b,index,c_str_byte(text,index)) in copy(left-1,text,b,index+1) end else ()
@@ -7,12 +8,10 @@ fun bytes(text: string): Buf = let val size=c_strlen(text) val bn=bufn_make(airl
 in b end
 fun grapheme_is(a: !NativeTextAnalysis,index: int,want: bool): bool = let val @(found,flag)=native_text_analysis_grapheme_opt(a,index)
 in if found then (if want then flag else not(flag)) else false end
-fun mandatory(a: !NativeTextAnalysis,index: int): bool = case+ native_text_analysis_break(a,index) of
-  | BreakMandatory() => true | BreakOptional() => false | BreakForbidden() => false
 fun mixed_ok{n:nat}(a: !NativeTextAnalysisOf(n),latin: ScriptCode,arabic: ScriptCode): bool =
   ieq(native_text_analysis_count(a),10) andalso ieq(latin.code,1281455214) andalso ieq(arabic.code,1098015074)
-    andalso ieq(native_text_analysis_level(a,0),0) andalso ieq(native_text_analysis_level(a,7),1)
-    andalso grapheme_is(a,8,false) andalso mandatory(a,10)
+    andalso ieq(probe_analysis_level(a,0),0) andalso ieq(probe_analysis_level(a,7),1)
+    andalso grapheme_is(a,8,false) andalso probe_mandatory(a,10)
 fun mixed(assets: !NativeTextAssets): int = let val source=bytes("Türkçe بَب")
   val errors=case+ native_text_analyze(assets,source,buf_len(source),AutoLtr()) of
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => let
@@ -35,7 +34,7 @@ fun normalized(assets: !NativeTextAssets): int = let val source=bytes("Ş İ")
 in errors end
 fun empty(assets: !NativeTextAssets): int = let val source=buf_make(0)
   val errors=case+ native_text_analyze(assets,source,0,AutoLtr()) of | ~NativeAnalysisRejected(e) => 1
-    | ~NativeAnalysisAccepted(a) => let val ok=ieq(native_text_analysis_count(a),0) andalso mandatory(a,0)
+    | ~NativeAnalysisAccepted(a) => let val ok=ieq(native_text_analysis_count(a),0) andalso probe_mandatory(a,0)
       val ()=native_text_analysis_dispose(a) in if ok then 0 else 1 end
   val ()=buf_free(source)
 in errors end

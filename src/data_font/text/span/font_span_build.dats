@@ -5,7 +5,7 @@ fun order_table{n:nat}(n: int(n)): [c:nat | 4*n <= c] BufN(c) = if n = 0 then bu
 fun allocated{n:nat}(f: !Font,assets: !NativeTextAssets,a: NativeTextAnalysis,contexts: !NativeTextContexts,
   items: NativeTextItemsOf(n),options: FontSpanOptions): FontSpanRead = let
   val n=native_text_items_count(items) val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
-  val base=if ieq(scalar_count(text),0) then 0 else bidi_document_base(bidi,0)
+  val base=if scalar_count(text) = 0 then 0 else bidi_document_base_at(bidi,0)
   val empty: FontSpanPart= @{kind=SpanTextPart(),start=0,finish=0,sourceStart=0,sourceEnd=0,level=0,width=0,x=0}
   val layout=FontSpanLayout(a,items,font_span_runs_make(n),arrayptr_make_elt<FontSpanPart>(i2sz(n),empty),
     order_table(n),n,0,base)
@@ -27,7 +27,7 @@ fun contextual(f: !Font,assets: !NativeTextAssets,a: NativeTextAnalysis,options:
     val ()=native_text_context_dispose(contexts) in result end
 fun paragraph(f: !Font,assets: !NativeTextAssets,a: NativeTextAnalysis,options: FontSpanOptions): FontSpanRead = let
   val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a val n=scalar_count(text)
-  val single=ieq(n,0) orelse ieq(bidi_document_paragraph_end(bidi,0),n)
+  val single=if n = 0 then true else ieq(bidi_document_paragraph_end_at(bidi,0),n)
 in if single then contextual(f,assets,a,options) else let val ()=native_text_analysis_dispose(a)
   in FontSpanRejected(SpanParagraph()) end end
 implement font_span_make(f,assets,source,length,options) = let

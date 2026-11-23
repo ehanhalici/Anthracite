@@ -9,14 +9,14 @@ staload "data_text/bidi/bidi_runs.sats"
 
 (* k runs over a active scalars at scalar i: k <= a <= i < n, so run k and
    active slot a are free slots below n. *)
-fun new_run {n,k:nat | k < n}(runs: !BidiRunsOf(n), count: int(k), at: int, level: int): void = let
+fun new_run {n,k,a:nat | k < n; a <= n}(runs: !BidiRunsOf(n), count: int(k), at: int(a), level: int): void = let
   val () = bidi_run_set_start(runs,count,at)
   val () = bidi_run_set_next(runs,count,~1)
 in bidi_run_set_level(runs,count,level) end
 
 (* The run count after scalar i joins the last run or opens a new one. *)
-fun open_run {n,k:nat | k < n}(
-  runs: !BidiRunsOf(n), count: int(k), at: int, level: int
+fun open_run {n,k,a:nat | k < n; a <= n}(
+  runs: !BidiRunsOf(n), count: int(k), at: int(a), level: int
 ): [t:int | 1 <= t; k <= t; t <= k+1] int(t) =
   if count = 0 then let val () = new_run(runs,count,at,level) in 1 end
   else if ine(bidi_run_level(runs,count-1),level) then let

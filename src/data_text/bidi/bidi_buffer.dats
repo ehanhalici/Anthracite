@@ -9,38 +9,33 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
 #include "data_text/unicode/buf_slot.hats"
 
-fun fill{a,b,m,t,k,s:nat | t <= a; t <= b; 4*t <= m; s+t <= k}{n,i:nat | i+n <= t} .<n>. (
+fun fill{a,b,t,k,s:nat | t <= a; t <= b; s+t <= k}{n,i:nat | i+n <= t} .<n>. (
   n: int(n), map: !PropertyMap(2), text: !ScalarTextOf(k), original: !BufN(a),
-  current: !BufN(b), matching: !BufN(m), i: int(i), start: int(s), size: int(t)
+  current: !BufN(b), i: int(i), start: int(s), size: int(t)
 ): void =
   if n = 0 then () else let
     val kind = property_value(map,scalar_value_at(text,start+i))
     val () = bufn_set(original,i,kind)
     val () = bufn_set(current,i,kind)
-    val () = bufn_set32(matching,i,~1)
-  in fill(n-1,map,text,original,current,matching,i+1,start,size) end
+  in fill(n-1,map,text,original,current,i+1,start,size) end
 
 (* n scalars from start on: the caller guarantees start + n <= the scalar count. *)
 fun make_work {k,s,n:nat | s+n <= k}(map: !PropertyMap(2), text: !ScalarTextOf(k), start: int(s), n: int(n)): BidiWorkOf(n) = let
   val [a:int] original = alloc(n)
   val [b:int] current = alloc(n)
   val [c:int] levels = alloc(n)
-  val [m:int] matching = alloc(4*n)
-  val () = fill(n,map,text,original,current,matching,0,start,n)
+  val none: PosOf(n) = ~1
+  val matching = arrayptr_make_elt<PosOf(n)>(i2sz(n), none)
+  val () = fill(n,map,text,original,current,0,start,n)
 in BidiWork(original,current,levels,matching,n,start) end
 
 implement bidi_make(map,text) = make_work(map,text,0,scalar_count(text))
 
 implement bidi_make_range(map,text,start,finish) =
-  let val s=airlock_int(start) val f=airlock_int(finish) in
-    if s < 0 then WorkRejected() else if f < s then WorkRejected() else if f > scalar_count(text) then WorkRejected()
-    else WorkMade(make_work(map,text,s,f-s)) end
+  if start < 0 then WorkRejected() else if finish < start then WorkRejected() else if finish > scalar_count(text) then WorkRejected()
+  else WorkMade(make_work(map,text,start,finish-start))
 
 implement bidi_count(work) = let val+ BidiWork(original,current,levels,matching,n,start) = work in n end
-implement bidi_work_ix(work,i) = let
-  val+ BidiWork(original,current,levels,matching,n,start) = work
-in airlock_below(i,n) end
-
 implement bidi_original_at(work,i) = let
   val+ BidiWork(original,current,levels,matching,n,start) = work
 in bidi_class_of(bufn_get(original,i)) end
@@ -56,27 +51,21 @@ in bufn_get(levels,i) end
 implement bidi_set_level_at(work,i,level) = let
   val+ BidiWork(original,current,levels,matching,n,start) = work
 in bufn_set(levels,i,level) end
-implement bidi_match_at(work,i) = let
-  val+ BidiWork(original,current,levels,matching,n,start) = work
-in bufn_get32(matching,i) end
-implement bidi_set_match_at(work,left,right) = let
-  val+ BidiWork(original,current,levels,matching,n,start) = work
-  val () = bufn_set32(matching,left,right)
-in bufn_set32(matching,right,left) end
-
-implement bidi_original(work,i) = bidi_original_at(work,bidi_work_ix(work,i))
-implement bidi_current(work,i) = bidi_current_at(work,bidi_work_ix(work,i))
-implement bidi_set_class(work,i,kind) = bidi_set_class_at(work,bidi_work_ix(work,i),kind)
-implement bidi_level(work,i) = bidi_level_at(work,bidi_work_ix(work,i))
-implement bidi_set_level(work,i,level) = bidi_set_level_at(work,bidi_work_ix(work,i),level)
-implement bidi_match(work,i) = bidi_match_at(work,bidi_work_ix(work,i))
-implement bidi_set_match(work,left,right) = bidi_set_match_at(work,bidi_work_ix(work,left),bidi_work_ix(work,right))
+implement bidi_match_at{n}{i}(work,i) = let
+  val+ BidiWork(original,current,levels,matching,cnt,start) = work
+in arrayptr_get_at_gint<PosOf(n)>(matching,i) end
+implement bidi_set_match_at{n}{l,r}(work,left,right) = let
+  val+ BidiWork(original,current,levels,matching,cnt,start) = work
+  val l: PosOf(n) = left
+  val r: PosOf(n) = right
+  val () = arrayptr_set_at_gint<PosOf(n)>(matching,left,r)
+in arrayptr_set_at_gint<PosOf(n)>(matching,right,l) end
 
 implement bidi_dispose(work) = let
   val+ ~BidiWork(original,current,levels,matching,n,start) = work
   val () = bufn_free(original)
   val () = bufn_free(current)
   val () = bufn_free(levels)
-in bufn_free(matching) end
+in arrayptr_free(matching) end
 
 implement bidi_source_index(work,i) = let val+ BidiWork(original,current,levels,matching,n,start) = work in iadd(start,i) end

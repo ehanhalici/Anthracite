@@ -1,4 +1,5 @@
 #include "data_font/native/text/native_text_items_internal.hats"
+#include "font/native/text/native_probe.hats"
 staload "font/native/text/native_text_item_cases.sats"
 datatype ItemCase = ItemEmpty | ItemMixed | ItemCrLf | ItemNormalized | ItemGeneral | ItemStress
 fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void =
@@ -14,14 +15,14 @@ fun member{n:nat}(a: !NativeTextAnalysisOf(n),item: NativeTextItem,index: int): 
   val script=native_text_analysis_script(a,index)
   val @(known,flag)=native_text_analysis_grapheme_opt(a,index)
   val key=not(flag) orelse
-    (ieq(script.code,item.script.code) andalso ieq(native_text_analysis_level(a,index),item.level))
+    (ieq(script.code,item.script.code) andalso ieq(probe_analysis_level(a,index),item.level))
   val @(has_start,first)=scalar_start_opt(text,index) val @(has_end,last)=scalar_end_opt(text,index)
 in known andalso key andalso has_start andalso has_end andalso ige(first,item.sourceStart) andalso ile(last,item.sourceEnd) end
 fun members{c,n:nat} .<n>. (left: int(n),a: !NativeTextAnalysisOf(c),item: NativeTextItem,index: int): bool =
   if left = 0 then true else member(a,item,index) andalso members(left-1,a,item,iadd(index,1))
 fun covered_item{n:nat}(a: !NativeTextAnalysisOf(n),item: NativeTextItem,start: int): bool = let val script=native_text_analysis_script(a,item.start)
 in ieq(item.start,start) andalso igt(item.finish,start) andalso boundary(a,item.start)
-      andalso boundary(a,item.finish) andalso ieq(item.level,native_text_analysis_level(a,item.start))
+      andalso boundary(a,item.finish) andalso ieq(item.level,probe_analysis_level(a,item.start))
       andalso ieq(item.script.code,script.code) andalso ilt(item.sourceStart,item.sourceEnd)
       andalso members(airlock_nat(isub(item.finish,item.start)),a,item,item.start) end
 fun coverage{c,n,fuel:nat} .<fuel>. (fuel: int(fuel),a: !NativeTextAnalysisOf(c),items: !NativeTextItemsOf(n),

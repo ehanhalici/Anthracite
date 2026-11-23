@@ -35,11 +35,11 @@ add_test(NAME word_conformance COMMAND word_conformance
   "${UCD_SOURCE}/auxiliary/WordBreakTest.txt")
 
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/bidi_core_conformance_dats.c"
-  COMMAND patsopt -tc -IATS ${CMAKE_CURRENT_SOURCE_DIR}/src -d tests/text/bidi/bidi_core_conformance.dats
-  COMMAND patsopt -IATS ${CMAKE_CURRENT_SOURCE_DIR}/src
+  COMMAND patsopt -tc -IATS ${CMAKE_CURRENT_SOURCE_DIR}/src -IATS ${CMAKE_CURRENT_SOURCE_DIR}/tests -d tests/text/bidi/bidi_core_conformance.dats
+  COMMAND patsopt -IATS ${CMAKE_CURRENT_SOURCE_DIR}/src -IATS ${CMAKE_CURRENT_SOURCE_DIR}/tests
     -o "${CMAKE_CURRENT_BINARY_DIR}/bidi_core_conformance_dats.c" -d tests/text/bidi/bidi_core_conformance.dats
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-  DEPENDS tests/text/bidi/bidi_core_conformance.dats ${ATS_INTERFACES})
+  DEPENDS tests/text/bidi/bidi_core_conformance.dats tests/text/bidi/bidi_probe.hats ${ATS_INTERFACES})
 add_executable(bidi_core_conformance EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}/bidi_core_conformance_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c" "${CMAKE_CURRENT_BINARY_DIR}/fs_buf_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/text_source_dats.c" ${UTF8_C_SOURCES}

@@ -10,14 +10,14 @@ staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 
 fun neutral_end {s:nat}{w:nat}{i:nat | i <= s} .<s-i>. (
-  work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), i: int(i)): [j:int | i <= j; j <= s] int(j) =
+  work: !BidiWorkOf(w), seq: !BidiSequenceOf(s,w), i: int(i)): [j:int | i <= j; j <= s] int(j) =
   if i >= bidi_sequence_count(seq) then i
   else if not(bidi_is_neutral(bidi_sequence_class(work,seq,i))) then i
   else neutral_end(work,seq,i+1)
 
 (* start is neutral: the group ends strictly after it. *)
 fun resolve_group {s:nat}{w:nat}{i:nat | i < s} (
-  work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), start: int(i), left: BidiClass
+  work: !BidiWorkOf(w), seq: !BidiSequenceOf(s,w), start: int(i), left: BidiClass
 ): [j:int | i < j; j <= s] int(j) = let
   val finish = neutral_end(work,seq,start+1)
   val after = if finish >= bidi_sequence_count(seq) then bidi_sequence_eos(seq)
@@ -29,7 +29,7 @@ fun resolve_group {s:nat}{w:nat}{i:nat | i < s} (
 in finish end
 
 fun resolve {s:nat}{w:nat}{i:nat | i <= s} .<s-i>. (
-  work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), i: int(i), left: BidiClass): void =
+  work: !BidiWorkOf(w), seq: !BidiSequenceOf(s,w), i: int(i), left: BidiClass): void =
   if i >= bidi_sequence_count(seq) then ()
   else if bidi_is_neutral(bidi_sequence_class(work,seq,i)) then let
     val next = resolve_group(work,seq,i,left)

@@ -15,25 +15,27 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/unicode_db.sats"
 
-fun boundaries {n,index:nat | index <= n} .<n-index>. (tokens: !LineTokens,
-  result: !LineBreakMap,index: int(index),n: int(n),state: LineState): void =
-  if index >= n then () else let
+fun boundaries {k,n,index:nat | index <= n} .<n-index>. (tokens: !LineTokens,
+  result: !LineBreakMapOf(k),index: int(index),n: int(n),state: LineState): bool =
+  if index >= n then true else let
     val context = line_context_make(tokens,index,state)
-    val () = line_breaks_put(result,context.right.source,line_finalize(line_decide(context)))
-    val next = line_state_advance(state,context.right,index)
-  in boundaries(tokens,result,index+1,n,next) end
+  in if line_breaks_put_opt(result,context.right.source,line_finalize(line_decide(context))) then let
+      val next = line_state_advance(state,context.right,index)
+    in boundaries(tokens,result,index+1,n,next) end
+    else false end
 
-fun run(tokens: !LineTokens,result: !LineBreakMap): void = let
+fun run {k:nat}(tokens: !LineTokens,result: !LineBreakMapOf(k)): bool = let
   val n = airlock_nat(line_tokens_count(tokens))
   val first = line_tokens_get(tokens,0)
   val state = line_state_advance(line_state_initial(),first,0)
-in if n > 0 then boundaries(tokens,result,1,n,state) else () end
+in if n > 0 then boundaries(tokens,result,1,n,state) else true end
 
 implement line_boundaries(map,width,category,emoji,text) = let
   val tokens = line_tokens_build(map,width,category,emoji,text)
-  val n = airlock_nat(scalar_count(text))
+  val n = scalar_count(text)
   val result = line_breaks_make(n)
-  val () = run(tokens,result)
-  val () = line_breaks_put(result,n,BreakMandatory())
+  val ok = run(tokens,result)
+  val () = line_breaks_put_at(result,n,BreakMandatory())
   val () = line_tokens_dispose(tokens)
-in result end
+in if ok then LineBoundariesMade(result)
+  else let val () = line_breaks_dispose(result) in LineBoundariesRejected() end end

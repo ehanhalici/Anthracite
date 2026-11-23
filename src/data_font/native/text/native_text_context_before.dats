@@ -1,9 +1,9 @@
 #include "data_font/native/text/native_text_context_internal.hats"
-fun before(bidi: !BidiDocument,index: int,current: ArabicBoundary): ArabicBoundary =
-  if ieq(index,0) then BoundaryNone() else
-  if ige(index,bidi_document_paragraph_end(bidi,isub(index,1))) then BoundaryNone() else current
+fun before{k,i:nat | i <= k}(bidi: !BidiDocumentOf(k),index: int(i),current: ArabicBoundary): ArabicBoundary =
+  if index = 0 then BoundaryNone() else
+  if ige(index,bidi_document_paragraph_end_at(bidi,index-1)) then BoundaryNone() else current
 (* left scalars remain after index, and index + left < n: every slot written is proven below n. *)
-fun walk{k,m,n,i:nat | i+m < n; i+m <= k} .<m>. (left: int(m),map: !PropertyMap(3),text: !ScalarTextOf(k),bidi: !BidiDocument,
+fun walk{k,m,n,i:nat | i+m < n; i+m <= k} .<m>. (left: int(m),map: !PropertyMap(3),text: !ScalarTextOf(k),bidi: !BidiDocumentOf(k),
   contexts: !NativeTextContextsOf(n),index: int(i),current: ArabicBoundary): void = let
   val boundary=before(bidi,index,current)
   val ()=native_context_set_before(contexts,index,boundary)

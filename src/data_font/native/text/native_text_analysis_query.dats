@@ -1,7 +1,7 @@
 #include "data_font/native/text/native_text_analysis_internal.hats"
 implement native_text_analysis_count(a) = let val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a in scalar_count(text) end
 implement native_text_analysis_level(a,index) = let val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
-in bidi_document_level(bidi,index) end
+in bidi_document_level_at(bidi,index) end
 implement native_text_analysis_script(a,index) = let val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
 in script_items_code(scripts,index) end
 implement native_text_analysis_grapheme_at(a,index) = let val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a

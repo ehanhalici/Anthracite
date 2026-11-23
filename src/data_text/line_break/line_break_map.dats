@@ -16,17 +16,21 @@ fun loaded(byte: int): LineBreak =
 
 implement line_breaks_make{n}(count) = LineBreakMap(bufn_make(count+1),count)
 
-(* The one parse of a slot index 0..count: out of range stops the process. *)
-fun slot{n:nat}(map: !LineBreakMapOf(n),index: int): [k:nat | k < n+1] int(k) = let
+implement line_breaks_put_at(map,index,decision) = let
   val+ LineBreakMap(b,n) = map
-in airlock_below(index,n+1) end
-implement line_breaks_put(map,index,decision) = let
-  val k = slot(map,index)
-  val+ LineBreakMap(b,n) = map
-in bufn_set(b,k,stored(decision)) end
+in bufn_set(b,index,stored(decision)) end
 implement line_break_at(map,index) = let
-  val k = slot(map,index)
   val+ LineBreakMap(b,n) = map
-in loaded(bufn_get(b,k)) end
+in loaded(bufn_get(b,index)) end
+implement line_breaks_put_opt(map,index,decision) = let
+  val n = line_break_count(map)
+  val k = airlock_int(index)
+in if k < 0 then false else if k > n then false
+  else let val () = line_breaks_put_at(map,k,decision) in true end end
+implement line_break_opt(map,index) = let
+  val n = line_break_count(map)
+  val k = airlock_int(index)
+in if k < 0 then @(false,BreakForbidden()) else if k > n then @(false,BreakForbidden())
+  else @(true,line_break_at(map,k)) end
 implement line_break_count(map) = let val+ LineBreakMap(b,n) = map in n end
 implement line_breaks_dispose(map) = let val+ ~LineBreakMap(b,n) = map in bufn_free(b) end

@@ -1,21 +1,22 @@
 staload "data_text/bidi/bidi_line.sats"
+#include "text/bidi/bidi_probe.hats"
 fun window_order{n,t,u:nat} .<n>. (left: int(n),whole: !BidiOrderOf(t),window: !BidiOrderOf(u),first: int,index: int): bool =
   if left = 0 then true else
-    ieq(bidi_order_index(whole,index),iadd(first,bidi_order_index(window,index))) andalso window_order(left-1,whole,window,first,iadd(index,1))
-fun window_levels{n:nat} .<n>. (left: int(n),parent: !NativeTextAnalysis,window: !NativeTextAnalysis,first: int,index: int): bool =
+    ieq(probe_order(whole,index),iadd(first,probe_order(window,index))) andalso window_order(left-1,whole,window,first,iadd(index,1))
+fun window_levels{n,p,w:nat} .<n>. (left: int(n),parent: !NativeTextAnalysisOf(p),window: !NativeTextAnalysisOf(w),first: int,index: int): bool =
   if left = 0 then true else let
     val script=native_text_analysis_script(parent,iadd(first,index)) val window_script=native_text_analysis_script(window,index)
-  in ieq(script.code,window_script.code) andalso ieq(native_text_analysis_level(parent,iadd(first,index)),native_text_analysis_level(window,index))
+  in ieq(script.code,window_script.code) andalso ieq(probe_analysis_level(parent,iadd(first,index)),probe_analysis_level(window,index))
     andalso window_levels(left-1,parent,window,first,iadd(index,1)) end
 fun window_orders_of{t,u:nat}(whole_order: !BidiOrderOf(t),local_order: !BidiOrderOf(u),first: int,count: int): bool =
   ieq(bidi_order_count(whole_order),bidi_order_count(local_order))
     andalso window_order(airlock_nat(count),whole_order,local_order,first,0)
-fun window_orders_local{t:nat}(whole_order: !BidiOrderOf(t),bidi: !BidiDocument,text: !ScalarText,map: !PropertyMap(2),first: int,count: int): bool =
+fun window_orders_local{t,k:nat}(whole_order: !BidiOrderOf(t),bidi: !BidiDocumentOf(k),text: !ScalarTextOf(k),map: !PropertyMap(2),first: int,count: int): bool =
   case+ bidi_document_line(bidi,map,text,0,count) of
   | ~LineRejected() => false
   | ~LineOrdered(local_order) => let val ok=window_orders_of(whole_order,local_order,first,count)
     val ()=bidi_order_dispose(local_order) in ok end
-fun window_orders(old_bidi: !BidiDocument,old: !ScalarText,bidi: !BidiDocument,text: !ScalarText,map: !PropertyMap(2),first: int,count: int): bool =
+fun window_orders{a,b:nat}(old_bidi: !BidiDocumentOf(a),old: !ScalarTextOf(a),bidi: !BidiDocumentOf(b),text: !ScalarTextOf(b),map: !PropertyMap(2),first: int,count: int): bool =
   case+ bidi_document_line(old_bidi,map,old,first,iadd(first,count)) of
   | ~LineRejected() => false
   | ~LineOrdered(whole_order) => let val ok=window_orders_local(whole_order,bidi,text,map,first,count)
@@ -27,7 +28,7 @@ fun window_examined(assets: !NativeTextAssets,parent: !NativeTextAnalysis,window
   val inherited=window_levels(airlock_nat(count),parent,window,first,0)
   val order=window_orders(old_bidi,old,bidi,text,map,first,count)
   val correct=ieq(source_length,length) andalso inherited andalso order
-    andalso (ieq(count,0) orelse ieq(bidi_document_base(bidi,0),base))
+    andalso (ieq(count,0) orelse ieq(probe_doc_base(bidi,0),base))
   val ()=native_text_analysis_dispose(window)
 in if correct then 0 else 1 end
 fun window_accept(assets: !NativeTextAssets,text: string,start: int,finish: int,first: int,base: int): int = let
