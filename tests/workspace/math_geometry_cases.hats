@@ -1,14 +1,14 @@
-fun math_heights{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),i: int,lh: int): bool =
-  if left = 0 then true else let
+fun math_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),n: int(n),i: int(i),lh: int): bool =
+  if i >= n then true else let
     (* A display formula is at least one padded line and grows with its measured ink (bind_mathb_height). *)
-    val matches=if is_kind(doc_node_kind(d,i),KMathb) then ige(doc_node_height(d,i),doc_math_block_height(lh)) else true
-  in matches andalso math_heights(left-1,d,iadd(i,1),lh) end
+    val matches=if is_kind(doc_node_kind_at(d,i),KMathb) then ige(doc_node_height_at(d,i),doc_math_block_height(lh)) else true
+  in matches andalso math_heights(d,n,i+1,lh) end
 fun math_geometry_case{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),mode: ViewMode,width: int): bool = let
   val root=buf_make(0) var cache: Cache=CNil() var scratch=buf_make(0)
   val ()=cache_work_begin(cache) val ()=rend_begin(r,640,480)
   val ()=draw_doc(f,r,d,0,36,width,400,0,font_line_h(f),root,cache,scratch,mode)
   val lh=font_document_line_height(f,font_line_h(f)) val version=doc_layout_version(d)
-  val height=doc_layout_cache_height(d) val correct=math_heights(airlock_nat(doc_nnodes(d)),d,0,lh)
+  val height=doc_layout_cache_height(d) val correct=math_heights(d,doc_node_count(d),0,lh)
   val ()=performance_enable(1) val ()=performance_reset()
   val ()=cache_work_begin(cache) val ()=rend_begin(r,640,480)
   val ()=draw_doc(f,r,d,0,36,width,400,0,font_line_h(f),root,cache,scratch,mode)

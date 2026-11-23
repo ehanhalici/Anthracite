@@ -9,6 +9,11 @@ staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/folding/fold_region.sats"
 staload "data_ast/syntax/ast_verify.sats"
 
+fun node0_is_callout{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool =
+  case+ node_ix(doc_node_count(d), 0) of
+  | ~None_vt() => false
+  | ~Some_vt(k) => is_kind(doc_node_kind_at(d, k), KCallout)
+
 fun verify(text: string, body_lines: int, end_line: int): int = let
   val before = mem_live()
   var d: Doc = doc_open()
@@ -21,7 +26,7 @@ fun verify(text: string, body_lines: int, end_line: int): int = let
      | ~Some_vt(row) => ieq(count, 1) andalso ieq(row.owner, 0) andalso ieq(row.fend, end_line)
      | ~None_vt() => false)
     else ieq(count, 0)
-  val ok = boundary andalso is_kind(doc_node_kind(d, 0), KCallout) andalso ieq(ast_verify(d), 0)
+  val ok = boundary andalso node0_is_callout(d) andalso ieq(ast_verify(d), 0)
   val () = buf_free(regions)
   val () = doc_free(d)
 in if ok andalso ieq(before, mem_live()) then 0 else 1 end

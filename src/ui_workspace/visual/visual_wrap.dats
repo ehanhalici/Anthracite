@@ -93,34 +93,49 @@ fun exact_row{L,s,e:nat | s <= e; e <= L} .<e-s>. (
           end
         end
       end
-fun span_left(stop: int,p: int): [k:nat] int(k) = airlock_nat(imax(0,isub(stop,p)))
 fun is_specialized_block(k: NodeKind): bool =
   is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KCode)
   orelse is_kind(k, KTable) orelse is_kind(k, KTableRow) orelse is_kind(k, KTableCell)
 
-fun advance_wrap_cursor{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n), d: !DocOf(nD1, tD1), cur: int, nn: int, pos: int): int =
-  if fuel = 0 then cur
-  else if cur >= nn then nn
-  else if doc_node_end(d, cur) <= pos orelse not(is_specialized_block(doc_node_kind(d, cur))) then
-    advance_wrap_cursor(fuel - 1, d, iadd(cur, 1), nn, pos)
-  else cur
+fun advance_wrap_cursor_at{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i), pos: int): int =
+  if i >= n then n
+  else if doc_node_end_at(d, i) <= pos orelse not(is_specialized_block(doc_node_kind_at(d, i))) then
+    advance_wrap_cursor_at(d, n, i + 1, pos)
+  else i
 
-fun block_kind_at{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n), d: !DocOf(nD1, tD1), pos: int, i: int, nn: int, best_k: NodeKind): NodeKind =
-  if fuel = 0 then best_k
-  else if i >= nn then best_k
+(* The cursor cur is a stored int: parsed once before the walk. *)
+fun advance_wrap_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, pos: int): int =
+  case+ node_ix(n, cur) of
+  | ~None_vt() => n
+  | ~Some_vt(c) => advance_wrap_cursor_at(d, n, c, pos)
+
+fun block_kind_at{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), pos: int, i: int(i), best_k: NodeKind): NodeKind =
+  if i >= n then best_k
   else let
-    val st = doc_node_start(d, i)
+    val st = doc_node_start_at(d, i)
   in
     if st > pos then best_k
     else let
-      val en = doc_node_end(d, i)
+      val en = doc_node_end_at(d, i)
       val covers = ilt(pos, en)
-      val k = doc_node_kind(d, i)
+      val k = doc_node_kind_at(d, i)
       val new_k = if covers andalso is_specialized_block(k) then k else best_k
     in
-      block_kind_at(fuel - 1, d, pos, iadd(i, 1), nn, new_k)
+      block_kind_at(d, n, pos, i + 1, new_k)
     end
   end
+
+fun block_kind_from{n,t:nat}(d: !DocOf(n, t), n: int(n), pos: int, cur: int): NodeKind =
+  case+ node_ix(n, cur) of
+  | ~None_vt() => KNone
+  | ~Some_vt(c) => block_kind_at(d, n, pos, c, KNone)
+
+(* Whether the byte just before the end position `stop` is v (false when that
+   position is not in the text). *)
+fun byte_before_is{n,t:nat}(d: !DocOf(n, t), stop: int, v: int): bool =
+  case+ text_ix(doc_text_len(d), isub(stop, 1)) of
+  | ~None_vt() => false
+  | ~Some_vt(p) => ieq(doc_byte_at(d, p), v)
 
 fun line_target_width_kind(k: NodeKind, default_w: int): int =
   if is_kind(k, KQuote) orelse is_kind(k, KCallout) then imax(32, isub(default_w, 24))
@@ -234,15 +249,15 @@ in stored end
 implement visual_wrap_line_input(d,rows,line,cur) = let
   val st=doc_line_start(d,line)
   val raw=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_len(d)
-  val en0=if igt(raw,st) andalso ieq(doc_peek(d,isub(raw,1)),CHAR_LF) then isub(raw,1) else raw
-  val en=if igt(en0,st) andalso ieq(doc_peek(d,isub(en0,1)),CHAR_CR) then isub(en0,1) else en0
+  val en0=if igt(raw,st) andalso byte_before_is(d,raw,CHAR_LF) then isub(raw,1) else raw
+  val en=if igt(en0,st) andalso byte_before_is(d,en0,CHAR_CR) then isub(en0,1) else en0
   val @(ok_a,a0)=visual_rows_offset(rows,st) val @(ok_b,b0)=visual_rows_offset(rows,en)
   (* A source position outside the projection map projects to no text: the line is not shaped. *)
   val a=(if ok_a andalso ok_b then a0 else 0) val b=(if ok_a andalso ok_b then b0 else 0)
   val+ VisualRows(text,map,lines,data,count,key,plans)=rows
-  val nn = doc_nnodes(d)
-  val () = cur := advance_wrap_cursor(span_left(nn, cur), d, cur, nn, st)
-  val k = block_kind_at(span_left(nn, cur), d, st, cur, nn, KNone)
+  val nn = doc_node_count(d)
+  val () = cur := advance_wrap_cursor(d, nn, cur, st)
+  val k = block_kind_from(d, nn, st, cur)
   val in_scope=ilt(st,key.sourceFinish) andalso igt(raw,key.sourceStart)
 in @{line=line,a=a,b=imax(a,b),target=line_target_width_kind(k,key.width),style=line_row_style(d,key,line),
     shaped=ok_a andalso ok_b andalso igt(b,a) andalso in_scope} end

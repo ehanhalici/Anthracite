@@ -107,16 +107,19 @@ fun is_external_prefix(b: &Buf >> _): bool = let
   val () = buf_unindex_var(b)
 in r end
 
-(* left = nodes still to visit (nnodes - k). *)
-fun find_link_run{nD1,tD1:nat} {n:nat} .<n>. (left: int(n), doc: !DocOf(nD1, tD1), caret: int, k: int): int =
-  if left = 0 then ~1
-  else if ile(doc_node_start(doc, k), caret) andalso
-          ilt(caret, doc_node_end(doc, k)) andalso
-          is_kind(doc_node_kind(doc, k), KLink) then k
-  else find_link_run(left - 1, doc, caret, iadd(k, 1))
+(* The first KLink node from k whose span holds the caret, or ~1; each step
+   visits one of the n nodes. *)
+fun find_link_run{n,t:nat}{k:nat | k <= n} .<n-k>. (doc: !DocOf(n, t), n: int(n), caret: int, k: int(k)): int =
+  if k >= n then ~1
+  else if ile(doc_node_start_at(doc, k), caret) andalso
+          ilt(caret, doc_node_end_at(doc, k)) andalso
+          is_kind(doc_node_kind_at(doc, k), KLink) then k
+  else find_link_run(doc, n, caret, k + 1)
 
 fun find_link{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): int =
-  find_link_run(airlock_nat(imax(0, isub(doc_nnodes(doc), k))), doc, caret, k)
+  case+ node_ix(doc_node_count(doc), k) of
+  | ~None_vt() => ~1
+  | ~Some_vt(c) => find_link_run(doc, doc_node_count(doc), caret, c)
 
 fun open_url_if(url: !Buf, go: bool): void =
   if go then fs_open_url(buffer_c_string(url)) else ()

@@ -106,31 +106,33 @@ in
   doc_delete(doc)
 end
 
-fun span_if(doc: &Doc >> Doc, a: int, b: int, go: Toggle): void =
-  if is_on(go) then erase_span(doc, a, b)
-  else let
-    val () = doc_touch(doc)
-  in
-    ()
-  end
+(* The byte span of node ni, None when ni is not a node of the document. *)
+fun node_span{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int): Option_vt(@(int, int)) =
+  case+ node_ix(doc_node_count(doc), ni) of
+  | ~None_vt() => None_vt()
+  | ~Some_vt(k) => Some_vt(@(doc_node_start_at(doc, k), doc_node_end_at(doc, k)))
 
-fun node_field{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, field: int): int =
-  if ige(ni, 0) then doc_get(doc, ni, field)
-  else let
-    val () = doc_touch(doc)
-  in
-    0
-  end
+fun touch_here(doc: &Doc >> Doc): void = let
+  val () = doc_touch(doc)
+in
+  ()
+end
+
+(* Erases node ni of the document; a ni that is not a node only touches it. *)
+fun erase_node(doc: &Doc >> Doc, ni: int): void =
+  case+ node_span(doc, ni) of
+  | ~Some_vt(@(a, b)) => erase_span(doc, a, b)
+  | ~None_vt() => touch_here(doc)
+
+fun erase_or_touch(doc: &Doc >> Doc, idx: int, ni: int): void =
+  if ieq(idx, 0) then erase_node(doc, ni) else touch_here(doc)
 
 (* In place: deletes node ni of tab idx; the tabs before it are touched. *)
 fun del_node_walk{n:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int, ni: int): void =
   case+ ts of
   | TNil() => ()
   | @TCons(doc, path, title, sc, rest) => let
-      val a = node_field(doc, ni, 1)
-      val b = node_field(doc, ni, 2)
-      val go = ieq(idx, 0) andalso ige(ni, 0)
-      val () = span_if(doc, a, b, toggle_of(go))
+      val () = erase_or_touch(doc, idx, ni)
     in
       if ieq(idx, 0) then let prval () = fold@(ts) in () end
       else let val () = del_node_walk(rest, isub(idx, 1), ni) prval () = fold@(ts) in () end

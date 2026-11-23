@@ -203,8 +203,7 @@ fun selftest_flow(r: !Rend, root: string): @(int, int, Doc, Cache, Buf, Buf) = l
   val height = prepare_document_layout(f,doc, cache, r, vault, 18, 720, ViewEdit)
   val ()=font_free(f)
   val ii = find_img(doc, 0)
-  val iy = if ige(ii, 0) then doc_node_y(doc, ii) else ~1
-  val ih = if ige(ii, 0) then doc_node_height(doc, ii) else 0
+  val @(iy, ih) = node_y_height(doc, ii)
   val checks = selftest_flow_checks(r, root)
   val flow_ok = if ige(ii, 0) andalso igt(ih, 8) andalso ige(height, iadd(iy, ih)) andalso ieq(checks, 1) then 1 else 0
 in

@@ -114,17 +114,29 @@ fun wrap_selection(d: &Doc >> Doc, open_mark: string, close_mark: string): void 
 fun is_ar_byte(b: int): bool =
   b >= 216 andalso b <= 219
 
+(* Whether the text holds the byte v at p (false when p is not in the text). *)
+fun byte_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int): bool =
+  case+ text_ix(doc_text_len(d), p) of
+  | ~None_vt() => false
+  | ~Some_vt(q) => ieq(doc_byte_at(d, q), v)
+
+(* Whether the text holds an Arabic lead byte at p (false when p is not in the text). *)
+fun ar_byte_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int): bool =
+  case+ text_ix(doc_text_len(d), p) of
+  | ~None_vt() => false
+  | ~Some_vt(q) => is_ar_byte(doc_byte_at(d, q))
+
 fun doc_caret_is_ar{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let
   val c = doc_caret(d)
   val len = doc_len(d)
 in
   if len <= 0 then false
   else let
-    val b0 = if c < len then doc_peek(d, c) else 0
-    val b1 = if c > 0 then doc_peek(d, isub(c, 1)) else 0
-    val b2 = if c > 1 then doc_peek(d, isub(c, 2)) else 0
+    val b0 = if c < len then ar_byte_at(d, c) else false
+    val b1 = if c > 0 then ar_byte_at(d, isub(c, 1)) else false
+    val b2 = if c > 1 then ar_byte_at(d, isub(c, 2)) else false
   in
-    is_ar_byte(b0) orelse is_ar_byte(b1) orelse is_ar_byte(b2)
+    b0 orelse b1 orelse b2
   end
 end
 
@@ -183,7 +195,7 @@ fun doc_kill_line(d: &Doc >> Doc): void = let
   val line = doc_line_of(d, c)
   val n = doc_nlines(d)
   val line_end = if ilt(iadd(line, 1), n) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
-  val text_end = if igt(line_end, c) andalso ieq(doc_peek(d, isub(line_end, 1)), CHAR_LF) then isub(line_end, 1) else line_end
+  val text_end = if igt(line_end, c) andalso byte_is(d, isub(line_end, 1), CHAR_LF) then isub(line_end, 1) else line_end
   val stop = if igt(text_end, c) then text_end else line_end
 in
   if igt(stop, c) then doc_delete_range(d, c, stop) else ()

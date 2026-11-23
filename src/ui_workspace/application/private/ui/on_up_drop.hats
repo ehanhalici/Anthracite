@@ -163,13 +163,22 @@ in
   else if is_ev(k, EvSelReq) orelse is_ev(k, EvSelNotify) then on_sel(a, p, ev)
   else ()
 end
-(* left = nodes still to visit (nnodes - i). *)
-fun find_img_run{nD1,tD1:nat} {n:nat} .<n>. (left: int(n), doc: !DocOf(nD1, tD1), i: int): int =
-  if left = 0 then ~1
-  else if is_kind(doc_node_kind(doc, i), KImage) then i
-  else find_img_run(left - 1, doc, iadd(i, 1))
+(* The first KImage node from i, or ~1; each step visits one of the n nodes. *)
+fun find_img_run{n,t:nat}{i:nat | i <= n} .<n-i>. (doc: !DocOf(n, t), n: int(n), i: int(i)): int =
+  if i >= n then ~1
+  else if is_kind(doc_node_kind_at(doc, i), KImage) then i
+  else find_img_run(doc, n, i + 1)
 
-fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: int): int = find_img_run(airlock_nat(imax(0, isub(doc_nnodes(doc), i))), doc, i)
+fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: int): int =
+  case+ node_ix(doc_node_count(doc), i) of
+  | ~None_vt() => ~1
+  | ~Some_vt(c) => find_img_run(doc, doc_node_count(doc), c)
+
+(* The y and height of node ni, (~1, 0) when ni is not a node. *)
+fun node_y_height{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int): @(int, int) =
+  case+ node_ix(doc_node_count(doc), ni) of
+  | ~None_vt() => @(~1, 0)
+  | ~Some_vt(k) => @(doc_node_y_at(doc, k), doc_node_height_at(doc, k))
 
 fun selftest_write_notes(root: string): int = let
   val f1 = selftest_fixture_path(root, "a.md")
@@ -215,7 +224,7 @@ fun selftest_img_resize(r: !Rend, root: string): int = let
   val _ = prepare_document_layout(f,doc, cache, r, vault, 18, 720, ViewEdit)
   val ()=font_free(f)
   val ii = find_img(doc, 0)
-  val ih = if ige(ii, 0) then doc_node_height(doc, ii) else 0
+  val @(_, ih) = node_y_height(doc, ii)
   val ok = if ieq(ih, 90) then 1 else 0
   val () = doc_free(doc)
   val () = buf_free(vault)

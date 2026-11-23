@@ -195,6 +195,19 @@ fun test(f: !Font,r: !Rend,d: &Doc >> Doc): int = let
   val ()=visual_layout_prepare(f,r,d,260,ViewEdit) val resized=doc_layout_mode(d,lh,0,340)
   val fewer=ilt(doc_visual_line_rows(d,0),count)
 in iadd(errors,if geometry andalso fewer then 0 else 1) end
+(* A node index outside the table is not a node of that kind. *)
+fun node_is_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, k: NodeKind): bool =
+  case+ node_ix(doc_node_count(d), i) of
+  | ~None_vt() => false
+  | ~Some_vt(ix) => is_kind(doc_node_kind_at(d, ix), k)
+fun node_is_heading{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool =
+  case+ node_ix(doc_node_count(d), i) of
+  | ~None_vt() => false
+  | ~Some_vt(ix) => is_heading(doc_node_kind_at(d, ix))
+fun byte_at_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int): bool =
+  case+ text_ix(doc_text_len(d), p) of
+  | ~None_vt() => false
+  | ~Some_vt(q) => ieq(doc_byte_at(d, q), v)
 fun folding_and_task(f: !Font, r: !Rend): int = let
   var d: Doc = doc_open()
   val b = bytes("# Baslik 1\nParagraf 1\n\nParagraf 2\n# Baslik 2\n- [ ] Gorev 1\n")
@@ -204,7 +217,7 @@ fun folding_and_task(f: !Font, r: !Rend): int = let
   val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
   val h_orig = doc_layout_mode(d, lh, 0, 280)
   val n0 = node_covering(d, 5, 0, 0, 0, ~1)
-  val ok_h0 = is_heading(doc_node_kind(d, n0))
+  val ok_h0 = node_is_heading(d, n0)
   val () = doc_toggle(d, n0)
   val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
   val h_folded = doc_layout_mode(d, lh, 0, 280)
@@ -215,10 +228,10 @@ fun folding_and_task(f: !Font, r: !Rend): int = let
   val ok_unfold = ieq(h_restored, h_orig) andalso igt(doc_line_step(d, 1), 0)
   val task_y = iadd(doc_line_y(d, 5), idiv(lh, 2))
   val n_task = node_covering(d, task_y, 0, 0, 0, ~1)
-  val ok_task_node = is_kind(doc_node_kind(d, n_task), KTask)
+  val ok_task_node = node_is_kind(d, n_task, KTask)
   val () = doc_toggle_task(d, n_task)
   val mark_pos = iadd(doc_line_start(d, 5), 3)
-  val ok_task_toggle = ieq(doc_peek(d, mark_pos), 120)
+  val ok_task_toggle = byte_at_is(d, mark_pos, 120)
   val () = doc_free(d)
   val ok = ok_h0 andalso ok_fold andalso ok_unfold andalso ok_task_node andalso ok_task_toggle
   val ()=println!("event=visual_fold heading=",ok_h0," folded=",ok_fold," unfolded=",ok_unfold,
@@ -334,11 +347,13 @@ fun embed_fixture_fill{n:nat} .<n>. (left: int(n),child: &Buf >> _,parent: &Buf 
     val ()=buffer_append_string(parent,"![[child#^") val ()=buf_push(parent,iadd(CHAR_LOWER_A,i))
     val ()=buffer_append_string(parent,"]]\n")
   in embed_fixture_fill(left-1,child,parent,iadd(i,1)) end
-fun embed_heights{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),i: int,small: &int >> _,large: &int >> _,acc: int): int =
-  if left = 0 then acc else let val embedded=is_kind(doc_node_kind(d,i),KEmbed)
-    val height=doc_node_height(d,i)
+fun embed_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),n: int(n),i: int(i),small: &int >> _,large: &int >> _,acc: int): int =
+  if i >= n then acc else let val embedded=is_kind(doc_node_kind_at(d,i),KEmbed)
+    val height=doc_node_height_at(d,i)
     val ()=if embedded then (small := imin(small,height); large := imax(large,height)) else ()
-  in embed_heights(left-1,d,iadd(i,1),small,large,iadd(acc,if embedded then 1 else 0)) end
+  in embed_heights(d,n,i+1,small,large,iadd(acc,if embedded then 1 else 0)) end
+fun embed_heights_all{nD1,tD1:nat}(d: !DocOf(nD1, tD1),small: &int >> _,large: &int >> _): int =
+  embed_heights(d,doc_node_count(d),0,small,large,0)
 fun embed_file_cache{n:nat} .<n>. (fuel: int(n),cache: !Cache,acc: int): int =
   if fuel = 0 then acc else case+ cache of | CNil() => acc
   | CCons(p,t,w,h,rest) => embed_file_cache(fuel-1,rest,acc)
@@ -352,7 +367,9 @@ fun cached_first_byte{n:nat} .<n>. (fuel: int(n),cache: !Cache): int =
   | CSelection(info,path,rest) => cached_first_byte(fuel-1,rest)
   | CWork(state,pins,rest) => cached_first_byte(fuel-1,rest)
   | CView(path,stamp,state,rest) => cached_first_byte(fuel-1,rest)
-  | CEmbed(p,mtime,d,w,h,rest) => doc_peek(d,0)
+  | CEmbed(p,mtime,d,w,h,rest) => (case+ text_ix(doc_text_len(d),0) of
+      | ~None_vt() => ~1
+      | ~Some_vt(q) => doc_byte_at(d,q))
 fun embed_reload{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cache >> _,root: !Buf,expected: int): int = let
   val ()=performance_reset()
   val height=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
@@ -399,7 +416,7 @@ fun embed_fixture_test(f: !Font,r: !Rend,root: !Buf,path: !Buf): int = let
   val total=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
   val loaded=performance_value(PERF_DOCUMENT_LOADS)=1ULL andalso performance_value(PERF_AST_PARSES)=1ULL
   var small: int=SIGNED_INT_MAX_VALUE var large: int=0
-  val count=embed_heights(airlock_nat(doc_nnodes(d)),d,0,small,large,0)
+  val count=embed_heights_all(d,small,large)
   val files=embed_file_cache(128,cache,0)
   val ranged=ieq(count,7) andalso igt(large,small) andalso ieq(files,1)
   val ()=performance_reset() val warm=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
@@ -416,18 +433,21 @@ fun selection_parent_draw(f: !Font,r: !Rend,tabs: !Tabs,root: !Buf,cache: &Cache
     val ()=rend_begin(r,640,480)
     val ()=draw_doc(f,r,d,0,UI_TOPBAR_HEIGHT,640,isub(480,UI_TOPBAR_HEIGHT),0,font_line_h(f),root,cache,scratch,ViewRead)
   in rend_flush(r) end
-fun embed_top{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),wanted: int,i: int): int =
-  if left = 0 then ~1 else let val embedded=is_kind(doc_node_kind(d,i),KEmbed)
-  in if embedded andalso ieq(wanted,0) then iadd(UI_TOPBAR_HEIGHT,doc_node_y(d,i))
-    else embed_top(left-1,d,if embedded then isub(wanted,1) else wanted,iadd(i,1)) end
+fun embed_top{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),n: int(n),wanted: int,i: int(i)): int =
+  if i >= n then ~1 else let val embedded=is_kind(doc_node_kind_at(d,i),KEmbed)
+  in if embedded andalso ieq(wanted,0) then iadd(UI_TOPBAR_HEIGHT,doc_node_y_at(d,i))
+    else embed_top(d,n,if embedded then isub(wanted,1) else wanted,i+1) end
 fun selection_top(tabs: !Tabs,wanted: int): int = case+ tabs of
-  | TNil() => ~1 | TCons(d,p,t,s,rest) => embed_top(airlock_nat(doc_nnodes(d)),d,wanted,0)
-fun first_embed{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),i: int): int =
-  if left = 0 then ~1 else if is_kind(doc_node_kind(d,i),KEmbed) then i else first_embed(left-1,d,iadd(i,1))
+  | TNil() => ~1 | TCons(d,p,t,s,rest) => embed_top(d,doc_node_count(d),wanted,0)
+fun first_embed{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),n: int(n),i: int(i)): int =
+  if i >= n then ~1 else if is_kind(doc_node_kind_at(d,i),KEmbed) then i else first_embed(d,n,i+1)
 fun selection_x(f: !Font,r: !Rend,tabs: !Tabs): int = case+ tabs of
-  | TNil() => 0 | TCons(d,p,t,s,rest) => let val node=first_embed(airlock_nat(doc_nnodes(d)),d,0)
-    val indent=imul(doc_node_depth(d,node),20) val x=iadd(editor_colx(f,r,0,640),indent)
-  in editor_colx(f,r,x,isub(doc_visual_width(d),indent)) end
+  | TNil() => 0 | TCons(d,p,t,s,rest) => let val node=first_embed(d,doc_node_count(d),0)
+  in (case+ node_ix(doc_node_count(d),node) of
+    | ~None_vt() => 0
+    | ~Some_vt(ni) => let
+        val indent=imul(doc_node_depth_at(d,ni),20) val x=iadd(editor_colx(f,r,0,640),indent)
+      in editor_colx(f,r,x,isub(doc_visual_width(d),indent)) end) end
 fun selection_pixels{c,n,i:nat} .<n>. (left: int(n),pixels: !BufN(c),i: int(i),bottom: int,found: &int >> _,errors: int): int =
   if left = 0 then errors else let
     val selected=is_selection_rgb(pixels,i)
@@ -658,9 +678,17 @@ fun band_exact{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),line:
   else band_exact(left-1,d,iadd(line,1),bottom,iadd(acc,if igt(doc_visual_line_rows(d,line),0) then 0 else 1))
 fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
   if left = 0 then acc else same_lines(left-1,a,b,iadd(i,1),iadd(acc,if ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)) then 0 else 1))
+fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int): int =
+  case+ node_ix(doc_node_count(a),i) of
+  | ~None_vt() => 1
+  | ~Some_vt(ia) => (
+      case+ node_ix(doc_node_count(b),i) of
+      | ~None_vt() => 1
+      | ~Some_vt(ib) => if ieq(doc_node_y_at(a,ia),doc_node_y_at(b,ib)) andalso ieq(doc_node_height_at(a,ia),doc_node_height_at(b,ib)) then 0 else 1
+    )
 fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
   if left = 0 then acc else same_nodes(left-1,a,b,iadd(i,1),
-    iadd(acc,if ieq(doc_node_y(a,i),doc_node_y(b,i)) andalso ieq(doc_node_height(a,i),doc_node_height(b,i)) then 0 else 1))
+    iadd(acc,node_geometry_differs(a,b,i)))
 fun deferred_rows_match_full(f: !Font,r: !Rend): int = let
   val width=360 val lines=80
   var full: Doc = doc_open() val () = deferred_text(full,lines) val ()=doc_set_caret_move(full,0)
