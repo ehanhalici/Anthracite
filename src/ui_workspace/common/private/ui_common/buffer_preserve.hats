@@ -145,11 +145,13 @@ in
   buffer_append_range(dst, name, 0, buf_len(name))
 end
 
+(* A row the table does not hold leaves dst empty. *)
 implement row_path(text, meta, row, dst) = let
-  val r = tree_meta_row(meta, row)
   val () = buffer_clear(dst)
 in
-  buffer_append_range(dst, text, r.text_off, iadd(r.text_off, r.text_len))
+  case+ tree_meta_row(meta, row) of
+  | ~Some_vt(r) => buffer_append_range(dst, text, r.text_off, iadd(r.text_off, r.text_len))
+  | ~None_vt() => ()
 end
 
 implement has_dot_char(b, i) = ige(buf_find_byte(b, airlock_int(i), airlock_int(buf_len(b)), CHAR_DOT), 0)

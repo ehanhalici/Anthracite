@@ -35,14 +35,14 @@ fun filter_text(b: &Buf >> _, n: int): int
 fun scan_skip(name: !Buf): bool
 typedef TreeRow = @{depth= int, dir= DirMark, text_off= int, text_len= int}
 typedef PathRow = @{path_off= int, path_len= int, name_off= int, name_len= int}
-fun meta_quad(meta: &Buf >> _, row: int): @(int, int, int, int)
-fun meta_triple(meta: &Buf >> _, row: int): @(int, int, int)
-fun tree_meta_row(meta: &Buf >> _, row: int): TreeRow
-fun path_meta_row(meta: &Buf >> _, row: int): PathRow
+(* The metadata row, or None when the table holds no such row: the caller owns the miss. *)
+fun meta_quad(meta: &Buf >> _, row: int): Option_vt(@(int, int, int, int))
+fun meta_triple(meta: &Buf >> _, row: int): Option_vt(@(int, int, int))
+fun tree_meta_row(meta: &Buf >> _, row: int): Option_vt(TreeRow)
+fun path_meta_row(meta: &Buf >> _, row: int): Option_vt(PathRow)
+(* DirAsk (kind unknown) for a row the table does not hold. *)
 fun meta_dir(meta: &Buf >> _, row: int): DirMark
-fun meta_depth(meta: &Buf >> _, row: int): int
-fun meta_text_off(meta: &Buf >> _, row: int): int
-fun meta_text_len(meta: &Buf >> _, row: int): int
+fun meta_depth(meta: &Buf >> _, row: int): Option_vt(int)
 fun path_is_dir(path: string): bool
 fun child_kind(child: !Buf, skip: Toggle, isdir: DirMark): DirMark
 

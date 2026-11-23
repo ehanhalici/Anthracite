@@ -41,19 +41,29 @@ in w end
 implement scan_skip(name) =
   ieq(buf_len(name), 0) orelse buf_byte_is(name, 0, CHAR_DOT)
 
-(* A row of a metadata table is checked once against the number of whole rows
-   the capacity holds (airlock_below, abort when out of range); the words of
-   the row are then proven. *)
-fun quad_in{n:nat}(m: !BufN(n), row: int): @(int, int, int, int) = let
-  val k = airlock_below(row, bufn_capacity(m) / 16)
+(* A row of a metadata table: plain branches against the number of whole rows the
+   capacity holds prove the words of the row; a row the table does not hold is
+   None, so the caller handles the miss. *)
+fun quad_in{n:nat}(m: !BufN(n), row: int): Option_vt(@(int, int, int, int)) = let
+  val [r:int] r = airlock_int(row)
+  val cap = bufn_capacity(m)
 in
-  @(bufn_get32(m, 4 * k), bufn_get32(m, 4 * k + 1), bufn_get32(m, 4 * k + 2), bufn_get32(m, 4 * k + 3))
+  if r >= 0 then
+    (if 16 * r + 16 <= cap then
+      Some_vt(@(bufn_get32(m, 4 * r), bufn_get32(m, 4 * r + 1), bufn_get32(m, 4 * r + 2), bufn_get32(m, 4 * r + 3)))
+     else None_vt())
+  else None_vt()
 end
 
-fun triple_in{n:nat}(m: !BufN(n), row: int): @(int, int, int) = let
-  val k = airlock_below(row, bufn_capacity(m) / 12)
+fun triple_in{n:nat}(m: !BufN(n), row: int): Option_vt(@(int, int, int)) = let
+  val [r:int] r = airlock_int(row)
+  val cap = bufn_capacity(m)
 in
-  @(bufn_get32(m, 3 * k), bufn_get32(m, 3 * k + 1), bufn_get32(m, 3 * k + 2))
+  if r >= 0 then
+    (if 12 * r + 12 <= cap then
+      Some_vt(@(bufn_get32(m, 3 * r), bufn_get32(m, 3 * r + 1), bufn_get32(m, 3 * r + 2)))
+     else None_vt())
+  else None_vt()
 end
 
 implement meta_triple(meta, row) = let
@@ -68,19 +78,23 @@ implement meta_quad(meta, row) = let
   val () = buf_unindex_var(meta)
 in q end
 
-implement tree_meta_row(meta, row) = let val q = meta_quad(meta, row) in
-  @{depth= q.0, dir= dir_mark_of(q.1), text_off= q.2, text_len= q.3} end
+implement tree_meta_row(meta, row) = case+ meta_quad(meta, row) of
+  | ~Some_vt(q) => Some_vt(@{depth= q.0, dir= dir_mark_of(q.1), text_off= q.2, text_len= q.3})
+  | ~None_vt() => None_vt()
 
-implement path_meta_row(meta, row) = let val q = meta_quad(meta, row) in
-  @{path_off= q.0, path_len= q.1, name_off= q.2, name_len= q.3} end
+implement path_meta_row(meta, row) = case+ meta_quad(meta, row) of
+  | ~Some_vt(q) => Some_vt(@{path_off= q.0, path_len= q.1, name_off= q.2, name_len= q.3})
+  | ~None_vt() => None_vt()
 
-implement meta_dir(meta, row) = let val r = tree_meta_row(meta, row) in r.dir end
+(* A row the table does not hold is DirAsk: its kind is unknown, neither a
+   directory nor a file. *)
+implement meta_dir(meta, row) = case+ meta_quad(meta, row) of
+  | ~Some_vt(q) => dir_mark_of(q.1)
+  | ~None_vt() => DirAsk
 
-implement meta_depth(meta, row) = let val r = tree_meta_row(meta, row) in r.depth end
-
-implement meta_text_off(meta, row) = let val r = tree_meta_row(meta, row) in r.text_off end
-
-implement meta_text_len(meta, row) = let val r = tree_meta_row(meta, row) in r.text_len end
+implement meta_depth(meta, row) = case+ meta_quad(meta, row) of
+  | ~Some_vt(q) => Some_vt(q.0)
+  | ~None_vt() => None_vt()
 
 implement path_is_dir(path) = ieq(fs_isdir(path), 1)
 

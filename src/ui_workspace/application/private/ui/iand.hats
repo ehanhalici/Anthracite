@@ -175,12 +175,13 @@ fun collect_open_dirs_m {rem:nat} .<rem>. (
   if rem > 0 then let
     val is_dir = is_dir_mark(meta_dir(meta, i), DirYes)
     val is_open = buf_byte_is(topen, i, 1)
-    val () = if is_dir andalso is_open then let
-      val row = tree_meta_row(meta, i)
-    in
-      buffer_append_range(open_dirs, tree, row.text_off, iadd(row.text_off, row.text_len));
-      buf_push(open_dirs, CHAR_LF)
-    end else ()
+    val () = if is_dir andalso is_open then (
+      case+ tree_meta_row(meta, i) of
+      | ~Some_vt(row) => (
+          buffer_append_range(open_dirs, tree, row.text_off, iadd(row.text_off, row.text_len));
+          buf_push(open_dirs, CHAR_LF))
+      | ~None_vt() => ()
+    ) else ()
   in
     collect_open_dirs_m(tree, meta, topen, open_dirs, iadd(i, 1), rem - 1)
   end else buffer_preserve(open_dirs)

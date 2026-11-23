@@ -156,20 +156,23 @@ fun pick_regular_font_idx_m {n:nat} .<n>. (
   rem: int(n), fnames: &Buf >> _, fmeta: &Buf >> _, i: int
 ): int =
   if rem = 0 then 0
-  else let
-    val row = path_meta_row(fmeta, i)
-    val ok = ige(row.name_len, 7) andalso fname_has_regular(fnames, row.name_off, row.name_len)
-  in
-    if ok then i else pick_regular_font_idx_m(rem - 1, fnames, fmeta, iadd(i, 1))
-  end
+  else (
+    case+ path_meta_row(fmeta, i) of
+    | ~Some_vt(row) => let
+        val ok = ige(row.name_len, 7) andalso fname_has_regular(fnames, row.name_off, row.name_len)
+      in
+        if ok then i else pick_regular_font_idx_m(rem - 1, fnames, fmeta, iadd(i, 1))
+      end
+    | ~None_vt() => 0
+  )
 
 fun pick_first_font(fpath: &Buf >> Buf, fnames: &Buf >> _, fpaths: !Buf, fmeta: &Buf >> _, fcnt: int): void =
   if ieq(buf_len(fpath), 0) andalso igt(fcnt, 0) then let
     val sel = pick_regular_font_idx_m(airlock_nat(fcnt), fnames, fmeta, 0)
-    val row = path_meta_row(fmeta, sel)
-    val () = buffer_append_range(fpath, fpaths, row.path_off, iadd(row.path_off, row.path_len))
   in
-    ()
+    case+ path_meta_row(fmeta, sel) of
+    | ~Some_vt(row) => buffer_append_range(fpath, fpaths, row.path_off, iadd(row.path_off, row.path_len))
+    | ~None_vt() => ()
   end else ()
 
 fun open_resolve_vault(vault: string): @(Buf, int) = let
