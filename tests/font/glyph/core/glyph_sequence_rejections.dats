@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -64,7 +65,7 @@ fun single_association(b: !Buf,m: !GlyphMetadata): int = let var errors: int=0
   val ()=if owner andalso ieq(v.core.components,2) andalso ieq(v.core.glyph,11) then () else errors := errors+1
   val ()=glyph_run_dispose(run) and ()=bufn_free(ids) and ()=ot_sequence_lookup_dispose(t)
 in errors end
-implement seq_test_rejections() = let val b=seq_test_fixture()
+implement seq_test_rejections() = test_errors_nat(let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
   val errors=foreign(b,t)+associated(b,t,m)
   val ()=ot_sequence_lookup_dispose(t)
@@ -72,4 +73,4 @@ implement seq_test_rejections() = let val b=seq_test_fixture()
   val ()=glyph_metadata_dispose(m)
   val references=dependencies(b)
   val ()=buf_free(b)
-in errors+retained+references end
+in errors+retained+references end)

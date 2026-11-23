@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -64,6 +65,6 @@ fun face(f: !SfntFace,s: string): int = let val+ SfntFace(b,info)=f in case+ sfn
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) => checked(b,info,h,s) end
 fun font(path: string,s: string): int = case+ sfnt_open(path) of | ~RejectedSfnt(e) => 1
   | ~LoadedSfnt(f) => let val errors=face(f,s) val ()=sfnt_dispose(f) in errors end
-implement ligation_test_fonts(latin,arabic) =
+implement ligation_test_fonts(latin,arabic) = test_errors_nat(
   font(latin,"0003 0006 0CB6 0002 0C9A 0C49 0007 0CB4 0002 0C9A 0C43 0008 0BE3 0002 0049 004F")
-    +font(arabic,"0004 0005 0175 0002 0174 017E 000D 0131 0002 006B 012F 0027 00ED 0005 0008 0046 0044 0176 0051 0028 00EE 0003 0046 0044 0051")
+    +font(arabic,"0004 0005 0175 0002 0174 017E 000D 0131 0002 006B 012F 0027 00ED 0005 0008 0046 0044 0176 0051 0028 00EE 0003 0046 0044 0051"))

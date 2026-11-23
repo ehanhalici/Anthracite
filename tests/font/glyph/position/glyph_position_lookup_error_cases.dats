@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -18,6 +19,6 @@ fun rejected(words: string): int = let val b=position_test_fixture(words,TestBas
     | ~PositionLookupRejected(e) => 0 | ~PositionLookupAccepted(t) => let val ()=ot_position_lookup_dispose(t) in 1 end
   val ()=buf_free(b)
 in errors end
-implement position_test_lookup_error_cases() = rejected("0001 0000 0002 000A 0018 0003 0008 0004 0000 0001 0001 0005 0001 0008 0004 0005 0001 0002 0005 0006")
+implement position_test_lookup_error_cases() = test_errors_nat(rejected("0001 0000 0002 000A 0018 0003 0008 0004 0000 0001 0001 0005 0001 0008 0004 0005 0001 0002 0005 0006")
   +rejected("0009 0000 0002 000A 0012 0001 0001 0000 0010 0001 0002 0000 0016 0001 0008 0004 0000 0001 0001 0005 0001 0008 0004 0005 0001 0002 0005 0006")
-  +rejected("0001 0020 0000")+rejected("0007 0000 0001 0008 FFFF")+rejected("0007 0000 0000")+rejected("0008 0000 0000")
+  +rejected("0001 0020 0000")+rejected("0007 0000 0001 0008 FFFF")+rejected("0007 0000 0000")+rejected("0008 0000 0000"))

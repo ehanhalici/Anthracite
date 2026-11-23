@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -72,9 +73,9 @@ implement nominal_test_arabic_run(face,db,text,joining,errors) = let
   val ()=errors := errors+check(run,"0013 0000 0002 0000 0000 0141 0000 0002 0000 0003 017A 0002 0004 0000 0001 000F 0004 0006 0004 0002 0141 0004 0006 0004 0004")
   val ()=ot_substitution_graph_dispose(g) and ()=glyph_metadata_dispose(m) and ()=arabic_mask_dispose(mask)
 in run end
-implement nominal_test_arabic(face,db,joining) = let
+implement nominal_test_arabic(face,db,joining) = test_errors_nat(let
   val b=nominal_test_bytes("بَب") val text=nominal_test_decode(b)
   var errors: int=0
   val run=nominal_test_arabic_run(face,db,text,joining,errors)
   val ()=glyph_run_dispose(run) and ()=scalar_dispose(text) and ()=buf_free(b)
-in errors end
+in errors end)

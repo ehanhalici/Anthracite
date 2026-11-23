@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_window_test.hats"
+#include "support/test_errors.hats"
 fun allocation(limits: OtContextLimits): int = case+ glyph_window_make(limits) of
   | ~WindowRejected(status) => if glyph_window_status_valid(status) then 1 else 0
   | ~WindowAllocated(w) => let val ()=glyph_window_dispose(w) in 1 end
@@ -34,8 +35,8 @@ fun spans(): int = let val b=context_fixture(PlainCoverage())
     in e end
   val ()=buf_free(b)
 in errors end
-implement window_test_rejections() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement window_test_rejections() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=capacity(b,m)+spans()+allocation(@{back=0,input=0,look=0})
     +allocation(@{back=SIGNED_INT_MAX_VALUE,input=SIGNED_INT_MAX_VALUE,look=SIGNED_INT_MAX_VALUE})
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

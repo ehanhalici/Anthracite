@@ -1,4 +1,5 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
+#include "support/test_errors.hats"
 fun layered(): int = let
   var errors: int=0
   val b=position_context_fixture("0007 0000 0001 0008 0003 0002 0002 0012 0018 0001 0002 0000 0001 0001 0001 0005 0001 0001 0006",
@@ -24,4 +25,4 @@ fun continuation(): int = let
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in iadd(errors,checked) end
-implement position_context_nested() = layered()+continuation()
+implement position_context_nested() = test_errors_nat(layered()+continuation())

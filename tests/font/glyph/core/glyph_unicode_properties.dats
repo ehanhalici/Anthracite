@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
+#include "support/test_errors.hats"
 fun kind_code_of(k: GdefGlyphKind): int = case+ k of | GlyphBase() => 1 | GlyphMark() => 2
   | GlyphLigature() => 3 | GlyphUnclassified() => 0 | GlyphComponent() => 4
 fun expected_of(index: int): int = if ieq(index,1) orelse ieq(index,7) then 2 else 1
@@ -18,9 +19,9 @@ fun priority(category: !PropertyMap(6),ignored: !PropertyMap(8)): int = let
   val ok=ieq(kind_code_of(raw.property.kind),kind_code_of(hinted.property.kind)) andalso ine(kind_code_of(hinted.property.kind),2)
   val ()=glyph_run_dispose(r) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in iadd(errors,if ok then 0 else 1) end
-implement unicode_glyph_test_properties(category,ignored) = let val b=buf_make(1) val m=unicode_glyph_test_metadata(b)
+implement unicode_glyph_test_properties(category,ignored) = test_errors_nat(let val b=buf_make(1) val m=unicode_glyph_test_metadata(b)
   var errors: int=0 val r=unicode_glyph_test_run(category,ignored,errors)
   val errors=iadd(errors,rows(8,b,m,r,0,0)) val ready=glyph_metadata_run_ready(m,glyph_run_meta(r))
   val classes=glyph_metadata_has_classes(m)
   val ()=glyph_run_dispose(r) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in iadd(errors,iadd(priority(category,ignored),if ready andalso classes then 0 else 1)) end
+in iadd(errors,iadd(priority(category,ignored),if ready andalso classes then 0 else 1)) end)

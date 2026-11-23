@@ -1,4 +1,5 @@
 #include "font/glyph/context/glyph_context_arena_test.hats"
+#include "support/test_errors.hats"
 fun rejected(s: GlyphPassStatus): bool = case+ s of | GlyphPassCapacity() => true
   | GlyphPassReference() => true | GlyphPassDomain() => false | GlyphPassApplied() => false
 fun append(arena: &GlyphContextArena >> GlyphContextArena): int = let var remaining: int=4
@@ -23,11 +24,11 @@ fun reference(arena: &GlyphContextArena >> GlyphContextArena): int = let var err
   val cycle=glyph_context_arena_rebase(arena,@{head=0,tail=1,count=2},s,meta,@{node=0,first=0,added=0},remaining)
   val ()=glyph_run_dispose(r)
 in iadd(errors,if linked andalso rejected(bad.status) andalso rejected(insert.status) andalso rejected(cycle.status) then 0 else 1) end
-implement context_arena_rejections() = let var arena: GlyphContextArena=glyph_context_arena_make(2)
+implement context_arena_rejections() = test_errors_nat(let var arena: GlyphContextArena=glyph_context_arena_make(2)
   val errors=append(arena)+reference(arena)
   val ()=glyph_context_arena_reset(arena)
   var remaining: int=1
   val first=glyph_context_arena_append(arena,9,remaining)
   val reset=reverse_pass_ready(first.status) andalso ieq(first.id,0) andalso ieq(remaining,0)
   val ()=glyph_context_arena_dispose(arena)
-in iadd(errors,if reset then 0 else 1) end
+in iadd(errors,if reset then 0 else 1) end)

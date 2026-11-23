@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -25,7 +26,7 @@ fun cursive(run: GlyphRun(2),errors: &int >> _): GlyphRun(2) = let
   val run=run_test_take(glyph_run_set_position(run,3,p),run_test_updated,errors)
   val run=run_test_take(glyph_run_set_position(run,4,attached(3)),run_test_rejected,errors)
 in run end
-implement run_test_positions() = let var errors: int=0
+implement run_test_positions() = test_errors_nat(let var errors: int=0
   val run=glyph_run_position(glyph_run_substitute(run_test_nominal(8,6,errors)))
   val run=cursive(cascade(run,errors),errors)
   val run=glyph_run_freeze(run)
@@ -33,4 +34,4 @@ implement run_test_positions() = let var errors: int=0
   val ()=if ieq(v.position.xAdvance,0) andalso ieq(v.position.parent,1)
     andalso ieq(v.core.sourceStart,4) andalso ieq(v.core.sourceEnd,6) then () else errors := iadd(errors,1)
   val ()=glyph_run_dispose(run)
-in errors end
+in errors end)

@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
+#include "support/test_errors.hats"
 fun table(): Buf = substitution_engine_fixture("0001 0008 0001 0008 0001 0006 0001 0001 0001 0000","0001 0000 0000","0001 0000 0000")
 fun rows{n:nat} .<n>. (left: int(n),r: !GlyphRun(1),index: int,errors: int): int =
   if left = 0 then errors else let val row=glyph_run_query(r,index)
@@ -53,5 +54,5 @@ fun split_ligature(category: !PropertyMap(6),ignored: !PropertyMap(8)): int = le
   val ok=expanded(r,0,GlyphBase(),false) andalso expanded(r,8,GlyphBase(),false)
   val ()=glyph_run_dispose(r) and ()=bufn_free(output) and ()=bufn_free(nodes)
 in iadd(errors,if ok then 0 else 1) end
-implement unicode_glyph_test_substitution(category,ignored) = applied(category,ignored)+unprepared()
-  +ligature(category,ignored)+multiple(category,ignored)+split_ligature(category,ignored)
+implement unicode_glyph_test_substitution(category,ignored) = test_errors_nat(applied(category,ignored)+unprepared()
+  +ligature(category,ignored)+multiple(category,ignored)+split_ligature(category,ignored))

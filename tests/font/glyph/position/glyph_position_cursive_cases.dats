@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -45,7 +46,7 @@ fun reverse(): int = let
     +position_test_values(p,3,0,0,0,183)+position_test_values(p,4,0,0,0,160)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=gpos_cursive_dispose(t) and ()=buf_free(b)
 in errors end
-implement position_test_cursive_cases() = check(PositionLTR(),FirstRoot(),100,200,0,~300,0,~200)
+implement position_test_cursive_cases() = test_errors_nat(check(PositionLTR(),FirstRoot(),100,200,0,~300,0,~200)
   +check(PositionLTR(),LastRoot(),100,200,0,~300,200,0)
   +check(PositionRTL(),FirstRoot(),924,300,~100,0,0,~200)
-  +check(PositionRTL(),LastRoot(),924,300,~100,0,200,0)+reverse()
+  +check(PositionRTL(),LastRoot(),924,300,~100,0,200,0)+reverse())

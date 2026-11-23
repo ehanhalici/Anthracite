@@ -1,4 +1,5 @@
 #include "font/glyph/substitution/glyph_substitution_cache_test.hats"
+#include "support/test_errors.hats"
 fun graph(b: !Buf,t: !OtLayoutTable(1,0),glyphs: int): int =
   case+ ot_substitution_graph_parse(b,t,3,glyphs) of | ~SubstitutionGraphRejected(e) => let
     val ()=println!("event=substitution_font_cache reason=rejected offset=",e.offset)
@@ -14,4 +15,4 @@ fun font(path: string): int = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val error=face(f) val ()=sfnt_dispose(f)
   in error end
-implement substitution_cache_fonts(latin,arabic) = font(latin)+font(arabic)
+implement substitution_cache_fonts(latin,arabic) = test_errors_nat(font(latin)+font(arabic))

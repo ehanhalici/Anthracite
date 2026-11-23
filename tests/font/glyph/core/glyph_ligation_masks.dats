@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -44,7 +45,7 @@ fun rejected(b: !Buf,m: !GlyphMetadata): int = let
   val ok=reference andalso ieq(meta.live,2) andalso ieq(v.core.glyph,10) andalso ieq(visited,0) andalso ieq(matches,0)
   val ()=gsub_ligatures_dispose(t) and ()=glyph_run_dispose(run)
 in iadd(errors,if ok then 0 else 1) end
-implement ligation_test_masks() = let
+implement ligation_test_masks() = test_errors_nat(let
   val b=ligation_test_table(10,11,14) and bytes=ligation_test_metadata_bytes()
   val m=ligation_test_metadata(bytes)
   val errors=masks(b,m)
@@ -53,4 +54,4 @@ implement ligation_test_masks() = let
     | ~GlyphMetadataAccepted(m) => let val errors=rejected(b,m) val ()=glyph_metadata_dispose(m) in errors end
     | ~GlyphMetadataRejected(e) => 1
   val ()=buf_free(b)
-in iadd(errors,missing) end
+in iadd(errors,missing) end)

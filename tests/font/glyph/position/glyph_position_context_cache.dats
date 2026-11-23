@@ -1,4 +1,5 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
+#include "support/test_errors.hats"
 fun invalid(first: string,second: string,third: string): int = let
   val b=position_context_fixture(first,second,third)
   val m=position_test_metadata(b)
@@ -30,6 +31,6 @@ fun noop(): int = let
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors+checked end
-implement position_context_cache() = empty()+noop()
+implement position_context_cache() = test_errors_nat(empty()+noop()
   +invalid("0007 0000 0001 0008 0003 0001 0001 000C 0000 0003 0001 0001 0005","0001 0000 0000","0001 0000 0000")
-  +invalid("0007 0000 0001 0008 FFFF","0001 0000 0001 0008 0001 0008 0001 0020 0001 0001 0005","0001 0000 0000")
+  +invalid("0007 0000 0001 0008 FFFF","0001 0000 0001 0008 0001 0008 0001 0020 0001 0001 0005","0001 0000 0000"))

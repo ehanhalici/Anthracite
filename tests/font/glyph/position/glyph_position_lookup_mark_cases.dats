@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -34,4 +35,4 @@ fun cursive(): int = let
   val ()=errors := errors+position_test_values(p,0,924,0,~100,200)+position_test_values(p,1,300,0,0,0)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=ot_position_lookup_dispose(t) and ()=buf_free(b)
 in errors end
-implement position_test_lookup_mark_cases() = priority()+cursive()
+implement position_test_lookup_mark_cases() = test_errors_nat(priority()+cursive())

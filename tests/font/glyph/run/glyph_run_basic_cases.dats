@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -50,7 +51,7 @@ fun capacity(): int = let var errors: int=0
     andalso ieq(meta.live,2) then () else errors := iadd(errors,1)
   val ()=bufn_free(output) and ()=glyph_run_dispose(run)
 in errors end
-implement run_test_basic() = let var errors: int=0
+implement run_test_basic() = test_errors_nat(let var errors: int=0
   val run=run_test_nominal(2,2,errors)
   val run=run_test_take(glyph_run_reserve(run,2),run_test_unchanged,errors)
   val run=run_test_take(glyph_run_reserve(run,8),run_test_updated,errors)
@@ -58,4 +59,4 @@ implement run_test_basic() = let var errors: int=0
   val run=expanded(single(run,errors),errors)
   val run=rejected(run,errors)
   val ()=glyph_run_dispose(run)
-in iadd(errors,capacity()) end
+in iadd(errors,capacity()) end)

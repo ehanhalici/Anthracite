@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -32,7 +33,7 @@ fun inspect(run: !GlyphRun(1)): int = let
     andalso ieq(c.core.sourceStart,2) andalso ieq(c.core.sourceEnd,8) andalso ieq(c.core.cluster,1)
     andalso ieq(b.links.next,1) andalso ieq(d.links.next,~1)
 in if ok then 0 else 1 end
-implement pass_test_sparse() = let
+implement pass_test_sparse() = test_errors_nat(let
   val b=ot_fixture_words("0001 0006 0001 0002 0001 000A 0019 0000")
   val errors: int=case+ gsub_single_parse(b,ot_fixture_span(b),128) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
@@ -42,4 +43,4 @@ implement pass_test_sparse() = let
     val ()=glyph_run_dispose(run) and ()=gsub_single_dispose(t)
   in e+extra end
   val ()=buf_free(b)
-in errors end
+in errors end)

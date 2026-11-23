@@ -1,4 +1,5 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
+#include "support/test_errors.hats"
 fun rejected(p: GlyphPositioned(0),result: GlyphPositionStatus,v: int,m: int,errors: &int >> int): GlyphPositioned(0) = let
   val ()=if glyph_position_ready(result) orelse ine(v,0) orelse ine(m,0) then errors := iadd(errors,1) else ()
 in p end
@@ -33,4 +34,4 @@ fun cycle(): int = let
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in iadd(iadd(errors,kind),checked) end
-implement position_context_rollback() = overflow()+cycle()
+implement position_context_rollback() = test_errors_nat(overflow()+cycle())

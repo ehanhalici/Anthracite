@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -47,7 +48,7 @@ fun marked(m: !GlyphMetadata): int = let
   val ok=ieq(meta.live,1) andalso ieq(owner.core.components,2) andalso ieq(owner.core.glyph,14)
   val ()=buf_free(b) and ()=glyph_run_dispose(run)
 in iadd(errors,if ok then 0 else 1) end
-implement ligation_test_basic() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement ligation_test_basic() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=basic(m)+retained(m,10,12,11,"000A 000C")+retained(m,12,13,12,"000C 000D")+marked(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end
+in errors end)

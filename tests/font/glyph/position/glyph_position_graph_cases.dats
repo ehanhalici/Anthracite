@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -31,4 +32,4 @@ in case+ glyph_position_finish(p,PositionRTL()) of | ~PositionFinished(p) => let
     val e=iadd(iadd(position_test_values(p,0,0,0,0,1),position_test_values(p,1,0,0,0,2)),if valid then 0 else 1)
     val ()=glyph_position_dispose(p)
   in errors+e end end
-implement position_test_graph_cases() = forward()+cyclic()
+implement position_test_graph_cases() = test_errors_nat(forward()+cyclic())

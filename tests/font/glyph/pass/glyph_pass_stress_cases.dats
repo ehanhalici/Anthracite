@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -18,7 +19,7 @@ fun inspect{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),i: int,acc: int): int =
     val ok=ieq(v.core.glyph,iadd(11,imod(i,16))) andalso ieq(v.core.sourceStart,imul(i,2))
       andalso ieq(v.core.sourceEnd,imul(iadd(i,1),2)) andalso ieq(v.core.cluster,i)
   in inspect(n-1,run,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
-implement pass_test_stress() = let
+implement pass_test_stress() = test_errors_nat(let
   val b=ot_fixture_words("0001 0006 0001 0002 0001 000A 0019 0000")
   val errors: int=case+ gsub_single_parse(b,ot_fixture_span(b),128) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
@@ -28,4 +29,4 @@ implement pass_test_stress() = let
     val ()=glyph_run_dispose(run) and ()=gsub_single_dispose(t)
   in e+extra end
   val ()=buf_free(b)
-in errors end
+in errors end)

@@ -1,4 +1,5 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
+#include "support/test_errors.hats"
 fun check(root: string,words: string,count: int,second: int): int = let
   var errors: int=0
   val b=position_context_fixture(root,"0001 0000 0001 0008 0001 0008 0001 0020 0001 0001 0005",
@@ -11,7 +12,7 @@ fun check(root: string,words: string,count: int,second: int): int = let
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in iadd(errors,checked) end
-implement position_context_basic() =
+implement position_context_basic() = test_errors_nat(
   check("0007 0000 0001 0008 0003 0002 0002 0012 0018 0001 0002 0000 0001 0001 0001 0005 0001 0001 0006","0005 0006",2,1)
   +check("0009 0000 0001 0008 0001 0007 0000 0008 0003 0002 0002 0012 0018 0001 0002 0000 0001 0001 0001 0005 0001 0001 0006","0005 0006",2,1)
-  +check("0007 0008 0001 0008 0003 0002 0002 0012 0018 0001 0002 0000 0001 0001 0001 0005 0001 0001 0006","0005 0007 0006",3,2)
+  +check("0007 0008 0001 0008 0003 0002 0002 0012 0018 0001 0002 0000 0001 0001 0001 0005 0001 0001 0006","0005 0007 0006",3,2))

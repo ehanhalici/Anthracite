@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -39,7 +40,7 @@ fun maximum(b: !Buf): int = case+ glyph_metadata_parse(b,@{kind=ChildMissing(),s
     val caps=glyph_metadata_capabilities(m)
     val ()=glyph_metadata_dispose(m)
   in iadd(errors,if not(outside.found orelse caps.classes orelse caps.attachments) andalso ieq(caps.markSets,0) then 0 else 1) end
-implement lookup_test_properties() = let
+implement lookup_test_properties() = test_errors_nat(let
   val b=lookup_test_fixture(0)
   val present: OtChild= @{kind=ChildPresent(),span= @{offset=8,length=60}}
   val errors=properties(b)+cuts(60,b,0,0)+maximum(b)+reject(b,present,~1,128)+reject(b,present,3,0)+
@@ -47,4 +48,4 @@ implement lookup_test_properties() = let
   val ()=ot_fixture_put16(b,20,5)
   val malformed=reject(b,present,3,128)
   val ()=buf_free(b)
-in errors+malformed end
+in errors+malformed end)

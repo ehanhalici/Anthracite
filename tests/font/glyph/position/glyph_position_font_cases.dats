@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -24,5 +25,5 @@ fun loaded(arabic: string,db: !UnicodeDb,joining: !PropertyMap(3)): int = case+ 
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(face) => let val errors=sizes(face,db,joining) val ()=sfnt_dispose(face) in errors end
 fun joined(arabic: string,db: !UnicodeDb,path: string): int = case+ property_load(path,JoiningProperty()) of
   | ~PropertyRejected(e) => 1 | ~PropertyLoaded(p) => let val errors=loaded(arabic,db,p) val ()=property_dispose(p) in errors end
-implement position_test_fonts(latin,arabic,unicode,joining) = case+ unicode_load(unicode) of
-  | ~UnicodeDataError() => 1 | ~UnicodeLoaded(db) => let val errors=joined(arabic,db,joining) val ()=unicode_dispose(db) in errors end
+implement position_test_fonts(latin,arabic,unicode,joining) = test_errors_nat(case+ unicode_load(unicode) of
+  | ~UnicodeDataError() => 1 | ~UnicodeLoaded(db) => let val errors=joined(arabic,db,joining) val ()=unicode_dispose(db) in errors end)

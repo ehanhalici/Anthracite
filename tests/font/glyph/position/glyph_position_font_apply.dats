@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
@@ -66,11 +67,11 @@ fun example(path: PositionTestPath,face: !SfntFace,db: !UnicodeDb,joining: !Prop
   val p=position_test_frozen(glyph_position_finish(p,PositionRTL()),errors)
   val errors=iadd(errors,check(p,oracle)) val ()=glyph_position_dispose(p)
 in errors end
-implement position_font_apply(face,db,joining,ppem,oracle) = let
+implement position_font_apply(face,db,joining,ppem,oracle) = test_errors_nat(let
   val+ SfntFace(b,info)=face val m=nominal_test_metadata(b,info)
   val source=nominal_test_bytes("بَب") val text=nominal_test_decode(source)
   val errors=example(PositionPrimitives(),face,db,joining,text,m,ppem,oracle)
     +example(PositionStage(),face,db,joining,text,m,ppem,oracle)
     +example(PositionSchedule(),face,db,joining,text,m,ppem,oracle)
   val ()=glyph_metadata_dispose(m) and ()=scalar_dispose(text) and ()=buf_free(source)
-in errors end
+in errors end)
