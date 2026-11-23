@@ -31,4 +31,5 @@ in if not(ot_layout_charge(remaining,cost)) then Some_vt(ot_error(OtCapacity(),p
   else if not(atoms(b,p,glyphs,encoding)) then Some_vt(ot_error(OtGlyphDomain(),p.span))
   else case+ nat_ix(p.actionCount) of
     | ~Some_vt(n) => if not(actions(n,b,p,lookups,domain,0)) then Some_vt(ot_error(OtReference(),p.span)) else None_vt()
-    | ~None_vt() => Some_vt(ot_error(OtBounds(),p.span)) end
+    | ~None_vt() => let val ()=println!("event=context_rule_validate status=rejected reason=negative_action_count") in
+      Some_vt(ot_error(OtBounds(),p.span)) end end

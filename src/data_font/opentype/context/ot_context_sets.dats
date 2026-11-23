@@ -28,7 +28,8 @@ fun set{kind:int}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),s: Ot
     else if not(ot_layout_charge(remaining,iadd(count,1))) then Some_vt(ot_error(OtCapacity(),s))
     else case+ nat_ix(count) of
       | ~Some_vt(n) => rules(n,b,info,domain,s,remaining,0)
-      | ~None_vt() => Some_vt(ot_error(OtBounds(),s)) end
+      | ~None_vt() => let val ()=println!("event=context_sets status=rejected reason=negative_rule_count") in
+        Some_vt(ot_error(OtBounds(),s)) end end
 fun sets {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),remaining: &int >> _,i: int): Option_vt(OtError) =
   if n = 0 then None_vt() else let val child=ot_context_set(b,info,i) in
     case+ child.kind of
@@ -39,7 +40,8 @@ fun sets {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,info: OtContextInfo,domain: 
 fun all_sets{kind:int}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),remaining: &int >> _): Option_vt(OtError) =
   case+ nat_ix(info.setCount) of
   | ~Some_vt(n) => sets(n,b,info,domain,remaining,0)
-  | ~None_vt() => Some_vt(ot_error(OtBounds(),info.span))
+  | ~None_vt() => let val ()=println!("event=context_sets status=rejected reason=negative_set_count") in
+    Some_vt(ot_error(OtBounds(),info.span)) end
 implement ot_context_validate(b,info,domain) = let var remaining: int=OT_WORK_BUDGET in
   case+ info.encoding of
   | ContextCoverages() => ot_context_rule_validate(b,info.pattern,ContextCoverages(),info.glyphs,info.lookups,domain,remaining)
