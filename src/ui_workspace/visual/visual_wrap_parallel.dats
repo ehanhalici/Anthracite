@@ -214,7 +214,9 @@ fun fill_from{nD1,tD1:nat}{l:int}(left: int(l),d: !DocOf(nD1, tD1),rows: !Visual
   v: int,start: int,cur: &int >> _,previous: &int >> _): int =
   if left >= 0 then fill(left,d,rows,records,text,v,start,cur,previous) else v
 fun send_one{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,stamp: WrapStamp,worker: int,cursor: int): int = let
-  val nlines=doc_nlines(d) val start=imod(imax(0,wrap_start()),imax(1,nlines))
+  val nlines=doc_nlines(d) val first_line=wrap_start()
+  val ()=if ilt(first_line,0) then println!("event=wrap_start status=rejected reason=negative value=",first_line," start=0") else ()
+  val start=imod(if ilt(first_line,0) then 0 else first_line,imax(1,nlines))
   var records=buf_make(WRAP_INITIAL_BYTES) var text=buf_make(WRAP_JOB_TEXT_BYTES)
   var cur: int=0 var previous: int= ~1
   (* nlines - cursor lines are left to visit; a cursor at or past the end visits none. *)

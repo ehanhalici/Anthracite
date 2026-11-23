@@ -101,6 +101,7 @@ fun stored_view{b:bool}(state: !option_vt(VisualRows,b)): @(bool,int,ViewMode) =
 fun refresh_stored{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): bool = let
   val () = visual_layout_prepare_deferred(f,r,d,width,mode)
   val line = doc_line_of(d,doc_caret(d))
+  (* clamp: a caret within 64 lines of the document start has a window clipped to line 0 *)
   val near = @{first=imax(0,isub(line,REFRESH_CARET_LINES)),last=imin(doc_nlines(d),iadd(line,REFRESH_CARET_LINES))}: VisualLineRange
   val _ = visual_layout_wrap_range(f,r,d,width,mode,near,0L)
 in doc_visual_active(d) end
@@ -110,6 +111,7 @@ implement visual_layout_refresh(f,r,d) =
   in if stored then refresh_stored(f,r,d,width,mode) else false end
 
 fun line_search{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),y: int,lo: int,hi: int): int =
+  (* clamp: a y above the first line (a view scrolled above the top) finds line 0, the line before lo = 0 would be ~1 *)
   if fuel = 0 then imax(0,isub(lo,1)) else if ige(lo,hi) then imax(0,isub(lo,1)) else let
     val mid=iadd(lo,idiv(isub(hi,lo),2))
   in if ile(doc_line_y(d,mid),y) then line_search(fuel-1,d,y,iadd(mid,1),hi) else line_search(fuel-1,d,y,lo,mid) end
@@ -118,6 +120,7 @@ fun view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1),view: VisualViewport): int =
   iadd(if ilt(view.anchorLine,0) then 0 else doc_line_y(d,view.anchorLine),view.offset)
 fun view_band{nD1,tD1:nat}(d: !DocOf(nD1, tD1),view: VisualViewport): VisualLineRange = let
   val top=view_top(d,view) val margin=imul(idiv(view.height,2),BAND_OVERSCAN_HALVES)
+  (* clamp: a band reaching above the document top (view offset above the top, margin) starts at y = 0 *)
 in @{first=line_at(d,imax(0,isub(top,margin))),last=line_at(d,iadd(iadd(top,view.height),margin))} end
 fun layout_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1),mode: ViewMode,lh: int,width: int): [h:nat] int(h) =
   doc_layout_mode(d,lh,if is_view_read(mode) then 1 else 0,width)

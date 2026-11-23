@@ -196,7 +196,12 @@ fun he_trim_oldest(es: HistEntryList, cur: &int >> _): HistEntryList =
   if ile(he_len(es), MAX_TAB_HISTORY_ENTRIES) then es
   else case+ es of
     | ~HENil() => HENil()
-    | ~HECons(p, _, _, rest) => (buf_free(p); cur := imax(0, isub(cur, 1)); rest)
+    | ~HECons(p, _, _, rest) => let
+        val () = buf_free(p)
+        val () =
+          if igt(cur, 0) then cur := isub(cur, 1)
+          else println!("event=tab_history_trim status=rejected reason=cursor_on_dropped_entry cursor=", cur)
+      in rest end
 
 fun he_push_step(
   es: HistEntryList, cur: &int >> _,
