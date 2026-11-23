@@ -32,7 +32,9 @@ fun iand(a: int, n: int): int = anth_iand(a, n)
 
 fun lnot3(w: int): int = iand(iadd(imul(w, 3), 3), isub(0, 4))
 
-(* Fields of a hostile header are only combined once the size is accepted. *)
+(* Fields of a hostile header are only combined once the size is accepted.
+   decode_bmp_bn checks width, height, pixel offset (within the file), bit depth
+   and compression before any loop runs, so no negative bound reaches nat_of. *)
 fun bmp_stride(w: int): int = if ile(w, 8192) then lnot3(w) else 0
 
 (* The decoder works on an owned copy of the input whose capacity is at least
@@ -126,12 +128,13 @@ fun decode_bmp_bn{n:nat | n >= 64}(src: !BufN(n), wout: &int >> _, hout: &int >>
     val off = imin(off0, bufn_capacity(src))
     val read_bits = iadd(hdr_byte(src, 28), ishl(hdr_byte(src, 29), 8))
     val stride = bmp_stride(w)
-    val fit = igt(w, 0) andalso igt(h, 0) andalso ile(w, 8192) andalso ile(h, 8192) andalso ige(off0, 0) andalso ieq(read_bits, 24) andalso ieq(hdr_le32(src, 30), 0)
+    val fit = igt(w, 0) andalso igt(h, 0) andalso ile(w, 8192) andalso ile(h, 8192) andalso ige(off0, 0) andalso ile(off0, bufn_len(src)) andalso ieq(read_bits, 24) andalso ieq(hdr_le32(src, 30), 0)
     var dst = buf_make(if fit then imax(4, imul(imul(w, h), 4)) else 4)
     val () = bmp_px(src, dst, if fit then w else 0, if fit then h else 0, off, stride, toggle_of(bottom))
     val () = bmp_store_size(toggle_of(fit), w, h, wout, hout)
   in
     if fit then dst else let
+      val () = println! ("event=bmp_decode status=rejected reason=invalid_header_field")
       val () = buf_free(dst)
     in
       buf_make(DECODE_BMP_BUFFER_INITIAL_BYTES)

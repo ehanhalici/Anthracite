@@ -121,8 +121,10 @@ end
 fun be16_at{c:nat}(b: !BufN(c), p: int): int =
   iadd(ishl(src_byte(b, p), 8), src_byte(b, iadd(p, 1)))
 
-(* A negative bound is recorded and the loop runs zero times: loop counters are
-   naturals, so every loop below is decreasing in its own counter. *)
+(* Defense only: every marker length, dimension and count is a non-negative byte
+   read checked against the file (SOF, SOS, DHT, DQT, DRI, APPn), so no negative
+   bound reaches here. If one did, it is recorded and the loop runs zero times;
+   loop counters are naturals, so every loop below is decreasing. *)
 fun nat_of(x: int): [m:nat] int(m) = let
   val i = airlock_int(x)
 in

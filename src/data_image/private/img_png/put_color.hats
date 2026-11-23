@@ -248,6 +248,7 @@ end
 
 fun png_result(dst: Buf, oku: Toggle): Buf =
   if is_on(oku) then dst else let
+    val () = println! ("event=png_decode status=rejected reason=invalid_stream")
     val () = buf_free(dst)
   in
     buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES)

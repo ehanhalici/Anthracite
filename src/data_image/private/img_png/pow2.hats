@@ -1,5 +1,7 @@
-(* A negative bound is recorded and the loop runs zero times; the counters
-   below are naturals, so every loop in this file is decreasing in its own counter. *)
+(* Defense only: the decoder entry checks every length and dimension (be32 reads
+   are never negative; sizes are bounded by png_fit and the chunk walk), so no
+   negative bound reaches here. If one did, it is recorded and the loop runs zero
+   times; the counters below are naturals, so every loop is decreasing. *)
 fun nat_of(x: int): [m:nat] int(m) = let
   val i = airlock_int(x)
 in
