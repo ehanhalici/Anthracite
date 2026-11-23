@@ -68,7 +68,7 @@ in if not(stamp.file.exists) orelse igt(level,MAX_EMBED_DEPTH) then false else l
   in selected end end
 fun select_document{nD1,tD1:nat}(f: !Font,r: !Rend,parent: !DocOf(nD1, tD1),x: int,y: int,ox: int,width: int,scroll: int,lh: int,
   vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,extend: bool): bool = let
-  val hit=node_covering(parent,y,UI_TOPBAR_HEIGHT,scroll,0,~1)
+  val hit=(case+ node_covering(parent,y,UI_TOPBAR_HEIGHT,scroll) of ~Some_vt(x) => x | ~None_vt() => ~1)
   val node=selection_node(cache,parent,hit,extend)
 in case+ node_ix(doc_node_count(parent),node) of
   | ~None_vt() => false

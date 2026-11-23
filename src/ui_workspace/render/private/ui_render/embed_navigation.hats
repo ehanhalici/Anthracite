@@ -28,7 +28,7 @@ fun embed_link_hit{nD1,tD1:nat}{n:nat} .<n,1>. (fuel: int(n),f: !Font,r: !Rend,d
     val scroll=doc_line_y(doc,doc_line_of(doc,target.start))
     val height=embedded_target_height(doc,target,box.lh)
     val inside=ige(x,box.x) andalso ilt(x,iadd(box.x,box.width)) andalso ige(y,box.y) andalso ilt(y,iadd(box.y,height))
-    val node=if inside then node_covering(doc,y,box.y,scroll,0,~1) else ~1
+    val node=if inside then (case+ node_covering(doc,y,box.y,scroll) of ~Some_vt(x) => x | ~None_vt() => ~1) else ~1
     val count=doc_node_count(doc)
   in if not(inside) then link_hit_none() else (case+ node_ix(count,node) of
     | ~Some_vt(nx) => if is_kind(doc_node_kind_at(doc,nx),KEmbed) then

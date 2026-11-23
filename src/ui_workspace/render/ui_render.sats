@@ -80,6 +80,7 @@ fun resolve_path(vault: !Buf, rel: !Buf, dst: &Buf >> _): void
 fun with_md(path: !Buf, dst: &Buf >> _): void
 fun read_available_file_bytes(b: !Buf, fd: int, sz: int): int
 fun prepare_document_layout{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1), c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int, viewmode: ViewMode): int
-fun node_covering{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: int, i: int, best: int): int
+(* The node covering y, scanning from the first node: None when no node covers it. *)
+fun node_covering{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: int): Option_vt(int)
 fun draw_nodes{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, viewmode: ViewMode): void
 fun draw_image_viewer(f: !Font, r: !Rend, path: !Buf, ox: int, oy: int, pw: int, ph: int, c: &Cache >> _, scratch: &Buf >> _): void
