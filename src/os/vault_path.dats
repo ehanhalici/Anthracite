@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/nat_ix.hats"
 staload "mem.sats"
 staload "os/fs.sats"
 staload "os/vault_path.sats"
@@ -15,10 +16,15 @@ fun append_from(dst: &Buf >> _, src: !Buf, start: int): void =
   buf_append_at(dst, src, start, imax(0, isub(buf_len(src), start)))
 fun append_string{k:nat} .<k>. (left: int k, dst: &Buf >> _, s: string, i: int): void =
   if left = 0 then () else let val () = buf_push(dst, c_str_byte(s, i)) in append_string(left - 1, dst, s, iadd(i, 1)) end
-fun append_text(dst: &Buf >> _, s: string): void = append_string(airlock_nat(c_strlen(s)), dst, s, 0)
+fun append_text(dst: &Buf >> _, s: string): void =
+  case+ nat_ix(c_strlen(s)) of
+  | ~Some_vt(length) => append_string(length, dst, s, 0)
+  | ~None_vt() => println!("event=vault_path status=rejected reason=negative_text_length")
 fun lead_slash(b: !Buf): int = if buf_byte_is(b, 0, CHAR_SLASH) then 1 else 0
-(* Byte after the last '/' (0 when there is none: the scan answers ~1). *)
-fun last_slash(b: !Buf): int = iadd(buf_rfind_byte(b, 0, airlock_int(buf_len(b)), CHAR_SLASH), 1)
+(* Byte after the last '/'; the scan's typed range is ~1 (no slash) or an index, and no slash starts at 0. *)
+fun last_slash(b: !Buf): int = let
+  val r = buf_rfind_byte(b, 0, airlock_int(buf_len(b)), CHAR_SLASH)
+in if r < 0 then 0 else r + 1 end
 fun exists(path: &Buf >> _): bool = ieq(fs_exists(cstring(path)), 1)
 
 (* ---- joins ---- *)
@@ -91,15 +97,21 @@ fun take_path(subs: !Buf, at: int, dst: &Buf >> _): int = let
   val () = buf_clear(dst) val stop = nul_length(subs, at)
   val () = buf_append_at(dst, subs, at, imax(0, isub(stop, at)))
 in iadd(stop, 1) end
-fun search_dir{d:nat} .<d,0>. (depth: int d, dir: &Buf >> _, target: !Buf, found: &Buf >> _): bool =
+fun search_dir{d:nat} .<d,1>. (depth: int d, dir: &Buf >> _, target: !Buf, found: &Buf >> _): bool =
   if depth = 0 then false else let
     var subs = buf_make(NAME_BYTES) var count: int = 0
     val hit = scan_dir(dir, target, subs, count, found)
     val pending = if hit then 0 else count
-    val deeper = search_subs(depth - 1, airlock_nat(pending), subs, 0, target, found)
+    val deeper = search_after(depth, nat_ix(pending), subs, target, found)
     val () = buf_free(subs)
   in hit orelse deeper end
-and search_subs{d,k:nat} .<d,k+1>. (depth: int d, left: int k, subs: !Buf, at: int, target: !Buf, found: &Buf >> _): bool =
+(* The remembered-subdirectory count enters indexed code once; a negative one is rejected visibly. *)
+and search_after{d:pos} .<d,0>. (depth: int d, pending: Option_vt([k:nat] int(k)), subs: !Buf, target: !Buf, found: &Buf >> _): bool =
+  case+ pending of
+  | ~Some_vt(remembered) => search_subs(depth - 1, remembered, subs, 0, target, found)
+  | ~None_vt() => let val () = println!("event=vault_search status=rejected reason=negative_subdirectory_count")
+    in false end
+and search_subs{d,k:nat} .<d,k+2>. (depth: int d, left: int k, subs: !Buf, at: int, target: !Buf, found: &Buf >> _): bool =
   if left = 0 then false else let
     var sub = buf_make(NAME_BYTES) val next = take_path(subs, at, sub)
     val hit = search_dir(depth, sub, target, found) val () = buf_free(sub)
@@ -109,14 +121,21 @@ and search_subs{d,k:nat} .<d,k+1>. (depth: int d, left: int k, subs: !Buf, at: i
 fun base_name(rel: !Buf, dst: &Buf >> _): void = let
   val () = buf_clear(dst) in append_from(dst, rel, last_slash(rel)) end
 fun try_md(dst: &Buf >> _): bool = let val n = buf_len(dst) val () = append_text(dst, ".md") in
-  if exists(dst) then true else let val () = buf_truncate(dst, airlock_nat(n)) in false end end
+  if exists(dst) then true else
+    (case+ nat_ix(n) of
+    | ~Some_vt(keep) => let val () = buf_truncate(dst, keep) in false end
+    | ~None_vt() => let
+        val () = println!("event=vault_path status=rejected reason=negative_length")
+        val () = buf_clear(dst) in false end) end
 fun in_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let val () = join(dst, vault, rel) in
   if exists(dst) then true else try_md(dst) end
+(* An empty target name is never searched for. *)
+fun search_named(root: &Buf >> _, target: !Buf, found: &Buf >> _): bool =
+  if buf_len(target) = 0 then false else search_dir(VAULT_SEARCH_DEPTH + 1, root, target, found)
 fun search_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let
   var target = buf_make(NAME_BYTES) val () = base_name(rel, target)
   var root = buf_make(NAME_BYTES) val () = append_from(root, vault, 0)
-  val levels = if igt(buf_len(target), 0) then VAULT_SEARCH_DEPTH + 1 else 0
-  val hit = search_dir(airlock_nat(levels), root, target, dst)
+  val hit = search_named(root, target, dst)
   val () = buf_free(target) val () = buf_free(root)
 in hit end
 fun copy_rel(rel: !Buf, dst: &Buf >> _): bool = let

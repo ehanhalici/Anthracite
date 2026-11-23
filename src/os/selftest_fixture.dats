@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/nat_ix.hats"
 staload "mem.sats"
 staload "os/fs.sats"
 staload "os/selftest_fixture.sats"
@@ -15,10 +16,16 @@ implement selftest_fixture_open(root) = let
   val () = if ieq(ok, 0) then println!("event=selftest_fixture status=failed") else ()
 in ieq(ok, 1) end
 
+(* A C string's length enters indexed code once; a negative length is rejected visibly and nothing is appended. *)
+fun append_c_text(dst: &Buf >> _, text: string): void =
+  case+ nat_ix(c_strlen(text)) of
+  | ~Some_vt(length) => buf_append(dst, c_str_ptr(text), length)
+  | ~None_vt() => println!("event=selftest_fixture_path status=rejected reason=negative_length")
+
 implement selftest_fixture_path(root, relative) = let
   var path = buf_make(iadd(iadd(c_strlen(root), c_strlen(relative)), 2))
-  val () = buf_append(path, c_str_ptr(root), airlock_nat(c_strlen(root)))
+  val () = append_c_text(path, root)
   val () = buf_push(path, CHAR_SLASH)
-  val () = buf_append(path, c_str_ptr(relative), airlock_nat(c_strlen(relative)))
+  val () = append_c_text(path, relative)
   val () = buf_terminate(path)
 in path end
