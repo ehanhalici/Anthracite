@@ -33,14 +33,14 @@ in
   imin(max_x, imax(min_left, ideal_x))
 end
 
-fun arrow_revealed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, y: int, lh: int, hovy: int, viewmode: ViewMode): bool =
+fun arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), y: int, lh: int, hovy: int, viewmode: ViewMode): bool =
   if not(is_view_read(viewmode)) then true
   else if ige(hovy, y) andalso ilt(hovy, iadd(y, lh)) then true
-  else ieq(doc_line_of(d, doc_caret(d)), doc_line_of(d, doc_node_start(d, i)))
+  else ieq(doc_line_of(d, doc_caret(d)), doc_line_of(d, doc_node_start_at(d, i)))
 
-fun draw_arrow{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind, colx: int, y: int, lh: int, hovy: int, viewmode: ViewMode): void =
+fun draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, colx: int, y: int, lh: int, hovy: int, viewmode: ViewMode): void =
   if doc_is_foldable(d, i) andalso arrow_revealed(d, i, y, lh, hovy, viewmode) then let
-    val folded = doc_node_collapsed(d, i)
+    val folded = doc_node_collapsed_at(d, i)
     val arr = if is_on(folded) then ">" else "v"
     val acol = if is_on(folded) then col_accent_hi() else col_muted()
     val ax = arrow_pos_x(f, r, colx)
@@ -63,7 +63,7 @@ fun pen_inc_row(pl: int): int =
 
 fun scan_word_end_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e)): int =
   if p < e then (
-    if ieq(doc_peek(d, p), CHAR_SPACE) then iadd(p, 1)
+    if doc_byte_is(d, p, CHAR_SPACE) then iadd(p, 1)
     else scan_word_end_m(d, p + 1, e)
   ) else e
 
@@ -146,7 +146,7 @@ fun view_slice_step{nD1,tD1:nat}(
   end else ()
   val adv = view_run_adv(f, r, d, i0, kend, colx, oy, scroll, lh, ph, c, scratch, pen_x, pen_line)
   val () = pen_x := iadd(pen_x, adv)
-  val is_mid = ilt(kend, j) andalso ine(doc_peek(d, isub(kend, 1)), CHAR_SPACE)
+  val is_mid = ilt(kend, j) andalso not(doc_byte_is(d, isub(kend, 1), CHAR_SPACE))
 in
   if is_mid then let
     val cur_line = doc_line_of(d, i0)
@@ -185,7 +185,7 @@ fun heading_scale(k: NodeKind, snum: &int >> _, sden: &int >> _): void =
 
 fun skip_hash_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), st: int(p), b: int(e)): int =
   if st < b then (
-    if ieq(doc_peek(d, st), CHAR_HASH) then skip_hash_m(d, st + 1, b) else st
+    if doc_byte_is(d, st, CHAR_HASH) then skip_hash_m(d, st + 1, b) else st
   ) else b
 
 fun skip_hash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, b: int): int = let
@@ -197,7 +197,7 @@ end
 
 fun skip_gap_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), st: int(p), b: int(e)): int =
   if st < b then (
-    if ieq(doc_peek(d, st), CHAR_SPACE) orelse ieq(doc_peek(d, st), CHAR_TAB) then skip_gap_m(d, st + 1, b) else st
+    if doc_byte_is(d, st, CHAR_SPACE) orelse doc_byte_is(d, st, CHAR_TAB) then skip_gap_m(d, st + 1, b) else st
   ) else b
 
 fun skip_gap{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, b: int): int = let
@@ -209,7 +209,7 @@ end
 
 fun trim_tail_m{nD1,tD1:nat} {e,s:int | s <= e} .<e - s>. (d: !DocOf(nD1, tD1), en: int(e), st: int(s)): int =
   if en > st then (
-    if ieq(doc_peek(d, isub(en, 1)), CHAR_LF) orelse ieq(doc_peek(d, isub(en, 1)), CHAR_CR) then trim_tail_m(d, en - 1, st) else en
+    if doc_byte_is(d, isub(en, 1), CHAR_LF) orelse doc_byte_is(d, isub(en, 1), CHAR_CR) then trim_tail_m(d, en - 1, st) else en
   ) else en
 
 fun trim_tail{nD1,tD1:nat}(d: !DocOf(nD1, tD1), en: int, st: int): int = let

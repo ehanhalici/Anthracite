@@ -26,13 +26,13 @@ in
   seen_int(if igt(n, 0) then font_draw_scaled_buf(f, r, hx, pad_y, scratch, n, col_heading(), snum, sden) else 0)
 end
 
-fun draw_node_heading{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind,
+fun draw_node_heading{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind,
                       oy: int, ph: int, scroll: int, lh: int, colx: int, y: int,
                       viewmode: ViewMode, scratch: &Buf >> _,
                       py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _): void = let
   val () = py := y
-  val a = doc_node_start(d, i)
-  val b = doc_node_end(d, i)
+  val a = doc_node_start_at(d, i)
+  val b = doc_node_end_at(d, i)
   val () = pa := a
   val line = doc_line_of(d, a)
   val yy = isub(iadd(oy, doc_line_y(d, line)), scroll)
@@ -49,13 +49,13 @@ in
   ) else ()
 end
 
-fun draw_node_box{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind,
+fun draw_node_box{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind,
                   oy: int, scroll: int, lh: int, colx: int, y: int, h: int,
                   scratch: &Buf >> _,
                   py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _): void = let
   val () = py := y
-  val a = doc_node_start(d, i)
-  val b = doc_node_end(d, i)
+  val a = doc_node_start_at(d, i)
+  val b = doc_node_end_at(d, i)
   val () = pa := a
   val () = pen_line := ~1
   val () = pen_x := colx
@@ -83,7 +83,7 @@ fun draw_image_quad(r: !Rend, c: &Cache >> _, shown: !Buf, colw: int, colx: int,
 in
 end
 
-fun draw_node_image{nD1,tD1:nat}(r: !Rend, d: !DocOf(nD1, tD1), i: int, colw: int, colx: int, y: int, h: int,
+fun draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), colw: int, colx: int, y: int, h: int,
                     vault: !Buf, c: &Cache >> _,
                     pen_x: &int >> _, pen_line: &int >> _): void = let
   val () = pen_line := ~1
@@ -180,12 +180,12 @@ fun release_embed_paths(shown: Buf,rel: Buf,full: Buf,anchor: Buf): void = let
   val ()=buf_free(shown)
 in buf_free(anchor) end
 
-fun draw_node_embed{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, ox: int, oy: int, pw: int, ph: int, scroll: int,
+fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), ox: int, oy: int, pw: int, ph: int, scroll: int,
                     colx: int, y: int, h: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _,
                     pen_x: &int >> _, pen_line: &int >> _): void = let
   val () = pen_line := ~1
   val () = pen_x := colx
-  val dp = doc_node_depth(d, i)
+  val dp = doc_node_depth_at(d, i)
   val box_x = if igt(dp, 0) then iadd(colx, imul(dp, 20)) else colx
   val box_y = isub(y, 4)
   val box_h = imax(iadd(lh, 8), h)

@@ -51,7 +51,7 @@ end
 fun line_base_pos{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), li: int, colx: int, scratch: &Buf >> _): int = let
   val ls = doc_line_start(d, li)
   val le0 = if ilt(iadd(li, 1), doc_nlines(d)) then doc_line_start(d, iadd(li, 1)) else doc_len(d)
-  val le = if igt(le0, ls) andalso ieq(doc_peek(d, isub(le0, 1)), CHAR_LF) then isub(le0, 1) else le0
+  val le = if igt(le0, ls) andalso doc_byte_is(d, isub(le0, 1), CHAR_LF) then isub(le0, 1) else le0
 in
   row_base_pos(f, r, d, ls, le, colx, scratch)
 end
@@ -182,17 +182,17 @@ fun scan_code(m: PathScan): int = case+ m of
 fun is_scan(a: PathScan, b: PathScan): bool = scan_code(a) = scan_code(b)
 
 fun take_advance{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mode: PathScan, i0: int, b0: int, dst: &Buf >> _): @(PathScan, int) =
-  if is_scan(mode, ScanSeek) andalso ilt(iadd(i0, 1), b0) andalso ieq(doc_peek(d, i0), CHAR_LBRACKET) andalso ieq(doc_peek(d, iadd(i0, 1)), CHAR_LBRACKET) then
+  if is_scan(mode, ScanSeek) andalso ilt(iadd(i0, 1), b0) andalso doc_byte_is(d, i0, CHAR_LBRACKET) andalso doc_byte_is(d, iadd(i0, 1), CHAR_LBRACKET) then
     @(ScanCopy(), iadd(i0, 2))
-  else if is_scan(mode, ScanSeek) andalso ieq(doc_peek(d, i0), CHAR_LPAREN) then
+  else if is_scan(mode, ScanSeek) andalso doc_byte_is(d, i0, CHAR_LPAREN) then
     @(ScanCopy(), iadd(i0, 1))
-  else if is_scan(mode, ScanCopy) andalso (ieq(doc_peek(d, i0), CHAR_PIPE) orelse ieq(doc_peek(d, i0), CHAR_HASH) orelse ieq(doc_peek(d, i0), CHAR_RBRACKET) orelse ieq(doc_peek(d, i0), CHAR_RPAREN)) then
+  else if is_scan(mode, ScanCopy) andalso (doc_byte_is(d, i0, CHAR_PIPE) orelse doc_byte_is(d, i0, CHAR_HASH) orelse doc_byte_is(d, i0, CHAR_RBRACKET) orelse doc_byte_is(d, i0, CHAR_RPAREN)) then
     @(ScanDone(), b0)
-  else let
-    val () = if is_scan(mode, ScanCopy) then buf_push(dst, doc_peek(d, i0)) else ()
-  in
-    @(mode, iadd(i0, 1))
-  end
+  else if is_scan(mode, ScanCopy) then (
+    case+ text_ix(doc_text_len(d), i0) of
+    | ~Some_vt(q) => let val () = buf_push(dst, doc_byte_at(d, q)) in @(mode, iadd(i0, 1)) end
+    | ~None_vt() => @(ScanDone(), b0)
+  ) else @(mode, iadd(i0, 1))
 
 (* A cursor step proven to advance: a dynamic next position is clamped into (p, e]. *)
 fun cursor_next {p,e:int | p < e} (p: int(p), e: int(e), next: int): [q:int | p < q; q <= e] int(q) = let

@@ -1,6 +1,6 @@
-fun doc_buf_push_range_m{nD1,tD1:nat} {i,e:int | i <= e} .<e - i>. (d: !DocOf(nD1, tD1), i: int(i), e: int(e), dst: &Buf >> _): void =
+fun doc_buf_push_range_m{nD1,tD1:nat} {i:nat}{e:int | i <= e; e <= tD1} .<e - i>. (d: !DocOf(nD1, tD1), i: int(i), e: int(e), dst: &Buf >> _): void =
   if i < e then let
-    val () = buf_push(dst, doc_peek(d, i))
+    val () = buf_push(dst, doc_byte_at(d, i))
   in
     doc_buf_push_range_m(d, i + 1, e, dst)
   end else ()
@@ -8,42 +8,53 @@ fun doc_buf_push_range_m{nD1,tD1:nat} {i,e:int | i <= e} .<e - i>. (d: !DocOf(nD
 fun doc_buf_push_range{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, en: int, dst: &Buf >> _): void = let
   val si = airlock_int(i)
   val se = airlock_int(en)
+  val tl = doc_text_len(d)
 in
-  if si <= se then doc_buf_push_range_m(d, si, se, dst) else ()
+  if si >= 0 then (if si <= se then (if se <= tl then doc_buf_push_range_m(d, si, se, dst)
+    else if si <= tl then doc_buf_push_range_m(d, si, tl, dst) else ()) else ()) else ()
 end
 
-implement take_path(d, i, dst) = let
-  val () = buffer_clear(dst)
+(* An index outside the nodes names no node: the destination stays empty. *)
+fun take_path_at{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), dst: &Buf >> _): void = let
   val kd = doc_find_child(d, i, KLinkDest)
   val kw = (if ilt(kd, 0) then doc_find_child(d, i, KWikiTarget) else ~1)
   val target = (if ige(kd, 0) then kd else kw)
 in
-  if ige(target, 0) then let
-    val cs = doc_node_start(d, target)
-    val ce = doc_node_end(d, target)
-  in
-    doc_buf_push_range(d, cs, ce, dst)
-  end else let
-    val a0 = doc_node_start(d, i)
-    val b0 = doc_node_end(d, i)
-  in
-    take_path_run(d, ScanSeek(), a0, b0, dst)
-  end
+  case+ node_ix(doc_node_count(d), target) of
+  | ~Some_vt(x) => doc_buf_push_range(d, doc_node_start_at(d, x), doc_node_end_at(d, x), dst)
+  | ~None_vt() => take_path_run(d, ScanSeek(), doc_node_start_at(d, i), doc_node_end_at(d, i), dst)
 end
 
-implement take_anchor(d, i, dst) = let
+implement take_path(d, i, dst) = let
   val () = buffer_clear(dst)
+in
+  case+ node_ix(doc_node_count(d), i) of
+  | ~Some_vt(x) => take_path_at(d, x, dst)
+  | ~None_vt() => ()
+end
+
+fun take_anchor_at{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), dst: &Buf >> _): void = let
   val kb = doc_find_child(d, i, KWikiBlock)
   val kh = (if ilt(kb, 0) then doc_find_child(d, i, KWikiHeading) else ~1)
   val target = (if ige(kb, 0) then kb else kh)
 in
-  if ige(target, 0) then let
-    val cs0 = doc_node_start(d, target)
-    val ce = doc_node_end(d, target)
-    val cs = (if ilt(cs0, ce) andalso ieq(doc_peek(d, cs0), CHAR_HASH) then iadd(cs0, 1) else cs0)
-  in
-    doc_buf_push_range(d, cs, ce, dst)
-  end else ()
+  case+ node_ix(doc_node_count(d), target) of
+  | ~Some_vt(x) => let
+      val cs0 = doc_node_start_at(d, x)
+      val ce = doc_node_end_at(d, x)
+      val cs = (if ilt(cs0, ce) andalso doc_byte_is(d, cs0, CHAR_HASH) then iadd(cs0, 1) else cs0)
+    in
+      doc_buf_push_range(d, cs, ce, dst)
+    end
+  | ~None_vt() => ()
+end
+
+implement take_anchor(d, i, dst) = let
+  val () = buffer_clear(dst)
+in
+  case+ node_ix(doc_node_count(d), i) of
+  | ~Some_vt(x) => take_anchor_at(d, x, dst)
+  | ~None_vt() => ()
 end
 
 implement resolve_path(vault, rel, dst) = vault_resolve(vault, rel, dst)
@@ -132,9 +143,9 @@ in
 end
 
 
-fun skip_spaces_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e)): int =
+fun skip_spaces_m{nD1,tD1:nat} {p:nat}{e:int | p <= e; e <= tD1} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e)): int =
   if p < e then let
-    val c = doc_peek(d, p)
+    val c = doc_byte_at(d, p)
   in
     if ieq(c, 32) orelse ieq(c, 9) then skip_spaces_m(d, p + 1, e)
     else p
@@ -143,13 +154,14 @@ fun skip_spaces_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1)
 fun skip_spaces{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
   val sp = airlock_int(p)
   val se = airlock_int(en)
+  val tl = doc_text_len(d)
 in
-  if sp <= se then skip_spaces_m(d, sp, se) else en
+  if sp >= 0 then (if sp <= se then (if se <= tl then skip_spaces_m(d, sp, se) else en) else en) else en
 end
 
-fun parse_digits_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e), acc: int): @(int, int) =
+fun parse_digits_m{nD1,tD1:nat} {p:nat}{e:int | p <= e; e <= tD1} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e), acc: int): @(int, int) =
   if p < e then let
-    val c = doc_peek(d, p)
+    val c = doc_byte_at(d, p)
   in
     if ige(c, 48) andalso ile(c, 57) then
       parse_digits_m(d, p + 1, e, iadd(imul(acc, 10), isub(c, 48)))
@@ -159,15 +171,18 @@ fun parse_digits_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1
 fun parse_digits{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): @(int, int) = let
   val sp = airlock_int(p)
   val se = airlock_int(en)
+  val tl = doc_text_len(d)
 in
-  if sp <= se then parse_digits_m(d, sp, se, 0) else @(en, 0)
+  if sp >= 0 then (if sp <= se then (if se <= tl then parse_digits_m(d, sp, se, 0) else @(en, 0)) else @(en, 0)) else @(en, 0)
 end
 
 fun parse_image_dim{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p1: int, en: int, w: int): @(int, int) = let
   val p2 = skip_spaces(d, p1, en)
 in
-  if ilt(p2, en) then let
-    val c = doc_peek(d, p2)
+  if ilt(p2, en) then (case+ text_ix(doc_text_len(d), p2) of
+  | ~None_vt() => @(0, 0)
+  | ~Some_vt(q2) => let
+    val c = doc_byte_at(d, q2)
   in
     if ieq(c, 120) orelse ieq(c, 88) then let
       val p3 = skip_spaces(d, iadd(p2, 1), en)
@@ -177,15 +192,17 @@ in
       if ieq(p5, en) andalso igt(h, 0) then @(w, h)
       else @(w, 0)
     end else @(0, 0)
-  end else if ieq(p2, en) then @(w, 0)
+  end) else if ieq(p2, en) then @(w, 0)
   else @(0, 0)
 end
 
 fun parse_image_size_str{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): @(int, int) = let
   val p0 = skip_spaces(d, st, en)
 in
-  if ilt(p0, en) then let
-    val c0 = doc_peek(d, p0)
+  if ilt(p0, en) then (case+ text_ix(doc_text_len(d), p0) of
+  | ~None_vt() => @(0, 0)
+  | ~Some_vt(q0) => let
+    val c0 = doc_byte_at(d, q0)
   in
     if ieq(c0, 120) orelse ieq(c0, 88) then let
       val p1 = skip_spaces(d, iadd(p0, 1), en)
@@ -198,12 +215,12 @@ in
     in
       if igt(w, 0) then parse_image_dim(d, p1, en, w) else @(0, 0)
     end
-  end else @(0, 0)
+  end) else @(0, 0)
 end
 
 fun find_last_pipe_m{nD1,tD1:nat} {p,s:int | s - 1 <= p} .<p - s + 1>. (d: !DocOf(nD1, tD1), p: int(p), st: int(s)): int =
   if p >= st then (
-    if ieq(doc_peek(d, p), CHAR_PIPE) then p
+    if doc_byte_is(d, p, CHAR_PIPE) then p
     else find_last_pipe_m(d, p - 1, st)
   ) else ~1
 
