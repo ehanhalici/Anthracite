@@ -139,11 +139,20 @@ fun regular_scan{n,o,l:nat | o + l <= n}{p:nat | p <= l} .<l - p>. (
   else regular_scan(b, o, l, p + 1)
 
 fun regular_name{n:nat}(b: &BufN(n) >> BufN(n2), off: int, len: int): #[n2:nat] bool = let
-  val o = airlock_nat(off)
-  val l = airlock_nat(len)
-  val () = bufn_reserve(b, o + l)
+  val [o:int] o = airlock_int(off)
+  val [l:int] l = airlock_int(len)
 in
-  regular_scan(b, o, l, 0)
+  if o < 0 then let
+    val () = println! ("event=font_name_scan status=rejected reason=negative_name_offset")
+  in false end
+  else if l < 0 then let
+    val () = println! ("event=font_name_scan status=rejected reason=negative_name_length")
+  in false end
+  else let
+    val () = bufn_reserve(b, o + l)
+  in
+    regular_scan(b, o, l, 0)
+  end
 end
 
 fun fname_has_regular(names: &Buf >> _, off: int, len: int): bool = let
@@ -166,14 +175,19 @@ fun pick_regular_font_idx_m {n:nat} .<n>. (
     | ~None_vt() => 0
   )
 
-fun pick_first_font(fpath: &Buf >> Buf, fnames: &Buf >> _, fpaths: !Buf, fmeta: &Buf >> _, fcnt: int): void =
-  if ieq(buf_len(fpath), 0) andalso igt(fcnt, 0) then let
-    val sel = pick_regular_font_idx_m(airlock_nat(fcnt), fnames, fmeta, 0)
-  in
-    case+ path_meta_row(fmeta, sel) of
-    | ~Some_vt(row) => buffer_append_range(fpath, fpaths, row.path_off, iadd(row.path_off, row.path_len))
-    | ~None_vt() => ()
-  end else ()
+fun pick_first_font(fpath: &Buf >> Buf, fnames: &Buf >> _, fpaths: !Buf, fmeta: &Buf >> _, fcnt: int): void = let
+  val [k:int] k = airlock_int(fcnt)
+in
+  if ieq(buf_len(fpath), 0) then (
+    if k > 0 then let
+      val sel = pick_regular_font_idx_m(k, fnames, fmeta, 0)
+    in
+      case+ path_meta_row(fmeta, sel) of
+      | ~Some_vt(row) => buffer_append_range(fpath, fpaths, row.path_off, iadd(row.path_off, row.path_len))
+      | ~None_vt() => ()
+    end else ()
+  ) else ()
+end
 
 fun open_resolve_vault(vault: string): @(Buf, int) = let
   var vb = buf_make(OPEN_RESOLVE_VAULT_BUFFER_INITIAL_BYTES)
@@ -218,6 +232,7 @@ fun open_init_session(
   var side_open: int = 1
   var sidew: int = UI_SIDEBAR_WIDTH
   val tabs = init_vault_tabs(vb, f_vsel, fpath, fpx, dfpx, vmode, sp, act_idx, right_idx, side_open, sidew, tab_pane, open_dirs)
+  (* why: false means no saved prefs yet; the defaults above stay *)
   val _ = conf_load_prefs(fpath, fpx, dfpx, sidew)
   val () = pick_first_font(fpath, fnames, fpaths, fmeta, fcnt)
 in

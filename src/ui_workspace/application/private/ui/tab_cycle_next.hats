@@ -123,7 +123,6 @@ fun key_editor_step(s: &App_record >> _, p: !Plat, f: !Font,r: !Rend, ev: &event
       val () = save_app_session(s)
     in
     end else ()
-  val () = seen_int(font_line_h(f))
 in
 end
 

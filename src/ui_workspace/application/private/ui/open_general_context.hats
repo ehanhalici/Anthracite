@@ -93,9 +93,8 @@ end
 
 fun dispatch_menu_down(
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend,
-  ev: &event, w: int, hit: DownHit
+  hit: DownHit
 ): void = let
-  val () = seen_int(ev_x(ev)); val () = seen_int(w)
   val ts0 = s.tabs
   val () = s.tabs := TNil()
   val idx = pane_of(s.focus, s.active, s.righti)
@@ -130,7 +129,7 @@ fun dispatch_down_hit(
 in
   case+ hit.zone of
   | DownResize() => begin_side_split(s, hit.x, hit.y)
-  | DownMenu() => dispatch_menu_down(s, p, f, r, ev, w, hit)
+  | DownMenu() => dispatch_menu_down(s, p, f, r, hit)
   | DownTopbar() => dispatch_topbar_down(s, p, f, r, ev, w, hit)
   | DownSidebar() => on_down_tabs(s, p, f, r, ev, w, hit)
   | DownEditor() => on_down_tabs(s, p, f, r, ev, w, hit)

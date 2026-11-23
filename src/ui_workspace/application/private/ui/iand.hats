@@ -111,10 +111,16 @@ fun tab_pane_grow{k:nat} .<k>. (left: int(k), tab_pane: &Buf >> _): void =
     tab_pane_grow(left - 1, tab_pane)
   end
 
-fun sync_tab_pane(tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void =
-  if buf_len(tab_pane) < n then tab_pane_grow(airlock_nat(isub(n, buf_len(tab_pane))), tab_pane)
-  else if buf_len(tab_pane) > n then buf_truncate(tab_pane, airlock_nat(n))
-  else ()
+fun sync_tab_pane(tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void = let
+  val [l:int] l = airlock_int(buf_len(tab_pane))
+  val [m:int] m = airlock_int(n)
+in
+  if l < m then tab_pane_grow(m - l, tab_pane)
+  else if l > m then (
+    if m >= 0 then buf_truncate(tab_pane, m)
+    else println! ("event=sync_tab_pane status=rejected reason=negative_tab_count")
+  ) else ()
+end
 
 (* The first k bytes of the indexed pane table are set: k <= length <= capacity
    are static facts, so every write is proven in range. *)
@@ -188,8 +194,9 @@ fun collect_open_dirs_m {rem:nat} .<rem>. (
 
 fun collect_open_dirs(tree: !Buf, meta: &Buf >> _, topen: !Buf, n: int, open_dirs: &Buf >> Buf): void = let
   val () = buffer_clear(open_dirs)
+  val [k:int] k = airlock_int(n)
 in
-  if igt(n, 0) then collect_open_dirs_m(tree, meta, topen, open_dirs, 0, airlock_nat(n))
+  if k > 0 then collect_open_dirs_m(tree, meta, topen, open_dirs, 0, k)
   else buffer_preserve(open_dirs)
 end
 
@@ -322,8 +329,7 @@ in @{
   kb_btn_x= imax(12, isub(sidew, iadd(kb_w, 12))), kb_btn_w= kb_w
 } end
 
-fun config_layout_step(top_y: int, lh: int, fontpx: int, sidew: int, fcnt: int): CfgLayout = let
-  val () = seen_int(fontpx)
+fun config_layout_step(top_y: int, lh: int, sidew: int, fcnt: int): CfgLayout = let
   val btn_h = imax(28, iadd(lh, 8))
   val frow_h = imax(28, iadd(lh, 6))
   val vb_y = iadd(iadd(top_y, iadd(lh, 4)), iadd(lh, 8))
@@ -335,4 +341,4 @@ in
 end
 
 fun config_layout(f: !Font, s: &App_record): CfgLayout =
-  config_layout_step(isub(iadd(doc_top_y_of(s), 12), s.settings_scroll), imax(18, font_line_h(f)), s.fontpx, s.sidew, s.fcnt)
+  config_layout_step(isub(iadd(doc_top_y_of(s), 12), s.settings_scroll), imax(18, font_line_h(f)), s.sidew, s.fcnt)

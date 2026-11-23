@@ -99,15 +99,22 @@ fun is_in_lines_run {k:nat} .<k>. (
     val len = isub(e, cur)
     val plen = buf_len(p)
     val matches = ieq(len, plen) andalso buf_range_eq(lines, cur, p, 0, len)
-    val next_left = airlock_nat(imax(0, isub(n, iadd(e, 1))))
+    val [next_left:int] next_left = airlock_int(isub(n, iadd(e, 1)))
   in
     if matches then true
+    else if next_left < 0 then false
     else if next_left < left then is_in_lines_run(next_left, lines, p, iadd(e, 1), n)
     else false
   end
 
-fun is_in_lines(lines: !Buf, p: !Buf): bool =
-  is_in_lines_run(airlock_nat(imax(0, buf_len(lines))), lines, p, 0, buf_len(lines))
+fun is_in_lines(lines: !Buf, p: !Buf): bool = let
+  val [m:int] m = airlock_int(buf_len(lines))
+in
+  if m >= 0 then is_in_lines_run(m, lines, p, 0, m)
+  else let
+    val () = println! ("event=is_in_lines status=rejected reason=negative_length")
+  in false end
+end
 
 fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: int): int =
   if is_dir_mark(meta_dir(meta, i), DirYes) andalso igt(buf_len(open_dirs), 0) then let
@@ -129,9 +136,12 @@ fun tree_open_defaults_m {rem:nat} .<rem>. (
     tree_open_defaults_m(tree, meta, open_dirs, open_rows, iadd(i, 1), rem - 1)
   end else buffer_preserve(open_rows)
 
-fun tree_open_defaults(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, open_rows: &Buf >> Buf, n: int): void =
-  if igt(n, 0) then tree_open_defaults_m(tree, meta, open_dirs, open_rows, 0, airlock_nat(n))
+fun tree_open_defaults(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, open_rows: &Buf >> Buf, n: int): void = let
+  val [k:int] k = airlock_int(n)
+in
+  if k > 0 then tree_open_defaults_m(tree, meta, open_dirs, open_rows, 0, k)
   else buffer_preserve(open_rows)
+end
 
 (* Open state of tree row `row`: one code byte per row; a row beyond the table is
    closed (explicit), the read is proven by bufn_len <= capacity. *)
@@ -191,9 +201,13 @@ fun tree_source_m {rem:nat} .<rem>. (
     | ~None_vt() => ~1
   )
 
-fun tree_source_for_view(s: &App_record, wanted: int): int =
-  if ilt(wanted, 0) orelse ile(s.tn, 0) then ~1
-  else tree_source_m(s, 0, wanted, 0, ~1, airlock_nat(imax(0, s.tn)))
+fun tree_source_for_view(s: &App_record, wanted: int): int = let
+  val [k:int] k = airlock_int(s.tn)
+in
+  if ilt(wanted, 0) then ~1
+  else if k <= 0 then ~1
+  else tree_source_m(s, 0, wanted, 0, ~1, k)
+end
 
 fun tree_count_visible {rem:nat} .<rem>. (
   s: &App_record, source: int, visible: int, hidden_depth: int, rem: int(rem)
@@ -212,8 +226,14 @@ fun tree_count_visible {rem:nat} .<rem>. (
     | ~None_vt() => visible
   )
 
-fun tree_visible_count(s: &App_record): int =
-  tree_count_visible(s, 0, 0, ~1, airlock_nat(imax(0, s.tn)))
+fun tree_visible_count(s: &App_record): int = let
+  val [k:int] k = airlock_int(s.tn)
+in
+  if k >= 0 then tree_count_visible(s, 0, 0, ~1, k)
+  else let
+    val () = println! ("event=tree_visible_count status=rejected reason=negative_row_count")
+  in 0 end
+end
 
 fun tree_source_at_y(s: &App_record, y: int): int = let
   val top_y = tree_top_y_of(s)

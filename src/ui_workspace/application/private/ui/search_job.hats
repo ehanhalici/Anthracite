@@ -104,4 +104,4 @@ fun search_job_step(s: &App_record >> _): void =
   if is_side_search(s.side) then let val ()=search_refresh_document(s)
   in if not(ieq(s.search_state,SEARCH_RUNNING)) then ()
     else if ieq(s.scope,SEARCH_SCOPE_VAULT) andalso search_active() then search_parallel_frame(s)
-    else search_drain(airlock_nat(iadd(MAX_INDEX_FILES,1)),s,mono_ns()+SEARCH_WORK_BUDGET_NS) end else ()
+    else search_drain(MAX_INDEX_FILES+1,s,mono_ns()+SEARCH_WORK_BUDGET_NS) end else ()

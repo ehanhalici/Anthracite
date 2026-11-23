@@ -18,9 +18,9 @@ end
 
 fun handle_topbar_action(s: &App_record >> _, w: int, x: int): void = let
   val bw = s.btnw
-  val x1 = topbar_btn_x(0, bw)
-  val x2 = topbar_btn_x(1, bw)
-  val x3 = topbar_btn_x(2, bw)
+  val x1 = topbar_btn_x(0)
+  val x2 = topbar_btn_x(1)
+  val x3 = topbar_btn_x(2)
   val bx = topbar_mode_btn_x(w, s.modew)
   val () = s.editor_focused := Off
 in

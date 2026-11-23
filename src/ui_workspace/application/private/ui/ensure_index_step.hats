@@ -11,6 +11,7 @@ fun draw_tab_drag_buf(f: !Font, r: !Rend, w: int, hx: int, hy: int, tbuf: !Buf):
   val () = rend_rect(r, gx, gy, gw, 24, col_menu())
   val () = ui_draw_border(r, gx, gy, gw, 24, 1, col_accent())
 in
+  (* why: the drawn width is not needed after painting *)
   if igt(n, 0) then seen_int(font_draw_buf(f, r, iadd(gx, 8), iadd(gy, 3), tbuf, n, col_heading())) else ()
 end
 
@@ -73,7 +74,7 @@ fun draw_panes(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
       val half = if is_on(s.split) then idiv(pw, 2) else pw
       val () = rend_rect(r, 0, 0, w, h, col_bg())
       val () = draw_topbar_chrome(f, r, s, w)
-      val () = draw_editor_panes(f, r, s, ox, half, w, h, lh)
+      val () = draw_editor_panes(f, r, s, ox, half, w, h)
       val () = draw_tab_drag_overlay(f, r, s, ox, pw, w, h)
       val () = draw_topbar_mode(f, r, s, w)
     in
@@ -176,10 +177,11 @@ implement app_idle_wait(a) = case+ a of | @APP(s) => let
   val now = mono_ns()
   val d1 = search_flash_wait(now, s.flash_until_ns)
   val d2 = search_flash_wait(now, s.tree_flash_until_ns)
-  val delay = if ieq(d1, 0) orelse ieq(d2, 0) then 0
-    else if ilt(d1, 0) then d2
-    else if ilt(d2, 0) then d1
-    else imin(d1, d2)
+  val delay = if d1 = 0 orelse d2 = 0 then 0
+    else if d1 < 0 then d2
+    else if d2 < 0 then d1
+    else if d1 < d2 then d1
+    else d2
 in fold@(a); delay end
 (* The first KWiki/KEmbed node from k whose span holds the caret, or ~1; each
    step visits one of the n nodes. *)
@@ -217,5 +219,9 @@ fun doc_seek_sub_at_run{nD1,tD1:nat} {k:nat} .<k>. (
         else false
   )
 
-fun doc_seek_sub_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int, a: !Buf, al: int, dp: int, ai: int): bool =
-  doc_seek_sub_at_run(airlock_nat(imax(0, isub(al, ai))), d, n, a, dp, ai)
+fun doc_seek_sub_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int, a: !Buf, al: int, dp: int, ai: int): bool = let
+  val [left:int] left = airlock_int(isub(al, ai))
+in
+  (* No anchor bytes left to compare: the anchor matched. *)
+  if left >= 0 then doc_seek_sub_at_run(left, d, n, a, dp, ai) else true
+end

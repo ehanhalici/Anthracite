@@ -42,10 +42,9 @@ in
   s.treescroll := imax(0, imin(max_scroll, iadd(s.treescroll, delta)))
 end
 
-fun scroll_search(s: &App_record >> _, delta: int, h: int): void = let
+fun scroll_search(s: &App_record >> _, delta: int): void = let
   val total=search_visible_count(s.hmeta,s.ixq)
   val max_scroll = imax(0, isub(total, s.search_layout.rows))
-  val () = seen_int(h)
 in
   s.hscroll := imax(0, imin(max_scroll, iadd(s.hscroll, delta)))
 end
@@ -71,18 +70,17 @@ in
   else scroll_document(s, if upward then ~48 else 48)
 end
 
-fun on_wheel(a: !App, ev: &event, w: int, h: int): void =
+fun on_wheel(a: !App, ev: &event, h: int): void =
   case+ a of
   | @APP(s) => let
       val upward = is_btn(button_of(ev_button(ev)), BtnWheelUp)
       val delta = if upward then ~32 else 32
       val in_side = not(is_side_none(s.side)) andalso ilt(ev_x(ev), s.sidew) andalso ige(ev_y(ev), s.tb_h)
-      val () = if in_side andalso is_side_search(s.side) then scroll_search(s, if upward then ~3 else 3, h)
+      val () = if in_side andalso is_side_search(s.side) then scroll_search(s, if upward then ~3 else 3)
         else if in_side andalso is_side_files(s.side) then scroll_tree(s, if upward then ~3 else 3, h)
         else if in_side andalso is_side_config(s.side) then s.settings_scroll := imax(0, imin(sidebar_config_max_scroll(s, h), iadd(s.settings_scroll, delta)))
         else if not(in_side) then wheel_editor(s, ev, upward)
         else ()
-      val () = seen_int(w)
     in
       fold@(a)
     end
@@ -103,12 +101,18 @@ fun sanitize_plain_paste_in{c,i,j,rem:nat | j <= i; i + rem <= c} .<rem>. (
 (* The read count never exceeds the scratch capacity (plat_read_buf fills at most
    cap bytes); bufn_reserve states that as a static index (a no-op while it holds). *)
 fun sanitize_plain_paste_m(b: &Buf >> _, n: int): int = let
-  val m = airlock_nat(n)
-  val () = buf_index_var(b)
-  val () = bufn_reserve(b, m)
-  val r = sanitize_plain_paste_in(b, 0, 0, m)
-  val () = buf_unindex_var(b)
-in r end
+  val [m:int] m = airlock_int(n)
+in
+  if m >= 0 then let
+    val () = buf_index_var(b)
+    val () = bufn_reserve(b, m)
+    val r = sanitize_plain_paste_in(b, 0, 0, m)
+    val () = buf_unindex_var(b)
+  in r end
+  else let
+    val () = println! ("event=paste_plain status=rejected reason=negative_read_count")
+  in 0 end
+end
 
 fun on_sel_paste(s: &App_record >> _, p: !Plat, ev: &event): void = let
   val cap = buf_cap(s.scratch)
@@ -159,7 +163,7 @@ in
   else if is_ev(k, EvDown) then on_down(a, p, f, r, ev, w, h)
   else if is_ev(k, EvUp) then on_up(a, f, r, ev, w)
   else if is_ev(k, EvMotion) then on_motion(a, f, r, ev, w)
-  else if is_ev(k, EvWheel) then on_wheel(a, ev, w, h)
+  else if is_ev(k, EvWheel) then on_wheel(a, ev, h)
   else if is_ev(k, EvSelReq) orelse is_ev(k, EvSelNotify) then on_sel(a, p, ev)
   else ()
 end

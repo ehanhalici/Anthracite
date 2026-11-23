@@ -204,7 +204,12 @@ end
 
 (* Segment walks: left = bytes of rel[i, n) still unvisited; each step moves i past a slash,
    and the step is taken only when the remaining span shrinks. *)
-fun seg_left(n: int, i: int): [k:nat] int(k) = airlock_nat(imax(0, isub(n, i)))
+fun seg_left(n: int, i: int): [k:nat] int(k) = let
+  val [d:int] d = airlock_int(isub(n, i))
+in
+  (* i at or past n is the empty range: no bytes left. *)
+  if d >= 0 then d else 0
+end
 
 fun draw_crumb_segs_m {k:nat} .<k>. (
   left: int(k), f: !Font, r: !Rend, rel: !Buf, i: int, n: int,
@@ -330,6 +335,7 @@ fun draw_pane_doc_title_text(f: !Font, r: !Rend, doc_top: int, ox: int, pw: int,
   val div_w = editor_colw(f, r, ox, pw)
   val () = rend_clip_push(r, ox, doc_top, pw, th)
   val () = if igt(tlen, 0) then
+    (* why: the drawn width is not needed after painting *)
     seen_int(font_draw_scaled_buf(f, r, colx, ty, title, tlen, col_heading(), 7, 4))
   else ()
   val () = rend_rect(r, colx, div_y, div_w, 1, col_line())
@@ -407,6 +413,15 @@ fun find_tree_row_by_path_m {k:nat} .<k>. (
     if eq then i else find_tree_row_by_path_m(left - 1, s, target, iadd(i, 1))
   end
 
+fun find_tree_row_by_path(s: &App_record, target: !Buf): int = let
+  val [rows:int] rows = airlock_int(s.tn)
+in
+  if rows >= 0 then find_tree_row_by_path_m(rows, s, target, 0)
+  else let
+    val () = println! ("event=reveal_in_tree status=rejected reason=negative_row_count")
+  in ~1 end
+end
+
 (* left = visible tree rows still to test (visible count - vi); a row past the end has no source. *)
 fun tree_view_index_of_source_m {k:nat} .<k>. (
   left: int(k), s: &App_record, wanted_src: int, vi: int
@@ -420,8 +435,12 @@ fun tree_view_index_of_source_m {k:nat} .<k>. (
     else tree_view_index_of_source_m(left - 1, s, wanted_src, iadd(vi, 1))
   end
 
-fun tree_view_index_of_source(s: &App_record, wanted_src: int): int =
-  tree_view_index_of_source_m(airlock_nat(imax(0, tree_visible_count(s))), s, wanted_src, 0)
+fun tree_view_index_of_source(s: &App_record, wanted_src: int): int = let
+  val [k:int] k = airlock_int(tree_visible_count(s))
+in
+  (* tree_visible_count is never negative (it rejects that case visibly), so this is a total test. *)
+  if k >= 0 then tree_view_index_of_source_m(k, s, wanted_src, 0) else ~1
+end
 
 fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
   if ige(src_row, 0) then let
@@ -447,7 +466,7 @@ fun app_reveal_in_tree(s: &App_record >> _, dirs: !Buf, rel_prefix: !Buf): void 
   val () = buffer_append_all(target, s.vault)
   val () = push_slash_if_needed(target, s.vault)
   val () = buffer_append_all(target, rel_prefix)
-  val src_row = find_tree_row_by_path_m(airlock_nat(imax(0, s.tn)), s, target, 0)
+  val src_row = find_tree_row_by_path(s, target)
   val () = buf_free(target)
   val () = tree_reveal_focus_row(s, src_row)
 in

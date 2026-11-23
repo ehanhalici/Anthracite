@@ -252,33 +252,11 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS017-ATS020 per-file ratchets (module scan lowers them; python3 tools/lint/ats_purity.py --freeze KEY).
 
 [silent_clamps]
-"src/ui_workspace/application/private/ui/doc_seek_anchor.hats" = 1
-"src/ui_workspace/application/private/ui/ensure_index_step.hats" = 1
-"src/ui_workspace/application/private/ui/fill_dir_vault_or_cwd.hats" = 1
-"src/ui_workspace/application/private/ui/free_input_bufs.hats" = 4
-"src/ui_workspace/application/private/ui/pane_header.hats" = 3
-"src/ui_workspace/application/private/ui/selftest_session_roundtrip.hats" = 3
-"src/ui_workspace/application/private/ui/tree_expander_hit.hats" = 3
-"src/ui_workspace/application/private/ui/vault_dialog.hats" = 1
 
 [airlock_nats]
 "src/data_font/opentype/single_lookup/ot_single_lookup_ingest.dats" = 1
 "src/data_text/grapheme/source_grapheme.dats" = 1
 "src/data_text/line_break/line_engine.dats" = 1
-"src/ui_workspace/application/private/ui/doc_seek_anchor.hats" = 1
-"src/ui_workspace/application/private/ui/down_menu_clip.hats" = 1
-"src/ui_workspace/application/private/ui/ensure_index_step.hats" = 1
-"src/ui_workspace/application/private/ui/fill_dir_vault_or_cwd.hats" = 1
-"src/ui_workspace/application/private/ui/free_input_bufs.hats" = 5
-"src/ui_workspace/application/private/ui/iand.hats" = 3
-"src/ui_workspace/application/private/ui/init_vault_tabs.hats" = 3
-"src/ui_workspace/application/private/ui/on_up_drop.hats" = 1
-"src/ui_workspace/application/private/ui/pane_header.hats" = 3
-"src/ui_workspace/application/private/ui/search_job.hats" = 1
-"src/ui_workspace/application/private/ui/selftest_session_roundtrip.hats" = 6
-"src/ui_workspace/application/private/ui/tree_expander_hit.hats" = 13
-"src/ui_workspace/application/private/ui/vault_dialog.hats" = 5
-"src/ui_workspace/application/private/ui/vault_dialog_click.hats" = 1
 "tests/folds/fold_contracts.dats" = 3
 "tests/folds/fold_many_contracts.dats" = 8
 "tests/folds/region_sort_contracts.dats" = 2
@@ -364,20 +342,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "tools/script/text_scan.hats" = 2
 
 [unjustified_seen]
-"src/ui_workspace/application/private/ui/drag_helpers.hats" = 2
-"src/ui_workspace/application/private/ui/draw_side_body.hats" = 4
-"src/ui_workspace/application/private/ui/ensure_index_step.hats" = 1
-"src/ui_workspace/application/private/ui/fill_dir_vault_or_cwd.hats" = 1
-"src/ui_workspace/application/private/ui/iand.hats" = 1
-"src/ui_workspace/application/private/ui/on_up_drop.hats" = 2
-"src/ui_workspace/application/private/ui/open_general_context.hats" = 2
-"src/ui_workspace/application/private/ui/pane_header.hats" = 1
-"src/ui_workspace/application/private/ui/selftest_gutter_arrow.hats" = 2
-"src/ui_workspace/application/private/ui/selftest_session_roundtrip.hats" = 4
-"src/ui_workspace/application/private/ui/tab_cycle_next.hats" = 1
-"src/ui_workspace/application/private/ui/tree_expander_hit.hats" = 2
-"src/ui_workspace/application/private/ui/vault_dialog.hats" = 1
-"src/ui_workspace/application/private/ui/wiki_open_file.hats" = 1
 "tests/font/opentype/tables/opentype_fixture.dats" = 1
 "tests/runtime/selftest_fixture_contracts.dats" = 3
 "tests/text/bidi/bidi_core_conformance.dats" = 1

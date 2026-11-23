@@ -138,6 +138,7 @@ in
     val () = ui_draw_shadow(r, px, py, pw, ph, 6)
     val () = rend_rrect_ex(r, px, py, pw, ph, 6, 6, 6, 6, col_menu(), col_menu(), 1, col_line(), 1)
   in
+    (* why: the drawn width is not needed after painting *)
     seen_int(font_draw_buf(f, r, iadd(px, 10), iadd(py, 5), tbuf, tlen, col_heading()))
   end else ()
 end
@@ -175,6 +176,7 @@ fun draw_file_drag_buf(f: !Font, r: !Rend, w: int, hx: int, hy: int, nbuf: !Buf)
   val () = ui_draw_shadow(r, gx, gy, gw, 24, 6)
   val () = rend_rrect_ex(r, gx, gy, gw, 24, 6, 6, 6, 6, col_menu(), col_menu(), 1, col_accent(), 1)
 in
+  (* why: the drawn width is not needed after painting *)
   if igt(nlen, 0) then seen_int(font_draw_buf(f, r, iadd(gx, 8), iadd(gy, 3), nbuf, nlen, col_heading())) else ()
 end
 

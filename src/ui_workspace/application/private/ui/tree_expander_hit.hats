@@ -40,12 +40,21 @@ fun relative_prefix_in{c1,c2,o,i,n:nat | o + n <= c1; i + n <= c2} .<n>. (
 (* Both buffers hold the compared range (bufn_reserve states the capacities as
    static indices; it is a no-op while the lengths are inside the buffers). *)
 fun relative_prefix_checked{c1,c2:nat}(text: &BufN(c1) >> BufN(c1b), off: int, vault: &BufN(c2) >> BufN(c2b), n: int): #[c1b,c2b:nat] bool = let
-  val o = airlock_nat(off)
-  val m = airlock_nat(n)
-  val () = bufn_reserve(text, o + m)
-  val () = bufn_reserve(vault, m)
+  val [o:int] o = airlock_int(off)
+  val [m:int] m = airlock_int(n)
 in
-  relative_prefix_in(text, o, vault, 0, m)
+  if o < 0 then let
+    val () = println! ("event=relative_prefix status=rejected reason=negative_offset")
+  in false end
+  else if m < 0 then let
+    val () = println! ("event=relative_prefix status=rejected reason=negative_length")
+  in false end
+  else let
+    val () = bufn_reserve(text, o + m)
+    val () = bufn_reserve(vault, m)
+  in
+    relative_prefix_in(text, o, vault, 0, m)
+  end
 end
 
 fun search_relative_prefix(n: int,text: &Buf >> _,off: int,vault: &Buf >> _): bool = let
@@ -74,10 +83,13 @@ fun norm_range_in{c,i,e:nat | i <= e; e <= c} .<e-i>. (
   end
 
 fun norm_range_loop(src: &Buf >> _, i: int, en: int, dst: &Buf >> _, prev_sp: bool, collapse: bool): bool = let
-  val s = airlock_nat(i)
+  val [s:int] s = airlock_int(i)
   val [e:int] e = airlock_int(en)
 in
   if s >= e then prev_sp
+  else if s < 0 then let
+    val () = println! ("event=norm_range status=rejected reason=negative_start")
+  in prev_sp end
   else let
     val () = buf_index_var(src)
     val () = bufn_reserve(src, e)
@@ -94,12 +106,17 @@ fun trim_back_in{c,e:nat | e <= c} .<e>. (b: !BufN(c), st: int, en: int(e)): int
 
 fun trim_sp_back(b: &Buf >> _, st: int, en: int): int =
   if ilt(st, en) then let
-    val e = airlock_nat(en)
-    val () = buf_index_var(b)
-    val () = bufn_reserve(b, e)
-    val r = trim_back_in(b, st, e)
-    val () = buf_unindex_var(b)
-  in r end else st
+    val [e:int] e = airlock_int(en)
+  in
+    if e >= 0 then let
+      val () = buf_index_var(b)
+      val () = bufn_reserve(b, e)
+      val r = trim_back_in(b, st, e)
+      val () = buf_unindex_var(b)
+    in r end else let
+      val () = println! ("event=trim_sp_back status=rejected reason=negative_end")
+    in st end
+  end else st
 
 (* First non-space of b[s, e), or en when all are spaces. *)
 fun skip_fwd_in{c,s,e:nat | s <= e; e <= c} .<e-s>. (b: !BufN(c), s: int(s), e: int(e), en: int): int =
@@ -108,10 +125,13 @@ fun skip_fwd_in{c,s,e:nat | s <= e; e <= c} .<e-s>. (b: !BufN(c), s: int(s), e: 
   else s
 
 fun skip_sp_fwd(b: &Buf >> _, st: int, en: int): int = let
-  val s = airlock_nat(st)
+  val [s:int] s = airlock_int(st)
   val [e:int] e = airlock_int(en)
 in
   if s >= e then en
+  else if s < 0 then let
+    val () = println! ("event=skip_sp_fwd status=rejected reason=negative_start")
+  in en end
   else let
     val () = buf_index_var(b)
     val () = bufn_reserve(b, e)
@@ -137,8 +157,10 @@ fun normalize_snippet(
   val _ = if ilt(p1, p2) then norm_range_loop(src, p1, p2, norm, false, true) else false
   val nlen = buf_len(norm)
   val trimmed = trim_sp_back(norm, m_en, nlen)
+  val [t:int] t = airlock_int(trimmed)
 in
-  buf_truncate(norm, airlock_nat(trimmed))
+  if t >= 0 then buf_truncate(norm, t)
+  else println! ("event=normalize_snippet status=rejected reason=negative_length")
 end
 
 fun slice_width(f: !Font, r: !Rend, b: !Buf, st: int, en: int, seg: &Buf >> _): int =
@@ -159,10 +181,13 @@ fun skip_utf8_in{c,i,e:nat | i <= e; e <= c} .<e-i>. (b: !BufN(c), i: int(i), e:
   end
 
 fun skip_utf8_cont(b: &Buf >> _, i: int, en: int): int = let
-  val s = airlock_nat(i)
+  val [s:int] s = airlock_int(i)
   val [e:int] e = airlock_int(en)
 in
   if s >= e then imin(i, en)
+  else if s < 0 then let
+    val () = println! ("event=skip_utf8_cont status=rejected reason=negative_start")
+  in imin(i, en) end
   else let
     val () = buf_index_var(b)
     val () = bufn_reserve(b, e)
@@ -177,10 +202,13 @@ fun find_sp_in{c,i,e:nat | i <= e; e <= c} .<e-i>. (b: !BufN(c), i: int(i), e: i
   else find_sp_in(b, i + 1, e, en)
 
 fun find_next_sp(b: &Buf >> _, i: int, en: int): int = let
-  val s = airlock_nat(i)
+  val [s:int] s = airlock_int(i)
   val [e:int] e = airlock_int(en)
 in
   if s >= e then en
+  else if s < 0 then let
+    val () = println! ("event=find_next_sp status=rejected reason=negative_start")
+  in en end
   else let
     val () = buf_index_var(b)
     val () = bufn_reserve(b, e)
@@ -241,6 +269,7 @@ fun draw_buf_range(f: !Font, r: !Rend, b: !Buf, st: int, en: int, x: int, y: int
     val () = buffer_append_range(seg, b, st, en)
     val slen = buf_len(seg)
   in
+    (* why: the drawn width is not needed after painting *)
     seen_int(font_draw_buf(f, r, x, y, seg, slen, col))
   end else ()
 
@@ -325,6 +354,7 @@ fun draw_search_card_keyword(
   if igt(klen, 0) then let
     val () = rend_rrect(r, imax(tx, isub(mx, 2)), ty1, imin(tw, iadd(kw_w, 4)), lh, 3, col_match_badge())
   in
+    (* why: the drawn width is not needed after painting *)
     seen_int(font_draw_buf(f, r, mx, ty1, kbuf, klen, col_match_badge_text()))
   end else ()
 
@@ -418,8 +448,10 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: int,h: int): 
   val () = ui_search_input_draw(f, r, SEARCH_LEFT_PIXELS,g.queryTop,isub(sidew,imul(2,SEARCH_LEFT_PIXELS)),g.queryHeight,s.query,qn,qn,s.qfocus,ph)
   val st = search_status_text(s.search_state, s.hn, qn, s.scope)
   val () = if igt(c_strlen(st), 0) then draw_s(f,r,SEARCH_LEFT_PIXELS,g.statusTop,st,col_muted()) else ()
+  val [k:int] k = airlock_int(g.rows)
 in
-  search_rows(airlock_nat(imax(0,g.rows)),f,r,s,0)
+  (* No room for a result row (rows at or below 0) is the empty range: nothing to draw. *)
+  if k > 0 then search_rows(k,f,r,s,0) else ()
 end
 
 (* left = guides still to draw (depth - d). *)
@@ -444,7 +476,8 @@ fun draw_tree_row_at(f: !Font, r: !Rend, s: &App_record, source: int, viewrow: i
 in
   if is_prompt_rename(s.prompt) andalso is_sel then let
     val () = rend_rrect(r, 6, iadd(row_y, 2), imax(1, isub(sidew, 12)), imax(1, isub(row_h, 4)), 6, col_accent_soft())
-    val () = if igt(depth, 0) then draw_inline_guides_m(airlock_nat(depth), r, row_y, row_h, 0) else ()
+    val [dk:int] dk = airlock_int(depth)
+    val () = if dk > 0 then draw_inline_guides_m(dk, r, row_y, row_h, 0) else ()
     val exp_x = iadd(14, imul(depth, UI_TREE_INDENT_PIXELS))
     val () = if is_dir_mark(mark, DirYes) then
       ui_expander(f, r, exp_x, iadd(row_y, idiv(isub(row_h, 8), 2)), toggle_of(tree_row_is_open(s, source)), Off)
@@ -496,7 +529,9 @@ fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int): 
   val visible_h = imax(0, isub(h, top_y))
   val rows = imax(1, idiv(visible_h, tree_row_h(s.fontpx)))
   val total = tree_visible_count(s)
-  val () = file_rows_with_fuel(airlock_nat(rows), f, r, s, 0, sidew)
+  val [rk:int] rk = airlock_int(rows)
+  val () = if rk >= 0 then file_rows_with_fuel(rk, f, r, s, 0, sidew)
+    else println! ("event=draw_sidebar_files status=rejected reason=negative_row_count")
   val shover = ige(s.hoverx, isub(sidew, UI_SCROLLBAR_HIT_WIDTH)) andalso ilt(s.hoverx, sidew) andalso ige(s.hovery, top_y)
   val sdrag = is_drag_tree_scroll(s.drag)
 in
@@ -654,13 +689,15 @@ fun draw_sidebar_keybindings(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout)
     andalso ige(s.hovery, body_y) andalso ige(s.hovery, lay.kb_y) andalso ilt(s.hovery, iadd(lay.kb_y, lay.btn_h))
   val () = ui_button(f, r, lay.kb_btn_x, lay.kb_y, lay.kb_btn_w, lay.btn_h, "Yenile", toggle_of(hov), Off)
   val total = keymap_count(s.keymap)
+  val [tk:int] tk = airlock_int(total)
   val kb_rh = imax(24, iadd(lay.lh, 6))
 in
-  draw_keymap_rows_m(airlock_nat(imax(0, total)), f, r, s, 0, lay.kb_rows_y, kb_rh, 0)
+  (* A keymap with no bindings is the empty range. *)
+  if tk > 0 then draw_keymap_rows_m(tk, f, r, s, 0, lay.kb_rows_y, kb_rh, 0) else ()
 end
 
 fun sidebar_config_content_h(s: &App_record, lh: int): int = let
-  val lay0 = config_layout_step(0, imax(18, lh), s.fontpx, s.sidew, s.fcnt)
+  val lay0 = config_layout_step(0, imax(18, lh), s.sidew, s.fcnt)
   val shown = imin(keymap_count(s.keymap), UI_KEYMAP_MAX_SHOW)
   val kb_rh = imax(24, iadd(lay0.lh, 6))
 in
@@ -682,7 +719,9 @@ fun draw_sidebar_config(f: !Font, r: !Rend, s: &App_record, h: int): void = let
   val () = draw_config_vault_section(f, r, s, lay)
   val () = draw_config_font_sliders(f, r, s, lay)
   val () = ui_draw_fitted_text(f, r, UI_CFG_SLIDER_X, lay.eng_title_y, imax(40, isub(s.sidew, 24)), lay.lh, 0, 0, Off, ui_text_engine_title(f), col_muted())
-  val () = font_rows_with_fuel(airlock_nat(imax(0, s.fcnt)), f, r, s, lay, 0, body_y, h)
+  val [fk:int] fk = airlock_int(s.fcnt)
+  (* No fonts is the empty range. *)
+  val () = if fk > 0 then font_rows_with_fuel(fk, f, r, s, lay, 0, body_y, h) else ()
   val () = draw_sidebar_keybindings(f, r, s, lay)
   val () = rend_clip_pop(r)
   val ch = sidebar_config_content_h(s, font_line_h(f))
