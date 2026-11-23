@@ -11,6 +11,7 @@ staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_font/sfnt/sfnt.sats"
 #include "foundation/nat_ix.hats"
+#include "foundation/checked_ix.hats"
 
 (* buf_peek answers [~1,255]: ~1 is a read outside the file. *)
 fun join16 {h,l:int | h >= ~1; h < 256; l >= ~1; l < 256}(hi: int(h), lo: int(l)): [r:int | r >= ~1; r <= 65535] int(r) =
@@ -31,7 +32,7 @@ fun table_tag(text: string): int =
   iadd(imul(iadd(imul(iadd(imul(c_str_byte(text,0),BYTE_RADIX),c_str_byte(text,1)),
     BYTE_RADIX),c_str_byte(text,2)),BYTE_RADIX),c_str_byte(text,3))
 
-implement sfnt_table_code(t) = case+ t of
+fun table_code_raw(t: SfntTable): int = case+ t of
   | TableHead() => table_tag("head") | TableHhea() => table_tag("hhea")
   | TableMaxp() => table_tag("maxp") | TableCmap() => table_tag("cmap")
   | TableLoca() => table_tag("loca") | TableGlyf() => table_tag("glyf")
@@ -39,6 +40,8 @@ implement sfnt_table_code(t) = case+ t of
   | TableGsub() => table_tag("GSUB") | TableGpos() => table_tag("GPOS")
   | TableGdef() => table_tag("GDEF")
   | TableCff() => table_tag("CFF ")
+
+implement sfnt_table_code(t) = checked_nat("sfnt_table_code", table_code_raw(t))
 
 fun table_span(b: !Buf, p: int): SfntSpan =
   @{offset=sfnt_be32(b,iadd(p,8)),length=sfnt_be32(b,iadd(p,12))}
@@ -493,7 +496,7 @@ fun cmap_count_rejected(): int = let
   val () = println!("event=sfnt_map status=rejected reason=negative_cmap_count")
 in 0 end
 
-implement sfnt_map(b,info,cp) =
+fun map_raw(b: !Buf, info: SfntInfo, cp: int): int =
   if ilt(cp,0) orelse igt(cp,UNICODE_MAX_SCALAR) orelse (ige(cp,UNICODE_SURROGATE_START) andalso ile(cp,57343)) then 0
   else let val map=info.cmap val n=map.count in case+ map.kind of
   | CmapSegmented() => if igt(cp,WORD16_MAX_VALUE) then 0 else let val k = airlock_int(iadd(n,1)) in
@@ -519,5 +522,6 @@ implement sfnt_metrics(b,info,gid) =
       else iadd(imul(info.hmetrics,4),imul(isub(gid,info.hmetrics),2))
   in @{advance=advance,bearing=sfnt_signed16(b,iadd(info.hmtx.offset,bp))} end
 
+implement sfnt_map(b,info,cp) = checked_nat("sfnt_map", map_raw(b,info,cp))
 implement sfnt_glyph(face,cp) = let val+ SfntFace(b,info) = face in sfnt_map(b,info,cp) end
 implement sfnt_glyph_metrics(face,gid) = let val+ SfntFace(b,info) = face in sfnt_metrics(b,info,gid) end

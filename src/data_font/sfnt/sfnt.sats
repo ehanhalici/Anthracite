@@ -57,7 +57,8 @@ fun sfnt_be16(b: !Buf, offset: int): [r:int | r >= ~1; r <= 65535] int(r)
 fun sfnt_signed16(b: !Buf, offset: int): [r:int | r >= ~32769; r <= 32767] int(r)
 fun sfnt_be32(b: !Buf, offset: int): [r:int | r >= ~1; r <= 2147483647] int(r)
 fun sfnt_contains(span: SfntSpan, offset: int, size: int): bool
-fun sfnt_table_code(table: SfntTable): int
+(* The four ASCII bytes of the table tag as a big-endian word. *)
+fun sfnt_table_code(table: SfntTable): [c:nat] int(c)
 fun sfnt_table(b: !Buf, count: int, table: SfntTable): SfntOptional
 fun sfnt_parse(b: &Buf): SfntParsed
 fun sfnt_open(path: string): SfntLoaded
@@ -65,9 +66,11 @@ fun sfnt_open(path: string): SfntLoaded
 fun sfnt_open_buffer(b: Buf): SfntLoaded
 fun sfnt_dispose(face: SfntFace): void
 fun sfnt_info(face: !SfntFace): SfntInfo
-fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): int
+(* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar; a negative id read
+   from a bad cmap is logged and read as 0. *)
+fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): [g:nat] int(g)
 fun sfnt_metrics(b: !Buf, info: SfntInfo, gid: int): GlyphMetrics
-fun sfnt_glyph(face: !SfntFace, cp: int): int
+fun sfnt_glyph(face: !SfntFace, cp: int): [g:nat] int(g)
 fun sfnt_glyph_metrics(face: !SfntFace, gid: int): GlyphMetrics
 
 fun sfnt_cff_context_empty(): SfntCffContext

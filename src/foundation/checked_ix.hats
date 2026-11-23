@@ -41,6 +41,19 @@ in
   in ~1 end
 end
 
+(* lo <= x <= hi (lo and hi static); a value outside gives the nearer end. *)
+fn checked_between{lo,hi:int | lo <= hi}(site: string, x: int, lo: int(lo), hi: int(hi)): [r:int | lo <= r; r <= hi] int(r) = let
+  val i = airlock_int(x)
+in
+  if i < lo then let
+    val () = println!("event=int_range status=rejected op=", site, " value=", x)
+  in lo end
+  else if i <= hi then i
+  else let
+    val () = println!("event=int_range status=rejected op=", site, " value=", x)
+  in hi end
+end
+
 (* 0 or 1. *)
 fn checked_flag(site: string, x: int): [r:nat | r <= 1] int(r) = checked_upto(site, x, 1)
 

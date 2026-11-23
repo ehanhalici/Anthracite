@@ -39,7 +39,7 @@ macdef BMP_SIGNATURE_M = 77
 macdef JPEG_MARKER_PREFIX = 255
 macdef JPEG_MARKER_START = 216
 
-datavtype Image_ = IMG of @{w= int, h= int, px= Buf, ok= Toggle}
+datavtype Image_ = IMG of @{w= [w:nat] int(w), h= [h:nat] int(h), px= Buf, ok= Toggle}
 assume Image = Image_
 
 implement img_open() = IMG(@{w= 0, h= 0, px= buf_make(IMG_OPEN_BUFFER_INITIAL_BYTES), ok= Off})
@@ -61,7 +61,7 @@ implement img_upload(im, r) =
       fold@(im); t
     end
 
-fun img_store(im: !Image, px: Buf, w: int, h: int): void =
+fun img_store(im: !Image, px: Buf, w: [w:nat] int(w), h: [h:nat] int(h)): void =
   case+ im of
   | @IMG(s) => let
       val old = s.px
@@ -134,14 +134,24 @@ in
   end
 end
 
-fun img_apply_decoded(im: !Image, px: Buf, w: int, h: int, path: string, f: string, l: int): int =
-  if w > 0 andalso h > 0 then let
-    val [n:int] n = airlock_int(imul(imul(w, h), 4)) (* the size is tested against 0 before any index use *)
+fun img_decode_failed(px: Buf, path: string, f: string, l: int): [r:nat | r <= 1] int(r) = let
+  val () = buf_free(px)
+  val () = log_error_at(f, l, "IMAGE", "decode failed", path)
+in
+  0
+end
+
+fun img_apply_decoded(im: !Image, px: Buf, w: int, h: int, path: string, f: string, l: int): [r:nat | r <= 1] int(r) = let
+  val [w1:int] w1 = airlock_int(w)
+  val [h1:int] h1 = airlock_int(h)
+in
+  if w1 > 0 then (if h1 > 0 then let
+    val [n:int] n = airlock_int(imul(imul(w1, h1), 4)) (* the size is tested against 0 before any index use *)
   in
     if n >= 0 then let
       var held: Buf = px
       val () = if buf_len(held) < n then buf_extend(held, n) else ()
-      val () = img_store(im, held, w, h)
+      val () = img_store(im, held, w1, h1)
       val () = img_downscale_if_needed(im, w, h, path, f, l)
       val () = log_info_at(f, l, "IMAGE", "loaded successfully", path)
     in
@@ -152,14 +162,11 @@ fun img_apply_decoded(im: !Image, px: Buf, w: int, h: int, path: string, f: stri
     in
       0
     end
-  end else let
-    val () = buf_free(px)
-    val () = log_error_at(f, l, "IMAGE", "decode failed", path)
-  in
-    0
-  end
+  end else img_decode_failed(px, path, f, l))
+  else img_decode_failed(px, path, f, l)
+end
 
-fun img_load_impl(im: !Image, path: string, f: string, l: int): int = let
+fun img_load_impl(im: !Image, path: string, f: string, l: int): [r:nat | r <= 1] int(r) = let
   var raw = buf_make(IMG_LOAD_IMPL_RAW_INITIAL_BYTES)
   val ok = img_read_file(path, raw)
 in
@@ -235,7 +242,7 @@ fun resize_rows_loop {tw,th,ty:nat | ty <= th} .<th-ty>. (
     resize_rows_loop(src, dst, sw, sh, tw, th, ty + 1)
   end
 
-fun img_resize_apply{tw,th:nat}(im: !Image, in_w: int, in_h: int, tw: int(tw), th: int(th)): int = let
+fun img_resize_apply{tw,th:nat}(im: !Image, in_w: int, in_h: int, tw: int(tw), th: int(th)): [r:nat | r <= 1] int(r) = let
   val sz = imul(imul(tw, th), 4)
   var new_px = buf_make(iadd(sz, 16))
 in

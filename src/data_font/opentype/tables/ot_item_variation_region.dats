@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/checked_ix.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
@@ -52,7 +53,7 @@ fun region_scalar_axes {n:nat} .<n>. (
     val nextAcc = airlock_i32(prod / 65536LL)
   in region_scalar_axes(n - 1, b, s, coords, axisCount, iadd(at, 6), nextAcc, iadd(i, 1)) end
 
-implement ot_item_var_region_scalar(b, regions, regionIndex, coords, axisCount) =
+fun region_scalar_raw(b: !Buf, regions: OtVariationRegionList, regionIndex: int, coords: !Buf, axisCount: int): int =
   if ilt(regionIndex, 0) orelse ige(regionIndex, regions.regionCount) then 0
   else let
     val regionBytes = imul(regions.axisCount, 6)
@@ -62,3 +63,6 @@ implement ot_item_var_region_scalar(b, regions, regionIndex, coords, axisCount) 
     else if axes < 0 then let
       val () = println!("event=item_var_region status=rejected reason=negative_axis_count") in 0 end
     else region_scalar_axes(axes, b, regions.span, coords, axisCount, at, WORD16_MODULUS, 0) end
+
+implement ot_item_var_region_scalar(b, regions, regionIndex, coords, axisCount) =
+  checked_upto("ot_item_var_region_scalar", region_scalar_raw(b, regions, regionIndex, coords, axisCount), 65536)
