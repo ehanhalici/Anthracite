@@ -355,7 +355,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS021: imax(0, ...) without a (* clamp: why *) justification; frozen per file, may only go down.
 [unjustified_clamps]
-"src/search/results/search_results.dats" = 1
 "src/ui_workspace/application/private/ui/clear_node.hats" = 2
 "src/ui_workspace/application/private/ui/doc_seek_anchor.hats" = 1
 "src/ui_workspace/application/private/ui/drag_helpers.hats" = 4
@@ -375,7 +374,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/render/private/ui_render/math_layout.hats" = 1
 "src/ui_workspace/render/private/ui_render/node_covering_impl.hats" = 3
 "src/ui_workspace/render/private/ui_render/sel_lines.hats" = 6
-"src/ui_workspace/search/search_geometry.dats" = 1
 "src/ui_workspace/tabs/private/ui_tab/replace_loaded.hats" = 6
 "src/ui_workspace/tabs/private/ui_tab/run_cmd.hats" = 3
 "src/ui_workspace/tabs/ui_tab_history.dats" = 1
