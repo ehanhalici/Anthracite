@@ -16,4 +16,8 @@ fun rows {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,stride: int,glyphs: int,i: i
   if n = 0 then true else let val gid=ot_u16(b,s,iadd(2,imul(i,stride))) in
     if ile(gid,previous) orelse ige(gid,glyphs) then false
     else rows(n-1,b,s,stride,glyphs,iadd(i,1),gid) end
-implement gpos_pair_set_glyphs(b,s,count,stride,glyphs) = rows(airlock_nat(count),b,s,stride,glyphs,0,~1)
+(* Per set: no allocation. The caller checked ot_rows_fit for this count, so a negative count never
+   arrives from a validated table; it is still rejected visibly (false), never clamped. *)
+implement gpos_pair_set_glyphs(b,s,count,stride,glyphs) = let val n=airlock_int(count) in
+  if n >= 0 then rows(n,b,s,stride,glyphs,0,~1)
+  else let val ()=println!("event=gpos_pair_set_glyphs status=rejected reason=negative_count") in false end end

@@ -18,6 +18,9 @@ fun reject(b: !Buf,s: OtSpan,glyphs: int): int = case+ gpos_mark_matrix_parse(b,
   | ~MarkMatrixRejected(e) => 0 | ~MarkMatrixAccepted(t) => let val ()=gpos_mark_matrix_dispose(t) in 1 end
 fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int,acc: int): int =
   if n = 0 then acc else cuts(n-1,b,iadd(len,1),iadd(acc,reject(b,@{offset=8,length=len},10)))
+(* A fixture shorter than its 8-byte header is itself a test fault: counted as one error, never clamped. *)
+fun truncations(b: !Buf): int = let val n=airlock_int(isub(buf_len(b),8)) in
+  if n >= 0 then cuts(n,b,0,0) else 1 end
 fun change(at: int,value: int): int = let val b=mark_matrix_fixture()
   val ()=ot_fixture_put16(b,at,value)
   val errors=reject(b,ot_fixture_span(b),10)
@@ -27,7 +30,7 @@ in errors end
 fun domains(): int = let val b=mark_matrix_fixture()
   val errors=reject(b,ot_fixture_span(b),0)+reject(b,ot_fixture_span(b),WORD16_MODULUS)+
     reject(b,@{offset= ~1,length=78},10)+reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},10)+
-    cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)
+    truncations(b)
   val ()=buf_free(b)
 in errors end
 implement mark_matrix_test_errors() = domains()+

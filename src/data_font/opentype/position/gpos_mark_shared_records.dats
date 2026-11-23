@@ -16,4 +16,7 @@ staload "data_font/opentype/position/gpos_mark_shared_work.sats"
 fun rows {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,classes: int,index: int): bool =
   if n = 0 then true else if ige(ot_u16(b,s,iadd(2,imul(index,4))),classes) then false
   else rows(n-1,b,s,classes,iadd(index,1))
-implement gpos_mark_records(b,s,count,classes) = rows(airlock_nat(count),b,s,classes,0)
+(* Validated by ot_rows_fit at the caller; a negative count is rejected visibly, never clamped. *)
+implement gpos_mark_records(b,s,count,classes) = let val n=airlock_int(count) in
+  if n >= 0 then rows(n,b,s,classes,0)
+  else let val ()=println!("event=gpos_mark_records status=rejected reason=negative_count") in false end end

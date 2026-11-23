@@ -6,5 +6,6 @@ fun gpos_mark_matrix_parse{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: Gp
    This reader only resolves the font's corresponding attachment anchors. *)
 fun gpos_mark_matrix_query{kind:int}(b: !Buf,table: !GposMarkMatrix(kind),mark: int,target: int): GposMarkMatrixView
 fun gpos_mark_matrix_dispose{kind:int}(table: GposMarkMatrix(kind)): void
-fun gpos_mark_matrix_glyphs{kind:int}(table: !GposMarkMatrix(kind)): int
+(* Glyph-domain size the table was validated against; always a natural number. *)
+fun gpos_mark_matrix_glyphs{kind:int}(table: !GposMarkMatrix(kind)): [n:nat] int(n)
 fun gpos_mark_matrix_target{kind:int}(b: !Buf,table: !GposMarkMatrix(kind),glyph: int): bool

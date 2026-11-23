@@ -7,7 +7,7 @@ staload "data_font/opentype/position/gpos_value_cache_types.sats"
 datatype GposSingleEncoding(t:int,n:int) =
   | {t,n:int | n >= 1} PositionUniform(t,n) | {t:int} PositionIndexed(t,t)
 typedef GposSingleInfoOf(t:int,n:int) =
-  @{coverage=OtCoverageInfoOf(t),encoding=GposSingleEncoding(t,n),glyphs=int}
+  @{coverage=OtCoverageInfoOf(t),encoding=GposSingleEncoding(t,n),glyphs=Nat}
 datavtype GposSingle = {t,n:nat} GposSingle of (GposSingleInfoOf(t,n),OtValueCache(n,n))
 datavtype GposSingleRead = PositionSingleAccepted of GposSingle | PositionSingleRejected of OtError
 typedef GposSingleView = @{matched=bool,value=OtValueInfo}

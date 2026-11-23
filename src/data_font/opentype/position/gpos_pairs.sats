@@ -5,5 +5,6 @@ fun gpos_pair_parse(b: !Buf,span: OtSpan,glyphs: int): GposPairRead
 (* Logical glyph order. Lookup filtering and the next-candidate scheduler are
    the caller's job; progress distinguishes absent from present-zero value2. *)
 fun gpos_pair_query(b: !Buf,table: !GposPairs,first: int,second: int): GposPairView
-fun gpos_pair_glyphs(table: !GposPairs): int
+(* Glyph-domain size the table was validated against; always a natural number. *)
+fun gpos_pair_glyphs(table: !GposPairs): [n:nat] int(n)
 fun gpos_pair_dispose(table: GposPairs): void

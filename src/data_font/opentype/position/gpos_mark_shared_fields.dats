@@ -18,9 +18,9 @@ fun field(index: int,role: GposMarkFields): int = case+ role of
 fun fill {c,n,i:nat | 4*(i+n) <= c} .<n>. (n: int(n),b: !BufN(c),index: int(i),role: GposMarkFields): void =
   if n = 0 then () else let val ()=bufn_set32(b,index,field(index,role))
   in fill(n-1,b,index+1,role) end
-implement gpos_mark_fields(count,role) = let val k=airlock_nat(count) in
+implement gpos_mark_fields(k,role) =
   if k = 0 then buf_make(0) else let
     val b=bufn_make(4*k)
     val ()=bufn_set_len(b,4*k)
     val ()=fill(k,b,0,role)
-  in buf_index_close(b) end end
+  in buf_index_close(b) end

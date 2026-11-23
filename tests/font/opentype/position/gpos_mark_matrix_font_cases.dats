@@ -51,7 +51,9 @@ fun reference(b: !Buf,h: OtLayoutInfo,glyphs: int,which: TestFace): int = let
   | LatinMarks() => "0004 0000 0006 0481 0486 0000 0268 0000 0270 FDE4 0003 0004 047E 0457 0000 0268 0000 0258 0000 0005 0004 047C 0457 0000 025D 046A 0298 0484 0008 0004 04D0 04B3 0001 FFF7 0474 04D1 04A0"
   | ArabicMarks() => "0006 0000 0004 016E 001C 0000 0071 0181 00E5 FFE7 0003 0004 0141 0008 0000 0046 0000 007F FFB5 0005 0004 01E7 00BF 0000 0000 0000 01F3 00DC 0008 0004 015F 0008 0000 009A 013C 0080 0161 0012 0006 0150 0141 0000 005D FFC7 0047 FF30 0017 0006 011E 011E 0000 004A 02B7 0048 03A1"
   val oracle=ot_fixture_words(text)
-  val errors=rows(airlock_nat(ot_fixture_read16(oracle,0)),b,h,glyphs,oracle,2,0)
+  val n=airlock_int(ot_fixture_read16(oracle,0))
+  (* A negative row count in the oracle is a test fault: counted as one error, never clamped. *)
+  val errors=if n >= 0 then rows(n,b,h,glyphs,oracle,2,0) else 1
   val ()=buf_free(oracle)
 in errors end
 fun face(f: !SfntFace,which: TestFace): int = let val+ SfntFace(b,info)=f in

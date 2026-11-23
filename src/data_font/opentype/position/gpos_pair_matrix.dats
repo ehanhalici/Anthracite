@@ -26,5 +26,8 @@ implement gpos_pair_matrix(b,info) =
   if ieq(info.formats.stride,0) then PairAccepted(PairNoOpClasses(info)) else let
     (* Nonempty records were bounded by font span before this multiplication. *)
     val count=imul(imul(info.firstCount,info.secondCount),2)
+    val n=airlock_int(count)
   in if not(ot_value_cache_capacity(count)) then PairRejected(ot_error(OtCapacity(),info.span))
-    else fill(b,info,ot_value_cache_make(airlock_nat(count))) end
+    else if n >= 0 then fill(b,info,ot_value_cache_make(n))
+    else let val ()=println!("event=gpos_pair_matrix status=rejected reason=negative_count")
+      in PairRejected(ot_error(OtBounds(),info.span)) end end

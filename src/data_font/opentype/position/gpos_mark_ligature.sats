@@ -6,5 +6,7 @@ fun gpos_mark_ligature_parse(b: !Buf,span: OtSpan,glyphs: int): GposMarkLigature
    GSUB associations select it; this reader never guesses a last component. *)
 fun gpos_mark_ligature_query(b: !Buf,table: !GposMarkLigature,mark: int,target: int,component: int): GposMarkLigatureView
 fun gpos_mark_ligature_dispose(table: GposMarkLigature): void
-fun gpos_mark_ligature_glyphs(table: !GposMarkLigature): int
-fun gpos_mark_ligature_components(b: !Buf,table: !GposMarkLigature,target: int): int
+(* Glyph-domain size the table was validated against; always a natural number. *)
+fun gpos_mark_ligature_glyphs(table: !GposMarkLigature): [n:nat] int(n)
+(* Component count of the target's ligature group; 0 when the target is not covered (never ~1). *)
+fun gpos_mark_ligature_components(b: !Buf,table: !GposMarkLigature,target: int): [n:nat] int(n)
