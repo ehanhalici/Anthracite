@@ -263,7 +263,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/tree/ui_tree.dats" = 1
 "src/ui_workspace/visual/visual_paint.dats" = 1
 "src/ui_workspace/visual/visual_wrap_parallel.dats" = 1
-"src/ui_workspace/widgets/private/ui_widgets/fit_bytes.hats" = 4
 
 [airlock_nats]
 "src/data_font/opentype/single_lookup/ot_single_lookup_ingest.dats" = 1
@@ -302,7 +301,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/visual/visual_query.dats" = 2
 "src/ui_workspace/visual/visual_wrap.dats" = 15
 "src/ui_workspace/visual/visual_wrap_parallel.dats" = 6
-"src/ui_workspace/widgets/private/ui_widgets/fit_bytes.hats" = 7
 "tests/folds/fold_contracts.dats" = 3
 "tests/folds/fold_many_contracts.dats" = 8
 "tests/folds/region_sort_contracts.dats" = 2
@@ -423,8 +421,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/visual/visual_navigation.dats" = 1
 "src/ui_workspace/visual/visual_paint.dats" = 2
 "src/ui_workspace/visual/visual_wrap.dats" = 1
-"src/ui_workspace/widgets/private/ui_widgets/fit_bytes.hats" = 3
-"src/ui_workspace/widgets/private/ui_widgets/ui_button.hats" = 1
 "tests/font/opentype/tables/opentype_fixture.dats" = 1
 "tests/runtime/selftest_fixture_contracts.dats" = 3
 "tests/text/bidi/bidi_core_conformance.dats" = 1
