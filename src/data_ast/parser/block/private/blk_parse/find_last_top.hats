@@ -1,49 +1,61 @@
-fun find_last_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), from_i: int, to_i: int, default_val: int): int =
-  find_last_top_left(airlock_nat(imax(0, isub(to_i, from_i))), d, from_i, to_i, default_val)
+fun find_last_top{n,t:nat}(d: !DocOf(n, t), from_i: int, to_i: int, default_val: int): int =
+  find_last_top_left(airlock_nat(imax(0, isub(to_i, from_i))), d, doc_node_count(d), from_i, to_i, default_val)
 
 (* left bounds the nodes still to visit (nnodes - cur); each step moves at
    least one node forward. *)
-fun find_top_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), off: int, cur: int, prev: int,
+fun find_top_left{n,t:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(n, t), n: int(n), off: int, cur: int, prev: int,
   p_top: &int >> _, c_top: &int >> _
 ): void =
   if left = 0 then (p_top := prev; c_top := ~1)
-  else if ige(cur, doc_nnodes(d)) then (p_top := prev; c_top := ~1)
-  else let
-    val st = doc_node_start(d, cur)
-    val en = doc_node_end(d, cur)
-    val sub = doc_node_subend(d, cur)
-    val next_cur = (if igt(sub, cur) then sub else iadd(cur, 1))
-  in
-    if ige(off, st) andalso ile(off, en) then (p_top := prev; c_top := cur)
-    else if ilt(off, st) then (p_top := prev; c_top := cur)
-    else find_top_left(left - 1, d, off, next_cur, cur, p_top, c_top)
-  end
+  else (
+    case+ node_ix(n, cur) of
+    | ~None_vt() => (p_top := prev; c_top := ~1)
+    | ~Some_vt(ci) => let
+        val st = doc_node_start_at(d, ci)
+        val en = doc_node_end_at(d, ci)
+        val sub = doc_node_subend_at(d, ci)
+        val next_cur = (if igt(sub, cur) then sub else iadd(cur, 1))
+      in
+        if ige(off, st) andalso ile(off, en) then (p_top := prev; c_top := cur)
+        else if ilt(off, st) then (p_top := prev; c_top := cur)
+        else find_top_left(left - 1, d, n, off, next_cur, cur, p_top, c_top)
+      end
+  )
 
-fun find_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int, p_top: &int >> _, c_top: &int >> _): void =
-  find_top_left(airlock_nat(imax(0, doc_nnodes(d))), d, off, 0, ~1, p_top, c_top)
+fun find_top{n,t:nat}(d: !DocOf(n, t), off: int, p_top: &int >> _, c_top: &int >> _): void = let
+  val n = doc_node_count(d)
+in
+  find_top_left(airlock_nat(n), d, n, off, 0, ~1, p_top, c_top)
+end
 
 (* left bounds the nodes still to visit (nnodes - cur). *)
-fun collect_res_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), resync: &Buf >> _, min_st: int, cur: int, count: int
+fun collect_res_left{n,t:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(n, t), n: int(n), resync: &Buf >> _, min_st: int, cur: int, count: int
 ): int =
   if left = 0 then count
-  else if ige(cur, doc_nnodes(d)) then count
-  else let
-    val st = doc_node_start(d, cur)
-    val sub = doc_node_subend(d, cur)
-    val next_cur = (if igt(sub, cur) then sub else iadd(cur, 1))
-  in
-    if ige(st, min_st) then let
-      val () = buf_push32(resync, st)
-      val () = buf_push32(resync, cur)
-    in
-      collect_res_left(left - 1, d, resync, min_st, next_cur, iadd(count, 1))
-    end else collect_res_left(left - 1, d, resync, min_st, next_cur, count)
-  end
+  else (
+    case+ node_ix(n, cur) of
+    | ~None_vt() => count
+    | ~Some_vt(ci) => let
+        val st = doc_node_start_at(d, ci)
+        val sub = doc_node_subend_at(d, ci)
+        val next_cur = (if igt(sub, cur) then sub else iadd(cur, 1))
+      in
+        if ige(st, min_st) then let
+          val () = buf_push32(resync, st)
+          val () = buf_push32(resync, cur)
+        in
+          collect_res_left(left - 1, d, n, resync, min_st, next_cur, iadd(count, 1))
+        end else collect_res_left(left - 1, d, n, resync, min_st, next_cur, count)
+      end
+  )
 
-fun collect_res{nD1,tD1:nat}(d: !DocOf(nD1, tD1), resync: &Buf >> _, min_st: int): int =
-  collect_res_left(airlock_nat(imax(0, doc_nnodes(d))), d, resync, min_st, 0, 0)
+fun collect_res{n,t:nat}(d: !DocOf(n, t), resync: &Buf >> _, min_st: int): int = let
+  val n = doc_node_count(d)
+in
+  collect_res_left(airlock_nat(n), d, n, resync, min_st, 0, 0)
+end
 
 fun reparse_splice{tD1:nat}{c,t:nat | 64*t <= c}(
   d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), p_top: int, head_end: int,
@@ -81,21 +93,20 @@ in
 end
 
 fun ast_reparse_do{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), at: int, oldlen: int, newlen: int, delta: int, old_total: int, p_top: int, c_top: int
+  d: &DocText(tD1) >> DocText(tD1), at: int, oldlen: int, newlen: int, delta: int, p_top: int, c_top: int, c_st: int
 ): void = let
   val at_line = doc_line_of(d, at)
   val at_ls = doc_line_start(d, at_line)
-  val c_st = (if c_top >= 0 then doc_node_start(d, c_top) else at_ls)
   val P0 = imin(at_ls, c_st)
-  val head_end = (if c_top >= 0 then c_top else 0)
+  val head_end = c_top
   var resync = buf_make(AST_REPARSE_DO_RESYNC_INITIAL_BYTES)
   val nres = collect_res(d, resync, iadd(at, oldlen))
-  var old_b = buf_make(imul(old_total, SAVED_AST_NODE_BYTES))
-  val () = save_old_nodes(d, old_b, 0, old_total)
+  val total = doc_node_count(d)
+  var old_b = buf_make(imul(total, SAVED_AST_NODE_BYTES))
+  val () = save_old_nodes_from(d, total, old_b, 0)
   val () = doc_clear_nodes(d)
   val () = buf_index_var(old_b)
-  val total = airlock_nat(old_total)
-  (* The saved-node table holds old_total nodes of 16 words: bufn_reserve proves
+  (* The saved-node table holds total nodes of 16 words: bufn_reserve proves
      64 * total <= capacity, then every saved field read is proven. *)
   val () = bufn_reserve(old_b, 64 * total)
   val () = reparse_saved_body(d, old_b, total, resync, nres, at, newlen, delta, p_top, head_end, P0)
@@ -120,7 +131,13 @@ implement ast_reparse_v2(d, at, oldlen, newlen) = let
         val () = find_top(d, at, p_top, c_top)
       in
         if ilt(c_top, 0) then ast_parse_all(d)
-        else ast_reparse_do(d, at, oldlen, newlen, isub(newlen, oldlen), old_total, p_top, c_top)
+        else (
+          case+ node_ix(doc_node_count(d), c_top) of
+          | ~None_vt() => ast_parse_all(d)
+          | ~Some_vt(ck) => let
+              val c_st = doc_node_start_at(d, ck)
+            in ast_reparse_do(d, at, oldlen, newlen, isub(newlen, oldlen), p_top, c_top, c_st) end
+        )
       end
     end
 in
