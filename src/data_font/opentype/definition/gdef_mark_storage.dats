@@ -16,8 +16,12 @@ implement gdef_mark_descriptor_put(b,count,index,c) = let val at=5*index in
   bufn_set32(b,at+2,encoding_code(c.encoding)); bufn_set32(b,at+3,c.count);
   bufn_set32(b,at+4,c.total) end
 
+(* put wrote a coverage total (a natural); validated storage never reaches the logged zero. *)
+fun total_checked(raw: int): [t:nat] int(t) = let val t=airlock_int(raw) in
+  if t >= 0 then t else let val ()=println!("event=gdef_marks status=rejected reason=stored_total_negative") in 0 end end
+
 implement gdef_mark_descriptor_get(b,count,index) = let val at=5*index
-  val total=airlock_nat(bufn_get32(b,at+4)) in
+  val total=total_checked(bufn_get32(b,at+4)) in
   @{span= @{offset=bufn_get32(b,at),length=bufn_get32(b,at+1)},
     encoding=encoding_of(bufn_get32(b,at+2)),
     count=bufn_get32(b,at+3),total=total} end
