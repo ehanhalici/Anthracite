@@ -216,6 +216,7 @@ end
 
 implement doc_select_word_at(d, pos) = let
   val len = d_len(d)
+  (* clamp: the word position is clipped to the text window [0, length] *)
   val p0 = imax(0, imin(pos, len))
   val line = doc_line_of(d, p0)
   val ls = doc_line_start(d, line)

@@ -107,6 +107,7 @@ fun fill_mid_cov {n:nat}{w:nat | w <= 1024} .<n>. (left: int(n), f: !Font, px: i
   end
 
 fun paint_sub_span {w:nat | w <= 1024} (f: !Font, bw: int(w), prev_x: int, cur_x: int): void = let
+  (* clamp: pixel window clipped on the left edge: a span starting off-screen draws from pixel 0 *)
   val a = imax(0, prev_x)
   val b = imin(imul(airlock_int0(bw), SUBPIX_SCALE), cur_x)
 in

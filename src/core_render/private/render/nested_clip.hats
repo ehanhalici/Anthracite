@@ -5,6 +5,7 @@ macdef RENDER_CLIP_Y = 1
 macdef RENDER_CLIP_WIDTH = 2
 macdef RENDER_CLIP_HEIGHT = 3
 fun clip_end(start: int,extent: int): llint =
+  (* clamp: a negative extent draws nothing: the clip end never precedes its start *)
   g0int2int_int_llint(start)+g0int2int_int_llint(imax(0,extent))
 fun clip_extent(start: int,a: llint,b: llint): int = let
   val finish=if a < b then a else b

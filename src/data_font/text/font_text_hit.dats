@@ -14,6 +14,7 @@ fun click_offset{n:nat}(layout: !FontSpanLayoutOf(n),source: int,length: int): i
 in snap(native_text_analysis_count(a),a,source,length,0) end
 fun rounded(value: int): int = iadd(idiv(value,64),if ige(imod(value,64),32) then 1 else if ile(imod(value,64),~32) then ~1 else 0)
 fun bounded{n:nat}(layout: !FontSpanLayoutOf(n),query: TextQuery,length: int): TextQuery =
+  (* clamp: the query offset is clipped to the text window [0, length] (or the layout width) *)
   @{caret=query.caret,value=imin(if query.caret then length else font_span_width(layout),imax(0,query.value))}
 (* The hit offsets and widths come from non-negative layout rows, so the logged branch is a defensive fallback only. *)
 fun hit_nat(value: int): [h:nat] int(h) = let val v=airlock_int(value)
@@ -21,6 +22,7 @@ in if v >= 0 then v else let val ()=println! ("event=font_span_text_hit status=r
 implement font_span_text_hit(layout,query,length) = let
   val raw=font_span_hit(layout,bounded(layout,query,length))
 in if query.caret then hit_nat(rounded(raw))
+  (* clamp: the hit offset is clipped to the text window [0, length] *)
   else hit_nat(click_offset(layout,imin(length,imax(0,raw)),length)) end
 fun queried{b:bool}(slot: !option_vt(FontTextCache,b),n: int,query: TextQuery): FontTextResult = case+ slot of
   | None_vt() => FontTextFailed(SpanShaping()) | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache

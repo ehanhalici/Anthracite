@@ -160,7 +160,10 @@ fun stamp_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t),i: int(i),k: NodeKind):
     val first=doc_line_of(d,doc_node_start_at(d,i))
     val finish=doc_line_of(d,imax(doc_node_start_at(d,i),isub(doc_node_end_at(d,i),1)))
     val height=isub(iadd(doc_line_y(d,finish),doc_line_step(d,finish)),doc_line_y(d,first))
-  in doc_layout_store_node_height(d,i,imax(0,height)) end
+    val stored=if ilt(height,0) then let
+        val ()=println! ("event=layout_node_height status=rejected reason=negative_height value=",height) in 0 end
+      else height
+  in doc_layout_store_node_height(d,i,stored) end
 
 fun stamp_y{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t),lh: int,is_read: int,wc: int,i: int(i)): int = let
   val line=doc_line_of(d,doc_node_start_at(d,i)) val ly=doc_line_y(d,line) val k=doc_node_kind_at(d,i)

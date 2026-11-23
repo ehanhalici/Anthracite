@@ -117,6 +117,7 @@ fun next_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
   | ~None_vt() => c
 
 implement doc_delete_range(d, start, finish) = let
+  (* clamp: the delete start is clipped to the text window [0, length] *)
   val a=imax(0,imin(doc_text_len(d),start))
   val b=imax(a,imin(doc_text_len(d),finish))
 in if igt(b,a) then let val ()=doc_record(d,OpBreak)

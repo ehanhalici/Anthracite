@@ -24,6 +24,7 @@ implement search_geometry_ex(lh0,topbar_h,width,height) = let
   val status=iadd(query,iadd(ctrl_row,SEARCH_GAP_PIXELS)) val results=iadd(status,iadd(lh,SEARCH_GAP_PIXELS))
 in @{buttonTop=top,buttonHeight=ctrl_row,buttonWidth=bw,secondX=second_x,secondY=second_y,
   queryTop=query,queryHeight=ctrl_row,statusTop=status,resultsTop=results,rowHeight=res_row,
+  (* clamp: no result rows fit when the panel is shorter than the results top *)
   rows=idiv(imax(0,isub(height,results)),res_row)} end
 
 implement search_geometry(lh0,width,height) =

@@ -43,6 +43,7 @@ implement doc_geometry_bytes(geometry) = let val+ DocGeometry(layout,visual,snap
 in g0int2int_int_llint(buf_cap(layout))+g0int2int_int_llint(bufn_capacity(snapshot))+visual_geometry_bytes(visual) end
 implement doc_set_view_range(d,start,finish) = case+ d of | @DOC(s) => let
   val len=gap_len(s.gap)
+  (* clamp: the view start is clipped to the text window [0, length] *)
   val ()=s.view_start := imax(0,imin(start,len)) val ()=s.view_finish := imax(s.view_start,imin(finish,len))
 in fold@(d) end
 implement doc_view_range(d) = case+ d of | @DOC(s) => let

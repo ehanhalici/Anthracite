@@ -73,6 +73,7 @@ fun aligned{c,k:nat}(left: int(k),source: !BufN(c),at: int,limit: int): int = le
 in if a >= 0 then (if l >= 0 then (if l <= bufn_capacity(source) then aligned_run(left,source,a,l) else at) else at) else at end
 fun snippet{c:nat}(source: !Buf,indexed: !BufN(c),state: ResultCursor,finish: int,text: &Buf >> _,metadata: &Buf >> _,row: int): void = let
   val length=buf_len(source)
+  (* clamp: the snippet window starts at byte 0 when the match is nearer the start than the lead-in *)
   val raw_st=imax(0,isub(state.offset,SEARCH_SNIPPET_BEFORE_BYTES))
   val raw_en=imin(length,iadd(finish,SEARCH_SNIPPET_AFTER_BYTES))
   val start=aligned(UTF8_MAX_SEQUENCE_BYTES,indexed,raw_st,state.offset)
