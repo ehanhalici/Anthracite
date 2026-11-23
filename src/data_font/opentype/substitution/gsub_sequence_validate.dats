@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
@@ -34,4 +35,8 @@ fun sequences {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,info: GsubSequenceInfo,
       | ~None_vt() => sequences(n-1,b,info,domain,remaining,iadd(index,1)) end
 implement gsub_sequences_validate(b,info,domain,remaining) =
   if not(ot_layout_charge(remaining,info.count)) then Some_vt(ot_error(OtCapacity(),info.span))
-  else sequences(airlock_nat(info.count),b,info,domain,remaining,0)
+  else (* Once per table: the Option_vt cost of nat_ix is paid here, not per glyph. *)
+    (case+ nat_ix(info.count) of
+    | ~Some_vt(n) => sequences(n,b,info,domain,remaining,0)
+    | ~None_vt() => let val ()=println!("event=sequence_validate status=rejected reason=negative_count")
+      in Some_vt(ot_error(OtBounds(),info.span)) end)

@@ -34,8 +34,12 @@ fun rules {n:nat}{c,k,s:nat | s < k; 4*k <= c} .<n>. (n: int(n),b: !Buf,set: OtS
     | LigatureMiss() => rules(n-1,b,set,input,count,start,iadd(index,1),remaining) end
 fun looked {c,k,s:nat | s < k; 4*k <= c}(b: !Buf,info: GsubLigatureInfo,input: !BufN(c),count: int(k),start: int(s),remaining: &int >> _): GsubLigatureMatch = let
   val index=ot_coverage_index(b,info.coverage,bufn_get32(input,start))
-in if not(index.found) then @{status=LigatureMiss(),result=missing()} else let val child=gsub_ligature_set(b,info,index.index) in
-  rules(airlock_nat(ot_u16(b,child.span,0)),b,child.span,input,count,start,0,remaining) end end
+in if not(index.found) then @{status=LigatureMiss(),result=missing()} else let val child=gsub_ligature_set(b,info,index.index)
+  val n=airlock_int(ot_u16(b,child.span,0)) in
+  (* A validated table never reaches this branch; the guard is a logged defensive miss. *)
+  if n < 0 then let val ()=println!("event=ligature_match status=rejected reason=negative_rule_count")
+    in @{status=LigatureMiss(),result=missing()} end
+  else rules(n,b,child.span,input,count,start,0,remaining) end end
 (* count and start are parsed once against the column: a window that does not fit it is a miss. *)
 implement gsub_ligature_info_query(b,info,input,count,start,remaining) = let
   val k=airlock_int(count) and s=airlock_int(start)

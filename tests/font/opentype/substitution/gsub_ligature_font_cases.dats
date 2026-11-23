@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "os/fs.sats"
@@ -26,7 +27,9 @@ fun payload(b: !Buf,s: OtSpan,glyphs: int,oracle: !Buf,at: int): int =
     val size=ot_fixture_read16(oracle,iadd(at,4))
     val expected=ot_fixture_read16(oracle,iadd(at,2))
     val vn=bufn_make(airlock_pos(imax(imul(size,4),1)))
-    val ()=input(airlock_nat(size),vn,oracle,iadd(at,6),0)
+    val ()=(case+ nat_ix(size) of
+      | ~Some_vt(n) => input(n,vn,oracle,iadd(at,6),0)
+      | ~None_vt() => println!("event=gsub_ligature_font status=rejected reason=negative_size"))
     val r=gsub_ligatures_match(b,t,vn,size,0)
     val ok=r.matched andalso ieq(r.glyph,expected) andalso ieq(r.components,size)
     val ()=bufn_free(vn) and ()=gsub_ligatures_dispose(t)
@@ -51,7 +54,8 @@ fun reference(font: LigatureTestFont): Buf = case+ font of
   | LigatureArabic() => ot_fixture_words("0004 0005 0175 0002 0174 017E 000D 0131 0002 006B 012F 0027 00ED 0005 0008 0046 0044 0176 0051 0028 00EE 0003 0046 0044 0051")
 fun oracle(b: !Buf,info: OtLayoutInfo,glyphs: int,font: LigatureTestFont): int = let
   val o=reference(font)
-  val errors=rows(airlock_nat(ot_fixture_read16(o,0)),b,info,glyphs,o,2,0)
+  val errors: int=(case+ nat_ix(ot_fixture_read16(o,0)) of
+    | ~Some_vt(n) => rows(n,b,info,glyphs,o,2,0) | ~None_vt() => 1)
   val ()=buf_free(o)
 in errors end
 fun gsub(b: !Buf,info: SfntInfo,font: LigatureTestFont): int = case+ sfnt_table(b,info.tables,TableGsub()) of

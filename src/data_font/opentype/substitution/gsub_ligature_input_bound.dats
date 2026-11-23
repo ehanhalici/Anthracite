@@ -17,4 +17,7 @@ fun rules{n:nat} .<n>. (left: int(n),b: !Buf,s: OtSpan,i: int,maximum: int,remai
 implement gsub_ligature_info_input(b,info,glyph,remaining) = let
   val c=ot_coverage_index(b,info.coverage,glyph)
 in if not(c.found) then @{maximum=0,status=LigationInputReady()} else let val child=gsub_ligature_set(b,info,c.index)
-  in rules(airlock_nat(ot_u16(b,child.span,0)),b,child.span,0,0,remaining) end end
+    val n=airlock_int(ot_u16(b,child.span,0))
+  in if n < 0 then let val ()=println!("event=ligature_input_bound status=rejected reason=negative_rule_count")
+    in @{maximum=0,status=LigationInputBudget()} end
+    else rules(n,b,child.span,0,0,remaining) end end

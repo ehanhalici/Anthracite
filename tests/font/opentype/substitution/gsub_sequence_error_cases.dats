@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "os/fs.sats"
@@ -24,6 +25,9 @@ fun reject{kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GsubSequenceDomain(ki
 fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
   if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,reject(b,@{offset=8,length=length},8,GsubMultiple())+
     reject(b,@{offset=8,length=length},8,GsubAlternate())))
+(* The window length comes from the fixture size: a negative one is a counted failure, not zero. *)
+fun cuts_of(x: int,b: !Buf): int = case+ nat_ix(x) of
+  | ~Some_vt(n) => cuts(n,b,0,0) | ~None_vt() => 1
 fun change(at: int,value: int): int = let
   val b=sequence_fixture()
   val ()=ot_fixture_put16(b,at,value)
@@ -37,7 +41,7 @@ fun empty_multiple(): int = let
 in errors end
 implement sequence_test_errors() = let
   val b=sequence_fixture()
-  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)+
+  val errors=cuts_of(isub(buf_len(b),8),b)+
     reject(b,ot_fixture_span(b),0,GsubMultiple())+reject(b,ot_fixture_span(b),WORD16_MODULUS,GsubMultiple())+
     reject(b,@{offset= ~1,length=30},8,GsubMultiple())+
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},8,GsubMultiple())
