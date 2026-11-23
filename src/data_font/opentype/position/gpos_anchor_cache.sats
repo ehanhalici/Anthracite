@@ -8,7 +8,7 @@ fun ot_anchor_cache_make{n:nat}(count: int(n)): OtAnchorCache(n,0)
 fun ot_anchor_cache_count{n,i:nat}(cache: !OtAnchorCache(n,i)): int(n)
 fun ot_anchor_cache_filled{n,i:nat}(cache: !OtAnchorCache(n,i)): int(i)
 fun ot_anchor_cache_append{n,i:nat | i < n}(cache: OtAnchorCache(n,i),value: OtAnchorSlot): OtAnchorCache(n,i+1)
-fun ot_anchor_cache_get{n:nat}(cache: !OtAnchorCache(n,n),index: int): OtAnchorSlot
+fun ot_anchor_cache_get{n,i:nat | i < n}(cache: !OtAnchorCache(n,n),index: int(i)): OtAnchorSlot
 fun ot_anchor_cache_dispose{n,i:nat}(cache: OtAnchorCache(n,i)): void
 (* fields is a uint32 list of Offset16 field locations. The parent base and
    immutable referenced bytes stay borrowed; absent slots are typed. *)

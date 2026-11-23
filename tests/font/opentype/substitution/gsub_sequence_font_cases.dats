@@ -20,10 +20,13 @@ staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+(* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
+fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
+  if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
 fun view_glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,oracle: !Buf,at: int,i: int,acc: int): int =
   if n = 0 then acc else let
     val expected=ot_fixture_read16(oracle,iadd(at,imul(i,2)))
-    val actual=gsub_sequence_glyph(b,v,i)
+    val actual=seq_glyph(b,v,i)
   in view_glyphs(n-1,b,v,oracle,at,iadd(i,1),iadd(acc,if ieq(expected,actual) then 0 else 1)) end
 fun payload{kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind),
   oracle: !Buf,at: int,input: int,count: int): int = case+ gsub_sequences_parse(b,s,glyphs,domain) of

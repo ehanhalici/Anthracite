@@ -22,7 +22,7 @@ fun values{n:nat}(c: !OtValueCache(n,n)): llint =
 fun anchors{n:nat}(c: !OtAnchorCache(n,n)): llint =
   g0int2int_int_llint(ot_anchor_cache_count(c))*g0int2int_int_llint(g0uint2int_size_int(sizeof<OtAnchorSlot>))
 fun pairs(t: !GposPairs): llint = case+ t of
-  | PairGlyphs(info,sets,c) => let val+ GposPairSets(rows,n,i)=sets in values(c)+g0int2int_int_llint(n)*g0int2int_int_llint(g0uint2int_size_int(sizeof<GposPairSet>)) end
+  | PairGlyphs(info,sets,c) => let val+ GposPairTable(rows,n)=sets in values(c)+g0int2int_int_llint(n)*g0int2int_int_llint(g0uint2int_size_int(sizeof<GposPairSet>)) end
   | PairClasses(info,c) => values(c) | PairNoOpClasses(info) => 0LL
 fun matrix{kind:int}(t: !GposMarkMatrix(kind)): llint = let val+ GposMarkMatrix(d,info,a,c)=t in anchors(a)+anchors(c) end
 implement ot_position_payload_bytes(p) = case+ p of | PositionPayloadVacant() => 0LL

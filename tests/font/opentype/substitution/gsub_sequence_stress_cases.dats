@@ -17,6 +17,9 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
+(* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
+fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
+  if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
 
 fun capacity(b: !Buf,t: !GsubSequences(2)): int = let
   val+ GsubSequences(info)=t
@@ -26,7 +29,7 @@ in case+ gsub_sequences_validate(b,info,GsubMultiple(),remaining) of
     | OtCapacity() => 0 | OtBounds() => 1 | OtFormat() => 1 | OtGlyphDomain() => 1
     | OtOrder() => 1 | OtCoverageIndex() => 1 | OtPadding() => 1 | OtReference() => 1 | OtUnsupported() => 1 end
 fun glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,i: int,acc: int): int =
-  if n = 0 then acc else let val g=gsub_sequence_glyph(b,v,i) in
+  if n = 0 then acc else let val g=seq_glyph(b,v,i) in
     glyphs(n-1,b,v,iadd(i,1),iadd(acc,if ieq(g,0) then 0 else 1)) end
 fun multiple(b: !Buf): int = case+ gsub_sequences_parse(b,ot_fixture_span(b),1,GsubMultiple()) of
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let

@@ -22,5 +22,5 @@ implement ot_value_cache_append(cache,v) = let val+ ~OtValueCache(rows,count,fil
   let val ()=arrayptr_set_at<OtValueInfo>(rows,g1int2uint_int_size(filled),v)
   in OtValueCache(rows,count,filled+1) end end
 implement ot_value_cache_get(cache,index) = let val+ OtValueCache(rows,count,filled)=cache in
-  arrayptr_get_at<OtValueInfo>(rows,g1int2uint_int_size(airlock_below(index,count))) end
+  arrayptr_get_at<OtValueInfo>(rows,g1int2uint_int_size(index)) end
 implement ot_value_cache_dispose(cache) = let val+ ~OtValueCache(rows,count,filled)=cache in arrayptr_free(rows) end

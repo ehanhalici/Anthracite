@@ -14,8 +14,8 @@ staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_groups.sats"
-fun append {n,i:nat | i < n} .<n-i,0>. (b: !Buf,info: GposMarkInfo,s: OtSpan,
-  cache: GposLigatureGroups(n,i),total: int): GposLigatureGroupsRead = let
+fun append {a,n,i:nat | i < n} .<n-i,0>. (b: !Buf,info: GposMarkInfoOf(a,n),s: OtSpan,
+  cache: GposLigatureGroups(n,i),total: int): GposLigatureGroupsRead(n) = let
   val components=ot_u16(b,s,0)
   val stride=imul(info.classes,2)
 in if not(ot_rows_fit(s,2,components,stride)) then let val ()=gpos_ligature_groups_dispose(cache)
@@ -26,8 +26,8 @@ in if not(ot_rows_fit(s,2,components,stride)) then let val ()=gpos_ligature_grou
       in LigatureGroupsRejected(ot_error(OtCapacity(),s)) end else let
       val group: GposLigatureGroup= @{span=s,components=components,start=total,floor=floor}
     in fill(b,info,gpos_ligature_groups_append(cache,group),next) end end end
-and fill {n,i:nat | i <= n} .<n-i,1>. (b: !Buf,info: GposMarkInfo,
-  cache: GposLigatureGroups(n,i),total: int): GposLigatureGroupsRead = let
+and fill {a,n,i:nat | i <= n} .<n-i,1>. (b: !Buf,info: GposMarkInfoOf(a,n),
+  cache: GposLigatureGroups(n,i),total: int): GposLigatureGroupsRead(n) = let
   val count=gpos_ligature_groups_count(cache) and index=gpos_ligature_groups_filled(cache)
   val s=info.targetArray
 in if index = count then LigatureGroupsAccepted(cache,total) else let
@@ -40,4 +40,4 @@ in if index = count then LigatureGroupsAccepted(cache,total) else let
       else append(b,info,child.span,cache,total) end end
 implement gpos_ligature_groups_read(b,info) =
   if not(ot_rows_fit(info.targetArray,2,info.targetCount,2)) then LigatureGroupsRejected(ot_error(OtBounds(),info.targetArray))
-  else fill(b,info,gpos_ligature_groups_make(airlock_nat(info.targetCount)),0)
+  else fill(b,info,gpos_ligature_groups_make(info.targets.total),0)

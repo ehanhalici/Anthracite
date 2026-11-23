@@ -20,9 +20,14 @@ datatype OtErrorReason = OtBounds | OtFormat | OtGlyphDomain | OtOrder | OtCover
 typedef OtError = @{reason=OtErrorReason,offset=int}
 typedef OtRange = @{first=int,last=int,value=int}
 typedef OtIndex = @{found=bool,index=int}
-typedef OtCoverageInfo = @{span=OtSpan,encoding=OtEncoding,count=int,total=int}
+(* The coverage total t links a coverage to every table indexed by its glyph index: a found
+   slot is typed [i | i < t]. OtCoverageInfo is the existential form for code that does not
+   index by it. *)
+typedef OtCoverageInfoOf(t:int) = @{span=OtSpan,encoding=OtEncoding,count=int,total=int(t)}
+typedef OtCoverageInfo = [t:nat] OtCoverageInfoOf(t)
+datavtype OtSlotOf(t:int) = OtSlotMissing(t) | {i:nat | i < t} OtSlotAt(t) of int(i)
 typedef OtClassInfo = @{span=OtSpan,encoding=OtEncoding,count=int,first=int,maximum=int}
-datavtype OtCoverageRead = CoverageAccepted of OtCoverageInfo | CoverageRejected of OtError
+datavtype OtCoverageRead = {t:nat} CoverageAccepted of OtCoverageInfoOf(t) | CoverageRejected of OtError
 datavtype OtClassRead = ClassAccepted of OtClassInfo | ClassRejected of OtError
 datatype OtPacking = OtBits2 | OtBits4 | OtBits8
 typedef OtDeviceInfo = @{span=OtSpan,packing=OtPacking,first=int,last=int}

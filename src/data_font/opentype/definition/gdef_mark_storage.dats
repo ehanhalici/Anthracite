@@ -16,7 +16,8 @@ implement gdef_mark_descriptor_put(b,count,index,c) = let val at=5*index in
   bufn_set32(b,at+2,encoding_code(c.encoding)); bufn_set32(b,at+3,c.count);
   bufn_set32(b,at+4,c.total) end
 
-implement gdef_mark_descriptor_get(b,count,index) = let val at=5*index in
+implement gdef_mark_descriptor_get(b,count,index) = let val at=5*index
+  val total=airlock_nat(bufn_get32(b,at+4)) in
   @{span= @{offset=bufn_get32(b,at),length=bufn_get32(b,at+1)},
     encoding=encoding_of(bufn_get32(b,at+2)),
-    count=bufn_get32(b,at+3),total=bufn_get32(b,at+4)} end
+    count=bufn_get32(b,at+3),total=total} end

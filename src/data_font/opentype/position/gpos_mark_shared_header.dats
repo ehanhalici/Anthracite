@@ -20,7 +20,7 @@ in case+ child.kind of
   | ChildMissing() => CoverageRejected(ot_error(OtBounds(),s))
   | ChildInvalid() => CoverageRejected(ot_error(OtBounds(),s))
   | ChildPresent() => ot_coverage_parse(b,child.span,glyphs) end
-fun targets(b: !Buf,s: OtSpan,glyphs: int,marks: OtCoverageInfo): GposMarkHeaderRead =
+fun targets{a:nat}(b: !Buf,s: OtSpan,glyphs: int,marks: OtCoverageInfoOf(a)): GposMarkHeaderRead =
   case+ gpos_mark_coverage(b,s,4,glyphs) of
   | ~CoverageRejected(e) => MarkHeaderRejected(e)
   | ~CoverageAccepted(c) => gpos_mark_arrays(b,s,marks,c,glyphs)

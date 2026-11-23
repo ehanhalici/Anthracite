@@ -1,5 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
-fun outputs{n,c,i:nat | 4*(i+n) <= c} .<n>. (left: int(n),b: !Buf,view: GsubSequenceView,output: !BufN(c),index: int(i)): void =
+fun outputs{n,c,i,k:nat | 4*(i+n) <= c; i+n <= k} .<n>. (left: int(n),b: !Buf,view: GsubSequenceViewOf(k),output: !BufN(c),index: int(i)): void =
   if left = 0 then () else let val ()=bufn_set32(output,index,gsub_sequence_glyph(b,view,index))
   in outputs(left-1,b,view,output,index+1) end
 fun reserve(run: &GlyphRun(1) >> GlyphRun(1),capacity: int): GlyphPassStatus = let
@@ -12,9 +12,9 @@ fun expand{c:nat}(run: &GlyphRun(1) >> GlyphRun(1),node: int,output: !BufN(c),co
 in glyph_substitution_done(glyph_substitution_edit_status(status),next,true,@{node=node,first=used,added=isub(count,1)}) end
 (* The word count is parsed once against the ensured table: 1 <= k and 4*k <= capacity; the glyph IDs are then written proven. *)
 fun staged{c:nat}(b: !Buf,run: &GlyphRun(1) >> GlyphRun(1),node: int,view: GsubSequenceView,output: !BufN(c),
-  next: int,used: int,added: int): GlyphSubstitutionStep = let val k=airlock_int(view.count) in
+  next: int,used: int,added: int): GlyphSubstitutionStep = let val v=view val k=v.count in
   if k >= 1 then (if 4*k <= bufn_capacity(output) then let
-      val ()=outputs(k,b,view,output,0)
+      val ()=outputs(k,b,v,output,0)
       val status=reserve(run,iadd(used,added))
     in case+ status of | GlyphPassApplied() => expand(run,node,output,view.count,next,used)
       | GlyphPassDomain() => glyph_substitution_fault(status) | GlyphPassReference() => glyph_substitution_fault(status)

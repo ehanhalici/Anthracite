@@ -24,5 +24,5 @@ implement ot_anchor_cache_append(cache,v) = let val+ ~OtAnchorCache(rows,count,f
   val ()=arrayptr_set_at<OtAnchorSlot>(rows,g1int2uint_int_size(filled),v)
 in OtAnchorCache(rows,count,filled+1) end
 implement ot_anchor_cache_get(cache,index) = let val+ OtAnchorCache(rows,count,filled)=cache in
-  arrayptr_get_at<OtAnchorSlot>(rows,g1int2uint_int_size(airlock_below(index,count))) end
+  arrayptr_get_at<OtAnchorSlot>(rows,g1int2uint_int_size(index)) end
 implement ot_anchor_cache_dispose(cache) = let val+ ~OtAnchorCache(rows,count,filled)=cache in arrayptr_free(rows) end

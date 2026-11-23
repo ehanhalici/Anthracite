@@ -14,13 +14,17 @@ staload "data_font/opentype/position/gpos_cursive_types.sats"
 staload "data_font/opentype/position/gpos_cursive.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/position/gpos_cursive_work.sats"
-fun anchors(b: !Buf,s: OtSpan,c: OtCoverageInfo,count: int,floor: int,glyphs: int): GposCursiveRead =
-  if ine(c.total,count) then CursiveRejected(ot_error(OtCoverageIndex(),s)) else let
+fun anchors{t:nat}(b: !Buf,s: OtSpan,c: OtCoverageInfoOf(t),count: int,floor: int,glyphs: int): GposCursiveRead = let
+  val k=airlock_nat(count)
+in if c.total = k then let
     var fields: Buf=gpos_cursive_fields(count)
     val read=ot_anchor_cache_read(b,s,fields,floor,AnchorOptional())
     val ()=buf_free(fields)
   in case+ read of | ~AnchorCacheRejected(e) => CursiveRejected(e)
-    | ~AnchorCacheAccepted(cache) => CursiveAccepted(GposCursive(c,glyphs,cache)) end
+    | ~AnchorCacheAccepted(cache) =>
+      if ot_anchor_cache_count(cache) = c.total+c.total then CursiveAccepted(GposCursive(c,glyphs,cache))
+      else let val ()=ot_anchor_cache_dispose(cache) in CursiveRejected(ot_error(OtReference(),s)) end end
+  else CursiveRejected(ot_error(OtCoverageIndex(),s)) end
 fun coverage(b: !Buf,s: OtSpan,count: int,glyphs: int): GposCursiveRead = let
   val floor=iadd(6,imul(count,4))
   val child=ot_optional_child(s,ot_u16(b,s,2),floor)

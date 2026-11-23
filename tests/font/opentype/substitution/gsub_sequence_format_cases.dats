@@ -17,16 +17,19 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
+(* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
+fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
+  if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
 
 implement sequence_fixture() = ot_fixture_words("0001 000A 0002 0012 001A 0001 0002 0002 0005 0003 0007 0000 0007 0001 0004")
 fun view(b: !Buf,v: GsubSequenceView,input: int): int =
   if ieq(input,2) then
     if not(v.matched) orelse ine(v.count,3) then 1
-    else if ine(gsub_sequence_glyph(b,v,0),7) orelse ine(gsub_sequence_glyph(b,v,1),0) orelse
-      ine(gsub_sequence_glyph(b,v,2),7) then 1 else 0
+    else if ine(seq_glyph(b,v,0),7) orelse ine(seq_glyph(b,v,1),0) orelse
+      ine(seq_glyph(b,v,2),7) then 1 else 0
   else if ieq(input,5) then
     if not(v.matched) orelse ine(v.count,1) then 1
-    else if ine(gsub_sequence_glyph(b,v,0),4) then 1 else 0
+    else if ine(seq_glyph(b,v,0),4) then 1 else 0
   else if v.matched orelse ine(v.count,0) then 1 else 0
 fun queries {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,t: !GsubSequences(kind),input: int,total: int): int =
   if n = 0 then total else let val v=gsub_sequences_query(b,t,input) in
