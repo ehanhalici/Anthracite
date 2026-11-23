@@ -82,17 +82,17 @@ fun clip_attempts{k:nat} .<k>. (left: int(k), p: !Plat, data: ptr, n: int, dst: 
 in if left <= 1 then outcome else if outcome_retry(outcome) then clip_attempts(left - 1, p, data, n, dst) else outcome end
 
 (* The received bytes (n of them, inside the capacity c) equal the text. *)
-fun same_text_from {c,n,i:nat | n <= c; i <= n} .<n-i>. (b: !BufN(c), n: int(n), s: string, i: int(i)): int =
+fun same_text_from {c,n,i:nat | n <= c; i <= n} .<n-i>. (b: !BufN(c), n: int(n), s: string, i: int(i)): [r:nat | r <= 1] int(r) =
   if i >= n then 1
   else if bufn_get(b, i) <> c_str_byte(s, i) then 0
   else same_text_from(b, n, s, i + 1)
 
-fun clip_match {c:nat} (b: !BufN(c), s: string): int = let
+fun clip_match {c:nat} (b: !BufN(c), s: string): [r:nat | r <= 1] int(r) = let
   val len = bufn_len(b)
   val m = airlock_int(c_strlen(s))
 in if m = len then same_text_from(b, len, s, 0) else 0 end
 
-fun clip_result {c:nat} (received: bool, b: !BufN(c), s: string): int =
+fun clip_result {c:nat} (received: bool, b: !BufN(c), s: string): [r:nat | r <= 1] int(r) =
   if received then clip_match(b, s) else 0
 
 (* One pending event per step; the step budget is the same as the wait's. *)

@@ -38,8 +38,9 @@ fun tabs_cmd(ts: Tabs, idx: int, cmd: Cmd): Tabs
 fun tabs_ins(ts: Tabs, idx: int, p: ptr, n: int): Tabs
 fun tabs_ins_buf(ts: Tabs, idx: int, b: !Buf, n: int): Tabs
 fun tabs_scroll(ts: Tabs, idx: int, dv: int, lim: int): Tabs
-(* The scroll offset of tab idx in pixels; 0 when there is no such tab. *)
-fun tabs_get_scroll(ts: !Tabs, idx: int): int
+(* The scroll offset of tab idx in pixels; 0 when there is no such tab. Every scroll writer clamps at 0 except
+   tabs_append, so a negative stored offset (a corrupt session file) is logged and read as 0. *)
+fun tabs_get_scroll(ts: !Tabs, idx: int): [s:nat] int(s)
 fun tabs_set_scroll(ts: Tabs, idx: int, sc: int): Tabs
 fun tabs_set_caret(ts: Tabs, idx: int, c: int): Tabs
 fun tabs_get_path(ts: !Tabs, idx: int, dst: &Buf >> _): void

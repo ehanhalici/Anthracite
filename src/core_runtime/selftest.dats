@@ -147,7 +147,7 @@ fun self_poll_ms(p: !Plat): int =
 
 implement runtime_selftest_memory_check(before) = let
   val after = mem_live()
-  val ok: int = if ieq(before, after) then 1 else 0
+  val ok: [r:nat | r <= 1] int(r) = if ieq(before, after) then 1 else 0
   val () = print("event=selftest_memory before_bytes=")
   val () = print_int(before)
   val () = print(" after_bytes=")
@@ -177,7 +177,7 @@ implement runtime_selftest(p, r, started_at) = let
   val () = print_budget_metrics(elapsed, rss, live, waited, clip_result, poll_ok, rss_ok)
   val () = font_free(f)
   val () = plat_stop(p)
-  val all_ok = if ieq(core_ok, 1) andalso ieq(clip_result, 1) andalso ieq(poll_ok, 1) andalso ieq(rss_ok, 1) then 1 else 0
+  val all_ok: [r:nat | r <= 1] int(r) = if ieq(core_ok, 1) andalso ieq(clip_result, 1) andalso ieq(poll_ok, 1) andalso ieq(rss_ok, 1) then 1 else 0
   val () = if ieq(all_ok, 0) then println! ("event=selftest status=failed") else ()
 in
   all_ok

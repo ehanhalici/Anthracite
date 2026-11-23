@@ -262,11 +262,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [unjustified_clamps]
 
 [bare_int_returns]
-"src/core_runtime/application.sats" = 1
-"src/core_runtime/clipboard.sats" = 1
-"src/core_runtime/selftest.sats" = 2
-"src/ui_workspace/render/ui_render.sats" = 3
-"src/ui_workspace/tabs/ui_tab.sats" = 1
 "tests/font/atlas/font_glyph_id_contracts.sats" = 7
 "tests/font/glyph/context/glyph_context_arena_contracts.sats" = 3
 "tests/font/glyph/core/glyph_ligation_contracts.sats" = 5

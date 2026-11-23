@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/int_kinds.sats"
 staload "flag.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "core_render/render.sats"
@@ -72,10 +73,10 @@ fun tabs_point_was_raw(ts: !Tabs, idx: int, y: int, oy: int, lh: int, viewmode: 
 fun caret_xy{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _, cx: &int >> _, cy: &int >> _): void
 fun line_quote_prefix{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, le: int): [w:nat] int(w)
 fun font_arrow_w(f: !Font, r: !Rend): [w:nat] int(w)
-(* Screen x coordinates: signed, a column near the left edge puts them left of the pane. *)
-fun arrow_pos_x(f: !Font, r: !Rend, colx: int): int
-fun gutter_num_end_x(f: !Font, r: !Rend, colx: int): int
-fun editor_colx(f: !Font, r: !Rend, ox: int, pw: int): int
+(* Screen x coordinates: ScreenX, signed (a column near the left edge puts them left of the pane). *)
+fun arrow_pos_x(f: !Font, r: !Rend, colx: int): ScreenX
+fun gutter_num_end_x(f: !Font, r: !Rend, colx: int): ScreenX
+fun editor_colx(f: !Font, r: !Rend, ox: int, pw: int): ScreenX
 fun editor_colw(f: !Font, r: !Rend, ox: int, pw: int): [w:nat] int(w)
 fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
 fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
