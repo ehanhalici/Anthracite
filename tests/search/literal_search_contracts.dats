@@ -23,7 +23,7 @@ fun checked(pattern: LiteralPattern,text: !Buf,count: int,first: int,finish: int
     var ranges=buf_make(0)
     val found=literal_collect(pattern,text,ranges,32)
     val start=read_word(ranges,LITERAL_RANGE_START)
-    val stop=read_word(ranges,iadd(imul(imax(0,isub(found,1)),LITERAL_RANGE_WORDS),LITERAL_RANGE_FINISH))
+    val stop=read_word(ranges,iadd(imul(isub(found,1),LITERAL_RANGE_WORDS),LITERAL_RANGE_FINISH))
     val ()=literal_pattern_free(pattern)
     val ()=buf_free(ranges)
 in if ieq(found,count) andalso (ieq(count,0) orelse (ieq(start,first) andalso ieq(stop,finish))) then 0 else 1 end

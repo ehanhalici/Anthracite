@@ -32,7 +32,8 @@ fun cluster{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,d: &Doc >> Doc,b: !Buf,
     val ()=doc_set_caret_move(d,i) val ()=edit(f,d,SourceRight(),scratch) val right=caret(d,stop,stop)
   in cluster(fuel-1,f,d,b,start,stop,iadd(i,1),scratch,iadd(acc,errors+left+right)) end
 fun cluster_checked(count: int,f: !Font,d: &Doc >> Doc,b: !Buf,start: int,stop: int,scratch: &Buf >> Buf): int = let val n=airlock_int(count) in
-  if n >= 0 then cluster(n,f,d,b,start,stop,iadd(start,1),scratch,0) else 1 end
+  (* the stop position is never before the start: an inverted pair (count below one) is a failure *)
+  if n > 0 then cluster(n,f,d,b,start,stop,iadd(start,1),scratch,0) else 1 end
 fun steps{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,d: &Doc >> Doc,b: !Buf,
   positions: List0_vt(int),start: int,scratch: &Buf >> _,acc: int): int =
   if fuel = 0 then iadd(acc,let val ()=list_vt_free(positions) in 1 end) else case+ positions of | ~list_vt_nil() => acc | ~list_vt_cons(stop,tail) => let
@@ -40,7 +41,7 @@ fun steps{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,d: &Doc >> Doc,b: !Buf,
     val ()=edit(f,d,SourceLeft(),scratch) val left=caret(d,start,start)
     val ()=edit(f,d,SourceSelectRight(),scratch) val shifted=caret(d,stop,start)
     val ()=edit(f,d,SourceSelectLeft(),scratch) val reversed=caret(d,start,start)
-    val inside=cluster_checked(iadd(imax(0,isub(stop,start)),1),f,d,b,start,stop,scratch)
+    val inside=cluster_checked(iadd(isub(stop,start),1),f,d,b,start,stop,scratch)
   in steps(fuel-1,f,d,b,tail,stop,scratch,iadd(acc,right+left+shifted+reversed+inside)) end
 fun steps_checked(count: int,f: !Font,d: &Doc >> Doc,b: !Buf,positions: List0_vt(int),scratch: &Buf >> Buf): int = let val n=airlock_int(count) in
   if n >= 0 then steps(n,f,d,b,positions,0,scratch,0) else let val ()=list_vt_free(positions) in 1 end end

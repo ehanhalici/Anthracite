@@ -89,11 +89,15 @@ fun scenario_frames(s: int): int = if ieq(s,SCENARIO_WHEEL) then WHEEL_FRAME_SAM
 fun jump_scroll(step: int,maximum: int): int =
   if ieq(step,isub(SCROLL_FRAME_SAMPLES/2,1)) then maximum
   else imul(idiv(maximum,isub(SCROLL_FRAME_SAMPLES/2,1)),step)
+(* The document must be taller than the view for the scroll scenarios to mean anything: a shorter one is a broken fixture. *)
+fun scroll_range{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let val range=isub(doc_layout_cache_height(d),view_height()) in
+  if ige(range,0) then range
+  else let val ()=println!("event=test_fixture status=rejected reason=document_shorter_than_view range=",range) in exit(1) end end
 fun scroll_at(s: int,k: int,maximum: int): int =
   if ieq(s,SCENARIO_WHEEL) then let
     val half=WHEEL_FRAME_SAMPLES/2
     val offset=if ilt(k,half) then iadd(k,1) else isub(WHEEL_FRAME_SAMPLES,k)
-  in imax(0,imin(maximum,iadd(idiv(maximum,2),imul(WHEEL_STEP_PIXELS,offset)))) end
+  in imin(maximum,iadd(idiv(maximum,2),imul(WHEEL_STEP_PIXELS,offset))) end
   else if ieq(s,SCENARIO_PAGE) then imin(maximum,imul(iadd(k,1),view_height()))
   else jump_scroll(imod(k,SCROLL_FRAME_SAMPLES/2),maximum)
 
@@ -150,7 +154,7 @@ fun settle{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !Plat,d:
 fun prewarm{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Buf,
   cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,index: int): void =
   if left = 0 then () else let
-    val maximum=imax(0,isub(doc_layout_cache_height(d),view_height()))
+    val maximum=scroll_range(d)
     val scroll=jump_scroll(index,maximum)
     val ()=sample(f,r,p,d,vault,cache,scratch,mode,SCENARIO_JUMP,PREWARM_SAMPLE_INDEX,scroll)
     val ()=settle(SETTLE_FRAME_LIMIT,f,r,p,d,vault,cache,scratch,mode,SCENARIO_JUMP,PREWARM_SAMPLE_INDEX,scroll)
@@ -172,7 +176,7 @@ fun frames{nD1,tD1:nat}(f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !B
   val ()=sample(f,r,p,d,vault,cache,scratch,mode,scenario,1,0)
   val ()=sample(f,r,p,d,vault,cache,scratch,mode,scenario,2,0)
   val ()=if ieq(scenario,SCENARIO_JUMP) then prewarm(SCROLL_FRAME_SAMPLES/2,f,r,p,d,vault,cache,scratch,mode,0)
-  val maximum=imax(0,isub(doc_layout_cache_height(d),view_height()))
+  val maximum=scroll_range(d)
 in scrolling_checked(scenario_frames(scenario),f,r,p,d,vault,cache,scratch,mode,scenario,maximum) end
 
 fun benchmark(f: !Font,r: !Rend,p: !Plat,path: string,root: string,mode: ViewMode,scenario: int): bool = let
