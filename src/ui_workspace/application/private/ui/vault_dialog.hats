@@ -74,7 +74,7 @@ fun vault_row_lines(f: !Font, r: !Rend, s: &App_record, list_w: int, vi: int): i
   var pbuf = buf_make(DRAW_VAULT_ITEM_PBUF_INITIAL_BYTES)
   val () = vault_row_fill(s, vi, nbuf, pbuf)
   val plen = buf_len(pbuf)
-  val lines = vault_path_lines_loop(airlock_nat(VAULT_DIALOG_MAX_PATH_LINES), f, r, pbuf, plen, 0, vault_path_text_width(list_w), 0)
+  val lines = vault_path_lines_loop(VAULT_DIALOG_MAX_PATH_LINES, f, r, pbuf, plen, 0, vault_path_text_width(list_w), 0)
   val () = buf_free(nbuf)
   val () = buf_free(pbuf)
 in
@@ -100,7 +100,7 @@ fun vault_fit_rows {n:nat} .<n>. (
   end
 
 fun vault_fit_visible(f: !Font, r: !Rend, s: &App_record, list_w: int, lh: int, avail: int): VaultFit =
-  if igt(s.vcnt, 0) then vault_fit_rows(airlock_nat(VAULT_DIALOG_MAX_ROWS), f, r, s, list_w, lh, 0, 0, avail)
+  if igt(s.vcnt, 0) then vault_fit_rows(VAULT_DIALOG_MAX_ROWS, f, r, s, list_w, lh, 0, 0, avail)
   else @{rows= 0, used= iadd(lh, imul(VAULT_DIALOG_ROW_PADDING, 2))}
 
 fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: int, h: int): VaultGeo = let
@@ -147,8 +147,14 @@ fun vault_row_top_loop {n:nat} .<n>. (
     vault_row_top_loop(left - 1, f, r, s, g, iadd(j, 1), next)
   end
 
-fun vault_row_top(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, vi: int): int =
-  vault_row_top_loop(airlock_nat(imax(0, vi)), f, r, s, g, 0, g.rows_y)
+fun vault_row_top(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, vi: int): int = let
+  val [k:int] k = airlock_int(vi)
+in
+  if k >= 0 then vault_row_top_loop(k, f, r, s, g, 0, g.rows_y)
+  else let
+    val () = println! ("event=vault_row_top status=rejected reason=negative_row_index")
+  in g.rows_y end
+end
 
 (* ---- Çizim ---- *)
 
@@ -176,6 +182,7 @@ fun draw_vault_path_lines {n:nat} .<n>. (
     in
       buf_free(tmp)
     end else let
+      (* why: the drawn width is not needed after painting *)
       val () = seen_int(font_draw(f, r, x, y, buf_ptr(tmp), fit, col_muted()))
       val () = buf_free(tmp)
     in
@@ -190,7 +197,7 @@ fun draw_vault_row_texts(f: !Font, r: !Rend, g: VaultGeo, x: int, y: int, w: int
   val icon_y = iadd(ty, idiv(isub(g.lh, VAULT_DIALOG_ICON_SIZE), 2))
   val () = ui_draw_icon(f, r, UI_ICON_FOLDER, iadd(x, 16), icon_y, VAULT_DIALOG_ICON_SIZE, (if is_current then col_accent_hi() else col_muted()))
   val () = ui_draw_fitted_buf(f, r, tx, ty, tw, g.lh, 0, 0, Off, name, (if is_current then col_white() else col_text()))
-  val () = draw_vault_path_lines(airlock_nat(VAULT_DIALOG_MAX_PATH_LINES), f, r, path, buf_len(path), 0, tx, iadd(ty, g.lh), tw, g.lh)
+  val () = draw_vault_path_lines(VAULT_DIALOG_MAX_PATH_LINES, f, r, path, buf_len(path), 0, tx, iadd(ty, g.lh), tw, g.lh)
 in
   if is_current then ui_draw_icon(f, r, UI_ICON_CHECK, isub(iadd(x, w), VAULT_DIALOG_CHECK_INSET), icon_y, VAULT_DIALOG_ICON_SIZE, col_accent_hi()) else ()
 end
@@ -241,7 +248,9 @@ in
   if ile(g.rows, 0) then
     draw_s(f, r, iadd(g.mx, g.list_x), iadd(g.my, iadd(g.rows_y, VAULT_DIALOG_ROW_PADDING)), "Henüz kayıtlı kasa yok.", col_muted())
   else let
-    val () = draw_vault_rows(airlock_nat(g.rows), f, r, s, g, 0)
+    val [k:int] k = airlock_int(g.rows)
+    val () = if k >= 0 then draw_vault_rows(k, f, r, s, g, 0)
+      else println! ("event=draw_vault_rows status=rejected reason=negative_row_count")
   in
     draw_vault_overflow(f, r, g)
   end

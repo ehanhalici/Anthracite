@@ -46,7 +46,7 @@ fun selftest_search_click(s: &App_record >> _,f: !Font,r: !Rend): bool = let
   val g=s.search_layout val second=iadd(g.resultsTop,imul(2,g.rowHeight))
   val old=s.tabs val ()=s.tabs := TNil()
   val clicked=handle_search_click(s,old,40,iadd(second,1)) val empty=s.tabs val ()=s.tabs := clicked val ()=tabs_free(empty)
-  val line=s.jump_line val col=s.jump_col val ()=draw_editor_panes(f,r,s,280,520,800,600,font_line_h(f))
+  val line=s.jump_line val col=s.jump_col val ()=draw_editor_panes(f,r,s,280,520,800,600)
   val jumped=case+ s.tabs of | TNil() => false | TCons(doc,path,title,scroll,rest) => let
     var fst: int = 0
     var fen: int = 0

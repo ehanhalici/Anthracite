@@ -55,11 +55,12 @@ end
 
 fun selftest_files(root: string): int = let
   val sub = selftest_fixture_path(root, "sub")
-  val () = seen_int(fs_mkdir(buffer_c_string(sub)))
+  val made = fs_mkdir(buffer_c_string(sub))
+  val () = if ieq(made, 0) then () else println! ("event=selftest_fixture status=failed reason=mkdir_failed")
   val src = selftest_fixture_path(root, "move.md")
   var one = buf_make(4)
   val () = buffer_append_string(one, "x\n")
-  val () = seen_int(write_text(src, one))
+  val wrote = write_text(src, one)
   val dstp = selftest_fixture_path(root, "sub/move.md")
   val move_ok = selftest_move_ops(sub, src, dstp)
   val tree_ok = selftest_session_check_tree()
@@ -68,7 +69,7 @@ fun selftest_files(root: string): int = let
   val () = buf_free(sub); val () = buf_free(src)
   val () = buf_free(one); val () = buf_free(dstp)
 in
-  (if ieq(move_ok, 1) andalso ieq(tree_ok, 1) andalso ieq(sess_ok, 1) andalso ieq(prefs_ok, 1) then 1 else 0)
+  (if ieq(wrote, 1) andalso ieq(move_ok, 1) andalso ieq(tree_ok, 1) andalso ieq(sess_ok, 1) andalso ieq(prefs_ok, 1) then 1 else 0)
 end
 
 fun selftest_draw_doc{nD1,tD1:nat}(fnt: !Font, r: !Rend, doc: !DocOf(nD1, tD1), vault: !Buf, cache: &Cache >> _, scratch: &Buf >> _): void = let
@@ -80,6 +81,7 @@ fun selftest_draw_doc{nD1,tD1:nat}(fnt: !Font, r: !Rend, doc: !DocOf(nD1, tD1), 
   val () = font_set_px(fnt, 80)
   var t = buf_make(16); val () = buffer_append_string(t, "Baslik")
   val tlen = buf_len(t)
+  (* why: the drawn width is not needed after painting *)
   val () = seen_int(font_draw_scaled_buf(fnt, r, 20, 20, t, tlen, col_heading(), 7, 4))
   val () = buf_free(t)
   val () = font_set_px(fnt, 16)
@@ -132,7 +134,7 @@ fun selftest_widgets_b(fnt: !Font, r: !Rend): void = let
 in
 end
 
-fun selftest_draw(r: !Rend, doc: Doc, cache0: Cache, vault: Buf, scratch0: Buf): void = let
+fun selftest_draw(r: !Rend, doc: Doc, cache0: Cache, vault: Buf, scratch0: Buf): int = let
   val fnt = font_open()
   val _ = workspace_font_start(fnt)
   val () = rend_begin(r, 800, 600)
@@ -141,16 +143,17 @@ fun selftest_draw(r: !Rend, doc: Doc, cache0: Cache, vault: Buf, scratch0: Buf):
   val () = selftest_draw_doc(fnt, r, doc, vault, cache, scratch)
   val () = selftest_widgets_a(fnt, r, scratch)
   val () = selftest_widgets_b(fnt, r)
-  val () = seen_int(selftest_nav_and_scroll(fnt, r))
+  val nav_ok = selftest_nav_and_scroll(fnt, r)
   val () = font_free(fnt)
   val () = doc_free(doc)
   val () = cache_free(cache)
   val () = buf_free(vault)
   val () = buf_free(scratch)
 in
+  nav_ok
 end
 
-fun selftest_report(search_ok: Toggle, flow_ok: Toggle, ih: int, chrome_ok: Toggle, files_ok: Toggle): int = let
+fun selftest_report(search_ok: Toggle, flow_ok: Toggle, ih: int, chrome_ok: Toggle, files_ok: Toggle): [r:nat | r <= 1] int(r) = let
   val () = print("ui search=")
   val () = print_int(toggle_int(search_ok))
   val () = print(" flow=")
@@ -271,16 +274,15 @@ fun chk_tabs_width_m {n:nat} .<n>. (
     else false
   end
 
-fun chk_span_proof_one(bw: int, pl: int, pr: int): bool = let
-  val bwn = airlock_nat(imax(0, bw))
-  val (pf_span | off, cw) = ui_inner_span(bwn, airlock_nat(imax(0, pl)), airlock_nat(imax(0, pr)))
+fun chk_span_proof_one{bw,pl,pr:nat}(bw: int(bw), pl: int(pl), pr: int(pr)): bool = let
+  val (pf_span | off, cw) = ui_inner_span(bw, pl, pr)
   prval SpanFits() = pf_span
   val off_g = airlock_int0(off)
   val cw_g = airlock_int0(cw)
   val dx = ui_align_in_span(cw, cw, true)
   val dx_g = airlock_int0(dx)
 in
-  ige(off_g, 0) andalso ige(cw_g, 0) andalso ile(iadd(off_g, cw_g), bw) andalso ieq(dx_g, 0)
+  ige(off_g, 0) andalso ige(cw_g, 0) andalso ile(iadd(off_g, cw_g), airlock_int0(bw)) andalso ieq(dx_g, 0)
 end
 
 fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: int): bool = let
@@ -307,7 +309,7 @@ fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: int): bool = let
     andalso chk_fit_str_all_w(fnt, r, "Düz metin olarak yapıştır")
     andalso chk_fit_str_all_w(fnt, r, "Kasayı Değiştir")
     andalso chk_fit_str_all_w(fnt, r, "Çok Uzun Türkçe Sekme Başlığı Örneği")
-  val tab_ok = chk_tabs_width_m(airlock_nat(20), fnt, r, 1)
+  val tab_ok = chk_tabs_width_m(20, fnt, r, 1)
   val span_ok =
     chk_span_proof_one(0, 8, 8)
     andalso chk_span_proof_one(10, 8, 8)
@@ -343,8 +345,8 @@ implement app_selftest(r, root) = let
   val contain_ok = selftest_ui_containment(r)
   val files_ok = if ieq(selftest_files(root),1) andalso editor_fsm_selftest()
     andalso ieq(selftest_embed_navigation(root),1) then 1 else 0
-  val () = selftest_draw(r, doc, cache, vault, scratch)
+  val nav_ok = selftest_draw(r, doc, cache, vault, scratch)
   val () = buf_free(d1)
 in
-  selftest_report(toggle_of(ieq(search_ok, 1)), toggle_of(ieq(flow_ok, 1) andalso ieq(lp_ok, 1)), ih, toggle_of(ieq(chrome_ok, 1) andalso ieq(contain_ok, 1)), toggle_of(ieq(files_ok, 1)))
+  selftest_report(toggle_of(ieq(search_ok, 1)), toggle_of(ieq(flow_ok, 1) andalso ieq(lp_ok, 1)), ih, toggle_of(ieq(chrome_ok, 1) andalso ieq(contain_ok, 1) andalso ieq(nav_ok, 1)), toggle_of(ieq(files_ok, 1)))
 end

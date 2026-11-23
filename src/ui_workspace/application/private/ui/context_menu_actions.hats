@@ -22,9 +22,6 @@ fun menu_hover_update(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w
     end
   end
 
-fun seen_bool(b: bool): void =
-  if b then () else ()
-
 (* Markdown edits: every one changes the buffer, then syncs the virtual file. *)
 fun md_synced(ts: Tabs, idx: int): Tabs = let val () = tabs_sync_vfs(ts, idx) in ts end
 
@@ -139,7 +136,8 @@ in
     val () = if ilt(s.active, 0) orelse ige(s.active, n) then s.active := 0 else ()
     val () = if ilt(s.righti, 0) orelse ige(s.righti, n) then s.righti := 0 else ()
     val () = validate_panes_len(s, n)
-    val () = seen_bool(do_delete_in_vault(s.vault, cur, is_d))
+    val deleted = do_delete_in_vault(s.vault, cur, is_d)
+    val () = if deleted then () else println! ("event=tree_delete status=failed reason=not_deleted")
     val () = (s.sel := ~1; s.menu_tree_idx := ~1; s.treedirty := On; s.search_catalog_ready := false)
     val () = buf_free(cur)
   in

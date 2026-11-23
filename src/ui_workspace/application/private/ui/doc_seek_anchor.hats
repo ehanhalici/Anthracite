@@ -6,8 +6,12 @@ fun doc_seek_anchor_run{nD1,tD1:nat} {k:nat} .<k>. (
   else if doc_seek_sub_at(d, n, a, al, i, 0) then i
   else doc_seek_anchor_run(left - 1, d, n, a, al, iadd(i, 1))
 
-fun doc_seek_anchor_with_fuel{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int, a: !Buf, al: int, i: int): int =
-  doc_seek_anchor_run(airlock_nat(imax(0, iadd(isub(isub(n, al), i), 1))), d, n, a, al, i)
+fun doc_seek_anchor_with_fuel{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int, a: !Buf, al: int, i: int): int = let
+  val [left:int] left = airlock_int(iadd(isub(isub(n, al), i), 1))
+in
+  (* No start position left to try is the empty range: not found. *)
+  if left >= 0 then doc_seek_anchor_run(left, d, n, a, al, i) else ~1
+end
 
 fun doc_jump_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), anchor: &Buf >> _, cur_sc: int): int = let
   val alen = buf_len(anchor)

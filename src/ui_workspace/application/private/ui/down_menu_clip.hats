@@ -34,15 +34,18 @@ in
 end
 
 fun tab_pane_del_at(b: &Buf >> _, ti: int): void = let
-  val n = buf_len(b)
+  val [n:int] n = airlock_int(buf_len(b))
+  val [t:int] t = airlock_int(ti)
 in
-  if ti >= 0 andalso ti < n then let
+  if t < 0 then ()
+  else if t >= n then ()
+  else let
     val () = buf_index_var(b)
-    val () = tab_pane_shift_span(b, ti)
+    val () = tab_pane_shift_span(b, t)
     val () = buf_unindex_var(b)
-    val () = buf_truncate(b, airlock_nat(isub(n, 1)))
+    val () = buf_truncate(b, n - 1)
   in
-  end else ()
+  end
 end
 
 fun down_menu_close(s: &App_record >> _, ts2: !Tabs, ti: int): void = let
@@ -202,7 +205,8 @@ fun search_result_click(s: &App_record >> _, ts: Tabs, row: int, x: int): Tabs =
   if ilt(row, 0) orelse ige(row, s.hn) then ts
   else if search_row_is_header(s.hmeta, row) then (
     if ilt(x, iadd(SEARCH_LEFT_PIXELS, 20)) then let
-      val _ = search_toggle_group(s.hmeta, s.ixq, row)
+      val toggled = search_toggle_group(s.hmeta, s.ixq, row)
+      val () = if toggled then () else println! ("event=search_toggle_group status=failed reason=not_a_group_header")
     in
       ts
     end else let

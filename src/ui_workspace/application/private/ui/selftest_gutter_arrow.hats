@@ -249,9 +249,11 @@ end
 fun selftest_move_ops(sub: !Buf, src: !Buf, dstp: !Buf): int = let
   val mv = fs_rename(buffer_c_string(src), buffer_c_string(dstp))
   val moved = fs_exists(buffer_c_string(dstp))
-  val () = seen_int(fs_unlink(buffer_c_string(dstp)))
+  val unlinked = fs_unlink(buffer_c_string(dstp))
+  val () = if ieq(unlinked, 0) then () else println! ("event=selftest_cleanup status=failed reason=unlink_failed")
   val gone = fs_exists(buffer_c_string(dstp))
-  val () = seen_int(fs_rmdir(buffer_c_string(sub)))
+  val removed = fs_rmdir(buffer_c_string(sub))
+  val () = if ieq(removed, 0) then () else println! ("event=selftest_cleanup status=failed reason=rmdir_failed")
 in
   (if ieq(mv, 0) andalso ieq(moved, 1) andalso ieq(gone, 0) then 1 else 0)
 end

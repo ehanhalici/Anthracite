@@ -12,9 +12,14 @@ fun vault_row_at_loop {n:nat} .<n>. (
   end
 
 fun vault_row_at(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, x: int, y: int): int =
-  if ige(x, vault_row_x(g)) andalso ilt(x, iadd(vault_row_x(g), vault_row_w(g))) then
-    vault_row_at_loop(airlock_nat(g.rows), f, r, s, g, 0, iadd(g.my, g.rows_y), y)
-  else ~1
+  if ige(x, vault_row_x(g)) andalso ilt(x, iadd(vault_row_x(g), vault_row_w(g))) then let
+    val [k:int] k = airlock_int(g.rows)
+  in
+    if k >= 0 then vault_row_at_loop(k, f, r, s, g, 0, iadd(g.my, g.rows_y), y)
+    else let
+      val () = println! ("event=vault_row_at status=rejected reason=negative_row_count")
+    in ~1 end
+  end else ~1
 
 fun vault_close_dialog(s: &App_record >> _): void =
   if igt(buf_len(s.vault), 0) then s.vault_select := Off else ()

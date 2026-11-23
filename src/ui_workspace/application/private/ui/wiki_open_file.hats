@@ -253,10 +253,16 @@ fun key_dispatch(ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scr
 fun row_if(tree: !Buf, meta: &Buf >> _, sel: int, cur: &Buf >> _, go: Toggle): void =
   if is_on(go) then row_path(tree, meta, sel, cur) else buffer_preserve(cur)
 
+fun append_cwd(dir: &Buf >> _, cwd: !Buf, count: int): void =
+  if count > 0 then buffer_append_string(dir, buf_cstr(cwd))
+  else let
+    val () = buffer_preserve(dir)
+  in println! ("event=fill_dir_cwd status=failed reason=cwd_unavailable") end
+
 fun fill_dir_cwd(dir: &Buf >> _): void = let
   var cwd_buf = buf_make(FILL_DIR_CWD_CWD_BUF_INITIAL_BYTES)
-  val () = seen_int(c_cwd_buf(cwd_buf, 511))
-  val () = buffer_append_string(dir, buf_cstr(cwd_buf))
+  val count = c_cwd_buf(cwd_buf, 511)
+  val () = append_cwd(dir, cwd_buf, count)
 in
   buf_free(cwd_buf)
 end

@@ -10,11 +10,7 @@ fun fill_dir(dir: &Buf >> _, cur: !Buf, vault: !Buf, use_dir: Toggle, sel: int):
   in
     buffer_append_range(dir, cur, 0, n)
   end else if ige(sel, 0) andalso igt(buf_len(cur), 0) then fill_dir_from_dirname(dir, cur, vault)
-  else let
-    val () = seen_buf(cur)
-  in
-    fill_dir_vault_or_cwd(dir, vault)
-  end
+  else fill_dir_vault_or_cwd(dir, vault)
 
 fun copy_if(ts: !Tabs, idx: int, clip: &Buf >> _, go: Toggle): void =
   if is_on(go) then tabs_copy(ts, idx, clip) else buffer_preserve(clip)
@@ -160,8 +156,12 @@ fun strip_into_run {k:nat} .<k>. (left: int(k), src: !Buf, dst: &Buf >> _, i: in
     end
   end
 
-fun strip_into(src: !Buf, dst: &Buf >> _, i: int): void =
-  strip_into_run(airlock_nat(imax(0, isub(buf_len(src), i))), src, dst, i)
+fun strip_into(src: !Buf, dst: &Buf >> _, i: int): void = let
+  val [left:int] left = airlock_int(isub(buf_len(src), i))
+in
+  (* Nothing past i is the empty range: nothing to strip. *)
+  if left >= 0 then strip_into_run(left, src, dst, i) else buffer_preserve(dst)
+end
 
 fun clear_span_stripped(doc: &Doc >> Doc, lo: int, hi: int): void = let
   var raw: Buf = buf_make(iadd(isub(hi, lo), 2))

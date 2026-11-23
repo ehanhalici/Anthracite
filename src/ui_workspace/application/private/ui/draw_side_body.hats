@@ -76,17 +76,8 @@ fun ensure_chrome(f: !Font, r: !Rend, s: &App_record >> _): void =
     s.menuw := menu_width(f, r)
   end
 
-fun topbar_btn_x(idx: int, btnw: int): int = let
-  val () = seen_int(btnw)
-in
+fun topbar_btn_x(idx: int): int =
   iadd(UI_TOPBAR_LEFT_PAD, imul(idx, iadd(UI_TOPBAR_ICON_SZ, UI_TOPBAR_ICON_GAP)))
-end
-
-fun topbar_tab_start_x(btnw: int): int = let
-  val () = seen_int(btnw)
-in
-  124
-end
 
 fun topbar_mode_btn_x(w: int, modew: int): int =
   isub(w, iadd(modew, 10))
@@ -97,9 +88,9 @@ fun bar_hovered(s: &App_record, x: int, bw: int): bool =
 fun draw_topbar_side_buttons(f: !Font, r: !Rend, s: &App_record): void = let
   val bw = s.btnw
   val iy = idiv(isub(s.tb_h, bw), 2)
-  val x1 = topbar_btn_x(0, bw)
-  val x2 = topbar_btn_x(1, bw)
-  val x3 = topbar_btn_x(2, bw)
+  val x1 = topbar_btn_x(0)
+  val x2 = topbar_btn_x(1)
+  val x3 = topbar_btn_x(2)
   val () = ui_icon_only_button(f, r, UI_ICON_SIDEBAR, x1, iy, bw, toggle_of(is_side_files(s.side)), toggle_of(bar_hovered(s, x1, bw)))
   val () = ui_icon_only_button(f, r, UI_ICON_SEARCH, x2, iy, bw, toggle_of(is_side_search(s.side)), toggle_of(bar_hovered(s, x2, bw)))
   val () = ui_icon_only_button(f, r, UI_ICON_SETTINGS, x3, iy, bw, toggle_of(is_side_config(s.side)), toggle_of(bar_hovered(s, x3, bw)))
@@ -115,7 +106,6 @@ fun draw_topbar_chrome(f: !Font, r: !Rend, s: &App_record, w: int): void = let
     if not(is_side_none(s.side)) andalso ige(s.sidew, 124) then ui_divider(r, isub(s.sidew, 1), 0, th, Vertical)
     else ui_divider(r, 118, 8, isub(th, 16), Vertical)
 in
-  seen_int(w)
 end
 
 fun draw_chord_badge_buf(f: !Font, r: !Rend, th: int, bx: int, cb: !Buf): void = let
@@ -258,8 +248,7 @@ in
   ts
 end
 
-fun draw_editor_panes(f: !Font, r: !Rend, s: &App_record >> _, ox: int, half: int, w: int, h: int, lh: int): void = let
-  val () = seen_int(lh)
+fun draw_editor_panes(f: !Font, r: !Rend, s: &App_record >> _, ox: int, half: int, w: int, h: int): void = let
   val ts0 = s.tabs; val () = s.tabs := TNil()
   val ts = consume_editor_jump(s, ts0)
   val mid = iadd(ox, half)
