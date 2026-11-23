@@ -14,7 +14,7 @@ fun isolate_end {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), i: int(i)): [f:nat 
 in if matching < 0 then bidi_count(work) else matching end
 
 fun isolate_direction {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), i: int(i)): EmbeddingDirection = let
-  val level = bidi_first_strong_level(work,iadd(i,1),isolate_end(work,i))
+  val level = bidi_first_strong_level(work,i+1,isolate_end(work,i))
 in if ieq(level,0) then EmbedLeft() else EmbedRight() end
 
 fun apply_override {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: &BidiStatus >> _, i: int(i)): void =

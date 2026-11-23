@@ -8,6 +8,7 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 #include "data_text/private/buf_slot.hats"
+#include "foundation/nat_ix.hats"
 staload "data_text/unicode/unicode_sort.sats"
 
 fun scalar_valid(cp: int): bool =
@@ -61,10 +62,13 @@ fun parsed{k,len:nat | 8*len <= k}(len: int(len), source: !Buf, output: BufN(k))
   val [r:int] count = rows(len,source,output,0,0)
 in if count < 1 then rejected(output) else sorted(output,count) end
 
-implement bidi_mirrors_parse(source) = let
-  val [len:int] len = airlock_nat(buf_len(source))
-  val [k:int] output = alloc(8*len)
-in parsed(len,source,output) end
+implement bidi_mirrors_parse(source) = case+ nat_ix(buf_len(source)) of
+  | ~None_vt() => let
+      val () = println! ("event=bidi_mirrors_parse status=rejected reason=negative_length")
+    in MirrorsRejected(@{failure=MirrorData(),code=0}) end
+  | ~Some_vt(len) => let
+      val [k:int] output = alloc(8*len)
+    in parsed(len,source,output) end
 
 implement bidi_mirrors_load(path) = case+ text_file_read(path) of
   | ~TextFileError(code) => MirrorsRejected(@{failure=MirrorIo(),code=code})
