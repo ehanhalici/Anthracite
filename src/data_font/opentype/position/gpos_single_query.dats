@@ -14,9 +14,12 @@ staload "data_font/opentype/position/gpos_value_cache_types.sats"
 staload "data_font/opentype/position/gpos_single_types.sats"
 staload "data_font/opentype/position/gpos_single.sats"
 implement gpos_single_query(b,table,glyph) = let val+ GposSingle(info,cache)=table in
-  let val c=ot_coverage_index(b,info.coverage,glyph)
-  in if not(c.found) then @{matched=false,value=ot_value_zero()} else let
-    val index=case+ info.encoding of | PositionUniform() => 0 | PositionIndexed() => c.index
-  in @{matched=true,value=ot_value_cache_get(cache,index)} end end end
+  case+ info.encoding of
+  | PositionUniform() => let val c=ot_coverage_index(b,info.coverage,glyph) in
+      if not(c.found) then @{matched=false,value=ot_value_zero()}
+      else @{matched=true,value=ot_value_cache_get(cache,0)} end
+  | PositionIndexed() => case+ ot_coverage_slot(b,info.coverage,glyph) of
+    | ~OtSlotMissing() => @{matched=false,value=ot_value_zero()}
+    | ~OtSlotAt(i) => @{matched=true,value=ot_value_cache_get(cache,i)} end
 implement gpos_single_dispose(table) = let val+ ~GposSingle(info,cache)=table in ot_value_cache_dispose(cache) end
 implement gpos_single_glyphs(table) = let val+ GposSingle(info,cache)=table in info.glyphs end

@@ -32,3 +32,7 @@ fun index_of(b: !Buf,c: OtCoverageInfo,gid: int): int = case+ c.encoding of
 
 implement ot_coverage_index(b,c,gid) = let val index=index_of(b,c,gid) in
   @{found=ige(index,0),index=if ige(index,0) then index else 0} end
+(* The slot is below the total by the parse: a list slot is a probe below the count, a range slot
+   is the validated running total. A slot outside it is answered as a miss, never indexed. *)
+implement ot_coverage_slot(b,c,gid) = let val index=airlock_int(index_of(b,c,gid)) in
+  if index >= 0 then (if index < c.total then OtSlotAt(index) else OtSlotMissing()) else OtSlotMissing() end

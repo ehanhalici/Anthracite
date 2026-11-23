@@ -16,7 +16,7 @@ fun list_valid {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,i: int,previous: int,g
 fun parse_list(b: !Buf,s: OtSpan,count: int,glyphs: int): OtCoverageRead =
   if not(ot_rows_fit(s,4,count,2)) then CoverageRejected(ot_error(OtBounds(),s))
   else if not(list_valid(airlock_nat(count),b,s,0,~1,glyphs)) then CoverageRejected(ot_error(OtOrder(),s))
-  else CoverageAccepted(@{span=s,encoding=OtList(),count=count,total=count})
+  else let val t=airlock_nat(count) in CoverageAccepted(@{span=s,encoding=OtList(),count=count,total=t}) end
 
 fun ranges_count {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,i: int,
   previous: int,total: int,glyphs: int): int =
@@ -30,7 +30,7 @@ fun parse_ranges(b: !Buf,s: OtSpan,count: int,glyphs: int): OtCoverageRead =
     val total=ranges_count(airlock_nat(count),b,s,0,~1,0,glyphs)
   in if ieq(total,~1) then CoverageRejected(ot_error(OtOrder(),s))
     else if ieq(total,~2) then CoverageRejected(ot_error(OtCoverageIndex(),s))
-    else CoverageAccepted(@{span=s,encoding=OtRanges(),count=count,total=total}) end
+    else let val t=airlock_nat(total) in CoverageAccepted(@{span=s,encoding=OtRanges(),count=count,total=t}) end end
 
 fun parse_encoding(b: !Buf,s: OtSpan,glyphs: int): OtCoverageRead =
   case+ ot_encoding_of(ot_u16(b,s,0)) of
