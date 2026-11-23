@@ -25,33 +25,6 @@ static inline int anth_airlock_pos(int n)
   return n;
 }
 
-static inline int anth_airlock_below(int i, int cap)
-{
-  if (i < 0 || i >= cap) {
-    fprintf(stderr, "event=airlock_below status=failed i=%d cap=%d\n", i, cap);
-    abort();
-  }
-  return i;
-}
-
-static inline int anth_airlock_word(int i, int cap)
-{
-  if (i < 0 || cap < 4 || i > (cap - 4) / 4) {
-    fprintf(stderr, "event=airlock_word status=failed i=%d cap=%d\n", i, cap);
-    abort();
-  }
-  return i;
-}
-
-static inline int anth_airlock_span(int lo, int hi)
-{
-  if (lo > hi || (lo < 0 && hi > INT_MAX + lo)) {
-    fprintf(stderr, "event=airlock_span status=failed lo=%d hi=%d\n", lo, hi);
-    abort();
-  }
-  return hi - lo;
-}
-
 /* The only way out of an exhausted budget. _Noreturn is what makes the
    polymorphic ATS primitives (anth_die_box{a}(): a, anth_die_drop) sound: no
    call ever produces the value its type claims. */

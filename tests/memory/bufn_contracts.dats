@@ -21,13 +21,6 @@ fun words_ok(): bool = let
   val ok = ieq(bufn_get32(b, 3), 16909060) andalso ieq(bufn_get(b, 12), 4)
   val () = bufn_free(b)
 in ok end
-fun index_ok(): bool = let
-  val b = bufn_make(CAPACITY)
-  val @(inside, k) = bufn_index(b, 15) val @(outside, _) = bufn_index(b, 16) val @(negative, _) = bufn_index(b, ~1)
-  val () = if inside then bufn_set(b, k, 7) else ()
-  val ok = inside andalso not(outside) andalso not(negative) andalso ieq(bufn_get(b, 15), 7)
-  val () = bufn_free(b)
-in ok end
 (* An owned Buf moves to the indexed view and back without a copy. *)
 fun first_byte{n:nat}(b: !BufN(n)): int = if bufn_capacity(b) > 0 then bufn_get(b, 0) else ~1
 fun round_trip_ok(): bool = let
@@ -39,6 +32,6 @@ in same andalso ieq(second, 66) end
 
 implement main0() = let
   val before = mem_live()
-  val ok = bytes_ok() andalso words_ok() andalso index_ok() andalso round_trip_ok() andalso ieq(before, mem_live())
+  val ok = bytes_ok() andalso words_ok() andalso round_trip_ok() andalso ieq(before, mem_live())
   val () = println!("event=bufn_contracts ok=", ok)
 in if ok then () else exit(1) end

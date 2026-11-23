@@ -75,17 +75,16 @@ sözleşmesinden okunur.
 ### 2.2 Sınır Hava Kilidi ve Çökme Koruması
 
 - ATS üretimi önce `patsopt -tc`, sonra C üretimi üzerinden geçer.
-- Dış tamsayılar `airlock_nat`, `airlock_pos`, `airlock_below`, `airlock_word`,
-  `airlock_span` ve `airlock_i32` kapılarından geçer.
-- **Hava Kilidi Ön Koşul Koruması:** `airlock_nat`, `airlock_below`,
-  `airlock_span` ve `recursion_fuel_available(0)` sözleşme ihlalinde `abort()`
+- Dış tamsayılar `airlock_nat`, `airlock_pos` ve `airlock_i32` kapılarından geçer.
+  Çalışma zamanı indeks denetimi kapısı yoktur (`airlock_below`, `airlock_word`,
+  `airlock_span`, `bufn_index`, `slot_check` silindi; ATS016 bunları yasaklar):
+  her indeks tiple kanıtlanır ya da dış veri bir kez `node_ix`/`text_ix` gibi
+  `Option` döndüren bir ayrıştırıcıdan geçer.
+- **Hava Kilidi Ön Koşul Koruması:** `airlock_nat` sözleşme ihlalinde `abort()`
   çağırarak süreci durdurur. Bu nedenle:
   1. Dinamik uzunluk farkları (`isub(b, a)`) `airlock_nat` içine doğrudan verilmez;
      `imax(0, ...)` veya açık `ile(a, b)` koruması ile sarılır.
-  2. `airlock_below(i, cap)` çağrılmadan önce `0 <= i < cap` (ve `cap > 0`)
-     denetlenir.
-  3. `airlock_span(lo, hi)` çağrılmadan önce `lo <= hi` denetlenir.
-  4. Özyineleme yakıtı yoktur: her döngü gerçek bir metrikle iner. Olay kuyruğu
+  2. Özyineleme yakıtı yoktur: her döngü gerçek bir metrikle iner. Olay kuyruğu
      parti sınırı (`EVENT_DRAIN_BATCH_LIMIT = 64`), ikili arama adım sınırı veya
      metin uzunluğu gibi doğal sayaçlar sıfıra indiğinde `abort()` atmadan
      normal döner; düşmanca girdiye karşı iş bütçeleri açık bir ret döndürür.
@@ -120,7 +119,7 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS013 | Sahip modüller dışında `mem_byte`, `mem_i32`, `mem_ptr_at`, `ptr_string` gibi ham C bellek erişimi |
 | ATS014 | Kuyruk olmayan özyineleme (yığın büyür) yasak; tek istisna `[[bounded_recursion]]` listesi: derinliği girdiden bağımsız küçük bir statik sabitle sınırlı ağaç özyinelemeleri (dosya, adlar, sınır, gerekçe). Doğrusal yürüyüşler biriktirici, yerinde `&T >> _` + `fold@` ya da sabit arena kullanır. Liste: `ats_purity.py --list-non-tail`. `val r = f(xs) prval () = fold@(l) in r end` ve `a andalso f(x)` kuyruk sayılır |
 | ATS015 | Dosya başına dondurulmuş sayının üstünde dinamik `Buf` ofseti (`buf_get`/`buf_set`/`buf_get32`...); yeni kod `BufN` + `bufn_*` kullanır; erişim başına denetimi yalnızca yeniden adlandıran sarmalayıcılar (`bv_*`, `field_*`) da dinamik ofset sayılır |
-| ATS016 | Dosya başına dondurulmuş sayının üstünde çalışma zamanı indeks denetimi (`airlock_below`/`airlock_word`/`airlock_span`/`bufn_index`/`slot_check`); her biri tip denetleyicinin kanıtlamadığı bir indekstir, sayı yalnız azalabilir. Erişim başına değil, kayıt/satır/aralık başına bir denetim, ardından kanıtlı erişimler |
+| ATS016 | Çalışma zamanı indeks denetimi kapıları (`airlock_below`/`airlock_word`/`airlock_span`/`bufn_index`/`slot_check`) silindi; ad geri gelirse kapı reddeder (dondurulmuş sayı her dosyada 0). Dış indeks bir kez `Option` döndüren bir ayrıştırıcıdan geçer, ardından kanıtlı erişim |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
 `tools/lint/c_bindings.py` (CTest `c_bindings`), her `mac#`/`ext#`/`sta#`
@@ -150,11 +149,12 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
 
 - **İndeksli tampon (`BufN(n)`):** Kapasite `n` statik indekstir. `bufn_get`,
   `bufn_set`, `bufn_get32` ve `bufn_set32` kanıtlı indeks alır; çalışma zamanı
-  denetimi ve hata yolu yoktur. Dinamik bir ofset sınırda bir kez
-  `bufn_index` ile ayrıştırılır (`@(bool, Ix(n))`). Sahip olunan bir `Buf`
+  denetimi ve hata yolu yoktur. Dinamik bir ofset, sahibin sayısına karşı düz
+  bir dalla bir kez ayrıştırılır ve kaçırma çağırana açık sonuç olarak döner. Sahip olunan bir `Buf`
   kopyasız olarak `val [n:int] b = buf_index_open(buf)` ile açılır ve
-  `buf_index_close` ile geri döner. Yeni tampon kodu `BufN` kullanır; `Buf`
-  dinamik ofsetli eski kod içindir ve her ofsette durdurma denetimi yapar.
+  `buf_index_close` ile geri döner. Bayt ve sözcük erişimi yalnız `BufN` ya da
+  toplam tarama ilkelleriyle (`buf_peek`, `buf_range_eq`, `buf_find_byte`) yapılır;
+  dinamik ofsetli `buf_get`/`buf_set` ailesi yoktur.
   Statik indeksin dışına çıkan erişim derlemede reddedilir (`bufn_index_type_error`).
   `&Buf` tutan kod `buf_index_var(b)` ile değişkeni yerinde `BufN(n)` görünümüne
   çevirir, işini yapar ve `buf_unindex_var(b)` ile geri döner. Örnek:

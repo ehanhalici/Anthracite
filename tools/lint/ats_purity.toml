@@ -242,5 +242,3 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # bufn_index) per file. Each is an index the type checker did not prove; the
 # count may only fall. Regenerate: ats_purity.py --freeze-checks
 [runtime_index_checks]
-"tests/memory/airlock_conformance.dats" = 5
-"tests/memory/bufn_contracts.dats" = 3

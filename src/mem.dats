@@ -374,8 +374,6 @@ implement bufn_set32(b, i, v) = case+ b of
   | @BUF(A, cap, len) => let val () = word_put_at(A, cap, i, v) in fold@(b) end
 implement bufn_set_f32(b, i, v) = case+ b of
   | @BUF(A, cap, len) => let val () = mem_set_f32(arrayptr2ptr(A), cap, i, v) in fold@(b) end
-implement bufn_index(b, i) = let val n = bufn_capacity(b) val k = airlock_int(i) in
-  if k >= 0 then (if k < n then @(true, k) else @(false, 0)) else @(false, 0) end
 implement bufn_cstr(b) = case+ b of
   | @BUF(A, cap, len) => let val s = ptr_string(arrayptr2ptr(A)) in fold@(b); s end
 implement bufn_ptr(b) = case+ b of | @BUF(A, cap, len) => let val q = arrayptr2ptr(A) in fold@(b); q end

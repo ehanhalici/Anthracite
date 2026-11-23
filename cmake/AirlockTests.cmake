@@ -7,7 +7,5 @@ add_executable(airlock_conformance EXCLUDE_FROM_ALL "${CMAKE_CURRENT_BINARY_DIR}
 target_compile_definitions(airlock_conformance PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(airlock_conformance m)
 add_test(NAME airlock_conformance COMMAND airlock_conformance)
-add_test(NAME airlock_overflow COMMAND ${CMAKE_COMMAND}
-  "-DEXECUTABLE=$<TARGET_FILE:airlock_conformance>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/contracts/expect_airlock_abort.cmake")
 add_test(NAME airlock_narrow_overflow COMMAND ${CMAKE_COMMAND}
   "-DEXECUTABLE=$<TARGET_FILE:airlock_conformance>" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/contracts/expect_airlock_narrow_abort.cmake")
