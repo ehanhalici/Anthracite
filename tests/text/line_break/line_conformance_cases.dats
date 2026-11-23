@@ -37,7 +37,7 @@ fun check(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
   val errors: int=case+ line_boundaries(map,width,category,emoji,text) of
     | ~LineBoundariesRejected() => 1
     | ~LineBoundariesMade(actual) => let
-        val errors=compare(airlock_nat(iadd(n,2)),actual,expected,0,n,0,line)
+        val errors=(let val fuel=airlock_int(iadd(n,2)) in if fuel >= 0 then compare(fuel,actual,expected,0,n,0,line) else 1 end): int
         val ()=line_breaks_dispose(actual)
       in errors end
   val ()=scalar_dispose(text)
@@ -59,6 +59,7 @@ implement line_check_file(map,width,category,emoji,path) = case+ text_file_read(
   | ~TextFileError(code) => @{cases=0,errors=1}
   | ~TextFile(source) => let
     val n=buf_len(source)
-    val summary=lines(airlock_nat(iadd(n,1)),map,width,category,emoji,source,0,n,1,@{cases=0,errors=0})
+    val summary=(let val fuel=airlock_int(iadd(n,1)) in
+      if fuel >= 0 then lines(fuel,map,width,category,emoji,source,0,n,1,@{cases=0,errors=0}) else @{cases=0,errors=1} end): LineSummary
     val ()=buf_free(source)
   in summary end

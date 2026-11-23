@@ -10,7 +10,7 @@ staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
 fun fixture_parse_exhausted(): int = anth_die_int()
-fun fixture_parse_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code); count end
+fun fixture_parse_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *); count end
 
 fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), source: !Buf, p: int, en: int, output: !BufN(c), count: int(k)): [r:nat | r <= n+k] int(r) =
   if ige(p,en) then count else if n = 0 then fixture_parse_exhausted_at(count) else let
@@ -37,9 +37,11 @@ fun digits {n:nat} .<n>. (n: int(n), source: !Buf, p: &int >> _, finish: int, va
       val () = p := iadd(p,1)
     in digits(n-1,source,p,finish,iadd(imul(value,10),isub(byte,48))) end end
 
+fun digits_checked(count: int, source: !Buf, p: &int >> int, finish: int): int = let val n = airlock_int(count) in
+  if n >= 0 then digits(n,source,p,finish,0) else fixture_parse_exhausted() end
 implement bidi_fixture_decimal(source,position,finish) = let
   val () = position := text_skip_space(source,position,finish)
-in digits(airlock_nat(iadd(isub(finish,position),1)),source,position,finish,0) end
+in digits_checked(iadd(isub(finish,position),1),source,position,finish) end
 
 implement bidi_fixture_fields(source,start,finish) = let
   val first = text_find_byte(source,start,finish,59)

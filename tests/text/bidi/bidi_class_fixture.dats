@@ -36,7 +36,10 @@ fun class_values {a,b,n,i:nat | i+n <= a; i+n <= b} .<n>. (
 
 implement bidi_class_fixture(source,start,finish) = let
   val capacity = iadd(isub(finish,start),1)
-  val [k:int] n = airlock_nat(count_values(airlock_nat(capacity),source,start,finish,0))
+  val fuel = airlock_int(capacity)
+in if fuel >= 0 then let
+  val [k:int] n = airlock_int(count_values(fuel,source,start,finish,0))
+in if n >= 0 then let
   val [a:int] original = alloc(n)
   val [b:int] current = alloc(n)
   val [c:int] levels = alloc(n)
@@ -49,3 +52,5 @@ implement bidi_class_fixture(source,start,finish) = let
   val text = ScalarText(values,starts,ends,n,0)
   val work = BidiWork(original,current,levels,matching,n,0)
 in BidiClassFixture(text,work) end
+else let val () = println!("event=test_fixture status=rejected reason=negative_count") in anth_die_box() end end
+else let val () = println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end

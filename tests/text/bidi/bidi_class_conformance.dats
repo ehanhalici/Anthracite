@@ -70,7 +70,9 @@ fun test_file(brackets: !BidiBrackets): int = case+ text_file_read(c_argv(2)) of
   | ~TextFileError(code) => 1
   | ~TextFile(source) => let
       val expected = @{level_start=0,level_end=0,order_start=0,order_end=0}
-      val state = lines(airlock_nat(iadd(buf_len(source),1)),source,brackets,0,@{expected=expected,scores= @{cases=0,errors=0}})
+      val state = (let val fuel = airlock_int(iadd(buf_len(source),1)) in
+        if fuel >= 0 then lines(fuel,source,brackets,0,@{expected=expected,scores= @{cases=0,errors=0}})
+        else @{expected=expected,scores= @{cases=0,errors=1}} end): TestState
       val () = buf_free(source)
       val () = println!("event=bidi_class_conformance cases=",state.scores.cases," errors=",state.scores.errors)
     in iadd(state.scores.errors,if ieq(state.scores.cases,770241) then 0 else 1) end

@@ -266,35 +266,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "tests/performance/search_performance.dats" = 1
 "tests/runtime/event_repaint_contracts.dats" = 3
 "tests/search/parallel_search_contracts.dats" = 2
-"tests/text/arabic/joining/arabic_join_checks.dats" = 1
-"tests/text/arabic/joining/arabic_join_fixture.dats" = 2
-"tests/text/arabic/joining/arabic_join_rule_fixture.dats" = 2
-"tests/text/arabic/marks/arabic_marks_cases.dats" = 1
-"tests/text/arabic/marks/arabic_marks_fixture.dats" = 4
-"tests/text/bidi/bidi_character_conformance.dats" = 1
-"tests/text/bidi/bidi_class_conformance.dats" = 1
-"tests/text/bidi/bidi_class_fixture.dats" = 2
-"tests/text/bidi/bidi_core_conformance.dats" = 1
-"tests/text/bidi/bidi_document_conformance.dats" = 1
-"tests/text/bidi/bidi_fixture_check.dats" = 2
-"tests/text/bidi/bidi_fixture_parse.dats" = 1
-"tests/text/grapheme/text_conformance.dats" = 2
-"tests/text/line_break/line_conformance_cases.dats" = 2
-"tests/text/line_break/line_contract_stress.dats" = 1
-"tests/text/line_break/line_contract_units.dats" = 3
-"tests/text/normalization/normalization_blob_contracts.dats" = 1
-"tests/text/normalization/normalization_conformance.dats" = 1
-"tests/text/normalization/normalization_provenance.dats" = 1
-"tests/text/normalization/normalization_source_contracts.dats" = 1
-"tests/text/script/script_extensions_oracle.dats" = 4
-"tests/text/script/script_ignorable_oracle.dats" = 3
-"tests/text/script/script_items_cases.dats" = 1
-"tests/text/script/script_items_test.hats" = 1
-"tests/text/script/script_source_oracle.dats" = 2
-"tests/text/unicode/unicode_contracts.dats" = 2
-"tests/text/utf8/utf8_encoding_fixture.dats" = 1
-"tests/text/utf8/utf8_scalar_contracts.dats" = 1
-"tests/text/word_break/word_conformance.dats" = 2
 "tests/workspace/anchor_contracts.dats" = 2
 "tests/workspace/doc_text_navigation_cases.dats" = 2
 "tests/workspace/editor_fsm_contracts.dats" = 3
@@ -310,10 +281,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 [unjustified_seen]
 "tests/runtime/selftest_fixture_contracts.dats" = 3
-"tests/text/bidi/bidi_core_conformance.dats" = 1
-"tests/text/bidi/bidi_fixture_parse.dats" = 1
-"tests/text/line_break/line_fixture.dats" = 2
-"tests/text/utf8/scalar_fixture.dats" = 1
 "tests/workspace/source_edit_cases.dats" = 1
 
 [untyped_sentinels]

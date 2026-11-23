@@ -30,9 +30,12 @@ fun encode{n:nat}(b: !BufN(n),cp: int): int = let val cap=bufn_capacity(b) in
   else if ilt(cp,2048) then (if cap >= 2 then two(b,cp) else 0)
   else if ilt(cp,WORD16_MODULUS) then (if cap >= 3 then three(b,cp) else 0)
   else (if cap >= 4 then four(b,cp) else 0) end
+fun extend_checked(b: &Buf >> Buf,size: int): void = let val n=airlock_int(size) in
+  if n >= 0 then buf_extend(b,n)
+  else let val () = println!("event=test_fixture status=rejected reason=negative_size") in anth_die_void() end end
 implement utf8_test_write(b,cp) = let
   val () = buf_index_var(b)
   val count = encode(b,cp)
   val () = buf_unindex_var(b)
-  val () = buf_extend(b,airlock_nat(count))
+  val () = extend_checked(b,count)
 in count end

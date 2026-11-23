@@ -8,7 +8,7 @@ implement marks_test_case(data,mcm,words,want) = let
   val source=marks_test_source(words) val expected=marks_test_words(want) val count=idiv(buf_len(expected),8) val [w:int] wanted=buf_index_open(expected)
   val errors=case+ arabic_marks_apply(data,mcm,source) of | ~ArabicMarksRejected(e) => 1
     | ~ArabicMarksReady(result) => let
-      val errors=if ieq(count,scalar_count(result)) then rows(airlock_nat(count),result,wanted,0,0) else 1
+      val errors=(if ieq(count,scalar_count(result)) then (let val n=airlock_int(count) in if n >= 0 then rows(n,result,wanted,0,0) else 1 end) else 1): int
       val ()=scalar_dispose(result) in errors end
   val ()=scalar_dispose(source) and ()=bufn_free(wanted)
 in errors end

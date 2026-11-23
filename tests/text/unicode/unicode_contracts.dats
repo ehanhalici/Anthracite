@@ -10,10 +10,13 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
+fun append_checked(b: &Buf >> Buf,value: string,size: int): void = let val n=airlock_int(size) in
+  if n >= 0 then buf_append(b,c_str_ptr(value),n)
+  else let val () = println!("event=test_fixture status=rejected reason=negative_length") in anth_die_void() end end
 fun fixture_bytes(value: string): Buf = let
   val size = c_strlen(value)
   var bytes = buf_make(iadd(size,1))
-  val () = buf_append(bytes,c_str_ptr(value),airlock_nat(size))
+  val () = append_checked(bytes,value,size)
 in bytes end
 
 fun bad_brackets(value: string): int = let
@@ -92,7 +95,7 @@ fun check_mirror(): int = case+ bidi_mirrors_load(c_argv(1)) of
   | ~MirrorsRejected(error) => let val () = println!("event=mirror_load_failed") in 1 end
   | ~MirrorsLoaded(data) => let
       val+ BidiMirrors(rows,count) = data
-      val errors = mirror_rows(airlock_nat(count),data,0,0)
+      val errors = (let val n = airlock_int(count) in if n >= 0 then mirror_rows(n,data,0,0) else 1 end): int
       val unchanged = ieq(bidi_mirror_codepoint(data,65,1),65)
         andalso ieq(bidi_mirror_codepoint(data,64830,1),64830)
         andalso ieq(bidi_mirror_codepoint(data,64831,1),64831)

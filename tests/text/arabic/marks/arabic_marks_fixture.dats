@@ -8,14 +8,19 @@ fun words{d,n,i:nat} .<n>. (left: int(n),b: !Buf,p: int,en: int,output: !BufN(d)
     var next: int=text_skip_space(b,p,en) val cp=text_hex(b,next,en)
     val ()=bufn_set32(output,index,cp)
   in words(left-1,b,next,en,output,index+1) end else index
-implement marks_test_words(source) = let val length=c_strlen(source) val bn=bufn_make(airlock_pos(imax(length,1)))
-  val ()=copy(airlock_nat(length),source,bn,0) var b=buf_index_close(bn)
-  val ()=buf_extend(b,airlock_nat(length))
+implement marks_test_words(source) = let val length=airlock_int(c_strlen(source)) val bn=bufn_make(airlock_pos(imax(length,1)))
+in if length >= 0 then let
+  val ()=copy(length,source,bn,0) var b=buf_index_close(bn)
+  val ()=buf_extend(b,length)
   val output=bufn_make(airlock_pos(imax(imul(length,4),1)))
-  val count=words(airlock_nat(iadd(length,1)),b,0,length,output,0)
-  var output=buf_index_close(output)
-  val ()=buf_extend(output,airlock_nat(imul(count,4))) and ()=buf_free(b)
-in output end
+  val count=words(length+1,b,0,length,output,0)
+  val total=airlock_int(imul(count,4))
+in if total >= 0 then let
+    var output=buf_index_close(output)
+    val ()=buf_extend(output,total) and ()=buf_free(b)
+  in output end
+  else let val ()=bufn_free(output) val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_size") in anth_die_box() end end
+else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 fun spans{c,d,n,i:nat} .<n>. (left: int(n),starts: !BufN(c),ends: !BufN(d),index: int(i)): void =
   if left = 0 then () else if 4*index+4 <= bufn_capacity(starts) then
     (if 4*index+4 <= bufn_capacity(ends) then let val ()=bufn_set32(starts,index,imul(index,4))

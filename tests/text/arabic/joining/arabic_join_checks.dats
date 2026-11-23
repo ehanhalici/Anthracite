@@ -22,7 +22,7 @@ fun check{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),text: !ScalarText,expected: 
   in check(n-1,run,text,expected,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
 implement arabic_test_check(run,text,expected) =
   if ine(isub(buf_len(expected),8),imul(scalar_count(text),2)) then 1
-  else check(airlock_nat(scalar_count(text)),run,text,expected,0,0)
+  else (let val n=airlock_int(scalar_count(text)) in if n >= 0 then check(n,run,text,expected,0,0) else 1 end): int
 fun decoded(map: !PropertyMap(3),plan: !ArabicMaskPlan,text: ScalarText,words: string,context: ArabicContext): int = let
   val expected=ot_fixture_words(words)
   val run=glyph_arabic_prepare(map,plan,context,arabic_test_nominal(text))

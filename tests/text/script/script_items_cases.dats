@@ -5,7 +5,7 @@ fun compare{n:nat} .<n>. (left: int(n),items: !ScriptItems,expected: !Buf,index:
   in compare(left-1,items,expected,iadd(index,1),iadd(errors,if ieq(actual.code,code) then 0 else 1)) end
 fun checked(items: ScriptItems,expected: string): int = let val b=script_items_test_bytes(expected)
   val count=idiv(iadd(buf_len(b),1),5)
-  val errors=if ieq(script_items_count(items),count) then compare(airlock_nat(count),items,b,0,0) else 1
+  val errors=if ieq(script_items_count(items),count) then (let val n=airlock_int(count) in if n >= 0 then compare(n,items,b,0,0) else 1 end) else 1
   val ()=script_items_dispose(items) and ()=buf_free(b)
 in errors end
 fun consumed(result: ScriptItemsRead,expected: string): int = case+ result of

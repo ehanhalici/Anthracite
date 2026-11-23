@@ -8,6 +8,9 @@ staload "data_text/utf8/utf8.sats"
 staload "os/fs.sats"
 staload "text/utf8/utf8_contracts.sats"
 
+fun extend_checked(b: &Buf >> Buf,size: int): void = let val n=airlock_int(size) in
+  if n >= 0 then buf_extend(b,n)
+  else let val () = println!("event=test_fixture status=rejected reason=negative_size") in anth_die_void() end end
 fun scalar(b: &Buf >> _,cp: int): int = let
   val count=utf8_test_write(b,cp)
   val step=utf8_step(b,count,0)
@@ -23,7 +26,7 @@ fun first_bytes {n:nat} .<n>. (n: int(n),b: &Buf >> _,byte: int,total: int): int
     val () = buf_index_var(b)
     val written = if bufn_capacity(b) >= 1 then (bufn_set(b,0,byte); 1) else 0
     val () = buf_unindex_var(b)
-    val () = buf_extend(b,airlock_nat(written))
+    val () = extend_checked(b,written)
     val step=utf8_step(b,written,0)
     val error: int=case+ step.kind of
       | Utf8End() => 1

@@ -34,8 +34,11 @@ fun next{n:nat} .<n>. (n: int(n),index: int,i: int): ArabicJoining =
   if n = 0 then JoinNone() else let val k=arabic_test_rule_kind(index,i) in case+ k of
     | JoinTransparent() => next(n-1,index,iadd(i,1)) | JoinNone() => k | JoinRight() => k
     | JoinLeft() => k | JoinDual() => k | JoinCausing() => k end
-fun output(index: int,i: int): int = arabic_test_form_code(arabic_test_model(
-  arabic_test_rule_kind(index,i),prior(airlock_nat(i),index,isub(i,1)),next(airlock_nat(isub(2,i)),index,iadd(i,1))))
+fun output(index: int,i: int): int = let val before=airlock_int(i) val after=airlock_int(isub(2,i)) in
+  if before >= 0 then (if after >= 0 then arabic_test_form_code(arabic_test_model(
+    arabic_test_rule_kind(index,i),prior(before,index,isub(i,1)),next(after,index,iadd(i,1))))
+    else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in anth_die_int() end)
+  else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in anth_die_int() end end
 implement arabic_test_rule_expected(index) = let val b=ot_fixture_words("0000 0000 0000")
   val ()=ot_fixture_put16(b,0,output(index,0)) and ()=ot_fixture_put16(b,2,output(index,1))
   val ()=ot_fixture_put16(b,4,output(index,2))

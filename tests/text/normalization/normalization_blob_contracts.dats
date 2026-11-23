@@ -64,7 +64,10 @@ fun all_truncations(path: string): int = case+ text_file_read(path) of
       val size = buf_len(owned)
       val [c:int] indexed = buf_index_open(owned)
       val header = normalization_header_read(indexed)
-    in truncated(airlock_nat(size),buf_index_close(indexed),header,0,0) end
+      val n = airlock_int(size)
+    in if n >= 0 then truncated(n,buf_index_close(indexed),header,0,0)
+      else let val b = buf_index_close(indexed) val () = buf_free(b)
+        val () = println!("event=test_fixture status=rejected reason=negative_length") in 1 end end
 
 fun write_hangul{c:nat}(b: !BufN(c), row: NormalizationRow): void =
   if bufn_capacity(b) >= 68 then normalization_row_write(b,8,row) else ()
