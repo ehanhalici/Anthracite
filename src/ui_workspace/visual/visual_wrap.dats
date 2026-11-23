@@ -389,9 +389,11 @@ fun span_pending{s:int}(span: int(s),rows: !VisualRows,first: int): bool =
   if span >= 0 then has_pending_in(span,rows,first) else false
 implement visual_wrap_lines(f,r,d,rows,range,deadline) = let
   val nlines=doc_nlines(d)
-  val first=imax(0,range.first) val last=imin(isub(nlines,1),range.last)
+  val first=range.first val last=imin(isub(nlines,1),range.last)
   val nothing=no_lines()
-in if ile(visual_rows_pending(rows),0) orelse igt(first,last)
+  val negative=ilt(first,0)
+  val ()=if negative then println!("event=visual_wrap_lines status=rejected reason=negative_first first=",first) else ()
+in if negative orelse ile(visual_rows_pending(rows),0) orelse igt(first,last)
     orelse not(span_pending(airlock_int(iadd(isub(last,first),1)),rows,first)) then nothing else let
   val before=visual_rows_pending(rows)
   val+ ~VisualRows(t,m,old_lines0,old_data0,n,k,plans)=rows
@@ -417,13 +419,16 @@ fun append_words(out: &Buf >> _,data: !Buf,words: int): void = let
   val ()=buf_copy_range(out,at,data,0,bytes)
 in extend_to(out,iadd(at,bytes)) end
 implement visual_wrap_segment(f,text,length,target,style,out,complete) = let
-  val n=imax(0,length)
+  val bad=ilt(length,0)
+  val ()=if bad then println!("event=visual_wrap_segment status=rejected reason=negative_length length=",length) else ()
+  val n=if bad then 0 else length
   var copy=buf_make(imax(1,n)) val ()=buf_append_at(copy,text,0,n)
   var lines=buf_make(imul(3,WORD32_BYTES)) val ()=buf_zero(lines) val ()=buf_extend(lines,12)
   var rows=VisualRows(copy,buf_make(WORD32_BYTES),lines,buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES),0,segment_key(),visual_plans_make(0,1))
   var scratch=buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
   val ()=performance_note(PERF_WRAP_LINES,1)
-  val stored=wrap_projected_line(f,rows,0,0,n,target,style,scratch)
+  val shaped=wrap_projected_line(f,rows,0,0,n,target,style,scratch)
+  val stored=shaped andalso not(bad)
   val ()=buf_free(scratch)
   val+ VisualRows(t,m,l,data,count,key,plans)=rows
   val ()=complete := stored

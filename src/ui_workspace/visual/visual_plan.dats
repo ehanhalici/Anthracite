@@ -44,6 +44,7 @@ in case+ cached of | ~None_vt() => fresh(f,rows,row,scratch)
   | ~Some_vt(layout) => if ready(font_span_check(f,layout)) then FontSpanAccepted(layout)
     else let val ()=font_span_dispose(layout) in fresh(f,rows,row,scratch) end end
 fun base_x(layout: !FontSpanLayout,row: VisualRow,width: int,colx: int): int =
+  (* clamp: a row wider than the view (an unbreakable run) leaves no right-align slack and starts at the column *)
   if ieq(font_span_direction(layout),1) then iadd(colx,imax(0,isub(width,row.width))) else colx
 fun painted(f: !Font,r: !Rend,rows: !VisualRows,index: int,row: VisualRow,layout: FontSpanLayout,paint: TextPaint,colx: int,y: int,color: uint): [w:nat] int(w) = let
   val+ VisualRows(text,map,lines,data,count,key,plans)=rows
@@ -64,6 +65,7 @@ fun queried(rows: !VisualRows,index: int,row: VisualRow,layout: FontSpanLayout,c
   val+ VisualRows(text,map,lines,data,count,key,plans)=rows
   val base=base_x(layout,row,key.width,colx)
   val local_query: TextQuery=if query.caret then query
+    (* clamp: a click left of the text origin hits the row start *)
     else QueryClick(imul(imin(MAX_QUERY_PIXELS,imax(0,isub(query.value,base))),SHAPE_UNITS_PER_PIXEL))
   val value=font_span_text_hit(layout,local_query,isub(row.finish,row.start))
   val ()=visual_plans_put(plans,index,layout)

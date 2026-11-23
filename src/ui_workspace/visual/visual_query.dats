@@ -48,6 +48,7 @@ fun click{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,x: int,y: 
   val yy=iadd(isub(y,oy),scroll) val li=line(SEARCH_STEPS,d,yy,0,doc_nlines(d))
   val @(ok_first,base_i)=visual_rows_first(rows,li)
   val @(ok_row0,row0)=visual_rows_at(rows,base_i)
+  (* clamp: a click above the first row of its line (y above the document top) lands on the first row *)
   val rel_y=imax(0,isub(isub(yy,doc_line_y(d,li)),row0.top))
   val @(ok_count,line_rows)=visual_rows_count(rows,li)
   val ordinal=imin(isub(line_rows,1),idiv(rel_y,imax(1,row0.height)))
