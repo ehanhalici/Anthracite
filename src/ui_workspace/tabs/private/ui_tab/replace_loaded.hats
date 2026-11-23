@@ -21,7 +21,7 @@ in
 end
 
 fun tabs_replace_path(ts: Tabs, idx: int, path: Buf): Tabs =
-  if is_image_path(path) then replace_image(ts, idx, path)
+  if is_image_file(path) then replace_image(ts, idx, path)
   else let
     var doc: Doc = doc_open()
     val ok = doc_load_checked(doc, buffer_c_string(path))

@@ -21,6 +21,9 @@ fun ends(b: !Buf, s: string): bool
 fun ends_ci(b: !Buf, s: string): bool
 fun strip_md_ext(b: &Buf >> Buf): void
 fun is_image_path(path: !Buf): bool
+(* An image by its extension, or (not a .md file) by its first bytes: a PNG,
+   JPEG or BMP signature. Reads the file only in the second case. *)
+fun is_image_file(path: !Buf): bool
 fun draw_s(f: !Font, r: !Rend, x: int, y: int, s: string, c: uint): void
 fun join2(a: !Buf, b: !Buf): Buf
 fun last_slash(path: !Buf, i: int, a: int): int

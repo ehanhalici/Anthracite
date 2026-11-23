@@ -89,6 +89,33 @@ implement is_image_path(b) =
   ends_ci(b, ".png") orelse ends_ci(b, ".jpg") orelse ends_ci(b, ".jpeg")
   orelse ends_ci(b, ".bmp") orelse ends_ci(b, ".webp")
 
+fun image_signature(h: !Buf): bool = let
+  val b0 = buf_peek(h, 0) and b1 = buf_peek(h, 1) and b2 = buf_peek(h, 2) and b3 = buf_peek(h, 3)
+in
+  (ieq(b0, 137) andalso ieq(b1, 80) andalso ieq(b2, 78) andalso ieq(b3, 71))
+  orelse (ieq(b0, 255) andalso ieq(b1, 216) andalso ieq(b2, 255))
+  orelse (ieq(b0, 66) andalso ieq(b1, 77))
+end
+
+fun sniff_image(path: string): bool = let
+  val fd = fs_open_read(path)
+in
+  if fd < 0 then false
+  else let
+    val h = buf_make(8)
+    val n = fs_read_buf(fd, h, 4)
+    val () = fs_close(fd)
+    val fitted = buf_set_len_checked(h, if igt(n, 0) then n else 0)
+    val ok = fitted andalso ieq(n, 4) andalso image_signature(h)
+    val () = buf_free(h)
+  in ok end
+end
+
+implement is_image_file(b) =
+  if is_image_path(b) then true
+  else if ends_ci(b, ".md") orelse ile(buf_len(b), 0) then false
+  else sniff_image(buffer_c_string(b))
+
 implement draw_s(f, r, x, y, s, c) =
   seen_int(font_draw(f, r, x, y, c_str_ptr(s), c_strlen(s), c))
 

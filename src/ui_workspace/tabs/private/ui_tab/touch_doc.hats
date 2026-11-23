@@ -24,7 +24,7 @@ fun tabs_len_walk{n:nat} .<n>. (ts: !TabList(n), acc: int): int =
 implement tabs_len(ts) = tabs_len_walk(ts, 0)
 
 fun save_ok{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf): bool =
-  if is_image_path(path) then true
+  if is_image_file(path) then true
   else if igt(buf_len(path), 0) then let
     val ok = doc_save_physical(doc, buffer_c_string(path))
   in

@@ -200,7 +200,7 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
   sc: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, viewmode: ViewMode,
   shover: Toggle, sdrag: Toggle, hovy: int, out_h: &int >> _
 ): int =
-  if is_image_path(path) then
+  if is_image_path(path) orelse (ieq(doc_text_len(doc), 0) andalso is_image_file(path)) then
     (out_h := 0; draw_image_viewer(f, r, path, ox, oy, pw, ph, c, scratch); sc)
   else
     draw_document_scrolled_ex(f, r, doc, ox, oy, pw, ph, sc, lh, vault, c, scratch, viewmode, shover, sdrag, hovy, out_h)

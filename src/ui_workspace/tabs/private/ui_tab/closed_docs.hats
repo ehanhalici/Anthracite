@@ -62,7 +62,7 @@ fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _): void =
 (* Tab closing as in drop_head: save first; a failed save keeps the tab. *)
 fun drop_head_kept(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs, kept: &ClosedDocs >> _): Tabs =
   if save_ok(doc, path) then let
-    val () = if is_image_path(path) orelse closed_disabled() then doc_free(doc) else closed_keep(doc, path, kept)
+    val () = if is_image_file(path) orelse closed_disabled() then doc_free(doc) else closed_keep(doc, path, kept)
     val () = buf_free(path) val () = buf_free(title) val () = seen_int(sc)
   in rest end
   else TCons(doc, path, title, sc, rest)
@@ -84,7 +84,7 @@ fun kept_document(path: !Buf, kept: &ClosedDocs >> _): Option_vt(Doc) =
   | ~None_vt() => None_vt()
   | ~Some_vt(now) => closed_take(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, path, now)
 implement tabs_open_kept(ts, path, kept) =
-  if is_image_path(path) orelse closed_disabled() then tabs_open(ts, path)
+  if is_image_file(path) orelse closed_disabled() then tabs_open(ts, path)
   else case+ kept_document(path, kept) of
   | ~Some_vt(doc) => open_loaded(ts, doc, path)
   | ~None_vt() => tabs_open(ts, path)

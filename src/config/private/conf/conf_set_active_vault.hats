@@ -208,8 +208,22 @@ in
   tabs_append(ts, d, powned, tbuf, sc)
 end
 
+(* An image tab holds no text (as tabs_open opens it): its bytes are never read
+   into a document, and an image named without an extension is still shown as
+   an image. A missing image is not restored. *)
+fun open_image_tab(ts: Tabs, tmp_path: Buf, sc: int): Tabs =
+  if ieq(fs_exists(buffer_c_string(tmp_path)), 1) then let
+    var d: Doc = doc_open()
+  in
+    open_tab_with(ts, d, tmp_path, sc)
+  end else let
+    val () = buf_free(tmp_path)
+  in
+    ts
+  end
+
 (* Var olan ama yuklenemeyen dosyanin sekmesi acilmaz (veri kaybi onlemi). *)
-fun open_tab(ts: Tabs, tmp_path: Buf, sc: int): Tabs = let
+fun open_text_tab(ts: Tabs, tmp_path: Buf, sc: int): Tabs = let
   var d: Doc = doc_open()
   val ok = doc_load_checked(d, buffer_c_string(tmp_path))
   val dd = d
@@ -222,3 +236,7 @@ in
     ts
   end
 end
+
+fun open_tab(ts: Tabs, tmp_path: Buf, sc: int): Tabs =
+  if is_image_file(tmp_path) then open_image_tab(ts, tmp_path, sc)
+  else open_text_tab(ts, tmp_path, sc)

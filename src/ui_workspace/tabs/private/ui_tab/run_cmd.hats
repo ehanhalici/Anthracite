@@ -157,7 +157,7 @@ fun tab_needs_flush(p2: !Buf, pol: FlushPolicy): bool =
   case+ pol of
   | FlushAll() => true
   | FlushDirtyOnly() =>
-      if ile(buf_len(p2), 0) orelse is_image_path(p2) then false
+      if ile(buf_len(p2), 0) orelse is_image_file(p2) then false
       else let
         val ps = buffer_c_string(p2)
       in
@@ -259,7 +259,7 @@ fun open_document(ts: Tabs, path: Buf): Tabs = let
     end
   end
 implement tabs_open(ts, path) =
-  if is_image_path(path) then open_image(ts, path) else open_document(ts, path)
+  if is_image_file(path) then open_image(ts, path) else open_document(ts, path)
 
 implement tabs_wrap(ts, idx, pre, plen, suf, suflen) = let
   implement tab_at$work<>(doc, path, title, scroll) = doc_wrap(doc, pre, plen, suf, suflen)
