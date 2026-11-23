@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+staload "airlock.sats"
 staload "mem.sats"
 staload "os/fs.sats"
 staload "data_ast/layout/visual_rows.sats"
@@ -44,7 +45,7 @@ in case+ cached of | ~None_vt() => fresh(f,rows,row,scratch)
     else let val ()=font_span_dispose(layout) in fresh(f,rows,row,scratch) end end
 fun base_x(layout: !FontSpanLayout,row: VisualRow,width: int,colx: int): int =
   if ieq(font_span_direction(layout),1) then iadd(colx,imax(0,isub(width,row.width))) else colx
-fun painted(f: !Font,r: !Rend,rows: !VisualRows,index: int,row: VisualRow,layout: FontSpanLayout,paint: TextPaint,colx: int,y: int,color: uint): int = let
+fun painted(f: !Font,r: !Rend,rows: !VisualRows,index: int,row: VisualRow,layout: FontSpanLayout,paint: TextPaint,colx: int,y: int,color: uint): [w:nat] int(w) = let
   val+ VisualRows(text,map,lines,data,count,key,plans)=rows
   val x=base_x(layout,row,key.width,colx)
   val baseline=if paint.selection then y else iadd(y,row.ascent)
@@ -52,7 +53,10 @@ fun painted(f: !Font,r: !Rend,rows: !VisualRows,index: int,row: VisualRow,layout
   val units=font_span_width(layout)
   val pixels=iadd(idiv(units,SHAPE_UNITS_PER_PIXEL),if ieq(imod(units,SHAPE_UNITS_PER_PIXEL),0) then 0 else 1)
   val ()=visual_plans_put(plans,index,layout)
-in if ready(status) then pixels else 0 end
+  val px=airlock_int(pixels)
+in if not(ready(status)) then 0
+  else if px >= 0 then px
+  else let val ()=println!("event=visual_plan_paint status=rejected reason=negative_width width=",px) in 0 end end
 implement visual_plan_paint(f,r,rows,index,paint,colx,y,color,scratch) = let val @(ok,row)=visual_rows_at(rows,index)
 in if not(ok) then 0 else case+ acquire(f,rows,index,row,scratch) of | ~FontSpanRejected(error) => 0
   | ~FontSpanAccepted(layout) => painted(f,r,rows,index,row,layout,paint,colx,y,color) end

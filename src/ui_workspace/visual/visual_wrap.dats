@@ -276,6 +276,15 @@ in if not(input.mapped) then @(0,false)
     val stored=wrap_projected_line(f,rows,line,input.a,input.b,input.target,input.style,scratch) in @(0,stored) end end
 
 fun close_lines(rows: !VisualRows,line: int): void = visual_rows_close_line(rows,line)
+(* No line shaped: first > last. *)
+fun no_lines(): VisualWrapped = let val z: [c:nat] int(c) = 0 in @{count=z,first=0,last= ~1} end
+(* One more line shaped: `line` is the last, and the first when none was shaped before. *)
+fun one_more(w: VisualWrapped,line: int): VisualWrapped = let val c=w.count
+in @{count=c+1,first=if c = 0 then line else w.first,last=line} end
+(* Sets the length of b to n; a negative n is rejected visibly and the length stays. *)
+fun extend_to(b: &Buf >> _,n: int): void = let val k=airlock_int(n)
+in if k >= 0 then buf_extend(b,k)
+  else println!("event=visual_buffer status=rejected reason=negative_length length=",k) end
 (* No row could be stored (the row table is full, or a line lies outside the projection map): the
    lines left get no rows (their line records are closed on the current row count), and the event is logged. *)
 fun rows_full(): void = log_error("visual_wrap","row table full or line outside the projection; the remaining lines have no rows","")
@@ -293,7 +302,7 @@ fun fill{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >>
   val () = performance_note(PERF_WRAP_BUILDS, 1)
   var scratch = buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
   var cur: int = 0
-  val pending = lines(airlock_nat(doc_nlines(d)), f, r, d, rows, 0, cur, scratch, exact, 0)
+  val pending = lines(doc_nlines(d), f, r, d, rows, 0, cur, scratch, exact, 0)
   val () = visual_rows_set_pending(rows, pending)
 in
   buf_free(scratch)
@@ -305,15 +314,18 @@ implement visual_wrap_build(f,r,d,rows,exact) = fill(f,r,d,rows,exact)
    storage, chosen pending lines are shaped in place. Row indices after the
    first shaped line shift, so cached plans from there on are dropped first. *)
 (* Line `line` spans rows [first, next): the two words are one checked record. *)
-fun line_pair_in{c:nat}(lines: &BufN(c) >> BufN(c2),line: int): #[c2:nat] @(int,int) = let
-  val k=airlock_nat(line)
+fun line_pair_in{c,k:nat}(lines: &BufN(c) >> BufN(c2),k: int(k)): #[c2:nat] @(int,int) = let
   val ()=bufn_reserve(lines,4*k+8)
 in @(bufn_get32(lines,k),bufn_get32(lines,k+1)) end
-fun line_pair(lines: &Buf >> _,line: int): @(int,int) = let
+fun line_pair_at{k:nat}(lines: &Buf >> _,k: int(k)): @(int,int) = let
   val ()=buf_index_var(lines)
-  val r=line_pair_in(lines,line)
+  val r=line_pair_in(lines,k)
   val ()=buf_unindex_var(lines)
 in r end
+(* A negative line is rejected visibly: the pair is empty (no rows to copy). *)
+fun line_pair(lines: &Buf >> _,line: int): @(int,int) = let val k=airlock_int(line)
+in if k >= 0 then line_pair_at(lines,k)
+  else let val ()=println!("event=visual_line_pair status=rejected reason=negative_line line=",k) in @(0,0) end end
 fun copy_line(rows: &VisualRows >> VisualRows,old_lines: &Buf >> _,old_data: !Buf,line: int): void = let
   val pair=line_pair(old_lines,line) val first=pair.0 val count=isub(pair.1,first)
   val ()=visual_rows_close_line(rows,line)
@@ -344,7 +356,9 @@ fun forget_plans_once(rows: !VisualRows,wrapped: int): void =
 fun splice_line{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,old_lines: &Buf >> _,old_data: !Buf,
   line: int,chosen: bool,cur: &int >> _,scratch: &Buf >> _,wrapped: VisualWrapped): bool =
   if chosen then let val ()=forget_plans_once(rows,wrapped.count)
-    val p=one(f,r,d,rows,line,cur,scratch,true) val ()=seen_int(p.0)
+    val p=one(f,r,d,rows,line,cur,scratch,true)
+    (* p.0 counts placeholder rows, which an exact shaping never leaves *)
+    val ()=seen_int(p.0)
   in p.1 end
   else let val ()=copy_line(rows,old_lines,old_data,line) in true end
 (* full: the row table filled up; the lines left are copied, never shaped. *)
@@ -356,9 +370,7 @@ fun splice{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(n
       andalso old_line_pending(old_lines,old_data,old_n,line) andalso within_budget(deadline,wrapped.count)
     val stored=splice_line(f,r,d,rows,old_lines,old_data,line,chosen,cur,scratch,wrapped)
     val ()=if stored then () else rows_full()
-    val next: VisualWrapped=if chosen then
-        @{count=iadd(wrapped.count,1),first=if ieq(wrapped.count,0) then line else wrapped.first,last=line}
-      else wrapped
+    val next: VisualWrapped=if chosen then one_more(wrapped,line) else wrapped
   in splice(left-1,f,r,d,rows,old_lines,old_data,old_n,iadd(line,1),range,deadline,cur,scratch,next,full orelse not(stored)) end
 
 (* A line outside the tables stops the scan: it reports the event and answers "no pending line". *)
@@ -372,22 +384,25 @@ fun has_pending_in{n:nat} .<n>. (left: int(n),rows: !VisualRows,line: int): bool
       in false end
   )
 
+(* A span of 0 or fewer lines has none pending. *)
+fun span_pending{s:int}(span: int(s),rows: !VisualRows,first: int): bool =
+  if span >= 0 then has_pending_in(span,rows,first) else false
 implement visual_wrap_lines(f,r,d,rows,range,deadline) = let
   val nlines=doc_nlines(d)
   val first=imax(0,range.first) val last=imin(isub(nlines,1),range.last)
-  val nothing: VisualWrapped= @{count=0,first=0,last= ~1}
+  val nothing=no_lines()
 in if ile(visual_rows_pending(rows),0) orelse igt(first,last)
-    orelse not(has_pending_in(airlock_nat(iadd(isub(last,first),1)),rows,first)) then nothing else let
+    orelse not(span_pending(airlock_int(iadd(isub(last,first),1)),rows,first)) then nothing else let
   val before=visual_rows_pending(rows)
   val+ ~VisualRows(t,m,old_lines0,old_data0,n,k,plans)=rows
   var old_lines: Buf=old_lines0
   var old_data: Buf=old_data0
-  var fresh_lines=buf_make(buf_len(old_lines)) val ()=buf_zero(fresh_lines) val ()=buf_extend(fresh_lines,airlock_nat(buf_len(old_lines)))
+  var fresh_lines=buf_make(buf_len(old_lines)) val ()=buf_zero(fresh_lines) val ()=extend_to(fresh_lines,buf_len(old_lines))
   var target=VisualRows(t,m,fresh_lines,buf_make(imax(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES,buf_cap(old_data))),0,k,plans)
   var scratch = buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
   var cur: int = 0
   val bounded: VisualLineRange= @{first=first,last=last}
-  val wrapped=splice(airlock_nat(nlines),f,r,d,target,old_lines,old_data,n,0,bounded,deadline,cur,scratch,nothing,false)
+  val wrapped=splice(nlines,f,r,d,target,old_lines,old_data,n,0,bounded,deadline,cur,scratch,nothing,false)
   val ()=visual_rows_set_pending(target,isub(before,wrapped.count))
   val ()=buf_free(scratch) val ()=buf_free(old_lines) val ()=buf_free(old_data)
   val ()=rows := target
@@ -400,7 +415,7 @@ fun append_words(out: &Buf >> _,data: !Buf,words: int): void = let
   val at=buf_len(out) val bytes=imul(words,WORD32_BYTES)
   val ()=buf_ensure(out,iadd(at,bytes))
   val ()=buf_copy_range(out,at,data,0,bytes)
-in buf_extend(out,airlock_nat(iadd(at,bytes))) end
+in extend_to(out,iadd(at,bytes)) end
 implement visual_wrap_segment(f,text,length,target,style,out,complete) = let
   val n=imax(0,length)
   var copy=buf_make(imax(1,n)) val ()=buf_append_at(copy,text,0,n)
@@ -426,15 +441,16 @@ fun shaped_clear{c,n,l:nat | 8*(l+n) <= c} .<n>. (left: int(n),index: !BufN(c),l
   else let
     val ()=bufn_set32(index,SHAPED_LINE_WORDS*line+SHAPED_LINE_COUNT,~1)
   in shaped_clear(left-1,index,line+1) end
+(* Two words per line, at least one word. *)
+fun index_bytes{n:nat}(n: int(n)): [b:nat] int(b) = if n > 0 then 8*n else 4
 implement visual_shaped_make(lines) = let
-  val n=imax(0,lines) val bytes=imul(imax(1,imul(n,SHAPED_LINE_WORDS)),WORD32_BYTES)
-  var index=buf_make(bytes) val ()=buf_extend(index,airlock_nat(bytes))
-  val m=airlock_nat(n)
+  val bytes=index_bytes(lines)
+  var index=buf_make(bytes) val ()=buf_extend(index,bytes)
   val ()=buf_index_var(index)
-  val ()=bufn_reserve(index,8*m)
-  val ()=shaped_clear(m,index,0)
+  val ()=bufn_reserve(index,8*lines)
+  val ()=shaped_clear(lines,index,0)
   val ()=buf_unindex_var(index)
-in VisualShaped(buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES),index,visual_paragraphs_make(n),0) end
+in VisualShaped(buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES),index,visual_paragraphs_make(lines),0) end
 implement visual_shaped_dispose(shaped) = let val+ ~VisualShaped(rows,index,paragraphs,count)=shaped
   val ()=buf_free(rows) val ()=buf_free(index)
 in visual_paragraphs_dispose(paragraphs) end
@@ -446,33 +462,46 @@ fun shift_rows{c,n,r:nat | 36*(r+n) <= c} .<n>. (left: int(n),out: !BufN(c),row:
     val ()=bufn_set32(out,9*row+VISUAL_ROW_FINISH,iadd(a,bufn_get32(out,9*row+VISUAL_ROW_FINISH)))
     val ()=bufn_set32(out,9*row+VISUAL_ROW_LINE,line)
   in shift_rows(left-1,out,row+1,a,line) end
-fun shift_span{c:nat}(out: &BufN(c) >> BufN(c2),first: int,count: int,a: int,line: int): #[c2:nat] void = let
-  val r=airlock_nat(first) val n=airlock_nat(count)
+fun shift_span{c,r,n:nat}(out: &BufN(c) >> BufN(c2),r: int(r),n: int(n),a: int,line: int): #[c2:nat] void = let
   val ()=bufn_reserve(out,36*(r+n))
 in shift_rows(n,out,r,a,line) end
-fun shift_rows_of(out: &Buf >> _,first: int,count: int,a: int,line: int): void = let
+fun shift_rows_at{r,n:nat}(out: &Buf >> _,r: int(r),n: int(n),a: int,line: int): void = let
   val ()=buf_index_var(out)
-  val ()=shift_span(out,first,count,a,line)
+  val ()=shift_span(out,r,n,a,line)
 in buf_unindex_var(out) end
+(* The first row and the row count are parsed once; a negative one is rejected visibly and no row moves. *)
+fun shift_rows_of(out: &Buf >> _,first: int,count: int,a: int,line: int): void = let
+  val r=airlock_int(first) val n=airlock_int(count)
+in if r >= 0 then (if n >= 0 then shift_rows_at(out,r,n,a,line)
+    else println!("event=visual_shift status=rejected reason=negative_count count=",n))
+  else println!("event=visual_shift status=rejected reason=negative_first first=",r) end
 (* Line record (first, count): one checked record, two proven writes. *)
-fun shaped_note_in{c:nat}(index: &BufN(c) >> BufN(c2),line: int,first: int,count: int): #[c2:nat] void = let
-  val k=airlock_nat(imul(line,SHAPED_LINE_WORDS))
+fun shaped_note_in{c,k:nat}(index: &BufN(c) >> BufN(c2),k: int(k),first: int,count: int): #[c2:nat] void = let
   val ()=bufn_reserve(index,4*k+4*SHAPED_LINE_WORDS)
   val ()=bufn_set32(index,k+SHAPED_LINE_FIRST,first)
 in bufn_set32(index,k+SHAPED_LINE_COUNT,count) end
-fun shaped_note(index: &Buf >> _,line: int,first: int,count: int): void = let
+fun shaped_note_at{k:nat}(index: &Buf >> _,k: int(k),first: int,count: int): void = let
   val ()=buf_index_var(index)
-  val ()=shaped_note_in(index,line,first,count)
+  val ()=shaped_note_in(index,k,first,count)
 in buf_unindex_var(index) end
-fun shaped_line_in{c:nat}(index: &BufN(c) >> BufN(c2),line: int): #[c2:nat] @(int,int) = let
-  val k=airlock_nat(imul(line,SHAPED_LINE_WORDS))
+(* A negative line is rejected visibly: nothing is recorded, so the line keeps no result. *)
+fun shaped_note(index: &Buf >> _,line: int,first: int,count: int): void = let val k=airlock_int(imul(line,SHAPED_LINE_WORDS))
+in if k >= 0 then shaped_note_at(index,k,first,count)
+  else println!("event=visual_shaped status=rejected reason=negative_line line=",line) end
+fun shaped_line_in{c,k:nat}(index: &BufN(c) >> BufN(c2),k: int(k)): #[c2:nat] @(int,int) = let
   val ()=bufn_reserve(index,4*k+4*SHAPED_LINE_WORDS)
 in @(bufn_get32(index,k+SHAPED_LINE_FIRST),bufn_get32(index,k+SHAPED_LINE_COUNT)) end
-fun shaped_line(shaped: !VisualShaped,line: int): @(int,int) = let
-  val+ @VisualShaped(rows,index,paragraphs,count)=shaped
+fun shaped_line_at{k:nat}(index: &Buf >> _,k: int(k)): @(int,int) = let
   val ()=buf_index_var(index)
-  val r=shaped_line_in(index,line)
+  val r=shaped_line_in(index,k)
   val ()=buf_unindex_var(index)
+in r end
+(* A negative line is rejected visibly and reads as "no result" (count ~1). *)
+fun shaped_line(shaped: !VisualShaped,line: int): @(int,int) = let
+  val k=airlock_int(imul(line,SHAPED_LINE_WORDS))
+  val+ @VisualShaped(rows,index,paragraphs,count)=shaped
+  val r=if k >= 0 then shaped_line_at(index,k)
+    else let val ()=println!("event=visual_shaped status=rejected reason=negative_line line=",line) in @(0, ~1) end
   prval ()=fold@(shaped)
 in r end
 fun shaped_paragraph(paragraphs: !VisualParagraphs,line: int,a: int,paragraph: Option_vt(VisualParagraph)): void =
@@ -488,11 +517,11 @@ fun shaped_add_rows(shaped: &VisualShaped >> _,line: int,a: int,source: !Buf,fir
   val at=buf_len(rows) val bytes=imul(imul(count,VISUAL_ROW_WORDS),WORD32_BYTES)
   val ()=buf_ensure(rows,iadd(at,bytes))
   val ()=buf_copy_range(rows,at,source,imul(imul(first,VISUAL_ROW_WORDS),WORD32_BYTES),bytes)
-  val ()=buf_extend(rows,airlock_nat(iadd(at,bytes)))
-  val ()=shift_rows_of(rows,start,imax(0,count),a,line)
+  val ()=extend_to(rows,iadd(at,bytes))
+  val ()=shift_rows_of(rows,start,count,a,line)
   val ()=shaped_note(index,line,start,count)
   val ()=shaped_paragraph(paragraphs,line,a,paragraph)
-  val ()=lines := iadd(lines,1)
+  val ()=lines := lines+1
 in fold@(shaped) end
 (* count < 0: the worker's row table filled up, so the line has no result (it stays pending). *)
 implement visual_shaped_add(shaped,line,a,source,first,count,paragraph) =
@@ -521,20 +550,18 @@ fun apply_lines{n:nat} .<n>. (left: int(n),rows: &VisualRows >> VisualRows,old_l
     val chosen=old_line_pending(old_lines,old_data,old_n,line) andalso shaped_has(shaped,line)
     val ()=if chosen then let val ()=forget_plans_once(rows,wrapped.count) in take_shaped(rows,shaped,line) end
       else copy_line(rows,old_lines,old_data,line)
-    val next: VisualWrapped=if chosen then
-        @{count=iadd(wrapped.count,1),first=if ieq(wrapped.count,0) then line else wrapped.first,last=line}
-      else wrapped
+    val next: VisualWrapped=if chosen then one_more(wrapped,line) else wrapped
   in apply_lines(left-1,rows,old_lines,old_data,old_n,shaped,iadd(line,1),next) end
 implement visual_wrap_apply(d,rows,shaped) = let
-  val nothing: VisualWrapped= @{count=0,first=0,last= ~1}
+  val nothing=no_lines()
 in if ile(visual_rows_pending(rows),0) orelse ile(visual_shaped_count(shaped),0) then nothing else let
   val before=visual_rows_pending(rows)
   val+ ~VisualRows(t,m,old_lines0,old_data0,n,k,plans)=rows
   var old_lines: Buf=old_lines0
   var old_data: Buf=old_data0
-  var fresh_lines=buf_make(buf_len(old_lines)) val ()=buf_zero(fresh_lines) val ()=buf_extend(fresh_lines,airlock_nat(buf_len(old_lines)))
+  var fresh_lines=buf_make(buf_len(old_lines)) val ()=buf_zero(fresh_lines) val ()=extend_to(fresh_lines,buf_len(old_lines))
   var target=VisualRows(t,m,fresh_lines,buf_make(imax(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES,buf_cap(old_data))),0,k,plans)
-  val wrapped=apply_lines(airlock_nat(doc_nlines(d)),target,old_lines,old_data,n,shaped,0,nothing)
+  val wrapped=apply_lines(doc_nlines(d),target,old_lines,old_data,n,shaped,0,nothing)
   val ()=visual_rows_set_pending(target,isub(before,wrapped.count))
   val ()=buf_free(old_lines) val ()=buf_free(old_data)
   val ()=rows := target

@@ -142,13 +142,16 @@ fun drain{n:nat} .<n>. (left: int(n),worker: int,stamp: WrapStamp,shaped: &Visua
   in drain(left-1,worker,stamp,shaped) end
 
 fun collect{n:nat} .<n>. (left: int(n),worker: int,stamp: WrapStamp,shaped: &VisualShaped >> _): void =
-  if left = 0 then () else let val ()=drain(airlock_nat(WRAP_RESULTS_PER_FRAME),worker,stamp,shaped)
+  if left = 0 then () else let val ()=drain(WRAP_RESULTS_PER_FRAME,worker,stamp,shaped)
   in collect(left-1,iadd(worker,1),stamp,shaped) end
 
+(* A negative worker count is rejected visibly: no result is collected. *)
+fun collect_workers{w:int}(workers: int(w),stamp: WrapStamp,shaped: &VisualShaped >> _): void =
+  if workers >= 0 then collect(workers,0,stamp,shaped)
+  else println!("event=wrap_parallel status=rejected reason=negative_workers workers=",workers)
 (* ---- main side: dispatch ---- *)
-(* The job record at word `base` (9 words) is checked once; its nine writes are proven. *)
-fun job_fill{n:nat}(records: &BufN(n) >> BufN(n2),base: int,input: VisualLineInput,length: int,text_at: int): #[n2:nat] void = let
-  val k=airlock_nat(base)
+(* The job record at word k (9 words): its nine writes are proven against the reserve. *)
+fun job_fill{n,k:nat}(records: &BufN(n) >> BufN(n2),k: int(k),input: VisualLineInput,length: int,text_at: int): #[n2:nat] void = let
   val ()=bufn_reserve(records,4*k+36)
   val ()=bufn_set32(records,k+WRAP_JOB_LINE,input.line)
   val ()=bufn_set32(records,k+WRAP_JOB_START,input.a)
@@ -159,15 +162,21 @@ fun job_fill{n:nat}(records: &BufN(n) >> BufN(n2),base: int,input: VisualLineInp
   val ()=bufn_set32(records,k+WRAP_JOB_HEIGHT,input.style.height)
   val ()=bufn_set32(records,k+WRAP_JOB_ASCENT,input.style.ascent)
 in bufn_set32(records,k+WRAP_JOB_TOP,input.style.top) end
-fun append_record(records: &Buf >> _,text: &Buf >> _,source: !Buf,input: VisualLineInput): void = let
-  val at=buf_len(records) val bytes=imul(WRAP_JOB_LINE_WORDS,WORD32_BYTES)
-  val ()=buf_extend(records,airlock_nat(iadd(at,bytes)))
-  val i=idiv(at,bytes) val base=imul(i,WRAP_JOB_LINE_WORDS)
+(* The record's end and first word are parsed once; a negative one is rejected and nothing is appended. *)
+fun append_record_at{e,k:nat}(records: &Buf >> _,text: &Buf >> _,source: !Buf,input: VisualLineInput,stop: int(e),base: int(k)): void = let
   val length=isub(input.b,input.a)
+  val ()=buf_extend(records,stop)
   val ()=buf_index_var(records)
   val ()=job_fill(records,base,input,length,buf_len(text))
   val ()=buf_unindex_var(records)
 in buf_append_at(text,source,input.a,length) end
+fun append_record(records: &Buf >> _,text: &Buf >> _,source: !Buf,input: VisualLineInput): void = let
+  val at=buf_len(records) val bytes=imul(WRAP_JOB_LINE_WORDS,WORD32_BYTES)
+  val stop=airlock_int(iadd(at,bytes))
+  val base=airlock_int(imul(idiv(at,bytes),WRAP_JOB_LINE_WORDS))
+in if stop >= 0 then (if base >= 0 then append_record_at(records,text,source,input,stop,base)
+    else println!("event=wrap_job status=rejected reason=negative_record_word word=",base))
+  else println!("event=wrap_job status=rejected reason=negative_record_end end=",stop) end
 
 fun job_full(records: !Buf,text: !Buf): bool =
   ige(buf_len(text),WRAP_JOB_TEXT_BYTES) orelse ige(idiv(buf_len(records),imul(WRAP_JOB_LINE_WORDS,WORD32_BYTES)),WRAP_JOB_MAX_LINES)
@@ -201,11 +210,16 @@ in if n > 0 then let
   in () end
   else let val ()=bufn_free(records) val ()=buf_free(text) in () end end
 
+fun fill_from{nD1,tD1:nat}{l:int}(left: int(l),d: !DocOf(nD1, tD1),rows: !VisualRows,records: &Buf >> _,text: &Buf >> _,
+  v: int,start: int,cur: &int >> _,previous: &int >> _): int =
+  if left >= 0 then fill(left,d,rows,records,text,v,start,cur,previous) else v
 fun send_one{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,stamp: WrapStamp,worker: int,cursor: int): int = let
   val nlines=doc_nlines(d) val start=imod(imax(0,wrap_start()),imax(1,nlines))
   var records=buf_make(WRAP_INITIAL_BYTES) var text=buf_make(WRAP_JOB_TEXT_BYTES)
   var cur: int=0 var previous: int= ~1
-  val next=fill(airlock_nat(imax(0,isub(nlines,cursor))),d,rows,records,text,cursor,start,cur,previous)
+  (* nlines - cursor lines are left to visit; a cursor at or past the end visits none. *)
+  val left=airlock_int(isub(nlines,cursor))
+  val next=fill_from(left,d,rows,records,text,cursor,start,cur,previous)
   val ()=buf_index_var(records)
   val ()=send_job(f,stamp,worker,records,text)
 in next end
@@ -222,11 +236,12 @@ implement visual_wrap_parallel_available() = wrap_enabled()
 implement visual_wrap_parallel_step(f,d,rows,band) = let
   val stamp=stamp_of(f,d,rows)
   var shaped=visual_shaped_make(doc_nlines(d))
-  val ()=collect(airlock_nat(workers_count()),0,stamp,shaped)
+  val workers=airlock_int(workers_count())
+  val ()=collect_workers(workers,stamp,shaped)
   val wrapped=visual_wrap_apply(d,rows,shaped)
   val ()=visual_shaped_dispose(shaped)
   val cursor=wrap_plan(stamp.document,stamp.build,iadd(band.last,1))
-  val sent=dispatch(airlock_nat(imul(workers_count(),WRAP_JOBS_PER_WORKER)),f,d,rows,stamp,cursor)
+  val sent=if workers < 0 then cursor else dispatch(workers*WRAP_JOBS_PER_WORKER,f,d,rows,stamp,cursor)
   (* Every line visited and nothing in flight, yet lines still pending (their
      results were for an older build): sweep again from the start. *)
   val again=ige(sent,doc_nlines(d)) andalso ieq(wrap_outstanding(),0) andalso igt(visual_rows_pending(rows),0)
