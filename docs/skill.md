@@ -181,6 +181,26 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   `~` eşlemesiyle tüketilir. Alt gruplar nullary `datatype` olarak kalır; bu yüzden
   kutusuzdur. Nonlinear payload'lı `datatype` her kurulumda kutu sızdırır (BUG-036).
 
+### 2.4 Modül Sınırları (`tools/lint/ats_modules.py`)
+
+Her modül `src/` altındaki bir dizindir. Dışarı açılan tek ucu, doğrudan o dizinde
+duran `.sats` dosyalarıdır. `private/` altındaki her şey, `*_internal.*` dosyaları
+ve bütün `.dats`/`.hats` grupları modülün içidir. Modüller iç içe paketlenir:
+`D/private/` yalnızca `D` altındaki dosyalara açıktır (alt modüller dahil); kardeş
+ya da dış modüllere kapalıdır. `src/` kökü paket değildir. `src/foundation/` ve
+kökteki `.hats` başlıkları herkese açık ortak başlıklardır.
+
+| Kural | Yasak |
+|---|---|
+| M001 | Kendisini içermeyen bir modülün özel dosyasını `staload`/`#include` etmek |
+| M002 | Kendisini içermeyen bir modülün `.sats`'ında bildirilen fonksiyonu `implement` etmek (bildirim, uygulayan modülün açık yüzüne taşınır) |
+
+Kapı pre-commit kancasında ve `ats_modules` / `ats_modules_rules` ctest'lerinde
+koşar. Böylece her modül yalnızca açık `.sats` yüzü bilinerek bağımsız bir alt
+ajana verilebilir. Bilinen açık yüz döngüleri: `data_ast/document` ↔
+`data_ast/layout` (belge yerleşim tamponunun sahibi), `ui_workspace/workers` ↔
+`ui_workspace/visual` ve `search/parallel` (genel iş havuzu iki iş tipini taşır).
+
 ---
 
 ## 3. Okunabilirlik, Kayıtlar ve Performans

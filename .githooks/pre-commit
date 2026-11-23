@@ -2,4 +2,8 @@
 # ATS2 purity gate: rejects the commit when the staged tree escapes the
 # type/proof system (tools/lint/ats_purity.py, rules in docs/skill.md §2.3).
 # Install once per clone:  git config core.hooksPath .githooks
-exec python3 "$(git rev-parse --show-toplevel)/tools/lint/ats_purity.py" --staged
+top="$(git rev-parse --show-toplevel)"
+python3 "$top/tools/lint/ats_purity.py" --staged || exit 1
+# Module boundaries: a module is reached only through its public .sats
+# (tools/lint/ats_modules.py, rules in docs/skill.md).
+exec python3 "$top/tools/lint/ats_modules.py"

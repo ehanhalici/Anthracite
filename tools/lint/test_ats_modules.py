@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Rule tests for ats_modules.py on small fixture trees."""
+import os
+import subprocess
+import sys
+import tempfile
+
+TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ats_modules.py")
+
+
+def run(tree):
+    with tempfile.TemporaryDirectory() as root:
+        for path, text in tree.items():
+            full = os.path.join(root, path)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w") as f:
+                f.write(text)
+        out = subprocess.run([sys.executable, TOOL, "--root", root], capture_output=True, text=True)
+        return out.returncode, out.stdout
+
+
+CASES = [
+    ("public face is open", {
+        "src/a/a.sats": "fun f(): int\n",
+        "src/a/a.dats": 'staload "a/a.sats"\nimplement f() = 1\n',
+        "src/b/b.dats": 'staload "a/a.sats"\n'}, 0, ""),
+    ("sibling private is closed", {
+        "src/a/private/x.sats": "fun g(): int\n",
+        "src/b/b.dats": 'staload "a/private/x.sats"\n'}, 1, "M001"),
+    ("package private is open to sub-modules", {
+        "src/p/private/x.sats": "fun g(): int\n",
+        "src/p/q/q.dats": 'staload "p/private/x.sats"\n'}, 0, ""),
+    ("internal header is private", {
+        "src/a/a_internal.hats": "\n",
+        "src/b/b.dats": '#include "a/a_internal.hats"\n'}, 1, "M001"),
+    ("including another module's dats is closed", {
+        "src/a/a.dats": "\n",
+        "src/b/b.dats": '#include "a/a.dats"\n'}, 1, "M001"),
+    ("foundation headers are shared", {
+        "src/foundation/u.hats": "\n",
+        "src/b/b.dats": '#include "foundation/u.hats"\n'}, 0, ""),
+    ("implementing a sibling's interface is closed", {
+        "src/a/a.sats": "fun f(): int\n",
+        "src/b/b.dats": "implement f() = 1\n"}, 1, "M002"),
+    ("a sub-module may implement its package's interface", {
+        "src/a/a.sats": "fun f(): int\n",
+        "src/a/k/k.dats": "implement f() = 1\n"}, 0, ""),
+    ("src root is not a package", {
+        "src/m.sats": "fun f(): int\n",
+        "src/os/o.dats": "implement f() = 1\n"}, 1, "M002"),
+    ("comments are ignored", {
+        "src/a/private/x.sats": "\n",
+        "src/b/b.dats": '(* staload "a/private/x.sats" *)\n'}, 0, ""),
+]
+
+
+def main():
+    failed = 0
+    for name, tree, code, needle in CASES:
+        got, out = run(tree)
+        if got != code or (needle and needle not in out):
+            failed += 1
+            print(f"FAIL {name}: exit {got}, output {out!r}")
+    print(f"ats_modules rule cases={len(CASES)} failed={failed}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

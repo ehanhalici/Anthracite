@@ -29,6 +29,8 @@ import sys
 from collections import defaultdict
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if "--root" in sys.argv:
+    ROOT = os.path.abspath(sys.argv[sys.argv.index("--root") + 1])
 SRC = os.path.join(ROOT, "src")
 
 IMPORT_RE = re.compile(r'(#[ \t]*include|staload)[^\n"]*"([^"]+\.(?:sats|hats|dats|cats))"')
