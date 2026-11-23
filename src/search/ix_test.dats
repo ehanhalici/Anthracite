@@ -109,10 +109,13 @@ fun test_doc_find_and_reveal(): bool = let
   var q = buf_make(TEST_DOC_FIND_AND_REVEAL_BUFFER_INITIAL_BYTES)
   val () = buffer_append_string(q, "burada")
   val p = ix_doc_find(doc, q, 0, 1)
+  val past = ix_doc_find(doc, q, 10000, 1)
+  val below = ix_doc_find(doc, q, ~5, ~1)
+  val back = ix_doc_find(doc, q, 10000, ~1)
   val () = buf_free(q)
   val () = doc_free(doc)
 in
-  c1 andalso c2 andalso igt(p, 0)
+  c1 andalso c2 andalso igt(p, 0) andalso ieq(past, ~1) andalso ieq(below, ~1) andalso ige(back, 0)
 end
 
 fun setup_test_index(path: !Buf, text: string, ixf: &IxFiles >> _, ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _): void = let

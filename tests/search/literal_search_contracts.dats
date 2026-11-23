@@ -40,9 +40,20 @@ fun cases(): int =
   +check("file:abc [[.*]]","x file:abc [[.*]] y",1,2,17)
   +check("A B","A xx B\nA B",1,7,10)+check("","abc",0,0,0)
   +check("ss","ßẞ",0,0,0)+check("ß","ßẞ",2,0,5)
+(* Rejected requests answer ~1 (and log): a negative limit, one above the match limit. *)
+fun rejected(limit: int): int = let
+  val q=bytes("a") val text=bytes("aaa")
+  val errors=case+ literal_pattern_open(q,c_argv(1)) of
+    | ~None_vt() => 1
+    | ~Some_vt(pattern) => let var ranges=buf_make(0)
+        val found=literal_collect(pattern,text,ranges,limit)
+        val ()=literal_pattern_free(pattern) val ()=buf_free(ranges)
+      in if ieq(found,~1) then 0 else 1 end
+  val ()=buf_free(q) val ()=buf_free(text)
+in errors end
 implement main0() = let
   val before=mem_live() val ()=performance_enable(1) val ()=performance_reset()
-  val errors=cases() val balanced=ieq(before,mem_live())
+  val errors=cases()+rejected(~1)+rejected(4097) val balanced=ieq(before,mem_live())
   val raw=performance_value(PERF_DOCUMENT_LOADS)=0ULL andalso performance_value(PERF_AST_PARSES)=0ULL
   val ()=performance_enable(0)
   val ()=println!("event=literal_search errors=",errors," balanced=",balanced," raw=",raw)

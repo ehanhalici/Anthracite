@@ -49,17 +49,19 @@ fun ix_files_free(files: IxFiles): void
 fun ix_files_clear(files: &IxFiles >> _): void
 fun ix_file_count{n:nat}(ixf: !IxFilesOf(n)): int(n)
 (* The record count as a plain int, for callers that hold the catalog in a record field. *)
-fun ix_file_total(ixf: &IxFiles >> _): int
+fun ix_file_total(ixf: &IxFiles >> _): [n:nat] int(n)
 (* A record id read from stored data, parsed once: None when the catalog holds
    no such record, so the caller owns the miss. *)
 fun ix_file_ix{n:nat}(ixf: !IxFilesOf(n), fid: int): Option_vt(Ix(n))
+(* A stored word as it was written (a size, a time, an offset, a state): no range is claimed. *)
 fun ix_file_get{n:nat}{i,f:nat | i < n; f < 8}(ixf: !IxFilesOf(n), fid: int(i), field: int(f)): int
 fun ix_file_set{n:nat}{i,f:nat | i < n; f < 8}(ixf: !IxFilesOf(n), fid: int(i), field: int(f), v: int): void
 (* Appends a record and returns its id (the previous count). *)
-fun ix_file_add(ixf: &IxFiles >> _, poff: int, plen: int, sz: int, mt: int, st: int, dver: int, sfirst: int, scnt: int): int
+fun ix_file_add(ixf: &IxFiles >> _, poff: int, plen: int, sz: int, mt: int, st: int, dver: int, sfirst: int, scnt: int): [id:nat] int(id)
 
-fun ix_sym_count(ixs: !Buf): int
-fun ix_sym_add(ixs: &Buf >> _, fid: int, kind: int, st: int, en: int, line: int, toff: int, tlen: int, aux: int): int
+(* The number of symbol records (IX_SYM_BYTES each) in the table. *)
+fun ix_sym_count(ixs: !Buf): [n:nat] int(n)
+fun ix_sym_add(ixs: &Buf >> _, fid: int, kind: int, st: int, en: int, line: int, toff: int, tlen: int, aux: int): [id:nat] int(id)
 
 fun ix_bloom_ensure(ixb: &Buf >> _, nfiles: int): void
 (* The filter of file fid holds BLOOM_BYTES_PER_FILE bytes. true when the bits were

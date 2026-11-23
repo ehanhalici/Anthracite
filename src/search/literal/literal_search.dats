@@ -57,7 +57,7 @@ fun after_match{f,m,i:nat | 4*m <= f; 1 <= m}(failure: !BufN(f),m: int(m),i: int
 in if w >= 0 then (if w <= i + 1 then w else 0) else 0 end
 fun scan{q,m,f,tc,sc,ec,rc,n,l,i,cnt,st:nat | m <= q; 4*m <= f; 1 <= m; n <= tc; 4*n <= sc; 4*n <= ec; 8*l <= rc; i <= n; cnt <= l; st <= i} .<n-i>. (
   query: !BufN(q),failure: !BufN(f),m: int(m),text: !BufN(tc),starts: !BufN(sc),ends: !BufN(ec),n: int(n),
-  ranges: !BufN(rc),l: int(l),i: int(i),state: int(st),cnt: int(cnt)): int =
+  ranges: !BufN(rc),l: int(l),i: int(i),state: int(st),cnt: int(cnt)): [r:nat | r <= l] int(r) =
   if i >= n then cnt else if cnt >= l then cnt else let
     val next=next_state(m+1,query,failure,m,state,bufn_get(text,i))
   in if next = m then let
@@ -71,27 +71,22 @@ fun min_nat{a,b:nat}(a: int(a),b: int(b)): [c:nat | c <= a; c <= b] int(c) =
   if a < b then a else b
 fun collect_run{q,m,f,tc,sc,ec,rc,l:nat | m <= q; 4*m <= f; 1 <= m; 8*l <= rc}(
   query: !BufN(q),failure: !BufN(f),m: int(m),text: !BufN(tc),starts: !BufN(sc),ends: !BufN(ec),
-  ranges: !BufN(rc),l: int(l)): int = let
+  ranges: !BufN(rc),l: int(l)): [r:nat | r <= l] int(r) = let
   val n=min_nat(min_nat(bufn_len(text),bufn_len(starts)/WORD32_BYTES),bufn_len(ends)/WORD32_BYTES)
 in scan(query,failure,m,text,starts,ends,n,ranges,l,0,0,0) end
-fun collect_open{q,m,f:nat | m <= q; 4*m <= f; 1 <= m}(
+fun collect_open{q,m,f,l:nat | m <= q; 4*m <= f; 1 <= m}(
   query: !BufN(q),failure: !BufN(f),m: int(m),text: &Buf >> _,starts: &Buf >> _,ends: &Buf >> _,
-  ranges: &Buf >> _,limit: int): int = let
-  val l=airlock_int(limit)
-in
-  if l >= 0 then let
-    val ()=buf_index_var(text) val ()=buf_index_var(starts) val ()=buf_index_var(ends) val ()=buf_index_var(ranges)
-    val ()=bufn_reserve(ranges,8*l)
-    val count=collect_run(query,failure,m,text,starts,ends,ranges,l)
-    val ()=buf_unindex_var(text) val ()=buf_unindex_var(starts) val ()=buf_unindex_var(ends) val ()=buf_unindex_var(ranges)
-  in count end
-  else ~1
-end
-fun collect_any{q,m,f:nat | m <= q; 4*m <= f}(
+  ranges: &Buf >> _,l: int(l)): [r:nat | r <= l] int(r) = let
+  val ()=buf_index_var(text) val ()=buf_index_var(starts) val ()=buf_index_var(ends) val ()=buf_index_var(ranges)
+  val ()=bufn_reserve(ranges,8*l)
+  val count=collect_run(query,failure,m,text,starts,ends,ranges,l)
+  val ()=buf_unindex_var(text) val ()=buf_unindex_var(starts) val ()=buf_unindex_var(ends) val ()=buf_unindex_var(ranges)
+in count end
+fun collect_any{q,m,f,l:nat | m <= q; 4*m <= f}(
   query: !BufN(q),failure: !BufN(f),m: int(m),text: &Buf >> _,starts: &Buf >> _,ends: &Buf >> _,
-  ranges: &Buf >> _,limit: int): int =
-  if m = 0 then 0 else collect_open(query,failure,m,text,starts,ends,ranges,limit)
-fun collect_folded(p: !LiteralPattern,source: !Buf,ranges: &Buf >> _,limit: int): int = let
+  ranges: &Buf >> _,l: int(l)): [r:nat | r <= l] int(r) =
+  if m = 0 then 0 else collect_open(query,failure,m,text,starts,ends,ranges,l)
+fun collect_folded{l:nat | l <= 4096}(p: !LiteralPattern,source: !Buf,ranges: &Buf >> _,limit: int(l)): [r:int | r >= ~1; r <= 4096] int(r) = let
   val+ LiteralPattern(table,query,m,failure)=p
   var text=buf_make(0) var starts=buf_make(0) var ends=buf_make(0)
   val ()=fold_query(table,source,text,starts,ends)
@@ -99,7 +94,18 @@ fun collect_folded(p: !LiteralPattern,source: !Buf,ranges: &Buf >> _,limit: int)
   val count=collect_any(query,failure,m,text,starts,ends,ranges,limit)
   val fitted=buf_set_len_checked(ranges,imul(imul(count,LITERAL_RANGE_WORDS),WORD32_BYTES))
   val ()=buf_free(text) val ()=buf_free(starts) val ()=buf_free(ends)
-in if fitted then count else ~1 end
+in if fitted then count else let
+    val ()=println!("event=literal_collect status=rejected reason=ranges_do_not_fit")
+  in ~1 end end
 implement literal_collect(p,source,ranges,limit) = let val ()=buf_clear(ranges)
-in if igt(buf_len(source),LITERAL_SOURCE_LIMIT_BYTES) orelse ilt(limit,0) orelse igt(limit,LITERAL_MATCH_LIMIT) then ~1
-  else collect_folded(p,source,ranges,limit) end
+  val l=airlock_int(limit)
+in if igt(buf_len(source),LITERAL_SOURCE_LIMIT_BYTES) then let
+    val ()=println!("event=literal_collect status=rejected reason=source_too_large")
+  in ~1 end
+  else if l < 0 then let
+    val ()=println!("event=literal_collect status=rejected reason=negative_limit value=",l)
+  in ~1 end
+  else if l > 4096 then let
+    val ()=println!("event=literal_collect status=rejected reason=limit_too_large value=",l)
+  in ~1 end
+  else collect_folded(p,source,ranges,l) end

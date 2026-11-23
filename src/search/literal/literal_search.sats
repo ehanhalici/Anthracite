@@ -24,7 +24,8 @@ datavtype LiteralPattern = {q,m,f:nat | m <= q; 4*m <= f} LiteralPattern of (Lit
 fun literal_pattern_open(query: !Buf,case_map_path: string): Option_vt(LiteralPattern)
 fun literal_pattern_free(pattern: LiteralPattern): void
 fun literal_pattern_release(pattern: Option_vt(LiteralPattern)): void
-(* Clears ranges. Returns match count, or -1 for an unsupported source span.
-   Ranges are original UTF8 bytes; overlapping matches are retained. *)
-fun literal_collect(pattern: !LiteralPattern,source: !Buf,ranges: &Buf >> _,limit: int): int
-fun literal_case_lookup(table: !Buf,scalar: int): int
+(* Clears ranges. Returns the match count (0..4096, the LITERAL_MATCH_LIMIT), or
+   ~1 for a rejected request (logged): a source over the size limit, a limit
+   outside 0..4096, or ranges that do not fit. Ranges are original UTF8 bytes;
+   overlapping matches are retained. *)
+fun literal_collect(pattern: !LiteralPattern,source: !Buf,ranges: &Buf >> _,limit: int): [r:int | r >= ~1; r <= 4096] int(r)

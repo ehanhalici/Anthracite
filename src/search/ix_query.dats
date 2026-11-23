@@ -148,9 +148,9 @@ fun parse_term{c,n,p:nat | p < n; n <= c}(q: !BufN(c),p: int(p),n: int(n),pool: 
 
 (* left bounds the bytes still to parse (n - p); every term consumes at least
    one byte. *)
-fun parse_loop_left {c,n,p,k:nat | p <= n; n <= c} .<k>. (left: int(k), q: !BufN(c), p: int(p), n: int(n), cnt: int, pool: &Buf >> _, terms: &Buf >> _, omap: &Buf >> _): int =
+fun parse_loop_left {c,n,p,k,t:nat | p <= n; n <= c; t <= 8} .<k>. (left: int(k), q: !BufN(c), p: int(p), n: int(n), cnt: int(t), pool: &Buf >> _, terms: &Buf >> _, omap: &Buf >> _): [r:nat | r <= 8] int(r) =
   if left = 0 then cnt
-  else if ige(cnt, MAX_QUERY_TERMS) then cnt
+  else if cnt >= 8 then cnt
   else if p >= n then cnt
   else let
     val p0 = skip_ws(q, n, p)
@@ -159,19 +159,19 @@ fun parse_loop_left {c,n,p,k:nat | p <= n; n <= c} .<k>. (left: int(k), q: !BufN
     else let
       val cur_terms = buf_len(terms)
       val p1 = parse_term(q, p0, n, pool, terms, omap)
-      val added = (if igt(buf_len(terms), cur_terms) then 1 else 0) : int
+      val added = (if igt(buf_len(terms), cur_terms) then 1 else 0) : [a:nat | a <= 1] int(a)
     in
-      parse_loop_left(left - 1, q, p1, n, iadd(cnt, added), pool, terms, omap)
+      parse_loop_left(left - 1, q, p1, n, cnt + added, pool, terms, omap)
     end
   end
 
-fun parse_checked{c:nat}(q: !BufN(c), pool: &Buf >> _, terms: &Buf >> _, omap: &Buf >> _): int = let
+fun parse_checked{c:nat}(q: !BufN(c), pool: &Buf >> _, terms: &Buf >> _, omap: &Buf >> _): [r:nat | r <= 8] int(r) = let
   val n = bufn_len(q)
 in
   parse_loop_left(n, q, 0, n, 0, pool, terms, omap)
 end
 
-fun parse_open{c:nat}(q: !BufN(c), pool: &Buf >> _, terms: &Buf >> _): int = let
+fun parse_open{c:nat}(q: !BufN(c), pool: &Buf >> _, terms: &Buf >> _): [r:nat | r <= 8] int(r) = let
   var omap = buf_make(IX_QUERY_PARSE_OMAP_INITIAL_BYTES)
   val cnt = parse_checked(q, pool, terms, omap)
   val () = buf_free(omap)

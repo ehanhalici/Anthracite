@@ -252,12 +252,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS017-ATS020 per-file ratchets (module scan lowers them; python3 tools/lint/ats_purity.py --freeze KEY).
 
 [silent_clamps]
-"src/config/private/conf/extract_vault_name.hats" = 3
-"src/config/private/conf/parse_one_tab.hats" = 1
-"src/search/ix_match.dats" = 4
-"src/search/literal/literal_fold.dats" = 1
-"src/search/parallel/search_parallel.dats" = 5
-"src/search/results/search_results.dats" = 4
 "src/ui_workspace/application/private/ui/doc_seek_anchor.hats" = 1
 "src/ui_workspace/application/private/ui/ensure_index_step.hats" = 1
 "src/ui_workspace/application/private/ui/fill_dir_vault_or_cwd.hats" = 1
@@ -272,10 +266,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/widgets/private/ui_widgets/fit_bytes.hats" = 4
 
 [airlock_nats]
-"src/config/private/conf/extract_vault_name.hats" = 4
-"src/config/private/conf/keybindings_conf.hats" = 1
-"src/config/private/conf/parse_one_tab.hats" = 2
-"src/config/private/conf/read_file.hats" = 5
 "src/core_runtime/event_loop.dats" = 1
 "src/core_runtime/kernel/arena.dats" = 1
 "src/core_runtime/kernel/workers.dats" = 1
@@ -283,14 +273,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/opentype/single_lookup/ot_single_lookup_ingest.dats" = 1
 "src/data_text/grapheme/source_grapheme.dats" = 1
 "src/data_text/line_break/line_engine.dats" = 1
-"src/search/ix_build.dats" = 3
-"src/search/ix_match.dats" = 4
-"src/search/ix_store.dats" = 2
-"src/search/literal/literal_fold.dats" = 2
-"src/search/parallel/search_parallel.dats" = 9
-"src/search/results/search_file_cache.dats" = 2
-"src/search/results/search_result_tree.dats" = 3
-"src/search/results/search_results.dats" = 5
 "src/ui_workspace/application/private/ui/doc_seek_anchor.hats" = 1
 "src/ui_workspace/application/private/ui/down_menu_clip.hats" = 1
 "src/ui_workspace/application/private/ui/ensure_index_step.hats" = 1
@@ -463,5 +445,4 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 [untyped_sentinels]
 "src/core_runtime/workers.sats" = 1
-"src/search/literal/literal_search.sats" = 1
 "tools/script/script_compile.sats" = 1

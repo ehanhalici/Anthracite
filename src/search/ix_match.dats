@@ -38,29 +38,38 @@ fun push_jump(hjump: &Buf >> _, fid: int, line: int, col: int): void = (
 (* A hit record is 4 words at hit number hn (16 bytes). The table grows to hold
    16 * (hn + 1) bytes, which the type of bufn_reserve proves, so the four word
    writes have no run-time check. *)
-fun write_hit_record(hmeta: &Buf >> _, hn: int, w0: int, w1: int, w2: int, w3: int): void = let
-  val () = buf_index_var(hmeta)
-  val h = airlock_nat(imax(0, hn))
-  val () = bufn_reserve(hmeta, 16 * (h + 1))
-  val () = bufn_set32(hmeta, 4 * h, w0)
-  val () = bufn_set32(hmeta, 4 * h + 1, w1)
-  val () = bufn_set32(hmeta, 4 * h + 2, w2)
-  val () = bufn_set32(hmeta, 4 * h + 3, w3)
-in buf_unindex_var(hmeta) end
+fun write_hit_record(hmeta: &Buf >> _, hn: int, w0: int, w1: int, w2: int, w3: int): bool = let
+  val h = airlock_int(hn)
+in
+  if h < 0 then let
+    val () = println!("event=ix_match status=rejected reason=negative_hit_count value=", h)
+  in false end
+  else let
+    val () = buf_index_var(hmeta)
+    val () = bufn_reserve(hmeta, 16 * (h + 1))
+    val () = bufn_set32(hmeta, 4 * h, w0)
+    val () = bufn_set32(hmeta, 4 * h + 1, w1)
+    val () = bufn_set32(hmeta, 4 * h + 2, w2)
+    val () = bufn_set32(hmeta, 4 * h + 3, w3)
+    val () = buf_unindex_var(hmeta)
+  in true end
+end
 
 fun push_header(hits: &Buf >> _, hmeta: &Buf >> _, hn: &int >> _, path: !Buf, line: int): void = let
   val plen = buf_len(path)
-  val () = write_hit_record(hmeta, hn, ~1, buf_len(hits), plen, line)
-  val () = buffer_append_range(hits, path, 0, plen)
+  val written = write_hit_record(hmeta, hn, ~1, buf_len(hits), plen, line)
 in
-  hn := iadd(hn, 1)
+  if written then let
+    val () = buffer_append_range(hits, path, 0, plen)
+  in hn := iadd(hn, 1) end else ()
 end
 
 fun push_hit(hits: &Buf >> _, hmeta: &Buf >> _, hn: &int >> _, b: !Buf, qlen: int, ls: int, le: int, at: int): void = let
-  val () = write_hit_record(hmeta, hn, isub(at, ls), buf_len(hits), isub(le, ls), qlen)
-  val () = buffer_append_range(hits, b, ls, le)
+  val written = write_hit_record(hmeta, hn, isub(at, ls), buf_len(hits), isub(le, ls), qlen)
 in
-  hn := iadd(hn, 1)
+  if written then let
+    val () = buffer_append_range(hits, b, ls, le)
+  in hn := iadd(hn, 1) end else ()
 end
 
 (* The query terms are 4 words each (op, offset, length, aux) in terms, their
@@ -241,7 +250,7 @@ in
     var hfile: int = 0
     var headed: int = 0
     val nlines = doc_nlines(dd)
-    val () = scan_doc_lines_left(airlock_nat(imax(0, nlines)), dd, fid, path, nlines, 0, pool, terms, nterms, hits, hmeta, hjump, hn, hfile, headed)
+    val () = scan_doc_lines_left(nlines, dd, fid, path, nlines, 0, pool, terms, nterms, hits, hmeta, hjump, hn, hfile, headed)
     val () = doc_free(dd)
   in
     hfile
@@ -315,21 +324,33 @@ in
   ige(pos, 0)
 end
 
+(* A match start is a document position, never below 0 (a fold of a start before
+   the text matches nothing); ~1 stays "no match". *)
+fun found_at(p: int): [r:int | r >= ~1] int(r) = let
+  val v = airlock_int(p)
+in if v >= 0 then v else ~1 end
+
 (* left = dlen - qlen - p + 1 start positions remain; each step tries one. *)
-fun find_fwd_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, q: !Buf, qlen: int): int =
+fun find_fwd_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, q: !Buf, qlen: int): [r:int | r >= ~1] int(r) =
   if left = 0 then ~1
-  else if check_match_at(d, p, q, qlen) then p
+  else if check_match_at(d, p, q, qlen) then found_at(p)
   else find_fwd_left(left - 1, d, iadd(p, 1), q, qlen)
 
 (* left = p + 1 start positions remain (p down to 0). *)
-fun find_bwd_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, q: !Buf, qlen: int): int =
+fun find_bwd_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, q: !Buf, qlen: int): [r:int | r >= ~1] int(r) =
   if left = 0 then ~1
-  else if check_match_at(d, p, q, qlen) then p
+  else if check_match_at(d, p, q, qlen) then found_at(p)
   else find_bwd_left(left - 1, d, isub(p, 1), q, qlen)
 
-fun find_sub_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dlen: int, from_pos: int, q: !Buf, qlen: int, dir: int): int =
-  if igt(dir, 0) then find_fwd_left(airlock_nat(imax(0, iadd(isub(isub(dlen, qlen), from_pos), 1))), d, from_pos, q, qlen)
-  else find_bwd_left(airlock_nat(imax(0, iadd(from_pos, 1))), d, from_pos, q, qlen)
+(* No start position left to try (from_pos past the last possible start, or
+   below 0 going backwards) is an empty range: no match, ~1. *)
+fun find_sub_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dlen: int, from_pos: int, q: !Buf, qlen: int, dir: int): [r:int | r >= ~1] int(r) =
+  if igt(dir, 0) then let
+    val k = airlock_int(iadd(isub(isub(dlen, qlen), from_pos), 1))
+  in if k > 0 then find_fwd_left(k, d, from_pos, q, qlen) else ~1 end
+  else let
+    val k = airlock_int(iadd(from_pos, 1))
+  in if k > 0 then find_bwd_left(k, d, from_pos, q, qlen) else ~1 end
 
 implement ix_doc_find(d, q, from_pos, dir) = let
   val dlen = doc_text_len(d)

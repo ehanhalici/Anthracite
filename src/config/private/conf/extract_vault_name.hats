@@ -7,7 +7,8 @@ end
 (* The record table grows to hold record idx (bufn_reserve proves the four
    words fit), so the writes carry no run-time index check. *)
 fun record_vault_meta(meta: &Buf >> Buf, cnt: &int >> int, poff: int, plen: int, noff: int, nlen: int): void = let
-  val idx = airlock_nat(imax(0, cnt))
+  val idx = airlock_int(cnt)
+in if idx < 0 then println!("event=conf_vaults status=rejected reason=negative_count value=", idx) else let
   val () = buf_index_var(meta)
   val () = bufn_reserve(meta, VAULT_META_STRIDE_BYTES * (idx + 1))
   val () = bufn_set32(meta, VAULT_META_STRIDE_WORDS * idx + VAULT_META_FIELD_POFF, poff)
@@ -17,7 +18,7 @@ fun record_vault_meta(meta: &Buf >> Buf, cnt: &int >> int, poff: int, plen: int,
   val () = buf_unindex_var(meta)
   val () = cnt := iadd(cnt, 1)
 in
-end
+end end
 
 fun scan_one_vault{n:nat}(content: !BufN(n), p_pos: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void = let
   val ok_p = extract_str_after(content, iadd(p_pos, KEY_PATH_LEN), tmp_p)
@@ -48,8 +49,10 @@ fun scan_vaults_rec_left {n,k:nat} .<k>. (left: int(k), content: !BufN(n), curso
     end
   end
 
-fun scan_vaults_rec{n:nat}(content: !BufN(n), cursor: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void =
-  scan_vaults_rec_left(airlock_nat(imax(0, isub(bufn_len(content), cursor))), content, cursor, paths, names, meta, cnt, tmp_p, tmp_n)
+(* A cursor at or past the end leaves no bytes to scan: nothing to do. *)
+fun scan_vaults_rec{n:nat}(content: !BufN(n), cursor: int, paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int, tmp_p: &Buf >> Buf, tmp_n: &Buf >> Buf): void = let
+  val rest = airlock_int(isub(bufn_len(content), cursor))
+in if rest > 0 then scan_vaults_rec_left(rest, content, cursor, paths, names, meta, cnt, tmp_p, tmp_n) else () end
 
 fun parse_vault_list{n:nat}(read_ok: Toggle, content: !BufN(n), paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int): void =
   if is_on(read_ok) then let
@@ -105,8 +108,10 @@ fun search_conf_dir_rec_left {n,k:nat} .<k>. (left: int(k), content: !BufN(n), c
     end
   end
 
-fun search_conf_dir_rec{n:nat}(content: !BufN(n), cur: int, vault: string, dst: &Buf >> Buf, pbuf: &Buf >> Buf): int =
-  search_conf_dir_rec_left(airlock_nat(imax(0, isub(bufn_len(content), cur))), content, cur, vault, dst, pbuf)
+(* A cursor at or past the end leaves no bytes to scan: no entry, 0. *)
+fun search_conf_dir_rec{n:nat}(content: !BufN(n), cur: int, vault: string, dst: &Buf >> Buf, pbuf: &Buf >> Buf): int = let
+  val rest = airlock_int(isub(bufn_len(content), cur))
+in if rest > 0 then search_conf_dir_rec_left(rest, content, cur, vault, dst, pbuf) else 0 end
 
 fun find_vault_conf_dir_impl{n:nat}(content: !BufN(n), vault: string, dst: &Buf >> Buf): bool = let
   var pbuf = buf_make(BUF_SZ_PATH)
@@ -202,15 +207,20 @@ fun save_active_vault_file(vpath: !Buf, vault: string): void = let
   var meta = buf_make(BUF_SZ_PATH)
   var nvaults: int = 0
   val () = conf_list_vaults(paths, names, meta, nvaults)
-  val [nv:int] nv = airlock_nat(nvaults)
-  val () = buf_index_var(meta)
-  val () = bufn_reserve(meta, VAULT_META_STRIDE_BYTES * nv)
-  val new_json = build_vaults_json(vault, paths, names, meta, nv)
-  val () = buf_unindex_var(meta)
-  val () = buf_free(paths)
-  val () = buf_free(names)
-  val () = buf_free(meta)
-  val () = write_checked("vault_config_save", buffer_c_string(vpath), new_json)
-  val () = buf_free(new_json)
-in
+in case+ nat_ix(nvaults) of
+  | ~None_vt() => let
+      val () = println!("event=vault_config_save status=rejected reason=negative_vault_count value=", nvaults)
+      val () = buf_free(paths)
+      val () = buf_free(names)
+    in buf_free(meta) end
+  | ~Some_vt(nv) => let
+      val () = buf_index_var(meta)
+      val () = bufn_reserve(meta, VAULT_META_STRIDE_BYTES * nv)
+      val new_json = build_vaults_json(vault, paths, names, meta, nv)
+      val () = buf_unindex_var(meta)
+      val () = buf_free(paths)
+      val () = buf_free(names)
+      val () = buf_free(meta)
+      val () = write_checked("vault_config_save", buffer_c_string(vpath), new_json)
+    in buf_free(new_json) end
 end

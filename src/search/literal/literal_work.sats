@@ -4,5 +4,6 @@ staload "mem.sats"
 datavtype LiteralTable = {t,e:nat | 4*(3+2*e) <= t} LiteralTable of (BufN(t), int(e))
 (* Consumes the bytes; None_vt when the data is corrupt (they are released). *)
 fun literal_case_open(table: Buf): Option_vt(LiteralTable)
-fun literal_case_lookup{t,e:nat | 4*(3+2*e) <= t}(table: !BufN(t),count: int(e),scalar: int): int
+(* The folded scalar of a scalar, or the scalar itself when the table has no entry. *)
+fun literal_case_lookup{t,e,c:nat | 4*(3+2*e) <= t}(table: !BufN(t),count: int(e),scalar: int(c)): [r:nat] int(r)
 fun literal_fold{t,e:nat | 4*(3+2*e) <= t}(table: !BufN(t),count: int(e),source: !Buf,text: &Buf >> _,starts: &Buf >> _,ends: &Buf >> _): void

@@ -169,9 +169,15 @@ macdef PATH_TABLE_MIN_SLOTS = 1024
 fun hash_bytes{c,i,e:nat | e <= c; i <= e} .<e-i>. (b: !BufN(c), i: int(i), e: int(e), h: int): int =
   if i >= e then h else hash_bytes(b, i + 1, e, imod(iadd(imul(h, PATH_HASH_MULTIPLIER), bufn_get(b, i)), PATH_HASH_MODULUS))
 (* The probed path hashes from byte 0; the hash is a non-negative value (bytes
-   are unsigned), lifted once into a natural index. *)
-fun hash_whole{c:nat}(b: !BufN(c)): [h:nat] int(h) =
-  airlock_nat(hash_bytes(b, 0, bufn_len(b), 7))
+   are unsigned). The test is the proof; the logged fallback (slot hash 0) is
+   never reached by a hash of bytes, and the slot only places the probe. *)
+fun hash_whole{c:nat}(b: !BufN(c)): [h:nat] int(h) = let
+  val h = airlock_int(hash_bytes(b, 0, bufn_len(b), 7))
+in
+  if h >= 0 then h else let
+    val () = println!("event=ix_build status=rejected reason=negative_path_hash value=", h)
+  in 0 end
+end
 (* A stored path range [at, at + length) is checked once against the pool; a
    range outside it is rejected with ~1 (the record is not indexable). *)
 fun range_hash{c:nat}(b: !BufN(c), at: int, length: int): int = let
@@ -271,12 +277,12 @@ in buf_unindex_var(table) end
 (* At most half full: rebuilt at twice the size when it would pass that. *)
 fun table_make{n:nat}(ixf: !IxFilesOf(n), ixp: &Buf >> _): Buf = let
   val files = ix_file_count(ixf)
-  fun size{n:nat} .<n>. (left: int(n),slots: int,need: int): int =
-    if left = 0 then slots else if ige(slots,need) then slots else size(left-1,imul(slots,2),need)
-  val slots=size(airlock_nat(32),PATH_TABLE_MIN_SLOTS,imul(iadd(files,1),2))
-  val bytes=imul(slots,WORD32_BYTES)
+  fun size{n,s:nat} .<n>. (left: int(n),slots: int(s),need: int): [r:nat] int(r) =
+    if left = 0 then slots else if slots >= need then slots else size(left-1,2*slots,need)
+  val slots=size(32,PATH_TABLE_MIN_SLOTS,2*(files+1))
+  val bytes=WORD32_BYTES*slots
   var table: Buf = buf_make(bytes)
-  val ()=buf_zero(table) val ()=buf_extend(table,airlock_nat(bytes))
+  val ()=buf_zero(table) val ()=buf_extend(table,bytes)
   val ()=table_fill_open(table,ixf,ixp)
 in table end
 fun table_reserve{n:nat}(table: &Buf >> _,ixf: !IxFilesOf(n),ixp: &Buf >> _): void =
@@ -416,7 +422,7 @@ in
 end
 
 (* left = n - fid files remain; each step visits one. *)
-fun step_loop_left {n,k,i:nat | i + k <= n} .<k>. (left: int(k), fid: int(i), ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, start_ns: lint, budget_ns: lint): int =
+fun step_loop_left {n,k,i:nat | i + k <= n} .<k>. (left: int(k), fid: int(i), ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, start_ns: lint, budget_ns: lint): [r:nat | r <= 1] int(r) =
   if left = 0 then 0
   else let
     val elapsed = mono_ns() - start_ns
@@ -430,7 +436,7 @@ fun step_loop_left {n,k,i:nat | i + k <= n} .<k>. (left: int(k), fid: int(i), ix
     end
   end
 
-fun step_all_in{n:nat}(ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, budget_ns: lint): int = let
+fun step_all_in{n:nat}(ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, budget_ns: lint): [r:nat | r <= 1] int(r) = let
   val nfiles = ix_file_count(ixf)
   val () = ix_bloom_ensure(ixb, nfiles)
   val start_ns = mono_ns()

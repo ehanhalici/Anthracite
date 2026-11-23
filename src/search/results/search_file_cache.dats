@@ -29,17 +29,17 @@ implement search_file_cache_free(cache) = let val+ ~FileCache(buckets,bytes)=cac
 
 fun hash_text{n:nat} .<n>. (left: int(n),text: string,i: int,h: int): int =
   if left = 0 then h else hash_text(left-1,text,iadd(i,1),imod(iadd(imul(h,PATH_HASH_MULTIPLIER),c_str_byte(text,i)),PATH_HASH_MODULUS))
-fun bucket_of(path: string): int = imod(hash_text(airlock_nat(c_strlen(path)),path,0,7),SEARCH_FILE_CACHE_BUCKETS)
+fun bucket_of{n:nat}(path: string,length: int(n)): int = imod(hash_text(length,path,0,7),SEARCH_FILE_CACHE_BUCKETS)
 
 fun same_text{n,m,i:nat | m <= n; i <= m} .<m-i>. (b: !BufN(n),m: int(m),text: string,i: int(i)): bool =
   if i < m then ieq(bufn_get(b,i),c_str_byte(text,i)) andalso same_text(b,m,text,i + 1) else true
 fun is_path{n,m:nat | m <= n}(b: !BufN(n),m: int(m),path: string): bool =
   ieq(m,c_strlen(path)) andalso same_text(b,m,path,0)
 fun copy_of(b: !Buf): Buf = let val n=buf_len(b) var c=buf_make(imax(1,n)) val ()=buf_append_at(c,b,0,n) in c end
-fun path_bytes(path: string): Buf = let val n=c_strlen(path) var b=buf_make(imax(1,n))
+fun path_bytes{n:nat}(path: string,n: int(n)): Buf = let var b=buf_make(imax(1,n))
   fun fill{k:nat} .<k>. (left: int(k),b: &Buf >> _,i: int): void =
     if left = 0 then () else let val ()=buf_push(b,c_str_byte(path,i)) in fill(left-1,b,iadd(i,1)) end
-  val ()=fill(airlock_nat(n),b,0)
+  val ()=fill(n,b,0)
 in b end
 
 (* Entries already passed are kept in reverse in acc; every exit rebuilds the
@@ -99,34 +99,39 @@ fun read_disk(path: string,now: FileStamp,limit: int): Option_vt(Buf) =
 fun entry_of{n:nat}(path: BufN(n),now: FileStamp,data: Buf): FileChain = let
   val m=bufn_len(path)
 in FileChain(FileEntriesCons(path,m,now,data,FileEntriesNil())) end
-fun entry_make(path: string,now: FileStamp,data: Buf): FileChain =
-  entry_of(buf_index_open(path_bytes(path)),now,data)
+fun entry_make{n:nat}(path: string,length: int(n),now: FileStamp,data: Buf): FileChain =
+  entry_of(buf_index_open(path_bytes(path,length)),now,data)
 
 (* Delayed cleanup: when the budget is passed the whole cache goes at once. *)
-fun keep(cache: &FileCache >> _,path: string,now: FileStamp,data: !Buf): void = let
+fun keep{n:nat}(cache: &FileCache >> _,path: string,length: int(n),now: FileStamp,data: !Buf): void = let
   val+ @FileCache(buckets,bytes)=cache
   val ()=if igt(iadd(bytes,buf_len(data)),SEARCH_FILE_CACHE_BUDGET_BYTES) then let
       val old=buckets val ()=buckets := buckets_make(SEARCH_FILE_CACHE_BUCKETS,FileBucketsNil()) val ()=buckets_free(old)
     in bytes := 0 end else ()
-  val ()=bucket_put(buckets,bucket_of(path),
-    entry_make(path,now,copy_of(data)))
+  val ()=bucket_put(buckets,bucket_of(path,length),
+    entry_make(path,length,now,copy_of(data)))
   val ()=bytes := iadd(bytes,buf_len(data))
   prval ()=fold@(cache)
 in () end
 
-fun cached(cache: &FileCache >> _,path: string,now: FileStamp): Option_vt(Buf) = let
+fun cached{n:nat}(cache: &FileCache >> _,path: string,length: int(n),now: FileStamp): Option_vt(Buf) = let
   val+ @FileCache(buckets,bytes)=cache
-  val r=bucket_take(buckets,bucket_of(path),path,now,bytes)
+  val r=bucket_take(buckets,bucket_of(path,length),path,now,bytes)
   prval ()=fold@(cache)
 in r end
 
-fun loaded(cache: &FileCache >> _,path: string,now: FileStamp,limit: int): Option_vt(Buf) =
+fun loaded{n:nat}(cache: &FileCache >> _,path: string,length: int(n),now: FileStamp,limit: int): Option_vt(Buf) =
   case+ read_disk(path,now,limit) of
   | ~None_vt() => None_vt()
-  | ~Some_vt(data) => let val ()=keep(cache,path,now,data) in Some_vt(data) end
+  | ~Some_vt(data) => let val ()=keep(cache,path,length,now,data) in Some_vt(data) end
 
-implement search_file_cache_read(cache,path,limit) = case+ file_stamp(path) of
+implement search_file_cache_read(cache,path,limit) = let
+  val length=airlock_int(c_strlen(path))
+in if length < 0 then let
+    val ()=println!("event=search_file_cache status=rejected reason=negative_path_length value=",length)
+  in None_vt() end
+  else case+ file_stamp(path) of
   | ~None_vt() => None_vt()
-  | ~Some_vt(now) => (case+ cached(cache,path,now) of
+  | ~Some_vt(now) => (case+ cached(cache,path,length,now) of
     | ~Some_vt(data) => Some_vt(data)
-    | ~None_vt() => loaded(cache,path,now,limit))
+    | ~None_vt() => loaded(cache,path,length,now,limit)) end

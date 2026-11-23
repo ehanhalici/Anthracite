@@ -22,8 +22,11 @@ fun search_append_file{n:nat}(path: !Buf,tabs: !TabList(n),pattern: !LiteralPatt
 fun search_disk_source(path: !Buf): Option_vt(Buf)
 (* The same bytes through a worker's file cache (search_file_cache.sats). *)
 fun search_cached_source(cache: &FileCache >> _,path: !Buf): Option_vt(Buf)
-fun search_visible_count(metadata: !Buf,collapsed: !Buf): int
-fun search_source_row(metadata: !Buf,collapsed: !Buf,visible: int): int
+(* Rows currently shown (headers and the matches of expanded groups). *)
+fun search_visible_count(metadata: !Buf,collapsed: !Buf): [n:nat] int(n)
+(* The metadata row shown at position visible; ~1 when there is none. *)
+fun search_source_row(metadata: !Buf,collapsed: !Buf,visible: int): [r:int | r >= ~1] int(r)
 fun search_toggle_group(metadata: !Buf,collapsed: &Buf >> _,row: int): bool
 fun search_row_is_header(metadata: !Buf,row: int): bool
-fun search_next_result(metadata: !Buf,current: int,direction: int): int
+(* The next (direction >= 0) or previous match row, skipping headers; ~1 when there is none. *)
+fun search_next_result(metadata: !Buf,current: int,direction: int): [r:int | r >= ~1] int(r)

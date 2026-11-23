@@ -39,21 +39,33 @@ macdef SEARCH_INITIAL_BYTES = 256
 fun table_alloc{k:nat}(bytes: int(k)): [c:nat | k <= c] BufN(c) =
   if bytes > 0 then bufn_make(bytes) else bufn_make(1)
 fun word_append(b: &Buf >> _,value: int): void = ix_push32(b,value)
+fun row_rejected(what: string,row: int): void =
+  println!("event=search_parallel status=rejected reason=negative_row table=",what," value=",row)
+(* A count from the worker runtime (workers, chunks) is never negative; the test
+   is the proof, and the logged fallback 0 (no work) is never reached by a
+   runtime that counts. *)
+fun runtime_count(what: string,value: int): [n:nat] int(n) = let
+  val v=airlock_int(value)
+in if v >= 0 then v else let
+    val ()=println!("event=search_parallel status=rejected reason=negative_count what=",what," value=",v)
+  in 0 end end
 (* Field f of record r in a table of fixed-size records: the table grows to hold
    the record (bufn_reserve proves it in the type), then the write is proven.
    The record sizes are SEARCH_RESULT_WORDS, SEARCH_JUMP_WORDS, SEARCH_DONE_WORDS. *)
 fun meta_put{f:nat | f < 4}(b: &Buf >> _,row: int,field: int(f),value: int): void = let
-  val r=airlock_nat(imax(0,row))
+  val r=airlock_int(row)
+in if r < 0 then row_rejected("meta",r) else let
   val () = buf_index_var(b)
   val () = bufn_reserve(b,WORD32_BYTES * (4 * (r + 1)))
   val () = bufn_set32(b,4 * r + field,value)
-in buf_unindex_var(b) end
+in buf_unindex_var(b) end end
 fun jump_put{f:nat | f < 3}(b: &Buf >> _,row: int,field: int(f),value: int): void = let
-  val r=airlock_nat(imax(0,row))
+  val r=airlock_int(row)
+in if r < 0 then row_rejected("jump",r) else let
   val () = buf_index_var(b)
   val () = bufn_reserve(b,WORD32_BYTES * (3 * (r + 1)))
   val () = bufn_set32(b,3 * r + field,value)
-in buf_unindex_var(b) end
+in buf_unindex_var(b) end end
 fun bool_code(value: bool): int = if value then 1 else 0
 
 (* ---- worker side ---- *)
@@ -91,13 +103,14 @@ fun min_pos{a,b:pos}(a: int(a),b: int(b)): [c:pos | c <= a; c <= b] int(c) =
   if a < b then a else b
 fun append_local(text: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,lt: !Buf,lm: &Buf >> _,lj: &Buf >> _,rows: int): void = let
   val base=buf_len(text) val ()=buf_append_at(text,lt,0,buf_len(lt))
-  val r=airlock_nat(imax(0,rows))
+  val r=airlock_int(rows)
+in if r < 0 then row_rejected("local",r) else let
   val ()=buf_index_var(lm)
   val ()=append_meta(min_nat(SEARCH_RESULT_WORDS * r,bufn_len(lm) / WORD32_BYTES),meta,lm,0,base)
   val ()=buf_unindex_var(lm)
   val ()=buf_index_var(lj)
   val ()=append_words(min_nat(SEARCH_JUMP_WORDS * r,bufn_len(lj) / WORD32_BYTES),jumps,lj,0)
-in buf_unindex_var(lj) end
+in buf_unindex_var(lj) end end
 
 fun search_source{cd,i:nat | 20*i + 20 <= cd}(pattern: !LiteralPattern,source: !Buf,path: !Buf,file: int,i: int(i),
   text: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,done: !BufN(cd),rows: &int >> _): void = let
@@ -151,7 +164,13 @@ implement search_job_run(slot,cache,job) = let val+ ~SearchJob(stamp,query,map,p
 in seal_result(stamp,text,meta,jumps,done,count) end
 
 (* ---- main side: planning ---- *)
-fun file_bytes{n,i:nat | i < n}(files: !IxFilesOf(n),i: int(i)): int = imax(0,ix_file_get(files,i,IX_F_SIZE))
+(* A catalog size is a byte count; a negative one (the stat failed) is logged and
+   counts as no bytes for the plan. *)
+fun file_bytes{n,i:nat | i < n}(files: !IxFilesOf(n),i: int(i)): int = let
+  val size=airlock_int(ix_file_get(files,i,IX_F_SIZE))
+in if size >= 0 then size else let
+    val ()=println!("event=search_parallel status=rejected reason=negative_file_size file=",i," value=",size)
+  in 0 end end
 (* left files remain from i on, i + left <= n: every id is a catalog record. *)
 fun total_bytes{n,k,i:nat | i + k <= n} .<k>. (left: int(k),files: !IxFilesOf(n),i: int(i),sum: int): int =
   if left = 0 then sum else total_bytes(left-1,files,i+1,iadd(sum,file_bytes(files,i)))
@@ -238,7 +257,7 @@ fun collect_worker{n:nat} .<n>. (left: int(n),worker: int): void =
     val result=search_result_take(worker) val ()=search_got()
     val ()=keep(result) in collect_worker(left-1,worker) end
 fun collect{n:nat} .<n>. (left: int(n),worker: int): void =
-  if left = 0 then () else let val ()=collect_worker(airlock_nat(SEARCH_RESULTS_PER_STEP),worker)
+  if left = 0 then () else let val ()=collect_worker(SEARCH_RESULTS_PER_STEP,worker)
   in collect(left-1,iadd(worker,1)) end
 
 (* ---- main side: merge (same limits as the sequential search) ---- *)
@@ -278,7 +297,7 @@ fun take_checked{cm,cj,f,c,rw:nat | 16*(f+c) <= cm; 12*(f+c) <= cj; c >= 1; rw +
   val shift=isub(buf_len(hits),start)
   val ()=buf_append_at(hits,text,start,isub(finish,start))
   val copied_meta=copy_meta(k,meta,first,shift,hmeta,rows)
-  val taken=imax(0,isub(k,1))
+  val taken=k - 1
   val ()=if copied_meta then meta_put(hmeta,rows,SEARCH_RESULT_MATCH_LENGTH,taken) else ()
   val copied_jumps=if copied_meta then copy_jumps(k,jumps,first,hjumps,rows) else false
   val ()=if copied_jumps then rows := iadd(rows,k) else ()
@@ -370,15 +389,16 @@ fun drop_parked{n:nat} .<n>. (left: int(n),chunk: int): void =
     val ()=if search_has_parked(chunk) then result_dispose(search_result_unpark(chunk)) else ()
   in drop_parked(left-1,iadd(chunk,1)) end
 implement search_parallel_cancel() = let
-  val ()=drop_parked(airlock_nat(imax(0,search_chunks())),0)
+  val ()=drop_parked(runtime_count("chunks",search_chunks()),0)
 in search_finish() end
 
 fun step_in{n,tn:nat}(files: !IxFilesOf(n),paths: !Buf,query: !Buf,map: !Buf,tabs: !TabList(tn),pattern: !LiteralPattern,
   hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchMerged = let
-  val ()=collect(airlock_nat(workers_count()),0)
-  val planned=dispatch(airlock_nat(imul(workers_count(),SEARCH_JOBS_PER_WORKER)),files,paths,query,map)
+  val workers=runtime_count("workers",workers_count())
+  val ()=collect(workers,0)
+  val planned=dispatch(SEARCH_JOBS_PER_WORKER * workers,files,paths,query,map)
   val start: SearchMerged= @{files=0,matched=0,truncated=false,done=false}
-  val merged=merge_chunks(airlock_nat(imax(0,search_chunks())),files,paths,tabs,pattern,hits,meta,jumps,rows,start)
+  val merged=merge_chunks(runtime_count("chunks",search_chunks()),files,paths,tabs,pattern,hits,meta,jumps,rows,start)
   (* A broken chunk plan ends the run as cut short (truncated), never silently complete. *)
   val finished=ige(search_merged(),search_chunks()) orelse ige(rows,SEARCH_RESULT_LIMIT) orelse not(planned)
   val ()=if finished then search_parallel_cancel() else ()
@@ -386,4 +406,4 @@ in @{files=merged.files,matched=merged.matched,truncated=merged.truncated orelse
 implement search_parallel_step(files,paths,query,map,tabs,pattern,hits,meta,jumps,rows) =
   step_in(files,paths,query,map,tabs,pattern,hits,meta,jumps,rows)
 
-implement search_parallel_settle() = collect(airlock_nat(workers_count()),0)
+implement search_parallel_settle() = collect(runtime_count("workers",workers_count()),0)

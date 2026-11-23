@@ -20,18 +20,22 @@ typedef ResultCursor = @{offset=int,line=int,lineStart=int}
 (* Result words are written into buffers grown to hold them (bufn_reserve proves
    the capacity in the type): the row is data, the word offsets follow from it,
    and no write carries a run-time index check. *)
+fun row_rejected(row: int): void =
+  println!("event=search_results status=rejected reason=negative_row value=",row)
 fun append_jump(jumps: &Buf >> _,row: int,file: int,line: int,column: int): void = let
-  val r=airlock_nat(imax(0,row))
+  val r=airlock_int(row)
+in if r < 0 then row_rejected(r) else let
   val ()=buf_index_var(jumps)
   val ()=bufn_reserve(jumps,WORD32_BYTES * (SEARCH_JUMP_WORDS * (r + 1)))
   val ()=bufn_set32(jumps,SEARCH_JUMP_WORDS * r + SEARCH_JUMP_FILE,file)
   val ()=bufn_set32(jumps,SEARCH_JUMP_WORDS * r + SEARCH_JUMP_LINE,line)
   val ()=bufn_set32(jumps,SEARCH_JUMP_WORDS * r + SEARCH_JUMP_COLUMN,column)
   val ()=bufn_set_len(jumps,WORD32_BYTES * (SEARCH_JUMP_WORDS * (r + 1)))
-in buf_unindex_var(jumps) end
+in buf_unindex_var(jumps) end end
 fun append_row(source: !Buf,start: int,finish: int,match: int,length: int,
   text: &Buf >> _,metadata: &Buf >> _,row: int): void = let
-  val r=airlock_nat(imax(0,row))
+  val r=airlock_int(row)
+in if r < 0 then row_rejected(r) else let
   val offset=buf_len(text)
   val ()=buf_index_var(metadata)
   val ()=bufn_reserve(metadata,WORD32_BYTES * (SEARCH_RESULT_WORDS * (r + 1)))
@@ -41,13 +45,14 @@ fun append_row(source: !Buf,start: int,finish: int,match: int,length: int,
   val ()=bufn_set32(metadata,SEARCH_RESULT_WORDS * r + SEARCH_RESULT_MATCH_LENGTH,length)
   val ()=bufn_set_len(metadata,WORD32_BYTES * (SEARCH_RESULT_WORDS * (r + 1)))
   val ()=buf_unindex_var(metadata)
-in buffer_append_range(text,source,start,finish) end
+in buffer_append_range(text,source,start,finish) end end
 fun set_header_count(metadata: &Buf >> _,row: int,n: int): void = let
-  val r=airlock_nat(imax(0,row))
+  val r=airlock_int(row)
+in if r < 0 then row_rejected(r) else let
   val ()=buf_index_var(metadata)
   val ()=bufn_reserve(metadata,WORD32_BYTES * (SEARCH_RESULT_WORDS * (r + 1)))
   val ()=bufn_set32(metadata,SEARCH_RESULT_WORDS * r + SEARCH_RESULT_MATCH_LENGTH,n)
-in buf_unindex_var(metadata) end
+in buf_unindex_var(metadata) end end
 (* A scan over the source copy: o + k <= c, so every byte read is in range. *)
 fun cursor{c,o,k:nat | o + k <= c} .<k>. (left: int(k),source: !BufN(c),o: int(o),line: int,line_start: int): ResultCursor =
   if left = 0 then @{offset=o,line=line,lineStart=line_start} else let
@@ -63,9 +68,9 @@ in if o >= 0 then (
 fun aligned_run{c,at,limit,k:nat | limit <= c} .<k>. (left: int(k),source: !BufN(c),at: int(at),limit: int(limit)): int =
   if left = 0 then at else if at >= limit then at else let val byte=bufn_get(source,at)
   in if ige(byte,128) andalso ile(byte,191) then aligned_run(left-1,source,at + 1,limit) else at end
-fun aligned{c:nat}(left: int,source: !BufN(c),at: int,limit: int): int = let
+fun aligned{c,k:nat}(left: int(k),source: !BufN(c),at: int,limit: int): int = let
   val a=airlock_int(at) val l=airlock_int(limit)
-in if a >= 0 then (if l >= 0 then (if l <= bufn_capacity(source) then aligned_run(airlock_nat(left),source,a,l) else at) else at) else at end
+in if a >= 0 then (if l >= 0 then (if l <= bufn_capacity(source) then aligned_run(left,source,a,l) else at) else at) else at end
 fun snippet{c:nat}(source: !Buf,indexed: !BufN(c),state: ResultCursor,finish: int,text: &Buf >> _,metadata: &Buf >> _,row: int): void = let
   val length=buf_len(source)
   val raw_st=imax(0,isub(state.offset,SEARCH_SNIPPET_BEFORE_BYTES))
@@ -87,19 +92,20 @@ fun min_nat{a,b:nat}(a: int(a),b: int(b)): [c:nat | c <= a; c <= b] int(c) =
   if a < b then a else b
 (* The ranges buffer holds at least count ranges (the collector reserved them);
    the emitted prefix is bounded by both. *)
-fun emit_checked{c,r:nat}(source: !Buf,indexed: !BufN(c),ranges: !BufN(r),count: int,file: int,
+fun emit_checked{c,r,k:nat}(source: !Buf,indexed: !BufN(c),ranges: !BufN(r),count: int(k),file: int,
   text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): int =
-  emit_ranges(source,indexed,ranges,min_nat(airlock_nat(imax(0,count)),bufn_capacity(ranges) / 8),0,file,@{offset=0,line=0,lineStart=0},text,metadata,jumps,rows,0)
+  emit_ranges(source,indexed,ranges,min_nat(count,bufn_capacity(ranges) / 8),0,file,@{offset=0,line=0,lineStart=0},text,metadata,jumps,rows,0)
 fun append_collected{c,r:nat}(source: !Buf,indexed: !BufN(c),path: !Buf,ranges: !BufN(r),count: int,file: int,
   text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult =
-  if ile(count,0) then @{matches=0,truncated=ilt(count,0)} else if ige(rows,isub(SEARCH_RESULT_LIMIT,1)) then @{matches=0,truncated=true}
+  let val c=airlock_int(count) in
+  if c <= 0 then @{matches=0,truncated=(c < 0)} else if ige(rows,isub(SEARCH_RESULT_LIMIT,1)) then @{matches=0,truncated=true}
   else let
     val header_row=rows
     val ()=append_row(path,0,buf_len(path),SEARCH_RESULT_FILE_HEADER,0,text,metadata,rows)
     val ()=append_jump(jumps,rows,file,0,0) val ()=rows := iadd(rows,1)
-    val n=emit_checked(source,indexed,ranges,count,file,text,metadata,jumps,rows)
+    val n=emit_checked(source,indexed,ranges,c,file,text,metadata,jumps,rows)
     val ()=set_header_count(metadata,header_row,n)
-  in @{matches=n,truncated=ilt(n,count)} end
+  in @{matches=n,truncated=ilt(n,c)} end end
 fun append_indexed(source: !Buf,path: !Buf,count: int,file: int,ranges: &Buf >> _,
   text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult = let
   val length=buf_len(source)
