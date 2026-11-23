@@ -16,7 +16,7 @@ staload "ui_workspace/visual/visual_layout.sats"
 #include "core_runtime/kernel/kernel.cats"
 %}
 (* source: Font source id; workers reopen their font when it changes. *)
-typedef WrapStamp = @{document=ptr,build=int,px=int,source=int}
+typedef WrapStamp = @{document=ptr,build=int,px=int,source=[s:nat] int(s)}
 (* Line records (WRAP_JOB_LINE_WORDS each), the concatenated line text, the
    record count n, and the main Font's primary and fallback face paths. The
    record table holds the n records in 36 * n <= c bytes (WRAP_JOB_LINE_WORDS = 9),
@@ -30,7 +30,7 @@ vtypedef WrapParagraphs = [n:nat] WrapParagraphList(n)
 datavtype WrapResult = {n,c:nat | 16*n <= c} WrapResult of (WrapStamp,Buf,BufN(c),WrapParagraphList(n),int(n),int)
 (* Worker side (see ui_workspace/workers/worker_context.dats): a worker keeps
    its Font while jobs carry the same source id, and reopens it otherwise. *)
-fun wrap_job_source(job: !WrapJob): int
+fun wrap_job_source(job: !WrapJob): [s:nat] int(s)
 fun wrap_job_font(slot: Option_vt(Font),source: int,job: !WrapJob): Option_vt(Font)
 fun wrap_job_run{b:bool}(slot: !option_vt(Font,b),job: WrapJob): WrapResult
 

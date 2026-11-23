@@ -56,7 +56,7 @@ fun stored_matches{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),width: int,mode: Vi
   val hit=case+ state of | None_vt() => false | Some_vt(rows) => visual_rows_matches(rows,visual_layout_key(f,d,width,mode))
   val ()=doc_visual_put(d,state)
 in hit end
-fun stored_pending{b:bool}(state: !option_vt(VisualRows,b)): int = case+ state of
+fun stored_pending{b:bool}(state: !option_vt(VisualRows,b)): [n:nat] int(n) = case+ state of
   | None_vt() => 0 | Some_vt(rows) => visual_rows_pending(rows)
 implement visual_layout_pending(d) = let
   val state=doc_visual_take(d) val count=stored_pending(state) val ()=doc_visual_put(d,state)
@@ -65,7 +65,7 @@ in count end
    "not loaded" during this call; rows shaped here used the loaded faces. *)
 fun rekey(rows: VisualRows,key: VisualKey): VisualRows = let val+ ~VisualRows(t,m,l,data,n,old,plans)=rows
 in VisualRows(t,m,l,data,n,with_build(key,old.build),plans) end
-fun wrap_stored{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,deadline: lint): int = let
+fun wrap_stored{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,deadline: lint): [n:nat] int(n) = let
   val state=doc_visual_take(d)
 in case+ state of
   | ~None_vt() => let val ()=doc_visual_put(d,None_vt()) in 0 end
@@ -82,7 +82,7 @@ implement visual_layout_wrap_range(f,r,d,width,mode,range,deadline) =
 implement visual_layout_prepare(f,r,d,width,mode) =
   if not(font_text_active(f)) then () else let
     val t0 = performance_now_ns()
-    val () = if stored_matches(f,d,width,mode) then seen_int(wrap_stored(f,r,d,width,mode,@{first=0,last=doc_nlines(d)},0L))
+    val () = if stored_matches(f,d,width,mode) then (* lines shaped: prepare shapes the whole document, the count only matters to the budgeted callers *) seen_int(wrap_stored(f,r,d,width,mode,@{first=0,last=doc_nlines(d)},0L))
       else fresh(f,r,d,width,mode,true)
   in performance_phase_end(PERF_PHASE_VISUAL_PREPARE, t0) end
 implement visual_layout_prepare_deferred(f,r,d,width,mode) =
@@ -113,17 +113,17 @@ fun line_search{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),y: i
   if fuel = 0 then imax(0,isub(lo,1)) else if ige(lo,hi) then imax(0,isub(lo,1)) else let
     val mid=iadd(lo,idiv(isub(hi,lo),2))
   in if ile(doc_line_y(d,mid),y) then line_search(fuel-1,d,y,iadd(mid,1),hi) else line_search(fuel-1,d,y,lo,mid) end
-fun line_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1),y: int): int = line_search(airlock_nat(LINE_SEARCH_FUEL),d,y,0,doc_nlines(d))
+fun line_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1),y: int): int = line_search(LINE_SEARCH_FUEL,d,y,0,doc_nlines(d))
 fun view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1),view: VisualViewport): int =
   iadd(if ilt(view.anchorLine,0) then 0 else doc_line_y(d,view.anchorLine),view.offset)
 fun view_band{nD1,tD1:nat}(d: !DocOf(nD1, tD1),view: VisualViewport): VisualLineRange = let
   val top=view_top(d,view) val margin=imul(idiv(view.height,2),BAND_OVERSCAN_HALVES)
 in @{first=line_at(d,imax(0,isub(top,margin))),last=line_at(d,iadd(iadd(top,view.height),margin))} end
-fun layout_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1),mode: ViewMode,lh: int,width: int): int =
+fun layout_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1),mode: ViewMode,lh: int,width: int): [h:nat] int(h) =
   doc_layout_mode(d,lh,if is_view_read(mode) then 1 else 0,width)
 (* Shaping a line changes heights below it, which can move other lines into the
    band, so re-lay out until the band has no placeholders (bounded). *)
-fun settle{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,lh: int,view: VisualViewport): int = let
+fun settle{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,lh: int,view: VisualViewport): [h:nat] int(h) = let
   val height=layout_height(d,mode,lh,width)
   val wrapped=visual_layout_wrap_range(f,r,d,width,mode,view_band(d,view),0L)
 in if ieq(wrapped,0) then height else if fuel = 0 then layout_height(d,mode,lh,width)
@@ -132,7 +132,7 @@ implement visual_layout_prepare_band(f,r,d,width,mode,lh,view) = let
   (* Start workers (and their font loading) while this frame shapes the band. *)
   val ()=if igt(visual_layout_pending(d),0) orelse not(visual_wrap_parallel_available()) then () else ()
   val ()=visual_layout_prepare_deferred(f,r,d,width,mode)
-in settle(airlock_nat(BAND_SETTLE_FUEL),f,r,d,width,mode,lh,view) end
+in settle(BAND_SETTLE_FUEL,f,r,d,width,mode,lh,view) end
 (* Worker threads shape off-screen lines; this frame only splices what they
    finished and queues more. Without workers the main thread shapes within
    budget_ns: below the band first, then above. *)
@@ -150,7 +150,7 @@ fun background_budget{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: 
   val deadline=mono_ns()+budget_ns
   val below=visual_layout_wrap_range(f,r,d,width,mode,@{first=iadd(band.last,1),last=doc_nlines(d)},deadline)
   val above=if mono_ns() < deadline then visual_layout_wrap_range(f,r,d,width,mode,@{first=0,last=isub(band.first,1)},deadline) else 0
-in seen_int(iadd(below,above)) end
+in (* lines shaped: the budgeted background pass reports nothing, the next frame asks the pending count *) seen_int(iadd(below,above)) end
 implement visual_layout_background(f,r,d,width,mode,view,budget_ns) =
   if ile(visual_layout_pending(d),0) orelse not(stored_matches(f,d,width,mode)) then ()
   else if visual_wrap_parallel_available() then background_parallel(f,d,view_band(d,view))
