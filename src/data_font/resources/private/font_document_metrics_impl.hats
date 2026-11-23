@@ -1,4 +1,5 @@
 fun document_scaled(value: int,px: int,units: int): int =
+  (* clamp: a negative face metric scales to zero (no extent) rather than a negative pixel size *)
   idiv(iadd(imul(imax(0,value),px),isub(units,1)),units)
 fun document_face(info: SfntMetadata,px: int): FontDocumentMetrics =
   if not(info.present) then @{ascent=0,descent=0,height=0}
@@ -7,6 +8,7 @@ fun document_face(info: SfntMetadata,px: int): FontDocumentMetrics =
     val gap=document_scaled(face.line_gap,px,face.units)
   in @{ascent=a,descent=d,height=iadd(iadd(a,d),gap)} end
 fun document_base(p: FontDocumentMetrics,asc: int,height: int): FontDocumentMetrics =
+  (* clamp: the descent below the ascent is empty when the line height does not pass it *)
   if igt(p.height,0) then p else @{ascent=asc,descent=imax(0,isub(height,asc)),height=height}
 implement font_document_metrics(f) = case+ f of | @FONT(s) => let
   val p=document_face(s.info,s.px) val a=document_face(s.fb_info,s.px)
