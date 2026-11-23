@@ -19,7 +19,7 @@ fun array_fixture(): Buf = let
   val ()=fixture_put16(b,8,2) and ()=fixture_put16(b,10,65534)
   val ()=fixture_put16(b,12,32764)
   val ()=fixture_put16(b,65542,1) and ()=fixture_put16(b,65544,32764)
-  val ()=buf_set_len(b,131074)
+  val ()=buf_fill(b)
 in b end
 fun rows {n:nat} .<n>. (n: int(n),b: !Buf,i: int): void =
   if n = 0 then () else let

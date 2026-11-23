@@ -9,12 +9,12 @@ fun words{d,n,i:nat} .<n>. (left: int(n),b: !Buf,p: int,en: int,output: !BufN(d)
     val ()=bufn_set32(output,index,cp)
   in words(left-1,b,next,en,output,index+1) end else index
 implement marks_test_words(source) = let val length=c_strlen(source) val bn=bufn_make(airlock_pos(imax(length,1)))
-  val ()=copy(airlock_nat(length),source,bn,0) val b=buf_index_close(bn)
-  val ()=buf_set_len(b,length)
+  val ()=copy(airlock_nat(length),source,bn,0) var b=buf_index_close(bn)
+  val ()=buf_extend(b,airlock_nat(length))
   val output=bufn_make(airlock_pos(imax(imul(length,4),1)))
   val count=words(airlock_nat(iadd(length,1)),b,0,length,output,0)
-  val output=buf_index_close(output)
-  val ()=buf_set_len(output,imul(count,4)) and ()=buf_free(b)
+  var output=buf_index_close(output)
+  val ()=buf_extend(output,airlock_nat(imul(count,4))) and ()=buf_free(b)
 in output end
 fun spans{c,d,n,i:nat} .<n>. (left: int(n),starts: !BufN(c),ends: !BufN(d),index: int(i)): void =
   if left = 0 then () else if 4*index+4 <= bufn_capacity(starts) then

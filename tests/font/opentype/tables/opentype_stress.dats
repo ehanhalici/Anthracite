@@ -37,8 +37,8 @@ fun fill {n:nat} .<n>. (n: int(n),b: !Buf,test: Stress,index: int): void =
 
 fun fixture(test: Stress,count: int): Buf = let
   val size=iadd(8,iadd(header_size(test),imul(row_size(test),count)))
-  val b=buf_make(size)
-  val ()=buf_set_len(b,size)
+  var b=buf_make(size)
+  val ()=buf_extend(b,airlock_nat(size))
   val ()=header(b,test,count)
   val ()=fill(airlock_nat(count),b,test,0)
 in b end

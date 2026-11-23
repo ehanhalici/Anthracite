@@ -5,7 +5,7 @@ staload "data_font/text/span/private/font_span_work.sats"
 fun bytes(text: string): Buf = let val n=c_strlen(text) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),index: int(j)): void = if left = 0 then () else if index < bufn_capacity(b) then let
     val ()=bufn_set(b,index,c_str_byte(s,index)) in copy(left-1,s,b,index+1) end else ()
-  val ()=copy(airlock_nat(n),text,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
+  val ()=copy(airlock_nat(n),text,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
 in b end
 fun ready(status: FontRunStatus): bool = case+ status of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false

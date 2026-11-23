@@ -7,7 +7,7 @@ fun absent(result: Option_vt(int)): bool = case+ result of | ~None_vt() => true 
 fun collision(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let
   val an=bufn_make(2) val bn=bufn_make(2)
   val ()=bufn_set(an,0,65) val ()=bufn_set(an,1,97) val ()=bufn_set(bn,0,66) val ()=bufn_set(bn,1,66)
-  val a=buf_index_close(an) val b=buf_index_close(bn) val ()=buf_set_len(a,2) val ()=buf_set_len(b,2)
+  val a=buf_index_close(an) val b=buf_index_close(bn) val ()=buf_fill(a) val ()=buf_fill(b)
   val ()=font_text_metrics_insert(m,f,a,2,16,123)
   val matched=hit(font_text_metrics_lookup(m,f,a,2,16),123)
     andalso absent(font_text_metrics_lookup(m,f,b,2,16)) andalso absent(font_text_metrics_lookup(m,f,a,2,24))
@@ -37,12 +37,12 @@ fun check{n:nat} .<n>. (left: int(n),m: !FontTextMetrics,f: !Font,b: &Buf >> _,i
   if left = 0 then acc else let val ()=collision_key(b,i)
     val error=if hit(font_text_metrics_lookup(m,f,b,6,16),iadd(100,i)) then 0 else 1
   in check(left-1,m,f,b,iadd(i,1),iadd(acc,error)) end
-fun ways(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let var b: Buf=buf_make(6) val ()=buf_set_len(b,6)
+fun ways(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let var b: Buf=buf_make(6) val ()=buf_fill(b)
   val ()=populate(airlock_nat(4),m,f,b,0) val errors=check(airlock_nat(4),m,f,b,0,0)
   val ()=populate(airlock_nat(1),m,f,b,4) val ()=collision_key(b,4)
   val accepted=hit(font_text_metrics_lookup(m,f,b,6,16),104) val ()=buf_free(b)
 in iadd(errors,if accepted then 0 else 1) end
-fun arena(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let val b=buf_make(1024) val ()=buf_zero(b) val ()=buf_set_len(b,1024)
+fun arena(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let val b=buf_make(1024) val ()=buf_zero(b) val ()=buf_fill(b)
   val before=mem_live() val ()=fill(airlock_nat(2050),m,f,b)
   val bounded=ieq(mem_live(),before) andalso hit(font_text_metrics_lookup(m,f,b,1024,16),789)
   val reload=font_use_file(f,c_argv(3))

@@ -58,8 +58,8 @@ fun rejected{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): int = case+ pr
 
 fun truncations {n:nat} .<n>. (n: int(n), size: int): int = if n = 0 then 0 else let
   val bytes = buf_index_close(map_fixture())
-  val () = buf_set_len(bytes,size)
-  val errors = rejected(bytes,WordProperty())
+  val sized = buf_set_len_checked(bytes,size)
+  val errors = if sized then rejected(bytes,WordProperty()) else let val () = buf_free(bytes) in 1 end
 in iadd(errors,truncations(n-1,iadd(size,1))) end
 
 fun check_domain(): int = rejected(buf_index_close(map_fixture()),BidiProperty())

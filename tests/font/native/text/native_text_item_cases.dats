@@ -6,7 +6,7 @@ fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)):
   if left = 0 then () else if index < bufn_capacity(b) then let val ()=bufn_set(b,index,c_str_byte(text,index))
   in copy(left-1,text,b,index+1) end else ()
 fun bytes(text: string): Buf = let val n=c_strlen(text) val bn=bufn_make(airlock_pos(imax(n,1)))
-  val ()=copy(airlock_nat(n),text,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
+  val ()=copy(airlock_nat(n),text,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
 in b end
 fun boundary{n:nat}(a: !NativeTextAnalysisOf(n),index: int): bool =
   if ieq(index,native_text_analysis_count(a)) then true else let val @(found,flag)=native_text_analysis_grapheme_opt(a,index) in found andalso flag end
@@ -72,7 +72,7 @@ fun repeated{c,n,i:nat | 3*(n+i) <= c} .<n>. (left: int(n),source: !BufN(c),inde
     val ()=bufn_set(source,3*index+2,168)
   in repeated(left-1,source,index+1) end
 fun stress(assets: !NativeTextAssets): int = let val sn=bufn_make(98304)
-  val ()=repeated(WORD16_SIGN_BIT,sn,0) val source=buf_index_close(sn) val ()=buf_set_len(source,98304)
+  val ()=repeated(WORD16_SIGN_BIT,sn,0) val source=buf_index_close(sn) val ()=buf_fill(source)
   val errors=case+ native_text_analyze(assets,source,buf_len(source),AutoLtr()) of
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(a,ItemStress())
   val ()=buf_free(source)

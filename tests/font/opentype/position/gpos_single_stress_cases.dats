@@ -24,7 +24,7 @@ fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposSingle,i: int,acc: int): in
   in queries(n-1,b,t,iadd(i,1),iadd(acc,errors)) end
 fun fixture(): Buf = let
   val b=buf_make(65552)
-  val ()=buf_set_len(b,65552)
+  val ()=buf_fill(b)
   val ()=ot_fixture_put16(b,0,2) and ()=ot_fixture_put16(b,2,6)
   val ()=ot_fixture_put16(b,4,1) and ()=rows(32763,b,0)
   val ()=ot_fixture_put16(b,2,65534) and ()=ot_fixture_put16(b,6,32763)

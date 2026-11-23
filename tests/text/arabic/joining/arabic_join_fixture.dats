@@ -19,7 +19,7 @@ fun copy{c,n,i:nat} .<n>. (n: int(n),source: string,b: !BufN(c),i: int(i)): void
   if n = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(source,i)) in copy(n-1,source,b,i+1) end else ()
 implement arabic_test_bytes(source) = let
   val size=c_strlen(source) val b=bufn_make(airlock_pos(imax(size,1)))
-  val ()=copy(airlock_nat(size),source,b,0) val b=buf_index_close(b) val ()=buf_set_len(b,size)
+  val ()=copy(airlock_nat(size),source,b,0) var b=buf_index_close(b) val ()=buf_extend(b,airlock_nat(size))
 in b end
 fun append{c,n,i:nat | i+n <= c} .<n>. (n: int(n),text: !ScalarTextOf(c),run: GlyphRun(0),i: int(i),errors: &int >> _): GlyphRun(0) =
   if n = 0 then run else let

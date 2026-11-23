@@ -122,8 +122,8 @@ in r end
 
 fun png_truncated_rejected(len: int): int = let
   val source=make_png()
-  val ()=buf_set_len(source,len)
-  val r=crafted_rejected(Png(),source)
+  val sized=buf_set_len_checked(source,len)
+  val r=if sized then crafted_rejected(Png(),source) else 1
   val ()=buf_free(source)
 in r end
 

@@ -45,8 +45,8 @@ fun rejected(b: !Buf): int = case+ gdef_header_parse(b,ot_fixture_span(b)) of
 
 fun truncated {n:nat} .<n>. (n: int(n),b: !Buf,length: int,errors: int): int =
   if n = 0 then errors else let
-    val ()=buf_set_len(b,iadd(8,length))
-    val next=rejected(b)
+    val sized=buf_set_len_checked(b,iadd(8,length))
+    val next=if sized then rejected(b) else 1
   in truncated(n-1,b,iadd(length,1),iadd(errors,next)) end
 
 fun prefixes(): int = let

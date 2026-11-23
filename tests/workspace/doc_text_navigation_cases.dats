@@ -3,7 +3,7 @@ staload "data_ast/document/doc.sats"
 fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void = if left = 0 then () else if i < bufn_capacity(b) then let
     val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
-  val ()=copy(airlock_nat(n),s,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
+  val ()=copy(airlock_nat(n),s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
 in b end
 fun valid(): int = let val d=doc_open() val b=bytes("Aİب😀Z") val ()=doc_insert_buf(d,b,buf_len(b))
   val ok=ieq(doc_codepoints(d,0,10),5) andalso ieq(doc_advance_cps(d,0,10,1),1)

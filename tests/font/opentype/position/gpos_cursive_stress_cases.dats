@@ -15,7 +15,7 @@ staload "data_font/opentype/position/gpos_cursive.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_cursive_contracts.sats"
 fun fixture(): Buf = let
-  val b=buf_make(65552) val ()=buf_set_len(b,65552)
+  val b=buf_make(65552) val ()=buf_fill(b)
   val ()=ot_fixture_put16(b,0,1) and ()=ot_fixture_put16(b,2,65534)
   val ()=ot_fixture_put16(b,4,16382)
   val ()=ot_fixture_put16(b,65534,2) and ()=ot_fixture_put16(b,WORD16_MODULUS,1)
