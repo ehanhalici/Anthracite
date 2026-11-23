@@ -17,7 +17,10 @@ fun walk{n,k:nat} .<k>. (left: int(k),arena: &GlyphContextArena >> GlyphContextA
 implement glyph_context_arena_rebase(arena,chain,s,meta,insertion,remaining) =
   if not(glyph_context_arena_chain_valid(arena,chain)) then @{status=GlyphPassReference(),chain=chain}
   else case+ glyph_context_arena_insertion_valid(s,meta,insertion,remaining) of
-    | GlyphPassApplied() => walk(airlock_nat(chain.count),arena,chain,s,meta,chain.head,~1,insertion,remaining)
+    | GlyphPassApplied() => let val count=airlock_int(chain.count) in
+      if count < 0 then let val ()=println! ("event=glyph_context_rebase status=rejected reason=negative_count")
+        in @{status=GlyphPassReference(),chain=chain} end
+      else walk(count,arena,chain,s,meta,chain.head,~1,insertion,remaining) end
     | GlyphPassDomain() => @{status=GlyphPassDomain(),chain=chain}
     | GlyphPassReference() => @{status=GlyphPassReference(),chain=chain}
     | GlyphPassCapacity() => @{status=GlyphPassCapacity(),chain=chain}

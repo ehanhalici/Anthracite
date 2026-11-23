@@ -11,5 +11,7 @@ fun insert{n:nat} .<n>. (left: int(n),arena: &GlyphContextArena >> GlyphContextA
         | GlyphPassCapacity() => @{status=pushed.status,chain=chain} end
     | GlyphPassDomain() => @{status=entry.status,chain=chain} | GlyphPassReference() => @{status=entry.status,chain=chain}
     | GlyphPassCapacity() => @{status=entry.status,chain=chain} end
-implement glyph_context_arena_insert(arena,insertion,remaining) =
-  insert(airlock_nat(insertion.added),arena,insertion.first,glyph_context_chain_empty(),remaining)
+implement glyph_context_arena_insert(arena,insertion,remaining) = let val added=airlock_int(insertion.added) in
+  if added < 0 then let val ()=println! ("event=glyph_context_insert status=rejected reason=negative_added")
+    in @{status=GlyphPassReference(),chain=glyph_context_chain_empty()} end
+  else insert(added,arena,insertion.first,glyph_context_chain_empty(),remaining) end

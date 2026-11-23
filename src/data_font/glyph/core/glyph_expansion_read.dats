@@ -46,8 +46,12 @@ in if filled = count then (if node < 0 then ExpansionAccepted(plan)
     | GlyphPassReference() => rejected(plan,GlyphPassReference())
     | GlyphPassCapacity() => rejected(plan,GlyphPassCapacity()) end end
 implement glyph_expansion_read(b,t,m,s,meta,selection) = let
-  val plan=glyph_expansion_make(airlock_nat(meta.live)) and h=ot_sequence_lookup_header(t)
+  val live=airlock_int(meta.live)
+in if live < 0 then let val ()=println! ("event=glyph_expansion status=rejected reason=negative_live")
+  in ExpansionRejected(GlyphPassReference()) end
+  else let
+  val plan=glyph_expansion_make(live) and h=ot_sequence_lookup_header(t)
 in case+ glyph_storage_link(s,meta.head) of
   | ~GlyphLinkEnd() => read(b,t,m,s,meta,h,selection,plan,~1)
   | ~GlyphLinkAt(first) => read(b,t,m,s,meta,h,selection,plan,first)
-  | ~GlyphLinkBad() => rejected(plan,GlyphPassReference()) end
+  | ~GlyphLinkBad() => rejected(plan,GlyphPassReference()) end end

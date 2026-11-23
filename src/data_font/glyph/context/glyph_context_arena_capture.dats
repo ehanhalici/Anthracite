@@ -12,9 +12,12 @@ fun capture{n:nat} .<n>. (left: int(n),arena: &GlyphContextArena >> GlyphContext
         | GlyphPassCapacity() => @{status=pushed.status,chain=chain} end
     | GlyphPassDomain() => @{status=entry.status,chain=chain} | GlyphPassReference() => @{status=entry.status,chain=chain}
     | GlyphPassCapacity() => @{status=entry.status,chain=chain} end
-implement glyph_context_arena_capture(arena,w,span,count,remaining) =
-  if ilt(count,1) orelse igt(count,span.input) then @{status=GlyphPassReference(),chain=glyph_context_chain_empty()}
-  else capture(airlock_nat(count),arena,w,span,0,glyph_context_chain_empty(),remaining)
+implement glyph_context_arena_capture(arena,w,span,count,remaining) = let val c=airlock_int(count) in
+  if c < 1 then let val ()=println! ("event=glyph_context_capture status=rejected reason=count_below_one")
+    in @{status=GlyphPassReference(),chain=glyph_context_chain_empty()} end
+  else if igt(count,span.input) then let val ()=println! ("event=glyph_context_capture status=rejected reason=count_above_input")
+    in @{status=GlyphPassReference(),chain=glyph_context_chain_empty()} end
+  else capture(c,arena,w,span,0,glyph_context_chain_empty(),remaining) end
 fun walk{n:nat} .<n>. (left: int(n),arena: !GlyphContextArena,id: int,remaining: &int >> int): GlyphContextNode = let
   val row=glyph_context_arena_row(arena,id)
 in if not(row.found) then @{status=GlyphPassReference(),node= ~1}
@@ -23,6 +26,9 @@ in if not(row.found) then @{status=GlyphPassReference(),node= ~1}
     in @{status=GlyphPassApplied(),node=row.value} end else let
       val ()=remaining := isub(remaining,1)
     in walk(left-1,arena,row.next,remaining) end end
-implement glyph_context_arena_node(arena,chain,index,remaining) =
-  if ilt(index,0) orelse ige(index,chain.count) then @{status=GlyphPassReference(),node= ~1}
-  else walk(airlock_nat(index),arena,chain.head,remaining)
+implement glyph_context_arena_node(arena,chain,index,remaining) = let val i=airlock_int(index) in
+  if i < 0 then let val ()=println! ("event=glyph_context_node status=rejected reason=negative_index")
+    in @{status=GlyphPassReference(),node= ~1} end
+  else if ige(index,chain.count) then let val ()=println! ("event=glyph_context_node status=rejected reason=index_past_chain")
+    in @{status=GlyphPassReference(),node= ~1} end
+  else walk(i,arena,chain.head,remaining) end
