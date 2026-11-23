@@ -125,33 +125,35 @@ fun math_char_to_sub(c: int): string =
   else if ieq(c, 110) then "ₙ" else if ieq(c, 109) then "ₘ"
   else ""
 
-fun scan_alpha_end_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e)): int =
+fun scan_alpha_end_m{nD1,tD1:nat} {p:nat}{e:int | p <= e; e <= tD1} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e)): int =
   if p < e then (
-    if is_latex_alpha(doc_peek(d, p)) then scan_alpha_end_m(d, p + 1, e) else p
+    if is_latex_alpha(doc_byte_at(d, p)) then scan_alpha_end_m(d, p + 1, e) else p
   ) else p
 
 fun scan_alpha_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
   val sp = airlock_int(p)
   val se = airlock_int(en)
+  val tl = doc_text_len(d)
 in
-  if sp <= se then scan_alpha_end_m(d, sp, se) else p
+  if sp >= 0 then (if sp <= se then (if se <= tl then scan_alpha_end_m(d, sp, se) else p) else p) else p
 end
 
-fun math_skip_sp_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e)): [q:int | p <= q; q <= e] int(q) =
+fun math_skip_sp_m{nD1,tD1:nat} {p:nat}{e:int | p <= e; e <= tD1} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e)): [q:int | p <= q; q <= e] int(q) =
   if p < e then (
-    if is_math_space(doc_peek(d, p)) then math_skip_sp_m(d, p + 1, e) else p
+    if is_math_space(doc_byte_at(d, p)) then math_skip_sp_m(d, p + 1, e) else p
   ) else p
 
 fun math_skip_sp{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
   val sp = airlock_int(p)
   val se = airlock_int(en)
+  val tl = doc_text_len(d)
 in
-  if sp <= se then math_skip_sp_m(d, sp, se) else p
+  if sp >= 0 then (if sp <= se then (if se <= tl then math_skip_sp_m(d, sp, se) else p) else p) else p
 end
 
-fun find_brace_close_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e), depth: int): int =
+fun find_brace_close_m{nD1,tD1:nat} {p:nat}{e:int | p <= e; e <= tD1} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e), depth: int): int =
   if p < e then let
-    val b = doc_peek(d, p)
+    val b = doc_byte_at(d, p)
   in
     if ieq(b, 123) then find_brace_close_m(d, p + 1, e, iadd(depth, 1))
     else if ieq(b, 125) then (
@@ -163,8 +165,9 @@ fun find_brace_close_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1,
 fun find_brace_close{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
   val sp = airlock_int(p)
   val se = airlock_int(en)
+  val tl = doc_text_len(d)
 in
-  if sp <= se then find_brace_close_m(d, sp, se, 1) else en
+  if sp >= 0 then (if sp <= se then (if se <= tl then find_brace_close_m(d, sp, se, 1) else en) else en) else en
 end
 
 fun math_script_scalar{nD1,tD1:nat}(d: !DocOf(nD1, tD1),p: int,en: int,out: &Buf >> _,superscript: bool): int = let

@@ -79,7 +79,7 @@ fun matom_doc{nD1,tD1:nat}{l:int}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), p: in
   val n = doc_slice_buf(d, p, e, tb, 31)
   val fitted = buf_set_len_checked(tb, n)
   val n = if fitted then n else let val () = println!("event=buf_length status=failed reason=length_outside_capacity") in 0 end
-  val pad = if ieq(isub(e, p), 1) andalso math_is_binary_op(doc_peek(d, p)) then mpx(c, imax(2, idiv(c.lh, 6))) else 0
+  val pad = if ieq(isub(e, p), 1) andalso (case+ text_ix(doc_text_len(d), p) of ~Some_vt(q) => math_is_binary_op(doc_byte_at(d, q)) | ~None_vt() => false) then mpx(c, imax(2, idiv(c.lh, 6))) else 0
   val box = matom_buf(f, r, tb, n, mctx_at(c, iadd(c.x, pad), c.y), paint)
   val () = buf_free(tb)
 in
@@ -101,7 +101,7 @@ end
 
 fun mtoken_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, b: int): int =
   if ige(p, b) then p
-  else if ieq(doc_peek(d, p), MATH_BACKSLASH) then let
+  else if doc_byte_is(d, p, MATH_BACKSLASH) then let
     val ce = scan_alpha_end(d, iadd(p, 1), b)
   in
     if igt(ce, iadd(p, 1)) then ce else imin(b, doc_advance_cps(d, iadd(p, 1), b, 1))
@@ -113,7 +113,7 @@ fun moperand{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, b: int): @(int, int, int)
   val q = math_skip_sp(d, p, b)
 in
   if ige(q, b) then @(q, q, q)
-  else if ieq(doc_peek(d, q), CHAR_LBRACE) then let
+  else if doc_byte_is(d, q, CHAR_LBRACE) then let
     val close = find_brace_close(d, iadd(q, 1), b)
   in
     @(iadd(q, 1), close, (if ilt(close, b) then iadd(close, 1) else close))
@@ -126,13 +126,13 @@ in
 end
 
 fun math_is_over_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, b: int): bool =
-  ieq(doc_peek(d, p), MATH_BACKSLASH) andalso ieq(scan_alpha_end(d, iadd(p, 1), b), iadd(p, 5))
-    andalso ieq(doc_peek(d, iadd(p, 1)), 111) andalso ieq(doc_peek(d, iadd(p, 2)), 118)
-    andalso ieq(doc_peek(d, iadd(p, 3)), 101) andalso ieq(doc_peek(d, iadd(p, 4)), 114)
+  doc_byte_is(d, p, MATH_BACKSLASH) andalso ieq(scan_alpha_end(d, iadd(p, 1), b), iadd(p, 5))
+    andalso doc_byte_is(d, iadd(p, 1), 111) andalso doc_byte_is(d, iadd(p, 2), 118)
+    andalso doc_byte_is(d, iadd(p, 3), 101) andalso doc_byte_is(d, iadd(p, 4), 114)
 
-fun find_over_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), b: int(e), depth: int): int =
+fun find_over_m{nD1,tD1:nat} {p:nat}{e:int | p <= e; e <= tD1} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), b: int(e), depth: int): int =
   if p < b then let
-    val ch = doc_peek(d, p)
+    val ch = doc_byte_at(d, p)
   in
     if ieq(ch, CHAR_LBRACE) then find_over_m(d, p + 1, b, iadd(depth, 1))
     else if ieq(ch, 125) then find_over_m(d, p + 1, b, isub(depth, 1))
@@ -143,8 +143,9 @@ fun find_over_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), 
 fun find_over{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int): int = let
   val sa = airlock_int(a)
   val sb = airlock_int(b)
+  val tl = doc_text_len(d)
 in
-  if sa <= sb then find_over_m(d, sa, sb, 0) else ~1
+  if sa >= 0 then (if sa <= sb then (if sb <= tl then find_over_m(d, sa, sb, 0) else ~1) else ~1) else ~1
 end
 
 (* ---- Çizgiler ---- *)
@@ -170,17 +171,18 @@ in
   mline_rows(airlock_nat(dy), r, xa, ya, isub(xb, xa), dy, 0, th, col_math())
 end
 
-fun find_bracket_close_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), b: int(e)): int =
+fun find_bracket_close_m{nD1,tD1:nat} {p:nat}{e:int | p <= e; e <= tD1} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), b: int(e)): int =
   if p < b then (
-    if ieq(doc_peek(d, p), MATH_RBRACKET) then p
+    if ieq(doc_byte_at(d, p), MATH_RBRACKET) then p
     else find_bracket_close_m(d, p + 1, b)
   ) else b
 
 fun find_bracket_close{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, b: int): int = let
   val sp = airlock_int(p)
   val sb = airlock_int(b)
+  val tl = doc_text_len(d)
 in
-  if sp <= sb then find_bracket_close_m(d, sp, sb) else b
+  if sp >= 0 then (if sp <= sb then (if sb <= tl then find_bracket_close_m(d, sp, sb) else b) else b) else b
 end
 
 (* ---- Üst/alt simge tarama ve yerleştirme ---- *)
@@ -191,8 +193,10 @@ fun mscr_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: int, sc: MScr): MScr = let
   val q = math_skip_sp(d, sc.nx, b)
 in
   if ige(q, b) then sc
-  else let
-    val ch = doc_peek(d, q)
+  else case+ text_ix(doc_text_len(d), q) of
+  | ~None_vt() => sc
+  | ~Some_vt(qq) => let
+    val ch = doc_byte_at(d, qq)
   in
     if ieq(ch, MATH_CARET) andalso ilt(sc.us, 0) then let
       val @(s, e, nx) = moperand(d, iadd(q, 1), b)
@@ -267,8 +271,10 @@ fun math_font_safe(sym: string): string =
 
 fun msymbol{nD1,tD1:nat}{l:int}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), p: int, b: int, c: MCtx(l), paint: Toggle): MItem =
   if ige(iadd(p, 1), b) then mitem_zero(b)
-  else let
-    val ch = doc_peek(d, iadd(p, 1))
+  else case+ text_ix(doc_text_len(d), iadd(p, 1)) of
+  | ~None_vt() => mitem_zero(b)
+  | ~Some_vt(pp) => let
+    val ch = doc_byte_at(d, pp)
     val e = imin(b, doc_advance_cps(d, iadd(p, 1), b, 1))
   in
     if ieq(ch, 44) then mitem_of(e, mbox_make(mpx(c, idiv(c.lh, 6)), 0, 0), 0)
@@ -348,13 +354,14 @@ fun mrow{nD1,tD1:nat} {l:nat | l <= 7} .<7-l, 40, 0>. (
     val ov = find_over(d, a0, b0)
     val [a:int] a = airlock_int(a0)
     val [b:int] b = airlock_int(b0)
+    val tl = doc_text_len(d)
   in
     if ige(ov, 0) then mfrac(f, r, d, a0, ov, iadd(ov, 5), b0, c, paint)
-    else if a <= b then mseq(f, r, d, a, b, c, paint, 0, 0, 0)
+    else if a >= 0 then (if a <= b then (if b <= tl then mseq(f, r, d, a, b, c, paint, 0, 0, 0) else mbox_make(0, 0, 0)) else mbox_make(0, 0, 0))
     else mbox_make(0, 0, 0)
   end
 
-and mseq{nD1,tD1:nat} {l:nat | l <= 6}{p,b:int | p <= b} .<7-l, 36, b-p>. (
+and mseq{nD1,tD1:nat} {l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l, 36, b-p>. (
   f: !Font, r: !Rend, d: !DocOf(nD1, tD1), p: int(p), b: int(b), c: MCtx(l), paint: Toggle, w: int, a: int, dd: int
 ): MBox = let
   val q = math_skip_sp_m(d, p, b)
@@ -476,7 +483,7 @@ and mcmd_sqrt{nD1,tD1:nat} {l:nat | l <= 6} .<7-l, 24, 0>. (
   f: !Font, r: !Rend, d: !DocOf(nD1, tD1), p: int, b: int, c: MCtx(l), paint: Toggle
 ): MItem = let
   val q = math_skip_sp(d, p, b)
-  val q2 = if ilt(q, b) andalso ieq(doc_peek(d, q), MATH_LBRACKET) then iadd(find_bracket_close(d, q, b), 1) else p
+  val q2 = if ilt(q, b) andalso doc_byte_is(d, q, MATH_LBRACKET) then iadd(find_bracket_close(d, q, b), 1) else p
   val @(s, e, nx) = moperand(d, q2, b)
 in
   mitem_of(nx, msqrt(f, r, d, s, e, c, paint), 0)
@@ -504,8 +511,10 @@ and mcmd_delim{nD1,tD1:nat} {l:nat | l <= 6} .<7-l, 24, 0>. (
   val q = math_skip_sp(d, p, b)
 in
   if ige(q, b) then mitem_zero(b)
-  else let
-    val ch = doc_peek(d, q)
+  else case+ text_ix(doc_text_len(d), q) of
+  | ~None_vt() => mitem_zero(b)
+  | ~Some_vt(qq) => let
+    val ch = doc_byte_at(d, qq)
   in
     if ieq(ch, MATH_DOT) then mitem_zero(iadd(q, 1))
     else if ieq(ch, CHAR_LBRACE) then mcmd_group(f, r, d, q, b, c, paint)
@@ -517,14 +526,17 @@ end
 
 and mbase{nD1,tD1:nat} {l:nat | l <= 6} .<7-l, 32, 0>. (
   f: !Font, r: !Rend, d: !DocOf(nD1, tD1), p: int, b: int, c: MCtx(l), paint: Toggle
-): MItem = let
-  val ch = doc_peek(d, p)
-in
-  if ieq(ch, MATH_BACKSLASH) then mcmd(f, r, d, p, b, c, paint)
-  else if ieq(ch, CHAR_LBRACE) then mcmd_group(f, r, d, p, b, c, paint)
-  else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then mitem_zero(iadd(p, 1))
-  else matom_item(f, r, d, p, b, c, paint)
-end
+): MItem =
+  case+ text_ix(doc_text_len(d), p) of
+  | ~None_vt() => mitem_zero(b)
+  | ~Some_vt(pp) => let
+    val ch = doc_byte_at(d, pp)
+  in
+    if ieq(ch, MATH_BACKSLASH) then mcmd(f, r, d, p, b, c, paint)
+    else if ieq(ch, CHAR_LBRACE) then mcmd_group(f, r, d, p, b, c, paint)
+    else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then mitem_zero(iadd(p, 1))
+    else matom_item(f, r, d, p, b, c, paint)
+  end
 
 and mcmd{nD1,tD1:nat} {l:nat | l <= 6} .<7-l, 30, 0>. (
   f: !Font, r: !Rend, d: !DocOf(nD1, tD1), p: int, b: int, c: MCtx(l), paint: Toggle
@@ -581,8 +593,8 @@ end
 fun mathb_slice_bounds{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): @(int, int) = let
   val a = doc_node_start(d, i)
   val b = doc_node_end(d, i)
-  val st = (if ilt(iadd(a, 2), b) andalso ieq(doc_peek(d, a), CHAR_DOLLAR) andalso ieq(doc_peek(d, iadd(a, 1)), CHAR_DOLLAR) then iadd(a, 2) else a)
-  val en = (if igt(isub(b, 2), st) andalso ieq(doc_peek(d, isub(b, 1)), CHAR_DOLLAR) andalso ieq(doc_peek(d, isub(b, 2)), CHAR_DOLLAR) then isub(b, 2) else b)
+  val st = (if ilt(iadd(a, 2), b) andalso doc_byte_is(d, a, CHAR_DOLLAR) andalso doc_byte_is(d, iadd(a, 1), CHAR_DOLLAR) then iadd(a, 2) else a)
+  val en = (if igt(isub(b, 2), st) andalso doc_byte_is(d, isub(b, 1), CHAR_DOLLAR) andalso doc_byte_is(d, isub(b, 2), CHAR_DOLLAR) then isub(b, 2) else b)
 in
   @(st, en)
 end
