@@ -6,7 +6,6 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_anchor.sats"
-staload "data_ast/document/doc_at.sats"
 macdef ANCHOR_INDEX_HEADER_WORDS = 1
 macdef ANCHOR_ENTRY_WORDS = 6
 macdef ANCHOR_KIND = 0

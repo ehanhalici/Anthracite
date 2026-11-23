@@ -57,6 +57,15 @@ in
   collect_res_left(airlock_nat(n), d, n, resync, min_st, 0, 0)
 end
 
+(* Link node i (a negative or out-of-table index: no node, nothing to link) to
+   its next sibling. *)
+fun set_next_sib{n,t:nat}(d: !DocOf(n, t), i: int, sib: int): void =
+  if ige(i, 0) then (
+    case+ node_ix(doc_node_count(d), i) of
+    | ~None_vt() => ()
+    | ~Some_vt(k) => doc_set_at(d, k, NF_NEXT_SIB, sib)
+  ) else ()
+
 fun reparse_splice{tD1:nat}{c,t:nat | 64*t <= c}(
   d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), p_top: int, head_end: int,
   delta: int, matched_old: int
@@ -69,11 +78,11 @@ in
     val new_tail_idx = doc_nnodes(d)
     val idxdelta = isub(new_tail_idx, matched_old)
     val () = copy_tail_from(d, old_b, total, airlock_nat(matched_old), delta, idxdelta)
-    val () = if ige(last_new_top, 0) then doc_set(d, last_new_top, NF_NEXT_SIB, new_tail_idx) else ()
-    val () = if igt(head_end, 0) andalso ige(p_top, 0) then doc_set(d, p_top, NF_NEXT_SIB, first_new_top) else ()
+    val () = set_next_sib(d, last_new_top, new_tail_idx)
+    val () = if igt(head_end, 0) then set_next_sib(d, p_top, first_new_top) else ()
   in
   end else (
-    if igt(head_end, 0) andalso ige(p_top, 0) then doc_set(d, p_top, NF_NEXT_SIB, first_new_top) else ()
+    if igt(head_end, 0) then set_next_sib(d, p_top, first_new_top) else ()
   )
 end
 

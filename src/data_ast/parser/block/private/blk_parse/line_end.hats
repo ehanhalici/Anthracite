@@ -2,10 +2,10 @@
 fun line_end_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
   if left = 0 then p
   else let
-    val b = doc_peek(d, p)
+    val b = doc_byte_or_eof(d, p)
   in
     if ieq(b, CHAR_LF) then (
-      if igt(p, 0) andalso ieq(doc_peek(d, isub(p, 1)), CHAR_CR) then isub(p, 1) else p
+      if igt(p, 0) andalso ieq(doc_byte_or_eof(d, isub(p, 1)), CHAR_CR) then isub(p, 1) else p
     ) else line_end_left(left - 1, d, iadd(p, 1))
   end
 
@@ -14,7 +14,7 @@ implement line_end(d, ls) =
 
 fun line_next_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
   if left = 0 then p
-  else if ieq(doc_peek(d, p), CHAR_LF) then iadd(p, 1)
+  else if ieq(doc_byte_or_eof(d, p), CHAR_LF) then iadd(p, 1)
   else line_next_left(left - 1, d, iadd(p, 1))
 
 implement line_next(d, ls) =
@@ -25,7 +25,7 @@ fun indent_cols_left{nD1,tD1:nat}{k:nat} .<k>. (
 ): void =
   if left = 0 then (cols := c; next_p := p)
   else let
-    val b = doc_peek(d, p)
+    val b = doc_byte_or_eof(d, p)
   in
     if ieq(b, CHAR_SPACE) then indent_cols_left(left - 1, d, iadd(p, 1), iadd(c, 1), cols, next_p)
     else if ieq(b, CHAR_TAB) then let
@@ -41,7 +41,7 @@ implement indent_cols(d, p, le, cols, next_p) =
 fun is_blank_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): bool =
   if left = 0 then true
   else let
-    val b = doc_peek(d, p)
+    val b = doc_byte_or_eof(d, p)
   in
     if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then is_blank_left(left - 1, d, iadd(p, 1))
     else false
@@ -100,7 +100,7 @@ end
 
 fun count_char_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, ch: int, c: int): int =
   if left = 0 then c
-  else if ieq(doc_peek(d, p), ch) then count_char_left(left - 1, d, iadd(p, 1), ch, iadd(c, 1))
+  else if ieq(doc_byte_or_eof(d, p), ch) then count_char_left(left - 1, d, iadd(p, 1), ch, iadd(c, 1))
   else c
 
 fun count_char{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int, ch: int): int =
@@ -115,7 +115,7 @@ fun parse_atx_heading{tD1:nat}(
   val h_node = add_child_node(d, stk, hk, ls, le, hashes, 0)
 in
   if ige(h_node, 0) then let
-    val m_en = (if ilt(iadd(p, hashes), le) andalso is_space_or_tab(doc_peek(d, iadd(p, hashes)))
+    val m_en = (if ilt(iadd(p, hashes), le) andalso is_space_or_tab(doc_byte_or_eof(d, iadd(p, hashes)))
       then iadd(iadd(p, hashes), 1) else iadd(p, hashes))
     val m_node = doc_node_add(d, KMark, p, m_en, h_node, ~1, 0, 0)
     val txt_st = m_en
@@ -124,7 +124,7 @@ in
       val () = inl_parse_depth(d, h_node, txt_st, le, 0, sib)
     in
     end else ()
-    val () = doc_node_close(d, h_node, le, txt_st, le)
+    val _ = doc_node_close(d, h_node, le, txt_st, le)
   in
   end else ()
 end
@@ -157,13 +157,13 @@ fun find_close_fence{nD1,tD1:nat}(
 (* left = le - p bytes remain; each step consumes one, so the scan ends at le. *)
 fun skip_spaces_left{nD1,tD1:nat}{k:nat} .<k>. (left: int k, d: !DocOf(nD1, tD1), p: int, le: int): int =
   if left = 0 then p
-  else if is_space_or_tab(doc_peek(d, p)) then skip_spaces_left(left - 1, d, iadd(p, 1), le)
+  else if is_space_or_tab(doc_byte_or_eof(d, p)) then skip_spaces_left(left - 1, d, iadd(p, 1), le)
   else p
 fun skip_spaces{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = skip_spaces_left(airlock_nat(imax(0, isub(le, p))), d, p, le)
 
 fun find_word_end_left{nD1,tD1:nat}{k:nat} .<k>. (left: int k, d: !DocOf(nD1, tD1), p: int, le: int): int =
   if left = 0 then p
-  else if is_space_or_tab(doc_peek(d, p)) then p
+  else if is_space_or_tab(doc_byte_or_eof(d, p)) then p
   else find_word_end_left(left - 1, d, iadd(p, 1), le)
 fun find_word_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = find_word_end_left(airlock_nat(imax(0, isub(le, p))), d, p, le)
 
@@ -179,6 +179,6 @@ fun code_add_children{tD1:nat}(
   val raw_en = (if found andalso igt(c_st, 0) then isub(c_st, 1) else code_end)
   val m_last2 = (if igt(raw_en, raw_st) then doc_node_add(d, KRaw, raw_st, raw_en, c_node, m_last, 0, 0) else m_last)
   val _ = (if found then doc_node_add(d, KMark, c_st, c_en, c_node, m_last2, 0, 0) else ~1)
-  val () = doc_node_close(d, c_node, code_end, raw_st, raw_en)
+  val _ = doc_node_close(d, c_node, code_end, raw_st, raw_en)
 in
 end

@@ -1,11 +1,12 @@
-fun count_edit_nls_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), j: int, en: int, cnt: int): int =
+(* Newlines in [j, en): the bytes read are below en <= t. *)
+fun count_edit_nls_left{n,t:nat}{e:nat | e <= t}{j:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), j: int(j), en: int(e), cnt: int): int =
   if left = 0 then cnt else (
-    if ige(j, en) then cnt
+    if j >= en then cnt
     else let
-      val b = doc_peek(d, j)
+      val b = doc_byte_at(d, j)
       val nxt_cnt = (if ieq(b, 10) then iadd(cnt, 1) else cnt)
     in
-      count_edit_nls_left(left - 1, d, iadd(j, 1), en, nxt_cnt)
+      count_edit_nls_left(left - 1, d, j + 1, en, nxt_cnt)
     end
   )
 
@@ -31,17 +32,17 @@ fun copy_keep_lines_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1
     end
   )
 
-fun scan_add_edit_nls_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), j: int, en: int, dst: &Buf >> _, cur_idx: int): int =
+fun scan_add_edit_nls_left{n,t:nat}{e:nat | e <= t}{j:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), j: int(j), en: int(e), dst: &Buf >> _, cur_idx: int): int =
   if left = 0 then cur_idx else (
-    if ige(j, en) then cur_idx
+    if j >= en then cur_idx
     else let
-      val b = doc_peek(d, j)
+      val b = doc_byte_at(d, j)
     in
       if ieq(b, 10) then let
         val () = word_store(dst, cur_idx, iadd(j, 1))
       in
-        scan_add_edit_nls_left(left - 1, d, iadd(j, 1), en, dst, iadd(cur_idx, 1))
-      end else scan_add_edit_nls_left(left - 1, d, iadd(j, 1), en, dst, cur_idx)
+        scan_add_edit_nls_left(left - 1, d, j + 1, en, dst, iadd(cur_idx, 1))
+      end else scan_add_edit_nls_left(left - 1, d, j + 1, en, dst, cur_idx)
     end
   )
 
@@ -56,64 +57,54 @@ fun copy_tail_shifted_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(n
     end
   )
 
-fun lines_apply_splice{nD1,tD1:nat}(
-  d: !DocOf(nD1, tD1), keep: int, tail: int, old_n: int, added: int, delta: int, at: int, newlen: int
+fun lines_apply_splice{n,t:nat}{e:nat | e <= t}{a:nat}(
+  d: !DocOf(n, t), keep: int, tail: int, old_n: int, added: int, delta: int, at: int(a), en: int(e)
 ): void = let
   val deleted = isub(tail, keep)
   val new_n = isub(iadd(old_n, added), deleted)
   var new_b = buf_make(imax(4096, imul(iadd(new_n, 4), 4)))
   val () = copy_keep_lines_left(airlock_nat(imax(0, isub(keep, 0))), d, new_b, 0, keep)
-  val after_nl = scan_add_edit_nls_left(airlock_nat(imax(0, isub((iadd(at, newlen)), at))), d, at, iadd(at, newlen), new_b, keep)
+  val after_nl = scan_add_edit_nls_left(airlock_nat(imax(0, isub(en, at))), d, at, en, new_b, keep)
   val () = copy_tail_shifted_left(airlock_nat(imax(0, isub(old_n, tail))), d, tail, old_n, new_b, after_nl, delta)
   val () = d_lines_replace(d, new_b)
 in
   d_set_nlines(d, new_n)
 end
 
+fun lines_apply_range{n,t:nat}{e:nat | e <= t}{a:nat}(
+  d: !DocOf(n, t), old_n: int, at: int(a), oldlen: int, newlen: int, en: int(e)
+): void = let
+  val delta = isub(newlen, oldlen)
+  val l0 = doc_line_of(d, at)
+  val keep = find_keep_lines_left(airlock_nat(imax(0, isub(old_n, l0))), d, at, l0, old_n)
+  val max_del = iadd(at, oldlen)
+  val tail = find_tail_line_left(airlock_nat(imax(0, isub(old_n, keep))), d, max_del, keep, old_n)
+  val added = count_edit_nls_left(airlock_nat(imax(0, isub(en, at))), d, at, en, 0)
+  val deleted = isub(tail, keep)
+in
+  if ieq(deleted, 0) andalso ieq(added, 0) then (
+    if ine(delta, 0) then shift_lines_inplace_left(airlock_nat(imax(0, isub(old_n, tail))), d, tail, old_n, delta)
+    else ()
+  ) else lines_apply_splice(d, keep, tail, old_n, added, delta, at, en)
+end
+
+(* The edited range [at, at + newlen) must lie in the text; otherwise the line
+   table is rebuilt from the text. *)
 implement lines_apply_edit(d, at, oldlen, newlen) = let
   val old_n = d_nlines(d)
 in
   if ile(old_n, 0) then rebuild_lines(d)
   else let
-    val delta = isub(newlen, oldlen)
-    val l0 = doc_line_of(d, at)
-    val keep = find_keep_lines_left(airlock_nat(imax(0, isub(old_n, l0))), d, at, l0, old_n)
-    val max_del = iadd(at, oldlen)
-    val tail = find_tail_line_left(airlock_nat(imax(0, isub(old_n, keep))), d, max_del, keep, old_n)
-    val added = count_edit_nls_left(airlock_nat(imax(0, isub((iadd(at, newlen)), at))), d, at, iadd(at, newlen), 0)
-    val deleted = isub(tail, keep)
+    val t1 = doc_text_len(d) + 1
   in
-    if ieq(deleted, 0) andalso ieq(added, 0) then (
-      if ine(delta, 0) then shift_lines_inplace_left(airlock_nat(imax(0, isub(old_n, tail))), d, tail, old_n, delta)
-      else ()
-    ) else lines_apply_splice(d, keep, tail, old_n, added, delta, at, newlen)
+    case+ text_ix(t1, iadd(at, newlen)) of
+    | ~None_vt() => rebuild_lines(d)
+    | ~Some_vt(e) =>
+        (case+ text_ix(t1, at) of
+         | ~None_vt() => rebuild_lines(d)
+         | ~Some_vt(a) => lines_apply_range(d, old_n, a, oldlen, newlen, e))
   end
 end
-
-(* Word f of node i of a node table of n nodes: word 16*i + f. The node comes
-   from the caller (data), so the word is checked once against the table
-   (airlock_word stops the process on a node that is not in it); the read or
-   write is then proven. The typed accessors take i < n from their type. *)
-fun node_flat{n:nat}(n: int(n), i: int, f: int): [k:nat | 4*k + 4 <= 64*n] int(k) =
-  airlock_word(iadd(imul(i, AST_NODE_WORDS), f), 64 * n)
-
-fun node_field_get{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, f: int): int =
-  case+ d of
-  | @DOC(s) => let
-      val n = nodes_count(s.nodes)
-      val v = nodes_flat_get(s.nodes, node_flat(n, i, f))
-    in
-      fold@(d); v
-    end
-
-fun node_field_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, f: int, v: int): void =
-  case+ d of
-  | @DOC(s) => let
-      val n = nodes_count(s.nodes)
-      val () = nodes_flat_put(s.nodes, node_flat(n, i, f), v)
-    in
-      fold@(d)
-    end
 
 fun node_put_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(d: !DocOf(n, t), i: int(i), f: int(f), v: int): void =
   case+ d of

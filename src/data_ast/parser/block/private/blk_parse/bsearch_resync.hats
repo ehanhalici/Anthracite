@@ -133,8 +133,8 @@ fun saved_word{c,t:nat | 64*t <= c}{i:nat | i < t}{f:nat | f < 16}(
   old_b: !BufN(c), total: int(t), i: int(i), field: int(f)
 ): int = bufn_get32(old_b, 16*i + field)
 
-fun set_node_extra1{nD1,tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}(
-  d: !DocOf(nD1, tD1), old_b: !BufN(c), total: int(t), i: int(i), new_i: int, idxdelta: int
+fun set_node_extra1{nD1,tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}{k:nat | k < nD1}(
+  d: !DocOf(nD1, tD1), old_b: !BufN(c), total: int(t), i: int(i), new_i: int(k), idxdelta: int
 ): void = let
   val dep = saved_word(old_b, total, i, NF_DEPTH)
   val col = saved_word(old_b, total, i, NF_COLLAPSED)
@@ -144,15 +144,15 @@ fun set_node_extra1{nD1,tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}(
   val fc0 = saved_word(old_b, total, i, NF_FIRST_CHILD)
   val fc = (if ige(fc0, 0) then iadd(fc0, idxdelta) else ~1)
 in
-  doc_set(d, new_i, NF_DEPTH, dep);
-  doc_set(d, new_i, NF_COLLAPSED, col);
-  doc_set(d, new_i, NF_HEIGHT, h);
-  doc_set(d, new_i, NF_NEXT_SIB, sib);
-  doc_set(d, new_i, NF_FIRST_CHILD, fc)
+  doc_set_at(d, new_i, NF_DEPTH, dep);
+  doc_set_at(d, new_i, NF_COLLAPSED, col);
+  doc_set_at(d, new_i, NF_HEIGHT, h);
+  doc_set_at(d, new_i, NF_NEXT_SIB, sib);
+  doc_set_at(d, new_i, NF_FIRST_CHILD, fc)
 end
 
-fun set_node_extra2{nD1,tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}(
-  d: !DocOf(nD1, tD1), old_b: !BufN(c), total: int(t), i: int(i), new_i: int, delta: int, idxdelta: int
+fun set_node_extra2{nD1,tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}{k:nat | k < nD1}(
+  d: !DocOf(nD1, tD1), old_b: !BufN(c), total: int(t), i: int(i), new_i: int(k), delta: int, idxdelta: int
 ): void = let
   val hid = saved_word(old_b, total, i, NF_HIDDEN)
   val cs0 = saved_word(old_b, total, i, NF_CSTART)
@@ -163,11 +163,11 @@ fun set_node_extra2{nD1,tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}(
   val sub0 = saved_word(old_b, total, i, NF_SUBEND)
   val sub = (if ige(sub0, 0) then iadd(sub0, idxdelta) else sub0)
 in
-  doc_set(d, new_i, NF_HIDDEN, hid);
-  doc_set(d, new_i, NF_CSTART, cs);
-  doc_set(d, new_i, NF_CEND, ce);
-  doc_set(d, new_i, NF_Y, y);
-  doc_set(d, new_i, NF_SUBEND, sub)
+  doc_set_at(d, new_i, NF_HIDDEN, hid);
+  doc_set_at(d, new_i, NF_CSTART, cs);
+  doc_set_at(d, new_i, NF_CEND, ce);
+  doc_set_at(d, new_i, NF_Y, y);
+  doc_set_at(d, new_i, NF_SUBEND, sub)
 end
 
 (* doc_node_add links a node with prev_sib=-1 as its parent's first child.
@@ -185,7 +185,12 @@ fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 64*t <= c}(
     else let
       val first = saved_word(old_b, total, i, NF_FIRST_CHILD)
       val shifted = if ige(first, 0) then iadd(first, idxdelta) else ~1
-    in doc_set(d, iadd(parent, idxdelta), NF_FIRST_CHILD, shifted) end
+      val n = doc_node_count(d)
+    in
+      case+ node_ix(n, iadd(parent, idxdelta)) of
+      | ~None_vt() => ()
+      | ~Some_vt(k) => doc_set_at(d, k, NF_FIRST_CHILD, shifted)
+    end
   end else ()
 
 fun copy_one_node{tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}(
@@ -203,8 +208,12 @@ fun copy_one_node{tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}(
 in
   if ige(new_i, 0) then (
     restore_copied_parent(d, old_b, total, par0, idxdelta);
-    set_node_extra1(d, old_b, total, i, new_i, idxdelta);
-    set_node_extra2(d, old_b, total, i, new_i, delta, idxdelta)
+    case+ node_ix(doc_node_count(d), new_i) of
+    | ~None_vt() => ()
+    | ~Some_vt(k) => (
+        set_node_extra1(d, old_b, total, i, k, idxdelta);
+        set_node_extra2(d, old_b, total, i, k, delta, idxdelta)
+      )
   ) else ()
 end
 

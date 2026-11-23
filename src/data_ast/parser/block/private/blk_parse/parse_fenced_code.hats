@@ -28,7 +28,7 @@ in
   if ige(p_node, 0) then let
     var sib: int = ~1
     val () = inl_parse_depth(d, p_node, ls, le, 0, sib)
-    val () = doc_node_close(d, p_node, le, ls, le)
+    val _ = doc_node_close(d, p_node, le, ls, le)
   in
   end else ()
 end
@@ -39,15 +39,15 @@ fun parse_quote{tD1:nat}(
   val q_node = add_child_node(d, stk, KQuote, ls, le, 0, 0)
 in
   if ige(q_node, 0) then let
-    val content_st = (if ilt(iadd(p, 1), le) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_SPACE) then iadd(p, 2) else iadd(p, 1))
+    val content_st = (if ilt(iadd(p, 1), le) andalso ieq(doc_byte_or_eof(d, iadd(p, 1)), CHAR_SPACE) then iadd(p, 2) else iadd(p, 1))
     val p_child = doc_node_add(d, KPara, content_st, le, q_node, ~1, 0, 0)
     val () = if ige(p_child, 0) then let
       var sib: int = ~1
       val () = inl_parse_depth(d, p_child, content_st, le, 0, sib)
-      val () = doc_node_close(d, p_child, le, content_st, le)
+      val _ = doc_node_close(d, p_child, le, content_st, le)
     in
     end else ()
-    val () = doc_node_close(d, q_node, le, content_st, le)
+    val _ = doc_node_close(d, q_node, le, content_st, le)
   in
   end else ()
 end
@@ -55,7 +55,7 @@ end
 fun parse_callout_name_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
   if left = 0 then p
   else let
-    val b = doc_peek(d, p)
+    val b = doc_byte_or_eof(d, p)
   in
     if ieq(b, CHAR_RBRACKET) orelse ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then p
     else parse_callout_name_left(left - 1, d, iadd(p, 1))
@@ -65,16 +65,16 @@ fun parse_callout_name{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int =
   parse_callout_name_left(airlock_nat(imax(0, isub(le, p))), d, p)
 
 fun is_callout_head{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): bool =
-  if ilt(iadd(p, 3), le) andalso ieq(doc_peek(d, p), CHAR_LBRACKET) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_EXCL) then true
+  if ilt(iadd(p, 3), le) andalso ieq(doc_byte_or_eof(d, p), CHAR_LBRACKET) andalso ieq(doc_byte_or_eof(d, iadd(p, 1)), CHAR_EXCL) then true
   else false
 
 fun callout_fold_check{nD1,tD1:nat}(d: !DocOf(nD1, tD1), le: int, type_en: int, fold_aux: &int >> _, mark_end: &int >> _): void =
-  if ilt(type_en, le) andalso ieq(doc_peek(d, type_en), CHAR_RBRACKET) then let
+  if ilt(type_en, le) andalso ieq(doc_byte_or_eof(d, type_en), CHAR_RBRACKET) then let
     val next_i = iadd(type_en, 1)
   in
-    if ilt(next_i, le) andalso ieq(doc_peek(d, next_i), CHAR_MINUS) then (
+    if ilt(next_i, le) andalso ieq(doc_byte_or_eof(d, next_i), CHAR_MINUS) then (
       fold_aux := 2; mark_end := iadd(type_en, 2)
-    ) else if ilt(next_i, le) andalso ieq(doc_peek(d, next_i), CHAR_PLUS) then (
+    ) else if ilt(next_i, le) andalso ieq(doc_byte_or_eof(d, next_i), CHAR_PLUS) then (
       fold_aux := 1; mark_end := iadd(type_en, 2)
     ) else (
       fold_aux := 0; mark_end := next_i
@@ -91,7 +91,7 @@ fun callout_add_head{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), c_node: int, p: 
     val () = inl_parse_depth(d, head, m2_en, le, 0, sib)
   in
   end else ()
-  val () = doc_node_close(d, head, le, m2_en, le)
+  val _ = doc_node_close(d, head, le, m2_en, le)
 in
   head
 end
@@ -102,7 +102,7 @@ fun callout_add_body{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), c_node: int, pre
     val () = if ige(body_p, 0) then let
       var sib: int = ~1
       val () = inl_parse_depth(d, body_p, start, finish, 0, sib)
-      val () = doc_node_close(d, body_p, finish, start, finish)
+      val _ = doc_node_close(d, body_p, finish, start, finish)
     in
     end else ()
   in if ige(body_p, 0) then body_p else previous end else previous
@@ -112,9 +112,9 @@ fun callout_body_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), start: int, finish: int
   var position: int = start
   val () = indent_cols(d, start, finish, columns, position)
 in
-  if ilt(position, finish) andalso ieq(doc_peek(d, position), CHAR_GT) then let
+  if ilt(position, finish) andalso ieq(doc_byte_or_eof(d, position), CHAR_GT) then let
     val content = iadd(position, 1)
-  in if ilt(content, finish) andalso ieq(doc_peek(d, content), CHAR_SPACE) then iadd(content, 1) else content end
+  in if ilt(content, finish) andalso ieq(doc_byte_or_eof(d, content), CHAR_SPACE) then iadd(content, 1) else content end
   else ~1
 end
 
@@ -147,7 +147,7 @@ fun parse_callout_block{tD1:nat}(
   var fold_aux: int = 0
   var mark_end: int = type_en
   val () = callout_fold_check(d, le, type_en, fold_aux, mark_end)
-  val mark2_en = (if ilt(mark_end, le) andalso is_space_or_tab(doc_peek(d, mark_end)) then iadd(mark_end, 1) else mark_end)
+  val mark2_en = (if ilt(mark_end, le) andalso is_space_or_tab(doc_byte_or_eof(d, mark_end)) then iadd(mark_end, 1) else mark_end)
   var callout_end: int = le
   val c_node = add_child_node(d, stk, KCallout, ls, le, fold_aux, 0)
 in
@@ -155,14 +155,14 @@ in
     val head = callout_add_head(d, c_node, p, le, type_st, type_en, mark2_en)
     val ls_next = line_next(d, ls)
     val next_line = callout_body_lines(d, c_node, ls_next, head, callout_end)
-    val () = doc_node_close(d, c_node, callout_end, p, callout_end)
+    val _ = doc_node_close(d, c_node, callout_end, p, callout_end)
     val () = next_pos := next_line
   in
   end else ()
 end
 
 fun is_task_box{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): bool =
-  ilt(iadd(p, 3), le) andalso ieq(doc_peek(d, p), CHAR_LBRACKET) andalso ieq(doc_peek(d, iadd(p, 2)), CHAR_RBRACKET) andalso ieq(doc_peek(d, iadd(p, 3)), CHAR_SPACE)
+  ilt(iadd(p, 3), le) andalso ieq(doc_byte_or_eof(d, p), CHAR_LBRACKET) andalso ieq(doc_byte_or_eof(d, iadd(p, 2)), CHAR_RBRACKET) andalso ieq(doc_byte_or_eof(d, iadd(p, 3)), CHAR_SPACE)
 
 (* The marker ("- " or "12. ") spans width bytes from p, its space included. *)
 fun list_item_add_children{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), li: int, p: int, width: int, le: int): void = let
@@ -176,10 +176,10 @@ fun list_item_add_children{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), li: int, p
   val () = if ige(para, 0) then let
     var sib: int = ~1
     val () = inl_parse_depth(d, para, content_st, le, 0, sib)
-    val () = doc_node_close(d, para, le, content_st, le)
+    val _ = doc_node_close(d, para, le, content_st, le)
   in
   end else ()
-  val () = doc_node_close(d, li, le, content_st, le)
+  val _ = doc_node_close(d, li, le, content_st, le)
 in
 end
 
@@ -192,7 +192,7 @@ in
   if ige(ul, 0) then let
     val li = doc_node_add(d, KLi, ls, le, ul, ~1, 0, 0)
     val () = list_item_add_children(d, li, p, width, le)
-    val () = doc_node_close(d, ul, le, ls, le)
+    val _ = doc_node_close(d, ul, le, ls, le)
   in
   end else ()
 end
@@ -205,7 +205,7 @@ fun is_ascii_digit(b: int): bool = ige(b, CHAR_ZERO) andalso ile(b, CHAR_NINE)
 (* Number of leading digits at p (at most left; the line ends at le). *)
 fun ordered_digits{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, le: int, n: int): int =
   if left = 0 then n
-  else if ilt(iadd(p, n), le) andalso is_ascii_digit(doc_peek(d, iadd(p, n))) then ordered_digits(left - 1, d, p, le, iadd(n, 1))
+  else if ilt(iadd(p, n), le) andalso is_ascii_digit(doc_byte_or_eof(d, iadd(p, n))) then ordered_digits(left - 1, d, p, le, iadd(n, 1))
   else n
 
 (* CommonMark ordered marker: 1 to 9 digits, "." or ")", then a space or tab.
@@ -215,8 +215,8 @@ fun ordered_marker_width{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int
   val q = iadd(p, n)
 in
   if ilt(n, 1) orelse igt(n, 9) then 0
-  else if ilt(iadd(q, 1), le) andalso (ieq(doc_peek(d, q), CHAR_DOT) orelse ieq(doc_peek(d, q), CHAR_RPAREN))
-    andalso is_space_or_tab(doc_peek(d, iadd(q, 1))) then iadd(n, 2)
+  else if ilt(iadd(q, 1), le) andalso (ieq(doc_byte_or_eof(d, q), CHAR_DOT) orelse ieq(doc_byte_or_eof(d, q), CHAR_RPAREN))
+    andalso is_space_or_tab(doc_byte_or_eof(d, iadd(q, 1))) then iadd(n, 2)
   else 0
 end
 
@@ -228,7 +228,7 @@ fun parse_table_delim{tD1:nat}(
 (* left = le - p bytes remain; each step consumes one, so the scan ends at le. *)
 fun find_next_pipe_left{nD1,tD1:nat}{k:nat} .<k>. (left: int k, d: !DocOf(nD1, tD1), p: int): int =
   if left = 0 then ~1
-  else if ieq(doc_peek(d, p), CHAR_PIPE) then p
+  else if ieq(doc_byte_or_eof(d, p), CHAR_PIPE) then p
   else find_next_pipe_left(left - 1, d, iadd(p, 1))
 fun find_next_pipe{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = find_next_pipe_left(airlock_nat(imax(0, isub(le, p))), d, p)
 
@@ -238,7 +238,7 @@ fun parse_table_cells_left{tD1:nat}{k:nat} .<k>. (
 ): void =
   if left = 0 then ()
   else if ige(p, le) then ()
-  else if ieq(doc_peek(d, p), CHAR_PIPE) then let
+  else if ieq(doc_byte_or_eof(d, p), CHAR_PIPE) then let
     val m = doc_node_add(d, KMark, p, iadd(p, 1), row, prev, 0, 0)
     val cell_st = iadd(p, 1)
     val pipe_pos = find_next_pipe(d, cell_st, le)
@@ -248,7 +248,7 @@ fun parse_table_cells_left{tD1:nat}{k:nat} .<k>. (
       val cell = doc_node_add(d, KTableCell, cell_st, cell_en, row, m, col, 0)
       var sib: int = ~1
       val () = inl_parse_depth(d, cell, cell_st, cell_en, 0, sib)
-      val () = doc_node_close(d, cell, cell_en, cell_st, cell_en)
+      val _ = doc_node_close(d, cell, cell_en, cell_st, cell_en)
     in
       parse_table_cells_left(left - 1, d, row, cell_en, le, cell, iadd(col, 1))
     end else parse_table_cells_left(left - 1, d, row, cell_en, le, m, col)

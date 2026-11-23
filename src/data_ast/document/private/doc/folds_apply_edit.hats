@@ -132,10 +132,14 @@ fun put_rhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1), h: Hist): void =
 
 implement doc_forget(d) = ()
 
-(* An offset that is not a byte of the text is a broken caller invariant: the
-   one boundary check below stops the process (counted by ATS016) instead of
-   handing ~1 to ~190 callers that do not test for it. *)
-implement doc_peek(d, p) = doc_byte_at(d, airlock_below(p, doc_text_len(d)))
+(* An offset that is not a byte of the text reads as the end of text (~1). *)
+implement doc_byte_or_eof(d, p) = let
+  val t = doc_text_len(d)
+in
+  case+ text_ix(t, p) of
+  | ~Some_vt(k) => doc_byte_at(d, k)
+  | ~None_vt() => ~1
+end
 
 implement doc_byte_at(d, p) =
   case+ d of
