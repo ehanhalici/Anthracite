@@ -49,7 +49,9 @@ implement ui_scroll_bar(r, x, y, w, h, is_vert, total_len, visible_len, scroll_p
     val travel = if is_vertical(is_vert) then h else w
     val thumb_len = imax(SCROLLBAR_MIN_THUMB, idiv(imul(travel, visible_len), total_len))
     val max_scroll = isub(total_len, visible_len)
+    (* clamp: a pane shorter than the minimum thumb leaves no travel; the thumb then sits at the start *)
     val max_travel = imax(0, isub(travel, thumb_len))
+    (* clamp: a scroll position above the top (negative) or past the end is clipped to [0, max_scroll] *)
     val thumb_off = idiv(imul(imax(0, imin(scroll_pos, max_scroll)), max_travel), max_scroll)
     val thumb_col =
       if is_on(is_dragging) then col_accent()

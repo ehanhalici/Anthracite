@@ -150,6 +150,7 @@ fun ui_cell_icon(f: !Font, r: !Rend, x_cur: &int >> _, y: int, h: int, icon: int
 
 fun ui_cell_label(f: !Font, r: !Rend, x: int, w: int, y: int, h: int, x_cur: int, lcol: uint, label: string, vlen: int, vw: int): void = let
   val res_r = if igt(vlen, 0) then iadd(vw, 14) else 6
+  (* clamp: a cell narrower than its indent, icon and value leaves no label room; the box is empty *)
   val box_w = imax(0, isub(iadd(x, w), iadd(x_cur, res_r)))
 in
   ui_draw_fitted_text(f, r, x_cur, y, box_w, h, 0, 0, Off, label, lcol)
@@ -159,6 +160,7 @@ fun ui_cell_value(f: !Font, r: !Rend, x: int, w: int, y: int, h: int, x_cur: int
   if igt(vlen, 0) then let
     val right_x = iadd(x, w)
     val vx = imax(x_cur, isub(right_x, iadd(vw, 12)))
+    (* clamp: a cell narrower than its indent leaves no value room; the box is empty *)
     val bw = imax(0, isub(right_x, vx))
   in
     ui_draw_fitted_text(f, r, vx, y, bw, h, 2, 10, Off, value_text, col_muted())
@@ -201,7 +203,7 @@ fun ui_loading_track(r: !Rend, mx: int, my: int, mw: int, progress_pct: int): vo
   val track_w = isub(mw, imul(LOADING_MARGIN, 2))
   val rad = idiv(LOADING_TRACK_HEIGHT, 2)
   val () = rend_rrect_ex(r, track_x, track_y, track_w, LOADING_TRACK_HEIGHT, rad, rad, rad, rad, col_bar(), col_bar(), 1, col_line(), 1)
-  val clamped = imin(100, imax(0, progress_pct))
+  val clamped = imin(100, progress_pct)
   val fill_w = idiv(imul(track_w, clamped), 100)
   val () = if igt(fill_w, 0) then rend_rrect(r, track_x, track_y, fill_w, LOADING_TRACK_HEIGHT, rad, col_accent()) else ()
 in
