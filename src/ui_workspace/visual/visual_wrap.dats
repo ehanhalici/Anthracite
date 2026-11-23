@@ -236,14 +236,16 @@ implement visual_wrap_line_input(d,rows,line,cur) = let
   val raw=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_len(d)
   val en0=if igt(raw,st) andalso ieq(doc_byte(d,isub(raw,1)),CHAR_LF) then isub(raw,1) else raw
   val en=if igt(en0,st) andalso ieq(doc_byte(d,isub(en0,1)),CHAR_CR) then isub(en0,1) else en0
-  val a=visual_rows_offset(rows,st) val b=visual_rows_offset(rows,en)
+  val @(ok_a,a0)=visual_rows_offset(rows,st) val @(ok_b,b0)=visual_rows_offset(rows,en)
+  (* A source position outside the projection map projects to no text: the line is not shaped. *)
+  val a=(if ok_a andalso ok_b then a0 else 0) val b=(if ok_a andalso ok_b then b0 else 0)
   val+ VisualRows(text,map,lines,data,count,key,plans)=rows
   val nn = doc_nnodes(d)
   val () = cur := advance_wrap_cursor(span_left(nn, cur), d, cur, nn, st)
   val k = block_kind_at(span_left(nn, cur), d, st, cur, nn, KNone)
   val in_scope=ilt(st,key.sourceFinish) andalso igt(raw,key.sourceStart)
 in @{line=line,a=a,b=imax(a,b),target=line_target_width_kind(k,key.width),style=line_row_style(d,key,line),
-    shaped=igt(b,a) andalso in_scope} end
+    shaped=ok_a andalso ok_b andalso igt(b,a) andalso in_scope} end
 
 (* Appends the rows of one source line. exact=false records a placeholder row
    instead of shaping (VISUAL_ROW_PENDING_WIDTH). Returns (1 for a placeholder, else 0, and

@@ -40,11 +40,11 @@ fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(i
   val ()=copy(airlock_nat(n),s,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
 in b end
 fun rows{n:nat} .<n>. (left: int(n),snapshot: !VisualRows,i: int,acc: int): int =
-  if left = 0 then acc else let val row=visual_rows_at(snapshot,i)
+  if left = 0 then acc else let val @(ok,row)=visual_rows_at(snapshot,i)
     val+ VisualRows(text,map,lines,data,count,key,plans)=snapshot
     val starts=ilt(row.start,row.finish) orelse ieq(row.width,0)
     val bounded=ile(row.width,key.width)
-  in rows(left-1,snapshot,iadd(i,1),iadd(acc,if starts andalso bounded then 0 else 1)) end
+  in rows(left-1,snapshot,iadd(i,1),iadd(acc,if ok andalso starts andalso bounded then 0 else 1)) end
 fun snapshot(d: !Doc): int = let val state=doc_visual_take(d)
   val errors=case+ state of | None_vt() => 1 | Some_vt(s) => let val+ VisualRows(t,m,l,data,n,k,plans)=s
   in rows(airlock_nat(n),s,0,0) end
@@ -305,12 +305,12 @@ fun owned_row_plans(f: !Font,r: !Rend): int = let
   val ()=performance_enable(0) val ()=buf_free(scratch) val ()=doc_free(d)
 in if shared then 0 else 1 end
 fun rtl_row_plans{n:nat} .<n>. (left: int(n),f: !Font,rows: !VisualRows,index: int,scratch: &Buf >> _,acc: int): int =
-  if left = 0 then acc else let val row=visual_rows_at(rows,index)
+  if left = 0 then acc else let val @(row_ok,row)=visual_rows_at(rows,index)
     val+ VisualRows(t,m,l,data,count,key,plans)=rows
     val hit=visual_plan_query(f,rows,index,20,QueryCaret(0),scratch)
     val layout=visual_plans_take(plans,index)
     val errors=case+ layout of | ~None_vt() => 1 | ~Some_vt(layout) => let
-        val correct=ieq(row.line,1) orelse (ieq(font_span_direction(layout),1) andalso ieq(hit.base,iadd(20,isub(key.width,row.width))))
+        val correct=row_ok andalso (ieq(row.line,1) orelse (ieq(font_span_direction(layout),1) andalso ieq(hit.base,iadd(20,isub(key.width,row.width)))))
         val ()=visual_plans_put(plans,index,layout)
       in if correct then 0 else 1 end
   in rtl_row_plans(left-1,f,rows,iadd(index,1),scratch,iadd(acc,errors)) end
@@ -567,11 +567,11 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): int = let
   val ok_live = case+ state of
     | None_vt() => false
     | Some_vt(rows) => let
-        val r0 = visual_rows_at(rows, 0)
-        val r1 = visual_rows_at(rows, 1)
+        val @(ok0, r0) = visual_rows_at(rows, 0)
+        val @(ok1, r1) = visual_rows_at(rows, 1)
         val+ VisualRows(t, m, l, dt, n, key, plans) = rows
       in
-        igt(r0.px, key.px) andalso igt(r0.height, key.height) andalso igt(r0.top, 0)
+        ok0 andalso ok1 andalso igt(r0.px, key.px) andalso igt(r0.height, key.height) andalso igt(r0.top, 0)
         andalso ieq(r1.px, key.px) andalso ieq(r1.height, key.height) andalso ieq(r1.top, 0)
         andalso ilt(r0.finish - r0.start, 13) andalso ige(r1.finish - r1.start, 15)
       end
@@ -582,9 +582,9 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): int = let
   val ok_blur = case+ state2 of
     | None_vt() => false
     | Some_vt(rows) => let
-        val r1 = visual_rows_at(rows, 1)
+        val @(ok1, r1) = visual_rows_at(rows, 1)
       in
-        ilt(r1.finish - r1.start, 15)
+        ok1 andalso ilt(r1.finish - r1.start, 15)
       end
   val () = doc_visual_put(d, state2)
   val () = visual_layout_prepare(f, r, d, 720, ViewRead)
@@ -625,8 +625,8 @@ fun show_row(tag: string,r: VisualRow): void = let
   val ()=print_string(" top=") val ()=print_int(r.top)
 in print_newline() end
 fun same_rows{n:nat} .<n>. (left: int(n),a: !VisualRows,b: !VisualRows,i: int,acc: int): int =
-  if left = 0 then acc else let val ra=visual_rows_at(a,i) val rb=visual_rows_at(b,i)
-    val same=same_row(ra,rb)
+  if left = 0 then acc else let val @(ok_a,ra)=visual_rows_at(a,i) val @(ok_b,rb)=visual_rows_at(b,i)
+    val same=ok_a andalso ok_b andalso same_row(ra,rb)
     val ()=if same orelse igt(i,8) then () else (show_row("event=visual_row_mismatch full=",ra); show_row("event=visual_row_mismatch deferred=",rb))
   in same_rows(left-1,a,b,iadd(i,1),iadd(acc,if same then 0 else 1)) end
 fun compare_rows{x,y:bool}(a: !option_vt(VisualRows,x),b: !option_vt(VisualRows,y)): int = case+ a of
