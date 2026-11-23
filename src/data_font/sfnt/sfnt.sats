@@ -50,11 +50,12 @@ typedef GlyphMetrics = @{advance=int, bearing=int}
    32-bit reader rejects values beyond the supported signed offset domain.
    A read that is not inside the file is reported, never read: sfnt_be16 and
    sfnt_be32 answer ~1 (like the 32-bit domain rejection) and sfnt_signed16
-   answers SFNT_ABSENT16, which no 16-bit value equals. *)
+   answers SFNT_ABSENT16, which no 16-bit value equals. Every other result is
+   the value read, so the range is part of the type. *)
 macdef SFNT_ABSENT16 = ~32769
-fun sfnt_be16(b: !Buf, offset: int): int
-fun sfnt_signed16(b: !Buf, offset: int): int
-fun sfnt_be32(b: !Buf, offset: int): int
+fun sfnt_be16(b: !Buf, offset: int): [r:int | r >= ~1; r <= 65535] int(r)
+fun sfnt_signed16(b: !Buf, offset: int): [r:int | r >= ~32769; r <= 32767] int(r)
+fun sfnt_be32(b: !Buf, offset: int): [r:int | r >= ~1; r <= 2147483647] int(r)
 fun sfnt_contains(span: SfntSpan, offset: int, size: int): bool
 fun sfnt_table_code(table: SfntTable): int
 fun sfnt_table(b: !Buf, count: int, table: SfntTable): SfntOptional
@@ -71,9 +72,10 @@ fun sfnt_glyph_metrics(face: !SfntFace, gid: int): GlyphMetrics
 
 fun sfnt_cff_context_empty(): SfntCffContext
 fun sfnt_cff_context(b: &Buf, cff: SfntSpan): SfntCffContext
-fun sfnt_cff_subr_bias(count: int): int
+fun sfnt_cff_subr_bias(count: int): [r:int | r >= 107; r <= 32768] int(r)
 fun sfnt_cff_glyph_span(b: &Buf, ctx: SfntCffContext, gid: int): SfntOptional
-fun sfnt_cff_gsubr_count(b: &Buf, ctx: SfntCffContext): int
+(* The subroutine counts are 0 when the context is invalid or holds none; never negative. *)
+fun sfnt_cff_gsubr_count(b: &Buf, ctx: SfntCffContext): [n:nat] int(n)
 fun sfnt_cff_gsubr_span(b: &Buf, ctx: SfntCffContext, idx: int): SfntOptional
-fun sfnt_cff_lsubr_count(b: &Buf, ctx: SfntCffContext, gid: int): int
+fun sfnt_cff_lsubr_count(b: &Buf, ctx: SfntCffContext, gid: int): [n:nat] int(n)
 fun sfnt_cff_lsubr_span(b: &Buf, ctx: SfntCffContext, gid: int, idx: int): SfntOptional

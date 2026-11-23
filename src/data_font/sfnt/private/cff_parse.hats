@@ -3,13 +3,13 @@
    compared once per record against the static limit lim <= c, and the reads inside that
    record are proven by the type checker (a failed comparison rejects, it never aborts). *)
 
-typedef CffIndex = @{ok=bool, count=int, off_size=int, arr=int, base=int, next=int}
+typedef CffIndex = @{ok=bool, count=[n:nat] int(n), off_size=int, arr=int, base=int, next=int}
 
 fun cff_idx_fail(): CffIndex =
   @{ok=false, count=0, off_size=0, arr=0, base=0, next=0}
 
-fun cff_u16 {c,p:nat | p+2 <= c} (b: !BufN(c), p: int(p)): int =
-  iadd(imul(bufn_get(b, p), 256), bufn_get(b, p + 1))
+fun cff_u16 {c,p:nat | p+2 <= c} (b: !BufN(c), p: int(p)): [r:nat | r <= 65535] int(r) =
+  bufn_get(b, p) * 256 + bufn_get(b, p + 1)
 
 fun cff_s16 {c,p:nat | p+2 <= c} (b: !BufN(c), p: int(p)): int = let
   val v = cff_u16(b, p)
@@ -47,7 +47,7 @@ fun cff_offsets_monotonic {c,lim,n:nat | lim <= c} .<n>. (
     else cff_offsets_monotonic(rem - 1, b, lim, iadd(p, sz), sz, o, max_rel)
   end
 
-fun cff_index_body {c,lim:nat | lim <= c} (b: !BufN(c), lim: int(lim), pos0: int, count: int): CffIndex = let
+fun cff_index_body {c,lim,k:nat | lim <= c} (b: !BufN(c), lim: int(lim), pos0: int, count: int(k)): CffIndex = let
   val pos = airlock_int(pos0)
 in
   if pos < 0 then cff_idx_fail()
@@ -68,7 +68,7 @@ in
         val max_rel = isub(lim, base)
       in
         if ine(o0, 1) orelse ilt(o_end, 1) orelse igt(iadd(base, o_end), lim) then cff_idx_fail()
-        else if not(cff_offsets_monotonic(airlock_nat(iadd(count, 1)), b, lim, arr, sz, 1, max_rel)) then cff_idx_fail()
+        else if not(cff_offsets_monotonic(count + 1, b, lim, arr, sz, 1, max_rel)) then cff_idx_fail()
         else @{ok=true, count=count, off_size=sz, arr=arr, base=base, next=iadd(base, o_end)}
       end
     end
@@ -347,8 +347,9 @@ in
       val fda_abs = iadd(cff.offset, td.fdarray)
       val fds_abs = iadd(cff.offset, td.fdselect)
       val fda = cff_index_read(b, lim, fda_abs)
+      val fda_count = fda.count
     in
-      if not(fda.ok) orelse not(cff_fdarray_valid(airlock_nat(fda.count), b, lim, cff.offset, fda_abs, 0))
+      if not(fda.ok) orelse not(cff_fdarray_valid(fda_count, b, lim, cff.offset, fda_abs, 0))
          orelse not(cff_fdselect_valid(b, lim, fds_abs, cs.count, fda.count)) then cff_ctx_invalid()
       else @{valid=true, cff=cff, charstrings=cs_abs, gsubrs=strs.next, lsubrs= ~1, fdarray=fda_abs, fdselect=fds_abs}
     end
@@ -444,7 +445,7 @@ in
       else let
         val nr = cff_u16(b, fds + 1)
       in
-        cff_fdselect_lookup_fmt3(airlock_nat(iadd(nr, 1)), b, lim, fds + 3, 0, nr, gid)
+        cff_fdselect_lookup_fmt3(nr + 1, b, lim, fds + 3, 0, nr, gid)
       end
     ) else ~1
   end
@@ -467,7 +468,7 @@ fun cff_lsubr_pos_for_gid {c,lim:nat | lim <= c} (b: !BufN(c), lim: int(lim), ct
         end
   end
 
-fun cff_index_count {c,lim:nat | lim <= c} (b: !BufN(c), lim: int(lim), pos0: int): int = let
+fun cff_index_count {c,lim:nat | lim <= c} (b: !BufN(c), lim: int(lim), pos0: int): [r:nat] int(r) = let
   val pos = airlock_int(pos0)
 in
   if pos < 0 then 0
@@ -485,7 +486,7 @@ in
   else cff_index_item_at(b, cend, ctx.charstrings, gid)
 end
 
-fun cff_gsubr_count_n {c:nat} (b: !BufN(c), ctx: SfntCffContext): int = let
+fun cff_gsubr_count_n {c:nat} (b: !BufN(c), ctx: SfntCffContext): [r:nat] int(r) = let
   val cend = airlock_int(iadd(ctx.cff.offset, ctx.cff.length))
 in
   if not(ctx.valid) orelse ilt(ctx.gsubrs, 0) then 0
@@ -503,7 +504,7 @@ in
   else cff_index_item_at(b, cend, ctx.gsubrs, idx)
 end
 
-fun cff_lsubr_count_n {c:nat} (b: !BufN(c), ctx: SfntCffContext, gid: int): int = let
+fun cff_lsubr_count_n {c:nat} (b: !BufN(c), ctx: SfntCffContext, gid: int): [r:nat] int(r) = let
   val cend = airlock_int(iadd(ctx.cff.offset, ctx.cff.length))
 in
   if not(ctx.valid) then 0

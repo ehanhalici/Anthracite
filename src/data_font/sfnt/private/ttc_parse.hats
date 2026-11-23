@@ -25,7 +25,8 @@ fun ttc_face0_dir(b: !Buf): int =
     else let
       val off = sfnt_be32(b, 12)
     in
-      if ilt(off, ends) orelse igt(iadd(off, 12), buf_len(b)) then ~1 else off
+      (* off + 12 would overflow for an offset near the signed limit: compare against the room left. *)
+      if ilt(off, ends) orelse igt(off, isub(buf_len(b), 12)) then ~1 else off
     end
   end
 
@@ -72,18 +73,24 @@ fun ttc_copy_tables {n:nat} .<n>. (
     ttc_copy_tables(rem - 1, src, iadd(src_rec, 16), dst, iadd(dst_rec, 16), next_off)
   end
 
-fun ttc_build_standalone(src: !Buf, dir_off: int): Option_vt(Buf) = let
-  val n = sfnt_be16(src, iadd(dir_off, 4))
-  val hdr = iadd(12, imul(n, 16))
-  val data_sz = ttc_data_bytes(airlock_nat(n), src, iadd(dir_off, 12), 0)
+(* n is the checked table count of the directory at dir_off. A size that would overflow the
+   signed offset domain rejects the font (logged); checked inputs never reach the fallback. *)
+fun ttc_build_standalone {n:nat}(src: !Buf, dir_off: int, n: int(n)): Option_vt(Buf) = let
+  val hdr = 12 + 16 * n
+  val data_sz = airlock_int(ttc_data_bytes(n, src, iadd(dir_off, 12), 0))
 in
-  if ilt(data_sz, 0) orelse igt(hdr, isub(SIGNED_INT_MAX_VALUE, data_sz)) then None_vt()
+  if data_sz < 0 then let
+    val () = println!("event=sfnt_ttc status=rejected reason=table_data_size")
+  in None_vt() end
+  else if hdr > SIGNED_INT_MAX_VALUE - data_sz then let
+    val () = println!("event=sfnt_ttc status=rejected reason=standalone_size_overflow")
+  in None_vt() end
   else let
-    val out_sz = iadd(hdr, data_sz)
+    val out_sz = hdr + data_sz
     var dst = buf_make(out_sz)
-    val () = buf_extend(dst, airlock_nat(out_sz))
+    val () = buf_extend(dst, out_sz)
     val () = buf_copy_range(dst, 0, src, dir_off, 12)
-    val () = ttc_copy_tables(airlock_nat(n), src, iadd(dir_off, 12), dst, 12, hdr)
+    val () = ttc_copy_tables(n, src, iadd(dir_off, 12), dst, 12, hdr)
   in
     Some_vt(dst)
   end
@@ -95,6 +102,9 @@ fun ttc_unpack_face0(src: !Buf): Option_vt(Buf) = let
 in
   if ilt(dir_off, 0) orelse ilt(floor, 0) then None_vt()
   else if not(sfnt_container_valid(sfnt_be32(src, dir_off))) then None_vt()
-  else if not(directory_header_at(src, dir_off, floor)) then None_vt()
-  else ttc_build_standalone(src, dir_off)
+  else case+ directory_count(src, dir_off) of
+    | ~None_vt() => None_vt()
+    | ~Some_vt(n) =>
+        if directory_checked(n, src, dir_off, floor) then ttc_build_standalone(src, dir_off, n)
+        else None_vt()
 end
