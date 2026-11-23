@@ -3,7 +3,7 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 fun present(kind: GlyphViewKind): bool = case+ kind of | GlyphPresent() => true | GlyphMissing() => false
 fun dispatch{c,d:nat}(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
-  output: &Buf >> Buf,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = case+ e of
+  output: &Buf >> Buf,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = case+ e of
   | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
   | SubstitutionGraphSingle(h,t) => glyph_substitution_scalar(b,e,run,o,node)
   | SubstitutionGraphAlternate(h,t) => glyph_substitution_scalar(b,e,run,o,node)
@@ -13,7 +13,7 @@ fun dispatch{c,d:nat}(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run
   | SubstitutionGraphContext(h,t) => glyph_substitution_context(b,e,m,run,o,node,w,arena,remaining)
 fun selected{c,d:nat}(b: !Buf,e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
-  output: &Buf >> Buf,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = let
+  output: &Buf >> Buf,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = let
   val info=glyph_substitution_entry_info(e) and current=glyph_run_query(run,node) val h=info.header
 in if info.vacant then glyph_substitution_fault(GlyphPassReference())
   else if not(glyph_pass_selected(o.selection,current.core.mask)) orelse not(glyph_metadata_allows_core(b,m,h.flags,h.markSet,current.core))
