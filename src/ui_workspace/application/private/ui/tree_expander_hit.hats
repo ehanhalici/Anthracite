@@ -145,8 +145,9 @@ fun normalize_snippet(
   norm: &Buf >> _, m_st: &int >> _, m_en: &int >> _
 ): void = let
   val () = buffer_clear(norm)
-  val m_off = imax(0, imin(match, len))
-  val m_cnt = imax(0, imin(count, isub(len, m_off)))
+  (* match, count and len are never negative: draw_search_match rejects such a row before it gets here *)
+  val m_off = imin(match, len)
+  val m_cnt = imin(count, isub(len, m_off))
   val p0 = iadd(off, m_off)
   val p1 = iadd(p0, m_cnt)
   val p2 = iadd(off, len)
@@ -276,7 +277,7 @@ fun draw_buf_range(f: !Font, r: !Rend, b: !Buf, st: int, en: int, x: int, y: int
 fun draw_match_pre(
   f: !Font, r: !Rend, norm: &Buf >> _, m_st: int, tx: int, ty0: int, ty1: int, tw: int, mx: int, seg: &Buf >> _
 ): void = let
-  val left_w = imax(0, isub(mx, tx))
+  val left_w = isub(mx, tx)
   val s1 = if igt(m_st, 0) andalso igt(left_w, 4) then fit_suffix_start(f, r, norm, 0, m_st, left_w, seg) else m_st
   val pw1 = slice_width(f, r, norm, s1, m_st, seg)
   val () = draw_buf_range(f, r, norm, s1, m_st, imax(tx, isub(mx, pw1)), ty1, col_text(), seg)
@@ -289,6 +290,7 @@ end
 fun draw_match_post(
   f: !Font, r: !Rend, norm: &Buf >> _, m_en: int, nlen: int, tx: int, ty1: int, ty2: int, tw: int, rx: int, seg: &Buf >> _
 ): void = let
+  (* clamp: a keyword that fills the card width ends at or past the card edge and leaves no room after it *)
   val rw = imax(0, isub(iadd(tx, tw), rx))
   val e1 = if ilt(m_en, nlen) andalso igt(rw, 4) then fit_prefix_end(f, r, norm, m_en, nlen, rw, seg) else m_en
   val () = draw_buf_range(f, r, norm, m_en, e1, rx, ty1, col_text(), seg)
@@ -317,17 +319,17 @@ fun draw_search_header_row(f: !Font, r: !Rend, s: &App_record, row: int, y: int,
   val length = hit.length
   val match_cnt = hit.match_length
   val root = buf_len(s.vault)
-  val relative = igt(length, root) andalso search_relative_prefix(imax(0, root), s.hits, off, s.vault)
+  val relative = igt(length, root) andalso search_relative_prefix(root, s.hits, off, s.vault)
   val skip = if relative then iadd(root, 1) else 0
   var label: Buf = buf_make(0)
   val () = buffer_append_range(label, s.hits, iadd(off, skip), iadd(off, length))
   val () = if ieq(length, 0) then buffer_append_string(label, "Adsız belge") else ()
   var cbuf: Buf = buf_make(16)
-  val () = buffer_append_integer(cbuf, imax(0, match_cnt))
+  val () = buffer_append_integer(cbuf, match_cnt)
   val expanded = if ilt(row, buf_len(s.ixq)) then not(buf_byte_is(s.ixq, row, 1)) else true
   val g = s.search_layout
   val hdr_h = imin(g.rowHeight, iadd(font_line_h(f), 10))
-  val hdr_y = iadd(y, idiv(imax(0, isub(g.rowHeight, hdr_h)), 2))
+  val hdr_y = iadd(y, idiv(isub(g.rowHeight, hdr_h), 2))
   val is_sel = ieq(row, s.selected_search_row)
   val () = ui_cell(f, r, SEARCH_LEFT_PIXELS, hdr_y, isub(s.sidew, imul(2, SEARCH_LEFT_PIXELS)), hdr_h, 0, On,
     toggle_of(expanded), UI_ICON_NONE, buffer_c_string(label), buffer_c_string(cbuf), toggle_of(is_sel), Off)
@@ -338,7 +340,9 @@ end
 
 fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void =
   case+ search_result_row(s.hmeta, row) of
-  | ~Some_vt(hit) => draw_search_header_row(f, r, s, row, y, hit)
+  | ~Some_vt(hit) =>
+      if ilt(hit.match_length, 0) then println!("event=search_header status=rejected reason=negative_match_count row=", row, " value=", hit.match_length)
+      else draw_search_header_row(f, r, s, row, y, hit)
   | ~None_vt() => ()
 
 fun draw_search_card_box(r: !Rend, cx: int, cy: int, cw: int, ch: int, sel: bool): void = let
@@ -374,6 +378,7 @@ fun draw_search_card_lines(
 ): void = let
   val kfit = fit_keyword_end(f, r, norm, m_st, m_en, tw, seg)
   val kw_w = slice_width(f, r, norm, m_st, kfit, seg)
+  (* clamp: a keyword as wide as the card text (or wider, when one glyph does not fit) starts at the text origin *)
   val mx = iadd(tx, idiv(imax(0, isub(tw, kw_w)), 2))
   val ty0 = iadd(cy, 4)
   val ty1 = iadd(ty0, text_lh)
@@ -391,8 +396,8 @@ end
 fun draw_search_match_row(f: !Font, r: !Rend, s: &App_record, row: int, y: int, hit: SearchRow): void = let
   val off = hit.text_off
   val length = hit.length
-  val match = imin(length, imax(0, hit.match_at))
-  val count = imin(isub(length, match), imax(0, hit.match_length))
+  val match = imin(length, hit.match_at)
+  val count = imin(isub(length, match), hit.match_length)
   val g = s.search_layout
   val cx = iadd(SEARCH_LEFT_PIXELS, 4)
   val cy = iadd(y, 2)
@@ -412,7 +417,10 @@ in
 end
 fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void =
   case+ search_result_row(s.hmeta, row) of
-  | ~Some_vt(hit) => draw_search_match_row(f, r, s, row, y, hit)
+  | ~Some_vt(hit) =>
+      if ilt(hit.match_at, 0) orelse ilt(hit.length, 0) orelse ilt(hit.match_length, 0)
+      then println!("event=search_match status=rejected reason=negative_row_field row=", row, " match_at=", hit.match_at, " length=", hit.length, " match_length=", hit.match_length)
+      else draw_search_match_row(f, r, s, row, y, hit)
   | ~None_vt() => ()
 fun draw_search_row(f: !Font,r: !Rend,s: &App_record,row: int,y: int): void = let
   val ()=rend_clip_push(r,SEARCH_LEFT_PIXELS,y,isub(s.sidew,imul(2,SEARCH_LEFT_PIXELS)),s.search_layout.rowHeight)
@@ -438,6 +446,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: int,h: int): 
   val g=search_geometry_ex(font_document_line_height(f,font_line_h(f)),s.tb_h,sidew,h)
   val ()=s.search_layout := g
   val total=search_visible_count(s.hmeta,s.ixq)
+  (* clamp: fewer results than rows fit in the panel have no scroll range *)
   val ()=s.hscroll := imin(s.hscroll,imax(0,isub(total,g.rows)))
   val qn = buf_len(s.query)
   val in_bar = ige(s.hovery, g.buttonTop) andalso ilt(s.hovery, iadd(g.buttonTop, g.buttonHeight))
@@ -526,6 +535,7 @@ fun file_rows_with_fuel {n:nat} .<n>. (
 
 fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int): void = let
   val top_y = tree_top_y_of(s)
+  (* clamp: a window shorter than the tree top leaves no height for rows *)
   val visible_h = imax(0, isub(h, top_y))
   val rows = imax(1, idiv(visible_h, tree_row_h(s.fontpx)))
   val total = tree_visible_count(s)
@@ -564,6 +574,7 @@ fun slider_track_w(sidew: int): int = imax(80, isub(sidew, 24))
 
 fun slider_px_from_x(x: int, sidew: int): int = let
   val tw = slider_track_w(sidew)
+  (* clamp: a press or drag left of the slider track (or past its end) sets the minimum (or maximum) *)
   val rel = imax(0, imin(tw, isub(x, UI_CFG_SLIDER_X)))
   val span = isub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
 in
@@ -585,6 +596,7 @@ fun draw_slider_header(f: !Font, r: !Rend, sidew: int, y: int, lh: int, title: s
   val n = buf_len(b)
   val bw = iadd(font_width_buf(f, r, b, n), 14)
   val bx = imax(UI_CFG_SLIDER_X, isub(sidew, iadd(bw, 12)))
+  (* clamp: in a narrow sidebar the badge leaves no width for the title *)
   val lw = imax(0, isub(bx, iadd(UI_CFG_SLIDER_X, 6)))
   val () = ui_draw_fitted_text(f, r, UI_CFG_SLIDER_X, y, lw, lh, 0, 0, Off, title, col_text())
   val () = ui_badge(f, r, bx, isub(y, 2), buffer_c_string(b), col_bar(), col_accent_hi())
@@ -683,6 +695,7 @@ fun draw_keymap_rows_m {n:nat} .<n>. (
 
 fun draw_sidebar_keybindings(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout): void = let
   val body_y = doc_top_y_of(s)
+  (* clamp: in a narrow sidebar the button leaves no width for the title *)
   val lw = imax(0, isub(lay.kb_btn_x, 18))
   val () = ui_draw_fitted_text(f, r, 12, lay.kb_y, lw, lay.btn_h, 0, 0, Off, "Klavye Kısayolları", col_heading())
   val hov = ige(s.hoverx, lay.kb_btn_x) andalso ilt(s.hoverx, iadd(lay.kb_btn_x, lay.kb_btn_w))
@@ -708,6 +721,7 @@ fun sidebar_config_max_scroll(s: &App_record, h: int): int = let
   val body_h = imax(1, isub(h, doc_top_y_of(s)))
   val ch = sidebar_config_content_h(s, imax(18, s.fontpx))
 in
+  (* clamp: settings shorter than the window have no scroll range *)
   imax(0, isub(ch, body_h))
 end
 

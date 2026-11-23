@@ -13,6 +13,7 @@ fun on_up_drop(s: &App_record >> _, f: !Font, r: !Rend, w: int, x: int, y: int):
 
 fun on_up_clamp_active(s: &App_record >> _): void = let
   val n = tabs_len(s.tabs)
+  (* clamp: closing the last tab leaves no tab to select (n = 0), so the active index stays 0 *)
   val () = if ige(s.active, n) then s.active := imax(0, isub(n, 1)) else ()
   val () = if ilt(s.active, 0) then s.active := 0 else ()
 in
@@ -36,16 +37,21 @@ fun on_up(a: !App, f: !Font, r: !Rend, ev: &event, w: int): void =
     end
 
 fun scroll_tree(s: &App_record >> _, delta: int, h: int): void = let
+  (* clamp: a window shorter than the tree top leaves no rows (at least one is kept) *)
   val visible_rows = imax(1, idiv(imax(0, isub(h, tree_top_y_of(s))), tree_row_h(s.fontpx)))
+  (* clamp: a tree with fewer rows than fit in the window has no scroll range *)
   val max_scroll = imax(0, isub(tree_visible_count(s), visible_rows))
 in
+  (* clamp: scrolling above the top stops at 0 *)
   s.treescroll := imax(0, imin(max_scroll, iadd(s.treescroll, delta)))
 end
 
 fun scroll_search(s: &App_record >> _, delta: int): void = let
   val total=search_visible_count(s.hmeta,s.ixq)
+  (* clamp: fewer results than rows fit in the panel have no scroll range *)
   val max_scroll = imax(0, isub(total, s.search_layout.rows))
 in
+  (* clamp: scrolling above the first result stops at 0 *)
   s.hscroll := imax(0, imin(max_scroll, iadd(s.hscroll, delta)))
 end
 
@@ -53,6 +59,7 @@ fun scroll_document(s: &App_record >> _, delta: int): void = let
   val idx = pane_of(s.focus, s.active, s.righti)
   val pane = if is_on(s.split) andalso is_on(s.focus) then 1 else 0
   val total_h = doc_pane_total_h(s, pane)
+  (* clamp: a document shorter than the view has no scroll range *)
   val lim = if igt(total_h, 0) then imax(0, isub(total_h, imax(1, s.doc_vh))) else 100000
   val ts = s.tabs
   val () = s.tabs := TNil()
@@ -78,6 +85,7 @@ fun on_wheel(a: !App, ev: &event, h: int): void =
       val in_side = not(is_side_none(s.side)) andalso ilt(ev_x(ev), s.sidew) andalso ige(ev_y(ev), s.tb_h)
       val () = if in_side andalso is_side_search(s.side) then scroll_search(s, if upward then ~3 else 3)
         else if in_side andalso is_side_files(s.side) then scroll_tree(s, if upward then ~3 else 3, h)
+        (* clamp: scrolling the settings above the top stops at 0, and a window taller than the settings has no range *)
         else if in_side andalso is_side_config(s.side) then s.settings_scroll := imax(0, imin(sidebar_config_max_scroll(s, h), iadd(s.settings_scroll, delta)))
         else if not(in_side) then wheel_editor(s, ev, upward)
         else ()

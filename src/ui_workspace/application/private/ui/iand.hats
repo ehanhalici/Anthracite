@@ -235,11 +235,19 @@ fun tabs_fallback(ts: Tabs): Tabs =
   | ~TNil() => make_empty_tabs()
   | ~TCons(d, p, t, s, rest) => TCons(d, p, t, s, rest)
 
+(* A saved tab index: a negative one is a corrupt session file (rejected, the first tab is used); one
+   past the last tab (tabs that no longer load) is the last tab. n_tabs is at least 1 (tabs_fallback). *)
+fun session_tab_index(n_tabs: int, idx: int, which: string): int =
+  if ilt(idx, 0) then let
+    val () = println!("event=session_tab_index status=rejected reason=negative_index which=", which, " value=", idx)
+  in 0 end
+  else imin(isub(n_tabs, 1), idx)
+
 fun apply_tab_indices(
   n_tabs: int, act_idx: int, right_idx: int, out_act: &int >> int, out_righti: &int >> int
 ): void = let
-  val () = out_act := imax(0, imin(isub(n_tabs, 1), act_idx))
-  val () = out_righti := imax(0, imin(isub(n_tabs, 1), right_idx))
+  val () = out_act := session_tab_index(n_tabs, act_idx, "active")
+  val () = out_righti := session_tab_index(n_tabs, right_idx, "right")
 in
 end
 

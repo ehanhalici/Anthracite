@@ -116,6 +116,9 @@ fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: int, h: int): VaultGeo = le
   val avail = imax(vault_row_height(lh, 1), isub(isub(max_h, rows_y), below))
   val fit = vault_fit_visible(f, r, s, list_w, lh, avail)
   val rows = fit.rows
+  (* the shown rows never exceed the stored vault count (vault_fit_rows stops at it) *)
+  val overflow = isub(s.vcnt, rows)
+  val () = if ilt(overflow, 0) then println!("event=vault_dialog status=rejected reason=rows_exceed_count rows=", rows, " count=", s.vcnt) else ()
   val list_end = iadd(rows_y, fit.used)
   val label_y = iadd(list_end, gap)
   val input_y = iadd(label_y, iadd(lh, VAULT_DIALOG_LINE_GAP))
@@ -123,7 +126,7 @@ fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: int, h: int): VaultGeo = le
   val dh = iadd(iadd(hint_y, lh), pad)
 in
   @{lh= lh, mx= idiv(isub(w, dw), 2), my= idiv(isub(h, dh), 2), dw= dw, dh= dh,
-    rows= rows, overflow= imax(0, isub(s.vcnt, rows)),
+    rows= rows, overflow= overflow,
     list_x= pad, list_w= list_w, rows_y= rows_y, divider_y= isub(label_y, idiv(gap, 2)), label_y= label_y,
     input_y= input_y, input_w= isub(list_w, iadd(VAULT_DIALOG_BUTTON_WIDTH, VAULT_DIALOG_FIELD_GAP)), hint_y= hint_y}
 end

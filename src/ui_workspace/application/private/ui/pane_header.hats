@@ -192,7 +192,7 @@ in
 end
 
 fun crumb_seg_width(f: !Font, r: !Rend, rel: !Buf, i: int, sl: int): int = let
-  val slen = imax(0, isub(sl, i))
+  val slen = isub(sl, i)
 in
   if ile(slen, 0) then 0 else let
     var seg = buf_make(imax(4, slen))
@@ -288,6 +288,7 @@ fun draw_crumb_rel(
   val doc_top = doc_top_y_of(s)
   val start0 = crumb_start_x(ox, s.hdr_h)
   val max_right = isub(split_btn_x(ox, pw, s.hdr_h), 6)
+  (* clamp: a header shorter than the font line starts the text at the header top *)
   val ty = iadd(hy, imax(0, idiv(isub(s.hdr_h, font_line_h(f)), 2)))
   val () = rend_clip_push(r, start0, hy, imax(1, isub(max_right, start0)), s.hdr_h)
   val () = if igt(rlen, 0) then let
@@ -449,6 +450,7 @@ fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
     val () = s.tree_flash_until_ns := mono_ns() + 1000000000L
     val vi = tree_view_index_of_source(s, src_row)
   in
+    (* clamp: a revealed row within two rows of the tree top scrolls to 0 *)
     if ige(vi, 0) then s.treescroll := imax(0, isub(vi, 2)) else ()
   end else ()
 
@@ -485,6 +487,7 @@ fun app_reveal_file_in_tree(s: &App_record >> _, rel_file: !Buf): void = let
   val n = buf_len(rel_file)
   val sl = buf_rfind_byte(rel_file, 0, airlock_int(n), CHAR_SLASH)
   var dirs = buf_make(256)
+  (* clamp: a file in the vault root has no slash (sl = ~1) and so no parent directories *)
   val () = buffer_append_range(dirs, rel_file, 0, imax(0, sl))
   val () = app_reveal_in_tree(s, dirs, rel_file)
 in
