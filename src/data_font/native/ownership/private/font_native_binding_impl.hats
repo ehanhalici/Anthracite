@@ -6,5 +6,6 @@ implement font_native_current(f,face) = case+ f of | @FONT(s) => let
     | GlyphPrimaryFace() => @{face=face,font=native_registry(s.native_primary),generation=s.native_generation}
     | GlyphFallbackFace() => @{face=face,font=native_registry(s.native_fallback),generation=s.native_fb_generation}
     | GlyphSymbolFace() => @{face=face,font=native_registry(s.native_symbol),generation=s.native_sy_generation}
+    | GlyphEmojiFace() => @{face=face,font=native_registry(s.native_emoji),generation=s.native_em_generation}
   prval ()=fold@(f)
 in token end

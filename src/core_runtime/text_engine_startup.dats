@@ -28,6 +28,7 @@ in font_text_active(f) end
 fun engine_started(f: !Font): bool =
   if workspace_arabic_font_start(f) then let
     val ()=workspace_symbol_font_start(f)
+    val ()=workspace_emoji_font_start(f)
   in (
     if activated(font_text_enable(f,workspace_text_location())) then pool_started(f) else false
   ) end else false
@@ -46,5 +47,6 @@ fun enabled_quietly(result: FontTextEnable): void = case+ result of
   | ~FontTextEnabled() => () | ~FontTextAlreadyEnabled() => () | ~FontTextAssetsFailed(error) => ()
 implement workspace_worker_text_start(f) = let
   val ()=if font_use_symbol_file(f,workspace_symbol_font_path()) then () else ()
+  val ()=if font_use_emoji_file(f,workspace_emoji_font_path()) then () else ()
   val ()=enabled_quietly(font_text_enable(f,workspace_text_location()))
 in font_text_active(f) end

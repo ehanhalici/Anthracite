@@ -281,6 +281,96 @@ implement font_has_sy(f) =
       fold@(f); h
     end
 
+fun swap_em_loca(f: !Font): void =
+  case+ f of
+  | @FONT(s) => let
+      val tl = s.loca_off; val () = s.loca_off := s.em_loca; val () = s.em_loca := tl
+      val th = s.hmtx_off; val () = s.hmtx_off := s.em_hmtx; val () = s.em_hmtx := th
+      val tfmt = s.loca_fmt; val () = s.loca_fmt := s.em_loca_fmt; val () = s.em_loca_fmt := tfmt
+      val tng = s.nglyph; val () = s.nglyph := s.em_nglyph; val () = s.em_nglyph := tng
+      val tnh = s.num_h; val () = s.num_h := s.em_num_h; val () = s.em_num_h := tnh
+    in
+      fold@(f)
+    end
+
+(* Same exchange as the fallback face, for the emoji slot. *)
+fun swap_em_source(f: !Font): bool = case+ f of
+  | @FONT(s) => let
+      val sy = s.em_file
+    in
+      case+ sy of
+      | ~Some_vt(source) => let
+          val previous = s.file
+          val () = s.file := source
+          val () = s.em_file := Some_vt(previous)
+          val ti = s.info; val () = s.info := s.em_info; val () = s.em_info := ti
+          val tc = s.cff_ctx; val () = s.cff_ctx := s.em_cff_ctx; val () = s.em_cff_ctx := tc
+          val tk = s.kern_off; val () = s.kern_off := s.em_kern; val () = s.em_kern := tk
+        in fold@(f); true end
+      | ~None_vt() => let
+          val () = s.em_file := None_vt()
+        in fold@(f); false end
+    end
+
+fun swap_em_fields(f: !Font): void = let
+in
+  case+ f of
+  | @FONT(s) => let
+      val tu = s.units
+      val () = s.units := s.em_units
+      val () = s.em_units := tu
+      val tc = s.cmap_off
+      val () = s.cmap_off := s.em_cmap
+      val () = s.em_cmap := tc
+      val tg = s.glyf_off
+      val () = s.glyf_off := s.em_glyf
+      val () = s.em_glyf := tg
+      val () = fold@(f)
+    in
+      swap_em_loca(f)
+    end
+end
+
+implement swap_em(f) = if swap_em_source(f) then swap_em_fields(f) else ()
+
+implement install_emoji(f, b0, info) = let
+  val cmap = optional_offset(sfnt_table(b0,info.tables,TableCmap()))
+  val kern = optional_offset(sfnt_table(b0,info.tables,TableKern()))
+  val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
+  (* The emoji face is shaped from its cmap and advances alone: its layout tables (a ccmp that
+     deletes glyphs, which the substitution engine cannot) are not exposed to the shaper. *)
+  val bare: SfntInfo = @{tables=0,units=info.units,ascender=info.ascender,descender=info.descender,
+    line_gap=info.line_gap,glyphs=info.glyphs,hmetrics=info.hmetrics,long_loca=info.long_loca,
+    outline=info.outline,glyf=info.glyf,loca=info.loca,cff=info.cff,hmtx=info.hmtx,cmap=info.cmap}
+in case+ f of
+  | @FONT(s) => let
+      val () = font_native_cache_reset(s.native_emoji)
+      val () = s.native_em_generation := font_native_generation_next(s.native_em_generation)
+      val old = s.em_file; val () = s.em_file := Some_vt(b)
+      val () = s.em_info := @{present=true,info=bare}
+      val () = s.em_cff_ctx := cff_ctx
+      val () = s.em_units := info.units
+      val () = s.em_loca_fmt := toggle_of(info.long_loca)
+      val () = s.em_cmap := cmap
+      val () = s.em_kern := kern
+      val () = s.em_glyf := info.glyf.offset
+      val () = s.em_loca := info.loca.offset
+      val () = s.em_hmtx := info.hmtx.offset
+      val () = s.em_nglyph := info.glyphs
+      val () = s.em_num_h := info.hmetrics
+      val () = s.em_has := On
+      val () = fold@(f)
+    in release_fallback(old) end
+end
+
+implement font_has_em(f) =
+  case+ f of
+  | @FONT(s) => let
+      val h = is_on(s.em_has)
+    in
+      fold@(f); h
+    end
+
 implement drop_tex(f) =
   case+ f of
   | @FONT(s) => let

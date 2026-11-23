@@ -34,7 +34,7 @@ implement sfnt_table_code(t) = case+ t of
   | TableLoca() => table_tag("loca") | TableGlyf() => table_tag("glyf")
   | TableHmtx() => table_tag("hmtx") | TableKern() => table_tag("kern")
   | TableGsub() => table_tag("GSUB") | TableGpos() => table_tag("GPOS")
-  | TableGdef() => table_tag("GDEF") | TableFvar() => table_tag("fvar")
+  | TableGdef() => table_tag("GDEF")
   | TableCff() => table_tag("CFF ")
 
 fun table_span(b: !Buf, p: int): SfntSpan =
@@ -401,9 +401,7 @@ fun parse_face_at(b: &Buf, dir_off: int, floor: int): SfntParsed = let
 in
   if not(sfnt_container_valid(ver)) then InvalidSfnt(SfntContainer())
   else if not(directory_header_at(b,dir_off,floor)) then InvalidSfnt(SfntDirectory())
-  else let val n = sfnt_be16(b,iadd(dir_off,4)) in case+ sfnt_table_at(b,dir_off,n,TableFvar()) of
-    | ~HasSfntTable(span) => InvalidSfnt(SfntVariable())
-    | ~NoSfntTable() => parse_static(b,dir_off,n,outline_kind_of(ver)) end
+  else let val n = sfnt_be16(b,iadd(dir_off,4)) in parse_static(b,dir_off,n,outline_kind_of(ver)) end
 end
 
 fun parse_ttc(b: &Buf): SfntParsed = let

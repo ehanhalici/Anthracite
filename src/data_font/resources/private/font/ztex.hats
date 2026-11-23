@@ -30,7 +30,7 @@ in
 end
 
 implement font_open() = FONT(@{
-  file= buf_make(FONT_OPEN_FILE_INITIAL_BYTES), fb_file= None_vt(), sy_file= None_vt(), info= sfnt_metadata_empty(), fb_info= sfnt_metadata_empty(), sy_info= sfnt_metadata_empty()
+  file= buf_make(FONT_OPEN_FILE_INITIAL_BYTES), fb_file= None_vt(), sy_file= None_vt(), em_file= None_vt(), info= sfnt_metadata_empty(), fb_info= sfnt_metadata_empty(), sy_info= sfnt_metadata_empty(), em_info= sfnt_metadata_empty()
 , atlas= bufn_make(FONT_ATLAS_BYTES), cache= bufn_make(FONT_CACHE_BYTES)
 , xs= bufn_make(FONT_POINT_BYTES), ys= bufn_make(FONT_POINT_BYTES), fl= bufn_make(FONT_FLAG_BYTES)
 , ends= bufn_make(FONT_END_BYTES), edges= bufn_make(FONT_EDGE_BYTES), cov= bufn_make(FONT_COVERAGE_BYTES)
@@ -49,8 +49,12 @@ implement font_open() = FONT(@{
 , sy_units= 0, sy_cmap= ~1, sy_glyf= ~1, sy_loca= ~1, sy_hmtx= ~1, sy_loca_fmt= Off
 , sy_nglyph= 0, sy_num_h= 0
 , sy_kern= ~1
-, native_primary= None_vt(), native_fallback= None_vt(), native_symbol= None_vt(), native_generation= 0, native_fb_generation= 0, native_sy_generation= 0
-, cff_ctx= sfnt_cff_context_empty(), fb_cff_ctx= sfnt_cff_context_empty(), sy_cff_ctx= sfnt_cff_context_empty()
+, em_has= Off
+, em_units= 0, em_cmap= ~1, em_glyf= ~1, em_loca= ~1, em_hmtx= ~1, em_loca_fmt= Off
+, em_nglyph= 0, em_num_h= 0
+, em_kern= ~1
+, native_primary= None_vt(), native_fallback= None_vt(), native_symbol= None_vt(), native_emoji= None_vt(), native_generation= 0, native_fb_generation= 0, native_sy_generation= 0, native_em_generation= 0
+, cff_ctx= sfnt_cff_context_empty(), fb_cff_ctx= sfnt_cff_context_empty(), sy_cff_ctx= sfnt_cff_context_empty(), em_cff_ctx= sfnt_cff_context_empty()
 , cff_stk= bufn_make(FONT_CFF_STACK_BYTES), cff_ret= bufn_make(FONT_CFF_RETURN_BYTES)
 , text_session= None_vt(), registry= font_registry_next()
 , source_id= 0, primary_path= buf_make(0), fallback_path= buf_make(0)
@@ -65,10 +69,12 @@ implement font_free(f) = let
   val () = font_native_cache_release(s.native_primary)
   val () = font_native_cache_release(s.native_fallback)
   val () = font_native_cache_release(s.native_symbol)
+  val () = font_native_cache_release(s.native_emoji)
   val () = rend_tex_free(s.tex)
   val () = buf_free(s.file)
   val () = release_fallback(s.fb_file)
   val () = release_fallback(s.sy_file)
+  val () = release_fallback(s.em_file)
   val () = buf_free(s.primary_path)
   val () = buf_free(s.fallback_path)
   val () = bufn_free(s.atlas)
@@ -113,6 +119,10 @@ implement font_get_symbol_glyph_count(f) = case+ f of
   | @FONT(s) => let val value=s.sy_nglyph in fold@(f); value end
 implement font_get_symbol_units(f) = case+ f of
   | @FONT(s) => let val value=s.sy_units in fold@(f); value end
+implement font_get_emoji_glyph_count(f) = case+ f of
+  | @FONT(s) => let val value=s.em_nglyph in fold@(f); value end
+implement font_get_emoji_units(f) = case+ f of
+  | @FONT(s) => let val value=s.em_units in fold@(f); value end
 implement font_get_glyph_count(f) = case+ f of
   | @FONT(s) => let val value = s.nglyph in fold@(f); value end
 

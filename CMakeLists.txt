@@ -68,6 +68,10 @@ file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.tt
 if(NOT SYMBOL_FONT_SHA256 STREQUAL "9d9bfebceb1c3f6f4ad383ded568a6926086208f43f7f92f92f7e93a1383fa38")
   message(FATAL_ERROR "Pinned symbol font SHA-256 mismatch")
 endif()
+file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/fonts/noto-emoji/NotoEmoji.ttf" EMOJI_FONT_SHA256)
+if(NOT EMOJI_FONT_SHA256 STREQUAL "bdc0f78a19e5e722ace494ca7e582e75d4c77c5be3cd6352e2251fea144f32ea")
+  message(FATAL_ERROR "Pinned emoji font SHA-256 mismatch")
+endif()
 # fonts/ is optional: when the pinned default face is present it must match its hash.
 set(PRIMARY_FONT_FILE "${CMAKE_SOURCE_DIR}/fonts/Source-Code-Pro-Regular/sourcecodepro/SourceCodePro-Regular.ttf")
 if(EXISTS "${PRIMARY_FONT_FILE}")

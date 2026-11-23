@@ -1,12 +1,13 @@
 staload "mem.sats"
 
-(* Static TrueType faces. Parsing owns no GPU resources and never rewrites
+(* Static TrueType faces; a variable face (fvar) is read at its default instance, its
+   variation tables ignored. Parsing owns no GPU resources and never rewrites
    source bytes. Table spans and cmap structures are checked at ingestion. *)
 typedef SfntSpan = @{offset=int, length=int}
 
 datatype SfntTable =
   | TableHead | TableHhea | TableMaxp | TableCmap | TableLoca | TableGlyf
-  | TableHmtx | TableKern | TableGsub | TableGpos | TableGdef | TableFvar
+  | TableHmtx | TableKern | TableGsub | TableGpos | TableGdef
   | TableCff
 
 datavtype SfntOptional = NoSfntTable | HasSfntTable of SfntSpan
@@ -15,13 +16,12 @@ typedef SfntCmap = @{kind=SfntCmapKind,span=SfntSpan,count=int}
 datatype SfntOutlineKind = OutlineTrueType | OutlineCff
 
 datatype SfntErrorKind = SfntReadError | SfntDirectoryError | SfntContainerError
-  | SfntOutlineError | SfntVariableError | SfntMetricsError | SfntCharacterMapError | SfntLocationsError
+  | SfntOutlineError | SfntMetricsError | SfntCharacterMapError | SfntLocationsError
 typedef SfntError = @{kind=SfntErrorKind,code=int}
 macdef SfntIo(code) = @{kind=SfntReadError(),code=,(code)}
 macdef SfntDirectory() = @{kind=SfntDirectoryError(),code=0}
 macdef SfntContainer() = @{kind=SfntContainerError(),code=0}
 macdef SfntOutline() = @{kind=SfntOutlineError(),code=0}
-macdef SfntVariable() = @{kind=SfntVariableError(),code=0}
 macdef SfntMetrics() = @{kind=SfntMetricsError(),code=0}
 macdef SfntCharacterMap() = @{kind=SfntCharacterMapError(),code=0}
 macdef SfntLocations() = @{kind=SfntLocationsError(),code=0}

@@ -76,6 +76,7 @@ fun placed{n,i:nat | i < n}(f: !Font,assets: !NativeTextAssets,a: !NativeTextAna
   | SpanPrimaryCandidate() => stored(layout,index,item,font_span_shape(f,assets,a,c,item,options))
   | SpanFallbackCandidate() => stored(layout,index,item,font_span_shape(f,assets,a,c,item,options))
   | SpanSymbolCandidate() => stored(layout,index,item,font_span_shape(f,assets,a,c,item,options))
+  | SpanEmojiCandidate() => stored(layout,index,item,font_span_shape(f,assets,a,c,item,options))
   | SpanMissingCandidate() => let val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
     val @(found,first)=scalar_value_opt(text,item.start)
     val ()=if found then println!("event=native_span_coverage first_scalar=",first)

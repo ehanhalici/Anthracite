@@ -2,26 +2,32 @@
 staload "data_font/text/span/private/font_span_partition.sats"
 fun primary(c: FontSpanCandidate): bool = case+ c of
   | SpanPrimaryCandidate() => true | SpanFallbackCandidate() => false | SpanSymbolCandidate() => false
-  | SpanMissingCandidate() => false | SpanTabCandidate() => false | SpanLineEndCandidate() => false
+  | SpanEmojiCandidate() => false | SpanMissingCandidate() => false | SpanTabCandidate() => false | SpanLineEndCandidate() => false
 fun fallback(c: FontSpanCandidate): bool = case+ c of
   | SpanPrimaryCandidate() => false | SpanFallbackCandidate() => true | SpanSymbolCandidate() => false
-  | SpanMissingCandidate() => false | SpanTabCandidate() => false | SpanLineEndCandidate() => false
+  | SpanEmojiCandidate() => false | SpanMissingCandidate() => false | SpanTabCandidate() => false | SpanLineEndCandidate() => false
 fun symbol(c: FontSpanCandidate): bool = case+ c of
   | SpanPrimaryCandidate() => false | SpanFallbackCandidate() => false | SpanSymbolCandidate() => true
-  | SpanMissingCandidate() => false | SpanTabCandidate() => false | SpanLineEndCandidate() => false
+  | SpanEmojiCandidate() => false | SpanMissingCandidate() => false | SpanTabCandidate() => false | SpanLineEndCandidate() => false
+fun emoji(c: FontSpanCandidate): bool = case+ c of
+  | SpanPrimaryCandidate() => false | SpanFallbackCandidate() => false | SpanSymbolCandidate() => false
+  | SpanEmojiCandidate() => true | SpanMissingCandidate() => false | SpanTabCandidate() => false | SpanLineEndCandidate() => false
 fun missing(c: FontSpanCandidate): bool = case+ c of
   | SpanPrimaryCandidate() => false | SpanFallbackCandidate() => false | SpanSymbolCandidate() => false
-  | SpanMissingCandidate() => true | SpanTabCandidate() => false | SpanLineEndCandidate() => false
+  | SpanEmojiCandidate() => false | SpanMissingCandidate() => true | SpanTabCandidate() => false | SpanLineEndCandidate() => false
 implement font_span_candidate_same(first,second) = case+ first of
   | SpanPrimaryCandidate() => primary(second) | SpanFallbackCandidate() => fallback(second)
-  | SpanSymbolCandidate() => symbol(second) | SpanMissingCandidate() => missing(second)
+  | SpanSymbolCandidate() => symbol(second) | SpanEmojiCandidate() => emoji(second)
+  | SpanMissingCandidate() => missing(second)
   | SpanTabCandidate() => false
   | SpanLineEndCandidate() => false
 fun hard_end(cp: int): bool = ieq(cp,10) orelse ieq(cp,13) orelse ieq(cp,11) orelse ieq(cp,12)
   orelse ieq(cp,133) orelse ieq(cp,8232) orelse ieq(cp,8233)
-(* The symbol face (Greek, math letters) is the last resort before a visibly missing glyph. *)
+(* The symbol face (Greek, math letters), then the emoji face, are the last resorts before a
+   visibly missing glyph. *)
 fun symbol_or_missing(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,item: NativeTextItem): FontSpanCandidate =
-  if font_native_item_covered(f,assets,a,item,GlyphSymbolFace()) then SpanSymbolCandidate() else SpanMissingCandidate()
+  if font_native_item_covered(f,assets,a,item,GlyphSymbolFace()) then SpanSymbolCandidate()
+  else if font_native_item_covered(f,assets,a,item,GlyphEmojiFace()) then SpanEmojiCandidate() else SpanMissingCandidate()
 fun arabic(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,item: NativeTextItem): FontSpanCandidate =
   if font_native_item_covered(f,assets,a,item,GlyphFallbackFace()) then SpanFallbackCandidate()
   else if font_native_item_covered(f,assets,a,item,GlyphPrimaryFace()) then SpanPrimaryCandidate() else symbol_or_missing(f,assets,a,item)

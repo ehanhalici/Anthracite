@@ -22,6 +22,7 @@ fun covered_in{n:nat}(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysisO
     | GlyphPrimaryFace() => covered_file(s.file,s.info,assets,a,item)
     | GlyphFallbackFace() => covered_fallback(s.fb_file,s.fb_info,assets,a,item)
     | GlyphSymbolFace() => covered_fallback(s.sy_file,s.sy_info,assets,a,item)
+    | GlyphEmojiFace() => covered_fallback(s.em_file,s.em_info,assets,a,item)
   prval ()=fold@(f)
 in result end
 implement font_native_item_covered(f,assets,a,item,face) = covered_in(f,assets,a,item,face)
