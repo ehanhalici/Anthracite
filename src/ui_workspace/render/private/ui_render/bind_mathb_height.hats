@@ -1,25 +1,25 @@
-fun bind_mathb_height{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, lh: int): void = let
+fun bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(k), lh: int): void = let
   val @(st, en) = mathb_slice_bounds(d, i)
   val mb = math_layout_measure(f, r, d, st, en, 1)
   val dh = imax(doc_math_block_height(lh), iadd(iadd(mb.a, mb.d), imul(MATH_BLOCK_VERTICAL_PADDING_PIXELS, 2)))
-  val old_h = doc_node_height(d, i)
+  val old_h = doc_node_height_at(d, i)
   val () = if ine(old_h, dh) then doc_bump_ver(d) else ()
 in
   doc_set(d, i, NF_HEIGHT, dh);
   doc_set(d, i, NF_AUX, dh)
 end
 
-fun bind_one_kind{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1), i: int, k: NodeKind, c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int, shown: !Buf): void =
+fun bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font,d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int, shown: !Buf): void =
   if is_kind(k, KImage) then bind_image_height(d, i, c, r, shown, colw)
   else if is_kind(k, KEmbed) then bind_embed_height(f,d, i, c, r, vault, shown, lh, colw)
   else if is_kind(k, KMathb) then bind_mathb_height(f, r, d, i, lh)
   else ()
 
-fun media_in_view{nD1,tD1:nat}(d: !DocOf(nD1, tD1),i: int): bool = let val range=doc_view_range(d)
-in ilt(doc_node_start(d,i),range.finish) andalso igt(doc_node_end(d,i),range.start) end
-fun bind_one{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int): void =
+fun media_in_view{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1),i: int(k)): bool = let val range=doc_view_range(d)
+in ilt(doc_node_start_at(d,i),range.finish) andalso igt(doc_node_end_at(d,i),range.start) end
+fun bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font,d: !DocOf(nD1, tD1), i: int(ix), c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int): void =
   if not(media_in_view(d,i)) then () else let
-  val k = doc_node_kind(d, i)
+  val k = doc_node_kind_at(d, i)
 in
   if is_kind(k, KImage) orelse is_kind(k, KEmbed) then let
     var rel = buf_make(BIND_ONE_REL_INITIAL_BYTES)
@@ -63,23 +63,25 @@ fun media_index_current(index: &Buf >> _,generation: int): bool = let
   val r=media_index_current_in(index,generation)
   val ()=buf_unindex_var(index)
 in r end
-fun media_index_fill{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),index: &Buf >> _,i: int): void =
-  if left = 0 then () else let val k=doc_node_kind(d,i)
+fun media_index_fill{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (nn: int(nD1),d: !DocOf(nD1, tD1),index: &Buf >> _,i: int(i)): void =
+  if i >= nn then () else let val k=doc_node_kind_at(d,i)
     val ()=if is_kind(k,KImage) orelse is_kind(k,KEmbed) orelse is_kind(k,KMathb) then media_index_append(index,i) else ()
-  in media_index_fill(left-1,d,index,iadd(i,1)) end
+  in media_index_fill(nn,d,index,i+1) end
 fun media_index_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: &Buf >> _): void =
   if media_index_current(index,doc_parse_generation(d)) then () else let
     val ()=performance_note(PERF_MEDIA_INDEX_BUILDS,1)
     val ()=buf_extend(index,WORD32_BYTES)
-    val ()=media_index_fill(airlock_nat(doc_nnodes(d)),d,index,0)
+    val ()=media_index_fill(doc_node_count(d),d,index,0)
   in media_index_stamp(index,doc_parse_generation(d)) end
 fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (f: !Font,d: !DocOf(nD1, tD1),cc: &Cache >> _,r: !Rend,
   vault: !Buf,lh: int,colw: int,index: !BufN(c),i: int(i),w: int(w)): void =
   if i >= w then () else let
     val node=bufn_get32(index,i) val previous=work_scope(cc)
-    val ()=if work_in_band(d,node,cc) andalso not(is_on(doc_node_hidden(d,node))) then let
-      val ()=work_focus(d,node,cc)
-    in bind_one(f,d,node,cc,r,vault,lh,colw) end else ()
+    val ()=(case+ node_ix(doc_node_count(d),node) of
+      | ~None_vt() => ()
+      | ~Some_vt(nx) => if work_in_band(d,nx,cc) andalso not(is_on(doc_node_hidden_at(d,nx))) then let
+          val ()=work_focus(d,nx,cc)
+        in bind_one(f,d,nx,cc,r,vault,lh,colw) end else ())
     val ()=work_set_scope(cc,previous)
   in bind_media_index(f,d,cc,r,vault,lh,colw,index,i+1,w) end
 fun bind_media_all{nD1,tD1:nat}{c:nat}(f: !Font,d: !DocOf(nD1, tD1),cc: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,index: !BufN(c)): void = let
@@ -109,11 +111,15 @@ fun prepare_layout_geometry{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),c
   in doc_layout_mode(d,lh,is_read,colw) end
 fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (d: !DocOf(nD1, tD1),index: !BufN(c),i: int(i),w: int(w),lh: int): void =
   if i >= w then () else let
-    val node=bufn_get32(index,i) val k=doc_node_kind(d,node)
-    val estimate=if is_kind(k,KEmbed) then iadd(imul(lh,EMBED_ESTIMATED_LINES),EMBED_FRAME_PADDING_PIXELS)
-      else if is_kind(k,KMathb) then doc_math_block_height(lh) else imul(lh,EMBED_ESTIMATED_LINES)
-    val ()=if media_in_view(d,node) andalso not(is_on(doc_node_hidden(d,node))) andalso ile(doc_node_height(d,node),0) then
-      (doc_set(d,node,NF_HEIGHT,estimate);doc_set(d,node,NF_AUX,estimate);doc_bump_ver(d)) else ()
+    val node=bufn_get32(index,i)
+    val ()=(case+ node_ix(doc_node_count(d),node) of
+      | ~None_vt() => ()
+      | ~Some_vt(nx) => let
+        val k=doc_node_kind_at(d,nx)
+        val estimate=if is_kind(k,KEmbed) then iadd(imul(lh,EMBED_ESTIMATED_LINES),EMBED_FRAME_PADDING_PIXELS)
+          else if is_kind(k,KMathb) then doc_math_block_height(lh) else imul(lh,EMBED_ESTIMATED_LINES)
+      in if media_in_view(d,nx) andalso not(is_on(doc_node_hidden_at(d,nx))) andalso ile(doc_node_height_at(d,nx),0) then
+        (doc_set(d,nx,NF_HEIGHT,estimate);doc_set(d,nx,NF_AUX,estimate);doc_bump_ver(d)) else () end)
   in seed_media_index(d,index,i+1,w,lh) end
 fun seed_media_all{nD1,tD1:nat}{c:nat}(d: !DocOf(nD1, tD1),index: !BufN(c),lh: int): void = let
   val w=bufn_len(index)/4

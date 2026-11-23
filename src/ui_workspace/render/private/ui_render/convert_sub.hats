@@ -96,8 +96,8 @@ in
   if sp >= 0 then (if sp <= se then (if se <= tl then math_append_preview_m(d, sp, se, out) else ()) else ()) else ()
 end
 
-fun draw_node_mathb{nD1,tD1:nat}(
-  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, colx: int, y: int, lh: int, colw: int,
+fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), colx: int, y: int, lh: int, colw: int,
   pen_x: &int >> _, pen_line: &int >> _
 ): void = let
   val () = pen_line := ~1
@@ -108,10 +108,10 @@ fun draw_node_mathb{nD1,tD1:nat}(
   val bw = imin(colw, iadd(tw, 32))
   val bx = iadd(colx, imax(0, idiv(isub(colw, bw), 2)))
   val tx = iadd(bx, idiv(isub(bw, tw), 2))
-  val bh = imax(iadd(lh, 8), isub(doc_node_height(d, i), 4))
+  val bh = imax(iadd(lh, 8), isub(doc_node_height_at(d, i), 4))
   val by = isub(y, 4)
   val base = iadd(by, iadd(idiv(isub(bh, iadd(mb.a, mb.d)), 2), mb.a))
-  val fl = doc_node_flags(d, i)
+  val fl = doc_node_flags_at(d, i)
   val () = rend_rect(r, bx, by, bw, bh, col_side())
   val () = ui_draw_border(r, bx, by, bw, bh, 1, (if iand(fl, FL_ERROR) != 0 then col_danger() else col_line()))
   val () = math_layout_paint(f, r, d, st, en, 1, tx, base)
@@ -155,35 +155,35 @@ in
 end
 
 (* The list marker of an item: KMark directly under KLi. *)
-fun list_mark_item{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int = let
-  val p_idx = doc_node_parent(d, i)
+fun list_mark_item{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
+  val p_idx = doc_node_parent_at(d, i)
 in
-  if is_kind(doc_node_kind(d, i), KMark) andalso ige(p_idx, 0) andalso is_kind(doc_node_kind(d, p_idx), KLi) then p_idx else ~1
+  if is_kind(doc_node_kind_at(d, i), KMark) andalso ige(p_idx, 0) andalso is_kind(link_kind(d, p_idx), KLi) then p_idx else ~1
 end
-fun in_ordered_list{nD1,tD1:nat}(d: !DocOf(nD1, tD1), li: int): bool = let
-  val list = doc_node_parent(d, li)
-in ige(list, 0) andalso is_kind(doc_node_kind(d, list), KOl) end
+fun in_ordered_list{nD1,tD1:nat}(d: !DocOf(nD1, tD1), li: int): bool =
+  case+ node_ix(doc_node_count(d), li) of
+  | ~Some_vt(x) => is_kind(parent_kind(d, x), KOl)
+  | ~None_vt() => false
 
 (* "- " of a bullet item without a task box: read mode draws it as "• ". *)
-fun is_bullet_mark{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
+fun is_bullet_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): bool = let
   val li = list_mark_item(d, i)
 in
   ige(li, 0) andalso not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
 end
 (* "12. " of an ordered item: read mode keeps the number as written. *)
-fun is_ordered_mark{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
+fun is_ordered_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): bool = let
   val li = list_mark_item(d, i)
 in ige(li, 0) andalso in_ordered_list(d, li) end
 
-fun is_table_pipe_mark{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
-  val k = doc_node_kind(d, i)
-  val p_idx = doc_node_parent(d, i)
-  val p_k = if ige(p_idx, 0) then doc_node_kind(d, p_idx) else KNone
+fun is_table_pipe_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): bool = let
+  val k = doc_node_kind_at(d, i)
+  val p_k = parent_kind(d, i)
 in
   is_kind(k, KMark) andalso is_kind(p_k, KTableRow)
 end
 
-fun leaf_color_for{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, k: NodeKind, style: int, is_read: bool): uint =
+fun leaf_color_for{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, style: int, is_read: bool): uint =
   if is_read andalso (is_bullet_mark(d, i) orelse is_ordered_mark(d, i)) then col_task()
   else if is_kind(k, KMark) then col_muted()
   else if is_kind(k, KTag) then col_tag()
@@ -218,7 +218,7 @@ in
   tw
 end
 
-fun draw_leaf_content{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind,
+fun draw_leaf_content{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind,
                       oy: int, ph: int, scroll: int, lh: int, colx: int,
                       st: int, en: int, scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _,
                       is_read: bool): void = let

@@ -1,9 +1,9 @@
-fun draw_leaf_styled{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind,
+fun draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind,
                      oy: int, ph: int, scroll: int, lh: int, colx: int,
                      scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _,
                      viewmode: ViewMode): void = let
-  val flags = doc_node_flags(d, i)
-  val st0 = doc_node_start(d, i)
+  val flags = doc_node_flags_at(d, i)
+  val st0 = doc_node_start_at(d, i)
   val is_read = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, doc_line_of(d, st0))
   val hide_mark = is_kind(k, KMark) andalso not(is_bullet_mark(d, i)) andalso not(is_ordered_mark(d, i)) andalso not(is_table_pipe_mark(d, i))
   val skip = is_read andalso (hide_mark orelse is_kind(k, KLinkDest) orelse is_kind(k, KLinkTitle) orelse iand(flags, FL_READ_HIDDEN) != 0)
@@ -11,9 +11,8 @@ in
   if skip then ()
   else let
     val st = (if is_read andalso is_kind(k, KEscape) then iadd(st0, 1) else st0)
-    val en = doc_node_end(d, i)
-    val p_idx = doc_node_parent(d, i)
-    val p_k = if ige(p_idx, 0) then doc_node_kind(d, p_idx) else KNone
+    val en = doc_node_end_at(d, i)
+    val p_k = parent_kind(d, i)
   in
     if is_read andalso is_kind(p_k, KMath) then
       draw_leaf_math_inline(f, r, d, i, oy, ph, scroll, lh, colx, st, en, scratch, pen_x, pen_line)
@@ -22,35 +21,35 @@ in
   end
 end
 
-fun draw_container_box{nD1,tD1:nat}(r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind, colx: int, y: int, h: int, lh: int, colw: int): void =
+fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, colx: int, y: int, h: int, lh: int, colw: int): void =
   if is_kind(k, KQuote) then
     rend_rect(r, isub(colx, 8), y, 3, imax(h, lh), col_quote())
   else if is_kind(k, KCallout) then
     rend_rect(r, isub(colx, 8), y, 4, imax(h, lh), col_accent_hi())
   else if is_kind(k, KCode) orelse is_kind(k, KMathBlock) then let
-    val fl = doc_node_flags(d, i)
+    val fl = doc_node_flags_at(d, i)
     val () = rend_rect(r, colx, y, colw, imax(h, lh), col_codebg())
   in
     if iand(fl, FL_ERROR) != 0 then rend_rect(r, colx, y, 3, imax(h, lh), col_danger()) else ()
   end else ()
 
-fun draw_raw_block_prefix{nD1,tD1:nat}(
-  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind, colx: int,
+fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, colx: int,
   oy: int, scroll: int, lh: int, ph: int, scratch: &Buf >> _,
   pen_x: &int >> _, pen_line: &int >> _
 ): void =
   if is_kind(k, KQuote) then let
-    val st = doc_node_start(d, i)
-    val cs = doc_node_cstart(d, i)
+    val st = doc_node_start_at(d, i)
+    val cs = doc_node_cstart_at(d, i)
   in
     if ige(st, 0) andalso igt(cs, st) then
       seen_int(draw_view_slice(f, r, d, st, cs, colx, oy, scroll, lh, ph, col_muted(), scratch, pen_x, pen_line))
     else ()
   end else let
-    val p_idx = doc_node_parent(d, i)
+    val p_k = parent_kind(d, i)
   in
-    if ige(p_idx, 0) andalso is_kind(doc_node_kind(d, p_idx), KCallout) then let
-      val st = doc_node_start(d, i)
+    if is_kind(p_k, KCallout) then let
+      val st = doc_node_start_at(d, i)
       val ls = doc_line_start(d, doc_line_of(d, st))
     in
       if ige(ls, 0) andalso igt(st, ls) then
@@ -59,10 +58,10 @@ fun draw_raw_block_prefix{nD1,tD1:nat}(
     end else ()
   end
 
-fun draw_node_content{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind, ox: int, oy: int, pw: int, ph: int, scroll: int,
+fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, ox: int, oy: int, pw: int, ph: int, scroll: int,
                       lh: int, colx: int, y: int, h: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _,
                       py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode): void = let
-  val line = doc_line_of(d, doc_node_start(d, i))
+  val line = doc_line_of(d, doc_node_start_at(d, i))
   val prev_line = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, line)
   val () = if not(prev_line) then draw_raw_block_prefix(f, r, d, i, k, colx, oy, scroll, lh, ph, scratch, pen_x, pen_line) else ()
 in
@@ -88,15 +87,14 @@ in
     draw_container_box(r, d, i, k, colx, y, h, lh, editor_colw(f, r, ox, pw))
 end
 
-fun draw_node{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = let
-  val k = doc_node_kind(d, i)
-  val y = isub(iadd(oy, doc_node_y(d, i)), scroll)
-  val h = doc_node_height(d, i)
+fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = let
+  val k = doc_node_kind_at(d, i)
+  val y = isub(iadd(oy, doc_node_y_at(d, i)), scroll)
+  val h = doc_node_height_at(d, i)
   val colx = editor_colx(f, r, ox, pw)
-  val p_idx = doc_node_parent(d, i)
-  val p_k = if ige(p_idx, 0) then doc_node_kind(d, p_idx) else KNone
-  val in_read = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, doc_line_of(d, doc_node_start(d, i)))
-  val skip = is_on(doc_node_hidden(d, i)) orelse (in_read andalso (is_heading(p_k) orelse is_kind(p_k, KImage) orelse is_kind(p_k, KEmbed) orelse is_kind(p_k, KMathb)))
+  val p_k = parent_kind(d, i)
+  val in_read = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, doc_line_of(d, doc_node_start_at(d, i)))
+  val skip = is_on(doc_node_hidden_at(d, i)) orelse (in_read andalso (is_heading(p_k) orelse is_kind(p_k, KImage) orelse is_kind(p_k, KEmbed) orelse is_kind(p_k, KMathb)))
 in
   if skip then ()
   else let
@@ -107,9 +105,9 @@ in
 end
 
 (* The node count is read once: draw_node takes the document read-only. *)
-fun draw_nodes_m{nD1,tD1:nat} {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int(i), nn: int(n), py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void =
+fun draw_nodes_m{nD1,tD1:nat} {i:nat | i <= nD1} .<nD1 - i>. (f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int(i), nn: int(nD1), py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void =
   if i < nn then let
-    val y = doc_node_y(d, i)
+    val y = doc_node_y_at(d, i)
   in
     if igt(y, iadd(scroll, iadd(ph, 64))) then ()
     else let
@@ -121,9 +119,9 @@ fun draw_nodes_m{nD1,tD1:nat} {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, 
 
 fun draw_nodes_impl{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = let
   val si = airlock_int(i)
-  val sn = airlock_int(doc_nnodes(d))
+  val sn = doc_node_count(d)
 in
-  if si <= sn then draw_nodes_m(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, si, sn, py, pa, pen_x, pen_line, viewmode, hovy) else ()
+  if si >= 0 then (if si <= sn then draw_nodes_m(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, si, sn, py, pa, pen_x, pen_line, viewmode, hovy) else ()) else ()
 end
 
 implement line_quote_prefix(d, ls, le) = let

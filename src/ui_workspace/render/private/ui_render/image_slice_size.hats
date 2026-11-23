@@ -12,26 +12,27 @@ fun trim_brackets{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): int =
     isub(en, 1)
   else en
 
-fun image_node_size_fallback{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): @(int, int) = let
-  val nst = doc_node_start(d, i)
-  val nen = trim_brackets(d, nst, doc_node_end(d, i))
+fun image_node_size_fallback{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k)): @(int, int) = let
+  val nst = doc_node_start_at(d, i)
+  val nen = trim_brackets(d, nst, doc_node_end_at(d, i))
   val pipe = find_last_pipe(d, isub(nen, 1), nst)
 in
   if ige(pipe, nst) then image_slice_size(d, iadd(pipe, 1), nen) else @(0, 0)
 end
 
-fun image_requested_size{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): @(int, int) = let
+fun image_requested_size{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k)): @(int, int) = let
+  val nn = doc_node_count(d)
   val ka = doc_find_child(d, i, KWikiAlias)
 in
-  if ige(ka, 0) then
-    image_slice_size(d, doc_node_start(d, ka), doc_node_end(d, ka))
-  else let
-    val kt = doc_find_child(d, i, KText)
-  in
-    if ige(kt, 0) then
-      image_slice_size(d, doc_node_start(d, kt), doc_node_end(d, kt))
-    else image_node_size_fallback(d, i)
-  end
+  case+ node_ix(nn, ka) of
+  | ~Some_vt(xa) => image_slice_size(d, doc_node_start_at(d, xa), doc_node_end_at(d, xa))
+  | ~None_vt() => let
+      val kt = doc_find_child(d, i, KText)
+    in
+      case+ node_ix(nn, kt) of
+      | ~Some_vt(xt) => image_slice_size(d, doc_node_start_at(d, xt), doc_node_end_at(d, xt))
+      | ~None_vt() => image_node_size_fallback(d, i)
+    end
 end
 
 fun calc_image_dw(iw: int, req_w: int, max_w: int): int = let
@@ -45,14 +46,14 @@ fun calc_image_dh(ih: int, iw: int, req_h: int, dw: int): int =
   else if ile(iw, 0) then 32
   else imax(9, idiv(imul(ih, dw), iw))
 
-fun bind_image_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, shown: !Buf, colw: int): void = let
+fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k), c: &Cache >> _, r: !Rend, shown: !Buf, colw: int): void = let
   var iw: int = 0
   var ih: int = 0
   val () = seen_uint(ensure_tex(c, shown, r, iw, ih))
   val @(req_w, req_h) = image_requested_size(d, i)
   val dw = calc_image_dw(iw, req_w, colw)
   val dh = calc_image_dh(ih, iw, req_h, dw)
-  val old_h = doc_node_height(d, i)
+  val old_h = doc_node_height_at(d, i)
   val () = if ine(old_h, dh) then doc_bump_ver(d) else ()
 in
   doc_set(d, i, NF_HEIGHT, dh);
@@ -133,10 +134,10 @@ end
 fun resolve_embed_height{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, width: int): int = let
 in embedded_height(f,d,i,c,r,vault,shown,lh,width) end
 
-fun bind_embed_height{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, colw: int): void = let
-  val width = isub(colw, imul(doc_node_depth(d, i), 20))
+fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(f: !Font, d: !DocOf(nD1, tD1), i: int(k), c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, colw: int): void = let
+  val width = isub(colw, imul(doc_node_depth_at(d, i), 20))
   val dh = resolve_embed_height(f, d, i, c, r, vault, shown, lh, width)
-  val old_h = doc_node_height(d, i)
+  val old_h = doc_node_height_at(d, i)
   val () = if ige(dh,0) andalso ine(old_h, dh) then doc_bump_ver(d) else ()
 in
   if ige(dh,0) then (doc_set(d,i,NF_HEIGHT,dh); doc_set(d,i,NF_AUX,dh)) else ()

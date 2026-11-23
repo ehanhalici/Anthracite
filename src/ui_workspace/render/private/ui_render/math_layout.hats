@@ -590,9 +590,9 @@ fun math_layout_paint{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), st: 
 in
 end
 
-fun mathb_slice_bounds{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): @(int, int) = let
-  val a = doc_node_start(d, i)
-  val b = doc_node_end(d, i)
+fun mathb_slice_bounds{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k)): @(int, int) = let
+  val a = doc_node_start_at(d, i)
+  val b = doc_node_end_at(d, i)
   val st = (if ilt(iadd(a, 2), b) andalso doc_byte_is(d, a, CHAR_DOLLAR) andalso doc_byte_is(d, iadd(a, 1), CHAR_DOLLAR) then iadd(a, 2) else a)
   val en = (if igt(isub(b, 2), st) andalso doc_byte_is(d, isub(b, 1), CHAR_DOLLAR) andalso doc_byte_is(d, isub(b, 2), CHAR_DOLLAR) then isub(b, 2) else b)
 in

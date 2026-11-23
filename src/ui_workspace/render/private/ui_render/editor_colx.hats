@@ -33,14 +33,14 @@ in
   imin(max_x, imax(min_left, ideal_x))
 end
 
-fun arrow_revealed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, y: int, lh: int, hovy: int, viewmode: ViewMode): bool =
+fun arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), y: int, lh: int, hovy: int, viewmode: ViewMode): bool =
   if not(is_view_read(viewmode)) then true
   else if ige(hovy, y) andalso ilt(hovy, iadd(y, lh)) then true
-  else ieq(doc_line_of(d, doc_caret(d)), doc_line_of(d, doc_node_start(d, i)))
+  else ieq(doc_line_of(d, doc_caret(d)), doc_line_of(d, doc_node_start_at(d, i)))
 
-fun draw_arrow{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind, colx: int, y: int, lh: int, hovy: int, viewmode: ViewMode): void =
+fun draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, colx: int, y: int, lh: int, hovy: int, viewmode: ViewMode): void =
   if doc_is_foldable(d, i) andalso arrow_revealed(d, i, y, lh, hovy, viewmode) then let
-    val folded = doc_node_collapsed(d, i)
+    val folded = doc_node_collapsed_at(d, i)
     val arr = if is_on(folded) then ">" else "v"
     val acol = if is_on(folded) then col_accent_hi() else col_muted()
     val ax = arrow_pos_x(f, r, colx)
