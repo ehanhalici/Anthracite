@@ -25,4 +25,7 @@ implement ot_context_sets_match(b,info,domain,input,count,start,inputLimit,index
   in case+ child.kind of
     | ChildMissing() => ot_context_missing(domain)
     | ChildInvalid() => ot_context_missing(domain)
-    | ChildPresent() => rules(airlock_nat(ot_u16(b,child.span,0)),b,info,domain,child.span,input,count,start,inputLimit,0,atom) end
+    | ChildPresent() => let val n=airlock_int(ot_u16(b,child.span,0)) in (* hot path: test, no boxed Option_vt *)
+      if n >= 0 then rules(n,b,info,domain,child.span,input,count,start,inputLimit,0,atom)
+      else let val ()=println!("event=context_set_match status=rejected reason=negative_rule_count") in
+        ot_context_missing(domain) end end end

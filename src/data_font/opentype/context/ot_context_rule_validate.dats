@@ -11,6 +11,7 @@ staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
+#include "foundation/nat_ix.hats"
 fun position_valid{kind:int}(domain: OtLayoutDomain(kind),position: int,count: int): bool = case+ domain of
   | OtSubstitution() => true (* Multiple may grow the matched input before this action. *)
   | OtPositioning() => ilt(position,count)
@@ -28,5 +29,7 @@ implement ot_context_rule_validate(b,p,encoding,glyphs,lookups,domain,remaining)
   val cost=iadd(iadd(iadd(p.backCount,p.inputCount),p.lookCount),p.actionCount)
 in if not(ot_layout_charge(remaining,cost)) then Some_vt(ot_error(OtCapacity(),p.span))
   else if not(atoms(b,p,glyphs,encoding)) then Some_vt(ot_error(OtGlyphDomain(),p.span))
-  else if not(actions(airlock_nat(p.actionCount),b,p,lookups,domain,0)) then Some_vt(ot_error(OtReference(),p.span))
-  else None_vt() end
+  else case+ nat_ix(p.actionCount) of
+    | ~Some_vt(n) => if not(actions(n,b,p,lookups,domain,0)) then Some_vt(ot_error(OtReference(),p.span)) else None_vt()
+    | ~None_vt() => let val ()=println!("event=context_rule_validate status=rejected reason=negative_action_count") in
+      Some_vt(ot_error(OtBounds(),p.span)) end end
