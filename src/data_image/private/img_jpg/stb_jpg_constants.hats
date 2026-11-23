@@ -121,9 +121,16 @@ end
 fun be16_at{c:nat}(b: !BufN(c), p: int): int =
   iadd(ishl(src_byte(b, p), 8), src_byte(b, iadd(p, 1)))
 
-(* A negative bound counts as zero: loop counters are naturals, so every loop
-   below is decreasing in its own counter. *)
-fun nat_of(x: int): [m:nat] int(m) = airlock_nat(imax(0, x))
+(* A negative bound is recorded and the loop runs zero times: loop counters are
+   naturals, so every loop below is decreasing in its own counter. *)
+fun nat_of(x: int): [m:nat] int(m) = let
+  val i = airlock_int(x)
+in
+  if i >= 0 then i
+  else let
+    val () = println! ("event=jpg_decode status=rejected reason=negative_bound")
+  in 0 end
+end
 
 (* Masked indices: the result is proven below its bound. *)
 fun mask3(x: int): [k:nat | k < 4] int(k) = let

@@ -90,7 +90,7 @@ fun seal(b: &Buf >> _): int = 0
 fun inflate_or {c:nat}(src: !BufN(c), n: int, dst: &Buf >> _, go: Toggle): int =
   if is_on(go) then inflate(src, n, dst)
   else let
-    val () = seen_int(bufn_len(src))
+    val () = seen_int(bufn_len(src)) (* the skipped stage reads nothing; the length only consumes the borrow *)
   in
     seal(dst)
   end
@@ -98,7 +98,7 @@ fun inflate_or {c:nat}(src: !BufN(c), n: int, dst: &Buf >> _, go: Toggle): int =
 fun unfilter_or {ci,nr:nat}(inf: !BufN(ci), w: int, h: int, bpp: int, raw: !BufN(nr), go: Toggle): int =
   if is_on(go) then unfilter(inf, w, h, bpp, raw)
   else let
-    val () = seen_int(bufn_len(inf))
+    val () = seen_int(bufn_len(inf)) (* the skipped stage reads nothing; the length only consumes the borrow *)
   in
     0
   end
@@ -106,7 +106,7 @@ fun unfilter_or {ci,nr:nat}(inf: !BufN(ci), w: int, h: int, bpp: int, raw: !BufN
 fun expand_or(raw: &Buf >> _, dst: &Buf >> _, w: int, h: int, kind: int, go: Toggle): int =
   if is_on(go) then (if expand(raw, dst, w, h, kind, 0, 0) then 1 else 0)
   else let
-    val () = seen_buf(raw)
+    val () = seen_buf(raw) (* the skipped stage reads nothing; touching the buffer only consumes the borrow *)
   in
     seal(dst)
   end
@@ -192,10 +192,19 @@ fun zero_raw_loop{nr:nat}{i:nat | i <= nr} .<nr-i>. (raw: !BufN(nr), i: int(i)):
     zero_raw_loop(raw, i + 1)
   end
 
+(* The byte size is read as a natural number once; a negative size is a
+   recorded rejection and the buffer keeps its length. *)
+fun extend_checked(b: &Buf >> _, size: int): void = let
+  val [n:int] n = airlock_int(size)
+in
+  if n >= 0 then buf_extend(b, n)
+  else println! ("event=png_decode status=rejected reason=negative_raw_size")
+end
+
 fun png_raw_fit(w: int, h: int, kind: int): Buf = let
   val bpp = png_bpp(kind)
   var raw = buf_make(imax(16, imul(imul(w, bpp), h)))
-  val () = buf_extend(raw, airlock_nat(imul(imul(w, imax(bpp, 1)), h)))
+  val () = extend_checked(raw, imul(imul(w, imax(bpp, 1)), h))
   val () = buf_index_var(raw)
   val () = zero_raw_loop(raw, 0)
   val () = buf_unindex_var(raw)
