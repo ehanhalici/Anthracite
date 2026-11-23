@@ -144,7 +144,7 @@ fun sweep {n:nat} .<n>. (n: int(n), b: !Buf,acc: int): int =
   if n = 0 then acc else sweep(n-1,b,iadd(acc,cut_one(b,n-1)))
 fun truncations(): int = let
   val b=ot_fixture_words("0000 04E1 04E2 04E3 0002 04E4 0002 0000 4101 F600")
-  val e=sweep(airlock_nat(21),b,0)
+  val e=sweep(21,b,0)
   val ()=buf_free(b)
 in e end
 

@@ -7,7 +7,11 @@ fun measured{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(kind)
   var remaining: int=OT_WORK_BUDGET
   val count=ot_shape_measure(b,t,c,remaining)
 in case+ count.kind of | ShapeCountRejected() => ShapeRejected(count.error)
-  | ShapeCountReady() => filled(b,t,c,ot_shape_schedule_make(count.count,font,glyphs),remaining) end
+  | ShapeCountReady() => let val n=airlock_int(count.count) in
+    if n >= 0 then filled(b,t,c,ot_shape_schedule_make(n,font,glyphs),remaining)
+    else let val info=ot_layout_info(t)
+      val ()=println! ("event=ot_shape_schedule status=rejected reason=negative_lookup_count")
+    in ShapeRejected(ot_error(OtCapacity(),info.span)) end end end
 implement ot_shape_schedule_parse(b,t,domain,r,masks,font,glyphs) =
   if ilt(font,0) orelse not(ot_glyph_domain_valid(glyphs)) orelse not(ot_shape_masks_valid(masks))
   then let val info=ot_layout_info(t) in ShapeRejected(ot_error(OtReference(),info.span)) end

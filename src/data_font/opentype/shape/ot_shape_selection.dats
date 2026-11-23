@@ -9,7 +9,9 @@ fun owner{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),in
 (* The owner slots start .. start+left of the plan are proven by the entry row. *)
 fun walk{kind:int}{n,m,s,r,j:nat | s+j+r <= m} .<r>. (left: int(r),b: !Buf,t: !OtLayoutTable(kind,0),p: !OtStagePlan(kind,n,m),
   c: OtShapeContext(kind),start: int(s),at: int(j),selection: GlyphSelection): GlyphSelection =
-  if left = 0 then selection else let val selected=owner(b,t,c,ot_plan_owner(p,start,at))
+  if left = 0 then selection else let val index=ot_plan_owner(p,start,at)
+    (* ~1 is a corrupt owner word, already logged: the slot selects nothing. *)
+    val selected=if index >= 0 then owner(b,t,c,index) else @{kind=GlyphMasked(),mask=0u}
   in walk(left-1,b,t,p,c,start,at+1,merge(selection,selected)) end
 implement ot_shape_plan_selection{kind}{n,m,i}(b,t,p,c,index) = let
   val @(start,count)=ot_plan_row(p,index)

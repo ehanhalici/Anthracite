@@ -61,10 +61,10 @@ fun filled{kind:int}{l,m,c1,c2,c3:nat | 4*l <= c1; 4*(l+1) <= c2; 4*m <= c3}(inf
   val ()=bufn_free(counts) and ()=bufn_free(offsets)
 in assemble(info,rows,owners,m) end
 
-fun sized{kind:int}{l,c1:nat | 4*l <= c1}(b: !Buf,info: OtLayoutInfo,selected: !OtFeatureSelection,l: int(l),counts: BufN(c1),
-  total: int): OtPlanRead(kind) = let
+fun sized{kind:int}{l,c1,m:nat | 4*l <= c1}(b: !Buf,info: OtLayoutInfo,selected: !OtFeatureSelection,l: int(l),counts: BufN(c1),
+  m: int(m)): OtPlanRead(kind) = let
+  val total=m
   val offsets=words_store(l+1)
-  val m=airlock_nat(total)
   val owners=words_store(m)
   val cursors=words_store(l)
   val checked=ot_plan_prefix(counts,offsets,l)
@@ -80,14 +80,19 @@ in
     in PlanRejected(ot_error(OtFormat(),info.span)) end end
 end
 
-fun build{kind:int}(b: !Buf,info: OtLayoutInfo,selected: !OtFeatureSelection): OtPlanRead(kind) = let
-  val l=airlock_nat(info.lookupCount)
+fun build_sized{kind:int}{l:nat}(b: !Buf,info: OtLayoutInfo,selected: !OtFeatureSelection,l: int(l)): OtPlanRead(kind) = let
   val counts=words_store(l)
   val seen=words_store(l)
   val total=ot_plan_count_edges(b,info,selected,l,counts,seen)
   val ()=bufn_free(seen)
-in if ilt(total,0) then let val ()=bufn_free(counts) in PlanRejected(ot_error(OtFormat(),info.span)) end
+in if total < 0 then let val ()=bufn_free(counts) in PlanRejected(ot_error(OtFormat(),info.span)) end
   else sized(b,info,selected,l,counts,total) end
+
+fun build{kind:int}(b: !Buf,info: OtLayoutInfo,selected: !OtFeatureSelection): OtPlanRead(kind) = let
+  val l=airlock_int(info.lookupCount)
+in if l >= 0 then build_sized(b,info,selected,l)
+  else let val ()=println! ("event=ot_plan status=rejected reason=negative_lookup_count")
+    in PlanRejected(ot_error(OtFormat(),info.span)) end end
 
 fun finish{kind:int}(b: !Buf,info: OtLayoutInfo,selection: OtFeatureSelection,cost: int): OtPlanRead(kind) =
   if ilt(cost,0) then let val ()=ot_plan_selection_dispose(selection)

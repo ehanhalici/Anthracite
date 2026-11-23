@@ -37,12 +37,14 @@ fun rows {n:nat}{kind:int}{pn,pm:nat} .<n>. (n: int(n),p: !OtStagePlan(kind,pn,p
     val start=iadd(cursor,4)
     val rest=iadd(start,imul(size,2))
     val error: int=if ine(probe_lookup(p,i),lookup) orelse ine(probe_count(p,i),size) then 1
-      else owners(airlock_nat(size),p,b,i,0,start,0)
+      else (let val n=airlock_int(size) in if n >= 0 then owners(n,p,b,i,0,start,0) else 1 end)
   in rows(n-1,p,b,iadd(i,1),rest,iadd(acc,error)) end
 implement layout_font_plan_check(p,font,domain) = let
   val b=expected(font,domain)
   val count=ot_fixture_read16(b,0)
-  val errors: int=if ine(ot_plan_lookup_count(p),count) then 1 else rows(airlock_nat(count),p,b,0,2,0)
+  val rowCount=airlock_int(count)
+  val errors: int=if ine(ot_plan_lookup_count(p),count) then 1
+    else if rowCount >= 0 then rows(rowCount,p,b,0,2,0) else 1
   val ()=buf_free(b)
 in errors end
 implement layout_font_script(font) = case+ font of

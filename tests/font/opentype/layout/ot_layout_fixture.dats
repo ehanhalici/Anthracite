@@ -19,13 +19,15 @@ fun layout_bad_fixture(): int = anth_die_int()
 fun copy {c,n,i:nat} .<n>. (n: int(n),s: string,b: !BufN(c),i: int(i)): void =
   if n = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i))
     in copy(n-1,s,b,i+1) end else ()
-implement layout_bytes(s) = let
-  val size=c_strlen(s)
-  val bn=bufn_make(airlock_pos(imax(size,1)))
-  val ()=copy(airlock_nat(size),s,bn,0)
+fun filled{n:nat}(s: string,n: int(n)): Buf = let
+  val bn=bufn_make(airlock_pos(imax(n,1)))
+  val ()=copy(n,s,bn,0)
   var b=buf_index_close(bn)
-  val ()=buf_extend(b,airlock_nat(size))
+  val ()=buf_extend(b,n)
 in b end
+(* A negative strlen is not a fixture: the test aborts. *)
+implement layout_bytes(s) = let val size=airlock_int(c_strlen(s)) in
+  if size >= 0 then filled(s,size) else anth_die_box() end
 implement layout_tag(s) = case+ ot_tag_of_string(s) of
   | ~Some_vt(tag) => tag | ~None_vt() => let val code=layout_bad_fixture() in @{code=code} end
 implement layout_fixture() = ot_fixture_words(

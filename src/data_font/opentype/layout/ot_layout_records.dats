@@ -28,10 +28,12 @@ fun distinct {n:nat} .<n>. (n: int(n),b: !Buf,r: OtRecordList,i: int,previous: i
   if n = 0 then true else let val tag=ot_record_tag(b,r,i) in
     if ile(tag.code,previous) then false else distinct(n-1,b,r,iadd(i,1),tag.code) end
 
-implement ot_records_repeated(b,r) = ot_rows_fit(r.span,r.header,r.count,6)
-  andalso ordered(airlock_nat(r.count),b,r,0,~1)
-implement ot_records_unique(b,r) = ot_records_repeated(b,r)
-  andalso distinct(airlock_nat(r.count),b,r,0,~1)
+implement ot_records_repeated(b,r) = let val n=airlock_int(r.count) in
+  if n < 0 then let val ()=println! ("event=ot_records status=rejected reason=negative_count") in false end
+  else ot_rows_fit(r.span,r.header,n,6) andalso ordered(n,b,r,0,~1) end
+implement ot_records_unique(b,r) = let val n=airlock_int(r.count) in
+  if n < 0 then let val ()=println! ("event=ot_records status=rejected reason=negative_count") in false end
+  else ot_records_repeated(b,r) andalso distinct(n,b,r,0,~1) end
 
 fun find {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,r: OtRecordList,tag: OtTag,lo: int,hi: int): int =
   if ige(lo,hi) then ~1 else if fuel = 0 then ~1 else let
@@ -39,5 +41,9 @@ fun find {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,r: OtRecordList,tag: OtTag
     val value=ot_record_tag(b,r,mid)
   in if ilt(tag.code,value.code) then find(fuel-1,b,r,tag,lo,mid)
     else if igt(tag.code,value.code) then find(fuel-1,b,r,tag,iadd(mid,1),hi) else mid end
-implement ot_record_find(b,r,tag) = let val index=find(airlock_nat(iadd(r.count,1)),b,r,tag,0,r.count) in
-  @{found=ige(index,0),index=if ige(index,0) then index else 0} end
+(* A negative record count is not a table that was ever validated: not found, logged. *)
+implement ot_record_find(b,r,tag) = let val fuel=airlock_int(iadd(r.count,1)) in
+  if fuel < 1 then let val ()=println! ("event=ot_record_find status=rejected reason=negative_count")
+    in @{found=false,index=0} end
+  else let val index=find(fuel,b,r,tag,0,r.count) in
+    @{found=ige(index,0),index=if ige(index,0) then index else 0} end end

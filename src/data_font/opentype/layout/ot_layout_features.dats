@@ -31,8 +31,11 @@ fun feature_validate(b: !Buf,tag: OtTag,s: OtSpan,lookups: int,remaining: &int >
     val f=ot_feature_info(b,s)
   in if not(ot_rows_fit(s,4,f.count,2)) orelse not(ot_child_valid(f.parameters)) then Some_vt(ot_error(OtBounds(),s))
     else if not(ot_layout_charge(remaining,iadd(f.count,1))) then Some_vt(ot_error(OtCapacity(),s))
-    else if not(indices_valid(airlock_nat(f.count),b,f,0,lookups)) then Some_vt(ot_error(OtReference(),s))
-    else feature_params_check(b,tag,f) end
+    else let val n=airlock_int(f.count) in
+      if n < 0 then let val ()=println! ("event=ot_feature status=rejected reason=negative_lookup_count")
+        in Some_vt(ot_error(OtBounds(),s)) end
+      else if not(indices_valid(n,b,f,0,lookups)) then Some_vt(ot_error(OtReference(),s))
+      else feature_params_check(b,tag,f) end end
 
 fun validate {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,index: int,remaining: &int >> _): Option_vt(OtError) =
   if n = 0 then None_vt() else let val child=ot_record_child(b,info.features,index)
@@ -48,9 +51,12 @@ implement ot_features_work(b,info,remaining) =
   if not(ot_layout_charge(remaining,info.features.count)) then Some_vt(ot_error(OtCapacity(),info.features.span))
   else
   if not(ot_records_repeated(b,info.features)) then Some_vt(ot_error(OtOrder(),info.features.span))
-  else case+ validate(airlock_nat(info.features.count),b,info,0,remaining) of
-    | ~Some_vt(e) => Some_vt(e)
-    | ~None_vt() => ot_feature_variations_validate(b,info,remaining)
+  else let val n=airlock_int(info.features.count) in
+    if n < 0 then let val ()=println! ("event=ot_features status=rejected reason=negative_feature_count")
+      in Some_vt(ot_error(OtBounds(),info.features.span)) end
+    else (case+ validate(n,b,info,0,remaining) of
+      | ~Some_vt(e) => Some_vt(e)
+      | ~None_vt() => ot_feature_variations_validate(b,info,remaining)) end
 
 implement ot_features_validate(b,info) = let var remaining: int=OT_WORK_BUDGET in
   ot_features_work(b,info,remaining) end

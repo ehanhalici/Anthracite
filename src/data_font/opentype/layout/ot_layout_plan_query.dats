@@ -22,6 +22,9 @@ implement ot_plan_feature_count{kind}{n,m,i}(plan,index) = let
   val+ OtStagePlan(entries,owners,n,m)=plan
   val e=arrayptr_get_at<OtPlanEntry(m)>(entries,index)
 in e.count end
-implement ot_plan_owner(plan,start,at) = let val+ OtStagePlan(entries,owners,n,m)=plan in bufn_get32(owners,start+at) end
+implement ot_plan_owner(plan,start,at) = let val+ OtStagePlan(entries,owners,n,m)=plan
+  val owner=airlock_int(bufn_get32(owners,start+at)) in
+  if owner >= 0 then owner
+  else let val ()=println! ("event=ot_plan_owner status=rejected reason=negative_owner") in ~1 end end
 implement ot_plan_dispose(plan) = let val+ ~OtStagePlan(entries,owners,n,m)=plan in arrayptr_free(entries);bufn_free(owners) end
 implement ot_layout_dispose(table) = let val+ ~OtLayoutStructure(info)=table in () end

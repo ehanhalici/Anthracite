@@ -7,10 +7,14 @@ fun copy{c,i,n:nat | i+n <= c} .<n>. (left: int(n),text: string,b: !BufN(c),inde
 (* n bytes; one spare byte keeps an empty table allocated. *)
 fun bytes_store{n:nat}(n: int(n)): [c:nat | n <= c] BufN(c) =
   if n = 0 then bufn_make(1) else bufn_make(n)
-fun feature_set(text: string): OtFeatureSetRead = let
-  val size=airlock_nat(c_strlen(text)) val b=bytes_store(size)
+fun feature_set_of{n:nat}(text: string,size: int(n)): OtFeatureSetRead = let
+  val b=bytes_store(size)
   val ()=copy(size,text,b,0) val ()=bufn_set_len(b,size)
 in ot_feature_set_parse(buf_index_close(b)) end
+fun feature_set(text: string): OtFeatureSetRead = let val size=airlock_int(c_strlen(text)) in
+  if size >= 0 then feature_set_of(text,size)
+  else let val ()=println! ("event=ot_shape_context status=rejected reason=negative_tag_list_size")
+    in FeatureSetRejected(OtBounds()) end end
 fun contains(tag: OtTag,text: string): bool = case+ feature_set(text) of
   | ~FeatureSetRejected(e) => false (* an unparsable tag list names no tag *)
   | ~FeatureSetAccepted(set) => let val result=ot_feature_set_contains(set,tag)
@@ -29,7 +33,7 @@ implement ot_shape_context(b,t,domain,r,masks) = let
   val info=ot_layout_info(t) val script=ot_script_select(b,info,r.script)
   val language=language(b,script,r.language)
   val required=required(b,language)
-  val stage=if required.found then required_stage(airlock_nat(ot_shape_stage_count(domain,r.profile)),domain,r,
+  val stage=if required.found then required_stage(ot_shape_stage_count(domain,r.profile),domain,r,
     ot_record_tag(b,info.features,required.index),0) else ShapeVariation()
 in @{domain=domain,request=r,masks=masks,language=language,required=required,requiredStage=stage} end
 fun selected{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),stage: OtShapeStage,
