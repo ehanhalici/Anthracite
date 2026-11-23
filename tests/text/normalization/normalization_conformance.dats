@@ -36,7 +36,7 @@ fun process_line(
   data: !NormalizationData, source: !Buf, mask: !BufN(1114112), start: int, finish: int, state: NormalizationTestState
 ): NormalizationTestState =
   if ige(start,finish) orelse text_token_is(source,start,iadd(start,1),"#") then state
-  else if text_token_is(source,start,iadd(start,1),"@") then @{part=part_of(buf_get(source,iadd(start,5))),scores=state.scores}
+  else if text_token_is(source,start,iadd(start,1),"@") then @{part=part_of(buf_peek(source,iadd(start,5))),scores=state.scores}
   else test_case(data,source,mask,start,finish,state)
 
 fun lines {n:nat} .<n>. (

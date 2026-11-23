@@ -13,24 +13,42 @@ macdef TEST_CAPACITY_BYTES = 256
 
 fun check(ok: bool): int = if ok then 0 else 1
 
+(* Probe map: the former probes of the dynamic accessors buf_set32 / buf_get / buf_get32 are now
+   probes of the indexed BufN API, whose indices are proven by the type checker:
+   - byte order of a stored word:      bufn_set32 then bufn_get (first and last byte of the word);
+   - signed word round trip:           bufn_set32(~1) then bufn_get32;
+   - growth keeps the stored word:     buf_index_var / buf_unindex_var around buf_ensure;
+   - buf_zero clears the stored word:  bufn_get32 after buf_zero, and length 0. *)
+fun word0{n:nat}(b: !BufN(n)): int = if bufn_capacity(b) >= 4 then bufn_get32(b,0) else ~1
+
 fun test_word_bytes(): int = let
-  val b=buf_make(WORD32_BYTES)
-  val ()=buf_set32(b,0,16909060) (* 0x01020304, independent byte-order oracle. *)
-  val bytes=ieq(buf_get(b,0),4) andalso ieq(buf_get(b,1),3)
-    andalso ieq(buf_get(b,2),2) andalso ieq(buf_get(b,3),1)
-  val ()=buf_set32(b,0,~1)
-  val signed=ieq(buf_get32(b,0),~1)
-  val ()=buf_free(b)
+  val b=bufn_make(WORD32_BYTES)
+  val ()=bufn_set32(b,0,16909060) (* 0x01020304, independent byte-order oracle. *)
+  val bytes=ieq(bufn_get(b,0),4) andalso ieq(bufn_get(b,1),3)
+    andalso ieq(bufn_get(b,2),2) andalso ieq(bufn_get(b,3),1)
+  val ()=bufn_set32(b,0,~1)
+  val signed=ieq(bufn_get32(b,0),~1)
+  val ()=bufn_free(b)
 in check(bytes andalso signed) end
+
+fun put_word0{n:nat}(b: !BufN(n),v: int): void = if bufn_capacity(b) >= 4 then bufn_set32(b,0,v) else ()
 
 fun test_resize_zero(): int = let
   var b: Buf=buf_make(WORD32_BYTES)
-  val ()=buf_set32(b,0,37)
+  val ()=buf_index_var(b)
+  val ()=put_word0(b,37)
+  val ()=buf_unindex_var(b)
   val ()=buf_set_len(b,WORD32_BYTES)
   val ()=buf_ensure(b,TEST_CAPACITY_BYTES)
-  val kept=ieq(buf_get32(b,0),37) andalso ieq(buf_len(b),WORD32_BYTES)
+  val ()=buf_index_var(b)
+  val stored=word0(b)
+  val ()=buf_unindex_var(b)
+  val kept=ieq(stored,37) andalso ieq(buf_len(b),WORD32_BYTES)
   val ()=buf_zero(b)
-  val reset=ieq(buf_len(b),0) andalso ieq(buf_get32(b,0),0)
+  val ()=buf_index_var(b)
+  val cleared=word0(b)
+  val ()=buf_unindex_var(b)
+  val reset=ieq(buf_len(b),0) andalso ieq(cleared,0)
   val ()=buf_set_len(b,WORD32_BYTES)
   val ()=buf_free(b)
 in check(kept andalso reset) end
