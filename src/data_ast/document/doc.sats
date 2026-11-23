@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "flag.sats"
+staload "foundation/int_kinds.sats"
 
 (* The document owner, indexed by its node count n and its text length t. A
    function that cannot change them borrows it (d: !Doc, or !DocOf(n, t) when
@@ -47,8 +48,9 @@ fun is_kind(k: NodeKind, expect: NodeKind): bool
 fun is_heading(k: NodeKind): bool
 fun is_inline(k: NodeKind): bool
 fun heading_stops(k: NodeKind, limit: NodeKind): bool
-(* The style bits of node i (a bit set, 0 for an index outside the table). *)
-fun ast_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+(* The style bits of node i (a bit set, 0 for an index outside the table): StoredWord, the bits mean what
+   the STYLE_ masks of the caller say. *)
+fun ast_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): StoredWord
 
 macdef NF_KIND = 0
 macdef NF_START = 1
@@ -78,25 +80,27 @@ fun task_aux_code(m: TaskMark): [c:nat | c <= 2] int(c)
 (* Node field readers by a node index i < n (proven by the type). Positions
    (start, end, cstart, cend, subend, fold ends), the layout values (height, y),
    aux and flags stay plain int: they are stored words that callers write
-   through doc_set_at unconstrained, so no range is provable at the read. The
-   depth is a count, and parent / first child / next sibling are a node index or
+   through doc_set_at unconstrained, so no range is provable at the read: the
+   positions are ByteOffset and aux / flags StoredWord. The height and y come from
+   the layout table, whose puts reject a negative value, so they are naturals.
+   The depth is a count, and parent / first child / next sibling are a node index or
    ~1 (none); a stored word outside that range is reported and read as 0 / none. *)
 fun doc_node_kind_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeKind
-fun doc_node_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
-fun doc_node_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
+fun doc_node_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
 fun doc_node_depth_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [c:nat] int(c)
 fun doc_node_collapsed_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Toggle
-fun doc_node_height_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_height_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [h:nat] int(h)
 fun doc_node_parent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeRef
 fun doc_node_first_child_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeRef
 fun doc_node_next_sib_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeRef
 fun doc_node_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Toggle
-fun doc_node_aux_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
-fun doc_node_cstart_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
-fun doc_node_cend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
-fun doc_node_y_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
-fun doc_node_subend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
-fun doc_node_flags_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_aux_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): StoredWord
+fun doc_node_cstart_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
+fun doc_node_cend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
+fun doc_node_y_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [y:nat] int(y)
+fun doc_node_subend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
+fun doc_node_flags_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): StoredWord
 
 (* No-op that forgets the indices: a branch that did not mutate calls it so both
    branches of an if end with the same (existential) owner type. *)
@@ -130,10 +134,10 @@ fun doc_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [l:nat] int(l)
 fun doc_set_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1), level: int): void
 fun doc_free(d: Doc): void
 fun doc_touch{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-(* The caret and anchor are byte offsets kept plain int: doc_set_caret_* clamp
+(* The caret and anchor are byte offsets (ByteOffset): doc_set_caret_* clamp
    them into the text, but a text edit moves them without re-proving the bound. *)
-fun doc_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
-fun doc_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ByteOffset
+fun doc_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ByteOffset
 fun doc_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool
 fun doc_set_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1), active: bool): void
 fun doc_raw_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int): @(int, int)
@@ -186,16 +190,17 @@ fun doc_text{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _): void
 fun doc_load(d: &Doc >> Doc, path: string): bool
 fun doc_load_checked(d: &Doc >> Doc, path: string): bool
 (* The save family: 1 when the text was written, else 0 (a failure is logged). *)
-fun doc_save{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): int
-fun doc_save_vfs{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): int
-fun doc_save_physical{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): int
+fun doc_save{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): [r:nat | r <= 1] int(r)
+fun doc_save_vfs{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): [r:nat | r <= 1] int(r)
+fun doc_save_physical{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): [r:nat | r <= 1] int(r)
 fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
-(* Line geometry: the start offset of line i (0 for a line outside the table), its
-   y and its step. Plain int: the layout table stores them as unconstrained words.
-   doc_line_of is the line holding off (0 before the first newline). *)
-fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_line_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
-fun doc_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+(* Line geometry: the start offset of line i (0 for a line outside the table; a
+   negative stored word is reported and read as 0), its y and its step (the layout
+   table rejects a negative put). doc_line_of is the line holding off (0 before the
+   first newline). *)
+fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
+fun doc_line_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [y:nat] int(y)
+fun doc_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
 fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): [l:nat] int(l)
 fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, until: lint): void
 fun doc_set_flash_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, start: int, finish: int, until: lint): void
@@ -232,9 +237,9 @@ fun doc_compute_foldability{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_toggle{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
 fun doc_toggle_deep{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
 fun doc_toggle_task(d: &Doc >> Doc, i: int): void
-(* The end / body start offset of a foldable node: plain int positions. *)
-fun doc_node_fold_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
-fun doc_node_fold_body_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+(* The end / body start offset of a foldable node: line starts or the text length, so naturals. *)
+fun doc_node_fold_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [e:nat] int(e)
+fun doc_node_fold_body_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [e:nat] int(e)
 fun fold_has{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): bool
 fun fold_add{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void
 fun fold_del{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void
@@ -251,8 +256,8 @@ typedef DocRegion = @{owner= int, fend= int, offset= int, kind= int}
    the miss. *)
 fun doc_region_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1), idx: int): Option_vt(DocRegion)
 fun folds_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, del_bytes: int, ins_bytes: int): void
-(* The parsed span in bytes (plain int: stored by the parser, 0 before a parse). *)
-fun doc_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+(* The parsed span in bytes (ByteOffset: stored by the parser through doc_set_span unchecked, 0 before a parse). *)
+fun doc_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ByteOffset
 fun doc_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void
 fun lines_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, oldlen: int, newlen: int): void
 (* The wrap width in columns: the cached one, or 80 when none is cached. *)
@@ -260,13 +265,16 @@ fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:pos] int(w)
 (* The code points in [st, en) (0 for an empty range). *)
 fun doc_codepoints{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): [c:nat] int(c)
 (* The offset k code points after st, stopping at en or the end of the text; st
-   itself when k <= 0. Plain int: the offset of an arbitrary start. *)
-fun doc_advance_cps{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, k: int): int
-(* Pixel geometry of the text column: plain int, arithmetic on the given sizes. *)
-fun column_w(avail: int): int
-fun column_x(pane: int, avail: int): int
-fun readable_col_w(avail: int, lh: int): int
-fun readable_col_x(pane: int, avail: int, lh: int): int
+   itself when k <= 0. ByteOffset: it echoes a caller's arbitrary start, which can be negative. *)
+fun doc_advance_cps{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, k: int): ByteOffset
+(* Pixel geometry of the text column, arithmetic on the caller's plain-int sizes. The width is at most 850
+   (the avail itself below 720); the x is ScreenX (the pane x plus half the slack, negative when the pane is
+   left of the screen) and readable_col_w is a PixelDelta (a width that follows a possibly negative avail and
+   the unbounded line height lh, so no bound is provable). *)
+fun column_w(avail: int): [w:int | w <= 850] int(w)
+fun column_x(pane: int, avail: int): ScreenX
+fun readable_col_w(avail: int, lh: int): PixelDelta
+fun readable_col_x(pane: int, avail: int, lh: int): ScreenX
 (* 1 when every self-test check passed, else 0. *)
-fun doc_selftest(fixture_root: string): int
+fun doc_selftest(fixture_root: string): [r:nat | r <= 1] int(r)
 fun doc_fold_dump(path: string): void

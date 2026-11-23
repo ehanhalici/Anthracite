@@ -36,11 +36,11 @@ end
    count, which is the table's logical length / 4) has no start: 0, as the
    interface documents. The word is read under 4*i + 4 <= the logical length,
    which the owner type bounds by the capacity. *)
-fun line_word_in{c:nat}(lines: !BufN(c), i: int): int = let
+fun line_word_in{c:nat}(lines: !BufN(c), i: int): [s:nat] int(s) = let
   val m = bufn_len(lines)
   val [k:int] k = airlock_int(i)
 in
-  if k >= 0 then (if 4*k + 4 <= m then bufn_get32(lines, k) else 0) else 0
+  if k >= 0 then (if 4*k + 4 <= m then stored_nat("line_start", bufn_get32(lines, k)) else 0) else 0
 end
 
 implement doc_line_start(d, i) =

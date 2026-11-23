@@ -13,7 +13,7 @@ in
 end
 
 implement doc_layout_heading_padding(d, start, stop, node_count, line_height) =
-  line_heading_pad(d, start, stop, node_count, line_height)
+  stored_nat("heading_padding", line_heading_pad(d, start, stop, node_count, line_height))
 
 fun reparse(d: &Doc >> Doc, at: int, oldlen: int): void = let
   val curlen = d_len(d)

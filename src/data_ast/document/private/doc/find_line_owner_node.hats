@@ -181,7 +181,7 @@ in
 end
 
 implement doc_layout_widget_height(d, start, stop, node_count) =
-  widget_h(d, start, stop, node_count, 0)
+  stored_nat("widget_height", widget_h(d, start, stop, node_count, 0))
 
 fun line_heading_extra(k: NodeKind, lh: int): int =
   if is_kind(k, KH1) then iadd(idiv(imul(lh, 3), 4), 24)

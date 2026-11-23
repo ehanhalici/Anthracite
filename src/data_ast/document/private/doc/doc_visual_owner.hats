@@ -26,8 +26,8 @@ fun visual_current{b:bool}(slot: !option_vt(VisualRows,b),version: int): bool = 
 implement doc_visual_active(d) = case+ d of | @DOC(s) => let
   val active=visual_current(s.visual,s.ver) prval ()=fold@(d)
 in active end
-fun visual_width{b:bool}(slot: !option_vt(VisualRows,b)): int = case+ slot of
-  | None_vt() => 0 | Some_vt(rows) => let val+ VisualRows(t,m,l,data,n,key,plans)=rows in key.width end
+fun visual_width{b:bool}(slot: !option_vt(VisualRows,b)): [w:nat] int(w) = case+ slot of
+  | None_vt() => 0 | Some_vt(rows) => let val+ VisualRows(t,m,l,data,n,key,plans)=rows in stored_nat("visual_width",key.width) end
 implement doc_visual_width(d) = case+ d of | @DOC(s) => let
   val width=visual_width(s.visual) prval ()=fold@(d)
 in width end
