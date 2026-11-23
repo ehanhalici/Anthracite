@@ -28,9 +28,9 @@ typedef OtFeatureVariationRecord = @{
   substTable=OtChild
 }
 
-typedef OtFeatureVariationsInfo = @{
+typedef OtFeatureVariationsInfo = [n:nat] @{
   span=OtSpan,
-  count=int
+  count=int(n)
 }
 
 datavtype OtFeatureVariationsRead =

@@ -48,5 +48,8 @@ implement ot_condition_set_eval(b, child, coords, axisCount) = case+ child.kind 
       val span = child.span
     in if ilt(span.length, 2) then false else let
       val count = ot_u16(b, span, 0)
-    in if ilt(span.length, iadd(2, imul(count, 4))) then false
-      else all_conditions(airlock_nat(count), b, span, coords, axisCount, 0) end end
+    in if count < 0 then let
+      val ()=println!("event=condition_set status=rejected reason=negative_count")
+    in false end
+      else if ilt(span.length, iadd(2, imul(count, 4))) then false
+      else all_conditions(count, b, span, coords, axisCount, 0) end end

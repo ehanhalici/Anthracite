@@ -18,7 +18,8 @@ implement ot_feature_variations_parse(b, span) =
     then FeatureVariationsRejected(ot_error(OtFormat(), span))
   else let
     val count = ot_u32(b, span, 4)
-  in if ilt(count, 0) orelse not(ot_rows_fit(span, 8, count, 8))
+  in if count < 0 then FeatureVariationsRejected(ot_error(OtBounds(), span))
+    else if not(ot_rows_fit(span, 8, count, 8))
     then FeatureVariationsRejected(ot_error(OtBounds(), span))
     else FeatureVariationsAccepted(@{span=span, count=count}) end
 
@@ -33,8 +34,11 @@ fun validate_lookups {n:nat} .<n>. (
 fun validate_alt_feature(b: !Buf, s: OtSpan, lookups: int): bool =
   if ilt(s.length, 4) then false else let
     val count = ot_u16(b, s, 2)
-  in if ilt(s.length, iadd(4, imul(count, 2))) then false
-    else validate_lookups(airlock_nat(count), b, s, lookups, 0) end
+  in if count < 0 then let
+    val ()=println!("event=feature_variations status=rejected reason=negative_alternate_count")
+  in false end
+    else if ilt(s.length, iadd(4, imul(count, 2))) then false
+    else validate_lookups(count, b, s, lookups, 0) end
 
 fun validate_subst_records {n:nat} .<n>. (
   n: int(n), b: !Buf, s: OtSpan, features: int, lookups: int, floor: int, i: int
@@ -56,8 +60,11 @@ fun validate_subst_table(b: !Buf, s: OtSpan, features: int, lookups: int): bool 
   else let
     val count = ot_u16(b, s, 4)
     val floor = iadd(6, imul(count, 6))
-  in if ilt(s.length, floor) then false
-    else validate_subst_records(airlock_nat(count), b, s, features, lookups, floor, 0) end
+  in if count < 0 then let
+    val ()=println!("event=feature_variations status=rejected reason=negative_substitution_count")
+  in false end
+    else if ilt(s.length, floor) then false
+    else validate_subst_records(count, b, s, features, lookups, floor, 0) end
 
 fun validate_condition(b: !Buf, s: OtSpan): bool =
   if ilt(s.length, 8) then false else let
@@ -81,8 +88,11 @@ fun validate_condition_set(b: !Buf, s: OtSpan): bool =
   if ilt(s.length, 2) then false else let
     val count = ot_u16(b, s, 0)
     val floor = iadd(2, imul(count, 4))
-  in if ilt(s.length, floor) then false
-    else validate_conditions(airlock_nat(count), b, s, floor, 0) end
+  in if count < 0 then let
+    val ()=println!("event=feature_variations status=rejected reason=negative_condition_count")
+  in false end
+    else if ilt(s.length, floor) then false
+    else validate_conditions(count, b, s, floor, 0) end
 
 fun cset_valid(b: !Buf, cset: OtChild): bool = case+ cset.kind of
   | ChildMissing() => true
@@ -116,4 +126,4 @@ implement ot_feature_variations_validate(b, info, remaining) =
     in case+ ot_feature_variations_parse(b, span) of
       | ~FeatureVariationsRejected(e) => Some_vt(e)
       | ~FeatureVariationsAccepted(vinfo) =>
-          validate_variation_records(airlock_nat(vinfo.count), b, span, vinfo.count, info, 0) end
+          validate_variation_records(vinfo.count, b, span, vinfo.count, info, 0) end
