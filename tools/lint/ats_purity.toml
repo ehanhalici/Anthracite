@@ -148,6 +148,12 @@ files = [
 # an in-place walk (&T >> _ with fold@) or a fixed arena instead.
 # List the current ones: ats_purity.py --list-non-tail
 [[bounded_recursion]]
+file = "src/data_ast/parser/block/private/blk_parse/parse_fenced_code.hats"
+names = ["callout_body_lines_at"]
+bound = "MAX_BLOCK_DEPTH = 12 (nested callouts)"
+reason = "A callout nested in a callout recurses once for its body lines (the sibling lines continue as a tail call); the level grows by one per nesting and nesting stops at MAX_BLOCK_DEPTH."
+
+[[bounded_recursion]]
 file = "src/data_font/resources/font_geometry.dats"
 names = ["quad_subdiv"]
 bound = "4 (static metric d)"

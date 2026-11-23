@@ -197,14 +197,14 @@ fun code_add_children{t,p,fl,le:nat | p + fl <= le; le <= t}(
   d: &DocText(t) >> DocText(t), c_node: int, p: int(p), flen: int(fl), le: int(le), ln_end: int,
   found: bool, c_st: int, c_en: int, code_end: int
 ): void = let
-  val m1 = doc_node_add(d, KMark, p, iadd(p, flen), c_node, ~1, 0, 0)
+  val m1 = doc_node_add(d, KMark, p, iadd(p, flen), c_node, ~1, 0, FL_LINE_HIDDEN)
   val info_st = skip_spaces(d, p + flen, le)
   val info_en = find_word_end(d, info_st, le)
-  val m_last = (if igt(info_en, info_st) then doc_node_add(d, KInfo, info_st, info_en, c_node, m1, 0, 0) else m1)
+  val m_last = (if igt(info_en, info_st) then doc_node_add(d, KInfo, info_st, info_en, c_node, m1, 0, FL_READ_HIDDEN) else m1)
   val raw_st = ln_end
   val raw_en = (if found andalso igt(c_st, 0) then isub(c_st, 1) else code_end)
   val m_last2 = (if igt(raw_en, raw_st) then doc_node_add(d, KRaw, raw_st, raw_en, c_node, m_last, 0, 0) else m_last)
-  val _ = (if found then doc_node_add(d, KMark, c_st, c_en, c_node, m_last2, 0, 0) else ~1)
+  val _ = (if found then doc_node_add(d, KMark, c_st, c_en, c_node, m_last2, 0, FL_LINE_HIDDEN) else ~1)
   val () = doc_node_close(d, c_node, code_end, raw_st, raw_en)
 in
 end

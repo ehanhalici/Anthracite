@@ -69,6 +69,29 @@ implement main0() = let
     "Para[0,46](HtmlInline[0,46](Mark[0,9] Mark[9,18] Text[18,20] Mark[20,30] Raw[30,36] Mark[36,46]))")
   + check("cumle[^1] ve ^[satir ici *a*] [^ bos] [^] ^[ ^[x\n",
     "Para[0,48](Text[0,5] FnInline[5,9](Mark[5,7] Raw[7,8] Mark[8,9]) Text[9,13] FnInline[13,29](Mark[13,15] Text[15,25] Italic[25,28](Mark[25,26] Text[26,27] Mark[27,28]) Mark[28,29]) Text[29,48])")
+  (* Setext: "=" is H1, "--" after a text line is H2 (the node spans both lines, the underline is its mark);
+     after a blank line "---" is a rule. *)
+  + check("Alt baslik\n==========\n\nH2 baslik\n---\n\nmetin\n\n---\n",
+    "H1[0,21](Text[0,10] Mark[11,21]) H2[23,36](Text[23,32] Mark[33,36]) Para[38,43](Text[38,43]) Hr[45,48]")
+  (* ">> x" and "> > x" are a quote inside a quote. *)
+  + check("> bir\n>> iki\n> > uc\n",
+    "Quote[0,5](Para[2,5](Text[2,5])) Quote[6,12](Quote[7,12](Para[9,12](Text[9,12]))) Quote[13,19](Quote[15,19](Para[17,19](Text[17,19])))")
+  (* Callouts: head (marks, type, title), body paragraphs; a body line with one more marker is a nested
+     quote, or a nested callout when it opens with "[!". *)
+  + check("> [!note] Baslik\n> govde **kalin**\n\n> [!quote]\n> alinti\n> > [!example]- ic\n> > ic govde\n> > > derin\n> sonra\n",
+    "Callout[0,34](CalloutHead[2,16](Mark[2,4] Info[4,8] Mark[8,10] Text[10,16]) Para[19,34](Text[19,25] Bold[25,34](Mark[25,27] Text[27,32] Mark[32,34]))) Callout[36,107](CalloutHead[38,46](Mark[38,40] Info[40,45] Mark[45,46]) Para[49,55](Text[49,55]) Callout[56,99](CalloutHead[60,74](Mark[60,62] Info[62,69] Mark[69,72] Text[72,74]) Para[79,87](Text[79,87]) Quote[92,99](Para[94,99](Text[94,99]))) Para[102,107](Text[102,107]))")
+  (* "%%" alone opens a comment block ending at the next line ending in "%%": one node, a child per line. *)
+  + check("%%\ngizli\n\nyorum\n%%\nson\n",
+    "Directive[0,18](Mark[0,2] Raw[3,8] Raw[10,15] Mark[16,18]) Para[19,22](Text[19,22])")
+  (* A block id alone on its line is a paragraph holding the id; "^x y" is text. *)
+  + check("para\n^blok-1\n\n^x y\n",
+    "Para[0,4](Text[0,4]) Para[5,12](BlockId[5,12]) Para[14,18](Text[14,18])")
+  (* "$$" alone opens a display math block; a closed "$$ x $$" stays an inline widget. *)
+  + check("$$\n\\frac{a}{b}\n$$\n\n$$ x $$\n\n$$ a\nb $$\n",
+    "Mathb[0,17](Mark[0,2] Raw[3,14] Mark[15,17]) Para[19,26](Mathb[19,26](Mark[19,21] Raw[21,24] Mark[24,26])) Mathb[28,37](Mark[28,30] Raw[30,32] Raw[33,35] Mark[35,37])")
+  (* The fence info stays in the tree (read view hides it by flag). *)
+  + check("```python\nx = 1\n```\n",
+    "Code[0,19](Mark[0,3] Info[3,9] Raw[10,15] Mark[16,19])")
   val ok=ieq(errors,0) andalso ieq(before,mem_live())
   val ()=println!("event=ast_dump_golden errors=",errors," ok=",ok)
 in if ok then () else exit(1) end

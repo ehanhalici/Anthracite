@@ -53,7 +53,7 @@ def section(rng: random.Random, i: int) -> str:
                   for _ in range(4)]
         parts.append("")
     elif kind == 2:
-        parts += ["$$", r"\sum_{k=1}^{n} \frac{x_k^2}{\sqrt{k}} = \int_0^1 f(t)\,dt", "$$",
+        parts += ["$$", r"x = y + z", "$$",
                   f"Satır içi $a^2+b^2=c^2$ {sentence(rng, 6)}", ""]
     elif kind == 3:
         parts += ["```c", "for (int i = 0; i < n; ++i) {", "  sum += values[i] * i;", "}",

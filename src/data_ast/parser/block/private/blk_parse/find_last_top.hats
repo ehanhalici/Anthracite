@@ -126,6 +126,21 @@ fun ast_reparse_do{tD1:nat}(
 in
 end
 
+(* A text line followed by an underline is one block (a setext heading), so an
+   edit in the line after a block can change that block: the parse starts one
+   top-level node earlier. p_top/c_top are the node before and the node at the
+   edit; they move back by one node when there is one. *)
+fun step_back_top{n,t:nat}(d: !DocOf(n, t), p_top: &int >> _, c_top: &int >> _): void =
+  case+ node_ix(doc_node_count(d), p_top) of
+  | ~None_vt() => ()
+  | ~Some_vt(pk) => let
+      var pp: int = ~1
+      var cc: int = ~1
+      val () = find_top(d, doc_node_start_at(d, pk), pp, cc)
+    in
+      if ige(cc, 0) then (p_top := pp; c_top := cc) else ()
+    end
+
 implement ast_reparse_v2(d, at, oldlen, newlen) = let
   val t0 = performance_now_ns()
   val is_md = doc_is_md(d)
@@ -139,6 +154,7 @@ implement ast_reparse_v2(d, at, oldlen, newlen) = let
         var p_top: int = ~1
         var c_top: int = ~1
         val () = find_top(d, at, p_top, c_top)
+        val () = if ige(c_top, 0) then step_back_top(d, p_top, c_top) else ()
       in
         if ilt(c_top, 0) then ast_parse_all(d)
         else (

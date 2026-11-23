@@ -4,9 +4,11 @@
 #include "common.hats"
 
 staload "airlock.sats"
+staload "mem.sats"
 staload "core_runtime/performance.sats"
 staload "flag.sats"
 staload "data_ast/document/doc.sats"
+staload "data_ast/syntax/ast.sats"
 staload "data_ast/layout/layout_internal.sats"
 staload "data_ast/layout/doc_visual.sats"
 macdef MATH_BLOCK_PADDING_PIXELS = 12
@@ -79,6 +81,22 @@ fun line_scan_extras{n,t:nat}(
   | ~None_vt() => @(0, 0)
   | ~Some_vt(c) => line_scan_extras_at(d, n, c, st, en, lh, is_read, 0, 0)
 
+(* Does a node starting in [st, en) carry FL_LINE_HIDDEN (a fence, a setext underline,
+   a comment or math block line, a standalone block id)? The read view gives
+   such a line no height. *)
+fun line_hidden_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
+  d: !DocOf(n, t), n: int(n), i: int(i), en: int
+): bool =
+  if i >= n then false
+  else if doc_node_start_at(d, i) >= en then false
+  else if ine(anth_iand(doc_node_flags_at(d, i), FL_LINE_HIDDEN), 0) then true
+  else line_hidden_scan(d, n, i + 1, en)
+
+fun line_hidden_flag{n,t:nat}(d: !DocOf(n, t), n: int(n), i: int, en: int): bool =
+  case+ node_ix(n, i) of
+  | ~None_vt() => false
+  | ~Some_vt(c) => line_hidden_scan(d, n, c, en)
+
 fun line_calc_step{n,t:nat}(d: !DocOf(n, t), line: int, nn: int(n), lh: int, is_read: int, wc: int, cur: &int >> _): int = let
   val hid = doc_is_line_hidden(d, line)
 in
@@ -89,11 +107,13 @@ in
     val rows = line_source_rows(d, line, wc)
     val () = cur := advance_node_cursor(d, nn, cur, st)
     val prev_line = (if doc_line_is_preview(d, is_read, line) then 1 else 0) : int
+    val vanishes = ieq(prev_line, 1) andalso line_hidden_flag(d, nn, cur, en)
     val @(extra, hpad) = line_scan_extras(d, nn, cur, st, en, lh, prev_line)
     val hk = if ieq(prev_line, 1) then doc_line_heading_kind(d, line) else KNone
     val @(snum, sden) = doc_heading_scale_of(hk)
   in
-    if ieq(prev_line, 1) andalso igt(extra, 0) then
+    if vanishes then 0
+    else if ieq(prev_line, 1) andalso igt(extra, 0) then
       iadd(extra, hpad)
     else if ieq(prev_line, 1) andalso igt(snum, sden) then let
       val scaled_lh = imax(lh, idiv(imul(lh, snum), sden))

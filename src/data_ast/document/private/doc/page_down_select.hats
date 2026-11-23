@@ -83,12 +83,27 @@ in
   fold_apply(d)
 end
 
+(* A callout written "[!type]-" starts folded: its fold is the line offset the
+   region table keys it by. *)
+fun fold_closed_callouts{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): void =
+  if i >= n then ()
+  else let
+    val () = if is_kind(doc_node_kind_at(d, i), KCallout) andalso ieq(doc_node_aux_at(d, i), 2)
+      then fold_add(d, doc_line_start(d, doc_line_of(d, doc_node_start_at(d, i)))) else ()
+  in
+    fold_closed_callouts(d, n, i + 1)
+  end
+
+fun fold_closed_callouts_all{n,t:nat}(d: !DocOf(n, t)): void = fold_closed_callouts(d, doc_node_count(d), 0)
+
 fun replace_all(d: &Doc >> Doc, src: !Buf, n: int): void = let
   val () = put_uhist(d, HNil())
   val () = put_rhist(d, HNil())
   val () = fold_clear(d)
+  val () = replace_all_raw(d, src, n)
+  val () = fold_closed_callouts_all(d)
 in
-  replace_all_raw(d, src, n)
+  fold_apply(d)
 end
 
 fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: int): void = let

@@ -46,23 +46,40 @@ in
   end else ()
 end
 
+(* One quote line at the marker p (a ">"): its content is a paragraph, or the next
+   quote level when it starts with another marker (">> x" and "> > x" are a
+   quote inside a quote). The node closes with its content start. *)
+fun quote_fill{t,p,le:nat | p < le; le <= t} .<le-p>. (
+  d: &DocText(t) >> DocText(t), q_node: int, p: int(p), le: int(le), depth: int
+): void = let
+  val content_st = skip_byte(d, p + 1, le, CHAR_SPACE)
+in
+  if content_st < le then (
+    if ieq(doc_byte_at(d, content_st), CHAR_GT) andalso ilt(depth, MAX_BLOCK_DEPTH) then let
+      val inner = doc_node_add(d, KQuote, content_st, le, q_node, ~1, 0, 0)
+      val () = if ige(inner, 0) then quote_fill(d, inner, content_st, le, iadd(depth, 1)) else ()
+    in
+      doc_node_close(d, q_node, le, content_st, le)
+    end else let
+      val p_child = doc_node_add(d, KPara, content_st, le, q_node, ~1, 0, 0)
+      val () = if ige(p_child, 0) then let
+        var sib: int = ~1
+        val () = inl_parse_depth(d, p_child, content_st, le, 0, sib)
+        val () = doc_node_close(d, p_child, le, content_st, le)
+      in
+      end else ()
+    in
+      doc_node_close(d, q_node, le, content_st, le)
+    end
+  ) else doc_node_close(d, q_node, le, content_st, le)
+end
+
 fun parse_quote{t,p,le:nat | p < le; le <= t}(
   d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int, le: int(le), p: int(p)
 ): void = let
   val q_node = add_child_node(d, stk, KQuote, ls, le, 0, 0)
 in
-  if ige(q_node, 0) then let
-    val content_st = skip_byte(d, p + 1, le, CHAR_SPACE)
-    val p_child = doc_node_add(d, KPara, content_st, le, q_node, ~1, 0, 0)
-    val () = if ige(p_child, 0) then let
-      var sib: int = ~1
-      val () = inl_parse_depth(d, p_child, content_st, le, 0, sib)
-      val () = doc_node_close(d, p_child, le, content_st, le)
-    in
-    end else ()
-    val () = doc_node_close(d, q_node, le, content_st, le)
-  in
-  end else ()
+  if ige(q_node, 0) then quote_fill(d, q_node, p, le, 1) else ()
 end
 
 fun parse_callout_name_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): [q:nat | p <= q; q <= e] int(q) =
@@ -104,7 +121,8 @@ fun callout_add_head{t,m2,le:nat | m2 <= le; le <= t}(
 ): int = let
   val head = doc_node_add(d, KCalloutHead, p, le, c_node, ~1, 0, 0)
   val m1 = doc_node_add(d, KMark, p, t_st, head, ~1, 0, 0)
-  val info = doc_node_add(d, KInfo, t_st, t_en, head, m1, 0, 0)
+  (* A title replaces the type name; without one the type is the title. *)
+  val info = doc_node_add(d, KInfo, t_st, t_en, head, m1, 0, (if m2_en < le then FL_READ_HIDDEN else 0))
   val m2 = doc_node_add(d, KMark, t_en, m2_en, head, info, 0, 0)
   val () = if m2_en < le then let
     var sib: int = m2
@@ -129,34 +147,107 @@ fun callout_add_body{t,s,f:nat | s <= f; f <= t}(
     end else ()
   in if ige(body_p, 0) then body_p else previous end else previous
 
-(* The start of the quote line's content after "> " (the space optional), or None
-   when the line is not a quote line. *)
-fun callout_body_start{n,t,s,f:nat | s <= f; f <= t}(
-  d: !DocOf(n, t), start: int(s), finish: int(f)
-): Option_vt([c:nat | s <= c; c <= f] int(c)) = let
-  var columns: int = 0
-  val position = indent_cols(d, start, finish, columns)
+(* The start of the quote line's content after level markers ">" (each with its
+   optional space), or None when the line has fewer than level markers. *)
+fun quote_content_at{n,t,s,f,k:nat | s <= f; f <= t} .<k>. (
+  d: !DocOf(n, t), start: int(s), finish: int(f), level: int(k)
+): Option_vt([c:nat | s <= c; c <= f] int(c)) =
+  if level = 0 then Some_vt(start)
+  else let
+    var columns: int = 0
+    val position = indent_cols(d, start, finish, columns)
+  in
+    if position < finish then (
+      if ieq(doc_byte_at(d, position), CHAR_GT)
+      then quote_content_at(d, skip_byte(d, position + 1, finish, CHAR_SPACE), finish, level - 1)
+      else None_vt()
+    ) else None_vt()
+  end
+
+(* The fold marker of the head at p ("[!type]-" folds, "[!type]+" opens): 0, 1 or 2. *)
+fun callout_fold_aux{n,t,p,e:nat | p + 4 <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): int = let
+  var fold_aux: int = 0
+  val type_en = parse_callout_name(d, p + 2, le)
+  val _ = callout_fold_check(d, le, type_en, fold_aux)
 in
-  if position < finish then (
-    if ieq(doc_byte_at(d, position), CHAR_GT) then Some_vt(skip_byte(d, position + 1, finish, CHAR_SPACE))
-    else None_vt()
-  ) else None_vt()
+  fold_aux
 end
 
-(* One quote line per step; each starts strictly after the one before it, so
-   t - line falls. It returns the line it stopped at, line <= q <= t. *)
-fun callout_body_lines_at{t,line:nat | line <= t} .<t-line>. (
-  d: &DocText(t) >> DocText(t), tl: int(t), node: int, line: int(line), previous: int, finish: &int >> _
+(* Head node of the callout from the "[!" at p. *)
+fun callout_make_head{t,p,le:nat | p + 4 <= le; le <= t}(
+  d: &DocText(t) >> DocText(t), c_node: int, p: int(p), le: int(le)
+): int = let
+  val type_st = p + 2
+  val type_en = parse_callout_name(d, type_st, le)
+  var fold_aux: int = 0
+  val mark_end = callout_fold_check(d, le, type_en, fold_aux)
+  val mark2_en = skip_space_tab(d, mark_end, le)
+in
+  callout_add_head(d, c_node, p, le, type_st, type_en, mark2_en)
+end
+
+(* The content start after a quote marker at p, or None when p is not one. *)
+fun marker_content{n,t,p,e:nat | p <= e; e <= t}(
+  d: !DocOf(n, t), p: int(p), le: int(e)
+): Option_vt([c:nat | p + 1 <= c; c <= e] int(c)) =
+  if p < le then (
+    if ieq(doc_byte_at(d, p), CHAR_GT) then Some_vt(skip_byte(d, p + 1, le, CHAR_SPACE)) else None_vt()
+  ) else None_vt()
+
+(* p when a callout head ("[!" and a type name) starts there. *)
+fun callout_head_at{n,t,p,e:nat | p <= e; e <= t}(
+  d: !DocOf(n, t), p: int(p), le: int(e), room: bool
+): Option_vt([m:nat | m == p; p + 4 <= e] int(m)) =
+  if room then (
+    if p + 3 < le then (if is_callout_head(d, p, le) then Some_vt(p) else None_vt()) else None_vt()
+  ) else None_vt()
+
+(* The callout node c_node holds the head line (the "[!" at p) and then the body
+   lines at nesting level (the number of markers the head line consumed). A body
+   line with one more marker is a quote, or a callout when it opens with "[!",
+   inside this one. It returns the line the body stopped at. *)
+fun callout_body_lines_at{t,line,k:nat | line <= t} .<t-line>. (
+  d: &DocText(t) >> DocText(t), tl: int(t), node: int, line: int(line), previous: int, finish: &int >> _, level: int(k)
 ): [q:int | line <= q; q <= t] int(q) =
   if line < tl then let
     val line_finish = line_end_at(d, line, line, tl)
-  in case+ callout_body_start(d, line, line_finish) of
+  in case+ quote_content_at(d, line, line_finish, level) of
   | ~None_vt() => line
   | ~Some_vt(content) => let
-      val sibling = callout_add_body(d, node, previous, content, line_finish)
-      val () = finish := line_finish
       val line_after = line_next_lt(d, line, tl)
-    in callout_body_lines_at(d, tl, node, line_after, sibling, finish) end
+      var columns: int = 0
+      val gt = indent_cols(d, content, line_finish, columns)
+    in
+      case+ marker_content(d, gt, line_finish) of
+      | ~Some_vt(inner) =>
+        (case+ callout_head_at(d, inner, line_finish, ilt(level, MAX_BLOCK_DEPTH)) of
+        | ~Some_vt(head_at) => let
+            val aux = callout_fold_aux(d, head_at, line_finish)
+            val nested = doc_node_add(d, KCallout, line, line_finish, node, previous, aux, 0)
+            val () = finish := line_finish
+          in
+            if ige(nested, 0) then let
+              var nested_end: int = line_finish
+              val head = callout_make_head(d, nested, head_at, line_finish)
+              val next_line = callout_body_lines_at(d, tl, nested, line_after, head, nested_end, level + 1)
+              val () = doc_node_close(d, nested, nested_end, head_at, nested_end)
+              val () = finish := imax(finish, nested_end)
+            in
+              callout_body_lines_at(d, tl, node, next_line, nested, finish, level)
+            end else line_after
+          end
+        | ~None_vt() => let
+            val q = doc_node_add(d, KQuote, gt, line_finish, node, previous, 0, 0)
+            val () = finish := line_finish
+            val () = if ige(q, 0) then quote_fill(d, q, gt, line_finish, iadd(level, 1)) else ()
+          in
+            if ige(q, 0) then callout_body_lines_at(d, tl, node, line_after, q, finish, level) else line_after
+          end)
+      | ~None_vt() => let
+        val sibling = callout_add_body(d, node, previous, content, line_finish)
+        val () = finish := line_finish
+      in callout_body_lines_at(d, tl, node, line_after, sibling, finish, level) end
+    end
   end
   else line
 
@@ -164,17 +255,13 @@ fun callout_body_lines_at{t,line:nat | line <= t} .<t-line>. (
 fun parse_callout_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; p + 4 <= le; le <= t}(
   d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int(cur), le: int(le), p: int(p), nxt: int(nxt), tl: int(t)
 ): blk_end(cur, t) = let
-  val type_st = p + 2
-  val type_en = parse_callout_name(d, type_st, le)
-  var fold_aux: int = 0
-  val mark_end = callout_fold_check(d, le, type_en, fold_aux)
-  val mark2_en = skip_space_tab(d, mark_end, le)
+  val fold_aux = callout_fold_aux(d, p, le)
   var callout_end: int = le
   val c_node = add_child_node(d, stk, KCallout, ls, le, fold_aux, 0)
 in
   if ige(c_node, 0) then let
-    val head = callout_add_head(d, c_node, p, le, type_st, type_en, mark2_en)
-    val next_line = callout_body_lines_at(d, tl, c_node, nxt, head, callout_end)
+    val head = callout_make_head(d, c_node, p, le)
+    val next_line = callout_body_lines_at(d, tl, c_node, nxt, head, callout_end, 1)
     val () = doc_node_close(d, c_node, callout_end, p, callout_end)
   in
     next_line

@@ -105,8 +105,9 @@ fun ast_style_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), nn: int
           val fl = doc_node_flags_at(d, c)
           val bit = lor_int(style_bit(k), flag_style(fl))
           val err_bit = (if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
+          val header_bit = (if is_kind(k, KTableRow) andalso iand(fl, FL_HEADER_ROW) != 0 then STYLE_BOLD else 0)
           val p = doc_node_parent_at(d, c)
-          val n_acc = lor_int(acc, lor_int(bit, err_bit))
+          val n_acc = lor_int(acc, lor_int(bit, lor_int(err_bit, header_bit)))
         in
           ast_style_left(left - 1, d, nn, p, n_acc)
         end

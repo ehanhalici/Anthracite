@@ -29,6 +29,9 @@ macdef FL_UNDERLINE = 32768
 macdef FL_KBD = 65536
 macdef FL_SUB = 131072
 macdef FL_SUP = 262144
+(* The line starting this node vanishes in read view (a fence, a setext underline,
+   a comment or math block line, a standalone block id): zero height. *)
+macdef FL_LINE_HIDDEN = 524288
 
 macdef STYLE_BOLD = 1
 macdef STYLE_ITALIC = 2
