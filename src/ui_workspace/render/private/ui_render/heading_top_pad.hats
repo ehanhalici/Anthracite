@@ -98,7 +98,7 @@ fun draw_image_quad(f: !Font, r: !Rend, c: &Cache >> _, shown: !Buf, colw: int, 
   val dw = calc_image_dw(iw, req_w, colw)
   val dh = (if igt(h, 0) then h else calc_image_dh(ih, iw, req_h, dw))
 in
-  if ine(texture_is_valid(tex), 0) then rend_quad(r, tex, ShadeRgba, colx, y, dw, dh, 0.0, 0.0, 1.0, 1.0, col_white())
+  if texture_is_valid(tex) then rend_quad(r, tex, ShadeRgba, colx, y, dw, dh, 0.0, 0.0, 1.0, 1.0, col_white())
   else draw_missing_image(f, r, shown, colx, y, dh)
 end
 

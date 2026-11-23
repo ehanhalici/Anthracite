@@ -10,7 +10,7 @@ fun has_esc_run{m:nat}{n,i:nat | n <= m; i <= n} .<n-i>. (b: !BufN(m), n: int(n)
    An n beyond the capacity is rejected like an escape byte (result 0). *)
 fun compact_loop{m:nat}{n,r,w:nat | n <= m; w <= r; r <= n} .<n-r>. (
   b: !BufN(m), n: int(n), r: int(r), w: int(w)
-) : int =
+) : [w2:nat] int(w2) =
   if r < n then let
     val byte = bufn_get(b, r)
     val keep = (ige(byte, CHAR_SPACE) andalso ine(byte, CHAR_DEL)) orelse ieq(byte, CHAR_TAB) orelse ieq(byte, CHAR_LF)
@@ -23,13 +23,18 @@ fun compact_loop{m:nat}{n,r,w:nat | n <= m; w <= r; r <= n} .<n-r>. (
   end
   else w
 
-fun compact_in{m:nat}(b: !BufN(m), n0: int): int = let
+(* A rejected input (negative or beyond the capacity: the C side reported it, or an
+   escape byte) is logged and yields the empty result 0, never a clamped count. *)
+fun compact_in{m:nat}(b: !BufN(m), n0: int): [w:nat] int(w) = let
   val n = airlock_int(n0)
   val cap = bufn_capacity(b)
 in
   if n >= 0 then
-    (if n <= cap then (if has_esc_run(b, n, 0) then 0 else compact_loop(b, n, 0, 0)) else 0)
-  else 0
+    (if n <= cap then
+      (if has_esc_run(b, n, 0) then let val () = println! ("event=filter_text status=rejected reason=escape_byte length=", n0) in 0 end
+       else compact_loop(b, n, 0, 0))
+     else let val () = println! ("event=filter_text status=rejected reason=beyond_capacity length=", n0) in 0 end)
+  else let val () = println! ("event=filter_text status=rejected reason=negative_length length=", n0) in 0 end
 end
 
 implement filter_text(b, n) = let
@@ -237,5 +242,10 @@ implement view_mode_code(v) = case+ v of
 
 implement view_mode_of_code(n) = if ieq(n, 1) then ViewRead else ViewEdit
 
-implement chrome_topbar_h(line_h) = imax(UI_TOPBAR_HEIGHT, iadd(line_h, 14))
-implement chrome_hdr_h(line_h) = imax(UI_PANE_HEADER_HEIGHT, iadd(line_h, 8))
+implement chrome_topbar_h(line_h) = let
+  val want = airlock_int(iadd(line_h, 14))
+in if want > UI_TOPBAR_HEIGHT then want else UI_TOPBAR_HEIGHT end
+
+implement chrome_hdr_h(line_h) = let
+  val want = airlock_int(iadd(line_h, 8))
+in if want > UI_PANE_HEADER_HEIGHT then want else UI_PANE_HEADER_HEIGHT end

@@ -18,10 +18,15 @@ implement buffer_append_string_if(b, go, s) =
    logical bytes of dst. A range outside the capacity of src appends nothing and is logged. *)
 fun bcat_copy(dst: &Buf >> Buf, src: !Buf, i: int, count: int): void = let
   val at = buf_len(dst)
-  val () = buf_ensure(dst, iadd(iadd(at, count), 1))
-  val () = buf_copy_range(dst, at, src, i, count)
-  val () = buf_extend(dst, airlock_nat(iadd(at, count)))
-in buf_terminate(dst) end
+  val top = airlock_int(iadd(at, count))
+in
+  if top >= 0 then let
+    val () = buf_ensure(dst, iadd(iadd(at, count), 1))
+    val () = buf_copy_range(dst, at, src, i, count)
+    val () = buf_extend(dst, top)
+  in buf_terminate(dst) end
+  else println! ("event=buffer_append status=rejected reason=length_overflow at=", at, " count=", count)
+end
 
 implement buffer_append_range(dst, src, i, n) =
   if ige(i, n) then buffer_preserve(dst)
@@ -46,11 +51,13 @@ fun digits_sub {v:nat} (b: &Buf >> Buf, v: int(v)): void = let
 in if v > 0 then digits_places(11, b, v, digits_place(10, v, 1)) else () end
 
 implement buffer_append_integer(b, n0) = let
-  val n = if ilt(n0, 0) then let val () = buffer_push_byte(b, CHAR_MINUS) in isub(0, n0) end else n0
+  val m = airlock_int(if ilt(n0, 0) then isub(0, n0) else n0)
 in
-  if ieq(n, 0) then buffer_push_byte(b, CHAR_ZERO)
-  else if ige(n, 0) then digits_sub(b, airlock_nat(n))
-  else buffer_preserve(b)
+  if m > 0 then let
+    val () = if ilt(n0, 0) then buffer_push_byte(b, CHAR_MINUS) else ()
+  in digits_sub(b, m) end
+  else if m = 0 then buffer_push_byte(b, CHAR_ZERO)
+  else println! ("event=buffer_append_integer status=rejected reason=negation_overflow value=", n0)
 end
 
 implement buffer_append_range_if(dst, src, i, n, go) =
@@ -81,9 +88,9 @@ implement ends(b, s) = buf_has_str_at(b, isub(buf_len(b), c_strlen(s)), s, false
 implement ends_ci(b, s) = buf_has_str_at(b, isub(buf_len(b), c_strlen(s)), s, true)
 
 implement strip_md_ext(b) = let
-  val n = buf_len(b)
+  val n = airlock_int(buf_len(b))
 in
-  if igt(n, 3) andalso ends_ci(b, ".md") then buf_truncate(b, airlock_nat(isub(n, 3)))
+  if n > 3 then (if ends_ci(b, ".md") then buf_truncate(b, n - 3) else ())
   else ()
 end
 
@@ -119,6 +126,7 @@ implement is_image_file(b) =
   else sniff_image(buffer_c_string(b))
 
 implement draw_s(f, r, x, y, s, c) =
+  (* The drawn width carries no meaning for draw_s: no caller uses it. *)
   seen_int(font_draw(f, r, x, y, c_str_ptr(s), c_strlen(s), c))
 
 implement join2(a, b) = let
@@ -132,14 +140,14 @@ in
   d
 end
 
-implement last_slash(path, i, a) = let
-  val r = buf_rfind_byte(path, airlock_int(i), airlock_int(buf_len(path)), CHAR_SLASH)
+implement last_slash(path) = let
+  val r = buf_rfind_byte(path, 0, airlock_int(buf_len(path)), CHAR_SLASH)
 in
-  if ige(r, 0) then iadd(r, 1) else a
+  if r >= 0 then r + 1 else 0
 end
 
 implement base_name(path, dst) = let
-  val a = last_slash(path, 0, 0)
+  val a = last_slash(path)
   val () = buffer_clear(dst)
 in
   buffer_append_range(dst, path, a, buf_len(path))
@@ -185,5 +193,5 @@ end
 
 implement has_dot_char(b, i) = ige(buf_find_byte(b, airlock_int(i), airlock_int(buf_len(b)), CHAR_DOT), 0)
 
-implement texture_is_valid(t) = anth_u2i(t)
+implement texture_is_valid(t) = ine(anth_u2i(t), 0)
 
