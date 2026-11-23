@@ -13,6 +13,7 @@ staload "os/vault_path.sats"
 (* ---- byte strings in Buf (length = buf_len, NUL kept past the end) ---- *)
 fun cstring(b: &Buf >> _): string = let val () = buf_terminate(b) in buf_cstr(b) end
 fun append_from(dst: &Buf >> _, src: !Buf, start: int): void =
+  (* clamp: an offset at or past the end leaves an empty byte window; the window is clipped to the text *)
   buf_append_at(dst, src, start, imax(0, isub(buf_len(src), start)))
 fun append_string{k:nat} .<k>. (left: int k, dst: &Buf >> _, s: string, i: int): void =
   if left = 0 then () else let val () = buf_push(dst, c_str_byte(s, i)) in append_string(left - 1, dst, s, iadd(i, 1)) end
@@ -95,6 +96,7 @@ in if ptr_is_null(dp) then false else let
 (* ---- depth-bounded search (levels left = d; subdirectories left = k) ---- *)
 fun take_path(subs: !Buf, at: int, dst: &Buf >> _): int = let
   val () = buf_clear(dst) val stop = nul_length(subs, at)
+  (* clamp: the window [at, stop) is empty when stop does not pass at; the byte window is clipped to the text *)
   val () = buf_append_at(dst, subs, at, imax(0, isub(stop, at)))
 in iadd(stop, 1) end
 fun search_dir{d:nat} .<d,1>. (depth: int d, dir: &Buf >> _, target: !Buf, found: &Buf >> _): bool =
