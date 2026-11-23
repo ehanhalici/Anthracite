@@ -5,11 +5,11 @@ staload "data_font/text/private/font_text_dispatch.sats"
 implement font_text_source_rejected() = let
   val () = println!("event=font_text status=failed reason=invalid_source")
 in 0 end
-fun raw_copy(p: ptr,length: int): FontTextSource = let
-  var source=buf_make(length) val ()=buf_append(source,p,airlock_nat(length))
+fun raw_copy{n:nat}(p: ptr,length: int(n)): FontTextSource = let
+  var source=buf_make(length) val ()=buf_append(source,p,length)
 in FontTextSourceReady(source) end
-implement font_text_raw_source(p,length) =
-  if ilt(length,0) then FontTextSourceRejected() else raw_copy(p,length)
+implement font_text_raw_source(p,length) = let val n=airlock_int(length)
+in if n >= 0 then raw_copy(p,n) else FontTextSourceRejected() end
 fun slice_copy(b: !Buf,start: int,length: int): FontTextSource = let
   var source=buf_make(length) val ()=buf_append_at(source,b,start,length)
 in FontTextSourceReady(source) end

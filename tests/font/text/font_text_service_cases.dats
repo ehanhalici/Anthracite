@@ -65,13 +65,18 @@ fun base_direction(f: !Font,s: string,expected: int): int = let val b=bytes(s)
 in errors end
 fun directions(f: !Font): int = base_direction(f,"Türkçe بَّ",0)+base_direction(f,"بَّ Türkçe",1)
   +base_direction(f,"123",0)
+(* A negative length is a visible rejection: the draw answers 0 and the boundary table is the one of an empty text. *)
+fun rejected(f: !Font,r: !Rend): int = let val b=bytes("AB")
+  val drawn=font_draw_at(f,r,20,100,b,0,~1,0xFFFFFFFFu) val flags=font_text_boundaries(f,b,~1)
+  val empty=ieq(buf_cap(flags),1) val ()=buf_free(flags) val ()=buf_free(b)
+in if ieq(drawn,0) andalso empty then 0 else 1 end
 fun failed(f: !Font): int = let val error=font_text_enable(f,@{generated="/missing-native-data",source=c_argv(6)})
 in iadd(missing(error),if font_text_active(f) then 1 else 0) end
 fun loaded(f: !Font,r: !Rend): int = let
   val primary=font_use_file(f,c_argv(3)) and fallback=font_use_fallback_file(f,c_argv(4)) val ()=font_set_px(f,16)
   val location: NativeAssetLocation= @{generated=c_argv(5),source=c_argv(6)}
   val errors=failed(f) val ready=enabled(font_text_enable(f,location))
-in if primary andalso fallback andalso ready then errors+shared(f,r)+changed(f)+scaled(f,r)
+in if primary andalso fallback andalso ready then errors+shared(f,r)+rejected(f,r)+changed(f)+scaled(f,r)
   +repeated(font_text_enable(f,location))+native_text_note_cases(f,r)+tabs(f,r)+directions(f)
   +native_text_cache_cases(f)+native_event_repaint_cases()+native_text_metrics_cases(f)+native_visual_layout_cases(f,r)
   +native_source_edit_cases(f) else errors+1 end
