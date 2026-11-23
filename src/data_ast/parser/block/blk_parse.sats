@@ -10,10 +10,16 @@ fun line_next{n,t,ls:nat | ls <= t}(d: !DocOf(n, t), ls: int(ls)): [q:nat | ls <
 fun indent_cols{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e), cols: &int >> _): [q:nat | p <= q; q <= e] int(q)
 fun is_blank{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): bool
 
-fun blk_parse_until{t:nat}(
-  d: &DocText(t) >> DocText(t), from: int, resync: &Buf >> _, nres: int, delta: int, minpos: int, stk: &Buf >> _,
+(* Parse from the line containing position from (a natural number: the caller
+   parses it once) against the resync table of nres entries. Returns the
+   position the parse stopped at (the text length, or the line a resync hit or
+   a failed parse stopped on); when from lies beyond the text, the parse is
+   rejected (PARSE_TEXT_RANGE, logged) and from is returned unchanged.
+   matched_old is ~1 when no old node matched. *)
+fun blk_parse_until{t,f,n:nat}(
+  d: &DocText(t) >> DocText(t), from: int(f), resync: &Buf >> _, nres: int(n), delta: int, minpos: int, stk: &Buf >> _,
   matched_old: &int >> _
-): int
+): [q:nat] int(q)
 
 fun ast_parse_all{t:nat}(d: &DocText(t) >> DocText(t)): void
 

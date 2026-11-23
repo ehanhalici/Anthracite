@@ -16,7 +16,7 @@ fun check_resync_hit{c,n:nat | 8*n <= c}(resync: !BufN(c), nres: int(n), cur: in
 fun parse_lines_at{t:nat}{c,n:nat | 8*n <= c}{cur:nat | cur <= t} .<t-cur>. (
   d: &DocText(t) >> DocText(t), tl: int(t), cur: int(cur), stk: &Buf >> _,
   resync: !BufN(c), nres: int(n), delta: int, minpos: int, matched_old: &int >> _
-): int =
+): [q:nat] int(q) =
   if cur >= tl then cur
   else if ine(doc_parse_status(d), PARSE_OK) then cur
   else let
@@ -39,16 +39,16 @@ fun parse_lines_at{t:nat}{c,n:nat | 8*n <= c}{cur:nat | cur <= t} .<t-cur>. (
   end
 
 (* The start position comes from outside (an edit offset, a stored node start): it
-   is parsed once against the text length; a position outside [0, t] stops the
+   is a natural number (its caller parsed it) and is checked once against the text length; a position outside [0, t] stops the
    parse with the recorded reason PARSE_TEXT_RANGE (no clamp), and the caller
    gets the position back unchanged. *)
 (* The resync table (nres entries of 8 bytes) is grown to hold them with
    bufn_reserve, which proves 8*count <= capacity; the search then reads proven
    words. *)
-fun parse_with_resync{tD1:nat}{c,n:nat | 8*n <= c}(
-  d: &DocText(tD1) >> DocText(tD1), from: int, resync: !BufN(c), count: int(n), delta: int, minpos: int, stk: &Buf >> _,
+fun parse_with_resync{tD1,f:nat}{c,n:nat | 8*n <= c}(
+  d: &DocText(tD1) >> DocText(tD1), from: int(f), resync: !BufN(c), count: int(n), delta: int, minpos: int, stk: &Buf >> _,
   matched_old: &int >> _
-): int = let
+): [q:nat] int(q) = let
   val tl = doc_text_len(d)
 in
   case+ text_ix(tl + 1, from) of
@@ -61,11 +61,10 @@ in
     end
 end
 
-implement blk_parse_until(d, from, resync, nres, delta, minpos, stk, matched_old) = let
+implement blk_parse_until{t,f,n}(d, from, resync, nres, delta, minpos, stk, matched_old) = let
   val () = buf_index_var(resync)
-  val count = airlock_nat(imax(0, nres))
-  val () = bufn_reserve(resync, 8 * count)
-  val r = parse_with_resync(d, from, resync, count, delta, minpos, stk, matched_old)
+  val () = bufn_reserve(resync, 8 * nres)
+  val r = parse_with_resync(d, from, resync, nres, delta, minpos, stk, matched_old)
   val () = buf_unindex_var(resync)
 in r end
 
@@ -246,17 +245,6 @@ fun copy_tail_nodes{tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
   in
     copy_tail_nodes(d, old_b, total, cur + 1, delta, idxdelta)
   end
-
-(* The start index comes from saved data: proven against the table size once. *)
-fun copy_tail_from{tD1:nat}{c,t:nat | 64*t <= c}(
-  d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), cur: int, delta: int, idxdelta: int
-): void = let
-  val i = airlock_int(cur)
-in
-  if i < 0 then ()
-  else if i > total then ()
-  else copy_tail_nodes(d, old_b, total, i, delta, idxdelta)
-end
 
 fun copy_head_nodes{tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
   d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), cur: int(i), n: int
