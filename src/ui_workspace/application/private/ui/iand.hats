@@ -1,6 +1,6 @@
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
-fun plat_read_buf(p: !Plat, ev: &event, dst: !Buf, cap: int): int =
+fun plat_read_buf{c:nat}(p: !Plat, ev: &event, dst: !Buf, cap: int(c)): [n:nat | n <= c] int(n) =
   plat_read(p, ev, buf_ptr(dst), cap)
 
 fun plat_reply_buf(p: !Plat, ev: &event, data: !Buf, n: int): void =

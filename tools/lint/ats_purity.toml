@@ -262,8 +262,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [unjustified_clamps]
 
 [bare_int_returns]
-"src/core_platform/platform.sats" = 3
-"src/core_platform/x11.sats" = 1
 "src/core_runtime/application.sats" = 1
 "src/core_runtime/clipboard.sats" = 1
 "src/core_runtime/selftest.sats" = 2
@@ -298,9 +296,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/source/text_source.sats" = 3
 "src/data_text/unicode/unicode_property.sats" = 3
 "src/data_text/utf8/utf8.sats" = 4
-"src/flag.sats" = 2
-"src/mem.sats" = 8
-"src/os/fs_buf.sats" = 6
 "src/ui_workspace/render/ui_render.sats" = 3
 "src/ui_workspace/tabs/ui_tab.sats" = 1
 "tests/font/atlas/font_glyph_id_contracts.sats" = 7
@@ -354,4 +349,3 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "tests/text/utf8/scalar_fixture.sats" = 1
 "tests/text/utf8/utf8_contracts.sats" = 3
 "tools/script/script_compile.sats" = 1
-

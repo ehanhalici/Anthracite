@@ -10,7 +10,7 @@ staload "core_platform/platform.sats"
 staload "core_platform/x11.sats"
 staload "core_runtime/clipboard.sats"
 
-fun plat_read_buf(p: !Plat, ev: &event, dst: !Buf, cap: int): int =
+fun plat_read_buf{c:nat}(p: !Plat, ev: &event, dst: !Buf, cap: int(c)): [n:nat | n <= c] int(n) =
   plat_read(p, ev, buf_ptr(dst), cap)
 
 (* One round trip through our own CLIPBOARD selection. Every way it can end is
