@@ -119,8 +119,11 @@ fun chk_entries_m {n,cn,cm,cnt,i:nat | i+n == cnt; 16*cnt <= cm} .<n>. (
 
 (* The listing (possibly empty) is ordered and the default face, when set, is listed. *)
 fun embedded_records_ok {cn,cm:nat}(names: !BufN(cn), meta: !BufN(cm), c: int): bool = let
-  val cnt = airlock_nat(c)
-in if bufn_capacity(meta) >= 16*cnt then chk_entries_m(cnt, names, meta, 0, cnt) else false end
+  val cnt = airlock_int(c)
+in
+  if cnt < 0 then let val () = println! ("event=font_check_listing status=rejected reason=negative_count") in false end
+  else if bufn_capacity(meta) >= 16*cnt then chk_entries_m(cnt, names, meta, 0, cnt) else false
+end
 
 fun embedded_entries_ok(names: &Buf >> _, meta: &Buf >> _, c: int): bool = let
   val () = buf_index_var(names)

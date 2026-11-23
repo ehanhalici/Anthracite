@@ -57,13 +57,13 @@ datavtype Font_ = FONT of @{
   file= Buf, fb_file= Option_vt(Buf), sy_file= Option_vt(Buf), em_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, sy_info= SfntMetadata, em_info= SfntMetadata, atlas= BufN(FONT_ATLAS_BYTES), cache= BufN(FONT_CACHE_BYTES)
 , xs= BufN(FONT_POINT_BYTES), ys= BufN(FONT_POINT_BYTES), fl= BufN(FONT_FLAG_BYTES)
 , ends= BufN(FONT_END_BYTES), edges= BufN(FONT_EDGE_BYTES), cov= BufN(FONT_COVERAGE_BYTES)
-, px= int, units= int, asc= int, desc= int, lgap= int
+, px= [n:nat] int(n), units= int, asc= int, desc= int, lgap= int
 , num_h= int, nglyph= int, loca_fmt= Toggle
 , cmap_off= int, glyf_off= int, loca_off= int, hmtx_off= int, kern_off= int
 , npts= [n:nat | n <= 3200] int(n), nends= [n:nat | n <= 512] int(n), nedges= [n:nat | n <= 10000] int(n)
 , pen_x= int, pen_y= int, row_h= int
-, aw= int, ah= int, tex= uint
-, has_ttf= Toggle, line_h= int, asc_px= int
+, aw= [n:nat] int(n), ah= [n:nat] int(n), tex= uint
+, has_ttf= Toggle, line_h= [n:nat] int(n), asc_px= [n:nat] int(n)
 , fb_has= Toggle
 , fb_units= int, fb_cmap= int, fb_glyf= int, fb_loca= int, fb_hmtx= int, fb_loca_fmt= Toggle
 , fb_nglyph= int, fb_num_h= int
@@ -81,9 +81,9 @@ datavtype Font_ = FONT of @{
 , cff_ctx= SfntCffContext, fb_cff_ctx= SfntCffContext, sy_cff_ctx= SfntCffContext, em_cff_ctx= SfntCffContext
 , cff_stk= BufN(FONT_CFF_STACK_BYTES), cff_ret= BufN(FONT_CFF_RETURN_BYTES)
 , text_session= Option_vt(FontTextSession)
-, registry= int
+, registry= [n:pos] int(n)
 (* Face files this Font was loaded from, so another thread can open the same faces. *)
-, source_id= int, primary_path= Buf, fallback_path= Buf
+, source_id= [n:nat] int(n), primary_path= Buf, fallback_path= Buf
 }
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume Font = Font_

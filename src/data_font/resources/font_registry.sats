@@ -6,8 +6,10 @@
 %}
 
 staload "data_font/resources/font.sats"
-fun font_registry_next(): int
-fun font_registry_id(f: !Font): int
+(* Next id: always >= 1 (see font_registry.dats for the wrap). *)
+fun font_registry_next(): [n:pos] int(n)
+(* The id this Font took when it was opened: >= 1. *)
+fun font_registry_id(f: !Font): [n:pos] int(n)
 fun font_registry_load(): int = "ext#anth_font_registry_load"
 fun font_registry_store(v: int): void = "ext#anth_font_registry_store"
 (* Process-wide face source id; worker fonts reload when it changes. *)

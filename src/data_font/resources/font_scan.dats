@@ -118,9 +118,9 @@ in
     else let
       val left_amt = isub(SUBPIX_SCALE, imod(a, SUBPIX_SCALE))
       val right_amt = isub(b, imul(px1, SUBPIX_SCALE))
-      val mid_cnt = imax(0, isub(px1, iadd(px0, 1)))
+      val mid_cnt = airlock_int(isub(px1, iadd(px0, 1)))
       val () = add_cov_px(f, px0, bw, left_amt)
-      val () = fill_mid_cov(airlock_nat(mid_cnt), f, iadd(px0, 1), bw)
+      val () = if mid_cnt > 0 then fill_mid_cov(mid_cnt, f, iadd(px0, 1), bw) else ()
     in
       add_cov_px(f, px1, bw, right_amt)
     end

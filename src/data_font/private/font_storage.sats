@@ -6,7 +6,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
-fun f_registry(f: !Font): int
+fun f_registry(f: !Font): [n:pos] int(n)
 fun font_get_units(f: !Font): int
 fun font_get_ascender(f: !Font): int
 fun font_get_descender(f: !Font): int
@@ -55,6 +55,7 @@ fun font_set_pen_x(f: !Font, v: int): void
 fun font_set_pen_y(f: !Font, v: int): void
 fun font_set_row_h(f: !Font, v: int): void
 fun font_set_has_ttf(f: !Font, v: Toggle): void
+(* A negative value is rejected visibly and the stored one stays. *)
 fun font_set_line_h(f: !Font, v: int): void
 fun font_set_ascender_px(f: !Font, v: int): void
 fun put_file(f: !Font, b: Buf): void
