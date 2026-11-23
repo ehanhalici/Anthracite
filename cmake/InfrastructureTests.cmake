@@ -177,6 +177,11 @@ target_link_libraries(image_oracle_contracts PRIVATE anthracite_host native_text
 add_test(NAME image_oracle_contracts COMMAND image_oracle_contracts)
 set_tests_properties(image_oracle_contracts PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 set_tests_properties(image_oracle_contracts PROPERTIES LABELS "image;jpeg;oracle" TIMEOUT 30)
+anthracite_contract_test(image_reject_contracts tests/image/test_image_reject.dats)
+target_link_libraries(image_reject_contracts PRIVATE anthracite_host native_text_engine m ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME image_reject_contracts COMMAND image_reject_contracts)
+set_tests_properties(image_reject_contracts PROPERTIES LABELS "image;negative" TIMEOUT 30
+  FAIL_REGULAR_EXPRESSION "negative_bound")
 file(GLOB jpeg_fixtures CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tests/fixtures/jpeg/*.jpg")
 foreach(fixture IN LISTS jpeg_fixtures)
   get_filename_component(case "${fixture}" NAME_WE)
