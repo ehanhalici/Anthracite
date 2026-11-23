@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/nat_ix.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
@@ -57,7 +58,15 @@ fun source_lines {len,p,d:nat | p <= len; 4*1114112 <= d}{kind:int} .<len-p>. (
 
 fun read_rows{kind:int}{d:nat | 4*1114112 <= d}(domain: PropertyDomain(kind), b: !Buf, dense: !BufN(d)): bool = let
   val n = buf_len(b)
-in igt(n,0) andalso ieq(source_lines(airlock_nat(n),domain,b,0,dense,0),0) end
+in
+  if igt(n,0) then
+    (case+ nat_ix(n) of
+     | ~Some_vt(len) => ieq(source_lines(len,domain,b,0,dense,0),0)
+     | ~None_vt() => let
+         val () = println!("event=property_source status=rejected reason=negative_length")
+       in false end)
+  else false
+end
 
 fun read_dense{kind:int}{d:nat}(domain: PropertyDomain(kind), path: string, dense: !BufN(d)): bool =
   if bufn_capacity(dense) >= 4*1114112 then (case+ text_file_read(path) of
