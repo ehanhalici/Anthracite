@@ -15,5 +15,5 @@ datavtype OtPositionPayloadRead = PositionPayloadAccepted of OtPositionPayload |
 datavtype OtPositionTables(int,int) = {n,i:nat | i <= n}{l:addr} OtPositionTables(n,i) of
   (array_v(OtPositionPayload,l,n),mfree_gc_v(l) | ptr(l),int(n),int(i))
 datavtype OtPositionTablesRead = {n:nat} PositionTablesAccepted of OtPositionTables(n,n) | PositionTablesRejected of OtError
-datavtype OtPositionLookup = {n:nat} OtPositionLookup of (OtLookupInfo(2),OtLookupKind(2),int,OtPositionTables(n,n))
+datavtype OtPositionLookup = {n,g:nat} OtPositionLookup of (OtLookupInfo(2),OtLookupKind(2),int(g),OtPositionTables(n,n))
 datavtype OtPositionLookupRead = PositionLookupAccepted of OtPositionLookup | PositionLookupRejected of OtError
