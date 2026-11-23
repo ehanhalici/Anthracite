@@ -11,5 +11,5 @@ fun ix_match_search(q: !Buf, vault: !Buf, tabs: !Tabs, ixf: !IxFiles, ixs: !Buf,
                     hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _,
                     nfiles_hit: &int >> _, is_partial: &int >> _): void
 
-fun ix_doc_find(d: !Doc, q: !Buf, from_pos: int, dir: int): int
-fun doc_reveal(d: !Doc, off: int): void
+fun ix_doc_find{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: !Buf, from_pos: int, dir: int): int
+fun doc_reveal{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void

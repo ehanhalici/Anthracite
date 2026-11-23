@@ -16,7 +16,7 @@ fun check_lines{n:nat} .<n>. (
     val error=if ieq(fold_region_line_hidden(hidden,line),expected) then 0 else 1
   in check_lines(remaining-1,hidden,iadd(line,1),owner,finish,iadd(acc,error)) end else acc
 
-fun check_row(d: !Doc,regions: &Buf >> _,index: int,row: DocRegion): int = let
+fun check_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1),regions: &Buf >> _,index: int,row: DocRegion): int = let
   val owner=row.owner
   val finish=row.fend
   val offset=row.offset
@@ -32,12 +32,12 @@ fun check_row(d: !Doc,regions: &Buf >> _,index: int,row: DocRegion): int = let
 in iadd(folded,opened) end
 
 (* A record the table does not hold is one error. *)
-fun check_one(d: !Doc,regions: &Buf >> _,index: int): int =
+fun check_one{nD1,tD1:nat}(d: !DocOf(nD1, tD1),regions: &Buf >> _,index: int): int =
   case+ fold_region_row(regions,index) of
   | ~Some_vt(row) => check_row(d,regions,index,row)
   | ~None_vt() => 1
 
-fun check_regions{n:nat} .<n>. (remaining: int(n),d: !Doc,regions: &Buf >> _,index: int,acc: int): int =
+fun check_regions{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n),d: !DocOf(nD1, tD1),regions: &Buf >> _,index: int,acc: int): int =
   if remaining > 0 then let
     val errors=check_one(d,regions,index)
   in check_regions(remaining-1,d,regions,iadd(index,1),iadd(acc,errors)) end
@@ -45,7 +45,7 @@ fun check_regions{n:nat} .<n>. (remaining: int(n),d: !Doc,regions: &Buf >> _,ind
 
 fun run(path: string): int = let
   val before=mem_live()
-  val d=doc_open()
+  var d: Doc = doc_open()
   val loaded=doc_load(d,path)
   var regions: Buf=buf_make(1)
   val count=fold_region_build(d,regions)

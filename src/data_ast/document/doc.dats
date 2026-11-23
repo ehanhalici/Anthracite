@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 (* Initial allocation policy; capacities are measured in bytes. *)
-macdef DOC_OPEN_GAP_INITIAL_BYTES = 256
 macdef DOC_OPEN_HIDDEN_INITIAL_BYTES = 64
 macdef DOC_TAKE_REGIONS_BUFFER_INITIAL_BYTES = 0
 macdef DOC_TAKE_HIDDEN_BUFFER_INITIAL_BYTES = 0
@@ -59,6 +58,7 @@ vtypedef Hist = [n:nat] HistN(n)
 
 
 (* Private implementation groups share this owner and its linear representation. *)
+#include "data_ast/document/private/doc/gap_nodes.hats"
 #include "data_ast/document/private/doc/hist_free.hats"
 #include "data_ast/document/private/doc/fold_has.hats"
 #include "data_ast/document/private/doc/folds_apply_edit.hats"

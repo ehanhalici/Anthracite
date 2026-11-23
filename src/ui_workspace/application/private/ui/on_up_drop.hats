@@ -164,12 +164,12 @@ in
   else ()
 end
 (* left = nodes still to visit (nnodes - i). *)
-fun find_img_run {n:nat} .<n>. (left: int(n), doc: !Doc, i: int): int =
+fun find_img_run{nD1,tD1:nat} {n:nat} .<n>. (left: int(n), doc: !DocOf(nD1, tD1), i: int): int =
   if left = 0 then ~1
   else if is_kind(doc_node_kind(doc, i), KImage) then i
   else find_img_run(left - 1, doc, iadd(i, 1))
 
-fun find_img(doc: !Doc, i: int): int = find_img_run(airlock_nat(imax(0, isub(doc_nnodes(doc), i))), doc, i)
+fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: int): int = find_img_run(airlock_nat(imax(0, isub(doc_nnodes(doc), i))), doc, i)
 
 fun selftest_write_notes(root: string): int = let
   val f1 = selftest_fixture_path(root, "a.md")
@@ -206,7 +206,7 @@ end
 fun selftest_img_resize(r: !Rend, root: string): int = let
   val f=font_open()
   val _ = workspace_font_start(f)
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val s = "![[anth-t.png|68x90]]\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   var cache: Cache = CNil()
@@ -225,7 +225,7 @@ in
 end
 
 fun selftest_external_link(): int = let
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val s = "Check [MathJax](https://www.mathjax.org/) here\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val lnk = find_link(doc, 10, 0)
@@ -240,7 +240,7 @@ in
 end
 
 fun selftest_quote_prefix(): int = let
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val s = "> [!NOTE] Not\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val pfx = line_quote_prefix(doc, 0, 13)

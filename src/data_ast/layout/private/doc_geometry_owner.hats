@@ -1,9 +1,9 @@
 macdef GEOMETRY_NODE_WORDS = 1
 macdef GEOMETRY_NODE_AUX = 0
-fun capture_geometry_nodes{c,n,i:nat | 4*n <= c; i <= n} .<n-i>. (d: !Doc,snapshot: !BufN(c),nn: int(n),i: int(i)): void =
+fun capture_geometry_nodes{nD1,tD1:nat}{c,n,i:nat | 4*n <= c; i <= n} .<n-i>. (d: !DocOf(nD1, tD1),snapshot: !BufN(c),nn: int(n),i: int(i)): void =
   if i < nn then let val ()=bufn_set32(snapshot,i,doc_node_aux(d,i))
   in capture_geometry_nodes(d,snapshot,nn,i+1) end else ()
-fun restore_geometry_nodes{c,n,i:nat | 4*n <= c; i <= n} .<n-i>. (d: !Doc,snapshot: !BufN(c),nn: int(n),i: int(i)): void =
+fun restore_geometry_nodes{nD1,tD1:nat}{c,n,i:nat | 4*n <= c; i <= n} .<n-i>. (d: !DocOf(nD1, tD1),snapshot: !BufN(c),nn: int(n),i: int(i)): void =
   if i < nn then let val ()=doc_set(d,i,NF_AUX,bufn_get32(snapshot,i))
   in restore_geometry_nodes(d,snapshot,nn,i+1) end else ()
 implement doc_geometry_take(d) = let
@@ -13,7 +13,7 @@ implement doc_geometry_take(d) = let
   val+ @DOC(s)=d val layout=s.lay val visual=s.visual val version=s.ver
   val ()=s.lay := layout_open() val ()=s.visual := None_vt() prval ()=fold@(d)
 in DocGeometry(layout,visual,snapshot,nn,version) end
-fun geometry_install(d: !Doc,layout: Buf,visual: Option_vt(VisualRows),version: int): void = let
+fun geometry_install{nD1,tD1:nat}(d: !DocOf(nD1, tD1),layout: Buf,visual: Option_vt(VisualRows),version: int): void = let
   val+ @DOC(s)=d val old_layout=s.lay val old_visual=s.visual
   val ()=s.lay := layout val ()=s.visual := visual val ()=s.ver := version
   val ()=layout_dispose(old_layout) val ()=visual_release(old_visual)
@@ -37,9 +37,11 @@ fun visual_geometry_bytes{b:bool}(visual: !option_vt(VisualRows,b)): llint = cas
 implement doc_geometry_bytes(geometry) = let val+ DocGeometry(layout,visual,snapshot,count,version)=geometry
 in g0int2int_int_llint(buf_cap(layout))+g0int2int_int_llint(bufn_capacity(snapshot))+visual_geometry_bytes(visual) end
 implement doc_set_view_range(d,start,finish) = case+ d of | @DOC(s) => let
-  val ()=s.view_start := imax(0,imin(start,s.len)) val ()=s.view_finish := imax(s.view_start,imin(finish,s.len))
+  val len=gap_len(s.gap)
+  val ()=s.view_start := imax(0,imin(start,len)) val ()=s.view_finish := imax(s.view_start,imin(finish,len))
 in fold@(d) end
 implement doc_view_range(d) = case+ d of | @DOC(s) => let
-  val range= @{start=s.view_start,finish=if s.view_finish < 0 then s.len else s.view_finish} prval ()=fold@(d)
+  val len=gap_len(s.gap)
+  val range= @{start=s.view_start,finish=if s.view_finish < 0 then len else s.view_finish} prval ()=fold@(d)
 in range end
 implement doc_parse_generation(d) = case+ d of | @DOC(s) => let val generation=s.parse_generation prval ()=fold@(d) in generation end

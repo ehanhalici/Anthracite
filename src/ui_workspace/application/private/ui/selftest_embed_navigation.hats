@@ -4,7 +4,7 @@ fun selftest_embed_navigation(root: string): int = let
   var child=buf_make(64) val ()=buffer_append_string(child,"literal Word\n\n# Word\nbody ^abc\n")
   val length=buf_len(child) val written=fs_write_buf(buf_cstr(path),child,length) val ()=buf_free(child)
   var source=buf_make(64) val ()=buffer_append_string(source,"![[embed-navigation#^abc]]\n")
-  val document=doc_open() val length=buf_len(source) val ()=doc_insert_buf(document,source,length)
+  var document: Doc = doc_open() val length=buf_len(source) val ()=doc_insert_buf(document,source,length)
   val ()=doc_set_caret_move(document,0) val ()=buf_free(source)
   val tabs=TCons(document,buf_make(0),buf_make(0),0,TNil()) var target: int= ~1
   var kept: ClosedDocs=ClosedNone()

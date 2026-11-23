@@ -7,7 +7,7 @@ in case+ cached of
       val ()=cache_view_begin(c,shown,mtime)
     in @(child,true) end
   | ~None_vt() => let val ()=performance_note(PERF_EMBED_MISSES,1)
-      val child=doc_open() val loaded=embedded_doc_load(child,path,level)
+      var child: Doc = doc_open() val loaded=embedded_doc_load(child,path,level)
       val ()=if loaded then cache_view_begin(c,shown,mtime) else ()
     in @(child,loaded) end
 end end

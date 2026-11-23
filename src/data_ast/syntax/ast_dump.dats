@@ -99,8 +99,8 @@ fun dump_int(dst: &Buf >> _, v: int): void =
   end else if v = 0 then dump_char(dst, 48)
   else dump_digits(dst, airlock_nat(v))
 
-fun node_valid(d: !Doc, i: int): bool = i >= 0 andalso i < doc_nnodes(d)
-fun dump_label(d: !Doc, i: int, dst: &Buf >> _): void = let
+fun node_valid{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = i >= 0 andalso i < doc_nnodes(d)
+fun dump_label{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void = let
   val () = dump_str(dst, kind_name(doc_node_kind(d, i)))
   val () = dump_char(dst, 91)
   val () = dump_int(dst, doc_node_start(d, i))
@@ -114,8 +114,8 @@ in dump_char(dst, 93) end
    left bounds the steps still allowed: a pre-order walk of a tree of n nodes
    takes at most two steps per node (down to it, back up from it), so
    2n + 2 steps cover every subtree of the document. *)
-fun dump_tree_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, root: int, i: int, descend: bool, dst: &Buf >> _
+fun dump_tree_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), root: int, i: int, descend: bool, dst: &Buf >> _
 ): void =
   if left = 0 then ()
   else if descend then let
@@ -132,12 +132,12 @@ fun dump_tree_left {k:nat} .<k>. (
       if node_valid(d, p) then dump_tree_left(left - 1, d, root, p, false, dst) else () end
   end
 
-fun dump_node(d: !Doc, i: int, n: int, dst: &Buf >> _): void =
+fun dump_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, n: int, dst: &Buf >> _): void =
   dump_tree_left(airlock_nat(iadd(imul(2, imax(0, n)), 2)), d, i, i, true, dst)
 
 (* left = n - i nodes remain; each step visits one. *)
-fun dump_roots_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, i: int, n: int, dst: &Buf >> _, is_first: bool
+fun dump_roots_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), i: int, n: int, dst: &Buf >> _, is_first: bool
 ): void =
   if left = 0 then ()
   else if doc_node_parent(d, i) < 0 then let

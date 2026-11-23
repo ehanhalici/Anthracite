@@ -1,10 +1,10 @@
-fun line_heading_pad(d: !Doc, st: int, en: int, i: int, n: int, lh: int): int =
+fun line_heading_pad{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, i: int, n: int, lh: int): int =
   line_heading_pad_left(airlock_nat(imax(0, isub(n, i))), d, st, en, i, n, lh, 0)
 
 implement doc_layout_heading_padding(d, start, stop, node_count, line_height) =
   line_heading_pad(d, start, stop, 0, node_count, line_height)
 
-fun reparse(d: !Doc, at: int, oldlen: int): void = let
+fun reparse(d: &Doc >> Doc, at: int, oldlen: int): void = let
   val curlen = d_len(d)
   val delta = isub(curlen, oldlen)
   val del_bytes = (if ilt(delta, 0) then isub(0, delta) else 0)
@@ -16,68 +16,71 @@ in
   fold_apply(d)
 end
 
-fun gap_copy_in(d: !Doc, src: !Buf, n: int, lo: int): void =
+(* Insert the n0 bytes of src at the gap: the text grows by n0. *)
+fun gap_put{nn,tt:nat}(d: &DocOf(nn, tt) >> Doc, src: !Buf, n0: int): void =
   case+ d of
   | @DOC(s) => let
-      val () = buf_copy_range(s.gap, lo, src, 0, n)
+      val [k:int] k = airlock_nat(n0)
+      val () = gap_insert(s.gap, src, k)
     in
       fold@(d)
     end
 
-fun gap_put(d: !Doc, src: !Buf, n: int): void = let
-  val () = gap_room(d, n)
-  val lo = d_lo(d)
-  val () = gap_copy_in(d, src, n, lo)
-in
-  d_set_lo(d, iadd(lo, n));
-  d_set_len(d, iadd(d_len(d), n))
-end
-
-fun sel_span(d: !Doc, a: &int >> _, b: &int >> _): void = let
+fun sel_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: &int >> _, b: &int >> _): void = let
   val c = d_caret(d)
   val k = d_anchor(d)
 in
   if c < k then (a := c; b := k) else (a := k; b := c)
 end
 
-fun remove_between(d: !Doc, a0: int, b0: int): void = let
-  val len = d_len(d)
-  val a = if a0 < 0 then 0 else a0
-  val b = if b0 > len then len else b0
+(* Drop the bytes [a, e) of a text of length tt. *)
+fun cut_span{nn,tt:nat}{a,e:nat | a < e; e <= tt}(d: &DocOf(nn, tt) >> Doc, a: int(a), e: int(e)): void =
+  case+ d of
+  | @DOC(s) => let
+      val () = gap_remove(s.gap, a, e)
+    in
+      fold@(d)
+    end
+
+fun remove_cut{nn,tt:nat}{a,b:nat | a < b; b <= tt}(d: &DocOf(nn, tt) >> Doc, a: int(a), b: int(b)): void = let
+  val old = d_len(d)
+  val () = cut_span(d, a, b)
+  val () = d_set_caret(d, a)
+  val () = d_set_anchor(d, a)
+  val () = d_bump_ver(d)
+  val () = fold_shift(d, a, isub(a, b))
 in
-  if ile(b, a) then ()
-  else let
-    val old = d_len(d)
-    val () = gap_move(d, a)
-    val hi = d_hi(d)
-    val () = d_set_hi(d, iadd(hi, isub(b, a)))
-    val () = d_set_len(d, isub(len, isub(b, a)))
-    val () = d_set_caret(d, a)
-    val () = d_set_anchor(d, a)
-    val () = d_bump_ver(d)
-    val () = fold_shift(d, a, isub(a, b))
-  in
-    reparse(d, a, old)
-  end
+  reparse(d, a, old)
 end
 
-fun doc_gap_copy_to_ptr(d: !Doc, src_off: int, dst: ptr, dst_cap: int, dst_off: int, n: int): void =
+fun remove_between(d: &Doc >> Doc, a0: int, b0: int): void = let
+  val len = doc_text_len(d)
+  val [a:int] a = airlock_int(if a0 < 0 then 0 else a0)
+  val [e:int] e = airlock_int(if b0 > len then len else b0)
+in
+  if a < 0 then ()
+  else if a >= e then ()
+  else if e > len then ()
+  else remove_cut(d, a, e)
+end
+
+fun doc_gap_copy_to_ptr{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src_off: int, dst: ptr, dst_cap: int, dst_off: int, n: int): void =
   case+ d of
   | @DOC(s) => let
-      val () = buf_copy_to_ptr(s.gap, src_off, dst, dst_cap, dst_off, n)
+      val () = gap_copy_ptr(s.gap, src_off, dst, dst_cap, dst_off, n)
     in
       fold@(d)
     end
 
-fun doc_gap_copy_to_buf(d: !Doc, src_off: int, dst: !Buf, dst_off: int, n: int): void =
+fun doc_gap_copy_to_buf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src_off: int, dst: !Buf, dst_off: int, n: int): void =
   case+ d of
   | @DOC(s) => let
-      val () = buf_copy_range(dst, dst_off, s.gap, src_off, n)
+      val () = gap_copy_out(s.gap, dst, dst_off, src_off, n)
     in
       fold@(d)
     end
 
-fun doc_slice_calc(d: !Doc, a: int, n: int, dst: ptr, cap: int): void = let
+fun doc_slice_calc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, n: int, dst: ptr, cap: int): void = let
   val lo = d_lo(d)
   val hi = d_hi(d)
 in
@@ -134,14 +137,14 @@ in
   buf_set_len(dst, n)
 end
 
-fun doc_snapshot_curr(d: !Doc): Buf = let
+fun doc_snapshot_curr{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf = let
   var b = buf_make(iadd(doc_len(d), 1))
   val () = doc_text(d, b)
 in
   b
 end
 
-fun get_last_op(d: !Doc): EditOp =
+fun get_last_op{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): EditOp =
   case+ d of
   | @DOC(s) => let
       val o = s.last_op
@@ -149,7 +152,7 @@ fun get_last_op(d: !Doc): EditOp =
       fold@(d); o
     end
 
-fun get_typing_cnt(d: !Doc): int =
+fun get_typing_cnt{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
   case+ d of
   | @DOC(s) => let
       val c = s.typing_cnt
@@ -157,7 +160,7 @@ fun get_typing_cnt(d: !Doc): int =
       fold@(d); c
     end
 
-fun set_typing_cnt(d: !Doc, c: int): void =
+fun set_typing_cnt{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: int): void =
   case+ d of
   | @DOC(s) => let
       val () = s.typing_cnt := c
@@ -165,7 +168,7 @@ fun set_typing_cnt(d: !Doc, c: int): void =
       fold@(d)
     end
 
-fun set_last_op_and_reset_count(d: !Doc, opk: EditOp): void =
+fun set_last_op_and_reset_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1), opk: EditOp): void =
   case+ d of
   | @DOC(s) => let
       val () = s.last_op := opk
@@ -174,7 +177,7 @@ fun set_last_op_and_reset_count(d: !Doc, opk: EditOp): void =
       fold@(d)
     end
 
-fun push_undo_current(d: !Doc): void = let
+fun push_undo_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = let
   val snap = doc_snapshot_curr(d)
   val cur_c = doc_caret(d)
   var u = take_uhist(d)
@@ -184,7 +187,7 @@ in
   put_uhist(d, u3)
 end
 
-fun push_redo_current(d: !Doc): void = let
+fun push_redo_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = let
   val cur_snap = doc_snapshot_curr(d)
   val cur_c = doc_caret(d)
   var r = take_rhist(d)
@@ -194,7 +197,7 @@ in
   put_rhist(d, r3)
 end
 
-fun doc_record(d: !Doc, opk: EditOp): void = let
+fun doc_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), opk: EditOp): void = let
   val lo = get_last_op(d)
   val tc = get_typing_cnt(d)
 in

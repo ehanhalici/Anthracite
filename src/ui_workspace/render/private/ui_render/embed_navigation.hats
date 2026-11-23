@@ -1,11 +1,11 @@
-fun prepare_embed_hit_view(f: !Font,r: !Rend,child: !Doc,path: !Buf,anchor: !Buf,scope: EmbedScope,
+fun prepare_embed_hit_view{nD1,tD1:nat}(f: !Font,r: !Rend,child: !DocOf(nD1, tD1),path: !Buf,anchor: !Buf,scope: EmbedScope,
   box: EmbedHitBox,vault: !Buf,cache: &Cache >> _): int = let
   val target=embedded_target(child,scope,anchor)
   val ()=doc_set_view_range(child,target.start,target.finish)
   val restored: bool=if font_text_active(f) then cache_view_restore(f,child,cache,path,embed_text_width(f,r,box.width)) else false
 in if restored then doc_layout_cache_height(child)
   else prepare_embedded_view(f,child,cache,r,vault,path,box.lh,embed_text_width(f,r,box.width),scope,anchor) end
-fun inline_link_node{n:nat} .<n>. (left: int(n),doc: !Doc,offset: int,index: int,best: int): int =
+fun inline_link_node{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),doc: !DocOf(nD1, tD1),offset: int,index: int,best: int): int =
   if left = 0 then best else let
     val kind=doc_node_kind(doc,index)
     val inside=ile(doc_node_start(doc,index),offset) andalso ilt(offset,doc_node_end(doc,index))
@@ -15,12 +15,12 @@ fun inline_link_node{n:nat} .<n>. (left: int(n),doc: !Doc,offset: int,index: int
   in inline_link_node(left-1,doc,offset,iadd(index,1),next) end
 fun link_hit_none(): EmbedLinkHit = @{child=the_null_ptr,version=0,node= ~1,
   source= @{file= @{exists=false,seconds=0L,nanoseconds=0,length=0L,device=0ULL,inode=0ULL},shadow=false}}
-fun link_hit_record(doc: !Doc,path: !Buf,node: int): EmbedLinkHit =
+fun link_hit_record{nD1,tD1:nat}(doc: !DocOf(nD1, tD1),path: !Buf,node: int): EmbedLinkHit =
   if ilt(node,0) then link_hit_none() else @{child=doc_identity(doc),version=doc_parse_generation(doc),node=node,source=embedded_source_stamp(buf_cstr(path))}
-fun prefer_nested_link(hit: EmbedLinkHit,doc: !Doc,path: !Buf,node: int): EmbedLinkHit =
+fun prefer_nested_link{nD1,tD1:nat}(hit: EmbedLinkHit,doc: !DocOf(nD1, tD1),path: !Buf,node: int): EmbedLinkHit =
   if ige(hit.node,0) then hit else link_hit_record(doc,path,node)
 (* fuel counts embed nesting levels (at most MAX_EMBED_DEPTH + 1): a natural counter. *)
-fun embed_link_hit{n:nat} .<n,1>. (fuel: int(n),f: !Font,r: !Rend,doc: !Doc,path: !Buf,target: AnchorTarget,
+fun embed_link_hit{nD1,tD1:nat}{n:nat} .<n,1>. (fuel: int(n),f: !Font,r: !Rend,doc: !DocOf(nD1, tD1),path: !Buf,target: AnchorTarget,
   box: EmbedHitBox,x: int,y: int,vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _): EmbedLinkHit =
   if fuel = 0 then link_hit_none() else if not(target.found) then link_hit_none() else let
     val scroll=doc_line_y(doc,doc_line_of(doc,target.start))
@@ -32,7 +32,7 @@ fun embed_link_hit{n:nat} .<n,1>. (fuel: int(n),f: !Font,r: !Rend,doc: !Doc,path
     else let
       val offset=visual_click_source(f,doc,x,y,editor_colx(f,r,box.x,box.width),box.y,scroll,box.lh,scratch)
     in link_hit_record(doc,path,inline_link_node(airlock_nat(doc_nnodes(doc)),doc,offset,0,~1)) end end
-and embed_link_descend{n:pos} .<n,0>. (fuel: int(n),f: !Font,r: !Rend,parent: !Doc,parent_path: !Buf,node: int,
+and embed_link_descend{nD1,tD1:nat}{n:pos} .<n,0>. (fuel: int(n),f: !Font,r: !Rend,parent: !DocOf(nD1, tD1),parent_path: !Buf,node: int,
   box: EmbedHitBox,x: int,y: int,scroll: int,vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _): EmbedLinkHit = let
   val (path,relative,full,anchor)=resolve_embed_paths(parent,node,vault)
   val stamp=embedded_source_stamp(buf_cstr(path)) val level=iadd(doc_embed_level(parent),1)
@@ -44,7 +44,7 @@ and embed_link_descend{n:pos} .<n,0>. (fuel: int(n),f: !Font,r: !Rend,parent: !D
   in () end
   val ()=release_embed_paths(path,relative,full,anchor)
 in prefer_nested_link(nested,parent,parent_path,node) end
-and embed_link_child{n:nat} .<n,2>. (fuel: int(n),f: !Font,r: !Rend,parent: !Doc,node: int,child: !Doc,path: !Buf,anchor: !Buf,
+and embed_link_child{nD1,tD1,nD2,tD2:nat}{n:nat} .<n,2>. (fuel: int(n),f: !Font,r: !Rend,parent: !DocOf(nD1, tD1),node: int,child: !DocOf(nD2, tD2),path: !Buf,anchor: !Buf,
   box: EmbedHitBox,x: int,y: int,scroll: int,vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _): EmbedLinkHit = let
   val depth=doc_node_depth(parent,node)
   val nested: EmbedHitBox= @{x=iadd(editor_colx(f,r,box.x,box.width),imul(depth,20)),
@@ -57,7 +57,7 @@ in ige(buf_len(path),length) andalso buf_has_str_at(path,0,token,false) end
 fun embed_external_path(path: !Buf): bool =
   link_path_prefix(path,"http://") orelse link_path_prefix(path,"https://")
   orelse link_path_prefix(path,"mailto:") orelse link_path_prefix(path,"ftp://")
-fun embed_link_target(doc: !Doc,current: !Buf,node: int,vault: !Buf,path: &Buf >> _,anchor: &Buf >> _): EmbedNavigationKind = let
+fun embed_link_target{nD1,tD1:nat}(doc: !DocOf(nD1, tD1),current: !Buf,node: int,vault: !Buf,path: &Buf >> _,anchor: &Buf >> _): EmbedNavigationKind = let
   var relative: Buf=buf_make(0) val ()=take_path(doc,node,relative)
   val ()=buffer_clear(path) val ()=buffer_clear(anchor) val ()=take_anchor(doc,node,anchor)
   val external=embed_external_path(relative)

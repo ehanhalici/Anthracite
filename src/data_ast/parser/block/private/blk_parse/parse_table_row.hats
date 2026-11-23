@@ -1,5 +1,5 @@
-fun parse_table_row(
-  d: !Doc, parent: int, prev: int, ls: int, le: int, is_header: bool
+fun parse_table_row{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, prev: int, ls: int, le: int, is_header: bool
 ): int = let
   val flg = (if is_header then FL_HEADER_ROW else 0)
   val r_node = doc_node_add(d, KTableRow, ls, le, parent, prev, 0, flg)
@@ -15,16 +15,16 @@ end
 fun is_delim_char(b: int): bool =
   ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_COLON) orelse ieq(b, CHAR_PIPE) orelse ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
 
-fun check_is_delim_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): bool =
+fun check_is_delim_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): bool =
   if left = 0 then true
   else if is_delim_char(doc_byte(d, p)) then check_is_delim_left(left - 1, d, iadd(p, 1))
   else false
 
-fun is_table_delim_line(d: !Doc, p: int, le: int): bool =
+fun is_table_delim_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): bool =
   check_is_delim_left(airlock_nat(imax(0, isub(le, p))), d, p)
 
-fun parse_table_block(
-  d: !Doc, stk: &Buf >> _, ls1: int, le1: int, ls2: int, le2: int, ls3: int, le3: int,
+fun parse_table_block{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls1: int, le1: int, ls2: int, le2: int, ls3: int, le3: int,
   next_pos: &int >> _
 ): void = let
   val tbl_end = (if igt(le3, 0) then le3 else le2)
@@ -40,7 +40,7 @@ in
   end else ()
 end
 
-fun try_heading(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
+fun try_heading{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
   if ieq(b, CHAR_HASH) then let
     val hashes = count_char(d, p, le, 35)
   in
@@ -50,15 +50,16 @@ fun try_heading(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b:
     else ~1
   end else ~1
 
-fun try_fence(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
+fun try_fence{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
   if (ieq(b, CHAR_BACKTICK) orelse ieq(b, CHAR_TILDE)) andalso ige(count_char(d, p, le, b), 3) then let
     var next_p: int = nxt
-    val () = parse_fenced_code(d, stk, cur, le, p, b, count_char(d, p, le, b), nxt, next_p)
+    val fence_n = count_char(d, p, le, b)
+    val () = parse_fenced_code(d, stk, cur, le, p, b, fence_n, nxt, next_p)
   in
     next_p
   end else ~1
 
-fun try_quote_callout(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, len: int, p: int, b: int): int =
+fun try_quote_callout{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, len: int, p: int, b: int): int =
   if ieq(b, CHAR_GT) then let
     val c_st = (if ilt(iadd(p, 1), le) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_SPACE) then iadd(p, 2) else iadd(p, 1))
   in
@@ -74,11 +75,11 @@ fun try_quote_callout(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, len:
 fun is_ul_bullet_byte(b: int): bool =
   ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_STAR) orelse ieq(b, CHAR_PLUS)
 
-fun try_list_or_table(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, len: int, p: int, b: int): int =
+fun try_list_or_table{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, len: int, p: int, b: int): int =
   if is_ul_bullet_byte(b) andalso ilt(iadd(p, 1), le) andalso is_space_or_tab(doc_byte(d, iadd(p, 1))) then (
     parse_list_item(d, stk, cur, le, p); nxt
   ) else if is_ascii_digit(b) andalso igt(ordered_marker_width(d, p, le), 0) then (
-    parse_list_line(d, stk, cur, le, p, KOl, ordered_marker_width(d, p, le)); nxt
+    let val mw = ordered_marker_width(d, p, le) in parse_list_line(d, stk, cur, le, p, KOl, mw); nxt end
   ) else if ieq(b, CHAR_PIPE) then let
     val l2_st = nxt
     val l2_le = (if ilt(l2_st, len) then line_end(d, l2_st) else ~1)
@@ -93,13 +94,17 @@ fun try_list_or_table(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, len:
     end else ~1
   end else ~1
 
-fun try_hr(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
-  if (ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_STAR) orelse ieq(b, CHAR_UNDERSCORE)) andalso ige(count_char(d, p, le, b), 3)
-     andalso is_blank(d, iadd(p, count_char(d, p, le, b)), le) then (
+fun try_hr{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int = let
+  val run = count_char(d, p, le, b)
+  val rest_blank = is_blank(d, iadd(p, run), le)
+in
+  if (ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_STAR) orelse ieq(b, CHAR_UNDERSCORE)) andalso ige(run, 3)
+     andalso rest_blank then (
     parse_hr(d, stk, cur, le); nxt
   ) else ~1
+end
 
-fun try_frontmatter(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, len: int): int =
+fun try_frontmatter{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, len: int): int =
   if ieq(cur, 0) andalso ige(le, 3) andalso ieq(doc_byte(d, 0), CHAR_MINUS)
      andalso ieq(doc_byte(d, 1), CHAR_MINUS) andalso ieq(doc_byte(d, 2), CHAR_MINUS) then let
     var c_st: int = ~1
@@ -121,22 +126,22 @@ fun try_frontmatter(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, len: i
   end else ~1
 
 (* left = le - p: the colon pair needs two bytes, so one or none left is a miss. *)
-fun find_fndef_colon_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+fun find_fndef_colon_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
   if left <= 1 then ~1
   else if ieq(doc_byte(d, p), CHAR_RBRACKET) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_COLON) then p
   else find_fndef_colon_left(left - 1, d, iadd(p, 1))
 
-fun find_fndef_colon(d: !Doc, p: int, le: int): int =
+fun find_fndef_colon{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int =
   find_fndef_colon_left(airlock_nat(imax(0, isub(le, p))), d, p)
 
-fun parse_footnote_body(d: !Doc,parent: int,start: int,finish: int,previous: int): void = let
+fun parse_footnote_body{tD1:nat}(d: &DocText(tD1) >> DocText(tD1),parent: int,start: int,finish: int,previous: int): void = let
   val paragraph=doc_node_add(d,KPara,start,finish,parent,previous,0,0)
 in if ige(paragraph,0) then let
   var sibling: int = ~1
   val ()=inl_parse_depth(d,paragraph,start,finish,0,sibling)
 in doc_node_close(d,paragraph,finish,start,finish) end else () end
 
-fun try_fndef(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
+fun try_fndef{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: int): int =
   if ieq(b, CHAR_LBRACKET) andalso ilt(iadd(p, 1), le) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_CARET) then let
     val colon = find_fndef_colon(d, iadd(p, 2), le)
   in
@@ -155,7 +160,7 @@ fun try_fndef(d: !Doc, stk: &Buf >> _, cur: int, le: int, nxt: int, p: int, b: i
     end else ~1
   end else ~1
 
-fun dispatch_plain_block(d: !Doc,stk: &Buf >> _,cur: int,le: int,nxt: int,len: int,p: int,b: int): int = let
+fun dispatch_plain_block{tD1:nat}(d: &DocText(tD1) >> DocText(tD1),stk: &Buf >> _,cur: int,le: int,nxt: int,len: int,p: int,b: int): int = let
   val list_or_table=try_list_or_table(d,stk,cur,le,nxt,len,p,b)
 in if ige(list_or_table,0) then list_or_table else let
   val footnote=try_fndef(d,stk,cur,le,nxt,p,b)
@@ -163,13 +168,13 @@ in if ige(footnote,0) then footnote else let
   val rule=try_hr(d,stk,cur,le,nxt,p,b)
 in if ige(rule,0) then rule else (parse_para_line(d,stk,cur,le); nxt) end end end
 
-fun dispatch_fenced_block(d: !Doc,stk: &Buf >> _,cur: int,le: int,nxt: int,len: int,p: int,b: int): int = let
+fun dispatch_fenced_block{tD1:nat}(d: &DocText(tD1) >> DocText(tD1),stk: &Buf >> _,cur: int,le: int,nxt: int,len: int,p: int,b: int): int = let
   val fence=try_fence(d,stk,cur,le,nxt,p,b)
 in if ige(fence,0) then fence else let
   val quote=try_quote_callout(d,stk,cur,le,nxt,len,p,b)
 in if ige(quote,0) then quote else dispatch_plain_block(d,stk,cur,le,nxt,len,p,b) end end
 
-fun dispatch_line(d: !Doc,stk: &Buf >> _,cur: int,le: int,nxt: int,len: int,p: int): int = let
+fun dispatch_line{tD1:nat}(d: &DocText(tD1) >> DocText(tD1),stk: &Buf >> _,cur: int,le: int,nxt: int,len: int,p: int): int = let
   val frontmatter=if ieq(cur,0) then try_frontmatter(d,stk,cur,le,nxt,len) else ~1
 in if ige(frontmatter,0) then frontmatter else let
   val byte=doc_byte(d,p)

@@ -1,11 +1,11 @@
-fun doc_buf_push_range_m {i,e:int | i <= e} .<e - i>. (d: !Doc, i: int(i), e: int(e), dst: &Buf >> _): void =
+fun doc_buf_push_range_m{nD1,tD1:nat} {i,e:int | i <= e} .<e - i>. (d: !DocOf(nD1, tD1), i: int(i), e: int(e), dst: &Buf >> _): void =
   if i < e then let
     val () = buf_push(dst, doc_byte(d, i))
   in
     doc_buf_push_range_m(d, i + 1, e, dst)
   end else ()
 
-fun doc_buf_push_range(d: !Doc, i: int, en: int, dst: &Buf >> _): void = let
+fun doc_buf_push_range{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, en: int, dst: &Buf >> _): void = let
   val si = airlock_int(i)
   val se = airlock_int(en)
 in
@@ -131,7 +131,7 @@ in
 end
 
 
-fun skip_spaces_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e)): int =
+fun skip_spaces_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e)): int =
   if p < e then let
     val c = doc_byte(d, p)
   in
@@ -139,14 +139,14 @@ fun skip_spaces_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e)): 
     else p
   end else e
 
-fun skip_spaces(d: !Doc, p: int, en: int): int = let
+fun skip_spaces{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
   val sp = airlock_int(p)
   val se = airlock_int(en)
 in
   if sp <= se then skip_spaces_m(d, sp, se) else en
 end
 
-fun parse_digits_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e), acc: int): @(int, int) =
+fun parse_digits_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e), acc: int): @(int, int) =
   if p < e then let
     val c = doc_byte(d, p)
   in
@@ -155,14 +155,14 @@ fun parse_digits_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e), 
     else @(p, acc)
   end else @(e, acc)
 
-fun parse_digits(d: !Doc, p: int, en: int): @(int, int) = let
+fun parse_digits{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): @(int, int) = let
   val sp = airlock_int(p)
   val se = airlock_int(en)
 in
   if sp <= se then parse_digits_m(d, sp, se, 0) else @(en, 0)
 end
 
-fun parse_image_dim(d: !Doc, p1: int, en: int, w: int): @(int, int) = let
+fun parse_image_dim{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p1: int, en: int, w: int): @(int, int) = let
   val p2 = skip_spaces(d, p1, en)
 in
   if ilt(p2, en) then let
@@ -180,7 +180,7 @@ in
   else @(0, 0)
 end
 
-fun parse_image_size_str(d: !Doc, st: int, en: int): @(int, int) = let
+fun parse_image_size_str{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): @(int, int) = let
   val p0 = skip_spaces(d, st, en)
 in
   if ilt(p0, en) then let
@@ -200,13 +200,13 @@ in
   end else @(0, 0)
 end
 
-fun find_last_pipe_m {p,s:int | s - 1 <= p} .<p - s + 1>. (d: !Doc, p: int(p), st: int(s)): int =
+fun find_last_pipe_m{nD1,tD1:nat} {p,s:int | s - 1 <= p} .<p - s + 1>. (d: !DocOf(nD1, tD1), p: int(p), st: int(s)): int =
   if p >= st then (
     if ieq(doc_byte(d, p), CHAR_PIPE) then p
     else find_last_pipe_m(d, p - 1, st)
   ) else ~1
 
-fun find_last_pipe(d: !Doc, p: int, st: int): int = let
+fun find_last_pipe{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, st: int): int = let
   val sp = airlock_int(p)
   val ss = airlock_int(st)
 in

@@ -87,7 +87,7 @@ fun lor_int(a: int, b: int): int =
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
-fun ast_style_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, acc: int): int =
+fun ast_style_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), cur: int, acc: int): int =
   if left = 0 then acc else (
     if cur < 0 then acc
     else let
@@ -150,8 +150,8 @@ in
   ilt(line, l0) orelse igt(line, l1)
 end
 
-fun find_line_heading_scan {i,nn:int | i <= nn} .<nn-i>. (
-  d: !Doc, i: int(i), nn: int(nn), st: int, en: int
+fun find_line_heading_scan{nD1,tD1:nat} {i,nn:int | i <= nn} .<nn-i>. (
+  d: !DocOf(nD1, tD1), i: int(i), nn: int(nn), st: int, en: int
 ): NodeKind =
   if i >= nn then KNone
   else let
@@ -166,8 +166,8 @@ fun find_line_heading_scan {i,nn:int | i <= nn} .<nn-i>. (
     end
   end
 
-fun find_line_first_node {lo,hi:int | lo <= hi} .<hi-lo>. (
-  d: !Doc, lo: int(lo), hi: int(hi), st: int
+fun find_line_first_node{nD1,tD1:nat} {lo,hi:int | lo <= hi} .<hi-lo>. (
+  d: !DocOf(nD1, tD1), lo: int(lo), hi: int(hi), st: int
 ): [r:int | lo <= r; r <= hi] int(r) =
   if lo >= hi then lo
   else let
@@ -191,6 +191,55 @@ in
     find_line_heading_scan(d, i0, n, st, en)
   end
 end
+
+implement doc_node_count(d) =
+  case+ d of
+  | @DOC(s) => let val n = nodes_count(s.nodes) in fold@(d); n end
+
+implement doc_text_len(d) =
+  case+ d of
+  | @DOC(s) => let val t = gap_len(s.gap) in fold@(d); t end
+
+implement node_ix(n, i) = let
+  val [k:int] k = airlock_int(i)
+in
+  if k >= 0 then (if k < n then Some_vt(k) else None_vt()) else None_vt()
+end
+
+implement text_ix(t, p) = let
+  val [k:int] k = airlock_int(p)
+in
+  if k >= 0 then (if k < t then Some_vt(k) else None_vt()) else None_vt()
+end
+
+implement doc_node_kind_at(d, i) = kind_of(node_get_at(d, i, 0))
+implement doc_node_start_at(d, i) = node_get_at(d, i, 1)
+implement doc_node_end_at(d, i) = node_get_at(d, i, 2)
+implement doc_node_depth_at(d, i) = node_get_at(d, i, 3)
+implement doc_node_collapsed_at(d, i) = toggle_of(ieq(node_get_at(d, i, 4), 1))
+implement doc_node_parent_at(d, i) = node_get_at(d, i, 6)
+implement doc_node_next_sib_at(d, i) = node_get_at(d, i, 7)
+implement doc_node_first_child_at(d, i) = node_get_at(d, i, 8)
+implement doc_node_hidden_at(d, i) = toggle_of(ieq(node_get_at(d, i, 9), 1))
+implement doc_node_aux_at(d, i) = node_get_at(d, i, 10)
+implement doc_node_cstart_at(d, i) = node_get_at(d, i, 11)
+implement doc_node_cend_at(d, i) = node_get_at(d, i, 12)
+implement doc_node_subend_at(d, i) = node_get_at(d, i, 14)
+implement doc_node_flags_at(d, i) = node_get_at(d, i, 15)
+implement doc_node_height_at(d, i) =
+  case+ d of
+  | @DOC(s) => let
+      val h = layout_node_height(s.lay, i, idiv(buf_len(s.lines), 4))
+    in
+      fold@(d); h
+    end
+implement doc_node_y_at(d, i) =
+  case+ d of
+  | @DOC(s) => let
+      val y = layout_node_y(s.lay, i, idiv(buf_len(s.lines), 4))
+    in
+      fold@(d); y
+    end
 
 implement doc_node_kind(d, i) = kind_of(node_field_get(d, i, NF_KIND))
 implement doc_node_start(d, i) = node_field_get(d, i, NF_START)
@@ -222,8 +271,8 @@ implement doc_node_cend(d, i) = node_field_get(d, i, NF_CEND)
 implement doc_node_subend(d, i) = node_field_get(d, i, NF_SUBEND)
 implement doc_node_flags(d, i) = node_field_get(d, i, NF_FLAGS)
 
-fun doc_node_set_collapsed(d: !Doc, i: int, v: Toggle): void = node_field_set(d, i, NF_COLLAPSED, toggle_int(v))
-fun doc_node_set_height(d: !Doc, i: int, h: int): void = let
+fun doc_node_set_collapsed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, v: Toggle): void = node_field_set(d, i, NF_COLLAPSED, toggle_int(v))
+fun doc_node_set_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, h: int): void = let
   val line_count = d_nlines(d)
   val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
   val laybuf0 = take_layout(d)
@@ -232,11 +281,11 @@ fun doc_node_set_height(d: !Doc, i: int, h: int): void = let
 in
   put_layout(d, laybuf)
 end
-fun doc_node_set_parent(d: !Doc, i: int, p: int): void = node_field_set(d, i, NF_PARENT, p)
-fun doc_node_set_next_sib(d: !Doc, i: int, s: int): void = node_field_set(d, i, NF_NEXT_SIB, s)
-fun doc_node_set_first_child(d: !Doc, i: int, c: int): void = node_field_set(d, i, NF_FIRST_CHILD, c)
-fun doc_node_set_hidden(d: !Doc, i: int, v: Toggle): void = node_field_set(d, i, NF_HIDDEN, toggle_int(v))
-fun doc_node_set_y(d: !Doc, i: int, y: int): void = let
+fun doc_node_set_parent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, p: int): void = node_field_set(d, i, NF_PARENT, p)
+fun doc_node_set_next_sib{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, s: int): void = node_field_set(d, i, NF_NEXT_SIB, s)
+fun doc_node_set_first_child{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, c: int): void = node_field_set(d, i, NF_FIRST_CHILD, c)
+fun doc_node_set_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, v: Toggle): void = node_field_set(d, i, NF_HIDDEN, toggle_int(v))
+fun doc_node_set_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, y: int): void = let
   val line_count = d_nlines(d)
   val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
   val laybuf0 = take_layout(d)
@@ -259,20 +308,3 @@ implement doc_set(d, i, f, v) =
   else if ieq(f, NF_Y) then doc_node_set_y(d, i, v)
   else node_field_set(d, i, f, v)
 
-fun node_room(d: !Doc): void =
-  case+ d of
-  | @DOC(s) => let
-      val need = imul(iadd(idiv(buf_len(s.nodes), AST_NODE_WORDS * 4), 2), AST_NODE_WORDS * 4)
-      val () = if buf_cap(s.nodes) < need then buf_resize(s.nodes, imul(need, 2)) else ()
-    in
-      fold@(d)
-    end
-
-fun zero_node_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, f: int): void =
-  if left = 0 then () else (
-    if f < AST_NODE_WORDS then let
-      val () = node_field_set(d, i, f, 0)
-    in
-      zero_node_left(left - 1, d, i, iadd(f, 1))
-    end else ()
-  )

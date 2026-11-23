@@ -76,7 +76,7 @@ in
   ) else (push_raw(dst, omap, orig, b0); p + 1)
 end
 
-fun step_doc(d: !Doc, p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): int = let
+fun step_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): int = let
   val b0 = doc_byte(d, p)
 in
   if ige(b0, 65) andalso ile(b0, 90) then let
@@ -104,7 +104,7 @@ fun fold_loop_copy{c,p,en:nat | p <= en; en <= c} .<en-p>. (src: !BufN(c), base:
     fold_loop_copy(src, base, nxt, en, dst, omap)
   end else ()
 
-fun fold_loop_doc_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): void =
+fun fold_loop_doc_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): void =
   if left = 0 then ()
   else if ilt(p, en) then let
     val nxt = step_doc(d, p, en, dst, omap)

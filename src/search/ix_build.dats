@@ -52,7 +52,7 @@ fun feed_trigrams{c,f,p:nat | f <= c; p <= f} .<f-p>. (ixb: &Buf >> _, fid: int,
 fun feed_checked{c:nat}(ixb: &Buf >> _, fid: int, fbuf: !BufN(c)): void =
   feed_trigrams(ixb, fid, fbuf, bufn_len(fbuf), 0)
 
-fun feed_bloom_leaf(d: !Doc, fid: int, ixb: &Buf >> _, cs: int, ce: int, fbuf: &Buf >> _, omap: &Buf >> _): void =
+fun feed_bloom_leaf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, ixb: &Buf >> _, cs: int, ce: int, fbuf: &Buf >> _, omap: &Buf >> _): void =
   if ige(isub(ce, cs), 3) then let
     val () = buf_set_len(fbuf, 0)
     val () = buf_set_len(omap, 0)
@@ -63,7 +63,7 @@ fun feed_bloom_leaf(d: !Doc, fid: int, ixb: &Buf >> _, cs: int, ce: int, fbuf: &
   in
   end else ()
 
-fun extract_heading(d: !Doc, fid: int, i: int, k: NodeKind, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
+fun extract_heading{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: NodeKind, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
   val cs0 = doc_node_cstart(d, i)
   val ce0 = doc_node_cend(d, i)
   val cs = if igt(ce0, cs0) then cs0 else doc_node_start(d, i)
@@ -78,7 +78,7 @@ fun extract_heading(d: !Doc, fid: int, i: int, k: NodeKind, ixs: &Buf >> _, ixp:
 in
 end
 
-fun extract_child_sym(d: !Doc, fid: int, i: int, k: NodeKind, ck: NodeKind, aux: int, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
+fun extract_child_sym{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: NodeKind, ck: NodeKind, aux: int, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
   val c = doc_find_child(d, i, ck)
 in
   if ige(c, 0) then let
@@ -94,7 +94,7 @@ in
   end else ()
 end
 
-fun extract_sym_leaf(d: !Doc, fid: int, i: int, k: NodeKind, aux: int, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
+fun extract_sym_leaf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: NodeKind, aux: int, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void = let
   val cs = doc_node_start(d, i)
   val ce = doc_node_end(d, i)
   val toff = buf_len(ixp)
@@ -106,7 +106,7 @@ fun extract_sym_leaf(d: !Doc, fid: int, i: int, k: NodeKind, aux: int, ixs: &Buf
 in
 end
 
-fun extract_one_sym(d: !Doc, fid: int, i: int, k: NodeKind, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void =
+fun extract_one_sym{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: NodeKind, ixs: &Buf >> _, ixp: &Buf >> _, omap: &Buf >> _): void =
   if is_heading(k) then extract_heading(d, fid, i, k, ixs, ixp, omap)
   else if is_kind(k, KTag) then extract_sym_leaf(d, fid, i, k, 0, ixs, ixp, omap)
   else if is_kind(k, KWiki) then extract_child_sym(d, fid, i, k, KWikiTarget, 0, ixs, ixp, omap)
@@ -122,7 +122,7 @@ fun is_searchable_leaf(k: NodeKind, flags: int): bool =
   else if iand(flags, FL_READ_HIDDEN) != 0 then false
   else true
 
-fun extract_node(d: !Doc, fid: int, i: int, ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, fbuf: &Buf >> _, omap: &Buf >> _): void = let
+fun extract_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, fbuf: &Buf >> _, omap: &Buf >> _): void = let
   val k = doc_node_kind(d, i)
   val flags = doc_node_flags(d, i)
   val () = extract_one_sym(d, fid, i, k, ixs, ixp, omap)
@@ -133,8 +133,8 @@ in
 end
 
 (* left = n - i nodes remain; each step extracts one. *)
-fun extract_loop_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, fid: int, i: int,
+fun extract_loop_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), fid: int, i: int,
   ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, fbuf: &Buf >> _, omap: &Buf >> _
 ): void =
   if left = 0 then ()
@@ -387,16 +387,17 @@ in
 end
 
 implement ix_index_file(path, fid, ixs, ixp, ixb) = let
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val ok = doc_load(doc, path)
+  val dd = doc
 in
   if ok then let
     val sfirst = ix_sym_count(ixs)
-    val () = ix_extract_doc(doc, fid, ixs, ixp, ixb)
+    val () = ix_extract_doc(dd, fid, ixs, ixp, ixb)
     val scnt = isub(ix_sym_count(ixs), sfirst)
-    val () = doc_free(doc)
+    val () = doc_free(dd)
   in
-  end else doc_free(doc)
+  end else doc_free(dd)
 end
 
 fun step_one_file{n,i:nat | i < n}(fid: int(i), ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _): void = let

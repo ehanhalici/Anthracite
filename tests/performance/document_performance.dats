@@ -99,7 +99,7 @@ fun scroll_at(s: int,k: int,maximum: int): int =
 
 (* Returns CPU submit time (draw + rend_flush), GPU wait (glFinish) and swap separately
    so frame totals that are VSync-locked do not hide CPU cost. *)
-fun paint(f: !Font,r: !Rend,p: !Plat,d: !Doc,vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,scroll: int): @(lint,lint,lint) = let
+fun paint{nD1,tD1:nat}(f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,scroll: int): @(lint,lint,lint) = let
   val t0=mono_ns()
   val ()=cache_work_begin(cache)
   val ()=rend_begin(r,VIEW_WIDTH_PIXELS,VIEW_HEIGHT_PIXELS)
@@ -120,7 +120,7 @@ fun sample_tag(index: int): int =
   if ieq(index,PREWARM_SAMPLE_INDEX) then TAG_PREWARM else if ieq(index,BACKGROUND_SAMPLE_INDEX) then TAG_BACKGROUND else if ieq(index,0) then TAG_FIRST
   else if ilt(index,3) then TAG_IDLE else TAG_SCROLL
 
-fun sample(f: !Font,r: !Rend,p: !Plat,d: !Doc,vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,scenario: int,index: int,scroll: int): void = let
+fun sample{nD1,tD1:nat}(f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,scenario: int,index: int,scroll: int): void = let
   val ()=performance_reset()
   val ()=performance_set_sample_tag(sample_tag(index))
   val started=mono_ns()
@@ -140,14 +140,14 @@ fun sample(f: !Font,r: !Rend,p: !Plat,d: !Doc,vault: !Buf,cache: &Cache >> _,scr
   val ()=println!("event=document_geometry height=",doc_layout_cache_height(d)," cached_documents=",stats.documents," pending=",cache_work_pending(cache))
 in report() end
 
-fun settle{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !Plat,d: !Doc,vault: !Buf,
+fun settle{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Buf,
   cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,scenario: int,index: int,scroll: int): void =
   if not(cache_work_pending(cache)) then () else if left = 0 then exit(1) else let
     val ()=sample(f,r,p,d,vault,cache,scratch,mode,scenario,index,scroll)
   in settle(left-1,f,r,p,d,vault,cache,scratch,mode,scenario,index,scroll) end
 (* Prewarm only for jump: it revisits the same 30 positions so warm_scroll_jump measures
    a warm cache. wheel/page deliberately scroll into unvisited rows like a user does. *)
-fun prewarm{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !Plat,d: !Doc,vault: !Buf,
+fun prewarm{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Buf,
   cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,index: int): void =
   if left = 0 then () else let
     val maximum=imax(0,isub(doc_layout_cache_height(d),view_height()))
@@ -156,13 +156,13 @@ fun prewarm{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !Plat,d: !Doc,vault:
     val ()=settle(SETTLE_FRAME_LIMIT,f,r,p,d,vault,cache,scratch,mode,SCENARIO_JUMP,PREWARM_SAMPLE_INDEX,scroll)
   in prewarm(left-1,f,r,p,d,vault,cache,scratch,mode,iadd(index,1)) end
 
-fun scrolling{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !Plat,d: !Doc,vault: !Buf,
+fun scrolling{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Buf,
   cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,scenario: int,index: int,maximum: int): void =
   if left = 0 then () else let
     val scroll=scroll_at(scenario,index,maximum)
     val ()=sample(f,r,p,d,vault,cache,scratch,mode,scenario,iadd(index,3),scroll)
   in scrolling(left-1,f,r,p,d,vault,cache,scratch,mode,scenario,iadd(index,1),maximum) end
-fun frames(f: !Font,r: !Rend,p: !Plat,d: !Doc,vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,scenario: int): void = let
+fun frames{nD1,tD1:nat}(f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,scenario: int): void = let
   val ()=sample(f,r,p,d,vault,cache,scratch,mode,scenario,0,0)
   val ()=settle(SETTLE_FRAME_LIMIT,f,r,p,d,vault,cache,scratch,mode,scenario,BACKGROUND_SAMPLE_INDEX,0)
   val ()=sample(f,r,p,d,vault,cache,scratch,mode,scenario,1,0)
@@ -173,7 +173,7 @@ fun frames(f: !Font,r: !Rend,p: !Plat,d: !Doc,vault: !Buf,cache: &Cache >> _,scr
 in scrolling(total,f,r,p,d,vault,cache,scratch,mode,scenario,0,maximum) end
 
 fun benchmark(f: !Font,r: !Rend,p: !Plat,path: string,root: string,mode: ViewMode,scenario: int): bool = let
-  val d=doc_open()
+  var d: Doc = doc_open()
   var vault: Buf=buf_make(c_strlen(root))
   val ()=buffer_append_string(vault,root)
   var cache: Cache=CNil()

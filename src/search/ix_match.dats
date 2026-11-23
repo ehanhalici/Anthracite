@@ -155,7 +155,7 @@ end
 fun query_length{tc:nat}(terms: !BufN(tc)): int =
   if bufn_capacity(terms) >= 12 then bufn_get32(terms, 2) else 0
 
-fun push_matched_hit{tc:nat}(d: !Doc, fid: int, path: !Buf, line: int, ls: int, le: int, terms: !BufN(tc), orig_col: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void = let
+fun push_matched_hit{nD1,tD1:nat}{tc:nat}(d: !DocOf(nD1, tD1), fid: int, path: !Buf, line: int, ls: int, le: int, terms: !BufN(tc), orig_col: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void = let
   val () = if ieq(headed, 0) then (push_header(hits, hmeta, hn, path, ~1); push_jump(hjump, fid, 0, 0); headed := 1) else ()
   val qlen = query_length(terms)
   var raw_line = buf_make(iadd(isub(le, ls), 1))
@@ -181,7 +181,7 @@ in
   ) else first_pos
 end
 
-fun scan_one_line{pc,tc:nat}(d: !Doc, fid: int, path: !Buf, line: int, nlines: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void = let
+fun scan_one_line{nD1,tD1:nat}{pc,tc:nat}(d: !DocOf(nD1, tD1), fid: int, path: !Buf, line: int, nlines: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void = let
   val ls = doc_line_start(d, line)
   val le = if ilt(iadd(line, 1), nlines) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
   var fline = buf_make(SCAN_ONE_LINE_FLINE_INITIAL_BYTES)
@@ -204,7 +204,7 @@ in
 end
 
 (* left = nlines - line lines remain; each step scans one. *)
-fun scan_doc_lines_left{k,pc,tc:nat} .<k>. (left: int(k), d: !Doc, fid: int, path: !Buf, nlines: int, line: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void =
+fun scan_doc_lines_left{nD1,tD1:nat}{k,pc,tc:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), fid: int, path: !Buf, nlines: int, line: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void =
   if left = 0 then ()
   else if ige(hfile, MAX_HITS_PER_FILE) orelse ige(hn, MAX_SEARCH_HITS) then ()
   else let
@@ -213,10 +213,10 @@ fun scan_doc_lines_left{k,pc,tc:nat} .<k>. (left: int(k), d: !Doc, fid: int, pat
     scan_doc_lines_left(left - 1, d, fid, path, nlines, iadd(line, 1), pool, terms, nterms, hits, hmeta, hjump, hn, hfile, headed)
   end
 
-fun populate_doc_from_tab(doc: !Doc, tab_text: !Buf): void =
+fun populate_doc_from_tab(doc: &Doc >> Doc, tab_text: !Buf): void =
   doc_insert(doc, buf_ptr(tab_text), buf_len(tab_text))
 
-fun load_match_doc(doc: !Doc, path: !Buf, tabs: !Tabs): bool = let
+fun load_match_doc(doc: &Doc >> Doc, path: !Buf, tabs: !Tabs): bool = let
   var tab_text = buf_make(LOAD_MATCH_DOC_TAB_TEXT_INITIAL_BYTES)
   val found = tabs_copy_doc_text(tabs, path, tab_text)
 in
@@ -233,18 +233,19 @@ in
 end
 
 fun match_file_content{pc,tc:nat}(path: !Buf, fid: int, tabs: !Tabs, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _): int = let
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val ok = load_match_doc(doc, path, tabs)
+  val dd = doc
 in
   if ok then let
     var hfile: int = 0
     var headed: int = 0
-    val nlines = doc_nlines(doc)
-    val () = scan_doc_lines_left(airlock_nat(imax(0, nlines)), doc, fid, path, nlines, 0, pool, terms, nterms, hits, hmeta, hjump, hn, hfile, headed)
-    val () = doc_free(doc)
+    val nlines = doc_nlines(dd)
+    val () = scan_doc_lines_left(airlock_nat(imax(0, nlines)), dd, fid, path, nlines, 0, pool, terms, nterms, hits, hmeta, hjump, hn, hfile, headed)
+    val () = doc_free(dd)
   in
     hfile
-  end else (doc_free(doc); 0)
+  end else (doc_free(dd); 0)
 end
 
 fun match_indexed_file{n,i,pc,tc:nat | i < n}(fid: int(i),tabs: !Tabs,ixf: !IxFilesOf(n),ixp: !Buf,pool: !BufN(pc),terms: !BufN(tc),nterms: int,
@@ -292,7 +293,7 @@ in
   end else (buf_free(pool); buf_free(terms))
 end
 
-fun check_match_at(d: !Doc, p: int, q: !Buf, qlen: int): bool = let
+fun check_match_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, q: !Buf, qlen: int): bool = let
   var fbuf = buf_make(iadd(qlen, 1))
   var omap = buf_make(iadd(qlen, 1))
   val () = fold_range_doc(d, p, iadd(p, qlen), fbuf, omap)
@@ -315,18 +316,18 @@ in
 end
 
 (* left = dlen - qlen - p + 1 start positions remain; each step tries one. *)
-fun find_fwd_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int, q: !Buf, qlen: int): int =
+fun find_fwd_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, q: !Buf, qlen: int): int =
   if left = 0 then ~1
   else if check_match_at(d, p, q, qlen) then p
   else find_fwd_left(left - 1, d, iadd(p, 1), q, qlen)
 
 (* left = p + 1 start positions remain (p down to 0). *)
-fun find_bwd_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int, q: !Buf, qlen: int): int =
+fun find_bwd_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, q: !Buf, qlen: int): int =
   if left = 0 then ~1
   else if check_match_at(d, p, q, qlen) then p
   else find_bwd_left(left - 1, d, isub(p, 1), q, qlen)
 
-fun find_sub_doc(d: !Doc, dlen: int, from_pos: int, q: !Buf, qlen: int, dir: int): int =
+fun find_sub_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dlen: int, from_pos: int, q: !Buf, qlen: int, dir: int): int =
   if igt(dir, 0) then find_fwd_left(airlock_nat(imax(0, iadd(isub(isub(dlen, qlen), from_pos), 1))), d, from_pos, q, qlen)
   else find_bwd_left(airlock_nat(imax(0, iadd(from_pos, 1))), d, from_pos, q, qlen)
 
@@ -339,7 +340,7 @@ in
 end
 
 (* left = n - i nodes remain; each step visits one. *)
-fun reveal_loop_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, off: int): void =
+fun reveal_loop_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, off: int): void =
   if left = 0 then ()
   else let
     val k = doc_node_kind(d, i)

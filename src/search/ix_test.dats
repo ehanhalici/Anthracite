@@ -92,7 +92,7 @@ in
 end
 
 fun test_doc_find_and_reveal(): bool = let
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val text = "## Baslik\nGizli metin burada\n"
   val () = doc_insert(doc, c_str_ptr(text), c_strlen(text))
   val () = doc_toggle(doc, 0)
@@ -119,7 +119,7 @@ fun setup_test_index(path: !Buf, text: string, ixf: &IxFiles >> _, ixs: &Buf >> 
   val () = buffer_append_range(ixp, path, 0, plen)
   val fid = ix_file_add(ixf, poff, plen, 0, 0, 0, 0, 0, 0)
   val () = ix_bloom_ensure(ixb, 1)
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val () = doc_insert(doc, c_str_ptr(text), c_strlen(text))
   val () = ix_extract_doc(doc, fid, ixs, ixp, ixb)
 in

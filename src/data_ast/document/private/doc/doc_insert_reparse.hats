@@ -1,4 +1,4 @@
-fun doc_insert_reparse(d: !Doc, at: int, n: int, old: int, delta: int): void = let
+fun doc_insert_reparse(d: &Doc >> Doc, at: int, n: int, old: int, delta: int): void = let
   val () = lines_apply_edit(d, at, 0, n)
   val () = folds_apply_edit(d, at, 0, n)
   val () = ast_reparse_v2(d, at, 0, n)
@@ -7,7 +7,7 @@ in
   fold_apply(d)
 end
 
-fun doc_insert_core(d: !Doc, src: !Buf, n: int): void = let
+fun doc_insert_core(d: &Doc >> Doc, src: !Buf, n: int): void = let
   var a: int = 0
   var b: int = 0
   val () = sel_span(d, a, b)
@@ -20,13 +20,14 @@ fun doc_insert_core(d: !Doc, src: !Buf, n: int): void = let
   val () = d_set_anchor(d, iadd(at, n))
   val () = d_bump_ver(d)
   val () = fold_shift(d, at, n)
+  val delta = isub(d_len(d), old)
 in
-  doc_insert_reparse(d, at, n, old, isub(d_len(d), old))
+  doc_insert_reparse(d, at, n, old, delta)
 end
 
 (* Record the edit kind from the first byte of a one-byte insertion (the Buf is NUL-terminated
    past its length, so byte 0 exists). *)
-fun doc_insert_record(d: !Doc, src: !Buf, n: int): void =
+fun doc_insert_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src: !Buf, n: int): void =
   if ieq(n, 1) then let
     val b = c_str_byte(buf_cstr(src), 0)
   in
@@ -51,7 +52,7 @@ in
   buf_free(tmp)
 end
 
-fun doc_insert_core_str(d: !Doc, s: string, n: int): void = let
+fun doc_insert_core_str(d: &Doc >> Doc, s: string, n: int): void = let
   var tmp = buf_make(iadd(imax(n, 0), 1))
   val () = doc_fill_ptr_buf(tmp, c_str_ptr(s), n)
   val () = doc_insert_core(d, tmp, n)
@@ -60,7 +61,7 @@ in
 end
 
 (* left = continuation bytes still allowed to step over (a UTF-8 sequence has at most 3). *)
-fun utf8_back {k:nat} .<k>. (left: int(k), d: !Doc, pos: int): int =
+fun utf8_back{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), pos: int): int =
   if ile(pos, 0) then 0
   else if left = 0 then pos
   else let
@@ -70,11 +71,11 @@ fun utf8_back {k:nat} .<k>. (left: int(k), d: !Doc, pos: int): int =
     else utf8_back(left - 1, d, isub(pos, 1))
   end
 
-fun utf8_prev(d: !Doc, i: int): int =
+fun utf8_prev{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int =
   if ile(i, 1) then 0
   else utf8_back(4, d, i)
 
-fun utf8_align(d: !Doc, i: int): int =
+fun utf8_align{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int =
   if ile(i, 0) then 0
   else if ige(i, d_len(d)) then d_len(d)
   else let
@@ -84,7 +85,7 @@ fun utf8_align(d: !Doc, i: int): int =
     else utf8_prev(d, iadd(i, 1))
   end
 
-fun utf8_next(d: !Doc, i: int): int = let
+fun utf8_next{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int = let
   val len = d_len(d)
 in
   if ige(i, len) then len
@@ -113,7 +114,7 @@ in
   else let
     val c = d_caret(d)
   in
-    if c <= 0 then () else remove_between(d, utf8_prev(d, c), c)
+    if c <= 0 then () else let val pv = utf8_prev(d, c) in remove_between(d, pv, c) end
   end
 end
 
@@ -147,14 +148,14 @@ in
   d_set_caret(d, c)
 end
 
-fun doc_left_target(d: !Doc, keep: Toggle): int = let
+fun doc_left_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), keep: Toggle): int = let
   val c = d_caret(d)
   val a = d_anchor(d)
 in
   if is_off(keep) andalso ine(c, a) then imin(c, a) else utf8_prev(d, c)
 end
 
-fun doc_right_target(d: !Doc, keep: Toggle): int = let
+fun doc_right_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), keep: Toggle): int = let
   val c = d_caret(d)
   val a = d_anchor(d)
 in
@@ -167,10 +168,10 @@ implement doc_left_select(d) = doc_set_caret_extend(d, doc_left_target(d, On))
 implement doc_right_move(d) = doc_set_caret_move(d, doc_right_target(d, Off))
 implement doc_right_select(d) = doc_set_caret_extend(d, doc_right_target(d, On))
 
-fun doc_home_target(d: !Doc): int =
+fun doc_home_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
   doc_line_start(d, doc_line_of(d, d_caret(d)))
 
-fun doc_end_target(d: !Doc): int = let
+fun doc_end_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
   val line = doc_line_of(d, d_caret(d))
   val n = d_nlines(d)
   val e = if iadd(line, 1) >= n then d_len(d) else doc_line_start(d, iadd(line, 1))
@@ -184,7 +185,7 @@ implement doc_home_select(d) = doc_set_caret_extend(d, doc_home_target(d))
 implement doc_end_move(d) = doc_set_caret_move(d, doc_end_target(d))
 implement doc_end_select(d) = doc_set_caret_extend(d, doc_end_target(d))
 
-fun prev_line_target(d: !Doc, prev: int, ls: int, col_cps: int, wc: int): int = let
+fun prev_line_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), prev: int, ls: int, col_cps: int, wc: int): int = let
   val st = doc_line_start(d, prev)
   val stop = if igt(ls, st) andalso ieq(doc_byte(d, isub(ls, 1)), CHAR_LF) then isub(ls, 1) else ls
   val plen_cps = doc_codepoints(d, st, stop)
@@ -194,7 +195,7 @@ in
   doc_advance_cps(d, st, stop, target_cps)
 end
 
-fun doc_up_target(d: !Doc): int = let
+fun doc_up_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
   val c = d_caret(d)
   val line = doc_line_of(d, c)
   val ls = doc_line_start(d, line)
@@ -208,7 +209,7 @@ in
   else prev_line_target(d, isub(line, 1), ls, col_cps, wc)
 end
 
-fun next_line_target(d: !Doc, n: int, next_line: int, col_cps: int, wc: int): int = let
+fun next_line_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int, next_line: int, col_cps: int, wc: int): int = let
   val st = doc_line_start(d, next_line)
   val en = if iadd(next_line, 1) >= n then d_len(d) else doc_line_start(d, iadd(next_line, 1))
   val stop = if igt(en, st) andalso ieq(doc_byte(d, isub(en, 1)), CHAR_LF) then isub(en, 1) else en

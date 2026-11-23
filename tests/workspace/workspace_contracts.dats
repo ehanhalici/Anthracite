@@ -405,7 +405,7 @@ fun document_case(index: int): string =
   else if ieq(index,6) then "é 🙂\n" else if ieq(index,7) then "| a | b |\n|---|---|\n| 1 | 2 |\n"
   else "1. bir\n2) iki\n   3. [ ] uc\n10. on\n2024.yil\n"
 
-fun insert_bytes{remaining:nat} .<remaining>. (remaining: int(remaining),document: !Doc,text: string,index: int): void =
+fun insert_bytes{remaining:nat} .<remaining>. (remaining: int(remaining),document: &Doc >> Doc,text: string,index: int): void =
   if remaining > 0 then let
     val byte=bufn_make(1)
     val ()=bufn_set(byte,0,c_str_byte(text,index))
@@ -414,8 +414,8 @@ fun insert_bytes{remaining:nat} .<remaining>. (remaining: int(remaining),documen
   in insert_bytes(remaining-1,document,text,iadd(index,1)) end else ()
 
 fun compare_document(text: string): int = let
-  val incremental=doc_open()
-  val reference=doc_open()
+  var incremental: Doc = doc_open()
+  var reference: Doc = doc_open()
   val ()=insert_bytes(airlock_nat(c_strlen(text)),incremental,text,0)
   val ()=doc_insert(reference,c_str_ptr(text),c_strlen(text))
   val ()=ast_parse_all(reference)
@@ -434,7 +434,7 @@ fun compare_document(text: string): int = let
 in check(ok) end
 
 fun undo_crash_regression(): int = let
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val text = "first line\nsecond line\nthird line\n"
   val () = doc_insert(doc, c_str_ptr(text), c_strlen(text))
   val () = doc_insert(doc, c_str_ptr("extra\n"), 6)

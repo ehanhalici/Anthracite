@@ -210,12 +210,13 @@ end
 
 (* Var olan ama yuklenemeyen dosyanin sekmesi acilmaz (veri kaybi onlemi). *)
 fun open_tab(ts: Tabs, tmp_path: Buf, sc: int): Tabs = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val ok = doc_load_checked(d, buffer_c_string(tmp_path))
+  val dd = d
 in
-  if ok then open_tab_with(ts, d, tmp_path, sc)
+  if ok then open_tab_with(ts, dd, tmp_path, sc)
   else let
-    val () = doc_free(d)
+    val () = doc_free(dd)
     val () = buf_free(tmp_path)
   in
     ts

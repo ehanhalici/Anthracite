@@ -23,7 +23,7 @@ fun tabs_len_walk{n:nat} .<n>. (ts: !TabList(n), acc: int): int =
 
 implement tabs_len(ts) = tabs_len_walk(ts, 0)
 
-fun save_ok(doc: !Doc, path: !Buf): bool =
+fun save_ok{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf): bool =
   if is_image_path(path) then true
   else if igt(buf_len(path), 0) then let
     val ok = doc_save_physical(doc, buffer_c_string(path))
@@ -99,22 +99,22 @@ macdef ITALIC_MARK = "*"
 macdef WIKILINK_OPEN = "[["
 macdef WIKILINK_CLOSE = "]]"
 
-fun select_all(d: !Doc): void = let
+fun select_all{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = let
   val () = doc_set_caret_move(d, 0)
 in
   doc_set_caret_extend(d, doc_len(d))
 end
 
-fun delete_selection(d: !Doc): void =
+fun delete_selection(d: &Doc >> Doc): void =
   if ine(doc_caret(d), doc_anchor(d)) then doc_delete(d) else ()
 
-fun wrap_selection(d: !Doc, open_mark: string, close_mark: string): void =
+fun wrap_selection(d: &Doc >> Doc, open_mark: string, close_mark: string): void =
   doc_wrap(d, open_mark, c_strlen(open_mark), close_mark, c_strlen(close_mark))
 
 fun is_ar_byte(b: int): bool =
   b >= 216 andalso b <= 219
 
-fun doc_caret_is_ar(d: !Doc): bool = let
+fun doc_caret_is_ar{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let
   val c = doc_caret(d)
   val len = doc_len(d)
 in
@@ -128,19 +128,19 @@ in
   end
 end
 
-fun caret_move_left(d: !Doc): void =
+fun caret_move_left{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
   if doc_caret_is_ar(d) then doc_right_move(d) else doc_left_move(d)
 
-fun caret_move_right(d: !Doc): void =
+fun caret_move_right{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
   if doc_caret_is_ar(d) then doc_left_move(d) else doc_right_move(d)
 
-fun caret_select_left(d: !Doc): void =
+fun caret_select_left{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
   if doc_caret_is_ar(d) then doc_right_select(d) else doc_left_select(d)
 
-fun caret_select_right(d: !Doc): void =
+fun caret_select_right{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
   if doc_caret_is_ar(d) then doc_left_select(d) else doc_right_select(d)
 
-fun run_caret_motion_cmd(d: !Doc, cmd: Cmd): void =
+fun run_caret_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
   if is_cmd(cmd, CMD_CARET_LEFT) then caret_move_left(d)
   else if is_cmd(cmd, CMD_CARET_RIGHT) then caret_move_right(d)
   else if is_cmd(cmd, CMD_CARET_UP) then doc_up_move(d)
@@ -155,7 +155,7 @@ fun run_caret_motion_cmd(d: !Doc, cmd: Cmd): void =
   else if is_cmd(cmd, CMD_PAGE_DOWN) then doc_page_down_move(d, PAGE_STEP_LINES)
   else ()
 
-fun run_select_motion_cmd(d: !Doc, cmd: Cmd): void =
+fun run_select_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
   if is_cmd(cmd, CMD_SELECT_ALL) then select_all(d)
   else if is_cmd(cmd, CMD_COLLAPSE_SELECTION) then doc_set_caret_move(d, doc_caret(d))
   else if is_cmd(cmd, CMD_SELECT_LEFT) then caret_select_left(d)
@@ -172,13 +172,13 @@ fun run_select_motion_cmd(d: !Doc, cmd: Cmd): void =
   else if is_cmd(cmd, CMD_SELECT_PAGE_DOWN) then doc_page_down_select(d, PAGE_STEP_LINES)
   else ()
 
-fun run_motion_cmd(d: !Doc, cmd: Cmd): void = let
+fun run_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void = let
   val () = run_caret_motion_cmd(d, cmd)
 in
   run_select_motion_cmd(d, cmd)
 end
 
-fun doc_kill_line(d: !Doc): void = let
+fun doc_kill_line(d: &Doc >> Doc): void = let
   val c = doc_caret(d)
   val line = doc_line_of(d, c)
   val n = doc_nlines(d)
@@ -189,7 +189,7 @@ in
   if igt(stop, c) then doc_delete_range(d, c, stop) else ()
 end
 
-fun run_edit_cmd(d: !Doc, cmd: Cmd): void =
+fun run_edit_cmd(d: &Doc >> Doc, cmd: Cmd): void =
   if is_cmd(cmd, CMD_BACKSPACE) then doc_backspace(d)
   else if is_cmd(cmd, CMD_DELETE) then doc_delete(d)
   else if is_cmd(cmd, CMD_DELETE_SELECTION) then delete_selection(d)

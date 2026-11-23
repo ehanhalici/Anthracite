@@ -43,13 +43,13 @@ fun compare_rows{x,y:bool}(a: !option_vt(VisualRows,x),b: !option_vt(VisualRows,
   | None_vt() => 1 | Some_vt(ra) => (case+ b of | None_vt() => 1 | Some_vt(rb) => let
       val+ VisualRows(t1,m1,l1,d1,n1,k1,p1)=ra val+ VisualRows(t2,m2,l2,d2,n2,k2,p2)=rb
     in if ine(n1,n2) then 1 else same_rows(airlock_nat(n1),ra,rb,0,0) end)
-fun same_lines{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int,acc: int): int =
+fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
   if left = 0 then acc else same_lines(left-1,a,b,iadd(i,1),iadd(acc,if ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)) then 0 else 1))
-fun same_nodes{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int,acc: int): int =
+fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
   if left = 0 then acc else same_nodes(left-1,a,b,iadd(i,1),
     iadd(acc,if ieq(doc_node_y(a,i),doc_node_y(b,i)) andalso ieq(doc_node_height(a,i),doc_node_height(b,i)) then 0 else 1))
 
-fun drain{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,view: VisualViewport,lh: int): int =
+fun drain{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),view: VisualViewport,lh: int): int =
   if ile(visual_layout_pending(d),0) then 0 else if left = 0 then 1 else let
     val ()=visual_layout_background(f,r,d,WIDTH_PIXELS,ViewRead,view,1000000L)
     val _=doc_layout_mode(d,lh,1,WIDTH_PIXELS)
@@ -58,14 +58,14 @@ fun drain{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,view: VisualViewp
 
 fun shaped(f: !Font,r: !Rend,path: string,lh: int,parallel: string): Doc = let
   val _=set_env("ANTHRACITE_PARALLEL_WRAP",parallel,1)
-  val d=doc_open() val _=doc_load(d,path) val ()=doc_set_caret_move(d,0)
+  var d: Doc = doc_open() val _=doc_load(d,path) val ()=doc_set_caret_move(d,0)
   val view: VisualViewport= @{anchorLine= ~1,offset=0,height=VIEW_PIXELS}
   val _=visual_layout_prepare_band(f,r,d,WIDTH_PIXELS,ViewRead,lh,view)
   val _=drain(airlock_nat(DRAIN_STEPS),f,r,d,view,lh)
   val _=doc_layout_mode(d,lh,1,WIDTH_PIXELS)
 in d end
 
-fun compare_docs(a: !Doc,b: !Doc,lh: int): int = let
+fun compare_docs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),lh: int): int = let
   val ra=doc_visual_take(a) val rb=doc_visual_take(b)
   val rows=compare_rows(ra,rb)
   val ()=doc_visual_put(a,ra) val ()=doc_visual_put(b,rb)
@@ -74,7 +74,7 @@ fun compare_docs(a: !Doc,b: !Doc,lh: int): int = let
   val pending=iadd(visual_layout_pending(a),visual_layout_pending(b))
 in iadd(iadd(rows,pending),iadd(lines,nodes)) end
 
-fun runs{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,path: string,lh: int,reference: !Doc,i: int,acc: int): int =
+fun runs{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,path: string,lh: int,reference: !DocOf(nD1, tD1),i: int,acc: int): int =
   if left = 0 then acc else let
     val started=mono_ns()
     val d=shaped(f,r,path,lh,"1")

@@ -1,5 +1,5 @@
 fun selftest_word_select_at(): int = let
-  val dw = doc_open()
+  var dw: Doc = doc_open()
   val txt = "hello   world\n\nİLK iğne\n"
   val () = doc_insert(dw, c_str_ptr(txt), c_strlen(txt))
   val ok1 = doc_select_word_at(dw, 2)
@@ -20,7 +20,7 @@ in
 end
 
 implement doc_selftest(root) = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val a_ok = selftest_markdown_part(d)
   val b_ok = selftest_layout_part(d)
   val c_ok = selftest_history_part()
@@ -35,7 +35,7 @@ in
   (if ieq(a_ok, 1) andalso ieq(b_ok, 1) andalso ieq(c_ok, 1) andalso ieq(v_ok, 1) andalso ieq(d_ok, 1) andalso ieq(f_ok, 1) andalso ieq(w_ok, 1) andalso ieq(t_ok, 1) then 1 else 0)
 end
 
-fun line_node_foldable_left {k:nat} .<k>. (left: int(k), d: !Doc, line: int, i: int, n: int): int =
+fun line_node_foldable_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), line: int, i: int, n: int): int =
   if left = 0 then ~1 else (
     if i >= n then ~1
     else let
@@ -47,13 +47,13 @@ fun line_node_foldable_left {k:nat} .<k>. (left: int(k), d: !Doc, line: int, i: 
     end
   )
 
-fun line_node_foldable(d: !Doc, line: int): int =
+fun line_node_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int =
   line_node_foldable_left(airlock_nat(imax(0, isub((d_nnodes(d)), 0))), d, line, 0, d_nnodes(d))
 
 implement doc_line_node_foldable(d, line) =
   line_node_foldable(d, line)
 
-fun dump_one_line(d: !Doc, line: int): void = let
+fun dump_one_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): void = let
   val st = doc_line_start(d, line)
   val step = doc_line_step(d, line)
   val ni = line_node_foldable(d, line)
@@ -63,7 +63,7 @@ in
   println! ("L", line, ": st=", st, " step=", step, " fold=", is_f, " end=", fend)
 end
 
-fun dump_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, line: int, n: int): void =
+fun dump_lines_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), line: int, n: int): void =
   if left = 0 then () else (
     if ige(line, n) then ()
     else let
@@ -73,7 +73,7 @@ fun dump_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, line: int, n: int): vo
     end
   )
 
-fun test_toggle_one(d: !Doc, line: int): void = let
+fun test_toggle_one{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): void = let
   val ni = line_node_foldable(d, line)
 in
   if ige(ni, 0) then let
@@ -92,7 +92,7 @@ in
   end else ()
 end
 
-fun test_toggles_left {k:nat} .<k>. (left: int(k), d: !Doc, line: int, n: int): void =
+fun test_toggles_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), line: int, n: int): void =
   if left = 0 then () else (
     if ige(line, n) then ()
     else let
@@ -102,7 +102,7 @@ fun test_toggles_left {k:nat} .<k>. (left: int(k), d: !Doc, line: int, n: int): 
     end
   )
 
-fun test_hierarchy(d: !Doc): void = let
+fun test_hierarchy{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = let
   val n8 = line_node_foldable(d, 8)
   val n10 = line_node_foldable(d, 10)
 in
@@ -124,21 +124,21 @@ in
   end else ()
 end
 
-implement doc_fold_dump(path) = let
-  val d = doc_open()
-  val ok = doc_load(d, path)
+fun fold_dump_body{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): void = let
+  val _ = doc_layout(d, 18)
+  val nlines = doc_nlines(d)
+  val nnodes = d_nnodes(d)
+  val () = println! ("=== FOLD DUMP: ", path, " lines=", nlines, " nodes=", nnodes, " ===")
+  val () = dump_lines_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
+  val () = test_toggles_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
 in
-  if not(ok) then let
-    val () = println! ("fold_dump: cannot open ", path)
-    val () = doc_free(d)
-  in
-  end else let
-    val _ = doc_layout(d, 18)
-    val () = println! ("=== FOLD DUMP: ", path, " lines=", doc_nlines(d), " nodes=", d_nnodes(d), " ===")
-    val () = dump_lines_left(airlock_nat(imax(0, isub((doc_nlines(d)), 0))), d, 0, doc_nlines(d))
-    val () = test_toggles_left(airlock_nat(imax(0, isub((doc_nlines(d)), 0))), d, 0, doc_nlines(d))
-    val () = test_hierarchy(d)
-    val () = doc_free(d)
-  in
-  end
+  test_hierarchy(d)
+end
+
+implement doc_fold_dump(path) = let
+  var d: Doc = doc_open()
+  val ok = doc_load(d, path)
+  val () = if ok then fold_dump_body(d, path) else println! ("fold_dump: cannot open ", path)
+in
+  doc_free(d)
 end

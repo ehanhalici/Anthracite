@@ -1,7 +1,7 @@
 (* Nodes are visited in order from cursor: i walks toward n, so n - i is the
    metric. The cursor ends at the first node that was not consumed. *)
-fun find_line_owner_node_scan {i,n:int | i <= n} .<n-i>. (
-  d: !Doc, line: int, cursor: &int >> _, i: int(i), n: int(n), best_i: int, best_r: int
+fun find_line_owner_node_scan{nD1,tD1:nat} {i,n:int | i <= n} .<n-i>. (
+  d: !DocOf(nD1, tD1), line: int, cursor: &int >> _, i: int(i), n: int(n), best_i: int, best_r: int
 ): int =
   if i >= n then let val () = cursor := i in best_i end
   else let
@@ -18,14 +18,14 @@ fun find_line_owner_node_scan {i,n:int | i <= n} .<n-i>. (
     end
   end
 
-fun find_line_owner_node(d: !Doc, line: int, cursor: &int >> _, nn: int, best_i: int, best_r: int): int = let
+fun find_line_owner_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, cursor: &int >> _, nn: int, best_i: int, best_r: int): int = let
   val [i:int] i = airlock_int(cursor)
   val [n:int] n = airlock_int(nn)
 in
   if i <= n then find_line_owner_node_scan(d, line, cursor, i, n, best_i, best_r) else best_i
 end
 
-fun stamp_one_region_node(d: !Doc, off: int, ni: int, nn: int): void =
+fun stamp_one_region_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int, ni: int, nn: int): void =
   if ige(ni, 0) andalso ilt(ni, nn) then let
     val fl = doc_node_flags(d, ni)
     val new_fl = (if ieq(iand(fl, FL_FOLDABLE), 0) then iadd(fl, FL_FOLDABLE) else fl)
@@ -34,8 +34,8 @@ fun stamp_one_region_node(d: !Doc, off: int, ni: int, nn: int): void =
     val () = node_field_set(d, ni, NF_COLLAPSED, coll)
   in
   end else ()
-fun stamp_regions_with_fuel {remaining:nat} .<remaining>. (
-  remaining: int(remaining), d: !Doc, r: int, nn: int, cursor: &int >> _, last_line: int, last_node: int
+fun stamp_regions_with_fuel{nD1,tD1:nat} {remaining:nat} .<remaining>. (
+  remaining: int(remaining), d: !DocOf(nD1, tD1), r: int, nn: int, cursor: &int >> _, last_line: int, last_node: int
 ): void =
   if remaining > 0 then (
     case+ doc_region_row(d, r) of
@@ -48,7 +48,7 @@ fun stamp_regions_with_fuel {remaining:nat} .<remaining>. (
     | ~None_vt() => ()
   ) else ()
 
-fun sync_one_node_hidden(d: !Doc, i: int): void = let
+fun sync_one_node_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void = let
   val st = doc_node_start(d, i)
   val line = doc_line_of(d, st)
   val hid = doc_is_line_hidden(d, line)
@@ -61,7 +61,7 @@ in
     doc_node_set_hidden(d, i, Off)
 end
 
-fun sync_nodes_hidden_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): void =
+fun sync_nodes_hidden_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, n: int): void =
   if left = 0 then () else (
     if i >= n then ()
     else let
@@ -87,9 +87,9 @@ implement doc_compute_foldability(d) = let
 in
 end
 
-fun fold_apply(d: !Doc): void = doc_compute_foldability(d)
+fun fold_apply{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = doc_compute_foldability(d)
 
-fun node_height(d: !Doc, i: int, lh: int): int = let
+fun node_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, lh: int): int = let
   val k = doc_node_kind(d, i)
   val lines = count_nl(d, doc_node_start(d, i), doc_node_end(d, i), 1)
 in
@@ -110,7 +110,7 @@ in
   else imul(lines, lh)
 end
 
-fun apply_one_node_vis(d: !Doc, i: int, lh: int): void = let
+fun apply_one_node_vis{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, lh: int): void = let
   val st = doc_node_start(d, i)
   val line = doc_line_of(d, st)
   val hid = doc_is_line_hidden(d, line)
@@ -127,7 +127,7 @@ in
   end
 end
 
-fun apply_nodes_vis_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int, lh: int): void =
+fun apply_nodes_vis_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, n: int, lh: int): void =
   if left = 0 then () else (
     if i >= n then ()
     else let
@@ -150,7 +150,7 @@ in
   doc_is_line_hidden(d, line)
 end
 
-fun widget_h_left {k:nat} .<k>. (left: int(k), d: !Doc, st: int, en: int, i: int, n: int, acc: int): int =
+fun widget_h_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), st: int, en: int, i: int, n: int, acc: int): int =
   if left = 0 then acc else (
     if ige(i, n) then acc
     else let
@@ -165,7 +165,7 @@ fun widget_h_left {k:nat} .<k>. (left: int(k), d: !Doc, st: int, en: int, i: int
     end
   )
 
-fun widget_h(d: !Doc, st: int, en: int, i: int, n: int, acc: int): int = widget_h_left(airlock_nat(imax(0, isub(n, i))), d, st, en, i, n, acc)
+fun widget_h{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, i: int, n: int, acc: int): int = widget_h_left(airlock_nat(imax(0, isub(n, i))), d, st, en, i, n, acc)
 
 implement doc_layout_widget_height(d, start, stop, node_count) =
   widget_h(d, start, stop, 0, node_count, 0)
@@ -178,7 +178,7 @@ fun line_heading_extra(k: NodeKind, lh: int): int =
   else if is_kind(k, KH5) then 8
   else 0
 
-fun line_heading_pad_left {k:nat} .<k>. (left: int(k), d: !Doc, st: int, en: int, i: int, n: int, lh: int, acc: int): int =
+fun line_heading_pad_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), st: int, en: int, i: int, n: int, lh: int, acc: int): int =
   if left = 0 then acc else (
     if ige(i, n) then acc
     else let

@@ -2,4 +2,4 @@
 
 staload "data_ast/document/doc.sats"
 
-fun ast_verify(d: !Doc): int
+fun ast_verify{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int

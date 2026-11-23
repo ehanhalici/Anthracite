@@ -32,7 +32,7 @@ implement fold_add(d, off) =
       fold@(d)
     end
 
-fun doc_take_regions(d: !Doc): Buf =
+fun doc_take_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
   case+ d of
   | @DOC(s) => let
       val b = s.regions
@@ -41,7 +41,7 @@ fun doc_take_regions(d: !Doc): Buf =
       fold@(d); b
     end
 
-fun doc_put_regions(d: !Doc, b: Buf): void =
+fun doc_put_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
   case+ d of
   | @DOC(s) => let
       val () = buf_free(s.regions)
@@ -50,7 +50,7 @@ fun doc_put_regions(d: !Doc, b: Buf): void =
       fold@(d)
     end
 
-fun doc_take_hidden(d: !Doc): Buf =
+fun doc_take_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
   case+ d of
   | @DOC(s) => let
       val b = s.hidden
@@ -59,7 +59,7 @@ fun doc_take_hidden(d: !Doc): Buf =
       fold@(d); b
     end
 
-fun doc_put_hidden(d: !Doc, b: Buf): void =
+fun doc_put_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
   case+ d of
   | @DOC(s) => let
       val () = buf_free(s.hidden)
@@ -100,7 +100,7 @@ implement doc_region_row(d, idx) =
       fold@(d); r
     end
 
-fun d_folds_clear(d: !Doc): void =
+fun d_folds_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
   case+ d of
   | @DOC(s) => let
       val b = s.folds
@@ -120,7 +120,7 @@ implement fold_del(d, off) =
       fold@(d)
     end
 
-fun fold_shift(d: !Doc, at: int, delta: int): void =
+fun fold_shift{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, delta: int): void =
   case+ d of
   | @DOC(s) => let
       val () = buf_index_var(s.folds)

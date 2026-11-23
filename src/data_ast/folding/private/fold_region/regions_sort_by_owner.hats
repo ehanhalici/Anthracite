@@ -20,8 +20,8 @@ in
   fold_region_count(regions)
 end
 
-fun sweep_one_region{c,cr,m,r:nat | m <= cr; 16*r + 16 <= m}(
-  d: !Doc, regions: !BufN(cr), m: int(m), r: int(r), hidden: !BufN(c), cover_end: &int >> _
+fun sweep_one_region{nD1,tD1:nat}{c,cr,m,r:nat | m <= cr; 16*r + 16 <= m}(
+  d: !DocOf(nD1, tD1), regions: !BufN(cr), m: int(m), r: int(r), hidden: !BufN(c), cover_end: &int >> _
 ): void = let
   val owner = region_at(regions, m, r, 0)
   val fend = region_at(regions, m, r, 1)
@@ -36,8 +36,8 @@ in
 end
 
 (* Every record of the table, under 16*r + 16 <= m: the metric is the bytes left. *)
-fun sweep_regions_left {c,cr,m,r:nat | m <= cr; 16*r <= m} .<m-16*r>. (
-  d: !Doc, regions: !BufN(cr), m: int(m), r: int(r), hidden: !BufN(c), cover_end: &int >> _
+fun sweep_regions_left{nD1,tD1:nat} {c,cr,m,r:nat | m <= cr; 16*r <= m} .<m-16*r>. (
+  d: !DocOf(nD1, tD1), regions: !BufN(cr), m: int(m), r: int(r), hidden: !BufN(c), cover_end: &int >> _
 ): void =
   if 16*r + 16 <= m then let
     val () = sweep_one_region(d, regions, m, r, hidden, cover_end)

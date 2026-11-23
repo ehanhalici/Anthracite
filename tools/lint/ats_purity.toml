@@ -6,7 +6,7 @@
 [assume]
 Buf = "src/mem.dats"
 BufN = "src/mem.dats"
-Doc = "src/data_ast/document/private/doc/hist_free.hats"
+DocOf = "src/data_ast/document/private/doc/hist_free.hats"
 Font = "src/data_font/resources/font.dats"
 Image = "src/data_image/image.dats"
 Rend = "src/core_render/render.dats"

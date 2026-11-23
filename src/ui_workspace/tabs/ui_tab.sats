@@ -6,7 +6,7 @@ staload "ui_workspace/commands/ui_cmd.sats"
 (* The tab list, indexed by its length: every walker terminates on n. *)
 datavtype TabList(n:int) =
   | TNil(0) of ()
-  | {n:nat} TCons(n+1) of (Doc, Buf, Buf, int, TabList(n))
+  | {n,dn,dt:nat} TCons(n+1) of (DocOf(dn, dt), Buf, Buf, int, TabList(n))
 vtypedef Tabs = [n:nat] TabList(n)
 
 datavtype Pair = PAIR of (Tabs, Tabs)
@@ -18,7 +18,7 @@ datavtype Pair = PAIR of (Tabs, Tabs)
    CLOSED_DOCS_MAX_ENTRIES documents and CLOSED_DOCS_BUDGET_BYTES (estimated). *)
 datavtype ClosedDocList(n:int) =
   | ClosedNone(0) of ()
-  | {n:nat} ClosedKept(n+1) of (Buf, FileStamp, int, Doc, ClosedDocList(n))
+  | {n,dn,dt:nat} ClosedKept(n+1) of (Buf, FileStamp, int, DocOf(dn, dt), ClosedDocList(n))
 vtypedef ClosedDocs = [n:nat] ClosedDocList(n)
 fun closed_docs_free(kept: ClosedDocs): void
 fun closed_docs_count(kept: !ClosedDocs): int
@@ -58,7 +58,7 @@ fun tabs_sync_vfs(ts: !Tabs, idx: int): void
 fun tabs_save_all_physical(ts: !Tabs): void
 fun tabs_ensure_paths(ts: Tabs, vault: !Buf): Tabs
 fun tabs_flush_paths(ts: Tabs, vault: !Buf): Tabs
-fun touch_doc(d: !Doc): void
+fun touch_doc(d: &Doc >> Doc): void
 fun tabs_jump(ts: Tabs, idx: int, line: int, col: int): Tabs
 fun tabs_jump_span(ts: Tabs, idx: int, line: int, col: int, mlen: int): Tabs
 fun tabs_find_doc(ts: !Tabs, idx: int, q: !Buf, from: int, dir: int): int

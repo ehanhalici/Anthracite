@@ -20,28 +20,28 @@ typedef VisualWrapped = @{count=int,first=int,last=int}
 (* Viewport in document coordinates: top = line_y(anchorLine) + offset (anchorLine < 0: top = offset). *)
 typedef VisualViewport = @{anchorLine=int,offset=int,height=int}
 (* Every line exact (embedded documents, callers without a viewport). *)
-fun visual_layout_prepare(f: !Font,r: !Rend,d: !Doc,width: int,mode: ViewMode): void
+fun visual_layout_prepare{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): void
 (* Rows for a query between an edit and the next frame (the stored rows are
    stale): rebuild them with the stored width and projection, shaping the lines
    around the caret. False only when the document was never laid out. *)
-fun visual_layout_refresh(f: !Font,r: !Rend,d: !Doc): bool
+fun visual_layout_refresh{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1)): bool
 (* Visible-first: on a stale key, rebuild rows with placeholders only (no shaping). *)
-fun visual_layout_prepare_deferred(f: !Font,r: !Rend,d: !Doc,width: int,mode: ViewMode): void
+fun visual_layout_prepare_deferred{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): void
 (* Shapes pending lines in range until deadline (0L = no limit, at least one line
    otherwise); marks the shaped lines dirty so the next layout is incremental. Returns lines shaped. *)
-fun visual_layout_wrap_range(f: !Font,r: !Rend,d: !Doc,width: int,mode: ViewMode,range: VisualLineRange,deadline: lint): int
+fun visual_layout_wrap_range{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,deadline: lint): int
 (* Deferred rows, then layout + shape the viewport band until it is exact. Returns layout height. *)
-fun visual_layout_prepare_band(f: !Font,r: !Rend,d: !Doc,width: int,mode: ViewMode,lh: int,view: VisualViewport): int
+fun visual_layout_prepare_band{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,lh: int,view: VisualViewport): int
 (* Shapes pending lines below, then above the viewport band within budget_ns. *)
-fun visual_layout_background(f: !Font,r: !Rend,d: !Doc,width: int,mode: ViewMode,view: VisualViewport,budget_ns: lint): void
-fun visual_layout_pending(d: !Doc): int
-fun visual_layout_key(f: !Font,d: !Doc,width: int,mode: ViewMode): VisualKey
-fun visual_projection_make(d: !Doc,key: VisualKey): VisualRows
-fun visual_wrap_fill(f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows): void
+fun visual_layout_background{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,view: VisualViewport,budget_ns: lint): void
+fun visual_layout_pending{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun visual_layout_key{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): VisualKey
+fun visual_projection_make{nD1,tD1:nat}(d: !DocOf(nD1, tD1),key: VisualKey): VisualRows
+fun visual_wrap_fill{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows): void
 (* exact=false: placeholder rows only (visual_layout_prepare_deferred). *)
-fun visual_wrap_build(f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows,exact: bool): void
-fun visual_wrap_lines(f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows,range: VisualLineRange,deadline: lint): VisualWrapped
-fun visual_wrap_line_input(d: !Doc,rows: !VisualRows,line: int,cur: &int >> _): VisualLineInput
+fun visual_wrap_build{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,exact: bool): void
+fun visual_wrap_lines{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,range: VisualLineRange,deadline: lint): VisualWrapped
+fun visual_wrap_line_input{nD1,tD1:nat}(d: !DocOf(nD1, tD1),rows: !VisualRows,line: int,cur: &int >> _): VisualLineInput
 (* Shapes one projected line held alone in `text` (offsets 0..length) without
    any document: appends its rows to `out` (offsets relative to the line,
    line field 0) and returns its paragraph analysis. Used by workers.
@@ -54,4 +54,4 @@ fun visual_shaped_count(shaped: !VisualShaped): int
 (* Records rows (relative to `a`) and the paragraph of `line`. *)
 fun visual_shaped_add(shaped: &VisualShaped >> _,line: int,a: int,rows: !Buf,first: int,count: int,paragraph: Option_vt(VisualParagraph)): void
 (* Splice: pending lines that have shaped rows take them; the rest are copied. *)
-fun visual_wrap_apply(d: !Doc,rows: &VisualRows >> VisualRows,shaped: &VisualShaped >> _): VisualWrapped
+fun visual_wrap_apply{nD1,tD1:nat}(d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,shaped: &VisualShaped >> _): VisualWrapped

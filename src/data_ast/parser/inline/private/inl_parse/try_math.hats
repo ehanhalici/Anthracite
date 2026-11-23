@@ -1,5 +1,5 @@
-fun try_math(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
+fun try_math{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
 ): int =
   if ilt(iadd(p, 1), en) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_DOLLAR)
   then try_mathb(d, parent, last_sib, p, en, txt_st)
@@ -12,16 +12,16 @@ fun is_tag_char(b: int): bool =
 fun is_tag_start(b: int): bool =
   (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z)) orelse (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_Z)) orelse ieq(b, CHAR_UNDERSCORE)
 
-fun scan_tag_end_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+fun scan_tag_end_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
   if left = 0 then p
   else if is_tag_char(doc_byte(d, p)) then scan_tag_end_left(left - 1, d, iadd(p, 1))
   else p
 
-fun scan_tag_end(d: !Doc, p: int, en: int): int =
+fun scan_tag_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int =
   scan_tag_end_left(airlock_nat(imax(0, isub(en, p))), d, p)
 
-fun try_tag(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, orig_st: int
+fun try_tag{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, orig_st: int
 ): int =
   if ilt(iadd(p, 1), en) andalso is_tag_start(doc_byte(d, iadd(p, 1))) andalso (
     ieq(p, orig_st) orelse is_space_tab(doc_byte(d, isub(p, 1)))
@@ -36,15 +36,15 @@ fun try_tag(
 fun is_url_char(b: int): bool =
   not(is_space_tab(b)) andalso ine(b, CHAR_LF) andalso ine(b, CHAR_CR) andalso ine(b, CHAR_LT) andalso ine(b, CHAR_GT)
 
-fun scan_url_end_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+fun scan_url_end_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
   if left = 0 then p
   else if is_url_char(doc_byte(d, p)) then scan_url_end_left(left - 1, d, iadd(p, 1))
   else p
 
-fun scan_url_end(d: !Doc, p: int, en: int): int =
+fun scan_url_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int =
   scan_url_end_left(airlock_nat(imax(0, isub(en, p))), d, p)
 
-fun check_url_prefix(d: !Doc, p: int, en: int): int =
+fun check_url_prefix{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int =
   if ilt(iadd(p, 7), en) andalso ieq(doc_byte(d, p), 104) andalso ieq(doc_byte(d, iadd(p, 1)), 116)
      andalso ieq(doc_byte(d, iadd(p, 2)), 116) andalso ieq(doc_byte(d, iadd(p, 3)), 112) then (
     if ieq(doc_byte(d, iadd(p, 4)), 115) andalso ieq(doc_byte(d, iadd(p, 5)), CHAR_COLON)
@@ -54,8 +54,8 @@ fun check_url_prefix(d: !Doc, p: int, en: int): int =
     else 0
   ) else 0
 
-fun try_bare_url(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
+fun try_bare_url{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
 ): int = let
   val pre = check_url_prefix(d, p, en)
 in
@@ -68,8 +68,8 @@ in
   end else ~1
 end
 
-fun dispatch_punct1(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, depth: int, b: int
+fun dispatch_punct1{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, depth: int, b: int
 ): int =
   if ieq(b, CHAR_BACKSLASH) andalso ilt(iadd(p, 1), en) andalso is_ascii_punct(doc_byte(d, iadd(p, 1))) then let
     val () = emit_text(d, parent, last_sib, txt_st, p)
@@ -90,8 +90,8 @@ fun dispatch_punct1(
     try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, false)
   else ~1
 
-fun dispatch_punct2(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, orig_st: int, depth: int, b: int
+fun dispatch_punct2{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, orig_st: int, depth: int, b: int
 ): int =
   if ieq(b, CHAR_STAR) then (
     if ilt(iadd(p, 1), en) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_STAR)
@@ -112,8 +112,8 @@ fun dispatch_punct2(
   else if ieq(b, 104) then try_bare_url(d, parent, last_sib, p, en, txt_st)
   else ~1
 
-fun dispatch_syntax(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, depth: int, txt_st: int, orig_st: int
+fun dispatch_syntax{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, depth: int, txt_st: int, orig_st: int
 ): int = let
   val b = doc_byte(d, p)
   val r1 = dispatch_punct1(d, parent, last_sib, p, en, txt_st, depth, b)
@@ -124,8 +124,8 @@ end
 
 (* left bounds the bytes still to scan (en - p); every step moves p forward by
    at least one. *)
-fun scan_inlines_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, parent: int, last_sib: &int >> _,
+fun scan_inlines_left{tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _,
   p: int, en: int, depth: int, txt_st: int, orig_st: int
 ): void =
   if left = 0 then emit_text(d, parent, last_sib, txt_st, en)

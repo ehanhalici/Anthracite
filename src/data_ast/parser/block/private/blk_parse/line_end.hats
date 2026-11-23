@@ -1,5 +1,5 @@
 (* left = len - p bytes remain; each step consumes one, so the scan ends at len. *)
-fun line_end_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+fun line_end_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
   if left = 0 then p
   else let
     val b = doc_byte(d, p)
@@ -12,7 +12,7 @@ fun line_end_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
 implement line_end(d, ls) =
   line_end_left(airlock_nat(imax(0, isub(doc_len(d), ls))), d, ls)
 
-fun line_next_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
+fun line_next_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
   if left = 0 then p
   else if ieq(doc_byte(d, p), CHAR_LF) then iadd(p, 1)
   else line_next_left(left - 1, d, iadd(p, 1))
@@ -20,8 +20,8 @@ fun line_next_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): int =
 implement line_next(d, ls) =
   line_next_left(airlock_nat(imax(0, isub(doc_len(d), ls))), d, ls)
 
-fun indent_cols_left{k:nat} .<k>. (
-  left: int(k), d: !Doc, p: int, c: int, cols: &int >> _, next_p: &int >> _
+fun indent_cols_left{nD1,tD1:nat}{k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), p: int, c: int, cols: &int >> _, next_p: &int >> _
 ): void =
   if left = 0 then (cols := c; next_p := p)
   else let
@@ -38,7 +38,7 @@ fun indent_cols_left{k:nat} .<k>. (
 implement indent_cols(d, p, le, cols, next_p) =
   indent_cols_left(airlock_nat(imax(0, isub(le, p))), d, p, 0, cols, next_p)
 
-fun is_blank_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): bool =
+fun is_blank_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): bool =
   if left = 0 then true
   else let
     val b = doc_byte(d, p)
@@ -87,8 +87,8 @@ fun stk_set_top_last_child(stk: &Buf >> _, c: int): void = let
   val () = buf_unindex_var(stk)
 in end
 
-fun add_child_node(
-  d: !Doc, stk: &Buf >> _, kind: NodeKind, st: int, en: int, aux: int, flags: int
+fun add_child_node{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, kind: NodeKind, st: int, en: int, aux: int, flags: int
 ): int = let
   val parent = stk_top_node(stk)
   val prev_sib = stk_top_last_child(stk)
@@ -98,18 +98,18 @@ in
   idx
 end
 
-fun count_char_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int, ch: int, c: int): int =
+fun count_char_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, ch: int, c: int): int =
   if left = 0 then c
   else if ieq(doc_byte(d, p), ch) then count_char_left(left - 1, d, iadd(p, 1), ch, iadd(c, 1))
   else c
 
-fun count_char(d: !Doc, p: int, le: int, ch: int): int =
+fun count_char{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int, ch: int): int =
   count_char_left(airlock_nat(imax(0, isub(le, p))), d, p, ch, 0)
 
 fun is_space_or_tab(b: int): bool = ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
 
-fun parse_atx_heading(
-  d: !Doc, stk: &Buf >> _, ls: int, le: int, p: int, hashes: int
+fun parse_atx_heading{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls: int, le: int, p: int, hashes: int
 ): void = let
   val hk = heading_kind(hashes)
   val h_node = add_child_node(d, stk, hk, ls, le, hashes, 0)
@@ -131,8 +131,8 @@ end
 
 (* left bounds the bytes still to scan (len - cur); every line consumes at least
    one byte, so left reaches 0 no later than cur reaches len. *)
-fun find_close_fence_left{k:nat} .<k>. (
-  left: int(k), d: !Doc, cur: int, len: int, ch: int, flen: int,
+fun find_close_fence_left{nD1,tD1:nat}{k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), cur: int, len: int, ch: int, flen: int,
   c_st: &int >> _, c_en: &int >> _
 ): bool =
   if left = 0 then false
@@ -149,26 +149,26 @@ fun find_close_fence_left{k:nat} .<k>. (
     ) else find_close_fence_left(left - 1, d, nxt, len, ch, flen, c_st, c_en)
   end
 
-fun find_close_fence(
-  d: !Doc, cur: int, len: int, ch: int, flen: int, c_st: &int >> _, c_en: &int >> _
+fun find_close_fence{nD1,tD1:nat}(
+  d: !DocOf(nD1, tD1), cur: int, len: int, ch: int, flen: int, c_st: &int >> _, c_en: &int >> _
 ): bool =
   find_close_fence_left(airlock_nat(imax(0, isub(len, cur))), d, cur, len, ch, flen, c_st, c_en)
 
 (* left = le - p bytes remain; each step consumes one, so the scan ends at le. *)
-fun skip_spaces_left{k:nat} .<k>. (left: int k, d: !Doc, p: int, le: int): int =
+fun skip_spaces_left{nD1,tD1:nat}{k:nat} .<k>. (left: int k, d: !DocOf(nD1, tD1), p: int, le: int): int =
   if left = 0 then p
   else if is_space_or_tab(doc_byte(d, p)) then skip_spaces_left(left - 1, d, iadd(p, 1), le)
   else p
-fun skip_spaces(d: !Doc, p: int, le: int): int = skip_spaces_left(airlock_nat(imax(0, isub(le, p))), d, p, le)
+fun skip_spaces{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = skip_spaces_left(airlock_nat(imax(0, isub(le, p))), d, p, le)
 
-fun find_word_end_left{k:nat} .<k>. (left: int k, d: !Doc, p: int, le: int): int =
+fun find_word_end_left{nD1,tD1:nat}{k:nat} .<k>. (left: int k, d: !DocOf(nD1, tD1), p: int, le: int): int =
   if left = 0 then p
   else if is_space_or_tab(doc_byte(d, p)) then p
   else find_word_end_left(left - 1, d, iadd(p, 1), le)
-fun find_word_end(d: !Doc, p: int, le: int): int = find_word_end_left(airlock_nat(imax(0, isub(le, p))), d, p, le)
+fun find_word_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = find_word_end_left(airlock_nat(imax(0, isub(le, p))), d, p, le)
 
-fun code_add_children(
-  d: !Doc, c_node: int, p: int, flen: int, le: int, ln_end: int,
+fun code_add_children{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), c_node: int, p: int, flen: int, le: int, ln_end: int,
   found: bool, c_st: int, c_en: int, code_end: int
 ): void = let
   val m1 = doc_node_add(d, KMark, p, iadd(p, flen), c_node, ~1, 0, 0)

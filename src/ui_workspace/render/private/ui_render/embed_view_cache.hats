@@ -53,7 +53,7 @@ fun cache_view_take_at{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m
       val tail=rest val ()=buf_free(saved) val old=state val ()=free@{k}{0}(cache) val ()=cache := tail
     in case+ old of | ~EmbedViewReady(k,geometry) => Some_vt(geometry) | ~EmbedViewPending() => None_vt() end
     else let val r=cache_view_take_at(rest,path,stamp,key) prval ()=fold@(cache) in r end
-fun cache_view_restore(f: !Font,doc: !Doc,cache: &Cache >> _,path: !Buf,width: int): bool = let
+fun cache_view_restore{nD1,tD1:nat}(f: !Font,doc: !DocOf(nD1, tD1),cache: &Cache >> _,path: !Buf,width: int): bool = let
   val stamp=embedded_source_stamp(buf_cstr(path)) val key=visual_layout_key(f,doc,width,ViewRead)
   val geometry=cache_view_take_at(cache,path,stamp,key)
 in case+ geometry of | ~None_vt() => false | ~Some_vt(snapshot) => doc_geometry_put(doc,snapshot) end
@@ -110,7 +110,7 @@ in trim_selected_views(cache,pinned,selection) end
 fun cache_trim_views(cache: &Cache >> _): void = let val stats=cache_embed_stats(cache)
 in if igt(stats.views,MAX_EMBED_VIEW_ENTRIES) orelse stats.viewBytes > MAX_EMBED_VIEW_BYTES
   then cache_trim_views_overflow(cache) else () end
-fun cache_view_store(cache: &Cache >> _,path: !Buf,stamp: EmbedSourceStamp,doc: !Doc): void = let
+fun cache_view_store{nD1,tD1:nat}(cache: &Cache >> _,path: !Buf,stamp: EmbedSourceStamp,doc: !DocOf(nD1, tD1)): void = let
   val geometry=doc_geometry_take(doc)
   val key=doc_geometry_key(geometry)
 in case+ key of | ~None_vt() => let val _=doc_geometry_put(doc,geometry) in () end

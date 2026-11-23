@@ -5,7 +5,7 @@ fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(i
     val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
   val ()=copy(airlock_nat(n),s,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
 in b end
-fun valid(): int = let val d=doc_open() val b=bytes("Aİب😀Z") val ()=doc_insert_buf(d,b,buf_len(b))
+fun valid(): int = let var d: Doc = doc_open() val b=bytes("Aİب😀Z") val ()=doc_insert_buf(d,b,buf_len(b))
   val ok=ieq(doc_codepoints(d,0,10),5) andalso ieq(doc_advance_cps(d,0,10,1),1)
     andalso ieq(doc_advance_cps(d,0,10,2),3) andalso ieq(doc_advance_cps(d,0,10,3),5)
     andalso ieq(doc_advance_cps(d,0,10,4),9) andalso ieq(doc_advance_cps(d,0,10,5),10)
@@ -14,7 +14,7 @@ fun valid(): int = let val d=doc_open() val b=bytes("Aİب😀Z") val ()=doc_ins
     andalso ieq(doc_advance_cps(d,4,11,1),6)
   val ()=buf_free(space) val ()=buf_free(b) val ()=doc_free(d)
 in if ok andalso gap_ok then 0 else 1 end
-fun malformed(): int = let val d=doc_open() val bn=bufn_make(2)
+fun malformed(): int = let var d: Doc = doc_open() val bn=bufn_make(2)
   val ()=bufn_set(bn,0,226) val ()=bufn_set(bn,1,130) val b=buf_index_close(bn) val ()=doc_insert_buf(d,b,2)
   val ok=ieq(doc_codepoints(d,0,2),1) andalso ieq(doc_advance_cps(d,0,2,1),2)
   val ()=buf_free(b) val ()=doc_free(d)

@@ -51,10 +51,9 @@ fun op_code(k: EditOp): int = case+ k of
 
 fun is_op(a: EditOp, b: EditOp): bool = ieq(op_code(a), op_code(b))
 
-datavtype Doc_ = DOC of @{
-  gap= Buf, lines= Buf, nodes= Buf, lay= Buf, visual= Option_vt(VisualRows), media= Buf, anchors= Buf
+datavtype Doc_(int, int) = {n,t:nat} DOC(n, t) of @{
+  gap= GapAt(t), lines= Buf, nodes= NodesOf(n), lay= Buf, visual= Option_vt(VisualRows), media= Buf, anchors= Buf
 , uhist= Hist, rhist= Hist
-, lo= int, hi= int, len= int
 , caret= int, anchor= int, cursor_active= int
 , span= int
 , last_op= EditOp, typing_cnt= int, is_md= Toggle
@@ -69,25 +68,19 @@ datavtype Doc_ = DOC of @{
    table's logical length is four bytes per line start and the node table's is
    NODE_BYTES per node, so the counts nlines and nnodes are those lengths and no
    second field can disagree with the table. *)
-fun gap_buf_make(n: int): Buf = let
-  val b = buf_make(n)
-  val () = buf_set_len(b, buf_cap(b))
-in b end
-
 fun lines_buf_make(): Buf = let
   val b = buf_make(64 * 4)
   val () = buf_set_len(b, 4)
 in b end
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
-assume Doc = Doc_
+assume DocOf(n:int, t:int) = Doc_(n, t)
 #include "data_ast/layout/private/doc_visual_owner.hats"
 #include "data_ast/layout/private/doc_visual_index_impl.hats"
 
 implement doc_open() = DOC(@{
-  gap= gap_buf_make(DOC_OPEN_GAP_INITIAL_BYTES), lines= lines_buf_make(), nodes= buf_make(64 * AST_NODE_WORDS * 4), lay= layout_open(), visual= None_vt(), media= buf_make(0), anchors= buf_make(0)
+  gap= gap_make(255), lines= lines_buf_make(), nodes= nodes_make(), lay= layout_open(), visual= None_vt(), media= buf_make(0), anchors= buf_make(0)
 , uhist= HNil(), rhist= HNil()
-, lo= 0, hi= 256, len= 0
 , caret= 0, anchor= 0, cursor_active= 0
 , span= 0
 , last_op= OpNone, typing_cnt= 0, is_md= On
@@ -183,10 +176,10 @@ implement doc_free(d) = let
   val () = visual_release(s.visual)
   val () = buf_free(s.media)
   val () = buf_free(s.anchors)
-  val () = buf_free(s.gap)
+  val () = gap_free(s.gap)
   val () = buf_free(s.lines)
   val () = layout_dispose(s.lay)
-  val () = buf_free(s.nodes)
+  val () = nodes_free(s.nodes)
   val () = buf_free(s.folds)
   val () = buf_free(s.regions)
   val () = buf_free(s.hidden)
@@ -195,7 +188,7 @@ in
   hist_free(s.rhist)
 end
 
-fun d_ver(d: !Doc): int =
+fun d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
   case+ d of
   | @DOC(s) => let
       val v = s.ver
@@ -203,7 +196,7 @@ fun d_ver(d: !Doc): int =
       fold@(d); v
     end
 
-fun d_bump_ver(d: !Doc): void =
+fun d_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
   case+ d of
   | @DOC(s) => let
       val () = s.ver := iadd(s.ver, 1)

@@ -10,7 +10,7 @@ fun replace_image(ts: Tabs, idx: int, path: Buf): Tabs = let
   val ok = fs_exists(p)
 in
   if ieq(ok, 1) then let
-    val doc = doc_open()
+    var doc: Doc = doc_open()
   in
     replace_loaded(ts, idx, doc, path)
   end else let
@@ -23,12 +23,13 @@ end
 fun tabs_replace_path(ts: Tabs, idx: int, path: Buf): Tabs =
   if is_image_path(path) then replace_image(ts, idx, path)
   else let
-    val doc = doc_open()
+    var doc: Doc = doc_open()
     val ok = doc_load_checked(doc, buffer_c_string(path))
+    val dd = doc
   in
-    if ok then replace_loaded(ts, idx, doc, path)
+    if ok then replace_loaded(ts, idx, dd, path)
     else let
-      val () = doc_free(doc)
+      val () = doc_free(dd)
       val () = buf_free(path)
     in
       ts
@@ -85,8 +86,8 @@ implement tabs_move(ts, from_i, to_i) =
     end else ts
   end
 
-fun clone_doc(d: !Doc): Doc = let
-  val d2 = doc_open()
+fun clone_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Doc = let
+  var d2: Doc = doc_open()
   var text = buf_make(iadd(doc_len(d), 16))
   val () = doc_text(d, text)
   val () = doc_insert(d2, buf_ptr(text), buf_len(text))
@@ -132,7 +133,7 @@ implement tabs_toggle_task(ts, idx, ni) = let
   implement tab_at$work<>(doc, path, title, scroll) = if ige(ni, 0) then doc_toggle_task(doc, ni) else ()
 in tabs_at<>(ts, idx) end
 
-fun doc_jump_loc(d: !Doc, line: int, col: int, mlen: int): void = let
+fun doc_jump_loc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, col: int, mlen: int): void = let
   val target=imin(imax(0,line),imax(0,isub(doc_nlines(d),1)))
   val ls = doc_line_start(d, target)
   val finish=if ilt(iadd(target,1),doc_nlines(d)) then doc_line_start(d,iadd(target,1)) else doc_len(d)

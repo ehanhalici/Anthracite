@@ -1,7 +1,7 @@
 fun visual_release(slot: Option_vt(VisualRows)): void = case+ slot of
   | ~None_vt() => () | ~Some_vt(rows) => visual_rows_dispose(rows)
 implement doc_identity(d) = case+ d of | @DOC(s) => let
-  val identity=buf_ptr(s.gap) prval ()=fold@(d)
+  val identity=gap_ptr(s.gap) prval ()=fold@(d)
 in identity end
 implement doc_request_jump(d,line) = case+ d of | @DOC(s) => let
   val ()=s.pending_jump := line
