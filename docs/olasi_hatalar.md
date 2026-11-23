@@ -52,10 +52,11 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
   `buf_get32(omap, -1)` çağırıyordu (`graphics_selftest`).
 - **Düzeltme:** `first_pos >= 0` denetimi eklendi.
 
-Sessiz sınır dışı erişim politikası kaldırıldı: `buf_get`/`buf_set`/`buf_get32`/
-`buf_set32`/`buf_set_f32` ihlalde `event=buf_bounds status=failed` ile durur
-(`buf_bounds_abort` testi). Güvenilmeyen dosya ayrıştırıcıları (görüntü
-çözücüleri) bilerek `buf_get_or_zero` kullanır.
+Sessiz sınır dışı erişim politikası kaldırıldı; ardından dinamik ofsetli
+erişimcilerin (`buf_get`/`buf_set`/`buf_get32`/`buf_set32`/`buf_set_f32`/
+`buf_get_or_zero`) tamamı silindi. Bayt ve sözcük erişimi artık yalnız `BufN`
+(kanıtlı ofset) veya toplam tarama ilkelleriyle (`buf_peek`, `buf_range_eq`,
+`buf_find_byte`...) yapılır; sınır dışı bir indeks derlenmez.
 
 ## BUG-043: `graphics_selftest` pano denetiminde aralıklı `clip=0`
 

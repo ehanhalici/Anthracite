@@ -6,8 +6,8 @@
    payload is released with mfree_gc exactly once. *)
 
 (* Inside mem.dats the capacity is a static index of the arrayptr; here it is
-   hidden. buf_get / buf_set / buf_get32 / buf_set32 check every offset and stop
-   the process on an out-of-bounds one (no silent 0, no dropped write). *)
+   hidden. There is no dynamic-offset accessor: bytes and words are read and
+   written through BufN (proven offsets) or the total scan primitives below. *)
 absviewtype Buf = ptr
 (* The same owner with its capacity n as a static index (8th approved opaque
    owner). Byte and word offsets are proven < n by the type checker, so the
@@ -25,14 +25,6 @@ fun seen_buf(b: !Buf): void
 fun seen_int(x: int): void
 fun seen_uint(x: uint): void
 fun buf_set_len(b: !Buf, n: int): void
-fun buf_get(b: !Buf, i: int): int
-fun buf_set(b: !Buf, i: int, v: int): void
-fun buf_get32(b: !Buf, i: int): int
-(* Parsers of untrusted bytes (image files): an offset outside [0, capacity)
-   reads as 0 by contract, so a truncated header fails its own validation
-   instead of stopping the process. Everything else uses the strict buf_get. *)
-fun buf_get_or_zero(b: !Buf, i: int): int
-fun buf_set32(b: !Buf, i: int, v: int): void
 
 fun bufn_make{n:pos}(n: int(n)): BufN(n)
 fun bufn_free{n:nat}(b: BufN(n)): void
@@ -61,7 +53,7 @@ fun buf_unindex_var{n:nat}(b: &BufN(n) >> Buf): void
 (* Grow an indexed owner so that need <= its new capacity m (never below the
    old one); the length and the bytes are kept. *)
 fun bufn_reserve{n,k:nat}(b: &BufN(n) >> BufN(m), need: int(k)): #[m:nat | k <= m; n <= m] void
-(* C ABI exit. Byte access goes through buf_get / buf_set / buf_cstr.
+(* C ABI exit. Byte access goes through BufN, the scan primitives or buf_cstr.
    Call buf_ptr only when a C function needs an address. *)
 fun buf_ptr(b: !Buf): ptr
 fun buf_cstr(b: !Buf): string
@@ -70,7 +62,6 @@ fun buf_resize(b: &Buf >> _, n: int): void
 fun buf_append(b: &Buf >> _, p: ptr, n: int): void
 fun buf_push(b: &Buf >> _, v: int): void
 fun buf_zero(b: !Buf): void
-fun buf_set_f32(b: !Buf, i: int, v: float): void
 fun buf_append_at(dst: &Buf >> _, src: !Buf, st: int, n: int): void
 fun buf_copy_range(dst: !Buf, dst_off: int, src: !Buf, src_off: int, n: int): void
 fun buf_move_within(b: !Buf, dst_off: int, src_off: int, n: int): void
