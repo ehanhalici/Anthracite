@@ -1,10 +1,11 @@
 #include "font/native/ownership/font_native_test.hats"
 staload "data_ast/document/doc.sats"
-fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
+fun bytes(s: string): Buf = let val n=airlock_int(c_strlen(s)) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void = if left = 0 then () else if i < bufn_capacity(b) then let
     val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
-  val ()=copy(airlock_nat(n),s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
-in b end
+in if n >= 0 then let
+  val ()=copy(n,s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,n)
+in b end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 fun valid(): int = let var d: Doc = doc_open() val b=bytes("Aİب😀Z") val ()=doc_insert_buf(d,b,buf_len(b))
   val ok=ieq(doc_codepoints(d,0,10),5) andalso ieq(doc_advance_cps(d,0,10,1),1)
     andalso ieq(doc_advance_cps(d,0,10,2),3) andalso ieq(doc_advance_cps(d,0,10,3),5)

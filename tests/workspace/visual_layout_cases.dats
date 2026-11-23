@@ -36,20 +36,23 @@ fun is_selection_rgb{c,i:nat}(image: !BufN(c),i: int(i)): bool =
     ieq(bufn_get(image,4*i),sel_channel(24)) andalso ieq(bufn_get(image,4*i+1),sel_channel(16))
     andalso ieq(bufn_get(image,4*i+2),sel_channel(8)) else false
 extern fun native_visual_layout_cases(f: !Font,r: !Rend): int = "ext#native_visual_layout_cases"
-fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
+fun bytes(s: string): Buf = let val n=airlock_int(c_strlen(s)) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void =
     if left = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
-  val ()=copy(airlock_nat(n),s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
-in b end
+in if n >= 0 then let
+  val ()=copy(n,s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,n)
+in b end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 fun rows{n:nat} .<n>. (left: int(n),snapshot: !VisualRows,i: int,acc: int): int =
   if left = 0 then acc else let val @(ok,row)=visual_rows_at(snapshot,i)
     val+ VisualRows(text,map,lines,data,count,key,plans)=snapshot
     val starts=ilt(row.start,row.finish) orelse ieq(row.width,0)
     val bounded=ile(row.width,key.width)
   in rows(left-1,snapshot,iadd(i,1),iadd(acc,if ok andalso starts andalso bounded then 0 else 1)) end
+fun rows_checked(count: int,snapshot: !VisualRows): int = let val n=airlock_int(count) in
+  if n >= 0 then rows(n,snapshot,0,0) else 1 end
 fun snapshot{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let val state=doc_visual_take(d)
   val errors=case+ state of | None_vt() => 1 | Some_vt(s) => let val+ VisualRows(t,m,l,data,n,k,plans)=s
-  in rows(airlock_nat(n),s,0,0) end
+  in rows_checked(n,s) end
   val ()=doc_visual_put(d,state)
 in errors end
 fun pixel{c,n,i:nat} .<n>. (left: int(n),image: !BufN(c),i: int(i),height: int,found: &int >> _,acc: int): int =
@@ -65,7 +68,7 @@ fun selection{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),lh: int,endpos:
   val ()=visual_draw_selection(f,r,d,20,20,0,lh,scratch) val ()=rend_flush(r)
   val image=buf_make(WORD16_MODULUS) val ()=font_gl_read_pixels(image,128,128) var found: int=0
   val pixels=buf_index_open(image)
-  val errors=pixel(airlock_nat(16384),pixels,0,doc_line_step(d,0),found,0)
+  val errors=pixel(16384,pixels,0,doc_line_step(d,0),found,0)
   val ()=bufn_free(pixels) val ()=buf_free(scratch)
 in iadd(errors,if igt(found,0) then 0 else 1) end
 fun caret{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),lh: int): int = let var scratch=buf_make(256)
@@ -244,9 +247,12 @@ end
 fun repeat_words{n:nat} .<n>. (left: int(n),b: &Buf >> _): void =
   if left = 0 then () else let val ()=buffer_append_string(b,"office İŞ بسم الله 123 ")
   in repeat_words(left-1,b) end
+fun repeat_words_checked(count: int,b: &Buf >> Buf): void = let val n=airlock_int(count) in
+  if n >= 0 then repeat_words(n,b)
+  else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in anth_die_void() end end
 fun wrap_scale(f: !Font,r: !Rend,words: int): int = let
   var d: Doc = doc_open() var source=buf_make(256)
-  val ()=repeat_words(airlock_nat(words),source) val length=buf_len(source)
+  val ()=repeat_words_checked(words,source) val length=buf_len(source)
   val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
   val ()=performance_enable(1) val ()=performance_reset()
   val ()=visual_layout_prepare(f,r,d,240,ViewEdit)
@@ -332,18 +338,20 @@ fun rtl_row_plans{n:nat} .<n>. (left: int(n),f: !Font,rows: !VisualRows,index: i
         val ()=visual_plans_put(plans,index,layout)
       in if correct then 0 else 1 end
   in rtl_row_plans(left-1,f,rows,iadd(index,1),scratch,iadd(acc,errors)) end
+fun rtl_checked(count: int,f: !Font,rows: !VisualRows,scratch: &Buf >> Buf): int = let val n=airlock_int(count) in
+  if n >= 0 then rtl_row_plans(n,f,rows,0,scratch,0) else 1 end
 fun paragraph_bidi_rows(f: !Font,r: !Rend): int = let
   var d: Doc = doc_open() val source=bytes("ببب 123 456 789 123\n") val length=buf_len(source)
   val ()=doc_insert_buf(d,source,length) val ()=buf_free(source) var scratch: Buf=buf_make(256)
   val ()=visual_layout_prepare(f,r,d,40,ViewRead) val state=doc_visual_take(d)
   val errors=case+ state of | None_vt() => 1 | Some_vt(rows) => let
     val+ VisualRows(t,m,l,data,count,key,plans)=rows
-  in iadd(if count > 2 then 0 else 1,rtl_row_plans(airlock_nat(count),f,rows,0,scratch,0)) end
+  in iadd(if count > 2 then 0 else 1,rtl_checked(count,f,rows,scratch)) end
   val ()=doc_visual_put(d,state) val ()=doc_free(d) val ()=buf_free(scratch)
 in errors end
 fun embed_fixture_fill{n:nat} .<n>. (left: int(n),child: &Buf >> _,parent: &Buf >> _,i: int): void =
   if left = 0 then () else let
-    val ()=repeat_words(airlock_nat(imul(iadd(i,1),4)),child)
+    val ()=repeat_words_checked(imul(iadd(i,1),4),child)
     val ()=buffer_append_string(child," ^") val ()=buf_push(child,iadd(CHAR_LOWER_A,i))
     val ()=buffer_append_string(child,"\n\n")
     val ()=buffer_append_string(parent,"![[child#^") val ()=buf_push(parent,iadd(CHAR_LOWER_A,i))
@@ -626,7 +634,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): int = let
   var min_y: int = 128
   var max_y: int = ~1
   val pixels = buf_index_open(image)
-  val () = blue_y_span(airlock_nat(16384), pixels, 0, min_y, max_y)
+  val () = blue_y_span(16384, pixels, 0, min_y, max_y)
   val () = bufn_free(pixels)
   val ok_sel_h = ige(max_y, min_y) andalso igt(iadd(isub(max_y, min_y), 1), lh)
   val () = doc_free(d)
@@ -654,10 +662,12 @@ fun same_rows{n:nat} .<n>. (left: int(n),a: !VisualRows,b: !VisualRows,i: int,ac
     val same=ok_a andalso ok_b andalso same_row(ra,rb)
     val ()=if same orelse igt(i,8) then () else (show_row("event=visual_row_mismatch full=",ra); show_row("event=visual_row_mismatch deferred=",rb))
   in same_rows(left-1,a,b,iadd(i,1),iadd(acc,if same then 0 else 1)) end
+fun same_rows_checked(count: int,a: !VisualRows,b: !VisualRows): int = let val n=airlock_int(count) in
+  if n >= 0 then same_rows(n,a,b,0,0) else 1 end
 fun compare_rows{x,y:bool}(a: !option_vt(VisualRows,x),b: !option_vt(VisualRows,y)): int = case+ a of
   | None_vt() => 1 | Some_vt(ra) => (case+ b of | None_vt() => 1 | Some_vt(rb) => let
       val+ VisualRows(t1,m1,l1,d1,n1,k1,p1)=ra val+ VisualRows(t2,m2,l2,d2,n2,k2,p2)=rb
-    in if ine(n1,n2) then 1 else same_rows(airlock_nat(n1),ra,rb,0,0) end)
+    in if ine(n1,n2) then 1 else same_rows_checked(n1,ra,rb) end)
 fun deferred_text(d: &Doc >> Doc,lines: int): void = let
   fun go{n:nat} .<n>. (left: int(n),d: &Doc >> Doc,i: int): void = if left = 0 then () else let
     val s=if ieq(imod(i,7),0) then "## Başlık bölümü\n"
@@ -665,7 +675,8 @@ fun deferred_text(d: &Doc >> Doc,lines: int): void = let
       else "Uzun bir paragraf satırı **kalın** ve *eğik* sözcüklerle [[not|bağlantı]] içerir; sarma birden çok görsel satır üretmelidir ki karşılaştırma anlamlı olsun.\n"
     val ()=doc_insert(d,c_str_ptr(s),c_strlen(s))
   in go(left-1,d,iadd(i,1)) end
-in go(airlock_nat(lines),d,0) end
+in (let val n=airlock_int(lines) in if n >= 0 then go(n,d,0)
+  else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in anth_die_void() end end) end
 staload "support/test_os_airlock.sats"
 (* Background steps until nothing is pending; with workers the results arrive
    asynchronously, so each step yields 200 us (bounded: 25 000 steps = 5 s). *)
@@ -680,6 +691,8 @@ fun band_exact{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),line:
   else band_exact(left-1,d,iadd(line,1),bottom,iadd(acc,if igt(doc_visual_line_rows(d,line),0) then 0 else 1))
 fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
   if left = 0 then acc else same_lines(left-1,a,b,iadd(i,1),iadd(acc,if ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)) then 0 else 1))
+fun same_lines_checked{nD1,tD1,nD2,tD2:nat}(count: int,a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2)): int = let val n=airlock_int(count) in
+  if n >= 0 then same_lines(n,a,b,0,0) else 1 end
 fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int): int =
   case+ node_ix(doc_node_count(a),i) of
   | ~None_vt() => 1
@@ -691,6 +704,10 @@ fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2
 fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
   if left = 0 then acc else same_nodes(left-1,a,b,iadd(i,1),
     iadd(acc,node_geometry_differs(a,b,i)))
+fun same_nodes_checked{nD1,tD1,nD2,tD2:nat}(count: int,a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2)): int = let val n=airlock_int(count) in
+  if n >= 0 then same_nodes(n,a,b,0,0) else 1 end
+fun band_checked{nD1,tD1:nat}(count: int,d: !DocOf(nD1, tD1),bottom: int): int = let val n=airlock_int(count) in
+  if n >= 0 then band_exact(n,d,0,bottom,0) else 1 end
 fun deferred_rows_match_full(f: !Font,r: !Rend): int = let
   val width=360 val lines=80
   var full: Doc = doc_open() val () = deferred_text(full,lines) val ()=doc_set_caret_move(full,0)
@@ -701,15 +718,15 @@ fun deferred_rows_match_full(f: !Font,r: !Rend): int = let
   val view: VisualViewport= @{anchorLine= ~1,offset=0,height=imul(lh,6)}
   val _=visual_layout_prepare_band(f,r,deferred,width,ViewRead,lh,view)
   val started=visual_layout_pending(deferred)
-  val visible=band_exact(airlock_nat(lines),deferred,0,view.height,0)
-  val leftover=drain(airlock_nat(25000),f,r,deferred,width,view,lh)
+  val visible=band_checked(lines,deferred,view.height)
+  val leftover=drain(25000,f,r,deferred,width,view,lh)
   val a=doc_visual_take(full) val b=doc_visual_take(deferred)
   val differ=compare_rows(a,b)
   val ()=doc_visual_put(full,a) val ()=doc_visual_put(deferred,b)
   val heights=if ieq(doc_layout_mode(full,lh,1,width),doc_layout_mode(deferred,lh,1,width)) then 0 else 1
   (* Deferred geometry came from incremental relayouts; it must equal a full one. *)
   val geometry=if ine(doc_nlines(full),doc_nlines(deferred)) orelse ine(doc_nnodes(full),doc_nnodes(deferred)) then 1
-    else iadd(same_lines(airlock_nat(doc_nlines(full)),full,deferred,0,0),same_nodes(airlock_nat(doc_nnodes(full)),full,deferred,0,0))
+    else iadd(same_lines_checked(doc_nlines(full),full,deferred),same_nodes_checked(doc_nnodes(full),full,deferred))
   val ()=print_string("event=visual_deferred pending_after_band=") val ()=print_int(started)
   val ()=print_string(" visible_pending=") val ()=print_int(visible)
   val ()=print_string(" leftover=") val ()=print_int(leftover)

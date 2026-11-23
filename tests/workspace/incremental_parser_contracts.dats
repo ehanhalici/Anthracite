@@ -56,6 +56,8 @@ fun node_equal{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), in
 fun nodes_equal{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n), a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int): bool =
   if left > 0 then node_equal(a,b,index) andalso nodes_equal(left-1,a,b,iadd(index,1)) else true
 
+fun nodes_equal_checked{nD1,tD1,nD2,tD2:nat}(count: int, a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2)): bool = let val n=airlock_int(count) in
+  if n >= 0 then nodes_equal(n,a,b,0) else false end
 fun compare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), position: int, mode: int): int = let
   val length = doc_text_len(d)
   val source = buf_make(length)
@@ -64,18 +66,21 @@ fun compare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), position: int, mode: int): int = l
   val () = doc_insert_buf(reference, source, copied)
   val () = ast_parse_all(reference)
   val count = doc_nnodes(d)
-  val ok = ieq(count,doc_nnodes(reference)) andalso nodes_equal(airlock_nat(count),d,reference,0)
+  val ok = ieq(count,doc_nnodes(reference)) andalso nodes_equal_checked(count,d,reference)
     andalso ieq(ast_verify(d),0) andalso ieq(ast_verify(reference),0)
   val () = if ok then () else println!("event=incremental_mismatch position=",position," mode=",mode)
   val () = buf_free(source)
   val () = doc_free(reference)
 in if ok then 0 else 1 end
 
+fun append_checked(b: &Buf >> Buf,value: string,size: int): void = let val n=airlock_int(size) in
+  if n >= 0 then buf_append(b,c_str_ptr(value),n)
+  else let val () = println!("event=test_fixture status=rejected reason=negative_length") in anth_die_void() end end
 fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
   if igt(length,0) then let
     val total = c_strlen(text)
     var whole = buf_make(total)
-    val () = buf_append(whole, c_str_ptr(text), airlock_nat(total))
+    val () = append_checked(whole, text, total)
     val slice = buf_make(length)
     val () = buf_copy_range(slice, 0, whole, start, length)
     val () = doc_insert_buf(d, slice, length)
@@ -120,7 +125,7 @@ fun positions{n:nat} .<n>. (left: int(n), text: string, position: int,acc: int):
 fun fixtures{n:nat} .<n>. (left: int(n), index: int,acc: int): int =
   if left > 0 then let
     val text = fixture(index)
-    val errors = positions(airlock_nat(iadd(c_strlen(text),1)),text,0,0)
+    val errors = (let val n = airlock_int(iadd(c_strlen(text),1)) in if n >= 0 then positions(n,text,0,0) else 1 end): int
     val () = println!("event=incremental_fixture index=",index," errors=",errors)
   in fixtures(left-1,iadd(index,1),iadd(acc,errors)) end else acc
 

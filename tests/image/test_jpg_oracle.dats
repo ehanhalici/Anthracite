@@ -35,7 +35,7 @@ in
     val () = println!("event=jpeg_oracle status=invalid_output ats=", wa, "x", ha, " c=", wc, "x", hc, " len=", bufn_len(px_ats))
   in 1 end
   else let
-    val diffs = compare_pixels(px_ats, px_c, airlock_nat(total_bytes), 0, 0)
+    val diffs = (let val t = airlock_int(total_bytes) in if t >= 0 then compare_pixels(px_ats, px_c, t, 0, 0) else 1 end): int
     val () = if diffs > 0 then println!("event=jpeg_oracle differing_bytes=", diffs) else ()
   in if diffs > 0 then 1 else 0 end
 end

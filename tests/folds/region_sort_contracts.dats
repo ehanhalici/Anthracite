@@ -56,6 +56,8 @@ fun verify{c,o,s,n,i:nat} .<n>. (left: int(n), b: !BufN(c), original: !BufN(o), 
     else verify(left-1, b, original, seen, index+1, count, iadd(errors, 1)))
   else errors
 
+fun verify_checked{c,o,s:nat}(count: int, b: !BufN(c), original: !BufN(o), seen: !BufN(s)): int = let val n=airlock_int(count) in
+  if n >= 0 then verify(n, b, original, seen, 0, count, 0) else 1 end
 fun check_sorted(b: &Buf >> _, count: int): int = let
   val size = buf_len(b)
   val original = buf_make(size)
@@ -63,7 +65,7 @@ fun check_sorted(b: &Buf >> _, count: int): int = let
   val () = regions_sort_in_place(b)
   val seen = buf_make(count)
   val bi = buf_index_open(b) and oi = buf_index_open(original) and si = buf_index_open(seen)
-  val errors = verify(airlock_nat(count), bi, oi, si, 0, count, 0)
+  val errors = verify_checked(count, bi, oi, si)
   val () = bufn_free(si)
   val () = bufn_free(oi)
   val () = b := buf_index_close(bi)
@@ -71,7 +73,7 @@ in errors end
 
 fun run_case(count: int, code: int): int = let
   val before = mem_live()
-  val [n:int] cnt = airlock_nat(count)
+  val [n:int] cnt = airlock_int(count)
   val errors = if cnt >= 1 then let
       val bn = bufn_make(16*cnt)
       val () = bufn_set_len(bn, 16*cnt)

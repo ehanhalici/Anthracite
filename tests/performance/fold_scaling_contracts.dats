@@ -23,10 +23,15 @@ fun owners{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), in
       | ~Some_vt(k) => is_kind(doc_node_kind_at(d, k), KH1))
   in ok andalso owners(remaining-1, d, iadd(index, 1)) end else true
 
+fun fill_checked(count: int, text: &Buf >> Buf): void = let val n=airlock_int(count) in
+  if n >= 0 then fill(n, text)
+  else let val () = println!("event=test_fixture status=rejected reason=negative_count") in anth_die_void() end end
+fun owners_checked{nD1,tD1:nat}(count: int, d: !DocOf(nD1, tD1)): bool = let val n=airlock_int(count) in
+  if n >= 0 then owners(n, d, 0) else false end
 fun check_count(count: int): int = let
   val before = mem_live()
   var text: Buf = buf_make(1)
-  val () = fill(airlock_nat(count), text)
+  val () = fill_checked(count, text)
   var d: Doc = doc_open()
   val () = performance_reset()
   val length = buf_len(text)
@@ -34,7 +39,7 @@ fun check_count(count: int): int = let
   val visits = performance_value(PERF_FOLD_NODE_VISITS)
   val bound = g0int2uint_int_ullint(iadd(doc_nnodes(d), doc_region_count(d)))
   val linear = visits <= bound andalso performance_value(PERF_FOLD_PREPARES) = 1ULL
-  val ok = linear andalso ieq(doc_region_count(d), count) andalso owners(airlock_nat(count), d, 0)
+  val ok = linear andalso ieq(doc_region_count(d), count) andalso owners_checked(count, d)
   val () = doc_free(d)
   val () = buf_free(text)
   val () = println!("event=fold_scaling count=",count," visits=",visits," bound=",bound," ok=",ok)

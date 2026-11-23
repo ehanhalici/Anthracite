@@ -162,6 +162,10 @@ fun scrolling{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !Plat
     val scroll=scroll_at(scenario,index,maximum)
     val ()=sample(f,r,p,d,vault,cache,scratch,mode,scenario,iadd(index,3),scroll)
   in scrolling(left-1,f,r,p,d,vault,cache,scratch,mode,scenario,iadd(index,1),maximum) end
+fun scrolling_checked{nD1,tD1:nat}(count: int,f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Buf,
+  cache: &Cache >> Cache,scratch: &Buf >> Buf,mode: ViewMode,scenario: int,maximum: int): void = let val n=airlock_int(count) in
+  if n >= 0 then scrolling(n,f,r,p,d,vault,cache,scratch,mode,scenario,0,maximum)
+  else let val () = println!("event=test_fixture status=rejected reason=negative_count") in anth_die_void() end end
 fun frames{nD1,tD1:nat}(f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,scenario: int): void = let
   val ()=sample(f,r,p,d,vault,cache,scratch,mode,scenario,0,0)
   val ()=settle(SETTLE_FRAME_LIMIT,f,r,p,d,vault,cache,scratch,mode,scenario,BACKGROUND_SAMPLE_INDEX,0)
@@ -169,8 +173,7 @@ fun frames{nD1,tD1:nat}(f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !B
   val ()=sample(f,r,p,d,vault,cache,scratch,mode,scenario,2,0)
   val ()=if ieq(scenario,SCENARIO_JUMP) then prewarm(SCROLL_FRAME_SAMPLES/2,f,r,p,d,vault,cache,scratch,mode,0)
   val maximum=imax(0,isub(doc_layout_cache_height(d),view_height()))
-  val total=airlock_nat(scenario_frames(scenario))
-in scrolling(total,f,r,p,d,vault,cache,scratch,mode,scenario,0,maximum) end
+in scrolling_checked(scenario_frames(scenario),f,r,p,d,vault,cache,scratch,mode,scenario,maximum) end
 
 fun benchmark(f: !Font,r: !Rend,p: !Plat,path: string,root: string,mode: ViewMode,scenario: int): bool = let
   var d: Doc = doc_open()

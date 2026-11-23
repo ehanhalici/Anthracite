@@ -16,6 +16,8 @@ fun check_lines{n:nat} .<n>. (
     val error=if ieq(fold_region_line_hidden(hidden,line),expected) then 0 else 1
   in check_lines(remaining-1,hidden,iadd(line,1),owner,finish,iadd(acc,error)) end else acc
 
+fun lines_checked(count: int,hidden: !Buf,owner: int,finish: int): int = let val n=airlock_int(count) in
+  if n >= 0 then check_lines(n,hidden,0,owner,finish,0) else 1 end
 fun check_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1),regions: &Buf >> _,index: int,row: DocRegion): int = let
   val owner=row.owner
   val finish=row.fend
@@ -23,10 +25,10 @@ fun check_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1),regions: &Buf >> _,index: int,row
   var hidden: Buf=buf_make(1)
   val ()=fold_add(d,offset)
   val ()=fold_regions_compute_hidden(d,regions,hidden)
-  val folded=check_lines(airlock_nat(doc_nlines(d)),hidden,0,owner,finish,0)
+  val folded=lines_checked(doc_nlines(d),hidden,owner,finish)
   val ()=fold_del(d,offset)
   val ()=fold_regions_compute_hidden(d,regions,hidden)
-  val opened=check_lines(airlock_nat(doc_nlines(d)),hidden,0,~1,0,0)
+  val opened=lines_checked(doc_nlines(d),hidden,~1,0)
   val ()=buf_free(hidden)
   val ()=println!("region owner=",owner," end=",finish," kind=",row.kind)
 in iadd(folded,opened) end
@@ -43,13 +45,15 @@ fun check_regions{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n),d: !DocOf(nD1, tD
   in check_regions(remaining-1,d,regions,iadd(index,1),iadd(acc,errors)) end
   else acc
 
+fun regions_checked{nD1,tD1:nat}(count: int,d: !DocOf(nD1, tD1),regions: &Buf >> Buf): int = let val n=airlock_int(count) in
+  if n >= 0 then check_regions(n,d,regions,0,0) else 1 end
 fun run(path: string): int = let
   val before=mem_live()
   var d: Doc = doc_open()
   val loaded=doc_load(d,path)
   var regions: Buf=buf_make(1)
   val count=fold_region_build(d,regions)
-  val errors=check_regions(airlock_nat(count),d,regions,0,0)
+  val errors=regions_checked(count,d,regions)
   (* The count agrees with the build, and a line or offset that owns no record is ~1. *)
   val lookups=if ieq(fold_region_count(regions),count) andalso ieq(fold_region_of_line(regions,~5),~1)
     andalso ieq(fold_region_find_by_offset(regions,~7),~1) then 0 else 1

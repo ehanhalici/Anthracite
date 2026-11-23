@@ -9,16 +9,17 @@ staload "ui_workspace/visual/source_navigation.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 fun failed(): int = anth_die_int()
-fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
+fun bytes(s: string): Buf = let val n=airlock_int(c_strlen(s)) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),i: int(j),b: !BufN(c),s: string): void =
     if left = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,i+1,b,s) end else ()
-  val ()=copy(airlock_nat(n),0,bn,s) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
-in b end
+in if n >= 0 then let
+  val ()=copy(n,0,bn,s) var b=buf_index_close(bn) val ()=buf_extend(b,n)
+in b end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 fun score(ok: bool): int = if ok then 0 else 1
 fun caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1),c: int,a: int): int =
   if ieq(doc_caret(d),c) andalso ieq(doc_anchor(d),a) then 0 else 1
 fun edit(f: !Font,d: &Doc >> Doc,e: SourceEdit,scratch: &Buf >> _): void =
-  if doc_source_edit(f,d,e,scratch) then () else let val n=failed() in seen_int(n) end
+  if doc_source_edit(f,d,e,scratch) then () else let val n=failed() in seen_int(n) (* failed() aborts; the int only types the branch *) end
 fun query(f: !Font,b: !Buf,at: int,expected: SourceBoundaries): int =
   case+ font_source_grapheme_query(f,b,buf_len(b),at) of | ~None_vt() => 1 | ~Some_vt(v) =>
     if ieq(v.previous,expected.previous) andalso ieq(v.lower,expected.lower)
@@ -30,6 +31,8 @@ fun cluster{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,d: &Doc >> Doc,b: !Buf,
     val ()=doc_set_caret_move(d,i) val ()=edit(f,d,SourceLeft(),scratch) val left=caret(d,start,start)
     val ()=doc_set_caret_move(d,i) val ()=edit(f,d,SourceRight(),scratch) val right=caret(d,stop,stop)
   in cluster(fuel-1,f,d,b,start,stop,iadd(i,1),scratch,iadd(acc,errors+left+right)) end
+fun cluster_checked(count: int,f: !Font,d: &Doc >> Doc,b: !Buf,start: int,stop: int,scratch: &Buf >> Buf): int = let val n=airlock_int(count) in
+  if n >= 0 then cluster(n,f,d,b,start,stop,iadd(start,1),scratch,0) else 1 end
 fun steps{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,d: &Doc >> Doc,b: !Buf,
   positions: List0_vt(int),start: int,scratch: &Buf >> _,acc: int): int =
   if fuel = 0 then iadd(acc,let val ()=list_vt_free(positions) in 1 end) else case+ positions of | ~list_vt_nil() => acc | ~list_vt_cons(stop,tail) => let
@@ -37,11 +40,13 @@ fun steps{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,d: &Doc >> Doc,b: !Buf,
     val ()=edit(f,d,SourceLeft(),scratch) val left=caret(d,start,start)
     val ()=edit(f,d,SourceSelectRight(),scratch) val shifted=caret(d,stop,start)
     val ()=edit(f,d,SourceSelectLeft(),scratch) val reversed=caret(d,start,start)
-    val inside=cluster(airlock_nat(iadd(imax(0,isub(stop,start)),1)),f,d,b,start,stop,iadd(start,1),scratch,0)
+    val inside=cluster_checked(iadd(imax(0,isub(stop,start)),1),f,d,b,start,stop,scratch)
   in steps(fuel-1,f,d,b,tail,stop,scratch,iadd(acc,right+left+shifted+reversed+inside)) end
+fun steps_checked(count: int,f: !Font,d: &Doc >> Doc,b: !Buf,positions: List0_vt(int),scratch: &Buf >> Buf): int = let val n=airlock_int(count) in
+  if n >= 0 then steps(n,f,d,b,positions,0,scratch,0) else let val ()=list_vt_free(positions) in 1 end end
 fun sample(f: !Font,s: string,positions: List0_vt(int)): int = let
   val b=bytes(s) var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,buf_len(b))
-  val errors=steps(airlock_nat(iadd(list_vt_length(positions),1)),f,d,b,positions,0,scratch,0)
+  val errors=steps_checked(iadd(list_vt_length(positions),1),f,d,b,positions,scratch)
   val ()=doc_set_caret_move(d,0) val ()=edit(f,d,SourceLeft(),scratch) val first=caret(d,0,0)
   val ()=doc_set_caret_move(d,buf_len(b)) val ()=edit(f,d,SourceRight(),scratch) val last=caret(d,buf_len(b),buf_len(b))
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
