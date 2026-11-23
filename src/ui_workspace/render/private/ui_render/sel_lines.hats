@@ -29,11 +29,11 @@ fun draw_caret{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), colx: int, 
 in
 end
 
-fun find_first_vis_m{nD1,tD1:nat} {l,h:int | l <= h} .<h - l>. (d: !DocOf(nD1, tD1), lo: int(l), hi: int(h), target_y: int): int =
+fun find_first_vis_m{nD1,tD1:nat} {l:nat}{h:int | l <= h; h <= nD1} .<h - l>. (d: !DocOf(nD1, tD1), lo: int(l), hi: int(h), target_y: int): int =
   if lo < hi then let
     val mid = bsearch_mid_lt(lo, hi)
-    val y = doc_node_y(d, mid)
-    val h = doc_node_height(d, mid)
+    val y = doc_node_y_at(d, mid)
+    val h = doc_node_height_at(d, mid)
     val bottom=case+ doc_visual_node_bottom(d,mid) of | ~None_vt() => iadd(y,h) | ~Some_vt(value) => value
   in
     if ilt(bottom, target_y) then find_first_vis_m(d, mid + 1, hi, target_y)
@@ -43,15 +43,16 @@ fun find_first_vis_m{nD1,tD1:nat} {l,h:int | l <= h} .<h - l>. (d: !DocOf(nD1, t
 fun find_first_vis{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lo: int, hi: int, target_y: int): int = let
   val sl = airlock_int(lo)
   val sh = airlock_int(hi)
+  val count = doc_node_count(d)
 in
-  if sl <= sh then find_first_vis_m(d, sl, sh, target_y) else lo
+  if sl >= 0 then (if sl <= sh then (if sh <= count then find_first_vis_m(d, sl, sh, target_y) else lo) else lo) else lo
 end
 
-fun rewind_line_start_m{nD1,tD1:nat} {i:nat} .<i>. (d: !DocOf(nD1, tD1), idx: int(i), target_line: int): int =
+fun rewind_line_start_m{nD1,tD1:nat} {i:nat | i <= nD1} .<i>. (d: !DocOf(nD1, tD1), idx: int(i), target_line: int): int =
   if idx <= 0 then 0
   else let
     val prev = idx - 1
-    val pline = doc_line_of(d, doc_node_start(d, prev))
+    val pline = doc_line_of(d, doc_node_start_at(d, prev))
   in
     if ieq(pline, target_line) then rewind_line_start_m(d, prev, target_line)
     else idx
@@ -59,8 +60,9 @@ fun rewind_line_start_m{nD1,tD1:nat} {i:nat} .<i>. (d: !DocOf(nD1, tD1), idx: in
 
 fun rewind_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), idx: int, target_line: int): int = let
   val si = airlock_int(idx)
+  val count = doc_node_count(d)
 in
-  if si >= 0 then rewind_line_start_m(d, si, target_line) else 0
+  if si >= 0 then (if si <= count then rewind_line_start_m(d, si, target_line) else 0) else 0
 end
 
 implement first_vis_node(d,scroll) = let
@@ -73,9 +75,10 @@ in
   in
     if ige(raw_idx, n) then raw_idx
     else let
-      val target_line = doc_line_of(d, doc_node_start(d, raw_idx))
     in
-      rewind_line_start(d, raw_idx, target_line)
+      case+ node_ix(doc_node_count(d), raw_idx) of
+      | ~Some_vt(x) => rewind_line_start(d, raw_idx, doc_line_of(d, doc_node_start_at(d, x)))
+      | ~None_vt() => raw_idx
     end
   end
 end

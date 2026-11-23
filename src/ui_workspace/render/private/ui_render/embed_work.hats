@@ -63,20 +63,20 @@ in if not(state.scope.active) orelse state.scope.foreground then true else let
   in allowed end end
 fun work_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1),scope: EmbedWorkScope): int =
   iadd(if ilt(scope.anchorLine,0) then 0 else doc_line_y(d,scope.anchorLine),scope.scroll)
-fun work_visible{nD1,tD1:nat}(d: !DocOf(nD1, tD1),node: int,scope: EmbedWorkScope): bool = let
-  val top=work_top(d,scope) val y=doc_node_y(d,node)
-in ilt(y,iadd(top,scope.height)) andalso igt(iadd(y,doc_node_height(d,node)),top) end
-fun work_in_band{nD1,tD1:nat}(d: !DocOf(nD1, tD1),node: int,cache: !Cache): bool = let val scope=work_scope(cache)
+fun work_visible{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1),node: int(k),scope: EmbedWorkScope): bool = let
+  val top=work_top(d,scope) val y=doc_node_y_at(d,node)
+in ilt(y,iadd(top,scope.height)) andalso igt(iadd(y,doc_node_height_at(d,node)),top) end
+fun work_in_band{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1),node: int(k),cache: !Cache): bool = let val scope=work_scope(cache)
 in if not(scope.active) orelse scope.document <> doc_identity(d) then true else let
-    val top=work_top(d,scope) val y=doc_node_y(d,node)
+    val top=work_top(d,scope) val y=doc_node_y_at(d,node)
     val visible=work_visible(d,node,scope)
   in case+ scope.band of | EmbedWorkVisible() => visible
     | EmbedWorkOverscan() => not(visible) andalso ilt(y,iadd(top,imul(scope.height,2)))
-      andalso igt(iadd(y,doc_node_height(d,node)),isub(top,scope.height)) end end
-fun work_focus{nD1,tD1:nat}(d: !DocOf(nD1, tD1),node: int,cache: !Cache): void = let
+      andalso igt(iadd(y,doc_node_height_at(d,node)),isub(top,scope.height)) end end
+fun work_focus{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1),node: int(k),cache: !Cache): void = let
   var scope: EmbedWorkScope=work_scope(cache)
   val foreground=scope.foreground andalso work_visible(d,node,scope)
-  val delta=isub(work_top(d,scope),doc_node_y(d,node))
+  val delta=isub(work_top(d,scope),doc_node_y_at(d,node))
   val ()=scope.foreground := foreground
   val ()=scope.childDelta := delta
 in work_set_scope(cache,scope) end
