@@ -59,9 +59,12 @@ fun variant_read(b: !Buf, s: OtSpan): OtFeatureParamsRead = let
   val first=ot_u16(b,s,10)
 in
   if ine(format,0) then reject(OtFormat(),s)
+  else if count < 0 then let
+    val ()=println!("event=feature_params status=rejected reason=negative_char_count")
+  in reject(OtBounds(),s) end
   else if ilt(s.length,iadd(14,imul(3,count))) then reject(OtBounds(),s)
   else if ieq(named,0) andalso ine(first,0) then reject(OtFormat(),s)
-  else if not(chars_valid(airlock_nat(count),b,s,0)) then reject(OtFormat(),s)
+  else if not(chars_valid(count,b,s,0)) then reject(OtFormat(),s)
   else accept(ParamsVariant(@{label=ot_u16(b,s,2),tooltip=ot_u16(b,s,4),
     sample=ot_u16(b,s,6),named=named,first=first,charCount=count}))
 end

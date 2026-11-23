@@ -28,7 +28,7 @@ fun find_active {n:nat} .<n>. (
     else find_active(n - 1, b, span, count, coords, axisCount, iadd(i, 1)) end
 
 implement ot_feature_variations_active_subst(b, vinfo, coords, axisCount) =
-  find_active(airlock_nat(vinfo.count), b, vinfo.span, vinfo.count, coords, axisCount, 0)
+  find_active(vinfo.count, b, vinfo.span, vinfo.count, coords, axisCount, 0)
 
 fun subst_feature(
   b: !Buf, subst: OtChild, index: int, fallback: OtFeatureInfo

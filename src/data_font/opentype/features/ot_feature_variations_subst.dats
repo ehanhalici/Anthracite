@@ -30,5 +30,8 @@ implement ot_feature_table_subst_find(b, substSpan, featureIndex) =
   else let
     val count = ot_u16(b, substSpan, 4)
     val floor = iadd(6, imul(count, 6))
-  in if ilt(substSpan.length, floor) then missing_child()
-    else find_subst(airlock_nat(count), b, substSpan, featureIndex, floor, 0) end
+  in if count < 0 then let
+    val ()=println!("event=feature_table_subst status=rejected reason=negative_count")
+  in missing_child() end
+    else if ilt(substSpan.length, floor) then missing_child()
+    else find_subst(count, b, substSpan, featureIndex, floor, 0) end
