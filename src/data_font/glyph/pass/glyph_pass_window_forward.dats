@@ -19,7 +19,7 @@ staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 fun selected_prefix{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
-  first: int,node: int,count: int,input: int,remaining: &int >> _): GlyphWindowRows =
+  first: GlyphNode(n),node: GlyphNode(n),count: int,input: int,remaining: &int >> _): GlyphWindowRows =
   if ine(input,count) then @{status=WindowReady(),count=count,input=input} else let val core=glyph_storage_core(s,node) in
     if not(glyph_pass_selected(o.selection,core.mask)) then @{status=WindowReady(),count=count,input=input}
     else case+ glyph_ligature_affinity(b,m,s,meta,o.flags,o.set,first,node,remaining) of
@@ -27,12 +27,13 @@ fun selected_prefix{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: G
       | LigatureIncompatible() => @{status=WindowReady(),count=count,input=input}
       | LigatureAffinityCapacity() => @{status=WindowCapacity(),count=0,input=0} end
 fun input_prefix{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
-  first: int,node: int,maximum: int,count: int,input: int,remaining: &int >> _): GlyphWindowRows =
+  first: GlyphNode(n),node: GlyphNode(n),maximum: int,count: int,input: int,remaining: &int >> _): GlyphWindowRows =
   if ige(count,maximum) then @{status=WindowReady(),count=count,input=input}
   else selected_prefix(b,m,s,meta,o,first,node,count,input,remaining)
 fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
-  first: int,node: int,maximum: int,inputMaximum: int,start: int,glyphs: !Buf,nodes: !Buf,count: int,input: int,remaining: &int >> _): GlyphWindowRows =
-  if ieq(node,~1) orelse ige(count,maximum) then @{status=WindowReady(),count=count,input=input}
+  first: GlyphNode(n),node: GlyphLink(n),maximum: int,inputMaximum: int,start: int,glyphs: !Buf,nodes: !Buf,count: int,input: int,remaining: &int >> _): GlyphWindowRows =
+  if node < 0 then @{status=WindowReady(),count=count,input=input}
+  else if ige(count,maximum) then @{status=WindowReady(),count=count,input=input}
   else if left = 0 then @{status=WindowReference(),count=0,input=0}
   else if ile(remaining,0) then @{status=WindowCapacity(),count=0,input=0} else let
     val ()=remaining := isub(remaining,1)

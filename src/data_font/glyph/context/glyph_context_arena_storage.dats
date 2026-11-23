@@ -2,7 +2,7 @@
 (* A maximum outside 0..limit leaves a zero-slot arena: glyph_context_arena_append then answers
    GlyphPassCapacity for every slot, so the caller sees the refusal. *)
 implement glyph_context_arena_make(maximum) = let
-  val allowed=not(ilt(maximum,0) orelse igt(maximum,idiv(MAX_REC_FUEL,16)))
+  val allowed=not(ilt(maximum,0) orelse igt(maximum,idiv(GLYPH_ALLOCATION_BYTES_LIMIT,16)))
   val slots=if allowed then maximum else 0
 in GlyphContextArena(buf_index_open(buf_make(imul(imin(slots,64),8))),0,slots) end
 implement glyph_context_arena_dispose(arena) = let val+ ~GlyphContextArena(rows,used,maximum)=arena in bufn_free(rows) end

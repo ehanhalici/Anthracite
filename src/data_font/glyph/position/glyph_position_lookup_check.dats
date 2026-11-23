@@ -27,4 +27,4 @@ implement glyph_position_lookup_check(t,m,meta) = let
   val status=glyph_position_filter_check(m,meta,ot_position_lookup_glyphs(t),h.flags,h.markSet)
 in if not(glyph_position_ready(status)) then status
   else if requires_classes(ot_position_lookup_action(t)) andalso not(info.classes) then PositionReference()
-  else if igt(meta.live,idiv(MAX_REC_FUEL,iadd(h.count,1))) then PositionCapacity() else PositionReady() end
+  else if igt(meta.live,idiv(GLYPH_WORK_BUDGET,iadd(h.count,1))) then PositionCapacity() else PositionReady() end

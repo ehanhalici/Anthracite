@@ -32,7 +32,9 @@ implement glyph_context_arena_rebase_step(arena,chain,s,meta,id,previous,next,in
   val row=glyph_context_arena_row(arena,id)
   val node=row.value
 in if not(row.found) orelse ilt(node,0) orelse ige(node,meta.used) then @{status=GlyphPassReference(),previous=previous,chain=chain}
-  else let val links=glyph_storage_links(s,node) in case+ links.life of
+  else case+ glyph_storage_node(s,node) of
+  | ~GlyphNodeAbsent() => @{status=GlyphPassReference(),previous=previous,chain=chain}
+  | ~GlyphNodeAt(at) => let val links=glyph_storage_links(s,at) in case+ links.life of
   | GlyphRemoved() => removed(glyph_context_arena_remove(arena,chain,id,previous,next),previous,chain)
   | GlyphVacant() => @{status=GlyphPassReference(),previous=previous,chain=chain}
   | GlyphLive() => if ieq(node,insertion.node) andalso igt(insertion.added,0) then insert(arena,chain,id,next,insertion,remaining)

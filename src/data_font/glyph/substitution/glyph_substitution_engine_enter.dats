@@ -12,8 +12,8 @@ fun result(run: !GlyphRun(1),before: GlyphRunMeta,glyph: int,step: GlyphSubstitu
   generation: &int >> int,remaining: &int >> int): GlyphSubstitutionEvent =
   if not(glyph_substitution_ready(step.status)) then glyph_substitution_event_fault(step.status) else
   case+ step.kind of
-    | SubstitutionNested() => let val ()=glyph_substitution_stack_set(stack,depth,glyph_substitution_frame_nested(frame,step))
-      in glyph_substitution_event_continue(depth) end
+    | SubstitutionNested() => if glyph_substitution_stack_set(stack,depth,glyph_substitution_frame_nested(frame,step))
+      then glyph_substitution_event_continue(depth) else glyph_substitution_event_fault(GlyphPassReference())
     | SubstitutionDone() => let
       val actual=glyph_run_query(run,frame.node)
       val after=glyph_run_meta(run)
@@ -22,19 +22,33 @@ fun result(run: !GlyphRun(1),before: GlyphRunMeta,glyph: int,step: GlyphSubstitu
         else GlyphPassApplied()
     in if glyph_substitution_ready(status) then glyph_substitution_event_done(depth,step.next,step.matched)
       else glyph_substitution_event_fault(status) end
-fun execute(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
-  w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,depth: int,generation: &int >> int,
+fun stepped(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
+  w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,frame: GlyphSubstitutionFrame,depth: int,generation: &int >> int,
   remaining: &int >> int): GlyphSubstitutionEvent = let
   val+ @GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,maximum)=w
-  val frame=glyph_substitution_stack_get(stack,depth)
   val before=glyph_run_meta(run) and view=glyph_run_query(run,frame.node)
   val step=glyph_substitution_step(b,g,m,run,o,frame.lookup,frame.node,window,arena,output,glyphs,nodes,weights,maximum,remaining)
   val event=result(run,before,view.core.glyph,step,frame,stack,arena,depth,generation,remaining)
   prval ()=fold@(w)
 in event end
-implement glyph_substitution_enter(b,g,m,run,o,w,depth,generation,remaining) = let
+fun loaded(w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,depth: int): GlyphSubstitutionFrameRead = let
+  val+ @GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,maximum)=w
+  val read=glyph_substitution_stack_get(stack,depth)
+  prval ()=fold@(w)
+in read end
+fun execute(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
+  w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,depth: int,generation: &int >> int,
+  remaining: &int >> int): GlyphSubstitutionEvent = case+ loaded(w,depth) of
+  | ~FrameMissing() => glyph_substitution_event_fault(GlyphPassReference())
+  | ~FrameFound(frame) => stepped(b,g,m,run,o,w,frame,depth,generation,remaining)
+fun checked(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
+  w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,frame: GlyphSubstitutionFrame,depth: int,generation: &int >> int,
+  remaining: &int >> int): GlyphSubstitutionEvent = let
   val+ GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,maximum)=w
-  val frame=glyph_substitution_stack_get(stack,depth)
   val status=glyph_substitution_stack_cycle(stack,depth,frame.lookup,frame.node,generation,remaining)
 in if glyph_substitution_ready(status) then execute(b,g,m,run,o,w,depth,generation,remaining)
   else glyph_substitution_event_fault(status) end
+implement glyph_substitution_enter(b,g,m,run,o,w,depth,generation,remaining) =
+  case+ loaded(w,depth) of
+  | ~FrameMissing() => glyph_substitution_event_fault(GlyphPassReference())
+  | ~FrameFound(frame) => checked(b,g,m,run,o,w,frame,depth,generation,remaining)

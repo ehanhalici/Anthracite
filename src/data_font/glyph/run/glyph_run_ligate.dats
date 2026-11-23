@@ -12,8 +12,9 @@ fun accepted {n,c:nat}{k:pos | 4*k <= c}(phase: GlyphRunPhase(1),meta: GlyphRunM
   nodes: !BufN(c),count: int(k),glyph: int): GlyphRunEdit(1) =
   if count = 1 then glyph_run_single(GlyphRun(phase,meta,s),bufn_get32(nodes,0),glyph) else let
   in if not(glyph_run_cluster_merge(s,meta,nodes,count)) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphOrder(),~1) else let
-    val updated=glyph_run_merge(s,meta,nodes,count,glyph)
-  in GlyphRunEdited(GlyphRun(phase,updated,s),GlyphUpdated(),bufn_get32(nodes,0)) end end
+  in case+ glyph_run_merge(s,meta,nodes,count,glyph) of
+    | ~MetaUpdated(updated) => GlyphRunEdited(GlyphRun(phase,updated,s),GlyphUpdated(),bufn_get32(nodes,0))
+    | ~MetaRejected() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1) end end
 fun edited {n,c,k:nat | 4*k <= c}(phase: GlyphRunPhase(1),meta: GlyphRunMeta,s: GlyphStorage(n),
   nodes: !BufN(c),count: int(k),glyph: int): GlyphRunEdit(1) =
     case+ glyph_run_selection(s,meta,nodes,count) of

@@ -19,5 +19,5 @@ in case+ glyph_substitution_workspace_make(limits,capacity) of | ~SubWorkspaceRe
 implement glyph_substitution_lookup_budget(b,g,m,run,lookup,o,remaining) = let
   val status=glyph_substitution_validate(g,m,run,lookup)
 in if glyph_substitution_ready(status) then apply(b,g,m,run,lookup,o,remaining) else GlyphPassResult(run,status,0,0) end
-implement glyph_substitution_lookup(b,g,m,run,lookup,o) = let var remaining: int=MAX_REC_FUEL
+implement glyph_substitution_lookup(b,g,m,run,lookup,o) = let var remaining: int=GLYPH_WORK_BUDGET
 in glyph_substitution_lookup_budget(b,g,m,run,lookup,o,remaining) end

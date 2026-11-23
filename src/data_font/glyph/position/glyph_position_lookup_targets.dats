@@ -21,9 +21,14 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
+fun adopted{n:nat}(m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,selection: GlyphSelection,node: GlyphNode(n),
+  v: GlyphNeighbor): GlyphMarkParent =
+  case+ glyph_storage_node(s,v.node) of
+  | ~GlyphNodeAbsent() => @{status=PositionReference(),node= ~1}
+  | ~GlyphNodeAt(found) => @{status=PositionReady(),node=if glyph_position_is_mark(m,v.core)
+      andalso glyph_pass_selected(selection,v.core.mask) andalso glyph_position_mark_affinity(s,meta,node,found) then v.node else ~1}
 implement glyph_position_lookup_mark(b,m,s,meta,f,set,selection,node) = let
   val v=glyph_neighbor_search(b,m,s,meta,glyph_position_mark_flags(f),set,node,GlyphBackward())
-in case+ v.status of | NeighborFound() => @{status=PositionReady(),node=if glyph_position_is_mark(m,v.core)
-    andalso glyph_pass_selected(selection,v.core.mask) andalso glyph_position_mark_affinity(s,meta,node,v.node) then v.node else ~1}
+in case+ v.status of | NeighborFound() => adopted(m,s,meta,selection,node,v)
   | NeighborEnd() => @{status=PositionReady(),node= ~1} | NeighborNode() => @{status=PositionReference(),node= ~1}
   | NeighborDomain() => @{status=PositionDomain(),node= ~1} | NeighborReference() => @{status=PositionReference(),node= ~1} end

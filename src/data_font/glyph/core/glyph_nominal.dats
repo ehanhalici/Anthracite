@@ -6,14 +6,16 @@ staload "mem.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
+staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_font/glyph/core/glyph_nominal.sats"
 staload "data_font/glyph/core/glyph_nominal_work.sats"
 fun populate(b: !Buf,info: SfntInfo,db: !UnicodeDb,text: !ScalarText,run: GlyphRun(0),mask: uint,count: int): GlyphRunCreated = let
   val+ ~GlyphRun(phase,meta,s)=run
-  val ()=glyph_nominal_fill_bytes(b,info,db,text,s,mask,count)
-in GlyphRunCreated(GlyphRun(phase,glyph_nominal_meta(meta,count),s)) end
+in if glyph_nominal_fill_bytes(b,info,db,text,s,mask,count)
+  then GlyphRunCreated(GlyphRun(phase,glyph_nominal_meta(meta,count),s))
+  else let val ()=glyph_storage_dispose(s) in GlyphRunRejected(GlyphCapacity()) end end
 implement glyph_nominal_read(face,db,text,font,mask) = let val+ SfntFace(b,info)=face
 in glyph_nominal_read_bytes(b,info,db,text,font,mask) end
 implement glyph_nominal_read_bytes(b,info,db,text,font,mask) = let

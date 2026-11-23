@@ -13,17 +13,19 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/core/glyph_neighbor_types.sats"
 staload "data_font/glyph/core/glyph_neighbor_work.sats"
 fun neighbor_invariant(): GlyphNeighbor = @{status=NeighborNode(),node= ~1,core=glyph_core_empty()}
-fun adjacent{n:nat}(s: !GlyphStorage(n),node: int,travel: GlyphTravel): int = let
+fun adjacent{n:nat}(s: !GlyphStorage(n),node: GlyphNode(n),travel: GlyphTravel): GlyphLink(n) = let
   val links=glyph_storage_links(s,node)
 in case+ travel of | GlyphForward() => links.next | GlyphBackward() => links.previous end
 fun search{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  f: OtLookupFlags,set: int,node: int,travel: GlyphTravel): GlyphNeighbor =
-  if ieq(node,~1) then glyph_neighbor_empty(NeighborEnd())
+  f: OtLookupFlags,set: int,node: GlyphLink(n),travel: GlyphTravel): GlyphNeighbor =
+  if node < 0 then glyph_neighbor_empty(NeighborEnd())
   else if left = 0 then neighbor_invariant()
-  else if not(glyph_run_node(s,meta,node)) then neighbor_invariant() else let
-    val core=glyph_storage_core(s,node)
+  else case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => neighbor_invariant()
+  | ~GlyphNodeAt(at) => let val core=glyph_storage_core(s,at)
   in if glyph_metadata_allows_core(b,m,f,set,core) then @{status=NeighborFound(),node=node,core=core}
-    else search(left-1,b,m,s,meta,f,set,adjacent(s,node,travel),travel) end
+    else search(left-1,b,m,s,meta,f,set,adjacent(s,at,travel),travel) end
 implement glyph_neighbor_search(b,m,s,meta,f,set,node,travel) =
-  if not(glyph_run_node(s,meta,node)) then glyph_neighbor_empty(NeighborNode())
-  else search(airlock_nat(meta.live),b,m,s,meta,f,set,adjacent(s,node,travel),travel)
+  case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => glyph_neighbor_empty(NeighborNode())
+  | ~GlyphNodeAt(at) => search(airlock_nat(meta.live),b,m,s,meta,f,set,adjacent(s,at,travel),travel)

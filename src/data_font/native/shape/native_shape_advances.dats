@@ -12,15 +12,21 @@ in if core.ignorable then
   else if mark(property.property.kind) then
   @{xAdvance=0,yAdvance=0,xOffset=p.xOffset,yOffset=p.yOffset,attachment=p.attachment,parent=p.parent,anchorX=p.anchorX,anchorY=p.anchorY}
   else p end
-fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,m: !GlyphMetadata,node: int): bool =
-  if left = 0 then ieq(node,~1)
-  else if not(glyph_run_node(s,meta,node)) then false else let
-    val core=glyph_storage_core(s,node) and p=glyph_storage_position(s,node) and links=glyph_storage_links(s,node)
-    val ()=glyph_storage_set_position(s,node,cleared(m,core,p))
+fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,m: !GlyphMetadata,node: GlyphLink(n)): bool =
+  if left = 0 then node < 0
+  else case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => false
+  | ~GlyphNodeAt(at) => let
+    val core=glyph_storage_core(s,at) and p=glyph_storage_position(s,at) and links=glyph_storage_links(s,at)
+    val ()=glyph_storage_set_position(s,at,cleared(m,core,p))
   in walk(left-1,s,meta,m,links.next) end
+fun started{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,m: !GlyphMetadata): bool = case+ glyph_storage_link(s,meta.head) of
+  | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),s,meta,m,~1)
+  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),s,meta,m,first)
+  | ~GlyphLinkBad() => false
 implement native_shape_clear_advances(cache,p) = let
   val+ NativeShapeCache(m,sub,pos,face,plans)=cache
   val+ ~PositionAccumulating(run,scale)=p val+ ~GlyphRun(phase,meta,s)=run
-  val ok=walk(airlock_nat(meta.live),s,meta,m,meta.head)
+  val ok=started(s,meta,m)
 in if ok then NativeShapeClearDone(PositionAccumulating(GlyphRun(phase,meta,s),scale))
   else NativeShapeClearBroken(PositionAccumulating(GlyphRun(phase,meta,s),scale)) end

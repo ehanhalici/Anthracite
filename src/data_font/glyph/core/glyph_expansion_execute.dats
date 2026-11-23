@@ -15,9 +15,11 @@ fun accepted(status: GlyphEditStatus): bool = case+ status of
 fun execute{n:nat}(b: !Buf,plan: GlyphExpansionPlan(n,n),run: GlyphRun(1)): GlyphPassResult(1) = let
   val+ GlyphExpansionPlan(rows,count,filled,added,matches)=plan
   val+ ~GlyphRun(phase,meta,s)=run
-  val next=glyph_expansion_commit(b,plan,s,meta)
+  val outcome=glyph_expansion_commit(b,plan,s,meta)
   val ()=glyph_expansion_dispose(plan)
-in GlyphPassResult(GlyphRun(phase,next,s),GlyphPassApplied(),count,matches) end
+in case+ outcome of
+  | ~MetaUpdated(next) => GlyphPassResult(GlyphRun(phase,next,s),GlyphPassApplied(),count,matches)
+  | ~MetaRejected() => GlyphPassResult(GlyphRun(phase,meta,s),GlyphPassReference(),0,0) end
 implement glyph_expansion_execute(b,plan,run) = let
   val+ GlyphExpansionPlan(rows,count,filled,added,matches)=plan
   val meta=glyph_run_meta(run)

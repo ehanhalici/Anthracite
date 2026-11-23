@@ -8,21 +8,28 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 implement glyph_storage_core(s,index) = let val+ GlyphStorage(count,core,links,positions)=s in
-  arrayptr_get_at<GlyphCore>(core,g1int2uint_int_size(airlock_below(index,count))) end
-implement glyph_storage_links(s,index) = let val+ GlyphStorage(count,core,links,positions)=s in
-  arrayptr_get_at<GlyphLinks>(links,g1int2uint_int_size(airlock_below(index,count))) end
+  arrayptr_get_at<GlyphCore>(core,g1int2uint_int_size(index)) end
+implement glyph_storage_links{n}(s,index) = let val+ GlyphStorage(count,core,links,positions)=s in
+  arrayptr_get_at<GlyphStoredLinks(n)>(links,g1int2uint_int_size(index)) end
 implement glyph_storage_position(s,index) = let val+ GlyphStorage(count,core,links,positions)=s in
-  arrayptr_get_at<GlyphPosition>(positions,g1int2uint_int_size(airlock_below(index,count))) end
+  arrayptr_get_at<GlyphPosition>(positions,g1int2uint_int_size(index)) end
 implement glyph_storage_set_core(s,index,v) = let val+ GlyphStorage(count,core,links,positions)=s in
-  arrayptr_set_at<GlyphCore>(core,g1int2uint_int_size(airlock_below(index,count)),v) end
-implement glyph_storage_set_links(s,index,v) = let val+ GlyphStorage(count,core,links,positions)=s in
-  arrayptr_set_at<GlyphLinks>(links,g1int2uint_int_size(airlock_below(index,count)),v) end
+  arrayptr_set_at<GlyphCore>(core,g1int2uint_int_size(index),v) end
+implement glyph_storage_set_links{n}(s,index,v) = let val+ GlyphStorage(count,core,links,positions)=s in
+  arrayptr_set_at<GlyphStoredLinks(n)>(links,g1int2uint_int_size(index),v) end
 implement glyph_storage_set_position(s,index,v) = let val+ GlyphStorage(count,core,links,positions)=s in
-  arrayptr_set_at<GlyphPosition>(positions,g1int2uint_int_size(airlock_below(index,count)),v) end
-fun copy {n,m,r:nat} .<r>. (remaining: int(r),source: !GlyphStorage(n),target: !GlyphStorage(m),index: int): void =
+  arrayptr_set_at<GlyphPosition>(positions,g1int2uint_int_size(index),v) end
+implement glyph_storage_node(s,node) = let val+ GlyphStorage(count,core,links,positions)=s val k=airlock_int(node) in
+  if k < 0 then GlyphNodeAbsent() else if k < count then GlyphNodeAt(k) else GlyphNodeAbsent() end
+implement glyph_storage_link(s,id) = let val k=airlock_int(id) in
+  if k = ~1 then GlyphLinkEnd() else case+ glyph_storage_node(s,k) of
+    | ~GlyphNodeAbsent() => GlyphLinkBad() | ~GlyphNodeAt(at) => GlyphLinkAt(at) end
+(* The target is at least as large, so every stored link of the source is also a valid link of the target. *)
+fun widen{n,m:nat | n <= m}(l: GlyphStoredLinks(n)): GlyphStoredLinks(m) = @{life=l.life,previous=l.previous,next=l.next}
+fun copy {n,m,r,i:nat | i + r <= n; n <= m} .<r>. (remaining: int(r),source: !GlyphStorage(n),target: !GlyphStorage(m),index: int(i)): void =
   if remaining = 0 then () else let
     val ()=glyph_storage_set_core(target,index,glyph_storage_core(source,index))
-    val ()=glyph_storage_set_links(target,index,glyph_storage_links(source,index))
+    val ()=glyph_storage_set_links(target,index,widen{n,m}(glyph_storage_links(source,index)))
     val ()=glyph_storage_set_position(target,index,glyph_storage_position(source,index))
-  in copy(remaining-1,source,target,iadd(index,1)) end
-implement glyph_storage_copy(source,target,count) = copy(airlock_nat(count),source,target,0)
+  in copy(remaining-1,source,target,index+1) end
+implement glyph_storage_copy{n,m}(source,target) = let val count=glyph_storage_count(source) in copy(count,source,target,0) end

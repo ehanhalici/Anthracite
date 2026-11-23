@@ -19,24 +19,33 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_cursive_work.sats"
-fun candidate{n,m:nat}(b: !Buf,t: !GposCursive,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun linked{n:nat}(b: !Buf,t: !GposCursive,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,
+  c: !GlyphPositionCache(n),f: OtLookupFlags,d: GlyphPositionDirection,first: int,second: GlyphNode(n)): GlyphCursiveStep =
+  case+ glyph_storage_node(s,first) of
+  | ~GlyphNodeAbsent() => @{status=PositionReference(),matched=false}
+  | ~GlyphNodeAt(at) => glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,at,second)
+fun candidate{n:nat}(b: !Buf,t: !GposCursive,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,
-  c: !GlyphPositionCache(m),node: int,core: GlyphCore): GlyphCursiveStep =
+  c: !GlyphPositionCache(n),node: GlyphNode(n),core: GlyphCore): GlyphCursiveStep =
   if not(glyph_position_eligible(b,metadata,f,set,selection,core)) then @{status=PositionReady(),matched=false} else let
     val v=glyph_neighbor_search(b,metadata,s,meta,f,set,node,GlyphBackward())
   in case+ v.status of | NeighborFound() => if glyph_pass_selected(selection,v.core.mask)
-    then glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,v.node,node) else @{status=PositionReady(),matched=false}
+    then linked(b,t,s,meta,scale,c,f,d,v.node,node) else @{status=PositionReady(),matched=false}
     | NeighborEnd() => @{status=PositionReady(),matched=false} | NeighborNode() => @{status=PositionReference(),matched=false}
     | NeighborDomain() => @{status=PositionDomain(),matched=false} | NeighborReference() => @{status=PositionReference(),matched=false} end
-fun walk{n,m,k:nat} .<k>. (left: int(k),b: !Buf,t: !GposCursive,metadata: !GlyphMetadata,s: !GlyphStorage(n),
+fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,t: !GposCursive,metadata: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,
-  c: !GlyphPositionCache(m),node: int,matches: &int >> _): GlyphPositionStatus =
-  if ieq(node,~1) then PositionReady() else if left = 0 then PositionReference()
-  else if not(glyph_run_node(s,meta,node)) then PositionReference() else let
-    val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
-    val step=candidate(b,t,metadata,s,meta,scale,f,set,selection,d,c,node,core)
+  c: !GlyphPositionCache(n),node: GlyphLink(n),matches: &int >> _): GlyphPositionStatus =
+  if node < 0 then PositionReady() else if left = 0 then PositionReference()
+  else case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => PositionReference()
+  | ~GlyphNodeAt(at) => let
+    val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
+    val step=candidate(b,t,metadata,s,meta,scale,f,set,selection,d,c,at,core)
     val ()=if step.matched then matches := iadd(matches,1) else ()
   in if not(glyph_position_ready(step.status)) then step.status
     else walk(left-1,b,t,metadata,s,meta,scale,f,set,selection,d,c,links.next,matches) end
-implement glyph_position_cursive_walk(b,t,m,s,meta,scale,f,set,selection,d,c,matches) =
-  walk(airlock_nat(meta.live),b,t,m,s,meta,scale,f,set,selection,d,c,meta.head,matches)
+implement glyph_position_cursive_walk(b,t,m,s,meta,scale,f,set,selection,d,c,matches) = case+ glyph_storage_link(s,meta.head) of
+  | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),b,t,m,s,meta,scale,f,set,selection,d,c,~1,matches)
+  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),b,t,m,s,meta,scale,f,set,selection,d,c,first,matches)
+  | ~GlyphLinkBad() => PositionReference()

@@ -1,3 +1,4 @@
+staload "data_font/glyph/run/glyph_run_types.sats"
 staload "mem.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
@@ -8,4 +9,4 @@ typedef GlyphAnchorOffset = @{status=GlyphPositionStatus,x=int,y=int}
 fun glyph_position_anchor_delta(b: !Buf,scale: GlyphScale,mark: OtAnchorInfo,target: OtAnchorInfo): GlyphAnchorOffset
 fun glyph_position_anchor_sample(b: !Buf,scale: GlyphScale,anchor: OtAnchorInfo): GlyphAnchorOffset
 fun glyph_position_anchor_attach{n:nat}(b: !Buf,scale: GlyphScale,cache: !GlyphPositionCache(n),
-  cross: GlyphCoordinate,node: int,parent: int,mark: OtAnchorSlot,target: OtAnchorSlot): GlyphPositionStatus
+  cross: GlyphCoordinate,node: GlyphNode(n),parent: int,mark: OtAnchorSlot,target: OtAnchorSlot): GlyphPositionStatus

@@ -17,8 +17,9 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
-  node: int,maximum: int,glyphs: !Buf,nodes: !Buf,count: int,remaining: &int >> _): GlyphWindowRows =
-  if ieq(node,~1) orelse ige(count,maximum) then @{status=WindowReady(),count=count,input=0}
+  node: GlyphLink(n),maximum: int,glyphs: !Buf,nodes: !Buf,count: int,remaining: &int >> _): GlyphWindowRows =
+  if node < 0 then @{status=WindowReady(),count=count,input=0}
+  else if ige(count,maximum) then @{status=WindowReady(),count=count,input=0}
   else if left = 0 then @{status=WindowReference(),count=0,input=0}
   else if ile(remaining,0) then @{status=WindowCapacity(),count=0,input=0} else let
     val ()=remaining := isub(remaining,1)

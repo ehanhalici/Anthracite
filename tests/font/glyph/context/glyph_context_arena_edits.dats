@@ -1,10 +1,15 @@
 #include "font/glyph/context/glyph_context_arena_test.hats"
+fun captured{n:nat}(arena: &GlyphContextArena >> GlyphContextArena,w: !GlyphContextWindow,m: !GlyphMetadata,
+  b: !Buf,s: !GlyphStorage(n),meta: GlyphRunMeta,at: GlyphNode(n),count: int,remaining: &int >> int): GlyphContextChainRead = let
+  val span=glyph_window_gather_limits(b,m,s,meta,@{flags=ligation_test_flags(0),set=0,
+    selection= @{kind=GlyphAll(),mask=0u}},at,w,@{back=0,input=count,look=0},remaining)
+in glyph_context_arena_capture(arena,w,span,count,remaining) end
 fun capture(arena: &GlyphContextArena >> GlyphContextArena,w: !GlyphContextWindow,m: !GlyphMetadata,
   b: !Buf,run: !GlyphRun(1),node: int,count: int,remaining: &int >> int): GlyphContextChainRead = let
   val+ GlyphRun(phase,meta,s)=run
-  val span=glyph_window_gather_limits(b,m,s,meta,@{flags=ligation_test_flags(0),set=0,
-    selection= @{kind=GlyphAll(),mask=0u}},node,w,@{back=0,input=count,look=0},remaining)
-in glyph_context_arena_capture(arena,w,span,count,remaining) end
+in case+ glyph_storage_node(s,node) of
+  | ~GlyphNodeAbsent() => @{status=GlyphPassReference(),chain=glyph_context_chain_empty()}
+  | ~GlyphNodeAt(at) => captured(arena,w,m,b,s,meta,at,count,remaining) end
 fun rebase(arena: &GlyphContextArena >> GlyphContextArena,chain: GlyphContextChain,run: !GlyphRun(1),
   insertion: GlyphContextInsertion,remaining: &int >> int): GlyphContextChainRead = let val+ GlyphRun(phase,meta,s)=run
 in glyph_context_arena_rebase(arena,chain,s,meta,insertion,remaining) end

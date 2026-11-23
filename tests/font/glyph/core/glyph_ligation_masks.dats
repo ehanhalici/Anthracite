@@ -19,8 +19,11 @@ staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
+fun stamped{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
+  val core=glyph_storage_core(s,at) in glyph_storage_set_core(s,at,glyph_run_new_mask(core,2u)) end
+(* A node outside the run is a broken fixture: fail loudly. *)
 fun masked(run: GlyphRun(1)): GlyphRun(1) = let val+ ~GlyphRun(p,meta,s)=run
-  val core=glyph_storage_core(s,1) val ()=glyph_storage_set_core(s,1,glyph_run_new_mask(core,2u))
+  val ()=case+ glyph_storage_node(s,1) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => stamped(s,at)
 in GlyphRun(p,meta,s) end
 fun masks(b: !Buf,m: !GlyphMetadata): int = let
   var errors: int=0

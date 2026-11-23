@@ -18,31 +18,37 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
-fun chosen{n,m:nat}(b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(m),node: int,
+fun paired{n:nat}(b: !Buf,t: !GposPairs,s: !GlyphStorage(n),scale: GlyphScale,cache: !GlyphPositionCache(n),
+  node: GlyphNode(n),second: int,core: GlyphCore): GlyphPairStep = case+ glyph_storage_node(s,second) of
+  | ~GlyphNodeAbsent() => @{status=PositionReference(),next= ~1,matched=false}
+  | ~GlyphNodeAt(at) => glyph_position_pair_apply(b,t,s,scale,cache,node,at,core)
+fun chosen{n:nat}(b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+  scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(n),node: GlyphNode(n),
   core: GlyphCore,next: int): GlyphPairStep = let val neighbor=glyph_neighbor_search(b,metadata,s,meta,f,set,node,GlyphForward())
 in case+ neighbor.status of
   | NeighborFound() => if glyph_pass_selected(selection,neighbor.core.mask)
-    then glyph_position_pair_apply(b,t,s,scale,cache,node,neighbor.node,core)
+    then paired(b,t,s,scale,cache,node,neighbor.node,core)
     else @{status=PositionReady(),next=next,matched=false}
   | NeighborEnd() => @{status=PositionReady(),next=next,matched=false}
   | NeighborDomain() => @{status=PositionDomain(),next=next,matched=false}
   | NeighborReference() => @{status=PositionReference(),next=next,matched=false}
   | NeighborNode() => @{status=PositionReference(),next= ~1,matched=false} end
-fun candidate{n,m:nat}(b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(m),node: int,
+fun candidate{n:nat}(b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+  scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(n),node: GlyphNode(n),
   core: GlyphCore,next: int): GlyphPairStep =
   if glyph_position_eligible(b,metadata,f,set,selection,core)
   then chosen(b,t,metadata,s,meta,scale,f,set,selection,cache,node,core,next)
   else @{status=PositionReady(),next=next,matched=false}
-fun walk{n,m,k:nat} .<k>. (left: int(k),b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),
+fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,
-  cache: !GlyphPositionCache(m),node: int,matches: &int >> _): GlyphPositionStatus =
+  cache: !GlyphPositionCache(n),node: int,matches: &int >> _): GlyphPositionStatus =
   if ieq(node,~1) then PositionReady()
   else if left = 0 then PositionReference()
-  else if not(glyph_run_node(s,meta,node)) then PositionReference() else let
-    val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
-    val result: GlyphPairStep=candidate(b,t,metadata,s,meta,scale,f,set,selection,cache,node,core,links.next)
+  else case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => PositionReference()
+  | ~GlyphNodeAt(at) => let
+    val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
+    val result: GlyphPairStep=candidate(b,t,metadata,s,meta,scale,f,set,selection,cache,at,core,links.next)
     val @{status=status,next=next,matched=matched}=result
     val ()=if matched then matches := iadd(matches,1) else ()
   in if not(glyph_position_ready(status)) then status

@@ -32,5 +32,5 @@ implement glyph_substitution_stage_budget(b,stage,m,run,remaining) = let
   val status=glyph_substitution_validate_graph(g,m,run)
 in if not(glyph_substitution_ready(status)) then SubStageResult(run,status,0,0)
   else if ieq(count,0) then SubStageResult(run,GlyphPassApplied(),0,0) else allocated(b,stage,m,run,remaining) end
-implement glyph_substitution_stage_apply(b,stage,m,run) = let var remaining: int=MAX_REC_FUEL
+implement glyph_substitution_stage_apply(b,stage,m,run) = let var remaining: int=GLYPH_WORK_BUDGET
 in glyph_substitution_stage_budget(b,stage,m,run,remaining) end

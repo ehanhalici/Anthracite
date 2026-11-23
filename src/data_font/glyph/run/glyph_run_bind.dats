@@ -10,7 +10,7 @@ staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 fun bindable(core: GlyphCore): bool = case+ core.association of
   | Unassociated() => true | LigatureMark() => true | LigatureOwner() => false | LigatureForward() => false
-fun bind {n:nat}(s: !GlyphStorage(n),node: int,owner: int,component: int): bool = let
+fun bind {n:nat}(s: !GlyphStorage(n),node: GlyphNode(n),owner: GlyphNode(n),component: int): bool = let
   val core=glyph_storage_core(s,node) and target=glyph_storage_core(s,owner)
 in if not(bindable(core)) then false else case+ target.association of
   | Unassociated() => false | LigatureMark() => false | LigatureForward() => false
@@ -20,7 +20,10 @@ in if not(bindable(core)) then false else case+ target.association of
     val ()=glyph_storage_set_core(s,node,updated)
   in true end end
 implement glyph_run_bind_mark(run,node,owner,component) = let val+ ~GlyphRun(phase,meta,s)=run in
-  if ieq(node,owner) orelse not(glyph_run_node(s,meta,node)) orelse not(glyph_run_node(s,meta,owner))
-    then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
-  else if bind(s,node,owner,component) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphUpdated(),node)
-    else GlyphRunEdited(GlyphRun(phase,meta,s),GlyphAssociationError(),~1) end
+  if ieq(node,owner) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1) else
+  case+ glyph_run_live(s,meta,node) of
+  | ~GlyphNodeAbsent() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
+  | ~GlyphNodeAt(a) => case+ glyph_run_live(s,meta,owner) of
+    | ~GlyphNodeAbsent() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
+    | ~GlyphNodeAt(b) => if bind(s,a,b,component) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphUpdated(),node)
+      else GlyphRunEdited(GlyphRun(phase,meta,s),GlyphAssociationError(),~1) end

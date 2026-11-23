@@ -4,7 +4,7 @@ implement glyph_reverse_window_status(s) = case+ s of
   | WindowDomain() => GlyphPassDomain() | WindowReference() => GlyphPassReference()
   | WindowCapacity() => GlyphPassCapacity()
 fun slot_match{n:nat}(b: !Buf,slot: !OtReverseSlot,m: !GlyphMetadata,s: !GlyphStorage(n),
-  meta: GlyphRunMeta,o: GlyphWindowSelection,node: int,w: !GlyphContextWindow,
+  meta: GlyphRunMeta,o: GlyphWindowSelection,node: GlyphNode(n),w: !GlyphContextWindow,
   remaining: &int >> int): GlyphReverseMatch = case+ slot of
   | ReverseSlotVacant() => @{status=GlyphPassReference(),matched=false,glyph=0}
   | ReverseSlot(t) => let
@@ -12,7 +12,7 @@ fun slot_match{n:nat}(b: !Buf,slot: !OtReverseSlot,m: !GlyphMetadata,s: !GlyphSt
     val r=glyph_window_reverse_match(b,t,w,span)
   in @{status=glyph_reverse_window_status(span.status),matched=r.matched,glyph=r.glyph} end
 fun read{n,k,i:nat | i < k}(b: !Buf,rows: !OtReverseTables(k,k),index: int(i),m: !GlyphMetadata,
-  s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,node: int,w: !GlyphContextWindow,
+  s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,node: GlyphNode(n),w: !GlyphContextWindow,
   remaining: &int >> int): GlyphReverseMatch = let
   var slot: OtReverseSlot=ReverseSlotVacant()
   val ()=ot_reverse_tables_exchange(rows,index,slot)
@@ -21,7 +21,7 @@ fun read{n,k,i:nat | i < k}(b: !Buf,rows: !OtReverseTables(k,k),index: int(i),m:
   val ()=ot_reverse_slot_dispose(slot)
 in r end
 fun query{n,k,i:nat | i <= k} .<k-i>. (b: !Buf,rows: !OtReverseTables(k,k),index: int(i),
-  m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,node: int,
+  m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,node: GlyphNode(n),
   w: !GlyphContextWindow,remaining: &int >> int): GlyphReverseMatch = let
   val+ OtReverseTables(pf,gc | address,count,filled)=rows
 in if index = count then @{status=GlyphPassApplied(),matched=false,glyph=0}

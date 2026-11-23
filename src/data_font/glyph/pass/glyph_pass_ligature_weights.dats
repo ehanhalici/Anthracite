@@ -20,8 +20,11 @@ fun weight(m: !GlyphMetadata,core: GlyphCore,i: int): int =
     case+ p.property.kind of | GlyphMark() => 0 | GlyphBase() => components(core)
     | GlyphLigature() => components(core) | GlyphComponent() => components(core) | GlyphUnclassified() => components(core) end
 fun walk{n,c,d,k,i,l:nat | 4*k <= c; 4*k <= d; i + l <= k} .<l>. (left: int(l),m: !GlyphMetadata,s: !GlyphStorage(n),nodes: !BufN(c),weights: !BufN(d),
-  count: int(k),i: int(i)): void =
-  if left = 0 then () else let val core=glyph_storage_core(s,bufn_get32(nodes,i))
+  count: int(k),i: int(i)): bool =
+  if left = 0 then true else
+  case+ glyph_storage_node(s,bufn_get32(nodes,i)) of
+  | ~GlyphNodeAbsent() => false
+  | ~GlyphNodeAt(at) => let val core=glyph_storage_core(s,at)
     val ()=bufn_set32(weights,i,weight(m,core,i))
   in walk(left-1,m,s,nodes,weights,count,i+1) end
 implement glyph_ligature_weights(m,s,nodes,count,weights) = walk(count,m,s,nodes,weights,count,0)

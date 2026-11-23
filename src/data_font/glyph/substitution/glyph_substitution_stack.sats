@@ -10,8 +10,10 @@ fun glyph_substitution_frame_action(old: GlyphSubstitutionFrame): GlyphSubstitut
 fun glyph_substitution_frame_chain(old: GlyphSubstitutionFrame,chain: GlyphContextChain): GlyphSubstitutionFrame
 fun glyph_substitution_stack_make(maximum: int): GlyphSubstitutionStack
 fun glyph_substitution_stack_dispose(stack: GlyphSubstitutionStack): void
-fun glyph_substitution_stack_get(stack: !GlyphSubstitutionStack,index: int): GlyphSubstitutionFrame
-fun glyph_substitution_stack_set(stack: !GlyphSubstitutionStack,index: int,frame: GlyphSubstitutionFrame): void
+(* A depth outside the stack is reported: FrameMissing / false; nothing is read or written then. *)
+datavtype GlyphSubstitutionFrameRead = FrameFound of GlyphSubstitutionFrame | FrameMissing
+fun glyph_substitution_stack_get(stack: !GlyphSubstitutionStack,index: int): GlyphSubstitutionFrameRead
+fun glyph_substitution_stack_set(stack: !GlyphSubstitutionStack,index: int,frame: GlyphSubstitutionFrame): bool
 fun glyph_substitution_stack_reserve(stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,needed: int): GlyphPassStatus
 (* A repeated active key is a no-progress recursive cycle. A real GSUB edit
    changes generation, allowing a recursive lookup to examine its new text. *)

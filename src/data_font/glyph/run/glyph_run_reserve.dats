@@ -10,8 +10,9 @@ staload "data_font/glyph/run/glyph_run.sats"
 implement glyph_run_reserve(run,capacity) =
   if not(glyph_storage_capacity(capacity)) then GlyphRunEdited(run,GlyphCapacity(),~1) else let
     val+ ~GlyphRun(phase,meta,storage)=run
-  in if ile(capacity,glyph_storage_count(storage)) then GlyphRunEdited(GlyphRun(phase,meta,storage),GlyphUnchanged(),~1) else let
-    val target=glyph_storage_make(airlock_nat(capacity))
-    val ()=glyph_storage_copy(storage,target,meta.used)
+    val wanted=airlock_nat(capacity) and count=glyph_storage_count(storage)
+  in if wanted <= count then GlyphRunEdited(GlyphRun(phase,meta,storage),GlyphUnchanged(),~1) else let
+    val target=glyph_storage_make(wanted)
+    val ()=glyph_storage_copy(storage,target)
     val ()=glyph_storage_dispose(storage)
   in GlyphRunEdited(GlyphRun(phase,meta,target),GlyphUpdated(),~1) end end

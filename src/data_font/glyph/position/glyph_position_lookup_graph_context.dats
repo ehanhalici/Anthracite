@@ -3,10 +3,12 @@ fun matched{n:nat}(s: !GlyphStorage(n),w: !GlyphContextWindow,span: GlyphWindowS
   next: int): GlyphPositionLookupGraphStep =
   if not(result.matched) then glyph_position_lookup_graph_completed(@{status=PositionReady(),next=next,matched=false}) else let
     val last=glyph_window_node(w,span,isub(result.inputCount,1))
-  in if ilt(last,0) then glyph_position_lookup_graph_failed(PositionReference(),next) else let val links=glyph_storage_links(s,last)
-    in @{kind=GraphNested(),status=PositionReady(),next=links.next,matched=true,context=result} end end
+  in case+ glyph_storage_node(s,last) of
+    | ~GlyphNodeAbsent() => glyph_position_lookup_graph_failed(PositionReference(),next)
+    | ~GlyphNodeAt(at) => let val links=glyph_storage_links(s,at)
+      in @{kind=GraphNested(),status=PositionReady(),next=links.next,matched=true,context=result} end end
 fun query{n:nat}(b: !Buf,slot: !OtPositionContext,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  h: OtLookupInfo(2),selection: GlyphSelection,node: int,w: !GlyphContextWindow,remaining: &int >> _): GlyphPositionLookupGraphStep =
+  h: OtLookupInfo(2),selection: GlyphSelection,node: GlyphNode(n),w: !GlyphContextWindow,remaining: &int >> _): GlyphPositionLookupGraphStep =
   case+ slot of | PositionContextVacant() => glyph_position_lookup_graph_failed(PositionReference(),~1)
   | PositionContext(program,limits) => let
     val links=glyph_storage_links(s,node)
@@ -16,7 +18,7 @@ fun query{n:nat}(b: !Buf,slot: !OtPositionContext,m: !GlyphMetadata,s: !GlyphSto
     glyph_position_lookup_graph_failed(glyph_position_lookup_graph_window_status(span.status),links.next)
     else matched(s,w,span,glyph_window_match(b,program,w,span),links.next) end
 fun tables{n,k,i:nat | i <= k} .<k-i>. (index: int(i),b: !Buf,t: !OtPositionContexts(k,k),m: !GlyphMetadata,
-  s: !GlyphStorage(n),meta: GlyphRunMeta,h: OtLookupInfo(2),selection: GlyphSelection,node: int,
+  s: !GlyphStorage(n),meta: GlyphRunMeta,h: OtLookupInfo(2),selection: GlyphSelection,node: GlyphNode(n),
   w: !GlyphContextWindow,remaining: &int >> _): GlyphPositionLookupGraphStep = let
   val+ OtPositionContexts(pf,gc | rows,k,filled)=t val links=glyph_storage_links(s,node)
 in if index = k then glyph_position_lookup_graph_completed(@{status=PositionReady(),next=links.next,matched=false})
