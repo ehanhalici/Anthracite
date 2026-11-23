@@ -41,7 +41,9 @@ fun decode_multibyte {a:int | 1 <= a}{o:nat}(w: Utf8WindowOf(a),offset: int(o),l
   val count=sequence_length(lead)
 in if ieq(count,0) orelse ile(w.available,1) then malformed{o+1,o+a}(offset+1)
   else if not(second_valid(lead,w.second)) then malformed{o+1,o+a}(offset+1)
-  else decode_tail(airlock_nat(isub(count,1)),w,1,offset,initial_value(lead,count)) end
+  else let val [k:int] left=airlock_int(isub(count,1)) in
+    if left >= 0 then decode_tail(left,w,1,offset,initial_value(lead,count))
+    else malformed{o+1,o+a}(offset+1) end end
 implement utf8_window_advance{a}{o}(w,offset) = let val lead=w.first in
   if ige(lead,0) andalso ilt(lead,ASCII_LIMIT) then scalar{o+1,o+a}(lead,offset+1)
   else decode_multibyte(w,offset,lead) end

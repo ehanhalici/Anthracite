@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
 (* false: the storing pass met a different byte count than the measuring pass. *)
@@ -22,4 +21,4 @@ fun store {l,o:nat | o <= l}{a,b,c,i,n:nat | 4*(i+n) <= a; 4*(i+n) <= b; 4*(i+n)
     val ()=store_scalar(values,starts,ends,index,item.cp,item.next,offset)
   in store(n-1,length,source,item.next,values,starts,ends,index+1) end
 implement utf8_store(source,length,values,starts,ends,count) =
-  store(count,airlock_nat(imax(0,length)),source,0,values,starts,ends,0)
+  store(count,length,source,0,values,starts,ends,0)
