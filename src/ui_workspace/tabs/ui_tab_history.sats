@@ -16,7 +16,7 @@ datavtype TabHists(n:int) =
 vtypedef TabHistList = [n:nat] TabHists(n)
 
 fun tab_hist_free(hl: TabHistList): void
-fun tab_hist_len(hl: !TabHistList): int
+fun tab_hist_len(hl: !TabHistList): [n:nat] int(n)
 fun tab_hist_sync(hl: TabHistList, ts: !Tabs): TabHistList
 fun tab_hist_add(hl: TabHistList, path: !Buf, sc: int, caret: int): TabHistList
 fun tab_hist_drop(hl: TabHistList, idx: int): TabHistList

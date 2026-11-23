@@ -21,14 +21,15 @@ datavtype ClosedDocList(n:int) =
   | {n,dn,dt:nat} ClosedKept(n+1) of (Buf, FileStamp, int, DocOf(dn, dt), ClosedDocList(n))
 vtypedef ClosedDocs = [n:nat] ClosedDocList(n)
 fun closed_docs_free(kept: ClosedDocs): void
-fun closed_docs_count(kept: !ClosedDocs): int
+(* The number of kept documents (at most CLOSED_DOCS_MAX_ENTRIES). *)
+fun closed_docs_count(kept: !ClosedDocs): [c:nat] int(c)
 (* Same as tabs_drop / tabs_open, but closing keeps the document and opening
    reuses a kept one. ANTHRACITE_TAB_CACHE=0 keeps nothing. *)
 fun tabs_drop_kept(ts: Tabs, i: int, kept: &ClosedDocs >> _): Tabs
 fun tabs_open_kept(ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs
 
 fun tabs_free(ts: Tabs): void
-fun tabs_len(ts: !Tabs): int
+fun tabs_len(ts: !Tabs): [n:nat] int(n)
 fun tabs_drop(ts: Tabs, i: int): Tabs
 fun tabs_add(ts: Tabs, doc: Doc, path: Buf, title: Buf): Tabs
 fun tabs_replace(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): Tabs
@@ -37,6 +38,7 @@ fun tabs_cmd(ts: Tabs, idx: int, cmd: Cmd): Tabs
 fun tabs_ins(ts: Tabs, idx: int, p: ptr, n: int): Tabs
 fun tabs_ins_buf(ts: Tabs, idx: int, b: !Buf, n: int): Tabs
 fun tabs_scroll(ts: Tabs, idx: int, dv: int, lim: int): Tabs
+(* The scroll offset of tab idx in pixels; 0 when there is no such tab. *)
 fun tabs_get_scroll(ts: !Tabs, idx: int): int
 fun tabs_set_scroll(ts: Tabs, idx: int, sc: int): Tabs
 fun tabs_set_caret(ts: Tabs, idx: int, c: int): Tabs
@@ -61,13 +63,18 @@ fun tabs_flush_paths(ts: Tabs, vault: !Buf): Tabs
 fun touch_doc(d: &Doc >> Doc): void
 fun tabs_jump(ts: Tabs, idx: int, line: int, col: int): Tabs
 fun tabs_jump_span(ts: Tabs, idx: int, line: int, col: int, mlen: int): Tabs
-fun tabs_find_doc(ts: !Tabs, idx: int, q: !Buf, from: int, dir: int): int
+(* The byte offset of the next match of q in tab idx, or ~1 when there is none (or no such tab). *)
+fun tabs_find_doc(ts: !Tabs, idx: int, q: !Buf, from: int, dir: int): [r:int | r >= ~1] int(r)
 fun tabs_select_range(ts: Tabs, idx: int, st: int, en: int): Tabs
 fun tabs_select_word_at(ts: Tabs, idx: int, pos: int): Tabs
-fun tabs_find_path(ts: !Tabs, p: !Buf): int
-fun tabs_caret(ts: !Tabs, idx: int): int
-fun tabs_anchor(ts: !Tabs, idx: int): int
-fun tabs_copy_doc_text{n:nat}(ts: !TabList(n), p: !Buf, dst: &Buf >> _): int
+(* The index of the tab whose path is p, or ~1 when no tab has it. *)
+fun tabs_find_path(ts: !Tabs, p: !Buf): [r:int | r >= ~1] int(r)
+(* The caret byte offset of tab idx; 0 when there is no such tab. *)
+fun tabs_caret(ts: !Tabs, idx: int): [p:nat] int(p)
+(* The selection anchor byte offset of tab idx; 0 when there is no such tab. *)
+fun tabs_anchor(ts: !Tabs, idx: int): [p:nat] int(p)
+(* 1 when a tab with path p is open and its text was copied into dst, else 0. *)
+fun tabs_copy_doc_text{n:nat}(ts: !TabList(n), p: !Buf, dst: &Buf >> _): [r:nat | r <= 1] int(r)
 fun tabs_sync_cursor_focus(ts: !Tabs, focused: bool, active_idx: int): void
 fun tabs_wrap(ts: Tabs, idx: int, pre: string, plen: int, suf: string, suflen: int): Tabs
 fun tabs_set_line_prefix(ts: Tabs, idx: int, pre: string, plen: int): Tabs

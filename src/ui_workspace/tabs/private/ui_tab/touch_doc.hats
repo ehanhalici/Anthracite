@@ -7,19 +7,19 @@ fun tabs_free_walk{n:nat} .<n>. (ts: TabList(n)): void =
       val () = doc_free(doc)
       val () = buf_free(path)
       val () = buf_free(title)
-      val () = seen_int(sc)
+      val () = seen_int(sc) (* a scroll offset owns nothing to release *)
     in
       tabs_free_walk(rest)
     end
 
 implement tabs_free(ts) = tabs_free_walk(ts)
 
-fun tabs_len_walk{n:nat} .<n>. (ts: !TabList(n), acc: int): int =
+fun tabs_len_walk{n,a:nat} .<n>. (ts: !TabList(n), acc: int(a)): int(n + a) =
   case+ ts of
   | TNil() => acc
   | TCons(doc, _p, _t, _s, rest) => let
       val () = doc_touch(doc)
-    in tabs_len_walk(rest, iadd(acc, 1)) end
+    in tabs_len_walk(rest, acc + 1) end
 
 implement tabs_len(ts) = tabs_len_walk(ts, 0)
 
@@ -43,7 +43,7 @@ fun drop_head(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs): Tabs =
     val () = doc_free(doc)
     val () = buf_free(path)
     val () = buf_free(title)
-    val () = seen_int(sc)
+    val () = seen_int(sc) (* the closed tab's scroll offset is dropped with it *)
   in
     rest
   end
@@ -51,17 +51,22 @@ fun drop_head(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs): Tabs =
 
 (* In place: the cell at i is replaced by drop_head's result (the rest, or the
    same tab again when its save failed). *)
-fun tabs_drop_at{n:nat} .<n>. (left: int(n), ts: &Tabs >> _, i: int): void =
-  if left = 0 then () else case+ ts of
+fun tabs_drop_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int): void =
+  case+ ts of
   | TNil() => ()
   | @TCons(_, _, _, _, rest) =>
     if ieq(i, 0) then let prval () = fold@(ts) in case+ ts of
       | ~TCons(doc, path, title, sc, tail) => ts := drop_head(doc, path, title, sc, tail)
       | ~TNil() => ts := TNil() end
-    else let val () = tabs_drop_at(left - 1, rest, isub(i, 1)) prval () = fold@(ts) in () end
-implement tabs_drop(ts, i) = let
-  var cells = ts val () = tabs_drop_at(airlock_nat(iadd(imax(0, i), 1)), cells, i)
-in cells end
+    else let val () = tabs_drop_at(rest, isub(i, 1)) prval () = fold@(ts) in () end
+(* A negative index names no tab: it is rejected visibly and nothing is dropped. *)
+implement tabs_drop(ts, i) =
+  if i < 0 then let
+    val () = println! ("event=tabs_drop status=rejected reason=negative_index index=", i)
+  in ts end
+  else let
+    var cells = ts val () = tabs_drop_at(cells, i)
+  in cells end
 
 fun tabs_append_at{n:nat} .<n>. (ts: &TabList(n) >> TabList(n+1), doc: Doc, path: Buf, title: Buf, sc: int): void =
   case+ ts of

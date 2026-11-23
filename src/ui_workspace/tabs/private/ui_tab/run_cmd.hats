@@ -138,7 +138,7 @@ fun tabs_sync_vfs_walk{n:nat} .<n>. (ts: !TabList(n), idx: int): void =
   | TNil() => ()
   | @TCons(doc, path, title, sc, rest) => let
       val () = sync_vfs_one(doc, path, toggle_of(ieq(idx, 0)))
-      val () = seen_int(sc)
+      val () = seen_int(sc) (* syncing the files never reads the scroll offset *)
       val () = if ine(idx, 0) then tabs_sync_vfs_walk(rest, isub(idx, 1)) else ()
     in
       fold@(ts)
@@ -305,7 +305,7 @@ fun md_line_prefix_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, n: int): int =
     | ~Some_vt(p0) => let
         val b0 = doc_byte_at(d, p0)
       in
-        if ieq(b0, 35) then md_hash_prefix_m(d, ls, n, 0, airlock_nat(8))
+        if ieq(b0, 35) then md_hash_prefix_m(d, ls, n, 0, 8)
         else if ieq(b0, 45) andalso ilt(iadd(ls, 5), n)
           andalso byte_is(d, iadd(ls, 1), 32) andalso byte_is(d, iadd(ls, 2), 91)
           andalso byte_is(d, iadd(ls, 4), 93) andalso byte_is(d, iadd(ls, 5), 32)
@@ -313,7 +313,7 @@ fun md_line_prefix_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, n: int): int =
         else if (ieq(b0, 45) orelse ieq(b0, 42) orelse ieq(b0, 62))
           andalso ilt(iadd(ls, 1), n) andalso byte_is(d, iadd(ls, 1), 32)
         then 2
-        else if ige(b0, 48) andalso ile(b0, 57) then md_digit_prefix_m(d, ls, n, 0, airlock_nat(8))
+        else if ige(b0, 48) andalso ile(b0, 57) then md_digit_prefix_m(d, ls, n, 0, 8)
         else 0
       end
   )
