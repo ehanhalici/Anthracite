@@ -685,10 +685,17 @@ def _untyped_sentinels(src: Source) -> int:
     if not src.path.endswith(".sats") or "/private/" in src.path or "_internal." in src.path:
         return 0
     count = 0
+    lines = src.raw.split("\n")
     for m in SATS_FUN.finditer(src.code):
         line, _ = src.position(m.start())
-        doc = "\n".join(src.raw.split("\n")[max(0, line - 4):line])
-        if SENTINEL_DOC.search(doc):
+        # The comment block directly above this declaration (contiguous lines up to
+        # the previous declaration or a blank line), plus the declaration itself.
+        k = line - 2
+        doc = [lines[line - 1]]
+        while k >= 0 and lines[k].strip() and not re.match(r"\s*(fun|fn|typedef|datatype|stadef|staload)\b", lines[k]):
+            doc.append(lines[k])
+            k -= 1
+        if SENTINEL_DOC.search("\n".join(doc)):
             count += 1
     return count
 

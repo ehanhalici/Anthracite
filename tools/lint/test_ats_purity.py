@@ -165,6 +165,9 @@ class Rules(unittest.TestCase):
         typed = "(* The index, or ~1 when absent. *)\nfun find(b: !Buf): [r:int | r >= ~1] int(r)\n"
         self.assertEqual(one(typed, "ATS020", path="src/x/x.sats"), [])
         self.assertEqual(one(sentinel, "ATS020", path="src/x/private/x.sats"), [])
+        neighbour = ("(* The index, or ~1 when absent. *)\nfun find(b: !Buf): [r:int | r >= ~1] int(r)\n"
+                     "fun size(b: !Buf): int\n")
+        self.assertEqual(one(neighbour, "ATS020", path="src/x/x.sats"), [])
 
     def test_dynamic_offsets(self):
         self.assertIn("ATS015", one("val v = buf_get(b, i)\n", "ATS015"))
