@@ -7,8 +7,10 @@ fun iand(a: int, n: int): int = anth_iand(a, n)
 
 (* Left-to-right prefix measures over line[0, length): the geometry of a
    document that has no visual rows yet (visual_layout_refresh failed). *)
-fun line_caret_advance(f: !Font, r: !Rend, line: !Buf, length: int, offset: int): int = let
-  val k = imax(0, imin(offset, length)) in if igt(k, 0) then font_width_buf(f, r, line, k) else 0 end
+fun line_caret_advance(f: !Font, r: !Rend, line: !Buf, length: int, offset: int): int =
+  if ilt(offset, 0) then let
+    val () = println!("event=line_caret_advance status=rejected reason=negative_offset value=", offset) in 0 end
+  else let val k = imin(offset, length) in if igt(k, 0) then font_width_buf(f, r, line, k) else 0 end
 fun utf8_lead_bytes(b0: int): int =
   if b0 < 0xC0 then 1 else if b0 < 0xE0 then 2 else if b0 < 0xF0 then 3 else 4
 fun click_settle(f: !Font, r: !Rend, line: !Buf, length: int, target: int, best: int, distance: int): int =
@@ -27,6 +29,7 @@ fun click_scan{k:nat} .<k>. (left: int k, f: !Font, r: !Rend, line: !Buf, length
   in if ige(width, target) then click_settle(f, r, line, length, target, best2, distance2)
     else click_scan(left - 1, f, r, line, length, target, iadd(position, utf8_lead_bytes(buf_peek(line, position))), best2, distance2) end
 fun line_click_offset(f: !Font, r: !Rend, line: !Buf, length: int, target_x: int): int = let
+  (* clamp: a click left of the text origin hits the line start *)
   val target = imax(0, target_x)
   val count = airlock_int(length)
 in if count <= 0 then 0 else click_scan(count, f, r, line, length, target, 0, 0, target) end
@@ -47,6 +50,7 @@ fun row_base_pos{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), rst: int,
   val max_w = if wc > 0 then imul(wc, UI_WRAP_CELL_WIDTH) else 720
   val tw = if igt(rlen, 0) then font_width_buf(f, r, scratch, rlen) else 0
 in
+  (* clamp: a row wider than the column (an unbreakable run) leaves no right-align slack and starts at the column *)
   if igt(is_rtl, 0) then iadd(colx, imax(0, isub(max_w, tw))) else colx
 end
 

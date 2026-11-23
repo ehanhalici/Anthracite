@@ -38,6 +38,7 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(r: !Rend, d: !DocOf(nD1, 
   else if is_kind(k, KCallout) then let
     val x0 = iadd(isub(colx, 8), imul(container_depth(d, i), iw))
     val hh = imax(h, lh)
+    (* clamp: in a narrow pane a deeply nested callout starts past the column end and has no width *)
     val () = rend_rect(r, x0, y, imax(0, isub(iadd(colx, colw), x0)), hh, callout_tint(d, i))
   in rend_rect(r, x0, y, 3, hh, callout_color(d, i)) end
   else if is_kind(k, KFm) then
@@ -161,14 +162,6 @@ fun row_quote_prefix{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rst: int): int = let
   val le = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_text_len(d)
 in
   if ieq(rst, ls) then line_quote_prefix(d, ls, le) else 0
-end
-
-fun caret_calc_adv{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), rst: int, ren: int, caret: int, scratch: &Buf >> _): int = let
-  val scap = buf_cap(scratch)
-  val rlen = doc_slice_buf(d, rst, ren, scratch, scap)
-  val c_off = imax(0, isub(caret, rst))
-in
-  line_caret_advance(f, r, scratch, rlen, c_off)
 end
 
 fun caret_calc_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), caret: int, row: &int >> _): @(int, int, int) = let

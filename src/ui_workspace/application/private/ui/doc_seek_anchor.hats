@@ -28,6 +28,7 @@ in
       val () = doc_set_flash(d, line, mono_ns() + UI_NAVIGATION_FLASH_NS)
       val ly = doc_line_y(d, line)
     in
+      (* clamp: a target line within 350 pixels of the document top scrolls to 0 *)
       imax(0, isub(ly, 350))
     end else cur_sc
   end else cur_sc

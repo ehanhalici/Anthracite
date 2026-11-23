@@ -276,7 +276,9 @@ fun handle_sidebar_shortcut_cmd(s: &App_record >> _, cmd: Cmd, ev: &event): void
 fun tab_select_close_or_new(s: &App_record >> _, cmd: Cmd, ts_inter: !Tabs): void = let
   val max_i = isub(tabs_len(ts_inter), 1)
   val () = if is_cmd(cmd, CMD_NEW_TAB) then (s.active := max_i; s.editor_focused := Off)
+           (* clamp: closing tabs leaves the active index past the last tab (or no tab at all, max_i = ~1) *)
            else s.active := imax(0, imin(max_i, s.active))
+  (* clamp: closing tabs leaves the right pane index past the last tab (or no tab at all) *)
   val () = s.righti := imax(0, imin(max_i, s.righti))
 in
   save_app_session(s)

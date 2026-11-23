@@ -410,6 +410,7 @@ and mfrac{nD1,tD1:nat} {l:nat | l <= 6} .<7-l, 20, 0>. (
   val up = isub(c.y, ny)
   val dn = isub(iadd(dy, db.d), c.y)
 in
+  (* clamp: a denominator that ends above the fraction baseline (an empty one) has no depth below it *)
   mbox_make(fw, iadd(up, nb.a), imax(0, dn))
 end
 

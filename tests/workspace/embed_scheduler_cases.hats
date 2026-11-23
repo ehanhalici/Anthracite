@@ -116,11 +116,13 @@ fun scheduler_fixture(f: !Font,r: !Rend,root: !Buf): int = let
   val deferred=cache_work_pending(cache) andalso igt(stats.documents,0) andalso ilt(stats.documents,5) andalso ieq(stats.pending,0)
   val drained=scheduler_drain(10,f,r,d,root,cache,scratch)
   val ready=cache_embed_stats(cache) val limited=ilt(ready.documents,5)
-  val ()=cache_work_begin(cache) val chh=doc_layout_cache_height(d) val ()=scheduler_frame(f,r,d,root,cache,scratch,imax(0,isub(chh,120)))
+  val ()=cache_work_begin(cache) val chh=doc_layout_cache_height(d) val top=isub(chh,120) val tall=ige(top,0)
+  val ()=if tall then () else println!("event=embed_scheduler status=rejected reason=document_shorter_than_scroll_target height=",chh)
+  val ()=scheduler_frame(f,r,d,root,cache,scratch,if tall then top else 0)
   val end_stats=cache_embed_stats(cache) val reached=igt(end_stats.documents,ready.documents)
   val pinned=scheduler_visible_pins(f,r,d,root,cache,scratch)
   val stable=scheduler_anchor(f,r,d,root,cache,scratch)
   val ()=cache_free(cache) val ()=buf_free(scratch)
   val removed=scheduler_pages(5,root,0,true,"",0)
   val ()=println!("event=embed_scheduler deferred=",deferred," drained=",drained," limited=",limited," reached=",reached," anchor=",stable," pins=",pinned)
-in iadd(created+removed+hidden+closure,if deferred andalso drained andalso limited andalso reached andalso stable andalso pinned then 0 else 1) end
+in iadd(created+removed+hidden+closure,if deferred andalso drained andalso limited andalso tall andalso reached andalso stable andalso pinned then 0 else 1) end

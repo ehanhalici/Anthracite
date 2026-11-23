@@ -168,6 +168,7 @@ end
 
 fun draw_line_gutter{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), colx: int, oy: int, pw: int, ph: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
   val n = doc_nlines(d)
+  (* clamp: the line before the first visible one does not exist when the view is within one line of the document top *)
   val start_li = imax(0, isub(line_at_y_fast(d, scroll, lh), 1))
   val end_li = imin(n, iadd(line_at_y_fast(d, iadd(scroll, ph), lh), 2))
 in
@@ -207,9 +208,12 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1)
     scroll=isub(scroll,if ilt(line,0) then 0 else doc_line_y(d,line)),height=ph,foreground=true,childDelta=0,band=EmbedWorkVisible()}
   val ()=work_set_scope(c,scope)
   val raw_height = prepare_document_layout(f, d, c, r, vault, lh, width, mode)
+  (* clamp: a pane shorter than one line leaves no bottom padding *)
   val total_height = iadd(raw_height, imax(0, isub(ph, lh)))
+  (* clamp: a document shorter than one line has no scroll range *)
   val max_scroll = imax(0, isub(raw_height, lh))
   val () = out_h := total_height
+  (* clamp: a scroll above the top (overscroll, or a deferred layout anchored above line 0) pins the view at 0 *)
   val adjusted = if state.enabled then imin(max_scroll, imax(0, work_top(d, scope))) else imin(max_scroll, imax(0, scroll))
   val () = draw_document_prepared_ex(f, r, d, ox, oy, pw, ph, adjusted, lh, vault, c, scratch, mode, total_height, colx, shover, sdrag, hovy)
   val () = work_set_scope(c, state.scope)
@@ -231,7 +235,7 @@ fun draw_tab_bg_and_sep(
   if is_act then let
     val () = rend_rrect_ex(r, bx, 4, tab_w, isub(tb_h, 4), 8, 8, 0, 0, col_bg(), col_bg(), 1, col_line(), 1)
   in
-    rend_rect(r, iadd(bx, 1), isub(tb_h, 1), imax(0, isub(tab_w, 2)), 1, col_bg())
+    rend_rect(r, iadd(bx, 1), isub(tb_h, 1), isub(tab_w, 2), 1, col_bg())
   end else if is_hov then
     rend_rrect(r, iadd(bx, 2), 6, imax(1, isub(tab_w, 4)), imax(1, isub(tb_h, 12)), 6, col_tab_hover())
   else if show_left_sep then

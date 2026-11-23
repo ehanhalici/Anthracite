@@ -17,6 +17,7 @@ fun scrollbar_thumb_metrics(total: int, vis: int, track_h: int, scroll: int, out
     val tlen = imax(18, idiv(imul(track_h, vis), total))
     val max_sc = isub(total, vis)
     val max_tr = imax(1, isub(track_h, tlen))
+    (* clamp: a scroll above the top puts the thumb at the track start, one past the end at the track end *)
     val off = idiv(imul(imax(0, imin(scroll, max_sc)), max_tr), max_sc)
   in
     out_off := off; out_len := tlen
@@ -28,6 +29,7 @@ fun scrollbar_y_to_scroll(y: int, oy: int, track_h: int, total: int, vis: int, g
     val tlen = imax(18, idiv(imul(track_h, vis), total))
     val max_sc = isub(total, vis)
     val max_tr = imax(1, isub(track_h, tlen))
+    (* clamp: a drag above or below the track keeps the thumb on the track *)
     val thumb_y = imax(0, imin(max_tr, isub(isub(y, oy), grab_off)))
   in
     idiv(imul(thumb_y, max_sc), max_tr)
@@ -116,8 +118,10 @@ fun motion_editor_pan(s: &App_record >> _, y: int): void = let
   val idx = doc_pane_tab_idx(s, pane)
   val total = doc_pane_total_h(s, pane)
   val track_h = imax(1, isub(s.last_h, s.doc_top_y))
+  (* clamp: a document shorter than the pane has no scroll range *)
   val max_sc = imax(0, isub(total, track_h))
   val dy = isub(y, s.pan_start_y)
+  (* clamp: a pan past the top or the bottom of the document stops at the end *)
   val nsc = imax(0, imin(max_sc, isub(s.pan_start_scroll, dy)))
   val ts = s.tabs; val () = s.tabs := TNil()
   val ts2 = tabs_set_scroll(ts, idx, nsc)

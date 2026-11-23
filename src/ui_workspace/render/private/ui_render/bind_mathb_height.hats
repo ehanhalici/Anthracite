@@ -315,7 +315,7 @@ in
   if sm < l then l else if sm >= h then h - 1 else sm
 end
 
-fun line_y_bsearch_m{nD1,tD1:nat} {l,h:int | l <= h + 1} .<h - l + 1>. (d: !DocOf(nD1, tD1), docy: int, lo: int(l), hi: int(h), best: int): int =
+fun line_y_bsearch_m{nD1,tD1:nat} {l,h,b:int | l >= 0; b >= 0; l <= h + 1} .<h - l + 1>. (d: !DocOf(nD1, tD1), docy: int, lo: int(l), hi: int(h), best: int(b)): [r:nat] int(r) =
   if lo > hi then best
   else let
     val mid = bsearch_mid(lo, hi)
@@ -324,10 +324,3 @@ fun line_y_bsearch_m{nD1,tD1:nat} {l,h:int | l <= h + 1} .<h - l + 1>. (d: !DocO
     if ile(ly, docy) then line_y_bsearch_m(d, docy, mid + 1, hi, mid)
     else line_y_bsearch_m(d, docy, lo, mid - 1, best)
   end
-
-fun line_y_bsearch{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, lo: int, hi: int, best: int): int = let
-  val sl = airlock_int(lo)
-  val sh = airlock_int(hi)
-in
-  if sl <= sh + 1 then line_y_bsearch_m(d, docy, sl, sh, best) else best
-end

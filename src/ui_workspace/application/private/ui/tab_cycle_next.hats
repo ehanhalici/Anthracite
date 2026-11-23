@@ -53,6 +53,7 @@ in
     val from = tabs_caret(ts, idx)
     val dir = if is_on(sh) then ~1 else 1
     val start_pos = if is_on(sh) then isub(from, 1) else iadd(from, 1)
+    (* clamp: searching backward from a caret at the document start begins at 0 *)
     val off = tabs_find_doc(ts, idx, q, imax(0, start_pos), dir)
     val off2 = if ilt(off, 0) then (
       if is_on(sh) then tabs_find_doc(ts, idx, q, 100000000, dir)
