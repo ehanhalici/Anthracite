@@ -8,4 +8,4 @@ fun script_data_dispose(data: ScriptData): void
 fun script_data_set(data: !ScriptData,cp: int): ScriptSet
 fun script_data_at(data: !ScriptData,set: ScriptSet,index: int): ScriptCode
 fun script_data_contains(data: !ScriptData,set: ScriptSet,code: ScriptCode): bool
-fun script_data_capacity(data: !ScriptData): int
+fun script_data_capacity(data: !ScriptData): [k:nat] int(k)

@@ -23,4 +23,5 @@ in if ilt(index,0) orelse ige(index,set.count) then @{code=0} else case+ set.kin
 fun contains{n:nat} .<n>. (left: int(n),extensions: !ScriptExtensions,set: ScriptSet,code: ScriptCode,index: int): bool =
   if left = 0 then false else let val candidate=script_set_at(extensions,set,index)
   in ieq(candidate.code,code.code) orelse contains(left-1,extensions,set,code,iadd(index,1)) end
-implement script_set_contains(extensions,set,code) = contains(airlock_nat(set.count),extensions,set,code,0)
+implement script_set_contains(extensions,set,code) = let val n=airlock_int(set.count)
+  in if n <= 0 then false else contains(n,extensions,set,code,0) end
