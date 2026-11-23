@@ -55,7 +55,7 @@ fun drain_batch {batch:nat} .<batch>. (
 
 fun drain(p: !Plat, a: !App, f: !Font, r: !Rend): Repaint = let
   val t0 = performance_now_ns()
-  val dirty = drain_batch(airlock_nat(EVENT_DRAIN_BATCH_LIMIT), p, a, f, r, RepaintClean())
+  val dirty = drain_batch(EVENT_DRAIN_BATCH_LIMIT, p, a, f, r, RepaintClean())
   val () = performance_phase_end(PERF_PHASE_EVENT_DISPATCH, t0)
 in
   dirty
@@ -82,10 +82,16 @@ end
 fun frame_draw_if_needed(p: !Plat,a: !App,f: !Font,r: !Rend,dirty: Repaint): void =
   if app_work_pending(a) then frame_present(p,a,f,r)
   else case+ dirty of | RepaintClean() => () | RepaintNeeded() => frame_present(p,a,f,r)
+(* plat_wait: events ready (>= 0) or a failed poll (< 0); a failure is logged,
+   the loop then simply re-checks the pending events on its next turn. *)
+fun wait_logged(p: !Plat, ms: int): void = let
+  val ready = plat_wait(p, ms)
+in if ready < 0 then println!("event=plat_wait status=failed result=", ready) else () end
+
 fun frame_draw(p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool,dirty: Repaint): bool = let
   val loaded2 = if not(loaded) then workspace_font_start(f) else loaded
   val () = frame_draw_if_needed(p,a,f,r,dirty)
-  val () = seen_int(plat_wait(p, if app_work_pending(a) then 0 else app_idle_wait(a)))
+  val () = wait_logged(p, if app_work_pending(a) then 0 else app_idle_wait(a))
 in
   loaded2
 end
@@ -105,7 +111,7 @@ fun frame_loop(p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool): void =
 fun first_frame(p: !Plat,a: !App,f: !Font,r: !Rend): void = let
   val ()=frame_present(p,a,f,r)
   val ()=println!("event=workspace_frame status=presented")
-in seen_int(plat_wait(p,if app_work_pending(a) then 0 else app_idle_wait(a))) end
+in wait_logged(p,if app_work_pending(a) then 0 else app_idle_wait(a)) end
 
 implement event_loop_run(p, a, f, r, loaded) = let val initial=drain(p,a,f,r)
 in if is_off(plat_running(p)) then () else let

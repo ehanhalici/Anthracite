@@ -228,7 +228,7 @@ fun job_claim_at{f:nat} .<f>. (fuel: int f, v: wid, head: uint): @(bool, int, pt
     val kind = k_slot_kind(v, RING_JOBS, s) val payload = k_slot_payload(v, RING_JOBS, s)
   in if k_head_cas(v, RING_JOBS, head, g0uint_add_uint(head, uint_of(1))) then @(true, kind, payload)
      else job_claim_at(fuel - 1, v, k_head_acquire(v, RING_JOBS)) end end
-fun job_claim(v: wid): @(bool, int, ptr) = job_claim_at(airlock_nat(CAS_RETRY_LIMIT), v, k_head_acquire(v, RING_JOBS))
+fun job_claim(v: wid): @(bool, int, ptr) = job_claim_at(CAS_RETRY_LIMIT, v, k_head_acquire(v, RING_JOBS))
 fun job_empty(v: wid): bool = k_head_acquire(v, RING_JOBS) = k_tail_acquire(v, RING_JOBS)
 
 (* ---- worker side ---- *)
@@ -658,7 +658,7 @@ implement wrap_plan(document, build, start) = let
 in reg_int(REG_WRAP_CURSOR) end
 implement wrap_set_cursor(cursor) = set_reg_int(REG_WRAP_CURSOR, cursor)
 implement wrap_start() = reg_int(REG_WRAP_START)
-fun pick{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (i: int i, n: natLte(POOL_MAX), cap: int, best: int, depth: int): int =
+fun pick{i:nat | i <= POOL_MAX}{b:int | b >= ~1; b < POOL_MAX} .<POOL_MAX-i>. (i: int i, n: natLte(POOL_MAX), cap: int, best: int b, depth: int): [r:int | r >= ~1; r < POOL_MAX] int(r) =
   if i < n then (if workers_is_active(i) andalso workers_has_room(i) then let val q = workers_queued(i) in
       if q < cap andalso (best < 0 orelse q < depth) then pick(i + 1, n, cap, i, q) else pick(i + 1, n, cap, best, depth) end
     else pick(i + 1, n, cap, best, depth))

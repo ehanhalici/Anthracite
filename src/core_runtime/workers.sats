@@ -46,9 +46,9 @@ fun visual_next_build(): int = "ext#anth_visual_next_build"
 fun wrap_plan(document: ptr,build: int,start: int): int = "ext#anth_wrap_plan"
 fun wrap_set_cursor(cursor: int): void = "ext#anth_wrap_set_cursor"
 fun wrap_start(): int = "ext#anth_wrap_start"
-(* An active worker with ring room and fewer than `cap` queued jobs, or ~1. *)
-fun wrap_pick_worker(cap: int): int = "ext#anth_wrap_pick_worker"
-fun workers_pick(cap: int): int = "ext#anth_workers_pick"
+(* An active worker with ring room and fewer than `cap` queued jobs (0..31), or ~1 when none qualifies. *)
+fun wrap_pick_worker(cap: int): [r:int | r >= ~1; r < 32] int(r) = "ext#anth_wrap_pick_worker"
+fun workers_pick(cap: int): [r:int | r >= ~1; r < 32] int(r) = "ext#anth_workers_pick"
 fun wrap_sent(worker: int): void = "ext#anth_wrap_sent"
 fun wrap_received(worker: int): void = "ext#anth_wrap_received"
 fun wrap_outstanding(): int = "ext#anth_wrap_outstanding"

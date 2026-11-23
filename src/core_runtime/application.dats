@@ -19,6 +19,7 @@ staload "core_runtime/performance.sats"
    last active vault is used, so it is never registered as a vault. *)
 fun vault_at(cwd: !Buf, use_arg: bool): string =
   if use_arg then let
+    (* The working directory is validated by workspace_path; no result here. *)
     val () = seen_buf(cwd)
     val arg = c_argv(1)
   in

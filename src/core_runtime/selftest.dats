@@ -104,6 +104,7 @@ fun draw_self_frame(p: !Plat, r: !Rend, f: !Font): void = let
   val () = platform_dimensions(p, w, h)
   val () = rend_begin(r, w, h)
   val () = rend_rect(r, 0, 0, w, h, col_bg())
+  (* The drawn width carries no meaning for the selftest title. *)
   val () = seen_int(font_draw(f, r, SELFTEST_TITLE_X, SELFTEST_TITLE_Y,
     c_str_ptr(SELFTEST_TITLE), c_strlen(SELFTEST_TITLE), col_text()))
   val () = rend_flush(r)
@@ -121,22 +122,28 @@ fun drain_self_events {n:nat} .<n>. (left: int(n), p: !Plat): void =
     drain_self_events(left - 1, p)
   end
 
+(* plat_wait: events ready (>= 0) or a failed poll (< 0); a failure is logged
+   and the poll budget bounds the retries. *)
+fun self_wait_logged(p: !Plat, ms: int): void = let
+  val ready = plat_wait(p, ms)
+in if ready < 0 then println!("event=plat_wait status=failed result=", ready) else () end
+
 fun wait_self_poll {n:nat} .<n>. (left: int(n), p: !Plat, started: lint): int = let
   val elapsed = anth_ms(started, mono_ns())
 in
   if left = 0 then elapsed
   else if ige(elapsed, SELFTEST_POLL_TIMEOUT_MS) then elapsed
   else let
-    val () = drain_self_events(airlock_nat(64), p)
+    val () = drain_self_events(64, p)
     val rem = imax(1, isub(SELFTEST_POLL_TIMEOUT_MS, elapsed))
-    val () = seen_int(plat_wait(p, rem))
+    val () = self_wait_logged(p, rem)
   in
     wait_self_poll(left - 1, p, started)
   end
 end
 
 fun self_poll_ms(p: !Plat): int =
-  wait_self_poll(airlock_nat(16), p, mono_ns())
+  wait_self_poll(16, p, mono_ns())
 
 implement runtime_selftest_memory_check(before) = let
   val after = mem_live()
