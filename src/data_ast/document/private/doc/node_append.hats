@@ -104,19 +104,6 @@ implement doc_parse_reject(d, reason) =
       fold@(d)
     end
 
-implement text_span(d, p, e) = let
-  val t = doc_text_len(d)
-  val [e1:int] e1 = airlock_int(e)
-  val [p1:int] p1 = airlock_int(p)
-  val () = if p1 < 0 orelse e1 < 0 orelse e1 > t then doc_parse_reject(d, PARSE_TEXT_RANGE) else ()
-in
-  if e1 < 0 then @(0, 0)
-  else if e1 > t then (if p1 < 0 then @(0, t) else if p1 > t then @(t, t) else @(p1, t))
-  else if p1 < 0 then @(0, e1)
-  else if p1 > e1 then @(e1, e1)
-  else @(p1, e1)
-end
-
 fun doc_find_child_left{n,t:nat}{k:nat} .<k>. (
   left: int(k), d: !DocOf(n, t), n: int(n), c: int, kind: NodeKind
 ): int =

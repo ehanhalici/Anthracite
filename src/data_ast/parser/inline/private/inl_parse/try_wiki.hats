@@ -5,6 +5,36 @@
    scan_*_end_at) return positions inside the range, so every end below is
    an index sum the solver checks. *)
 
+(* A closed wiki link [[inner_st .. c_pos]]: the node over p .. c_pos + 2, then its
+   children. The target ends at the pipe when there is one. *)
+fun wiki_closed_pipe{t,p,s,q,c,en:nat | p <= s; s <= q; q < c; c + 2 <= en; en <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), is_embed: bool,
+  inner_st: int(s), pipe: int(q), c_pos: int(c)
+): Option_vt(inl_end(p, en)) = let
+  val w_end = c_pos + 2
+  val k = wiki_node_kind(is_embed, d, inner_st, pipe)
+  val w_node = doc_node_add(d, k, p, w_end, parent, last_sib, 0, FL_CLOSED)
+in
+  if ige(w_node, 0) then let
+    val () = wiki_attach_pipe(d, w_node, p, inner_st, pipe, c_pos, w_end)
+    val () = last_sib := w_node
+  in Some_vt(w_end) end else None_vt()
+end
+
+fun wiki_closed_plain{t,p,s,c,en:nat | p <= s; s <= c; c + 2 <= en; en <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), is_embed: bool,
+  inner_st: int(s), c_pos: int(c)
+): Option_vt(inl_end(p, en)) = let
+  val w_end = c_pos + 2
+  val k = wiki_node_kind(is_embed, d, inner_st, c_pos)
+  val w_node = doc_node_add(d, k, p, w_end, parent, last_sib, 0, FL_CLOSED)
+in
+  if ige(w_node, 0) then let
+    val () = wiki_attach_plain(d, w_node, p, inner_st, c_pos, w_end)
+    val () = last_sib := w_node
+  in Some_vt(w_end) end else None_vt()
+end
+
 fun try_wiki{t,p,en,m:nat | p < en; p + m <= en; en <= t}(
   d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int,
   is_embed: bool, mlen: int(m)
@@ -14,14 +44,10 @@ in
   case+ find_pair_at(d, inner_st, en, 93, 93) of
   | ~Some_vt(c_pos) => let
       val () = emit_text(d, parent, last_sib, txt_st, p)
-      val w_end = c_pos + 2
-      val pipe = (case+ find_char_at(d, inner_st, c_pos, 124) of ~Some_vt(q) => q | ~None_vt() => ~1)
-      val tgt_en = (if ige(pipe, 0) then pipe else c_pos)
-      val k = wiki_node_kind(is_embed, d, inner_st, tgt_en)
-      val w_node = doc_node_add(d, k, p, w_end, parent, last_sib, 0, FL_CLOSED)
-      val () = if ige(w_node, 0) then (wiki_attach_children(d, w_node, p, inner_st, c_pos, w_end, pipe); last_sib := w_node) else ()
     in
-      if ige(w_node, 0) then Some_vt(w_end) else None_vt()
+      case+ find_char_at(d, inner_st, c_pos, 124) of
+      | ~Some_vt(q) => wiki_closed_pipe(d, parent, last_sib, p, en, is_embed, inner_st, q, c_pos)
+      | ~None_vt() => wiki_closed_plain(d, parent, last_sib, p, en, is_embed, inner_st, c_pos)
     end
   | ~None_vt() =>
     if en > inner_st then wiki_unclosed(d, parent, last_sib, p, en, txt_st, is_embed, mlen)
@@ -83,8 +109,8 @@ in
   | ~None_vt() => None_vt()
 end
 
-fun link_add_children{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), lnk: int, p: int, l_st: int, r_b: int, r_p: int, depth: int
+fun link_add_children{t,l,rb:nat | l <= rb; rb <= t}(
+  d: &DocText(t) >> DocText(t), lnk: int, p: int, l_st: int(l), r_b: int(rb), r_p: int, depth: int
 ): void = let
   val m1 = doc_node_add(d, KMark, p, l_st, lnk, ~1, 0, 0)
   var ch_sib: int = m1
@@ -96,9 +122,9 @@ fun link_add_children{tD1:nat}(
 in
 end
 
-fun link_unclosed{t,p,en:nat | p < en; en <= t}(
+fun link_unclosed{t,p,l,rb,en:nat | p < en; l <= rb; rb < en; en <= t}(
   d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int,
-  l_st: int, r_b: int, depth: int, is_img: bool
+  l_st: int(l), r_b: int(rb), depth: int, is_img: bool
 ): Option_vt(inl_end(p, en)) = let
   val () = emit_text(d, parent, last_sib, txt_st, p)
   val k = (if is_img then KImage else KLink)

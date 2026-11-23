@@ -158,14 +158,10 @@ fun scan_inlines_at{t:nat}{p,en:nat | p <= en; en <= t} .<en-p>. (
   end else emit_text(d, parent, last_sib, txt_st, en)
 
 implement inl_parse_depth(d, parent, st, en, depth, last_sib) =
-  if ige(st, en) then ()
+  if st >= en then ()
   else if ige(depth, MAX_INLINE_DEPTH) then
     emit_text(d, parent, last_sib, st, en)
-  else let
-    val @(p0, e0) = text_span(d, st, en)
-  in
-    scan_inlines_at(d, parent, last_sib, p0, e0, depth, st, st)
-  end
+  else scan_inlines_at(d, parent, last_sib, st, en, depth, st, st)
 
 implement inl_parse(d, blk_idx, st, en) = let
   var last_sib: int = ~1

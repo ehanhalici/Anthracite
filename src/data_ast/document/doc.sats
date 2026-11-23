@@ -185,17 +185,11 @@ fun doc_node_count{n,t:nat}(d: !DocOf(n, t)): int(n)
 fun doc_text_len{n,t:nat}(d: !DocOf(n, t)): int(t)
 (* The byte at p < t, a byte value (no check: p < t is the type). *)
 fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): [v:nat | v < 256] int(v)
-(* A text range parsed once from two ints: a natural number pair p0 <= e0 <= t,
-   so a scan over [p0, e0) reads only proven bytes. An empty range (p > e) is the
-   empty scan; a range outside the text (p < 0, e < 0 or e > t) is clamped into
-   it and recorded as the parse failure PARSE_TEXT_RANGE (doc_parse_status), so a
-   caller can tell. *)
-fun text_span{n,t:nat}(d: !DocOf(n, t), p: int, e: int): [p0,e0:nat | p0 <= e0; e0 <= t] @(int(p0), int(e0))
 (* The byte at i when 0 <= i < e <= t, else None (no byte of the range [0, e)). *)
 fun doc_byte_in{n,t:nat}(d: !DocOf(n, t), i: int, e: int): Option_vt([v:nat | v < 256] int(v))
 (* The parse status of the node table: PARSE_OK, or the first reason a parse
-   could not complete (the node limit, a range outside the text, a node index
-   outside the table). doc_clear_nodes resets it; a parse that sees it set stops. *)
+   could not complete (the node limit, a start position outside the text given
+   to blk_parse_until, a node index outside the table). doc_clear_nodes resets it; a parse that sees it set stops. *)
 macdef PARSE_OK = 0
 macdef PARSE_NODE_LIMIT = 1
 macdef PARSE_TEXT_RANGE = 2

@@ -3,10 +3,12 @@
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
 
-fun line_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int): int
-fun line_next{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int): int
-fun indent_cols{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int, cols: &int >> _, next_p: &int >> _): void
-fun is_blank{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): bool
+(* Every position below is a static index: a line start ls <= t, a range p <= e <= t. *)
+fun line_end{n,t,ls:nat | ls <= t}(d: !DocOf(n, t), ls: int(ls)): [le:nat | ls <= le; le <= t] int(le)
+fun line_next{n,t,ls:nat | ls <= t}(d: !DocOf(n, t), ls: int(ls)): [q:nat | ls <= q; q <= t] int(q)
+(* The first byte after the indent of [p, le), p <= q <= le; cols is its width in columns. *)
+fun indent_cols{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e), cols: &int >> _): [q:nat | p <= q; q <= e] int(q)
+fun is_blank{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): bool
 
 fun blk_parse_until{t:nat}(
   d: &DocText(t) >> DocText(t), from: int, resync: &Buf >> _, nres: int, delta: int, minpos: int, stk: &Buf >> _,

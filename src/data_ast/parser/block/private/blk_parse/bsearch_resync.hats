@@ -9,12 +9,6 @@ fun check_resync_hit{c,n:nat | 8*n <= c}(resync: !BufN(c), nres: int(n), cur: in
   if nres > 0 andalso ige(cur, minpos) then bsearch_resync(resync, nres, isub(cur, delta))
   else ~1
 
-fun line_content_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1),start: int,finish: int): int = let
-  var columns: int=0
-  var position: int=start
-  val ()=indent_cols(d,start,finish,columns,position)
-in position end
-
 (* One line per step; the dispatch returns the start of the next line with the
    proof cur < q <= t (blk_end), so t - cur falls and no run-time progress
    check remains. A parse that failed (node limit) ends the loop at the line it
@@ -28,22 +22,26 @@ fun parse_lines_at{t:nat}{c,n:nat | 8*n <= c}{cur:nat | cur <= t} .<t-cur>. (
   else let
     val le = line_end_at(d, cur, cur, tl)
     val nxt = line_next_lt(d, cur, tl)
-    val p = line_content_start(d, cur, le)
+    var cols: int = 0
+    val p = indent_cols(d, cur, le, cols)
   in
-    case+ doc_byte_in(d, p, le) of
-    | ~None_vt() => parse_lines_at(d, tl, nxt, stk, resync, nres, delta, minpos, matched_old)
-    | ~Some_vt(b) => let
-        val hit = check_resync_hit(resync, nres, cur, minpos, delta)
+    if p < le then let
+      val b = doc_byte_at(d, p)
+      val hit = check_resync_hit(resync, nres, cur, minpos, delta)
+    in
+      if ige(hit, 0) then (matched_old := hit; cur)
+      else let
+        val np = dispatch_line(d, stk, cur, le, nxt, tl, p, b)
       in
-        if ige(hit, 0) then (matched_old := hit; cur)
-        else let
-          val np = dispatch_line(d, stk, cur, le, nxt, tl, p, b)
-        in
-          parse_lines_at(d, tl, np, stk, resync, nres, delta, minpos, matched_old)
-        end
+        parse_lines_at(d, tl, np, stk, resync, nres, delta, minpos, matched_old)
       end
+    end else parse_lines_at(d, tl, nxt, stk, resync, nres, delta, minpos, matched_old)
   end
 
+(* The start position comes from outside (an edit offset, a stored node start): it
+   is parsed once against the text length; a position outside [0, t] stops the
+   parse with the recorded reason PARSE_TEXT_RANGE (no clamp), and the caller
+   gets the position back unchanged. *)
 (* The resync table (nres entries of 8 bytes) is grown to hold them with
    bufn_reserve, which proves 8*count <= capacity; the search then reads proven
    words. *)
@@ -52,9 +50,15 @@ fun parse_with_resync{tD1:nat}{c,n:nat | 8*n <= c}(
   matched_old: &int >> _
 ): int = let
   val tl = doc_text_len(d)
-  val @(p0, _) = text_span(d, from, tl)
 in
-  parse_lines_at(d, tl, p0, stk, resync, count, delta, minpos, matched_old)
+  case+ text_ix(tl + 1, from) of
+  | ~Some_vt(p0) => parse_lines_at(d, tl, p0, stk, resync, count, delta, minpos, matched_old)
+  | ~None_vt() => let
+      val () = println!("event=parse status=failed reason=text_range from=", from, " text=", tl)
+      val () = doc_parse_reject(d, PARSE_TEXT_RANGE)
+    in
+      from
+    end
 end
 
 implement blk_parse_until(d, from, resync, nres, delta, minpos, stk, matched_old) = let

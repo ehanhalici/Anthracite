@@ -8,8 +8,8 @@ fun fence_next{n,t,cur,nxt:nat | cur < nxt; nxt <= t}(
   | ~Some_vt(cs) => line_next_lt(d, cs, len)
   | ~None_vt() => len
 
-fun parse_fenced_code{t,cur,nxt:nat | cur < nxt; nxt <= t}(
-  d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int(cur), le: int, p: int, ch: int, flen: int, ln_end: int(nxt),
+fun parse_fenced_code{t,cur,nxt,p,fl,le:nat | cur < nxt; nxt <= t; p + fl <= le; le <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int(cur), le: int(le), p: int(p), ch: int, flen: int(fl), ln_end: int(nxt),
   tl: int(t)
 ): blk_end(cur, t) = let
   var c_st: int = ~1
@@ -33,7 +33,9 @@ fun parse_hr{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls: int,
 in
 end
 
-fun parse_para_line{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls: int, le: int): void = let
+fun parse_para_line{t,ls,le:nat | ls <= le; le <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int(ls), le: int(le)
+): void = let
   val p_node = add_child_node(d, stk, KPara, ls, le, 0, 0)
 in
   if ige(p_node, 0) then let
@@ -44,13 +46,13 @@ in
   end else ()
 end
 
-fun parse_quote{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls: int, le: int, p: int
+fun parse_quote{t,p,le:nat | p < le; le <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int, le: int(le), p: int(p)
 ): void = let
   val q_node = add_child_node(d, stk, KQuote, ls, le, 0, 0)
 in
   if ige(q_node, 0) then let
-    val content_st = (if is_byte_in(d, iadd(p, 1), le, CHAR_SPACE) then iadd(p, 2) else iadd(p, 1))
+    val content_st = skip_byte(d, p + 1, le, CHAR_SPACE)
     val p_child = doc_node_add(d, KPara, content_st, le, q_node, ~1, 0, 0)
     val () = if ige(p_child, 0) then let
       var sib: int = ~1
@@ -63,7 +65,7 @@ in
   end else ()
 end
 
-fun parse_callout_name_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): int =
+fun parse_callout_name_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): [q:nat | p <= q; q <= e] int(q) =
   if p < e then let
     val b = doc_byte_at(d, p)
   in
@@ -71,35 +73,40 @@ fun parse_callout_name_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t)
     else parse_callout_name_at(d, p + 1, e)
   end else p
 
-fun parse_callout_name{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = let
-  val @(p0, e0) = text_span(d, p, le)
-in
-  parse_callout_name_at(d, p0, e0)
-end
+fun parse_callout_name{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): [q:nat | p <= q; q <= e] int(q) =
+  parse_callout_name_at(d, p, le)
 
-fun is_callout_head{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): bool =
-  if ilt(iadd(p, 3), le) andalso is_byte_in(d, p, le, CHAR_LBRACKET) then is_byte_in(d, iadd(p, 1), le, CHAR_EXCL)
-  else false
+(* The caller checked p + 3 < le (a callout head "[!" has its type name after it). *)
+fun is_callout_head{n,t,p,e:nat | p + 4 <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): bool =
+  ieq(doc_byte_at(d, p), CHAR_LBRACKET) andalso ieq(doc_byte_at(d, p + 1), CHAR_EXCL)
 
-fun callout_fold_check{nD1,tD1:nat}(d: !DocOf(nD1, tD1), le: int, type_en: int, fold_aux: &int >> _, mark_end: &int >> _): void =
-  if is_byte_in(d, type_en, le, CHAR_RBRACKET) then let
-    val next_i = iadd(type_en, 1)
-  in
-    if is_byte_in(d, next_i, le, CHAR_MINUS) then (
-      fold_aux := 2; mark_end := iadd(type_en, 2)
-    ) else if is_byte_in(d, next_i, le, CHAR_PLUS) then (
-      fold_aux := 1; mark_end := iadd(type_en, 2)
-    ) else (
-      fold_aux := 0; mark_end := next_i
-    )
-  end else mark_end := type_en
+(* After the type name: "]" with a fold marker "-" (2) / "+" (1) / none (0). It
+   returns the end of the mark. *)
+fun callout_fold_check{n,t,te,e:nat | te <= e; e <= t}(
+  d: !DocOf(n, t), le: int(e), type_en: int(te), fold_aux: &int >> _
+): [m:nat | te <= m; m <= e] int(m) =
+  if type_en < le then (
+    if ieq(doc_byte_at(d, type_en), CHAR_RBRACKET) then let
+      val next_i = type_en + 1
+    in
+      if next_i < le then let
+        val b = doc_byte_at(d, next_i)
+      in
+        if ieq(b, CHAR_MINUS) then (fold_aux := 2; type_en + 2)
+        else if ieq(b, CHAR_PLUS) then (fold_aux := 1; type_en + 2)
+        else (fold_aux := 0; next_i)
+      end else (fold_aux := 0; next_i)
+    end else type_en
+  ) else type_en
 
-fun callout_add_head{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), c_node: int, p: int, le: int, t_st: int, t_en: int, m2_en: int): int = let
+fun callout_add_head{t,m2,le:nat | m2 <= le; le <= t}(
+  d: &DocText(t) >> DocText(t), c_node: int, p: int, le: int(le), t_st: int, t_en: int, m2_en: int(m2)
+): int = let
   val head = doc_node_add(d, KCalloutHead, p, le, c_node, ~1, 0, 0)
   val m1 = doc_node_add(d, KMark, p, t_st, head, ~1, 0, 0)
   val info = doc_node_add(d, KInfo, t_st, t_en, head, m1, 0, 0)
   val m2 = doc_node_add(d, KMark, t_en, m2_en, head, info, 0, 0)
-  val () = if ilt(m2_en, le) then let
+  val () = if m2_en < le then let
     var sib: int = m2
     val () = inl_parse_depth(d, head, m2_en, le, 0, sib)
   in
@@ -109,8 +116,10 @@ in
   head
 end
 
-fun callout_add_body{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), c_node: int, previous: int, start: int, finish: int): int =
-  if ilt(start, finish) then let
+fun callout_add_body{t,s,f:nat | s <= f; f <= t}(
+  d: &DocText(t) >> DocText(t), c_node: int, previous: int, start: int(s), finish: int(f)
+): int =
+  if start < finish then let
     val body_p = doc_node_add(d, KPara, start, finish, c_node, previous, 0, 0)
     val () = if ige(body_p, 0) then let
       var sib: int = ~1
@@ -120,15 +129,18 @@ fun callout_add_body{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), c_node: int, pre
     end else ()
   in if ige(body_p, 0) then body_p else previous end else previous
 
-fun callout_body_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), start: int, finish: int): int = let
+(* The start of the quote line's content after "> " (the space optional), or None
+   when the line is not a quote line. *)
+fun callout_body_start{n,t,s,f:nat | s <= f; f <= t}(
+  d: !DocOf(n, t), start: int(s), finish: int(f)
+): Option_vt([c:nat | s <= c; c <= f] int(c)) = let
   var columns: int = 0
-  var position: int = start
-  val () = indent_cols(d, start, finish, columns, position)
+  val position = indent_cols(d, start, finish, columns)
 in
-  if is_byte_in(d, position, finish, CHAR_GT) then let
-    val content = iadd(position, 1)
-  in if is_byte_in(d, content, finish, CHAR_SPACE) then iadd(content, 1) else content end
-  else ~1
+  if position < finish then (
+    if ieq(doc_byte_at(d, position), CHAR_GT) then Some_vt(skip_byte(d, position + 1, finish, CHAR_SPACE))
+    else None_vt()
+  ) else None_vt()
 end
 
 (* One quote line per step; each starts strictly after the one before it, so
@@ -138,24 +150,25 @@ fun callout_body_lines_at{t,line:nat | line <= t} .<t-line>. (
 ): [q:int | line <= q; q <= t] int(q) =
   if line < tl then let
     val line_finish = line_end_at(d, line, line, tl)
-    val content = callout_body_start(d, line, line_finish)
-  in if ilt(content, 0) then line else let
-    val sibling = callout_add_body(d, node, previous, content, line_finish)
-    val () = finish := line_finish
-    val line_after = line_next_lt(d, line, tl)
-  in callout_body_lines_at(d, tl, node, line_after, sibling, finish) end end
+  in case+ callout_body_start(d, line, line_finish) of
+  | ~None_vt() => line
+  | ~Some_vt(content) => let
+      val sibling = callout_add_body(d, node, previous, content, line_finish)
+      val () = finish := line_finish
+      val line_after = line_next_lt(d, line, tl)
+    in callout_body_lines_at(d, tl, node, line_after, sibling, finish) end
+  end
   else line
 
 (* nxt is the line after the head line; the body lines follow it. *)
-fun parse_callout_block{t,cur,nxt:nat | cur < nxt; nxt <= t}(
-  d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int(cur), le: int, p: int, nxt: int(nxt), tl: int(t)
+fun parse_callout_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; p + 4 <= le; le <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int(cur), le: int(le), p: int(p), nxt: int(nxt), tl: int(t)
 ): blk_end(cur, t) = let
-  val type_st = iadd(p, 2)
+  val type_st = p + 2
   val type_en = parse_callout_name(d, type_st, le)
   var fold_aux: int = 0
-  var mark_end: int = type_en
-  val () = callout_fold_check(d, le, type_en, fold_aux, mark_end)
-  val mark2_en = (if is_space_tab_in(d, mark_end, le) then iadd(mark_end, 1) else mark_end)
+  val mark_end = callout_fold_check(d, le, type_en, fold_aux)
+  val mark2_en = skip_space_tab(d, mark_end, le)
   var callout_end: int = le
   val c_node = add_child_node(d, stk, KCallout, ls, le, fold_aux, 0)
 in
@@ -168,18 +181,19 @@ in
   end else nxt
 end
 
-fun is_task_box{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): bool =
-  ilt(iadd(p, 3), le) andalso is_byte_in(d, p, le, CHAR_LBRACKET) andalso is_byte_in(d, iadd(p, 2), le, CHAR_RBRACKET)
-  andalso is_byte_in(d, iadd(p, 3), le, CHAR_SPACE)
+(* "[ ]" with a space after the box ("[" at p, "]" at p + 2, a space at p + 3): the
+   end p + 4 of the task box. *)
+fun task_box_end{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): Option_vt([q:int | q == p + 4; q <= e] int(q)) =
+  if p + 3 < le then (
+    if ieq(doc_byte_at(d, p), CHAR_LBRACKET) andalso ieq(doc_byte_at(d, p + 2), CHAR_RBRACKET)
+       andalso ieq(doc_byte_at(d, p + 3), CHAR_SPACE) then Some_vt(p + 4)
+    else None_vt()
+  ) else None_vt()
 
-(* The marker ("- " or "12. ") spans width bytes from p, its space included. *)
-fun list_item_add_children{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), li: int, p: int, width: int, le: int): void = let
-  val m1 = doc_node_add(d, KMark, p, iadd(p, width), li, ~1, 0, 0)
-  val p_st = iadd(p, width)
-  val has_task = is_task_box(d, p_st, le)
-  val task_node = (if has_task then doc_node_add(d, KTask, p_st, iadd(p_st, 4), li, m1, 0, 0) else ~1)
-  val last_s = (if has_task then task_node else m1)
-  val content_st = (if has_task then iadd(p_st, 4) else p_st)
+(* The list item's paragraph from content_st, then the item itself closes. *)
+fun list_item_para{t,c,le:nat | c <= le; le <= t}(
+  d: &DocText(t) >> DocText(t), li: int, last_s: int, content_st: int(c), le: int(le)
+): void = let
   val para = doc_node_add(d, KPara, content_st, le, li, last_s, 0, 0)
   val () = if ige(para, 0) then let
     var sib: int = ~1
@@ -191,9 +205,23 @@ fun list_item_add_children{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), li: int, p
 in
 end
 
+(* The marker ("- " or "12. ") spans width bytes from p, its space included. *)
+fun list_item_add_children{t,p,w,le:nat | p + w <= le; le <= t}(
+  d: &DocText(t) >> DocText(t), li: int, p: int(p), width: int(w), le: int(le)
+): void = let
+  val m1 = doc_node_add(d, KMark, p, p + width, li, ~1, 0, 0)
+  val p_st = p + width
+in
+  case+ task_box_end(d, p_st, le) of
+  | ~Some_vt(content_st) => let
+      val task_node = doc_node_add(d, KTask, p_st, content_st, li, m1, 0, 0)
+    in list_item_para(d, li, task_node, content_st, le) end
+  | ~None_vt() => list_item_para(d, li, m1, p_st, le)
+end
+
 (* One list line: KUl (bullet) or KOl (ordered) > KLi > Mark, Task?, Para. *)
-fun parse_list_line{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls: int, le: int, p: int, list: NodeKind, width: int
+fun parse_list_line{t,p,w,le:nat | p + w <= le; le <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int, le: int(le), p: int(p), list: NodeKind, width: int(w)
 ): void = let
   val ul = add_child_node(d, stk, list, ls, le, 0, 0)
 in
@@ -205,35 +233,39 @@ in
   end else ()
 end
 
-fun parse_list_item{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls: int, le: int, p: int): void =
+fun parse_list_item{t,p,le:nat | p + 2 <= le; le <= t}(d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int, le: int(le), p: int(p)): void =
   parse_list_line(d, stk, ls, le, p, KUl, 2)
 
 fun is_ascii_digit(b: int): bool = ige(b, CHAR_ZERO) andalso ile(b, CHAR_NINE)
 
-fun count_digits_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
-  d: !DocOf(n, t), p: int(p), e: int(e), c: int
-): int =
+fun digits_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e)
+): [q:nat | p <= q; q <= e] int(q) =
   if p < e then (
-    if is_ascii_digit(doc_byte_at(d, p)) then count_digits_at(d, p + 1, e, iadd(c, 1)) else c
-  ) else c
+    if is_ascii_digit(doc_byte_at(d, p)) then digits_end_at(d, p + 1, e) else p
+  ) else p
 
-(* Number of leading digits at p (the line ends at le). *)
-fun ordered_digits{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = let
-  val @(p0, e0) = text_span(d, p, le)
+(* Number of leading digits at p (the line ends at le): the digits end at p + c <= le. *)
+fun ordered_digits{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): [c:nat | p + c <= e] int(c) = let
+  val q = digits_end_at(d, p, le)
 in
-  count_digits_at(d, p0, e0, 0)
+  q - p
 end
 
 (* CommonMark ordered marker: 1 to 9 digits, "." or ")", then a space or tab.
-   Width of the marker with its space, or 0 when p does not start one. *)
-fun ordered_marker_width{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = let
+   Width w of the marker with its space (p + w <= le), or None when p does not
+   start one. *)
+fun ordered_marker_width{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): Option_vt([w:nat | p + w <= e] int(w)) = let
   val n = ordered_digits(d, p, le)
-  val q = iadd(p, n)
+  val q = p + n
 in
-  if ilt(n, 1) orelse igt(n, 9) then 0
-  else if ilt(iadd(q, 1), le) andalso (is_byte_in(d, q, le, CHAR_DOT) orelse is_byte_in(d, q, le, CHAR_RPAREN))
-    andalso is_space_tab_in(d, iadd(q, 1), le) then iadd(n, 2)
-  else 0
+  if n < 1 then None_vt()
+  else if n > 9 then None_vt()
+  else if q + 1 < le then (
+    if (ieq(doc_byte_at(d, q), CHAR_DOT) orelse ieq(doc_byte_at(d, q), CHAR_RPAREN))
+       andalso is_space_or_tab(doc_byte_at(d, q + 1)) then Some_vt(n + 2)
+    else None_vt()
+  ) else None_vt()
 end
 
 fun parse_table_delim{tD1:nat}(
@@ -271,8 +303,7 @@ fun parse_table_cells_at{t,p,le:nat | p <= le; le <= t} .<le-p>. (
     end else ()
   ) else ()
 
-fun parse_table_cells{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), row: int, p: int, le: int, prev: int, col: int): void = let
-  val @(p0, e0) = text_span(d, p, le)
-in
-  parse_table_cells_at(d, row, p0, e0, prev, col)
-end
+fun parse_table_cells{t,p,le:nat | p <= le; le <= t}(
+  d: &DocText(t) >> DocText(t), row: int, p: int(p), le: int(le), prev: int, col: int
+): void =
+  parse_table_cells_at(d, row, p, le, prev, col)
