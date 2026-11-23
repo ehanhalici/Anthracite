@@ -4,12 +4,13 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/checked_ix.hats"
 staload "data_text/normalization/normalization_graph.sats"
 
 (* A handle outside the counts fixed at make time is never followed: it sets the
    rejected flag (meta word 3), reads as ~1, and norm_graph_valid reports it. *)
 fun reject(meta: !BufN(16)): void = bufn_set32(meta,3,1)
-fun graph_invalid(meta: !BufN(16)): int = let val () = reject(meta) in ~1 end
+fun graph_invalid(meta: !BufN(16)): [h:int | h >= ~1] int(h) = let val () = reject(meta) in ~1 end
 fun graph_invalid_void(meta: !BufN(16)): void = reject(meta)
 
 fun init_heads{r,i:nat | i <= r} .<r-i>. (heads: !BufN(4*r+4), r: int(r), i: int(i)): void =
@@ -26,19 +27,19 @@ in NormalizationGraph(heads,bufn_make(4*r+4),bufn_make(4*e+4),bufn_make(4*e+4),b
 implement norm_graph_head(graph,node) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
   val k = airlock_int(node)
-in if k >= 0 then (if k < r then bufn_get32(heads,k) else graph_invalid(meta)) else graph_invalid(meta) end
+in if k >= 0 then (if k < r then checked_or_neg1("norm_graph_head",bufn_get32(heads,k)) else graph_invalid(meta)) else graph_invalid(meta) end
 implement norm_graph_pending(graph,node) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
   val k = airlock_int(node)
-in if k >= 0 then (if k < r then bufn_get32(pending,k) else graph_invalid(meta)) else graph_invalid(meta) end
+in if k >= 0 then (if k < r then checked_or_neg1("norm_graph_pending",bufn_get32(pending,k)) else graph_invalid(meta)) else graph_invalid(meta) end
 implement norm_graph_target(graph,edge) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
   val k = airlock_int(edge)
-in if k >= 0 then (if k < e then bufn_get32(targets,k) else graph_invalid(meta)) else graph_invalid(meta) end
+in if k >= 0 then (if k < e then checked_or_neg1("norm_graph_target",bufn_get32(targets,k)) else graph_invalid(meta)) else graph_invalid(meta) end
 implement norm_graph_next(graph,edge) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
   val k = airlock_int(edge)
-in if k >= 0 then (if k < e then bufn_get32(next,k) else graph_invalid(meta)) else graph_invalid(meta) end
+in if k >= 0 then (if k < e then checked_or_neg1("norm_graph_next",bufn_get32(next,k)) else graph_invalid(meta)) else graph_invalid(meta) end
 
 fun link{r,e,c,p,k:nat | c < r; p < r; k < e}(
   heads: !BufN(4*r+4), pending: !BufN(4*r+4), targets: !BufN(4*e+4), next: !BufN(4*e+4), meta: !BufN(16),
@@ -74,11 +75,11 @@ implement norm_graph_push(graph,node) = let
   val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph
 in push_checked(queue,meta,r,node) end
 
-fun pop_checked{r:nat}(queue: !BufN(4*r+4), meta: !BufN(16), r: int(r)): int = let
+fun pop_checked{r:nat}(queue: !BufN(4*r+4), meta: !BufN(16), r: int(r)): [h:int | h >= ~1] int(h) = let
   val head = airlock_int(bufn_get32(meta,1))
   val tail = bufn_get32(meta,2)
 in if ige(head,tail) then ~1 else if head >= 0 then (if head < r then let
-      val node = bufn_get32(queue,head)
+      val node = checked_or_neg1("norm_graph_pop",bufn_get32(queue,head))
     in let val () = bufn_set32(meta,1,head+1) in node end end else graph_invalid(meta)) else graph_invalid(meta) end
 
 implement norm_graph_pop(graph) = let
@@ -86,7 +87,7 @@ implement norm_graph_pop(graph) = let
 in pop_checked(queue,meta,r) end
 
 implement norm_graph_valid(graph) = let val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph in ieq(bufn_get32(meta,3),0) end
-implement norm_graph_processed(graph) = let val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph in bufn_get32(meta,1) end
+implement norm_graph_processed(graph) = let val+ NormalizationGraph(heads,pending,targets,next,queue,meta,r,e) = graph in checked_nat("norm_graph_processed",bufn_get32(meta,1)) end
 
 fun complete_checked{r:nat}(pending: !BufN(4*r+4), meta: !BufN(16), r: int(r), node: int): bool = let
   val k = airlock_int(node)

@@ -8,7 +8,7 @@ fun glyph_run_position(run: GlyphRun(1)): GlyphRun(2)
 fun glyph_run_freeze(run: GlyphRun(2)): GlyphRun(3)
 fun glyph_run_query{phase:int}(run: !GlyphRun(phase),node: int): GlyphView
 fun glyph_run_meta{phase:int}(run: !GlyphRun(phase)): GlyphRunMeta
-fun glyph_run_capacity{phase:int}(run: !GlyphRun(phase)): int
+fun glyph_run_capacity{phase:int}(run: !GlyphRun(phase)): [n:nat] int(n)
 fun glyph_run_dispose{phase:int}(run: GlyphRun(phase)): void
 (* A lookup transaction may stage structural mutations in a private copy.
    The caller accounts for both live column sets before calling this helper. *)

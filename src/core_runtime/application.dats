@@ -46,7 +46,7 @@ in
   path
 end
 
-fun run_workspace(p: !Plat, r: !Rend, path: string): int = let
+fun run_workspace(p: !Plat, r: !Rend, path: string): [r:nat | r <= 1] int(r) = let
   val app = app_open(path)
   val font = font_open()
   val ready = workspace_font_start(font)

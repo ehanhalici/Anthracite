@@ -65,7 +65,8 @@ datatype Key =
   | KeyPageUp
   | KeyPageDown
 
-fun key_id(k: Key): int
+(* The code of k in the C key enum: 0 (left) .. 12 (page down). *)
+fun key_id(k: Key): [c:nat | c <= 12] int(c)
 
 datatype Btn = BtnLeft | BtnMiddle | BtnRight | BtnWheelUp | BtnOther
 

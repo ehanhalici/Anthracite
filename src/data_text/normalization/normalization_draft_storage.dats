@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/checked_ix.hats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_row.sats"
@@ -20,9 +21,9 @@ fun write_row{c,n:nat | 36*n <= c}(rows: !BufN(c), n: int(n), i: int, row: Norma
   val k = airlock_int(i)
 in if k >= 0 then (if k < n then let val () = normalization_row_write(rows,9*k,row) in true end else false) else false end
 
-fun read_word{d,m:nat | 4*m <= d}(maps: !BufN(d), m: int(m), i: int): @(bool, int) = let
+fun read_word{d,m:nat | 4*m <= d}(maps: !BufN(d), m: int(m), i: int): @(bool, [v:nat] int(v)) = let
   val k = airlock_int(i)
-in if k >= 0 then (if k < m then @(true,bufn_get32(maps,k)) else @(false,0)) else @(false,0) end
+in if k >= 0 then (if k < m then @(true,checked_nat("normalization_draft_mapping",bufn_get32(maps,k))) else @(false,0)) else @(false,0) end
 
 implement normalization_draft_valid(draft) = let val+ NormalizationDraft(rows,maps,n,m,bad) = draft in not(bad) end
 implement normalization_draft_count(draft) = let val+ NormalizationDraft(rows,maps,n,m,bad) = draft in n end

@@ -7,10 +7,10 @@ datatype Toggle = Off | On
 fun toggle_of(b: bool): Toggle
 fun is_on(t: Toggle): bool
 fun is_off(t: Toggle): bool
-fun toggle_int(t: Toggle): int
+fun toggle_int(t: Toggle): [c:nat | c <= 1] int(c)
 
 datatype DirMark = DirYes | DirNo | DirAsk
 
 fun dir_mark_of(n: int): DirMark
-fun dir_mark_int(k: DirMark): int
+fun dir_mark_int(k: DirMark): [c:nat | c <= 2] int(c)
 fun is_dir_mark(a: DirMark, b: DirMark): bool

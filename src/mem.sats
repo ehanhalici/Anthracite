@@ -2,6 +2,8 @@
 #include "mem.cats"
 %}
 
+staload "foundation/int_kinds.sats"
+
 (* Owned byte buffers. The linear Buf is the free-proof; the
    payload is released with mfree_gc exactly once. *)
 
@@ -16,11 +18,12 @@ absviewtype Buf = ptr
 absviewtype BufN(n:int) = ptr
 typedef Ix(n:int) = [k:nat | k < n] int(k)
 
-fun mem_live(): int
+(* The calling thread's live bytes: never negative (its frees only lower what it allocated). *)
+fun mem_live(): [n:nat] int(n)
 fun buf_make(n: int): Buf
 fun buf_free(b: Buf): void
-fun buf_cap(b: !Buf): int
-fun buf_len(b: !Buf): int
+fun buf_cap(b: !Buf): [n:nat] int(n)
+fun buf_len(b: !Buf): [n:nat] int(n)
 fun seen_buf(b: !Buf): void
 fun seen_int(x: int): void
 fun seen_uint(x: uint): void
@@ -50,7 +53,9 @@ fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)): void
 (* A byte is 0..255: the value is a static fact for the caller. *)
 fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): [v:nat | v < 256] int(v)
 fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int): void
-fun bufn_get32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i)): int
+(* The 32-bit word as stored: bytes written by bufn_set32 or by C, so a word with the top bit set reads
+   negative and its meaning belongs to the caller (StoredWord, src/foundation/int_kinds.sats). *)
+fun bufn_get32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i)): StoredWord
 fun bufn_set32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: int): void
 fun bufn_set_f32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: float): void
 (* Bytes are NUL-terminated within the allocation (the spare byte at n). *)
@@ -89,14 +94,19 @@ fun mem_ptr_at(p: ptr, n: int, i: int): ptr = "mac#anth_ptr_at"
 fun ptr_string(p: ptr): string = "mac#anth_ptr_string"
 fun u_zero(): uint
 fun u_of(n: int): uint
-fun anth_iand(a: int, n: int): int
-fun anth_bit(a: int, m: int): int
-fun anth_u32(hi: int, lo: int): int
-fun anth_ms(a: lint, b: lint): int
+(* Bitwise and of two ints: negative when both operands are (StoredWord: the bit pattern, not a count). *)
+fun anth_iand(a: int, n: int): StoredWord
+(* 1 when any bit of m is set in a, else 0. *)
+fun anth_bit(a: int, m: int): [r:nat | r <= 1] int(r)
+(* hi and lo as the two 16-bit halves of one word; 0 when the word does not fit a positive int. *)
+fun anth_u32(hi: int, lo: int): [r:nat] int(r)
+(* Milliseconds between two nanosecond stamps: 0 when b is before a, saturating at the largest int. *)
+fun anth_ms(a: lint, b: lint): [r:nat] int(r)
 fun anth_i2lint(n: int): lint
 fun anth_i2sz(n: int): size_t
 fun anth_d2f(d: double): float
-fun anth_u2i(v: uint): int
+(* The uint as an int; 0 when it does not fit. *)
+fun anth_u2i(v: uint): [r:nat] int(r)
 
 (* ---- total range scans over the logical bytes [0, len) ----
    The bounds are clamped, never trusted: a range that is empty, negative or

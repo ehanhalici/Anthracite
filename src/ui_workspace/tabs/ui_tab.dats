@@ -15,6 +15,7 @@ staload "ui_workspace/commands/ui_cmd.sats"
 staload "search/ix_match.sats"
 
 #include "common.hats"
+#include "foundation/checked_ix.hats"
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef OPEN_LOADED_TITLE_INITIAL_BYTES = 8
 macdef REPLACE_LOADED_TITLE_INITIAL_BYTES = 8

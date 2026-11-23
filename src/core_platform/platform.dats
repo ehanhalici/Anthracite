@@ -5,6 +5,8 @@
 staload "flag.sats"
 staload "core_platform/x11.sats"
 staload "core_platform/platform.sats"
+staload "airlock.sats"
+#include "foundation/checked_ix.hats"
 
 implement event_of(n) =
   if n = EV_CLOSE then EvClose
@@ -36,20 +38,22 @@ fun ev_code(k: Ev): int = case+ k of
 
 implement is_ev(a, b) = ev_code(a) = ev_code(b)
 
+fn key_code(x: int): [c:nat | c <= 12] int(c) = checked_upto("key_id", x, 12)
+
 implement key_id(k) = case+ k of
-  | KeyLeft() => KEY_LEFT
-  | KeyRight() => KEY_RIGHT
-  | KeyUp() => KEY_UP
-  | KeyDown() => KEY_DOWN
-  | KeyBackspace() => KEY_BACKSPACE
-  | KeyDelete() => KEY_DELETE
-  | KeyHome() => KEY_HOME
-  | KeyEnd() => KEY_END
-  | KeyReturn() => KEY_RETURN
-  | KeyTab() => KEY_TAB
-  | KeyEscape() => KEY_ESCAPE
-  | KeyPageUp() => KEY_PAGE_UP
-  | KeyPageDown() => KEY_PAGE_DOWN
+  | KeyLeft() => key_code(KEY_LEFT)
+  | KeyRight() => key_code(KEY_RIGHT)
+  | KeyUp() => key_code(KEY_UP)
+  | KeyDown() => key_code(KEY_DOWN)
+  | KeyBackspace() => key_code(KEY_BACKSPACE)
+  | KeyDelete() => key_code(KEY_DELETE)
+  | KeyHome() => key_code(KEY_HOME)
+  | KeyEnd() => key_code(KEY_END)
+  | KeyReturn() => key_code(KEY_RETURN)
+  | KeyTab() => key_code(KEY_TAB)
+  | KeyEscape() => key_code(KEY_ESCAPE)
+  | KeyPageUp() => key_code(KEY_PAGE_UP)
+  | KeyPageDown() => key_code(KEY_PAGE_DOWN)
 
 implement button_of(n) =
   if n = 1 then BtnLeft
@@ -233,7 +237,7 @@ implement plat_stop(p) =
 implement plat_pending(p) =
   case+ p of
   | @PLAT(r) => let
-      val n: int = (if x_sig_exit() = 1 then 0 else x_pending(r.dpy)): int
+      val n: [n:nat] int(n) = (if x_sig_exit() = 1 then 0 else checked_nat("plat_pending", x_pending(r.dpy)))
     in
       fold@(p); n
     end
@@ -242,8 +246,8 @@ implement plat_wait(p, ms) =
   case+ p of
   | @PLAT(r) => let
       val _ = x_flush(r.dpy)
-      val n: int = (if x_sig_exit() = 1 then 0
-        else if x_pending(r.dpy) > 0 then 1 else x_poll(r.fd, ms)): int
+      val n: [r:int | r >= ~1] int(r) = (if x_sig_exit() = 1 then 0
+        else if x_pending(r.dpy) > 0 then 1 else checked_or_neg1("plat_wait", x_poll(r.fd, ms)))
     in
       fold@(p); n
     end
@@ -316,7 +320,7 @@ implement plat_reply(p, ev, data, n) =
 implement plat_read(p, ev, dst, cap) =
   case+ p of
   | @PLAT(r) => let
-      val n = x_sel_read(r.dpy, r.win, ev_atom2(ev), dst, cap)
+      val n = checked_upto("plat_read", x_sel_read(r.dpy, r.win, ev_atom2(ev), dst, cap), cap)
     in
       fold@(p); n
     end

@@ -1,7 +1,7 @@
 staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
-typedef Utf8Measure = [n:nat] @{count=int(n),errors=int}
-typedef Utf8UnitFrom(o:int,m:int) = [k:int | o < k; k <= m] @{cp=int,next=int(k),errors=int}
+typedef Utf8Measure = [n,e:nat | e <= n] @{count=int(n),errors=int(e)}
+typedef Utf8UnitFrom(o:int,m:int) = [k:int; x:nat | o < k; k <= m; x <= 1] @{cp=int,next=int(k),errors=int(x)}
 fun utf8_unit_of{o:nat}{m:int}(step: Utf8Advance(o,m)): Utf8UnitFrom(o,m)
 fun utf8_measure{l:nat}(source: !Buf,length: int(l)): Utf8Measure
 (* count scalars into three columns that hold 4*count bytes each; false when

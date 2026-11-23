@@ -145,8 +145,11 @@ implement doc_toggle_task(d, i0) =
       replace_task_mark(d, pos, task_next_state(cur))
     end
 
-implement column_w(avail) =
-  if avail < 720 then avail else if avail > 850 then 850 else avail
+implement column_w(avail) = let
+  val a = airlock_int(avail)
+in
+  if a < 720 then a else if a > 850 then 850 else a
+end
 
 implement column_x(pane, avail) = iadd(pane, idiv(isub(avail, column_w(avail)), 2))
 

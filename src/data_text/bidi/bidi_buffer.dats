@@ -68,4 +68,4 @@ implement bidi_dispose(work) = let
   val () = bufn_free(levels)
 in arrayptr_free(matching) end
 
-implement bidi_source_index(work,i) = let val+ BidiWork(original,current,levels,matching,n,start) = work in iadd(start,i) end
+implement bidi_source_index(work,i) = let val+ BidiWork(original,current,levels,matching,n,start) = work in start + i end

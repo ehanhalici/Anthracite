@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/checked_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
@@ -19,4 +20,5 @@ fun delta_at(b: !Buf,d: OtDeviceInfo,index: int): int = let
 in if ige(raw,idiv(base,2)) then isub(raw,base) else raw end
 
 implement ot_device_pixels(b,d,ppem) =
-  if ilt(ppem,d.first) orelse igt(ppem,d.last) then 0 else delta_at(b,d,isub(ppem,d.first))
+  if ilt(ppem,d.first) orelse igt(ppem,d.last) then 0
+  else checked_between("ot_device_pixels",delta_at(b,d,isub(ppem,d.first)),~128,127)

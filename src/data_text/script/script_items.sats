@@ -14,5 +14,5 @@ fun script_items_make(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),
 fun script_items_budget(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),
   text: !ScalarText,brackets: !BidiBrackets,remaining: &int >> int): ScriptItemsRead
 fun script_items_code(items: !ScriptItems,index: int): ScriptCode
-fun script_items_count(items: !ScriptItems): int
+fun script_items_count(items: !ScriptItems): [n:nat] int(n)
 fun script_items_dispose(items: ScriptItems): void

@@ -1,3 +1,4 @@
 staload "core_platform/platform.sats"
 
-fun clipboard_selftest(p: !Plat): int
+(* 1 when the text came back through our own CLIPBOARD selection, else 0 (the outcome is logged). *)
+fun clipboard_selftest(p: !Plat): [r:nat | r <= 1] int(r)

@@ -38,9 +38,10 @@ fun bidi_run_next{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): PosOf(
 fun bidi_run_set_next{n:nat}{i:nat | i < n}{c:int | ~1 <= c; c < n}(runs: !BidiRunsOf(n), i: int(i), next: int(c)): void
 fun bidi_run_incoming{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): bool
 fun bidi_run_set_incoming{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): void
-fun bidi_run_before{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): int
+(* The levels are 32-bit words read through a checked reader: a word above 255 is logged and read as 255. *)
+fun bidi_run_before{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): BidiLevel
 fun bidi_run_set_before{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i), level: int): void
-fun bidi_run_after{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): int
+fun bidi_run_after{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): BidiLevel
 fun bidi_run_set_after{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i), level: int): void
-fun bidi_run_level{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): int
+fun bidi_run_level{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): BidiLevel
 fun bidi_run_set_level{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i), level: int): void

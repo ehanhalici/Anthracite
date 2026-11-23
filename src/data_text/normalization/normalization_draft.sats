@@ -16,6 +16,7 @@ fun normalization_draft_mappings(draft: !NormalizationDraft): [m:nat] int(m)
 fun normalization_draft_row(draft: !NormalizationDraft, i: int): NormalizationRow
 (* Row index of scalar cp; ~1 when the draft has no row for it. *)
 fun normalization_draft_find(draft: !NormalizationDraft, cp: int): [r:int | r >= ~1] int(r)
-fun normalization_draft_mapping(draft: !NormalizationDraft, i: int): int
+(* The mapping word at i (a scalar value); an index outside the mappings reads 0 and sets the invalid flag. *)
+fun normalization_draft_mapping(draft: !NormalizationDraft, i: int): [v:nat] int(v)
 fun normalization_draft_update(draft: !NormalizationDraft, i: int, row: NormalizationRow): void
 fun normalization_draft_dispose(draft: NormalizationDraft): void

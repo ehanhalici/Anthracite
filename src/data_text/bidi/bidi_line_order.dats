@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/checked_ix.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_line.sats"
 typedef OrderLevels = @{minimum=int, maximum=int}
@@ -80,7 +81,7 @@ fun stored{f,i:nat | i < f}(output: !arrayptr(Ix(f),f), i: int(i)): int = arrayp
 implement bidi_order_count(order) = let val+ BidiOrder(output,total,offset) = order in total end
 implement bidi_order_at{t}{i}(order,i) = let
   val+ BidiOrder(output,total,offset) = order
-in iadd(offset,stored(output,i)) end
+in checked_nat("bidi_order_at",iadd(offset,stored(output,i))) end
 implement bidi_order_opt{t}(order,i) = let
   val+ BidiOrder(output,total,offset) = order
   val k = airlock_int(i)

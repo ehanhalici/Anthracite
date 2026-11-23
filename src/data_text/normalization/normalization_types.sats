@@ -27,7 +27,7 @@ datavtype NormalizationLoad = NormalizationLoaded of NormalizationData | Normali
    n-scalar text share one owner: each capacity covers 4n bytes, checked once
    when the columns are allocated, so every loop below n is proven. *)
 datavtype ScalarCols(n:int) = {a,b,c:nat | 4*n <= a; 4*n <= b; 4*n <= c} ScalarCols(n) of (BufN(a), BufN(b), BufN(c))
-datavtype NormalText(int) = {phase:int}{n:nat} NormalText(phase) of (ScalarCols(n), int(n), int)
+datavtype NormalText(int) = {phase:int}{n:nat} NormalText(phase) of (ScalarCols(n), int(n), [e:nat] int(e))
 
 (* Limit of the per-scalar expansion work (depth * expansion + 1 steps, and the expansion stack)
    a table header may declare: a validation cap that keeps the product inside int. *)

@@ -26,7 +26,7 @@ fun tabs_get_scroll_m{n:nat} .<n>. (ts: !TabList(n), idx: int): int =
   | TCons(_, _, _, sc, rest) =>
       if ieq(idx, 0) then sc else tabs_get_scroll_m(rest, isub(idx, 1))
 
-implement tabs_get_scroll(ts, idx) = tabs_get_scroll_m(ts, idx)
+implement tabs_get_scroll(ts, idx) = checked_nat("tabs_get_scroll", tabs_get_scroll_m(ts, idx))
 
 implement tabs_set_scroll(ts, idx, sc) = let
   (* clamp: a restored scroll above the top is clipped to 0 *)

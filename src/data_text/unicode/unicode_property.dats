@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/nat_ix.hats"
+#include "foundation/checked_ix.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
@@ -96,16 +97,16 @@ implement property_load(path,domain) = case+ text_file_read(path) of
 
 fun search{c,n:nat | 16 + 12*n <= c}{low,high:nat | low <= high; high <= n} .<high-low>. (
   b: !BufN(c), count: int(n), cp: int, low: int(low), high: int(high)
-): int =
+): [v:nat] int(v) =
   if low >= high then 0 else let
     val mid = low + (high - low) / 2
   in let
       val first = range_word(b, count, mid, 0) val last = range_word(b, count, mid, 1)
     in if ilt(cp,first) then search(b, count, cp, low, mid)
       else if igt(cp,last) then search(b, count, cp, mid + 1, high)
-      else range_word(b, count, mid, 2) end end
+      else checked_nat("property_value", range_word(b, count, mid, 2)) end end
 fun dense_value{c,n:nat | 16 + 12*n + 4*UNICODE_DENSE_SCALARS <= c}{s:nat | s < UNICODE_DENSE_SCALARS}(
-  b: !BufN(c), count: int(n), scalar: int(s)): int = bufn_get32(b, 4 + 3*count + scalar)
+  b: !BufN(c), count: int(n), scalar: int(s)): [v:nat] int(v) = checked_nat("property_value", bufn_get32(b, 4 + 3*count + scalar))
 
 implement property_value(map,cp) = let val+ PropertyMap(b,count) = map val s = airlock_int(cp) in
   if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_value(b,count,s)

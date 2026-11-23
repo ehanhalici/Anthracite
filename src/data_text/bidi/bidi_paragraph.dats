@@ -19,7 +19,7 @@ fun strong_index {w:nat}{f,i:nat | i <= f; f <= w} .<f-i>. (
   else if bidi_class_is_strong(bidi_original_at(work,i)) then i
   else strong_index(finish,work,next_index(work,i,finish))
 
-fun strong_level {w,f,s:nat | f <= w}(work: !BidiWorkOf(w), start: int(s), finish: int(f), fallback: int): int =
+fun strong_level {w,f,s:nat | f <= w}(work: !BidiWorkOf(w), start: int(s), finish: int(f), fallback: BidiBase): BidiBase =
   if start >= finish then fallback else let
     val at = strong_index(finish,work,start)
   in if at >= finish then fallback else

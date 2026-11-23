@@ -31,6 +31,7 @@ datavtype LineBreakMapOf(n:int) = {c:nat | n+1 <= c} LineBreakMap(n) of (BufN(c)
 vtypedef LineBreakMap = [n:nat] LineBreakMapOf(n)
 
 fun line_class_of(code: int): LineClass
-fun line_class_code(kind: LineClass): int
-fun line_break_code(boundary: LineBreak): int
+(* The stored code of a class: 0..48, or ~1 for LMissing (context, never a scalar). *)
+fun line_class_code(kind: LineClass): [c:int | c >= ~1; c <= 48] int(c)
+fun line_break_code(boundary: LineBreak): [c:nat | c <= 2] int(c)
 fun line_finalize(decision: LineDecision): LineBreak

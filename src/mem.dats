@@ -7,6 +7,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "mem_c.sats"
 staload "os/fs.sats"
+#include "foundation/checked_ix.hats"
 
 
 staload "core_runtime/kernel/thread_stats.sats"
@@ -322,7 +323,7 @@ implement buf_copy_to_ptr(src, src_off, dst, dst_cap, dst_off, n) =
   in
   end else ()
 
-implement mem_live() = thread_stats_live()
+implement mem_live() = checked_nat("mem_live", thread_stats_live())
 
 implement u_zero() = g0int2uint_int_uint(0)
 
@@ -337,7 +338,7 @@ implement anth_u32(hi, lo) = let
   val lo16 = g0uint_land(g0int2uint_int_uint(lo), 65535u)
   val v = g0uint_lor(g0uint_lsl(hi16, 16), lo16)
 in
-  if v > 2147483647u then 0 else g0uint2int_uint_int(v)
+  if v > 2147483647u then 0 else checked_nat("anth_u32", g0uint2int_uint_int(v))
 end
 
 implement anth_ms(a, b) = let
@@ -345,7 +346,7 @@ implement anth_ms(a, b) = let
   val d = if d0 < 0L then 0L else d0 / 1000000L
   val cap = g0int2int_int_lint(SIGNED_INT_MAX_VALUE)
 in
-  if d > cap then SIGNED_INT_MAX_VALUE else g0int2int_lint_int(d)
+  if d > cap then checked_nat("anth_ms", SIGNED_INT_MAX_VALUE) else checked_nat("anth_ms", g0int2int_lint_int(d))
 end
 
 implement anth_i2lint(n) = g0int2int_int_lint(n)
@@ -354,7 +355,7 @@ implement anth_i2sz(n) = if n < 0 then g0int2uint_int_size(0) else g0int2uint_in
 
 implement anth_d2f(d) = g0float2float_double_float(d)
 
-implement anth_u2i(v) = if v > 2147483647u then 0 else g0uint2int_uint_int(v)
+implement anth_u2i(v) = if v > 2147483647u then 0 else checked_nat("anth_u2i", g0uint2int_uint_int(v))
 
 (* ---- indexed owner (BufN) ---- *)
 
