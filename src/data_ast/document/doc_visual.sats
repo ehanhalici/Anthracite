@@ -3,8 +3,9 @@ staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 fun doc_visual_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Option_vt(VisualRows)
 fun doc_visual_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1),rows: Option_vt(VisualRows)): void
-fun doc_visual_line_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1),line: int): int
+fun doc_visual_line_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1),line: int): [c:nat] int(c)
 fun doc_visual_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool
+(* The pixel width the rows were built for (0 when no rows exist); plain int. *)
 fun doc_visual_width{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 fun doc_visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_visual_node_bottom{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: int): Option_vt(int)

@@ -14,4 +14,4 @@ fun doc_geometry_key(geometry: !DocGeometry): Option_vt(VisualKey)
 fun doc_geometry_bytes(geometry: !DocGeometry): llint
 fun doc_set_view_range{nD1,tD1:nat}(d: !DocOf(nD1, tD1),start: int,finish: int): void
 fun doc_view_range{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): @{start=int,finish=int}
-fun doc_parse_generation{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_parse_generation{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [g:nat] int(g)

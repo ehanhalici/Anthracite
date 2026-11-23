@@ -68,10 +68,22 @@ fun doc_put_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
       fold@(d)
     end
 
+(* The hidden flag of a line is 0 or 1; any other value is reported and read as 0
+   (not hidden). *)
+fun hidden_flag(v: int): [h:nat | h <= 1] int(h) = let
+  val k = airlock_int(v)
+in
+  if k = 1 then 1
+  else if k = 0 then 0
+  else let
+    val () = println!("event=line_hidden status=rejected reason=not_a_flag value=", v)
+  in 0 end
+end
+
 implement doc_is_line_hidden(d, line) =
   case+ d of
   | @DOC(s) => let
-      val h = fold_region_line_hidden(s.hidden, line)
+      val h = hidden_flag(fold_region_line_hidden(s.hidden, line))
     in
       fold@(d); h
     end
@@ -79,7 +91,7 @@ implement doc_is_line_hidden(d, line) =
 implement doc_line_region(d, line) =
   case+ d of
   | @DOC(s) => let
-      val idx = fold_region_of_line(s.regions, line)
+      val idx = stored_ref("region_of_line", fold_region_of_line(s.regions, line))
     in
       fold@(d); idx
     end
@@ -87,7 +99,7 @@ implement doc_line_region(d, line) =
 implement doc_region_count(d) =
   case+ d of
   | @DOC(s) => let
-      val n = fold_region_count(s.regions)
+      val n = stored_nat("region_count", fold_region_count(s.regions))
     in
       fold@(d); n
     end

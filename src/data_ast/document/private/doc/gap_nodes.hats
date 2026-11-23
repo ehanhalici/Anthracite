@@ -49,6 +49,27 @@ in
   if k > 0 then k else 0
 end
 
+(* A stored word read back as a natural number / as a node index or ~1 (none). The
+   code that writes these words never stores anything below the range; if one ever
+   does, it is reported and read as 0 / as none, never passed on as a valid value. *)
+fun stored_nat(what: string, v: int): [n:nat] int(n) = let
+  val k = airlock_int(v)
+in
+  if k >= 0 then k
+  else let
+    val () = println!("event=stored_value status=rejected reason=negative field=", what, " value=", v)
+  in 0 end
+end
+
+fun stored_ref(what: string, v: int): [r:int | r >= ~1] int(r) = let
+  val k = airlock_int(v)
+in
+  if k >= ~1 then k
+  else let
+    val () = println!("event=stored_value status=rejected reason=below_none field=", what, " value=", v)
+  in ~1 end
+end
+
 (* ---- the gap ---- *)
 fun gap_make{w:nat}(want: int(w)): GapOf(0, 0) = let
   val b = bufn_make(want + 1)

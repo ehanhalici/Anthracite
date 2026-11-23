@@ -28,12 +28,12 @@ fun advance{n,t:nat}{l:nat | l <= t}{left:nat} .<left>. (left: int(left),d: !Doc
     | ~None_vt() => start
     | ~Some_vt(p) => advance(left-1,d,l,next(d,p,l),isub(count,1))
   )
-fun count{n,t:nat}{l:nat | l <= t}{left:nat} .<left>. (left: int(left),d: !DocOf(n, t),l: int(l),start: int,total: int): int =
+fun count{n,t:nat}{l:nat | l <= t}{left,c:nat} .<left>. (left: int(left),d: !DocOf(n, t),l: int(l),start: int,total: int(c)): [r:nat] int(r) =
   if left = 0 then total
   else (
     case+ text_ix(l, start) of
     | ~None_vt() => total
-    | ~Some_vt(p) => count(left-1,d,l,next(d,p,l),iadd(total,1))
+    | ~Some_vt(p) => count(left-1,d,l,next(d,p,l),total+1)
   )
 (* The bytes left from start to the limit: a start past the limit leaves none, so
    the walk ends where it stands (advance) or counts nothing (count). *)
@@ -42,7 +42,7 @@ fun advance_to{n,t:nat}{l:nat | l <= t}(d: !DocOf(n, t),l: int(l),start: int,n: 
 in
   if left >= 0 then advance(left,d,l,start,n) else start
 end
-fun count_to{n,t:nat}{l:nat | l <= t}(d: !DocOf(n, t),l: int(l),start: int): int = let
+fun count_to{n,t:nat}{l:nat | l <= t}(d: !DocOf(n, t),l: int(l),start: int): [r:nat] int(r) = let
   val left = airlock_int(isub(l,start))
 in
   if left >= 0 then count(left,d,l,start,0) else 0

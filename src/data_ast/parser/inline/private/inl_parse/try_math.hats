@@ -1,5 +1,5 @@
 fun try_math{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
 ): Option_vt(inl_end(p, en)) =
   if p + 1 < en then (
     if ieq(doc_byte_at(d, p + 1), CHAR_DOLLAR) then try_mathb(d, parent, last_sib, p, en, txt_st)
@@ -34,7 +34,7 @@ fun has_nondigit_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
   ) else false
 
 fun try_tag{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int, orig_st: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, orig_st: int
 ): Option_vt(inl_end(p, en)) =
   if p + 1 < en then (
     if is_tag_start(doc_byte_at(d, p + 1)) then (
@@ -52,7 +52,7 @@ fun try_tag{t,p,en:nat | p < en; en <= t}(
   ) else None_vt()
 
 fun try_bare_url{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
 ): Option_vt(inl_end(p, en)) =
   case+ check_url_prefix(d, p, en) of
   | ~Some_vt(pre) => let
@@ -65,7 +65,7 @@ fun try_bare_url{t,p,en:nat | p < en; en <= t}(
   | ~None_vt() => None_vt()
 
 fun dispatch_escape{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
 ): Option_vt(inl_end(p, en)) =
   if p + 1 < en then (
     if is_ascii_punct(doc_byte_at(d, p + 1)) then let
@@ -79,7 +79,7 @@ fun dispatch_escape{t,p,en:nat | p < en; en <= t}(
 
 (* "!": "![[" embeds, "![" is an image, anything else is plain text. *)
 fun dispatch_bang{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int, depth: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, depth: int
 ): Option_vt(inl_end(p, en)) =
   if p + 1 < en then (
     if ieq(doc_byte_at(d, p + 1), CHAR_LBRACKET) then (
@@ -92,7 +92,7 @@ fun dispatch_bang{t,p,en:nat | p < en; en <= t}(
 
 (* "[": "[[" is a wiki link, "[" a link. *)
 fun dispatch_lbracket{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int, depth: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, depth: int
 ): Option_vt(inl_end(p, en)) =
   if p + 1 < en then (
     if ieq(doc_byte_at(d, p + 1), CHAR_LBRACKET) then try_wiki(d, parent, last_sib, p, en, txt_st, false, 2)
@@ -106,7 +106,7 @@ fun dispatch_lbracket{t,p,en:nat | p < en; en <= t}(
 (* Three delimiters at p: italic around bold, closed by the run of three. Without
    such a closer the caller reads them as a pair and a rest. *)
 fun parse_delim3{t,p,en:nat | p + 3 <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int,
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int,
   depth: int, ch: int, flags: int
 ): Option_vt(inl_end(p, en)) = let
   val inner_st = p + 3
@@ -125,7 +125,7 @@ in
       in
         if ige(bd, 0) then let
           val b1 = doc_node_add(d, KMark, p + 1, inner_st, bd, ~1, 0, 0)
-          var ch_sib: int = b1
+          var ch_sib: NodeRef = b1
           val () = inl_parse_depth(d, bd, inner_st, c_pos, iadd(depth, 1), ch_sib)
           val _ = doc_node_add(d, KMark, c_pos, c_pos + 2, bd, ch_sib, 0, 0)
           val () = doc_node_close(d, bd, c_pos + 2, inner_st, c_pos)
@@ -139,7 +139,7 @@ in
 end
 
 fun delim_triple_or_pair{t,p,en:nat | p + 2 <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int,
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int,
   depth: int, ch: int, k2: NodeKind, flags: int
 ): Option_vt(inl_end(p, en)) =
   if p + 2 < en then (
@@ -152,7 +152,7 @@ fun delim_triple_or_pair{t,p,en:nat | p + 2 <= en; en <= t}(
 
 (* A doubled delimiter (bold/strike/highlight) or, for * and _, a single one. *)
 fun dispatch_delim{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int,
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int,
   depth: int, ch: int, k2: NodeKind, k1: NodeKind, flags: int, single_ok: bool
 ): Option_vt(inl_end(p, en)) =
   if p + 1 < en then (
@@ -167,7 +167,7 @@ fun dispatch_delim{t,p,en:nat | p < en; en <= t}(
    the chain is a dispatch on b; a construct that declines leaves the scan one
    byte on. *)
 fun dispatch_syntax{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), depth: int,
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), depth: int,
   txt_st: int, orig_st: int, b: int
 ): Option_vt(inl_end(p, en)) =
   if ieq(b, CHAR_BACKSLASH) then dispatch_escape(d, parent, last_sib, p, en, txt_st)
@@ -190,7 +190,7 @@ fun dispatch_syntax{t,p,en:nat | p < en; en <= t}(
 (* One byte or one construct per step: a construct ends strictly after p (the
    type of its result), or the scan moves one byte on, so en - p falls. *)
 fun scan_inlines_at{t:nat}{p,en:nat | p <= en; en <= t} .<en-p>. (
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _,
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _,
   p: int(p), en: int(en), depth: int, txt_st: int, orig_st: int
 ): void =
   if p < en then let
@@ -202,7 +202,7 @@ fun scan_inlines_at{t:nat}{p,en:nat | p <= en; en <= t} .<en-p>. (
   end else emit_text(d, parent, last_sib, txt_st, en)
 
 fun inl_scan_depth{t,s,e:nat | s <= e; e <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, st: int(s), en: int(e), depth: int, last_sib: &int >> _
+  d: &DocText(t) >> DocText(t), parent: int, st: int(s), en: int(e), depth: int, last_sib: &NodeRef >> _
 ): void =
   if st >= en then ()
   else if ige(depth, MAX_INLINE_DEPTH) then
@@ -227,7 +227,7 @@ fun trail_id_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (d: !DocOf(n, t), s: int(s
   if e > s then (if blockid_byte(doc_byte_at(d, e - 1)) then trail_id_at(d, s, e - 1) else e) else e
 
 fun inl_parse_marked{t,s,c,w,e:nat | s < c; c < w; w <= e; e <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, st: int(s), caret: int(c), we: int(w), en: int(e), last_sib: &int >> _
+  d: &DocText(t) >> DocText(t), parent: int, st: int(s), caret: int(c), we: int(w), en: int(e), last_sib: &NodeRef >> _
 ): void = let
   val () = inl_scan_depth(d, parent, st, caret, 0, last_sib)
   val m = doc_node_add(d, KMark, caret, we, parent, last_sib, 0, 0)
@@ -254,7 +254,7 @@ implement inl_parse_depth(d, parent, st, en, depth, last_sib) =
   end
 
 implement inl_parse(d, blk_idx, st, en) = let
-  var last_sib: int = ~1
+  var last_sib: NodeRef = ~1
 in
   inl_parse_depth(d, blk_idx, st, en, 0, last_sib)
 end

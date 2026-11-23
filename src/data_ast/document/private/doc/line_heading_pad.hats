@@ -2,7 +2,14 @@ fun line_heading_pad{n,t:nat}(d: !DocOf(n, t), st: int, en: int, count: int, lh:
   val nn = doc_node_count(d)
   val [m:int] m = airlock_int(count)
 in
-  if m >= 0 then (if m <= nn then line_heading_pad_left(d, st, en, 0, m, lh, 0) else 0) else 0
+  if m >= 0 then (
+    if m <= nn then line_heading_pad_left(d, st, en, 0, m, lh, 0)
+    else let
+      val () = println!("event=heading_padding status=rejected reason=node_count_outside_table count=", count, " nodes=", nn)
+    in 0 end
+  ) else let
+    val () = println!("event=heading_padding status=rejected reason=negative_node_count count=", count)
+  in 0 end
 end
 
 implement doc_layout_heading_padding(d, start, stop, node_count, line_height) =

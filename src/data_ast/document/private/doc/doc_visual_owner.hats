@@ -7,7 +7,7 @@ implement doc_request_jump(d,line) = case+ d of | @DOC(s) => let
   val ()=s.pending_jump := line
 in fold@(d) end
 implement doc_take_jump(d) = case+ d of | @DOC(s) => let
-  val line=s.pending_jump val ()=s.pending_jump := ~1 prval ()=fold@(d)
+  val line=stored_ref("pending_jump",s.pending_jump) val ()=s.pending_jump := ~1 prval ()=fold@(d)
 in line end
 implement doc_visual_take(d) = case+ d of | @DOC(s) => let
   val rows=s.visual val ()=s.visual := None_vt() prval ()=fold@(d)
@@ -31,11 +31,11 @@ fun visual_width{b:bool}(slot: !option_vt(VisualRows,b)): int = case+ slot of
 implement doc_visual_width(d) = case+ d of | @DOC(s) => let
   val width=visual_width(s.visual) prval ()=fold@(d)
 in width end
-fun visual_count{b:bool}(slot: !option_vt(VisualRows,b),version: int,line: int): int = case+ slot of
+fun visual_count{b:bool}(slot: !option_vt(VisualRows,b),version: int,line: int): [c:nat] int(c) = case+ slot of
   | None_vt() => 0 | Some_vt(rows) => let val+ VisualRows(t,m,l,data,n,k,plans)=rows
   in if ieq(k.version,version) then (
       case+ visual_rows_line_pending(rows,line) of
-      | LineSettled() => (let val @(ok,count)=visual_rows_count(rows,line) in if ok then count else 0 end)
+      | LineSettled() => (let val @(ok,count)=visual_rows_count(rows,line) in if ok then stored_nat("visual_row_count",count) else 0 end)
       | LinePending() => 0
       | LineOutsideTable() => 0 (* no rows known for a line outside the table: the same "no count" as a pending line *)
     ) else 0 end

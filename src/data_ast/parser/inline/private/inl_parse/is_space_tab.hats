@@ -7,7 +7,7 @@ fun is_ascii_punct(b: int): bool =
   (ige(b, CHAR_LBRACE) andalso ile(b, CHAR_TILDE))
 
 fun emit_text{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, st: int, en: int
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &NodeRef >> _, st: int, en: int
 ): void =
   if igt(en, st) then let
     val node = doc_node_add(d, KText, st, en, parent, last_sib, 0, 0)
@@ -130,7 +130,7 @@ fun find_bt_run_at{n,t,p,e,len:nat | p <= e; e <= t} .<e-p>. (
   ) else None_vt()
 
 fun codespan_unclosed{t,p,en,n:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int, n: int(n)
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, n: int(n)
 ): Option_vt(inl_end(p, en)) = let
   val () = emit_text(d, parent, last_sib, txt_st, p)
   val cs = doc_node_add(d, KCodeSpan, p, en, parent, last_sib, 0, FL_ERROR)
@@ -147,7 +147,7 @@ end
 
 (* The backtick at p opens a run of n >= 1 (its end is found from p + 1). *)
 fun try_codespan{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
 ): Option_vt(inl_end(p, en)) = let
   val q = run_end_at(d, p + 1, en, CHAR_BACKTICK)
   val n = q - p
@@ -258,7 +258,7 @@ fun wiki_node_kind{nD1,tD1:nat}(is_embed: bool, d: !DocOf(nD1, tD1), st: int, en
   else (if is_embed then KEmbed else KWiki)
 
 fun wiki_unclosed{t,p,en,m:nat | p + m <= en; p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int,
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int,
   is_embed: bool, mlen: int(m)
 ): Option_vt(inl_end(p, en)) = let
   val () = emit_text(d, parent, last_sib, txt_st, p)

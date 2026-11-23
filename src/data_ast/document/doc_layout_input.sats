@@ -1,7 +1,8 @@
 staload "data_ast/document/doc.sats"
 
 fun doc_layout_ast_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line_height: int): void
-fun doc_layout_line_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), start: int, stop: int, node_count: int): int
+fun doc_layout_line_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), start: int, stop: int, node_count: int): [h:nat | h <= 1] int(h)
+(* Pixel heights: plain int, the sum of stored node heights. *)
 fun doc_layout_widget_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), start: int, stop: int, node_count: int): int
 fun doc_layout_heading_padding{nD1,tD1:nat}(d: !DocOf(nD1, tD1), start: int, stop: int, node_count: int, line_height: int): int
 fun doc_layout_store_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, y: int, step: int): void
