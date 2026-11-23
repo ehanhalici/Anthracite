@@ -6,9 +6,21 @@ staload "mem.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "font/resources/font_fixture.sats"
 
+(* Fixture bytes are stored through a 2-byte indexed scratch owner and the total
+   buf_copy_range; a write outside the buffer is a broken fixture and stops loudly. *)
 implement fixture_put16(b,p,v) = let
-  val () = buf_set(b,p,imod(idiv(v,256),256))
-in buf_set(b,iadd(p,1),imod(v,256)) end
+  val s = bufn_make(2)
+  val () = bufn_set(s,0,imod(idiv(v,256),256))
+  val () = bufn_set(s,1,imod(v,256))
+  val () = bufn_set_len(s,2)
+  val sb = buf_index_close(s)
+  val () = buf_copy_range(b,p,sb,0,2)
+  val used = buf_len(b)
+  val () = buf_set_len(b,buf_cap(b)) (* the copy is capacity-checked: compare over the whole capacity *)
+  val stored = buf_range_eq(b,p,sb,0,2)
+  val () = buf_set_len(b,used)
+  val () = buf_free(sb)
+in if stored then () else anth_die_void() end
 
 implement fixture_put32(b,p,v) = let
   val () = fixture_put16(b,p,idiv(v,WORD16_MODULUS))
