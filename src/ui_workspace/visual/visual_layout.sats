@@ -9,8 +9,9 @@ typedef VisualLineRange = @{first=int,last=int}
 (* Per-row font size and vertical metrics of one source line. *)
 typedef VisualRowStyle = @{px=int,height=int,ascent=int,top=int}
 (* Shaping inputs of one projected source line [a,b); shaped=false for lines
-   that get one trivial row (empty or outside the view range). *)
-typedef VisualLineInput = @{line=int,a=int,b=int,target=int,style=VisualRowStyle,shaped=bool}
+   that get one trivial row (empty or outside the view range). mapped=false: the line
+   start or end lies outside the projection map; no row can be made for it (a,b are not meaningful). *)
+typedef VisualLineInput = @{line=int,a=int,b=int,target=int,style=VisualRowStyle,shaped=bool,mapped=bool}
 (* Rows shaped away from the document (worker threads), indexed by source
    line: rows (VISUAL_ROW_WORDS each, absolute projected offsets), per line
    first row and row count (count ~1 = no result), paragraph analyses. *)
