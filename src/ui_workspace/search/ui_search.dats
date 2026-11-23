@@ -43,17 +43,17 @@ in result end
 
 
 
-fun refresh_files{n:nat} .<n>. (left: int(n),files: !Buf,paths: !Buf,pattern: !LiteralPattern,tabs: !Tabs,
-  file: int,hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): void =
+fun refresh_files{n,k,i:nat | i + k <= n} .<k>. (left: int(k),files: !IxFilesOf(n),paths: !Buf,pattern: !LiteralPattern,tabs: !Tabs,
+  file: int(i),hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): void =
   if left = 0 then () else if ige(rows,SEARCH_RESULT_LIMIT) then () else let
     val off=ix_file_get(files,file,IX_F_PATHOFF) val length=ix_file_get(files,file,IX_F_PATHLEN)
     var path=buf_make(length) val ()=buffer_append_range(path,paths,off,iadd(off,length))
     val result=search_append_file(path,tabs,pattern,file,hits,meta,jumps,rows) val ()=buf_free(path)
-  in refresh_files(left-1,files,paths,pattern,tabs,iadd(file,1),hits,meta,jumps,rows) end
+  in refresh_files(left-1,files,paths,pattern,tabs,file+1,hits,meta,jumps,rows) end
 macdef SEARCH_PARALLEL_POLL_MICROSECONDS = 50
 macdef SEARCH_PARALLEL_POLL_LIMIT = 2000000
 (* Waits for the workers (bounded: about 100 s), merging as chunks finish. *)
-fun refresh_parallel{n:nat} .<n>. (left: int(n),files: !Buf,paths: !Buf,query: !Buf,map: !Buf,tabs: !Tabs,
+fun refresh_parallel{n:nat} .<n>. (left: int(n),files: !IxFiles,paths: !Buf,query: !Buf,map: !Buf,tabs: !Tabs,
   pattern: !LiteralPattern,hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): void =
   if left = 0 then search_parallel_cancel() else let
     val step=search_parallel_step(files,paths,query,map,tabs,pattern,hits,meta,jumps,rows)
@@ -63,7 +63,7 @@ fun settle{n:nat} .<n>. (left: int(n)): void =
   if left = 0 then () else if ile(search_inflight(),0) then () else let
     val ()=search_parallel_settle() val _=os_pause_microseconds(SEARCH_PARALLEL_POLL_MICROSECONDS)
   in settle(left-1) end
-fun refresh_all(files: !Buf,paths: !Buf,query: !Buf,tabs: !Tabs,pattern: !LiteralPattern,
+fun refresh_all{nf:nat}(files: !IxFilesOf(nf),paths: !Buf,query: !Buf,tabs: !Tabs,pattern: !LiteralPattern,
   hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): void =
   if search_parallel_available() then let
     var map=buf_make(0) val ()=search_case_map_path(map)
@@ -73,13 +73,13 @@ fun refresh_all(files: !Buf,paths: !Buf,query: !Buf,tabs: !Tabs,pattern: !Litera
        them so this call returns with nothing of its own left in flight. *)
     val ()=settle(airlock_nat(SEARCH_PARALLEL_POLL_LIMIT))
   in buf_free(map) end
-  else refresh_files(airlock_nat(ix_file_count(files)),files,paths,pattern,tabs,0,hits,meta,jumps,rows)
+  else refresh_files(ix_file_count(files),files,paths,pattern,tabs,0,hits,meta,jumps,rows)
 fun refresh_pattern(pattern: LiteralPattern,query: !Buf,vault: !Buf,hits: &Buf >> _,meta: &Buf >> _,rows: &int >> _): void = let
-  var files=buf_make(0) var paths=buf_make(0) var jumps=buf_make(0) var truncated: int=0
+  var files: IxFiles=ix_files_make() var paths=buf_make(0) var jumps=buf_make(0) var truncated: int=0
   val ()=ix_walk_vault(vault,files,paths,truncated) val tabs=TNil()
   val ()=refresh_all(files,paths,query,tabs,pattern,hits,meta,jumps,rows)
   val ()=tabs_free(tabs) val ()=literal_pattern_free(pattern)
-  val ()=buf_free(files) val ()=buf_free(paths)
+  val ()=ix_files_free(files) val ()=buf_free(paths)
 in buf_free(jumps) end
 implement refresh_search(vault,q,hits,meta,rows) = let
   val ()=buffer_clear(hits) val ()=buffer_clear(meta) val ()=rows := 0

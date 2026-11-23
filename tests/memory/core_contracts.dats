@@ -62,25 +62,36 @@ fun test_layout_records(): int = let
   val ()=layout_dispose(b)
 in iadd(errors,check(node andalso cache)) end
 
+(* A record id of the test is parsed like any stored id; a miss reads as ~1 (never a stored value here). *)
+fun file_word{n:nat}(files: !IxFilesOf(n),fid: int,field: natLt(8)): int =
+  case+ ix_file_ix(files,fid) of
+  | ~Some_vt(i) => ix_file_get(files,i,field)
+  | ~None_vt() => ~1
+
 fun test_index_records(): int = let
-  var files: Buf=buf_make(1)
+  var files: IxFiles=ix_files_make()
   val first=ix_file_add(files,3,5,7,11,13,17,19,23)
   val second=ix_file_add(files,29,31,37,41,43,47,53,59)
   val ok=ieq(first,0) andalso ieq(second,1) andalso ieq(ix_file_count(files),2)
-    andalso ieq(buf_len(files),imul(2,IX_FILE_BYTES))
-    andalso ieq(ix_file_get(files,0,IX_F_SYMCOUNT),23)
-    andalso ieq(ix_file_get(files,1,IX_F_PATHOFF),29)
-  val ()=ix_file_set(files,1,IX_F_STATE,61)
-  val isolated=ieq(ix_file_get(files,0,IX_F_STATE),13) andalso ieq(ix_file_get(files,1,IX_F_STATE),61)
-  val ()=buf_free(files)
+    andalso ieq(file_word(files,0,IX_F_SYMCOUNT),23)
+    andalso ieq(file_word(files,1,IX_F_PATHOFF),29)
+    andalso ieq(file_word(files,2,IX_F_PATHOFF),~1)
+  val () = (case+ ix_file_ix(files,1) of
+    | ~Some_vt(i) => ix_file_set(files,i,IX_F_STATE,61)
+    | ~None_vt() => ())
+  val isolated=ieq(file_word(files,0,IX_F_STATE),13) andalso ieq(file_word(files,1,IX_F_STATE),61)
+  val ()=ix_files_free(files)
 in check(ok andalso isolated) end
 
-fun bloom_bytes{n:nat} .<n>. (remaining: int(n),b: !Buf,i: int,acc: int): int =
+fun bloom_bytes{n:nat} .<n>. (remaining: int(n),b: &Buf >> _,i: int,acc: int): int =
   if remaining > 0 then let
-    val ()=ix_bloom_set_trigram(b,0,i,CHAR_LOWER_A,CHAR_LOWER_Z)
+    val stored=ix_bloom_set_trigram(b,0,i,CHAR_LOWER_A,CHAR_LOWER_Z)
     val hit=ix_bloom_test_trigram(b,0,i,CHAR_LOWER_A,CHAR_LOWER_Z)
     val other=ix_bloom_test_trigram(b,1,i,CHAR_LOWER_A,CHAR_LOWER_Z)
-  in bloom_bytes(remaining-1,b,iadd(i,1),iadd(acc,check(hit andalso not(other)))) end else acc
+    (* A file the filter holds no bytes for is never excluded. *)
+    val absent=ix_bloom_test_trigram(b,2,i,CHAR_LOWER_A,CHAR_LOWER_Z)
+    val unstored=ix_bloom_set_trigram(b,2,i,CHAR_LOWER_A,CHAR_LOWER_Z)
+  in bloom_bytes(remaining-1,b,iadd(i,1),iadd(acc,check(stored andalso hit andalso not(other) andalso absent andalso not(unstored)))) end else acc
 
 fun test_bloom(): int = let
   var b: Buf=buf_make(1)

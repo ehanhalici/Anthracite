@@ -38,16 +38,35 @@ macdef IX_J_FILE = 0
 macdef IX_J_LINE = 1
 macdef IX_J_COL = 2
 
-fun ix_file_count(ixf: !Buf): int
-fun ix_file_get(ixf: !Buf, fid: int, field: int): int
-fun ix_file_set(ixf: !Buf, fid: int, field: int, v: int): void
-fun ix_file_add(ixf: &Buf >> _, poff: int, plen: int, sz: int, mt: int, st: int, dver: int, sfirst: int, scnt: int): int
+(* The file catalog: n records of IX_FILE_STRIDE = 8 words (32 bytes) inside the
+   capacity c, checked once where the table grows. A record id below n makes
+   every field read and write a proven access. *)
+datavtype IxFilesOf(n:int) = {c:nat | 32*n <= c} IxFiles(n) of (BufN(c), int(n))
+vtypedef IxFiles = [n:nat] IxFilesOf(n)
+fun ix_files_make(): IxFilesOf(0)
+fun ix_files_free(files: IxFiles): void
+(* Forgets every record (the storage is kept). *)
+fun ix_files_clear(files: &IxFiles >> _): void
+fun ix_file_count{n:nat}(ixf: !IxFilesOf(n)): int(n)
+(* The record count as a plain int, for callers that hold the catalog in a record field. *)
+fun ix_file_total(ixf: &IxFiles >> _): int
+(* A record id read from stored data, parsed once: None when the catalog holds
+   no such record, so the caller owns the miss. *)
+fun ix_file_ix{n:nat}(ixf: !IxFilesOf(n), fid: int): Option_vt(Ix(n))
+fun ix_file_get{n:nat}{i,f:nat | i < n; f < 8}(ixf: !IxFilesOf(n), fid: int(i), field: int(f)): int
+fun ix_file_set{n:nat}{i,f:nat | i < n; f < 8}(ixf: !IxFilesOf(n), fid: int(i), field: int(f), v: int): void
+(* Appends a record and returns its id (the previous count). *)
+fun ix_file_add(ixf: &IxFiles >> _, poff: int, plen: int, sz: int, mt: int, st: int, dver: int, sfirst: int, scnt: int): int
 
 fun ix_sym_count(ixs: !Buf): int
-fun ix_sym_get(ixs: !Buf, sid: int, field: int): int
-fun ix_sym_set(ixs: !Buf, sid: int, field: int, v: int): void
 fun ix_sym_add(ixs: &Buf >> _, fid: int, kind: int, st: int, en: int, line: int, toff: int, tlen: int, aux: int): int
 
 fun ix_bloom_ensure(ixb: &Buf >> _, nfiles: int): void
-fun ix_bloom_set_trigram(ixb: !Buf, fid: int, b0: int, b1: int, b2: int): void
-fun ix_bloom_test_trigram(ixb: !Buf, fid: int, b0: int, b1: int, b2: int): bool
+(* The filter of file fid holds BLOOM_BYTES_PER_FILE bytes. true when the bits were
+   stored; false when the filter has no bytes for that file (the file is then
+   never excluded by ix_bloom_test_trigram). *)
+fun ix_bloom_set_trigram(ixb: &Buf >> _, fid: int, b0: int, b1: int, b2: int): bool
+(* false only when the filter proves the file does not hold the trigram; true
+   when it may, and also when the filter has no bytes for the file (nothing to
+   exclude it with). *)
+fun ix_bloom_test_trigram(ixb: &Buf >> _, fid: int, b0: int, b1: int, b2: int): bool

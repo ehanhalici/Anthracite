@@ -16,8 +16,8 @@ fun free_search_bufs(hits: Buf, hmeta: Buf, scratch: Buf, imgpath: Buf): void = 
 in
 end
 
-fun free_index_bufs(ixf: Buf, ixs: Buf, ixp: Buf, ixb: Buf, ixq: Buf, hjump: Buf): void = let
-  val () = buf_free(ixf)
+fun free_index_bufs(ixf: IxFiles, ixs: Buf, ixp: Buf, ixb: Buf, ixq: Buf, hjump: Buf): void = let
+  val () = ix_files_free(ixf)
   val () = buf_free(ixs)
   val () = buf_free(ixp)
   val () = buf_free(ixb)

@@ -66,7 +66,7 @@ end
 (* The query terms are 4 words each (op, offset, length, aux) in terms, their
    text in pool. n terms fit terms (16*n <= capacity, checked once per search);
    each term's text range is checked against pool once, where it is read. *)
-fun bloom_check_term{pc:nat}(ixb: !Buf, fid: int, pool: !BufN(pc), toff: int, tlen: int): bool =
+fun bloom_check_term{pc:nat}(ixb: &Buf >> _, fid: int, pool: !BufN(pc), toff: int, tlen: int): bool =
   if ilt(tlen, 3) then true
   else let
     val o = airlock_int(toff)
@@ -78,7 +78,7 @@ fun bloom_check_term{pc:nat}(ixb: !Buf, fid: int, pool: !BufN(pc), toff: int, tl
     ) else true
   end
 
-fun bloom_check_terms_left{pc,tc,n,ti:nat | 16*n <= tc; ti <= n} .<n-ti>. (ixb: !Buf, fid: int, pool: !BufN(pc), terms: !BufN(tc), n: int(n), ti: int(ti)): bool =
+fun bloom_check_terms_left{pc,tc,n,ti:nat | 16*n <= tc; ti <= n} .<n-ti>. (ixb: &Buf >> _, fid: int, pool: !BufN(pc), terms: !BufN(tc), n: int(n), ti: int(ti)): bool =
   if ti >= n then true
   else let
     val op_c = bufn_get32(terms, 4*ti)
@@ -90,7 +90,7 @@ fun bloom_check_terms_left{pc,tc,n,ti:nat | 16*n <= tc; ti <= n} .<n-ti>. (ixb: 
     else bloom_check_terms_left(ixb, fid, pool, terms, n, ti + 1)
   end
 
-fun bloom_check_terms{pc,tc:nat}(ixb: !Buf, fid: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int): bool = let
+fun bloom_check_terms{pc,tc:nat}(ixb: &Buf >> _, fid: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int): bool = let
   val n = airlock_int(nterms)
 in
   if n >= 0 then (if 16*n <= bufn_capacity(terms) then bloom_check_terms_left(ixb, fid, pool, terms, n, 0) else true)
@@ -247,7 +247,7 @@ in
   end else (doc_free(doc); 0)
 end
 
-fun match_indexed_file{pc,tc:nat}(fid: int,tabs: !Tabs,ixf: !Buf,ixp: !Buf,pool: !BufN(pc),terms: !BufN(tc),nterms: int,
+fun match_indexed_file{n,i,pc,tc:nat | i < n}(fid: int(i),tabs: !Tabs,ixf: !IxFilesOf(n),ixp: !Buf,pool: !BufN(pc),terms: !BufN(tc),nterms: int,
   hits: &Buf >> _,hmeta: &Buf >> _,hjump: &Buf >> _,hn: &int >> _): int = let
   val offset=ix_file_get(ixf,fid,IX_F_PATHOFF)
   val size=ix_file_get(ixf,fid,IX_F_PATHLEN)
@@ -257,8 +257,8 @@ fun match_indexed_file{pc,tc:nat}(fid: int,tabs: !Tabs,ixf: !Buf,ixp: !Buf,pool:
   val ()=buf_free(path)
 in count end
 
-(* left = nfiles - fid files remain; each step visits one. *)
-fun match_files_left {k,pc,tc:nat} .<k>. (left: int(k), fid: int, tabs: !Tabs, ixf: !Buf, ixp: !Buf, ixb: !Buf, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, nfiles_hit: &int >> _, is_partial: &int >> _): void =
+(* left = n - fid files remain; each step visits one. *)
+fun match_files_left {n,k,i,pc,tc:nat | i + k <= n} .<k>. (left: int(k), fid: int(i), tabs: !Tabs, ixf: !IxFilesOf(n), ixp: !Buf, ixb: &Buf >> _, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, nfiles_hit: &int >> _, is_partial: &int >> _): void =
   if left = 0 then ()
   else if ige(hn,MAX_SEARCH_HITS) then is_partial := 1
   else let
@@ -268,14 +268,14 @@ fun match_files_left {k,pc,tc:nat} .<k>. (left: int(k), fid: int, tabs: !Tabs, i
     val ()=if eligible then let
       val count=match_indexed_file(fid,tabs,ixf,ixp,pool,terms,nterms,hits,hmeta,hjump,hn)
     in if igt(count,0) then nfiles_hit := iadd(nfiles_hit,1) else () end else ()
-  in match_files_left(left-1,iadd(fid,1),tabs,ixf,ixp,ixb,pool,terms,nterms,
+  in match_files_left(left-1,fid+1,tabs,ixf,ixp,ixb,pool,terms,nterms,
     hits,hmeta,hjump,hn,nfiles_hit,is_partial) end
 
-fun match_indexed(tabs: !Tabs, nfiles: int, ixf: !Buf, ixp: !Buf, ixb: !Buf, pool: &Buf >> _, terms: &Buf >> _, nterms: int,
+fun match_indexed{n:nat}(tabs: !Tabs, ixf: !IxFilesOf(n), ixp: !Buf, ixb: &Buf >> _, pool: &Buf >> _, terms: &Buf >> _, nterms: int,
   hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, nfiles_hit: &int >> _, is_partial: &int >> _): void = let
   val () = buf_index_var(pool)
   val () = buf_index_var(terms)
-  val () = match_files_left(airlock_nat(imax(0, nfiles)), 0, tabs, ixf, ixp, ixb, pool, terms, nterms, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
+  val () = match_files_left(ix_file_count(ixf), 0, tabs, ixf, ixp, ixb, pool, terms, nterms, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
   val () = buf_unindex_var(terms)
 in buf_unindex_var(pool) end
 
@@ -283,10 +283,9 @@ implement ix_match_search(q, vault, tabs, ixf, ixs, ixp, ixb, hits, hmeta, hjump
   var pool = buf_make(IX_MATCH_SEARCH_POOL_INITIAL_BYTES)
   var terms = buf_make(IX_MATCH_SEARCH_TERMS_INITIAL_BYTES)
   val nterms = ix_query_parse(q, pool, terms)
-  val nfiles = ix_file_count(ixf)
 in
   if igt(nterms, 0) then let
-    val () = match_indexed(tabs, nfiles, ixf, ixp, ixb, pool, terms, nterms, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
+    val () = match_indexed(tabs, ixf, ixp, ixb, pool, terms, nterms, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
     val () = buf_free(pool)
     val () = buf_free(terms)
   in

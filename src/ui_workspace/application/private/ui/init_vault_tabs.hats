@@ -37,7 +37,7 @@ end
 fun reset_index_state(s: &App_record >> _): void = let
   val ()=search_job_clear(s) val ()=s.search_catalog_ready := false
   val ()=buffer_clear(s.query) val ()=buffer_clear(s.hits) val ()=buffer_clear(s.hmeta) val ()=s.hn := 0
-  val () = buffer_clear(s.ixf); val () = buffer_clear(s.ixs); val () = buffer_clear(s.ixp)
+  val () = ix_files_clear(s.ixf); val () = buffer_clear(s.ixs); val () = buffer_clear(s.ixp)
   val () = buffer_clear(s.ixb); val () = buffer_clear(s.ixq); val () = buffer_clear(s.hjump)
   val () = s.jump_line := ~1; val () = s.jump_col := ~1; val () = s.jump_fid := ~1
   val () = s.scope := 0; val () = s.hscroll := 0; val () = s.search_state := 0
@@ -239,7 +239,7 @@ in @{
   tree= buf_make(APP_RECORD_MAKE_TREE_INITIAL_BYTES), tmeta= buf_make(APP_RECORD_MAKE_TMETA_INITIAL_BYTES),
   topen= buf_make(APP_RECORD_MAKE_TOPEN_INITIAL_BYTES), tn= 0, treescroll= 0,
   hits= buf_make(APP_RECORD_MAKE_HITS_INITIAL_BYTES), hmeta= buf_make(APP_RECORD_MAKE_HMETA_INITIAL_BYTES), hn= 0,
-  ixf= buf_make(APP_RECORD_MAKE_IXF_INITIAL_BYTES), ixs= buf_make(APP_RECORD_MAKE_IXS_INITIAL_BYTES),
+  ixf= ix_files_make(), ixs= buf_make(APP_RECORD_MAKE_IXS_INITIAL_BYTES),
   ixp= buf_make(APP_RECORD_MAKE_IXP_INITIAL_BYTES), ixb= buf_make(APP_RECORD_MAKE_IXB_INITIAL_BYTES),
   ixq= buf_make(APP_RECORD_MAKE_IXQ_INITIAL_BYTES), hjump= buf_make(APP_RECORD_MAKE_HJUMP_INITIAL_BYTES),
   jump_line= ~1, jump_col= ~1, jump_fid= ~1, scope= 0, hscroll= 0, search_state= 0, search_nfiles= 0,

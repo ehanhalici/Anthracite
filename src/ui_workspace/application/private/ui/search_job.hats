@@ -18,7 +18,7 @@ fun search_results_clear(s: &App_record >> _): void = let
 in s.search_nfiles := 0 end
 fun search_catalog_prepare(s: &App_record >> _): void =
   if s.search_catalog_ready then () else let
-    val ()=buffer_clear(s.ixf) val ()=buffer_clear(s.ixp) var truncated: int=0
+    val ()=ix_files_clear(s.ixf) val ()=buffer_clear(s.ixp) var truncated: int=0
     val ()=ix_walk_vault(s.vault,s.ixf,s.ixp,truncated)
     val ()=s.search_skipped := igt(truncated,0)
   in s.search_catalog_ready := true end
@@ -46,16 +46,21 @@ fun append_search_document{n:nat} .<n>. (tabs: !TabList(n),index: int,pattern: !
       val result=search_append_matches(source,path,pattern,0,hits,meta,jumps,rows)
       val ()=buf_free(source)
     in result end
-fun append_search_file(files: !Buf,paths: !Buf,tabs: !Tabs,pattern: !LiteralPattern,file: int,
-  hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult = let
-  val offset=ix_file_get(files,file,IX_F_PATHOFF)
-  val length=ix_file_get(files,file,IX_F_PATHLEN)
-  var path=buf_make(length) val ()=buffer_append_range(path,paths,offset,iadd(offset,length))
-  val result=search_append_file(path,tabs,pattern,file,hits,meta,jumps,rows)
-  val ()=buf_free(path)
-in result end
+(* The cursor is a record id: parsed once, a record the catalog does not hold is a
+   file that was not searched (truncated, so the run ends as partial). *)
+fun append_search_file{n:nat}(files: !IxFilesOf(n),paths: !Buf,tabs: !Tabs,pattern: !LiteralPattern,file: int,
+  hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult =
+  case+ ix_file_ix(files,file) of
+  | ~Some_vt(i) => let
+      val offset=ix_file_get(files,i,IX_F_PATHOFF)
+      val length=ix_file_get(files,i,IX_F_PATHLEN)
+      var path=buf_make(length) val ()=buffer_append_range(path,paths,offset,iadd(offset,length))
+      val result=search_append_file(path,tabs,pattern,file,hits,meta,jumps,rows)
+      val ()=buf_free(path)
+    in result end
+  | ~None_vt() => @{matches=0,truncated=true}
 fun search_with_pattern{b:bool}(slot: !option_vt(LiteralPattern,b),scope: int,document: int,file: int,
-  files: !Buf,paths: !Buf,tabs: !Tabs,hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult =
+  files: !IxFiles,paths: !Buf,tabs: !Tabs,hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult =
   case+ slot of | None_vt() => @{matches=0,truncated=true} | Some_vt(pattern) =>
     if ieq(scope,SEARCH_SCOPE_DOCUMENT) then append_search_document(tabs,document,pattern,hits,meta,jumps,rows)
     else append_search_file(files,paths,tabs,pattern,file,hits,meta,jumps,rows)
@@ -65,9 +70,11 @@ fun search_process_one(s: &App_record >> _): void = let
   val ()=if result.truncated then s.search_skipped := true else ()
   val ()=if igt(result.matches,0) then s.search_nfiles := iadd(s.search_nfiles,1) else ()
 in s.search_cursor := iadd(s.search_cursor,1) end
+fun search_total(s: &App_record >> _): int =
+  if ieq(s.scope,SEARCH_SCOPE_DOCUMENT) then 1 else ix_file_total(s.ixf)
 fun search_drain{n:nat} .<n>. (left: int(n),s: &App_record >> _,deadline: lint): void =
   if left = 0 then () else let
-    val total=if ieq(s.scope,SEARCH_SCOPE_DOCUMENT) then 1 else ix_file_count(s.ixf)
+    val total=search_total(s)
   in if ige(s.search_cursor,total) orelse ige(s.hn,SEARCH_RESULT_LIMIT) then
     s.search_state := (if s.search_skipped orelse ige(s.hn,SEARCH_RESULT_LIMIT) then SEARCH_PARTIAL else SEARCH_IDLE)
     else if mono_ns() >= deadline then () else let val ()=search_process_one(s)
@@ -77,7 +84,7 @@ fun search_refresh_document(s: &App_record >> _): void =
     val index=pane_of(s.focus,s.active,s.righti) val current=search_doc_stamp_of(s.tabs,index)
     val changed=current.document <> s.search_source.document orelse ine(current.generation,s.search_source.generation)
   in if changed then search_job_begin(s) else () end else ()
-fun search_parallel_with{b:bool}(slot: !option_vt(LiteralPattern,b),files: !Buf,paths: !Buf,query: !Buf,map: !Buf,
+fun search_parallel_with{b:bool}(slot: !option_vt(LiteralPattern,b),files: !IxFiles,paths: !Buf,query: !Buf,map: !Buf,
   tabs: !Tabs,hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchMerged = case+ slot of
   | None_vt() => let val ()=search_parallel_cancel() in @{files=0,matched=0,truncated=true,done=true} end
   | Some_vt(pattern) => search_parallel_step(files,paths,query,map,tabs,pattern,hits,meta,jumps,rows)

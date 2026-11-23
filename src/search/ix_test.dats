@@ -81,9 +81,11 @@ end
 fun test_bloom_trigram(): bool = let
   var ixb = buf_make(TEST_BLOOM_TRIGRAM_IXB_INITIAL_BYTES)
   val () = ix_bloom_ensure(ixb, 1)
-  val () = ix_bloom_set_trigram(ixb, 0, 97, 110, 116)
-  val ok1 = ix_bloom_test_trigram(ixb, 0, 97, 110, 116)
-  val ok2 = not(ix_bloom_test_trigram(ixb, 0, 120, 121, 122))
+  val stored = ix_bloom_set_trigram(ixb, 0, 97, 110, 116)
+  val hit = ix_bloom_test_trigram(ixb, 0, 97, 110, 116)
+  val miss = ix_bloom_test_trigram(ixb, 0, 120, 121, 122)
+  val ok1 = stored andalso hit
+  val ok2 = not(miss)
   val () = buf_free(ixb)
 in
   ok1 andalso ok2
@@ -106,7 +108,7 @@ in
   c1 andalso c2 andalso igt(p, 0)
 end
 
-fun setup_test_index(path: !Buf, text: string, ixf: &Buf >> _, ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _): void = let
+fun setup_test_index(path: !Buf, text: string, ixf: &IxFiles >> _, ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _): void = let
   var body = buf_make(SETUP_TEST_INDEX_BODY_INITIAL_BYTES)
   val () = buffer_append_string(body, text)
   val blen = buf_len(body)
@@ -127,7 +129,7 @@ end
 fun test_search_match(root: string): bool = let
   val path = selftest_fixture_path(root, "test_match.md")
   val text = "# Proje\nBu belgede #onemli etiket ve [[Notlar]] var.\nAyrica İSTANBUL sehri.\n"
-  var ixf = buf_make(TEST_SEARCH_MATCH_IXF_INITIAL_BYTES); var ixs = buf_make(TEST_SEARCH_MATCH_IXS_INITIAL_BYTES); var ixp = buf_make(TEST_SEARCH_MATCH_IXP_INITIAL_BYTES); var ixb = buf_make(TEST_SEARCH_MATCH_IXB_INITIAL_BYTES)
+  var ixf: IxFiles = ix_files_make(); var ixs = buf_make(TEST_SEARCH_MATCH_IXS_INITIAL_BYTES); var ixp = buf_make(TEST_SEARCH_MATCH_IXP_INITIAL_BYTES); var ixb = buf_make(TEST_SEARCH_MATCH_IXB_INITIAL_BYTES)
   val () = setup_test_index(path, text, ixf, ixs, ixp, ixb)
   var hits = buf_make(TEST_SEARCH_MATCH_HITS_INITIAL_BYTES); var hmeta = buf_make(TEST_SEARCH_MATCH_HMETA_INITIAL_BYTES); var hjump = buf_make(TEST_SEARCH_MATCH_HJUMP_INITIAL_BYTES)
   var q = buf_make(TEST_SEARCH_MATCH_BUFFER_INITIAL_BYTES)
@@ -136,7 +138,7 @@ fun test_search_match(root: string): bool = let
   var vault = buf_make(TEST_SEARCH_MATCH_VAULT_INITIAL_BYTES); val dummy_tabs = TNil()
   val () = ix_match_search(q, vault, dummy_tabs, ixf, ixs, ixp, ixb, hits, hmeta, hjump, hn, nfiles, partial)
   val ok = igt(hn, 0)
-  val () = (tabs_free(dummy_tabs); buf_free(path); buf_free(ixf); buf_free(ixs); buf_free(ixp))
+  val () = (tabs_free(dummy_tabs); buf_free(path); ix_files_free(ixf); buf_free(ixs); buf_free(ixp))
   val () = (buf_free(ixb); buf_free(hits); buf_free(hmeta); buf_free(hjump); buf_free(q); buf_free(vault))
 in
   ok

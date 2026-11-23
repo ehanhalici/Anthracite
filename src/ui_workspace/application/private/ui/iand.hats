@@ -18,7 +18,7 @@ vtypedef App_record = @{
   prompt= PromptKind, promptb= Buf, query= Buf, qfocus= Toggle,
   tree= Buf, tmeta= Buf, topen= Buf, tn= int, treescroll= int,
   hits= Buf, hmeta= Buf, hn= int,
-  ixf= Buf, ixs= Buf, ixp= Buf, ixb= Buf, ixq= Buf, hjump= Buf,
+  ixf= IxFiles, ixs= Buf, ixp= Buf, ixb= Buf, ixq= Buf, hjump= Buf,
   jump_line= int, jump_col= int, jump_fid= int,
   scope= int, hscroll= int, search_state= int, search_nfiles= int,
   search_pattern= Option_vt(LiteralPattern), search_cursor= int, search_document= int,
