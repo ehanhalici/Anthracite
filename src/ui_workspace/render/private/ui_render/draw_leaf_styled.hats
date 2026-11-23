@@ -37,6 +37,8 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(r: !Rend, d: !DocOf(nD1, 
     val hh = imax(h, lh)
     val () = rend_rect(r, x0, y, imax(0, isub(iadd(colx, colw), x0)), hh, callout_tint(d, i))
   in rend_rect(r, x0, y, 3, hh, callout_color(d, i)) end
+  else if is_kind(k, KFm) then
+    rend_rect(r, colx, y, colw, imax(h, lh), col_surface())
   else if is_kind(k, KCode) orelse is_kind(k, KMathBlock) then let
     val fl = doc_node_flags_at(d, i)
     val () = rend_rect(r, colx, y, colw, imax(h, lh), col_codebg())

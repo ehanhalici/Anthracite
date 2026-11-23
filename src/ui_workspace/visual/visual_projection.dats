@@ -31,6 +31,7 @@ macdef MASK_BULLET = 2
 macdef MASK_CAPITAL = 3
 macdef MASK_INDENT = 4
 macdef MASK_RULE = 5
+macdef MASK_DOT = 6
 (* A pad entry holds the count of spaces (or of "─" when PAD_DASH is added)
    emitted before its byte; a count past PAD_MAX is cut to it. *)
 macdef PAD_MAX = 120
@@ -415,6 +416,28 @@ fun apply_callout_prefix_mask{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), mask: &Bu
         in if a <= b then indent_markers(d, mask, a, b, 0) else () end else ()
       end else ()
 
+(* A front matter list item "- x" reads as " x": the dash is hidden.
+   at_start says the scan is at the start of a line (only blanks so far). *)
+fun hide_yaml_dashes{n,t:nat}{p,e:nat | p <= e} .<e-p>. (
+  d: !DocOf(n, t), mask: &Buf >> _, p: int(p), e: int(e), at_start: bool
+): void =
+  if p < e then (
+    case+ doc_byte_in(d, p, e) of
+    | ~None_vt() => ()
+    | ~Some_vt(b) =>
+        if ieq(b, CHAR_LF) then hide_yaml_dashes(d, mask, p + 1, e, true)
+        else if at_start andalso is_blank_byte(b) then hide_yaml_dashes(d, mask, p + 1, e, true)
+        else if at_start andalso ieq(b, CHAR_MINUS) andalso (case+ doc_byte_in(d, p + 1, e) of ~Some_vt(c) => is_blank_byte(c) | ~None_vt() => false) then let
+          val () = mask_fill(mask, p, p + 1, 0)
+        in hide_yaml_dashes(d, mask, p + 1, e, false) end
+        else hide_yaml_dashes(d, mask, p + 1, e, false)
+  ) else ()
+
+fun hide_yaml_dashes_dyn{n,t:nat}(d: !DocOf(n, t), mask: &Buf >> _, s: int, e: int): void = let
+  val [p:int] p = airlock_nat(s)
+  val [q:int] q = airlock_nat(e)
+in if p <= q then hide_yaml_dashes(d, mask, p, q, true) else () end
+
 fun apply_preview_node_mask{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), mask: &Buf >> _, i: int(i), st: int, en: int): void = let
   val k = doc_node_kind_at(d, i)
   val () = apply_callout_prefix_mask(d, mask, i, st)
@@ -425,6 +448,13 @@ in
     mask_fill(mask, st, iadd(st, 1), MASK_BULLET)
   else if is_kind(k, KEscape) andalso ige(st, 0) andalso ilt(st, en) then
     mask_fill(mask, st, iadd(st, 1), 0)
+  else if is_kind(k, KRaw) andalso is_kind(parent_kind_of(d, i), KFm) andalso ige(st, 0) andalso ilt(st, en) then
+    hide_yaml_dashes_dyn(d, mask, st, en)
+  else if is_kind(k, KFn) andalso is_kind(parent_kind_of(d, i), KFndef) andalso ige(st, 0) andalso ilt(iadd(st, 3), en) then let
+    (* "[^1]:" reads as "1.". *)
+    val () = mask_fill(mask, st, iadd(st, 2), 0)
+    val () = mask_fill(mask, isub(en, 2), isub(en, 1), 0)
+  in mask_fill(mask, isub(en, 1), en, MASK_DOT) end
   else if is_table_pipe_mark(d, i) andalso ige(st, 0) andalso ilt(st, en) then
     mask_fill(mask, st, iadd(st, 1), MASK_RULE)
   else if is_kind(k, KInfo) andalso is_kind(parent_kind_of(d, i), KCalloutHead) andalso ige(st, 0) andalso ilt(st, en) then
@@ -504,7 +534,7 @@ fun emit_pad{c:nat}(text: &BufN(c) >> BufN(c2), at: int, entry: int): #[c2:nat] 
   end
 
 (* One source byte as the mask says: hidden (0, but a line feed stays), kept,
-   a bullet, a capital, the nesting indent or a table rule. *)
+   a bullet, a capital, the nesting indent, a table rule or a full stop. *)
 fun emit_byte{c:nat}(text: &BufN(c) >> BufN(c2), at: int, m: int, byte: int): #[c2:nat] int = let
   val [a:int] a = airlock_nat(at)
   val () = bufn_reserve(text, a + 3)
@@ -512,6 +542,9 @@ in
   if ieq(m, MASK_BULLET) then emit_bullet(text, a)
   else if ieq(m, MASK_RULE) then emit_rule(text, a)
   else if ieq(m, MASK_INDENT) then emit_spaces(text, a, 2)
+  else if ieq(m, MASK_DOT) then let
+    val () = bufn_set(text, a, CHAR_DOT)
+  in a + 1 end
   else if ieq(m, MASK_CAPITAL) then let
     val () = bufn_set(text, a, (if ige(byte, CHAR_LOWER_A) andalso ile(byte, CHAR_LOWER_A + 25) then isub(byte, 32) else byte))
   in a + 1 end

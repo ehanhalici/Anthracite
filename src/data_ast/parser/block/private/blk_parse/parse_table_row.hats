@@ -163,9 +163,9 @@ fun try_frontmatter{t,cur,nxt,le:nat | cur < nxt; nxt <= t; cur <= le; le <= t}(
     | ~Some_vt(cs) => let
         val fm = add_child_node(d, stk, KFm, 0, c_en, 0, 0)
         val () = if ige(fm, 0) then let
-          val m1 = doc_node_add(d, KMark, 0, 3, fm, ~1, 0, 0)
+          val m1 = doc_node_add(d, KMark, 0, 3, fm, ~1, 0, FL_LINE_HIDDEN)
           val raw = (if igt(c_st, nxt) then doc_node_add(d, KRaw, nxt, isub(c_st, 1), fm, m1, 0, 0) else m1)
-          val _ = doc_node_add(d, KMark, c_st, c_en, fm, raw, 0, 0)
+          val _ = doc_node_add(d, KMark, c_st, c_en, fm, raw, 0, FL_LINE_HIDDEN)
           val () = doc_node_close(d, fm, c_en, nxt, isub(c_st, 1))
         in
         end else ()
