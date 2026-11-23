@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
@@ -23,4 +24,4 @@ fun one(map: !PropertyMap(3),plan: !ArabicMaskPlan,index: int): int = let
 in errors end
 fun cases{n:nat} .<n>. (n: int(n),map: !PropertyMap(3),plan: !ArabicMaskPlan,index: int,acc: int): int =
   if n = 0 then acc else cases(n-1,map,plan,iadd(index,1),iadd(acc,one(map,plan,index)))
-implement arabic_test_rules(map,plan) = cases(216,map,plan,0,0)
+implement arabic_test_rules(map,plan) = test_errors_nat(cases(216,map,plan,0,0))

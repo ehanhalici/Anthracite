@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
@@ -26,11 +27,11 @@ fun check(map: !PropertyMap(3),plan: !ArabicMaskPlan,source: !Buf,expected: !Buf
     val errors=arabic_test_check(run,text,expected)
     val ()=glyph_run_dispose(run) and ()=scalar_dispose(text)
   in errors end
-implement arabic_test_stress(map,plan) = let
+implement arabic_test_stress(map,plan) = test_errors_nat(let
   val source=bufn_make(WORD16_MODULUS) and expected=buf_make(65544)
   val ()=fill(WORD16_SIGN_BIT,source,expected,0)
   val source=buf_index_close(source)
   val ()=buf_fill(source) and ()=buf_fill(expected)
   val errors=check(map,plan,source,expected)
   val ()=buf_free(source) and ()=buf_free(expected)
-in errors end
+in errors end)

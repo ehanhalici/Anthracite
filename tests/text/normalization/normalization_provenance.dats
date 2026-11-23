@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -114,5 +115,5 @@ in case+ result of
       val () = scalar_dispose(text)
     in errors end end
 
-implement normalization_provenance_contracts(data) =
-  turkish(data) + arabic(data) + hangul(data) + decomposed(data) + long_marks(data)
+implement normalization_provenance_contracts(data) = test_errors_nat(
+  turkish(data) + arabic(data) + hangul(data) + decomposed(data) + long_marks(data))

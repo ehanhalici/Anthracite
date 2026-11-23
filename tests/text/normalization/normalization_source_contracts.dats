@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -76,10 +77,10 @@ fun expansion_overflow(): int = let
   val () = normalization_draft_dispose(draft)
 in if accepted then 1 else 0 end
 
-implement normalization_source_contracts() =
+implement normalization_source_contracts() = test_errors_nat(
   rejected("0041;A;Lu;999;L;0042;;;;N;;;;;\n")
   + rejected("0041;A;Lu;0;L;<unknown> 0042;;;;N;;;;;\n")
   + rejected("0041;A;Lu;0;L;<font> D800;;;;N;;;;;\n")
   + rejected("0041;A;Lu;0;L;ZZZZ;;;;N;;;;;\n")
   + rejected("AC00;HANGUL;Lo;0;L;0042;;;;N;;;;;\n")
-  + cycle() + expansion_chain() + expansion_overflow()
+  + cycle() + expansion_chain() + expansion_overflow())

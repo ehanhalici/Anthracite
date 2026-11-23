@@ -1,6 +1,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
@@ -19,9 +20,9 @@ fun accepted(fields: ArabicMaskFields): int = case+ arabic_mask_plan(fields) of
   in if ok then 0 else 1 end
 fun boundary(): int = case+ arabic_boundary_of(JoinTransparent()) of
   | ~None_vt() => 0 | ~Some_vt(b) => 1
-implement arabic_test_masks() = boundary()+
+implement arabic_test_masks() = test_errors_nat(boundary()+
   accepted(@{initial=0u,medial=0u,final=0u,isolated=0u})+
   accepted(@{initial=2147483648u,medial=1u,final=2u,isolated=4u})+
   rejected(@{initial=1u,medial=1u,final=4u,isolated=8u})+
   rejected(@{initial=3u,medial=4u,final=8u,isolated=16u})+
-  rejected(@{initial=1u,medial=2u,final=4u,isolated=4u})
+  rejected(@{initial=1u,medial=2u,final=4u,isolated=4u}))

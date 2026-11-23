@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
@@ -84,8 +85,8 @@ fun hangul_override(): int = let
   val () = write_hangul(bytes,row)
 in rejected(buf_index_close(bytes)) end
 
-implement normalization_blob_contracts(path) =
+implement normalization_blob_contracts(path) = test_errors_nat(
   all_truncations(path) + check_corruption(path,VersionCorruption()) + check_corruption(path,SizeCorruption())
   + check_corruption(path,KindCorruption()) + check_corruption(path,FlagCorruption())
   + check_corruption(path,RangeCorruption()) + check_corruption(path,ScalarCorruption())
-  + check_corruption(path,CycleCorruption()) + check_corruption(path,ExpansionCorruption()) + hangul_override()
+  + check_corruption(path,CycleCorruption()) + check_corruption(path,ExpansionCorruption()) + hangul_override())
