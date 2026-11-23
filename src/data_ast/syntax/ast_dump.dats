@@ -28,7 +28,7 @@ implement kind_name(k) = case+ k of
 implement kind_is_leaf(k) = case+ k of
   | KText() => true | KMark() => true | KRaw() => true | KInfo() => true
   | KEscape() => true | KTag() => true | KTask() => true | KFn() => true
-  | KUrl() => true | KHtmlInline() => true | KBreak() => true | KBlockId() => true
+  | KUrl() => true | KBreak() => true | KBlockId() => true
   | KTableDelim() => true | KLinkDest() => true | KLinkTitle() => true
   | KWikiTarget() => true | KWikiHeading() => true | KWikiBlock() => true | KWikiAlias() => true
   | KHr() => true | KHtmlBlock() => true | KDirective() => true | KNone() => true
@@ -41,7 +41,7 @@ implement kind_is_leaf(k) = case+ k of
   | KImage() => false | KBold() => false | KItalic() => false | KStrike() => false
   | KLink() => false | KCodeSpan() => false | KComment() => false | KCallout() => false
   | KCalloutHead() => false | KTableRow() => false | KTableCell() => false | KFnInline() => false
-  | KMathBlock() => false
+  | KMathBlock() => false | KHtmlInline() => false
 
 implement kind_is_container(k) = not(kind_is_leaf(k))
 

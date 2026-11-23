@@ -87,6 +87,13 @@ fun lor_int(a: int, b: int): int =
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
+(* The style bits a node's flags carry: the HTML tags u, kbd, sub, sup and the
+   footnote marker (a superscript). *)
+fun flag_style_bit(fl: int, flag: int, bit: int): int = if iand(fl, flag) != 0 then bit else 0
+fun flag_style(fl: int): int =
+  lor_int(lor_int(flag_style_bit(fl, FL_UNDERLINE, STYLE_UNDER), flag_style_bit(fl, FL_KBD, STYLE_CODE)),
+          lor_int(flag_style_bit(fl, FL_SUB, STYLE_SUB), flag_style_bit(fl, FL_SUP, STYLE_SUP)))
+
 fun ast_style_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), nn: int(n), cur: int, acc: int): int =
   if left = 0 then acc else (
     if cur < 0 then acc
@@ -96,7 +103,7 @@ fun ast_style_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), nn: int
       | ~Some_vt(c) => let
           val k = doc_node_kind_at(d, c)
           val fl = doc_node_flags_at(d, c)
-          val bit = style_bit(k)
+          val bit = lor_int(style_bit(k), flag_style(fl))
           val err_bit = (if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
           val p = doc_node_parent_at(d, c)
           val n_acc = lor_int(acc, lor_int(bit, err_bit))
@@ -115,8 +122,9 @@ in
   | ~Some_vt(k) => let
       val self_fl = doc_node_flags_at(d, k)
       val init_err = (if iand(self_fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
+      val init = lor_int(init_err, lor_int(flag_style(self_fl), style_bit(doc_node_kind_at(d, k))))
     in
-      ast_style_left(nn + 1, d, nn, doc_node_parent_at(d, k), init_err)
+      ast_style_left(nn + 1, d, nn, doc_node_parent_at(d, k), init)
     end
 end
 

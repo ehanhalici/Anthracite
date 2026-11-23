@@ -10,8 +10,12 @@ fun is_tag_char(b: int): bool =
   (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z)) orelse (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_Z)) orelse
   (ige(b, CHAR_ZERO) andalso ile(b, CHAR_NINE)) orelse ieq(b, CHAR_UNDERSCORE) orelse ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_SLASH)
 
+fun is_digit_byte(b: int): bool = ige(b, CHAR_ZERO) andalso ile(b, CHAR_NINE)
+
+(* A tag starts with a letter, a digit or an underscore. *)
 fun is_tag_start(b: int): bool =
-  (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z)) orelse (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_Z)) orelse ieq(b, CHAR_UNDERSCORE)
+  (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z)) orelse (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_Z)) orelse
+  is_digit_byte(b) orelse ieq(b, CHAR_UNDERSCORE)
 
 (* The end of the run of tag characters from p: p <= q <= e. *)
 fun scan_tag_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
@@ -21,6 +25,14 @@ fun scan_tag_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     if is_tag_char(doc_byte_at(d, p)) then scan_tag_end_at(d, p + 1, e) else p
   ) else p
 
+(* Does [p, e) hold a byte that is not a digit? A tag of digits only is no tag. *)
+fun has_nondigit_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e)
+): bool =
+  if p < e then (
+    if is_digit_byte(doc_byte_at(d, p)) then has_nondigit_at(d, p + 1, e) else true
+  ) else false
+
 fun try_tag{t,p,en:nat | p < en; en <= t}(
   d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int, orig_st: int
 ): Option_vt(inl_end(p, en)) =
@@ -28,38 +40,14 @@ fun try_tag{t,p,en:nat | p < en; en <= t}(
     if is_tag_start(doc_byte_at(d, p + 1)) then (
       if ieq(p, orig_st) orelse is_space_tab_in(d, isub(p, 1), en) then let
         val t_end = scan_tag_end_at(d, p + 2, en)
-        val () = emit_text(d, parent, last_sib, txt_st, p)
-        val tag = doc_node_add(d, KTag, p, t_end, parent, last_sib, 0, 0)
       in
-        if ige(tag, 0) then (last_sib := tag; Some_vt(t_end)) else None_vt()
+        if has_nondigit_at(d, p + 1, t_end) then let
+          val () = emit_text(d, parent, last_sib, txt_st, p)
+          val tag = doc_node_add(d, KTag, p, t_end, parent, last_sib, 0, 0)
+        in
+          if ige(tag, 0) then (last_sib := tag; Some_vt(t_end)) else None_vt()
+        end else None_vt()
       end else None_vt()
-    ) else None_vt()
-  ) else None_vt()
-
-fun is_url_char(b: int): bool =
-  not(is_space_tab(b)) andalso ine(b, CHAR_LF) andalso ine(b, CHAR_CR) andalso ine(b, CHAR_LT) andalso ine(b, CHAR_GT)
-
-(* The end of the run of URL characters from p: p <= q <= e. *)
-fun scan_url_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
-  d: !DocOf(n, t), p: int(p), e: int(e)
-): [q:nat | p <= q; q <= e] int(q) =
-  if p < e then (
-    if is_url_char(doc_byte_at(d, p)) then scan_url_end_at(d, p + 1, e) else p
-  ) else p
-
-(* The length k (7 or 8) of the "http://" / "https://" prefix at p, which fits
-   in the range (p + k <= e), or None. *)
-fun check_url_prefix{n,t,p,e:nat | p <= e; e <= t}(
-  d: !DocOf(n, t), p: int(p), e: int(e)
-): Option_vt([k:int | 7 <= k; k <= 8; p + k <= e] int(k)) =
-  if p + 7 < e then (
-    if is_byte_in(d, p, e, 104) andalso is_byte_in(d, p + 1, e, 116)
-       andalso is_byte_in(d, p + 2, e, 116) andalso is_byte_in(d, p + 3, e, 112) then (
-      if is_byte_in(d, p + 4, e, 115) andalso is_byte_in(d, p + 5, e, CHAR_COLON)
-         andalso is_byte_in(d, p + 6, e, CHAR_SLASH) andalso is_byte_in(d, p + 7, e, CHAR_SLASH) then Some_vt(8)
-      else if is_byte_in(d, p + 4, e, CHAR_COLON) andalso is_byte_in(d, p + 5, e, CHAR_SLASH)
-         andalso is_byte_in(d, p + 6, e, CHAR_SLASH) then Some_vt(7)
-      else None_vt()
     ) else None_vt()
   ) else None_vt()
 
@@ -108,8 +96,59 @@ fun dispatch_lbracket{t,p,en:nat | p < en; en <= t}(
 ): Option_vt(inl_end(p, en)) =
   if p + 1 < en then (
     if ieq(doc_byte_at(d, p + 1), CHAR_LBRACKET) then try_wiki(d, parent, last_sib, p, en, txt_st, false, 2)
+    else if ieq(doc_byte_at(d, p + 1), CHAR_CARET) then (
+      case+ try_fnref(d, parent, last_sib, p, en, txt_st) of
+      | ~Some_vt(q) => Some_vt(q)
+      | ~None_vt() => try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, false, p + 1))
     else try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, false, p + 1)
   ) else try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, false, p + 1)
+
+(* Three delimiters at p: italic around bold, closed by the run of three. Without
+   such a closer the caller reads them as a pair and a rest. *)
+fun parse_delim3{t,p,en:nat | p + 3 <= en; en <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int,
+  depth: int, ch: int, flags: int
+): Option_vt(inl_end(p, en)) = let
+  val inner_st = p + 3
+in
+  if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then None_vt()
+  else case+ find_closer_triple_at(d, inner_st, en, ch) of
+  | ~Some_vt(c_pos) =>
+    if c_pos > inner_st then let
+      val () = emit_text(d, parent, last_sib, txt_st, p)
+      val d_end = c_pos + 3
+      val it = doc_node_add(d, KItalic, p, d_end, parent, last_sib, 0, flags)
+    in
+      if ige(it, 0) then let
+        val m1 = doc_node_add(d, KMark, p, p + 1, it, ~1, 0, 0)
+        val bd = doc_node_add(d, KBold, p + 1, d_end - 1, it, m1, 0, flags)
+      in
+        if ige(bd, 0) then let
+          val b1 = doc_node_add(d, KMark, p + 1, inner_st, bd, ~1, 0, 0)
+          var ch_sib: int = b1
+          val () = inl_parse_depth(d, bd, inner_st, c_pos, iadd(depth, 1), ch_sib)
+          val _ = doc_node_add(d, KMark, c_pos, c_pos + 2, bd, ch_sib, 0, 0)
+          val () = doc_node_close(d, bd, c_pos + 2, inner_st, c_pos)
+          val _ = doc_node_add(d, KMark, c_pos + 2, d_end, it, bd, 0, 0)
+          val () = doc_node_close(d, it, d_end, p + 1, c_pos + 2)
+          val () = last_sib := it
+        in Some_vt(d_end) end else None_vt()
+      end else None_vt()
+    end else None_vt()
+  | ~None_vt() => None_vt()
+end
+
+fun delim_triple_or_pair{t,p,en:nat | p + 2 <= en; en <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int,
+  depth: int, ch: int, k2: NodeKind, flags: int
+): Option_vt(inl_end(p, en)) =
+  if p + 2 < en then (
+    if ieq(doc_byte_at(d, p + 2), ch) then (
+      case+ parse_delim3(d, parent, last_sib, p, en, txt_st, depth, ch, flags) of
+      | ~Some_vt(q) => Some_vt(q)
+      | ~None_vt() => parse_delim2(d, parent, last_sib, p, en, txt_st, depth, ch, k2, flags))
+    else parse_delim2(d, parent, last_sib, p, en, txt_st, depth, ch, k2, flags)
+  ) else parse_delim2(d, parent, last_sib, p, en, txt_st, depth, ch, k2, flags)
 
 (* A doubled delimiter (bold/strike/highlight) or, for * and _, a single one. *)
 fun dispatch_delim{t,p,en:nat | p < en; en <= t}(
@@ -117,8 +156,10 @@ fun dispatch_delim{t,p,en:nat | p < en; en <= t}(
   depth: int, ch: int, k2: NodeKind, k1: NodeKind, flags: int, single_ok: bool
 ): Option_vt(inl_end(p, en)) =
   if p + 1 < en then (
-    if ieq(doc_byte_at(d, p + 1), ch) then parse_delim2(d, parent, last_sib, p, en, txt_st, depth, ch, k2, flags)
-    else if single_ok then parse_delim1(d, parent, last_sib, p, en, txt_st, depth, ch, k1, flags)
+    if ieq(doc_byte_at(d, p + 1), ch) then (
+      if single_ok then delim_triple_or_pair(d, parent, last_sib, p, en, txt_st, depth, ch, k2, flags)
+      else parse_delim2(d, parent, last_sib, p, en, txt_st, depth, ch, k2, flags)
+    ) else if single_ok then parse_delim1(d, parent, last_sib, p, en, txt_st, depth, ch, k1, flags)
     else None_vt()
   ) else (if single_ok then parse_delim1(d, parent, last_sib, p, en, txt_st, depth, ch, k1, flags) else None_vt())
 
@@ -140,6 +181,9 @@ fun dispatch_syntax{t,p,en:nat | p < en; en <= t}(
   else if ieq(b, CHAR_EQUAL) then dispatch_delim(d, parent, last_sib, p, en, txt_st, depth, 61, KHigh, KHigh, 0, false)
   else if ieq(b, CHAR_DOLLAR) then try_math(d, parent, last_sib, p, en, txt_st)
   else if ieq(b, CHAR_HASH) then try_tag(d, parent, last_sib, p, en, txt_st, orig_st)
+  else if ieq(b, CHAR_CARET) then dispatch_caret(d, parent, last_sib, p, en, txt_st, depth)
+  else if ieq(b, CHAR_LT) then dispatch_lt(d, parent, last_sib, p, en, txt_st, depth)
+  else if ieq(b, CHAR_PERCENT) then (if p + 1 < en then try_comment(d, parent, last_sib, p, en, txt_st) else None_vt())
   else if ieq(b, 104) then try_bare_url(d, parent, last_sib, p, en, txt_st)
   else None_vt()
 

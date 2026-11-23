@@ -122,6 +122,7 @@ fun draw_leaf_effects(r: !Rend, x0: int, yy: int, tw: int, lh: int, style: int):
   if igt(tw, 0) then let
     val () = if iand(style, STYLE_HIGH) != 0 then rend_rect(r, x0, yy, tw, lh, col_highbg()) else ()
     val () = if iand(style, STYLE_LINK) != 0 then rend_rect(r, x0, iadd(yy, isub(lh, 2)), tw, 1, col_link()) else ()
+    val () = if iand(style, STYLE_UNDER) != 0 then rend_rect(r, x0, iadd(yy, isub(lh, 2)), tw, 1, col_text()) else ()
     val () = if iand(style, STYLE_STRIKE) != 0 then rend_rect(r, x0, iadd(yy, idiv(lh, 2)), tw, 1, col_muted()) else ()
     val () = if iand(style, STYLE_ERROR) != 0 then rend_rect(r, x0, iadd(yy, isub(lh, 2)), tw, 2, col_danger()) else ()
   in
@@ -187,6 +188,7 @@ fun leaf_color_for{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(i
   if is_read andalso (is_bullet_mark(d, i) orelse is_ordered_mark(d, i)) then col_task()
   else if is_kind(k, KMark) then col_muted()
   else if is_kind(k, KTag) then col_tag()
+  else if is_kind(parent_kind(d, i), KFnInline) then col_link()
   else if iand(style, STYLE_LINK) != 0 then col_link()
   else if iand(style, STYLE_HIGH) != 0 then col_hightxt()
   else if iand(style, STYLE_BOLD) != 0 then col_white()
