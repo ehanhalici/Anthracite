@@ -6,9 +6,9 @@ in
 end
 
 fun trim_brackets{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): int =
-  if ige(isub(en, st), 2) andalso ieq(doc_byte(d, isub(en, 1)), CHAR_RBRACKET) andalso ieq(doc_byte(d, isub(en, 2)), CHAR_RBRACKET) then
+  if ige(isub(en, st), 2) andalso ieq(doc_peek(d, isub(en, 1)), CHAR_RBRACKET) andalso ieq(doc_peek(d, isub(en, 2)), CHAR_RBRACKET) then
     isub(en, 2)
-  else if igt(en, st) andalso (ieq(doc_byte(d, isub(en, 1)), CHAR_RBRACKET) orelse ieq(doc_byte(d, isub(en, 1)), CHAR_RPAREN)) then
+  else if igt(en, st) andalso (ieq(doc_peek(d, isub(en, 1)), CHAR_RBRACKET) orelse ieq(doc_peek(d, isub(en, 1)), CHAR_RPAREN)) then
     isub(en, 1)
   else en
 

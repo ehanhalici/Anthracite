@@ -127,7 +127,7 @@ fun math_char_to_sub(c: int): string =
 
 fun scan_alpha_end_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e)): int =
   if p < e then (
-    if is_latex_alpha(doc_byte(d, p)) then scan_alpha_end_m(d, p + 1, e) else p
+    if is_latex_alpha(doc_peek(d, p)) then scan_alpha_end_m(d, p + 1, e) else p
   ) else p
 
 fun scan_alpha_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
@@ -139,7 +139,7 @@ end
 
 fun math_skip_sp_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e)): [q:int | p <= q; q <= e] int(q) =
   if p < e then (
-    if is_math_space(doc_byte(d, p)) then math_skip_sp_m(d, p + 1, e) else p
+    if is_math_space(doc_peek(d, p)) then math_skip_sp_m(d, p + 1, e) else p
   ) else p
 
 fun math_skip_sp{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
@@ -151,7 +151,7 @@ end
 
 fun find_brace_close_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e), depth: int): int =
   if p < e then let
-    val b = doc_byte(d, p)
+    val b = doc_peek(d, p)
   in
     if ieq(b, 123) then find_brace_close_m(d, p + 1, e, iadd(depth, 1))
     else if ieq(b, 125) then (
@@ -169,7 +169,7 @@ end
 
 fun math_script_scalar{nD1,tD1:nat}(d: !DocOf(nD1, tD1),p: int,en: int,out: &Buf >> _,superscript: bool): int = let
   val finish=doc_advance_cps(d,p,en,1)
-  val byte=doc_byte(d,p)
+  val byte=doc_peek(d,p)
   val symbol=if superscript then math_char_to_sup(byte) else math_char_to_sub(byte)
   val ()=if igt(c_strlen(symbol),0) then buffer_append_string(out,symbol) else let
     val ()=buf_push(out,if superscript then CHAR_CARET else CHAR_UNDERSCORE)
@@ -192,7 +192,7 @@ end
 
 fun convert_sup{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int =
   if ige(p, en) then p
-  else if ieq(doc_byte(d, p), CHAR_LBRACE) then let
+  else if ieq(doc_peek(d, p), CHAR_LBRACE) then let
     val close = find_brace_close(d, iadd(p, 1), en)
     val () = convert_sup_run(d, iadd(p, 1), close, out)
   in

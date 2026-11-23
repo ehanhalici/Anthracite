@@ -129,7 +129,7 @@ fun project{nD1,tD1:nat}{cm,ct,cp,k,i,a:nat | i + k <= cm; 3*(i + k) <= ct; 4*(i
   if left = 0 then let val () = bufn_set32(map, i, at) in at end else let
     val () = bufn_set32(map, i, at)
     val m = bufn_get(mask, i)
-    val byte = doc_byte(d, i)
+    val byte = doc_peek(d, i)
   in
     if ieq(m, 2) then project(left - 1, d, mask, text, map, i + 1, emit_bullet(text, at))
     else if ine(m, 0) orelse ieq(byte, 10) then let

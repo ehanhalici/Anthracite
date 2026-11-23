@@ -64,7 +64,7 @@ datavtype Doc_(int, int) = {n,t:nat} DOC(n, t) of @{
 , regions= Buf, hidden= Buf
 }
 (* The gap buffer's logical length is its capacity: every byte of the allocation is
-   addressable, so buf_peek can serve the document read (doc_byte). The line
+   addressable, so every byte can be read through GapOf (doc_byte_at, doc_peek). The line
    table's logical length is four bytes per line start and the node table's is
    NODE_BYTES per node, so the counts nlines and nnodes are those lengths and no
    second field can disagree with the table. *)

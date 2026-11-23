@@ -1,6 +1,6 @@
 fun convert_sub{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int =
   if ige(p, en) then p
-  else if ieq(doc_byte(d, p), CHAR_LBRACE) then let
+  else if ieq(doc_peek(d, p), CHAR_LBRACE) then let
     val close = find_brace_close(d, iadd(p, 1), en)
     val () = convert_sub_run(d, iadd(p, 1), close, out)
   in
@@ -10,11 +10,11 @@ fun convert_sub{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> 
 fun convert_frac{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int = let
   val p0 = math_skip_sp(d, p, en)
 in
-  if ilt(p0, en) andalso ieq(doc_byte(d, p0), CHAR_LBRACE) then let
+  if ilt(p0, en) andalso ieq(doc_peek(d, p0), CHAR_LBRACE) then let
     val c1 = find_brace_close(d, iadd(p0, 1), en)
     val p1 = math_skip_sp(d, (if ilt(c1, en) then iadd(c1, 1) else c1), en)
   in
-    if ilt(p1, en) andalso ieq(doc_byte(d, p1), CHAR_LBRACE) then let
+    if ilt(p1, en) andalso ieq(doc_peek(d, p1), CHAR_LBRACE) then let
       val c2 = find_brace_close(d, iadd(p1, 1), en)
       val () = buffer_append_string(out, "(")
       val () = math_append_preview(d, iadd(p0, 1), c1, out)
@@ -31,7 +31,7 @@ fun convert_sqrt{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >>
   val () = buffer_append_string(out, "√")
   val p0 = math_skip_sp(d, p, en)
 in
-  if ilt(p0, en) andalso ieq(doc_byte(d, p0), CHAR_LBRACE) then let
+  if ilt(p0, en) andalso ieq(doc_peek(d, p0), CHAR_LBRACE) then let
     val c = find_brace_close(d, iadd(p0, 1), en)
     val () = buffer_append_string(out, "(")
     val () = math_append_preview(d, iadd(p0, 1), c, out)
@@ -64,7 +64,7 @@ in
   in
     next_p
   end else if ilt(p, en) then let
-    val b = doc_byte(d, p)
+    val b = doc_peek(d, p)
     val () = if ieq(b, 44) then buffer_append_string(out, " ") else buf_push(out, b)
   in
     iadd(p, 1)
@@ -73,7 +73,7 @@ end
 
 fun math_append_preview_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e), out: &Buf >> _): void =
   if p < e then let
-    val b = doc_byte(d, p)
+    val b = doc_peek(d, p)
   in
     if ieq(b, 92) then
       math_append_preview_m(d, cursor_next(p, e, convert_cmd(d, iadd(p, 1), e, out)), e, out)

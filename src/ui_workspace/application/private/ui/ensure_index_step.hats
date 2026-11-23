@@ -203,7 +203,7 @@ fun doc_seek_sub_at_run{nD1,tD1:nat} {k:nat} .<k>. (
 ): bool =
   if left = 0 then true
   else if ige(dp, n) then false
-  else if buf_byte_is(a, ai, doc_byte(d, dp)) then
+  else if buf_byte_is(a, ai, doc_peek(d, dp)) then
     doc_seek_sub_at_run(left - 1, d, n, a, iadd(dp, 1), iadd(ai, 1))
   else false
 

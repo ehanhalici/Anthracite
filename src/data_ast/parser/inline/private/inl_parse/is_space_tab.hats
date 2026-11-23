@@ -18,7 +18,7 @@ fun emit_text{tD1:nat}(
 (* left = en - p bytes remain; each step consumes one, so the scan ends at en. *)
 fun find_char_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, ch: int): int =
   if left = 0 then ~1
-  else if ieq(doc_byte(d, p), ch) then p
+  else if ieq(doc_peek(d, p), ch) then p
   else find_char_left(left - 1, d, iadd(p, 1), ch)
 
 fun find_char{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): int =
@@ -27,7 +27,7 @@ fun find_char{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): int =
 (* left = en - p: a pair needs two bytes, so one or none left is a miss. *)
 fun find_pair_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, b1: int, b2: int): int =
   if left <= 1 then ~1
-  else if ieq(doc_byte(d, p), b1) andalso ieq(doc_byte(d, iadd(p, 1)), b2) then p
+  else if ieq(doc_peek(d, p), b1) andalso ieq(doc_peek(d, iadd(p, 1)), b2) then p
   else find_pair_left(left - 1, d, iadd(p, 1), b1, b2)
 
 fun find_pair{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, b1: int, b2: int): int =
@@ -35,7 +35,7 @@ fun find_pair{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, b1: int, b2: in
 
 fun count_char_run_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, ch: int, c: int): int =
   if left = 0 then c
-  else if ieq(doc_byte(d, p), ch) then count_char_run_left(left - 1, d, iadd(p, 1), ch, iadd(c, 1))
+  else if ieq(doc_peek(d, p), ch) then count_char_run_left(left - 1, d, iadd(p, 1), ch, iadd(c, 1))
   else c
 
 fun count_char_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): int =
@@ -46,7 +46,7 @@ fun count_char_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): 
 fun find_bt_run_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, en: int, n: int): int =
   if left = 0 then ~1
   else if ige(p, en) then ~1
-  else if ieq(doc_byte(d, p), CHAR_BACKTICK) then let
+  else if ieq(doc_peek(d, p), CHAR_BACKTICK) then let
     val c = count_char_run(d, p, en, 96)
   in
     if ieq(c, n) then p else find_bt_run_left(left - 1, d, iadd(p, c), en, n)
@@ -98,7 +98,7 @@ end
 fun wiki_add_anchor{tD1:nat}(
   d: &DocText(tD1) >> DocText(tD1), wiki_node: int, m_prev: int, hash: int, en: int, hide_flag: int
 ): int = let
-  val is_block = ilt(iadd(hash, 1), en) andalso ieq(doc_byte(d, iadd(hash, 1)), CHAR_CARET)
+  val is_block = ilt(iadd(hash, 1), en) andalso ieq(doc_peek(d, iadd(hash, 1)), CHAR_CARET)
   val ak = (if is_block then KWikiBlock else KWikiHeading)
 in
   doc_node_add(d, ak, hash, en, wiki_node, m_prev, 0, hide_flag)
@@ -131,10 +131,10 @@ fun doc_to_lower(c: int): int =
   if c >= 65 andalso c <= 90 then iadd(c, 32) else c
 
 fun doc_ends_ext4{nD1,tD1:nat}(d: !DocOf(nD1, tD1), en: int, c1: int, c2: int, c3: int, c4: int): bool =
-  ieq(doc_to_lower(doc_byte(d, isub(en, 4))), c1) andalso
-  ieq(doc_to_lower(doc_byte(d, isub(en, 3))), c2) andalso
-  ieq(doc_to_lower(doc_byte(d, isub(en, 2))), c3) andalso
-  ieq(doc_to_lower(doc_byte(d, isub(en, 1))), c4)
+  ieq(doc_to_lower(doc_peek(d, isub(en, 4))), c1) andalso
+  ieq(doc_to_lower(doc_peek(d, isub(en, 3))), c2) andalso
+  ieq(doc_to_lower(doc_peek(d, isub(en, 2))), c3) andalso
+  ieq(doc_to_lower(doc_peek(d, isub(en, 1))), c4)
 
 fun doc_is_image_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): bool =
   if isub(en, st) >= 4 andalso (
@@ -143,11 +143,11 @@ fun doc_is_image_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): boo
     doc_ends_ext4(d, en, 46, 98, 109, 112)  orelse
     doc_ends_ext4(d, en, 46, 119, 101, 98)
   ) then true
-  else if isub(en, st) >= 5 andalso ieq(doc_to_lower(doc_byte(d, isub(en, 5))), 46)
-       andalso ieq(doc_to_lower(doc_byte(d, isub(en, 4))), 106)
-       andalso ieq(doc_to_lower(doc_byte(d, isub(en, 3))), 112)
-       andalso ieq(doc_to_lower(doc_byte(d, isub(en, 2))), 101)
-       andalso ieq(doc_to_lower(doc_byte(d, isub(en, 1))), 103) then true
+  else if isub(en, st) >= 5 andalso ieq(doc_to_lower(doc_peek(d, isub(en, 5))), 46)
+       andalso ieq(doc_to_lower(doc_peek(d, isub(en, 4))), 106)
+       andalso ieq(doc_to_lower(doc_peek(d, isub(en, 3))), 112)
+       andalso ieq(doc_to_lower(doc_peek(d, isub(en, 2))), 101)
+       andalso ieq(doc_to_lower(doc_peek(d, isub(en, 1))), 103) then true
   else false
 
 fun wiki_attach_children{tD1:nat}(

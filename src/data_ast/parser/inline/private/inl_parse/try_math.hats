@@ -1,7 +1,7 @@
 fun try_math{tD1:nat}(
   d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
 ): int =
-  if ilt(iadd(p, 1), en) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_DOLLAR)
+  if ilt(iadd(p, 1), en) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_DOLLAR)
   then try_mathb(d, parent, last_sib, p, en, txt_st)
   else try_math_single(d, parent, last_sib, p, en, txt_st)
 
@@ -14,7 +14,7 @@ fun is_tag_start(b: int): bool =
 
 fun scan_tag_end_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
   if left = 0 then p
-  else if is_tag_char(doc_byte(d, p)) then scan_tag_end_left(left - 1, d, iadd(p, 1))
+  else if is_tag_char(doc_peek(d, p)) then scan_tag_end_left(left - 1, d, iadd(p, 1))
   else p
 
 fun scan_tag_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int =
@@ -23,8 +23,8 @@ fun scan_tag_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int =
 fun try_tag{tD1:nat}(
   d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, orig_st: int
 ): int =
-  if ilt(iadd(p, 1), en) andalso is_tag_start(doc_byte(d, iadd(p, 1))) andalso (
-    ieq(p, orig_st) orelse is_space_tab(doc_byte(d, isub(p, 1)))
+  if ilt(iadd(p, 1), en) andalso is_tag_start(doc_peek(d, iadd(p, 1))) andalso (
+    ieq(p, orig_st) orelse is_space_tab(doc_peek(d, isub(p, 1)))
   ) then let
     val t_end = scan_tag_end(d, iadd(p, 2), en)
     val () = emit_text(d, parent, last_sib, txt_st, p)
@@ -38,19 +38,19 @@ fun is_url_char(b: int): bool =
 
 fun scan_url_end_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
   if left = 0 then p
-  else if is_url_char(doc_byte(d, p)) then scan_url_end_left(left - 1, d, iadd(p, 1))
+  else if is_url_char(doc_peek(d, p)) then scan_url_end_left(left - 1, d, iadd(p, 1))
   else p
 
 fun scan_url_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int =
   scan_url_end_left(airlock_nat(imax(0, isub(en, p))), d, p)
 
 fun check_url_prefix{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int =
-  if ilt(iadd(p, 7), en) andalso ieq(doc_byte(d, p), 104) andalso ieq(doc_byte(d, iadd(p, 1)), 116)
-     andalso ieq(doc_byte(d, iadd(p, 2)), 116) andalso ieq(doc_byte(d, iadd(p, 3)), 112) then (
-    if ieq(doc_byte(d, iadd(p, 4)), 115) andalso ieq(doc_byte(d, iadd(p, 5)), CHAR_COLON)
-       andalso ieq(doc_byte(d, iadd(p, 6)), CHAR_SLASH) andalso ieq(doc_byte(d, iadd(p, 7)), CHAR_SLASH) then 8
-    else if ieq(doc_byte(d, iadd(p, 4)), CHAR_COLON) andalso ieq(doc_byte(d, iadd(p, 5)), CHAR_SLASH)
-       andalso ieq(doc_byte(d, iadd(p, 6)), CHAR_SLASH) then 7
+  if ilt(iadd(p, 7), en) andalso ieq(doc_peek(d, p), 104) andalso ieq(doc_peek(d, iadd(p, 1)), 116)
+     andalso ieq(doc_peek(d, iadd(p, 2)), 116) andalso ieq(doc_peek(d, iadd(p, 3)), 112) then (
+    if ieq(doc_peek(d, iadd(p, 4)), 115) andalso ieq(doc_peek(d, iadd(p, 5)), CHAR_COLON)
+       andalso ieq(doc_peek(d, iadd(p, 6)), CHAR_SLASH) andalso ieq(doc_peek(d, iadd(p, 7)), CHAR_SLASH) then 8
+    else if ieq(doc_peek(d, iadd(p, 4)), CHAR_COLON) andalso ieq(doc_peek(d, iadd(p, 5)), CHAR_SLASH)
+       andalso ieq(doc_peek(d, iadd(p, 6)), CHAR_SLASH) then 7
     else 0
   ) else 0
 
@@ -71,7 +71,7 @@ end
 fun dispatch_punct1{tD1:nat}(
   d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, depth: int, b: int
 ): int =
-  if ieq(b, CHAR_BACKSLASH) andalso ilt(iadd(p, 1), en) andalso is_ascii_punct(doc_byte(d, iadd(p, 1))) then let
+  if ieq(b, CHAR_BACKSLASH) andalso ilt(iadd(p, 1), en) andalso is_ascii_punct(doc_peek(d, iadd(p, 1))) then let
     val () = emit_text(d, parent, last_sib, txt_st, p)
     val esc = doc_node_add(d, KEscape, p, iadd(p, 2), parent, last_sib, 0, 0)
     val () = if ige(esc, 0) then last_sib := esc else ()
@@ -79,12 +79,12 @@ fun dispatch_punct1{tD1:nat}(
     iadd(p, 2)
   end
   else if ieq(b, CHAR_BACKTICK) then try_codespan(d, parent, last_sib, p, en, txt_st)
-  else if ieq(b, CHAR_EXCL) andalso ilt(iadd(p, 2), en) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_LBRACKET)
-          andalso ieq(doc_byte(d, iadd(p, 2)), CHAR_LBRACKET) then
+  else if ieq(b, CHAR_EXCL) andalso ilt(iadd(p, 2), en) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_LBRACKET)
+          andalso ieq(doc_peek(d, iadd(p, 2)), CHAR_LBRACKET) then
     try_wiki(d, parent, last_sib, p, en, txt_st, true)
-  else if ieq(b, CHAR_LBRACKET) andalso ilt(iadd(p, 1), en) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_LBRACKET) then
+  else if ieq(b, CHAR_LBRACKET) andalso ilt(iadd(p, 1), en) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_LBRACKET) then
     try_wiki(d, parent, last_sib, p, en, txt_st, false)
-  else if ieq(b, CHAR_EXCL) andalso ilt(iadd(p, 1), en) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_LBRACKET) then
+  else if ieq(b, CHAR_EXCL) andalso ilt(iadd(p, 1), en) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_LBRACKET) then
     try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, true)
   else if ieq(b, CHAR_LBRACKET) then
     try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, false)
@@ -94,18 +94,18 @@ fun dispatch_punct2{tD1:nat}(
   d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, orig_st: int, depth: int, b: int
 ): int =
   if ieq(b, CHAR_STAR) then (
-    if ilt(iadd(p, 1), en) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_STAR)
+    if ilt(iadd(p, 1), en) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_STAR)
     then parse_delim2(d, parent, last_sib, p, en, txt_st, depth, 42, KBold, 0)
     else parse_delim1(d, parent, last_sib, p, en, txt_st, depth, 42, KItalic, 0)
   )
   else if ieq(b, CHAR_UNDERSCORE) then (
-    if ilt(iadd(p, 1), en) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_UNDERSCORE)
+    if ilt(iadd(p, 1), en) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_UNDERSCORE)
     then parse_delim2(d, parent, last_sib, p, en, txt_st, depth, 95, KBold, FL_UNDERSCORE)
     else parse_delim1(d, parent, last_sib, p, en, txt_st, depth, 95, KItalic, FL_UNDERSCORE)
   )
-  else if ieq(b, CHAR_TILDE) andalso ilt(iadd(p, 1), en) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_TILDE) then
+  else if ieq(b, CHAR_TILDE) andalso ilt(iadd(p, 1), en) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_TILDE) then
     parse_delim2(d, parent, last_sib, p, en, txt_st, depth, 126, KStrike, 0)
-  else if ieq(b, CHAR_EQUAL) andalso ilt(iadd(p, 1), en) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_EQUAL) then
+  else if ieq(b, CHAR_EQUAL) andalso ilt(iadd(p, 1), en) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_EQUAL) then
     parse_delim2(d, parent, last_sib, p, en, txt_st, depth, 61, KHigh, 0)
   else if ieq(b, CHAR_DOLLAR) then try_math(d, parent, last_sib, p, en, txt_st)
   else if ieq(b, CHAR_HASH) then try_tag(d, parent, last_sib, p, en, txt_st, orig_st)
@@ -115,7 +115,7 @@ fun dispatch_punct2{tD1:nat}(
 fun dispatch_syntax{tD1:nat}(
   d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, depth: int, txt_st: int, orig_st: int
 ): int = let
-  val b = doc_byte(d, p)
+  val b = doc_peek(d, p)
   val r1 = dispatch_punct1(d, parent, last_sib, p, en, txt_st, depth, b)
 in
   if igt(r1, 0) then r1

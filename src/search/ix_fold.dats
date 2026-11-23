@@ -77,14 +77,14 @@ in
 end
 
 fun step_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): int = let
-  val b0 = doc_byte(d, p)
+  val b0 = doc_peek(d, p)
 in
   if ige(b0, 65) andalso ile(b0, 90) then let
     val () = push_cp(dst, omap, p, iadd(b0, 32))
   in
     iadd(p, 1)
   end else if ige(b0, 192) andalso ile(b0, 223) andalso ilt(iadd(p, 1), en) then let
-    val b1 = doc_byte(d, iadd(p, 1))
+    val b1 = doc_peek(d, iadd(p, 1))
   in
     if ige(b1, 128) andalso ile(b1, 191) then let
       val cp = decode_utf8_2(b0, b1)

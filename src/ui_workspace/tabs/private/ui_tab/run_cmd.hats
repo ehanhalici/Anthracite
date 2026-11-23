@@ -259,10 +259,10 @@ fun md_digit_prefix_m{nD1,tD1:nat} {rem:nat} .<rem>. (d: !DocOf(nD1, tD1), i: in
   if rem = 0 then 0
   else if ige(i, n) orelse igt(cnt, 5) then 0
   else let
-    val c = doc_byte(d, i)
+    val c = doc_peek(d, i)
   in
     if ige(c, 48) andalso ile(c, 57) then md_digit_prefix_m(d, iadd(i, 1), n, iadd(cnt, 1), rem - 1)
-    else if igt(cnt, 0) andalso ieq(c, 46) andalso ilt(iadd(i, 1), n) andalso ieq(doc_byte(d, iadd(i, 1)), 32) then
+    else if igt(cnt, 0) andalso ieq(c, 46) andalso ilt(iadd(i, 1), n) andalso ieq(doc_peek(d, iadd(i, 1)), 32) then
       iadd(cnt, 2)
     else 0
   end
@@ -271,7 +271,7 @@ fun md_hash_prefix_m{nD1,tD1:nat} {rem:nat} .<rem>. (d: !DocOf(nD1, tD1), i: int
   if rem = 0 then 0
   else if ige(i, n) orelse igt(cnt, 6) then 0
   else let
-    val c = doc_byte(d, i)
+    val c = doc_peek(d, i)
   in
     if ieq(c, 35) then md_hash_prefix_m(d, iadd(i, 1), n, iadd(cnt, 1), rem - 1)
     else if igt(cnt, 0) andalso ieq(c, 32) then iadd(cnt, 1)
@@ -281,15 +281,15 @@ fun md_hash_prefix_m{nD1,tD1:nat} {rem:nat} .<rem>. (d: !DocOf(nD1, tD1), i: int
 fun md_line_prefix_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, n: int): int =
   if ilt(ls, 0) orelse ige(ls, n) then 0
   else let
-    val b0 = doc_byte(d, ls)
+    val b0 = doc_peek(d, ls)
   in
     if ieq(b0, 35) then md_hash_prefix_m(d, ls, n, 0, airlock_nat(8))
     else if ieq(b0, 45) andalso ilt(iadd(ls, 5), n)
-      andalso ieq(doc_byte(d, iadd(ls, 1)), 32) andalso ieq(doc_byte(d, iadd(ls, 2)), 91)
-      andalso ieq(doc_byte(d, iadd(ls, 4)), 93) andalso ieq(doc_byte(d, iadd(ls, 5)), 32)
+      andalso ieq(doc_peek(d, iadd(ls, 1)), 32) andalso ieq(doc_peek(d, iadd(ls, 2)), 91)
+      andalso ieq(doc_peek(d, iadd(ls, 4)), 93) andalso ieq(doc_peek(d, iadd(ls, 5)), 32)
     then 6
     else if (ieq(b0, 45) orelse ieq(b0, 42) orelse ieq(b0, 62))
-      andalso ilt(iadd(ls, 1), n) andalso ieq(doc_byte(d, iadd(ls, 1)), 32)
+      andalso ilt(iadd(ls, 1), n) andalso ieq(doc_peek(d, iadd(ls, 1)), 32)
     then 2
     else if ige(b0, 48) andalso ile(b0, 57) then md_digit_prefix_m(d, ls, n, 0, airlock_nat(8))
     else 0

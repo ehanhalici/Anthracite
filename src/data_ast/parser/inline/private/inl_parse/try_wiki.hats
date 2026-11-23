@@ -125,7 +125,7 @@ fun try_link_or_image{tD1:nat}(
   val l_st = (if is_img then iadd(p, 2) else iadd(p, 1))
   val r_b = find_char(d, l_st, en, 93)
 in
-  if ige(r_b, l_st) andalso ilt(iadd(r_b, 1), en) andalso ieq(doc_byte(d, iadd(r_b, 1)), CHAR_LPAREN) then let
+  if ige(r_b, l_st) andalso ilt(iadd(r_b, 1), en) andalso ieq(doc_peek(d, iadd(r_b, 1)), CHAR_LPAREN) then let
     val r_p = find_char(d, iadd(r_b, 2), en, 41)
   in
     if igt(r_p, iadd(r_b, 1)) then let

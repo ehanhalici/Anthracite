@@ -24,16 +24,16 @@ fun id_byte(byte: int): bool = (ige(byte,CHAR_LOWER_A) andalso ile(byte,CHAR_LOW
   orelse (ige(byte,CHAR_ZERO) andalso ile(byte,CHAR_NINE)) orelse ieq(byte,CHAR_MINUS)
 fun trim_end{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),start: int,finish: int): int =
   if finish <= start then start else if left = 0 then finish
-  else if whitespace(doc_byte(d,isub(finish,1))) then trim_end(left-1,d,start,isub(finish,1)) else finish
+  else if whitespace(doc_peek(d,isub(finish,1))) then trim_end(left-1,d,start,isub(finish,1)) else finish
 fun label_start{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),start: int,finish: int): int =
   if finish <= start then start else if left = 0 then finish
-  else if id_byte(doc_byte(d,isub(finish,1))) then label_start(left-1,d,start,isub(finish,1)) else finish
+  else if id_byte(doc_peek(d,isub(finish,1))) then label_start(left-1,d,start,isub(finish,1)) else finish
 fun line_marker{nD1,tD1:nat}(d: !DocOf(nD1, tD1),start: int,finish: int): @(int,int) = let
   val endpos=trim_end(airlock_nat(imax(0,isub(finish,start))),d,start,finish)
   val label=label_start(airlock_nat(imax(0,isub(endpos,start))),d,start,endpos)
   val marker=isub(label,1)
-  val valid=igt(endpos,label) andalso ige(marker,start) andalso ieq(doc_byte(d,marker),CHAR_CARET)
-    andalso (ieq(marker,start) orelse whitespace(doc_byte(d,isub(marker,1))))
+  val valid=igt(endpos,label) andalso ige(marker,start) andalso ieq(doc_peek(d,marker),CHAR_CARET)
+    andalso (ieq(marker,start) orelse whitespace(doc_peek(d,isub(marker,1))))
 in @(if valid then marker else ~1,endpos) end
 fun block_rank(kind: NodeKind): int =
   if is_kind(kind,KLi) then 3 else if is_kind(kind,KPara) then 2
@@ -137,7 +137,7 @@ fun index_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: &Buf >> _): void =
   in heading_entries(airlock_nat(doc_nnodes(d)),d,index,0) end
 (* The label occupies l bytes of the anchor text at offset o (o + l <= its length m). *)
 fun label_equal{nD1,tD1:nat}{a,o,l:nat | o+l <= a} .<l>. (left: int(l),d: !DocOf(nD1, tD1),anchor: !BufN(a),source: int,query: int(o)): bool =
-  if left = 0 then true else ieq(doc_byte(d,source),bufn_get(anchor,query))
+  if left = 0 then true else ieq(doc_peek(d,source),bufn_get(anchor,query))
     andalso label_equal(left-1,d,anchor,iadd(source,1),query+1)
 (* Entry e of count: words 1+6e..6+6e (header word first); 4*(1+6*count) <= c is
    checked once in index_find_open, so every entry word is proven. *)

@@ -79,7 +79,7 @@ implement fold_region_find_by_offset(regions, off) = region_find(regions, 2, off
 fun line_skip_ws_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, en: int): int =
   if left = 0 then en
   else let
-    val b = doc_byte(d, p)
+    val b = doc_peek(d, p)
   in
     if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then line_skip_ws_left(left - 1, d, iadd(p, 1), en)
     else p
@@ -88,7 +88,7 @@ fun line_skip_ws_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD
 fun line_visual_indent_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, col: int): int =
   if left = 0 then col
   else let
-    val b = doc_byte(d, p)
+    val b = doc_peek(d, p)
   in
     if ieq(b, CHAR_SPACE) then line_visual_indent_left(left - 1, d, iadd(p, 1), iadd(col, 1))
     else if ieq(b, CHAR_TAB) then line_visual_indent_left(left - 1, d, iadd(p, 1), iadd(col, TAB_WIDTH_SPACES))
@@ -101,7 +101,7 @@ fun line_visual_indent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int =
 fun line_is_empty_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): bool =
   if left = 0 then true
   else let
-    val b = doc_byte(d, p)
+    val b = doc_peek(d, p)
   in
     if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR) then
       line_is_empty_left(left - 1, d, iadd(p, 1))
@@ -114,7 +114,7 @@ fun line_is_empty{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): bool =
 fun line_heading_rank_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, hashes: int): int =
   if left = 0 then (if igt(hashes, 0) andalso ile(hashes, MAX_HEADING_LEVEL) then hashes else 0)
   else let
-    val b = doc_byte(d, p)
+    val b = doc_peek(d, p)
   in
     if ieq(b, CHAR_HASH) then line_heading_rank_left(left - 1, d, iadd(p, 1), iadd(hashes, 1))
     else if igt(hashes, 0) andalso ile(hashes, MAX_HEADING_LEVEL) andalso (ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR)) then

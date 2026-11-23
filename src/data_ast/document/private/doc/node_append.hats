@@ -198,7 +198,7 @@ end
 fun count_nl_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, en: int, lines: int): int =
   if left = 0 then lines else (
     if ige(p, en) then lines
-    else count_nl_left(left - 1, d, iadd(p, 1), en, (if ieq(doc_byte(d, p), CHAR_LF) then iadd(lines, 1) else lines))
+    else count_nl_left(left - 1, d, iadd(p, 1), en, (if ieq(doc_peek(d, p), CHAR_LF) then iadd(lines, 1) else lines))
   )
 
 fun count_nl{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, lines: int): int = count_nl_left(airlock_nat(imax(0, isub(en, p))), d, p, en, lines)

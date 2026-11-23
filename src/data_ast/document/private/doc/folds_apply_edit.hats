@@ -130,19 +130,6 @@ fun put_rhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1), h: Hist): void =
       hist_free(old)
     end
 
-(* The byte at logical position i (dynamic; the typed readers are doc_byte_at).
-   The position comes from the caller (data), so it is checked once against
-   the text length (airlock_below stops the process on a position that is not a
-   byte of the text); the read itself is then proven. *)
-implement doc_byte(d, i) =
-  case+ d of
-  | @DOC(s) => let
-      val len = gap_len(s.gap)
-      val v = gap_byte(s.gap, airlock_below(i, len))
-    in
-      fold@(d); v
-    end
-
 implement doc_forget(d) = ()
 
 implement doc_peek(d, p) =

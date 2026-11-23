@@ -66,7 +66,7 @@ fun deletions(f: !Font): int =
 fun selection(f: !Font,a: int,c: int,e: SourceEdit): int = let
   val b=bytes("İŞZ") var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,7)
   val ()=doc_set_caret_move(d,a) val ()=doc_set_caret_extend(d,c) val ()=edit(f,d,e,scratch)
-  val deleted=caret(d,0,0)+score(ieq(doc_len(d),1) andalso ieq(doc_byte(d,0),90))
+  val deleted=caret(d,0,0)+score(ieq(doc_len(d),1) andalso ieq(doc_peek(d,0),90))
   val ()=doc_undo(d) val undone=caret(d,c,c)+score(ieq(doc_len(d),7))
   val ()=doc_redo(d) val redone=caret(d,0,0)
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
@@ -86,7 +86,7 @@ fun malformed(f: !Font): int = let
   var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,4)
   val errors=steps(4,f,d,b,$list_vt{int}(2,3,4),0,scratch,0)
   val ()=doc_set_caret_move(d,1) val ()=edit(f,d,SourceDelete(),scratch)
-  val intact: int=if ieq(doc_len(d),2) andalso ieq(doc_byte(d,0),65) andalso ieq(doc_byte(d,1),128) then 0 else 1
+  val intact: int=if ieq(doc_len(d),2) andalso ieq(doc_peek(d,0),65) andalso ieq(doc_peek(d,1),128) then 0 else 1
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
 in iadd(errors,intact) end
 fun relocated(f: !Font): int = let

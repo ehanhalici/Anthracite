@@ -93,7 +93,7 @@ fun is_gutter_byte(b: int): bool =
 
 fun v_gap_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): bool =
   if left = 0 then true
-  else if is_gutter_byte(doc_byte(d, p)) then v_gap_left(left - 1, d, iadd(p, 1))
+  else if is_gutter_byte(doc_peek(d, p)) then v_gap_left(left - 1, d, iadd(p, 1))
   else false
 
 fun v_gap{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, end_p: int): bool =

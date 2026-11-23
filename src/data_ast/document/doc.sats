@@ -176,8 +176,6 @@ fun doc_page_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
-(* The byte at position i of the text; a position outside it stops the process. *)
-fun doc_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
 fun doc_slice{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: ptr, cap: int): int
 fun doc_slice_buf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: !Buf, cap: int): int
 fun doc_text{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _): void

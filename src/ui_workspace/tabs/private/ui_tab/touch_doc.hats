@@ -120,9 +120,9 @@ fun doc_caret_is_ar{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let
 in
   if len <= 0 then false
   else let
-    val b0 = if c < len then doc_byte(d, c) else 0
-    val b1 = if c > 0 then doc_byte(d, isub(c, 1)) else 0
-    val b2 = if c > 1 then doc_byte(d, isub(c, 2)) else 0
+    val b0 = if c < len then doc_peek(d, c) else 0
+    val b1 = if c > 0 then doc_peek(d, isub(c, 1)) else 0
+    val b2 = if c > 1 then doc_peek(d, isub(c, 2)) else 0
   in
     is_ar_byte(b0) orelse is_ar_byte(b1) orelse is_ar_byte(b2)
   end
@@ -183,7 +183,7 @@ fun doc_kill_line(d: &Doc >> Doc): void = let
   val line = doc_line_of(d, c)
   val n = doc_nlines(d)
   val line_end = if ilt(iadd(line, 1), n) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
-  val text_end = if igt(line_end, c) andalso ieq(doc_byte(d, isub(line_end, 1)), CHAR_LF) then isub(line_end, 1) else line_end
+  val text_end = if igt(line_end, c) andalso ieq(doc_peek(d, isub(line_end, 1)), CHAR_LF) then isub(line_end, 1) else line_end
   val stop = if igt(text_end, c) then text_end else line_end
 in
   if igt(stop, c) then doc_delete_range(d, c, stop) else ()

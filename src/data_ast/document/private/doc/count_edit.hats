@@ -2,7 +2,7 @@ fun count_edit_nls_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1,
   if left = 0 then cnt else (
     if ige(j, en) then cnt
     else let
-      val b = doc_byte(d, j)
+      val b = doc_peek(d, j)
       val nxt_cnt = (if ieq(b, 10) then iadd(cnt, 1) else cnt)
     in
       count_edit_nls_left(left - 1, d, iadd(j, 1), en, nxt_cnt)
@@ -35,7 +35,7 @@ fun scan_add_edit_nls_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(n
   if left = 0 then cur_idx else (
     if ige(j, en) then cur_idx
     else let
-      val b = doc_byte(d, j)
+      val b = doc_peek(d, j)
     in
       if ieq(b, 10) then let
         val () = word_store(dst, cur_idx, iadd(j, 1))

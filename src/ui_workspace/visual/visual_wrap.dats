@@ -234,8 +234,8 @@ in stored end
 implement visual_wrap_line_input(d,rows,line,cur) = let
   val st=doc_line_start(d,line)
   val raw=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_len(d)
-  val en0=if igt(raw,st) andalso ieq(doc_byte(d,isub(raw,1)),CHAR_LF) then isub(raw,1) else raw
-  val en=if igt(en0,st) andalso ieq(doc_byte(d,isub(en0,1)),CHAR_CR) then isub(en0,1) else en0
+  val en0=if igt(raw,st) andalso ieq(doc_peek(d,isub(raw,1)),CHAR_LF) then isub(raw,1) else raw
+  val en=if igt(en0,st) andalso ieq(doc_peek(d,isub(en0,1)),CHAR_CR) then isub(en0,1) else en0
   val @(ok_a,a0)=visual_rows_offset(rows,st) val @(ok_b,b0)=visual_rows_offset(rows,en)
   (* A source position outside the projection map projects to no text: the line is not shaped. *)
   val a=(if ok_a andalso ok_b then a0 else 0) val b=(if ok_a andalso ok_b then b0 else 0)

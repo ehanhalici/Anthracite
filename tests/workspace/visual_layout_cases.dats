@@ -218,7 +218,7 @@ fun folding_and_task(f: !Font, r: !Rend): int = let
   val ok_task_node = is_kind(doc_node_kind(d, n_task), KTask)
   val () = doc_toggle_task(d, n_task)
   val mark_pos = iadd(doc_line_start(d, 5), 3)
-  val ok_task_toggle = ieq(doc_byte(d, mark_pos), 120)
+  val ok_task_toggle = ieq(doc_peek(d, mark_pos), 120)
   val () = doc_free(d)
   val ok = ok_h0 andalso ok_fold andalso ok_unfold andalso ok_task_node andalso ok_task_toggle
   val ()=println!("event=visual_fold heading=",ok_h0," folded=",ok_fold," unfolded=",ok_unfold,
@@ -352,7 +352,7 @@ fun cached_first_byte{n:nat} .<n>. (fuel: int(n),cache: !Cache): int =
   | CSelection(info,path,rest) => cached_first_byte(fuel-1,rest)
   | CWork(state,pins,rest) => cached_first_byte(fuel-1,rest)
   | CView(path,stamp,state,rest) => cached_first_byte(fuel-1,rest)
-  | CEmbed(p,mtime,d,w,h,rest) => doc_byte(d,0)
+  | CEmbed(p,mtime,d,w,h,rest) => doc_peek(d,0)
 fun embed_reload{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cache >> _,root: !Buf,expected: int): int = let
   val ()=performance_reset()
   val height=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)

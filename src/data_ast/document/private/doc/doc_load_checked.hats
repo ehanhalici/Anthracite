@@ -87,7 +87,7 @@ implement doc_toggle_deep(d, i0) =
 fun task_box_find_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), st: int, en: int, p: int): int =
   if left = 0 then ~1 else (
     if ige(p, en) orelse ige(iadd(p, 2), d_len(d)) then ~1
-    else if ieq(doc_byte(d, p), CHAR_LBRACKET) andalso ieq(doc_byte(d, iadd(p, 2)), CHAR_RBRACKET) then iadd(p, 1)
+    else if ieq(doc_peek(d, p), CHAR_LBRACKET) andalso ieq(doc_peek(d, iadd(p, 2)), CHAR_RBRACKET) then iadd(p, 1)
     else task_box_find_left(left - 1, d, st, en, iadd(p, 1))
   )
 
@@ -119,7 +119,7 @@ in
     val pos = task_box_find(d, st, en, st)
   in
     if pos < 0 then ()
-    else let val cur = doc_byte(d, pos) in replace_task_mark(d, pos, task_next_state(cur)) end
+    else let val cur = doc_peek(d, pos) in replace_task_mark(d, pos, task_next_state(cur)) end
   end
 end
 
@@ -188,7 +188,7 @@ fun selftest_gap_check(d: &Doc >> Doc): int = let
   val () = doc_left_move(d)
   val () = doc_backspace(d)
 in
-  (if ieq(doc_len(d), 1) andalso ieq(doc_byte(d, 0), 98) andalso ieq(doc_caret(d), 0) then 1 else 0)
+  (if ieq(doc_len(d), 1) andalso ieq(doc_peek(d, 0), 98) andalso ieq(doc_caret(d), 0) then 1 else 0)
 end
 
 fun selftest_fill_markdown(d: &Doc >> Doc): void = let

@@ -148,7 +148,7 @@ fun selftest_history_part(): int = let
   val () = doc_set_caret_move(d5, 0)
   val () = doc_set_caret_extend(d5, 6)
   val () = doc_wrap(d5, "**", 2, "**", 2)
-  val wrap_ok = (if ieq(doc_byte(d5, 0), CHAR_STAR) andalso ieq(doc_byte(d5, 1), CHAR_STAR) then 1 else 0) : int
+  val wrap_ok = (if ieq(doc_peek(d5, 0), CHAR_STAR) andalso ieq(doc_peek(d5, 1), CHAR_STAR) then 1 else 0) : int
   val () = doc_free(d5)
   val ml_ok = selftest_multiline_undo_check()
   val nav_ok = selftest_nav_check()
@@ -207,7 +207,7 @@ in
 end
 
 fun eqb{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, b: int): int =
-  (if ieq(doc_byte(d, i), b) then 1 else 0)
+  (if ieq(doc_peek(d, i), b) then 1 else 0)
 
 fun text_covers_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, n: int, p: int): int =
   if left = 0 then 0 else (

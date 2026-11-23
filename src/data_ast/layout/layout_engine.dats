@@ -19,7 +19,7 @@ fun line_source_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, wc: int): int 
   val st = doc_line_start(d, line)
   val en = if iadd(line, 1) < nlines then doc_line_start(d, iadd(line, 1)) else doc_len(d)
   val raw_len = isub(en, st)
-  val llen = (if igt(raw_len, 0) andalso ieq(doc_byte(d, isub(en, 1)), CHAR_LF) then isub(raw_len, 1) else raw_len) : int
+  val llen = (if igt(raw_len, 0) andalso ieq(doc_peek(d, isub(en, 1)), CHAR_LF) then isub(raw_len, 1) else raw_len) : int
   val cols = doc_codepoints(d, st, iadd(st, llen))
   val actual=doc_visual_line_rows(d,line)
 in if igt(actual,0) then actual else if wc > 0 andalso igt(cols,wc) then idiv(iadd(cols,isub(wc,1)),wc) else 1 end

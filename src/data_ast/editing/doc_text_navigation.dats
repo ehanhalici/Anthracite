@@ -6,9 +6,9 @@ staload "airlock.sats"
 staload "data_ast/document/doc.sats"
 staload "data_text/utf8/utf8.sats"
 fun byte_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1),limit: int,offset: int,relative: int): int =
-  if ilt(relative,isub(limit,offset)) then doc_byte(d,iadd(offset,relative)) else 0
+  if ilt(relative,isub(limit,offset)) then doc_peek(d,iadd(offset,relative)) else 0
 fun next{nD1,tD1:nat}(d: !DocOf(nD1, tD1),offset: int,limit: int): int = let
-  val window: Utf8Window= @{available=imin(4,isub(limit,offset)),first=doc_byte(d,offset),
+  val window: Utf8Window= @{available=imin(4,isub(limit,offset)),first=doc_peek(d,offset),
     second=byte_at(d,limit,offset,1),third=byte_at(d,limit,offset,2),fourth=byte_at(d,limit,offset,3)}
   val step=utf8_window_step(window,offset)
 in step.next end

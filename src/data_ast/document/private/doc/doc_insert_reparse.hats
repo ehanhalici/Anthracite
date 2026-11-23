@@ -65,7 +65,7 @@ fun utf8_back{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), pos
   if ile(pos, 0) then 0
   else if left = 0 then pos
   else let
-    val b = doc_byte(d, isub(pos, 1))
+    val b = doc_peek(d, isub(pos, 1))
   in
     if b < 128 orelse b >= 192 then isub(pos, 1)
     else utf8_back(left - 1, d, isub(pos, 1))
@@ -79,7 +79,7 @@ fun utf8_align{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int =
   if ile(i, 0) then 0
   else if ige(i, d_len(d)) then d_len(d)
   else let
-    val b = doc_byte(d, i)
+    val b = doc_peek(d, i)
   in
     if b < 128 orelse b >= 192 then i
     else utf8_prev(d, iadd(i, 1))
@@ -90,7 +90,7 @@ fun utf8_next{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int = let
 in
   if ige(i, len) then len
   else let
-    val b = doc_byte(d, i)
+    val b = doc_peek(d, i)
     val s = if ilt(b, 128) then 1 else if ilt(b, 224) then 2 else if ilt(b, 240) then 3 else 4
     val j = iadd(i, s)
   in
@@ -176,7 +176,7 @@ fun doc_end_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
   val n = d_nlines(d)
   val e = if iadd(line, 1) >= n then d_len(d) else doc_line_start(d, iadd(line, 1))
 in
-  if igt(e, 0) andalso ieq(doc_byte(d, isub(e, 1)), CHAR_LF) then isub(e, 1) else e
+  if igt(e, 0) andalso ieq(doc_peek(d, isub(e, 1)), CHAR_LF) then isub(e, 1) else e
 end
 
 implement doc_home_move(d) = doc_set_caret_move(d, doc_home_target(d))
@@ -187,7 +187,7 @@ implement doc_end_select(d) = doc_set_caret_extend(d, doc_end_target(d))
 
 fun prev_line_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), prev: int, ls: int, col_cps: int, wc: int): int = let
   val st = doc_line_start(d, prev)
-  val stop = if igt(ls, st) andalso ieq(doc_byte(d, isub(ls, 1)), CHAR_LF) then isub(ls, 1) else ls
+  val stop = if igt(ls, st) andalso ieq(doc_peek(d, isub(ls, 1)), CHAR_LF) then isub(ls, 1) else ls
   val plen_cps = doc_codepoints(d, st, stop)
   val prow = (if wc > 0 andalso igt(plen_cps, wc) then idiv(isub(plen_cps, 1), wc) else 0) : int
   val target_cps = imin(plen_cps, iadd(imul(prow, wc), col_cps))
@@ -212,7 +212,7 @@ end
 fun next_line_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int, next_line: int, col_cps: int, wc: int): int = let
   val st = doc_line_start(d, next_line)
   val en = if iadd(next_line, 1) >= n then d_len(d) else doc_line_start(d, iadd(next_line, 1))
-  val stop = if igt(en, st) andalso ieq(doc_byte(d, isub(en, 1)), CHAR_LF) then isub(en, 1) else en
+  val stop = if igt(en, st) andalso ieq(doc_peek(d, isub(en, 1)), CHAR_LF) then isub(en, 1) else en
   val nlen_cps = doc_codepoints(d, st, stop)
   val target_cps = imin(nlen_cps, col_cps)
 in
