@@ -12,14 +12,14 @@ staload "data_text/bidi/bidi_predicates.sats"
 (* Run links point to strictly later runs (an isolate initiator links to the
    run of its matching PDI), so the chain walks end by run index: r - k. A
    stored link that does not lead to a later run ends the walk with ok = false. *)
-typedef Sized = @{ok=bool,total=int}
-fun sequence_size {r:nat}{k:nat | k < r} .<r-k>. (runs: !BidiRunsOf(r), run: int(k), total: int): Sized = let
-  val span = isub(bidi_run_end(runs,run),bidi_run_start(runs,run))
-  val count = iadd(total,span)
+typedef Sized = [t:nat] @{ok=bool,total=int(t)}
+fun sequence_size {r:nat}{k:nat | k < r}{t:nat} .<r-k>. (runs: !BidiRunsOf(r), run: int(k), total: int(t)): Sized = let
+  val span = bidi_run_end(runs,run) - bidi_run_start(runs,run)
   val next = bidi_run_next(runs,run)
-in if ilt(span,0) then @{ok=false,total=count}
-  else if next < 0 then @{ok=true,total=count}
-  else if next > run then sequence_size(runs,next,count) else @{ok=false,total=count} end
+in if span < 0 then @{ok=false,total=total}
+  else let val count = total + span in
+    if next < 0 then @{ok=true,total=count}
+    else if next > run then sequence_size(runs,next,count) else @{ok=false,total=count} end end
 
 (* Slots offset..offset+m of the output are below t, and t <= c: proven. *)
 fun copy_run {r:nat}{c,o,m,p:nat | o+m <= c; p+m <= r} .<m>. (
@@ -59,6 +59,6 @@ in if not(done.ok) then let val () = arrayptr_free(indices) in SequenceBroken() 
 implement bidi_runs_sequence{n}{i}(runs,root) = let
   val size = sequence_size(runs,root,0)
 in if not(size.ok) then SequenceBroken() else let
-    val total = airlock_nat(size.total)
+    val total = size.total
     val indices = arrayptr_make_elt<Ix(n)>(i2sz(total),bidi_run_active(runs,0))
   in built(runs,indices,root,total) end end

@@ -46,4 +46,4 @@ fun bidi_set_match_at{n:nat}{l,r:nat | l < n; r < n}(work: !BidiWorkOf(n), left:
 fun bidi_dispose(work: BidiWork): void
 fun bidi_match_isolates{n:nat}(work: !BidiWorkOf(n)): void
 fun bidi_paragraph_level{n:nat}(work: !BidiWorkOf(n), direction: ParagraphDirection): int
-fun bidi_first_strong_level{n,f:nat | f <= n}(work: !BidiWorkOf(n), start: int, finish: int(f)): int
+fun bidi_first_strong_level{n,f,s:nat | f <= n}(work: !BidiWorkOf(n), start: int(s), finish: int(f)): int

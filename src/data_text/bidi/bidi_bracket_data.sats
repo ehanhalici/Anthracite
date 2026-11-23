@@ -13,7 +13,8 @@ fun bidi_brackets_parse(source: !Buf): BracketLoad
 fun bidi_bracket_slot{c,n:nat | 12*n <= c}(rows: !BufN(c), count: int(n), cp: int): [i:int | ~1 <= i; i < n] int(i)
 fun bidi_bracket_row{c,n:nat | 12*n <= c}{i:nat | i < n}(rows: !BufN(c), count: int(n), slot: int(i)): BracketInfo
 fun bidi_bracket_info(data: !BidiBrackets, cp: int): BracketInfo
-fun bidi_bracket_index(data: !BidiBrackets, cp: int): int
+(* Slot of cp in the table, ~1 when cp is no bracket row. *)
+fun bidi_bracket_index(data: !BidiBrackets, cp: int): [i:int | i >= ~1] int(i)
 fun bidi_brackets_dispose(data: BidiBrackets): void
 fun bidi_bracket_kind_of(code: int): BracketKind
 fun bidi_bracket_kind_code(kind: BracketKind): int

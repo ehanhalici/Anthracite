@@ -8,6 +8,7 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 #include "data_text/private/buf_slot.hats"
+#include "foundation/nat_ix.hats"
 
 
 fun kind_at(source: !Buf, p: int): int = case+ buf_peek(source,p) of
@@ -88,10 +89,13 @@ fun parsed{k,len:nat | 12*len <= k}(len: int(len), source: !Buf, output: BufN(k)
   val [r:int] count = rows(len,source,output,0,0)
 in if count < 1 then rejected(output) else accept(output,count) end
 
-implement bidi_brackets_parse(source) = let
-  val [len:int] len = airlock_nat(buf_len(source))
-  val [k:int] output = alloc(12*len)
-in parsed(len,source,output) end
+implement bidi_brackets_parse(source) = case+ nat_ix(buf_len(source)) of
+  | ~None_vt() => let
+      val () = println! ("event=bidi_brackets_parse status=rejected reason=negative_length")
+    in BracketsRejected(@{failure=BracketData(),code=0}) end
+  | ~Some_vt(len) => let
+      val [k:int] output = alloc(12*len)
+    in parsed(len,source,output) end
 
 implement bidi_brackets_load(path) = case+ text_file_read(path) of
   | ~TextFileError(code) => BracketsRejected(@{failure=BracketIo(),code=code})

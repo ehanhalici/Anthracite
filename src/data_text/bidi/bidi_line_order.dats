@@ -64,8 +64,9 @@ in reorder(n-1,work,output,total,isub(level,1)) end
 fun order_of{w,f:nat | f <= w}(work: !BidiWorkOf(w), output: arrayptr(Ix(f),f), m: int(f)): BidiOrder = let
   val total = collect(m,work,output,0,0)
   val range = limits(total,work,output,0,@{minimum=127,maximum=0})
-  val steps = imax(0,iadd(isub(range.maximum,range.minimum),1))
-  val () = reorder(airlock_nat(steps),work,output,total,range.maximum)
+  val steps = airlock_int(iadd(isub(range.maximum,range.minimum),1))
+  (* A negative step count is the empty level range: no level to reverse. *)
+  val () = if steps >= 0 then reorder(steps,work,output,total,range.maximum) else ()
 in BidiOrder(output,total,0) end
 
 implement bidi_line_order(work,finish) = order_of(work,arrayptr_make_intrange(0,finish),finish)
