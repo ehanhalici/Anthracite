@@ -14,7 +14,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
 
 fun caret_kind_code(k: GdefCaretKind): int = case+ k of
-  | CaretCoordinate() => 1 | CaretContour() => 2 | CaretDevice() => 3
+  | CaretCoordinate() => 1 | CaretContour() => 2 | CaretDevice() => 3 | CaretInvalid() => 0
 
 fun checked(b: !Buf,h: GdefHeaderInfo): int = case+ gdef_attach_parse(b,h,16) of
   | ~GdefAttachRejected(e) => 1
@@ -74,7 +74,7 @@ fun carets_checked(b: !Buf,h: GdefHeaderInfo): int = case+ gdef_carets_parse(b,h
       andalso ieq(caret_kind_code(coordinate.kind),1) andalso ieq(coordinate.value,~40)
       andalso ieq(caret_kind_code(contour.kind),2) andalso ieq(contour.value,7)
       andalso ieq(caret_kind_code(device.kind),3) andalso igt(device.device.length,0)
-      andalso ieq(caret_kind_code(beyond.kind),1) andalso ieq(beyond.value,0)
+      andalso ieq(caret_kind_code(beyond.kind),0) andalso ieq(beyond.value,0)
   in if ok then 0 else 1 end
 
 fun carets_case(s: string): int = let

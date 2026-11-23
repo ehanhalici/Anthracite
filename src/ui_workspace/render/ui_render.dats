@@ -60,6 +60,7 @@ staload "os/vault_path.sats"
 
 
 (* Private implementation groups share this owner and its linear representation. *)
+#include "ui_workspace/render/private/ui_render/doc_byte_probe.hats"
 #include "ui_workspace/render/private/ui_render/embed_work.hats"
 #include "ui_workspace/render/private/ui_render/line_geometry.hats"
 #include "ui_workspace/render/private/ui_render/doc_buf_push_slice.hats"

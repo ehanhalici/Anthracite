@@ -92,42 +92,39 @@ in
   buf_unindex_var(b)
 end
 
-fun save_node_flds1{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _, cur: int): void = (
-  buf_push32(dst, doc_get(d, cur, 0));
-  buf_push32(dst, doc_get(d, cur, 1));
-  buf_push32(dst, doc_get(d, cur, 2));
-  buf_push32(dst, doc_get(d, cur, 3));
-  buf_push32(dst, doc_get(d, cur, 4));
-  buf_push32(dst, doc_get(d, cur, 5));
-  buf_push32(dst, doc_get(d, cur, 6));
-  buf_push32(dst, doc_get(d, cur, 7))
+fun save_node_flds1{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), dst: &Buf >> _, i: int(i)): void = (
+  buf_push32(dst, kind_code(doc_node_kind_at(d, i)));
+  buf_push32(dst, doc_node_start_at(d, i));
+  buf_push32(dst, doc_node_end_at(d, i));
+  buf_push32(dst, doc_node_depth_at(d, i));
+  buf_push32(dst, toggle_int(doc_node_collapsed_at(d, i)));
+  buf_push32(dst, doc_node_height_at(d, i));
+  buf_push32(dst, doc_node_parent_at(d, i));
+  buf_push32(dst, doc_node_next_sib_at(d, i))
 )
 
-fun save_node_flds2{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _, cur: int): void = (
-  buf_push32(dst, doc_get(d, cur, 8));
-  buf_push32(dst, doc_get(d, cur, 9));
-  buf_push32(dst, doc_get(d, cur, 10));
-  buf_push32(dst, doc_get(d, cur, 11));
-  buf_push32(dst, doc_get(d, cur, 12));
-  buf_push32(dst, doc_get(d, cur, 13));
-  buf_push32(dst, doc_get(d, cur, 14));
-  buf_push32(dst, doc_get(d, cur, 15))
+fun save_node_flds2{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), dst: &Buf >> _, i: int(i)): void = (
+  buf_push32(dst, doc_node_first_child_at(d, i));
+  buf_push32(dst, toggle_int(doc_node_hidden_at(d, i)));
+  buf_push32(dst, doc_node_aux_at(d, i));
+  buf_push32(dst, doc_node_cstart_at(d, i));
+  buf_push32(dst, doc_node_cend_at(d, i));
+  buf_push32(dst, doc_node_y_at(d, i));
+  buf_push32(dst, doc_node_subend_at(d, i));
+  buf_push32(dst, doc_node_flags_at(d, i))
 )
 
-(* left = total - cur nodes remain; each step saves one. *)
-fun save_old_nodes_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), dst: &Buf >> _, cur: int
+(* Saves nodes i..n-1: the node count n is the static bound. *)
+fun save_old_nodes_from{n,t:nat}{i:nat | i <= n} .<n-i>. (
+  d: !DocOf(n, t), n: int(n), dst: &Buf >> _, i: int(i)
 ): void =
-  if left = 0 then ()
+  if i >= n then ()
   else let
-    val () = save_node_flds1(d, dst, cur)
-    val () = save_node_flds2(d, dst, cur)
+    val () = save_node_flds1(d, dst, i)
+    val () = save_node_flds2(d, dst, i)
   in
-    save_old_nodes_left(left - 1, d, dst, iadd(cur, 1))
+    save_old_nodes_from(d, n, dst, i + 1)
   end
-
-fun save_old_nodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _, cur: int, total: int): void =
-  save_old_nodes_left(airlock_nat(imax(0, isub(total, cur))), d, dst, cur)
 
 (* Saved node i of t: 16 words (SAVED_AST_NODE_WORDS = NF_FLAGS + 1) at word
    16*i. The capacity c holds all t nodes (64*t <= c), proven where the
@@ -244,15 +241,19 @@ fun copy_head_nodes{tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
   end
 
 (* left bounds the nodes still to visit (to_i - cur); each step moves at least
-   one node forward. *)
-fun find_last_top_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), cur: int, to_i: int, last: int
+   one node forward. A link outside the node table ends the walk. *)
+fun find_last_top_left{n,t:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(n, t), n: int(n), cur: int, to_i: int, last: int
 ): int =
   if left = 0 then last
   else if ige(cur, to_i) then last
-  else let
-    val sub = doc_node_subend(d, cur)
-    val next_i = (if igt(sub, cur) then sub else iadd(cur, 1))
-  in
-    find_last_top_left(left - 1, d, next_i, to_i, cur)
-  end
+  else (
+    case+ node_ix(n, cur) of
+    | ~None_vt() => last
+    | ~Some_vt(ci) => let
+        val sub = doc_node_subend_at(d, ci)
+        val next_i = (if igt(sub, cur) then sub else iadd(cur, 1))
+      in
+        find_last_top_left(left - 1, d, n, next_i, to_i, cur)
+      end
+  )

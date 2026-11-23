@@ -164,7 +164,7 @@ in
   else let
     val st = doc_line_start(d, li)
     val en0 = if ilt(iadd(li, 1), nlines) then doc_line_start(d, iadd(li, 1)) else doc_len(d)
-    val en = if igt(en0, st) andalso ieq(doc_peek(d, isub(en0, 1)), CHAR_LF) then isub(en0, 1) else en0
+    val en = if igt(en0, st) andalso doc_byte_is(d, isub(en0, 1), CHAR_LF) then isub(en0, 1) else en0
     val cols = doc_codepoints(d, st, en)
     val wc = doc_get_wrap(d)
     val yy = isub(iadd(oy, doc_line_y(d, li)), scroll)
@@ -201,7 +201,7 @@ in
 end
 
 fun count_before_m{nD1,tD1:nat} {p,a:int | p <= a} .<a - p>. (d: !DocOf(nD1, tD1), a: int(a), p: int(p), k0: int): int =
-  if p < a then count_before_m(d, a, p + 1, (if ieq(doc_peek(d, p), CHAR_LF) then iadd(k0, 1) else k0))
+  if p < a then count_before_m(d, a, p + 1, (if doc_byte_is(d, p, CHAR_LF) then iadd(k0, 1) else k0))
   else k0
 
 fun count_before{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, p: int, k0: int): int = let

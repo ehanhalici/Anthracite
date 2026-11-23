@@ -252,32 +252,34 @@ implement visual_wrap_line_input(d,rows,line,cur) = let
   val en0=if igt(raw,st) andalso byte_before_is(d,raw,CHAR_LF) then isub(raw,1) else raw
   val en=if igt(en0,st) andalso byte_before_is(d,en0,CHAR_CR) then isub(en0,1) else en0
   val @(ok_a,a0)=visual_rows_offset(rows,st) val @(ok_b,b0)=visual_rows_offset(rows,en)
-  (* A source position outside the projection map projects to no text: the line is not shaped. *)
-  val a=(if ok_a andalso ok_b then a0 else 0) val b=(if ok_a andalso ok_b then b0 else 0)
+  (* A source position outside the projection map is reported as mapped=false; a, b are then 0. *)
+  val mapped=ok_a andalso ok_b
+  val a=(if mapped then a0 else 0) val b=(if mapped then b0 else 0)
   val+ VisualRows(text,map,lines,data,count,key,plans)=rows
   val nn = doc_node_count(d)
   val () = cur := advance_wrap_cursor(d, nn, cur, st)
   val k = block_kind_from(d, nn, st, cur)
   val in_scope=ilt(st,key.sourceFinish) andalso igt(raw,key.sourceStart)
 in @{line=line,a=a,b=imax(a,b),target=line_target_width_kind(k,key.width),style=line_row_style(d,key,line),
-    shaped=ok_a andalso ok_b andalso igt(b,a) andalso in_scope} end
+    shaped=mapped andalso igt(b,a) andalso in_scope,mapped=mapped} end
 
 (* Appends the rows of one source line. exact=false records a placeholder row
    instead of shaping (VISUAL_ROW_PENDING_WIDTH). Returns (1 for a placeholder, else 0, and
-   whether every row was stored: false when the row table is full). *)
+   whether every row was stored: false when the row table is full or the line lies outside the projection map). *)
 fun one{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,line: int,cur: &int >> _,scratch: &Buf >> _,exact: bool): @(int,bool) = let
   val input=visual_wrap_line_input(d,rows,line,cur)
   val ()=visual_rows_close_line(rows,line)
-in if not(input.shaped) then @(0,append_known(rows,input.a,input.b,line,0,0,input.style))
+in if not(input.mapped) then @(0,false)
+  else if not(input.shaped) then @(0,append_known(rows,input.a,input.b,line,0,0,input.style))
   else if not(exact) then let val stored=append_known(rows,input.a,input.b,line,0,VISUAL_ROW_PENDING_WIDTH,input.style)
     in @(if stored then 1 else 0,stored) end
   else let val ()=performance_note(PERF_WRAP_LINES,1)
     val stored=wrap_projected_line(f,rows,line,input.a,input.b,input.target,input.style,scratch) in @(0,stored) end end
 
 fun close_lines(rows: !VisualRows,line: int): void = visual_rows_close_line(rows,line)
-(* The row table is full: the lines left get no rows (their line records are closed on the
-   current row count), and the event is logged. *)
-fun rows_full(): void = log_error("visual_wrap","row table full; the remaining lines have no rows","")
+(* No row could be stored (the row table is full, or a line lies outside the projection map): the
+   lines left get no rows (their line records are closed on the current row count), and the event is logged. *)
+fun rows_full(): void = log_error("visual_wrap","row table full or line outside the projection; the remaining lines have no rows","")
 fun close_rest{n:nat} .<n>. (left: int(n),rows: !VisualRows,line: int): void =
   if left = 0 then close_lines(rows,line) else let val ()=close_lines(rows,line) in close_rest(left-1,rows,iadd(line,1)) end
 

@@ -152,14 +152,16 @@ fun project{nD1,tD1:nat}{cm,ct,cp,k,i,a:nat | i + k <= cm; 3*(i + k) <= ct; 4*(i
 
 (* Mask, text and map are sized for n bytes where they are made; bufn_reserve
    restates the three capacities as static indices (no-ops then). *)
-fun project_run{nD1,tD1:nat}{cm,ct,cp,m:nat | m <= tD1}(d: !DocOf(nD1, tD1), mask: &BufN(cm) >> BufN(cm2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), m: int(m)): #[cm2,ct2,cp2:nat] int = let
+fun project_run{nD1,tD1:nat}{cm,ct,cp,m:nat | m <= tD1}(d: !DocOf(nD1, tD1), mask: &BufN(cm) >> BufN(cm2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), m: int(m)): #[cm2,ct2,cp2:nat] void = let
   val () = bufn_reserve(mask, m)
   val () = bufn_reserve(text, 3 * m)
   val () = bufn_reserve(map, 4 * m + 4)
-in project(m, d, mask, text, map, 0, 0) end
+  val length = project(m, d, mask, text, map, 0, 0)
+  val () = bufn_set_len(text, length)
+in () end
 
 (* The n bytes of the text: n past the end of the text is the end of the text. *)
-fun project_all{nD1,tD1:nat}{cm,ct,cp:nat}(d: !DocOf(nD1, tD1), mask: &BufN(cm) >> BufN(cm2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), n: int): #[cm2,ct2,cp2:nat] int = let
+fun project_all{nD1,tD1:nat}{cm,ct,cp:nat}(d: !DocOf(nD1, tD1), mask: &BufN(cm) >> BufN(cm2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), n: int): #[cm2,ct2,cp2:nat] void = let
   val nn = airlock_nat(n)
   val t = doc_text_len(d)
 in
@@ -167,15 +169,15 @@ in
   else project_run(d, mask, text, map, nn)
 end
 
-fun project_buffers{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mask: &Buf >> _, text: &Buf >> _, map: &Buf >> _, n: int): int = let
+fun project_buffers{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mask: &Buf >> _, text: &Buf >> _, map: &Buf >> _, n: int): void = let
   val () = buf_index_var(mask)
   val () = buf_index_var(text)
   val () = buf_index_var(map)
-  val length = project_all(d, mask, text, map, n)
+  val () = project_all(d, mask, text, map, n)
   val () = buf_unindex_var(map)
   val () = buf_unindex_var(text)
   val () = buf_unindex_var(mask)
-in length end
+in () end
 
 (* A document past this size gets an empty projection: the byte counts below stay inside int. *)
 macdef VISUAL_PROJECTION_MAX_BYTES = 268435454
@@ -185,8 +187,7 @@ implement visual_projection_make(d, key) =
     val () = mask_fill(mask, 0, n, 1)
     val () = nodes(d, doc_node_count(d), key, mask, 0)
     var text = buf_make(imax(1, imul(n, 3))) var map = buf_make(imul(iadd(n, 1), 4))
-    val length = project_buffers(d, mask, text, map, n) val () = buf_free(mask) val fitted = buf_set_len_checked(text, length)
-    val () = if fitted then () else println!("event=buf_length status=failed reason=length_outside_capacity")
+    val () = project_buffers(d, mask, text, map, n) val () = buf_free(mask)
     (* nlines+1 row offsets, then the pending-line count (visual_rows_pending). *)
     val words=iadd(doc_nlines(d),2)
     var lines=buf_make(imul(words,WORD32_BYTES)) val ()=buf_zero(lines) val ()=buf_extend(lines,airlock_nat(imul(words,WORD32_BYTES)))

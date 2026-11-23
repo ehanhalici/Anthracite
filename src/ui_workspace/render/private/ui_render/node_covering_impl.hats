@@ -1,8 +1,8 @@
 fun node_covering_impl{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: int, i: int, best: int): int = let
   val si = airlock_int(i)
-  val sn = airlock_int(doc_nnodes(d))
+  val sn = doc_node_count(d)
 in
-  if si <= sn then node_covering_m(d, y, oy, scroll, si, sn, best) else best
+  if si >= 0 then (if si <= sn then node_covering_m(d, y, oy, scroll, si, sn, best) else best) else best
 end
 
 implement node_covering(d, y, oy, scroll, i, best) = node_covering_impl(d, y, oy, scroll, i, best)
@@ -40,13 +40,15 @@ fun click_doc{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), x: int, y: i
   val is_arrow_col = ige(x, arr_min) andalso ilt(x, colx)
   val f_ni = (if is_arrow_col then doc_line_node_foldable(d, line) else ~1) : int
   val ni = (if ige(f_ni, 0) then f_ni else node_covering_impl(d, y, oy, scroll, 0, ~1)) : int
-  val hk = (if ige(ni, 0) then doc_node_kind(d, ni) else KNone) : NodeKind
+  val hk = link_kind(d, ni)
   val was_raw = doc_cursor_active(d) andalso not(doc_line_is_preview(d, 0, line))
   val () = (hitk := hk; hiti := ni)
   val @(rst,ren)=clicked_source_row(d,line,docy,lh)
 in
   if ige(ni, 0) andalso (is_kind(hk, KImage) orelse is_kind(hk, KEmbed)) andalso not(was_raw) then
-    doc_set_caret_move(d, doc_node_start(d, ni))
+    (case+ node_ix(doc_node_count(d), ni) of
+      | ~Some_vt(x) => doc_set_caret_move(d, doc_node_start_at(d, x))
+      | ~None_vt() => ())
   else if visual_layout_refresh(f,r,d) then let
     val target=visual_click_source(f,d,x,y,colx,oy,scroll,lh,scratch)
   in if is_on(keep) then doc_set_caret_extend(d,target) else doc_set_caret_move(d,target) end
