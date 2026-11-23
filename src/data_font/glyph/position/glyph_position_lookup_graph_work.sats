@@ -14,7 +14,7 @@ staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_graph_types.sats"
 fun glyph_position_lookup_graph_empty(): GlyphPositionLookupGraphFrame
-fun glyph_position_lookup_graph_enter(lookup: int,node: int): GlyphPositionLookupGraphFrame
+fun glyph_position_lookup_graph_enter(lookup: int,node: GlyphLinkId): GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_frame(old: GlyphPositionLookupGraphFrame,step: GlyphPositionLookupGraphStep): GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_action(old: GlyphPositionLookupGraphFrame): GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_stack_make(maximum: int): GlyphPositionLookupGraphStack
@@ -62,7 +62,7 @@ fun glyph_position_lookup_graph_transition{n:nat}(b: !Buf,g: !OtPositionGraph,m:
   parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
   depth: int,remaining: &int >> _): GlyphPositionLookupGraphEvent
 fun glyph_position_lookup_graph_nested{n:nat}(b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,lookup: int,node: int,
+  scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,lookup: int,node: GlyphLinkId,
   parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
   remaining: &int >> _): GlyphPairStep
 fun glyph_position_lookup_graph_walk{n:nat}(b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,

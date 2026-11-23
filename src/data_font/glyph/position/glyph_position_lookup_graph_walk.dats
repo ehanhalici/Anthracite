@@ -1,6 +1,6 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 fun walk{n,f:nat} .<f>. (left: int(f),b: !Buf,g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,lookup: int,node: int,
+  scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,lookup: int,node: GlyphLinkId,
   parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
   remaining: &int >> _,matches: &int >> _): GlyphPositionStatus =
   if ieq(node,~1) then PositionReady() else if left = 0 then PositionReference()
