@@ -119,13 +119,21 @@ fun fuzz_loop_left {left:nat} .<left>. (
     else fuzz_loop_left(left - 1, d, s, iadd(step, 1))
   end
 
+(* A negative step count is rejected visibly (the fuzz run fails), not run as zero steps. *)
 implement ast_fuzz(seed, steps) = let
-  var s: int = (if ieq(seed, 0) then 12345 else seed)
-  var d: Doc = doc_open()
-  val ok = fuzz_loop_left(airlock_nat(imax(0, steps)), d, s, 0)
-  val () = doc_free(d)
+  val [n:int] n = airlock_int(steps)
 in
-  ok
+  if n < 0 then let
+    val () = println! ("event=ast_fuzz status=rejected reason=negative_steps steps=", n)
+  in false end
+  else let
+    var s: int = (if ieq(seed, 0) then 12345 else seed)
+    var d: Doc = doc_open()
+    val ok = fuzz_loop_left(n, d, s, 0)
+    val () = doc_free(d)
+  in
+    ok
+  end
 end
 
 (* left = seeds still to try (20 in all). *)
@@ -166,8 +174,11 @@ in
   ok
 end
 
+(* A negative step count is a rejection (logged), never a run of zero steps. *)
+fun test_fuzz_rejects(): bool = not(ast_fuzz(7, ~1))
+
 fun tests_basic(): bool =
-  test_atx1() andalso test_atx2() andalso test_hr1() andalso test_para1() andalso test_crlf()
+  test_atx1() andalso test_atx2() andalso test_hr1() andalso test_para1() andalso test_crlf() andalso test_fuzz_rejects()
 
 fun tests_gold(): bool =
   test_gold_code() andalso test_gold_quote() andalso test_gold_table() andalso

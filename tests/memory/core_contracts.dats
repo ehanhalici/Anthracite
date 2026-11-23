@@ -77,8 +77,24 @@ fun test_layout_records(): int = let
   val ()=layout_cache_store(b,7,11,91,1,43)
   val cache=layout_cache_matches(b,7,11,1) andalso not(layout_cache_matches(b,8,11,1))
     andalso ieq(layout_cache_height(b),91) andalso ieq(layout_wrap(b),43)
+  (* Negative inputs are rejected visibly (log line) and leave every stored value as it was. *)
+  val ()=layout_line_put(b,~1,5,5,RECORD_COUNT)
+  val ()=layout_line_put(b,1,~7,2,RECORD_COUNT)
+  val ()=layout_node_put_height(b,RECORD_COUNT,~4,RECORD_COUNT)
+  val ()=layout_node_put_y(b,~2,5,RECORD_COUNT)
+  val ()=layout_cache_store(b,9,9,~5,1,43)
+  val ()=layout_mark_dirty(b,~3,2)
+  val ()=layout_mark_dirty(b,5,2)
+  val rejected=ieq(layout_line_y(b,1,RECORD_COUNT),3) andalso ieq(layout_line_step(b,1,RECORD_COUNT),2)
+    andalso ieq(layout_node_height(b,RECORD_COUNT,RECORD_COUNT),23)
+    andalso ieq(layout_cache_height(b),91) andalso layout_cache_matches(b,7,11,1)
+    andalso ieq(layout_dirty_first(b),~1) andalso ieq(layout_dirty_last(b),~2)
+    andalso ieq(layout_line_need(~1),0) andalso ieq(layout_node_need(~1,RECORD_COUNT),0)
+  val ()=layout_mark_dirty(b,2,4)
+  val ()=layout_mark_dirty(b,1,3)
+  val dirty=ieq(layout_dirty_first(b),1) andalso ieq(layout_dirty_last(b),4)
   val ()=layout_dispose(b)
-in iadd(errors,check(node andalso cache)) end
+in iadd(errors,check(node andalso cache andalso rejected andalso dirty)) end
 
 (* A record id of the test is parsed like any stored id; a miss reads as ~1 (never a stored value here). *)
 fun file_word{n:nat}(files: !IxFilesOf(n),fid: int,field: natLt(8)): int =

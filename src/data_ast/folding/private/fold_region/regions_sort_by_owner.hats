@@ -7,9 +7,8 @@ implement fold_region_build(d, regions) = let
   val () = buf_ensure(delim_buf, nlines)
   val () = buf_zero(delim_buf)
   val () = buf_index_var(delim_buf)
-  val [nl:int] nl = airlock_nat(imax(0, nlines))
-  val () = bufn_reserve(delim_buf, nl)
-  val () = bufn_set_len(delim_buf, nl)
+  val () = bufn_reserve(delim_buf, nlines)
+  val () = bufn_set_len(delim_buf, nlines)
   val () = collect_delimited(d, doc_node_count(d), 0, regions, delim_buf)
   var stk = buf_make(INITIAL_STACK_BYTES)
   val () = scan_lines_left(d, 0, bufn_len(delim_buf), nlines, stk, regions, delim_buf)
@@ -51,7 +50,7 @@ implement fold_regions_compute_hidden(d, regions, hidden) = let
   val nlines = doc_nlines(d)
   val () = buf_ensure(hidden, nlines)
   val () = buf_zero(hidden)
-  val () = buf_extend(hidden, airlock_nat(imax(0, nlines)))
+  val () = buf_extend(hidden, nlines)
   var cover_end: int = ~1
   val () = buf_index_var(hidden)
   val () = buf_index_var(regions)
@@ -62,6 +61,7 @@ in
   buf_unindex_var(hidden)
 end
 
+(* buf_peek reports a line outside the table as ~1: such a line is not hidden. *)
 implement fold_region_line_hidden(hidden, line) = let
   val v = buf_peek(hidden, line)
 in

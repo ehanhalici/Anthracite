@@ -57,8 +57,7 @@ fun row_put_at{c,b:nat | 4*b + 36 <= c}(d: !BufN(c), b: int(b), row: VisualRow):
   val ()=bufn_set32(d,b+6,row.height) val ()=bufn_set32(d,b+7,row.ascent)
 in bufn_set32(d,b+8,row.top) end
 (* Record n is appended after the table is grown to hold it. *)
-fun row_put{c:nat}(d: &BufN(c) >> BufN(c2), n: int, row: VisualRow): #[c2:nat] void = let
-  val k = airlock_nat(n)
+fun row_put{c,k:nat}(d: &BufN(c) >> BufN(c2), k: int(k), row: VisualRow): #[c2:nat] void = let
   val () = bufn_reserve(d, 36 * k + 36)
 in
   row_put_at(d, 9 * k, row)
@@ -80,17 +79,28 @@ in @(ok0 andalso ok1, isub(hi, lo)) end
 fun pending_slot{c:nat}(lines: !BufN(c)): [k:int | k < 0 || 4*k+4 <= c] int(k) = let
   val q = ndiv_g1int_int1(bufn_len(lines),4)
 in if q >= 1 then q - 1 else ~1 end
-fun pending_get{c:nat}(lines: !BufN(c)): int = let val k = pending_slot(lines)
-in if k >= 0 then bufn_get32(lines,k) else 0 end
+fun pending_get{c:nat}(lines: !BufN(c)): [n:nat] int(n) = let val k = pending_slot(lines)
+in if k >= 0 then let val [v:int] v = airlock_int(bufn_get32(lines,k))
+  in if v >= 0 then v else let
+      (* pending_put stores only counts >= 0, so a negative word is not a count. *)
+      val ()=println!("event=visual_rows_pending status=rejected reason=negative_stored value=",v)
+    in 0 end end
+  else 0 end
+(* A negative count is rejected visibly; the stored count stays as it was. *)
 fun pending_put{c:nat}(lines: !BufN(c),count: int): void = let val k = pending_slot(lines)
-in if k >= 0 then bufn_set32(lines,k,count) else () end
+in if k >= 0 then (if ige(count,0) then bufn_set32(lines,k,count)
+    else println!("event=visual_rows_set_pending status=rejected reason=negative_count value=",count)) else () end
 implement visual_rows_count(rows,line) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
   val ()=buf_index_var(l) val v=word_pair_gap(l,line) val ()=buf_unindex_var(l)
   prval ()=fold@(rows)
 in v end
 implement visual_rows_at(rows,i) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
-  val count=airlock_nat(n)
-  val ()=buf_index_var(d) val ()=bufn_reserve(d,36*count) val row=row_read(d,count,i) val ()=buf_unindex_var(d)
+  val [count:int] count=airlock_int(n)
+  val row=(if count >= 0 then let
+      val ()=buf_index_var(d) val ()=bufn_reserve(d,36*count) val r=row_read(d,count,i) val ()=buf_unindex_var(d)
+    in r end
+    else let val ()=println!("event=visual_rows_at status=rejected reason=negative_count value=",count)
+    in @(false,no_row()) end) : @(bool,VisualRow)
   prval ()=fold@(rows)
 in row end
 implement visual_rows_first(rows,line) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
@@ -99,20 +109,28 @@ implement visual_rows_first(rows,line) = let val+ @VisualRows(t,m,l,d,n,k,plans)
 in v end
 (* The line table is grown to hold word `line` first, so the store is proven. *)
 implement visual_rows_close_line(rows,line) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
-  val at=airlock_nat(line)
-  val ()=buf_index_var(l) val ()=bufn_reserve(l,4*at+4) val ()=bufn_set32(l,at,n) val ()=buf_unindex_var(l)
+  val [at:int] at=airlock_int(line)
+  val ()=(if at >= 0 then let
+      val ()=buf_index_var(l) val ()=bufn_reserve(l,4*at+4) val ()=bufn_set32(l,at,n) val ()=buf_unindex_var(l)
+    in () end
+    else println!("event=visual_rows_close_line status=rejected reason=negative_line value=",at))
   prval ()=fold@(rows)
 in () end
 implement visual_rows_offset(rows,source) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
   val ()=buf_index_var(m) val v=word_at(m,source) val ()=buf_unindex_var(m)
   prval ()=fold@(rows)
 in v end
-fun append(rows: &VisualRows >> VisualRows,row: VisualRow): void = let val+ ~VisualRows(t,m,l,old,n,k,plans)=rows var d: Buf=old
-  val ()=buf_index_var(d) val ()=row_put(d,n,row) val ()=buf_unindex_var(d)
-in rows := VisualRows(t,m,l,d,iadd(n,1),k,plans) end
+fun append(rows: &VisualRows >> VisualRows,row: VisualRow): bool = let val+ ~VisualRows(t,m,l,old,n,k,plans)=rows var d: Buf=old
+  val [c:int] c=airlock_int(n)
+  val stored=(if c >= 0 then let
+      val ()=buf_index_var(d) val ()=row_put(d,c,row) val ()=buf_unindex_var(d)
+    in true end
+    else let val ()=println!("event=visual_rows_append status=rejected reason=negative_count value=",c)
+    in false end) : bool
+in rows := VisualRows(t,m,l,d,if stored then iadd(n,1) else n,k,plans); stored end
 (* false = the table is full (VISUAL_ROW_MAX_COUNT rows) and the row was not stored. *)
 implement visual_rows_append(rows,row) = let val+ VisualRows(t,m,l,data,n,k,plans)=rows
-in if ige(n,VISUAL_ROW_MAX_COUNT) then false else let val ()=append(rows,row) in true end end
+in if ige(n,VISUAL_ROW_MAX_COUNT) then false else append(rows,row) end
 (* left = hi - lo: every step moves lo up past mid or hi down to mid, so the range shrinks by
    at least one; left = 0 means lo >= hi, the same answer as the empty-range test.
    The rows are read from the data table with the same parsed-index read as visual_rows_at;
@@ -123,7 +141,8 @@ fun search{n:nat} .<n>. (left: int(n),rows: !VisualRows,x: int,lo: int,hi: int):
   in if not(ok) then @(false,0) else if ile(row.start,x) then search(left-1,rows,x,iadd(mid,1),hi) else search(left-1,rows,x,lo,mid) end
 (* false: there is no row to find (an empty table). *)
 implement visual_rows_find(rows,offset) = let val+ VisualRows(t,m,l,d,n,k,plans)=rows
-in if ile(n,0) then @(false,0) else search(airlock_nat(n),rows,offset,0,n) end
+  val [c:int] c=airlock_int(n)
+in if c <= 0 then @(false,0) else search(c,rows,offset,0,n) end
 (* A line outside the line table, or whose first row is outside the row data, is
    reported as LineOutsideTable: the caller owns the miss. *)
 fun line_is_pending{cl,cd:nat}(l: !BufN(cl),d: !BufN(cd),n: int,line: int): LinePending = let
