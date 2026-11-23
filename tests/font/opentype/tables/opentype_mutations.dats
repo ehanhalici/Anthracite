@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
+staload "data_font/opentype/tables/opentype_glyphs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
@@ -70,6 +71,16 @@ fun device_errors(): int =
   invalid("000A 000A 0002 0001",CheckDevice(),WORD16_MAX_VALUE) +
   invalid("000A 000A 0003 0001",CheckDevice(),WORD16_MAX_VALUE)
 
+(* A negative count is rejected as an invalid array (logged), a bounded array is accepted. *)
+fun glyph_array_errors(): int = let
+  val b=ot_fixture_words("0001 0002 0003")
+  val s=ot_fixture_span(b)
+  val negative=if ot_glyph_array_valid(b,s,0,~1,10) then 1 else 0
+  val inside=if ot_glyph_array_valid(b,s,0,3,10) then 0 else 1
+  val outside=if ot_glyph_array_valid(b,s,0,3,3) then 1 else 0
+  val ()=buf_free(b)
+in iadd(negative,iadd(inside,outside)) end
+
 implement ot_test_mutations() = let
   val a=prefixes("0001 0004 0000 0003 000A FFFE",CheckCoverage())
   val b=prefixes("0002 0002 0000 0001 0000 FFFD FFFE 0002",CheckCoverage())
@@ -78,4 +89,4 @@ implement ot_test_mutations() = let
   val e=prefixes("000A 0012 0001 0000 0000",CheckDevice())
   val f=spans(CheckCoverage())+spans(CheckClass())+spans(CheckDevice())
   val rows: int=if ot_rows_fit(@{offset=0,length=8},4,SIGNED_INT_MAX_VALUE,6) then 1 else 0
-in iadd(a+b+c+d+e+f,rows)+coverage_errors()+class_errors()+device_errors() end
+in iadd(a+b+c+d+e+f,rows)+glyph_array_errors()+coverage_errors()+class_errors()+device_errors() end

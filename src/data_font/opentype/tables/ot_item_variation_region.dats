@@ -57,5 +57,8 @@ implement ot_item_var_region_scalar(b, regions, regionIndex, coords, axisCount) 
   else let
     val regionBytes = imul(regions.axisCount, 6)
     val at = iadd(4, imul(regionIndex, regionBytes))
+    val axes = airlock_int(regions.axisCount)
   in if ilt(regions.span.length, iadd(at, regionBytes)) then 0
-    else region_scalar_axes(airlock_nat(regions.axisCount), b, regions.span, coords, axisCount, at, WORD16_MODULUS, 0) end
+    else if axes < 0 then let
+      val () = println!("event=item_var_region status=rejected reason=negative_axis_count") in 0 end
+    else region_scalar_axes(axes, b, regions.span, coords, axisCount, at, WORD16_MODULUS, 0) end

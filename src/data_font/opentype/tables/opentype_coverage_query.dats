@@ -26,9 +26,13 @@ fun range_index {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,s: OtSpan,
     else if igt(gid,row.last) then range_index(fuel-1,b,s,gid,iadd(mid,1),hi)
     else iadd(row.value,isub(gid,row.first)) end
 
-fun index_of(b: !Buf,c: OtCoverageInfo,gid: int): int = case+ c.encoding of
-  | OtList() => list_index(airlock_nat(iadd(c.count,1)),b,c.span,gid,0,c.count)
-  | OtRanges() => range_index(airlock_nat(iadd(c.count,1)),b,c.span,gid,0,c.count)
+(* A validated count is a uint16 and never negative; the logged miss is defensive and never
+   reached by a validated coverage. *)
+fun index_of(b: !Buf,c: OtCoverageInfo,gid: int): int = let val n=airlock_int(c.count) in
+  if n < 0 then let val () = println!("event=coverage status=rejected reason=negative_count") in ~1 end
+  else case+ c.encoding of
+  | OtList() => list_index(n+1,b,c.span,gid,0,n)
+  | OtRanges() => range_index(n+1,b,c.span,gid,0,n) end
 
 implement ot_coverage_index(b,c,gid) = let val index=index_of(b,c,gid) in
   @{found=ige(index,0),index=if ige(index,0) then index else 0} end

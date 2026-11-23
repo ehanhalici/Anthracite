@@ -22,19 +22,19 @@ fun validate_subtables {n:nat} .<n>. (
         then validate_subtables(n - 1, b, span, floor, iadd(i, 1)) else false
     | ChildMissing() => false | ChildInvalid() => false end
 
-fun check_region_bounds(
-  span: OtSpan, rspan: OtSpan, axisCount: int, regionCount: int, count: int, floor: int, b: !Buf
+fun check_region_bounds {c:nat} (
+  span: OtSpan, rspan: OtSpan, axisCount: int, regionCount: int, count: int(c), floor: int, b: !Buf
 ): OtItemVarStoreRead = let
   val needed = iadd(4, imul(regionCount, imul(axisCount, 6)))
 in if ilt(rspan.length, needed) then ItemVarStoreRejected(ot_error(OtBounds(), span))
-  else if not(validate_subtables(airlock_nat(count), b, span, floor, 0))
+  else if not(validate_subtables(count, b, span, floor, 0))
     then ItemVarStoreRejected(ot_error(OtBounds(), span))
   else let
     val rlist: OtVariationRegionList = @{span=rspan, axisCount=axisCount, regionCount=regionCount}
     val info: OtItemVarStoreInfo = @{span=span, regions=rlist, dataCount=count}
   in ItemVarStoreAccepted(info) end end
 
-fun parse_store_regions(b: !Buf, span: OtSpan, rlistChild: OtChild, count: int, floor: int): OtItemVarStoreRead =
+fun parse_store_regions {c:nat} (b: !Buf, span: OtSpan, rlistChild: OtChild, count: int(c), floor: int): OtItemVarStoreRead =
   case+ rlistChild.kind of
   | ChildPresent() => let
       val rspan = rlistChild.span
@@ -52,9 +52,13 @@ implement ot_item_var_store_parse(b, span) =
   else let
     val rlistOff = ot_u32(b, span, 2)
     val count = ot_u16(b, span, 6)
-    val floor = iadd(8, imul(count, 4))
-    val rlist = ot_optional_child(span, rlistOff, floor)
-  in parse_store_regions(b, span, rlist, count, floor) end
+  in if count < 0 then let
+      val () = println!("event=item_var_store status=rejected reason=count_outside_file")
+    in ItemVarStoreRejected(ot_error(OtBounds(), span)) end
+    else let
+      val floor = iadd(8, imul(count, 4))
+      val rlist = ot_optional_child(span, rlistOff, floor)
+    in parse_store_regions(b, span, rlist, count, floor) end end
 
 implement ot_item_var_store_delta(b, store, outerIndex, innerIndex, coords, axisCount) =
   if ilt(outerIndex, 0) orelse ige(outerIndex, store.dataCount) then 0 else let

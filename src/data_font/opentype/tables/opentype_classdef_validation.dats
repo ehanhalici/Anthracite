@@ -12,14 +12,18 @@ fun list_maximum {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,i: int,maximum: int)
   if n = 0 then maximum else let val value=ot_u16(b,s,iadd(6,imul(i,2))) in
     list_maximum(n-1,b,s,iadd(i,1),imax(maximum,value)) end
 
+fun bad_count(s: OtSpan): OtClassRead = let
+  val () = println!("event=classdef status=rejected reason=count_outside_file")
+in ClassRejected(ot_error(OtBounds(),s)) end
 fun parse_list(b: !Buf,s: OtSpan,glyphs: int): OtClassRead =
   if ilt(s.length,6) then ClassRejected(ot_error(OtBounds(),s)) else let
   val first=ot_u16(b,s,2)
   val count=ot_u16(b,s,4)
-in if not(ot_rows_fit(s,6,count,2)) then ClassRejected(ot_error(OtBounds(),s))
+in if count < 0 then bad_count(s)
+  else if not(ot_rows_fit(s,6,count,2)) then ClassRejected(ot_error(OtBounds(),s))
   else if igt(first,glyphs) orelse igt(count,isub(glyphs,first)) then ClassRejected(ot_error(OtGlyphDomain(),s))
   else ClassAccepted(@{span=s,encoding=OtList(),count=count,first=first,
-    maximum=list_maximum(airlock_nat(count),b,s,0,0)}) end
+    maximum=list_maximum(count,b,s,0,0)}) end
 
 fun ranges_maximum {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,i: int,
   previous: int,maximum: int,glyphs: int): int =
@@ -28,8 +32,9 @@ fun ranges_maximum {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,i: int,
     else ranges_maximum(n-1,b,s,iadd(i,1),row.last,imax(maximum,row.value),glyphs) end
 
 fun parse_ranges(b: !Buf,s: OtSpan,glyphs: int): OtClassRead = let val count=ot_u16(b,s,2) in
-  if not(ot_rows_fit(s,4,count,6)) then ClassRejected(ot_error(OtBounds(),s)) else let
-    val maximum=ranges_maximum(airlock_nat(count),b,s,0,~1,0,glyphs)
+  if count < 0 then bad_count(s)
+  else if not(ot_rows_fit(s,4,count,6)) then ClassRejected(ot_error(OtBounds(),s)) else let
+    val maximum=ranges_maximum(count,b,s,0,~1,0,glyphs)
   in if ilt(maximum,0) then ClassRejected(ot_error(OtOrder(),s))
     else ClassAccepted(@{span=s,encoding=OtRanges(),count=count,first=0,maximum=maximum}) end end
 

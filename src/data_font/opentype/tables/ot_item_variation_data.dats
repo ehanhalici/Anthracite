@@ -37,7 +37,10 @@ fun sum_delta_columns {n:nat} .<n>. (
     val nextAcc = acc + term
   in sum_delta_columns(n - 1, b, s, regions, words, coords, axisCount, rowAt, iadd(k, 1), nextAcc) end end
 
-fun row_delta(total: llint): int = if total = ROW_MALFORMED then 0 else round_fixed16(total)
+fun row_delta(total: llint): int =
+  if total = ROW_MALFORMED then let
+    val () = println!("event=item_var_delta status=rejected reason=row_malformed") in 0 end
+  else round_fixed16(total)
 
 implement ot_item_var_data_delta(
   b, s, regions, inner, coords, axisCount
@@ -50,4 +53,6 @@ implement ot_item_var_data_delta(
   val deltaOffset = iadd(6, imul(rcount, 2))
   val rowAt = iadd(deltaOffset, imul(inner, rowBytes))
 in if ilt(inner, 0) orelse ige(inner, itemCount) orelse ilt(s.length, iadd(rowAt, rowBytes)) then 0
-  else row_delta(sum_delta_columns(airlock_nat(rcount), b, s, regions, words, coords, axisCount, rowAt, 0, 0LL)) end
+  else if rcount < 0 then let
+    val () = println!("event=item_var_delta status=rejected reason=region_count_outside_file") in 0 end
+  else row_delta(sum_delta_columns(rcount, b, s, regions, words, coords, axisCount, rowAt, 0, 0LL)) end
