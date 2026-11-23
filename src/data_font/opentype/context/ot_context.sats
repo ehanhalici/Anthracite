@@ -15,5 +15,5 @@ fun ot_context_match_bounded{kind:int}{c:nat}(b: !Buf,program: !OtContextProgram
   input: !BufN(c),count: int,start: int,inputLimit: int): OtContextMatch(kind)
 (* Query once at ingestion to size a reusable context window. *)
 fun ot_context_limits{kind:int}(b: !Buf,program: !OtContextProgram(kind)): OtContextLimits
-fun ot_context_action{kind:int}(b: !Buf,result: OtContextMatch(kind),index: int): OtContextAction(kind)
+fun ot_context_action{kind:int}{n,i:nat | i < n}(b: !Buf,result: OtContextMatchOf(kind,n),index: int(i)): OtContextAction(kind)
 fun ot_context_dispose{kind:int}(program: OtContextProgram(kind)): void

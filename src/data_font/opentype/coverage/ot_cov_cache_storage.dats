@@ -19,5 +19,5 @@ in OtCoverageCache(rows,count,filled+1) end
 implement ot_cov_cache_count(cache) = let val+ OtCoverageCache(rows,count,filled)=cache in count end
 implement ot_cov_cache_filled(cache) = let val+ OtCoverageCache(rows,count,filled)=cache in filled end
 implement ot_cov_cache_get(cache,index) = let val+ OtCoverageCache(rows,count,filled)=cache in
-  arrayptr_get_at<OtCoverageInfo>(rows,g1int2uint_int_size(airlock_below(index,count))) end
+  arrayptr_get_at<OtCoverageInfo>(rows,g1int2uint_int_size(index)) end
 implement ot_cov_cache_dispose(cache) = let val+ ~OtCoverageCache(rows,count,filled)=cache in arrayptr_free(rows) end

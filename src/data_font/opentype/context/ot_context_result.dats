@@ -13,10 +13,11 @@ staload "data_font/opentype/context/ot_context_match_work.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
 implement ot_context_missing(domain) =
   @{domain=domain,matched=false,inputCount=0,actions= @{offset=0,length=0},actionCount=0,rule=0}
-implement ot_context_result(domain,p,rule) = @{domain=domain,matched=true,inputCount=p.inputCount,
-  actions= @{offset=iadd(p.span.offset,p.actionsAt),length=imul(p.actionCount,4)},actionCount=p.actionCount,rule=rule}
+implement ot_context_result(domain,p,rule) = let val count=airlock_nat(p.actionCount) in
+  @{domain=domain,matched=true,inputCount=p.inputCount,
+  actions= @{offset=iadd(p.span.offset,p.actionsAt),length=imul(p.actionCount,4)},actionCount=count,rule=rule} end
 implement ot_context_action(b,result,index) = let
-  val at=imul(airlock_below(index,airlock_pos(result.actionCount)),4)
+  val at=imul(index,4)
 in @{domain=result.domain,position=ot_u16(b,result.actions,at),lookup=ot_u16(b,result.actions,iadd(at,2))} end
 implement ot_context_dispose(program) = let val+ ~OtContextProgram(info,domain,cache)=program in
   ot_cov_cache_dispose(cache) end
