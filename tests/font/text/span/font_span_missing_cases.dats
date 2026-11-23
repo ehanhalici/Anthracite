@@ -73,9 +73,28 @@ fun symbol(r: !Rend,assets: !NativeTextAssets): int = let
     val errors=if fallback andalso primary andalso covered then symbol_spanned(g,r,assets) else 1
     val ()=font_free(g)
   in errors end
+(* Emoji are absent from every other face here: only the monochrome emoji face (the vendored
+   Noto Emoji, opened relative to the source directory the test runs in) covers them, at its
+   own advance. *)
+fun emoji_covered{n:nat}(g: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
+  val face=font_native_current(g,GlyphEmojiFace())
+  val ok=igt(font_span_width(layout),0) andalso drawn(g,r,layout) andalso ieq(face.font,font_registry_id(g))
+  val ()=println!("event=native_span_missing_emoji width=",font_span_width(layout)," ok=",ok)
+  val ()=font_span_dispose(layout)
+in if ok then 0 else 1 end
+fun emoji_spanned(g: !Font,r: !Rend,assets: !NativeTextAssets): int = case+ spans(g,assets,"😀✅") of
+  | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => emoji_covered(g,r,layout)
+fun emoji(r: !Rend,assets: !NativeTextAssets): int = let
+    val g=font_open()
+    val fallback=font_use_fallback_file(g,c_argv(4))
+    val primary=font_use_file(g,c_argv(4)) and covered=font_use_emoji_file(g,"vendor/fonts/noto-emoji/NotoEmoji.ttf")
+    val ()=font_set_px(g,16)
+    val errors=if fallback andalso primary andalso covered then emoji_spanned(g,r,assets) else 1
+    val ()=font_free(g)
+  in errors end
 implement native_span_missing_cases(r,assets) = let val f=font_open()
   val primary=font_use_file(f,c_argv(3)) and fallback=font_use_fallback_file(f,c_argv(4))
   val ()=font_set_px(f,16)
-  val errors=if primary andalso fallback then iadd(loaded(f,r,assets),symbol(r,assets)) else 1
+  val errors=if primary andalso fallback then iadd(iadd(loaded(f,r,assets),symbol(r,assets)),emoji(r,assets)) else 1
   val ()=font_free(f)
 in errors end

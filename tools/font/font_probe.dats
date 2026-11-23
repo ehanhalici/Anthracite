@@ -24,7 +24,7 @@ in probe(face,64831) end
 
 fun error_code(error: SfntError): string = case+ error.kind of
   | SfntReadError() => "io" | SfntDirectoryError() => "directory" | SfntContainerError() => "container"
-  | SfntOutlineError() => "outline" | SfntVariableError() => "variable"
+  | SfntOutlineError() => "outline"
   | SfntMetricsError() => "metrics" | SfntCharacterMapError() => "cmap" | SfntLocationsError() => "loca"
 
 fun run(path: string): int = case+ sfnt_open(path) of

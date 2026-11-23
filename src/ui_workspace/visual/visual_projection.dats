@@ -458,6 +458,10 @@ in
     mask_fill(mask, st, en, 0)
   else if is_bullet_mark(d, i) andalso ige(st, 0) andalso ilt(st, en) then
     mask_fill(mask, st, iadd(st, 1), MASK_BULLET)
+  else if is_kind(k, KTask) andalso ige(st, 0) andalso ilt(iadd(st, 3), en) then let
+    (* "[x]" leaves two cells (the box is drawn over them); the space after it stays. *)
+    val () = mask_fill(mask, st, iadd(st, 1), MASK_INDENT)
+  in mask_fill(mask, iadd(st, 1), iadd(st, 3), 0) end
   else if is_kind(k, KEscape) andalso ige(st, 0) andalso ilt(st, en) then
     mask_fill(mask, st, iadd(st, 1), 0)
   else if is_kind(k, KRaw) andalso is_kind(parent_kind_of(d, i), KFm) andalso ige(st, 0) andalso ilt(st, en) then

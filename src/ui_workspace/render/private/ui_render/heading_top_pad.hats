@@ -43,8 +43,10 @@ fun draw_node_heading{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !Do
 in
   if ilt(iadd(yy, step), oy) orelse igt(yy, iadd(oy, ph)) then ()
   else if prev_line then (
-    if visual_layout_refresh(f,r,d) then
-      seen_int(visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, col_heading(), scratch))
+    if visual_layout_refresh(f,r,d) then let
+      val () = seen_int(visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, col_heading(), scratch))
+      (* Faux bold: the heading drawn again, shifted right by a share of its line step. *)
+    in seen_int(visual_draw_slice(f, r, d, a, b, iadd(colx, imax(1, idiv(step, 26))), oy, scroll, lh, ph, col_heading(), scratch)) end
     else ()
   ) else ()
 end

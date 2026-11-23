@@ -14,7 +14,9 @@ in
     val en = doc_node_end_at(d, i)
     val p_k = parent_kind(d, i)
   in
-    if is_read andalso is_kind(p_k, KMath) then
+    if is_read andalso is_kind(k, KTask) then
+      draw_task_box(f, r, d, st, en, task_status(d, i), oy, scroll, lh, colx, scratch)
+    else if is_read andalso is_kind(p_k, KMath) then
       draw_leaf_math_inline(f, r, d, i, oy, ph, scroll, lh, colx, st, en, scratch, pen_x, pen_line)
     else
       draw_leaf_content(f, r, d, i, k, oy, ph, scroll, lh, colx, st, en, scratch, pen_x, pen_line, is_read)

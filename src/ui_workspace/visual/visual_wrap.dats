@@ -395,8 +395,8 @@ in if ile(visual_rows_pending(rows),0) orelse igt(first,last)
 in wrapped end end
 
 (* ---- shaping away from the document (workers) ---- *)
-fun segment_key(): VisualKey = @{version=0,width=0,px=0,height=0,ascent=0,primary= ~1,fallback= ~1,symbol= ~1,
-  primaryGeneration=0,fallbackGeneration=0,symbolGeneration=0,projection=VisualSource(),sourceStart=0,sourceFinish=0,rawStart= ~1,rawFinish= ~2,build=0}
+fun segment_key(): VisualKey = @{version=0,width=0,px=0,height=0,ascent=0,primary= ~1,fallback= ~1,symbol= ~1,emoji= ~1,
+  primaryGeneration=0,fallbackGeneration=0,symbolGeneration=0,emojiGeneration=0,projection=VisualSource(),sourceStart=0,sourceFinish=0,rawStart= ~1,rawFinish= ~2,build=0}
 fun append_words(out: &Buf >> _,data: !Buf,words: int): void = let
   val at=buf_len(out) val bytes=imul(words,WORD32_BYTES)
   val ()=buf_ensure(out,iadd(at,bytes))

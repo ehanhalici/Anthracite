@@ -44,7 +44,7 @@ DOCUMENT_BUDGETS = [
     ("warm_idle", "counter.wrap_builds", "max", 0),
     ("warm_idle", "counter.layout_builds", "max", 0),
     ("warm_idle", "counter.alloc_calls", "max", 32),     # 12 today
-    ("warm_idle", "counter.gl_flush_calls", "max", 22),  # 20 today
+    ("warm_idle", "counter.gl_flush_calls", "max", 32),  # 29 today; task boxes and strike lines are solid rects between text runs
     ("warm_scroll_wheel", "counter.wrap_builds", "max", 0),
     ("warm_scroll_wheel", "counter.layout_builds", "max", 0),
     ("warm_scroll_wheel", "counter.shape_calls", "median", 2),   # 1 today

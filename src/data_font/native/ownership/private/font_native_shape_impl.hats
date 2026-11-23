@@ -15,3 +15,8 @@ implement font_shape_native_item(f,assets,a,contexts,item,face,font,language,mas
       @{face=face,font=font,generation=s.native_sy_generation},language,masks,scale)
     prval ()=fold@(f)
   in result end)
+  | GlyphEmojiFace() => (case+ f of | @FONT(s) => let
+    val result=font_native_fallback_shape(s.native_emoji,s.em_file,s.em_info,assets,a,contexts,item,
+      @{face=face,font=font,generation=s.native_em_generation},language,masks,scale)
+    prval ()=fold@(f)
+  in result end)

@@ -20,8 +20,12 @@ fun fallback(f: !Font,meta: GlyphRunMeta,scale: GlyphScale): FontRunStatus =
 fun symbol(f: !Font,meta: GlyphRunMeta,scale: GlyphScale): FontRunStatus =
   if not(font_has_sy(f)) orelse ine(meta.glyphs,font_get_symbol_glyph_count(f)) orelse ine(scale.units,font_get_symbol_units(f))
   then FontRunFace() else FontRunReady()
+fun emoji(f: !Font,meta: GlyphRunMeta,scale: GlyphScale): FontRunStatus =
+  if not(font_has_em(f)) orelse ine(meta.glyphs,font_get_emoji_glyph_count(f)) orelse ine(scale.units,font_get_emoji_units(f))
+  then FontRunFace() else FontRunReady()
 implement font_run_binding_check(f,p,binding) = let val meta=glyph_position_meta(p) and scale=glyph_position_scale(p)
 in if ine(meta.font,binding.font) then FontRunFace()
   else if ine(scale.yPpem,font_get_px(f)) then FontRunScale()
   else case+ binding.face of | GlyphPrimaryFace() => primary(f,meta,scale) | GlyphFallbackFace() => fallback(f,meta,scale)
-    | GlyphSymbolFace() => symbol(f,meta,scale) end
+    | GlyphSymbolFace() => symbol(f,meta,scale)
+    | GlyphEmojiFace() => emoji(f,meta,scale) end

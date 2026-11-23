@@ -70,6 +70,16 @@ implement font_use_symbol_file(f,path) = case+ open_face(path) of
       val () = drop_tex(f)
     in true end
 
+implement font_use_emoji_file(f,path) = case+ open_face(path) of
+  | ~RejectedSfnt(error) => false
+  | ~LoadedSfnt(face) => let
+      val+ ~SfntFace(b,info) = face
+      val () = install_emoji(f,b,info)
+      val () = clear_atlas(f)
+      val () = clear_cache(f)
+      val () = drop_tex(f)
+    in true end
+
 fun load_fallback_path(f: !Font, path: string): void =
   if font_use_fallback_file(f,path) then ()
   else println!("event=font_fallback status=unavailable")
