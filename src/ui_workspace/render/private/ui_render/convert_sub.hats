@@ -209,7 +209,7 @@ fun enclosing_item{nD1,tD1:nat}{k:nat} .<k>. (fuel: int(k), d: !DocOf(nD1, tD1),
 (* The item text of a completed task ("- [x] ..."): read view draws it struck through and muted. *)
 fun in_done_task{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
   val nn = doc_node_count(d)
-  val li = enclosing_item(airlock_nat(nn), d, nn, i)
+  val li = enclosing_item(nn, d, nn, i)
 in
   if ilt(li, 0) then false
   else let val b = task_status(d, doc_find_child(d, li, KTask))
@@ -253,7 +253,7 @@ fun draw_bullet_fallback{nD1,tD1:nat}(
   val slen = buf_len(scratch)
   val tw = font_width_buf(f, r, scratch, slen)
   val () = if ilt(iadd(yy, lh), oy) orelse igt(yy, iadd(oy, ph)) then ()
-    else seen_int(font_draw_buf(f, r, x0, yy, scratch, slen, col))
+    else (* the drawn width is not needed here *) seen_int(font_draw_buf(f, r, x0, yy, scratch, slen, col))
   val () = pen_x := iadd(x0, tw)
   val () = pen_line := pen_pack(line, cur_row)
 in
@@ -276,7 +276,7 @@ fun draw_leaf_content{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !Do
   (* Faux bold: the same glyphs again, shifted right; advances and wrapping stay as they were. *)
   val is_bold = iand(style, STYLE_BOLD) != 0 orelse iand(style, STYLE_HEADING) != 0
   val () = if is_bold andalso not(is_kind(k, KMark)) then
-      seen_int(draw_view_slice(f, r, d, st, en, iadd(colx, imax(1, idiv(lh, 28))), oy, scroll, lh, ph, col, scratch, pen_x, pen_line))
+      (* the faux-bold pass only paints; its width is not needed *) seen_int(draw_view_slice(f, r, d, st, en, iadd(colx, imax(1, idiv(lh, 28))), oy, scroll, lh, ph, col, scratch, pen_x, pen_line))
     else ()
   val () = if is_read andalso not(is_kind(k, KMark)) andalso in_done_task(d, i) andalso visual_layout_refresh(f,r,d) then
       visual_draw_band(f, r, d, st, en, colx, oy, scroll, lh, ph, idiv(lh, 2), 1, col_muted(), scratch)
@@ -291,6 +291,14 @@ fun check_stroke{k:nat} .<k>. (left: int(k), r: !Rend, x: int, y: int, dy: int, 
   if left = 0 then ()
   else let val () = rend_rect(r, x, y, t, t, c)
   in check_stroke(left - 1, r, iadd(x, 1), iadd(y, dy), dy, t, c) end
+
+(* The stair length arrives as a computed size; the test makes it a natural, a negative one is rejected. *)
+fun check_stair(n: int, r: !Rend, x: int, y: int, dy: int, t: int, c: uint): void = let
+  val k = airlock_int(n)
+in
+  if k >= 0 then check_stroke(k, r, x, y, dy, t, c)
+  else println! ("event=check_stroke status=rejected reason=negative_length length=", n)
+end
 
 (* Read view draws the "[ ]" of a task as a square box: an outline when the status is a
    space, filled with a check mark for any other status. The box sits in the two cells
@@ -316,6 +324,6 @@ in
     val a = idiv(imul(s, 17), 100)
     val x1 = iadd(x, idiv(imul(s, 22), 100))
     val y1 = iadd(y, idiv(s, 2))
-    val () = check_stroke(airlock_nat(a), r, x1, y1, 1, u, col_bg())
-  in check_stroke(airlock_nat(idiv(imul(s, 38), 100)), r, iadd(x1, a), iadd(y1, a), ~1, u, col_bg()) end
+    val () = check_stair(a, r, x1, y1, 1, u, col_bg())
+  in check_stair(idiv(imul(s, 38), 100), r, iadd(x1, a), iadd(y1, a), ~1, u, col_bg()) end
 end

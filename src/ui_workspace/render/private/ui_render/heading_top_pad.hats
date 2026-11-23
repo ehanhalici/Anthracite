@@ -24,7 +24,7 @@ fun draw_heading_text{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), a: i
   val tw = if igt(sden, 0) then idiv(imul(raw_w, snum), sden) else raw_w
   val hx = if igt(is_rtl, 0) then iadd(colx, imax(0, isub(max_w, tw))) else colx
 in
-  seen_int(if igt(n, 0) then font_draw_scaled_buf(f, r, hx, pad_y, scratch, n, col_heading(), snum, sden) else 0)
+  (* the drawn width is not needed here *) seen_int(if igt(n, 0) then font_draw_scaled_buf(f, r, hx, pad_y, scratch, n, col_heading(), snum, sden) else 0)
 end
 
 fun draw_node_heading{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind,
@@ -45,7 +45,7 @@ in
   if ilt(iadd(yy, step), oy) orelse igt(yy, iadd(oy, ph)) then ()
   else if prev_line then (
     if visual_layout_refresh(f,r,d) then let
-      val () = seen_int(visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, col_heading(), scratch))
+      val () = (* the drawn width is not needed here *) seen_int(visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, col_heading(), scratch))
       (* Faux bold: the heading drawn again, shifted right by a share of its line step. *)
     in seen_int(visual_draw_slice(f, r, d, a, b, iadd(colx, imax(1, idiv(step, 26))), oy, scroll, lh, ph, col_heading(), scratch)) end
     else ()
@@ -86,7 +86,7 @@ fun draw_missing_image(f: !Font, r: !Rend, shown: !Buf, colx: int, y: int, dh: i
   val bh = imax(24, imin(dh, 48))
   val () = rend_rect(r, colx, y, w, bh, col_side())
   val () = ui_draw_border(r, colx, y, w, bh, 1, col_line())
-  val () = seen_int(font_draw_buf(f, r, iadd(colx, 8), iadd(y, 4), msg, n, col_muted()))
+  val () = (* the drawn width is not needed here *) seen_int(font_draw_buf(f, r, iadd(colx, 8), iadd(y, 4), msg, n, col_muted()))
 in
   buf_free(msg)
 end
@@ -213,8 +213,9 @@ fun indent_cols_m{k:nat} .<k>. (left: int(k), d: !Doc, p: int, e: int, col: int)
 fun line_indent_columns{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
   val st = doc_node_start_at(d, i)
   val ls = doc_line_start(d, doc_line_of(d, st))
+  val width = airlock_int(isub(st, ls))
 in
-  if ige(ls, 0) andalso igt(st, ls) then indent_cols_m(airlock_nat(isub(st, ls)), d, ls, st, 0) else 0
+  if width > 0 then (if ige(ls, 0) then indent_cols_m(width, d, ls, st, 0) else 0) else 0
 end
 
 fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), ox: int, oy: int, pw: int, ph: int, scroll: int,

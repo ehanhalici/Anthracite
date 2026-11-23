@@ -44,9 +44,8 @@ end
    one node word per image/embed/math block. bufn_len is a static index bounded
    by the capacity, so the word loops below are proven. *)
 fun media_index_append(index: &Buf >> _,node: int): void = let
-  val length=buf_len(index)
-  val k=airlock_nat(idiv(length,WORD32_BYTES))
   val ()=buf_index_var(index)
+  val k=bufn_len(index) / WORD32_BYTES
   val ()=bufn_reserve(index,4*k+4)
   val ()=bufn_set32(index,k,node)
   val ()=bufn_set_len(index,4*k+4)
@@ -104,7 +103,7 @@ in scope.active andalso scope.document = doc_identity(d) andalso ieq(doc_embed_l
   andalso igt(doc_text_len(d),VISUAL_DEFER_MIN_BYTES) end
 fun scope_viewport(c: !Cache): VisualViewport = let val scope=work_scope(c)
 in @{anchorLine=scope.anchorLine,offset=scope.scroll,height=scope.height} end
-fun prepare_layout_geometry{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),c: !Cache,lh: int,colw: int,viewmode: ViewMode): int =
+fun prepare_layout_geometry{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),c: !Cache,lh: int,colw: int,viewmode: ViewMode): [h:nat] int(h) =
   if deferred_wrap(d,c) then visual_layout_prepare_band(f,r,d,colw,viewmode,lh,scope_viewport(c))
   else let
     val ()=visual_layout_prepare(f,r,d,colw,viewmode)
@@ -140,14 +139,14 @@ in doc_media_put(d,index) end
    next frame continues the layout instead of silently keeping the last height. *)
 #define MEDIA_CONVERGENCE_PASSES 16
 fun prepare_visible{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),f: !Font,d: !DocOf(nD1, tD1),cache: &Cache >> _,r: !Rend,
-  vault: !Buf,lh: int,width: int,mode: ViewMode): @(int, bool) =
+  vault: !Buf,lh: int,width: int,mode: ViewMode): @([h:nat] int(h), bool) =
   if fuel = 0 then @(prepare_layout_geometry(f,r,d,cache,lh,width,mode), false) else let
     val version=doc_layout_version(d)
     val ()=bind_media(f,d,cache,r,vault,lh,width,0)
     val height=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
   in if ieq(version,doc_layout_version(d)) then @(height, true) else prepare_visible(fuel-1,f,d,cache,r,vault,lh,width,mode) end
 fun prepare_nearby{nD2,tD2:nat}{n:nat} .<n>. (fuel: int(n),f: !Font,d: !DocOf(nD2, tD2),cache: &Cache >> _,r: !Rend,vault: !Buf,
-  lh: int,width: int,mode: ViewMode): @(int, bool) =
+  lh: int,width: int,mode: ViewMode): @([h:nat] int(h), bool) =
   if fuel = 0 then @(prepare_layout_geometry(f,r,d,cache,lh,width,mode), false) else let
   val previous=work_scope(cache)
   val version=doc_layout_version(d)
@@ -161,14 +160,14 @@ fun prepare_nearby{nD2,tD2:nat}{n:nat} .<n>. (fuel: int(n),f: !Font,d: !DocOf(nD
 in if ieq(version,doc_layout_version(d)) orelse cache_work_pending(cache) then @(height, c1 andalso c2)
   else prepare_nearby(fuel-1,f,d,cache,r,vault,lh,width,mode) end
 fun prepare_scheduled{nD3,tD3:nat}(f: !Font,d: !DocOf(nD3, tD3),cache: &Cache >> _,r: !Rend,vault: !Buf,
-  lh: int,width: int,mode: ViewMode): int = let
+  lh: int,width: int,mode: ViewMode): [h:nat] int(h) = let
   val ()=seed_media(d,lh)
   val initial=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
   val @(height, converged)=prepare_nearby(MEDIA_CONVERGENCE_PASSES,f,d,cache,r,vault,lh,width,mode)
   val ()=if converged then () else work_mark_pending(cache)
 in height end
 fun prepare_document_layout_now{nD4,tD4:nat}(f: !Font,d: !DocOf(nD4, tD4),cache: &Cache >> _,r: !Rend,vault: !Buf,
-  lh: int,width: int,mode: ViewMode): int = let
+  lh: int,width: int,mode: ViewMode): [h:nat] int(h) = let
   val scope=work_scope(cache)
 in if scope.active andalso scope.document = doc_identity(d) then prepare_scheduled(f,d,cache,r,vault,lh,width,mode)
   else let val ()=bind_media(f,d,cache,r,vault,lh,width,0)
@@ -275,7 +274,7 @@ fun paint_file_m {i,n:int | i <= n} .<n - i>. (
   ) else ()
 
 fun paint_file(f: !Font, r: !Rend, b: !Buf, n: int, nlines: int, x: int, lh: int, c: uint, i0: int, line: int, x0: int, y0: int): void = let
-  val () = seen_int(line)
+  val () = (* unused parameter: the text is painted from the buffer start, not from a line number *) seen_int(line)
   val () = seen_int(x0)
   val sn = airlock_int(n)
   val si = airlock_int(i0)

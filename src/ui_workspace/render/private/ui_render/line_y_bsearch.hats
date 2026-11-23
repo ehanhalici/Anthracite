@@ -5,7 +5,7 @@ fun line_at_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, i: int, best: int): i
 
 fun line_at_y_fast{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, lh: int): int = let
   val n = doc_nlines(d)
-  val () = seen_int(lh)
+  val () = (* unused parameter: rows carry their own heights *) seen_int(lh)
 in
   if ile(n, 1) then 0
   else line_at_y(d, docy, 0, 0)
@@ -20,7 +20,7 @@ fun plain_row_step{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), st: int
   val row_y = iadd(yy, imul(row, safe_lh))
   val is_rtl = if igt(n, 0) then ui_text_line_direction_code(f, scratch, n) else 0
   val tw = if igt(n, 0) then font_width_buf(f, r, scratch, n) else 0
-  val () = if igt(n, 0) then seen_int(font_draw_buf(f, r, base_x, row_y, scratch, n, col_text())) else ()
+  val () = if igt(n, 0) then (* the drawn width is not needed here *) seen_int(font_draw_buf(f, r, base_x, row_y, scratch, n, col_text())) else ()
   val ax = if igt(is_rtl, 0) then imax(colx, isub(base_x, 12)) else iadd(base_x, tw)
 in
   if ilt(iadd(row, 1), rows) then draw_wrap_arrow(f, r, ax, row_y, col_muted()) else ()
@@ -139,7 +139,7 @@ fun plain_px_draw_m{nD1,tD1:nat} {s,e:int | s <= e} .<e - s>. (
     val row_y = iadd(yy, imul(row, lh))
     val is_rtl = if igt(n, 0) then ui_text_line_direction_code(f, scratch, n) else 0
     val ax = if igt(is_rtl, 0) then imax(colx, isub(base_x, 12)) else iadd(base_x, tw)
-    val () = if igt(n, 0) then seen_int(font_draw_buf(f, r, base_x, row_y, scratch, n, col_text())) else ()
+    val () = if igt(n, 0) then (* the drawn width is not needed here *) seen_int(font_draw_buf(f, r, base_x, row_y, scratch, n, col_text())) else ()
     val () = if ilt(next, en) then draw_wrap_arrow(f, r, ax, row_y, col_muted()) else ()
   in
     plain_px_draw_m(f, r, d, cursor_next(st, en, next), en, colx, yy, lh, max_w, iadd(row, 1), scratch)
@@ -157,7 +157,7 @@ fun draw_single_plain_row{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),sta
   val size=imin(isub(finish,start),capacity)
   val count=if igt(size,0) then doc_slice_buf(d,start,iadd(start,size),scratch,capacity) else 0
   val base=row_base_pos(f,r,d,start,finish,colx,scratch)
-in if igt(count,0) then seen_int(font_draw_buf(f,r,base,y,scratch,count,col_text())) else () end
+in if igt(count,0) then (* the drawn width is not needed here *) seen_int(font_draw_buf(f,r,base,y,scratch,count,col_text())) else () end
 
 fun draw_plain_line{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), li: int, nlines: int, colx: int, oy: int, safe_lh: int, scroll: int, scratch: &Buf >> _): void = let
   val step = doc_line_step(d, li)
@@ -197,7 +197,7 @@ fun draw_plain_doc{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), colx: i
   val safe_lh = if igt(lh, 0) then lh else 18
   val li_start = imax(0, isub(line_at_y_fast(d, scroll, safe_lh), 1))
   val li_end = imin(nlines, iadd(line_at_y_fast(d, iadd(scroll, ph), safe_lh), 2))
-  val () = seen_int(pw)
+  val () = (* unused parameter: the plain document is not clipped by width *) seen_int(pw)
 in
   plain_lines(f, r, d, li_start, li_end, nlines, colx, oy, safe_lh, scroll, scratch)
 end
@@ -216,8 +216,9 @@ end
 implement font_arrow_w(f, r) = let
   var gm: gmet = @{ax= 0, bx= 0, top= 0, bw= 0, bh= 0, x0= 0, y0= 0, ok= Off}
   val () = font_glyph(f, r, 118, gm)
+  val advance = airlock_int(gm.ax)
 in
-  if igt(gm.ax, 0) then gm.ax else 8
+  if advance > 0 then advance else 8
 end
 
 implement arrow_pos_x(f, r, colx) = let

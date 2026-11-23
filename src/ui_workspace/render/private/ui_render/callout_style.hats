@@ -76,7 +76,7 @@ fun container_depth_at{nD1,tD1:nat}{k:nat} .<k>. (fuel: int(k), d: !DocOf(nD1, t
 
 fun container_depth{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
   val nn = doc_node_count(d)
-in container_depth_at(airlock_nat(nn), d, nn, doc_node_parent_at(d, i), 0) end
+in container_depth_at(nn, d, nn, doc_node_parent_at(d, i), 0) end
 
 (* The colour of a callout title leaf (the type shown as the title, or the title
    text) or None for any other leaf. *)

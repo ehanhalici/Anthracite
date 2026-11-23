@@ -28,13 +28,14 @@ fun click_scan{k:nat} .<k>. (left: int k, f: !Font, r: !Rend, line: !Buf, length
     else click_scan(left - 1, f, r, line, length, target, iadd(position, utf8_lead_bytes(buf_peek(line, position))), best2, distance2) end
 fun line_click_offset(f: !Font, r: !Rend, line: !Buf, length: int, target_x: int): int = let
   val target = imax(0, target_x)
-in if ile(length, 0) then 0 else click_scan(airlock_nat(length), f, r, line, length, target, 0, 0, target) end
+  val count = airlock_int(length)
+in if count <= 0 then 0 else click_scan(count, f, r, line, length, target, 0, 0, target) end
 fun line_selection_span(f: !Font, r: !Rend, line: !Buf, length: int, sa: int, sb: int, at_eol: int,
   out_sx: &int >> _, out_sw: &int >> _): void =
   if ile(length, 0) orelse ige(sa, sb) then (out_sx := 0; out_sw := 4) else let
     val start = line_caret_advance(f, r, line, length, sa)
     val finish = line_caret_advance(f, r, line, length, sb)
-    val () = seen_int(at_eol)
+    val () = (* unused parameter: the span is the same at the end of the line *) seen_int(at_eol)
   in out_sx := start; out_sw := imax(isub(finish, start), 4) end
 fun draw_wrap_arrow(f: !Font, r: !Rend, x: int, y: int, color: uint): void = ui_wrap_marker(r, x, y, color)
 

@@ -80,12 +80,17 @@ in
   if si <= sn then count_nl_m(b, capn, si, sn, k) else k
 end
 
+(* Bytes read into b: 0 after a rejected descriptor or a failed read, both logged. *)
 implement read_available_file_bytes(b, fd, sz) =
   if fd < 0 then let
-    val () = seen_buf(b)
+    val () = println! ("event=file_read status=rejected reason=bad_descriptor fd=", fd)
+  in 0 end
+  else let
+    val n = airlock_int(fs_read_buf(fd, b, sz))
   in
-    0
-  end else fs_read_buf(fd, b, sz)
+    if n >= 0 then n
+    else let val () = println! ("event=file_read status=failed reason=read_error fd=", fd) in 0 end
+  end
 
 fun file_lines(path: !Buf, capn: int): int = let
   val p = buffer_c_string(path)
@@ -110,7 +115,11 @@ fun load_tex(path: !Buf, r: !Rend, w: &int >> _, h: &int >> _): uint = let
   val im = img_open()
   val p = buffer_c_string(path)
   val ok = img_load(im, p)
-  val tex = if ieq(ok, 1) then img_upload(im, r) else 0u
+  (* a failed load is logged by img_load; an upload that yields no texture is logged here *)
+  val uploaded = if ieq(ok, 1) then img_upload(im, r) else 0u
+  val tex = if ieq(ok, 1) andalso not(texture_is_valid(uploaded)) then let
+      val () = println! ("event=image_upload status=failed reason=no_texture")
+    in uploaded end else uploaded
   val () = w := image_width(im)
   val () = h := image_height(im)
   val () = img_free(im)

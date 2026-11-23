@@ -59,7 +59,7 @@ fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val cs = doc_node_cstart_at(d, i)
   in
     if ige(st, 0) andalso igt(cs, st) then
-      seen_int(draw_view_slice(f, r, d, st, cs, colx, oy, scroll, lh, ph, col_muted(), scratch, pen_x, pen_line))
+      (* the drawn width is not needed here *) seen_int(draw_view_slice(f, r, d, st, cs, colx, oy, scroll, lh, ph, col_muted(), scratch, pen_x, pen_line))
     else ()
   end else let
     val p_k = parent_kind(d, i)
@@ -69,7 +69,7 @@ fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
       val ls = doc_line_start(d, doc_line_of(d, st))
     in
       if ige(ls, 0) andalso igt(st, ls) then
-        seen_int(draw_view_slice(f, r, d, ls, st, colx, oy, scroll, lh, ph, col_muted(), scratch, pen_x, pen_line))
+        (* the drawn width is not needed here *) seen_int(draw_view_slice(f, r, d, ls, st, colx, oy, scroll, lh, ph, col_muted(), scratch, pen_x, pen_line))
       else ()
     end else ()
   end
@@ -89,7 +89,7 @@ in
   )
   else if is_kind(k, KTableDelim) andalso prev_line then (
     pen_line := ~1; pen_x := colx;
-    seen_int(draw_view_slice(f, r, d, doc_node_start_at(d, i), doc_node_end_at(d, i), colx, oy, scroll, lh, ph, col_line(), scratch, pen_x, pen_line))
+    (* the drawn width is not needed here *) seen_int(draw_view_slice(f, r, d, doc_node_start_at(d, i), doc_node_end_at(d, i), colx, oy, scroll, lh, ph, col_line(), scratch, pen_x, pen_line))
   )
   else if is_kind(k, KImage) andalso prev_line then
     draw_node_image(f, r, d, i, editor_colw(f, r, ox, pw), colx, y, h, vault, c, pen_x, pen_line)
@@ -148,8 +148,10 @@ implement line_quote_prefix(d, ls, le) = let
 in
   if ilt(p, le) andalso doc_byte_is(d, p, CHAR_GT) then let
     val next_p = (if ilt(iadd(p, 1), le) andalso doc_byte_is(d, iadd(p, 1), CHAR_SPACE) then iadd(p, 2) else iadd(p, 1))
+    val quoted = airlock_int(isub(next_p, ls))
   in
-    isub(next_p, ls)
+    if quoted >= 0 then quoted
+    else let val () = println! ("event=quote_prefix status=rejected reason=negative_length length=", quoted) in 0 end
   end else 0
 end
 
