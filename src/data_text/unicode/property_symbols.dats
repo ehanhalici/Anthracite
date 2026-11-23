@@ -47,15 +47,11 @@ fun joining_of(b: !Buf, p: int, en: int): [r:int | r >= ~1; r <= 5] int(r) =
   else if text_token_is(b,p,en,"D") then 3 else if text_token_is(b,p,en,"C") then 4
   else if text_token_is(b,p,en,"T") then 5 else ~1
 
-(* Symbols owned by other modules arrive as plain ints; read once into the
-   declared range, anything below ~1 is "no symbol". *)
-fun symbol_in_range(x: int): [r:int | r >= ~1] int(r) = let val i = airlock_int(x) in if i >= ~1 then i else ~1 end
-
 implement property_symbol_of(domain,b,p,en) = case+ domain of
   | WordProperty() => word_of(b,p,en) | BidiProperty() => bidi_of(b,p,en)
   | JoiningProperty() => joining_of(b,p,en)
-  | LineProperty() => symbol_in_range(line_symbol_of(b,p,en))
-  | EastAsianProperty() => symbol_in_range(east_asian_symbol_of(b,p,en))
+  | LineProperty() => line_symbol_of(b,p,en)
+  | EastAsianProperty() => east_asian_symbol_of(b,p,en)
   | CategoryProperty() => category_symbol_of(b,p,en)
   | ScriptProperty() => ~1
   | IgnorableProperty() => if text_token_is(b,p,en,"Default_Ignorable_Code_Point") then 1 else ~1
