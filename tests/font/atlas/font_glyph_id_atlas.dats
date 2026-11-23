@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "os/fs.sats"
 staload "airlock.sats"
@@ -50,7 +51,7 @@ in b end
 fun compare{c,d,n,i:nat} .<n>. (left: int(n),a: !BufN(c),b: !BufN(d),i: int(i),acc: int): int = if left = 0 then acc else
   if i < bufn_capacity(a) then (if i < bufn_capacity(b) then
     compare(left-1,a,b,i+1,iadd(acc,if ieq(bufn_get(a,i),bufn_get(b,i)) then 0 else 1)) else iadd(acc,1)) else iadd(acc,1)
-implement id_test_atlas(r,path) = let
+implement id_test_atlas(r,path) = test_errors_nat(let
   val f=font_open() val loaded=font_use_file(f,path)
   var errors: int=0
   val g=id_test_read(f,r,GlyphPrimaryFace(),cmap_gid(f,65),errors)
@@ -60,4 +61,4 @@ implement id_test_atlas(r,path) = let
   val ()=if loaded andalso igt(g.bw,0) andalso igt(g.bh,0) then () else errors := errors+1
   val ()=bufn_free(ei) and ()=bufn_free(ai)
   val ()=rend_flush(r) and ()=font_free(f)
-in errors end
+in errors end)

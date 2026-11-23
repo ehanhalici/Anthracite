@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
@@ -22,7 +23,7 @@ fun missing(f: !Font,kind: FontCacheKind,ppem: int): int = let
   var g: gmet= @{ax=0,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=Off()}
   val found=cache_get_key(f,@{kind=kind,value=65,ppem=ppem},g)
 in if ieq(found,0) then 0 else 1 end
-implement id_test_cache() = let val f=font_open()
+implement id_test_cache() = test_errors_nat(let val f=font_open()
   val ()=write(f,CacheCodepoint(),16,11) and ()=write(f,CachePrimaryGlyph(),16,22)
   val ()=write(f,CacheFallbackGlyph(),16,33) and ()=write(f,CachePrimaryGlyph(),24,44)
   val first=expect(f,CacheCodepoint(),16,11)+expect(f,CachePrimaryGlyph(),16,22)
@@ -34,4 +35,4 @@ implement id_test_cache() = let val f=font_open()
   val cleared=missing(f,CacheCodepoint(),16)+missing(f,CachePrimaryGlyph(),16)
     +missing(f,CacheFallbackGlyph(),16)+missing(f,CachePrimaryGlyph(),24)
   val ()=font_free(f)
-in first+second+cleared end
+in first+second+cleared end)
