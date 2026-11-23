@@ -11,6 +11,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
 staload "data_font/opentype/context/ot_context_work.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
+#include "foundation/nat_ix.hats"
 fun rules {n:nat}{kind:int}{c,k,s:nat | s < k; 4*k <= c} .<n>. (n: int(n),b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),
   set: OtSpan,input: !BufN(c),count: int(k),start: int(s),inputLimit: int,index: int,atom: OtContextAtom): OtContextMatch(kind) =
   if n = 0 then ot_context_missing(domain) else let
@@ -25,4 +26,7 @@ implement ot_context_sets_match(b,info,domain,input,count,start,inputLimit,index
   in case+ child.kind of
     | ChildMissing() => ot_context_missing(domain)
     | ChildInvalid() => ot_context_missing(domain)
-    | ChildPresent() => rules(airlock_nat(ot_u16(b,child.span,0)),b,info,domain,child.span,input,count,start,inputLimit,0,atom) end
+    | ChildPresent() => (case+ nat_ix(ot_u16(b,child.span,0)) of
+      | ~Some_vt(n) => rules(n,b,info,domain,child.span,input,count,start,inputLimit,0,atom)
+      | ~None_vt() => let val ()=println!("event=context_set_match status=rejected reason=negative_rule_count") in
+        ot_context_missing(domain) end) end

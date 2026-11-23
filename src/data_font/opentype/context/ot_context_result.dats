@@ -11,11 +11,14 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
+#include "foundation/nat_ix.hats"
 implement ot_context_missing(domain) =
   @{domain=domain,matched=false,inputCount=0,actions= @{offset=0,length=0},actionCount=0,rule=0}
-implement ot_context_result(domain,p,rule) = let val count=airlock_nat(p.actionCount) in
-  @{domain=domain,matched=true,inputCount=p.inputCount,
-  actions= @{offset=iadd(p.span.offset,p.actionsAt),length=imul(p.actionCount,4)},actionCount=count,rule=rule} end
+implement ot_context_result(domain,p,rule) = case+ nat_ix(p.actionCount) of
+  | ~Some_vt(count) => @{domain=domain,matched=true,inputCount=p.inputCount,
+    actions= @{offset=iadd(p.span.offset,p.actionsAt),length=imul(p.actionCount,4)},actionCount=count,rule=rule}
+  | ~None_vt() => let val ()=println!("event=context_result status=rejected reason=negative_action_count") in
+    ot_context_missing(domain) end
 implement ot_context_action(b,result,index) = let
   val at=imul(index,4)
 in @{domain=result.domain,position=ot_u16(b,result.actions,at),lookup=ot_u16(b,result.actions,iadd(at,2))} end

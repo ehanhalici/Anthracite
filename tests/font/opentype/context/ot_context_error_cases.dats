@@ -13,6 +13,7 @@ staload "data_font/opentype/context/ot_context.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
+#include "foundation/nat_ix.hats"
 
 fun reject(b: !Buf,s: OtSpan,mode: OtContextMode,glyphs: int,lookups: int): int =
   case+ ot_context_parse(b,s,glyphs,lookups,OtSubstitution(),mode) of
@@ -21,7 +22,8 @@ fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,mode: OtContextMode,length: int,acc: i
   if n = 0 then acc else cuts(n-1,b,mode,iadd(length,1),iadd(acc,reject(b,@{offset=8,length=length},mode,10,3)))
 fun truncated(which: ContextFixture): int = let
   val b=context_fixture(which)
-  val errors=cuts(airlock_nat(isub(buf_len(b),8)),b,context_fixture_mode(which),0,0)
+  val errors=(case+ nat_ix(isub(buf_len(b),8)) of
+    | ~Some_vt(n) => cuts(n,b,context_fixture_mode(which),0,0) | ~None_vt() => 0)
   val ()=buf_free(b)
 in errors end
 fun change(which: ContextFixture,at: int,value: int): int = let
