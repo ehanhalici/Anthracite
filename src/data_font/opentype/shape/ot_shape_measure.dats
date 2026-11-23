@@ -13,4 +13,4 @@ fun walk{kind:int}{n:nat} .<n>. (left: int(n),b: !Buf,t: !OtLayoutTable(kind,0),
       in result(ShapeCountRejected(),0,ot_error(OtCapacity(),info.span)) end
       else walk(left-1,b,t,c,iadd(index,1),next,remaining) end end
 implement ot_shape_measure(b,t,c,remaining) =
-  walk(airlock_nat(ot_shape_stage_count(c.domain,c.request.profile)),b,t,c,0,0,remaining)
+  walk(ot_shape_stage_count(c.domain,c.request.profile),b,t,c,0,0,remaining)

@@ -16,4 +16,4 @@ fun walk{kind:int}{n,q:nat} .<n>. (left: int(n),b: !Buf,t: !OtLayoutTable(kind,0
     in if valid andalso placed then walk(left-1,b,t,c,s,iadd(index,1),next,remaining)
       else let val info=ot_layout_info(t) in Some_vt(ot_error(OtCapacity(),info.span)) end end end
 implement ot_shape_fill(b,t,c,s,remaining) =
-  walk(airlock_nat(ot_shape_stage_count(c.domain,c.request.profile)),b,t,c,s,0,0,remaining)
+  walk(ot_shape_stage_count(c.domain,c.request.profile),b,t,c,s,0,0,remaining)

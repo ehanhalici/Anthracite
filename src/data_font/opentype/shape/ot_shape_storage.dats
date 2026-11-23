@@ -1,6 +1,6 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 implement ot_shape_schedule_make(count,font,glyphs) = let
-  val n=airlock_nat(count)
+  val n=count
   val empty: OtShapeLookup= @{lookup=0,stage=ShapeVariation(),selection= @{kind=GlyphAll(),mask=0u}}
   val rows=arrayptr_make_elt<OtShapeLookup>(i2sz(n),empty)
 in OtShapeSchedule(rows,n,@{font=font,glyphs=glyphs,count=count}) end

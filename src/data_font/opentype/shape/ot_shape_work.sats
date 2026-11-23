@@ -13,7 +13,7 @@ fun ot_shape_plan{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(
 fun ot_shape_measure{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),remaining: &int >> int): OtShapeCount
 fun ot_shape_fill{kind:int}{n:nat}(b: !Buf,t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),s: !OtShapeSchedule(kind,n),
   remaining: &int >> int): Option_vt(OtError)
-fun ot_shape_schedule_make{kind:int}(count: int,font: int,glyphs: int): [n:nat] OtShapeSchedule(kind,n)
+fun ot_shape_schedule_make{kind:int}{n:nat}(count: int(n),font: int,glyphs: int): OtShapeSchedule(kind,n)
 (* A slot outside the schedule is not written: false. *)
 fun ot_shape_schedule_set{kind:int}{n:nat}(s: !OtShapeSchedule(kind,n),index: int,row: OtShapeLookup): bool
 fun ot_shape_plan_cost{kind:int}{n,m:nat}(plan: !OtStagePlan(kind,n,m),remaining: &int >> int): bool

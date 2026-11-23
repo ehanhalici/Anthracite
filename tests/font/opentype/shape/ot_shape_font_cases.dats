@@ -21,8 +21,9 @@ fun example{sq:nat}(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !
   val expected=ot_fixture_words(words) val meta=glyph_run_meta(r)
   val ready=case+ status of | GlyphPassApplied() => true | GlyphPassDomain() => false
     | GlyphPassReference() => false | GlyphPassCapacity() => false
-  val errors=if ready andalso ieq(meta.live,idiv(isub(buf_len(expected),8),2))
-    then rows(airlock_nat(meta.live),r,expected,meta.head,0,0) else 1
+  val live=airlock_int(meta.live)
+  val errors: int=if ready andalso ieq(meta.live,idiv(isub(buf_len(expected),8),2))
+    then (if live >= 0 then rows(live,r,expected,meta.head,0,0) else 1) else 1
   val ()=glyph_run_dispose(r) and ()=buf_free(expected) and ()=arabic_mask_dispose(masks)
   val ()=scalar_dispose(decoded) and ()=buf_free(bytes)
 in errors end
