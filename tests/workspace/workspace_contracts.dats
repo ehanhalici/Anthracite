@@ -227,8 +227,8 @@ fun is_ctx_new_note(a: ContextAction): bool = same_action(a, CtxTree(TreeActNewN
 fun is_ctx_new_dir(a: ContextAction): bool = same_action(a, CtxTree(TreeActNewDir()))
 fun is_ctx_hl(a: ContextAction): bool = same_action(a, CtxWrap(WrapHighlight()))
 
-fun hit_all_root_m {n:nat} .<n>. (
-  rem: int(n), mv: MenuVariant, i: int
+fun hit_all_root_m {n,j:nat} .<n>. (
+  rem: int(n), mv: MenuVariant, i: int(j)
 ): bool =
   if rem = 0 then true
   else let
@@ -236,12 +236,12 @@ fun hit_all_root_m {n:nat} .<n>. (
     val mid_y = iadd(ry, idiv(UI_MENU_ITEM_HEIGHT, 2))
   in
     if ieq(menu_hit_root(mv, 20, 20, 260, 40, mid_y), i) then
-      hit_all_root_m(rem - 1, mv, iadd(i, 1))
+      hit_all_root_m(rem - 1, mv, i + 1)
     else false
   end
 
-fun hit_all_sub_m {n:nat} .<n>. (
-  rem: int(n), sub: SubmenuL1, i: int
+fun hit_all_sub_m {n,j:nat} .<n>. (
+  rem: int(n), sub: SubmenuL1, i: int(j)
 ): bool =
   if rem = 0 then true
   else let
@@ -249,7 +249,7 @@ fun hit_all_sub_m {n:nat} .<n>. (
     val mid_y = iadd(ry, idiv(UI_MENU_ITEM_HEIGHT, 2))
   in
     if ieq(menu_hit_sub(sub, 30, 30, 240, 50, mid_y), i) then
-      hit_all_sub_m(rem - 1, sub, iadd(i, 1))
+      hit_all_sub_m(rem - 1, sub, i + 1)
     else false
   end
 
@@ -264,9 +264,9 @@ fun menu_contract_checks(): int = let
   val empty_ok = is_ctx_new_note(menu_var_action(MenuVarTreeEmpty, 0)) andalso is_ctx_new_dir(menu_var_action(MenuVarTreeEmpty, 1))
   val hl_ok = is_ctx_hl(menu_sub_action(SubFormat, 3)) andalso ieq(c_strcmp(menu_sub_label(SubFormat, 3), "Vurgula"), 0)
   val hit_ok =
-    hit_all_root_m(airlock_nat(menu_var_count(MenuVarEditText)), MenuVarEditText, 0)
-    andalso hit_all_root_m(airlock_nat(menu_var_count(MenuVarTreeItem)), MenuVarTreeItem, 0)
-    andalso hit_all_sub_m(airlock_nat(menu_sub_count(SubParagraph)), SubParagraph, 0)
+    hit_all_root_m(menu_var_count(MenuVarEditText), MenuVarEditText, 0)
+    andalso hit_all_root_m(menu_var_count(MenuVarTreeItem), MenuVarTreeItem, 0)
+    andalso hit_all_sub_m(menu_sub_count(SubParagraph), SubParagraph, 0)
     andalso igt(menu_var_height(MenuVarEditText), imul(10, UI_MENU_ITEM_HEIGHT))
     andalso igt(menu_sub_height(SubParagraph), imul(9, UI_MENU_ITEM_HEIGHT))
 in

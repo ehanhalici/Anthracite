@@ -22,7 +22,13 @@ fun km_entries{c:nat}(km: !BufN(c)): [n:nat | 24*n <= c] int(n) = ndiv_g1int_int
 fun km_word{c,i,f:nat | 24*(i+1) <= c; f < 6}(km: !BufN(c), i: int(i), f: int(f)): int = bufn_get32(km, 6*i+f)
 fun km_set_word{c,i,f:nat | 24*(i+1) <= c; f < 6}(km: !BufN(c), i: int(i), f: int(f), v: int): void = bufn_set32(km, 6*i+f, v)
 
-implement keymap_count(km) = idiv(buf_len(km), KEYMAP_ENTRY_BYTES)
+implement keymap_count(km) = let
+  val n = airlock_int(buf_len(km))
+in
+  if n >= 0 then ndiv_g1int_int1(n, 24) else let
+    val () = println! ("event=keymap_count status=rejected reason=negative_length value=", n)
+  in 0 end
+end
 implement keymap_clear(km) = buf_clear(km)
 
 fun km_same_seq{c,i:nat | 24*(i+1) <= c}(km: !BufN(c), i: int(i), m1: int, k1: int, m2: int, k2: int): bool =
@@ -114,14 +120,27 @@ implement keymap_unbind(km, m1, k1, m2, k2) = let
 in buf_unindex_var(km) end
 
 implement keymap_event_mods(ev) = let
-  val c = if ctrl_on(ev) then KEYMOD_CTRL else 0
-  val a = if alt_on(ev) then KEYMOD_ALT else 0
-  val s = if shift_on(ev) then KEYMOD_SHIFT else 0
+  val c = ctrl_on(ev)
+  val a = alt_on(ev)
+  val s = shift_on(ev)
 in
-  iadd(c, iadd(a, s))
+  (* the eight KEYMOD_CTRL (1) / KEYMOD_ALT (2) / KEYMOD_SHIFT (4) combinations *)
+  if c then (if a then (if s then 7 else 3) else (if s then 5 else 1))
+  else (if a then (if s then 6 else 2) else (if s then 4 else 0))
 end
 
-implement keymap_event_key(ev) = ev_keysym(ev)
+(* The C side returns printable ASCII, a KEYCODE_* value or 0; any other value is rejected visibly and reads as no key. *)
+implement keymap_event_key(ev) = let
+  val k = airlock_int(ev_keysym(ev))
+in
+  if k >= 0 then (
+    if k <= 283 then k else let
+      val () = println! ("event=keymap_event_key status=rejected reason=out_of_range value=", k)
+    in 0 end
+  ) else let
+    val () = println! ("event=keymap_event_key status=rejected reason=negative value=", k)
+  in 0 end
+end
 
 fun km_lookup_cmd{c:nat}(km: !BufN(c), m1: int, k1: int, m2: int, k2: int): Cmd = let
   val n = km_entries(km)

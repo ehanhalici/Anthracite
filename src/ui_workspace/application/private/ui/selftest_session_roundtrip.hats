@@ -166,8 +166,8 @@ in
   (if is_on(search_ok) andalso is_on(flow_ok) andalso is_on(chrome_ok) andalso is_on(files_ok) then 1 else 0)
 end
 
-fun chk_var_rows_m {n:nat} .<n>. (
-  rem: int(n), fnt: !Font, r: !Rend, mv: MenuVariant, mw: int, i: int
+fun chk_var_rows_m {n,j:nat} .<n>. (
+  rem: int(n), fnt: !Font, r: !Rend, mv: MenuVariant, mw: int, i: int(j)
 ): bool =
   if rem = 0 then true
   else let
@@ -180,7 +180,7 @@ fun chk_var_rows_m {n:nat} .<n>. (
     val mid_y = iadd(ry, idiv(UI_MENU_ITEM_HEIGHT, 2))
     val hit_ok = ieq(menu_hit_root(mv, 40, 40, mw, 50, mid_y), i)
   in
-    if fits andalso hit_ok then chk_var_rows_m(rem - 1, fnt, r, mv, mw, iadd(i, 1))
+    if fits andalso hit_ok then chk_var_rows_m(rem - 1, fnt, r, mv, mw, i + 1)
     else false
   end
 
@@ -188,11 +188,11 @@ fun chk_var_one(fnt: !Font, r: !Rend, mv: MenuVariant): bool = let
   val mw = menu_var_measure_width(fnt, r, mv)
   val n = menu_var_count(mv)
 in
-  chk_var_rows_m(airlock_nat(n), fnt, r, mv, mw, 0)
+  chk_var_rows_m(n, fnt, r, mv, mw, 0)
 end
 
-fun chk_sub_rows_m {n:nat} .<n>. (
-  rem: int(n), fnt: !Font, r: !Rend, sub: SubmenuL1, sw: int, i: int
+fun chk_sub_rows_m {n,j:nat} .<n>. (
+  rem: int(n), fnt: !Font, r: !Rend, sub: SubmenuL1, sw: int, i: int(j)
 ): bool =
   if rem = 0 then true
   else let
@@ -203,7 +203,7 @@ fun chk_sub_rows_m {n:nat} .<n>. (
     val mid_y = iadd(ry, idiv(UI_MENU_ITEM_HEIGHT, 2))
     val hit_ok = ieq(menu_hit_sub(sub, 100, 100, sw, 110, mid_y), i)
   in
-    if fits andalso hit_ok then chk_sub_rows_m(rem - 1, fnt, r, sub, sw, iadd(i, 1))
+    if fits andalso hit_ok then chk_sub_rows_m(rem - 1, fnt, r, sub, sw, i + 1)
     else false
   end
 
@@ -222,7 +222,7 @@ end
 
 fun chk_sub_one(fnt: !Font, r: !Rend, sub: SubmenuL1): bool = let
   val sw = menu_sub_measure_width(fnt, r, sub)
-  val rows_ok = chk_sub_rows_m(airlock_nat(menu_sub_count(sub)), fnt, r, sub, sw, 0)
+  val rows_ok = chk_sub_rows_m(menu_sub_count(sub), fnt, r, sub, sw, 0)
   val vp1 = chk_sub_vp_one(fnt, r, sub, 4, 40, 640, 480)
   val vp2 = chk_sub_vp_one(fnt, r, sub, 500, 300, 1100, 720)
   val vp3 = chk_sub_vp_one(fnt, r, sub, 1820, 1000, 1920, 1080)
