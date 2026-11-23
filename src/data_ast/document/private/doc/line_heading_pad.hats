@@ -1,8 +1,12 @@
-fun line_heading_pad{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, i: int, n: int, lh: int): int =
-  line_heading_pad_left(airlock_nat(imax(0, isub(n, i))), d, st, en, i, n, lh, 0)
+fun line_heading_pad{n,t:nat}(d: !DocOf(n, t), st: int, en: int, count: int, lh: int): int = let
+  val nn = doc_node_count(d)
+  val [m:int] m = airlock_int(count)
+in
+  if m >= 0 then (if m <= nn then line_heading_pad_left(d, st, en, 0, m, lh, 0) else 0) else 0
+end
 
 implement doc_layout_heading_padding(d, start, stop, node_count, line_height) =
-  line_heading_pad(d, start, stop, 0, node_count, line_height)
+  line_heading_pad(d, start, stop, node_count, line_height)
 
 fun reparse(d: &Doc >> Doc, at: int, oldlen: int): void = let
   val curlen = d_len(d)

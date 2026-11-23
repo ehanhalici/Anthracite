@@ -161,67 +161,81 @@ implement doc_clear_nodes(d) =
 fun is_delimited_block(k: NodeKind): bool =
   is_kind(k, KCode) orelse is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KFm)
 
-implement doc_node_fold_body_start(d, i) = let
-  val n = d_nnodes(d)
+implement doc_node_fold_body_start_at(d, i) = let
+  val st = doc_node_start_at(d, i)
+  val line = doc_line_of(d, st)
+  val next_line = iadd(line, 1)
 in
-  if i < 0 orelse i >= n then 0
-  else let
-    val st = doc_node_start(d, i)
-    val line = doc_line_of(d, st)
-    val next_line = iadd(line, 1)
-  in
-    if ilt(next_line, doc_nlines(d)) then doc_line_start(d, next_line)
-    else doc_len(d)
-  end
+  if ilt(next_line, doc_nlines(d)) then doc_line_start(d, next_line)
+  else doc_len(d)
+end
+
+implement doc_node_fold_body_start(d, i) = let
+  val n = doc_node_count(d)
+in
+  case+ node_ix(n, i) of
+  | ~None_vt() => 0
+  | ~Some_vt(k) => doc_node_fold_body_start_at(d, k)
+end
+
+implement doc_node_fold_end_at(d, i) = let
+  val st = doc_node_start_at(d, i)
+  val line = doc_line_of(d, st)
+  val reg = doc_line_region(d, line)
+in
+  if reg < 0 then 0
+  else (
+    case+ doc_region_row(d, reg) of
+    | ~Some_vt(row) =>
+        if ilt(row.fend, doc_nlines(d)) then doc_line_start(d, row.fend)
+        else doc_len(d)
+    | ~None_vt() => 0
+  )
 end
 
 implement doc_node_fold_end(d, i) = let
-  val n = d_nnodes(d)
+  val n = doc_node_count(d)
 in
-  if i < 0 orelse i >= n then 0
-  else let
-    val st = doc_node_start(d, i)
-    val line = doc_line_of(d, st)
-    val reg = doc_line_region(d, line)
-  in
-    if reg < 0 then 0
-    else (
-      case+ doc_region_row(d, reg) of
-      | ~Some_vt(row) =>
-          if ilt(row.fend, doc_nlines(d)) then doc_line_start(d, row.fend)
-          else doc_len(d)
-      | ~None_vt() => 0
-    )
-  end
+  case+ node_ix(n, i) of
+  | ~None_vt() => 0
+  | ~Some_vt(k) => doc_node_fold_end_at(d, k)
 end
 
-fun count_nl_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, en: int, lines: int): int =
+(* Newlines in [p, en): the bytes read are below en <= t. A range outside the
+   text counts nothing (the scan stops before it). *)
+fun count_nl_left{n,t:nat}{e:nat | e <= t}{p:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), p: int(p), en: int(e), lines: int): int =
   if left = 0 then lines else (
-    if ige(p, en) then lines
-    else count_nl_left(left - 1, d, iadd(p, 1), en, (if ieq(doc_peek(d, p), CHAR_LF) then iadd(lines, 1) else lines))
+    if p >= en then lines
+    else count_nl_left(left - 1, d, p + 1, en, (if ieq(doc_byte_at(d, p), CHAR_LF) then iadd(lines, 1) else lines))
   )
 
-fun count_nl{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, lines: int): int = count_nl_left(airlock_nat(imax(0, isub(en, p))), d, p, en, lines)
+fun count_nl{n,t:nat}(d: !DocOf(n, t), p: int, en: int, lines: int): int = let
+  val tl = doc_text_len(d)
+in
+  case+ text_ix(tl + 1, en) of
+  | ~None_vt() => lines
+  | ~Some_vt(e) => let val [q:int] q = airlock_int(p) in
+      if q >= 0 then count_nl_left(e, d, q, e, lines) else lines
+    end
+end
 
 implement doc_is_foldable(d, i) = let
-  val n = d_nnodes(d)
+  val n = doc_node_count(d)
 in
-  if i < 0 orelse i >= n then false
-  else iand(doc_node_flags(d, i), FL_FOLDABLE) != 0
+  case+ node_ix(n, i) of
+  | ~None_vt() => false
+  | ~Some_vt(k) => iand(doc_node_flags_at(d, k), FL_FOLDABLE) != 0
 end
 
-fun clear_flags_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, n: int): void =
-  if left = 0 then () else (
-    if i >= n then ()
-    else let
-      val fl = doc_node_flags(d, i)
-      val new_fl = (if ine(iand(fl, FL_FOLDABLE), 0) then isub(fl, FL_FOLDABLE) else fl)
-      val () = node_field_set(d, i, NF_FLAGS, new_fl)
-      val () = node_field_set(d, i, NF_COLLAPSED, 0)
-    in
-      clear_flags_left(left - 1, d, iadd(i, 1), n)
-    end
-  )
+fun clear_flags_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), nn: int(n), i: int(i)): void =
+  if i >= nn then () else let
+    val fl = doc_node_flags_at(d, i)
+    val new_fl = (if ine(iand(fl, FL_FOLDABLE), 0) then isub(fl, FL_FOLDABLE) else fl)
+    val () = node_put_at(d, i, 15, new_fl)
+    val () = node_put_at(d, i, 4, 0)
+  in
+    clear_flags_left(d, nn, i + 1)
+  end
 
 fun node_block_rank(k: NodeKind): int =
   if is_heading(k) then 4

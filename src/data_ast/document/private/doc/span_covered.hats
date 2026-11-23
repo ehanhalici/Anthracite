@@ -70,29 +70,40 @@ in
   (if ieq(mid, 1) andalso ieq(tail, 1) andalso ieq(utf, 1) andalso ieq(twice, 1) then 1 else 0)
 end
 
-fun find_kind_node_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: NodeKind, i: int, n: int): int =
-  if left = 0 then ~1 else (
-    if i >= n then ~1
-    else if is_kind(doc_node_kind(d, i), k) then i
-    else find_kind_node_left(left - 1, d, k, iadd(i, 1), n)
-  )
+fun find_kind_node_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), k: NodeKind, i: int(i), nn: int(n)): int =
+  if i >= nn then ~1
+  else if is_kind(doc_node_kind_at(d, i), k) then i
+  else find_kind_node_left(d, k, i + 1, nn)
 
-fun find_kind_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), k: NodeKind, i: int): int =
-  find_kind_node_left(airlock_nat(imax(0, isub((d_nnodes(d)), i))), d, k, i, d_nnodes(d))
+fun find_kind_node{n,t:nat}(d: !DocOf(n, t), k: NodeKind, i0: int): int = let
+  val nn = doc_node_count(d)
+  val [i:int] i = airlock_int(i0)
+in
+  if i >= 0 then (if i <= nn then find_kind_node_left(d, k, i, nn) else ~1) else ~1
+end
 
-fun find_heading_by_hashes_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), hcount: int, i: int, n: int): int =
-  if left = 0 then ~1 else (
-    if i >= n then ~1
-    else let
-      val k = doc_node_kind(d, i)
-    in
-      if is_heading(k) andalso ieq(doc_node_aux(d, i), hcount) then i
-      else find_heading_by_hashes_left(left - 1, d, hcount, iadd(i, 1), n)
-    end
-  )
+fun find_heading_by_hashes_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), hcount: int, i: int(i), nn: int(n)): int =
+  if i >= nn then ~1
+  else if is_heading(doc_node_kind_at(d, i)) andalso ieq(doc_node_aux_at(d, i), hcount) then i
+  else find_heading_by_hashes_left(d, hcount, i + 1, nn)
 
-fun find_heading_by_hashes{nD1,tD1:nat}(d: !DocOf(nD1, tD1), hcount: int, i: int): int =
-  find_heading_by_hashes_left(airlock_nat(imax(0, isub((d_nnodes(d)), i))), d, hcount, i, d_nnodes(d))
+fun find_heading_by_hashes{n,t:nat}(d: !DocOf(n, t), hcount: int, i0: int): int = let
+  val nn = doc_node_count(d)
+  val [i:int] i = airlock_int(i0)
+in
+  if i >= 0 then (if i <= nn then find_heading_by_hashes_left(d, hcount, i, nn) else ~1) else ~1
+end
+
+(* Is node i in the table and in fold state want? A node outside the table is in no state. *)
+fun node_collapsed_is{n,t:nat}(d: !DocOf(n, t), i: int, want: Toggle): bool =
+  case+ node_ix(doc_node_count(d), i) of
+  | ~Some_vt(k) => ieq(toggle_int(doc_node_collapsed_at(d, k)), toggle_int(want))
+  | ~None_vt() => false
+
+fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: int): Option_vt(int) =
+  case+ node_ix(doc_node_count(d), i) of
+  | ~Some_vt(k) => Some_vt(doc_node_start_at(d, k))
+  | ~None_vt() => None_vt()
 
 fun selftest_check_head_preserve(): int = let
   var d: Doc = doc_open()
@@ -101,15 +112,15 @@ fun selftest_check_head_preserve(): int = let
   val h2 = find_heading_by_hashes(d, 2, 0)
   val () = doc_toggle(d, h2)
   val _ = doc_layout(d, 18)
-  val h2_c1 = doc_node_collapsed(d, h2)
+  val h2_c1 = node_collapsed_is(d, h2, On)
   val h1 = find_heading_by_hashes(d, 1, 0)
   val () = doc_toggle(d, h1)
   val _ = doc_layout(d, 18)
-  val h2_c2 = doc_node_collapsed(d, h2)
+  val h2_c2 = node_collapsed_is(d, h2, On)
   val () = doc_toggle(d, h1)
   val _ = doc_layout(d, 18)
-  val h2_c3 = doc_node_collapsed(d, h2)
-  val ok = is_on(h2_c1) andalso is_on(h2_c2) andalso is_on(h2_c3)
+  val h2_c3 = node_collapsed_is(d, h2, On)
+  val ok = h2_c1 andalso h2_c2 andalso h2_c3
   val () = doc_free(d)
 in
   if ok then 1 else 0
@@ -139,8 +150,8 @@ fun selftest_check_delimited(): int = let
   val fold_ok = (if ige(code_i, 0) then doc_is_foldable(d, code_i) else false)
   val () = if ige(code_i, 0) then doc_toggle(d, code_i) else ()
   val _ = doc_layout(d, 18)
-  val st = (if ige(code_i, 0) then doc_node_start(d, code_i) else 0)
-  val nn_all = d_nnodes(d)
+  val st = (case+ node_start_of(d, code_i) of ~Some_vt(v) => v | ~None_vt() => 0) : int
+  val nn_all = doc_nnodes(d)
   val first_line_hid = doc_layout_line_hidden(d, st, iadd(st, 5), nn_all)
   val ok = (if fold_ok then (if ieq(first_line_hid, 0) then 1 else 0) else 0) : int
   val () = doc_free(d)
@@ -156,12 +167,12 @@ fun selftest_check_deep_toggle(): int = let
   val h2 = find_heading_by_hashes(d, 2, 0)
   val () = doc_toggle_deep(d, h1)
   val _ = doc_layout(d, 18)
-  val c1_on = is_on(doc_node_collapsed(d, h1))
-  val c2_on = is_on(doc_node_collapsed(d, h2))
+  val c1_on = node_collapsed_is(d, h1, On)
+  val c2_on = node_collapsed_is(d, h2, On)
   val () = doc_toggle_deep(d, h1)
   val _ = doc_layout(d, 18)
-  val c1_off = is_off(doc_node_collapsed(d, h1))
-  val c2_off = is_off(doc_node_collapsed(d, h2))
+  val c1_off = node_collapsed_is(d, h1, Off)
+  val c2_off = node_collapsed_is(d, h2, Off)
   val ok = (if c1_on andalso c2_on andalso c1_off andalso c2_off then 1 else 0) : int
   val () = doc_free(d)
 in
@@ -173,7 +184,7 @@ fun selftest_check_edit_shift(): int = let
   val () = put_str(d, "# Top\nTop Content\n## Target\nTarget Body\n")
   val _ = doc_layout(d, 18)
   val h_target = find_heading_by_hashes(d, 2, 0)
-  val off_before = (if ige(h_target, 0) then doc_node_start(d, h_target) else 0)
+  val off_before = (case+ node_start_of(d, h_target) of ~Some_vt(v) => v | ~None_vt() => 0) : int
   val () = if ige(h_target, 0) then doc_toggle(d, h_target) else ()
   val has_before = fold_has(d, off_before)
   val () = folds_apply_edit(d, 0, 0, 10)
