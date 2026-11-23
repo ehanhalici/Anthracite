@@ -9,4 +9,4 @@ typedef GlyphAnchorOffset = @{status=GlyphPositionStatus,x=int,y=int}
 fun glyph_position_anchor_delta(b: !Buf,scale: GlyphScale,mark: OtAnchorInfo,target: OtAnchorInfo): GlyphAnchorOffset
 fun glyph_position_anchor_sample(b: !Buf,scale: GlyphScale,anchor: OtAnchorInfo): GlyphAnchorOffset
 fun glyph_position_anchor_attach{n:nat}(b: !Buf,scale: GlyphScale,cache: !GlyphPositionCache(n),
-  cross: GlyphCoordinate,node: GlyphNode(n),parent: int,mark: OtAnchorSlot,target: OtAnchorSlot): GlyphPositionStatus
+  cross: GlyphCoordinate,node: GlyphNode(n),parent: GlyphLinkId,mark: OtAnchorSlot,target: OtAnchorSlot): GlyphPositionStatus

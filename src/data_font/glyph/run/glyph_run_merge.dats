@@ -9,7 +9,7 @@ staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
-typedef MergeSummary = @{start=int,limit=int,cluster=int,components=int,tail=int,ignorable=bool}
+typedef MergeSummary = @{start=int,limit=int,cluster=int,components=int,tail=GlyphLinkId,ignorable=bool}
 fun component_weight(core: GlyphCore): int = case+ core.association of
   | Unassociated() => 1 | LigatureMark() => 1 | LigatureOwner() => core.components | LigatureForward() => 1
 fun forward(core: GlyphCore,owner: int,component: int): GlyphCore = @{glyph=core.glyph,scalar=core.scalar,

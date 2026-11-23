@@ -25,6 +25,11 @@ implement glyph_position_mark_affinity(s,meta,node,parent) = let
   val a=affinity(s,meta,node) and c=affinity(s,meta,parent)
 in if ieq(a.id,c.id) then ieq(a.id,0) orelse ieq(a.component,c.component)
   else (igt(a.id,0) andalso ieq(a.component,0)) orelse (igt(c.id,0) andalso ieq(c.component,0)) end
-implement glyph_position_mark_component(s,meta,node,parent,count) = let
+implement glyph_position_mark_component{n,c}(s,meta,node,parent,count) = let
   val a=glyph_run_association(s,meta,node)
-in if a.found andalso ieq(a.owner,parent) then imin(a.component,isub(count,1)) else isub(count,1) end
+  val k=airlock_int(a.component)
+in if a.found andalso ieq(a.owner,parent) then
+    (if k < 0 then let val ()=println! ("event=glyph_position_mark_component status=rejected reason=negative_component")
+      in ~1 end
+    else if k < count-1 then k else count-1)
+  else count-1 end

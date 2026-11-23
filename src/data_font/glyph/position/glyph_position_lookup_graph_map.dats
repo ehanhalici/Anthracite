@@ -18,7 +18,10 @@ in if ieq(cells,airlock_int0(product)) then
   GraphMapOf(pf | bufn_make(4*product+4),bufn_make(4*product+4),bufn_make(4*lookups+4),bufn_make(4*product+4),lookups,used)
   else empty() end
 implement glyph_position_lookup_graph_map_make(lookups,used,cells) =
-  if ilt(lookups,0) then empty() else if ilt(used,0) then empty() else sized(airlock_nat(lookups),airlock_nat(used),cells)
+  let val l=airlock_int(lookups) and u=airlock_int(used) in
+  if l < 0 then let val ()=println! ("event=glyph_position_lookup_graph_map status=rejected reason=negative_lookup_count") in empty() end
+  else if u < 0 then let val ()=println! ("event=glyph_position_lookup_graph_map status=rejected reason=negative_used_count") in empty() end
+  else sized(l,u,cells) end
 implement glyph_position_lookup_graph_map_dispose(map) = let val+ ~GraphMapOf(pf | nodes,ranks,counts,active,l,w)=map
 in bufn_free(nodes); bufn_free(ranks); bufn_free(counts); bufn_free(active) end
 implement glyph_position_lookup_graph_row_start{k,l,w,c}(pf | k,w) = let
@@ -43,7 +46,10 @@ fun looked{l,w,c:nat}{k:int}(pf: MUL(l,w,c) | nodes: !BufN(4*c+4),ranks: !BufN(4
   if k < 0 then ~1 else if k >= l then ~1 else noded(pf | nodes,ranks,counts,k,w,airlock_int(node),sequence)
 implement glyph_position_lookup_graph_map_node(map,lookup,node,sequence) = let
   val+ GraphMapOf(pf | nodes,ranks,counts,active,l,w)=map
-in looked(pf | nodes,ranks,counts,l,airlock_int(lookup),w,node,sequence) end
+  val found=airlock_int(looked(pf | nodes,ranks,counts,l,airlock_int(lookup),w,node,sequence))
+in if found >= ~1 then found
+  else let val ()=println! ("event=glyph_position_lookup_graph_map status=rejected reason=node_below_absent")
+    in ~1 end end
 (* The cell of (lookup,node), or ~1 when either is outside the map. *)
 fun celled{l,w,c:nat}{k,n:int | 0 <= k; k < l}(pf: MUL(l,w,c) | w: int(w),k: int(k),n: int(n)): [i:int | i >= ~1; i < c] int(i) =
   if n < 0 then ~1 else if n >= w then ~1 else glyph_position_lookup_graph_row_start(pf | k,w)+n

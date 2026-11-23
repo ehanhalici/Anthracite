@@ -4,12 +4,13 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "mem.sats"
+staload "data_font/glyph/run/glyph_run_types.sats"
 datatype GlyphPositionLookupGraphState = GraphEnter | GraphActions
 datatype GlyphPositionLookupGraphStepKind = GraphCompleted | GraphNested
 typedef GlyphPositionLookupGraphStep = @{kind=GlyphPositionLookupGraphStepKind,status=GlyphPositionStatus,
-  next=int,matched=bool,context=OtContextMatch(2)}
-typedef GlyphPositionLookupGraphFrame = @{state=GlyphPositionLookupGraphState,lookup=int,node=int,
-  action=int,next=int,matched=bool,context=OtContextMatch(2)}
+  next=GlyphLinkId,matched=bool,context=OtContextMatch(2)}
+typedef GlyphPositionLookupGraphFrame = @{state=GlyphPositionLookupGraphState,lookup=int,node=GlyphLinkId,
+  action=int,next=GlyphLinkId,matched=bool,context=OtContextMatch(2)}
 datavtype GlyphPositionLookupGraphStack = {n:nat}{l:addr} GlyphPositionLookupGraphStack of
   (arrayptr(GlyphPositionLookupGraphFrame,l,n),int(n),int)
 (* The lookup-by-node tables of one pass: l lookups of width w (the used nodes) in row-major cells, c = l*w proven

@@ -15,19 +15,19 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 fun glyph_position_lookup_check(t: !OtPositionLookup,m: !GlyphMetadata,meta: GlyphRunMeta): GlyphPositionStatus
 fun glyph_position_lookup_single{n:nat}(b: !Buf,t: !GposSingle,scale: GlyphScale,c: !GlyphPositionCache(n),
-  node: GlyphNode(n),core: GlyphCore,next: int): GlyphPairStep
+  node: GlyphNode(n),core: GlyphCore,next: GlyphLinkId): GlyphPairStep
 fun glyph_position_lookup_pair{n:nat}(b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),core: GlyphCore,next: int): GlyphPairStep
+  scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),core: GlyphCore,next: GlyphLinkId): GlyphPairStep
 fun glyph_position_lookup_cursive{n:nat}(b: !Buf,t: !GposCursive,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,node: GlyphNode(n),next: int): GlyphPairStep
+  scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,node: GlyphNode(n),next: GlyphLinkId): GlyphPairStep
 fun glyph_position_lookup_mark{n:nat}(b: !Buf,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n)): GlyphMarkParent
 fun glyph_position_lookup_payload{n:nat}(b: !Buf,p: !OtPositionPayload,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
-  scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,node: GlyphNode(n),base: int): GlyphPairStep
-datavtype GlyphPositionBases(int) = {n:nat}{l:addr} GlyphPositionBases(n) of (arrayptr(int,l,n),int(n))
+  scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,node: GlyphNode(n),base: GlyphLinkId): GlyphPairStep
+datavtype GlyphPositionBases(int) = {n:nat}{l:addr} GlyphPositionBases(n) of (arrayptr(GlyphLinkId,l,n),int(n))
 fun glyph_position_bases_make{n:nat}(n: int(n)): GlyphPositionBases(n)
-fun glyph_position_bases_get{k,i:nat | i < k}(bases: !GlyphPositionBases(k),i: int(i)): int
-fun glyph_position_bases_set{k,i:nat | i < k}(bases: !GlyphPositionBases(k),i: int(i),node: int): void
+fun glyph_position_bases_get{k,i:nat | i < k}(bases: !GlyphPositionBases(k),i: int(i)): GlyphLinkId
+fun glyph_position_bases_set{k,i:nat | i < k}(bases: !GlyphPositionBases(k),i: int(i),node: GlyphLinkId): void
 fun glyph_position_bases_dispose{n:nat}(bases: GlyphPositionBases(n)): void
 (* Per-node parent links of one storage: every stored parent is a node below n or -1, proven when written. *)
 datavtype GlyphPositionParents(int) = {n:nat}{l:addr} GlyphPositionParents(n) of (arrayptr(GlyphLink(n),l,n),int(n))

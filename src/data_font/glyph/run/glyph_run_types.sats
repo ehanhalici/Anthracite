@@ -22,10 +22,11 @@ typedef GlyphCore = @{glyph=int,scalar=int,sourceStart=int,sourceEnd=int,cluster
 (* A list link read out of a run: a node id, or -1 for "no neighbour" (end of the list). Nothing below -1 exists. *)
 typedef GlyphLinkId = [j:int | j >= ~1] int(j)
 typedef GlyphLinks = @{life=GlyphLife,previous=GlyphLinkId,next=GlyphLinkId}
+(* parent is the node id of the attachment parent, or -1 when there is none; nothing below -1 exists. *)
 typedef GlyphPosition = @{xAdvance=int,yAdvance=int,xOffset=int,yOffset=int,
-  attachment=GlyphAttachment,parent=int,anchorX=int,anchorY=int}
-(* head and tail are node ids of the live list, or -1 while the run is empty (plain int: other modules build metas). *)
-typedef GlyphRunMeta = @{used=int,live=int,head=int,tail=int,font=int,glyphs=int,sourceLength=int,nextLigature=int,
+  attachment=GlyphAttachment,parent=GlyphLinkId,anchorX=int,anchorY=int}
+(* head and tail are node ids of the live list, or -1 while the run is empty; nothing below -1 exists. *)
+typedef GlyphRunMeta = @{used=int,live=int,head=GlyphLinkId,tail=GlyphLinkId,font=int,glyphs=int,sourceLength=int,nextLigature=int,
   properties=GlyphSourceProperties}
 (* MetaRejected: a node id of an already validated table lies outside the run; the caller reports it. *)
 datavtype GlyphMetaOutcome = MetaUpdated of GlyphRunMeta | MetaRejected

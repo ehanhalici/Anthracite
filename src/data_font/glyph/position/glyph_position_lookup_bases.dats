@@ -12,9 +12,9 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
-implement glyph_position_bases_make(n) = GlyphPositionBases(arrayptr_make_elt<int>(i2sz(n),~1),n)
-implement glyph_position_bases_get{k,i}(b,i) = let val+ GlyphPositionBases(rows,n)=b in arrayptr_get_at<int>(rows,i2sz(i)) end
-implement glyph_position_bases_set{k,i}(b,i,node) = let val+ GlyphPositionBases(rows,n)=b in arrayptr_set_at<int>(rows,i2sz(i),node) end
+implement glyph_position_bases_make(n) = GlyphPositionBases(arrayptr_make_elt<GlyphLinkId>(i2sz(n),~1),n)
+implement glyph_position_bases_get{k,i}(b,i) = let val+ GlyphPositionBases(rows,n)=b in arrayptr_get_at<GlyphLinkId>(rows,i2sz(i)) end
+implement glyph_position_bases_set{k,i}(b,i,node) = let val+ GlyphPositionBases(rows,n)=b in arrayptr_set_at<GlyphLinkId>(rows,i2sz(i),node) end
 implement glyph_position_bases_dispose(b) = let val+ ~GlyphPositionBases(rows,n)=b in arrayptr_free(rows) end
 implement glyph_position_parents_make{n}(n) = GlyphPositionParents(arrayptr_make_elt<GlyphLink(n)>(i2sz(n),~1),n)
 implement glyph_position_parents_get{n}(p,node) = let val+ GlyphPositionParents(rows,count)=p in arrayptr_get_at<GlyphLink(n)>(rows,i2sz(node)) end

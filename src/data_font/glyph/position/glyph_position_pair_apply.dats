@@ -11,7 +11,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 fun change{n:nat}(b: !Buf,scale: GlyphScale,cache: !GlyphPositionCache(n),query: GposPairView,
-  first: GlyphNode(n),second: GlyphNode(n),next: int): GlyphPairStep = let
+  first: GlyphNode(n),second: GlyphNode(n),next: GlyphLinkId): GlyphPairStep = let
   val a=glyph_position_value(b,scale,query.first,glyph_position_cache_get(cache,first))
   val c=glyph_position_value(b,scale,query.second,glyph_position_cache_get(cache,second))
   val status=if glyph_position_ready(a.status) then c.status else a.status

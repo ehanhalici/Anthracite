@@ -26,7 +26,7 @@ fun adopted{n:nat}(m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,sele
   case+ glyph_storage_node(s,v.node) of
   | ~GlyphNodeAbsent() => @{status=PositionReference(),node= ~1}
   | ~GlyphNodeAt(found) => @{status=PositionReady(),node=if glyph_position_is_mark(m,v.core)
-      andalso glyph_pass_selected(selection,v.core.mask) andalso glyph_position_mark_affinity(s,meta,node,found) then v.node else ~1}
+      andalso glyph_pass_selected(selection,v.core.mask) andalso glyph_position_mark_affinity(s,meta,node,found) then found else ~1}
 implement glyph_position_lookup_mark(b,m,s,meta,f,set,selection,node) = let
   val v=glyph_neighbor_search(b,m,s,meta,glyph_position_mark_flags(f),set,node,GlyphBackward())
 in case+ v.status of | NeighborFound() => adopted(m,s,meta,selection,node,v)

@@ -15,11 +15,11 @@ fun append{n:nat} .<n>. (left: int(n),b: &Buf >> Buf,index: int,count: int): voi
     val ()=buf_free(child)
   in append(left-1,b,iadd(index,1),count) end
 fun put_length{n:nat}(b: !BufN(n),value: int): void = if bufn_capacity(b) >= 4 then bufn_set32(b,0,value) else ()
-fun fixture(count: int): Buf = let
+fun fixture{c:nat}(count: int(c)): Buf = let
   var b: Buf=ot_fixture_words("0001 0000 000A 000C 000E 0000 0000 0000")
   val ()=ot_fixture_put16(b,14,count)
-  val ()=buf_extend(b,airlock_nat(iadd(24,imul(count,2))))
-  val ()=append(airlock_nat(count),b,0,count)
+  val ()=buf_extend(b,24+2*count)
+  val ()=append(count,b,0,count)
   val length=isub(buf_len(b),8)
   val g=position_test_fixture("",TestBaseClasses())
   val ()=buf_index_var(b)

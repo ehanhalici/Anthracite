@@ -27,3 +27,5 @@ implement glyph_position_coordinate(units,ppem,design,pixels) =
     val numerator=g0int2int_int_llint(design)*g0int2int_int_llint(ppem)*64LL
     val device=g0int2int_int_llint(pixels)*64LL
   in glyph_position_checked(rounded(numerator,units)+device) end
+implement glyph_position_live_log(event) = println! ("event=", event, " status=rejected reason=negative_live_count")
+implement glyph_position_live_rejected(event) = let val () = glyph_position_live_log(event) in PositionReference() end

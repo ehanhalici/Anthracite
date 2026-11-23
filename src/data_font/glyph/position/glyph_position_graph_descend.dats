@@ -14,7 +14,7 @@ staload "data_font/glyph/position/glyph_position_graph.sats"
 staload "data_font/glyph/position/glyph_position_graph_work.sats"
 (* Each descent step claims one path slot: depth + left <= n keeps every pushed slot below n. *)
 fun descend{n,r,d:nat | d+r <= n} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
-  c: !GlyphPositionCache(n),g: !GlyphPositionGraph(n),mode: GlyphPositionGraphMode,node: int,depth: int(d)): GlyphPositionPathStep =
+  c: !GlyphPositionCache(n),g: !GlyphPositionGraph(n),mode: GlyphPositionGraphMode,node: GlyphLinkId,depth: int(d)): GlyphPositionPathStep =
   if ieq(node,~1) then @{status=PositionReady(),node=node,depth=depth}
   else case+ glyph_run_live(s,meta,node) of
   | ~GlyphNodeAbsent() => @{status=PositionReference(),node=node,depth=depth}
@@ -43,12 +43,11 @@ fun unwind{n,k:nat | k <= n} .<k>. (depth: int(k),g: !GlyphPositionGraph(n),c: !
     val node=glyph_position_graph_path(g,depth-1)
   in if node < 0 then PositionReference() else let val status=settle(g,c,mode,node)
     in if glyph_position_ready(status) then unwind(depth-1,g,c,mode) else status end end
-fun unwind_from{n:nat}(depth: int,g: !GlyphPositionGraph(n),c: !GlyphPositionCache(n),mode: GlyphPositionGraphMode,count: int(n)): GlyphPositionStatus = let
-  val d=airlock_nat(depth)
-in if d <= count then unwind(d,g,c,mode) else PositionReference() end
+fun unwind_from{n:nat}(depth: GlyphPathDepth,g: !GlyphPositionGraph(n),c: !GlyphPositionCache(n),mode: GlyphPositionGraphMode,count: int(n)): GlyphPositionStatus = if depth <= count then unwind(depth,g,c,mode) else PositionReference()
 implement glyph_position_graph_chain{n}(s,meta,c,g,mode,node) = let
-  val live=airlock_nat(meta.live) and count=glyph_storage_count(s)
-in if live <= count then let
+  val live=airlock_int(meta.live) and count=glyph_storage_count(s)
+in if live < 0 then glyph_position_live_rejected("glyph_position_graph_descend")
+  else if live <= count then let
     val path=descend(live,s,meta,c,g,mode,node,0)
   in if glyph_position_ready(path.status) then unwind_from(path.depth,g,c,mode,count) else path.status end
   else PositionReference() end

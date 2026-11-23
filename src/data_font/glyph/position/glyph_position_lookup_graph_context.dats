@@ -1,6 +1,6 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 fun matched{n:nat}(s: !GlyphStorage(n),w: !GlyphContextWindow,span: GlyphWindowSpan,result: OtContextMatch(2),
-  next: int): GlyphPositionLookupGraphStep =
+  next: GlyphLinkId): GlyphPositionLookupGraphStep =
   if not(result.matched) then glyph_position_lookup_graph_completed(@{status=PositionReady(),next=next,matched=false}) else let
     val last=glyph_window_node(w,span,isub(result.inputCount,1))
   in case+ glyph_storage_node(s,last) of

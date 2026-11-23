@@ -10,7 +10,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
-fun cursive(parent: int,y: int): GlyphPosition = @{xAdvance=0,yAdvance=0,xOffset=0,yOffset=y,
+fun cursive(parent: GlyphLinkId,y: int): GlyphPosition = @{xAdvance=0,yAdvance=0,xOffset=0,yOffset=y,
   attachment=AttachmentCursive(),parent=parent,anchorX=0,anchorY=0}
 fun forward(): int = let
   var errors: int=0 val p=position_test_run("0005 0005 0005",errors)

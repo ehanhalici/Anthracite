@@ -11,7 +11,7 @@ typedef GlyphCursiveStep = @{status=GlyphPositionStatus,matched=bool}
 fun glyph_position_cursive_main(d: GlyphPositionDirection,a: GlyphPosition,c: GlyphPosition,
   exit: GlyphAnchorOffset,entry: GlyphAnchorOffset): GlyphCursiveChange
 fun glyph_position_cursive_detached(p: GlyphPosition): GlyphPosition
-fun glyph_position_cursive_attached(p: GlyphPosition,parent: int,y: int): GlyphPosition
+fun glyph_position_cursive_attached(p: GlyphPosition,parent: GlyphLinkId,y: int): GlyphPosition
 fun glyph_position_cursive_reverse{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,c: !GlyphPositionCache(n),child: GlyphNode(n),parent: GlyphNode(n)): GlyphPositionStatus
 fun glyph_position_cursive_connect{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,c: !GlyphPositionCache(n),
   flags: OtLookupFlags,first: GlyphNode(n),second: GlyphNode(n),delta: GlyphAnchorOffset): GlyphPositionStatus
