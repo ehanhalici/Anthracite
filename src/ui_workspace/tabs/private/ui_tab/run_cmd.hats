@@ -171,13 +171,23 @@ fun tab_needs_flush(p2: !Buf, pol: FlushPolicy): bool =
         in dirty end
       end
 
+(* An untitled tab (no path) with no text has nothing to keep: the dirty-only
+   flush (on exit) never creates a file for it. An explicit save still does. *)
+fun untitled_blank(path: !Buf, doc: !Doc, pol: FlushPolicy): bool =
+  case+ pol of
+  | FlushAll() => false
+  | FlushDirtyOnly() => ieq(buf_len(path), 0) andalso ieq(doc_text_len(doc), 0)
+
 (* Every tab: resolve its path under the vault, then flush it when pol asks. *)
 fun tabs_save_paths_at{n:nat} .<n>. (ts: !TabList(n), vault: !Buf, pol: FlushPolicy): void =
   case+ ts of
   | TNil() => ()
   | @TCons(doc, path, title, _, rest) => let
-      val () = path := resolve_one_path(path, title, vault)
-      val () = if tab_needs_flush(path, pol) then (if save_ok(doc, path) then () else ()) else ()
+      val () = if untitled_blank(path, doc, pol) then () else let
+        val () = path := resolve_one_path(path, title, vault)
+      in
+        if tab_needs_flush(path, pol) then (if save_ok(doc, path) then () else ()) else ()
+      end
       val () = tabs_save_paths_at(rest, vault, pol) prval () = fold@(ts)
     in () end
 fun tabs_save_paths(ts: Tabs, vault: !Buf, pol: FlushPolicy): Tabs = let

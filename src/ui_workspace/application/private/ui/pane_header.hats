@@ -159,7 +159,9 @@ in
   if igt(n, 1) andalso buf_byte_is(vault, isub(n, 1), CHAR_SLASH) then isub(n, 1) else n
 end
 
-fun pane_rel_path(vault: !Buf, path: !Buf, dst: &Buf >> _): void = let
+(* The path relative to the vault (the whole path when it lies outside), with
+   its extension kept: the file name as the tree row names it. *)
+fun pane_rel_file(vault: !Buf, path: !Buf, dst: &Buf >> _): void = let
   val () = buffer_clear(dst)
   val vlen = vault_trimmed_len(vault)
   val plen = buf_len(path)
@@ -170,6 +172,11 @@ fun pane_rel_path(vault: !Buf, path: !Buf, dst: &Buf >> _): void = let
       buffer_append_range(dst, path, iadd(vlen, 1), plen)
     else if igt(plen, 0) then buffer_append_all(dst, path)
     else ()
+in
+end
+
+fun pane_rel_path(vault: !Buf, path: !Buf, dst: &Buf >> _): void = let
+  val () = pane_rel_file(vault, path, dst)
 in
   strip_md_ext(dst)
 end
@@ -210,9 +217,9 @@ fun draw_crumb_segs_m {k:nat} .<k>. (
       val is_last = ige(sl, n)
       val hov = ige(hy, tb_h) andalso ilt(hy, doc_top)
         andalso ige(hx, cur_x) andalso ilt(hx, iadd(cur_x, sw))
-      val col = if is_last then col_heading() else if hov then col_accent() else col_muted()
+      val col = if hov then col_accent() else if is_last then col_heading() else col_muted()
       val adv = if igt(slen, 0) then font_draw_at(f, r, cur_x, ty, rel, i, slen, col) else 0
-      val () = if hov andalso not(is_last) then rend_rect(r, cur_x, iadd(ty, font_line_h(f)), sw, 1, col_accent()) else ()
+      val () = if hov then rend_rect(r, cur_x, iadd(ty, font_line_h(f)), sw, 1, col_accent()) else ()
       val sep_x = iadd(cur_x, adv)
       val sep_adv = if not(is_last) then font_draw(f, r, sep_x, ty, c_str_ptr(" / "), 3, col_muted()) else 0
       val next_left = seg_left(n, iadd(sl, 1))
@@ -425,11 +432,13 @@ fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
     if ige(vi, 0) then s.treescroll := imax(0, isub(vi, 2)) else ()
   end else ()
 
-fun app_reveal_rel_in_tree(s: &App_record >> _, rel_prefix: !Buf): void = let
+(* Open every directory of dirs (a vault-relative directory path, possibly
+   empty), then select and flash the tree row of the vault-relative path rel. *)
+fun app_reveal_in_tree(s: &App_record >> _, dirs: !Buf, rel_prefix: !Buf): void = let
   val () = if igt(s.tn, 0) then sync_open_dirs_from_tree(s) else ()
   val () = s.side := SideFiles
   val () = s.qfocus := Off
-  val () = open_dirs_add_chain_m(seg_left(buf_len(rel_prefix), 0), s.open_dirs, s.vault, rel_prefix, 0, buf_len(rel_prefix))
+  val () = open_dirs_add_chain_m(seg_left(buf_len(dirs), 0), s.open_dirs, s.vault, dirs, 0, buf_len(dirs))
   val () = s.tn := 0
   val () = s.treedirty := On
   val () = ensure_tree_fresh(s)
@@ -442,6 +451,24 @@ fun app_reveal_rel_in_tree(s: &App_record >> _, rel_prefix: !Buf): void = let
   val () = tree_reveal_focus_row(s, src_row)
 in
   save_app_session(s)
+end
+
+fun app_reveal_rel_in_tree(s: &App_record >> _, rel_prefix: !Buf): void = let
+  val dirs = buffer_clone(rel_prefix)
+  val () = app_reveal_in_tree(s, dirs, rel_prefix)
+in
+  buf_free(dirs)
+end
+
+(* The open page: its parent directories are opened and its own row flashes. *)
+fun app_reveal_file_in_tree(s: &App_record >> _, rel_file: !Buf): void = let
+  val n = buf_len(rel_file)
+  val sl = buf_rfind_byte(rel_file, 0, airlock_int(n), CHAR_SLASH)
+  var dirs = buf_make(256)
+  val () = buffer_append_range(dirs, rel_file, 0, imax(0, sl))
+  val () = app_reveal_in_tree(s, dirs, rel_file)
+in
+  buf_free(dirs)
 end
 
 fun crumb_hit_end_m {k:nat} .<k>. (
@@ -521,7 +548,7 @@ in
 end
 
 fun click_crumb_rel(
-  f: !Font, r: !Rend, s: &App_record >> _, pane_ox: int, pw: int, click_x: int, rel: !Buf
+  f: !Font, r: !Rend, s: &App_record >> _, pane_ox: int, pw: int, click_x: int, rel: !Buf, rel_file: !Buf
 ): void = let
   val rlen = buf_len(rel)
   val start0 = crumb_start_x(pane_ox, s.hdr_h)
@@ -531,7 +558,9 @@ in
     val lead = crumb_leading_offset(rel, rlen)
     val hit_end = crumb_hit_end_m(seg_left(rlen, lead), f, r, rel, lead, rlen, start0, click_x)
   in
-    if ige(hit_end, 0) andalso ilt(hit_end, rlen) then reveal_seg_if(s, rel, hit_end) else ()
+    if ige(hit_end, 0) andalso ilt(hit_end, rlen) then reveal_seg_if(s, rel, hit_end)
+    else if ieq(hit_end, rlen) andalso igt(buf_len(rel_file), 0) then app_reveal_file_in_tree(s, rel_file)
+    else ()
   end else ()
 end
 
@@ -539,9 +568,12 @@ fun handle_crumb_click(f: !Font, r: !Rend, s: &App_record >> _, ts: !Tabs, pane_
   var pbuf = buf_make(256)
   var rel = buf_make(256)
   val () = tabs_get_path(ts, tab_idx, pbuf)
+  var rel_file = buf_make(256)
   val () = pane_rel_path(s.vault, pbuf, rel)
-  val () = click_crumb_rel(f, r, s, pane_ox, pw, click_x, rel)
+  val () = pane_rel_file(s.vault, pbuf, rel_file)
+  val () = click_crumb_rel(f, r, s, pane_ox, pw, click_x, rel, rel_file)
   val () = buf_free(pbuf)
+  val () = buf_free(rel_file)
 in
   buf_free(rel)
 end

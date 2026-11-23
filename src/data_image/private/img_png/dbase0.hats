@@ -59,10 +59,11 @@ fun sym_kind(s: int): DeflateSym =
   else SymLen()
 
 (* One unit of the output budget is spent per symbol; every symbol appends at
-   least one byte and the loop already stops past 16000000 output bytes. *)
+   least one byte and the loop already stops past PNG_MAX_INFLATE_BYTES output
+   bytes. *)
 fun symloop_loop {c:nat}{r:nat} .<r, 1>. (rem: int(r), src: !BufN(c), n: int, st: &BitS >> _, tab: !BufN(16384), dst: &Buf >> _): int =
   if rem <= 0 then 0
-  else if igt(buf_len(dst), 16000000) orelse is_on(st.err) then 0
+  else if igt(buf_len(dst), PNG_MAX_INFLATE_BYTES) orelse is_on(st.err) then 0
   else let
     val s = decode_huffman_symbol(src, n, st, tab, LC, LS)
     val k = sym_kind(s)
@@ -89,7 +90,7 @@ in
 end
 
 fun symloop {c:nat}(src: !BufN(c), n: int, st: &BitS >> _, tab: !BufN(16384), dst: &Buf >> _): int =
-  symloop_loop(16000001, src, n, st, tab, dst)
+  symloop_loop(PNG_MAX_INFLATE_BYTES + 1, src, n, st, tab, dst)
 
 fun set_fixed_loop {i:nat | i <= 288} .<288-i>. (tab: !BufN(16384), i: int(i)): void =
   if i >= 288 then ()

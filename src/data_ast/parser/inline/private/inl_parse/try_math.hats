@@ -157,11 +157,57 @@ fun scan_inlines_at{t:nat}{p,en:nat | p <= en; en <= t} .<en-p>. (
     | ~None_vt() => scan_inlines_at(d, parent, last_sib, p + 1, en, depth, txt_st, orig_st)
   end else emit_text(d, parent, last_sib, txt_st, en)
 
-implement inl_parse_depth(d, parent, st, en, depth, last_sib) =
+fun inl_scan_depth{t,s,e:nat | s <= e; e <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, st: int(s), en: int(e), depth: int, last_sib: &int >> _
+): void =
   if st >= en then ()
   else if ige(depth, MAX_INLINE_DEPTH) then
     emit_text(d, parent, last_sib, st, en)
   else scan_inlines_at(d, parent, last_sib, st, en, depth, st, st)
+
+(* A block id: the block ends with "^id" (letters, digits, '-') that starts the
+   block's text or follows a space or tab. Obsidian hides it when the block is
+   read; here it becomes a mark, which preview hides and the caret line shows. *)
+fun blockid_ws(b: int): bool =
+  ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR)
+fun blockid_byte(b: int): bool =
+  (ige(b, CHAR_LOWER_A) andalso ile(b, 122)) orelse (ige(b, 65) andalso ile(b, 90))
+  orelse (ige(b, CHAR_ZERO) andalso ile(b, 57)) orelse ieq(b, CHAR_MINUS)
+
+(* The end of [s, e) without its trailing whitespace / the start of its trailing id bytes. *)
+fun trail_ws_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (d: !DocOf(n, t), s: int(s), e: int(e))
+  : [r:nat | s <= r; r <= e] int(r) =
+  if e > s then (if blockid_ws(doc_byte_at(d, e - 1)) then trail_ws_at(d, s, e - 1) else e) else e
+fun trail_id_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (d: !DocOf(n, t), s: int(s), e: int(e))
+  : [r:nat | s <= r; r <= e] int(r) =
+  if e > s then (if blockid_byte(doc_byte_at(d, e - 1)) then trail_id_at(d, s, e - 1) else e) else e
+
+fun inl_parse_marked{t,s,c,w,e:nat | s < c; c < w; w <= e; e <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, st: int(s), caret: int(c), we: int(w), en: int(e), last_sib: &int >> _
+): void = let
+  val () = inl_scan_depth(d, parent, st, caret, 0, last_sib)
+  val m = doc_node_add(d, KMark, caret, we, parent, last_sib, 0, 0)
+  val () = if ige(m, 0) then last_sib := m else ()
+in
+  emit_text(d, parent, last_sib, we, en)
+end
+
+(* A line of block text (depth 0) may end with a block id. *)
+implement inl_parse_depth(d, parent, st, en, depth, last_sib) =
+  if depth <> 0 then inl_scan_depth(d, parent, st, en, depth, last_sib)
+  else let
+    val we = trail_ws_at(d, st, en)
+    val ls = trail_id_at(d, st, we)
+  in
+    if ls < we then (
+      if ls >= st + 2 then (
+        if ieq(doc_byte_at(d, ls - 1), CHAR_CARET) then (
+          if blockid_ws(doc_byte_at(d, ls - 2)) then inl_parse_marked(d, parent, st, ls - 1, we, en, last_sib)
+          else inl_scan_depth(d, parent, st, en, depth, last_sib))
+        else inl_scan_depth(d, parent, st, en, depth, last_sib))
+      else inl_scan_depth(d, parent, st, en, depth, last_sib))
+    else inl_scan_depth(d, parent, st, en, depth, last_sib)
+  end
 
 implement inl_parse(d, blk_idx, st, en) = let
   var last_sib: int = ~1

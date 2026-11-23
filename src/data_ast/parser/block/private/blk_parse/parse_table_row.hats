@@ -20,8 +20,13 @@ fun check_is_delim_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p:
     if is_delim_char(doc_byte_at(d, p)) then check_is_delim_at(d, p + 1, e) else false
   ) else true
 
+fun has_byte_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e), c: int): bool =
+  if p < e then (if ieq(doc_byte_at(d, p), c) then true else has_byte_at(d, p + 1, e, c)) else false
+
+(* A delimiter row (GFM): only '-', ':', '|' and blanks, with at least one '-'.
+   An empty or blank line is not one: it ends a table, it never starts one. *)
 fun is_table_delim_line{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): bool =
-  check_is_delim_at(d, p, le)
+  check_is_delim_at(d, p, le) andalso has_byte_at(d, p, le, CHAR_MINUS)
 
 (* The table node over ls1 .. tbl_end with its header row and delimiter row: the
    table node and the delimiter node, or ~1 / ~1 when the node limit stopped it. *)
@@ -80,26 +85,36 @@ fun is_ul_bullet_byte(b: int): bool =
    after nxt and the line after it starts strictly later (line_next_lt), so the
    result is past cur. A table node that could not be added leaves the line
    to the next step (nxt). *)
+(* The body rows: every following line that is not blank and holds a pipe (a
+   blank line or a line without a pipe ends the table). Returns the end of the
+   last row and the start of the first line after the table; each step moves
+   to a later line, so t - s falls. *)
+fun table_rows{t,s:nat | s <= t} .<t-s>. (
+  d: &DocText(t) >> DocText(t), t_node: int, prev: int, st: int(s), len: int(t), last_le: int
+): [q:nat | s <= q; q <= t] @(int, int(q)) =
+  if st < len then let
+    val le = line_end(d, st)
+  in
+    if le > st then (
+      if has_byte_at(d, st, le, CHAR_PIPE) then let
+        val next = line_next_lt(d, st, len)
+        val r = parse_table_row(d, t_node, prev, st, le, false)
+      in
+        if ige(r, 0) then table_rows(d, t_node, r, next, len, le) else @(le, next)
+      end else @(last_le, st))
+    else @(last_le, st)
+  end else @(last_le, st)
+
 fun table_block_end{t,cur,nxt,le,l2:nat | cur < nxt; nxt < t; cur <= le; le <= t; nxt <= l2; l2 <= t}(
   d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int(le), nxt: int(nxt), len: int(t), l2_le: int(l2)
 ): blk_end(cur, t) = let
-  val l3_st = line_next_at(d, nxt, len)
+  val @(t_node, d1) = table_head(d, stk, cur, le, nxt, l2_le, l2_le)
 in
-  if l3_st < len then let
-    val l3_le = line_end(d, l3_st)
-    val @(t_node, d1) = table_head(d, stk, cur, le, nxt, l2_le, l3_le)
-  in
-    if ige(t_node, 0) then let
-      val _ = parse_table_row(d, t_node, d1, l3_st, l3_le, false)
-      val () = doc_node_close(d, t_node, l3_le, cur, l3_le)
-    in line_next_lt(d, l3_st, len) end else nxt
-  end else let
-    val @(t_node, _) = table_head(d, stk, cur, le, nxt, l2_le, l2_le)
-  in
-    if ige(t_node, 0) then let
-      val () = doc_node_close(d, t_node, l2_le, cur, l2_le)
-    in line_next_lt(d, nxt, len) end else nxt
-  end
+  if ige(t_node, 0) then let
+    val body = line_next_lt(d, nxt, len)
+    val @(last_le, q) = table_rows(d, t_node, d1, body, len, l2_le)
+    val () = doc_node_close(d, t_node, last_le, cur, last_le)
+  in q end else nxt
 end
 
 fun try_list_or_table{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(

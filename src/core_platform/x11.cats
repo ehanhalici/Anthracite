@@ -125,6 +125,14 @@ static inline unsigned long anth_create_window(Display *dpy, unsigned long root,
 static inline void anth_wm(Display *dpy, unsigned long win, unsigned long atom) {
   Atom a = (Atom)atom;
   XSetWMProtocols(dpy, (Window)win, &a, 1);
+  /* WM_CLASS lets window managers match the window (i3 assign/for_window). */
+  XClassHint *ch = XAllocClassHint();
+  if (ch) {
+    ch->res_name = (char *)"anthracite";
+    ch->res_class = (char *)"Anthracite";
+    XSetClassHint(dpy, (Window)win, ch);
+    XFree(ch);
+  }
   XSizeHints *h = XAllocSizeHints();
   if (h) {
     h->flags = PMinSize;

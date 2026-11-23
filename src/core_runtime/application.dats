@@ -13,11 +13,18 @@ staload "core_runtime/application.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/performance.sats"
 
+(* The first argument is a vault only when it names an existing directory;
+   anything else (an option such as --help, a missing path) is reported and the
+   last active vault is used, so it is never registered as a vault. *)
 fun vault_at(cwd: !Buf, use_arg: bool): string =
   if use_arg then let
     val () = seen_buf(cwd)
+    val arg = c_argv(1)
   in
-    c_argv(1)
+    if fs_isdir(arg) = 1 then arg
+    else let
+      val () = println!("event=vault_argument status=rejected reason=not_a_directory path=", arg)
+    in "" end
   end else ""
 
 fun workspace_path(): string = let

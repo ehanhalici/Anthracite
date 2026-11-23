@@ -61,7 +61,8 @@ fun parse_delim2{t,p,en:nat | p + 2 <= en; en <= t}(
 ): Option_vt(inl_end(p, en)) = let
   val inner_st = p + 2
 in
-  case+ find_pair_at(d, inner_st, en, ch, ch) of
+  if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then None_vt()
+  else case+ find_closer_pair_at(d, inner_st, en, ch) of
   | ~Some_vt(c_pos) =>
     if c_pos > inner_st then let
       val () = emit_text(d, parent, last_sib, txt_st, p)
@@ -88,7 +89,8 @@ fun parse_delim1{t,p,en:nat | p < en; en <= t}(
 ): Option_vt(inl_end(p, en)) = let
   val inner_st = p + 1
 in
-  case+ find_char_at(d, inner_st, en, ch) of
+  if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then None_vt()
+  else case+ find_closer_at(d, inner_st, en, ch) of
   | ~Some_vt(c_pos) =>
     if c_pos > inner_st then let
       val () = emit_text(d, parent, last_sib, txt_st, p)

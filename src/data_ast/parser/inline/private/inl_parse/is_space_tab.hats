@@ -56,6 +56,42 @@ fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     else find_pair_at(d, p + 1, e, b1, b2)
   ) else None_vt()
 
+(* A byte inside a word: ASCII letters and digits, and every byte of a non-ASCII
+   UTF-8 letter (>= 128). CommonMark: '_' neither opens nor closes inside one. *)
+fun word_byte(b: int): bool =
+  (ige(b, CHAR_ZERO) andalso ile(b, 57)) orelse (ige(b, 65) andalso ile(b, 90))
+  orelse (ige(b, CHAR_LOWER_A) andalso ile(b, 122)) orelse ige(b, 128)
+
+(* The byte before p is a word byte (an underscore there cannot open). *)
+fun word_before{n,t,p:nat | p <= t}(d: !DocOf(n, t), p: int(p)): bool =
+  if p >= 1 then word_byte(doc_byte_at(d, p - 1)) else false
+
+(* The first closer ch (single, or the pair ch ch when two) in [p, e); for '_'
+   a closer followed by a word byte inside the range is skipped. *)
+fun find_closer_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), ch: int
+): Option_vt([q:int | p <= q; q < e] int(q)) =
+  if p < e then (
+    if ieq(doc_byte_at(d, p), ch) then (
+      if ieq(ch, CHAR_UNDERSCORE) then (
+        if p + 1 < e then (if word_byte(doc_byte_at(d, p + 1)) then find_closer_at(d, p + 1, e, ch) else Some_vt(p))
+        else Some_vt(p))
+      else Some_vt(p))
+    else find_closer_at(d, p + 1, e, ch)
+  ) else None_vt()
+
+fun find_closer_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), ch: int
+): Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
+  if p + 1 < e then (
+    if ieq(doc_byte_at(d, p), ch) andalso ieq(doc_byte_at(d, p + 1), ch) then (
+      if ieq(ch, CHAR_UNDERSCORE) then (
+        if p + 2 < e then (if word_byte(doc_byte_at(d, p + 2)) then find_closer_pair_at(d, p + 1, e, ch) else Some_vt(p))
+        else Some_vt(p))
+      else Some_vt(p))
+    else find_closer_pair_at(d, p + 1, e, ch)
+  ) else None_vt()
+
 (* The end of the run of ch starting at p. *)
 fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
   d: !DocOf(n, t), p: int(p), e: int(e), ch: int

@@ -174,7 +174,7 @@ end
 fun png_bpp(kind: int): int = color_bpp(color_of(kind))
 
 fun png_fit(w: int, h: int): bool =
-  igt(w, 0) andalso igt(h, 0) andalso ile(w, 8192) andalso ile(h, 8192) andalso ile(imul(w, h), 1048576)
+  igt(w, 0) andalso igt(h, 0) andalso ile(w, PNG_MAX_SIDE) andalso ile(h, PNG_MAX_SIDE) andalso ile(imul(w, h), PNG_MAX_PIXELS)
 
 fun png_inflate {c:nat}(idat: !BufN(c), saw: Toggle, inf: &Buf >> _): bool = let
   val nlen = bufn_len(idat)

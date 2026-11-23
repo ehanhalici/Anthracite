@@ -76,7 +76,7 @@ in
     rend_rect(r, colx, iadd(y, idiv(lh, 2)), editor_colw(f, r, ox, pw), 1, col_line())
   )
   else if is_kind(k, KImage) andalso prev_line then
-    draw_node_image(r, d, i, editor_colw(f, r, ox, pw), colx, y, h, vault, c, pen_x, pen_line)
+    draw_node_image(f, r, d, i, editor_colw(f, r, ox, pw), colx, y, h, vault, c, pen_x, pen_line)
   else if is_kind(k, KEmbed) andalso prev_line then
     draw_node_embed(f, r, d, i, ox, oy, pw, ph, scroll, colx, y, h, lh, vault, c, scratch, pen_x, pen_line)
   else if is_kind(k, KMathb) andalso prev_line then

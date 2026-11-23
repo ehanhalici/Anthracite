@@ -1,6 +1,7 @@
 macdef GEOMETRY_NODE_WORDS = 1
 macdef GEOMETRY_NODE_AUX = 0
-implement doc_layout_store_node_height(d,i,height) = node_put_at(d,i,5,height)
+(* The height lives in the layout buffer, where doc_node_height_at reads it. *)
+implement doc_layout_store_node_height(d,i,height) = doc_node_set_height_at(d,i,height)
 fun capture_geometry_nodes{n,t:nat}{c,i:nat | 4*n <= c; i <= n} .<n-i>. (d: !DocOf(n, t),snapshot: !BufN(c),nn: int(n),i: int(i)): void =
   if i < nn then let val ()=bufn_set32(snapshot,i,doc_node_aux_at(d,i))
   in capture_geometry_nodes(d,snapshot,nn,i+1) end else ()

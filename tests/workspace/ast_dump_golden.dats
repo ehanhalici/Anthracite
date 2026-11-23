@@ -45,6 +45,14 @@ implement main0() = let
     "Ol[0,4](Li[0,4](Mark[0,3] Para[3,4](Text[3,4]))) Ol[5,10](Li[5,10](Mark[5,9] Para[9,10](Text[9,10]))) Ol[11,22](Li[11,22](Mark[14,17] Task[17,21] Para[21,22](Text[21,22])))")
   + check("2024.yil\n1234567890. x\n1.\n7. \n",
     "Para[0,8](Text[0,8]) Para[9,22](Text[9,22]) Para[23,25](Text[23,25]) Ol[26,29](Li[26,29](Mark[26,29]))")
+  (* Every body row joins the table until a blank line; a blank line is never a
+     delimiter row, so "|x|" before one stays a paragraph. *)
+  + check("|a|b|\n|-|-|\n|1|2|\n|3|4|\n\npara\n|x|\n\ny\n",
+    "Table[0,23](Row[0,5](Mark[0,1] Cell[1,2](Text[1,2]) Mark[2,3] Cell[3,4](Text[3,4]) Mark[4,5]) Delim[6,11] Row[12,17](Mark[12,13] Cell[13,14](Text[13,14]) Mark[14,15] Cell[15,16](Text[15,16]) Mark[16,17]) Row[18,23](Mark[18,19] Cell[19,20](Text[19,20]) Mark[20,21] Cell[21,22](Text[21,22]) Mark[22,23])) Para[25,29](Text[25,29]) Para[30,33](Text[30,33]) Para[35,36](Text[35,36])")
+  (* CommonMark: '_' does not open or close inside a word (tmp_home, paket_adi);
+     '*' does (x*y*z). *)
+  + check("tmp_home -S paket_adi _em_ __b__ x*y*z\n",
+    "Para[0,38](Text[0,22] Italic[22,26](Mark[22,23] Text[23,25] Mark[25,26]) Text[26,27] Bold[27,32](Mark[27,29] Text[29,30] Mark[30,32]) Text[32,34] Italic[34,37](Mark[34,35] Text[35,36] Mark[36,37]) Text[37,38])")
   val ok=ieq(errors,0) andalso ieq(before,mem_live())
   val ()=println!("event=ast_dump_golden errors=",errors," ok=",ok)
 in if ok then () else exit(1) end
