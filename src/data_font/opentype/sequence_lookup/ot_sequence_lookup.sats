@@ -13,5 +13,6 @@ fun ot_multiple_lookup_query(b: !Buf,lookup: !OtSequenceLookup(2),glyph: int): G
    can decline this choice, allowing a later subtable to apply it. *)
 fun ot_alternate_lookup_query(b: !Buf,lookup: !OtSequenceLookup(3),glyph: int,choice: int): GsubSingleResult
 fun ot_sequence_lookup_header{kind:int}(lookup: !OtSequenceLookup(kind)): OtLookupInfo(1)
-fun ot_sequence_lookup_glyphs{kind:int}(lookup: !OtSequenceLookup(kind)): int
+(* Glyph-domain size the lookup was validated against; always a natural number. *)
+fun ot_sequence_lookup_glyphs{kind:int}(lookup: !OtSequenceLookup(kind)): [n:nat] int(n)
 fun ot_sequence_lookup_dispose{kind:int}(lookup: OtSequenceLookup(kind)): void
