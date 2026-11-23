@@ -195,7 +195,7 @@ fun is_box(k: NodeKind): bool =
 
 fun text_end_m{nD5,tD5:nat} {j,e:int | j <= e} .<e - j>. (d: !DocOf(nD5, tD5), j: int(j), b: int(e)): int =
   if j < b then (
-    if ine(doc_peek(d, j), CHAR_LF) then text_end_m(d, j + 1, b) else j
+    if not(doc_byte_is(d, j, CHAR_LF)) then text_end_m(d, j + 1, b) else j
   ) else j
 
 fun text_run_end{nD6,tD6:nat}(d: !DocOf(nD6, tD6), i0: int, b: int): int = let
@@ -224,7 +224,7 @@ end
 
 fun draw_bytes_m{nD9,tD9:nat} {i,e:int | i <= e} .<e - i>. (f: !Font, r: !Rend, d: !DocOf(nD9, tD9), i0: int(i), b: int(e), x: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void =
   if i0 < b then
-    if ieq(doc_peek(d, i0), CHAR_LF) then draw_bytes_m(f, r, d, i0 + 1, b, x, x, oy, scroll, c, scratch)
+    if doc_byte_is(d, i0, CHAR_LF) then draw_bytes_m(f, r, d, i0 + 1, b, x, x, oy, scroll, c, scratch)
     else let
       val j = text_run_end(d, i0, b)
       val adv = draw_bytes_run(f, r, d, i0, j, x0, oy, scroll, c, scratch)

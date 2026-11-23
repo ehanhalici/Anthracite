@@ -129,8 +129,8 @@ end
 implement line_quote_prefix(d, ls, le) = let
   val p = skip_spaces(d, ls, le)
 in
-  if ilt(p, le) andalso ieq(doc_peek(d, p), CHAR_GT) then let
-    val next_p = (if ilt(iadd(p, 1), le) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_SPACE) then iadd(p, 2) else iadd(p, 1))
+  if ilt(p, le) andalso doc_byte_is(d, p, CHAR_GT) then let
+    val next_p = (if ilt(iadd(p, 1), le) andalso doc_byte_is(d, iadd(p, 1), CHAR_SPACE) then iadd(p, 2) else iadd(p, 1))
   in
     isub(next_p, ls)
   end else 0

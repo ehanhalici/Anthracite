@@ -172,12 +172,17 @@ end
 
 fun math_script_scalar{nD1,tD1:nat}(d: !DocOf(nD1, tD1),p: int,en: int,out: &Buf >> _,superscript: bool): int = let
   val finish=doc_advance_cps(d,p,en,1)
-  val byte=doc_peek(d,p)
-  val symbol=if superscript then math_char_to_sup(byte) else math_char_to_sub(byte)
-  val ()=if igt(c_strlen(symbol),0) then buffer_append_string(out,symbol) else let
-    val ()=buf_push(out,if superscript then CHAR_CARET else CHAR_UNDERSCORE)
-  in doc_buf_push_range(d,p,finish,out) end
-in finish end
+in
+  case+ text_ix(doc_text_len(d),p) of
+  | ~None_vt() => p
+  | ~Some_vt(q) => let
+    val byte=doc_byte_at(d,q)
+    val symbol=if superscript then math_char_to_sup(byte) else math_char_to_sub(byte)
+    val ()=if igt(c_strlen(symbol),0) then buffer_append_string(out,symbol) else let
+      val ()=buf_push(out,if superscript then CHAR_CARET else CHAR_UNDERSCORE)
+    in doc_buf_push_range(d,p,finish,out) end
+  in finish end
+end
 
 fun convert_sup_run_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e), out: &Buf >> _): void =
   if p < e then let
@@ -195,7 +200,7 @@ end
 
 fun convert_sup{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int =
   if ige(p, en) then p
-  else if ieq(doc_peek(d, p), CHAR_LBRACE) then let
+  else if doc_byte_is(d, p, CHAR_LBRACE) then let
     val close = find_brace_close(d, iadd(p, 1), en)
     val () = convert_sup_run(d, iadd(p, 1), close, out)
   in
