@@ -21,12 +21,15 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
+(* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
+fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
+  if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
 fun multiple(b: !Buf): int = let val t=seq_test_table(b,GsubMultiple())
   val a=ot_multiple_lookup_query(b,t,10) and c=ot_multiple_lookup_query(b,t,11)
   val missing=ot_multiple_lookup_query(b,t,128) and negative=ot_multiple_lookup_query(b,t,~1)
-  val ok=a.matched andalso ieq(a.count,3) andalso ieq(gsub_sequence_glyph(b,a,0),11)
-    andalso ieq(gsub_sequence_glyph(b,a,1),0) andalso ieq(gsub_sequence_glyph(b,a,2),11)
-    andalso c.matched andalso ieq(c.count,2) andalso ieq(gsub_sequence_glyph(b,c,0),12)
+  val ok=a.matched andalso ieq(a.count,3) andalso ieq(seq_glyph(b,a,0),11)
+    andalso ieq(seq_glyph(b,a,1),0) andalso ieq(seq_glyph(b,a,2),11)
+    andalso c.matched andalso ieq(c.count,2) andalso ieq(seq_glyph(b,c,0),12)
     andalso not(missing.matched orelse negative.matched)
   val ()=ot_sequence_lookup_dispose(t)
 in if ok then 0 else 1 end

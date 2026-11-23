@@ -7,4 +7,5 @@ datavtype GsubSequencesRead(kind:int) =
   | SequencesAccepted(kind) of GsubSequences(kind) | SequencesRejected(kind) of OtError
 (* A flat borrowed view; only matched views contain a sequence. Read its glyphs
    only with 0 <= index < count. Alternate sets may contain zero choices. *)
-typedef GsubSequenceView = @{matched=bool,span=OtSpan,count=int}
+typedef GsubSequenceViewOf(n:int) = @{matched=bool,span=OtSpan,count=int(n)}
+typedef GsubSequenceView = [n:nat] GsubSequenceViewOf(n)
