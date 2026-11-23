@@ -11,9 +11,11 @@ typedef OtContextInfo = @{span=OtSpan,mode=OtContextMode,encoding=OtContextEncod
   setHeader=int,setCount=int,floor=int,glyphs=int,lookups=int,backClass=OtClassInfo,
   inputClass=OtClassInfo,lookClass=OtClassInfo,pattern=OtContextPattern}
 datavtype OtContextProgram(kind:int) =
-  | {n:nat} OtContextProgram(kind) of (OtContextInfo,OtLayoutDomain(kind),OtCoverageCache(n,n))
+  | {n:pos} OtContextProgram(kind) of (OtContextInfo,OtLayoutDomain(kind),OtCoverageCache(n,n))
 datavtype OtContextRead(kind:int) = ContextAccepted(kind) of OtContextProgram(kind) | ContextRejected(kind) of OtError
-typedef OtContextMatch(kind:int) = @{domain=OtLayoutDomain(kind),matched=bool,
-  inputCount=int,actions=OtSpan,actionCount=int,rule=int}
+(* n = number of 4-byte action records of the matched rule at actions. *)
+typedef OtContextMatchOf(kind:int,n:int) = @{domain=OtLayoutDomain(kind),matched=bool,
+  inputCount=int,actions=OtSpan,actionCount=int(n),rule=int}
+typedef OtContextMatch(kind:int) = [n:nat] OtContextMatchOf(kind,n)
 typedef OtContextAction(kind:int) = @{domain=OtLayoutDomain(kind),position=int,lookup=int}
 typedef OtContextLimits = @{back=int,input=int,look=int}

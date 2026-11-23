@@ -52,9 +52,10 @@ fun priority(b: !Buf,expected: int,lookup: int): int =
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=input()
     val r=ot_context_match(b,program,v,3,0)
-    val error: int=if not(r.matched) orelse ine(r.inputCount,expected) orelse ine(r.actionCount,1) then 1 else let
-      val action=ot_context_action(b,r,0)
-    in if ieq(action.lookup,lookup) then 0 else 1 end
+    val w=r
+    val error: int=if not(w.matched) orelse ine(w.inputCount,expected) then 1 else if w.actionCount = 1 then let
+      val action=ot_context_action(b,w,0)
+    in if ieq(action.lookup,lookup) then 0 else 1 end else 1
     val ()=bufn_free(v) and ()=ot_context_dispose(program)
   in error end
 fun limited_priority(): int = let
@@ -64,9 +65,9 @@ fun limited_priority(): int = let
       val v=input()
       val r=ot_context_match_bounded(b,p,v,3,0,1)
       val limits=ot_context_limits(b,p)
-      val action=ot_context_action(b,r,0)
-      val ok=r.matched andalso ieq(r.inputCount,1) andalso ieq(r.actionCount,1)
-        andalso ieq(action.lookup,2) andalso ieq(limits.input,2)
+      val w=r
+      val ok: bool=if w.actionCount = 1 then let val action=ot_context_action(b,w,0) in
+        w.matched andalso ieq(w.inputCount,1) andalso ieq(action.lookup,2) andalso ieq(limits.input,2) end else false
       val ()=bufn_free(v) and ()=ot_context_dispose(p)
     in if ok then 0 else 1 end
   val ()=buf_free(b)

@@ -25,25 +25,12 @@ assume Buf = [n:nat] Buf_(n)
 (* 8th approved owner: the indexed view of the same representation. *)
 assume BufN(n) = Buf_(n)
 
-(* ---- bounds-checked byte access ---- *)
 
-fun bounds_failed(i: int, cap: int): void = let
-  val () = println!("event=buf_bounds status=failed index=", i, " capacity=", cap)
+(* buf_set_len is the one dynamic-int entry left: a length outside [0, capacity]
+   is a caller error and stops the process (BUG-033 style precondition). *)
+fun length_failed(i: int, cap: int): void = let
+  val () = println!("event=buf_length status=failed length=", i, " capacity=", cap)
 in anth_die_void() end
-
-fun byte_get{l:addr}{n:nat}(
-  A: !arrayptr(byte, l, n+1), cap: int(n), i: int
-) : int = let val k = airlock_int(i) in
-  if k >= 0 then
-    (if k < cap then byte2int0(arrayptr_get_at(A, g1int2uint_int_size(k))) else let val () = bounds_failed(i, cap) in 0 end)
-  else let val () = bounds_failed(i, cap) in 0 end end
-
-fun byte_put{l:addr}{n:nat}(
-  A: !arrayptr(byte, l, n+1), cap: int(n), i: int, v: int
-) : void = let val k = airlock_int(i) in
-  if k >= 0 then
-    (if k < cap then arrayptr_set_at(A, g1int2uint_int_size(k), int2byte0(v)) else bounds_failed(i, cap))
-  else bounds_failed(i, cap) end
 
 (* little-endian 32-bit word at byte offset 4*i (x86 native layout) *)
 
@@ -69,22 +56,6 @@ fun word_put_at{l:addr}{n:nat}{i:nat | 4*i+4 <= n}(
   val () = arrayptr_set_at(A, g1int2uint_int_size(4*i+3), uint2byte0(g0uint_lsr(u, 24)))
 in
 end
-
-fun word_get{l:addr}{n:nat}(
-  A: !arrayptr(byte, l, n+1), cap: int(n), i: int
-) : int =
-  if i >= 0 then
-    (if cap >= WORD32_BYTES andalso i <= (cap-WORD32_BYTES)/WORD32_BYTES
-      then word_get_at(A, cap, airlock_word(i, cap)) else let val () = bounds_failed(i, cap) in 0 end)
-  else let val () = bounds_failed(i, cap) in 0 end
-
-fun word_put{l:addr}{n:nat}(
-  A: !arrayptr(byte, l, n+1), cap: int(n), i: int, v: int
-) : void =
-  if i >= 0 then
-    (if cap >= WORD32_BYTES andalso i <= (cap-WORD32_BYTES)/WORD32_BYTES
-      then word_put_at(A, cap, airlock_word(i, cap), v) else bounds_failed(i, cap))
-  else bounds_failed(i, cap)
 
 (* ---- construction / destruction ---- *)
 
@@ -160,53 +131,14 @@ implement seen_buf(b) =
 fun length_put{n:nat}(cap: int(n), len: &([m:nat | m <= n] int(m)) >> _, v: int): void = let
   val k = airlock_int(v)
 in
-  if k >= 0 then (if k <= cap then len := k else bounds_failed(v, cap))
-  else bounds_failed(v, cap)
+  if k >= 0 then (if k <= cap then len := k else length_failed(v, cap))
+  else length_failed(v, cap)
 end
 
 implement buf_set_len(b, n) =
   case+ b of
   | @BUF(A, cap, len) => let
       val () = length_put(cap, len, n)
-    in
-      fold@(b)
-    end
-
-implement buf_get(b, i) =
-  case+ b of
-  | @BUF(A, cap, len) => let
-      val c = byte_get(A, cap, i)
-    in
-      fold@(b); c
-    end
-
-fun byte_or_zero{l:addr}{n:nat}(A: !arrayptr(byte, l, n+1), cap: int(n), i: int): int = let
-  val k = airlock_int(i) in
-  if k >= 0 then (if k < cap then byte2int0(arrayptr_get_at(A, g1int2uint_int_size(k))) else 0) else 0 end
-implement buf_get_or_zero(b, i) =
-  case+ b of
-  | @BUF(A, cap, len) => let val c = byte_or_zero(A, cap, i) in fold@(b); c end
-
-implement buf_set(b, i, v) =
-  case+ b of
-  | @BUF(A, cap, len) => let
-      val () = byte_put(A, cap, i, v)
-    in
-      fold@(b)
-    end
-
-implement buf_get32(b, i) =
-  case+ b of
-  | @BUF(A, cap, len) => let
-      val c = word_get(A, cap, i)
-    in
-      fold@(b); c
-    end
-
-implement buf_set32(b, i, v) =
-  case+ b of
-  | @BUF(A, cap, len) => let
-      val () = word_put(A, cap, i, v)
     in
       fold@(b)
     end
@@ -245,27 +177,36 @@ in
   end
 end
 
+(* Append and push grow the indexed view first (bufn_reserve states the new
+   capacity), so the terminator and the pushed byte are proven stores. A
+   negative length is a caller error and stops in buf_set_len as before. *)
 implement buf_append(b, p, n) = let
-  val len = buf_len(b)
-  val () = buf_ensure(b, len + n + 1)
-  val () =
-    if n > 0 then let
-      val+@BUF(A, cap, ln) = b
-      val _ = c_memcpy(ptr_add<byte>(arrayptr2ptr(A), len), p, g0int2uint_int_size(n))
-    in
-      fold@(b)
-    end else ()
-  val () = buf_set_len(b, len + n)
-  val () = buf_set(b, len + n, 0)
+  val len0 = buf_len(b)
+  val k = airlock_int(n)
 in
+  if k < 0 then buf_set_len(b, len0 + n)
+  else let
+    val () = buf_index_var(b)
+    val m = bufn_len(b)
+    val () = bufn_reserve(b, m + k + 1)
+    val () = if k > 0 then let
+        val _ = c_memcpy(ptr_add<byte>(bufn_ptr(b), m), p, g0int2uint_int_size(n))
+      in end else ()
+    val () = bufn_set_len(b, m + k)
+    val () = bufn_set(b, m + k, 0)
+  in
+    buf_unindex_var(b)
+  end
 end
 
 implement buf_push(b, v) = let
-  val len = buf_len(b)
-  val () = buf_ensure(b, len + 2)
-  val () = buf_set(b, len, v)
-  val () = buf_set_len(b, len + 1)
+  val () = buf_index_var(b)
+  val m = bufn_len(b)
+  val () = bufn_reserve(b, m + 2)
+  val () = bufn_set(b, m, v)
+  val () = bufn_set_len(b, m + 1)
 in
+  buf_unindex_var(b)
 end
 
 implement buf_zero(b) =
@@ -273,15 +214,6 @@ implement buf_zero(b) =
   | @BUF(A, cap, len) => let
       val _ = c_memset(arrayptr2ptr(A), 0, g0int2uint_int_size(cap))
       val () = len := 0
-    in
-      fold@(b)
-    end
-
-implement buf_set_f32(b, i, v) =
-  case+ b of
-  | @BUF(A, cap, len) => let
-      val inside = i >= 0 andalso cap >= WORD32_BYTES andalso i <= (cap-WORD32_BYTES)/WORD32_BYTES
-      val () = if inside then mem_set_f32(arrayptr2ptr(A), cap, i, v) else bounds_failed(i, cap)
     in
       fold@(b)
     end
