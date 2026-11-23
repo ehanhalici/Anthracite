@@ -23,14 +23,16 @@ fun paint(f: !Font,r: !Rend,face: FontGlyphFace,glyph: int,x: double,y: double,e
 in rend_quad_pixels(r,font_tex(f),ShadeAlpha(),x+n_i2d(g.bx),y-n_i2d(g.top),n_i2d(g.bw),n_i2d(g.bh),
   n_i2d(g.x0)/aw,n_i2d(g.y0)/ah,n_i2d(iadd(g.x0,g.bw))/aw,n_i2d(iadd(g.y0,g.bh))/ah,col_white()) end
 fun origins(d: GlyphPositionDirection): @(double,double) = case+ d of | PositionLTR() => @(0.0,700.0) | PositionRTL() => @(700.0,0.0)
-fun different{n:nat} .<n>. (left: int(n),a: !Buf,b: !Buf,i: int,acc: int): int =
-  if left = 0 then acc else different(left-1,a,b,iadd(i,1),iadd(acc,if ieq(buf_get(a,i),buf_get(b,i)) then 0 else 1))
 (* i walks the bytes; j = i mod 4 is the channel whose background value byte i is compared with. *)
 fun ink{c,n,i,j:nat | j < 4} .<n>. (left: int(n),a: !BufN(c),i: int(i),j: int(j),acc: int): int =
   if left = 0 then acc else if i < bufn_capacity(a) then (if j < bufn_capacity(a) then let
     val next=iadd(acc,if ieq(bufn_get(a,i),bufn_get(a,j)) then 0 else 1)
   in if j = 3 then ink(left-1,a,i+1,0,next) else ink(left-1,a,i+1,j+1,next) end else iadd(acc,1)) else iadd(acc,1)
-implement run_render_test_compare(a,b) = different(airlock_nat(WORD16_MODULUS),a,b,0,0)
+(* Both images are WORD16_MODULUS bytes (128 x 128 x 4): one total range comparison replaces the
+   per-byte dynamic reads; the result is 0 (equal) or 1 (some byte differs). *)
+implement run_render_test_compare(a,b) = let
+  val () = buf_set_len(a,WORD16_MODULUS) val () = buf_set_len(b,WORD16_MODULUS)
+in if buf_range_eq(a,0,b,0,WORD16_MODULUS) then 0 else 1 end
 implement run_render_test_reference(f,r,p,face,d,errors) = let
   val a=glyph_position_query(p,0) and c=glyph_position_query(p,1) val @(x0,x1)=origins(d)
   val ()=rend_begin(r,640,480)

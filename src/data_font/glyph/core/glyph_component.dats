@@ -56,6 +56,7 @@ implement glyph_component_read(b,span,p,glyphs) =
     val flags = sfnt_be16(b,at)
     val bytes = iadd(4,iadd(if has(flags,1) then 4 else 2,matrix_size(flags)))
   in if not(matrix_flags_valid(flags)) orelse not(sfnt_contains(span,p,bytes))
+      orelse ilt(sfnt_be16(b,at),0) orelse ilt(sfnt_be16(b,iadd(at,2)),0)
       orelse ige(sfnt_be16(b,iadd(at,2)),glyphs) then InvalidComponent()
     else ParsedComponent(component_record(b,span,p,flags)) end
 

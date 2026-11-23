@@ -14,17 +14,17 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
 
-fun input(): Buf = let
+fun input(): [n:nat] BufN(n) = let
   val b=bufn_make(16)
   val ()=bufn_set32(b,0,5) and ()=bufn_set32(b,1,6) and ()=bufn_set32(b,2,7)
-in buf_index_close(b) end
+in b end
 fun noop(b: !Buf,mode: OtContextMode): int =
   case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),mode) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=input()
     val r=ot_context_match(b,program,v,3,0)
     val ok=r.matched andalso ieq(r.inputCount,2) andalso ieq(r.actionCount,0)
-    val ()=buf_free(v) and ()=ot_context_dispose(program)
+    val ()=bufn_free(v) and ()=ot_context_dispose(program)
   in if ok then 0 else 1 end
 fun empty_set(): int = let
   val b=context_fixture(PlainGlyph())
@@ -33,7 +33,7 @@ fun empty_set(): int = let
     | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
       val v=input()
       val r=ot_context_match(b,program,v,3,0)
-      val ()=buf_free(v) and ()=ot_context_dispose(program)
+      val ()=bufn_free(v) and ()=ot_context_dispose(program)
     in if r.matched then 1 else 0 end
   val ()=buf_free(b)
 in errors end
@@ -43,7 +43,7 @@ fun ignored_extra(): int = let
     | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
       val v=input()
       val r=ot_context_match(b,program,v,3,1)
-      val ()=buf_free(v) and ()=ot_context_dispose(program)
+      val ()=bufn_free(v) and ()=ot_context_dispose(program)
     in if r.matched then 1 else 0 end
   val ()=buf_free(b)
 in errors end
@@ -55,7 +55,7 @@ fun priority(b: !Buf,expected: int,lookup: int): int =
     val error: int=if not(r.matched) orelse ine(r.inputCount,expected) orelse ine(r.actionCount,1) then 1 else let
       val action=ot_context_action(b,r,0)
     in if ieq(action.lookup,lookup) then 0 else 1 end
-    val ()=buf_free(v) and ()=ot_context_dispose(program)
+    val ()=bufn_free(v) and ()=ot_context_dispose(program)
   in error end
 fun limited_priority(): int = let
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0005 0002 0006 0010 0002 0001 0006 0000 0001 0001 0001 0000 0002")
@@ -67,7 +67,7 @@ fun limited_priority(): int = let
       val action=ot_context_action(b,r,0)
       val ok=r.matched andalso ieq(r.inputCount,1) andalso ieq(r.actionCount,1)
         andalso ieq(action.lookup,2) andalso ieq(limits.input,2)
-      val ()=buf_free(v) and ()=ot_context_dispose(p)
+      val ()=bufn_free(v) and ()=ot_context_dispose(p)
     in if ok then 0 else 1 end
   val ()=buf_free(b)
 in errors end

@@ -8,4 +8,4 @@ fun ot_ligation_lookup_info(t: !OtLigationLookup): OtLookupInfo(1)
 fun ot_ligation_lookup_glyphs(t: !OtLigationLookup): int
 fun ot_ligation_lookup_maximum(t: !OtLigationLookup): int
 fun ot_ligation_lookup_dispose(t: OtLigationLookup): void
-fun ot_ligation_lookup_query(b: !Buf,t: !OtLigationLookup,input: !Buf,count: int,start: int,remaining: &int >> _): GsubLigatureMatch
+fun ot_ligation_lookup_query{c:nat}(b: !Buf,t: !OtLigationLookup,input: !BufN(c),count: int,start: int,remaining: &int >> _): GsubLigatureMatch

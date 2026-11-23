@@ -32,7 +32,7 @@ implement run_test_nominal(capacity,count,errors) = case+ glyph_run_make(3,128,i
   | ~GlyphRunCreated(run) => append(airlock_nat(count),run,0,errors)
 implement run_test_indices(a,b) = let val rows=bufn_make(8)
   val ()=bufn_set32(rows,0,a) and ()=bufn_set32(rows,1,b)
-in buf_index_close(rows) end
+in rows end
 implement run_test_outputs(a,b) = let val rows=bufn_make(8)
   val ()=bufn_set32(rows,0,a) and ()=bufn_set32(rows,1,b)
 in rows end

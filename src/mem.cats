@@ -12,6 +12,10 @@ static inline void anth_mem_set_byte(void *p, int n, int i, int v) {
   ((unsigned char *)p)[i] = (unsigned char)v;
 }
 
+/* An unsigned char widens to 0..255 (C11 6.2.5, 6.3.1.1); mem.sats states it as
+   the result index of byte_nat. */
+static inline int anth_byte_nat(unsigned char b) { return b; }
+
 enum { ANTH_WORD_BYTES = 4 };
 
 static inline int anth_word_index_valid(int capacity_bytes, int index) {

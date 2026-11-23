@@ -28,7 +28,7 @@ implement ot_condition_eval(b, span, coords, axisCount) =
     val minVal = sfnt_signed16(b, iadd(span.offset, 4))
     val maxVal = sfnt_signed16(b, iadd(span.offset, 6))
     val c = axis_coord(coords, axis, axisCount)
-  in ieq(fmt, 1) andalso ile(minVal, maxVal) andalso ige(c, minVal) andalso ile(c, maxVal) end
+  in ieq(fmt, 1) andalso ige(minVal, ~32768) andalso ile(minVal, maxVal) andalso ige(c, minVal) andalso ile(c, maxVal) end
 
 fun all_conditions {n:nat} .<n>. (
   n: int(n), b: !Buf, span: OtSpan, coords: !Buf, axisCount: int, i: int

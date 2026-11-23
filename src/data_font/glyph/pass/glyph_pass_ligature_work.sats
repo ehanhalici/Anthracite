@@ -15,7 +15,7 @@ typedef GlyphLigatureStep(n:int) = @{next=GlyphLink(n),matched=bool,status=Glyph
    (1 <= k, 4*k <= c, 4*k <= d) and every walk over them is then proven. *)
 fun glyph_ligature_input{n,c:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   flags: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),maximum: int,
-  glyphs: !Buf,nodes: !BufN(c),remaining: &int >> _): GlyphLigatureInput
+  glyphs: !BufN(c),nodes: !BufN(c),remaining: &int >> _): GlyphLigatureInput
 fun glyph_ligature_kind{n,c:nat}{k:pos | 4*k <= c}(m: !GlyphMetadata,s: !GlyphStorage(n),nodes: !BufN(c),count: int(k)): GlyphLigatureKind
 fun glyph_ligature_affinity{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   flags: OtLookupFlags,set: int,first: GlyphNode(n),candidate: GlyphNode(n),remaining: &int >> _): GlyphLigatureAffinity
@@ -24,9 +24,9 @@ fun glyph_ligature_bind{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(s: !GlyphStorage(
 fun glyph_ligature_merge{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),count: int(k),
   glyph: int,kind: GlyphLigatureKind): GlyphLigatureMerge
 fun glyph_ligature_step{n,k,c,d:nat}(b: !Buf,t: !OtLigationTables(k,k),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
-  f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),remaining: &int >> _): GlyphLigatureStep(n)
+  f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),remaining: &int >> _): GlyphLigatureStep(n)
 fun glyph_ligature_walk{n,k,c,d:nat}(b: !Buf,t: !OtLigationTables(k,k),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
-  f: OtLookupFlags,set: int,selection: GlyphSelection,glyphs: !Buf,nodes: !BufN(c),weights: !BufN(d),
+  f: OtLookupFlags,set: int,selection: GlyphSelection,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),
   visited: &int >> _,matches: &int >> _): GlyphPassStatus
 fun glyph_ligature_apply{n,k:nat}(b: !Buf,t: !OtLigationTables(k,k),maximum: int,m: !GlyphMetadata,
   phase: GlyphRunPhase(1),meta: GlyphRunMeta,s: GlyphStorage(n),f: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPassResult(1)
