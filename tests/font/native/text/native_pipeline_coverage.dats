@@ -1,4 +1,5 @@
 #include "font/native/text/native_pipeline_test.hats"
+#include "support/test_errors.hats"
 staload "font/resources/font_fixture.sats"
 staload "data_font/native/text/native_text_coverage.sats"
 fun selected(preferred: !SfntFace,alternative: !SfntFace,ignored: !PropertyMap(8),source: !ScalarText): NativeClusterFace = let
@@ -25,10 +26,10 @@ fun alternative(preferred: !SfntFace,ignored: !PropertyMap(8)): int = let var by
 in case+ sfnt_parse(bytes) of | ~InvalidSfnt(e) => let val ()=buf_free(bytes) in 1 end
   | ~ValidSfnt(info) => let val face=SfntFace(bytes,info) val errors=cases(preferred,face,ignored)
     val ()=sfnt_dispose(face) in errors end end
-implement pipeline_coverage_cases(assets) = let
+implement pipeline_coverage_cases(assets) = test_errors_nat(let
   val+ NativeTextAssets(aux,w,l,e)=assets val+ NativeTextAux(base,s,b,br,m)=aux
   val+ NativeTextBase(data,n,mcm)=base val+ NativeShapeData(db,category,ignored,joining)=data
   var bytes=fixture_font(Fixture12())
 in case+ sfnt_parse(bytes) of | ~InvalidSfnt(e) => let val ()=buf_free(bytes) in 1 end
   | ~ValidSfnt(info) => let val face=SfntFace(bytes,info) val errors=alternative(face,ignored)
-    val ()=sfnt_dispose(face) in errors end end
+    val ()=sfnt_dispose(face) in errors end end)

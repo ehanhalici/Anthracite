@@ -1,5 +1,6 @@
 #include "data_font/native/text/native_text_items_internal.hats"
 #include "font/native/text/native_probe.hats"
+#include "support/test_errors.hats"
 staload "font/native/text/native_text_item_cases.sats"
 datatype ItemCase = ItemEmpty | ItemMixed | ItemCrLf | ItemNormalized | ItemGeneral | ItemStress
 fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void =
@@ -85,7 +86,7 @@ fun stress(assets: !NativeTextAssets): int = let val sn=bufn_make(98304)
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(a,ItemStress())
   val ()=buf_free(source)
 in errors end
-implement native_text_item_cases(assets) = check(assets,"",ItemEmpty())+check(assets,"Türkçe بَب",ItemMixed())
+implement native_text_item_cases(assets) = test_errors_nat(check(assets,"",ItemEmpty())+check(assets,"Türkçe بَب",ItemMixed())
   +check(assets,"a\r\nb",ItemCrLf())+check(assets,"Ş İ",ItemNormalized())+check(assets,"aَب",ItemGeneral())
   +check(assets,"a ⁧ب1ب⁩z",ItemGeneral())+check(assets,"a 👩‍👩‍👧 b",ItemGeneral())+check(assets,"à̕ ب",ItemGeneral())
-  +stress(assets)
+  +stress(assets))

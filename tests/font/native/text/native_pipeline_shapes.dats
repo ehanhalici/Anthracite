@@ -1,4 +1,5 @@
 #include "font/native/text/native_pipeline_test.hats"
+#include "support/test_errors.hats"
 staload "font/opentype/tables/opentype_fixture.sats"
 fun expected(row: NativeTextItem): string = if ieq(row.level,0) then
   "0120 0269 0000 0000 0003 0269 0000 0000 00F2 0269 0000 0000 0003 0269 0000 0000" else
@@ -52,7 +53,7 @@ in case+ native_shape_cache_parse(b,info,2) of | ~NativeCacheRejected(e) => 1 | 
     val joined=pipeline_joined_case(assets,arabic,ac)
     val ()=buf_free(bytes) and ()=native_shape_cache_dispose(ac)
   in iadd(errors,joined) end end
-implement pipeline_shape_cases(assets,latin,arabic) = let val+ SfntFace(b,info)=latin
+implement pipeline_shape_cases(assets,latin,arabic) = test_errors_nat(let val+ SfntFace(b,info)=latin
 in case+ native_shape_cache_parse(b,info,1) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(lc) => let
     val errors=cached(assets,latin,lc,arabic) val ()=native_shape_cache_dispose(lc)
-  in errors end end
+  in errors end end)
