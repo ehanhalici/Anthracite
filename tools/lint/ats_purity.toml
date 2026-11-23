@@ -267,8 +267,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 [airlock_nats]
 "src/core_runtime/event_loop.dats" = 1
-"src/core_runtime/kernel/arena.dats" = 1
-"src/core_runtime/kernel/workers.dats" = 1
 "src/core_runtime/selftest.dats" = 2
 "src/data_font/opentype/single_lookup/ot_single_lookup_ingest.dats" = 1
 "src/data_text/grapheme/source_grapheme.dats" = 1

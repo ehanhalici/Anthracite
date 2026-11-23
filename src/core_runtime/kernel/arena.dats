@@ -418,7 +418,7 @@ fun remote_push_with_limit{f:nat} .<f>. (left: int f, owner: hid, p: ptr): void 
   if left = 0 then k_die("remote_push retry limit") else let
   val seen = k_heap_remote_load(owner) val () = k_block_set_next(p, seen) in
   if k_heap_remote_cas(owner, seen, p) then () else remote_push_with_limit(left - 1, owner, p) end
-fun remote_push(owner: hid, p: ptr): void = remote_push_with_limit(airlock_nat(CAS_RETRY_LIMIT), owner, p)
+fun remote_push(owner: hid, p: ptr): void = remote_push_with_limit(CAS_RETRY_LIMIT, owner, p)
 
 (* Statistics tag of a freed block for arena_freed_slot: the owner thread's
    slot + 1 when another thread owns the heap, else 0. *)

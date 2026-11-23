@@ -228,7 +228,7 @@ fun job_claim_at{f:nat} .<f>. (fuel: int f, v: wid, head: uint): @(bool, int, pt
     val kind = k_slot_kind(v, RING_JOBS, s) val payload = k_slot_payload(v, RING_JOBS, s)
   in if k_head_cas(v, RING_JOBS, head, g0uint_add_uint(head, uint_of(1))) then @(true, kind, payload)
      else job_claim_at(fuel - 1, v, k_head_acquire(v, RING_JOBS)) end end
-fun job_claim(v: wid): @(bool, int, ptr) = job_claim_at(airlock_nat(CAS_RETRY_LIMIT), v, k_head_acquire(v, RING_JOBS))
+fun job_claim(v: wid): @(bool, int, ptr) = job_claim_at(CAS_RETRY_LIMIT, v, k_head_acquire(v, RING_JOBS))
 fun job_empty(v: wid): bool = k_head_acquire(v, RING_JOBS) = k_tail_acquire(v, RING_JOBS)
 
 (* ---- worker side ---- *)
