@@ -1,6 +1,13 @@
-(* A negative bound counts as zero; the counters below are naturals, so every
-   loop in this file is decreasing in its own counter. *)
-fun nat_of(x: int): [m:nat] int(m) = airlock_nat(imax(0, x))
+(* A negative bound is recorded and the loop runs zero times; the counters
+   below are naturals, so every loop in this file is decreasing in its own counter. *)
+fun nat_of(x: int): [m:nat] int(m) = let
+  val i = airlock_int(x)
+in
+  if i >= 0 then i
+  else let
+    val () = println! ("event=png_decode status=rejected reason=negative_bound")
+  in 0 end
+end
 
 fun pow2_loop {n:nat} .<n>. (n: int(n), acc: int): int =
   if n <= 0 then acc else pow2_loop(n - 1, imul(acc, 2))

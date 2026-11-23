@@ -12,7 +12,14 @@ staload "flag.sats"
 staload "data_image/img_common.sats"
 staload "data_image/img_bmp.sats"
 
-fun nat_of(x: int): [m:nat] int(m) = airlock_nat(imax(0, x))
+fun nat_of(x: int): [m:nat] int(m) = let
+  val i = airlock_int(x)
+in
+  if i >= 0 then i
+  else let
+    val () = println! ("event=bmp_decode status=rejected reason=negative_bound")
+  in 0 end
+end
 
 fun pow2_loop {n:nat} .<n>. (n: int(n), acc: int): int =
   if n <= 0 then acc else pow2_loop(n - 1, imul(acc, 2))

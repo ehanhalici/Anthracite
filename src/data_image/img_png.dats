@@ -23,6 +23,7 @@ staload "data_image/img_png.sats"
 
 
 (* Private implementation groups share this owner and its linear representation. *)
+#include "foundation/nat_ix.hats"
 #include "data_image/private/img_png/pow2.hats"
 #include "data_image/private/img_png/dbase0.hats"
 #include "data_image/private/img_png/read_lens.hats"

@@ -21,6 +21,7 @@ staload "data_image/img_common.sats"
 staload "data_image/img_png.sats"
 staload "data_image/img_bmp.sats"
 staload "data_image/img_jpg.sats"
+#include "foundation/nat_ix.hats"
 
 macdef IMAGE_RGBA_CHANNELS = 4
 macdef IMAGE_MAX_DIMENSION_PIXELS = 2048
@@ -104,12 +105,13 @@ fun img_decode_typed(ty: int, src: !Buf, w: &int >> _, h: &int >> _): Buf =
   else if ieq(ty, IMAGE_FORMAT_JPEG) then decode_jpg(src, w, h)
   else buf_make(IMG_DECODE_TYPED_BUFFER_INITIAL_BYTES)
 
-fun img_downscale_if_needed(im: !Image, w: int, h: int): void =
+fun img_downscale_if_needed(im: !Image, w: int, h: int, path: string, f: string, l: int): void =
   if w > IMAGE_MAX_DIMENSION_PIXELS orelse h > IMAGE_MAX_DIMENSION_PIXELS then let
     val rw = if w >= h then IMAGE_MAX_DIMENSION_PIXELS else imax(1, idiv(imul(w, IMAGE_MAX_DIMENSION_PIXELS), h))
     val rh = if w >= h then imax(1, idiv(imul(h, IMAGE_MAX_DIMENSION_PIXELS), w)) else IMAGE_MAX_DIMENSION_PIXELS
+    val r = img_resize(im, rw, rh)
   in
-    seen_int(img_resize(im, rw, rh))
+    if ieq(r, 1) then () else log_error_at(f, l, "IMAGE", "downscale failed", path)
   end else ()
 
 fun img_read_file(path: string, dst: &Buf >> _): bool = let
@@ -134,14 +136,22 @@ end
 
 fun img_apply_decoded(im: !Image, px: Buf, w: int, h: int, path: string, f: string, l: int): int =
   if w > 0 andalso h > 0 then let
-    val sz = imul(imul(w, h), 4)
-    var held: Buf = px
-    val () = if buf_len(held) < sz then buf_extend(held, airlock_nat(sz)) else ()
-    val () = img_store(im, held, w, h)
-    val () = img_downscale_if_needed(im, w, h)
-    val () = log_info_at(f, l, "IMAGE", "loaded successfully", path)
+    val [n:int] n = airlock_int(imul(imul(w, h), 4)) (* the size is tested against 0 before any index use *)
   in
-    1
+    if n >= 0 then let
+      var held: Buf = px
+      val () = if buf_len(held) < n then buf_extend(held, n) else ()
+      val () = img_store(im, held, w, h)
+      val () = img_downscale_if_needed(im, w, h, path, f, l)
+      val () = log_info_at(f, l, "IMAGE", "loaded successfully", path)
+    in
+      1
+    end else let
+      val () = buf_free(px)
+      val () = log_error_at(f, l, "IMAGE", "decode failed: pixel byte size overflow", path)
+    in
+      0
+    end
   end else let
     val () = buf_free(px)
     val () = log_error_at(f, l, "IMAGE", "decode failed", path)
@@ -215,26 +225,23 @@ fun resize_row_loop {tw,tx:nat | tx <= tw} .<tw-tx>. (
     resize_row_loop(src, dst, sw, sh, tw, th, ty, tx + 1)
   end
 
-fun resize_rows_loop {th,ty:nat | ty <= th} .<th-ty>. (
-  src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int(th), ty: int(ty)
+fun resize_rows_loop {tw,th,ty:nat | ty <= th} .<th-ty>. (
+  src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int(tw), th: int(th), ty: int(ty)
 ): void =
   if ty >= th then ()
   else let
-    val () = resize_row_loop(src, dst, sw, sh, airlock_nat(imax(0, tw)), th, ty, 0)
+    val () = resize_row_loop(src, dst, sw, sh, tw, th, ty, 0)
   in
     resize_rows_loop(src, dst, sw, sh, tw, th, ty + 1)
   end
 
-fun resize_rows(src: &Buf >> _, dst: &Buf >> _, sw: int, sh: int, tw: int, th: int): void =
-  resize_rows_loop(src, dst, sw, sh, tw, airlock_nat(imax(0, th)), 0)
-
-fun img_resize_apply(im: !Image, in_w: int, in_h: int, tw: int, th: int): int = let
+fun img_resize_apply{tw,th:nat}(im: !Image, in_w: int, in_h: int, tw: int(tw), th: int(th)): int = let
   val sz = imul(imul(tw, th), 4)
   var new_px = buf_make(iadd(sz, 16))
 in
   case+ im of
   | @IMG(s) => let
-      val () = resize_rows(s.px, new_px, in_w, in_h, tw, th)
+      val () = resize_rows_loop(s.px, new_px, in_w, in_h, tw, th, 0)
       val old_px = s.px
       val () = s.px := new_px
       val () = s.w := tw
@@ -254,13 +261,19 @@ implement img_resize(im, tw, th) =
       val invalid = ile(tw, 0) orelse ile(th, 0) orelse ile(in_w, 0) orelse ile(in_h, 0)
       val () = fold@(im)
     in
-      if invalid then 0 else img_resize_apply(im, in_w, in_h, tw, th)
+      if invalid then 0
+      else case+ (nat_ix(tw), nat_ix(th)) of
+        | (~Some_vt(w2), ~Some_vt(h2)) => img_resize_apply(im, in_w, in_h, w2, h2)
+        | (~Some_vt(_), ~None_vt()) => let val () = println! ("event=image_resize status=rejected reason=negative_size") in 0 end
+        | (~None_vt(), ~Some_vt(_)) => let val () = println! ("event=image_resize status=rejected reason=negative_size") in 0 end
+        | (~None_vt(), ~None_vt()) => let val () = println! ("event=image_resize status=rejected reason=negative_size") in 0 end
     end
 
 fun write_buf(path: string, b: !Buf): void = let
   val n = buf_len(b)
+  val r = fs_write_buf(path, b, n)
 in
-  seen_int(fs_write_buf(path, b, n))
+  if ieq(r, 1) then () else println! ("event=image_selftest_write status=rejected reason=write_failed path=", path)
 end
 
 fun pix(im: !Image, i: int): int =
