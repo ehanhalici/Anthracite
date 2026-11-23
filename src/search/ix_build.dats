@@ -16,6 +16,7 @@ staload "data_ast/syntax/ast.sats"
 staload "search/ix_store.sats"
 staload "search/ix_fold.sats"
 staload "search/ix_build.sats"
+staload "data_ast/syntax/ast_dump.sats"
 staload "ui_workspace/common/ui_common.sats"
 
 fun iand(a: int, n: int): int = anth_iand(a, n)

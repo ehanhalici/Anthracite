@@ -75,8 +75,8 @@ in b end
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume DocOf(n:int, t:int) = Doc_(n, t)
-#include "data_ast/layout/private/doc_visual_owner.hats"
-#include "data_ast/layout/private/doc_visual_index_impl.hats"
+#include "data_ast/document/private/doc/doc_visual_owner.hats"
+#include "data_ast/document/private/doc/doc_visual_index_impl.hats"
 
 implement doc_open() = DOC(@{
   gap= gap_make(255), lines= lines_buf_make(), nodes= nodes_make(), lay= layout_open(), visual= None_vt(), media= buf_make(0), anchors= buf_make(0)

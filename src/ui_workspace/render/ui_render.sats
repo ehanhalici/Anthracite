@@ -6,7 +6,7 @@ staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/embed/embedded_doc.sats"
-staload "data_ast/layout/doc_geometry.sats"
+staload "data_ast/document/doc_geometry.sats"
 staload "data_ast/layout/visual_rows.sats"
 typedef EmbedLinkHit = @{child=ptr,version=int,node=int,source=EmbedSourceStamp}
 typedef EmbeddedSelection = @{parent=ptr,parentVersion=int,node=int,child=ptr,childVersion=int,

@@ -5,7 +5,7 @@
 staload "airlock.sats"
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
-staload "data_ast/layout/doc_visual.sats"
+staload "data_ast/document/doc_visual.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text.sats"
