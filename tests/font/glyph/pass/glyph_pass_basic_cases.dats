@@ -18,10 +18,10 @@ fun inspect{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),i: int,selection: GlyphSel
     val v=glyph_run_query(run,i)
     val d: int=case+ selection.kind of
       | GlyphAll() => delta | GlyphMasked() => if ieq(imod(i,2),1) then delta else 0
-    val ok=ieq(v.core.glyph,iadd(iadd(10,i),d)) andalso ieq(v.core.sourceStart,imul(i,2))
-      andalso ieq(v.core.sourceEnd,imul(iadd(i,1),2)) andalso ieq(v.core.cluster,i)
-  in inspect(n-1,run,iadd(i,1),selection,delta,(acc+test_miss(ok))) end
-fun apply(b: !Buf,t: !GsubSingle,selection: GlyphSelection,matches: int): int = let
+    val ok=ieq(v.core.glyph, ((10+i)+d)) andalso ieq(v.core.sourceStart,imul(i,2))
+      andalso ieq(v.core.sourceEnd,imul((i+1),2)) andalso ieq(v.core.cluster,i)
+  in inspect(n-1,run, (i+1),selection,delta, (acc+test_miss(ok))) end
+fun apply(b: !Buf,t: !GsubSingle,selection: GlyphSelection,matches: int): Nat = let
   var errors: Nat=0
   val first=pass_test_take(glyph_pass_single(b,t,pass_test_run(6),selection),6,matches,errors)
   val ()=errors := (errors+(inspect(6,first,0,selection,1,0)))
@@ -31,18 +31,18 @@ fun apply(b: !Buf,t: !GsubSingle,selection: GlyphSelection,matches: int): int = 
   val empty=pass_test_take(glyph_pass_single(b,t,pass_test_run(0),selection),0,0,errors)
   val ()=glyph_run_dispose(empty)
 in errors end
-fun disabled(b: !Buf,t: !GsubSingle): int = let
+fun disabled(b: !Buf,t: !GsubSingle): Nat = let
   var errors: Nat=0
   val run=pass_test_take(glyph_pass_single(b,t,pass_test_run(6),@{kind=GlyphMasked(),mask=0u}),6,0,errors)
   val ()=errors := (errors+(inspect(6,run,0,@{kind=GlyphAll(),mask=0u},0,0)))
   val ()=glyph_run_dispose(run)
 in errors end
-fun mismatch(b: !Buf): int = case+ gsub_single_parse(b,ot_fixture_span(b),129) of
+fun mismatch(b: !Buf): Nat = case+ gsub_single_parse(b,ot_fixture_span(b),129) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
     val+ ~GlyphPassResult(run,status,n,m)=glyph_pass_single(b,t,pass_test_run(6),@{kind=GlyphAll(),mask=0u})
     val rejected: bool=case+ status of | GlyphPassApplied() => false | GlyphPassDomain() => true
       | GlyphPassReference() => false | GlyphPassCapacity() => false
-    val errors=inspect(6,run,0,@{kind=GlyphAll(),mask=0u},0,0)
+    val errors: Nat =inspect(6,run,0,@{kind=GlyphAll(),mask=0u},0,0)
     val ()=glyph_run_dispose(run) and ()=gsub_single_dispose(t)
   in (errors+test_miss(rejected andalso ieq(n,0) andalso ieq(m,0))) end
 fun identity(): Nat = let
@@ -66,4 +66,4 @@ implement pass_test_basic() = let
   in e end
   val rejected=mismatch(b)
   val ()=buf_free(b)
-in (errors+(iadd(rejected,identity()))) end
+in (errors+((rejected+identity()))) end

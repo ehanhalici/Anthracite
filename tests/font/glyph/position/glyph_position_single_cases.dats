@@ -19,7 +19,7 @@ staload "font/glyph/position/glyph_position_contracts.sats"
 fun single_position_test_failed(): GposSingle = anth_die_box()
 fun table(b: !Buf): GposSingle = case+ gpos_single_parse(b,position_test_span(b),128) of
   | ~PositionSingleRejected(e) => single_position_test_failed() | ~PositionSingleAccepted(t) => t
-fun basic(): int = let
+fun basic(): Nat = let
   val b=position_test_fixture("0001 000A 0005 FFFF 0002 0001 0002 0005 0006",TestBaseClasses())
   val t=table(b) and m=position_test_metadata(b)
   var errors: Nat=0

@@ -14,10 +14,10 @@ staload "data_font/opentype/position/gpos_value_work.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
 
-fun caret_kind_code(k: GdefCaretKind): int = case+ k of
+fun caret_kind_code(k: GdefCaretKind): Nat = case+ k of
   | CaretCoordinate() => 1 | CaretContour() => 2 | CaretDevice() => 3 | CaretInvalid() => 0
 
-fun checked(b: !Buf,h: GdefHeaderInfo): int = case+ gdef_attach_parse(b,h,16) of
+fun checked(b: !Buf,h: GdefHeaderInfo): Nat = case+ gdef_attach_parse(b,h,16) of
   | ~GdefAttachRejected(e) => 1
   | ~GdefAttachAccepted(list) => let
     val count=gdef_attach_count(list)
@@ -29,16 +29,16 @@ fun checked(b: !Buf,h: GdefHeaderInfo): int = case+ gdef_attach_parse(b,h,16) of
       andalso ieq(second.count,1) andalso ieq(absent.count,0)
   in if ok then 0 else 1 end
 
-fun attach_case(s: string): int = let
+fun attach_case(s: string): Nat = let
   val b=ot_fixture_words(s)
-  val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
+  val errors: Nat =case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => checked(b,h)
   val ()=buf_free(b)
 in errors end
 
 fun attach_absent(s: string): Nat = let
   val b=ot_fixture_words(s)
-  val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
+  val errors: Nat =case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1
     | ~GdefHeaderAccepted(h) => case+ gdef_attach_parse(b,h,16) of
       | ~GdefAttachRejected(e) => 1 | ~GdefAttachAccepted(a) => let
@@ -52,14 +52,14 @@ in errors end
 
 fun attach_reject(s: string): Nat = let
   val b=ot_fixture_words(s)
-  val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
+  val errors: Nat =case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 0
     | ~GdefHeaderAccepted(h) => case+ gdef_attach_parse(b,h,16) of
       | ~GdefAttachRejected(e) => 0 | ~GdefAttachAccepted(a) => let val ()=gdef_attach_dispose(a) in 1 end
   val ()=buf_free(b)
 in errors end
 
-fun carets_checked(b: !Buf,h: GdefHeaderInfo): int = case+ gdef_carets_parse(b,h,16) of
+fun carets_checked(b: !Buf,h: GdefHeaderInfo): Nat = case+ gdef_carets_parse(b,h,16) of
   | ~GdefLigCaretsRejected(e) => 1
   | ~GdefLigCaretsAccepted(carets) => let
     val count=gdef_carets_count(carets)
@@ -80,14 +80,14 @@ fun carets_checked(b: !Buf,h: GdefHeaderInfo): int = case+ gdef_carets_parse(b,h
 
 fun carets_case(s: string): Nat = let
   val b=ot_fixture_words(s)
-  val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
+  val errors: Nat =case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => carets_checked(b,h)
   val ()=buf_free(b)
 in errors end
 
 fun carets_absent(s: string): Nat = let
   val b=ot_fixture_words(s)
-  val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
+  val errors: Nat =case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1
     | ~GdefHeaderAccepted(h) => case+ gdef_carets_parse(b,h,16) of
       | ~GdefLigCaretsRejected(e) => 1 | ~GdefLigCaretsAccepted(c) => let
@@ -102,7 +102,7 @@ in errors end
 
 fun carets_reject(s: string): Nat = let
   val b=ot_fixture_words(s)
-  val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
+  val errors: Nat =case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 0
     | ~GdefHeaderAccepted(h) => case+ gdef_carets_parse(b,h,16) of
       | ~GdefLigCaretsRejected(e) => 0 | ~GdefLigCaretsAccepted(c) => let val ()=gdef_carets_dispose(c) in 1 end

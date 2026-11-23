@@ -31,7 +31,7 @@ fun check(data: !NormalizationData, input: !ScalarText, expected: !ScalarText, f
   case+ normalization_apply(data,input,form) of
   | ~CannotNormalize(error) => 1
   | ~NormalizedText(actual) => let
-      val errors = scalar_fixture_differences(actual,expected)
+      val errors: Nat = scalar_fixture_differences(actual,expected)
       val () = scalar_dispose(actual)
     in errors end
 
@@ -39,11 +39,11 @@ fun check_same(data: !NormalizationData, input: !ScalarText, form: Normalization
   case+ normalization_apply(data,input,form) of
   | ~CannotNormalize(error) => 1
   | ~NormalizedText(actual) => let
-      val errors = scalar_fixture_differences(actual,input)
+      val errors: Nat = scalar_fixture_differences(actual,input)
       val () = scalar_dispose(actual)
     in errors end
 
-fun nfc(data: !NormalizationData, columns: !NormalizationColumns): int = let
+fun nfc(data: !NormalizationData, columns: !NormalizationColumns): Nat = let
   val+ NormalizationColumns(c1,c2,c3,c4,c5) = columns
 in check(data,c1,c2,NFC()) + check_same(data,c2,NFC()) + check(data,c3,c2,NFC())
   + check_same(data,c4,NFC()) + check(data,c5,c4,NFC()) end
@@ -66,7 +66,7 @@ in check(data,c1,c5,NFKD()) + check(data,c2,c5,NFKD()) + check(data,c3,c5,NFKD()
 implement normalization_fixture_test(data,columns) = 
   nfc(data,columns) + nfd(data,columns) + nfkc(data,columns) + nfkd(data,columns)
 
-fun mark_character(columns: !NormalizationColumns, mask: !BufN(1114112)): int = let
+fun mark_character(columns: !NormalizationColumns, mask: !BufN(1114112)): Nat = let
   val+ NormalizationColumns(c1,c2,c3,c4,c5) = columns
   val @(found,value) = scalar_value_opt(c1,0)
   val [cp:int] at = airlock_int(value)

@@ -17,7 +17,7 @@ staload "data_font/glyph/pass/glyph_pass_ligature.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
-fun basic(m: !GlyphMetadata): int = let
+fun basic(m: !GlyphMetadata): Nat = let
   var errors: Nat=0
   val b=ligation_test_table(10,11,14)
   val run=ligation_test_applied(ligation_test_run("000A 000C 000B",errors),b,m,8,errors)
@@ -29,7 +29,7 @@ fun basic(m: !GlyphMetadata): int = let
     andalso ieq(mark.core.cluster,0) andalso ieq(mark.core.sourceStart,2) andalso ieq(mark.core.sourceEnd,4)
   val ()=buf_free(b) and ()=glyph_run_dispose(run)
 in (errors+test_miss(ok)) end
-fun retained(m: !GlyphMetadata,first: int,second: int,output: int,s: string): int = let
+fun retained(m: !GlyphMetadata,first: int,second: int,output: int,s: string): Nat = let
   var errors: Nat=0
   val b=ligation_test_table(first,second,output)
   val run=ligation_test_applied(ligation_test_run(s,errors),b,m,0,errors)
@@ -40,7 +40,7 @@ fun retained(m: !GlyphMetadata,first: int,second: int,output: int,s: string): in
     andalso ieq(meta.nextLigature,1) andalso ieq(owner.core.sourceStart,0) andalso ieq(owner.core.sourceEnd,4)
   val ()=buf_free(b) and ()=glyph_run_dispose(run)
 in (errors+test_miss(ok)) end
-fun marked(m: !GlyphMetadata): int = let
+fun marked(m: !GlyphMetadata): Nat = let
   var errors: Nat=0
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 000A 0001 0004 000E 0003 000C 000B")
   val run=ligation_test_applied(ligation_test_run("000A 000C 000B",errors),b,m,0,errors)
@@ -49,6 +49,6 @@ fun marked(m: !GlyphMetadata): int = let
   val ()=buf_free(b) and ()=glyph_run_dispose(run)
 in (errors+test_miss(ok)) end
 implement ligation_test_basic() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors=basic(m)+retained(m,10,12,11,"000A 000C")+retained(m,12,13,12,"000C 000D")+marked(m)
+  val errors: Nat =basic(m)+retained(m,10,12,11,"000A 000C")+retained(m,12,13,12,"000C 000D")+marked(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

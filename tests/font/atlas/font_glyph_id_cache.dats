@@ -15,11 +15,11 @@ staload "data_font/private/font_cache.sats"
 fun write(f: !Font,kind: FontCacheKind,ppem: int,advance: int): void = let
   var g: gmet= @{ax=advance,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=On()}
 in cache_put_key(f,@{kind=kind,value=65,ppem=ppem},g) end
-fun expect(f: !Font,kind: FontCacheKind,ppem: int,advance: int): int = let
+fun expect(f: !Font,kind: FontCacheKind,ppem: int,advance: int): Nat = let
   var g: gmet= @{ax=0,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=Off()}
   val found=cache_get_key(f,@{kind=kind,value=65,ppem=ppem},g)
 in if ieq(found,1) andalso ieq(g.ax,advance) then 0 else 1 end
-fun missing(f: !Font,kind: FontCacheKind,ppem: int): int = let
+fun missing(f: !Font,kind: FontCacheKind,ppem: int): Nat = let
   var g: gmet= @{ax=0,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=Off()}
   val found=cache_get_key(f,@{kind=kind,value=65,ppem=ppem},g)
 in if ieq(found,0) then 0 else 1 end

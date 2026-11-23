@@ -20,7 +20,7 @@ fun rejected(run: GlyphRun(1),errors: &Nat >> _): GlyphRun(1) = let
   val run=run_test_take(glyph_run_ligate(run,duplicate,2,90),run_test_rejected,errors)
   val ()=bufn_free(reversed) and ()=bufn_free(duplicate)
 in run end
-fun links(run: !GlyphRun(1)): int = let
+fun links(run: !GlyphRun(1)): Nat = let
   val meta=glyph_run_meta(run) val a=glyph_run_query(run,0) and mark=glyph_run_query(run,1)
   val removed=glyph_run_query(run,2)
   val dead=case+ removed.kind of | GlyphMissing() => true | GlyphPresent() => false
@@ -28,7 +28,7 @@ in if ieq(meta.live,5) andalso ieq(a.links.next,1) andalso ieq(mark.links.next,3
   andalso ieq(a.core.sourceStart,0) andalso ieq(a.core.sourceEnd,6) andalso ieq(a.core.components,2)
   andalso ieq(mark.core.cluster,a.core.cluster) andalso ieq(mark.core.sourceStart,2)
   andalso ieq(mark.core.sourceEnd,4) then 0 else 1 end
-fun associations(run: !GlyphRun(1)): int = let
+fun associations(run: !GlyphRun(1)): Nat = let
   val a=glyph_run_mark_association(run,1) and b=glyph_run_mark_association(run,5)
   val owner=glyph_run_query(run,0)
   val inner_mark=glyph_run_query(run,1) and outside_mark=glyph_run_query(run,5)

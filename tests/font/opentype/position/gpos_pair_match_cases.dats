@@ -15,12 +15,12 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
-fun expected(b: !Buf,t: !GposPairs,first: int,second: int,a: int,c: int,found: bool): int = let
+fun expected(b: !Buf,t: !GposPairs,first: int,second: int,a: int,c: int,found: bool): Nat = let
   val r=gpos_pair_query(b,t,first,second)
   val progress=case+ r.progress of | PairContinueSecond() => not(found) | PairContinueFollowing() => found
   val ok=(r.matched=found) andalso ieq(r.first.units.xAdvance,a) andalso ieq(r.second.units.xPlace,c) andalso progress
 in if ok then 0 else 1 end
-fun checks(b: !Buf,t: !GposPairs,which: PairFixture): int = case+ which of
+fun checks(b: !Buf,t: !GposPairs,which: PairFixture): Nat = case+ which of
   | GlyphPairs() => expected(b,t,5,6,~10,2,true)+expected(b,t,5,7,0,0,true)+
     expected(b,t,6,6,0,0,false)+expected(b,t,5,8,0,0,false)
   | ClassPairs() => expected(b,t,5,6,~11,11,true)+expected(b,t,6,9,~12,12,true)+
@@ -35,9 +35,9 @@ fun checks(b: !Buf,t: !GposPairs,which: PairFixture): int = case+ which of
     if r.matched andalso ieq(r.first.units.xAdvance,~10) andalso
       (case+ r.progress of | PairContinueSecond() => true | PairContinueFollowing() => false) then 0 else 1 end
 fun check(which: PairFixture): Nat = let val b=gpos_pair_fixture(which)
-  val errors=case+ gpos_pair_parse(b,ot_fixture_span(b),10) of
+  val errors: Nat =case+ gpos_pair_parse(b,ot_fixture_span(b),10) of
     | ~PairRejected(e) => 1 | ~PairAccepted(t) => let
-      val errors=checks(b,t,which)
+      val errors: Nat =checks(b,t,which)
       val missing=gpos_pair_query(b,t,5,10) and negative=gpos_pair_query(b,t,5,~1)
       val ()=gpos_pair_dispose(t)
     in (errors+test_miss(~(missing.matched orelse negative.matched))) end

@@ -9,7 +9,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
-fun check_source(run: !GlyphRun(1),node: int,glyph: int,previous: int,next: int): int = let
+fun check_source(run: !GlyphRun(1),node: int,glyph: int,previous: int,next: int): Nat = let
   val v=glyph_run_query(run,node)
   val found=case+ v.kind of | GlyphMissing() => false | GlyphPresent() => true
 in if found andalso ieq(v.core.glyph,glyph) andalso ieq(v.links.previous,previous) andalso ieq(v.links.next,next)

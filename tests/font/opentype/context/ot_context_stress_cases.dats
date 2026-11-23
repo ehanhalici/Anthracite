@@ -16,7 +16,7 @@ staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
 
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 262140 then bufn_set32(b,65534,1) else ()
-fun parsed(b: !Buf): int = case+ ot_context_parse(b,ot_fixture_span(b),2,0,OtSubstitution(),ContextPlain()) of
+fun parsed(b: !Buf): Nat = case+ ot_context_parse(b,ot_fixture_span(b),2,0,OtSubstitution(),ContextPlain()) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=bufn_make(262140)
     val r=ot_context_match(b,program,v,WORD16_MAX_VALUE,0)
@@ -30,6 +30,6 @@ fun parsed(b: !Buf): int = case+ ot_context_parse(b,ot_fixture_span(b),2,0,OtSub
 implement context_test_stress() = let
   var b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0001 0004 FFFF 0000")
   val ()=buf_extend(b,131098)
-  val errors=parsed(b)
+  val errors: Nat =parsed(b)
   val ()=buf_free(b)
 in errors end

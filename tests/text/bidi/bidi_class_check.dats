@@ -26,4 +26,4 @@ implement bidi_class_test(source,start,finish,brackets,direction,expected) = let
   val () = bidi_order_dispose(order)
   val () = bidi_dispose(work)
   val () = scalar_dispose(text)
-in iadd(rejected,iadd(levels,indices)) end
+in (rejected+(levels+indices)) end

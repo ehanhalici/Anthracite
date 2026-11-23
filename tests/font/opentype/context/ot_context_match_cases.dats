@@ -21,13 +21,13 @@ fun input(): [n:nat] BufN(n) = let
   val ()=bufn_set32(b,3,6) and ()=bufn_set32(b,4,7) and ()=bufn_set32(b,5,8)
 in b end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 16 then bufn_set32(b,3,9) else ()
-fun actions{kind:int}(b: !Buf,r: OtContextMatch(kind)): int = let val w=r in
+fun actions{kind:int}(b: !Buf,r: OtContextMatch(kind)): Nat = let val w=r in
   if not(w.matched) orelse ine(w.inputCount,2) then 1 else if w.actionCount = 2 then let
     val first=ot_context_action(b,w,0)
     val second=ot_context_action(b,w,1)
   in if ieq(first.position,1) andalso ieq(first.lookup,2) andalso
     ieq(second.position,0) andalso ieq(second.lookup,1) then 0 else 1 end else 1 end
-fun bounded{kind:int}{n:nat}(b: !Buf,p: !OtContextProgram(kind),v: !BufN(n),which: ContextFixture): int = let
+fun bounded{kind:int}{n:nat}(b: !Buf,p: !OtContextProgram(kind),v: !BufN(n),which: ContextFixture): Nat = let
   val short=ot_context_match_bounded(b,p,v,6,2,1)
   val exact=ot_context_match_bounded(b,p,v,6,2,2)
   val negative=ot_context_match_bounded(b,p,v,6,2,~1)
@@ -37,7 +37,7 @@ fun bounded{kind:int}{n:nat}(b: !Buf,p: !OtContextProgram(kind),v: !BufN(n),whic
   val valid=not(short.matched) andalso not(negative.matched) andalso not(beyond.matched)
     andalso ieq(limits.input,2) andalso ieq(limits.back,context) andalso ieq(limits.look,context)
 in (actions(b,exact)+test_miss(valid)) end
-fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),which: ContextFixture): int = let
+fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),which: ContextFixture): Nat = let
   val v=input()
   val bounded_errors=bounded(b,p,v,which)
   val r=ot_context_match(b,p,v,6,2)
@@ -48,16 +48,16 @@ fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),which: ContextFixture):
   val changed=ot_context_match(b,p,v,6,2)
   val expected=context_fixture_classes(which)
   val ()=bufn_free(v)
-in iadd(bounded_errors,(actions(b,r)+test_miss(not(boundary.matched) andalso not(before.matched) andalso not(miss.matched)
+in (bounded_errors+(actions(b,r)+test_miss(not(boundary.matched) andalso not(before.matched) andalso not(miss.matched)
   andalso (changed.matched = expected)))) end
-fun parsed{kind:int}(b: !Buf,which: ContextFixture,domain: OtLayoutDomain(kind)): int =
+fun parsed{kind:int}(b: !Buf,which: ContextFixture,domain: OtLayoutDomain(kind)): Nat =
   case+ ot_context_parse(b,ot_fixture_span(b),10,3,domain,context_fixture_mode(which)) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
-    val errors=queried(b,p,which) val ()=ot_context_dispose(p)
+    val errors: Nat =queried(b,p,which) val ()=ot_context_dispose(p)
   in errors end
 fun check(which: ContextFixture): Nat = let
   val b=context_fixture(which)
-  val errors=parsed(b,which,OtSubstitution())+parsed(b,which,OtPositioning())
+  val errors: Nat =parsed(b,which,OtSubstitution())+parsed(b,which,OtPositioning())
   val ()=buf_free(b)
 in errors end
 implement context_test_match() = check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())+

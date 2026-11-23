@@ -26,7 +26,7 @@ fun compare_pixels {c,t,i:nat | i <= t} .<t-i>. (
   end
   else iadd(diffs, 1)
 
-fun compare_decoded_output{c:nat}(px_ats: !BufN(c), px_c: ptr, wa: int, ha: int, wc: int, hc: int): int = let
+fun compare_decoded_output{c:nat}(px_ats: !BufN(c), px_c: ptr, wa: int, ha: int, wc: int, hc: int): Nat = let
   val dimensions_ok = ieq(wa, wc) andalso ieq(ha, hc) andalso igt(wa, 0) andalso igt(ha, 0)
   val total_bytes = imul(imul(wa, ha), JPEG_TEST_RGBA_CHANNELS)
   val storage_ok = ieq(bufn_len(px_ats), total_bytes) andalso ige(bufn_capacity(px_ats), total_bytes)
@@ -40,21 +40,21 @@ in
   in if diffs > 0 then 1 else 0 end
 end
 
-fun run_oracle_comparison(src: !Buf): int = let
+fun run_oracle_comparison(src: !Buf): Nat = let
   val live_start = mem_live()
   var w_ats: int = 0 and h_ats: int = 0
   val px_ats = decode_jpg(src, w_ats, h_ats)
   var w_c: int = 0 and h_c: int = 0
   val px_c = oracle_c_decode(buf_ptr(src), buf_len(src), w_c, h_c)
   val indexed = buf_index_open(px_ats)
-  val error = compare_decoded_output(indexed, px_c, w_ats, h_ats, w_c, h_c)
+  val error: Nat = compare_decoded_output(indexed, px_c, w_ats, h_ats, w_c, h_c)
   val () = bufn_free(indexed)
   val () = oracle_c_free(px_c)
 in
   if error > 0 orelse live_start <> mem_live() then 1 else 0
 end
 
-fun test_baseline_fixture(): int = let
+fun test_baseline_fixture(): Nat = let
   val src = make_jpg()
   val err = run_oracle_comparison(src)
   val () = buf_free(src)
@@ -84,7 +84,7 @@ in
   else read_fixture_file("../tests/fixtures/progressive.jpg")
 end
 
-fun test_progressive_fixture(): int = let
+fun test_progressive_fixture(): Nat = let
   val src = load_progressive_buf()
 in
   if buf_len(src) < 100 then let
@@ -96,7 +96,7 @@ in
   in err end
 end
 
-fun test_rejected_input(src: !Buf): int = let
+fun test_rejected_input(src: !Buf): Nat = let
   val live_start = mem_live()
   var width: int = 123 and height: int = 456
   val pixels = decode_jpg(src, width, height)
@@ -106,7 +106,7 @@ in
   if rejected andalso ieq(live_start, mem_live()) then 0 else 1
 end
 
-fun test_fixture_path(path: string, reject: bool): int = let
+fun test_fixture_path(path: string, reject: bool): Nat = let
   val src = read_fixture_file(path)
   val errors: Nat = if buf_len(src) <= 0 then 1 else
     (if reject then test_rejected_input(src) else run_oracle_comparison(src))
@@ -114,7 +114,7 @@ fun test_fixture_path(path: string, reject: bool): int = let
   val () = oracle_c_print_fixture(path, errors)
 in errors end
 
-fun test_default_fixtures(): int = let
+fun test_default_fixtures(): Nat = let
   val err1 = test_baseline_fixture()
   val () = oracle_c_print_result("oracle_baseline_match", if ieq(err1, 0) then 1 else 0)
   val err2 = test_progressive_fixture()

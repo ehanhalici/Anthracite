@@ -20,29 +20,29 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 
-fun reject{kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)): int =
+fun reject{kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)): Nat =
   case+ gsub_sequences_parse(b,s,glyphs,domain) of
   | ~SequencesRejected(e) => 0 | ~SequencesAccepted(t) => let val ()=gsub_sequences_dispose(t) in 1 end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
-  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,reject(b,@{offset=8,length=length},8,GsubMultiple())+
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: Nat): Nat =
+  if n = 0 then acc else cuts(n-1,b, (length+1), (acc+reject(b,@{offset=8,length=length},8,GsubMultiple())+
     reject(b,@{offset=8,length=length},8,GsubAlternate())))
 (* The window length comes from the fixture size: a negative one is a counted failure, not zero. *)
-fun cuts_of(x: int,b: !Buf): int = case+ nat_ix(x) of
+fun cuts_of(x: int,b: !Buf): Nat = case+ nat_ix(x) of
   | ~Some_vt(n) => cuts(n,b,0,0) | ~None_vt() => 1
 fun change(at: int,value: int): Nat = let
   val b=sequence_fixture()
   val ()=ot_fixture_put16(b,at,value)
-  val errors=reject(b,ot_fixture_span(b),8,GsubMultiple())
+  val errors: Nat =reject(b,ot_fixture_span(b),8,GsubMultiple())
   val ()=buf_free(b)
 in errors end
 fun empty_multiple(): Nat = let
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0000")
-  val errors=reject(b,ot_fixture_span(b),1,GsubMultiple())
+  val errors: Nat =reject(b,ot_fixture_span(b),1,GsubMultiple())
   val ()=buf_free(b)
 in errors end
 implement sequence_test_errors() = let
   val b=sequence_fixture()
-  val errors=cuts_of(isub(buf_len(b),8),b)+
+  val errors: Nat =cuts_of(isub(buf_len(b),8),b)+
     reject(b,ot_fixture_span(b),0,GsubMultiple())+reject(b,ot_fixture_span(b),WORD16_MODULUS,GsubMultiple())+
     reject(b,@{offset= ~1,length=30},8,GsubMultiple())+
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},8,GsubMultiple())

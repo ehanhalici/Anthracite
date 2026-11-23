@@ -3,7 +3,7 @@
 fun check(first: string,second: string,third: string,expected: int): Nat = let
   val a=ot_fixture_words(first) and c=ot_fixture_words(second) and d=ot_fixture_words(third)
   val b=substitution_cache_fixture(a,c,d)
-  val error=case+ substitution_cache_parse(b) of | ~SubstitutionGraphRejected(e) => expected
+  val error: Nat =case+ substitution_cache_parse(b) of | ~SubstitutionGraphRejected(e) => expected
     | ~SubstitutionGraphAccepted(g) => let val ()=ot_substitution_graph_dispose(g) in isub(1,expected) end
   val ()=buf_free(a) and ()=buf_free(c) and ()=buf_free(d) and ()=buf_free(b)
 in error end

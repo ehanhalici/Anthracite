@@ -8,10 +8,10 @@ staload "os/fs.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "font/resources/font_fixture.sats"
 
-fun rejects(b: &Buf): int = case+ sfnt_parse(b) of
+fun rejects(b: &Buf): Nat = case+ sfnt_parse(b) of
   | ~InvalidSfnt(error) => 0 | ~ValidSfnt(info) => 1
 
-fun mapping(b: &Buf, supplementary: int): int = case+ sfnt_parse(b) of
+fun mapping(b: &Buf, supplementary: int): Nat = case+ sfnt_parse(b) of
   | ~InvalidSfnt(error) => 1
   | ~ValidSfnt(info) => let
       val m = sfnt_metrics(b,info,1)
@@ -22,29 +22,29 @@ fun mapping(b: &Buf, supplementary: int): int = case+ sfnt_parse(b) of
         andalso ieq(tail.advance,0) andalso ieq(tail.bearing,30)
     in if ok then 0 else 1 end
 
-fun valid_maps(): int = let
+fun valid_maps(): Nat = let
   var f4 = fixture_font(Fixture4())
   var f12 = fixture_font(Fixture12())
-  val errors = iadd(mapping(f4,0),mapping(f12,2))
+  val errors: Nat = iadd(mapping(f4,0),mapping(f12,2))
   val () = buf_free(f4)
   val () = buf_free(f12)
 in errors end
 
-fun invalid_word(map: FixtureMap, at: int, value: int): int = let
+fun invalid_word(map: FixtureMap, at: int, value: int): Nat = let
   var b = fixture_font(map)
   val () = fixture_put16(b,at,value)
-  val result = rejects(b)
+  val result: Nat = rejects(b)
   val () = buf_free(b)
 in result end
 
-fun invalid_dword(map: FixtureMap, at: int, value: int): int = let
+fun invalid_dword(map: FixtureMap, at: int, value: int): Nat = let
   var b = fixture_font(map)
   val () = fixture_put32(b,at,value)
-  val result = rejects(b)
+  val result: Nat = rejects(b)
   val () = buf_free(b)
 in result end
 
-fun invalid_cases(): int =
+fun invalid_cases(): Nat =
   invalid_dword(Fixture4(),20,2147483644)
   + invalid_dword(Fixture4(),40,10)
   + invalid_dword(Fixture4(),24,SIGNED_INT_MAX_VALUE)
@@ -58,7 +58,7 @@ fun invalid_cases(): int =
   + invalid_dword(Fixture12(),164,65)
 
 (* A glyph id outside 0..glyphs-1 (from a corrupt cmap) reads as an empty glyph, never aborts. *)
-fun bad_glyph_ids(): int = let
+fun bad_glyph_ids(): Nat = let
   var b = fixture_font(Fixture4())
 in case+ sfnt_parse(b) of
   | ~InvalidSfnt(error) => let val () = buf_free(b) in 1 end
@@ -71,29 +71,29 @@ in case+ sfnt_parse(b) of
       val () = buf_free(b)
     in if ok then 0 else 1 end end
 
-fun truncated {n:nat} .<n>. (n: int(n), b: &Buf, length: int, errors: Nat): int =
+fun truncated {n:nat} .<n>. (n: int(n), b: &Buf, length: int, errors: Nat): Nat =
   if n = 0 then errors else let
     val sized = buf_set_len_checked(b,length)
     val failed = if sized then rejects(b) else 1
   in truncated(n-1,b,iadd(length,1),(errors+(failed))) end
 
-fun truncation_cases(): int = let
+fun truncation_cases(): Nat = let
   var b = fixture_font(Fixture12())
-  val result = truncated(332,b,0,0)
+  val result: Nat = truncated(332,b,0,0)
   val () = buf_free(b)
 in result end
 
-fun range_mapping(): int = let
+fun range_mapping(): Nat = let
   var b = fixture_font(Fixture4())
   val () = fixture_put16(b,138,34)
   val () = fixture_put16(b,160,0)
   val () = fixture_put16(b,164,4)
   val () = fixture_put16(b,168,1)
-  val result = mapping(b,0)
+  val result: Nat = mapping(b,0)
   val () = buf_free(b)
 in result end
 
-fun missing_source(): int = case+ sfnt_open("") of
+fun missing_source(): Nat = case+ sfnt_open("") of
   | ~LoadedSfnt(face) => let val ()=sfnt_dispose(face) in 1 end
   | ~RejectedSfnt(error) => (case+ error.kind of
     | SfntReadError() => if ine(error.code,0) then 0 else 1 | SfntDirectoryError() => 1 | SfntContainerError() => 1
@@ -111,7 +111,7 @@ fun shift_ttc_tables {n:nat} .<n>. (
 
 fun wrap_in_ttc(src: !Buf): Buf = let
   val n = buf_len(src)
-  val total = airlock_int(iadd(n, 16))
+  val total: Nat = airlock_int(iadd(n, 16))
   val nt = airlock_int(sfnt_be16(src, 4))
 in if total >= 0 then (if nt >= 0 then let
   var dst = buf_make(iadd(n, 16))
@@ -129,7 +129,7 @@ in anth_die_box() end) else let
   val () = println!("event=test_fixture status=rejected reason=negative_length")
 in anth_die_box() end end
 
-fun ttc_cases(): int = let
+fun ttc_cases(): Nat = let
   val base = fixture_font(Fixture4())
   var ttc = wrap_in_ttc(base)
   val ok_good = mapping(ttc, 0)
@@ -230,7 +230,7 @@ fun cff_build_fixture(): Buf = let
   val () = fixture_put32(b, 308, 20480); val () = fixture_put16(b, 312, 2)
 in b end
 
-fun check_cff_ok(b: &Buf): int = case+ sfnt_parse(b) of
+fun check_cff_ok(b: &Buf): Nat = case+ sfnt_parse(b) of
   | ~InvalidSfnt(error) => 1
   | ~ValidSfnt(info) => let
       val is_cff = (case+ info.outline of | OutlineCff() => true | OutlineTrueType() => false) : bool
@@ -245,7 +245,7 @@ fun check_cff_ok(b: &Buf): int = case+ sfnt_parse(b) of
 
 fun clear_charstring_op{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 125 then bufn_set(b, 124, 0) else ()
 
-fun cff_cases(): int = let
+fun cff_cases(): Nat = let
   var b: Buf = cff_build_fixture()
   val ok = check_cff_ok(b)
   val () = fixture_put32(b, 308, 65536) (* invalid maxp v1.0 for OTTO *)
@@ -260,31 +260,31 @@ in iadd(ok, iadd(bad_maxp, bad_cff)) end
 
 (* Entry checks: a corrupt count, offset or length is refused by the validation of the
    directory (or the CFF INDEX) before any table is read; the error kind names the stage. *)
-fun reject_code(b: &Buf): int = case+ sfnt_parse(b) of
+fun reject_code(b: &Buf): Nat = case+ sfnt_parse(b) of
   | ~ValidSfnt(info) => 0
   | ~InvalidSfnt(error) => (case+ error.kind of
     | SfntReadError() => 1 | SfntDirectoryError() => 2 | SfntContainerError() => 3
     | SfntOutlineError() => 4 | SfntMetricsError() => 5
     | SfntCharacterMapError() => 6 | SfntLocationsError() => 7)
 
-fun expect_code(b: &Buf, want: int): int = let val got = reject_code(b) in
+fun expect_code(b: &Buf, want: int): Nat = let val got = reject_code(b) in
   if ieq(got,want) then 0 else let val () = println!("event=sfnt_conformance entry_case want=",want," got=",got) in 1 end end
 
-fun directory_word(at: int, value: int): int = let
+fun directory_word(at: int, value: int): Nat = let
   var b = fixture_font(Fixture4())
   val () = fixture_put16(b,at,value)
   val r = expect_code(b,2)
   val () = buf_free(b)
 in r end
 
-fun directory_dword(at: int, value: int): int = let
+fun directory_dword(at: int, value: int): Nat = let
   var b = fixture_font(Fixture4())
   val () = fixture_put32(b,at,value)
   val r = expect_code(b,2)
   val () = buf_free(b)
 in r end
 
-fun entry_ttc(at: int, value: int): int = let
+fun entry_ttc(at: int, value: int): Nat = let
   val base = fixture_font(Fixture4())
   var ttc = wrap_in_ttc(base)
   val () = fixture_put32(ttc,at,value)
@@ -293,21 +293,21 @@ fun entry_ttc(at: int, value: int): int = let
   val () = buf_free(ttc)
 in r end
 
-fun entry_cff(at: int, value: int, want: int): int = let
+fun entry_cff(at: int, value: int, want: int): Nat = let
   var b: Buf = cff_build_fixture()
   val () = fixture_put32(b,at,value)
   val r = expect_code(b,want)
   val () = buf_free(b)
 in r end
 
-fun entry_cff_count(value: int): int = let
+fun entry_cff_count(value: int): Nat = let
   var b: Buf = cff_build_fixture()
   val () = fixture_put16(b,112,value)
   val r = expect_code(b,7)
   val () = buf_free(b)
 in r end
 
-fun entry_cases(): int =
+fun entry_cases(): Nat =
   directory_word(4,65535) + directory_word(4,0) + directory_word(4,4096)
   + directory_dword(20,2147483644) + directory_dword(20,SIGNED_INT_MAX_VALUE)
   + directory_dword(24,SIGNED_INT_MAX_VALUE)
@@ -316,7 +316,7 @@ fun entry_cases(): int =
   + entry_cff(20,2147483640,2) + entry_cff(24,SIGNED_INT_MAX_VALUE,2)
   + entry_cff(24,2,4) + entry_cff_count(65535) + entry_cff_count(4000)
 
-fun run(): int = let
+fun run(): Nat = let
   val good = valid_maps()
   val malformed = invalid_cases()
   val short = truncation_cases()

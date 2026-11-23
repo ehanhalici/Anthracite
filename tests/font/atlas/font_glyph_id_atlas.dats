@@ -17,17 +17,17 @@ staload "font/resources/font_gl_airlock.sats"
 fun draw(f: !Font,r: !Rend,g: gmet): void = let
   val w=n_i2d(font_atlas_w(f)) and h=n_i2d(font_atlas_h(f))
 in rend_quad(r,font_tex(f),ShadeAlpha(),20,20,g.bw,g.bh,n_i2d(g.x0)/w,n_i2d(g.y0)/h,
-  n_i2d(iadd(g.x0,g.bw))/w,n_i2d(iadd(g.y0,g.bh))/h,col_white()) end
+  n_i2d((g.x0+g.bw))/w,n_i2d((g.y0+g.bh))/h,col_white()) end
 (* One RGBA pixel of b at pixel index i against the 1x1 background pixel; a short buffer counts as changed. *)
 fun pixel_differs{c,d,i:nat}(b: !BufN(c),bg: !BufN(d),i: int(i)): bool =
   if 4*i+4 <= bufn_capacity(b) then (if bufn_capacity(bg) >= 4 then
     ine(bufn_get(b,4*i),bufn_get(bg,0)) orelse ine(bufn_get(b,4*i+1),bufn_get(bg,1))
     orelse ine(bufn_get(b,4*i+2),bufn_get(bg,2)) orelse ine(bufn_get(b,4*i+3),bufn_get(bg,3)) else true) else true
-fun changed{c,d,n,i:nat} .<n>. (left: int(n),b: !BufN(c),bg: !BufN(d),i: int(i)): int = if left = 0 then 0 else let
+fun changed{c,d,n,i:nat} .<n>. (left: int(n),b: !BufN(c),bg: !BufN(d),i: int(i)): Nat = if left = 0 then 0 else let
   val different=pixel_differs(b,bg,i)
-in iadd(if different then 1 else 0,changed(left-1,b,bg,i+1)) end
+in (test_miss(~(different))+changed(left-1,b,bg,i+1)) end
 (* A negative pixel count yields no ink, which the caller counts as an error. *)
-fun changed_checked{c,d:nat}(count: int,b: !BufN(c),bg: !BufN(d)): int = let
+fun changed_checked{c,d:nat}(count: int,b: !BufN(c),bg: !BufN(d)): Nat = let
   val n=airlock_int(count) in if n >= 0 then changed(n,b,bg,0) else 0 end
 fun reference(f: !Font,r: !Rend,g: gmet,errors: &Nat >> _): Buf = let
   val b=buf_make(imul(imul(g.bw,g.bh),4))
@@ -48,9 +48,9 @@ fun overflow(f: !Font,r: !Rend,g: gmet,errors: &Nat >> _): Buf = let
   val ()=if igt(next.bw,0) andalso igt(next.bh,0) then () else errors := errors+1
   val ()=font_gl_read_pixels(b,g.bw,g.bh)
 in b end
-fun compare{c,d,n,i:nat} .<n>. (left: int(n),a: !BufN(c),b: !BufN(d),i: int(i),acc: int): int = if left = 0 then acc else
+fun compare{c,d,n,i:nat} .<n>. (left: int(n),a: !BufN(c),b: !BufN(d),i: int(i),acc: Nat): Nat = if left = 0 then acc else
   if i < bufn_capacity(a) then (if i < bufn_capacity(b) then
-    compare(left-1,a,b,i+1,(acc+test_miss(ieq(bufn_get(a,i),bufn_get(b,i))))) else iadd(acc,1)) else iadd(acc,1)
+    compare(left-1,a,b,i+1, (acc+test_miss(ieq(bufn_get(a,i),bufn_get(b,i))))) else (acc+1)) else (acc+1)
 implement id_test_atlas(r,path) = let
   val f=font_open() val loaded=font_use_file(f,path)
   var errors: Nat=0

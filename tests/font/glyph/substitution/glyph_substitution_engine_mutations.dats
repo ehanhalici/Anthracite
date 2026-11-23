@@ -1,6 +1,6 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
-fun multiple(m: !GlyphMetadata): int = let var errors: Nat=0
+fun multiple(m: !GlyphMetadata): Nat = let var errors: Nat=0
   val b=substitution_engine_fixture("0005 0000 0001 0008 0003 0002 0002 0012 0018 0000 0001 0003 0002 0001 0001 0005 0001 0001 0006",
     "0002 0000 0001 0008 0001 0008 0001 000E 0001 0001 0005 0003 0007 0008 0009",
     "0001 0000 0001 0008 0001 0006 000A 0001 0001 0006")
@@ -14,7 +14,7 @@ fun multiple(m: !GlyphMetadata): int = let var errors: Nat=0
     andalso ieq(c.core.sourceStart,0) andalso ieq(c.core.sourceEnd,2) andalso ieq(last.core.sourceStart,2)
   val ()=glyph_run_dispose(r) and ()=ot_substitution_graph_dispose(g) and ()=buf_free(b)
 in (errors+test_miss(ok)) end
-fun ligature(m: !GlyphMetadata): int = let var errors: Nat=0
+fun ligature(m: !GlyphMetadata): Nat = let var errors: Nat=0
   val b=substitution_engine_fixture("0005 0000 0001 0008 0003 0004 0002 0016 001C 0022 0028 0001 0001 0002 0002 0001 0001 0005 0001 0001 0006 0001 0001 0007 0001 0001 0008",
     "0004 0000 0001 0008 0001 0008 0001 000E 0001 0001 0006 0001 0004 000E 0002 0007",
     "0001 0000 0001 0008 0001 0006 000A 0001 0001 0008")
@@ -28,6 +28,6 @@ fun ligature(m: !GlyphMetadata): int = let var errors: Nat=0
 in (errors+test_miss(ok)) end
 implement substitution_engine_mutations() = let
   val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors=multiple(m)+ligature(m)
+  val errors: Nat =multiple(m)+ligature(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

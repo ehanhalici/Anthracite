@@ -12,33 +12,33 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
 datatype Check = CheckCoverage | CheckClass | CheckDevice
-fun rejected(b: !Buf,s: OtSpan,test: Check,glyphs: int): int = case+ test of
+fun rejected(b: !Buf,s: OtSpan,test: Check,glyphs: int): Nat = case+ test of
   | CheckCoverage() => ot_fixture_reject_coverage(b,s,glyphs)
   | CheckClass() => ot_fixture_reject_class(b,s,glyphs)
   | CheckDevice() => ot_fixture_reject_device(b,s)
 
-fun truncated {n:nat} .<n>. (n: int(n),b: !Buf,test: Check,size: int,errors: Nat): int =
+fun truncated {n:nat} .<n>. (n: int(n),b: !Buf,test: Check,size: int,errors: Nat): Nat =
   if n = 0 then errors else let
-    val sized=buf_set_len_checked(b,iadd(8,size))
+    val sized=buf_set_len_checked(b, (8+size))
     val next=if sized then rejected(b,ot_fixture_span(b),test,WORD16_MAX_VALUE) else 1
-  in truncated(n-1,b,test,iadd(size,1),(errors+(next))) end
+  in truncated(n-1,b,test, (size+1), (errors+(next))) end
 
-fun prefixes(s: string,test: Check): int = let
+fun prefixes(s: string,test: Check): Nat = let
   val b=ot_fixture_words(s)
   val size=isub(buf_len(b),8)
   val n=airlock_int(size)
-  val errors=(if n >= 0 then truncated(n,b,test,0,0) else 1): int
+  val errors: Nat =(if n >= 0 then truncated(n,b,test,0,0) else 1): int
   val ()=buf_free(b)
 in errors end
 
 fun invalid(s: string,test: Check,glyphs: int): Nat = let
   val b=ot_fixture_words(s)
-  val errors=rejected(b,ot_fixture_span(b),test,glyphs)
+  val errors: Nat =rejected(b,ot_fixture_span(b),test,glyphs)
   val ()=buf_free(b)
   val ()=if igt(errors,0) then println!("event=opentype_invalid_accepted data=",s) else ()
 in errors end
 
-fun spans(test: Check): int = let
+fun spans(test: Check): Nat = let
   val b=ot_fixture_words("0001 0001 0001 0000")
   val a=rejected(b,@{offset= ~1,length=8},test,WORD16_MAX_VALUE)
   val c=rejected(b,@{offset=SIGNED_INT_MAX_VALUE,length=1},test,WORD16_MAX_VALUE)
@@ -81,7 +81,7 @@ fun glyph_array_errors(): Nat = let
   val inside=if ot_glyph_array_valid(b,s,0,3,10) then 0 else 1
   val outside=if ot_glyph_array_valid(b,s,0,3,3) then 1 else 0
   val ()=buf_free(b)
-in iadd(negative,iadd(inside,outside)) end
+in (negative+(inside+outside)) end
 
 implement ot_test_mutations() = let
   val a=prefixes("0001 0004 0000 0003 000A FFFE",CheckCoverage())
@@ -91,4 +91,4 @@ implement ot_test_mutations() = let
   val e=prefixes("000A 0012 0001 0000 0000",CheckDevice())
   val f=spans(CheckCoverage())+spans(CheckClass())+spans(CheckDevice())
   val rows: int=if ot_rows_fit(@{offset=0,length=8},4,SIGNED_INT_MAX_VALUE,6) then 1 else 0
-in iadd(a+b+c+d+e+f,rows)+glyph_array_errors()+coverage_errors()+class_errors()+device_errors() end
+in (a+b+c+d+e+f+rows)+glyph_array_errors()+coverage_errors()+class_errors()+device_errors() end

@@ -24,31 +24,31 @@ in if n >= 0 then let
   val ()=copy(n,bn,s,0)
   var source=buf_index_close(bn)
   val ()=buf_extend(source,n)
-  val result=text_decode(source,n)
+  val result: Nat =text_decode(source,n)
   val ()=buf_free(source)
 in result end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 
-fun differences {n,k:nat} .<n>. (n: int(n),map: !LineBreakMapOf(k),want: string,i: int,errors: Nat): int =
+fun differences {n,k:nat} .<n>. (n: int(n),map: !LineBreakMapOf(k),want: string,i: int,errors: Nat): Nat =
   if n = 0 then errors else let
     val @(found,boundary)=line_break_opt(map,i)
     val got=if found then line_break_code(boundary) else isub(0,1)
     val expected=isub(c_str_byte(want,i),48)
-  in differences(n-1,map,want,iadd(i,1),(errors+test_miss(ieq(got,expected)))) end
+  in differences(n-1,map,want, (i+1), (errors+test_miss(ieq(got,expected)))) end
 
 fun check(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
-  db: !UnicodeDb,s: string,want: string): int = case+ fixture(s) of
+  db: !UnicodeDb,s: string,want: string): Nat = case+ fixture(s) of
   | ~InvalidTextSpan() => 1
   | ~DecodedText(text) => let
     val n=scalar_count(text)
     val errors: Nat=case+ line_boundaries(map,width,category,db,text) of
       | ~LineBoundariesRejected() => 1
       | ~LineBoundariesMade(actual) => let
-          val errors=(let val fuel=airlock_int(iadd(n,1)) in if fuel >= 0 then differences(fuel,actual,want,0,0) else 1 end): int
+          val errors: Nat =(let val fuel=airlock_int((n+1)) in if fuel >= 0 then differences(fuel,actual,want,0,0) else 1 end): int
           val ()=line_breaks_dispose(actual)
         in errors end
     val ()=scalar_dispose(text)
-    val ()=if igt(errors,0) then println!("event=line_contract expected=",want," errors=",(errors+(0))) else ()
-  in (errors+(if ieq(c_strlen(want),iadd(n,1)) then 0 else 1)) end
+    val ()=if igt(errors,0) then println!("event=line_contract expected=",want," errors=", (errors+(0))) else ()
+  in (errors+(if ieq(c_strlen(want), (n+1)) then 0 else 1)) end
 
 implement line_contract_units(map,width,category,db) = let
   val baseline=mem_live()

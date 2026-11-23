@@ -26,10 +26,10 @@ fun corrupt_fixed{n:nat | n >= 68}(bytes: !BufN(n), kind: Corruption): void = ca
   | RangeCorruption() => bufn_set32(bytes,11,1)
   | ExpansionCorruption() => bufn_set32(bytes,15,2)
   | ScalarCorruption() => let
-      val base = iadd(NORMALIZATION_HEADER_WORDS,imul(bufn_get32(bytes,2),NORMALIZATION_ROW_WORDS))
+      val base = (NORMALIZATION_HEADER_WORDS+imul(bufn_get32(bytes,2),NORMALIZATION_ROW_WORDS))
     in corrupt_row(bytes,base,UNICODE_SURROGATE_START) end
   | CycleCorruption() => let
-      val base = iadd(NORMALIZATION_HEADER_WORDS,imul(bufn_get32(bytes,2),NORMALIZATION_ROW_WORDS))
+      val base = (NORMALIZATION_HEADER_WORDS+imul(bufn_get32(bytes,2),NORMALIZATION_ROW_WORDS))
     in corrupt_row(bytes,base,bufn_get32(bytes,NORMALIZATION_HEADER_WORDS)) end
 
 fun corrupt(bytes: Buf, kind: Corruption): @(bool, Buf) = let
@@ -38,7 +38,7 @@ fun corrupt(bytes: Buf, kind: Corruption): @(bool, Buf) = let
   val () = if bufn_capacity(indexed) >= 68 then corrupt_fixed(indexed,kind) else ()
 in @(ok, buf_index_close(indexed)) end
 
-fun rejected(bytes: Buf): int = case+ normalization_parse(bytes) of
+fun rejected(bytes: Buf): Nat = case+ normalization_parse(bytes) of
   | ~NormalizationRejected(error) => 0
   | ~NormalizationLoaded(data) => let val () = normalization_dispose(data) in 1 end
 
@@ -47,7 +47,7 @@ fun check_corruption(path: string, kind: Corruption): Nat = case+ text_file_read
   | ~TextFile(raw) => let val @(ok,bytes) = corrupt(raw,kind)
     in if ok then rejected(bytes) else let val () = buf_free(bytes) in 1 end end
 
-fun truncated {n:nat} .<n>. (n: int(n), bytes: Buf, header: NormalizationHeader, size: int, errors: Nat): int =
+fun truncated {n:nat} .<n>. (n: int(n), bytes: Buf, header: NormalizationHeader, size: int, errors: Nat): Nat =
   if n = 0 then let val () = buf_free(bytes) in errors end else let
     var b: Buf = bytes
     val sized = buf_set_len_checked(b,size)
@@ -57,9 +57,9 @@ fun truncated {n:nat} .<n>. (n: int(n), bytes: Buf, header: NormalizationHeader,
         val () = buf_unindex_var(b)
       in ok end else false
     val failed = if sized then 0 else 1
-  in truncated(n-1,b,header,iadd(size,1),(errors+((failed+test_miss(~(accepted)))))) end
+  in truncated(n-1,b,header, (size+1), (errors+((failed+test_miss(~(accepted)))))) end
 
-fun all_truncations(path: string): int = case+ text_file_read(path) of
+fun all_truncations(path: string): Nat = case+ text_file_read(path) of
   | ~TextFileError(code) => 1
   | ~TextFile(owned) => let
       val size = buf_len(owned)

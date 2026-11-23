@@ -11,7 +11,7 @@ fun fixture(which: ContextFixture): Buf = let
   val b=substitution_cache_fixture(root,a,c)
   val ()=buf_free(p) and ()=buf_free(root) and ()=buf_free(a) and ()=buf_free(c)
 in b end
-fun check(which: ContextFixture,m: !GlyphMetadata): int = let
+fun check(which: ContextFixture,m: !GlyphMetadata): Nat = let
   var errors: Nat=0
   val b=fixture(which) val g=substitution_engine_parse(b)
   val input=ligation_test_run("0001 0002 0005 000C 0006 0007 0008",errors)
@@ -24,7 +24,7 @@ fun check(which: ContextFixture,m: !GlyphMetadata): int = let
 in (errors+test_miss(ok)) end
 implement substitution_engine_encodings() = let
   val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors=check(PlainGlyph(),m)+check(PlainClass(),m)+check(PlainCoverage(),m)
+  val errors: Nat =check(PlainGlyph(),m)+check(PlainClass(),m)+check(PlainCoverage(),m)
     +check(ChainGlyph(),m)+check(ChainClass(),m)+check(ChainCoverage(),m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

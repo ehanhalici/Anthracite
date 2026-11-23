@@ -13,12 +13,12 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
-fun inspect{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),i: int,acc: int): int =
+fun inspect{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),i: int,acc: Nat): Nat =
   if n = 0 then acc else let
     val v=glyph_run_query(run,i)
-    val ok=ieq(v.core.glyph,iadd(11,imod(i,16))) andalso ieq(v.core.sourceStart,imul(i,2))
-      andalso ieq(v.core.sourceEnd,imul(iadd(i,1),2)) andalso ieq(v.core.cluster,i)
-  in inspect(n-1,run,iadd(i,1),(acc+test_miss(ok))) end
+    val ok=ieq(v.core.glyph, (11+imod(i,16))) andalso ieq(v.core.sourceStart,imul(i,2))
+      andalso ieq(v.core.sourceEnd,imul((i+1),2)) andalso ieq(v.core.cluster,i)
+  in inspect(n-1,run, (i+1), (acc+test_miss(ok))) end
 implement pass_test_stress() = let
   val b=ot_fixture_words("0001 0006 0001 0002 0001 000A 0019 0000")
   val errors: Nat=case+ gsub_single_parse(b,ot_fixture_span(b),128) of

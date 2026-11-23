@@ -24,32 +24,32 @@ fun array_fixture(): Buf = let
 in b end
 fun rows {n:nat} .<n>. (n: int(n),b: !Buf,i: int): void =
   if n = 0 then () else let
-    val ()=fixture_put16(b,iadd(14,imul(i,2)),isub(32763,i))
-    val ()=fixture_put16(b,iadd(65546,imul(i,2)),i)
-  in rows(n-1,b,iadd(i,1)) end
+    val ()=fixture_put16(b, (14+imul(i,2)),isub(32763,i))
+    val ()=fixture_put16(b, (65546+imul(i,2)),i)
+  in rows(n-1,b, (i+1)) end
 datatype QueryOracle = IdentityRange | ReverseArray
 fun oracle(glyph: int,kind: QueryOracle): GsubSingleResult = case+ kind of
   | IdentityRange() => @{matched=ige(glyph,0) andalso ilt(glyph,WORD16_MAX_VALUE),glyph=glyph}
   | ReverseArray() => let val found=ige(glyph,0) andalso ilt(glyph,32764) in
     @{matched=found,glyph=if found then isub(32763,glyph) else glyph} end
-fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GsubSingle,kind: QueryOracle,glyph: int,total: int): int =
+fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GsubSingle,kind: QueryOracle,glyph: int,total: Nat): Nat =
   if n = 0 then total else let
     val expected=oracle(glyph,kind)
-    val result=gsub_single_query(b,t,glyph)
+    val result: Nat =gsub_single_query(b,t,glyph)
     val ok=(expected.matched = result.matched) andalso ieq(expected.glyph,result.glyph)
-  in queries(n-1,b,t,kind,iadd(glyph,1),(total+test_miss(ok))) end
-fun parsed(b: !Buf,glyphs: int,kind: QueryOracle): int =
+  in queries(n-1,b,t,kind, (glyph+1), (total+test_miss(ok))) end
+fun parsed(b: !Buf,glyphs: int,kind: QueryOracle): Nat =
   case+ gsub_single_parse(b,ot_fixture_span(b),glyphs) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
-    val errors=queries(65538,b,t,kind,~1,0)
+    val errors: Nat =queries(65538,b,t,kind,~1,0)
     val ()=gsub_single_dispose(t)
   in errors end
-fun deltas {n:nat} .<n>. (n: int(n),b: !Buf,raw: int,total: int): int =
+fun deltas {n:nat} .<n>. (n: int(n),b: !Buf,raw: int,total: Nat): Nat =
   if n = 0 then total else let
     val ()=ot_fixture_put16(b,4,raw)
     val error: int=if ieq(raw,WORD16_MAX_VALUE) then single_reject(b,ot_fixture_span(b),WORD16_MAX_VALUE)
       else single_expect(b,ot_fixture_span(b),WORD16_MAX_VALUE,0,raw)
-  in deltas(n-1,b,iadd(raw,1),iadd(total,error)) end
+  in deltas(n-1,b, (raw+1), (total+error)) end
 implement single_test_stress() = let
   val b=array_fixture()
   val ()=rows(32764,b,0)

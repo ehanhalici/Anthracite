@@ -19,7 +19,7 @@ fun append_checked(b: &Buf >> Buf,value: string,size: int): void = let val n=air
   else let val () = println!("event=test_fixture status=rejected reason=negative_length") in anth_die_void() end end
 fun bytes(value: string): Buf = let
   val size = c_strlen(value)
-  var result = buf_make(iadd(size,1))
+  var result = buf_make((size+1))
   val () = append_checked(result,value,size)
 in result end
 
@@ -57,12 +57,12 @@ in case+ result of
 
 fun doubling_rows {c,m:nat}{n,i:nat | 36*(i+n) <= c; 8*(i+n) <= m} .<n>. (n: int(n), rows: !BufN(c), maps: !BufN(m), i: int(i)): void =
   if n = 0 then () else let
-    val cp = iadd(256,i)
+    val cp = (256+i)
     val at = imul(i,2)
     val row = @{cp=cp,ccc=0,kind=CanonicalMapping(),offset=at,count=2,depth=0,canonical=0,compatibility=0,excluded=false}
     val () = normalization_row_write(rows,9*i,row)
-    val () = bufn_set32(maps,2*i,iadd(cp,1))
-    val () = bufn_set32(maps,2*i+1,iadd(cp,1))
+    val () = bufn_set32(maps,2*i, (cp+1))
+    val () = bufn_set32(maps,2*i+1, (cp+1))
   in doubling_rows(n-1,rows,maps,i+1) end
 
 fun fill_rows {c,m:nat}(rows: !BufN(c), maps: !BufN(m)): void =

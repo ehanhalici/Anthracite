@@ -15,13 +15,13 @@ staload "text/line_break/line_contracts.sats"
 
 datatype Stress = StressMarks | StressSpaces | StressRegional
 
-fun cp_of(test: Stress,i: int,n: int): int = case+ test of
+fun cp_of(test: Stress,i: int,n: int): Nat = case+ test of
   | StressRegional() => 127462
   | StressSpaces() => if ieq(i,0) then 40 else if ieq(i,isub(n,1)) then 97 else 32
   | StressMarks() => if ieq(i,0) orelse ieq(i,isub(n,1)) then 97
     else if ieq(i,isub(n,2)) then 32 else 776
 
-fun boundary_of(test: Stress,i: int,n: int): int =
+fun boundary_of(test: Stress,i: int,n: int): Nat =
   if ieq(i,n) then 2 else if ieq(i,0) then 0 else case+ test of
   | StressRegional() => if ieq(imod(i,2),0) then 1 else 0
   | StressSpaces() => 0
@@ -32,7 +32,7 @@ fun fill {a,b,c,fuel,i:nat | 4*(fuel+i) <= a; 4*(fuel+i) <= b; 4*(fuel+i) <= c} 
   if fuel = 0 then () else let
     val ()=bufn_set32(cps,i,cp_of(test,i,n))
     val ()=bufn_set32(starts,i,imul(i,4))
-    val ()=bufn_set32(ends,i,imul(iadd(i,1),4))
+    val ()=bufn_set32(ends,i,imul((i+1),4))
   in fill(fuel-1,test,cps,starts,ends,i+1,n) end
 
 fun text_of{n:pos}(test: Stress,n: int(n)): ScalarText = let
@@ -43,21 +43,21 @@ fun text_of{n:pos}(test: Stress,n: int(n)): ScalarText = let
 in ScalarText(cps,starts,ends,n,0) end
 
 fun differences {fuel,k:nat} .<fuel>. (fuel: int(fuel),test: Stress,
-  result: !LineBreakMapOf(k),i: int,n: int,errors: Nat): int =
+  result: !LineBreakMapOf(k),i: int,n: int,errors: Nat): Nat =
   if fuel = 0 then errors else let
     val @(found,boundary)=line_break_opt(result,i)
     val actual=if found then line_break_code(boundary) else isub(0,1)
     val want=boundary_of(test,i,n)
-  in differences(fuel-1,test,result,iadd(i,1),n,(errors+test_miss(ieq(actual,want)))) end
+  in differences(fuel-1,test,result, (i+1),n, (errors+test_miss(ieq(actual,want)))) end
 
 fun check{n:pos}(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
-  db: !UnicodeDb,test: Stress,n: int(n)): int = let
+  db: !UnicodeDb,test: Stress,n: int(n)): Nat = let
   val baseline=mem_live()
   val text=text_of(test,n)
   val errors: Nat=case+ line_boundaries(map,width,category,db,text) of
     | ~LineBoundariesRejected() => 1
     | ~LineBoundariesMade(result) => let
-        val errors=(let val fuel=airlock_int(iadd(n,1)) in if fuel >= 0 then differences(fuel,test,result,0,n,0) else 1 end): int
+        val errors: Nat =(let val fuel=airlock_int((n+1)) in if fuel >= 0 then differences(fuel,test,result,0,n,0) else 1 end): int
         val ()=line_breaks_dispose(result)
       in errors end
   val ()=scalar_dispose(text)

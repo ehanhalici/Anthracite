@@ -20,24 +20,24 @@ fun expected(code: int,k: GdefGlyphKind,attachment: int,member: bool): bool = ca
   | GlyphBase() => masked(code,2) | GlyphLigature() => masked(code,4)
   | GlyphMark() => mark_expected(code,attachment,member)
 
-fun compare(code: int,f: OtLookupFlags,k: GdefGlyphKind,attachment: int,member: bool): int =
+fun compare(code: int,f: OtLookupFlags,k: GdefGlyphKind,attachment: int,member: bool): Nat =
   if expected(code,k,attachment,member) = ot_lookup_skips_context(f,k,attachment,member) then 0 else 1
 
-fun kinds(code: int,f: OtLookupFlags,attachment: int,member: bool): int =
+fun kinds(code: int,f: OtLookupFlags,attachment: int,member: bool): Nat =
   compare(code,f,GlyphUnclassified(),attachment,member)+compare(code,f,GlyphBase(),attachment,member)+
   compare(code,f,GlyphLigature(),attachment,member)+compare(code,f,GlyphMark(),attachment,member)+
   compare(code,f,GlyphComponent(),attachment,member)
 
-fun accepted(code: int,f: OtLookupFlags): int =
+fun accepted(code: int,f: OtLookupFlags): Nat =
   kinds(code,f,0,false)+kinds(code,f,0,true)+
   kinds(code,f,idiv(code,256),false)+kinds(code,f,idiv(code,256),true)+
-  kinds(code,f,iadd(idiv(code,256),1),false)+kinds(code,f,iadd(idiv(code,256),1),true)
+  kinds(code,f, (idiv(code,256)+1),false)+kinds(code,f, (idiv(code,256)+1),true)
 
 fun check(code: int): Nat = case+ ot_lookup_flags_of(code) of
   | ~FlagsRejected(e) => if ilt(code,0) orelse igt(code,WORD16_MAX_VALUE) orelse masked(code,224) then 0 else 1
   | ~FlagsAccepted(f) => if masked(code,224) then 1 else accepted(code,f)
 
-fun codes {n:nat} .<n>. (n: int(n),code: int,errors: Nat): int =
-  if n = 0 then errors else codes(n-1,iadd(code,1),(errors+(check(code))))
+fun codes {n:nat} .<n>. (n: int(n),code: int,errors: Nat): Nat =
+  if n = 0 then errors else codes(n-1, (code+1), (errors+(check(code))))
 
 implement gdef_test_flags() = codes(WORD16_MODULUS,0,0)+check(~1)+check(WORD16_MODULUS)

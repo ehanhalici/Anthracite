@@ -15,7 +15,7 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_single_contracts.sats"
-fun error_code(reason: OtErrorReason): int = case+ reason of
+fun error_code(reason: OtErrorReason): Nat = case+ reason of
   | OtBounds() => 1 | OtFormat() => 2 | OtGlyphDomain() => 3 | OtOrder() => 4
   | OtCoverageIndex() => 5 | OtPadding() => 6 | OtReference() => 7
   | OtUnsupported() => 8 | OtCapacity() => 9
@@ -34,23 +34,23 @@ fun causes(): Nat =
   cause("0002 000A 0002 0001 0002 0001 0002 0001 0001",8,OtOrder(),18)
 
 fun bad(s: string,glyphs: int): Nat = let val b=ot_fixture_words(s)
-  val errors=single_reject(b,ot_fixture_span(b),glyphs)
+  val errors: Nat =single_reject(b,ot_fixture_span(b),glyphs)
   val ()=buf_free(b)
 in errors end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
-  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,single_reject(b,@{offset=8,length=length},8)))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: Nat): Nat =
+  if n = 0 then acc else cuts(n-1,b, (length+1), (acc+single_reject(b,@{offset=8,length=length},8)))
 (* The window length comes from the fixture size: a negative one is a counted failure, not zero. *)
-fun cuts_of(x: int,b: !Buf): int = case+ nat_ix(x) of
+fun cuts_of(x: int,b: !Buf): Nat = case+ nat_ix(x) of
   | ~Some_vt(n) => cuts(n,b,0,0) | ~None_vt() => 1
 fun truncations(s: string): Nat = let
   val b=ot_fixture_words(s)
-  val errors=cuts_of(isub(buf_len(b),8),b)
+  val errors: Nat =cuts_of(isub(buf_len(b),8),b)
   val ()=buf_free(b)
 in errors end
-fun outside(): int = let
+fun outside(): Nat = let
   val b=ot_fixture_words("0001 0006 0001 0001 0001 0000")
   val s=ot_fixture_span(b)
-  val errors=single_reject(b,s,0)+single_reject(b,s,WORD16_MODULUS)+
+  val errors: Nat =single_reject(b,s,0)+single_reject(b,s,WORD16_MODULUS)+
     single_reject(b,@{offset= ~1,length=12},8)+single_reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},8)+
     single_reject(b,@{offset=SIGNED_INT_MAX_VALUE,length=1},8)
   val ()=buf_free(b)

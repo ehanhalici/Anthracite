@@ -17,7 +17,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_reverse_contracts.sats"
 
-fun filled(): int = let
+fun filled(): Nat = let
   val c=ot_cov_cache_make(2)
   val info: OtCoverageInfo= @{span= @{offset=8,length=6},encoding=OtList(),count=1,total=1}
   val d=ot_cov_cache_append(c,info)

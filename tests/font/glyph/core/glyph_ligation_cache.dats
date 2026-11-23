@@ -20,7 +20,7 @@ staload "data_font/glyph/pass/glyph_pass_ligation.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
-fun checked(b: !Buf,m: !GlyphMetadata,expected: int,live: int): int =
+fun checked(b: !Buf,m: !GlyphMetadata,expected: int,live: int): Nat =
   case+ ot_ligation_lookup_parse(b,ot_fixture_span(b),128) of | ~LigationLookupRejected(e) => 1
   | ~LigationLookupAccepted(t) => let
     var errors: Nat=0
@@ -34,9 +34,9 @@ fun checked(b: !Buf,m: !GlyphMetadata,expected: int,live: int): int =
       andalso ieq(meta.live,live) andalso ieq(matches,1) andalso ieq(ot_ligation_lookup_maximum(t),2)
     val ()=bufn_free(input) and ()=glyph_run_dispose(run) and ()=ot_ligation_lookup_dispose(t)
   in (errors+test_miss(ok)) end
-fun rejected(b: !Buf): int = case+ ot_ligation_lookup_parse(b,ot_fixture_span(b),128) of
+fun rejected(b: !Buf): Nat = case+ ot_ligation_lookup_parse(b,ot_fixture_span(b),128) of
   | ~LigationLookupRejected(e) => 0 | ~LigationLookupAccepted(t) => let val ()=ot_ligation_lookup_dispose(t) in 1 end
-fun direct(m: !GlyphMetadata): int = let
+fun direct(m: !GlyphMetadata): Nat = let
   val b=ot_fixture_words("0004 0008 0002 000A 0022 0001 0008 0001 000E 0001 0001 000A 0001 0004 000E 0002 000B 0001 0008 0001 000E 0001 0001 000A 0001 0004 000F 0002 000B")
   val first=checked(b,m,14,1)
   val ()=ot_fixture_put16(b,28,10) and ()=ot_fixture_put16(b,30,1)
@@ -45,14 +45,14 @@ fun direct(m: !GlyphMetadata): int = let
   val invalid=rejected(b)
   val ()=buf_free(b)
 in first+identity+invalid end
-fun extended(m: !GlyphMetadata): int = let
+fun extended(m: !GlyphMetadata): Nat = let
   val b=ot_fixture_words("0007 0008 0002 000A 002A 0001 0004 0000 0008 0001 0008 0001 000E 0001 0001 000A 0001 0004 000E 0002 000B 0001 0004 0000 0008 0001 0008 0001 000E 0001 0001 000A 0001 0004 000F 0002 000B")
-  val errors=checked(b,m,14,1)
+  val errors: Nat =checked(b,m,14,1)
   val ()=ot_fixture_put16(b,44,1)
   val invalid=rejected(b)
   val ()=buf_free(b)
 in errors+invalid end
 implement ligation_test_cache() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors=direct(m)+extended(m)
+  val errors: Nat =direct(m)+extended(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

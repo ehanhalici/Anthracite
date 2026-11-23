@@ -16,22 +16,22 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_ligature_contracts.sats"
 
-fun reject(b: !Buf,s: OtSpan,glyphs: int): int = case+ gsub_ligatures_parse(b,s,glyphs) of
+fun reject(b: !Buf,s: OtSpan,glyphs: int): Nat = case+ gsub_ligatures_parse(b,s,glyphs) of
   | ~LigaturesRejected(e) => 0 | ~LigaturesAccepted(t) => let val ()=gsub_ligatures_dispose(t) in 1 end
 fun changed(at: int,value: int): Nat = let
   val b=ligature_fixture()
   val ()=ot_fixture_put16(b,at,value)
-  val errors=reject(b,ot_fixture_span(b),10)
+  val errors: Nat =reject(b,ot_fixture_span(b),10)
   val ()=buf_free(b)
 in errors end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
-  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,reject(b,@{offset=8,length=length},10)))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: Nat): Nat =
+  if n = 0 then acc else cuts(n-1,b, (length+1), (acc+reject(b,@{offset=8,length=length},10)))
 (* The window length comes from the fixture size: a negative one is a counted failure, not zero. *)
-fun cuts_of(x: int,b: !Buf): int = case+ nat_ix(x) of
+fun cuts_of(x: int,b: !Buf): Nat = case+ nat_ix(x) of
   | ~Some_vt(n) => cuts(n,b,0,0) | ~None_vt() => 1
 implement ligature_test_errors() = let
   val b=ligature_fixture()
-  val errors=cuts_of(isub(buf_len(b),8),b)+reject(b,ot_fixture_span(b),0)+
+  val errors: Nat =cuts_of(isub(buf_len(b),8),b)+reject(b,ot_fixture_span(b),0)+
     reject(b,ot_fixture_span(b),WORD16_MODULUS)+reject(b,@{offset= ~1,length=40},10)+
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},10)
   val ()=buf_free(b)

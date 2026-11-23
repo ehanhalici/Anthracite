@@ -3,7 +3,7 @@
 fun rejected(p: GlyphPositioned(0),result: GlyphPositionStatus,v: int,m: int,errors: &Nat >> _): GlyphPositioned(0) = let
   val ()=if glyph_position_ready(result) orelse ine(v,0) orelse ine(m,0) then errors := (errors+(1)) else ()
 in p end
-fun overflow(): int = let
+fun overflow(): Nat = let
   var errors: Nat=0
   val b=position_context_fixture("0007 0000 0001 0008 0003 0002 0002 0012 0018 0001 0002 0000 0001 0001 0001 0005 0001 0001 0006",
     "0001 0000 0001 0008 0001 0008 0001 0020 0001 0001 0005",
@@ -19,7 +19,7 @@ fun overflow(): int = let
   val checked=position_test_values(p,0,1024,0,2147483631,0)+position_test_values(p,1,0,0,0,0)
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in iadd((errors+(kind)),checked) end
+in ((errors+(kind))+checked) end
 fun cycle(): Nat = let
   var errors: Nat=0
   val b=position_context_fixture("0007 0000 0001 0008 0003 0001 0002 0010 0000 0001 0000 0000 0001 0001 0005",
@@ -33,5 +33,5 @@ fun cycle(): Nat = let
   val checked=position_test_values(p,0,1024,0,0,0)
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in iadd((errors+(kind)),checked) end
+in ((errors+(kind))+checked) end
 implement position_context_rollback() = overflow()+cycle()

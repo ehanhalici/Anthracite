@@ -21,7 +21,7 @@ staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_header.sats"
 staload "data_font/opentype/definition/gdef_classes.sats"
 staload "data_font/opentype/definition/gdef_marks.sats"
-fun plan{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),font: LayoutTestFont,domain: OtLayoutDomain(kind),set: !OtFeatureSet): int = let
+fun plan{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),font: LayoutTestFont,domain: OtLayoutDomain(kind),set: !OtFeatureSet): Nat = let
   val info=ot_layout_info(t)
   val script=layout_font_script(font)
   val s=ot_script_select(b,info,script)
@@ -29,46 +29,46 @@ fun plan{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),font: LayoutTestFont,domain
 in case+ ot_stage_plan(b,t,l,set) of
   | ~PlanRejected(e) => 1 | ~PlanAccepted(p) => let
     val count=ot_plan_lookup_count(p)
-    val errors=layout_font_plan_check(p,font,domain)
+    val errors: Nat =layout_font_plan_check(p,font,domain)
     val ()=println!("event=ot_layout_font script=",script.code,
       " table_lookups=",info.lookupCount," selected_lookups=",count," oracle_errors=",errors)
     val ()=ot_plan_dispose(p)
   in errors end end
-fun features{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),font: LayoutTestFont,domain: OtLayoutDomain(kind)): int =
+fun features{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),font: LayoutTestFont,domain: OtLayoutDomain(kind)): Nat =
   case+ ot_feature_set_parse(layout_bytes("ccmpligarligcaltinitmedifinaisolkernmarkmkmk")) of
   | ~FeatureSetRejected(e) => 1 | ~FeatureSetAccepted(set) => let
-    val errors=plan(b,t,font,domain,set)
+    val errors: Nat =plan(b,t,font,domain,set)
     val ()=ot_feature_set_dispose(set)
   in errors end
 fun table{kind:int}(b: !Buf,info: SfntInfo,tag: SfntTable,domain: OtLayoutDomain(kind),
-  caps: OtGdefCapabilities,font: LayoutTestFont): int = case+ sfnt_table(b,info.tables,tag) of
+  caps: OtGdefCapabilities,font: LayoutTestFont): Nat = case+ sfnt_table(b,info.tables,tag) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_parse(b,s,domain,caps) of
     | ~LayoutRejected(e) => let
       val ()=println!("event=ot_layout_font_rejected table_offset=",s.offset," error_offset=",e.offset)
     in 1 end
     | ~LayoutAccepted(t) => let
-      val errors=features(b,t,font,domain)
+      val errors: Nat =features(b,t,font,domain)
       val ()=ot_layout_dispose(t)
     in errors end
-fun tables(b: !Buf,info: SfntInfo,caps: OtGdefCapabilities,font: LayoutTestFont): int =
+fun tables(b: !Buf,info: SfntInfo,caps: OtGdefCapabilities,font: LayoutTestFont): Nat =
   table(b,info,TableGsub(),OtSubstitution(),caps,font)+
   table(b,info,TableGpos(),OtPositioning(),caps,font)
-fun marks(b: !Buf,info: SfntInfo,h: GdefHeaderInfo,c: GdefClassMetadata,font: LayoutTestFont): int =
+fun marks(b: !Buf,info: SfntInfo,h: GdefHeaderInfo,c: GdefClassMetadata,font: LayoutTestFont): Nat =
   case+ gdef_marks_parse(b,h,info.glyphs) of
   | ~GdefMarksRejected(e) => 1 | ~GdefMarksAccepted(sets) => let
     val caps= @{classes=c.defined,attachments=c.attachmentDefined,markSets=gdef_mark_set_count(sets)}
-    val errors=tables(b,info,caps,font)
+    val errors: Nat =tables(b,info,caps,font)
     val ()=gdef_marks_dispose(sets)
   in errors end
-fun classes(b: !Buf,info: SfntInfo,h: GdefHeaderInfo,font: LayoutTestFont): int =
+fun classes(b: !Buf,info: SfntInfo,h: GdefHeaderInfo,font: LayoutTestFont): Nat =
   case+ gdef_classes_parse(b,h,info.glyphs) of
   | ~GdefClassRejected(e) => 1 | ~GdefClassAccepted(c) => marks(b,info,h,c,font)
-fun gdef(b: !Buf,info: SfntInfo,font: LayoutTestFont): int = case+ sfnt_table(b,info.tables,TableGdef()) of
+fun gdef(b: !Buf,info: SfntInfo,font: LayoutTestFont): Nat = case+ sfnt_table(b,info.tables,TableGdef()) of
   | ~NoSfntTable() => tables(b,info,@{classes=false,attachments=false,markSets=0},font)
   | ~HasSfntTable(s) => case+ gdef_header_parse(b,s) of
     | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => classes(b,info,h,font)
-fun face(face: !SfntFace,font: LayoutTestFont): int = let val+ SfntFace(b,info)=face in gdef(b,info,font) end
+fun face(face: !SfntFace,font: LayoutTestFont): Nat = let val+ SfntFace(b,info)=face in gdef(b,info,font) end
 implement layout_test_font(path,font) = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
-    val errors=face(f,font) val ()=sfnt_dispose(f)
+    val errors: Nat =face(f,font) val ()=sfnt_dispose(f)
   in errors end

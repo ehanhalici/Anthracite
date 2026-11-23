@@ -11,7 +11,7 @@ macdef TERNARY_CASE_COUNT = 6561 (* Every eight-owner sequence over {-1,0,1}. *)
 macdef SIGNED_OWNER_MAX = 2147483647
 macdef SIGNED_OWNER_MIN = ~2147483647 - 1
 
-fun owner_fixture(index: int, count: int, code: int): int =
+fun owner_fixture(index: int, count: int, code: int): Nat =
   if ieq(code, ~2) then (if ieq(imod(index, 2), 0) then SIGNED_OWNER_MAX else SIGNED_OWNER_MIN)
   else if ilt(code, 0) then isub(count, index) else isub(imod(code, 3), 1)
 
@@ -44,63 +44,63 @@ in if ident >= 0 then (if ident < bufn_capacity(seen) then let
     andalso ieq(bufn_get32(b, FR_ENTRY_WORDS*index + FR_END), ident + 1)
     andalso ieq(bufn_get32(b, FR_ENTRY_WORDS*index + FR_KIND), imod(ident, 3)) end else false) else false end
 
-fun verify{c,o,s,n,i:nat} .<n>. (left: int(n), b: !BufN(c), original: !BufN(o), seen: !BufN(s), index: int(i), count: int, errors: Nat): int =
+fun verify{c,o,s,n,i:nat} .<n>. (left: int(n), b: !BufN(c), original: !BufN(o), seen: !BufN(s), index: int(i), count: int, errors: Nat): Nat =
   if left > 0 then
     (if 16*index+16 <= bufn_capacity(b) then let
       val owner = bufn_get32(b, FR_ENTRY_WORDS*index + FR_OWNER)
       val identity = bufn_get32(b, FR_ENTRY_WORDS*index + FR_OFFSET)
       val sorted = ordered(b, index, owner, identity)
       val record = record_ok(b, original, seen, index, identity, owner, count)
-      val error = if sorted andalso record then 0 else 1
+      val error: Nat = if sorted andalso record then 0 else 1
     in verify(left-1, b, original, seen, index+1, count, (errors+( error))) end
     else verify(left-1, b, original, seen, index+1, count, (errors+( 1))))
   else errors
 
-fun verify_checked{c,o,s:nat}(count: int, b: !BufN(c), original: !BufN(o), seen: !BufN(s)): int = let val n=airlock_int(count) in
+fun verify_checked{c,o,s:nat}(count: int, b: !BufN(c), original: !BufN(o), seen: !BufN(s)): Nat = let val n=airlock_int(count) in
   if n >= 0 then verify(n, b, original, seen, 0, count, 0) else 1 end
-fun check_sorted(b: &Buf >> _, count: int): int = let
+fun check_sorted(b: &Buf >> _, count: int): Nat = let
   val size = buf_len(b)
   val original = buf_make(size)
   val () = buf_copy_range(original, 0, b, 0, size)
   val () = regions_sort_in_place(b)
   val seen = buf_make(count)
   val bi = buf_index_open(b) and oi = buf_index_open(original) and si = buf_index_open(seen)
-  val errors = verify_checked(count, bi, oi, si)
+  val errors: Nat = verify_checked(count, bi, oi, si)
   val () = bufn_free(si)
   val () = bufn_free(oi)
   val () = b := buf_index_close(bi)
 in errors end
 
-fun run_case(count: int, code: int): int = let
+fun run_case(count: int, code: int): Nat = let
   val before = mem_live()
   val [n:int] cnt = airlock_int(count)
-  val errors = if cnt >= 1 then let
+  val errors: Nat = if cnt >= 1 then let
       val bn = bufn_make(16*cnt)
       val () = bufn_set_len(bn, 16*cnt)
       val () = fill(cnt, bn, 0, count, code)
       var b: Buf = buf_index_close(bn)
-      val errors = check_sorted(b, count)
+      val errors: Nat = check_sorted(b, count)
       val () = buf_free(b)
     in errors end
     else let
       var b: Buf = buf_make(0)
       val () = buf_clear(b)
-      val errors = check_sorted(b, count)
+      val errors: Nat = check_sorted(b, count)
       val () = buf_free(b)
     in errors end
 in (errors+( if ieq(before, mem_live()) then 0 else 1)) end
 
-fun exhaustive{n:nat} .<n>. (left: int(n), code: int,acc: int): int =
+fun exhaustive{n:nat} .<n>. (left: int(n), code: int,acc: Nat): Nat =
   if left > 0 then exhaustive(left-1, iadd(code, 1),iadd(acc,run_case(8, code))) else acc
 
-fun growth{n:nat} .<n>. (left: int(n), count: int,acc: int): int =
+fun growth{n:nat} .<n>. (left: int(n), count: int,acc: Nat): Nat =
   if left > 0 then let
-    val errors = run_case(count, ~1)
+    val errors: Nat = run_case(count, ~1)
     val () = println!("event=region_sort count=", count, " errors=", errors)
   in growth(left-1, imul(count, 2),iadd(acc,errors)) end else acc
 
 implement main0() = let
   val small = iadd(iadd(run_case(0, 0), run_case(1, 0)), run_case(8, ~2))
-  val errors = iadd(small, iadd(exhaustive(TERNARY_CASE_COUNT, 0,0), growth(17, 1,0)))
+  val errors: Nat = iadd(small, iadd(exhaustive(TERNARY_CASE_COUNT, 0,0), growth(17, 1,0)))
   val () = println!("event=region_sort_contracts errors=", errors)
 in if igt(errors, 0) then exit(1) else () end

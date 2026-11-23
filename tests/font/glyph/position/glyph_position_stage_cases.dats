@@ -19,7 +19,7 @@ staload "data_font/glyph/position/glyph_position_stage.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
 fun fixture(): Buf = position_test_fixture("0001 0000 000A 001E 002E 0001 6172 6162 0008 0004 0000 0000 FFFF 0001 0000 0001 6D61 726B 0008 0000 0002 0000 0001 0002 0006 001E 0001 0000 0001 0008 0001 000A 0005 0001 0001 0001 0001 0005 0001 0000 0001 0008 0001 0008 0004 0001 0001 0001 0005",TestBaseClasses())
-fun basic(): int = let val b=fixture() and baseline=mem_live() val m=position_test_metadata(b)
+fun basic(): Nat = let val b=fixture() and baseline=mem_live() val m=position_test_metadata(b)
   val stage=position_test_stage_build(b,position_test_span(b),m) var errors: Nat=0 val p=position_test_run("0005 0005",errors)
   val+ ~PositionStageResult(p,status,applied,matches)=glyph_position_stage_apply(b,stage,m,p,PositionLTR())
   val ()=errors := (errors+test_miss(glyph_position_ready(status) andalso ieq(applied,2) andalso ieq(matches,4)))

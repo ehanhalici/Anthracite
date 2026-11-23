@@ -11,29 +11,29 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
 datatype ClassCase = ClList | ClRanges | ClEmpty
-fun expected(test: ClassCase,gid: int): int = case+ test of
+fun expected(test: ClassCase,gid: int): Nat = case+ test of
   | ClList() => if ieq(gid,2) then 1 else if ieq(gid,4) then WORD16_MAX_VALUE else 0
   | ClRanges() => if ieq(gid,0) orelse ieq(gid,1) then 1
     else if ieq(gid,UNICODE_REPLACEMENT_SCALAR) orelse ieq(gid,65534) then WORD16_MAX_VALUE else 0
   | ClEmpty() => 0
 
 fun compare {n:nat} .<n>. (n: int(n),b: !Buf,c: OtClassInfo,test: ClassCase,
-  gid: int,errors: Nat): int =
+  gid: int,errors: Nat): Nat =
   if n = 0 then errors else let
     val want=expected(test,gid)
     val got=ot_classdef_value(b,c,gid)
-  in compare(n-1,b,c,test,iadd(gid,1),(errors+test_miss(ieq(got,want)))) end
+  in compare(n-1,b,c,test, (gid+1), (errors+test_miss(ieq(got,want)))) end
 
-fun parsed(b: !Buf,test: ClassCase,maximum: int): int =
+fun parsed(b: !Buf,test: ClassCase,maximum: int): Nat =
   case+ ot_classdef_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
   | ~ClassRejected(e) => 1
   | ~ClassAccepted(c) =>
     (compare(65538,b,c,test,~1,0)+test_miss(ieq(c.maximum,maximum)))
 
-fun check(s: string,test: ClassCase,maximum: int): int = let
+fun check(s: string,test: ClassCase,maximum: int): Nat = let
   val baseline=mem_live()
   val b=ot_fixture_words(s)
-  val errors=parsed(b,test,maximum)
+  val errors: Nat =parsed(b,test,maximum)
   val ()=buf_free(b)
 in (errors+(if ieq(mem_live(),baseline) then 0 else 1)) end
 

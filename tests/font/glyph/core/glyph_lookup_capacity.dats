@@ -17,7 +17,7 @@ staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
-fun check(b: !Buf,m: !GlyphMetadata): int = case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
+fun check(b: !Buf,m: !GlyphMetadata): Nat = case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
   | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(table) => let
     var errors: Nat=0
     val run=lookup_test_reject(glyph_pass_lookup(b,table,m,pass_test_run(WORD16_SIGN_BIT),@{kind=GlyphAll(),mask=0u}),GlyphPassCapacity(),errors)

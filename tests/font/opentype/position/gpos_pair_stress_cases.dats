@@ -16,20 +16,20 @@ staload "data_font/opentype/position/gpos_pairs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
 fun rows {n:nat} .<n>. (n: int(n),b: !Buf,i: int): void =
-  if n = 0 then () else let val ()=ot_fixture_put16(b,iadd(20,imul(i,2)),i)
-  in rows(n-1,b,iadd(i,1)) end
+  if n = 0 then () else let val ()=ot_fixture_put16(b, (20+imul(i,2)),i)
+  in rows(n-1,b, (i+1)) end
 fun fixture(): Buf = let
   var b=ot_fixture_words("0001 000C 0000 0000 0001 0012 0001 0001 0000 FFFF")
   val ()=buf_extend(b,131098)
   val ()=rows(WORD16_MAX_VALUE,b,0)
 in b end
-fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposPairs,i: int,acc: int): int =
+fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposPairs,i: int,acc: Nat): Nat =
   if n = 0 then acc else let val r=gpos_pair_query(b,t,0,i)
     val ok=r.matched andalso ieq(r.first.units.xAdvance,0) andalso ieq(r.second.units.xAdvance,0)
-  in queries(n-1,b,t,iadd(i,1),(acc+test_miss(ok))) end
+  in queries(n-1,b,t, (i+1), (acc+test_miss(ok))) end
 implement gpos_pair_test_stress() = let val b=fixture()
-  val errors=case+ gpos_pair_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
+  val errors: Nat =case+ gpos_pair_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
     | ~PairRejected(e) => 1 | ~PairAccepted(t) => let
-      val errors=queries(WORD16_MAX_VALUE,b,t,0,0) val ()=gpos_pair_dispose(t) in errors end
+      val errors: Nat =queries(WORD16_MAX_VALUE,b,t,0,0) val ()=gpos_pair_dispose(t) in errors end
   val ()=buf_free(b)
 in errors end

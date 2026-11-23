@@ -15,20 +15,20 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_single_contracts.sats"
 
-fun miss(b: !Buf,t: !GsubSingle,glyph: int): int = let val r=gsub_single_query(b,t,glyph) in
+fun miss(b: !Buf,t: !GsubSingle,glyph: int): Nat = let val r=gsub_single_query(b,t,glyph) in
   if not(r.matched) andalso ieq(r.glyph,glyph) then 0 else 1 end
-fun queries(b: !Buf,t: !GsubSingle): int =
+fun queries(b: !Buf,t: !GsubSingle): Nat =
   miss(b,t,~1)+miss(b,t,WORD16_MAX_VALUE)+miss(b,t,WORD16_MODULUS)+miss(b,t,SIGNED_INT_MAX_VALUE)
 fun expected(s: string,glyphs: int,input: int,output: int): Nat = let
   val b=ot_fixture_words(s)
-  val errors=single_expect(b,ot_fixture_span(b),glyphs,input,output)
+  val errors: Nat =single_expect(b,ot_fixture_span(b),glyphs,input,output)
   val ()=buf_free(b)
 in errors end
-fun empty(): int = let
+fun empty(): Nat = let
   val b=ot_fixture_words("0002 0006 0000 0001 0000")
   val errors: Nat=case+ gsub_single_parse(b,ot_fixture_span(b),8) of
     | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
-      val errors=queries(b,t)+miss(b,t,0)
+      val errors: Nat =queries(b,t)+miss(b,t,0)
       val ()=gsub_single_dispose(t)
     in errors end
   val ()=buf_free(b)

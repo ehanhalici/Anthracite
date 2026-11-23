@@ -1,6 +1,6 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
-fun check(m: !GlyphMetadata,quota: int): int = let var errors: Nat=0 and remaining: int=quota
+fun check(m: !GlyphMetadata,quota: int): Nat = let var errors: Nat=0 and remaining: int=quota
   val b=substitution_engine_fixture("0005 0000 0001 0008 0003 0002 0002 0012 0018 0000 0001 0003 0002 0001 0001 0005 0001 0001 0006",
     "0002 0000 0001 0008 0001 0008 0001 000E 0001 0001 0005 0003 0007 0008 0009",
     "0005 0000 0001 0008 0003 0001 0001 000C 0000 0002 0001 0001 0006")
@@ -16,6 +16,6 @@ fun check(m: !GlyphMetadata,quota: int): int = let var errors: Nat=0 and remaini
 in (errors+test_miss(ok)) end
 implement substitution_engine_rollback() = let
   val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors=check(m,4096)+check(m,24)
+  val errors: Nat =check(m,4096)+check(m,24)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

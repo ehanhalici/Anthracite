@@ -23,60 +23,60 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
-fun cached(b: !Buf,s: OtSpan,metadata: !GlyphMetadata,glyphs: int,input: int,output: int): int =
+fun cached(b: !Buf,s: OtSpan,metadata: !GlyphMetadata,glyphs: int,input: int,output: int): Nat =
   case+ ot_single_lookup_parse(b,s,glyphs) of
   | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(t) => let
-    val result=ot_single_lookup_query(b,t,input)
+    val result: Nat =ot_single_lookup_query(b,t,input)
     val ok=result.matched andalso ieq(result.glyph,output)
-    val errors=pass_font_lookup(b,t,metadata,glyphs,input,output)
+    val errors: Nat =pass_font_lookup(b,t,metadata,glyphs,input,output)
     val ()=ot_single_lookup_dispose(t)
   in (errors+test_miss(ok)) end
-fun primitive(b: !Buf,s: OtSpan,glyphs: int,input: int,output: int): int =
+fun primitive(b: !Buf,s: OtSpan,glyphs: int,input: int,output: int): Nat =
   case+ gsub_single_parse(b,s,glyphs) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
-    val errors=pass_font_run(b,t,glyphs,input,output)
+    val errors: Nat =pass_font_run(b,t,glyphs,input,output)
     val ()=gsub_single_dispose(t)
   in errors end
-fun subtable(b: !Buf,s: OtSpan,metadata: !GlyphMetadata,glyphs: int,input: int,output: int): int =
+fun subtable(b: !Buf,s: OtSpan,metadata: !GlyphMetadata,glyphs: int,input: int,output: int): Nat =
   if ilt(s.length,8) orelse ine(ot_u16(b,s,0),1) orelse ilt(ot_u16(b,s,4),1) then 1 else
   case+ ot_lookup_flags_of(ot_u16(b,s,2)) of
   | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => let
-    val floor=iadd(iadd(6,imul(ot_u16(b,s,4),2)),if f.useMarkSet then 2 else 0)
+    val floor=iadd((6+imul(ot_u16(b,s,4),2)),if f.useMarkSet then 2 else 0)
     val child=ot_optional_child(s,ot_u16(b,s,6),floor)
   in case+ child.kind of
     | ChildMissing() => 1 | ChildInvalid() => 1
     | ChildPresent() => primitive(b,child.span,glyphs,input,output)+cached(b,s,metadata,glyphs,input,output) end
-fun rows{n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,reference: !Buf,i: int,acc: int): int =
+fun rows{n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,reference: !Buf,i: int,acc: Nat): Nat =
   if n = 0 then acc else let
-    val at=iadd(2,imul(i,6))
+    val at=(2+imul(i,6))
     val child=ot_lookup_span(b,info,ot_fixture_read16(reference,at))
     val errors: Nat=case+ child.kind of
       | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() =>
-        subtable(b,child.span,metadata,glyphs,ot_fixture_read16(reference,iadd(at,2)),ot_fixture_read16(reference,iadd(at,4)))
-  in rows(n-1,b,info,metadata,glyphs,reference,iadd(i,1),iadd(acc,errors)) end
-fun checked_rows(count: int,b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,reference: !Buf): int = let
+        subtable(b,child.span,metadata,glyphs,ot_fixture_read16(reference, (at+2)),ot_fixture_read16(reference, (at+4)))
+  in rows(n-1,b,info,metadata,glyphs,reference, (i+1), (acc+errors)) end
+fun checked_rows(count: int,b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,reference: !Buf): Nat = let
   val n=airlock_int(count)
 in if n >= 0 then rows(n,b,info,metadata,glyphs,reference,0,0) else 1 end
-fun oracle(b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,font: SingleTestFont): int = let
+fun oracle(b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,font: SingleTestFont): Nat = let
   val reference=single_font_oracle(font)
   val count=ot_fixture_read16(reference,0)
-  val errors=checked_rows(count,b,info,metadata,glyphs,reference)
+  val errors: Nat =checked_rows(count,b,info,metadata,glyphs,reference)
   val ()=buf_free(reference)
   val ()=println!("event=glyph_pass_font oracle_rows=",count," oracle_errors=",errors)
 in errors end
-fun table(b: !Buf,info: SfntInfo,metadata: !GlyphMetadata,font: SingleTestFont): int =
+fun table(b: !Buf,info: SfntInfo,metadata: !GlyphMetadata,font: SingleTestFont): Nat =
   case+ sfnt_table(b,info.tables,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_header_parse(b,s) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(layout) => oracle(b,layout,metadata,info.glyphs,font)
 fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_table(b,info.tables,TableGdef()) of
   | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}}
   | ~HasSfntTable(s) => @{kind=ChildPresent(),span=s}
-fun face(f: !SfntFace,font: SingleTestFont): int = let val+ SfntFace(b,info)=f in
+fun face(f: !SfntFace,font: SingleTestFont): Nat = let val+ SfntFace(b,info)=f in
   case+ glyph_metadata_parse(b,gdef(b,info),3,info.glyphs) of
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(metadata) => let
-    val errors=table(b,info,metadata,font) val ()=glyph_metadata_dispose(metadata)
+    val errors: Nat =table(b,info,metadata,font) val ()=glyph_metadata_dispose(metadata)
   in errors end end
 implement pass_test_font(path,font) = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
-    val errors=face(f,font) val ()=sfnt_dispose(f)
+    val errors: Nat =face(f,font) val ()=sfnt_dispose(f)
   in errors end

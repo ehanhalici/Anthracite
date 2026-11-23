@@ -2,7 +2,7 @@
 #include "support/test_errors.hats"
 fun ready(status: GlyphPassStatus): bool = case+ status of | GlyphPassApplied() => true
   | GlyphPassDomain() => false | GlyphPassReference() => false | GlyphPassCapacity() => false
-fun applied(m: !GlyphMetadata,required: int): int = let
+fun applied(m: !GlyphMetadata,required: int): Nat = let
   val b=shape_test_fixture(required,"0001 0000 0001 0008 0001 0006 0001 0001 0001 0007")
   val s=shape_test_schedule(b,m,required) val g=substitution_engine_parse(b) var errors: Nat=0
   val+ ~SubStageResult(r,status,count,matches)=glyph_substitution_schedule_apply(b,g,s,m,shape_test_run(errors))
@@ -12,7 +12,7 @@ fun applied(m: !GlyphMetadata,required: int): int = let
     andalso ieq(a.core.sourceStart,0) andalso ieq(d.core.sourceEnd,6)
   val ()=glyph_run_dispose(r) and ()=ot_shape_schedule_dispose(s) and ()=ot_substitution_graph_dispose(g) and ()=buf_free(b)
 in (errors+test_miss(ok)) end
-fun rollback(m: !GlyphMetadata): int = let
+fun rollback(m: !GlyphMetadata): Nat = let
   val b=shape_test_fixture(WORD16_MAX_VALUE,"0005 0000 0001 0008 0003 0001 0001 000C 0000 0002 0001 0001 0007")
   val s=shape_test_schedule(b,m,WORD16_MAX_VALUE) val g=substitution_engine_parse(b) var errors: Nat=0
   val+ ~SubStageResult(r,status,count,matches)=glyph_substitution_schedule_apply(b,g,s,m,shape_test_run(errors))
@@ -23,6 +23,6 @@ fun rollback(m: !GlyphMetadata): int = let
   val ()=glyph_run_dispose(r) and ()=ot_shape_schedule_dispose(s) and ()=ot_substitution_graph_dispose(g) and ()=buf_free(b)
 in (errors+test_miss(ok)) end
 implement shape_test_execution() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors=applied(m,WORD16_MAX_VALUE)+applied(m,1)+rollback(m)
+  val errors: Nat =applied(m,WORD16_MAX_VALUE)+applied(m,1)+rollback(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

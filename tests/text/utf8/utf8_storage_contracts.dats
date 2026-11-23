@@ -31,24 +31,24 @@ fun spans{n:nat}(t: !ScalarTextOf(n)): bool =
   scalar_start_is(t,4,8) andalso scalar_end_is(t,4,12) andalso
   scalar_start_is(t,5,12) andalso scalar_end_is(t,5,13) andalso
   scalar_start_is(t,6,13) andalso scalar_end_is(t,6,15)
-fun exact(b: !Buf): int = let val baseline=mem_live() in case+ text_decode(b,15) of
+fun exact(b: !Buf): Nat = let val baseline=mem_live() in case+ text_decode(b,15) of
   | ~InvalidTextSpan() => 1 | ~DecodedText(t) => let
     val ok=values(t) andalso spans(t) andalso ieq(isub(mem_live(),baseline),84)
     val ()=scalar_dispose(t)
   in if ok andalso ieq(mem_live(),baseline) then 0 else 1 end end
-fun invalid(b: !Buf,length: int): int = case+ text_decode(b,length) of
+fun invalid(b: !Buf,length: int): Nat = case+ text_decode(b,length) of
   | ~InvalidTextSpan() => 0 | ~DecodedText(t) => let val ()=scalar_dispose(t) in 1 end
-fun ended(b: !Buf,limit: int,offset: int): int = let val step=utf8_step(b,limit,offset) in
+fun ended(b: !Buf,limit: int,offset: int): Nat = let val step=utf8_step(b,limit,offset) in
   case+ step.kind of
   | Utf8End() => 0 | Utf8Scalar() => 1 | Utf8Malformed() => 1 end
-fun empty(b: !Buf): int = case+ text_decode(b,0) of
+fun empty(b: !Buf): Nat = case+ text_decode(b,0) of
   | ~InvalidTextSpan() => 1 | ~DecodedText(t) => let
     val ok=ieq(scalar_count(t),0) andalso ieq(scalar_errors(t),0)
     val ()=scalar_dispose(t)
   in if ok then 0 else 1 end
 implement utf8_test_storage() = let
   val b=sample()
-  val errors=exact(b)+empty(b)+invalid(b,~1)+invalid(b,16)+invalid(b,268435457)+
+  val errors: Nat =exact(b)+empty(b)+invalid(b,~1)+invalid(b,16)+invalid(b,268435457)+
     ended(b,15,~1)+ended(b,15,15)+ended(b,16,0)+ended(b,~1,0)
   val ()=buf_free(b)
 in errors end

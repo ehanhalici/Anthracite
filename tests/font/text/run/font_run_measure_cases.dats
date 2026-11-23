@@ -18,7 +18,7 @@ staload "data_font/private/font_run_work.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 fun position(advance: int): GlyphPosition = @{xAdvance=advance,yAdvance=0,xOffset=0,yOffset=0,
   attachment=AttachmentNone(),parent= ~1,anchorX=0,anchorY=0}
-fun basic(): int = let var errors: Nat=0 val p=position_test_run("0005 0006",errors)
+fun basic(): Nat = let var errors: Nat=0 val p=position_test_run("0005 0006",errors)
   val ()=position_test_set(p,1,position(700))
   val p=position_test_frozen(glyph_position_finish(p,PositionRTL()),errors)
   val extent=font_run_measure(p)

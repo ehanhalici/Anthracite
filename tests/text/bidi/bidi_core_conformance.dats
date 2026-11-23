@@ -11,7 +11,7 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
 #include "text/bidi/bidi_probe.hats"
 staload "data_text/bidi/bidi_status.sats"
-fun fixture_exhausted(): int = anth_die_int()
+fun fixture_exhausted(): Nat = anth_die_int()
 fun fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *); count end
 
 fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), input: !Buf, p: int, en: int, cps: !BufN(c), count: int(k)): [r:nat | r <= n+k] int(r) =
@@ -37,7 +37,7 @@ fun fixture(value: string): ScalarText = let
   val () = buf_free(input)
 in ScalarText(cps,starts,ends,count,0) end
 
-fun check_pair(map: !PropertyMap(2)): int = let
+fun check_pair(map: !PropertyMap(2)): Nat = let
   val text = fixture("0061 2067 05D0 2066 0062 2069 2069 05D1")
   val [wn:int] work = bidi_make(map,text)
   val () = bidi_match_isolates(work)
@@ -52,7 +52,7 @@ fun check_pair(map: !PropertyMap(2)): int = let
   val () = scalar_dispose(text)
 in if pairs andalso levels andalso ieq(base,0) then 0 else 1 end
 
-fun check_direction(map: !PropertyMap(2), value: string, expected: int): int = let
+fun check_direction(map: !PropertyMap(2), value: string, expected: int): Nat = let
   val text = fixture(value)
   val [wn:int] work = bidi_make(map,text)
   val () = bidi_match_isolates(work)
@@ -61,7 +61,7 @@ fun check_direction(map: !PropertyMap(2), value: string, expected: int): int = l
   val () = scalar_dispose(text)
 in if ieq(level,expected) then 0 else 1 end
 
-fun check_override(map: !PropertyMap(2)): int = let
+fun check_override(map: !PropertyMap(2)): Nat = let
   val text = fixture("202E 0061 2066 0062 2069 0063 202C 0064")
   val [wn:int] work = bidi_make(map,text)
   val () = bidi_match_isolates(work)
@@ -74,21 +74,21 @@ fun check_override(map: !PropertyMap(2)): int = let
   val () = scalar_dispose(text)
 in if classes andalso levels then 0 else 1 end
 
-fun check_properties(map: !PropertyMap(2)): int =
+fun check_properties(map: !PropertyMap(2)): Nat =
   if ieq(property_value(map,1424),1) andalso ieq(property_value(map,1564),2)
     andalso ieq(property_value(map,65),0) andalso ieq(property_value(map,8204),18) then 0 else 1
 
-fun check_all(map: !PropertyMap(2)): int =
+fun check_all(map: !PropertyMap(2)): Nat =
   check_pair(map) + check_override(map) + check_properties(map)
   + check_direction(map,"2067 05D0 2069 0061",0)
   + check_direction(map,"2067 05D0 0061",0)
   + check_direction(map,"2066 0061 2069 05D0",1)
 
-fun run(): int = case+ property_load(c_argv(1),BidiProperty()) of
+fun run(): Nat = case+ property_load(c_argv(1),BidiProperty()) of
   | ~PropertyRejected(error) => 1
   | ~PropertyLoaded(map) => let
       val before = mem_live()
-      val errors = check_all(map)
+      val errors: Nat = check_all(map)
       val balanced = if ieq(before,mem_live()) then 0 else 1
       val () = property_dispose(map)
       val () = println!("event=bidi_core_conformance errors=",errors)

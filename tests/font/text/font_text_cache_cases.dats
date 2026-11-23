@@ -4,13 +4,13 @@ staload "data_font/text/font_text_types.sats"
 staload "data_font/private/font_text_owner.sats"
 staload "core_runtime/event_repaint.sats"
 staload "core_platform/x11.sats"
-fun exhausted(): int = anth_die_int()
-fun links{n:nat} .<n>. (chain: !FontTextChain(n),acc: int): int = case+ chain of
+fun exhausted(): Nat = anth_die_int()
+fun links{n:nat} .<n>. (chain: !FontTextChain(n),acc: Nat): Nat = case+ chain of
   | FontTextEnd() => acc | FontTextLink(key,layout,px,tail) => links(tail,iadd(acc,1))
-fun count{b:bool}(slot: !option_vt(FontTextCache,b)): int = case+ slot of
+fun count{b:bool}(slot: !option_vt(FontTextCache,b)): Nat = case+ slot of
   | None_vt() => 0 | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache in links(tail,1) end
-fun entries(f: !Font): int = let val state=font_text_take(f)
-  val total=case+ state of | None_vt() => 0 | Some_vt(session) => let
+fun entries(f: !Font): Nat = let val state=font_text_take(f)
+  val total: Nat =case+ state of | None_vt() => 0 | Some_vt(session) => let
     val+ FontTextSession(assets,cache,primary,fallback,metrics)=session
   in count(cache) end
   val ()=font_text_put(f,state)
@@ -29,6 +29,6 @@ implement native_text_cache_cases(f) = let val before=entries(f) var b: Buf=buf_
   val ()=fill(3,f,b,0) val warm=entries(f)
   val ()=fill(3,f,b,0) val reused=entries(f)
   val ()=fill(160,f,b,0) val bounded=entries(f) val ()=buf_free(b)
-  val errors=if ige(warm,before) andalso ieq(warm,reused) andalso ieq(bounded,128) then 0 else 1
+  val errors: Nat =if ige(warm,before) andalso ieq(warm,reused) andalso ieq(bounded,128) then 0 else 1
   val ()=println!("event=native_text_cache errors=",(errors+(0))," entries=",bounded)
 in errors end

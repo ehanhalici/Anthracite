@@ -30,18 +30,18 @@ fun cluster{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n)): bool = let
 in h0 andalso h1 andalso ieq(first.start,0) andalso ieq(first.finish,2) andalso ieq(first.sourceStart,0) andalso ieq(first.sourceEnd,3)
   andalso ieq(last.start,2) andalso ieq(last.sourceStart,3) andalso ieq(last.sourceEnd,4)
   andalso ready(font_span_draw(f,r,layout,20.0,250.0,0xFFFFFFFFu)) end
-fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n),count: int): int = let
+fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n),count: int): Nat = let
   val+ FontSpanLayout(a,items,runs,rows,order,n,width,direction)=layout
   val ok=if ine(n,count) then false else if ieq(count,3) then alternating(f,r,layout) else cluster(f,r,layout)
   val ()=font_span_dispose(layout)
 in if ok then 0 else 1 end
-fun shaped(f: !Font,r: !Rend,assets: !NativeTextAssets,s: string,count: int): int = let val b=bytes(s)
-  val result=font_span_make(f,assets,b,buf_len(b),@{primary=91,fallback=92,scale= @{xPpem=16,yPpem=16}})
+fun shaped(f: !Font,r: !Rend,assets: !NativeTextAssets,s: string,count: int): Nat = let val b=bytes(s)
+  val result: Nat =font_span_make(f,assets,b,buf_len(b),@{primary=91,fallback=92,scale= @{xPpem=16,yPpem=16}})
   val ()=buf_free(b)
 in case+ result of | ~FontSpanRejected(error) => 1 | ~FontSpanAccepted(layout) => examined(f,r,layout,count) end
-fun loaded(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let
+fun loaded(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = let
   val primary=font_use_file(f,c_argv(1)) and fallback=font_use_fallback_file(f,c_argv(3)) val ()=font_set_px(f,16)
 in if primary andalso fallback then shaped(f,r,assets,"ABA",3)+shaped(f,r,assets,"A̸A",2) else 1 end
-implement native_span_partition_cases(r,assets) = let val f=font_open() val errors=loaded(f,r,assets)
+implement native_span_partition_cases(r,assets) = let val f=font_open() val errors: Nat =loaded(f,r,assets)
   val ()=font_free(f) val ()=println!("event=native_span_partition errors=",errors)
 in errors end

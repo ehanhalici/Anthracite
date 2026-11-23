@@ -19,7 +19,7 @@ fun input(): [n:nat] BufN(n) = let
   val b=bufn_make(16)
   val ()=bufn_set32(b,0,5) and ()=bufn_set32(b,1,6) and ()=bufn_set32(b,2,7)
 in b end
-fun noop(b: !Buf,mode: OtContextMode): int =
+fun noop(b: !Buf,mode: OtContextMode): Nat =
   case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),mode) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=input()
@@ -48,7 +48,7 @@ fun ignored_extra(): Nat = let
     in if r.matched then 1 else 0 end
   val ()=buf_free(b)
 in errors end
-fun priority(b: !Buf,expected: int,lookup: int): int =
+fun priority(b: !Buf,expected: int,lookup: int): Nat =
   case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=input()

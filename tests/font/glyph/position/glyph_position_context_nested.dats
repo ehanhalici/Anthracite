@@ -1,6 +1,6 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
 #include "support/test_errors.hats"
-fun layered(): int = let
+fun layered(): Nat = let
   var errors: Nat=0
   val b=position_context_fixture("0007 0000 0001 0008 0003 0002 0002 0012 0018 0001 0002 0000 0001 0001 0001 0005 0001 0001 0006",
     "0007 0000 0001 0008 0003 0001 0001 000C 0000 0002 0001 0001 0005",

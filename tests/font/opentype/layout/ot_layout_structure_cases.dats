@@ -20,29 +20,28 @@ val caps= @{classes=false,attachments=false,markSets=0}
 fun changed(at: int,value: int): Nat = let
   val b=layout_fixture()
   val ()=ot_fixture_put16(b,at,value)
-  val errors=layout_reject(b,ot_fixture_span(b),OtSubstitution(),caps)
+  val errors: Nat =layout_reject(b,ot_fixture_span(b),OtSubstitution(),caps)
   val ()=buf_free(b)
 in errors end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
-  if n = 0 then acc else cuts(n-1,b,iadd(length,1),iadd(acc,layout_reject(b,@{offset=8,length=length},OtSubstitution(),caps)))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: Nat): Nat =
+  if n = 0 then acc else cuts(n-1,b, (length+1), (acc+layout_reject(b,@{offset=8,length=length},OtSubstitution(),caps)))
 fun small(s: string): Nat = let val b=ot_fixture_words(s)
-  val errors=layout_accept(b,OtSubstitution(),caps)+layout_accept(b,OtPositioning(),caps)
+  val errors: Nat =layout_accept(b,OtSubstitution(),caps)+layout_accept(b,OtPositioning(),caps)
   val ()=buf_free(b) in errors end
-fun outside(b: !Buf): int =
+fun outside(b: !Buf): Nat =
   layout_reject(b,@{offset= ~1,length=172},OtSubstitution(),caps)+
   layout_reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},OtSubstitution(),caps)+
   layout_reject(b,@{offset=SIGNED_INT_MAX_VALUE,length=1},OtSubstitution(),caps)
 fun versions(): Nat = let
   val b=ot_fixture_words("0001 0001 000E 0010 0012 0000 0001 0000 0000 0000")
-  val errors=layout_reject(b,ot_fixture_span(b),OtSubstitution(),caps)
+  val errors: Nat =layout_reject(b,ot_fixture_span(b),OtSubstitution(),caps)
   val ()=buf_free(b)
 in errors+changed(0,2)+changed(2,2) end
 implement layout_test_structure() = let
   val b=layout_fixture()
   val room=airlock_int(isub(buf_len(b),8))
   val swept: int=if room >= 0 then cuts(room,b,0,0) else 1
-  val errors: Nat=iadd(iadd(layout_accept(b,OtSubstitution(),caps),layout_accept(b,OtPositioning(),caps)),
-    iadd(swept,outside(b)))
+  val errors: Nat=((layout_accept(b,OtSubstitution(),caps)+layout_accept(b,OtPositioning(),caps))+(swept+outside(b)))
   val ()=buf_free(b)
 in errors+versions()+small("0001 0000 000A 000C 000E 0000 0000 0000")+
   small("0001 0001 000E 0010 0012 0000 0000 0000 0000 0000")+

@@ -51,7 +51,7 @@ fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,p
       andalso ieq(v.core.sourceEnd,ot_fixture_read16(expected,at+4)) andalso ieq(v.core.cluster,ot_fixture_read16(expected,at+6))
       andalso ieq(node,ot_fixture_read16(expected,at+8)) andalso g0uint_eq_uint(v.core.mask,mask)
       andalso ieq(v.core.scalar,if ieq(i,2) then 1614 else 1576) andalso ieq(v.links.previous,previous)
-  in rows(left-1,run,expected,v.links.next,node,iadd(i,1),acc+test_miss(ok)) end
+  in rows(left-1,run,expected,v.links.next,node, (i+1),acc+test_miss(ok)) end
 fun check(run: !GlyphRun(1),words: string): Nat = let val expected=ot_fixture_words(words)
   val errors=rows(5,run,expected,0,~1,0,0)
   val meta=glyph_run_meta(run)

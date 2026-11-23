@@ -20,11 +20,11 @@ fun fill{c,n,i:nat} .<n>. (n: int(n),source: !BufN(c),expected: !Buf,i: int(i)):
     val ()=bufn_set(source,2*i+1,if edge then 168 else 142)
     val ()=ot_fixture_put16(expected,imul(i,2),if ieq(i,0) then 1 else if ieq(i,32767) then 4 else 0)
   in fill(n-1,source,expected,i+1) end else ()
-fun check(map: !PropertyMap(3),plan: !ArabicMaskPlan,source: !Buf,expected: !Buf): int =
+fun check(map: !PropertyMap(3),plan: !ArabicMaskPlan,source: !Buf,expected: !Buf): Nat =
   case+ text_decode(source,buf_len(source)) of
   | ~InvalidTextSpan() => 1 | ~DecodedText(text) => let
     val run=glyph_arabic_prepare(map,plan,@{before=BoundaryNone(),after=BoundaryNone()},arabic_test_nominal(text))
-    val errors=arabic_test_check(run,text,expected)
+    val errors: Nat =arabic_test_check(run,text,expected)
     val ()=glyph_run_dispose(run) and ()=scalar_dispose(text)
   in errors end
 implement arabic_test_stress(map,plan) = let
@@ -32,6 +32,6 @@ implement arabic_test_stress(map,plan) = let
   val ()=fill(WORD16_SIGN_BIT,source,expected,0)
   val source=buf_index_close(source)
   val ()=buf_fill(source) and ()=buf_fill(expected)
-  val errors=check(map,plan,source,expected)
+  val errors: Nat =check(map,plan,source,expected)
   val ()=buf_free(source) and ()=buf_free(expected)
 in errors end

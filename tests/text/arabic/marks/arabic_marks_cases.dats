@@ -1,15 +1,15 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
 #include "support/test_errors.hats"
-fun rows{c,n,i:nat} .<n>. (left: int(n),source: !ScalarText,want: !BufN(c),index: int(i),acc: int): int =
+fun rows{c,n,i:nat} .<n>. (left: int(n),source: !ScalarText,want: !BufN(c),index: int(i),acc: Nat): Nat =
   if left = 0 then acc else if 8*index+8 <= bufn_capacity(want) then let val original=bufn_get32(want,2*index+1)
     val ok=scalar_value_is(source,index,bufn_get32(want,2*index))
-      andalso scalar_start_is(source,index,imul(original,4)) andalso scalar_end_is(source,index,imul(iadd(original,1),4))
-  in rows(left-1,source,want,index+1,(acc+test_miss(ok))) end else iadd(acc,1)
+      andalso scalar_start_is(source,index,imul(original,4)) andalso scalar_end_is(source,index,imul((original+1),4))
+  in rows(left-1,source,want,index+1, (acc+test_miss(ok))) end else (acc+1)
 implement marks_test_case(data,mcm,words,want) = let
   val source=marks_test_source(words) val expected=marks_test_words(want) val count=idiv(buf_len(expected),8) val [w:int] wanted=buf_index_open(expected)
-  val errors=case+ arabic_marks_apply(data,mcm,source) of | ~ArabicMarksRejected(e) => 1
+  val errors: Nat =case+ arabic_marks_apply(data,mcm,source) of | ~ArabicMarksRejected(e) => 1
     | ~ArabicMarksReady(result) => let
-      val errors=(if ieq(count,scalar_count(result)) then (let val n=airlock_int(count) in if n >= 0 then rows(n,result,wanted,0,0) else 1 end) else 1): int
+      val errors: Nat =(if ieq(count,scalar_count(result)) then (let val n=airlock_int(count) in if n >= 0 then rows(n,result,wanted,0,0) else 1 end) else 1): int
       val ()=scalar_dispose(result) in errors end
   val ()=scalar_dispose(source) and ()=bufn_free(wanted)
 in errors end

@@ -17,55 +17,55 @@ fun expected(index: int,gid: int): bool =
   if ieq(index,0) then ieq(gid,1) orelse ieq(gid,3) orelse ieq(gid,5)
   else if ieq(index,1) then ige(gid,3) andalso ile(gid,6) else false
 
-fun compare {n:nat} .<n>. (n: int(n),b: !Buf,sets: !GdefMarkSets,gid: int,errors: Nat): int =
+fun compare {n:nat} .<n>. (n: int(n),b: !Buf,sets: !GdefMarkSets,gid: int,errors: Nat): Nat =
   if n = 0 then errors else let
     val a=gdef_mark_contains(b,sets,0,gid)=expected(0,gid)
     val c=gdef_mark_contains(b,sets,1,gid)=expected(1,gid)
     val d=not(gdef_mark_contains(b,sets,~1,gid) orelse gdef_mark_contains(b,sets,2,gid))
-  in compare(n-1,b,sets,iadd(gid,1),(errors+test_miss(a andalso c andalso d))) end
+  in compare(n-1,b,sets, (gid+1), (errors+test_miss(a andalso c andalso d))) end
 
-fun parsed(b: !Buf,h: GdefHeaderInfo): int = case+ gdef_marks_parse(b,h,16) of
+fun parsed(b: !Buf,h: GdefHeaderInfo): Nat = case+ gdef_marks_parse(b,h,16) of
   | ~GdefMarksRejected(e) => 1
   | ~GdefMarksAccepted(sets) => let
     val count=gdef_mark_set_count(sets)
-    val errors=compare(18,b,sets,~1,0)
+    val errors: Nat =compare(18,b,sets,~1,0)
     val ()=gdef_marks_dispose(sets)
   in (errors+test_miss(ieq(count,2))) end
 
-fun valid(): int = let
+fun valid(): Nat = let
   val b=fixture()
-  val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
+  val errors: Nat =case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => parsed(b,h)
   val ()=buf_free(b)
 in errors end
 
-fun rejected(b: !Buf): int = case+ gdef_header_parse(b,ot_fixture_span(b)) of
+fun rejected(b: !Buf): Nat = case+ gdef_header_parse(b,ot_fixture_span(b)) of
   | ~GdefHeaderRejected(e) => 0 | ~GdefHeaderAccepted(h) => case+ gdef_marks_parse(b,h,16) of
     | ~GdefMarksRejected(e) => 0
     | ~GdefMarksAccepted(sets) => let val ()=gdef_marks_dispose(sets) in 1 end
 
-fun truncated {n:nat} .<n>. (n: int(n),b: !Buf,length: int,errors: Nat): int =
+fun truncated {n:nat} .<n>. (n: int(n),b: !Buf,length: int,errors: Nat): Nat =
   if n = 0 then errors else let
-    val sized=buf_set_len_checked(b,iadd(8,length))
+    val sized=buf_set_len_checked(b, (8+length))
     val next=if sized then rejected(b) else 1
-  in truncated(n-1,b,iadd(length,1),(errors+(next))) end
+  in truncated(n-1,b, (length+1), (errors+(next))) end
 
-fun prefixes(): int = let
+fun prefixes(): Nat = let
   val b=fixture()
-  val errors=truncated(46,b,0,0)
+  val errors: Nat =truncated(46,b,0,0)
   val ()=buf_free(b)
 in errors end
 
-fun invalid(at: int,value: int): int = let
+fun invalid(at: int,value: int): Nat = let
   val b=fixture()
   val ()=ot_fixture_put16(b,at,value)
-  val errors=rejected(b)
+  val errors: Nat =rejected(b)
   val ()=buf_free(b)
 in errors end
 
-fun empty(): int = let
+fun empty(): Nat = let
   val b=ot_fixture_words("0001 0000 0000 0000 0000 0000")
-  val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
+  val errors: Nat =case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => case+ gdef_marks_parse(b,h,16) of
       | ~GdefMarksRejected(e) => 1 | ~GdefMarksAccepted(sets) => let
         val equal=ieq(gdef_mark_set_count(sets),0) andalso not(gdef_mark_contains(b,sets,0,1))

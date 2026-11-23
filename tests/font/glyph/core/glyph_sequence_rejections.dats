@@ -22,7 +22,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
-fun status_code(s: GlyphPassStatus): int = case+ s of
+fun status_code(s: GlyphPassStatus): Nat = case+ s of
   | GlyphPassApplied() => 0 | GlyphPassDomain() => 1 | GlyphPassReference() => 2 | GlyphPassCapacity() => 3
 fun rejected(result: GlyphPassResult(1),expected: int,live: int,used: int): Nat = let
   val+ ~GlyphPassResult(run,status,visited,matches)=result
@@ -31,7 +31,7 @@ fun rejected(result: GlyphPassResult(1),expected: int,live: int,used: int): Nat 
     andalso ieq(meta.live,live) andalso ieq(meta.used,used) andalso ieq(first.core.glyph,10)
   val ()=glyph_run_dispose(run)
 in if ok then 0 else 1 end
-fun foreign(b: !Buf,t: !OtSequenceLookup(2)): int = let var errors: Nat=0
+fun foreign(b: !Buf,t: !OtSequenceLookup(2)): Nat = let var errors: Nat=0
   val wrong=seq_test_metadata(b,4,128)
   val ()=errors := errors+rejected(glyph_pass_multiple(b,t,wrong,seq_test_nominal(128,10,2,errors),
     @{kind=GlyphAll(),mask=0u}),1,2,2)
@@ -41,20 +41,20 @@ fun foreign(b: !Buf,t: !OtSequenceLookup(2)): int = let var errors: Nat=0
     @{kind=GlyphAll(),mask=0u}),1,2,2)
   val ()=glyph_metadata_dispose(mismatch)
 in errors end
-fun associated(b: !Buf,t: !OtSequenceLookup(2),m: !GlyphMetadata): int = let var errors: Nat=0
+fun associated(b: !Buf,t: !OtSequenceLookup(2),m: !GlyphMetadata): Nat = let var errors: Nat=0
   val ids=run_test_nodes(0,1)
   val input=run_test_take(glyph_run_ligate(seq_test_nominal(128,10,2,errors),ids,2,10),run_test_updated,errors)
   val ()=errors := errors+rejected(glyph_pass_multiple(b,t,m,input,@{kind=GlyphAll(),mask=0u}),2,1,2)
   val ()=bufn_free(ids)
 in errors end
-fun dependencies(b: !Buf): int = let var errors: Nat=0
+fun dependencies(b: !Buf): Nat = let var errors: Nat=0
   val ()=ot_fixture_put16(b,2,8)
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
   val ()=errors := errors+rejected(glyph_pass_multiple(b,t,m,seq_test_nominal(128,10,2,errors),
     @{kind=GlyphAll(),mask=0u}),2,2,2)
   val ()=ot_sequence_lookup_dispose(t) and ()=glyph_metadata_dispose(m)
 in errors end
-fun single_association(b: !Buf,m: !GlyphMetadata): int = let var errors: Nat=0
+fun single_association(b: !Buf,m: !GlyphMetadata): Nat = let var errors: Nat=0
   val ()=ot_fixture_put16(b,24,1)
   val t=seq_test_table(b,GsubMultiple()) and ids=run_test_nodes(0,1)
   val input=run_test_take(glyph_run_ligate(seq_test_nominal(128,10,2,errors),ids,2,10),run_test_updated,errors)
@@ -67,7 +67,7 @@ fun single_association(b: !Buf,m: !GlyphMetadata): int = let var errors: Nat=0
 in errors end
 implement seq_test_rejections() = let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
-  val errors=foreign(b,t)+associated(b,t,m)
+  val errors: Nat =foreign(b,t)+associated(b,t,m)
   val ()=ot_sequence_lookup_dispose(t)
   val retained=single_association(b,m)
   val ()=glyph_metadata_dispose(m)

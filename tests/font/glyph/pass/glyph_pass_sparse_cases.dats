@@ -21,7 +21,7 @@ fun sparse(errors: &Nat >> _): GlyphRun(1) = let
   val run=run_test_take(glyph_run_ligate(expanded,nodes,2,22),run_test_updated,errors)
   val ()=bufn_free(outputs) and ()=bufn_free(nodes)
 in run end
-fun inspect(run: !GlyphRun(1)): int = let
+fun inspect(run: !GlyphRun(1)): Nat = let
   val a=glyph_run_query(run,0) and b=glyph_run_query(run,4)
   val c=glyph_run_query(run,1) and d=glyph_run_query(run,2)
   val dead=glyph_run_query(run,3)

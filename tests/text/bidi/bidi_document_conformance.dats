@@ -30,7 +30,7 @@ fun fixture(value: string): ScalarText = let
   val () = buf_free(source)
 in text end
 
-fun paragraph_checks {d:nat}(document: !BidiDocumentOf(d)): int = let
+fun paragraph_checks {d:nat}(document: !BidiDocumentOf(d)): Nat = let
   val valid = ieq(bidi_document_count(document),12)
     andalso ieq(probe_doc_end(document,0),4)
     andalso ieq(probe_doc_end(document,4),11)
@@ -40,18 +40,18 @@ fun paragraph_checks {d:nat}(document: !BidiDocumentOf(d)): int = let
     andalso ieq(probe_doc_base(document,11),1)
 in if valid then 0 else 1 end
 
-fun check_paragraphs(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
+fun check_paragraphs(map: !PropertyMap(2), brackets: !BidiBrackets): Nat = let
   val text = fixture("05D0 0020 000D 000A 0061 0020 2067 05D1 2069 0020 000A 05D2")
-  val errors = case+ bidi_document_make(map,text,brackets,AutoLtr()) of
+  val errors: Nat = case+ bidi_document_make(map,text,brackets,AutoLtr()) of
     | ~DocumentRejected() => 1
     | ~DocumentBuilt(document) => let
-        val errors = paragraph_checks(document)
+        val errors: Nat = paragraph_checks(document)
         val () = bidi_document_dispose(document)
       in errors end
   val () = scalar_dispose(text)
 in errors end
 
-fun wrap_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: !ScalarTextOf(k)): int =
+fun wrap_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: !ScalarTextOf(k)): Nat =
   case+ bidi_document_line(document,map,text,0,4) of
   | ~LineRejected() => 1
   | ~LineOrdered(order) => let
@@ -61,18 +61,18 @@ fun wrap_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: 
       val () = bidi_order_dispose(order)
     in if valid then 0 else 1 end
 
-fun check_wrap(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
+fun check_wrap(map: !PropertyMap(2), brackets: !BidiBrackets): Nat = let
   val text = fixture("0061 0020 05D0 0020 05D1 0020")
-  val errors = case+ bidi_document_make(map,text,brackets,AutoLtr()) of
+  val errors: Nat = case+ bidi_document_make(map,text,brackets,AutoLtr()) of
     | ~DocumentRejected() => 1
     | ~DocumentBuilt(document) => let
-        val errors = wrap_line(document,map,text)
+        val errors: Nat = wrap_line(document,map,text)
         val () = bidi_document_dispose(document)
       in errors end
   val () = scalar_dispose(text)
 in errors end
 
-fun offset_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: !ScalarTextOf(k)): int =
+fun offset_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: !ScalarTextOf(k)): Nat =
   case+ bidi_document_line(document,map,text,1,6) of
   | ~LineRejected() => 1
   | ~LineOrdered(order) => let
@@ -82,18 +82,18 @@ fun offset_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text
       val () = bidi_order_dispose(order)
     in if valid then 0 else 1 end
 
-fun check_offset(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
+fun check_offset(map: !PropertyMap(2), brackets: !BidiBrackets): Nat = let
   val text = fixture("000A 0061 0028 0062 0029 0331")
-  val errors = case+ bidi_document_make(map,text,brackets,ForceRtl()) of
+  val errors: Nat = case+ bidi_document_make(map,text,brackets,ForceRtl()) of
     | ~DocumentRejected() => 1
     | ~DocumentBuilt(document) => let
-        val errors = offset_line(document,map,text)
+        val errors: Nat = offset_line(document,map,text)
         val () = bidi_document_dispose(document)
       in errors end
   val () = scalar_dispose(text)
 in errors end
 
-fun empty_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: !ScalarTextOf(k)): int =
+fun empty_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: !ScalarTextOf(k)): Nat =
   case+ bidi_document_line(document,map,text,0,0) of
   | ~LineRejected() => 1
   | ~LineOrdered(order) => let
@@ -101,12 +101,12 @@ fun empty_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text:
       val () = bidi_order_dispose(order)
     in if valid then 0 else 1 end
 
-fun check_empty(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
+fun check_empty(map: !PropertyMap(2), brackets: !BidiBrackets): Nat = let
   val text = fixture("")
-  val errors = case+ bidi_document_make(map,text,brackets,AutoRtl()) of
+  val errors: Nat = case+ bidi_document_make(map,text,brackets,AutoRtl()) of
     | ~DocumentRejected() => 1
     | ~DocumentBuilt(document) => let
-        val errors = empty_line(document,map,text)
+        val errors: Nat = empty_line(document,map,text)
         val () = bidi_document_dispose(document)
       in errors end
   val () = scalar_dispose(text)
@@ -121,7 +121,7 @@ fun root_sequence{n:nat}(runs: !BidiRunsOf(n),n: int(n)): bool =
         val () = bidi_sequence_dispose(seq)
       in valid end) else false
 
-fun check_run_storage(map: !PropertyMap(2)): int = let
+fun check_run_storage(map: !PropertyMap(2)): Nat = let
   val text = fixture("0061 202B 05D0 202C 0062")
   val [wn:int] work = bidi_make(map,text)
   val () = bidi_match_isolates(work)
@@ -135,22 +135,22 @@ fun check_run_storage(map: !PropertyMap(2)): int = let
   val () = scalar_dispose(text)
 in if valid then 0 else 1 end
 
-fun check_all(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
+fun check_all(map: !PropertyMap(2), brackets: !BidiBrackets): Nat = let
   val before = mem_live()
-  val errors = check_paragraphs(map,brackets) + check_wrap(map,brackets)
+  val errors: Nat = check_paragraphs(map,brackets) + check_wrap(map,brackets)
     + check_offset(map,brackets) + check_empty(map,brackets) + check_run_storage(map)
   val () = println!("event=bidi_document_conformance errors=",errors)
 in (errors+(if ieq(before,mem_live()) then 0 else 1)) end
 
-fun with_brackets(map: !PropertyMap(2)): int = case+ bidi_brackets_load(c_argv(2)) of
+fun with_brackets(map: !PropertyMap(2)): Nat = case+ bidi_brackets_load(c_argv(2)) of
   | ~BracketsRejected(error) => 1
   | ~BracketsLoaded(brackets) => let
-      val errors = check_all(map,brackets)
+      val errors: Nat = check_all(map,brackets)
       val () = bidi_brackets_dispose(brackets)
     in errors end
 
-fun run(): int = case+ property_load(c_argv(1),BidiProperty()) of
+fun run(): Nat = case+ property_load(c_argv(1),BidiProperty()) of
   | ~PropertyRejected(error) => 1
-  | ~PropertyLoaded(map) => let val errors = with_brackets(map) val () = property_dispose(map) in errors end
+  | ~PropertyLoaded(map) => let val errors: Nat = with_brackets(map) val () = property_dispose(map) in errors end
 
 implement main0() = if ine(c_argc(),3) then exit(2) else if igt(run(),0) then exit(1) else ()

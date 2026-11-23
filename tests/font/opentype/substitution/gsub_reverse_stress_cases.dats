@@ -19,7 +19,7 @@ staload "font/opentype/substitution/gsub_reverse_contracts.sats"
 
 fun offsets {n:nat} .<n>. (n: int(n),b: !Buf,at: int): void =
   if n = 0 then () else let val ()=fixture_put16(b,at,65534) in
-    offsets(n-1,b,iadd(at,2)) end
+    offsets(n-1,b, (at+2)) end
 fun fixture(): Buf = let
   val b=buf_make(65548)
   val ()=fixture_put16(b,8,1) and ()=fixture_put16(b,10,65534)
@@ -32,7 +32,7 @@ fun fixture(): Buf = let
   val ()=buf_fill(b)
 in b end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 4 then bufn_set32(b,0,1) else ()
-fun parsed(b: !Buf): int = case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of
+fun parsed(b: !Buf): Nat = case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of
   | ~ReverseRejected(e) => 1 | ~ReverseAccepted(t) => let
     val input=bufn_make(131048)
     val r=gsub_reverse_match(b,t,input,32762,32761)
@@ -43,6 +43,6 @@ fun parsed(b: !Buf): int = case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of
   in if ok then 0 else 1 end
 implement reverse_test_stress() = let
   val b=fixture()
-  val errors=parsed(b)
+  val errors: Nat =parsed(b)
   val ()=buf_free(b)
 in errors end

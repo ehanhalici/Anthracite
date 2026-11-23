@@ -15,20 +15,20 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
-fun reject(b: !Buf,s: OtSpan,glyphs: int): int = case+ gpos_pair_parse(b,s,glyphs) of
+fun reject(b: !Buf,s: OtSpan,glyphs: int): Nat = case+ gpos_pair_parse(b,s,glyphs) of
   | ~PairRejected(e) => 0 | ~PairAccepted(t) => let val ()=gpos_pair_dispose(t) in 1 end
-fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int,acc: int): int =
-  if n = 0 then acc else cuts(n-1,b,iadd(len,1),iadd(acc,reject(b,@{offset=8,length=len},10)))
+fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int,acc: Nat): Nat =
+  if n = 0 then acc else cuts(n-1,b, (len+1), (acc+reject(b,@{offset=8,length=len},10)))
 (* A fixture shorter than its 8-byte header is itself a test fault: counted as one error, never clamped. *)
-fun truncations(b: !Buf): int = let val n=airlock_int(isub(buf_len(b),8)) in
+fun truncations(b: !Buf): Nat = let val n=airlock_int(isub(buf_len(b),8)) in
   if n >= 0 then cuts(n,b,0,0) else 1 end
 fun truncated(which: PairFixture): Nat = let val b=gpos_pair_fixture(which)
-  val errors=truncations(b) val ()=buf_free(b) in errors end
+  val errors: Nat =truncations(b) val ()=buf_free(b) in errors end
 fun change(which: PairFixture,at: int,value: int): Nat = let val b=gpos_pair_fixture(which)
   val ()=ot_fixture_put16(b,at,value)
-  val errors=reject(b,ot_fixture_span(b),10) val ()=buf_free(b) in errors end
-fun domains(): int = let val b=gpos_pair_fixture(GlyphPairs())
-  val errors=reject(b,ot_fixture_span(b),0)+reject(b,ot_fixture_span(b),WORD16_MODULUS)+
+  val errors: Nat =reject(b,ot_fixture_span(b),10) val ()=buf_free(b) in errors end
+fun domains(): Nat = let val b=gpos_pair_fixture(GlyphPairs())
+  val errors: Nat =reject(b,ot_fixture_span(b),0)+reject(b,ot_fixture_span(b),WORD16_MODULUS)+
     reject(b,@{offset= ~1,length=20},10)+reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},10)
   val ()=buf_free(b)
 in errors end

@@ -22,15 +22,15 @@ fun fixture(): Buf = let
   val ()=ot_fixture_put16(b,65534,2) and ()=ot_fixture_put16(b,WORD16_MODULUS,1)
   val ()=ot_fixture_put16(b,65538,0) and ()=ot_fixture_put16(b,65540,16381)
 in b end
-fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposCursive,i: int,acc: int): int =
+fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposCursive,i: int,acc: Nat): Nat =
   if n = 0 then acc else let val r=gpos_cursive_query(b,t,i)
     val entry=case+ r.entry.kind of | AnchorMissing() => true | AnchorPresent() => false
     val exit=case+ r.exit.kind of | AnchorMissing() => true | AnchorPresent() => false
-    val errors=if r.matched andalso entry andalso exit then 0 else 1
-  in queries(n-1,b,t,iadd(i,1),iadd(acc,errors)) end
+    val errors: Nat =if r.matched andalso entry andalso exit then 0 else 1
+  in queries(n-1,b,t, (i+1), (acc+errors)) end
 implement gpos_cursive_test_stress() = let val b=fixture()
-  val errors=case+ gpos_cursive_parse(b,ot_fixture_span(b),16382) of
-    | ~CursiveRejected(e) => 1 | ~CursiveAccepted(t) => let val errors=queries(16382,b,t,0,0)
+  val errors: Nat =case+ gpos_cursive_parse(b,ot_fixture_span(b),16382) of
+    | ~CursiveRejected(e) => 1 | ~CursiveAccepted(t) => let val errors: Nat =queries(16382,b,t,0,0)
       val ()=gpos_cursive_dispose(t) in errors end
   val ()=buf_free(b)
 in errors end

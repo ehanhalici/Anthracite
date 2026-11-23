@@ -2,7 +2,7 @@
 #include "support/test_errors.hats"
 fun rejected(s: GlyphPassStatus): bool = case+ s of | GlyphPassCapacity() => true
   | GlyphPassReference() => true | GlyphPassDomain() => false | GlyphPassApplied() => false
-fun append(arena: &GlyphContextArena >> GlyphContextArena): int = let var remaining: int=4
+fun append(arena: &GlyphContextArena >> GlyphContextArena): Nat = let var remaining: int=4
   val a=glyph_context_arena_append(arena,2,remaining)
   val c=glyph_context_arena_append(arena,3,remaining)
   val overflow=glyph_context_arena_append(arena,4,remaining)
@@ -15,7 +15,7 @@ fun append(arena: &GlyphContextArena >> GlyphContextArena): int = let var remain
   val ok=reverse_pass_ready(a.status) andalso reverse_pass_ready(c.status)
     andalso reverse_pass_ready(first.status) andalso reverse_pass_ready(second.status) andalso rejected(overflow.status) andalso rejected(badIndex.status) andalso rejected(limited.status)
 in if ok then 0 else 1 end
-fun reference(arena: &GlyphContextArena >> GlyphContextArena): int = let var errors: Nat=0 and remaining: int=32
+fun reference(arena: &GlyphContextArena >> GlyphContextArena): Nat = let var errors: Nat=0 and remaining: int=32
   val r=reverse_pass_run(2,errors)
   val+ GlyphRun(phase,meta,s)=r
   val bad=glyph_context_arena_rebase(arena,@{head=0,tail=1,count=SIGNED_INT_MAX_VALUE},s,meta,@{node=0,first=0,added=0},remaining)
@@ -25,7 +25,7 @@ fun reference(arena: &GlyphContextArena >> GlyphContextArena): int = let var err
   val ()=glyph_run_dispose(r)
 in (errors+test_miss(linked andalso rejected(bad.status) andalso rejected(insert.status) andalso rejected(cycle.status))) end
 implement context_arena_rejections() = let var arena: GlyphContextArena=glyph_context_arena_make(2)
-  val errors=append(arena)+reference(arena)
+  val errors: Nat =append(arena)+reference(arena)
   val ()=glyph_context_arena_reset(arena)
   var remaining: int=1
   val first=glyph_context_arena_append(arena,9,remaining)

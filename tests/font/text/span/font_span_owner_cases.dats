@@ -16,7 +16,7 @@ fun owner_part{n:nat}(layout: !FontSpanLayoutOf(n),index: int): @(bool,FontSpanP
   val+ FontSpanLayout(a,items,runs,rows,order,count,width,direction)=layout val k=airlock_int(index)
   val none: FontSpanPart= @{kind=SpanSkipPart(),start=0,finish=0,sourceStart=0,sourceEnd=0,level=0,width=0,x=0}
 in if k < 0 then @(false,none) else if k >= count then @(false,none) else @(true,font_span_part_at(layout,k)) end
-fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
+fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): Nat = let
   val @(h0,first)=owner_part(layout,0) val @(h1,second)=owner_part(layout,1)
   val ok=h0 andalso h1 andalso ieq(font_span_width(layout),3259) andalso ieq(first.x,0) andalso ieq(second.x,2468)
     andalso ieq(first.sourceStart,0) andalso ieq(first.sourceEnd,8)
@@ -24,22 +24,22 @@ fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
     andalso ieq(font_span_direction(layout),0) andalso ready(font_span_draw(f,r,layout,20.0,40.0,0xFFFFFFFFu))
   val ()=font_span_dispose(layout)
 in if ok then 0 else 1 end
-fun mixed(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let val source=bytes("Ş İ بَّ")
-  val result=font_span_make(f,assets,source,buf_len(source),@{primary=61,fallback=62,scale= @{xPpem=16,yPpem=16}})
+fun mixed(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = let val source=bytes("Ş İ بَّ")
+  val result: Nat =font_span_make(f,assets,source,buf_len(source),@{primary=61,fallback=62,scale= @{xPpem=16,yPpem=16}})
   val ()=buf_free(source)
 in case+ result of | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => examined(f,r,layout) end
-fun empty_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
+fun empty_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): Nat = let
   val ok=ieq(font_span_width(layout),0) andalso ready(font_span_draw(f,r,layout,20.0,40.0,0xFFFFFFFFu))
   val ()=font_span_dispose(layout) in if ok then 0 else 1 end
-fun empty(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let val source=buf_make(0)
-  val errors=case+ font_span_make(f,assets,source,0,@{primary=61,fallback=62,scale= @{xPpem=16,yPpem=16}}) of
+fun empty(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = let val source=buf_make(0)
+  val errors: Nat =case+ font_span_make(f,assets,source,0,@{primary=61,fallback=62,scale= @{xPpem=16,yPpem=16}}) of
     | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => empty_checked(f,r,layout)
   val ()=buf_free(source)
 in errors end
-fun initialized(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let
+fun initialized(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = let
   val loaded=font_use_file(f,c_argv(3)) and fb=font_use_fallback_file(f,c_argv(4)) val ()=font_set_px(f,16)
 in if loaded andalso fb then mixed(f,r,assets)+empty(f,r,assets) else 1 end
 implement native_span_cases(r,assets) = let val f=font_open()
-  val errors=initialized(f,r,assets)
+  val errors: Nat =initialized(f,r,assets)
   val ()=font_free(f) val ()=println!("event=native_span_owner errors=",errors)
 in errors end

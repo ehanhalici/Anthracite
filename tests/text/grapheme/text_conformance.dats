@@ -92,7 +92,7 @@ in errors end
 
 fun source_cases(): int = let
   val before = mem_live()
-  val errors = iadd(span_case(),long_case())
+  val errors = (span_case()+long_case())
 in (errors+(if ieq(before,mem_live()) then 0 else 1)) end
 
 typedef conformance_summary = @{errors=int,cases=int}
@@ -103,20 +103,20 @@ fun check_sequence {fuel:nat} .<fuel>. (
 ): int =
   if fuel = 0 then (errors+(1)) else let
     val marker = text_skip_space(source,pos,en)
-    val expected = text_token_is(source,marker,iadd(marker,2),"÷")
-    var p: int = text_skip_space(source,iadd(marker,2),en)
+    val expected = text_token_is(source,marker, (marker+2),"÷")
+    var p: int = text_skip_space(source, (marker+2),en)
   in
-    if ige(p,en) orelse text_token_is(source,p,iadd(p,1),"#") then (errors+test_miss(expected))
+    if ige(p,en) orelse text_token_is(source,p, (p+1),"#") then (errors+test_miss(expected))
     else let
       val cp = text_hex(source,p,en)
       val step = grapheme_step(db,state,cp)
       val mismatch = if step.boundary = expected then 0 else 1
-    in check_sequence(fuel-1,db,source,p,en,step.state,(errors+(mismatch))) end
+    in check_sequence(fuel-1,db,source,p,en,step.state, (errors+(mismatch))) end
   end
 
 fun check_line(db: !UnicodeDb, source: !Buf, pos: int, en: int, line: int): int =
-  if ige(pos,en) orelse text_token_is(source,pos,iadd(pos,1),"#") then 0 else let
-    val errors = (let val fuel = airlock_int(iadd(isub(en,pos),1)) in
+  if ige(pos,en) orelse text_token_is(source,pos, (pos+1),"#") then 0 else let
+    val errors = (let val fuel = airlock_int((isub(en,pos)+1)) in
       if fuel >= 0 then check_sequence(fuel,db,source,pos,en,grapheme_initial(),0) else 1 end): int
     val () = if igt(errors,0) then println!("event=grapheme_mismatch line=",line," count=",errors) else ()
   in errors end
@@ -128,10 +128,10 @@ fun check_lines {fuel:nat} .<fuel>. (
     val finish = text_line_end(source,pos,en)
     val start = text_skip_space(source,pos,finish)
     val failed = check_line(db,source,start,finish,line)
-    val cases = if ilt(start,finish) andalso not(text_token_is(source,start,iadd(start,1),"#")) then 1 else 0
-    val next = @{errors=iadd(summary.errors,failed),cases=iadd(summary.cases,cases)}
-  in check_lines(fuel-1,db,source,iadd(finish,1),en,iadd(line,1),next) end
-  else @{errors=iadd(summary.errors,1),cases=summary.cases}
+    val cases = if ilt(start,finish) andalso not(text_token_is(source,start, (start+1),"#")) then 1 else 0
+    val next = @{errors=(summary.errors+failed),cases=(summary.cases+cases)}
+  in check_lines(fuel-1,db,source, (finish+1),en, (line+1),next) end
+  else @{errors=(summary.errors+1),cases=summary.cases}
 
 fun check_file(db: !UnicodeDb, path: string): conformance_summary =
   case+ text_file_read(path) of
@@ -153,7 +153,7 @@ fun run(): int = case+ unicode_load(c_argv(1)) of
       val count_error = if ieq(summary.cases,853) then 0 else 1
       val () = println!("event=text_conformance grapheme_cases=",summary.cases,
         " grapheme_errors=",summary.errors," utf8_errors=",malformed," source_errors=",spans)
-    in iadd(iadd(summary.errors,malformed),iadd(spans,count_error)) end
+    in ((summary.errors+malformed)+(spans+count_error)) end
 
 implement main0() =
   if ine(c_argc(),3) then exit(2) else if igt(run(),0) then exit(1) else ()

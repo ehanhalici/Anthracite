@@ -23,9 +23,9 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
 (* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
-fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
+fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): Nat = let val w=v and k=airlock_int(i) in
   if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
-fun multiple(b: !Buf): int = let val t=seq_test_table(b,GsubMultiple())
+fun multiple(b: !Buf): Nat = let val t=seq_test_table(b,GsubMultiple())
   val a=ot_multiple_lookup_query(b,t,10) and c=ot_multiple_lookup_query(b,t,11)
   val missing=ot_multiple_lookup_query(b,t,128) and negative=ot_multiple_lookup_query(b,t,~1)
   val ok=a.matched andalso ieq(a.count,3) andalso ieq(seq_glyph(b,a,0),11)
@@ -34,18 +34,18 @@ fun multiple(b: !Buf): int = let val t=seq_test_table(b,GsubMultiple())
     andalso not(missing.matched orelse negative.matched)
   val ()=ot_sequence_lookup_dispose(t)
 in if ok then 0 else 1 end
-fun reject{kind:int}(b: !Buf,s: OtSpan,d: GsubSequenceDomain(kind)): int =
+fun reject{kind:int}(b: !Buf,s: OtSpan,d: GsubSequenceDomain(kind)): Nat =
   case+ ot_sequence_lookup_parse(b,s,128,d) of
   | ~SequenceLookupRejected(e) => 0 | ~SequenceLookupAccepted(t) => let val ()=ot_sequence_lookup_dispose(t) in 1 end
-fun cuts{n:nat} .<n>. (left: int(n),b: !Buf,i: int,acc: int): int =
-  if left = 0 then acc else cuts(left-1,b,iadd(i,1),iadd(acc,reject(b,@{offset=8,length=i},GsubMultiple())))
+fun cuts{n:nat} .<n>. (left: int(n),b: !Buf,i: int,acc: Nat): Nat =
+  if left = 0 then acc else cuts(left-1,b, (i+1), (acc+reject(b,@{offset=8,length=i},GsubMultiple())))
 fun changed(at: int,value: int): Nat = let val b=seq_test_fixture()
   val ()=ot_fixture_put16(b,at,value)
-  val errors=reject(b,ot_fixture_span(b),GsubMultiple()) val ()=buf_free(b)
+  val errors: Nat =reject(b,ot_fixture_span(b),GsubMultiple()) val ()=buf_free(b)
 in errors end
 fun extended(): Nat = let
   val b=ot_fixture_words("0007 0000 0002 000A 0028 0001 0002 0000 0008 0001 0008 0001 000E 0001 0001 000A 0003 000B 0000 000B 0001 0002 0000 0008 0001 0008 0001 000E 0001 0001 000B 0002 000C 000D")
-  val errors=multiple(b)
+  val errors: Nat =multiple(b)
   val ()=ot_fixture_put16(b,42,3)
   val mixed=reject(b,ot_fixture_span(b),GsubMultiple())
   val ()=ot_fixture_put16(b,12,3)
@@ -55,6 +55,6 @@ in errors+mixed+other end
 implement seq_test_cache() = let val b=seq_test_fixture()
   val cut_n=airlock_int(isub(buf_len(b),8))
   val cut_e=(if cut_n >= 0 then cuts(cut_n,b,0,0) else 1): int
-  val errors=iadd(iadd(multiple(b),cut_e),reject(b,ot_fixture_span(b),GsubAlternate()))
+  val errors: Nat =((multiple(b)+cut_e)+reject(b,ot_fixture_span(b),GsubAlternate()))
   val ()=buf_free(b)
 in errors+extended()+changed(2,32)+changed(6,0)+changed(24,0)+changed(26,128)+changed(22,128)+changed(38,0) end

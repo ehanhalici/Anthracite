@@ -16,27 +16,27 @@ fun append_checked(b: &Buf >> Buf,value: string,size: int): void = let val n=air
   else let val () = println!("event=test_fixture status=rejected reason=negative_length") in anth_die_void() end end
 fun fixture_bytes(value: string): Buf = let
   val size = c_strlen(value)
-  var bytes = buf_make(iadd(size,1))
+  var bytes = buf_make((size+1))
   val () = append_checked(bytes,value,size)
 in bytes end
 
-fun bad_brackets(value: string): int = let
+fun bad_brackets(value: string): Nat = let
   val source = fixture_bytes(value)
-  val result = bidi_brackets_parse(source)
+  val result: Nat = bidi_brackets_parse(source)
   val () = buf_free(source)
 in case+ result of
   | ~BracketsRejected(error) => 0
   | ~BracketsLoaded(data) => let val () = bidi_brackets_dispose(data) in 1 end end
 
-fun bad_mirrors(value: string): int = let
+fun bad_mirrors(value: string): Nat = let
   val source = fixture_bytes(value)
-  val result = bidi_mirrors_parse(source)
+  val result: Nat = bidi_mirrors_parse(source)
   val () = buf_free(source)
 in case+ result of
   | ~MirrorsRejected(error) => 0
   | ~MirrorsLoaded(data) => let val () = bidi_mirrors_dispose(data) in 1 end end
 
-fun source_errors(): int =
+fun source_errors(): Nat =
   bad_brackets("; 0029; o\n0029; 0000; c\n")
   + bad_brackets("0028; ; o\n0029; 0028; c\n")
   + bad_brackets("0028; 0029; o\n0029; 0028; o\n")
@@ -56,31 +56,31 @@ fun map_fixture(): BufN(28) = let
   val () = bufn_set32(b,6,0)
 in b end
 
-fun rejected{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): int = case+ property_parse(bytes,domain) of
+fun rejected{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): Nat = case+ property_parse(bytes,domain) of
   | ~PropertyRejected(error) => 0
   | ~PropertyLoaded(map) => let val () = property_dispose(map) in 1 end
 
 fun truncations {n:nat} .<n>. (n: int(n), size: int): Nat = if n = 0 then 0 else let
   val bytes = buf_index_close(map_fixture())
   val sized = buf_set_len_checked(bytes,size)
-  val errors = if sized then rejected(bytes,WordProperty()) else let val () = buf_free(bytes) in 1 end
-in (errors+(truncations(n-1,iadd(size,1)))) end
+  val errors: Nat = if sized then rejected(bytes,WordProperty()) else let val () = buf_free(bytes) in 1 end
+in (errors+(truncations(n-1, (size+1)))) end
 
-fun check_domain(): int = rejected(buf_index_close(map_fixture()),BidiProperty())
-fun check_value(): int = let
+fun check_domain(): Nat = rejected(buf_index_close(map_fixture()),BidiProperty())
+fun check_value(): Nat = let
   val bytes = map_fixture()
   val () = bufn_set32(bytes,6,19)
 in rejected(buf_index_close(bytes),WordProperty()) end
-fun check_range(): int = let
+fun check_range(): Nat = let
   val bytes = map_fixture()
   val () = bufn_set32(bytes,4,1)
 in rejected(buf_index_close(bytes),WordProperty()) end
-fun check_version(): int = let
+fun check_version(): Nat = let
   val bytes = map_fixture()
   val () = bufn_set32(bytes,1,170000)
 in rejected(buf_index_close(bytes),WordProperty()) end
 
-fun mirror_rows {n:nat} .<n>. (n: int(n), data: !BidiMirrors, i: int, errors: Nat): int =
+fun mirror_rows {n:nat} .<n>. (n: int(n), data: !BidiMirrors, i: int, errors: Nat): Nat =
   if n = 0 then errors else let
     val+ BidiMirrors(rows,count) = data
     val r = airlock_int(i)
@@ -90,13 +90,13 @@ fun mirror_rows {n:nat} .<n>. (n: int(n), data: !BidiMirrors, i: int, errors: Na
     val valid = inside andalso ieq(bidi_mirror_codepoint(data,cp,1),expected)
       andalso ieq(bidi_mirror_codepoint(data,cp,2),cp)
       andalso ieq(bidi_mirror_codepoint(data,cp,125),expected)
-  in mirror_rows(n-1,data,iadd(i,1),(errors+test_miss(valid))) end
+  in mirror_rows(n-1,data, (i+1), (errors+test_miss(valid))) end
 
-fun check_mirror(): int = case+ bidi_mirrors_load(c_argv(1)) of
+fun check_mirror(): Nat = case+ bidi_mirrors_load(c_argv(1)) of
   | ~MirrorsRejected(error) => let val () = println!("event=mirror_load_failed") in 1 end
   | ~MirrorsLoaded(data) => let
       val+ BidiMirrors(rows,count) = data
-      val errors = (let val n = airlock_int(count) in if n >= 0 then mirror_rows(n,data,0,0) else 1 end): int
+      val errors: Nat = (let val n = airlock_int(count) in if n >= 0 then mirror_rows(n,data,0,0) else 1 end): int
       val unchanged = ieq(bidi_mirror_codepoint(data,65,1),65)
         andalso ieq(bidi_mirror_codepoint(data,64830,1),64830)
         andalso ieq(bidi_mirror_codepoint(data,64831,1),64831)
@@ -104,7 +104,7 @@ fun check_mirror(): int = case+ bidi_mirrors_load(c_argv(1)) of
       val () = println!("event=mirror_contract count=",count," errors=",errors," unchanged=",unchanged)
     in (errors+test_miss(unchanged)) end
 
-fun run(): int = let
+fun run(): Nat = let
   val before = mem_live()
   val truncated = truncations(28,0)
   val domain = check_domain()
@@ -113,7 +113,7 @@ fun run(): int = let
   val version = check_version()
   val mirror = check_mirror()
   val source = source_errors()
-  val errors = truncated + domain + value + range + version + mirror + source
+  val errors: Nat = truncated + domain + value + range + version + mirror + source
   val () = println!("event=unicode_contract_details truncated=",truncated," domain=",domain," value=",value," range=",range," version=",version," mirror=",mirror)
   val () = println!("event=unicode_contracts errors=",errors)
 in (errors+(if ieq(before,mem_live()) then 0 else 1)) end

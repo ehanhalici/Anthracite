@@ -17,7 +17,7 @@ fun ready(s: FontRunStatus): bool = case+ s of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false
   | FontRunOverflow() => false | FontRunRaster() => false | FontRunGraph() => false
 fun spans(f: !Font,assets: !NativeTextAssets,s: string): FontSpanRead = let
-  val b=bytes(s) val result=font_span_make(f,assets,b,buf_len(b),options())
+  val b=bytes(s) val result: Nat =font_span_make(f,assets,b,buf_len(b),options())
   val ()=buf_free(b)
 in result end
 fun drawn{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n)): bool =
@@ -26,26 +26,26 @@ fun missing_part{n:nat}(layout: !FontSpanLayoutOf(n),index: int): @(bool,FontSpa
   val+ FontSpanLayout(a,items,runs,rows,order,count,width,direction)=layout val k=airlock_int(index)
   val none: FontSpanPart= @{kind=SpanSkipPart(),start=0,finish=0,sourceStart=0,sourceEnd=0,level=0,width=0,x=0}
 in if k < 0 then @(false,none) else if k >= count then @(false,none) else @(true,font_span_part_at(layout,k)) end
-fun notdef_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
+fun notdef_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): Nat = let
   val @(has,row)=missing_part(layout,0)
   val ok=has andalso igt(font_span_width(layout),0) andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,4)
     andalso drawn(f,r,layout)
   val ()=font_span_dispose(layout)
 in if ok then 0 else 1 end
-fun notdef(f: !Font,r: !Rend,assets: !NativeTextAssets): int = case+ spans(f,assets,"😀") of
+fun notdef(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = case+ spans(f,assets,"😀") of
   | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => notdef_checked(f,r,layout)
-fun script_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n),label: string): int = let
+fun script_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n),label: string): Nat = let
   val width=font_span_width(layout)
   val ok=igt(width,0) andalso drawn(f,r,layout)
   val ()=println!("event=native_span_missing_",label," width=",width," ok=",ok)
   val ()=font_span_dispose(layout)
 in if ok then 0 else 1 end
-fun hebrew(f: !Font,r: !Rend,assets: !NativeTextAssets): int = case+ spans(f,assets,"שלום") of
+fun hebrew(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = case+ spans(f,assets,"שלום") of
   | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => script_checked(f,r,layout,"hebrew")
-fun surrounded(f: !Font,r: !Rend,assets: !NativeTextAssets): int = case+ spans(f,assets,"İשלום") of
+fun surrounded(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = case+ spans(f,assets,"İשלום") of
   | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => script_checked(f,r,layout,"surrounded")
-fun still_accepted(f: !Font,r: !Rend,assets: !NativeTextAssets,s: string): int = let
-  val b=bytes(s) val errors=case+ font_span_make(f,assets,b,buf_len(b),options()) of
+fun still_accepted(f: !Font,r: !Rend,assets: !NativeTextAssets,s: string): Nat = let
+  val b=bytes(s) val errors: Nat =case+ font_span_make(f,assets,b,buf_len(b),options()) of
     | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => let
       val direction=font_span_direction(layout)
       val ok=ready(font_span_check(f,layout))
@@ -53,51 +53,51 @@ fun still_accepted(f: !Font,r: !Rend,assets: !NativeTextAssets,s: string): int =
       val ()=font_span_dispose(layout) in if ok then 0 else 1 end
   val ()=buf_free(b)
 in errors end
-fun loaded(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let
+fun loaded(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = let
   val a=notdef(f,r,assets) val b=hebrew(f,r,assets) val c=surrounded(f,r,assets)
   val d=still_accepted(f,r,assets,"İשלום") val e=still_accepted(f,r,assets,"سلام 😀")
   val ()=println!("event=native_span_missing notdef=",a," hebrew=",b," surrounded=",c," left=",d," right=",e)
 in a+b+c+d+e end
 (* Greek is absent from the Arabic-script face installed as primary and fallback here, so only
    the symbol face (DejaVu Sans Mono, argument 3, the face the application vendors) covers it. *)
-fun symbol_covered{n:nat}(g: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
+fun symbol_covered{n:nat}(g: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): Nat = let
   val symbol=font_native_current(g,GlyphSymbolFace())
   val ok=igt(font_span_width(layout),0) andalso drawn(g,r,layout) andalso ieq(symbol.font,font_registry_id(g))
   val ()=println!("event=native_span_missing_symbol width=",font_span_width(layout)," ok=",ok)
   val ()=font_span_dispose(layout)
 in if ok then 0 else 1 end
-fun symbol_spanned(g: !Font,r: !Rend,assets: !NativeTextAssets): int = case+ spans(g,assets,"μΣα❝❞") of
+fun symbol_spanned(g: !Font,r: !Rend,assets: !NativeTextAssets): Nat = case+ spans(g,assets,"μΣα❝❞") of
   | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => symbol_covered(g,r,layout)
-fun symbol(r: !Rend,assets: !NativeTextAssets): int = let
+fun symbol(r: !Rend,assets: !NativeTextAssets): Nat = let
     val g=font_open()
     val fallback=font_use_fallback_file(g,c_argv(4))
     val primary=font_use_file(g,c_argv(4)) and covered=font_use_symbol_file(g,c_argv(3))
     val ()=font_set_px(g,16)
-    val errors=if fallback andalso primary andalso covered then symbol_spanned(g,r,assets) else 1
+    val errors: Nat =if fallback andalso primary andalso covered then symbol_spanned(g,r,assets) else 1
     val ()=font_free(g)
   in errors end
 (* Emoji are absent from every other face here: only the monochrome emoji face (the vendored
    Noto Emoji, opened relative to the source directory the test runs in) covers them, at its
    own advance. *)
-fun emoji_covered{n:nat}(g: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
+fun emoji_covered{n:nat}(g: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): Nat = let
   val face=font_native_current(g,GlyphEmojiFace())
   val ok=igt(font_span_width(layout),0) andalso drawn(g,r,layout) andalso ieq(face.font,font_registry_id(g))
   val ()=println!("event=native_span_missing_emoji width=",font_span_width(layout)," ok=",ok)
   val ()=font_span_dispose(layout)
 in if ok then 0 else 1 end
-fun emoji_spanned(g: !Font,r: !Rend,assets: !NativeTextAssets): int = case+ spans(g,assets,"😀✅") of
+fun emoji_spanned(g: !Font,r: !Rend,assets: !NativeTextAssets): Nat = case+ spans(g,assets,"😀✅") of
   | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => emoji_covered(g,r,layout)
-fun emoji(r: !Rend,assets: !NativeTextAssets): int = let
+fun emoji(r: !Rend,assets: !NativeTextAssets): Nat = let
     val g=font_open()
     val fallback=font_use_fallback_file(g,c_argv(4))
     val primary=font_use_file(g,c_argv(4)) and covered=font_use_emoji_file(g,"vendor/fonts/noto-emoji/NotoEmoji.ttf")
     val ()=font_set_px(g,16)
-    val errors=if fallback andalso primary andalso covered then emoji_spanned(g,r,assets) else 1
+    val errors: Nat =if fallback andalso primary andalso covered then emoji_spanned(g,r,assets) else 1
     val ()=font_free(g)
   in errors end
 implement native_span_missing_cases(r,assets) = let val f=font_open()
   val primary=font_use_file(f,c_argv(3)) and fallback=font_use_fallback_file(f,c_argv(4))
   val ()=font_set_px(f,16)
-  val errors=if primary andalso fallback then iadd(iadd(loaded(f,r,assets),symbol(r,assets)),emoji(r,assets)) else 1
+  val errors: Nat =if primary andalso fallback then ((loaded(f,r,assets)+symbol(r,assets))+emoji(r,assets)) else 1
   val ()=font_free(f)
 in errors end

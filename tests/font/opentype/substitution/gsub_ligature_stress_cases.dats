@@ -15,30 +15,30 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_ligature_contracts.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
-fun work(b: !Buf,t: !GsubLigatures): int = let
+fun work(b: !Buf,t: !GsubLigatures): Nat = let
   val+ GsubLigatures(info)=t
   var remaining: int=1
 in case+ gsub_ligatures_validate(b,info,remaining) of
   | ~None_vt() => 1 | ~Some_vt(e) => case+ e.reason of
     | OtCapacity() => 0 | OtBounds() => 1 | OtFormat() => 1 | OtGlyphDomain() => 1
     | OtOrder() => 1 | OtCoverageIndex() => 1 | OtPadding() => 1 | OtReference() => 1 | OtUnsupported() => 1 end
-fun matched{n:nat}(b: !Buf,t: !GsubLigatures,input: !BufN(n)): int = let
+fun matched{n:nat}(b: !Buf,t: !GsubLigatures,input: !BufN(n)): Nat = let
   val r=gsub_ligatures_match(b,t,input,WORD16_MAX_VALUE,0)
   val short=gsub_ligatures_match(b,t,input,65534,0)
   val offset=gsub_ligatures_match(b,t,input,WORD16_MAX_VALUE,1)
 in if r.matched andalso ieq(r.glyph,1) andalso ieq(r.components,WORD16_MAX_VALUE)
   andalso not(short.matched) andalso not(offset.matched) then 0 else 1 end
-fun budget{n:nat}(b: !Buf,t: !GsubLigatures,input: !BufN(n)): int = let
+fun budget{n:nat}(b: !Buf,t: !GsubLigatures,input: !BufN(n)): Nat = let
   var remaining: int=1
   val r=gsub_ligatures_query(b,t,input,WORD16_MAX_VALUE,0,remaining)
   val exhausted=case+ r.status of | LigatureBudget() => true | LigatureHit() => false | LigatureMiss() => false
   val+ GsubLigatures(info)=t
 in if exhausted andalso not(r.result.matched) andalso ieq(remaining,0) andalso ieq(info.maximum,WORD16_MAX_VALUE) then 0 else 1 end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 262140 then bufn_set32(b,65534,1) else ()
-fun parsed(b: !Buf): int = case+ gsub_ligatures_parse(b,ot_fixture_span(b),2) of
+fun parsed(b: !Buf): Nat = case+ gsub_ligatures_parse(b,ot_fixture_span(b),2) of
   | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
     val input=bufn_make(262140)
-    val errors=matched(b,t,input)+work(b,t)+budget(b,t,input)
+    val errors: Nat =matched(b,t,input)+work(b,t)+budget(b,t,input)
     val ()=poke(input)
     val bad=gsub_ligatures_match(b,t,input,WORD16_MAX_VALUE,0)
     val ()=bufn_free(input) and ()=gsub_ligatures_dispose(t)
@@ -46,6 +46,6 @@ fun parsed(b: !Buf): int = case+ gsub_ligatures_parse(b,ot_fixture_span(b),2) of
 implement ligature_test_stress() = let
   var b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0001 0004 0001 FFFF")
   val ()=buf_extend(b,131098)
-  val errors=parsed(b)
+  val errors: Nat =parsed(b)
   val ()=buf_free(b)
 in errors end

@@ -20,7 +20,7 @@ staload "font/glyph/position/glyph_position_contracts.sats"
 fun cached_mark_position_test_failed(): OtPositionLookup = anth_die_box()
 fun table(b: !Buf): OtPositionLookup = case+ ot_position_lookup_parse(b,position_test_span(b),128) of
   | ~PositionLookupRejected(e) => cached_mark_position_test_failed() | ~PositionLookupAccepted(t) => t
-fun priority(): int = let
+fun priority(): Nat = let
   val b=position_test_fixture("0004 0000 0002 000A 0032 0001 000C 0012 0001 0018 0024 0001 0001 0007 0001 0001 0005 0001 0000 0006 0001 000A 0014 0001 0000 0001 000C 0012 0001 0018 0024 0001 0001 0007 0001 0001 0005 0001 0000 0006 0001 000A 0014 0001 0004 0001 0064 00C8",TestBaseClasses())
   val t=table(b) and m=position_test_metadata(b) var errors: Nat=0 val p=position_test_run("0005 0007",errors)
   val p=position_test_take(glyph_position_lookup(b,t,m,p,position_test_all(),PositionLTR()),2,1,errors)

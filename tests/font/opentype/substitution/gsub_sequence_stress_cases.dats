@@ -19,27 +19,27 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 (* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
-fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
+fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): Nat = let val w=v and k=airlock_int(i) in
   if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
 
-fun capacity(b: !Buf,t: !GsubSequences(2)): int = let
+fun capacity(b: !Buf,t: !GsubSequences(2)): Nat = let
   val+ GsubSequences(info)=t
   var remaining: int=2
 in case+ gsub_sequences_validate(b,info,GsubMultiple(),remaining) of
   | ~None_vt() => 1 | ~Some_vt(e) => case+ e.reason of
     | OtCapacity() => 0 | OtBounds() => 1 | OtFormat() => 1 | OtGlyphDomain() => 1
     | OtOrder() => 1 | OtCoverageIndex() => 1 | OtPadding() => 1 | OtReference() => 1 | OtUnsupported() => 1 end
-fun glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,i: int,acc: int): int =
+fun glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,i: int,acc: Nat): Nat =
   if n = 0 then acc else let val g=seq_glyph(b,v,i) in
-    glyphs(n-1,b,v,iadd(i,1),(acc+test_miss(ieq(g,0)))) end
-fun multiple(b: !Buf): int = case+ gsub_sequences_parse(b,ot_fixture_span(b),1,GsubMultiple()) of
+    glyphs(n-1,b,v, (i+1), (acc+test_miss(ieq(g,0)))) end
+fun multiple(b: !Buf): Nat = case+ gsub_sequences_parse(b,ot_fixture_span(b),1,GsubMultiple()) of
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
     val v=gsub_sequences_query(b,t,0)
     val errors: Nat=if not(v.matched) orelse ine(v.count,WORD16_MAX_VALUE) then 1 else glyphs(WORD16_MAX_VALUE,b,v,0,0)
     val work=capacity(b,t)
     val ()=gsub_sequences_dispose(t)
   in (errors+(work)) end
-fun alternate(b: !Buf): int = case+ gsub_sequences_parse(b,ot_fixture_span(b),1,GsubAlternate()) of
+fun alternate(b: !Buf): Nat = case+ gsub_sequences_parse(b,ot_fixture_span(b),1,GsubAlternate()) of
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
     val r=gsub_alternate_select(b,t,0,WORD16_MAX_VALUE)
     val bad=gsub_alternate_select(b,t,0,WORD16_MODULUS)
@@ -49,6 +49,6 @@ fun alternate(b: !Buf): int = case+ gsub_sequences_parse(b,ot_fixture_span(b),1,
 implement sequence_test_stress() = let
   var b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 FFFF")
   val ()=buf_extend(b,131094)
-  val errors=multiple(b)+alternate(b)
+  val errors: Nat =multiple(b)+alternate(b)
   val ()=buf_free(b)
 in errors end

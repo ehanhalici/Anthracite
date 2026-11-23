@@ -12,15 +12,15 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 fun singles {n:nat} .<n>. (n: int(n),run: GlyphRun(1),index: int,errors: &Nat >> _): GlyphRun(1) =
   if n = 0 then run else let
     val next=run_test_take(glyph_run_single(run,index,7),run_test_updated,errors)
-  in singles(n-1,next,iadd(index,1),errors) end
+  in singles(n-1,next, (index+1),errors) end
 fun traversal {n:nat} .<n>. (n: int(n),run: !GlyphRun(1),node: int,index: int,errors: Nat): Nat =
   if n = 0 then (errors+test_miss(ieq(node,~1))) else let
     val v=glyph_run_query(run,node)
     val found=case+ v.kind of | GlyphMissing() => false | GlyphPresent() => true
     val ok=found andalso ieq(v.core.glyph,7) andalso ieq(v.core.sourceStart,imul(index,2))
-      andalso ieq(v.core.sourceEnd,imul(iadd(index,1),2)) andalso ieq(v.core.cluster,index)
-  in traversal(n-1,run,v.links.next,iadd(index,1),(errors+test_miss(ok))) end
-fun scalar_edits(): int = let var errors: Nat=0
+      andalso ieq(v.core.sourceEnd,imul((index+1),2)) andalso ieq(v.core.cluster,index)
+  in traversal(n-1,run,v.links.next, (index+1), (errors+test_miss(ok))) end
+fun scalar_edits(): Nat = let var errors: Nat=0
   val run=glyph_run_substitute(run_test_nominal(WORD16_SIGN_BIT,WORD16_SIGN_BIT,errors))
   val run=singles(WORD16_SIGN_BIT,run,0,errors)
   val ()=errors := (errors+(traversal(WORD16_SIGN_BIT,run,0,0,0)))
@@ -32,7 +32,7 @@ fun shared {n:nat} .<n>. (n: int(n),run: !GlyphRun(1),node: int,errors: Nat): Na
     val found=case+ v.kind of | GlyphMissing() => false | GlyphPresent() => true
     val ok=found andalso ieq(v.core.glyph,0) andalso ieq(v.core.sourceStart,0)
       andalso ieq(v.core.sourceEnd,2) andalso ieq(v.core.cluster,7)
-  in shared(n-1,run,v.links.next,(errors+test_miss(ok))) end
+  in shared(n-1,run,v.links.next, (errors+test_miss(ok))) end
 fun expand(run: GlyphRun(0),errors: &Nat >> _): GlyphRun(1) = let
   val seed: GlyphSeed= @{glyph=1,scalar=1576,sourceStart=0,sourceEnd=2,cluster=7,mask=3u}
   val run=run_test_take(glyph_run_append(run,seed),run_test_updated,errors)

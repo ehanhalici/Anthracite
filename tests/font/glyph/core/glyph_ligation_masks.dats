@@ -26,7 +26,7 @@ fun stamped{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
 fun masked(run: GlyphRun(1)): GlyphRun(1) = let val+ ~GlyphRun(p,meta,s)=run
   val ()=case+ glyph_storage_node(s,1) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => stamped(s,at)
 in GlyphRun(p,meta,s) end
-fun masks(b: !Buf,m: !GlyphMetadata): int = let
+fun masks(b: !Buf,m: !GlyphMetadata): Nat = let
   var errors: Nat=0
   val t=ligation_test_parse(b)
   val run=masked(ligation_test_run("000A 000B 000B",errors))
@@ -35,7 +35,7 @@ fun masks(b: !Buf,m: !GlyphMetadata): int = let
   val ok=ieq(meta.live,3) andalso ieq(matches,0) andalso ieq(visited,3)
   val ()=gsub_ligatures_dispose(t) and ()=glyph_run_dispose(run)
 in (errors+test_miss(ok)) end
-fun rejected(b: !Buf,m: !GlyphMetadata): int = let
+fun rejected(b: !Buf,m: !GlyphMetadata): Nat = let
   var errors: Nat=0
   val t=ligation_test_parse(b)
   val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_ligature(b,t,m,ligation_test_run("000A 000B",errors),ligation_test_flags(0),0,@{kind=GlyphAll(),mask=0u})
@@ -48,10 +48,10 @@ in (errors+test_miss(ok)) end
 implement ligation_test_masks() = let
   val b=ligation_test_table(10,11,14) and bytes=ligation_test_metadata_bytes()
   val m=ligation_test_metadata(bytes)
-  val errors=masks(b,m)
+  val errors: Nat =masks(b,m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(bytes)
   val missing=case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
-    | ~GlyphMetadataAccepted(m) => let val errors=rejected(b,m) val ()=glyph_metadata_dispose(m) in errors end
+    | ~GlyphMetadataAccepted(m) => let val errors: Nat =rejected(b,m) val ()=glyph_metadata_dispose(m) in errors end
     | ~GlyphMetadataRejected(e) => 1
   val ()=buf_free(b)
 in (errors+(missing)) end

@@ -37,18 +37,18 @@ fun same_row(a: VisualRow,b: VisualRow): bool =
   ieq(a.start,b.start) andalso ieq(a.finish,b.finish) andalso ieq(a.width,b.width) andalso ieq(a.line,b.line)
   andalso ieq(a.ordinal,b.ordinal) andalso ieq(a.px,b.px) andalso ieq(a.height,b.height)
   andalso ieq(a.ascent,b.ascent) andalso ieq(a.top,b.top)
-fun same_rows{n:nat} .<n>. (left: int(n),a: !VisualRows,b: !VisualRows,i: int,acc: int): int =
+fun same_rows{n:nat} .<n>. (left: int(n),a: !VisualRows,b: !VisualRows,i: int,acc: Nat): Nat =
   if left = 0 then acc else let val @(ok_a,ra)=visual_rows_at(a,i) val @(ok_b,rb)=visual_rows_at(b,i)
-  in same_rows(left-1,a,b,iadd(i,1),iadd(acc,if ok_a andalso ok_b andalso same_row(ra,rb) then 0 else 1)) end
-fun same_rows_checked(count: int,a: !VisualRows,b: !VisualRows): int = let val n=airlock_int(count) in
+  in same_rows(left-1,a,b, (i+1), (acc+test_miss(ok_a andalso ok_b andalso same_row(ra,rb)))) end
+fun same_rows_checked(count: int,a: !VisualRows,b: !VisualRows): Nat = let val n=airlock_int(count) in
   if n >= 0 then same_rows(n,a,b,0,0) else 1 end
-fun compare_rows{x,y:bool}(a: !option_vt(VisualRows,x),b: !option_vt(VisualRows,y)): int = case+ a of
+fun compare_rows{x,y:bool}(a: !option_vt(VisualRows,x),b: !option_vt(VisualRows,y)): Nat = case+ a of
   | None_vt() => 1 | Some_vt(ra) => (case+ b of | None_vt() => 1 | Some_vt(rb) => let
       val+ VisualRows(t1,m1,l1,d1,n1,k1,p1)=ra val+ VisualRows(t2,m2,l2,d2,n2,k2,p2)=rb
     in if ine(n1,n2) then 1 else same_rows_checked(n1,ra,rb) end)
-fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
-  if left = 0 then acc else same_lines(left-1,a,b,iadd(i,1),iadd(acc,if ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)) then 0 else 1))
-fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int): int =
+fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: Nat): Nat =
+  if left = 0 then acc else same_lines(left-1,a,b, (i+1), (acc+test_miss(ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)))))
+fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int): Nat =
   case+ node_ix(doc_node_count(a),i) of
   | ~None_vt() => 1
   | ~Some_vt(ia) => (
@@ -56,11 +56,11 @@ fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2
       | ~None_vt() => 1
       | ~Some_vt(ib) => if ieq(doc_node_y_at(a,ia),doc_node_y_at(b,ib)) andalso ieq(doc_node_height_at(a,ia),doc_node_height_at(b,ib)) then 0 else 1
     )
-fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
-  if left = 0 then acc else same_nodes(left-1,a,b,iadd(i,1),
-    iadd(acc,node_geometry_differs(a,b,i)))
+fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: Nat): Nat =
+  if left = 0 then acc else same_nodes(left-1,a,b, (i+1),
+    (acc+node_geometry_differs(a,b,i)))
 
-fun drain{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),view: VisualViewport,lh: int): int =
+fun drain{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),view: VisualViewport,lh: int): Nat =
   if ile(visual_layout_pending(d),0) then 0 else if left = 0 then 1 else let
     val ()=visual_layout_background(f,r,d,WIDTH_PIXELS,ViewRead,view,1000000L)
     val _=doc_layout_mode(d,lh,1,WIDTH_PIXELS)
@@ -76,39 +76,39 @@ fun shaped(f: !Font,r: !Rend,path: string,lh: int,parallel: string): Doc = let
   val _=doc_layout_mode(d,lh,1,WIDTH_PIXELS)
 in d end
 
-fun same_lines_checked{nD1,tD1,nD2,tD2:nat}(count: int,a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2)): int = let val n=airlock_int(count) in
+fun same_lines_checked{nD1,tD1,nD2,tD2:nat}(count: int,a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2)): Nat = let val n=airlock_int(count) in
   if n >= 0 then same_lines(n,a,b,0,0) else 1 end
-fun same_nodes_checked{nD1,tD1,nD2,tD2:nat}(count: int,a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2)): int = let val n=airlock_int(count) in
+fun same_nodes_checked{nD1,tD1,nD2,tD2:nat}(count: int,a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2)): Nat = let val n=airlock_int(count) in
   if n >= 0 then same_nodes(n,a,b,0,0) else 1 end
-fun compare_docs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),lh: int): int = let
+fun compare_docs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),lh: int): Nat = let
   val ra=doc_visual_take(a) val rb=doc_visual_take(b)
   val rows=compare_rows(ra,rb)
   val ()=doc_visual_put(a,ra) val ()=doc_visual_put(b,rb)
   val lines=if ine(doc_nlines(a),doc_nlines(b)) then 1 else same_lines_checked(doc_nlines(a),a,b)
   val nodes=if ine(doc_nnodes(a),doc_nnodes(b)) then 1 else same_nodes_checked(doc_nnodes(a),a,b)
-  val pending=iadd(visual_layout_pending(a),visual_layout_pending(b))
-in iadd(iadd(rows,pending),iadd(lines,nodes)) end
+  val pending=(visual_layout_pending(a)+visual_layout_pending(b))
+in ((rows+pending)+(lines+nodes)) end
 
-fun runs{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,path: string,lh: int,reference: !DocOf(nD1, tD1),i: int,acc: int): int =
+fun runs{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,path: string,lh: int,reference: !DocOf(nD1, tD1),i: int,acc: Nat): Nat =
   if left = 0 then acc else let
     val started=mono_ns()
     val d=shaped(f,r,path,lh,"1")
     val elapsed=mono_ns()-started
-    val errors=compare_docs(reference,d,lh)
+    val errors: Nat =compare_docs(reference,d,lh)
     val ()=println!("event=parallel_wrap_run run=",i," errors=",errors," elapsed_ns=",elapsed)
     val ()=doc_free(d)
-  in runs(left-1,f,r,path,lh,reference,iadd(i,1),iadd(acc,errors)) end
+  in runs(left-1,f,r,path,lh,reference, (i+1), (acc+errors)) end
 
-fun runs_checked{nD1,tD1:nat}(count: int,f: !Font,r: !Rend,path: string,lh: int,reference: !DocOf(nD1, tD1)): int = let val n=airlock_int(count) in
+fun runs_checked{nD1,tD1:nat}(count: int,f: !Font,r: !Rend,path: string,lh: int,reference: !DocOf(nD1, tD1)): Nat = let val n=airlock_int(count) in
   if n >= 1 then runs(n,f,r,path,lh,reference,0,0)
   else let val () = println!("event=parallel_wrap status=rejected reason=bad_run_count") in 1 end end
-fun checked(f: !Font,r: !Rend): int = let
+fun checked(f: !Font,r: !Rend): Nat = let
   val lh=font_document_line_height(f,font_line_h(f))
   val started=mono_ns()
   val reference=shaped(f,r,c_argv(1),lh,"0")
   val sequential=mono_ns()-started
   val before=mem_live()
-  val errors=runs_checked(c_atoi(c_argv(2)),f,r,c_argv(1),lh,reference)
+  val errors: Nat =runs_checked(c_atoi(c_argv(2)),f,r,c_argv(1),lh,reference)
   val leaked=isub(mem_live(),before)
   val ()=println!("event=parallel_wrap_contracts workers=",workers_count()," errors=",errors,
     " live_delta=",leaked," sequential_ns=",sequential)
@@ -123,6 +123,6 @@ implement main0() = if ine(c_argc(),3) then exit(2) else let
 in if not(plat_ok(p)) then let val ()=plat_close(p) in exit(77) end else let
   val r=rend_open() val f=font_open() val ()=font_set_px(f,18)
   val native=workspace_font_start(f)
-  val errors=if native then checked(f,r) else 1
+  val errors: Nat =if native then checked(f,r) else 1
   val ()=font_free(f) val ()=rend_close(r) val ()=plat_close(p)
 in if igt(errors,0) then exit(1) else () end end

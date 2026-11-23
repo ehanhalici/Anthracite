@@ -12,9 +12,9 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
 datatype Stress = CoverageList | CoverageRanges | ClassList | ClassRanges
-fun header_size(test: Stress): int = case+ test of
+fun header_size(test: Stress): Nat = case+ test of
   | CoverageList() => 4 | CoverageRanges() => 4 | ClassList() => 6 | ClassRanges() => 4
-fun row_size(test: Stress): int = case+ test of
+fun row_size(test: Stress): Nat = case+ test of
   | CoverageList() => 2 | CoverageRanges() => 6 | ClassList() => 2 | ClassRanges() => 6
 
 fun header(b: !Buf,test: Stress,count: int): void = case+ test of
@@ -23,21 +23,21 @@ fun header(b: !Buf,test: Stress,count: int): void = case+ test of
   | ClassList() => (ot_fixture_put16(b,0,1); ot_fixture_put16(b,2,0); ot_fixture_put16(b,4,count))
   | ClassRanges() => (ot_fixture_put16(b,0,2); ot_fixture_put16(b,2,count))
 
-fun range_row(b: !Buf,index: int,value: int): void = let val at=iadd(4,imul(index,6)) in
-  ot_fixture_put16(b,at,index); ot_fixture_put16(b,iadd(at,2),index);
-  ot_fixture_put16(b,iadd(at,4),value) end
+fun range_row(b: !Buf,index: int,value: int): void = let val at=(4+imul(index,6)) in
+  ot_fixture_put16(b,at,index); ot_fixture_put16(b, (at+2),index);
+  ot_fixture_put16(b, (at+4),value) end
 
 fun row(b: !Buf,test: Stress,index: int): void = case+ test of
-  | CoverageList() => ot_fixture_put16(b,iadd(4,imul(index,2)),index)
+  | CoverageList() => ot_fixture_put16(b, (4+imul(index,2)),index)
   | CoverageRanges() => range_row(b,index,index)
-  | ClassList() => ot_fixture_put16(b,iadd(6,imul(index,2)),imod(index,7))
+  | ClassList() => ot_fixture_put16(b, (6+imul(index,2)),imod(index,7))
   | ClassRanges() => range_row(b,index,imod(index,7))
 
 fun fill {n:nat} .<n>. (n: int(n),b: !Buf,test: Stress,index: int): void =
-  if n = 0 then () else let val ()=row(b,test,index) in fill(n-1,b,test,iadd(index,1)) end
+  if n = 0 then () else let val ()=row(b,test,index) in fill(n-1,b,test, (index+1)) end
 
 fun fixture(test: Stress,count: int): Buf = let
-  val size=airlock_int(iadd(8,iadd(header_size(test),imul(row_size(test),count))))
+  val size=airlock_int((8+(header_size(test)+imul(row_size(test),count))))
   val rows=airlock_int(count)
   var b=buf_make(size)
 in if size >= 0 then (if rows >= 0 then let
@@ -47,29 +47,29 @@ in if size >= 0 then (if rows >= 0 then let
 in b end else let val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_count") in anth_die_box() end)
   else let val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_size") in anth_die_box() end end
 
-fun coverage_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtCoverageInfo,gid: int,errors: Nat): int =
+fun coverage_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtCoverageInfo,gid: int,errors: Nat): Nat =
   if n = 0 then errors else let
     val got=ot_coverage_index(b,c,gid)
     val valid=ige(gid,0) andalso ilt(gid,WORD16_MAX_VALUE)
     val equal=if valid then got.found andalso ieq(got.index,gid) else not(got.found)
-  in coverage_query(n-1,b,c,iadd(gid,1),(errors+test_miss(equal))) end
+  in coverage_query(n-1,b,c, (gid+1), (errors+test_miss(equal))) end
 
-fun class_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtClassInfo,gid: int,errors: Nat): int =
+fun class_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtClassInfo,gid: int,errors: Nat): Nat =
   if n = 0 then errors else let
     val got=ot_classdef_value(b,c,gid)
     val want=if ige(gid,0) andalso ilt(gid,WORD16_MAX_VALUE) then imod(gid,7) else 0
-  in class_query(n-1,b,c,iadd(gid,1),(errors+test_miss(ieq(got,want)))) end
+  in class_query(n-1,b,c, (gid+1), (errors+test_miss(ieq(got,want)))) end
 
-fun coverage(b: !Buf): int = case+ ot_coverage_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
+fun coverage(b: !Buf): Nat = case+ ot_coverage_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
   | ~CoverageRejected(e) => 1
   | ~CoverageAccepted(c) => coverage_query(65538,b,c,~1,0)
-fun classes(b: !Buf): int = case+ ot_classdef_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
+fun classes(b: !Buf): Nat = case+ ot_classdef_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
   | ~ClassRejected(e) => 1
   | ~ClassAccepted(c) => class_query(65538,b,c,~1,0)
 
 fun check(test: Stress): Nat = let
   val b=fixture(test,WORD16_MAX_VALUE)
-  val errors=case+ test of
+  val errors: Nat =case+ test of
     | CoverageList() => coverage(b) | CoverageRanges() => coverage(b)
     | ClassList() => classes(b) | ClassRanges() => classes(b)
   val ()=buf_free(b)

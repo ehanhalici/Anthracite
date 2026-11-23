@@ -22,13 +22,13 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
-fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),node: int,previous: int,i: int,acc: int): int =
+fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),node: int,previous: int,i: int,acc: Nat): Nat =
   if left = 0 then (acc+test_miss(ieq(node,~1))) else let
     val v=glyph_run_query(run,node)
     val expected=if ieq(imod(i,3),1) then 0 else 11
-    val errors=(seq_test_core(run,node,expected,idiv(i,3))+test_miss(ieq(v.links.previous,previous)))
-  in rows(left-1,run,v.links.next,node,iadd(i,1),iadd(acc,errors)) end
-fun expanded(): int = let val b=seq_test_fixture()
+    val errors: Nat =(seq_test_core(run,node,expected,idiv(i,3))+test_miss(ieq(v.links.previous,previous)))
+  in rows(left-1,run,v.links.next,node, (i+1), (acc+errors)) end
+fun expanded(): Nat = let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
   var errors: Nat=0
   val run=pass_test_take(glyph_pass_multiple(b,t,m,seq_test_nominal(128,10,WORD16_SIGN_BIT,errors),
@@ -39,11 +39,11 @@ fun expanded(): int = let val b=seq_test_fixture()
   val ()=glyph_run_dispose(run) and ()=ot_sequence_lookup_dispose(t) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end
 fun aliases{n:nat} .<n>. (left: int(n),b: !Buf,i: int): void = if left = 0 then () else let
-  val ()=ot_fixture_put16(b,iadd(6,imul(i,2)),65534)
-in aliases(left-1,b,iadd(i,1)) end
+  val ()=ot_fixture_put16(b, (6+imul(i,2)),65534)
+in aliases(left-1,b, (i+1)) end
 fun copy{n:nat} .<n>. (left: int(n),b: !Buf,source: !Buf,i: int): void = if left = 0 then () else let
-  val ()=ot_fixture_put16(b,iadd(65534,imul(i,2)),ot_fixture_read16(source,iadd(10,imul(i,2))))
-in copy(left-1,b,source,iadd(i,1)) end
+  val ()=ot_fixture_put16(b, (65534+imul(i,2)),ot_fixture_read16(source, (10+imul(i,2))))
+in copy(left-1,b,source, (i+1)) end
 fun alias_fixture(): Buf = let val source=seq_test_fixture()
   val b=buf_make(65564)
   val ()=buf_fill(b)

@@ -1,18 +1,18 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
 fun child(index: int,count: int): Buf =
-  if ieq(iadd(index,1),count) then ot_fixture_words("0001 0000 0001 0008 0001 0006 000A 0001 0001 0005")
+  if ieq((index+1),count) then ot_fixture_words("0001 0000 0001 0008 0001 0006 000A 0001 0001 0005")
   else let val b=ot_fixture_words("0005 0000 0001 0008 0003 0001 0001 000C 0000 0000 0001 0001 0005")
-    val ()=ot_fixture_put16(b,18,iadd(index,1))
+    val ()=ot_fixture_put16(b,18, (index+1))
   in b end
 fun append{n:nat} .<n>. (left: int(n),b: &Buf >> Buf,index: int,count: int): void =
   if left = 0 then () else let
     val payload=child(index,count)
     val offset=isub(isub(buf_len(b),8),14)
-    val ()=ot_fixture_put16(b,iadd(16,imul(index,2)),offset)
+    val ()=ot_fixture_put16(b, (16+imul(index,2)),offset)
     val ()=buf_append_at(b,payload,8,isub(buf_len(payload),8))
     val ()=buf_free(payload)
-  in append(left-1,b,iadd(index,1),count) end
+  in append(left-1,b, (index+1),count) end
 fun fixture{c:nat}(count: int(c)): Buf = let
   var b: Buf=ot_fixture_words("0001 0000 000A 000C 000E 0000 0000 0000")
   val ()=ot_fixture_put16(b,14,count)

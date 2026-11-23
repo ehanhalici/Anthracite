@@ -12,7 +12,7 @@ staload "text/normalization/normalization_fixture.sats"
 staload "data_text/normalization/normalization_row.sats"
 typedef StableScores = @{scalars=int, errors=int}
 
-fun check_form(data: !NormalizationData, input: !ScalarText, cp: int, form: NormalizationForm): int =
+fun check_form(data: !NormalizationData, input: !ScalarText, cp: int, form: NormalizationForm): Nat =
   case+ normalization_apply(data,input,form) of
   | ~CannotNormalize(error) => 1
   | ~NormalizedText(actual) => let
@@ -20,20 +20,20 @@ fun check_form(data: !NormalizationData, input: !ScalarText, cp: int, form: Norm
       val () = scalar_dispose(actual)
     in if valid then 0 else 1 end
 
-fun check_scalar(data: !NormalizationData, cp: int): int = let
+fun check_scalar(data: !NormalizationData, cp: int): Nat = let
   val values = bufn_make(4)
   val () = bufn_set32(values,0,cp)
   val input = ScalarText(values,bufn_make(4),bufn_make(4),1,0)
-  val errors = check_form(data,input,cp,NFC()) + check_form(data,input,cp,NFD())
+  val errors: Nat = check_form(data,input,cp,NFC()) + check_form(data,input,cp,NFD())
     + check_form(data,input,cp,NFKC()) + check_form(data,input,cp,NFKD())
   val () = scalar_dispose(input)
 in errors end
 
 fun record_scalar(data: !NormalizationData, cp: int, scores: StableScores): StableScores = let
-  val errors = check_scalar(data,cp)
+  val errors: Nat = check_scalar(data,cp)
   val () = if igt(errors,0) andalso ilt(scores.errors,8) then
     println!("event=normalization_stable_failure cp=",cp," errors=",errors) else ()
-in @{scalars=iadd(scores.scalars,1),errors=iadd(scores.errors,errors)} end
+in @{scalars=(scores.scalars+1),errors=(scores.errors+errors)} end
 
 fun sweep {n,cp:nat | n+cp <= 1114112} .<n>. (
   n: int(n), data: !NormalizationData, mask: !BufN(1114112), cp: int(cp), scores: StableScores

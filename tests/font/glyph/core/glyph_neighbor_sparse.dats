@@ -24,7 +24,7 @@ fun sparse(errors: &Nat >> _): GlyphRun(1) = let
   val second=run_test_take(glyph_run_ligate(first,nodes,2,22),run_test_updated,errors)
   val ()=bufn_free(outputs) and ()=bufn_free(nodes)
 in second end
-fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): int = let
+fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): Nat = let
   val first=glyph_neighbor(b,m,run,f,0,0,GlyphForward())
   val gap=glyph_neighbor(b,m,run,f,0,1,GlyphForward())
   val reverse=glyph_neighbor(b,m,run,f,0,4,GlyphBackward())

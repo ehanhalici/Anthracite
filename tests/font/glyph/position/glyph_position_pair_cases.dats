@@ -20,7 +20,7 @@ fun pair_position_test_failed(): GposPairs = anth_die_box()
 fun table(b: !Buf): GposPairs = case+ gpos_pair_parse(b,position_test_span(b),128) of
   | ~PairRejected(e) => pair_position_test_failed() | ~PairAccepted(t) => t
 fun ignore_marks(): OtLookupFlags = @{rtl=false,ignoreBase=false,ignoreLigature=false,ignoreMarks=true,useMarkSet=false,attachment=0}
-fun basic(): int = let
+fun basic(): Nat = let
   val b=position_test_fixture("0001 000C 0004 0000 0001 0012 0001 0001 0005 0001 0006 FFF6",TestBaseClasses())
   val t=table(b) and m=position_test_metadata(b)
   var errors: Nat=0

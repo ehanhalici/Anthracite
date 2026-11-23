@@ -26,26 +26,26 @@ fun feature_fixture(): Buf = let
   var b=ot_fixture_words("0001 0000 000A 002C 001E 0001 6C61 746E 0008 0004 0000 0000 FFFF 0001 0000 0001 0004 0001 0000 0001 0008 0001 0001 6C69 6761 0008 0000 FFFF")
   val ()=buf_extend(b,131134)
 in b end
-fun single{n,m:nat}(plan: !OtStagePlan(1,n,m)): int =
+fun single{n,m:nat}(plan: !OtStagePlan(1,n,m)): Nat =
   if ine(ot_plan_lookup_count(plan),1) then 1
   else if ine(probe_lookup(plan,0),0) orelse ine(probe_count(plan,0),1) then 1
   else if ine(probe_owner(plan,0,0),0) then 1 else 0
-fun selected(b: !Buf,t: !OtLayoutTable(1,0),set: !OtFeatureSet): int = let
+fun selected(b: !Buf,t: !OtLayoutTable(1,0),set: !OtFeatureSet): Nat = let
   val info=ot_layout_info(t)
   val lang=ot_language_default(b,ot_script_select(b,info,layout_tag("latn")))
 in case+ ot_stage_plan(b,t,lang,set) of
   | ~PlanRejected(e) => 1 | ~PlanAccepted(plan) => let
-    val errors=single(plan) val ()=ot_plan_dispose(plan)
+    val errors: Nat =single(plan) val ()=ot_plan_dispose(plan)
   in errors end end
-fun request(b: !Buf,t: !OtLayoutTable(1,0)): int =
+fun request(b: !Buf,t: !OtLayoutTable(1,0)): Nat =
   case+ ot_feature_set_parse(layout_bytes("liga")) of
   | ~FeatureSetRejected(e) => 1 | ~FeatureSetAccepted(set) => let
-    val errors=selected(b,t,set) val ()=ot_feature_set_dispose(set)
+    val errors: Nat =selected(b,t,set) val ()=ot_feature_set_dispose(set)
   in errors end
 fun check(b: Buf): Nat = let
   val errors: Nat=case+ ot_layout_parse(b,ot_fixture_span(b),OtSubstitution(),@{classes=false,attachments=false,markSets=0}) of
     | ~LayoutRejected(e) => 1 | ~LayoutAccepted(t) => let
-      val errors=request(b,t) val ()=ot_layout_dispose(t) in errors end
+      val errors: Nat =request(b,t) val ()=ot_layout_dispose(t) in errors end
   val ()=buf_free(b)
 in errors end
 implement layout_test_stress() = check(language_fixture())+check(feature_fixture())

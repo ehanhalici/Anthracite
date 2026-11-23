@@ -16,7 +16,7 @@ staload "data_font/glyph/core/glyph_neighbor_types.sats"
 staload "data_font/glyph/core/glyph_neighbor.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
-fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): int = let
+fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): Nat = let
   val invalid=glyph_neighbor(b,m,run,f,0,6,GlyphForward())
   val negative=glyph_neighbor(b,m,run,f,0,~1,GlyphBackward())
   val reference=glyph_neighbor(b,m,run,f,1,0,GlyphForward())
@@ -27,9 +27,9 @@ fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): int =
   val bad_reference: bool=case+ reference.status of | NeighborReference() => true | NeighborFound() => false
     | NeighborEnd() => false | NeighborDomain() => false | NeighborNode() => false
 in if bad_node andalso bad_negative andalso bad_reference then 0 else 1 end
-fun foreign(b: !Buf,run: !GlyphRun(1),f: OtLookupFlags): int = let
+fun foreign(b: !Buf,run: !GlyphRun(1),f: OtLookupFlags): Nat = let
   val m=lookup_test_metadata(b,4,128)
-  val result=glyph_neighbor(b,m,run,f,0,0,GlyphForward())
+  val result: Nat =glyph_neighbor(b,m,run,f,0,0,GlyphForward())
   val rejected: bool=case+ result.status of | NeighborDomain() => true | NeighborFound() => false
     | NeighborEnd() => false | NeighborReference() => false | NeighborNode() => false
   val ()=glyph_metadata_dispose(m)
@@ -42,7 +42,7 @@ implement lookup_test_neighbor_rejections() = let
   val positioned=glyph_run_position(run)
   val phase_errors: int=case+ ot_lookup_flags_of(8) of
     | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => let
-      val result=glyph_neighbor(b,m,positioned,f,0,1,GlyphForward())
+      val result: Nat =glyph_neighbor(b,m,positioned,f,0,1,GlyphForward())
     in if ieq(result.node,3) andalso ieq(result.core.glyph,13) then 0 else 1 end
   val ()=glyph_run_dispose(positioned) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in (errors+(phase_errors)) end

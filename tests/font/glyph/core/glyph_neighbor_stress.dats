@@ -20,12 +20,12 @@ fun failed_nominal(): GlyphRun(0) = anth_die_box()
 fun append{n:nat} .<n>. (n: int(n),run: GlyphRun(0),i: int,errors: &Nat >> _): GlyphRun(0) =
   if n = 0 then run else let
     val next=run_test_take(glyph_run_append(run,@{glyph=if ieq(i,32767) then 11 else 12,scalar=1614,
-      sourceStart=imul(i,2),sourceEnd=imul(iadd(i,1),2),cluster=i,mask=1u}),run_test_updated,errors)
-  in append(n-1,next,iadd(i,1),errors) end
+      sourceStart=imul(i,2),sourceEnd=imul((i+1),2),cluster=i,mask=1u}),run_test_updated,errors)
+  in append(n-1,next, (i+1),errors) end
 fun nominal(errors: &Nat >> _): GlyphRun(1) = case+ glyph_run_make(3,128,WORD16_MODULUS,WORD16_SIGN_BIT) of
   | ~GlyphRunRejected(s) => glyph_run_substitute(failed_nominal())
   | ~GlyphRunCreated(run) => glyph_run_substitute(append(WORD16_SIGN_BIT,run,0,errors))
-fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): int = let
+fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): Nat = let
   val forward=glyph_neighbor(b,m,run,f,0,0,GlyphForward())
   val back=glyph_neighbor(b,m,run,f,0,32767,GlyphBackward())
   val ended: bool=case+ back.status of | NeighborEnd() => true | NeighborFound() => false

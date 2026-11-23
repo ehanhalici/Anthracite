@@ -22,14 +22,14 @@ fun input(): [n:nat] BufN(n) = let
   val ()=bufn_set32(b,2,2) and ()=bufn_set32(b,3,3)
 in b end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 12 then bufn_set32(b,2,4) else ()
-fun expect{n:nat}(b: !Buf,t: !GsubLigatures,v: !BufN(n),count: int,start: int,glyph: int,components: int): int = let
+fun expect{n:nat}(b: !Buf,t: !GsubLigatures,v: !BufN(n),count: int,start: int,glyph: int,components: int): Nat = let
   val r=gsub_ligatures_match(b,t,v,count,start)
   val expected=igt(components,0)
 in if (r.matched = expected) andalso ieq(r.glyph,glyph) andalso ieq(r.components,components) then 0 else 1 end
-fun queries(b: !Buf,longest: int): int = case+ gsub_ligatures_parse(b,ot_fixture_span(b),10) of
+fun queries(b: !Buf,longest: int): Nat = case+ gsub_ligatures_parse(b,ot_fixture_span(b),10) of
   | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
     val v=input()
-    val errors=expect(b,t,v,4,1,longest,if ieq(longest,9) then 2 else 3)+
+    val errors: Nat =expect(b,t,v,4,1,longest,if ieq(longest,9) then 2 else 3)+
       expect(b,t,v,3,1,9,2)+expect(b,t,v,2,1,7,1)+expect(b,t,v,4,0,0,0)+
       expect(b,t,v,4,~1,0,0)+expect(b,t,v,4,4,0,0)+expect(b,t,v,5,1,0,0)
     val ()=poke(v)
@@ -41,7 +41,7 @@ fun empty(): Nat = let
   val errors: Nat=case+ gsub_ligatures_parse(b,ot_fixture_span(b),1) of
     | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
       val v=bufn_make(4)
-      val errors=expect(b,t,v,1,0,0,0)
+      val errors: Nat =expect(b,t,v,1,0,0,0)
       val ()=bufn_free(v) and ()=gsub_ligatures_dispose(t)
     in errors end
   val ()=buf_free(b)

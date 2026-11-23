@@ -24,7 +24,7 @@ fun state_of(i: int): EditorState =
   else if ieq(i,3) then StatePrompt(PromptNewFile())
   else if ieq(i,4) then StateMenu(MenuText()) else StateSplitDrag(PAYLOAD_ANCHOR)
 
-fun state_code(s: EditorState): int = case+ s.kind of
+fun state_code(s: EditorState): Nat = case+ s.kind of
   | EditorIdle() => 0 | EditorTyping() => 1 | EditorSelecting() => 2
   | EditorPrompt() => 3 | EditorMenu() => 4 | EditorSplitDrag() => 5
 
@@ -66,7 +66,7 @@ fun payload_ok(s: EditorState,action: int): bool = case+ s.kind of
   | EditorSplitDrag() => ieq(s.splitPosition,PAYLOAD_ANCHOR)
   | EditorIdle() => true | EditorTyping() => true
 
-fun check_transition(state: int,action: int): int = let
+fun check_transition(state: int,action: int): Nat = let
   val next=editor_fsm_step(state_of(state),action_of(action))
   val expected=isub(c_str_byte(expected_row(state),action),CHAR_ZERO)
   val code=state_code(next)
@@ -75,12 +75,12 @@ fun check_transition(state: int,action: int): int = let
     andalso editor_fsm_is_modal(next) = (ieq(code,3) orelse ieq(code,4))
 in if ieq(code,expected) andalso named andalso payload_ok(next,action) andalso flags then 0 else 1 end
 
-fun transitions{n:nat} .<n>. (remaining: int(n),index: int,acc: int): int =
+fun transitions{n:nat} .<n>. (remaining: int(n),index: int,acc: Nat): Nat =
   if remaining > 0 then let
-    val errors=check_transition(idiv(index,ACTION_COUNT),imod(index,ACTION_COUNT))
+    val errors: Nat =check_transition(idiv(index,ACTION_COUNT),imod(index,ACTION_COUNT))
   in transitions(remaining-1,iadd(index,1),iadd(acc,errors)) end else acc
 
-fun check_modal_variants(): int = let
+fun check_modal_variants(): Nat = let
   val menus = editor_fsm_is_modal(StateMenu(MenuNone()))
     andalso editor_fsm_is_modal(StateMenu(MenuText()))
     andalso editor_fsm_is_modal(StateMenu(MenuImage()))
@@ -91,11 +91,11 @@ fun check_modal_variants(): int = let
     andalso editor_fsm_is_modal(StatePrompt(PromptRename()))
 in if menus andalso prompts then 0 else 1 end
 
-fun boundary_value(index: int): int =
+fun boundary_value(index: int): Nat =
   if ieq(index,0) then isub(~2147483647,1) else if ieq(index,1) then ~1
   else if ieq(index,2) then 0 else 2147483647
 
-fun check_payload_boundary(index: int): int = let
+fun check_payload_boundary(index: int): Nat = let
   val anchor=boundary_value(imod(index,PAYLOAD_BOUNDARY_COUNT))
   val focus=boundary_value(imod(idiv(index,PAYLOAD_BOUNDARY_COUNT),PAYLOAD_BOUNDARY_COUNT))
   val updated=boundary_value(idiv(index,imul(PAYLOAD_BOUNDARY_COUNT,PAYLOAD_BOUNDARY_COUNT)))
@@ -111,25 +111,25 @@ fun check_payload_boundary(index: int): int = let
     andalso ieq(state_code(ignored),5) andalso ieq(ignored.splitPosition,anchor)
 in if ok then 0 else 1 end
 
-fun payload_boundaries{n:nat} .<n>. (left: int(n),index: int,acc: int): int =
+fun payload_boundaries{n:nat} .<n>. (left: int(n),index: int,acc: Nat): Nat =
   if left = 0 then acc else payload_boundaries(left-1,iadd(index,1),iadd(acc,check_payload_boundary(index)))
 
-fun transitions_checked(count: int): int = let val n=airlock_int(count) in
+fun transitions_checked(count: int): Nat = let val n=airlock_int(count) in
   if n >= 0 then transitions(n,0,0) else 1 end
-fun repeated_matrix{n:nat} .<n>. (left: int(n),cases: int,acc: int): int =
+fun repeated_matrix{n:nat} .<n>. (left: int(n),cases: int,acc: Nat): Nat =
   if left = 0 then acc else repeated_matrix(left-1,cases,iadd(acc,transitions_checked(cases)))
 
 fun prompt_value(index: int): PromptKind =
   if ieq(index,0) then PromptNone() else if ieq(index,1) then PromptNewFile()
   else if ieq(index,2) then PromptNewFolder() else PromptRename()
-fun prompt_number(prompt: PromptKind): int = case+ prompt of
+fun prompt_number(prompt: PromptKind): Nat = case+ prompt of
   | PromptNone() => 0 | PromptNewFile() => 1 | PromptNewFolder() => 2 | PromptRename() => 3
 fun menu_value(index: int): MenuKind =
   if ieq(index,0) then MenuNone() else if ieq(index,1) then MenuText()
   else if ieq(index,2) then MenuImage() else MenuFileTree()
-fun menu_number(menu: MenuKind): int = case+ menu of
+fun menu_number(menu: MenuKind): Nat = case+ menu of
   | MenuNone() => 0 | MenuText() => 1 | MenuImage() => 2 | MenuFileTree() => 3
-fun check_modal_payload(index: int): int = let
+fun check_modal_payload(index: int): Nat = let
   val action=imod(index,ACTION_COUNT)
   val variant=imod(idiv(index,ACTION_COUNT),MODAL_PAYLOAD_COUNT)
   val prompt=ilt(index,imul(ACTION_COUNT,MODAL_PAYLOAD_COUNT))
@@ -140,7 +140,7 @@ fun check_modal_payload(index: int): int = let
     ieq(state_code(next),3) andalso ieq(prompt_number(next.prompt),variant)
     else ieq(state_code(next),4) andalso ieq(menu_number(next.menu),variant)
 in if ok then 0 else 1 end
-fun modal_payloads{n:nat} .<n>. (left: int(n),index: int,acc: int): int =
+fun modal_payloads{n:nat} .<n>. (left: int(n),index: int,acc: Nat): Nat =
   if left = 0 then acc else modal_payloads(left-1,iadd(index,1),iadd(acc,check_modal_payload(index)))
 
 implement main0() = let
@@ -148,11 +148,11 @@ implement main0() = let
   val cases=imul(STATE_COUNT,ACTION_COUNT)
   val boundaries=imul(PAYLOAD_BOUNDARY_COUNT,imul(PAYLOAD_BOUNDARY_COUNT,PAYLOAD_BOUNDARY_COUNT))
   val modal=imul(MODAL_KIND_COUNT,imul(MODAL_PAYLOAD_COUNT,ACTION_COUNT))
-  val errors=iadd(repeated_matrix(MATRIX_REPETITIONS,cases,0),
+  val errors: Nat =iadd(repeated_matrix(MATRIX_REPETITIONS,cases,0),
     iadd((let val n=airlock_int(boundaries) in if n >= 0 then payload_boundaries(n,0,0) else 1 end),
       iadd((let val n=airlock_int(modal) in if n >= 0 then modal_payloads(n,0,0) else 1 end),check_modal_variants())))
   val leak=if ieq(before,mem_live()) then 0 else 1
-  val total=(errors+(leak))
+  val total: Nat =(errors+(leak))
   val ()=println!("event=editor_fsm_contracts transitions=",cases," repetitions=",MATRIX_REPETITIONS,
     " payload_boundaries=",boundaries," modal_transitions=",modal," errors=",total)
 in if igt(total,0) then exit(1) else () end

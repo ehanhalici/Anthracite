@@ -26,13 +26,13 @@ fun input(): [n:nat] BufN(n) = let
 in b end
 fun poke_third{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 12 then bufn_set32(b,2,6) else ()
 fun poke_front{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 8 then (bufn_set32(b,1,1); bufn_set32(b,0,2)) else ()
-fun expect{n:nat}(b: !Buf,t: !GsubReverse,v: !BufN(n),count: int,start: int,output: int): int = let
+fun expect{n:nat}(b: !Buf,t: !GsubReverse,v: !BufN(n),count: int,start: int,output: int): Nat = let
   val r=gsub_reverse_match(b,t,v,count,start)
 in if r.matched andalso ieq(r.glyph,output) then 0 else 1 end
-fun miss{n:nat}(b: !Buf,t: !GsubReverse,v: !BufN(n),count: int,start: int): int = let
+fun miss{n:nat}(b: !Buf,t: !GsubReverse,v: !BufN(n),count: int,start: int): Nat = let
   val r=gsub_reverse_match(b,t,v,count,start)
 in if not(r.matched) then 0 else 1 end
-fun queries(b: !Buf,t: !GsubReverse): int = let
+fun queries(b: !Buf,t: !GsubReverse): Nat = let
   val v=input()
   val good=expect(b,t,v,4,2,8)+miss(b,t,v,3,2)+miss(b,t,v,4,1)+
     miss(b,t,v,5,2)+miss(b,t,v,4,~1)+miss(b,t,v,4,4)
@@ -42,22 +42,22 @@ fun queries(b: !Buf,t: !GsubReverse): int = let
   val reversed=miss(b,t,v,4,2)
   val ()=bufn_free(v)
 in good+second+reversed end
-fun parsed(b: !Buf): int = case+ gsub_reverse_parse(b,ot_fixture_span(b),10) of
+fun parsed(b: !Buf): Nat = case+ gsub_reverse_parse(b,ot_fixture_span(b),10) of
   | ~ReverseRejected(e) => 1 | ~ReverseAccepted(t) => let
-    val errors=queries(b,t) val ()=gsub_reverse_dispose(t)
+    val errors: Nat =queries(b,t) val ()=gsub_reverse_dispose(t)
   in errors end
-fun no_context(): int = let
+fun no_context(): Nat = let
   val b=ot_fixture_words("0001 000C 0000 0000 0001 0001 0001 0001 0000")
   val errors: Nat=case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of
     | ~ReverseRejected(e) => 1 | ~ReverseAccepted(t) => let
       val v=bufn_make(4)
-      val errors=expect(b,t,v,1,0,1)
+      val errors: Nat =expect(b,t,v,1,0,1)
       val ()=bufn_free(v) and ()=gsub_reverse_dispose(t)
     in errors end
   val ()=buf_free(b)
 in errors end
 implement reverse_test_context() = let
   val b=reverse_fixture()
-  val errors=parsed(b)+no_context()
+  val errors: Nat =parsed(b)+no_context()
   val ()=buf_free(b)
 in errors end

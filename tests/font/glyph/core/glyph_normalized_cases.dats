@@ -21,12 +21,12 @@ staload "data_text/normalization/normalization_engine.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
-fun rows{n:nat} .<n>. (left: int(n),r: !GlyphRun(0),oracle: !Buf,i: int,acc: int): int =
+fun rows{n:nat} .<n>. (left: int(n),r: !GlyphRun(0),oracle: !Buf,i: int,acc: Nat): Nat =
   if left = 0 then acc else let val at=imul(i,8) and v=glyph_run_query(r,i)
     val ok=ieq(v.core.scalar,ot_fixture_read16(oracle,at)) andalso ieq(v.core.sourceStart,ot_fixture_read16(oracle,at+2))
       andalso ieq(v.core.sourceEnd,ot_fixture_read16(oracle,at+4)) andalso ieq(v.core.cluster,ot_fixture_read16(oracle,at+6))
-  in rows(left-1,r,oracle,iadd(i,1),(acc+test_miss(ok))) end
-fun normalized(face: !SfntFace,db: !UnicodeDb,data: !NormalizationData,source: string,want: string,limit: int): int = let
+  in rows(left-1,r,oracle, (i+1), (acc+test_miss(ok))) end
+fun normalized(face: !SfntFace,db: !UnicodeDb,data: !NormalizationData,source: string,want: string,limit: int): Nat = let
   val b=nominal_test_bytes(source) val text=nominal_test_decode(b)
   val errors: Nat=case+ normalization_apply(data,text,NFC()) of | ~CannotNormalize(e) => 1
     | ~NormalizedText(view) => let
@@ -38,13 +38,13 @@ fun normalized(face: !SfntFace,db: !UnicodeDb,data: !NormalizationData,source: s
     in e end
   val ()=scalar_dispose(text) and ()=buf_free(b)
 in errors end
-fun face(path: string,db: !UnicodeDb,data: !NormalizationData): int = case+ sfnt_open(path) of
+fun face(path: string,db: !UnicodeDb,data: !NormalizationData): Nat = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val e=normalized(f,db,data,"Ş İ","015E 0000 0003 0000 0020 0003 0004 0003 0130 0004 0007 0004",7)
       +normalized(f,db,data,"بَّ","0628 0000 0002 0000 064E 0004 0006 0000 0651 0002 0004 0000",6)
     val ()=sfnt_dispose(f)
   in e end
-fun data(latin: string,arabic: string,db: !UnicodeDb,path: string): int = case+ normalization_load(path) of
+fun data(latin: string,arabic: string,db: !UnicodeDb,path: string): Nat = case+ normalization_load(path) of
   | ~NormalizationRejected(e) => 1 | ~NormalizationLoaded(n) => let
     val e=face(latin,db,n)+face(arabic,db,n) val ()=normalization_dispose(n)
   in e end

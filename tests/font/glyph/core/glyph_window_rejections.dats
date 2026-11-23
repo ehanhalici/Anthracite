@@ -1,9 +1,9 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
-fun allocation(limits: OtContextLimits): int = case+ glyph_window_make(limits) of
+fun allocation(limits: OtContextLimits): Nat = case+ glyph_window_make(limits) of
   | ~WindowRejected(status) => if glyph_window_status_valid(status) then 1 else 0
   | ~WindowAllocated(w) => let val ()=glyph_window_dispose(w) in 1 end
-fun capacity(mb: !Buf,m: !GlyphMetadata): int = let
+fun capacity(mb: !Buf,m: !GlyphMetadata): Nat = let
   var errors: Nat=0 and remaining: int=2
   val r=ligation_test_run("0005 000C 0006",errors)
   val w=window_test_make(@{back=0,input=2,look=0})
@@ -19,14 +19,14 @@ fun capacity(mb: !Buf,m: !GlyphMetadata): int = let
     andalso ieq(meta.live,3)
   val ()=glyph_window_dispose(w) and ()=glyph_run_dispose(r)
 in (errors+test_miss(good)) end
-fun malformed(b: !Buf,p: !OtContextProgram(1),w: !GlyphContextWindow): int = let
+fun malformed(b: !Buf,p: !OtContextProgram(1),w: !GlyphContextWindow): Nat = let
   val beyond: GlyphWindowSpan= @{status=WindowReady(),start=0,count=SIGNED_INT_MAX_VALUE,input=2}
   val input: GlyphWindowSpan= @{status=WindowReady(),start=0,count=2,input=SIGNED_INT_MAX_VALUE}
   val a=glyph_window_match(b,p,w,beyond) and c=glyph_window_match(b,p,w,input)
   val ok=not(a.matched) andalso not(c.matched) andalso ieq(glyph_window_node(w,beyond,0),~1)
     andalso ieq(glyph_window_node(w,input,0),~1)
 in if ok then 0 else 1 end
-fun spans(): int = let val b=context_fixture(PlainCoverage())
+fun spans(): Nat = let val b=context_fixture(PlainCoverage())
   val errors: Nat=case+ ot_context_parse(b,ot_fixture_span(b),128,3,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
       val w=window_test_make(@{back=0,input=2,look=0})
@@ -36,7 +36,7 @@ fun spans(): int = let val b=context_fixture(PlainCoverage())
   val ()=buf_free(b)
 in errors end
 implement window_test_rejections() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors=capacity(b,m)+spans()+allocation(@{back=0,input=0,look=0})
+  val errors: Nat =capacity(b,m)+spans()+allocation(@{back=0,input=0,look=0})
     +allocation(@{back=SIGNED_INT_MAX_VALUE,input=SIGNED_INT_MAX_VALUE,look=SIGNED_INT_MAX_VALUE})
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

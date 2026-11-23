@@ -1,6 +1,6 @@
 #include "font/glyph/substitution/glyph_substitution_cache_test.hats"
 #include "support/test_errors.hats"
-fun inspect(g: !OtSubstitutionGraph,which: ContextFixture): int = let
+fun inspect(g: !OtSubstitutionGraph,which: ContextFixture): Nat = let
   val+ OtSubstitutionGraph(font,glyphs,limits,entries)=g
   val+ OtSubstitutionGraphEntries(pf,gc | rows,count,filled)=entries
   val chained=case+ context_fixture_mode(which) of | ContextPlain() => false | ContextChained() => true
@@ -16,7 +16,7 @@ fun check(which: ContextFixture): Nat = let
   val second=ot_fixture_words("0001 0000 0001 0008 0001 0006 0001 0001 0001 0005")
   val third=ot_fixture_words("0001 0000 0000")
   val b=substitution_cache_fixture(root,second,third)
-  val error=case+ substitution_cache_parse(b) of | ~SubstitutionGraphRejected(e) => 1
+  val error: Nat =case+ substitution_cache_parse(b) of | ~SubstitutionGraphRejected(e) => 1
     | ~SubstitutionGraphAccepted(g) => let val checked=inspect(g,which) val ()=ot_substitution_graph_dispose(g) in checked end
   val ()=buf_free(b) and ()=buf_free(root) and ()=buf_free(p) and ()=buf_free(second) and ()=buf_free(third)
 in error end
