@@ -1,4 +1,4 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 staload "data_font/native/shape/native_shape_types.sats"
 staload "data_font/native/ownership/font_source_grapheme.sats"
 staload "data_text/grapheme/source_grapheme.sats"

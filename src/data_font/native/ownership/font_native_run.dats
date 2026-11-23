@@ -3,12 +3,13 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/font_owner.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/native/ownership/font_native.sats"
 staload "data_font/glyph/position/glyph_position.sats"
-staload "data_font/text/run/private/font_run_work.sats"
-staload "data_font/native/ownership/private/font_native_owner.sats"
+staload "data_font/private/font_run_work.sats"
+staload "data_font/private/font_native_owner.sats"
 implement font_native_run_check(f,run) = let val+ FontNativeRun(positioned,token)=run
   val current=font_native_current(f,token.face)
 in if ine(current.font,token.font) orelse ine(current.generation,token.generation) then FontRunFace()

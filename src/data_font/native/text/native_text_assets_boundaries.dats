@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_assets_internal.hats"
+#include "data_font/private/native_text_assets_internal.hats"
 fun east(location: NativeAssetLocation,aux: NativeTextAux,words: PropertyMap(1),lines: PropertyMap(4)): NativeTextAssetsRead = let
   val path=native_asset_path(location,AssetEastAsian()) val result=property_load(buf_cstr(path),EastAsianProperty())
   val ()=buf_free(path)

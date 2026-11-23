@@ -1,7 +1,7 @@
 (* Contract: degenerate doubles (NaN, Inf, zero scale, huge coordinates) never reach an
    integer pixel coordinate or a quad as non-finite; they take the defined fallback. *)
-staload "data_font/raster/private/font_math.sats"
-staload "data_font/text/run/private/font_run_work.sats"
+staload "data_font/private/font_math.sats"
+staload "data_font/private/font_run_work.sats"
 
 macdef NUMERIC_LIMIT = 536870911
 

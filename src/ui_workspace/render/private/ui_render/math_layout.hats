@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 (* TeX benzeri matematik yerleşimi: kaynak baytlarından doğrudan ölçer ve çizer.
    Tek geçişli ölçüm/çizim: Toggle `paint` kapalıysa yalnızca kutu ölçülerini verir.
    Kutu: w genişlik, a taban çizgisinin üstü, d altı. y ekseni aşağı büyür. *)

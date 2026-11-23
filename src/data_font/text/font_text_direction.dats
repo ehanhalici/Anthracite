@@ -1,4 +1,4 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 fun resolved{b:bool}(slot: !option_vt(FontTextCache,b)): FontTextResult = case+ slot of
   | None_vt() => FontTextFailed(SpanShaping()) | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache
     in FontTextValue(font_span_direction(layout)) end

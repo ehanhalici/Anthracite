@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_assets_internal.hats"
+#include "data_font/private/native_text_assets_internal.hats"
 fun good(location: NativeAssetLocation): int = case+ native_text_assets_load(location) of
   | ~NativeAssetsRejected(e) => 1 | ~NativeAssetsAccepted(a) => let
     val+ NativeTextAssets(aux,words,lines,east)=a val+ NativeTextAux(base,s,b,brackets,mirrors)=aux

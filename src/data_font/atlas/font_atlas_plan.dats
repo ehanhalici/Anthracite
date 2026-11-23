@@ -5,8 +5,8 @@
 staload "mem.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/atlas/private/font_atlas.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_atlas.sats"
 implement font_atlas_plan(f,bw,bh) = let
   val px=font_get_pen_x(f) and py=font_get_pen_y(f) and row=font_get_row_h(f)
   val wrap=ige(iadd(iadd(px,bw),2),font_atlas_w(f))

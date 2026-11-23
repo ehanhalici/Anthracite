@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_analysis_internal.hats"
+#include "data_font/private/native_text_analysis_internal.hats"
 macdef ANALYSIS_BUFFER_ALLOWANCE_BYTES = 64LL
 macdef ANALYSIS_OBJECT_ALLOWANCE_BYTES = 1024LL
 (* The first scalar in [lo, hi) whose source start is not below source, or hi: the range halves

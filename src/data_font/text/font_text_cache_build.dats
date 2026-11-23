@@ -1,4 +1,4 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 fun fresh(slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),f: !Font,assets: !NativeTextAssets,
   b: !Buf,length: int,options: FontSpanOptions): Option_vt(FontSpanFailure) =
   case+ font_span_make(f,assets,b,length,options) of

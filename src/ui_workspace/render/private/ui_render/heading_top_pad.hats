@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun heading_top_pad(k: NodeKind): int =
   if is_kind(k, KH1) then 14
   else if is_kind(k, KH2) then 10

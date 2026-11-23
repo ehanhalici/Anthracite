@@ -5,7 +5,7 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
-staload "data_font/atlas/private/font_cache_types.sats"
+staload "data_font/private/font_cache_types.sats"
 
 fun clear_cache(f: !Font): void
 fun fill_g(g: &gmet >> _, ax: int, bx: int, top: int, bw: int, bh: int, x0: int, y0: int): void

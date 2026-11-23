@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_analysis_internal.hats"
+#include "data_font/private/native_text_analysis_internal.hats"
 fun analyzed(assets: !NativeTextAssets,text: ScalarText,direction: ParagraphDirection,source_length: int): NativeAnalysisRead = let
   val+ NativeTextAssets(aux,words,lines,east)=assets
   val+ NativeTextAux(base,s,b,brackets,mirrors)=aux val+ NativeTextBase(shape,n,mcm)=base

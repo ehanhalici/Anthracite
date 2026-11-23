@@ -5,7 +5,8 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/text/font_text_metrics.sats"
-staload "data_font/native/ownership/private/font_native_owner.sats"
+staload "data_font/private/font_native_owner.sats"
+staload "data_font/resources/font_owner.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 (* A byte past the logical length reads as ~1 (buf_peek), so one more than the byte is a non-negative word of 0..256. *)
 fun hash{n:nat} .<n>. (left: int(n),b: !Buf,i: int,h: int): int =

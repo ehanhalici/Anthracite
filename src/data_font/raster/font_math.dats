@@ -17,7 +17,7 @@ staload "data_text/source/text_source.sats"
 
 
 (* Numeric operations shared by font modules. *)
-staload "data_font/raster/private/font_math.sats"
+staload "data_font/private/font_math.sats"
 
 implement bit(a, m) = anth_bit(a, m)
 

@@ -15,6 +15,7 @@ staload "os/fs.sats"
 staload "core_render/gl.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/resources/font_owner.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
@@ -22,10 +23,10 @@ staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/native/shape/native_shape_types.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/native/ownership/font_native.sats"
-staload "data_font/native/ownership/private/font_native_owner.sats"
+staload "data_font/private/font_native_owner.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/text/font_text.sats"
-staload "data_font/text/private/font_text_owner.sats"
+staload "data_font/private/font_text_owner.sats"
 staload "data_font/resources/font_registry.sats"
 
 
@@ -89,7 +90,7 @@ assume Font = Font_
 
 
 (* Font resource ownership and private storage access. *)
-staload "data_font/resources/private/font_storage.sats"
+staload "data_font/private/font_storage.sats"
 
 
 (* Private implementation groups share this owner and its linear representation. *)

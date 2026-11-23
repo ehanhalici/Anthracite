@@ -1,3 +1,5 @@
+staload "data_font/text/font_text_draw.sats"
+staload "data_font/atlas/font_glyph.sats"
 fun line_at_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, i: int, best: int): int =
   line_y_bsearch(d, docy, 0, isub(doc_nlines(d), 1), 0)
 

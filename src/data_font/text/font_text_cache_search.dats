@@ -1,4 +1,4 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 (* In place: unlinks the first matching entry and returns it (alone); the chain keeps the others in order. *)
 fun select{n:nat} .<n>. (chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),f: !Font,b: !Buf,length: int,px: int):
   Option_vt(FontTextCache) = case+ chain of

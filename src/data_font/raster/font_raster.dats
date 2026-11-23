@@ -17,16 +17,16 @@ staload "data_text/source/text_source.sats"
 
 
 (* TrueType glyph rasterization orchestration. *)
-staload "data_font/resources/private/font_geometry.sats"
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/resources/private/font_scan.sats"
-staload "data_font/atlas/private/font_atlas.sats"
-staload "data_font/raster/private/font_math.sats"
-staload "data_font/atlas/private/font_cache.sats"
+staload "data_font/private/font_geometry.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_scan.sats"
+staload "data_font/private/font_atlas.sats"
+staload "data_font/private/font_math.sats"
+staload "data_font/private/font_cache.sats"
 staload "data_font/raster/private/font_outline_compound.sats"
 staload "data_font/raster/private/font_outline_cff.sats"
-staload "data_font/resources/private/font_metrics.sats"
-staload "data_font/raster/private/font_raster.sats"
+staload "data_font/private/font_metrics.sats"
+staload "data_font/private/font_raster.sats"
 
 fun ttf_glyph_bitmap(f: !Font, r: !Rend, sc1: double, ax: int, npts: PointCount, g: &gmet >> _): void = let
   var minx: int = pt_x(f, 0)

@@ -17,9 +17,9 @@ staload "data_text/source/text_source.sats"
 
 
 (* Font size and line metric configuration. *)
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/atlas/private/font_cache.sats"
-staload "data_font/resources/private/font_metrics.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_cache.sats"
+staload "data_font/private/font_metrics.sats"
 
 fun ttf_line_height(px: int, units: int, asc: int, desc: int, lgap: int): int = let
   val den: int = if igt(units, 0) then units else 1

@@ -1,3 +1,5 @@
+staload "data_font/text/font_text_draw.sats"
+staload "data_font/atlas/font_glyph.sats"
 fun editor_min_left(f: !Font, r: !Rend, ox: int): int = let
   val aw = font_arrow_w(f, r)
   val pad = imax(4, idiv(font_line_h(f), 4))

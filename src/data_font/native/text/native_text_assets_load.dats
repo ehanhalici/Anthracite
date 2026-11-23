@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_assets_internal.hats"
+#include "data_font/private/native_text_assets_internal.hats"
 fun load(location: NativeAssetLocation): NativeTextAssetsRead = case+ native_text_shape_assets(location) of
   | ~NativeShapeAssetsRejected(e) => NativeAssetsRejected(e)
   | ~NativeShapeAssetsAccepted(data) => native_text_asset_base(location,data)

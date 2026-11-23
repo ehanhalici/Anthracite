@@ -15,9 +15,9 @@ staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
 
 (* 4x vertical sub-scanline + 1/16px horizontal analytical coverage rasterizer. *)
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/raster/private/font_math.sats"
-staload "data_font/resources/private/font_scan.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_math.sats"
+staload "data_font/private/font_scan.sats"
 
 macdef SUBPIX_SCALE = 16
 macdef SUBSCAN_LINES = 4

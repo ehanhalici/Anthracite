@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_analysis_internal.hats"
+#include "data_font/private/native_text_analysis_internal.hats"
 #include "font/native/text/native_probe.hats"
 staload "font/native/text/native_text_item_cases.sats"
 fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void = if left = 0 then () else if index < bufn_capacity(b) then let

@@ -9,7 +9,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "core_render/render.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
-staload "data_font/resources/private/font_storage.sats"
+staload "data_font/private/font_storage.sats"
 fun unavailable(f: !Font,r: !Rend,face: FontGlyphFace): int = let
   var g: gmet= @{ax=99,bx=99,top=99,bw=99,bh=99,x0=99,y0=99,ok=On()}
   val status=font_glyph_id(f,r,face,0,g)

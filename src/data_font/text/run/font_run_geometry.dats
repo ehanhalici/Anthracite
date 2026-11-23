@@ -7,7 +7,7 @@ staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/run/font_run.sats"
-staload "data_font/text/run/private/font_run_work.sats"
+staload "data_font/private/font_run_work.sats"
 (* Same bound as font_finite (font_math); kept local so this module links on its own. *)
 fun quad_finite(d: double): double =
   if d >= 0.0 then (if d >= 536870911.0 then 536870911.0 else d)

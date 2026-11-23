@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun draw_side_body(f: !Font, r: !Rend, s: &App_record, h: int): void =
   if is_side_search(s.side) then draw_sidebar_search(f, r, s, s.sidew,h)
   else if is_side_files(s.side) then draw_sidebar_files(f, r, s, s.sidew, h)

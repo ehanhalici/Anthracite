@@ -1,4 +1,4 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 staload "data_font/text/private/font_text_dispatch.sats"
 (* Invariant: the C boundary passes the pointer and byte length of a readable text; the length is checked
    here, and the decoder rejects a text past its own capacity bound. *)

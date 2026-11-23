@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 implement ui_button(f, r, x, y, w, h, text, is_hover, is_active) = let
   val bg =
     if is_on(is_active) then col_accent()

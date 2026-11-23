@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 (* i < j <= n: a UTF-8 step is at least one byte and is clamped at n. *)
 fun fit_bytes_m {c:nat}{i,n:int | 0 <= i; i <= n; n <= c} .<n - i>. (f: !Font, r: !Rend, p: ptr, src: !BufN(c), n: int(n), max_w: int, i: int(i), last_fit: int): int =
   if i < n then let

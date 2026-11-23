@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_assets_internal.hats"
+#include "data_font/private/native_text_assets_internal.hats"
 fun joining(location: NativeAssetLocation,db: UnicodeDb,c: PropertyMap(6),i: PropertyMap(8)): NativeShapeAssetsRead = let
   val path=native_asset_path(location,AssetJoining()) val result=property_load(buf_cstr(path),JoiningProperty())
   val ()=buf_free(path)

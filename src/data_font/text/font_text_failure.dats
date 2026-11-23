@@ -1,4 +1,4 @@
-#include "data_font/text/font_text_internal.hats"
+#include "data_font/private/font_text_internal.hats"
 staload "data_font/text/private/font_text_dispatch.sats"
 fun failure_code(error: FontSpanFailure): int = case+ error of
   | SpanAnalysis() => 1 | SpanItems() => 2 | SpanContext() => 3 | SpanShaping() => 4

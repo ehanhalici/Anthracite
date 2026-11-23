@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun ensure_index_step(s: &App_record >> _): void = search_job_step(s)
 
 fun draw_tab_drag_buf(f: !Font, r: !Rend, w: int, hx: int, hy: int, tbuf: !Buf): void = let

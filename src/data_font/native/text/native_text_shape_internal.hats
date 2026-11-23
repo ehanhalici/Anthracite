@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_analysis_internal.hats"
+#include "data_font/private/native_text_analysis_internal.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"

@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun convert_sub{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int =
   if ige(p, en) then p
   else if doc_byte_is(d, p, CHAR_LBRACE) then let

@@ -1,5 +1,7 @@
 #include "data_font/text/span/font_span_internal.hats"
 staload "data_font/resources/font_paint.sats"
+staload "data_font/text/span/font_span_paint.sats"
+staload "data_font/raster/font_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 fun paint_slot{b:bool}(slot: !option_vt(FontNativeRun,b),f: !Font,r: !Rend,paint: TextPaint,x: double,y: double,c: uint): FontRunStatus =
   case+ slot of | None_vt() => FontRunGraph() | Some_vt(run) => let val+ FontNativeRun(p,token)=run

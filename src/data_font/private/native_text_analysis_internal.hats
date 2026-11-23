@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_assets_internal.hats"
+#include "data_font/private/native_text_assets_internal.hats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_engine.sats"
 staload "data_text/bidi/bidi_types.sats"

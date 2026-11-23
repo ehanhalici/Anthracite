@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun draw_drop_target(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, text: string): void = let
   val () = rend_rect(r, x, y, w, h, col_side())
   val () = ui_draw_border(r, iadd(x, 4), iadd(y, 4), isub(w, 8), isub(h, 8), 2, col_accent())

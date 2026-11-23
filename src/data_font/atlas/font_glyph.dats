@@ -11,6 +11,7 @@ staload "os/fs.sats"
 staload "core_render/gl.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/atlas/font_glyph.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
@@ -18,9 +19,9 @@ staload "data_text/source/text_source.sats"
 
 
 (* Character-to-raster dispatch. *)
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/raster/private/font_raster.sats"
-staload "data_font/atlas/private/font_cache.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_raster.sats"
+staload "data_font/private/font_cache.sats"
 
 fun raster_symbol(f: !Font, r: !Rend, cp: int, g: &gmet >> _): bool =
   if not(font_has_sy(f)) then false

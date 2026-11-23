@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_analysis_internal.hats"
+#include "data_font/private/native_text_analysis_internal.hats"
 staload "airlock.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
 staload "data_font/native/text/native_text_items_types.sats"

@@ -9,8 +9,8 @@ staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "core_render/render.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
-staload "data_font/atlas/private/font_cache_types.sats"
-staload "data_font/atlas/private/font_cache.sats"
+staload "data_font/private/font_cache_types.sats"
+staload "data_font/private/font_cache.sats"
 fun fill{n:nat} .<n>. (left: int(n),f: !Font,i: int): void = if left = 0 then () else let
   var g: gmet= @{ax=i,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=On()}
   val ()=cache_put_key(f,@{kind=CachePrimaryGlyph(),value=iadd(65,imul(i,1024)),ppem=16},g)

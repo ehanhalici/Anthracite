@@ -21,3 +21,7 @@ fun font_text_wrap_metrics(f: !Font,b: !Buf,length: int): WrapMetrics
 fun font_text_row_plan(f: !Font,b: !Buf,length: int): FontSpanRead
 fun font_text_paragraph_analysis(f: !Font,b: !Buf,length: int): NativeAnalysisRead
 fun font_text_line_plan(f: !Font,paragraph: !NativeTextAnalysis,start: int,finish: int): FontSpanRead
+fun font_text_result_pixels(result: FontTextResult): int
+(* Text is drawn and measured only by the native engine; a Font without a
+   text session here is a startup contract violation (no unshaped fallback). *)
+fun font_text_inactive(): int

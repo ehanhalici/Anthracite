@@ -15,7 +15,7 @@ staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
 
 (* Type 2 CFF CharString VM and path point recording. *)
-staload "data_font/resources/private/font_storage.sats"
+staload "data_font/private/font_storage.sats"
 staload "data_font/raster/private/font_outline_cff.sats"
 
 #define CFF_OUTLINE_MAX_POINTS 3000

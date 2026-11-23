@@ -17,7 +17,7 @@ staload "data_text/source/text_source.sats"
 
 
 (* Composing TrueType component outlines. *)
-staload "data_font/resources/private/font_storage.sats"
+staload "data_font/private/font_storage.sats"
 staload "data_font/raster/private/font_outline_simple.sats"
 staload "data_font/raster/private/font_outline_compound.sats"
 

@@ -12,7 +12,13 @@ staload "data_font/opentype/shape/ot_shape_types.sats"
 fun font_native_cache_release(slot: Option_vt(NativeShapeCache)): void
 fun font_native_cache_reset(slot: &Option_vt(NativeShapeCache) >> _): void
 fun font_native_generation_next(value: int): int
-fun font_native_current(f: !Font,face: FontGlyphFace): FontNativeToken
+fun font_shape_native_item(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
+  contexts: !NativeTextContexts,item: NativeTextItem,face: FontGlyphFace,font: int,
+  language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale): FontNativeRead
+(* Conservative whole-item candidate check. Does not split an EGC or borrow
+   Font's bytes beyond the call; shaping success is a separate condition. *)
+fun font_native_item_covered(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
+  item: NativeTextItem,face: FontGlyphFace): bool
 fun font_native_slot_shape(slot: &Option_vt(NativeShapeCache) >> _,b: !Buf,info: SfntInfo,
   assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,
   token: FontNativeToken,language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale): FontNativeRead

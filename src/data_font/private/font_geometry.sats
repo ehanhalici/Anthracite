@@ -6,7 +6,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
-staload "data_font/resources/private/font_storage.sats"
+staload "data_font/private/font_storage.sats"
 
 (* Edges of the nends contours / bounding box of the n decoded points. *)
 fun contours(f: !Font, nends: ContourCount, minx: int, maxy: int, sc: double): void

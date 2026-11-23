@@ -1,4 +1,4 @@
-#include "data_font/native/text/native_text_assets_internal.hats"
+#include "data_font/private/native_text_assets_internal.hats"
 fun modifier(location: NativeAssetLocation,data: NativeShapeData,n: NormalizationData): NativeTextAssetsRead = let
   val path=native_asset_path(location,AssetModifierMarks()) val result=property_load(buf_cstr(path),ModifierMarkProperty())
   val ()=buf_free(path)

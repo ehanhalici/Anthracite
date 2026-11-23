@@ -9,8 +9,8 @@ staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "core_render/render.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
-staload "data_font/atlas/private/font_cache_types.sats"
-staload "data_font/atlas/private/font_cache.sats"
+staload "data_font/private/font_cache_types.sats"
+staload "data_font/private/font_cache.sats"
 fun write(f: !Font,kind: FontCacheKind,ppem: int,advance: int): void = let
   var g: gmet= @{ax=advance,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=On()}
 in cache_put_key(f,@{kind=kind,value=65,ppem=ppem},g) end

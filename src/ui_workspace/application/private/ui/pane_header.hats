@@ -1,3 +1,4 @@
+staload "data_font/text/font_text_draw.sats"
 fun app_take_tab_hists(s: &App_record >> _): TabHistList = let
   val hl = s.tab_hists
   val () = s.tab_hists := THNil()

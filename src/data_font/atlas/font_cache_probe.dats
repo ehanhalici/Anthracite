@@ -4,11 +4,11 @@
 #include "common.hats"
 staload "mem.sats"
 staload "data_font/resources/font.sats"
-staload "data_font/resources/private/font_storage.sats"
-staload "data_font/atlas/private/font_cache_types.sats"
-staload "data_font/atlas/private/font_cache.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/private/font_cache_types.sats"
+staload "data_font/private/font_cache.sats"
 staload "data_font/atlas/private/font_cache_work.sats"
-staload "data_font/raster/private/font_math.sats"
+staload "data_font/private/font_math.sats"
 fun next_slot(slot: CacheSlot): CacheSlot = if slot + 1 >= 1024 then 0 else slot + 1
 fun query{n:nat} .<n>. (left: int(n),f: !Font,key: FontCacheKey,g: &gmet >> _,slot: CacheSlot): int =
   if left = 0 then let val ()=fill_g(g,0,0,0,0,0,0,0) in 0 end
