@@ -28,4 +28,8 @@ in ot_context_match_bounded(b,p,glyphs,count,span.start,span.input) end
 implement glyph_window_node(w,span,sequence) = let val+ GlyphContextWindow(glyphs,nodes,limits,capacity)=w
   val at=airlock_int(iadd(span.start,sequence))
 in if not(glyph_window_span_valid(span,limits,capacity)) orelse ilt(sequence,0) orelse ige(sequence,span.input)
-  then ~1 else if at < 0 then ~1 else if 4*at+4 <= bufn_capacity(nodes) then bufn_get32(nodes,at) else ~1 end
+  then ~1 else if at < 0 then let val ()=println! ("event=glyph_window_node status=rejected reason=negative_slot") in ~1 end
+  else if 4*at+4 <= bufn_capacity(nodes) then let val id=airlock_int(bufn_get32(nodes,at)) in
+    (* Columns are written only by glyph_window_write with a stored node id (>= 0); the guard is a logged fallback. *)
+    if id >= ~1 then id else let val ()=println! ("event=glyph_window_node status=rejected reason=invalid_node_id") in ~1 end end
+  else let val ()=println! ("event=glyph_window_node status=rejected reason=slot_beyond_capacity") in ~1 end end

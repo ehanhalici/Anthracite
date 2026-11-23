@@ -34,4 +34,6 @@ implement glyph_ligature_bind(s,meta,nodes,weights,count) = let
 in case+ glyph_storage_node(s,owner) of
   | ~GlyphNodeAbsent() => false
   | ~GlyphNodeAt(at) => let val links=glyph_storage_links(s,at)
-    in walk(airlock_nat(meta.live),s,meta,nodes,weights,count,owner,links.next,1,0,weight) end end
+        val live=airlock_int(meta.live)
+    in if live < 0 then let val ()=println! ("event=glyph_ligature_bind status=rejected reason=negative_live_count") in false end
+      else walk(live,s,meta,nodes,weights,count,owner,links.next,1,0,weight) end end

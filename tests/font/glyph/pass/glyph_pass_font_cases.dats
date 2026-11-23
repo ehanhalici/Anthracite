@@ -53,10 +53,13 @@ fun rows{n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,metadata: !GlyphMeta
       | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() =>
         subtable(b,child.span,metadata,glyphs,ot_fixture_read16(reference,iadd(at,2)),ot_fixture_read16(reference,iadd(at,4)))
   in rows(n-1,b,info,metadata,glyphs,reference,iadd(i,1),iadd(acc,errors)) end
+fun checked_rows(count: int,b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,reference: !Buf): int = let
+  val n=airlock_int(count)
+in if n >= 0 then rows(n,b,info,metadata,glyphs,reference,0,0) else 1 end
 fun oracle(b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,font: SingleTestFont): int = let
   val reference=single_font_oracle(font)
   val count=ot_fixture_read16(reference,0)
-  val errors=rows(airlock_nat(count),b,info,metadata,glyphs,reference,0,0)
+  val errors=checked_rows(count,b,info,metadata,glyphs,reference)
   val ()=buf_free(reference)
   val ()=println!("event=glyph_pass_font oracle_rows=",count," oracle_errors=",errors)
 in errors end

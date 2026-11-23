@@ -1,10 +1,10 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
-fun pushed(stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,depth: int,frame: GlyphPositionLookupGraphFrame,lookup: int,node: int): GlyphPositionLookupGraphEvent =
+fun pushed(stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,depth: int,frame: GlyphPositionLookupGraphFrame,lookup: int,node: GlyphLinkId): GlyphPositionLookupGraphEvent =
   if not(glyph_position_lookup_graph_stack_set(stack,depth,glyph_position_lookup_graph_action(frame)))
     then glyph_position_lookup_graph_event_fault(PositionReference())
   else if glyph_position_lookup_graph_stack_set(stack,iadd(depth,1),glyph_position_lookup_graph_enter(lookup,node))
     then glyph_position_lookup_graph_event_continue(iadd(depth,1)) else glyph_position_lookup_graph_event_fault(PositionReference())
-fun push(stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,depth: int,frame: GlyphPositionLookupGraphFrame,lookup: int,node: int): GlyphPositionLookupGraphEvent =
+fun push(stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,depth: int,frame: GlyphPositionLookupGraphFrame,lookup: int,node: GlyphLinkId): GlyphPositionLookupGraphEvent =
   if ilt(node,0) then glyph_position_lookup_graph_event_fault(PositionReference()) else let
     val status=glyph_position_lookup_graph_stack_reserve(stack,iadd(depth,2))
   in if not(glyph_position_ready(status)) then glyph_position_lookup_graph_event_fault(status)
