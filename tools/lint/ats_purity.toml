@@ -200,15 +200,7 @@ reason = "Depth-first vault search for a relative name; the static depth index d
 # time. Frozen at the current count; lower an entry when code moves to BufN.
 # Regenerate: ats_purity.py --freeze-offsets
 [dynamic_buf_offsets]
-"src/data_font/glyph/pass/glyph_pass_ligature_input.dats" = 2
-"src/data_font/glyph/pass/glyph_pass_window_match.dats" = 1
-"src/data_font/glyph/pass/glyph_pass_window_storage.dats" = 6
 "src/data_font/native/text/native_text_analysis_query.dats" = 1
-"src/data_font/opentype/context/ot_context_atom_match.dats" = 2
-"src/data_font/opentype/context/ot_context_direct_match.dats" = 2
-"src/data_font/opentype/context/ot_context_match.dats" = 1
-"src/data_font/opentype/substitution/gsub_ligature_match.dats" = 2
-"src/data_font/opentype/substitution/gsub_reverse_match.dats" = 3
 "src/data_font/text/font_text_cache_key.dats" = 2
 "src/data_font/text/font_text_metrics_key.dats" = 2
 "src/data_font/text/font_text_metrics_storage.dats" = 1
