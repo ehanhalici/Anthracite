@@ -12,25 +12,29 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
-fun member{n:nat}(b: !Buf,cache: !OtCoverageCache(n,n),slot: int,glyph: int): bool = let
+fun member{n,s:nat | s < n}(b: !Buf,cache: !OtCoverageCache(n,n),slot: int(s),glyph: int): bool = let
   val result=ot_coverage_index(b,ot_cov_cache_get(cache,slot),glyph)
 in result.found end
 (* Reads input[s+i], i < n, inside the c bytes: 4*(s+i+n) <= c. *)
-fun forward {fuel,i,s,c:nat}{n:nat | 4*(s+i+fuel) <= c} .<fuel>. (fuel: int(fuel),b: !Buf,cache: !OtCoverageCache(n,n),
-  input: !BufN(c),start: int(s),slot: int,i: int(i)): bool =
+fun forward {fuel,i,s,c,sl:nat}{n:nat | 4*(s+i+fuel) <= c; sl+i+fuel <= n} .<fuel>. (fuel: int(fuel),b: !Buf,cache: !OtCoverageCache(n,n),
+  input: !BufN(c),start: int(s),slot: int(sl),i: int(i)): bool =
   if fuel = 0 then true else
-    if not(member(b,cache,iadd(slot,i),bufn_get32(input,start+i))) then false
+    if not(member(b,cache,slot+i,bufn_get32(input,start+i))) then false
     else forward(fuel-1,b,cache,input,start,slot,i+1)
 (* Reads input[s-1-i], i < n, with i+n <= s and 4*s <= c. *)
-fun backtrack {fuel,i,s,c:nat}{n:nat | i+fuel <= s; 4*s <= c} .<fuel>. (fuel: int(fuel),b: !Buf,cache: !OtCoverageCache(n,n),
+fun backtrack {fuel,i,s,c:nat}{n:nat | i+fuel <= s; 4*s <= c; i+fuel <= n} .<fuel>. (fuel: int(fuel),b: !Buf,cache: !OtCoverageCache(n,n),
   input: !BufN(c),start: int(s),i: int(i)): bool =
   if fuel = 0 then true else
     if not(member(b,cache,i,bufn_get32(input,start-1-i))) then false
     else backtrack(fuel-1,b,cache,input,start,i+1)
+(* The program's coverage rows must cover the pattern's back+input+look slots: one check per match
+   against the cache count, a visible no-match otherwise. *)
 fun matched {c,s,back,inp,look:nat}{n:nat | 4*(s+inp+look) <= c; back <= s}(b: !Buf,cache: !OtCoverageCache(n,n),input: !BufN(c),
   start: int(s),back: int(back),inp: int(inp),look: int(look)): bool =
-  backtrack(back,b,cache,input,start,0) andalso forward(inp,b,cache,input,start,back,0)
-    andalso forward(look,b,cache,input,start+inp,back+inp,0)
+  if back+inp+look <= ot_cov_cache_count(cache) then
+    (backtrack(back,b,cache,input,start,0) andalso forward(inp,b,cache,input,start,back,0)
+      andalso forward(look,b,cache,input,start+inp,back+inp,0))
+  else false
 fun fits {c,k,s:nat | s < k; 4*k <= c}{n:nat}(b: !Buf,p: OtContextPattern,cache: !OtCoverageCache(n,n),input: !BufN(c),
   count: int(k),start: int(s),inputLimit: int): bool = let
   val back=airlock_int(p.backCount) and inp=airlock_int(p.inputCount) and look=airlock_int(p.lookCount)

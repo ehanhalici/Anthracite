@@ -17,7 +17,8 @@ fun consume{kind:int}(info: OtContextInfo,domain: OtLayoutDomain(kind),
   fields: Buf,result: OtCoverageCacheRead): OtContextRead(kind) = let val ()=buf_free(fields) in
   case+ result of
   | ~CoverageCacheRejected(e) => ContextRejected(e)
-  | ~CoverageCacheAccepted(cache) => ContextAccepted(OtContextProgram(info,domain,cache)) end
+  | ~CoverageCacheAccepted(cache) => if ot_cov_cache_count(cache) > 0 then ContextAccepted(OtContextProgram(info,domain,cache))
+    else let val ()=ot_cov_cache_dispose(cache) in ContextRejected(ot_error(OtReference(),info.span)) end end
 fun coverages{kind:int}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind)): OtContextRead(kind) = let
   var fields: Buf=ot_context_fields(info)
 val result=ot_cov_cache_read(b,info.span,fields,info.floor,info.glyphs)

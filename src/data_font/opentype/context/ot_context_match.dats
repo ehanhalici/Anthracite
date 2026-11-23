@@ -14,7 +14,7 @@ staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
-fun sets{kind:int}{n,c,k,s:nat | s < k; 4*k <= c}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),
+fun sets{kind:int}{n:pos}{c,k,s:nat | s < k; 4*k <= c}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),
   cache: !OtCoverageCache(n,n),input: !BufN(c),count: int(k),start: int(s),inputLimit: int): OtContextMatch(kind) = let
   val glyph=bufn_get32(input,start)
   val found=ot_coverage_index(b,ot_cov_cache_get(cache,0),glyph)
@@ -23,7 +23,7 @@ in if not(found.found) then ot_context_missing(domain) else case+ info.encoding 
   | ContextClasses() => ot_context_sets_match(b,info,domain,input,count,start,inputLimit,
       ot_classdef_value(b,info.inputClass,glyph),LiteralClass())
   | ContextCoverages() => ot_context_direct_match(b,info,domain,cache,input,count,start,inputLimit) end
-fun limited{kind:int}{n,c,k,s:nat | s < k; 4*k <= c}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),
+fun limited{kind:int}{n:pos}{c,k,s:nat | s < k; 4*k <= c}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),
   cache: !OtCoverageCache(n,n),input: !BufN(c),count: int(k),start: int(s),inputLimit: int): OtContextMatch(kind) =
   if ilt(inputLimit,0) orelse igt(inputLimit,count-start) then ot_context_missing(domain) else (case+ info.encoding of
   | ContextGlyphs() => sets(b,info,domain,cache,input,count,start,inputLimit)
