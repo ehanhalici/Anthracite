@@ -41,11 +41,13 @@ fun cluster_interior{n,i,c:nat | i+n <= c} .<n>. (left: int(n),flags: !BufN(c),i
 fun cluster_add{c,d,L,b:nat | L+1 <= c; 4*L+4 <= d; b <= L}(v: GlyphView,flags: !BufN(c),advances: !BufN(d),
   length: int(L),a: int,b: int(b)): void = let
   val old=bufn_get32(advances,b)
+  (* clamp: a negative glyph advance adds no width to the cluster sum *)
   val sum=g0int2int_int_llint(old)+g0int2int_int_llint(imax(0,v.position.xAdvance))
   val ()=bufn_set32(advances,b,airlock_i32(sum))
   val x=airlock_int(a)
 in if x >= 0 then (if x < b then cluster_interior(b-x-1,flags,x+1) else ()) else () end
 fun cluster_advance{c,d,L:nat | L+1 <= c; 4*L+4 <= d}(v: GlyphView,flags: !BufN(c),advances: !BufN(d),length: int(L)): void = let
+  (* clamp: the cluster start is clipped to the source window; an inverted interval is skipped just below *)
   val a=imax(0,v.core.sourceStart) val b=airlock_int(imin(length,v.core.sourceEnd))
 in if ile(b,a) then () else if b >= 0 then (if b <= length then cluster_add(v,flags,advances,length,a,b) else ()) else () end
 fun advances_walk{c,d,L,n:nat | L+1 <= c; 4*L+4 <= d} .<n>. (left: int(n),p: !GlyphPositioned(1),node: int,
