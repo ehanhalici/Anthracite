@@ -35,7 +35,9 @@ fun walk{n,j,k,c,d:nat} .<k>. (left: int(k),b: !Buf,t: !OtLigationTables(j,j),m:
   in case+ result.status of | GlyphPassApplied() => walk(left-1,b,t,m,s,meta,f,set,selection,result.next,glyphs,nodes,weights,remaining,visited,matches)
     | GlyphPassDomain() => result.status | GlyphPassReference() => result.status | GlyphPassCapacity() => result.status end
 implement glyph_ligature_walk(b,t,m,s,meta,f,set,selection,glyphs,nodes,weights,visited,matches) = let var remaining: int=GLYPH_WORK_BUDGET
-in case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(airlock_nat(meta.live),b,t,m,s,meta,f,set,selection,~1,glyphs,nodes,weights,remaining,visited,matches)
-  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.live),b,t,m,s,meta,f,set,selection,first,glyphs,nodes,weights,remaining,visited,matches)
+val live=airlock_int(meta.live)
+in if live < 0 then let val ()=println! ("event=glyph_ligature_walk status=rejected reason=negative_live_count") in GlyphPassReference() end
+  else case+ glyph_storage_link(s,meta.head) of
+  | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,f,set,selection,~1,glyphs,nodes,weights,remaining,visited,matches)
+  | ~GlyphLinkAt(first) => walk(live,b,t,m,s,meta,f,set,selection,first,glyphs,nodes,weights,remaining,visited,matches)
   | ~GlyphLinkBad() => GlyphPassReference() end

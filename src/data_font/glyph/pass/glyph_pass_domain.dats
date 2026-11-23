@@ -21,5 +21,7 @@ in if ine(meta.font,info.font) orelse ine(meta.glyphs,info.glyphs) orelse ine(me
   else if igt(meta.live,idiv(GLYPH_WORK_BUDGET,iadd(count,1))) then GlyphPassCapacity()
   else GlyphPassApplied() end
 implement glyph_pass_walk_live(w,meta) = case+ w.status of
-  | GlyphPassApplied() => meta.live
+  | GlyphPassApplied() => let val live=airlock_int(meta.live) in
+    (* The domain check ran before the walk, so a negative count never arrives here; logged fallback. *)
+    if live >= 0 then live else let val ()=println! ("event=glyph_pass_walk_live status=rejected reason=negative_live_count") in 0 end end
   | GlyphPassDomain() => 0 | GlyphPassReference() => 0 | GlyphPassCapacity() => 0

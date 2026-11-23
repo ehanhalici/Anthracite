@@ -29,5 +29,7 @@ implement glyph_ligature_affinity(b,m,s,meta,f,set,first,candidate,remaining) = 
   val a=glyph_run_association(s,meta,first) and c=glyph_run_association(s,meta,candidate)
 in if a.found then (if c.found andalso ieq(a.owner,c.owner) andalso ieq(a.component,c.component) then LigatureCompatible()
   else let val links=glyph_storage_links(s,first)
-  in skipped(airlock_nat(meta.live),b,m,s,meta,f,set,links.previous,a.owner,remaining) end)
+    val live=airlock_int(meta.live)
+  in if live < 0 then let val ()=println! ("event=glyph_ligature_affinity status=rejected reason=negative_live_count") in LigatureIncompatible() end
+    else skipped(live,b,m,s,meta,f,set,links.previous,a.owner,remaining) end)
   else if not(c.found) orelse ieq(c.owner,owner_id(glyph_storage_core(s,first),first)) then LigatureCompatible() else LigatureIncompatible() end

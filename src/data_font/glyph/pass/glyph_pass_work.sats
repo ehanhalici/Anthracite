@@ -7,6 +7,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 fun glyph_pass_domain_check(meta: GlyphRunMeta,metadata: !GlyphMetadata,glyphs: int,
   flags: OtLookupFlags,markSet: int,count: int): GlyphPassStatus
 fun glyph_pass_selected(selection: GlyphSelection,mask: uint): bool
-fun glyph_pass_walk_live(w: GlyphPassWalk,meta: GlyphRunMeta): int
+(* Live node count the walk reports: meta.live when applied, else 0. *)
+fun glyph_pass_walk_live(w: GlyphPassWalk,meta: GlyphRunMeta): [r:nat] int(r)
 fun glyph_pass_single_walk{n:nat}(b: !Buf,table: !GsubSingle,s: !GlyphStorage(n),
   meta: GlyphRunMeta,selection: GlyphSelection): GlyphPassWalk

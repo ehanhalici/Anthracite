@@ -37,5 +37,7 @@ implement glyph_ligature_input(b,m,s,meta,f,set,selection,node,maximum,glyphs,no
   val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
 in if 4 <= bufn_capacity(nodes) then let
     val ()=bufn_set32(glyphs,0,core.glyph) and ()=bufn_set32(nodes,0,node)
-  in walk(airlock_nat(meta.live),b,m,s,meta,f,set,selection,node,links.next,maximum,glyphs,nodes,1,remaining) end
+    val live=airlock_int(meta.live)
+  in if live < 0 then let val ()=println! ("event=glyph_ligature_input status=rejected reason=negative_live_count") in @{count=0,status=GlyphPassReference()} end
+    else walk(live,b,m,s,meta,f,set,selection,node,links.next,maximum,glyphs,nodes,1,remaining) end
   else @{count=0,status=GlyphPassCapacity()} end

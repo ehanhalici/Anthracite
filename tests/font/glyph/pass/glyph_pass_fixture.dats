@@ -19,10 +19,12 @@ fun append{n:nat} .<n>. (n: int(n),run: GlyphRun(0),i: int,errors: &int >> _): G
 implement pass_test_run(count) = case+ glyph_run_make(3,128,imul(count,2),iadd(count,4)) of
   | ~GlyphRunRejected(status) => pass_test_failed()
   | ~GlyphRunCreated(run) => let
+    val n=airlock_int(count)
+  in if n < 0 then let val ()=glyph_run_dispose(run) in pass_test_failed() end else let
     var errors: int=0
-    val result=append(airlock_nat(count),run,0,errors)
+    val result=append(n,run,0,errors)
   in if ieq(errors,0) then glyph_run_substitute(result)
-    else let val ()=glyph_run_dispose(result) in pass_test_failed() end end
+    else let val ()=glyph_run_dispose(result) in pass_test_failed() end end end
 implement pass_test_take(result,visited,matches,errors) = let
   val+ ~GlyphPassResult(run,status,n,m)=result
   val applied: bool=case+ status of | GlyphPassApplied() => true | GlyphPassDomain() => false

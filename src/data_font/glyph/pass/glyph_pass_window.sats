@@ -20,4 +20,5 @@ fun glyph_window_gather_limits{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage
   options: GlyphWindowSelection,node: GlyphNode(n),w: !GlyphContextWindow,limits: OtContextLimits,
   remaining: &int >> _): GlyphWindowSpan
 fun glyph_window_match{kind:int}(b: !Buf,p: !OtContextProgram(kind),w: !GlyphContextWindow,span: GlyphWindowSpan): OtContextMatch(kind)
-fun glyph_window_node(w: !GlyphContextWindow,span: GlyphWindowSpan,sequence: int): int
+(* Node id of input slot `sequence` of a span, or ~1 when the slot is absent or rejected (logged). *)
+fun glyph_window_node(w: !GlyphContextWindow,span: GlyphWindowSpan,sequence: int): GlyphLinkId
