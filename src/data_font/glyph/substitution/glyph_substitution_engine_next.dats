@@ -13,5 +13,8 @@ fun walk{n,f:nat} .<f>. (left: int(f),s: !GlyphStorage(n),meta: GlyphRunMeta,nod
 implement glyph_substitution_next(run,node,remaining) = let val+ GlyphRun(phase,meta,s)=run in
   case+ glyph_storage_link(s,node) of
   | ~GlyphLinkEnd() => @{status=GlyphPassApplied(),node= ~1}
-  | ~GlyphLinkAt(first) => walk(airlock_nat(meta.used),s,meta,first,remaining)
+  | ~GlyphLinkAt(first) => let val fuel=airlock_int(meta.used) in
+    if fuel >= 0 then walk(fuel,s,meta,first,remaining)
+    else let val ()=println! ("event=glyph_substitution_next status=rejected reason=negative_used")
+      in @{status=GlyphPassReference(),node= ~1} end end
   | ~GlyphLinkBad() => @{status=GlyphPassReference(),node= ~1} end

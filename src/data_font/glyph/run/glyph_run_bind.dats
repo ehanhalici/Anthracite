@@ -25,5 +25,5 @@ implement glyph_run_bind_mark(run,node,owner,component) = let val+ ~GlyphRun(pha
   | ~GlyphNodeAbsent() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
   | ~GlyphNodeAt(a) => case+ glyph_run_live(s,meta,owner) of
     | ~GlyphNodeAbsent() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
-    | ~GlyphNodeAt(b) => if bind(s,a,b,component) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphUpdated(),node)
+    | ~GlyphNodeAt(b) => if bind(s,a,b,component) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphUpdated(),a)
       else GlyphRunEdited(GlyphRun(phase,meta,s),GlyphAssociationError(),~1) end

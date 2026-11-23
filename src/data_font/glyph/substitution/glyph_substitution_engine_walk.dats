@@ -17,4 +17,6 @@ implement glyph_substitution_walk(b,g,m,run,lookup,o,w,remaining) = let
   val meta=glyph_run_meta(run) val d=glyph_substitution_traversal(g,lookup)
   val first=case+ d of | SubForward() => meta.head | SubReverse() => meta.tail
   var generation: int=0
-in walk(airlock_nat(meta.live),b,g,m,run,lookup,o,w,d,first,generation,remaining,0,0) end
+  val live=airlock_int(meta.live)
+in if live < 0 then let val ()=println! ("event=glyph_substitution_walk status=rejected reason=negative_live") in invariant() end
+  else walk(live,b,g,m,run,lookup,o,w,d,first,generation,remaining,0,0) end

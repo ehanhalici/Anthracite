@@ -24,4 +24,6 @@ fun walk {n,c,k,i,r:nat | 4*k <= c; i <= k} .<r>. (remaining: int(r),s: !GlyphSt
 implement glyph_run_selection(s,meta,nodes,count) =
   if count < 1 then GlyphNode() else if igt(count,meta.live) then GlyphNode() else let val first=bufn_get32(nodes,0)
   in case+ glyph_run_live(s,meta,first) of | ~GlyphNodeAbsent() => GlyphNode()
-    | ~GlyphNodeAt(at) => walk(airlock_nat(iadd(meta.used,1)),s,nodes,count,at,0,0) end
+    | ~GlyphNodeAt(at) => let val fuel=airlock_int(iadd(meta.used,1)) in
+      if fuel >= 0 then walk(fuel,s,nodes,count,at,0,0)
+      else let val ()=println! ("event=glyph_run_selection status=rejected reason=negative_used") in GlyphNode() end end end

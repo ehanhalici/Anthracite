@@ -9,7 +9,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 fun missing(): GlyphAssociationView = @{found=false,owner= ~1,component=0,components=0}
-fun found(core: GlyphCore,node: int,component: int): GlyphAssociationView =
+fun found(core: GlyphCore,node: GlyphLinkId,component: int): GlyphAssociationView =
   if ige(component,core.components) then missing() else @{found=true,owner=node,component=component,components=core.components}
 fun owner {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
   node: int,component: int): GlyphAssociationView =
@@ -22,11 +22,13 @@ fun owner {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),meta: GlyphRunM
     | LigatureForward() => if igt(core.component,isub(GLYPH_COMPONENT_LIMIT,component)) then missing()
       else owner(remaining-1,s,meta,core.ligature,iadd(component,core.component))
     | LigatureOwner() => (case+ glyph_run_live(s,meta,node) of
-      | ~GlyphNodeAbsent() => missing() | ~GlyphNodeAt(live) => found(core,node,component)) end
+      | ~GlyphNodeAbsent() => missing() | ~GlyphNodeAt(live) => found(core,at,component)) end
 implement glyph_run_association(s,meta,node) = case+ glyph_run_live(s,meta,node) of
   | ~GlyphNodeAbsent() => missing()
   | ~GlyphNodeAt(at) => let val core=glyph_storage_core(s,at) in
     case+ core.association of | Unassociated() => missing() | LigatureOwner() => missing()
     | LigatureForward() => missing() | LigatureMark() =>
-      owner(airlock_nat(iadd(meta.used,1)),s,meta,core.ligature,core.component) end
+      let val fuel=airlock_int(iadd(meta.used,1)) in
+      if fuel >= 0 then owner(fuel,s,meta,core.ligature,core.component)
+      else let val ()=println! ("event=glyph_run_association status=rejected reason=negative_used") in missing() end end end
 implement glyph_run_mark_association(run,node) = let val+ GlyphRun(phase,meta,s)=run in glyph_run_association(s,meta,node) end

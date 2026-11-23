@@ -18,5 +18,8 @@ fun prepare(w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,lookup:
   prval ()=fold@(w)
 in ok end
 implement glyph_substitution_nested(b,g,m,run,lookup,node,o,w,generation,remaining) =
-  if prepare(w,lookup,node,generation) then walk(airlock_nat(imax(0,remaining)),b,g,m,run,o,w,0,generation,remaining)
+  if prepare(w,lookup,node,generation) then let val left=airlock_int(remaining) in
+    (* an exhausted (or negative) budget is the capacity fault, spelled out instead of clamped to zero *)
+    if left <= 0 then glyph_substitution_event_fault(GlyphPassCapacity())
+    else walk(left,b,g,m,run,o,w,0,generation,remaining) end
   else glyph_substitution_event_fault(GlyphPassReference())

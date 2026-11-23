@@ -27,9 +27,10 @@ fun append {n:nat} .<n>. (n: int(n),run: GlyphRun(0),index: int,errors: &int >> 
       sourceEnd=imul(iadd(index,1),2),cluster=index,mask=3u}
     val next=run_test_take(glyph_run_append(run,seed),run_test_updated,errors)
   in append(n-1,next,iadd(index,1),errors) end
-implement run_test_nominal(capacity,count,errors) = case+ glyph_run_make(3,128,imax(64,imul(count,2)),capacity) of
+implement run_test_nominal(capacity,count,errors) = let val n=airlock_int(count) in
+  if n < 0 then run_test_failed() else case+ glyph_run_make(3,128,imax(64,imul(count,2)),capacity) of
   | ~GlyphRunRejected(status) => run_test_failed()
-  | ~GlyphRunCreated(run) => append(airlock_nat(count),run,0,errors)
+  | ~GlyphRunCreated(run) => append(n,run,0,errors) end
 implement run_test_indices(a,b) = let val rows=bufn_make(8)
   val ()=bufn_set32(rows,0,a) and ()=bufn_set32(rows,1,b)
 in rows end
