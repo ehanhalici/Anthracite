@@ -57,8 +57,18 @@ fun selftest_fill_d3(d3: &Doc >> Doc): void = let
 in
 end
 
-fun selftest_fold_flag{nD1,tD1:nat}(d: !DocOf(nD1, tD1), hi: int): int =
-  (if ilt(hi, 0) then 0 else (if ieq(doc_get(d, hi, 4), 1) andalso ieq(doc_get(d, iadd(hi, 1), 5), 0) then 1 else 0))
+fun selftest_fold_flag{n,t:nat}(d: !DocOf(n, t), hi: int): int = let
+  val nn = doc_node_count(d)
+in
+  case+ node_ix(nn, hi) of
+  | ~None_vt() => 0
+  | ~Some_vt(a) => (
+      case+ node_ix(nn, iadd(hi, 1)) of
+      | ~None_vt() => 0
+      | ~Some_vt(b) =>
+          (if is_on(doc_node_collapsed_at(d, a)) andalso ieq(doc_node_height_at(d, b), 0) then 1 else 0)
+    )
+end
 
 fun selftest_tagline_check(): int = let
   var d4: Doc = doc_open()
@@ -148,7 +158,7 @@ fun selftest_history_part(): int = let
   val () = doc_set_caret_move(d5, 0)
   val () = doc_set_caret_extend(d5, 6)
   val () = doc_wrap(d5, "**", 2, "**", 2)
-  val wrap_ok = (if ieq(doc_peek(d5, 0), CHAR_STAR) andalso ieq(doc_peek(d5, 1), CHAR_STAR) then 1 else 0) : int
+  val wrap_ok = (if byte_is(d5, 0, CHAR_STAR) andalso byte_is(d5, 1, CHAR_STAR) then 1 else 0) : int
   val () = doc_free(d5)
   val ml_ok = selftest_multiline_undo_check()
   val nav_ok = selftest_nav_check()
@@ -206,18 +216,16 @@ in
   vfs_ok
 end
 
-fun eqb{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, b: int): int =
-  (if ieq(doc_peek(d, i), b) then 1 else 0)
+fun eqb{n,t:nat}(d: !DocOf(n, t), i: int, b: int): int =
+  (if byte_is(d, i, b) then 1 else 0)
 
-fun text_covers_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, n: int, p: int): int =
-  if left = 0 then 0 else (
-    if ige(i, n) then 0
-    else if is_kind(doc_node_kind(d, i), KText) andalso ile(doc_node_start(d, i), p) andalso ilt(p, doc_node_end(d, i)) then 1
-    else text_covers_left(left - 1, d, iadd(i, 1), n, p)
-  )
+fun text_covers_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), i: int(i), nn: int(n), p: int): int =
+  if i >= nn then 0
+  else if is_kind(doc_node_kind_at(d, i), KText) andalso ile(doc_node_start_at(d, i), p) andalso ilt(p, doc_node_end_at(d, i)) then 1
+  else text_covers_left(d, i + 1, nn, p)
 
-fun text_covers{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int): int =
-  text_covers_left(airlock_nat(imax(0, isub((doc_nnodes(d)), 0))), d, 0, doc_nnodes(d), p)
+fun text_covers{n,t:nat}(d: !DocOf(n, t), p: int): int =
+  text_covers_left(d, 0, doc_node_count(d), p)
 
 fun span_covered_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, n: int): int =
   if left = 0 then 1 else (

@@ -35,30 +35,32 @@ in
   (if ieq(a_ok, 1) andalso ieq(b_ok, 1) andalso ieq(c_ok, 1) andalso ieq(v_ok, 1) andalso ieq(d_ok, 1) andalso ieq(f_ok, 1) andalso ieq(w_ok, 1) andalso ieq(t_ok, 1) then 1 else 0)
 end
 
-fun line_node_foldable_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), line: int, i: int, n: int): int =
-  if left = 0 then ~1 else (
-    if i >= n then ~1
-    else let
-      val st = doc_node_start(d, i)
-      val l = doc_line_of(d, st)
-    in
-      if ieq(l, line) andalso doc_is_foldable(d, i) then i
-      else line_node_foldable_left(left - 1, d, line, iadd(i, 1), n)
-    end
-  )
+fun line_node_foldable_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), line: int, i: int(i), nn: int(n)): int =
+  if i >= nn then ~1
+  else let
+    val st = doc_node_start_at(d, i)
+    val l = doc_line_of(d, st)
+  in
+    if ieq(l, line) andalso iand(doc_node_flags_at(d, i), FL_FOLDABLE) != 0 then i
+    else line_node_foldable_left(d, line, i + 1, nn)
+  end
 
-fun line_node_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int =
-  line_node_foldable_left(airlock_nat(imax(0, isub((d_nnodes(d)), 0))), d, line, 0, d_nnodes(d))
+fun line_node_foldable{n,t:nat}(d: !DocOf(n, t), line: int): int =
+  line_node_foldable_left(d, line, 0, doc_node_count(d))
 
 implement doc_line_node_foldable(d, line) =
   line_node_foldable(d, line)
 
-fun dump_one_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): void = let
+fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: int): void = let
   val st = doc_line_start(d, line)
   val step = doc_line_step(d, line)
   val ni = line_node_foldable(d, line)
   val is_f = (if ige(ni, 0) then 1 else 0) : int
-  val fend = (if ige(ni, 0) then doc_node_fold_end(d, ni) else 0) : int
+  val fend = (
+    case+ node_ix(doc_node_count(d), ni) of
+    | ~Some_vt(k) => doc_node_fold_end_at(d, k)
+    | ~None_vt() => 0
+  ) : int
 in
   println! ("L", line, ": st=", st, " step=", step, " fold=", is_f, " end=", fend)
 end
@@ -73,24 +75,23 @@ fun dump_lines_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1
     end
   )
 
-fun test_toggle_one{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): void = let
-  val ni = line_node_foldable(d, line)
-in
-  if ige(ni, 0) then let
-    val () = println! ("--- TEST TOGGLE LINE ", line, " ---")
-    val () = doc_toggle(d, ni)
-    val _ = doc_layout(d, 18)
-    val () = println! ("After fold: L", line, " coll=", toggle_int(doc_node_collapsed(d, ni)))
-    val () = dump_one_line(d, line)
-    val () = dump_one_line(d, iadd(line, 1))
-    val () = doc_toggle(d, ni)
-    val _ = doc_layout(d, 18)
-    val () = println! ("After unfold: L", line, " coll=", toggle_int(doc_node_collapsed(d, ni)))
-    val () = dump_one_line(d, line)
-    val () = dump_one_line(d, iadd(line, 1))
-  in
-  end else ()
-end
+fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: int): void =
+  case+ node_ix(doc_node_count(d), line_node_foldable(d, line)) of
+  | ~None_vt() => ()
+  | ~Some_vt(ni) => let
+      val () = println! ("--- TEST TOGGLE LINE ", line, " ---")
+      val () = doc_toggle(d, ni)
+      val _ = doc_layout(d, 18)
+      val () = println! ("After fold: L", line, " coll=", toggle_int(doc_node_collapsed_at(d, ni)))
+      val () = dump_one_line(d, line)
+      val () = dump_one_line(d, iadd(line, 1))
+      val () = doc_toggle(d, ni)
+      val _ = doc_layout(d, 18)
+      val () = println! ("After unfold: L", line, " coll=", toggle_int(doc_node_collapsed_at(d, ni)))
+      val () = dump_one_line(d, line)
+      val () = dump_one_line(d, iadd(line, 1))
+    in
+    end
 
 fun test_toggles_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), line: int, n: int): void =
   if left = 0 then () else (
@@ -102,26 +103,31 @@ fun test_toggles_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, t
     end
   )
 
-fun test_hierarchy{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = let
-  val n8 = line_node_foldable(d, 8)
-  val n10 = line_node_foldable(d, 10)
+fun test_hierarchy{n,t:nat}(d: !DocOf(n, t)): void = let
+  val nn = doc_node_count(d)
 in
-  if ige(n8, 0) andalso ige(n10, 0) then let
-    val () = println! ("=== TEST HIERARCHY (H1 and H2) ===")
-    val () = doc_toggle(d, n10)
-    val _ = doc_layout(d, 18)
-    val () = println! ("Step 1 (H2 folded): L10 coll=", toggle_int(doc_node_collapsed(d, n10)), " L11 step=", doc_line_step(d, 11))
-    val () = doc_toggle(d, n8)
-    val _ = doc_layout(d, 18)
-    val () = println! ("Step 2 (H1 folded): L8 coll=", toggle_int(doc_node_collapsed(d, n8)), " L9 step=", doc_line_step(d, 9), " L10 step=", doc_line_step(d, 10))
-    val () = doc_toggle(d, n8)
-    val _ = doc_layout(d, 18)
-    val () = println! ("Step 3 (H1 unfolded): L8 coll=", toggle_int(doc_node_collapsed(d, n8)), " L9 step=", doc_line_step(d, 9), " L10 coll=", toggle_int(doc_node_collapsed(d, n10)), " L11 step=", doc_line_step(d, 11))
-    val () = doc_toggle(d, n10)
-    val _ = doc_layout(d, 18)
-    val () = println! ("Step 4 (H2 unfolded): L10 coll=", toggle_int(doc_node_collapsed(d, n10)), " L11 step=", doc_line_step(d, 11))
-  in
-  end else ()
+  case+ node_ix(nn, line_node_foldable(d, 8)) of
+  | ~None_vt() => ()
+  | ~Some_vt(n8) => (
+      case+ node_ix(nn, line_node_foldable(d, 10)) of
+      | ~None_vt() => ()
+      | ~Some_vt(n10) => let
+          val () = println! ("=== TEST HIERARCHY (H1 and H2) ===")
+          val () = doc_toggle(d, n10)
+          val _ = doc_layout(d, 18)
+          val () = println! ("Step 1 (H2 folded): L10 coll=", toggle_int(doc_node_collapsed_at(d, n10)), " L11 step=", doc_line_step(d, 11))
+          val () = doc_toggle(d, n8)
+          val _ = doc_layout(d, 18)
+          val () = println! ("Step 2 (H1 folded): L8 coll=", toggle_int(doc_node_collapsed_at(d, n8)), " L9 step=", doc_line_step(d, 9), " L10 step=", doc_line_step(d, 10))
+          val () = doc_toggle(d, n8)
+          val _ = doc_layout(d, 18)
+          val () = println! ("Step 3 (H1 unfolded): L8 coll=", toggle_int(doc_node_collapsed_at(d, n8)), " L9 step=", doc_line_step(d, 9), " L10 coll=", toggle_int(doc_node_collapsed_at(d, n10)), " L11 step=", doc_line_step(d, 11))
+          val () = doc_toggle(d, n10)
+          val _ = doc_layout(d, 18)
+          val () = println! ("Step 4 (H2 unfolded): L10 coll=", toggle_int(doc_node_collapsed_at(d, n10)), " L11 step=", doc_line_step(d, 11))
+        in
+        end
+    )
 end
 
 fun fold_dump_body{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): void = let

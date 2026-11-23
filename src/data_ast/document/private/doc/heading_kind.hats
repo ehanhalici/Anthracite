@@ -87,26 +87,37 @@ fun lor_int(a: int, b: int): int =
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
-fun ast_style_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), cur: int, acc: int): int =
+fun ast_style_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), nn: int(n), cur: int, acc: int): int =
   if left = 0 then acc else (
     if cur < 0 then acc
-    else let
-      val k = doc_node_kind(d, cur)
-      val fl = doc_node_flags(d, cur)
-      val bit = style_bit(k)
-      val err_bit = (if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
-      val p = doc_node_parent(d, cur)
-      val n_acc = lor_int(acc, lor_int(bit, err_bit))
-    in
-      ast_style_left(left - 1, d, p, n_acc)
-    end
+    else (
+      case+ node_ix(nn, cur) of
+      | ~None_vt() => acc
+      | ~Some_vt(c) => let
+          val k = doc_node_kind_at(d, c)
+          val fl = doc_node_flags_at(d, c)
+          val bit = style_bit(k)
+          val err_bit = (if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
+          val p = doc_node_parent_at(d, c)
+          val n_acc = lor_int(acc, lor_int(bit, err_bit))
+        in
+          ast_style_left(left - 1, d, nn, p, n_acc)
+        end
+    )
   )
 
+(* A node outside the table has no style bits. *)
 implement ast_style(d, i) = let
-  val self_fl = doc_node_flags(d, i)
-  val init_err = (if iand(self_fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
+  val nn = doc_node_count(d)
 in
-  ast_style_left(airlock_nat(iadd(d_nnodes(d), 1)), d, doc_node_parent(d, i), init_err)
+  case+ node_ix(nn, i) of
+  | ~None_vt() => 0
+  | ~Some_vt(k) => let
+      val self_fl = doc_node_flags_at(d, k)
+      val init_err = (if iand(self_fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
+    in
+      ast_style_left(nn + 1, d, nn, doc_node_parent_at(d, k), init_err)
+    end
 end
 
 implement doc_heading_scale_of(k) =
@@ -150,35 +161,35 @@ in
   ilt(line, l0) orelse igt(line, l1)
 end
 
-fun find_line_heading_scan{nD1,tD1:nat} {i,nn:int | i <= nn} .<nn-i>. (
-  d: !DocOf(nD1, tD1), i: int(i), nn: int(nn), st: int, en: int
+fun find_line_heading_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
+  d: !DocOf(n, t), i: int(i), nn: int(n), st: int, en: int
 ): NodeKind =
   if i >= nn then KNone
   else let
-    val ns = doc_node_start(d, i)
+    val ns = doc_node_start_at(d, i)
   in
     if ige(ns, en) then KNone
     else let
-      val k = doc_node_kind(d, i)
+      val k = doc_node_kind_at(d, i)
     in
       if ige(ns, st) andalso is_heading(k) then k
       else find_line_heading_scan(d, i + 1, nn, st, en)
     end
   end
 
-fun find_line_first_node{nD1,tD1:nat} {lo,hi:int | lo <= hi} .<hi-lo>. (
-  d: !DocOf(nD1, tD1), lo: int(lo), hi: int(hi), st: int
+fun find_line_first_node{n,t:nat}{lo,hi:nat | lo <= hi; hi <= n} .<hi-lo>. (
+  d: !DocOf(n, t), lo: int(lo), hi: int(hi), st: int
 ): [r:int | lo <= r; r <= hi] int(r) =
   if lo >= hi then lo
   else let
     val mid = lo + (hi - lo) / 2
   in
-    if ilt(doc_node_start(d, mid), st) then find_line_first_node(d, mid + 1, hi, st)
+    if ilt(doc_node_start_at(d, mid), st) then find_line_first_node(d, mid + 1, hi, st)
     else find_line_first_node(d, lo, mid, st)
   end
 
 implement doc_line_heading_kind(d, line) = let
-  val [n:int] n = airlock_int(doc_nnodes(d))
+  val n = doc_node_count(d)
   val nlines = doc_nlines(d)
 in
   if n <= 0 then KNone
@@ -271,8 +282,7 @@ implement doc_node_cend(d, i) = node_field_get(d, i, NF_CEND)
 implement doc_node_subend(d, i) = node_field_get(d, i, NF_SUBEND)
 implement doc_node_flags(d, i) = node_field_get(d, i, NF_FLAGS)
 
-fun doc_node_set_collapsed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, v: Toggle): void = node_field_set(d, i, NF_COLLAPSED, toggle_int(v))
-fun doc_node_set_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, h: int): void = let
+fun doc_node_set_height_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), h: int): void = let
   val line_count = d_nlines(d)
   val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
   val laybuf0 = take_layout(d)
@@ -281,11 +291,8 @@ fun doc_node_set_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, h: int): void 
 in
   put_layout(d, laybuf)
 end
-fun doc_node_set_parent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, p: int): void = node_field_set(d, i, NF_PARENT, p)
-fun doc_node_set_next_sib{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, s: int): void = node_field_set(d, i, NF_NEXT_SIB, s)
-fun doc_node_set_first_child{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, c: int): void = node_field_set(d, i, NF_FIRST_CHILD, c)
-fun doc_node_set_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, v: Toggle): void = node_field_set(d, i, NF_HIDDEN, toggle_int(v))
-fun doc_node_set_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, y: int): void = let
+fun doc_node_set_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), v: Toggle): void = node_put_at(d, i, 9, toggle_int(v))
+fun doc_node_set_y_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), y: int): void = let
   val line_count = d_nlines(d)
   val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
   val laybuf0 = take_layout(d)
@@ -295,16 +302,38 @@ in
   put_layout(d, laybuf)
 end
 
-implement doc_layout_store_node_y(d, node, y) =
-  doc_node_set_y(d, node, y)
+implement doc_set_at(d, i, f, v) =
+  if f = 13 then doc_node_set_y_at(d, i, v)
+  else if f = 5 then doc_node_set_height_at(d, i, v)
+  else node_put_at(d, i, f, v)
 
-implement doc_get(d, i, f) =
-  if ieq(f, NF_HEIGHT) then doc_node_height(d, i)
-  else if ieq(f, NF_Y) then doc_node_y(d, i)
-  else node_field_get(d, i, f)
+(* A node that is not in the table is not written. *)
+implement doc_layout_store_node_y(d, node, y) = let
+  val n = doc_node_count(d)
+in
+  case+ node_ix(n, node) of
+  | ~None_vt() => ()
+  | ~Some_vt(k) => doc_node_set_y_at(d, k, y)
+end
 
-implement doc_set(d, i, f, v) =
-  if ieq(f, NF_HEIGHT) then doc_node_set_height(d, i, v)
-  else if ieq(f, NF_Y) then doc_node_set_y(d, i, v)
-  else node_field_set(d, i, f, v)
+implement doc_get(d, i, f) = let
+  val n = doc_node_count(d)
+in
+  case+ node_ix(n, i) of
+  | ~Some_vt(k) =>
+      if ieq(f, NF_HEIGHT) then doc_node_height_at(d, k)
+      else if ieq(f, NF_Y) then doc_node_y_at(d, k)
+      else node_field_get(d, i, f)
+  | ~None_vt() => node_field_get(d, i, f)
+end
 
+implement doc_set(d, i, f, v) = let
+  val n = doc_node_count(d)
+in
+  case+ node_ix(n, i) of
+  | ~Some_vt(k) =>
+      if ieq(f, NF_HEIGHT) then doc_node_set_height_at(d, k, v)
+      else if ieq(f, NF_Y) then doc_node_set_y_at(d, k, v)
+      else node_field_set(d, i, f, v)
+  | ~None_vt() => node_field_set(d, i, f, v)
+end

@@ -12,16 +12,13 @@ end
 
 (* Climbs parent links; a parent always precedes its child in node order
    (doc_node_add rejects a later parent), so the index i falls each step. *)
-fun find_task_node_up{nD1,tD1:nat} {i:nat} .<i>. (d: !DocOf(nD1, tD1), i: int(i)): int =
-  if is_kind(doc_node_kind(d, i), KTask) then i
+fun find_task_node_up{n,t:nat}{i:nat | i < n} .<i>. (d: !DocOf(n, t), i: int(i)): int =
+  if is_kind(doc_node_kind_at(d, i), KTask) then i
   else let
-    val [p:int] p = airlock_int(doc_node_parent(d, i))
+    val [p:int] p = airlock_int(doc_node_parent_at(d, i))
   in
     if p >= 0 then (if p < i then find_task_node_up(d, p) else ~1) else ~1
   end
-
-fun find_task_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, n: int): int =
-  if i < 0 orelse i >= n then ~1 else find_task_node_up(d, airlock_nat(i))
 
 fun toggle_fold_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void = let
   val () = if fold_has(d, off) then fold_del(d, off) else fold_add(d, off)
@@ -31,21 +28,22 @@ in
 end
 
 implement doc_toggle(d, i0) = let
-  val n = d_nnodes(d)
+  val n = doc_node_count(d)
 in
-  if i0 < 0 orelse i0 >= n then ()
-  else let
-    val st = doc_node_start(d, i0)
-    val line = doc_line_of(d, st)
-    val reg = doc_line_region(d, line)
-  in
-    if reg < 0 then ()
-    else (
-      case+ doc_region_row(d, reg) of
-      | ~Some_vt(row) => toggle_fold_at(d, row.offset)
-      | ~None_vt() => ()
-    )
-  end
+  case+ node_ix(n, i0) of
+  | ~None_vt() => ()
+  | ~Some_vt(k) => let
+      val st = doc_node_start_at(d, k)
+      val line = doc_line_of(d, st)
+      val reg = doc_line_region(d, line)
+    in
+      if reg < 0 then ()
+      else (
+        case+ doc_region_row(d, reg) of
+        | ~Some_vt(row) => toggle_fold_at(d, row.offset)
+        | ~None_vt() => ()
+      )
+    end
 end
 
 fun deep_toggle_one{nD1,tD1:nat} {r,nreg:int | r <= nreg} .<nreg-r>. (
@@ -80,18 +78,27 @@ fun toggle_region_subtree{nD1,tD1:nat}(d: !DocOf(nD1, tD1), reg: int): void =
     | ~None_vt() => ()
   )
 
-implement doc_toggle_deep(d, i0) =
-  if i0 < 0 orelse i0 >= d_nnodes(d) then ()
-  else toggle_region_subtree(d, doc_line_region(d, doc_line_of(d, doc_node_start(d, i0))))
+implement doc_toggle_deep(d, i0) = let
+  val n = doc_node_count(d)
+in
+  case+ node_ix(n, i0) of
+  | ~None_vt() => ()
+  | ~Some_vt(k) => toggle_region_subtree(d, doc_line_region(d, doc_line_of(d, doc_node_start_at(d, k))))
+end
 
-fun task_box_find_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), st: int, en: int, p: int): int =
-  if left = 0 then ~1 else (
-    if ige(p, en) orelse ige(iadd(p, 2), d_len(d)) then ~1
-    else if ieq(doc_peek(d, p), CHAR_LBRACKET) andalso ieq(doc_peek(d, iadd(p, 2)), CHAR_RBRACKET) then iadd(p, 1)
-    else task_box_find_left(left - 1, d, st, en, iadd(p, 1))
-  )
+(* The box "[x]" in [p, en): both brackets are bytes below the text length t. *)
+fun task_box_find_left{n,t:nat}{p:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), tl: int(t), en: int, p: int(p)): int =
+  if left = 0 then ~1
+  else if ige(p, en) then ~1
+  else if p + 2 >= tl then ~1
+  else if ieq(doc_byte_at(d, p), CHAR_LBRACKET) andalso ieq(doc_byte_at(d, p + 2), CHAR_RBRACKET) then p + 1
+  else task_box_find_left(left - 1, d, tl, en, p + 1)
 
-fun task_box_find{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, p: int): int = task_box_find_left(airlock_nat(imax(0, isub(en, p))), d, st, en, p)
+fun task_box_find{n,t:nat}(d: !DocOf(n, t), en: int, st: int): int = let
+  val [p:int] p = airlock_int(st)
+in
+  if p >= 0 then task_box_find_left(airlock_nat(imax(0, isub(en, st))), d, doc_text_len(d), en, p) else ~1
+end
 
 fun task_next_state(cur: int): int =
   task_mark_byte(task_next_mark(task_mark_of(cur)))
@@ -107,21 +114,36 @@ in
   buf_free(nb)
 end
 
-implement doc_toggle_task(d, i0) = let
-  val n = d_nnodes(d)
-  val i = find_task_node(d, i0, n)
+(* The task box position and the byte in it; none when the node is not a task or has no box. *)
+fun task_box_target{n,t:nat}(d: !DocOf(n, t), i0: int): Option_vt(@(int, int)) = let
+  val n = doc_node_count(d)
 in
-  if i < 0 orelse i >= n then ()
-  else if not(is_kind(doc_node_kind(d, i), KTask)) then ()
-  else let
-    val st = doc_node_start(d, i)
-    val en = doc_node_end(d, i)
-    val pos = task_box_find(d, st, en, st)
-  in
-    if pos < 0 then ()
-    else let val cur = doc_peek(d, pos) in replace_task_mark(d, pos, task_next_state(cur)) end
-  end
+  case+ node_ix(n, i0) of
+  | ~None_vt() => None_vt()
+  | ~Some_vt(k0) => (
+      case+ node_ix(n, find_task_node_up(d, k0)) of
+      | ~None_vt() => None_vt()
+      | ~Some_vt(k) =>
+          if not(is_kind(doc_node_kind_at(d, k), KTask)) then None_vt()
+          else let
+            val st = doc_node_start_at(d, k)
+            val pos = task_box_find(d, doc_node_end_at(d, k), st)
+          in
+            case+ text_ix(doc_text_len(d), pos) of
+            | ~None_vt() => None_vt()
+            | ~Some_vt(q) => Some_vt(@(pos, doc_byte_at(d, q)))
+          end
+    )
 end
+
+implement doc_toggle_task(d, i0) =
+  case+ task_box_target(d, i0) of
+  | ~None_vt() => ()
+  | ~Some_vt(pc) => let
+      val @(pos, cur) = pc
+    in
+      replace_task_mark(d, pos, task_next_state(cur))
+    end
 
 implement column_w(avail) =
   if avail < 720 then avail else if avail > 850 then 850 else avail
@@ -141,23 +163,26 @@ implement readable_col_w(avail, lh) =
 implement readable_col_x(pane, avail, lh) =
   iadd(pane, idiv(isub(avail, readable_col_w(avail, lh)), 2))
 
-fun has_kind_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: NodeKind, i: int): int =
-  if left = 0 then 0 else (
-    if ige(i, d_nnodes(d)) then 0
-    else let
-      val ki = doc_node_kind(d, i)
-      val kc = kind_code(k)
-      val kic = kind_code(ki)
-      val hit = (if ieq(kc, kic) then true
-        else if ieq(kc, kind_code(KImage)) andalso ieq(kic, kind_code(KEmbed)) then true
-        else false)
-    in
-      if hit then 1
-      else has_kind_left(left - 1, d, k, iadd(i, 1))
-    end
-  )
+fun has_kind_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), nn: int(n), k: NodeKind, i: int(i)): int =
+  if i >= nn then 0
+  else let
+    val ki = doc_node_kind_at(d, i)
+    val kc = kind_code(k)
+    val kic = kind_code(ki)
+    val hit = (if ieq(kc, kic) then true
+      else if ieq(kc, kind_code(KImage)) andalso ieq(kic, kind_code(KEmbed)) then true
+      else false)
+  in
+    if hit then 1
+    else has_kind_left(d, nn, k, i + 1)
+  end
 
-fun has_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), k: NodeKind, i: int): int = has_kind_left(airlock_nat(imax(0, isub(d_nnodes(d), i))), d, k, i)
+fun has_kind{n,t:nat}(d: !DocOf(n, t), k: NodeKind, i0: int): int = let
+  val nn = doc_node_count(d)
+  val [i:int] i = airlock_int(i0)
+in
+  if i >= 0 then (if i <= nn then has_kind_left(d, nn, k, i) else 0) else 0
+end
 
 fun put_str(d: &Doc >> Doc, s: string): void =
   doc_insert(d, c_str_ptr(s), c_strlen(s))
@@ -174,21 +199,24 @@ fun fill_paras_left {k:nat} .<k>. (left: int(k), d: &Doc >> Doc, i: int): void =
 
 fun fill_paras(d: &Doc >> Doc, i: int): void = fill_paras_left(airlock_nat(imax(0, isub(100, i))), d, i)
 
-fun first_heading_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int): int =
-  if left = 0 then ~1 else (
-    if ige(i, doc_nnodes(d)) then ~1
-    else if is_kind(doc_node_kind(d, i), KH1) then i
-    else first_heading_left(left - 1, d, iadd(i, 1))
-  )
+fun first_heading_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), nn: int(n), i: int(i)): int =
+  if i >= nn then ~1
+  else if is_kind(doc_node_kind_at(d, i), KH1) then i
+  else first_heading_left(d, nn, i + 1)
 
-fun first_heading{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int = first_heading_left(airlock_nat(imax(0, isub(doc_nnodes(d), i))), d, i)
+fun first_heading{n,t:nat}(d: !DocOf(n, t), i0: int): int = let
+  val nn = doc_node_count(d)
+  val [i:int] i = airlock_int(i0)
+in
+  if i >= 0 then (if i <= nn then first_heading_left(d, nn, i) else ~1) else ~1
+end
 
 fun selftest_gap_check(d: &Doc >> Doc): int = let
   val () = put_str(d, "ab")
   val () = doc_left_move(d)
   val () = doc_backspace(d)
 in
-  (if ieq(doc_len(d), 1) andalso ieq(doc_peek(d, 0), 98) andalso ieq(doc_caret(d), 0) then 1 else 0)
+  (if ieq(doc_len(d), 1) andalso byte_is(d, 0, 98) andalso ieq(doc_caret(d), 0) then 1 else 0)
 end
 
 fun selftest_fill_markdown(d: &Doc >> Doc): void = let

@@ -60,43 +60,59 @@ in
   buf_free(tmp)
 end
 
+(* A position outside the text holds no byte: these answer that visibly (false
+   / None); a position inside is read through its proof p < t. *)
+fun byte_is{n,t:nat}(d: !DocOf(n, t), p: int, b: int): bool =
+  case+ text_ix(doc_text_len(d), p) of
+  | ~Some_vt(q) => ieq(doc_byte_at(d, q), b)
+  | ~None_vt() => false
+
+(* Is byte b right before position e (the byte at e - 1)? *)
+fun byte_before_is{n,t:nat}(d: !DocOf(n, t), e: int, b: int): bool =
+  case+ text_ix(doc_text_len(d) + 1, e) of
+  | ~Some_vt(q) => if q >= 1 then ieq(doc_byte_at(d, q - 1), b) else false
+  | ~None_vt() => false
+
 (* left = continuation bytes still allowed to step over (a UTF-8 sequence has at most 3). *)
-fun utf8_back{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), pos: int): int =
-  if ile(pos, 0) then 0
+fun utf8_back{n,t:nat}{pos:nat | pos <= t}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), pos: int(pos)): [r:nat | r <= pos] int(r) =
+  if pos <= 0 then 0
   else if left = 0 then pos
   else let
-    val b = doc_peek(d, isub(pos, 1))
+    val b = doc_byte_at(d, pos - 1)
   in
-    if b < 128 orelse b >= 192 then isub(pos, 1)
-    else utf8_back(left - 1, d, isub(pos, 1))
+    if b < 128 orelse b >= 192 then pos - 1
+    else utf8_back(left - 1, d, pos - 1)
   end
 
-fun utf8_prev{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int =
-  if ile(i, 1) then 0
+fun utf8_prev{n,t:nat}{i:nat | i <= t}(d: !DocOf(n, t), i: int(i)): [r:nat | r <= i] int(r) =
+  if i <= 1 then 0
   else utf8_back(4, d, i)
 
-fun utf8_align{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int =
-  if ile(i, 0) then 0
-  else if ige(i, d_len(d)) then d_len(d)
-  else let
-    val b = doc_peek(d, i)
-  in
-    if b < 128 orelse b >= 192 then i
-    else utf8_prev(d, iadd(i, 1))
-  end
-
-fun utf8_next{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int = let
-  val len = d_len(d)
+fun utf8_next{n,t:nat}{i:nat | i <= t}(d: !DocOf(n, t), i: int(i)): [r:nat | i <= r; r <= t] int(r) = let
+  val len = doc_text_len(d)
 in
-  if ige(i, len) then len
+  if i >= len then len
   else let
-    val b = doc_peek(d, i)
-    val s = if ilt(b, 128) then 1 else if ilt(b, 224) then 2 else if ilt(b, 240) then 3 else 4
-    val j = iadd(i, s)
+    val b = doc_byte_at(d, i)
   in
-    if igt(j, len) then len else j
+    if b < 128 then (if i + 1 > len then len else i + 1)
+    else if b < 224 then (if i + 2 > len then len else i + 2)
+    else if b < 240 then (if i + 3 > len then len else i + 3)
+    else (if i + 4 > len then len else i + 4)
   end
 end
+
+(* The previous / next character boundary of a position; a position outside
+   the text does not move. *)
+fun prev_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
+  case+ text_ix(doc_text_len(d) + 1, c) of
+  | ~Some_vt(p) => utf8_prev(d, p)
+  | ~None_vt() => c
+
+fun next_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
+  case+ text_ix(doc_text_len(d) + 1, c) of
+  | ~Some_vt(p) => utf8_next(d, p)
+  | ~None_vt() => c
 
 implement doc_delete_range(d, start, finish) = let
   val a=imax(0,imin(doc_len(d),start))
@@ -114,7 +130,7 @@ in
   else let
     val c = d_caret(d)
   in
-    if c <= 0 then () else let val pv = utf8_prev(d, c) in remove_between(d, pv, c) end
+    if c <= 0 then () else let val pv = prev_pos(d, c) in remove_between(d, pv, c) end
   end
 end
 
@@ -127,7 +143,7 @@ in
   if igt(b, a) then remove_between(d, a, b)
   else let
     val c = d_caret(d)
-    val n = utf8_next(d, c)
+    val n = next_pos(d, c)
   in
     if ile(n, c) then () else remove_between(d, c, n)
   end
@@ -152,14 +168,14 @@ fun doc_left_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), keep: Toggle): int = let
   val c = d_caret(d)
   val a = d_anchor(d)
 in
-  if is_off(keep) andalso ine(c, a) then imin(c, a) else utf8_prev(d, c)
+  if is_off(keep) andalso ine(c, a) then imin(c, a) else prev_pos(d, c)
 end
 
 fun doc_right_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), keep: Toggle): int = let
   val c = d_caret(d)
   val a = d_anchor(d)
 in
-  if is_off(keep) andalso ine(c, a) then imax(c, a) else utf8_next(d, c)
+  if is_off(keep) andalso ine(c, a) then imax(c, a) else next_pos(d, c)
 end
 
 implement doc_left_move(d) = doc_set_caret_move(d, doc_left_target(d, Off))
@@ -176,7 +192,7 @@ fun doc_end_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
   val n = d_nlines(d)
   val e = if iadd(line, 1) >= n then d_len(d) else doc_line_start(d, iadd(line, 1))
 in
-  if igt(e, 0) andalso ieq(doc_peek(d, isub(e, 1)), CHAR_LF) then isub(e, 1) else e
+  if igt(e, 0) andalso byte_before_is(d, e, CHAR_LF) then isub(e, 1) else e
 end
 
 implement doc_home_move(d) = doc_set_caret_move(d, doc_home_target(d))
@@ -187,7 +203,7 @@ implement doc_end_select(d) = doc_set_caret_extend(d, doc_end_target(d))
 
 fun prev_line_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), prev: int, ls: int, col_cps: int, wc: int): int = let
   val st = doc_line_start(d, prev)
-  val stop = if igt(ls, st) andalso ieq(doc_peek(d, isub(ls, 1)), CHAR_LF) then isub(ls, 1) else ls
+  val stop = if igt(ls, st) andalso byte_before_is(d, ls, CHAR_LF) then isub(ls, 1) else ls
   val plen_cps = doc_codepoints(d, st, stop)
   val prow = (if wc > 0 andalso igt(plen_cps, wc) then idiv(isub(plen_cps, 1), wc) else 0) : int
   val target_cps = imin(plen_cps, iadd(imul(prow, wc), col_cps))
@@ -212,7 +228,7 @@ end
 fun next_line_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int, next_line: int, col_cps: int, wc: int): int = let
   val st = doc_line_start(d, next_line)
   val en = if iadd(next_line, 1) >= n then d_len(d) else doc_line_start(d, iadd(next_line, 1))
-  val stop = if igt(en, st) andalso ieq(doc_peek(d, isub(en, 1)), CHAR_LF) then isub(en, 1) else en
+  val stop = if igt(en, st) andalso byte_before_is(d, en, CHAR_LF) then isub(en, 1) else en
   val nlen_cps = doc_codepoints(d, st, stop)
   val target_cps = imin(nlen_cps, col_cps)
 in
