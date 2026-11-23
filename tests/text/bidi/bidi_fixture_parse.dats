@@ -31,7 +31,7 @@ in ScalarText(buf_index_close(cps),buf_index_close(starts),buf_index_close(ends)
 
 fun digits {n:nat} .<n>. (n: int(n), source: !Buf, p: &int >> _, finish: int, value: int): int =
   if ige(p,finish) then value else if n = 0 then fixture_parse_exhausted() else let
-    val byte = buf_get(source,p)
+    val byte = buf_peek(source,p)
   in if ilt(byte,48) orelse igt(byte,57) then value else let
       val () = p := iadd(p,1)
     in digits(n-1,source,p,finish,iadd(imul(value,10),isub(byte,48))) end end

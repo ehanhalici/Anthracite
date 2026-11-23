@@ -34,8 +34,12 @@ implement position_test_fixture(words,classes) = let
   val ()=buf_append_at(b,g,8,isub(buf_len(g),8))
   val ()=buf_free(g)
 in b end
-implement position_test_span(b) = @{offset=8,length=buf_get32(b,0)}
-implement position_test_metadata(b) = let val start=iadd(8,buf_get32(b,0)) in
+(* The fixture length word 0 (native little-endian 32-bit, written by put_length), read with the
+   total byte peek (the fixture is always longer than 4 bytes). *)
+fun length_word(b: !Buf): int = iadd(iadd(buf_peek(b,0),imul(buf_peek(b,1),256)),
+  iadd(imul(buf_peek(b,2),65536),imul(buf_peek(b,3),16777216)))
+implement position_test_span(b) = @{offset=8,length=length_word(b)}
+implement position_test_metadata(b) = let val start=iadd(8,length_word(b)) in
   case+ glyph_metadata_parse(b,@{kind=ChildPresent(),span= @{offset=start,length=isub(buf_len(b),start)}},3,128) of
   | ~GlyphMetadataRejected(e) => position_fixture_metadata_failed() | ~GlyphMetadataAccepted(m) => m end
 fun append{n:nat} .<n>. (left: int(n),r: GlyphRun(0),b: !Buf,i: int,errors: &int >> _): GlyphRun(0) =

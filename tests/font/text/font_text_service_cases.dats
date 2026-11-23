@@ -27,7 +27,7 @@ fun missing(result: FontTextEnable): int = case+ result of
 fun key{b:bool}(state: !option_vt(FontTextSession,b)): int = case+ state of
   | None_vt() => ~1 | Some_vt(session) => let val+ FontTextSession(assets,cache,primary,fallback,metrics)=session
     in case+ cache of | None_vt() => ~1 | Some_vt(c) => let val+ FontTextCache(source,layout,px,tail)=c
-      in buf_get(source,0) end end
+      in buf_peek(source,0) end end
 fun cached_byte(f: !Font): int = let val state=font_text_take(f) val first=key(state)
   val ()=font_text_put(f,state)
 in first end

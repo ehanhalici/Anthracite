@@ -10,38 +10,47 @@ macdef TEST_INT_MIN = ~2147483647 - 1
 macdef FIRST_WORD = 16909060 (* 0x01020304 *)
 macdef SECOND_WORD = 84281096 (* 0x05060708 *)
 
+(* Probe map: the former probes of buf_set32 / buf_get32 (word offsets, last word of every
+   capacity) are probes of bufn_set32 / bufn_get32 on the indexed owner; the C ABI accessors
+   (mem_i32 ...) are still probed with out-of-range indices.
+   The "out-of-bounds Buf access stops the process" probe (buf_bounds_abort) has no replacement
+   run-time probe: bufn_set32 / bufn_get32 require 4*i+4 <= n, so an out-of-range word index is
+   rejected by the type checker and cannot be written. *)
 fun rejected_index(index: int): int = let
-  val b = buf_make(imul(2, WORD32_BYTES))
-  val () = buf_set32(b, 0, FIRST_WORD)
-  val () = buf_set32(b, 1, SECOND_WORD)
-  val p = buf_ptr(b)
-  val capacity = buf_cap(b)
-  (* The C ABI accessors reject without overflow; Buf accessors stop the
-     process instead (see the buf_bounds_abort mode below). *)
+  val b = bufn_make(8)
+  val () = bufn_set32(b, 0, FIRST_WORD)
+  val () = bufn_set32(b, 1, SECOND_WORD)
+  val p = bufn_ptr(b)
+  val capacity = bufn_capacity(b)
+  (* The C ABI accessors reject without overflow. *)
   val reads = ieq(mem_i32(p, capacity, index), 0)
   val () = mem_set_i32(p, capacity, index, ~1)
   val () = mem_set_f32(p, capacity, index, 1.0f)
-  val unchanged = ieq(buf_get32(b, 0), FIRST_WORD) andalso ieq(buf_get32(b, 1), SECOND_WORD)
-  val () = buf_free(b)
+  val unchanged = ieq(bufn_get32(b, 0), FIRST_WORD) andalso ieq(bufn_get32(b, 1), SECOND_WORD)
+  val () = bufn_free(b)
 in if reads andalso unchanged then 0 else 1 end
 
-fun capacities{n:nat} .<n>. (left: int(n), capacity: int,acc: int): int =
+(* Walk to the last whole word i of the capacity (4*i+4 <= n), store and read it back, and check
+   that the word after it is rejected by the C ABI reader. *)
+fun last_word{n:nat}{i:nat | 4*i+4 <= n} .<n-4*i>. (b: !BufN(n), i: int(i)): bool =
+  if bufn_capacity(b) >= 4*i+8 then last_word(b, i+1) else let
+    val () = bufn_set32(b, i, FIRST_WORD)
+    val valid = ieq(bufn_get32(b, i), FIRST_WORD)
+    val rejected = ieq(mem_i32(bufn_ptr(b), bufn_capacity(b), i+1), 0)
+  in valid andalso rejected end
+
+fun probe_capacity{n:pos}(b: !BufN(n)): bool =
+  if bufn_capacity(b) >= 4 then last_word(b, 0)
+  else ieq(mem_i32(bufn_ptr(b), bufn_capacity(b), 0), 0)
+
+fun capacities{k:nat}{c:pos} .<k>. (left: int(k), capacity: int(c), acc: int): int =
   if left > 0 then let
-    val b = buf_make(capacity)
-    val last = isub(idiv(capacity, WORD32_BYTES), 1)
-    val () = if ige(last, 0) then buf_set32(b, last, FIRST_WORD) else ()
-    val valid = if ige(last, 0) then ieq(buf_get32(b, last), FIRST_WORD) else true
-    val rejected = ieq(mem_i32(buf_ptr(b), buf_cap(b), iadd(last, 1)), 0)
-    val () = buf_free(b)
-    val error = if valid andalso rejected then 0 else 1
-  in capacities(left-1, iadd(capacity, 1),iadd(acc,error)) end else acc
+    val b = bufn_make(capacity)
+    val ok = probe_capacity(b)
+    val () = bufn_free(b)
+  in capacities(left-1, capacity+1, iadd(acc, if ok then 0 else 1)) end else acc
 
-(* Out-of-bounds Buf access must stop the process: run with one argument. *)
-fun bounds_abort(): void = let
-  val b = buf_make(imul(2, WORD32_BYTES)) val v = buf_get32(b, 2) val () = buf_free(b)
-in println!("event=buf_bounds_abort status=not_stopped value=", v) end
-
-implement main0() = if igt(c_argc(), 1) then bounds_abort() else let
+implement main0() = let
   val before = mem_live()
   val extremes = iadd(rejected_index(TEST_INT_MAX), rejected_index(TEST_INT_MIN))
   val multiply = iadd(rejected_index(idiv(TEST_INT_MAX, WORD32_BYTES)),

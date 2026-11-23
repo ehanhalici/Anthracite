@@ -83,6 +83,8 @@ fun c_cwd_buf(dst: !Buf, n: int): int
 fun c_fc_font_buf(dst: !Buf, n: int): int
 fun c_fc_arabic_font_buf(dst: !Buf, n: int): int
 
+(* A stored byte read back as an int is 0..255 by the C conversion rules. *)
+fun byte_nat(b: byte): [v:nat | v < 256] int(v) = "mac#anth_byte_nat"
 fun mem_byte(p: ptr, n: int, i: int): int = "mac#anth_mem_byte"
 fun mem_set_byte(p: ptr, n: int, i: int, v: int): void = "mac#anth_mem_set_byte"
 fun mem_i32(p: ptr, n: int, i: int): int = "mac#anth_mem_i32"
