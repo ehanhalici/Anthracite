@@ -11,5 +11,8 @@ fun read{n,k:nat} .<n>. (left: int(n),b: !Buf,h: OtLookupInfo(2),glyphs: int,loo
   case+ slot(b,h,glyphs,lookups,mode,left-1) of
     | ~ContextSlotRejected(e) => let val ()=ot_position_context_list_dispose(xs) in ContextTablesRejected(e) end
     | ~ContextSlotAccepted(p) => read(left-1,b,h,glyphs,lookups,mode,list_vt_cons(p,xs),count+1)
-implement ot_position_context_tables(b,h,glyphs,lookups,mode) =
-  read(airlock_nat(h.count),b,h,glyphs,lookups,mode,list_vt_nil(),0)
+(* The lookup header validated the subtable count; a negative one is rejected visibly. *)
+implement ot_position_context_tables(b,h,glyphs,lookups,mode) = case+ nat_ix(h.count) of
+  | ~Some_vt(n) => read(n,b,h,glyphs,lookups,mode,list_vt_nil(),0)
+  | ~None_vt() => let val ()=println!("event=position_graph_context status=rejected reason=negative_count")
+    in ContextTablesRejected(ot_error(OtBounds(),h.span)) end

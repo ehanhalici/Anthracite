@@ -2,7 +2,9 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 fun ot_value_format(code: int): OtValueFormatRead
-fun ot_value_field(format: OtValueFormat,field: OtValueField): int
+(* Byte offset of the field inside a value record of that format (0..16), or ~1 when the format
+   does not include the field. *)
+fun ot_value_field(format: OtValueFormat,field: OtValueField): OtFieldOffset
 fun ot_adjustment_absent(): OtAdjustment
 fun ot_adjustment_parse(b: !Buf,parent: OtSpan,offset: int,floor: int): OtAdjustmentRead
 fun ot_adjustment_sample(b: !Buf,value: OtAdjustment,ppem: int): OtPixelSample

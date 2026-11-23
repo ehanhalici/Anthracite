@@ -2,7 +2,7 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
-typedef GposLigatureGroup = @{span=OtSpan,components=int,start=int,floor=int}
+typedef GposLigatureGroup = @{span=OtSpan,components=Nat,start=int,floor=int}
 datavtype GposLigatureGroups(int,int) =
   | {n,i:nat | i <= n}{l:addr} GposLigatureGroups(n,i) of (arrayptr(GposLigatureGroup,l,n),int(n),int(i))
 datavtype GposLigatureGroupsRead(n:int) =

@@ -25,4 +25,10 @@ in if remaining = 0 then PairValuesPartial(cache)
   else case+ ot_value_parse(b,set.span,at,format,set.floor) of
     | ~ValueRejected(e) => let val ()=ot_value_cache_dispose(cache) in PairValuesRejected(e) end
     | ~ValueAccepted(v) => fill(remaining-1,b,set,f,ot_value_cache_append(cache,v)) end
-implement gpos_pair_set_values(b,set,f,cache) = fill(airlock_nat(imul(set.count,2)),b,set,f,cache)
+(* Per set: no allocation. set.count was validated by ot_rows_fit when the set was read, so a negative
+   row count never arrives from a validated table; it is still rejected visibly, never clamped. *)
+implement gpos_pair_set_values(b,set,f,cache) = let val n=airlock_int(imul(set.count,2)) in
+  if n >= 0 then fill(n,b,set,f,cache)
+  else let val ()=println!("event=gpos_pair_set_values status=rejected reason=negative_count")
+    val ()=ot_value_cache_dispose(cache)
+  in PairValuesRejected(ot_error(OtBounds(),set.span)) end end

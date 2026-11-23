@@ -18,5 +18,8 @@ fun read{n,k:nat} .<n>. (left: int(n),b: !Buf,info: OtLayoutInfo,font: int,glyph
       else read(left-1,b,info,font,glyphs,list_vt_cons(e,xs),count+1,next,remaining-cost) end
 implement ot_position_graph_parse(b,table,font,glyphs) = let val info=ot_layout_info(table)
 in if ilt(font,0) orelse not(ot_glyph_domain_valid(glyphs)) then PositionGraphRejected(ot_error(OtGlyphDomain(),info.span))
-  else read(airlock_nat(info.lookupCount),b,info,font,glyphs,list_vt_nil(),0,
-    @{back=0,input=1,look=0},g0int2int_int_llint(OT_WORK_BUDGET)) end
+  else case+ nat_ix(info.lookupCount) of
+    | ~Some_vt(n) => read(n,b,info,font,glyphs,list_vt_nil(),0,
+      @{back=0,input=1,look=0},g0int2int_int_llint(OT_WORK_BUDGET))
+    | ~None_vt() => let val ()=println!("event=position_graph_parse status=rejected reason=negative_lookup_count")
+      in PositionGraphRejected(ot_error(OtBounds(),info.lookups)) end end

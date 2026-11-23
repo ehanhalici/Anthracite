@@ -18,7 +18,9 @@ fun append {a,n,i:nat | i < n} .<n-i,0>. (b: !Buf,info: GposMarkInfoOf(a,n),s: O
   cache: GposLigatureGroups(n,i),total: int): GposLigatureGroupsRead(n) = let
   val components=ot_u16(b,s,0)
   val stride=imul(info.classes,2)
-in if not(ot_rows_fit(s,2,components,stride)) then let val ()=gpos_ligature_groups_dispose(cache)
+in if components < 0 then let val ()=gpos_ligature_groups_dispose(cache)
+    in LigatureGroupsRejected(ot_error(OtBounds(),s)) end
+  else if not(ot_rows_fit(s,2,components,stride)) then let val ()=gpos_ligature_groups_dispose(cache)
     in LigatureGroupsRejected(ot_error(OtBounds(),s)) end else let
     val count=imul(components,info.classes) and floor=iadd(2,imul(components,stride))
     val next=iadd(total,count)

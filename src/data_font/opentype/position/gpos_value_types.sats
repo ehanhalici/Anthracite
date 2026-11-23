@@ -4,7 +4,10 @@ staload "data_font/opentype/tables/opentype_types.sats"
    stay explicit until an ItemVariationStore owner resolves them. *)
 datatype OtValueField = ValueXPlace | ValueYPlace | ValueXAdvance | ValueYAdvance
   | ValueXPlaceDevice | ValueYPlaceDevice | ValueXAdvanceDevice | ValueYAdvanceDevice
-typedef OtValueFormat = @{size=int,xp=int,yp=int,xa=int,ya=int,xd=int,yd=int,xad=int,yad=int}
+(* Byte offset of a field inside a value record (at most 16), or ~1 when the format omits the field. *)
+typedef OtFieldOffset = [o:int | o >= ~1; o <= 16] int(o)
+typedef OtValueFormat = @{size=int,xp=OtFieldOffset,yp=OtFieldOffset,xa=OtFieldOffset,ya=OtFieldOffset,
+  xd=OtFieldOffset,yd=OtFieldOffset,xad=OtFieldOffset,yad=OtFieldOffset}
 datavtype OtValueFormatRead = ValueFormatAccepted of OtValueFormat | ValueFormatRejected
 datatype OtAdjustmentKind = AdjustmentAbsent | AdjustmentDevice | AdjustmentVariation
 typedef OtAdjustment = @{kind=OtAdjustmentKind,device=OtDeviceInfo,outer=int,inner=int}

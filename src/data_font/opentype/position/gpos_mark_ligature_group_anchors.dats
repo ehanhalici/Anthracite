@@ -24,5 +24,9 @@ in if remaining = 0 then LigatureAnchorsPartial(cache)
     case+ ot_anchor_slot_parse(b,group.span,ot_u16(b,group.span,field),group.floor,AnchorOptional()) of
     | ~AnchorSlotRejected(e) => let val ()=ot_anchor_cache_dispose(cache) in LigatureAnchorsRejected(e) end
     | ~AnchorSlotAccepted(v) => fill(remaining-1,b,group,ot_anchor_cache_append(cache,v)) end
-implement gpos_ligature_group_anchors(b,group,classes,cache) =
-  fill(airlock_nat(imul(group.components,classes)),b,group,cache)
+(* Per group: no allocation; a negative product is rejected visibly, never clamped. *)
+implement gpos_ligature_group_anchors(b,group,classes,cache) = let val n=airlock_int(imul(group.components,classes)) in
+  if n >= 0 then fill(n,b,group,cache)
+  else let val ()=println!("event=gpos_ligature_group status=rejected reason=negative_anchor_count")
+    val ()=ot_anchor_cache_dispose(cache)
+  in LigatureAnchorsRejected(ot_error(OtBounds(),group.span)) end end

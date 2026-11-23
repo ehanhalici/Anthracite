@@ -21,7 +21,7 @@ datavtype GposPairTable(n:int,m:int) =
 datavtype GposPairPartial(n:int) =
   | {i:nat | i <= n} PairValuesPartial(n) of OtValueCache(n,i) | PairValuesRejected(n) of OtError
 typedef GposPairInfoOf(t:int) = @{span=OtSpan,coverage=OtCoverageInfoOf(t),formats=GposPairFormat,
-  firstClass=OtClassInfo,secondClass=OtClassInfo,firstCount=int,secondCount=int,glyphs=int}
+  firstClass=OtClassInfo,secondClass=OtClassInfo,firstCount=int,secondCount=int,glyphs=Nat}
 typedef GposPairInfo = [t:nat] GposPairInfoOf(t)
 datavtype GposPairs =
   | {n,m:nat} PairGlyphs of (GposPairInfoOf(n),GposPairTable(n,m),OtValueCache(m,m))
