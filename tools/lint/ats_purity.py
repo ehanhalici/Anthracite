@@ -45,6 +45,10 @@ RULES = {
     "ATS014": "non-tail recursion outside the [[bounded_recursion]] list (stack grows)",
     "ATS015": "dynamic Buf offset access above the frozen per-file count (use BufN)",
     "ATS016": "run-time index check above the frozen per-file count (prove the index instead)",
+    "ATS017": "silent clamp airlock_nat(imax(0, ...)) above the frozen per-file count (prove or reject visibly)",
+    "ATS018": "airlock_nat (abort on a negative) above the frozen per-file count (carry the index or parse with nat_ix)",
+    "ATS019": "seen_* without a justification comment above the frozen per-file count (handle the result)",
+    "ATS020": "public .sats function documented with a ~1 sentinel but typed as plain int above the frozen count",
 }
 
 
@@ -177,6 +181,7 @@ class Config:
     bounded_recursion: list
     dynamic_offsets: dict
     runtime_checks: dict
+    ratchets: dict
 
     @staticmethod
     def load(path: pathlib.Path) -> "Config":
@@ -196,6 +201,7 @@ class Config:
             bounded_recursion=data.get("bounded_recursion", []),
             dynamic_offsets=data.get("dynamic_buf_offsets", {}),
             runtime_checks=data.get("runtime_index_checks", {}),
+            ratchets={key: data.get(table, {}) for key, (table, _) in RATCHETS.items()},
         )
 
     def matches(self, path: str, patterns: list) -> bool:
@@ -645,6 +651,65 @@ def rule_runtime_checks(src: Source, cfg: Config, report: Report) -> None:
                       f"{count} run-time index checks > frozen {frozen}: prove the index (static bounds, one span/record check)")
 
 
+# ATS017-ATS020 --------------------------------------------------------------
+# Per-file ratchets: the count may only go down; a module scan lowers its files.
+
+SILENT_CLAMP = re.compile(r"(?<!fun )\bairlock_nat\s*\(\s*imax\s*\(\s*0\s*,")
+AIRLOCK_NAT = re.compile(r"(?<!fun )\bairlock_nat\s*\(")
+SEEN_CALL = re.compile(r"(?<!fun )\bseen_(?:int|uint|buf)\s*\(")
+SATS_FUN = re.compile(r"^[ \t]*fun\b[^\n]*?\)\s*:\s*int\s*(?:=\s*\"[^\"]*\")?\s*$", re.M)
+SENTINEL_DOC = re.compile(r"~1|-1\b")
+
+# key -> (toml table, rule)
+RATCHETS = {
+    "silent_clamps": ("silent_clamps", "ATS017"),
+    "airlock_nats": ("airlock_nats", "ATS018"),
+    "unjustified_seen": ("unjustified_seen", "ATS019"),
+    "untyped_sentinels": ("untyped_sentinels", "ATS020"),
+}
+
+
+def _seen_unjustified(src: Source) -> int:
+    lines = src.raw.split("\n")
+    count = 0
+    for m in SEEN_CALL.finditer(src.code):
+        line, _ = src.position(m.start())
+        here = lines[line - 1]
+        above = lines[line - 2] if line >= 2 else ""
+        if "(*" not in here and "(*" not in above:
+            count += 1
+    return count
+
+
+def _untyped_sentinels(src: Source) -> int:
+    if not src.path.endswith(".sats") or "/private/" in src.path or "_internal." in src.path:
+        return 0
+    count = 0
+    for m in SATS_FUN.finditer(src.code):
+        line, _ = src.position(m.start())
+        doc = "\n".join(src.raw.split("\n")[max(0, line - 4):line])
+        if SENTINEL_DOC.search(doc):
+            count += 1
+    return count
+
+
+def rule_ratchets(src: Source, cfg: Config, report: Report) -> None:
+    if src.path.startswith("src/airlock.") or not src.path.endswith(ATS_SUFFIXES):
+        return
+    counts = {
+        "silent_clamps": len(SILENT_CLAMP.findall(src.code)),
+        "airlock_nats": len(AIRLOCK_NAT.findall(src.code)),
+        "unjustified_seen": _seen_unjustified(src),
+        "untyped_sentinels": _untyped_sentinels(src),
+    }
+    for key, count in counts.items():
+        COUNTS.setdefault(key, {})[src.path] = count
+        frozen = cfg.ratchets[key].get(src.path, 0)
+        if count > frozen:
+            table, rule = RATCHETS[key]
+            report.add_at(src.path, 1, rule, f"{count} > frozen {frozen} ({RULES[rule]})")
+
+
 # ATS011 -------------------------------------------------------------------
 
 C_LOOP = re.compile(r"\b(for|while|goto|do)\b")
@@ -735,6 +800,7 @@ def check(files: dict, cfg: Config, enabled: set) -> list[Violation]:
         rule_raw_memory(src, cfg, report)
         rule_dynamic_offsets(src, cfg, report)
         rule_runtime_checks(src, cfg, report)
+        rule_ratchets(src, cfg, report)
     for name, places in assumes.items():
         for path, _ in places[1:]:
             report.add_at(path, 1, "ATS003", f"assume {name} appears {len(places)} times")
@@ -759,6 +825,8 @@ def main(argv: list[str]) -> int:
                     help="print the [dynamic_buf_offsets] table for the current tree")
     ap.add_argument("--freeze-checks", action="store_true",
                     help="print the [runtime_index_checks] table for the current tree")
+    ap.add_argument("--freeze", choices=sorted(RATCHETS),
+                    help="print the toml table of one ATS017-ATS020 ratchet for the current tree")
     args = ap.parse_args(argv)
     if args.list_rules:
         for rule, text in RULES.items():
@@ -773,6 +841,12 @@ def main(argv: list[str]) -> int:
         return 0
     if args.freeze_checks:
         for path, n in sorted(COUNTS.get("runtime_checks", {}).items()):
+            if n:
+                print(f'"{path}" = {n}')
+        return 0
+    if args.freeze:
+        print(f"[{RATCHETS[args.freeze][0]}]")
+        for path, n in sorted(COUNTS.get(args.freeze, {}).items()):
             if n:
                 print(f'"{path}" = {n}')
         return 0

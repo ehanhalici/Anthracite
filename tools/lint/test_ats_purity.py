@@ -152,6 +152,20 @@ class Rules(unittest.TestCase):
         self.assertEqual(one(tree, "ATS014", path=listed["file"]), [])
         self.assertIn("ATS014", one(tree, "ATS014"))
 
+    def test_ratchets(self):
+        self.assertIn("ATS017", one("val n = airlock_nat(imax(0, x))\n", "ATS017"))
+        self.assertEqual(one("val n = airlock_nat(x)\n", "ATS017"), [])
+        self.assertIn("ATS018", one("val n = airlock_nat(x)\n", "ATS018"))
+        self.assertEqual(one("fun airlock_nat(n: int): int\n", "ATS018"), [])
+        self.assertIn("ATS019", one("val () = seen_int(w)\n", "ATS019"))
+        self.assertEqual(one("(* width unused: only the side effect *)\nval () = seen_int(w)\n", "ATS019"), [])
+        self.assertEqual(one("val () = seen_int(w) (* draw width unused *)\n", "ATS019"), [])
+        sentinel = "(* The index, or ~1 when absent. *)\nfun find(b: !Buf): int\n"
+        self.assertIn("ATS020", one(sentinel, "ATS020", path="src/x/x.sats"))
+        typed = "(* The index, or ~1 when absent. *)\nfun find(b: !Buf): [r:int | r >= ~1] int(r)\n"
+        self.assertEqual(one(typed, "ATS020", path="src/x/x.sats"), [])
+        self.assertEqual(one(sentinel, "ATS020", path="src/x/private/x.sats"), [])
+
     def test_dynamic_offsets(self):
         self.assertIn("ATS015", one("val v = buf_get(b, i)\n", "ATS015"))
         self.assertEqual(one("val v = bufn_get(b, i)\n", "ATS015"), [])

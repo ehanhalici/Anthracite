@@ -120,6 +120,10 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS014 | Kuyruk olmayan özyineleme (yığın büyür) yasak; tek istisna `[[bounded_recursion]]` listesi: derinliği girdiden bağımsız küçük bir statik sabitle sınırlı ağaç özyinelemeleri (dosya, adlar, sınır, gerekçe). Doğrusal yürüyüşler biriktirici, yerinde `&T >> _` + `fold@` ya da sabit arena kullanır. Liste: `ats_purity.py --list-non-tail`. `val r = f(xs) prval () = fold@(l) in r end` ve `a andalso f(x)` kuyruk sayılır |
 | ATS015 | Dosya başına dondurulmuş sayının üstünde dinamik `Buf` ofseti (`buf_get`/`buf_set`/`buf_get32`...); yeni kod `BufN` + `bufn_*` kullanır; erişim başına denetimi yalnızca yeniden adlandıran sarmalayıcılar (`bv_*`, `field_*`) da dinamik ofset sayılır |
 | ATS016 | Çalışma zamanı indeks denetimi kapıları (`airlock_below`/`airlock_word`/`airlock_span`/`bufn_index`/`slot_check`) silindi; ad geri gelirse kapı reddeder (dondurulmuş sayı her dosyada 0). Dış indeks bir kez `Option` döndüren bir ayrıştırıcıdan geçer, ardından kanıtlı erişim |
+| ATS017 | `airlock_nat(imax(0, …))` sessiz kırpma (dosya bazlı ratchet, hedef 0): değer ya statik indeksle taşınır ya da bir kez ayrıştırılıp görünür şekilde reddedilir |
+| ATS018 | `airlock_nat` (negatifte abort) kullanımı ratchet ile yalnız azalır: indeks baştan taşınır veya dış değer `Option` döndüren ayrıştırıcıdan geçer |
+| ATS019 | Gerekçe yorumu olmayan `seen_*` (ratchet): başarı/başarısızlık bildiren sonuç atılamaz; anlamsız değer atılıyorsa aynı ya da önceki satırda neden yazılır |
+| ATS020 | Açık `.sats` yüzünde belgesi `~1` diyen ama dönüş tipi aralıksız `int` olan fonksiyon (ratchet, hedef 0): aralık tipte yazılır (`[r:int \| r >= ~1 …]`) ya da `Option`/datatype döner |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
 `tools/lint/c_bindings.py` (CTest `c_bindings`), her `mac#`/`ext#`/`sta#`
