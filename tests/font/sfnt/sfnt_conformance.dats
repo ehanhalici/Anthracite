@@ -73,8 +73,8 @@ in case+ sfnt_parse(b) of
 
 fun truncated {n:nat} .<n>. (n: int(n), b: &Buf, length: int, errors: int): int =
   if n = 0 then errors else let
-    val () = buf_set_len(b,length)
-    val failed = rejects(b)
+    val sized = buf_set_len_checked(b,length)
+    val failed = if sized then rejects(b) else 1
   in truncated(n-1,b,iadd(length,1),iadd(errors,failed)) end
 
 fun truncation_cases(): int = let
@@ -111,8 +111,8 @@ fun shift_ttc_tables {n:nat} .<n>. (
 
 fun wrap_in_ttc(src: !Buf): Buf = let
   val n = buf_len(src)
-  val dst = buf_make(iadd(n, 16))
-  val () = buf_set_len(dst, iadd(n, 16))
+  var dst = buf_make(iadd(n, 16))
+  val () = buf_extend(dst, airlock_nat(iadd(n, 16)))
   val () = fixture_put32(dst, 0, 1953784678)
   val () = fixture_put16(dst, 4, 1)
   val () = fixture_put16(dst, 6, 0)
@@ -168,7 +168,7 @@ fun cff_build_fixture(): Buf = let
   val raw = bufn_make(400)
   val () = cff_bytes(raw)
   val b = buf_index_close(raw)
-  val () = buf_set_len(b, 400)
+  val () = buf_fill(b)
   val () = fixture_put32(b, 0, 1330926671) (* OTTO *)
   val () = fixture_put16(b, 4, 6)
   val () = fixture_put16(b, 6, 64)

@@ -131,7 +131,7 @@ fun wrap_selection(d: &Doc >> Doc, a: int, b: int, pre: string, plen: int, suf: 
   val slen = isub(b, a)
   var sel_buf = buf_make(iadd(slen, 1))
   val () = seen_int(doc_slice_buf(d, a, b, sel_buf, slen))
-  val () = buf_set_len(sel_buf, slen)
+  val () = buf_extend(sel_buf, airlock_nat(slen))
   val () = remove_between(d, a, b)
   val () = doc_insert_core_str(d, pre, plen)
   val () = doc_insert_core(d, sel_buf, slen)
@@ -181,12 +181,18 @@ fun read_doc_bytes(d: &Doc >> Doc, path: string, fd: int, sz: int): bool = let
   val b = buf_make(iadd(sz, 1))
   val n = fs_read_buf(fd, b, sz)
   val () = fs_close(fd)
-  val () = buf_set_len(b, if n > 0 then n else 0)
-  val () = doc_set_md(d, toggle_of(is_markdown_path(path)))
-  val () = replace_all(d, b, if n > 0 then n else 0)
-  val () = buf_free(b)
+  val n0 = (if n > 0 then n else 0)
+  val fitted = buf_set_len_checked(b, n0)
 in
-  true
+  if fitted then let
+    val () = doc_set_md(d, toggle_of(is_markdown_path(path)))
+    val () = replace_all(d, b, n0)
+    val () = buf_free(b)
+  in true end
+  else let
+    val () = println!("event=doc_read status=failed reason=length_outside_capacity")
+    val () = buf_free(b)
+  in false end
 end
 
 fun load_doc_file(d: &Doc >> Doc, path: string, actual_path: string): bool = let

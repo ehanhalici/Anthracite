@@ -61,7 +61,7 @@ fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
   if igt(length,0) then let
     val total = c_strlen(text)
     var whole = buf_make(total)
-    val () = buf_append(whole, c_str_ptr(text), total)
+    val () = buf_append(whole, c_str_ptr(text), airlock_nat(total))
     val slice = buf_make(length)
     val () = buf_copy_range(slice, 0, whole, start, length)
     val () = doc_insert_buf(d, slice, length)

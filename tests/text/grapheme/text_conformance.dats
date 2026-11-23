@@ -16,7 +16,7 @@ fun sample(a: int,b: int,c: int,d: int): Buf = let
   val () = bufn_set(source,1,b)
   val () = bufn_set(source,2,c)
   val () = bufn_set(source,3,d)
-in let val raw=buf_index_close(source) val ()=buf_set_len(raw,4) in raw end end
+in let val raw=buf_index_close(source) val ()=buf_fill(raw) in raw end end
 
 fun expect_scalar(a: int,b: int,c: int,d: int,n: int,cp: int): int = let
   val source = sample(a,b,c,d)
@@ -79,7 +79,7 @@ fun long_case(): int = let
   val bn = bufn_make(WORD16_MODULUS)
   val () = fill_long(16384,bn,0)
   val b = buf_index_close(bn)
-  val () = buf_set_len(b,WORD16_MODULUS)
+  val () = buf_fill(b)
   val errors = case+ text_decode(b,WORD16_MODULUS) of
     | ~InvalidTextSpan() => 1
     | ~DecodedText(text) => let

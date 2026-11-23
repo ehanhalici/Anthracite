@@ -68,9 +68,10 @@ fun tabs_copy_doc_text_walk{n:nat} .<n>. (ts: !TabList(n), p: !Buf, dst: &Buf >>
         val () = buf_ensure(dst, iadd(dlen, 2))
         val cap = buf_cap(dst)
         val n = doc_slice_buf(doc, 0, dlen, dst, cap)
-        val () = buf_set_len(dst, n)
+        val fitted = buf_set_len_checked(dst, n)
+        val () = if fitted then () else println!("event=buf_length status=failed reason=length_outside_capacity")
       in
-        1
+        if fitted then 1 else 0
       end
       else tabs_copy_doc_text_walk(rest, p, dst)
 

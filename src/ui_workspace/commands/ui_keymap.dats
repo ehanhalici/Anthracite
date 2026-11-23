@@ -23,7 +23,7 @@ fun km_word{c,i,f:nat | 24*(i+1) <= c; f < 6}(km: !BufN(c), i: int(i), f: int(f)
 fun km_set_word{c,i,f:nat | 24*(i+1) <= c; f < 6}(km: !BufN(c), i: int(i), f: int(f), v: int): void = bufn_set32(km, 6*i+f, v)
 
 implement keymap_count(km) = idiv(buf_len(km), KEYMAP_ENTRY_BYTES)
-implement keymap_clear(km) = buf_set_len(km, 0)
+implement keymap_clear(km) = buf_clear(km)
 
 fun km_same_seq{c,i:nat | 24*(i+1) <= c}(km: !BufN(c), i: int(i), m1: int, k1: int, m2: int, k2: int): bool =
   ieq(km_word(km, i, 0), m1)

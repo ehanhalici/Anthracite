@@ -17,8 +17,8 @@ fun rejected(b: !Buf,s: OtSpan,test: Check,glyphs: int): int = case+ test of
 
 fun truncated {n:nat} .<n>. (n: int(n),b: !Buf,test: Check,size: int,errors: int): int =
   if n = 0 then errors else let
-    val ()=buf_set_len(b,iadd(8,size))
-    val next=rejected(b,ot_fixture_span(b),test,WORD16_MAX_VALUE)
+    val sized=buf_set_len_checked(b,iadd(8,size))
+    val next=if sized then rejected(b,ot_fixture_span(b),test,WORD16_MAX_VALUE) else 1
   in truncated(n-1,b,test,iadd(size,1),iadd(errors,next)) end
 
 fun prefixes(s: string,test: Check): int = let

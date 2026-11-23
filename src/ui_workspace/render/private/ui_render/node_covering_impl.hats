@@ -14,7 +14,8 @@ fun click_place{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), x: int, rs
   val base_x = row_base_pos(f, r, d, p_rst, p_ren, colx, scratch)
   val scap = buf_cap(scratch)
   val llen = doc_slice_buf(d, p_rst, p_ren, scratch, scap)
-  val () = buf_set_len(scratch, llen)
+  val fitted = buf_set_len_checked(scratch, llen)
+  val llen = if fitted then llen else let val () = println!("event=buf_length status=failed reason=length_outside_capacity") in 0 end
   val target_x = isub(x, base_x)
   val off = line_click_offset(f, r, scratch, llen, target_x)
   val i0 = iadd(p_rst, off)

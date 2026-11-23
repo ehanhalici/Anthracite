@@ -51,14 +51,14 @@ in v end
 fun stack_trim{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),stack: &Buf >> _,point: int): void =
   if left = 0 then () else let val length=airlock_nat(buf_len(stack))
   in if length < 4 then () else let val node=stack_top_open(stack)
-    in if ile(doc_node_end(d,node),point) then let val ()=buf_set_len(stack,length-4)
+    in if ile(doc_node_end(d,node),point) then let val ()=buf_truncate(stack,length-4)
       in stack_trim(left-1,d,stack,point) end else () end end
 fun stack_push(stack: &Buf >> _,node: int): void = let val length=airlock_nat(buf_len(stack))
   val ()=buf_index_var(stack)
   val ()=bufn_reserve(stack,length+4)
   val ()=bufn_set32(stack,length/4,node)
-  val ()=buf_unindex_var(stack)
-in buf_set_len(stack,length+4) end
+  val ()=bufn_set_len(stack,length+4)
+in buf_unindex_var(stack) end
 fun paragraph_extend{nD1,tD1:nat}(d: !DocOf(nD1, tD1),node: int,run: &ParagraphRun >> _): void =
   if not(is_kind(doc_node_kind(d,node),KPara)) then () else let
     val start=doc_node_start(d,node) val finish=doc_node_end(d,node)
@@ -110,8 +110,8 @@ fun append_entry(index: &Buf >> _,entry: AnchorEntry): void = let
   val ()=buf_index_var(index)
   val ()=bufn_reserve(index,4*at+24)
   val ()=put_entry(index,at,entry)
-  val ()=buf_unindex_var(index)
-in buf_set_len(index,iadd(length,imul(ANCHOR_ENTRY_WORDS,WORD32_BYTES))) end
+  val ()=bufn_set_len(index,4*at+24)
+in buf_unindex_var(index) end
 fun block_entries{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),index: &Buf >> _,stack: &Buf >> _,cursor: &int >> _,line: int,run: &ParagraphRun >> _): void =
   if left = 0 then () else let
     val start=doc_line_start(d,line)
@@ -129,8 +129,7 @@ fun heading_entries{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),
   in heading_entries(left-1,d,index,iadd(i,1)) end
 fun index_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: &Buf >> _): void =
   if igt(buf_len(index),0) then () else let
-    val ()=buf_ensure(index,imul(ANCHOR_INDEX_HEADER_WORDS,WORD32_BYTES))
-    val ()=buf_set_len(index,imul(ANCHOR_INDEX_HEADER_WORDS,WORD32_BYTES))
+    val ()=buf_extend(index,airlock_nat(imul(ANCHOR_INDEX_HEADER_WORDS,WORD32_BYTES)))
     var stack=buf_make(0) var cursor: int=0
     var run: ParagraphRun= @{parent= ~2,start=0,finish=0,line= ~2}
     val ()=block_entries(airlock_nat(doc_nlines(d)),d,index,stack,cursor,0,run)

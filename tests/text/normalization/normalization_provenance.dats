@@ -14,7 +14,7 @@ fun provenance_invalid_fixture(): ScalarText = anth_die_box()
 fun fixture(value: string): ScalarText = let
   val size = c_strlen(value)
   var bytes = buf_make(iadd(size,1))
-  val () = buf_append(bytes,c_str_ptr(value),size)
+  val () = buf_append(bytes,c_str_ptr(value),airlock_nat(size))
   val result = text_decode(bytes,size)
   val () = buf_free(bytes)
 in case+ result of
@@ -86,7 +86,7 @@ fun long_fixture(): ScalarText = let
   val () = bufn_set(bn,0,113)
   val () = long_bytes(WORD16_SIGN_BIT,bn,0)
   val bytes = buf_index_close(bn)
-  val () = buf_set_len(bytes,65537)
+  val () = buf_fill(bytes)
   val result = text_decode(bytes,65537)
   val () = buf_free(bytes)
 in case+ result of

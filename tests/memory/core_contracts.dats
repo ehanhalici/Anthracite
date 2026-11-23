@@ -38,7 +38,7 @@ fun test_resize_zero(): int = let
   val ()=buf_index_var(b)
   val ()=put_word0(b,37)
   val ()=buf_unindex_var(b)
-  val ()=buf_set_len(b,WORD32_BYTES)
+  val ()=buf_fill(b)
   val ()=buf_ensure(b,TEST_CAPACITY_BYTES)
   val ()=buf_index_var(b)
   val stored=word0(b)
@@ -49,7 +49,7 @@ fun test_resize_zero(): int = let
   val cleared=word0(b)
   val ()=buf_unindex_var(b)
   val reset=ieq(buf_len(b),0) andalso ieq(cleared,0)
-  val ()=buf_set_len(b,WORD32_BYTES)
+  val ()=buf_extend(b,WORD32_BYTES)
   val ()=buf_free(b)
 in check(kept andalso reset) end
 

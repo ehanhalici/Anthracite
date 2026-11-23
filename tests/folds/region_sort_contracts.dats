@@ -82,7 +82,7 @@ fun run_case(count: int, code: int): int = let
     in errors end
     else let
       var b: Buf = buf_make(0)
-      val () = buf_set_len(b, 0)
+      val () = buf_clear(b)
       val errors = check_sorted(b, count)
       val () = buf_free(b)
     in errors end

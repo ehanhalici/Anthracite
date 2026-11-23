@@ -27,14 +27,8 @@ staload "data_image/img_jpg.sats"
 
 (* The decoder reads an owned copy of the borrowed input, indexed by its
    capacity; bytes outside it read as 0. *)
-fun jpg_copy_in(src: !Buf): Buf = let
-  val cap = buf_cap(src)
-  var cp: Buf = buf_make(cap)
-  val () = buf_copy_range(cp, 0, src, 0, cap)
-  val () = buf_set_len(cp, buf_len(src))
-in
-  cp
-end
+fun jpg_copy_in(src: !Buf): Buf =
+  buf_clone(src, 1)
 
 implement decode_jpg(src, wout, hout) = let
   val nsrc = buf_len(src)

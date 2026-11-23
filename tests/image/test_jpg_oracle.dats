@@ -71,8 +71,8 @@ in
       val b = buf_make(sz)
       val n = fs_read_buf(fd, b, sz)
       val () = fs_close(fd)
-      val () = buf_set_len(b, n)
-    in b end
+      val ok = buf_set_len_checked(b, n)
+    in if ok then b else let val () = buf_free(b) in buf_make(4) end end
   end
 end
 

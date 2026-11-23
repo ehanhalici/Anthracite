@@ -195,7 +195,7 @@ fun zero_raw_loop{nr:nat}{i:nat | i <= nr} .<nr-i>. (raw: !BufN(nr), i: int(i)):
 fun png_raw_fit(w: int, h: int, kind: int): Buf = let
   val bpp = png_bpp(kind)
   var raw = buf_make(imax(16, imul(imul(w, bpp), h)))
-  val () = buf_set_len(raw, imul(imul(w, imax(bpp, 1)), h))
+  val () = buf_extend(raw, airlock_nat(imul(imul(w, imax(bpp, 1)), h)))
   val () = buf_index_var(raw)
   val () = zero_raw_loop(raw, 0)
   val () = buf_unindex_var(raw)
@@ -246,14 +246,8 @@ fun png_result(dst: Buf, oku: Toggle): Buf =
 
 (* The decoder reads owned copies of the borrowed input and of the inflated
    stream; a byte outside [0, capacity) reads as 0. *)
-fun png_copy_in(src: !Buf): Buf = let
-  val cap = buf_cap(src)
-  var cp: Buf = buf_make(cap)
-  val () = buf_copy_range(cp, 0, src, 0, cap)
-  val () = buf_set_len(cp, buf_len(src))
-in
-  cp
-end
+fun png_copy_in(src: !Buf): Buf =
+  buf_clone(src, 1)
 
 fun png_inflate_open(idat: &Buf >> _, saw: Toggle, inf: &Buf >> _): bool = let
   val () = buf_index_var(idat)

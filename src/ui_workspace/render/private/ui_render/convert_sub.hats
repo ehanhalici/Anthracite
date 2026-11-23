@@ -55,10 +55,11 @@ fun convert_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> 
   val cmd_end = scan_alpha_end(d, p, en)
 in
   if igt(cmd_end, p) then let
-    var cbuf = buf_make(CONVERT_CMD_CBUF_INITIAL_BYTES)
+    var cbuf: Buf = buf_make(CONVERT_CMD_CBUF_INITIAL_BYTES)
     val clen = doc_slice_buf(d, p, cmd_end, cbuf, 31)
-    val () = buf_set_len(cbuf, clen)
-    val next_p = convert_named_cmd(d, cmd_end, cbuf, en, out)
+    val fitted = buf_set_len_checked(cbuf, clen)
+    val next_p = if fitted then convert_named_cmd(d, cmd_end, cbuf, en, out)
+      else let val () = println!("event=convert_cmd status=failed reason=length_outside_capacity") in cmd_end end
     val () = buf_free(cbuf)
   in
     next_p

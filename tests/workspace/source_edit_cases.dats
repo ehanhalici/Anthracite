@@ -12,7 +12,7 @@ fun failed(): int = anth_die_int()
 fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),i: int(j),b: !BufN(c),s: string): void =
     if left = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,i+1,b,s) end else ()
-  val ()=copy(airlock_nat(n),0,bn,s) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
+  val ()=copy(airlock_nat(n),0,bn,s) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
 in b end
 fun score(ok: bool): int = if ok then 0 else 1
 fun caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1),c: int,a: int): int =
@@ -82,7 +82,7 @@ fun collapse(f: !Font): int = let
 in left+right+anchor+preserved end
 fun malformed(f: !Font): int = let
   val bn=bufn_make(4) val ()=bufn_set(bn,0,226) val ()=bufn_set(bn,1,130)
-  val ()=bufn_set(bn,2,65) val ()=bufn_set(bn,3,128) val b=buf_index_close(bn) val ()=buf_set_len(b,4)
+  val ()=bufn_set(bn,2,65) val ()=bufn_set(bn,3,128) var b=buf_index_close(bn) val ()=buf_extend(b,4)
   var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,4)
   val errors=steps(4,f,d,b,$list_vt{int}(2,3,4),0,scratch,0)
   val ()=doc_set_caret_move(d,1) val ()=edit(f,d,SourceDelete(),scratch)
@@ -101,7 +101,7 @@ fun marks{c,n,i:nat | 1+2*(n+i) <= c} .<n>. (left: int(n),b: !BufN(c),i: int(i))
   in marks(left-1,b,i+1) end
 fun stress(f: !Font): int = let
   val bn=bufn_make(200002) val ()=bufn_set(bn,0,73) val ()=marks(100000,bn,0)
-  val ()=bufn_set(bn,200001,90) val b=buf_index_close(bn) val ()=buf_set_len(b,200002) val before=mem_live()
+  val ()=bufn_set(bn,200001,90) var b=buf_index_close(bn) val ()=buf_extend(b,200002) val before=mem_live()
   val a=query(f,b,100000,@{previous=0,lower=0,upper=200001,next=200001})
   val z=query(f,b,200001,@{previous=0,lower=200001,upper=200001,next=200002})
   val balanced=ieq(before,mem_live()) val ()=buf_free(b)

@@ -30,7 +30,7 @@ fun fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: int, max_w: int): int =
   else let
     (* the bytes are read from a checked copy, never through the raw pointer *)
     var copy = buf_make(n)
-    val () = buf_append(copy, p, n)
+    val () = buf_append(copy, p, airlock_nat(n))
     val fit = fit_in_copy(f, r, p, copy, n, max_w)
     val () = buf_free(copy)
   in fit end

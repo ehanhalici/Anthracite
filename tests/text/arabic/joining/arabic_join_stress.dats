@@ -30,7 +30,7 @@ implement arabic_test_stress(map,plan) = let
   val source=bufn_make(WORD16_MODULUS) and expected=buf_make(65544)
   val ()=fill(WORD16_SIGN_BIT,source,expected,0)
   val source=buf_index_close(source)
-  val ()=buf_set_len(source,WORD16_MODULUS) and ()=buf_set_len(expected,65544)
+  val ()=buf_fill(source) and ()=buf_fill(expected)
   val errors=check(map,plan,source,expected)
   val ()=buf_free(source) and ()=buf_free(expected)
 in errors end

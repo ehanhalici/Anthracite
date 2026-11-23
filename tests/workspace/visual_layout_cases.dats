@@ -37,7 +37,7 @@ extern fun native_visual_layout_cases(f: !Font,r: !Rend): int = "ext#native_visu
 fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void =
     if left = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
-  val ()=copy(airlock_nat(n),s,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
+  val ()=copy(airlock_nat(n),s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
 in b end
 fun rows{n:nat} .<n>. (left: int(n),snapshot: !VisualRows,i: int,acc: int): int =
   if left = 0 then acc else let val @(ok,row)=visual_rows_at(snapshot,i)
@@ -125,7 +125,7 @@ fun unshapeable_metrics_guard(f: !Font): int = let
   val () = bufn_set(raw, 0, 255)
   val () = bufn_set(raw, 1, 254)
   val bad = buf_index_close(raw)
-  val () = buf_set_len(bad, 2)
+  val () = buf_fill(bad)
   val ok = (case+ font_text_wrap_metrics(f, bad, 2) of
     | ~WrapMetricsRefused() => false
     | ~WrapMetricsReady(n, tables) => let

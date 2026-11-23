@@ -5,7 +5,7 @@ staload "data_font/text/span/private/font_span_work.sats"
 fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void = if left = 0 then () else if i < bufn_capacity(b) then let
     val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
-  val ()=copy(airlock_nat(n),s,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
+  val ()=copy(airlock_nat(n),s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
 in b end
 fun options(): FontSpanOptions = @{primary=71,fallback=72,scale= @{xPpem=16,yPpem=16}}
 fun ready(s: FontRunStatus): bool = case+ s of
@@ -62,7 +62,7 @@ in if ok then 0 else 1 end
 fun long_span(f: !Font,assets: !NativeTextAssets): int = let val bn=bufn_make(2560)
   fun fill{c,n,i:nat | n+i <= c} .<n>. (left: int(n),b: !BufN(c),i: int(i)): void = if left = 0 then () else let
     val ()=bufn_set(b,i,65) in fill(left-1,b,i+1) end
-  val ()=fill(2560,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,2560)
+  val ()=fill(2560,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,2560)
   val errors=case+ font_span_make(f,assets,b,2560,options()) of
     | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => long_examined(layout)
   val ()=buf_free(b)

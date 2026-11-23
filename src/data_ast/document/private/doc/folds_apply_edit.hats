@@ -65,10 +65,18 @@ fun d_set_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void = document_field
 fun d_set_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void = document_field_set(d, DOC_FIELD_ANCHOR, v)
 (* Declare that the first v line starts / v nodes are in their table (the words
    were stored before; the length stays within the capacity). *)
+(* A line count is the table's length / 4: a length outside the capacity is
+   reported, never stored. *)
+fun lines_len_set(lines: !Buf, v: int): void = let
+  val fitted = buf_set_len_checked(lines, imul(v, 4))
+in
+  if fitted then () else println!("event=lines_length status=failed reason=outside_capacity")
+end
+
 fun d_set_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void =
   case+ d of
   | @DOC(s) => let
-      val () = buf_set_len(s.lines, imul(v, 4))
+      val () = lines_len_set(s.lines, v)
     in
       fold@(d)
     end

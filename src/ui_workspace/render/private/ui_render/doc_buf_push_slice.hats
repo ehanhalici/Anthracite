@@ -82,11 +82,12 @@ in
   if sz <= 0 orelse sz > 50000000 then 0
   else let
     val fd = fs_open_read(p)
-    var b = buf_make(iadd(sz, 1))
+    var b: Buf = buf_make(iadd(sz, 1))
     val n = read_available_file_bytes(b, fd, sz)
     val () = if fd >= 0 then fs_close(fd) else ()
-    val () = buf_set_len(b, if igt(n, 0) then n else 0)
-    val k = count_nl(b, capn, 0, 1)
+    val fitted = buf_set_len_checked(b, if igt(n, 0) then n else 0)
+    val k = if fitted then count_nl(b, capn, 0, 1)
+      else let val () = println!("event=file_lines status=failed reason=length_outside_capacity") in 0 end
     val () = buf_free(b)
   in
     k

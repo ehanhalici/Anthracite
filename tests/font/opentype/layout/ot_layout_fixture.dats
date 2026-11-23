@@ -23,8 +23,8 @@ implement layout_bytes(s) = let
   val size=c_strlen(s)
   val bn=bufn_make(airlock_pos(imax(size,1)))
   val ()=copy(airlock_nat(size),s,bn,0)
-  val b=buf_index_close(bn)
-  val ()=buf_set_len(b,size)
+  var b=buf_index_close(bn)
+  val ()=buf_extend(b,airlock_nat(size))
 in b end
 implement layout_tag(s) = case+ ot_tag_of_string(s) of
   | ~Some_vt(tag) => tag | ~None_vt() => let val code=layout_bad_fixture() in @{code=code} end

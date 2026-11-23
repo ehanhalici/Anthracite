@@ -54,8 +54,8 @@ fun feed_checked{c:nat}(ixb: &Buf >> _, fid: int, fbuf: !BufN(c)): void =
 
 fun feed_bloom_leaf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, ixb: &Buf >> _, cs: int, ce: int, fbuf: &Buf >> _, omap: &Buf >> _): void =
   if ige(isub(ce, cs), 3) then let
-    val () = buf_set_len(fbuf, 0)
-    val () = buf_set_len(omap, 0)
+    val () = buf_clear(fbuf)
+    val () = buf_clear(omap)
     val () = fold_range_doc(d, cs, ce, fbuf, omap)
     val () = buf_index_var(fbuf)
     val () = feed_checked(ixb, fid, fbuf)
@@ -69,7 +69,7 @@ fun extract_heading{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: NodeK
   val cs = if igt(ce0, cs0) then cs0 else doc_node_start(d, i)
   val ce = if igt(ce0, cs0) then ce0 else doc_node_end(d, i)
   val toff = buf_len(ixp)
-  val () = buf_set_len(omap, 0)
+  val () = buf_clear(omap)
   val () = fold_range_doc(d, cs, ce, ixp, omap)
   val tlen = isub(buf_len(ixp), toff)
   val line = doc_line_of(d, cs)
@@ -85,7 +85,7 @@ in
     val cs = doc_node_start(d, c)
     val ce = doc_node_end(d, c)
     val toff = buf_len(ixp)
-    val () = buf_set_len(omap, 0)
+    val () = buf_clear(omap)
     val () = fold_range_doc(d, cs, ce, ixp, omap)
     val tlen = isub(buf_len(ixp), toff)
     val line = doc_line_of(d, cs)
@@ -98,7 +98,7 @@ fun extract_sym_leaf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fid: int, i: int, k: Node
   val cs = doc_node_start(d, i)
   val ce = doc_node_end(d, i)
   val toff = buf_len(ixp)
-  val () = buf_set_len(omap, 0)
+  val () = buf_clear(omap)
   val () = fold_range_doc(d, cs, ce, ixp, omap)
   val tlen = isub(buf_len(ixp), toff)
   val line = doc_line_of(d, cs)
@@ -272,7 +272,7 @@ fun table_make{n:nat}(ixf: !IxFilesOf(n), ixp: &Buf >> _): Buf = let
   val slots=size(airlock_nat(32),PATH_TABLE_MIN_SLOTS,imul(iadd(files,1),2))
   val bytes=imul(slots,WORD32_BYTES)
   var table: Buf = buf_make(bytes)
-  val ()=buf_zero(table) val ()=buf_set_len(table,bytes)
+  val ()=buf_zero(table) val ()=buf_extend(table,airlock_nat(bytes))
   val ()=table_fill_open(table,ixf,ixp)
 in table end
 fun table_reserve{n:nat}(table: &Buf >> _,ixf: !IxFilesOf(n),ixp: &Buf >> _): void =
@@ -355,8 +355,7 @@ and walk_dir_with_fuel {dl,e:nat} .<dl, e, 1>. (dl: int(dl), e: int(e), dp: ptr,
     var name = buf_make(HANDLE_DIR_CHILD_NAME_INITIAL_BYTES)
     var isdir: int = 0
     val ok = dir_next_buf(dp, name, 255, isdir)
-    val ns = buf_cstr(name)
-    val () = buf_set_len(name, c_strlen(ns))
+    val () = buf_trim_nul(name)
   in
     if ok = 0 then buf_free(name)
     else if is_dot_or_empty(name) then (

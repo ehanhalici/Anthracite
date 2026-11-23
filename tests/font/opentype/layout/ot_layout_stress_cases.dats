@@ -19,13 +19,11 @@ staload "font/opentype/layout/ot_layout_contracts.sats"
 (* Maximum unsigned-16 reference arrays remain legal even with duplicates. *)
 fun language_fixture(): Buf = let
   var b=ot_fixture_words("0001 0000 0026 000A 0018 0001 6C69 6761 0008 0000 0001 0000 0001 0004 0001 0000 0001 0008 0001 0001 6C61 746E 0008 0004 0000 0000 FFFF FFFF")
-  val ()=buf_resize(b,131134)
-  val ()=buf_set_len(b,131134)
+  val ()=buf_extend(b,131134)
 in b end
 fun feature_fixture(): Buf = let
   var b=ot_fixture_words("0001 0000 000A 002C 001E 0001 6C61 746E 0008 0004 0000 0000 FFFF 0001 0000 0001 0004 0001 0000 0001 0008 0001 0001 6C69 6761 0008 0000 FFFF")
-  val ()=buf_resize(b,131134)
-  val ()=buf_set_len(b,131134)
+  val ()=buf_extend(b,131134)
 in b end
 fun single{n,m:nat}(plan: !OtStagePlan(1,n,m)): int =
   if ine(ot_plan_lookup_count(plan),1) then 1

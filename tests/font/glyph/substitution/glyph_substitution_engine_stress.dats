@@ -15,7 +15,7 @@ fun append{n:nat} .<n>. (left: int(n),b: &Buf >> Buf,index: int,count: int): voi
 fun fixture(count: int): Buf = let
   var b: Buf=ot_fixture_words("0001 0000 000A 000C 000E 0000 0000 0000")
   val ()=ot_fixture_put16(b,14,count)
-  val ()=buf_resize(b,iadd(24,imul(count,2))) and ()=buf_set_len(b,iadd(24,imul(count,2)))
+  val ()=buf_extend(b,airlock_nat(iadd(24,imul(count,2))))
   val ()=append(airlock_nat(count),b,0,count)
 in b end
 implement substitution_engine_stress() = let var errors: int=0

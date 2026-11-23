@@ -19,7 +19,7 @@ fun rows {n:nat} .<n>. (n: int(n),b: !Buf,i: int): void =
   in rows(n-1,b,iadd(i,1)) end
 fun fixture(): Buf = let
   var b=ot_fixture_words("0001 000C 0000 0000 0001 0012 0001 0001 0000 FFFF")
-  val ()=buf_resize(b,131098) and ()=buf_set_len(b,131098)
+  val ()=buf_extend(b,131098)
   val ()=rows(WORD16_MAX_VALUE,b,0)
 in b end
 fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposPairs,i: int,acc: int): int =

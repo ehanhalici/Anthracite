@@ -15,7 +15,7 @@ fun analyzed{k:nat}(r: !Rend,assets: !NativeTextAssets,a: NativeTextAnalysisOf(k
   val ()=native_text_analysis_dispose(a)
 in errors end
 fun loaded(r: !Rend,assets: !NativeTextAssets): int = let val text="Ş İ بَّ" val size=c_strlen(text)
-  val bn=bufn_make(airlock_pos(imax(size,1))) val ()=copy(airlock_nat(size),text,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,size)
+  val bn=bufn_make(airlock_pos(imax(size,1))) val ()=copy(airlock_nat(size),text,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(size))
   val errors=case+ native_text_analyze(assets,b,size,AutoLtr()) of
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(r,assets,a)
   val ()=buf_free(b)

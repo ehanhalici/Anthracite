@@ -49,11 +49,14 @@ fun check_corruption(path: string, kind: Corruption): int = case+ text_file_read
 fun truncated {n:nat} .<n>. (n: int(n), bytes: Buf, header: NormalizationHeader, size: int, errors: int): int =
   if n = 0 then let val () = buf_free(bytes) in errors end else let
     var b: Buf = bytes
-    val () = buf_set_len(b,size)
-    val () = buf_index_var(b)
-    val accepted = normalization_header_valid(b,header)
-    val () = buf_unindex_var(b)
-  in truncated(n-1,b,header,iadd(size,1),iadd(errors,if accepted then 1 else 0)) end
+    val sized = buf_set_len_checked(b,size)
+    val accepted = if sized then let
+        val () = buf_index_var(b)
+        val ok = normalization_header_valid(b,header)
+        val () = buf_unindex_var(b)
+      in ok end else false
+    val failed = if sized then 0 else 1
+  in truncated(n-1,b,header,iadd(size,1),iadd(errors,iadd(failed,if accepted then 1 else 0))) end
 
 fun all_truncations(path: string): int = case+ text_file_read(path) of
   | ~TextFileError(code) => 1

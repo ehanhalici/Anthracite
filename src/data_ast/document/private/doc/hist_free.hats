@@ -69,8 +69,8 @@ datavtype Doc_(int, int) = {n,t:nat} DOC(n, t) of @{
    NODE_BYTES per node, so the counts nlines and nnodes are those lengths and no
    second field can disagree with the table. *)
 fun lines_buf_make(): Buf = let
-  val b = buf_make(64 * 4)
-  val () = buf_set_len(b, 4)
+  var b = buf_make(64 * 4)
+  val () = buf_extend(b, 4)
 in b end
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)

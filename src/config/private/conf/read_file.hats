@@ -11,9 +11,9 @@ in
       val () = buf_ensure(dst, iadd(sz, 1))
       val n = fs_read_buf(fd, dst, sz)
       val () = fs_close(fd)
-      val () = buf_set_len(dst, if igt(n, 0) then n else 0)
+      val ok = buf_set_len_checked(dst, if igt(n, 0) then n else 0)
     in
-      igt(n, 0)
+      igt(n, 0) andalso ok
     end
   end
 end

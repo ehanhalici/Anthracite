@@ -21,10 +21,14 @@ fun vault_at(cwd: !Buf, use_arg: bool): string =
   end else ""
 
 fun workspace_path(): string = let
-  var cwd = buf_make(4096)
+  var cwd: Buf = buf_make(4096)
   val count = c_cwd_buf(cwd, 4095)
   val size = if count > 0 then count else 0
-  val () = buf_set_len(cwd, size)
+  val fitted = buf_set_len_checked(cwd, size)
+  val () = if fitted then ()
+    else let
+      val () = println!("event=cwd status=failed reason=length_outside_capacity")
+    in buf_clear(cwd) end
   val () = buf_terminate(cwd)
   val has_vault = c_argc() > 1
   val path = vault_at(cwd, has_vault)

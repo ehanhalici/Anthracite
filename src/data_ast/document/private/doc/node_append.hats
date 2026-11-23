@@ -151,7 +151,7 @@ implement doc_layout_cached_wrap(d) =
 implement doc_clear_nodes(d) =
   case+ d of
   | @DOC(s) => let
-      val () = buf_set_len(s.anchors,0)
+      val () = buf_clear(s.anchors)
       val () = s.parse_generation := iadd(s.parse_generation,1)
       val () = nodes_clear(s.nodes)
     in

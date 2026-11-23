@@ -181,8 +181,8 @@ in cnt end
    is checked once against it, every byte read after that is proven. *)
 implement ix_query_parse(q, pool, terms) = let
   val n = buf_len(q)
-  val () = buf_set_len(pool, 0)
-  val () = buf_set_len(terms, 0)
+  val () = buf_clear(pool)
+  val () = buf_clear(terms)
   var copy = buf_make(n)
   val () = buf_append_at(copy, q, 0, n)
   val () = buf_index_var(copy)

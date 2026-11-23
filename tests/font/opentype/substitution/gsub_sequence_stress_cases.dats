@@ -47,8 +47,7 @@ fun alternate(b: !Buf): int = case+ gsub_sequences_parse(b,ot_fixture_span(b),1,
   in if ok then 0 else 1 end
 implement sequence_test_stress() = let
   var b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 FFFF")
-  val ()=buf_resize(b,131094)
-  val ()=buf_set_len(b,131094)
+  val ()=buf_extend(b,131094)
   val errors=multiple(b)+alternate(b)
   val ()=buf_free(b)
 in errors end

@@ -6,7 +6,7 @@ implement font_text_source_rejected() = let
   val () = println!("event=font_text status=failed reason=invalid_source")
 in 0 end
 fun raw_copy(p: ptr,length: int): FontTextSource = let
-  var source=buf_make(length) val ()=buf_append(source,p,length)
+  var source=buf_make(length) val ()=buf_append(source,p,airlock_nat(length))
 in FontTextSourceReady(source) end
 implement font_text_raw_source(p,length) =
   if ilt(length,0) then FontTextSourceRejected() else raw_copy(p,length)

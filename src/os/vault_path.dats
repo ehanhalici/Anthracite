@@ -23,7 +23,7 @@ fun exists(path: &Buf >> _): bool = ieq(fs_exists(cstring(path)), 1)
 
 (* ---- joins ---- *)
 fun join(dst: &Buf >> _, dir: !Buf, rel: !Buf): void = let
-  val () = buf_set_len(dst, 0)
+  val () = buf_clear(dst)
   val () = if igt(buf_len(dir), 0) then append_from(dst, dir, 0) else buf_push(dst, CHAR_DOT)
   val () = buf_push(dst, CHAR_SLASH)
 in append_from(dst, rel, lead_slash(rel)) end
@@ -34,7 +34,7 @@ fun entry_length{n:nat}{i:nat | i <= n} .<n-i>. (name: !BufN(n), i: int(i)): nat
 fun append_entry{n:nat}{i,k:nat | i <= k; k <= n} .<k-i>. (dst: &Buf >> _, name: !BufN(n), i: int(i), k: int(k)): void =
   if i < k then let val () = buf_push(dst, bufn_get(name, i)) in append_entry(dst, name, i + 1, k) end else ()
 fun join_name{n:nat}(dst: &Buf >> _, dir: !Buf, name: !BufN(n), length: natLte(n)): void = let
-  val () = buf_set_len(dst, 0) val () = append_from(dst, dir, 0) val () = buf_push(dst, CHAR_SLASH)
+  val () = buf_clear(dst) val () = append_from(dst, dir, 0) val () = buf_push(dst, CHAR_SLASH)
 in append_entry(dst, name, 0, length) end
 
 (* ---- case-insensitive name match (ASCII), target or target + ".md" ---- *)
@@ -88,7 +88,7 @@ in if ptr_is_null(dp) then false else let
 
 (* ---- depth-bounded search (levels left = d; subdirectories left = k) ---- *)
 fun take_path(subs: !Buf, at: int, dst: &Buf >> _): int = let
-  val () = buf_set_len(dst, 0) val stop = nul_length(subs, at)
+  val () = buf_clear(dst) val stop = nul_length(subs, at)
   val () = buf_append_at(dst, subs, at, imax(0, isub(stop, at)))
 in iadd(stop, 1) end
 fun search_dir{d:nat} .<d,0>. (depth: int d, dir: &Buf >> _, target: !Buf, found: &Buf >> _): bool =
@@ -107,9 +107,9 @@ and search_subs{d,k:nat} .<d,k+1>. (depth: int d, left: int k, subs: !Buf, at: i
 
 (* ---- public ---- *)
 fun base_name(rel: !Buf, dst: &Buf >> _): void = let
-  val () = buf_set_len(dst, 0) in append_from(dst, rel, last_slash(rel)) end
+  val () = buf_clear(dst) in append_from(dst, rel, last_slash(rel)) end
 fun try_md(dst: &Buf >> _): bool = let val n = buf_len(dst) val () = append_text(dst, ".md") in
-  if exists(dst) then true else let val () = buf_set_len(dst, n) in false end end
+  if exists(dst) then true else let val () = buf_truncate(dst, airlock_nat(n)) in false end end
 fun in_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let val () = join(dst, vault, rel) in
   if exists(dst) then true else try_md(dst) end
 fun search_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let
@@ -120,14 +120,14 @@ fun search_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let
   val () = buf_free(target) val () = buf_free(root)
 in hit end
 fun copy_rel(rel: !Buf, dst: &Buf >> _): bool = let
-  val () = buf_set_len(dst, 0) val () = append_from(dst, rel, 0) in exists(dst) end
+  val () = buf_clear(dst) val () = append_from(dst, rel, 0) in exists(dst) end
 implement vault_resolve(vault, rel, dst) =
-  if ieq(buf_len(rel), 0) then buf_set_len(dst, 0)
+  if ieq(buf_len(rel), 0) then buf_clear(dst)
   else if copy_rel(rel, dst) then ()
   else if igt(buf_len(vault), 0) andalso in_vault(vault, rel, dst) then ()
   else if igt(buf_len(vault), 0) andalso search_vault(vault, rel, dst) then ()
   else join(dst, vault, rel)
 implement vault_media_file(vault, sub, rel, dst) = let
-  val () = buf_set_len(dst, 0) val () = append_from(dst, vault, 0) val () = buf_push(dst, CHAR_SLASH)
+  val () = buf_clear(dst) val () = append_from(dst, vault, 0) val () = buf_push(dst, CHAR_SLASH)
   val () = append_text(dst, sub) val () = append_from(dst, rel, lead_slash(rel))
 in igt(buf_len(vault), 0) andalso exists(dst) end

@@ -24,7 +24,25 @@ fun buf_len(b: !Buf): int
 fun seen_buf(b: !Buf): void
 fun seen_int(x: int): void
 fun seen_uint(x: uint): void
+(* Set the length when 0 <= n <= capacity (true); otherwise the length is
+   unchanged and the result is false. *)
+fun buf_set_len_checked(b: !Buf, n: int): bool
+(* TRANSITIONAL: the 16 remaining callers are all under src/data_ast/document (not
+   mine to edit). A length outside [0, capacity] stops the process. Delete this
+   with length_failed once those callers use buf_truncate / buf_extend / bufn_set_len. *)
 fun buf_set_len(b: !Buf, n: int): void
+fun buf_clear(b: !Buf): void
+(* length := capacity *)
+fun buf_fill(b: !Buf): void
+(* length := the bytes before the first NUL (at most the capacity: the spare
+   byte past the capacity is always NUL), for C functions that fill a C string. *)
+fun buf_trim_nul(b: !Buf): void
+(* Shorten to n bytes; a length already at most n is kept (never grows). *)
+fun buf_truncate{k:nat}(b: !Buf, n: int(k)): void
+(* An owned copy of src: same length, same bytes, capacity max(cap(src), floor). *)
+fun buf_clone(src: !Buf, floor: int): Buf
+(* Grow to hold n bytes and set the length to n; n is a natural number by its type. *)
+fun buf_extend{k:nat}(b: &Buf >> _, n: int(k)): void
 
 fun bufn_make{n:pos}(n: int(n)): BufN(n)
 fun bufn_free{n:nat}(b: BufN(n)): void
@@ -59,7 +77,7 @@ fun buf_ptr(b: !Buf): ptr
 fun buf_cstr(b: !Buf): string
 fun buf_ensure(b: &Buf >> _, n: int): void
 fun buf_resize(b: &Buf >> _, n: int): void
-fun buf_append(b: &Buf >> _, p: ptr, n: int): void
+fun buf_append{k:nat}(b: &Buf >> _, p: ptr, n: int(k)): void
 fun buf_push(b: &Buf >> _, v: int): void
 fun buf_zero(b: !Buf): void
 fun buf_append_at(dst: &Buf >> _, src: !Buf, st: int, n: int): void

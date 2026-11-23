@@ -42,7 +42,7 @@ end
 
 (* Copy a C address range into an owned Buf once at the boundary. *)
 fun doc_fill_ptr_buf(tmp: &Buf >> _, p: ptr, n: int): void =
-  if igt(n, 0) then buf_append(tmp, p, n) else ()
+  let val k = airlock_int(n) in if k > 0 then buf_append(tmp, p, k) else () end
 
 implement doc_insert(d, p, n) = let
   var tmp = buf_make(iadd(imax(n, 0), 1))

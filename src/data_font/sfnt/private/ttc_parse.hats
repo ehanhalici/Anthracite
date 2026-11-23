@@ -80,8 +80,8 @@ in
   if ilt(data_sz, 0) orelse igt(hdr, isub(SIGNED_INT_MAX_VALUE, data_sz)) then None_vt()
   else let
     val out_sz = iadd(hdr, data_sz)
-    val dst = buf_make(out_sz)
-    val () = buf_set_len(dst, out_sz)
+    var dst = buf_make(out_sz)
+    val () = buf_extend(dst, airlock_nat(out_sz))
     val () = buf_copy_range(dst, 0, src, dir_off, 12)
     val () = ttc_copy_tables(airlock_nat(n), src, iadd(dir_off, 12), dst, 12, hdr)
   in

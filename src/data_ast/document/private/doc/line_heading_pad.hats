@@ -134,7 +134,7 @@ implement doc_text(d, dst) = let
   val () = text_terminate(dst, n)
   val () = buf_unindex_var(dst)
 in
-  buf_set_len(dst, n)
+  buf_extend(dst, airlock_nat(n))
 end
 
 fun doc_snapshot_curr{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf = let

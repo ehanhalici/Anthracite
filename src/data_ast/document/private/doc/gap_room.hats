@@ -146,7 +146,7 @@ fun rebuild_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
       val () = lines_put(s.lines, 0, 0)
       val ln = gap_rebuild_scan(s.lines, s.gap)
     in
-      buf_set_len(s.lines, imul(ln, 4));
+      lines_len_set(s.lines, ln);
       fold@(d)
     end
 

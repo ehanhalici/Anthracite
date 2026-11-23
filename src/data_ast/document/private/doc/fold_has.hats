@@ -24,10 +24,12 @@ implement fold_add(d, off) =
   else case+ d of
   | @DOC(s) => let
       val len = buf_len(s.folds)
+      val [k:int] k = airlock_nat(len)
       val () = buf_index_var(s.folds)
       val () = fold_put(s.folds, len, off)
+      val () = bufn_reserve(s.folds, k + 4)
+      val () = bufn_set_len(s.folds, k + 4)
       val () = buf_unindex_var(s.folds)
-      val () = buf_set_len(s.folds, iadd(len, 4))
     in
       fold@(d)
     end
@@ -103,9 +105,7 @@ implement doc_region_row(d, idx) =
 fun d_folds_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
   case+ d of
   | @DOC(s) => let
-      val b = s.folds
-      val () = buf_set_len(b, 0)
-      val () = s.folds := b
+      val () = buf_clear(s.folds)
     in
       fold@(d)
     end

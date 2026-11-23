@@ -113,7 +113,7 @@ fun tab_pane_grow{k:nat} .<k>. (left: int(k), tab_pane: &Buf >> _): void =
 
 fun sync_tab_pane(tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void =
   if buf_len(tab_pane) < n then tab_pane_grow(airlock_nat(isub(n, buf_len(tab_pane))), tab_pane)
-  else if buf_len(tab_pane) > n then buf_set_len(tab_pane, n)
+  else if buf_len(tab_pane) > n then buf_truncate(tab_pane, airlock_nat(n))
   else ()
 
 (* The first k bytes of the indexed pane table are set: k <= length <= capacity
