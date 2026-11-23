@@ -68,7 +68,7 @@ in
   if st < 0 then ~1
   else if st >= en then ~1
   else if en > len then ~1
-  else if n >= MAX_NODES then ~1
+  else if n >= MAX_NODES then (doc_parse_reject(d, PARSE_NODE_LIMIT); ~1)
   else if pa >= n then ~1
   else if ps >= n then ~1
   else node_add_accept(d, n, kind, st, en, pa, ps, aux, flags)
@@ -81,12 +81,40 @@ implement doc_node_close_at(d, i, en, cs, ce) = let
   val () = node_put_at(d, i, 12, ce)
 in node_put_at(d, i, 14, n) end
 
-implement doc_node_close(d, i, en, cs, ce) = let
-  val n = doc_node_count(d)
+implement doc_node_close(d, i, en, cs, ce) =
+  if i < 0 then ()
+  else let
+    val n = doc_node_count(d)
+  in
+    case+ node_ix(n, i) of
+    | ~None_vt() => doc_parse_reject(d, PARSE_NODE_INDEX)
+    | ~Some_vt(k) => doc_node_close_at(d, k, en, cs, ce)
+  end
+
+implement doc_parse_status(d) =
+  case+ d of
+  | @DOC(s) => let val v = s.parse_status in fold@(d); v end
+
+(* The first reason wins: later failures are consequences of it. *)
+implement doc_parse_reject(d, reason) =
+  case+ d of
+  | @DOC(s) => let
+      val () = if ieq(s.parse_status, PARSE_OK) then s.parse_status := reason else ()
+    in
+      fold@(d)
+    end
+
+implement text_span(d, p, e) = let
+  val t = doc_text_len(d)
+  val [e1:int] e1 = airlock_int(e)
+  val [p1:int] p1 = airlock_int(p)
+  val () = if p1 < 0 orelse e1 < 0 orelse e1 > t then doc_parse_reject(d, PARSE_TEXT_RANGE) else ()
 in
-  case+ node_ix(n, i) of
-  | ~None_vt() => false
-  | ~Some_vt(k) => let val () = doc_node_close_at(d, k, en, cs, ce) in true end
+  if e1 < 0 then @(0, 0)
+  else if e1 > t then (if p1 < 0 then @(0, t) else if p1 > t then @(t, t) else @(p1, t))
+  else if p1 < 0 then @(0, e1)
+  else if p1 > e1 then @(e1, e1)
+  else @(p1, e1)
 end
 
 fun doc_find_child_left{n,t:nat}{k:nat} .<k>. (
@@ -156,6 +184,7 @@ implement doc_clear_nodes(d) =
   | @DOC(s) => let
       val () = buf_clear(s.anchors)
       val () = s.parse_generation := iadd(s.parse_generation,1)
+      val () = s.parse_status := PARSE_OK
       val () = nodes_clear(s.nodes)
     in
       fold@(d)

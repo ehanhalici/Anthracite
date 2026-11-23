@@ -97,6 +97,7 @@ fun reparse_saved_body{tD1:nat}{c,t:nat | 64*t <= c}(
   val q = blk_parse_until(d, p0, resync, nres, delta, iadd(at, newlen), stk, matched_old)
   val () = reparse_splice(d, old_b, total, p_top, head_end, delta, matched_old)
   val () = doc_set_span(d, isub(q, p0))
+  val () = parse_report(d)
 in
   buf_free(stk)
 end

@@ -132,13 +132,13 @@ fun put_rhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1), h: Hist): void =
 
 implement doc_forget(d) = ()
 
-(* An offset that is not a byte of the text reads as the end of text (~1). *)
-implement doc_byte_or_eof(d, p) = let
+implement doc_byte_in(d, i, e) = let
   val t = doc_text_len(d)
+  val [e1:int] e1 = airlock_int(e)
 in
-  case+ text_ix(t, p) of
-  | ~Some_vt(k) => doc_byte_at(d, k)
-  | ~None_vt() => ~1
+  case+ text_ix(t, i) of
+  | ~Some_vt(k) => if k < e1 then Some_vt(doc_byte_at(d, k)) else None_vt()
+  | ~None_vt() => None_vt()
 end
 
 implement doc_byte_at(d, p) =

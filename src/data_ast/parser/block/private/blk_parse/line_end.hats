@@ -1,54 +1,71 @@
-(* left = len - p bytes remain; each step consumes one, so the scan ends at len. *)
-fun line_end_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
-  if left = 0 then p
-  else let
-    val b = doc_byte_or_eof(d, p)
-  in
-    if ieq(b, CHAR_LF) then (
-      if igt(p, 0) andalso ieq(doc_byte_or_eof(d, isub(p, 1)), CHAR_CR) then isub(p, 1) else p
-    ) else line_end_left(left - 1, d, iadd(p, 1))
-  end
+(* Every scan below runs over a text range [p, e) with p <= e <= t as static
+   indices, parsed once by text_span; a byte read is under p < e <= t. *)
 
-implement line_end(d, ls) =
-  line_end_left(airlock_nat(imax(0, isub(doc_len(d), ls))), d, ls)
+(* The end of the line starting at ls (a CR before the LF is not part of it). *)
+fun line_end_at{n,t,ls,p:nat | ls <= p; p <= t} .<t-p>. (
+  d: !DocOf(n, t), ls: int(ls), p: int(p), e: int(t)
+): [le:nat | ls <= le; le <= t] int(le) =
+  if p < e then (
+    if ieq(doc_byte_at(d, p), CHAR_LF) then (
+      if p > ls then (if ieq(doc_byte_at(d, p - 1), CHAR_CR) then p - 1 else p) else p
+    ) else line_end_at(d, ls, p + 1, e)
+  ) else p
 
-fun line_next_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): int =
-  if left = 0 then p
-  else if ieq(doc_byte_or_eof(d, p), CHAR_LF) then iadd(p, 1)
-  else line_next_left(left - 1, d, iadd(p, 1))
+implement line_end(d, ls) = let
+  val @(p0, _) = text_span(d, ls, doc_text_len(d))
+in
+  line_end_at(d, p0, p0, doc_text_len(d))
+end
 
-implement line_next(d, ls) =
-  line_next_left(airlock_nat(imax(0, isub(doc_len(d), ls))), d, ls)
+(* The start of the line after the one containing p: past the next LF, or t. *)
+fun line_next_at{n,t,p:nat | p <= t} .<t-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(t)
+): [q:nat | p <= q; q <= t] int(q) =
+  if p < e then (
+    if ieq(doc_byte_at(d, p), CHAR_LF) then p + 1 else line_next_at(d, p + 1, e)
+  ) else p
 
-fun indent_cols_left{nD1,tD1:nat}{k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), p: int, c: int, cols: &int >> _, next_p: &int >> _
+(* On a position inside the text the next line starts strictly after it. *)
+fun line_next_lt{n,t,p:nat | p < t}(
+  d: !DocOf(n, t), p: int(p), e: int(t)
+): [q:nat | p < q; q <= t] int(q) =
+  if ieq(doc_byte_at(d, p), CHAR_LF) then p + 1 else line_next_at(d, p + 1, e)
+
+implement line_next(d, ls) = let
+  val @(p0, _) = text_span(d, ls, doc_text_len(d))
+in
+  line_next_at(d, p0, doc_text_len(d))
+end
+
+fun indent_cols_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), c: int, cols: &int >> _, next_p: &int >> _
 ): void =
-  if left = 0 then (cols := c; next_p := p)
-  else let
-    val b = doc_byte_or_eof(d, p)
+  if p < e then let
+    val b = doc_byte_at(d, p)
   in
-    if ieq(b, CHAR_SPACE) then indent_cols_left(left - 1, d, iadd(p, 1), iadd(c, 1), cols, next_p)
-    else if ieq(b, CHAR_TAB) then let
-      val next_c = imul(iadd(idiv(c, 4), 1), 4)
-    in
-      indent_cols_left(left - 1, d, iadd(p, 1), next_c, cols, next_p)
-    end else (cols := c; next_p := p)
-  end
+    if ieq(b, CHAR_SPACE) then indent_cols_at(d, p + 1, e, iadd(c, 1), cols, next_p)
+    else if ieq(b, CHAR_TAB) then indent_cols_at(d, p + 1, e, imul(iadd(idiv(c, 4), 1), 4), cols, next_p)
+    else (cols := c; next_p := p)
+  end else (cols := c; next_p := p)
 
-implement indent_cols(d, p, le, cols, next_p) =
-  indent_cols_left(airlock_nat(imax(0, isub(le, p))), d, p, 0, cols, next_p)
+implement indent_cols(d, p, le, cols, next_p) = let
+  val @(p0, e0) = text_span(d, p, le)
+in
+  indent_cols_at(d, p0, e0, 0, cols, next_p)
+end
 
-fun is_blank_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): bool =
-  if left = 0 then true
-  else let
-    val b = doc_byte_or_eof(d, p)
+fun is_blank_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): bool =
+  if p < e then let
+    val b = doc_byte_at(d, p)
   in
-    if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then is_blank_left(left - 1, d, iadd(p, 1))
-    else false
-  end
+    if ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) then is_blank_at(d, p + 1, e) else false
+  end else true
 
-implement is_blank(d, p, le) =
-  is_blank_left(airlock_nat(imax(0, isub(le, p))), d, p)
+implement is_blank(d, p, le) = let
+  val @(p0, e0) = text_span(d, p, le)
+in
+  is_blank_at(d, p0, e0)
+end
 
 (* The parser stack holds frames of five words (20 bytes) in its logical length m,
    which the owner type states is at most the capacity. The top frame is frame
@@ -98,15 +115,31 @@ in
   idx
 end
 
-fun count_char_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, ch: int, c: int): int =
-  if left = 0 then c
-  else if ieq(doc_byte_or_eof(d, p), ch) then count_char_left(left - 1, d, iadd(p, 1), ch, iadd(c, 1))
-  else c
+fun count_char_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), ch: int, c: int
+): int =
+  if p < e then (
+    if ieq(doc_byte_at(d, p), ch) then count_char_at(d, p + 1, e, ch, iadd(c, 1)) else c
+  ) else c
 
-fun count_char{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int, ch: int): int =
-  count_char_left(airlock_nat(imax(0, isub(le, p))), d, p, ch, 0)
+fun count_char{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int, ch: int): int = let
+  val @(p0, e0) = text_span(d, p, le)
+in
+  count_char_at(d, p0, e0, ch, 0)
+end
 
 fun is_space_or_tab(b: int): bool = ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
+
+(* Is the byte at i, inside the range [0, e), the byte ch / a space or tab? *)
+fun is_byte_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, ch: int): bool =
+  case+ doc_byte_in(d, i, e) of
+  | ~Some_vt(b) => ieq(b, ch)
+  | ~None_vt() => false
+
+fun is_space_tab_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
+  case+ doc_byte_in(d, i, e) of
+  | ~Some_vt(b) => is_space_or_tab(b)
+  | ~None_vt() => false
 
 fun parse_atx_heading{tD1:nat}(
   d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls: int, le: int, p: int, hashes: int
@@ -115,8 +148,7 @@ fun parse_atx_heading{tD1:nat}(
   val h_node = add_child_node(d, stk, hk, ls, le, hashes, 0)
 in
   if ige(h_node, 0) then let
-    val m_en = (if ilt(iadd(p, hashes), le) andalso is_space_or_tab(doc_byte_or_eof(d, iadd(p, hashes)))
-      then iadd(iadd(p, hashes), 1) else iadd(p, hashes))
+    val m_en = (if is_space_tab_in(d, iadd(p, hashes), le) then iadd(iadd(p, hashes), 1) else iadd(p, hashes))
     val m_node = doc_node_add(d, KMark, p, m_en, h_node, ~1, 0, 0)
     val txt_st = m_en
     val () = if ilt(txt_st, le) then let
@@ -124,48 +156,58 @@ in
       val () = inl_parse_depth(d, h_node, txt_st, le, 0, sib)
     in
     end else ()
-    val _ = doc_node_close(d, h_node, le, txt_st, le)
+    val () = doc_node_close(d, h_node, le, txt_st, le)
   in
   end else ()
 end
 
-(* left bounds the bytes still to scan (len - cur); every line consumes at least
-   one byte, so left reaches 0 no later than cur reaches len. *)
-fun find_close_fence_left{nD1,tD1:nat}{k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), cur: int, len: int, ch: int, flen: int,
-  c_st: &int >> _, c_en: &int >> _
+(* Scan the lines from cur for a closing fence; each line starts strictly
+   after the one before it, so t - cur falls. *)
+fun find_close_fence_at{n,t,cur:nat | cur <= t} .<t-cur>. (
+  d: !DocOf(n, t), cur: int(cur), len: int(t), ch: int, flen: int, c_st: &int >> _, c_en: &int >> _
 ): bool =
-  if left = 0 then false
-  else if ige(cur, len) then false
-  else let
-    val le = line_end(d, cur)
-    val nxt = line_next(d, cur)
+  if cur < len then let
+    val le = line_end_at(d, cur, cur, len)
+    val nxt = line_next_lt(d, cur, len)
     var cols: int = 0
     var p: int = cur
     val () = indent_cols(d, cur, le, cols, p)
+    val run = count_char(d, p, le, ch)
   in
-    if ile(cols, 3) andalso ige(count_char(d, p, le, ch), flen) andalso is_blank(d, iadd(p, count_char(d, p, le, ch)), le) then (
+    if ile(cols, 3) andalso ige(run, flen) andalso is_blank(d, iadd(p, run), le) then (
       c_st := cur; c_en := le; true
-    ) else find_close_fence_left(left - 1, d, nxt, len, ch, flen, c_st, c_en)
-  end
+    ) else find_close_fence_at(d, nxt, len, ch, flen, c_st, c_en)
+  end else false
 
 fun find_close_fence{nD1,tD1:nat}(
   d: !DocOf(nD1, tD1), cur: int, len: int, ch: int, flen: int, c_st: &int >> _, c_en: &int >> _
-): bool =
-  find_close_fence_left(airlock_nat(imax(0, isub(len, cur))), d, cur, len, ch, flen, c_st, c_en)
+): bool = let
+  val @(p0, _) = text_span(d, cur, len)
+in
+  find_close_fence_at(d, p0, doc_text_len(d), ch, flen, c_st, c_en)
+end
 
-(* left = le - p bytes remain; each step consumes one, so the scan ends at le. *)
-fun skip_spaces_left{nD1,tD1:nat}{k:nat} .<k>. (left: int k, d: !DocOf(nD1, tD1), p: int, le: int): int =
-  if left = 0 then p
-  else if is_space_or_tab(doc_byte_or_eof(d, p)) then skip_spaces_left(left - 1, d, iadd(p, 1), le)
-  else p
-fun skip_spaces{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = skip_spaces_left(airlock_nat(imax(0, isub(le, p))), d, p, le)
+fun skip_spaces_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): int =
+  if p < e then (
+    if is_space_or_tab(doc_byte_at(d, p)) then skip_spaces_at(d, p + 1, e) else p
+  ) else p
 
-fun find_word_end_left{nD1,tD1:nat}{k:nat} .<k>. (left: int k, d: !DocOf(nD1, tD1), p: int, le: int): int =
-  if left = 0 then p
-  else if is_space_or_tab(doc_byte_or_eof(d, p)) then p
-  else find_word_end_left(left - 1, d, iadd(p, 1), le)
-fun find_word_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = find_word_end_left(airlock_nat(imax(0, isub(le, p))), d, p, le)
+fun skip_spaces{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = let
+  val @(p0, e0) = text_span(d, p, le)
+in
+  skip_spaces_at(d, p0, e0)
+end
+
+fun find_word_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): int =
+  if p < e then (
+    if is_space_or_tab(doc_byte_at(d, p)) then p else find_word_end_at(d, p + 1, e)
+  ) else p
+
+fun find_word_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): int = let
+  val @(p0, e0) = text_span(d, p, le)
+in
+  find_word_end_at(d, p0, e0)
+end
 
 fun code_add_children{tD1:nat}(
   d: &DocText(tD1) >> DocText(tD1), c_node: int, p: int, flen: int, le: int, ln_end: int,
@@ -179,6 +221,6 @@ fun code_add_children{tD1:nat}(
   val raw_en = (if found andalso igt(c_st, 0) then isub(c_st, 1) else code_end)
   val m_last2 = (if igt(raw_en, raw_st) then doc_node_add(d, KRaw, raw_st, raw_en, c_node, m_last, 0, 0) else m_last)
   val _ = (if found then doc_node_add(d, KMark, c_st, c_en, c_node, m_last2, 0, 0) else ~1)
-  val _ = doc_node_close(d, c_node, code_end, raw_st, raw_en)
+  val () = doc_node_close(d, c_node, code_end, raw_st, raw_en)
 in
 end
