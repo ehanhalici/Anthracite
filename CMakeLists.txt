@@ -64,6 +64,10 @@ file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/fonts/notonaskh-arabic/NotoNaskhArabic-R
 if(NOT ARABIC_FONT_SHA256 STREQUAL "2d5d78e9cc27d7193926c7e460314c9da7dbec1268494dbf117adc53c171ac06")
   message(FATAL_ERROR "Pinned Arabic font SHA-256 mismatch")
 endif()
+file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.ttf" SYMBOL_FONT_SHA256)
+if(NOT SYMBOL_FONT_SHA256 STREQUAL "9d9bfebceb1c3f6f4ad383ded568a6926086208f43f7f92f92f7e93a1383fa38")
+  message(FATAL_ERROR "Pinned symbol font SHA-256 mismatch")
+endif()
 # fonts/ is optional: when the pinned default face is present it must match its hash.
 set(PRIMARY_FONT_FILE "${CMAKE_SOURCE_DIR}/fonts/Source-Code-Pro-Regular/sourcecodepro/SourceCodePro-Regular.ttf")
 if(EXISTS "${PRIMARY_FONT_FILE}")

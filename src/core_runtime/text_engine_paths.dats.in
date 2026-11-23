@@ -13,6 +13,6 @@ implement workspace_text_location() =
 implement workspace_arabic_font_path() =
   configured("ANTHRACITE_ARABIC_FONT","@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/notonaskh-arabic/NotoNaskhArabic-Regular.ttf")
 implement workspace_symbol_font_path() =
-  configured("ANTHRACITE_SYMBOL_FONT","embedded:NotoMono-Regular")
+  configured("ANTHRACITE_SYMBOL_FONT","@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.ttf")
 implement workspace_primary_font_path() =
   configured("ANTHRACITE_PRIMARY_FONT",configured("ANTHRACITE_FONT",embedded_font_default_ref()))
