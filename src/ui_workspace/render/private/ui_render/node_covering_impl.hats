@@ -29,6 +29,7 @@ fun clicked_source_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1),line: int,docy: int,lh: 
   val start=doc_line_start(d,line)
   val finish=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_text_len(d)
   val width=doc_get_wrap(d)
+  (* clamp: a click above the document top (y above the first row of line 0) lands on the first row *)
   val row=if width > 0 andalso igt(lh,0) then idiv(imax(0,isub(docy,doc_line_y(d,line))),lh) else 0
   val row_start=if width > 0 then doc_advance_cps(d,start,finish,imul(row,width)) else start
   val row_finish=if width > 0 then doc_advance_cps(d,row_start,finish,width) else finish
@@ -36,7 +37,7 @@ in @(row_start,row_finish) end
 
 fun click_doc{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), x: int, y: int, ox: int, pw: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _): void = let
   val docy = iadd(isub(y, oy), scroll)
-  val line = imax(0, line_at_y_fast(d, docy, lh))
+  val line = line_at_y_fast(d, docy, lh)
   val colx = editor_colx(f, r, ox, pw)
   val arr_min = gutter_num_end_x(f, r, colx)
   val is_arrow_col = ige(x, arr_min) andalso ilt(x, colx)
@@ -98,7 +99,7 @@ fun point_was_raw_m {i:nat} .<i>. (
         if is_view_read(viewmode) orelse not(doc_cursor_active(doc)) then false
         else let
           val docy = iadd(isub(y, oy), sc)
-          val line = imax(0, line_at_y_fast(doc, docy, lh))
+          val line = line_at_y_fast(doc, docy, lh)
         in
           not(doc_line_is_preview(doc, 0, line))
         end

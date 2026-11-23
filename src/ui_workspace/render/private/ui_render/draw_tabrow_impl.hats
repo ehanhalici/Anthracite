@@ -228,6 +228,7 @@ in if ilt(line,0) then scroll else let
         val pt=visual_caret_point(f,doc,colx,0,0,line_height,scratch)
       in pt.y end else doc_line_y(doc,line)
     val centered=isub(iadd(target_y,idiv(line_height,2)),idiv(ph,2))
+  (* clamp: a document shorter than a line has no scroll range, and a caret less than half a pane from the top centers at 0 *)
   in imin(imax(0,isub(raw_height,line_height)),imax(0,centered)) end end
 
 fun draw_focus_impl_walk {n:nat} .<n>. (

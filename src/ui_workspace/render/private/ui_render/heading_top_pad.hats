@@ -22,6 +22,7 @@ fun draw_heading_text{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), a: i
   val max_w = if wc > 0 then imul(wc, UI_WRAP_CELL_WIDTH) else 720
   val raw_w = if igt(n, 0) then font_width_buf(f, r, scratch, n) else 0
   val tw = if igt(sden, 0) then idiv(imul(raw_w, snum), sden) else raw_w
+  (* clamp: a heading wider than the column (an unbreakable run) leaves no right-align slack and starts at the column *)
   val hx = if igt(is_rtl, 0) then iadd(colx, imax(0, isub(max_w, tw))) else colx
 in
   (* the drawn width is not needed here *) seen_int(if igt(n, 0) then font_draw_scaled_buf(f, r, hx, pad_y, scratch, n, col_heading(), snum, sden) else 0)

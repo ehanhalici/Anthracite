@@ -1,9 +1,12 @@
 staload "data_font/text/font_text_draw.sats"
 staload "data_font/atlas/font_glyph.sats"
-fun line_at_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, i: int, best: int): int =
-  line_y_bsearch(d, docy, 0, isub(doc_nlines(d), 1), 0)
+fun line_at_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, i: int, best: int): [r:nat] int(r) = let
+  val n = doc_nlines(d)
+in
+  line_y_bsearch_m(d, docy, 0, n - 1, 0)
+end
 
-fun line_at_y_fast{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, lh: int): int = let
+fun line_at_y_fast{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, lh: int): [r:nat] int(r) = let
   val n = doc_nlines(d)
   val () = (* unused parameter: rows carry their own heights *) seen_int(lh)
 in
@@ -195,6 +198,7 @@ end
 fun draw_plain_doc{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), colx: int, oy: int, pw: int, ph: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
   val nlines = doc_nlines(d)
   val safe_lh = if igt(lh, 0) then lh else 18
+  (* clamp: the line before the first visible one does not exist when the view is within one line of the document top *)
   val li_start = imax(0, isub(line_at_y_fast(d, scroll, safe_lh), 1))
   val li_end = imin(nlines, iadd(line_at_y_fast(d, iadd(scroll, ph), safe_lh), 2))
   val () = (* unused parameter: the plain document is not clipped by width *) seen_int(pw)
