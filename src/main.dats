@@ -44,7 +44,7 @@ fun lock_dir_path(base: &Buf >> Buf, ok: bool): int =
   if not(ok) then ~2
   else let
     val lock_suf = "/instance.lock"
-    val () = buf_append(base, c_str_ptr(lock_suf), c_strlen(lock_suf))
+    val () = buf_append(base, c_str_ptr(lock_suf), airlock_nat(c_strlen(lock_suf)))
     var owner_pid: int = 0
     val path = buf_cstr(base)
     val fd = fs_instance_lock(path, owner_pid)

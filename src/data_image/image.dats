@@ -120,13 +120,13 @@ in
   in
     if fd < 0 then false
     else let
-      val () = buf_set_len(dst, 0)
+      val () = buf_clear(dst)
       val () = buf_ensure(dst, iadd(sz, 1))
       val n = fs_read_buf(fd, dst, sz)
       val () = fs_close(fd)
-      val () = buf_set_len(dst, if igt(n, 0) then n else 0)
+      val ok = buf_set_len_checked(dst, if igt(n, 0) then n else 0)
     in
-      igt(n, 0)
+      igt(n, 0) andalso ok
     end
   end
 end
@@ -134,8 +134,9 @@ end
 fun img_apply_decoded(im: !Image, px: Buf, w: int, h: int, path: string, f: string, l: int): int =
   if w > 0 andalso h > 0 then let
     val sz = imul(imul(w, h), 4)
-    val () = if buf_len(px) < sz then buf_set_len(px, sz) else ()
-    val () = img_store(im, px, w, h)
+    var held: Buf = px
+    val () = if buf_len(held) < sz then buf_extend(held, airlock_nat(sz)) else ()
+    val () = img_store(im, held, w, h)
     val () = img_downscale_if_needed(im, w, h)
     val () = log_info_at(f, l, "IMAGE", "loaded successfully", path)
   in

@@ -97,9 +97,9 @@ fun collect_folded(p: !LiteralPattern,source: !Buf,ranges: &Buf >> _,limit: int)
   val ()=fold_query(table,source,text,starts,ends)
   val ()=buf_ensure(ranges,imul(imul(limit,LITERAL_RANGE_WORDS),WORD32_BYTES))
   val count=collect_any(query,failure,m,text,starts,ends,ranges,limit)
-  val ()=buf_set_len(ranges,imul(imul(count,LITERAL_RANGE_WORDS),WORD32_BYTES))
+  val fitted=buf_set_len_checked(ranges,imul(imul(count,LITERAL_RANGE_WORDS),WORD32_BYTES))
   val ()=buf_free(text) val ()=buf_free(starts) val ()=buf_free(ends)
-in count end
-implement literal_collect(p,source,ranges,limit) = let val ()=buf_set_len(ranges,0)
+in if fitted then count else ~1 end
+implement literal_collect(p,source,ranges,limit) = let val ()=buf_clear(ranges)
 in if igt(buf_len(source),LITERAL_SOURCE_LIMIT_BYTES) orelse ilt(limit,0) orelse igt(limit,LITERAL_MATCH_LIMIT) then ~1
   else collect_folded(p,source,ranges,limit) end

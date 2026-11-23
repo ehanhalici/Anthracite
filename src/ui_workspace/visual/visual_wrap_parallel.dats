@@ -69,7 +69,7 @@ in bufn_set32(info,k+WRAP_RESULT_COUNT,count) end
 fun shape_record{c1,c2,i:nat | 36*(i+1) <= c1; 16*(i+1) <= c2}(f: !Font,records: !BufN(c1),text: !Buf,i: int(i),
   scratch: &Buf >> _,rows: &Buf >> _,info: !BufN(c2),done: WrapParagraphList(i)): WrapParagraphList(i+1) = let
   val length=record_get(records,i,WRAP_JOB_LENGTH)
-  val ()=buf_set_len(scratch,0) val ()=buf_append_at(scratch,text,record_get(records,i,WRAP_JOB_TEXT),length)
+  val ()=buf_clear(scratch) val ()=buf_append_at(scratch,text,record_get(records,i,WRAP_JOB_TEXT),length)
   val first=row_total(rows)
   var complete: bool=true
   val paragraph=visual_wrap_segment(f,scratch,length,record_get(records,i,WRAP_JOB_TARGET),record_style(records,i),rows,complete)
@@ -161,7 +161,7 @@ fun job_fill{n:nat}(records: &BufN(n) >> BufN(n2),base: int,input: VisualLineInp
 in bufn_set32(records,k+WRAP_JOB_TOP,input.style.top) end
 fun append_record(records: &Buf >> _,text: &Buf >> _,source: !Buf,input: VisualLineInput): void = let
   val at=buf_len(records) val bytes=imul(WRAP_JOB_LINE_WORDS,WORD32_BYTES)
-  val ()=buf_ensure(records,iadd(at,bytes)) val ()=buf_set_len(records,iadd(at,bytes))
+  val ()=buf_extend(records,airlock_nat(iadd(at,bytes)))
   val i=idiv(at,bytes) val base=imul(i,WRAP_JOB_LINE_WORDS)
   val length=isub(input.b,input.a)
   val ()=buf_index_var(records)

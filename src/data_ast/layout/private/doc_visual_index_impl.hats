@@ -6,19 +6,19 @@ fun visual_prefix{c,b,n,i:nat | 4*(b+n) <= c; i <= n} .<n-i>. (d: !Doc,data: !Bu
     val bottom=imax(previous,iadd(doc_node_y(d,i),doc_node_height(d,i)))
     val ()=bufn_set32(data,base+i,bottom)
   in visual_prefix(d,data,nn,base,i+1,bottom) end else ()
-fun visual_prefix_open(d: !Doc,data: &Buf >> Buf,rows: int,words: int): void = let
+fun visual_prefix_open(d: !Doc,data: &Buf >> Buf,rows: int): void = let
   val [nn:int] nn=airlock_nat(doc_nnodes(d))
   val [b:int] b=airlock_nat(imul(rows,VISUAL_ROW_WORDS))
   val ()=buf_index_var(data)
   val ()=bufn_reserve(data,4*(b+nn))
   val ()=visual_prefix(d,data,nn,b,0,0)
-  val ()=buf_unindex_var(data)
-in buf_set_len(data,imul(words,4)) end
+  val ()=bufn_set_len(data,4*(b+nn))
+in buf_unindex_var(data) end
 fun visual_index(d: !Doc,rows: VisualRows): VisualRows = let val+ VisualRows(t,m,l,data,n,k,plans)=rows
   val words=iadd(imul(n,VISUAL_ROW_WORDS),doc_nnodes(d))
 in if igt(words,268435455) then visual_index_capacity(rows) else let
   val+ ~VisualRows(t,m,l,old,n,k,plans)=rows var data: Buf=old
-  val ()=visual_prefix_open(d,data,n,words)
+  val ()=visual_prefix_open(d,data,n)
 in VisualRows(t,m,l,data,n,k,plans) end end
 fun visual_reindex(d: !Doc,state: Option_vt(VisualRows)): Option_vt(VisualRows) = case+ state of
   | ~None_vt() => None_vt() | ~Some_vt(rows) => Some_vt(visual_index(d,rows))

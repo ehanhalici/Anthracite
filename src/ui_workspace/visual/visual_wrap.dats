@@ -223,7 +223,7 @@ in
 end
 fun wrap_projected_line(f: !Font,rows: &VisualRows >> _,line: int,a: int,b: int,target_w: int,rs: RowStyle,scratch: &Buf >> _): bool = let
   val+ VisualRows(text,map,lines,data,count,key,plans)=rows
-  val ()=buf_set_len(scratch,0) val ()=buf_append_at(scratch,text,a,isub(b,a))
+  val ()=buf_clear(scratch) val ()=buf_append_at(scratch,text,a,isub(b,a))
   val old_px=font_get_px(f)
   val ()=font_set_px_val(f,rs.px)
   val stored=case+ font_text_paragraph_analysis(f,scratch,isub(b,a)) of
@@ -348,7 +348,7 @@ in if ile(visual_rows_pending(rows),0) orelse igt(first,last)
   val+ ~VisualRows(t,m,old_lines0,old_data0,n,k,plans)=rows
   var old_lines: Buf=old_lines0
   var old_data: Buf=old_data0
-  val fresh_lines=buf_make(buf_len(old_lines)) val ()=buf_zero(fresh_lines) val ()=buf_set_len(fresh_lines,buf_len(old_lines))
+  var fresh_lines=buf_make(buf_len(old_lines)) val ()=buf_zero(fresh_lines) val ()=buf_extend(fresh_lines,airlock_nat(buf_len(old_lines)))
   var target=VisualRows(t,m,fresh_lines,buf_make(imax(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES,buf_cap(old_data))),0,k,plans)
   var scratch = buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
   var cur: int = 0
@@ -366,11 +366,11 @@ fun append_words(out: &Buf >> _,data: !Buf,words: int): void = let
   val at=buf_len(out) val bytes=imul(words,WORD32_BYTES)
   val ()=buf_ensure(out,iadd(at,bytes))
   val ()=buf_copy_range(out,at,data,0,bytes)
-in buf_set_len(out,iadd(at,bytes)) end
+in buf_extend(out,airlock_nat(iadd(at,bytes))) end
 implement visual_wrap_segment(f,text,length,target,style,out,complete) = let
   val n=imax(0,length)
   var copy=buf_make(imax(1,n)) val ()=buf_append_at(copy,text,0,n)
-  val lines=buf_make(imul(3,WORD32_BYTES)) val ()=buf_zero(lines) val ()=buf_set_len(lines,imul(3,WORD32_BYTES))
+  var lines=buf_make(imul(3,WORD32_BYTES)) val ()=buf_zero(lines) val ()=buf_extend(lines,12)
   var rows=VisualRows(copy,buf_make(WORD32_BYTES),lines,buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES),0,segment_key(),visual_plans_make(0,1))
   var scratch=buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
   val ()=performance_note(PERF_WRAP_LINES,1)
@@ -394,7 +394,7 @@ fun shaped_clear{c,n,l:nat | 8*(l+n) <= c} .<n>. (left: int(n),index: !BufN(c),l
   in shaped_clear(left-1,index,line+1) end
 implement visual_shaped_make(lines) = let
   val n=imax(0,lines) val bytes=imul(imax(1,imul(n,SHAPED_LINE_WORDS)),WORD32_BYTES)
-  var index=buf_make(bytes) val ()=buf_set_len(index,bytes)
+  var index=buf_make(bytes) val ()=buf_extend(index,airlock_nat(bytes))
   val m=airlock_nat(n)
   val ()=buf_index_var(index)
   val ()=bufn_reserve(index,8*m)
@@ -454,7 +454,7 @@ fun shaped_add_rows(shaped: &VisualShaped >> _,line: int,a: int,source: !Buf,fir
   val at=buf_len(rows) val bytes=imul(imul(count,VISUAL_ROW_WORDS),WORD32_BYTES)
   val ()=buf_ensure(rows,iadd(at,bytes))
   val ()=buf_copy_range(rows,at,source,imul(imul(first,VISUAL_ROW_WORDS),WORD32_BYTES),bytes)
-  val ()=buf_set_len(rows,iadd(at,bytes))
+  val ()=buf_extend(rows,airlock_nat(iadd(at,bytes)))
   val ()=shift_rows_of(rows,start,imax(0,count),a,line)
   val ()=shaped_note(index,line,start,count)
   val ()=shaped_paragraph(paragraphs,line,a,paragraph)
@@ -498,7 +498,7 @@ in if ile(visual_rows_pending(rows),0) orelse ile(visual_shaped_count(shaped),0)
   val+ ~VisualRows(t,m,old_lines0,old_data0,n,k,plans)=rows
   var old_lines: Buf=old_lines0
   var old_data: Buf=old_data0
-  val fresh_lines=buf_make(buf_len(old_lines)) val ()=buf_zero(fresh_lines) val ()=buf_set_len(fresh_lines,buf_len(old_lines))
+  var fresh_lines=buf_make(buf_len(old_lines)) val ()=buf_zero(fresh_lines) val ()=buf_extend(fresh_lines,airlock_nat(buf_len(old_lines)))
   var target=VisualRows(t,m,fresh_lines,buf_make(imax(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES,buf_cap(old_data))),0,k,plans)
   val wrapped=apply_lines(airlock_nat(doc_nlines(d)),target,old_lines,old_data,n,shaped,0,nothing)
   val ()=visual_rows_set_pending(target,isub(before,wrapped.count))

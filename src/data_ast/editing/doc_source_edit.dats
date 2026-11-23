@@ -19,9 +19,10 @@ fun line_query(f: !Font,d: !Doc,line: int,at: int,scratch: &Buf >> _): Queried =
   val start=doc_line_start(d,line)
   val stop=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_len(d)
   val n=isub(stop,start) val ()=buf_ensure(scratch,n)
-  val copied=doc_slice_buf(d,start,stop,scratch,n) val ()=buf_set_len(scratch,copied)
-in case+ font_source_grapheme_query(f,scratch,n,isub(at,start)) of
-  | ~None_vt() => @(false,@{previous=0,lower=0,upper=0,next=0}) | ~Some_vt(b) => @(true,absolute(b,start)) end
+  val copied=doc_slice_buf(d,start,stop,scratch,n) val fitted=buf_set_len_checked(scratch,copied)
+in if fitted then (case+ font_source_grapheme_query(f,scratch,n,isub(at,start)) of
+  | ~None_vt() => @(false,@{previous=0,lower=0,upper=0,next=0}) | ~Some_vt(b) => @(true,absolute(b,start)))
+  else @(false,@{previous=0,lower=0,upper=0,next=0}) end
 fun boundaries(f: !Font,d: !Doc,at: int,scratch: &Buf >> _): Queried = let
   val line=doc_line_of(d,at) val q=line_query(f,d,line,at,scratch)
 in if q.0 andalso igt(line,0) andalso ieq(at,doc_line_start(d,line)) then let

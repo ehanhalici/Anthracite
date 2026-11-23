@@ -59,7 +59,7 @@ fun dense_rows{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{i:nat | i <= r} .<r-i>. (
     else let val () = bufn_set32(b, 8 + 9*r + m + 3*p + s, i) in dense_rows(b,r,m,p,i + 1) end end
 fun grown(b0: Buf, words: int): Buf = let
   var b: Buf = b0 val bytes = imul(words,WORD32_BYTES)
-  val () = buf_ensure(b,bytes) val () = buf_set_len(b,bytes)
+  val () = buf_extend(b, airlock_nat(bytes))
 in b end
 fun indexed{c,r,m,p:nat}(b: BufN(c), header: NormalizationHeader, r: int(r), m: int(m), p: int(p)): NormalizationLoad =
   if bufn_capacity(b) >= 4*(8 + 9*r + m + 3*p + UNICODE_DENSE_SCALARS) then let

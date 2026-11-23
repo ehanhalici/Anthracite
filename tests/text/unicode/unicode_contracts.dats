@@ -13,7 +13,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 fun fixture_bytes(value: string): Buf = let
   val size = c_strlen(value)
   var bytes = buf_make(iadd(size,1))
-  val () = buf_append(bytes,c_str_ptr(value),size)
+  val () = buf_append(bytes,c_str_ptr(value),airlock_nat(size))
 in bytes end
 
 fun bad_brackets(value: string): int = let

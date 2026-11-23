@@ -49,8 +49,15 @@ implement rend_clip_push(r,x,y,width,height) = let
 in fold@(r) end
 (* Popping an empty clip stack leaves it empty (no clip, scissor off): the
    stack is a total function of its length. *)
+fun clip_drop_open{n:nat}(clips: !BufN(n)): void = let
+  val length=bufn_len(clips)
+in if length >= RENDER_CLIP_BYTES then bufn_set_len(clips,length - RENDER_CLIP_BYTES) else bufn_set_len(clips,0) end
+fun clip_drop(clips: &Buf >> _): void = let
+  val ()=buf_index_var(clips)
+  val ()=clip_drop_open(clips)
+in buf_unindex_var(clips) end
 implement rend_clip_pop(r) = let
-  val ()=rend_flush(r) val+ @REND(s)=r val length=buf_len(s.clips)
-  val ()=buf_set_len(s.clips,imax(0,isub(length,RENDER_CLIP_BYTES)))
+  val ()=rend_flush(r) val+ @REND(s)=r
+  val ()=clip_drop(s.clips)
   val ()=if igt(buf_len(s.clips),0) then clip_apply(s.vh,clip_top(s.clips,@{x=0,y=0,width=s.vw,height=s.vh})) else glDisable(GL_SCISSOR_TEST)
 in fold@(r) end

@@ -3,7 +3,7 @@
 fun append_text{n:nat} .<n>. (left: int(n),b: &Buf >> _,text: string,i: int): void =
   if left = 0 then () else let val () = buf_push(b,c_str_byte(text,i)) in append_text(left-1,b,text,iadd(i,1)) end
 fun replace_text(b: &Buf >> _,text: string): void = let
-  val () = buf_set_len(b,0)
+  val () = buf_clear(b)
 in append_text(airlock_nat(c_strlen(text)),b,text,0) end
 implement font_note_primary_path(f,path) = case+ f of | @FONT(s) => let
   val () = replace_text(s.primary_path,path)

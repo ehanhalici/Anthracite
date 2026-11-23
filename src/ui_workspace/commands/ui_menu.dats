@@ -541,7 +541,7 @@ fun edit_backspace(b: &Buf >> Buf): EditResult = let
 in
   if igt(n, 0) then let
     val prev = buf_utf8_prev(b, n)
-    val () = buf_set_len(b, prev)
+    val () = buf_truncate(b, airlock_nat(prev))
   in
     EditChanged
   end else EditChanged

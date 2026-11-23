@@ -26,8 +26,6 @@ assume Buf = [n:nat] Buf_(n)
 assume BufN(n) = Buf_(n)
 
 
-(* buf_set_len is the one dynamic-int entry left: a length outside [0, capacity]
-   is a caller error and stops the process (BUG-033 style precondition). *)
 fun length_failed(i: int, cap: int): void = let
   val () = println!("event=buf_length status=failed length=", i, " capacity=", cap)
 in anth_die_void() end
@@ -127,18 +125,44 @@ implement seen_buf(b) =
   seen_int(buf_len(b))
 
 (* The length never exceeds the capacity (it is stored as an int(m) with
-   m <= n), so bufn_len hands that bound to its callers. *)
-fun length_put{n:nat}(cap: int(n), len: &([m:nat | m <= n] int(m)) >> _, v: int): void = let
+   m <= n), so bufn_len hands that bound to its callers. A dynamic length is
+   accepted only when 0 <= v <= cap; otherwise the length stays unchanged and
+   the caller learns it from the result. *)
+fun length_put{n:nat}(cap: int(n), len: &([m:nat | m <= n] int(m)) >> _, v: int): bool = let
   val k = airlock_int(v)
 in
-  if k >= 0 then (if k <= cap then len := k else length_failed(v, cap))
-  else length_failed(v, cap)
+  if k >= 0 then (if k <= cap then let val () = len := k in true end else false)
+  else false
 end
 
-implement buf_set_len(b, n) =
+implement buf_set_len_checked(b, n) =
   case+ b of
   | @BUF(A, cap, len) => let
-      val () = length_put(cap, len, n)
+      val ok = length_put(cap, len, n)
+    in
+      fold@(b); ok
+    end
+
+(* Length zero is within every capacity: no check, no failure. *)
+implement buf_set_len(b, n) = let
+  val cap = buf_cap(b)
+in
+  if buf_set_len_checked(b, n) then () else length_failed(n, cap)
+end
+
+implement buf_clear(b) =
+  case+ b of
+  | @BUF(A, cap, len) => let
+      val () = len := 0
+    in
+      fold@(b)
+    end
+
+(* The full capacity is within the capacity. *)
+implement buf_fill(b) =
+  case+ b of
+  | @BUF(A, cap, len) => let
+      val () = len := cap
     in
       fold@(b)
     end
@@ -178,25 +202,76 @@ in
 end
 
 (* Append and push grow the indexed view first (bufn_reserve states the new
-   capacity), so the terminator and the pushed byte are proven stores. A
-   negative length is a caller error and stops in buf_set_len as before. *)
-implement buf_append(b, p, n) = let
-  val len0 = buf_len(b)
-  val k = airlock_int(n)
+   capacity), so the terminator and the pushed byte are proven stores. The
+   appended length is a natural number by its type. *)
+fun clone_target{n:nat}(c0: int(n), floor: int): [c:pos | n <= c] int(c) =
+  if floor >= 1 then grow_target(c0, airlock_pos(floor)) else grow_target(c0, 1)
+
+implement buf_clone(src, floor) =
+  case+ src of
+  | @BUF(A, cap, len) => let
+      val c0 = cap
+      val l0 = len
+      prval () = fold@(src)
+      val target = clone_target(c0, floor)
+      val d = make_pos(target)
+      val () = buf_copy_range(d, 0, src, 0, c0)
+    in
+      case+ d of
+      | @BUF(A2, cap2, len2) => let
+          val () = len2 := l0
+        in
+          fold@(d); d
+        end
+    end
+
+fun length_cut{n,k:nat}(cap: int(n), len: &([m:nat | m <= n] int(m)) >> [m:nat | m <= n] int(m), v: int(k)): void =
+  let val l = len in if l > v then len := v else () end
+
+implement buf_truncate{k}(b, n) =
+  case+ b of
+  | @BUF(A, cap, len) => let
+      val () = length_cut(cap, len, n)
+    in
+      fold@(b)
+    end
+
+fun nul_scan{l:addr}{n:nat}{i:nat | i <= n} .<n-i>. (
+  A: !arrayptr(byte, l, n+1), cap: int(n), i: int(i)
+): [k:nat | k <= n] int(k) =
+  if i < cap then (
+    if byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i))) = 0 then i
+    else nul_scan(A, cap, i + 1)
+  ) else cap
+
+implement buf_trim_nul(b) =
+  case+ b of
+  | @BUF(A, cap, len) => let
+      val k = nul_scan(A, cap, 0)
+      val () = len := k
+    in
+      fold@(b)
+    end
+
+implement buf_extend{k}(b, n) = let
+  val () = buf_index_var(b)
+  val () = bufn_reserve(b, n)
+  val () = bufn_set_len(b, n)
 in
-  if k < 0 then buf_set_len(b, len0 + n)
-  else let
-    val () = buf_index_var(b)
-    val m = bufn_len(b)
-    val () = bufn_reserve(b, m + k + 1)
-    val () = if k > 0 then let
-        val _ = c_memcpy(ptr_add<byte>(bufn_ptr(b), m), p, g0int2uint_int_size(n))
-      in end else ()
-    val () = bufn_set_len(b, m + k)
-    val () = bufn_set(b, m + k, 0)
-  in
-    buf_unindex_var(b)
-  end
+  buf_unindex_var(b)
+end
+
+implement buf_append{k}(b, p, n) = let
+  val () = buf_index_var(b)
+  val m = bufn_len(b)
+  val () = bufn_reserve(b, m + n + 1)
+  val () = bufn_set_len(b, m + n)
+  val () = bufn_set(b, m + n, 0)
+  val () = if n > 0 then let
+      val _ = c_memcpy(ptr_add<byte>(bufn_ptr(b), m), p, g0int2uint_int_size(n))
+    in end else ()
+in
+  buf_unindex_var(b)
 end
 
 implement buf_push(b, v) = let
@@ -218,13 +293,16 @@ implement buf_zero(b) =
       fold@(b)
     end
 
-implement buf_append_at(dst, src, st, n) =
-  if n > 0 then let
+implement buf_append_at(dst, src, st, n) = let
+  val k = airlock_int(n)
+in
+  if k > 0 then let
     val cap = buf_cap(src)
     val p = mem_ptr_at(buf_ptr(src), cap, st)
   in
-    buf_append(dst, p, n)
+    buf_append(dst, p, k)
   end else ()
+end
 
 
 implement buf_copy_range(dst, dst_off, src, src_off, n) =

@@ -62,8 +62,9 @@ in
     val () = buf_ensure(dst, iadd(sz, 1))
     val n = read_available_file_bytes(dst, fd, sz)
     val () = if fd >= 0 then fs_close(fd) else ()
+    val fitted = buf_set_len_checked(dst, if igt(n, 0) then n else 0)
   in
-    buf_set_len(dst, if igt(n, 0) then n else 0)
+    if fitted then () else println!("event=read_all status=failed reason=length_outside_capacity")
   end
 end
 
@@ -161,15 +162,17 @@ fun strip_into(src: !Buf, dst: &Buf >> _, i: int): void =
   strip_into_run(airlock_nat(imax(0, isub(buf_len(src), i))), src, dst, i)
 
 fun clear_span_stripped(doc: !Doc, lo: int, hi: int): void = let
-  var raw = buf_make(iadd(isub(hi, lo), 2))
-  var out = buf_make(iadd(isub(hi, lo), 2))
+  var raw: Buf = buf_make(iadd(isub(hi, lo), 2))
+  var out: Buf = buf_make(iadd(isub(hi, lo), 2))
   val cap = buf_cap(raw)
   val n = doc_slice_buf(doc, lo, hi, raw, cap)
-  val () = buf_set_len(raw, n)
-  val () = strip_into(raw, out, 0)
-  val () = erase_span(doc, lo, hi)
-  val m = buf_len(out)
-  val () = doc_insert_buf(doc, out, m)
+  val fitted = buf_set_len_checked(raw, n)
+  val () = if fitted then let
+      val () = strip_into(raw, out, 0)
+      val () = erase_span(doc, lo, hi)
+      val m = buf_len(out)
+    in doc_insert_buf(doc, out, m) end
+    else println!("event=clear_span status=failed reason=length_outside_capacity")
   val () = buf_free(raw)
 in
   buf_free(out)

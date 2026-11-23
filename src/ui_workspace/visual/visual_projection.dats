@@ -165,8 +165,9 @@ implement visual_projection_make(d, key) =
     val () = mask_fill(mask, 0, n, 1)
     val () = nodes(airlock_nat(doc_nnodes(d)), d, key, mask, 0)
     var text = buf_make(imax(1, imul(n, 3))) var map = buf_make(imul(iadd(n, 1), 4))
-    val length = project_buffers(d, mask, text, map, n) val () = buf_free(mask) val () = buf_set_len(text, length)
+    val length = project_buffers(d, mask, text, map, n) val () = buf_free(mask) val fitted = buf_set_len_checked(text, length)
+    val () = if fitted then () else println!("event=buf_length status=failed reason=length_outside_capacity")
     (* nlines+1 row offsets, then the pending-line count (visual_rows_pending). *)
     val words=iadd(doc_nlines(d),2)
-    val lines=buf_make(imul(words,WORD32_BYTES)) val ()=buf_zero(lines) val ()=buf_set_len(lines,imul(words,WORD32_BYTES))
+    var lines=buf_make(imul(words,WORD32_BYTES)) val ()=buf_zero(lines) val ()=buf_extend(lines,airlock_nat(imul(words,WORD32_BYTES)))
   in VisualRows(text,map,lines,buf_make(VISUAL_PROJECTION_MAKE_BUFFER_INITIAL_BYTES),0,key,visual_plans_make(VISUAL_ROW_PLAN_CACHE_ENTRIES,doc_nlines(d))) end

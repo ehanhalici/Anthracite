@@ -197,8 +197,9 @@ fun copy_here(doc: !Doc, dst: &Buf >> _): void = let
   val () = buf_ensure(dst, iadd(isub(hi, lo), 2))
   val cap = buf_cap(dst)
   val n = doc_slice_buf(doc, lo, hi, dst, cap)
+  val fitted = buf_set_len_checked(dst, n)
 in
-  buf_set_len(dst, n)
+  if fitted then () else println!("event=buf_length status=failed reason=length_outside_capacity")
 end
 
 (* Copies the selection of tab idx (nothing past the end). *)

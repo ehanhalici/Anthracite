@@ -12,7 +12,9 @@ fun read_owned(fd: int, size: int): TextFileResult = let
   val count = if ieq(size, 0) then 0 else fs_read_buf(fd, b, size)
   val () = fs_close(fd)
 in
-  if ieq(count, size) then let val () = buf_set_len(b, size) in TextFile(b) end
+  if ieq(count, size) then (
+    if buf_set_len_checked(b, size) then TextFile(b)
+    else let val () = buf_free(b) in TextFileError(count) end)
   else let val () = buf_free(b) in TextFileError(count) end
 end
 

@@ -33,14 +33,8 @@ fun bmp_stride(w: int): int = if ile(w, 8192) then lnot3(w) else 0
    original out-of-capacity reads returned. Header words are therefore proven. *)
 macdef BMP_HEADER_PAD_BYTES = 64
 
-fun bmp_copy_in(src: !Buf): Buf = let
-  val cap = buf_cap(src)
-  var cp: Buf = buf_make(imax(cap, BMP_HEADER_PAD_BYTES))
-  val () = buf_copy_range(cp, 0, src, 0, cap)
-  val () = buf_set_len(cp, buf_len(src))
-in
-  cp
-end
+fun bmp_copy_in(src: !Buf): Buf =
+  buf_clone(src, BMP_HEADER_PAD_BYTES)
 
 fun hdr_byte{n:nat | n >= 64}{o:nat | o < 64}(src: !BufN(n), o: int(o)): int = bufn_get(src, o)
 

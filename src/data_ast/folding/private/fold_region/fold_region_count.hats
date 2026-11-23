@@ -44,6 +44,7 @@ fun region_append_open(
   val () = buf_index_var(regions)
   val () = bufn_reserve(regions, 16 * k + 16)
   val () = put_region(regions, k, owner, fend, off, kind)
+  val () = bufn_set_len(regions, 16 * k + 16)
   val () = buf_unindex_var(regions)
 in end
 
@@ -52,9 +53,7 @@ fun fold_region_append(
 ): void =
   if igt(fend, iadd(owner, 1)) then let
     val n = fold_region_count(regions)
-    val nbytes = imul(iadd(imul(n, FR_ENTRY_WORDS), FR_ENTRY_WORDS), BYTES_PER_WORD)
     val () = region_append_open(regions, n, owner, fend, off, kind)
-    val () = buf_set_len(regions, nbytes)
   in
   end else ()
 
@@ -211,6 +210,7 @@ fun stack_frame_open(
   val () = buf_index_var(stk)
   val () = bufn_reserve(stk, 16 * f + 16)
   val () = put_frame(stk, f, line, ind, rank, last)
+  val () = bufn_set_len(stk, 16 * f + 16)
   val () = buf_unindex_var(stk)
 in end
 
@@ -218,8 +218,6 @@ fun stack_push(
   stk: &Buf >> _, line: int, ind: int, rank: int, last: int
 ): void = let
   val frames = stack_frame_count(stk)
-  val nbytes = imul(iadd(imul(frames, STACK_FRAME_WORDS), STACK_FRAME_WORDS), BYTES_PER_WORD)
   val () = stack_frame_open(stk, frames, line, ind, rank, last)
-  val () = buf_set_len(stk, nbytes)
 in
 end

@@ -137,7 +137,7 @@ fun normalize_snippet(
   val nlen = buf_len(norm)
   val trimmed = trim_sp_back(norm, m_en, nlen)
 in
-  buf_set_len(norm, trimmed)
+  buf_truncate(norm, airlock_nat(trimmed))
 end
 
 fun slice_width(f: !Font, r: !Rend, b: !Buf, st: int, en: int, seg: &Buf >> _): int =
