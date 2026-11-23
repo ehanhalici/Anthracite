@@ -19,22 +19,32 @@ staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 
 (* Row n of the meta table (4 words): the table is grown to hold it first, so the
-   four stores are proven. *)
-fun tree_row_store(meta: &Buf >> _, n: int, depth: int, isdir: DirMark, text_off: int, path_len: int): void = let
-  val k = airlock_nat(n)
-  val () = buf_index_var(meta)
-  val () = bufn_reserve(meta, 16 * k + 16)
-  val () = bufn_set32(meta, 4 * k, depth)
-  val () = bufn_set32(meta, 4 * k + 1, dir_mark_int(isdir))
-  val () = bufn_set32(meta, 4 * k + 2, text_off)
-  val () = bufn_set32(meta, 4 * k + 3, path_len)
-in buf_unindex_var(meta) end
+   four stores are proven. A negative row index is rejected visibly: nothing is stored. *)
+fun tree_row_store(meta: &Buf >> _, n: int, depth: int, isdir: DirMark, text_off: int, path_len: int): bool = let
+  val k = airlock_int(n)
+in
+  if k >= 0 then let
+    val () = buf_index_var(meta)
+    val () = bufn_reserve(meta, 16 * k + 16)
+    val () = bufn_set32(meta, 4 * k, depth)
+    val () = bufn_set32(meta, 4 * k + 1, dir_mark_int(isdir))
+    val () = bufn_set32(meta, 4 * k + 2, text_off)
+    val () = bufn_set32(meta, 4 * k + 3, path_len)
+    val () = buf_unindex_var(meta)
+  in true end
+  else let
+    val () = println! ("event=tree_row_store status=rejected reason=negative_row row=", n)
+  in false end
+end
 
 fun tree_add(meta: &Buf >> _, text: &Buf >> _, n: &int >> _, depth: int, isdir: DirMark, path: !Buf): void = let
-  val () = tree_row_store(meta, n, depth, isdir, buf_len(text), buf_len(path))
-  val () = buffer_append_range(text, path, 0, buf_len(path))
+  val stored = tree_row_store(meta, n, depth, isdir, buf_len(text), buf_len(path))
 in
-  n := iadd(n, 1)
+  if stored then let
+    val () = buffer_append_range(text, path, 0, buf_len(path))
+  in
+    n := iadd(n, 1)
+  end else ()
 end
 
 fun tree_add_if(meta: &Buf >> _, text: &Buf >> _, n: &int >> _, depth: int, isdir: DirMark, path: !Buf, go: Toggle): void =
@@ -129,10 +139,14 @@ in if d >= 0 then (if d <= 6 then scan_dir_impl(d, path, meta, text, n)
     else let val () = buffer_preserve(meta) in buffer_preserve(text) end)
   else let val () = buffer_preserve(meta) in buffer_preserve(text) end end
 
+(* fs_atomic_write answers 1 (written) or 0; anything else is rejected as a failed write. *)
 implement write_text(path, body) = let
   val n = buf_len(body)
+  val w = airlock_int(fs_write_buf(buffer_c_string(path), body, n))
 in
-  fs_write_buf(buffer_c_string(path), body, n)
+  if w = 1 then 1 else let
+    val () = report_failure("write_text", buffer_c_string(path))
+  in 0 end
 end
 
 fun create_dir_report(p: string): void =
@@ -221,15 +235,17 @@ end
 
 implement do_rename(old, name) = let
   var out_new = buf_make(DO_RENAME_PATH_INITIAL_BYTES)
-  val _ = do_rename_resolved(old, name, out_new)
+  val renamed = do_rename_resolved(old, name, out_new)
+  val () = if renamed then () else println! ("event=do_rename status=not_renamed reason=invalid_or_unchanged_name")
 in
   buf_free(out_new)
 end
 
 implement do_delete(path) = let
   val p = buffer_c_string(path)
-  val u_ok = if path_is_dir(p) then fs_rmdir(p) else fs_unlink(p)
+  val failed = ine(if path_is_dir(p) then fs_rmdir(p) else fs_unlink(p), 0)
 in
+  if failed then report_failure("tree_delete", p) else ()
 end
 
 fun last_dot(b: !Buf, n: int): int = buf_rfind_byte(b, 1, airlock_int(n), 46)
@@ -280,7 +296,7 @@ fun copy_dir_tree {depth:nat} .<depth, 2, 0>. (
   in
     if dp = the_null_ptr then false
     else let
-      val ok = copy_dir_step(depth, dp, src, dst, airlock_nat(MAX_DIR_ENTRIES))
+      val ok = copy_dir_step(depth, dp, src, dst, MAX_DIR_ENTRIES)
       val () = dir_close(dp)
     in
       ok
@@ -326,7 +342,7 @@ fun dup_with_parts(
   src_path: !Buf, is_dir: bool, dir: !Buf, stem: !Buf, ext: !Buf, out_path: &Buf >> Buf
 ): bool = let
   val dlen = buf_len(dir)
-  val found: bool = if igt(dlen, 0) then find_dup_path_m(airlock_nat(1000), dir, stem, ext, 1, out_path) else false
+  val found: bool = if igt(dlen, 0) then find_dup_path_m(1000, dir, stem, ext, 1, out_path) else false
 in
   if found then (
     if is_dir then copy_dir_tree(16, src_path, out_path)
@@ -367,15 +383,25 @@ fun has_dotdot_segment_m {rem:nat} .<rem>. (
     else has_dotdot_segment_m(b, iadd(i, 1), en, ieq(c, 47), rem - 1)
   end
 
-fun path_strictly_inside_vault(vault: !Buf, target: !Buf): bool = let
-  val vlen0 = buf_len(vault)
-  val vlen = if igt(vlen0, 1) andalso buf_byte_is(vault, isub(vlen0, 1), 47) then isub(vlen0, 1) else vlen0
-  val tlen = buf_len(target)
+(* The vault length without one trailing slash. *)
+fun vault_len_no_slash(vault: !Buf): [v:int] int(v) = let
+  val vlen0 = airlock_int(buf_len(vault))
 in
-  igt(vlen, 0) andalso igt(tlen, iadd(vlen, 1))
-    andalso buf_byte_is(target, vlen, 47)
-    andalso buf_range_eq(target, 0, vault, 0, vlen)
-    andalso not(has_dotdot_segment_m(target, iadd(vlen, 1), tlen, true, airlock_nat(imax(0, isub(tlen, iadd(vlen, 1))))))
+  if vlen0 > 1 then (if buf_byte_is(vault, vlen0 - 1, 47) then vlen0 - 1 else vlen0) else vlen0
+end
+
+(* The target must be longer than vault + '/', so the segment walk below has tlen - (vlen + 1) > 0 bytes. *)
+fun path_strictly_inside_vault(vault: !Buf, target: !Buf): bool = let
+  val vlen = vault_len_no_slash(vault)
+  val tlen = airlock_int(buf_len(target))
+in
+  if vlen > 0 then (
+    if tlen > vlen + 1 then (
+      buf_byte_is(target, vlen, 47)
+      andalso buf_range_eq(target, 0, vault, 0, vlen)
+      andalso not(has_dotdot_segment_m(target, vlen + 1, tlen, true, tlen - (vlen + 1)))
+    ) else false
+  ) else false
 end
 
 implement do_delete_in_vault(vault, target, is_dir) =
@@ -385,7 +411,8 @@ implement do_delete_in_vault(vault, target, is_dir) =
   in
     if ieq(fs_exists(p), 0) then false
     else let
-      val () = if is_dir orelse path_is_dir(p) then fs_remove_tree(p) else seen_int(fs_unlink(p))
+      val () = if is_dir orelse path_is_dir(p) then fs_remove_tree(p)
+        else if ieq(fs_unlink(p), 0) then () else report_failure("tree_delete", p)
     in
       ieq(fs_exists(p), 0)
     end
