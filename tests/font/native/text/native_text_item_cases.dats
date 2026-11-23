@@ -56,9 +56,13 @@ fun expectation{n:nat}(items: !NativeTextItemsOf(n),kind: ItemCase): bool = case
 fun items_checked{n:nat}(a: !NativeTextAnalysis,items: NativeTextItemsOf(n),kind: ItemCase): int = let
   val ok=coverage(airlock_nat(iadd(native_text_items_count(items),1)),a,items,0,0) andalso expectation(items,kind)
   val ()=native_text_items_dispose(items) in if ok then 0 else 1 end
+(* A negative start is rejected as ~1 (logged), never mapped to a boundary. *)
+fun rejected_start(a: !NativeTextAnalysis): int = if ieq(native_text_item_finish(a, ~3), ~1) then 0 else 1
 fun analyzed(a: NativeTextAnalysis,kind: ItemCase): int = let
-  val errors=case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1
+  val rejection=rejected_start(a)
+  val built=case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1
     | ~NativeItemsAccepted(items) => items_checked(a,items,kind)
+  val errors=iadd(rejection,built)
   val ()=native_text_analysis_dispose(a)
 in errors end
 fun check(assets: !NativeTextAssets,text: string,kind: ItemCase): int = let val source=bytes(text)

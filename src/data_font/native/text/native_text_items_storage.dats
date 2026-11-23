@@ -1,8 +1,7 @@
 #include "data_font/native/text/native_text_items_internal.hats"
 (* The row count is the measured item count (at most the scalar count of the analysis); the
    rows are allocated for exactly that count, so every row index below it is proven. *)
-fun allocated(a: !NativeTextAnalysis,count: int): NativeItemsRead = let
-  val n=airlock_nat(count)
+fun allocated{n:nat}(a: !NativeTextAnalysis,n: int(n)): NativeItemsRead = let
   val empty: NativeTextItem= @{start=0,finish=0,sourceStart=0,sourceEnd=0,level=0,script= @{code=SCRIPT_UNKNOWN}}
   val rows=arrayptr_make_elt<NativeTextItem>(i2sz(n),empty)
   val items=NativeTextItems(rows,n) val filled=native_text_items_fill(a,items)

@@ -30,8 +30,13 @@ fun joined{r,s:nat}(root: string,name: string,root_size: int(r),size: int(s)): B
     val b=bufn_make(size+1) val ()=copy(size,name,b,0,0)
     val ()=bufn_set_len(b,size)
   in buf_index_close(b) end
+(* strlen never returns a negative length; a reported one is logged and answered with an empty path, which the loader rejects. *)
+fun rejected(): Buf = let
+  val ()=println! ("event=native_asset_path status=rejected reason=negative_length")
+  val b=bufn_make(1) val ()=bufn_set_len(b,0)
+in buf_index_close(b) end
 implement native_asset_path(location,kind) = let val path=file(kind)
   val root: string=case+ path.root of | GeneratedAssetRoot() => location.generated | SourceAssetRoot() => location.source
-  val root_size=c_strlen(root) and size=c_strlen(path.name)
-in joined(root,path.name,airlock_nat(root_size),airlock_nat(size)) end
+  val root_size=airlock_int(c_strlen(root)) and size=airlock_int(c_strlen(path.name))
+in if root_size >= 0 then (if size >= 0 then joined(root,path.name,root_size,size) else rejected()) else rejected() end
 implement native_asset_error(kind) = @{asset=kind,reason=AssetData(),detail=0}
