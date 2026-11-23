@@ -37,7 +37,7 @@ in if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_row(b,r,m,p,s) else r
 (* Pairs are sorted by (left, right). *)
 fun pair_search{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{low,high:nat | low <= high; high <= p} .<high-low>. (
   b: !BufN(c), r: int(r), m: int(m), p: int(p), left: int, right: int, low: int(low), high: int(high)
-): int = if low >= high then ~1 else let
+): [r:int | r >= ~1] int(r) = if low >= high then ~1 else let
     val mid = low + (high - low) / 2
   in let
       val first = pair_word(b,r,m,p,mid,0) val second = pair_word(b,r,m,p,mid,1)
@@ -45,7 +45,7 @@ fun pair_search{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{low,high:nat | low <= hi
       val larger = igt(left,first) orelse (ieq(left,first) andalso igt(right,second))
     in if smaller then pair_search(b,r,m,p,left,right,low,mid)
       else if larger then pair_search(b,r,m,p,left,right,mid + 1,high)
-      else pair_word(b,r,m,p,mid,2) end end
+      else let val w = airlock_int(pair_word(b,r,m,p,mid,2)) in if w >= 0 then w else ~1 end end end
 
 (* ---- load: dense row index after the validated words ---- *)
 fun dense_clear{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (

@@ -10,7 +10,7 @@ staload "data_text/normalization/normalization_expand.sats"
 staload "data_text/normalization/normalization_data.sats"
 (* A negative output index is the explicit rejection: the expansion exceeded its
    stack, its fuel or the output columns; the caller rejects the whole text. *)
-fun expand_exhausted(): int = ~1
+fun expand_exhausted(): [r:int | r >= ~1] int(r) = ~1
 
 implement normalization_expansion_action(kind,scope,hangul_count) =
   if igt(hangul_count,0) then ExpandHangul() else case+ kind of
@@ -81,4 +81,6 @@ implement normalization_expand_scalar(data,scope,cp,span,cols,t,stack,sw,output)
   val fuel = iadd(imul(h.depth,h.expansion),1)
   val () = bufn_set32(stack,0,cp)
   val steps = airlock_int(fuel)
-in if steps < 0 then expand_exhausted() else expand(steps,data,scope,span,cols,t,stack,sw,1,output) end
+in if steps < 0 then expand_exhausted() else let
+    val next = airlock_int(expand(steps,data,scope,span,cols,t,stack,sw,1,output))
+  in if next >= 0 then next else expand_exhausted() end end
