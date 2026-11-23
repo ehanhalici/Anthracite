@@ -1,11 +1,16 @@
 (* Store word i of an owned table: the table is grown to hold it first (the
-   capacity is then a static index), so the store is proven. *)
+   capacity is then a static index), so the store is proven. A negative index
+   stores nothing and is reported. *)
 fun word_store(b: &Buf >> _, i: int, v: int): void = let
-  val k = airlock_nat(i)
-  val () = buf_index_var(b)
-  val () = bufn_reserve(b, 4 * k + 4)
-  val () = bufn_set32(b, k, v)
-in buf_unindex_var(b) end
+  val k = airlock_int(i)
+in
+  if k >= 0 then let
+    val () = buf_index_var(b)
+    val () = bufn_reserve(b, 4 * k + 4)
+    val () = bufn_set32(b, k, v)
+  in buf_unindex_var(b) end
+  else println!("event=word_store status=rejected reason=negative_index index=", i)
+end
 
 fun hist_free_n {n:nat} .<n>. (h: HistN(n)): void =
   case+ h of
@@ -109,7 +114,7 @@ implement doc_get_flash_span(d, now, out_st, out_en) =
   case+ d of
   | @DOC(s) => let
       val ok = ige(s.flash_line, 0) andalso now < s.flash_time
-      val res = (if ok then s.flash_line else ~1)
+      val res = (if ok then stored_ref("flash_line", s.flash_line) else ~1)
       val () = out_st := (if ok then s.flash_start else 0)
       val () = out_en := (if ok then s.flash_end else 0)
     in
@@ -142,7 +147,7 @@ implement doc_set_md(d, v) =
 implement doc_embed_level(d) =
   case+ d of
   | @DOC(s) => let
-      val level = s.embed_level
+      val level = stored_nat("embed_level", s.embed_level)
     in
       fold@(d); level
     end
@@ -188,10 +193,10 @@ in
   hist_free(s.rhist)
 end
 
-fun d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fun d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [v:nat] int(v) =
   case+ d of
   | @DOC(s) => let
-      val v = s.ver
+      val v = stored_nat("version", s.ver)
     in
       fold@(d); v
     end
@@ -209,9 +214,11 @@ implement doc_bump_ver(d) = d_bump_ver(d)
 implement fold_count(d) =
   case+ d of
   | @DOC(s) => let
-      val n = idiv(buf_len(s.folds), 4)
+      val () = buf_index_var(s.folds)
+      val [l:int] l = bufn_len(s.folds)
+      val () = buf_unindex_var(s.folds)
     in
-      fold@(d); n
+      fold@(d); l / 4
     end
 
 (* The fold table: one word per folded offset, the count is the logical length

@@ -82,15 +82,21 @@ fun class_back_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), i: int
   )
 
 fun word_left_pos{n,t:nat}(d: !DocOf(n, t), cur: int): int =
-  if cur <= 0 then 0
-  else let
-    val i = blank_back_left(airlock_nat(imax(0, cur)), d, cur)
+  let
+    val [c0:int] c0 = airlock_int(cur)
   in
-    if i > 0 then (
-      case+ class_before(d, i) of
-      | ~Some_vt(c) => class_back_left(airlock_nat(imax(0, i)), d, i, c)
-      | ~None_vt() => i
-    ) else i
+    if c0 <= 0 then 0
+    else let
+      val i = blank_back_left(c0, d, c0)
+      val [i1:int] i1 = airlock_int(i)
+    in
+      (* each step moves back at least one byte, so i bytes bound the steps *)
+      if i1 > 0 then (
+        case+ class_before(d, i1) of
+        | ~Some_vt(c) => class_back_left(i1, d, i1, c)
+        | ~None_vt() => i1
+      ) else i1
+    end
   end
 
 fun skip_class_run_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), i: int, len: int, cls: CharClass): int =
@@ -99,7 +105,7 @@ fun skip_class_run_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), i:
     else i
   )
 
-fun skip_class_run{n,t:nat}(d: !DocOf(n, t), i: int, len: int, cls: CharClass): int = skip_class_run_left(airlock_nat(imax(0, isub(len, i))), d, i, len, cls)
+fun skip_class_run{n,t:nat}(d: !DocOf(n, t), i: int, len: int, cls: CharClass): int = skip_class_run_left(walk_left(i, len), d, i, len, cls)
 
 fun skip_blank_run_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), i: int, len: int): int =
   if left = 0 then i else (
@@ -107,7 +113,7 @@ fun skip_blank_run_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), i:
     else i
   )
 
-fun skip_blank_run{n,t:nat}(d: !DocOf(n, t), i: int, len: int): int = skip_blank_run_left(airlock_nat(imax(0, isub(len, i))), d, i, len)
+fun skip_blank_run{n,t:nat}(d: !DocOf(n, t), i: int, len: int): int = skip_blank_run_left(walk_left(i, len), d, i, len)
 
 fun word_right_pos{n,t:nat}(d: !DocOf(n, t), cur: int): int = let
   val len = d_len(d)
@@ -264,7 +270,12 @@ fun page_up_move_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, t
     end else ()
   )
 
-implement doc_page_up_move(d, nlines) = page_up_move_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
+implement doc_page_up_move(d, nlines) = let
+  val lines = airlock_int(nlines)
+in
+  if lines >= 0 then page_up_move_left(lines, d, 0, nlines)
+  else println!("event=page_up_move status=rejected reason=negative_lines lines=", nlines)
+end
 
 fun page_up_select_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: int, nlines: int): void =
   if left = 0 then () else (
@@ -275,7 +286,12 @@ fun page_up_select_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1,
     end else ()
   )
 
-implement doc_page_up_select(d, nlines) = page_up_select_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
+implement doc_page_up_select(d, nlines) = let
+  val lines = airlock_int(nlines)
+in
+  if lines >= 0 then page_up_select_left(lines, d, 0, nlines)
+  else println!("event=page_up_select status=rejected reason=negative_lines lines=", nlines)
+end
 
 fun page_down_move_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: int, nlines: int): void =
   if left = 0 then () else (
@@ -286,5 +302,10 @@ fun page_down_move_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1,
     end else ()
   )
 
-implement doc_page_down_move(d, nlines) = page_down_move_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
+implement doc_page_down_move(d, nlines) = let
+  val lines = airlock_int(nlines)
+in
+  if lines >= 0 then page_down_move_left(lines, d, 0, nlines)
+  else println!("event=page_down_move status=rejected reason=negative_lines lines=", nlines)
+end
 

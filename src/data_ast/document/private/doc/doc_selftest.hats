@@ -35,7 +35,7 @@ in
   (if ieq(a_ok, 1) andalso ieq(b_ok, 1) andalso ieq(c_ok, 1) andalso ieq(v_ok, 1) andalso ieq(d_ok, 1) andalso ieq(f_ok, 1) andalso ieq(w_ok, 1) andalso ieq(t_ok, 1) then 1 else 0)
 end
 
-fun line_node_foldable_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), line: int, i: int(i), nn: int(n)): int =
+fun line_node_foldable_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), line: int, i: int(i), nn: int(n)): [r:int | r >= ~1; r < n] int(r) =
   if i >= nn then ~1
   else let
     val st = doc_node_start_at(d, i)
@@ -45,7 +45,7 @@ fun line_node_foldable_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), l
     else line_node_foldable_left(d, line, i + 1, nn)
   end
 
-fun line_node_foldable{n,t:nat}(d: !DocOf(n, t), line: int): int =
+fun line_node_foldable{n,t:nat}(d: !DocOf(n, t), line: int): [r:int | r >= ~1; r < n] int(r) =
   line_node_foldable_left(d, line, 0, doc_node_count(d))
 
 implement doc_line_node_foldable(d, line) =
@@ -135,8 +135,8 @@ fun fold_dump_body{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): void = let
   val nlines = doc_nlines(d)
   val nnodes = d_nnodes(d)
   val () = println! ("=== FOLD DUMP: ", path, " lines=", nlines, " nodes=", nnodes, " ===")
-  val () = dump_lines_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
-  val () = test_toggles_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
+  val () = dump_lines_left(nlines, d, 0, nlines)
+  val () = test_toggles_left(nlines, d, 0, nlines)
 in
   test_hierarchy(d)
 end

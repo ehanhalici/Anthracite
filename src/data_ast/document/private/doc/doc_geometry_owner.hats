@@ -49,10 +49,10 @@ implement doc_view_range(d) = case+ d of | @DOC(s) => let
   val len=gap_len(s.gap)
   val range= @{start=s.view_start,finish=if s.view_finish < 0 then len else s.view_finish} prval ()=fold@(d)
 in range end
-implement doc_parse_generation(d) = case+ d of | @DOC(s) => let val generation=s.parse_generation prval ()=fold@(d) in generation end
+implement doc_parse_generation(d) = case+ d of | @DOC(s) => let val generation=stored_nat("parse_generation",s.parse_generation) prval ()=fold@(d) in generation end
 
 implement doc_get_wrap(d) = let
-  val wrap = doc_layout_cached_wrap(d)
+  val wrap = airlock_int(doc_layout_cached_wrap(d))
 in
-  if igt(wrap, 0) then wrap else 80
+  if wrap > 0 then wrap else 80
 end

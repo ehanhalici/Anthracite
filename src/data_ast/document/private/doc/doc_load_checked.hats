@@ -97,7 +97,7 @@ fun task_box_find_left{n,t:nat}{p:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, 
 fun task_box_find{n,t:nat}(d: !DocOf(n, t), en: int, st: int): int = let
   val [p:int] p = airlock_int(st)
 in
-  if p >= 0 then task_box_find_left(airlock_nat(imax(0, isub(en, st))), d, doc_text_len(d), en, p) else ~1
+  if p >= 0 then task_box_find_left(walk_left(st, en), d, doc_text_len(d), en, p) else ~1
 end
 
 fun task_next_state(cur: int): int =
@@ -197,7 +197,7 @@ fun fill_paras_left {k:nat} .<k>. (left: int(k), d: &Doc >> Doc, i: int): void =
     end
   )
 
-fun fill_paras(d: &Doc >> Doc, i: int): void = fill_paras_left(airlock_nat(imax(0, isub(100, i))), d, i)
+fun fill_paras(d: &Doc >> Doc, i: int): void = fill_paras_left(walk_left(i, 100), d, i)
 
 fun first_heading_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), nn: int(n), i: int(i)): int =
   if i >= nn then ~1

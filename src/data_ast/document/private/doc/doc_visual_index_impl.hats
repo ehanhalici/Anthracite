@@ -8,12 +8,15 @@ fun visual_prefix{n,t:nat}{c,b,i:nat | 4*(b+n) <= c; i <= n} .<n-i>. (d: !DocOf(
   in visual_prefix(d,data,nn,base,i+1,bottom) end else ()
 fun visual_prefix_open{nD1,tD1:nat}(d: !DocOf(nD1, tD1),data: &Buf >> Buf,rows: int): void = let
   val nn=doc_node_count(d)
-  val [b:int] b=airlock_nat(imul(rows,VISUAL_ROW_WORDS))
+  val [r:int] r=airlock_int(rows)
+in if r >= 0 then let
+  val b=r*VISUAL_ROW_WORDS
   val ()=buf_index_var(data)
   val ()=bufn_reserve(data,4*(b+nn))
   val ()=visual_prefix(d,data,nn,b,0,0)
   val ()=bufn_set_len(data,4*(b+nn))
 in buf_unindex_var(data) end
+else println!("event=visual_index status=rejected reason=negative_rows rows=", rows) end
 fun visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1),rows: VisualRows): VisualRows = let val+ VisualRows(t,m,l,data,n,k,plans)=rows
   val words=iadd(imul(n,VISUAL_ROW_WORDS),doc_nnodes(d))
 in if igt(words,268435455) then visual_index_capacity(rows) else let

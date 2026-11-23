@@ -8,7 +8,12 @@ fun page_down_select_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD
     end else ()
   )
 
-implement doc_page_down_select(d, nlines) = page_down_select_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
+implement doc_page_down_select(d, nlines) = let
+  val lines = airlock_int(nlines)
+in
+  if lines >= 0 then page_down_select_left(lines, d, 0, nlines)
+  else println!("event=page_down_select status=rejected reason=negative_lines lines=", nlines)
+end
 
 implement doc_save(d, path) = let
   var b = buf_make(DOC_SAVE_BUFFER_INITIAL_BYTES)
@@ -56,11 +61,19 @@ in
   end
 end
 
+(* The gap capacity of an empty text that will receive `want` bytes: the bytes plus
+   64 spare, and at least 256. *)
+fun gap_want(want: int): [w:nat] int(w) = let
+  val room = airlock_int(iadd(want, 64))
+in
+  if room > 256 then room else 256
+end
+
 (* An empty text with room for n bytes (and the gap that follows it). *)
 fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: int): void =
   case+ d of
   | @DOC(s) => let
-      val [w:int] w = airlock_nat(imax(256, iadd(want, 64)))
+      val w = gap_want(want)
       val old = s.gap
       val () = gap_free(old)
       val () = s.gap := gap_make(w)
@@ -144,18 +157,29 @@ in
 end
 
 fun wrap_selection(d: &Doc >> Doc, a: int, b: int, pre: string, plen: int, suf: string, suflen: int): void = let
-  val slen = isub(b, a)
-  var sel_buf = buf_make(iadd(slen, 1))
-  val () = seen_int(doc_slice_buf(d, a, b, sel_buf, slen))
-  val () = buf_extend(sel_buf, airlock_nat(slen))
-  val () = remove_between(d, a, b)
-  val () = doc_insert_core_str(d, pre, plen)
-  val () = doc_insert_core(d, sel_buf, slen)
-  val () = doc_insert_core_str(d, suf, suflen)
-  val () = buf_free(sel_buf)
-  val new_pos = iadd(a, iadd(plen, iadd(slen, suflen)))
+  val slen = airlock_int(isub(b, a))
 in
-  doc_set_caret_move(d, new_pos)
+  if slen < 0 then
+    println!("event=wrap status=rejected reason=inverted_selection start=", a, " finish=", b)
+  else let
+    var sel_buf = buf_make(iadd(slen, 1))
+    val got = doc_slice_buf(d, a, b, sel_buf, slen)
+  in
+    if got < slen then let
+      val () = println!("event=wrap status=rejected reason=short_slice wanted=", slen, " got=", got)
+    in buf_free(sel_buf) end
+    else let
+      val () = buf_extend(sel_buf, slen)
+      val () = remove_between(d, a, b)
+      val () = doc_insert_core_str(d, pre, plen)
+      val () = doc_insert_core(d, sel_buf, slen)
+      val () = doc_insert_core_str(d, suf, suflen)
+      val () = buf_free(sel_buf)
+      val new_pos = iadd(a, iadd(plen, iadd(slen, suflen)))
+    in
+      doc_set_caret_move(d, new_pos)
+    end
+  end
 end
 
 fun wrap_at_caret(d: &Doc >> Doc, a: int, pre: string, plen: int, suf: string, suflen: int): void = let
@@ -197,6 +221,9 @@ fun read_doc_bytes(d: &Doc >> Doc, path: string, fd: int, sz: int): bool = let
   val b = buf_make(iadd(sz, 1))
   val n = fs_read_buf(fd, b, sz)
   val () = fs_close(fd)
+  (* A failed read (n < 0) is reported and leaves an empty document, as a file
+     with no bytes does. *)
+  val () = if n < 0 then println!("event=doc_read status=failed reason=read_error path=", path) else ()
   val n0 = (if n > 0 then n else 0)
   val fitted = buf_set_len_checked(b, n0)
 in

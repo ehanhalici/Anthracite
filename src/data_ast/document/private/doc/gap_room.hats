@@ -82,20 +82,9 @@ implement doc_line_step(d, i) =
     end
 
 
-(* Line start words: the table is grown to hold word ln (a no-op when it
-   already does), so the store is proven. *)
-fun line_word_put{c:nat}(lines: &BufN(c) >> BufN(c2), ln: int, off: int): #[c2:nat] void = let
-  val k = airlock_nat(ln)
-  val () = bufn_reserve(lines, 4 * k + 4)
-in
-  bufn_set32(lines, k, off)
-end
-
-fun lines_put(lines: &Buf >> Buf, ln: int, off: int): void = let
-  val () = buf_index_var(lines)
-  val () = line_word_put(lines, ln, off)
-  val () = buf_unindex_var(lines)
-in end
+(* Line start words: word_store grows the table to hold word ln (a no-op when it
+   already does) and rejects a negative ln visibly. *)
+fun lines_put(lines: &Buf >> Buf, ln: int, off: int): void = word_store(lines, ln, off)
 
 fun store_line_start(lines: &Buf >> Buf, ln: int, off: int): void = let
   val need = imul(iadd(ln, 1), 4)
@@ -124,11 +113,13 @@ fun rebuild_phys_left {k:nat} .<k>. (
     end
   end
 
-fun rebuild_scan(lines: &Buf >> Buf, gap: !Buf, lo: int, hi: int, n: int, ln: int): int = let
-  val ln1 = rebuild_phys_left(airlock_nat(imax(0, lo)), lines, gap, 0, lo, 0, ln)
-  val after = iadd(hi, isub(n, lo))
+(* The bytes before the gap are [0, lo), those after it n - lo (lo <= n, the
+   owner's type). *)
+fun rebuild_scan{lo,t:nat | lo <= t}(lines: &Buf >> Buf, gap: !Buf, lo: int(lo), hi: int, n: int(t), ln: int): int = let
+  val ln1 = rebuild_phys_left(lo, lines, gap, 0, lo, 0, ln)
+  val after = iadd(hi, n - lo)
 in
-  rebuild_phys_left(airlock_nat(imax(0, isub(after, hi))), lines, gap, hi, after, isub(lo, hi), ln1)
+  rebuild_phys_left(n - lo, lines, gap, hi, after, isub(lo, hi), ln1)
 end
 
 fun gap_rebuild_scan{t,lo:nat}(lines: &Buf >> _, g: !GapOf(t, lo)): int =
@@ -150,26 +141,28 @@ fun rebuild_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
       fold@(d)
     end
 
-fun line_bsearch_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), off: int, lo: int, hi: int, best: int): int =
+fun line_bsearch_left{nD1,tD1:nat} {k,b:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), off: int, lo: int, hi: int, best: int(b)): [r:nat] int(r) =
   if left = 0 then best else (
     if igt(lo, hi) then best
     else let
-      val mid = iadd(lo, idiv(isub(hi, lo), 2))
+      val [mid:int] mid = airlock_int(iadd(lo, idiv(isub(hi, lo), 2)))
       val st = doc_line_start(d, mid)
     in
-      if ile(st, off) then line_bsearch_left(left - 1, d, off, iadd(mid, 1), hi, mid)
+      (* mid lies in [lo, hi] with lo >= 0 (the search starts at line 0 and only
+         moves forward), so a negative mid is not reachable; the walk stops. *)
+      if mid < 0 then let val () = println!("event=line_of status=rejected reason=negative_mid") in best end
+      else if ile(st, off) then line_bsearch_left(left - 1, d, off, iadd(mid, 1), hi, mid)
       else line_bsearch_left(left - 1, d, off, lo, isub(mid, 1), best)
     end
   )
 
-fun line_bsearch{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int, lo: int, hi: int, best: int): int = line_bsearch_left(airlock_nat(imax(0, isub(iadd(hi, 1), lo))), d, off, lo, hi, best)
-
+(* The search range [0, n - 1] holds n lines, which bounds the halvings. *)
 implement doc_line_of(d, off) = let
   val n = d_nlines(d)
 in
-  if ile(n, 1) then 0
+  if n <= 1 then 0
   else if ile(off, 0) then 0
-  else line_bsearch(d, off, 0, isub(n, 1), 0)
+  else line_bsearch_left(n, d, off, 0, n - 1, 0)
 end
 
 fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, off: int): void =

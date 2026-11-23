@@ -92,7 +92,7 @@ fun find_html_close{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
 (* The body [s, q) of a details: "<summary>text</summary>" shows its text and
    hides the rest of the body; a body without a summary is shown as is. *)
 fun details_summary{t,s,q:nat | s <= q; q <= t}(
-  d: &DocText(t) >> DocText(t), node: int, s: int(s), q: int(q), depth: int, ch_sib: &int >> _
+  d: &DocText(t) >> DocText(t), node: int, s: int(s), q: int(q), depth: int, ch_sib: &NodeRef >> _
 ): void =
   if s < q then (
     if ieq(doc_byte_at(d, s), CHAR_LT) then (
@@ -123,7 +123,7 @@ fun details_summary{t,s,q:nat | s <= q; q <= t}(
 
 (* The pair that opens with the tag [p, gt] and closes with the tag [q, g]. *)
 fun html_attach{t,p,gt,q,g,en:nat | p < gt; gt < q; q + 2 <= g; g < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), gt: int(gt), q: int(q), g: int(g),
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), gt: int(gt), q: int(q), g: int(g),
   en: int(en), depth: int, code: int
 ): Option_vt(inl_end(p, en)) = let
   val d_end = g + 1
@@ -132,7 +132,7 @@ fun html_attach{t,p,gt,q,g,en:nat | p < gt; gt < q; q + 2 <= g; g < en; en <= t}
 in
   if ige(node, 0) then let
     val m1 = doc_node_add(d, KMark, p, gt + 1, node, ~1, 0, 0)
-    var ch_sib: int = m1
+    var ch_sib: NodeRef = m1
     val () = (if ieq(code, 7) then details_summary(d, node, gt + 1, q, depth, ch_sib)
       else inl_parse_depth(d, node, gt + 1, q, iadd(depth, 1), ch_sib))
     val _ = doc_node_add(d, KMark, q, d_end, node, ch_sib, 0, 0)
@@ -143,7 +143,7 @@ end
 
 (* The open tag ends at gt (p < gt < en) and names a pair: look for its close. *)
 fun html_pair{t,p,gt,en:nat | p < gt; gt < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), gt: int(gt), en: int(en),
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), gt: int(gt), en: int(en),
   txt_st: int, depth: int, code: int
 ): Option_vt(inl_end(p, en)) =
   case+ find_html_close(d, gt + 1, en, code) of
@@ -157,7 +157,7 @@ fun html_pair{t,p,gt,en:nat | p < gt; gt < en; en <= t}(
 
 (* "<name>" or "<name attributes>" of a pair tag at p. *)
 fun try_html{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int, depth: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, depth: int
 ): Option_vt(inl_end(p, en)) = let
   val ne = scan_alpha_end_at(d, p + 1, en)
   val code = html_name_code(d, p + 1, ne)
@@ -173,7 +173,7 @@ end
 
 (* "<http(s)://url>": the angle brackets are marks, the url is a link. *)
 fun try_autolink{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
 ): Option_vt(inl_end(p, en)) =
   case+ check_url_prefix(d, p + 1, en) of
   | ~Some_vt(pre) => let
@@ -199,7 +199,7 @@ fun try_autolink{t,p,en:nat | p < en; en <= t}(
   | ~None_vt() => None_vt()
 
 fun dispatch_lt{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int, depth: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, depth: int
 ): Option_vt(inl_end(p, en)) =
   case+ try_autolink(d, parent, last_sib, p, en, txt_st) of
   | ~Some_vt(q) => Some_vt(q)
@@ -207,7 +207,7 @@ fun dispatch_lt{t,p,en:nat | p < en; en <= t}(
 
 (* "%%comment%%": hidden in read view. *)
 fun try_comment{t,p,en:nat | p + 2 <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
 ): Option_vt(inl_end(p, en)) =
   if is_byte_in(d, p + 1, en, CHAR_PERCENT) then (
     case+ find_pair_at(d, p + 2, en, CHAR_PERCENT, CHAR_PERCENT) of
@@ -229,7 +229,7 @@ fun try_comment{t,p,en:nat | p + 2 <= en; en <= t}(
 
 (* "[^id]": a footnote reference, drawn as a superscript id. The id has no space. *)
 fun try_fnref{t,p,en:nat | p + 2 <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
 ): Option_vt(inl_end(p, en)) =
   case+ find_char_at(d, p + 2, en, CHAR_RBRACKET) of
   | ~Some_vt(c) =>
@@ -251,7 +251,7 @@ fun try_fnref{t,p,en:nat | p + 2 <= en; en <= t}(
 
 (* "^[text]": an inline footnote; the brackets are marks, the text is inline text. *)
 fun try_inline_fn{t,p,en:nat | p + 2 <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int, depth: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, depth: int
 ): Option_vt(inl_end(p, en)) =
   case+ find_char_at(d, p + 2, en, CHAR_RBRACKET) of
   | ~Some_vt(c) =>
@@ -261,7 +261,7 @@ fun try_inline_fn{t,p,en:nat | p + 2 <= en; en <= t}(
     in
       if ige(node, 0) then let
         val m1 = doc_node_add(d, KMark, p, p + 2, node, ~1, 0, 0)
-        var ch_sib: int = m1
+        var ch_sib: NodeRef = m1
         val () = inl_parse_depth(d, node, p + 2, c, iadd(depth, 1), ch_sib)
         val _ = doc_node_add(d, KMark, c, c + 1, node, ch_sib, 0, 0)
         val () = doc_node_close(d, node, c + 1, p + 2, c)
@@ -272,7 +272,7 @@ fun try_inline_fn{t,p,en:nat | p + 2 <= en; en <= t}(
 
 (* "^": only "^[" starts a construct (a block id is cut off before the scan). *)
 fun dispatch_caret{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &int >> _, p: int(p), en: int(en), txt_st: int, depth: int
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, depth: int
 ): Option_vt(inl_end(p, en)) =
   if p + 1 < en then (
     if ieq(doc_byte_at(d, p + 1), CHAR_LBRACKET) then try_inline_fn(d, parent, last_sib, p, en, txt_st, depth)

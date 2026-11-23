@@ -1,29 +1,31 @@
-fun doc_insert_reparse(d: &Doc >> Doc, at: int, n: int, old: int, delta: int): void = let
+fun doc_insert_reparse(d: &Doc >> Doc, at: int, n: int): void = let
   val () = lines_apply_edit(d, at, 0, n)
   val () = folds_apply_edit(d, at, 0, n)
   val () = ast_reparse_v2(d, at, 0, n)
-  val () = seen_int(old); val () = seen_int(delta)
 in
   fold_apply(d)
 end
 
-fun doc_insert_core(d: &Doc >> Doc, src: !Buf, n: int): void = let
+fun doc_insert_at(d: &Doc >> Doc, src: !Buf, n: int): void = let
   var a: int = 0
   var b: int = 0
   val () = sel_span(d, a, b)
   val () = if igt(b, a) then remove_between(d, a, b) else ()
   val at = d_caret(d)
-  val old = d_len(d)
   val () = gap_move(d, at)
   val () = gap_put(d, src, n)
   val () = d_set_caret(d, iadd(at, n))
   val () = d_set_anchor(d, iadd(at, n))
   val () = d_bump_ver(d)
   val () = fold_shift(d, at, n)
-  val delta = isub(d_len(d), old)
 in
-  doc_insert_reparse(d, at, n, old, delta)
+  doc_insert_reparse(d, at, n)
 end
+
+(* A negative length inserts nothing and is reported. *)
+fun doc_insert_core(d: &Doc >> Doc, src: !Buf, n: int): void =
+  if ige(n, 0) then doc_insert_at(d, src, n)
+  else println!("event=doc_insert status=rejected reason=negative_length length=", n)
 
 (* Record the edit kind from the first byte of a one-byte insertion (the Buf is NUL-terminated
    past its length, so byte 0 exists). *)

@@ -7,5 +7,5 @@ staload "data_ast/document/doc.sats"
 fun inl_parse{t,s,e:nat | s <= e; e <= t}(d: &DocText(t) >> DocText(t), blk_idx: int, st: int(s), en: int(e)): void
 
 fun inl_parse_depth{t,s,e:nat | s <= e; e <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, st: int(s), en: int(e), depth: int, last_sib: &int >> _
+  d: &DocText(t) >> DocText(t), parent: int, st: int(s), en: int(e), depth: int, last_sib: &NodeRef >> _
 ): void

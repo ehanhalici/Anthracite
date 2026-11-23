@@ -83,7 +83,9 @@ implement doc_compute_foldability(d) = let
   val nn = doc_node_count(d)
   var cursor: int = 0
   val () = clear_flags_left(d, nn, 0)
-  val () = stamp_regions_with_fuel(airlock_nat(imax(0, nreg)), d, 0, nn, cursor, ~1, ~1)
+  val [nr:int] nr = airlock_int(nreg)
+  val () = if nr >= 0 then stamp_regions_with_fuel(nr, d, 0, nn, cursor, ~1, ~1)
+    else println!("event=fold_regions status=rejected reason=negative_count count=", nreg)
   val () = sync_nodes_hidden_left(d, 0, nn)
 in
 end
@@ -168,7 +170,14 @@ fun widget_h{n,t:nat}(d: !DocOf(n, t), st: int, en: int, count: int, acc: int): 
   val nn = doc_node_count(d)
   val [m:int] m = airlock_int(count)
 in
-  if m >= 0 then (if m <= nn then widget_h_left(d, st, en, 0, m, acc) else acc) else acc
+  if m >= 0 then (
+    if m <= nn then widget_h_left(d, st, en, 0, m, acc)
+    else let
+      val () = println!("event=widget_height status=rejected reason=node_count_outside_table count=", count, " nodes=", nn)
+    in acc end
+  ) else let
+    val () = println!("event=widget_height status=rejected reason=negative_node_count count=", count)
+  in acc end
 end
 
 implement doc_layout_widget_height(d, start, stop, node_count) =
