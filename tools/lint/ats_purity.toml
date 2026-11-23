@@ -288,7 +288,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/render/private/ui_render/heading_top_pad.hats" = 1
 "src/ui_workspace/render/private/ui_render/line_geometry.hats" = 1
 "src/ui_workspace/render/private/ui_render/math_layout.hats" = 1
-"src/ui_workspace/search/ui_search.dats" = 2
 "src/ui_workspace/visual/visual_layout_prepare.dats" = 2
 "src/ui_workspace/visual/visual_paint.dats" = 1
 "src/ui_workspace/visual/visual_projection.dats" = 29

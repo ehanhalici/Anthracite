@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "airlock.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
 macdef SEARCH_PADDING_PIXELS = 8
@@ -32,8 +33,24 @@ fun inside(x: int,y: int,left: int,top: int,width: int,height: int): bool =
 implement search_scope_hit(g,x,y) =
   if inside(x,y,SEARCH_PADDING_PIXELS,g.buttonTop,g.buttonWidth,g.buttonHeight) then SEARCH_SCOPE_VAULT
   else if inside(x,y,g.secondX,g.secondY,g.buttonWidth,g.buttonHeight) then SEARCH_SCOPE_DOCUMENT else ~1
-implement search_visible_hit(g,y,scroll) = let val row=idiv(isub(y,g.resultsTop),g.rowHeight)
-in if ilt(y,g.resultsTop) orelse ige(row,g.rows) then ~1 else iadd(scroll,row) end
+(* Above the results is no row. A scroll below 0 or a row height below 1 cannot name a row: they are
+   rejected visibly, never turned into some row. *)
+implement search_visible_hit(g,y,scroll) = let
+  val sc=airlock_int(scroll) val rh=airlock_int(g.rowHeight) val dy=airlock_int(isub(y,g.resultsTop))
+in
+  if dy < 0 then ~1
+  else if sc < 0 then let val ()=println! ("event=search_visible_hit status=rejected reason=negative_scroll scroll=",scroll) in ~1 end
+  else if rh <= 0 then let val ()=println! ("event=search_visible_hit status=rejected reason=row_height_not_positive height=",g.rowHeight) in ~1 end
+  else let val row=airlock_int(idiv(dy,rh))
+  in
+    if row < 0 then let val ()=println! ("event=search_visible_hit status=rejected reason=negative_row row=",row) in ~1 end
+    else if ige(row,g.rows) then ~1 else sc+row
+  end
+end
 implement search_flash_wait(now,deadline) =
   if deadline <= 0L then ~1 else if now >= deadline then 0
-  else g0int2int_lint_int((min(deadline-now,SEARCH_FLASH_DURATION_NS)+NANOSECONDS_PER_MILLISECOND-1L)/NANOSECONDS_PER_MILLISECOND)
+  else let
+    val ms=airlock_int(g0int2int_lint_int((min(deadline-now,SEARCH_FLASH_DURATION_NS)+NANOSECONDS_PER_MILLISECOND-1L)/NANOSECONDS_PER_MILLISECOND))
+  in
+    if ms >= 0 then ms else let val ()=println! ("event=search_flash_wait status=rejected reason=negative_wait value=",ms) in 0 end
+  end
