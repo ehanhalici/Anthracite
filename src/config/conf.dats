@@ -90,6 +90,8 @@ macdef SESSION_DEFAULT_SPLIT = 0
 macdef SESSION_DEFAULT_ACTIVE = 0
 
 
+#include "foundation/nat_ix.hats"
+
 (* Private implementation groups share this owner and its linear representation. *)
 #include "config/private/conf/read_file.hats"
 #include "config/private/conf/extract_vault_name.hats"

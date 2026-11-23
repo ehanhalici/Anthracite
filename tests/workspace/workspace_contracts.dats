@@ -384,6 +384,24 @@ in
   check(ok_f andalso ok_d andalso ok_del andalso ok_rn)
 end
 
+(* A prefs file with numbers that do not fit or are not numbers is rejected (logged):
+   the font size falls back to its default, the sidebar width keeps its value. *)
+fun prefs_reject_contracts(): int = let
+  var base: Buf=buf_make(TEST_BUFFER_BYTES)
+  val ok_dir=conf_init_dirs(base)
+  val ()=buffer_append_string(base,"/config.json")
+  var body=buf_make(TEST_BUFFER_BYTES)
+  val ()=buffer_append_string(body,"{\"font_path\": \"x.ttf\", \"font_px\": 99999999999, \"doc_font_px\": abc, \"sidebar_width\": -}")
+  val blen=buf_len(body)
+  val written=fs_write_buf(buffer_c_string(base),body,blen)
+  var font: Buf=buf_make(TEST_BUFFER_BYTES)
+  var pixels: int=7 and doc_pixels: int=7 and sidebar: int=33
+  val loaded=conf_load_prefs(font,pixels,doc_pixels,sidebar)
+  val good=ok_dir andalso ieq(written,1) andalso loaded andalso ieq(pixels,SESSION_FONT_PIXELS)
+    andalso ieq(doc_pixels,SESSION_FONT_PIXELS) andalso ieq(sidebar,33)
+  val ()=buf_free(base) val ()=buf_free(body) val ()=buf_free(font)
+in check(good) end
+
 fun configuration(root: string): int = let
   val ()=save_session(root)
   var active: Buf=buf_make(TEST_BUFFER_BYTES)
@@ -395,7 +413,7 @@ fun configuration(root: string): int = let
     iadd(check_md_strip_one("/a/din/resim.png","resim.png"),
     check_md_strip_one("/a/din/.md",".md"))))
   val ui_err = iadd(menu_contract_checks(), tree_dup_delete_contracts(root))
-in iadd(check(selected),iadd(load_session(root),iadd(strip_err, ui_err))) end
+in iadd(prefs_reject_contracts(),iadd(check(selected),iadd(load_session(root),iadd(strip_err, ui_err)))) end
 
 fun document_case(index: int): string =
   if ieq(index,0) then "" else if ieq(index,1) then "alpha\nbeta\n"

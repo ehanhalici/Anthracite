@@ -37,8 +37,10 @@ fun parse_tabs_rec_left {n,k:nat} .<k>. (
     end
   end
 
-fun parse_tabs_rec{n:nat}(content: !BufN(n), cursor: int, ts: Tabs, tab_pane: &Buf >> Buf): Tabs =
-  parse_tabs_rec_left(airlock_nat(imax(0, isub(bufn_len(content), cursor))), content, cursor, ts, tab_pane)
+(* A cursor at or past the end leaves no bytes to scan: no more tabs. *)
+fun parse_tabs_rec{n:nat}(content: !BufN(n), cursor: int, ts: Tabs, tab_pane: &Buf >> Buf): Tabs = let
+  val rest = airlock_int(isub(bufn_len(content), cursor))
+in if rest > 0 then parse_tabs_rec_left(rest, content, cursor, ts, tab_pane) else ts end
 
 (* e bounds the quoted entries, c is the cursor; each entry moves it past its closing quote. *)
 fun parse_open_dirs_rec{n,e,c:nat | c <= e; e <= n} .<e-c>. (
@@ -79,11 +81,10 @@ fun parse_open_dirs{n:nat}(content: !BufN(n), open_dirs: &Buf >> Buf): void = le
   val () = buffer_clear(open_dirs)
   val od_pos = find_substr(content, KEY_OPEN_DIRS, 0)
   val m = bufn_len(content)
+  val [p:int] p = airlock_int(od_pos)
 in
-  if ige(od_pos, 0) then let
-    val p = airlock_nat(od_pos)
-  in if p <= m then parse_open_dirs_in(content, m, p, open_dirs) else () end
-  else ()
+  (* p < 0: the key is not in the file, there are no open directories. *)
+  if p >= 0 then (if p <= m then parse_open_dirs_in(content, m, p, open_dirs) else ()) else ()
 end
 
 fun extract_session_side{n:nat}(content: !BufN(n), side_open: &int >> int, sidew: &int >> int): void = let

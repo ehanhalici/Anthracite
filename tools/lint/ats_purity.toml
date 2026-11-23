@@ -252,8 +252,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS017-ATS020 per-file ratchets (module scan lowers them; python3 tools/lint/ats_purity.py --freeze KEY).
 
 [silent_clamps]
-"src/config/private/conf/extract_vault_name.hats" = 3
-"src/config/private/conf/parse_one_tab.hats" = 1
 "src/ui_workspace/application/private/ui/doc_seek_anchor.hats" = 1
 "src/ui_workspace/application/private/ui/ensure_index_step.hats" = 1
 "src/ui_workspace/application/private/ui/fill_dir_vault_or_cwd.hats" = 1
@@ -268,10 +266,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/widgets/private/ui_widgets/fit_bytes.hats" = 4
 
 [airlock_nats]
-"src/config/private/conf/extract_vault_name.hats" = 4
-"src/config/private/conf/keybindings_conf.hats" = 1
-"src/config/private/conf/parse_one_tab.hats" = 2
-"src/config/private/conf/read_file.hats" = 5
 "src/core_runtime/event_loop.dats" = 1
 "src/core_runtime/kernel/arena.dats" = 1
 "src/core_runtime/kernel/workers.dats" = 1

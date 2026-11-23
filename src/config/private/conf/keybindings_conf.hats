@@ -84,7 +84,7 @@ end
 
 fun parse_keybindings_indexed(content: &Buf >> Buf, km: &Buf >> _): void = let
   val () = buf_index_var(content)
-  val () = parse_keybindings_left(airlock_nat(bufn_len(content)), content, 0, km)
+  val () = parse_keybindings_left(bufn_len(content), content, 0, km)
 in buf_unindex_var(content) end
 
 fun load_or_init_keybindings(kpath: !Buf, content: &Buf >> Buf, km: &Buf >> _): void = let
