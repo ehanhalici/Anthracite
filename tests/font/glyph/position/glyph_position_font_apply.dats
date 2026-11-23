@@ -40,7 +40,7 @@ fun check(p: !GlyphPositioned(1),words: string): int = let
     +position_test_values(p,4,0,0,ot_fixture_read16(oracle,12),signed(ot_fixture_read16(oracle,14)))
   val ()=buf_free(oracle)
 in e end
-fun positions(b: !Buf,info: SfntInfo,m: !GlyphMetadata,p: GlyphPositioned(0),errors: &int >> _): GlyphPositioned(0) = let
+fun positions(b: !Buf,info: SfntInfo,m: !GlyphMetadata,p: GlyphPositioned(0),errors: &Nat >> _): GlyphPositioned(0) = let
   val dot=position_font_lookup(b,info,3)
   val p=position_test_take(glyph_position_lookup(b,dot,m,p,position_test_all(),PositionRTL()),5,2,errors)
   val ()=ot_position_lookup_dispose(dot)
@@ -48,30 +48,30 @@ fun positions(b: !Buf,info: SfntInfo,m: !GlyphMetadata,p: GlyphPositioned(0),err
   val p=position_test_take(glyph_position_lookup(b,vowel,m,p,position_test_all(),PositionRTL()),5,1,errors)
   val ()=ot_position_lookup_dispose(vowel)
 in p end
-fun staged(b: !Buf,info: SfntInfo,m: !GlyphMetadata,p: GlyphPositioned(0),errors: &int >> _): GlyphPositioned(0) = let
+fun staged(b: !Buf,info: SfntInfo,m: !GlyphMetadata,p: GlyphPositioned(0),errors: &Nat >> _): GlyphPositioned(0) = let
   val stage=position_font_stage(b,info,m)
   val+ ~PositionStageResult(p,status,applied,matches)=glyph_position_stage_apply(b,stage,m,p,PositionRTL())
-  val ()=if glyph_position_ready(status) andalso ieq(applied,24) andalso ieq(matches,3) then () else errors := iadd(errors,1)
+  val ()=if glyph_position_ready(status) andalso ieq(applied,24) andalso ieq(matches,3) then () else errors := (errors+(1))
   val ()=glyph_position_stage_dispose(stage)
 in p end
 datatype PositionTestPath = PositionPrimitives | PositionStage | PositionSchedule
 fun adjust(path: PositionTestPath,b: !Buf,info: SfntInfo,m: !GlyphMetadata,p: GlyphPositioned(0),
-  errors: &int >> int): GlyphPositioned(0) = case+ path of
+  errors: &Nat >> _): GlyphPositioned(0) = case+ path of
   | PositionPrimitives() => positions(b,info,m,p,errors) | PositionStage() => staged(b,info,m,p,errors)
   | PositionSchedule() => position_font_scheduled(b,info,m,p,errors)
 fun example(path: PositionTestPath,face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),text: !ScalarText,
   m: !GlyphMetadata,ppem: int,oracle: string): int = let
-  val+ SfntFace(b,info)=face var errors: int=0
+  val+ SfntFace(b,info)=face var errors: Nat=0
   val run=nominal_test_arabic_run(face,db,text,joining,errors)
   val p=adjust(path,b,info,m,position_font_initialized(face,glyph_run_position(run),ppem),errors)
   val p=position_test_frozen(glyph_position_finish(p,PositionRTL()),errors)
-  val errors=iadd(errors,check(p,oracle)) val ()=glyph_position_dispose(p)
+  val errors=(errors+(check(p,oracle))) val ()=glyph_position_dispose(p)
 in errors end
-implement position_font_apply(face,db,joining,ppem,oracle) = test_errors_nat(let
+implement position_font_apply(face,db,joining,ppem,oracle) = let
   val+ SfntFace(b,info)=face val m=nominal_test_metadata(b,info)
   val source=nominal_test_bytes("بَب") val text=nominal_test_decode(source)
   val errors=example(PositionPrimitives(),face,db,joining,text,m,ppem,oracle)
     +example(PositionStage(),face,db,joining,text,m,ppem,oracle)
     +example(PositionSchedule(),face,db,joining,text,m,ppem,oracle)
   val ()=glyph_metadata_dispose(m) and ()=scalar_dispose(text) and ()=buf_free(source)
-in errors end)
+in errors end

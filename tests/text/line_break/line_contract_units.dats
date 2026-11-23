@@ -28,29 +28,29 @@ in if n >= 0 then let
   val ()=buf_free(source)
 in result end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 
-fun differences {n,k:nat} .<n>. (n: int(n),map: !LineBreakMapOf(k),want: string,i: int,errors: int): int =
+fun differences {n,k:nat} .<n>. (n: int(n),map: !LineBreakMapOf(k),want: string,i: int,errors: Nat): int =
   if n = 0 then errors else let
     val @(found,boundary)=line_break_opt(map,i)
     val got=if found then line_break_code(boundary) else isub(0,1)
     val expected=isub(c_str_byte(want,i),48)
-  in differences(n-1,map,want,iadd(i,1),iadd(errors,if ieq(got,expected) then 0 else 1)) end
+  in differences(n-1,map,want,iadd(i,1),(errors+test_miss(ieq(got,expected)))) end
 
 fun check(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
   db: !UnicodeDb,s: string,want: string): int = case+ fixture(s) of
   | ~InvalidTextSpan() => 1
   | ~DecodedText(text) => let
     val n=scalar_count(text)
-    val errors: int=case+ line_boundaries(map,width,category,db,text) of
+    val errors: Nat=case+ line_boundaries(map,width,category,db,text) of
       | ~LineBoundariesRejected() => 1
       | ~LineBoundariesMade(actual) => let
           val errors=(let val fuel=airlock_int(iadd(n,1)) in if fuel >= 0 then differences(fuel,actual,want,0,0) else 1 end): int
           val ()=line_breaks_dispose(actual)
         in errors end
     val ()=scalar_dispose(text)
-    val ()=if igt(errors,0) then println!("event=line_contract expected=",want," errors=",iadd(errors,0)) else ()
-  in iadd(errors,if ieq(c_strlen(want),iadd(n,1)) then 0 else 1) end
+    val ()=if igt(errors,0) then println!("event=line_contract expected=",want," errors=",(errors+(0))) else ()
+  in (errors+(if ieq(c_strlen(want),iadd(n,1)) then 0 else 1)) end
 
-implement line_contract_units(map,width,category,db) = test_errors_nat(let
+implement line_contract_units(map,width,category,db) = let
   val baseline=mem_live()
   val a=check(map,width,category,db,"","2")
   val b=check(map,width,category,db,"a\r\nb","00022")
@@ -67,4 +67,4 @@ implement line_contract_units(map,width,category,db) = test_errors_nat(let
   val m=check(map,width,category,db,"Şİ","00002")
   val o=check(map,width,category,db,"🇹🇷🇦🇿","00102")
   val q=check(map,width,category,db,"👩‍💻","0002")
-in iadd(a+b+c+d+e+f+g+h+i+j+k+l+m+o+q,if ieq(mem_live(),baseline) then 0 else 1) end)
+in (a+b+c+d+e+f+g+h+i+j+k+l+m+o+q+test_miss(ieq(mem_live(),baseline))) end

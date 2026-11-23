@@ -29,12 +29,12 @@ fun fixture{c:nat}(count: int(c)): Buf = let
   val ()=buf_append_at(b,g,8,isub(buf_len(g),8))
   val ()=buf_free(g)
 in b end
-implement position_context_stress() = test_errors_nat(let
-  var errors: int=0
+implement position_context_stress() = let
+  var errors: Nat=0
   val b=fixture(2048) val m=position_test_metadata(b) val g=position_context_parse(b,m)
   val p=position_test_take(glyph_position_lookup_graph_lookup(b,g,m,position_test_run("0005",errors),0,
     position_test_all(),PositionLTR()),1,1,errors)
   val checked=position_test_values(p,0,1024,0,32,0)
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in iadd(errors,checked) end)
+in (errors+(checked)) end

@@ -19,13 +19,13 @@ staload "font/opentype/layout/ot_layout_contracts.sats"
 fun checked(b: !Buf,caps: OtGdefCapabilities,expected: int): int =
   if ieq(expected,0) then layout_accept(b,OtSubstitution(),caps)
   else layout_reject(b,ot_fixture_span(b),OtSubstitution(),caps)
-fun flags(raw: int,caps: OtGdefCapabilities,expected: int): int = let
+fun flags(raw: int,caps: OtGdefCapabilities,expected: int): Nat = let
   val b=layout_fixture()
   val ()=ot_fixture_put16(b,134,raw)
   val errors=checked(b,caps,expected)
   val ()=buf_free(b)
 in errors end
-fun filtering(caps: OtGdefCapabilities,expected: int): int = let
+fun filtering(caps: OtGdefCapabilities,expected: int): Nat = let
   val b=layout_fixture()
   val ()=ot_fixture_put16(b,134,16)
   val ()=ot_fixture_put16(b,138,10)
@@ -44,7 +44,7 @@ fun kinds {n:nat} .<n>. (n: int(n),b: !Buf,code: int,acc: int): int =
     val pos: int=if ige(code,1) andalso ile(code,8) then layout_accept(b,OtPositioning(),caps)
       else layout_reject(b,span,OtPositioning(),caps)
   in kinds(n-1,b,iadd(code,1),iadd(acc,iadd(sub,pos))) end
-implement layout_test_flags() = test_errors_nat(let
+implement layout_test_flags() = let
   val absent= @{classes=false,attachments=false,markSets=0}
   val classes= @{classes=true,attachments=false,markSets=0}
   val attached= @{classes=true,attachments=true,markSets=0}
@@ -54,4 +54,4 @@ implement layout_test_flags() = test_errors_nat(let
   val ()=buf_free(b)
 in errors+flags(1,absent,0)+flags(2,absent,1)+flags(2,classes,0)+
   flags(4,absent,1)+flags(8,absent,1)+flags(8,classes,0)+flags(256,classes,1)+
-  flags(256,attached,0)+filtering(absent,1)+filtering(sets,0) end)
+  flags(256,attached,0)+filtering(absent,1)+filtering(sets,0) end

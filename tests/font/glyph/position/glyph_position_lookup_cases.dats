@@ -20,14 +20,14 @@ staload "font/glyph/position/glyph_position_contracts.sats"
 fun cached_position_test_failed(): OtPositionLookup = anth_die_box()
 fun table(b: !Buf): OtPositionLookup = case+ ot_position_lookup_parse(b,position_test_span(b),128) of
   | ~PositionLookupRejected(e) => cached_position_test_failed() | ~PositionLookupAccepted(t) => t
-fun check(words: string): int = let
+fun check(words: string): Nat = let
   val b=position_test_fixture(words,TestBaseClasses()) val t=table(b) and m=position_test_metadata(b)
-  var errors: int=0 val p=position_test_run("0005 0006 0007",errors)
+  var errors: Nat=0 val p=position_test_run("0005 0006 0007",errors)
   val p=position_test_take(glyph_position_lookup(b,t,m,p,position_test_all(),PositionLTR()),3,2,errors)
   val ()=errors := errors+position_test_values(p,0,1024,0,0,0)+position_test_values(p,1,5,0,0,0)+position_test_values(p,2,0,0,0,0)
   val p=position_test_take(glyph_position_lookup(b,t,m,p,position_test_all(),PositionLTR()),3,2,errors)
   val ()=errors := errors+position_test_values(p,0,1024,0,0,0)+position_test_values(p,1,10,0,0,0)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=ot_position_lookup_dispose(t) and ()=buf_free(b)
 in errors end
-implement position_test_lookup_cases() = test_errors_nat(check("0001 0000 0002 000A 0018 0001 0008 0004 0000 0001 0001 0005 0001 0008 0004 0005 0001 0002 0005 0006")
-  +check("0009 0000 0002 000A 0012 0001 0001 0000 0010 0001 0001 0000 0016 0001 0008 0004 0000 0001 0001 0005 0001 0008 0004 0005 0001 0002 0005 0006"))
+implement position_test_lookup_cases() = check("0001 0000 0002 000A 0018 0001 0008 0004 0000 0001 0001 0005 0001 0008 0004 0005 0001 0002 0005 0006")
+  +check("0009 0000 0002 000A 0012 0001 0001 0000 0010 0001 0001 0000 0016 0001 0008 0004 0000 0001 0001 0005 0001 0008 0004 0005 0001 0002 0005 0006")

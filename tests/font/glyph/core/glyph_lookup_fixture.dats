@@ -32,7 +32,7 @@ fun rows{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),expected: !Buf,i: int,acc: in
     val ok=ieq(v.core.glyph,ot_fixture_read16(expected,imul(i,2)))
       andalso ieq(v.core.sourceStart,imul(i,2)) andalso ieq(v.core.sourceEnd,imul(iadd(i,1),2))
       andalso ieq(v.core.scalar,1576) andalso ieq(v.core.cluster,i)
-  in rows(n-1,run,expected,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
-implement lookup_test_glyphs(run,s) = test_errors_nat(let val expected=ot_fixture_words(s)
+  in rows(n-1,run,expected,iadd(i,1),(acc+test_miss(ok))) end
+implement lookup_test_glyphs(run,s) = let val expected=ot_fixture_words(s)
   val errors=rows(6,run,expected,0,0) val ()=buf_free(expected)
-in errors end)
+in errors end

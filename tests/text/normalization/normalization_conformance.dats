@@ -26,7 +26,7 @@ fun test_case(
   val marked = normalization_fixture_mark(columns,mask,state.part)
   val () = normalization_fixture_dispose(columns)
   val balanced = ieq(before,mem_live())
-  val bad = igt(iadd(errors,marked),0) orelse not(balanced)
+  val bad = igt((errors+(marked)),0) orelse not(balanced)
   val () = if bad andalso ilt(state.scores.errors,8) then
     println!("event=normalization_failure case=",state.scores.cases," source_offset=",start," errors=",errors," balanced=",balanced) else ()
   val scores = @{cases=iadd(state.scores.cases,1),errors=iadd(state.scores.errors,if bad then 1 else 0)}

@@ -21,13 +21,13 @@ fun reject(b: !Buf,s: OtSpan,mode: OtContextMode,glyphs: int,lookups: int): int 
   | ~ContextRejected(e) => 0 | ~ContextAccepted(program) => let val ()=ot_context_dispose(program) in 1 end
 fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,mode: OtContextMode,length: int,acc: int): int =
   if n = 0 then acc else cuts(n-1,b,mode,iadd(length,1),iadd(acc,reject(b,@{offset=8,length=length},mode,10,3)))
-fun truncated(which: ContextFixture): int = let
+fun truncated(which: ContextFixture): Nat = let
   val b=context_fixture(which)
   val errors=(case+ nat_ix(isub(buf_len(b),8)) of
     | ~Some_vt(n) => cuts(n,b,context_fixture_mode(which),0,0) | ~None_vt() => 0)
   val ()=buf_free(b)
 in errors end
-fun change(which: ContextFixture,at: int,value: int): int = let
+fun change(which: ContextFixture,at: int,value: int): Nat = let
   val b=context_fixture(which)
   val ()=ot_fixture_put16(b,at,value)
   val errors=reject(b,ot_fixture_span(b),context_fixture_mode(which),10,3)
@@ -42,7 +42,7 @@ fun domains(): int = let
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},ContextPlain(),10,3)
   val ()=buf_free(b)
 in errors end
-fun expanded_position(): int = let
+fun expanded_position(): Nat = let
   val b=context_fixture(PlainCoverage())
   val ()=ot_fixture_put16(b,10,2)
   val substitution=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
@@ -51,11 +51,11 @@ fun expanded_position(): int = let
     | ~ContextRejected(e) => 0 | ~ContextAccepted(p) => let val ()=ot_context_dispose(p) in 1 end
   val ()=buf_free(b)
 in iadd(substitution,positioning) end
-implement context_test_errors() = test_errors_nat(domains()+expanded_position()+
+implement context_test_errors() = domains()+expanded_position()+
   truncated(PlainGlyph())+truncated(PlainClass())+truncated(PlainCoverage())+
   truncated(ChainGlyph())+truncated(ChainClass())+truncated(ChainCoverage())+
   change(PlainGlyph(),0,4)+change(PlainGlyph(),2,0)+change(PlainGlyph(),6,7)+
   change(PlainCoverage(),2,0)+change(PlainCoverage(),6,0)+
   change(PlainCoverage(),12,3)+change(PlainClass(),4,0)+
   change(ChainClass(),4,0)+change(ChainClass(),6,0)+change(ChainClass(),8,0)+
-  change(ChainCoverage(),2,WORD16_MAX_VALUE))
+  change(ChainCoverage(),2,WORD16_MAX_VALUE)

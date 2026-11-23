@@ -1,6 +1,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "support/test_errors.hats"
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
@@ -29,5 +30,5 @@ implement main0() = let
   val errors=if ieq(c_argc(),2) then load(c_argv(1)) else 1
   val balanced=ieq(before,mem_live())
   val ()=println!("event=arabic_join_ownership buf_balanced=",balanced)
-  val result=iadd(errors,if balanced then 0 else 1)
+  val result=(errors+test_miss(balanced))
 in if igt(result,0) then exit(result) else () end

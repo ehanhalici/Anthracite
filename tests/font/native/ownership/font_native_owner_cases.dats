@@ -69,7 +69,7 @@ fun primary_run{kA:nat}{n:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !N
     val stable=resized(f,run) andalso registry(f,assets,a,contexts,first)
       andalso ready(font_native_run_check(f,run))
     val errors=fallback(f,r,assets,a,contexts,second,run)
-    val ()=font_native_run_dispose(run) in if stable then errors else iadd(errors,1) end
+    val ()=font_native_run_dispose(run) in if stable then errors else (errors+(1)) end
 fun primary{kA:nat}{n:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,
   items: !NativeTextItemsOf(n)): int = let val count=native_text_items_count(items)
 in if count >= 2 then primary_run(f,r,assets,a,contexts,items,native_text_items_at(items,0),native_text_items_at(items,1)) else 1 end
@@ -80,4 +80,4 @@ fun cases_in{kA:nat}{n:nat}{c:pos}(r: !Rend,assets: !NativeTextAssets,a: !Native
   val errors=if loaded andalso fb then primary(f,r,assets,a,contexts,items) else 1
   val ()=font_free(f)
 in errors end
-implement native_font_cases(r,assets,a,contexts,items) = test_errors_nat(cases_in(r,assets,a,contexts,items))
+implement native_font_cases(r,assets,a,contexts,items) = cases_in(r,assets,a,contexts,items)

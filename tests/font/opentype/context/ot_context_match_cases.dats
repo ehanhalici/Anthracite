@@ -36,7 +36,7 @@ fun bounded{kind:int}{n:nat}(b: !Buf,p: !OtContextProgram(kind),v: !BufN(n),whic
   val context: int=case+ context_fixture_mode(which) of | ContextPlain() => 0 | ContextChained() => 2
   val valid=not(short.matched) andalso not(negative.matched) andalso not(beyond.matched)
     andalso ieq(limits.input,2) andalso ieq(limits.back,context) andalso ieq(limits.look,context)
-in iadd(actions(b,exact),if valid then 0 else 1) end
+in (actions(b,exact)+test_miss(valid)) end
 fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),which: ContextFixture): int = let
   val v=input()
   val bounded_errors=bounded(b,p,v,which)
@@ -48,17 +48,17 @@ fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),which: ContextFixture):
   val changed=ot_context_match(b,p,v,6,2)
   val expected=context_fixture_classes(which)
   val ()=bufn_free(v)
-in iadd(bounded_errors,iadd(actions(b,r),if not(boundary.matched) andalso not(before.matched) andalso not(miss.matched)
-  andalso (changed.matched = expected) then 0 else 1)) end
+in iadd(bounded_errors,(actions(b,r)+test_miss(not(boundary.matched) andalso not(before.matched) andalso not(miss.matched)
+  andalso (changed.matched = expected)))) end
 fun parsed{kind:int}(b: !Buf,which: ContextFixture,domain: OtLayoutDomain(kind)): int =
   case+ ot_context_parse(b,ot_fixture_span(b),10,3,domain,context_fixture_mode(which)) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
     val errors=queried(b,p,which) val ()=ot_context_dispose(p)
   in errors end
-fun check(which: ContextFixture): int = let
+fun check(which: ContextFixture): Nat = let
   val b=context_fixture(which)
   val errors=parsed(b,which,OtSubstitution())+parsed(b,which,OtPositioning())
   val ()=buf_free(b)
 in errors end
-implement context_test_match() = test_errors_nat(check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())+
-  check(ChainGlyph())+check(ChainClass())+check(ChainCoverage()))
+implement context_test_match() = check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())+
+  check(ChainGlyph())+check(ChainClass())+check(ChainCoverage())

@@ -43,8 +43,8 @@ fun table(b: !Buf,info: SfntInfo,base: int,mark: int,expected: GdefGlyphKind): i
 fun face(face: !SfntFace,base: int,mark: int,expected: GdefGlyphKind): int = let val+ SfntFace(b,info)=face in
   table(b,info,base,mark,expected) end
 
-implement gdef_test_font(path,base,mark,expected) = test_errors_nat(case+ sfnt_open(path) of
+implement gdef_test_font(path,base,mark,expected) = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(font) => let
     val errors=face(font,base,mark,expected)
     val ()=sfnt_dispose(font)
-  in errors end)
+  in errors end

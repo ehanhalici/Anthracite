@@ -68,7 +68,7 @@ fun gdef(b: !Buf,info: SfntInfo,font: LayoutTestFont): int = case+ sfnt_table(b,
   | ~HasSfntTable(s) => case+ gdef_header_parse(b,s) of
     | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => classes(b,info,h,font)
 fun face(face: !SfntFace,font: LayoutTestFont): int = let val+ SfntFace(b,info)=face in gdef(b,info,font) end
-implement layout_test_font(path,font) = test_errors_nat(case+ sfnt_open(path) of
+implement layout_test_font(path,font) = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors=face(f,font) val ()=sfnt_dispose(f)
-  in errors end)
+  in errors end

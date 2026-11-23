@@ -15,7 +15,7 @@ fun append(arena: &GlyphContextArena >> GlyphContextArena): int = let var remain
   val ok=reverse_pass_ready(a.status) andalso reverse_pass_ready(c.status)
     andalso reverse_pass_ready(first.status) andalso reverse_pass_ready(second.status) andalso rejected(overflow.status) andalso rejected(badIndex.status) andalso rejected(limited.status)
 in if ok then 0 else 1 end
-fun reference(arena: &GlyphContextArena >> GlyphContextArena): int = let var errors: int=0 and remaining: int=32
+fun reference(arena: &GlyphContextArena >> GlyphContextArena): int = let var errors: Nat=0 and remaining: int=32
   val r=reverse_pass_run(2,errors)
   val+ GlyphRun(phase,meta,s)=r
   val bad=glyph_context_arena_rebase(arena,@{head=0,tail=1,count=SIGNED_INT_MAX_VALUE},s,meta,@{node=0,first=0,added=0},remaining)
@@ -23,12 +23,12 @@ fun reference(arena: &GlyphContextArena >> GlyphContextArena): int = let var err
   val linked=glyph_context_arena_link(arena,1,0)
   val cycle=glyph_context_arena_rebase(arena,@{head=0,tail=1,count=2},s,meta,@{node=0,first=0,added=0},remaining)
   val ()=glyph_run_dispose(r)
-in iadd(errors,if linked andalso rejected(bad.status) andalso rejected(insert.status) andalso rejected(cycle.status) then 0 else 1) end
-implement context_arena_rejections() = test_errors_nat(let var arena: GlyphContextArena=glyph_context_arena_make(2)
+in (errors+test_miss(linked andalso rejected(bad.status) andalso rejected(insert.status) andalso rejected(cycle.status))) end
+implement context_arena_rejections() = let var arena: GlyphContextArena=glyph_context_arena_make(2)
   val errors=append(arena)+reference(arena)
   val ()=glyph_context_arena_reset(arena)
   var remaining: int=1
   val first=glyph_context_arena_append(arena,9,remaining)
   val reset=reverse_pass_ready(first.status) andalso ieq(first.id,0) andalso ieq(remaining,0)
   val ()=glyph_context_arena_dispose(arena)
-in iadd(errors,if reset then 0 else 1) end)
+in (errors+test_miss(reset)) end

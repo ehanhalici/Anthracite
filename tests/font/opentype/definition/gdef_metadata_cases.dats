@@ -40,21 +40,21 @@ fun absent_classes(b: !Buf,h: GdefHeaderInfo): int = case+ gdef_classes_parse(b,
   | ~GdefClassAccepted(m) => if m.defined orelse m.attachmentDefined then 1 else
     if ieq(kind_code(gdef_glyph_kind(b,m,0)),0) andalso ieq(gdef_mark_attachment(b,m,1),0) then 0 else 1
 
-fun absent(s: string): int = let
+fun absent(s: string): Nat = let
   val b=ot_fixture_words(s)
   val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => absent_classes(b,h)
   val ()=buf_free(b)
 in errors end
 
-fun reject(s: string): int = let
+fun reject(s: string): Nat = let
   val b=ot_fixture_words(s)
   val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 0 | ~GdefHeaderAccepted(h) => 1
   val ()=buf_free(b)
 in errors end
 
-fun malformed_class(): int = let
+fun malformed_class(): Nat = let
   val b=ot_fixture_words("0001 0000 000C 0000 0000 0000 0001 0001 0001 0005")
   val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1
@@ -63,7 +63,7 @@ fun malformed_class(): int = let
   val ()=buf_free(b)
 in errors end
 
-implement gdef_test_metadata() = test_errors_nat(
+implement gdef_test_metadata() = 
   valid_metadata()+malformed_class()+
   absent("0001 0000 0000 0000 0000 0000")+
   absent("0001 0002 0000 0000 0000 0000 0000")+
@@ -73,4 +73,4 @@ implement gdef_test_metadata() = test_errors_nat(
   reject("0001 0003 0000 0000 0000 0000 0000")+
   reject("0001 0000 0002 0000 0000 0000")+
   reject("0001 0000 FFFF 0000 0000 0000")+
-  reject("0001 0003 0000 0000 0000 0000 0000 8000 0000"))
+  reject("0001 0003 0000 0000 0000 0000 0000 8000 0000")

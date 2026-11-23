@@ -12,5 +12,5 @@ implement substitution_engine_take(result,expected,errors) = let
   val ()=if reverse_pass_ready(status) andalso ieq(expected,matches) then () else let
     val ()=println!("event=substitution_test expected_matches=",expected," actual_matches=",matches,
       " ready=",reverse_pass_ready(status))
-  in errors := iadd(errors,1) end
+  in errors := (errors+(1)) end
 in run end

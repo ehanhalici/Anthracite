@@ -29,7 +29,7 @@ in iadd(if different then 1 else 0,changed(left-1,b,bg,i+1)) end
 (* A negative pixel count yields no ink, which the caller counts as an error. *)
 fun changed_checked{c,d:nat}(count: int,b: !BufN(c),bg: !BufN(d)): int = let
   val n=airlock_int(count) in if n >= 0 then changed(n,b,bg,0) else 0 end
-fun reference(f: !Font,r: !Rend,g: gmet,errors: &int >> _): Buf = let
+fun reference(f: !Font,r: !Rend,g: gmet,errors: &Nat >> _): Buf = let
   val b=buf_make(imul(imul(g.bw,g.bh),4))
   val background=buf_make(4)
   val ()=rend_begin(r,640,480) and ()=font_gl_read_pixels(background,1,1)
@@ -40,7 +40,7 @@ fun reference(f: !Font,r: !Rend,g: gmet,errors: &int >> _): Buf = let
   val ()=if igt(ink,0) then () else errors := errors+1
   val ()=bufn_free(bgi)
 in buf_index_close(bi) end
-fun overflow(f: !Font,r: !Rend,g: gmet,errors: &int >> _): Buf = let
+fun overflow(f: !Font,r: !Rend,g: gmet,errors: &Nat >> _): Buf = let
   val b=buf_make(imul(imul(g.bw,g.bh),4))
   val ()=rend_begin(r,640,480) and ()=draw(f,r,g)
   val ()=font_set_pen_x(f,font_atlas_w(f)-1) and ()=font_set_pen_y(f,font_atlas_h(f)-1) and ()=font_set_row_h(f,1)
@@ -50,10 +50,10 @@ fun overflow(f: !Font,r: !Rend,g: gmet,errors: &int >> _): Buf = let
 in b end
 fun compare{c,d,n,i:nat} .<n>. (left: int(n),a: !BufN(c),b: !BufN(d),i: int(i),acc: int): int = if left = 0 then acc else
   if i < bufn_capacity(a) then (if i < bufn_capacity(b) then
-    compare(left-1,a,b,i+1,iadd(acc,if ieq(bufn_get(a,i),bufn_get(b,i)) then 0 else 1)) else iadd(acc,1)) else iadd(acc,1)
-implement id_test_atlas(r,path) = test_errors_nat(let
+    compare(left-1,a,b,i+1,(acc+test_miss(ieq(bufn_get(a,i),bufn_get(b,i))))) else iadd(acc,1)) else iadd(acc,1)
+implement id_test_atlas(r,path) = let
   val f=font_open() val loaded=font_use_file(f,path)
-  var errors: int=0
+  var errors: Nat=0
   val g=id_test_read(f,r,GlyphPrimaryFace(),cmap_gid(f,65),errors)
   val expected=reference(f,r,g,errors) and actual=overflow(f,r,g,errors)
   val ei=buf_index_open(expected) and ai=buf_index_open(actual)
@@ -61,4 +61,4 @@ implement id_test_atlas(r,path) = test_errors_nat(let
   val ()=if loaded andalso igt(g.bw,0) andalso igt(g.bh,0) then () else errors := errors+1
   val ()=bufn_free(ei) and ()=bufn_free(ai)
   val ()=rend_flush(r) and ()=font_free(f)
-in errors end)
+in errors end

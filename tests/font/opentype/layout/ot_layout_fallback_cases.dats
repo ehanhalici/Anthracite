@@ -47,17 +47,17 @@ fun parsed(b: !Buf,which: FallbackCase): int =
   | ~LayoutRejected(e) => 1 | ~LayoutAccepted(t) => let
     val errors=request(b,t,which) val ()=ot_layout_dispose(t)
   in errors end
-fun check(which: FallbackCase): int = let
+fun check(which: FallbackCase): Nat = let
   val b=layout_fixture()
   val ()=modify(b,which)
   val errors=parsed(b,which)
   val ()=buf_free(b)
 in errors end
-fun duplicate_script(): int = let
+fun duplicate_script(): Nat = let
   val b=layout_fixture()
   val ()=ot_fixture_put16(b,18,17478)
   val ()=ot_fixture_put16(b,20,19540)
   val errors=layout_reject(b,ot_fixture_span(b),OtSubstitution(),@{classes=false,attachments=false,markSets=0})
   val ()=buf_free(b)
 in errors end
-implement layout_test_fallback() = test_errors_nat(check(NamedOnly())+check(MissingDflt())+check(SharedDflt())+duplicate_script())
+implement layout_test_fallback() = check(NamedOnly())+check(MissingDflt())+check(SharedDflt())+duplicate_script()

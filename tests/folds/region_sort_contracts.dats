@@ -44,7 +44,7 @@ in if ident >= 0 then (if ident < bufn_capacity(seen) then let
     andalso ieq(bufn_get32(b, FR_ENTRY_WORDS*index + FR_END), ident + 1)
     andalso ieq(bufn_get32(b, FR_ENTRY_WORDS*index + FR_KIND), imod(ident, 3)) end else false) else false end
 
-fun verify{c,o,s,n,i:nat} .<n>. (left: int(n), b: !BufN(c), original: !BufN(o), seen: !BufN(s), index: int(i), count: int, errors: int): int =
+fun verify{c,o,s,n,i:nat} .<n>. (left: int(n), b: !BufN(c), original: !BufN(o), seen: !BufN(s), index: int(i), count: int, errors: Nat): int =
   if left > 0 then
     (if 16*index+16 <= bufn_capacity(b) then let
       val owner = bufn_get32(b, FR_ENTRY_WORDS*index + FR_OWNER)
@@ -52,8 +52,8 @@ fun verify{c,o,s,n,i:nat} .<n>. (left: int(n), b: !BufN(c), original: !BufN(o), 
       val sorted = ordered(b, index, owner, identity)
       val record = record_ok(b, original, seen, index, identity, owner, count)
       val error = if sorted andalso record then 0 else 1
-    in verify(left-1, b, original, seen, index+1, count, iadd(errors, error)) end
-    else verify(left-1, b, original, seen, index+1, count, iadd(errors, 1)))
+    in verify(left-1, b, original, seen, index+1, count, (errors+( error))) end
+    else verify(left-1, b, original, seen, index+1, count, (errors+( 1))))
   else errors
 
 fun verify_checked{c,o,s:nat}(count: int, b: !BufN(c), original: !BufN(o), seen: !BufN(s)): int = let val n=airlock_int(count) in
@@ -88,7 +88,7 @@ fun run_case(count: int, code: int): int = let
       val errors = check_sorted(b, count)
       val () = buf_free(b)
     in errors end
-in iadd(errors, if ieq(before, mem_live()) then 0 else 1) end
+in (errors+( if ieq(before, mem_live()) then 0 else 1)) end
 
 fun exhaustive{n:nat} .<n>. (left: int(n), code: int,acc: int): int =
   if left > 0 then exhaustive(left-1, iadd(code, 1),iadd(acc,run_case(8, code))) else acc

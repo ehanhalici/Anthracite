@@ -26,10 +26,10 @@ in b end
 fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposPairs,i: int,acc: int): int =
   if n = 0 then acc else let val r=gpos_pair_query(b,t,0,i)
     val ok=r.matched andalso ieq(r.first.units.xAdvance,0) andalso ieq(r.second.units.xAdvance,0)
-  in queries(n-1,b,t,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
-implement gpos_pair_test_stress() = test_errors_nat(let val b=fixture()
+  in queries(n-1,b,t,iadd(i,1),(acc+test_miss(ok))) end
+implement gpos_pair_test_stress() = let val b=fixture()
   val errors=case+ gpos_pair_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
     | ~PairRejected(e) => 1 | ~PairAccepted(t) => let
       val errors=queries(WORD16_MAX_VALUE,b,t,0,0) val ()=gpos_pair_dispose(t) in errors end
   val ()=buf_free(b)
-in errors end)
+in errors end

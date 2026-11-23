@@ -15,4 +15,4 @@ implement main0() = let val before=mem_live()
   val errors=cases()
   val owned=owned(before)
   val ()=println!("event=arabic_marks_ownership buf_errors=",owned)
-in if igt(iadd(errors,owned),0) then exit(1) else () end
+in if igt((errors+(owned)),0) then exit(1) else () end

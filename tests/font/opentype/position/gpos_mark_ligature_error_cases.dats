@@ -24,7 +24,7 @@ fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int,acc: int): int =
 (* A fixture shorter than its 8-byte header is itself a test fault: counted as one error, never clamped. *)
 fun truncations(b: !Buf): int = let val n=airlock_int(isub(buf_len(b),8)) in
   if n >= 0 then cuts(n,b,0,0) else 1 end
-fun change(at: int,value: int): int = let val b=mark_ligature_fixture()
+fun change(at: int,value: int): Nat = let val b=mark_ligature_fixture()
   val ()=ot_fixture_put16(b,at,value)
   val errors=reject(b,ot_fixture_span(b),10)
   val ()=if igt(errors,0) then println!("event=mark_ligature_mutation field=",at," value=",value," expected_rejected=false") else ()
@@ -36,7 +36,7 @@ fun domains(): int = let val b=mark_ligature_fixture()
     truncations(b)
   val ()=buf_free(b)
 in errors end
-fun empty_component(): int = let val b=mark_ligature_fixture()
+fun empty_component(): Nat = let val b=mark_ligature_fixture()
   val ()=ot_fixture_put16(b,56,0)
   val errors=case+ gpos_mark_ligature_parse(b,ot_fixture_span(b),10) of
     | ~MarkLigatureRejected(e) => 1 | ~MarkLigatureAccepted(t) => let
@@ -45,7 +45,7 @@ fun empty_component(): int = let val b=mark_ligature_fixture()
     in if r.matched then 1 else 0 end
   val ()=buf_free(b)
 in errors end
-implement mark_ligature_test_errors() = test_errors_nat(domains()+empty_component()+
+implement mark_ligature_test_errors() = domains()+empty_component()+
   change(0,2)+change(2,0)+change(4,10)+change(6,0)+change(8,0)+change(10,0)+
   change(28,1)+change(30,2)+change(32,0)+change(36,0)+change(50,1)+
-  change(52,0)+change(54,4)+change(56,WORD16_MAX_VALUE)+change(58,8)+change(60,WORD16_MAX_VALUE)+change(84,WORD16_MAX_VALUE))
+  change(52,0)+change(54,4)+change(56,WORD16_MAX_VALUE)+change(58,8)+change(60,WORD16_MAX_VALUE)+change(84,WORD16_MAX_VALUE)

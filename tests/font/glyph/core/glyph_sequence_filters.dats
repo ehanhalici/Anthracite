@@ -30,11 +30,11 @@ in b end
 fun filter_table_failed(): OtSequenceLookup(2) = anth_die_box()
 fun table(b: !Buf): OtSequenceLookup(2) = case+ ot_sequence_lookup_parse(b,@{offset=68,length=isub(buf_len(b),68)},128,GsubMultiple()) of
   | ~SequenceLookupRejected(e) => filter_table_failed() | ~SequenceLookupAccepted(t) => t
-fun seed{n:nat} .<n>. (left: int(n),run: GlyphRun(1),i: int,errors: &int >> _): GlyphRun(1) =
+fun seed{n:nat} .<n>. (left: int(n),run: GlyphRun(1),i: int,errors: &Nat >> _): GlyphRun(1) =
   if left = 0 then run else seed(left-1,
     run_test_take(glyph_run_single(run,i,iadd(10,i)),run_test_updated,errors),iadd(i,1),errors)
 fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),read_bits: int,i: int,newId: int,node: int,previous: int,acc: int): int =
-  if left = 0 then iadd(acc, (if ieq(node,~1) then 0 else 1)) else let
+  if left = 0 then (acc+test_miss(ieq(node,~1))) else let
     val matched=ine(imod(read_bits,2),0)
     val first=glyph_run_query(run,i) and second=glyph_run_query(run,newId)
     val a=seq_test_core(run,i,if matched then 20 else iadd(10,i),i)
@@ -44,10 +44,10 @@ fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),read_bits: int,i: int,newI
     val next=if matched then second.links.next else first.links.next
     val prev=if matched then newId else i
   in rows(left-1,run,idiv(read_bits,2),iadd(i,1),
-    iadd(newId,if matched then 1 else 0),next,prev,iadd(acc,iadd(iadd(a,c),if linked then 0 else 1))) end
-fun one(flags: int,read_bits: int,matches: int,selection: GlyphSelection): int = let
+    (newId+test_miss(~(matched))),next,prev,iadd(acc,(iadd(a,c)+test_miss(linked)))) end
+fun one(flags: int,read_bits: int,matches: int,selection: GlyphSelection): Nat = let
   val b=fixture(flags) val m=lookup_test_metadata(b,3,128) and t=table(b)
-  var errors: int=0
+  var errors: Nat=0
   val input=seed(6,seq_test_nominal(128,10,6,errors),0,errors)
   val run=pass_test_take(glyph_pass_multiple(b,t,m,input,selection),6,matches,errors)
   val ()=errors := errors+rows(6,run,read_bits,0,6,0,~1,0)
@@ -55,8 +55,8 @@ fun one(flags: int,read_bits: int,matches: int,selection: GlyphSelection): int =
   val ()=if ieq(meta.used,iadd(6,matches)) andalso ieq(meta.live,meta.used) then () else errors := errors+1
   val ()=glyph_run_dispose(run) and ()=ot_sequence_lookup_dispose(t) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end
-implement seq_test_filters() = test_errors_nat(let val all: GlyphSelection= @{kind=GlyphAll(),mask=0u} in
+implement seq_test_filters() = let val all: GlyphSelection= @{kind=GlyphAll(),mask=0u} in
   one(0,63,6,all)+one(2,62,5,all)+one(4,61,5,all)+one(8,27,4,all)+one(14,24,2,all)
     +one(256,31,5,all)+one(16,31,5,all)+one(528,31,5,all)+one(536,27,4,all)
     +one(8,10,2,@{kind=GlyphMasked(),mask=2u})
-end)
+end

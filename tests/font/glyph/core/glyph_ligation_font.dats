@@ -24,18 +24,18 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 fun ligation_font_run_failed(): GlyphRun(1) = anth_die_box()
-fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),o: !Buf,at: int,i: int,errors: &int >> _): GlyphRun(0) =
+fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),o: !Buf,at: int,i: int,errors: &Nat >> _): GlyphRun(0) =
   if left = 0 then run else let
     val seed: GlyphSeed= @{glyph=ot_fixture_read16(o,iadd(at,imul(i,2))),scalar=1576,sourceStart=imul(i,2),
       sourceEnd=imul(iadd(i,1),2),cluster=i,mask=1u}
     val next=run_test_take(glyph_run_append(run,seed),run_test_updated,errors)
   in append(left-1,next,o,at,iadd(i,1),errors) end
-fun run(glyphs: int,o: !Buf,at: int,count: int,errors: &int >> _): GlyphRun(1) = let val n=airlock_int(count) in if n >= 0 then
+fun run(glyphs: int,o: !Buf,at: int,count: int,errors: &Nat >> _): GlyphRun(1) = let val n=airlock_int(count) in if n >= 0 then
   (case+ glyph_run_make(3,glyphs,imul(count,2),count) of | ~GlyphRunRejected(e) => ligation_font_run_failed()
   | ~GlyphRunCreated(r) => glyph_run_substitute(append(n,r,o,at,0,errors)))
   else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in ligation_font_run_failed() end end
 fun applied(b: !Buf,t: !OtLigationLookup,m: !GlyphMetadata,glyphs: int,o: !Buf,at: int): int = let
-  var errors: int=0
+  var errors: Nat=0
   val count=ot_fixture_read16(o,iadd(at,4)) and expected=ot_fixture_read16(o,iadd(at,2))
   val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_ligation(b,t,m,run(glyphs,o,iadd(at,6),count,errors),@{kind=GlyphAll(),mask=0u})
   val v=glyph_run_query(r,0) and meta=glyph_run_meta(r)
@@ -43,7 +43,7 @@ fun applied(b: !Buf,t: !OtLigationLookup,m: !GlyphMetadata,glyphs: int,o: !Buf,a
   val ok=ready andalso ieq(matches,1) andalso ieq(meta.live,1) andalso ieq(v.core.glyph,expected)
     andalso ieq(v.core.sourceStart,0) andalso ieq(v.core.sourceEnd,imul(count,2)) andalso ieq(v.core.cluster,0)
   val ()=glyph_run_dispose(r)
-in iadd(errors,if ok then 0 else 1) end
+in (errors+test_miss(ok)) end
 fun row(b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,o: !Buf,at: int): int = let
   val child=ot_lookup_span(b,h,ot_fixture_read16(o,at))
 in case+ child.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() =>
@@ -63,8 +63,8 @@ fun checked(b: !Buf,info: SfntInfo,h: OtLayoutInfo,s: string): int = case+ glyph
 fun face(f: !SfntFace,s: string): int = let val+ SfntFace(b,info)=f in case+ sfnt_table(b,info.tables,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(span) => case+ ot_layout_header_parse(b,span) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) => checked(b,info,h,s) end
-fun font(path: string,s: string): int = case+ sfnt_open(path) of | ~RejectedSfnt(e) => 1
+fun font(path: string,s: string): Nat = case+ sfnt_open(path) of | ~RejectedSfnt(e) => 1
   | ~LoadedSfnt(f) => let val errors=face(f,s) val ()=sfnt_dispose(f) in errors end
-implement ligation_test_fonts(latin,arabic) = test_errors_nat(
+implement ligation_test_fonts(latin,arabic) = 
   font(latin,"0003 0006 0CB6 0002 0C9A 0C49 0007 0CB4 0002 0C9A 0C43 0008 0BE3 0002 0049 004F")
-    +font(arabic,"0004 0005 0175 0002 0174 017E 000D 0131 0002 006B 012F 0027 00ED 0005 0008 0046 0044 0176 0051 0028 00EE 0003 0046 0044 0051"))
+    +font(arabic,"0004 0005 0175 0002 0174 017E 000D 0131 0002 006B 012F 0027 00ED 0005 0008 0046 0044 0176 0051 0028 00EE 0003 0046 0044 0051")

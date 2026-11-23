@@ -52,8 +52,8 @@ in case+ native_shape_cache_parse(b,info,2) of | ~NativeCacheRejected(e) => 1 | 
       | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(assets,a,latin,lc,arabic,ac)
     val joined=pipeline_joined_case(assets,arabic,ac)
     val ()=buf_free(bytes) and ()=native_shape_cache_dispose(ac)
-  in iadd(errors,joined) end end
-implement pipeline_shape_cases(assets,latin,arabic) = test_errors_nat(let val+ SfntFace(b,info)=latin
+  in (errors+(joined)) end end
+implement pipeline_shape_cases(assets,latin,arabic) = let val+ SfntFace(b,info)=latin
 in case+ native_shape_cache_parse(b,info,1) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(lc) => let
     val errors=cached(assets,latin,lc,arabic) val ()=native_shape_cache_dispose(lc)
-  in errors end end)
+  in errors end end

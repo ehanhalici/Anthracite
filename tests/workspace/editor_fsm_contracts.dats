@@ -152,7 +152,7 @@ implement main0() = let
     iadd((let val n=airlock_int(boundaries) in if n >= 0 then payload_boundaries(n,0,0) else 1 end),
       iadd((let val n=airlock_int(modal) in if n >= 0 then modal_payloads(n,0,0) else 1 end),check_modal_variants())))
   val leak=if ieq(before,mem_live()) then 0 else 1
-  val total=iadd(errors,leak)
+  val total=(errors+(leak))
   val ()=println!("event=editor_fsm_contracts transitions=",cases," repetitions=",MATRIX_REPETITIONS,
     " payload_boundaries=",boundaries," modal_transitions=",modal," errors=",total)
 in if igt(total,0) then exit(1) else () end

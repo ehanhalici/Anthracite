@@ -94,7 +94,7 @@ fun test_layout_records(): int = let
   val ()=layout_mark_dirty(b,1,3)
   val dirty=ieq(layout_dirty_first(b),1) andalso ieq(layout_dirty_last(b),4)
   val ()=layout_dispose(b)
-in iadd(errors,check(node andalso cache andalso rejected andalso dirty)) end
+in (errors+(check(node andalso cache andalso rejected andalso dirty))) end
 
 (* A record id of the test is parsed like any stored id; a miss reads as ~1 (never a stored value here). *)
 fun file_word{n:nat}(files: !IxFilesOf(n),fid: int,field: natLt(8)): int =

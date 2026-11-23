@@ -52,7 +52,7 @@ fun multiple(b: !Buf): int = case+ gsub_sequences_parse(b,ot_fixture_span(b),8,G
   in errors end
 fun empty_set(): int = let
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0000")
-  val errors: int=case+ gsub_sequences_parse(b,ot_fixture_span(b),1,GsubAlternate()) of
+  val errors: Nat=case+ gsub_sequences_parse(b,ot_fixture_span(b),1,GsubAlternate()) of
     | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
       val v=gsub_sequences_query(b,t,0)
       val r=gsub_alternate_select(b,t,0,1)
@@ -61,11 +61,11 @@ fun empty_set(): int = let
     in if ok then 0 else 1 end
   val ()=buf_free(b)
 in errors end
-implement sequence_test_formats() = test_errors_nat(let
+implement sequence_test_formats() = let
   val b=sequence_fixture()
   val errors=multiple(b)+alternatives(b)+empty_set()
   val ()=buf_free(b)
   val r=ot_fixture_words("0001 000A 0002 001A 0022 0002 0002 0002 0002 0000 0005 0005 0001 0003 0007 0000 0007 0001 0004")
   val ranges=multiple(r)+alternatives(r)
   val ()=buf_free(r)
-in errors+ranges end)
+in errors+ranges end

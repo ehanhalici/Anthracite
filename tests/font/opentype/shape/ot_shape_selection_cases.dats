@@ -27,7 +27,7 @@ fun rejected(m: !GlyphMetadata): int = let
     | ~ShapeRejected(e) => 0 | ~ShapeAccepted(s) => let val ()=ot_shape_schedule_dispose(s) in 1 end
   val ()=ot_layout_dispose(t) and ()=buf_free(b)
 in errors end
-implement shape_test_cases() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement shape_test_cases() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=schedule(m,WORD16_MAX_VALUE)+schedule(m,0)+schedule(m,1)+rejected(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end)
+in errors end

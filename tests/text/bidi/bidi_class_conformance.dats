@@ -21,7 +21,7 @@ fun line_kind_of(source: !Buf, start: int, finish: int): TestLine =
   in if text_token_is(source,start,colon,"@Levels") then LevelLine()
     else if text_token_is(source,start,colon,"@Reorder") then OrderLine() else IgnoredLine() end
 
-fun record_failure(scores: Scores, errors: int, before: int, source_offset: int, direction: ParagraphDirection): Scores = let
+fun record_failure(scores: Scores, errors: Nat, before: int, source_offset: int, direction: ParagraphDirection): Scores = let
   val balanced = ieq(before,mem_live())
   val bad = igt(errors,0) orelse not(balanced)
   val () = if bad andalso ilt(scores.errors,8) then

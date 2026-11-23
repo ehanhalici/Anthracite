@@ -24,7 +24,7 @@ in if r.matched andalso ieq(r.markClass,class) andalso ieq(r.target.anchor.x,x)
 fun missing {kind:int}(b: !Buf,t: !GposMarkMatrix(kind),mark: int,target: int): int = let
   val r=gpos_mark_matrix_query(b,t,mark,target)
 in if r.matched then 1 else 0 end
-fun check {kind:int}(domain: GposMarkMatrixDomain(kind)): int = let val b=mark_matrix_fixture()
+fun check {kind:int}(domain: GposMarkMatrixDomain(kind)): Nat = let val b=mark_matrix_fixture()
   val errors=case+ gpos_mark_matrix_parse(b,ot_fixture_span(b),10,domain) of
     | ~MarkMatrixRejected(e) => 1 | ~MarkMatrixAccepted(t) => let
       val errors=sample(b,t,7,5,0,100,200)+sample(b,t,8,5,1,300,400)+sample(b,t,8,6,1,500,600)+
@@ -33,4 +33,4 @@ fun check {kind:int}(domain: GposMarkMatrixDomain(kind)): int = let val b=mark_m
     in errors end
   val ()=buf_free(b)
 in errors end
-implement mark_matrix_test_matches() = test_errors_nat(check(MarkToBase())+check(MarkToMark()))
+implement mark_matrix_test_matches() = check(MarkToBase())+check(MarkToMark())

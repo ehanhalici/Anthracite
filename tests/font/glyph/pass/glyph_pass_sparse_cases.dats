@@ -14,7 +14,7 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
-fun sparse(errors: &int >> _): GlyphRun(1) = let
+fun sparse(errors: &Nat >> _): GlyphRun(1) = let
   val outputs=run_test_outputs(20,21)
   val expanded=run_test_take(glyph_run_multiple(pass_test_run(4),0,outputs,2),run_test_updated,errors)
   val nodes=run_test_nodes(1,3)
@@ -33,9 +33,9 @@ fun inspect(run: !GlyphRun(1)): int = let
     andalso ieq(c.core.sourceStart,2) andalso ieq(c.core.sourceEnd,8) andalso ieq(c.core.cluster,1)
     andalso ieq(b.links.next,1) andalso ieq(d.links.next,~1)
 in if ok then 0 else 1 end
-implement pass_test_sparse() = test_errors_nat(let
+implement pass_test_sparse() = let
   val b=ot_fixture_words("0001 0006 0001 0002 0001 000A 0019 0000")
-  val errors: int=case+ gsub_single_parse(b,ot_fixture_span(b),128) of
+  val errors: Nat=case+ gsub_single_parse(b,ot_fixture_span(b),128) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
     var e: int=0
     val run=pass_test_take(glyph_pass_single(b,t,sparse(e),@{kind=GlyphAll(),mask=0u}),4,4,e)
@@ -43,4 +43,4 @@ implement pass_test_sparse() = test_errors_nat(let
     val ()=glyph_run_dispose(run) and ()=gsub_single_dispose(t)
   in e+extra end
   val ()=buf_free(b)
-in errors end)
+in errors end

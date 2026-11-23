@@ -14,10 +14,10 @@ fun check{n:nat} .<n>. (left: int(n),text: !ScalarText,index: int,acc: int): int
     val cp=if ieq(index,0) then 1576 else if ieq(index,32769) then 1617 else if ieq(index,32770) then 1614 else 1620
     val original=if ieq(index,0) then 0 else if ieq(index,32769) then 32770 else if ieq(index,32770) then 1 else iadd(index,1)
     val ok=scalar_value_is(text,index,cp) andalso scalar_start_is(text,index,imul(original,4))
-  in check(left-1,text,iadd(index,1),iadd(acc,if ok then 0 else 1)) end
-implement marks_test_stress(data,mcm) = test_errors_nat(let val before=mem_live() val text=source()
+  in check(left-1,text,iadd(index,1),(acc+test_miss(ok))) end
+implement marks_test_stress(data,mcm) = let val before=mem_live() val text=source()
   val errors=case+ arabic_marks_apply(data,mcm,text) of | ~ArabicMarksRejected(e) => 1
     | ~ArabicMarksReady(result) => let val errors=check(32771,result,0,0)
       val ()=scalar_dispose(result) in errors end
   val ()=scalar_dispose(text)
-in iadd(errors,if ieq(before,mem_live()) then 0 else 1) end)
+in (errors+(if ieq(before,mem_live()) then 0 else 1)) end

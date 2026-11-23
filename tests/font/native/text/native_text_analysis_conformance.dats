@@ -52,4 +52,4 @@ fun cases(): int = if ine(c_argc(),3) then 1 else
 fun ownership(before: int): int = if ieq(before,mem_live()) then 0 else 1
 implement main0() = let val before=mem_live() val errors=cases() val owned=ownership(before)
   val ()=println!("event=native_text_analysis errors=",errors," buf_errors=",owned)
-in if igt(iadd(errors,owned),0) then exit(1) else () end
+in if igt((errors+(owned)),0) then exit(1) else () end

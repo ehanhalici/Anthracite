@@ -26,7 +26,7 @@ fun target {kind:int}(b: !Buf,domain: OtLayoutDomain(kind),expected: int): int =
 fun reject {kind:int}(b: !Buf,domain: OtLayoutDomain(kind)): int =
   case+ ot_extension_parse(b,ot_fixture_span(b),domain) of
   | ~ExtensionRejected(e) => 0 | ~ExtensionAccepted(v) => 1
-fun change(at: int,value: int): int = let
+fun change(at: int,value: int): Nat = let
   val b=ot_fixture_words("0001 0001 0000 0008 0001")
   val ()=ot_fixture_put16(b,at,value)
   val errors=reject(b,OtSubstitution())
@@ -45,7 +45,7 @@ fun extended_single(b: !Buf): int = case+ ot_extension_parse(b,ot_fixture_span(b
       val ok=r.matched andalso ieq(r.glyph,1)
       val ()=gsub_single_dispose(t)
     in if ok then 0 else 1 end
-fun large(): int = let
+fun large(): Nat = let
   var b=ot_fixture_words("0001 0001 0001 0000")
   val ()=buf_extend(b,65556)
   val ()=fixture_put16(b,65544,1) and ()=fixture_put16(b,65546,6)
@@ -54,11 +54,11 @@ fun large(): int = let
   val errors=target(b,OtSubstitution(),65544)+extended_single(b)
   val ()=buf_free(b)
 in errors end
-implement sequence_test_extension() = test_errors_nat(let
+implement sequence_test_extension() = let
   val b=ot_fixture_words("0001 0001 0000 0008 0001")
   val errors=target(b,OtSubstitution(),16)+target(b,OtPositioning(),16)+cuts(10,b,0,0)
   val ()=ot_fixture_put16(b,2,9)
   val rejected=reject(b,OtPositioning())
   val ()=buf_free(b)
 in errors+rejected+large()+change(0,2)+change(2,0)+change(2,7)+change(2,9)+
-  change(4,WORD16_SIGN_BIT)+change(6,0)+change(6,7)+change(6,9)+change(6,WORD16_MAX_VALUE) end)
+  change(4,WORD16_SIGN_BIT)+change(6,0)+change(6,7)+change(6,9)+change(6,WORD16_MAX_VALUE) end

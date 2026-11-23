@@ -16,4 +16,4 @@ fun position_font_stage(b: !Buf,info: SfntInfo,m: !GlyphMetadata): GlyphPosition
 fun position_test_stage_build(b: !Buf,span: OtSpan,m: !GlyphMetadata): GlyphPositionStage
 fun position_font_initialized(face: !SfntFace,run: GlyphRun(2),ppem: int): GlyphPositioned(0)
 fun position_font_apply(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),ppem: int,oracle: string): [ne:nat] int(ne)
-fun position_font_scheduled(b: !Buf,info: SfntInfo,m: !GlyphMetadata,p: GlyphPositioned(0),errors: &int >> int): GlyphPositioned(0)
+fun position_font_scheduled(b: !Buf,info: SfntInfo,m: !GlyphMetadata,p: GlyphPositioned(0),errors: &Nat >> _): GlyphPositioned(0)

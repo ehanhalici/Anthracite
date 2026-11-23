@@ -27,7 +27,7 @@ implement normalization_fixture_dispose(columns) = let
   val () = scalar_dispose(c4)
 in scalar_dispose(c5) end
 
-fun check(data: !NormalizationData, input: !ScalarText, expected: !ScalarText, form: NormalizationForm): int =
+fun check(data: !NormalizationData, input: !ScalarText, expected: !ScalarText, form: NormalizationForm): Nat =
   case+ normalization_apply(data,input,form) of
   | ~CannotNormalize(error) => 1
   | ~NormalizedText(actual) => let
@@ -35,7 +35,7 @@ fun check(data: !NormalizationData, input: !ScalarText, expected: !ScalarText, f
       val () = scalar_dispose(actual)
     in errors end
 
-fun check_same(data: !NormalizationData, input: !ScalarText, form: NormalizationForm): int =
+fun check_same(data: !NormalizationData, input: !ScalarText, form: NormalizationForm): Nat =
   case+ normalization_apply(data,input,form) of
   | ~CannotNormalize(error) => 1
   | ~NormalizedText(actual) => let
@@ -48,23 +48,23 @@ fun nfc(data: !NormalizationData, columns: !NormalizationColumns): int = let
 in check(data,c1,c2,NFC()) + check_same(data,c2,NFC()) + check(data,c3,c2,NFC())
   + check_same(data,c4,NFC()) + check(data,c5,c4,NFC()) end
 
-fun nfd(data: !NormalizationData, columns: !NormalizationColumns): int = let
+fun nfd(data: !NormalizationData, columns: !NormalizationColumns): Nat = let
   val+ NormalizationColumns(c1,c2,c3,c4,c5) = columns
 in check(data,c1,c3,NFD()) + check(data,c2,c3,NFD()) + check_same(data,c3,NFD())
   + check(data,c4,c5,NFD()) + check_same(data,c5,NFD()) end
 
-fun nfkc(data: !NormalizationData, columns: !NormalizationColumns): int = let
+fun nfkc(data: !NormalizationData, columns: !NormalizationColumns): Nat = let
   val+ NormalizationColumns(c1,c2,c3,c4,c5) = columns
 in check(data,c1,c4,NFKC()) + check(data,c2,c4,NFKC()) + check(data,c3,c4,NFKC())
   + check_same(data,c4,NFKC()) + check(data,c5,c4,NFKC()) end
 
-fun nfkd(data: !NormalizationData, columns: !NormalizationColumns): int = let
+fun nfkd(data: !NormalizationData, columns: !NormalizationColumns): Nat = let
   val+ NormalizationColumns(c1,c2,c3,c4,c5) = columns
 in check(data,c1,c5,NFKD()) + check(data,c2,c5,NFKD()) + check(data,c3,c5,NFKD())
   + check(data,c4,c5,NFKD()) + check_same(data,c5,NFKD()) end
 
-implement normalization_fixture_test(data,columns) = test_errors_nat(
-  nfc(data,columns) + nfd(data,columns) + nfkc(data,columns) + nfkd(data,columns))
+implement normalization_fixture_test(data,columns) = 
+  nfc(data,columns) + nfd(data,columns) + nfkc(data,columns) + nfkd(data,columns)
 
 fun mark_character(columns: !NormalizationColumns, mask: !BufN(1114112)): int = let
   val+ NormalizationColumns(c1,c2,c3,c4,c5) = columns
@@ -72,7 +72,7 @@ fun mark_character(columns: !NormalizationColumns, mask: !BufN(1114112)): int = 
   val [cp:int] at = airlock_int(value)
 in if not(found) then 1 else if at >= 0 then (if at < bufn_capacity(mask) then let val () = bufn_set(mask,at,1) in 0 end else 1) else 1 end
 
-implement normalization_fixture_mark(columns,mask,part) = test_errors_nat(case+ part of
+implement normalization_fixture_mark(columns,mask,part) = case+ part of
   | CharacterPart() => mark_character(columns,mask)
   | SpecificPart() => 0 | CanonicalPart() => 0 | CompatibilityPart() => 0
-  | ClosurePart() => 0 | CompositePart() => 0)
+  | ClosurePart() => 0 | CompositePart() => 0

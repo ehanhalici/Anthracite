@@ -30,7 +30,7 @@ fun expected{kind:int}(font: LayoutTestFont,domain: OtLayoutDomain(kind)): Buf =
 fun owners {n:nat}{kind:int}{pn,pm:nat} .<n>. (n: int(n),p: !OtStagePlan(kind,pn,pm),b: !Buf,i: int,j: int,cursor: int,acc: int): int =
   if n = 0 then acc else let
     val mismatch=ine(probe_owner(p,i,j),ot_fixture_read16(b,cursor))
-  in owners(n-1,p,b,i,iadd(j,1),iadd(cursor,2),iadd(acc,if mismatch then 1 else 0)) end
+  in owners(n-1,p,b,i,iadd(j,1),iadd(cursor,2),(acc+test_miss(~(mismatch)))) end
 fun rows {n:nat}{kind:int}{pn,pm:nat} .<n>. (n: int(n),p: !OtStagePlan(kind,pn,pm),b: !Buf,i: int,cursor: int,acc: int): int =
   if n = 0 then acc else let
     val lookup=ot_fixture_read16(b,cursor)
@@ -40,13 +40,13 @@ fun rows {n:nat}{kind:int}{pn,pm:nat} .<n>. (n: int(n),p: !OtStagePlan(kind,pn,p
     val error: int=if ine(probe_lookup(p,i),lookup) orelse ine(probe_count(p,i),size) then 1
       else (let val n=airlock_int(size) in if n >= 0 then owners(n,p,b,i,0,start,0) else 1 end)
   in rows(n-1,p,b,iadd(i,1),rest,iadd(acc,error)) end
-implement layout_font_plan_check(p,font,domain) = test_errors_nat(let
+implement layout_font_plan_check(p,font,domain) = let
   val b=expected(font,domain)
   val count=ot_fixture_read16(b,0)
   val rowCount=airlock_int(count)
-  val errors: int=if ine(ot_plan_lookup_count(p),count) then 1
+  val errors: Nat=if ine(ot_plan_lookup_count(p),count) then 1
     else if rowCount >= 0 then rows(rowCount,p,b,0,2,0) else 1
   val ()=buf_free(b)
-in errors end)
+in errors end
 implement layout_font_script(font) = case+ font of
   | LayoutLatin() => layout_tag("latn") | LayoutArabic() => layout_tag("arab")

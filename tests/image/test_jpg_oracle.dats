@@ -108,7 +108,7 @@ end
 
 fun test_fixture_path(path: string, reject: bool): int = let
   val src = read_fixture_file(path)
-  val errors: int = if buf_len(src) <= 0 then 1 else
+  val errors: Nat = if buf_len(src) <= 0 then 1 else
     (if reject then test_rejected_input(src) else run_oracle_comparison(src))
   val () = buf_free(src)
   val () = oracle_c_print_fixture(path, errors)
@@ -122,7 +122,7 @@ fun test_default_fixtures(): int = let
 in iadd(err1, err2) end
 
 implement main0(argc, argv) = let
-  val errors: int = if argc = 1 then test_default_fixtures()
+  val errors: Nat = if argc = 1 then test_default_fixtures()
     else if argc = 2 then test_fixture_path(argv[1], false)
     else if argc = 3 then
       (if argv[1] = "reject" then test_fixture_path(argv[2], true) else 1)

@@ -31,11 +31,11 @@ fun parse_sequence {a,b,c,e,fuel,k:nat | 4*(fuel+k) <= a; 4*(fuel+k) <= b; 4*(fu
       val () = bufn_set32(ends,count,next)
     in parse_sequence(fuel-1,source,next,en,cps,starts,ends,expected,count+1) end end
 
-fun differences {a,e,n,i:nat} .<n>. (n: int(n), actual: !BufN(a), expected: !BufN(e), i: int(i), errors: int): int =
+fun differences {a,e,n,i:nat} .<n>. (n: int(n), actual: !BufN(a), expected: !BufN(e), i: int(i), errors: Nat): int =
   if n = 0 then errors else if i < bufn_capacity(actual) then
     (if i < bufn_capacity(expected) then differences(n-1,actual,expected,i+1,
-      iadd(errors,if ieq(bufn_get(actual,i),bufn_get(expected,i)) then 0 else 1)) else iadd(errors,1))
-  else iadd(errors,1)
+      (errors+(if ieq(bufn_get(actual,i),bufn_get(expected,i)) then 0 else 1))) else (errors+(1)))
+  else (errors+(1))
 
 fun check_result{a,b,c,e:nat}{n:int | 4*n <= a; 4*n <= b; 4*n <= c}(map: !PropertyMap(1), db: !UnicodeDb, cps: BufN(a), starts: BufN(b), ends: BufN(c), expected: !BufN(e), n: int(n)): int =
   if n < 0 then let val () = bufn_free(cps) val () = bufn_free(starts) val () = bufn_free(ends) in 1 end
@@ -59,7 +59,7 @@ fun check_line(map: !PropertyMap(1), db: !UnicodeDb, source: !Buf, pos: int, en:
   val () = bufn_free(expected)
 in errors end
 
-fun report_mismatch(line: int, errors: int): void =
+fun report_mismatch(line: int, errors: Nat): void =
   if igt(errors,0) then println!("event=word_mismatch line=",line," errors=",errors) else ()
 
 fun check_lines {fuel:nat} .<fuel>. (
@@ -70,9 +70,9 @@ fun check_lines {fuel:nat} .<fuel>. (
     val finish = text_line_end(source,pos,en)
     val p = text_skip_space(source,pos,finish)
     val valid_case = ilt(p,finish) andalso not(text_token_is(source,p,iadd(p,1),"#"))
-    val errors: int = if valid_case then check_line(map,db,source,p,finish) else 0
+    val errors: Nat = if valid_case then check_line(map,db,source,p,finish) else 0
     val () = report_mismatch(line,errors)
-    val next = @{cases=iadd(summary.cases,if valid_case then 1 else 0),errors=iadd(summary.errors,errors)}
+    val next = @{cases=(summary.cases+test_miss(~(valid_case))),errors=iadd(summary.errors,errors)}
   in check_lines(fuel-1,map,db,source,iadd(finish,1),en,iadd(line,1),next) end
 
 fun check_file(map: !PropertyMap(1), db: !UnicodeDb, path: string): test_summary =
@@ -91,7 +91,7 @@ fun with_graphemes(map: !PropertyMap(1)): int = case+ unicode_load(c_argv(2)) of
       val summary = check_file(map,db,c_argv(3))
       val () = unicode_dispose(db)
       val () = println!("event=word_conformance cases=",summary.cases," errors=",summary.errors)
-    in iadd(summary.errors,if ieq(summary.cases,1944) then 0 else 1) end
+    in (summary.errors+test_miss(ieq(summary.cases,1944))) end
 
 fun run(): int = case+ property_load(c_argv(1),WordProperty()) of
   | ~PropertyRejected(error) => 1

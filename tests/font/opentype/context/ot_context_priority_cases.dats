@@ -27,10 +27,10 @@ fun noop(b: !Buf,mode: OtContextMode): int =
     val ok=r.matched andalso ieq(r.inputCount,2) andalso ieq(r.actionCount,0)
     val ()=bufn_free(v) and ()=ot_context_dispose(program)
   in if ok then 0 else 1 end
-fun empty_set(): int = let
+fun empty_set(): Nat = let
   val b=context_fixture(PlainGlyph())
   val ()=ot_fixture_put16(b,6,0)
-  val errors: int=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
+  val errors: Nat=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
       val v=input()
       val r=ot_context_match(b,program,v,3,0)
@@ -38,9 +38,9 @@ fun empty_set(): int = let
     in if r.matched then 1 else 0 end
   val ()=buf_free(b)
 in errors end
-fun ignored_extra(): int = let
+fun ignored_extra(): Nat = let
   val b=ot_fixture_words("0001 0008 0001 0010 0001 0002 0005 0006 0001 0004 0002 0000 0006")
-  val errors: int=case+ ot_context_parse(b,ot_fixture_span(b),10,0,OtSubstitution(),ContextPlain()) of
+  val errors: Nat=case+ ot_context_parse(b,ot_fixture_span(b),10,0,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
       val v=input()
       val r=ot_context_match(b,program,v,3,1)
@@ -59,9 +59,9 @@ fun priority(b: !Buf,expected: int,lookup: int): int =
     in if ieq(action.lookup,lookup) then 0 else 1 end else 1
     val ()=bufn_free(v) and ()=ot_context_dispose(program)
   in error end
-fun limited_priority(): int = let
+fun limited_priority(): Nat = let
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0005 0002 0006 0010 0002 0001 0006 0000 0001 0001 0001 0000 0002")
-  val errors: int=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
+  val errors: Nat=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
       val v=input()
       val r=ot_context_match_bounded(b,p,v,3,0,1)
@@ -73,7 +73,7 @@ fun limited_priority(): int = let
     in if ok then 0 else 1 end
   val ()=buf_free(b)
 in errors end
-implement context_test_priority() = test_errors_nat(let
+implement context_test_priority() = let
   val n=context_fixture(PlainCoverage())
   val ()=ot_fixture_put16(n,4,0)
   val no_actions=noop(n,ContextPlain())
@@ -83,4 +83,4 @@ implement context_test_priority() = test_errors_nat(let
   val ()=ot_fixture_put16(b,16,16) and ()=ot_fixture_put16(b,18,6)
   val second=priority(b,3,2)
   val ()=buf_free(b)
-in no_actions+first+second+empty_set()+ignored_extra()+limited_priority() end)
+in no_actions+first+second+empty_set()+ignored_extra()+limited_priority() end

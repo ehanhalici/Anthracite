@@ -27,9 +27,9 @@ fun parsed(b: !Buf): int = case+ ot_context_parse(b,ot_fixture_span(b),2,0,OtSub
       andalso not(short.matched) andalso not(bad.matched)
     val ()=bufn_free(v) and ()=ot_context_dispose(program)
   in if ok then 0 else 1 end
-implement context_test_stress() = test_errors_nat(let
+implement context_test_stress() = let
   var b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0001 0004 FFFF 0000")
   val ()=buf_extend(b,131098)
   val errors=parsed(b)
   val ()=buf_free(b)
-in errors end)
+in errors end

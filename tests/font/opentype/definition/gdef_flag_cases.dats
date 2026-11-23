@@ -33,11 +33,11 @@ fun accepted(code: int,f: OtLookupFlags): int =
   kinds(code,f,idiv(code,256),false)+kinds(code,f,idiv(code,256),true)+
   kinds(code,f,iadd(idiv(code,256),1),false)+kinds(code,f,iadd(idiv(code,256),1),true)
 
-fun check(code: int): int = case+ ot_lookup_flags_of(code) of
+fun check(code: int): Nat = case+ ot_lookup_flags_of(code) of
   | ~FlagsRejected(e) => if ilt(code,0) orelse igt(code,WORD16_MAX_VALUE) orelse masked(code,224) then 0 else 1
   | ~FlagsAccepted(f) => if masked(code,224) then 1 else accepted(code,f)
 
-fun codes {n:nat} .<n>. (n: int(n),code: int,errors: int): int =
-  if n = 0 then errors else codes(n-1,iadd(code,1),iadd(errors,check(code)))
+fun codes {n:nat} .<n>. (n: int(n),code: int,errors: Nat): int =
+  if n = 0 then errors else codes(n-1,iadd(code,1),(errors+(check(code))))
 
-implement gdef_test_flags() = test_errors_nat(codes(WORD16_MODULUS,0,0)+check(~1)+check(WORD16_MODULUS))
+implement gdef_test_flags() = codes(WORD16_MODULUS,0,0)+check(~1)+check(WORD16_MODULUS)

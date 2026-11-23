@@ -30,7 +30,7 @@ fun cached(b: !Buf,s: OtSpan,metadata: !GlyphMetadata,glyphs: int,input: int,out
     val ok=result.matched andalso ieq(result.glyph,output)
     val errors=pass_font_lookup(b,t,metadata,glyphs,input,output)
     val ()=ot_single_lookup_dispose(t)
-  in iadd(errors,if ok then 0 else 1) end
+  in (errors+test_miss(ok)) end
 fun primitive(b: !Buf,s: OtSpan,glyphs: int,input: int,output: int): int =
   case+ gsub_single_parse(b,s,glyphs) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
@@ -50,7 +50,7 @@ fun rows{n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,metadata: !GlyphMeta
   if n = 0 then acc else let
     val at=iadd(2,imul(i,6))
     val child=ot_lookup_span(b,info,ot_fixture_read16(reference,at))
-    val errors: int=case+ child.kind of
+    val errors: Nat=case+ child.kind of
       | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() =>
         subtable(b,child.span,metadata,glyphs,ot_fixture_read16(reference,iadd(at,2)),ot_fixture_read16(reference,iadd(at,4)))
   in rows(n-1,b,info,metadata,glyphs,reference,iadd(i,1),iadd(acc,errors)) end
@@ -76,7 +76,7 @@ fun face(f: !SfntFace,font: SingleTestFont): int = let val+ SfntFace(b,info)=f i
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(metadata) => let
     val errors=table(b,info,metadata,font) val ()=glyph_metadata_dispose(metadata)
   in errors end end
-implement pass_test_font(path,font) = test_errors_nat(case+ sfnt_open(path) of
+implement pass_test_font(path,font) = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors=face(f,font) val ()=sfnt_dispose(f)
-  in errors end)
+  in errors end

@@ -29,18 +29,18 @@ fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
 (* The window length comes from the fixture size: a negative one is a counted failure, not zero. *)
 fun cuts_of(x: int,b: !Buf): int = case+ nat_ix(x) of
   | ~Some_vt(n) => cuts(n,b,0,0) | ~None_vt() => 1
-fun change(at: int,value: int): int = let
+fun change(at: int,value: int): Nat = let
   val b=sequence_fixture()
   val ()=ot_fixture_put16(b,at,value)
   val errors=reject(b,ot_fixture_span(b),8,GsubMultiple())
   val ()=buf_free(b)
 in errors end
-fun empty_multiple(): int = let
+fun empty_multiple(): Nat = let
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0000")
   val errors=reject(b,ot_fixture_span(b),1,GsubMultiple())
   val ()=buf_free(b)
 in errors end
-implement sequence_test_errors() = test_errors_nat(let
+implement sequence_test_errors() = let
   val b=sequence_fixture()
   val errors=cuts_of(isub(buf_len(b),8),b)+
     reject(b,ot_fixture_span(b),0,GsubMultiple())+reject(b,ot_fixture_span(b),WORD16_MODULUS,GsubMultiple())+
@@ -48,4 +48,4 @@ implement sequence_test_errors() = test_errors_nat(let
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},8,GsubMultiple())
   val ()=buf_free(b)
 in errors+empty_multiple()+change(0,2)+change(2,0)+change(2,9)+change(4,3)+
-  change(6,0)+change(6,9)+change(6,WORD16_MAX_VALUE)+change(12,3)+change(18,WORD16_MAX_VALUE)+change(20,8) end)
+  change(6,0)+change(6,9)+change(6,WORD16_MAX_VALUE)+change(12,3)+change(18,WORD16_MAX_VALUE)+change(20,8) end

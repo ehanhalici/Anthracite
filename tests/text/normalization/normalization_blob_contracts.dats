@@ -42,12 +42,12 @@ fun rejected(bytes: Buf): int = case+ normalization_parse(bytes) of
   | ~NormalizationRejected(error) => 0
   | ~NormalizationLoaded(data) => let val () = normalization_dispose(data) in 1 end
 
-fun check_corruption(path: string, kind: Corruption): int = case+ text_file_read(path) of
+fun check_corruption(path: string, kind: Corruption): Nat = case+ text_file_read(path) of
   | ~TextFileError(code) => 1
   | ~TextFile(raw) => let val @(ok,bytes) = corrupt(raw,kind)
     in if ok then rejected(bytes) else let val () = buf_free(bytes) in 1 end end
 
-fun truncated {n:nat} .<n>. (n: int(n), bytes: Buf, header: NormalizationHeader, size: int, errors: int): int =
+fun truncated {n:nat} .<n>. (n: int(n), bytes: Buf, header: NormalizationHeader, size: int, errors: Nat): int =
   if n = 0 then let val () = buf_free(bytes) in errors end else let
     var b: Buf = bytes
     val sized = buf_set_len_checked(b,size)
@@ -57,7 +57,7 @@ fun truncated {n:nat} .<n>. (n: int(n), bytes: Buf, header: NormalizationHeader,
         val () = buf_unindex_var(b)
       in ok end else false
     val failed = if sized then 0 else 1
-  in truncated(n-1,b,header,iadd(size,1),iadd(errors,iadd(failed,if accepted then 1 else 0))) end
+  in truncated(n-1,b,header,iadd(size,1),(errors+((failed+test_miss(~(accepted)))))) end
 
 fun all_truncations(path: string): int = case+ text_file_read(path) of
   | ~TextFileError(code) => 1
@@ -73,7 +73,7 @@ fun all_truncations(path: string): int = case+ text_file_read(path) of
 fun write_hangul{c:nat}(b: !BufN(c), row: NormalizationRow): void =
   if bufn_capacity(b) >= 68 then normalization_row_write(b,8,row) else ()
 
-fun hangul_override(): int = let
+fun hangul_override(): Nat = let
   val bytes = bufn_make(68)
   val () = bufn_set_len(bytes,68)
   val () = bufn_set32(bytes,0,NORMALIZATION_MAGIC)
@@ -85,8 +85,8 @@ fun hangul_override(): int = let
   val () = write_hangul(bytes,row)
 in rejected(buf_index_close(bytes)) end
 
-implement normalization_blob_contracts(path) = test_errors_nat(
+implement normalization_blob_contracts(path) = 
   all_truncations(path) + check_corruption(path,VersionCorruption()) + check_corruption(path,SizeCorruption())
   + check_corruption(path,KindCorruption()) + check_corruption(path,FlagCorruption())
   + check_corruption(path,RangeCorruption()) + check_corruption(path,ScalarCorruption())
-  + check_corruption(path,CycleCorruption()) + check_corruption(path,ExpansionCorruption()) + hangul_override())
+  + check_corruption(path,CycleCorruption()) + check_corruption(path,ExpansionCorruption()) + hangul_override()

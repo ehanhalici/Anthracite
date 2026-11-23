@@ -24,12 +24,12 @@ fun rows{n:nat} .<n>. (left: int(n),face: !SfntFace,run: !GlyphRun(0),i: int,acc
     val ok=ieq(v.core.scalar,cp) andalso ieq(v.core.glyph,sfnt_glyph(face,cp))
       andalso ieq(v.core.sourceStart,imul(i,2)) andalso ieq(v.core.sourceEnd,imul(iadd(i,1),2))
       andalso ieq(v.core.cluster,imul(idiv(i,2),4)) andalso g0uint_eq_uint(v.core.mask,2147483663u)
-  in rows(left-1,face,run,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
-implement nominal_test_stress(face,db) = test_errors_nat(let val bn=bufn_make(WORD16_MODULUS)
+  in rows(left-1,face,run,iadd(i,1),(acc+test_miss(ok))) end
+implement nominal_test_stress(face,db) = let val bn=bufn_make(WORD16_MODULUS)
   val ()=bytes(WORD16_SIGN_BIT,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,WORD16_MODULUS)
   val text=nominal_test_decode(b) val run=nominal_test_run(face,db,text)
   val errors=rows(WORD16_SIGN_BIT,face,run,0,0)
   val meta=glyph_run_meta(run)
   val ok=ieq(meta.live,WORD16_SIGN_BIT) andalso ieq(meta.used,WORD16_SIGN_BIT) andalso ieq(meta.sourceLength,WORD16_MODULUS)
   val ()=glyph_run_dispose(run) and ()=scalar_dispose(text) and ()=buf_free(b)
-in iadd(errors,if ok then 0 else 1) end)
+in (errors+test_miss(ok)) end

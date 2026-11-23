@@ -12,11 +12,11 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
-fun sample(units: int,ppem: int,design: int,pixels: int,want: int): int = let
+fun sample(units: int,ppem: int,design: int,pixels: int,want: int): Nat = let
   val v=glyph_position_coordinate(units,ppem,design,pixels)
 in if glyph_position_ready(v.status) andalso ieq(v.value,want) then 0 else 1 end
-fun overflow(): int = let val c=glyph_position_sum(SIGNED_INT_MAX_VALUE,1)
+fun overflow(): Nat = let val c=glyph_position_sum(SIGNED_INT_MAX_VALUE,1)
 in case+ c.status of | PositionOverflow() => 0 | PositionReady() => 1 | PositionDomain() => 1
   | PositionReference() => 1 | PositionCapacity() => 1 | PositionVariation() => 1 end
-implement position_test_scale_cases() = test_errors_nat(sample(1024,16,10,0,10)+sample(1000,16,275,0,282)
-  +sample(1024,16,10,2,138)+sample(2048,16,1,0,1)+sample(2048,16,~1,0,~1)+overflow())
+implement position_test_scale_cases() = sample(1024,16,10,0,10)+sample(1000,16,275,0,282)
+  +sample(1024,16,10,2,138)+sample(2048,16,1,0,1)+sample(2048,16,~1,0,~1)+overflow()

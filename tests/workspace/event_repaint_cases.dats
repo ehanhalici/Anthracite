@@ -14,5 +14,5 @@ implement native_event_repaint_cases() = let
   val merged=not(clean(repaint_merge(RepaintNeeded(),RepaintClean())))
     andalso not(clean(repaint_merge(RepaintClean(),RepaintNeeded())))
   val errors=if ignored = 0 andalso repaint = 8 andalso merged then 0 else 1
-  val ()=println!("event=event_repaint errors=",iadd(errors,0))
+  val ()=println!("event=event_repaint errors=",(errors+(0)))
 in errors end

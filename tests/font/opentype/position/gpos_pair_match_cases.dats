@@ -34,14 +34,14 @@ fun checks(b: !Buf,t: !GposPairs,which: PairFixture): int = case+ which of
   | AbsentSecond() => let val r=gpos_pair_query(b,t,5,6) in
     if r.matched andalso ieq(r.first.units.xAdvance,~10) andalso
       (case+ r.progress of | PairContinueSecond() => true | PairContinueFollowing() => false) then 0 else 1 end
-fun check(which: PairFixture): int = let val b=gpos_pair_fixture(which)
+fun check(which: PairFixture): Nat = let val b=gpos_pair_fixture(which)
   val errors=case+ gpos_pair_parse(b,ot_fixture_span(b),10) of
     | ~PairRejected(e) => 1 | ~PairAccepted(t) => let
       val errors=checks(b,t,which)
       val missing=gpos_pair_query(b,t,5,10) and negative=gpos_pair_query(b,t,5,~1)
       val ()=gpos_pair_dispose(t)
-    in iadd(errors,if missing.matched orelse negative.matched then 1 else 0) end
+    in (errors+test_miss(~(missing.matched orelse negative.matched))) end
   val ()=buf_free(b)
 in errors end
-implement gpos_pair_test_matches() = test_errors_nat(check(GlyphPairs())+check(ClassPairs())+
-  check(ZeroPairs())+check(DevicePairs())+check(AbsentSecond()))
+implement gpos_pair_test_matches() = check(GlyphPairs())+check(ClassPairs())+
+  check(ZeroPairs())+check(DevicePairs())+check(AbsentSecond())

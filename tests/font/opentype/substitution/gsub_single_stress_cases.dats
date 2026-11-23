@@ -37,7 +37,7 @@ fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GsubSingle,kind: QueryOracle,gl
     val expected=oracle(glyph,kind)
     val result=gsub_single_query(b,t,glyph)
     val ok=(expected.matched = result.matched) andalso ieq(expected.glyph,result.glyph)
-  in queries(n-1,b,t,kind,iadd(glyph,1),iadd(total,if ok then 0 else 1)) end
+  in queries(n-1,b,t,kind,iadd(glyph,1),(total+test_miss(ok))) end
 fun parsed(b: !Buf,glyphs: int,kind: QueryOracle): int =
   case+ gsub_single_parse(b,ot_fixture_span(b),glyphs) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
@@ -50,7 +50,7 @@ fun deltas {n:nat} .<n>. (n: int(n),b: !Buf,raw: int,total: int): int =
     val error: int=if ieq(raw,WORD16_MAX_VALUE) then single_reject(b,ot_fixture_span(b),WORD16_MAX_VALUE)
       else single_expect(b,ot_fixture_span(b),WORD16_MAX_VALUE,0,raw)
   in deltas(n-1,b,iadd(raw,1),iadd(total,error)) end
-implement single_test_stress() = test_errors_nat(let
+implement single_test_stress() = let
   val b=array_fixture()
   val ()=rows(32764,b,0)
   val a=parsed(b,32764,ReverseArray())
@@ -61,4 +61,4 @@ implement single_test_stress() = test_errors_nat(let
   val d=ot_fixture_words("0001 0006 0000 0001 0001 0000")
   val e=deltas(WORD16_MODULUS,d,0,0)
   val ()=buf_free(d)
-in a+c+e end)
+in a+c+e end

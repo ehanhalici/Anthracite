@@ -23,7 +23,7 @@ staload "font/glyph/core/glyph_ligation_contracts.sats"
 fun checked(b: !Buf,m: !GlyphMetadata,expected: int,live: int): int =
   case+ ot_ligation_lookup_parse(b,ot_fixture_span(b),128) of | ~LigationLookupRejected(e) => 1
   | ~LigationLookupAccepted(t) => let
-    var errors: int=0
+    var errors: Nat=0
     val input=run_test_indices(10,11)
     var remaining: int=1024
     val q=ot_ligation_lookup_query(b,t,input,2,0,remaining)
@@ -33,7 +33,7 @@ fun checked(b: !Buf,m: !GlyphMetadata,expected: int,live: int): int =
     val ok=ready andalso q.result.matched andalso ieq(q.result.glyph,expected) andalso ieq(v.core.glyph,expected)
       andalso ieq(meta.live,live) andalso ieq(matches,1) andalso ieq(ot_ligation_lookup_maximum(t),2)
     val ()=bufn_free(input) and ()=glyph_run_dispose(run) and ()=ot_ligation_lookup_dispose(t)
-  in iadd(errors,if ok then 0 else 1) end
+  in (errors+test_miss(ok)) end
 fun rejected(b: !Buf): int = case+ ot_ligation_lookup_parse(b,ot_fixture_span(b),128) of
   | ~LigationLookupRejected(e) => 0 | ~LigationLookupAccepted(t) => let val ()=ot_ligation_lookup_dispose(t) in 1 end
 fun direct(m: !GlyphMetadata): int = let
@@ -52,7 +52,7 @@ fun extended(m: !GlyphMetadata): int = let
   val invalid=rejected(b)
   val ()=buf_free(b)
 in errors+invalid end
-implement ligation_test_cache() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+implement ligation_test_cache() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=direct(m)+extended(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end)
+in errors end

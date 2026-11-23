@@ -22,7 +22,7 @@ fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int,acc: int): int =
 (* A fixture shorter than its 8-byte header is itself a test fault: counted as one error, never clamped. *)
 fun truncations(b: !Buf): int = let val n=airlock_int(isub(buf_len(b),8)) in
   if n >= 0 then cuts(n,b,0,0) else 1 end
-fun change(at: int,value: int): int = let val b=mark_matrix_fixture()
+fun change(at: int,value: int): Nat = let val b=mark_matrix_fixture()
   val ()=ot_fixture_put16(b,at,value)
   val errors=reject(b,ot_fixture_span(b),10)
   val ()=if igt(errors,0) then println!("event=mark_matrix_mutation field=",at," value=",value," expected_rejected=false") else ()
@@ -34,7 +34,7 @@ fun domains(): int = let val b=mark_matrix_fixture()
     truncations(b)
   val ()=buf_free(b)
 in errors end
-implement mark_matrix_test_errors() = test_errors_nat(domains()+
+implement mark_matrix_test_errors() = domains()+
   change(0,2)+change(2,0)+change(4,10)+change(6,0)+change(8,0)+change(10,0)+
   change(28,1)+change(30,2)+change(32,0)+change(36,0)+change(50,1)+change(52,8)+
-  change(34,2)+change(60,4))
+  change(34,2)+change(60,4)

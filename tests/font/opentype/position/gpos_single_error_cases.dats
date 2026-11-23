@@ -22,12 +22,12 @@ fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int,acc: int): int =
 (* A fixture shorter than its 8-byte header is itself a test fault: counted as one error, never clamped. *)
 fun truncations(b: !Buf): int = let val n=airlock_int(isub(buf_len(b),8)) in
   if n >= 0 then cuts(n,b,0,0) else 1 end
-fun fixture(s: string): int = let
+fun fixture(s: string): Nat = let
   val b=ot_fixture_words(s)
   val errors=truncations(b)
   val ()=buf_free(b)
 in errors end
-fun malformed(s: string): int = let val b=ot_fixture_words(s)
+fun malformed(s: string): Nat = let val b=ot_fixture_words(s)
   val errors=reject(b,ot_fixture_span(b),10) val ()=buf_free(b) in errors end
 fun domains(): int = let
   val b=ot_fixture_words("0001 0006 0000 0001 0001 0005")
@@ -35,7 +35,7 @@ fun domains(): int = let
     reject(b,@{offset= ~1,length=12},10)+reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},10)
   val ()=buf_free(b)
 in errors end
-implement gpos_single_test_errors() = test_errors_nat(domains()+
+implement gpos_single_test_errors() = domains()+
   fixture("0001 000A 0005 FFFF 0002 0001 0002 0005 0006")+
   fixture("0002 0010 0005 0002 FFFF 0002 0003 FFFC 0001 0002 0005 0006")+
   malformed("0003 0006 0000 0001 0001 0005")+
@@ -44,4 +44,4 @@ implement gpos_single_test_errors() = test_errors_nat(domains()+
   malformed("0001 0004 0000 0001 0001 0005")+
   malformed("0002 0008 0000 0001 0001 0002 0005 0006")+
   malformed("0001 0008 0010 0006 0001 0001 0005")+
-  malformed("0002 0010 0010 0002 0016 0006 0000 0000 0001 0002 0005 0006 0005 0006 0001 B000"))
+  malformed("0002 0010 0010 0002 0016 0006 0000 0000 0001 0002 0005 0006 0005 0006 0001 B000")

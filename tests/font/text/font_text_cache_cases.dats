@@ -30,5 +30,5 @@ implement native_text_cache_cases(f) = let val before=entries(f) var b: Buf=buf_
   val ()=fill(3,f,b,0) val reused=entries(f)
   val ()=fill(160,f,b,0) val bounded=entries(f) val ()=buf_free(b)
   val errors=if ige(warm,before) andalso ieq(warm,reused) andalso ieq(bounded,128) then 0 else 1
-  val ()=println!("event=native_text_cache errors=",iadd(errors,0)," entries=",bounded)
+  val ()=println!("event=native_text_cache errors=",(errors+(0))," entries=",bounded)
 in errors end

@@ -10,7 +10,7 @@ fun shape_test_fixture(required: int,last: string): Buf
 fun shape_test_schedule(b: !Buf,m: !GlyphMetadata,required: int): [n:nat] OtShapeSchedule(1,n)
 fun shape_test_masks(): OtShapeMasks
 fun shape_test_request(): OtShapeRequest
-fun shape_test_run(errors: &int >> int): GlyphRun(1)
+fun shape_test_run(errors: &Nat >> _): GlyphRun(1)
 fun shape_test_cases(): [ne:nat] int(ne)
 fun shape_test_font(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3)): [ne:nat] int(ne)
 fun shape_test_execution(): [ne:nat] int(ne)

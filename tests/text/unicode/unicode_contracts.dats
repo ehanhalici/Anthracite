@@ -1,6 +1,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "support/test_errors.hats"
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
@@ -59,11 +60,11 @@ fun rejected{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): int = case+ pr
   | ~PropertyRejected(error) => 0
   | ~PropertyLoaded(map) => let val () = property_dispose(map) in 1 end
 
-fun truncations {n:nat} .<n>. (n: int(n), size: int): int = if n = 0 then 0 else let
+fun truncations {n:nat} .<n>. (n: int(n), size: int): Nat = if n = 0 then 0 else let
   val bytes = buf_index_close(map_fixture())
   val sized = buf_set_len_checked(bytes,size)
   val errors = if sized then rejected(bytes,WordProperty()) else let val () = buf_free(bytes) in 1 end
-in iadd(errors,truncations(n-1,iadd(size,1))) end
+in (errors+(truncations(n-1,iadd(size,1)))) end
 
 fun check_domain(): int = rejected(buf_index_close(map_fixture()),BidiProperty())
 fun check_value(): int = let
@@ -79,7 +80,7 @@ fun check_version(): int = let
   val () = bufn_set32(bytes,1,170000)
 in rejected(buf_index_close(bytes),WordProperty()) end
 
-fun mirror_rows {n:nat} .<n>. (n: int(n), data: !BidiMirrors, i: int, errors: int): int =
+fun mirror_rows {n:nat} .<n>. (n: int(n), data: !BidiMirrors, i: int, errors: Nat): int =
   if n = 0 then errors else let
     val+ BidiMirrors(rows,count) = data
     val r = airlock_int(i)
@@ -89,7 +90,7 @@ fun mirror_rows {n:nat} .<n>. (n: int(n), data: !BidiMirrors, i: int, errors: in
     val valid = inside andalso ieq(bidi_mirror_codepoint(data,cp,1),expected)
       andalso ieq(bidi_mirror_codepoint(data,cp,2),cp)
       andalso ieq(bidi_mirror_codepoint(data,cp,125),expected)
-  in mirror_rows(n-1,data,iadd(i,1),iadd(errors,if valid then 0 else 1)) end
+  in mirror_rows(n-1,data,iadd(i,1),(errors+test_miss(valid))) end
 
 fun check_mirror(): int = case+ bidi_mirrors_load(c_argv(1)) of
   | ~MirrorsRejected(error) => let val () = println!("event=mirror_load_failed") in 1 end
@@ -101,7 +102,7 @@ fun check_mirror(): int = case+ bidi_mirrors_load(c_argv(1)) of
         andalso ieq(bidi_mirror_codepoint(data,64831,1),64831)
       val () = bidi_mirrors_dispose(data)
       val () = println!("event=mirror_contract count=",count," errors=",errors," unchanged=",unchanged)
-    in iadd(errors,if unchanged then 0 else 1) end
+    in (errors+test_miss(unchanged)) end
 
 fun run(): int = let
   val before = mem_live()
@@ -115,6 +116,6 @@ fun run(): int = let
   val errors = truncated + domain + value + range + version + mirror + source
   val () = println!("event=unicode_contract_details truncated=",truncated," domain=",domain," value=",value," range=",range," version=",version," mirror=",mirror)
   val () = println!("event=unicode_contracts errors=",errors)
-in iadd(errors,if ieq(before,mem_live()) then 0 else 1) end
+in (errors+(if ieq(before,mem_live()) then 0 else 1)) end
 
 implement main0() = if ine(c_argc(),2) then exit(2) else if igt(run(),0) then exit(1) else ()

@@ -92,6 +92,6 @@ fun run(): int = case+ property_load(c_argv(1),BidiProperty()) of
       val balanced = if ieq(before,mem_live()) then 0 else 1
       val () = property_dispose(map)
       val () = println!("event=bidi_core_conformance errors=",errors)
-    in iadd(errors,balanced) end
+    in (errors+(balanced)) end
 
 implement main0() = if ine(c_argc(),2) then exit(2) else if igt(run(),0) then exit(1) else ()

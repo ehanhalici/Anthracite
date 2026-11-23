@@ -28,12 +28,12 @@ implement arabic_test_check(run,text,expected) =
 fun decoded(map: !PropertyMap(3),plan: !ArabicMaskPlan,text: ScalarText,words: string,context: ArabicContext): int = let
   val expected=ot_fixture_words(words)
   val run=glyph_arabic_prepare(map,plan,context,arabic_test_nominal(text))
-  val errors=iadd(arabic_test_check(run,text,expected),if ieq(scalar_errors(text),0) then 0 else 1)
+  val errors=(arabic_test_check(run,text,expected)+test_miss(ieq(scalar_errors(text),0)))
   val ()=glyph_run_dispose(run) and ()=scalar_dispose(text) and ()=buf_free(expected)
 in errors end
-implement arabic_test_sequence(map,plan,source,expected,context) = test_errors_nat(let
+implement arabic_test_sequence(map,plan,source,expected,context) = let
   val b=arabic_test_bytes(source)
-  val errors: int=case+ text_decode(b,buf_len(b)) of
+  val errors: Nat=case+ text_decode(b,buf_len(b)) of
     | ~InvalidTextSpan() => 1 | ~DecodedText(text) => decoded(map,plan,text,expected,context)
   val ()=buf_free(b)
-in errors end)
+in errors end

@@ -29,12 +29,12 @@ fun view_glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,oracle: !Bu
   if n = 0 then acc else let
     val expected=ot_fixture_read16(oracle,iadd(at,imul(i,2)))
     val actual=seq_glyph(b,v,i)
-  in view_glyphs(n-1,b,v,oracle,at,iadd(i,1),iadd(acc,if ieq(expected,actual) then 0 else 1)) end
+  in view_glyphs(n-1,b,v,oracle,at,iadd(i,1),(acc+test_miss(ieq(expected,actual)))) end
 fun payload{kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind),
   oracle: !Buf,at: int,input: int,count: int): int = case+ gsub_sequences_parse(b,s,glyphs,domain) of
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
     val v=gsub_sequences_query(b,t,input)
-    val errors: int=if not(v.matched) orelse ine(v.count,count) then 1
+    val errors: Nat=if not(v.matched) orelse ine(v.count,count) then 1
       else (case+ nat_ix(count) of
         | ~Some_vt(n) => view_glyphs(n,b,v,oracle,at,0,0) | ~None_vt() => 1)
     val ()=gsub_sequences_dispose(t)
@@ -70,7 +70,7 @@ fun gsub(b: !Buf,info: SfntInfo): int = case+ sfnt_table(b,info.tables,TableGsub
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) =>
       if not(ot_rows_fit(h.lookups,2,h.lookupCount,2)) then 1 else reference(b,h,info.glyphs)
 fun face(face: !SfntFace): int = let val+ SfntFace(b,info)=face in gsub(b,info) end
-implement sequence_test_fonts(path) = test_errors_nat(case+ sfnt_open(path) of
+implement sequence_test_fonts(path) = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors=face(f) val ()=sfnt_dispose(f)
-  in errors end)
+  in errors end

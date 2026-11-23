@@ -20,10 +20,10 @@ fun decoded(n: !NormalizationData,text: ScalarText): int = let
   val errors=nfc(n,text)+empty(n,text)+invalid(n,text,~1,2)+invalid(n,text,3,2)+invalid(n,text,0,6)
   val ()=scalar_dispose(text)
 in errors end
-implement pipeline_range_cases(assets) = test_errors_nat(let
+implement pipeline_range_cases(assets) = let
   val+ NativeTextAssets(aux,w,l,e)=assets val+ NativeTextAux(base,s,b,br,m)=aux
   val+ NativeTextBase(data,n,mcm)=base val source=pipeline_bytes("Ş İ")
   val result=case+ text_decode(source,buf_len(source)) of | ~InvalidTextSpan() => 1
     | ~DecodedText(text) => decoded(n,text)
   val ()=buf_free(source)
-in result end)
+in result end

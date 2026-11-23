@@ -43,11 +43,11 @@ fun zero_queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposSingle,i: int,acc: int
   if n = 0 then acc else let val r=gpos_single_query(b,t,i)
     val errors=if r.matched andalso ieq(r.value.units.xPlace,0) then 0 else 1
   in zero_queries(n-1,b,t,iadd(i,1),iadd(acc,errors)) end
-fun empty_values(): int = let
+fun empty_values(): Nat = let
   val b=ot_fixture_words("0002 0008 0000 FFFF 0002 0001 0000 FFFE 0000")
   val errors=case+ gpos_single_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
     | ~PositionSingleRejected(e) => 1 | ~PositionSingleAccepted(t) => let
       val errors=zero_queries(WORD16_MAX_VALUE,b,t,0,0) val ()=gpos_single_dispose(t) in errors end
   val ()=buf_free(b)
 in errors end
-implement gpos_single_test_stress() = test_errors_nat(indexed()+empty_values())
+implement gpos_single_test_stress() = indexed()+empty_values()

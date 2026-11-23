@@ -26,17 +26,17 @@ fun fixture(s: string): int = let
   val errors=check(b,5,~1,2,true)+check(b,6,~1,2,true)+check(b,4,0,0,false)
   val ()=buf_free(b)
 in errors end
-fun indexed(): int = let
+fun indexed(): Nat = let
   val b=ot_fixture_words("0002 0010 0005 0002 FFFF 0002 0003 FFFC 0001 0002 0005 0006")
   val errors=check(b,5,~1,2,true)+check(b,6,3,~4,true)+check(b,4,0,0,false)
   val ()=buf_free(b)
 in errors end
-fun zero(): int = let
+fun zero(): Nat = let
   val b=ot_fixture_words("0002 0008 0000 0002 0001 0002 0005 0006")
   val errors=check(b,5,0,0,true)+check(b,6,0,0,true)+check(b,4,0,0,false)
   val ()=buf_free(b)
 in errors end
-fun device(): int = let
+fun device(): Nat = let
   val b=ot_fixture_words("0001 0008 0010 000E 0001 0001 0005 0005 0006 0001 B000")
   val errors=case+ gpos_single_parse(b,ot_fixture_span(b),10) of
     | ~PositionSingleRejected(e) => 1 | ~PositionSingleAccepted(t) => let
@@ -46,5 +46,5 @@ fun device(): int = let
     in if r.matched andalso ieq(sample.xPlace.pixels,~2) then 0 else 1 end
   val ()=buf_free(b)
 in errors end
-implement gpos_single_test_matches() = test_errors_nat(
-  fixture("0001 000A 0005 FFFF 0002 0001 0002 0005 0006")+indexed()+zero()+device())
+implement gpos_single_test_matches() = 
+  fixture("0001 000A 0005 FFFF 0002 0001 0002 0005 0006")+indexed()+zero()+device()

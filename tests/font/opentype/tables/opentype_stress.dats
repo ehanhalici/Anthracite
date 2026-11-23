@@ -47,18 +47,18 @@ in if size >= 0 then (if rows >= 0 then let
 in b end else let val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_count") in anth_die_box() end)
   else let val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_size") in anth_die_box() end end
 
-fun coverage_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtCoverageInfo,gid: int,errors: int): int =
+fun coverage_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtCoverageInfo,gid: int,errors: Nat): int =
   if n = 0 then errors else let
     val got=ot_coverage_index(b,c,gid)
     val valid=ige(gid,0) andalso ilt(gid,WORD16_MAX_VALUE)
     val equal=if valid then got.found andalso ieq(got.index,gid) else not(got.found)
-  in coverage_query(n-1,b,c,iadd(gid,1),iadd(errors,if equal then 0 else 1)) end
+  in coverage_query(n-1,b,c,iadd(gid,1),(errors+test_miss(equal))) end
 
-fun class_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtClassInfo,gid: int,errors: int): int =
+fun class_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtClassInfo,gid: int,errors: Nat): int =
   if n = 0 then errors else let
     val got=ot_classdef_value(b,c,gid)
     val want=if ige(gid,0) andalso ilt(gid,WORD16_MAX_VALUE) then imod(gid,7) else 0
-  in class_query(n-1,b,c,iadd(gid,1),iadd(errors,if ieq(got,want) then 0 else 1)) end
+  in class_query(n-1,b,c,iadd(gid,1),(errors+test_miss(ieq(got,want)))) end
 
 fun coverage(b: !Buf): int = case+ ot_coverage_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
   | ~CoverageRejected(e) => 1
@@ -67,7 +67,7 @@ fun classes(b: !Buf): int = case+ ot_classdef_parse(b,ot_fixture_span(b),WORD16_
   | ~ClassRejected(e) => 1
   | ~ClassAccepted(c) => class_query(65538,b,c,~1,0)
 
-fun check(test: Stress): int = let
+fun check(test: Stress): Nat = let
   val b=fixture(test,WORD16_MAX_VALUE)
   val errors=case+ test of
     | CoverageList() => coverage(b) | CoverageRanges() => coverage(b)
@@ -75,5 +75,5 @@ fun check(test: Stress): int = let
   val ()=buf_free(b)
 in errors end
 
-implement ot_test_stress() = test_errors_nat(
-  check(CoverageList())+check(CoverageRanges())+check(ClassList())+check(ClassRanges()))
+implement ot_test_stress() = 
+  check(CoverageList())+check(CoverageRanges())+check(ClassList())+check(ClassRanges())

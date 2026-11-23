@@ -55,7 +55,7 @@ fun reference(font: LigatureTestFont): Buf = case+ font of
   | LigatureArabic() => ot_fixture_words("0004 0005 0175 0002 0174 017E 000D 0131 0002 006B 012F 0027 00ED 0005 0008 0046 0044 0176 0051 0028 00EE 0003 0046 0044 0051")
 fun oracle(b: !Buf,info: OtLayoutInfo,glyphs: int,font: LigatureTestFont): int = let
   val o=reference(font)
-  val errors: int=(case+ nat_ix(ot_fixture_read16(o,0)) of
+  val errors: Nat=(case+ nat_ix(ot_fixture_read16(o,0)) of
     | ~Some_vt(n) => rows(n,b,info,glyphs,o,2,0) | ~None_vt() => 1)
   val ()=buf_free(o)
 in errors end
@@ -64,7 +64,7 @@ fun gsub(b: !Buf,info: SfntInfo,font: LigatureTestFont): int = case+ sfnt_table(
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) =>
       if not(ot_rows_fit(h.lookups,2,h.lookupCount,2)) then 1 else oracle(b,h,info.glyphs,font)
 fun face(face: !SfntFace,font: LigatureTestFont): int = let val+ SfntFace(b,info)=face in gsub(b,info,font) end
-implement ligature_test_font(path,font) = test_errors_nat(case+ sfnt_open(path) of
+implement ligature_test_font(path,font) = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors=face(f,font) val ()=sfnt_dispose(f)
-  in errors end)
+  in errors end

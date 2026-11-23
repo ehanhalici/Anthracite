@@ -32,7 +32,7 @@ implement seq_test_metadata(b,font,glyphs) =
   | ~GlyphMetadataRejected(e) => seq_metadata_failed() | ~GlyphMetadataAccepted(m) => m
 implement seq_test_table(b,d) = case+ ot_sequence_lookup_parse(b,ot_fixture_span(b),128,d) of
   | ~SequenceLookupRejected(e) => seq_lookup_failed() | ~SequenceLookupAccepted(t) => t
-fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),input: int,i: int,errors: &int >> _): GlyphRun(0) =
+fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),input: int,i: int,errors: &Nat >> _): GlyphRun(0) =
   if left = 0 then run else let
     val seed: GlyphSeed= @{glyph=input,scalar=if ieq(imod(i,2),0) then 1576 else 305,
       sourceStart=imul(i,2),sourceEnd=imul(iadd(i,1),2),cluster=i,mask=if ieq(imod(i,2),0) then 1u else 2u}
@@ -56,10 +56,10 @@ fun list{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,p
     val v=glyph_run_query(run,node)
     val found=case+ v.kind of | GlyphPresent() => true | GlyphMissing() => false
     val ok=found andalso ieq(v.core.glyph,ot_fixture_read16(expected,imul(i,2))) andalso ieq(v.links.previous,previous)
-  in list(left-1,run,expected,v.links.next,node,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
-implement seq_test_list(run,s) = test_errors_nat(let val expected=ot_fixture_words(s)
+  in list(left-1,run,expected,v.links.next,node,iadd(i,1),(acc+test_miss(ok))) end
+implement seq_test_list(run,s) = let val expected=ot_fixture_words(s)
   val count=idiv(isub(buf_len(expected),8),2) and meta=glyph_run_meta(run)
   val list_n=airlock_int(count)
   val errors=(if list_n >= 0 then list(list_n,run,expected,meta.head,~1,0,0) else 1): int
   val ()=buf_free(expected)
-in iadd(errors,if ieq(meta.live,count) then 0 else 1) end)
+in (errors+test_miss(ieq(meta.live,count))) end

@@ -70,7 +70,7 @@ fun selection{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),lh: int,endpos:
   val pixels=buf_index_open(image)
   val errors=pixel(16384,pixels,0,doc_line_step(d,0),found,0)
   val ()=bufn_free(pixels) val ()=buf_free(scratch)
-in iadd(errors,if igt(found,0) then 0 else 1) end
+in (errors+test_miss(igt(found,0))) end
 fun caret{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),lh: int): int = let var scratch=buf_make(256)
   val ()=doc_set_caret_move(d,0)
   val click=visual_click_source(f,d,20,20,20,20,0,lh,scratch)
@@ -199,7 +199,7 @@ fun test(f: !Font,r: !Rend,d: &Doc >> Doc): int = let
   val errors=iadd(snapshot(d),iadd(font_scope(f,r,d,lh,isub(ls1,1)),caret(f,d,lh)))
   val ()=visual_layout_prepare(f,r,d,260,ViewEdit) val resized=doc_layout_mode(d,lh,0,340)
   val fewer=ilt(doc_visual_line_rows(d,0),count)
-in iadd(errors,if geometry andalso fewer then 0 else 1) end
+in (errors+test_miss(geometry andalso fewer)) end
 (* A node index outside the table is not a node of that kind. *)
 fun node_is_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, k: NodeKind): bool =
   case+ node_ix(doc_node_count(d), i) of
@@ -284,7 +284,7 @@ fun nested_clips(r: !Rend): int = let
   val restored=ieq(bufn_get(pixels,65024),0)
     andalso ieq(bufn_get(pixels,65025),255)
   val ()=bufn_free(pixels)
-in iadd(errors,if restored then 0 else 1) end
+in (errors+test_miss(restored)) end
 fun warm_layout(f: !Font,r: !Rend): int = let
   var d: Doc = doc_open() val source=bytes("plain text\n") val length=buf_len(source)
   val ()=doc_insert_buf(d,source,length) var cache: Cache=CNil() val vault=buf_make(0)
@@ -458,12 +458,12 @@ fun selection_x(f: !Font,r: !Rend,tabs: !Tabs): int = case+ tabs of
     | ~Some_vt(ni) => let
         val indent=imul(doc_node_depth_at(d,ni),20) val x=iadd(editor_colx(f,r,0,640),indent)
       in editor_colx(f,r,x,isub(doc_visual_width(d),indent)) end) end
-fun selection_pixels{c,n,i:nat} .<n>. (left: int(n),pixels: !BufN(c),i: int(i),bottom: int,found: &int >> _,errors: int): int =
+fun selection_pixels{c,n,i:nat} .<n>. (left: int(n),pixels: !BufN(c),i: int(i),bottom: int,found: &int >> _,errors: Nat): int =
   if left = 0 then errors else let
     val selected=is_selection_rgb(pixels,i)
     val y=isub(479,idiv(i,640)) val ()=if selected then found := iadd(found,1) else ()
     val error=if selected andalso ige(y,bottom) then 1 else 0
-  in selection_pixels(left-1,pixels,i+1,bottom,found,iadd(errors,error)) end
+  in selection_pixels(left-1,pixels,i+1,bottom,found,(errors+(error))) end
 fun selection_ink(f: !Font,r: !Rend,tabs: !Tabs,root: !Buf,cache: &Cache >> _,scratch: &Buf >> _): int = let
   val ()=selection_parent_draw(f,r,tabs,root,cache,scratch)
   val pixels=bufn_make(1228800)
@@ -471,7 +471,7 @@ fun selection_ink(f: !Font,r: !Rend,tabs: !Tabs,root: !Buf,cache: &Cache >> _,sc
   val bottom=selection_top(tabs,1) var found: int=0
   val errors=selection_pixels(307200,pixels,0,isub(bottom,4),found,0)
   val ()=bufn_free(pixels)
-in iadd(errors,if igt(found,0) then 0 else 1) end
+in (errors+test_miss(igt(found,0))) end
 fun selected_info{n:nat} .<n>. (left: int(n),cache: !Cache): Option_vt(EmbeddedSelection) =
   if left = 0 then None_vt() else case+ cache of | CNil() => None_vt() | CSelection(info,path,rest) => Some_vt(info)
   | CWork(state,pins,rest) => selected_info(left-1,rest)
@@ -517,7 +517,7 @@ fun embed_selection_fixture(f: !Font,r: !Rend,root: !Buf,path: !Buf): int = let
   val ()=selection_parent_draw(f,r,tabs,root,cache,scratch)
   val errors=selection_drag(f,r,tabs,root,cache,scratch)
   val ()=tabs_free(tabs) val ()=cache_free(cache) val ()=buf_free(scratch)
-in iadd(errors,if ieq(written,1) then 0 else 1) end
+in (errors+test_miss(ieq(written,1))) end
 fun write_note(root: !Buf,name: string,text: string): Buf = let
   val path=selftest_fixture_path(buf_cstr(root),name) val source=bytes(text) val length=buf_len(source)
   val written=fs_write_buf(buf_cstr(path),source,length) val ()=buf_free(source)
@@ -575,7 +575,7 @@ in if not(created) then let val ()=buf_free(root) in 1 end else let
     val nesting=iadd(nested_link_fixture(f,r,root),iadd(nested_embeds(f,r,root),scheduler_fixture(f,r,root)))
     val removed=fs_unlink(buf_cstr(path)) val closed=fs_rmdir(buf_cstr(root))
     val ()=buf_free(path) val ()=buf_free(root)
-  in iadd(nesting,iadd(errors,if ieq(removed,0) andalso ieq(closed,0) then 0 else 1)) end end
+  in iadd(nesting,(errors+test_miss(ieq(removed,0) andalso ieq(closed,0)))) end end
 fun blue_y_span{c,n,i:nat} .<n>. (left: int(n), image: !BufN(c), i: int(i), min_y: &int >> _, max_y: &int >> _): void =
   if left = 0 then () else let
     val blue = is_selection_rgb(image, i)
@@ -754,4 +754,4 @@ implement native_visual_layout_cases(f,r) = let val before=mem_live() var d: Doc
   val embedded=iadd(embedded_documents(f,r),iadd(sequential,parallel))
   val ()=println!("event=native_visual_layout errors=",errors," retained_font_source_bytes=",delta)
   val ()=println!("event=visual_cases body=",body," markdown=",markup," hard=",hard," navigation=",nav," fold=",fold)
-in iadd(embedded,iadd(clipping,iadd(errors,scale))) end
+in iadd(embedded,iadd(clipping,(errors+(scale)))) end

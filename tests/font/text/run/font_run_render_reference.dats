@@ -17,7 +17,7 @@ staload "core_render/gl.sats"
 staload "font/text/run/font_run_render_contracts.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
 staload "font/resources/font_gl_airlock.sats"
-fun paint(f: !Font,r: !Rend,face: FontGlyphFace,glyph: int,x: double,y: double,errors: &int >> _): void = let
+fun paint(f: !Font,r: !Rend,face: FontGlyphFace,glyph: int,x: double,y: double,errors: &Nat >> _): void = let
   val g=id_test_read(f,r,face,glyph,errors)
   val aw=n_i2d(font_atlas_w(f)) and ah=n_i2d(font_atlas_h(f))
 in rend_quad_pixels(r,font_tex(f),ShadeAlpha(),x+n_i2d(g.bx),y-n_i2d(g.top),n_i2d(g.bw),n_i2d(g.bh),
@@ -42,5 +42,5 @@ implement run_render_test_reference(f,r,p,face,d,errors) = let
   val ()=rend_flush(r) val b=buf_make(WORD16_MODULUS)
   val ()=font_gl_read_pixels(b,128,128)
   val bi=buf_index_open(b)
-  val ()=if igt(ink(WORD16_MODULUS,bi,0,0,0),0) then () else errors := iadd(errors,1)
+  val ()=if igt(ink(WORD16_MODULUS,bi,0,0,0),0) then () else errors := (errors+(1))
 in buf_index_close(bi) end

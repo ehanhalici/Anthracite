@@ -24,15 +24,15 @@ fun parse(b: !Buf,mb: !Buf,m: !GlyphMetadata,r: !GlyphRun(1),mode: OtContextMode
     val errors=selected(b,p,mb,m,r,expected) val ()=ot_context_dispose(p)
   in errors end
 fun surroundings(mb: !Buf,m: !GlyphMetadata): int = let
-  var errors: int=0
+  var errors: Nat=0
   val r=ligation_test_run("0001 0002 0005 0006 0007 0008",errors)
   val ()=mask(r,0) and ()=mask(r,1) and ()=mask(r,4) and ()=mask(r,5)
   val b=context_fixture(ChainCoverage())
   val e=parse(b,mb,m,r,ContextChained(),2)
   val ()=buf_free(b) and ()=glyph_run_dispose(r)
-in iadd(errors,e) end
+in (errors+(e)) end
 fun shorter(mb: !Buf,m: !GlyphMetadata): int = let
-  var errors: int=0
+  var errors: Nat=0
   val r=ligation_test_run("0001 0002 0005 0006 0007 0008",errors)
   val ()=mask(r,3)
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0005 0002 0006 0010 0002 0001 0006 0000 0001 0001 0001 0000 0002")
@@ -41,8 +41,8 @@ fun shorter(mb: !Buf,m: !GlyphMetadata): int = let
   val look=ot_fixture_words("0003 0000 0001 000E 0001 0014 0000 0001 0001 0005 0001 0001 0006")
   val next=parse(look,mb,m,r,ContextChained(),1)
   val ()=buf_free(look) and ()=glyph_run_dispose(r)
-in iadd(errors,iadd(e,next)) end
-implement window_test_masks() = test_errors_nat(let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
+in (errors+(iadd(e,next))) end
+implement window_test_masks() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val errors=surroundings(b,m)+shorter(b,m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end)
+in errors end

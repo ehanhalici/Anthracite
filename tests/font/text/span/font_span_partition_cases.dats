@@ -42,6 +42,6 @@ in case+ result of | ~FontSpanRejected(error) => 1 | ~FontSpanAccepted(layout) =
 fun loaded(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let
   val primary=font_use_file(f,c_argv(1)) and fallback=font_use_fallback_file(f,c_argv(3)) val ()=font_set_px(f,16)
 in if primary andalso fallback then shaped(f,r,assets,"ABA",3)+shaped(f,r,assets,"A̸A",2) else 1 end
-implement native_span_partition_cases(r,assets) = test_errors_nat(let val f=font_open() val errors=loaded(f,r,assets)
+implement native_span_partition_cases(r,assets) = let val f=font_open() val errors=loaded(f,r,assets)
   val ()=font_free(f) val ()=println!("event=native_span_partition errors=",errors)
-in errors end)
+in errors end

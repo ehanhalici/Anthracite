@@ -11,7 +11,7 @@ staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_value_contracts.sats"
-fun check(words: string,kind: OtAnchorKind,point: int): int = let
+fun check(words: string,kind: OtAnchorKind,point: int): Nat = let
   val b=ot_fixture_words(words)
   val errors=case+ ot_anchor_parse(b,ot_fixture_span(b)) of
     | ~AnchorRejected(e) => 1 | ~AnchorAccepted(a) => let
@@ -27,6 +27,6 @@ fun check(words: string,kind: OtAnchorKind,point: int): int = let
     in if typed andalso ieq(a.x,~WORD16_SIGN_BIT) andalso ieq(a.y,32767) andalso ieq(a.point,point) andalso pixels then 0 else 1 end
   val ()=buf_free(b)
 in errors end
-implement gpos_test_anchors() = test_errors_nat(check("0001 8000 7FFF",AnchorCoordinates(),0)+
+implement gpos_test_anchors() = check("0001 8000 7FFF",AnchorCoordinates(),0)+
   check("0002 8000 7FFF FFFF",AnchorContour(),WORD16_MAX_VALUE)+
-  check("0003 8000 7FFF 000A 0012 0005 0006 0001 B000 FFFF FFFE 8000",AnchorDevices(),0))
+  check("0003 8000 7FFF 000A 0012 0005 0006 0001 B000 FFFF FFFE 8000",AnchorDevices(),0)

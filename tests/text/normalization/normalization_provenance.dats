@@ -49,7 +49,7 @@ in case+ result of
       val () = scalar_dispose(text)
     in if valid then 0 else 1 end end
 
-fun arabic(data: !NormalizationData): int = let
+fun arabic(data: !NormalizationData): Nat = let
   val source = fixture("بَّ")
   val result = normalization_apply(data,source,NFC())
   val () = scalar_dispose(source)
@@ -57,7 +57,7 @@ in case+ result of
   | ~CannotNormalize(error) => 1
   | ~NormalizedText(text) => let val valid = arabic_values(text) val () = scalar_dispose(text) in if valid then 0 else 1 end end
 
-fun hangul(data: !NormalizationData): int = let
+fun hangul(data: !NormalizationData): Nat = let
   val source = fixture("각")
   val result = normalization_apply(data,source,NFC())
   val () = scalar_dispose(source)
@@ -68,7 +68,7 @@ in case+ result of
       val () = scalar_dispose(text)
     in if valid then 0 else 1 end end
 
-fun decomposed(data: !NormalizationData): int = let
+fun decomposed(data: !NormalizationData): Nat = let
   val source = fixture("Ş")
   val result = normalization_apply(data,source,NFD())
   val () = scalar_dispose(source)
@@ -100,11 +100,11 @@ fun long_values {c,n:nat} .<n>. (n: int(n), text: !ScalarTextOf(c), i: int,acc: 
   if n = 0 then acc else let
     val expected = if ile(i,16384) then 768 else 789
     val correct = scalar_value_is(text,i,expected)
-  in long_values(n-1,text,iadd(i,1),iadd(acc,if correct then 0 else 1)) end
+  in long_values(n-1,text,iadd(i,1),(acc+test_miss(correct))) end
 
 fun long_check{n:nat}(text: !ScalarTextOf(n)): int =
   if ieq(scalar_count(text),32769) andalso scalar_value_is(text,0,113) then long_values(WORD16_SIGN_BIT,text,1,0) else 1
-fun long_marks(data: !NormalizationData): int = let
+fun long_marks(data: !NormalizationData): Nat = let
   val source = long_fixture()
   val result = normalization_apply(data,source,NFC())
   val () = scalar_dispose(source)
@@ -115,5 +115,5 @@ in case+ result of
       val () = scalar_dispose(text)
     in errors end end
 
-implement normalization_provenance_contracts(data) = test_errors_nat(
-  turkish(data) + arabic(data) + hangul(data) + decomposed(data) + long_marks(data))
+implement normalization_provenance_contracts(data) = 
+  turkish(data) + arabic(data) + hangul(data) + decomposed(data) + long_marks(data)

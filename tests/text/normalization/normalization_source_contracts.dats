@@ -23,7 +23,7 @@ fun bytes(value: string): Buf = let
   val () = append_checked(result,value,size)
 in result end
 
-fun rejected(value: string): int = let
+fun rejected(value: string): Nat = let
   val source = bytes(value)
   val result = normalization_source(source)
   val () = buf_free(source)
@@ -31,7 +31,7 @@ in case+ result of
   | ~DraftRejected(error) => 0
   | ~DraftLoaded(draft) => let val () = normalization_draft_dispose(draft) in 1 end end
 
-fun cycle(): int = let
+fun cycle(): Nat = let
   val source = bytes("0041;A;Lu;0;L;0042;;;;N;;;;;\n0042;B;Lu;0;L;0041;;;;N;;;;;\n")
   val result = normalization_source(source)
   val () = buf_free(source)
@@ -42,7 +42,7 @@ in case+ result of
       val () = normalization_draft_dispose(draft)
     in if acyclic then 1 else 0 end end
 
-fun expansion_chain(): int = let
+fun expansion_chain(): Nat = let
   val source = bytes("0041;A;Lu;0;L;0042 0042;;;;N;;;;;\n0042;B;Lu;0;L;0043 0043;;;;N;;;;;\n0300;MARK;Mn;230;NSM;;;;;N;;;;;\n")
   val result = normalization_source(source)
   val () = buf_free(source)
@@ -68,7 +68,7 @@ fun doubling_rows {c,m:nat}{n,i:nat | 36*(i+n) <= c; 8*(i+n) <= m} .<n>. (n: int
 fun fill_rows {c,m:nat}(rows: !BufN(c), maps: !BufN(m)): void =
   if bufn_capacity(rows) >= 36*31 then (if bufn_capacity(maps) >= 8*31 then doubling_rows(31,rows,maps,0) else ()) else ()
 
-fun expansion_overflow(): int = let
+fun expansion_overflow(): Nat = let
   val rows = bufn_make(1116)
   val maps = bufn_make(248)
   val () = fill_rows(rows,maps)
@@ -77,10 +77,10 @@ fun expansion_overflow(): int = let
   val () = normalization_draft_dispose(draft)
 in if accepted then 1 else 0 end
 
-implement normalization_source_contracts() = test_errors_nat(
+implement normalization_source_contracts() = 
   rejected("0041;A;Lu;999;L;0042;;;;N;;;;;\n")
   + rejected("0041;A;Lu;0;L;<unknown> 0042;;;;N;;;;;\n")
   + rejected("0041;A;Lu;0;L;<font> D800;;;;N;;;;;\n")
   + rejected("0041;A;Lu;0;L;ZZZZ;;;;N;;;;;\n")
   + rejected("AC00;HANGUL;Lo;0;L;0042;;;;N;;;;;\n")
-  + cycle() + expansion_chain() + expansion_overflow())
+  + cycle() + expansion_chain() + expansion_overflow()

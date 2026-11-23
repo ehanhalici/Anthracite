@@ -23,7 +23,7 @@ implement pass_test_large_lookup() = let
 in b end
 implement pass_test_cache_stress() = let
   val b=pass_test_large_lookup()
-  val errors: int=case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
+  val errors: Nat=case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
     | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(t) => let
       val a=ot_single_lookup_query(b,t,10) and m=ot_single_lookup_query(b,t,11)
       val h=ot_single_lookup_header(t)

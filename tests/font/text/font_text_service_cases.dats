@@ -41,7 +41,7 @@ fun shared(f: !Font,r: !Rend): int = let val b=bytes("Ş İ بَّ")
   val unchanged=ieq(before,mem_live()) andalso ieq(width,51) andalso ieq(rendered,51)
     andalso ieq(native_text_raw_width(f,r,b,buf_len(b)),51)
   val ()=buf_free(b)
-in iadd(iadd(measured,drawn),if unchanged then 0 else 1) end
+in (iadd(measured,drawn)+test_miss(unchanged)) end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 1 then bufn_set(b,0,66) else ()
 fun changed(f: !Font): int = let var b: Buf=bytes("AA")
   val first=value(font_text_width(f,b,2),20) val ()=buf_index_var(b)
@@ -49,7 +49,7 @@ fun changed(f: !Font): int = let var b: Buf=bytes("AA")
   val ()=buf_unindex_var(b)
   val second=value(font_text_width(f,b,2),20) val fresh=ieq(cached_byte(f),66)
   val ()=buf_free(b)
-in iadd(iadd(first,second),if fresh then 0 else 1) end
+in (iadd(first,second)+test_miss(fresh)) end
 fun scaled(f: !Font,r: !Rend): int = let val b=bytes("Ş İ بَّ")
   val drawn=font_draw_scaled_buf(f,r,20,180,b,buf_len(b),0xFFFFFFFFu,3,2)
   val restored=ieq(font_get_px(f),16) val width=font_width_buf(f,r,b,buf_len(b)) val ()=buf_free(b)
@@ -73,7 +73,7 @@ fun rejected(f: !Font,r: !Rend): int = let val b=bytes("AB")
   val empty=ieq(buf_cap(flags),1) val ()=buf_free(flags) val ()=buf_free(b)
 in if ieq(drawn,0) andalso empty then 0 else 1 end
 fun failed(f: !Font): int = let val error=font_text_enable(f,@{generated="/missing-native-data",source=c_argv(6)})
-in iadd(missing(error),if font_text_active(f) then 1 else 0) end
+in (missing(error)+test_miss(~(font_text_active(f)))) end
 fun loaded(f: !Font,r: !Rend): int = let
   val primary=font_use_file(f,c_argv(3)) and fallback=font_use_fallback_file(f,c_argv(4)) val ()=font_set_px(f,16)
   val location: NativeAssetLocation= @{generated=c_argv(5),source=c_argv(6)}
@@ -82,11 +82,11 @@ in if primary andalso fallback andalso ready then errors+shared(f,r)+rejected(f,
   +repeated(font_text_enable(f,location))+native_text_note_cases(f,r)+tabs(f,r)+directions(f)
   +native_text_cache_cases(f)+native_event_repaint_cases()+native_text_metrics_cases(f)+native_visual_layout_cases(f,r)
   +native_source_edit_cases(f) else errors+1 end
-implement native_text_service_cases(r) = test_errors_nat(let val before=mem_live() val f=font_open()
+implement native_text_service_cases(r) = let val before=mem_live() val f=font_open()
   val errors=loaded(f,r) val ()=font_free(f) val balanced=ieq(mem_live(),before)
-  val result=iadd(errors,if balanced then 0 else 1)
+  val result=(errors+test_miss(balanced))
   val ()=println!("event=native_text_service errors=",result," balanced=",balanced)
-in result end)
+in result end
 
 implement native_workspace_startup_case(r) = let val before=mem_live() val f=font_open()
   val started=workspace_font_start(f) val b=bytes("Native")
@@ -95,5 +95,5 @@ implement native_workspace_startup_case(r) = let val before=mem_live() val f=fon
   val active=started andalso font_text_active(f) andalso igt(width,0) andalso ieq(drawn,width)
   val ()=buf_free(b) val ()=font_free(f)
   val errors=if active andalso ieq(before,mem_live()) then 0 else 1
-  val ()=println!("event=native_workspace_startup errors=",iadd(errors,0))
+  val ()=println!("event=native_workspace_startup errors=",(errors+(0)))
 in errors end

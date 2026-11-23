@@ -544,13 +544,13 @@ fun make_path_buf(s: string): Buf = let
   var b = buf_make(64); val () = buffer_append_string(b, s)
 in b end
 
-fun history_back_check(hl0: TabHistList, err: &int >> _): TabHistList = let
+fun history_back_check(hl0: TabHistList, err: &Nat >> _): TabHistList = let
   val p3 = make_path_buf("/v/dir/c.md"); var out = buf_make(64)
   var osc = 0: int; var oc = 0: int
   val @(hl1, ok) = tab_hist_back(hl0, 0, p3, 45, 11, out, osc, oc)
   val out_ok = ieq(c_strcmp(buffer_c_string(out), "/v/dir/b.md"), 0)
   val good = ok andalso out_ok andalso ieq(osc, 30) andalso ieq(oc, 9)
-  val () = err := iadd(err, check(good))
+  val () = err := (err+( check(good)))
   val () = buf_free(p3); val () = buf_free(out)
 in hl1 end
 
@@ -607,7 +607,7 @@ in
 end
 
 fun history_contracts(): int = let
-  var err: int = 0
+  var err: Nat = 0
   val p1 = make_path_buf("/v/dir/a.md"); val p2 = make_path_buf("/v/dir/b.md")
   val p3 = make_path_buf("/v/dir/c.md"); val p4 = make_path_buf("/v/dir/d.md")
   val old_p = make_path_buf("/v/dir"); val new_p = make_path_buf("/v/moved")
@@ -625,7 +625,7 @@ fun history_contracts(): int = let
   val len_ok = ieq(tab_hist_len(hl6), 1)
   val () = tab_hist_free(hl6)
   val () = (buf_free(p1); buf_free(p2); buf_free(p3); buf_free(p4); buf_free(old_p); buf_free(new_p))
-in iadd(err, iadd(iadd(err_e, err_c), check(mid_ok andalso trunc_ok andalso len_ok))) end
+in (err+( iadd(iadd(err_e, err_c), check(mid_ok andalso trunc_ok andalso len_ok)))) end
 
 fun run(mode: string,root: string): int =
   if ieq(c_strcmp(mode,"image"),0) then images(root)
@@ -640,6 +640,6 @@ implement main0() =
     val before=mem_live()
     val errors=run(c_argv(1),c_argv(2))
     val ownership=check(ieq(before,mem_live()))
-    val total=iadd(errors,ownership)
+    val total=(errors+(ownership))
     val ()=println!("event=workspace_contracts mode=",c_argv(1)," errors=",total)
   in if igt(total,0) then exit(1) else () end

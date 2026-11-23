@@ -19,21 +19,21 @@ fun error_code(reason: OtErrorReason): int = case+ reason of
   | OtBounds() => 1 | OtFormat() => 2 | OtGlyphDomain() => 3 | OtOrder() => 4
   | OtCoverageIndex() => 5 | OtPadding() => 6 | OtReference() => 7
   | OtUnsupported() => 8 | OtCapacity() => 9
-fun cause(s: string,glyphs: int,reason: OtErrorReason,offset: int): int = let
+fun cause(s: string,glyphs: int,reason: OtErrorReason,offset: int): Nat = let
   val b=ot_fixture_words(s)
-  val errors: int=case+ gsub_single_parse(b,ot_fixture_span(b),glyphs) of
+  val errors: Nat=case+ gsub_single_parse(b,ot_fixture_span(b),glyphs) of
     | ~SingleAccepted(t) => let val ()=gsub_single_dispose(t) in 1 end
     | ~SingleRejected(e) => if ieq(error_code(e.reason),error_code(reason)) andalso ieq(e.offset,offset) then 0 else 1
   val ()=buf_free(b)
 in errors end
-fun causes(): int =
+fun causes(): Nat =
   cause("0003 0006 0000 0001 0000",8,OtFormat(),8)+
   cause("0001 0000 0000 0001 0000",8,OtBounds(),8)+
   cause("0001 0006 0004 0001 0001 0004",8,OtGlyphDomain(),8)+
   cause("0002 000A 0002 0001 0002 0001 0003 0000 0001 0002",8,OtCoverageIndex(),8)+
   cause("0002 000A 0002 0001 0002 0001 0002 0001 0001",8,OtOrder(),18)
 
-fun bad(s: string,glyphs: int): int = let val b=ot_fixture_words(s)
+fun bad(s: string,glyphs: int): Nat = let val b=ot_fixture_words(s)
   val errors=single_reject(b,ot_fixture_span(b),glyphs)
   val ()=buf_free(b)
 in errors end
@@ -42,7 +42,7 @@ fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
 (* The window length comes from the fixture size: a negative one is a counted failure, not zero. *)
 fun cuts_of(x: int,b: !Buf): int = case+ nat_ix(x) of
   | ~Some_vt(n) => cuts(n,b,0,0) | ~None_vt() => 1
-fun truncations(s: string): int = let
+fun truncations(s: string): Nat = let
   val b=ot_fixture_words(s)
   val errors=cuts_of(isub(buf_len(b),8),b)
   val ()=buf_free(b)
@@ -55,7 +55,7 @@ fun outside(): int = let
     single_reject(b,@{offset=SIGNED_INT_MAX_VALUE,length=1},8)
   val ()=buf_free(b)
 in errors end
-implement single_test_mutations() = test_errors_nat(outside()+causes()+
+implement single_test_mutations() = outside()+causes()+
   truncations("0001 0006 0001 0001 0003 0000 0002 0004")+
   truncations("0002 000C 0003 0007 0000 0005 0001 0003 0001 0003 0006")+
   bad("0003 0006 0000 0001 0000",8)+bad("0001 0000 0000 0001 0000",8)+
@@ -66,4 +66,4 @@ implement single_test_mutations() = test_errors_nat(outside()+causes()+
   bad("0002 000A 0002 0001 0002 0001 0003 0000 0001 0002",8)+
   bad("0002 0008 0001 0008 0001 0001 0000",8)+
   bad("0002 0008 0002 0001 0001 0001 0000",8)+
-  bad("0002 000A 0002 0001 0002 0001 0002 0001 0001",8))
+  bad("0002 000A 0002 0001 0002 0001 0002 0001 0001",8)

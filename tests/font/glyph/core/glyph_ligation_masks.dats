@@ -27,16 +27,16 @@ fun masked(run: GlyphRun(1)): GlyphRun(1) = let val+ ~GlyphRun(p,meta,s)=run
   val ()=case+ glyph_storage_node(s,1) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => stamped(s,at)
 in GlyphRun(p,meta,s) end
 fun masks(b: !Buf,m: !GlyphMetadata): int = let
-  var errors: int=0
+  var errors: Nat=0
   val t=ligation_test_parse(b)
   val run=masked(ligation_test_run("000A 000B 000B",errors))
   val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_ligature(b,t,m,run,ligation_test_flags(0),0,@{kind=GlyphMasked(),mask=1u})
   val meta=glyph_run_meta(run)
   val ok=ieq(meta.live,3) andalso ieq(matches,0) andalso ieq(visited,3)
   val ()=gsub_ligatures_dispose(t) and ()=glyph_run_dispose(run)
-in iadd(errors,if ok then 0 else 1) end
+in (errors+test_miss(ok)) end
 fun rejected(b: !Buf,m: !GlyphMetadata): int = let
-  var errors: int=0
+  var errors: Nat=0
   val t=ligation_test_parse(b)
   val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_ligature(b,t,m,ligation_test_run("000A 000B",errors),ligation_test_flags(0),0,@{kind=GlyphAll(),mask=0u})
   val v=glyph_run_query(run,0) and meta=glyph_run_meta(run)
@@ -44,8 +44,8 @@ fun rejected(b: !Buf,m: !GlyphMetadata): int = let
     | GlyphPassDomain() => false | GlyphPassCapacity() => false
   val ok=reference andalso ieq(meta.live,2) andalso ieq(v.core.glyph,10) andalso ieq(visited,0) andalso ieq(matches,0)
   val ()=gsub_ligatures_dispose(t) and ()=glyph_run_dispose(run)
-in iadd(errors,if ok then 0 else 1) end
-implement ligation_test_masks() = test_errors_nat(let
+in (errors+test_miss(ok)) end
+implement ligation_test_masks() = let
   val b=ligation_test_table(10,11,14) and bytes=ligation_test_metadata_bytes()
   val m=ligation_test_metadata(bytes)
   val errors=masks(b,m)
@@ -54,4 +54,4 @@ implement ligation_test_masks() = test_errors_nat(let
     | ~GlyphMetadataAccepted(m) => let val errors=rejected(b,m) val ()=glyph_metadata_dispose(m) in errors end
     | ~GlyphMetadataRejected(e) => 1
   val ()=buf_free(b)
-in iadd(errors,missing) end)
+in (errors+(missing)) end

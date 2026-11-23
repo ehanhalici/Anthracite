@@ -19,9 +19,9 @@ implement run_test_rejected(s) = case+ s of | GlyphUpdated() => false | GlyphUnc
   | GlyphCapacity() => true | GlyphNode() => true | GlyphDomain() => true | GlyphSource() => true
   | GlyphOrder() => true | GlyphAssociationError() => true | GlyphOverflow() => true
 implement run_test_take(edit,expected,errors) = let val+ ~GlyphRunEdited(run,status,node)=edit
-  val ()=if expected(status) then () else errors := iadd(errors,1)
+  val ()=if expected(status) then () else errors := (errors+(1))
 in run end
-fun append {n:nat} .<n>. (n: int(n),run: GlyphRun(0),index: int,errors: &int >> _): GlyphRun(0) =
+fun append {n:nat} .<n>. (n: int(n),run: GlyphRun(0),index: int,errors: &Nat >> _): GlyphRun(0) =
   if n = 0 then run else let
     val seed: GlyphSeed= @{glyph=iadd(10,imod(index,16)),scalar=1576,sourceStart=imul(index,2),
       sourceEnd=imul(iadd(index,1),2),cluster=index,mask=3u}

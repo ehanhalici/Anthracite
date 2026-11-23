@@ -19,7 +19,7 @@ fun fixture{c:nat}(count: int(c)): Buf = let
   val ()=buf_extend(b,24+2*count)
   val ()=append(count,b,0,count)
 in b end
-implement substitution_engine_stress() = test_errors_nat(let var errors: int=0
+implement substitution_engine_stress() = let var errors: Nat=0
   val mb=ligation_test_metadata_bytes() val m=ligation_test_metadata(mb)
   val b=fixture(2048) val g=substitution_engine_parse(b)
   val run=substitution_engine_take(glyph_substitution_lookup(b,g,m,ligation_test_run("0005",errors),0,
@@ -28,4 +28,4 @@ implement substitution_engine_stress() = test_errors_nat(let var errors: int=0
   val ok=ieq(a.core.glyph,15) andalso ieq(a.core.sourceStart,0) andalso ieq(a.core.sourceEnd,2)
   val ()=glyph_run_dispose(run) and ()=ot_substitution_graph_dispose(g) and ()=buf_free(b)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(mb)
-in iadd(errors,if ok then 0 else 1) end)
+in (errors+test_miss(ok)) end

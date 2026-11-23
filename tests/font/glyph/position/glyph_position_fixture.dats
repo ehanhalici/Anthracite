@@ -42,7 +42,7 @@ implement position_test_span(b) = @{offset=8,length=length_word(b)}
 implement position_test_metadata(b) = let val start=iadd(8,length_word(b)) in
   case+ glyph_metadata_parse(b,@{kind=ChildPresent(),span= @{offset=start,length=isub(buf_len(b),start)}},3,128) of
   | ~GlyphMetadataRejected(e) => position_fixture_metadata_failed() | ~GlyphMetadataAccepted(m) => m end
-fun append{n:nat} .<n>. (left: int(n),r: GlyphRun(0),b: !Buf,i: int,errors: &int >> _): GlyphRun(0) =
+fun append{n:nat} .<n>. (left: int(n),r: GlyphRun(0),b: !Buf,i: int,errors: &Nat >> _): GlyphRun(0) =
   if left = 0 then r else let
     val seed: GlyphSeed= @{glyph=ot_fixture_read16(b,imul(i,2)),scalar=1576,sourceStart=imul(i,2),
       sourceEnd=imul(iadd(i,1),2),cluster=i,mask=3u}
@@ -58,7 +58,7 @@ in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() |
 implement position_test_mask(p,node,mask) = let val+ PositionAccumulating(run,scale)=p
   val+ GlyphRun(phase,meta,s)=run
 in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => mask_at(s,at,mask) end
-fun create(b: !Buf,size: int,errors: &int >> _): GlyphPositioned(0) = let val n=airlock_int(size) in
+fun create(b: !Buf,size: int,errors: &Nat >> _): GlyphPositioned(0) = let val n=airlock_int(size) in
   if n < 0 then let val ()=println! ("event=position_fixture status=rejected reason=negative_size") in position_fixture_failed() end
   else case+ glyph_run_make(3,128,imul(size,2),size) of
     | ~GlyphRunRejected(status) => position_fixture_failed()
@@ -73,10 +73,10 @@ implement position_test_run(words,errors) = let
   val ()=buf_free(b)
 in p end
 implement position_test_take(result,visited,matches,errors) = let val+ ~GlyphPositionResult(p,status,v,m)=result
-  val ()=if glyph_position_ready(status) andalso ieq(v,visited) andalso ieq(m,matches) then () else errors := iadd(errors,1)
+  val ()=if glyph_position_ready(status) andalso ieq(v,visited) andalso ieq(m,matches) then () else errors := (errors+(1))
 in p end
 implement position_test_frozen(result,errors) = case+ result of | ~PositionFinished(p) => p
-  | ~PositionUnfinished(p,status) => let val ()=glyph_position_dispose(p) val ()=errors := iadd(errors,1) in position_fixture_freeze_failed() end
+  | ~PositionUnfinished(p,status) => let val ()=glyph_position_dispose(p) val ()=errors := (errors+(1)) in position_fixture_freeze_failed() end
 implement position_test_values(p,node,xa,ya,xo,yo) = let val v=glyph_position_query(p,node)
 in if ieq(v.position.xAdvance,xa) andalso ieq(v.position.yAdvance,ya)
   andalso ieq(v.position.xOffset,xo) andalso ieq(v.position.yOffset,yo) then 0 else 1 end

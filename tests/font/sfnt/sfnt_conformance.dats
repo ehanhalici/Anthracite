@@ -71,11 +71,11 @@ in case+ sfnt_parse(b) of
       val () = buf_free(b)
     in if ok then 0 else 1 end end
 
-fun truncated {n:nat} .<n>. (n: int(n), b: &Buf, length: int, errors: int): int =
+fun truncated {n:nat} .<n>. (n: int(n), b: &Buf, length: int, errors: Nat): int =
   if n = 0 then errors else let
     val sized = buf_set_len_checked(b,length)
     val failed = if sized then rejects(b) else 1
-  in truncated(n-1,b,iadd(length,1),iadd(errors,failed)) end
+  in truncated(n-1,b,iadd(length,1),(errors+(failed))) end
 
 fun truncation_cases(): int = let
   var b = fixture_font(Fixture12())

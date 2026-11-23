@@ -30,8 +30,8 @@ in if ok andalso ieq(f.size,size) then 0 else 1 end
    constant stack space at every optimization level. *)
 fun masks {n:nat} .<n>. (n: int(n),code: int,acc: int): int =
   if n = 0 then acc else let
-    val errors: int=case+ ot_value_format(code) of
+    val errors: Nat=case+ ot_value_format(code) of
       | ~ValueFormatRejected() => if igt(code,255) then 0 else 1
       | ~ValueFormatAccepted(f) => if igt(code,255) then 1 else valid(code,f)
   in masks(n-1,iadd(code,1),iadd(acc,errors)) end
-implement gpos_test_formats() = test_errors_nat(masks(WORD16_MODULUS,0,0))
+implement gpos_test_formats() = masks(WORD16_MODULUS,0,0)

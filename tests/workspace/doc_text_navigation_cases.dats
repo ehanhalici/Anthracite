@@ -21,7 +21,7 @@ fun malformed(): int = let var d: Doc = doc_open() val bn=bufn_make(2)
   val ok=ieq(doc_codepoints(d,0,2),1) andalso ieq(doc_advance_cps(d,0,2,1),2)
   val ()=buf_free(b) val ()=doc_free(d)
 in if ok then 0 else 1 end
-implement native_doc_navigation_cases() = test_errors_nat(let val before=mem_live() val errors=iadd(valid(),malformed())
-  val balanced=ieq(before,mem_live()) val result=iadd(errors,if balanced then 0 else 1)
+implement native_doc_navigation_cases() = let val before=mem_live() val errors=iadd(valid(),malformed())
+  val balanced=ieq(before,mem_live()) val result=(errors+test_miss(balanced))
   val ()=println!("event=native_doc_navigation errors=",result," balanced=",balanced)
-in result end)
+in result end

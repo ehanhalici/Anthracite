@@ -14,7 +14,7 @@ staload "data_font/glyph/core/glyph_arabic.sats"
 staload "text/arabic/joining/arabic_join_contracts.sats"
 fun one(map: !PropertyMap(3),plan: !ArabicMaskPlan,index: int): int = let
   val source=arabic_test_rule_source(index) and expected=arabic_test_rule_expected(index)
-  val errors: int=case+ text_decode(source,buf_len(source)) of
+  val errors: Nat=case+ text_decode(source,buf_len(source)) of
     | ~InvalidTextSpan() => 1 | ~DecodedText(text) => let
       val run=glyph_arabic_prepare(map,plan,@{before=BoundaryNone(),after=BoundaryNone()},arabic_test_nominal(text))
       val e=arabic_test_check(run,text,expected)
@@ -24,4 +24,4 @@ fun one(map: !PropertyMap(3),plan: !ArabicMaskPlan,index: int): int = let
 in errors end
 fun cases{n:nat} .<n>. (n: int(n),map: !PropertyMap(3),plan: !ArabicMaskPlan,index: int,acc: int): int =
   if n = 0 then acc else cases(n-1,map,plan,iadd(index,1),iadd(acc,one(map,plan,index)))
-implement arabic_test_rules(map,plan) = test_errors_nat(cases(216,map,plan,0,0))
+implement arabic_test_rules(map,plan) = cases(216,map,plan,0,0)

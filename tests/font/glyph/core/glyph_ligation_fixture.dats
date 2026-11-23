@@ -33,13 +33,13 @@ implement ligation_test_table(first,second,output) = let
 in b end
 implement ligation_test_parse(b) = case+ gsub_ligatures_parse(b,ot_fixture_span(b),128) of
   | ~LigaturesAccepted(t) => t | ~LigaturesRejected(e) => ligation_table_failed()
-fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),b: !Buf,i: int,errors: &int >> _): GlyphRun(0) =
+fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),b: !Buf,i: int,errors: &Nat >> _): GlyphRun(0) =
   if left = 0 then run else let
     val seed: GlyphSeed= @{glyph=ot_fixture_read16(b,imul(i,2)),scalar=1576,sourceStart=imul(i,2),
       sourceEnd=imul(iadd(i,1),2),cluster=i,mask=1u}
     val next=run_test_take(glyph_run_append(run,seed),run_test_updated,errors)
   in append(left-1,next,b,iadd(i,1),errors) end
-fun run(b: !Buf,count: int,errors: &int >> _): GlyphRun(1) = let val n=airlock_int(count) in if n >= 0 then (case+ glyph_run_make(3,128,imul(count,2),count) of
+fun run(b: !Buf,count: int,errors: &Nat >> _): GlyphRun(1) = let val n=airlock_int(count) in if n >= 0 then (case+ glyph_run_make(3,128,imul(count,2),count) of
   | ~GlyphRunRejected(e) => ligation_run_failed()
   | ~GlyphRunCreated(r) => glyph_run_substitute(append(n,r,b,0,errors))) else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in ligation_run_failed() end end
 implement ligation_test_run(s,errors) = let val b=ot_fixture_words(s)
@@ -48,7 +48,7 @@ in r end
 implement ligation_test_applied(run,b,m,flags,errors) = let
   val t=ligation_test_parse(b)
   val+ ~GlyphPassResult(result,status,visited,matches)=glyph_pass_ligature(b,t,m,run,ligation_test_flags(flags),0,@{kind=GlyphAll(),mask=0u})
-  val ()=case+ status of | GlyphPassApplied() => () | GlyphPassDomain() => errors := iadd(errors,1)
-    | GlyphPassReference() => errors := iadd(errors,1) | GlyphPassCapacity() => errors := iadd(errors,1)
+  val ()=case+ status of | GlyphPassApplied() => () | GlyphPassDomain() => errors := (errors+(1))
+    | GlyphPassReference() => errors := (errors+(1)) | GlyphPassCapacity() => errors := (errors+(1))
   val ()=gsub_ligatures_dispose(t)
 in result end

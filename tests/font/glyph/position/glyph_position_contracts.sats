@@ -8,11 +8,11 @@ datatype PositionTestClasses = TestBaseClasses | TestMarkClasses
 fun position_test_fixture(words: string,classes: PositionTestClasses): Buf
 fun position_test_span(b: !Buf): OtSpan
 fun position_test_metadata(b: !Buf): GlyphMetadata
-fun position_test_run(words: string,errors: &int >> _): GlyphPositioned(0)
+fun position_test_run(words: string,errors: &Nat >> _): GlyphPositioned(0)
 fun position_test_set(p: !GlyphPositioned(0),node: int,value: GlyphPosition): void
 fun position_test_mask(p: !GlyphPositioned(0),node: int,mask: uint): void
-fun position_test_take(result: GlyphPositionResult,visited: int,matches: int,errors: &int >> _): GlyphPositioned(0)
-fun position_test_frozen(result: GlyphPositionFinished,errors: &int >> _): GlyphPositioned(1)
+fun position_test_take(result: GlyphPositionResult,visited: int,matches: int,errors: &Nat >> _): GlyphPositioned(0)
+fun position_test_frozen(result: GlyphPositionFinished,errors: &Nat >> _): GlyphPositioned(1)
 fun position_test_values{phase:int}(p: !GlyphPositioned(phase),node: int,xa: int,ya: int,xo: int,yo: int): [r:nat | r <= 1] int(r)
 fun position_test_flags(): OtLookupFlags
 fun position_test_all(): GlyphSelection

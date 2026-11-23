@@ -34,8 +34,8 @@ fun first_bytes {n:nat} .<n>. (n: int(n),b: &Buf >> _,byte: int,total: int): int
       | Utf8Scalar() => if ilt(byte,128) andalso ieq(step.value,byte) andalso ieq(step.next,1) then 0 else 1
       | Utf8Malformed() => if ige(byte,128) andalso ieq(step.next,1) then 0 else 1
   in first_bytes(n-1,b,iadd(byte,1),iadd(total,error)) end
-implement utf8_test_scalars() = test_errors_nat(let
+implement utf8_test_scalars() = let
   var b: Buf=buf_make(4)
   val errors=scalars(1114112,b,0,0)+first_bytes(256,b,0,0)
   val ()=buf_free(b)
-in errors end)
+in errors end

@@ -26,10 +26,10 @@ fun alternative(preferred: !SfntFace,ignored: !PropertyMap(8)): int = let var by
 in case+ sfnt_parse(bytes) of | ~InvalidSfnt(e) => let val ()=buf_free(bytes) in 1 end
   | ~ValidSfnt(info) => let val face=SfntFace(bytes,info) val errors=cases(preferred,face,ignored)
     val ()=sfnt_dispose(face) in errors end end
-implement pipeline_coverage_cases(assets) = test_errors_nat(let
+implement pipeline_coverage_cases(assets) = let
   val+ NativeTextAssets(aux,w,l,e)=assets val+ NativeTextAux(base,s,b,br,m)=aux
   val+ NativeTextBase(data,n,mcm)=base val+ NativeShapeData(db,category,ignored,joining)=data
   var bytes=fixture_font(Fixture12())
 in case+ sfnt_parse(bytes) of | ~InvalidSfnt(e) => let val ()=buf_free(bytes) in 1 end
   | ~ValidSfnt(info) => let val face=SfntFace(bytes,info) val errors=alternative(face,ignored)
-    val ()=sfnt_dispose(face) in errors end end)
+    val ()=sfnt_dispose(face) in errors end end

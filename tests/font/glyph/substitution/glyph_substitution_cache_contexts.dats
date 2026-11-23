@@ -7,7 +7,7 @@ fun inspect(g: !OtSubstitutionGraph,which: ContextFixture): int = let
   val ok=ieq(font,3) andalso ieq(glyphs,128) andalso ieq(count,3) andalso ieq(limits.input,2)
     andalso ieq(limits.back,if chained then 2 else 0) andalso ieq(limits.look,if chained then 2 else 0)
 in if ok then 0 else 1 end
-fun check(which: ContextFixture): int = let
+fun check(which: ContextFixture): Nat = let
   val p=context_fixture(which)
   val words=case+ context_fixture_mode(which) of | ContextPlain() => "0005 0000 0001 0008"
     | ContextChained() => "0006 0000 0001 0008"
@@ -20,5 +20,5 @@ fun check(which: ContextFixture): int = let
     | ~SubstitutionGraphAccepted(g) => let val checked=inspect(g,which) val ()=ot_substitution_graph_dispose(g) in checked end
   val ()=buf_free(b) and ()=buf_free(root) and ()=buf_free(p) and ()=buf_free(second) and ()=buf_free(third)
 in error end
-implement substitution_cache_contexts() = test_errors_nat(check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())
-  +check(ChainGlyph())+check(ChainClass())+check(ChainCoverage()))
+implement substitution_cache_contexts() = check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())
+  +check(ChainGlyph())+check(ChainClass())+check(ChainCoverage())

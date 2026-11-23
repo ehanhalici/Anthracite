@@ -25,17 +25,17 @@ fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: int): int =
 (* The window length comes from the fixture size: a negative one is a counted failure, not zero. *)
 fun cuts_of(x: int,b: !Buf): int = case+ nat_ix(x) of
   | ~Some_vt(n) => cuts(n,b,0,0) | ~None_vt() => 1
-fun changed(at: int,value: int): int = let
+fun changed(at: int,value: int): Nat = let
   val b=reverse_fixture()
   val ()=ot_fixture_put16(b,at,value)
   val errors=reject(b,ot_fixture_span(b),10)
   val ()=buf_free(b)
 in errors end
-implement reverse_test_errors() = test_errors_nat(let
+implement reverse_test_errors() = let
   val b=reverse_fixture()
   val errors=cuts_of(isub(buf_len(b),8),b)+reject(b,ot_fixture_span(b),0)+
     reject(b,ot_fixture_span(b),WORD16_MODULUS)+reject(b,@{offset= ~1,length=48},10)+
     reject(b,@{offset=8,length=SIGNED_INT_MAX_VALUE},10)
   val ()=buf_free(b)
 in errors+changed(0,2)+changed(2,0)+changed(2,19)+changed(4,WORD16_MAX_VALUE)+changed(6,0)+
-  changed(10,WORD16_MAX_VALUE)+changed(12,WORD16_MAX_VALUE)+changed(14,1)+changed(16,10)+changed(22,3)+changed(26,5) end)
+  changed(10,WORD16_MAX_VALUE)+changed(12,WORD16_MAX_VALUE)+changed(14,1)+changed(16,10)+changed(22,3)+changed(26,5) end

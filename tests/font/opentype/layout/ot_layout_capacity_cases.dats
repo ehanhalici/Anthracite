@@ -51,8 +51,8 @@ fun low(b: !Buf,info: OtLayoutInfo): int = let
 in a+c+d+e end
 fun parsed(b: !Buf): int = case+ ot_layout_header_parse(b,ot_fixture_span(b)) of
   | ~HeaderRejected(e) => 1 | ~HeaderAccepted(info) => shared(b,info)+low(b,info)
-implement layout_test_capacity() = test_errors_nat(let
+implement layout_test_capacity() = let
   val b=layout_fixture()
   val errors=charge()+parsed(b)
   val ()=buf_free(b)
-in errors end)
+in errors end

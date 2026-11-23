@@ -23,24 +23,24 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
 fun outputs{n:nat} .<n>. (left: int(n),b: !Buf,run: !GlyphRun(1),oracle: !Buf,at: int,node: int,i: int,acc: int): int =
-  if left = 0 then iadd(acc, (if ieq(node,~1) then 0 else 1)) else let
+  if left = 0 then (acc+test_miss(ieq(node,~1))) else let
     val v=glyph_run_query(run,node)
     val expected=ot_fixture_read16(oracle,iadd(at,imul(i,2)))
     val errors=seq_test_core(run,node,expected,0)
   in outputs(left-1,b,run,oracle,at,v.links.next,iadd(i,1),iadd(acc,errors)) end
-implement seq_font_multiple(b,t,m,glyphs,input,oracle,at,count) = test_errors_nat(let var errors: int=0
+implement seq_font_multiple(b,t,m,glyphs,input,oracle,at,count) = let var errors: Nat=0
   val view=ot_multiple_lookup_query(b,t,input)
   val run=pass_test_take(glyph_pass_multiple(b,t,m,seq_test_nominal(glyphs,input,1,errors),
     @{kind=GlyphAll(),mask=0u}),1,1,errors)
   val out_n=airlock_int(count)
   val out_e=(if out_n >= 0 then outputs(out_n,b,run,oracle,at,0,0,0) else 1): int
-  val ()=errors := iadd(errors,out_e)
+  val ()=errors := (errors+(out_e))
   val meta=glyph_run_meta(run)
   val ()=if view.matched andalso ieq(view.count,count) andalso ieq(meta.live,count) then () else errors := errors+1
   val ()=glyph_run_dispose(run)
-in errors end)
+in errors end
 fun alternate(b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,glyphs: int,input: int,choice: int,expected: int): int = let
-  var errors: int=0
+  var errors: Nat=0
   val r=ot_alternate_lookup_query(b,t,input,choice)
   val run=pass_test_take(glyph_pass_alternate(b,t,m,seq_test_nominal(glyphs,input,1,errors),
     @{kind=GlyphAll(),mask=0u},choice),1,1,errors)
@@ -51,5 +51,5 @@ in errors end
 fun choices{n:nat} .<n>. (left: int(n),b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,
   glyphs: int,input: int,oracle: !Buf,at: int,i: int,acc: int): int = if left = 0 then acc else
   choices(left-1,b,t,m,glyphs,input,oracle,at,iadd(i,1),iadd(acc,alternate(b,t,m,glyphs,input,iadd(i,1),ot_fixture_read16(oracle,iadd(at,imul(i,2))))))
-implement seq_font_alternate(b,t,m,glyphs,input,oracle,at,count) = test_errors_nat(let val n=airlock_int(count) in
-  if n >= 0 then choices(n,b,t,m,glyphs,input,oracle,at,0,0) else 1 end)
+implement seq_font_alternate(b,t,m,glyphs,input,oracle,at,count) = let val n=airlock_int(count) in
+  if n >= 0 then choices(n,b,t,m,glyphs,input,oracle,at,0,0) else 1 end

@@ -8,6 +8,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "support/test_errors.hats"
 #include "common.hats"
 staload "airlock.sats"
 staload "mem.sats"
@@ -115,7 +116,7 @@ fun checked(f: !Font,r: !Rend): int = let
     " busy_ns=",workers_total(WORKER_TOTAL_BUSY_NS)," cycles=",workers_total(WORKER_TOTAL_CYCLES),
     " instructions=",workers_total(WORKER_TOTAL_INSTRUCTIONS)," cache_misses=",workers_total(WORKER_TOTAL_CACHE_MISSES))
   val ()=doc_free(reference)
-in iadd(errors,if ieq(leaked,0) then 0 else 1) end
+in (errors+test_miss(ieq(leaked,0))) end
 
 implement main0() = if ine(c_argc(),3) then exit(2) else let
   val p=plat_open()

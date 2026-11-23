@@ -23,14 +23,14 @@ fun members{n:nat} .<n>. (left: int(n),e: !ScriptExtensions,set: ScriptSet,tags:
     andalso members(left-1,e,set,tags,iadd(index,1))
 fun members_checked(count: int,e: !ScriptExtensions,set: ScriptSet,tags: &Buf >> Buf): bool = let val n=airlock_int(count) in
   if n >= 0 then members(n,e,set,tags,0) else false end
-fun points{n:nat} .<n>. (left: int(n),s: !PropertyMap(7),e: !ScriptExtensions,tags: &Buf >> _,cp: int,count: int,errors: int): int =
+fun points{n:nat} .<n>. (left: int(n),s: !PropertyMap(7),e: !ScriptExtensions,tags: &Buf >> _,cp: int,count: int,errors: Nat): int =
   if left = 0 then errors else let val set=script_set(e,s,cp)
     val ok=ieq(set.count,count) andalso members_checked(count,e,set,tags)
-  in points(left-1,s,e,tags,iadd(cp,1),count,iadd(errors,if ok then 0 else 1)) end
+  in points(left-1,s,e,tags,iadd(cp,1),count,(errors+test_miss(ok))) end
 fun expected_checked(limit: int,b: !Buf,tags: &Buf >> Buf,p: int,en: int): int = let val n=airlock_int(limit) in
   if n >= 0 then expected(n,b,tags,p,en,0) else ~1 end
-fun points_checked(size: int,s: !PropertyMap(7),e: !ScriptExtensions,tags: &Buf >> Buf,cp: int,count: int,errors: int): int = let val n=airlock_int(size) in
-  if n >= 0 then points(n,s,e,tags,cp,count,errors) else iadd(errors,1) end
+fun points_checked(size: int,s: !PropertyMap(7),e: !ScriptExtensions,tags: &Buf >> Buf,cp: int,count: int,errors: Nat): int = let val n=airlock_int(size) in
+  if n >= 0 then points(n,s,e,tags,cp,count,errors) else (errors+(1)) end
 fun row(s: !PropertyMap(7),e: !ScriptExtensions,b: !Buf,tags: &Buf >> Buf,p: int,en: int,c: ScriptTestCounts): ScriptTestCounts =
   if ige(p,en) orelse text_token_is(b,p,iadd(p,1),"#") then c else let val r=script_source_range(b,p,en)
     val count=expected_checked(isub(en,r.field),b,tags,r.field,en) val size=iadd(isub(r.last,r.first),1)

@@ -7,7 +7,7 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 fun seq_test_fixture(): Buf
 fun seq_test_metadata(b: !Buf,font: int,glyphs: int): GlyphMetadata
 fun seq_test_table{kind:int}(b: !Buf,domain: GsubSequenceDomain(kind)): OtSequenceLookup(kind)
-fun seq_test_nominal(glyphs: int,input: int,count: int,errors: &int >> _): GlyphRun(1)
+fun seq_test_nominal(glyphs: int,input: int,count: int,errors: &Nat >> _): GlyphRun(1)
 fun seq_test_core(run: !GlyphRun(1),node: int,glyph: int,source: int): [r:nat | r <= 1] int(r)
 fun seq_test_core_cluster(run: !GlyphRun(1),node: int,glyph: int,source: int,cluster: int): [r:nat | r <= 1] int(r)
 fun seq_test_list(run: !GlyphRun(1),expected: string): [ne:nat] int(ne)

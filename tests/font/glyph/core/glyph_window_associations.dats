@@ -1,6 +1,6 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
-fun prepared(errors: &int >> _): GlyphRun(1) = let
+fun prepared(errors: &Nat >> _): GlyphRun(1) = let
   val nodes=run_test_nodes(0,2)
   val r=run_test_take(glyph_run_ligate(ligation_test_run("000A 000C 000B 000D",errors),nodes,2,14),run_test_updated,errors)
   val r=run_test_take(glyph_run_bind_mark(r,1,0,0),run_test_updated,errors)
@@ -9,7 +9,7 @@ fun prepared(errors: &int >> _): GlyphRun(1) = let
 in r end
 fun look(mb: !Buf,m: !GlyphMetadata,r: !GlyphRun(1)): int = let
   val b=ot_fixture_words("0003 0000 0001 000E 0001 0014 0000 0001 0001 000C 0001 0001 000D")
-  val errors: int=case+ ot_context_parse(b,ot_fixture_span(b),128,0,OtPositioning(),ContextChained()) of
+  val errors: Nat=case+ ot_context_parse(b,ot_fixture_span(b),128,0,OtPositioning(),ContextChained()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
       var remaining: int=2
       val w=window_test_make(ot_context_limits(b,p))
@@ -31,10 +31,10 @@ fun input(mb: !Buf,m: !GlyphMetadata,r: !GlyphRun(1)): int = let
     andalso ieq(glyph_window_node(w,span,1),~1)
   val ()=glyph_window_dispose(w)
 in if ok then 0 else 1 end
-implement window_test_associations() = test_errors_nat(let
-  var errors: int=0
+implement window_test_associations() = let
+  var errors: Nat=0
   val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val r=prepared(errors)
   val checked=look(b,m,r)+input(b,m,r)
   val ()=glyph_run_dispose(r) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in iadd(errors,checked) end)
+in (errors+(checked)) end

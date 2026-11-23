@@ -43,22 +43,22 @@ fun graph_table(b: !Buf,span: OtSpan,m: !GlyphMetadata,glyphs: int): OtSubstitut
 fun graph(b: !Buf,info: SfntInfo,m: !GlyphMetadata): OtSubstitutionGraph =
   case+ sfnt_table(b,info.tables,TableGsub()) of | ~NoSfntTable() => nominal_graph_failed()
     | ~HasSfntTable(span) => graph_table(b,span,m,info.glyphs)
-fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,previous: int,i: int,acc: int): int =
-  if left = 0 then iadd(acc, (if ieq(node,~1) then 0 else 1)) else let
+fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,previous: int,i: int,acc: Nat): Nat =
+  if left = 0 then acc+test_miss(ieq(node,~1)) else let
     val v=glyph_run_query(run,node) and at=imul(i,10)
     val mask: uint=if ilt(i,2) then 2147483649u else if ieq(i,2) then 2147483648u else 2147483652u
     val ok=ieq(v.core.glyph,ot_fixture_read16(expected,at)) andalso ieq(v.core.sourceStart,ot_fixture_read16(expected,at+2))
       andalso ieq(v.core.sourceEnd,ot_fixture_read16(expected,at+4)) andalso ieq(v.core.cluster,ot_fixture_read16(expected,at+6))
       andalso ieq(node,ot_fixture_read16(expected,at+8)) andalso g0uint_eq_uint(v.core.mask,mask)
       andalso ieq(v.core.scalar,if ieq(i,2) then 1614 else 1576) andalso ieq(v.links.previous,previous)
-  in rows(left-1,run,expected,v.links.next,node,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
-fun check(run: !GlyphRun(1),words: string): int = let val expected=ot_fixture_words(words)
+  in rows(left-1,run,expected,v.links.next,node,iadd(i,1),acc+test_miss(ok)) end
+fun check(run: !GlyphRun(1),words: string): Nat = let val expected=ot_fixture_words(words)
   val errors=rows(5,run,expected,0,~1,0,0)
   val meta=glyph_run_meta(run)
   val ok=ieq(meta.live,5) andalso ieq(meta.used,5) andalso ieq(meta.sourceLength,6) andalso ieq(meta.tail,4)
   val ()=buf_free(expected)
-in iadd(errors,if ok then 0 else 1) end
-fun forms(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),errors: &int >> _): GlyphRun(1) = let
+in (errors+test_miss(ok)) end
+fun forms(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),errors: &Nat >> _): GlyphRun(1) = let
   val run=pass_test_take(glyph_substitution_lookup(b,g,m,run,25,@{selection= @{kind=GlyphMasked(),mask=4u},alternate=1}),5,1,errors)
   val run=pass_test_take(glyph_substitution_lookup(b,g,m,run,23,@{selection= @{kind=GlyphMasked(),mask=1u},alternate=1}),5,1,errors)
 in run end
@@ -73,9 +73,9 @@ implement nominal_test_arabic_run(face,db,text,joining,errors) = let
   val ()=errors := errors+check(run,"0013 0000 0002 0000 0000 0141 0000 0002 0000 0003 017A 0002 0004 0000 0001 000F 0004 0006 0004 0002 0141 0004 0006 0004 0004")
   val ()=ot_substitution_graph_dispose(g) and ()=glyph_metadata_dispose(m) and ()=arabic_mask_dispose(mask)
 in run end
-implement nominal_test_arabic(face,db,joining) = test_errors_nat(let
+implement nominal_test_arabic(face,db,joining) = let
   val b=nominal_test_bytes("بَب") val text=nominal_test_decode(b)
-  var errors: int=0
+  var errors: Nat=0
   val run=nominal_test_arabic_run(face,db,text,joining,errors)
   val ()=glyph_run_dispose(run) and ()=scalar_dispose(text) and ()=buf_free(b)
-in errors end)
+in errors end

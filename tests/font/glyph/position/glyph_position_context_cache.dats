@@ -1,6 +1,6 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
 #include "support/test_errors.hats"
-fun invalid(first: string,second: string,third: string): int = let
+fun invalid(first: string,second: string,third: string): Nat = let
   val b=position_context_fixture(first,second,third)
   val m=position_test_metadata(b)
   val error: int=case+ ot_layout_parse(b,position_test_span(b),OtPositioning(),glyph_metadata_capabilities(m)) of
@@ -10,7 +10,7 @@ fun invalid(first: string,second: string,third: string): int = let
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in error end
 fun empty(): int = let
-  var errors: int=0
+  var errors: Nat=0
   val b=position_context_fixture("0007 0000 0000","0008 0000 0000","0009 0000 0000")
   val m=position_test_metadata(b) val g=position_context_parse(b,m)
   val p=position_test_take(glyph_position_lookup_graph_lookup(b,g,m,position_test_run("0005 0006",errors),0,
@@ -20,8 +20,8 @@ fun empty(): int = let
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end
-fun noop(): int = let
-  var errors: int=0
+fun noop(): Nat = let
+  var errors: Nat=0
   val b=position_context_fixture("0007 0000 0002 000A 0020 0003 0002 0000 000A 0010 0001 0001 0005 0001 0001 0006 0003 0002 0002 0012 0018 0001 0002 0000 0001 0001 0001 0005 0001 0001 0006",
     "0001 0000 0001 0008 0001 0008 0001 0020 0001 0001 0005","0001 0000 0000")
   val m=position_test_metadata(b) val g=position_context_parse(b,m)
@@ -31,6 +31,6 @@ fun noop(): int = let
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors+checked end
-implement position_context_cache() = test_errors_nat(empty()+noop()
+implement position_context_cache() = empty()+noop()
   +invalid("0007 0000 0001 0008 0003 0001 0001 000C 0000 0003 0001 0001 0005","0001 0000 0000","0001 0000 0000")
-  +invalid("0007 0000 0001 0008 FFFF","0001 0000 0001 0008 0001 0008 0001 0020 0001 0001 0005","0001 0000 0000"))
+  +invalid("0007 0000 0001 0008 FFFF","0001 0000 0001 0008 0001 0008 0001 0020 0001 0001 0005","0001 0000 0000")

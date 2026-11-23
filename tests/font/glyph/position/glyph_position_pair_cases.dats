@@ -23,20 +23,20 @@ fun ignore_marks(): OtLookupFlags = @{rtl=false,ignoreBase=false,ignoreLigature=
 fun basic(): int = let
   val b=position_test_fixture("0001 000C 0004 0000 0001 0012 0001 0001 0005 0001 0006 FFF6",TestBaseClasses())
   val t=table(b) and m=position_test_metadata(b)
-  var errors: int=0
+  var errors: Nat=0
   val p=position_test_run("0005 0007 0006",errors)
   val p=position_test_take(glyph_position_pair(b,t,m,p,ignore_marks(),0,position_test_all()),3,1,errors)
   val ()=errors := errors+position_test_values(p,0,1014,0,0,0)+position_test_values(p,1,0,0,0,0)+position_test_values(p,2,0,0,0,0)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=gpos_pair_dispose(t) and ()=buf_free(b)
 in errors end
-fun blocked(): int = let
+fun blocked(): Nat = let
   val b=position_test_fixture("0001 000C 0004 0000 0001 0012 0001 0001 0005 0001 0006 FFF6",TestBaseClasses())
   val t=table(b) and m=position_test_metadata(b)
-  var errors: int=0
+  var errors: Nat=0
   val p=position_test_run("0005 0006 0006",errors)
   val ()=position_test_mask(p,1,2u)
   val p=position_test_take(glyph_position_pair(b,t,m,p,position_test_flags(),0,@{kind=GlyphMasked(),mask=1u}),3,0,errors)
   val ()=errors := errors+position_test_values(p,0,1024,0,0,0)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=gpos_pair_dispose(t) and ()=buf_free(b)
 in errors end
-implement position_test_pair_cases() = test_errors_nat(basic()+blocked())
+implement position_test_pair_cases() = basic()+blocked()

@@ -41,7 +41,7 @@ fun ways(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let var b: Buf=
   val ()=populate(4,m,f,b,0) val errors=check(4,m,f,b,0,0)
   val ()=populate(1,m,f,b,4) val ()=collision_key(b,4)
   val accepted=hit(font_text_metrics_lookup(m,f,b,6,16),104) val ()=buf_free(b)
-in iadd(errors,if accepted then 0 else 1) end
+in (errors+test_miss(accepted)) end
 fun arena(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let val b=buf_make(1024) val ()=buf_zero(b) val ()=buf_fill(b)
   val before=mem_live() val ()=fill(2050,m,f,b)
   val bounded=ieq(mem_live(),before) andalso hit(font_text_metrics_lookup(m,f,b,1024,16),789)
@@ -50,6 +50,6 @@ fun arena(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let val b=buf_
 in if bounded andalso reload andalso stale then 0 else 1 end
 implement native_text_metrics_cases(f) = let val before=mem_live() var m=font_text_metrics_make()
   val errors=iadd(iadd(collision(m,f),ways(m,f)),arena(m,f)) val ()=font_text_metrics_dispose(m)
-  val result=iadd(errors,if ieq(mem_live(),before) then 0 else 1)
+  val result=(errors+(if ieq(mem_live(),before) then 0 else 1))
   val ()=println!("event=native_text_metrics errors=",result)
 in result end

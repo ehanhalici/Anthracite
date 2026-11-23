@@ -26,4 +26,4 @@ fun cases(): int = if ine(c_argc(),3) then 1 else
 fun ownership(before: int): int = if ieq(before,mem_live()) then 0 else 1
 implement main0() = let val before=mem_live() val errors=cases() val buffers=ownership(before)
   val ()=println!("event=native_text_assets errors=",errors," buf_errors=",buffers)
-in if igt(iadd(errors,buffers),0) then exit(1) else () end
+in if igt((errors+(buffers)),0) then exit(1) else () end

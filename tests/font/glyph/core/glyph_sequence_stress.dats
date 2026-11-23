@@ -23,14 +23,14 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
 fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),node: int,previous: int,i: int,acc: int): int =
-  if left = 0 then iadd(acc,if ieq(node,~1) then 0 else 1) else let
+  if left = 0 then (acc+test_miss(ieq(node,~1))) else let
     val v=glyph_run_query(run,node)
     val expected=if ieq(imod(i,3),1) then 0 else 11
-    val errors=iadd(seq_test_core(run,node,expected,idiv(i,3)),if ieq(v.links.previous,previous) then 0 else 1)
+    val errors=(seq_test_core(run,node,expected,idiv(i,3))+test_miss(ieq(v.links.previous,previous)))
   in rows(left-1,run,v.links.next,node,iadd(i,1),iadd(acc,errors)) end
 fun expanded(): int = let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
-  var errors: int=0
+  var errors: Nat=0
   val run=pass_test_take(glyph_pass_multiple(b,t,m,seq_test_nominal(128,10,WORD16_SIGN_BIT,errors),
     @{kind=GlyphAll(),mask=0u}),WORD16_SIGN_BIT,WORD16_SIGN_BIT,errors)
   val ()=errors := errors+rows(98304,run,0,~1,0,0)
@@ -52,9 +52,9 @@ fun alias_fixture(): Buf = let val source=seq_test_fixture()
   val ()=copy(11,b,source,0)
   val ()=buf_free(source)
 in b end
-fun capacity(b: Buf,count: int): int = let
+fun capacity(b: Buf,count: int): Nat = let
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
-  var errors: int=0
+  var errors: Nat=0
   val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_multiple(b,t,m,
     seq_test_nominal(128,10,count,errors),@{kind=GlyphAll(),mask=0u})
   val denied=case+ status of | GlyphPassCapacity() => true | GlyphPassApplied() => false
@@ -72,4 +72,4 @@ fun huge_fixture(): Buf = let val b=buf_make(131102)
   val ()=ot_fixture_put16(b,14,14) and ()=ot_fixture_put16(b,16,1) and ()=ot_fixture_put16(b,18,1)
   val ()=ot_fixture_put16(b,20,10) and ()=ot_fixture_put16(b,22,WORD16_MAX_VALUE)
 in b end
-implement seq_test_stress() = test_errors_nat(expanded()+capacity(alias_fixture(),WORD16_SIGN_BIT)+capacity(huge_fixture(),WORD16_SIGN_BIT))
+implement seq_test_stress() = expanded()+capacity(alias_fixture(),WORD16_SIGN_BIT)+capacity(huge_fixture(),WORD16_SIGN_BIT)

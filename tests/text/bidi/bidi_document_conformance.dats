@@ -140,7 +140,7 @@ fun check_all(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val errors = check_paragraphs(map,brackets) + check_wrap(map,brackets)
     + check_offset(map,brackets) + check_empty(map,brackets) + check_run_storage(map)
   val () = println!("event=bidi_document_conformance errors=",errors)
-in iadd(errors,if ieq(before,mem_live()) then 0 else 1) end
+in (errors+(if ieq(before,mem_live()) then 0 else 1)) end
 
 fun with_brackets(map: !PropertyMap(2)): int = case+ bidi_brackets_load(c_argv(2)) of
   | ~BracketsRejected(error) => 1

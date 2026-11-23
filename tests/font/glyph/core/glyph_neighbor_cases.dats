@@ -34,9 +34,9 @@ fun ordered(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1)): int =
   one(b,m,run,2,0,GlyphForward(),1,11)+end_at(b,m,run,2,1,GlyphBackward())+
   one(b,m,run,14,0,GlyphForward(),3,13)+one(b,m,run,14,3,GlyphForward(),4,14)+
   end_at(b,m,run,14,4,GlyphForward())+one(b,m,run,528,3,GlyphBackward(),2,12)+end_at(b,m,run,528,4,GlyphForward())
-implement lookup_test_neighbors() = test_errors_nat(let
+implement lookup_test_neighbors() = let
   val b=lookup_test_fixture(0) val m=lookup_test_metadata(b,3,128)
   val run=pass_test_run(6)
   val errors=ordered(b,m,run)
   val ()=glyph_run_dispose(run) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end)
+in errors end

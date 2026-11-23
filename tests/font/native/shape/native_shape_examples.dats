@@ -11,7 +11,7 @@ fun row(p: !GlyphPositioned(1),node: int,expected: !Buf,index: int): int = let
     " advance=",v.position.xAdvance," x=",v.position.xOffset," y=",v.position.yOffset)
 in if ok then 0 else 1 end
 fun rows{n:nat} .<n>. (left: int(n),p: !GlyphPositioned(1),expected: !Buf,index: int,node: int,acc: int): int =
-  if left = 0 then iadd(acc, (if ieq(node,~1) then 0 else 1)) else let val v=glyph_position_query(p,node)
+  if left = 0 then (acc+test_miss(ieq(node,~1))) else let val v=glyph_position_query(p,node)
   in rows(left-1,p,expected,iadd(index,1),v.links.next,iadd(acc,row(p,node,expected,index))) end
 fun check(p: !GlyphPositioned(1),words: string): int = let
   val expected=ot_fixture_words(words) val count=idiv(isub(buf_len(expected),8),8) val meta=glyph_position_meta(p)
@@ -24,11 +24,11 @@ fun shaped(face: !SfntFace,cache: !NativeShapeCache,plan: !NativeShapePlan,data:
 in case+ native_shape_run(b,info,cache,plan,data,text,@{before=BoundaryNone(),after=BoundaryNone()},@{xPpem=16,yPpem=16}) of
   | ~NativeShapeRejected(e) => 1 | ~NativeShapeAccepted(p) => let val errors=check(p,words)
     val ()=glyph_position_dispose(p) in errors end end
-implement native_test_example(face,cache,plan,data,normalization,mcm,source,words) = test_errors_nat(let
+implement native_test_example(face,cache,plan,data,normalization,mcm,source,words) = let
   val bytes=nominal_test_bytes(source) val text=nominal_test_decode(bytes)
   val+ SfntFace(b,info)=face
   val errors=case+ native_shape_text_parse(b,info,plan,normalization,mcm,text) of | ~NativeTextRejected(e) => 1
     | ~NativeTextAccepted(view) => let val result=shaped(face,cache,plan,data,view,words)
       val ()=native_shape_text_dispose(view) in result end
   val ()=scalar_dispose(text) and ()=buf_free(bytes)
-in errors end)
+in errors end

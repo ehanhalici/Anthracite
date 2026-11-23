@@ -1,6 +1,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "support/test_errors.hats"
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
@@ -92,25 +93,25 @@ in errors end
 fun source_cases(): int = let
   val before = mem_live()
   val errors = iadd(span_case(),long_case())
-in iadd(errors,if ieq(before,mem_live()) then 0 else 1) end
+in (errors+(if ieq(before,mem_live()) then 0 else 1)) end
 
 typedef conformance_summary = @{errors=int,cases=int}
 
 fun check_sequence {fuel:nat} .<fuel>. (
   fuel: int(fuel), db: !UnicodeDb, source: !Buf, pos: int, en: int,
-  state: GraphemeState, errors: int
+  state: GraphemeState, errors: Nat
 ): int =
-  if fuel = 0 then iadd(errors,1) else let
+  if fuel = 0 then (errors+(1)) else let
     val marker = text_skip_space(source,pos,en)
     val expected = text_token_is(source,marker,iadd(marker,2),"÷")
     var p: int = text_skip_space(source,iadd(marker,2),en)
   in
-    if ige(p,en) orelse text_token_is(source,p,iadd(p,1),"#") then iadd(errors,if expected then 0 else 1)
+    if ige(p,en) orelse text_token_is(source,p,iadd(p,1),"#") then (errors+test_miss(expected))
     else let
       val cp = text_hex(source,p,en)
       val step = grapheme_step(db,state,cp)
       val mismatch = if step.boundary = expected then 0 else 1
-    in check_sequence(fuel-1,db,source,p,en,step.state,iadd(errors,mismatch)) end
+    in check_sequence(fuel-1,db,source,p,en,step.state,(errors+(mismatch))) end
   end
 
 fun check_line(db: !UnicodeDb, source: !Buf, pos: int, en: int, line: int): int =

@@ -34,10 +34,10 @@ fun foreign(b: !Buf,run: !GlyphRun(1),f: OtLookupFlags): int = let
     | NeighborEnd() => false | NeighborReference() => false | NeighborNode() => false
   val ()=glyph_metadata_dispose(m)
 in if rejected then 0 else 1 end
-implement lookup_test_neighbor_rejections() = test_errors_nat(let
+implement lookup_test_neighbor_rejections() = let
   val b=lookup_test_fixture(0) val m=lookup_test_metadata(b,3,128)
   val run=pass_test_run(6)
-  val errors: int=case+ ot_lookup_flags_of(16) of
+  val errors: Nat=case+ ot_lookup_flags_of(16) of
     | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => inspect(b,m,run,f)+foreign(b,run,f)
   val positioned=glyph_run_position(run)
   val phase_errors: int=case+ ot_lookup_flags_of(8) of
@@ -45,4 +45,4 @@ implement lookup_test_neighbor_rejections() = test_errors_nat(let
       val result=glyph_neighbor(b,m,positioned,f,0,1,GlyphForward())
     in if ieq(result.node,3) andalso ieq(result.core.glyph,13) then 0 else 1 end
   val ()=glyph_run_dispose(positioned) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in iadd(errors,phase_errors) end)
+in (errors+(phase_errors)) end

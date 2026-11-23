@@ -24,9 +24,9 @@ fun flags(root: CursiveTestRoot): OtLookupFlags = @{rtl=case+ root of | FirstRoo
   ignoreBase=false,ignoreLigature=false,ignoreMarks=false,useMarkSet=false,attachment=0}
 fun cursive(parent: GlyphLinkId,y: int): GlyphPosition = @{xAdvance=0,yAdvance=0,xOffset=0,yOffset=y,
   attachment=AttachmentCursive(),parent=parent,anchorX=0,anchorY=0}
-fun check(d: GlyphPositionDirection,root: CursiveTestRoot,xa: int,xc: int,xoa: int,xoc: int,ya: int,yc: int): int = let
+fun check(d: GlyphPositionDirection,root: CursiveTestRoot,xa: int,xc: int,xoa: int,xoc: int,ya: int,yc: int): Nat = let
   val b=position_test_fixture("0001 000E 0002 0000 0016 001C 0000 0001 0002 0005 0006 0001 0064 00C8 0002 012C 0190 0007",TestBaseClasses())
-  val t=table(b) and m=position_test_metadata(b) var errors: int=0
+  val t=table(b) and m=position_test_metadata(b) var errors: Nat=0
   val p=position_test_run("0005 0006",errors)
   val ()=position_test_set(p,1,@{xAdvance=500,yAdvance=0,xOffset=0,yOffset=0,attachment=AttachmentNone(),parent= ~1,anchorX=0,anchorY=0})
   val p=position_test_take(glyph_position_cursive(b,t,m,p,flags(root),0,position_test_all(),d),2,1,errors)
@@ -34,9 +34,9 @@ fun check(d: GlyphPositionDirection,root: CursiveTestRoot,xa: int,xc: int,xoa: i
   val ()=errors := errors+position_test_values(p,0,xa,0,xoa,ya)+position_test_values(p,1,xc,0,xoc,yc)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=gpos_cursive_dispose(t) and ()=buf_free(b)
 in errors end
-fun reverse(): int = let
+fun reverse(): Nat = let
   val b=position_test_fixture("0001 000E 0002 0000 0016 001C 0000 0001 0002 0005 0006 0001 0064 00C8 0002 012C 0190 0007",TestBaseClasses())
-  val t=table(b) and m=position_test_metadata(b) var errors: int=0
+  val t=table(b) and m=position_test_metadata(b) var errors: Nat=0
   val p=position_test_run("0005 0006 0009 000A 000B",errors)
   val ()=position_test_set(p,0,cursive(3,17)) and ()=position_test_set(p,3,cursive(4,23))
   val ()=position_test_set(p,4,@{xAdvance=0,yAdvance=0,xOffset=0,yOffset=31,attachment=AttachmentNone(),parent= ~1,anchorX=0,anchorY=0})
@@ -46,7 +46,7 @@ fun reverse(): int = let
     +position_test_values(p,3,0,0,0,183)+position_test_values(p,4,0,0,0,160)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=gpos_cursive_dispose(t) and ()=buf_free(b)
 in errors end
-implement position_test_cursive_cases() = test_errors_nat(check(PositionLTR(),FirstRoot(),100,200,0,~300,0,~200)
+implement position_test_cursive_cases() = check(PositionLTR(),FirstRoot(),100,200,0,~300,0,~200)
   +check(PositionLTR(),LastRoot(),100,200,0,~300,200,0)
   +check(PositionRTL(),FirstRoot(),924,300,~100,0,0,~200)
-  +check(PositionRTL(),LastRoot(),924,300,~100,0,200,0)+reverse())
+  +check(PositionRTL(),LastRoot(),924,300,~100,0,200,0)+reverse()

@@ -42,10 +42,10 @@ fun request(b: !Buf,t: !OtLayoutTable(1,0)): int =
   | ~FeatureSetRejected(e) => 1 | ~FeatureSetAccepted(set) => let
     val errors=selected(b,t,set) val ()=ot_feature_set_dispose(set)
   in errors end
-fun check(b: Buf): int = let
-  val errors: int=case+ ot_layout_parse(b,ot_fixture_span(b),OtSubstitution(),@{classes=false,attachments=false,markSets=0}) of
+fun check(b: Buf): Nat = let
+  val errors: Nat=case+ ot_layout_parse(b,ot_fixture_span(b),OtSubstitution(),@{classes=false,attachments=false,markSets=0}) of
     | ~LayoutRejected(e) => 1 | ~LayoutAccepted(t) => let
       val errors=request(b,t) val ()=ot_layout_dispose(t) in errors end
   val ()=buf_free(b)
 in errors end
-implement layout_test_stress() = test_errors_nat(check(language_fixture())+check(feature_fixture()))
+implement layout_test_stress() = check(language_fixture())+check(feature_fixture())

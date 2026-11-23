@@ -15,7 +15,7 @@ fun bytes(s: string): Buf = let val n=airlock_int(c_strlen(s)) val bn=bufn_make(
 in if n >= 0 then let
   val ()=copy(n,0,bn,s) var b=buf_index_close(bn) val ()=buf_extend(b,n)
 in b end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
-fun score(ok: bool): int = if ok then 0 else 1
+fun score(ok: bool): Nat = if ok then 0 else 1
 fun caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1),c: int,a: int): int =
   if ieq(doc_caret(d),c) andalso ieq(doc_anchor(d),a) then 0 else 1
 fun edit(f: !Font,d: &Doc >> Doc,e: SourceEdit,scratch: &Buf >> _): void =
@@ -98,7 +98,7 @@ fun malformed(f: !Font): int = let
   val ()=doc_set_caret_move(d,1) val ()=edit(f,d,SourceDelete(),scratch)
   val intact: int=if ieq(doc_text_len(d),2) andalso byte_at_is(d,0,65) andalso byte_at_is(d,1,128) then 0 else 1
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
-in iadd(errors,intact) end
+in (errors+(intact)) end
 fun relocated(f: !Font): int = let
   val b=bytes("İبَّZ") val space=bytes(" ") var d: Doc = doc_open() var scratch=buf_make(1)
   val ()=doc_insert_buf(d,b,10) val ()=doc_set_caret_move(d,2) val ()=doc_insert_buf(d,space,1)
@@ -149,8 +149,8 @@ extern fun native_source_edit_cpu(generated: string,source: string): int = "ext#
 implement native_source_edit_cpu(generated,source) = let
   val before=mem_live() val f=font_open()
   val enabled=font_text_enable(f,@{generated=generated,source=source})
-  val errors: int=case+ enabled of
+  val errors: Nat=case+ enabled of
     | ~FontTextEnabled() => native_source_edit_cases(f)
     | ~FontTextAlreadyEnabled() => 1 | ~FontTextAssetsFailed(e) => 1
   val ()=font_free(f)
-in iadd(errors,score(ieq(before,mem_live()))) end
+in (errors+(score(ieq(before,mem_live())))) end

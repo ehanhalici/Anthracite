@@ -26,9 +26,9 @@ fun sequence(arena: !GlyphContextArena,r: GlyphContextChainRead,ids: string,rema
   val errors=(if check_n >= 0 then check(check_n,arena,r.chain,expected,0,remaining,0) else 1): int
   val status=reverse_pass_ready(r.status) andalso ieq(r.chain.count,count)
   val ()=buf_free(expected)
-in iadd(errors,if status then 0 else 1) end
+in (errors+test_miss(status)) end
 fun expanded(arena: &GlyphContextArena >> GlyphContextArena,a: GlyphContextChainRead,c: GlyphContextChainRead,
-  source: !GlyphRun(1),remaining: &int >> int,errors: &int >> int): GlyphRun(1) = let
+  source: !GlyphRun(1),remaining: &int >> int,errors: &Nat >> _): GlyphRun(1) = let
   val clone=glyph_run_clone(source)
   val reserved=run_test_take(glyph_run_reserve(clone,6),run_test_updated,errors)
   val output=bufn_make(12)
@@ -48,8 +48,8 @@ fun expanded(arena: &GlyphContextArena >> GlyphContextArena,a: GlyphContextChain
   val ()=errors := errors+sequence(arena,parent,"0000 0004 0005 0002 0003",remaining)
     +sequence(arena,child,"0004 0005 0002 0003",remaining)
 in run end
-implement context_arena_edits() = test_errors_nat(let
-  var errors: int=0 and remaining: int=4096
+implement context_arena_edits() = let
+  var errors: Nat=0 and remaining: int=4096
   val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
   val run=ligation_test_run("0005 0006 0007 0008",errors)
   val w=window_test_make(@{back=0,input=4,look=0})
@@ -59,7 +59,7 @@ implement context_arena_edits() = test_errors_nat(let
   val result=expanded(arena,a,c,run,remaining,errors)
   val source=glyph_run_query(run,1) and meta=glyph_run_meta(run) and target=glyph_run_meta(result)
   val ()=if ieq(source.core.glyph,6) andalso ieq(meta.used,4) andalso ieq(meta.live,4)
-    andalso ieq(target.used,6) andalso ieq(target.live,5) then () else errors := iadd(errors,1)
+    andalso ieq(target.used,6) andalso ieq(target.live,5) then () else errors := (errors+(1))
   val ()=glyph_run_dispose(result) and ()=glyph_run_dispose(run) and ()=glyph_window_dispose(w)
   val ()=glyph_context_arena_dispose(arena) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in errors end)
+in errors end

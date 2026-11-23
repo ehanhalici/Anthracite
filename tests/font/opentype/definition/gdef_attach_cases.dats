@@ -36,7 +36,7 @@ fun attach_case(s: string): int = let
   val ()=buf_free(b)
 in errors end
 
-fun attach_absent(s: string): int = let
+fun attach_absent(s: string): Nat = let
   val b=ot_fixture_words(s)
   val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1
@@ -50,7 +50,7 @@ fun attach_absent(s: string): int = let
   val ()=buf_free(b)
 in errors end
 
-fun attach_reject(s: string): int = let
+fun attach_reject(s: string): Nat = let
   val b=ot_fixture_words(s)
   val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 0
@@ -78,14 +78,14 @@ fun carets_checked(b: !Buf,h: GdefHeaderInfo): int = case+ gdef_carets_parse(b,h
       andalso ieq(caret_kind_code(beyond.kind),0) andalso ieq(beyond.value,0)
   in if ok then 0 else 1 end
 
-fun carets_case(s: string): int = let
+fun carets_case(s: string): Nat = let
   val b=ot_fixture_words(s)
   val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => carets_checked(b,h)
   val ()=buf_free(b)
 in errors end
 
-fun carets_absent(s: string): int = let
+fun carets_absent(s: string): Nat = let
   val b=ot_fixture_words(s)
   val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 1
@@ -100,7 +100,7 @@ fun carets_absent(s: string): int = let
   val ()=buf_free(b)
 in errors end
 
-fun carets_reject(s: string): int = let
+fun carets_reject(s: string): Nat = let
   val b=ot_fixture_words(s)
   val errors=case+ gdef_header_parse(b,ot_fixture_span(b)) of
     | ~GdefHeaderRejected(e) => 0
@@ -109,7 +109,7 @@ fun carets_reject(s: string): int = let
   val ()=buf_free(b)
 in errors end
 
-implement gdef_test_attach() = test_errors_nat(
+implement gdef_test_attach() = 
   attach_case("0001 0000 0000 0018 0000 0000 0000 0000 0000 0000 0000 0000 000C 0002 0014 001C 0000 0000 0001 0002 0001 0003 0003 0001 0003 0005 0001 0009")
   +attach_absent("0001 0000 0000 0000 0000 0000")
   +attach_reject("0001 0000 0000 0006 0000 0000 0002 0002 0000 0000 000E 0000")
@@ -119,4 +119,4 @@ implement gdef_test_attach() = test_errors_nat(
   +carets_absent("0001 0000 0000 0000 0000 0000")
   +carets_reject("0001 0000 0000 0000 0006 0000 0002 0001 0000 0000 0016 0000")
   +carets_reject("0001 0000 0000 0000 0006 0000 0001 0001 0000 0000 0016 0000")
-  +carets_reject("0001 0000 0000 0000 0004 0000 0001 0001 0000 0000 0014 0000"))
+  +carets_reject("0001 0000 0000 0000 0004 0000 0001 0001 0000 0000 0014 0000")

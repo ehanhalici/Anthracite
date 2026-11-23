@@ -60,7 +60,7 @@ fun run(path: string): int = let
   val ()=buf_free(regions)
   val ()=doc_free(d)
   val health=if loaded andalso ieq(before,mem_live()) then 0 else 1
-in iadd(iadd(errors,lookups),health) end
+in iadd((errors+(lookups)),health) end
 
 implement main0() =
   if ine(c_argc(),2) then exit(2) else let

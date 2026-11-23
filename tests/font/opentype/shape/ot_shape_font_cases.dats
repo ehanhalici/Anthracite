@@ -10,9 +10,9 @@ fun table(b: !Buf,info: SfntInfo,m: !GlyphMetadata): OtLayoutTable(1,0) =
   | ~HasSfntTable(span) => (case+ ot_layout_parse(b,span,OtSubstitution(),glyph_metadata_capabilities(m)) of
     | ~LayoutRejected(e) => shape_font_table_failed() | ~LayoutAccepted(t) => t)
 fun rows{n:nat} .<n>. (left: int(n),r: !GlyphRun(1),o: !Buf,node: int,index: int,acc: int): int =
-  if left = 0 then iadd(acc,if ieq(node,~1) then 0 else 1) else let val row=glyph_run_query(r,node)
+  if left = 0 then (acc+test_miss(ieq(node,~1))) else let val row=glyph_run_query(r,node)
     val ok=ieq(row.core.glyph,ot_fixture_read16(o,imul(index,2)))
-  in rows(left-1,r,o,row.links.next,iadd(index,1),iadd(acc,if ok then 0 else 1)) end
+  in rows(left-1,r,o,row.links.next,iadd(index,1),(acc+test_miss(ok))) end
 fun example{sq:nat}(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !GlyphMetadata,g: !OtSubstitutionGraph,
   s: !OtShapeSchedule(1,sq),text: string,words: string): int = let
   val bytes=nominal_test_bytes(text) val decoded=nominal_test_decode(bytes) val masks=nominal_test_mask()
@@ -23,7 +23,7 @@ fun example{sq:nat}(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !
   val ready=case+ status of | GlyphPassApplied() => true | GlyphPassDomain() => false
     | GlyphPassReference() => false | GlyphPassCapacity() => false
   val live=airlock_int(meta.live)
-  val errors: int=if ready andalso ieq(meta.live,idiv(isub(buf_len(expected),8),2))
+  val errors: Nat=if ready andalso ieq(meta.live,idiv(isub(buf_len(expected),8),2))
     then (if live >= 0 then rows(live,r,expected,meta.head,0,0) else 1) else 1
   val ()=glyph_run_dispose(r) and ()=buf_free(expected) and ()=arabic_mask_dispose(masks)
   val ()=scalar_dispose(decoded) and ()=buf_free(bytes)
@@ -41,9 +41,9 @@ in case+ ot_substitution_graph_parse(b,t,3,info.glyphs) of
   | ~SubstitutionGraphRejected(e) => let val ()=ot_shape_schedule_dispose(s) in 1 end
   | ~SubstitutionGraphAccepted(g) => let val errors=scheduled(face,db,joining,m,g,s)
     val ()=ot_substitution_graph_dispose(g) in errors end end
-implement shape_test_font(face,db,joining) = test_errors_nat(let
+implement shape_test_font(face,db,joining) = let
   val+ SfntFace(b,info)=face val m=nominal_test_metadata(b,info) val t=table(b,info,m)
   val errors=case+ ot_shape_schedule_parse(b,t,OtSubstitution(),shape_test_request(),shape_test_masks(),3,info.glyphs) of
     | ~ShapeRejected(e) => 1 | ~ShapeAccepted(s) => graph(face,db,joining,m,t,s)
   val ()=ot_layout_dispose(t) and ()=glyph_metadata_dispose(m)
-in errors end)
+in errors end

@@ -31,13 +31,13 @@ fun one(b: !Buf,count: int,choice: int,matched: bool,glyph: int): int = let
   val errors=query(b,t,choice,matched,glyph)
   val ()=ot_sequence_lookup_dispose(t)
 in errors end
-fun run(b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,choice: int,matches: int,glyph: int): int = let var errors: int=0
+fun run(b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,choice: int,matches: int,glyph: int): int = let var errors: Nat=0
   val run=pass_test_take(glyph_pass_alternate(b,t,m,seq_test_nominal(128,10,2,errors),
     @{kind=GlyphMasked(),mask=1u},choice),2,matches,errors)
   val ()=errors := errors+seq_test_core(run,0,glyph,0)+seq_test_core(run,1,10,1)
   val ()=glyph_run_dispose(run)
 in errors end
-implement seq_test_alternate() = test_errors_nat(let val b=seq_test_fixture()
+implement seq_test_alternate() = let val b=seq_test_fixture()
   val ()=ot_fixture_put16(b,0,3) and ()=ot_fixture_put16(b,44,10)
   val t=seq_test_table(b,GsubAlternate()) and m=seq_test_metadata(b,3,128)
   val errors=query(b,t,0,false,10)+query(b,t,~1,false,10)+query(b,t,1,true,11)
@@ -48,4 +48,4 @@ implement seq_test_alternate() = test_errors_nat(let val b=seq_test_fixture()
   val ()=ot_fixture_put16(b,26,10)
   val identity=one(b,1,1,true,10)
   val ()=buf_free(b)
-in errors+priority+identity end)
+in errors+priority+identity end

@@ -42,9 +42,9 @@ fun sweep {n,cp:nat | n+cp <= 1114112} .<n>. (
   val next: StableScores = if test then record_scalar(data,cp,scores) else scores
 in sweep(n-1,data,mask,cp+1,next) end
 
-implement normalization_fixture_stable(data,mask) = test_errors_nat(let
+implement normalization_fixture_stable(data,mask) = let
   val before = mem_live()
   val scores = sweep(1114112,data,mask,0,@{scalars=0,errors=0})
   val balanced = ieq(before,mem_live())
   val () = println!("event=normalization_stable scalars=",scores.scalars," checks=",imul(scores.scalars,4)," errors=",scores.errors," balanced=",balanced)
-in iadd(scores.errors,if balanced then 0 else 1) end)
+in (scores.errors+test_miss(balanced)) end

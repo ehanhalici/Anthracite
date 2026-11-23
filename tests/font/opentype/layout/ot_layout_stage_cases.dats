@@ -32,13 +32,13 @@ fun check(b: !Buf,t: !OtLayoutTable(1,0),tags: string,count: int): int =
     val errors=requested(b,t,l,set,count)
     val ()=ot_feature_set_dispose(set)
   in errors end
-implement layout_test_stages() = test_errors_nat(let
+implement layout_test_stages() = let
   val b=layout_fixture()
-  val errors: int=case+ ot_layout_parse(b,ot_fixture_span(b),OtSubstitution(),
+  val errors: Nat=case+ ot_layout_parse(b,ot_fixture_span(b),OtSubstitution(),
     @{classes=false,attachments=false,markSets=0}) of
     | ~LayoutRejected(e) => 1 | ~LayoutAccepted(t) => let
       val e=check(b,t,"liga",3)+check(b,t,"",0)+check(b,t,"kern",0)
       val ()=ot_layout_dispose(t)
     in e end
   val ()=buf_free(b)
-in errors end)
+in errors end
