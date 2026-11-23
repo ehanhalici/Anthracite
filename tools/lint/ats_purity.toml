@@ -355,7 +355,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS021: imax(0, ...) without a (* clamp: why *) justification; frozen per file, may only go down.
 [unjustified_clamps]
-"src/core_render/private/render/nested_clip.hats" = 1
 "src/data_ast/document/private/doc/doc_down_target.hats" = 1
 "src/data_ast/document/private/doc/doc_geometry_owner.hats" = 1
 "src/data_ast/document/private/doc/doc_insert_reparse.hats" = 1
