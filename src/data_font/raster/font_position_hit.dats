@@ -9,6 +9,7 @@ staload "data_font/text/run/font_run.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
+staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/private/font_run_work.sats"
 implement font_hit_edge(query,source,x,best) = let
   val distance=iabs(isub(query.value,if query.caret then source else x))
@@ -25,4 +26,7 @@ fun walk{n:nat} .<n>. (left: int(n),p: !GlyphPositioned(1),offset: int,query: Te
     val next=edges(v,d,offset,font_run_origin(d,pen,v.position),query,best)
   in walk(left-1,p,offset,query,v.links.next,font_run_next(d,pen,v.position),next) end
 implement font_position_hit(p,offset,query,best) = let val meta=glyph_position_meta(p) val extent=font_run_measure(p)
-in walk(airlock_nat(meta.live),p,offset,query,meta.head,font_run_initial(glyph_position_direction(p),extent),best) end
+(* The live count comes from the run meta; a negative one is rejected visibly, never walked as 0. *)
+  val live=airlock_int(meta.live)
+in if live >= 0 then walk(live,p,offset,query,meta.head,font_run_initial(glyph_position_direction(p),extent),best)
+  else let val ()=glyph_position_live_log("font_position_hit") in best end end

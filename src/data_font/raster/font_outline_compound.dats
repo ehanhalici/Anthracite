@@ -73,8 +73,11 @@ fun load_glyph {d:nat | d <= 9} .<9-d, 2, 0, 0>. (
     else if ilt(span.length,10) then ()
     else if igt(contours,0) then decode_simple(f,iadd(span.offset,10),contours,
       xf.dx,xf.dy,xf.matrix.xx,xf.matrix.yy,xf.matrix.xy,xf.matrix.yx)
-    else if ilt(contours,0) then comp_loop(f,span,10,xf,depth,font_get_point_count(f),
-      airlock_nat(isub(span.length,10)))
+    else if ilt(contours,0) then let
+      (* span.length >= 10 was just checked, so the rest is never negative; the else arm only keeps the test visible. *)
+      val rest = airlock_int(isub(span.length,10))
+    in if rest >= 0 then comp_loop(f,span,10,xf,depth,font_get_point_count(f),rest)
+      else println! ("event=font_outline_compound status=rejected reason=negative_glyph_length") end
     else () end
 
 and comp_loop {d,k:nat | d <= 8} .<9-d, 1, k, 1>. (
