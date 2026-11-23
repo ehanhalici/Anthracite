@@ -113,7 +113,9 @@ in if igt(stats.views,MAX_EMBED_VIEW_ENTRIES) orelse stats.viewBytes > MAX_EMBED
 fun cache_view_store{nD1,tD1:nat}(cache: &Cache >> _,path: !Buf,stamp: EmbedSourceStamp,doc: !DocOf(nD1, tD1)): void = let
   val geometry=doc_geometry_take(doc)
   val key=doc_geometry_key(geometry)
-in case+ key of | ~None_vt() => let val _=doc_geometry_put(doc,geometry) in () end
+in case+ key of
+  | ~None_vt() => let val restored=doc_geometry_put(doc,geometry)
+    in if restored then () else println! ("event=view_geometry status=rejected reason=node_count_changed") end
   | ~Some_vt(context) => let
       val ()=work_pin_add(cache,path,stamp,context)
       val ()=cache := CView(view_path_copy(path),stamp,EmbedViewReady(context,geometry),cache)

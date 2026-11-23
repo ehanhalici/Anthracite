@@ -124,7 +124,7 @@ in
   in
     draw_nodes_impl(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, start_i, py, pa, pen_x, pen_line, viewmode, hovy)
   end else if visual_layout_refresh(f,r,d) then
-    seen_int(visual_draw_slice(f,r,d,0,doc_text_len(d),colx,oy,scroll,lh,ph,col_text(),scratch))
+    (* the drawn width is not needed here *) seen_int(visual_draw_slice(f,r,d,0,doc_text_len(d),colx,oy,scroll,lh,ph,col_text(),scratch))
   else ()
 end
 
@@ -136,7 +136,7 @@ fun draw_gutter_num(f: !Font, r: !Rend, line: int, colx: int, yy: int, scratch: 
   val num_end = gutter_num_end_x(f, r, colx)
   val tx = isub(num_end, tw)
 in
-  seen_int(font_draw_buf(f, r, tx, yy, scratch, slen, col_gutter()))
+  (* the drawn width is not needed here *) seen_int(font_draw_buf(f, r, tx, yy, scratch, slen, col_gutter()))
 end
 
 fun draw_gutter_line{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), line: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _): void = let
@@ -190,7 +190,7 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1)
   val () = if show_active then draw_caret(f, r, d, colx, oy, scroll, lh, scratch) else ()
   val () = rend_clip_pop(r)
   val () = if igt(height, ph) then ui_scroll_bar(r, isub(iadd(ox, pw), 8), oy, 8, ph, Vertical, height, ph, scroll, shover, sdrag) else ()
-  val () = seen_int(py)
+  val () = (* the last pen position after the final node is not needed *) seen_int(py)
   val () = seen_int(pa)
 in
 end
@@ -223,7 +223,7 @@ in
 end
 
 implement draw_doc(f,r,d,ox,oy,pw,ph,scroll,lh,vault,c,scratch,mode) =
-  seen_int(draw_document_scrolled(f,r,d,ox,oy,pw,ph,scroll,lh,vault,c,scratch,mode))
+  (* the drawn width is not needed here *) seen_int(draw_document_scrolled(f,r,d,ox,oy,pw,ph,scroll,lh,vault,c,scratch,mode))
 
 fun draw_tab_bg_and_sep(
   r: !Rend, bx: int, tab_w: int, tb_h: int, is_act: bool, is_hov: bool, show_left_sep: bool
@@ -292,4 +292,9 @@ fun count_pane_tabs {n:nat} .<n>. (
 
 implement tab_box_width_for_bar(avail_w, pane_tabs) =
   if ile(avail_w, 0) orelse ile(pane_tabs, 0) then UI_TAB_FIXED_WIDTH
-  else imin(UI_TAB_FIXED_WIDTH, imax(44, idiv(avail_w, pane_tabs)))
+  else let
+    val w = airlock_int(imin(UI_TAB_FIXED_WIDTH, imax(44, idiv(avail_w, pane_tabs))))
+  in
+    if w >= 0 then w
+    else let val () = println! ("event=tab_box_width status=rejected reason=negative_width width=", w) in UI_TAB_FIXED_WIDTH end
+  end

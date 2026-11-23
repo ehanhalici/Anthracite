@@ -22,8 +22,10 @@ implement editor_colw(f, r, ox, pw) = let
   val min_left = editor_min_left(f, r, ox)
   val avail = imax(1, isub(iadd(ox, pw), iadd(min_left, 16)))
   val ch80 = measure_80ch_w(f, r)
+  val width = airlock_int(imin(ch80, avail))
 in
-  imin(ch80, avail)
+  if width >= 0 then width
+  else let val () = println! ("event=editor_colw status=rejected reason=negative_width width=", width) in 1 end
 end
 
 implement editor_colx(f, r, ox, pw) = let

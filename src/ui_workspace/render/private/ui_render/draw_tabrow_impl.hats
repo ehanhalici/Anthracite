@@ -13,7 +13,7 @@ fun draw_tabrow_pane_walk {n:nat} .<n>. (
       val plain = not(ieq(i, active)) andalso not(tab_is_hovered(x, box_w, tb_h, hx, hy))
       val () = if match then draw_tab_frame_hover(f, r, title, x, box_w, i, active, hx, hy, prev_plain) else ()
       val () = touch_doc(doc)
-      val () = seen_int(sc)
+      val () = (* the tab scroll field is not used while drawing frames *) seen_int(sc)
       val nxt_plain = if match then plain else prev_plain
       val () = draw_tabrow_pane_walk(f, r, rest, next_x, box_w, active, iadd(i, 1), filter, tab_pane, hx, hy, nxt_plain)
       prval () = fold@(ts)
@@ -84,8 +84,10 @@ implement tab_find_at_x_w(f, r, ts, start_x, avail_w, hover_x, filter, tab_pane)
   var ti: int = ~1
   var close: bool = false
   val () = tab_hit_test_pane_w(f, r, ts, start_x, avail_w, hover_x, filter, tab_pane, ti, close)
+  val found = airlock_int(ti)
 in
-  ti
+  if found >= ~1 then found
+  else let val () = println! ("event=tab_find status=rejected reason=index_below_none index=", ti) in ~1 end
 end
 
 implement tab_find_at_x(f, r, ts, start_x, hover_x, filter, tab_pane) =
@@ -123,7 +125,7 @@ fun seal_cs(c: &Cache >> _, scratch: &Buf >> _): void = let
   val saved = c
   val () = c := saved
 in
-  seen_buf(scratch)
+  (* the scratch buffer is only borrowed, the cache is untouched *) seen_buf(scratch)
 end
 
 fun img_fit_dims(iw: int, ih: int, mw: int, mh: int, out_w: &int >> _, out_h: &int >> _): void =
@@ -150,7 +152,7 @@ fun draw_image_viewer_info(
   val tx = iadd(ox, idiv(isub(pw, tw), 2))
   val ty = isub(iadd(oy, ph), 28)
 in
-  seen_int(font_draw_buf(f, r, tx, ty, scratch, slen, col_muted()))
+  (* the drawn width is not needed here *) seen_int(font_draw_buf(f, r, tx, ty, scratch, slen, col_muted()))
 end
 
 fun draw_image_viewer_tex(
@@ -181,7 +183,7 @@ fun draw_image_viewer_failed(f: !Font, r: !Rend, path: !Buf, ox: int, oy: int, p
   val tx = iadd(ox, idiv(isub(pw, tw), 2))
   val ty = iadd(oy, idiv(ph, 2))
 in
-  seen_int(font_draw_buf(f, r, tx, ty, scratch, slen, col_muted()))
+  (* the drawn width is not needed here *) seen_int(font_draw_buf(f, r, tx, ty, scratch, slen, col_muted()))
 end
 
 implement draw_image_viewer(f, r, path, ox, oy, pw, ph, c, scratch) = let

@@ -57,7 +57,7 @@ fun matom_buf{l:int}(f: !Font, r: !Rend, txt: !Buf, n: int, c: MCtx(l), paint: T
   val w = idiv(imul(font_width_buf(f, r, txt, n), c.sn), c.sd)
   val a = mpx(c, c.asc)
   val dd = mpx(c, isub(c.lh, c.asc))
-  val () = if is_on(paint) then seen_int(font_draw_scaled_buf(f, r, c.x, isub(c.y, a), txt, n, col_math(), c.sn, c.sd)) else ()
+  val () = if is_on(paint) then (* the drawn width is not needed here *) seen_int(font_draw_scaled_buf(f, r, c.x, isub(c.y, a), txt, n, col_math(), c.sn, c.sd)) else ()
 in
   mbox_make(w, a, dd)
 end
@@ -174,8 +174,10 @@ fun mstroke(r: !Rend, x0: int, y0: int, x1: int, y1: int, th: int): void = let
   val yb = if up then y0 else y1
   val xb = if up then x0 else x1
   val dy = imax(1, isub(yb, ya))
+  val rows = airlock_int(dy)
 in
-  mline_rows(airlock_nat(dy), r, xa, ya, isub(xb, xa), dy, 0, th, col_math())
+  if rows >= 0 then mline_rows(rows, r, xa, ya, isub(xb, xa), dy, 0, th, col_math())
+  else println! ("event=math_stroke status=rejected reason=negative_rows rows=", dy)
 end
 
 fun find_bracket_close_m{nD1,tD1:nat} {p:nat}{e:int | p <= e; e <= tD1} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), b: int(e)): int =

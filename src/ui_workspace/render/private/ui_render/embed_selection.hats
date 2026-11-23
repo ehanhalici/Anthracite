@@ -52,7 +52,7 @@ fun select_child{nD1,tD1,nD2,tD2:nat}(f: !Font,r: !Rend,parent: !DocOf(nD1, tD1)
   val raw=visual_click_source(f,child,x,hit_y,editor_colx(f,r,box.x,box.width),box.y,scroll,box.lh,scratch)
   val offset=imin(target.finish,imax(target.start,raw))
   var link: EmbedLinkHit=link_hit_none()
-  val ()=if extend then () else link := embed_link_hit(airlock_nat(iadd(MAX_EMBED_DEPTH,1)),f,r,child,path,target,box,x,y,vault,cache,scratch)
+  val ()=if extend then () else link := embed_link_hit(MAX_EMBED_DEPTH + 1,f,r,child,path,target,box,x,y,vault,cache,scratch)
   val info: EmbeddedSelection= @{parent=doc_identity(parent),parentVersion=doc_parse_generation(parent),node=node,
     child=doc_identity(child),childVersion=doc_parse_generation(child),anchor=offset,caret=offset,start=target.start,finish=target.finish,dragged=false,
     source=embedded_source_stamp(buf_cstr(path)),view=visual_layout_key(f,child,embed_text_width(f,r,box.width),ViewRead),

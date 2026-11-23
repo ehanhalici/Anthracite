@@ -83,7 +83,7 @@ implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk
 in cells end
 
 implement tabs_click(f, r, ts, idx, x, y, ox, pw, scroll_hint, lh, scratch, keep, hitk, hiti, i) = let
-  val () = seen_int(scroll_hint)
+  val () = (* unused parameter: the node is found from y alone *) seen_int(scroll_hint)
 in
   tabs_click_oy(f, r, ts, idx, x, y, ox, UI_TOPBAR_HEIGHT, pw, lh, scratch, keep, hitk, hiti, i)
 end
