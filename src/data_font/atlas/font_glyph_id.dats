@@ -29,7 +29,17 @@ fun fallback(f: !Font,r: !Rend,glyph: int,g: &gmet >> _): FontGlyphStatus =
       val ()=fresh(f,r,key,g)
     in swap_fb(f) end
   in GlyphRasterReady() end
+fun symbol(f: !Font,r: !Rend,glyph: int,g: &gmet >> _): FontGlyphStatus =
+  if not(font_has_sy(f)) then GlyphRasterUnavailable()
+  else if ilt(glyph,0) orelse ige(glyph,font_get_symbol_glyph_count(f)) then GlyphRasterDomain() else let
+    val key: FontCacheKey= @{kind=CacheSymbolGlyph(),value=glyph,ppem=font_get_px(f)}
+    val ()=if cache_get_key(f,key,g) = 1 then () else let
+      val ()=swap_sy(f)
+      val ()=fresh(f,r,key,g)
+    in swap_sy(f) end
+  in GlyphRasterReady() end
 implement font_glyph_id(f,r,face,glyph,g) = let val ()=reset(g) in case+ face of
   | GlyphPrimaryFace() => if is_off(font_has_ttf(f)) then GlyphRasterUnavailable()
     else primary(f,r,glyph,g)
-  | GlyphFallbackFace() => fallback(f,r,glyph,g) end
+  | GlyphFallbackFace() => fallback(f,r,glyph,g)
+  | GlyphSymbolFace() => symbol(f,r,glyph,g) end

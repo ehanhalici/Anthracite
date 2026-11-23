@@ -20,13 +20,13 @@ staload "ui_workspace/visual/visual_wrap_parallel.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/performance.sats"
 implement visual_layout_key(f,d,width,mode) = let
-  val p=font_native_current(f,GlyphPrimaryFace()) val a=font_native_current(f,GlyphFallbackFace())
+  val p=font_native_current(f,GlyphPrimaryFace()) val a=font_native_current(f,GlyphFallbackFace()) val y=font_native_current(f,GlyphSymbolFace())
   val metrics=font_document_metrics(f)
   val range=doc_view_range(d)
   val is_read = if is_view_read(mode) then 1 else 0
   val @(r0, r1) = doc_raw_lines(d, is_read)
-in @{version=doc_layout_version(d),width=imax(1,width),px=font_get_px(f),height=font_document_line_height(f,font_line_h(f)),ascent=metrics.ascent,primary=p.font,fallback=a.font,
-  primaryGeneration=p.generation,fallbackGeneration=a.generation,
+in @{version=doc_layout_version(d),width=imax(1,width),px=font_get_px(f),height=font_document_line_height(f,font_line_h(f)),ascent=metrics.ascent,primary=p.font,fallback=a.font,symbol=y.font,
+  primaryGeneration=p.generation,fallbackGeneration=a.generation,symbolGeneration=y.generation,
   projection=if is_view_read(mode) then VisualRendered() else VisualSource(),sourceStart=range.start,sourceFinish=range.finish,
   rawStart=r0,rawFinish=r1,build=0} end
 staload "airlock.sats"
@@ -39,8 +39,8 @@ macdef LINE_SEARCH_FUEL = 40
 macdef next_build() = visual_next_build()
 (* Copies every field (record updates through `var` miscompile in patsopt). *)
 fun with_build(k: VisualKey,build: int): VisualKey =
-  @{version=k.version,width=k.width,px=k.px,height=k.height,ascent=k.ascent,primary=k.primary,fallback=k.fallback,
-    primaryGeneration=k.primaryGeneration,fallbackGeneration=k.fallbackGeneration,projection=k.projection,
+  @{version=k.version,width=k.width,px=k.px,height=k.height,ascent=k.ascent,primary=k.primary,fallback=k.fallback,symbol=k.symbol,
+    primaryGeneration=k.primaryGeneration,fallbackGeneration=k.fallbackGeneration,symbolGeneration=k.symbolGeneration,projection=k.projection,
     sourceStart=k.sourceStart,sourceFinish=k.sourceFinish,rawStart=k.rawStart,rawFinish=k.rawFinish,build=build}
 fun built_key{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,build: int): VisualKey =
   with_build(visual_layout_key(f,d,width,mode),build)

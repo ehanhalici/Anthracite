@@ -23,7 +23,7 @@ macdef VISUAL_ROW_PLAN_BUDGET_BYTES = 67108864LL
    reports 0); visual_layout_prepare_band wraps it before it becomes visible. *)
 macdef VISUAL_ROW_PENDING_WIDTH = ~1
 datatype VisualProjection = VisualSource | VisualRendered
-typedef VisualKey = @{version=int,width=int,px=int,height=int,ascent=int,primary=int,fallback=int,primaryGeneration=int,fallbackGeneration=int,projection=VisualProjection,sourceStart=int,sourceFinish=int,rawStart=int,rawFinish=int,build=int}
+typedef VisualKey = @{version=int,width=int,px=int,height=int,ascent=int,primary=int,fallback=int,symbol=int,primaryGeneration=int,fallbackGeneration=int,symbolGeneration=int,projection=VisualProjection,sourceStart=int,sourceFinish=int,rawStart=int,rawFinish=int,build=int}
 (* `build` identifies one VisualRows construction (not compared by visual_rows_matches):
    results shaped by workers for an older build are discarded. *)
 typedef VisualRow = @{start=int,finish=int,width=int,line=int,ordinal=int,px=int,height=int,ascent=int,top=int}

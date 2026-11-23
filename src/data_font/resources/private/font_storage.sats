@@ -15,6 +15,8 @@ fun font_get_line_gap(f: !Font): int
 fun font_get_glyph_count(f: !Font): int
 fun font_get_fallback_glyph_count(f: !Font): int
 fun font_get_fallback_units(f: !Font): int
+fun font_get_symbol_glyph_count(f: !Font): int
+fun font_get_symbol_units(f: !Font): int
 fun font_get_glyf_off(f: !Font): int
 fun font_get_kern_off(f: !Font): int
 (* Work-table capacities of the Font owner (words unless noted). The point, contour
@@ -64,6 +66,9 @@ fun install_face_tables(f: !Font, info: SfntInfo): void
 fun swap_fb(f: !Font): void
 fun install_fallback(f: !Font, b: Buf, info: SfntInfo): void
 fun font_has_fb(f: !Font): bool
+fun swap_sy(f: !Font): void
+fun install_symbol(f: !Font, b: Buf, info: SfntInfo): void
+fun font_has_sy(f: !Font): bool
 fun drop_tex(f: !Font): void
 fun cmap_gid(f: !Font, cp: int): int
 fun loca_at(f: !Font, gid: int): int

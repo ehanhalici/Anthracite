@@ -2,6 +2,9 @@
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/text/span/private/font_span_work.sats"
+staload "data_font/native/ownership/private/font_native_owner.sats"
+staload "data_font/resources/font_embedded.sats"
+staload "data_font/resources/font_registry.sats"
 fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void = if left = 0 then () else if i < bufn_capacity(b) then let
     val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
@@ -53,9 +56,28 @@ fun loaded(f: !Font,r: !Rend,assets: !NativeTextAssets): int = let
   val d=still_accepted(f,r,assets,"İשלום") val e=still_accepted(f,r,assets,"سلام 😀")
   val ()=println!("event=native_span_missing notdef=",a," hebrew=",b," surrounded=",c," left=",d," right=",e)
 in a+b+c+d+e end
+(* Greek is absent from the Arabic-script face installed as primary and fallback here, so only
+   the embedded symbol face can cover it; without fonts/ that face does not exist. *)
+fun symbol_covered{n:nat}(g: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
+  val symbol=font_native_current(g,GlyphSymbolFace())
+  val ok=igt(font_span_width(layout),0) andalso drawn(g,r,layout) andalso ieq(symbol.font,font_registry_id(g))
+  val ()=println!("event=native_span_missing_symbol width=",font_span_width(layout)," ok=",ok)
+  val ()=font_span_dispose(layout)
+in if ok then 0 else 1 end
+fun symbol_spanned(g: !Font,r: !Rend,assets: !NativeTextAssets): int = case+ spans(g,assets,"μΣα") of
+  | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => symbol_covered(g,r,layout)
+fun symbol(r: !Rend,assets: !NativeTextAssets): int =
+  if ilt(embedded_font_find("embedded:NotoMono-Regular"),0) then 0 else let
+    val g=font_open()
+    val fallback=font_use_fallback_file(g,c_argv(4))
+    val primary=font_use_file(g,c_argv(4)) and covered=font_use_symbol_file(g,"embedded:NotoMono-Regular")
+    val ()=font_set_px(g,16)
+    val errors=if fallback andalso primary andalso covered then symbol_spanned(g,r,assets) else 1
+    val ()=font_free(g)
+  in errors end
 implement native_span_missing_cases(r,assets) = let val f=font_open()
   val primary=font_use_file(f,c_argv(3)) and fallback=font_use_fallback_file(f,c_argv(4))
   val ()=font_set_px(f,16)
-  val errors=if primary andalso fallback then loaded(f,r,assets) else 1
+  val errors=if primary andalso fallback then iadd(loaded(f,r,assets),symbol(r,assets)) else 1
   val ()=font_free(f)
 in errors end
