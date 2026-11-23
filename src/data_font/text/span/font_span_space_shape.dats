@@ -12,7 +12,7 @@ fun contextual(f: !Font,assets: !NativeTextAssets,a: NativeTextAnalysis,options:
     val ()=native_text_context_dispose(contexts) val ()=native_text_analysis_dispose(a)
   in result end
 implement font_span_space_shape(f,assets,options) = let
-  val raw=bufn_make(1) val ()=bufn_set(raw,0,32) val b=buf_index_close(raw)
+  val raw=bufn_make(1) val ()=bufn_set(raw,0,32) val b=buf_index_close(raw) val ()=buf_set_len(b,1)
   val result=native_text_analyze(assets,b,1,AutoLtr()) val ()=buf_free(b)
 in case+ result of | ~NativeAnalysisRejected(error) => FontNativeNoFace()
   | ~NativeAnalysisAccepted(a) => contextual(f,assets,a,options) end

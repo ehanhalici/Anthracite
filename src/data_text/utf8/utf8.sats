@@ -32,10 +32,10 @@ datavtype DecodeResult =
   | InvalidTextSpan of ()
 
 fun utf8_step(source: !Buf, limit: int, offset: int): Utf8Step
-(* The step at an offset below the limit; the limit is within the readable
-   capacity of the source (a read beyond it stops the process). *)
+(* The step at an offset below the limit; the limit is within the logical length of the source
+   (a byte past the length reads as an invalid byte and ends the subpart as malformed). *)
 fun utf8_advance{l,o:nat | o < l}(source: !Buf, limit: int(l), offset: int(o)): Utf8Advance(o,l)
-(* Length is a readable capacity span of at most UTF8_DECODE_MAX_BYTES (a
+(* Length is a span of the logical length of at most UTF8_DECODE_MAX_BYTES (a
    length cap, not recursion fuel: 4 * count of the three columns stays below
    2^31, the signed int range). Decoding measures first, then allocates
    exactly three words per emitted scalar. *)

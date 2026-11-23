@@ -13,7 +13,6 @@ fun font_span_order{n:nat}(assets: !NativeTextAssets,layout: !FontSpanLayoutOf(n
 (* Parts are read and written at a row proven below the part count. *)
 fun font_span_set_part_at{n,i:nat | i < n}(layout: !FontSpanLayoutOf(n),index: int(i),row: FontSpanPart): void
 (* The same read at an index from outside the layout: one check (the process stops when out of range). *)
-fun font_span_part{n:nat}(layout: !FontSpanLayoutOf(n),index: int): FontSpanPart
 fun font_span_part_at{n,i:nat | i < n}(layout: !FontSpanLayoutOf(n),index: int(i)): FontSpanPart
 fun font_span_total{n:nat}(layout: !FontSpanLayoutOf(n)): Option_vt(int)
 fun font_span_shape(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,c: !NativeTextContexts,

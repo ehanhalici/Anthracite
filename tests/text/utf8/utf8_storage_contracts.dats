@@ -17,7 +17,7 @@ fun sample(): Buf = let
   val ()=bufn_set(b,8,240) and ()=bufn_set(b,9,159)
   val ()=bufn_set(b,10,152) and ()=bufn_set(b,11,128)
   val ()=bufn_set(b,13,226) and ()=bufn_set(b,14,130)
-in buf_index_close(b) end
+in let val raw=buf_index_close(b) val ()=buf_set_len(raw,15) in raw end end
 fun values{n:nat}(t: !ScalarTextOf(n)): bool =
   ieq(scalar_count(t),7) andalso ieq(scalar_errors(t),1) andalso
   scalar_value_is(t,0,304) andalso scalar_value_is(t,1,775) andalso

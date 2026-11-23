@@ -11,16 +11,20 @@ in b end
 fun ready(s: FontRunStatus): bool = case+ s of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false
   | FontRunOverflow() => false | FontRunRaster() => false | FontRunGraph() => false
+fun partition_part{n:nat}(layout: !FontSpanLayoutOf(n),index: int): @(bool,FontSpanPart) = let
+  val+ FontSpanLayout(a,items,runs,rows,order,count,width,direction)=layout val k=airlock_int(index)
+  val none: FontSpanPart= @{kind=SpanSkipPart(),start=0,finish=0,sourceStart=0,sourceEnd=0,level=0,width=0,x=0}
+in if k < 0 then @(false,none) else if k >= count then @(false,none) else @(true,font_span_part_at(layout,k)) end
 fun alternating{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n)): bool = let
-  val first=font_span_part(layout,0) and middle=font_span_part(layout,1) and last=font_span_part(layout,2)
+  val @(h0,first)=partition_part(layout,0) val @(h1,middle)=partition_part(layout,1) val @(h2,last)=partition_part(layout,2)
   val primary=font_native_current(f,GlyphPrimaryFace()) and fallback=font_native_current(f,GlyphFallbackFace())
-in ieq(first.sourceStart,0) andalso ieq(first.sourceEnd,1) andalso ieq(middle.sourceStart,1)
+in h0 andalso h1 andalso h2 andalso ieq(first.sourceStart,0) andalso ieq(first.sourceEnd,1) andalso ieq(middle.sourceStart,1)
   andalso ieq(middle.sourceEnd,2) andalso ieq(last.sourceStart,2) andalso ieq(last.sourceEnd,3)
   andalso ieq(primary.font,91) andalso ieq(fallback.font,92) andalso ieq(font_span_width(layout),617)
   andalso ready(font_span_draw(f,r,layout,20.0,220.0,0xFFFFFFFFu)) end
 fun cluster{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n)): bool = let
-  val first=font_span_part(layout,0) and last=font_span_part(layout,1)
-in ieq(first.start,0) andalso ieq(first.finish,2) andalso ieq(first.sourceStart,0) andalso ieq(first.sourceEnd,3)
+  val @(h0,first)=partition_part(layout,0) val @(h1,last)=partition_part(layout,1)
+in h0 andalso h1 andalso ieq(first.start,0) andalso ieq(first.finish,2) andalso ieq(first.sourceStart,0) andalso ieq(first.sourceEnd,3)
   andalso ieq(last.start,2) andalso ieq(last.sourceStart,3) andalso ieq(last.sourceEnd,4)
   andalso ready(font_span_draw(f,r,layout,20.0,250.0,0xFFFFFFFFu)) end
 fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n),count: int): int = let
