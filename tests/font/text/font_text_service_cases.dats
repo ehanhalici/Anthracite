@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "support/test_errors.hats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/private/font_text_owner.sats"
@@ -81,11 +82,11 @@ in if primary andalso fallback andalso ready then errors+shared(f,r)+rejected(f,
   +repeated(font_text_enable(f,location))+native_text_note_cases(f,r)+tabs(f,r)+directions(f)
   +native_text_cache_cases(f)+native_event_repaint_cases()+native_text_metrics_cases(f)+native_visual_layout_cases(f,r)
   +native_source_edit_cases(f) else errors+1 end
-implement native_text_service_cases(r) = let val before=mem_live() val f=font_open()
+implement native_text_service_cases(r) = test_errors_nat(let val before=mem_live() val f=font_open()
   val errors=loaded(f,r) val ()=font_free(f) val balanced=ieq(mem_live(),before)
   val result=iadd(errors,if balanced then 0 else 1)
   val ()=println!("event=native_text_service errors=",result," balanced=",balanced)
-in result end
+in result end)
 
 implement native_workspace_startup_case(r) = let val before=mem_live() val f=font_open()
   val started=workspace_font_start(f) val b=bytes("Native")

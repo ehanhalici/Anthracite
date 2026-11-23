@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "flag.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -41,4 +42,4 @@ fun geometry(): int = let
   val pen=font_run_origin(PositionRTL(),@{x=1400,y=0},p)
   val q=font_run_quad(pen,p,@{units=1024,xPpem=32,yPpem=16},g,50.25,72.5)
 in if q.x = 65.671875 andalso q.y = 64.234375 andalso q.w = 20.0 andalso q.h = 11.0 then 0 else 1 end
-implement position_test_measure_cases() = basic()+overflow(PositionLTR())+overflow(PositionRTL())+geometry()
+implement position_test_measure_cases() = test_errors_nat(basic()+overflow(PositionLTR())+overflow(PositionRTL())+geometry())

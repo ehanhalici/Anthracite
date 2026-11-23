@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "support/test_errors.hats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
@@ -22,10 +23,10 @@ fun lines{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,r: !Rend,source: !Buf,sta
   else if fuel = 0 then iadd(errors,1) else let val finish=text_line_end(source,start,limit)
     val outcome=line(f,r,source,start,finish,index)
   in lines(fuel-1,f,r,source,iadd(finish,1),limit,iadd(index,1),iadd(errors,outcome)) end
-implement native_text_note_cases(f,r) = let val path=c_getenv("ANTHRACITE_NATIVE_TEST_NOTE")
+implement native_text_note_cases(f,r) = test_errors_nat(let val path=c_getenv("ANTHRACITE_NATIVE_TEST_NOTE")
 in if ieq(c_strlen(path),0) then 0 else case+ text_file_read(path) of
   | ~TextFileError(error) => 1 | ~TextFile(source) => let
     val fuel=airlock_int(iadd(buf_len(source),1))
     val errors=(if fuel >= 0 then lines(fuel,f,r,source,0,buf_len(source),0,0) else 1): int
     val ()=buf_free(source) val ()=println!("event=native_note_render errors=",errors)
-  in errors end end
+  in errors end end)
