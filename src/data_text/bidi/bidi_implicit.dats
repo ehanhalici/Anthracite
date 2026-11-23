@@ -26,9 +26,9 @@ fun increment(kind: BidiClass, level: int): int = case+ kind of
   | BPDI() => 0
 
 fun resolve {s:nat}{w:nat}{m,i:nat | i+m <= s} .<m>. (
-  m: int(m), work: !BidiWorkOf(w), seq: !BidiSequenceOf(s), i: int(i)): void =
+  m: int(m), work: !BidiWorkOf(w), seq: !BidiSequenceOf(s,w), i: int(i)): void =
   if m = 0 then () else let
-    val cp = bidi_sequence_ix(work,seq,i)
+    val cp = bidi_sequence_index(seq,i)
     val level = bidi_level_at(work,cp)
     val next = iadd(level,increment(bidi_current_at(work,cp),level))
     val () = bidi_set_level_at(work,cp,next)

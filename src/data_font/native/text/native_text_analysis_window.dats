@@ -13,12 +13,15 @@ fun source_boundary{n,i:nat | i <= n}(a: !NativeTextAnalysisOf(n),index: int(i),
   val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a val count=scalar_count(text)
 in if index >= count then ieq(source,limit)
   else ieq(scalar_start_at(text,index),source) andalso native_text_analysis_grapheme_at(a,index) end
+(* A window of more than one scalar ends inside the paragraph of its first scalar (first < last <= n). *)
+fun within_paragraph{n,f,l:nat | f <= n; l <= n}(bidi: !BidiDocumentOf(n),first: int(f),last: int(l)): bool =
+  if first = last then true else if first < last then ile(last,bidi_document_paragraph_end_at(bidi,first)) else false
 fun window_valid{n,f,l:nat | f <= n; l <= n}(a: !NativeTextAnalysisOf(n),start: int,finish: int,first: int(f),last: int(l)): bool = let
   val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
   val limit=source_length
 in ige(start,0) andalso ige(finish,start) andalso ile(finish,limit)
   andalso source_boundary(a,first,start,limit) andalso source_boundary(a,last,finish,limit)
-  andalso (ieq(first,last) orelse ile(last,bidi_document_paragraph_end(bidi,first))) end
+  andalso within_paragraph(bidi,first,last) end
 (* The window's columns are allocated for n scalars (4n bytes per word column, n+1 flag bytes), so each copy
    below n is a proven offset. *)
 fun word_column{n:nat}(n: int(n)): [c:nat | 4*n <= c] BufN(c) = if n = 0 then bufn_make(1) else bufn_make(4*n)
@@ -31,9 +34,9 @@ fun copy_scalar{p,n,f:nat | f+n <= p}{i,a,b,c,d,g:nat | i < n; 4*n <= a; 4*n <= 
   val ()=bufn_set32(values,index,scalar_value_at(old,source))
   val ()=bufn_set32(starts,index,isub(scalar_start_at(old,source),origin))
   val ()=bufn_set32(ends,index,isub(scalar_end_at(old,source),origin))
-  val ()=bidi_document_store_at(new_bidi,index,bidi_document_level(bidi,source),bidi_document_base(bidi,source),count)
+  val ()=bidi_document_store_at(new_bidi,index,bidi_document_level_at(bidi,source),bidi_document_base_at(bidi,source),count)
   val ()=bufn_set32(codes,index,script.code)
-  val ()=line_breaks_put(new_breaks,index,native_text_analysis_break(parent,source))
+  val ()=line_breaks_put_at(new_breaks,index,native_text_analysis_break(parent,source))
 in bufn_set(flags,index,if native_text_analysis_grapheme_at(parent,source) then 1 else 0) end
 fun copy_scalars{p,m,n,f,i,a,b,c,d,g:nat | i+m <= n; f+n <= p; 4*n <= a; 4*n <= b; 4*n <= c; 4*n <= d; n+1 <= g} .<m>. (left: int(m),
   parent: !NativeTextAnalysisOf(p),values: !BufN(a),starts: !BufN(b),ends: !BufN(c),codes: !BufN(d),flags: !BufN(g),
@@ -49,7 +52,7 @@ fun make_window{p,n,f:nat | f+n <= p}(parent: !NativeTextAnalysisOf(p),first: in
   val values=word_column(count) val starts=word_column(count) val ends=word_column(count)
   val codes=word_column(count) val flags=flag_column(count)
   val bidi=bidi_document_blank(count) val breaks=line_breaks_make(count)
-  val ()=line_breaks_put(breaks,count,BreakMandatory())
+  val ()=line_breaks_put_at(breaks,count,BreakMandatory())
   val ()=copy_scalars(count,parent,values,starts,ends,codes,flags,bidi,breaks,first,origin,count,0)
   val ()=bufn_set(flags,count,1)
 in assembled(values,starts,ends,codes,flags,bidi,breaks,count,isub(finish,origin)) end

@@ -26,9 +26,10 @@ fun fixture(s: string): DecodeResult = let
   val ()=buf_free(source)
 in result end
 
-fun differences {n:nat} .<n>. (n: int(n),map: !LineBreakMap,want: string,i: int,errors: int): int =
+fun differences {n,k:nat} .<n>. (n: int(n),map: !LineBreakMapOf(k),want: string,i: int,errors: int): int =
   if n = 0 then errors else let
-    val got=line_break_code(line_break_at(map,i))
+    val @(found,boundary)=line_break_opt(map,i)
+    val got=if found then line_break_code(boundary) else isub(0,1)
     val expected=isub(c_str_byte(want,i),48)
   in differences(n-1,map,want,iadd(i,1),iadd(errors,if ieq(got,expected) then 0 else 1)) end
 
@@ -37,11 +38,14 @@ fun check(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
   | ~InvalidTextSpan() => 1
   | ~DecodedText(text) => let
     val n=scalar_count(text)
-    val actual=line_boundaries(map,width,category,db,text)
-    val errors=differences(airlock_nat(iadd(n,1)),actual,want,0,0)
-    val ()=line_breaks_dispose(actual)
+    val errors: int=case+ line_boundaries(map,width,category,db,text) of
+      | ~LineBoundariesRejected() => 1
+      | ~LineBoundariesMade(actual) => let
+          val errors=differences(airlock_nat(iadd(n,1)),actual,want,0,0)
+          val ()=line_breaks_dispose(actual)
+        in errors end
     val ()=scalar_dispose(text)
-    val ()=if igt(errors,0) then println!("event=line_contract expected=",want," errors=",errors) else ()
+    val ()=if igt(errors,0) then println!("event=line_contract expected=",want," errors=",iadd(errors,0)) else ()
   in iadd(errors,if ieq(c_strlen(want),iadd(n,1)) then 0 else 1) end
 
 implement line_contract_units(map,width,category,db) = let

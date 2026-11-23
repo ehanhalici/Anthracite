@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
+#include "text/bidi/bidi_probe.hats"
 staload "os/fs.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/source/text_source.sats"
@@ -27,12 +28,12 @@ in text end
 
 fun paragraph_checks {d:nat}(document: !BidiDocumentOf(d)): int = let
   val valid = ieq(bidi_document_count(document),12)
-    andalso ieq(bidi_document_paragraph_end(document,0),4)
-    andalso ieq(bidi_document_paragraph_end(document,4),11)
-    andalso ieq(bidi_document_paragraph_end(document,11),12)
-    andalso ieq(bidi_document_base(document,0),1)
-    andalso ieq(bidi_document_base(document,4),0)
-    andalso ieq(bidi_document_base(document,11),1)
+    andalso ieq(probe_doc_end(document,0),4)
+    andalso ieq(probe_doc_end(document,4),11)
+    andalso ieq(probe_doc_end(document,11),12)
+    andalso ieq(probe_doc_base(document,0),1)
+    andalso ieq(probe_doc_base(document,4),0)
+    andalso ieq(probe_doc_base(document,11),1)
 in if valid then 0 else 1 end
 
 fun check_paragraphs(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
@@ -46,13 +47,13 @@ fun check_paragraphs(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val () = scalar_dispose(text)
 in errors end
 
-fun wrap_line {d:nat}(document: !BidiDocumentOf(d), map: !PropertyMap(2), text: !ScalarText): int =
+fun wrap_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: !ScalarTextOf(k)): int =
   case+ bidi_document_line(document,map,text,0,4) of
   | ~LineRejected() => 1
   | ~LineOrdered(order) => let
-      val valid = ieq(bidi_order_count(order),4) andalso ieq(bidi_order_index(order,0),0)
-        andalso ieq(bidi_order_index(order,1),1) andalso ieq(bidi_order_index(order,2),2)
-        andalso ieq(bidi_order_index(order,3),3) andalso ieq(bidi_document_level(document,3),1)
+      val valid = ieq(bidi_order_count(order),4) andalso ieq(probe_order(order,0),0)
+        andalso ieq(probe_order(order,1),1) andalso ieq(probe_order(order,2),2)
+        andalso ieq(probe_order(order,3),3) andalso ieq(probe_doc_level(document,3),1)
       val () = bidi_order_dispose(order)
     in if valid then 0 else 1 end
 
@@ -67,13 +68,13 @@ fun check_wrap(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val () = scalar_dispose(text)
 in errors end
 
-fun offset_line {d:nat}(document: !BidiDocumentOf(d), map: !PropertyMap(2), text: !ScalarText): int =
+fun offset_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: !ScalarTextOf(k)): int =
   case+ bidi_document_line(document,map,text,1,6) of
   | ~LineRejected() => 1
   | ~LineOrdered(order) => let
-      val valid = ieq(bidi_order_count(order),5) andalso ieq(bidi_order_index(order,0),1)
-        andalso ieq(bidi_order_index(order,4),5) andalso ieq(bidi_document_level(document,2),2)
-        andalso ieq(bidi_document_level(document,4),2) andalso ieq(bidi_document_level(document,5),2)
+      val valid = ieq(bidi_order_count(order),5) andalso ieq(probe_order(order,0),1)
+        andalso ieq(probe_order(order,4),5) andalso ieq(probe_doc_level(document,2),2)
+        andalso ieq(probe_doc_level(document,4),2) andalso ieq(probe_doc_level(document,5),2)
       val () = bidi_order_dispose(order)
     in if valid then 0 else 1 end
 
@@ -88,7 +89,7 @@ fun check_offset(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val () = scalar_dispose(text)
 in errors end
 
-fun empty_line {d:nat}(document: !BidiDocumentOf(d), map: !PropertyMap(2), text: !ScalarText): int =
+fun empty_line {k:nat}(document: !BidiDocumentOf(k), map: !PropertyMap(2), text: !ScalarTextOf(k)): int =
   case+ bidi_document_line(document,map,text,0,0) of
   | ~LineRejected() => 1
   | ~LineOrdered(order) => let
@@ -107,6 +108,15 @@ fun check_empty(map: !PropertyMap(2), brackets: !BidiBrackets): int = let
   val () = scalar_dispose(text)
 in errors end
 
+(* The sequence rooted at run 0 holds the one active scalar of the first run. *)
+fun root_sequence{n:nat}(runs: !BidiRunsOf(n),n: int(n)): bool =
+  if n > 0 then (case+ bidi_runs_sequence(runs,0) of
+    | ~SequenceBroken() => false
+    | ~SequenceBuilt(seq) => let
+        val valid = ieq(bidi_sequence_count(seq),1)
+        val () = bidi_sequence_dispose(seq)
+      in valid end) else false
+
 fun check_run_storage(map: !PropertyMap(2)): int = let
   val text = fixture("0061 202B 05D0 202C 0062")
   val [wn:int] work = bidi_make(map,text)
@@ -114,14 +124,8 @@ fun check_run_storage(map: !PropertyMap(2)): int = let
   val () = bidi_explicit_levels(work,0)
   val runs = bidi_runs_make(bidi_count(work))
   val counts = bidi_runs_build(runs,work)
-  val () = bidi_runs_link(runs,work,counts,0)
-  val valid = case+ bidi_runs_sequence(runs,bidi_run_ix(runs,0)) of
-    | ~SequenceBroken() => false
-    | ~SequenceBuilt(seq) => let
-        val+ BidiSequence(indices,count,sos,eos,level) = seq
-        val valid = ieq(count,1) andalso ieq(bufn_capacity(indices),4)
-        val () = bidi_sequence_dispose(seq)
-      in valid end
+  val linked = bidi_runs_link(runs,work,counts,0)
+  val valid = linked andalso root_sequence(runs,bidi_count(work))
   val () = bidi_runs_dispose(runs)
   val () = bidi_dispose(work)
   val () = scalar_dispose(text)

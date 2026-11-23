@@ -23,7 +23,8 @@ fun mapped{n,s,c,d:nat | 4*s <= c; n <= d}(layout: !FontSpanLayoutOf(n),map: !Bu
 in if k >= 0 then (if k < scalars then placed_row(layout,seen,bufn_get32(map,k),state,total) else broken(state)) else broken(state) end
 fun visual{m,n,s,c,d:nat | 4*s <= c; n <= d} .<m>. (left: int(m),layout: !FontSpanLayoutOf(n),order: !BidiOrder,map: !BufN(c),seen: !BufN(d),
   scalars: int(s),total: int(n),index: int,state: FontSpanOrderState): FontSpanOrderState = if left = 0 then state else let
-    val next=mapped(layout,map,seen,scalars,bidi_order_index(order,index),state,total)
+    val @(placed,scalar)=bidi_order_opt(order,index)
+    val next=if placed then mapped(layout,map,seen,scalars,scalar,state,total) else broken(state)
   in visual(left-1,layout,order,map,seen,scalars,total,iadd(index,1),next) end
 fun tail{m,n,i,d:nat | i+m <= n; n <= d} .<m>. (left: int(m),layout: !FontSpanLayoutOf(n),seen: !BufN(d),index: int(i),
   state: FontSpanOrderState): FontSpanOrderState = if left = 0 then state else

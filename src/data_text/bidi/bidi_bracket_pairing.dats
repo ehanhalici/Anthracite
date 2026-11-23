@@ -52,7 +52,7 @@ fun step {d:nat | d <= 63}{s,c:nat | 4*s <= c}(
   | CloseBracket() => close_pair(stack,pairs,count,cp,i,depth)
 
 fun pair_one {s:nat}{w:nat}{c:nat | 4*s <= c}{i:nat | i < s}{d:nat | d <= 63}(
-  data: !BidiBrackets, text: !ScalarText, work: !BidiWorkOf(w), seq: !BidiSequenceOf(s),
+  data: !BidiBrackets, text: !ScalarText, work: !BidiWorkOf(w), seq: !BidiSequenceOf(s,w),
   stack: !BufN(BRACKET_STACK_BYTES), pairs: !BufN(c), i: int(i), depth: int(d)
 ): PairStep = if not(bidi_is_other(bidi_sequence_class(work,seq,i))) then @{depth=depth,valid=true}
   else let
@@ -62,7 +62,7 @@ fun pair_one {s:nat}{w:nat}{c:nat | 4*s <= c}{i:nat | i < s}{d:nat | d <= 63}(
 
 fun scan {s:nat}{w:nat}{c:nat | 4*s <= c}{m,i:nat | i+m <= s}{d:nat | d <= 63} .<m>. (
   m: int(m), data: !BidiBrackets, text: !ScalarText, work: !BidiWorkOf(w),
-  seq: !BidiSequenceOf(s), stack: !BufN(BRACKET_STACK_BYTES), pairs: !BufN(c), i: int(i), depth: int(d)
+  seq: !BidiSequenceOf(s,w), stack: !BufN(BRACKET_STACK_BYTES), pairs: !BufN(c), i: int(i), depth: int(d)
 ): int = if m = 0 then 1 else let
   val state = pair_one(data,text,work,seq,stack,pairs,i,depth)
 in if not(state.valid) then 0 else scan(m-1,data,text,work,seq,stack,pairs,i+1,state.depth) end

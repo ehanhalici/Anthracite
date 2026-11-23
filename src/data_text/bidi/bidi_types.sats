@@ -10,11 +10,12 @@ datatype ParagraphDirection = AutoLtr | AutoRtl | ForceLtr | ForceRtl
 (* Codepoints remain in the borrowed ScalarText. The work buffer owns only
    original/working properties, levels and matched-isolate source indices. *)
 (* n scalars of a paragraph: the original and working property columns and the
-   levels hold n bytes, the matched-isolate column 4*n bytes, all checked once
-   when the work is made; the accessors test their index against n, then read
-   and write at the proven position. *)
-datavtype BidiWorkOf(n:int) = {a,b,c,m:nat | n <= a; n <= b; n <= c; 4*n <= m}
-  BidiWork(n) of (BufN(a), BufN(b), BufN(c), BufN(m), int(n), int)
+   levels hold n bytes, checked once when the work is made. The matched-isolate
+   column is a typed column of n entries: each is ~1 (none) or a position below
+   n, validated where it is written, so a read needs no check. *)
+typedef PosOf(n:int) = [k:int | ~1 <= k; k < n] int(k)
+datavtype BidiWorkOf(n:int) = {a,b,c:nat | n <= a; n <= b; n <= c}
+  BidiWork(n) of (BufN(a), BufN(b), BufN(c), arrayptr(PosOf(n), n), int(n), int)
 vtypedef BidiWork = [n:nat] BidiWorkOf(n)
 fun bidi_class_of(code: int): BidiClass
 fun bidi_class_code(kind: BidiClass): int
@@ -30,29 +31,18 @@ fun bidi_class_is_removed(kind: BidiClass): bool
 fun bidi_make(map: !PropertyMap(2), text: !ScalarText): BidiWork
 (* The work of the scalars start <= i < finish; WorkRejected unless
    0 <= start <= finish <= the scalar count. *)
-datavtype BidiWorkMade = {n:nat} WorkMade of BidiWorkOf(n) | WorkRejected of ()
-fun bidi_make_range(map: !PropertyMap(2), text: !ScalarText, start: int, finish: int): BidiWorkMade
+datavtype BidiWorkMade(n:int) = {n:nat} WorkMade(n) of BidiWorkOf(n) | WorkRejected(n) of ()
+fun bidi_make_range{k:nat}{s,f:int}(map: !PropertyMap(2), text: !ScalarTextOf(k), start: int(s), finish: int(f)): BidiWorkMade(f-s)
 fun bidi_count{n:nat}(work: !BidiWorkOf(n)): int(n)
 fun bidi_source_index{n:nat}(work: !BidiWorkOf(n), i: int): int
-(* A position the caller read from stored data, parsed once: the only run-time
-   check of this owner; it stops the process on an out-of-range position. *)
-fun bidi_work_ix{n:nat}(work: !BidiWorkOf(n), i: int): Ix(n)
 (* Accessors at a position proven below n: no run-time check. *)
 fun bidi_original_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): BidiClass
 fun bidi_current_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): BidiClass
 fun bidi_set_class_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i), kind: BidiClass): void
 fun bidi_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): int
 fun bidi_set_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i), level: int): void
-fun bidi_match_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): int
+fun bidi_match_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): PosOf(n)
 fun bidi_set_match_at{n:nat}{l,r:nat | l < n; r < n}(work: !BidiWorkOf(n), left: int(l), right: int(r)): void
-(* The same accessors at a position that is data (every one passes bidi_work_ix). *)
-fun bidi_original{n:nat}(work: !BidiWorkOf(n), i: int): BidiClass
-fun bidi_current{n:nat}(work: !BidiWorkOf(n), i: int): BidiClass
-fun bidi_set_class{n:nat}(work: !BidiWorkOf(n), i: int, kind: BidiClass): void
-fun bidi_level{n:nat}(work: !BidiWorkOf(n), i: int): int
-fun bidi_set_level{n:nat}(work: !BidiWorkOf(n), i: int, level: int): void
-fun bidi_match{n:nat}(work: !BidiWorkOf(n), i: int): int
-fun bidi_set_match{n:nat}(work: !BidiWorkOf(n), left: int, right: int): void
 fun bidi_dispose(work: BidiWork): void
 fun bidi_match_isolates{n:nat}(work: !BidiWorkOf(n)): void
 fun bidi_paragraph_level{n:nat}(work: !BidiWorkOf(n), direction: ParagraphDirection): int

@@ -11,7 +11,7 @@ staload "data_text/bidi/bidi_event.sats"
 (* The end of the isolate opened at i: its matching PDI, or the paragraph end. *)
 fun isolate_end {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), i: int(i)): [f:nat | f <= w] int(f) = let
   val matching = bidi_match_at(work,i)
-in if ilt(matching,0) then bidi_count(work) else bidi_work_ix(work,matching) end
+in if matching < 0 then bidi_count(work) else matching end
 
 fun isolate_direction {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), i: int(i)): EmbeddingDirection = let
   val level = bidi_first_strong_level(work,iadd(i,1),isolate_end(work,i))

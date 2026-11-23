@@ -9,6 +9,7 @@ staload "data_text/source/text_source.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
+#include "text/bidi/bidi_probe.hats"
 staload "data_text/bidi/bidi_status.sats"
 fun fixture_exhausted(): int = anth_die_int()
 fun fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code); count end
@@ -37,13 +38,13 @@ fun check_pair(map: !PropertyMap(2)): int = let
   val text = fixture("0061 2067 05D0 2066 0062 2069 2069 05D1")
   val [wn:int] work = bidi_make(map,text)
   val () = bidi_match_isolates(work)
-  val pairs = ieq(bidi_match(work,1),6) andalso ieq(bidi_match(work,3),5)
-    andalso ieq(bidi_match(work,6),1) andalso ieq(bidi_match(work,0),~1)
+  val pairs = ieq(probe_match(work,1),6) andalso ieq(probe_match(work,3),5)
+    andalso ieq(probe_match(work,6),1) andalso ieq(probe_match(work,0),~1)
   val base = bidi_paragraph_level(work,AutoLtr())
   val () = bidi_explicit_levels(work,base)
-  val levels = ieq(bidi_level(work,1),0) andalso ieq(bidi_level(work,2),1)
-    andalso ieq(bidi_level(work,3),1) andalso ieq(bidi_level(work,4),2)
-    andalso ieq(bidi_level(work,5),1) andalso ieq(bidi_level(work,6),0)
+  val levels = ieq(probe_level(work,1),0) andalso ieq(probe_level(work,2),1)
+    andalso ieq(probe_level(work,3),1) andalso ieq(probe_level(work,4),2)
+    andalso ieq(probe_level(work,5),1) andalso ieq(probe_level(work,6),0)
   val () = bidi_dispose(work)
   val () = scalar_dispose(text)
 in if pairs andalso levels andalso ieq(base,0) then 0 else 1 end
@@ -62,10 +63,10 @@ fun check_override(map: !PropertyMap(2)): int = let
   val [wn:int] work = bidi_make(map,text)
   val () = bidi_match_isolates(work)
   val () = bidi_explicit_levels(work,0)
-  val classes = not(bidi_class_is_ltr(bidi_current(work,1)))
-    andalso not(bidi_class_is_ltr(bidi_current(work,2))) andalso bidi_class_is_ltr(bidi_current(work,3))
-    andalso not(bidi_class_is_ltr(bidi_current(work,4))) andalso bidi_class_is_ltr(bidi_current(work,7))
-  val levels = ieq(bidi_level(work,1),1) andalso ieq(bidi_level(work,3),2) andalso ieq(bidi_level(work,4),1)
+  val classes = probe_not_ltr(work,1)
+    andalso probe_not_ltr(work,2) andalso probe_is_ltr(work,3)
+    andalso probe_not_ltr(work,4) andalso probe_is_ltr(work,7)
+  val levels = ieq(probe_level(work,1),1) andalso ieq(probe_level(work,3),2) andalso ieq(probe_level(work,4),1)
   val () = bidi_dispose(work)
   val () = scalar_dispose(text)
 in if classes andalso levels then 0 else 1 end

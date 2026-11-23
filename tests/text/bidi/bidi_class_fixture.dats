@@ -23,8 +23,8 @@ fun count_values {n:nat} .<n>. (
     val en = text_find_byte(source,start,finish,32)
   in count_values(n-1,source,en,finish,iadd(count,1)) end
 
-fun class_values {a,b,m,n,i:nat | i+n <= a; i+n <= b; 4*(i+n) <= m} .<n>. (
-  n: int(n), source: !Buf, p: int, finish: int, original: !BufN(a), current: !BufN(b), matching: !BufN(m), count: int(i)
+fun class_values {a,b,n,i:nat | i+n <= a; i+n <= b} .<n>. (
+  n: int(n), source: !Buf, p: int, finish: int, original: !BufN(a), current: !BufN(b), count: int(i)
 ): void = if n = 0 then () else let
     val start = text_skip_space(source,p,finish)
     val en = text_find_byte(source,start,finish,32)
@@ -32,17 +32,17 @@ fun class_values {a,b,m,n,i:nat | i+n <= a; i+n <= b; 4*(i+n) <= m} .<n>. (
     val () = if ilt(code,0) then let val stop = class_fixture_exhausted() in () end else ()
     val () = bufn_set(original,count,code)
     val () = bufn_set(current,count,code)
-    val () = bufn_set32(matching,count,~1)
-  in class_values(n-1,source,en,finish,original,current,matching,count+1) end
+  in class_values(n-1,source,en,finish,original,current,count+1) end
 
 implement bidi_class_fixture(source,start,finish) = let
   val capacity = iadd(isub(finish,start),1)
-  val n = airlock_nat(count_values(airlock_nat(capacity),source,start,finish,0))
+  val [k:int] n = airlock_nat(count_values(airlock_nat(capacity),source,start,finish,0))
   val [a:int] original = alloc(n)
   val [b:int] current = alloc(n)
   val [c:int] levels = alloc(n)
-  val [m:int] matching = alloc(4*n)
-  val () = class_values(n,source,start,finish,original,current,matching,0)
+  val none: PosOf(k) = ~1
+  val matching = arrayptr_make_elt<PosOf(k)>(i2sz(n),none)
+  val () = class_values(n,source,start,finish,original,current,0)
   val values = alloc(4*n)
   val starts = alloc(4*n)
   val ends = alloc(4*n)
