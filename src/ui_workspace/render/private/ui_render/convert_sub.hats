@@ -184,8 +184,40 @@ in
   is_kind(k, KMark) andalso is_kind(p_k, KTableRow)
 end
 
+(* The status byte of a task box "[x]" (the x), a space when there is none. *)
+fun task_status{nD1,tD1:nat}(d: !DocOf(nD1, tD1), task: int): int =
+  case+ node_ix(doc_node_count(d), task) of
+  | ~None_vt() => CHAR_SPACE
+  | ~Some_vt(x) => let
+      val st = doc_node_start_at(d, x)
+    in
+      case+ doc_byte_in(d, iadd(st, 1), iadd(st, 3)) of
+      | ~Some_vt(b) => b
+      | ~None_vt() => CHAR_SPACE
+    end
+
+(* The list item a node sits in: the node itself or its nearest ancestor KLi, or ~1. *)
+fun enclosing_item{nD1,tD1:nat}{k:nat} .<k>. (fuel: int(k), d: !DocOf(nD1, tD1), nn: int(nD1), i: int): int =
+  if fuel = 0 then ~1
+  else (case+ node_ix(nn, i) of
+    | ~None_vt() => ~1
+    | ~Some_vt(x) =>
+        if is_kind(doc_node_kind_at(d, x), KLi) then i
+        else enclosing_item(fuel - 1, d, nn, doc_node_parent_at(d, x)))
+
+(* The item text of a completed task ("- [x] ..."): read view draws it struck through and muted. *)
+fun in_done_task{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
+  val nn = doc_node_count(d)
+  val li = enclosing_item(airlock_nat(nn), d, nn, i)
+in
+  if ilt(li, 0) then false
+  else let val b = task_status(d, doc_find_child(d, li, KTask))
+  in ieq(b, CHAR_LOWER_X) orelse ieq(b, CHAR_LOWER_X - 32) end
+end
+
 fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, style: int, is_read: bool): uint =
   if is_read andalso (is_bullet_mark(d, i) orelse is_ordered_mark(d, i)) then col_task()
+  else if is_read andalso not(is_kind(k, KMark)) andalso in_done_task(d, i) then col_muted()
   else if is_kind(k, KMark) then col_muted()
   else if is_kind(k, KTag) then col_tag()
   else if is_kind(parent_kind(d, i), KFnInline) then col_link()
@@ -240,7 +272,49 @@ fun draw_leaf_content{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !Do
   val x0 = (if ine(line, pl_line) then colx else pen_x) : int
   val () = if visual_layout_refresh(f,r,d) then visual_leaf_background(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch) else ()
   val tw = draw_view_slice(f, r, d, st, en, colx, oy, scroll, lh, ph, col, scratch, pen_x, pen_line)
+  (* Faux bold: the same glyphs again, shifted right; advances and wrapping stay as they were. *)
+  val is_bold = iand(style, STYLE_BOLD) != 0 orelse iand(style, STYLE_HEADING) != 0
+  val () = if is_bold andalso not(is_kind(k, KMark)) then
+      seen_int(draw_view_slice(f, r, d, st, en, iadd(colx, imax(1, idiv(lh, 28))), oy, scroll, lh, ph, col, scratch, pen_x, pen_line))
+    else ()
+  val () = if is_read andalso not(is_kind(k, KMark)) andalso in_done_task(d, i) andalso visual_layout_refresh(f,r,d) then
+      visual_draw_band(f, r, d, st, en, colx, oy, scroll, lh, ph, idiv(lh, 2), 1, col_muted(), scratch)
+    else ()
 in
   if visual_layout_refresh(f,r,d) then visual_leaf_rules(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch)
   else draw_leaf_effects(r, x0, yy, tw, lh, style)
+end
+
+(* A stair of n squares t wide, one column and dy rows apart: the stroke of a check mark. *)
+fun check_stroke{k:nat} .<k>. (left: int(k), r: !Rend, x: int, y: int, dy: int, t: int, c: uint): void =
+  if left = 0 then ()
+  else let val () = rend_rect(r, x, y, t, t, c)
+  in check_stroke(left - 1, r, iadd(x, 1), iadd(y, dy), dy, t, c) end
+
+(* Read view draws the "[ ]" of a task as a square box: an outline when the status is a
+   space, filled with a check mark for any other status. The box sits in the two cells
+   the projection leaves for the three bytes; the box and its gap stay inside the hit area. *)
+fun draw_task_box{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), st: int, en: int, status: int,
+                      oy: int, scroll: int, lh: int, colx: int, scratch: &Buf >> _): void = let
+  val p0 = visual_offset_point(f, d, st, colx, oy, scroll, scratch)
+  val p1 = visual_offset_point(f, d, en, colx, oy, scroll, scratch)
+  val s = imax(10, imin(32, imin(idiv(imul(lh, 4), 5), isub(isub(p1.x, p0.x), 6))))
+  val x = iadd(p0.x, 2)
+  val y = iadd(p0.y, idiv(isub(lh, s), 2))
+  val t = imax(1, idiv(s, 12))
+in
+  if ieq(status, CHAR_SPACE) then let
+    val c = col_muted()
+    val () = rend_rect(r, x, y, s, t, c)
+    val () = rend_rect(r, x, iadd(y, isub(s, t)), s, t, c)
+    val () = rend_rect(r, x, y, t, s, c)
+  in rend_rect(r, iadd(x, isub(s, t)), y, t, s, c) end
+  else let
+    val () = rend_rect(r, x, y, s, s, col_task())
+    val u = imax(2, idiv(s, 10))
+    val a = idiv(imul(s, 17), 100)
+    val x1 = iadd(x, idiv(imul(s, 22), 100))
+    val y1 = iadd(y, idiv(s, 2))
+    val () = check_stroke(airlock_nat(a), r, x1, y1, 1, u, col_bg())
+  in check_stroke(airlock_nat(idiv(imul(s, 38), 100)), r, iadd(x1, a), iadd(y1, a), ~1, u, col_bg()) end
 end
