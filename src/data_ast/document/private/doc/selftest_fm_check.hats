@@ -51,7 +51,7 @@ end
 
 fun selftest_fill_d3(d3: &Doc >> Doc): void = let
   val () = fill_paras(d3, 0)
-  val mid = idiv(doc_len(d3), 2)
+  val mid = idiv(doc_text_len(d3), 2)
   val () = doc_set_caret_move(d3, mid)
   val () = put_str(d3, "Z")
 in
@@ -86,7 +86,7 @@ fun selftest_layout_part{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
   var d3: Doc = doc_open()
   val () = selftest_fill_d3(d3)
   val sp = doc_span(d3)
-  val inc = (if ilt(sp, 80) andalso igt(doc_len(d3), 500) then 1 else 0) : int
+  val inc = (if ilt(sp, 80) andalso igt(doc_text_len(d3), 500) then 1 else 0) : int
   val () = doc_free(d3)
   val y0 = doc_layout(d, 18)
   val hi = first_heading(d, 0)
@@ -114,7 +114,7 @@ fun selftest_nav_check(): int = let
   val () = doc_word_right_move(d_nav)
   val w_right1 = doc_caret(d_nav)
   val () = doc_del_word_right(d_nav)
-  val del_len = doc_len(d_nav)
+  val del_len = doc_text_len(d_nav)
   val () = doc_free(d_nav)
 in
   (if ieq(start_c, 0) andalso igt(end_c, 15) andalso ilt(w_left1, end_c) andalso ilt(w_left2, w_left1) andalso igt(w_right1, 0) andalso ilt(del_len, end_c) then 1 else 0)
@@ -132,15 +132,15 @@ fun selftest_multiline_undo_check(): int = let
   val () = put_str(d, "# H1\nline2\n")
   val () = put_str(d, "line3\n")
   val () = doc_undo(d)
-  val u1 = ieq(doc_nlines(d), 3) andalso ile(doc_line_start(d, 2), doc_len(d))
+  val u1 = ieq(doc_nlines(d), 3) andalso ile(doc_line_start(d, 2), doc_text_len(d))
   val () = doc_undo(d)
-  val u2 = ieq(doc_len(d), 0) andalso ieq(doc_nlines(d), 1) andalso ieq(doc_line_start(d, 0), 0)
+  val u2 = ieq(doc_text_len(d), 0) andalso ieq(doc_nlines(d), 1) andalso ieq(doc_line_start(d, 0), 0)
   val () = doc_redo(d)
-  val r1 = ieq(doc_nlines(d), 3) andalso ieq(doc_len(d), 11)
+  val r1 = ieq(doc_nlines(d), 3) andalso ieq(doc_text_len(d), 11)
   val () = selftest_undo_push_n(40, d)
   val () = doc_undo(d)
   val nl_last = isub(doc_nlines(d), 1)
-  val dlen = doc_len(d)
+  val dlen = doc_text_len(d)
   val trim_ok = ile(doc_line_start(d, nl_last), dlen)
   val () = doc_free(d)
 in
@@ -152,9 +152,9 @@ fun selftest_history_part(): int = let
   val () = put_str(d5, "deneme")
   val () = put_str(d5, " bir")
   val () = doc_undo(d5)
-  val undo_ok = (if ieq(doc_len(d5), 6) then 1 else 0) : int
+  val undo_ok = (if ieq(doc_text_len(d5), 6) then 1 else 0) : int
   val () = doc_redo(d5)
-  val redo_ok = (if ieq(doc_len(d5), 10) then 1 else 0) : int
+  val redo_ok = (if ieq(doc_text_len(d5), 10) then 1 else 0) : int
   val () = doc_set_caret_move(d5, 0)
   val () = doc_set_caret_extend(d5, 6)
   val () = doc_wrap(d5, "**", 2, "**", 2)
@@ -172,7 +172,7 @@ fun selftest_big_part(): void = let
   val big_ok = doc_load(d_big, "build/CMakeFiles/CMakeConfigureLog.yaml")
   val big_lines = doc_nlines(d_big)
   val big_h = doc_layout(d_big, 18)
-  val big_tail = isub(doc_len(d_big), 10)
+  val big_tail = isub(doc_text_len(d_big), 10)
   val big_c_line = doc_line_of(d_big, big_tail)
   val () = doc_free(d_big)
   val big_digit = (if big_ok then 1 else 0) : int

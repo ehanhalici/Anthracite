@@ -102,7 +102,7 @@ macdef WIKILINK_CLOSE = "]]"
 fun select_all{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = let
   val () = doc_set_caret_move(d, 0)
 in
-  doc_set_caret_extend(d, doc_len(d))
+  doc_set_caret_extend(d, doc_text_len(d))
 end
 
 fun delete_selection(d: &Doc >> Doc): void =
@@ -128,7 +128,7 @@ fun ar_byte_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int): bool =
 
 fun doc_caret_is_ar{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let
   val c = doc_caret(d)
-  val len = doc_len(d)
+  val len = doc_text_len(d)
 in
   if len <= 0 then false
   else let
@@ -194,7 +194,7 @@ fun doc_kill_line(d: &Doc >> Doc): void = let
   val c = doc_caret(d)
   val line = doc_line_of(d, c)
   val n = doc_nlines(d)
-  val line_end = if ilt(iadd(line, 1), n) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
+  val line_end = if ilt(iadd(line, 1), n) then doc_line_start(d, iadd(line, 1)) else doc_text_len(d)
   val text_end = if igt(line_end, c) andalso byte_is(d, isub(line_end, 1), CHAR_LF) then isub(line_end, 1) else line_end
   val stop = if igt(text_end, c) then text_end else line_end
 in

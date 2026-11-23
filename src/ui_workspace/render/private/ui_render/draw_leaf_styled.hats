@@ -137,7 +137,7 @@ end
 fun row_quote_prefix{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rst: int): int = let
   val line = doc_line_of(d, rst)
   val ls = doc_line_start(d, line)
-  val le = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
+  val le = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_text_len(d)
 in
   if ieq(rst, ls) then line_quote_prefix(d, ls, le) else 0
 end
@@ -153,7 +153,7 @@ end
 fun caret_calc_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), caret: int, row: &int >> _): @(int, int, int) = let
   val line = doc_line_of(d, caret)
   val ls = doc_line_start(d, line)
-  val le = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
+  val le = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_text_len(d)
   val wc = doc_get_wrap(d)
   val off_cps = doc_codepoints(d, ls, caret)
   val rw = (if wc > 0 then idiv(off_cps, wc) else 0) : int

@@ -188,7 +188,7 @@ fun verify_i8{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i8(d, n, 0)
 
 implement ast_verify(d) = let
   val n = doc_node_count(d)
-  val len = doc_len(d)
+  val len = doc_text_len(d)
 in
   if n = 0 then 0
   else if not(verify_i1(d, n)) then 1

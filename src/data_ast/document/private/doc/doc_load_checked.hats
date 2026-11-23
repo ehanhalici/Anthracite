@@ -216,7 +216,7 @@ fun selftest_gap_check(d: &Doc >> Doc): int = let
   val () = doc_left_move(d)
   val () = doc_backspace(d)
 in
-  (if ieq(doc_len(d), 1) andalso byte_is(d, 0, 98) andalso ieq(doc_caret(d), 0) then 1 else 0)
+  (if ieq(doc_text_len(d), 1) andalso byte_is(d, 0, 98) andalso ieq(doc_caret(d), 0) then 1 else 0)
 end
 
 fun selftest_fill_markdown(d: &Doc >> Doc): void = let

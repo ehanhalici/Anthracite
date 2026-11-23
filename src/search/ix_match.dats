@@ -183,7 +183,7 @@ end
 
 fun scan_one_line{nD1,tD1:nat}{pc,tc:nat}(d: !DocOf(nD1, tD1), fid: int, path: !Buf, line: int, nlines: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, hfile: &int >> _, headed: &int >> _): void = let
   val ls = doc_line_start(d, line)
-  val le = if ilt(iadd(line, 1), nlines) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
+  val le = if ilt(iadd(line, 1), nlines) then doc_line_start(d, iadd(line, 1)) else doc_text_len(d)
   var fline = buf_make(SCAN_ONE_LINE_FLINE_INITIAL_BYTES)
   var omap = buf_make(SCAN_ONE_LINE_OMAP_INITIAL_BYTES)
   val () = fold_range_doc(d, ls, le, fline, omap)
@@ -332,7 +332,7 @@ fun find_sub_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dlen: int, from_pos: int, q: 
   else find_bwd_left(airlock_nat(imax(0, iadd(from_pos, 1))), d, from_pos, q, qlen)
 
 implement ix_doc_find(d, q, from_pos, dir) = let
-  val dlen = doc_len(d)
+  val dlen = doc_text_len(d)
   val qlen = buf_len(q)
 in
   if ilt(dlen, qlen) orelse ieq(qlen, 0) then ~1

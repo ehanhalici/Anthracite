@@ -13,7 +13,7 @@ fun bytes(text: string): Buf = let val length=c_strlen(text) val bn=bufn_make(ai
 in buffer end
 fun expect{nD1,tD1:nat}(d: !DocOf(nD1, tD1),label: string,first: int,last: int): int = let
   val anchor=bytes(label) val target=doc_resolve_anchor(d,anchor) val ()=buf_free(anchor)
-  val finish: int=if last < doc_nlines(d) then doc_line_start(d,last) else doc_len(d)
+  val finish: int=if last < doc_nlines(d) then doc_line_start(d,last) else doc_text_len(d)
   val start: int=doc_line_start(d,first)
   val correct=target.found andalso ieq(target.start,start)
     andalso ile(target.finish,finish) andalso igt(target.finish,doc_line_start(d,isub(last,1)))

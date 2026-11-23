@@ -311,13 +311,13 @@ fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
   val c = doc_caret(d)
   val line = doc_line_of(d, c)
   val ls = doc_line_start(d, line)
-  val n = doc_len(d)
+  val n = doc_text_len(d)
   val old_len = md_line_prefix_len(d, ls, n)
   val () = doc_set_caret_move(d, ls)
   val () = if igt(old_len, 0) then doc_delete_range(d, ls, imin(n, iadd(ls, old_len))) else ()
   val () = if igt(plen, 0) then doc_insert(d, c_str_ptr(pre), plen) else ()
   val after = if ige(c, iadd(ls, old_len)) then iadd(ls, iadd(plen, isub(c, iadd(ls, old_len)))) else iadd(ls, plen)
-  val dl = doc_len(d)
+  val dl = doc_text_len(d)
 in
   doc_set_caret_move(d, imax(0, imin(dl, after)))
 end

@@ -1,8 +1,8 @@
 fun span_covered{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
-  span_covered_left(airlock_nat(imax(0, isub((doc_len(d)), 0))), d, 0, doc_len(d))
+  span_covered_left(airlock_nat(imax(0, isub((doc_text_len(d)), 0))), d, 0, doc_text_len(d))
 
 fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
-  (if ieq(doc_len(d), 5) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 99), 1) andalso ieq(eqb(d, 3, 101), 1) andalso ieq(eqb(d, 4, 102), 1) andalso ieq(doc_caret(d), 3) then 1 else 0)
+  (if ieq(doc_text_len(d), 5) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 99), 1) andalso ieq(eqb(d, 3, 101), 1) andalso ieq(eqb(d, 4, 102), 1) andalso ieq(doc_caret(d), 3) then 1 else 0)
 
 fun selftest_delete_mid(): int = let
   var d: Doc = doc_open()
@@ -18,7 +18,7 @@ in
 end
 
 fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
-  (if ieq(doc_len(d), 5) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 99), 1) andalso ieq(eqb(d, 3, 100), 1) andalso ieq(eqb(d, 4, 101), 1) andalso ieq(doc_caret(d), 5) then 1 else 0)
+  (if ieq(doc_text_len(d), 5) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 99), 1) andalso ieq(eqb(d, 3, 100), 1) andalso ieq(eqb(d, 4, 101), 1) andalso ieq(doc_caret(d), 5) then 1 else 0)
 
 fun selftest_delete_tail(): int = let
   var d: Doc = doc_open()
@@ -32,7 +32,7 @@ in
 end
 
 fun utf_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
-  (if ieq(doc_len(d), 4) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 100), 1) andalso ieq(eqb(d, 3, 101), 1) andalso ieq(doc_caret(d), 2) then 1 else 0)
+  (if ieq(doc_text_len(d), 4) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 100), 1) andalso ieq(eqb(d, 3, 101), 1) andalso ieq(doc_caret(d), 2) then 1 else 0)
 
 fun selftest_delete_utf(): int = let
   var d: Doc = doc_open()
@@ -46,7 +46,7 @@ in
 end
 
 fun twice_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
-  (if ieq(doc_len(d), 4) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 99), 1) andalso ieq(eqb(d, 3, 102), 1) andalso ieq(doc_caret(d), 3) then 1 else 0)
+  (if ieq(doc_text_len(d), 4) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 99), 1) andalso ieq(eqb(d, 3, 102), 1) andalso ieq(doc_caret(d), 3) then 1 else 0)
 
 fun selftest_delete_twice(): int = let
   var d: Doc = doc_open()

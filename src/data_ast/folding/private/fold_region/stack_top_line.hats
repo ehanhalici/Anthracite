@@ -138,7 +138,7 @@ in
   if ieq(is_delim, 1) then ()
   else let
     val st = doc_line_start(d, line)
-    val en = if ilt(iadd(line, 1), nlines) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
+    val en = if ilt(iadd(line, 1), nlines) then doc_line_start(d, iadd(line, 1)) else doc_text_len(d)
     val rank = line_heading_rank(d, st, en)
   in
     if igt(rank, 0) then let

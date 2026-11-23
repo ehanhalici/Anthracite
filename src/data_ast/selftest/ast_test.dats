@@ -56,7 +56,7 @@ fun fuzz_check_eq{nD1,tD1:nat}(d1: !DocOf(nD1, tD1)): bool = let
   val s1 = buf_cstr(b1)
   val v1 = ast_verify(d1)
   var d2: Doc = doc_open()
-  var txt = buf_make(imax(16, doc_len(d1)))
+  var txt = buf_make(imax(16, doc_text_len(d1)))
   val () = doc_text(d1, txt)
   val () = doc_insert(d2, buf_ptr(txt), buf_len(txt))
   val () = ast_parse_all(d2)
@@ -84,7 +84,7 @@ fun fuzz_insert_tok(d: &Doc >> Doc, k: int): void =
 
 fun fuzz_step_edit(d: &Doc >> Doc, s: &int >> _): void = let
   val opk = anth_iand(fuzz_rand(s), 7)
-  val len = doc_len(d)
+  val len = doc_text_len(d)
 in
   if ieq(opk, 0) then let
     val ch = iadd(97, imod(fuzz_rand(s), 26))

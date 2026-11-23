@@ -41,7 +41,7 @@ fun append_search_document{n:nat} .<n>. (tabs: !TabList(n),index: int,pattern: !
   case+ tabs of
   | TNil() => @{matches=0,truncated=false}
   | TCons(doc,path,title,scroll,rest) => if igt(index,0) then append_search_document(rest,isub(index,1),pattern,hits,meta,jumps,rows)
-    else let var source: Buf=buf_make(doc_len(doc)) val length=doc_len(doc)
+    else let var source: Buf=buf_make(doc_text_len(doc)) val length=doc_text_len(doc)
       val copied=doc_slice_buf(doc,0,length,source,length) val fitted=buf_set_len_checked(source,copied)
       val result=(if fitted then search_append_matches(source,path,pattern,0,hits,meta,jumps,rows)
         else @{matches=0,truncated=true}): SearchAppendResult

@@ -57,7 +57,7 @@ fun nodes_equal{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n), a: !DocOf(nD1, 
   if left > 0 then node_equal(a,b,index) andalso nodes_equal(left-1,a,b,iadd(index,1)) else true
 
 fun compare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), position: int, mode: int): int = let
-  val length = doc_len(d)
+  val length = doc_text_len(d)
   val source = buf_make(length)
   val copied = doc_slice_buf(d, 0, length, source, length)
   var reference: Doc = doc_open()

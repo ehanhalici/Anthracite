@@ -157,7 +157,7 @@ in buf_unindex_var(index) end
 fun block_entries{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),index: &Buf >> _,stack: &Buf >> _,cursor: &int >> _,line: int,run: &ParagraphRun >> _): void =
   if left = 0 then () else let
     val start=doc_line_start(d,line)
-    val finish=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_len(d)
+    val finish=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_text_len(d)
     val (marker,labelFinish)=line_marker(d,start,finish)
     val ()=if ige(marker,0) then let val target=block_target(d,stack,cursor,start,marker,finish,run)
       in if target.found then append_entry(index,@{kind=ANCHOR_BLOCK,labelStart=iadd(marker,1),labelFinish=labelFinish,target=target}) else () end else ()
@@ -224,7 +224,7 @@ fun resolve_nonempty{nD1,tD1:nat}{a,m:pos | m <= a}(d: !DocOf(nD1, tD1),anchor: 
   if ieq(bufn_get(anchor,0),CHAR_CARET) then find_with(d,anchor,m,1,ANCHOR_BLOCK)
   else find_with(d,anchor,m,0,ANCHOR_HEADING)
 fun resolve_text{nD1,tD1:nat}{a,m:nat | m <= a}(d: !DocOf(nD1, tD1),anchor: !BufN(a),m: int(m)): AnchorTarget =
-  if m > 0 then resolve_nonempty(d,anchor,m) else @{found=true,start=0,finish=doc_len(d),marker=0}
+  if m > 0 then resolve_nonempty(d,anchor,m) else @{found=true,start=0,finish=doc_text_len(d),marker=0}
 fun resolve_owned{nD1,tD1:nat}(d: !DocOf(nD1, tD1),text: Buf): AnchorTarget = let
   val copy=buf_index_open(text)
   val target=resolve_text(d,copy,bufn_len(copy))

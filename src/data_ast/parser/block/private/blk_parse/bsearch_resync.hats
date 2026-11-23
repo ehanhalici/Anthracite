@@ -89,7 +89,7 @@ in
     val _ = blk_parse_until(d, 0, res, 0, 0, 0, stk, matched_old)
     val () = buf_free(res)
     val () = buf_free(stk)
-    val span_len = doc_len(d)
+    val span_len = doc_text_len(d)
     val () = doc_set_span(d, span_len)
   in
     parse_report(d)

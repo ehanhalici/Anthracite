@@ -53,7 +53,7 @@ fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _): void =
   case+ closed_stamp(path) of
   | ~None_vt() => doc_free(doc)
   | ~Some_vt(stamp) => let
-      val bytes = imul(imin(doc_len(doc), CLOSED_DOC_TEXT_LIMIT_BYTES), CLOSED_DOC_BYTES_PER_TEXT_BYTE)
+      val bytes = imul(imin(doc_text_len(doc), CLOSED_DOC_TEXT_LIMIT_BYTES), CLOSED_DOC_BYTES_PER_TEXT_BYTE)
       val stale = closed_take(airlock_nat(iadd(CLOSED_DOCS_MAX_ENTRIES, 1)), kept, path, stamp)
       val () = case+ stale of | ~None_vt() => () | ~Some_vt(old) => doc_free(old)
       val () = kept := ClosedKept(buffer_clone(path), stamp, bytes, doc, kept)

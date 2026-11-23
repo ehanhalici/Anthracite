@@ -199,7 +199,7 @@ implement doc_node_fold_body_start_at(d, i) = let
   val next_line = iadd(line, 1)
 in
   if ilt(next_line, doc_nlines(d)) then doc_line_start(d, next_line)
-  else doc_len(d)
+  else doc_text_len(d)
 end
 
 implement doc_node_fold_end_at(d, i) = let
@@ -212,7 +212,7 @@ in
     case+ doc_region_row(d, reg) of
     | ~Some_vt(row) =>
         if ilt(row.fend, doc_nlines(d)) then doc_line_start(d, row.fend)
-        else doc_len(d)
+        else doc_text_len(d)
     | ~None_vt() => 0
   )
 end

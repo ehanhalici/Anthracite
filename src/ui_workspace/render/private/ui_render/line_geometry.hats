@@ -50,7 +50,7 @@ end
 
 fun line_base_pos{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), li: int, colx: int, scratch: &Buf >> _): int = let
   val ls = doc_line_start(d, li)
-  val le0 = if ilt(iadd(li, 1), doc_nlines(d)) then doc_line_start(d, iadd(li, 1)) else doc_len(d)
+  val le0 = if ilt(iadd(li, 1), doc_nlines(d)) then doc_line_start(d, iadd(li, 1)) else doc_text_len(d)
   val le = if igt(le0, ls) andalso doc_byte_is(d, isub(le0, 1), CHAR_LF) then isub(le0, 1) else le0
 in
   row_base_pos(f, r, d, ls, le, colx, scratch)

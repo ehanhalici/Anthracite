@@ -114,7 +114,6 @@ fun doc_set_md{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_md: Toggle): void
 fun doc_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 fun doc_set_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1), level: int): void
 fun doc_free(d: Doc): void
-fun doc_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 fun doc_touch{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 fun doc_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int

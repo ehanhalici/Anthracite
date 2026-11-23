@@ -196,7 +196,7 @@ in
   else if ilt(line, 0) orelse ige(line, nlines) then KNone
   else let
     val st = doc_line_start(d, line)
-    val en = if ilt(iadd(line, 1), nlines) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
+    val en = if ilt(iadd(line, 1), nlines) then doc_line_start(d, iadd(line, 1)) else doc_text_len(d)
     val i0 = find_line_first_node(d, 0, n, st)
   in
     find_line_heading_scan(d, i0, n, st, en)
