@@ -92,6 +92,19 @@ fun find_closer_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     else find_closer_pair_at(d, p + 1, e, ch)
   ) else None_vt()
 
+(* The first run of three ch in [p, e), for '_' not followed by a word byte. *)
+fun find_closer_triple_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), ch: int
+): Option_vt([q:int | p <= q; q + 3 <= e] int(q)) =
+  if p + 2 < e then (
+    if ieq(doc_byte_at(d, p), ch) andalso ieq(doc_byte_at(d, p + 1), ch) andalso ieq(doc_byte_at(d, p + 2), ch) then (
+      if ieq(ch, CHAR_UNDERSCORE) then (
+        if p + 3 < e then (if word_byte(doc_byte_at(d, p + 3)) then find_closer_triple_at(d, p + 1, e, ch) else Some_vt(p))
+        else Some_vt(p))
+      else Some_vt(p))
+    else find_closer_triple_at(d, p + 1, e, ch)
+  ) else None_vt()
+
 (* The end of the run of ch starting at p. *)
 fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
   d: !DocOf(n, t), p: int(p), e: int(e), ch: int

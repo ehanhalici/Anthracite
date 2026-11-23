@@ -25,6 +25,10 @@ macdef FL_TRUNCATED = 4096
 macdef FL_ERROR = 8192
 macdef FL_ALIGN_SHIFT = 13
 macdef FL_FOLDABLE = 16384
+macdef FL_UNDERLINE = 32768
+macdef FL_KBD = 65536
+macdef FL_SUB = 131072
+macdef FL_SUP = 262144
 
 macdef STYLE_BOLD = 1
 macdef STYLE_ITALIC = 2
@@ -36,3 +40,6 @@ macdef STYLE_MATH = 64
 macdef STYLE_HEADING = 128
 macdef STYLE_QUOTE = 256
 macdef STYLE_ERROR = 512
+macdef STYLE_UNDER = 1024
+macdef STYLE_SUB = 2048
+macdef STYLE_SUP = 4096

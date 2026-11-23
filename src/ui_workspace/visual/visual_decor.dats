@@ -19,6 +19,8 @@ end
 implement visual_leaf_rules(f,r,d,a,b,colx,oy,scroll,lh,ph,style,scratch) = let
   val ()=if ine(anth_iand(style,STYLE_LINK),0) then
     visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,isub(lh,2),1,col_link(),scratch) else ()
+  val ()=if ine(anth_iand(style,STYLE_UNDER),0) then
+    visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,isub(lh,2),1,col_text(),scratch) else ()
   val ()=if ine(anth_iand(style,STYLE_STRIKE),0) then
     visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,idiv(lh,2),1,col_muted(),scratch) else ()
 in if ine(anth_iand(style,STYLE_ERROR),0) then
