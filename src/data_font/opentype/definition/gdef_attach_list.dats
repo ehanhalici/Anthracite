@@ -42,13 +42,17 @@ fun attach_point {c,count,i,n:nat | i+n == count; 24*count <= c} .<n>. (n: int(n
 fun descriptor_store {n:nat}(n: int(n)): [c:nat | 24*n <= c] BufN(c) =
   if n = 0 then bufn_make(1) else bufn_make(24*n)
 
-fun compile(b: !Buf,s: OtSpan,count: int,glyphs: int,c: OtCoverageInfo): GdefAttachRead = let
-  val n=airlock_nat(count)
-  val output=descriptor_store(n)
-  val errors=attach_point(n,b,s,output,n,0,glyphs)
-in case+ errors of
-  | ~None_vt() => GdefAttachAccepted(GdefAttachList(output,n,c))
-  | ~Some_vt(e) => let val ()=bufn_free(output) in GdefAttachRejected(e) end end
+(* The count is a uint16 read; a negative one means the reader failed, so the table is rejected visibly. *)
+fun compile {r:int | r >= ~1}(b: !Buf,s: OtSpan,count: int(r),glyphs: int,c: OtCoverageInfo): GdefAttachRead =
+  if count < 0 then let
+    val ()=println!("event=gdef_attach status=rejected reason=negative_count")
+  in GdefAttachRejected(ot_error(OtBounds(),s)) end
+  else let
+    val output=descriptor_store(count)
+    val errors=attach_point(count,b,s,output,count,0,glyphs)
+  in case+ errors of
+    | ~None_vt() => GdefAttachAccepted(GdefAttachList(output,count,c))
+    | ~Some_vt(e) => let val ()=bufn_free(output) in GdefAttachRejected(e) end end
 
 fun parse_present(b: !Buf,s: OtSpan,glyphs: int): GdefAttachRead =
   if not(ot_span_valid(b,s)) orelse ilt(s.length,4) then GdefAttachRejected(ot_error(OtBounds(),s))
@@ -77,8 +81,11 @@ fun empty_point(): GdefAttachPoint = @{span= @{offset=0,length=0},count=0}
 implement gdef_attach_point(b,attach,glyph) = let
   val+ GdefAttachList(descriptors,count,c)=attach
   val found=ot_coverage_index(b,c,glyph)
+(* The coverage was built over exactly count glyphs, so validated input never reaches the logged fallbacks. *)
 in if not(found.found) then empty_point() else let val i=airlock_int(found.index) in
-  if i < 0 then empty_point() else if i >= count then empty_point() else point_at(descriptors,count,i) end end
+  if i < 0 then let val ()=println!("event=gdef_attach status=rejected reason=index_negative") in empty_point() end
+  else if i >= count then let val ()=println!("event=gdef_attach status=rejected reason=index_outside_table") in empty_point() end
+  else point_at(descriptors,count,i) end end
 
 implement gdef_attach_dispose(attach) = let val+ ~GdefAttachList(descriptors,count,c)=attach
 in bufn_free(descriptors) end

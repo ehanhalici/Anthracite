@@ -42,13 +42,17 @@ fun lig_glyph {c,count,i,n:nat | i+n == count; 28*count <= c} .<n>. (n: int(n),b
 fun descriptor_store {n:nat}(n: int(n)): [c:nat | 28*n <= c] BufN(c) =
   if n = 0 then bufn_make(1) else bufn_make(28*n)
 
-fun compile(b: !Buf,s: OtSpan,count: int,glyphs: int,c: OtCoverageInfo): GdefLigCaretsRead = let
-  val n=airlock_nat(count)
-  val output=descriptor_store(n)
-  val errors=lig_glyph(n,b,s,output,n,0,glyphs)
-in case+ errors of
-  | ~None_vt() => GdefLigCaretsAccepted(GdefLigCarets(output,n,c))
-  | ~Some_vt(e) => let val ()=bufn_free(output) in GdefLigCaretsRejected(e) end end
+(* The count is a uint16 read; a negative one means the reader failed, so the table is rejected visibly. *)
+fun compile {r:int | r >= ~1}(b: !Buf,s: OtSpan,count: int(r),glyphs: int,c: OtCoverageInfo): GdefLigCaretsRead =
+  if count < 0 then let
+    val ()=println!("event=gdef_carets status=rejected reason=negative_count")
+  in GdefLigCaretsRejected(ot_error(OtBounds(),s)) end
+  else let
+    val output=descriptor_store(count)
+    val errors=lig_glyph(count,b,s,output,count,0,glyphs)
+  in case+ errors of
+    | ~None_vt() => GdefLigCaretsAccepted(GdefLigCarets(output,count,c))
+    | ~Some_vt(e) => let val ()=bufn_free(output) in GdefLigCaretsRejected(e) end end
 
 fun parse_present(b: !Buf,s: OtSpan,glyphs: int): GdefLigCaretsRead =
   if not(ot_span_valid(b,s)) orelse ilt(s.length,4) then GdefLigCaretsRejected(ot_error(OtBounds(),s))
@@ -74,12 +78,14 @@ fun lig_at {c,n,i:nat | i < n; 28*n <= c}(descriptors: !BufN(c),count: int(n),in
     carets=bufn_get32(descriptors,at+2)} end
 
 fun empty_lig(): GdefLigGlyph = @{span= @{offset=0,length=0},carets=0}
-(* The coverage was built over exactly count glyphs; an index past it stops the process, as buf_get32 did. *)
+(* The coverage was built over exactly count glyphs, so validated input never reaches the logged fallbacks. *)
 implement gdef_carets_ligature(b,carets,glyph) = let
   val+ GdefLigCarets(descriptors,count,c)=carets
   val found=ot_coverage_index(b,c,glyph)
 in if not(found.found) then empty_lig() else let val i=airlock_int(found.index) in
-  if i < 0 then empty_lig() else if i >= count then empty_lig() else lig_at(descriptors,count,i) end end
+  if i < 0 then let val ()=println!("event=gdef_carets status=rejected reason=index_negative") in empty_lig() end
+  else if i >= count then let val ()=println!("event=gdef_carets status=rejected reason=index_outside_table") in empty_lig() end
+  else lig_at(descriptors,count,i) end end
 
 fun caret_signed16(raw: int): int = if ige(raw,WORD16_SIGN_BIT) then isub(raw,WORD16_MODULUS) else raw
 fun empty_caret(): GdefCaretValue = @{kind=CaretInvalid(),value=0,device= @{offset=0,length=0}}

@@ -13,8 +13,10 @@ staload "data_font/opentype/definition/gdef_mark_storage.sats"
 implement gdef_mark_contains(b,sets,index,gid) = case+ sets of
   | GdefNoMarks() => false
   | GdefMarkSets(descriptors,count) =>
+    (* A caller-supplied set index: out of range answers false (documented miss), logged. *)
     let val i=airlock_int(index) in
-    if i < 0 then false else if i >= count then false else let
+    if i < 0 then let val ()=println!("event=gdef_marks status=rejected reason=set_index_negative") in false end
+    else if i >= count then let val ()=println!("event=gdef_marks status=rejected reason=set_index_outside_table") in false end else let
       val coverage=gdef_mark_descriptor_get(descriptors,count,i)
       val result=ot_coverage_index(b,coverage,gid)
     in result.found end end

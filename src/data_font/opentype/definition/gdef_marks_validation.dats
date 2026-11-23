@@ -31,13 +31,17 @@ fun descriptors {c,n,i,r:nat | i+r == n; 20*n <= c} .<r>. (r: int(r),b: !Buf,s: 
 fun descriptor_store {n:nat}(n: int(n)): [c:nat | 20*n <= c] BufN(c) =
   if n = 0 then bufn_make(1) else bufn_make(20*n)
 
-fun compile_sets(b: !Buf,s: OtSpan,count: int,glyphs: int): GdefMarksRead = let
-  val n=airlock_nat(count)
-  val output=descriptor_store(n)
-  val errors=descriptors(n,b,s,output,n,0,glyphs)
-in case+ errors of
-  | ~None_vt() => GdefMarksAccepted(GdefMarkSets(output,n))
-  | ~Some_vt(e) => let val ()=bufn_free(output) in GdefMarksRejected(e) end end
+(* The count is a uint16 read; a negative one means the reader failed, so the table is rejected visibly. *)
+fun compile_sets {r:int | r >= ~1}(b: !Buf,s: OtSpan,count: int(r),glyphs: int): GdefMarksRead =
+  if count < 0 then let
+    val ()=println!("event=gdef_marks status=rejected reason=negative_count")
+  in GdefMarksRejected(ot_error(OtBounds(),s)) end
+  else let
+    val output=descriptor_store(count)
+    val errors=descriptors(count,b,s,output,count,0,glyphs)
+  in case+ errors of
+    | ~None_vt() => GdefMarksAccepted(GdefMarkSets(output,count))
+    | ~Some_vt(e) => let val ()=bufn_free(output) in GdefMarksRejected(e) end end
 
 fun parse_present(b: !Buf,s: OtSpan,glyphs: int): GdefMarksRead =
   if not(ot_span_valid(b,s)) orelse ilt(s.length,4) then GdefMarksRejected(ot_error(OtBounds(),s))
