@@ -18,8 +18,7 @@ fun put_length{n:nat}(b: !BufN(n),value: int): void = if bufn_capacity(b) >= 4 t
 fun fixture(count: int): Buf = let
   var b: Buf=ot_fixture_words("0001 0000 000A 000C 000E 0000 0000 0000")
   val ()=ot_fixture_put16(b,14,count)
-  val ()=buf_resize(b,iadd(24,imul(count,2)))
-  val ()=buf_set_len(b,iadd(24,imul(count,2)))
+  val ()=buf_extend(b,airlock_nat(iadd(24,imul(count,2))))
   val ()=append(airlock_nat(count),b,0,count)
   val length=isub(buf_len(b),8)
   val g=position_test_fixture("",TestBaseClasses())

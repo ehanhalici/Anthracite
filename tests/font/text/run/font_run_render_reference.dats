@@ -30,9 +30,10 @@ fun ink{c,n,i,j:nat | j < 4} .<n>. (left: int(n),a: !BufN(c),i: int(i),j: int(j)
   in if j = 3 then ink(left-1,a,i+1,0,next) else ink(left-1,a,i+1,j+1,next) end else iadd(acc,1)) else iadd(acc,1)
 (* Both images are WORD16_MODULUS bytes (128 x 128 x 4): one total range comparison replaces the
    per-byte dynamic reads; the result is 0 (equal) or 1 (some byte differs). *)
-implement run_render_test_compare(a,b) = let
-  val () = buf_set_len(a,WORD16_MODULUS) val () = buf_set_len(b,WORD16_MODULUS)
-in if buf_range_eq(a,0,b,0,WORD16_MODULUS) then 0 else 1 end
+implement run_render_test_compare(a,b) =
+  if buf_set_len_checked(a,WORD16_MODULUS) then
+    (if buf_set_len_checked(b,WORD16_MODULUS) then (if buf_range_eq(a,0,b,0,WORD16_MODULUS) then 0 else 1) else 1)
+  else 1
 implement run_render_test_reference(f,r,p,face,d,errors) = let
   val a=glyph_position_query(p,0) and c=glyph_position_query(p,1) val @(x0,x1)=origins(d)
   val ()=rend_begin(r,640,480)

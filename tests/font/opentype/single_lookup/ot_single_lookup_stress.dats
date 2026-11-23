@@ -15,12 +15,11 @@ fun offsets{n:nat} .<n>. (n: int(n),b: !Buf,i: int): void =
   in offsets(n-1,b,iadd(i,1)) end
 implement pass_test_large_lookup() = let
   var b=ot_fixture_words("0001 0000 7FFC")
-  val ()=buf_resize(b,65554)
+  val ()=buf_extend(b,65554)
   val ()=offsets(32764,b,0)
   val ()=ot_fixture_put16(b,65534,1) and ()=ot_fixture_put16(b,WORD16_MODULUS,6)
   val ()=ot_fixture_put16(b,65538,1) and ()=ot_fixture_put16(b,65540,1)
   val ()=ot_fixture_put16(b,65542,1) and ()=ot_fixture_put16(b,65544,10)
-  val ()=buf_set_len(b,65554)
 in b end
 implement pass_test_cache_stress() = let
   val b=pass_test_large_lookup()

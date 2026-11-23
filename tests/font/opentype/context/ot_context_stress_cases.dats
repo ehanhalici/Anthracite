@@ -28,8 +28,7 @@ fun parsed(b: !Buf): int = case+ ot_context_parse(b,ot_fixture_span(b),2,0,OtSub
   in if ok then 0 else 1 end
 implement context_test_stress() = let
   var b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0001 0004 FFFF 0000")
-  val ()=buf_resize(b,131098)
-  val ()=buf_set_len(b,131098)
+  val ()=buf_extend(b,131098)
   val errors=parsed(b)
   val ()=buf_free(b)
 in errors end

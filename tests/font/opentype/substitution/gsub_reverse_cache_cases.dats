@@ -31,7 +31,7 @@ fun invalid_fields(): int = let
   val fb=bufn_make(4)
   val ()=bufn_set32(fb,0,SIGNED_INT_MAX_VALUE)
   var fields: Buf=buf_index_close(fb)
-  val ()=buf_set_len(fields,4)
+  val ()=buf_fill(fields)
   val errors: int=case+ ot_cov_cache_read(b,ot_fixture_span(b),fields,20,10) of
     | ~CoverageCacheRejected(e) => 0
     | ~CoverageCacheAccepted(c) => let val ()=ot_cov_cache_dispose(c) in 1 end

@@ -16,11 +16,11 @@ implement fixture_put16(b,p,v) = let
   val sb = buf_index_close(s)
   val () = buf_copy_range(b,p,sb,0,2)
   val used = buf_len(b)
-  val () = buf_set_len(b,buf_cap(b)) (* the copy is capacity-checked: compare over the whole capacity *)
+  val () = buf_fill(b) (* the copy is capacity-checked: compare over the whole capacity *)
   val stored = buf_range_eq(b,p,sb,0,2)
-  val () = buf_set_len(b,used)
+  val restored = buf_set_len_checked(b,used)
   val () = buf_free(sb)
-in if stored then () else anth_die_void() end
+in if stored andalso restored then () else anth_die_void() end
 
 implement fixture_put32(b,p,v) = let
   val () = fixture_put16(b,p,idiv(v,WORD16_MODULUS))
@@ -88,11 +88,11 @@ fun fixture_cmap12(b: !Buf): void = let
 in fixture_put32(b,172,2) end
 
 implement fixture_font(map) = let
-  val b = buf_make(352)
+  var b: Buf = buf_make(352)
   val () = fixture_directory(b)
   val () = fixture_metrics(b)
   val () = case+ map of | Fixture4() => fixture_cmap4(b) | Fixture12() => fixture_cmap12(b)
-  val () = buf_set_len(b,332)
+  val () = buf_extend(b,332)
 in b end
 
 fun composite_outline(b: !Buf): void = let
@@ -115,12 +115,11 @@ in fixture_put16(b,388,100) end
 
 implement fixture_outline_font() = let
   var b = fixture_font(Fixture4())
-  val () = buf_resize(b,392)
+  val () = buf_extend(b,392)
   val () = fixture_put32(b,36,332)
   val () = fixture_put32(b,40,60)
   val () = fixture_put16(b,296,13)
   val () = fixture_put16(b,298,30)
   val () = composite_outline(b)
   val () = simple_outline(b)
-  val () = buf_set_len(b,392)
 in b end

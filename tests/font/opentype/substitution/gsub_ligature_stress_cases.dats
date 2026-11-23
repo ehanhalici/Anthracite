@@ -44,8 +44,7 @@ fun parsed(b: !Buf): int = case+ gsub_ligatures_parse(b,ot_fixture_span(b),2) of
   in iadd(errors,if bad.matched then 1 else 0) end
 implement ligature_test_stress() = let
   var b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0001 0004 0001 FFFF")
-  val ()=buf_resize(b,131098)
-  val ()=buf_set_len(b,131098)
+  val ()=buf_extend(b,131098)
   val errors=parsed(b)
   val ()=buf_free(b)
 in errors end

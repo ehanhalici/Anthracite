@@ -28,7 +28,7 @@ fun fixture(): Buf = let
   val ()=fixture_put16(b,65540,1)
   val ()=fixture_put16(b,65542,1) and ()=fixture_put16(b,65544,1)
   val ()=fixture_put16(b,65546,0)
-  val ()=buf_set_len(b,65548)
+  val ()=buf_fill(b)
 in b end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 4 then bufn_set32(b,0,1) else ()
 fun parsed(b: !Buf): int = case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of

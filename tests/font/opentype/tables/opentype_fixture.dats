@@ -31,13 +31,13 @@ fun words {fuel:nat} .<fuel>. (fuel: int(fuel),source: !Buf,p: int,en: int,b: !B
 implement ot_fixture_words(s) = let
   val n=c_strlen(s)
   val sn=bufn_make(airlock_pos(imax(n,1)))
-  val b=buf_make(iadd(n,8))
+  var b=buf_make(iadd(n,8))
   val ()=copy(airlock_nat(n),s,sn,0)
-  val source=buf_index_close(sn)
-  val () = buf_set_len(source,n)
+  var source=buf_index_close(sn)
+  val () = buf_extend(source,airlock_nat(n))
   val count=words(airlock_nat(iadd(n,1)),source,0,n,b,0)
   val ()=buf_free(source)
-  val ()=buf_set_len(b,iadd(8,imul(count,2)))
+  val ()=buf_extend(b,airlock_nat(iadd(8,imul(count,2))))
 in b end
 
 implement ot_fixture_span(b) = @{offset=8,length=isub(buf_len(b),8)}

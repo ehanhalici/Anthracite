@@ -13,7 +13,7 @@ extern fun native_visual_layout_cases(f: !Font,r: !Rend): int = "ext#native_visu
 fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void = if left = 0 then () else if i < bufn_capacity(b) then let
     val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
-  val ()=copy(airlock_nat(n),s,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
+  val ()=copy(airlock_nat(n),s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
 in b end
 fun value(result: FontTextResult,expected: int): int = case+ result of
   | ~FontTextValue(actual) => if ieq(actual,expected) then 0 else 1

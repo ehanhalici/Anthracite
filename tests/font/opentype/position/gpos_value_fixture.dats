@@ -22,7 +22,7 @@ fun device(b: !Buf,at: int,field: int,floor: int,index: int): void = let
 in ot_fixture_put16(b,iadd(d,6),word) end
 implement gpos_fixture_value(f) = let
   val b=buf_make(80)
-  val ()=buf_set_len(b,80)
+  val ()=buf_fill(b)
   val floor=iadd(8,f.size)
   val ()=scalar(b,8,f.xp,WORD16_SIGN_BIT) and ()=scalar(b,8,f.yp,32767)
   val ()=scalar(b,8,f.xa,WORD16_MAX_VALUE) and ()=scalar(b,8,f.ya,1)

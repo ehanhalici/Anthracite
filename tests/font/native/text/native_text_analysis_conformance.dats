@@ -4,7 +4,7 @@ staload "font/native/text/native_text_item_cases.sats"
 fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void = if left = 0 then () else if index < bufn_capacity(b) then let
   val ()=bufn_set(b,index,c_str_byte(text,index)) in copy(left-1,text,b,index+1) end else ()
 fun bytes(text: string): Buf = let val size=c_strlen(text) val bn=bufn_make(airlock_pos(imax(size,1)))
-  val ()=copy(airlock_nat(size),text,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,size)
+  val ()=copy(airlock_nat(size),text,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(size))
 in b end
 fun grapheme_is(a: !NativeTextAnalysis,index: int,want: bool): bool = let val @(found,flag)=native_text_analysis_grapheme_opt(a,index)
 in if found then (if want then flag else not(flag)) else false end

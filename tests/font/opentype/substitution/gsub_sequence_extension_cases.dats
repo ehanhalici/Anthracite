@@ -46,11 +46,10 @@ fun extended_single(b: !Buf): int = case+ ot_extension_parse(b,ot_fixture_span(b
     in if ok then 0 else 1 end
 fun large(): int = let
   var b=ot_fixture_words("0001 0001 0001 0000")
-  val ()=buf_resize(b,65556)
+  val ()=buf_extend(b,65556)
   val ()=fixture_put16(b,65544,1) and ()=fixture_put16(b,65546,6)
   val ()=fixture_put16(b,65548,1) and ()=fixture_put16(b,65550,1)
   val ()=fixture_put16(b,65552,1) and ()=fixture_put16(b,65554,0)
-  val ()=buf_set_len(b,65556)
   val errors=target(b,OtSubstitution(),65544)+extended_single(b)
   val ()=buf_free(b)
 in errors end

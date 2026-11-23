@@ -45,7 +45,7 @@ fun copy{n:nat} .<n>. (left: int(n),b: !Buf,source: !Buf,i: int): void = if left
 in copy(left-1,b,source,iadd(i,1)) end
 fun alias_fixture(): Buf = let val source=seq_test_fixture()
   val b=buf_make(65564)
-  val ()=buf_set_len(b,65564)
+  val ()=buf_fill(b)
   val ()=ot_fixture_put16(b,0,2) and ()=ot_fixture_put16(b,4,32764)
   val ()=aliases(32764,b,0)
   val ()=copy(11,b,source,0)
@@ -65,7 +65,7 @@ fun capacity(b: Buf,count: int): int = let
   val ()=glyph_run_dispose(run) and ()=ot_sequence_lookup_dispose(t) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end
 fun huge_fixture(): Buf = let val b=buf_make(131102)
-  val ()=buf_set_len(b,131102)
+  val ()=buf_fill(b)
   val ()=ot_fixture_put16(b,0,2) and ()=ot_fixture_put16(b,4,1) and ()=ot_fixture_put16(b,6,8)
   val ()=ot_fixture_put16(b,8,1) and ()=ot_fixture_put16(b,10,8) and ()=ot_fixture_put16(b,12,1)
   val ()=ot_fixture_put16(b,14,14) and ()=ot_fixture_put16(b,16,1) and ()=ot_fixture_put16(b,18,1)

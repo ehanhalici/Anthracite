@@ -18,7 +18,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_mark_ligature_contracts.sats"
 fun fixture(): Buf = let
   var b=ot_fixture_words("0001 000C 0012 0001 0018 0024 0001 0001 0007 0001 0001 0005 0001 0000 0006 0001 0001 0002 0001 0004 FFFF")
-  val ()=buf_resize(b,131120) and ()=buf_set_len(b,131120)
+  val ()=buf_extend(b,131120)
 in b end
 implement mark_ligature_test_stress() = let val b=fixture()
   val errors=case+ gpos_mark_ligature_parse(b,ot_fixture_span(b),10) of

@@ -34,7 +34,7 @@ fun empty(): int = case+ ot_feature_set_parse(layout_bytes("")) of
     val found=ot_feature_set_contains(set,layout_tag("kern"))
     val ()=ot_feature_set_dispose(set)
   in if found then 1 else 0 end
-fun oversized(): int = let val b=buf_make(262144) val ()=buf_set_len(b,262144) in
+fun oversized(): int = let val b=buf_make(262144) val ()=buf_fill(b) in
   case+ ot_feature_set_parse(b) of
   | ~FeatureSetRejected(e) => 0 | ~FeatureSetAccepted(set) => let val ()=ot_feature_set_dispose(set) in 1 end end
 fun stress_tag_of(index: int): OtTag = case+ imod(index,3) of
@@ -47,7 +47,7 @@ fun tags {n:nat} .<n>. (n: int(n),b: !Buf,i: int): void =
 fun maximum(): int = let
   val b=buf_make(262140)
   val ()=tags(WORD16_MAX_VALUE,b,0)
-  val ()=buf_set_len(b,262140)
+  val ()=buf_fill(b)
 in case+ ot_feature_set_parse(b) of
   | ~FeatureSetRejected(e) => 1 | ~FeatureSetAccepted(set) => let
     val errors=membership(set) val ()=ot_feature_set_dispose(set) in errors end end
