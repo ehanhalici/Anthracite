@@ -53,7 +53,7 @@ staload "data_font/resources/font_registry.sats"
 #define FONT_CFF_RETURN_BYTES 192
 
 datavtype Font_ = FONT of @{
-  file= Buf, fb_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, atlas= BufN(FONT_ATLAS_BYTES), cache= BufN(FONT_CACHE_BYTES)
+  file= Buf, fb_file= Option_vt(Buf), sy_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, sy_info= SfntMetadata, atlas= BufN(FONT_ATLAS_BYTES), cache= BufN(FONT_CACHE_BYTES)
 , xs= BufN(FONT_POINT_BYTES), ys= BufN(FONT_POINT_BYTES), fl= BufN(FONT_FLAG_BYTES)
 , ends= BufN(FONT_END_BYTES), edges= BufN(FONT_EDGE_BYTES), cov= BufN(FONT_COVERAGE_BYTES)
 , px= int, units= int, asc= int, desc= int, lgap= int
@@ -67,9 +67,13 @@ datavtype Font_ = FONT of @{
 , fb_units= int, fb_cmap= int, fb_glyf= int, fb_loca= int, fb_hmtx= int, fb_loca_fmt= Toggle
 , fb_nglyph= int, fb_num_h= int
 , fb_kern= int
-, native_primary= Option_vt(NativeShapeCache), native_fallback= Option_vt(NativeShapeCache)
-, native_generation= int, native_fb_generation= int
-, cff_ctx= SfntCffContext, fb_cff_ctx= SfntCffContext
+, sy_has= Toggle
+, sy_units= int, sy_cmap= int, sy_glyf= int, sy_loca= int, sy_hmtx= int, sy_loca_fmt= Toggle
+, sy_nglyph= int, sy_num_h= int
+, sy_kern= int
+, native_primary= Option_vt(NativeShapeCache), native_fallback= Option_vt(NativeShapeCache), native_symbol= Option_vt(NativeShapeCache)
+, native_generation= int, native_fb_generation= int, native_sy_generation= int
+, cff_ctx= SfntCffContext, fb_cff_ctx= SfntCffContext, sy_cff_ctx= SfntCffContext
 , cff_stk= BufN(FONT_CFF_STACK_BYTES), cff_ret= BufN(FONT_CFF_RETURN_BYTES)
 , text_session= Option_vt(FontTextSession)
 , registry= int

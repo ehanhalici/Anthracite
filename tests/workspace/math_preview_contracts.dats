@@ -29,7 +29,7 @@ fun check(source: string,expected: string): int = let
 in if ok then 0 else 1 end
 fun proj_key(raw_line: int): VisualKey = @{
   version=1, width=600, px=18, height=22, ascent=16,
-  primary=0, fallback=0, primaryGeneration=0, fallbackGeneration=0,
+  primary=0, fallback=0, symbol=0, primaryGeneration=0, fallbackGeneration=0, symbolGeneration=0,
   projection=VisualRendered(), sourceStart=0, sourceFinish=0,
   rawStart=raw_line, rawFinish=raw_line, build=1
 }

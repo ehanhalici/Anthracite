@@ -40,6 +40,7 @@ fun loaded(f: !Font,r: !Rend,path: string,slot: FontGlyphFace,d: GlyphPositionDi
 fun font(primary: string,source: string,r: !Rend,slot: FontGlyphFace,d: GlyphPositionDirection,a: int,c: int): int = let
   val f=font_open() val installed=font_use_file(f,primary)
   val selected=case+ slot of | GlyphPrimaryFace() => installed | GlyphFallbackFace() => font_use_fallback_file(f,source)
+    | GlyphSymbolFace() => font_use_symbol_file(f,source)
   val ()=font_set_px(f,16)
   val errors=loaded(f,r,source,slot,d,a,c)
   val ()=rend_flush(r) and ()=font_free(f)

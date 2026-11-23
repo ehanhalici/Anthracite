@@ -196,6 +196,91 @@ implement font_has_fb(f) =
       fold@(f); h
     end
 
+fun swap_sy_loca(f: !Font): void =
+  case+ f of
+  | @FONT(s) => let
+      val tl = s.loca_off; val () = s.loca_off := s.sy_loca; val () = s.sy_loca := tl
+      val th = s.hmtx_off; val () = s.hmtx_off := s.sy_hmtx; val () = s.sy_hmtx := th
+      val tfmt = s.loca_fmt; val () = s.loca_fmt := s.sy_loca_fmt; val () = s.sy_loca_fmt := tfmt
+      val tng = s.nglyph; val () = s.nglyph := s.sy_nglyph; val () = s.sy_nglyph := tng
+      val tnh = s.num_h; val () = s.num_h := s.sy_num_h; val () = s.sy_num_h := tnh
+    in
+      fold@(f)
+    end
+
+(* Same exchange as the fallback face, for the symbol slot. *)
+fun swap_sy_source(f: !Font): bool = case+ f of
+  | @FONT(s) => let
+      val sy = s.sy_file
+    in
+      case+ sy of
+      | ~Some_vt(source) => let
+          val previous = s.file
+          val () = s.file := source
+          val () = s.sy_file := Some_vt(previous)
+          val ti = s.info; val () = s.info := s.sy_info; val () = s.sy_info := ti
+          val tc = s.cff_ctx; val () = s.cff_ctx := s.sy_cff_ctx; val () = s.sy_cff_ctx := tc
+          val tk = s.kern_off; val () = s.kern_off := s.sy_kern; val () = s.sy_kern := tk
+        in fold@(f); true end
+      | ~None_vt() => let
+          val () = s.sy_file := None_vt()
+        in fold@(f); false end
+    end
+
+fun swap_sy_fields(f: !Font): void = let
+in
+  case+ f of
+  | @FONT(s) => let
+      val tu = s.units
+      val () = s.units := s.sy_units
+      val () = s.sy_units := tu
+      val tc = s.cmap_off
+      val () = s.cmap_off := s.sy_cmap
+      val () = s.sy_cmap := tc
+      val tg = s.glyf_off
+      val () = s.glyf_off := s.sy_glyf
+      val () = s.sy_glyf := tg
+      val () = fold@(f)
+    in
+      swap_sy_loca(f)
+    end
+end
+
+implement swap_sy(f) = if swap_sy_source(f) then swap_sy_fields(f) else ()
+
+implement install_symbol(f, b0, info) = let
+  val cmap = optional_offset(sfnt_table(b0,info.tables,TableCmap()))
+  val kern = optional_offset(sfnt_table(b0,info.tables,TableKern()))
+  val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
+in case+ f of
+  | @FONT(s) => let
+      val () = font_native_cache_reset(s.native_symbol)
+      val () = s.native_sy_generation := font_native_generation_next(s.native_sy_generation)
+      val old = s.sy_file; val () = s.sy_file := Some_vt(b)
+      val () = s.sy_info := @{present=true,info=info}
+      val () = s.sy_cff_ctx := cff_ctx
+      val () = s.sy_units := info.units
+      val () = s.sy_loca_fmt := toggle_of(info.long_loca)
+      val () = s.sy_cmap := cmap
+      val () = s.sy_kern := kern
+      val () = s.sy_glyf := info.glyf.offset
+      val () = s.sy_loca := info.loca.offset
+      val () = s.sy_hmtx := info.hmtx.offset
+      val () = s.sy_nglyph := info.glyphs
+      val () = s.sy_num_h := info.hmetrics
+      val () = s.sy_has := On
+      val () = fold@(f)
+    in release_fallback(old) end
+end
+
+implement font_has_sy(f) =
+  case+ f of
+  | @FONT(s) => let
+      val h = is_on(s.sy_has)
+    in
+      fold@(f); h
+    end
+
 implement drop_tex(f) =
   case+ f of
   | @FONT(s) => let

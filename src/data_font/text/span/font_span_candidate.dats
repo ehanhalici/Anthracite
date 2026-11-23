@@ -1,26 +1,33 @@
 #include "data_font/text/span/font_span_internal.hats"
 staload "data_font/text/span/private/font_span_partition.sats"
 fun primary(c: FontSpanCandidate): bool = case+ c of
-  | SpanPrimaryCandidate() => true | SpanFallbackCandidate() => false | SpanMissingCandidate() => false | SpanTabCandidate() => false
-  | SpanLineEndCandidate() => false
+  | SpanPrimaryCandidate() => true | SpanFallbackCandidate() => false | SpanSymbolCandidate() => false
+  | SpanMissingCandidate() => false | SpanTabCandidate() => false | SpanLineEndCandidate() => false
 fun fallback(c: FontSpanCandidate): bool = case+ c of
-  | SpanPrimaryCandidate() => false | SpanFallbackCandidate() => true | SpanMissingCandidate() => false | SpanTabCandidate() => false
-  | SpanLineEndCandidate() => false
+  | SpanPrimaryCandidate() => false | SpanFallbackCandidate() => true | SpanSymbolCandidate() => false
+  | SpanMissingCandidate() => false | SpanTabCandidate() => false | SpanLineEndCandidate() => false
+fun symbol(c: FontSpanCandidate): bool = case+ c of
+  | SpanPrimaryCandidate() => false | SpanFallbackCandidate() => false | SpanSymbolCandidate() => true
+  | SpanMissingCandidate() => false | SpanTabCandidate() => false | SpanLineEndCandidate() => false
 fun missing(c: FontSpanCandidate): bool = case+ c of
-  | SpanPrimaryCandidate() => false | SpanFallbackCandidate() => false | SpanMissingCandidate() => true | SpanTabCandidate() => false
-  | SpanLineEndCandidate() => false
+  | SpanPrimaryCandidate() => false | SpanFallbackCandidate() => false | SpanSymbolCandidate() => false
+  | SpanMissingCandidate() => true | SpanTabCandidate() => false | SpanLineEndCandidate() => false
 implement font_span_candidate_same(first,second) = case+ first of
-  | SpanPrimaryCandidate() => primary(second) | SpanFallbackCandidate() => fallback(second) | SpanMissingCandidate() => missing(second)
+  | SpanPrimaryCandidate() => primary(second) | SpanFallbackCandidate() => fallback(second)
+  | SpanSymbolCandidate() => symbol(second) | SpanMissingCandidate() => missing(second)
   | SpanTabCandidate() => false
   | SpanLineEndCandidate() => false
 fun hard_end(cp: int): bool = ieq(cp,10) orelse ieq(cp,13) orelse ieq(cp,11) orelse ieq(cp,12)
   orelse ieq(cp,133) orelse ieq(cp,8232) orelse ieq(cp,8233)
+(* The symbol face (Greek, math letters) is the last resort before a visibly missing glyph. *)
+fun symbol_or_missing(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,item: NativeTextItem): FontSpanCandidate =
+  if font_native_item_covered(f,assets,a,item,GlyphSymbolFace()) then SpanSymbolCandidate() else SpanMissingCandidate()
 fun arabic(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,item: NativeTextItem): FontSpanCandidate =
   if font_native_item_covered(f,assets,a,item,GlyphFallbackFace()) then SpanFallbackCandidate()
-  else if font_native_item_covered(f,assets,a,item,GlyphPrimaryFace()) then SpanPrimaryCandidate() else SpanMissingCandidate()
+  else if font_native_item_covered(f,assets,a,item,GlyphPrimaryFace()) then SpanPrimaryCandidate() else symbol_or_missing(f,assets,a,item)
 fun common(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,item: NativeTextItem): FontSpanCandidate =
   if font_native_item_covered(f,assets,a,item,GlyphPrimaryFace()) then SpanPrimaryCandidate()
-  else if font_native_item_covered(f,assets,a,item,GlyphFallbackFace()) then SpanFallbackCandidate() else SpanMissingCandidate()
+  else if font_native_item_covered(f,assets,a,item,GlyphFallbackFace()) then SpanFallbackCandidate() else symbol_or_missing(f,assets,a,item)
 fun is_rtl(level: int): bool = ine(imod(level, 2), 0)
 fun symbol_policy(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,item: NativeTextItem): FontSpanCandidate =
   if is_rtl(item.level) then arabic(f,assets,a,item) else common(f,assets,a,item)

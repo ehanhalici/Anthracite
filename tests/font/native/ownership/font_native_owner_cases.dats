@@ -13,7 +13,7 @@ fun shape{kA:nat}(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA
   item: NativeTextItem,face: FontGlyphFace,id: int): Option_vt(FontNativeRun) = let
   val masks: OtShapeMasks= @{initial=1u,medial=2u,final=4u,isolated=8u,mirror=16u}
 in accepted(font_shape_native_item(f,assets,a,contexts,item,face,id,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16})) end
-fun ink_count(face: FontGlyphFace): int = case+ face of | GlyphPrimaryFace() => 2 | GlyphFallbackFace() => 4
+fun ink_count(face: FontGlyphFace): int = case+ face of | GlyphPrimaryFace() => 2 | GlyphFallbackFace() => 4 | GlyphSymbolFace() => 4
 fun drawn(f: !Font,r: !Rend,run: !FontNativeRun): bool = let
   val+ FontNativeRun(positioned,token)=run
   val expected=ink_count(token.face)

@@ -10,3 +10,8 @@ in if font_use_fallback_file(f,path) then let
   in true end
   else let val ()=println!("event=text_font role=arabic_fallback status=failed path=",path)
   in false end end
+(* Symbols the primary and Arabic faces lack (Greek, math letters): a missing symbol face is
+   reported once and its glyphs stay visibly missing. *)
+implement workspace_symbol_font_start(f) = let val path=workspace_symbol_font_path()
+in if font_use_symbol_file(f,path) then println!("event=text_font role=symbol_fallback status=ready path=",path)
+  else println!("event=text_font role=symbol_fallback status=unavailable path=",path) end

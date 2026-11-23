@@ -22,6 +22,24 @@ staload "data_font/resources/private/font_storage.sats"
 staload "data_font/raster/private/font_raster.sats"
 staload "data_font/atlas/private/font_cache.sats"
 
+fun raster_symbol(f: !Font, r: !Rend, cp: int, g: &gmet >> _): bool =
+  if not(font_has_sy(f)) then false
+  else let
+    val () = swap_sy(f)
+    val gid = cmap_gid(f, cp)
+  in
+    if igt(gid, 0) then let
+      val () = raster_ttf(f, r, gid, g)
+      val () = swap_sy(f)
+    in
+      true
+    end else let
+      val () = swap_sy(f)
+    in
+      false
+    end
+  end
+
 fun raster_fallback(f: !Font, r: !Rend, cp: int, g: &gmet >> _): bool =
   if not(font_has_fb(f)) then false
   else let
@@ -49,7 +67,7 @@ fun raster(f: !Font, r: !Rend, cp: int, g: &gmet >> _): void =
     val gid = cmap_gid(f, cp)
   in
     if gid <= 0 then
-      if raster_fallback(f, r, cp, g) then ()
+      if raster_fallback(f, r, cp, g) orelse raster_symbol(f, r, cp, g) then ()
       else if cp = CHAR_SPACE orelse cp = CHAR_TAB then raster_empty(f, g)
       else raster_ttf(f, r, 0, g)
     else raster_ttf(f, r, gid, g)

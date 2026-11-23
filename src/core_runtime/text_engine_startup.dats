@@ -26,9 +26,11 @@ fun pool_started(f: !Font): bool = let
   val ()=println!("event=worker_pool workers=",workers," chunk_bytes=",workers_chunk_bytes())
 in font_text_active(f) end
 fun engine_started(f: !Font): bool =
-  if workspace_arabic_font_start(f) then (
+  if workspace_arabic_font_start(f) then let
+    val ()=workspace_symbol_font_start(f)
+  in (
     if activated(font_text_enable(f,workspace_text_location())) then pool_started(f) else false
-  ) else false
+  ) end else false
 implement workspace_font_start(f) = let
   val path = workspace_primary_font_path()
   val loaded = font_use_file(f, path) orelse font_load_default(f)
@@ -43,5 +45,6 @@ end
 fun enabled_quietly(result: FontTextEnable): void = case+ result of
   | ~FontTextEnabled() => () | ~FontTextAlreadyEnabled() => () | ~FontTextAssetsFailed(error) => ()
 implement workspace_worker_text_start(f) = let
+  val ()=if font_use_symbol_file(f,workspace_symbol_font_path()) then () else ()
   val ()=enabled_quietly(font_text_enable(f,workspace_text_location()))
 in font_text_active(f) end
