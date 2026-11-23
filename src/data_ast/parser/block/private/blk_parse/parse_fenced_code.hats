@@ -1,20 +1,31 @@
-fun parse_fenced_code{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls: int, le: int, p: int, ch: int, flen: int, ln_end: int,
-  next_pos: &int >> _
-): void = let
+(* Where the parse goes on after a fence: past the closing fence line (found at
+   cs >= nxt, so the line after it starts after cur), or at the end of the text
+   when no fence closes. Both are past cur (cur < nxt <= t). *)
+fun fence_next{n,t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: !DocOf(n, t), r: Option_vt([cs:int | nxt <= cs; cs < t] int(cs)), len: int(t), cur: int(cur), nxt: int(nxt)
+): blk_end(cur, t) =
+  case+ r of
+  | ~Some_vt(cs) => line_next_lt(d, cs, len)
+  | ~None_vt() => len
+
+fun parse_fenced_code{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int(cur), le: int, p: int, ch: int, flen: int, ln_end: int(nxt),
+  tl: int(t)
+): blk_end(cur, t) = let
   var c_st: int = ~1
   var c_en: int = ~1
-  val dlen = doc_len(d)
-  val found = find_close_fence(d, ln_end, dlen, ch, flen, c_st, c_en)
-  val code_end = (if found then c_en else dlen)
+  val r = find_close_fence_at(d, ln_end, tl, ch, flen, c_st, c_en)
+  val found = option_vt_is_some(r)
+  val after = fence_next(d, r, tl, ls, ln_end)
+  val code_end = (if found then c_en else tl)
   val f_t = (if ieq(ch, CHAR_TILDE) then FL_TILDE else 0)
   val f_c = (if found then FL_CLOSED else FL_ERROR)
   val c_node = add_child_node(d, stk, KCode, ls, code_end, flen, iadd(f_t, f_c))
 in
   if ige(c_node, 0) then (
     code_add_children(d, c_node, p, flen, le, ln_end, found, c_st, c_en, code_end);
-    next_pos := (if found then line_next(d, c_st) else doc_len(d))
-  ) else ()
+    after
+  ) else ln_end
 end
 
 fun parse_hr{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls: int, le: int): void = let
@@ -121,10 +132,10 @@ in
 end
 
 (* One quote line per step; each starts strictly after the one before it, so
-   t - line falls. *)
+   t - line falls. It returns the line it stopped at, line <= q <= t. *)
 fun callout_body_lines_at{t,line:nat | line <= t} .<t-line>. (
   d: &DocText(t) >> DocText(t), tl: int(t), node: int, line: int(line), previous: int, finish: &int >> _
-): int =
+): [q:int | line <= q; q <= t] int(q) =
   if line < tl then let
     val line_finish = line_end_at(d, line, line, tl)
     val content = callout_body_start(d, line, line_finish)
@@ -135,19 +146,10 @@ fun callout_body_lines_at{t,line:nat | line <= t} .<t-line>. (
   in callout_body_lines_at(d, tl, node, line_after, sibling, finish) end end
   else line
 
-fun callout_body_lines{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), node: int, line: int, previous: int, finish: &int >> _
-): int = let
-  val tl = doc_text_len(d)
-  val @(p0, _) = text_span(d, line, tl)
-in
-  callout_body_lines_at(d, tl, node, p0, previous, finish)
-end
-
-fun parse_callout_block{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), stk: &Buf >> _, ls: int, le: int, p: int,
-  next_pos: &int >> _
-): void = let
+(* nxt is the line after the head line; the body lines follow it. *)
+fun parse_callout_block{t,cur,nxt:nat | cur < nxt; nxt <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int(cur), le: int, p: int, nxt: int(nxt), tl: int(t)
+): blk_end(cur, t) = let
   val type_st = iadd(p, 2)
   val type_en = parse_callout_name(d, type_st, le)
   var fold_aux: int = 0
@@ -159,12 +161,11 @@ fun parse_callout_block{tD1:nat}(
 in
   if ige(c_node, 0) then let
     val head = callout_add_head(d, c_node, p, le, type_st, type_en, mark2_en)
-    val ls_next = line_next(d, ls)
-    val next_line = callout_body_lines(d, c_node, ls_next, head, callout_end)
+    val next_line = callout_body_lines_at(d, tl, c_node, nxt, head, callout_end)
     val () = doc_node_close(d, c_node, callout_end, p, callout_end)
-    val () = next_pos := next_line
   in
-  end else ()
+    next_line
+  end else nxt
 end
 
 fun is_task_box{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, le: int): bool =

@@ -15,9 +15,10 @@ fun line_content_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1),start: int,finish: int):
   val ()=indent_cols(d,start,finish,columns,position)
 in position end
 
-(* One line per step; the next line starts strictly after this one, so t - cur
-   falls. A parse that failed (node limit, bad range) or a dispatch that did not
-   move forward ends the loop at the line it stopped on, and records why. *)
+(* One line per step; the dispatch returns the start of the next line with the
+   proof cur < q <= t (blk_end), so t - cur falls and no run-time progress
+   check remains. A parse that failed (node limit) ends the loop at the line it
+   stopped on; the reason is in doc_parse_status. *)
 fun parse_lines_at{t:nat}{c,n:nat | 8*n <= c}{cur:nat | cur <= t} .<t-cur>. (
   d: &DocText(t) >> DocText(t), tl: int(t), cur: int(cur), stk: &Buf >> _,
   resync: !BufN(c), nres: int(n), delta: int, minpos: int, matched_old: &int >> _
@@ -36,12 +37,9 @@ fun parse_lines_at{t:nat}{c,n:nat | 8*n <= c}{cur:nat | cur <= t} .<t-cur>. (
       in
         if ige(hit, 0) then (matched_old := hit; cur)
         else let
-          val [np:int] np = airlock_int(dispatch_line(d, stk, cur, le, nxt, tl, p, b))
+          val np = dispatch_line(d, stk, cur, le, nxt, tl, p, b)
         in
-          if np > cur then (
-            if np <= tl then parse_lines_at(d, tl, np, stk, resync, nres, delta, minpos, matched_old)
-            else (doc_parse_reject(d, PARSE_TEXT_RANGE); cur)
-          ) else (doc_parse_reject(d, PARSE_TEXT_RANGE); cur)
+          parse_lines_at(d, tl, np, stk, resync, nres, delta, minpos, matched_old)
         end
       end
   end
