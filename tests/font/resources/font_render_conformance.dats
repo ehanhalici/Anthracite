@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "flag.sats"
 staload "os/fs.sats"
 staload "data_font/resources/font.sats"

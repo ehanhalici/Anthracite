@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 fun selftest_fm_check(): int = let
   var d2: Doc = doc_open()
   val () = put_str(d2, "---\ntitle: x\n---\n")

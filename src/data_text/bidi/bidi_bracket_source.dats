@@ -7,7 +7,7 @@ staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
-#include "data_text/unicode/buf_slot.hats"
+#include "data_text/private/buf_slot.hats"
 
 
 fun kind_at(source: !Buf, p: int): int = case+ buf_peek(source,p) of

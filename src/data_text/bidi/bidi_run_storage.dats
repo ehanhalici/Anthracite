@@ -6,7 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_runs.sats"
-#include "data_text/unicode/buf_slot.hats"
+#include "data_text/private/buf_slot.hats"
 
 (* active starts as the identity (a position below n each), the run of a scalar
    and the links as ~1, starts and ends as 0: every entry is typed from birth. *)

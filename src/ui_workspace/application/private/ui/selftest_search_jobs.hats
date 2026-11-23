@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 fun selftest_search_lines{n:nat} .<n>. (left: int(n),body: &Buf >> _): void =
   if left = 0 then () else let val ()=buffer_append_string(body,"plain line\n")
   in selftest_search_lines(left-1,body) end

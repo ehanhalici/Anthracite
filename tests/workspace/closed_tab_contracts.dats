@@ -10,6 +10,7 @@
 #include "common.hats"
 staload "airlock.sats"
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "os/fs.sats"
 staload "os/selftest_fixture.sats"
 staload "data_ast/document/doc.sats"

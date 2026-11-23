@@ -9,6 +9,7 @@ macdef HANDLE_DIR_CHILD_NAME_INITIAL_BYTES = 256
 
 
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "data_ast/document/doc.sats"

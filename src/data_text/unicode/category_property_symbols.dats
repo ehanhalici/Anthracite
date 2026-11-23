@@ -5,7 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
-staload "data_text/line_break/line_property_symbols.sats"
+staload "data_text/unicode/property_symbols.sats"
 
 fun categories_20(b: !Buf,p: int,en: int): int =
   if text_token_is(b,p,en,"Sc") then 20

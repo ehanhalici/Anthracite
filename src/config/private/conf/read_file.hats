@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 fun read_file(path: string, dst: &Buf >> Buf): bool = let
   val sz = fs_size(path)
 in

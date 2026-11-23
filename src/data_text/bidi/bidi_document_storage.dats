@@ -10,7 +10,7 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_document.sats"
-#include "data_text/unicode/buf_slot.hats"
+#include "data_text/private/buf_slot.hats"
 
 implement bidi_document_blank{n}(count) = BidiDocument(alloc(count),alloc(count),alloc(4*count),count)
 implement bidi_document_count(document) = let val+ BidiDocument(levels,bases,ends,n) = document in n end

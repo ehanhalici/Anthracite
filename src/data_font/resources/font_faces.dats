@@ -10,6 +10,7 @@ macdef FACE_FILE_MAX_BYTES = 128000000
 
 
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/fs.sats"

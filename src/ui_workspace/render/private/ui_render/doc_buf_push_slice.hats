@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 fun doc_buf_push_range_m{nD1,tD1:nat} {i:nat}{e:int | i <= e; e <= tD1} .<e - i>. (d: !DocOf(nD1, tD1), i: int(i), e: int(e), dst: &Buf >> _): void =
   if i < e then let
     val () = buf_push(dst, doc_byte_at(d, i))

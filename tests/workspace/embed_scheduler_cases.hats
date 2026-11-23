@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 fun scheduler_pages{n:nat} .<n>. (left: int(n),root: !Buf,index: int,remove: bool,contents: string,acc: int): int =
   if left = 0 then acc else let
     val path=depth_path(root,index)

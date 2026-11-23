@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "os/fs.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"

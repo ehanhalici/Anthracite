@@ -1,5 +1,5 @@
 #include "data_text/arabic/marks/arabic_marks_internal.hats"
-#include "data_text/unicode/buf_slot.hats"
+#include "data_text/private/buf_slot.hats"
 staload "data_text/normalization/normalization_errors.sats"
 fun finished(source: ScalarText,ok: bool,count: int): ArabicMarkResult =
   if ok then ArabicMarksReady(source) else let val ()=scalar_dispose(source) in ArabicMarksRejected(NormInternal(count)) end

@@ -1,4 +1,5 @@
 #include "script_compile_internal.hats"
+staload "os/fs_buf.sats"
 (* Row i of the c-row table is words 4i..4i+3; the table was grown to 16c bytes first. *)
 fun offsets{n,c,i:nat | 16*c <= n; i <= c} .<c-i>. (rows: !BufN(n),count: int(c),index: int(i),total: int): int =
   if index < count then let val size = bufn_get32(rows,4*index+3)

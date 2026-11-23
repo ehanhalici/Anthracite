@@ -10,7 +10,7 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_bracket_pairs.sats"
-#include "data_text/unicode/buf_slot.hats"
+#include "data_text/private/buf_slot.hats"
 
 (* The open-bracket stack holds at most 63 entries of two words: 504 bytes. *)
 stadef BRACKET_STACK_BYTES = 504

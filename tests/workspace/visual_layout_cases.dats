@@ -1,3 +1,4 @@
+staload "os/fs_buf.sats"
 #include "font/native/ownership/font_native_test.hats"
 staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"

@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "os/fs_buf.sats"
 staload "os/fs.sats"
 staload "os/selftest_fixture.sats"
 

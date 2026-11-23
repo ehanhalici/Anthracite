@@ -7,6 +7,7 @@ staload "data_ast/document/doc.sats"
 staload "ui_workspace/embed/embedded_doc.sats"
 staload "os/fs.sats"
 staload "mem.sats"
+staload "os/fs_buf.sats"
 macdef EMBED_SOURCE_PATH_BYTES = 512
 implement embedded_source_stamp(path) = let
   val buffer=buf_make(EMBED_SOURCE_PATH_BYTES)
