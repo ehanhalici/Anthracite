@@ -136,6 +136,7 @@ in if ige(n,VISUAL_ROW_MAX_COUNT) then false else append(rows,row) end
    The rows are read from the data table with the same parsed-index read as visual_rows_at;
    a probe outside the table (impossible inside [0, n)) ends the search with a miss. *)
 fun search{n:nat} .<n>. (left: int(n),rows: !VisualRows,x: int,lo: int,hi: int): @(bool,int) =
+  (* clamp: the row index below the first row stays at row 0 (lo - 1 would be negative) *)
   if left = 0 then @(true,imax(0,isub(lo,1))) else if ige(lo,hi) then @(true,imax(0,isub(lo,1))) else let
     val mid=iadd(lo,idiv(isub(hi,lo),2)) val @(ok,row)=visual_rows_at(rows,mid)
   in if not(ok) then @(false,0) else if ile(row.start,x) then search(left-1,rows,x,iadd(mid,1),hi) else search(left-1,rows,x,lo,mid) end
