@@ -1,7 +1,9 @@
 # Incremental ATS -> C step. Each output depends only on the files that its own
-# source really reads (staload/#include closure from `patsopt --depgen`), not on
-# every interface in the tree. The depfile is rewritten on each run, so a new
-# #include is picked up the next time the source is regenerated.
+# source really reads: the full transitive staload/#include closure written by
+# tools/depgen/ats_depfile.py. (`patsopt --depgen` lists only the files a source
+# names itself, so a .sats changed two levels down left the C stale.) The depfile
+# is rewritten on each run, so a new #include is picked up the next time the
+# source is regenerated.
 #
 #   anthracite_ats_compile(<output.c> <source.dats>
 #     [TYPECHECK] [INCLUDES dir...] [OPTIONS opt...] [DEPENDS file...] [COMMENT text])
@@ -15,7 +17,10 @@ function(anthracite_ats_compile OUTPUT SOURCE)
   if(ARG_TYPECHECK)
     set(typecheck COMMAND patsopt -tc ${include_flags} -d "${SOURCE}")
   endif()
-  list(JOIN include_flags " " depgen_flags)
+  set(depfile_includes "")
+  foreach(directory IN LISTS ARG_INCLUDES)
+    string(APPEND depfile_includes " '${directory}'")
+  endforeach()
   set(depfile "${OUTPUT}.d")
   if(NOT ARG_COMMENT)
     set(ARG_COMMENT "[ATS] ${SOURCE}")
@@ -24,7 +29,7 @@ function(anthracite_ats_compile OUTPUT SOURCE)
     OUTPUT "${OUTPUT}"
     ${typecheck}
     COMMAND patsopt ${ARG_OPTIONS} ${include_flags} -o "${OUTPUT}" -d "${SOURCE}"
-    COMMAND sh -c "patsopt --depgen ${depgen_flags} -d '${SOURCE}' | sed 's|^[^:]*:|${OUTPUT}:|' > '${depfile}'"
+    COMMAND sh -c "python3 '${CMAKE_SOURCE_DIR}/tools/depgen/ats_depfile.py' '${OUTPUT}' '${SOURCE}'${depfile_includes} > '${depfile}'"
     DEPENDS "${SOURCE}" ${ARG_DEPENDS}
     DEPFILE "${depfile}"
     COMMENT "${ARG_COMMENT}"
