@@ -25,17 +25,22 @@ fun edges {n:nat} .<n>. (
   val () = mapping_edge(draft,graph,parent,mapped)
 in edges(n-1,draft,graph,parent,iadd(mapped,1)) end
 
-fun build_row(draft: !NormalizationDraft, graph: !NormalizationGraph, i: int): void = let
+(* false: the row's stored mapping count is negative (not a draft the source parser makes). *)
+fun build_row(draft: !NormalizationDraft, graph: !NormalizationGraph, i: int): bool = let
   val row = normalization_draft_row(draft,i)
   val () = normalization_draft_update(draft,i,normalization_graph_initial(row))
-  val () = edges(airlock_nat(row.count),draft,graph,i,row.offset)
-in if igt(norm_graph_pending(graph,i),0) then () else let
-    val final = normalization_graph_finish(normalization_draft_row(draft,i))
-    val () = normalization_draft_update(draft,i,final)
-  in norm_graph_push(graph,i) end end
+  val count = airlock_int(row.count)
+in if count < 0 then false else let
+    val () = edges(count,draft,graph,i,row.offset)
+  in if igt(norm_graph_pending(graph,i),0) then true else let
+      val final = normalization_graph_finish(normalization_draft_row(draft,i))
+      val () = normalization_draft_update(draft,i,final)
+      val () = norm_graph_push(graph,i)
+    in true end end end
 
-fun build {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, graph: !NormalizationGraph, i: int): void =
-  if n = 0 then () else let val () = build_row(draft,graph,i) in build(n-1,draft,graph,iadd(i,1)) end
+fun build {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, graph: !NormalizationGraph, i: int): bool =
+  if n = 0 then true else
+    (if build_row(draft,graph,i) then build(n-1,draft,graph,iadd(i,1)) else false)
 
 fun propagate_edge(draft: !NormalizationDraft, graph: !NormalizationGraph, edge: int, value: NormalizationRow): void = let
   val parent = norm_graph_target(graph,edge)
@@ -58,7 +63,7 @@ fun queue {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, graph: !Normaliz
 in if ilt(node,0) then true else if n = 0 then false else let
     val value = normalization_draft_row(draft,node)
     val edge = norm_graph_head(graph,node)
-    val settled = propagate(airlock_nat(iadd(normalization_draft_mappings(draft),1)),draft,graph,edge,value)
+    val settled = propagate(normalization_draft_mappings(draft)+1,draft,graph,edge,value)
   in if settled then queue(n-1,draft,graph) else false end end
 
 fun lengths_valid {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, i: int): bool =
@@ -69,8 +74,8 @@ fun lengths_valid {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, i: int):
 implement normalization_draft_graph(draft) = let
   val n = normalization_draft_count(draft)
   val graph = norm_graph_make(n,normalization_draft_mappings(draft))
-  val () = build(airlock_nat(n),draft,graph,0)
-  val queued = queue(airlock_nat(iadd(n,1)),draft,graph)
-  val complete = queued andalso norm_graph_valid(graph) andalso ieq(norm_graph_processed(graph),n) andalso lengths_valid(airlock_nat(n),draft,0)
+  val built = build(n,draft,graph,0)
+  val queued = built andalso queue(n+1,draft,graph)
+  val complete = queued andalso norm_graph_valid(graph) andalso ieq(norm_graph_processed(graph),n) andalso lengths_valid(n,draft,0)
   val () = norm_graph_dispose(graph)
 in complete andalso normalization_draft_valid(draft) end

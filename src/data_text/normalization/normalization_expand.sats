@@ -9,4 +9,4 @@ fun normalization_expansion_action(kind: DecompositionKind, scope: Decomposition
    expansion is rejected (stack, fuel or output columns exceeded). *)
 fun normalization_expand_scalar{t,c,sw:nat | 4*sw <= c; 1 <= sw}(
   data: !NormalizationData, scope: DecompositionScope, cp: int, span: SourceSpan,
-  cols: !ScalarCols(t), t: int(t), stack: !BufN(c), sw: int(sw), output: int): int
+  cols: !ScalarCols(t), t: int(t), stack: !BufN(c), sw: int(sw), output: int): [r:int | r >= ~1] int(r)

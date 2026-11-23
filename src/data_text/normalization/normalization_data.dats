@@ -9,6 +9,7 @@ staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_data.sats"
+#include "foundation/nat_ix.hats"
 
 #include "data_text/normalization/normalization_table_words.hats"
 fun dense_word{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{s:nat | s < UNICODE_DENSE_SCALARS}(
@@ -36,7 +37,7 @@ in if s >= 0 then (if s < UNICODE_DENSE_SCALARS then dense_row(b,r,m,p,s) else r
 (* Pairs are sorted by (left, right). *)
 fun pair_search{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{low,high:nat | low <= high; high <= p} .<high-low>. (
   b: !BufN(c), r: int(r), m: int(m), p: int(p), left: int, right: int, low: int(low), high: int(high)
-): int = if low >= high then ~1 else let
+): [r:int | r >= ~1] int(r) = if low >= high then ~1 else let
     val mid = low + (high - low) / 2
   in let
       val first = pair_word(b,r,m,p,mid,0) val second = pair_word(b,r,m,p,mid,1)
@@ -44,7 +45,7 @@ fun pair_search{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{low,high:nat | low <= hi
       val larger = igt(left,first) orelse (ieq(left,first) andalso igt(right,second))
     in if smaller then pair_search(b,r,m,p,left,right,low,mid)
       else if larger then pair_search(b,r,m,p,left,right,mid + 1,high)
-      else pair_word(b,r,m,p,mid,2) end end
+      else let val w = airlock_int(pair_word(b,r,m,p,mid,2)) in if w >= 0 then w else ~1 end end end
 
 (* ---- load: dense row index after the validated words ---- *)
 fun dense_clear{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
@@ -57,22 +58,36 @@ fun dense_rows{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{i:nat | i <= r} .<r-i>. (
   if i >= r then () else let val s = airlock_int(row_field(b,r,m,p,i,0)) in
     if s < 0 then () else if s >= UNICODE_DENSE_SCALARS then ()
     else let val () = bufn_set32(b, 8 + 9*r + m + 3*p + s, i) in dense_rows(b,r,m,p,i + 1) end end
-fun grown(b0: Buf, words: int): Buf = let
-  var b: Buf = b0 val bytes = imul(words,WORD32_BYTES)
-  val () = buf_extend(b, airlock_nat(bytes))
+(* Room for the dense row index after the table's words: its byte length, rounded down to
+   whole words, plus one word per dense scalar. *)
+fun grown(b0: Buf): Buf = let
+  val indexed = buf_index_open(b0)
+  val len = bufn_len(indexed)
+  var b: Buf = buf_index_close(indexed)
+  val () = buf_extend(b, 4*(len/4) + 4*UNICODE_DENSE_SCALARS)
 in b end
 fun indexed{c,r,m,p:nat}(b: BufN(c), header: NormalizationHeader, r: int(r), m: int(m), p: int(p)): NormalizationLoad =
   if bufn_capacity(b) >= 4*(8 + 9*r + m + 3*p + UNICODE_DENSE_SCALARS) then let
     val () = dense_clear(b,r,m,p,0) val () = dense_rows(b,r,m,p,0)
   in NormalizationLoaded(NormalizationData(b,header,r,m,p)) end
   else let val () = bufn_free(b) in NormalizationRejected(NormLength()) end
-implement normalization_data_open(bytes,header) = let
-  val r = airlock_nat(header.rows) val m = airlock_nat(header.mappings) val p = airlock_nat(header.pairs)
-  val words = iadd(idiv(buf_len(bytes),WORD32_BYTES),UNICODE_DENSE_SCALARS)
-in indexed(buf_index_open(grown(bytes,words)),header,r,m,p) end
+(* A negative header count is not a table: rejected, never clamped to 0. *)
+fun header_rejected(bytes: Buf): NormalizationLoad = let
+  val () = buf_free(bytes)
+in NormalizationRejected(NormHeader()) end
+implement normalization_data_open(bytes,header) =
+  case+ nat_ix(header.rows) of
+  | ~None_vt() => header_rejected(bytes)
+  | ~Some_vt(r) => (case+ nat_ix(header.mappings) of
+    | ~None_vt() => header_rejected(bytes)
+    | ~Some_vt(m) => (case+ nat_ix(header.pairs) of
+      | ~None_vt() => header_rejected(bytes)
+      | ~Some_vt(p) => indexed(buf_index_open(grown(bytes)),header,r,m,p)))
 
 (* ---- lookups ---- *)
 implement normalization_header(data) = let val+ NormalizationData(_,header,_,_,_) = data in header end
+implement normalization_row_total(data) = let val+ NormalizationData(_,_,r,_,_) = data in r end
+implement normalization_pair_total(data) = let val+ NormalizationData(_,_,_,_,p) = data in p end
 
 fun dense_match{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
   b: !BufN(c), r: int(r), m: int(m), p: int(p), s: int(s)): bool =

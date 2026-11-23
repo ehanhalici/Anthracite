@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/unicode/unicode_sort.sats"
@@ -19,7 +18,7 @@ fun pair_count {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, i: int, tot
   in pair_count(n-1,draft,iadd(i,1),next) end
 
 implement normalization_draft_pair_count(draft) =
-  pair_count(airlock_nat(normalization_draft_count(draft)),draft,0,0)
+  pair_count(normalization_draft_count(draft),draft,0,0)
 
 (* The output holds 12 bytes for every draft row, so the t-th composable row
    (t <= i < n) is stored at a proven offset; the result is the pair count. *)
@@ -35,7 +34,7 @@ in if composable(row) then let
   else emit(n,draft,output,i+1,t) end
 
 implement normalization_draft_pairs(draft) = let
-  val n = airlock_nat(normalization_draft_count(draft))
+  val n = normalization_draft_count(draft)
   val output = bufn_make(12*n+4)
   val count = emit(n,draft,output,0,0)
 in if unicode_rows_sort(output,count,3,1) then (if unicode_rows_sort(output,count,3,0) then DraftPairs(output,count)

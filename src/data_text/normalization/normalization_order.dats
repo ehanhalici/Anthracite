@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
@@ -29,9 +28,8 @@ fun order_all{n,c,p,s:nat | n <= c; s <= n} .<n-s>. (
     then normalization_order_segment(cols,classes,permutation,counters,s,f-s) else false)
 in if sorted then order_all(n,cols,classes,permutation,counters,f) else false end
 
-fun sort_needed{n,c:nat | n <= c}(n: int(n), cols: !ScalarCols(n), classes: !BufN(c), maximum: int): bool =
-  if ieq(maximum,0) then true else let
-    val mx = airlock_nat(maximum)
+fun sort_needed{n,c,mx:nat | n <= c}(n: int(n), cols: !ScalarCols(n), classes: !BufN(c), mx: int(mx)): bool =
+  if mx = 0 then true else let
     val permutation = bufn_make(4*mx+4)
     val counters = bufn_make(1024)
     val sorted = order_all(n,cols,classes,permutation,counters,0)

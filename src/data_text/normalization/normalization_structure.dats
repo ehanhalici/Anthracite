@@ -8,6 +8,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_validation.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_row.sats"
+#include "foundation/nat_ix.hats"
 
 #include "data_text/normalization/normalization_table_words.hats"
 
@@ -46,5 +47,12 @@ fun sized{c,r,m,p:nat}(b: !BufN(c), h: NormalizationHeader, r: int(r), m: int(m)
     ieq(rows(b,r,m,p,h,0,~1,0),h.mappings) andalso mappings(b,r,m,p,0)
   else false
 
+(* A negative header count is not a table: invalid, never clamped to 0. *)
 implement normalization_structure_valid(bytes,h) =
-  sized(bytes,h,airlock_nat(h.rows),airlock_nat(h.mappings),airlock_nat(h.pairs))
+  case+ nat_ix(h.rows) of
+  | ~None_vt() => false
+  | ~Some_vt(r) => (case+ nat_ix(h.mappings) of
+    | ~None_vt() => false
+    | ~Some_vt(m) => (case+ nat_ix(h.pairs) of
+      | ~None_vt() => false
+      | ~Some_vt(p) => sized(bytes,h,r,m,p)))

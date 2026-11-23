@@ -30,7 +30,7 @@ implement normalization_hangul_parts(cp) =
     val vowel = iadd(HANGUL_VOWEL_BASE,idiv(imod(index,HANGUL_SYLLABLES_PER_LEADING),HANGUL_TRAILING_COUNT))
   in @{first=leading,second=vowel,third=iadd(HANGUL_TRAILING_BASE,trailing),count=(if ieq(trailing,0) then 2 else 3)} end
 
-implement normalization_hangul_compose(left,right) =
+fun compose_value(left: int, right: int): int =
   if ige(left,HANGUL_LEADING_BASE) andalso ilt(left,HANGUL_LEADING_LIMIT)
     andalso ige(right,HANGUL_VOWEL_BASE) andalso ilt(right,HANGUL_VOWEL_LIMIT) then
     iadd(HANGUL_SYLLABLE_BASE,imul(iadd(imul(isub(left,HANGUL_LEADING_BASE),HANGUL_VOWEL_COUNT),
@@ -39,6 +39,10 @@ implement normalization_hangul_compose(left,right) =
     andalso igt(right,HANGUL_TRAILING_BASE) andalso ilt(right,HANGUL_TRAILING_LIMIT)
     then iadd(left,isub(right,HANGUL_TRAILING_BASE))
   else ~1
+
+implement normalization_hangul_compose(left,right) = let
+  val v = airlock_int(compose_value(left,right))
+in if v >= 0 then v else ~1 end
 
 implement normalization_leaf_info(cp) = let
   val parts = normalization_hangul_parts(cp)
