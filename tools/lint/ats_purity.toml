@@ -244,7 +244,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [runtime_index_checks]
 "src/data_ast/document/private/doc/count_edit.hats" = 1
 "src/data_ast/document/private/doc/folds_apply_edit.hats" = 1
-"src/data_ast/layout/visual_rows_storage.dats" = 2
 "src/data_text/bidi/bidi_buffer.dats" = 1
 "src/data_text/bidi/bidi_document_storage.dats" = 1
 "src/data_text/bidi/bidi_line_order.dats" = 1
