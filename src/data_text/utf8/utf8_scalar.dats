@@ -5,15 +5,16 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
+#include "foundation/checked_ix.hats"
 
 implement scalar_count(text) = let val+ ScalarText(values,starts,ends,count,errors)=text in count end
 implement scalar_errors(text) = let val+ ScalarText(values,starts,ends,count,errors)=text in errors end
 implement scalar_value_at(text,index) = let val+ ScalarText(values,starts,ends,count,errors)=text in
-  bufn_get32(values,index) end
+  checked_nat("scalar_value_at", bufn_get32(values,index)) end
 implement scalar_start_at(text,index) = let val+ ScalarText(values,starts,ends,count,errors)=text in
-  bufn_get32(starts,index) end
+  checked_nat("scalar_start_at", bufn_get32(starts,index)) end
 implement scalar_end_at(text,index) = let val+ ScalarText(values,starts,ends,count,errors)=text in
-  bufn_get32(ends,index) end
+  checked_nat("scalar_end_at", bufn_get32(ends,index)) end
 implement scalar_put_at(text,index,value,start,finish) = let
   val+ ScalarText(values,starts,ends,count,errors)=text
   val ()=bufn_set32(values,index,value)

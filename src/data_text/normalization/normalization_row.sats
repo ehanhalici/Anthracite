@@ -1,7 +1,7 @@
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
 fun normalization_kind_of(code: int): DecompositionKind
-fun normalization_kind_code(kind: DecompositionKind): int
+fun normalization_kind_code(kind: DecompositionKind): [c:nat | c <= 2] int(c)
 fun normalization_has_mapping(kind: DecompositionKind): bool
 fun normalization_is_canonical(kind: DecompositionKind): bool
 (* A row occupies NORMALIZATION_ROW_WORDS (9) consecutive words from word w; the

@@ -13,8 +13,10 @@ vtypedef BidiDocument = [n:nat] BidiDocumentOf(n)
 fun bidi_document_blank{n:nat}(count: int(n)): BidiDocumentOf(n)
 fun bidi_document_store_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i), level: int, base: int, paragraph_end: int): void
 fun bidi_document_level_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i)): [l:nat | l < 256] int(l)
-fun bidi_document_base_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i)): int
-fun bidi_document_paragraph_end_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i)): int
+fun bidi_document_base_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i)): BidiLevel
+(* The end of the paragraph holding scalar i: a stored word, read through a checked reader so it is at most n
+   (a larger word is logged and read as n). *)
+fun bidi_document_paragraph_end_at{n:nat}{i:nat | i < n}(document: !BidiDocumentOf(n), i: int(i)): [e:nat | e <= n] int(e)
 (* The document of a text of k scalars has k entries. *)
 datavtype BidiDocumentBuilt(k:int) = {k:nat} DocumentBuilt(k) of BidiDocumentOf(k) | DocumentRejected(k) of ()
 fun bidi_document_make{k:nat}(map: !PropertyMap(2), text: !ScalarTextOf(k), brackets: !BidiBrackets, direction: ParagraphDirection): BidiDocumentBuilt(k)

@@ -40,8 +40,8 @@ implement bidi_status_pop_isolate(status) = pop_through(status)
 
 implement bidi_new_level(status,direction) = let val level = bidi_status_level(status) in
   case+ direction of
-  | EmbedLeft() => iadd(level,isub(2,imod(level,2)))
-  | EmbedRight() => iadd(level,iadd(1,imod(level,2))) end
+  | EmbedLeft() => if ieq(imod(level,2),0) then level + 2 else level + 1
+  | EmbedRight() => if ieq(imod(level,2),0) then level + 1 else level + 2 end
 
 implement bidi_override_class(status,original) = case+ bidi_status_override(status) of
   | OverrideNone() => original | OverrideLeft() => BL() | OverrideRight() => BR()

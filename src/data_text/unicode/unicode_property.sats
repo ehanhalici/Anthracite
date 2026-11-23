@@ -21,12 +21,16 @@ macdef PROPERTY_MAGIC = 1096110160
 macdef PROPERTY_VERSION = 180000
 macdef UNICODE_SCALAR_LIMIT = 1114112
 
-fun property_domain_code{kind:int}(domain: PropertyDomain(kind)): int
-fun property_domain_max{kind:int}(domain: PropertyDomain(kind)): int
+(* The domain's own index: the serialized code of the table. *)
+fun property_domain_code{kind:int}(domain: PropertyDomain(kind)): int(kind)
+(* The largest value a table of this domain may hold. *)
+fun property_domain_max{kind:int}(domain: PropertyDomain(kind)): [m:nat] int(m)
 fun property_serialized_value_valid{kind:int}(domain: PropertyDomain(kind),value: int): bool
 fun property_load{kind:int}(path: string, domain: PropertyDomain(kind)): PropertyLoad(kind)
 fun property_parse{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): PropertyLoad(kind)
-fun property_value{kind:int}(map: !PropertyMap(kind), cp: int): int
+(* The stored value of cp (0 for a scalar in no range); a negative stored word is logged and read as 0,
+   the loader having rejected it. *)
+fun property_value{kind:int}(map: !PropertyMap(kind), cp: int): [v:nat] int(v)
 (* Contract check: dense entries equal the binary search for every dense scalar. *)
 fun property_dense_match{kind:int}(map: !PropertyMap(kind)): bool
 fun property_dispose{kind:int}(map: PropertyMap(kind)): void

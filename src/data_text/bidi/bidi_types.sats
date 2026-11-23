@@ -14,11 +14,17 @@ datatype ParagraphDirection = AutoLtr | AutoRtl | ForceLtr | ForceRtl
    column is a typed column of n entries: each is ~1 (none) or a position below
    n, validated where it is written, so a read needs no check. *)
 typedef PosOf(n:int) = [k:int | ~1 <= k; k < n] int(k)
+(* An embedding level as stored: the level columns are bytes or checked words, so below 256. *)
+typedef BidiLevel = [l:nat | l < 256] int(l)
+(* The paragraph (base) level: 0 or 1. *)
+typedef BidiBase = [l:nat | l <= 1] int(l)
+(* The level of a directional status entry: at most the maximum explicit depth 125. *)
+typedef BidiDepth = [l:nat | l <= 125] int(l)
 datavtype BidiWorkOf(n:int) = {a,b,c:nat | n <= a; n <= b; n <= c}
-  BidiWork(n) of (BufN(a), BufN(b), BufN(c), arrayptr(PosOf(n), n), int(n), int)
+  BidiWork(n) of (BufN(a), BufN(b), BufN(c), arrayptr(PosOf(n), n), int(n), [s:nat] int(s))
 vtypedef BidiWork = [n:nat] BidiWorkOf(n)
 fun bidi_class_of(code: int): BidiClass
-fun bidi_class_code(kind: BidiClass): int
+fun bidi_class_code(kind: BidiClass): [c:nat | c <= 22] int(c)
 (* None for a code outside 0..3: the caller owns the rejection. *)
 fun bidi_direction_of(code: int): Option_vt(ParagraphDirection)
 fun bidi_class_is_strong(kind: BidiClass): bool
@@ -34,16 +40,17 @@ fun bidi_make(map: !PropertyMap(2), text: !ScalarText): BidiWork
 datavtype BidiWorkMade(n:int) = {n:nat} WorkMade(n) of BidiWorkOf(n) | WorkRejected(n) of ()
 fun bidi_make_range{k:nat}{s,f:int}(map: !PropertyMap(2), text: !ScalarTextOf(k), start: int(s), finish: int(f)): BidiWorkMade(f-s)
 fun bidi_count{n:nat}(work: !BidiWorkOf(n)): int(n)
-fun bidi_source_index{n:nat}(work: !BidiWorkOf(n), i: int): int
+(* The scalar index in the whole text of position i of the work (the work's first scalar plus i). *)
+fun bidi_source_index{n,i:nat}(work: !BidiWorkOf(n), i: int(i)): [s:nat] int(s)
 (* Accessors at a position proven below n: no run-time check. *)
 fun bidi_original_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): BidiClass
 fun bidi_current_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): BidiClass
 fun bidi_set_class_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i), kind: BidiClass): void
-fun bidi_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): int
+fun bidi_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): BidiLevel
 fun bidi_set_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i), level: int): void
 fun bidi_match_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): PosOf(n)
 fun bidi_set_match_at{n:nat}{l,r:nat | l < n; r < n}(work: !BidiWorkOf(n), left: int(l), right: int(r)): void
 fun bidi_dispose(work: BidiWork): void
 fun bidi_match_isolates{n:nat}(work: !BidiWorkOf(n)): void
-fun bidi_paragraph_level{n:nat}(work: !BidiWorkOf(n), direction: ParagraphDirection): int
-fun bidi_first_strong_level{n,f,s:nat | f <= n}(work: !BidiWorkOf(n), start: int(s), finish: int(f)): int
+fun bidi_paragraph_level{n:nat}(work: !BidiWorkOf(n), direction: ParagraphDirection): BidiBase
+fun bidi_first_strong_level{n,f,s:nat | f <= n}(work: !BidiWorkOf(n), start: int(s), finish: int(f)): BidiBase

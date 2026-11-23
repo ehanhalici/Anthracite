@@ -13,9 +13,9 @@ staload "data_text/normalization/normalization_data.sats"
 fun expanded_size(row: NormalizationRow, scope: DecompositionScope): int = case+ scope of
   | CanonicalScope() => row.canonical | CompatibilityScope() => row.compatibility
 
-fun count {k,n,i:nat | i+n <= k} .<n>. (
-  n: int(n), data: !NormalizationData, text: !ScalarTextOf(k), scope: DecompositionScope, i: int(i), total: int
-): int = if n = 0 then total else let
+fun count {k,n,i:nat | i+n <= k}{t:int | t >= ~1} .<n>. (
+  n: int(n), data: !NormalizationData, text: !ScalarTextOf(k), scope: DecompositionScope, i: int(i), total: int(t)
+): [c:int | c >= ~1] int(c) = if n = 0 then total else let
   val row = normalization_info(data,scalar_value_at(text,i))
   val next = normalization_count_sum(total,expanded_size(row,scope))
 in count(n-1,data,text,scope,i+1,next) end

@@ -10,10 +10,10 @@ implement utf8_unit_of{o}{m}(step) =
   else @{cp=UNICODE_REPLACEMENT_SCALAR,next=step.next,errors=1}
 
 (* Every step advances past the offset and stays within the length: l - o is the metric. *)
-fun measure {l,o,c:nat | o <= l} .<l-o>. (
-  length: int(l),source: !Buf,offset: int(o),count: int(c),errors: int
+fun measure {l,o,c,e:nat | o <= l; e <= c} .<l-o>. (
+  length: int(l),source: !Buf,offset: int(o),count: int(c),errors: int(e)
 ): Utf8Measure =
   if offset >= length then @{count=count,errors=errors} else let
     val item=utf8_unit_of{o}{l}(utf8_advance(source,length,offset))
-  in measure(length,source,item.next,count+1,iadd(errors,item.errors)) end
+  in measure(length,source,item.next,count+1,errors+item.errors) end
 implement utf8_measure(source,length) = measure(length,source,0,0,0)

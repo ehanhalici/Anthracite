@@ -12,10 +12,10 @@ staload "data_text/normalization/normalization_pairs.sats"
 fun composable(row: NormalizationRow): bool =
   normalization_is_canonical(row.kind) andalso ieq(row.count,2) andalso not(row.excluded)
 
-fun pair_count {n:nat} .<n>. (n: int(n), draft: !NormalizationDraft, i: int, total: int): int =
-  if n = 0 then total else let
-    val next = iadd(total,if composable(normalization_draft_row(draft,i)) then 1 else 0)
-  in pair_count(n-1,draft,iadd(i,1),next) end
+fun pair_count {n,t:nat} .<n>. (n: int(n), draft: !NormalizationDraft, i: int, total: int(t)): [p:nat] int(p) =
+  if n = 0 then total
+  else if composable(normalization_draft_row(draft,i)) then pair_count(n-1,draft,iadd(i,1),total+1)
+  else pair_count(n-1,draft,iadd(i,1),total)
 
 implement normalization_draft_pair_count(draft) =
   pair_count(normalization_draft_count(draft),draft,0,0)

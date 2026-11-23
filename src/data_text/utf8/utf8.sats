@@ -25,7 +25,7 @@ fun utf8_window_advance{a:int | 1 <= a; a <= 4}{o:nat}(window: Utf8WindowOf(a),o
    of every column holds 4*n bytes, so scalar i < n is a proven offset. The
    constructors establish that once; ScalarText hides n for code that only passes it around. *)
 datavtype ScalarTextOf(n:int) =
-  | {a,b,c:nat | 0 <= n; 4*n <= a; 4*n <= b; 4*n <= c} ScalarText of (BufN(a),BufN(b),BufN(c),int(n),int)
+  | {a,b,c:nat | 0 <= n; 4*n <= a; 4*n <= b; 4*n <= c} ScalarText of (BufN(a),BufN(b),BufN(c),int(n),[e:nat] int(e))
 vtypedef ScalarText = [n:nat] ScalarTextOf(n)
 datavtype DecodeResult =
   | DecodedText of ScalarText
@@ -42,10 +42,13 @@ fun utf8_advance{l,o:nat | o < l}(source: !Buf, limit: int(l), offset: int(o)): 
 macdef UTF8_DECODE_MAX_BYTES = 268435456
 fun text_decode(source: !Buf, length: int): DecodeResult
 fun scalar_count{n:nat}(text: !ScalarTextOf(n)): int(n)
-fun scalar_errors{n:nat}(text: !ScalarTextOf(n)): int
-fun scalar_value_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): int
-fun scalar_start_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): int
-fun scalar_end_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): int
+(* The malformed subparts counted while decoding (kept through composition, which can leave fewer scalars). *)
+fun scalar_errors{n:nat}(text: !ScalarTextOf(n)): [e:nat] int(e)
+(* The three columns are stored words read back through a checked reader: a negative word is logged
+   (event=int_range status=rejected) and read as 0, so the value / source offsets are naturals. *)
+fun scalar_value_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): [v:nat] int(v)
+fun scalar_start_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): [o:nat] int(o)
+fun scalar_end_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): [o:nat] int(o)
 (* Overwrite scalar i (value, source start, source end). *)
 fun scalar_put_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i), value: int, start: int, finish: int): void
 (* An index that comes from outside the text: @(true, x) when 0 <= index < count, @(false, 0)

@@ -42,7 +42,7 @@ fun explicit_command {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: &BidiS
   | OrdinaryCharacter() => let val () = apply_override(work,status,i) in counts end
 
 fun apply_all {w:nat}{m,i:nat | i+m <= w} .<m>. (
-  m: int(m), work: !BidiWorkOf(w), status: &BidiStatus >> _, counts: EmbeddingCounts, i: int(i), base: int
+  m: int(m), work: !BidiWorkOf(w), status: &BidiStatus >> _, counts: EmbeddingCounts, i: int(i), base: BidiBase
 ): void =
   if m = 0 then () else let
     val () = bidi_set_level_at(work,i,bidi_status_level(status))

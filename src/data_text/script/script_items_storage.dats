@@ -1,6 +1,6 @@
 #include "data_text/script/script_items_internal.hats"
 #include "data_text/private/buf_slot.hats"
-fun finish{m,n,k:nat}(w: ScriptItemsWorkspace(m,n,k),status: ScriptItemsStatus,count: int): ScriptItemsRead = let
+fun finish{m,n,k:nat}(w: ScriptItemsWorkspace(m,n,k),status: ScriptItemsStatus,count: [c:nat] int(c)): ScriptItemsRead = let
   val+ ~ScriptItemsWorkspace(output,bounds,stack,heads,candidates)=w
   val ()=bufn_free(bounds) and ()=bufn_free(stack) and ()=bufn_free(heads) and ()=bufn_free(candidates)
 in case+ status of | ScriptItemsReady() => ScriptItemsAccepted(ScriptItems(buf_index_close(output),count))

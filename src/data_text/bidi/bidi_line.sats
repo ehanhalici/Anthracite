@@ -12,7 +12,9 @@ fun bidi_line_order{w,f:nat | f <= w}(work: !BidiWorkOf(w), finish: int(f)): Bid
 (* L1 then L2 over the whole work. *)
 fun bidi_line_whole{w:nat}(work: !BidiWorkOf(w), base: int): BidiOrder
 fun bidi_order_count{t:nat}(order: !BidiOrderOf(t)): int(t)
-fun bidi_order_at{t:nat}{i:nat | i < t}(order: !BidiOrderOf(t), i: int(i)): int
+(* The document index of visual position i: the stored position plus the line offset, read through a checked
+   reader (the offset is set by bidi_order_shift, which cannot keep it a natural in the type). *)
+fun bidi_order_at{t:nat}{i:nat | i < t}(order: !BidiOrderOf(t), i: int(i)): [s:nat] int(s)
 (* The same for a position that is data: @(true, scalar) inside 0..t, @(false, 0) outside; the caller tests the flag. *)
 fun bidi_order_opt{t:nat}(order: !BidiOrderOf(t), i: int): @(bool, int)
 (* Adds the line's first scalar to every position: line-local to document indices. *)

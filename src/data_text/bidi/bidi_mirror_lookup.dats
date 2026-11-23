@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/checked_ix.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 fun search{c,n:nat | 8*n <= c}{low,high:nat | low <= high; high <= n} .<high-low>. (rows: !BufN(c), count: int(n), cp: int, low: int(low), high: int(high)): int =
@@ -15,8 +16,8 @@ fun search{c,n:nat | 8*n <= c}{low,high:nat | low <= high; high <= n} .<high-low
     else bufn_get32(rows, 2*mid + 1) end end
 
 implement bidi_mirror_codepoint(data,cp,level) =
-  if ieq(imod(level,2),0) then cp else let
+  if ieq(imod(level,2),0) then checked_nat("bidi_mirror_codepoint",cp) else let
     val+ BidiMirrors(rows,count) = data
-  in search(rows,count,cp,0,count) end
+  in checked_nat("bidi_mirror_codepoint",search(rows,count,cp,0,count)) end
 
 implement bidi_mirrors_dispose(data) = let val+ ~BidiMirrors(rows,count) = data in bufn_free(rows) end

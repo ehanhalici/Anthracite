@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/checked_ix.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
@@ -23,7 +24,7 @@ implement bidi_document_base_at(document,i) = let
 in bufn_get(bases,i) end
 implement bidi_document_paragraph_end_at(document,i) = let
   val+ BidiDocument(levels,bases,ends,n) = document
-in bufn_get32(ends,i) end
+in checked_upto("bidi_document_paragraph_end_at",bufn_get32(ends,i),n) end
 implement bidi_document_store_at(document,i,level,base,finish) = let
   val+ BidiDocument(levels,bases,ends,n) = document
   val () = bufn_set(levels,i,level)

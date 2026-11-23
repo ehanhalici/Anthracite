@@ -5,7 +5,7 @@ staload "data_text/bidi/bidi_types.sats"
    is a position below w proven where the run sequence is built, so reading
    slot i < n needs no check. The column holds c >= n entries. *)
 datavtype BidiSequenceOf(n:int, w:int) = {c:nat | n <= c}
-  BidiSequence(n, w) of (arrayptr(Ix(w), c), int(n), BidiClass, BidiClass, int)
+  BidiSequence(n, w) of (arrayptr(Ix(w), c), int(n), BidiClass, BidiClass, BidiLevel)
 vtypedef BidiSequence = [n,w:nat] BidiSequenceOf(n,w)
 (* Only the active logical indices of one isolating run sequence. *)
 fun bidi_sequence_count{w,n:nat}(seq: !BidiSequenceOf(n,w)): int(n)
@@ -13,7 +13,7 @@ fun bidi_sequence_count{w,n:nat}(seq: !BidiSequenceOf(n,w)): int(n)
 fun bidi_sequence_index{w,n:nat}{i:nat | i < n}(seq: !BidiSequenceOf(n,w), i: int(i)): Ix(w)
 fun bidi_sequence_sos{w,n:nat}(seq: !BidiSequenceOf(n,w)): BidiClass
 fun bidi_sequence_eos{w,n:nat}(seq: !BidiSequenceOf(n,w)): BidiClass
-fun bidi_sequence_level{w,n:nat}(seq: !BidiSequenceOf(n,w)): int
+fun bidi_sequence_level{w,n:nat}(seq: !BidiSequenceOf(n,w)): BidiLevel
 fun bidi_sequence_class{w,n:nat}{i:nat | i < n}(work: !BidiWorkOf(w), seq: !BidiSequenceOf(n,w), i: int(i)): BidiClass
 fun bidi_sequence_set{w,n:nat}{i:nat | i < n}(work: !BidiWorkOf(w), seq: !BidiSequenceOf(n,w), i: int(i), kind: BidiClass): void
 fun bidi_sequence_dispose(seq: BidiSequence): void

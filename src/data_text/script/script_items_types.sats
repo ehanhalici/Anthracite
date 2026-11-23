@@ -5,7 +5,7 @@ staload "data_text/script/script_types.sats"
 macdef SCRIPT_ITEMS_ALLOCATION_LIMIT = 268435456
 macdef SCRIPT_ITEMS_WORK_BUDGET = 268435456
 datatype ScriptItemsStatus = ScriptItemsReady | ScriptItemsCapacity
-datavtype ScriptItems = ScriptItems of (Buf,int)
+datavtype ScriptItems = ScriptItems of (Buf,[n:nat] int(n))
 datavtype ScriptItemsRead = ScriptItemsAccepted of ScriptItems | ScriptItemsRejected of ScriptItemsStatus
 (* A single owner per operation; no per-scalar/cluster/punctuation allocation.
    m scalars, n bracket rows, k candidate slots: the capacities are static, so

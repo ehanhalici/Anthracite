@@ -5,7 +5,8 @@ staload "data_text/normalization/normalization_types.sats"
 datavtype NormalizationExpansion = ExpandedText of NormalText(0) | ExpansionRejected of NormalizationError
 datavtype NormalizationOrdered = OrderedText of NormalText(1) | OrderRejected of NormalizationError
 datavtype NormalizationResult = NormalizedText of ScalarText | CannotNormalize of NormalizationError
-fun normalization_expanded_count(data: !NormalizationData, text: !ScalarText, scope: DecompositionScope): int
+(* The scalars of the expansion, or ~1 when the sum passes the allocation cap or the range is not a range of the text. *)
+fun normalization_expanded_count(data: !NormalizationData, text: !ScalarText, scope: DecompositionScope): [c:int | c >= ~1] int(c)
 fun normalization_decompose(data: !NormalizationData, text: !ScalarText, scope: DecompositionScope): NormalizationExpansion
 fun normalization_order(data: !NormalizationData, text: NormalText(0)): NormalizationOrdered
 fun normalization_compose(data: !NormalizationData, text: NormalText(1)): ScalarText
@@ -16,4 +17,4 @@ fun normalization_apply(data: !NormalizationData, text: !ScalarText, form: Norma
    Original byte spans and the source's aggregate decode-error count survive. *)
 fun normalization_apply_range(data: !NormalizationData,text: !ScalarText,start: int,finish: int,form: NormalizationForm): NormalizationResult
 fun normalization_decompose_range(data: !NormalizationData,text: !ScalarText,start: int,finish: int,scope: DecompositionScope): NormalizationExpansion
-fun normalization_expanded_count_range(data: !NormalizationData,text: !ScalarText,start: int,finish: int,scope: DecompositionScope): int
+fun normalization_expanded_count_range(data: !NormalizationData,text: !ScalarText,start: int,finish: int,scope: DecompositionScope): [c:int | c >= ~1] int(c)

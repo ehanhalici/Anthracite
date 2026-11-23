@@ -17,7 +17,8 @@ fun bidi_bracket_info(data: !BidiBrackets, cp: int): BracketInfo
 fun bidi_bracket_index(data: !BidiBrackets, cp: int): [i:int | i >= ~1] int(i)
 fun bidi_brackets_dispose(data: BidiBrackets): void
 fun bidi_bracket_kind_of(code: int): BracketKind
-fun bidi_bracket_kind_code(kind: BracketKind): int
+fun bidi_bracket_kind_code(kind: BracketKind): [c:nat | c <= 2] int(c)
 fun bidi_bracket_is_open(kind: BracketKind): bool
 fun bidi_bracket_is_close(kind: BracketKind): bool
-fun bidi_bracket_canonical(cp: int): int
+(* The canonical equivalent of a bracket scalar; a negative cp is no scalar and is logged and read as 0. *)
+fun bidi_bracket_canonical(cp: int): [r:nat] int(r)

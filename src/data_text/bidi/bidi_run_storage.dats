@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/checked_ix.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_runs.sats"
 #include "data_text/private/buf_slot.hats"
@@ -71,19 +72,19 @@ implement bidi_run_set_next{n}{i}{c}(runs,i,value) = let
 in arrayptr_set_at_gint<PosOf(n)>(links,i,v) end
 implement bidi_run_before(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-in bufn_get32(before,i) end
+in checked_upto("bidi_run_before",bufn_get32(before,i),255) end
 implement bidi_run_set_before(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
 in bufn_set32(before,i,value) end
 implement bidi_run_after(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-in bufn_get32(after,i) end
+in checked_upto("bidi_run_after",bufn_get32(after,i),255) end
 implement bidi_run_set_after(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
 in bufn_set32(after,i,value) end
 implement bidi_run_level(runs,i) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
-in bufn_get32(levels,i) end
+in checked_upto("bidi_run_level",bufn_get32(levels,i),255) end
 implement bidi_run_set_level(runs,i,value) = let
   val+ BidiRuns(active,mapping,starts,ends,links,incoming,before,after,levels,n) = runs
 in bufn_set32(levels,i,value) end
