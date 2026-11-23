@@ -39,10 +39,11 @@ When using 32-bit word operations on `Buf` in Anthracite:
   Keep LeakSanitizer findings distinct from balanced tracked-buffer tests (BUG-032).
 
 ## 4. Boundary Airlock & Recursion Fuel Discipline
-- `recursion_fuel_available` calls `abort()` at zero and is reserved **strictly**
-  for synthetic `MAX_REC_FUEL` ($2^{28}$) safety budgets. Natural loop counts,
-  binary search bounds, and per-frame batch caps (such as `EVENT_DRAIN_BATCH_LIMIT`)
-  MUST terminate normally on `left = 0` without calling `recursion_fuel_available`.
+- There is no recursion fuel: every recursion carries a real decreasing metric.
+  Size caps and hostile-input work budgets are named constants with a stated reason
+  (e.g. `GLYPH_WORK_BUDGET`, `CAS_RETRY_LIMIT`) and their exhaustion is an explicit
+  rejection. Natural loop counts and per-frame batch caps (such as
+  `EVENT_DRAIN_BATCH_LIMIT`) terminate normally on `left = 0`.
 - Always guard preconditions before crossing `airlock_*`:
   - Guard `airlock_nat(x)` with `imax(0, x)` whenever `x` comes from subtraction or
     unproven dynamic state.

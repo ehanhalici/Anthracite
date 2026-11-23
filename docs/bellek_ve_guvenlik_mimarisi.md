@@ -32,8 +32,8 @@ sıfırlanmış kayıt için `buf_ensure`, `buf_zero`, `buf_set_len` sırası ku
 
 [airlock.sats](../src/airlock.sats) `airlock_nat`, `airlock_pos`,
 `airlock_below`, `airlock_word`, `airlock_span`, `airlock_i32` imzalarını sunar.
-[C sınırı](../src/airlock.cats) çalışma zamanı denetimini yapar. Yakıt tavanı
-`MAX_REC_FUEL = 268435456` değeridir. Azalan metrik sonlanmayı doğrular;
+[C sınırı](../src/airlock.cats) çalışma zamanı denetimini yapar. Özyineleme yakıtı
+yoktur; azalan metrik sonlanmayı doğrular;
 gerçek stack boyutu ve algoritmik sonuç için ayrı değerlendirme gerekir.
 
 ## Doğrulama

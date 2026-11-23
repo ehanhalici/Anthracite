@@ -67,8 +67,7 @@ sözleşmesinden okunur.
 | **FFI & Tip Dönüşümü** | `$UNSAFE.cast`, denetlenmeyen `castfn`, `g1ofg0`/`g0ofg1` | `prfn`/`prfun` yapıcı lemmalar ve `airlock_*` kapıları |
 | **Opak Sahipler** | 9. bir `assume` eklemek | Yalnızca 8 onaylı sahip: `Buf`, `BufN`, `Doc`, `Font`, `Image`, `Rend`, `Plat`, `App` |
 | **Bellek Erişimi** | Ham `ptr` okuması/yazması, algoritmik `buf_ptr` | İndekslenmiş `ptr(l)` + doğrusal görünüm (`view`) veya `Buf` sözleşmesi |
-| **Özyineleme** | Metriksiz `fun` | Her özyinelemede kesin sonlanma metriği (`.<n>.` / `.<recfuel>.`) |
-| **Doğal Sayaç vs. Yakıt** | Küçük parti/arama limitlerinde (`64`, `32`, `16`) `recursion_fuel_available` kullanmak | Doğal sayaçlarda `if left = 0`; yalnız `MAX_REC_FUEL` ($2^{28}$) için `recursion_fuel_available` |
+| **Özyineleme** | Metriksiz `fun` veya yakıtla sonlanan özyineleme | Her özyinelemede gerçek sonlanma metriği (`.<n>.`); boyut sınırı veya iş bütçesi gerekiyorsa adı ve gerekçesi olan bir sabit (`GLYPH_WORK_BUDGET`, `CAS_RETRY_LIMIT`) |
 | **Örüntü Eşleme** | `case-`, `case`, `| _ =>` joker dalı | Tam kapsamlı `case+` (exhaustive pattern matching) |
 | **Algoritmik C** | `.cats`/`.h` içinde döngü veya algoritma, üretimde C JPEG | Saf ATS2; C tarafında yalnız OS/X11/GL sınır adaptörleri |
 | **Kurtarılabilir Hata** | Çizim/yerleşim/analiz reddedildiğinde `anth_die_*` ile core dump almak | `FontSpanRejected` / `NativeAnalysisRejected` için güvenli fallback |
@@ -86,11 +85,10 @@ sözleşmesinden okunur.
   2. `airlock_below(i, cap)` çağrılmadan önce `0 <= i < cap` (ve `cap > 0`)
      denetlenir.
   3. `airlock_span(lo, hi)` çağrılmadan önce `lo <= hi` denetlenir.
-  4. `recursion_fuel_available` yalnız `MAX_REC_FUEL` (`268435456`) ile
-     başlatılan sentetik bütçelerde kullanılır (BUG-003). Olay kuyruğu parti
-     sınırı (`EVENT_DRAIN_BATCH_LIMIT = 64`), ikili arama adım sınırı veya
+  4. Özyineleme yakıtı yoktur: her döngü gerçek bir metrikle iner. Olay kuyruğu
+     parti sınırı (`EVENT_DRAIN_BATCH_LIMIT = 64`), ikili arama adım sınırı veya
      metin uzunluğu gibi doğal sayaçlar sıfıra indiğinde `abort()` atmadan
-     normal döner.
+     normal döner; düşmanca girdiye karşı iş bütçeleri açık bir ret döndürür.
 - **Kurtarılabilir Metin / Yerleşim Reddi:** `visual_wrap.dats`, `visual_plan.dats`
   ve `font_text_boundaries.dats` gibi arayüz/yerleşim modülleri, geçersiz veya
   parçalı UTF-8 / CR-LF / paragraf ayırıcı girişlerinde süreci sonlandırmak
