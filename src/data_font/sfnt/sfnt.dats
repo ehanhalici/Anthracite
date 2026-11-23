@@ -10,14 +10,17 @@ staload "os/fs.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_font/sfnt/sfnt.sats"
+#include "foundation/nat_ix.hats"
 
-fun join16(hi: int, lo: int): int = if ilt(hi,0) then ~1 else if ilt(lo,0) then ~1 else iadd(imul(hi,256),lo)
+(* buf_peek answers [~1,255]: ~1 is a read outside the file. *)
+fun join16 {h,l:int | h >= ~1; h < 256; l >= ~1; l < 256}(hi: int(h), lo: int(l)): [r:int | r >= ~1; r <= 65535] int(r) =
+  if hi < 0 then ~1 else if lo < 0 then ~1 else hi * 256 + lo
 implement sfnt_be16(b,p) = join16(buf_peek(b,p),buf_peek(b,iadd(p,1)))
 implement sfnt_signed16(b,p) = let val v = sfnt_be16(b,p) in
-  if ilt(v,0) then SFNT_ABSENT16 else if ige(v,WORD16_SIGN_BIT) then isub(v,WORD16_MODULUS) else v end
-fun join32(hi: int, lo: int): int = if ilt(lo,0) then ~1 else iadd(imul(hi,WORD16_MODULUS),lo)
+  if v < 0 then SFNT_ABSENT16 else if v >= 32768 then v - 65536 else v end
 implement sfnt_be32(b,p) = let val hi = sfnt_be16(b,p) in
-  if ilt(hi,0) then ~1 else if igt(hi,32767) then ~1 else join32(hi,sfnt_be16(b,iadd(p,2))) end
+  if hi < 0 then ~1 else if hi > 32767 then ~1 else let val lo = sfnt_be16(b,iadd(p,2)) in
+    if lo < 0 then ~1 else hi * 65536 + lo end end
 
 implement sfnt_contains(span,p,n) =
   ige(p,0) andalso ige(n,0) andalso ile(p,span.length)
@@ -49,10 +52,15 @@ fun directory_search {n:nat} .<n>. (
     else directory_search(n-1,b,iadd(p,16),tag)
   end
 
-fun sfnt_table_at(b: !Buf, dir_off: int, count: int, table: SfntTable): SfntOptional =
-  directory_search(airlock_nat(count),b,iadd(dir_off,12),sfnt_table_code(table))
+fun sfnt_table_at {n:nat}(b: !Buf, dir_off: int, count: int(n), table: SfntTable): SfntOptional =
+  directory_search(count,b,iadd(dir_off,12),sfnt_table_code(table))
 
-implement sfnt_table(b,count,table) = sfnt_table_at(b,0,count,table)
+(* A caller-supplied count is read once as a natural number; a negative one finds nothing and says so. *)
+implement sfnt_table(b,count,table) = case+ nat_ix(count) of
+  | ~Some_vt(n) => sfnt_table_at(b,0,n,table)
+  | ~None_vt() => let
+      val () = println!("event=sfnt_table status=rejected reason=negative_table_count")
+    in NoSfntTable() end
 
 fun span_disjoint_dir(span: SfntSpan, dir_off: int, dir_end: int): bool =
   ige(span.offset,dir_end) orelse ile(iadd(span.offset,span.length),dir_off)
@@ -154,8 +162,7 @@ fun disjoint_ranges {c,n,i,r:nat | i+r == n; 4*n <= c} .<r>. (
 fun words_store {n:nat}(n: int(n)): [c:nat | 4*n <= c] BufN(c) =
   if n = 0 then bufn_make(1) else bufn_make(4*n)
 
-fun tables_disjoint(b: !Buf, rec_off: int, total: int): bool = let
-  val count = airlock_nat(total)
+fun tables_disjoint {n:nat}(b: !Buf, rec_off: int, count: int(n)): bool = let
   val indices = words_store(count)
   val scratch = words_store(count)
   val counts = bufn_make(TABLES_DISJOINT_COUNTS_INITIAL_BYTES)
@@ -168,14 +175,25 @@ fun tables_disjoint(b: !Buf, rec_off: int, total: int): bool = let
   val () = bufn_free(counts)
 in result end
 
-fun directory_header_at(b: !Buf, dir_off: int, floor: int): bool =
-  if ilt(dir_off,0) orelse igt(iadd(dir_off,12),buf_len(b)) then false
-  else let
-    val n = sfnt_be16(b,iadd(dir_off,4))
-    val rec_off = iadd(dir_off,12)
-    val dir_end = iadd(rec_off,imul(n,16))
-  in igt(n,0) andalso ige(buf_len(b),dir_end)
-    andalso directory_valid(airlock_nat(n),b,rec_off,0,floor,dir_off,dir_end)
+(* The table count of the directory at dir_off, read once where a directory is entered.
+   None: the 12-byte header is not inside the file or the count is unreadable; it is logged
+   and the caller rejects the font with its directory error. *)
+fun directory_count(b: !Buf, dir_off: int): Option_vt([n:nat] int(n)) =
+  if ilt(dir_off,0) orelse igt(iadd(dir_off,12),buf_len(b)) then let
+    val () = println!("event=sfnt_parse status=rejected reason=directory_header_outside_file")
+  in None_vt() end
+  else case+ nat_ix(sfnt_be16(b,iadd(dir_off,4))) of
+    | ~Some_vt(n) => Some_vt(n)
+    | ~None_vt() => let
+        val () = println!("event=sfnt_parse status=rejected reason=unreadable_table_count")
+      in None_vt() end
+
+(* Header, record bounds, tag order, offsets, lengths and overlaps, all before any table is read. *)
+fun directory_checked {n:nat}(n: int(n), b: !Buf, dir_off: int, floor: int): bool = let
+  val rec_off = iadd(dir_off,12)
+  val dir_end = iadd(rec_off,imul(n,16))
+in igt(n,0) andalso ige(buf_len(b),dir_end)
+    andalso directory_valid(n,b,rec_off,0,floor,dir_off,dir_end)
     andalso tables_disjoint(b,rec_off,n) end
 
 fun sfnt_container_valid(ver: int): bool =
@@ -193,7 +211,7 @@ fun present_size(table: SfntOptional, size: int): bool = case+ table of
 fun table_offset(table: SfntOptional): int = case+ table of
   | ~NoSfntTable() => ~1 | ~HasSfntTable(span) => span.offset
 
-fun required_tables(b: !Buf, dir_off: int, n: int, outline: SfntOutlineKind): bool = let
+fun required_tables {n:nat}(b: !Buf, dir_off: int, n: int(n), outline: SfntOutlineKind): bool = let
   val base_ok = present_size(sfnt_table_at(b,dir_off,n,TableHead()),54)
     andalso present_size(sfnt_table_at(b,dir_off,n,TableHhea()),36)
     andalso present_size(sfnt_table_at(b,dir_off,n,TableCmap()),4)
@@ -212,7 +230,7 @@ fun maxp_version_ok(ver: int, outline: SfntOutlineKind): bool = case+ outline of
   | OutlineTrueType() => ieq(ver,WORD16_MODULUS)
   | OutlineCff() => ieq(ver,20480)
 
-fun metrics_valid(b: !Buf, dir_off: int, n: int, outline: SfntOutlineKind): bool = let
+fun metrics_valid {n:nat}(b: !Buf, dir_off: int, n: int(n), outline: SfntOutlineKind): bool = let
   val h = table_offset(sfnt_table_at(b,dir_off,n,TableHead()))
   val a = table_offset(sfnt_table_at(b,dir_off,n,TableHhea()))
   val m = table_offset(sfnt_table_at(b,dir_off,n,TableMaxp()))
@@ -244,17 +262,17 @@ fun loca_check {n:nat} .<n>. (
     else loca_check(n-1,b,span,long,iadd(i,1),at,limit)
   end
 
-fun ttf_locations_valid(b: !Buf, dir_off: int, n: int): bool = let
+fun ttf_locations_valid {n:nat}(b: !Buf, dir_off: int, n: int(n)): bool = let
   val head = table_offset(sfnt_table_at(b,dir_off,n,TableHead()))
   val maxp = table_offset(sfnt_table_at(b,dir_off,n,TableMaxp()))
-  val count = iadd(sfnt_be16(b,iadd(maxp,4)),1)
+  val count = sfnt_be16(b,iadd(maxp,4)) + 1 (* >= 0: sfnt_be16 answers at least ~1 *)
   val long = ieq(sfnt_signed16(b,iadd(head,50)),1)
   val loca = optional_span(sfnt_table_at(b,dir_off,n,TableLoca()))
   val glyf = optional_span(sfnt_table_at(b,dir_off,n,TableGlyf()))
 in ige(loca.length,imul(count,if long then 4 else 2))
-  andalso loca_check(airlock_nat(count),b,loca,long,0,0,glyf.length) end
+  andalso loca_check(count,b,loca,long,0,0,glyf.length) end
 
-fun cff_locations_valid(b: &Buf, dir_off: int, n: int): bool = let
+fun cff_locations_valid {n:nat}(b: &Buf, dir_off: int, n: int(n)): bool = let
   val maxp = table_offset(sfnt_table_at(b,dir_off,n,TableMaxp()))
   val glyphs = sfnt_be16(b,iadd(maxp,4))
   val cff = optional_span(sfnt_table_at(b,dir_off,n,TableCff()))
@@ -263,7 +281,7 @@ fun cff_locations_valid(b: &Buf, dir_off: int, n: int): bool = let
   val () = buf_unindex_var(b)
 in ctx.valid end
 
-fun locations_valid(b: &Buf, dir_off: int, n: int, outline: SfntOutlineKind): bool = case+ outline of
+fun locations_valid {n:nat}(b: &Buf, dir_off: int, n: int(n), outline: SfntOutlineKind): bool = case+ outline of
   | OutlineTrueType() => ttf_locations_valid(b,dir_off,n)
   | OutlineCff() => cff_locations_valid(b,dir_off,n)
 
@@ -301,8 +319,9 @@ fun cmap_choose {n:nat} .<n>. (
 fun cmap_selection(b: !Buf, cmap: SfntSpan): cmap_candidate = let
   val n = sfnt_be16(b,iadd(cmap.offset,2))
   val none = @{span=cmap,format=0,score=0}
-in if not(ieq(sfnt_be16(b,cmap.offset),0)) orelse not(sfnt_contains(cmap,4,imul(n,8)))
-  then none else cmap_choose(airlock_nat(n),b,cmap,iadd(cmap.offset,4),none) end
+in if n < 0 then none (* unreadable count: no candidate, the font is rejected as having no usable cmap *)
+  else if not(ieq(sfnt_be16(b,cmap.offset),0)) orelse not(sfnt_contains(cmap,4,imul(n,8)))
+  then none else cmap_choose(n,b,cmap,iadd(cmap.offset,4),none) end
 
 fun cmap4_gid(b: !Buf, span: SfntSpan, segs: int, i: int, cp: int): int = let
   val start = sfnt_be16(b,iadd(span.offset,iadd(16,imul(iadd(segs,i),2))))
@@ -324,11 +343,12 @@ fun cmap4_segment_valid(b: !Buf, span: SfntSpan, segs: int, i: int, previous: in
   val at = iadd(16,imul(iadd(imul(segs,3),i),2))
   val range = sfnt_be16(b,iadd(span.offset,at))
   val bytes = imul(iadd(isub(finish,start),1),2)
-in igt(start,previous) andalso ige(finish,start)
-  andalso (ieq(range,0) orelse (ieq(imod(range,2),0)
+in if not(igt(start,previous)) then false
+  else if finish < start then false
+  else if not(ieq(range,0) orelse (ieq(imod(range,2),0)
     andalso ige(iadd(at,range),iadd(16,imul(segs,8)))
-    andalso sfnt_contains(span,iadd(at,range),bytes)))
-  andalso cmap4_codes(airlock_nat(imax(0,idiv(bytes,2))),b,span,segs,i,start,glyphs) end
+    andalso sfnt_contains(span,iadd(at,range),bytes))) then false
+  else cmap4_codes(finish - start + 1,b,span,segs,i,start,glyphs) end
 
 fun cmap4_segments {n:nat} .<n>. (
   n: int(n), b: !Buf, span: SfntSpan, segs: int, i: int, previous: int, glyphs: int
@@ -340,11 +360,12 @@ fun cmap4_segments {n:nat} .<n>. (
 
 fun cmap4_valid(b: !Buf, span: SfntSpan, glyphs: int): bool = let
   val doubled = sfnt_be16(b,iadd(span.offset,6))
-  val segs = idiv(doubled,2)
-in ige(span.length,16) andalso igt(segs,0) andalso ieq(imod(doubled,2),0)
+  val segs = airlock_int(idiv(doubled,2))
+in if segs <= 0 then false (* no segments (or an unreadable count) is not a cmap *)
+  else ige(span.length,16) andalso ieq(imod(doubled,2),0)
   andalso sfnt_contains(span,16,imul(segs,8))
   andalso ieq(sfnt_be16(b,iadd(span.offset,iadd(14,doubled))),0)
-  andalso cmap4_segments(airlock_nat(segs),b,span,segs,0,~1,glyphs) end
+  andalso cmap4_segments(segs,b,span,segs,0,~1,glyphs) end
 
 fun cmap12_groups {n:nat} .<n>. (
   n: int(n), b: !Buf, p: int, previous: int, glyphs: int
@@ -359,11 +380,12 @@ fun cmap12_groups {n:nat} .<n>. (
 
 fun cmap12_valid(b: !Buf, span: SfntSpan, glyphs: int): bool = let
   val n = sfnt_be32(b,iadd(span.offset,12))
-in ige(span.length,16) andalso ieq(sfnt_be16(b,iadd(span.offset,2)),0)
-  andalso ige(n,0) andalso ile(n,idiv(isub(span.length,16),12))
-  andalso cmap12_groups(airlock_nat(imax(0,n)),b,iadd(span.offset,16),~1,glyphs) end
+in if n < 0 then false (* unreadable group count *)
+  else ige(span.length,16) andalso ieq(sfnt_be16(b,iadd(span.offset,2)),0)
+  andalso ile(n,idiv(isub(span.length,16),12))
+  andalso cmap12_groups(n,b,iadd(span.offset,16),~1,glyphs) end
 
-fun character_map(b: !Buf, dir_off: int, n: int, glyphs: int): Option_vt(SfntCmap) = let
+fun character_map {n:nat}(b: !Buf, dir_off: int, n: int(n), glyphs: int): Option_vt(SfntCmap) = let
   val selected = cmap_selection(b,optional_span(sfnt_table_at(b,dir_off,n,TableCmap())))
   val span = selected.span
 in if ile(selected.score,0) then None_vt()
@@ -373,7 +395,7 @@ in if ile(selected.score,0) then None_vt()
     then Some_vt(@{kind=CmapGrouped(),span=span,count=sfnt_be32(b,iadd(span.offset,12))})
   else None_vt() end
 
-fun build_info(b: !Buf, dir_off: int, n: int, outline: SfntOutlineKind, cmap: SfntCmap): SfntInfo = let
+fun build_info {n:nat}(b: !Buf, dir_off: int, n: int(n), outline: SfntOutlineKind, cmap: SfntCmap): SfntInfo = let
   val h = table_offset(sfnt_table_at(b,dir_off,n,TableHead()))
   val a = table_offset(sfnt_table_at(b,dir_off,n,TableHhea()))
   val m = table_offset(sfnt_table_at(b,dir_off,n,TableMaxp()))
@@ -386,7 +408,7 @@ in @{tables=n,units=sfnt_be16(b,iadd(h,18)),
   cff=optional_span(sfnt_table_at(b,dir_off,n,TableCff())),
   hmtx=optional_span(sfnt_table_at(b,dir_off,n,TableHmtx())),cmap=cmap} end
 
-fun parse_static(b: &Buf, dir_off: int, n: int, outline: SfntOutlineKind): SfntParsed =
+fun parse_static {n:nat}(b: &Buf, dir_off: int, n: int(n), outline: SfntOutlineKind): SfntParsed =
   if not(required_tables(b,dir_off,n,outline)) then InvalidSfnt(SfntOutline())
   else if not(metrics_valid(b,dir_off,n,outline)) then InvalidSfnt(SfntMetrics())
   else if not(locations_valid(b,dir_off,n,outline)) then InvalidSfnt(SfntLocations())
@@ -400,8 +422,13 @@ fun parse_face_at(b: &Buf, dir_off: int, floor: int): SfntParsed = let
   val ver = sfnt_be32(b,dir_off)
 in
   if not(sfnt_container_valid(ver)) then InvalidSfnt(SfntContainer())
-  else if not(directory_header_at(b,dir_off,floor)) then InvalidSfnt(SfntDirectory())
-  else let val n = sfnt_be16(b,iadd(dir_off,4)) in parse_static(b,dir_off,n,outline_kind_of(ver)) end
+  else case+ directory_count(b,dir_off) of
+    | ~None_vt() => InvalidSfnt(SfntDirectory())
+    | ~Some_vt(n) =>
+        if directory_checked(n,b,dir_off,floor) then parse_static(b,dir_off,n,outline_kind_of(ver))
+        else let
+          val () = println!("event=sfnt_parse status=rejected reason=directory_invalid")
+        in InvalidSfnt(SfntDirectory()) end
 end
 
 fun parse_ttc(b: &Buf): SfntParsed = let
@@ -460,11 +487,19 @@ fun cmap12_search {n:nat} .<n>. (
     else if igt(cp,finish) then cmap12_search(n-1,b,span,cp,iadd(mid,1),hi)
     else iadd(sfnt_be32(b,iadd(at,8)),isub(cp,start)) end
 
+(* The count was checked when the font was parsed, so a negative one means a hand-built SfntInfo:
+   the lookup finds no glyph and says so (never reached for a parsed face). *)
+fun cmap_count_rejected(): int = let
+  val () = println!("event=sfnt_map status=rejected reason=negative_cmap_count")
+in 0 end
+
 implement sfnt_map(b,info,cp) =
   if ilt(cp,0) orelse igt(cp,UNICODE_MAX_SCALAR) orelse (ige(cp,UNICODE_SURROGATE_START) andalso ile(cp,57343)) then 0
   else let val map=info.cmap val n=map.count in case+ map.kind of
-  | CmapSegmented() => if igt(cp,WORD16_MAX_VALUE) then 0 else cmap4_search(airlock_nat(iadd(n,1)),b,map.span,n,cp,0,n)
-  | CmapGrouped() => cmap12_search(airlock_nat(iadd(n,1)),b,map.span,cp,0,n) end
+  | CmapSegmented() => if igt(cp,WORD16_MAX_VALUE) then 0 else let val k = airlock_int(iadd(n,1)) in
+      if k >= 0 then cmap4_search(k,b,map.span,n,cp,0,n) else cmap_count_rejected() end
+  | CmapGrouped() => let val k = airlock_int(iadd(n,1)) in
+      if k >= 0 then cmap12_search(k,b,map.span,cp,0,n) else cmap_count_rejected() end end
 
 implement sfnt_metadata_empty() = let
   val empty: SfntSpan= @{offset=0,length=0}

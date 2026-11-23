@@ -252,6 +252,64 @@ fun cff_cases(): int = let
   val () = buf_free(b)
 in iadd(ok, iadd(bad_maxp, bad_cff)) end
 
+(* Entry checks: a corrupt count, offset or length is refused by the validation of the
+   directory (or the CFF INDEX) before any table is read; the error kind names the stage. *)
+fun reject_code(b: &Buf): int = case+ sfnt_parse(b) of
+  | ~ValidSfnt(info) => 0
+  | ~InvalidSfnt(error) => (case+ error.kind of
+    | SfntReadError() => 1 | SfntDirectoryError() => 2 | SfntContainerError() => 3
+    | SfntOutlineError() => 4 | SfntMetricsError() => 5
+    | SfntCharacterMapError() => 6 | SfntLocationsError() => 7)
+
+fun expect_code(b: &Buf, want: int): int = let val got = reject_code(b) in
+  if ieq(got,want) then 0 else let val () = println!("event=sfnt_conformance entry_case want=",want," got=",got) in 1 end end
+
+fun directory_word(at: int, value: int): int = let
+  var b = fixture_font(Fixture4())
+  val () = fixture_put16(b,at,value)
+  val r = expect_code(b,2)
+  val () = buf_free(b)
+in r end
+
+fun directory_dword(at: int, value: int): int = let
+  var b = fixture_font(Fixture4())
+  val () = fixture_put32(b,at,value)
+  val r = expect_code(b,2)
+  val () = buf_free(b)
+in r end
+
+fun entry_ttc(at: int, value: int): int = let
+  val base = fixture_font(Fixture4())
+  var ttc = wrap_in_ttc(base)
+  val () = fixture_put32(ttc,at,value)
+  val r = expect_code(ttc,2)
+  val () = buf_free(base)
+  val () = buf_free(ttc)
+in r end
+
+fun entry_cff(at: int, value: int, want: int): int = let
+  var b: Buf = cff_build_fixture()
+  val () = fixture_put32(b,at,value)
+  val r = expect_code(b,want)
+  val () = buf_free(b)
+in r end
+
+fun entry_cff_count(value: int): int = let
+  var b: Buf = cff_build_fixture()
+  val () = fixture_put16(b,112,value)
+  val r = expect_code(b,7)
+  val () = buf_free(b)
+in r end
+
+fun entry_cases(): int =
+  directory_word(4,65535) + directory_word(4,0) + directory_word(4,4096)
+  + directory_dword(20,2147483644) + directory_dword(20,SIGNED_INT_MAX_VALUE)
+  + directory_dword(24,SIGNED_INT_MAX_VALUE)
+  + entry_ttc(8,SIGNED_INT_MAX_VALUE) + entry_ttc(8,4097) + entry_ttc(12,2147483640)
+  + entry_ttc(12,4)
+  + entry_cff(20,2147483640,2) + entry_cff(24,SIGNED_INT_MAX_VALUE,2)
+  + entry_cff(24,2,4) + entry_cff_count(65535) + entry_cff_count(4000)
+
 fun run(): int = let
   val good = valid_maps()
   val malformed = invalid_cases()
@@ -259,9 +317,10 @@ fun run(): int = let
   val range = range_mapping()
   val ttc = ttc_cases()
   val cff = cff_cases()
+  val entry = entry_cases()
   val () = println!("event=sfnt_conformance mapping_errors=",good,
     " malformed_errors=",malformed," truncation_errors=",short," range_errors=",range,
-    " ttc_errors=",ttc," cff_errors=",cff)
-in good + malformed + short + range + ttc + cff + missing_source() + bad_glyph_ids() end
+    " ttc_errors=",ttc," cff_errors=",cff," entry_errors=",entry)
+in good + malformed + short + range + ttc + cff + entry + missing_source() + bad_glyph_ids() end
 
 implement main0() = if igt(run(),0) then exit(1) else ()
