@@ -46,9 +46,9 @@ fun plans_dispose{n:nat} .<n>. (plans: NativePlans(n)): void =
   | ~NativePlansEmpty() => ()
   | ~NativePlansCons(plan,rest) => let val ()=native_shape_plan_dispose(plan) in plans_dispose(rest) end
 implement native_shape_plans_dispose(plans) = plans_dispose(plans)
-fun plans_length{n:nat} .<n>. (plans: !NativePlans(n),acc: int): int =
+fun plans_length{n,a:nat} .<n>. (plans: !NativePlans(n),acc: int(a)): int(a+n) =
   case+ plans of
-  | NativePlansEmpty() => acc | NativePlansCons(plan,rest) => plans_length(rest,iadd(acc,1))
+  | NativePlansEmpty() => acc | NativePlansCons(plan,rest) => plans_length(rest,acc+1)
 fun truncate{n,k:nat} .<n>. (left: int(k),plans: &NativePlans(n) >> [m:nat] NativePlans(m)): void =
   case+ plans of
   | NativePlansEmpty() => ()

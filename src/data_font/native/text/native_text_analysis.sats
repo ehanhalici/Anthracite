@@ -8,7 +8,7 @@ staload "data_text/line_break/line_types.sats"
    filesystem access, GPU calls or AST coordinates occur in this layer. *)
 fun native_text_analyze(assets: !NativeTextAssets,source: !Buf,length: int,direction: ParagraphDirection): NativeAnalysisRead
 fun native_text_analysis_count{n:nat}(a: !NativeTextAnalysisOf(n)): int(n)
-fun native_text_analysis_level{n,i:nat | i < n}(a: !NativeTextAnalysisOf(n),index: int(i)): int
+fun native_text_analysis_level{n,i:nat | i < n}(a: !NativeTextAnalysisOf(n),index: int(i)): [l:nat | l < 256] int(l)
 fun native_text_analysis_script(a: !NativeTextAnalysis,index: int): ScriptCode
 (* Boundary flag before scalar i, for 0 <= i <= n (n is the end of the text, always a boundary). *)
 fun native_text_analysis_grapheme_at{n,i:nat | i <= n}(a: !NativeTextAnalysisOf(n),index: int(i)): bool
