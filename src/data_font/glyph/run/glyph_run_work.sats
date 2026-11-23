@@ -1,6 +1,6 @@
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
-fun glyph_run_expansion_meta(meta: GlyphRunMeta,node: int,last: int,added: int): GlyphRunMeta
+fun glyph_run_expansion_meta(meta: GlyphRunMeta,node: int,last: GlyphLinkId,added: int): GlyphRunMeta
 (* A node is live when it is in range, below meta.used and not vacant/removed; the result carries the proof i < n. *)
 fun glyph_run_live{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int): GlyphNodeRef(n)
 fun glyph_run_glyph(meta: GlyphRunMeta,glyph: int): bool
