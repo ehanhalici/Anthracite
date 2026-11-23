@@ -14,7 +14,7 @@ fun fill{n:nat} .<n>. (remaining: int(n), text: &Buf >> Buf): void =
     val () = buffer_append_string(text, "# heading\nbody\n")
   in fill(remaining-1, text) end else ()
 
-fun owners{n:nat} .<n>. (remaining: int(n), d: !Doc, index: int): bool =
+fun owners{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), index: int): bool =
   if remaining > 0 then let
     val line = imul(index, 2)
     val node = doc_line_node_foldable(d, line)
@@ -25,7 +25,7 @@ fun check_count(count: int): int = let
   val before = mem_live()
   var text: Buf = buf_make(1)
   val () = fill(airlock_nat(count), text)
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = performance_reset()
   val length = buf_len(text)
   val () = doc_insert_buf(d, text, length)

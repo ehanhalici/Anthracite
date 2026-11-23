@@ -1,11 +1,11 @@
-fun span_covered(d: !Doc): int =
+fun span_covered{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
   span_covered_left(airlock_nat(imax(0, isub((doc_len(d)), 0))), d, 0, doc_len(d))
 
-fun mid_bytes(d: !Doc): int =
+fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
   (if ieq(doc_len(d), 5) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 99), 1) andalso ieq(eqb(d, 3, 101), 1) andalso ieq(eqb(d, 4, 102), 1) andalso ieq(doc_caret(d), 3) then 1 else 0)
 
 fun selftest_delete_mid(): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = put_str(d, "abcdef")
   val () = doc_left_move(d)
   val () = doc_left_move(d)
@@ -17,11 +17,11 @@ in
   ok
 end
 
-fun tail_bytes(d: !Doc): int =
+fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
   (if ieq(doc_len(d), 5) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 99), 1) andalso ieq(eqb(d, 3, 100), 1) andalso ieq(eqb(d, 4, 101), 1) andalso ieq(doc_caret(d), 5) then 1 else 0)
 
 fun selftest_delete_tail(): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = put_str(d, "abcdef")
   val () = doc_left_move(d)
   val () = doc_delete(d)
@@ -31,11 +31,11 @@ in
   ok
 end
 
-fun utf_bytes(d: !Doc): int =
+fun utf_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
   (if ieq(doc_len(d), 4) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 100), 1) andalso ieq(eqb(d, 3, 101), 1) andalso ieq(doc_caret(d), 2) then 1 else 0)
 
 fun selftest_delete_utf(): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = put_str(d, "abğde")
   val () = doc_set_caret_move(d, 2)
   val () = doc_delete(d)
@@ -45,11 +45,11 @@ in
   ok
 end
 
-fun twice_bytes(d: !Doc): int =
+fun twice_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
   (if ieq(doc_len(d), 4) andalso ieq(eqb(d, 0, 97), 1) andalso ieq(eqb(d, 1, 98), 1) andalso ieq(eqb(d, 2, 99), 1) andalso ieq(eqb(d, 3, 102), 1) andalso ieq(doc_caret(d), 3) then 1 else 0)
 
 fun selftest_delete_twice(): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = put_str(d, "abcdef")
   val () = doc_set_caret_move(d, 3)
   val () = doc_delete(d)
@@ -70,17 +70,17 @@ in
   (if ieq(mid, 1) andalso ieq(tail, 1) andalso ieq(utf, 1) andalso ieq(twice, 1) then 1 else 0)
 end
 
-fun find_kind_node_left {k:nat} .<k>. (left: int(k), d: !Doc, k: NodeKind, i: int, n: int): int =
+fun find_kind_node_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: NodeKind, i: int, n: int): int =
   if left = 0 then ~1 else (
     if i >= n then ~1
     else if is_kind(doc_node_kind(d, i), k) then i
     else find_kind_node_left(left - 1, d, k, iadd(i, 1), n)
   )
 
-fun find_kind_node(d: !Doc, k: NodeKind, i: int): int =
+fun find_kind_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), k: NodeKind, i: int): int =
   find_kind_node_left(airlock_nat(imax(0, isub((d_nnodes(d)), i))), d, k, i, d_nnodes(d))
 
-fun find_heading_by_hashes_left {k:nat} .<k>. (left: int(k), d: !Doc, hcount: int, i: int, n: int): int =
+fun find_heading_by_hashes_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), hcount: int, i: int, n: int): int =
   if left = 0 then ~1 else (
     if i >= n then ~1
     else let
@@ -91,11 +91,11 @@ fun find_heading_by_hashes_left {k:nat} .<k>. (left: int(k), d: !Doc, hcount: in
     end
   )
 
-fun find_heading_by_hashes(d: !Doc, hcount: int, i: int): int =
+fun find_heading_by_hashes{nD1,tD1:nat}(d: !DocOf(nD1, tD1), hcount: int, i: int): int =
   find_heading_by_hashes_left(airlock_nat(imax(0, isub((d_nnodes(d)), i))), d, hcount, i, d_nnodes(d))
 
 fun selftest_check_head_preserve(): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = put_str(d, "# H1\nText 1\n## H2\nText 2\n### H3\nText 3\n# Next\nEnd\n")
   val _ = doc_layout(d, 18)
   val h2 = find_heading_by_hashes(d, 2, 0)
@@ -116,7 +116,7 @@ in
 end
 
 fun selftest_check_list_leaf(): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = put_str(d, "- Parent\n  - Child\n- Sibling Leaf\n")
   val _ = doc_layout(d, 18)
   val p_i = find_kind_node(d, KLi, 0)
@@ -132,7 +132,7 @@ in
 end
 
 fun selftest_check_delimited(): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = put_str(d, "```rust\nfn main() {}\n```\n")
   val _ = doc_layout(d, 18)
   val code_i = find_kind_node(d, KCode, 0)
@@ -140,7 +140,8 @@ fun selftest_check_delimited(): int = let
   val () = if ige(code_i, 0) then doc_toggle(d, code_i) else ()
   val _ = doc_layout(d, 18)
   val st = (if ige(code_i, 0) then doc_node_start(d, code_i) else 0)
-  val first_line_hid = doc_layout_line_hidden(d, st, iadd(st, 5), d_nnodes(d))
+  val nn_all = d_nnodes(d)
+  val first_line_hid = doc_layout_line_hidden(d, st, iadd(st, 5), nn_all)
   val ok = (if fold_ok then (if ieq(first_line_hid, 0) then 1 else 0) else 0) : int
   val () = doc_free(d)
 in
@@ -148,7 +149,7 @@ in
 end
 
 fun selftest_check_deep_toggle(): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = put_str(d, "# H1\nText 1\n## H2\nText 2\n")
   val _ = doc_layout(d, 18)
   val h1 = find_heading_by_hashes(d, 1, 0)
@@ -168,7 +169,7 @@ in
 end
 
 fun selftest_check_edit_shift(): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = put_str(d, "# Top\nTop Content\n## Target\nTarget Body\n")
   val _ = doc_layout(d, 18)
   val h_target = find_heading_by_hashes(d, 2, 0)

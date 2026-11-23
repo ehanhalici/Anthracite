@@ -9,7 +9,7 @@ fun check_resync_hit{c,n:nat | 8*n <= c}(resync: !BufN(c), nres: int(n), cur: in
   if nres > 0 andalso ige(cur, minpos) then bsearch_resync(resync, nres, isub(cur, delta))
   else ~1
 
-fun line_content_start(d: !Doc,start: int,finish: int): int = let
+fun line_content_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1),start: int,finish: int): int = let
   var columns: int=0
   var position: int=start
   val ()=indent_cols(d,start,finish,columns,position)
@@ -17,8 +17,8 @@ in position end
 
 (* left bounds the bytes still to parse (len - cur); every line consumes at
    least one byte, so left reaches 0 no later than cur reaches len. *)
-fun parse_lines_resync_left {c,n:nat | 8*n <= c}{k:nat} .<k>. (
-  left: int(k), d: !Doc, cur: int, len: int, stk: &Buf >> _,
+fun parse_lines_resync_left{tD1:nat} {c,n:nat | 8*n <= c}{k:nat} .<k>. (
+  left: int(k), d: &DocText(tD1) >> DocText(tD1), cur: int, len: int, stk: &Buf >> _,
   resync: !BufN(c), nres: int(n), delta: int, minpos: int, matched_old: &int >> _
 ): int =
   if left = 0 then cur
@@ -44,8 +44,8 @@ fun parse_lines_resync_left {c,n:nat | 8*n <= c}{k:nat} .<k>. (
 (* The resync table (nres entries of 8 bytes) is grown to hold them with
    bufn_reserve, which proves 8*count <= capacity; the search then reads proven
    words. *)
-fun parse_with_resync{c,n:nat | 8*n <= c}(
-  d: !Doc, from: int, resync: !BufN(c), count: int(n), delta: int, minpos: int, stk: &Buf >> _,
+fun parse_with_resync{tD1:nat}{c,n:nat | 8*n <= c}(
+  d: &DocText(tD1) >> DocText(tD1), from: int, resync: !BufN(c), count: int(n), delta: int, minpos: int, stk: &Buf >> _,
   matched_old: &int >> _
 ): int = let
   val len = doc_len(d)
@@ -74,7 +74,8 @@ in
     val _ = blk_parse_until(d, 0, res, 0, 0, 0, stk, matched_old)
     val () = buf_free(res)
     val () = buf_free(stk)
-    val () = doc_set_span(d, doc_len(d))
+    val span_len = doc_len(d)
+    val () = doc_set_span(d, span_len)
   in
   end
 end
@@ -91,7 +92,7 @@ in
   buf_unindex_var(b)
 end
 
-fun save_node_flds1(d: !Doc, dst: &Buf >> _, cur: int): void = (
+fun save_node_flds1{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _, cur: int): void = (
   buf_push32(dst, doc_get(d, cur, 0));
   buf_push32(dst, doc_get(d, cur, 1));
   buf_push32(dst, doc_get(d, cur, 2));
@@ -102,7 +103,7 @@ fun save_node_flds1(d: !Doc, dst: &Buf >> _, cur: int): void = (
   buf_push32(dst, doc_get(d, cur, 7))
 )
 
-fun save_node_flds2(d: !Doc, dst: &Buf >> _, cur: int): void = (
+fun save_node_flds2{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _, cur: int): void = (
   buf_push32(dst, doc_get(d, cur, 8));
   buf_push32(dst, doc_get(d, cur, 9));
   buf_push32(dst, doc_get(d, cur, 10));
@@ -114,8 +115,8 @@ fun save_node_flds2(d: !Doc, dst: &Buf >> _, cur: int): void = (
 )
 
 (* left = total - cur nodes remain; each step saves one. *)
-fun save_old_nodes_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, dst: &Buf >> _, cur: int
+fun save_old_nodes_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), dst: &Buf >> _, cur: int
 ): void =
   if left = 0 then ()
   else let
@@ -125,7 +126,7 @@ fun save_old_nodes_left {k:nat} .<k>. (
     save_old_nodes_left(left - 1, d, dst, iadd(cur, 1))
   end
 
-fun save_old_nodes(d: !Doc, dst: &Buf >> _, cur: int, total: int): void =
+fun save_old_nodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _, cur: int, total: int): void =
   save_old_nodes_left(airlock_nat(imax(0, isub(total, cur))), d, dst, cur)
 
 (* Saved node i of t: 16 words (SAVED_AST_NODE_WORDS = NF_FLAGS + 1) at word
@@ -135,8 +136,8 @@ fun saved_word{c,t:nat | 64*t <= c}{i:nat | i < t}{f:nat | f < 16}(
   old_b: !BufN(c), total: int(t), i: int(i), field: int(f)
 ): int = bufn_get32(old_b, 16*i + field)
 
-fun set_node_extra1{c,t:nat | 64*t <= c}{i:nat | i < t}(
-  d: !Doc, old_b: !BufN(c), total: int(t), i: int(i), new_i: int, idxdelta: int
+fun set_node_extra1{nD1,tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}(
+  d: !DocOf(nD1, tD1), old_b: !BufN(c), total: int(t), i: int(i), new_i: int, idxdelta: int
 ): void = let
   val dep = saved_word(old_b, total, i, NF_DEPTH)
   val col = saved_word(old_b, total, i, NF_COLLAPSED)
@@ -153,8 +154,8 @@ in
   doc_set(d, new_i, NF_FIRST_CHILD, fc)
 end
 
-fun set_node_extra2{c,t:nat | 64*t <= c}{i:nat | i < t}(
-  d: !Doc, old_b: !BufN(c), total: int(t), i: int(i), new_i: int, delta: int, idxdelta: int
+fun set_node_extra2{nD1,tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}(
+  d: !DocOf(nD1, tD1), old_b: !BufN(c), total: int(t), i: int(i), new_i: int, delta: int, idxdelta: int
 ): void = let
   val hid = saved_word(old_b, total, i, NF_HIDDEN)
   val cs0 = saved_word(old_b, total, i, NF_CSTART)
@@ -176,8 +177,8 @@ end
    Copied records already carry complete sibling links: restore the parent's
    saved first-child link rather than letting each copied sibling replace it.
    The parent index comes from saved data: one guard, then proven. *)
-fun restore_copied_parent{c,t:nat | 64*t <= c}(
-  d: !Doc, old_b: !BufN(c), total: int(t), parent: int, idxdelta: int
+fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 64*t <= c}(
+  d: !DocOf(nD1, tD1), old_b: !BufN(c), total: int(t), parent: int, idxdelta: int
 ): void =
   if ige(parent, 0) then let
     val i = airlock_int(parent)
@@ -190,8 +191,8 @@ fun restore_copied_parent{c,t:nat | 64*t <= c}(
     in doc_set(d, iadd(parent, idxdelta), NF_FIRST_CHILD, shifted) end
   end else ()
 
-fun copy_one_node{c,t:nat | 64*t <= c}{i:nat | i < t}(
-  d: !Doc, old_b: !BufN(c), total: int(t), i: int(i), delta: int, idxdelta: int
+fun copy_one_node{tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i < t}(
+  d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), i: int(i), delta: int, idxdelta: int
 ): void = let
   val k_code = saved_word(old_b, total, i, NF_KIND)
   val k = kind_of(k_code)
@@ -210,8 +211,8 @@ in
   ) else ()
 end
 
-fun copy_tail_nodes{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
-  d: !Doc, old_b: !BufN(c), total: int(t), cur: int(i), delta: int, idxdelta: int
+fun copy_tail_nodes{tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
+  d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), cur: int(i), delta: int, idxdelta: int
 ): void =
   if cur >= total then ()
   else let
@@ -221,8 +222,8 @@ fun copy_tail_nodes{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
   end
 
 (* The start index comes from saved data: proven against the table size once. *)
-fun copy_tail_from{c,t:nat | 64*t <= c}(
-  d: !Doc, old_b: !BufN(c), total: int(t), cur: int, delta: int, idxdelta: int
+fun copy_tail_from{tD1:nat}{c,t:nat | 64*t <= c}(
+  d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), cur: int, delta: int, idxdelta: int
 ): void = let
   val i = airlock_int(cur)
 in
@@ -231,8 +232,8 @@ in
   else copy_tail_nodes(d, old_b, total, i, delta, idxdelta)
 end
 
-fun copy_head_nodes{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
-  d: !Doc, old_b: !BufN(c), total: int(t), cur: int(i), n: int
+fun copy_head_nodes{tD1:nat}{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
+  d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), cur: int(i), n: int
 ): void =
   if ige(cur, n) then ()
   else if cur >= total then ()
@@ -244,8 +245,8 @@ fun copy_head_nodes{c,t:nat | 64*t <= c}{i:nat | i <= t} .<t-i>. (
 
 (* left bounds the nodes still to visit (to_i - cur); each step moves at least
    one node forward. *)
-fun find_last_top_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, cur: int, to_i: int, last: int
+fun find_last_top_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), cur: int, to_i: int, last: int
 ): int =
   if left = 0 then last
   else if ige(cur, to_i) then last

@@ -17,7 +17,7 @@ fun edit_of(cmd: Cmd): Option_vt(SourceEdit) =
   else if is_cmd(cmd,CMD_SELECT_RIGHT) then Some_vt(SourceSelectRight())
   else if is_cmd(cmd,CMD_BACKSPACE) then Some_vt(SourceBackspace())
   else if is_cmd(cmd,CMD_DELETE) then Some_vt(SourceDelete()) else None_vt()
-fun command(f: !Font,d: !Doc,cmd: Cmd,scratch: &Buf >> _): Cmd = case+ edit_of(cmd) of
+fun command(f: !Font,d: &Doc >> Doc,cmd: Cmd,scratch: &Buf >> _): Cmd = case+ edit_of(cmd) of
   | ~None_vt() => cmd | ~Some_vt(edit) => if doc_source_edit(f,d,edit,scratch) then CMD_NONE() else cmd
 (* In place: runs cmd on tab idx (unchanged past the end). *)
 fun walk{n:nat} .<n>. (f: !Font,ts: &TabList(n) >> TabList(n),idx: int,cmd: Cmd,scratch: &Buf >> _): Cmd =

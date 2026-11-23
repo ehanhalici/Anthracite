@@ -1,18 +1,18 @@
-fun image_slice_size(d: !Doc, st: int, en: int): @(int, int) = let
+fun image_slice_size{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): @(int, int) = let
   val pipe = find_last_pipe(d, isub(en, 1), st)
   val parse_st = if ige(pipe, st) then iadd(pipe, 1) else st
 in
   parse_image_size_str(d, parse_st, en)
 end
 
-fun trim_brackets(d: !Doc, st: int, en: int): int =
-  if ige(isub(en, st), 2) andalso ieq(doc_byte(d, isub(en, 1)), CHAR_RBRACKET) andalso ieq(doc_byte(d, isub(en, 2)), CHAR_RBRACKET) then
+fun trim_brackets{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): int =
+  if ige(isub(en, st), 2) andalso ieq(doc_peek(d, isub(en, 1)), CHAR_RBRACKET) andalso ieq(doc_peek(d, isub(en, 2)), CHAR_RBRACKET) then
     isub(en, 2)
-  else if igt(en, st) andalso (ieq(doc_byte(d, isub(en, 1)), CHAR_RBRACKET) orelse ieq(doc_byte(d, isub(en, 1)), CHAR_RPAREN)) then
+  else if igt(en, st) andalso (ieq(doc_peek(d, isub(en, 1)), CHAR_RBRACKET) orelse ieq(doc_peek(d, isub(en, 1)), CHAR_RPAREN)) then
     isub(en, 1)
   else en
 
-fun image_node_size_fallback(d: !Doc, i: int): @(int, int) = let
+fun image_node_size_fallback{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): @(int, int) = let
   val nst = doc_node_start(d, i)
   val nen = trim_brackets(d, nst, doc_node_end(d, i))
   val pipe = find_last_pipe(d, isub(nen, 1), nst)
@@ -20,7 +20,7 @@ in
   if ige(pipe, nst) then image_slice_size(d, iadd(pipe, 1), nen) else @(0, 0)
 end
 
-fun image_requested_size(d: !Doc, i: int): @(int, int) = let
+fun image_requested_size{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): @(int, int) = let
   val ka = doc_find_child(d, i, KWikiAlias)
 in
   if ige(ka, 0) then
@@ -45,7 +45,7 @@ fun calc_image_dh(ih: int, iw: int, req_h: int, dw: int): int =
   else if ile(iw, 0) then 32
   else imax(9, idiv(imul(ih, dw), iw))
 
-fun bind_image_height(d: !Doc, i: int, c: &Cache >> _, r: !Rend, shown: !Buf, colw: int): void = let
+fun bind_image_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, shown: !Buf, colw: int): void = let
   var iw: int = 0
   var ih: int = 0
   val () = seen_uint(ensure_tex(c, shown, r, iw, ih))
@@ -61,7 +61,7 @@ end
 
 datatype EmbedScope = EmbedWhole | EmbedAnchored
 
-fun embed_scope(d: !Doc, i: int): EmbedScope =
+fun embed_scope{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): EmbedScope =
   if ige(doc_find_child(d,i,KWikiBlock),0) orelse ige(doc_find_child(d,i,KWikiHeading),0) then EmbedAnchored else EmbedWhole
 
 fun embed_child_width(parent_colw: int): int = imax(1, isub(parent_colw, UI_GUTTER_WIDTH))
@@ -73,18 +73,18 @@ fun embed_text_width(f: !Font,r: !Rend,parent: int): int =
 fun embed_box_width(ox: int, pw: int, box_x: int): int =
   imax(1, imin(column_w(pw), isub(iadd(ox, pw), box_x)))
 
-fun embedded_target(d: !Doc,scope: EmbedScope,anchor: !Buf): AnchorTarget = case+ scope of
+fun embedded_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1),scope: EmbedScope,anchor: !Buf): AnchorTarget = case+ scope of
   | EmbedWhole() => @{found=true,start=0,finish=doc_len(d),marker=0}
   | EmbedAnchored() => doc_resolve_anchor(d,anchor)
-fun embedded_target_height(d: !Doc,target: AnchorTarget,lh: int): int =
+fun embedded_target_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1),target: AnchorTarget,lh: int): int =
   if not(target.found) then lh else let
     val first=doc_line_of(d,target.start)
     val last=doc_line_of(d,imax(target.start,isub(target.finish,1)))
   in imax(lh,isub(iadd(doc_line_y(d,last),doc_line_step(d,last)),doc_line_y(d,first))) end
-fun embedded_content_height(d: !Doc, scope: EmbedScope, anchor: !Buf, lh: int, full_height: int): int = let
+fun embedded_content_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scope: EmbedScope, anchor: !Buf, lh: int, full_height: int): int = let
   val target=embedded_target(d,scope,anchor)
 in embedded_target_height(d,target,lh) end
-fun prepare_embedded_view(f: !Font,doc: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
+fun prepare_embedded_view{nD1,tD1:nat}(f: !Font,doc: !DocOf(nD1, tD1),cache: &Cache >> _,r: !Rend,vault: !Buf,
   path: !Buf,lh: int,width: int,scope: EmbedScope,anchor: !Buf): int = let
   val target=embedded_target(doc,scope,anchor)
   val ()=doc_set_view_range(doc,target.start,target.finish)
@@ -119,7 +119,7 @@ fun measure_embedded_height(f: !Font,c: &Cache >> _,r: !Rend,vault: !Buf,shown: 
     else if not(work_has_document(c,shown,mtime)) andalso not(work_allow(c)) then ~1
     else measure_loaded_embed(f,c,r,vault,shown,anchor,scope,level,lh,colw,mtime) end
 
-fun embedded_height(f: !Font,d: !Doc, i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, colw: int): int = let
+fun embedded_height{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, colw: int): int = let
   var anchor = buf_make(EMBEDDED_HEIGHT_ANCHOR_INITIAL_BYTES)
   val () = take_anchor(d, i, anchor)
   val scope = embed_scope(d, i)
@@ -130,10 +130,10 @@ in
   height
 end
 
-fun resolve_embed_height(f: !Font, d: !Doc, i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, width: int): int = let
+fun resolve_embed_height{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, width: int): int = let
 in embedded_height(f,d,i,c,r,vault,shown,lh,width) end
 
-fun bind_embed_height(f: !Font, d: !Doc, i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, colw: int): void = let
+fun bind_embed_height{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, colw: int): void = let
   val width = isub(colw, imul(doc_node_depth(d, i), 20))
   val dh = resolve_embed_height(f, d, i, c, r, vault, shown, lh, width)
   val old_h = doc_node_height(d, i)
@@ -159,7 +159,7 @@ fun try_media_folders(vault: !Buf, rel: !Buf, shown: &Buf >> _): void =
   else if try_media_folder(vault, "images/", rel, shown) then ()
   else ()
 
-fun resolve_media_path(d: !Doc, i: int, vault: !Buf, rel: &Buf >> _, full: &Buf >> _, shown: &Buf >> _): void = let
+fun resolve_media_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, vault: !Buf, rel: &Buf >> _, full: &Buf >> _, shown: &Buf >> _): void = let
   val () = take_path(d, i, rel)
   val () = resolve_path(vault, rel, full)
   val () = with_md(full, shown)

@@ -151,7 +151,7 @@ fun close_active_tab(ts: Tabs, idx: int, kept: &ClosedDocs >> _): Tabs = let
   val ts2 = tabs_drop_kept(ts, idx, kept)
 in
   if ieq(tabs_len(ts2), 0) then let
-    val d = doc_open()
+    var d: Doc = doc_open()
     var p = buf_make(CLOSE_ACTIVE_TAB_BUFFER_INITIAL_BYTES)
     var t = buf_make(CLOSE_ACTIVE_TAB_BUFFER_ALTERNATE_INITIAL_BYTES)
     val () = buffer_append_string(t, "Yeni Not")
@@ -161,7 +161,7 @@ in
 end
 
 fun new_empty_tab(ts: Tabs): Tabs = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   var p = buf_make(NEW_EMPTY_TAB_BUFFER_INITIAL_BYTES)
   var t = buf_make(NEW_EMPTY_TAB_BUFFER_ALTERNATE_INITIAL_BYTES)
   val () = buffer_append_string(t, "Yeni Not")

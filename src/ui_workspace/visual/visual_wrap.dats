@@ -98,14 +98,14 @@ fun is_specialized_block(k: NodeKind): bool =
   is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KCode)
   orelse is_kind(k, KTable) orelse is_kind(k, KTableRow) orelse is_kind(k, KTableCell)
 
-fun advance_wrap_cursor{n:nat} .<n>. (fuel: int(n), d: !Doc, cur: int, nn: int, pos: int): int =
+fun advance_wrap_cursor{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n), d: !DocOf(nD1, tD1), cur: int, nn: int, pos: int): int =
   if fuel = 0 then cur
   else if cur >= nn then nn
   else if doc_node_end(d, cur) <= pos orelse not(is_specialized_block(doc_node_kind(d, cur))) then
     advance_wrap_cursor(fuel - 1, d, iadd(cur, 1), nn, pos)
   else cur
 
-fun block_kind_at{n:nat} .<n>. (fuel: int(n), d: !Doc, pos: int, i: int, nn: int, best_k: NodeKind): NodeKind =
+fun block_kind_at{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n), d: !DocOf(nD1, tD1), pos: int, i: int, nn: int, best_k: NodeKind): NodeKind =
   if fuel = 0 then best_k
   else if i >= nn then best_k
   else let
@@ -209,7 +209,7 @@ fun wrap_analyzed(f: !Font,rows: &VisualRows >> _,analysis: NativeTextAnalysis,s
   val+ VisualRows(t,m,l,data,count,key,plans)=rows
   val ()=visual_paragraph_put(plans,line,VisualParagraph(analysis,a,isub(b,a),bytes))
 in ok end
-fun line_row_style(d: !Doc,key: VisualKey,line: int): RowStyle = let
+fun line_row_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1),key: VisualKey,line: int): RowStyle = let
   val prev=ilt(line,key.rawStart) orelse igt(line,key.rawFinish)
   val hk=if prev then doc_line_heading_kind(d,line) else KNone
   val @(snum,sden)=doc_heading_scale_of(hk)
@@ -234,8 +234,8 @@ in stored end
 implement visual_wrap_line_input(d,rows,line,cur) = let
   val st=doc_line_start(d,line)
   val raw=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_len(d)
-  val en0=if igt(raw,st) andalso ieq(doc_byte(d,isub(raw,1)),CHAR_LF) then isub(raw,1) else raw
-  val en=if igt(en0,st) andalso ieq(doc_byte(d,isub(en0,1)),CHAR_CR) then isub(en0,1) else en0
+  val en0=if igt(raw,st) andalso ieq(doc_peek(d,isub(raw,1)),CHAR_LF) then isub(raw,1) else raw
+  val en=if igt(en0,st) andalso ieq(doc_peek(d,isub(en0,1)),CHAR_CR) then isub(en0,1) else en0
   val @(ok_a,a0)=visual_rows_offset(rows,st) val @(ok_b,b0)=visual_rows_offset(rows,en)
   (* A source position outside the projection map projects to no text: the line is not shaped. *)
   val a=(if ok_a andalso ok_b then a0 else 0) val b=(if ok_a andalso ok_b then b0 else 0)
@@ -250,7 +250,7 @@ in @{line=line,a=a,b=imax(a,b),target=line_target_width_kind(k,key.width),style=
 (* Appends the rows of one source line. exact=false records a placeholder row
    instead of shaping (VISUAL_ROW_PENDING_WIDTH). Returns (1 for a placeholder, else 0, and
    whether every row was stored: false when the row table is full). *)
-fun one(f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows,line: int,cur: &int >> _,scratch: &Buf >> _,exact: bool): @(int,bool) = let
+fun one{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,line: int,cur: &int >> _,scratch: &Buf >> _,exact: bool): @(int,bool) = let
   val input=visual_wrap_line_input(d,rows,line,cur)
   val ()=visual_rows_close_line(rows,line)
 in if not(input.shaped) then @(0,append_known(rows,input.a,input.b,line,0,0,input.style))
@@ -266,14 +266,14 @@ fun rows_full(): void = log_error("visual_wrap","row table full; the remaining l
 fun close_rest{n:nat} .<n>. (left: int(n),rows: !VisualRows,line: int): void =
   if left = 0 then close_lines(rows,line) else let val ()=close_lines(rows,line) in close_rest(left-1,rows,iadd(line,1)) end
 
-fun lines{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows,i: int,
+fun lines{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,i: int,
   cur: &int >> _,scratch: &Buf >> _,exact: bool,pending: int): int =
   if left = 0 then let val ()=close_lines(rows,i) in pending end
   else let val p=one(f,r,d,rows,i,cur,scratch,exact)
   in if p.1 then lines(left-1,f,r,d,rows,iadd(i,1),cur,scratch,exact,iadd(pending,p.0))
     else let val ()=rows_full() val ()=close_rest(left-1,rows,iadd(i,1)) in iadd(pending,p.0) end end
 
-fun fill(f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows,exact: bool): void = let
+fun fill{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,exact: bool): void = let
   val () = performance_note(PERF_WRAP_BUILDS, 1)
   var scratch = buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
   var cur: int = 0
@@ -315,14 +315,14 @@ fun forget_plans_once(rows: !VisualRows,wrapped: int): void =
   in visual_plans_forget_from(plans,count) end
 
 (* A chosen line is shaped (false: the row table filled up), any other is copied from the old rows. *)
-fun splice_line(f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows,old_lines: &Buf >> _,old_data: !Buf,
+fun splice_line{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,old_lines: &Buf >> _,old_data: !Buf,
   line: int,chosen: bool,cur: &int >> _,scratch: &Buf >> _,wrapped: VisualWrapped): bool =
   if chosen then let val ()=forget_plans_once(rows,wrapped.count)
     val p=one(f,r,d,rows,line,cur,scratch,true) val ()=seen_int(p.0)
   in p.1 end
   else let val ()=copy_line(rows,old_lines,old_data,line) in true end
 (* full: the row table filled up; the lines left are copied, never shaped. *)
-fun splice{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,rows: &VisualRows >> VisualRows,
+fun splice{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,
   old_lines: &Buf >> _,old_data: &Buf >> _,old_n: int,line: int,range: VisualLineRange,deadline: lint,
   cur: &int >> _,scratch: &Buf >> _,wrapped: VisualWrapped,full: bool): VisualWrapped =
   if left = 0 then let val ()=close_lines(rows,line) in wrapped end else let

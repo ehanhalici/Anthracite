@@ -6,7 +6,7 @@ fun selftest_search_state(root: string): App_record = let
   val path=selftest_fixture_path(root,"search-jobs.md") var body=buf_make(0)
   val ()=buffer_append_string(body,"# Group\n- parent\n  Needle here\n\n")
   val ()=selftest_search_lines(60,body) val ()=buffer_append_string(body,"İĞNE Needle end\n")
-  val length=buf_len(body) val doc=doc_open() val ()=doc_insert_buf(doc,body,length)
+  val length=buf_len(body) var doc: Doc = doc_open() val ()=doc_insert_buf(doc,body,length)
   val wrote=fs_write_buf(buf_cstr(path),body,length) val ()=buf_free(body)
   val tabs=TCons(doc,path,buf_make(0),0,TNil())
 in app_record_make(vault,tabs,buf_make(0),buf_make(0),buf_make(0),0,buf_make(0),buf_make(0),buf_make(0),0,

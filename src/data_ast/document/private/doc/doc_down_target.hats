@@ -1,10 +1,10 @@
-fun doc_down_target(d: !Doc): int = let
+fun doc_down_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
   val c = d_caret(d)
   val line = doc_line_of(d, c)
   val n = d_nlines(d)
   val ls = doc_line_start(d, line)
   val en0 = if iadd(line, 1) < n then doc_line_start(d, iadd(line, 1)) else d_len(d)
-  val stop0 = if igt(en0, ls) andalso ieq(doc_byte(d, isub(en0, 1)), CHAR_LF) then isub(en0, 1) else en0
+  val stop0 = if igt(en0, ls) andalso ieq(doc_peek(d, isub(en0, 1)), CHAR_LF) then isub(en0, 1) else en0
   val total_cps = doc_codepoints(d, ls, stop0)
   val cur_cps = doc_codepoints(d, ls, c)
   val wc = doc_get_wrap(d)
@@ -36,50 +36,50 @@ fun doc_char_class(b: int): CharClass =
   else if (b >= 97 andalso b <= 122) orelse (b >= 65 andalso b <= 90) orelse (b >= 48 andalso b <= 57) orelse (b >= 128) then ClassWord()
   else ClassOther()
 
-fun blank_back_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): int =
+fun blank_back_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int): int =
   if left = 0 then i else (
-    if i > 0 andalso is_class(doc_char_class(doc_byte(d, isub(i, 1))), ClassBlank) then
+    if i > 0 andalso is_class(doc_char_class(doc_peek(d, isub(i, 1))), ClassBlank) then
       blank_back_left(left - 1, d, utf8_prev(d, i))
     else i
   )
 
-fun class_back_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, cls: CharClass): int =
+fun class_back_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, cls: CharClass): int =
   if left = 0 then i else (
-    if i > 0 andalso is_class(doc_char_class(doc_byte(d, isub(i, 1))), cls) then
+    if i > 0 andalso is_class(doc_char_class(doc_peek(d, isub(i, 1))), cls) then
       class_back_left(left - 1, d, utf8_prev(d, i), cls)
     else i
   )
 
-fun word_left_pos(d: !Doc, cur: int): int =
+fun word_left_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cur: int): int =
   if cur <= 0 then 0
   else let
     val i = blank_back_left(airlock_nat(imax(0, cur)), d, cur)
   in
-    if i > 0 then class_back_left(airlock_nat(imax(0, i)), d, i, doc_char_class(doc_byte(d, isub(i, 1)))) else i
+    if i > 0 then class_back_left(airlock_nat(imax(0, i)), d, i, doc_char_class(doc_peek(d, isub(i, 1)))) else i
   end
 
-fun skip_class_run_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, len: int, cls: CharClass): int =
+fun skip_class_run_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, len: int, cls: CharClass): int =
   if left = 0 then i else (
-    if ilt(i, len) andalso is_class(doc_char_class(doc_byte(d, i)), cls) then skip_class_run_left(left - 1, d, utf8_next(d, i), len, cls)
+    if ilt(i, len) andalso is_class(doc_char_class(doc_peek(d, i)), cls) then skip_class_run_left(left - 1, d, utf8_next(d, i), len, cls)
     else i
   )
 
-fun skip_class_run(d: !Doc, i: int, len: int, cls: CharClass): int = skip_class_run_left(airlock_nat(imax(0, isub(len, i))), d, i, len, cls)
+fun skip_class_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, len: int, cls: CharClass): int = skip_class_run_left(airlock_nat(imax(0, isub(len, i))), d, i, len, cls)
 
-fun skip_blank_run_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, len: int): int =
+fun skip_blank_run_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, len: int): int =
   if left = 0 then i else (
-    if ilt(i, len) andalso is_class(doc_char_class(doc_byte(d, i)), ClassBlank) andalso ine(doc_byte(d, i), CHAR_LF) then skip_blank_run_left(left - 1, d, utf8_next(d, i), len)
+    if ilt(i, len) andalso is_class(doc_char_class(doc_peek(d, i)), ClassBlank) andalso ine(doc_peek(d, i), CHAR_LF) then skip_blank_run_left(left - 1, d, utf8_next(d, i), len)
     else i
   )
 
-fun skip_blank_run(d: !Doc, i: int, len: int): int = skip_blank_run_left(airlock_nat(imax(0, isub(len, i))), d, i, len)
+fun skip_blank_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, len: int): int = skip_blank_run_left(airlock_nat(imax(0, isub(len, i))), d, i, len)
 
-fun word_right_pos(d: !Doc, cur: int): int = let
+fun word_right_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cur: int): int = let
   val len = d_len(d)
 in
   if cur >= len then len
   else let
-    val cls = doc_char_class(doc_byte(d, cur))
+    val cls = doc_char_class(doc_peek(d, cur))
   in
     if is_class(cls, ClassBlank) then skip_class_run(d, cur, len, ClassBlank)
     else skip_blank_run(d, skip_class_run(d, cur, len, cls), len)
@@ -114,25 +114,25 @@ in
   doc_set_caret_extend(d, target)
 end
 
-fun doc_line_stop(d: !Doc, line: int, ls: int): int = let
+fun doc_line_stop{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, ls: int): int = let
   val n = d_nlines(d)
   val e0 = if ilt(iadd(line, 1), n) then doc_line_start(d, iadd(line, 1)) else d_len(d)
-  val e1 = if igt(e0, ls) andalso ieq(doc_byte(d, isub(e0, 1)), CHAR_LF) then isub(e0, 1) else e0
+  val e1 = if igt(e0, ls) andalso ieq(doc_peek(d, isub(e0, 1)), CHAR_LF) then isub(e0, 1) else e0
 in
-  if igt(e1, ls) andalso ieq(doc_byte(d, isub(e1, 1)), CHAR_CR) then isub(e1, 1) else e1
+  if igt(e1, ls) andalso ieq(doc_peek(d, isub(e1, 1)), CHAR_CR) then isub(e1, 1) else e1
 end
 
-fun resolve_word_pos(d: !Doc, ls: int, le: int, p: int): int =
-  if ilt(p, le) andalso is_class(doc_char_class(doc_byte(d, p)), ClassWord) then p
-  else if igt(p, ls) andalso is_class(doc_char_class(doc_byte(d, isub(p, 1))), ClassWord) then imax(ls, utf8_prev(d, p))
-  else if ilt(p, le) andalso not(is_class(doc_char_class(doc_byte(d, p)), ClassBlank)) then p
-  else if igt(p, ls) andalso not(is_class(doc_char_class(doc_byte(d, isub(p, 1))), ClassBlank)) then imax(ls, utf8_prev(d, p))
+fun resolve_word_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, le: int, p: int): int =
+  if ilt(p, le) andalso is_class(doc_char_class(doc_peek(d, p)), ClassWord) then p
+  else if igt(p, ls) andalso is_class(doc_char_class(doc_peek(d, isub(p, 1))), ClassWord) then imax(ls, utf8_prev(d, p))
+  else if ilt(p, le) andalso not(is_class(doc_char_class(doc_peek(d, p)), ClassBlank)) then p
+  else if igt(p, ls) andalso not(is_class(doc_char_class(doc_peek(d, isub(p, 1))), ClassBlank)) then imax(ls, utf8_prev(d, p))
   else ~1
 
 (* i walks toward ls (start) or le (end): the distance is the metric. *)
-fun word_span_start {ls,i:int | ls <= i} .<i-ls>. (d: !Doc, ls: int(ls), i: int(i), cls: CharClass): int =
+fun word_span_start{nD1,tD1:nat} {ls,i:int | ls <= i} .<i-ls>. (d: !DocOf(nD1, tD1), ls: int(ls), i: int(i), cls: CharClass): int =
   if i <= ls then i
-  else if is_class(doc_char_class(doc_byte(d, isub(i, 1))), cls) then let
+  else if is_class(doc_char_class(doc_peek(d, isub(i, 1))), cls) then let
     val [p:int] p = airlock_int(utf8_prev(d, i))
   in
     if p <= ls then ls
@@ -140,9 +140,9 @@ fun word_span_start {ls,i:int | ls <= i} .<i-ls>. (d: !Doc, ls: int(ls), i: int(
     else i
   end else i
 
-fun word_span_end {le,i:int | i <= le} .<le-i>. (d: !Doc, le: int(le), i: int(i), cls: CharClass): int =
+fun word_span_end{nD1,tD1:nat} {le,i:int | i <= le} .<le-i>. (d: !DocOf(nD1, tD1), le: int(le), i: int(i), cls: CharClass): int =
   if i >= le then i
-  else if is_class(doc_char_class(doc_byte(d, i)), cls) then let
+  else if is_class(doc_char_class(doc_peek(d, i)), cls) then let
     val [nx:int] nx = airlock_int(utf8_next(d, i))
   in
     if nx >= le then le
@@ -150,14 +150,14 @@ fun word_span_end {le,i:int | i <= le} .<le-i>. (d: !Doc, le: int(le), i: int(i)
     else i
   end else i
 
-fun select_word_span(d: !Doc, ls0: int, le0: int, wp0: int): bool = let
+fun select_word_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls0: int, le0: int, wp0: int): bool = let
   val [ls:int] ls = airlock_int(ls0)
   val [le:int] le = airlock_int(le0)
   val [wp:int] wp = airlock_int(wp0)
 in
   if wp >= ls then (
     if wp < le then let
-      val cls = doc_char_class(doc_byte(d, wp))
+      val cls = doc_char_class(doc_peek(d, wp))
       val w_start = word_span_start(d, ls, wp, cls)
       val w_end = word_span_end(d, le, wp, cls)
     in
@@ -214,7 +214,7 @@ implement doc_doc_start_select(d) = doc_set_caret_extend(d, 0)
 implement doc_doc_end_move(d) = doc_set_caret_move(d, d_len(d))
 implement doc_doc_end_select(d) = doc_set_caret_extend(d, d_len(d))
 
-fun page_up_move_left {k:nat} .<k>. (left: int(k), d: !Doc, k: int, nlines: int): void =
+fun page_up_move_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: int, nlines: int): void =
   if left = 0 then () else (
     if k < nlines then let
       val () = doc_up_move(d)
@@ -225,7 +225,7 @@ fun page_up_move_left {k:nat} .<k>. (left: int(k), d: !Doc, k: int, nlines: int)
 
 implement doc_page_up_move(d, nlines) = page_up_move_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
 
-fun page_up_select_left {k:nat} .<k>. (left: int(k), d: !Doc, k: int, nlines: int): void =
+fun page_up_select_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: int, nlines: int): void =
   if left = 0 then () else (
     if k < nlines then let
       val () = doc_up_select(d)
@@ -236,7 +236,7 @@ fun page_up_select_left {k:nat} .<k>. (left: int(k), d: !Doc, k: int, nlines: in
 
 implement doc_page_up_select(d, nlines) = page_up_select_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
 
-fun page_down_move_left {k:nat} .<k>. (left: int(k), d: !Doc, k: int, nlines: int): void =
+fun page_down_move_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: int, nlines: int): void =
   if left = 0 then () else (
     if k < nlines then let
       val () = doc_down_move(d)

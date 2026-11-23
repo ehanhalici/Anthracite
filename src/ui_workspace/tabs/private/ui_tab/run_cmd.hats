@@ -1,4 +1,4 @@
-fun run_cmd(d: !Doc, cmd: Cmd): void = let
+fun run_cmd(d: &Doc >> Doc, cmd: Cmd): void = let
   val () = run_motion_cmd(d, cmd)
 in
   run_edit_cmd(d, cmd)
@@ -121,7 +121,7 @@ fun resolve_one_path(path: Buf, title: !Buf, vault: !Buf): Buf =
   resolve_save_path(path, title, vault, 0)
 
 
-fun sync_vfs_one(doc: !Doc, path: !Buf, go: Toggle): void =
+fun sync_vfs_one(doc: &Doc >> Doc, path: !Buf, go: Toggle): void =
   if is_on(go) andalso igt(buf_len(path), 0) then let
     val () = if save_ok(doc, path) then () else ()
   in
@@ -135,11 +135,12 @@ fun sync_vfs_one(doc: !Doc, path: !Buf, go: Toggle): void =
 fun tabs_sync_vfs_walk{n:nat} .<n>. (ts: !TabList(n), idx: int): void =
   case+ ts of
   | TNil() => ()
-  | TCons(doc, path, title, sc, rest) => let
+  | @TCons(doc, path, title, sc, rest) => let
       val () = sync_vfs_one(doc, path, toggle_of(ieq(idx, 0)))
       val () = seen_int(sc)
+      val () = if ine(idx, 0) then tabs_sync_vfs_walk(rest, isub(idx, 1)) else ()
     in
-      if ine(idx, 0) then tabs_sync_vfs_walk(rest, isub(idx, 1)) else ()
+      fold@(ts)
     end
 
 fun tabs_sync_vfs_impl(ts: !Tabs, idx: int): void = tabs_sync_vfs_walk(ts, idx)
@@ -189,7 +190,7 @@ implement tabs_flush_paths(ts, vault) =
   tabs_save_paths(ts, vault, FlushDirtyOnly())
 
 
-fun copy_here(doc: !Doc, dst: &Buf >> _): void = let
+fun copy_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), dst: &Buf >> _): void = let
   val a = doc_anchor(doc)
   val c = doc_caret(doc)
   val lo = imin(a, c)
@@ -224,7 +225,7 @@ fun open_image(ts: Tabs, path: Buf): Tabs = let
   val ok = fs_exists(p)
 in
   if ieq(ok, 1) then let
-    val doc = doc_open()
+    var doc: Doc = doc_open()
   in
     open_loaded(ts, doc, path)
   end else let
@@ -235,12 +236,13 @@ in
 end
 
 fun open_document(ts: Tabs, path: Buf): Tabs = let
-    val doc = doc_open()
+    var doc: Doc = doc_open()
     val ok = doc_load_checked(doc, buffer_c_string(path))
+    val dd = doc
   in
-    if ok then open_loaded(ts, doc, path)
+    if ok then open_loaded(ts, dd, path)
     else let
-      val () = doc_free(doc)
+      val () = doc_free(dd)
       val () = buf_free(path)
     in
       ts
@@ -253,47 +255,47 @@ implement tabs_wrap(ts, idx, pre, plen, suf, suflen) = let
   implement tab_at$work<>(doc, path, title, scroll) = doc_wrap(doc, pre, plen, suf, suflen)
 in tabs_at<>(ts, idx) end
 
-fun md_digit_prefix_m {rem:nat} .<rem>. (d: !Doc, i: int, n: int, cnt: int, rem: int(rem)): int =
+fun md_digit_prefix_m{nD1,tD1:nat} {rem:nat} .<rem>. (d: !DocOf(nD1, tD1), i: int, n: int, cnt: int, rem: int(rem)): int =
   if rem = 0 then 0
   else if ige(i, n) orelse igt(cnt, 5) then 0
   else let
-    val c = doc_byte(d, i)
+    val c = doc_peek(d, i)
   in
     if ige(c, 48) andalso ile(c, 57) then md_digit_prefix_m(d, iadd(i, 1), n, iadd(cnt, 1), rem - 1)
-    else if igt(cnt, 0) andalso ieq(c, 46) andalso ilt(iadd(i, 1), n) andalso ieq(doc_byte(d, iadd(i, 1)), 32) then
+    else if igt(cnt, 0) andalso ieq(c, 46) andalso ilt(iadd(i, 1), n) andalso ieq(doc_peek(d, iadd(i, 1)), 32) then
       iadd(cnt, 2)
     else 0
   end
 
-fun md_hash_prefix_m {rem:nat} .<rem>. (d: !Doc, i: int, n: int, cnt: int, rem: int(rem)): int =
+fun md_hash_prefix_m{nD1,tD1:nat} {rem:nat} .<rem>. (d: !DocOf(nD1, tD1), i: int, n: int, cnt: int, rem: int(rem)): int =
   if rem = 0 then 0
   else if ige(i, n) orelse igt(cnt, 6) then 0
   else let
-    val c = doc_byte(d, i)
+    val c = doc_peek(d, i)
   in
     if ieq(c, 35) then md_hash_prefix_m(d, iadd(i, 1), n, iadd(cnt, 1), rem - 1)
     else if igt(cnt, 0) andalso ieq(c, 32) then iadd(cnt, 1)
     else 0
   end
 
-fun md_line_prefix_len(d: !Doc, ls: int, n: int): int =
+fun md_line_prefix_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, n: int): int =
   if ilt(ls, 0) orelse ige(ls, n) then 0
   else let
-    val b0 = doc_byte(d, ls)
+    val b0 = doc_peek(d, ls)
   in
     if ieq(b0, 35) then md_hash_prefix_m(d, ls, n, 0, airlock_nat(8))
     else if ieq(b0, 45) andalso ilt(iadd(ls, 5), n)
-      andalso ieq(doc_byte(d, iadd(ls, 1)), 32) andalso ieq(doc_byte(d, iadd(ls, 2)), 91)
-      andalso ieq(doc_byte(d, iadd(ls, 4)), 93) andalso ieq(doc_byte(d, iadd(ls, 5)), 32)
+      andalso ieq(doc_peek(d, iadd(ls, 1)), 32) andalso ieq(doc_peek(d, iadd(ls, 2)), 91)
+      andalso ieq(doc_peek(d, iadd(ls, 4)), 93) andalso ieq(doc_peek(d, iadd(ls, 5)), 32)
     then 6
     else if (ieq(b0, 45) orelse ieq(b0, 42) orelse ieq(b0, 62))
-      andalso ilt(iadd(ls, 1), n) andalso ieq(doc_byte(d, iadd(ls, 1)), 32)
+      andalso ilt(iadd(ls, 1), n) andalso ieq(doc_peek(d, iadd(ls, 1)), 32)
     then 2
     else if ige(b0, 48) andalso ile(b0, 57) then md_digit_prefix_m(d, ls, n, 0, airlock_nat(8))
     else 0
   end
 
-fun doc_apply_line_prefix(d: !Doc, pre: string, plen: int): void = let
+fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
   val c = doc_caret(d)
   val line = doc_line_of(d, c)
   val ls = doc_line_start(d, line)
@@ -303,8 +305,9 @@ fun doc_apply_line_prefix(d: !Doc, pre: string, plen: int): void = let
   val () = if igt(old_len, 0) then doc_delete_range(d, ls, imin(n, iadd(ls, old_len))) else ()
   val () = if igt(plen, 0) then doc_insert(d, c_str_ptr(pre), plen) else ()
   val after = if ige(c, iadd(ls, old_len)) then iadd(ls, iadd(plen, isub(c, iadd(ls, old_len)))) else iadd(ls, plen)
+  val dl = doc_len(d)
 in
-  doc_set_caret_move(d, imax(0, imin(doc_len(d), after)))
+  doc_set_caret_move(d, imax(0, imin(dl, after)))
 end
 
 implement tabs_set_line_prefix(ts, idx, pre, plen) = let

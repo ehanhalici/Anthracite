@@ -1,9 +1,24 @@
 staload "mem.sats"
 staload "flag.sats"
 
-absviewtype Doc = ptr
+(* The document owner, indexed by its node count n and its text length t. A
+   function that cannot change them borrows it (d: !Doc, or !DocOf(n, t) when
+   it needs the indices); one that can takes &Doc >> Doc (both forgotten) or
+   &DocOf(n, t) >> DocOf(m, t) (the text length kept), so an index fetched
+   before such a call cannot be used after it. *)
+absvtype DocOf(n:int, t:int) = ptr
+vtypedef Doc = [n,t:nat] DocOf(n, t)
+vtypedef DocText(t:int) = [n:nat] DocOf(n, t)
 
 macdef AST_NODE_WORDS = 16
+
+(* A node index below the count n / a byte position below the text length t:
+   parsed once from a stored or external int by node_ix / text_ix (a plain
+   branch), then used by the typed readers with no further check. *)
+typedef NodeIx(n:int) = [k:nat | k < n] int(k)
+typedef TextIx(t:int) = [p:nat | p < t] int(p)
+fun node_ix{n:nat}(n: int(n), i: int): Option_vt(NodeIx(n))
+fun text_ix{t:nat}(t: int(t), p: int): Option_vt(TextIx(t))
 
 datatype NodeKind =
   | KNone
@@ -30,7 +45,7 @@ fun kind_is_leaf(k: NodeKind): bool
 fun kind_is_block(k: NodeKind): bool
 fun kind_is_container(k: NodeKind): bool
 fun heading_stops(k: NodeKind, limit: NodeKind): bool
-fun ast_style(d: !Doc, i: int): int
+fun ast_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
 
 macdef NF_KIND = 0
 macdef NF_START = 1
@@ -56,147 +71,174 @@ fun task_next_mark(m: TaskMark): TaskMark
 fun task_mark_byte(m: TaskMark): int
 fun task_aux_code(m: TaskMark): int
 
-(* Node field readers: a node outside the node table stops the process. *)
-fun doc_node_kind(d: !Doc, i: int): NodeKind
-fun doc_node_start(d: !Doc, i: int): int
-fun doc_node_end(d: !Doc, i: int): int
-fun doc_node_depth(d: !Doc, i: int): int
-fun doc_node_collapsed(d: !Doc, i: int): Toggle
-fun doc_node_height(d: !Doc, i: int): int
-fun doc_node_parent(d: !Doc, i: int): int
-fun doc_node_first_child(d: !Doc, i: int): int
-fun doc_node_next_sib(d: !Doc, i: int): int
-fun doc_node_hidden(d: !Doc, i: int): Toggle
-fun doc_node_aux(d: !Doc, i: int): int
-fun doc_node_cstart(d: !Doc, i: int): int
-fun doc_node_cend(d: !Doc, i: int): int
-fun doc_node_y(d: !Doc, i: int): int
-fun doc_node_subend(d: !Doc, i: int): int
-fun doc_node_flags(d: !Doc, i: int): int
+(* Node field readers by a node index i < n (proven by the type). *)
+fun doc_node_kind_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeKind
+fun doc_node_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_depth_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_collapsed_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Toggle
+fun doc_node_height_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_parent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_first_child_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_next_sib_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Toggle
+fun doc_node_aux_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_cstart_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_cend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_y_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_subend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
+fun doc_node_flags_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): int
 
-fun doc_node_add(d: !Doc, kind: NodeKind, st: int, en: int, parent: int, prev_sib: int, aux: int, flags: int): int
-fun doc_node_close(d: !Doc, i: int, en: int, cs: int, ce: int): void
-fun doc_find_child(d: !Doc, i: int, kind: NodeKind): int
-fun doc_ver(d: !Doc): int
-fun doc_bump_ver(d: !Doc): void
-fun doc_clear_nodes(d: !Doc): void
+(* Node field readers: a node outside the node table stops the process. *)
+fun doc_node_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): NodeKind
+fun doc_node_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_depth{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_collapsed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): Toggle
+fun doc_node_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_parent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_first_child{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_next_sib{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): Toggle
+fun doc_node_aux{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_cstart{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_cend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_subend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_flags{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+
+(* No-op that forgets the indices: a branch that did not mutate calls it so both
+   branches of an if end with the same (existential) owner type. *)
+fun doc_forget{n,t:nat}(d: &DocOf(n, t) >> Doc): void
+fun doc_node_add{n,t:nat}(d: &DocOf(n, t) >> DocText(t), kind: NodeKind, st: int, en: int, parent: int, prev_sib: int, aux: int, flags: int): int
+fun doc_node_close{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, en: int, cs: int, ce: int): void
+fun doc_find_child{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, kind: NodeKind): int
+fun doc_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_clear_nodes{n,t:nat}(d: &DocOf(n, t) >> DocOf(0, t)): void
 
 fun doc_open(): Doc
 (* Comparison-only token; never dereference it. Text edits invalidate it. *)
-fun doc_identity(d: !Doc): ptr
-fun doc_request_jump(d: !Doc,line: int): void
-fun doc_take_jump(d: !Doc): int
-fun doc_is_md(d: !Doc): Toggle
-fun doc_set_md(d: !Doc, is_md: Toggle): void
-fun doc_embed_level(d: !Doc): int
-fun doc_set_embed_level(d: !Doc, level: int): void
+fun doc_identity{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ptr
+fun doc_request_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1),line: int): void
+fun doc_take_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_is_md{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Toggle
+fun doc_set_md{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_md: Toggle): void
+fun doc_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_set_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1), level: int): void
 fun doc_free(d: Doc): void
-fun doc_len(d: !Doc): int
-fun doc_touch(d: !Doc): void
-fun doc_caret(d: !Doc): int
-fun doc_anchor(d: !Doc): int
-fun doc_cursor_active(d: !Doc): bool
-fun doc_set_cursor_active(d: !Doc, active: bool): void
-fun doc_raw_lines(d: !Doc, is_read: int): @(int, int)
-fun doc_line_is_preview(d: !Doc, is_read: int, line: int): bool
-fun doc_line_heading_kind(d: !Doc, line: int): NodeKind
+fun doc_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_touch{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool
+fun doc_set_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1), active: bool): void
+fun doc_raw_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int): @(int, int)
+fun doc_line_is_preview{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int, line: int): bool
+fun doc_line_heading_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): NodeKind
 fun doc_heading_scale_of(k: NodeKind): @(int, int)
 fun doc_heading_top_pad_of(k: NodeKind): int
 fun doc_heading_bottom_pad_of(k: NodeKind): int
-fun doc_set_caret_move(d: !Doc, i: int): void
-fun doc_set_caret_extend(d: !Doc, i: int): void
-fun doc_insert(d: !Doc, p: ptr, n: int): void
-fun doc_insert_buf(d: !Doc, src: !Buf, n: int): void
-fun doc_backspace(d: !Doc): void
-fun doc_delete(d: !Doc): void
-fun doc_delete_range(d: !Doc, start: int, finish: int): void
-fun doc_undo(d: !Doc): void
-fun doc_redo(d: !Doc): void
-fun doc_wrap(d: !Doc, pre: string, plen: int, suf: string, suflen: int): void
-fun doc_left_move(d: !Doc): void
-fun doc_left_select(d: !Doc): void
-fun doc_right_move(d: !Doc): void
-fun doc_right_select(d: !Doc): void
-fun doc_up_move(d: !Doc): void
-fun doc_up_select(d: !Doc): void
-fun doc_down_move(d: !Doc): void
-fun doc_down_select(d: !Doc): void
-fun doc_home_move(d: !Doc): void
-fun doc_home_select(d: !Doc): void
-fun doc_end_move(d: !Doc): void
-fun doc_end_select(d: !Doc): void
-fun doc_word_left_move(d: !Doc): void
-fun doc_word_left_select(d: !Doc): void
-fun doc_word_right_move(d: !Doc): void
-fun doc_word_right_select(d: !Doc): void
-fun doc_select_word_at(d: !Doc, pos: int): bool
-fun doc_del_word_left(d: !Doc): void
-fun doc_del_word_right(d: !Doc): void
-fun doc_doc_start_move(d: !Doc): void
-fun doc_doc_start_select(d: !Doc): void
-fun doc_doc_end_move(d: !Doc): void
-fun doc_doc_end_select(d: !Doc): void
-fun doc_page_up_move(d: !Doc, nlines: int): void
-fun doc_page_up_select(d: !Doc, nlines: int): void
-fun doc_page_down_move(d: !Doc, nlines: int): void
-fun doc_page_down_select(d: !Doc, nlines: int): void
-(* The byte at position i of the text; a position outside it stops the process. *)
-fun doc_byte(d: !Doc, i: int): int
-fun doc_slice(d: !Doc, a: int, b: int, dst: ptr, cap: int): int
-fun doc_slice_buf(d: !Doc, a: int, b: int, dst: !Buf, cap: int): int
-fun doc_text(d: !Doc, dst: &Buf >> _): void
-fun doc_load(d: !Doc, path: string): bool
-fun doc_load_checked(d: !Doc, path: string): bool
-fun doc_save(d: !Doc, path: string): int
-fun doc_save_vfs(d: !Doc, path: string): int
-fun doc_save_physical(d: !Doc, path: string): int
-fun doc_nlines(d: !Doc): int
-fun doc_line_start(d: !Doc, i: int): int
-fun doc_line_y(d: !Doc, i: int): int
-fun doc_line_step(d: !Doc, i: int): int
-fun doc_line_of(d: !Doc, off: int): int
-fun doc_set_flash(d: !Doc, line: int, until: lint): void
-fun doc_set_flash_span(d: !Doc, line: int, start: int, finish: int, until: lint): void
-fun doc_get_flash(d: !Doc, now: lint): int
-fun doc_get_flash_span(d: !Doc, now: lint, out_st: &int >> _, out_en: &int >> _): int
-fun doc_nnodes(d: !Doc): int
-fun doc_get(d: !Doc, i: int, f: int): int
-fun doc_set(d: !Doc, i: int, f: int, v: int): void
-fun doc_push_node(d: !Doc, kind: NodeKind, st: int, en: int, depth: int, aux: int): void
-fun doc_is_foldable(d: !Doc, i: int): bool
-fun doc_line_node_foldable(d: !Doc, line: int): int
-fun doc_compute_foldability(d: !Doc): void
-fun doc_toggle(d: !Doc, i: int): void
-fun doc_toggle_deep(d: !Doc, i: int): void
-fun doc_toggle_task(d: !Doc, i: int): void
-fun doc_node_fold_end(d: !Doc, i: int): int
-fun doc_node_fold_body_start(d: !Doc, i: int): int
-fun fold_has(d: !Doc, off: int): bool
-fun fold_add(d: !Doc, off: int): void
-fun fold_del(d: !Doc, off: int): void
-fun fold_count(d: !Doc): int
-fun doc_is_line_hidden(d: !Doc, line: int): int
-fun doc_line_region(d: !Doc, line: int): int
-fun doc_region_count(d: !Doc): int
+fun doc_set_caret_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
+fun doc_set_caret_extend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
+fun doc_insert(d: &Doc >> Doc, p: ptr, n: int): void
+fun doc_insert_buf(d: &Doc >> Doc, src: !Buf, n: int): void
+fun doc_backspace(d: &Doc >> Doc): void
+fun doc_delete(d: &Doc >> Doc): void
+fun doc_delete_range(d: &Doc >> Doc, start: int, finish: int): void
+fun doc_undo(d: &Doc >> Doc): void
+fun doc_redo(d: &Doc >> Doc): void
+fun doc_wrap(d: &Doc >> Doc, pre: string, plen: int, suf: string, suflen: int): void
+fun doc_left_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_left_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_right_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_right_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_home_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_home_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_end_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_end_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_word_left_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_word_left_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_word_right_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_word_right_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_select_word_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), pos: int): bool
+fun doc_del_word_left(d: &Doc >> Doc): void
+fun doc_del_word_right(d: &Doc >> Doc): void
+fun doc_doc_start_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_doc_start_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_doc_end_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_doc_end_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_page_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
+fun doc_page_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
+fun doc_page_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
+fun doc_page_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
+fun doc_slice{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: ptr, cap: int): int
+fun doc_slice_buf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: !Buf, cap: int): int
+fun doc_text{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _): void
+fun doc_load(d: &Doc >> Doc, path: string): bool
+fun doc_load_checked(d: &Doc >> Doc, path: string): bool
+fun doc_save{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): int
+fun doc_save_vfs{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): int
+fun doc_save_physical{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): int
+fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_line_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): int
+fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, until: lint): void
+fun doc_set_flash_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, start: int, finish: int, until: lint): void
+fun doc_get_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), now: lint): int
+fun doc_get_flash_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), now: lint, out_st: &int >> _, out_en: &int >> _): int
+fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+(* The counts as static indices: the node count n and the text length t. *)
+fun doc_node_count{n,t:nat}(d: !DocOf(n, t)): int(n)
+fun doc_text_len{n,t:nat}(d: !DocOf(n, t)): int(t)
+(* The byte at p, or ~1 when p is outside the text [0, t): a total reader whose
+   absent case is a value the caller must handle (never a silent 0). *)
+fun doc_peek{n,t:nat}(d: !DocOf(n, t), p: int): [v:int | ~1 <= v; v < 256] int(v)
+(* The byte at p < t, a byte value (no check: p < t is the type). *)
+fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): [v:nat | v < 256] int(v)
+fun doc_get{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, f: int): int
+fun doc_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, f: int, v: int): void
+fun doc_push_node{n,t:nat}(d: &DocOf(n, t) >> DocText(t), kind: NodeKind, st: int, en: int, depth: int, aux: int): void
+fun doc_is_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool
+fun doc_line_node_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int
+fun doc_compute_foldability{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_toggle{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
+fun doc_toggle_deep{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
+fun doc_toggle_task(d: &Doc >> Doc, i: int): void
+fun doc_node_fold_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun doc_node_fold_body_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
+fun fold_has{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): bool
+fun fold_add{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void
+fun fold_del{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void
+fun fold_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_is_line_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int
+fun doc_line_region{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int
+fun doc_region_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 (* A fold region record: the owner line, the end line, the byte offset of the
    owner and the kind. *)
 typedef DocRegion = @{owner= int, fend= int, offset= int, kind= int}
 (* The record idx, or None when the table holds no such record: the caller owns
    the miss. *)
-fun doc_region_row(d: !Doc, idx: int): Option_vt(DocRegion)
-fun folds_apply_edit(d: !Doc, at: int, del_bytes: int, ins_bytes: int): void
-fun doc_span(d: !Doc): int
-fun doc_set_span(d: !Doc, v: int): void
-fun lines_apply_edit(d: !Doc, at: int, oldlen: int, newlen: int): void
-fun doc_layout(d: !Doc, lh: int): int
-fun doc_layout_mode(d: !Doc, lh: int, is_read: int, colw: int): int
+fun doc_region_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1), idx: int): Option_vt(DocRegion)
+fun folds_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, del_bytes: int, ins_bytes: int): void
+fun doc_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void
+fun lines_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, oldlen: int, newlen: int): void
+fun doc_layout{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int): int
+fun doc_layout_mode{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, is_read: int, colw: int): int
 fun doc_wrap_cols(colw: int): int
-fun doc_get_wrap(d: !Doc): int
+fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 fun column_w(avail: int): int
 fun column_x(pane: int, avail: int): int
 fun readable_col_w(avail: int, lh: int): int
 fun readable_col_x(pane: int, avail: int, lh: int): int
-fun doc_codepoints(d: !Doc, st: int, en: int): int
-fun doc_advance_cps(d: !Doc, st: int, en: int, k: int): int
+fun doc_codepoints{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): int
+fun doc_advance_cps{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, k: int): int
 fun doc_selftest(fixture_root: string): int
 fun doc_fold_dump(path: string): void

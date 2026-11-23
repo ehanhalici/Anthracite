@@ -1,9 +1,4 @@
-(* gap_grow allocates want >= len + need + 64, so the gap it leaves is at
-   least need + 64: a single growth always provides the room (no loop). *)
-fun gap_room(d: !Doc, n: int): void =
-  if isub(d_hi(d), d_lo(d)) >= n then () else gap_grow(d, n)
-
-fun take_layout(d: !Doc): Buf =
+fun take_layout{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
   case+ d of
   | @DOC(s) => let
       val laybuf = s.lay
@@ -12,7 +7,7 @@ fun take_layout(d: !Doc): Buf =
       fold@(d); laybuf
     end
 
-fun put_layout(d: !Doc, laybuf: Buf): void =
+fun put_layout{nD1,tD1:nat}(d: !DocOf(nD1, tD1), laybuf: Buf): void =
   case+ d of
   | @DOC(s) => let
       val old = s.lay
@@ -22,7 +17,7 @@ fun put_layout(d: !Doc, laybuf: Buf): void =
       buf_free(old)
     end
 
-fun ensure_layout_capacity(d: !Doc, need: int): void = let
+fun ensure_layout_capacity{nD1,tD1:nat}(d: !DocOf(nD1, tD1), need: int): void = let
   val old = take_layout(d)
   val cap = buf_cap(old)
 in
@@ -58,7 +53,7 @@ implement doc_line_start(d, i) =
       fold@(d); v
     end
 
-fun line_put(d: !Doc, i: int, y: int, step: int): void = let
+fun line_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, y: int, step: int): void = let
   val () = ensure_layout_capacity(d, layout_line_need(i))
   val laybuf0 = take_layout(d)
   var laybuf = laybuf0
@@ -136,21 +131,26 @@ in
   rebuild_phys_left(airlock_nat(imax(0, isub(after, hi))), lines, gap, hi, after, isub(lo, hi), ln1)
 end
 
-fun rebuild_lines(d: !Doc): void =
+fun gap_rebuild_scan{t,lo:nat}(lines: &Buf >> _, g: !GapOf(t, lo)): int =
+  case+ g of
+  | @GAP(b, lo, hi, len) => let
+      val () = buf_unindex_var(b)
+      val ln = rebuild_scan(lines, b, lo, hi, len, 1)
+      val () = bn_back(b, len + hi - lo)
+    in fold@(g); ln end
+
+fun rebuild_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
   case+ d of
   | @DOC(s) => let
-      val n = s.len
-      val lo = s.lo
-      val hi = s.hi
       val () = if buf_cap(s.lines) < 4096 then buf_resize(s.lines, 4096) else ()
       val () = lines_put(s.lines, 0, 0)
-      val ln = rebuild_scan(s.lines, s.gap, lo, hi, n, 1)
+      val ln = gap_rebuild_scan(s.lines, s.gap)
     in
-      buf_set_len(s.lines, imul(ln, 4));
+      lines_len_set(s.lines, ln);
       fold@(d)
     end
 
-fun line_bsearch_left {k:nat} .<k>. (left: int(k), d: !Doc, off: int, lo: int, hi: int, best: int): int =
+fun line_bsearch_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), off: int, lo: int, hi: int, best: int): int =
   if left = 0 then best else (
     if igt(lo, hi) then best
     else let
@@ -162,7 +162,7 @@ fun line_bsearch_left {k:nat} .<k>. (left: int(k), d: !Doc, off: int, lo: int, h
     end
   )
 
-fun line_bsearch(d: !Doc, off: int, lo: int, hi: int, best: int): int = line_bsearch_left(airlock_nat(imax(0, isub(iadd(hi, 1), lo))), d, off, lo, hi, best)
+fun line_bsearch{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int, lo: int, hi: int, best: int): int = line_bsearch_left(airlock_nat(imax(0, isub(iadd(hi, 1), lo))), d, off, lo, hi, best)
 
 implement doc_line_of(d, off) = let
   val n = d_nlines(d)
@@ -172,7 +172,7 @@ in
   else line_bsearch(d, off, 0, isub(n, 1), 0)
 end
 
-fun d_line_set(d: !Doc, i: int, off: int): void =
+fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, off: int): void =
   case+ d of
   | @DOC(s) => let
       val () = word_store(s.lines, i, off)
@@ -180,7 +180,7 @@ fun d_line_set(d: !Doc, i: int, off: int): void =
       fold@(d)
     end
 
-fun d_lines_replace(d: !Doc, b: Buf): void =
+fun d_lines_replace{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
   case+ d of
   | @DOC(s) => let
       val () = buf_free(s.lines)
@@ -189,7 +189,7 @@ fun d_lines_replace(d: !Doc, b: Buf): void =
       fold@(d)
     end
 
-fun find_keep_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, at: int, cur: int, n: int): int =
+fun find_keep_lines_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), at: int, cur: int, n: int): int =
   if left = 0 then n else (
     if ige(cur, n) then n
     else let
@@ -200,7 +200,7 @@ fun find_keep_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, at: int, cur: int
     end
   )
 
-fun find_tail_line_left {k:nat} .<k>. (left: int(k), d: !Doc, max_del: int, cur: int, n: int): int =
+fun find_tail_line_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), max_del: int, cur: int, n: int): int =
   if left = 0 then n else (
     if ige(cur, n) then n
     else let

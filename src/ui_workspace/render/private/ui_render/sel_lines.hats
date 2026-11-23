@@ -1,4 +1,4 @@
-fun sel_lines_m {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !Doc, li: int(i), nl: int(n), l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
+fun sel_lines_m{nD1,tD1:nat} {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !DocOf(nD1, tD1), li: int(i), nl: int(n), l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
   if li < nl then (
     if ile(li, l1) then let
       val ls = doc_line_start(d, li)
@@ -9,18 +9,18 @@ fun sel_lines_m {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !Doc, li: i
     end else ()
   ) else ()
 
-fun draw_sel_lines(f: !Font, r: !Rend, d: !Doc, l0: int, l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
+fun draw_sel_lines{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), l0: int, l1: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
   val sl = airlock_int(l0)
   val nl = airlock_int(doc_nlines(d))
 in
   if sl <= nl then sel_lines_m(f, r, d, sl, nl, l1, smin, smax, colx, oy, scroll, lh, scratch) else ()
 end
 
-fun draw_selection(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
+fun draw_selection{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
  if visual_layout_refresh(f,r,d) then visual_draw_selection(f,r,d,colx,oy,scroll,lh,scratch) else ()
 
 
-fun draw_caret(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
+fun draw_caret{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
   var cx: int = 0
   var cy: int = 0
   val () = caret_xy(f, r, d, colx, oy, scroll, lh, scratch, cx, cy)
@@ -29,7 +29,7 @@ fun draw_caret(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, scroll: int, lh:
 in
 end
 
-fun find_first_vis_m {l,h:int | l <= h} .<h - l>. (d: !Doc, lo: int(l), hi: int(h), target_y: int): int =
+fun find_first_vis_m{nD1,tD1:nat} {l,h:int | l <= h} .<h - l>. (d: !DocOf(nD1, tD1), lo: int(l), hi: int(h), target_y: int): int =
   if lo < hi then let
     val mid = bsearch_mid_lt(lo, hi)
     val y = doc_node_y(d, mid)
@@ -40,14 +40,14 @@ fun find_first_vis_m {l,h:int | l <= h} .<h - l>. (d: !Doc, lo: int(l), hi: int(
     else find_first_vis_m(d, lo, mid, target_y)
   end else lo
 
-fun find_first_vis(d: !Doc, lo: int, hi: int, target_y: int): int = let
+fun find_first_vis{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lo: int, hi: int, target_y: int): int = let
   val sl = airlock_int(lo)
   val sh = airlock_int(hi)
 in
   if sl <= sh then find_first_vis_m(d, sl, sh, target_y) else lo
 end
 
-fun rewind_line_start_m {i:nat} .<i>. (d: !Doc, idx: int(i), target_line: int): int =
+fun rewind_line_start_m{nD1,tD1:nat} {i:nat} .<i>. (d: !DocOf(nD1, tD1), idx: int(i), target_line: int): int =
   if idx <= 0 then 0
   else let
     val prev = idx - 1
@@ -57,7 +57,7 @@ fun rewind_line_start_m {i:nat} .<i>. (d: !Doc, idx: int(i), target_line: int): 
     else idx
   end
 
-fun rewind_line_start(d: !Doc, idx: int, target_line: int): int = let
+fun rewind_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), idx: int, target_line: int): int = let
   val si = airlock_int(idx)
 in
   if si >= 0 then rewind_line_start_m(d, si, target_line) else 0
@@ -80,8 +80,8 @@ in
   end
 end
 
-fun draw_flash_word_fallback(
-  f: !Font, r: !Rend, d: !Doc, fl: int, f_st: int, f_en: int,
+fun draw_flash_word_fallback{nD1,tD1:nat}(
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), fl: int, f_st: int, f_en: int,
   colx: int, oy: int, scroll: int, lh: int, col: uint, scratch: &Buf >> _
 ): void = let
   val ls = doc_line_start(d, fl)
@@ -90,8 +90,8 @@ in
   draw_sel_line_col(f, r, d, ls, le, f_st, f_en, colx, oy, scroll, lh, col, scratch)
 end
 
-fun draw_flash_line(
-  f: !Font, r: !Rend, d: !Doc, oy: int, scroll: int, lh: int,
+fun draw_flash_line{nD1,tD1:nat}(
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), oy: int, scroll: int, lh: int,
   ox: int, colx: int, pw: int, ph: int, scratch: &Buf >> _
 ): void = let
   var f_st: int = 0
@@ -112,7 +112,7 @@ in
   end else ()
 end
 
-fun draw_doc_content(f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, viewmode: ViewMode, colx: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, hovy: int): void = let
+fun draw_doc_content{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, viewmode: ViewMode, colx: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, hovy: int): void = let
   val () = draw_flash_line(f, r, d, oy, scroll, lh, ox, colx, pw, ph, scratch)
 in
   if doc_nnodes(d) > 0 then let
@@ -135,7 +135,7 @@ in
   seen_int(font_draw_buf(f, r, tx, yy, scratch, slen, col_gutter()))
 end
 
-fun draw_gutter_line(f: !Font, r: !Rend, d: !Doc, line: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _): void = let
+fun draw_gutter_line{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), line: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _): void = let
   val step = doc_line_step(d, line)
 in
   if step > 0 then let
@@ -146,8 +146,8 @@ in
   end else ()
 end
 
-fun draw_gutter_range_m {i,n:int | i <= n} .<n - i>. (
-  f: !Font, r: !Rend, d: !Doc, li: int(i), en: int(n), colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _
+fun draw_gutter_range_m{nD1,tD1:nat} {i,n:int | i <= n} .<n - i>. (
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), li: int(i), en: int(n), colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _
 ): void =
   if li < en then let
     val () = draw_gutter_line(f, r, d, li, colx, oy, scroll, ph, scratch)
@@ -155,14 +155,14 @@ fun draw_gutter_range_m {i,n:int | i <= n} .<n - i>. (
     draw_gutter_range_m(f, r, d, li + 1, en, colx, oy, scroll, ph, scratch)
   end else ()
 
-fun draw_gutter_range(f: !Font, r: !Rend, d: !Doc, li: int, en: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _): void = let
+fun draw_gutter_range{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), li: int, en: int, colx: int, oy: int, scroll: int, ph: int, scratch: &Buf >> _): void = let
   val sl = airlock_int(li)
   val se = airlock_int(en)
 in
   if sl <= se then draw_gutter_range_m(f, r, d, sl, se, colx, oy, scroll, ph, scratch) else ()
 end
 
-fun draw_line_gutter(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, pw: int, ph: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
+fun draw_line_gutter{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), colx: int, oy: int, pw: int, ph: int, scroll: int, lh: int, scratch: &Buf >> _): void = let
   val n = doc_nlines(d)
   val start_li = imax(0, isub(line_at_y_fast(d, scroll, lh), 1))
   val end_li = imin(n, iadd(line_at_y_fast(d, iadd(scroll, ph), lh), 2))
@@ -170,7 +170,7 @@ in
   draw_gutter_range(f, r, d, start_li, end_li, colx, oy, scroll, ph, scratch)
 end
 
-fun draw_document_prepared_ex(f: !Font,r: !Rend,d: !Doc,ox: int,oy: int,pw: int,ph: int,
+fun draw_document_prepared_ex{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),ox: int,oy: int,pw: int,ph: int,
   scroll: int,lh: int,vault: !Buf,c: &Cache >> _,scratch: &Buf >> _,viewmode: ViewMode,height: int,colx: int,
   shover: Toggle, sdrag: Toggle, hovy: int): void = let
   var py: int = oy
@@ -191,7 +191,7 @@ fun draw_document_prepared_ex(f: !Font,r: !Rend,d: !Doc,ox: int,oy: int,pw: int,
 in
 end
 
-fun draw_document_scrolled_ex(f: !Font,r: !Rend,d: !Doc,ox: int,oy: int,pw: int,ph: int,
+fun draw_document_scrolled_ex{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),ox: int,oy: int,pw: int,ph: int,
   scroll: int,lh0: int,vault: !Buf,c: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,
   shover: Toggle, sdrag: Toggle, hovy: int, out_h: &int >> _): int = let
   val lh=if font_text_active(f) then font_document_line_height(f,lh0) else lh0
@@ -211,7 +211,7 @@ fun draw_document_scrolled_ex(f: !Font,r: !Rend,d: !Doc,ox: int,oy: int,pw: int,
   val () = work_set_scope(c, state.scope)
 in adjusted end
 
-fun draw_document_scrolled(f: !Font,r: !Rend,d: !Doc,ox: int,oy: int,pw: int,ph: int,
+fun draw_document_scrolled{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),ox: int,oy: int,pw: int,ph: int,
   scroll: int,lh0: int,vault: !Buf,c: &Cache >> _,scratch: &Buf >> _,mode: ViewMode): int = let
   var dummy_h: int = 0
 in

@@ -174,7 +174,7 @@ fun job_full(records: !Buf,text: !Buf): bool =
 
 (* Visits positions v in dispatch order (from `start`, wrapping around); the
    block-kind cursor restarts when the order wraps to the top of the document. *)
-fun fill{n:nat} .<n>. (left: int(n),d: !Doc,rows: !VisualRows,records: &Buf >> _,text: &Buf >> _,
+fun fill{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),rows: !VisualRows,records: &Buf >> _,text: &Buf >> _,
   v: int,start: int,cur: &int >> _,previous: &int >> _): int =
   if left = 0 then v else if job_full(records,text) then v else let
     val line=imod(iadd(start,v),doc_nlines(d))
@@ -195,7 +195,7 @@ in if n > 0 then let
   in () end
   else let val ()=bufn_free(records) val ()=buf_free(text) in () end end
 
-fun send_one(f: !Font,d: !Doc,rows: !VisualRows,stamp: WrapStamp,worker: int,cursor: int): int = let
+fun send_one{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,stamp: WrapStamp,worker: int,cursor: int): int = let
   val nlines=doc_nlines(d) val start=imod(imax(0,wrap_start()),imax(1,nlines))
   var records=buf_make(WRAP_INITIAL_BYTES) var text=buf_make(WRAP_JOB_TEXT_BYTES)
   var cur: int=0 var previous: int= ~1
@@ -204,11 +204,11 @@ fun send_one(f: !Font,d: !Doc,rows: !VisualRows,stamp: WrapStamp,worker: int,cur
   val ()=send_job(f,stamp,worker,records,text)
 in next end
 
-fun dispatch{n:nat} .<n>. (left: int(n),f: !Font,d: !Doc,rows: !VisualRows,stamp: WrapStamp,cursor: int): int =
+fun dispatch{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,stamp: WrapStamp,cursor: int): int =
   if left = 0 then cursor else if ige(cursor,doc_nlines(d)) then cursor else let val worker=wrap_pick_worker(WRAP_JOBS_PER_WORKER)
   in if ilt(worker,0) then cursor else dispatch(left-1,f,d,rows,stamp,send_one(f,d,rows,stamp,worker,cursor)) end
 
-fun stamp_of(f: !Font,d: !Doc,rows: !VisualRows): WrapStamp = let val+ VisualRows(t,m,l,data,n,key,plans)=rows
+fun stamp_of{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows): WrapStamp = let val+ VisualRows(t,m,l,data,n,key,plans)=rows
 in @{document=doc_identity(d),build=key.build,px=key.px,source=font_source_id(f)} end
 
 implement visual_wrap_parallel_available() = wrap_enabled()

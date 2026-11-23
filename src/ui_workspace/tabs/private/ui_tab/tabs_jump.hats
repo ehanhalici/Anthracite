@@ -14,7 +14,7 @@ fun tabs_find_doc_walk{n:nat} .<n>. (ts: !TabList(n), idx: int, q: !Buf, from: i
 implement tabs_find_doc(ts, idx, q, from, dir) =
   tabs_find_doc_walk(ts, idx, q, from, dir)
 
-fun doc_select_rng(doc: !Doc, st: int, en: int): void = let
+fun doc_select_rng{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), st: int, en: int): void = let
   val () = doc_reveal(doc, st)
   val () = doc_set_caret_move(doc, st)
   val () = doc_set_caret_extend(doc, en)

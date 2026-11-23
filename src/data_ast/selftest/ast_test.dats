@@ -18,7 +18,7 @@ staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/selftest/ast_test.sats"
 
 implement ast_expect(src, want) = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = doc_insert(d, c_str_ptr(src), c_strlen(src))
   val () = ast_parse_all(d)
   var dst = buf_make(AST_EXPECT_DST_INITIAL_BYTES)
@@ -47,15 +47,15 @@ in
   r
 end
 
-fun put_str(d: !Doc, str: string): void =
+fun put_str(d: &Doc >> Doc, str: string): void =
   doc_insert(d, c_str_ptr(str), c_strlen(str))
 
-fun fuzz_check_eq(d1: !Doc): bool = let
+fun fuzz_check_eq{nD1,tD1:nat}(d1: !DocOf(nD1, tD1)): bool = let
   var b1 = buf_make(FUZZ_CHECK_EQ_BUFFER_INITIAL_BYTES)
   val () = ast_dump(d1, b1)
   val s1 = buf_cstr(b1)
   val v1 = ast_verify(d1)
-  val d2 = doc_open()
+  var d2: Doc = doc_open()
   var txt = buf_make(imax(16, doc_len(d1)))
   val () = doc_text(d1, txt)
   val () = doc_insert(d2, buf_ptr(txt), buf_len(txt))
@@ -72,7 +72,7 @@ in
   eq andalso (v1 = 0)
 end
 
-fun fuzz_insert_tok(d: !Doc, k: int): void =
+fun fuzz_insert_tok(d: &Doc >> Doc, k: int): void =
   if ieq(k, 0) then put_str(d, "```\nx\n```\n")
   else if ieq(k, 1) then put_str(d, "$$x$$\n")
   else if ieq(k, 2) then put_str(d, "---\n")
@@ -82,7 +82,7 @@ fun fuzz_insert_tok(d: !Doc, k: int): void =
   else if ieq(k, 6) then put_str(d, "[[w]] ")
   else put_str(d, "**b** ")
 
-fun fuzz_step_edit(d: !Doc, s: &int >> _): void = let
+fun fuzz_step_edit(d: &Doc >> Doc, s: &int >> _): void = let
   val opk = anth_iand(fuzz_rand(s), 7)
   val len = doc_len(d)
 in
@@ -104,7 +104,7 @@ end
 
 (* left = steps still to run (max_steps - step). *)
 fun fuzz_loop_left {left:nat} .<left>. (
-  left: int(left), d: !Doc, s: &int >> _, step: int
+  left: int(left), d: &Doc >> Doc, s: &int >> _, step: int
 ): bool =
   if left = 0 then true
   else let
@@ -121,7 +121,7 @@ fun fuzz_loop_left {left:nat} .<left>. (
 
 implement ast_fuzz(seed, steps) = let
   var s: int = (if ieq(seed, 0) then 12345 else seed)
-  val d = doc_open()
+  var d: Doc = doc_open()
   val ok = fuzz_loop_left(airlock_nat(imax(0, steps)), d, s, 0)
   val () = doc_free(d)
 in
@@ -156,7 +156,7 @@ fun test_gold_codespan(): bool = ast_expect("`x`", "Para[0,3](CodeSpan[0,3](Mark
 fun test_gold_link(): bool = ast_expect("[x](y)", "Para[0,6](Link[0,6](Mark[0,1] Text[1,2] Mark[2,4] LinkDest[4,5] Mark[5,6]))")
 
 fun test_crlf(): bool = let
-  val d1 = doc_open()
+  var d1: Doc = doc_open()
   val () = doc_insert(d1, c_str_ptr("# Hi\r\nHello\r\n"), c_strlen("# Hi\r\nHello\r\n"))
   val () = ast_parse_all(d1)
   val v1 = ast_verify(d1)

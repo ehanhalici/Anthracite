@@ -45,7 +45,7 @@ fun rows{n:nat} .<n>. (left: int(n),snapshot: !VisualRows,i: int,acc: int): int 
     val starts=ilt(row.start,row.finish) orelse ieq(row.width,0)
     val bounded=ile(row.width,key.width)
   in rows(left-1,snapshot,iadd(i,1),iadd(acc,if ok andalso starts andalso bounded then 0 else 1)) end
-fun snapshot(d: !Doc): int = let val state=doc_visual_take(d)
+fun snapshot{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let val state=doc_visual_take(d)
   val errors=case+ state of | None_vt() => 1 | Some_vt(s) => let val+ VisualRows(t,m,l,data,n,k,plans)=s
   in rows(airlock_nat(n),s,0,0) end
   val ()=doc_visual_put(d,state)
@@ -57,7 +57,7 @@ fun pixel{c,n,i:nat} .<n>. (left: int(n),image: !BufN(c),i: int(i),height: int,f
     val ()=if blue then found := iadd(found,1) else ()
     val error=if blue andalso (ige(x,90) orelse ige(y,height)) then 1 else 0
   in pixel(left-1,image,i+1,height,found,iadd(acc,error)) end
-fun selection(f: !Font,r: !Rend,d: !Doc,lh: int,endpos: int): int = let
+fun selection{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),lh: int,endpos: int): int = let
   val ()=doc_set_caret_move(d,0) val ()=doc_set_caret_extend(d,endpos)
   val ()=rend_begin(r,640,480) var scratch=buf_make(256)
   val ()=visual_draw_selection(f,r,d,20,20,0,lh,scratch) val ()=rend_flush(r)
@@ -66,13 +66,13 @@ fun selection(f: !Font,r: !Rend,d: !Doc,lh: int,endpos: int): int = let
   val errors=pixel(airlock_nat(16384),pixels,0,doc_line_step(d,0),found,0)
   val ()=bufn_free(pixels) val ()=buf_free(scratch)
 in iadd(errors,if igt(found,0) then 0 else 1) end
-fun caret(f: !Font,d: !Doc,lh: int): int = let var scratch=buf_make(256)
+fun caret{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),lh: int): int = let var scratch=buf_make(256)
   val ()=doc_set_caret_move(d,0)
   val click=visual_click_source(f,d,20,20,20,20,0,lh,scratch)
   val point=visual_caret_point(f,d,20,20,0,lh,scratch)
   val ()=buf_free(scratch)
 in if ieq(click,0) andalso ieq(point.x,20) andalso ieq(point.y,20) then 0 else 1 end
-fun font_scope(f: !Font,r: !Rend,d: !Doc,lh: int,endpos: int): int = let var scratch=buf_make(256)
+fun font_scope{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),lh: int,endpos: int): int = let var scratch=buf_make(256)
   val old=font_get_px(f) val ()=doc_set_caret_move(d,2)
   val expected=visual_caret_point(f,d,20,20,0,lh,scratch)
   val ()=font_set_px(f,48) val actual=visual_caret_point(f,d,20,20,0,font_line_h(f),scratch)
@@ -84,12 +84,12 @@ fun projected{b:bool}(state: !option_vt(VisualRows,b)): int = case+ state of
   | None_vt() => 1 | Some_vt(rows) => let val+ VisualRows(text,map,lines,data,n,key,plans)=rows
     val expected="İŞ Başlık\n" val length=c_strlen(expected)
   in if ieq(buf_len(text),length) andalso text_token_is(text,0,length,expected) then 0 else 1 end
-fun markdown(f: !Font,r: !Rend): int = let val d=doc_open() val b=bytes("**İŞ** [[note|Başlık]]\n")
+fun markdown(f: !Font,r: !Rend): int = let var d: Doc = doc_open() val b=bytes("**İŞ** [[note|Başlık]]\n")
   val ()=doc_insert_buf(d,b,buf_len(b)) val ()=buf_free(b)
   val ()=visual_layout_prepare(f,r,d,90,ViewRead) val state=doc_visual_take(d)
   val errors=projected(state) val ()=doc_visual_put(d,state) val ()=doc_free(d)
 in errors end
-fun hard_lines(f: !Font,r: !Rend): int = let val d=doc_open() val b=bytes("A\342\200\251B\013C\r\nD")
+fun hard_lines(f: !Font,r: !Rend): int = let var d: Doc = doc_open() val b=bytes("A\342\200\251B\013C\r\nD")
   val ()=doc_insert_buf(d,b,buf_len(b)) val ()=buf_free(b)
   val ()=visual_layout_prepare(f,r,d,600,ViewEdit)
   val lh=font_document_line_height(f,font_line_h(f)) val h=doc_layout_mode(d,lh,0,680)
@@ -148,7 +148,7 @@ in
 end
 
 fun crlf_layout_guard(f: !Font, r: !Rend): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val b = bytes("\r\n\r\nsatır 1\r\nsatır 2\r")
   val () = doc_insert_buf(d, b, buf_len(b))
   val () = buf_free(b)
@@ -171,7 +171,7 @@ fun crlf_and_guards(f: !Font, r: !Rend): int = let
 in
   iadd(crlf, iadd(bounds, metrics))
 end
-fun navigation(f: !Font,r: !Rend): int = let val d=doc_open() val b=bytes("İŞİİ İŞİİ İŞİİ İŞİİ\n")
+fun navigation(f: !Font,r: !Rend): int = let var d: Doc = doc_open() val b=bytes("İŞİİ İŞİİ İŞİİ İŞİİ\n")
   val ()=doc_insert_buf(d,b,buf_len(b)) val ()=buf_free(b) val ()=doc_set_caret_move(d,0)
   val ()=visual_layout_prepare(f,r,d,90,ViewEdit) var scratch=buf_make(256)
   val height=doc_layout_mode(d,font_document_line_height(f,font_line_h(f)),0,170)
@@ -182,7 +182,7 @@ fun navigation(f: !Font,r: !Rend): int = let val d=doc_open() val b=bytes("İŞ�
   val returned=ieq(tabs_caret(up,0),0) andalso is_cmd(left2,CMD_NONE())
   val ()=tabs_free(up) val ()=buf_free(scratch)
 in if moved andalso returned then 0 else 1 end
-fun test(f: !Font,r: !Rend,d: !Doc): int = let
+fun test(f: !Font,r: !Rend,d: &Doc >> Doc): int = let
   val b=bytes("İŞİİ İŞİİ İŞİİ İŞİİ\n\nبِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n")
   val ()=doc_insert_buf(d,b,buf_len(b)) val ()=buf_free(b)
   val lh=font_document_line_height(f,font_line_h(f))
@@ -190,12 +190,13 @@ fun test(f: !Font,r: !Rend,d: !Doc): int = let
   val count=doc_visual_line_rows(d,0)
   val geometry=igt(count,1) andalso ieq(doc_line_step(d,0),imul(count,lh))
     andalso ige(doc_line_y(d,2),doc_line_step(d,0)) andalso igt(h,doc_line_y(d,2))
-  val errors=iadd(snapshot(d),iadd(font_scope(f,r,d,lh,isub(doc_line_start(d,1),1)),caret(f,d,lh)))
+  val ls1=doc_line_start(d,1)
+  val errors=iadd(snapshot(d),iadd(font_scope(f,r,d,lh,isub(ls1,1)),caret(f,d,lh)))
   val ()=visual_layout_prepare(f,r,d,260,ViewEdit) val resized=doc_layout_mode(d,lh,0,340)
   val fewer=ilt(doc_visual_line_rows(d,0),count)
 in iadd(errors,if geometry andalso fewer then 0 else 1) end
 fun folding_and_task(f: !Font, r: !Rend): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val b = bytes("# Baslik 1\nParagraf 1\n\nParagraf 2\n# Baslik 2\n- [ ] Gorev 1\n")
   val () = doc_insert_buf(d, b, buf_len(b))
   val () = buf_free(b)
@@ -217,7 +218,7 @@ fun folding_and_task(f: !Font, r: !Rend): int = let
   val ok_task_node = is_kind(doc_node_kind(d, n_task), KTask)
   val () = doc_toggle_task(d, n_task)
   val mark_pos = iadd(doc_line_start(d, 5), 3)
-  val ok_task_toggle = ieq(doc_byte(d, mark_pos), 120)
+  val ok_task_toggle = ieq(doc_peek(d, mark_pos), 120)
   val () = doc_free(d)
   val ok = ok_h0 andalso ok_fold andalso ok_unfold andalso ok_task_node andalso ok_task_toggle
   val ()=println!("event=visual_fold heading=",ok_h0," folded=",ok_fold," unfolded=",ok_unfold,
@@ -229,7 +230,7 @@ fun repeat_words{n:nat} .<n>. (left: int(n),b: &Buf >> _): void =
   if left = 0 then () else let val ()=buffer_append_string(b,"office İŞ بسم الله 123 ")
   in repeat_words(left-1,b) end
 fun wrap_scale(f: !Font,r: !Rend,words: int): int = let
-  val d=doc_open() var source=buf_make(256)
+  var d: Doc = doc_open() var source=buf_make(256)
   val ()=repeat_words(airlock_nat(words),source) val length=buf_len(source)
   val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
   val ()=performance_enable(1) val ()=performance_reset()
@@ -264,7 +265,7 @@ fun nested_clips(r: !Rend): int = let
   val ()=bufn_free(pixels)
 in iadd(errors,if restored then 0 else 1) end
 fun warm_layout(f: !Font,r: !Rend): int = let
-  val d=doc_open() val source=bytes("plain text\n") val length=buf_len(source)
+  var d: Doc = doc_open() val source=bytes("plain text\n") val length=buf_len(source)
   val ()=doc_insert_buf(d,source,length) var cache: Cache=CNil() val vault=buf_make(0)
   val first=prepare_document_layout(f,d,cache,r,vault,24,240,ViewRead)
   val ()=performance_enable(1) val ()=performance_reset()
@@ -289,14 +290,16 @@ fun evict_font_cache{n:nat} .<n>. (left: int(n),f: !Font,i: int): void =
     val ()=buf_free(source)
   in evict_font_cache(left-1,f,iadd(i,1)) end
 fun owned_row_plans(f: !Font,r: !Rend): int = let
-  val d=doc_open() val source=bytes("Türkçe **metin** بسم الله الرحمن الرحيم\nikinci satır\n")
+  var d: Doc = doc_open() val source=bytes("Türkçe **metin** بسم الله الرحمن الرحيم\nikinci satır\n")
   val length=buf_len(source) val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
   val ()=doc_set_caret_move(d,0)
   val ()=visual_layout_prepare(f,r,d,240,ViewRead) val height=doc_layout_mode(d,24,1,320)
   var scratch: Buf=buf_make(256) val ()=rend_begin(r,640,480)
-  val first=visual_draw_slice(f,r,d,0,doc_len(d),20,20,0,24,440,0xFFFFFFFFu,scratch)
+  val dlen1=doc_len(d)
+  val first=visual_draw_slice(f,r,d,0,dlen1,20,20,0,24,440,0xFFFFFFFFu,scratch)
   val ()=evict_font_cache(256,f,0) val ()=performance_enable(1) val ()=performance_reset()
-  val second=visual_draw_slice(f,r,d,0,doc_len(d),20,20,0,24,440,0xFFFFFFFFu,scratch)
+  val dlen2=doc_len(d)
+  val second=visual_draw_slice(f,r,d,0,dlen2,20,20,0,24,440,0xFFFFFFFFu,scratch)
   val at=visual_click_source(f,d,20,20,20,20,0,24,scratch)
   val point=visual_caret_point(f,d,20,20,0,24,scratch)
   val shared=performance_value(PERF_SHAPE_CALLS)=0ULL andalso ieq(first,second)
@@ -315,7 +318,7 @@ fun rtl_row_plans{n:nat} .<n>. (left: int(n),f: !Font,rows: !VisualRows,index: i
       in if correct then 0 else 1 end
   in rtl_row_plans(left-1,f,rows,iadd(index,1),scratch,iadd(acc,errors)) end
 fun paragraph_bidi_rows(f: !Font,r: !Rend): int = let
-  val d=doc_open() val source=bytes("ببب 123 456 789 123\n") val length=buf_len(source)
+  var d: Doc = doc_open() val source=bytes("ببب 123 456 789 123\n") val length=buf_len(source)
   val ()=doc_insert_buf(d,source,length) val ()=buf_free(source) var scratch: Buf=buf_make(256)
   val ()=visual_layout_prepare(f,r,d,40,ViewRead) val state=doc_visual_take(d)
   val errors=case+ state of | None_vt() => 1 | Some_vt(rows) => let
@@ -331,7 +334,7 @@ fun embed_fixture_fill{n:nat} .<n>. (left: int(n),child: &Buf >> _,parent: &Buf 
     val ()=buffer_append_string(parent,"![[child#^") val ()=buf_push(parent,iadd(CHAR_LOWER_A,i))
     val ()=buffer_append_string(parent,"]]\n")
   in embed_fixture_fill(left-1,child,parent,iadd(i,1)) end
-fun embed_heights{n:nat} .<n>. (left: int(n),d: !Doc,i: int,small: &int >> _,large: &int >> _,acc: int): int =
+fun embed_heights{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),i: int,small: &int >> _,large: &int >> _,acc: int): int =
   if left = 0 then acc else let val embedded=is_kind(doc_node_kind(d,i),KEmbed)
     val height=doc_node_height(d,i)
     val ()=if embedded then (small := imin(small,height); large := imax(large,height)) else ()
@@ -349,8 +352,8 @@ fun cached_first_byte{n:nat} .<n>. (fuel: int(n),cache: !Cache): int =
   | CSelection(info,path,rest) => cached_first_byte(fuel-1,rest)
   | CWork(state,pins,rest) => cached_first_byte(fuel-1,rest)
   | CView(path,stamp,state,rest) => cached_first_byte(fuel-1,rest)
-  | CEmbed(p,mtime,d,w,h,rest) => doc_byte(d,0)
-fun embed_reload(f: !Font,r: !Rend,d: !Doc,cache: &Cache >> _,root: !Buf,expected: int): int = let
+  | CEmbed(p,mtime,d,w,h,rest) => doc_peek(d,0)
+fun embed_reload{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cache >> _,root: !Buf,expected: int): int = let
   val ()=performance_reset()
   val height=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
   val first=cached_first_byte(128,cache)
@@ -361,7 +364,7 @@ fun first_byte_put(source: &Buf >> _,v: int): void = let
   val ()=buf_index_var(source)
   val ()=first_byte_in(source,v)
 in buf_unindex_var(source) end
-fun embed_refresh(f: !Font,r: !Rend,d: !Doc,cache: &Cache >> _,root: !Buf,path: !Buf,source: &Buf >> _): int = let
+fun embed_refresh{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cache >> _,root: !Buf,path: !Buf,source: &Buf >> _): int = let
   val length=buf_len(source) val ()=first_byte_put(source,CHAR_UPPER_A)
   val wrote=fs_write_buf(buf_cstr(path),source,length)
   val physical=embed_reload(f,r,d,cache,root,CHAR_UPPER_A)
@@ -373,11 +376,11 @@ fun embed_refresh(f: !Font,r: !Rend,d: !Doc,cache: &Cache >> _,root: !Buf,path: 
   val restored=embed_reload(f,r,d,cache,root,CHAR_UPPER_A)
   val ()=buf_free(shadow)
 in iadd(physical+redirected+restored,if ieq(wrote,1) andalso ieq(wrote_shadow,1) andalso ieq(removed,0) then 0 else 1) end
-fun populate_views{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,cache: &Cache >> _,root: !Buf,i: int): void =
+fun populate_views{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cache >> _,root: !Buf,i: int): void =
   if left = 0 then () else let
     val height=prepare_document_layout(f,d,cache,r,root,24,iadd(340,imul(i,7)),ViewRead)
   in populate_views(left-1,f,r,d,cache,root,iadd(i,1)) end
-fun embed_widths(f: !Font,r: !Rend,d: !Doc,cache: &Cache >> _,root: !Buf): int = let
+fun embed_widths{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cache >> _,root: !Buf): int = let
   val narrow=prepare_document_layout(f,d,cache,r,root,24,240,ViewRead)
   val wide=prepare_document_layout(f,d,cache,r,root,24,480,ViewRead)
   val ()=performance_reset() val restored=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
@@ -391,7 +394,7 @@ fun embed_fixture_test(f: !Font,r: !Rend,root: !Buf,path: !Buf): int = let
   var child=buf_make(256) var parent=buf_make(256)
   val ()=embed_fixture_fill(7,child,parent,0) val child_length=buf_len(child)
   val written=fs_write_buf(buf_cstr(path),child,child_length)
-  val d=doc_open() val length=buf_len(parent) val ()=doc_insert_buf(d,parent,length)
+  var d: Doc = doc_open() val length=buf_len(parent) val ()=doc_insert_buf(d,parent,length)
   var cache: Cache=CNil() val ()=performance_enable(1) val ()=performance_reset()
   val total=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
   val loaded=performance_value(PERF_DOCUMENT_LOADS)=1ULL andalso performance_value(PERF_AST_PARSES)=1ULL
@@ -413,13 +416,13 @@ fun selection_parent_draw(f: !Font,r: !Rend,tabs: !Tabs,root: !Buf,cache: &Cache
     val ()=rend_begin(r,640,480)
     val ()=draw_doc(f,r,d,0,UI_TOPBAR_HEIGHT,640,isub(480,UI_TOPBAR_HEIGHT),0,font_line_h(f),root,cache,scratch,ViewRead)
   in rend_flush(r) end
-fun embed_top{n:nat} .<n>. (left: int(n),d: !Doc,wanted: int,i: int): int =
+fun embed_top{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),wanted: int,i: int): int =
   if left = 0 then ~1 else let val embedded=is_kind(doc_node_kind(d,i),KEmbed)
   in if embedded andalso ieq(wanted,0) then iadd(UI_TOPBAR_HEIGHT,doc_node_y(d,i))
     else embed_top(left-1,d,if embedded then isub(wanted,1) else wanted,iadd(i,1)) end
 fun selection_top(tabs: !Tabs,wanted: int): int = case+ tabs of
   | TNil() => ~1 | TCons(d,p,t,s,rest) => embed_top(airlock_nat(doc_nnodes(d)),d,wanted,0)
-fun first_embed{n:nat} .<n>. (left: int(n),d: !Doc,i: int): int =
+fun first_embed{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),i: int): int =
   if left = 0 then ~1 else if is_kind(doc_node_kind(d,i),KEmbed) then i else first_embed(left-1,d,iadd(i,1))
 fun selection_x(f: !Font,r: !Rend,tabs: !Tabs): int = case+ tabs of
   | TNil() => 0 | TCons(d,p,t,s,rest) => let val node=first_embed(airlock_nat(doc_nnodes(d)),d,0)
@@ -479,7 +482,7 @@ fun embed_selection_fixture(f: !Font,r: !Rend,root: !Buf,path: !Buf): int = let
   val child=bytes("alpha beta gamma ^a\n") val length=buf_len(child)
   val written=fs_write_buf(buf_cstr(path),child,length) val ()=buf_free(child)
   val parent=bytes("![[child#^a]]\n![[child#^a]]\n") val length=buf_len(parent)
-  val document=doc_open() val ()=doc_insert_buf(document,parent,length) val ()=buf_free(parent)
+  var document: Doc = doc_open() val ()=doc_insert_buf(document,parent,length) val ()=buf_free(parent)
   val tabs=TCons(document,buf_make(0),buf_make(0),0,TNil()) var cache: Cache=CNil() var scratch=buf_make(256)
   val ()=selection_parent_draw(f,r,tabs,root,cache,scratch)
   val errors=selection_drag(f,r,tabs,root,cache,scratch)
@@ -491,7 +494,7 @@ fun write_note(root: !Buf,name: string,text: string): Buf = let
   val ()=assertloc(ieq(written,1))
 in path end
 fun nested_embed_case(f: !Font,r: !Rend,root: !Buf,text: string,expected: int): int = let
-  val source=bytes(text) val length=buf_len(source) val d=doc_open()
+  val source=bytes(text) val length=buf_len(source) var d: Doc = doc_open()
   val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
   var cache: Cache=CNil() var scratch: Buf=buf_make(256)
   val ()=performance_enable(1) val ()=performance_reset()
@@ -555,7 +558,7 @@ fun blue_y_span{c,n,i:nat} .<n>. (left: int(n), image: !BufN(c), i: int(i), min_
 fun live_preview_heading_selection(f: !Font, r: !Rend): int = let
   val old_px = font_get_px(f)
   val () = font_set_px(f, 20)
-  val d = doc_open()
+  var d: Doc = doc_open()
   val s = "# Big Heading\nnormal **bold**\n"
   val () = doc_insert(d, c_str_ptr(s), c_strlen(s))
   val () = doc_set_cursor_active(d, true)
@@ -633,8 +636,8 @@ fun compare_rows{x,y:bool}(a: !option_vt(VisualRows,x),b: !option_vt(VisualRows,
   | None_vt() => 1 | Some_vt(ra) => (case+ b of | None_vt() => 1 | Some_vt(rb) => let
       val+ VisualRows(t1,m1,l1,d1,n1,k1,p1)=ra val+ VisualRows(t2,m2,l2,d2,n2,k2,p2)=rb
     in if ine(n1,n2) then 1 else same_rows(airlock_nat(n1),ra,rb,0,0) end)
-fun deferred_text(d: !Doc,lines: int): void = let
-  fun go{n:nat} .<n>. (left: int(n),d: !Doc,i: int): void = if left = 0 then () else let
+fun deferred_text(d: &Doc >> Doc,lines: int): void = let
+  fun go{n:nat} .<n>. (left: int(n),d: &Doc >> Doc,i: int): void = if left = 0 then () else let
     val s=if ieq(imod(i,7),0) then "## Başlık bölümü\n"
       else if ieq(imod(i,5),0) then "kısa satır\n"
       else "Uzun bir paragraf satırı **kalın** ve *eğik* sözcüklerle [[not|bağlantı]] içerir; sarma birden çok görsel satır üretmelidir ki karşılaştırma anlamlı olsun.\n"
@@ -644,24 +647,24 @@ in go(airlock_nat(lines),d,0) end
 staload "support/test_os_airlock.sats"
 (* Background steps until nothing is pending; with workers the results arrive
    asynchronously, so each step yields 200 us (bounded: 25 000 steps = 5 s). *)
-fun drain{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,width: int,view: VisualViewport,lh: int): int =
+fun drain{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,view: VisualViewport,lh: int): int =
   if ile(visual_layout_pending(d),0) then 0 else if left = 0 then 1 else let
     val ()=visual_layout_background(f,r,d,width,ViewRead,view,1L)
     val _=doc_layout_mode(d,lh,1,width)
     val _=pause_microseconds(200)
   in drain(left-1,f,r,d,width,view,lh) end
-fun band_exact{n:nat} .<n>. (left: int(n),d: !Doc,line: int,bottom: int,acc: int): int =
+fun band_exact{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),line: int,bottom: int,acc: int): int =
   if left = 0 then acc else if igt(doc_line_y(d,line),bottom) then 0
   else band_exact(left-1,d,iadd(line,1),bottom,iadd(acc,if igt(doc_visual_line_rows(d,line),0) then 0 else 1))
-fun same_lines{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int,acc: int): int =
+fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
   if left = 0 then acc else same_lines(left-1,a,b,iadd(i,1),iadd(acc,if ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)) then 0 else 1))
-fun same_nodes{n:nat} .<n>. (left: int(n),a: !Doc,b: !Doc,i: int,acc: int): int =
+fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
   if left = 0 then acc else same_nodes(left-1,a,b,iadd(i,1),
     iadd(acc,if ieq(doc_node_y(a,i),doc_node_y(b,i)) andalso ieq(doc_node_height(a,i),doc_node_height(b,i)) then 0 else 1))
 fun deferred_rows_match_full(f: !Font,r: !Rend): int = let
   val width=360 val lines=80
-  val full=doc_open() val () = deferred_text(full,lines) val ()=doc_set_caret_move(full,0)
-  val deferred=doc_open() val () = deferred_text(deferred,lines) val ()=doc_set_caret_move(deferred,0)
+  var full: Doc = doc_open() val () = deferred_text(full,lines) val ()=doc_set_caret_move(full,0)
+  var deferred: Doc = doc_open() val () = deferred_text(deferred,lines) val ()=doc_set_caret_move(deferred,0)
   val lh=font_document_line_height(f,font_line_h(f))
   val ()=visual_layout_prepare(f,r,full,width,ViewRead)
   val _=doc_layout_mode(full,lh,1,width)
@@ -693,7 +696,7 @@ fun deferred_in_mode(f: !Font,r: !Rend,mode: string): int = let
   val errors=deferred_rows_match_full(f,r)
   val _=set_env("ANTHRACITE_PARALLEL_WRAP","1",1)
 in errors end
-implement native_visual_layout_cases(f,r) = let val before=mem_live() val d=doc_open()
+implement native_visual_layout_cases(f,r) = let val before=mem_live() var d: Doc = doc_open()
   val body=test(f,r,d) val markup=markdown(f,r) val hard=iadd(hard_lines(f,r), crlf_and_guards(f,r))
   val nav=navigation(f,r) val fold=iadd(folding_and_task(f,r),math_geometry(f,r))
   val lp=live_preview_heading_selection(f,r)

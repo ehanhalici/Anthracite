@@ -24,7 +24,7 @@ fun vertical_of(cmd: Cmd): Option_vt(VerticalEdit) =
   else if is_cmd(cmd,CMD_SELECT_UP) then Some_vt(SelectUp()) else if is_cmd(cmd,CMD_SELECT_DOWN) then Some_vt(SelectDown()) else None_vt()
 fun snapshot{b:bool}(state: !option_vt(VisualRows,b)): Option_vt(VisualKey) = case+ state of
   | None_vt() => None_vt() | Some_vt(rows) => let val+ VisualRows(t,m,l,data,n,key,plans)=rows in Some_vt(key) end
-fun refresh(f: !Font,r: !Rend,d: !Doc): bool = let val state=doc_visual_take(d)
+fun refresh{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1)): bool = let val state=doc_visual_take(d)
   val key=snapshot(state) val ()=doc_visual_put(d,state)
 in case+ key of | ~None_vt() => false | ~Some_vt(k) => let
   val mode=case+ k.projection of | VisualSource() => ViewEdit() | VisualRendered() => ViewRead()
@@ -36,14 +36,14 @@ in case+ key of | ~None_vt() => false | ~Some_vt(k) => let
   val ()=seen_int(visual_layout_wrap_range(f,r,d,k.width,mode,near,0L))
   val height=doc_layout_mode(d,lh,if is_view_read(mode) then 1 else 0,iadd(k.width,80))
 in true end end
-fun move(f: !Font,d: !Doc,m: VerticalEdit,scratch: &Buf >> _): void = let
+fun move{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),m: VerticalEdit,scratch: &Buf >> _): void = let
   val lh=font_document_line_height(f,font_line_h(f)) val p=visual_caret_point(f,d,0,0,0,lh,scratch)
   val y=case+ m of | MoveUp() => isub(p.y,lh) | SelectUp() => isub(p.y,lh)
     | MoveDown() => iadd(p.y,lh) | SelectDown() => iadd(p.y,lh)
   val target=visual_click_source(f,d,p.x,y,0,0,0,lh,scratch)
 in case+ m of | MoveUp() => doc_set_caret_move(d,target) | MoveDown() => doc_set_caret_move(d,target)
   | SelectUp() => doc_set_caret_extend(d,target) | SelectDown() => doc_set_caret_extend(d,target) end
-fun command(f: !Font,r: !Rend,d: !Doc,cmd: Cmd,scratch: &Buf >> _): Cmd =
+fun command{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cmd: Cmd,scratch: &Buf >> _): Cmd =
   if not(font_text_active(f)) then cmd else case+ vertical_of(cmd) of
     | ~None_vt() => cmd | ~Some_vt(m) => if not(refresh(f,r,d)) then cmd else let val ()=move(f,d,m,scratch) in CMD_NONE() end
 (* In place: runs cmd on tab idx (unchanged past the end). *)

@@ -12,23 +12,23 @@ staload "data_ast/document/doc.sats"
 
 #define NFOLDS 2000
 
-fun fill_text{n:nat} .<n>. (remaining: int(n), d: !Doc): void =
+fun fill_text{n:nat} .<n>. (remaining: int(n), d: &Doc >> Doc): void =
   if remaining > 0 then let
     val () = doc_insert(d, c_str_ptr("abcdefghi\n"), 10)
   in fill_text(remaining - 1, d) end else ()
 
-fun add_all{n:nat} .<n>. (remaining: int(n), d: !Doc, k: int): void =
+fun add_all{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), k: int): void =
   if remaining > 0 then let
     val () = fold_add(d, imul(10, k))
   in add_all(remaining - 1, d, iadd(k, 1)) end else ()
 
-fun del_step{n:nat} .<n>. (remaining: int(n), d: !Doc, k: int, shift: int): void =
+fun del_step{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), k: int, shift: int): void =
   if remaining > 0 then let
     val () = fold_del(d, iadd(imul(10, k), shift))
   in del_step(remaining - 1, d, iadd(k, 2), shift) end else ()
 
 (* Count of k in [k, k+remaining) with fold_has(10k+shift) <> expected_for(k odd) *)
-fun bad_has{n:nat} .<n>. (remaining: int(n), d: !Doc, k: int, shift: int, only_odd: bool, acc: int): int =
+fun bad_has{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), k: int, shift: int, only_odd: bool, acc: int): int =
   if remaining > 0 then let
     val odd = ieq(imod(k, 2), 1)
     val want = if only_odd then odd else true
@@ -38,7 +38,7 @@ fun bad_has{n:nat} .<n>. (remaining: int(n), d: !Doc, k: int, shift: int, only_o
 
 implement main0() = let
   val before = mem_live()
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = fill_text(airlock_nat(NFOLDS), d)
   val () = add_all(airlock_nat(NFOLDS), d, 0)
   val () = add_all(airlock_nat(NFOLDS), d, 0)

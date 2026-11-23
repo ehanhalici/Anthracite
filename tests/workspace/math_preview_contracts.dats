@@ -21,7 +21,7 @@ fun valid(b: !Buf): bool = case+ text_decode(b,buf_len(b)) of
 fun matches(b: !Buf,expected: string): bool = let val length=c_strlen(expected)
 in ieq(buf_len(b),length) andalso text_token_is(b,0,length,expected) andalso valid(b) end
 fun check(source: string,expected: string): int = let
-  val d=doc_open() var input=buf_make(0) var output=buf_make(0)
+  var d: Doc = doc_open() var input=buf_make(0) var output=buf_make(0)
   val ()=buffer_append_string(input,source) val n=buf_len(input)
   val ()=doc_insert_buf(d,input,n) val ()=buffer_append_string(output,"prefix:")
   val ()=math_append_preview(d,0,n,output) val ok=matches(output,expected)
@@ -35,7 +35,7 @@ fun proj_key(raw_line: int): VisualKey = @{
 }
 
 fun check_projection(source: string, raw_line: int, expected: string): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   var input = buf_make(0)
   val () = buffer_append_string(input, source)
   val n = buf_len(input)

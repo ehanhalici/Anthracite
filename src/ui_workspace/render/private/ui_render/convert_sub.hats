@@ -1,20 +1,20 @@
-fun convert_sub(d: !Doc, p: int, en: int, out: &Buf >> _): int =
+fun convert_sub{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int =
   if ige(p, en) then p
-  else if ieq(doc_byte(d, p), CHAR_LBRACE) then let
+  else if ieq(doc_peek(d, p), CHAR_LBRACE) then let
     val close = find_brace_close(d, iadd(p, 1), en)
     val () = convert_sub_run(d, iadd(p, 1), close, out)
   in
     if ilt(close, en) then iadd(close, 1) else close
   end else math_script_scalar(d,p,en,out,false)
 
-fun convert_frac(d: !Doc, p: int, en: int, out: &Buf >> _): int = let
+fun convert_frac{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int = let
   val p0 = math_skip_sp(d, p, en)
 in
-  if ilt(p0, en) andalso ieq(doc_byte(d, p0), CHAR_LBRACE) then let
+  if ilt(p0, en) andalso ieq(doc_peek(d, p0), CHAR_LBRACE) then let
     val c1 = find_brace_close(d, iadd(p0, 1), en)
     val p1 = math_skip_sp(d, (if ilt(c1, en) then iadd(c1, 1) else c1), en)
   in
-    if ilt(p1, en) andalso ieq(doc_byte(d, p1), CHAR_LBRACE) then let
+    if ilt(p1, en) andalso ieq(doc_peek(d, p1), CHAR_LBRACE) then let
       val c2 = find_brace_close(d, iadd(p1, 1), en)
       val () = buffer_append_string(out, "(")
       val () = math_append_preview(d, iadd(p0, 1), c1, out)
@@ -27,11 +27,11 @@ in
   end else p0
 end
 
-fun convert_sqrt(d: !Doc, p: int, en: int, out: &Buf >> _): int = let
+fun convert_sqrt{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int = let
   val () = buffer_append_string(out, "√")
   val p0 = math_skip_sp(d, p, en)
 in
-  if ilt(p0, en) andalso ieq(doc_byte(d, p0), CHAR_LBRACE) then let
+  if ilt(p0, en) andalso ieq(doc_peek(d, p0), CHAR_LBRACE) then let
     val c = find_brace_close(d, iadd(p0, 1), en)
     val () = buffer_append_string(out, "(")
     val () = math_append_preview(d, iadd(p0, 1), c, out)
@@ -41,7 +41,7 @@ in
   end else p0
 end
 
-fun convert_named_cmd(d: !Doc, cmd_end: int, cbuf: !Buf, en: int, out: &Buf >> _): int =
+fun convert_named_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd_end: int, cbuf: !Buf, en: int, out: &Buf >> _): int =
   if ieq(c_strcmp(buffer_c_string(cbuf), "frac"), 0) then convert_frac(d, cmd_end, en, out)
   else if ieq(c_strcmp(buffer_c_string(cbuf), "sqrt"), 0) then convert_sqrt(d, cmd_end, en, out)
   else let
@@ -51,7 +51,7 @@ fun convert_named_cmd(d: !Doc, cmd_end: int, cbuf: !Buf, en: int, out: &Buf >> _
     cmd_end
   end
 
-fun convert_cmd(d: !Doc, p: int, en: int, out: &Buf >> _): int = let
+fun convert_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int = let
   val cmd_end = scan_alpha_end(d, p, en)
 in
   if igt(cmd_end, p) then let
@@ -64,16 +64,16 @@ in
   in
     next_p
   end else if ilt(p, en) then let
-    val b = doc_byte(d, p)
+    val b = doc_peek(d, p)
     val () = if ieq(b, 44) then buffer_append_string(out, " ") else buf_push(out, b)
   in
     iadd(p, 1)
   end else p
 end
 
-fun math_append_preview_m {p,e:int | p <= e} .<e - p>. (d: !Doc, p: int(p), e: int(e), out: &Buf >> _): void =
+fun math_append_preview_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), p: int(p), e: int(e), out: &Buf >> _): void =
   if p < e then let
-    val b = doc_byte(d, p)
+    val b = doc_peek(d, p)
   in
     if ieq(b, 92) then
       math_append_preview_m(d, cursor_next(p, e, convert_cmd(d, iadd(p, 1), e, out)), e, out)
@@ -93,8 +93,8 @@ in
   if sp <= se then math_append_preview_m(d, sp, se, out) else ()
 end
 
-fun draw_node_mathb(
-  f: !Font, r: !Rend, d: !Doc, i: int, colx: int, y: int, lh: int, colw: int,
+fun draw_node_mathb{nD1,tD1:nat}(
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, colx: int, y: int, lh: int, colw: int,
   pen_x: &int >> _, pen_line: &int >> _
 ): void = let
   val () = pen_line := ~1
@@ -124,14 +124,14 @@ fun draw_leaf_effects(r: !Rend, x0: int, yy: int, tw: int, lh: int, style: int):
   in
   end else ()
 
-fun draw_math_text(
-  f: !Font, r: !Rend, d: !Doc, st: int, en: int, x0: int, yy: int, oy: int, ph: int, lh: int
+fun draw_math_text{nD1,tD1:nat}(
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), st: int, en: int, x0: int, yy: int, oy: int, ph: int, lh: int
 ): void =
   if ilt(iadd(yy, lh), oy) orelse igt(yy, iadd(oy, ph)) then ()
   else math_layout_paint(f, r, d, st, en, 0, x0, iadd(yy, font_asc(f)))
 
-fun draw_leaf_math_inline(
-  f: !Font, r: !Rend, d: !Doc, i: int, oy: int, ph: int, scroll: int,
+fun draw_leaf_math_inline{nD1,tD1:nat}(
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, oy: int, ph: int, scroll: int,
   lh: int, colx: int, st: int, en: int, scratch: &Buf >> _,
   pen_x: &int >> _, pen_line: &int >> _
 ): void = let
@@ -152,27 +152,27 @@ in
 end
 
 (* The list marker of an item: KMark directly under KLi. *)
-fun list_mark_item(d: !Doc, i: int): int = let
+fun list_mark_item{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int = let
   val p_idx = doc_node_parent(d, i)
 in
   if is_kind(doc_node_kind(d, i), KMark) andalso ige(p_idx, 0) andalso is_kind(doc_node_kind(d, p_idx), KLi) then p_idx else ~1
 end
-fun in_ordered_list(d: !Doc, li: int): bool = let
+fun in_ordered_list{nD1,tD1:nat}(d: !DocOf(nD1, tD1), li: int): bool = let
   val list = doc_node_parent(d, li)
 in ige(list, 0) andalso is_kind(doc_node_kind(d, list), KOl) end
 
 (* "- " of a bullet item without a task box: read mode draws it as "• ". *)
-fun is_bullet_mark(d: !Doc, i: int): bool = let
+fun is_bullet_mark{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
   val li = list_mark_item(d, i)
 in
   ige(li, 0) andalso not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
 end
 (* "12. " of an ordered item: read mode keeps the number as written. *)
-fun is_ordered_mark(d: !Doc, i: int): bool = let
+fun is_ordered_mark{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
   val li = list_mark_item(d, i)
 in ige(li, 0) andalso in_ordered_list(d, li) end
 
-fun is_table_pipe_mark(d: !Doc, i: int): bool = let
+fun is_table_pipe_mark{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
   val k = doc_node_kind(d, i)
   val p_idx = doc_node_parent(d, i)
   val p_k = if ige(p_idx, 0) then doc_node_kind(d, p_idx) else KNone
@@ -180,7 +180,7 @@ in
   is_kind(k, KMark) andalso is_kind(p_k, KTableRow)
 end
 
-fun leaf_color_for(d: !Doc, i: int, k: NodeKind, style: int, is_read: bool): uint =
+fun leaf_color_for{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, k: NodeKind, style: int, is_read: bool): uint =
   if is_read andalso (is_bullet_mark(d, i) orelse is_ordered_mark(d, i)) then col_task()
   else if is_kind(k, KMark) then col_muted()
   else if is_kind(k, KTag) then col_tag()
@@ -194,8 +194,8 @@ fun leaf_color_for(d: !Doc, i: int, k: NodeKind, style: int, is_read: bool): uin
   else if iand(style, STYLE_HEADING) != 0 then col_heading()
   else kind_col(k)
 
-fun draw_bullet_fallback(
-  f: !Font, r: !Rend, d: !Doc, st: int, oy: int, ph: int, scroll: int,
+fun draw_bullet_fallback{nD1,tD1:nat}(
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), st: int, oy: int, ph: int, scroll: int,
   lh: int, colx: int, col: uint, scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _
 ): int = let
   val line = doc_line_of(d, st)
@@ -215,7 +215,7 @@ in
   tw
 end
 
-fun draw_leaf_content(f: !Font, r: !Rend, d: !Doc, i: int, k: NodeKind,
+fun draw_leaf_content{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind,
                       oy: int, ph: int, scroll: int, lh: int, colx: int,
                       st: int, en: int, scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _,
                       is_read: bool): void = let

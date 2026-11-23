@@ -1,15 +1,15 @@
-fun count_edit_nls_left {k:nat} .<k>. (left: int(k), d: !Doc, j: int, en: int, cnt: int): int =
+fun count_edit_nls_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), j: int, en: int, cnt: int): int =
   if left = 0 then cnt else (
     if ige(j, en) then cnt
     else let
-      val b = doc_byte(d, j)
+      val b = doc_peek(d, j)
       val nxt_cnt = (if ieq(b, 10) then iadd(cnt, 1) else cnt)
     in
       count_edit_nls_left(left - 1, d, iadd(j, 1), en, nxt_cnt)
     end
   )
 
-fun shift_lines_inplace_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, n: int, delta: int): void =
+fun shift_lines_inplace_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), cur: int, n: int, delta: int): void =
   if left = 0 then () else (
     if ige(cur, n) then ()
     else let
@@ -20,7 +20,7 @@ fun shift_lines_inplace_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, n: 
     end
   )
 
-fun copy_keep_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, dst: &Buf >> _, cur: int, n: int): void =
+fun copy_keep_lines_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), dst: &Buf >> _, cur: int, n: int): void =
   if left = 0 then () else (
     if ige(cur, n) then ()
     else let
@@ -31,11 +31,11 @@ fun copy_keep_lines_left {k:nat} .<k>. (left: int(k), d: !Doc, dst: &Buf >> _, c
     end
   )
 
-fun scan_add_edit_nls_left {k:nat} .<k>. (left: int(k), d: !Doc, j: int, en: int, dst: &Buf >> _, cur_idx: int): int =
+fun scan_add_edit_nls_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), j: int, en: int, dst: &Buf >> _, cur_idx: int): int =
   if left = 0 then cur_idx else (
     if ige(j, en) then cur_idx
     else let
-      val b = doc_byte(d, j)
+      val b = doc_peek(d, j)
     in
       if ieq(b, 10) then let
         val () = word_store(dst, cur_idx, iadd(j, 1))
@@ -45,7 +45,7 @@ fun scan_add_edit_nls_left {k:nat} .<k>. (left: int(k), d: !Doc, j: int, en: int
     end
   )
 
-fun copy_tail_shifted_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, n: int, dst: &Buf >> _, cur_idx: int, delta: int): void =
+fun copy_tail_shifted_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), cur: int, n: int, dst: &Buf >> _, cur_idx: int, delta: int): void =
   if left = 0 then () else (
     if ige(cur, n) then ()
     else let
@@ -56,8 +56,8 @@ fun copy_tail_shifted_left {k:nat} .<k>. (left: int(k), d: !Doc, cur: int, n: in
     end
   )
 
-fun lines_apply_splice(
-  d: !Doc, keep: int, tail: int, old_n: int, added: int, delta: int, at: int, newlen: int
+fun lines_apply_splice{nD1,tD1:nat}(
+  d: !DocOf(nD1, tD1), keep: int, tail: int, old_n: int, added: int, delta: int, at: int, newlen: int
 ): void = let
   val deleted = isub(tail, keep)
   val new_n = isub(iadd(old_n, added), deleted)
@@ -90,30 +90,38 @@ in
   end
 end
 
-(* Word f of node i: word 16*i + f of the node table. The node comes from the
-   caller (data), so the word is checked once against the capacity (airlock_word
-   stops the process on a node that is not in the table, as the checked reader
-   did); the read itself is then proven. *)
-fun node_word_in{c:nat}(nodes: !BufN(c), w: int): int =
-  bufn_get32(nodes, airlock_word(w, bufn_capacity(nodes)))
+(* Word f of node i of a node table of n nodes: word 16*i + f. The node comes
+   from the caller (data), so the word is checked once against the table
+   (airlock_word stops the process on a node that is not in it); the read or
+   write is then proven. The typed accessors take i < n from their type. *)
+fun node_flat{n:nat}(n: int(n), i: int, f: int): [k:nat | 4*k + 4 <= 64*n] int(k) =
+  airlock_word(iadd(imul(i, AST_NODE_WORDS), f), 64 * n)
 
-fun node_field_get(d: !Doc, i: int, f: int): int =
+fun node_field_get{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, f: int): int =
   case+ d of
   | @DOC(s) => let
-      val () = buf_index_var(s.nodes)
-      val v = node_word_in(s.nodes, iadd(imul(i, AST_NODE_WORDS), f))
-      val () = buf_unindex_var(s.nodes)
+      val n = nodes_count(s.nodes)
+      val v = nodes_flat_get(s.nodes, node_flat(n, i, f))
     in
       fold@(d); v
     end
 
-fun node_field_set(d: !Doc, i: int, f: int, v: int): void =
+fun node_field_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, f: int, v: int): void =
   case+ d of
   | @DOC(s) => let
-      val () = word_store(s.nodes, iadd(imul(i, AST_NODE_WORDS), f), v)
+      val n = nodes_count(s.nodes)
+      val () = nodes_flat_put(s.nodes, node_flat(n, i, f), v)
     in
       fold@(d)
     end
+
+fun node_put_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(d: !DocOf(n, t), i: int(i), f: int(f), v: int): void =
+  case+ d of
+  | @DOC(s) => let val () = nodes_put(s.nodes, i, f, v) in fold@(d) end
+
+fun node_get_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(d: !DocOf(n, t), i: int(i), f: int(f)): int =
+  case+ d of
+  | @DOC(s) => let val v = nodes_word(s.nodes, i, f) in fold@(d); v end
 
 fun kind_of_v2_tail(n: int): NodeKind =
   if ieq(n, 44) then KCalloutHead

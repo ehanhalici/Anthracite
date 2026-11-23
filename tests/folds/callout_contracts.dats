@@ -11,7 +11,7 @@ staload "data_ast/syntax/ast_verify.sats"
 
 fun verify(text: string, body_lines: int, end_line: int): int = let
   val before = mem_live()
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = doc_insert(d, c_str_ptr(text), c_strlen(text))
   val () = ast_parse_all(d)
   var regions: Buf = buf_make(1)

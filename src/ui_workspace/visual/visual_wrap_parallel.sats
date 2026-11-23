@@ -40,5 +40,5 @@ fun wrap_result_take(worker: int): WrapResult
 
 (* One frame of background work for `d`: splice finished results, then queue
    more lines. Returns the lines spliced in (VisualWrapped.count = 0: none). *)
-fun visual_wrap_parallel_step(f: !Font,d: !Doc,rows: &VisualRows >> VisualRows,band: VisualLineRange): VisualWrapped
+fun visual_wrap_parallel_step{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,band: VisualLineRange): VisualWrapped
 fun visual_wrap_parallel_available(): bool

@@ -218,7 +218,7 @@ fun make_empty_tabs(): Tabs = let
   var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)
   val () = buffer_append_string(title, "Isimsiz")
   var path = buf_make(MAKE_EMPTY_TABS_PATH_INITIAL_BYTES)
-  val doc = doc_open()
+  var doc: Doc = doc_open()
 in
   tabs_add(TNil(), doc, path, title)
 end

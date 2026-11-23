@@ -1,75 +1,108 @@
-fun node_append(d: !Doc, kind: NodeKind, st: int, en: int, depth: int, aux: int): void = let
-  val () = node_room(d)
-  val i = d_nnodes(d)
-  val () = zero_node_left(airlock_nat(imax(0, isub(AST_NODE_WORDS, 0))), d, i, 0)
-  val () = node_field_set(d, i, NF_KIND, kind_code(kind))
-  val () = node_field_set(d, i, NF_START, st)
-  val () = node_field_set(d, i, NF_END, en)
-  val () = node_field_set(d, i, NF_DEPTH, depth)
-  val () = doc_node_set_parent(d, i, ~1)
-  val () = doc_node_set_next_sib(d, i, ~1)
-  val () = doc_node_set_first_child(d, i, ~1)
-  val () = node_field_set(d, i, NF_AUX, aux)
-  val () = d_set_nnodes(d, iadd(i, 1))
+(* One more node, at index n; its words are written by node_init. *)
+fun node_push{n,t:nat}(d: &DocOf(n, t) >> DocOf(n+1, t)): void =
+  case+ d of
+  | @DOC(s) => let val () = nodes_push(s.nodes) in fold@(d) end
+
+fun node_zero_at{n,t:nat}{i:nat | i < n}{f:nat | f <= 16} .<16-f>. (d: !DocOf(n, t), i: int(i), f: int(f)): void =
+  if f < 16 then let
+    val () = node_put_at(d, i, f, 0)
+  in node_zero_at(d, i, f + 1) end else ()
+
+fun node_init{n,t:nat}{i:nat | i < n}(
+  d: !DocOf(n, t), i: int(i), kind: NodeKind, st: int, en: int, depth: int, aux: int
+): void = let
+  val () = node_zero_at(d, i, 0)
+  val () = node_put_at(d, i, 0, kind_code(kind))
+  val () = node_put_at(d, i, 1, st)
+  val () = node_put_at(d, i, 2, en)
+  val () = node_put_at(d, i, 3, depth)
+  val () = node_put_at(d, i, 6, ~1)
+  val () = node_put_at(d, i, 7, ~1)
+  val () = node_put_at(d, i, 8, ~1)
+in node_put_at(d, i, 10, aux) end
+
+implement doc_push_node(d, kind, st, en, depth, aux) = let
+  val n = doc_node_count(d)
+  val () = node_push(d)
 in
+  node_init(d, n, kind, st, en, depth, aux)
 end
 
-implement doc_push_node(d, kind, st, en, depth, aux) =
-  node_append(d, kind, st, en, depth, aux)
+fun node_link{n,t:nat}{i:nat | i < n}(
+  d: !DocOf(n, t), i: int(i), st: int, en: int, parent: int, flags: int
+): void = let
+  val () = node_put_at(d, i, 11, st)
+  val () = node_put_at(d, i, 12, en)
+  val () = node_put_at(d, i, 6, parent)
+  val () = node_put_at(d, i, 14, i + 1)
+in node_put_at(d, i, 15, flags) end
+
+(* The node that points at the new node n: the previous sibling's next link, or
+   else the parent's first child. *)
+fun node_link_back{n,t,k:nat}{pa,ps:int | pa < k; ps < k; k < n}(
+  d: !DocOf(n, t), k: int(k), pa: int(pa), ps: int(ps)
+): void =
+  if ps >= 0 then node_put_at(d, ps, 7, k)
+  else if pa >= 0 then node_put_at(d, pa, 8, k)
+  else ()
+
+(* pa is an earlier node or none (-1), ps an earlier sibling or none: parent
+   links always fall in index, the measure of every upward walk. *)
+fun node_add_accept{n,t:nat}{pa,ps:int | pa < n; ps < n}(
+  d: &DocOf(n, t) >> DocText(t), n: int(n), kind: NodeKind, st: int, en: int,
+  pa: int(pa), ps: int(ps), aux: int, flags: int
+): int = let
+  val dp = (if pa >= 0 then doc_node_depth_at(d, pa) + 1 else 0)
+  val () = node_push(d)
+  val () = node_init(d, n, kind, st, en, dp, aux)
+  val () = node_link(d, n, st, en, pa, flags)
+  val () = node_link_back(d, n, pa, ps)
+in n end
 
 implement doc_node_add(d, kind, st, en, parent, prev_sib, aux, flags) = let
-  val n = d_nnodes(d)
-  val len = d_len(d)
+  val n = doc_node_count(d)
+  val len = doc_text_len(d)
+  val [pa:int] pa = airlock_int(parent)
+  val [ps:int] ps = airlock_int(prev_sib)
 in
-  (* A parent is an earlier node (or none): parent links always fall in index, the
-     measure of every upward walk. *)
-  if st < 0 orelse st >= en orelse en > len orelse n >= MAX_NODES orelse parent >= n then ~1
-  else let
-    val dp = (if parent >= 0 then iadd(doc_node_depth(d, parent), 1) else 0)
-    val () = node_append(d, kind, st, en, dp, aux)
-    val () = node_field_set(d, n, NF_CSTART, st)
-    val () = node_field_set(d, n, NF_CEND, en)
-    val () = node_field_set(d, n, NF_PARENT, parent)
-    val () = node_field_set(d, n, NF_SUBEND, iadd(n, 1))
-    val () = node_field_set(d, n, NF_FLAGS, flags)
-    val () =
-      if prev_sib >= 0 then node_field_set(d, prev_sib, NF_NEXT_SIB, n)
-      else if parent >= 0 then node_field_set(d, parent, NF_FIRST_CHILD, n)
-      else ()
-  in
-    n
-  end
+  if st < 0 then ~1
+  else if st >= en then ~1
+  else if en > len then ~1
+  else if n >= MAX_NODES then ~1
+  else if pa >= n then ~1
+  else if ps >= n then ~1
+  else node_add_accept(d, n, kind, st, en, pa, ps, aux, flags)
 end
 
 implement doc_node_close(d, i, en, cs, ce) = let
-  val n = d_nnodes(d)
+  val n = doc_node_count(d)
 in
-  if i < 0 orelse i >= n then ()
-  else let
-    val () = node_field_set(d, i, NF_END, en)
-    val () = node_field_set(d, i, NF_CSTART, cs)
-    val () = node_field_set(d, i, NF_CEND, ce)
-    val () = node_field_set(d, i, NF_SUBEND, n)
-  in
-  end
+  case+ node_ix(n, i) of
+  | ~None_vt() => ()
+  | ~Some_vt(k) => let
+      val () = node_put_at(d, k, 2, en)
+      val () = node_put_at(d, k, 11, cs)
+      val () = node_put_at(d, k, 12, ce)
+    in node_put_at(d, k, 14, n) end
 end
 
-fun doc_find_child_left {k:nat} .<k>. (left: int(k), d: !Doc, c: int, kind: NodeKind): int =
+fun doc_find_child_left{n,t:nat}{k:nat} .<k>. (
+  left: int(k), d: !DocOf(n, t), n: int(n), c: int, kind: NodeKind
+): int =
   if left = 0 then ~1 else (
-    if c < 0 orelse c >= d_nnodes(d) then ~1
-    else if is_kind(doc_node_kind(d, c), kind) then c
-    else doc_find_child_left(left - 1, d, doc_node_next_sib(d, c), kind)
+    case+ node_ix(n, c) of
+    | ~None_vt() => ~1
+    | ~Some_vt(ci) =>
+        if is_kind(doc_node_kind_at(d, ci), kind) then ci
+        else doc_find_child_left(left - 1, d, n, doc_node_next_sib_at(d, ci), kind)
   )
 
 implement doc_find_child(d, i, kind) = let
-  val n = d_nnodes(d)
+  val n = doc_node_count(d)
 in
-  if i < 0 orelse i >= n then ~1
-  else let
-    val fc = doc_node_first_child(d, i)
-  in
-    doc_find_child_left(airlock_nat(d_nnodes(d)), d, fc, kind)
-  end
+  case+ node_ix(n, i) of
+  | ~None_vt() => ~1
+  | ~Some_vt(k) => doc_find_child_left(n, d, n, doc_node_first_child_at(d, k), kind)
 end
 
 implement doc_ver(d) = d_ver(d)
@@ -118,11 +151,9 @@ implement doc_layout_cached_wrap(d) =
 implement doc_clear_nodes(d) =
   case+ d of
   | @DOC(s) => let
-      val () = buf_set_len(s.anchors,0)
+      val () = buf_clear(s.anchors)
       val () = s.parse_generation := iadd(s.parse_generation,1)
-      val b = s.nodes
-      val () = buf_set_len(b, 0)
-      val () = s.nodes := b
+      val () = nodes_clear(s.nodes)
     in
       fold@(d)
     end
@@ -164,13 +195,13 @@ in
   end
 end
 
-fun count_nl_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int, en: int, lines: int): int =
+fun count_nl_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, en: int, lines: int): int =
   if left = 0 then lines else (
     if ige(p, en) then lines
-    else count_nl_left(left - 1, d, iadd(p, 1), en, (if ieq(doc_byte(d, p), CHAR_LF) then iadd(lines, 1) else lines))
+    else count_nl_left(left - 1, d, iadd(p, 1), en, (if ieq(doc_peek(d, p), CHAR_LF) then iadd(lines, 1) else lines))
   )
 
-fun count_nl(d: !Doc, p: int, en: int, lines: int): int = count_nl_left(airlock_nat(imax(0, isub(en, p))), d, p, en, lines)
+fun count_nl{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, lines: int): int = count_nl_left(airlock_nat(imax(0, isub(en, p))), d, p, en, lines)
 
 implement doc_is_foldable(d, i) = let
   val n = d_nnodes(d)
@@ -179,7 +210,7 @@ in
   else iand(doc_node_flags(d, i), FL_FOLDABLE) != 0
 end
 
-fun clear_flags_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): void =
+fun clear_flags_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, n: int): void =
   if left = 0 then () else (
     if i >= n then ()
     else let

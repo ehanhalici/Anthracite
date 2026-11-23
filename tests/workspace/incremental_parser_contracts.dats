@@ -21,14 +21,14 @@ fun fixture(index: int): string =
   else if ieq(index, 4) then "- first\n\n- second **strong**\n\ntext\n"
   else "# İ🙂\n\n```txt\nraw\n```\n\n# Son\n"
 
-fun field_equal(a: !Doc, b: !Doc, index: int, field: int): bool = let
+fun field_equal{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int, field: int): bool = let
   val actual = doc_get(a,index,field)
   val expected = doc_get(b,index,field)
   val ok = ieq(actual,expected)
   val () = if ok then () else println!("event=field_mismatch node=",index," field=",field," actual=",actual," expected=",expected)
 in ok end
 
-fun node_equal(a: !Doc, b: !Doc, index: int): bool =
+fun node_equal{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int): bool =
   field_equal(a,b,index,NF_KIND) andalso field_equal(a,b,index,NF_START)
   andalso field_equal(a,b,index,NF_END) andalso field_equal(a,b,index,NF_DEPTH)
   andalso field_equal(a,b,index,NF_PARENT)
@@ -39,14 +39,14 @@ fun node_equal(a: !Doc, b: !Doc, index: int): bool =
   andalso field_equal(a,b,index,NF_CSTART) andalso field_equal(a,b,index,NF_CEND)
   andalso field_equal(a,b,index,NF_AUX)
 
-fun nodes_equal{n:nat} .<n>. (left: int(n), a: !Doc, b: !Doc, index: int): bool =
+fun nodes_equal{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n), a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int): bool =
   if left > 0 then node_equal(a,b,index) andalso nodes_equal(left-1,a,b,iadd(index,1)) else true
 
-fun compare(d: !Doc, position: int, mode: int): int = let
+fun compare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), position: int, mode: int): int = let
   val length = doc_len(d)
   val source = buf_make(length)
   val copied = doc_slice_buf(d, 0, length, source, length)
-  val reference = doc_open()
+  var reference: Doc = doc_open()
   val () = doc_insert_buf(reference, source, copied)
   val () = ast_parse_all(reference)
   val count = doc_nnodes(d)
@@ -57,7 +57,7 @@ fun compare(d: !Doc, position: int, mode: int): int = let
   val () = doc_free(reference)
 in if ok then 0 else 1 end
 
-fun insert_range(d: !Doc, text: string, start: int, length: int): void =
+fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
   if igt(length,0) then let
     val total = c_strlen(text)
     var whole = buf_make(total)
@@ -70,14 +70,14 @@ fun insert_range(d: !Doc, text: string, start: int, length: int): void =
   in end else ()
 
 fun split_case(text: string, split: int): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = insert_range(d,text,0,split)
   val () = insert_range(d,text,split,isub(c_strlen(text),split))
   val errors = compare(d,split,0)
   val () = doc_free(d)
 in errors end
 
-fun apply_edit(d: !Doc, position: int, mode: EditCase): void = let
+fun apply_edit(d: &Doc >> Doc, position: int, mode: EditCase): void = let
   val () = doc_set_caret_move(d,position)
 in case+ mode of
   | InsertText() => doc_insert(d,c_str_ptr("x"),1)
@@ -89,7 +89,7 @@ in case+ mode of
 end
 
 fun edit_case(text: string, position: int, mode: EditCase, code: int): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = doc_insert(d,c_str_ptr(text),c_strlen(text))
   val () = apply_edit(d,position,mode)
   val errors = compare(d,position,code)

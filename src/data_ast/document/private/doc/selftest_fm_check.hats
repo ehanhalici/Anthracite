@@ -1,5 +1,5 @@
 fun selftest_fm_check(): int = let
-  val d2 = doc_open()
+  var d2: Doc = doc_open()
   val () = put_str(d2, "---\ntitle: x\n---\n")
   val fm = has_kind(d2, KFm, 0)
   val () = doc_free(d2)
@@ -7,7 +7,7 @@ in
   fm
 end
 
-fun selftest_print_kinds_1(d: !Doc, gap_ok: Toggle): int = let
+fun selftest_print_kinds_1{nD1,tD1:nat}(d: !DocOf(nD1, tD1), gap_ok: Toggle): int = let
   val h = has_kind(d, KH1, 0)
   val li = has_kind(d, KLi, 0)
   val task = has_kind(d, KTask, 0)
@@ -17,7 +17,7 @@ in
   (if is_on(gap_ok) andalso ieq(h, 1) andalso ieq(li, 1) andalso ieq(task, 1) andalso ieq(code, 1) then 1 else 0)
 end
 
-fun selftest_print_kinds_2(d: !Doc): int = let
+fun selftest_print_kinds_2{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
   val table = has_kind(d, KTable, 0)
   val quote = has_kind(d, KQuote, 0)
   val wiki = has_kind(d, KWiki, 0)
@@ -28,7 +28,7 @@ in
   (if ieq(table, 1) andalso ieq(quote, 1) andalso ieq(wiki, 1) andalso ieq(img, 1) andalso ieq(tag, 1) then 1 else 0)
 end
 
-fun selftest_print_kinds_3(d: !Doc, fm: int): int = let
+fun selftest_print_kinds_3{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fm: int): int = let
   val high = has_kind(d, KHigh, 0)
   val math = has_kind(d, KMath, 0)
   val mathb = has_kind(d, KMathb, 0)
@@ -38,7 +38,7 @@ in
   (if ieq(high, 1) andalso ieq(math, 1) andalso ieq(mathb, 1) andalso ieq(fndef, 1) andalso ieq(fm, 1) then 1 else 0)
 end
 
-fun selftest_markdown_part(d: !Doc): int = let
+fun selftest_markdown_part(d: &Doc >> Doc): int = let
   val gap_ok = selftest_gap_check(d)
   val () = selftest_fill_markdown(d)
   val fm = selftest_fm_check()
@@ -49,7 +49,7 @@ in
   (if ieq(k1, 1) andalso ieq(k2, 1) andalso ieq(k3, 1) then 1 else 0)
 end
 
-fun selftest_fill_d3(d3: !Doc): void = let
+fun selftest_fill_d3(d3: &Doc >> Doc): void = let
   val () = fill_paras(d3, 0)
   val mid = idiv(doc_len(d3), 2)
   val () = doc_set_caret_move(d3, mid)
@@ -57,11 +57,11 @@ fun selftest_fill_d3(d3: !Doc): void = let
 in
 end
 
-fun selftest_fold_flag(d: !Doc, hi: int): int =
+fun selftest_fold_flag{nD1,tD1:nat}(d: !DocOf(nD1, tD1), hi: int): int =
   (if ilt(hi, 0) then 0 else (if ieq(doc_get(d, hi, 4), 1) andalso ieq(doc_get(d, iadd(hi, 1), 5), 0) then 1 else 0))
 
 fun selftest_tagline_check(): int = let
-  val d4 = doc_open()
+  var d4: Doc = doc_open()
   val () = put_str(d4, "#etiket/alt\n")
   val tl = (if ieq(has_kind(d4, KTag, 0), 1) andalso ilt(doc_nnodes(d4), 8) then 1 else 0) : int
   val () = doc_free(d4)
@@ -72,8 +72,8 @@ end
 fun selftest_column_check(): int =
   (if ieq(column_w(1000), 850) andalso ieq(column_w(800), 800) andalso ieq(column_w(400), 400) andalso ieq(column_x(0, 1000), 75) then 1 else 0)
 
-fun selftest_layout_part(d: !Doc): int = let
-  val d3 = doc_open()
+fun selftest_layout_part{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+  var d3: Doc = doc_open()
   val () = selftest_fill_d3(d3)
   val sp = doc_span(d3)
   val inc = (if ilt(sp, 80) andalso igt(doc_len(d3), 500) then 1 else 0) : int
@@ -91,7 +91,7 @@ in
 end
 
 fun selftest_nav_check(): int = let
-  val d_nav = doc_open()
+  var d_nav: Doc = doc_open()
   val () = put_str(d_nav, "hello world anthracite\n")
   val () = doc_doc_end_move(d_nav)
   val end_c = doc_caret(d_nav)
@@ -110,7 +110,7 @@ in
   (if ieq(start_c, 0) andalso igt(end_c, 15) andalso ilt(w_left1, end_c) andalso ilt(w_left2, w_left1) andalso igt(w_right1, 0) andalso ilt(del_len, end_c) then 1 else 0)
 end
 
-fun selftest_undo_push_n {n:nat} .<n>. (rem: int(n), d: !Doc): void =
+fun selftest_undo_push_n {n:nat} .<n>. (rem: int(n), d: &Doc >> Doc): void =
   if rem = 0 then () else let
     val () = put_str(d, "x ")
   in
@@ -118,7 +118,7 @@ fun selftest_undo_push_n {n:nat} .<n>. (rem: int(n), d: !Doc): void =
   end
 
 fun selftest_multiline_undo_check(): int = let
-  val d = doc_open()
+  var d: Doc = doc_open()
   val () = put_str(d, "# H1\nline2\n")
   val () = put_str(d, "line3\n")
   val () = doc_undo(d)
@@ -129,14 +129,16 @@ fun selftest_multiline_undo_check(): int = let
   val r1 = ieq(doc_nlines(d), 3) andalso ieq(doc_len(d), 11)
   val () = selftest_undo_push_n(40, d)
   val () = doc_undo(d)
-  val trim_ok = ile(doc_line_start(d, isub(doc_nlines(d), 1)), doc_len(d))
+  val nl_last = isub(doc_nlines(d), 1)
+  val dlen = doc_len(d)
+  val trim_ok = ile(doc_line_start(d, nl_last), dlen)
   val () = doc_free(d)
 in
   if u1 andalso u2 andalso r1 andalso trim_ok then 1 else 0
 end
 
 fun selftest_history_part(): int = let
-  val d5 = doc_open()
+  var d5: Doc = doc_open()
   val () = put_str(d5, "deneme")
   val () = put_str(d5, " bir")
   val () = doc_undo(d5)
@@ -146,7 +148,7 @@ fun selftest_history_part(): int = let
   val () = doc_set_caret_move(d5, 0)
   val () = doc_set_caret_extend(d5, 6)
   val () = doc_wrap(d5, "**", 2, "**", 2)
-  val wrap_ok = (if ieq(doc_byte(d5, 0), CHAR_STAR) andalso ieq(doc_byte(d5, 1), CHAR_STAR) then 1 else 0) : int
+  val wrap_ok = (if ieq(doc_peek(d5, 0), CHAR_STAR) andalso ieq(doc_peek(d5, 1), CHAR_STAR) then 1 else 0) : int
   val () = doc_free(d5)
   val ml_ok = selftest_multiline_undo_check()
   val nav_ok = selftest_nav_check()
@@ -156,11 +158,12 @@ in
 end
 
 fun selftest_big_part(): void = let
-  val d_big = doc_open()
+  var d_big: Doc = doc_open()
   val big_ok = doc_load(d_big, "build/CMakeFiles/CMakeConfigureLog.yaml")
   val big_lines = doc_nlines(d_big)
   val big_h = doc_layout(d_big, 18)
-  val big_c_line = doc_line_of(d_big, isub(doc_len(d_big), 10))
+  val big_tail = isub(doc_len(d_big), 10)
+  val big_c_line = doc_line_of(d_big, big_tail)
   val () = doc_free(d_big)
   val big_digit = (if big_ok then 1 else 0) : int
   val () = println! ("big_load=", big_digit, " lines=", big_lines, " h=", big_h, " last_line=", big_c_line)
@@ -174,7 +177,7 @@ in
   (if is_on(svfs_ok) andalso ieq(in_vfs, 1) andalso ieq(on_disk_yet, 0) then 1 else 0)
 end
 
-fun selftest_vfs_close_ok(d: !Doc, p: string, vpath: string): int = let
+fun selftest_vfs_close_ok{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: string, vpath: string): int = let
   val sphys_ok = doc_save_physical(d, p)
   val on_disk_now = fs_exists(p)
   val in_vfs_after = fs_exists(vpath)
@@ -183,7 +186,7 @@ in
 end
 
 fun selftest_vfs_part(root: string): int = let
-  val dvfs = doc_open()
+  var dvfs: Doc = doc_open()
   val () = put_str(dvfs, "vfs test content\n")
   val disk_path = selftest_fixture_path(root, "vfs.txt")
   val test_disk_p = buf_cstr(disk_path)
@@ -203,20 +206,20 @@ in
   vfs_ok
 end
 
-fun eqb(d: !Doc, i: int, b: int): int =
-  (if ieq(doc_byte(d, i), b) then 1 else 0)
+fun eqb{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, b: int): int =
+  (if ieq(doc_peek(d, i), b) then 1 else 0)
 
-fun text_covers_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int, p: int): int =
+fun text_covers_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, n: int, p: int): int =
   if left = 0 then 0 else (
     if ige(i, n) then 0
     else if is_kind(doc_node_kind(d, i), KText) andalso ile(doc_node_start(d, i), p) andalso ilt(p, doc_node_end(d, i)) then 1
     else text_covers_left(left - 1, d, iadd(i, 1), n, p)
   )
 
-fun text_covers(d: !Doc, p: int): int =
+fun text_covers{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int): int =
   text_covers_left(airlock_nat(imax(0, isub((doc_nnodes(d)), 0))), d, 0, doc_nnodes(d), p)
 
-fun span_covered_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int, n: int): int =
+fun span_covered_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, n: int): int =
   if left = 0 then 1 else (
     if ige(p, n) then 1
     else if ieq(text_covers(d, p), 0) then 0

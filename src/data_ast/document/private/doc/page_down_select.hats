@@ -1,4 +1,4 @@
-fun page_down_select_left {k:nat} .<k>. (left: int(k), d: !Doc, k: int, nlines: int): void =
+fun page_down_select_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: int, nlines: int): void =
   if left = 0 then () else (
     if k < nlines then let
       val () = doc_down_select(d)
@@ -55,15 +55,20 @@ in
   end
 end
 
-fun replace_all_raw(d: !Doc, src: !Buf, n: int): void = let
-  val b = take_gap(d)
-  val () = buf_free(b)
-  val nb = gap_buf_make(imax(256, iadd(n, 64)))
-  val c = buf_cap(nb)
-  val () = put_gap(d, nb)
-  val () = d_set_lo(d, 0)
-  val () = d_set_hi(d, c)
-  val () = d_set_len(d, 0)
+(* An empty text with room for n bytes (and the gap that follows it). *)
+fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: int): void =
+  case+ d of
+  | @DOC(s) => let
+      val [w:int] w = airlock_nat(imax(256, iadd(want, 64)))
+      val old = s.gap
+      val () = gap_free(old)
+      val () = s.gap := gap_make(w)
+    in
+      fold@(d)
+    end
+
+fun replace_all_raw(d: &Doc >> Doc, src: !Buf, n: int): void = let
+  val () = doc_gap_reset(d, n)
   val () = d_set_caret(d, 0)
   val () = d_set_anchor(d, 0)
   val () = d_set_nlines(d, 1)
@@ -78,7 +83,7 @@ in
   fold_apply(d)
 end
 
-fun replace_all(d: !Doc, src: !Buf, n: int): void = let
+fun replace_all(d: &Doc >> Doc, src: !Buf, n: int): void = let
   val () = put_uhist(d, HNil())
   val () = put_rhist(d, HNil())
   val () = fold_clear(d)
@@ -86,7 +91,7 @@ in
   replace_all_raw(d, src, n)
 end
 
-fun restore_snapshot(d: !Doc, snap_b: Buf, snap_c: int): void = let
+fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: int): void = let
   val sn = buf_len(snap_b)
   val () = replace_all_raw(d, snap_b, sn)
   val () = doc_set_caret_move(d, snap_c)
@@ -122,11 +127,11 @@ in
     end
 end
 
-fun wrap_selection(d: !Doc, a: int, b: int, pre: string, plen: int, suf: string, suflen: int): void = let
+fun wrap_selection(d: &Doc >> Doc, a: int, b: int, pre: string, plen: int, suf: string, suflen: int): void = let
   val slen = isub(b, a)
   var sel_buf = buf_make(iadd(slen, 1))
   val () = seen_int(doc_slice_buf(d, a, b, sel_buf, slen))
-  val () = buf_set_len(sel_buf, slen)
+  val () = buf_extend(sel_buf, airlock_nat(slen))
   val () = remove_between(d, a, b)
   val () = doc_insert_core_str(d, pre, plen)
   val () = doc_insert_core(d, sel_buf, slen)
@@ -137,7 +142,7 @@ in
   doc_set_caret_move(d, new_pos)
 end
 
-fun wrap_at_caret(d: !Doc, a: int, pre: string, plen: int, suf: string, suflen: int): void = let
+fun wrap_at_caret(d: &Doc >> Doc, a: int, pre: string, plen: int, suf: string, suflen: int): void = let
   val () = doc_insert_core_str(d, pre, plen)
   val () = doc_insert_core_str(d, suf, suflen)
   val mid = iadd(a, plen)
@@ -172,19 +177,25 @@ in
   else false
 end
 
-fun read_doc_bytes(d: !Doc, path: string, fd: int, sz: int): bool = let
+fun read_doc_bytes(d: &Doc >> Doc, path: string, fd: int, sz: int): bool = let
   val b = buf_make(iadd(sz, 1))
   val n = fs_read_buf(fd, b, sz)
   val () = fs_close(fd)
-  val () = buf_set_len(b, if n > 0 then n else 0)
-  val () = doc_set_md(d, toggle_of(is_markdown_path(path)))
-  val () = replace_all(d, b, if n > 0 then n else 0)
-  val () = buf_free(b)
+  val n0 = (if n > 0 then n else 0)
+  val fitted = buf_set_len_checked(b, n0)
 in
-  true
+  if fitted then let
+    val () = doc_set_md(d, toggle_of(is_markdown_path(path)))
+    val () = replace_all(d, b, n0)
+    val () = buf_free(b)
+  in true end
+  else let
+    val () = println!("event=doc_read status=failed reason=length_outside_capacity")
+    val () = buf_free(b)
+  in false end
 end
 
-fun load_doc_file(d: !Doc, path: string, actual_path: string): bool = let
+fun load_doc_file(d: &Doc >> Doc, path: string, actual_path: string): bool = let
   val sz = fs_size(actual_path)
 in
   if sz < 0 orelse sz > 50000000 then false

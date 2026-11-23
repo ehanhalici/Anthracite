@@ -1,4 +1,4 @@
-fun bind_mathb_height(f: !Font, r: !Rend, d: !Doc, i: int, lh: int): void = let
+fun bind_mathb_height{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, lh: int): void = let
   val @(st, en) = mathb_slice_bounds(d, i)
   val mb = math_layout_measure(f, r, d, st, en, 1)
   val dh = imax(doc_math_block_height(lh), iadd(iadd(mb.a, mb.d), imul(MATH_BLOCK_VERTICAL_PADDING_PIXELS, 2)))
@@ -9,15 +9,15 @@ in
   doc_set(d, i, NF_AUX, dh)
 end
 
-fun bind_one_kind(f: !Font,d: !Doc, i: int, k: NodeKind, c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int, shown: !Buf): void =
+fun bind_one_kind{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1), i: int, k: NodeKind, c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int, shown: !Buf): void =
   if is_kind(k, KImage) then bind_image_height(d, i, c, r, shown, colw)
   else if is_kind(k, KEmbed) then bind_embed_height(f,d, i, c, r, vault, shown, lh, colw)
   else if is_kind(k, KMathb) then bind_mathb_height(f, r, d, i, lh)
   else ()
 
-fun media_in_view(d: !Doc,i: int): bool = let val range=doc_view_range(d)
+fun media_in_view{nD1,tD1:nat}(d: !DocOf(nD1, tD1),i: int): bool = let val range=doc_view_range(d)
 in ilt(doc_node_start(d,i),range.finish) andalso igt(doc_node_end(d,i),range.start) end
-fun bind_one(f: !Font,d: !Doc, i: int, c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int): void =
+fun bind_one{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int): void =
   if not(media_in_view(d,i)) then () else let
   val k = doc_node_kind(d, i)
 in
@@ -63,17 +63,17 @@ fun media_index_current(index: &Buf >> _,generation: int): bool = let
   val r=media_index_current_in(index,generation)
   val ()=buf_unindex_var(index)
 in r end
-fun media_index_fill{n:nat} .<n>. (left: int(n),d: !Doc,index: &Buf >> _,i: int): void =
+fun media_index_fill{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),d: !DocOf(nD1, tD1),index: &Buf >> _,i: int): void =
   if left = 0 then () else let val k=doc_node_kind(d,i)
     val ()=if is_kind(k,KImage) orelse is_kind(k,KEmbed) orelse is_kind(k,KMathb) then media_index_append(index,i) else ()
   in media_index_fill(left-1,d,index,iadd(i,1)) end
-fun media_index_prepare(d: !Doc,index: &Buf >> _): void =
+fun media_index_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: &Buf >> _): void =
   if media_index_current(index,doc_parse_generation(d)) then () else let
     val ()=performance_note(PERF_MEDIA_INDEX_BUILDS,1)
     val ()=buf_extend(index,WORD32_BYTES)
     val ()=media_index_fill(airlock_nat(doc_nnodes(d)),d,index,0)
   in media_index_stamp(index,doc_parse_generation(d)) end
-fun bind_media_index{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (f: !Font,d: !Doc,cc: &Cache >> _,r: !Rend,
+fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (f: !Font,d: !DocOf(nD1, tD1),cc: &Cache >> _,r: !Rend,
   vault: !Buf,lh: int,colw: int,index: !BufN(c),i: int(i),w: int(w)): void =
   if i >= w then () else let
     val node=bufn_get32(index,i) val previous=work_scope(cc)
@@ -82,10 +82,10 @@ fun bind_media_index{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (f: !Font,d: !D
     in bind_one(f,d,node,cc,r,vault,lh,colw) end else ()
     val ()=work_set_scope(cc,previous)
   in bind_media_index(f,d,cc,r,vault,lh,colw,index,i+1,w) end
-fun bind_media_all{c:nat}(f: !Font,d: !Doc,cc: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,index: !BufN(c)): void = let
+fun bind_media_all{nD1,tD1:nat}{c:nat}(f: !Font,d: !DocOf(nD1, tD1),cc: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,index: !BufN(c)): void = let
   val w=bufn_len(index)/4
 in if w >= 1 then bind_media_index(f,d,cc,r,vault,lh,colw,index,1,w) else () end
-fun bind_media(f: !Font,d: !Doc,c: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,i: int): void = let
+fun bind_media{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),c: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,i: int): void = let
   var index=doc_media_take(d) val ()=media_index_prepare(d,index)
   val ()=buf_index_var(index)
   val ()=bind_media_all(f,d,c,r,vault,lh,colw,index)
@@ -96,18 +96,18 @@ in doc_media_put(d,index) end
 (* Top-level documents drawn in a viewport shape only the visible band now and
    the rest in background frames. Embedded documents stay exact: their height
    feeds the parent layout and their cached views. *)
-fun deferred_wrap(d: !Doc,c: !Cache): bool = let val scope=work_scope(c)
+fun deferred_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1),c: !Cache): bool = let val scope=work_scope(c)
 in scope.active andalso scope.document = doc_identity(d) andalso ieq(doc_embed_level(d),0)
   andalso igt(doc_len(d),VISUAL_DEFER_MIN_BYTES) end
 fun scope_viewport(c: !Cache): VisualViewport = let val scope=work_scope(c)
 in @{anchorLine=scope.anchorLine,offset=scope.scroll,height=scope.height} end
-fun prepare_layout_geometry(f: !Font,r: !Rend,d: !Doc,c: !Cache,lh: int,colw: int,viewmode: ViewMode): int =
+fun prepare_layout_geometry{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),c: !Cache,lh: int,colw: int,viewmode: ViewMode): int =
   if deferred_wrap(d,c) then visual_layout_prepare_band(f,r,d,colw,viewmode,lh,scope_viewport(c))
   else let
     val ()=visual_layout_prepare(f,r,d,colw,viewmode)
     val is_read = (if is_view_read(viewmode) then 1 else 0)
   in doc_layout_mode(d,lh,is_read,colw) end
-fun seed_media_index{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (d: !Doc,index: !BufN(c),i: int(i),w: int(w),lh: int): void =
+fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (d: !DocOf(nD1, tD1),index: !BufN(c),i: int(i),w: int(w),lh: int): void =
   if i >= w then () else let
     val node=bufn_get32(index,i) val k=doc_node_kind(d,node)
     val estimate=if is_kind(k,KEmbed) then iadd(imul(lh,EMBED_ESTIMATED_LINES),EMBED_FRAME_PADDING_PIXELS)
@@ -115,10 +115,10 @@ fun seed_media_index{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (d: !Doc,index:
     val ()=if media_in_view(d,node) andalso not(is_on(doc_node_hidden(d,node))) andalso ile(doc_node_height(d,node),0) then
       (doc_set(d,node,NF_HEIGHT,estimate);doc_set(d,node,NF_AUX,estimate);doc_bump_ver(d)) else ()
   in seed_media_index(d,index,i+1,w,lh) end
-fun seed_media_all{c:nat}(d: !Doc,index: !BufN(c),lh: int): void = let
+fun seed_media_all{nD1,tD1:nat}{c:nat}(d: !DocOf(nD1, tD1),index: !BufN(c),lh: int): void = let
   val w=bufn_len(index)/4
 in if w >= 1 then seed_media_index(d,index,1,w,lh) else () end
-fun seed_media(d: !Doc,lh: int): void = let
+fun seed_media{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int): void = let
   var index=doc_media_take(d) val ()=media_index_prepare(d,index)
   val ()=buf_index_var(index)
   val ()=seed_media_all(d,index,lh)
@@ -132,14 +132,14 @@ in doc_media_put(d,index) end
    and prepare_scheduled turns "not converged" into a pending-work mark, so the
    next frame continues the layout instead of silently keeping the last height. *)
 #define MEDIA_CONVERGENCE_PASSES 16
-fun prepare_visible{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,
+fun prepare_visible{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),f: !Font,d: !DocOf(nD1, tD1),cache: &Cache >> _,r: !Rend,
   vault: !Buf,lh: int,width: int,mode: ViewMode): @(int, bool) =
   if fuel = 0 then @(prepare_layout_geometry(f,r,d,cache,lh,width,mode), false) else let
     val version=doc_layout_version(d)
     val ()=bind_media(f,d,cache,r,vault,lh,width,0)
     val height=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
   in if ieq(version,doc_layout_version(d)) then @(height, true) else prepare_visible(fuel-1,f,d,cache,r,vault,lh,width,mode) end
-fun prepare_nearby{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
+fun prepare_nearby{nD2,tD2:nat}{n:nat} .<n>. (fuel: int(n),f: !Font,d: !DocOf(nD2, tD2),cache: &Cache >> _,r: !Rend,vault: !Buf,
   lh: int,width: int,mode: ViewMode): @(int, bool) =
   if fuel = 0 then @(prepare_layout_geometry(f,r,d,cache,lh,width,mode), false) else let
   val previous=work_scope(cache)
@@ -153,14 +153,14 @@ fun prepare_nearby{n:nat} .<n>. (fuel: int(n),f: !Font,d: !Doc,cache: &Cache >> 
   val @(height, c2)=prepare_visible(MEDIA_CONVERGENCE_PASSES,f,d,cache,r,vault,lh,width,mode)
 in if ieq(version,doc_layout_version(d)) orelse cache_work_pending(cache) then @(height, c1 andalso c2)
   else prepare_nearby(fuel-1,f,d,cache,r,vault,lh,width,mode) end
-fun prepare_scheduled(f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
+fun prepare_scheduled{nD3,tD3:nat}(f: !Font,d: !DocOf(nD3, tD3),cache: &Cache >> _,r: !Rend,vault: !Buf,
   lh: int,width: int,mode: ViewMode): int = let
   val ()=seed_media(d,lh)
   val initial=prepare_layout_geometry(f,r,d,cache,lh,width,mode)
   val @(height, converged)=prepare_nearby(MEDIA_CONVERGENCE_PASSES,f,d,cache,r,vault,lh,width,mode)
   val ()=if converged then () else work_mark_pending(cache)
 in height end
-fun prepare_document_layout_now(f: !Font,d: !Doc,cache: &Cache >> _,r: !Rend,vault: !Buf,
+fun prepare_document_layout_now{nD4,tD4:nat}(f: !Font,d: !DocOf(nD4, tD4),cache: &Cache >> _,r: !Rend,vault: !Buf,
   lh: int,width: int,mode: ViewMode): int = let
   val scope=work_scope(cache)
 in if scope.active andalso scope.document = doc_identity(d) then prepare_scheduled(f,d,cache,r,vault,lh,width,mode)
@@ -193,19 +193,19 @@ fun is_box(k: NodeKind): bool =
   is_kind(k, KPara) orelse is_heading(k) orelse is_kind(k, KLi) orelse is_kind(k, KQuote) orelse is_kind(k, KCode) orelse is_kind(k, KTable) orelse is_kind(k, KTask) orelse is_kind(k, KFndef) orelse is_kind(k, KFm)
 
 
-fun text_end_m {j,e:int | j <= e} .<e - j>. (d: !Doc, j: int(j), b: int(e)): int =
+fun text_end_m{nD5,tD5:nat} {j,e:int | j <= e} .<e - j>. (d: !DocOf(nD5, tD5), j: int(j), b: int(e)): int =
   if j < b then (
-    if ine(doc_byte(d, j), CHAR_LF) then text_end_m(d, j + 1, b) else j
+    if ine(doc_peek(d, j), CHAR_LF) then text_end_m(d, j + 1, b) else j
   ) else j
 
-fun text_run_end(d: !Doc, i0: int, b: int): int = let
+fun text_run_end{nD6,tD6:nat}(d: !DocOf(nD6, tD6), i0: int, b: int): int = let
   val sj = airlock_int(i0)
   val se = airlock_int(b)
 in
   if sj <= se then text_end_m(d, sj, se) else i0
 end
 
-fun draw_bytes_prefix_width(f: !Font, r: !Rend, d: !Doc, a: int, scratch: &Buf >> _): int = let
+fun draw_bytes_prefix_width{nD7,tD7:nat}(f: !Font, r: !Rend, d: !DocOf(nD7, tD7), a: int, scratch: &Buf >> _): int = let
   val line0 = doc_line_of(d, a)
   val ls0 = doc_line_start(d, line0)
   val scap = buf_cap(scratch)
@@ -214,7 +214,7 @@ in
   if igt(n_pre, 0) then font_width_buf(f, r, scratch, n_pre) else 0
 end
 
-fun draw_bytes_run(f: !Font, r: !Rend, d: !Doc, i0: int, j: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): int = let
+fun draw_bytes_run{nD8,tD8:nat}(f: !Font, r: !Rend, d: !DocOf(nD8, tD8), i0: int, j: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): int = let
   val scap = buf_cap(scratch)
   val n = doc_slice_buf(d, i0, j, scratch, scap)
   val y0 = isub(iadd(oy, doc_line_y(d, doc_line_of(d, i0))), scroll)
@@ -222,9 +222,9 @@ in
   font_draw_buf(f, r, x0, y0, scratch, n, c)
 end
 
-fun draw_bytes_m {i,e:int | i <= e} .<e - i>. (f: !Font, r: !Rend, d: !Doc, i0: int(i), b: int(e), x: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void =
+fun draw_bytes_m{nD9,tD9:nat} {i,e:int | i <= e} .<e - i>. (f: !Font, r: !Rend, d: !DocOf(nD9, tD9), i0: int(i), b: int(e), x: int, x0: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void =
   if i0 < b then
-    if ieq(doc_byte(d, i0), CHAR_LF) then draw_bytes_m(f, r, d, i0 + 1, b, x, x, oy, scroll, c, scratch)
+    if ieq(doc_peek(d, i0), CHAR_LF) then draw_bytes_m(f, r, d, i0 + 1, b, x, x, oy, scroll, c, scratch)
     else let
       val j = text_run_end(d, i0, b)
       val adv = draw_bytes_run(f, r, d, i0, j, x0, oy, scroll, c, scratch)
@@ -233,7 +233,7 @@ fun draw_bytes_m {i,e:int | i <= e} .<e - i>. (f: !Font, r: !Rend, d: !Doc, i0: 
     end
   else ()
 
-fun draw_bytes(f: !Font, r: !Rend, d: !Doc, a: int, b: int, x: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void = let
+fun draw_bytes{nD10,tD10:nat}(f: !Font, r: !Rend, d: !DocOf(nD10, tD10), a: int, b: int, x: int, oy: int, scroll: int, c: uint, scratch: &Buf >> _): void = let
   val line0 = doc_line_of(d, a)
   val x0 = line_base_pos(f, r, d, line0, x, scratch)
   val pre_w = draw_bytes_prefix_width(f, r, d, a, scratch)
@@ -309,7 +309,7 @@ in
   if sm < l then l else if sm >= h then h - 1 else sm
 end
 
-fun line_y_bsearch_m {l,h:int | l <= h + 1} .<h - l + 1>. (d: !Doc, docy: int, lo: int(l), hi: int(h), best: int): int =
+fun line_y_bsearch_m{nD1,tD1:nat} {l,h:int | l <= h + 1} .<h - l + 1>. (d: !DocOf(nD1, tD1), docy: int, lo: int(l), hi: int(h), best: int): int =
   if lo > hi then best
   else let
     val mid = bsearch_mid(lo, hi)
@@ -319,7 +319,7 @@ fun line_y_bsearch_m {l,h:int | l <= h + 1} .<h - l + 1>. (d: !Doc, docy: int, l
     else line_y_bsearch_m(d, docy, lo, mid - 1, best)
   end
 
-fun line_y_bsearch(d: !Doc, docy: int, lo: int, hi: int, best: int): int = let
+fun line_y_bsearch{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, lo: int, hi: int, best: int): int = let
   val sl = airlock_int(lo)
   val sh = airlock_int(hi)
 in

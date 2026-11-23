@@ -15,7 +15,7 @@ in
 end
 
 fun selftest_visual_wrap(r: !Rend): int = let
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val s = "Intro [[folder/nested/sub/note.md|Very Long Alias Title Here]] outro\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
@@ -37,7 +37,7 @@ in
   ok
 end
 
-fun selftest_error_render(f: !Font, r: !Rend, doc: !Doc): int = let
+fun selftest_error_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)): int = let
   var cache: Cache = CNil()
   var vault = buf_make(8)
   var scratch = buf_make(256)
@@ -54,14 +54,14 @@ in
   ok
 end
 
-fun selftest_error_has_err(doc: !Doc): int = let
+fun selftest_error_has_err{nD1,tD1:nat}(doc: !DocOf(nD1, tD1)): int = let
   val n = doc_nnodes(doc)
 in
   if igt(n, 1) andalso iand(ast_style(doc, 1), STYLE_ERROR) != 0 then 1 else 0
 end
 
 fun selftest_ast_error_tolerance(r: !Rend): int = let
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val s = "```\ncode\n`inline [[wiki $$math [link](url\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
@@ -75,7 +75,7 @@ in
   if ieq(rend_ok, 1) andalso ieq(err_ok, 1) then 1 else 0
 end
 
-fun selftest_math_render(f: !Font, r: !Rend, doc: !Doc): int = let
+fun selftest_math_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)): int = let
   var cache: Cache = CNil()
   var vault = buf_make(8)
   var scratch = buf_make(256)
@@ -93,7 +93,7 @@ in
 end
 
 fun selftest_math_visualizer(r: !Rend): int = let
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val s = "Math test\n\n$$ s = \\sqrt{ { \\Sigma (x_i - \\bar x)^2 } \\over n } $$\n\n$E = mc^2$ and $\\sqrt{a^2 + b^2}$\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
@@ -107,7 +107,7 @@ in
 end
 
 fun selftest_named_tab(tabs: Tabs,path: string,title: string): Tabs = let
-  val document=doc_open()
+  var document: Doc = doc_open()
   var path_buffer: Buf=buf_make(16)
   var title_buffer: Buf=buf_make(16)
   val ()=buffer_append_string(path_buffer,path)
@@ -157,7 +157,7 @@ in
 end
 
 fun selftest_md_and_dblclick(r: !Rend): int = let
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val s = "- madde\n* yildiz\n+ arti\n\\- kacis\n> alinti\n> [!NOTE] uyari\n`kod`\n| a | b |\n|---|---|\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
@@ -194,7 +194,7 @@ end
 fun selftest_flow(r: !Rend, root: string): @(int, int, Doc, Cache, Buf, Buf) = let
   val f=font_open()
   val _ = workspace_font_start(f)
-  val doc = doc_open()
+  var doc: Doc = doc_open()
   val () = doc_insert(doc, c_str_ptr("hello\n\n![](anth-t.png)\n\nworld\n"), c_strlen("hello\n\n![](anth-t.png)\n\nworld\n"))
   var cache: Cache = CNil()
   var vault = buf_make(8)
@@ -223,12 +223,12 @@ fun selftest_pane_search(): bool = let
 in ieq(first,1) andalso ieq(last,1) end
 
 fun selftest_tabs(d1: !Buf): int = let
-  val docA = doc_open()
+  var docA: Doc = doc_open()
   val () = doc_insert(docA, c_str_ptr("[[b]]\n"), 6)
   val () = doc_set_caret_move(docA, 2)
   var ta = buf_make(4); var pa = buf_make(4)
   val tsA = tabs_add(TNil(), docA, pa, ta)
-  val docB = doc_open()
+  var docB: Doc = doc_open()
   var tb = buf_make(4); var pb = buf_make(4)
   val tsB = tabs_add(tsA, docB, pb, tb)
   val n2 = tabs_len(tsB)

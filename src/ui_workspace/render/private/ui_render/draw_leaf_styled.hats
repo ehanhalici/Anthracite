@@ -1,4 +1,4 @@
-fun draw_leaf_styled(f: !Font, r: !Rend, d: !Doc, i: int, k: NodeKind,
+fun draw_leaf_styled{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind,
                      oy: int, ph: int, scroll: int, lh: int, colx: int,
                      scratch: &Buf >> _, pen_x: &int >> _, pen_line: &int >> _,
                      viewmode: ViewMode): void = let
@@ -22,7 +22,7 @@ in
   end
 end
 
-fun draw_container_box(r: !Rend, d: !Doc, i: int, k: NodeKind, colx: int, y: int, h: int, lh: int, colw: int): void =
+fun draw_container_box{nD1,tD1:nat}(r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind, colx: int, y: int, h: int, lh: int, colw: int): void =
   if is_kind(k, KQuote) then
     rend_rect(r, isub(colx, 8), y, 3, imax(h, lh), col_quote())
   else if is_kind(k, KCallout) then
@@ -34,8 +34,8 @@ fun draw_container_box(r: !Rend, d: !Doc, i: int, k: NodeKind, colx: int, y: int
     if iand(fl, FL_ERROR) != 0 then rend_rect(r, colx, y, 3, imax(h, lh), col_danger()) else ()
   end else ()
 
-fun draw_raw_block_prefix(
-  f: !Font, r: !Rend, d: !Doc, i: int, k: NodeKind, colx: int,
+fun draw_raw_block_prefix{nD1,tD1:nat}(
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind, colx: int,
   oy: int, scroll: int, lh: int, ph: int, scratch: &Buf >> _,
   pen_x: &int >> _, pen_line: &int >> _
 ): void =
@@ -59,7 +59,7 @@ fun draw_raw_block_prefix(
     end else ()
   end
 
-fun draw_node_content(f: !Font, r: !Rend, d: !Doc, i: int, k: NodeKind, ox: int, oy: int, pw: int, ph: int, scroll: int,
+fun draw_node_content{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind, ox: int, oy: int, pw: int, ph: int, scroll: int,
                       lh: int, colx: int, y: int, h: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _,
                       py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode): void = let
   val line = doc_line_of(d, doc_node_start(d, i))
@@ -88,7 +88,7 @@ in
     draw_container_box(r, d, i, k, colx, y, h, lh, editor_colw(f, r, ox, pw))
 end
 
-fun draw_node(f: !Font, r: !Rend, d: !Doc, i: int, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = let
+fun draw_node{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = let
   val k = doc_node_kind(d, i)
   val y = isub(iadd(oy, doc_node_y(d, i)), scroll)
   val h = doc_node_height(d, i)
@@ -107,7 +107,7 @@ in
 end
 
 (* The node count is read once: draw_node takes the document read-only. *)
-fun draw_nodes_m {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int(i), nn: int(n), py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void =
+fun draw_nodes_m{nD1,tD1:nat} {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int(i), nn: int(n), py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void =
   if i < nn then let
     val y = doc_node_y(d, i)
   in
@@ -119,7 +119,7 @@ fun draw_nodes_m {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d: !Doc, ox: 
     end
   end else ()
 
-fun draw_nodes_impl(f: !Font, r: !Rend, d: !Doc, ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = let
+fun draw_nodes_impl{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, i: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = let
   val si = airlock_int(i)
   val sn = airlock_int(doc_nnodes(d))
 in
@@ -129,14 +129,14 @@ end
 implement line_quote_prefix(d, ls, le) = let
   val p = skip_spaces(d, ls, le)
 in
-  if ilt(p, le) andalso ieq(doc_byte(d, p), CHAR_GT) then let
-    val next_p = (if ilt(iadd(p, 1), le) andalso ieq(doc_byte(d, iadd(p, 1)), CHAR_SPACE) then iadd(p, 2) else iadd(p, 1))
+  if ilt(p, le) andalso ieq(doc_peek(d, p), CHAR_GT) then let
+    val next_p = (if ilt(iadd(p, 1), le) andalso ieq(doc_peek(d, iadd(p, 1)), CHAR_SPACE) then iadd(p, 2) else iadd(p, 1))
   in
     isub(next_p, ls)
   end else 0
 end
 
-fun row_quote_prefix(d: !Doc, rst: int): int = let
+fun row_quote_prefix{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rst: int): int = let
   val line = doc_line_of(d, rst)
   val ls = doc_line_start(d, line)
   val le = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
@@ -144,7 +144,7 @@ in
   if ieq(rst, ls) then line_quote_prefix(d, ls, le) else 0
 end
 
-fun caret_calc_adv(f: !Font, r: !Rend, d: !Doc, rst: int, ren: int, caret: int, scratch: &Buf >> _): int = let
+fun caret_calc_adv{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), rst: int, ren: int, caret: int, scratch: &Buf >> _): int = let
   val scap = buf_cap(scratch)
   val rlen = doc_slice_buf(d, rst, ren, scratch, scap)
   val c_off = imax(0, isub(caret, rst))
@@ -152,7 +152,7 @@ in
   line_caret_advance(f, r, scratch, rlen, c_off)
 end
 
-fun caret_calc_pos(d: !Doc, caret: int, row: &int >> _): @(int, int, int) = let
+fun caret_calc_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), caret: int, row: &int >> _): @(int, int, int) = let
   val line = doc_line_of(d, caret)
   val ls = doc_line_start(d, line)
   val le = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
@@ -169,7 +169,7 @@ end
 
 (* Before any layout there is no row to stand on: the caret sits at the
    column origin of its line. *)
-fun caret_xy(f: !Font, r: !Rend, d: !Doc, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _, x: &int >> _, y: &int >> _): void =
+fun caret_xy{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _, x: &int >> _, y: &int >> _): void =
  if visual_layout_refresh(f,r,d) then let val point=visual_caret_point(f,d,colx,oy,scroll,lh,scratch)
    val ()=x := point.x in y := point.y end else let
   val () = x := colx
@@ -184,7 +184,7 @@ in
   rend_rect(r, sx, sy, sw, lh, col_sel())
 end
 
-fun draw_sel_row_col(f: !Font, r: !Rend, d: !Doc, rst: int, ren: int, a: int, b: int, colx: int, sy: int, lh: int, c: uint, scratch: &Buf >> _): void = let
+fun draw_sel_row_col{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), rst: int, ren: int, a: int, b: int, colx: int, sy: int, lh: int, c: uint, scratch: &Buf >> _): void = let
   val pfx = row_quote_prefix(d, rst)
   val p_rst = iadd(rst, pfx)
   val p_ren = imax(p_rst, ren)
@@ -206,8 +206,8 @@ in
   end else ()
 end
 
-fun draw_sel_rows_col_m {i,n:int | i <= n} .<n - i>. (
-  f: !Font, r: !Rend, d: !Doc, ls: int, le: int,
+fun draw_sel_rows_col_m{nD1,tD1:nat} {i,n:int | i <= n} .<n - i>. (
+  f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ls: int, le: int,
   a: int, b: int, colx: int, base_sy: int, lh: int, wc: int, row: int(i), rows: int(n), c: uint, scratch: &Buf >> _
 ): void =
   if row < rows then let
@@ -219,13 +219,13 @@ fun draw_sel_rows_col_m {i,n:int | i <= n} .<n - i>. (
     draw_sel_rows_col_m(f, r, d, ls, le, a, b, colx, base_sy, lh, wc, row + 1, rows, c, scratch)
   end else ()
 
-fun draw_sel_rows_col(f: !Font, r: !Rend, d: !Doc, ls: int, le: int, a: int, b: int, colx: int, base_sy: int, lh: int, wc: int, rows: int, c: uint, scratch: &Buf >> _): void = let
+fun draw_sel_rows_col{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ls: int, le: int, a: int, b: int, colx: int, base_sy: int, lh: int, wc: int, rows: int, c: uint, scratch: &Buf >> _): void = let
   val sr = airlock_int(rows)
 in
   if sr >= 0 then draw_sel_rows_col_m(f, r, d, ls, le, a, b, colx, base_sy, lh, wc, 0, sr, c, scratch) else ()
 end
 
-fun draw_sel_line_col(f: !Font, r: !Rend, d: !Doc, ls: int, le: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, c: uint, scratch: &Buf >> _): void = let
+fun draw_sel_line_col{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ls: int, le: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, c: uint, scratch: &Buf >> _): void = let
   val a = imax(ls, smin)
   val b = imin(le, smax)
 in
@@ -241,5 +241,5 @@ in
   end else ()
 end
 
-fun draw_sel_line(f: !Font, r: !Rend, d: !Doc, ls: int, le: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
+fun draw_sel_line{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ls: int, le: int, smin: int, smax: int, colx: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _): void =
   draw_sel_line_col(f, r, d, ls, le, smin, smax, colx, oy, scroll, lh, col_sel(), scratch)

@@ -195,8 +195,8 @@ in
     draw_image_viewer_failed(f, r, path, ox, oy, pw, ph, scratch)
 end
 
-fun draw_tab_content_ex(
-  f: !Font, r: !Rend, doc: !Doc, path: !Buf, ox: int, oy: int, pw: int, ph: int,
+fun draw_tab_content_ex{nD1,tD1:nat}(
+  f: !Font, r: !Rend, doc: !DocOf(nD1, tD1), path: !Buf, ox: int, oy: int, pw: int, ph: int,
   sc: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, viewmode: ViewMode,
   shover: Toggle, sdrag: Toggle, hovy: int, out_h: &int >> _
 ): int =
@@ -206,7 +206,7 @@ fun draw_tab_content_ex(
     draw_document_scrolled_ex(f, r, doc, ox, oy, pw, ph, sc, lh, vault, c, scratch, viewmode, shover, sdrag, hovy, out_h)
 
 
-fun pending_anchor_scroll(f: !Font,r: !Rend,doc: !Doc,ox: int,pw: int,ph: int,lh: int,
+fun pending_anchor_scroll{nD1,tD1:nat}(f: !Font,r: !Rend,doc: !DocOf(nD1, tD1),ox: int,pw: int,ph: int,lh: int,
   vault: !Buf,cache: &Cache >> _,scroll: int,mode: ViewMode,scratch: &Buf >> _): int = let
   val line=doc_take_jump(doc)
 in if ilt(line,0) then scroll else let
@@ -261,11 +261,11 @@ in
   draw_focus_pane(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode, Off, Off, ~1, dummy_h)
 end
 
-fun task_hit_height(d: !Doc,i: int): int = let
+fun task_hit_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1),i: int): int = let
   val line=doc_line_of(d,doc_node_start(d,i))
 in idiv(doc_line_step(d,line),imax(1,doc_visual_line_rows(d,line))) end
 
-fun node_covering_m {i,n:int | i <= n} .<n - i>. (d: !Doc, y: int, oy: int, scroll: int, i: int(i), nn: int(n), best: int): int =
+fun node_covering_m{nD1,tD1:nat} {i,n:int | i <= n} .<n - i>. (d: !DocOf(nD1, tD1), y: int, oy: int, scroll: int, i: int(i), nn: int(n), best: int): int =
   if i < nn then let
     val k = doc_node_kind(d, i)
   in

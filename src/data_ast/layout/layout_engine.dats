@@ -14,12 +14,12 @@ implement doc_math_block_height(lh) = iadd(lh,MATH_BLOCK_PADDING_PIXELS)
 
 
 
-fun line_source_rows(d: !Doc, line: int, wc: int): int = let
+fun line_source_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, wc: int): int = let
   val nlines = doc_nlines(d)
   val st = doc_line_start(d, line)
   val en = if iadd(line, 1) < nlines then doc_line_start(d, iadd(line, 1)) else doc_len(d)
   val raw_len = isub(en, st)
-  val llen = (if igt(raw_len, 0) andalso ieq(doc_byte(d, isub(en, 1)), CHAR_LF) then isub(raw_len, 1) else raw_len) : int
+  val llen = (if igt(raw_len, 0) andalso ieq(doc_peek(d, isub(en, 1)), CHAR_LF) then isub(raw_len, 1) else raw_len) : int
   val cols = doc_codepoints(d, st, iadd(st, llen))
   val actual=doc_visual_line_rows(d,line)
 in if igt(actual,0) then actual else if wc > 0 andalso igt(cols,wc) then idiv(iadd(cols,isub(wc,1)),wc) else 1 end
@@ -33,19 +33,19 @@ fun line_heading_extra(k: NodeKind, lh: int): int =
   else 0
 
 (* left = nn - cur nodes remain; each step consumes one. *)
-fun advance_node_cursor_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, cur: int, nn: int, st: int
+fun advance_node_cursor_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), cur: int, nn: int, st: int
 ): int =
   if left = 0 then nn
   else if doc_node_start(d, cur) < st then
     advance_node_cursor_left(left - 1, d, iadd(cur, 1), nn, st)
   else cur
 
-fun advance_node_cursor(d: !Doc, cur: int, nn: int, st: int): int =
+fun advance_node_cursor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cur: int, nn: int, st: int): int =
   advance_node_cursor_left(airlock_nat(imax(0, isub(nn, cur))), d, cur, nn, st)
 
-fun line_scan_extras_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, i: int, st: int, en: int, lh: int, is_read: int, acc_w: int, acc_h: int
+fun line_scan_extras_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), i: int, st: int, en: int, lh: int, is_read: int, acc_w: int, acc_h: int
 ): @(int, int) =
   if left = 0 then @(acc_w, acc_h)
   else let
@@ -65,12 +65,12 @@ fun line_scan_extras_left {k:nat} .<k>. (
     end
   end
 
-fun line_scan_extras(
-  d: !Doc, i: int, nn: int, st: int, en: int, lh: int, is_read: int
+fun line_scan_extras{nD1,tD1:nat}(
+  d: !DocOf(nD1, tD1), i: int, nn: int, st: int, en: int, lh: int, is_read: int
 ): @(int, int) =
   line_scan_extras_left(airlock_nat(imax(0, isub(nn, i))), d, i, st, en, lh, is_read, 0, 0)
 
-fun line_calc_step(d: !Doc, line: int, nn: int, lh: int, is_read: int, wc: int, cur: &int >> _): int = let
+fun line_calc_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, nn: int, lh: int, is_read: int, wc: int, cur: &int >> _): int = let
   val hid = doc_is_line_hidden(d, line)
 in
   if ieq(hid, 1) then 0
@@ -97,8 +97,8 @@ in
 end
 
 (* left = nlines - line lines remain; each step lays out one. *)
-fun assign_lines_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, lh: int, line: int, y: int, is_read: int, wc: int, cur: &int >> _
+fun assign_lines_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), lh: int, line: int, y: int, is_read: int, wc: int, cur: &int >> _
 ): int =
   if left = 0 then y
   else let
@@ -108,16 +108,16 @@ fun assign_lines_left {k:nat} .<k>. (
     assign_lines_left(left - 1, d, lh, iadd(line, 1), iadd(y, step), is_read, wc, cur)
   end
 
-fun assign_lines_from(d: !Doc, lh: int, line: int, y: int, is_read: int, wc: int, cur: &int >> _): int =
+fun assign_lines_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, line: int, y: int, is_read: int, wc: int, cur: &int >> _): int =
   assign_lines_left(airlock_nat(imax(0, isub(doc_nlines(d), line))), d, lh, line, y, is_read, wc, cur)
 
-fun assign_lines(d: !Doc, lh: int, line: int, y: int): int = let
+fun assign_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, line: int, y: int): int = let
   var cur: int = 0
 in
   assign_lines_from(d, lh, line, y, 0, 80, cur)
 end
 
-fun stamp_height(d: !Doc,i: int,k: NodeKind): void =
+fun stamp_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1),i: int,k: NodeKind): void =
   if not(doc_visual_active(d)) orelse is_inline(k) orelse is_kind(k,KImage) orelse is_kind(k,KEmbed)
     orelse is_kind(k,KMathb) then ()
   else let
@@ -126,15 +126,15 @@ fun stamp_height(d: !Doc,i: int,k: NodeKind): void =
     val height=isub(iadd(doc_line_y(d,finish),doc_line_step(d,finish)),doc_line_y(d,first))
   in doc_set(d,i,NF_HEIGHT,imax(0,height)) end
 
-fun stamp_y(d: !Doc,lh: int,is_read: int,wc: int,i: int): int = let
+fun stamp_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int,is_read: int,wc: int,i: int): int = let
   val line=doc_line_of(d,doc_node_start(d,i)) val ly=doc_line_y(d,line) val k=doc_node_kind(d,i)
   val prev=doc_line_is_preview(d,is_read,line)
 in if (is_kind(k,KImage) orelse is_kind(k,KEmbed)) andalso not(prev) then
   iadd(ly,imul(line_source_rows(d,line,wc),lh)) else ly end
 
 (* left = nnodes - i nodes remain; each step stamps one. *)
-fun stamp_nodes_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, lh: int, is_read: int, wc: int, i: int
+fun stamp_nodes_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), lh: int, is_read: int, wc: int, i: int
 ): void =
   if left = 0 then ()
   else let
@@ -146,14 +146,14 @@ fun stamp_nodes_left {k:nat} .<k>. (
     stamp_nodes_left(left - 1, d, lh, is_read, wc, iadd(i, 1))
   end
 
-fun stamp_nodes(d: !Doc, lh: int, is_read: int, wc: int, i: int): void =
+fun stamp_nodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, is_read: int, wc: int, i: int): void =
   stamp_nodes_left(airlock_nat(imax(0, isub(doc_nnodes(d), i))), d, lh, is_read, wc, i)
 
 (* left = nlines - i lines remain; each step fills one. *)
-fun plain_line_step(d: !Doc, i: int, lh: int, wc: int): int = imul(line_source_rows(d,i,wc),lh)
+fun plain_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, lh: int, wc: int): int = imul(line_source_rows(d,i,wc),lh)
 
-fun fill_liney_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, i: int, lh: int, y: int, wc: int
+fun fill_liney_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), i: int, lh: int, y: int, wc: int
 ): int =
   if left = 0 then y
   else let
@@ -163,10 +163,10 @@ fun fill_liney_left {k:nat} .<k>. (
     fill_liney_left(left - 1, d, iadd(i, 1), lh, iadd(y, step), wc)
   end
 
-fun fill_plain_lines(d: !Doc, lh: int, nlines: int, wc: int): int =
+fun fill_plain_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, nlines: int, wc: int): int =
   fill_liney_left(airlock_nat(imax(0, nlines)), d, 0, lh, 0, wc)
 
-fun doc_layout_calc(d: !Doc, lh: int, n: int, is_read: int, colw: int): int = let
+fun doc_layout_calc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, n: int, is_read: int, colw: int): int = let
   val wc = doc_wrap_cols(colw)
 in
   if is_off(doc_is_md(d)) orelse ieq(n, 0) then
@@ -186,23 +186,23 @@ end
    document version unchanged: node visibility and widget heights are as the
    last full layout left them, so only those line steps, the y of every later
    line, and nodes reaching past the first changed line need recomputing. *)
-fun restep{n:nat} .<n>. (fuel: int(n),d: !Doc,lh: int,is_read: int,wc: int,line: int,last: int,cur: &int >> _): void =
+fun restep{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),lh: int,is_read: int,wc: int,line: int,last: int,cur: &int >> _): void =
   if fuel = 0 then () else if igt(line,last) then () else let
     val step=line_calc_step(d,line,doc_nnodes(d),lh,is_read,wc,cur)
     val ()=doc_layout_store_line(d,line,doc_line_y(d,line),step)
   in restep(fuel-1,d,lh,is_read,wc,iadd(line,1),last,cur) end
-fun reflow{n:nat} .<n>. (fuel: int(n),d: !Doc,line: int,y: int): int =
+fun reflow{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),line: int,y: int): int =
   if ige(line,doc_nlines(d)) then y else if fuel = 0 then y else let
     val step=doc_line_step(d,line)
     val ()=doc_layout_store_line(d,line,y,step)
   in reflow(fuel-1,d,iadd(line,1),iadd(y,step)) end
-fun restamp{n:nat} .<n>. (fuel: int(n),d: !Doc,lh: int,is_read: int,wc: int,i: int,from: int): void =
+fun restamp{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),lh: int,is_read: int,wc: int,i: int,from: int): void =
   if ige(i,doc_nnodes(d)) then () else if fuel = 0 then () else let
     val ()=if igt(doc_node_end(d,i),from) then let
         val ()=doc_layout_store_node_y(d,i,stamp_y(d,lh,is_read,wc,i))
       in stamp_height(d,i,doc_node_kind(d,i)) end else ()
   in restamp(fuel-1,d,lh,is_read,wc,iadd(i,1),from) end
-fun doc_layout_update(d: !Doc,lh: int,is_read: int,colw: int,first: int,last: int): int = let
+fun doc_layout_update{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int,is_read: int,colw: int,first: int,last: int): int = let
   val wc=doc_wrap_cols(colw)
   val nlines=doc_nlines(d)
   val a=imax(0,first) val b=imin(isub(nlines,1),last)

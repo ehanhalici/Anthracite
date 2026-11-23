@@ -37,7 +37,7 @@ fun line_selection_span(f: !Font, r: !Rend, line: !Buf, length: int, sa: int, sb
   in out_sx := start; out_sw := imax(isub(finish, start), 4) end
 fun draw_wrap_arrow(f: !Font, r: !Rend, x: int, y: int, color: uint): void = ui_wrap_marker(r, x, y, color)
 
-fun row_base_pos(f: !Font, r: !Rend, d: !Doc, rst: int, ren: int, colx: int, scratch: &Buf >> _): int = let
+fun row_base_pos{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), rst: int, ren: int, colx: int, scratch: &Buf >> _): int = let
   val scap = buf_cap(scratch)
   val rlen = if igt(ren, rst) then doc_slice_buf(d, rst, ren, scratch, scap) else 0
   val is_rtl = if igt(rlen, 0) then ui_text_line_direction_code(f, scratch, rlen) else 0
@@ -48,10 +48,10 @@ in
   if igt(is_rtl, 0) then iadd(colx, imax(0, isub(max_w, tw))) else colx
 end
 
-fun line_base_pos(f: !Font, r: !Rend, d: !Doc, li: int, colx: int, scratch: &Buf >> _): int = let
+fun line_base_pos{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), li: int, colx: int, scratch: &Buf >> _): int = let
   val ls = doc_line_start(d, li)
   val le0 = if ilt(iadd(li, 1), doc_nlines(d)) then doc_line_start(d, iadd(li, 1)) else doc_len(d)
-  val le = if igt(le0, ls) andalso ieq(doc_byte(d, isub(le0, 1)), CHAR_LF) then isub(le0, 1) else le0
+  val le = if igt(le0, ls) andalso ieq(doc_peek(d, isub(le0, 1)), CHAR_LF) then isub(le0, 1) else le0
 in
   row_base_pos(f, r, d, ls, le, colx, scratch)
 end
@@ -181,15 +181,15 @@ fun scan_code(m: PathScan): int = case+ m of
 
 fun is_scan(a: PathScan, b: PathScan): bool = scan_code(a) = scan_code(b)
 
-fun take_advance(d: !Doc, mode: PathScan, i0: int, b0: int, dst: &Buf >> _): @(PathScan, int) =
-  if is_scan(mode, ScanSeek) andalso ilt(iadd(i0, 1), b0) andalso ieq(doc_byte(d, i0), CHAR_LBRACKET) andalso ieq(doc_byte(d, iadd(i0, 1)), CHAR_LBRACKET) then
+fun take_advance{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mode: PathScan, i0: int, b0: int, dst: &Buf >> _): @(PathScan, int) =
+  if is_scan(mode, ScanSeek) andalso ilt(iadd(i0, 1), b0) andalso ieq(doc_peek(d, i0), CHAR_LBRACKET) andalso ieq(doc_peek(d, iadd(i0, 1)), CHAR_LBRACKET) then
     @(ScanCopy(), iadd(i0, 2))
-  else if is_scan(mode, ScanSeek) andalso ieq(doc_byte(d, i0), CHAR_LPAREN) then
+  else if is_scan(mode, ScanSeek) andalso ieq(doc_peek(d, i0), CHAR_LPAREN) then
     @(ScanCopy(), iadd(i0, 1))
-  else if is_scan(mode, ScanCopy) andalso (ieq(doc_byte(d, i0), CHAR_PIPE) orelse ieq(doc_byte(d, i0), CHAR_HASH) orelse ieq(doc_byte(d, i0), CHAR_RBRACKET) orelse ieq(doc_byte(d, i0), CHAR_RPAREN)) then
+  else if is_scan(mode, ScanCopy) andalso (ieq(doc_peek(d, i0), CHAR_PIPE) orelse ieq(doc_peek(d, i0), CHAR_HASH) orelse ieq(doc_peek(d, i0), CHAR_RBRACKET) orelse ieq(doc_peek(d, i0), CHAR_RPAREN)) then
     @(ScanDone(), b0)
   else let
-    val () = if is_scan(mode, ScanCopy) then buf_push(dst, doc_byte(d, i0)) else ()
+    val () = if is_scan(mode, ScanCopy) then buf_push(dst, doc_peek(d, i0)) else ()
   in
     @(mode, iadd(i0, 1))
   end
@@ -201,14 +201,14 @@ in
   if sn <= p then p + 1 else if sn >= e then e else sn
 end
 
-fun take_path_m {p,e:int | p <= e} .<e - p>. (d: !Doc, mode: PathScan, i0: int(p), b0: int(e), dst: &Buf >> _): void =
+fun take_path_m{nD1,tD1:nat} {p,e:int | p <= e} .<e - p>. (d: !DocOf(nD1, tD1), mode: PathScan, i0: int(p), b0: int(e), dst: &Buf >> _): void =
   if i0 < b0 then let
     val nxt = take_advance(d, mode, i0, b0, dst)
   in
     take_path_m(d, nxt.0, cursor_next(i0, b0, nxt.1), b0, dst)
   end else ()
 
-fun take_path_run(d: !Doc, mode: PathScan, i0: int, b0: int, dst: &Buf >> _): void = let
+fun take_path_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mode: PathScan, i0: int, b0: int, dst: &Buf >> _): void = let
   val si = airlock_int(i0)
   val sb = airlock_int(b0)
 in

@@ -68,7 +68,7 @@ in
   end
 end
 
-fun fill_node_path(doc: !Doc, ni: int, vault: !Buf, dst: &Buf >> _): void = let
+fun fill_node_path{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, vault: !Buf, dst: &Buf >> _): void = let
   var rel = buf_make(FILL_NODE_PATH_REL_INITIAL_BYTES)
   var full = buf_make(FILL_NODE_PATH_FULL_INITIAL_BYTES)
   val () = take_if(doc, ni, rel, toggle_of(ige(ni, 0)))
@@ -79,7 +79,7 @@ in
   buf_free(full)
 end
 
-fun copy_node_here(doc: !Doc, ni: int, vault: !Buf, clip: &Buf >> _): void = let
+fun copy_node_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, vault: !Buf, clip: &Buf >> _): void = let
   var shown = buf_make(COPY_NODE_HERE_SHOWN_INITIAL_BYTES)
   val () = fill_node_path(doc, ni, vault, shown)
   val () = read_all(shown, clip)
@@ -99,14 +99,14 @@ fun copy_node_file(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i
 fun clip_image(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, go: Toggle): void =
   if is_on(go) then copy_node_file(ts, idx, ni, vault, clip, 0) else buffer_preserve(clip)
 
-fun erase_span(doc: !Doc, a: int, b: int): void = let
+fun erase_span(doc: &Doc >> Doc, a: int, b: int): void = let
   val () = doc_set_caret_move(doc, a)
   val () = doc_set_caret_extend(doc, b)
 in
   doc_delete(doc)
 end
 
-fun span_if(doc: !Doc, a: int, b: int, go: Toggle): void =
+fun span_if(doc: &Doc >> Doc, a: int, b: int, go: Toggle): void =
   if is_on(go) then erase_span(doc, a, b)
   else let
     val () = doc_touch(doc)
@@ -114,7 +114,7 @@ fun span_if(doc: !Doc, a: int, b: int, go: Toggle): void =
     ()
   end
 
-fun node_field(doc: !Doc, ni: int, field: int): int =
+fun node_field{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, field: int): int =
   if ige(ni, 0) then doc_get(doc, ni, field)
   else let
     val () = doc_touch(doc)
@@ -161,7 +161,7 @@ fun strip_into_run {k:nat} .<k>. (left: int(k), src: !Buf, dst: &Buf >> _, i: in
 fun strip_into(src: !Buf, dst: &Buf >> _, i: int): void =
   strip_into_run(airlock_nat(imax(0, isub(buf_len(src), i))), src, dst, i)
 
-fun clear_span_stripped(doc: !Doc, lo: int, hi: int): void = let
+fun clear_span_stripped(doc: &Doc >> Doc, lo: int, hi: int): void = let
   var raw: Buf = buf_make(iadd(isub(hi, lo), 2))
   var out: Buf = buf_make(iadd(isub(hi, lo), 2))
   val cap = buf_cap(raw)
@@ -178,7 +178,7 @@ in
   buf_free(out)
 end
 
-fun clear_doc(doc: !Doc): void = let
+fun clear_doc(doc: &Doc >> Doc): void = let
   val a0 = doc_anchor(doc)
   val c0 = doc_caret(doc)
   val lo = imin(a0, c0)

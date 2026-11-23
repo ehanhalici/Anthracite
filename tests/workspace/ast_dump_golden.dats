@@ -13,7 +13,7 @@ staload "ui_workspace/common/ui_common.sats"
 
 #define DUMP_BYTES 4096
 fun dump(text: string): Buf = let
-  val d=doc_open() val ()=doc_insert(d,c_str_ptr(text),c_strlen(text)) val ()=ast_parse_all(d)
+  var d: Doc = doc_open() val ()=doc_insert(d,c_str_ptr(text),c_strlen(text)) val ()=ast_parse_all(d)
   var out: Buf=buf_make(DUMP_BYTES) val ()=ast_dump(d,out) val ()=doc_free(d)
 in out end
 (* Expected dumps were recorded from the recursive dump before the stackless

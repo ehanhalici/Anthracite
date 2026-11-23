@@ -1,5 +1,5 @@
-fun try_wiki(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, is_embed: bool
+fun try_wiki{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, is_embed: bool
 ): int = let
   val mlen = (if is_embed then 3 else 2)
   val inner_st = iadd(p, mlen)
@@ -19,8 +19,8 @@ in
   else ~1
 end
 
-fun parse_delim2(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int,
+fun parse_delim2{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int,
   depth: int, ch: int, kind: NodeKind, flags: int
 ): int = let
   val inner_st = iadd(p, 2)
@@ -44,8 +44,8 @@ in
   end else ~1
 end
 
-fun parse_delim1(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int,
+fun parse_delim1{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int,
   depth: int, ch: int, kind: NodeKind, flags: int
 ): int = let
   val inner_st = iadd(p, 1)
@@ -69,8 +69,8 @@ in
   end else ~1
 end
 
-fun link_add_children(
-  d: !Doc, lnk: int, p: int, l_st: int, r_b: int, r_p: int, depth: int
+fun link_add_children{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), lnk: int, p: int, l_st: int, r_b: int, r_p: int, depth: int
 ): void = let
   val m1 = doc_node_add(d, KMark, p, l_st, lnk, ~1, 0, 0)
   var ch_sib: int = m1
@@ -82,8 +82,8 @@ fun link_add_children(
 in
 end
 
-fun link_unclosed(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int,
+fun link_unclosed{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int,
   l_st: int, r_b: int, depth: int, is_img: bool
 ): int = let
   val () = emit_text(d, parent, last_sib, txt_st, p)
@@ -103,8 +103,8 @@ in
   end else ~1
 end
 
-fun img_unclosed(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
+fun img_unclosed{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
 ): int = let
   val () = emit_text(d, parent, last_sib, txt_st, p)
   val lnk = doc_node_add(d, KImage, p, en, parent, last_sib, 0, FL_ERROR)
@@ -119,13 +119,13 @@ in
   end else ~1
 end
 
-fun try_link_or_image(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, depth: int, is_img: bool
+fun try_link_or_image{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, depth: int, is_img: bool
 ): int = let
   val l_st = (if is_img then iadd(p, 2) else iadd(p, 1))
   val r_b = find_char(d, l_st, en, 93)
 in
-  if ige(r_b, l_st) andalso ilt(iadd(r_b, 1), en) andalso ieq(doc_byte(d, iadd(r_b, 1)), CHAR_LPAREN) then let
+  if ige(r_b, l_st) andalso ilt(iadd(r_b, 1), en) andalso ieq(doc_peek(d, iadd(r_b, 1)), CHAR_LPAREN) then let
     val r_p = find_char(d, iadd(r_b, 2), en, 41)
   in
     if igt(r_p, iadd(r_b, 1)) then let
@@ -143,8 +143,8 @@ in
   else ~1
 end
 
-fun mathb_unclosed(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
+fun mathb_unclosed{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
 ): int = let
   val () = emit_text(d, parent, last_sib, txt_st, p)
   val m_node = doc_node_add(d, KMathb, p, en, parent, last_sib, 0, FL_ERROR)
@@ -159,7 +159,7 @@ in
   end else ~1
 end
 
-fun mathb_attach(d: !Doc, m_node: int, p: int, c_pos: int, m_end: int): void = let
+fun mathb_attach{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), m_node: int, p: int, c_pos: int, m_end: int): void = let
   val m1 = doc_node_add(d, KMark, p, iadd(p, 2), m_node, ~1, 0, 0)
   val raw = (if igt(c_pos, iadd(p, 2)) then doc_node_add(d, KRaw, iadd(p, 2), c_pos, m_node, m1, 0, 0) else m1)
   val _ = doc_node_add(d, KMark, c_pos, m_end, m_node, raw, 0, 0)
@@ -167,8 +167,8 @@ fun mathb_attach(d: !Doc, m_node: int, p: int, c_pos: int, m_end: int): void = l
 in
 end
 
-fun try_mathb(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
+fun try_mathb{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
 ): int = let
   val c_pos = find_pair(d, iadd(p, 2), en, 36, 36)
 in
@@ -183,7 +183,7 @@ in
   else ~1
 end
 
-fun math_attach(d: !Doc, m_node: int, p: int, c_pos: int, m_end: int): void = let
+fun math_attach{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), m_node: int, p: int, c_pos: int, m_end: int): void = let
   val m1 = doc_node_add(d, KMark, p, iadd(p, 1), m_node, ~1, 0, 0)
   val raw = (if igt(c_pos, iadd(p, 1)) then doc_node_add(d, KRaw, iadd(p, 1), c_pos, m_node, m1, 0, 0) else m1)
   val _ = doc_node_add(d, KMark, c_pos, m_end, m_node, raw, 0, 0)
@@ -191,8 +191,8 @@ fun math_attach(d: !Doc, m_node: int, p: int, c_pos: int, m_end: int): void = le
 in
 end
 
-fun try_math_single(
-  d: !Doc, parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
+fun try_math_single{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int
 ): int = let
   val c_pos = find_char(d, iadd(p, 1), en, 36)
 in

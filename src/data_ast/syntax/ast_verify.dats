@@ -10,7 +10,7 @@ staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast_verify.sats"
 
 (* The checks below walk nodes i..n-1 (left = n - i remaining, one per step). *)
-fun v_i1_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): bool =
+fun v_i1_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int): bool =
   if left = 0 then true
   else let
     val st = doc_node_start(d, i)
@@ -22,9 +22,9 @@ fun v_i1_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): bool =
     else false
   end
 
-fun verify_i1(d: !Doc, n: int): bool = v_i1_left(airlock_nat(imax(0, n)), d, 0)
+fun verify_i1{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int): bool = v_i1_left(airlock_nat(imax(0, n)), d, 0)
 
-fun v_i2_node(d: !Doc, i: int, n: int): bool = let
+fun v_i2_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, n: int): bool = let
   val p = doc_node_parent(d, i)
   val sub = doc_node_subend(d, i)
   val fc = doc_node_first_child(d, i)
@@ -37,17 +37,17 @@ in
   p_ok andalso sub_ok andalso fc_ok andalso sib_ok
 end
 
-fun v_i2_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): bool =
+fun v_i2_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, n: int): bool =
   if left = 0 then true
   else if v_i2_node(d, i, n) then v_i2_left(left - 1, d, iadd(i, 1), n)
   else false
 
-fun verify_i2(d: !Doc, n: int): bool = v_i2_left(airlock_nat(imax(0, n)), d, 0, n)
+fun verify_i2{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int): bool = v_i2_left(airlock_nat(imax(0, n)), d, 0, n)
 
 (* A sibling chain visits distinct nodes, so it has at most n links; a longer
    chain is a cycle and violates the invariant. *)
-fun v_i3_child_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, c: int, st: int, en: int, n: int
+fun v_i3_child_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), c: int, st: int, en: int, n: int
 ): bool =
   if c < 0 orelse c >= n then true
   else if left = 0 then false
@@ -62,7 +62,7 @@ fun v_i3_child_left {k:nat} .<k>. (
     else false
   end
 
-fun v_i3_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): bool =
+fun v_i3_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, n: int): bool =
   if left = 0 then true
   else let
     val fc = doc_node_first_child(d, i)
@@ -74,9 +74,9 @@ fun v_i3_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): bool =
     else false
   end
 
-fun verify_i3(d: !Doc, n: int): bool = v_i3_left(airlock_nat(imax(0, n)), d, 0, n)
+fun verify_i3{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int): bool = v_i3_left(airlock_nat(imax(0, n)), d, 0, n)
 
-fun v_i4_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, len: int): bool =
+fun v_i4_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, len: int): bool =
   if left = 0 then true
   else let
     val st = doc_node_start(d, i)
@@ -86,20 +86,20 @@ fun v_i4_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, len: int): bool =
     else false
   end
 
-fun verify_i4(d: !Doc, n: int, len: int): bool = v_i4_left(airlock_nat(imax(0, n)), d, 0, len)
+fun verify_i4{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int, len: int): bool = v_i4_left(airlock_nat(imax(0, n)), d, 0, len)
 
 fun is_gutter_byte(b: int): bool =
   b = 32 orelse b = 9 orelse b = 10 orelse b = 13 orelse b = 62
 
-fun v_gap_left {k:nat} .<k>. (left: int(k), d: !Doc, p: int): bool =
+fun v_gap_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int): bool =
   if left = 0 then true
-  else if is_gutter_byte(doc_byte(d, p)) then v_gap_left(left - 1, d, iadd(p, 1))
+  else if is_gutter_byte(doc_peek(d, p)) then v_gap_left(left - 1, d, iadd(p, 1))
   else false
 
-fun v_gap(d: !Doc, p: int, end_p: int): bool =
+fun v_gap{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, end_p: int): bool =
   v_gap_left(airlock_nat(imax(0, isub(end_p, p))), d, p)
 
-fun v_i5_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): bool =
+fun v_i5_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, n: int): bool =
   if left = 0 then true
   else let
     val sib = doc_node_next_sib(d, i)
@@ -112,9 +112,9 @@ fun v_i5_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, n: int): bool =
     else false
   end
 
-fun verify_i5(d: !Doc, n: int): bool = v_i5_left(airlock_nat(imax(0, n)), d, 0, n)
+fun verify_i5{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int): bool = v_i5_left(airlock_nat(imax(0, n)), d, 0, n)
 
-fun v_i6_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): bool =
+fun v_i6_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int): bool =
   if left = 0 then true
   else let
     val dp = doc_node_depth(d, i)
@@ -125,14 +125,14 @@ fun v_i6_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): bool =
     else false
   end
 
-fun verify_i6(d: !Doc, n: int): bool = v_i6_left(airlock_nat(imax(0, n)), d, 0)
+fun verify_i6{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int): bool = v_i6_left(airlock_nat(imax(0, n)), d, 0)
 
-fun v_i7_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int, max_dp: int): bool =
+fun v_i7_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, max_dp: int): bool =
   if left = 0 then true
   else if doc_node_depth(d, i) <= max_dp then v_i7_left(left - 1, d, iadd(i, 1), max_dp)
   else false
 
-fun verify_i7(d: !Doc, n: int): bool =
+fun verify_i7{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int): bool =
   if n > MAX_NODES then false
   else v_i7_left(airlock_nat(imax(0, n)), d, 0, MAX_BLOCK_DEPTH + MAX_INLINE_DEPTH + 2)
 
@@ -140,7 +140,7 @@ fun verify_i7(d: !Doc, n: int): bool =
 fun h_level(k: NodeKind): int = let val code = kind_code(k) in
   if code >= 2 andalso code <= 7 then code - 1 else 0 end
 
-fun v_i8_check(d: !Doc, i: int): bool = let
+fun v_i8_check{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
   val k = doc_node_kind(d, i)
   val aux = doc_node_aux(d, i)
 in
@@ -149,12 +149,12 @@ in
   else true
 end
 
-fun v_i8_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): bool =
+fun v_i8_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int): bool =
   if left = 0 then true
   else if v_i8_check(d, i) then v_i8_left(left - 1, d, iadd(i, 1))
   else false
 
-fun verify_i8(d: !Doc, n: int): bool = v_i8_left(airlock_nat(imax(0, n)), d, 0)
+fun verify_i8{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int): bool = v_i8_left(airlock_nat(imax(0, n)), d, 0)
 
 implement ast_verify(d) = let
   val n = doc_nnodes(d)

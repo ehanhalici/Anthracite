@@ -24,15 +24,17 @@ implement fold_add(d, off) =
   else case+ d of
   | @DOC(s) => let
       val len = buf_len(s.folds)
+      val [k:int] k = airlock_nat(len)
       val () = buf_index_var(s.folds)
       val () = fold_put(s.folds, len, off)
+      val () = bufn_reserve(s.folds, k + 4)
+      val () = bufn_set_len(s.folds, k + 4)
       val () = buf_unindex_var(s.folds)
-      val () = buf_set_len(s.folds, iadd(len, 4))
     in
       fold@(d)
     end
 
-fun doc_take_regions(d: !Doc): Buf =
+fun doc_take_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
   case+ d of
   | @DOC(s) => let
       val b = s.regions
@@ -41,7 +43,7 @@ fun doc_take_regions(d: !Doc): Buf =
       fold@(d); b
     end
 
-fun doc_put_regions(d: !Doc, b: Buf): void =
+fun doc_put_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
   case+ d of
   | @DOC(s) => let
       val () = buf_free(s.regions)
@@ -50,7 +52,7 @@ fun doc_put_regions(d: !Doc, b: Buf): void =
       fold@(d)
     end
 
-fun doc_take_hidden(d: !Doc): Buf =
+fun doc_take_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
   case+ d of
   | @DOC(s) => let
       val b = s.hidden
@@ -59,7 +61,7 @@ fun doc_take_hidden(d: !Doc): Buf =
       fold@(d); b
     end
 
-fun doc_put_hidden(d: !Doc, b: Buf): void =
+fun doc_put_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
   case+ d of
   | @DOC(s) => let
       val () = buf_free(s.hidden)
@@ -100,12 +102,10 @@ implement doc_region_row(d, idx) =
       fold@(d); r
     end
 
-fun d_folds_clear(d: !Doc): void =
+fun d_folds_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
   case+ d of
   | @DOC(s) => let
-      val b = s.folds
-      val () = buf_set_len(b, 0)
-      val () = s.folds := b
+      val () = buf_clear(s.folds)
     in
       fold@(d)
     end
@@ -120,7 +120,7 @@ implement fold_del(d, off) =
       fold@(d)
     end
 
-fun fold_shift(d: !Doc, at: int, delta: int): void =
+fun fold_shift{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, delta: int): void =
   case+ d of
   | @DOC(s) => let
       val () = buf_index_var(s.folds)

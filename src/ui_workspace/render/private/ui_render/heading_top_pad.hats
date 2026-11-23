@@ -6,7 +6,7 @@ fun heading_top_pad(k: NodeKind): int =
   else if is_kind(k, KH5) then 4
   else 0
 
-fun draw_heading_text(f: !Font, r: !Rend, d: !Doc, a: int, b: int, k: NodeKind, colx: int, yy: int, scratch: &Buf >> _): void = let
+fun draw_heading_text{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), a: int, b: int, k: NodeKind, colx: int, yy: int, scratch: &Buf >> _): void = let
   var snum: int = 1
   var sden: int = 1
   val () = heading_scale(k, snum, sden)
@@ -26,7 +26,7 @@ in
   seen_int(if igt(n, 0) then font_draw_scaled_buf(f, r, hx, pad_y, scratch, n, col_heading(), snum, sden) else 0)
 end
 
-fun draw_node_heading(f: !Font, r: !Rend, d: !Doc, i: int, k: NodeKind,
+fun draw_node_heading{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind,
                       oy: int, ph: int, scroll: int, lh: int, colx: int, y: int,
                       viewmode: ViewMode, scratch: &Buf >> _,
                       py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _): void = let
@@ -49,7 +49,7 @@ in
   ) else ()
 end
 
-fun draw_node_box(f: !Font, r: !Rend, d: !Doc, i: int, k: NodeKind,
+fun draw_node_box{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, k: NodeKind,
                   oy: int, scroll: int, lh: int, colx: int, y: int, h: int,
                   scratch: &Buf >> _,
                   py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _): void = let
@@ -83,7 +83,7 @@ fun draw_image_quad(r: !Rend, c: &Cache >> _, shown: !Buf, colw: int, colx: int,
 in
 end
 
-fun draw_node_image(r: !Rend, d: !Doc, i: int, colw: int, colx: int, y: int, h: int,
+fun draw_node_image{nD1,tD1:nat}(r: !Rend, d: !DocOf(nD1, tD1), i: int, colw: int, colx: int, y: int, h: int,
                     vault: !Buf, c: &Cache >> _,
                     pen_x: &int >> _, pen_line: &int >> _): void = let
   val () = pen_line := ~1
@@ -107,10 +107,10 @@ in
   draw_s(f, r, iadd(x, 8), iadd(y, 4), "[Icerik bulunamadi]", col_muted())
 end
 
-extern fun first_vis_node(d: !Doc,scroll: int): int
-extern fun draw_embed_selection(f: !Font,r: !Rend,cache: !Cache,parent: !Doc,node: int,child: !Doc,
+extern fun first_vis_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1),scroll: int): int
+extern fun draw_embed_selection{nD1,tD1,nD2,tD2:nat}(f: !Font,r: !Rend,cache: !Cache,parent: !DocOf(nD1, tD1),node: int,child: !DocOf(nD2, tD2),
   colx: int,oy: int,scroll: int,lh: int,ph: int,scratch: &Buf >> _): void
-fun draw_embed_contents(f: !Font,r: !Rend,child: !Doc,target: AnchorTarget,x: int,y: int,width: int,height: int,
+fun draw_embed_contents{nD1,tD1:nat}(f: !Font,r: !Rend,child: !DocOf(nD1, tD1),target: AnchorTarget,x: int,y: int,width: int,height: int,
   viewport_y: int,viewport_h: int,lh: int,vault: !Buf,c: &Cache >> _,scratch: &Buf >> _): void = let
   val top=imax(y,viewport_y) val bottom=imin(iadd(y,height),iadd(viewport_y,viewport_h))
   val scroll=iadd(doc_line_y(child,doc_line_of(child,target.start)),isub(top,y))
@@ -121,7 +121,7 @@ in if ile(bottom,top) then () else if not(target.found) then draw_missing_embed(
   else draw_plain_doc(f,r,child,colx,top,width,isub(bottom,top),scroll,lh,scratch)
 end
 
-fun draw_embedded_doc(f: !Font, r: !Rend, parent: !Doc,node: int,child: !Doc,path: !Buf,anchor: !Buf, scope: EmbedScope, child_colw: int, x: int, y: int, w: int, h: int,
+fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(f: !Font, r: !Rend, parent: !DocOf(nD1, tD1),node: int,child: !DocOf(nD2, tD2),path: !Buf,anchor: !Buf, scope: EmbedScope, child_colw: int, x: int, y: int, w: int, h: int,
                       viewport_x: int, viewport_y: int, viewport_w: int, viewport_h: int,
                       lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _): void = let
   val colx = editor_colx(f, r, x, child_colw)
@@ -143,7 +143,7 @@ in
   ()
 end
 
-fun draw_embedded_path(parent: !Doc,node: int,shown: !Buf, anchor: !Buf, scope: EmbedScope, level: int, child_colw: int, f: !Font, r: !Rend, x: int, y: int, w: int, h: int,
+fun draw_embedded_path{nD1,tD1:nat}(parent: !DocOf(nD1, tD1),node: int,shown: !Buf, anchor: !Buf, scope: EmbedScope, level: int, child_colw: int, f: !Font, r: !Rend, x: int, y: int, w: int, h: int,
                        vx: int, vy: int, vw: int, vh: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _): void =
   if igt(level, MAX_EMBED_DEPTH) then draw_missing_embed(f, r, x, y)
   else let
@@ -163,7 +163,7 @@ fun draw_embedded_path(parent: !Doc,node: int,shown: !Buf, anchor: !Buf, scope: 
     end
   end
 
-fun resolve_embed_paths(d: !Doc,i: int,vault: !Buf): @(Buf,Buf,Buf,Buf) = let
+fun resolve_embed_paths{nD1,tD1:nat}(d: !DocOf(nD1, tD1),i: int,vault: !Buf): @(Buf,Buf,Buf,Buf) = let
   var shown: Buf=buf_make(DRAW_NODE_EMBED_SHOWN_INITIAL_BYTES)
   var rel: Buf=buf_make(DRAW_NODE_EMBED_REL_INITIAL_BYTES)
   var full: Buf=buf_make(DRAW_NODE_EMBED_FULL_INITIAL_BYTES)
@@ -180,7 +180,7 @@ fun release_embed_paths(shown: Buf,rel: Buf,full: Buf,anchor: Buf): void = let
   val ()=buf_free(shown)
 in buf_free(anchor) end
 
-fun draw_node_embed(f: !Font, r: !Rend, d: !Doc, i: int, ox: int, oy: int, pw: int, ph: int, scroll: int,
+fun draw_node_embed{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int, ox: int, oy: int, pw: int, ph: int, scroll: int,
                     colx: int, y: int, h: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _,
                     pen_x: &int >> _, pen_line: &int >> _): void = let
   val () = pen_line := ~1

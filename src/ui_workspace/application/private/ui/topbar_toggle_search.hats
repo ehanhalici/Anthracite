@@ -324,7 +324,7 @@ fun image_item_hit(s: &App_record, hit: DownHit, which: ImageItem): bool =
   | DownResize() => false | DownTopbar() => false
   | DownSidebar() => false | DownEditor() => false
 
-fun copy_node_span_here(doc: !Doc, ni: int, dst: &Buf >> _): void =
+fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, dst: &Buf >> _): void =
   if ige(ni, 0) then let
     val st = doc_node_start(doc, ni)
     val en = doc_node_end(doc, ni)

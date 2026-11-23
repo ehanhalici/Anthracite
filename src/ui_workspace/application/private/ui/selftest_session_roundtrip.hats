@@ -15,7 +15,7 @@ fun selftest_live_preview_heading(r: !Rend): int = let
   val loaded = font_load_default(f)
   val () = font_set_px(f, 20)
   val lh = font_line_h(f)
-  val d = doc_open()
+  var d: Doc = doc_open()
   val txt = "# Big Heading\nnormal **bold** text\n"
   val () = doc_insert(d, c_str_ptr(txt), c_strlen(txt))
   val () = doc_set_cursor_active(d, true)
@@ -70,7 +70,7 @@ in
   (if ieq(move_ok, 1) andalso ieq(tree_ok, 1) andalso ieq(sess_ok, 1) andalso ieq(prefs_ok, 1) then 1 else 0)
 end
 
-fun selftest_draw_doc(fnt: !Font, r: !Rend, doc: !Doc, vault: !Buf, cache: &Cache >> _, scratch: &Buf >> _): void = let
+fun selftest_draw_doc{nD1,tD1:nat}(fnt: !Font, r: !Rend, doc: !DocOf(nD1, tD1), vault: !Buf, cache: &Cache >> _, scratch: &Buf >> _): void = let
   var py: int = 0
   var pa: int = 0
   val () = draw_nodes(fnt, r, doc, 0, 0, 800, 600, 0, 18, vault, cache, scratch, 0, py, pa, ViewEdit)

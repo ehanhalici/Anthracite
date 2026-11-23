@@ -18,7 +18,7 @@ staload "core_render/render.sats"
 staload "core_render/gl.sats"
 staload "ui_workspace/visual/visual_paint.sats"
 staload "ui_workspace/visual/visual_plan.sats"
-fun fixed_row(f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
+fun fixed_row{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,c: uint,scratch: &Buf >> _): int = let
   val ()=performance_note(PERF_PAINT_ROWS,1)
   val @(ok,row)=visual_rows_at(rows,i)
@@ -29,7 +29,7 @@ in if not(ok) then 0 else let
   val operation: TextPaint= @{selection=paint.selection,range=selected,height=sel_h}
   val y=isub(iadd(oy,iadd(doc_line_y(d,row.line),iadd(row.top,imul(row.ordinal,row.height)))),scroll)
 in if ilt(a,b) then visual_plan_paint(f,r,rows,i,operation,colx,y,c,scratch) else 0 end end
-fun row_paint(f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
+fun row_paint{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,c: uint,scratch: &Buf >> _): int = let
   val @(ok,row)=visual_rows_at(rows,i)
 in if not(ok) then 0 else let
@@ -38,7 +38,7 @@ in if not(ok) then 0 else let
   val ()=font_set_px_val(f,old)
 in result end end
 (* widest: the widest row painted so far (rows paint left to right from 0). left = rows still to visit. *)
-fun walk{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
+fun walk{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,ph: int,c: uint,scratch: &Buf >> _,widest: int): int =
   if left = 0 then widest else let val @(ok,row)=visual_rows_at(rows,i)
   in if not(ok) then widest else let
@@ -47,7 +47,7 @@ fun walk{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,
     val width=if ile(doc_line_step(d,row.line),0) orelse ilt(iadd(y,row.height),oy) orelse igt(y,iadd(oy,ph)) then 0
       else row_paint(f,r,d,rows,i,range,paint,colx,oy,scroll,lh,c,scratch)
   in walk(left-1,f,r,d,rows,iadd(i,1),range,paint,colx,oy,scroll,lh,ph,c,scratch,imax(widest,width)) end end end
-fun paint(f: !Font,r: !Rend,d: !Doc,rows: !VisualRows,a: int,b: int,operation: TextPaint,
+fun paint{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,a: int,b: int,operation: TextPaint,
   colx: int,oy: int,scroll: int,lh: int,ph: int,c: uint,scratch: &Buf >> _): int = let
   val @(ok_a,off_a)=visual_rows_offset(rows,a) val @(ok_b,off_b)=visual_rows_offset(rows,b)
   val range: TextRange= @{start=off_a,finish=off_b}

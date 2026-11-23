@@ -46,8 +46,8 @@ fun stack_drop_frame(stk: &Buf >> _): void = let
   val () = stack_drop_open(stk)
 in buf_unindex_var(stk) end
 
-fun stack_pop_one(
-  stk: &Buf >> _, regions: &Buf >> _, close_line: int, d: !Doc
+fun stack_pop_one{nD1,tD1:nat}(
+  stk: &Buf >> _, regions: &Buf >> _, close_line: int, d: !DocOf(nD1, tD1)
 ): void = let
   val len = buf_len(stk)
 in
@@ -69,8 +69,8 @@ in
 end
 
 (* left = frames on the stack; every recursive step pops exactly one frame. *)
-fun stack_unwind_heading_left {k:nat} .<k>. (
-  left: int(k), stk: &Buf >> _, regions: &Buf >> _, rank: int, cur_line: int, d: !Doc
+fun stack_unwind_heading_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), stk: &Buf >> _, regions: &Buf >> _, rank: int, cur_line: int, d: !DocOf(nD1, tD1)
 ): void =
   if left = 0 then ()
   else let
@@ -84,11 +84,11 @@ fun stack_unwind_heading_left {k:nat} .<k>. (
     end
   end
 
-fun stack_unwind_heading(stk: &Buf >> _, regions: &Buf >> _, rank: int, cur_line: int, d: !Doc): void =
+fun stack_unwind_heading{nD1,tD1:nat}(stk: &Buf >> _, regions: &Buf >> _, rank: int, cur_line: int, d: !DocOf(nD1, tD1)): void =
   stack_unwind_heading_left(airlock_nat(stack_frame_count(stk)), stk, regions, rank, cur_line, d)
 
-fun stack_unwind_indent_left {k:nat} .<k>. (
-  left: int(k), stk: &Buf >> _, regions: &Buf >> _, ind: int, cur_line: int, d: !Doc
+fun stack_unwind_indent_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), stk: &Buf >> _, regions: &Buf >> _, ind: int, cur_line: int, d: !DocOf(nD1, tD1)
 ): void =
   if left = 0 then ()
   else let
@@ -103,11 +103,11 @@ fun stack_unwind_indent_left {k:nat} .<k>. (
     end
   end
 
-fun stack_unwind_indent(stk: &Buf >> _, regions: &Buf >> _, ind: int, cur_line: int, d: !Doc): void =
+fun stack_unwind_indent{nD1,tD1:nat}(stk: &Buf >> _, regions: &Buf >> _, ind: int, cur_line: int, d: !DocOf(nD1, tD1)): void =
   stack_unwind_indent_left(airlock_nat(stack_frame_count(stk)), stk, regions, ind, cur_line, d)
 
-fun stack_drain_all_left {k:nat} .<k>. (
-  left: int(k), stk: &Buf >> _, regions: &Buf >> _, nlines: int, d: !Doc
+fun stack_drain_all_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), stk: &Buf >> _, regions: &Buf >> _, nlines: int, d: !DocOf(nD1, tD1)
 ): void =
   if left = 0 then ()
   else let
@@ -116,11 +116,11 @@ fun stack_drain_all_left {k:nat} .<k>. (
     stack_drain_all_left(left - 1, stk, regions, nlines, d)
   end
 
-fun stack_drain_all(stk: &Buf >> _, regions: &Buf >> _, nlines: int, d: !Doc): void =
+fun stack_drain_all{nD1,tD1:nat}(stk: &Buf >> _, regions: &Buf >> _, nlines: int, d: !DocOf(nD1, tD1)): void =
   stack_drain_all_left(airlock_nat(stack_frame_count(stk)), stk, regions, nlines, d)
 
-fun process_indented_line(
-  d: !Doc, line: int, start: int, finish: int, stk: &Buf >> _, regions: &Buf >> _
+fun process_indented_line{nD1,tD1:nat}(
+  d: !DocOf(nD1, tD1), line: int, start: int, finish: int, stk: &Buf >> _, regions: &Buf >> _
 ): void =
   if line_is_empty(d, start, finish) then ()
   else let
@@ -130,8 +130,8 @@ fun process_indented_line(
     stack_push(stk, line, indent, 0, line)
   end
 
-fun process_one_line{c,i:nat | i < c}(
-  d: !Doc, line: int(i), stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c), nlines: int
+fun process_one_line{nD1,tD1:nat}{c,i:nat | i < c}(
+  d: !DocOf(nD1, tD1), line: int(i), stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c), nlines: int
 ): void = let
   val is_delim = bufn_get(delim_buf, line)
 in
@@ -151,8 +151,8 @@ end
 
 (* The delimiter table holds m lines (m <= its capacity): every line index of
    the scan is a static index below m, and the metric is the lines left. *)
-fun scan_lines_left {c,m,i:nat | m <= c; i <= m} .<m-i>. (
-  d: !Doc, line: int(i), m: int(m), nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c)
+fun scan_lines_left{nD1,tD1:nat} {c,m,i:nat | m <= c; i <= m} .<m-i>. (
+  d: !DocOf(nD1, tD1), line: int(i), m: int(m), nlines: int, stk: &Buf >> _, regions: &Buf >> _, delim_buf: !BufN(c)
 ): void =
   if line < m then let
     val () = process_one_line(d, line, stk, regions, delim_buf, nlines)

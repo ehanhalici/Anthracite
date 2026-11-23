@@ -22,7 +22,7 @@ fun nested_link_fixture(f: !Font,r: !Rend,root: !Buf): int = let
   val outer=write_note(root,"nav-outer.md","![[nav-inner]]\n")
   val inner=write_note(root,"nav-inner.md","[[nav-destination#^target|deep]]\n")
   val destination=write_note(root,"nav-destination.md","destination ^target\n")
-  val source=bytes("![[nav-outer]]\n") val d=doc_open() val length=buf_len(source)
+  val source=bytes("![[nav-outer]]\n") var d: Doc = doc_open() val length=buf_len(source)
   val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
   val tabs=TCons(d,buf_make(0),buf_make(0),0,TNil()) var cache: Cache=CNil() var scratch: Buf=buf_make(256)
   val deepest=nested_link_check(f,r,tabs,root,cache,scratch,destination,"^target",false)

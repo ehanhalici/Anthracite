@@ -1,10 +1,10 @@
-fun find_last_top(d: !Doc, from_i: int, to_i: int, default_val: int): int =
+fun find_last_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), from_i: int, to_i: int, default_val: int): int =
   find_last_top_left(airlock_nat(imax(0, isub(to_i, from_i))), d, from_i, to_i, default_val)
 
 (* left bounds the nodes still to visit (nnodes - cur); each step moves at
    least one node forward. *)
-fun find_top_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, off: int, cur: int, prev: int,
+fun find_top_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), off: int, cur: int, prev: int,
   p_top: &int >> _, c_top: &int >> _
 ): void =
   if left = 0 then (p_top := prev; c_top := ~1)
@@ -20,12 +20,12 @@ fun find_top_left {k:nat} .<k>. (
     else find_top_left(left - 1, d, off, next_cur, cur, p_top, c_top)
   end
 
-fun find_top(d: !Doc, off: int, p_top: &int >> _, c_top: &int >> _): void =
+fun find_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int, p_top: &int >> _, c_top: &int >> _): void =
   find_top_left(airlock_nat(imax(0, doc_nnodes(d))), d, off, 0, ~1, p_top, c_top)
 
 (* left bounds the nodes still to visit (nnodes - cur). *)
-fun collect_res_left {k:nat} .<k>. (
-  left: int(k), d: !Doc, resync: &Buf >> _, min_st: int, cur: int, count: int
+fun collect_res_left{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), resync: &Buf >> _, min_st: int, cur: int, count: int
 ): int =
   if left = 0 then count
   else if ige(cur, doc_nnodes(d)) then count
@@ -42,11 +42,11 @@ fun collect_res_left {k:nat} .<k>. (
     end else collect_res_left(left - 1, d, resync, min_st, next_cur, count)
   end
 
-fun collect_res(d: !Doc, resync: &Buf >> _, min_st: int): int =
+fun collect_res{nD1,tD1:nat}(d: !DocOf(nD1, tD1), resync: &Buf >> _, min_st: int): int =
   collect_res_left(airlock_nat(imax(0, doc_nnodes(d))), d, resync, min_st, 0, 0)
 
-fun reparse_splice{c,t:nat | 64*t <= c}(
-  d: !Doc, old_b: !BufN(c), total: int(t), p_top: int, head_end: int,
+fun reparse_splice{tD1:nat}{c,t:nat | 64*t <= c}(
+  d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), p_top: int, head_end: int,
   delta: int, matched_old: int
 ): void = let
   val first_new_top = head_end
@@ -66,8 +66,8 @@ in
 end
 
 (* Re-parse from P0 against the saved old nodes (total t, capacity c proven). *)
-fun reparse_saved_body{c,t:nat | 64*t <= c}(
-  d: !Doc, old_b: !BufN(c), total: int(t), resync: &Buf >> _, nres: int, at: int, newlen: int,
+fun reparse_saved_body{tD1:nat}{c,t:nat | 64*t <= c}(
+  d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), resync: &Buf >> _, nres: int, at: int, newlen: int,
   delta: int, p_top: int, head_end: int, p0: int
 ): void = let
   val () = copy_head_nodes(d, old_b, total, 0, head_end)
@@ -80,10 +80,11 @@ in
   buf_free(stk)
 end
 
-fun ast_reparse_do(
-  d: !Doc, at: int, oldlen: int, newlen: int, delta: int, old_total: int, p_top: int, c_top: int
+fun ast_reparse_do{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), at: int, oldlen: int, newlen: int, delta: int, old_total: int, p_top: int, c_top: int
 ): void = let
-  val at_ls = doc_line_start(d, doc_line_of(d, at))
+  val at_line = doc_line_of(d, at)
+  val at_ls = doc_line_start(d, at_line)
   val c_st = (if c_top >= 0 then doc_node_start(d, c_top) else at_ls)
   val P0 = imin(at_ls, c_st)
   val head_end = (if c_top >= 0 then c_top else 0)

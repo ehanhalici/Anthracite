@@ -1,15 +1,15 @@
 (* left = start positions still to try (n - al - i + 1). *)
-fun doc_seek_anchor_run {k:nat} .<k>. (
-  left: int(k), d: !Doc, n: int, a: !Buf, al: int, i: int
+fun doc_seek_anchor_run{nD1,tD1:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), n: int, a: !Buf, al: int, i: int
 ): int =
   if left = 0 then ~1
   else if doc_seek_sub_at(d, n, a, al, i, 0) then i
   else doc_seek_anchor_run(left - 1, d, n, a, al, iadd(i, 1))
 
-fun doc_seek_anchor_with_fuel(d: !Doc, n: int, a: !Buf, al: int, i: int): int =
+fun doc_seek_anchor_with_fuel{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int, a: !Buf, al: int, i: int): int =
   doc_seek_anchor_run(airlock_nat(imax(0, iadd(isub(isub(n, al), i), 1))), d, n, a, al, i)
 
-fun doc_jump_anchor(d: !Doc, anchor: &Buf >> _, cur_sc: int): int = let
+fun doc_jump_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), anchor: &Buf >> _, cur_sc: int): int = let
   val alen = buf_len(anchor)
 in
   if igt(alen, 0) then let
@@ -30,13 +30,13 @@ in
 end
 
 
-fun take_anchor_if(doc: !Doc, w: int, anchor: &Buf >> _, go: Toggle): void =
+fun take_anchor_if{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), w: int, anchor: &Buf >> _, go: Toggle): void =
   if is_on(go) then take_anchor(doc, w, anchor) else buffer_preserve(anchor)
 
-fun take_if(doc: !Doc, w: int, rel: &Buf >> _, go: Toggle): void =
+fun take_if{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), w: int, rel: &Buf >> _, go: Toggle): void =
   if is_on(go) then take_path(doc, w, rel) else buffer_preserve(rel)
 
-fun doc_jump_if(d: !Doc, anchor: &Buf >> _, cur_sc: int, go: Toggle): int =
+fun doc_jump_if{nD1,tD1:nat}(d: !DocOf(nD1, tD1), anchor: &Buf >> _, cur_sc: int, go: Toggle): int =
   if is_on(go) then doc_jump_anchor(d, anchor, cur_sc)
   else let
     val () = buffer_preserve(anchor)
@@ -73,7 +73,7 @@ fun jump_tab_anchor_if(ts: Tabs, anchor: &Buf >> _, go: Toggle): Tabs =
     ts
   end
 
-fun wiki_target_prep(doc: !Doc, vault: !Buf, w: int, anchor: &Buf >> _, shown: &Buf >> _): int = let
+fun wiki_target_prep{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), vault: !Buf, w: int, anchor: &Buf >> _, shown: &Buf >> _): int = let
   var rel = buf_make(WIKI_TARGET_PREP_REL_INITIAL_BYTES)
   var full = buf_make(WIKI_TARGET_PREP_FULL_INITIAL_BYTES)
   val has_w = toggle_of(ige(w, 0))
@@ -108,20 +108,20 @@ fun is_external_prefix(b: &Buf >> _): bool = let
 in r end
 
 (* left = nodes still to visit (nnodes - k). *)
-fun find_link_run {n:nat} .<n>. (left: int(n), doc: !Doc, caret: int, k: int): int =
+fun find_link_run{nD1,tD1:nat} {n:nat} .<n>. (left: int(n), doc: !DocOf(nD1, tD1), caret: int, k: int): int =
   if left = 0 then ~1
   else if ile(doc_node_start(doc, k), caret) andalso
           ilt(caret, doc_node_end(doc, k)) andalso
           is_kind(doc_node_kind(doc, k), KLink) then k
   else find_link_run(left - 1, doc, caret, iadd(k, 1))
 
-fun find_link(doc: !Doc, caret: int, k: int): int =
+fun find_link{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): int =
   find_link_run(airlock_nat(imax(0, isub(doc_nnodes(doc), k))), doc, caret, k)
 
 fun open_url_if(url: !Buf, go: bool): void =
   if go then fs_open_url(buffer_c_string(url)) else ()
 
-fun handle_link_click(doc: !Doc, lnk: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = let
+fun handle_link_click{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), lnk: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = let
   var url = buf_make(HANDLE_LINK_CLICK_URL_INITIAL_BYTES)
   val () = take_path(doc, lnk, url)
   val is_ext = is_external_prefix(url)
@@ -131,7 +131,7 @@ in
   if is_ext then ~2 else wiki_target_prep(doc, vault, lnk, anchor, shown)
 end
 
-fun tabs_wiki_prep_here(doc: !Doc, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = let
+fun tabs_wiki_prep_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = let
   val caret = doc_caret(doc)
   val lnk = find_link(doc, caret, 0)
 in

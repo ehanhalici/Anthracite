@@ -25,27 +25,27 @@ fun mask_fill(mask: &Buf >> _,lo: int,hi: int,v: int): void = let
   val ()=span_fill_in(mask,lo,hi,v)
 in buf_unindex_var(mask) end
 (* The list marker of an item: KMark directly under KLi. *)
-fun list_mark_item(d: !Doc, i: int): int = let
+fun list_mark_item{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int = let
   val p_idx = doc_node_parent(d, i)
 in
   if is_kind(doc_node_kind(d, i), KMark) andalso ige(p_idx, 0) andalso is_kind(doc_node_kind(d, p_idx), KLi) then p_idx else ~1
 end
-fun in_ordered_list(d: !Doc, li: int): bool = let
+fun in_ordered_list{nD1,tD1:nat}(d: !DocOf(nD1, tD1), li: int): bool = let
   val list = doc_node_parent(d, li)
 in ige(list, 0) andalso is_kind(doc_node_kind(d, list), KOl) end
 
 (* "- " of a bullet item without a task box: read mode draws it as "• ". *)
-fun is_bullet_mark(d: !Doc, i: int): bool = let
+fun is_bullet_mark{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
   val li = list_mark_item(d, i)
 in
   ige(li, 0) andalso not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
 end
 (* "12. " of an ordered item: read mode keeps the number as written. *)
-fun is_ordered_mark(d: !Doc, i: int): bool = let
+fun is_ordered_mark{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
   val li = list_mark_item(d, i)
 in ige(li, 0) andalso in_ordered_list(d, li) end
 
-fun is_table_pipe_mark(d: !Doc, i: int): bool = let
+fun is_table_pipe_mark{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
   val k = doc_node_kind(d, i)
   val p_idx = doc_node_parent(d, i)
   val p_k = if ige(p_idx, 0) then doc_node_kind(d, p_idx) else KNone
@@ -53,7 +53,7 @@ in
   is_kind(k, KMark) andalso is_kind(p_k, KTableRow)
 end
 
-fun hidden_markup(d: !Doc, i: int): bool = let
+fun hidden_markup{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
   val k = doc_node_kind(d, i)
   val p_idx = doc_node_parent(d, i)
   val p_k = if ige(p_idx, 0) then doc_node_kind(d, p_idx) else KNone
@@ -64,7 +64,7 @@ in
   orelse ine(anth_iand(doc_node_flags(d, i), FL_READ_HIDDEN), 0)
 end
 
-fun apply_callout_prefix_mask(d: !Doc, mask: &Buf >> _, i: int, st: int): void = let
+fun apply_callout_prefix_mask{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mask: &Buf >> _, i: int, st: int): void = let
   val p_idx = doc_node_parent(d, i)
 in
   if ige(p_idx, 0) andalso is_kind(doc_node_kind(d, p_idx), KCallout) andalso ige(st, 0) then let
@@ -74,7 +74,7 @@ in
   end else ()
 end
 
-fun apply_preview_node_mask(d: !Doc, mask: &Buf >> _, i: int, st: int, en: int): void = let
+fun apply_preview_node_mask{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mask: &Buf >> _, i: int, st: int, en: int): void = let
   val k = doc_node_kind(d, i)
   val () = apply_callout_prefix_mask(d, mask, i, st)
 in
@@ -91,7 +91,7 @@ in
   end else ()
 end
 
-fun apply_node_mask(d: !Doc, key: VisualKey, mask: &Buf >> _, i: int): void = let
+fun apply_node_mask{nD1,tD1:nat}(d: !DocOf(nD1, tD1), key: VisualKey, mask: &Buf >> _, i: int): void = let
   val st = doc_node_start(d, i)
   val en = doc_node_end(d, i)
   val line = doc_line_of(d, st)
@@ -105,7 +105,7 @@ in
   else ()
 end
 
-fun nodes{n:nat} .<n>. (left: int(n), d: !Doc, key: VisualKey, mask: &Buf >> _, i: int): void =
+fun nodes{nD1,tD1:nat}{n:nat} .<n>. (left: int(n), d: !DocOf(nD1, tD1), key: VisualKey, mask: &Buf >> _, i: int): void =
   if left = 0 then () else let
     val () = apply_node_mask(d, key, mask, i)
   in
@@ -123,13 +123,13 @@ end
 
 (* Position i of n: mask[i] and map word i are inside by i + left <= n, the
    output offset a <= 3i keeps text[a, a + 3) inside 3n. *)
-fun project{cm,ct,cp,k,i,a:nat | i + k <= cm; 3*(i + k) <= ct; 4*(i + k) + 4 <= cp; a <= 3*i} .<k>. (
-  left: int(k), d: !Doc, mask: !BufN(cm), text: !BufN(ct), map: !BufN(cp), i: int(i), at: int(a)
+fun project{nD1,tD1:nat}{cm,ct,cp,k,i,a:nat | i + k <= cm; 3*(i + k) <= ct; 4*(i + k) + 4 <= cp; a <= 3*i} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), mask: !BufN(cm), text: !BufN(ct), map: !BufN(cp), i: int(i), at: int(a)
 ): [r:nat | r <= 3*(i + k)] int(r) =
   if left = 0 then let val () = bufn_set32(map, i, at) in at end else let
     val () = bufn_set32(map, i, at)
     val m = bufn_get(mask, i)
-    val byte = doc_byte(d, i)
+    val byte = doc_peek(d, i)
   in
     if ieq(m, 2) then project(left - 1, d, mask, text, map, i + 1, emit_bullet(text, at))
     else if ine(m, 0) orelse ieq(byte, 10) then let
@@ -140,14 +140,14 @@ fun project{cm,ct,cp,k,i,a:nat | i + k <= cm; 3*(i + k) <= ct; 4*(i + k) + 4 <= 
 
 (* Mask, text and map are sized for n bytes where they are made; bufn_reserve
    restates the three capacities as static indices (no-ops then). *)
-fun project_all{cm,ct,cp:nat}(d: !Doc, mask: &BufN(cm) >> BufN(cm2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), n: int): #[cm2,ct2,cp2:nat] int = let
+fun project_all{nD1,tD1:nat}{cm,ct,cp:nat}(d: !DocOf(nD1, tD1), mask: &BufN(cm) >> BufN(cm2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), n: int): #[cm2,ct2,cp2:nat] int = let
   val nn = airlock_nat(n)
   val () = bufn_reserve(mask, nn)
   val () = bufn_reserve(text, 3 * nn)
   val () = bufn_reserve(map, 4 * nn + 4)
 in project(nn, d, mask, text, map, 0, 0) end
 
-fun project_buffers(d: !Doc, mask: &Buf >> _, text: &Buf >> _, map: &Buf >> _, n: int): int = let
+fun project_buffers{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mask: &Buf >> _, text: &Buf >> _, map: &Buf >> _, n: int): int = let
   val () = buf_index_var(mask)
   val () = buf_index_var(text)
   val () = buf_index_var(map)

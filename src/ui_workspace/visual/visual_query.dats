@@ -21,13 +21,13 @@ fun source{n:nat} .<n>. (fuel: int(n),rows: !VisualRows,value: int,lo: int,hi: i
   if fuel = 0 then imax(0,isub(lo,1)) else if ige(lo,hi) then imax(0,isub(lo,1)) else let
     val mid=iadd(lo,idiv(isub(hi,lo),2)) val @(ok,at)=visual_rows_offset(rows,mid)
   in if not(ok) then imax(0,isub(lo,1)) else if ile(at,value) then source(fuel-1,rows,value,iadd(mid,1),hi) else source(fuel-1,rows,value,lo,mid) end
-fun caret(f: !Font,d: !Doc,rows: !VisualRows,offset: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): VisualPoint = let
+fun caret{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,offset: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): VisualPoint = let
   val @(ok_at,at)=visual_rows_offset(rows,offset) val @(ok_i,i)=visual_rows_find(rows,at) val @(ok_row,row)=visual_rows_at(rows,i)
 in if not(ok_at andalso ok_i andalso ok_row) then @{x=colx,y=oy} else let
   val ()=font_set_px_val(f,row.px)
   val hit=visual_plan_query(f,rows,i,colx,QueryCaret(isub(at,row.start)),scratch)
 in @{x=iadd(hit.base,hit.value),y=isub(iadd(oy,iadd(doc_line_y(d,row.line),iadd(row.top,imul(row.ordinal,row.height)))),scroll)} end end
-fun fixed_caret(f: !Font,d: !Doc,rows: !VisualRows,offset: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): VisualPoint = let
+fun fixed_caret{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,offset: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): VisualPoint = let
   val old=font_get_px(f)
   val point=caret(f,d,rows,offset,colx,oy,scroll,scratch) val ()=font_set_px_val(f,old)
 in point end
@@ -39,10 +39,10 @@ implement visual_offset_point(f,d,offset,colx,oy,scroll,scratch) = let val state
   val result=case+ state of | None_vt() => @{x=colx,y=oy} | Some_vt(rows) => fixed_caret(f,d,rows,offset,colx,oy,scroll,scratch)
   val ()=doc_visual_put(d,state)
 in result end
-fun line{n:nat} .<n>. (fuel: int(n),d: !Doc,y: int,lo: int,hi: int): int =
+fun line{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),y: int,lo: int,hi: int): int =
   if fuel = 0 then imax(0,isub(lo,1)) else if ige(lo,hi) then imax(0,isub(lo,1)) else let val mid=iadd(lo,idiv(isub(hi,lo),2))
   in if ile(doc_line_y(d,mid),y) then line(fuel-1,d,y,iadd(mid,1),hi) else line(fuel-1,d,y,lo,mid) end
-fun click(f: !Font,d: !Doc,rows: !VisualRows,x: int,y: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): int = let
+fun click{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,x: int,y: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): int = let
   val yy=iadd(isub(y,oy),scroll) val li=line(airlock_nat(32),d,yy,0,doc_nlines(d))
   val @(ok_first,base_i)=visual_rows_first(rows,li)
   val @(ok_row0,row0)=visual_rows_at(rows,base_i)
@@ -55,7 +55,7 @@ in if not(ok_first andalso ok_row0 andalso ok_count andalso ok_row) then 0 else 
   val ()=font_set_px_val(f,row.px)
   val hit=visual_plan_query(f,rows,index,colx,QueryClick(x),scratch)
 in source(airlock_nat(32),rows,iadd(row.start,hit.value),0,iadd(doc_len(d),1)) end end
-fun fixed_click(f: !Font,d: !Doc,rows: !VisualRows,x: int,y: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): int = let
+fun fixed_click{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,x: int,y: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): int = let
   val old=font_get_px(f)
   val result=click(f,d,rows,x,y,colx,oy,scroll,scratch) val ()=font_set_px_val(f,old)
 in result end

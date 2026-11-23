@@ -37,12 +37,12 @@ in if allowed then let
     val ()=cache_clear_embed_selection(cache) val ()=cache := CSelection(updated,copy,cache)
     val ()=selection_info_dispose(old)
   in true end else let val ()=selection_info_dispose(old) in false end end
-fun selection_node(cache: !Cache,parent: !Doc,fallback: int,extend: bool): int =
+fun selection_node{nD1,tD1:nat}(cache: !Cache,parent: !DocOf(nD1, tD1),fallback: int,extend: bool): int =
   if not(extend) then fallback else case+ selection_info(cache) of
   | ~None_vt() => ~1 | ~Some_vt(info) => if info.parent = doc_identity(parent) andalso ieq(info.parentVersion,doc_parse_generation(parent)) then info.node else ~1
 typedef EmbedHitBox = @{x=int,y=int,width=int,scroll=int,lh=int}
 #include "ui_workspace/render/private/ui_render/embed_navigation.hats"
-fun select_child(f: !Font,r: !Rend,parent: !Doc,node: int,child: !Doc,anchor: !Buf,path: !Buf,
+fun select_child{nD1,tD1,nD2,tD2:nat}(f: !Font,r: !Rend,parent: !DocOf(nD1, tD1),node: int,child: !DocOf(nD2, tD2),anchor: !Buf,path: !Buf,
   box: EmbedHitBox,x: int,y: int,vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,extend: bool): bool = let
   val height=prepare_embed_hit_view(f,r,child,path,anchor,embed_scope(parent,node),box,vault,cache)
   val target=embedded_target(child,embed_scope(parent,node),anchor)
@@ -58,7 +58,7 @@ fun select_child(f: !Font,r: !Rend,parent: !Doc,node: int,child: !Doc,anchor: !B
     source=embedded_source_stamp(buf_cstr(path)),view=visual_layout_key(f,child,embed_text_width(f,r,box.width),ViewRead),
     link=link}
 in if target.found then selection_install(cache,info,path,extend) else false end
-fun select_path(f: !Font,r: !Rend,parent: !Doc,node: int,anchor: !Buf,path: !Buf,box: EmbedHitBox,
+fun select_path{nD1,tD1:nat}(f: !Font,r: !Rend,parent: !DocOf(nD1, tD1),node: int,anchor: !Buf,path: !Buf,box: EmbedHitBox,
   x: int,y: int,vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,extend: bool): bool = let
   val stamp=embedded_source_stamp(buf_cstr(path)) val level=iadd(doc_embed_level(parent),1)
 in if not(stamp.file.exists) orelse igt(level,MAX_EMBED_DEPTH) then false else let
@@ -66,7 +66,7 @@ in if not(stamp.file.exists) orelse igt(level,MAX_EMBED_DEPTH) then false else l
     val selected=if loaded then select_child(f,r,parent,node,child,anchor,path,box,x,y,vault,cache,scratch,extend) else false
     val ()=if loaded then save_embed_cache(cache,path,stamp,child,box.width,box.lh) else doc_free(child)
   in selected end end
-fun select_document(f: !Font,r: !Rend,parent: !Doc,x: int,y: int,ox: int,width: int,scroll: int,lh: int,
+fun select_document{nD1,tD1:nat}(f: !Font,r: !Rend,parent: !DocOf(nD1, tD1),x: int,y: int,ox: int,width: int,scroll: int,lh: int,
   vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,extend: bool): bool = let
   val hit=node_covering(parent,y,UI_TOPBAR_HEIGHT,scroll,0,~1)
   val node=selection_node(cache,parent,hit,extend)
@@ -94,7 +94,7 @@ implement draw_embed_selection(f,r,cache,parent,node,child,colx,oy,scroll,lh,ph,
       orelse info.child <> doc_identity(child) orelse ine(info.childVersion,doc_parse_generation(child))
       orelse not(cache_view_source_active(cache,info.source)) then ()
     else visual_draw_band(f,r,child,imin(info.anchor,info.caret),imax(info.anchor,info.caret),colx,oy,scroll,lh,ph,0,lh,col_sel(),scratch)
-fun copy_projected(child: !Doc,info: EmbeddedSelection,destination: &Buf >> _): bool =
+fun copy_projected{nD1,tD1:nat}(child: !DocOf(nD1, tD1),info: EmbeddedSelection,destination: &Buf >> _): bool =
   if info.child <> doc_identity(child) orelse ine(info.childVersion,doc_parse_generation(child)) then false else let
     val rows=visual_projection_make(child,info.view)
     val+ VisualRows(text,map,lines,data,n,key,plans)=rows

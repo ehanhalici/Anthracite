@@ -1,12 +1,12 @@
 (* Over 2^28 words the bottom index is not built; doc_visual_node_bottom then reports None_vt. *)
 fun visual_index_capacity(rows: VisualRows): VisualRows = rows
 (* Node i of nn lands at word b + i; the table was grown to 4(b+nn) bytes first, so each store is proven. *)
-fun visual_prefix{c,b,n,i:nat | 4*(b+n) <= c; i <= n} .<n-i>. (d: !Doc,data: !BufN(c),nn: int(n),base: int(b),i: int(i),previous: int): void =
+fun visual_prefix{nD1,tD1:nat}{c,b,n,i:nat | 4*(b+n) <= c; i <= n} .<n-i>. (d: !DocOf(nD1, tD1),data: !BufN(c),nn: int(n),base: int(b),i: int(i),previous: int): void =
   if i < nn then let
     val bottom=imax(previous,iadd(doc_node_y(d,i),doc_node_height(d,i)))
     val ()=bufn_set32(data,base+i,bottom)
   in visual_prefix(d,data,nn,base,i+1,bottom) end else ()
-fun visual_prefix_open(d: !Doc,data: &Buf >> Buf,rows: int): void = let
+fun visual_prefix_open{nD1,tD1:nat}(d: !DocOf(nD1, tD1),data: &Buf >> Buf,rows: int): void = let
   val [nn:int] nn=airlock_nat(doc_nnodes(d))
   val [b:int] b=airlock_nat(imul(rows,VISUAL_ROW_WORDS))
   val ()=buf_index_var(data)
@@ -14,13 +14,13 @@ fun visual_prefix_open(d: !Doc,data: &Buf >> Buf,rows: int): void = let
   val ()=visual_prefix(d,data,nn,b,0,0)
   val ()=bufn_set_len(data,4*(b+nn))
 in buf_unindex_var(data) end
-fun visual_index(d: !Doc,rows: VisualRows): VisualRows = let val+ VisualRows(t,m,l,data,n,k,plans)=rows
+fun visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1),rows: VisualRows): VisualRows = let val+ VisualRows(t,m,l,data,n,k,plans)=rows
   val words=iadd(imul(n,VISUAL_ROW_WORDS),doc_nnodes(d))
 in if igt(words,268435455) then visual_index_capacity(rows) else let
   val+ ~VisualRows(t,m,l,old,n,k,plans)=rows var data: Buf=old
   val ()=visual_prefix_open(d,data,n)
 in VisualRows(t,m,l,data,n,k,plans) end end
-fun visual_reindex(d: !Doc,state: Option_vt(VisualRows)): Option_vt(VisualRows) = case+ state of
+fun visual_reindex{nD1,tD1:nat}(d: !DocOf(nD1, tD1),state: Option_vt(VisualRows)): Option_vt(VisualRows) = case+ state of
   | ~None_vt() => None_vt() | ~Some_vt(rows) => Some_vt(visual_index(d,rows))
 implement doc_visual_index(d) = let val state=doc_visual_take(d)
   val () = performance_note(PERF_VISUAL_INDEX_BUILDS, 1)

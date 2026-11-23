@@ -1,4 +1,4 @@
-fun node_covering_impl(d: !Doc, y: int, oy: int, scroll: int, i: int, best: int): int = let
+fun node_covering_impl{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: int, i: int, best: int): int = let
   val si = airlock_int(i)
   val sn = airlock_int(doc_nnodes(d))
 in
@@ -7,7 +7,7 @@ end
 
 implement node_covering(d, y, oy, scroll, i, best) = node_covering_impl(d, y, oy, scroll, i, best)
 
-fun click_place(f: !Font, r: !Rend, d: !Doc, x: int, rst: int, ren: int, colx: int, scratch: &Buf >> _, keep: Toggle): void = let
+fun click_place{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), x: int, rst: int, ren: int, colx: int, scratch: &Buf >> _, keep: Toggle): void = let
   val pfx = row_quote_prefix(d, rst)
   val p_rst = iadd(rst, pfx)
   val p_ren = imax(p_rst, ren)
@@ -23,7 +23,7 @@ in
   if is_on(keep) then doc_set_caret_extend(d, i0) else doc_set_caret_move(d, i0)
 end
 
-fun clicked_source_row(d: !Doc,line: int,docy: int,lh: int): @(int,int) = let
+fun clicked_source_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1),line: int,docy: int,lh: int): @(int,int) = let
   val start=doc_line_start(d,line)
   val finish=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_len(d)
   val width=doc_get_wrap(d)
@@ -32,7 +32,7 @@ fun clicked_source_row(d: !Doc,line: int,docy: int,lh: int): @(int,int) = let
   val row_finish=if width > 0 then doc_advance_cps(d,row_start,finish,width) else finish
 in @(row_start,row_finish) end
 
-fun click_doc(f: !Font, r: !Rend, d: !Doc, x: int, y: int, ox: int, pw: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _): void = let
+fun click_doc{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), x: int, y: int, ox: int, pw: int, oy: int, scroll: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _): void = let
   val docy = iadd(isub(y, oy), scroll)
   val line = imax(0, line_at_y_fast(d, docy, lh))
   val colx = editor_colx(f, r, ox, pw)
@@ -53,7 +53,7 @@ in
   else ()
 end
 
-fun click_if(f: !Font, r: !Rend, doc: !Doc, x: int, y: int, ox: int, oy: int, pw: int, sc: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, go: Toggle): void =
+fun click_if{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1), x: int, y: int, ox: int, oy: int, pw: int, sc: int, lh: int, scratch: &Buf >> _, keep: Toggle, hitk: &NodeKind >> _, hiti: &int >> _, go: Toggle): void =
   if is_on(go) then click_doc(f, r, doc, x, y, ox, pw, oy, sc, lh, scratch, keep, hitk, hiti) else buffer_preserve(scratch)
 
 fun click_stop{k:nat}(rest: TabList(k), scratch: &Buf >> _): TabList(k) = let

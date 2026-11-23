@@ -12,7 +12,7 @@ end
 
 (* Climbs parent links; a parent always precedes its child in node order
    (doc_node_add rejects a later parent), so the index i falls each step. *)
-fun find_task_node_up {i:nat} .<i>. (d: !Doc, i: int(i)): int =
+fun find_task_node_up{nD1,tD1:nat} {i:nat} .<i>. (d: !DocOf(nD1, tD1), i: int(i)): int =
   if is_kind(doc_node_kind(d, i), KTask) then i
   else let
     val [p:int] p = airlock_int(doc_node_parent(d, i))
@@ -20,10 +20,10 @@ fun find_task_node_up {i:nat} .<i>. (d: !Doc, i: int(i)): int =
     if p >= 0 then (if p < i then find_task_node_up(d, p) else ~1) else ~1
   end
 
-fun find_task_node(d: !Doc, i: int, n: int): int =
+fun find_task_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, n: int): int =
   if i < 0 orelse i >= n then ~1 else find_task_node_up(d, airlock_nat(i))
 
-fun toggle_fold_at(d: !Doc, off: int): void = let
+fun toggle_fold_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void = let
   val () = if fold_has(d, off) then fold_del(d, off) else fold_add(d, off)
   val () = d_bump_ver(d)
 in
@@ -48,8 +48,8 @@ in
   end
 end
 
-fun deep_toggle_one {r,nreg:int | r <= nreg} .<nreg-r>. (
-  d: !Doc, r: int(r), nreg: int(nreg), owner_l: int, fend_l: int, target_coll: int
+fun deep_toggle_one{nD1,tD1:nat} {r,nreg:int | r <= nreg} .<nreg-r>. (
+  d: !DocOf(nD1, tD1), r: int(r), nreg: int(nreg), owner_l: int, fend_l: int, target_coll: int
 ): void =
   if r >= nreg then ()
   else (
@@ -64,7 +64,7 @@ fun deep_toggle_one {r,nreg:int | r <= nreg} .<nreg-r>. (
     | ~None_vt() => ()
   )
 
-fun toggle_region_subtree(d: !Doc, reg: int): void =
+fun toggle_region_subtree{nD1,tD1:nat}(d: !DocOf(nD1, tD1), reg: int): void =
   if reg < 0 then ()
   else (
     case+ doc_region_row(d, reg) of
@@ -84,19 +84,19 @@ implement doc_toggle_deep(d, i0) =
   if i0 < 0 orelse i0 >= d_nnodes(d) then ()
   else toggle_region_subtree(d, doc_line_region(d, doc_line_of(d, doc_node_start(d, i0))))
 
-fun task_box_find_left {k:nat} .<k>. (left: int(k), d: !Doc, st: int, en: int, p: int): int =
+fun task_box_find_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), st: int, en: int, p: int): int =
   if left = 0 then ~1 else (
     if ige(p, en) orelse ige(iadd(p, 2), d_len(d)) then ~1
-    else if ieq(doc_byte(d, p), CHAR_LBRACKET) andalso ieq(doc_byte(d, iadd(p, 2)), CHAR_RBRACKET) then iadd(p, 1)
+    else if ieq(doc_peek(d, p), CHAR_LBRACKET) andalso ieq(doc_peek(d, iadd(p, 2)), CHAR_RBRACKET) then iadd(p, 1)
     else task_box_find_left(left - 1, d, st, en, iadd(p, 1))
   )
 
-fun task_box_find(d: !Doc, st: int, en: int, p: int): int = task_box_find_left(airlock_nat(imax(0, isub(en, p))), d, st, en, p)
+fun task_box_find{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, p: int): int = task_box_find_left(airlock_nat(imax(0, isub(en, p))), d, st, en, p)
 
 fun task_next_state(cur: int): int =
   task_mark_byte(task_next_mark(task_mark_of(cur)))
 
-fun replace_task_mark(d: !Doc, pos: int, nxt: int): void = let
+fun replace_task_mark(d: &Doc >> Doc, pos: int, nxt: int): void = let
   var nb = buf_make(REPLACE_TASK_MARK_BUFFER_INITIAL_BYTES)
   val () = buf_push(nb, nxt)
   val () = doc_set_caret_move(d, pos)
@@ -119,7 +119,7 @@ in
     val pos = task_box_find(d, st, en, st)
   in
     if pos < 0 then ()
-    else replace_task_mark(d, pos, task_next_state(doc_byte(d, pos)))
+    else let val cur = doc_peek(d, pos) in replace_task_mark(d, pos, task_next_state(cur)) end
   end
 end
 
@@ -141,7 +141,7 @@ implement readable_col_w(avail, lh) =
 implement readable_col_x(pane, avail, lh) =
   iadd(pane, idiv(isub(avail, readable_col_w(avail, lh)), 2))
 
-fun has_kind_left {k:nat} .<k>. (left: int(k), d: !Doc, k: NodeKind, i: int): int =
+fun has_kind_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), k: NodeKind, i: int): int =
   if left = 0 then 0 else (
     if ige(i, d_nnodes(d)) then 0
     else let
@@ -157,12 +157,12 @@ fun has_kind_left {k:nat} .<k>. (left: int(k), d: !Doc, k: NodeKind, i: int): in
     end
   )
 
-fun has_kind(d: !Doc, k: NodeKind, i: int): int = has_kind_left(airlock_nat(imax(0, isub(d_nnodes(d), i))), d, k, i)
+fun has_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), k: NodeKind, i: int): int = has_kind_left(airlock_nat(imax(0, isub(d_nnodes(d), i))), d, k, i)
 
-fun put_str(d: !Doc, s: string): void =
+fun put_str(d: &Doc >> Doc, s: string): void =
   doc_insert(d, c_str_ptr(s), c_strlen(s))
 
-fun fill_paras_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): void =
+fun fill_paras_left {k:nat} .<k>. (left: int(k), d: &Doc >> Doc, i: int): void =
   if left = 0 then () else (
     if ige(i, 100) then ()
     else let
@@ -172,26 +172,26 @@ fun fill_paras_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): void =
     end
   )
 
-fun fill_paras(d: !Doc, i: int): void = fill_paras_left(airlock_nat(imax(0, isub(100, i))), d, i)
+fun fill_paras(d: &Doc >> Doc, i: int): void = fill_paras_left(airlock_nat(imax(0, isub(100, i))), d, i)
 
-fun first_heading_left {k:nat} .<k>. (left: int(k), d: !Doc, i: int): int =
+fun first_heading_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int): int =
   if left = 0 then ~1 else (
     if ige(i, doc_nnodes(d)) then ~1
     else if is_kind(doc_node_kind(d, i), KH1) then i
     else first_heading_left(left - 1, d, iadd(i, 1))
   )
 
-fun first_heading(d: !Doc, i: int): int = first_heading_left(airlock_nat(imax(0, isub(doc_nnodes(d), i))), d, i)
+fun first_heading{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int = first_heading_left(airlock_nat(imax(0, isub(doc_nnodes(d), i))), d, i)
 
-fun selftest_gap_check(d: !Doc): int = let
+fun selftest_gap_check(d: &Doc >> Doc): int = let
   val () = put_str(d, "ab")
   val () = doc_left_move(d)
   val () = doc_backspace(d)
 in
-  (if ieq(doc_len(d), 1) andalso ieq(doc_byte(d, 0), 98) andalso ieq(doc_caret(d), 0) then 1 else 0)
+  (if ieq(doc_len(d), 1) andalso ieq(doc_peek(d, 0), 98) andalso ieq(doc_caret(d), 0) then 1 else 0)
 end
 
-fun selftest_fill_markdown(d: !Doc): void = let
+fun selftest_fill_markdown(d: &Doc >> Doc): void = let
   val () = doc_right_move(d)
   val () = put_str(d, "\n# Baslik\n\n- madde\n- [ ] gorev\n- [x] bitti\n\n> alinti\n\n```\nkod\n```\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n[[Sayfa|ad]] ![[Resim.png]] #etiket/alt ==vurgu== $x$ $$y$$\n\n[^1]: not\n")
   val () = put_str(d, "[[Sayfa#b]]\n")
