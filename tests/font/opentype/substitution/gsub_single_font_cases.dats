@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
@@ -41,10 +42,12 @@ fun rows {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,glyphs: int,oracle:
     val output=ot_fixture_read16(oracle,iadd(at,4))
     val error=lookup(b,info,glyphs,index,input,output)
   in rows(n-1,b,info,glyphs,oracle,iadd(i,1),iadd(total,error)) end
+fun oracle_rows(count: int,b: !Buf,info: OtLayoutInfo,glyphs: int,reference: !Buf): int = case+ nat_ix(count) of
+  | ~Some_vt(n) => rows(n,b,info,glyphs,reference,0,0) | ~None_vt() => 1
 fun oracle(b: !Buf,info: OtLayoutInfo,glyphs: int,font: SingleTestFont): int = let
   val reference=single_font_oracle(font)
   val count=ot_fixture_read16(reference,0)
-  val errors=rows(airlock_nat(count),b,info,glyphs,reference,0,0)
+  val errors=oracle_rows(count,b,info,glyphs,reference)
   val ()=buf_free(reference)
   val ()=println!("event=gsub_single_font oracle_rows=",count," oracle_errors=",errors)
 in errors end

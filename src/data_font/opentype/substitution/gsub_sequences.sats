@@ -4,7 +4,8 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 fun gsub_sequences_parse{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)): GsubSequencesRead(kind)
 fun gsub_sequences_query{kind:int}(b: !Buf,table: !GsubSequences(kind),glyph: int): GsubSequenceView
-fun gsub_sequence_glyph{n,i:nat | i < n}(b: !Buf,view: GsubSequenceViewOf(n),index: int(i)): int
+(* A glyph ID is 0..65535; ~1 only when the read itself falls outside the font buffer. *)
+fun gsub_sequence_glyph{n,i:nat | i < n}(b: !Buf,view: GsubSequenceViewOf(n),index: int(i)): [r:int | r >= ~1; r <= 65535] int(r)
 (* Feature values choose a 1-based alternate, zero disables selection. *)
 fun gsub_alternate_select(b: !Buf,table: !GsubSequences(3),glyph: int,choice: int): GsubSingleResult
 fun gsub_sequences_dispose{kind:int}(table: GsubSequences(kind)): void

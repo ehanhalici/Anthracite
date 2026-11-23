@@ -15,8 +15,11 @@ implement gsub_sequences_query_info(b,info,glyph) = let
   val index=ot_coverage_index(b,info.coverage,glyph)
 in if not(index.found) then @{matched=false,span= @{offset=0,length=0},count=0}
   else let val child=gsub_sequence_child(b,info,index.index)
-    val count=airlock_nat(ot_u16(b,child.span,0)) in
-    @{matched=true,span=child.span,count=count} end end
+    val count=airlock_int(ot_u16(b,child.span,0)) in
+    (* A validated table never reaches the negative branch; it is a logged defensive miss. *)
+    if count < 0 then let val ()=println!("event=sequence_query status=rejected reason=negative_count")
+      in @{matched=false,span= @{offset=0,length=0},count=0} end
+    else @{matched=true,span=child.span,count=count} end end
 implement gsub_sequences_query(b,table,glyph) = let val+ GsubSequences(info)=table in
   gsub_sequences_query_info(b,info,glyph) end
 implement gsub_sequence_glyph(b,view,index) = ot_u16(b,view.span,iadd(2,imul(index,2)))

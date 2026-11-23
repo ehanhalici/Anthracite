@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "os/fs.sats"
@@ -33,7 +34,8 @@ fun payload{kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GsubSequenceDomain(k
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
     val v=gsub_sequences_query(b,t,input)
     val errors: int=if not(v.matched) orelse ine(v.count,count) then 1
-      else view_glyphs(airlock_nat(count),b,v,oracle,at,0,0)
+      else (case+ nat_ix(count) of
+        | ~Some_vt(n) => view_glyphs(n,b,v,oracle,at,0,0) | ~None_vt() => 1)
     val ()=gsub_sequences_dispose(t)
   in errors end
 fun payload_of(b: !Buf,s: OtSpan,glyphs: int,raw: int,oracle: !Buf,at: int,input: int,count: int): int = case+ raw of
