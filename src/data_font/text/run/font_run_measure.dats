@@ -6,6 +6,7 @@ staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
+staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/text/run/font_run.sats"
 typedef RunBounds = @{x=llint,y=llint,minX=llint,maxX=llint,minY=llint,maxY=llint}
 fun bounded(low: llint,high: llint): bool = low >= ~2147483648LL andalso high <= 2147483647LL
@@ -25,4 +26,6 @@ fun sum{n:nat} .<n>. (left: int(n),p: !GlyphPositioned(1),node: int,b: RunBounds
   in case+ v.kind of | GlyphMissing() => @{status=FontRunGraph(),xAdvance=0,yAdvance=0,drawn=0}
     | GlyphPresent() => sum(left-1,p,v.links.next,advance(b,v.position)) end
 implement font_run_measure(p) = let val meta=glyph_position_meta(p)
-in sum(airlock_nat(meta.live),p,meta.head,@{x=0LL,y=0LL,minX=0LL,maxX=0LL,minY=0LL,maxY=0LL}) end
+  val live=airlock_int(meta.live)
+in if live >= 0 then sum(live,p,meta.head,@{x=0LL,y=0LL,minX=0LL,maxX=0LL,minY=0LL,maxY=0LL})
+  else let val ()=glyph_position_live_log("font_run_measure") in @{status=FontRunGraph(),xAdvance=0,yAdvance=0,drawn=0} end end

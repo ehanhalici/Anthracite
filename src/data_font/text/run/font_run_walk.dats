@@ -9,6 +9,7 @@ staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
+staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/private/font_run_work.sats"
 fun raster(f: !Font,r: !Rend,face: FontGlyphFace,view: GlyphView,scale: GlyphScale,origin: FontRunPen,
@@ -23,4 +24,6 @@ fun walk{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !GlyphPositioned(1),bin
   in case+ step.status of | FontRunReady() => walk(left-1,f,r,p,binding,d,scale,x,y,color,v.links.next,font_run_next(d,pen,v.position),next)
     | FontRunFace() => next | FontRunScale() => next | FontRunOverflow() => next | FontRunRaster() => next | FontRunGraph() => next end
 implement font_run_walk(f,r,p,binding,x,y,c,extent) = let val meta=glyph_position_meta(p) and d=glyph_position_direction(p)
-in walk(airlock_nat(meta.live),f,r,p,binding,d,glyph_position_scale(p),x,y,c,meta.head,font_run_initial(d,extent),extent) end
+  val live=airlock_int(meta.live)
+in if live >= 0 then walk(live,f,r,p,binding,d,glyph_position_scale(p),x,y,c,meta.head,font_run_initial(d,extent),extent)
+  else let val ()=glyph_position_live_log("font_run_walk") in @{status=FontRunGraph(),xAdvance=extent.xAdvance,yAdvance=extent.yAdvance,drawn=extent.drawn} end end
