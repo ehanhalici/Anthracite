@@ -111,14 +111,15 @@ implement buf_len(b) =
       fold@(b); k
     end
 
+(* seen_*: the definition of the explicit "result deliberately not used" marker; nothing to decide. *)
 implement seen_int(x) =
   if x >= 0 then () else ()
 
-implement seen_uint(x) =
-  seen_int(anth_u2i(x))
+(* marker definition *) implement seen_uint(x) =
+  (* forwards to seen_int: the same marker, no result *) seen_int(anth_u2i(x))
 
-implement seen_buf(b) =
-  seen_int(buf_len(b))
+(* marker definition *) implement seen_buf(b) =
+  (* forwards the length to seen_int: the same marker, no result *) seen_int(buf_len(b))
 
 (* The length never exceeds the capacity (it is stored as an int(m) with
    m <= n), so bufn_len hands that bound to its callers. A dynamic length is
