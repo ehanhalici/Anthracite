@@ -34,7 +34,7 @@ fun round_trip_ok(): bool = let
   var b = buf_make(8) val () = buf_push(b, 65) val () = buf_push(b, 66)
   val owned: Buf = b val [k:int] n = buf_index_open(owned)
   val same = ieq(bufn_len(n), 2) andalso ieq(first_byte(n), 65)
-  val back = buf_index_close(n) val second = buf_get(back, 1) val () = buf_free(back)
+  val back = buf_index_close(n) val second = buf_peek(back, 1) val () = buf_free(back)
 in same andalso ieq(second, 66) end
 
 implement main0() = let

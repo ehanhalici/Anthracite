@@ -27,10 +27,9 @@ fun payload(b: !Buf,s: OtSpan,glyphs: int,oracle: !Buf,at: int): int =
     val expected=ot_fixture_read16(oracle,iadd(at,2))
     val vn=bufn_make(airlock_pos(imax(imul(size,4),1)))
     val ()=input(airlock_nat(size),vn,oracle,iadd(at,6),0)
-    val v=buf_index_close(vn)
-    val r=gsub_ligatures_match(b,t,v,size,0)
+    val r=gsub_ligatures_match(b,t,vn,size,0)
     val ok=r.matched andalso ieq(r.glyph,expected) andalso ieq(r.components,size)
-    val ()=buf_free(v) and ()=gsub_ligatures_dispose(t)
+    val ()=bufn_free(vn) and ()=gsub_ligatures_dispose(t)
   in if ok then 0 else 1 end
 fun lookup(b: !Buf,info: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int): int = let
   val index=ot_fixture_read16(oracle,at)

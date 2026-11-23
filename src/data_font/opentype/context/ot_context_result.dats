@@ -15,11 +15,6 @@ implement ot_context_missing(domain) =
   @{domain=domain,matched=false,inputCount=0,actions= @{offset=0,length=0},actionCount=0,rule=0}
 implement ot_context_result(domain,p,rule) = @{domain=domain,matched=true,inputCount=p.inputCount,
   actions= @{offset=iadd(p.span.offset,p.actionsAt),length=imul(p.actionCount,4)},actionCount=p.actionCount,rule=rule}
-implement ot_context_pattern_fits(p,count,start) =
-  ige(start,p.backCount) andalso ile(p.inputCount,isub(count,start))
-    andalso ile(p.lookCount,isub(isub(count,start),p.inputCount))
-implement ot_context_pattern_fits_input(p,count,start,inputLimit) =
-  ile(p.inputCount,inputLimit) andalso ot_context_pattern_fits(p,count,start)
 implement ot_context_action(b,result,index) = let
   val at=imul(airlock_below(index,airlock_pos(result.actionCount)),4)
 in @{domain=result.domain,position=ot_u16(b,result.actions,at),lookup=ot_u16(b,result.actions,iadd(at,2))} end

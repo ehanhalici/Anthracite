@@ -11,11 +11,13 @@ staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_font/sfnt/sfnt.sats"
 
-implement sfnt_be16(b,p) = iadd(imul(buf_get(b,p),256),buf_get(b,iadd(p,1)))
+fun join16(hi: int, lo: int): int = if ilt(hi,0) then ~1 else if ilt(lo,0) then ~1 else iadd(imul(hi,256),lo)
+implement sfnt_be16(b,p) = join16(buf_peek(b,p),buf_peek(b,iadd(p,1)))
 implement sfnt_signed16(b,p) = let val v = sfnt_be16(b,p) in
-  if ige(v,WORD16_SIGN_BIT) then isub(v,WORD16_MODULUS) else v end
+  if ilt(v,0) then SFNT_ABSENT16 else if ige(v,WORD16_SIGN_BIT) then isub(v,WORD16_MODULUS) else v end
+fun join32(hi: int, lo: int): int = if ilt(lo,0) then ~1 else iadd(imul(hi,WORD16_MODULUS),lo)
 implement sfnt_be32(b,p) = let val hi = sfnt_be16(b,p) in
-  if igt(hi,32767) then ~1 else iadd(imul(hi,WORD16_MODULUS),sfnt_be16(b,iadd(p,2))) end
+  if ilt(hi,0) then ~1 else if igt(hi,32767) then ~1 else join32(hi,sfnt_be16(b,iadd(p,2))) end
 
 implement sfnt_contains(span,p,n) =
   ige(p,0) andalso ige(n,0) andalso ile(p,span.length)

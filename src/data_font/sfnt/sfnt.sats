@@ -47,7 +47,11 @@ datavtype SfntLoaded = LoadedSfnt of SfntFace | RejectedSfnt of SfntError
 typedef GlyphMetrics = @{advance=int, bearing=int}
 
 (* Byte readers require an already checked containing span. The unsigned
-   32-bit reader rejects values beyond the supported signed offset domain. *)
+   32-bit reader rejects values beyond the supported signed offset domain.
+   A read that is not inside the file is reported, never read: sfnt_be16 and
+   sfnt_be32 answer ~1 (like the 32-bit domain rejection) and sfnt_signed16
+   answers SFNT_ABSENT16, which no 16-bit value equals. *)
+macdef SFNT_ABSENT16 = ~32769
 fun sfnt_be16(b: !Buf, offset: int): int
 fun sfnt_signed16(b: !Buf, offset: int): int
 fun sfnt_be32(b: !Buf, offset: int): int
