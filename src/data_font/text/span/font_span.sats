@@ -12,8 +12,10 @@ typedef FontSpanOptions = @{primary=int,fallback=int,scale=NativeShapeScale}
 fun font_span_make(f: !Font,assets: !NativeTextAssets,source: !Buf,length: int,options: FontSpanOptions): FontSpanRead
 fun font_span_from_analysis(f: !Font,assets: !NativeTextAssets,analysis: NativeTextAnalysis,
   length: int,options: FontSpanOptions): FontSpanRead
-fun font_span_width{n:nat}(layout: !FontSpanLayoutOf(n)): int
-fun font_span_direction{n:nat}(layout: !FontSpanLayoutOf(n)): int
+(* Total advance in 26.6 units, never negative (a layout with a negative total is rejected when built). *)
+fun font_span_width{n:nat}(layout: !FontSpanLayoutOf(n)): [w:nat] int(w)
+(* Paragraph base direction: 0 = left-to-right, 1 = right-to-left. *)
+fun font_span_direction{n:nat}(layout: !FontSpanLayoutOf(n)): [d:int | d >= 0; d <= 1] int(d)
 fun font_span_draw{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n),x: double,baseline: double,color: uint): FontRunStatus
 fun font_span_dispose{n:nat}(layout: FontSpanLayoutOf(n)): void
 fun font_span_check{n:nat}(f: !Font,layout: !FontSpanLayoutOf(n)): FontRunStatus

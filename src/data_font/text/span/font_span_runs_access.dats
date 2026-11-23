@@ -1,6 +1,7 @@
 #include "data_font/text/span/font_span_internal.hats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
+staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 (* Each run slot is installed once; a second install replaces (and disposes) the old run and reports false. *)
 fun install(slot: &FontSpanSlot >> _,run: FontNativeRun): bool = case+ slot of
@@ -55,7 +56,9 @@ fun advances_walk{c,d,L,n:nat | L+1 <= c; 4*L+4 <= d} .<n>. (left: int(n),p: !Gl
 fun advances_slot{c,d,L:nat | L+1 <= c; 4*L+4 <= d}(slot: !FontSpanSlot,flags: !BufN(c),advances: !BufN(d),length: int(L)): void = case+ slot of
   | None_vt() => () | Some_vt(run) => let val+ FontNativeRun(p,token)=run
     val meta=glyph_position_meta(p)
-  in advances_walk(airlock_nat(meta.live),p,meta.head,flags,advances,length) end
+    val live=airlock_int(meta.live)
+  in if live >= 0 then advances_walk(live,p,meta.head,flags,advances,length)
+    else glyph_position_live_log("font_span_runs_advances") end
 implement font_span_runs_advances(runs,index,flags,advances,length) = let val+ @FontSpanRuns(pf,gc | p,n)=runs
   val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(index))
   val ()=advances_slot(!cell,flags,advances,length)

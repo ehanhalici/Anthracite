@@ -25,8 +25,10 @@ fun items{k,c:nat} .<k>. (left: int(k),f: !Font,assets: !NativeTextAssets,a: !Na
   if left = 0 then true else let
     val finish=native_text_item_finish(a,start)
     val initial: PartitionPrevious= @{started=false,candidate=SpanMissingCandidate()}
-    val ok=clusters(airlock_nat(imax(0,isub(finish,start))),f,assets,a,cuts,start,finish,initial)
-  in if not(ok) then false else if ile(finish,start) then false else let val step=airlock_pos(isub(finish,start)) in
-    if step < left then items(left-step,f,assets,a,cuts,finish) else true end end
+    val width=airlock_int(isub(finish,start))
+    val ok=if width >= 0 then clusters(width,f,assets,a,cuts,start,finish,initial)
+      else let val ()=println! ("event=font_span_partition_mark status=rejected reason=item_ends_before_start") in false end
+  in if ok then (if ile(finish,start) then false else let val step=airlock_pos(isub(finish,start)) in
+    if step < left then items(left-step,f,assets,a,cuts,finish) else true end) else false end
 implement font_span_partition_mark(f,assets,a,cuts) =
-  items(airlock_nat(imax(0,native_text_analysis_count(a))),f,assets,a,cuts,0)
+  items(native_text_analysis_count(a),f,assets,a,cuts,0)
