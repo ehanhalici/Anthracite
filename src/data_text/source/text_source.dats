@@ -21,9 +21,10 @@ end
 
 implement text_file_read(path) = let
   val size = fs_size(path)
-  val fd = if ige(size, 0) then fs_open_read(path) else ~1
 in
-  if ilt(fd, 0) then TextFileError(fd) else read_owned(fd, size)
+  if ilt(size, 0) then TextFileError(size) else let
+    val fd = fs_open_read(path)
+  in if ilt(fd, 0) then TextFileError(fd) else read_owned(fd, size) end
 end
 
 fun find_byte {n,p:nat} .<n>. (n: int(n), b: !Buf, p: int(p), ch: int): [q:int | p <= q; q <= p+n] int(q) =
@@ -31,9 +32,11 @@ fun find_byte {n,p:nat} .<n>. (n: int(n), b: !Buf, p: int(p), ch: int): [q:int |
 
 implement text_line_span(b, p, endpos) = find_byte(endpos - p, b, p, 10)
 
+(* A negative start or end enters indexed code once, by the test below: p0 < 0 is rejected visibly, a start past the end is an empty range. *)
 implement text_find_byte(b, p, endpos, value) = let
-  val len = airlock_nat(imax(0, endpos)) val p0 = airlock_nat(imax(0, p))
-in if p0 <= len then find_byte(len - p0, b, p0, value) else p end
+  val [e:int] len = airlock_int(endpos) val [s:int] p0 = airlock_int(p)
+in if p0 >= 0 then (if p0 <= len then find_byte(len - p0, b, p0, value) else p)
+  else let val () = println!("event=text_source status=rejected reason=negative_position") in p end end
 
 implement text_line_end(b, p, endpos) = text_find_byte(b, p, endpos, 10)
 
@@ -45,26 +48,29 @@ fun skip_blank {n,p:nat} .<n>. (n: int(n), b: !Buf, p: int(p)): [q:int | p <= q;
 implement text_skip_span(b, p, endpos) = skip_blank(endpos - p, b, p)
 
 implement text_skip_space(b, p, endpos) = let
-  val len = airlock_nat(imax(0, endpos)) val p0 = airlock_nat(imax(0, p))
-in if p0 <= len then skip_blank(len - p0, b, p0) else p end
+  val [e:int] len = airlock_int(endpos) val [s:int] p0 = airlock_int(p)
+in if p0 >= 0 then (if p0 <= len then skip_blank(len - p0, b, p0) else p)
+  else let val () = println!("event=text_source status=rejected reason=negative_position") in p end end
 
-fun hex_digit(c: int): int =
-  if ige(c, 48) andalso ile(c, 57) then isub(c, 48)
-  else if ige(c, 65) andalso ile(c, 70) then isub(c, 55)
-  else if ige(c, 97) andalso ile(c, 102) then isub(c, 87) else ~1
+(* A byte that is no hex digit gives ~1; every digit is within 0..15. *)
+fun hex_digit {c:int} (c: int(c)): [d:int | ~1 <= d; d <= 15] int(d) =
+  if c < 48 then ~1 else if c <= 57 then c - 48
+  else if c < 65 then ~1 else if c <= 70 then c - 55
+  else if c < 97 then ~1 else if c <= 102 then c - 87 else ~1
 
-fun hex_run {n,p:nat} .<n>. (n: int(n), b: !Buf, p: int(p), value: int): [q:int | p <= q; q <= p+n] @(int, int(q)) =
-  if n = 0 then @(value, p) else let val digit = hex_digit(buf_peek(b, p)) in
-    if ilt(digit, 0) then @(value, p)
-    else if igt(value, 134217727) then @(~1, p)
-    else hex_run(n - 1, b, p + 1, iadd(imul(value, 16), digit))
+fun hex_run {n,p,v:nat} .<n>. (n: int(n), b: !Buf, p: int(p), value: int(v)): [q:int | p <= q; q <= p+n] @([r:int | ~1 <= r] int(r), int(q)) =
+  if n = 0 then @(value, p) else let val digit = hex_digit(airlock_int(buf_peek(b, p))) in
+    if digit < 0 then @(value, p)
+    else if value > 134217727 then @(~1, p)
+    else hex_run(n - 1, b, p + 1, value * 16 + digit)
   end
 
 implement text_hex_span(b, p, endpos) = hex_run(endpos - p, b, p, 0)
 
 implement text_hex(b, p, endpos) = let
-  val len = airlock_nat(imax(0, endpos)) val p0 = airlock_nat(imax(0, p))
-in if p0 <= len then let val r = hex_run(len - p0, b, p0, 0) val () = p := r.1 in r.0 end else 0 end
+  val [e:int] len = airlock_int(endpos) val [s:int] p0 = airlock_int(p)
+in if p0 >= 0 then (if p0 <= len then let val r = hex_run(len - p0, b, p0, 0) val () = p := r.1 in r.0 end else 0)
+  else let val () = println!("event=text_source status=rejected reason=negative_position") in 0 end end
 
 fun token_matches {n:nat} .<n>. (
   n: int(n), b: !Buf, p: int, token: string, at: int
@@ -78,9 +84,11 @@ fun token_delimiter(c: int): bool =
 
 implement text_token_is(b, start, endpos, token) = let
   val size = c_strlen(token)
+  val [n:int] n = airlock_int(size)
   val finish = iadd(start, size)
 in
   if igt(finish, endpos) then false
   else if ilt(finish, endpos) andalso not(token_delimiter(buf_peek(b, finish))) then false
-  else token_matches(airlock_nat(size), b, start, token, 0)
+  else if n >= 0 then token_matches(n, b, start, token, 0)
+  else let val () = println!("event=text_source status=rejected reason=negative_token_length") in false end
 end
