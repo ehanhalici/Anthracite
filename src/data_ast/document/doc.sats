@@ -159,15 +159,16 @@ fun doc_page_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
-fun doc_slice{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: ptr, cap: int): int
-fun doc_slice_buf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: !Buf, cap: int): int
+(* The bytes copied (0 for an empty range or a capacity below one). *)
+fun doc_slice{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: ptr, cap: int): [n:nat] int(n)
+fun doc_slice_buf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: !Buf, cap: int): [n:nat] int(n)
 fun doc_text{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _): void
 fun doc_load(d: &Doc >> Doc, path: string): bool
 fun doc_load_checked(d: &Doc >> Doc, path: string): bool
 fun doc_save{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): int
 fun doc_save_vfs{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): int
 fun doc_save_physical{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): int
-fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
 fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
 fun doc_line_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
 fun doc_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): int
@@ -176,7 +177,7 @@ fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, until: lint): voi
 fun doc_set_flash_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, start: int, finish: int, until: lint): void
 fun doc_get_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), now: lint): int
 fun doc_get_flash_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), now: lint, out_st: &int >> _, out_en: &int >> _): int
-fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
+fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
 (* The counts as static indices: the node count n and the text length t. *)
 fun doc_node_count{n,t:nat}(d: !DocOf(n, t)): int(n)
 fun doc_text_len{n,t:nat}(d: !DocOf(n, t)): int(t)

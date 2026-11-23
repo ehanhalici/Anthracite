@@ -83,7 +83,9 @@ implement doc_compute_foldability(d) = let
   val nn = doc_node_count(d)
   var cursor: int = 0
   val () = clear_flags_left(d, nn, 0)
-  val () = stamp_regions_with_fuel(airlock_nat(imax(0, nreg)), d, 0, nn, cursor, ~1, ~1)
+  val [nr:int] nr = airlock_int(nreg)
+  val () = if nr >= 0 then stamp_regions_with_fuel(nr, d, 0, nn, cursor, ~1, ~1)
+    else println!("event=fold_regions status=rejected reason=negative_count count=", nreg)
   val () = sync_nodes_hidden_left(d, 0, nn)
 in
 end

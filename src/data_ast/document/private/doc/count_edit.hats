@@ -63,9 +63,9 @@ fun lines_apply_splice{n,t:nat}{e:nat | e <= t}{a:nat}(
   val deleted = isub(tail, keep)
   val new_n = isub(iadd(old_n, added), deleted)
   var new_b = buf_make(imax(4096, imul(iadd(new_n, 4), 4)))
-  val () = copy_keep_lines_left(airlock_nat(imax(0, isub(keep, 0))), d, new_b, 0, keep)
-  val after_nl = scan_add_edit_nls_left(airlock_nat(imax(0, isub(en, at))), d, at, en, new_b, keep)
-  val () = copy_tail_shifted_left(airlock_nat(imax(0, isub(old_n, tail))), d, tail, old_n, new_b, after_nl, delta)
+  val () = copy_keep_lines_left(walk_left(0, keep), d, new_b, 0, keep)
+  val after_nl = scan_add_edit_nls_left(walk_left(at, en), d, at, en, new_b, keep)
+  val () = copy_tail_shifted_left(walk_left(tail, old_n), d, tail, old_n, new_b, after_nl, delta)
   val () = d_lines_replace(d, new_b)
 in
   d_set_nlines(d, new_n)
@@ -76,14 +76,14 @@ fun lines_apply_range{n,t:nat}{e:nat | e <= t}{a:nat}(
 ): void = let
   val delta = isub(newlen, oldlen)
   val l0 = doc_line_of(d, at)
-  val keep = find_keep_lines_left(airlock_nat(imax(0, isub(old_n, l0))), d, at, l0, old_n)
+  val keep = find_keep_lines_left(walk_left(l0, old_n), d, at, l0, old_n)
   val max_del = iadd(at, oldlen)
-  val tail = find_tail_line_left(airlock_nat(imax(0, isub(old_n, keep))), d, max_del, keep, old_n)
-  val added = count_edit_nls_left(airlock_nat(imax(0, isub(en, at))), d, at, en, 0)
+  val tail = find_tail_line_left(walk_left(keep, old_n), d, max_del, keep, old_n)
+  val added = count_edit_nls_left(walk_left(at, en), d, at, en, 0)
   val deleted = isub(tail, keep)
 in
   if ieq(deleted, 0) andalso ieq(added, 0) then (
-    if ine(delta, 0) then shift_lines_inplace_left(airlock_nat(imax(0, isub(old_n, tail))), d, tail, old_n, delta)
+    if ine(delta, 0) then shift_lines_inplace_left(walk_left(tail, old_n), d, tail, old_n, delta)
     else ()
   ) else lines_apply_splice(d, keep, tail, old_n, added, delta, at, en)
 end

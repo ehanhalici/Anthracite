@@ -24,10 +24,17 @@ end
 fun gap_put{nn,tt:nat}(d: &DocOf(nn, tt) >> Doc, src: !Buf, n0: int): void =
   case+ d of
   | @DOC(s) => let
-      val [k:int] k = airlock_nat(n0)
-      val () = gap_insert(s.gap, src, k)
+      val [k:int] k = airlock_int(n0)
     in
-      fold@(d)
+      if k >= 0 then let
+        val () = gap_insert(s.gap, src, k)
+      in
+        fold@(d)
+      end else let
+        val () = println!("event=gap_put status=rejected reason=negative_length length=", n0)
+      in
+        fold@(d)
+      end
     end
 
 fun sel_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: &int >> _, b: &int >> _): void = let
@@ -104,14 +111,17 @@ in
   end
 end
 
+(* The bytes copied: none for an empty range or a capacity below one. *)
 implement doc_slice(d, a0, b0, dst, cap) = let
   val len = d_len(d)
   val a = if a0 < 0 then 0 else a0
   val b = if b0 > len then len else b0
-  val n = if igt(isub(b, a), cap) then cap else isub(b, a)
-  val () = if igt(n, 0) then doc_slice_calc(d, a, n, dst, cap) else ()
+  val [n:int] n = airlock_int(if igt(isub(b, a), cap) then cap else isub(b, a))
 in
-  n
+  if n > 0 then let
+    val () = doc_slice_calc(d, a, n, dst, cap)
+  in n end
+  else 0
 end
 
 implement doc_slice_buf(d, a, b, dst, cap) =
@@ -119,15 +129,14 @@ implement doc_slice_buf(d, a, b, dst, cap) =
 
 (* The NUL terminator at byte n of the n+1 bytes just resized: the capacity is
    restated as a static index (a no-op after the resize). *)
-fun text_terminate{c:nat}(dst: &BufN(c) >> BufN(c2), n: int): #[c2:nat] void = let
-  val k = airlock_nat(n)
+fun text_terminate{c,k:nat}(dst: &BufN(c) >> BufN(c2), k: int(k)): #[c2:nat] void = let
   val () = bufn_reserve(dst, k + 1)
 in
   bufn_set(dst, k, 0)
 end
 
 implement doc_text(d, dst) = let
-  val n = d_len(d)
+  val n = doc_text_len(d)
   val () = buf_resize(dst, iadd(n, 1))
   val lo = d_lo(d)
   val hi = d_hi(d)
@@ -138,7 +147,7 @@ implement doc_text(d, dst) = let
   val () = text_terminate(dst, n)
   val () = buf_unindex_var(dst)
 in
-  buf_extend(dst, airlock_nat(n))
+  buf_extend(dst, n)
 end
 
 fun doc_snapshot_curr{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf = let

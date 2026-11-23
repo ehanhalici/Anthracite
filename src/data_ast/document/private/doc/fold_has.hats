@@ -12,8 +12,7 @@ implement fold_has(d, off) =
 (* Append one fold offset. Entry k lives at word k (byte 4k), so the word index
    is len/4; the table is grown to hold it (no-op when it already does) and the
    store is proven. *)
-fun fold_put{c:nat}(folds: &BufN(c) >> BufN(c2), len: int, off: int): #[c2:nat] void = let
-  val k = airlock_nat(idiv(len, 4))
+fun fold_put{c,k:nat}(folds: &BufN(c) >> BufN(c2), k: int(k), off: int): #[c2:nat] void = let
   val () = bufn_reserve(folds, 4 * k + 4)
 in
   bufn_set32(folds, k, off)
@@ -23,10 +22,9 @@ implement fold_add(d, off) =
   if fold_has(d, off) then ()
   else case+ d of
   | @DOC(s) => let
-      val len = buf_len(s.folds)
-      val [k:int] k = airlock_nat(len)
       val () = buf_index_var(s.folds)
-      val () = fold_put(s.folds, len, off)
+      val [k:int] k = bufn_len(s.folds)
+      val () = fold_put(s.folds, k / 4, off)
       val () = bufn_reserve(s.folds, k + 4)
       val () = bufn_set_len(s.folds, k + 4)
       val () = buf_unindex_var(s.folds)

@@ -135,8 +135,8 @@ fun fold_dump_body{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): void = let
   val nlines = doc_nlines(d)
   val nnodes = d_nnodes(d)
   val () = println! ("=== FOLD DUMP: ", path, " lines=", nlines, " nodes=", nnodes, " ===")
-  val () = dump_lines_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
-  val () = test_toggles_left(airlock_nat(imax(0, isub(nlines, 0))), d, 0, nlines)
+  val () = dump_lines_left(nlines, d, 0, nlines)
+  val () = test_toggles_left(nlines, d, 0, nlines)
 in
   test_hierarchy(d)
 end

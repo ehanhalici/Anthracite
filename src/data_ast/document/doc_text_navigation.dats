@@ -35,19 +35,31 @@ fun count{n,t:nat}{l:nat | l <= t}{left:nat} .<left>. (left: int(left),d: !DocOf
     | ~None_vt() => total
     | ~Some_vt(p) => count(left-1,d,l,next(d,p,l),iadd(total,1))
   )
+(* The bytes left from start to the limit: a start past the limit leaves none, so
+   the walk ends where it stands (advance) or counts nothing (count). *)
+fun advance_to{n,t:nat}{l:nat | l <= t}(d: !DocOf(n, t),l: int(l),start: int,n: int): int = let
+  val left = airlock_int(isub(l,start))
+in
+  if left >= 0 then advance(left,d,l,start,n) else start
+end
+fun count_to{n,t:nat}{l:nat | l <= t}(d: !DocOf(n, t),l: int(l),start: int): int = let
+  val left = airlock_int(isub(l,start))
+in
+  if left >= 0 then count(left,d,l,start,0) else 0
+end
 implement doc_advance_cps(d,start,limit,n) = let
   val t = doc_text_len(d)
   val [l:int] l = airlock_int(limit)
 in
   if l < 0 then start
-  else if l > t then advance(airlock_nat(imax(0,isub(t,start))),d,t,start,n)
-  else advance(airlock_nat(imax(0,isub(l,start))),d,l,start,n)
+  else if l > t then advance_to(d,t,start,n)
+  else advance_to(d,l,start,n)
 end
 implement doc_codepoints(d,start,limit) = let
   val t = doc_text_len(d)
   val [l:int] l = airlock_int(limit)
 in
   if l < 0 then 0
-  else if l > t then count(airlock_nat(imax(0,isub(t,start))),d,t,start,0)
-  else count(airlock_nat(imax(0,isub(l,start))),d,l,start,0)
+  else if l > t then count_to(d,t,start)
+  else count_to(d,l,start)
 end

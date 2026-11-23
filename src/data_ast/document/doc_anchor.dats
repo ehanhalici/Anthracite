@@ -71,14 +71,20 @@ fun stack_top_open(stack: &Buf >> _): int = let
   val v = stack_top(stack)
   val () = buf_unindex_var(stack)
 in v end
+(* The stack length in bytes, as a natural number: read from the indexed view. *)
+fun stack_len(stack: &Buf >> _): [l:nat] int(l) = let
+  val ()=buf_index_var(stack)
+  val [l:int] l=bufn_len(stack)
+  val ()=buf_unindex_var(stack)
+in l end
 fun stack_trim{n,t:nat}{k:nat} .<k>. (left: int(k),d: !DocOf(n, t),nn: int(n),stack: &Buf >> _,point: int): void =
-  if left = 0 then () else let val length=airlock_nat(buf_len(stack))
+  if left = 0 then () else let val length=stack_len(stack)
   in if length < 4 then () else let val node=stack_top_open(stack)
     in case+ node_ix(nn,node) of
       | ~None_vt() => ()
       | ~Some_vt(i) => if ile(doc_node_end_at(d,i),point) then let val ()=buf_truncate(stack,length-4)
           in stack_trim(left-1,d,nn,stack,point) end else () end end
-fun stack_push(stack: &Buf >> _,node: int): void = let val length=airlock_nat(buf_len(stack))
+fun stack_push(stack: &Buf >> _,node: int): void = let val length=stack_len(stack)
   val ()=buf_index_var(stack)
   val ()=bufn_reserve(stack,length+4)
   val ()=bufn_set32(stack,length/4,node)
@@ -98,10 +104,15 @@ fun owner_advance{n,t:nat}{k:nat} .<k>. (left: int(k),d: !DocOf(n, t),nn: int(n)
     | ~Some_vt(node) =>
       if igt(doc_node_start_at(d,node),point) then () else let
         val ()=cursor := iadd(cursor,1)
-        val ()=stack_trim(airlock_nat(idiv(buf_len(stack),WORD32_BYTES)),d,nn,stack,doc_node_start_at(d,node))
+        val ()=stack_trim(stack_len(stack)/WORD32_BYTES,d,nn,stack,doc_node_start_at(d,node))
         val ()=if igt(block_rank(doc_node_kind_at(d,node)),0) then stack_push(stack,node) else ()
         val ()=paragraph_extend(d,node,run)
       in owner_advance(left-1,d,nn,stack,cursor,point,run) end)
+(* The nodes not yet visited are nn - cursor; a cursor at or past the table has
+   none left. *)
+fun owner_advance_from{n,t:nat}(d: !DocOf(n, t),nn: int(n),stack: &Buf >> _,cursor: &int >> _,point: int,run: &ParagraphRun >> _): void = let
+  val left=airlock_int(isub(nn,cursor))
+in if left > 0 then owner_advance(left,d,nn,stack,cursor,point,run) else () end
 (* Walk the n stack words: word i < n is proven (4*n <= c is checked once in
    owner_choose_open). A stored node that is not in the table is ~2 (no owner). *)
 fun owner_choose{n,t:nat}{c,k:nat | 4*k <= c}{i:nat | i <= k} .<k-i>. (d: !DocOf(n, t),nn: int(n),stack: !BufN(c),count: int(k),marker: int,i: int(i),best: int,rank: int): int =
@@ -129,8 +140,8 @@ in case+ text_ix(tl+1,marker) of
     | ~Some_vt(s) => let
       val content=trim_end(m,d,start,m)
       val point=if igt(content,start) then marker else isub(trim_end(s,d,0,s),1)
-      val ()=owner_advance(airlock_nat(imax(0,isub(doc_nnodes(d),cursor))),d,nn,stack,cursor,point,run)
-      val ()=stack_trim(airlock_nat(idiv(buf_len(stack),WORD32_BYTES)),d,nn,stack,point)
+      val ()=owner_advance_from(d,nn,stack,cursor,point,run)
+      val ()=stack_trim(stack_len(stack)/WORD32_BYTES,d,nn,stack,point)
       val node=owner_choose_open(d,nn,stack,marker)
       val fallback=if ige(point,0) then doc_line_start(d,doc_line_of(d,point)) else start
     in if ilt(node,0) then @{found=ine(node,~2),start=fallback,finish=finish,marker=marker}
@@ -148,8 +159,9 @@ fun put_entry{c,a:nat | 4*a + 24 <= c}(index: !BufN(c),at: int(a),entry: AnchorE
   val ()=bufn_set32(index,at+ANCHOR_TARGET_FINISH,entry.target.finish)
 in bufn_set32(index,at+ANCHOR_MARKER,entry.target.marker) end
 fun append_entry(index: &Buf >> _,entry: AnchorEntry): void = let
-  val length=buf_len(index) val at=airlock_nat(idiv(length,WORD32_BYTES))
   val ()=buf_index_var(index)
+  val [l:int] l=bufn_len(index)
+  val at=l/WORD32_BYTES
   val ()=bufn_reserve(index,4*at+24)
   val ()=put_entry(index,at,entry)
   val ()=bufn_set_len(index,4*at+24)
@@ -174,10 +186,10 @@ fun heading_entries{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),nn: int(n)
   in heading_entries(d,nn,tl,index,i+1) end
 fun index_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: &Buf >> _): void =
   if igt(buf_len(index),0) then () else let
-    val ()=buf_extend(index,airlock_nat(imul(ANCHOR_INDEX_HEADER_WORDS,WORD32_BYTES)))
+    val ()=buf_extend(index,ANCHOR_INDEX_HEADER_WORDS*WORD32_BYTES)
     var stack=buf_make(0) var cursor: int=0
     var run: ParagraphRun= @{parent= ~2,start=0,finish=0,line= ~2}
-    val ()=block_entries(airlock_nat(doc_nlines(d)),d,index,stack,cursor,0,run)
+    val ()=block_entries(doc_nlines(d),d,index,stack,cursor,0,run)
     val ()=buf_free(stack)
   in heading_entries(d,doc_node_count(d),doc_text_len(d),index,0) end
 (* The label occupies l bytes of the anchor text at offset o (o + l <= its length m);
@@ -203,9 +215,14 @@ fun index_find{nD1,tD1:nat}{c,n,a,m,o:nat | 4*(1+6*n) <= c; m <= a; o <= m}{e:na
     val matches=ieq(entry_word(index,count,e,ANCHOR_KIND),kind) andalso label_matches(d,anchor,m,offset,start,finish)
   in if matches then @{found=true,start=entry_word(index,count,e,ANCHOR_TARGET_START),finish=entry_word(index,count,e,ANCHOR_TARGET_FINISH),marker=entry_word(index,count,e,ANCHOR_MARKER)}
     else index_find(d,index,count,anchor,m,offset,kind,e+1) end
+(* The entries behind the header word of an index of w words (none when the
+   header is absent). *)
+fun index_entries{w:nat}(w: int(w)): [c:nat] int(c) =
+  if w >= 1 then (w-1)/ANCHOR_ENTRY_WORDS else 0
 fun index_find_open{nD1,tD1:nat}{a,m,o:nat | m <= a; o <= m}(d: !DocOf(nD1, tD1),index: &Buf >> _,anchor: !BufN(a),m: int(m),offset: int(o),kind: int): AnchorTarget = let
-  val count=airlock_nat(idiv(isub(idiv(buf_len(index),WORD32_BYTES),ANCHOR_INDEX_HEADER_WORDS),ANCHOR_ENTRY_WORDS))
   val ()=buf_index_var(index)
+  val [l:int] l=bufn_len(index)
+  val count=index_entries(l/WORD32_BYTES)
   val ()=bufn_reserve(index,4*(1+6*count))
   val target=index_find(d,index,count,anchor,m,offset,kind,0)
   val ()=buf_unindex_var(index)

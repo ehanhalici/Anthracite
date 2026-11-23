@@ -42,21 +42,23 @@ fun d_hi{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
   case+ d of
   | @DOC(s) => let val n = gap_hi(s.gap) in fold@(d); n end
 
-fun d_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fun d_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int(tD1) =
   case+ d of
   | @DOC(s) => let val n = gap_len(s.gap) in fold@(d); n end
 fun d_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = document_field_get(d, DOC_FIELD_CARET)
 fun d_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = document_field_get(d, DOC_FIELD_ANCHOR)
 (* The counts are the logical lengths of their tables (see lines_buf_make). *)
-fun d_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fun d_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n) =
   case+ d of
   | @DOC(s) => let
-      val n = idiv(buf_len(s.lines), 4)
+      val () = buf_index_var(s.lines)
+      val [l:int] l = bufn_len(s.lines)
+      val () = buf_unindex_var(s.lines)
     in
-      fold@(d); n
+      fold@(d); l / 4
     end
 
-fun d_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fun d_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n) =
   case+ d of
   | @DOC(s) => let val n = nodes_count(s.nodes) in fold@(d); n end
 fun d_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = document_field_get(d, DOC_FIELD_SPAN)
@@ -83,6 +85,7 @@ fun d_set_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void =
 
 fun d_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void = document_field_set(d, DOC_FIELD_SPAN, v)
 
+(* doc_touch only borrows the owner: the length it reads carries no meaning. *)
 implement doc_touch(d) = seen_int(doc_text_len(d))
 implement doc_caret(d) = d_caret(d)
 implement doc_anchor(d) = d_anchor(d)
@@ -153,13 +156,22 @@ fun move_bytes_forward(b: !Buf, so: int, dst0: int, n: int): void =
 fun move_bytes_backward(b: !Buf, so: int, dst0: int, n: int): void =
   buf_move_within(b, dst0, so, n)
 
-(* Move the gap to the logical position at (clamped into the text). The text
-   length is kept, so the owner keeps its type. *)
+(* Move the gap to the logical position at (a position past the end is the end
+   of the text; a negative one moves nothing and is reported). The text length
+   is kept, so the owner keeps its type. *)
 fun gap_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int): void =
   case+ d of
   | @DOC(s) => let
       val len = gap_len(s.gap)
-      val () = gap_move_to(s.gap, clamp_le(len, airlock_nat(at)))
+      val [p:int] p = airlock_int(at)
     in
-      fold@(d)
+      if p >= 0 then let
+        val () = gap_move_to(s.gap, clamp_le(len, p))
+      in
+        fold@(d)
+      end else let
+        val () = println!("event=gap_move status=rejected reason=negative_position at=", at)
+      in
+        fold@(d)
+      end
     end

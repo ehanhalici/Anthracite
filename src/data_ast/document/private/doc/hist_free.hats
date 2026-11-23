@@ -1,11 +1,16 @@
 (* Store word i of an owned table: the table is grown to hold it first (the
-   capacity is then a static index), so the store is proven. *)
+   capacity is then a static index), so the store is proven. A negative index
+   stores nothing and is reported. *)
 fun word_store(b: &Buf >> _, i: int, v: int): void = let
-  val k = airlock_nat(i)
-  val () = buf_index_var(b)
-  val () = bufn_reserve(b, 4 * k + 4)
-  val () = bufn_set32(b, k, v)
-in buf_unindex_var(b) end
+  val k = airlock_int(i)
+in
+  if k >= 0 then let
+    val () = buf_index_var(b)
+    val () = bufn_reserve(b, 4 * k + 4)
+    val () = bufn_set32(b, k, v)
+  in buf_unindex_var(b) end
+  else println!("event=word_store status=rejected reason=negative_index index=", i)
+end
 
 fun hist_free_n {n:nat} .<n>. (h: HistN(n)): void =
   case+ h of
