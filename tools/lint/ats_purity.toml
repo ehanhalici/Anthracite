@@ -411,7 +411,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/opentype/position_lookup/ot_position_graph_parse.dats" = 1
 "src/data_font/opentype/position_lookup/ot_position_lookup_ingest.dats" = 1
 "src/data_font/opentype/reverse_lookup/ot_reverse_lookup_ingest.dats" = 1
-"src/data_font/opentype/sequence_lookup/ot_sequence_lookup_ingest.dats" = 1
 "src/data_font/opentype/shape/ot_shape_context.dats" = 2
 "src/data_font/opentype/shape/ot_shape_fill.dats" = 1
 "src/data_font/opentype/shape/ot_shape_measure.dats" = 1
