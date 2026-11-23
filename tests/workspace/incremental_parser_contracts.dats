@@ -21,23 +21,37 @@ fun fixture(index: int): string =
   else if ieq(index, 4) then "- first\n\n- second **strong**\n\ntext\n"
   else "# İ🙂\n\n```txt\nraw\n```\n\n# Son\n"
 
-fun field_equal{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int, field: int): bool = let
-  val actual = doc_get(a,index,field)
-  val expected = doc_get(b,index,field)
+fun field_equal(name: string, index: int, actual: int, expected: int): bool = let
   val ok = ieq(actual,expected)
-  val () = if ok then () else println!("event=field_mismatch node=",index," field=",field," actual=",actual," expected=",expected)
+  val () = if ok then () else println!("event=field_mismatch node=",index," field=",name," actual=",actual," expected=",expected)
 in ok end
 
-fun node_equal{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int): bool =
-  field_equal(a,b,index,NF_KIND) andalso field_equal(a,b,index,NF_START)
-  andalso field_equal(a,b,index,NF_END) andalso field_equal(a,b,index,NF_DEPTH)
-  andalso field_equal(a,b,index,NF_PARENT)
+fun node_pair_equal{nD1,tD1,nD2,tD2:nat}{ia,ib:nat | ia < nD1; ib < nD2}(
+  a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), ia: int(ia), ib: int(ib), index: int
+): bool =
+  field_equal("kind",index,kind_code(doc_node_kind_at(a,ia)),kind_code(doc_node_kind_at(b,ib)))
+  andalso field_equal("start",index,doc_node_start_at(a,ia),doc_node_start_at(b,ib))
+  andalso field_equal("end",index,doc_node_end_at(a,ia),doc_node_end_at(b,ib))
+  andalso field_equal("depth",index,doc_node_depth_at(a,ia),doc_node_depth_at(b,ib))
+  andalso field_equal("parent",index,doc_node_parent_at(a,ia),doc_node_parent_at(b,ib))
   (* Roots are traversed by SUBEND; NEXT_SIB is optional for parent=-1.
      Child sibling links, in contrast, are part of the traversal contract. *)
-  andalso (ilt(doc_node_parent(a,index),0) orelse field_equal(a,b,index,NF_NEXT_SIB))
-  andalso field_equal(a,b,index,NF_FIRST_CHILD) andalso field_equal(a,b,index,NF_SUBEND)
-  andalso field_equal(a,b,index,NF_CSTART) andalso field_equal(a,b,index,NF_CEND)
-  andalso field_equal(a,b,index,NF_AUX)
+  andalso (ilt(doc_node_parent_at(a,ia),0) orelse field_equal("next_sib",index,doc_node_next_sib_at(a,ia),doc_node_next_sib_at(b,ib)))
+  andalso field_equal("first_child",index,doc_node_first_child_at(a,ia),doc_node_first_child_at(b,ib))
+  andalso field_equal("subend",index,doc_node_subend_at(a,ia),doc_node_subend_at(b,ib))
+  andalso field_equal("cstart",index,doc_node_cstart_at(a,ia),doc_node_cstart_at(b,ib))
+  andalso field_equal("cend",index,doc_node_cend_at(a,ia),doc_node_cend_at(b,ib))
+  andalso field_equal("aux",index,doc_node_aux_at(a,ia),doc_node_aux_at(b,ib))
+
+(* A node index outside either table is a mismatch. *)
+fun node_equal{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int): bool =
+  case+ node_ix(doc_node_count(a), index) of
+  | ~None_vt() => false
+  | ~Some_vt(ia) => (
+      case+ node_ix(doc_node_count(b), index) of
+      | ~None_vt() => false
+      | ~Some_vt(ib) => node_pair_equal(a,b,ia,ib,index)
+    )
 
 fun nodes_equal{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n), a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int): bool =
   if left > 0 then node_equal(a,b,index) andalso nodes_equal(left-1,a,b,iadd(index,1)) else true

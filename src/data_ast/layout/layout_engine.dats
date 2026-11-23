@@ -19,7 +19,13 @@ fun line_source_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, wc: int): int 
   val st = doc_line_start(d, line)
   val en = if iadd(line, 1) < nlines then doc_line_start(d, iadd(line, 1)) else doc_len(d)
   val raw_len = isub(en, st)
-  val llen = (if igt(raw_len, 0) andalso ieq(doc_peek(d, isub(en, 1)), CHAR_LF) then isub(raw_len, 1) else raw_len) : int
+  val ends_lf =
+    if igt(raw_len, 0) then (
+      case+ text_ix(doc_text_len(d), isub(en, 1)) of
+      | ~Some_vt(p) => ieq(doc_byte_at(d, p), CHAR_LF)
+      | ~None_vt() => false
+    ) else false
+  val llen = (if ends_lf then isub(raw_len, 1) else raw_len) : int
   val cols = doc_codepoints(d, st, iadd(st, llen))
   val actual=doc_visual_line_rows(d,line)
 in if igt(actual,0) then actual else if wc > 0 andalso igt(cols,wc) then idiv(iadd(cols,isub(wc,1)),wc) else 1 end
@@ -32,45 +38,48 @@ fun line_heading_extra(k: NodeKind, lh: int): int =
   else if is_kind(k, KH5) then 8
   else 0
 
-(* left = nn - cur nodes remain; each step consumes one. *)
-fun advance_node_cursor_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), cur: int, nn: int, st: int
+(* The cursor walks forward over the n nodes: each step is a proven index. *)
+fun advance_node_cursor_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
+  d: !DocOf(n, t), n: int(n), i: int(i), st: int
 ): int =
-  if left = 0 then nn
-  else if doc_node_start(d, cur) < st then
-    advance_node_cursor_left(left - 1, d, iadd(cur, 1), nn, st)
-  else cur
+  if i >= n then n
+  else if doc_node_start_at(d, i) < st then advance_node_cursor_at(d, n, i + 1, st)
+  else i
 
-fun advance_node_cursor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cur: int, nn: int, st: int): int =
-  advance_node_cursor_left(airlock_nat(imax(0, isub(nn, cur))), d, cur, nn, st)
+fun advance_node_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, st: int): int =
+  case+ node_ix(n, cur) of
+  | ~None_vt() => n
+  | ~Some_vt(c) => advance_node_cursor_at(d, n, c, st)
 
-fun line_scan_extras_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), i: int, st: int, en: int, lh: int, is_read: int, acc_w: int, acc_h: int
+fun line_scan_extras_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
+  d: !DocOf(n, t), n: int(n), i: int(i), st: int, en: int, lh: int, is_read: int, acc_w: int, acc_h: int
 ): @(int, int) =
-  if left = 0 then @(acc_w, acc_h)
+  if i >= n then @(acc_w, acc_h)
   else let
-    val ns = doc_node_start(d, i)
+    val ns = doc_node_start_at(d, i)
   in
     if ns >= en then @(acc_w, acc_h)
     else let
-      val k = doc_node_kind(d, i)
-      val h = doc_node_height(d, i)
+      val k = doc_node_kind_at(d, i)
+      val h = doc_node_height_at(d, i)
       val is_widget = is_kind(k, KImage) orelse is_kind(k, KEmbed) orelse is_kind(k, KMathb)
       val wh = if is_kind(k, KMathb) andalso ieq(h, 0) then doc_math_block_height(lh) else h
-      val use_w = if is_off(doc_node_hidden(d, i)) andalso is_widget andalso igt(wh, acc_w) then wh else acc_w
+      val use_w = if is_off(doc_node_hidden_at(d, i)) andalso is_widget andalso igt(wh, acc_w) then wh else acc_w
       val ex = if ieq(is_read, 1) then line_heading_extra(k, lh) else 0
       val use_h = imax(acc_h, ex)
     in
-      line_scan_extras_left(left - 1, d, iadd(i, 1), st, en, lh, is_read, use_w, use_h)
+      line_scan_extras_at(d, n, i + 1, st, en, lh, is_read, use_w, use_h)
     end
   end
 
-fun line_scan_extras{nD1,tD1:nat}(
-  d: !DocOf(nD1, tD1), i: int, nn: int, st: int, en: int, lh: int, is_read: int
+fun line_scan_extras{n,t:nat}(
+  d: !DocOf(n, t), n: int(n), i: int, st: int, en: int, lh: int, is_read: int
 ): @(int, int) =
-  line_scan_extras_left(airlock_nat(imax(0, isub(nn, i))), d, i, st, en, lh, is_read, 0, 0)
+  case+ node_ix(n, i) of
+  | ~None_vt() => @(0, 0)
+  | ~Some_vt(c) => line_scan_extras_at(d, n, c, st, en, lh, is_read, 0, 0)
 
-fun line_calc_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, nn: int, lh: int, is_read: int, wc: int, cur: &int >> _): int = let
+fun line_calc_step{n,t:nat}(d: !DocOf(n, t), line: int, nn: int(n), lh: int, is_read: int, wc: int, cur: &int >> _): int = let
   val hid = doc_is_line_hidden(d, line)
 in
   if ieq(hid, 1) then 0
@@ -78,9 +87,9 @@ in
     val st = doc_line_start(d, line)
     val en = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
     val rows = line_source_rows(d, line, wc)
-    val () = cur := advance_node_cursor(d, cur, nn, st)
+    val () = cur := advance_node_cursor(d, nn, cur, st)
     val prev_line = (if doc_line_is_preview(d, is_read, line) then 1 else 0) : int
-    val @(extra, hpad) = line_scan_extras(d, cur, nn, st, en, lh, prev_line)
+    val @(extra, hpad) = line_scan_extras(d, nn, cur, st, en, lh, prev_line)
     val hk = if ieq(prev_line, 1) then doc_line_heading_kind(d, line) else KNone
     val @(snum, sden) = doc_heading_scale_of(hk)
   in
@@ -97,12 +106,12 @@ in
 end
 
 (* left = nlines - line lines remain; each step lays out one. *)
-fun assign_lines_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), lh: int, line: int, y: int, is_read: int, wc: int, cur: &int >> _
+fun assign_lines_left{n,t:nat} {k:nat} .<k>. (
+  left: int(k), d: !DocOf(n, t), lh: int, line: int, y: int, is_read: int, wc: int, cur: &int >> _
 ): int =
   if left = 0 then y
   else let
-    val step = line_calc_step(d, line, doc_nnodes(d), lh, is_read, wc, cur)
+    val step = line_calc_step(d, line, doc_node_count(d), lh, is_read, wc, cur)
     val () = doc_layout_store_line(d, line, y, step)
   in
     assign_lines_left(left - 1, d, lh, iadd(line, 1), iadd(y, step), is_read, wc, cur)
@@ -117,37 +126,34 @@ in
   assign_lines_from(d, lh, line, y, 0, 80, cur)
 end
 
-fun stamp_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1),i: int,k: NodeKind): void =
+fun stamp_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t),i: int(i),k: NodeKind): void =
   if not(doc_visual_active(d)) orelse is_inline(k) orelse is_kind(k,KImage) orelse is_kind(k,KEmbed)
     orelse is_kind(k,KMathb) then ()
   else let
-    val first=doc_line_of(d,doc_node_start(d,i))
-    val finish=doc_line_of(d,imax(doc_node_start(d,i),isub(doc_node_end(d,i),1)))
+    val first=doc_line_of(d,doc_node_start_at(d,i))
+    val finish=doc_line_of(d,imax(doc_node_start_at(d,i),isub(doc_node_end_at(d,i),1)))
     val height=isub(iadd(doc_line_y(d,finish),doc_line_step(d,finish)),doc_line_y(d,first))
-  in doc_set(d,i,NF_HEIGHT,imax(0,height)) end
+  in doc_layout_store_node_height(d,i,imax(0,height)) end
 
-fun stamp_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int,is_read: int,wc: int,i: int): int = let
-  val line=doc_line_of(d,doc_node_start(d,i)) val ly=doc_line_y(d,line) val k=doc_node_kind(d,i)
+fun stamp_y{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t),lh: int,is_read: int,wc: int,i: int(i)): int = let
+  val line=doc_line_of(d,doc_node_start_at(d,i)) val ly=doc_line_y(d,line) val k=doc_node_kind_at(d,i)
   val prev=doc_line_is_preview(d,is_read,line)
 in if (is_kind(k,KImage) orelse is_kind(k,KEmbed)) andalso not(prev) then
   iadd(ly,imul(line_source_rows(d,line,wc),lh)) else ly end
 
-(* left = nnodes - i nodes remain; each step stamps one. *)
-fun stamp_nodes_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), lh: int, is_read: int, wc: int, i: int
+(* Each step stamps one of the n nodes. *)
+fun stamp_nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
+  d: !DocOf(n, t), n: int(n), lh: int, is_read: int, wc: int, i: int(i)
 ): void =
-  if left = 0 then ()
+  if i >= n then ()
   else let
-    val k = doc_node_kind(d, i)
+    val k = doc_node_kind_at(d, i)
     val y=stamp_y(d,lh,is_read,wc,i)
     val () = doc_layout_store_node_y(d, i, y)
     val () = stamp_height(d,i,k)
   in
-    stamp_nodes_left(left - 1, d, lh, is_read, wc, iadd(i, 1))
+    stamp_nodes(d, n, lh, is_read, wc, i + 1)
   end
-
-fun stamp_nodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, is_read: int, wc: int, i: int): void =
-  stamp_nodes_left(airlock_nat(imax(0, isub(doc_nnodes(d), i))), d, lh, is_read, wc, i)
 
 (* left = nlines - i lines remain; each step fills one. *)
 fun plain_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, lh: int, wc: int): int = imul(line_source_rows(d,i,wc),lh)
@@ -175,7 +181,7 @@ in
     val () = doc_layout_ast_prepare(d, lh)
     var cur: int = 0
     val t = assign_lines_from(d, lh, 0, 0, is_read, wc, cur)
-    val () = stamp_nodes(d, lh, is_read, wc, 0)
+    val () = stamp_nodes(d, doc_node_count(d), lh, is_read, wc, 0)
   in
     t
   end
@@ -188,7 +194,7 @@ end
    line, and nodes reaching past the first changed line need recomputing. *)
 fun restep{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),lh: int,is_read: int,wc: int,line: int,last: int,cur: &int >> _): void =
   if fuel = 0 then () else if igt(line,last) then () else let
-    val step=line_calc_step(d,line,doc_nnodes(d),lh,is_read,wc,cur)
+    val step=line_calc_step(d,line,doc_node_count(d),lh,is_read,wc,cur)
     val ()=doc_layout_store_line(d,line,doc_line_y(d,line),step)
   in restep(fuel-1,d,lh,is_read,wc,iadd(line,1),last,cur) end
 fun reflow{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),line: int,y: int): int =
@@ -196,12 +202,12 @@ fun reflow{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),line: int
     val step=doc_line_step(d,line)
     val ()=doc_layout_store_line(d,line,y,step)
   in reflow(fuel-1,d,iadd(line,1),iadd(y,step)) end
-fun restamp{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),lh: int,is_read: int,wc: int,i: int,from: int): void =
-  if ige(i,doc_nnodes(d)) then () else if fuel = 0 then () else let
-    val ()=if igt(doc_node_end(d,i),from) then let
+fun restamp{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),n: int(n),lh: int,is_read: int,wc: int,i: int(i),from: int): void =
+  if i >= n then () else let
+    val ()=if igt(doc_node_end_at(d,i),from) then let
         val ()=doc_layout_store_node_y(d,i,stamp_y(d,lh,is_read,wc,i))
-      in stamp_height(d,i,doc_node_kind(d,i)) end else ()
-  in restamp(fuel-1,d,lh,is_read,wc,iadd(i,1),from) end
+      in stamp_height(d,i,doc_node_kind_at(d,i)) end else ()
+  in restamp(d,n,lh,is_read,wc,i+1,from) end
 fun doc_layout_update{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int,is_read: int,colw: int,first: int,last: int): int = let
   val wc=doc_wrap_cols(colw)
   val nlines=doc_nlines(d)
@@ -210,7 +216,7 @@ fun doc_layout_update{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int,is_read: int,colw
   val ()=restep(airlock_nat(iadd(imax(0,isub(b,a)),1)),d,lh,is_read,wc,a,b,cur)
   val start_y=if igt(a,0) then iadd(doc_line_y(d,isub(a,1)),doc_line_step(d,isub(a,1))) else 0
   val height=reflow(airlock_nat(iadd(imax(0,isub(nlines,a)),1)),d,a,start_y)
-  val ()=restamp(airlock_nat(doc_nnodes(d)),d,lh,is_read,wc,0,doc_line_start(d,a))
+  val ()=restamp(d,doc_node_count(d),lh,is_read,wc,0,doc_line_start(d,a))
 in height end
 
 implement doc_get_wrap(d) = let

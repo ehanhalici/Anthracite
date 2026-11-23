@@ -325,16 +325,18 @@ fun image_item_hit(s: &App_record, hit: DownHit, which: ImageItem): bool =
   | DownSidebar() => false | DownEditor() => false
 
 fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, dst: &Buf >> _): void =
-  if ige(ni, 0) then let
-    val st = doc_node_start(doc, ni)
-    val en = doc_node_end(doc, ni)
-    val () = buf_ensure(dst, iadd(isub(en, st), 2))
-    val cap = buf_cap(dst)
-    val n = doc_slice_buf(doc, st, en, dst, cap)
-    val fitted = buf_set_len_checked(dst, if n > 0 then n else 0)
-  in
-    if fitted then () else println!("event=copy_node_span status=failed reason=length_outside_capacity")
-  end else ()
+  case+ node_ix(doc_node_count(doc), ni) of
+  | ~None_vt() => ()
+  | ~Some_vt(k) => let
+      val st = doc_node_start_at(doc, k)
+      val en = doc_node_end_at(doc, k)
+      val () = buf_ensure(dst, iadd(isub(en, st), 2))
+      val cap = buf_cap(dst)
+      val n = doc_slice_buf(doc, st, en, dst, cap)
+      val fitted = buf_set_len_checked(dst, if n > 0 then n else 0)
+    in
+      if fitted then () else println!("event=copy_node_span status=failed reason=length_outside_capacity")
+    end
 
 fun copy_fallback_node_walk {n:nat} .<n>. (ts: !TabList(n), idx: int, ni: int, dst: &Buf >> _): void =
   case+ ts of

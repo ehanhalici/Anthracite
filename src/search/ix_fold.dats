@@ -76,23 +76,27 @@ in
   ) else (push_raw(dst, omap, orig, b0); p + 1)
 end
 
-fun step_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): int = let
-  val b0 = doc_peek(d, p)
+fun step_doc{n,t:nat}{p,en:nat | p < en; en <= t}(
+  d: !DocOf(n, t), p: int(p), en: int(en), dst: &Buf >> _, omap: &Buf >> _
+): [q:nat | p < q; q <= en] int(q) = let
+  val b0 = doc_byte_at(d, p)
 in
   if ige(b0, 65) andalso ile(b0, 90) then let
     val () = push_cp(dst, omap, p, iadd(b0, 32))
   in
-    iadd(p, 1)
-  end else if ige(b0, 192) andalso ile(b0, 223) andalso ilt(iadd(p, 1), en) then let
-    val b1 = doc_peek(d, iadd(p, 1))
-  in
-    if ige(b1, 128) andalso ile(b1, 191) then let
-      val cp = decode_utf8_2(b0, b1)
-      val () = push_cp(dst, omap, p, fold_cp_2(cp))
+    p + 1
+  end else if ige(b0, 192) andalso ile(b0, 223) then (
+    if p + 1 < en then let
+      val b1 = doc_byte_at(d, p + 1)
     in
-      iadd(p, 2)
-    end else (push_raw(dst, omap, p, b0); iadd(p, 1))
-  end else (push_raw(dst, omap, p, b0); iadd(p, 1))
+      if ige(b1, 128) andalso ile(b1, 191) then let
+        val cp = decode_utf8_2(b0, b1)
+        val () = push_cp(dst, omap, p, fold_cp_2(cp))
+      in
+        p + 2
+      end else (push_raw(dst, omap, p, b0); p + 1)
+    end else (push_raw(dst, omap, p, b0); p + 1)
+  ) else (push_raw(dst, omap, p, b0); p + 1)
 end
 
 (* left bounds the bytes still to fold (en - p); every step consumes at least one. *)
@@ -104,12 +108,14 @@ fun fold_loop_copy{c,p,en:nat | p <= en; en <= c} .<en-p>. (src: !BufN(c), base:
     fold_loop_copy(src, base, nxt, en, dst, omap)
   end else ()
 
-fun fold_loop_doc_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, en: int, dst: &Buf >> _, omap: &Buf >> _): void =
-  if left = 0 then ()
-  else if ilt(p, en) then let
+(* The bytes [p, en) of the text (en <= t); every step consumes at least one. *)
+fun fold_loop_doc{n,t:nat}{p,en:nat | p <= en; en <= t} .<en-p>. (
+  d: !DocOf(n, t), p: int(p), en: int(en), dst: &Buf >> _, omap: &Buf >> _
+): void =
+  if p < en then let
     val nxt = step_doc(d, p, en, dst, omap)
   in
-    fold_loop_doc_left(left - 1, d, nxt, en, dst, omap)
+    fold_loop_doc(d, nxt, en, dst, omap)
   end else ()
 
 (* The owned copy holds bufn_len bytes inside its capacity (proven by the type). *)
@@ -143,8 +149,14 @@ implement fold_range_doc(d, st, en, dst, omap) = let
     val () = buf_ensure(omap, oneed)
   in
   end else ()
+  val t = doc_text_len(d)
+  val [s:int] s = airlock_int(st)
+  val [e:int] e = airlock_int(en)
 in
-  fold_loop_doc_left(airlock_nat(imax(0, isub(en, st))), d, st, en, dst, omap)
+  if s < 0 then ()
+  else if e > t then (if s >= t then () else fold_loop_doc(d, s, t, dst, omap))
+  else if s >= e then ()
+  else fold_loop_doc(d, s, e, dst, omap)
 end
 
 implement fold_range_bufn(src, st, en, dst, omap) = let

@@ -93,34 +93,49 @@ fun exact_row{L,s,e:nat | s <= e; e <= L} .<e-s>. (
           end
         end
       end
-fun span_left(stop: int,p: int): [k:nat] int(k) = airlock_nat(imax(0,isub(stop,p)))
 fun is_specialized_block(k: NodeKind): bool =
   is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KCode)
   orelse is_kind(k, KTable) orelse is_kind(k, KTableRow) orelse is_kind(k, KTableCell)
 
-fun advance_wrap_cursor{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n), d: !DocOf(nD1, tD1), cur: int, nn: int, pos: int): int =
-  if fuel = 0 then cur
-  else if cur >= nn then nn
-  else if doc_node_end(d, cur) <= pos orelse not(is_specialized_block(doc_node_kind(d, cur))) then
-    advance_wrap_cursor(fuel - 1, d, iadd(cur, 1), nn, pos)
-  else cur
+fun advance_wrap_cursor_at{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i), pos: int): int =
+  if i >= n then n
+  else if doc_node_end_at(d, i) <= pos orelse not(is_specialized_block(doc_node_kind_at(d, i))) then
+    advance_wrap_cursor_at(d, n, i + 1, pos)
+  else i
 
-fun block_kind_at{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n), d: !DocOf(nD1, tD1), pos: int, i: int, nn: int, best_k: NodeKind): NodeKind =
-  if fuel = 0 then best_k
-  else if i >= nn then best_k
+(* The cursor cur is a stored int: parsed once before the walk. *)
+fun advance_wrap_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, pos: int): int =
+  case+ node_ix(n, cur) of
+  | ~None_vt() => n
+  | ~Some_vt(c) => advance_wrap_cursor_at(d, n, c, pos)
+
+fun block_kind_at{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), pos: int, i: int(i), best_k: NodeKind): NodeKind =
+  if i >= n then best_k
   else let
-    val st = doc_node_start(d, i)
+    val st = doc_node_start_at(d, i)
   in
     if st > pos then best_k
     else let
-      val en = doc_node_end(d, i)
+      val en = doc_node_end_at(d, i)
       val covers = ilt(pos, en)
-      val k = doc_node_kind(d, i)
+      val k = doc_node_kind_at(d, i)
       val new_k = if covers andalso is_specialized_block(k) then k else best_k
     in
-      block_kind_at(fuel - 1, d, pos, iadd(i, 1), nn, new_k)
+      block_kind_at(d, n, pos, i + 1, new_k)
     end
   end
+
+fun block_kind_from{n,t:nat}(d: !DocOf(n, t), n: int(n), pos: int, cur: int): NodeKind =
+  case+ node_ix(n, cur) of
+  | ~None_vt() => KNone
+  | ~Some_vt(c) => block_kind_at(d, n, pos, c, KNone)
+
+(* Whether the byte just before the end position `stop` is v (false when that
+   position is not in the text). *)
+fun byte_before_is{n,t:nat}(d: !DocOf(n, t), stop: int, v: int): bool =
+  case+ text_ix(doc_text_len(d), isub(stop, 1)) of
+  | ~None_vt() => false
+  | ~Some_vt(p) => ieq(doc_byte_at(d, p), v)
 
 fun line_target_width_kind(k: NodeKind, default_w: int): int =
   if is_kind(k, KQuote) orelse is_kind(k, KCallout) then imax(32, isub(default_w, 24))
@@ -234,16 +249,16 @@ in stored end
 implement visual_wrap_line_input(d,rows,line,cur) = let
   val st=doc_line_start(d,line)
   val raw=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_len(d)
-  val en0=if igt(raw,st) andalso ieq(doc_peek(d,isub(raw,1)),CHAR_LF) then isub(raw,1) else raw
-  val en=if igt(en0,st) andalso ieq(doc_peek(d,isub(en0,1)),CHAR_CR) then isub(en0,1) else en0
+  val en0=if igt(raw,st) andalso byte_before_is(d,raw,CHAR_LF) then isub(raw,1) else raw
+  val en=if igt(en0,st) andalso byte_before_is(d,en0,CHAR_CR) then isub(en0,1) else en0
   val @(ok_a,a0)=visual_rows_offset(rows,st) val @(ok_b,b0)=visual_rows_offset(rows,en)
   (* A source position outside the projection map is reported as mapped=false; a, b are then 0. *)
   val mapped=ok_a andalso ok_b
   val a=(if mapped then a0 else 0) val b=(if mapped then b0 else 0)
   val+ VisualRows(text,map,lines,data,count,key,plans)=rows
-  val nn = doc_nnodes(d)
-  val () = cur := advance_wrap_cursor(span_left(nn, cur), d, cur, nn, st)
-  val k = block_kind_at(span_left(nn, cur), d, st, cur, nn, KNone)
+  val nn = doc_node_count(d)
+  val () = cur := advance_wrap_cursor(d, nn, cur, st)
+  val k = block_kind_from(d, nn, st, cur)
   val in_scope=ilt(st,key.sourceFinish) andalso igt(raw,key.sourceStart)
 in @{line=line,a=a,b=imax(a,b),target=line_target_width_kind(k,key.width),style=line_row_style(d,key,line),
     shaped=mapped andalso igt(b,a) andalso in_scope,mapped=mapped} end
@@ -312,6 +327,16 @@ in rows := VisualRows(t,m,l,data,iadd(n,count),k,plans) end
 fun within_budget(deadline: lint,wrapped: int): bool =
   ieq(wrapped,0) orelse deadline = 0L orelse mono_ns() < deadline
 
+(* Whether the old rows hold a placeholder for the line; a line outside the old tables is
+   reported and not chosen (it is copied, never shaped). *)
+fun old_line_pending(old_lines: &Buf >> _,old_data: &Buf >> _,old_n: int,line: int): bool =
+  case+ visual_lines_pending(old_lines,old_data,old_n,line) of
+  | LinePending() => true
+  | LineSettled() => false
+  | LineOutsideTable() => let
+      val ()=println!("event=visual_pending status=failed reason=line_outside_table line=",line)
+    in false end
+
 fun forget_plans_once(rows: !VisualRows,wrapped: int): void =
   if igt(wrapped,0) then () else let val+ VisualRows(t,m,l,data,count,key,plans)=rows
   in visual_plans_forget_from(plans,count) end
@@ -329,7 +354,7 @@ fun splice{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(n
   cur: &int >> _,scratch: &Buf >> _,wrapped: VisualWrapped,full: bool): VisualWrapped =
   if left = 0 then let val ()=close_lines(rows,line) in wrapped end else let
     val chosen=not(full) andalso ige(line,range.first) andalso ile(line,range.last)
-      andalso visual_lines_pending(old_lines,old_data,old_n,line) andalso within_budget(deadline,wrapped.count)
+      andalso old_line_pending(old_lines,old_data,old_n,line) andalso within_budget(deadline,wrapped.count)
     val stored=splice_line(f,r,d,rows,old_lines,old_data,line,chosen,cur,scratch,wrapped)
     val ()=if stored then () else rows_full()
     val next: VisualWrapped=if chosen then
@@ -337,8 +362,16 @@ fun splice{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(n
       else wrapped
   in splice(left-1,f,r,d,rows,old_lines,old_data,old_n,iadd(line,1),range,deadline,cur,scratch,next,full orelse not(stored)) end
 
+(* A line outside the tables stops the scan: it reports the event and answers "no pending line". *)
 fun has_pending_in{n:nat} .<n>. (left: int(n),rows: !VisualRows,line: int): bool =
-  if left = 0 then false else visual_rows_line_pending(rows,line) orelse has_pending_in(left-1,rows,iadd(line,1))
+  if left = 0 then false else (
+    case+ visual_rows_line_pending(rows,line) of
+    | LinePending() => true
+    | LineSettled() => has_pending_in(left-1,rows,iadd(line,1))
+    | LineOutsideTable() => let
+        val ()=println!("event=visual_pending status=failed reason=line_outside_table line=",line)
+      in false end
+  )
 
 implement visual_wrap_lines(f,r,d,rows,range,deadline) = let
   val nlines=doc_nlines(d)
@@ -486,7 +519,7 @@ in rows := VisualRows(t,m,l,data,iadd(n,rowcount),k,plans) end
 fun apply_lines{n:nat} .<n>. (left: int(n),rows: &VisualRows >> VisualRows,old_lines: &Buf >> _,old_data: &Buf >> _,old_n: int,
   shaped: !VisualShaped,line: int,wrapped: VisualWrapped): VisualWrapped =
   if left = 0 then let val ()=close_lines(rows,line) in wrapped end else let
-    val chosen=visual_lines_pending(old_lines,old_data,old_n,line) andalso shaped_has(shaped,line)
+    val chosen=old_line_pending(old_lines,old_data,old_n,line) andalso shaped_has(shaped,line)
     val ()=if chosen then let val ()=forget_plans_once(rows,wrapped.count) in take_shaped(rows,shaped,line) end
       else copy_line(rows,old_lines,old_data,line)
     val next: VisualWrapped=if chosen then

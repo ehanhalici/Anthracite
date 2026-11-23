@@ -122,14 +122,15 @@ fun search{n:nat} .<n>. (left: int(n),rows: !VisualRows,x: int,lo: int,hi: int):
 (* false: there is no row to find (an empty table). *)
 implement visual_rows_find(rows,offset) = let val+ VisualRows(t,m,l,d,n,k,plans)=rows
 in if ile(n,0) then @(false,0) else search(airlock_nat(n),rows,offset,0,n) end
-(* A line outside the line table is not pending (there is no placeholder row to report). *)
-fun line_is_pending{cl,cd:nat}(l: !BufN(cl),d: !BufN(cd),n: int,line: int): bool = let
+(* A line outside the line table, or whose first row is outside the row data, is
+   reported as LineOutsideTable: the caller owns the miss. *)
+fun line_is_pending{cl,cd:nat}(l: !BufN(cl),d: !BufN(cd),n: int,line: int): LinePending = let
   val @(ok0,first)=word_at(l,line)
   val @(ok1,next)=word_at(l,iadd(line,1))
-in if not(ok0 andalso ok1) then false else if ilt(first,n) andalso ilt(first,next) then let
+in if not(ok0 andalso ok1) then LineOutsideTable() else if ilt(first,n) andalso ilt(first,next) then let
     val @(okw,w)=word_at(d,iadd(imul(first,VISUAL_ROW_WORDS),VISUAL_ROW_WIDTH))
-  in okw andalso ieq(w,VISUAL_ROW_PENDING_WIDTH) end
-  else false end
+  in if not(okw) then LineOutsideTable() else if ieq(w,VISUAL_ROW_PENDING_WIDTH) then LinePending() else LineSettled() end
+  else LineSettled() end
 implement visual_rows_line_pending(rows,line) = let val+ @VisualRows(t,m,l,d,n,k,plans)=rows
   val ()=buf_index_var(l) val ()=buf_index_var(d)
   val v=line_is_pending(l,d,n,line)

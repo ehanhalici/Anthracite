@@ -18,7 +18,9 @@ fun owners{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), in
   if remaining > 0 then let
     val line = imul(index, 2)
     val node = doc_line_node_foldable(d, line)
-    val ok = ige(node, 0) andalso is_kind(doc_node_kind(d, node), KH1)
+    val ok = (case+ node_ix(doc_node_count(d), node) of
+      | ~None_vt() => false
+      | ~Some_vt(k) => is_kind(doc_node_kind_at(d, k), KH1))
   in ok andalso owners(remaining-1, d, iadd(index, 1)) end else true
 
 fun check_count(count: int): int = let

@@ -45,9 +45,17 @@ fun compare_rows{x,y:bool}(a: !option_vt(VisualRows,x),b: !option_vt(VisualRows,
     in if ine(n1,n2) then 1 else same_rows(airlock_nat(n1),ra,rb,0,0) end)
 fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
   if left = 0 then acc else same_lines(left-1,a,b,iadd(i,1),iadd(acc,if ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)) then 0 else 1))
+fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int): int =
+  case+ node_ix(doc_node_count(a),i) of
+  | ~None_vt() => 1
+  | ~Some_vt(ia) => (
+      case+ node_ix(doc_node_count(b),i) of
+      | ~None_vt() => 1
+      | ~Some_vt(ib) => if ieq(doc_node_y_at(a,ia),doc_node_y_at(b,ib)) andalso ieq(doc_node_height_at(a,ia),doc_node_height_at(b,ib)) then 0 else 1
+    )
 fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: int): int =
   if left = 0 then acc else same_nodes(left-1,a,b,iadd(i,1),
-    iadd(acc,if ieq(doc_node_y(a,i),doc_node_y(b,i)) andalso ieq(doc_node_height(a,i),doc_node_height(b,i)) then 0 else 1))
+    iadd(acc,node_geometry_differs(a,b,i)))
 
 fun drain{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),view: VisualViewport,lh: int): int =
   if ile(visual_layout_pending(d),0) then 0 else if left = 0 then 1 else let

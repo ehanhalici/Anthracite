@@ -1,15 +1,19 @@
 macdef GEOMETRY_NODE_WORDS = 1
 macdef GEOMETRY_NODE_AUX = 0
-fun capture_geometry_nodes{nD1,tD1:nat}{c,n,i:nat | 4*n <= c; i <= n} .<n-i>. (d: !DocOf(nD1, tD1),snapshot: !BufN(c),nn: int(n),i: int(i)): void =
-  if i < nn then let val ()=bufn_set32(snapshot,i,doc_node_aux(d,i))
+implement doc_layout_store_node_height(d,i,height) = node_put_at(d,i,5,height)
+fun capture_geometry_nodes{n,t:nat}{c,i:nat | 4*n <= c; i <= n} .<n-i>. (d: !DocOf(n, t),snapshot: !BufN(c),nn: int(n),i: int(i)): void =
+  if i < nn then let val ()=bufn_set32(snapshot,i,doc_node_aux_at(d,i))
   in capture_geometry_nodes(d,snapshot,nn,i+1) end else ()
-fun restore_geometry_nodes{nD1,tD1:nat}{c,n,i:nat | 4*n <= c; i <= n} .<n-i>. (d: !DocOf(nD1, tD1),snapshot: !BufN(c),nn: int(n),i: int(i)): void =
-  if i < nn then let val ()=doc_set(d,i,NF_AUX,bufn_get32(snapshot,i))
+fun restore_geometry_nodes{n,t:nat}{c,i:nat | 4*n <= c; i <= n} .<n-i>. (d: !DocOf(n, t),snapshot: !BufN(c),nn: int(n),i: int(i)): void =
+  if i < nn then let val ()=node_put_at(d,i,10,bufn_get32(snapshot,i))
   in restore_geometry_nodes(d,snapshot,nn,i+1) end else ()
-implement doc_geometry_take(d) = let
-  val [nn:int] nn=airlock_nat(doc_nnodes(d))
-  val snapshot=bufn_make{4*nn+4}(4*nn+4)
+fun geometry_snapshot{n,t:nat}(d: !DocOf(n, t),nn: int(n)): BufN(4*n+4) = let
+  val snapshot=bufn_make{4*n+4}(4*nn+4)
   val ()=capture_geometry_nodes(d,snapshot,nn,0)
+in snapshot end
+implement doc_geometry_take(d) = let
+  val nn=doc_node_count(d)
+  val snapshot=geometry_snapshot(d,nn)
   val+ @DOC(s)=d val layout=s.lay val visual=s.visual val version=s.ver
   val ()=s.lay := layout_open() val ()=s.visual := None_vt() prval ()=fold@(d)
 in DocGeometry(layout,visual,snapshot,nn,version) end
@@ -19,7 +23,7 @@ fun geometry_install{nD1,tD1:nat}(d: !DocOf(nD1, tD1),layout: Buf,visual: Option
   val ()=layout_dispose(old_layout) val ()=visual_release(old_visual)
 in fold@(d) end
 implement doc_geometry_put(d,geometry) = let val+ ~DocGeometry(layout,visual,snapshot,count,version)=geometry
-in if ieq(count,doc_nnodes(d)) then let
+in if count = doc_node_count(d) then let
     val ()=restore_geometry_nodes(d,snapshot,count,0) val ()=bufn_free(snapshot)
     val ()=geometry_install(d,layout,visual,version)
   in true end

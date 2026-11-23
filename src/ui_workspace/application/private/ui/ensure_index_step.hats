@@ -180,14 +180,18 @@ implement app_idle_wait(a) = case+ a of | @APP(s) => let
     else if ilt(d2, 0) then d1
     else imin(d1, d2)
 in fold@(a); delay end
-(* left = nodes still to visit (nnodes - k). *)
-fun find_wiki_run{nD1,tD1:nat} {n:nat} .<n>. (left: int(n), doc: !DocOf(nD1, tD1), caret: int, k: int): int =
-  if left = 0 then ~1
-  else if ile(doc_node_start(doc,k),caret) andalso ilt(caret,doc_node_end(doc,k)) andalso
-    (is_kind(doc_node_kind(doc,k),KWiki) orelse is_kind(doc_node_kind(doc,k),KEmbed)) then k
-  else find_wiki_run(left - 1, doc, caret, iadd(k, 1))
+(* The first KWiki/KEmbed node from k whose span holds the caret, or ~1; each
+   step visits one of the n nodes. *)
+fun find_wiki_run{n,t:nat}{k:nat | k <= n} .<n-k>. (doc: !DocOf(n, t), n: int(n), caret: int, k: int(k)): int =
+  if k >= n then ~1
+  else if ile(doc_node_start_at(doc,k),caret) andalso ilt(caret,doc_node_end_at(doc,k)) andalso
+    (is_kind(doc_node_kind_at(doc,k),KWiki) orelse is_kind(doc_node_kind_at(doc,k),KEmbed)) then k
+  else find_wiki_run(doc, n, caret, k + 1)
 
-fun find_wiki{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): int = find_wiki_run(airlock_nat(imax(0, isub(doc_nnodes(doc), k))), doc, caret, k)
+fun find_wiki{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): int =
+  case+ node_ix(doc_node_count(doc), k) of
+  | ~None_vt() => ~1
+  | ~Some_vt(c) => find_wiki_run(doc, doc_node_count(doc), caret, c)
 
 fun open_or(rest: Tabs, owned: Buf, go: Toggle): Tabs =
   if is_on(go) then tabs_open(rest, owned)
@@ -203,9 +207,14 @@ fun doc_seek_sub_at_run{nD1,tD1:nat} {k:nat} .<k>. (
 ): bool =
   if left = 0 then true
   else if ige(dp, n) then false
-  else if buf_byte_is(a, ai, doc_peek(d, dp)) then
-    doc_seek_sub_at_run(left - 1, d, n, a, iadd(dp, 1), iadd(ai, 1))
-  else false
+  else (
+    case+ text_ix(doc_text_len(d), dp) of
+    | ~None_vt() => false
+    | ~Some_vt(p) =>
+        if buf_byte_is(a, ai, doc_byte_at(d, p)) then
+          doc_seek_sub_at_run(left - 1, d, n, a, iadd(dp, 1), iadd(ai, 1))
+        else false
+  )
 
 fun doc_seek_sub_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), n: int, a: !Buf, al: int, dp: int, ai: int): bool =
   doc_seek_sub_at_run(airlock_nat(imax(0, isub(al, ai))), d, n, a, dp, ai)

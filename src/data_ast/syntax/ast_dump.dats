@@ -99,57 +99,57 @@ fun dump_int(dst: &Buf >> _, v: int): void =
   end else if v = 0 then dump_char(dst, 48)
   else dump_digits(dst, airlock_nat(v))
 
-fun node_valid{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = i >= 0 andalso i < doc_nnodes(d)
-fun dump_label{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void = let
-  val () = dump_str(dst, kind_name(doc_node_kind(d, i)))
+fun dump_label{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), dst: &Buf >> _): void = let
+  val () = dump_str(dst, kind_name(doc_node_kind_at(d, i)))
   val () = dump_char(dst, 91)
-  val () = dump_int(dst, doc_node_start(d, i))
+  val () = dump_int(dst, doc_node_start_at(d, i))
   val () = dump_char(dst, 44)
-  val () = dump_int(dst, doc_node_end(d, i))
+  val () = dump_int(dst, doc_node_end_at(d, i))
 in dump_char(dst, 93) end
 
 (* Pre-order over the subtree of root without a stack, through the parent links:
    going down to a first child writes "(", across to a sibling " ", back up ")".
-   descend: i is still to be written; otherwise its subtree is done.
+   descend: i is still to be written; otherwise its subtree is done. A link read
+   from a node is parsed with node_ix before it is followed.
    left bounds the steps still allowed: a pre-order walk of a tree of n nodes
    takes at most two steps per node (down to it, back up from it), so
    2n + 2 steps cover every subtree of the document. *)
-fun dump_tree_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), root: int, i: int, descend: bool, dst: &Buf >> _
+fun dump_tree_left{n,t:nat}{k:nat}{i:nat | i < n} .<k>. (
+  left: int(k), d: !DocOf(n, t), n: int(n), root: int, i: int(i), descend: bool, dst: &Buf >> _
 ): void =
   if left = 0 then ()
   else if descend then let
       val () = dump_label(d, i, dst)
-      val fc = doc_node_first_child(d, i)
+      val fc = doc_node_first_child_at(d, i)
     in
-      if node_valid(d, fc) then let val () = dump_char(dst, 40) in dump_tree_left(left - 1, d, root, fc, true, dst) end
-      else dump_tree_left(left - 1, d, root, i, false, dst)
+      case+ node_ix(n, fc) of
+      | ~Some_vt(f) => let val () = dump_char(dst, 40) in dump_tree_left(left - 1, d, n, root, f, true, dst) end
+      | ~None_vt() => dump_tree_left(left - 1, d, n, root, i, false, dst)
     end
   else if ieq(i, root) then ()
-  else let val s = doc_node_next_sib(d, i) in
-    if node_valid(d, s) then let val () = dump_char(dst, 32) in dump_tree_left(left - 1, d, root, s, true, dst) end
-    else let val p = doc_node_parent(d, i) val () = dump_char(dst, 41) in
-      if node_valid(d, p) then dump_tree_left(left - 1, d, root, p, false, dst) else () end
+  else let val s = doc_node_next_sib_at(d, i) in
+    case+ node_ix(n, s) of
+    | ~Some_vt(si) => let val () = dump_char(dst, 32) in dump_tree_left(left - 1, d, n, root, si, true, dst) end
+    | ~None_vt() => let val p = doc_node_parent_at(d, i) val () = dump_char(dst, 41) in
+        case+ node_ix(n, p) of
+        | ~Some_vt(pi) => dump_tree_left(left - 1, d, n, root, pi, false, dst)
+        | ~None_vt() => ()
+      end
   end
 
-fun dump_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, n: int, dst: &Buf >> _): void =
-  dump_tree_left(airlock_nat(iadd(imul(2, imax(0, n)), 2)), d, i, i, true, dst)
+fun dump_node{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), n: int(n), i: int(i), dst: &Buf >> _): void =
+  dump_tree_left(2 * n + 2, d, n, i, i, true, dst)
 
-(* left = n - i nodes remain; each step visits one. *)
-fun dump_roots_left{nD1,tD1:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), i: int, n: int, dst: &Buf >> _, is_first: bool
+(* Each step visits one node. *)
+fun dump_roots{n,t:nat}{i:nat | i <= n} .<n-i>. (
+  d: !DocOf(n, t), n: int(n), i: int(i), dst: &Buf >> _, is_first: bool
 ): void =
-  if left = 0 then ()
-  else if doc_node_parent(d, i) < 0 then let
+  if i >= n then ()
+  else if doc_node_parent_at(d, i) < 0 then let
     val () = if not(is_first) then dump_char(dst, 32) else ()
-    val () = dump_node(d, i, n, dst)
+    val () = dump_node(d, n, i, dst)
   in
-    dump_roots_left(left - 1, d, iadd(i, 1), n, dst, false)
-  end else dump_roots_left(left - 1, d, iadd(i, 1), n, dst, is_first)
+    dump_roots(d, n, i + 1, dst, false)
+  end else dump_roots(d, n, i + 1, dst, is_first)
 
-implement ast_dump(d, dst) = let
-  val n = doc_nnodes(d)
-in
-  if n > 0 then dump_roots_left(airlock_nat(n), d, 0, n, dst, true)
-  else ()
-end
+implement ast_dump(d, dst) = dump_roots(d, doc_node_count(d), 0, dst, true)
