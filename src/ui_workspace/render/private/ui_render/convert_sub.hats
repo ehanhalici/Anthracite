@@ -183,7 +183,7 @@ in
   is_kind(k, KMark) andalso is_kind(p_k, KTableRow)
 end
 
-fun leaf_color_for{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, style: int, is_read: bool): uint =
+fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, style: int, is_read: bool): uint =
   if is_read andalso (is_bullet_mark(d, i) orelse is_ordered_mark(d, i)) then col_task()
   else if is_kind(k, KMark) then col_muted()
   else if is_kind(k, KTag) then col_tag()
@@ -196,6 +196,13 @@ fun leaf_color_for{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(i
   else if iand(style, STYLE_CODE) != 0 then col_code()
   else if iand(style, STYLE_HEADING) != 0 then col_heading()
   else kind_col(k)
+
+fun leaf_color_for{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, style: int, is_read: bool): uint =
+  if is_read then (
+    case+ title_color(d, i, k) of
+    | ~Some_vt(c) => c
+    | ~None_vt() => leaf_color_plain(d, i, k, style, is_read)
+  ) else leaf_color_plain(d, i, k, style, is_read)
 
 fun draw_bullet_fallback{nD1,tD1:nat}(
   f: !Font, r: !Rend, d: !DocOf(nD1, tD1), st: int, oy: int, ph: int, scroll: int,

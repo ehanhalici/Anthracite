@@ -228,6 +228,163 @@ fun try_fndef{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= 
     ) else None_vt()
   ) else None_vt()
 
+(* The end of [p, e) without its trailing blanks. *)
+fun trimmed_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e)
+): [q:nat | p <= q; q <= e] int(q) =
+  if e > p then (
+    if is_space_or_tab(doc_byte_at(d, e - 1)) then trimmed_end_at(d, p, e - 1) else e
+  ) else p
+
+(* A setext underline (at most three columns of indent, then a run of "=" or of
+   at least two "-", then blanks): 1 for "=", 2 for "-", else 0. *)
+fun setext_level{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): int =
+  if p < le then let
+    val b = doc_byte_at(d, p)
+    val run = count_char(d, p, le, b)
+  in
+    if is_blank(d, p + run, le) then (
+      if ieq(b, CHAR_EQUAL) then 1
+      else if ieq(b, CHAR_MINUS) andalso ige(run, 2) then 2
+      else 0
+    ) else 0
+  end else 0
+
+(* The text line [p, le) followed by an underline line is a heading of level 1 ("=")
+   or 2 ("-"): the node spans both lines, the underline is its hidden mark. *)
+fun try_setext{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int(le), nxt: int(nxt), len: int(t), p: int(p)
+): Option_vt(blk_end(cur, t)) =
+  if nxt < len then let
+    val l2_le = line_end(d, nxt)
+    var cols: int = 0
+    val p2 = indent_cols(d, nxt, l2_le, cols)
+    val level = (if ile(cols, 3) then setext_level(d, p2, l2_le) else 0)
+  in
+    if ige(level, 1) then let
+      val h = add_child_node(d, stk, heading_kind(level), cur, l2_le, level, FL_SETEXT)
+      val () = if ige(h, 0) then let
+        var sib: int = ~1
+        val () = inl_parse_depth(d, h, p, le, 0, sib)
+        val _ = doc_node_add(d, KMark, p2, l2_le, h, sib, 0, FL_LINE_HIDDEN)
+      in
+        doc_node_close(d, h, l2_le, p, le)
+      end else ()
+    in
+      Some_vt(line_next_lt(d, nxt, len))
+    end else None_vt()
+  end else None_vt()
+
+fun is_id_byte(b: int): bool =
+  (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_A + 25)) orelse (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z))
+  orelse is_ascii_digit(b) orelse ieq(b, CHAR_MINUS)
+
+fun id_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e)
+): [q:nat | p <= q; q <= e] int(q) =
+  if p < e then (
+    if is_id_byte(doc_byte_at(d, p)) then id_end_at(d, p + 1, e) else p
+  ) else p
+
+(* A block id alone on its line ("^name"): a paragraph holding only the hidden id. *)
+fun try_block_id{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int(le), nxt: int(nxt), p: int(p), b: int
+): Option_vt(blk_end(cur, t)) =
+  if ieq(b, CHAR_CARET) then let
+    val q = id_end_at(d, p + 1, le)
+  in
+    if q > p + 1 andalso is_blank(d, q, le) then let
+      val para = add_child_node(d, stk, KPara, cur, q, 0, 0)
+      val () = if ige(para, 0) then let
+        val _ = doc_node_add(d, KBlockId, p, q, para, ~1, 0, FL_LINE_HIDDEN + FL_READ_HIDDEN)
+      in
+        doc_node_close(d, para, q, p, q)
+      end else ()
+    in
+      Some_vt(nxt)
+    end else None_vt()
+  end else None_vt()
+
+(* Do the two bytes before e inside [p, e) repeat ch? *)
+fun ends_with_pair{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), e: int(e), ch: int): bool =
+  if e >= p + 2 then (ieq(doc_byte_at(d, e - 2), ch) andalso ieq(doc_byte_at(d, e - 1), ch)) else false
+
+(* The first line at or after cur whose text ends with the two bytes ch ch: its
+   start cs (cur <= cs < t), the position of the pair in c_pair and the end of its
+   text in c_end. *)
+fun find_pair_line_at{n,t,cur:nat | cur <= t} .<t-cur>. (
+  d: !DocOf(n, t), cur: int(cur), len: int(t), ch: int, c_pair: &int >> _, c_end: &int >> _
+): Option_vt([cs:int | cur <= cs; cs < t] int(cs)) =
+  if cur < len then let
+    val le = line_end_at(d, cur, cur, len)
+    val nxt = line_next_lt(d, cur, len)
+    val te = trimmed_end_at(d, cur, le)
+  in
+    if ends_with_pair(d, cur, te, ch)
+    then (c_pair := te - 2; c_end := te; Some_vt(cur))
+    else find_pair_line_at(d, nxt, len, ch, c_pair, c_end)
+  end else None_vt()
+
+(* One hidden raw node per non-blank line of [from, cs): a block's continuation
+   lines each start a node, which is how a read view collapses them. *)
+fun block_raw_lines_at{t,from,cs:nat | from <= t; cs <= t} .<t-from>. (
+  d: &DocText(t) >> DocText(t), parent: int, prev: int, from: int(from), cs: int(cs), len: int(t), flags: int
+): int =
+  if from < len then (if from < cs then let
+    val le = line_end_at(d, from, from, len)
+    val after = line_next_lt(d, from, len)
+    val te = trimmed_end_at(d, from, le)
+    val node = (if te > from then doc_node_add(d, KRaw, from, te, parent, prev, 0, flags) else ~1)
+  in
+    block_raw_lines_at(d, parent, (if ige(node, 0) then node else prev), after, cs, len, flags)
+  end else prev) else prev
+
+(* "%%" alone on a line opens a comment that ends at the next line ending in "%%";
+   "$$" opens a display math block that ends at the next line ending in "$$" when
+   the opening line holds no closing pair. Both are one node with a child per line. *)
+fun marker_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p + 2 <= le; le <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int(le), nxt: int(nxt), len: int(t), p: int(p), ch: int
+): Option_vt(blk_end(cur, t)) = let
+  var c_pair: int = ~1
+  var c_end: int = ~1
+  val is_comment = ieq(ch, CHAR_PERCENT)
+  val open_end = trimmed_end_at(d, p + 2, le)
+  val alone = ieq(open_end, p + 2)
+in
+  if is_comment andalso not(alone) then None_vt()
+  else if (not(is_comment)) andalso (not(alone)) andalso ends_with_pair(d, p + 2, open_end, ch) then None_vt()
+  else (
+    case+ find_pair_line_at(d, nxt, len, ch, c_pair, c_end) of
+    | ~None_vt() => None_vt()
+    | ~Some_vt(cs) => let
+        val hide = (if is_comment then FL_LINE_HIDDEN + FL_READ_HIDDEN else FL_LINE_HIDDEN)
+        val body = (if is_comment then FL_LINE_HIDDEN + FL_READ_HIDDEN else FL_LINE_HIDDEN)
+        val kind = (if is_comment then KDirective else KMathb)
+        val node = add_child_node(d, stk, kind, p, c_end, 0, (if is_comment then FL_READ_HIDDEN else 0))
+        val () = if ige(node, 0) then let
+          val m1 = doc_node_add(d, KMark, p, p + 2, node, ~1, 0, (if is_comment then hide else 0))
+          val first = (if (not(is_comment)) andalso open_end > p + 2 then doc_node_add(d, KRaw, p + 2, open_end, node, m1, 0, 0) else m1)
+          val mid = block_raw_lines_at(d, node, first, nxt, cs, len, body)
+          val pre = (if c_pair > cs then doc_node_add(d, KRaw, cs, c_pair, node, mid, 0, body) else mid)
+          val _ = doc_node_add(d, KMark, c_pair, c_end, node, pre, 0, hide)
+        in
+          doc_node_close(d, node, c_end, p + 2, c_pair)
+        end else ()
+      in
+        Some_vt(line_next_lt(d, cs, len))
+      end
+  )
+end
+
+fun try_marker_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+  d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int(le), nxt: int(nxt), len: int(t), p: int(p), b: int
+): Option_vt(blk_end(cur, t)) =
+  if ieq(b, CHAR_PERCENT) orelse ieq(b, CHAR_DOLLAR) then (
+    if p + 2 <= le then (
+      if ieq(doc_byte_at(d, p + 1), b) then marker_block(d, stk, cur, le, nxt, len, p, b) else None_vt()
+    ) else None_vt()
+  ) else None_vt()
+
 (* Every line is some block: the paragraph is the last resort, so a dispatch
    never declines and always ends past cur (the type). *)
 fun dispatch_plain_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
@@ -241,7 +398,16 @@ fun dispatch_plain_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p <
     | ~None_vt() =>
       (case+ try_hr(d, stk, cur, le, nxt, p, b) of
       | ~Some_vt(q) => q
-      | ~None_vt() => (parse_para_line(d, stk, cur, le); nxt)))
+      | ~None_vt() =>
+        (case+ try_marker_block(d, stk, cur, le, nxt, len, p, b) of
+        | ~Some_vt(q) => q
+        | ~None_vt() =>
+          (case+ try_block_id(d, stk, cur, le, nxt, p, b) of
+          | ~Some_vt(q) => q
+          | ~None_vt() =>
+            (case+ try_setext(d, stk, cur, le, nxt, len, p) of
+            | ~Some_vt(q) => q
+            | ~None_vt() => (parse_para_line(d, stk, cur, le); nxt))))))
 
 fun dispatch_fenced_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
   d: &DocText(t) >> DocText(t), stk: &Buf >> _, cur: int(cur), le: int(le), nxt: int(nxt), len: int(t), p: int(p), b: int

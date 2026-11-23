@@ -24,10 +24,323 @@ fun mask_fill(mask: &Buf >> _,lo: int,hi: int,v: int): void = let
   val ()=buf_index_var(mask)
   val ()=span_fill_in(mask,lo,hi,v)
 in buf_unindex_var(mask) end
+(* Mask values beyond hide (0) and keep (1): a bullet (2), the first letter of a
+   callout type as a capital (3), two spaces of nesting indent (4), a table's
+   vertical rule (5). *)
+macdef MASK_BULLET = 2
+macdef MASK_CAPITAL = 3
+macdef MASK_INDENT = 4
+macdef MASK_RULE = 5
+(* A pad entry holds the count of spaces (or of "─" when PAD_DASH is added)
+   emitted before its byte; a count past PAD_MAX is cut to it. *)
+macdef PAD_MAX = 120
+macdef PAD_DASH = 128
+macdef TABLE_COLUMNS = 64
+
+fun mask_at(mask: &Buf >> _, i: int): int = let
+  val () = buf_index_var(mask)
+  val k = airlock_nat(i)
+  val () = bufn_reserve(mask, k + 1)
+  val v = bufn_get(mask, k)
+  val () = buf_unindex_var(mask)
+in v end
+
+fun pad_set(pad: &Buf >> _, i: int, v: int): void = let
+  val () = buf_index_var(pad)
+  val k = airlock_nat(i)
+  val () = bufn_reserve(pad, k + 1)
+  val () = bufn_set(pad, k, v)
+  val () = buf_unindex_var(pad)
+in end
+
+fun widths_get(widths: !BufN(256), col: int): int =
+  case+ node_ix(TABLE_COLUMNS, col) of
+  | ~Some_vt(k) => bufn_get32(widths, k)
+  | ~None_vt() => 0
+
+fun widths_set(widths: !BufN(256), col: int, v: int): void =
+  case+ node_ix(TABLE_COLUMNS, col) of
+  | ~Some_vt(k) => bufn_set32(widths, k, v)
+  | ~None_vt() => ()
+
+fun widths_zero{k:nat | k <= 64} .<64-k>. (widths: !BufN(256), k: int(k)): void =
+  if k < 64 then let
+    val () = bufn_set32(widths, k, 0)
+  in widths_zero(widths, k + 1) end else ()
+
+fun is_blank_byte(b: int): bool = ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
+
+(* A byte the cell draws: kept by the mask and not a blank. *)
+fun cell_shows{n,t:nat}(d: !DocOf(n, t), mask: &Buf >> _, p: int, e: int): bool =
+  if ieq(mask_at(mask, p), 0) then false
+  else (case+ doc_byte_in(d, p, e) of
+    | ~Some_vt(b) => not(is_blank_byte(b))
+    | ~None_vt() => false)
+
+fun cell_first{n,t:nat}{p,e:nat | p <= e} .<e-p>. (d: !DocOf(n, t), mask: &Buf >> _, p: int(p), e: int(e)): [q:nat | p <= q; q <= e] int(q) =
+  if p < e then (if cell_shows(d, mask, p, e) then p else cell_first(d, mask, p + 1, e)) else p
+
+fun cell_last{n,t:nat}{a,e:nat | a <= e} .<e-a>. (d: !DocOf(n, t), mask: &Buf >> _, a: int(a), e: int(e), limit: int): [q:nat | a <= q; q <= e] int(q) =
+  if e > a then (if cell_shows(d, mask, e - 1, limit) then e else cell_last(d, mask, a, e - 1, limit)) else e
+
+(* The codepoints the mask keeps in [p, e): UTF-8 continuation bytes are not counted. *)
+fun shown_cps{n,t:nat}{p,e:nat | p <= e} .<e-p>. (d: !DocOf(n, t), mask: &Buf >> _, p: int(p), e: int(e), acc: int): int =
+  if p < e then let
+    val kept = ine(mask_at(mask, p), 0)
+    val one = (case+ doc_byte_in(d, p, e) of
+      | ~Some_vt(b) => (if kept andalso (b < 128 orelse b >= 192) then 1 else 0)
+      | ~None_vt() => 0) : int
+  in shown_cps(d, mask, p + 1, e, acc + one) end
+  else acc
+
+(* The trimmed content [a, b) of the cell [cs, ce): blanks and hidden markup at
+   either end are outside it. *)
+fun cell_content{n,t:nat}(d: !DocOf(n, t), mask: &Buf >> _, cs: int, ce: int, a: &int >> _, b: &int >> _): void = let
+  val s = airlock_nat(cs)
+  val e = airlock_nat(ce)
+in
+  if s > e then (a := ce; b := ce)
+  else let
+    val first = cell_first(d, mask, s, e)
+    val last = cell_last(d, mask, first, e, ce)
+  in (a := first; b := last) end
+end
+
+fun is_pipe_at{n,t:nat}(d: !DocOf(n, t), p: int, e: int): bool =
+  (case+ doc_byte_in(d, p, e) of ~Some_vt(b) => ieq(b, CHAR_PIPE) | ~None_vt() => false)
+
+(* The end of the segment from p: the next pipe, or e. *)
+fun seg_end{n,t:nat}{p,e:nat | p <= e} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): [q:nat | p <= q; q <= e] int(q) =
+  if p < e then (if is_pipe_at(d, p, e) then p else seg_end(d, p + 1, e)) else p
+
+fun blank_at{n,t:nat}(d: !DocOf(n, t), p: int, e: int): bool =
+  (case+ doc_byte_in(d, p, e) of ~Some_vt(b) => is_blank_byte(b) | ~None_vt() => false)
+
+fun plain_first{n,t:nat}{p,e:nat | p <= e} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): [q:nat | p <= q; q <= e] int(q) =
+  if p < e then (if blank_at(d, p, e) then plain_first(d, p + 1, e) else p) else p
+
+fun plain_last{n,t:nat}{a,e:nat | a <= e} .<e-a>. (d: !DocOf(n, t), a: int(a), e: int(e)): [q:nat | a <= q; q <= e] int(q) =
+  if e > a then (if blank_at(d, e - 1, e) then plain_last(d, a, e - 1) else e) else e
+
+(* The alignment of column col from the delimiter row segments of [p, e): 0 left,
+   1 centre, 2 right ("--:" right, ":-:" centre). *)
+fun delim_align_at{n,t:nat}{p,e:nat | p <= e} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), seg: int, col: int
+): int = let
+  val q = seg_end(d, p, e)
+in
+  if ieq(seg, col) then let
+    val a = plain_first(d, p, q)
+    val z = plain_last(d, a, q)
+  in
+    if a < z then let
+      val lc = (case+ doc_byte_in(d, a, e) of ~Some_vt(b) => ieq(b, CHAR_COLON) | ~None_vt() => false)
+      val rc = (case+ doc_byte_in(d, z - 1, e) of ~Some_vt(b) => ieq(b, CHAR_COLON) | ~None_vt() => false)
+    in
+      if lc andalso rc then 1 else if rc then 2 else 0
+    end else 0
+  end
+  else if q < e then delim_align_at(d, q + 1, e, seg + 1, col)
+  else 0
+end
+
+(* The positions of a range from outside are parsed once, then used as proven. *)
+fun plain_first_dyn{n,t:nat}(d: !DocOf(n, t), s: int, e: int): int = let
+  val [p:int] p = airlock_nat(s)
+  val [q:int] q = airlock_nat(e)
+in if p <= q then plain_first(d, p, q) else s end
+
+fun shown_cps_dyn{n,t:nat}(d: !DocOf(n, t), mask: &Buf >> _, a: int, b: int): int = let
+  val [p:int] p = airlock_nat(a)
+  val [q:int] q = airlock_nat(b)
+in if p <= q then shown_cps(d, mask, p, q, 0) else 0 end
+
+(* The delimiter row [s, e) starts after its leading pipe, if it has one. *)
+fun delim_body_start{n,t:nat}(d: !DocOf(n, t), s: int, e: int): int = let
+  val a = plain_first_dyn(d, s, e)
+in
+  if is_pipe_at(d, a, e) then iadd(a, 1) else a
+end
+
+fun delim_align{n,t:nat}(d: !DocOf(n, t), s: int, e: int, col: int): int = let
+  val b = delim_body_start(d, s, e)
+  val [p:int] p = airlock_nat(b)
+  val [q:int] q = airlock_nat(e)
+in
+  if p <= q then delim_align_at(d, p, q, 0, col) else 0
+end
+
+fun cell_in_raw{n,t:nat}(d: !DocOf(n, t), key: VisualKey, st: int): bool = let
+  val line = doc_line_of(d, st)
+in ige(line, key.rawStart) andalso ile(line, key.rawFinish) end
+
+(* One cell: its width counts toward the column. Rows on a raw line are left out. *)
+fun cell_width_row{n,t:nat}{k:nat} .<k>. (
+  fuel: int(k), d: !DocOf(n, t), n: int(n), mask: &Buf >> _, widths: !BufN(256), c: int
+): void =
+  if fuel = 0 then ()
+  else (case+ node_ix(n, c) of
+    | ~None_vt() => ()
+    | ~Some_vt(ci) => let
+        val () = (if is_kind(doc_node_kind_at(d, ci), KTableCell) then let
+            var a: int = 0
+            var b: int = 0
+            val () = cell_content(d, mask, doc_node_start_at(d, ci), doc_node_end_at(d, ci), a, b)
+            val w = shown_cps_dyn(d, mask, a, b)
+            val col = doc_node_aux_at(d, ci)
+          in
+            if igt(w, widths_get(widths, col)) then widths_set(widths, col, w) else ()
+          end else ())
+      in
+        cell_width_row(fuel - 1, d, n, mask, widths, doc_node_next_sib_at(d, ci))
+      end)
+
+fun table_widths{n,t:nat}{k:nat} .<k>. (
+  fuel: int(k), d: !DocOf(n, t), n: int(n), key: VisualKey, mask: &Buf >> _, widths: !BufN(256), row: int
+): void =
+  if fuel = 0 then ()
+  else (case+ node_ix(n, row) of
+    | ~None_vt() => ()
+    | ~Some_vt(ri) => let
+        val () = (if is_kind(doc_node_kind_at(d, ri), KTableRow) andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri))) then
+          cell_width_row(airlock_nat(n), d, n, mask, widths, doc_node_first_child_at(d, ri)) else ())
+      in
+        table_widths(fuel - 1, d, n, key, mask, widths, doc_node_next_sib_at(d, ri))
+      end)
+
+(* The space before the content and the space after it: one blank gap each side
+   plus the alignment share of the column's slack. *)
+fun cell_gaps(gap: int, align: int, left: &int >> _, right: &int >> _): void =
+  if ieq(align, 2) then (left := 1 + gap; right := 1)
+  else if ieq(align, 1) then (left := 1 + idiv(gap, 2); right := 1 + gap - idiv(gap, 2))
+  else (left := 1; right := 1 + gap)
+
+fun cap_pad(n: int): int = imin(n, PAD_MAX)
+
+fun pad_cells{n,t:nat}{k:nat} .<k>. (
+  fuel: int(k), d: !DocOf(n, t), n: int(n), mask: &Buf >> _, pad: &Buf >> _, widths: !BufN(256),
+  dst: int, den: int, c: int
+): void =
+  if fuel = 0 then ()
+  else (case+ node_ix(n, c) of
+    | ~None_vt() => ()
+    | ~Some_vt(ci) => let
+        val () = (if is_kind(doc_node_kind_at(d, ci), KTableCell) then let
+            val cs = doc_node_start_at(d, ci)
+            val ce = doc_node_end_at(d, ci)
+            val col = doc_node_aux_at(d, ci)
+            val cw = widths_get(widths, col)
+          in
+            if igt(cw, 0) then let
+              var a: int = 0
+              var b: int = 0
+              val () = cell_content(d, mask, cs, ce, a, b)
+              val w = shown_cps_dyn(d, mask, a, b)
+              val align = delim_align(d, dst, den, col)
+              var left: int = 1
+              var right: int = 1
+              val () = cell_gaps(isub(cw, w), align, left, right)
+              val () = if ilt(cs, a) then mask_fill(mask, cs, a, 0) else ()
+              val () = if ilt(b, ce) then mask_fill(mask, b, ce, 0) else ()
+            in
+              if ilt(a, b) then (pad_set(pad, a, cap_pad(left)); pad_set(pad, ce, cap_pad(right)))
+              else pad_set(pad, ce, cap_pad(iadd(iadd(left, right), w)))
+            end else ()
+          end else ())
+      in
+        pad_cells(fuel - 1, d, n, mask, pad, widths, dst, den, doc_node_next_sib_at(d, ci))
+      end)
+
+(* A row: each cell's content gets its gap and alignment pad. *)
+fun pad_rows{n,t:nat}{k:nat} .<k>. (
+  fuel: int(k), d: !DocOf(n, t), n: int(n), key: VisualKey, mask: &Buf >> _, pad: &Buf >> _, widths: !BufN(256),
+  dst: int, den: int, row: int
+): void =
+  if fuel = 0 then ()
+  else (case+ node_ix(n, row) of
+    | ~None_vt() => ()
+    | ~Some_vt(ri) => let
+        val () = (if is_kind(doc_node_kind_at(d, ri), KTableRow) andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri))) then
+          pad_cells(airlock_nat(n), d, n, mask, pad, widths, dst, den, doc_node_first_child_at(d, ri)) else ())
+      in
+        pad_rows(fuel - 1, d, n, key, mask, pad, widths, dst, den, doc_node_next_sib_at(d, ri))
+      end)
+
+(* The delimiter row draws as a rule: its pipes are vertical rules and each
+   segment end carries dashes as wide as its column. *)
+fun delim_segments{n,t:nat}{p,e:nat | p <= e} .<e-p>. (
+  d: !DocOf(n, t), mask: &Buf >> _, pad: &Buf >> _, widths: !BufN(256), p: int(p), e: int(e), seg: int
+): void = let
+  val q = seg_end(d, p, e)
+  val cw = widths_get(widths, seg)
+  val () = if igt(cw, 0) then pad_set(pad, q, iadd(PAD_DASH, cap_pad(iadd(cw, 2)))) else ()
+in
+  if q < e then let
+    val () = mask_fill(mask, q, q + 1, MASK_RULE)
+  in delim_segments(d, mask, pad, widths, q + 1, e, seg + 1) end
+  else ()
+end
+
+fun pad_delim{n,t:nat}(
+  d: !DocOf(n, t), key: VisualKey, mask: &Buf >> _, pad: &Buf >> _, widths: !BufN(256), s: int, e: int
+): void =
+  if cell_in_raw(d, key, s) then ()
+  else let
+    val a = plain_first_dyn(d, s, e)
+    val () = if is_pipe_at(d, a, e) then mask_fill(mask, a, a + 1, MASK_RULE) else ()
+    val b = delim_body_start(d, s, e)
+    val [p:int] p = airlock_nat(b)
+    val [q:int] q = airlock_nat(e)
+  in
+    if p <= q then delim_segments(d, mask, pad, widths, p, q, 0) else ()
+  end
+
+(* The delimiter row among the children of a table: its start and end. *)
+fun find_delim{n,t:nat}{k:nat} .<k>. (
+  fuel: int(k), d: !DocOf(n, t), n: int(n), c: int, st: &int >> _, en: &int >> _
+): void =
+  if fuel = 0 then ()
+  else (case+ node_ix(n, c) of
+    | ~None_vt() => ()
+    | ~Some_vt(ci) =>
+        if is_kind(doc_node_kind_at(d, ci), KTableDelim) then (st := doc_node_start_at(d, ci); en := doc_node_end_at(d, ci))
+        else find_delim(fuel - 1, d, n, doc_node_next_sib_at(d, ci), st, en))
+
+fun pad_table{n,t:nat}{i:nat | i < n}(
+  d: !DocOf(n, t), n: int(n), key: VisualKey, mask: &Buf >> _, pad: &Buf >> _, i: int(i)
+): void = let
+  val widths = bufn_make(256)
+  val () = widths_zero(widths, 0)
+  var dst: int = ~1
+  var den: int = ~1
+  val first = doc_node_first_child_at(d, i)
+  val () = find_delim(airlock_nat(n), d, n, first, dst, den)
+  val () = table_widths(airlock_nat(n), d, n, key, mask, widths, first)
+  val () = pad_rows(airlock_nat(n), d, n, key, mask, pad, widths, dst, den, first)
+  val () = if ige(dst, 0) then pad_delim(d, key, mask, pad, widths, dst, den) else ()
+in
+  bufn_free(widths)
+end
+
+fun table_pads{n,t:nat}{i:nat | i <= n} .<n-i>. (
+  d: !DocOf(n, t), n: int(n), key: VisualKey, mask: &Buf >> _, pad: &Buf >> _, i: int(i)
+): void =
+  if i >= n then ()
+  else let
+    val () = if is_kind(doc_node_kind_at(d, i), KTable) then pad_table(d, n, key, mask, pad, i) else ()
+  in
+    table_pads(d, n, key, mask, pad, i + 1)
+  end
+
 (* The node under a parent link read from node i: None when there is no parent
    (~1) or the link leaves the table. *)
 fun parent_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Option_vt(NodeIx(n)) =
   node_ix(doc_node_count(d), doc_node_parent_at(d, i))
+
+fun parent_kind_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeKind =
+  (case+ parent_of(d, i) of
+   | ~None_vt() => KNone
+   | ~Some_vt(p) => doc_node_kind_at(d, p))
 
 (* The list marker of an item: KMark directly under KLi. *)
 fun list_mark_item{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Option_vt(NodeIx(n)) =
@@ -73,6 +386,21 @@ in
   orelse ine(anth_iand(doc_node_flags_at(d, i), FL_READ_HIDDEN), 0)
 end
 
+(* A quote or callout inside another one is indented: every marker after the
+   first in [p, e) draws as two spaces. *)
+fun indent_markers{n,t:nat}{p,e:nat | p <= e} .<e-p>. (
+  d: !DocOf(n, t), mask: &Buf >> _, p: int(p), e: int(e), seen: int
+): void =
+  if p < e then (
+    case+ doc_byte_in(d, p, e) of
+    | ~Some_vt(b) =>
+        if ieq(b, CHAR_GT) then let
+          val () = if igt(seen, 0) then mask_fill(mask, p, p + 1, MASK_INDENT) else ()
+        in indent_markers(d, mask, p + 1, e, seen + 1) end
+        else indent_markers(d, mask, p + 1, e, seen)
+    | ~None_vt() => ()
+  ) else ()
+
 fun apply_callout_prefix_mask{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), mask: &Buf >> _, i: int(i), st: int): void =
   case+ parent_of(d, i) of
   | ~None_vt() => ()
@@ -80,7 +408,11 @@ fun apply_callout_prefix_mask{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), mask: &Bu
       if is_kind(doc_node_kind_at(d, p), KCallout) andalso ige(st, 0) then let
         val ls = doc_line_start(d, doc_line_of(d, st))
       in
-        if ige(ls, 0) andalso igt(st, ls) then mask_fill(mask, ls, st, 0) else ()
+        if ige(ls, 0) andalso igt(st, ls) then let
+          val () = mask_fill(mask, ls, st, 0)
+          val [a:int] a = airlock_nat(ls)
+          val [b:int] b = airlock_nat(st)
+        in if a <= b then indent_markers(d, mask, a, b, 0) else () end else ()
       end else ()
 
 fun apply_preview_node_mask{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), mask: &Buf >> _, i: int(i), st: int, en: int): void = let
@@ -90,13 +422,19 @@ in
   if hidden_markup(d, i) andalso ige(st, 0) andalso ilt(st, en) then
     mask_fill(mask, st, en, 0)
   else if is_bullet_mark(d, i) andalso ige(st, 0) andalso ilt(st, en) then
-    mask_fill(mask, st, iadd(st, 1), 2)
+    mask_fill(mask, st, iadd(st, 1), MASK_BULLET)
   else if is_kind(k, KEscape) andalso ige(st, 0) andalso ilt(st, en) then
     mask_fill(mask, st, iadd(st, 1), 0)
+  else if is_table_pipe_mark(d, i) andalso ige(st, 0) andalso ilt(st, en) then
+    mask_fill(mask, st, iadd(st, 1), MASK_RULE)
+  else if is_kind(k, KInfo) andalso is_kind(parent_kind_of(d, i), KCalloutHead) andalso ige(st, 0) andalso ilt(st, en) then
+    mask_fill(mask, st, iadd(st, 1), MASK_CAPITAL)
   else if is_kind(k, KQuote) andalso ige(st, 0) then let
     val cs = doc_node_cstart_at(d, i)
+    val () = if igt(cs, st) then mask_fill(mask, st, cs, 0) else ()
+    val nested = is_kind(parent_kind_of(d, i), KQuote) orelse is_kind(parent_kind_of(d, i), KCallout)
   in
-    if igt(cs, st) then mask_fill(mask, st, cs, 0) else ()
+    if nested andalso igt(cs, st) then mask_fill(mask, st, iadd(st, 1), MASK_INDENT) else ()
   end else ()
 end
 
@@ -130,52 +468,106 @@ in
   at + 3
 end
 
-(* Position i of n: mask[i] and map word i are inside by i + left <= n, the
-   output offset a <= 3i keeps text[a, a + 3) inside 3n. *)
-fun project{nD1,tD1:nat}{cm,ct,cp,k,i,a:nat | i + k <= cm; 3*(i + k) <= ct; 4*(i + k) + 4 <= cp; a <= 3*i; i + k <= tD1} .<k>. (
-  left: int(k), d: !DocOf(nD1, tD1), mask: !BufN(cm), text: !BufN(ct), map: !BufN(cp), i: int(i), at: int(a)
-): [r:nat | r <= 3*(i + k)] int(r) =
+(* U+2502 (a table's vertical rule) as UTF-8 at text[a, a + 3). *)
+fun emit_rule{c,a:nat | a + 3 <= c}(text: !BufN(c), at: int(a)): int(a + 3) = let
+  val () = bufn_set(text, at, 226)
+  val () = bufn_set(text, at + 1, 148)
+  val () = bufn_set(text, at + 2, 130)
+in
+  at + 3
+end
+
+(* k spaces at text[a, a + k). *)
+fun emit_spaces{c,a,k:nat | a + k <= c} .<k>. (text: !BufN(c), at: int(a), left: int(k)): int(a + k) =
+  if left = 0 then at else let
+    val () = bufn_set(text, at, CHAR_SPACE)
+  in emit_spaces(text, at + 1, left - 1) end
+
+(* k copies of U+2500 at text[a, a + 3k). *)
+fun emit_dashes{c,a,k:nat | a + 3*k <= c} .<k>. (text: !BufN(c), at: int(a), left: int(k)): int(a + 3*k) =
+  if left = 0 then at else let
+    val () = bufn_set(text, at, 226)
+    val () = bufn_set(text, at + 1, 148)
+    val () = bufn_set(text, at + 2, 128)
+  in emit_dashes(text, at + 3, left - 1) end
+
+(* The pad entry of the byte about to be emitted: spaces, or dashes with PAD_DASH. *)
+fun emit_pad{c:nat}(text: &BufN(c) >> BufN(c2), at: int, entry: int): #[c2:nat] int =
+  if ieq(entry, 0) then at
+  else let
+    val [a:int] a = airlock_nat(at)
+    val dashes = ige(entry, PAD_DASH)
+    val [k:int] k = airlock_nat(if dashes then isub(entry, PAD_DASH) else entry)
+    val () = bufn_reserve(text, a + 3*k)
+  in
+    if dashes then emit_dashes(text, a, k) else emit_spaces(text, a, k)
+  end
+
+(* One source byte as the mask says: hidden (0, but a line feed stays), kept,
+   a bullet, a capital, the nesting indent or a table rule. *)
+fun emit_byte{c:nat}(text: &BufN(c) >> BufN(c2), at: int, m: int, byte: int): #[c2:nat] int = let
+  val [a:int] a = airlock_nat(at)
+  val () = bufn_reserve(text, a + 3)
+in
+  if ieq(m, MASK_BULLET) then emit_bullet(text, a)
+  else if ieq(m, MASK_RULE) then emit_rule(text, a)
+  else if ieq(m, MASK_INDENT) then emit_spaces(text, a, 2)
+  else if ieq(m, MASK_CAPITAL) then let
+    val () = bufn_set(text, a, (if ige(byte, CHAR_LOWER_A) andalso ile(byte, CHAR_LOWER_A + 25) then isub(byte, 32) else byte))
+  in a + 1 end
+  else if ine(m, 0) orelse ieq(byte, 10) then let
+    val () = bufn_set(text, a, byte)
+  in a + 1 end
+  else a
+end
+
+(* Position i of n: mask, pad and map word i are inside by i + left <= n; the
+   text grows as bytes and pads are written (each write reserves its room). *)
+fun project{nD1,tD1:nat}{cm,cq,ct,cp,k,i:nat | i + k <= cm; i + k <= cq; 4*(i + k) + 4 <= cp; i + k <= tD1} .<k>. (
+  left: int(k), d: !DocOf(nD1, tD1), mask: !BufN(cm), pad: !BufN(cq), text: &BufN(ct) >> BufN(ct2), map: !BufN(cp), i: int(i), at: int
+): #[ct2:nat] int =
   if left = 0 then let val () = bufn_set32(map, i, at) in at end else let
     val () = bufn_set32(map, i, at)
     val m = bufn_get(mask, i)
+    val entry = bufn_get(pad, i)
+    val byte = doc_byte_at(d, i)
+    val at1 = emit_pad(text, at, entry)
+    val at2 = emit_byte(text, at1, m, byte)
   in
-    if ieq(m, 2) then project(left - 1, d, mask, text, map, i + 1, emit_bullet(text, at))
-    else let
-      val byte = doc_byte_at(d, i)
-    in
-      if ine(m, 0) orelse ieq(byte, 10) then let
-        val () = bufn_set(text, at, byte)
-      in project(left - 1, d, mask, text, map, i + 1, at + 1) end
-      else project(left - 1, d, mask, text, map, i + 1, at)
-    end
+    project(left - 1, d, mask, pad, text, map, i + 1, at2)
   end
 
-(* Mask, text and map are sized for n bytes where they are made; bufn_reserve
-   restates the three capacities as static indices (no-ops then). *)
-fun project_run{nD1,tD1:nat}{cm,ct,cp,m:nat | m <= tD1}(d: !DocOf(nD1, tD1), mask: &BufN(cm) >> BufN(cm2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), m: int(m)): #[cm2,ct2,cp2:nat] void = let
+(* Mask, pad, text and map are sized for n bytes where they are made; bufn_reserve
+   restates the capacities as static indices (no-ops then, but for the text). *)
+fun project_run{nD1,tD1:nat}{cm,cq,ct,cp,m:nat | m <= tD1}(d: !DocOf(nD1, tD1), mask: &BufN(cm) >> BufN(cm2), pad: &BufN(cq) >> BufN(cq2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), m: int(m)): #[cm2,cq2,ct2,cp2:nat] void = let
   val () = bufn_reserve(mask, m)
+  val () = bufn_reserve(pad, m)
   val () = bufn_reserve(text, 3 * m)
   val () = bufn_reserve(map, 4 * m + 4)
-  val length = project(m, d, mask, text, map, 0, 0)
-  val () = bufn_set_len(text, length)
+  val length = project(m, d, mask, pad, text, map, 0, 0)
+  val [l:int] l = airlock_nat(length)
+  val () = bufn_reserve(text, l)
+  val () = bufn_set_len(text, l)
 in () end
 
 (* The n bytes of the text: n past the end of the text is the end of the text. *)
-fun project_all{nD1,tD1:nat}{cm,ct,cp:nat}(d: !DocOf(nD1, tD1), mask: &BufN(cm) >> BufN(cm2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), n: int): #[cm2,ct2,cp2:nat] void = let
+fun project_all{nD1,tD1:nat}{cm,cq,ct,cp:nat}(d: !DocOf(nD1, tD1), mask: &BufN(cm) >> BufN(cm2), pad: &BufN(cq) >> BufN(cq2), text: &BufN(ct) >> BufN(ct2), map: &BufN(cp) >> BufN(cp2), n: int): #[cm2,cq2,ct2,cp2:nat] void = let
   val nn = airlock_nat(n)
   val t = doc_text_len(d)
 in
-  if nn > t then project_run(d, mask, text, map, t)
-  else project_run(d, mask, text, map, nn)
+  if nn > t then project_run(d, mask, pad, text, map, t)
+  else project_run(d, mask, pad, text, map, nn)
 end
 
-fun project_buffers{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mask: &Buf >> _, text: &Buf >> _, map: &Buf >> _, n: int): void = let
+fun project_buffers{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mask: &Buf >> _, pad: &Buf >> _, text: &Buf >> _, map: &Buf >> _, n: int): void = let
   val () = buf_index_var(mask)
+  val () = buf_index_var(pad)
   val () = buf_index_var(text)
   val () = buf_index_var(map)
-  val () = project_all(d, mask, text, map, n)
+  val () = project_all(d, mask, pad, text, map, n)
   val () = buf_unindex_var(map)
   val () = buf_unindex_var(text)
+  val () = buf_unindex_var(pad)
   val () = buf_unindex_var(mask)
 in () end
 
@@ -184,10 +576,12 @@ macdef VISUAL_PROJECTION_MAX_BYTES = 268435454
 implement visual_projection_make(d, key) =
   let val n = if igt(doc_text_len(d), VISUAL_PROJECTION_MAX_BYTES) then 0 else doc_text_len(d)
     var mask = buf_make(imax(1, n)) val () = buf_zero(mask)
+    var pad = buf_make(imax(1, n)) val () = buf_zero(pad)
     val () = mask_fill(mask, 0, n, 1)
     val () = nodes(d, doc_node_count(d), key, mask, 0)
+    val () = table_pads(d, doc_node_count(d), key, mask, pad, 0)
     var text = buf_make(imax(1, imul(n, 3))) var map = buf_make(imul(iadd(n, 1), 4))
-    val () = project_buffers(d, mask, text, map, n) val () = buf_free(mask)
+    val () = project_buffers(d, mask, pad, text, map, n) val () = buf_free(mask) val () = buf_free(pad)
     (* nlines+1 row offsets, then the pending-line count (visual_rows_pending). *)
     val words=iadd(doc_nlines(d),2)
     var lines=buf_make(imul(words,WORD32_BYTES)) val ()=buf_zero(lines) val ()=buf_extend(lines,airlock_nat(imul(words,WORD32_BYTES)))

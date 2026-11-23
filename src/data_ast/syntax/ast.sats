@@ -25,6 +25,9 @@ macdef FL_TRUNCATED = 4096
 macdef FL_ERROR = 8192
 macdef FL_ALIGN_SHIFT = 13
 macdef FL_FOLDABLE = 16384
+(* The line starting this node vanishes in read view (a fence, a setext underline,
+   a comment or math block line, a standalone block id): zero height. *)
+macdef FL_LINE_HIDDEN = 32768
 
 macdef STYLE_BOLD = 1
 macdef STYLE_ITALIC = 2

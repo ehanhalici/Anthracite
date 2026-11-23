@@ -21,11 +21,22 @@ in
   end
 end
 
-fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, colx: int, y: int, h: int, lh: int, colw: int): void =
-  if is_kind(k, KQuote) then
-    rend_rect(r, isub(colx, 8), y, 3, imax(h, lh), col_quote())
-  else if is_kind(k, KCallout) then
-    rend_rect(r, isub(colx, 8), y, 4, imax(h, lh), col_accent_hi())
+(* The width of two spaces: the indent a nested quote or callout is drawn at. *)
+fun indent_width(f: !Font, r: !Rend, scratch: &Buf >> _): int = let
+  val () = buffer_clear(scratch)
+  val () = buffer_append_string(scratch, "  ")
+  val slen = buf_len(scratch)
+in font_width_buf(f, r, scratch, slen) end
+
+fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, colx: int, y: int, h: int, lh: int, colw: int, iw: int): void =
+  if is_kind(k, KQuote) then let
+    val x0 = iadd(isub(colx, 8), imul(container_depth(d, i), iw))
+  in rend_rect(r, x0, y, 3, imax(h, lh), col_quote()) end
+  else if is_kind(k, KCallout) then let
+    val x0 = iadd(isub(colx, 8), imul(container_depth(d, i), iw))
+    val hh = imax(h, lh)
+    val () = rend_rect(r, x0, y, imax(0, isub(iadd(colx, colw), x0)), hh, callout_tint(d, i))
+  in rend_rect(r, x0, y, 3, hh, callout_color(d, i)) end
   else if is_kind(k, KCode) orelse is_kind(k, KMathBlock) then let
     val fl = doc_node_flags_at(d, i)
     val () = rend_rect(r, colx, y, colw, imax(h, lh), col_codebg())
@@ -73,7 +84,7 @@ in
   )
   else if is_kind(k, KTableDelim) andalso prev_line then (
     pen_line := ~1; pen_x := colx;
-    rend_rect(r, colx, iadd(y, idiv(lh, 2)), editor_colw(f, r, ox, pw), 1, col_line())
+    seen_int(draw_view_slice(f, r, d, doc_node_start_at(d, i), doc_node_end_at(d, i), colx, oy, scroll, lh, ph, col_line(), scratch, pen_x, pen_line))
   )
   else if is_kind(k, KImage) andalso prev_line then
     draw_node_image(f, r, d, i, editor_colw(f, r, ox, pw), colx, y, h, vault, c, pen_x, pen_line)
@@ -83,8 +94,11 @@ in
     draw_node_mathb(f, r, d, i, colx, y, lh, editor_colw(f, r, ox, pw), pen_x, pen_line)
   else if kind_is_leaf(k) then
     draw_leaf_styled(f, r, d, i, k, oy, ph, scroll, lh, colx, scratch, pen_x, pen_line, viewmode)
-  else
-    draw_container_box(r, d, i, k, colx, y, h, lh, editor_colw(f, r, ox, pw))
+  else let
+    val iw = (if is_kind(k, KQuote) orelse is_kind(k, KCallout) then indent_width(f, r, scratch) else 0)
+  in
+    draw_container_box(r, d, i, k, colx, y, h, lh, editor_colw(f, r, ox, pw), iw)
+  end
 end
 
 fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, viewmode: ViewMode, hovy: int): void = let
