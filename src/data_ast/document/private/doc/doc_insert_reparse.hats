@@ -115,8 +115,8 @@ fun next_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
   | ~None_vt() => c
 
 implement doc_delete_range(d, start, finish) = let
-  val a=imax(0,imin(doc_len(d),start))
-  val b=imax(a,imin(doc_len(d),finish))
+  val a=imax(0,imin(doc_text_len(d),start))
+  val b=imax(a,imin(doc_text_len(d),finish))
 in if igt(b,a) then let val ()=doc_record(d,OpBreak)
   in remove_between(d,a,b) end else () end
 

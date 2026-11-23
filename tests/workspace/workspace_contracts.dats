@@ -443,7 +443,7 @@ fun undo_crash_regression(): int = let
   val () = doc_undo(doc)
   val () = doc_redo(doc)
   val () = doc_redo(doc)
-  val ok1 = ieq(ast_verify(doc), 0) andalso igt(doc_len(doc), 0)
+  val ok1 = ieq(ast_verify(doc), 0) andalso igt(doc_text_len(doc), 0)
   val () = doc_free(doc)
 in check(ok1) end
 

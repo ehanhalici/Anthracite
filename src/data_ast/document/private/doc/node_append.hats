@@ -104,19 +104,6 @@ implement doc_parse_reject(d, reason) =
       fold@(d)
     end
 
-implement text_span(d, p, e) = let
-  val t = doc_text_len(d)
-  val [e1:int] e1 = airlock_int(e)
-  val [p1:int] p1 = airlock_int(p)
-  val () = if p1 < 0 orelse e1 < 0 orelse e1 > t then doc_parse_reject(d, PARSE_TEXT_RANGE) else ()
-in
-  if e1 < 0 then @(0, 0)
-  else if e1 > t then (if p1 < 0 then @(0, t) else if p1 > t then @(t, t) else @(p1, t))
-  else if p1 < 0 then @(0, e1)
-  else if p1 > e1 then @(e1, e1)
-  else @(p1, e1)
-end
-
 fun doc_find_child_left{n,t:nat}{k:nat} .<k>. (
   left: int(k), d: !DocOf(n, t), n: int(n), c: int, kind: NodeKind
 ): int =
@@ -199,7 +186,7 @@ implement doc_node_fold_body_start_at(d, i) = let
   val next_line = iadd(line, 1)
 in
   if ilt(next_line, doc_nlines(d)) then doc_line_start(d, next_line)
-  else doc_len(d)
+  else doc_text_len(d)
 end
 
 implement doc_node_fold_end_at(d, i) = let
@@ -212,7 +199,7 @@ in
     case+ doc_region_row(d, reg) of
     | ~Some_vt(row) =>
         if ilt(row.fend, doc_nlines(d)) then doc_line_start(d, row.fend)
-        else doc_len(d)
+        else doc_text_len(d)
     | ~None_vt() => 0
   )
 end

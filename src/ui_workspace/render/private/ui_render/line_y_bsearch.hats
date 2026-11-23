@@ -163,7 +163,7 @@ in
   if step <= 0 then ()
   else let
     val st = doc_line_start(d, li)
-    val en0 = if ilt(iadd(li, 1), nlines) then doc_line_start(d, iadd(li, 1)) else doc_len(d)
+    val en0 = if ilt(iadd(li, 1), nlines) then doc_line_start(d, iadd(li, 1)) else doc_text_len(d)
     val en = if igt(en0, st) andalso doc_byte_is(d, isub(en0, 1), CHAR_LF) then isub(en0, 1) else en0
     val cols = doc_codepoints(d, st, en)
     val wc = doc_get_wrap(d)

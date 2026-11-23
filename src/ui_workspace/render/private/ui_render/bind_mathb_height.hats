@@ -100,7 +100,7 @@ in doc_media_put(d,index) end
    feeds the parent layout and their cached views. *)
 fun deferred_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1),c: !Cache): bool = let val scope=work_scope(c)
 in scope.active andalso scope.document = doc_identity(d) andalso ieq(doc_embed_level(d),0)
-  andalso igt(doc_len(d),VISUAL_DEFER_MIN_BYTES) end
+  andalso igt(doc_text_len(d),VISUAL_DEFER_MIN_BYTES) end
 fun scope_viewport(c: !Cache): VisualViewport = let val scope=work_scope(c)
 in @{anchorLine=scope.anchorLine,offset=scope.scroll,height=scope.height} end
 fun prepare_layout_geometry{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),c: !Cache,lh: int,colw: int,viewmode: ViewMode): int =

@@ -75,7 +75,7 @@ fun embed_box_width(ox: int, pw: int, box_x: int): int =
   imax(1, imin(column_w(pw), isub(iadd(ox, pw), box_x)))
 
 fun embedded_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1),scope: EmbedScope,anchor: !Buf): AnchorTarget = case+ scope of
-  | EmbedWhole() => @{found=true,start=0,finish=doc_len(d),marker=0}
+  | EmbedWhole() => @{found=true,start=0,finish=doc_text_len(d),marker=0}
   | EmbedAnchored() => doc_resolve_anchor(d,anchor)
 fun embedded_target_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1),target: AnchorTarget,lh: int): int =
   if not(target.found) then lh else let

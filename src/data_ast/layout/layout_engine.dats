@@ -17,7 +17,7 @@ implement doc_math_block_height(lh) = iadd(lh,MATH_BLOCK_PADDING_PIXELS)
 fun line_source_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, wc: int): int = let
   val nlines = doc_nlines(d)
   val st = doc_line_start(d, line)
-  val en = if iadd(line, 1) < nlines then doc_line_start(d, iadd(line, 1)) else doc_len(d)
+  val en = if iadd(line, 1) < nlines then doc_line_start(d, iadd(line, 1)) else doc_text_len(d)
   val raw_len = isub(en, st)
   val ends_lf =
     if igt(raw_len, 0) then (
@@ -85,7 +85,7 @@ in
   if ieq(hid, 1) then 0
   else let
     val st = doc_line_start(d, line)
-    val en = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_len(d)
+    val en = if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_text_len(d)
     val rows = line_source_rows(d, line, wc)
     val () = cur := advance_node_cursor(d, nn, cur, st)
     val prev_line = (if doc_line_is_preview(d, is_read, line) then 1 else 0) : int

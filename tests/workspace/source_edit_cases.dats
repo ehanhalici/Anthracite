@@ -53,8 +53,8 @@ fun samples(f: !Font): int =
 fun erased(f: !Font,s: string,at: int,e: SourceEdit,start: int,stop: int): int = let
   val b=bytes(s) var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,buf_len(b))
   val ()=doc_set_caret_move(d,at) val ()=edit(f,d,e,scratch)
-  val deleted=caret(d,start,start)+score(ieq(doc_len(d),isub(buf_len(b),isub(stop,start))))
-  val ()=doc_undo(d) val undone=caret(d,at,at)+score(ieq(doc_len(d),buf_len(b)))
+  val deleted=caret(d,start,start)+score(ieq(doc_text_len(d),isub(buf_len(b),isub(stop,start))))
+  val ()=doc_undo(d) val undone=caret(d,at,at)+score(ieq(doc_text_len(d),buf_len(b)))
   val ()=doc_redo(d) val redone=caret(d,start,start)
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
 in deleted+undone+redone end
@@ -70,8 +70,8 @@ fun byte_at_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1),p: int,v: int): bool =
 fun selection(f: !Font,a: int,c: int,e: SourceEdit): int = let
   val b=bytes("İŞZ") var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,7)
   val ()=doc_set_caret_move(d,a) val ()=doc_set_caret_extend(d,c) val ()=edit(f,d,e,scratch)
-  val deleted=caret(d,0,0)+score(ieq(doc_len(d),1) andalso byte_at_is(d,0,90))
-  val ()=doc_undo(d) val undone=caret(d,c,c)+score(ieq(doc_len(d),7))
+  val deleted=caret(d,0,0)+score(ieq(doc_text_len(d),1) andalso byte_at_is(d,0,90))
+  val ()=doc_undo(d) val undone=caret(d,c,c)+score(ieq(doc_text_len(d),7))
   val ()=doc_redo(d) val redone=caret(d,0,0)
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
 in deleted+undone+redone end
@@ -90,7 +90,7 @@ fun malformed(f: !Font): int = let
   var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,4)
   val errors=steps(4,f,d,b,$list_vt{int}(2,3,4),0,scratch,0)
   val ()=doc_set_caret_move(d,1) val ()=edit(f,d,SourceDelete(),scratch)
-  val intact: int=if ieq(doc_len(d),2) andalso byte_at_is(d,0,65) andalso byte_at_is(d,1,128) then 0 else 1
+  val intact: int=if ieq(doc_text_len(d),2) andalso byte_at_is(d,0,65) andalso byte_at_is(d,1,128) then 0 else 1
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
 in iadd(errors,intact) end
 fun relocated(f: !Font): int = let
@@ -113,11 +113,11 @@ in a+z+score(balanced) end
 fun inactive(): int = let
   val f=font_open() var d: Doc = doc_open() var scratch=buf_make(1) val b=bytes("İ")
   val ()=doc_insert_buf(d,b,3) val active=doc_source_edit(f,d,SourceBackspace(),scratch)
-  val errors=caret(d,3,3)+score(not(active) andalso ieq(doc_len(d),3))
+  val errors=caret(d,3,3)+score(not(active) andalso ieq(doc_text_len(d),3))
   val ()=font_free(f) val ()=doc_free(d) val ()=buf_free(b) val ()=buf_free(scratch)
 in errors end
 fun first_length(ts: !Tabs): int = case+ ts of
-  | TNil() => ~1 | TCons(d,path,title,scroll,rest) => doc_len(d)
+  | TNil() => ~1 | TCons(d,path,title,scroll,rest) => doc_text_len(d)
 fun dispatch(f: !Font): int = let
   val b=bytes("بَّZ") var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,7)
   val ()=doc_set_caret_move(d,0)

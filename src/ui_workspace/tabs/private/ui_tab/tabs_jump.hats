@@ -64,7 +64,7 @@ fun tabs_copy_doc_text_walk{n:nat} .<n>. (ts: !TabList(n), p: !Buf, dst: &Buf >>
   | TNil() => 0
   | TCons(doc, path, title, sc, rest) =>
       if ieq(c_strcmp(buffer_c_string(path), buffer_c_string(p)), 0) then let
-        val dlen = doc_len(doc)
+        val dlen = doc_text_len(doc)
         val () = buf_ensure(dst, iadd(dlen, 2))
         val cap = buf_cap(dst)
         val n = doc_slice_buf(doc, 0, dlen, dst, cap)

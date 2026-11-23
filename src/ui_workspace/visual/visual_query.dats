@@ -54,7 +54,7 @@ fun click{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,x: int,y: 
 in if not(ok_first andalso ok_row0 andalso ok_count andalso ok_row) then 0 else let
   val ()=font_set_px_val(f,row.px)
   val hit=visual_plan_query(f,rows,index,colx,QueryClick(x),scratch)
-in source(airlock_nat(32),rows,iadd(row.start,hit.value),0,iadd(doc_len(d),1)) end end
+in source(airlock_nat(32),rows,iadd(row.start,hit.value),0,iadd(doc_text_len(d),1)) end end
 fun fixed_click{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: !VisualRows,x: int,y: int,colx: int,oy: int,scroll: int,scratch: &Buf >> _): int = let
   val old=font_get_px(f)
   val result=click(f,d,rows,x,y,colx,oy,scroll,scratch) val ()=font_set_px_val(f,old)

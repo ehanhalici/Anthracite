@@ -16,7 +16,7 @@ fun emit_text{tD1:nat}(
   end else ()
 
 (* Every scan below runs over a text range [p, e) with p <= e <= t as static
-   indices, parsed once by text_span; a byte read is under p < e <= t. *)
+   indices (the entry takes them as static ints); a byte read is under p < e <= t. *)
 
 (* What a construct tried at p over the range [p, e) returns: the end q of what
    it built, as a proof p < q <= e (Some_vt), or that it declined (None_vt).
@@ -47,14 +47,6 @@ fun find_char_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     if ieq(doc_byte_at(d, p), ch) then Some_vt(p) else find_char_at(d, p + 1, e, ch)
   ) else None_vt()
 
-fun find_char{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): int = let
-  val @(p0, e0) = text_span(d, p, en)
-in
-  case+ find_char_at(d, p0, e0, ch) of
-  | ~Some_vt(q) => q
-  | ~None_vt() => ~1
-end
-
 (* The first pair b1 b2 in [p, e): its position q, with q + 2 <= e, or None. *)
 fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
   d: !DocOf(n, t), p: int(p), e: int(e), b1: int, b2: int
@@ -71,12 +63,6 @@ fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
   if p < e then (
     if ieq(doc_byte_at(d, p), ch) then run_end_at(d, p + 1, e, ch) else p
   ) else p
-
-fun count_char_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): int = let
-  val @(p0, e0) = text_span(d, p, en)
-in
-  isub(run_end_at(d, p0, e0, ch), p0)
-end
 
 (* The first backtick run of exactly len in [p, e): its start c, with c + len <= e,
    or None. A run of c >= 1 is skipped whole, and p + 1 is the least step, so
@@ -145,28 +131,27 @@ in
   doc_node_add(d, ak, hash, en, wiki_node, m_prev, 0, hide_flag)
 end
 
-fun wiki_add_target{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), wiki_node: int, m_prev: int, st: int, en: int, hide_flag: int
-): int = let
-  val hash = find_char(d, st, en, 35)
-in
-  if ige(hash, st) then let
-    val t = (if igt(hash, st) then doc_node_add(d, KWikiTarget, st, hash, wiki_node, m_prev, 0, hide_flag) else m_prev)
-  in
-    wiki_add_anchor(d, wiki_node, t, hash, en, hide_flag)
-  end else doc_node_add(d, KWikiTarget, st, en, wiki_node, m_prev, 0, hide_flag)
-end
-
-fun wiki_add_parts{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), wiki_node: int, m1: int, st: int, en: int, pipe: int
+(* The target [st, en) of a wiki link, split at its first "#" when it has one. *)
+fun wiki_add_target{t,s,e:nat | s <= e; e <= t}(
+  d: &DocText(t) >> DocText(t), wiki_node: int, m_prev: int, st: int(s), en: int(e), hide_flag: int
 ): int =
-  if ige(pipe, st) then let
-    val t = wiki_add_target(d, wiki_node, m1, st, pipe, FL_READ_HIDDEN)
-    val m_mid = doc_node_add(d, KMark, pipe, iadd(pipe, 1), wiki_node, t, 0, 0)
-    val al = doc_node_add(d, KWikiAlias, iadd(pipe, 1), en, wiki_node, m_mid, 0, 0)
-  in
-    al
-  end else wiki_add_target(d, wiki_node, m1, st, en, 0)
+  case+ find_char_at(d, st, en, 35) of
+  | ~Some_vt(hash) => let
+      val t = (if hash > st then doc_node_add(d, KWikiTarget, st, hash, wiki_node, m_prev, 0, hide_flag) else m_prev)
+    in
+      wiki_add_anchor(d, wiki_node, t, hash, en, hide_flag)
+    end
+  | ~None_vt() => doc_node_add(d, KWikiTarget, st, en, wiki_node, m_prev, 0, hide_flag)
+
+(* The target before the pipe at q, the pipe mark, the alias after it up to en. *)
+fun wiki_add_pipe_parts{t,s,q,e:nat | s <= q; q < e; e <= t}(
+  d: &DocText(t) >> DocText(t), wiki_node: int, m1: int, st: int(s), pipe: int(q), en: int(e)
+): int = let
+  val t = wiki_add_target(d, wiki_node, m1, st, pipe, FL_READ_HIDDEN)
+  val m_mid = doc_node_add(d, KMark, pipe, pipe + 1, wiki_node, t, 0, 0)
+in
+  doc_node_add(d, KWikiAlias, pipe + 1, en, wiki_node, m_mid, 0, 0)
+end
 
 fun doc_to_lower(c: int): int =
   if c >= 65 andalso c <= 90 then iadd(c, 32) else c
@@ -192,14 +177,31 @@ fun doc_is_image_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): boo
        andalso doc_ends_ext4(d, en, 106, 112, 101, 103) then true
   else false
 
-fun wiki_attach_children{tD1:nat}(
-  d: &DocText(tD1) >> DocText(tD1), w_node: int, p: int, inner_st: int, c_pos: int, w_end: int, pipe: int
+(* The closing mark after the last child, then the node's content range. *)
+fun wiki_attach_end{tD1:nat}(
+  d: &DocText(tD1) >> DocText(tD1), w_node: int, last_ch: int, inner_st: int, c_pos: int, w_end: int
 ): void = let
-  val m1 = doc_node_add(d, KMark, p, inner_st, w_node, ~1, 0, 0)
-  val last_ch = wiki_add_parts(d, w_node, m1, inner_st, c_pos, pipe)
   val _ = doc_node_add(d, KMark, c_pos, w_end, w_node, last_ch, 0, 0)
   val () = doc_node_close(d, w_node, w_end, inner_st, c_pos)
 in
+end
+
+fun wiki_attach_pipe{t,s,q,c:nat | s <= q; q < c; c <= t}(
+  d: &DocText(t) >> DocText(t), w_node: int, p: int, inner_st: int(s), pipe: int(q), c_pos: int(c), w_end: int
+): void = let
+  val m1 = doc_node_add(d, KMark, p, inner_st, w_node, ~1, 0, 0)
+  val last_ch = wiki_add_pipe_parts(d, w_node, m1, inner_st, pipe, c_pos)
+in
+  wiki_attach_end(d, w_node, last_ch, inner_st, c_pos, w_end)
+end
+
+fun wiki_attach_plain{t,s,c:nat | s <= c; c <= t}(
+  d: &DocText(t) >> DocText(t), w_node: int, p: int, inner_st: int(s), c_pos: int(c), w_end: int
+): void = let
+  val m1 = doc_node_add(d, KMark, p, inner_st, w_node, ~1, 0, 0)
+  val last_ch = wiki_add_target(d, w_node, m1, inner_st, c_pos, 0)
+in
+  wiki_attach_end(d, w_node, last_ch, inner_st, c_pos, w_end)
 end
 
 fun wiki_node_kind{nD1,tD1:nat}(is_embed: bool, d: !DocOf(nD1, tD1), st: int, en: int): NodeKind =

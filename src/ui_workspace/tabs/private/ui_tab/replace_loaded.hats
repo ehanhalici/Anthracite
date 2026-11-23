@@ -88,7 +88,7 @@ implement tabs_move(ts, from_i, to_i) =
 
 fun clone_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Doc = let
   var d2: Doc = doc_open()
-  var text = buf_make(iadd(doc_len(d), 16))
+  var text = buf_make(iadd(doc_text_len(d), 16))
   val () = doc_text(d, text)
   val () = doc_insert(d2, buf_ptr(text), buf_len(text))
   val () = buf_free(text)
@@ -136,7 +136,7 @@ in tabs_at<>(ts, idx) end
 fun doc_jump_loc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, col: int, mlen: int): void = let
   val target=imin(imax(0,line),imax(0,isub(doc_nlines(d),1)))
   val ls = doc_line_start(d, target)
-  val finish=if ilt(iadd(target,1),doc_nlines(d)) then doc_line_start(d,iadd(target,1)) else doc_len(d)
+  val finish=if ilt(iadd(target,1),doc_nlines(d)) then doc_line_start(d,iadd(target,1)) else doc_text_len(d)
   val caret = iadd(ls,imin(imax(0,isub(finish,ls)),imax(0,col)))
   val mend = iadd(caret,imin(imax(0,isub(finish,caret)),imax(0,mlen)))
   val () = doc_reveal(d, caret)

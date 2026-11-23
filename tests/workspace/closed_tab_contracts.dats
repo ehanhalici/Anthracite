@@ -24,7 +24,7 @@ fun write_text(path: !Buf,text: string): void = let var b=buf_make(0) val ()=buf
   val n=buf_len(b) val _=fs_write_buf(buf_cstr(path),b,n) in buf_free(b) end
 fun path_copy(path: !Buf): Buf = let val n=buf_len(path) var c=buf_make(imax(1,n)) val ()=buf_append_at(c,path,0,n) in c end
 fun head_identity(ts: !Tabs): ptr = case+ ts of | TNil() => the_null_ptr | TCons(d,p,t,s,r) => doc_identity(d)
-fun head_length(ts: !Tabs): int = case+ ts of | TNil() => ~1 | TCons(d,p,t,s,r) => doc_len(d)
+fun head_length(ts: !Tabs): int = case+ ts of | TNil() => ~1 | TCons(d,p,t,s,r) => doc_text_len(d)
 
 (* Opens path in a fresh tab list and reports (document loads, identity, length). *)
 fun open_once(path: !Buf,kept: &ClosedDocs >> _): @(int,ptr,int,Tabs) = let

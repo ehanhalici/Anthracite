@@ -182,7 +182,7 @@ in () end
 (* A document past this size gets an empty projection: the byte counts below stay inside int. *)
 macdef VISUAL_PROJECTION_MAX_BYTES = 268435454
 implement visual_projection_make(d, key) =
-  let val n = if igt(doc_len(d), VISUAL_PROJECTION_MAX_BYTES) then 0 else doc_len(d)
+  let val n = if igt(doc_text_len(d), VISUAL_PROJECTION_MAX_BYTES) then 0 else doc_text_len(d)
     var mask = buf_make(imax(1, n)) val () = buf_zero(mask)
     val () = mask_fill(mask, 0, n, 1)
     val () = nodes(d, doc_node_count(d), key, mask, 0)

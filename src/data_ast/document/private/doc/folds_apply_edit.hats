@@ -83,8 +83,7 @@ fun d_set_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void =
 
 fun d_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void = document_field_set(d, DOC_FIELD_SPAN, v)
 
-implement doc_len(d) = d_len(d)
-implement doc_touch(d) = seen_int(doc_len(d))
+implement doc_touch(d) = seen_int(doc_text_len(d))
 implement doc_caret(d) = d_caret(d)
 implement doc_anchor(d) = d_anchor(d)
 implement doc_nlines(d) = d_nlines(d)

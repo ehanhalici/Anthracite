@@ -2,7 +2,7 @@ fun sel_lines_m{nD1,tD1:nat} {i,n:int | i <= n} .<n - i>. (f: !Font, r: !Rend, d
   if li < nl then (
     if ile(li, l1) then let
       val ls = doc_line_start(d, li)
-      val le = if ilt(iadd(li, 1), nl) then doc_line_start(d, iadd(li, 1)) else doc_len(d)
+      val le = if ilt(iadd(li, 1), nl) then doc_line_start(d, iadd(li, 1)) else doc_text_len(d)
       val () = draw_sel_line(f, r, d, ls, le, smin, smax, colx, oy, scroll, lh, scratch)
     in
       sel_lines_m(f, r, d, li + 1, nl, l1, smin, smax, colx, oy, scroll, lh, scratch)
@@ -88,7 +88,7 @@ fun draw_flash_word_fallback{nD1,tD1:nat}(
   colx: int, oy: int, scroll: int, lh: int, col: uint, scratch: &Buf >> _
 ): void = let
   val ls = doc_line_start(d, fl)
-  val le = if ilt(iadd(fl, 1), doc_nlines(d)) then doc_line_start(d, iadd(fl, 1)) else doc_len(d)
+  val le = if ilt(iadd(fl, 1), doc_nlines(d)) then doc_line_start(d, iadd(fl, 1)) else doc_text_len(d)
 in
   draw_sel_line_col(f, r, d, ls, le, f_st, f_en, colx, oy, scroll, lh, col, scratch)
 end
@@ -123,7 +123,7 @@ in
   in
     draw_nodes_impl(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, start_i, py, pa, pen_x, pen_line, viewmode, hovy)
   end else if visual_layout_refresh(f,r,d) then
-    seen_int(visual_draw_slice(f,r,d,0,doc_len(d),colx,oy,scroll,lh,ph,col_text(),scratch))
+    seen_int(visual_draw_slice(f,r,d,0,doc_text_len(d),colx,oy,scroll,lh,ph,col_text(),scratch))
   else ()
 end
 

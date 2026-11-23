@@ -142,7 +142,7 @@ in
 end
 
 fun doc_snapshot_curr{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf = let
-  var b = buf_make(iadd(doc_len(d), 1))
+  var b = buf_make(iadd(doc_text_len(d), 1))
   val () = doc_text(d, b)
 in
   b

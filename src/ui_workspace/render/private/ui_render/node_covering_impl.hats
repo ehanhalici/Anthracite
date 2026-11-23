@@ -27,7 +27,7 @@ end
 
 fun clicked_source_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1),line: int,docy: int,lh: int): @(int,int) = let
   val start=doc_line_start(d,line)
-  val finish=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_len(d)
+  val finish=if ilt(iadd(line,1),doc_nlines(d)) then doc_line_start(d,iadd(line,1)) else doc_text_len(d)
   val width=doc_get_wrap(d)
   val row=if width > 0 andalso igt(lh,0) then idiv(imax(0,isub(docy,doc_line_y(d,line))),lh) else 0
   val row_start=if width > 0 then doc_advance_cps(d,start,finish,imul(row,width)) else start
