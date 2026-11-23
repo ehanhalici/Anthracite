@@ -25,6 +25,6 @@ fun fill{c,n,k,i:nat | i+k <= n; i+k <= c} .<k>. (left: int(k),b: !Buf,info: Sfn
 implement glyph_nominal_fill(face,db,text,s,mask,count) = let val+ SfntFace(b,info)=face
 in glyph_nominal_fill_bytes(b,info,db,text,s,mask,count) end
 (* False when count rows do not fit the storage; nothing is written then. *)
-implement glyph_nominal_fill_bytes(b,info,db,text,s,mask,count) = let val rows=airlock_nat(count) in
+implement glyph_nominal_fill_bytes(b,info,db,text,s,mask,count) = let val rows=count in
   if rows <= glyph_storage_count(s) then (if rows <= scalar_count(text) then let
     val ()=fill(rows,b,info,db,text,s,mask,grapheme_initial(),0,0) in true end else false) else false end

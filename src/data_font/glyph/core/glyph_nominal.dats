@@ -11,7 +11,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_font/glyph/core/glyph_nominal.sats"
 staload "data_font/glyph/core/glyph_nominal_work.sats"
-fun populate(b: !Buf,info: SfntInfo,db: !UnicodeDb,text: !ScalarText,run: GlyphRun(0),mask: uint,count: int): GlyphRunCreated = let
+fun populate{k:nat}(b: !Buf,info: SfntInfo,db: !UnicodeDb,text: !ScalarText,run: GlyphRun(0),mask: uint,count: int(k)): GlyphRunCreated = let
   val+ ~GlyphRun(phase,meta,s)=run
 in if glyph_nominal_fill_bytes(b,info,db,text,s,mask,count)
   then GlyphRunCreated(GlyphRun(phase,glyph_nominal_meta(meta,count),s))
@@ -21,6 +21,8 @@ in glyph_nominal_read_bytes(b,info,db,text,font,mask) end
 implement glyph_nominal_read_bytes(b,info,db,text,font,mask) = let
   val count=scalar_count(text)
   val length=glyph_nominal_source_extent(text)
-in case+ glyph_run_make(font,info.glyphs,length,count) of
+in if length < 0 then let val ()=println! ("event=glyph_nominal status=rejected reason=negative_scalar_end")
+  in GlyphRunRejected(GlyphNode()) end
+  else case+ glyph_run_make(font,info.glyphs,length,count) of
   | ~GlyphRunRejected(status) => GlyphRunRejected(status)
   | ~GlyphRunCreated(run) => populate(b,info,db,text,run,mask,count) end
