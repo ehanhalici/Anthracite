@@ -12,11 +12,11 @@ fun append{n:nat} .<n>. (left: int(n),b: &Buf >> Buf,index: int,count: int): voi
     val ()=buf_append_at(b,payload,8,isub(buf_len(payload),8))
     val ()=buf_free(payload)
   in append(left-1,b,iadd(index,1),count) end
-fun fixture(count: int): Buf = let
+fun fixture{c:nat}(count: int(c)): Buf = let
   var b: Buf=ot_fixture_words("0001 0000 000A 000C 000E 0000 0000 0000")
   val ()=ot_fixture_put16(b,14,count)
-  val ()=buf_extend(b,airlock_nat(iadd(24,imul(count,2))))
-  val ()=append(airlock_nat(count),b,0,count)
+  val ()=buf_extend(b,24+2*count)
+  val ()=append(count,b,0,count)
 in b end
 implement substitution_engine_stress() = let var errors: int=0
   val mb=ligation_test_metadata_bytes() val m=ligation_test_metadata(mb)
