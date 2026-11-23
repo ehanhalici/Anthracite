@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/nat_ix.hats"
 staload "airlock.sats"
 staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
@@ -21,6 +22,9 @@ fun walk{n,pos:nat | pos <= n} .<n-pos>. (n: int(n),db: !UnicodeDb,b: !Buf,at: i
   in if step.boundary andalso igt(pos,at) then finish(at,pos,lower,previous)
     else walk(n,db,b,at,decoded.next,step.state,
       if step.boundary then pos else lower,if step.boundary then lower else previous) end
+(* A negative length enters indexed code once through nat_ix and is rejected as None, like every other invalid span. *)
 implement source_grapheme_query(db,b,n,at) =
-  if ilt(n,0) orelse igt(n,buf_cap(b)) orelse ilt(at,0) orelse igt(at,n) then None_vt()
-  else Some_vt(walk(airlock_nat(n),db,b,at,0,grapheme_initial(),0,0))
+  if igt(n,buf_cap(b)) orelse ilt(at,0) orelse igt(at,n) then None_vt()
+  else (case+ nat_ix(n) of
+    | ~Some_vt(m) => Some_vt(walk(m,db,b,at,0,grapheme_initial(),0,0))
+    | ~None_vt() => None_vt())
