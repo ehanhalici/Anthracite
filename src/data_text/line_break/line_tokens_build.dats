@@ -30,15 +30,15 @@ fun consume{cap,k:nat | k < cap}(tokens: !LineTokensOf(cap),t: LineToken,
 
 fun build {cap,i,k:nat | i <= cap; k <= i} .<cap-i>. (map: !PropertyMap(4),
   width: !PropertyMap(5),category: !PropertyMap(6),emoji: !UnicodeDb,
-  text: !ScalarText,tokens: !LineTokensOf(cap),i: int(i),n: int(cap),count: int(k),
+  text: !ScalarTextOf(cap),tokens: !LineTokensOf(cap),i: int(i),n: int(cap),count: int(k),
   previous: LineClass): [m:nat | m <= cap] int(m) =
   if i >= n then count else let
-    val token = line_source_token(map,width,category,emoji,scalar_value(text,i),i)
+    val token = line_source_token(map,width,category,emoji,scalar_value_at(text,i),i)
     val @(next,kind) = consume(tokens,token,count,previous)
   in build(map,width,category,emoji,text,tokens,i+1,n,next,kind) end
 
 implement line_tokens_build(map,width,category,emoji,text) = let
-  val n = airlock_nat(scalar_count(text))
+  val n = scalar_count(text)
   val tokens = line_tokens_make(n)
   val count = build(map,width,category,emoji,text,tokens,0,n,0,LMissing())
 in line_tokens_finish(tokens,count) end

@@ -10,9 +10,10 @@ staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
 fun fixture_parse_exhausted(): int = anth_die_int()
+fun fixture_parse_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code); count end
 
-fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), source: !Buf, p: int, en: int, output: !BufN(c), count: int(k)): int =
-  if ige(p,en) then count else if n = 0 then fixture_parse_exhausted() else let
+fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), source: !Buf, p: int, en: int, output: !BufN(c), count: int(k)): [r:nat | r <= n+k] int(r) =
+  if ige(p,en) then count else if n = 0 then fixture_parse_exhausted_at(count) else let
     var next: int = text_skip_space(source,p,en)
   in if ige(next,en) then count else let
       val cp = text_hex(source,next,en)
@@ -27,7 +28,7 @@ implement bidi_fixture_text(source,start,finish) = let
   val starts = bufn_make(4*cap)
   val ends = bufn_make(4*cap)
   val count = parse_cps(cap,source,start,finish,cps,0)
-in ScalarText(buf_index_close(cps),buf_index_close(starts),buf_index_close(ends),count,0) end
+in ScalarText(cps,starts,ends,count,0) end
 
 fun digits {n:nat} .<n>. (n: int(n), source: !Buf, p: &int >> _, finish: int, value: int): int =
   if ige(p,finish) then value else if n = 0 then fixture_parse_exhausted() else let

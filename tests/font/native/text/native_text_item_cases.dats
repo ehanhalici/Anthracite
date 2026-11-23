@@ -7,22 +7,24 @@ fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)):
 fun bytes(text: string): Buf = let val n=c_strlen(text) val bn=bufn_make(airlock_pos(imax(n,1)))
   val ()=copy(airlock_nat(n),text,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,n)
 in b end
-fun boundary(a: !NativeTextAnalysis,index: int): bool =
-  ieq(index,native_text_analysis_count(a)) orelse native_text_analysis_grapheme(a,index)
-fun member(a: !NativeTextAnalysis,item: NativeTextItem,index: int): bool = let
+fun boundary{n:nat}(a: !NativeTextAnalysisOf(n),index: int): bool =
+  if ieq(index,native_text_analysis_count(a)) then true else let val @(found,flag)=native_text_analysis_grapheme_opt(a,index) in found andalso flag end
+fun member{n:nat}(a: !NativeTextAnalysisOf(n),item: NativeTextItem,index: int): bool = let
   val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
   val script=native_text_analysis_script(a,index)
-  val key=not(native_text_analysis_grapheme(a,index)) orelse
+  val @(known,flag)=native_text_analysis_grapheme_opt(a,index)
+  val key=not(flag) orelse
     (ieq(script.code,item.script.code) andalso ieq(native_text_analysis_level(a,index),item.level))
-in key andalso ige(scalar_start(text,index),item.sourceStart) andalso ile(scalar_end(text,index),item.sourceEnd) end
-fun members{n:nat} .<n>. (left: int(n),a: !NativeTextAnalysis,item: NativeTextItem,index: int): bool =
+  val @(has_start,first)=scalar_start_opt(text,index) val @(has_end,last)=scalar_end_opt(text,index)
+in known andalso key andalso has_start andalso has_end andalso ige(first,item.sourceStart) andalso ile(last,item.sourceEnd) end
+fun members{c,n:nat} .<n>. (left: int(n),a: !NativeTextAnalysisOf(c),item: NativeTextItem,index: int): bool =
   if left = 0 then true else member(a,item,index) andalso members(left-1,a,item,iadd(index,1))
-fun covered_item(a: !NativeTextAnalysis,item: NativeTextItem,start: int): bool = let val script=native_text_analysis_script(a,item.start)
+fun covered_item{n:nat}(a: !NativeTextAnalysisOf(n),item: NativeTextItem,start: int): bool = let val script=native_text_analysis_script(a,item.start)
 in ieq(item.start,start) andalso igt(item.finish,start) andalso boundary(a,item.start)
       andalso boundary(a,item.finish) andalso ieq(item.level,native_text_analysis_level(a,item.start))
       andalso ieq(item.script.code,script.code) andalso ilt(item.sourceStart,item.sourceEnd)
       andalso members(airlock_nat(isub(item.finish,item.start)),a,item,item.start) end
-fun coverage{n,fuel:nat} .<fuel>. (fuel: int(fuel),a: !NativeTextAnalysis,items: !NativeTextItemsOf(n),
+fun coverage{c,n,fuel:nat} .<fuel>. (fuel: int(fuel),a: !NativeTextAnalysisOf(c),items: !NativeTextItemsOf(n),
   row: int,start: int): bool =
   if fuel = 0 then false
   else case+ native_text_items_get(items,row) of

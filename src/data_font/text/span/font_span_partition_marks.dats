@@ -14,10 +14,12 @@ fun clusters{k,c:nat} .<k>. (left: int(k),f: !Font,assets: !NativeTextAssets,a: 
   cuts: !BufN(c),start: int,limit: int,previous: PartitionPrevious): bool =
   if left = 0 then true else let
     val finish=font_span_cluster_finish(a,start,limit)
-    val item=native_text_item_read(a,start,finish) val face=font_span_candidate(f,assets,a,item)
+    val @(read,item)=native_text_item_read(a,start,finish)
+  in if not(read) then false else let
+    val face=font_span_candidate(f,assets,a,item)
     val placed=cut_put(cuts,start,cut(previous,face))
   in if not(placed) then false else if ile(finish,start) then false else let val step=airlock_pos(isub(finish,start)) in
-    if step < left then clusters(left-step,f,assets,a,cuts,finish,limit,@{started=true,candidate=face}) else true end end
+    if step < left then clusters(left-step,f,assets,a,cuts,finish,limit,@{started=true,candidate=face}) else true end end end
 fun items{k,c:nat} .<k>. (left: int(k),f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
   cuts: !BufN(c),start: int): bool =
   if left = 0 then true else let

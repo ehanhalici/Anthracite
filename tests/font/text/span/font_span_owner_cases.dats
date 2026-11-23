@@ -10,9 +10,13 @@ in b end
 fun ready(status: FontRunStatus): bool = case+ status of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false
   | FontRunOverflow() => false | FontRunRaster() => false | FontRunGraph() => false
+fun owner_part{n:nat}(layout: !FontSpanLayoutOf(n),index: int): @(bool,FontSpanPart) = let
+  val+ FontSpanLayout(a,items,runs,rows,order,count,width,direction)=layout val k=airlock_int(index)
+  val none: FontSpanPart= @{kind=SpanSkipPart(),start=0,finish=0,sourceStart=0,sourceEnd=0,level=0,width=0,x=0}
+in if k < 0 then @(false,none) else if k >= count then @(false,none) else @(true,font_span_part_at(layout,k)) end
 fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
-  val first=font_span_part(layout,0) and second=font_span_part(layout,1)
-  val ok=ieq(font_span_width(layout),3259) andalso ieq(first.x,0) andalso ieq(second.x,2468)
+  val @(h0,first)=owner_part(layout,0) val @(h1,second)=owner_part(layout,1)
+  val ok=h0 andalso h1 andalso ieq(font_span_width(layout),3259) andalso ieq(first.x,0) andalso ieq(second.x,2468)
     andalso ieq(first.sourceStart,0) andalso ieq(first.sourceEnd,8)
     andalso ieq(second.sourceStart,8) andalso ieq(second.sourceEnd,14)
     andalso ieq(font_span_direction(layout),0) andalso ready(font_span_draw(f,r,layout,20.0,40.0,0xFFFFFFFFu))

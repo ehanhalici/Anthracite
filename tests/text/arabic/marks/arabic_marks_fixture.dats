@@ -20,7 +20,8 @@ fun spans{c,d,n,i:nat} .<n>. (left: int(n),starts: !BufN(c),ends: !BufN(d),index
   if left = 0 then () else if 4*index+4 <= bufn_capacity(starts) then
     (if 4*index+4 <= bufn_capacity(ends) then let val ()=bufn_set32(starts,index,imul(index,4))
       val ()=bufn_set32(ends,index,imul(iadd(index,1),4)) in spans(left-1,starts,ends,index+1) end else ()) else ()
-implement marks_test_source(source) = let val values=marks_test_words(source) val count=idiv(buf_len(values),4)
-  val starts=bufn_make(airlock_pos(imax(imul(count,4),1))) and ends=bufn_make(airlock_pos(imax(imul(count,4),1)))
-  val ()=spans(airlock_nat(count),starts,ends,0)
-in ScalarText(values,buf_index_close(starts),buf_index_close(ends),count,0) end
+fun column{k:nat}(k: int(k)): [c:nat | k <= c] BufN(c) = if k > 0 then bufn_make(k) else bufn_make(1)
+implement marks_test_source(source) = let val values=buf_index_open(marks_test_words(source)) val count=bufn_len(values)/4
+  val starts=column(4*count) and ends=column(4*count)
+  val ()=spans(count,starts,ends,0)
+in ScalarText(values,starts,ends,count,0) end

@@ -15,14 +15,14 @@ fun check_form(data: !NormalizationData, input: !ScalarText, cp: int, form: Norm
   case+ normalization_apply(data,input,form) of
   | ~CannotNormalize(error) => 1
   | ~NormalizedText(actual) => let
-      val valid = ieq(scalar_count(actual),1) andalso ieq(scalar_value(actual,0),cp)
+      val valid = ieq(scalar_count(actual),1) andalso scalar_value_is(actual,0,cp)
       val () = scalar_dispose(actual)
     in if valid then 0 else 1 end
 
 fun check_scalar(data: !NormalizationData, cp: int): int = let
   val values = bufn_make(4)
   val () = bufn_set32(values,0,cp)
-  val input = ScalarText(buf_index_close(values),buf_make(4),buf_make(4),1,0)
+  val input = ScalarText(values,bufn_make(4),bufn_make(4),1,0)
   val errors = check_form(data,input,cp,NFC()) + check_form(data,input,cp,NFD())
     + check_form(data,input,cp,NFKC()) + check_form(data,input,cp,NFKD())
   val () = scalar_dispose(input)

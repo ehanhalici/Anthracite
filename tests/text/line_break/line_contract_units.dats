@@ -21,6 +21,7 @@ fun fixture(s: string): DecodeResult = let
   val bn=bufn_make(airlock_pos(imax(n,1)))
   val ()=copy(airlock_nat(n),bn,s,0)
   val source=buf_index_close(bn)
+  val ()=buf_set_len(source,n)
   val result=text_decode(source,n)
   val ()=buf_free(source)
 in result end

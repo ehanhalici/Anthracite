@@ -202,11 +202,11 @@ fun wrap_text(f: !Font,rows: &VisualRows >> _,analysis: !NativeTextAnalysis,sour
   | ~WrapMetricsRefused() => let val ()=log_warn("visual_wrap","line too long for break tables; stored unwrapped","")
     in append_known(rows,a,b,line,0,0,rs) end
 fun wrap_analyzed(f: !Font,rows: &VisualRows >> _,analysis: NativeTextAnalysis,source: !Buf,line: int,a: int,b: int,target: int,rs: RowStyle): bool = let
+  val bytes=native_text_analysis_memory_bytes(analysis)
   val ok=case+ font_text_line_plan(f,analysis,0,isub(b,a)) of
     | ~FontSpanAccepted(layout) => wrap_single(f,rows,analysis,layout,line,a,b,target,rs)
     | ~FontSpanRejected(error) => wrap_text(f,rows,analysis,source,line,a,b,target,rs)
   val+ VisualRows(t,m,l,data,count,key,plans)=rows
-  val bytes=native_text_analysis_memory_bytes(analysis)
   val ()=visual_paragraph_put(plans,line,VisualParagraph(analysis,a,isub(b,a),bytes))
 in ok end
 fun line_row_style(d: !Doc,key: VisualKey,line: int): RowStyle = let

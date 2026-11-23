@@ -17,8 +17,8 @@ fun check{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),text: !ScalarText,expected: 
     val v=glyph_run_query(run,i)
     val mask=2147483648u lor u_of(ot_fixture_read16(expected,imul(i,2)))
     val ok=v.core.mask = mask andalso ieq(v.core.glyph,iadd(10,imod(i,16)))
-      andalso ieq(v.core.scalar,scalar_value(text,i)) andalso ieq(v.core.sourceStart,scalar_start(text,i))
-      andalso ieq(v.core.sourceEnd,scalar_end(text,i)) andalso ieq(v.core.cluster,i)
+      andalso scalar_value_is(text,i,v.core.scalar) andalso scalar_start_is(text,i,v.core.sourceStart)
+      andalso scalar_end_is(text,i,v.core.sourceEnd) andalso ieq(v.core.cluster,i)
   in check(n-1,run,text,expected,iadd(i,1),iadd(acc,if ok then 0 else 1)) end
 implement arabic_test_check(run,text,expected) =
   if ine(isub(buf_len(expected),8),imul(scalar_count(text),2)) then 1

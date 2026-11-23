@@ -17,9 +17,13 @@ fun spans(f: !Font,assets: !NativeTextAssets,s: string): FontSpanRead = let
 in result end
 fun drawn{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n)): bool =
   ready(font_span_draw(f,r,layout,30.0,70.0,0xFFFFFFFFu))
+fun missing_part{n:nat}(layout: !FontSpanLayoutOf(n),index: int): @(bool,FontSpanPart) = let
+  val+ FontSpanLayout(a,items,runs,rows,order,count,width,direction)=layout val k=airlock_int(index)
+  val none: FontSpanPart= @{kind=SpanSkipPart(),start=0,finish=0,sourceStart=0,sourceEnd=0,level=0,width=0,x=0}
+in if k < 0 then @(false,none) else if k >= count then @(false,none) else @(true,font_span_part_at(layout,k)) end
 fun notdef_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
-  val row=font_span_part(layout,0)
-  val ok=igt(font_span_width(layout),0) andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,4)
+  val @(has,row)=missing_part(layout,0)
+  val ok=has andalso igt(font_span_width(layout),0) andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,4)
     andalso drawn(f,r,layout)
   val ()=font_span_dispose(layout)
 in if ok then 0 else 1 end

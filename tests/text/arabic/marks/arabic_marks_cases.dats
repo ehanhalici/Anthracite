@@ -1,8 +1,8 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
 fun rows{c,n,i:nat} .<n>. (left: int(n),source: !ScalarText,want: !BufN(c),index: int(i),acc: int): int =
   if left = 0 then acc else if 8*index+8 <= bufn_capacity(want) then let val original=bufn_get32(want,2*index+1)
-    val ok=ieq(scalar_value(source,index),bufn_get32(want,2*index))
-      andalso ieq(scalar_start(source,index),imul(original,4)) andalso ieq(scalar_end(source,index),imul(iadd(original,1),4))
+    val ok=scalar_value_is(source,index,bufn_get32(want,2*index))
+      andalso scalar_start_is(source,index,imul(original,4)) andalso scalar_end_is(source,index,imul(iadd(original,1),4))
   in rows(left-1,source,want,index+1,iadd(acc,if ok then 0 else 1)) end else iadd(acc,1)
 implement marks_test_case(data,mcm,words,want) = let
   val source=marks_test_source(words) val expected=marks_test_words(want) val count=idiv(buf_len(expected),8) val [w:int] wanted=buf_index_open(expected)

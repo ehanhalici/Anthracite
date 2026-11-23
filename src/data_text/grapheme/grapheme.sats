@@ -12,4 +12,4 @@ typedef GraphemeStep = @{boundary=bool, state=GraphemeState}
 fun grapheme_initial(): GraphemeState
 fun grapheme_step(db: !UnicodeDb, state: GraphemeState, cp: int): GraphemeStep
 (* One byte per scalar boundary, including the start and end boundaries. *)
-fun grapheme_boundaries(db: !UnicodeDb, text: !ScalarText): Buf
+fun grapheme_boundaries{n:nat}(db: !UnicodeDb, text: !ScalarTextOf(n)): [c:nat | n+1 <= c] BufN(c)

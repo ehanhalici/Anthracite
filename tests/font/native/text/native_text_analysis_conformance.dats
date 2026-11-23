@@ -5,25 +5,31 @@ fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)):
 fun bytes(text: string): Buf = let val size=c_strlen(text) val bn=bufn_make(airlock_pos(imax(size,1)))
   val ()=copy(airlock_nat(size),text,bn,0) val b=buf_index_close(bn) val ()=buf_set_len(b,size)
 in b end
+fun grapheme_is(a: !NativeTextAnalysis,index: int,want: bool): bool = let val @(found,flag)=native_text_analysis_grapheme_opt(a,index)
+in if found then (if want then flag else not(flag)) else false end
 fun mandatory(a: !NativeTextAnalysis,index: int): bool = case+ native_text_analysis_break(a,index) of
   | BreakMandatory() => true | BreakOptional() => false | BreakForbidden() => false
+fun mixed_ok{n:nat}(a: !NativeTextAnalysisOf(n),latin: ScriptCode,arabic: ScriptCode): bool =
+  ieq(native_text_analysis_count(a),10) andalso ieq(latin.code,1281455214) andalso ieq(arabic.code,1098015074)
+    andalso ieq(native_text_analysis_level(a,0),0) andalso ieq(native_text_analysis_level(a,7),1)
+    andalso grapheme_is(a,8,false) andalso mandatory(a,10)
 fun mixed(assets: !NativeTextAssets): int = let val source=bytes("Türkçe بَب")
   val errors=case+ native_text_analyze(assets,source,buf_len(source),AutoLtr()) of
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => let
       val latin=native_text_analysis_script(a,0) and arabic=native_text_analysis_script(a,7)
-      val ok=ieq(native_text_analysis_count(a),10) andalso ieq(latin.code,1281455214) andalso ieq(arabic.code,1098015074)
-        andalso ieq(native_text_analysis_level(a,0),0) andalso ieq(native_text_analysis_level(a,7),1)
-        andalso not(native_text_analysis_grapheme(a,8)) andalso mandatory(a,10)
+      val ok=mixed_ok(a,latin,arabic)
       val ()=native_text_analysis_dispose(a) in if ok then 0 else 1 end
   val ()=buf_free(source)
 in errors end
+fun normalized_ok{n:nat}(a: !NativeTextAnalysisOf(n)): bool = let
+  val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
+in ieq(scalar_count(text),3) andalso scalar_value_is(text,0,350)
+  andalso scalar_start_is(text,0,0) andalso scalar_end_is(text,0,3)
+  andalso scalar_value_is(text,2,304) andalso scalar_start_is(text,2,4) andalso scalar_end_is(text,2,7) end
 fun normalized(assets: !NativeTextAssets): int = let val source=bytes("Ş İ")
   val errors=case+ native_text_analyze(assets,source,buf_len(source),AutoLtr()) of
     | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => let
-      val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
-      val ok=ieq(scalar_count(text),3) andalso ieq(scalar_value(text,0),350)
-        andalso ieq(scalar_start(text,0),0) andalso ieq(scalar_end(text,0),3)
-        andalso ieq(scalar_value(text,2),304) andalso ieq(scalar_start(text,2),4) andalso ieq(scalar_end(text,2),7)
+      val ok=normalized_ok(a)
       val ()=native_text_analysis_dispose(a) in if ok then 0 else 1 end
   val ()=buf_free(source)
 in errors end

@@ -34,4 +34,5 @@ implement utf8_test_write(b,cp) = let
   val () = buf_index_var(b)
   val count = encode(b,cp)
   val () = buf_unindex_var(b)
+  val () = buf_set_len(b,count)
 in count end

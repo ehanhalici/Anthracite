@@ -32,7 +32,7 @@ in bufn_set32(ends,o,finish) end
 
 fun compose{n:nat}{i,o:nat | i <= n; o <= i}{s:int | s < o} .<n-i>. (
   data: !NormalizationData, cols: !ScalarCols(n), n: int(n), i: int(i), o: int(o), s: int(s), previous: int
-): int = if i >= n then o else let
+): [m:nat | m <= n] int(m) = if i >= n then o else let
   val+ ScalarCols(values,starts,ends) = cols
   val cp = bufn_get32(values,i)
   val row = normalization_info(data,cp)
@@ -53,9 +53,9 @@ implement normalization_compose(data,text) = let
   val+ ~NormalText(cols,n,errors) = text
   val actual = compose(data,cols,n,0,0,~1,0)
   val+ ~ScalarCols(values,starts,ends) = cols
-in ScalarText(buf_index_close(values),buf_index_close(starts),buf_index_close(ends),actual,errors) end
+in ScalarText(values,starts,ends,actual,errors) end
 
 implement normalization_finish(text) = let
   val+ ~NormalText(cols,n,errors) = text
   val+ ~ScalarCols(values,starts,ends) = cols
-in ScalarText(buf_index_close(values),buf_index_close(starts),buf_index_close(ends),n,errors) end
+in ScalarText(values,starts,ends,n,errors) end

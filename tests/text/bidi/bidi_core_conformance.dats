@@ -11,9 +11,10 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_status.sats"
 fun fixture_exhausted(): int = anth_die_int()
+fun fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code); count end
 
-fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), input: !Buf, p: int, en: int, cps: !BufN(c), count: int(k)): int =
-  if ige(p,en) then count else if n = 0 then fixture_exhausted() else let
+fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), input: !Buf, p: int, en: int, cps: !BufN(c), count: int(k)): [r:nat | r <= n+k] int(r) =
+  if ige(p,en) then count else if n = 0 then fixture_exhausted_at(count) else let
     var next: int = text_skip_space(input,p,en)
   in if ige(next,en) then count else let
       val cp = text_hex(input,next,en)
@@ -30,7 +31,7 @@ fun fixture(value: string): ScalarText = let
   val ends = bufn_make(4*cap)
   val count = parse_cps(cap,input,0,size,cps,0)
   val () = buf_free(input)
-in ScalarText(buf_index_close(cps),buf_index_close(starts),buf_index_close(ends),count,0) end
+in ScalarText(cps,starts,ends,count,0) end
 
 fun check_pair(map: !PropertyMap(2)): int = let
   val text = fixture("0061 2067 05D0 2066 0062 2069 2069 05D1")

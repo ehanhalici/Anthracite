@@ -9,7 +9,7 @@ fun accepted(result: FontNativeRead): Option_vt(FontNativeRun) = case+ result of
   | ~FontNativeShaped(run) => Some_vt(run) | ~FontNativeNoFace() => None_vt()
   | ~FontNativeCacheError(e) => None_vt() | ~FontNativeUnsupported(s) => None_vt()
   | ~FontNativePlanError(e) => None_vt() | ~FontNativeTextError(e) => None_vt() | ~FontNativeRunError(e) => None_vt()
-fun shape(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+fun shape{kA:nat}(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,
   item: NativeTextItem,face: FontGlyphFace,id: int): Option_vt(FontNativeRun) = let
   val masks: OtShapeMasks= @{initial=1u,medial=2u,final=4u,isolated=8u,mirror=16u}
 in accepted(font_shape_native_item(f,assets,a,contexts,item,face,id,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16})) end
@@ -36,7 +36,7 @@ fun registry_result(result: FontNativeRead): bool = case+ result of
   | ~FontNativeShaped(run) => let val ()=font_native_run_dispose(run) in false end
   | ~FontNativeUnsupported(s) => false | ~FontNativePlanError(e) => false
   | ~FontNativeTextError(e) => false | ~FontNativeRunError(e) => false
-fun registry(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem): bool = let
+fun registry{kA:nat}(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,item: NativeTextItem): bool = let
   val masks: OtShapeMasks= @{initial=1u,medial=2u,final=4u,isolated=8u,mirror=16u}
 in registry_result(font_shape_native_item(f,assets,a,contexts,item,GlyphPrimaryFace(),53,
   ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16})) end
@@ -46,34 +46,36 @@ fun reloaded(f: !Font,r: !Rend,primary: !FontNativeRun,fallback: !FontNativeRun)
   val changed=font_use_file(f,c_argv(3))
   val ok=preserved andalso changed andalso blocked(f,r,primary) andalso drawn(f,r,fallback)
 in if ok then 0 else 1 end
-fun replacement(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+fun replacement{kA:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,
   item: NativeTextItem,primary: !FontNativeRun): int = case+ shape(f,assets,a,contexts,item,GlyphFallbackFace(),52) of
   | ~None_vt() => 1 | ~Some_vt(fresh) => let val errors=reloaded(f,r,primary,fresh)
     val ()=font_native_run_dispose(fresh) in errors end
-fun pair(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+fun pair{kA:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,
   item: NativeTextItem,primary: !FontNativeRun,fallback: !FontNativeRun): int = let
   val original=drawn(f,r,primary) andalso drawn(f,r,fallback)
   val changed=font_use_fallback_file(f,c_argv(4))
   val ok=original andalso changed andalso blocked(f,r,fallback) andalso ready(font_native_run_check(f,primary))
   val replaced=replacement(f,r,assets,a,contexts,item,primary)
 in if ok then replaced else iadd(replaced,1) end
-fun fallback(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+fun fallback{kA:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,
   item: NativeTextItem,primary: !FontNativeRun): int = case+ shape(f,assets,a,contexts,item,GlyphFallbackFace(),52) of
   | ~None_vt() => 1 | ~Some_vt(run) => let val errors=pair(f,r,assets,a,contexts,item,primary,run)
     val ()=font_native_run_dispose(run) in errors end
-fun primary_run{n:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+fun primary_run{kA:nat}{n:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,
   items: !NativeTextItemsOf(n),first: NativeTextItem,second: NativeTextItem): int = case+ shape(f,assets,a,contexts,first,GlyphPrimaryFace(),51) of
   | ~None_vt() => 1 | ~Some_vt(run) => let
     val stable=resized(f,run) andalso registry(f,assets,a,contexts,first)
       andalso ready(font_native_run_check(f,run))
     val errors=fallback(f,r,assets,a,contexts,second,run)
     val ()=font_native_run_dispose(run) in if stable then errors else iadd(errors,1) end
-fun primary{n:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+fun primary{kA:nat}{n:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,
   items: !NativeTextItemsOf(n)): int = let val count=native_text_items_count(items)
 in if count >= 2 then primary_run(f,r,assets,a,contexts,items,native_text_items_at(items,0),native_text_items_at(items,1)) else 1 end
-implement native_font_cases(r,assets,a,contexts,items) = let val f=font_open()
+fun cases_in{kA:nat}{n:nat}{c:pos}(r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContextsOf(c),
+  items: !NativeTextItemsOf(n)): int = let val f=font_open()
   val loaded=font_use_file(f,c_argv(3)) and fb=font_use_fallback_file(f,c_argv(4))
   val ()=font_set_px(f,16)
   val errors=if loaded andalso fb then primary(f,r,assets,a,contexts,items) else 1
   val ()=font_free(f)
 in errors end
+implement native_font_cases(r,assets,a,contexts,items) = cases_in(r,assets,a,contexts,items)

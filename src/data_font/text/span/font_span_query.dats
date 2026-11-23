@@ -3,8 +3,6 @@ implement font_span_part_at(layout,index) = let val+ FontSpanLayout(a,items,runs
 in arrayptr_get_at<FontSpanPart>(rows,i2sz(index)) end
 implement font_span_set_part_at(layout,index,row) = let val+ FontSpanLayout(a,items,runs,rows,order,n,width,direction)=layout
 in arrayptr_set_at<FontSpanPart>(rows,i2sz(index),row) end
-implement font_span_part(layout,index) = let val+ FontSpanLayout(a,items,runs,rows,order,n,width,direction)=layout
-in arrayptr_get_at<FontSpanPart>(rows,i2sz(airlock_below(index,n))) end
 implement font_span_width(layout) = let val+ FontSpanLayout(a,items,runs,rows,order,n,width,direction)=layout in width end
 implement font_span_direction(layout) = let val+ FontSpanLayout(a,items,runs,rows,order,n,width,direction)=layout in direction end
 fun total{m,n,i:nat | i+m <= n} .<m>. (left: int(m),layout: !FontSpanLayoutOf(n),index: int(i),sum: llint): Option_vt(int) =

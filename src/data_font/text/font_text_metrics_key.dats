@@ -7,8 +7,9 @@ staload "airlock.sats"
 staload "data_font/text/font_text_metrics.sats"
 staload "data_font/native/ownership/private/font_native_owner.sats"
 staload "data_font/atlas/font_glyph_id.sats"
+(* A byte past the logical length reads as ~1 (buf_peek), so one more than the byte is a non-negative word of 0..256. *)
 fun hash{n:nat} .<n>. (left: int(n),b: !Buf,i: int,h: int): int =
-  if left = 0 then h else hash(left-1,b,iadd(i,1),imod(iadd(imul(h,31),buf_get(b,i)),8192))
+  if left = 0 then h else hash(left-1,b,iadd(i,1),imod(iadd(imul(h,31),iadd(buf_peek(b,i),1)),8192))
 (* The hash is already reduced modulo 8192; the bucket is parsed once into its static range. *)
 fun bucket_of(h: int): natLt(8192) = let val x=airlock_int(h)
 in if x >= 0 then (if x < 8192 then x else 0) else 0 end
@@ -20,7 +21,7 @@ in @{length=n,px=px,primary=p.font,fallback=a.font,primaryGeneration=p.generatio
 fun word{s,f:nat | s < 32768; f < 9}(t: !BufN(1179648),slot: int(s),field: int(f)): int =
   bufn_get32(t,9*slot+field)
 fun bytes{n,o,i:nat | o+i+n <= 2097152} .<n>. (left: int(n),arena: !BufN(2097152),b: !Buf,offset: int(o),i: int(i)): bool =
-  if left = 0 then true else ieq(bufn_get(arena,offset+i),buf_get(b,i))
+  if left = 0 then true else ieq(bufn_get(arena,offset+i),buf_peek(b,i))
     andalso bytes(left-1,arena,b,offset,i+1)
 (* The stored offset is table data: one range check per record, then the arena bytes are proven. *)
 fun arena_match(t: !BufN(1179648),arena: !BufN(2097152),b: !Buf,length: int,slot: natLt(32768)): bool = let

@@ -4,13 +4,13 @@
 fun scan{m,b,i:nat | m+1 <= b; i <= m} .<m-i>. (bounds: !BufN(b),m: int(m),index: int(i)): [j:int | i <= j; j <= m] @(bool,int(j)) =
   if bufn_get(bounds,index) = 1 then @(true,index)
   else if index < m then scan(bounds,m,index+1) else @(false,index)
-fun representative{n:nat} .<n>. (left: int(n),data: !ScriptData,text: !ScalarText,index: int,saved: ScriptSet): ScriptSet =
-  if left = 0 then saved else let val set=script_data_set(data,scalar_value(text,index))
+fun representative{m,n,i:nat | i+n <= m} .<n>. (left: int(n),data: !ScriptData,text: !ScalarTextOf(m),index: int(i),saved: ScriptSet): ScriptSet =
+  if left = 0 then saved else let val set=script_data_set(data,scalar_value_at(text,index))
     val ordinary=ieq(set.script.code,SCRIPT_COMMON) orelse ieq(set.script.code,SCRIPT_INHERITED)
   in if not(ordinary) then set else let val next=if script_items_wild(saved) andalso not(script_items_wild(set)) then set else saved
-    in representative(left-1,data,text,iadd(index,1),next) end end
-fun grouped{i,j:nat | i < j}(data: !ScriptData,text: !ScalarText,start: int(i),finish: int(j)): ScriptSet =
-  representative(finish-start,data,text,start,script_data_set(data,scalar_value(text,start)))
+    in representative(left-1,data,text,index+1,next) end end
+fun grouped{m,i,j:nat | i < j; j <= m}(data: !ScriptData,text: !ScalarTextOf(m),start: int(i),finish: int(j)): ScriptSet =
+  representative(finish-start,data,text,start,script_data_set(data,scalar_value_at(text,start)))
 fun probe{m,n,k,i:nat | i < m}(w: !ScriptItemsWorkspace(m,n,k),m: int(m),start: int(i)): [j:int | i < j; j <= m] @(bool,int(j)) =
   case+ w of | @ScriptItemsWorkspace(output,bounds,stack,heads,candidates) =>
     let val r = scan(bounds,m,start+1) prval () = fold@(w) in r end

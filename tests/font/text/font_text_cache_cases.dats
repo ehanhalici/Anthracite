@@ -21,6 +21,7 @@ fun fill{n:nat} .<n>. (left: int(n),f: !Font,b: &Buf >> _,i: int): void =
   if left > 0 then let val ()=buf_index_var(b)
     val ()=put_pair(b,iadd(65,imod(i,26)),iadd(65,idiv(i,26)))
     val ()=buf_unindex_var(b)
+    val ()=buf_set_len(b,2)
     val width=case+ font_text_width(f,b,2) of
       | ~FontTextValue(value) => value | ~FontTextInactive() => exhausted() | ~FontTextFailed(error) => exhausted()
   in fill(left-1,f,b,iadd(i,1)) end else ()

@@ -7,11 +7,11 @@ fun flag_put{c:nat}(flags: !BufN(c),at: int,code: int): bool = let val s=airlock
 in if s >= 0 then (if s < bufn_capacity(flags) then let val ()=bufn_set(flags,s,code) in true end else false) else false end
 fun advance_put{d:nat}(advances: !BufN(d),at: int,value: int): bool = let val s=airlock_int(at)
 in if s >= 0 then (if 4*s+4 <= bufn_capacity(advances) then let val ()=bufn_set32(advances,s,value) in true end else false) else false end
-fun flags_fill{n,c:nat} .<n>. (left: int(n),a: !NativeTextAnalysis,flags: !BufN(c),i: int): bool =
+fun flags_fill{n,m,i,c:nat | i+m <= n} .<m>. (left: int(m),a: !NativeTextAnalysisOf(n),flags: !BufN(c),i: int(i)): bool =
   if left = 0 then true else let val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
-    val ok=if native_text_analysis_grapheme(a,i) then
-      flag_put(flags,scalar_start(text,i),break_code(native_text_analysis_break(a,i))) else true
-  in if ok then flags_fill(left-1,a,flags,iadd(i,1)) else false end
+    val ok=if native_text_analysis_grapheme_at(a,i) then
+      flag_put(flags,scalar_start_at(text,i),break_code(native_text_analysis_break(a,i))) else true
+  in if ok then flags_fill(left-1,a,flags,i+1) else false end
 fun parts_fill{m,n,i,c,d,L:nat | i+m <= n; L+1 <= c; 4*L+4 <= d} .<m>. (left: int(m),layout: !FontSpanLayoutOf(n),flags: !BufN(c),advances: !BufN(d),
   i: int(i),length: int(L)): bool =
   if left = 0 then true else let
@@ -39,7 +39,7 @@ fun finished{L,c,d:nat | L+1 <= c; 4*L+4 <= d}(flags: BufN(c),advances: BufN(d),
 implement font_span_wrap_tables{n,L}(layout,length) = let
   val flags=bufn_make(length+1) val advances=bufn_make(4*length+4)
   val+ FontSpanLayout(a,items,runs,parts,order,count,width,direction)=layout
-  val scanned=flags_fill(airlock_nat(native_text_analysis_count(a)),a,flags,0)
+  val scanned=flags_fill(native_text_analysis_count(a),a,flags,0)
   val ended=if scanned then flag_put(flags,length,5) else false
   val ok=if ended then parts_fill(count,layout,flags,advances,0,length) else false
 in finished(flags,advances,length,ok) end

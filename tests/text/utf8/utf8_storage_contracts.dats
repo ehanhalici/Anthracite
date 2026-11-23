@@ -17,19 +17,19 @@ fun sample(): Buf = let
   val ()=bufn_set(b,8,240) and ()=bufn_set(b,9,159)
   val ()=bufn_set(b,10,152) and ()=bufn_set(b,11,128)
   val ()=bufn_set(b,13,226) and ()=bufn_set(b,14,130)
-in buf_index_close(b) end
-fun values(t: !ScalarText): bool =
+in let val raw=buf_index_close(b) val ()=buf_set_len(raw,15) in raw end end
+fun values{n:nat}(t: !ScalarTextOf(n)): bool =
   ieq(scalar_count(t),7) andalso ieq(scalar_errors(t),1) andalso
-  ieq(scalar_value(t,0),304) andalso ieq(scalar_value(t,1),775) andalso
-  ieq(scalar_value(t,2),1576) andalso ieq(scalar_value(t,3),1614) andalso
-  ieq(scalar_value(t,4),128512) andalso ieq(scalar_value(t,5),0) andalso
-  ieq(scalar_value(t,6),UNICODE_REPLACEMENT_SCALAR)
-fun spans(t: !ScalarText): bool =
-  ieq(scalar_start(t,0),0) andalso ieq(scalar_end(t,0),2) andalso
-  ieq(scalar_start(t,3),6) andalso ieq(scalar_end(t,3),8) andalso
-  ieq(scalar_start(t,4),8) andalso ieq(scalar_end(t,4),12) andalso
-  ieq(scalar_start(t,5),12) andalso ieq(scalar_end(t,5),13) andalso
-  ieq(scalar_start(t,6),13) andalso ieq(scalar_end(t,6),15)
+  scalar_value_is(t,0,304) andalso scalar_value_is(t,1,775) andalso
+  scalar_value_is(t,2,1576) andalso scalar_value_is(t,3,1614) andalso
+  scalar_value_is(t,4,128512) andalso scalar_value_is(t,5,0) andalso
+  scalar_value_is(t,6,UNICODE_REPLACEMENT_SCALAR)
+fun spans{n:nat}(t: !ScalarTextOf(n)): bool =
+  scalar_start_is(t,0,0) andalso scalar_end_is(t,0,2) andalso
+  scalar_start_is(t,3,6) andalso scalar_end_is(t,3,8) andalso
+  scalar_start_is(t,4,8) andalso scalar_end_is(t,4,12) andalso
+  scalar_start_is(t,5,12) andalso scalar_end_is(t,5,13) andalso
+  scalar_start_is(t,6,13) andalso scalar_end_is(t,6,15)
 fun exact(b: !Buf): int = let val baseline=mem_live() in case+ text_decode(b,15) of
   | ~InvalidTextSpan() => 1 | ~DecodedText(t) => let
     val ok=values(t) andalso spans(t) andalso ieq(isub(mem_live(),baseline),84)

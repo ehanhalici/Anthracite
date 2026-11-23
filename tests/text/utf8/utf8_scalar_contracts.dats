@@ -23,6 +23,7 @@ fun first_bytes {n:nat} .<n>. (n: int(n),b: &Buf >> _,byte: int,total: int): int
     val () = buf_index_var(b)
     val written = if bufn_capacity(b) >= 1 then (bufn_set(b,0,byte); 1) else 0
     val () = buf_unindex_var(b)
+    val () = buf_set_len(b,written)
     val step=utf8_step(b,written,0)
     val error: int=case+ step.kind of
       | Utf8End() => 1

@@ -8,9 +8,9 @@ fun checked(run: GlyphPositioned(1)): int = let
 in if ok then 0 else 1 end
 fun shaped(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
   arabic: !SfntFace,cache: !NativeShapeCache): int = let
-  val+ SfntFace(b,info)=arabic val item=native_text_item_read(a,2,4)
+  val+ SfntFace(b,info)=arabic val @(read,item)=native_text_item_read(a,2,4)
   val masks: OtShapeMasks= @{initial=1u,medial=2u,final=4u,isolated=8u,mirror=16u}
-in case+ native_text_item_shape(b,info,cache,assets,a,contexts,item,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16}) of
+in if not(read) then 1 else case+ native_text_item_shape(b,info,cache,assets,a,contexts,item,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16}) of
   | ~NativeItemShaped(run) => checked(run) | ~NativeItemUnsupported(s) => 1
   | ~NativeItemPlanError(e) => 1 | ~NativeItemTextError(e) => 1 | ~NativeItemRunError(e) => 1 end
 fun analyzed(assets: !NativeTextAssets,a: NativeTextAnalysis,arabic: !SfntFace,cache: !NativeShapeCache): int = let

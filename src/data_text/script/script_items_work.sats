@@ -11,7 +11,7 @@ fun script_items_wild(set: ScriptSet): bool
 fun script_items_initial{i,k:nat}(start: int(i)): ScriptItemsState(i,k)
 (* The cluster starting at start ends at the first boundary mark after it; the
    flag is false when the bounds hold no mark up to the end of the text. *)
-fun script_items_cluster{m,n,k,i:nat | i < m}(data: !ScriptData,text: !ScalarText,
+fun script_items_cluster{m,n,k,i:nat | i < m}(data: !ScriptData,text: !ScalarTextOf(m),
   w: !ScriptItemsWorkspace(m,n,k),m: int(m),start: int(i)): [j:int | i < j; j <= m] @(bool,int(j),ScriptSet)
 fun script_items_choice{m,n,k,c:nat | c <= k}(w: !ScriptItemsWorkspace(m,n,k),count: int(c),
   preferred: ScriptCode): ScriptCode
@@ -24,6 +24,6 @@ fun script_items_pair{m,n,k,c,i,d:nat | 12*n <= c; i < m; d <= i}(rows: !BufN(c)
 fun script_items_pair_set{m,n,k,i,s:nat | s <= i; i < m}(w: !ScriptItemsWorkspace(m,n,k),set: ScriptSet,
   pair: ScriptPair(i),start: int(s),index: int(i)): ScriptSet
 fun script_items_pair_reset{m,n,k:nat}(w: !ScriptItemsWorkspace(m,n,k),total: int(n)): void
-fun script_items_walk{m,n,k,c:nat | 12*n <= c}(data: !ScriptData,bidi: !PropertyMap(2),text: !ScalarText,
+fun script_items_walk{m,n,k,c:nat | 12*n <= c}(data: !ScriptData,bidi: !PropertyMap(2),text: !ScalarTextOf(m),
   rows: !BufN(c),total: int(n),w: !ScriptItemsWorkspace(m,n,k),m: int(m),k: int(k),
   remaining: &int >> int): ScriptItemsStatus

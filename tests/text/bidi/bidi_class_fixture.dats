@@ -43,9 +43,9 @@ implement bidi_class_fixture(source,start,finish) = let
   val [c:int] levels = alloc(n)
   val [m:int] matching = alloc(4*n)
   val () = class_values(n,source,start,finish,original,current,matching,0)
-  val values = buf_make(imul(n,4))
-  val starts = buf_make(imul(n,4))
-  val ends = buf_make(imul(n,4))
+  val values = alloc(4*n)
+  val starts = alloc(4*n)
+  val ends = alloc(4*n)
   val text = ScalarText(values,starts,ends,n,0)
   val work = BidiWork(original,current,levels,matching,n,0)
 in BidiClassFixture(text,work) end

@@ -14,16 +14,16 @@ in flags end
    out-of-range one is reported as false (the caller falls back to the no-break table). *)
 fun flag_put{c:nat}(flags: !BufN(c),at: int,code: int): bool = let val s=airlock_int(at)
 in if s >= 0 then (if s < bufn_capacity(flags) then let val ()=bufn_set(flags,s,code) in true end else false) else false end
-fun fill{n,c:nat} .<n>. (left: int(n),a: !NativeTextAnalysis,flags: !BufN(c),i: int): bool =
+fun fill{n,m,i,c:nat | i+m <= n} .<m>. (left: int(m),a: !NativeTextAnalysisOf(n),flags: !BufN(c),i: int(i)): bool =
   if left = 0 then true else let val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
-    val ok=if native_text_analysis_grapheme(a,i) then
-      flag_put(flags,scalar_start(text,i),break_code(native_text_analysis_break(a,i))) else true
-  in if ok then fill(left-1,a,flags,iadd(i,1)) else false end
+    val ok=if native_text_analysis_grapheme_at(a,i) then
+      flag_put(flags,scalar_start_at(text,i),break_code(native_text_analysis_break(a,i))) else true
+  in if ok then fill(left-1,a,flags,i+1) else false end
 fun analyzed{L:nat}(assets: !NativeTextAssets,b: !Buf,n: int(L)): BufN(L+1) = case+ native_text_analyze(assets,b,n,AutoLtr()) of
   | ~NativeAnalysisRejected(e) => fallback_flags(n)
   | ~NativeAnalysisAccepted(a) => let
     val flags=bufn_make(n+1)
-    val filled=fill(airlock_nat(native_text_analysis_count(a)),a,flags,0)
+    val filled=fill(native_text_analysis_count(a),a,flags,0)
     val ()=bufn_set(flags,n,5) val ()=native_text_analysis_dispose(a)
   in if filled then flags else let val ()=bufn_free(flags) in fallback_flags(n) end end
 fun active_tables{b:bool}{L:nat}(state: !option_vt(FontTextSession,b),source: !Buf,n: int(L)): BufN(L+1) = case+ state of

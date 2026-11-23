@@ -1,8 +1,10 @@
 #include "font/native/text/native_pipeline_test.hats"
+fun view_ok{k:nat}(view: !ScalarTextOf(k)): bool =
+  ieq(scalar_count(view),1) andalso scalar_value_is(view,0,304)
+    andalso scalar_start_is(view,0,4) andalso scalar_end_is(view,0,7)
 fun nfc(n: !NormalizationData,text: !ScalarText): int = case+ normalization_apply_range(n,text,3,5,NFC()) of
   | ~CannotNormalize(e) => 1 | ~NormalizedText(view) => let
-    val ok=ieq(scalar_count(view),1) andalso ieq(scalar_value(view,0),304)
-      andalso ieq(scalar_start(view,0),4) andalso ieq(scalar_end(view,0),7)
+    val ok=view_ok(view)
     val ()=scalar_dispose(view) in if ok then 0 else 1 end
 fun invalid(n: !NormalizationData,text: !ScalarText,start: int,finish: int): int =
   case+ normalization_apply_range(n,text,start,finish,NFD()) of

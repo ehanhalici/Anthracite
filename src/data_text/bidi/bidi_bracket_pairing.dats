@@ -56,9 +56,9 @@ fun pair_one {s:nat}{w:nat}{c:nat | 4*s <= c}{i:nat | i < s}{d:nat | d <= 63}(
   stack: !BufN(BRACKET_STACK_BYTES), pairs: !BufN(c), i: int(i), depth: int(d)
 ): PairStep = if not(bidi_is_other(bidi_sequence_class(work,seq,i))) then @{depth=depth,valid=true}
   else let
-    val cp = scalar_value(text,bidi_source_index(work,bidi_sequence_index(seq,i)))
-    val info = bidi_bracket_info(data,cp)
-  in step(stack,pairs,bidi_sequence_count(seq),info,cp,i,depth) end
+    val @(found,cp) = scalar_value_opt(text,bidi_source_index(work,bidi_sequence_index(seq,i)))
+  in if found then step(stack,pairs,bidi_sequence_count(seq),bidi_bracket_info(data,cp),cp,i,depth)
+    else @{depth=depth,valid=false} end
 
 fun scan {s:nat}{w:nat}{c:nat | 4*s <= c}{m,i:nat | i+m <= s}{d:nat | d <= 63} .<m>. (
   m: int(m), data: !BidiBrackets, text: !ScalarText, work: !BidiWorkOf(w),

@@ -19,9 +19,13 @@ fun rejected_paragraph(f: !Font,assets: !NativeTextAssets,s: string): int = let 
     | ~FontSpanRejected(e) => 0 | ~FontSpanAccepted(layout) => let val ()=font_span_dispose(layout) in 1 end
   val ()=buf_free(b)
 in errors end
+fun boundary_part{n:nat}(layout: !FontSpanLayoutOf(n),index: int): @(bool,FontSpanPart) = let
+  val+ FontSpanLayout(a,items,runs,rows,order,count,width,direction)=layout val k=airlock_int(index)
+  val none: FontSpanPart= @{kind=SpanSkipPart(),start=0,finish=0,sourceStart=0,sourceEnd=0,level=0,width=0,x=0}
+in if k < 0 then @(false,none) else if k >= count then @(false,none) else @(true,font_span_part_at(layout,k)) end
 fun funexamined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
-  val row=font_span_part(layout,0)
-  val ok=igt(font_span_width(layout),0) andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,4)
+  val @(has,row)=boundary_part(layout,0)
+  val ok=has andalso igt(font_span_width(layout),0) andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,4)
     andalso ready(font_span_draw(f,r,layout,30.0,70.0,0xFFFFFFFFu))
   val ()=font_span_dispose(layout)
 in if ok then 0 else 1 end
@@ -31,8 +35,8 @@ fun notdef_presentation(f: !Font,r: !Rend,assets: !NativeTextAssets,s: string): 
   val ()=buf_free(b)
 in errors end
 fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): int = let
-  val row=font_span_part(layout,0)
-  val ok=ieq(font_span_width(layout),791) andalso ieq(font_span_direction(layout),1)
+  val @(has,row)=boundary_part(layout,0)
+  val ok=has andalso ieq(font_span_width(layout),791) andalso ieq(font_span_direction(layout),1)
     andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,6) andalso ieq(row.x,0)
     andalso ready(font_span_draw(f,r,layout,30.0,70.0,0xFFFFFFFFu))
   val ()=println!("event=native_span_arabic width=",font_span_width(layout)," direction=",font_span_direction(layout),
@@ -51,8 +55,8 @@ fun arabic_primary(r: !Rend,assets: !NativeTextAssets): int = let val f=font_ope
   val primary=font_use_file(f,c_argv(4)) val ()=font_set_px(f,16)
   val errors=if primary andalso fallback then arabic(f,r,assets) else 1 val ()=font_free(f)
 in errors end
-fun long_examined{n:nat}(layout: FontSpanLayoutOf(n)): int = let val row=font_span_part(layout,0)
-  val ok=ieq(font_span_width(layout),1579520) andalso ieq(row.finish,2560) andalso ieq(row.sourceEnd,2560)
+fun long_examined{n:nat}(layout: FontSpanLayoutOf(n)): int = let val @(has,row)=boundary_part(layout,0)
+  val ok=has andalso ieq(font_span_width(layout),1579520) andalso ieq(row.finish,2560) andalso ieq(row.sourceEnd,2560)
   val ()=font_span_dispose(layout)
 in if ok then 0 else 1 end
 fun long_span(f: !Font,assets: !NativeTextAssets): int = let val bn=bufn_make(2560)
