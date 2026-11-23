@@ -50,13 +50,17 @@ fun visual_paragraph_dispose(paragraph: VisualParagraph): void
 fun visual_rows_dispose(rows: VisualRows): void
 fun visual_rows_matches(rows: !VisualRows,key: VisualKey): bool
 fun visual_key_context_matches(a: VisualKey,b: VisualKey): bool
-fun visual_rows_count(rows: !VisualRows,line: int): int
-fun visual_rows_at(rows: !VisualRows,index: int): VisualRow
-fun visual_rows_offset(rows: !VisualRows,source: int): int
+(* Table reads parse the caller's index once against the table's own size:
+   @(true, v), or @(false, _) when the index is not in the table (no row, line or
+   source position of these rows); the caller handles the miss. *)
+fun visual_rows_count(rows: !VisualRows,line: int): @(bool,int)
+fun visual_rows_at(rows: !VisualRows,index: int): @(bool,VisualRow)
+fun visual_rows_offset(rows: !VisualRows,source: int): @(bool,int)
 (* Line table: word `line` is the first row of that line. close_line stores the current row count there. *)
-fun visual_rows_first(rows: !VisualRows,line: int): int
+fun visual_rows_first(rows: !VisualRows,line: int): @(bool,int)
 fun visual_rows_close_line(rows: !VisualRows,line: int): void
-fun visual_rows_find(rows: !VisualRows,offset: int): int
+(* false: the table has no rows. *)
+fun visual_rows_find(rows: !VisualRows,offset: int): @(bool,int)
 (* False: the table already holds VISUAL_ROW_MAX_COUNT rows and the row was not stored. *)
 fun visual_rows_append(rows: &VisualRows >> VisualRows,row: VisualRow): bool
 fun visual_rows_line_pending(rows: !VisualRows,line: int): bool
