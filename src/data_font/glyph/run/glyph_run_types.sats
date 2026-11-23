@@ -19,9 +19,12 @@ datatype GlyphAttachment = AttachmentNone | AttachmentMark | AttachmentCursive
 typedef GlyphCore = @{glyph=int,scalar=int,sourceStart=int,sourceEnd=int,cluster=int,
   mask=uint,association=GlyphAssociation,ligature=int,component=int,components=int,multiplied=bool,
   unicodeKind=GdefGlyphKind,ignorable=bool}
-typedef GlyphLinks = @{life=GlyphLife,previous=int,next=int}
+(* A list link read out of a run: a node id, or -1 for "no neighbour" (end of the list). Nothing below -1 exists. *)
+typedef GlyphLinkId = [j:int | j >= ~1] int(j)
+typedef GlyphLinks = @{life=GlyphLife,previous=GlyphLinkId,next=GlyphLinkId}
 typedef GlyphPosition = @{xAdvance=int,yAdvance=int,xOffset=int,yOffset=int,
   attachment=GlyphAttachment,parent=int,anchorX=int,anchorY=int}
+(* head and tail are node ids of the live list, or -1 while the run is empty (plain int: other modules build metas). *)
 typedef GlyphRunMeta = @{used=int,live=int,head=int,tail=int,font=int,glyphs=int,sourceLength=int,nextLigature=int,
   properties=GlyphSourceProperties}
 (* MetaRejected: a node id of an already validated table lies outside the run; the caller reports it. *)
@@ -40,9 +43,13 @@ datavtype GlyphRun(phase:int) = {n:nat} GlyphRun(phase) of (GlyphRunPhase(phase)
 datatype GlyphEditStatus = GlyphUpdated | GlyphUnchanged | GlyphCapacity | GlyphNode
   | GlyphDomain | GlyphSource | GlyphOrder | GlyphAssociationError | GlyphOverflow
 datavtype GlyphRunCreated = GlyphRunCreated of GlyphRun(0) | GlyphRunRejected of GlyphEditStatus
-datavtype GlyphRunEdit(phase:int) = GlyphRunEdited(phase) of (GlyphRun(phase),GlyphEditStatus,int)
+(* The node an edit touched: -1 when the edit changed no node (any status other than GlyphUpdated, and GlyphUpdated by
+   glyph_run_reserve, which only grows storage). Nothing below -1 exists. *)
+typedef GlyphEditNode = [r:int | r >= ~1] int(r)
+datavtype GlyphRunEdit(phase:int) = GlyphRunEdited(phase) of (GlyphRun(phase),GlyphEditStatus,GlyphEditNode)
 datatype GlyphViewKind = GlyphMissing | GlyphPresent
 typedef GlyphView = @{kind=GlyphViewKind,core=GlyphCore,links=GlyphLinks,position=GlyphPosition}
 typedef GlyphSeed = @{glyph=int,scalar=int,sourceStart=int,sourceEnd=int,cluster=int,mask=uint}
-typedef GlyphAssociationView = @{found=bool,owner=int,component=int,components=int}
+(* owner is -1 exactly when found is false; otherwise the node id of the ligature owner. *)
+typedef GlyphAssociationView = @{found=bool,owner=GlyphLinkId,component=int,components=int}
 datatype GlyphAttachmentCheck = AttachmentValid | AttachmentInvalid | AttachmentCycle

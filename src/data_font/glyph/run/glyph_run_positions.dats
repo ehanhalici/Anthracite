@@ -16,4 +16,4 @@ implement glyph_run_set_position(run,node,p) = let val+ ~GlyphRun(phase,meta,s)=
     | AttachmentCycle() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphOrder(),~1)
     | AttachmentValid() => let
     val ()=glyph_storage_set_position(s,at,p)
-  in GlyphRunEdited(GlyphRun(phase,meta,s),GlyphUpdated(),node) end end
+  in GlyphRunEdited(GlyphRun(phase,meta,s),GlyphUpdated(),at) end end

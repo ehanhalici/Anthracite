@@ -20,9 +20,10 @@ fun assign{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),node: GlyphLink(n),l
     val ()=glyph_storage_set_core(s,node,glyph_run_new_cluster(core,value))
   in if ieq(node,last) then true else assign(left-1,s,links.next,last,value) end
 fun merge{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,first: GlyphNode(n),last: int): bool = let
-  val core=glyph_storage_core(s,first)
-  val found=minimum(airlock_nat(meta.live),s,first,last,core.cluster)
-in if found.0 then assign(airlock_nat(meta.live),s,first,last,found.1) else false end
+  val core=glyph_storage_core(s,first) val live=airlock_int(meta.live)
+in if live < 0 then let val ()=println! ("event=glyph_run_cluster status=rejected reason=negative_live") in false end else let
+  val found=minimum(live,s,first,last,core.cluster)
+in if found.0 then assign(live,s,first,last,found.1) else false end end
 implement glyph_run_cluster_merge(s,meta,nodes,count) = let
   val first=bufn_get32(nodes,0) and last=bufn_get32(nodes,count-1)
 in case+ glyph_storage_node(s,first) of | ~GlyphNodeAbsent() => false | ~GlyphNodeAt(at) => merge(s,meta,at,last) end

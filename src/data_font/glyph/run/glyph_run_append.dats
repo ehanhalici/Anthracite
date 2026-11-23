@@ -20,8 +20,10 @@ fun linked {n:nat}(phase: GlyphRunPhase(0),meta: GlyphRunMeta,s: GlyphStorage(n)
   | ~GlyphLinkAt(tail) => attach(phase,meta,s,node,tail,seed)
   | ~GlyphLinkBad() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
 fun room {n:nat}(phase: GlyphRunPhase(0),meta: GlyphRunMeta,s: GlyphStorage(n),seed: GlyphSeed): GlyphRunEdit(0) = let
-  val used=airlock_nat(meta.used) val count=glyph_storage_count(s)
-in if used < count then linked(phase,meta,s,used,seed) else GlyphRunEdited(GlyphRun(phase,meta,s),GlyphCapacity(),~1) end
+  val used=airlock_int(meta.used) val count=glyph_storage_count(s)
+in if used < 0 then let val ()=println! ("event=glyph_run_append status=rejected reason=negative_used")
+  in GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1) end
+  else if used < count then linked(phase,meta,s,used,seed) else GlyphRunEdited(GlyphRun(phase,meta,s),GlyphCapacity(),~1) end
 implement glyph_run_append(run,seed) = let val+ ~GlyphRun(phase,meta,s)=run in
   if not(glyph_run_glyph(meta,seed.glyph)) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphDomain(),~1)
   else if not(glyph_run_seed(meta,seed)) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphSource(),~1)
