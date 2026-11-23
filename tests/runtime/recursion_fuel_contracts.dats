@@ -17,9 +17,9 @@ fun ordinary_scans(): int = let
   val finish = skip_ws(data, 1, 0)
   val () = bufn_free(data)
   val hidden = bufn_make{1}(1)
-  val () = mark_hidden_lines(hidden, 0, 1)
+  val done = mark_hidden_lines(hidden, 0, 1)
   val marked = bufn_get(hidden, 0)
   val () = bufn_free(hidden)
-in if ieq(finish, 1) andalso ieq(marked, 1) then 0 else 1 end
+in if done andalso ieq(finish, 1) andalso ieq(marked, 1) then 0 else 1 end
 
 implement main0() = let val code = ordinary_scans() in if code = 0 then () else exit(code) end

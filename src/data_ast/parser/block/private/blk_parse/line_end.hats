@@ -50,54 +50,42 @@ fun is_blank_left{k:nat} .<k>. (left: int(k), d: !Doc, p: int): bool =
 implement is_blank(d, p, le) =
   is_blank_left(airlock_nat(imax(0, isub(le, p))), d, p)
 
-fun stk_depth(stk: !Buf): int = idiv(buf_len(stk), 20)
-
-(* Frame f, field g of the parser stack: word 5*f + g (frames are 20 bytes).
-   The word is looked up through the table's logical length, which the owner
-   type states is at most the capacity, so the access is proven with a plain
-   check (airlock_word stops the process on a frame that is not on the stack).
-   Callers read a frame only after testing the depth. *)
-fun stk_word_get{c:nat}(stk: !BufN(c), word: int): int = let
+(* The parser stack holds frames of five words (20 bytes) in its logical length m,
+   which the owner type states is at most the capacity. The top frame is frame
+   m/20 - 1: its words end at byte 20*(m/20) <= m, so field g < 5 of it is a
+   proven access; an empty stack (m < 20) has no top frame, and that case is
+   the explicit ~1 (no parent / no previous sibling) the callers test. *)
+fun stk_top_word_get{c:nat}{g:nat | g < 5}(stk: !BufN(c), g: int(g)): int = let
   val m = bufn_len(stk)
+  val q = m / 20
 in
-  bufn_get32(stk, airlock_word(word, m))
+  if q >= 1 then bufn_get32(stk, 5*(q-1)+g) else ~1
 end
 
-fun stk_word_set{c:nat}(stk: !BufN(c), word: int, v: int): void = let
+fun stk_top_word_set{c:nat}{g:nat | g < 5}(stk: !BufN(c), g: int(g), v: int): void = let
   val m = bufn_len(stk)
+  val q = m / 20
 in
-  bufn_set32(stk, airlock_word(word, m), v)
+  if q >= 1 then bufn_set32(stk, 5*(q-1)+g, v) else ()
 end
 
-fun stk_get(stk: &Buf >> _, frame: int, fld: int): int = let
+fun stk_top_node(stk: &Buf >> _): int = let
   val () = buf_index_var(stk)
-  val v = stk_word_get(stk, iadd(imul(frame, 5), fld))
+  val v = stk_top_word_get(stk, 0)
   val () = buf_unindex_var(stk)
 in v end
 
-fun stk_set(stk: &Buf >> _, frame: int, fld: int, v: int): void = let
-  val () = buf_index_var(stk)
-  val () = stk_word_set(stk, iadd(imul(frame, 5), fld), v)
-  val () = buf_unindex_var(stk)
-in end
-
-fun stk_top_node(stk: &Buf >> _): int = let
-  val d = stk_depth(stk)
-in
-  if igt(d, 0) then stk_get(stk, isub(d, 1), 0) else ~1
-end
-
 fun stk_top_last_child(stk: &Buf >> _): int = let
-  val d = stk_depth(stk)
-in
-  if igt(d, 0) then stk_get(stk, isub(d, 1), 1) else ~1
-end
+  val () = buf_index_var(stk)
+  val v = stk_top_word_get(stk, 1)
+  val () = buf_unindex_var(stk)
+in v end
 
 fun stk_set_top_last_child(stk: &Buf >> _, c: int): void = let
-  val d = stk_depth(stk)
-in
-  if igt(d, 0) then stk_set(stk, isub(d, 1), 1, c) else ()
-end
+  val () = buf_index_var(stk)
+  val () = stk_top_word_set(stk, 1, c)
+  val () = buf_unindex_var(stk)
+in end
 
 fun add_child_node(
   d: !Doc, stk: &Buf >> _, kind: NodeKind, st: int, en: int, aux: int, flags: int

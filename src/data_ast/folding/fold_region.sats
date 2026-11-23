@@ -18,13 +18,10 @@ macdef FR_ENTRY_BYTES = FR_ENTRY_WORDS * BYTES_PER_WORD
 
 fun fold_region_build(d: !Doc, regions: &Buf >> _): int
 fun fold_region_count(regions: !Buf): int
-(* Record fields. The record index comes from the caller (data) and is checked
-   once; a record that is not in the table stops the process. fold_region_of_line
+(* The record idx (parsed once against the table's length), or None when the
+   table holds no such record: the caller owns the miss. fold_region_of_line
    and fold_region_find_by_offset return ~1 when no record matches (callers test it). *)
-fun fold_region_owner(regions: &Buf >> _, idx: int): int
-fun fold_region_end(regions: &Buf >> _, idx: int): int
-fun fold_region_offset(regions: &Buf >> _, idx: int): int
-fun fold_region_kind(regions: &Buf >> _, idx: int): int
+fun fold_region_row(regions: &Buf >> _, idx: int): Option_vt(DocRegion)
 fun fold_region_of_line(regions: &Buf >> _, line: int): int
 fun fold_region_find_by_offset(regions: &Buf >> _, off: int): int
 

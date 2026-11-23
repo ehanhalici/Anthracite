@@ -17,8 +17,9 @@ fun verify(text: string, body_lines: int, end_line: int): int = let
   var regions: Buf = buf_make(1)
   val count = fold_region_build(d, regions)
   val boundary = if igt(body_lines, 0) then
-    ieq(count, 1) andalso ieq(fold_region_owner(regions, 0), 0)
-      andalso ieq(fold_region_end(regions, 0), end_line)
+    (case+ fold_region_row(regions, 0) of
+     | ~Some_vt(row) => ieq(count, 1) andalso ieq(row.owner, 0) andalso ieq(row.fend, end_line)
+     | ~None_vt() => false)
     else ieq(count, 0)
   val ok = boundary andalso is_kind(doc_node_kind(d, 0), KCallout) andalso ieq(ast_verify(d), 0)
   val () = buf_free(regions)

@@ -92,28 +92,12 @@ implement doc_region_count(d) =
       fold@(d); n
     end
 
-implement doc_region_owner(d, idx) =
+implement doc_region_row(d, idx) =
   case+ d of
   | @DOC(s) => let
-      val o = fold_region_owner(s.regions, idx)
+      val r = fold_region_row(s.regions, idx)
     in
-      fold@(d); o
-    end
-
-implement doc_region_end(d, idx) =
-  case+ d of
-  | @DOC(s) => let
-      val e = fold_region_end(s.regions, idx)
-    in
-      fold@(d); e
-    end
-
-implement doc_region_offset(d, idx) =
-  case+ d of
-  | @DOC(s) => let
-      val o = fold_region_offset(s.regions, idx)
-    in
-      fold@(d); o
+      fold@(d); r
     end
 
 fun d_folds_clear(d: !Doc): void =

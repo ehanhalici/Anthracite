@@ -178,9 +178,12 @@ fun fold_count(d: !Doc): int
 fun doc_is_line_hidden(d: !Doc, line: int): int
 fun doc_line_region(d: !Doc, line: int): int
 fun doc_region_count(d: !Doc): int
-fun doc_region_owner(d: !Doc, idx: int): int
-fun doc_region_end(d: !Doc, idx: int): int
-fun doc_region_offset(d: !Doc, idx: int): int
+(* A fold region record: the owner line, the end line, the byte offset of the
+   owner and the kind. *)
+typedef DocRegion = @{owner= int, fend= int, offset= int, kind= int}
+(* The record idx, or None when the table holds no such record: the caller owns
+   the miss. *)
+fun doc_region_row(d: !Doc, idx: int): Option_vt(DocRegion)
 fun folds_apply_edit(d: !Doc, at: int, del_bytes: int, ins_bytes: int): void
 fun doc_span(d: !Doc): int
 fun doc_set_span(d: !Doc, v: int): void
