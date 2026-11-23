@@ -13,6 +13,6 @@ fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),i: int,errors: &int >> in
       sourceEnd=iadd(i,1),cluster=i,mask=1u}
     val next=run_test_take(glyph_run_append(run,seed),run_test_updated,errors)
   in append(left-1,next,iadd(i,1),errors) end
-implement reverse_pass_run(count,errors) = case+ glyph_run_make(3,128,count,count) of
+implement reverse_pass_run(count,errors) = let val n=airlock_int(count) in if n >= 0 then (case+ glyph_run_make(3,128,count,count) of
   | ~GlyphRunRejected(e) => reverse_run_failed()
-  | ~GlyphRunCreated(r) => glyph_run_substitute(append(airlock_nat(count),r,0,errors))
+  | ~GlyphRunCreated(r) => glyph_run_substitute(append(n,r,0,errors))) else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in reverse_run_failed() end end

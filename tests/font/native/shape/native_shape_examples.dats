@@ -14,7 +14,8 @@ fun rows{n:nat} .<n>. (left: int(n),p: !GlyphPositioned(1),expected: !Buf,index:
   in rows(left-1,p,expected,iadd(index,1),v.links.next,iadd(acc,row(p,node,expected,index))) end
 fun check(p: !GlyphPositioned(1),words: string): int = let
   val expected=ot_fixture_words(words) val count=idiv(isub(buf_len(expected),8),8) val meta=glyph_position_meta(p)
-  val errors=if ieq(meta.live,count) then rows(airlock_nat(count),p,expected,0,meta.head,0) else 1
+  val n=airlock_int(count)
+  val errors=(if ieq(meta.live,count) then (if n >= 0 then rows(n,p,expected,0,meta.head,0) else 1) else 1): int
   val ()=buf_free(expected)
 in errors end
 fun shaped(face: !SfntFace,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,

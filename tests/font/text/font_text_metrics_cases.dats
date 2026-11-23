@@ -38,12 +38,12 @@ fun check{n:nat} .<n>. (left: int(n),m: !FontTextMetrics,f: !Font,b: &Buf >> _,i
     val error=if hit(font_text_metrics_lookup(m,f,b,6,16),iadd(100,i)) then 0 else 1
   in check(left-1,m,f,b,iadd(i,1),iadd(acc,error)) end
 fun ways(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let var b: Buf=buf_make(6) val ()=buf_fill(b)
-  val ()=populate(airlock_nat(4),m,f,b,0) val errors=check(airlock_nat(4),m,f,b,0,0)
-  val ()=populate(airlock_nat(1),m,f,b,4) val ()=collision_key(b,4)
+  val ()=populate(4,m,f,b,0) val errors=check(4,m,f,b,0,0)
+  val ()=populate(1,m,f,b,4) val ()=collision_key(b,4)
   val accepted=hit(font_text_metrics_lookup(m,f,b,6,16),104) val ()=buf_free(b)
 in iadd(errors,if accepted then 0 else 1) end
 fun arena(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let val b=buf_make(1024) val ()=buf_zero(b) val ()=buf_fill(b)
-  val before=mem_live() val ()=fill(airlock_nat(2050),m,f,b)
+  val before=mem_live() val ()=fill(2050,m,f,b)
   val bounded=ieq(mem_live(),before) andalso hit(font_text_metrics_lookup(m,f,b,1024,16),789)
   val reload=font_use_file(f,c_argv(3))
   val stale=absent(font_text_metrics_lookup(m,f,b,1024,16)) val ()=buf_free(b)

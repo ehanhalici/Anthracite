@@ -36,12 +36,15 @@ fun fill {n:nat} .<n>. (n: int(n),b: !Buf,test: Stress,index: int): void =
   if n = 0 then () else let val ()=row(b,test,index) in fill(n-1,b,test,iadd(index,1)) end
 
 fun fixture(test: Stress,count: int): Buf = let
-  val size=iadd(8,iadd(header_size(test),imul(row_size(test),count)))
+  val size=airlock_int(iadd(8,iadd(header_size(test),imul(row_size(test),count))))
+  val rows=airlock_int(count)
   var b=buf_make(size)
-  val ()=buf_extend(b,airlock_nat(size))
+in if size >= 0 then (if rows >= 0 then let
+  val ()=buf_extend(b,size)
   val ()=header(b,test,count)
-  val ()=fill(airlock_nat(count),b,test,0)
-in b end
+  val ()=fill(rows,b,test,0)
+in b end else let val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_count") in anth_die_box() end)
+  else let val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_size") in anth_die_box() end end
 
 fun coverage_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtCoverageInfo,gid: int,errors: int): int =
   if n = 0 then errors else let

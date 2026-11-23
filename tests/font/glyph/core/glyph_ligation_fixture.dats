@@ -39,9 +39,9 @@ fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),b: !Buf,i: int,errors: &i
       sourceEnd=imul(iadd(i,1),2),cluster=i,mask=1u}
     val next=run_test_take(glyph_run_append(run,seed),run_test_updated,errors)
   in append(left-1,next,b,iadd(i,1),errors) end
-fun run(b: !Buf,count: int,errors: &int >> _): GlyphRun(1) = case+ glyph_run_make(3,128,imul(count,2),count) of
+fun run(b: !Buf,count: int,errors: &int >> _): GlyphRun(1) = let val n=airlock_int(count) in if n >= 0 then (case+ glyph_run_make(3,128,imul(count,2),count) of
   | ~GlyphRunRejected(e) => ligation_run_failed()
-  | ~GlyphRunCreated(r) => glyph_run_substitute(append(airlock_nat(count),r,b,0,errors))
+  | ~GlyphRunCreated(r) => glyph_run_substitute(append(n,r,b,0,errors))) else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in ligation_run_failed() end end
 implement ligation_test_run(s,errors) = let val b=ot_fixture_words(s)
   val r=run(b,idiv(isub(buf_len(b),8),2),errors) val ()=buf_free(b)
 in r end

@@ -31,7 +31,8 @@ fun normalized(face: !SfntFace,db: !UnicodeDb,data: !NormalizationData,source: s
     | ~NormalizedText(view) => let
       val r=nominal_test_run(face,db,view) and oracle=ot_fixture_words(want)
       val count=idiv(isub(buf_len(oracle),8),8) and meta=glyph_run_meta(r)
-      val e=iadd(rows(airlock_nat(count),r,oracle,0,0),if ieq(meta.live,count) andalso ieq(meta.sourceLength,limit) then 0 else 1)
+      val rows_n=airlock_int(count)
+      val e: int=iadd(if rows_n >= 0 then rows(rows_n,r,oracle,0,0) else 1,if ieq(meta.live,count) andalso ieq(meta.sourceLength,limit) then 0 else 1)
       val ()=glyph_run_dispose(r) and ()=buf_free(oracle) and ()=scalar_dispose(view)
     in e end
   val ()=scalar_dispose(text) and ()=buf_free(b)

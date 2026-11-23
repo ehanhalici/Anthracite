@@ -25,6 +25,7 @@ fun lines{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,r: !Rend,source: !Buf,sta
 implement native_text_note_cases(f,r) = let val path=c_getenv("ANTHRACITE_NATIVE_TEST_NOTE")
 in if ieq(c_strlen(path),0) then 0 else case+ text_file_read(path) of
   | ~TextFileError(error) => 1 | ~TextFile(source) => let
-    val errors=lines(airlock_nat(iadd(buf_len(source),1)),f,r,source,0,buf_len(source),0,0)
+    val fuel=airlock_int(iadd(buf_len(source),1))
+    val errors=(if fuel >= 0 then lines(fuel,f,r,source,0,buf_len(source),0,0) else 1): int
     val ()=buf_free(source) val ()=println!("event=native_note_render errors=",errors)
   in errors end end

@@ -24,21 +24,24 @@ fun words {fuel:nat} .<fuel>. (fuel: int(fuel),source: !Buf,p: int,en: int,b: !B
     val start=next
     val value=text_hex(source,next,en)
     val ()=if ile(next,start) orelse ilt(value,0) orelse igt(value,WORD16_MAX_VALUE)
-      then let val failed=fixture_exhausted() in seen_int(failed) end else ()
+      then let val failed=fixture_exhausted() in seen_int(failed) (* exhausted() aborts; the int exists only to type the branch *) end else ()
     val ()=fixture_put16(b,iadd(8,imul(count,2)),value)
   in words(fuel-1,source,next,en,b,iadd(count,1)) end
 
 implement ot_fixture_words(s) = let
-  val n=c_strlen(s)
+  val n=airlock_int(c_strlen(s))
   val sn=bufn_make(airlock_pos(imax(n,1)))
   var b=buf_make(iadd(n,8))
-  val ()=copy(airlock_nat(n),s,sn,0)
+in if n >= 0 then let
+  val ()=copy(n,s,sn,0)
   var source=buf_index_close(sn)
-  val () = buf_extend(source,airlock_nat(n))
-  val count=words(airlock_nat(iadd(n,1)),source,0,n,b,0)
+  val () = buf_extend(source,n)
+  val count=words(n+1,source,0,n,b,0)
   val ()=buf_free(source)
-  val ()=buf_extend(b,airlock_nat(iadd(8,imul(count,2))))
-in b end
+  val total=airlock_int(iadd(8,imul(count,2)))
+in if total >= 0 then let val ()=buf_extend(b,total) in b end
+  else let val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_size") in anth_die_box() end end
+else let val ()=bufn_free(sn) val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 
 implement ot_fixture_span(b) = @{offset=8,length=isub(buf_len(b),8)}
 implement ot_fixture_put16(b,p,v) = fixture_put16(b,iadd(8,p),v)

@@ -25,6 +25,9 @@ fun pixel_differs{c,d,i:nat}(b: !BufN(c),bg: !BufN(d),i: int(i)): bool =
 fun changed{c,d,n,i:nat} .<n>. (left: int(n),b: !BufN(c),bg: !BufN(d),i: int(i)): int = if left = 0 then 0 else let
   val different=pixel_differs(b,bg,i)
 in iadd(if different then 1 else 0,changed(left-1,b,bg,i+1)) end
+(* A negative pixel count yields no ink, which the caller counts as an error. *)
+fun changed_checked{c,d:nat}(count: int,b: !BufN(c),bg: !BufN(d)): int = let
+  val n=airlock_int(count) in if n >= 0 then changed(n,b,bg,0) else 0 end
 fun reference(f: !Font,r: !Rend,g: gmet,errors: &int >> _): Buf = let
   val b=buf_make(imul(imul(g.bw,g.bh),4))
   val background=buf_make(4)
@@ -32,7 +35,7 @@ fun reference(f: !Font,r: !Rend,g: gmet,errors: &int >> _): Buf = let
   val ()=draw(f,r,g) and ()=rend_flush(r)
   val ()=font_gl_read_pixels(b,g.bw,g.bh)
   val bi=buf_index_open(b) and bgi=buf_index_open(background)
-  val ink=changed(airlock_nat(imul(g.bw,g.bh)),bi,bgi,0)
+  val ink=changed_checked(imul(g.bw,g.bh),bi,bgi)
   val ()=if igt(ink,0) then () else errors := errors+1
   val ()=bufn_free(bgi)
 in buf_index_close(bi) end
@@ -53,7 +56,7 @@ implement id_test_atlas(r,path) = let
   val g=id_test_read(f,r,GlyphPrimaryFace(),cmap_gid(f,65),errors)
   val expected=reference(f,r,g,errors) and actual=overflow(f,r,g,errors)
   val ei=buf_index_open(expected) and ai=buf_index_open(actual)
-  val ()=errors := errors+compare(airlock_nat(bufn_capacity(ei)),ei,ai,0,0)
+  val ()=errors := errors+compare(bufn_capacity(ei),ei,ai,0,0)
   val ()=if loaded andalso igt(g.bw,0) andalso igt(g.bh,0) then () else errors := errors+1
   val ()=bufn_free(ei) and ()=bufn_free(ai)
   val ()=rend_flush(r) and ()=font_free(f)

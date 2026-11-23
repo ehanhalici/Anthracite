@@ -29,9 +29,10 @@ fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),o: !Buf,at: int,i: int,er
       sourceEnd=imul(iadd(i,1),2),cluster=i,mask=1u}
     val next=run_test_take(glyph_run_append(run,seed),run_test_updated,errors)
   in append(left-1,next,o,at,iadd(i,1),errors) end
-fun run(glyphs: int,o: !Buf,at: int,count: int,errors: &int >> _): GlyphRun(1) =
-  case+ glyph_run_make(3,glyphs,imul(count,2),count) of | ~GlyphRunRejected(e) => ligation_font_run_failed()
-  | ~GlyphRunCreated(r) => glyph_run_substitute(append(airlock_nat(count),r,o,at,0,errors))
+fun run(glyphs: int,o: !Buf,at: int,count: int,errors: &int >> _): GlyphRun(1) = let val n=airlock_int(count) in if n >= 0 then
+  (case+ glyph_run_make(3,glyphs,imul(count,2),count) of | ~GlyphRunRejected(e) => ligation_font_run_failed()
+  | ~GlyphRunCreated(r) => glyph_run_substitute(append(n,r,o,at,0,errors)))
+  else let val ()=println!("event=test_fixture status=rejected reason=negative_count") in ligation_font_run_failed() end end
 fun applied(b: !Buf,t: !OtLigationLookup,m: !GlyphMetadata,glyphs: int,o: !Buf,at: int): int = let
   var errors: int=0
   val count=ot_fixture_read16(o,iadd(at,4)) and expected=ot_fixture_read16(o,iadd(at,2))
@@ -54,7 +55,8 @@ fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_table(b,info.tables,Table
   | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}} | ~HasSfntTable(s) => @{kind=ChildPresent(),span=s}
 fun checked(b: !Buf,info: SfntInfo,h: OtLayoutInfo,s: string): int = case+ glyph_metadata_parse(b,gdef(b,info),3,info.glyphs) of
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(m) => let val o=ot_fixture_words(s)
-    val errors=rows(airlock_nat(ot_fixture_read16(o,0)),b,h,m,info.glyphs,o,2,0)
+    val rows_n=airlock_int(ot_fixture_read16(o,0))
+    val errors=(if rows_n >= 0 then rows(rows_n,b,h,m,info.glyphs,o,2,0) else 1): int
     val ()=buf_free(o) and ()=glyph_metadata_dispose(m)
   in errors end
 fun face(f: !SfntFace,s: string): int = let val+ SfntFace(b,info)=f in case+ sfnt_table(b,info.tables,TableGsub()) of

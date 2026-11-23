@@ -11,11 +11,12 @@ extern fun native_source_edit_cases(f: !Font): int = "ext#native_source_edit_cas
 extern fun native_event_repaint_cases(): int = "ext#native_event_repaint_cases"
 extern fun native_text_metrics_cases(f: !Font): int = "ext#native_text_metrics_cases"
 extern fun native_visual_layout_cases(f: !Font,r: !Rend): int = "ext#native_visual_layout_cases"
-fun bytes(s: string): Buf = let val n=c_strlen(s) val bn=bufn_make(airlock_pos(imax(n,1)))
+fun bytes(s: string): Buf = let val n=airlock_int(c_strlen(s)) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void = if left = 0 then () else if i < bufn_capacity(b) then let
     val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
-  val ()=copy(airlock_nat(n),s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,airlock_nat(n))
-in b end
+in if n >= 0 then let
+  val ()=copy(n,s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,n)
+in b end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 fun value(result: FontTextResult,expected: int): int = case+ result of
   | ~FontTextValue(actual) => if ieq(actual,expected) then 0 else 1
   | ~FontTextInactive() => 1 | ~FontTextFailed(error) => 1

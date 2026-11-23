@@ -31,7 +31,9 @@ implement seq_font_multiple(b,t,m,glyphs,input,oracle,at,count) = let var errors
   val view=ot_multiple_lookup_query(b,t,input)
   val run=pass_test_take(glyph_pass_multiple(b,t,m,seq_test_nominal(glyphs,input,1,errors),
     @{kind=GlyphAll(),mask=0u}),1,1,errors)
-  val ()=errors := errors+outputs(airlock_nat(count),b,run,oracle,at,0,0,0)
+  val out_n=airlock_int(count)
+  val out_e=(if out_n >= 0 then outputs(out_n,b,run,oracle,at,0,0,0) else 1): int
+  val ()=errors := iadd(errors,out_e)
   val meta=glyph_run_meta(run)
   val ()=if view.matched andalso ieq(view.count,count) andalso ieq(meta.live,count) then () else errors := errors+1
   val ()=glyph_run_dispose(run)
@@ -48,5 +50,5 @@ in errors end
 fun choices{n:nat} .<n>. (left: int(n),b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,
   glyphs: int,input: int,oracle: !Buf,at: int,i: int,acc: int): int = if left = 0 then acc else
   choices(left-1,b,t,m,glyphs,input,oracle,at,iadd(i,1),iadd(acc,alternate(b,t,m,glyphs,input,iadd(i,1),ot_fixture_read16(oracle,iadd(at,imul(i,2))))))
-implement seq_font_alternate(b,t,m,glyphs,input,oracle,at,count) =
-  choices(airlock_nat(count),b,t,m,glyphs,input,oracle,at,0,0)
+implement seq_font_alternate(b,t,m,glyphs,input,oracle,at,count) = let val n=airlock_int(count) in
+  if n >= 0 then choices(n,b,t,m,glyphs,input,oracle,at,0,0) else 1 end
