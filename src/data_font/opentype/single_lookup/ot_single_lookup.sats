@@ -8,5 +8,6 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 fun ot_single_lookup_parse(b: !Buf,span: OtSpan,glyphs: int): OtSingleLookupRead
 fun ot_single_lookup_query(b: !Buf,lookup: !OtSingleLookup,glyph: int): GsubSingleResult
 fun ot_single_lookup_header(lookup: !OtSingleLookup): OtSingleHeader
-fun ot_single_lookup_glyphs(lookup: !OtSingleLookup): int
+(* Glyph-domain size the lookup was validated against; always a natural number. *)
+fun ot_single_lookup_glyphs(lookup: !OtSingleLookup): [n:nat] int(n)
 fun ot_single_lookup_dispose(lookup: OtSingleLookup): void

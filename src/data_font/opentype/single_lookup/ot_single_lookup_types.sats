@@ -7,5 +7,5 @@ datavtype OtSingleHeaderRead = SingleHeaderAccepted of OtSingleHeader | SingleHe
 datavtype OtSingleTables(int,int) = {n:nat}{i:nat | i <= n}{l:addr} OtSingleTables(n,i) of
   (arrayptr(GsubSingleInfo,l,n),int(n),int(i))
 datavtype OtSingleTablesRead = {n:nat} SingleTablesAccepted of OtSingleTables(n,n) | SingleTablesRejected of OtError
-datavtype OtSingleLookup = {n:nat} OtSingleLookup of (OtSingleHeader,int,OtSingleTables(n,n))
+datavtype OtSingleLookup = {n,g:nat} OtSingleLookup of (OtSingleHeader,int(g),OtSingleTables(n,n))
 datavtype OtSingleLookupRead = SingleLookupAccepted of OtSingleLookup | SingleLookupRejected of OtError

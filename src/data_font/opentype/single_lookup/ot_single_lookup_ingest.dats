@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
@@ -21,4 +22,8 @@ in if filled = count then SingleTablesAccepted(t) else case+ payload(b,h,glyphs,
   | ~SingleRejected(e) => let val ()=ot_single_tables_dispose(t) in SingleTablesRejected(e) end
   | ~SingleAccepted(single) => let val+ ~GsubSingle(info)=single in
     read(b,h,glyphs,ot_single_tables_append(t,info)) end end
-implement ot_single_tables_read(b,h,glyphs) = read(b,h,glyphs,ot_single_tables_make(airlock_nat(h.count)))
+(* The lookup header validated the subtable count; a negative one is rejected visibly. *)
+implement ot_single_tables_read(b,h,glyphs) = case+ nat_ix(h.count) of
+  | ~Some_vt(n) => read(b,h,glyphs,ot_single_tables_make(n))
+  | ~None_vt() => let val ()=println!("event=single_lookup_ingest status=rejected reason=negative_count")
+    in SingleTablesRejected(ot_error(OtBounds(),h.span)) end
