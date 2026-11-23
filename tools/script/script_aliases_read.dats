@@ -10,13 +10,13 @@ fun name_stop{n,e,p:nat | p <= e; e <= n} .<e-p>. (b: !BufN(n),e: int(e),p: int(
   if p < e then (if token_delim(bufn_get(b,p)) then p else name_stop(b,e,p+1)) else p
 fun alias_copy{n,k,p,i,l:nat | p+l <= n; i <= l; l <= k} .<l-i>. (src: !BufN(n),dst: !BufN(k),p: int(p),i: int(i),l: int(l)): void =
   if i < l then let val () = bufn_set(dst,i,bufn_get(src,p+i)) in alias_copy(src,dst,p,i+1,l) end else ()
-fun alias_push{c,n,p,l:nat | p+l <= n}(b: !BufN(n),p: int(p),l: int(l),code: int,rest: AliasList(c)): AliasList(c+1) = let
+fun alias_push{c,n,p,l,x:nat | p+l <= n}(b: !BufN(n),p: int(p),l: int(l),code: int(x),rest: AliasList(c)): AliasList(c+1) = let
   val dst = bufn_make{l+1}(l+1)
   val () = alias_copy(b,dst,p,0,l)
 in AliasCons(code,dst,l,rest) end
 (* "sc ; short ; long ; ..." : the short tag is the key, the long name is stored. *)
 fun alias_named{n,e,s,a:nat | s <= e; e <= n}(b: !BufN(n),e: int(e),at: int(s),acc: AliasList(a)): AliasScan = let
-  val code = source_tag(b,e,at)
+  val code = airlock_int(source_tag(b,e,at))
   val semi = scan_find(b,e,at,59)
 in if code < 0 then let val () = alias_free(acc) in AliasScanFailed() end
   else if semi < e then let

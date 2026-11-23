@@ -59,5 +59,5 @@ fun sort_all(rows: &Buf >> Buf,tags: &Buf >> Buf,count: int,total: int): bool =
   if sort_tags(tags,total) then sort_rows(rows,count) else false
 implement script_extensions_write(rows,tags,count,total,path) =
   if sort_all(rows,tags,count,total) then let
-    val [c:int] c = airlock_nat(count) val [t:int] t = airlock_nat(total)
-  in write_sorted(rows,tags,c,t,path) end else false
+    val [c:int] c = airlock_int(count) val [t:int] t = airlock_int(total)
+  in if c >= 0 then (if t >= 0 then write_sorted(rows,tags,c,t,path) else let val () = println!("event=script_extensions status=rejected reason=negative_count") in false end) else let val () = println!("event=script_extensions status=rejected reason=negative_count") in false end end else false

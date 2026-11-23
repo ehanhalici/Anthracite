@@ -257,11 +257,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/opentype/single_lookup/ot_single_lookup_ingest.dats" = 1
 "src/data_text/grapheme/source_grapheme.dats" = 1
 "src/data_text/line_break/line_engine.dats" = 1
-"tools/script/script_extensions_write.dats" = 2
-"tools/script/script_scan.hats" = 1
-"tools/script/text_scan.hats" = 2
 
 [unjustified_seen]
 
 [untyped_sentinels]
-"tools/script/script_compile.sats" = 1

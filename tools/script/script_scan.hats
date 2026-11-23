@@ -42,9 +42,11 @@ fun source_tag{n,e,p:nat | p <= e; e <= n}(b: !BufN(n), e: int(e), p: int(p)): i
 (* A borrowed Buf is read through an owned copy of the bytes [p, en): one copy
    per call, then the scanners above see a capacity they can prove against. *)
 fun slice_copy(b: !Buf, p: int, en: int): Buf = let
-  val len = imax(0, isub(en,p))
+  val len = airlock_int(isub(en,p))
+in if len >= 0 then let
   var s: Buf = buf_make(iadd(len,1))
   val () = buf_copy_range(s,0,b,p,len)
-  val () = buf_extend(s,airlock_nat(len))
+  val () = buf_extend(s,len)
 in s end
+  else let val () = println!("event=script_scan status=rejected reason=negative_slice") in anth_die_box() end end
 
