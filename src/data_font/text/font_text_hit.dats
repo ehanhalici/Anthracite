@@ -3,13 +3,13 @@ staload "data_font/resources/font_hit.sats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/utf8/utf8.sats"
-fun snap{n:nat} .<n>. (left: int(n),a: !NativeTextAnalysis,source: int,length: int,i: int): int =
+fun snap{n,m,i:nat | i+m <= n} .<m>. (left: int(m),a: !NativeTextAnalysisOf(n),source: int,length: int,i: int(i)): int =
   if left = 0 then length else let val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
-    val start=scalar_start(text,i)
-  in if native_text_analysis_grapheme(a,i) andalso ige(start,source) then start else snap(left-1,a,source,length,iadd(i,1)) end
+    val start=scalar_start_at(text,i)
+  in if native_text_analysis_grapheme_at(a,i) andalso ige(start,source) then start else snap(left-1,a,source,length,i+1) end
 fun click_offset{n:nat}(layout: !FontSpanLayoutOf(n),source: int,length: int): int = let
   val+ FontSpanLayout(a,items,runs,parts,order,n,width,direction)=layout
-in snap(airlock_nat(native_text_analysis_count(a)),a,source,length,0) end
+in snap(native_text_analysis_count(a),a,source,length,0) end
 fun rounded(value: int): int = iadd(idiv(value,64),if ige(imod(value,64),32) then 1 else if ile(imod(value,64),~32) then ~1 else 0)
 fun bounded{n:nat}(layout: !FontSpanLayoutOf(n),query: TextQuery,length: int): TextQuery =
   @{caret=query.caret,value=imin(if query.caret then length else font_span_width(layout),imax(0,query.value))}

@@ -39,7 +39,7 @@ fun text_of{n:pos}(test: Stress,n: int(n)): ScalarText = let
   val starts=bufn_make(4*n)
   val ends=bufn_make(4*n)
   val ()=fill(n,test,cps,starts,ends,0,n)
-in ScalarText(buf_index_close(cps),buf_index_close(starts),buf_index_close(ends),n,0) end
+in ScalarText(cps,starts,ends,n,0) end
 
 fun differences {fuel:nat} .<fuel>. (fuel: int(fuel),test: Stress,
   result: !LineBreakMap,i: int,n: int,errors: int): int =

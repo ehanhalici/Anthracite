@@ -18,13 +18,13 @@ fun checked(run: GlyphPositioned(1),item: NativeTextItem): int = let
   val ok=ieq(meta.live,4) andalso rows(4,run,words,0,meta.head,item)
   val ()=glyph_position_dispose(run) and ()=buf_free(words)
 in if ok then 0 else 1 end
-fun shaped(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
+fun shaped{kA:nat}(assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,
   face: !SfntFace,cache: !NativeShapeCache,item: NativeTextItem): int = let val+ SfntFace(b,info)=face
   val masks: OtShapeMasks= @{initial=1u,medial=2u,final=4u,isolated=8u,mirror=16u}
 in case+ native_text_item_shape(b,info,cache,assets,a,contexts,item,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16}) of
   | ~NativeItemUnsupported(s) => 1 | ~NativeItemPlanError(e) => 1 | ~NativeItemTextError(e) => 1
   | ~NativeItemRunError(e) => 1 | ~NativeItemShaped(run) => checked(run,item) end
-fun itemized_pair{n:nat}{c:pos}(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContextsOf(c),
+fun itemized_pair{kA:nat}{n:nat}{c:pos}(assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContextsOf(c),
   items: NativeTextItemsOf(n),latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,ac: !NativeShapeCache): int = let
     val count=native_text_items_count(items)
     val errors=if count = 2 then
@@ -32,11 +32,11 @@ fun itemized_pair{n:nat}{c:pos}(assets: !NativeTextAssets,a: !NativeTextAnalysis
       +shaped(assets,a,contexts,arabic,ac,native_text_items_at(items,1)) else 1
     val ()=native_text_items_dispose(items)
   in errors end
-fun itemized{c:pos}(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContextsOf(c),
+fun itemized{k:nat}{c:pos}(assets: !NativeTextAssets,a: !NativeTextAnalysisOf(k),contexts: !NativeTextContextsOf(c),
   latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,ac: !NativeShapeCache): int =
   case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1
     | ~NativeItemsAccepted(items) => itemized_pair(assets,a,contexts,items,latin,lc,arabic,ac)
-fun analyzed(assets: !NativeTextAssets,a: NativeTextAnalysis,latin: !SfntFace,lc: !NativeShapeCache,
+fun analyzed{k:nat}(assets: !NativeTextAssets,a: NativeTextAnalysisOf(k),latin: !SfntFace,lc: !NativeShapeCache,
   arabic: !SfntFace,ac: !NativeShapeCache): int = let
   val errors=case+ native_text_context_make(assets,a) of | ~NativeContextRejected(e) => 1
     | ~NativeContextAccepted(contexts) => let val result=itemized(assets,a,contexts,latin,lc,arabic,ac)

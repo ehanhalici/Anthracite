@@ -16,8 +16,9 @@ fun fill{k,n,r,s,L,c:nat | s <= L; L <= c} .<k>. (left: int(k),a: !NativeTextAna
   if left = 0 then true else if row >= native_text_items_count(items) then false
   else if start >= limit then false else let
     val stop=finish(limit-start-1,cuts,start+1)
-    val ()=native_text_items_set(items,row,native_text_item_read(a,start,stop))
-  in fill(left-1,a,cuts,items,stop,limit,row+1) end
+    val @(read,item)=native_text_item_read(a,start,stop)
+  in if not(read) then false else let val ()=native_text_items_set(items,row,item)
+    in fill(left-1,a,cuts,items,stop,limit,row+1) end end
 fun allocated{L,c:nat | L <= c}(a: !NativeTextAnalysis,cuts: !BufN(c),limit: int(L),count: int): NativeItemsRead = let
   val n=airlock_nat(count) val empty: NativeTextItem= @{start=0,finish=0,sourceStart=0,sourceEnd=0,level=0,script= @{code=SCRIPT_UNKNOWN}}
   val items=NativeTextItems(arrayptr_make_elt<NativeTextItem>(i2sz(n),empty),n)

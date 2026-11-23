@@ -10,19 +10,19 @@ staload "data_text/normalization/normalization_engine.sats"
 staload "data_text/normalization/normalization_expand.sats"
 staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/normalization/normalization_data.sats"
-fun decompose{n:nat}{t,c,sw:nat | 4*sw <= c; 1 <= sw} .<n>. (
-  n: int(n), data: !NormalizationData, text: !ScalarText, scope: DecompositionScope,
-  cols: !ScalarCols(t), t: int(t), stack: !BufN(c), sw: int(sw), i: int, output: int
+fun decompose{k,n,i:nat | i+n <= k}{t,c,sw:nat | 4*sw <= c; 1 <= sw} .<n>. (
+  n: int(n), data: !NormalizationData, text: !ScalarTextOf(k), scope: DecompositionScope,
+  cols: !ScalarCols(t), t: int(t), stack: !BufN(c), sw: int(sw), i: int(i), output: int
 ): int = if n = 0 then output else let
-  val cp = scalar_value(text,i)
-  val span = @{start=scalar_start(text,i),finish=scalar_end(text,i)}
+  val cp = scalar_value_at(text,i)
+  val span = @{start=scalar_start_at(text,i),finish=scalar_end_at(text,i)}
   val next = normalization_expand_scalar(data,scope,cp,span,cols,t,stack,sw,output)
-in decompose(n-1,data,text,scope,cols,t,stack,sw,iadd(i,1),next) end
+in decompose(n-1,data,text,scope,cols,t,stack,sw,i+1,next) end
 
 fun cols_make{n:nat}(n: int(n)): ScalarCols(n) =
   ScalarCols(bufn_make(4*n+4),bufn_make(4*n+4),bufn_make(4*n+4))
 
-fun expand_text{s,f:nat | s <= f}(data: !NormalizationData, text: !ScalarText,start: int(s),finish: int(f), scope: DecompositionScope, total: int): NormalizationExpansion = let
+fun expand_text{k,s,f:nat | s <= f; f <= k}(data: !NormalizationData, text: !ScalarTextOf(k),start: int(s),finish: int(f), scope: DecompositionScope, total: int): NormalizationExpansion = let
   val t = airlock_nat(total)
   val cols = cols_make(t)
   val h = normalization_header(data)
@@ -36,8 +36,8 @@ in if ieq(actual,total) then ExpandedText(NormalText(cols,t,scalar_errors(text))
   in ExpansionRejected(NormLength()) end end
 
 implement normalization_decompose(data,text,scope) = normalization_decompose_range(data,text,0,scalar_count(text),scope)
-fun decompose_checked{s,f:nat | s <= f}(data: !NormalizationData, text: !ScalarText,start: int(s),finish: int(f), scope: DecompositionScope): NormalizationExpansion =
-  if igt(finish,scalar_count(text)) then ExpansionRejected(NormSource())
+fun decompose_checked{k,s,f:nat | s <= f}(data: !NormalizationData, text: !ScalarTextOf(k),start: int(s),finish: int(f), scope: DecompositionScope): NormalizationExpansion =
+  if finish > scalar_count(text) then ExpansionRejected(NormSource())
   else let val total=normalization_expanded_count_range(data,text,start,finish,scope)
   in if ilt(total,0) then ExpansionRejected(NormLength()) else expand_text(data,text,start,finish,scope,total) end
 implement normalization_decompose_range(data,text,start,finish,scope) = let

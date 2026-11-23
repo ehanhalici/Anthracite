@@ -67,8 +67,9 @@ implement normalization_fixture_test(data,columns) =
 
 fun mark_character(columns: !NormalizationColumns, mask: !BufN(1114112)): int = let
   val+ NormalizationColumns(c1,c2,c3,c4,c5) = columns
-  val [cp:int] at = airlock_int(scalar_value(c1,0))
-in if at >= 0 then (if at < bufn_capacity(mask) then let val () = bufn_set(mask,at,1) in 0 end else 1) else 1 end
+  val @(found,value) = scalar_value_opt(c1,0)
+  val [cp:int] at = airlock_int(value)
+in if not(found) then 1 else if at >= 0 then (if at < bufn_capacity(mask) then let val () = bufn_set(mask,at,1) in 0 end else 1) else 1 end
 
 implement normalization_fixture_mark(columns,mask,part) = case+ part of
   | CharacterPart() => mark_character(columns,mask)

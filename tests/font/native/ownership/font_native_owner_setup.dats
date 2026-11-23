@@ -1,14 +1,14 @@
 #include "font/native/ownership/font_native_test.hats"
 fun copy{c,n,i:nat} .<n>. (left: int(n),s: string,b: !BufN(c),index: int(i)): void = if left = 0 then () else if index < bufn_capacity(b) then let
   val ()=bufn_set(b,index,c_str_byte(s,index)) in copy(left-1,s,b,index+1) end else ()
-fun itemized_cases{n:nat}{c:pos}(r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContextsOf(c),
+fun itemized_cases{kA:nat}{n:nat}{c:pos}(r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContextsOf(c),
   items: NativeTextItemsOf(n)): int = let
   val errors=if native_text_items_count(items) = 2 then native_font_cases(r,assets,a,contexts,items) else 1
   val ()=native_text_items_dispose(items) in errors end
-fun itemized{c:pos}(r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContextsOf(c)): int =
+fun itemized{k:nat}{c:pos}(r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(k),contexts: !NativeTextContextsOf(c)): int =
   case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1
     | ~NativeItemsAccepted(items) => itemized_cases(r,assets,a,contexts,items)
-fun analyzed(r: !Rend,assets: !NativeTextAssets,a: NativeTextAnalysis): int = let
+fun analyzed{k:nat}(r: !Rend,assets: !NativeTextAssets,a: NativeTextAnalysisOf(k)): int = let
   val errors=case+ native_text_context_make(assets,a) of | ~NativeContextRejected(e) => 1
     | ~NativeContextAccepted(contexts) => let val result=itemized(r,assets,a,contexts)
       val ()=native_text_context_dispose(contexts) in result end

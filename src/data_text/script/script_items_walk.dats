@@ -28,18 +28,18 @@ in if not(rv) then failed{j,k}(j)
   else if rc > 0 then updated{i,j,k}(state,result,pair,j)
   else if c = 0 then updated{i,j,k}(state,result,pair,j)
   else reselected(data,w,k,set,s,index,chosen,pair,j,remaining) end
-fun boundary(bidi: !PropertyMap(2),text: !ScalarText,finish: int): bool =
-  bidi_is_paragraph_separator(bidi_class_of(property_value(bidi,scalar_value(text,isub(finish,1)))))
+fun boundary{m,j:nat | 1 <= j; j <= m}(bidi: !PropertyMap(2),text: !ScalarTextOf(m),finish: int(j)): bool =
+  bidi_is_paragraph_separator(bidi_class_of(property_value(bidi,scalar_value_at(text,finish-1))))
 fun completed{m,n,k,i,f:nat | i <= f; f <= m}(w: !ScriptItemsWorkspace(m,n,k),total: int(n),finish: int(f),
   state: ScriptItemsState(i,k)): ScriptItemsState(f,k) = let
   val @{start=s,count=c,preferred=p,depth=d} = state
   val chosen=script_items_choice(w,c,p)
   val ()=script_items_fill(w,s,finish,chosen) and ()=script_items_pair_reset(w,total)
 in script_items_initial{f,k}(finish) end
-fun closing{m,n,k,j:nat | j <= m; 1 <= j}(bidi: !PropertyMap(2),text: !ScalarText,w: !ScriptItemsWorkspace(m,n,k),total: int(n),
+fun closing{m,n,k,j:nat | j <= m; 1 <= j}(bidi: !PropertyMap(2),text: !ScalarTextOf(m),w: !ScriptItemsWorkspace(m,n,k),total: int(n),
   finish: int(j),next: ScriptItemsState(j,k)): ScriptItemsState(j,k) =
   if boundary(bidi,text,finish) then completed{m,n,k,j,j}(w,total,finish,next) else next
-fun walk{m,n,k,c,i:nat | 12*n <= c; i <= m} .<m-i>. (data: !ScriptData,bidi: !PropertyMap(2),text: !ScalarText,
+fun walk{m,n,k,c,i:nat | 12*n <= c; i <= m} .<m-i>. (data: !ScriptData,bidi: !PropertyMap(2),text: !ScalarTextOf(m),
   rows: !BufN(c),total: int(n),w: !ScriptItemsWorkspace(m,n,k),m: int(m),k: int(k),index: int(i),
   state: ScriptItemsState(i,k),remaining: &int >> int): ScriptItemsStatus =
   if index >= m then let val done=completed{m,n,k,i,i}(w,total,index,state) in ScriptItemsReady() end
@@ -47,7 +47,7 @@ fun walk{m,n,k,c,i:nat | 12*n <= c; i <= m} .<m-i>. (data: !ScriptData,bidi: !Pr
   in if not(found) then ScriptItemsCapacity()
     else if not(script_items_charge(remaining,iadd(isub(finish,index),1))) then ScriptItemsCapacity()
     else let val @{start=s,count=c0,preferred=p0,depth=d}=state
-      val pair=script_items_pair(rows,total,w,m,scalar_value(text,index),index,d)
+      val pair=script_items_pair(rows,total,w,m,scalar_value_at(text,index),index,d)
       val @{opening=po,depth=pd,valid=pv}=pair
     in if not(pv) then ScriptItemsCapacity() else let
       val cell=script_items_pair_set(w,set,pair,s,index)

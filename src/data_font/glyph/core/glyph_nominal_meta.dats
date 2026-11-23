@@ -9,6 +9,6 @@ staload "data_font/glyph/core/glyph_nominal_work.sats"
 implement glyph_nominal_meta(meta,count) = @{used=count,live=count,
   head=if ieq(count,0) then ~1 else 0,tail=isub(count,1),font=meta.font,glyphs=meta.glyphs,
   sourceLength=meta.sourceLength,nextLigature=meta.nextLigature,properties=meta.properties}
-fun extent{n:nat} .<n>. (left: int(n),text: !ScalarText,i: int,limit: int): int =
-  if left = 0 then limit else extent(left-1,text,iadd(i,1),imax(limit,scalar_end(text,i)))
-implement glyph_nominal_source_extent(text) = extent(airlock_nat(scalar_count(text)),text,0,0)
+fun extent{c,n,i:nat | i+n <= c} .<n>. (left: int(n),text: !ScalarTextOf(c),i: int(i),limit: int): int =
+  if left = 0 then limit else extent(left-1,text,i+1,imax(limit,scalar_end_at(text,i)))
+implement glyph_nominal_source_extent(text) = extent(scalar_count(text),text,0,0)

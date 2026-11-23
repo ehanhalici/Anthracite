@@ -19,8 +19,8 @@ fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(0),text: !ScalarText,i: int,
     val v=glyph_run_query(run,i)
     val ()=if ieq(v.core.glyph,0) then missing := missing+1 else ()
     val ()=if ieq(v.core.cluster,v.core.sourceStart) then clusters := clusters+1 else ()
-    val ok=ieq(v.core.scalar,scalar_value(text,i)) andalso ieq(v.core.sourceStart,scalar_start(text,i))
-      andalso ieq(v.core.sourceEnd,scalar_end(text,i)) andalso g0uint_eq_uint(v.core.mask,2147483663u)
+    val ok=scalar_value_is(text,i,v.core.scalar) andalso scalar_start_is(text,i,v.core.sourceStart)
+      andalso scalar_end_is(text,i,v.core.sourceEnd) andalso g0uint_eq_uint(v.core.mask,2147483663u)
   in rows(left-1,run,text,iadd(i,1),missing,clusters,iadd(acc,if ok then 0 else 1)) end
 fun inspect(face: !SfntFace,db: !UnicodeDb,text: !ScalarText,length: int): int = let
   val run=nominal_test_run(face,db,text) val count=scalar_count(text)

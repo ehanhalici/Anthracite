@@ -21,7 +21,12 @@ typedef Utf8WindowOf(a:int) = @{available=int(a),first=int,second=int,third=int,
 typedef Utf8Advance(o:int,m:int) = [k:int | o < k; k <= m] @{whole=bool,value=int,next=int(k)}
 fun utf8_window_advance{a:int | 1 <= a; a <= 4}{o:nat}(window: Utf8WindowOf(a),offset: int(o)): Utf8Advance(o,o+a)
 
-datavtype ScalarText = ScalarText of (Buf, Buf, Buf, int, int)
+(* n scalars in three word columns (value, source start, source end): the capacity
+   of every column holds 4*n bytes, so scalar i < n is a proven offset. The
+   constructors establish that once; ScalarText hides n for code that only passes it around. *)
+datavtype ScalarTextOf(n:int) =
+  | {a,b,c:nat | 0 <= n; 4*n <= a; 4*n <= b; 4*n <= c} ScalarText of (BufN(a),BufN(b),BufN(c),int(n),int)
+vtypedef ScalarText = [n:nat] ScalarTextOf(n)
 datavtype DecodeResult =
   | DecodedText of ScalarText
   | InvalidTextSpan of ()
@@ -36,9 +41,20 @@ fun utf8_advance{l,o:nat | o < l}(source: !Buf, limit: int(l), offset: int(o)): 
    exactly three words per emitted scalar. *)
 macdef UTF8_DECODE_MAX_BYTES = 268435456
 fun text_decode(source: !Buf, length: int): DecodeResult
-fun scalar_count(text: !ScalarText): int
-fun scalar_errors(text: !ScalarText): int
-fun scalar_value(text: !ScalarText, index: int): int
-fun scalar_start(text: !ScalarText, index: int): int
-fun scalar_end(text: !ScalarText, index: int): int
+fun scalar_count{n:nat}(text: !ScalarTextOf(n)): int(n)
+fun scalar_errors{n:nat}(text: !ScalarTextOf(n)): int
+fun scalar_value_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): int
+fun scalar_start_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): int
+fun scalar_end_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): int
+(* Overwrite scalar i (value, source start, source end). *)
+fun scalar_put_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i), value: int, start: int, finish: int): void
+(* An index that comes from outside the text: @(true, x) when 0 <= index < count, @(false, 0)
+   otherwise. The caller must test the flag. *)
+fun scalar_value_opt{n:nat}(text: !ScalarTextOf(n), index: int): @(bool,int)
+fun scalar_start_opt{n:nat}(text: !ScalarTextOf(n), index: int): @(bool,int)
+fun scalar_end_opt{n:nat}(text: !ScalarTextOf(n), index: int): @(bool,int)
+(* True iff index names a scalar of the text and that scalar's value / source start / source end is want. *)
+fun scalar_value_is{n:nat}(text: !ScalarTextOf(n), index: int, want: int): bool
+fun scalar_start_is{n:nat}(text: !ScalarTextOf(n), index: int, want: int): bool
+fun scalar_end_is{n:nat}(text: !ScalarTextOf(n), index: int, want: int): bool
 fun scalar_dispose(text: ScalarText): void

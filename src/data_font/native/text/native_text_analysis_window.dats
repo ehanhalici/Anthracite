@@ -1,60 +1,63 @@
 #include "data_font/native/text/native_text_analysis_internal.hats"
-macdef ANALYSIS_WINDOW_SEARCH_FUEL = 32
 macdef ANALYSIS_BUFFER_ALLOWANCE_BYTES = 64LL
 macdef ANALYSIS_OBJECT_ALLOWANCE_BYTES = 1024LL
-fun scalar_bound{n:nat} .<n>. (fuel: int(n),text: !ScalarText,source: int,lo: int,hi: int): int =
-  if ige(lo,hi) then lo else if fuel = 0 then lo else let
-    val middle=iadd(lo,idiv(isub(hi,lo),2))
-  in if ilt(scalar_start(text,middle),source) then scalar_bound(fuel-1,text,source,iadd(middle,1),hi)
-    else scalar_bound(fuel-1,text,source,lo,middle) end
-fun source_boundary(a: !NativeTextAnalysis,index: int,source: int,limit: int): bool = let
+(* The first scalar in [lo, hi) whose source start is not below source, or hi: the range halves
+   per step, so hi - lo is the metric. *)
+fun scalar_bound{n,lo,hi:nat | lo <= hi; hi <= n} .<hi-lo>. (text: !ScalarTextOf(n),source: int,lo: int(lo),hi: int(hi)
+): [r:nat | lo <= r; r <= hi] int(r) =
+  if lo >= hi then lo else let
+    val middle=lo+(hi-lo)/2
+  in if ilt(scalar_start_at(text,middle),source) then scalar_bound(text,source,middle+1,hi)
+    else scalar_bound(text,source,lo,middle) end
+fun source_boundary{n,i:nat | i <= n}(a: !NativeTextAnalysisOf(n),index: int(i),source: int,limit: int): bool = let
   val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a val count=scalar_count(text)
-in if ieq(index,count) then ieq(source,limit)
-  else ieq(scalar_start(text,index),source) andalso native_text_analysis_grapheme(a,index) end
-fun window_valid(a: !NativeTextAnalysis,start: int,finish: int,first: int,last: int): bool = let
-  val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a val count=scalar_count(text)
+in if index >= count then ieq(source,limit)
+  else ieq(scalar_start_at(text,index),source) andalso native_text_analysis_grapheme_at(a,index) end
+fun window_valid{n,f,l:nat | f <= n; l <= n}(a: !NativeTextAnalysisOf(n),start: int,finish: int,first: int(f),last: int(l)): bool = let
+  val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
   val limit=source_length
 in ige(start,0) andalso ige(finish,start) andalso ile(finish,limit)
   andalso source_boundary(a,first,start,limit) andalso source_boundary(a,last,finish,limit)
   andalso (ieq(first,last) orelse ile(last,bidi_document_paragraph_end(bidi,first))) end
-(* The window's columns are allocated for n scalars (4n bytes per word column, n flag bytes), so each copy
+(* The window's columns are allocated for n scalars (4n bytes per word column, n+1 flag bytes), so each copy
    below n is a proven offset. *)
 fun word_column{n:nat}(n: int(n)): [c:nat | 4*n <= c] BufN(c) = if n = 0 then bufn_make(1) else bufn_make(4*n)
-fun flag_column{n:nat}(n: int(n)): [c:nat | n <= c] BufN(c) = if n = 0 then bufn_make(1) else bufn_make(n)
-fun copy_scalar{n,i,a,b,c,d,g:nat | i < n; 4*n <= a; 4*n <= b; 4*n <= c; 4*n <= d; n <= g}(parent: !NativeTextAnalysis,
+fun flag_column{n:nat}(n: int(n)): [c:nat | n+1 <= c] BufN(c) = bufn_make(n+1)
+fun copy_scalar{p,n,f:nat | f+n <= p}{i,a,b,c,d,g:nat | i < n; 4*n <= a; 4*n <= b; 4*n <= c; 4*n <= d; n+1 <= g}(parent: !NativeTextAnalysisOf(p),
   values: !BufN(a),starts: !BufN(b),ends: !BufN(c),codes: !BufN(d),flags: !BufN(g),new_bidi: !BidiDocumentOf(n),
-  new_breaks: !LineBreakMapOf(n),index: int(i),source: int,origin: int,count: int(n)): void = let
+  new_breaks: !LineBreakMapOf(n),index: int(i),source: int(f+i),origin: int,count: int(n)): void = let
   val+ NativeTextAnalysis(old,bidi,scripts,breaks,graphemes,source_length)=parent
   val script=native_text_analysis_script(parent,source)
-  val ()=bufn_set32(values,index,scalar_value(old,source))
-  val ()=bufn_set32(starts,index,isub(scalar_start(old,source),origin))
-  val ()=bufn_set32(ends,index,isub(scalar_end(old,source),origin))
+  val ()=bufn_set32(values,index,scalar_value_at(old,source))
+  val ()=bufn_set32(starts,index,isub(scalar_start_at(old,source),origin))
+  val ()=bufn_set32(ends,index,isub(scalar_end_at(old,source),origin))
   val ()=bidi_document_store_at(new_bidi,index,bidi_document_level(bidi,source),bidi_document_base(bidi,source),count)
   val ()=bufn_set32(codes,index,script.code)
   val ()=line_breaks_put(new_breaks,index,native_text_analysis_break(parent,source))
-in bufn_set(flags,index,if native_text_analysis_grapheme(parent,source) then 1 else 0) end
-fun copy_scalars{m,n,i,a,b,c,d,g:nat | i+m <= n; 4*n <= a; 4*n <= b; 4*n <= c; 4*n <= d; n <= g} .<m>. (left: int(m),
-  parent: !NativeTextAnalysis,values: !BufN(a),starts: !BufN(b),ends: !BufN(c),codes: !BufN(d),flags: !BufN(g),
-  new_bidi: !BidiDocumentOf(n),new_breaks: !LineBreakMapOf(n),first: int,origin: int,count: int(n),index: int(i)): void =
+in bufn_set(flags,index,if native_text_analysis_grapheme_at(parent,source) then 1 else 0) end
+fun copy_scalars{p,m,n,f,i,a,b,c,d,g:nat | i+m <= n; f+n <= p; 4*n <= a; 4*n <= b; 4*n <= c; 4*n <= d; n+1 <= g} .<m>. (left: int(m),
+  parent: !NativeTextAnalysisOf(p),values: !BufN(a),starts: !BufN(b),ends: !BufN(c),codes: !BufN(d),flags: !BufN(g),
+  new_bidi: !BidiDocumentOf(n),new_breaks: !LineBreakMapOf(n),first: int(f),origin: int,count: int(n),index: int(i)): void =
   if left = 0 then () else let
-    val ()=copy_scalar(parent,values,starts,ends,codes,flags,new_bidi,new_breaks,index,iadd(first,index),origin,count)
+    val ()=copy_scalar{p,n,f}(parent,values,starts,ends,codes,flags,new_bidi,new_breaks,index,first+index,origin,count)
   in copy_scalars(left-1,parent,values,starts,ends,codes,flags,new_bidi,new_breaks,first,origin,count,index+1) end
-fun assembled{n,a,b,c,d,g:nat | 4*n <= a; 4*n <= b; 4*n <= c; 4*n <= d; n <= g}(values: BufN(a),starts: BufN(b),ends: BufN(c),
+fun assembled{n,a,b,c,d,g:nat | 4*n <= a; 4*n <= b; 4*n <= c; 4*n <= d; n+1 <= g}(values: BufN(a),starts: BufN(b),ends: BufN(c),
   codes: BufN(d),flags: BufN(g),bidi: BidiDocumentOf(n),breaks: LineBreakMapOf(n),count: int(n),source_length: int): NativeAnalysisRead =
-  NativeAnalysisAccepted(NativeTextAnalysis(ScalarText(buf_index_close(values),buf_index_close(starts),buf_index_close(ends),count,0),
-    bidi,ScriptItems(buf_index_close(codes),count),breaks,buf_index_close(flags),source_length))
-fun make_window{n:nat}(parent: !NativeTextAnalysis,first: int,origin: int,finish: int,count: int(n)): NativeAnalysisRead = let
+  NativeAnalysisAccepted(NativeTextAnalysis(ScalarText(values,starts,ends,count,0),
+    bidi,ScriptItems(buf_index_close(codes),count),breaks,flags,source_length))
+fun make_window{p,n,f:nat | f+n <= p}(parent: !NativeTextAnalysisOf(p),first: int(f),origin: int,finish: int,count: int(n)): NativeAnalysisRead = let
   val values=word_column(count) val starts=word_column(count) val ends=word_column(count)
   val codes=word_column(count) val flags=flag_column(count)
   val bidi=bidi_document_blank(count) val breaks=line_breaks_make(count)
   val ()=line_breaks_put(breaks,count,BreakMandatory())
   val ()=copy_scalars(count,parent,values,starts,ends,codes,flags,bidi,breaks,first,origin,count,0)
+  val ()=bufn_set(flags,count,1)
 in assembled(values,starts,ends,codes,flags,bidi,breaks,count,isub(finish,origin)) end
 implement native_text_analysis_window(a,start,finish) = let
   val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a val count=scalar_count(text)
-  val first=scalar_bound(ANALYSIS_WINDOW_SEARCH_FUEL,text,start,0,count)
-  val last=scalar_bound(ANALYSIS_WINDOW_SEARCH_FUEL,text,finish,first,count)
-in if window_valid(a,start,finish,first,last) then make_window(a,first,start,finish,airlock_nat(isub(last,first)))
+  val first=scalar_bound(text,start,0,count)
+  val last=scalar_bound(text,finish,first,count)
+in if window_valid(a,start,finish,first,last) then make_window(a,first,start,finish,last-first)
   else NativeAnalysisRejected(@{reason=AnalysisSpan(),detail=start}) end
 fun buffer_bytes(buffer: !Buf): llint = g0int2int_int_llint(buf_cap(buffer))+ANALYSIS_BUFFER_ALLOWANCE_BYTES
 fun buffer_bytes_n{n:nat}(buffer: !BufN(n)): llint = g0int2int_int_llint(bufn_capacity(buffer))+ANALYSIS_BUFFER_ALLOWANCE_BYTES
@@ -62,5 +65,5 @@ implement native_text_analysis_memory_bytes(analysis) = let
   val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=analysis
   val+ ScalarText(values,starts,ends,count,errors)=text val+ BidiDocument(levels,bases,paragraphs,n)=bidi
   val+ ScriptItems(items,ni)=scripts val+ LineBreakMap(flags,nf)=breaks
-in buffer_bytes(values)+buffer_bytes(starts)+buffer_bytes(ends)+buffer_bytes_n(levels)+buffer_bytes_n(bases)
-  +buffer_bytes_n(paragraphs)+buffer_bytes(items)+buffer_bytes_n(flags)+buffer_bytes(graphemes)+ANALYSIS_OBJECT_ALLOWANCE_BYTES end
+in buffer_bytes_n(values)+buffer_bytes_n(starts)+buffer_bytes_n(ends)+buffer_bytes_n(levels)+buffer_bytes_n(bases)
+  +buffer_bytes_n(paragraphs)+buffer_bytes(items)+buffer_bytes_n(flags)+buffer_bytes_n(graphemes)+ANALYSIS_OBJECT_ALLOWANCE_BYTES end

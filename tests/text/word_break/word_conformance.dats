@@ -16,7 +16,7 @@ typedef test_summary = @{cases=int,errors=int}
 fun parse_sequence {a,b,c,e,fuel,k:nat | 4*(fuel+k) <= a; 4*(fuel+k) <= b; 4*(fuel+k) <= c; fuel+k <= e} .<fuel>. (
   fuel: int(fuel), source: !Buf, pos: int, en: int, cps: !BufN(a),
   starts: !BufN(b), ends: !BufN(c), expected: !BufN(e), count: int(k)
-): int =
+): [r:int | ~1 <= r; r <= fuel+k] int(r) =
   if fuel = 0 then ~1 else let
     val p = text_skip_space(source,pos,en)
     val breaks = text_token_is(source,p,iadd(p,2),"÷")
@@ -37,8 +37,8 @@ fun differences {a,e,n,i:nat} .<n>. (n: int(n), actual: !BufN(a), expected: !Buf
       iadd(errors,if ieq(bufn_get(actual,i),bufn_get(expected,i)) then 0 else 1)) else iadd(errors,1))
   else iadd(errors,1)
 
-fun check_result{e:nat}(map: !PropertyMap(1), db: !UnicodeDb, cps: Buf, starts: Buf, ends: Buf, expected: !BufN(e), n: int): int =
-  if ilt(n,0) then let val () = buf_free(cps) val () = buf_free(starts) val () = buf_free(ends) in 1 end
+fun check_result{a,b,c,e:nat}{n:int | 4*n <= a; 4*n <= b; 4*n <= c}(map: !PropertyMap(1), db: !UnicodeDb, cps: BufN(a), starts: BufN(b), ends: BufN(c), expected: !BufN(e), n: int(n)): int =
+  if n < 0 then let val () = bufn_free(cps) val () = bufn_free(starts) val () = bufn_free(ends) in 1 end
   else let
     val text = ScalarText(cps,starts,ends,n,0)
     val [a:int] actual = buf_index_open(word_boundaries(map,db,text))
@@ -55,7 +55,7 @@ fun check_line(map: !PropertyMap(1), db: !UnicodeDb, source: !Buf, pos: int, en:
   val ends = bufn_make(4*cap)
   val expected = bufn_make(cap)
   val count = parse_sequence(cap,source,pos,en,cps,starts,ends,expected,0)
-  val errors = check_result(map,db,buf_index_close(cps),buf_index_close(starts),buf_index_close(ends),expected,count)
+  val errors = check_result(map,db,cps,starts,ends,expected,count)
   val () = bufn_free(expected)
 in errors end
 

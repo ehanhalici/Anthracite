@@ -20,17 +20,19 @@ fun fixture(value: string): ScalarText = let
 in case+ result of
   | ~DecodedText(text) => text | ~InvalidTextSpan() => provenance_invalid_fixture() end
 
-fun value_span(text: !ScalarText, i: int, cp: int, start: int, finish: int): bool =
-  ieq(scalar_value(text,i),cp) andalso ieq(scalar_start(text,i),start) andalso ieq(scalar_end(text,i),finish)
+fun value_span{n:nat}(text: !ScalarTextOf(n), i: int, cp: int, start: int, finish: int): bool =
+  scalar_value_is(text,i,cp) andalso scalar_start_is(text,i,start) andalso scalar_end_is(text,i,finish)
 
-fun turkish_values(text: !ScalarText): bool =
+fun turkish_values{n:nat}(text: !ScalarTextOf(n)): bool =
   ieq(scalar_count(text),3) andalso value_span(text,0,350,0,3)
   andalso value_span(text,1,32,3,4) andalso value_span(text,2,304,4,7)
 
-fun arabic_values(text: !ScalarText): bool =
+fun arabic_values{n:nat}(text: !ScalarTextOf(n)): bool =
   ieq(scalar_count(text),3) andalso value_span(text,0,1576,0,2)
   andalso value_span(text,1,1614,4,6) andalso value_span(text,2,1617,2,4)
 
+fun split_ok{n:nat}(text: !ScalarTextOf(n)): bool =
+  ieq(scalar_count(text),2) andalso value_span(text,0,83,0,2) andalso value_span(text,1,807,0,2)
 fun turkish(data: !NormalizationData): int = let
   val source = fixture("Ş İ")
   val result = normalization_apply(data,source,NFC())
@@ -69,7 +71,7 @@ fun decomposed(data: !NormalizationData): int = let
 in case+ result of
   | ~CannotNormalize(error) => 1
   | ~NormalizedText(text) => let
-      val valid = ieq(scalar_count(text),2) andalso value_span(text,0,83,0,2) andalso value_span(text,1,807,0,2)
+      val valid = split_ok(text)
       val () = scalar_dispose(text)
     in if valid then 0 else 1 end end
 
@@ -89,12 +91,14 @@ fun long_fixture(): ScalarText = let
 in case+ result of
   | ~DecodedText(text) => text | ~InvalidTextSpan() => provenance_invalid_fixture() end
 
-fun long_values {n:nat} .<n>. (n: int(n), text: !ScalarText, i: int,acc: int): int =
+fun long_values {c,n:nat} .<n>. (n: int(n), text: !ScalarTextOf(c), i: int,acc: int): int =
   if n = 0 then acc else let
     val expected = if ile(i,16384) then 768 else 789
-    val correct = ieq(scalar_value(text,i),expected)
+    val correct = scalar_value_is(text,i,expected)
   in long_values(n-1,text,iadd(i,1),iadd(acc,if correct then 0 else 1)) end
 
+fun long_check{n:nat}(text: !ScalarTextOf(n)): int =
+  if ieq(scalar_count(text),32769) andalso scalar_value_is(text,0,113) then long_values(WORD16_SIGN_BIT,text,1,0) else 1
 fun long_marks(data: !NormalizationData): int = let
   val source = long_fixture()
   val result = normalization_apply(data,source,NFC())
@@ -102,8 +106,7 @@ fun long_marks(data: !NormalizationData): int = let
 in case+ result of
   | ~CannotNormalize(error) => 1
   | ~NormalizedText(text) => let
-      val valid = ieq(scalar_count(text),32769) andalso ieq(scalar_value(text,0),113)
-      val errors = if valid then long_values(WORD16_SIGN_BIT,text,1,0) else 1
+      val errors = long_check(text)
       val () = scalar_dispose(text)
     in errors end end
 

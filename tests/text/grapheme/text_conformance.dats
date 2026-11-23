@@ -46,16 +46,22 @@ fun utf8_cases(): int =
   + expect_invalid(240,159,152,0,3,3) + expect_invalid(226,130,65,0,3,2)
   + expect_invalid(224,128,128,0,3,1) + expect_invalid(245,128,128,128,4,1)
 
+fun span_ok{n:nat}(text: !ScalarTextOf(n)): bool =
+  ieq(scalar_count(text),3) andalso ieq(scalar_errors(text),1)
+    andalso scalar_value_is(text,0,UNICODE_REPLACEMENT_SCALAR) andalso scalar_start_is(text,0,0)
+    andalso scalar_end_is(text,0,2) andalso scalar_start_is(text,1,2)
+    andalso scalar_value_is(text,1,65) andalso scalar_value_is(text,2,0)
+    andalso scalar_start_is(text,2,3) andalso scalar_end_is(text,2,4)
+fun long_ok{n:nat}(text: !ScalarTextOf(n)): bool =
+  ieq(scalar_count(text),WORD16_SIGN_BIT) andalso ieq(scalar_errors(text),0)
+    andalso scalar_value_is(text,32766,304) andalso scalar_start_is(text,32766,65532)
+    andalso scalar_value_is(text,32767,1576) andalso scalar_end_is(text,32767,WORD16_MODULUS)
 fun span_case(): int = let
   val b = sample(226,130,65,0)
   val errors = case+ text_decode(b,4) of
     | ~InvalidTextSpan() => 1
     | ~DecodedText(text) => let
-        val ok = ieq(scalar_count(text),3) andalso ieq(scalar_errors(text),1)
-          andalso ieq(scalar_value(text,0),UNICODE_REPLACEMENT_SCALAR) andalso ieq(scalar_start(text,0),0)
-          andalso ieq(scalar_end(text,0),2) andalso ieq(scalar_start(text,1),2)
-          andalso ieq(scalar_value(text,1),65) andalso ieq(scalar_value(text,2),0)
-          andalso ieq(scalar_start(text,2),3) andalso ieq(scalar_end(text,2),4)
+        val ok = span_ok(text)
         val () = scalar_dispose(text)
       in if ok then 0 else 1 end
   val () = buf_free(b)
@@ -76,9 +82,7 @@ fun long_case(): int = let
   val errors = case+ text_decode(b,WORD16_MODULUS) of
     | ~InvalidTextSpan() => 1
     | ~DecodedText(text) => let
-        val ok = ieq(scalar_count(text),WORD16_SIGN_BIT) andalso ieq(scalar_errors(text),0)
-          andalso ieq(scalar_value(text,32766),304) andalso ieq(scalar_start(text,32766),65532)
-          andalso ieq(scalar_value(text,32767),1576) andalso ieq(scalar_end(text,32767),WORD16_MODULUS)
+        val ok = long_ok(text)
         val () = scalar_dispose(text)
       in if ok then 0 else 1 end
   val () = buf_free(b)

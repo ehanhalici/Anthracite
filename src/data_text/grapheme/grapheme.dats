@@ -121,17 +121,17 @@ in @{boundary=stop,state=next} end
 
 (* The result holds n+1 flags (capacity c > n): every write is proven. *)
 fun segment {n,i,c:nat | i <= n; n < c} .<n-i>. (
-  db: !UnicodeDb, text: !ScalarText, i: int(i),
+  db: !UnicodeDb, text: !ScalarTextOf(n), i: int(i),
   n: int(n), state: GraphemeState, result: !BufN(c)
 ): void =
   if i >= n then bufn_set(result,n,1)
   else let
-    val step = grapheme_step(db,state,scalar_value(text,i))
+    val step = grapheme_step(db,state,scalar_value_at(text,i))
     val () = bufn_set(result,i,if step.boundary then 1 else 0)
   in segment(db,text,i+1,n,step.state,result) end
 
 implement grapheme_boundaries(db,text) = let
-  val n = airlock_nat(scalar_count(text))
+  val n = scalar_count(text)
   val result = bufn_make(n+1)
   val () = segment(db,text,0,n,grapheme_initial(),result)
-in buf_index_close(result) end
+in result end
