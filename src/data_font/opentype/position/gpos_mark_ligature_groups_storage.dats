@@ -24,5 +24,5 @@ implement gpos_ligature_groups_append(groups,v) = let val+ ~GposLigatureGroups(r
   val ()=arrayptr_set_at<GposLigatureGroup>(rows,g1int2uint_int_size(filled),v)
 in GposLigatureGroups(rows,count,filled+1) end
 implement gpos_ligature_groups_get(groups,index) = let val+ GposLigatureGroups(rows,count,filled)=groups in
-  arrayptr_get_at<GposLigatureGroup>(rows,g1int2uint_int_size(airlock_below(index,count))) end
+  arrayptr_get_at<GposLigatureGroup>(rows,g1int2uint_int_size(index)) end
 implement gpos_ligature_groups_dispose(groups) = let val+ ~GposLigatureGroups(rows,count,filled)=groups in arrayptr_free(rows) end

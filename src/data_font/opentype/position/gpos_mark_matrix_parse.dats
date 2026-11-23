@@ -15,14 +15,17 @@ staload "data_font/opentype/position/gpos_mark_matrix.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_work.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
-fun targets {kind:int}{m:nat}(b: !Buf,info: GposMarkMatrixInfo,domain: GposMarkMatrixDomain(kind),
-  marks: OtAnchorCache(m,m)): GposMarkMatrixRead(kind) = let
+fun targets {kind:int}{a,g:nat}(b: !Buf,info: GposMarkInfoOf(a,g),domain: GposMarkMatrixDomain(kind),
+  marks: OtAnchorCache(a,a)): GposMarkMatrixRead(kind) = let
   val count=imul(info.classes,info.targetCount)
 in case+ gpos_mark_anchors(b,info.targetArray,count,iadd(2,imul(count,2)),AttachmentFields(),AnchorOptional()) of
   | ~AnchorCacheRejected(e) => let val ()=ot_anchor_cache_dispose(marks) in MarkMatrixRejected(e) end
   | ~AnchorCacheAccepted(cache) => MarkMatrixAccepted(GposMarkMatrix(domain,info,marks,cache)) end
-fun marks{kind:int}(b: !Buf,info: GposMarkMatrixInfo,domain: GposMarkMatrixDomain(kind)): GposMarkMatrixRead(kind) =
+(* The mark rows are the mark coverage's glyphs: one check at parse links the cache to the coverage total. *)
+fun marks_of {kind:int}{a,g:nat}(b: !Buf,info: GposMarkInfoOf(a,g),domain: GposMarkMatrixDomain(kind)): GposMarkMatrixRead(kind) =
   case+ gpos_mark_anchors(b,info.markArray,info.markCount,iadd(2,imul(info.markCount,4)),MarkRecordFields(),AnchorRequired()) of
-  | ~AnchorCacheRejected(e) => MarkMatrixRejected(e) | ~AnchorCacheAccepted(cache) => targets(b,info,domain,cache)
+  | ~AnchorCacheRejected(e) => MarkMatrixRejected(e)
+  | ~AnchorCacheAccepted(cache) => if ot_anchor_cache_count(cache) = info.marks.total then targets(b,info,domain,cache)
+    else let val ()=ot_anchor_cache_dispose(cache) in MarkMatrixRejected(ot_error(OtReference(),info.markArray)) end
 implement gpos_mark_matrix_parse(b,s,glyphs,domain) = case+ gpos_mark_matrix_header(b,s,glyphs) of
-  | ~MarkMatrixHeaderRejected(e) => MarkMatrixRejected(e) | ~MarkMatrixHeaderAccepted(info) => marks(b,info,domain)
+  | ~MarkMatrixHeaderRejected(e) => MarkMatrixRejected(e) | ~MarkMatrixHeaderAccepted(info) => marks_of(b,info,domain)

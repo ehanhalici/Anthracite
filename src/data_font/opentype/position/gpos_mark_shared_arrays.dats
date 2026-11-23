@@ -13,7 +13,7 @@ staload "data_font/opentype/position/gpos_anchor_cache.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
 staload "data_font/opentype/position/gpos_mark_shared_work.sats"
-fun accepted(b: !Buf,root: OtSpan,marks: OtCoverageInfo,targets: OtCoverageInfo,
+fun accepted{a,g:nat}(b: !Buf,root: OtSpan,marks: OtCoverageInfoOf(a),targets: OtCoverageInfoOf(g),
   mark: OtSpan,target: OtSpan,glyphs: int): GposMarkHeaderRead = let
   val m=ot_u16(b,mark,0) and t=ot_u16(b,target,0) and classes=ot_u16(b,root,6)
 in if ine(m,marks.total) orelse ine(t,targets.total) then MarkHeaderRejected(ot_error(OtCoverageIndex(),root))
@@ -22,7 +22,7 @@ in if ine(m,marks.total) orelse ine(t,targets.total) then MarkHeaderRejected(ot_
   else if not(ot_anchor_cache_capacity(m)) then MarkHeaderRejected(ot_error(OtCapacity(),mark))
   else MarkHeaderAccepted(@{marks=marks,targets=targets,markArray=mark,targetArray=target,
     classes=classes,markCount=m,targetCount=t,glyphs=glyphs}) end
-fun target(b: !Buf,s: OtSpan,m: OtCoverageInfo,t: OtCoverageInfo,mark: OtSpan,glyphs: int): GposMarkHeaderRead = let
+fun target{a,g:nat}(b: !Buf,s: OtSpan,m: OtCoverageInfoOf(a),t: OtCoverageInfoOf(g),mark: OtSpan,glyphs: int): GposMarkHeaderRead = let
   val child=ot_optional_child(s,ot_u16(b,s,10),12)
 in case+ child.kind of
   | ChildMissing() => MarkHeaderRejected(ot_error(OtBounds(),s))
