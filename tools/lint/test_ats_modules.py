@@ -48,6 +48,18 @@ CASES = [
     ("src root is not a package", {
         "src/m.sats": "fun f(): int\n",
         "src/os/o.dats": "implement f() = 1\n"}, 1, "M002"),
+    ("extern of another module's function is closed", {
+        "src/a/a.dats": "implement f() = 1\n",
+        "src/b/b.dats": "extern fun f(): int\n"}, 1, "M003"),
+    ("extern inside the implementing module is open", {
+        "src/a/a.dats": "implement f() = 1\n",
+        "src/a/private/x.hats": "extern fun f(): int\n"}, 0, ""),
+    ("an area test may look inside its own module", {
+        "src/data_font/private/x.sats": "\n",
+        "tests/font/t.dats": 'staload "data_font/private/x.sats"\n'}, 0, ""),
+    ("a test may not look inside another module", {
+        "src/search/private/x.hats": "\n",
+        "tests/workspace/t.dats": '#include "search/private/x.hats"\n'}, 1, "M004"),
     ("comments are ignored", {
         "src/a/private/x.sats": "\n",
         "src/b/b.dats": '(* staload "a/private/x.sats" *)\n'}, 0, ""),

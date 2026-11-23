@@ -194,6 +194,8 @@ kökteki `.hats` başlıkları herkese açık ortak başlıklardır.
 |---|---|
 | M001 | Kendisini içermeyen bir modülün özel dosyasını `staload`/`#include` etmek |
 | M002 | Kendisini içermeyen bir modülün `.sats`'ında bildirilen fonksiyonu `implement` etmek (bildirim, uygulayan modülün açık yüzüne taşınır) |
+| M003 | Başka bir modülde uygulanan fonksiyonu `extern fun` ile yerel bildirip açık yüzü atlamak |
+| M004 | `tests/<alan>/` altındaki bir testin, alanın sınadığı modül dışında bir modülün özel dosyasını içe alması (`folds`→`data_ast/folding`, `font`→`data_font`, `image`→`data_image`, `search`→`search`, `text`→`data_text`; diğer test alanları yalnız açık yüzü görür) |
 
 Kapı pre-commit kancasında ve `ats_modules` / `ats_modules_rules` ctest'lerinde
 koşar. Böylece her modül yalnızca açık `.sats` yüzü bilinerek bağımsız bir alt

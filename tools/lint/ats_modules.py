@@ -18,6 +18,10 @@ Rules:
   M002  a file may `implement` only functions declared in the .sats of a
         module that contains it (a module does not implement a sibling's or
         an outside module's interface).
+  M003  a file may not `extern fun` a function implemented by a module that
+        does not contain it (that bypasses the public face).
+  M004  a test under tests/<area>/ may import private files only of the module
+        that area tests (TEST_OWNERS); other test areas see public faces only.
 
 Shared headers are open to everyone: every file under src/foundation/ and the
 .hats files directly in src/ (common.hats).
@@ -35,6 +39,15 @@ SRC = os.path.join(ROOT, "src")
 
 IMPORT_RE = re.compile(r'(#[ \t]*include|staload)[^\n"]*"([^"]+\.(?:sats|hats|dats|cats))"')
 COMMENT_RE = re.compile(r'\(\*.*?\*\)|//[^\n]*', re.S)
+EXTERN_RE = re.compile(r'^[ \t]*extern[ \t]+(?:fun|fn)[ \t]*(?:\{[^}]*\}[ \t]*)*([A-Za-z_][A-Za-z0-9_$]*)', re.M)
+# White-box tests: tests/<area> may look inside exactly this module (and its sub-modules).
+TEST_OWNERS = {
+    "folds": "src/data_ast/folding",
+    "font": "src/data_font",
+    "image": "src/data_image",
+    "search": "src/search",
+    "text": "src/data_text",
+}
 IMPL_RE = re.compile(r'^[ \t]*implement[ \t]*(?:\{[^}]*\}[ \t]*)*([A-Za-z_][A-Za-z0-9_$]*)', re.M)
 DECL_RE = re.compile(r'^[ \t]*(?:fun|fn|prfun|castfn)[ \t]*(?:\{[^}]*\}[ \t]*)*([A-Za-z_][A-Za-z0-9_$]*)', re.M)
 
@@ -115,6 +128,34 @@ def main():
                 decls[name].add(mod)
         for name in IMPL_RE.findall(text):
             impls.append((f, name))
+    externs = []
+    for f in all_files:
+        text = strip_comments(open(f, encoding="utf-8", errors="replace").read())
+        for name in EXTERN_RE.findall(text):
+            externs.append((f, name))
+    implemented = defaultdict(set)
+    for f, name in impls:
+        implemented[name].add(module_of(f))
+    for f, name in externs:
+        owners = implemented.get(name)
+        mod = module_of(f)
+        if owners and not any(within(mod, o) for o in owners):
+            errors.append(f"{rel(f)}: M003 extern {name} implemented by {', '.join(sorted(owners))}")
+    tests = os.path.join(ROOT, "tests")
+    for d, _, fs in os.walk(tests):
+        area = os.path.relpath(d, tests).split(os.sep)[0]
+        owner = TEST_OWNERS.get(area)
+        for x in fs:
+            if not x.endswith((".sats", ".dats", ".hats")):
+                continue
+            f = os.path.join(d, x)
+            text = strip_comments(open(f, encoding="utf-8", errors="replace").read())
+            for _, target in IMPORT_RE.findall(text):
+                p = resolve(f, target)
+                if p is None or not p.startswith(SRC) or p.endswith(".dats") or not is_private(p):
+                    continue
+                if owner is None or not within(module_of(p), owner):
+                    errors.append(f"{rel(f)}: M004 test imports private {rel(p)} of module {module_of(p)}")
     for f, name in impls:
         owners = decls.get(name)
         mod = module_of(f)

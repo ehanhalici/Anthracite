@@ -60,9 +60,12 @@ anthracite_contract_test(selftest_fixture_contracts tests/runtime/selftest_fixtu
   "${CMAKE_CURRENT_BINARY_DIR}/selftest_fixture_dats.c")
 add_test(NAME selftest_fixture_contracts COMMAND selftest_fixture_contracts)
 
-anthracite_contract_test(recursion_fuel_contracts tests/runtime/recursion_fuel_contracts.dats
+anthracite_contract_test(skip_whitespace_contracts tests/search/skip_whitespace_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
-add_test(NAME recursion_fuel_contracts COMMAND recursion_fuel_contracts)
+add_test(NAME skip_whitespace_contracts COMMAND skip_whitespace_contracts)
+anthracite_contract_test(mark_hidden_lines_contracts tests/folds/mark_hidden_lines_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+add_test(NAME mark_hidden_lines_contracts COMMAND mark_hidden_lines_contracts)
 
 anthracite_contract_test(core_contracts tests/memory/core_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"
