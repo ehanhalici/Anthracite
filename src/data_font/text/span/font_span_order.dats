@@ -18,8 +18,10 @@ fun ordered{n,s:nat}(layout: !FontSpanLayoutOf(n),visual: !BidiOrder,scalars: in
   val initial=walked(layout,visual,map,seen,scalars)
   val final=font_span_order_tail(layout,seen,initial)
   val ()=bufn_free(map) and ()=bufn_free(seen)
-  val ()=if final.ok then total_put(layout,final.x) else ()
-in final.ok end
+  val fits=final.ok andalso final.x >= 0
+  val ()=if final.ok andalso not(fits) then println! ("event=font_span_order status=rejected reason=negative_total_width") else ()
+  val ()=if fits then total_put(layout,final.x) else ()
+in fits end
 implement font_span_order(assets,layout) = let
   val+ FontSpanLayout(a,items,runs,parts,order,n,width,direction)=layout
   val+ NativeTextAnalysis(text,doc,scripts,breaks,graphemes,source_length)=a
@@ -27,6 +29,6 @@ implement font_span_order(assets,layout) = let
 in case+ bidi_document_line(doc,b,text,0,scalar_count(text)) of
   | ~LineRejected() => false
   | ~LineOrdered(visual) => let
-    val result=ordered(layout,visual,airlock_nat(scalar_count(text)))
+    val result=ordered(layout,visual,scalar_count(text))
     val ()=bidi_order_dispose(visual)
   in result end end

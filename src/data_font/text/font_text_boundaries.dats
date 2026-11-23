@@ -29,8 +29,11 @@ fun analyzed{L:nat}(assets: !NativeTextAssets,b: !Buf,n: int(L)): BufN(L+1) = ca
 fun active_tables{b:bool}{L:nat}(state: !option_vt(FontTextSession,b),source: !Buf,n: int(L)): BufN(L+1) = case+ state of
   | None_vt() => fallback_flags(n) | Some_vt(session) => let val+ FontTextSession(assets,cache,p,f,m)=session
   in analyzed(assets,source,n) end
-fun active{b:bool}(state: !option_vt(FontTextSession,b),source: !Buf,n: int): Buf =
-  buf_index_close(active_tables(state,source,airlock_nat(imax(0,n))))
+(* A negative length is rejected visibly and answers the no-break table of an empty text, never a clamped length. *)
+fun active{b:bool}(state: !option_vt(FontTextSession,b),source: !Buf,n: int): Buf = let val length=airlock_int(n)
+in if length >= 0 then buf_index_close(active_tables(state,source,length))
+  else let val ()=println! ("event=font_text_boundaries status=rejected reason=negative_length")
+  in buf_index_close(fallback_flags(0)) end end
 implement font_text_boundaries(f,b,n) = let val state=font_text_take(f)
   val flags=active(state,b,n) val ()=font_text_put(f,state)
 in flags end
@@ -45,12 +48,12 @@ fun cached_metrics{b:bool}{L:nat | L <= 536870910}(state: !option_vt(FontTextCac
    walk that reaches the end of the table without one is a broken analysis. *)
 fun mandatory{m,i,c:nat | i+m <= c} .<m>. (left: int(m),flags: !BufN(c),i: int(i)): [j:nat | i <= j; j <= i+m] int(j) =
   if left = 0 then i else if ieq(bufn_get(flags,i),5) then i else mandatory(left-1,flags,i+1)
-(* The segment end: the start is parsed once against the table; None when it lies outside. *)
+(* The segment end: the start and the room (source bytes past base) are parsed once; None when either lies outside. *)
 fun segment_end{c:nat}(flags: !BufN(c),room: int,base: int): Option_vt(int) = let
-  val i=airlock_int(iadd(base,1))
-in if i >= 0 then (if i <= bufn_capacity(flags) then let val avail=bufn_capacity(flags)-i val r=airlock_nat(room)
+  val i=airlock_int(iadd(base,1)) val r=airlock_int(room)
+in if i >= 0 then (if i <= bufn_capacity(flags) then (if r >= 0 then let val avail=bufn_capacity(flags)-i
     in if r <= avail then Some_vt(mandatory(r,flags,i)) else Some_vt(mandatory(avail,flags,i)) end
-    else None_vt()) else None_vt() end
+    else None_vt()) else None_vt()) else None_vt() end
 (* Segment words 1..count land at base+1..base+count of the whole tables. *)
 fun merge{m,i,b,c,d,e,g:nat | b+i+m <= c; 4*(b+i+m) <= d; i+m <= e; 4*(i+m) <= g} .<m>. (left: int(m),flags: !BufN(c),
   advances: !BufN(d),local_flags: !BufN(e),local_advances: !BufN(g),base: int(b),total: int,i: int(i)): void =
@@ -91,17 +94,21 @@ in if seg_len >= 0 then (if seg_len <= 536870910 then merged_segment(flags,advan
 fun segments{n,c,d:nat} .<n>. (left: int(n),f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
   source: !Buf,flags: !BufN(c),advances: !BufN(d),base: int,options: FontSpanOptions): bool =
   if left = 0 then true else
-  case+ segment_end(flags,imax(0,isub(buf_len(source),base)),base) of
-  | ~None_vt() => false
+  case+ segment_end(flags,isub(buf_len(source),base),base) of
+  | ~None_vt() => let val ()=println! ("event=font_text_wrap_metrics status=rejected reason=segment_out_of_range") in false end
   | ~Some_vt(finish) => let
     val merged=segment_step(f,assets,cache,source,flags,advances,base,finish,options)
     val next=imax(iadd(base,1),finish) val step=airlock_pos(isub(next,base))
   in if not(merged) then false else if step < left then segments(left-step,f,assets,cache,source,flags,advances,next,options) else true end
 fun split_result{L,c,d:nat | L+1 <= c; 4*L+4 <= d}(ok: bool,flags: BufN(c),advances: BufN(d),length: int(L)): WrapTablesOf(L) =
   if ok then WrapTables(flags,advances) else let val ()=bufn_free(flags) val ()=bufn_free(advances) in metrics_fallback(length) end
+fun split_walk{c,d:nat}(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
+  source: !Buf,flags: !BufN(c),advances: !BufN(d),options: FontSpanOptions): bool = let val total=airlock_int(buf_len(source))
+in if total >= 0 then segments(total,f,assets,cache,source,flags,advances,0,options)
+  else let val ()=println! ("event=font_text_wrap_metrics status=rejected reason=negative_source_length") in false end end
 fun split_tables{L,c,d:nat | L+1 <= c; 4*L+4 <= d}(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
   source: !Buf,flags: BufN(c),advances: BufN(d),length: int(L),options: FontSpanOptions): WrapTablesOf(L) = let
-  val ok=segments(airlock_nat(imax(0,buf_len(source))),f,assets,cache,source,flags,advances,0,options)
+  val ok=split_walk(f,assets,cache,source,flags,advances,options)
 in split_result(ok,flags,advances,length) end
 fun split_metrics{L:nat}(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> _,
   source: !Buf,length: int(L),options: FontSpanOptions): WrapTablesOf(L) =

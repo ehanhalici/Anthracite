@@ -5,7 +5,7 @@ implement font_draw_buf(f,r,x,y,b,n,color) = if font_text_active(f) then
   font_text_result_pixels(font_text_draw(f,r,b,n,x,y,color)) else font_text_inactive()
 implement font_width_buf(f,r,b,n) = if font_text_active(f) then
   font_text_result_pixels(font_text_width(f,b,n)) else font_text_inactive()
-fun slice_drawn(f: !Font,r: !Rend,x: int,y: int,source: Buf,n: int,color: uint): int = let
+fun slice_drawn(f: !Font,r: !Rend,x: int,y: int,source: Buf,n: int,color: uint): [w:nat] int(w) = let
   val result=font_text_draw(f,r,source,n,x,y,color) val ()=buf_free(source)
 in font_text_result_pixels(result) end
 implement font_draw_at(f,r,x,y,b,start,n,color) = if font_text_active(f) then

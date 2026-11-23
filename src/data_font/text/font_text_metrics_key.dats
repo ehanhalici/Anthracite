@@ -14,10 +14,13 @@ fun hash{n:nat} .<n>. (left: int(n),b: !Buf,i: int,h: int): int =
 (* The hash is already reduced modulo 8192; the bucket is parsed once into its static range. *)
 fun bucket_of(h: int): natLt(8192) = let val x=airlock_int(h)
 in if x >= 0 then (if x < 8192 then x else 0) else 0 end
+(* The lookup and the insertion refuse a negative length before they build a key, so the logged branch is a defensive fallback only. *)
+fun hash_of(b: !Buf,n: int): int = let val l=airlock_int(n)
+in if l >= 0 then hash(l,b,0,0) else let val ()=println! ("event=font_text_metric_key status=rejected reason=negative_length") in 0 end end
 implement font_text_metric_key(f,b,n,px) = let
   val p=font_native_current(f,GlyphPrimaryFace()) val a=font_native_current(f,GlyphFallbackFace()) val y=font_native_current(f,GlyphSymbolFace()) val e=font_native_current(f,GlyphEmojiFace())
 in @{length=n,px=px,primary=p.font,fallback=a.font,symbol=y.font,emoji=e.font,primaryGeneration=p.generation,
-  fallbackGeneration=a.generation,symbolGeneration=y.generation,emojiGeneration=e.generation,bucket=bucket_of(hash(airlock_nat(n),b,0,0))} end
+  fallbackGeneration=a.generation,symbolGeneration=y.generation,emojiGeneration=e.generation,bucket=bucket_of(hash_of(b,n))} end
 (* Slot w of the table: slot < 32768 and field < 11 give word 13*slot+field < 425984. *)
 fun word{s,f:nat | s < 32768; f < 13}(t: !BufN(1703936),slot: int(s),field: int(f)): int =
   bufn_get32(t,13*slot+field)

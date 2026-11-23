@@ -30,6 +30,6 @@ fun tail{m,n,i,d:nat | i+m <= n; n <= d} .<m>. (left: int(m),layout: !FontSpanLa
   state: FontSpanOrderState): FontSpanOrderState = if left = 0 then state else
   tail(left-1,layout,seen,index+1,append(layout,seen,index,state))
 implement font_span_order_walk(layout,order,map,seen,scalars) = let val+ FontSpanLayout(a,items,runs,rows,unused,n,width,direction)=layout
-in visual(airlock_nat(bidi_order_count(order)),layout,order,map,seen,scalars,n,0,@{count=0,x=0,ok=true}) end
+in visual(bidi_order_count(order),layout,order,map,seen,scalars,n,0,@{count=0,x=0,ok=true}) end
 implement font_span_order_tail(layout,seen,state) = let val+ FontSpanLayout(a,items,runs,rows,order,n,width,direction)=layout
 in tail(n,layout,seen,0,state) end
