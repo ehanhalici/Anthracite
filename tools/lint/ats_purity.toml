@@ -255,7 +255,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/config/private/conf/extract_vault_name.hats" = 3
 "src/config/private/conf/parse_one_tab.hats" = 1
 "src/search/ix_match.dats" = 4
-"src/search/literal/literal_fold.dats" = 1
 "src/search/parallel/search_parallel.dats" = 5
 "src/search/results/search_results.dats" = 4
 "src/ui_workspace/application/private/ui/doc_seek_anchor.hats" = 1
@@ -286,7 +285,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/ix_build.dats" = 3
 "src/search/ix_match.dats" = 4
 "src/search/ix_store.dats" = 2
-"src/search/literal/literal_fold.dats" = 2
 "src/search/parallel/search_parallel.dats" = 9
 "src/search/results/search_file_cache.dats" = 2
 "src/search/results/search_result_tree.dats" = 3
@@ -463,5 +461,4 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 [untyped_sentinels]
 "src/core_runtime/workers.sats" = 1
-"src/search/literal/literal_search.sats" = 1
 "tools/script/script_compile.sats" = 1
