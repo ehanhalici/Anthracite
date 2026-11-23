@@ -29,8 +29,8 @@ fun sweep_one_region{c,cr,m,r:nat | m <= cr; 16*r + 16 <= m}(
 in
   if ilt(owner, cover_end) then ()
   else if fold_has(d, off) then let
-    val () = mark_hidden_lines(hidden, iadd(owner, 1), fend)
-    val () = cover_end := imax(cover_end, fend)
+    val marked = mark_hidden_lines(hidden, iadd(owner, 1), fend)
+    val () = if marked then cover_end := imax(cover_end, fend) else ()
   in
   end else ()
 end

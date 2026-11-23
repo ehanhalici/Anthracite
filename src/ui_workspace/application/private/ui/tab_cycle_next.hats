@@ -140,17 +140,20 @@ fun on_key(a: !App, p: !Plat, f: !Font,r: !Rend, ev: &event): void =
         fold@(a)
       end
 fun select_vault_row(s: &App_record >> _, vi: int): void =
-  if ige(vi, 0) andalso ilt(vi, s.vcnt) then let
-    val row = path_meta_row(s.vmeta, vi)
-    val poff = row.path_off
-    val plen = row.path_len
-    var pbuf = buf_make(SELECT_VAULT_ROW_PBUF_INITIAL_BYTES)
-    val () = buffer_append_range(pbuf, s.vpaths, poff, iadd(poff, plen))
-    val target = buffer_c_string(pbuf)
-    val () = switch_to_vault(s, target)
-    val () = buf_free(pbuf)
-  in
-  end else ()
+  if ige(vi, 0) andalso ilt(vi, s.vcnt) then (
+    case+ path_meta_row(s.vmeta, vi) of
+    | ~Some_vt(row) => let
+        val poff = row.path_off
+        val plen = row.path_len
+        var pbuf = buf_make(SELECT_VAULT_ROW_PBUF_INITIAL_BYTES)
+        val () = buffer_append_range(pbuf, s.vpaths, poff, iadd(poff, plen))
+        val target = buffer_c_string(pbuf)
+        val () = switch_to_vault(s, target)
+        val () = buf_free(pbuf)
+      in
+      end
+    | ~None_vt() => ()
+  ) else ()
 
 fun vault_open_from_prompt(s: &App_record >> _): void = let
   val target = buffer_c_string(s.promptb)

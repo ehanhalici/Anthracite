@@ -18,7 +18,7 @@ vtypedef App_record = @{
   prompt= PromptKind, promptb= Buf, query= Buf, qfocus= Toggle,
   tree= Buf, tmeta= Buf, topen= Buf, tn= int, treescroll= int,
   hits= Buf, hmeta= Buf, hn= int,
-  ixf= Buf, ixs= Buf, ixp= Buf, ixb= Buf, ixq= Buf, hjump= Buf,
+  ixf= IxFiles, ixs= Buf, ixp= Buf, ixb= Buf, ixq= Buf, hjump= Buf,
   jump_line= int, jump_col= int, jump_fid= int,
   scope= int, hscroll= int, search_state= int, search_nfiles= int,
   search_pattern= Option_vt(LiteralPattern), search_cursor= int, search_document= int,
@@ -175,12 +175,13 @@ fun collect_open_dirs_m {rem:nat} .<rem>. (
   if rem > 0 then let
     val is_dir = is_dir_mark(meta_dir(meta, i), DirYes)
     val is_open = buf_byte_is(topen, i, 1)
-    val () = if is_dir andalso is_open then let
-      val row = tree_meta_row(meta, i)
-    in
-      buffer_append_range(open_dirs, tree, row.text_off, iadd(row.text_off, row.text_len));
-      buf_push(open_dirs, CHAR_LF)
-    end else ()
+    val () = if is_dir andalso is_open then (
+      case+ tree_meta_row(meta, i) of
+      | ~Some_vt(row) => (
+          buffer_append_range(open_dirs, tree, row.text_off, iadd(row.text_off, row.text_len));
+          buf_push(open_dirs, CHAR_LF))
+      | ~None_vt() => ()
+    ) else ()
   in
     collect_open_dirs_m(tree, meta, topen, open_dirs, iadd(i, 1), rem - 1)
   end else buffer_preserve(open_dirs)

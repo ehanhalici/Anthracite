@@ -23,13 +23,12 @@ fun find_task_node_up {i:nat} .<i>. (d: !Doc, i: int(i)): int =
 fun find_task_node(d: !Doc, i: int, n: int): int =
   if i < 0 orelse i >= n then ~1 else find_task_node_up(d, airlock_nat(i))
 
-fun fold_region_offset_d(d: !Doc, reg: int): int =
-  case+ d of
-  | @DOC(s) => let
-      val off = fold_region_offset(s.regions, reg)
-    in
-      fold@(d); off
-    end
+fun toggle_fold_at(d: !Doc, off: int): void = let
+  val () = if fold_has(d, off) then fold_del(d, off) else fold_add(d, off)
+  val () = d_bump_ver(d)
+in
+  doc_compute_foldability(d)
+end
 
 implement doc_toggle(d, i0) = let
   val n = d_nnodes(d)
@@ -41,13 +40,11 @@ in
     val reg = doc_line_region(d, line)
   in
     if reg < 0 then ()
-    else let
-      val off = fold_region_offset_d(d, reg)
-      val () = if fold_has(d, off) then fold_del(d, off) else fold_add(d, off)
-      val () = d_bump_ver(d)
-    in
-      doc_compute_foldability(d)
-    end
+    else (
+      case+ doc_region_row(d, reg) of
+      | ~Some_vt(row) => toggle_fold_at(d, row.offset)
+      | ~None_vt() => ()
+    )
   end
 end
 
@@ -55,31 +52,33 @@ fun deep_toggle_one {r,nreg:int | r <= nreg} .<nreg-r>. (
   d: !Doc, r: int(r), nreg: int(nreg), owner_l: int, fend_l: int, target_coll: int
 ): void =
   if r >= nreg then ()
-  else let
-    val o = doc_region_owner(d, r)
-  in
-    if ige(o, owner_l) andalso ilt(o, fend_l) then let
-      val off = fold_region_offset_d(d, r)
-      val () = if ieq(target_coll, 1) then fold_add(d, off) else fold_del(d, off)
-    in
-      deep_toggle_one(d, r + 1, nreg, owner_l, fend_l, target_coll)
-    end else deep_toggle_one(d, r + 1, nreg, owner_l, fend_l, target_coll)
-  end
+  else (
+    case+ doc_region_row(d, r) of
+    | ~Some_vt(row) => let
+        val o = row.owner
+        val () = if ige(o, owner_l) andalso ilt(o, fend_l) then
+          (if ieq(target_coll, 1) then fold_add(d, row.offset) else fold_del(d, row.offset)) else ()
+      in
+        deep_toggle_one(d, r + 1, nreg, owner_l, fend_l, target_coll)
+      end
+    | ~None_vt() => ()
+  )
 
 fun toggle_region_subtree(d: !Doc, reg: int): void =
   if reg < 0 then ()
-  else let
-      val owner_l = doc_region_owner(d, reg)
-      val fend_l = doc_region_end(d, reg)
-      val off = fold_region_offset_d(d, reg)
-      val target_coll = (if fold_has(d, off) then 0 else 1) : int
-      val nreg = doc_region_count(d)
-      val [nr:int] nr = airlock_int(nreg)
-      val () = if nr >= 0 then deep_toggle_one(d, 0, nr, owner_l, fend_l, target_coll) else ()
-      val () = d_bump_ver(d)
-    in
-      doc_compute_foldability(d)
-  end
+  else (
+    case+ doc_region_row(d, reg) of
+    | ~Some_vt(row) => let
+        val target_coll = (if fold_has(d, row.offset) then 0 else 1) : int
+        val nreg = doc_region_count(d)
+        val [nr:int] nr = airlock_int(nreg)
+        val () = if nr >= 0 then deep_toggle_one(d, 0, nr, row.owner, row.fend, target_coll) else ()
+        val () = d_bump_ver(d)
+      in
+        doc_compute_foldability(d)
+      end
+    | ~None_vt() => ()
+  )
 
 implement doc_toggle_deep(d, i0) =
   if i0 < 0 orelse i0 >= d_nnodes(d) then ()

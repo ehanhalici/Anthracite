@@ -25,12 +25,11 @@ in
   if i <= n then find_line_owner_node_scan(d, line, cursor, i, n, best_i, best_r) else best_i
 end
 
-fun stamp_one_region_node(d: !Doc, r: int, ni: int, nn: int): void =
+fun stamp_one_region_node(d: !Doc, off: int, ni: int, nn: int): void =
   if ige(ni, 0) andalso ilt(ni, nn) then let
     val fl = doc_node_flags(d, ni)
     val new_fl = (if ieq(iand(fl, FL_FOLDABLE), 0) then iadd(fl, FL_FOLDABLE) else fl)
     val () = node_field_set(d, ni, NF_FLAGS, new_fl)
-    val off = doc_region_offset(d, r)
     val coll = (if fold_has(d, off) then 1 else 0) : int
     val () = node_field_set(d, ni, NF_COLLAPSED, coll)
   in
@@ -38,12 +37,16 @@ fun stamp_one_region_node(d: !Doc, r: int, ni: int, nn: int): void =
 fun stamp_regions_with_fuel {remaining:nat} .<remaining>. (
   remaining: int(remaining), d: !Doc, r: int, nn: int, cursor: &int >> _, last_line: int, last_node: int
 ): void =
-  if remaining > 0 then let
-    val owner = doc_region_owner(d, r)
-    val node = if ieq(owner, last_line) then last_node else
-      find_line_owner_node(d, owner, cursor, nn, ~1, 0)
-    val () = stamp_one_region_node(d, r, node, nn)
-  in stamp_regions_with_fuel(remaining-1, d, iadd(r, 1), nn, cursor, owner, node) end else ()
+  if remaining > 0 then (
+    case+ doc_region_row(d, r) of
+    | ~Some_vt(row) => let
+        val owner = row.owner
+        val node = if ieq(owner, last_line) then last_node else
+          find_line_owner_node(d, owner, cursor, nn, ~1, 0)
+        val () = stamp_one_region_node(d, row.offset, node, nn)
+      in stamp_regions_with_fuel(remaining-1, d, iadd(r, 1), nn, cursor, owner, node) end
+    | ~None_vt() => ()
+  ) else ()
 
 fun sync_one_node_hidden(d: !Doc, i: int): void = let
   val st = doc_node_start(d, i)

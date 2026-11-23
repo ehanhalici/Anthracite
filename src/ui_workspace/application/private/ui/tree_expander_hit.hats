@@ -1,12 +1,15 @@
 fun tree_expander_hit(s: &App_record, source: int, x: int): bool =
   if ilt(source, 0) then false
-  else let
-    val depth = meta_depth(s.tmeta, source)
-    val expander_x = iadd(14, imul(depth, UI_TREE_INDENT_PIXELS))
-  in
-    is_dir_mark(meta_dir(s.tmeta, source), DirYes)
-      andalso ige(x, expander_x) andalso ilt(x, iadd(expander_x, 18))
-  end
+  else (
+    case+ meta_depth(s.tmeta, source) of
+    | ~Some_vt(depth) => let
+        val expander_x = iadd(14, imul(depth, UI_TREE_INDENT_PIXELS))
+      in
+        is_dir_mark(meta_dir(s.tmeta, source), DirYes)
+          andalso ige(x, expander_x) andalso ilt(x, iadd(expander_x, 18))
+      end
+    | ~None_vt() => false
+  )
 
 fun ensure_tree_fresh(s: &App_record >> _): void =
   if is_on(s.treedirty) andalso is_side_files(s.side) then let
@@ -267,18 +270,19 @@ end
 
 typedef SearchRow = @{match_at= int, text_off= int, length= int, match_length= int}
 
-(* One checked row (SEARCH_RESULT_WORDS words), then four proven reads. *)
-fun search_result_row(hmeta: &Buf >> _, row: int): SearchRow = let
-  val q = meta_quad(hmeta, row)
+(* One checked row (SEARCH_RESULT_WORDS words), then four proven reads; None when
+   the table holds no such row. *)
+fun search_result_row(hmeta: &Buf >> _, row: int): Option_vt(SearchRow) = let
   fun pick(q: @(int, int, int, int), k: int): int =
     if ieq(k, 0) then q.0 else if ieq(k, 1) then q.1 else if ieq(k, 2) then q.2 else q.3
 in
-  @{match_at= pick(q, SEARCH_RESULT_MATCH), text_off= pick(q, SEARCH_RESULT_TEXT),
-    length= pick(q, SEARCH_RESULT_LENGTH), match_length= pick(q, SEARCH_RESULT_MATCH_LENGTH)}
+  case+ meta_quad(hmeta, row) of
+  | ~Some_vt(q) => Some_vt(@{match_at= pick(q, SEARCH_RESULT_MATCH), text_off= pick(q, SEARCH_RESULT_TEXT),
+      length= pick(q, SEARCH_RESULT_LENGTH), match_length= pick(q, SEARCH_RESULT_MATCH_LENGTH)})
+  | ~None_vt() => None_vt()
 end
 
-fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void = let
-  val hit = search_result_row(s.hmeta, row)
+fun draw_search_header_row(f: !Font, r: !Rend, s: &App_record, row: int, y: int, hit: SearchRow): void = let
   val off = hit.text_off
   val length = hit.length
   val match_cnt = hit.match_length
@@ -301,6 +305,11 @@ fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: int): vo
 in
   buf_free(label)
 end
+
+fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void =
+  case+ search_result_row(s.hmeta, row) of
+  | ~Some_vt(hit) => draw_search_header_row(f, r, s, row, y, hit)
+  | ~None_vt() => ()
 
 fun draw_search_card_box(r: !Rend, cx: int, cy: int, cw: int, ch: int, sel: bool): void = let
   val bg = if sel then col_surface() else col_bg()
@@ -348,8 +357,7 @@ in
   draw_search_card_keyword(f, r, seg, klen, tx, ty1, tw, text_lh, mx, kw_w)
 end
 
-fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void = let
-  val hit = search_result_row(s.hmeta, row)
+fun draw_search_match_row(f: !Font, r: !Rend, s: &App_record, row: int, y: int, hit: SearchRow): void = let
   val off = hit.text_off
   val length = hit.length
   val match = imin(length, imax(0, hit.match_at))
@@ -371,6 +379,10 @@ fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: int): voi
 in
   buf_free(norm)
 end
+fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void =
+  case+ search_result_row(s.hmeta, row) of
+  | ~Some_vt(hit) => draw_search_match_row(f, r, s, row, y, hit)
+  | ~None_vt() => ()
 fun draw_search_row(f: !Font,r: !Rend,s: &App_record,row: int,y: int): void = let
   val ()=rend_clip_push(r,SEARCH_LEFT_PIXELS,y,isub(s.sidew,imul(2,SEARCH_LEFT_PIXELS)),s.search_layout.rowHeight)
   val ()=if search_row_is_header(s.hmeta,row) then draw_search_header(f,r,s,row,y) else draw_search_match(f,r,s,row,y)
@@ -420,11 +432,11 @@ fun draw_inline_guides_m {n:nat} .<n>. (
     draw_inline_guides_m(left - 1, r, y, h, iadd(d, 1))
   end
 
-fun draw_tree_row(f: !Font, r: !Rend, s: &App_record, source: int, viewrow: int, sidew: int): void = let
-  val depth = meta_depth(s.tmeta, source)
-  val mark = meta_dir(s.tmeta, source)
-  val off = meta_text_off(s.tmeta, source)
-  val n = meta_text_len(s.tmeta, source)
+fun draw_tree_row_at(f: !Font, r: !Rend, s: &App_record, source: int, viewrow: int, sidew: int, row: TreeRow): void = let
+  val depth = row.depth
+  val mark = row.dir
+  val off = row.text_off
+  val n = row.text_len
   val is_sel = ieq(s.sel, source)
   val row_h = tree_row_h(s.fontpx)
   val row_y = iadd(tree_top_y_of(s), imul(viewrow, row_h))
@@ -459,6 +471,11 @@ in
     buf_free(base)
   end
 end
+
+fun draw_tree_row(f: !Font, r: !Rend, s: &App_record, source: int, viewrow: int, sidew: int): void =
+  case+ tree_meta_row(s.tmeta, source) of
+  | ~Some_vt(row) => draw_tree_row_at(f, r, s, source, viewrow, sidew, row)
+  | ~None_vt() => ()
 
 (* left = rows still to draw (limit - viewrow). *)
 fun file_rows_with_fuel {n:nat} .<n>. (
@@ -561,6 +578,14 @@ in
   draw_px_slider_track(r, UI_CFG_SLIDER_X, lay.doc_sldr_y, tw, s.doc_fontpx, toggle_of(is_drag_doc_font_slider(s.drag)))
 end
 
+(* A row the table does not hold leaves both buffers empty. *)
+fun font_row_fill(s: &App_record, fi: int, pbuf: &Buf >> _, nbuf: &Buf >> _): void =
+  case+ path_meta_row(s.fmeta, fi) of
+  | ~Some_vt(row) => let
+      val () = buffer_append_range(pbuf, s.fpaths, row.path_off, iadd(row.path_off, row.path_len))
+    in buffer_append_range(nbuf, s.fnames, row.name_off, iadd(row.name_off, row.name_len)) end
+  | ~None_vt() => ()
+
 fun draw_config_font_row(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout, fi: int, body_y: int, h: int): void = let
   val fy = iadd(lay.font_list_y, imul(fi, lay.frow_h))
 in
@@ -568,9 +593,7 @@ in
   else let
     var pbuf = buf_make(DRAW_CONFIG_FONT_ROW_PBUF_INITIAL_BYTES)
     var nbuf = buf_make(DRAW_CONFIG_FONT_ROW_NBUF_INITIAL_BYTES)
-    val row = path_meta_row(s.fmeta, fi)
-    val () = buffer_append_range(pbuf, s.fpaths, row.path_off, iadd(row.path_off, row.path_len))
-    val () = buffer_append_range(nbuf, s.fnames, row.name_off, iadd(row.name_off, row.name_len))
+    val () = font_row_fill(s, fi, pbuf, nbuf)
     val is_sel = ieq(c_strcmp(buffer_c_string(pbuf), buffer_c_string(s.font_path)), 0)
     val f_icon = if is_sel then UI_ICON_CHECK else UI_ICON_NONE
     val rw = imax(40, isub(s.sidew, 20))

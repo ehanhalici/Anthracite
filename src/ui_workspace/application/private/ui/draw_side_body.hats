@@ -236,9 +236,11 @@ end
 fun search_jump_match_len(s: &App_record): int = let
   val r = s.selected_search_row
 in
-  if ige(r, 0) andalso ilt(r, s.hn) andalso not(search_row_is_header(s.hmeta, r)) then let
-    val q = meta_quad(s.hmeta, r)
-  in q.3 end
+  if ige(r, 0) andalso ilt(r, s.hn) andalso not(search_row_is_header(s.hmeta, r)) then (
+    case+ meta_quad(s.hmeta, r) of
+    | ~Some_vt(q) => q.3
+    | ~None_vt() => 0
+  )
   else 0
 end
 

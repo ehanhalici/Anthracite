@@ -40,17 +40,19 @@ in r end
 
 (* The folded text holds f bytes inside its capacity c (checked once per leaf);
    every trigram at p has p + 3 <= f, so its three bytes are in range. *)
-fun feed_trigrams{c,f,p:nat | f <= c; p <= f} .<f-p>. (ixb: !Buf, fid: int, fbuf: !BufN(c), f: int(f), p: int(p)): void =
+fun feed_trigrams{c,f,p:nat | f <= c; p <= f} .<f-p>. (ixb: &Buf >> _, fid: int, fbuf: !BufN(c), f: int(f), p: int(p)): void =
   if p + 3 <= f then let
-    val () = ix_bloom_set_trigram(ixb, fid, bufn_get(fbuf, p), bufn_get(fbuf, p + 1), bufn_get(fbuf, p + 2))
+    (* A false result means the filter holds no bytes for this file: the file is
+       then never excluded by the filter, so no trigram is lost. *)
+    val _ = ix_bloom_set_trigram(ixb, fid, bufn_get(fbuf, p), bufn_get(fbuf, p + 1), bufn_get(fbuf, p + 2))
   in
     feed_trigrams(ixb, fid, fbuf, f, p + 1)
   end else ()
 
-fun feed_checked{c:nat}(ixb: !Buf, fid: int, fbuf: !BufN(c)): void =
+fun feed_checked{c:nat}(ixb: &Buf >> _, fid: int, fbuf: !BufN(c)): void =
   feed_trigrams(ixb, fid, fbuf, bufn_len(fbuf), 0)
 
-fun feed_bloom_leaf(d: !Doc, fid: int, ixb: !Buf, cs: int, ce: int, fbuf: &Buf >> _, omap: &Buf >> _): void =
+fun feed_bloom_leaf(d: !Doc, fid: int, ixb: &Buf >> _, cs: int, ce: int, fbuf: &Buf >> _, omap: &Buf >> _): void =
   if ige(isub(ce, cs), 3) then let
     val () = buf_set_len(fbuf, 0)
     val () = buf_set_len(omap, 0)
@@ -120,7 +122,7 @@ fun is_searchable_leaf(k: NodeKind, flags: int): bool =
   else if iand(flags, FL_READ_HIDDEN) != 0 then false
   else true
 
-fun extract_node(d: !Doc, fid: int, i: int, ixs: &Buf >> _, ixp: &Buf >> _, ixb: !Buf, fbuf: &Buf >> _, omap: &Buf >> _): void = let
+fun extract_node(d: !Doc, fid: int, i: int, ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, fbuf: &Buf >> _, omap: &Buf >> _): void = let
   val k = doc_node_kind(d, i)
   val flags = doc_node_flags(d, i)
   val () = extract_one_sym(d, fid, i, k, ixs, ixp, omap)
@@ -133,7 +135,7 @@ end
 (* left = n - i nodes remain; each step extracts one. *)
 fun extract_loop_left {k:nat} .<k>. (
   left: int(k), d: !Doc, fid: int, i: int,
-  ixs: &Buf >> _, ixp: &Buf >> _, ixb: !Buf, fbuf: &Buf >> _, omap: &Buf >> _
+  ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, fbuf: &Buf >> _, omap: &Buf >> _
 ): void =
   if left = 0 then ()
   else let
@@ -179,7 +181,9 @@ fun path_match{c,pc,o,l,i:nat | o + l <= c; l <= pc; i <= l} .<l-i>. (ixp: !BufN
   if i >= l then true
   else if ine(bufn_get(ixp, o + i), bufn_get(p, i)) then false
   else path_match(ixp, o, p, l, i + 1)
-fun same_path{c,pc:nat}(ixf: !Buf, ixp: !BufN(c), fid: int, path: !BufN(pc)): bool = let
+(* The stored entry is a record id read from the table: parsed once, a record the
+   catalog does not hold is not a match. *)
+fun same_path_at{n,c,pc:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), ixp: !BufN(c), fid: int(i), path: !BufN(pc)): bool = let
   val poff = ix_file_get(ixf, fid, IX_F_PATHOFF)
   val plen = ix_file_get(ixf, fid, IX_F_PATHLEN)
   val o = airlock_int(poff)
@@ -194,11 +198,15 @@ in
     ) else false
   ) else false
 end
+fun same_path{n,c,pc:nat}(ixf: !IxFilesOf(n), ixp: !BufN(c), fid: int, path: !BufN(pc)): bool =
+  case+ ix_file_ix(ixf, fid) of
+  | ~Some_vt(i) => same_path_at(ixf, ixp, i, path)
+  | ~None_vt() => false
 (* A slot of a table of capacity tc is a word index k with 4k + 4 <= tc. The
    table has tc / 4 slots; the successor wraps to slot 0 past the last one. *)
 fun next_slot{tc,k:nat | 4*k+4 <= tc}(tc: int(tc), k: int(k)): [j:nat | 4*j+4 <= tc] int(j) =
   if 4*(k+1)+4 <= tc then k + 1 else 0
-fun probe{n,tc,c,pc,k:nat | 4*k+4 <= tc} .<n>. (left: int(n), table: !BufN(tc), ixf: !Buf, ixp: !BufN(c), path: !BufN(pc), slot: int(k)): int =
+fun probe{nf,n,tc,c,pc,k:nat | 4*k+4 <= tc} .<n>. (left: int(n), table: !BufN(tc), ixf: !IxFilesOf(nf), ixp: !BufN(c), path: !BufN(pc), slot: int(k)): int =
   if left = 0 then ~1 else let
     val entry = bufn_get32(table, slot)
   in
@@ -206,7 +214,7 @@ fun probe{n,tc,c,pc,k:nat | 4*k+4 <= tc} .<n>. (left: int(n), table: !BufN(tc), 
     else if same_path(ixf, ixp, isub(entry, 1), path) then isub(entry, 1)
     else probe(left - 1, table, ixf, ixp, path, next_slot(bufn_capacity(table), slot))
   end
-fun table_find{tc,c,pc:nat}(table: !BufN(tc), ixf: !Buf, ixp: !BufN(c), path: !BufN(pc)): int = let
+fun table_find{nf,tc,c,pc:nat}(table: !BufN(tc), ixf: !IxFilesOf(nf), ixp: !BufN(c), path: !BufN(pc)): int = let
   val slots = bufn_capacity(table) / WORD32_BYTES
 in
   if slots > 0 then let
@@ -227,14 +235,15 @@ in
   else ()
 end
 (* A stored record whose path range is outside the pool is not indexed. *)
-fun table_put{tc,c:nat}(table: !BufN(tc), ixf: !Buf, ixp: !BufN(c), fid: int): void = let
+fun table_put{n,tc,c:nat}{i:nat | i < n}(table: !BufN(tc), ixf: !IxFilesOf(n), ixp: !BufN(c), fid: int(i)): void = let
   val h = airlock_int(range_hash(ixp, ix_file_get(ixf, fid, IX_F_PATHOFF), ix_file_get(ixf, fid, IX_F_PATHLEN)))
 in
   if h >= 0 then put_hashed(table, h, iadd(fid, 1)) else ()
 end
-fun table_fill{n,tc,c:nat} .<n>. (left: int(n), table: !BufN(tc), ixf: !Buf, ixp: !BufN(c), fid: int): void =
-  if left = 0 then () else let val () = table_put(table, ixf, ixp, fid) in table_fill(left - 1, table, ixf, ixp, iadd(fid, 1)) end
-fun table_find_open(table: &Buf >> _, ixf: !Buf, ixp: &Buf >> _, path: &Buf >> _): int = let
+(* left records remain from fid on, fid + left <= n: every id is below n. *)
+fun table_fill{n,k,tc,c,i:nat | i + k <= n} .<k>. (left: int(k), table: !BufN(tc), ixf: !IxFilesOf(n), ixp: !BufN(c), fid: int(i)): void =
+  if left = 0 then () else let val () = table_put(table, ixf, ixp, fid) in table_fill(left - 1, table, ixf, ixp, fid + 1) end
+fun table_find_open{nf:nat}(table: &Buf >> _, ixf: !IxFilesOf(nf), ixp: &Buf >> _, path: &Buf >> _): int = let
   val () = buf_index_var(table)
   val () = buf_index_var(ixp)
   val () = buf_index_var(path)
@@ -249,39 +258,46 @@ fun table_put_path(table: &Buf >> _, path: &Buf >> _, fid: int): void = let
   val () = put_hashed(table, hash_whole(path), iadd(fid, 1))
   val () = buf_unindex_var(path)
 in buf_unindex_var(table) end
-fun table_fill_open(table: &Buf >> _, ixf: !Buf, ixp: &Buf >> _, files: int): void = let
+fun table_fill_open{n:nat}(table: &Buf >> _, ixf: !IxFilesOf(n), ixp: &Buf >> _): void = let
   val () = buf_index_var(table)
   val () = buf_index_var(ixp)
-  val () = table_fill(airlock_nat(imax(0, files)), table, ixf, ixp, 0)
+  val () = table_fill(ix_file_count(ixf), table, ixf, ixp, 0)
   val () = buf_unindex_var(ixp)
 in buf_unindex_var(table) end
 (* At most half full: rebuilt at twice the size when it would pass that. *)
-fun table_make(ixf: !Buf, ixp: &Buf >> _, files: int): Buf = let
+fun table_make{n:nat}(ixf: !IxFilesOf(n), ixp: &Buf >> _): Buf = let
+  val files = ix_file_count(ixf)
   fun size{n:nat} .<n>. (left: int(n),slots: int,need: int): int =
     if left = 0 then slots else if ige(slots,need) then slots else size(left-1,imul(slots,2),need)
   val slots=size(airlock_nat(32),PATH_TABLE_MIN_SLOTS,imul(iadd(files,1),2))
   val bytes=imul(slots,WORD32_BYTES)
   var table: Buf = buf_make(bytes)
   val ()=buf_zero(table) val ()=buf_set_len(table,bytes)
-  val ()=table_fill_open(table,ixf,ixp,files)
+  val ()=table_fill_open(table,ixf,ixp)
 in table end
-fun table_reserve(table: &Buf >> _,ixf: !Buf,ixp: &Buf >> _): void =
+fun table_reserve{n:nat}(table: &Buf >> _,ixf: !IxFilesOf(n),ixp: &Buf >> _): void =
   if ilt(imul(iadd(ix_file_count(ixf),1),2),idiv(buf_len(table),WORD32_BYTES)) then () else let
-    val known=ix_file_count(ixf) val ()=buf_free(table) val ()=table := table_make(ixf,ixp,known) in () end
+    val ()=buf_free(table) val ()=table := table_make(ixf,ixp) in () end
 
-fun register_file(ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _, path: &Buf >> _, sz: int, mt: int): int = let
+(* A known file: its stored size and mtime are compared and refreshed. false when
+   the table entry names no record of the catalog (the file is then added as new). *)
+fun refresh_known{n:nat}(ixf: !IxFilesOf(n), existing: int, sz: int, mt: int): bool =
+  case+ ix_file_ix(ixf, existing) of
+  | ~Some_vt(i) => let
+      val prev_sz = ix_file_get(ixf, i, IX_F_SIZE)
+      val prev_mt = ix_file_get(ixf, i, IX_F_MTIME)
+      val changed = ine(prev_sz, sz) orelse ine(prev_mt, mt)
+      val () = if changed then ix_file_set(ixf, i, IX_F_STATE, 1) else ()
+      val () = ix_file_set(ixf, i, IX_F_SIZE, sz)
+      val () = ix_file_set(ixf, i, IX_F_MTIME, mt)
+    in true end
+  | ~None_vt() => false
+
+fun register_file(ixf: &IxFiles >> _, ixp: &Buf >> _, table: &Buf >> _, path: &Buf >> _, sz: int, mt: int): int = let
   val existing = table_find_open(table, ixf, ixp, path)
 in
-  if ige(existing, 0) then let
-    val prev_sz = ix_file_get(ixf, existing, IX_F_SIZE)
-    val prev_mt = ix_file_get(ixf, existing, IX_F_MTIME)
-    val changed = ine(prev_sz, sz) orelse ine(prev_mt, mt)
-    val () = if changed then ix_file_set(ixf, existing, IX_F_STATE, 1) else ()
-    val () = ix_file_set(ixf, existing, IX_F_SIZE, sz)
-    val () = ix_file_set(ixf, existing, IX_F_MTIME, mt)
-  in
-    existing
-  end else let
+  if ige(existing, 0) andalso refresh_known(ixf, existing, sz, mt) then existing
+  else let
     val poff = buf_len(ixp)
     val plen = buf_len(path)
     val () = buffer_append_range(ixp, path, 0, plen)
@@ -293,7 +309,7 @@ in
   end
 end
 
-fun walk_file_entry(ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _, path: &Buf >> _): void =
+fun walk_file_entry(ixf: &IxFiles >> _, ixp: &Buf >> _, table: &Buf >> _, path: &Buf >> _): void =
   if ends_with_md(path) then let
     var mt: int = 0
     val sz = fs_size_mtime(buffer_c_string(path), mt)
@@ -320,7 +336,7 @@ fun is_dot_or_empty(name: &Buf >> _): bool =
    (MAX_INDEX_DEPTH at the vault root) and e the entries still to read in the
    current directory (MAX_INDEX_FILES + 1 at its start). A subdirectory below
    the depth limit, or an entry past the budget, sets trunc. *)
-fun handle_dir_child {dl,e:nat} .<dl, e, 0>. (dl: int(dl), e: int(e), child: &Buf >> _, is_d: int, trunc: &int >> _, ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _): void =
+fun handle_dir_child {dl,e:nat} .<dl, e, 0>. (dl: int(dl), e: int(e), child: &Buf >> _, is_d: int, trunc: &int >> _, ixf: &IxFiles >> _, ixp: &Buf >> _, table: &Buf >> _): void =
   if is_d != 0 then (
     if dl > 0 then let
       val ps = buffer_c_string(child)
@@ -333,7 +349,7 @@ fun handle_dir_child {dl,e:nat} .<dl, e, 0>. (dl: int(dl), e: int(e), child: &Bu
     end else trunc := 1
   ) else walk_file_entry(ixf, ixp, table, child)
 
-and walk_dir_with_fuel {dl,e:nat} .<dl, e, 1>. (dl: int(dl), e: int(e), dp: ptr, parent: !Buf, ixf: &Buf >> _, ixp: &Buf >> _, table: &Buf >> _, trunc: &int >> _): void =
+and walk_dir_with_fuel {dl,e:nat} .<dl, e, 1>. (dl: int(dl), e: int(e), dp: ptr, parent: !Buf, ixf: &IxFiles >> _, ixp: &Buf >> _, table: &Buf >> _, trunc: &int >> _): void =
   if e = 0 then trunc := 1
   else let
     var name = buf_make(HANDLE_DIR_CHILD_NAME_INITIAL_BYTES)
@@ -362,8 +378,7 @@ implement ix_walk_vault(vault, ixf, ixp, trunc) = let
   val dp = dir_open(ps)
 in
   if dp != 0 then let
-    val known = ix_file_count(ixf)
-    var table = table_make(ixf, ixp, known)
+    var table = table_make(ixf, ixp)
     val () = walk_dir_with_fuel(MAX_INDEX_DEPTH, MAX_INDEX_FILES + 1, dp, vault, ixf, ixp, table, trunc)
     val () = buf_free(table)
     val () = dir_close(dp)
@@ -384,7 +399,7 @@ in
   end else doc_free(doc)
 end
 
-fun step_one_file(fid: int, ixf: &Buf >> _, ixs: &Buf >> _, ixp: &Buf >> _, ixb: !Buf): void = let
+fun step_one_file{n,i:nat | i < n}(fid: int(i), ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _): void = let
   val poff = ix_file_get(ixf, fid, IX_F_PATHOFF)
   val plen = ix_file_get(ixf, fid, IX_F_PATHLEN)
   var path = buf_make(iadd(plen, 1))
@@ -396,8 +411,8 @@ fun step_one_file(fid: int, ixf: &Buf >> _, ixs: &Buf >> _, ixp: &Buf >> _, ixb:
 in
 end
 
-(* left = nfiles - fid files remain; each step visits one. *)
-fun step_loop_left {k:nat} .<k>. (left: int(k), fid: int, ixf: &Buf >> _, ixs: &Buf >> _, ixp: &Buf >> _, ixb: !Buf, start_ns: lint, budget_ns: lint): int =
+(* left = n - fid files remain; each step visits one. *)
+fun step_loop_left {n,k,i:nat | i + k <= n} .<k>. (left: int(k), fid: int(i), ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, start_ns: lint, budget_ns: lint): int =
   if left = 0 then 0
   else let
     val elapsed = mono_ns() - start_ns
@@ -407,14 +422,16 @@ fun step_loop_left {k:nat} .<k>. (left: int(k), fid: int, ixf: &Buf >> _, ixs: &
       val st = ix_file_get(ixf, fid, IX_F_STATE)
       val () = if ieq(st, 1) then step_one_file(fid, ixf, ixs, ixp, ixb) else ()
     in
-      step_loop_left(left - 1, iadd(fid, 1), ixf, ixs, ixp, ixb, start_ns, budget_ns)
+      step_loop_left(left - 1, fid + 1, ixf, ixs, ixp, ixb, start_ns, budget_ns)
     end
   end
 
-implement ix_step_all(vault, ixf, ixs, ixp, ixb, budget_ns) = let
+fun step_all_in{n:nat}(ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, budget_ns: lint): int = let
   val nfiles = ix_file_count(ixf)
   val () = ix_bloom_ensure(ixb, nfiles)
   val start_ns = mono_ns()
 in
-  step_loop_left(airlock_nat(imax(0, nfiles)), 0, ixf, ixs, ixp, ixb, start_ns, budget_ns)
+  step_loop_left(nfiles, 0, ixf, ixs, ixp, ixb, start_ns, budget_ns)
 end
+
+implement ix_step_all(vault, ixf, ixs, ixp, ixb, budget_ns) = step_all_in(ixf, ixs, ixp, ixb, budget_ns)

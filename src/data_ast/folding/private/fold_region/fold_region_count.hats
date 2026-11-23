@@ -1,26 +1,30 @@
 implement fold_region_count(regions) =
   idiv(buf_len(regions), FR_ENTRY_BYTES)
 
-(* The record index comes from the caller (data): the word is checked once
-   against the table's logical length (airlock_word stops the process on a record
-   that is not in the table, as the checked reader did), then read proven. All
-   four readers share it. Loops over the table use region_at below instead. *)
-fun region_word_in{c:nat}(regions: !BufN(c), idx: int, field: int): int = let
+(* Record r under 16*r + 16 <= m <= capacity: all four words are proven. *)
+fun region_at{c,m,r:nat | m <= c; 16*r + 16 <= m}{f:nat | f < 4}(
+  regions: !BufN(c), m: int(m), r: int(r), f: int(f)
+): int = bufn_get32(regions, 4*r + f)
+
+(* The record index comes from the caller (data): a plain branch against the
+   table's logical length proves the four words; a record that is not in the
+   table is None (the caller handles the miss). *)
+fun region_row_in{c:nat}(regions: !BufN(c), idx: int): Option_vt(DocRegion) = let
   val m = bufn_len(regions)
+  val [i:int] i = airlock_int(idx)
 in
-  bufn_get32(regions, airlock_word(iadd(imul(idx, FR_ENTRY_WORDS), field), m))
+  if i >= 0 then
+    (if 16*i + 16 <= m then Some_vt(@{owner= region_at(regions, m, i, 0), fend= region_at(regions, m, i, 1),
+        offset= region_at(regions, m, i, 2), kind= region_at(regions, m, i, 3)})
+     else None_vt())
+  else None_vt()
 end
 
-fun region_word(regions: &Buf >> _, idx: int, field: int): int = let
+implement fold_region_row(regions, idx) = let
   val () = buf_index_var(regions)
-  val v = region_word_in(regions, idx, field)
+  val v = region_row_in(regions, idx)
   val () = buf_unindex_var(regions)
 in v end
-
-implement fold_region_owner(regions, idx) = region_word(regions, idx, FR_OWNER)
-implement fold_region_end(regions, idx) = region_word(regions, idx, FR_END)
-implement fold_region_offset(regions, idx) = region_word(regions, idx, FR_OFFSET)
-implement fold_region_kind(regions, idx) = region_word(regions, idx, FR_KIND)
 
 (* Record n of the table: words 4n..4n+3; capacity c holds n+1 records. *)
 fun put_region{c,n:nat | 16*n + 16 <= c}(
@@ -53,11 +57,6 @@ fun fold_region_append(
     val () = buf_set_len(regions, nbytes)
   in
   end else ()
-
-(* Record r under 16*r + 16 <= m <= capacity: all four words are proven. *)
-fun region_at{c,m,r:nat | m <= c; 16*r + 16 <= m}{f:nat | f < 4}(
-  regions: !BufN(c), m: int(m), r: int(r), f: int(f)
-): int = bufn_get32(regions, 4*r + f)
 
 (* The first record from r whose word f equals v, or ~1; the metric is the bytes
    left, so no index is checked. *)
@@ -150,9 +149,9 @@ in
   in
     if igt(l_en, l_st) then let
       val fend = iadd(l_en, 1)
-      val () = fold_region_append(regions, l_st, fend, doc_line_start(d, l_st), FR_DELIMITED)
-      val () = mark_hidden_lines(delim_buf, iadd(l_st, 1), fend)
+      val marked = mark_hidden_lines(delim_buf, iadd(l_st, 1), fend)
     in
+      if marked then fold_region_append(regions, l_st, fend, doc_line_start(d, l_st), FR_DELIMITED) else ()
     end else ()
   end else ()
 end

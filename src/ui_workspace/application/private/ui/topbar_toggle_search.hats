@@ -32,20 +32,23 @@ in
 end
 
 fun config_select_font(s: &App_record >> _, f: !Font, sel_fi: int): void =
-  if ige(sel_fi, 0) andalso ilt(sel_fi, s.fcnt) then let
-    val row = path_meta_row(s.fmeta, sel_fi)
-    val poff = row.path_off
-    val plen = row.path_len
-    val () = buffer_clear(s.font_path)
-    val () = buffer_append_range(s.font_path, s.fpaths, poff, iadd(poff, plen))
-    val () = font_load_report(f, buffer_c_string(s.font_path))
-    val () = font_set_px(f, s.fontpx)
-    val () = s.font_idx := 1
-    val () = s.btnw := 0
-    val () = save_app_session(s)
-  in
-    ()
-  end else ()
+  if ige(sel_fi, 0) andalso ilt(sel_fi, s.fcnt) then (
+    case+ path_meta_row(s.fmeta, sel_fi) of
+    | ~Some_vt(row) => let
+        val poff = row.path_off
+        val plen = row.path_len
+        val () = buffer_clear(s.font_path)
+        val () = buffer_append_range(s.font_path, s.fpaths, poff, iadd(poff, plen))
+        val () = font_load_report(f, buffer_c_string(s.font_path))
+        val () = font_set_px(f, s.fontpx)
+        val () = s.font_idx := 1
+        val () = s.btnw := 0
+        val () = save_app_session(s)
+      in
+        ()
+      end
+    | ~None_vt() => ()
+  ) else ()
 
 fun config_click_dispatch(
   s: &App_record >> _, f: !Font, lay: CfgLayout, x: int, y: int, on_kasa: bool, on_fonts: bool, on_kb: bool

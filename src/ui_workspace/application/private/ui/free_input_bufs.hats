@@ -16,8 +16,8 @@ fun free_search_bufs(hits: Buf, hmeta: Buf, scratch: Buf, imgpath: Buf): void = 
 in
 end
 
-fun free_index_bufs(ixf: Buf, ixs: Buf, ixp: Buf, ixb: Buf, ixq: Buf, hjump: Buf): void = let
-  val () = buf_free(ixf)
+fun free_index_bufs(ixf: IxFiles, ixs: Buf, ixp: Buf, ixb: Buf, ixq: Buf, hjump: Buf): void = let
+  val () = ix_files_free(ixf)
   val () = buf_free(ixs)
   val () = buf_free(ixp)
   val () = buf_free(ixb)
@@ -175,17 +175,21 @@ fun tree_source_m {rem:nat} .<rem>. (
   s: &App_record, source: int, wanted: int, visible: int, hidden_depth: int, rem: int(rem)
 ): int =
   if rem <= 0 then ~1
-  else let
-    val depth = meta_depth(s.tmeta, source)
-    val hidden = tree_row_hidden(depth, hidden_depth)
-    val active_hidden = if not(hidden) then ~1 else hidden_depth
-    val next_hidden = tree_next_hidden(s, source, depth, active_hidden)
-  in
-    if hidden then tree_source_m(s, iadd(source, 1), wanted, visible, active_hidden, rem - 1)
-    else if ieq(visible, wanted) then source
-    else tree_source_m(s, iadd(source, 1), wanted, iadd(visible, 1),
-      next_hidden, rem - 1)
-  end
+  else (
+    case+ meta_depth(s.tmeta, source) of
+    | ~Some_vt(depth) => let
+        val hidden = tree_row_hidden(depth, hidden_depth)
+        val active_hidden = if not(hidden) then ~1 else hidden_depth
+        val next_hidden = tree_next_hidden(s, source, depth, active_hidden)
+      in
+        if hidden then tree_source_m(s, iadd(source, 1), wanted, visible, active_hidden, rem - 1)
+        else if ieq(visible, wanted) then source
+        else tree_source_m(s, iadd(source, 1), wanted, iadd(visible, 1),
+          next_hidden, rem - 1)
+      end
+    (* The table ends before the row count says: no further visible row. *)
+    | ~None_vt() => ~1
+  )
 
 fun tree_source_for_view(s: &App_record, wanted: int): int =
   if ilt(wanted, 0) orelse ile(s.tn, 0) then ~1
@@ -195,15 +199,18 @@ fun tree_count_visible {rem:nat} .<rem>. (
   s: &App_record, source: int, visible: int, hidden_depth: int, rem: int(rem)
 ): int =
   if rem <= 0 then visible
-  else let
-    val depth = meta_depth(s.tmeta, source)
-    val hidden = tree_row_hidden(depth, hidden_depth)
-    val active_hidden = if not(hidden) then ~1 else hidden_depth
-    val next_visible = if hidden then visible else iadd(visible, 1)
-    val next_hidden = if hidden then active_hidden else tree_next_hidden(s, source, depth, active_hidden)
-  in
-    tree_count_visible(s, iadd(source, 1), next_visible, next_hidden, rem - 1)
-  end
+  else (
+    case+ meta_depth(s.tmeta, source) of
+    | ~Some_vt(depth) => let
+        val hidden = tree_row_hidden(depth, hidden_depth)
+        val active_hidden = if not(hidden) then ~1 else hidden_depth
+        val next_visible = if hidden then visible else iadd(visible, 1)
+        val next_hidden = if hidden then active_hidden else tree_next_hidden(s, source, depth, active_hidden)
+      in
+        tree_count_visible(s, iadd(source, 1), next_visible, next_hidden, rem - 1)
+      end
+    | ~None_vt() => visible
+  )
 
 fun tree_visible_count(s: &App_record): int =
   tree_count_visible(s, 0, 0, ~1, airlock_nat(imax(0, s.tn)))

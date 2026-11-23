@@ -154,12 +154,13 @@ in
     val reg = doc_line_region(d, line)
   in
     if reg < 0 then 0
-    else let
-      val fend_l = doc_region_end(d, reg)
-    in
-      if ilt(fend_l, doc_nlines(d)) then doc_line_start(d, fend_l)
-      else doc_len(d)
-    end
+    else (
+      case+ doc_region_row(d, reg) of
+      | ~Some_vt(row) =>
+          if ilt(row.fend, doc_nlines(d)) then doc_line_start(d, row.fend)
+          else doc_len(d)
+      | ~None_vt() => 0
+    )
   end
 end
 

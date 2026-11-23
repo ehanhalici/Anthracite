@@ -31,13 +31,21 @@ fun open_hit_jump(s: &App_record >> _, srow: int): void = let
   val nwords = idiv(buf_len(s.hjump), WORD32_BYTES)
   val base = imul(srow, SEARCH_JUMP_WORDS)
 in
-  if ilt(iadd(base, 2), nwords) then let
-    val j = meta_triple(s.hjump, srow)
-    val () = s.jump_fid := (if ieq(SEARCH_JUMP_FILE, 0) then j.0 else if ieq(SEARCH_JUMP_FILE, 1) then j.1 else j.2)
-    val () = s.jump_line := (if ieq(SEARCH_JUMP_LINE, 0) then j.0 else if ieq(SEARCH_JUMP_LINE, 1) then j.1 else j.2)
-    val () = s.jump_col := (if ieq(SEARCH_JUMP_COLUMN, 0) then j.0 else if ieq(SEARCH_JUMP_COLUMN, 1) then j.1 else j.2)
-  in
-  end else let
+  if ilt(iadd(base, 2), nwords) then (
+    case+ meta_triple(s.hjump, srow) of
+    | ~Some_vt(j) => let
+        val () = s.jump_fid := (if ieq(SEARCH_JUMP_FILE, 0) then j.0 else if ieq(SEARCH_JUMP_FILE, 1) then j.1 else j.2)
+        val () = s.jump_line := (if ieq(SEARCH_JUMP_LINE, 0) then j.0 else if ieq(SEARCH_JUMP_LINE, 1) then j.1 else j.2)
+        val () = s.jump_col := (if ieq(SEARCH_JUMP_COLUMN, 0) then j.0 else if ieq(SEARCH_JUMP_COLUMN, 1) then j.1 else j.2)
+      in
+      end
+    | ~None_vt() => let
+        val () = s.jump_fid := ~1
+        val () = s.jump_line := 0
+        val () = s.jump_col := 0
+      in
+      end
+  ) else let
     val () = s.jump_fid := ~1
     val () = s.jump_line := 0
     val () = s.jump_col := 0

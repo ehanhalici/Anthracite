@@ -37,7 +37,7 @@ end
 fun reset_index_state(s: &App_record >> _): void = let
   val ()=search_job_clear(s) val ()=s.search_catalog_ready := false
   val ()=buffer_clear(s.query) val ()=buffer_clear(s.hits) val ()=buffer_clear(s.hmeta) val ()=s.hn := 0
-  val () = buffer_clear(s.ixf); val () = buffer_clear(s.ixs); val () = buffer_clear(s.ixp)
+  val () = ix_files_clear(s.ixf); val () = buffer_clear(s.ixs); val () = buffer_clear(s.ixp)
   val () = buffer_clear(s.ixb); val () = buffer_clear(s.ixq); val () = buffer_clear(s.hjump)
   val () = s.jump_line := ~1; val () = s.jump_col := ~1; val () = s.jump_fid := ~1
   val () = s.scope := 0; val () = s.hscroll := 0; val () = s.search_state := 0
@@ -156,20 +156,23 @@ fun pick_regular_font_idx_m {n:nat} .<n>. (
   rem: int(n), fnames: &Buf >> _, fmeta: &Buf >> _, i: int
 ): int =
   if rem = 0 then 0
-  else let
-    val row = path_meta_row(fmeta, i)
-    val ok = ige(row.name_len, 7) andalso fname_has_regular(fnames, row.name_off, row.name_len)
-  in
-    if ok then i else pick_regular_font_idx_m(rem - 1, fnames, fmeta, iadd(i, 1))
-  end
+  else (
+    case+ path_meta_row(fmeta, i) of
+    | ~Some_vt(row) => let
+        val ok = ige(row.name_len, 7) andalso fname_has_regular(fnames, row.name_off, row.name_len)
+      in
+        if ok then i else pick_regular_font_idx_m(rem - 1, fnames, fmeta, iadd(i, 1))
+      end
+    | ~None_vt() => 0
+  )
 
 fun pick_first_font(fpath: &Buf >> Buf, fnames: &Buf >> _, fpaths: !Buf, fmeta: &Buf >> _, fcnt: int): void =
   if ieq(buf_len(fpath), 0) andalso igt(fcnt, 0) then let
     val sel = pick_regular_font_idx_m(airlock_nat(fcnt), fnames, fmeta, 0)
-    val row = path_meta_row(fmeta, sel)
-    val () = buffer_append_range(fpath, fpaths, row.path_off, iadd(row.path_off, row.path_len))
   in
-    ()
+    case+ path_meta_row(fmeta, sel) of
+    | ~Some_vt(row) => buffer_append_range(fpath, fpaths, row.path_off, iadd(row.path_off, row.path_len))
+    | ~None_vt() => ()
   end else ()
 
 fun open_resolve_vault(vault: string): @(Buf, int) = let
@@ -239,7 +242,7 @@ in @{
   tree= buf_make(APP_RECORD_MAKE_TREE_INITIAL_BYTES), tmeta= buf_make(APP_RECORD_MAKE_TMETA_INITIAL_BYTES),
   topen= buf_make(APP_RECORD_MAKE_TOPEN_INITIAL_BYTES), tn= 0, treescroll= 0,
   hits= buf_make(APP_RECORD_MAKE_HITS_INITIAL_BYTES), hmeta= buf_make(APP_RECORD_MAKE_HMETA_INITIAL_BYTES), hn= 0,
-  ixf= buf_make(APP_RECORD_MAKE_IXF_INITIAL_BYTES), ixs= buf_make(APP_RECORD_MAKE_IXS_INITIAL_BYTES),
+  ixf= ix_files_make(), ixs= buf_make(APP_RECORD_MAKE_IXS_INITIAL_BYTES),
   ixp= buf_make(APP_RECORD_MAKE_IXP_INITIAL_BYTES), ixb= buf_make(APP_RECORD_MAKE_IXB_INITIAL_BYTES),
   ixq= buf_make(APP_RECORD_MAKE_IXQ_INITIAL_BYTES), hjump= buf_make(APP_RECORD_MAKE_HJUMP_INITIAL_BYTES),
   jump_line= ~1, jump_col= ~1, jump_fid= ~1, scope= 0, hscroll= 0, search_state= 0, search_nfiles= 0,
