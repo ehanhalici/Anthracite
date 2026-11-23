@@ -27,8 +27,8 @@ datavtype OtFeatureSetRead = FeatureSetAccepted of OtFeatureSet | FeatureSetReje
    Later script stages derive glyph eligibility from this preserved provenance.
    One entry per planned lookup, in ascending lookup order: the feature owners of
    that lookup are the count words from start of the owner table, which holds m
-   words. The entry carries start + count <= m as a type fact (checked once while
+   words. The entry carries its lookup index k >= 0 and start + count <= m as type facts (checked once while
    the plan is built), so a reader never tests an owner slot. *)
-typedef OtPlanEntry(m:int) = [s,c:nat | s+c <= m] @{lookup=int,start=int(s),count=int(c)}
+typedef OtPlanEntry(m:int) = [k,s,c:nat | s+c <= m] @{lookup=int(k),start=int(s),count=int(c)}
 datavtype OtStagePlan(kind:int,n:int,m:int) = {n,m,c:nat | 4*m <= c}{l:addr}
   OtStagePlan(kind,n,m) of (arrayptr(OtPlanEntry(m),l,n),BufN(c),int(n),int(m))

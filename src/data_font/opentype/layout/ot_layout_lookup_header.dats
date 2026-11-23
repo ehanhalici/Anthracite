@@ -3,17 +3,22 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
-implement ot_lookup_header_floor(h) = iadd(iadd(6,imul(h.count,2)),if h.flags.useMarkSet then 2 else 0)
+implement ot_lookup_header_floor(h) = let val c=airlock_int(h.count) in
+  if c >= 0 then (if h.flags.useMarkSet then 8+2*c else 6+2*c)
+  else let val ()=println! ("event=ot_lookup_header status=rejected reason=negative_count") in ~1 end end
 fun flagged{kind:int}(b: !Buf,s: OtSpan,a: OtLookupKind(kind),f: OtLookupFlags): OtLookupHeaderRead(kind) = let
   val count=ot_u16(b,s,4)
   val floor=iadd(iadd(6,imul(count,2)),if f.useMarkSet then 2 else 0)
-in if igt(floor,s.length) then LookupHeaderRejected(ot_error(OtBounds(),s)) else
+in if count < 0 then let val ()=println! ("event=ot_lookup_header status=rejected reason=negative_count")
+    in LookupHeaderRejected(ot_error(OtBounds(),s)) end
+  else if igt(floor,s.length) then LookupHeaderRejected(ot_error(OtBounds(),s)) else
   LookupHeaderAccepted(@{span=s,action=a,flags=f,count=count,
     markSet=if f.useMarkSet then ot_u16(b,s,isub(floor,2)) else 0}) end
 fun action{kind:int}(b: !Buf,s: OtSpan,a: OtLookupKind(kind)): OtLookupHeaderRead(kind) =

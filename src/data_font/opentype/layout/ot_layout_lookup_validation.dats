@@ -27,8 +27,11 @@ in if igt(floor,s.length) then Some_vt(ot_error(OtBounds(),s))
   else if not(ot_layout_charge(remaining,iadd(count,1))) then Some_vt(ot_error(OtCapacity(),s)) else let
     val set=if f.useMarkSet then ot_u16(b,s,isub(floor,2)) else 0
   in if not(ot_lookup_dependencies(f,set,caps)) then Some_vt(ot_error(OtReference(),s))
-    else if not(subtables(airlock_nat(count),b,s,0,count,floor)) then Some_vt(ot_error(OtBounds(),s))
-    else ot_lookup_extension_validate(b,s,action,count,floor) end end
+    else let val n=airlock_int(count) in
+      if n < 0 then let val ()=println! ("event=ot_lookup status=rejected reason=negative_subtable_count")
+        in Some_vt(ot_error(OtBounds(),s)) end
+      else if not(subtables(n,b,s,0,count,floor)) then Some_vt(ot_error(OtBounds(),s))
+      else ot_lookup_extension_validate(b,s,action,count,floor) end end end
 
 fun lookup{kind:int}(b: !Buf,s: OtSpan,domain: OtLayoutDomain(kind),caps: OtGdefCapabilities,remaining: &int >> _): Option_vt(OtError) =
   if ilt(s.length,6) then Some_vt(ot_error(OtBounds(),s)) else case+ ot_lookup_kind_of(domain,ot_u16(b,s,0)) of
@@ -49,7 +52,10 @@ fun lookups {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,
 implement ot_lookups_work(b,info,domain,caps,remaining) =
   if not(ot_rows_fit(info.lookups,2,info.lookupCount,2)) then Some_vt(ot_error(OtBounds(),info.lookups))
   else if not(ot_layout_charge(remaining,info.lookupCount)) then Some_vt(ot_error(OtCapacity(),info.lookups))
-  else lookups(airlock_nat(info.lookupCount),b,info,domain,caps,0,remaining)
+  else let val n=airlock_int(info.lookupCount) in
+    if n < 0 then let val ()=println! ("event=ot_lookups status=rejected reason=negative_lookup_count")
+      in Some_vt(ot_error(OtBounds(),info.lookups)) end
+    else lookups(n,b,info,domain,caps,0,remaining) end
 
 implement ot_lookups_validate(b,info,domain,caps) = let var remaining: int=OT_WORK_BUDGET in
   ot_lookups_work(b,info,domain,caps,remaining) end

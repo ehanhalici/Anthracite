@@ -24,8 +24,11 @@ implement ot_language_work(b,s,features,remaining) =
   in if not(ot_rows_fit(s,6,l.count,2)) then Some_vt(ot_error(OtBounds(),s))
     else if not(ot_layout_charge(remaining,iadd(l.count,1))) then Some_vt(ot_error(OtCapacity(),s))
     else if l.required.found andalso ige(l.required.index,features) then Some_vt(ot_error(OtReference(),s))
-    else if not(indices_valid(airlock_nat(l.count),b,s,0,features)) then Some_vt(ot_error(OtReference(),s))
-    else None_vt() end
+    else let val n=airlock_int(l.count) in
+      if n < 0 then let val ()=println! ("event=ot_language status=rejected reason=negative_feature_count")
+        in Some_vt(ot_error(OtBounds(),s)) end
+      else if not(indices_valid(n,b,s,0,features)) then Some_vt(ot_error(OtReference(),s))
+      else None_vt() end end
 
 implement ot_language_validate(b,s,features) = let var remaining: int=OT_WORK_BUDGET in
   ot_language_work(b,s,features,remaining) end

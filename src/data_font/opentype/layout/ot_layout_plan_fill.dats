@@ -31,8 +31,10 @@ fun features {c1,c2,c3,cs,l,m,f,i,n:nat | 4*l <= c1; 4*l <= c2; 4*m <= c3; i+n =
   info: OtLayoutInfo,selected: !BufN(cs),all: int(f),lookups: int(l),cursors: !BufN(c1),seen: !BufN(c2),owners: !BufN(c3),
   capacity: int(m),i: int(i)): bool =
   if n = 0 then true else let
-    val ok=if ieq(bufn_get(selected,i),0) then true else let val f=ot_feature_at(b,info,i) in
-      edges(airlock_nat(f.count),b,f,lookups,cursors,seen,owners,capacity,i,0) end
+    val ok=if ieq(bufn_get(selected,i),0) then true else let val f=ot_feature_at(b,info,i)
+      val n=airlock_int(f.count) in
+      if n >= 0 then edges(n,b,f,lookups,cursors,seen,owners,capacity,i,0)
+      else let val ()=println! ("event=ot_plan_fill status=rejected reason=negative_lookup_count") in false end end
   in if ok then features(n-1,b,info,selected,all,lookups,cursors,seen,owners,capacity,i+1) else false end
 implement ot_plan_fill(b,info,selected,lookups,cursors,seen,owners,capacity) = let
   val+ OtFeatureSelection(flags,f)=selected

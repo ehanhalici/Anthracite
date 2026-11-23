@@ -23,11 +23,13 @@ fun rest{n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,s: OtSpan,domain: OtLayoutDom
     if ine(ot_lookup_kind_code(v.action),ot_lookup_kind_code(expected))
     then Some_vt(ot_error(OtFormat(),v.span))
     else rest(n-1,b,s,domain,expected,iadd(i,1),floor)
-implement ot_extension_lookup_validate(b,s,domain,count,floor) =
-  if not(ot_span_valid(b,s)) orelse ilt(count,0) orelse not(ot_rows_fit(s,6,count,2))
+implement ot_extension_lookup_validate(b,s,domain,count,floor) = let val n=airlock_int(count) in
+  if n < 0 then let val ()=println! ("event=ot_extension_lookup status=rejected reason=negative_count")
+    in Some_vt(ot_error(OtBounds(),s)) end
+  else if not(ot_span_valid(b,s)) orelse not(ot_rows_fit(s,6,n,2))
   then Some_vt(ot_error(OtBounds(),s))
-  else if ilt(floor,iadd(6,imul(count,2))) orelse igt(floor,s.length)
+  else if ilt(floor,iadd(6,imul(n,2))) orelse igt(floor,s.length)
   then Some_vt(ot_error(OtBounds(),s))
-  else if ieq(count,0) then None_vt() else case+ entry(b,s,domain,0,floor) of
+  else if n = 0 then None_vt() else (case+ entry(b,s,domain,0,floor) of
   | ~ExtensionRejected(e) => Some_vt(e)
-  | ~ExtensionAccepted(v) => rest(airlock_nat(isub(count,1)),b,s,domain,v.action,1,floor)
+  | ~ExtensionAccepted(v) => rest(n-1,b,s,domain,v.action,1,floor)) end

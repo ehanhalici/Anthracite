@@ -38,8 +38,10 @@ fun versions(): int = let
 in errors+changed(0,2)+changed(2,2) end
 implement layout_test_structure() = let
   val b=layout_fixture()
-  val errors=layout_accept(b,OtSubstitution(),caps)+layout_accept(b,OtPositioning(),caps)+
-    cuts(airlock_nat(isub(buf_len(b),8)),b,0,0)+outside(b)
+  val room=airlock_int(isub(buf_len(b),8))
+  val swept: int=if room >= 0 then cuts(room,b,0,0) else 1
+  val errors: int=iadd(iadd(layout_accept(b,OtSubstitution(),caps),layout_accept(b,OtPositioning(),caps)),
+    iadd(swept,outside(b)))
   val ()=buf_free(b)
 in errors+versions()+small("0001 0000 000A 000C 000E 0000 0000 0000")+
   small("0001 0001 000E 0010 0012 0000 0000 0000 0000 0000")+

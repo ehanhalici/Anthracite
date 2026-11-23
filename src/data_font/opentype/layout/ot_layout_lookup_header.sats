@@ -4,4 +4,6 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 datavtype OtLookupHeaderRead(kind:int) = LookupHeaderAccepted(kind) of OtLookupInfo(kind)
   | LookupHeaderRejected(kind) of OtError
 fun ot_lookup_header_parse{kind:int}(b: !Buf,span: OtSpan,domain: OtLayoutDomain(kind)): OtLookupHeaderRead(kind)
-fun ot_lookup_header_floor{kind:int}(header: OtLookupInfo(kind)): int
+(* The first byte past the lookup header and its subtable offsets. ~1 only for a negative
+   count, which ot_lookup_header_parse rejects; it is logged. *)
+fun ot_lookup_header_floor{kind:int}(header: OtLookupInfo(kind)): [r:int | r >= ~1] int(r)

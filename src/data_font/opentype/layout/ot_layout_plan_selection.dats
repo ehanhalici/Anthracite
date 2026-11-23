@@ -31,14 +31,17 @@ fun select {n,f,c:nat | f <= c} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,l: O
 fun flag_store {f:nat}(f: int(f)): [c:nat | f <= c] BufN(c) =
   if f = 0 then bufn_make(1) else bufn_make(f)
 
-implement ot_plan_selection_requested(b,info,language,set) = let
-  val f=airlock_nat(info.features.count)
+fun selected_flags{f:nat}(b: !Buf,info: OtLayoutInfo,language: OtChild,set: !OtFeatureSet,f: int(f)): OtFeatureSelectionRead = let
   val [c:int] flags=flag_store(f)
   val ok: bool=case+ language.kind of
     | ChildMissing() => true | ChildInvalid() => true
-    | ChildPresent() => let val l=ot_language_info(b,language.span) in
-      select(airlock_nat(l.count),b,info,l,set,flags,f,0) end
+    | ChildPresent() => let val l=ot_language_info(b,language.span) val n=airlock_int(l.count) in
+      if n >= 0 then select(n,b,info,l,set,flags,f,0)
+      else let val ()=println! ("event=ot_plan_selection status=rejected reason=negative_feature_count") in false end end
 in if ok then SelectionAccepted(OtFeatureSelection(flags,f)) else let val ()=bufn_free(flags) in SelectionRejected() end end
+implement ot_plan_selection_requested(b,info,language,set) = let val f=airlock_int(info.features.count) in
+  if f >= 0 then selected_flags(b,info,language,set,f)
+  else let val ()=println! ("event=ot_plan_selection status=rejected reason=negative_feature_table_count") in SelectionRejected() end end
 fun require {f,c:nat | f <= c}(b: !Buf,language: OtChild,flags: !BufN(c),f: int(f)): bool =
   case+ language.kind of
   | ChildMissing() => true | ChildInvalid() => true
@@ -55,11 +58,12 @@ implement ot_plan_selection(b,info,language,set) =
   in if ok then SelectionAccepted(selected) else let val ()=ot_plan_selection_dispose(selected) in SelectionRejected() end end
 implement ot_plan_selection_dispose(selected) = let val+ ~OtFeatureSelection(flags,f)=selected in bufn_free(flags) end
 
-(* Feature i < f holds from the invariant i + n = f. *)
+(* Feature i < f holds from the invariant i + n = f. ~1: over the work budget. *)
 fun cost {n,f,i,c:nat | i+n == f; f <= c} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,flags: !BufN(c),all: int(f),i: int(i),total: int): int =
   if n = 0 then total else let
     val extra=if ieq(bufn_get(flags,i),0) then 0 else let val f=ot_feature_at(b,info,i) in iadd(f.count,1) end
   in if igt(extra,isub(OT_WORK_BUDGET,total)) then ~1
     else cost(n-1,b,info,flags,all,i+1,iadd(total,extra)) end
 implement ot_plan_reference_cost(b,info,selected) = let val+ OtFeatureSelection(flags,f)=selected
-in cost(f,b,info,flags,f,0,0) end
+  val total=airlock_int(cost(f,b,info,flags,f,0,0))
+in if total >= 0 then total else ~1 end

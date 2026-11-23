@@ -39,7 +39,9 @@ in if bufn_capacity(table) >= 4*count then
 
 implement ot_feature_set_parse(b) = let val size=buf_len(b) in
   if ine(imod(size,4),0) orelse igt(size,262140) then reject(b,OtBounds())
-  else checked(b,airlock_nat(idiv(size,4)),size) end
+  else let val n=airlock_int(idiv(size,4)) in
+    if n >= 0 then checked(b,n,size)
+    else let val ()=println! ("event=ot_feature_set status=rejected reason=negative_size") in reject(b,OtBounds()) end end end
 
 (* Binary search over words [lo, hi) of n sorted tags. *)
 fun find {c,n,fuel:nat | 4*n <= c} .<fuel>. (fuel: int(fuel),b: !BufN(c),n: int(n),code: int,lo: natLte(n),hi: natLte(n)): int =

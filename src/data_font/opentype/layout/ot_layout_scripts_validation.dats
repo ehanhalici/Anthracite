@@ -30,7 +30,11 @@ fun script(b: !Buf,s: OtSpan,tag: OtTag,features: int,remaining: &int >> _): Opt
     if not(ot_layout_charge(remaining,iadd(r.count,1))) then Some_vt(ot_error(OtCapacity(),s))
     else if not(ot_records_unique(b,r)) then Some_vt(ot_error(OtOrder(),s)) else
       case+ default_language(b,r,tag,features,remaining) of
-      | ~Some_vt(e) => Some_vt(e) | ~None_vt() => languages(airlock_nat(r.count),b,r,0,features,remaining) end
+      | ~Some_vt(e) => Some_vt(e)
+      | ~None_vt() => let val n=airlock_int(r.count) in
+        if n < 0 then let val ()=println! ("event=ot_script status=rejected reason=negative_language_count")
+          in Some_vt(ot_error(OtBounds(),s)) end
+        else languages(n,b,r,0,features,remaining) end end
 
 fun scripts {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,index: int,remaining: &int >> _): Option_vt(OtError) =
   if n = 0 then None_vt() else let val child=ot_record_child(b,info.scripts,index) in
@@ -40,7 +44,10 @@ fun scripts {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,index: int,remai
 implement ot_scripts_work(b,info,remaining) =
   if not(ot_layout_charge(remaining,info.scripts.count)) then Some_vt(ot_error(OtCapacity(),info.scripts.span))
   else if not(ot_records_unique(b,info.scripts)) then Some_vt(ot_error(OtOrder(),info.scripts.span))
-  else scripts(airlock_nat(info.scripts.count),b,info,0,remaining)
+  else let val n=airlock_int(info.scripts.count) in
+    if n < 0 then let val ()=println! ("event=ot_scripts status=rejected reason=negative_script_count")
+      in Some_vt(ot_error(OtBounds(),info.scripts.span)) end
+    else scripts(n,b,info,0,remaining) end
 
 implement ot_scripts_validate(b,info) = let var remaining: int=OT_WORK_BUDGET in
   ot_scripts_work(b,info,remaining) end
