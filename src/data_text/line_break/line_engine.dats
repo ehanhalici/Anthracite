@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/line_break/line_types.sats"
 staload "data_text/line_break/line_engine.sats"
 staload "data_text/line_break/line_source.sats"
@@ -25,7 +24,7 @@ fun boundaries {k,n,index:nat | index <= n} .<n-index>. (tokens: !LineTokens,
     else false end
 
 fun run {k:nat}(tokens: !LineTokens,result: !LineBreakMapOf(k)): bool = let
-  val n = airlock_nat(line_tokens_count(tokens))
+  val n = line_tokens_count(tokens)
   val first = line_tokens_get(tokens,0)
   val state = line_state_advance(line_state_initial(),first,0)
 in if n > 0 then boundaries(tokens,result,1,n,state) else true end
