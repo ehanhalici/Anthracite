@@ -15,30 +15,35 @@ fun line_content_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1),start: int,finish: int):
   val ()=indent_cols(d,start,finish,columns,position)
 in position end
 
-(* left bounds the bytes still to parse (len - cur); every line consumes at
-   least one byte, so left reaches 0 no later than cur reaches len. *)
-fun parse_lines_resync_left{tD1:nat} {c,n:nat | 8*n <= c}{k:nat} .<k>. (
-  left: int(k), d: &DocText(tD1) >> DocText(tD1), cur: int, len: int, stk: &Buf >> _,
+(* One line per step; the next line starts strictly after this one, so t - cur
+   falls. A parse that failed (node limit, bad range) or a dispatch that did not
+   move forward ends the loop at the line it stopped on, and records why. *)
+fun parse_lines_at{t:nat}{c,n:nat | 8*n <= c}{cur:nat | cur <= t} .<t-cur>. (
+  d: &DocText(t) >> DocText(t), tl: int(t), cur: int(cur), stk: &Buf >> _,
   resync: !BufN(c), nres: int(n), delta: int, minpos: int, matched_old: &int >> _
 ): int =
-  if left = 0 then cur
-  else if ige(cur, len) then cur
+  if cur >= tl then cur
+  else if ine(doc_parse_status(d), PARSE_OK) then cur
   else let
-    val le = line_end(d, cur)
-    val nxt = line_next(d, cur)
-    val p = line_content_start(d,cur,le)
+    val le = line_end_at(d, cur, cur, tl)
+    val nxt = line_next_lt(d, cur, tl)
+    val p = line_content_start(d, cur, le)
   in
-    if ige(p, le) then parse_lines_resync_left(left - 1, d, nxt, len, stk, resync, nres, delta, minpos, matched_old)
-    else let
-      val hit = check_resync_hit(resync, nres, cur, minpos, delta)
-    in
-      if ige(hit, 0) then (matched_old := hit; cur)
-      else let
-        val next_pos = dispatch_line(d, stk, cur, le, nxt, len, p)
+    case+ doc_byte_in(d, p, le) of
+    | ~None_vt() => parse_lines_at(d, tl, nxt, stk, resync, nres, delta, minpos, matched_old)
+    | ~Some_vt(b) => let
+        val hit = check_resync_hit(resync, nres, cur, minpos, delta)
       in
-        parse_lines_resync_left(left - 1, d, next_pos, len, stk, resync, nres, delta, minpos, matched_old)
+        if ige(hit, 0) then (matched_old := hit; cur)
+        else let
+          val [np:int] np = airlock_int(dispatch_line(d, stk, cur, le, nxt, tl, p, b))
+        in
+          if np > cur then (
+            if np <= tl then parse_lines_at(d, tl, np, stk, resync, nres, delta, minpos, matched_old)
+            else (doc_parse_reject(d, PARSE_TEXT_RANGE); cur)
+          ) else (doc_parse_reject(d, PARSE_TEXT_RANGE); cur)
+        end
       end
-    end
   end
 
 (* The resync table (nres entries of 8 bytes) is grown to hold them with
@@ -48,9 +53,10 @@ fun parse_with_resync{tD1:nat}{c,n:nat | 8*n <= c}(
   d: &DocText(tD1) >> DocText(tD1), from: int, resync: !BufN(c), count: int(n), delta: int, minpos: int, stk: &Buf >> _,
   matched_old: &int >> _
 ): int = let
-  val len = doc_len(d)
+  val tl = doc_text_len(d)
+  val @(p0, _) = text_span(d, from, tl)
 in
-  parse_lines_resync_left(airlock_nat(imax(0, isub(len, from))), d, from, len, stk, resync, count, delta, minpos, matched_old)
+  parse_lines_at(d, tl, p0, stk, resync, count, delta, minpos, matched_old)
 end
 
 implement blk_parse_until(d, from, resync, nres, delta, minpos, stk, matched_old) = let
@@ -60,6 +66,17 @@ implement blk_parse_until(d, from, resync, nres, delta, minpos, stk, matched_old
   val r = parse_with_resync(d, from, resync, count, delta, minpos, stk, matched_old)
   val () = buf_unindex_var(resync)
 in r end
+
+(* A parse that stopped early keeps the text intact and the nodes built so far;
+   the reason is in the document (doc_parse_status) and in the log. *)
+fun parse_report{n,t:nat}(d: !DocOf(n, t)): void = let
+  val status = doc_parse_status(d)
+in
+  if ieq(status, PARSE_OK) then ()
+  else if ieq(status, PARSE_NODE_LIMIT) then println!("event=parse status=failed reason=node_limit")
+  else if ieq(status, PARSE_TEXT_RANGE) then println!("event=parse status=failed reason=text_range")
+  else println!("event=parse status=failed reason=node_index")
+end
 
 implement ast_parse_all(d) = let
   val () = performance_note(PERF_AST_PARSES, 1)
@@ -77,6 +94,7 @@ in
     val span_len = doc_len(d)
     val () = doc_set_span(d, span_len)
   in
+    parse_report(d)
   end
 end
 

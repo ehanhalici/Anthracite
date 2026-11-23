@@ -36,7 +36,7 @@ in
       var ch_sib: int = m1
       val () = inl_parse_depth(d, node, inner_st, c_pos, iadd(depth, 1), ch_sib)
       val _ = doc_node_add(d, KMark, c_pos, d_end, node, ch_sib, 0, 0)
-      val _ = doc_node_close(d, node, d_end, inner_st, c_pos)
+      val () = doc_node_close(d, node, d_end, inner_st, c_pos)
       val () = last_sib := node
     in
       d_end
@@ -61,7 +61,7 @@ in
       var ch_sib: int = m1
       val () = inl_parse_depth(d, node, inner_st, c_pos, iadd(depth, 1), ch_sib)
       val _ = doc_node_add(d, KMark, c_pos, d_end, node, ch_sib, 0, 0)
-      val _ = doc_node_close(d, node, d_end, inner_st, c_pos)
+      val () = doc_node_close(d, node, d_end, inner_st, c_pos)
       val () = last_sib := node
     in
       d_end
@@ -78,7 +78,7 @@ fun link_add_children{tD1:nat}(
   val m2 = doc_node_add(d, KMark, r_b, iadd(r_b, 2), lnk, ch_sib, 0, 0)
   val dst = doc_node_add(d, KLinkDest, iadd(r_b, 2), r_p, lnk, m2, 0, 0)
   val _ = doc_node_add(d, KMark, r_p, iadd(r_p, 1), lnk, dst, 0, 0)
-  val _ = doc_node_close(d, lnk, iadd(r_p, 1), l_st, r_p)
+  val () = doc_node_close(d, lnk, iadd(r_p, 1), l_st, r_p)
 in
 end
 
@@ -96,7 +96,7 @@ in
     val () = inl_parse_depth(d, lnk, l_st, r_b, iadd(depth, 1), ch_sib)
     val m2 = doc_node_add(d, KMark, r_b, iadd(r_b, 2), lnk, ch_sib, 0, FL_ERROR)
     val dst = (if igt(en, iadd(r_b, 2)) then doc_node_add(d, KLinkDest, iadd(r_b, 2), en, lnk, m2, 0, FL_ERROR) else m2)
-    val _ = doc_node_close(d, lnk, en, l_st, en)
+    val () = doc_node_close(d, lnk, en, l_st, en)
     val () = last_sib := lnk
   in
     en
@@ -112,7 +112,7 @@ in
   if ige(lnk, 0) then let
     val m1 = doc_node_add(d, KMark, p, iadd(p, 2), lnk, ~1, 0, FL_ERROR)
     val raw = (if igt(en, iadd(p, 2)) then doc_node_add(d, KRaw, iadd(p, 2), en, lnk, m1, 0, FL_ERROR) else m1)
-    val _ = doc_node_close(d, lnk, en, iadd(p, 2), en)
+    val () = doc_node_close(d, lnk, en, iadd(p, 2), en)
     val () = last_sib := lnk
   in
     en
@@ -125,7 +125,7 @@ fun try_link_or_image{tD1:nat}(
   val l_st = (if is_img then iadd(p, 2) else iadd(p, 1))
   val r_b = find_char(d, l_st, en, 93)
 in
-  if ige(r_b, l_st) andalso ilt(iadd(r_b, 1), en) andalso ieq(doc_byte_or_eof(d, iadd(r_b, 1)), CHAR_LPAREN) then let
+  if ige(r_b, l_st) andalso is_byte_in(d, iadd(r_b, 1), en, CHAR_LPAREN) then let
     val r_p = find_char(d, iadd(r_b, 2), en, 41)
   in
     if igt(r_p, iadd(r_b, 1)) then let
@@ -152,7 +152,7 @@ in
   if ige(m_node, 0) then let
     val m1 = doc_node_add(d, KMark, p, iadd(p, 2), m_node, ~1, 0, FL_ERROR)
     val raw = (if igt(en, iadd(p, 2)) then doc_node_add(d, KRaw, iadd(p, 2), en, m_node, m1, 0, FL_ERROR) else m1)
-    val _ = doc_node_close(d, m_node, en, iadd(p, 2), en)
+    val () = doc_node_close(d, m_node, en, iadd(p, 2), en)
     val () = last_sib := m_node
   in
     en
@@ -163,7 +163,7 @@ fun mathb_attach{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), m_node: int, p: int,
   val m1 = doc_node_add(d, KMark, p, iadd(p, 2), m_node, ~1, 0, 0)
   val raw = (if igt(c_pos, iadd(p, 2)) then doc_node_add(d, KRaw, iadd(p, 2), c_pos, m_node, m1, 0, 0) else m1)
   val _ = doc_node_add(d, KMark, c_pos, m_end, m_node, raw, 0, 0)
-  val _ = doc_node_close(d, m_node, m_end, iadd(p, 2), c_pos)
+  val () = doc_node_close(d, m_node, m_end, iadd(p, 2), c_pos)
 in
 end
 
@@ -187,7 +187,7 @@ fun math_attach{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), m_node: int, p: int, 
   val m1 = doc_node_add(d, KMark, p, iadd(p, 1), m_node, ~1, 0, 0)
   val raw = (if igt(c_pos, iadd(p, 1)) then doc_node_add(d, KRaw, iadd(p, 1), c_pos, m_node, m1, 0, 0) else m1)
   val _ = doc_node_add(d, KMark, c_pos, m_end, m_node, raw, 0, 0)
-  val _ = doc_node_close(d, m_node, m_end, iadd(p, 1), c_pos)
+  val () = doc_node_close(d, m_node, m_end, iadd(p, 1), c_pos)
 in
 end
 

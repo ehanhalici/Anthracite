@@ -95,8 +95,10 @@ fun doc_forget{n,t:nat}(d: &DocOf(n, t) >> Doc): void
 fun doc_node_add{n,t:nat}(d: &DocOf(n, t) >> DocText(t), kind: NodeKind, st: int, en: int, parent: int, prev_sib: int, aux: int, flags: int): int
 (* Close node i < n: end, content start/end and the sub-end (the node count). *)
 fun doc_node_close_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), en: int, cs: int, ce: int): void
-(* The same for a node index that comes from data: false when no such node. *)
-fun doc_node_close{n,t:nat}(d: !DocOf(n, t), i: int, en: int, cs: int, ce: int): bool
+(* The same for the index doc_node_add returned: a negative index (the add was
+   refused, its reason already recorded) closes nothing; an index outside the
+   table records PARSE_NODE_INDEX. *)
+fun doc_node_close{n,t:nat}(d: !DocOf(n, t), i: int, en: int, cs: int, ce: int): void
 fun doc_find_child{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, kind: NodeKind): int
 fun doc_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int
 fun doc_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
@@ -184,10 +186,23 @@ fun doc_node_count{n,t:nat}(d: !DocOf(n, t)): int(n)
 fun doc_text_len{n,t:nat}(d: !DocOf(n, t)): int(t)
 (* The byte at p < t, a byte value (no check: p < t is the type). *)
 fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): [v:nat | v < 256] int(v)
-(* The byte at p, or ~1 (end of text) when p is not a byte of the text [0, t):
-   one plain branch on text_ix. A scan that reads it stops on ~1 because no
-   byte it looks for equals it. *)
-fun doc_byte_or_eof{n,t:nat}(d: !DocOf(n, t), p: int): [v:int | ~1 <= v; v < 256] int(v)
+(* A text range parsed once from two ints: a natural number pair p0 <= e0 <= t,
+   so a scan over [p0, e0) reads only proven bytes. An empty range (p > e) is the
+   empty scan; a range outside the text (p < 0, e < 0 or e > t) is clamped into
+   it and recorded as the parse failure PARSE_TEXT_RANGE (doc_parse_status), so a
+   caller can tell. *)
+fun text_span{n,t:nat}(d: !DocOf(n, t), p: int, e: int): [p0,e0:nat | p0 <= e0; e0 <= t] @(int(p0), int(e0))
+(* The byte at i when 0 <= i < e <= t, else None (no byte of the range [0, e)). *)
+fun doc_byte_in{n,t:nat}(d: !DocOf(n, t), i: int, e: int): Option_vt([v:nat | v < 256] int(v))
+(* The parse status of the node table: PARSE_OK, or the first reason a parse
+   could not complete (the node limit, a range outside the text, a node index
+   outside the table). doc_clear_nodes resets it; a parse that sees it set stops. *)
+macdef PARSE_OK = 0
+macdef PARSE_NODE_LIMIT = 1
+macdef PARSE_TEXT_RANGE = 2
+macdef PARSE_NODE_INDEX = 3
+fun doc_parse_status{n,t:nat}(d: !DocOf(n, t)): int
+fun doc_parse_reject{n,t:nat}(d: !DocOf(n, t), reason: int): void
 (* Write field f < 16 (NF_ constants) of node i < n; NF_HEIGHT and NF_Y go to the
    layout table, every other field to the node table. *)
 fun doc_set_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(d: !DocOf(n, t), i: int(i), f: int(f), v: int): void

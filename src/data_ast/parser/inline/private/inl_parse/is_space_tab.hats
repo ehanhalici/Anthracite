@@ -15,45 +15,82 @@ fun emit_text{tD1:nat}(
     if ige(node, 0) then last_sib := node else ()
   end else ()
 
-(* left = en - p bytes remain; each step consumes one, so the scan ends at en. *)
-fun find_char_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, ch: int): int =
-  if left = 0 then ~1
-  else if ieq(doc_byte_or_eof(d, p), ch) then p
-  else find_char_left(left - 1, d, iadd(p, 1), ch)
+(* Every scan below runs over a text range [p, e) with p <= e <= t as static
+   indices, parsed once by text_span; a byte read is under p < e <= t. *)
 
-fun find_char{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): int =
-  find_char_left(airlock_nat(imax(0, isub(en, p))), d, p, ch)
+(* Is the byte at i, inside the range [0, e), the byte ch / a space or tab? *)
+fun is_byte_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, ch: int): bool =
+  case+ doc_byte_in(d, i, e) of
+  | ~Some_vt(b) => ieq(b, ch)
+  | ~None_vt() => false
 
-(* left = en - p: a pair needs two bytes, so one or none left is a miss. *)
-fun find_pair_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, b1: int, b2: int): int =
-  if left <= 1 then ~1
-  else if ieq(doc_byte_or_eof(d, p), b1) andalso ieq(doc_byte_or_eof(d, iadd(p, 1)), b2) then p
-  else find_pair_left(left - 1, d, iadd(p, 1), b1, b2)
+fun is_space_tab_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
+  case+ doc_byte_in(d, i, e) of
+  | ~Some_vt(b) => is_space_tab(b)
+  | ~None_vt() => false
 
-fun find_pair{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, b1: int, b2: int): int =
-  find_pair_left(airlock_nat(imax(0, isub(en, p))), d, p, b1, b2)
+fun is_punct_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
+  case+ doc_byte_in(d, i, e) of
+  | ~Some_vt(b) => is_ascii_punct(b)
+  | ~None_vt() => false
 
-fun count_char_run_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, ch: int, c: int): int =
-  if left = 0 then c
-  else if ieq(doc_byte_or_eof(d, p), ch) then count_char_run_left(left - 1, d, iadd(p, 1), ch, iadd(c, 1))
-  else c
+(* The first byte ch in [p, e), or ~1. *)
+fun find_char_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e), ch: int): int =
+  if p < e then (
+    if ieq(doc_byte_at(d, p), ch) then p else find_char_at(d, p + 1, e, ch)
+  ) else ~1
 
-fun count_char_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): int =
-  count_char_run_left(airlock_nat(imax(0, isub(en, p))), d, p, ch, 0)
+fun find_char{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): int = let
+  val @(p0, e0) = text_span(d, p, en)
+in
+  find_char_at(d, p0, e0, ch)
+end
 
-(* left bounds the bytes still to scan (en - p); a backtick run of length c
-   skips at least one byte. *)
-fun find_bt_run_left{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), p: int, en: int, n: int): int =
-  if left = 0 then ~1
-  else if ige(p, en) then ~1
-  else if ieq(doc_byte_or_eof(d, p), CHAR_BACKTICK) then let
-    val c = count_char_run(d, p, en, 96)
-  in
-    if ieq(c, n) then p else find_bt_run_left(left - 1, d, iadd(p, c), en, n)
-  end else find_bt_run_left(left - 1, d, iadd(p, 1), en, n)
+(* The first pair b1 b2 in [p, e), or ~1: a pair needs two bytes. *)
+fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e), b1: int, b2: int): int =
+  if p + 1 < e then (
+    if ieq(doc_byte_at(d, p), b1) andalso ieq(doc_byte_at(d, p + 1), b2) then p
+    else find_pair_at(d, p + 1, e, b1, b2)
+  ) else ~1
 
-fun find_bt_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, n: int): int =
-  find_bt_run_left(airlock_nat(imax(0, isub(en, p))), d, p, en, n)
+fun find_pair{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, b1: int, b2: int): int = let
+  val @(p0, e0) = text_span(d, p, en)
+in
+  find_pair_at(d, p0, e0, b1, b2)
+end
+
+(* The end of the run of ch starting at p. *)
+fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+  d: !DocOf(n, t), p: int(p), e: int(e), ch: int
+): [q:nat | p <= q; q <= e] int(q) =
+  if p < e then (
+    if ieq(doc_byte_at(d, p), ch) then run_end_at(d, p + 1, e, ch) else p
+  ) else p
+
+fun count_char_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, ch: int): int = let
+  val @(p0, e0) = text_span(d, p, en)
+in
+  isub(run_end_at(d, p0, e0, ch), p0)
+end
+
+(* The first backtick run of exactly n in [p, e), or ~1: a run of c >= 1 is
+   skipped whole, and p + 1 is the least step, so e - p falls. *)
+fun find_bt_run_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e), len: int): int =
+  if p < e then (
+    if ieq(doc_byte_at(d, p), CHAR_BACKTICK) then let
+      val q = run_end_at(d, p, e, CHAR_BACKTICK)
+    in
+      if ieq(isub(q, p), len) then p
+      else if q > p then find_bt_run_at(d, q, e, len)
+      else find_bt_run_at(d, p + 1, e, len)
+    end else find_bt_run_at(d, p + 1, e, len)
+  ) else ~1
+
+fun find_bt_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, n: int): int = let
+  val @(p0, e0) = text_span(d, p, en)
+in
+  find_bt_run_at(d, p0, e0, n)
+end
 
 fun codespan_unclosed{tD1:nat}(
   d: &DocText(tD1) >> DocText(tD1), parent: int, last_sib: &int >> _, p: int, en: int, txt_st: int, n: int
@@ -64,7 +101,7 @@ in
   if ige(cs, 0) then let
     val m1 = doc_node_add(d, KMark, p, iadd(p, n), cs, ~1, 0, FL_ERROR)
     val raw = (if igt(en, iadd(p, n)) then doc_node_add(d, KRaw, iadd(p, n), en, cs, m1, 0, FL_ERROR) else m1)
-    val _ = doc_node_close(d, cs, en, iadd(p, n), en)
+    val () = doc_node_close(d, cs, en, iadd(p, n), en)
     val () = last_sib := cs
   in
     en
@@ -86,7 +123,7 @@ in
       val m1 = doc_node_add(d, KMark, p, iadd(p, n), cs, ~1, 0, 0)
       val raw = (if igt(c_pos, iadd(p, n)) then doc_node_add(d, KRaw, iadd(p, n), c_pos, cs, m1, 0, 0) else m1)
       val _ = doc_node_add(d, KMark, c_pos, span_end, cs, raw, 0, 0)
-      val _ = doc_node_close(d, cs, span_end, iadd(p, n), c_pos)
+      val () = doc_node_close(d, cs, span_end, iadd(p, n), c_pos)
       val () = last_sib := cs
     in
       span_end
@@ -98,7 +135,7 @@ end
 fun wiki_add_anchor{tD1:nat}(
   d: &DocText(tD1) >> DocText(tD1), wiki_node: int, m_prev: int, hash: int, en: int, hide_flag: int
 ): int = let
-  val is_block = ilt(iadd(hash, 1), en) andalso ieq(doc_byte_or_eof(d, iadd(hash, 1)), CHAR_CARET)
+  val is_block = is_byte_in(d, iadd(hash, 1), en, CHAR_CARET)
   val ak = (if is_block then KWikiBlock else KWikiHeading)
 in
   doc_node_add(d, ak, hash, en, wiki_node, m_prev, 0, hide_flag)
@@ -130,11 +167,15 @@ fun wiki_add_parts{tD1:nat}(
 fun doc_to_lower(c: int): int =
   if c >= 65 andalso c <= 90 then iadd(c, 32) else c
 
+(* Is the byte at i, inside the range [0, e), the byte c after lower-casing? *)
+fun lower_is_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, c: int): bool =
+  case+ doc_byte_in(d, i, e) of
+  | ~Some_vt(b) => ieq(doc_to_lower(b), c)
+  | ~None_vt() => false
+
 fun doc_ends_ext4{nD1,tD1:nat}(d: !DocOf(nD1, tD1), en: int, c1: int, c2: int, c3: int, c4: int): bool =
-  ieq(doc_to_lower(doc_byte_or_eof(d, isub(en, 4))), c1) andalso
-  ieq(doc_to_lower(doc_byte_or_eof(d, isub(en, 3))), c2) andalso
-  ieq(doc_to_lower(doc_byte_or_eof(d, isub(en, 2))), c3) andalso
-  ieq(doc_to_lower(doc_byte_or_eof(d, isub(en, 1))), c4)
+  lower_is_in(d, isub(en, 4), en, c1) andalso lower_is_in(d, isub(en, 3), en, c2) andalso
+  lower_is_in(d, isub(en, 2), en, c3) andalso lower_is_in(d, isub(en, 1), en, c4)
 
 fun doc_is_image_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): bool =
   if isub(en, st) >= 4 andalso (
@@ -143,11 +184,8 @@ fun doc_is_image_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): boo
     doc_ends_ext4(d, en, 46, 98, 109, 112)  orelse
     doc_ends_ext4(d, en, 46, 119, 101, 98)
   ) then true
-  else if isub(en, st) >= 5 andalso ieq(doc_to_lower(doc_byte_or_eof(d, isub(en, 5))), 46)
-       andalso ieq(doc_to_lower(doc_byte_or_eof(d, isub(en, 4))), 106)
-       andalso ieq(doc_to_lower(doc_byte_or_eof(d, isub(en, 3))), 112)
-       andalso ieq(doc_to_lower(doc_byte_or_eof(d, isub(en, 2))), 101)
-       andalso ieq(doc_to_lower(doc_byte_or_eof(d, isub(en, 1))), 103) then true
+  else if isub(en, st) >= 5 andalso lower_is_in(d, isub(en, 5), en, 46)
+       andalso doc_ends_ext4(d, en, 106, 112, 101, 103) then true
   else false
 
 fun wiki_attach_children{tD1:nat}(
@@ -156,7 +194,7 @@ fun wiki_attach_children{tD1:nat}(
   val m1 = doc_node_add(d, KMark, p, inner_st, w_node, ~1, 0, 0)
   val last_ch = wiki_add_parts(d, w_node, m1, inner_st, c_pos, pipe)
   val _ = doc_node_add(d, KMark, c_pos, w_end, w_node, last_ch, 0, 0)
-  val _ = doc_node_close(d, w_node, w_end, inner_st, c_pos)
+  val () = doc_node_close(d, w_node, w_end, inner_st, c_pos)
 in
 end
 
@@ -175,7 +213,7 @@ in
   if ige(w_node, 0) then let
     val m1 = doc_node_add(d, KMark, p, iadd(p, mlen), w_node, ~1, 0, FL_ERROR)
     val raw = (if igt(en, iadd(p, mlen)) then doc_node_add(d, KRaw, iadd(p, mlen), en, w_node, m1, 0, FL_ERROR) else m1)
-    val _ = doc_node_close(d, w_node, en, iadd(p, mlen), en)
+    val () = doc_node_close(d, w_node, en, iadd(p, mlen), en)
     val () = last_sib := w_node
   in
     en

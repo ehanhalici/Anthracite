@@ -60,7 +60,7 @@ datavtype Doc_(int, int) = {n,t:nat} DOC(n, t) of @{
 , ver= int, folds= Buf
 , flash_line= int, flash_start= int, flash_end= int, flash_time= lint, embed_level= int
 , pending_jump= int
-, view_start= int, view_finish= int, parse_generation= int
+, view_start= int, view_finish= int, parse_generation= int, parse_status= int
 , regions= Buf, hidden= Buf
 }
 (* The gap buffer's logical length is its capacity: every byte of the allocation is
@@ -87,7 +87,7 @@ implement doc_open() = DOC(@{
 , ver= 0, folds= buf_make(64 * 4)
 , flash_line= ~1, flash_start= 0, flash_end= 0, flash_time= 0L, embed_level= 0
 , pending_jump= ~1
-, view_start= 0, view_finish= ~1, parse_generation= 0
+, view_start= 0, view_finish= ~1, parse_generation= 0, parse_status= 0
 , regions= buf_make(64 * 16), hidden= buf_make(DOC_OPEN_HIDDEN_INITIAL_BYTES)
 })
 
