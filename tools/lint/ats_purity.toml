@@ -12,6 +12,8 @@ Image = "src/data_image/image.dats"
 Rend = "src/core_render/render.dats"
 Plat = "src/core_platform/platform.dats"
 App = "src/ui_workspace/application/private/ui/iand.hats"
+Ingress = "src/ingress/ingress.dats"
+WorkerIngress = "src/ingress/ingress.dats"
 
 # ATS004: the only files that may convert between g0 and g1 integers.
 [airlock]

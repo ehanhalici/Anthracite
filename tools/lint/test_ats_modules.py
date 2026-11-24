@@ -20,6 +20,26 @@ def run(tree):
 
 
 CASES = [
+    ("raw face outside ingress is closed", {
+        "src/os/fs.sats": "fun fs_size(p: string): int\n",
+        "src/data/d.dats": 'staload "os/fs.sats"\n'}, 1, "M005"),
+    ("raw face inside ingress is open", {
+        "src/os/fs.sats": "fun fs_size(p: string): int\n",
+        "src/ingress/i.dats": 'staload "os/fs.sats"\n'}, 0, ""),
+    ("raw face importer listed in ingress.toml is tolerated", {
+        "src/os/fs.sats": "fun fs_size(p: string): int\n",
+        "tools/lint/ingress.toml": '[raw_face_importers]\n"src/data/d.dats" = ["src/os/fs.sats"]\n',
+        "src/data/d.dats": 'staload "os/fs.sats"\n'}, 0, ""),
+    ("stale ingress.toml row must be lowered", {
+        "src/os/fs.sats": "fun fs_size(p: string): int\n",
+        "tools/lint/ingress.toml": '[raw_face_importers]\n"src/data/d.dats" = ["src/os/fs.sats"]\n',
+        "src/data/d.dats": "\n"}, 1, "M005"),
+    ("ingress capability outside the shell is closed", {
+        "src/ingress/ingress.sats": "absview Ingress\n",
+        "src/data/d.dats": 'staload "ingress/ingress.sats"\n'}, 1, "M006"),
+    ("ingress capability in the shell is open", {
+        "src/ingress/ingress.sats": "absview Ingress\n",
+        "src/core_runtime/loop.dats": 'staload "ingress/ingress.sats"\n'}, 0, ""),
     ("public face is open", {
         "src/a/a.sats": "fun f(): int\n",
         "src/a/a.dats": 'staload "a/a.sats"\nimplement f() = 1\n',

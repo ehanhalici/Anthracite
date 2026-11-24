@@ -31,7 +31,7 @@ C_SUFFIXES = (".cats", ".h", ".c")
 RULES = {
     "ATS001": "$UNSAFE / $UN / unsafe.sats: type system bypass",
     "ATS002": "castfn / praxi / unimplemented prfun: unproven axiom",
-    "ATS003": "assume outside the eight approved opaque owners",
+    "ATS003": "assume outside the approved opaque owners ([assume] in ats_purity.toml)",
     "ATS004": "g1ofg0 / g0ofg1 outside the airlock",
     "ATS005": "non-exhaustive match (case, case-, val-, refutable val)",
     "ATS006": "wildcard or catch-all arm over a datatype",
@@ -51,6 +51,7 @@ RULES = {
     "ATS020": "public .sats function documented with a ~1 sentinel but typed as plain int above the frozen count",
     "ATS021": "imax(0, ...) clamp without a (* clamp: why *) justification above the frozen per-file count (prove, reject or justify)",
     "ATS022": "public .sats function returning bare int above the frozen per-file count (range type, int(n), or a named kind from foundation/int_kinds.sats)",
+    "ATS023": "ingress_open (the Ingress capability) opened anywhere but once in src/main.dats",
 }
 
 
@@ -747,6 +748,27 @@ def rule_ratchets(src: Source, cfg: Config, report: Report) -> None:
             report.add_at(src.path, 1, rule, f"{count} > frozen {frozen} ({RULES[rule]})")
 
 
+# ATS023 -------------------------------------------------------------------
+# The Ingress capability (src/ingress/ingress.sats) is the only door to outside input;
+# the process opens it exactly once, in main. Tests are harnesses and may open their own.
+
+INGRESS_OPEN = re.compile(r"(?<!fun )(?<!implement )\bingress_open\s*\(")
+
+
+def rule_ingress_open(sources: list, report: Report) -> None:
+    sites = [(src, m.start()) for src in sources if src.path.startswith("src/")
+             for m in INGRESS_OPEN.finditer(src.code)]
+    for src, offset in sites:
+        if src.path != "src/main.dats":
+            report.add(src, offset, "ATS023", "ingress_open outside src/main.dats: receive the capability from the shell")
+    in_main = [x for x in sites if x[0].path == "src/main.dats"]
+    if len(in_main) > 1:
+        for src, offset in in_main[1:]:
+            report.add(src, offset, "ATS023", "ingress_open more than once in src/main.dats")
+    if not in_main and any(s.path == "src/main.dats" for s in sources):
+        report.add_at("src/main.dats", 1, "ATS023", "src/main.dats never opens the Ingress capability")
+
+
 # ATS011 -------------------------------------------------------------------
 
 C_LOOP = re.compile(r"\b(for|while|goto|do)\b")
@@ -844,6 +866,7 @@ def check(files: dict, cfg: Config, enabled: set) -> list[Violation]:
     for name in cfg.assume:
         if name not in assumes:
             report.add_at(cfg.assume[name], 1, "ATS003", f"approved owner {name} has no assume")
+    rule_ingress_open(sources, report)
     rule_c_sources(files, cfg, report)
     return sorted(set(report.items), key=lambda v: (v.path, v.line, v.col, v.rule))
 

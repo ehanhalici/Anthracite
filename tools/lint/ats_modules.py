@@ -22,6 +22,14 @@ Rules:
         does not contain it (that bypasses the public face).
   M004  a test under tests/<area>/ may import private files only of the module
         that area tests (TEST_OWNERS); other test areas see public faces only.
+  M005  raw outside-world faces (RAW_FACES: file system, X11 events, env/argv,
+        clock) are imported only by src/ingress/ and by their owners (src/os/,
+        src/core_platform/). Every other importer must be listed, with the faces
+        it imports, in tools/lint/ingress.toml [raw_face_importers]; the table
+        only shrinks (`--freeze-ingress` prints the current one).
+  M006  the ingress face (src/ingress/*.sats, the Ingress capability) is imported
+        only by the shell (SHELL_MODULES); tests are harnesses and exempt. The proven core
+        never holds the capability, so it cannot reach outside input itself.
 
 Shared headers are open to everyone: every file under src/foundation/ and the
 .hats files directly in src/ (common.hats).
@@ -48,6 +56,19 @@ TEST_OWNERS = {
     "search": "src/search",
     "text": "src/data_text",
 }
+# Faces through which data from outside the process enters (or leaves) the program.
+RAW_FACES = (
+    "src/os/fs.sats",
+    "src/os/fs_buf.sats",
+    "src/os/file_stamp.sats",
+    "src/os/vault_path.sats",
+    "src/core_platform/x11.sats",
+)
+# Owners of the raw faces and the ingress layer itself.
+RAW_FACE_OWNERS = ("src/os", "src/core_platform", "src/ingress")
+# The imperative shell: the only modules that hold the Ingress capability.
+SHELL_MODULES = ("src", "src/core_runtime", "src/ui_workspace/application", "src/ui_workspace/workers")
+INGRESS_TOML = os.path.join(ROOT, "tools", "lint", "ingress.toml")
 IMPL_RE = re.compile(r'^[ \t]*implement[ \t]*(?:\{[^}]*\}[ \t]*)*([A-Za-z_][A-Za-z0-9_$]*)', re.M)
 DECL_RE = re.compile(r'^[ \t]*(?:fun|fn|prfun|castfn)[ \t]*(?:\{[^}]*\}[ \t]*)*([A-Za-z_][A-Za-z0-9_$]*)', re.M)
 
@@ -102,6 +123,48 @@ def files():
         for f in fs:
             if f.endswith((".sats", ".dats", ".hats")):
                 yield os.path.join(d, f)
+
+
+def load_ingress_table():
+    if not os.path.exists(INGRESS_TOML):
+        return {}
+    import tomllib
+    with open(INGRESS_TOML, "rb") as f:
+        return tomllib.load(f).get("raw_face_importers", {})
+
+
+def ingress_rules(all_files, errors, notes):
+    """M005 / M006 over src/ and tests/; returns {file: [raw faces]} for --freeze-ingress."""
+    table = load_ingress_table()
+    current = {}
+    # Tests are harnesses (they set up their own world), so only src/ is held to the wall.
+    for f in all_files:
+        r = rel(f)
+        text = strip_comments(open(f, encoding="utf-8", errors="replace").read())
+        mod = module_of(f)
+        faces = set()
+        for _, target in IMPORT_RE.findall(text):
+            p = resolve(f, target)
+            if p is None:
+                continue
+            t = rel(p)
+            if t in RAW_FACES and not any(within(mod, o) for o in RAW_FACE_OWNERS):
+                faces.add(t)
+            if t.startswith("src/ingress/") and t.endswith(".sats") and not r.startswith("src/ingress/"):
+                if mod not in SHELL_MODULES:
+                    errors.append(f"{r}: M006 imports the ingress capability {t} outside the shell "
+                                  f"({', '.join(SHELL_MODULES)})")
+        if faces:
+            current[r] = sorted(faces)
+            allowed = set(table.get(r, []))
+            for t in sorted(faces - allowed):
+                errors.append(f"{r}: M005 imports raw outside-world face {t}: go through src/ingress "
+                              f"(or list it in tools/lint/ingress.toml while it is being moved)")
+    for r, listed in sorted(table.items()):
+        gone = set(listed) - set(current.get(r, []))
+        if gone:
+            notes.append(f"{r}: M005 table lists {', '.join(sorted(gone))} no longer imported: lower the table")
+    return current
 
 
 def main():
@@ -161,6 +224,15 @@ def main():
         mod = module_of(f)
         if owners and not any(within(mod, o) for o in owners):
             errors.append(f"{rel(f)}: M002 implements {name} declared by {', '.join(sorted(owners))}")
+    notes = []
+    current = ingress_rules(all_files, errors, notes)
+    if "--freeze-ingress" in sys.argv:
+        print("[raw_face_importers]")
+        for r, faces in sorted(current.items()):
+            print(f'"{r}" = [' + ", ".join(f'"{x}"' for x in faces) + "]")
+        return 0
+    for n in notes:
+        errors.append(n)
     if graph:
         for m in sorted(deps):
             print(m, "->", " ".join(sorted(deps[m])))

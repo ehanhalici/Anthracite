@@ -61,6 +61,7 @@ SAMPLES = {
     "PX40": (DATS, "#define ATS_DYNLOADFLAG 0\n"),
     "PX41": ("cmake/Sample.cmake", "set_tests_properties(a PROPERTIES DISABLED TRUE)\n"),
     "PX43": (DATS, "(* TODO: prove this *)\nval x = 1\n"),
+    "PX44": (DATS, 'staload "os/fs.sats"\n'),
 }
 # Bu kurallar yalnızca özel yollarda üretilir; aşağıda ayrı testleri var.
 SPECIAL = {"PX00", "PX34", "PX39", "PX42"}

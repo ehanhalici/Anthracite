@@ -33,6 +33,15 @@ class Lexer(unittest.TestCase):
 
 
 class Rules(unittest.TestCase):
+    def test_ingress_open(self):
+        main = "src/main.dats"
+        self.assertIn("ATS023", one("val (pf | ()) = ingress_open()\n"))
+        self.assertEqual(one("val (pf | ()) = ingress_open()\n", "ATS023", path=main), [])
+        twice = "val (a | ()) = ingress_open()\nval (b | ()) = ingress_open()\n"
+        self.assertIn("ATS023", one(twice, "ATS023", path=main))
+        self.assertIn("ATS023", one("implement main0() = ()\n", "ATS023", path=main))
+        self.assertEqual(one("val (pf | ()) = ingress_open()\n", "ATS023", path="tests/x/t.dats"), [])
+
     def test_unsafe(self):
         self.assertIn("ATS001", one('staload UN = "prelude/SATS/unsafe.sats"\n'))
         self.assertIn("ATS001", one("val x = $UNSAFE.cast{int}(p)\n"))

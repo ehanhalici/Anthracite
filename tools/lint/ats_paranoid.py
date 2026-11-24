@@ -187,6 +187,10 @@ RULES: dict = {
     "PX42": ("YÜKSEK", "denetim aracı / hook / test tanımı değişiyor",
              "Kapı, paranoyak denetçi, git hook'u ya da ctest tanımları değişiyor. Bir denetimi "
              "gevşetmenin en kolay yolu denetçiyi değiştirmektir: farkı satır satır oku."),
+    "PX44": ("YÜKSEK", "ingress dışından dış dünyaya erişim (ham yüz ithali)",
+             "Dosya sistemi, X11 olayları, ortam/argüman ya da saat yüzü src/ingress dışında içe "
+             "alınıyor: dış girdi Ingress yetkisi olmadan, ispatlı tipe çevrilmeden çekirdeğe "
+             "giriyor. tools/lint/ingress.toml tablosunda olsa bile ({taşınacak}) bu bir açıktır."),
     "PX43": ("BİLGİ", "TODO / FIXME / HACK / geçici notu",
              "Yazarın kendisinin eksik ya da geçici dediği bir yer: ispat ya da davranış "
              "tamamlanmamış olabilir."),
@@ -289,6 +293,14 @@ C_FILE_RISK = re.compile(r"\b(?:for|while|do|goto)\b|\b(?:malloc|calloc|realloc|
                          r"size_t|float|double|[A-Z]\w*)\s*\*?\s*\)\s*[\w(&*]|\w\s*\+\+|\+\s*=|\[\s*\w+\s*[+-]")
 
 
+RAW_FACES = ("os/fs.sats", "os/fs_buf.sats", "os/file_stamp.sats", "os/vault_path.sats",
+             "core_platform/x11.sats")
+try:
+    INGRESS_TABLE = tomllib.loads((ROOT / "tools/lint/ingress.toml").read_text()).get("raw_face_importers", {})
+except FileNotFoundError:
+    INGRESS_TABLE = {}
+
+
 def justified(src: gate.Source, offset: int, marker: str = "(*") -> bool:
     line, _ = src.position(offset)
     lines = src.raw.split("\n")
@@ -378,6 +390,13 @@ def scan_rules(src: gate.Source, cfg: gate.Config, add) -> None:
             add(src, m.start(), "PX41", f"{m.group(0)}: test atlanabilir/ters çevrilebilir", base)
         for m in P31.finditer(code):
             add(src, m.start(), "PX31", f"{m.group(0).strip()[:50]}: test denetimi sabitleniyor", base)
+    # Ingress duvarı: ham dış dünya yüzleri yalnızca ingress ve sahiplerinden içe alınır
+    if path.startswith("src/") and not path.startswith(("src/ingress/", "src/os/", "src/core_platform/")):
+        for offset, text in src.strings:
+            face = next((f for f in RAW_FACES if text.endswith(f)), None)
+            if face:
+                tag = ("taşınacak",) if face in INGRESS_TABLE.get(path, []) else ()
+                add(src, offset, "PX44", f'staload "{text}": Ingress dışında dış dünya yüzü', base + tag)
     # Datatype yükü (izin listesinde olsa bile)
     for m in re.finditer(r"(?m)^[ \t]*datatype\s+([A-Za-z_]\w*)", code):
         stop = re.compile(r"(?m)^[ \t]*(?:datatype|datavtype|dataviewtype|fun|typedef|vtypedef|implement|"

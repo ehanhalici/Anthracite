@@ -106,7 +106,7 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | --- | --- |
 | ATS001 | `$UNSAFE`, `$UN`, `unsafe.sats` |
 | ATS002 | `castfn`, `praxi`, `castvwtp*`, `$solver_assert`, kanıtı (`primplement`) olmayan `prfun` |
-| ATS003 | Onaylı sekiz sahip dışında `assume`; her biri tam bir kez ve belirlenen dosyada |
+| ATS003 | Onaylı sahipler (`ats_purity.toml [assume]`) dışında `assume`; her biri tam bir kez ve belirlenen dosyada |
 | ATS004 | Airlock dışında `g1ofg0`/`g0ofg1` (yerine `airlock_int` / `airlock_int0` / `airlock_string`) |
 | ATS005 | `case`, `case-`, `val-`, `+` olmadan kurucu bağlama, `$showtype` |
 | ATS006 | Datatype üzerinde `\| _ =>`, değişken veya `(_, _)` jokeri; yalnız tüm dalları int/char sabiti olan eşlemede izinli |
@@ -126,8 +126,21 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS020 | Açık `.sats` yüzünde belgesi `~1` diyen ama dönüş tipi aralıksız `int` olan fonksiyon (ratchet, hedef 0): aralık tipte yazılır (`[r:int \| r >= ~1 …]`) ya da `Option`/datatype döner |
 | ATS021 | Gerekçesiz `imax(0, …)` kırpması (dosya bazlı ratchet, `src/` hedefi 0): değer indeksli taşınır, gizli değişmezse `airlock_int` + test ile görünür ret olur; meşru geometri/pencere sınırıysa aynı ya da önceki satırda `(* clamp: neden *)` gerekçesi taşır |
 | ATS022 | Açık `.sats` yüzünde çıplak `int` dönen fonksiyon (dosya bazlı ratchet, yalnızca azalır): sayı/ofset `[n:nat] int(n)`, nöbetçi aralık tipi; doğası gereği işaretli ya da okumada kanıtlanamayan değer `src/foundation/int_kinds.sats` adlarından birini (`ScreenX`, `ScreenY`, `PixelDelta`, `FontUnitDelta`, `ByteOffset`, `StoredWord`) döner. `= "mac#…"`/`"ext#…"` C sınırı sayılmaz |
+| ATS023 | `ingress_open` (dış dünya yetkisi) yalnızca `src/main.dats` içinde ve tam bir kez açılır; testler kendi düzeneklerini kurduğu için muaftır |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
+
+**Ingress duvarı** (`src/ingress/`, modül kuralları M005/M006, ATS023): dış dünyaya
+(dosya sistemi, X11 olayları, pano, ortam, argümanlar, saat, fontconfig) yalnızca
+`src/ingress/` dokunur ve her işlemi doğrusal `Ingress` yetkisini (`absview`,
+derlemede silinir) ister. Yetkiyi yalnızca kabuk tutar (`src/main.dats` açar;
+`core_runtime`, `ui_workspace/application`, `ui_workspace/workers` aşağı geçirir).
+İspatlı çekirdek yetkiyi göremez (M006): dış girdiyi ancak ingress'in kanıtlı tipe
+çevirdiği değer ya da görünür bir `Rejected` olarak alır. Geçersiz girdi
+`event=ingress ... status=rejected fallback=<ad>` logu yazar; yedek davranışın adı vardır.
+Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_path.sats`,
+`core_platform/x11.sats`) içe alan ve henüz taşınmamış dosyalar
+`tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür.
 
 **Paranoyak denetçi** (`tools/lint/ats_paranoid.py`, birim testleri
 `ats_paranoid_rules`): kapının tersine hiçbir şeyi affetmez. Kapının bütün
