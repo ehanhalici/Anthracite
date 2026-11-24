@@ -381,6 +381,8 @@ implement bufn_cstr(b) = case+ b of
 implement bufn_ptr(b) = case+ b of | @BUF(A, cap, len) => let val q = arrayptr2ptr(A) in fold@(b); q end
 implement buf_index_var(b) = ()
 implement buf_unindex_var(b) = ()
+implement buf_index_borrow(b) = ()
+implement buf_unindex_borrow(b) = ()
 
 (* Growth to a proven capacity: the result type says need <= m, so the writes
    that follow are discharged by the type checker. The policy is buf_ensure's

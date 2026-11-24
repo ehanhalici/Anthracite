@@ -12,8 +12,14 @@ macdef OT_LIGATURE_MATCH_BUDGET = 268435456
 (* Borrowed descriptors refer to an immutable parent font buffer. Owners keep
    descriptors with that buffer; no subtable bytes are cloned or globally cached. *)
 typedef OtSpan = @{offset=int,length=int}
+(* A span of l bytes at offset o; inside the first n bytes of the image it is OtSpanOf(n),
+   and a read inside it is an index the type checker proves (ot_u16n/ot_u32n), with no
+   run-time check and no absent result. *)
+typedef OtSpanAt(o:int,l:int) = @{offset=int(o),length=int(l)}
+typedef OtSpanOf(n:int) = [o,l:nat | o + l <= n] OtSpanAt(o,l)
 datatype OtChildKind = ChildMissing | ChildPresent | ChildInvalid
 typedef OtChild = @{kind=OtChildKind,span=OtSpan}
+typedef OtChildOf(n:int) = [o,l:nat | o + l <= n] @{kind=OtChildKind,span=OtSpanAt(o,l)}
 datatype OtEncoding = OtList | OtRanges
 datatype OtErrorReason = OtBounds | OtFormat | OtGlyphDomain | OtOrder | OtCoverageIndex | OtPadding
   | OtReference | OtUnsupported | OtCapacity

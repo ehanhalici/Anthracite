@@ -14,3 +14,18 @@ fun ot_error(reason: OtErrorReason,span: OtSpan): OtError
 fun ot_u32(b: !Buf,span: OtSpan,relative: int): [r:int | r >= ~1; r <= 2147483647] int(r)
 fun ot_optional_child(parent: OtSpan,relative: int,floor: int): OtChild
 fun ot_child_valid(child: OtChild): bool
+(* Proven readers of a span inside the image: the relative offset is a static fact of the
+   span, so a read has no run-time check. ot_u32n answers ~1 only for a word with its top
+   bit set, outside the supported 31-bit domain. *)
+fun ot_u16n{n,o,l,r:nat | o + l <= n; r + 2 <= l}(b: !BufN(n),span: OtSpanAt(o,l),relative: int(r)): [v:nat | v <= 65535] int(v)
+fun ot_u32n{n,o,l,r:nat | o + l <= n; r + 4 <= l}(b: !BufN(n),span: OtSpanAt(o,l),relative: int(r)): [v:int | v >= ~1; v <= 2147483647] int(v)
+fun ot_range_n{n,o,l,i:nat | o + l <= n; 4 + 6*i + 6 <= l}(b: !BufN(n),span: OtSpanAt(o,l),index: int(i)): @{first=natLte(65535),last=natLte(65535),value=natLte(65535)}
+(* The span lies inside the first m bytes: one comparison per bound, the facts are the result's. *)
+fun ot_span_in{m:nat}{o,l:int}(m: int(m),span: OtSpanAt(o,l)): bool(o >= 0 && l >= 0 && o <= m && l <= m - o)
+(* A plain span (a public face's argument, a stored descriptor) as its indexed form; the
+   lift carries no fact, ot_span_in establishes the bounds. *)
+fun ot_span_lift(span: OtSpan): [o,l:int] OtSpanAt(o,l)
+(* The child at relative offset r of a span: the rest of the span from r. A child at 0 is
+   missing, one below floor or at/after the end invalid (both with the empty span). *)
+fun ot_child_n{n,o,l:nat | o + l <= n}{f:int}(parent: OtSpanAt(o,l),relative: natLte(65535),floor: int(f)): OtChildOf(n)
+fun ot_midpoint{lo,hi:nat | lo < hi}(lo: int(lo),hi: int(hi)): [m:nat | lo <= m; m < hi] int(m)

@@ -7,11 +7,22 @@ staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_glyphs.sats"
-fun valid {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,header: int,glyphs: int,i: int): bool =
-  if n = 0 then true else if ige(ot_u16(b,s,iadd(header,imul(i,2))),glyphs) then false
-  else valid(n-1,b,s,header,glyphs,iadd(i,1))
-(* A negative count is a caller's bug (callers bound it with ot_rows_fit first): the array is
-   reported invalid, visibly, never read. *)
-implement ot_glyph_array_valid(b,s,header,count,glyphs) = let val n=airlock_int(count) in
-  if n >= 0 then valid(n,b,s,header,glyphs,0)
-  else let val () = println!("event=glyph_array status=rejected reason=negative_count") in false end end
+fun valid {n,o,l,h,c,i:nat | o + l <= n; h + 2*c <= l; i <= c} .<c-i>.
+  (b: !BufN(n),s: OtSpanAt(o,l),header: int(h),count: int(c),glyphs: int,i: int(i)): bool =
+  if i >= count then true else if ige(ot_u16n(b,s,header+2*i),glyphs) then false
+  else valid(b,s,header,count,glyphs,i+1)
+implement ot_glyph_array_valid_n(b,s,header,count,glyphs) = valid(b,s,header,count,glyphs,0)
+(* The public face: a negative count, a header outside the span or rows past it are a caller's
+   bug (callers bound the rows first): the array is reported invalid, visibly, never read. *)
+fun valid_bound {n:nat} (b: !BufN(n),s0: OtSpan,header: int,count: int,glyphs: int): bool = let
+  val s=ot_span_lift(s0) val h=airlock_int(header) val c=airlock_int(count)
+in if not(ot_span_in(bufn_len(b),s)) then false
+  else if h < 0 then false else if c < 0 then let
+    val () = println!("event=glyph_array status=rejected reason=negative_count") in false end
+  else if h > s.length then false else if 2*c > s.length - h then false
+  else valid(b,s,h,c,glyphs,0) end
+implement ot_glyph_array_valid(b,s,header,count,glyphs) = let
+  val () = buf_index_borrow(b)
+  val r = valid_bound(b,s,header,count,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end

@@ -8,35 +8,54 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 
-fun list_index {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,s: OtSpan,
-  gid: int,lo: int,hi: int): int =
-  if ige(lo,hi) then ~1 else if fuel = 0 then ~1 else let
-    val mid=iadd(lo,idiv(isub(hi,lo),2))
-    val value=ot_u16(b,s,iadd(4,imul(mid,2)))
-  in if ilt(gid,value) then list_index(fuel-1,b,s,gid,lo,mid)
-    else if igt(gid,value) then list_index(fuel-1,b,s,gid,iadd(mid,1),hi)
+(* Binary search over the rows [lo, hi): the rows lie inside the span (4 + stride*count <= l),
+   so each probe is a proven read. *)
+fun list_index {n,o,l,c:nat | o + l <= n; 4 + 2*c <= l}{lo,hi:nat | lo <= hi; hi <= c} .<hi-lo>.
+  (b: !BufN(n),s: OtSpanAt(o,l),count: int(c),gid: int,lo: int(lo),hi: int(hi)): int =
+  if lo >= hi then ~1 else let
+    val mid=ot_midpoint(lo,hi)
+    val value=ot_u16n(b,s,4+2*mid)
+  in if ilt(gid,value) then list_index(b,s,count,gid,lo,mid)
+    else if igt(gid,value) then list_index(b,s,count,gid,mid+1,hi)
     else mid end
 
-fun range_index {fuel:nat} .<fuel>. (fuel: int(fuel),b: !Buf,s: OtSpan,
-  gid: int,lo: int,hi: int): int =
-  if ige(lo,hi) then ~1 else if fuel = 0 then ~1 else let
-    val mid=iadd(lo,idiv(isub(hi,lo),2))
-    val row=ot_range(b,s,mid)
-  in if ilt(gid,row.first) then range_index(fuel-1,b,s,gid,lo,mid)
-    else if igt(gid,row.last) then range_index(fuel-1,b,s,gid,iadd(mid,1),hi)
+fun range_index {n,o,l,c:nat | o + l <= n; 4 + 6*c <= l}{lo,hi:nat | lo <= hi; hi <= c} .<hi-lo>.
+  (b: !BufN(n),s: OtSpanAt(o,l),count: int(c),gid: int,lo: int(lo),hi: int(hi)): int =
+  if lo >= hi then ~1 else let
+    val mid=ot_midpoint(lo,hi)
+    val row=ot_range_n(b,s,mid)
+  in if ilt(gid,row.first) then range_index(b,s,count,gid,lo,mid)
+    else if igt(gid,row.last) then range_index(b,s,count,gid,mid+1,hi)
     else iadd(row.value,isub(gid,row.first)) end
 
-(* A validated count is a uint16 and never negative; the logged miss is defensive and never
-   reached by a validated coverage. *)
-fun index_of(b: !Buf,c: OtCoverageInfo,gid: int): int = let val n=airlock_int(c.count) in
-  if n < 0 then let val () = println!("event=coverage status=rejected reason=negative_count") in ~1 end
+(* The descriptor is bound to the image once: its span inside the bytes and its rows inside
+   its span. A validated coverage of this image always binds; one that does not is logged
+   and answers a miss, never a read outside its rows. *)
+fun unbound(): int = let
+  val () = println!("event=coverage status=rejected reason=descriptor_outside_image")
+in ~1 end
+fun index_of {n:nat} (b: !BufN(n),c: OtCoverageInfo,gid: int): int = let
+  val s=ot_span_lift(c.span) val k=airlock_int(c.count)
+in if not(ot_span_in(bufn_len(b),s)) then unbound()
+  else if k < 0 then unbound()
   else case+ c.encoding of
-  | OtList() => list_index(n+1,b,c.span,gid,0,n)
-  | OtRanges() => range_index(n+1,b,c.span,gid,0,n) end
+  | OtList() => if 4 + 2*k <= s.length then list_index(b,s,k,gid,0,k) else unbound()
+  | OtRanges() => if 4 + 6*k <= s.length then range_index(b,s,k,gid,0,k) else unbound() end
 
-implement ot_coverage_index(b,c,gid) = let val index=index_of(b,c,gid) in
-  @{found=ige(index,0),index=if ige(index,0) then index else 0} end
+fun index_result(index: int): OtIndex = @{found=ige(index,0),index=if ige(index,0) then index else 0}
+implement ot_coverage_index_n(b,c,gid) = index_result(index_of(b,c,gid))
+implement ot_coverage_index(b,c,gid) = let
+  val () = buf_index_borrow(b)
+  val index = index_of(b,c,gid)
+  val () = buf_unindex_borrow(b)
+in index_result(index) end
 (* The slot is below the total by the parse: a list slot is a probe below the count, a range slot
    is the validated running total. A slot outside it is answered as a miss, never indexed. *)
-implement ot_coverage_slot(b,c,gid) = let val index=airlock_int(index_of(b,c,gid)) in
-  if index >= 0 then (if index < c.total then OtSlotAt(index) else OtSlotMissing()) else OtSlotMissing() end
+fun slot_of {t:nat} (index: int,c: OtCoverageInfoOf(t)): OtSlotOf(t) = let val i=airlock_int(index) in
+  if i >= 0 then (if i < c.total then OtSlotAt(i) else OtSlotMissing()) else OtSlotMissing() end
+implement ot_coverage_slot_n(b,c,gid) = slot_of(index_of(b,c,gid),c)
+implement ot_coverage_slot(b,c,gid) = let
+  val () = buf_index_borrow(b)
+  val index = index_of(b,c,gid)
+  val () = buf_unindex_borrow(b)
+in slot_of(index,c) end

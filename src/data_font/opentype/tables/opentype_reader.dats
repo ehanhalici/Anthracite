@@ -28,3 +28,18 @@ implement ot_optional_child(parent,relative,floor) =
     span= @{offset=iadd(parent.offset,relative),length=isub(parent.length,relative)}}
 implement ot_child_valid(child) = case+ child.kind of
   | ChildMissing() => true | ChildPresent() => true | ChildInvalid() => false
+
+implement ot_u16n(b,s,relative) = sfnt_u16(b,s.offset+relative)
+implement ot_u32n(b,s,relative) = sfnt_u32(b,s.offset+relative)
+implement ot_range_n(b,s,index) = let val at=4+6*index in
+  @{first=ot_u16n(b,s,at),last=ot_u16n(b,s,at+2),value=ot_u16n(b,s,at+4)} end
+implement ot_span_in(m,s) =
+  if s.offset >= 0 then (if s.length >= 0 then (if s.offset <= m then s.length <= m - s.offset else false)
+    else false) else false
+implement ot_span_lift(s) = let val o=airlock_int(s.offset) val l=airlock_int(s.length) in @{offset=o,length=l} end
+implement ot_child_n(parent,relative,floor) =
+  if relative = 0 then @{kind=ChildMissing(),span= @{offset=0,length=0}}
+  else if relative < floor then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
+  else if relative >= parent.length then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
+  else @{kind=ChildPresent(),span= @{offset=parent.offset+relative,length=parent.length-relative}}
+implement ot_midpoint(lo,hi) = lo + half(hi - lo)

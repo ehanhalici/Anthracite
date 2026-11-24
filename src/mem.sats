@@ -66,6 +66,10 @@ fun bufn_ptr{n:nat}(b: !BufN(n)): ptr
    holds &Buf can use proven indices for a scope: no copy, no allocation. *)
 fun buf_index_var(b: &Buf >> BufN(n)): #[n:nat] void
 fun buf_unindex_var{n:nat}(b: &BufN(n) >> Buf): void
+(* The same switch on a borrowed owner (a !Buf argument): a function that borrows the
+   buffer indexes it for a scope and hands it back as it got it. *)
+fun buf_index_borrow(b: !Buf >> BufN(n)): #[n:nat] void
+fun buf_unindex_borrow{n:nat}(b: !BufN(n) >> Buf): void
 (* Grow an indexed owner so that need <= its new capacity m (never below the
    old one); the length and the bytes are kept. *)
 fun bufn_reserve{n,k:nat}(b: &BufN(n) >> BufN(m), need: int(k)): #[m:nat | k <= m; n <= m] void
