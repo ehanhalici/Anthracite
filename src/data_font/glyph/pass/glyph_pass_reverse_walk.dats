@@ -5,7 +5,7 @@ fun apply{n:nat}(s: !GlyphStorage(n),node: GlyphNode(n),r: GlyphReverseMatch): i
     val core=glyph_storage_core(s,node)
     val ()=glyph_storage_set_core(s,node,glyph_run_new_glyph(core,r.glyph))
   in 1 end
-fun walk{nb:nat}{n,f:nat} .<f>. (left: int(f),b: !BufN(nb),t: !OtReverseLookup,m: !GlyphMetadata,
+fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (left: int(f),b: !BufN(nb),t: !OtReverseLookup,m: !GlyphMetadataOf(gm),
   s: !GlyphStorage(n),meta: GlyphRunMeta,selection: GlyphSelection,w: !GlyphContextWindow,
   remaining: &int >> int,node: GlyphLink(n),visited: int,matches: int): GlyphReverseCount =
   if left = 0 then (if node < 0 then @{status=GlyphPassApplied(),visited=visited,matches=matches}

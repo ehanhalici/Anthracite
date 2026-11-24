@@ -1,8 +1,12 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
+fun glyph_substitution_lookup_budget_t_bound{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,options: GlyphSubstitutionOptions,remaining: &int >> int): GlyphPassResult(1) = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = m
+in if glyph_metadata_image(inner_) = len_ then glyph_substitution_lookup_budget(b,g,inner_,run,lookup,options,remaining)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_substitution_lookup_budget(b,g,h_,run,lookup,options,remaining) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_substitution_lookup_budget_t(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,options: GlyphSubstitutionOptions,remaining: &int >> int): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
-  val r = glyph_substitution_lookup_budget(b,g,m,run,lookup,options,remaining)
+  val r = glyph_substitution_lookup_budget_t_bound(b,g,m,run,lookup,options,remaining)
   val () = buf_unindex_borrow(b)
 in r end
 fun check(m: !GlyphMetadata,quota: int): Nat = let var errors: Nat=0 and remaining: int=quota

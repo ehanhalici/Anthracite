@@ -22,9 +22,13 @@ fun ot_position_lookup_parse_t(b: !Buf,span: OtSpan,glyphs: int) : OtPositionLoo
   val r = ot_position_lookup_parse(b,span,glyphs)
   val () = buf_unindex_borrow(b)
 in r end
+fun glyph_position_lookup_t_bound{nb:nat}(b: !BufN(nb),lookup: !OtPositionLookup,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
+in if glyph_metadata_image(inner_) = len_ then glyph_position_lookup(b,lookup,inner_,positioned,selection,direction)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_position_lookup(b,lookup,h_,positioned,selection,direction) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_position_lookup_t(b: !Buf,lookup: !OtPositionLookup,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
-  val r = glyph_position_lookup(b,lookup,metadata,positioned,selection,direction)
+  val r = glyph_position_lookup_t_bound(b,lookup,metadata,positioned,selection,direction)
   val () = buf_unindex_borrow(b)
 in r end
 fun cached_position_test_failed(): OtPositionLookup = anth_die_box()

@@ -1,7 +1,7 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
 (* Every step spends at least one unit of remaining, so the budget is the measure:
    left starts at it and reaching zero is the same capacity fault. *)
-fun walk{nb:nat}{n:nat} .<n>. (left: int(n),b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,
+fun walk{nb:nat}{n:nat}{gm:nat | gm <= nb} .<n>. (left: int(n),b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadataOf(gm),
   run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
   depth: int,generation: &int >> int,remaining: &int >> int): GlyphSubstitutionEvent =
   if left = 0 then glyph_substitution_event_fault(GlyphPassCapacity())

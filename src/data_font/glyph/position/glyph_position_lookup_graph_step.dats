@@ -1,11 +1,11 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
-fun entry{nb:nat}{n:nat}(b: !BufN(nb),e: !OtPositionGraphEntry,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun entry{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),e: !OtPositionGraphEntry,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,node: GlyphNode(n),
   parents: !GlyphPositionParents(n),w: !GlyphContextWindow,remaining: &int >> _): GlyphPositionLookupGraphStep = case+ e of
   | PositionGraphVacant() => glyph_position_lookup_graph_failed(PositionReference(),~1)
   | PositionGraphDirect(t) => glyph_position_lookup_graph_completed(glyph_position_lookup_graph_direct(b,t,m,s,meta,scale,c,selection,d,node,parents,remaining))
   | PositionGraphContext(h,t) => glyph_position_lookup_graph_context(b,e,m,s,meta,selection,node,w,remaining)
-fun applied{nb:nat}{n:nat}(b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun applied{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,l: int,node: GlyphNode(n),
   parents: !GlyphPositionParents(n),w: !GlyphContextWindow,remaining: &int >> _): GlyphPositionLookupGraphStep = let
   val+ OtPositionGraph(font,glyphs,limits,entries)=g val+ OtPositionGraphEntries(pf,gc | rows,count,filled)=entries

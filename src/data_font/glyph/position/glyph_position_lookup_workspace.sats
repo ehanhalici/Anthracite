@@ -9,9 +9,9 @@ staload "data_font/glyph/position/glyph_position_lookup_graph_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace_types.sats"
 fun glyph_position_lookup_workspace_make{n:nat}(count: int(n),used: int,lookups: int,capacity: GlyphPositionLookupGraphCapacity): GlyphPositionLookupWorkspace(n)
 fun glyph_position_lookup_workspace_dispose{n:nat}(workspace: GlyphPositionLookupWorkspace(n)): void
-fun glyph_position_lookup_workspace_prepare{nb:nat}{n:nat}(b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),
+fun glyph_position_lookup_workspace_prepare{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
   meta: GlyphRunMeta,selection: GlyphSelection,workspace: !GlyphPositionLookupWorkspace(n)): GlyphPositionStatus
-fun glyph_position_lookup_workspace_walk{nb:nat}{n:nat}(b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),
+fun glyph_position_lookup_workspace_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
   meta: GlyphRunMeta,scale: GlyphScale,selection: GlyphSelection,d: GlyphPositionDirection,lookup: int,w: !GlyphContextWindow,
   workspace: !GlyphPositionLookupWorkspace(n),remaining: &int >> int,matches: &int >> int): GlyphPositionStatus
 fun glyph_position_lookup_workspace_commit{n:nat}(workspace: !GlyphPositionLookupWorkspace(n),s: !GlyphStorage(n)): void

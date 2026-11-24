@@ -18,7 +18,7 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/glyph/core/glyph_neighbor_types.sats"
 staload "data_font/glyph/core/glyph_neighbor_work.sats"
-fun selected{nb:nat}{n:nat}(b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStorage(n),o: GlyphWindowSelection,node: GlyphNode(n)): GlyphWindowStatus = let
+fun selected{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),o: GlyphWindowSelection,node: GlyphNode(n)): GlyphWindowStatus = let
   val core=glyph_storage_core(s,node)
 in if not(glyph_pass_selected(o.selection,core.mask)) orelse not(glyph_metadata_allows_core(b,m,o.flags,o.set,core))
   then WindowSkipped() else WindowReady() end

@@ -22,6 +22,23 @@ staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_header.sats"
 staload "data_font/opentype/definition/gdef_classes.sats"
 staload "data_font/opentype/definition/gdef_marks.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
+fun marks_bound{n:nat}(b: !BufN(n),h: GdefHeaderInfo,glyphs: int): GdefMarksRead =
+  case+ gdef_header_bind{n}(b,h) of
+  | ~None_vt() => GdefMarksRejected(ot_error(OtBounds(),h.span))
+  | ~Some_vt(bound) => gdef_marks_parse_n(b,bound,glyphs)
+fun gdef_marks_parse_t(b: !Buf,h: GdefHeaderInfo,glyphs: int): GdefMarksRead = let
+  val () = buf_index_borrow(b)
+  val r = marks_bound(b,h,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun contains_bound{nb:nat}(b: !BufN(nb),sets: !GdefMarkSets,index: int,gid: int): bool = let val len=bufn_len(b) in
+  if gdef_mark_image(sets) = len then gdef_mark_contains_n(b,sets,index,gid) else false end
+fun gdef_mark_contains_t(b: !Buf,sets: !GdefMarkSets,index: int,gid: int): bool = let
+  val () = buf_index_borrow(b)
+  val r = contains_bound(b,sets,index,gid)
+  val () = buf_unindex_borrow(b)
+in r end
 fun ot_language_default_t(b: !Buf,script: OtChild) : OtChild = let
   val () = buf_index_borrow(b)
   val r = ot_language_default(b,script)
@@ -70,7 +87,7 @@ fun tables(b: !Buf,info: SfntInfo,caps: OtGdefCapabilities,font: LayoutTestFont)
   table(b,info,TableGsub(),OtSubstitution(),caps,font)+
   table(b,info,TableGpos(),OtPositioning(),caps,font)
 fun marks(b: !Buf,info: SfntInfo,h: GdefHeaderInfo,c: GdefClassMetadata,font: LayoutTestFont): Nat =
-  case+ gdef_marks_parse(b,h,info.glyphs) of
+  case+ gdef_marks_parse_t(b,h,info.glyphs) of
   | ~GdefMarksRejected(e) => 1 | ~GdefMarksAccepted(sets) => let
     val caps= @{classes=c.defined,attachments=c.attachmentDefined,markSets=gdef_mark_set_count(sets)}
     val errors: Nat =tables(b,info,caps,font)

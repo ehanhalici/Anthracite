@@ -1,6 +1,6 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 (* Every step spends one unit of remaining: the budget is the measure. *)
-fun walk{nb:nat}{n,f:nat} .<f>. (left: int(f),b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (left: int(f),b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,
   parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,
   depth: int,remaining: &int >> _): GlyphPairStep =

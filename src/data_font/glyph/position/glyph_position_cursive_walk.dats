@@ -24,7 +24,7 @@ fun linked{nb:nat}{n:nat}(b: !BufN(nb),t: !GposCursive,s: !GlyphStorage(n),meta:
   case+ glyph_storage_node(s,first) of
   | ~GlyphNodeAbsent() => @{status=PositionReference(),matched=false}
   | ~GlyphNodeAt(at) => glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,at,second)
-fun candidate{nb:nat}{n:nat}(b: !BufN(nb),t: !GposCursive,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposCursive,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,
   c: !GlyphPositionCache(n),node: GlyphNode(n),core: GlyphCore): GlyphCursiveStep =
   if not(glyph_position_eligible(b,metadata,f,set,selection,core)) then @{status=PositionReady(),matched=false} else let
@@ -33,7 +33,7 @@ fun candidate{nb:nat}{n:nat}(b: !BufN(nb),t: !GposCursive,metadata: !GlyphMetada
     then linked(b,t,s,meta,scale,c,f,d,v.node,node) else @{status=PositionReady(),matched=false}
     | NeighborEnd() => @{status=PositionReady(),matched=false} | NeighborNode() => @{status=PositionReference(),matched=false}
     | NeighborDomain() => @{status=PositionDomain(),matched=false} | NeighborReference() => @{status=PositionReference(),matched=false} end
-fun walk{nb:nat}{n,k:nat} .<k>. (left: int(k),b: !BufN(nb),t: !GposCursive,metadata: !GlyphMetadata,s: !GlyphStorage(n),
+fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t: !GposCursive,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
   meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,
   c: !GlyphPositionCache(n),node: GlyphLink(n),matches: &int >> _): GlyphPositionStatus =
   if node < 0 then PositionReady() else if left = 0 then PositionReference()

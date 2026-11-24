@@ -7,5 +7,5 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
    first-subtable priority. Font metadata, lookup and bytes must share the same
    immutable parent font. Domain/reference/work-capacity failures are detected
    before mutation. This does not schedule script stages or contextual lookups. *)
-fun glyph_pass_lookup{nb:nat}(b: !BufN(nb),lookup: !OtSingleLookup,metadata: !GlyphMetadata,
+fun glyph_pass_lookup{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),lookup: !OtSingleLookup,metadata: !GlyphMetadataOf(gm),
   run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1)

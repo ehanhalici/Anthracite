@@ -25,9 +25,13 @@ fun glyph_metadata_parse_t(b: !Buf,gdef: OtChild,font: int,glyphs: int) : GlyphM
   val r = glyph_metadata_parse(b,gdef,font,glyphs)
   val () = buf_unindex_borrow(b)
 in r end
+fun glyph_pass_ligature_t_bound{nb:nat}(b: !BufN(nb),t: !GsubLigatures,metadata: !GlyphMetadata,run: GlyphRun(1),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPassResult(1) = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
+in if glyph_metadata_image(inner_) = len_ then glyph_pass_ligature(b,t,inner_,run,flags,set,selection)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_pass_ligature(b,t,h_,run,flags,set,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_pass_ligature_t(b: !Buf,t: !GsubLigatures,metadata: !GlyphMetadata,run: GlyphRun(1),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
-  val r = glyph_pass_ligature(b,t,metadata,run,flags,set,selection)
+  val r = glyph_pass_ligature_t_bound(b,t,metadata,run,flags,set,selection)
   val () = buf_unindex_borrow(b)
 in r end
 fun stamped{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let

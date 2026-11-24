@@ -17,14 +17,14 @@ fun glyph_substitution_scalar{nb:nat}(b: !BufN(nb),entry: !OtSubstitutionGraphEn
   options: GlyphSubstitutionOptions,node: int): GlyphSubstitutionStep
 fun glyph_substitution_multiple{nb:nat}(b: !BufN(nb),entry: !OtSubstitutionGraphEntry,run: &GlyphRun(1) >> GlyphRun(1),
   node: int,output: &Buf >> Buf,maximum: int,remaining: &int >> int): GlyphSubstitutionStep
-fun glyph_substitution_ligature{nb:nat}{c,d:nat}(b: !BufN(nb),entry: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
+fun glyph_substitution_ligature{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),entry: !OtSubstitutionGraphEntry,m: !GlyphMetadataOf(gm),run: &GlyphRun(1) >> GlyphRun(1),
   options: GlyphSubstitutionOptions,node: int,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),remaining: &int >> int): GlyphSubstitutionStep
-fun glyph_substitution_reverse{nb:nat}(b: !BufN(nb),entry: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: !GlyphRun(1),
+fun glyph_substitution_reverse{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),entry: !OtSubstitutionGraphEntry,m: !GlyphMetadataOf(gm),run: !GlyphRun(1),
   options: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,remaining: &int >> int): GlyphSubstitutionStep
-fun glyph_substitution_context{nb:nat}(b: !BufN(nb),entry: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: !GlyphRun(1),
+fun glyph_substitution_context{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),entry: !OtSubstitutionGraphEntry,m: !GlyphMetadataOf(gm),run: !GlyphRun(1),
   options: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
   remaining: &int >> int): GlyphSubstitutionStep
-fun glyph_substitution_step{nb:nat}{c,d:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
+fun glyph_substitution_step{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadataOf(gm),run: &GlyphRun(1) >> GlyphRun(1),
   options: GlyphSubstitutionOptions,lookup: int,node: int,w: !GlyphContextWindow,
   arena: &GlyphContextArena >> GlyphContextArena,output: &Buf >> Buf,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),maximum: int,
   remaining: &int >> int): GlyphSubstitutionStep

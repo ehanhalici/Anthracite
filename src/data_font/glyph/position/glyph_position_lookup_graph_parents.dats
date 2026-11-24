@@ -1,6 +1,6 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 fun pick{n:nat}(keep: bool,at: GlyphNode(n),previous: GlyphLink(n)): GlyphLink(n) = if keep then at else previous
-fun walk{n,r:nat} .<r>. (left: int(r),m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun walk{n,r:nat}{gm:nat} .<r>. (left: int(r),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   selection: GlyphSelection,parents: !GlyphPositionParents(n),node: GlyphLink(n),previous: GlyphLink(n)): GlyphPositionStatus =
   if node < 0 then PositionReady() else if left = 0 then PositionReference()
   else case+ glyph_run_live(s,meta,node) of

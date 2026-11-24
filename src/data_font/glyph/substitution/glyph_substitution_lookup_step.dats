@@ -1,7 +1,7 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 fun present(kind: GlyphViewKind): bool = case+ kind of | GlyphPresent() => true | GlyphMissing() => false
-fun dispatch{nb:nat}{c,d:nat}(b: !BufN(nb),e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
+fun dispatch{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),e: !OtSubstitutionGraphEntry,m: !GlyphMetadataOf(gm),run: &GlyphRun(1) >> GlyphRun(1),
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
   output: &Buf >> Buf,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = case+ e of
   | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
@@ -11,7 +11,7 @@ fun dispatch{nb:nat}{c,d:nat}(b: !BufN(nb),e: !OtSubstitutionGraphEntry,m: !Glyp
   | SubstitutionGraphLigature(h,t) => glyph_substitution_ligature(b,e,m,run,o,node,glyphs,nodes,weights,remaining)
   | SubstitutionGraphReverse(h,t) => glyph_substitution_reverse(b,e,m,run,o,node,w,remaining)
   | SubstitutionGraphContext(h,t) => glyph_substitution_context(b,e,m,run,o,node,w,arena,remaining)
-fun selected{nb:nat}{c,d:nat}(b: !BufN(nb),e: !OtSubstitutionGraphEntry,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
+fun selected{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),e: !OtSubstitutionGraphEntry,m: !GlyphMetadataOf(gm),run: &GlyphRun(1) >> GlyphRun(1),
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
   output: &Buf >> Buf,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = let
   val info=glyph_substitution_entry_info(e) and current=glyph_run_query(run,node) val h=info.header

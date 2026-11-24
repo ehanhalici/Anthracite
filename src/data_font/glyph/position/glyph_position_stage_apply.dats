@@ -4,7 +4,7 @@ staload "data_font/glyph/position/glyph_position_lookup_workspace.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
 staload "data_font/glyph/position/glyph_position_stage_work.sats"
 staload "data_font/glyph/position/glyph_position_stage.sats"
-fun execute{nb:nat}(b: !BufN(nb),stage: !GlyphPositionStage,m: !GlyphMetadata,p: GlyphPositioned(0),d: GlyphPositionDirection,
+fun execute{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),stage: !GlyphPositionStage,m: !GlyphMetadataOf(gm),p: GlyphPositioned(0),d: GlyphPositionDirection,
   w: !GlyphContextWindow,capacity: GlyphPositionLookupGraphCapacity): GlyphPositionStageResult = let
   val+ ~PositionAccumulating(run,scale)=p val+ ~GlyphRun(phase,meta,s)=run
   val+ GlyphPositionStage(g,ids,selection,count)=stage
@@ -18,14 +18,14 @@ fun execute{nb:nat}(b: !BufN(nb),stage: !GlyphPositionStage,m: !GlyphMetadata,p:
   val ()=glyph_position_lookup_workspace_dispose(workspace)
 in PositionStageResult(PositionAccumulating(GlyphRun(phase,meta,s),scale),status,
   if glyph_position_ready(status) then applied else 0,if glyph_position_ready(status) then matches else 0) end
-fun allocated{nb:nat}(b: !BufN(nb),stage: !GlyphPositionStage,m: !GlyphMetadata,p: GlyphPositioned(0),d: GlyphPositionDirection,
+fun allocated{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),stage: !GlyphPositionStage,m: !GlyphMetadataOf(gm),p: GlyphPositioned(0),d: GlyphPositionDirection,
   capacity: GlyphPositionLookupGraphCapacity): GlyphPositionStageResult = let
   val+ GlyphPositionStage(g,ids,selection,count)=stage val+ OtPositionGraph(font,glyphs,limits,entries)=g
 in case+ glyph_window_make(limits) of
   | ~WindowRejected(status) => PositionStageResult(p,glyph_position_lookup_graph_window_status(status),0,0)
   | ~WindowAllocated(w) => let val result=execute(b,stage,m,p,d,w,capacity)
     val ()=glyph_window_dispose(w) in result end end
-fun checked{nb:nat}(b: !BufN(nb),stage: !GlyphPositionStage,m: !GlyphMetadata,p: GlyphPositioned(0),d: GlyphPositionDirection): GlyphPositionStageResult = let
+fun checked{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),stage: !GlyphPositionStage,m: !GlyphMetadataOf(gm),p: GlyphPositioned(0),d: GlyphPositionDirection): GlyphPositionStageResult = let
   val+ PositionAccumulating(run,scale)=p val+ GlyphPositionStage(g,ids,selection,count)=stage
   val+ OtPositionGraph(font,glyphs,limits,entries)=g val+ OtPositionGraphEntries(pf,gc | rows,total,filled)=entries
   val capacity=glyph_position_lookup_graph_capacity(total,glyph_run_meta(run),limits)

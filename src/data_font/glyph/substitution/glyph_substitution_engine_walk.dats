@@ -1,6 +1,6 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
 fun invariant(): GlyphSubstitutionCounts = @{status=GlyphPassReference(),visited=0,matches=0}
-fun walk{nb:nat}{n:nat} .<n>. (left: int(n),b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,
+fun walk{nb:nat}{n:nat}{gm:nat | gm <= nb} .<n>. (left: int(n),b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadataOf(gm),
   run: &GlyphRun(1) >> GlyphRun(1),lookup: int,o: GlyphSubstitutionOptions,w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
   d: GlyphSubstitutionTraversal,node: int,generation: &int >> int,remaining: &int >> int,
   visited: int,matches: int): GlyphSubstitutionCounts =

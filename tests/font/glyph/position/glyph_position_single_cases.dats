@@ -21,9 +21,13 @@ fun gpos_single_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GposSingleRead = let
   val r = gpos_single_parse(b,span,glyphs)
   val () = buf_unindex_borrow(b)
 in r end
+fun glyph_position_single_t_bound{nb:nat}(b: !BufN(nb),table: !GposSingle,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
+in if glyph_metadata_image(inner_) = len_ then glyph_position_single(b,table,inner_,positioned,flags,set,selection)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_position_single(b,table,h_,positioned,flags,set,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_position_single_t(b: !Buf,table: !GposSingle,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
-  val r = glyph_position_single(b,table,metadata,positioned,flags,set,selection)
+  val r = glyph_position_single_t_bound(b,table,metadata,positioned,flags,set,selection)
   val () = buf_unindex_borrow(b)
 in r end
 fun single_position_test_failed(): GposSingle = anth_die_box()

@@ -22,9 +22,13 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
+fun glyph_pass_multiple_t_bound{nb:nat}(b: !BufN(nb),lookup: !OtSequenceLookup(2),metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
+in if glyph_metadata_image(inner_) = len_ then glyph_pass_multiple(b,lookup,inner_,run,selection)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_pass_multiple(b,lookup,h_,run,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_pass_multiple_t(b: !Buf,lookup: !OtSequenceLookup(2),metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
-  val r = glyph_pass_multiple(b,lookup,metadata,run,selection)
+  val r = glyph_pass_multiple_t_bound(b,lookup,metadata,run,selection)
   val () = buf_unindex_borrow(b)
 in r end
 fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),node: int,previous: int,i: int,acc: Nat): Nat =

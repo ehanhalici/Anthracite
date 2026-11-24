@@ -18,7 +18,7 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-fun selected_prefix{nb:nat}{n:nat}(b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
+fun selected_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
   first: GlyphNode(n),node: GlyphNode(n),count: int,input: int,remaining: &int >> _): GlyphWindowRows =
   if ine(input,count) then @{status=WindowReady(),count=count,input=input} else let val core=glyph_storage_core(s,node) in
     if not(glyph_pass_selected(o.selection,core.mask)) then @{status=WindowReady(),count=count,input=input}
@@ -26,11 +26,11 @@ fun selected_prefix{nb:nat}{n:nat}(b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStora
       | LigatureCompatible() => @{status=WindowReady(),count=count,input=iadd(input,1)}
       | LigatureIncompatible() => @{status=WindowReady(),count=count,input=input}
       | LigatureAffinityCapacity() => @{status=WindowCapacity(),count=0,input=0} end
-fun input_prefix{nb:nat}{n:nat}(b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
+fun input_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
   first: GlyphNode(n),node: GlyphNode(n),maximum: int,count: int,input: int,remaining: &int >> _): GlyphWindowRows =
   if ige(count,maximum) then @{status=WindowReady(),count=count,input=input}
   else selected_prefix(b,m,s,meta,o,first,node,count,input,remaining)
-fun walk{nb:nat}{n,k,c,s,j:nat} .<k>. (left: int(k),b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
+fun walk{nb:nat}{n,k,c,s,j:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
   first: GlyphNode(n),node: GlyphLink(n),maximum: int,inputMaximum: int,start: int(s),glyphs: !BufN(c),nodes: !BufN(c),count: int(j),input: int,remaining: &int >> _): GlyphWindowRows =
   if node < 0 then @{status=WindowReady(),count=count,input=input}
   else if ige(count,maximum) then @{status=WindowReady(),count=count,input=input}

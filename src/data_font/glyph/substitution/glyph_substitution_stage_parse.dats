@@ -11,7 +11,7 @@ fun selected{k,m:nat}(t: !OtLayoutTable(1,0),plan: !OtStagePlan(1,k,m),g: OtSubs
 in if valid then SubStageAccepted(GlyphSubstitutionStage(g,ids,options,count)) else let
   val ()=bufn_free(ids) and ()=ot_substitution_graph_dispose(g)
 in SubStageRejected(ot_error(OtReference(),info.span)) end end
-implement glyph_substitution_stage_parse(b,t,plan,m,options) = let val info=glyph_metadata_info(m)
+implement glyph_substitution_stage_parse(b,t,plan,m,options) = let val info=glyph_metadata_info_of(m)
 in case+ ot_substitution_graph_parse(b,t,info.font,info.glyphs) of
   | ~SubstitutionGraphRejected(e) => SubStageRejected(e)
   | ~SubstitutionGraphAccepted(g) => selected(t,plan,g,options) end

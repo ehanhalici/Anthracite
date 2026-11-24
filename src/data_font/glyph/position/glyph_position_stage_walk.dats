@@ -3,8 +3,8 @@ staload "data_font/glyph/position/glyph_position_lookup_workspace_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
 staload "data_font/glyph/position/glyph_position_stage_work.sats"
-fun walk{nb:nat}{n,f,c,q,i:nat | 4*q <= c; i+f <= q} .<f>. (left: int(f),b: !BufN(nb),g: !OtPositionGraph,ids: !BufN(c),count: int(q),selection: GlyphSelection,index: int(i),
-  m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,d: GlyphPositionDirection,w: !GlyphContextWindow,
+fun walk{nb:nat}{n,f,c,q,i:nat | 4*q <= c; i+f <= q}{gm:nat | gm <= nb} .<f>. (left: int(f),b: !BufN(nb),g: !OtPositionGraph,ids: !BufN(c),count: int(q),selection: GlyphSelection,index: int(i),
+  m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,d: GlyphPositionDirection,w: !GlyphContextWindow,
   workspace: !GlyphPositionLookupWorkspace(n),remaining: &int >> int,applied: &int >> int,matches: &int >> int): GlyphPositionStatus =
   if left = 0 then PositionReady() else let
     val status=glyph_position_lookup_workspace_walk(b,g,m,s,meta,scale,selection,d,bufn_get32(ids,index),w,workspace,remaining,matches)

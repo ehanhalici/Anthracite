@@ -35,7 +35,7 @@ implement glyph_ligature_apply(b,t,maximum,m,phase,meta,s,f,set,selection) = let
   val ()=bufn_free(glyphs) and ()=bufn_free(nodes) and ()=bufn_free(weights)
 in commit(phase,s,scratch,meta,updated,status,visited,matches) end
 implement glyph_ligature_check(m,meta,glyphs,f,set,count) = let
-  val props=glyph_metadata_info(m)
+  val props=glyph_metadata_info_of(m)
   val status=glyph_pass_domain_check(meta,m,glyphs,f,set,count)
 in case+ status of | GlyphPassApplied() => if props.classes then status else GlyphPassReference()
   | GlyphPassDomain() => status | GlyphPassReference() => status | GlyphPassCapacity() => status end

@@ -23,14 +23,14 @@ fun check(meta: GlyphRunMeta,core: GlyphCore,v: GsubSequenceView,added: int): Gl
   else if igt(v.count,1) andalso not(association(core)) then GlyphPassReference()
   else if not(glyph_storage_capacity(iadd(meta.used,iadd(added,isub(v.count,1))))) then GlyphPassCapacity()
   else GlyphPassApplied()
-fun chosen{nb:nat}(b: !BufN(nb),t: !OtSequenceLookup(2),m: !GlyphMetadata,h: OtLookupInfo(1),
+fun chosen{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtSequenceLookup(2),m: !GlyphMetadataOf(gm),h: OtLookupInfo(1),
   selection: GlyphSelection,core: GlyphCore): GsubSequenceView =
   if glyph_pass_sequence_eligible(b,m,h,selection,core) then ot_multiple_lookup_query_n(b,t,core.glyph)
   else @{matched=false,span= @{offset=0,length=0},count=0}
 fun rejected{n,i:nat}(plan: GlyphExpansionPlan(n,i),status: GlyphPassStatus): GlyphExpansionRead = let
   val ()=glyph_expansion_dispose(plan)
 in ExpansionRejected(status) end
-fun read{nb:nat}{n,i,c:nat | i <= c} .<c-i>. (b: !BufN(nb),t: !OtSequenceLookup(2),m: !GlyphMetadata,s: !GlyphStorage(n),
+fun read{nb:nat}{n,i,c:nat | i <= c}{gm:nat | gm <= nb} .<c-i>. (b: !BufN(nb),t: !OtSequenceLookup(2),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
   meta: GlyphRunMeta,h: OtLookupInfo(1),selection: GlyphSelection,plan: GlyphExpansionPlan(c,i),node: GlyphLink(n)): GlyphExpansionRead = let
   val+ GlyphExpansionPlan(rows,count,filled,added,matches)=plan
 in if filled = count then (if node < 0 then ExpansionAccepted(plan)

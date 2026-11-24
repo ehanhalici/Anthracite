@@ -5,5 +5,5 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 (* One complete cached lookup, with first-matching-subtable priority and
    PairPos continuation. All changes are committed together or rolled back. *)
-fun glyph_position_lookup{nb:nat}(b: !BufN(nb),lookup: !OtPositionLookup,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),
+fun glyph_position_lookup{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),lookup: !OtPositionLookup,metadata: !GlyphMetadataOf(gm),positioned: GlyphPositioned(0),
   selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult

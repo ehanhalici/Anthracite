@@ -17,7 +17,7 @@ fun selected{k,m:nat}(t: !OtLayoutTable(2,0),p: !OtStagePlan(2,k,m),g: OtPositio
 in if valid then PositionStageAccepted(GlyphPositionStage(g,ids,selection,count)) else let
   val ()=bufn_free(ids) and ()=ot_position_graph_dispose(g)
 in PositionStageRejected(ot_error(OtReference(),info.span)) end end
-implement glyph_position_stage_parse(b,t,p,m,selection) = let val info=glyph_metadata_info(m)
+implement glyph_position_stage_parse(b,t,p,m,selection) = let val info=glyph_metadata_info_of(m)
 in case+ ot_position_graph_parse(b,t,info.font,info.glyphs) of
   | ~PositionGraphRejected(e) => PositionStageRejected(e)
   | ~PositionGraphAccepted(g) => selected(t,p,g,selection) end

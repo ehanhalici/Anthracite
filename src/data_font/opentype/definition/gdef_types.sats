@@ -11,6 +11,12 @@ typedef GdefHeaderInfoOf(n:int) = @{span=OtSpan,version=GdefVersion,classes=OtCh
 datavtype GdefHeaderReadOf(n:int) = GdefHeaderAcceptedOf(n) of GdefHeaderInfoOf(n) | GdefHeaderRejectedOf(n) of OtError
 typedef GdefClassMetadata = @{classes=OtClassInfo,attachment=OtClassInfo,defined=bool,attachmentDefined=bool}
 datavtype GdefClassRead = GdefClassAccepted of GdefClassMetadata | GdefClassRejected of OtError
-(* Mark-set descriptors: five words per set; the table capacity c covers n sets. *)
-datavtype GdefMarkSets = GdefNoMarks | {c,n:nat | 20*n <= c} GdefMarkSets of (BufN(c),int(n))
+(* Mark-set descriptors bound to the first m bytes of the image once, at ingestion: one bound coverage per
+   set, so a query of a set is a proven read. The table is absent (NoMarks), present with no set
+   (EmptyMarks) or holds c > 0 sets. The image length m travels with it for the one comparison that
+   re-binds it to the bytes it is read with. *)
+datavtype GdefMarkSetsOf(int) = {m:nat} GdefNoMarks(m) of int(m)
+  | {m:nat} GdefEmptyMarks(m) of int(m)
+  | {m,c:nat | c > 0}{l:addr} GdefMarkSets(m) of (arrayptr(OtCoverageBound(m),l,c),int(c),int(m))
+vtypedef GdefMarkSets = [m:nat] GdefMarkSetsOf(m)
 datavtype GdefMarksRead = GdefMarksAccepted of GdefMarkSets | GdefMarksRejected of OtError

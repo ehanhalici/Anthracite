@@ -1,8 +1,12 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
 #include "support/test_errors.hats"
+fun glyph_metadata_allows_core_t_bound{nb:nat}(b: !BufN(nb),metadata: !GlyphMetadata,flags: OtLookupFlags,set: int,core: GlyphCore): bool = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
+in if glyph_metadata_image(inner_) = len_ then glyph_metadata_allows_core(b,inner_,flags,set,core)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_metadata_allows_core(b,h_,flags,set,core) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_metadata_allows_core_t(b: !Buf,metadata: !GlyphMetadata,flags: OtLookupFlags,set: int,core: GlyphCore): bool = let
   val () = buf_index_borrow(b)
-  val r = glyph_metadata_allows_core(b,metadata,flags,set,core)
+  val r = glyph_metadata_allows_core_t_bound(b,metadata,flags,set,core)
   val () = buf_unindex_borrow(b)
 in r end
 fun kind_code_of(k: GdefGlyphKind): int = case+ k of | GlyphBase() => 1 | GlyphMark() => 2

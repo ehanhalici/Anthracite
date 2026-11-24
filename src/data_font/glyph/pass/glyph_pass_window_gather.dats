@@ -17,12 +17,12 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window.sats"
-fun forward{nb:nat}{n:nat}(b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,node: GlyphNode(n),
+fun forward{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,node: GlyphNode(n),
   w: !GlyphContextWindow,limits: OtContextLimits,back: GlyphWindowRows,remaining: &int >> _): GlyphWindowSpan = let
   val+ GlyphContextWindow(glyphs,nodes,maximum,capacity)=w
   val rows=glyph_window_forward(b,m,s,meta,o,node,iadd(limits.input,limits.look),limits.input,back.count,glyphs,nodes,remaining)
 in @{status=rows.status,start=back.count,count=iadd(back.count,rows.count),input=imin(limits.input,rows.input)} end
-fun gathered{nb:nat}{n:nat}(b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,node: GlyphNode(n),
+fun gathered{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,node: GlyphNode(n),
   w: !GlyphContextWindow,limits: OtContextLimits,remaining: &int >> _): GlyphWindowSpan = let
   val+ GlyphContextWindow(glyphs,nodes,maximum,capacity)=w
   val back=glyph_window_back(b,m,s,meta,o,node,limits.back,glyphs,nodes,remaining)

@@ -18,9 +18,13 @@ staload "data_font/glyph/position/glyph_position_stage_types.sats"
 staload "data_font/glyph/position/glyph_position_stage.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
+fun glyph_position_stage_apply_t_bound{nb:nat}(b: !BufN(nb),stage: !GlyphPositionStage,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
+in if glyph_metadata_image(inner_) = len_ then glyph_position_stage_apply(b,stage,inner_,positioned,direction)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_position_stage_apply(b,stage,h_,positioned,direction) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_position_stage_apply_t(b: !Buf,stage: !GlyphPositionStage,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult = let
   val () = buf_index_borrow(b)
-  val r = glyph_position_stage_apply(b,stage,metadata,positioned,direction)
+  val r = glyph_position_stage_apply_t_bound(b,stage,metadata,positioned,direction)
   val () = buf_unindex_borrow(b)
 in r end
 fun fixture(): Buf = position_test_fixture("0001 0000 000A 001E 002E 0001 6172 6162 0008 0004 0000 0000 FFFF 0001 0000 0001 6D61 726B 0008 0000 0002 0000 0001 0002 0006 001E 0001 0000 0001 0008 0001 000A 0005 0001 0001 0001 0001 0005 0001 0000 0001 0008 0001 0008 0004 0001 0001 0001 0005",TestBaseClasses())

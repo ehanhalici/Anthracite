@@ -11,7 +11,7 @@ fun matched(run: !GlyphRun(1),w: !GlyphContextWindow,span: GlyphWindowSpan,resul
   in if not(ieq(last,~1)) then @{kind=SubstitutionNested(),status=chain.status,next=row.links.next,
     matched=true,context=result,chain=chain.chain,insertion= @{node= ~1,first=0,added=0}}
     else glyph_substitution_fault(GlyphPassReference()) end
-fun query{nb:nat}(b: !BufN(nb),p: !OtSubstitutionContext,m: !GlyphMetadata,run: !GlyphRun(1),h: OtLookupInfo(1),
+fun query{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),p: !OtSubstitutionContext,m: !GlyphMetadataOf(gm),run: !GlyphRun(1),h: OtLookupInfo(1),
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
   remaining: &int >> int): GlyphSubstitutionStep = case+ p of
   | SubstitutionContextVacant() => glyph_substitution_fault(GlyphPassReference())
@@ -25,8 +25,8 @@ fun query{nb:nat}(b: !BufN(nb),p: !OtSubstitutionContext,m: !GlyphMetadata,run: 
     | WindowDomain() => glyph_substitution_fault(GlyphPassDomain())
     | WindowReference() => glyph_substitution_fault(GlyphPassReference())
     | WindowCapacity() => glyph_substitution_fault(GlyphPassCapacity()) end end
-fun tables{nb:nat}{n,i:nat | i <= n} .<n-i>. (index: int(i),b: !BufN(nb),t: !OtSubstitutionContexts(n,n),
-  m: !GlyphMetadata,run: !GlyphRun(1),h: OtLookupInfo(1),o: GlyphSubstitutionOptions,node: int,
+fun tables{nb:nat}{n,i:nat | i <= n}{gm:nat | gm <= nb} .<n-i>. (index: int(i),b: !BufN(nb),t: !OtSubstitutionContexts(n,n),
+  m: !GlyphMetadataOf(gm),run: !GlyphRun(1),h: OtLookupInfo(1),o: GlyphSubstitutionOptions,node: int,
   w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,remaining: &int >> int): GlyphSubstitutionStep = let
   val+ OtSubstitutionContexts(pf,gc | rows,n,filled)=t
   val current=glyph_run_query(run,node)

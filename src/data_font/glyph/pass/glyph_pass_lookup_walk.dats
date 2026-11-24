@@ -21,9 +21,9 @@ fun replace{nb:nat}{n:nat}(b: !BufN(nb),t: !OtSingleLookup,s: !GlyphStorage(n),n
 in if not(result.matched) then 0 else let
   val ()=glyph_storage_set_core(s,node,glyph_run_new_glyph(core,result.glyph))
 in 1 end end
-fun eligible{nb:nat}(b: !BufN(nb),m: !GlyphMetadata,h: OtSingleHeader,selection: GlyphSelection,core: GlyphCore): bool =
+fun eligible{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),h: OtSingleHeader,selection: GlyphSelection,core: GlyphCore): bool =
   glyph_pass_selected(selection,core.mask) andalso glyph_metadata_allows_core(b,m,h.flags,h.markSet,core)
-fun walk{nb:nat}{n,k:nat} .<k>. (left: int(k),b: !BufN(nb),t: !OtSingleLookup,m: !GlyphMetadata,s: !GlyphStorage(n),
+fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t: !OtSingleLookup,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
   meta: GlyphRunMeta,h: OtSingleHeader,selection: GlyphSelection,node: GlyphLink(n),matches: int): GlyphPassWalk =
   if left = 0 then (if node < 0 then @{status=GlyphPassApplied(),matches=matches} else broken())
   else case+ glyph_run_live(s,meta,node) of

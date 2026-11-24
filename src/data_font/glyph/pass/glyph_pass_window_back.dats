@@ -16,7 +16,7 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
-fun walk{nb:nat}{n,k,c,i:nat} .<k>. (left: int(k),b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
+fun walk{nb:nat}{n,k,c,i:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,o: GlyphWindowSelection,
   node: GlyphLink(n),maximum: int,glyphs: !BufN(c),nodes: !BufN(c),count: int(i),remaining: &int >> _): GlyphWindowRows =
   if node < 0 then @{status=WindowReady(),count=count,input=0}
   else if ige(count,maximum) then @{status=WindowReady(),count=count,input=0}

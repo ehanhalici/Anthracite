@@ -20,7 +20,7 @@ fun replace{nb:nat}{n:nat}(b: !BufN(nb),t: !OtSequenceLookup(3),s: !GlyphStorage
 in if not(result.matched) then 0 else let
   val ()=glyph_storage_set_core(s,node,glyph_run_new_glyph(core,result.glyph))
 in 1 end end
-fun walk{nb:nat}{n,k:nat} .<k>. (left: int(k),b: !BufN(nb),t: !OtSequenceLookup(3),m: !GlyphMetadata,s: !GlyphStorage(n),
+fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t: !OtSequenceLookup(3),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
   meta: GlyphRunMeta,h: OtLookupInfo(1),selection: GlyphSelection,choice: int,node: GlyphLink(n),matches: int): GlyphPassWalk =
   if left = 0 then (if node < 0 then @{status=GlyphPassApplied(),matches=matches} else broken())
   else case+ glyph_run_live(s,meta,node) of
@@ -29,7 +29,7 @@ fun walk{nb:nat}{n,k:nat} .<k>. (left: int(k),b: !BufN(nb),t: !OtSequenceLookup(
     val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
     val matched=if glyph_pass_sequence_eligible(b,m,h,selection,core) then replace(b,t,s,at,core,choice) else 0
   in walk(left-1,b,t,m,s,meta,h,selection,choice,links.next,iadd(matches,matched)) end
-fun entry{nb:nat}{n:nat}(b: !BufN(nb),t: !OtSequenceLookup(3),m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun entry{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtSequenceLookup(3),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   selection: GlyphSelection,choice: int): GlyphPassWalk = let val h=ot_sequence_lookup_header(t) val live=meta.live in
   case+ glyph_storage_link(s,meta.head) of
   | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,h,selection,choice,~1,0)

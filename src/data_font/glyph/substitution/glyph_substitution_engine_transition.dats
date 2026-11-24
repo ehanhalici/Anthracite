@@ -1,5 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
-fun dispatch{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
+fun dispatch{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadataOf(gm),run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
   w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,frame: GlyphSubstitutionFrame,depth: int,
   generation: &int >> int,remaining: &int >> int): GlyphSubstitutionEvent =
   case+ frame.state of

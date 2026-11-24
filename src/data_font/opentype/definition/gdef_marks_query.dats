@@ -8,25 +8,26 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_marks.sats"
-staload "data_font/opentype/definition/gdef_mark_storage.sats"
 
-implement gdef_mark_contains_n(b,sets,index,gid) = case+ sets of
-  | GdefNoMarks() => false
-  | GdefMarkSets(descriptors,count) =>
-    (* A caller-supplied set index: out of range answers false (documented miss), logged. *)
-    let val i=airlock_int(index) in
-    if i < 0 then let val ()=println!("event=gdef_marks status=rejected reason=set_index_negative") in false end
-    else if i >= count then let val ()=println!("event=gdef_marks status=rejected reason=set_index_outside_table") in false end else let
-      val coverage=gdef_mark_descriptor_get(descriptors,count,i)
-      val result=ot_coverage_index_n(b,coverage,gid)
+(* A caller-supplied set index: out of range answers false (documented miss), logged. *)
+fun outside_table(i: int): bool =
+  if i < 0 then let val ()=println!("event=gdef_marks status=rejected reason=set_index_negative") in false end
+  else let val ()=println!("event=gdef_marks status=rejected reason=set_index_outside_table") in false end
+
+implement gdef_mark_contains_n{nb,m}(b,sets,index,gid) = case+ sets of
+  | GdefNoMarks(len) => false
+  | GdefEmptyMarks(len) => outside_table(airlock_int(index))
+  | GdefMarkSets(descriptors,count,len) => let val i=airlock_int(index) in
+    if i < 0 then outside_table(i)
+    else if i >= count then outside_table(i) else let
+      val coverage=arrayptr_get_at<OtCoverageBound(m)>(descriptors,g1int2uint_int_size(i))
+      val result=ot_coverage_index_bound{nb,m}(b,coverage,gid)
     in result.found end end
 
-implement gdef_mark_contains(b,sets,index,gid) = let
-  val () = buf_index_borrow(b)
-  val r = gdef_mark_contains_n(b,sets,index,gid)
-  val () = buf_unindex_borrow(b)
-in r end
+implement gdef_mark_image(sets) = case+ sets of
+  | GdefNoMarks(len) => len | GdefEmptyMarks(len) => len | GdefMarkSets(descriptors,count,len) => len
 implement gdef_mark_set_count(sets) = case+ sets of
-  | GdefNoMarks() => 0 | GdefMarkSets(descriptors,count) => count
+  | GdefNoMarks(len) => 0 | GdefEmptyMarks(len) => 0 | GdefMarkSets(descriptors,count,len) => count
 implement gdef_marks_dispose(sets) = case+ sets of
-  | ~GdefNoMarks() => () | ~GdefMarkSets(descriptors,count) => bufn_free(descriptors)
+  | ~GdefNoMarks(len) => () | ~GdefEmptyMarks(len) => ()
+  | ~GdefMarkSets(descriptors,count,len) => arrayptr_free(descriptors)

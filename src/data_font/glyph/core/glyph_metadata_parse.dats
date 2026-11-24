@@ -17,7 +17,7 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 fun marks{n,g:nat}(b: !BufN(n),h: GdefHeaderInfoOf(n),c: GdefClassMetadata,font: int,glyphs: int(g)): GlyphMetadataRead =
   case+ gdef_marks_parse_n(b,h,glyphs) of
   | ~GdefMarksRejected(e) => GlyphMetadataRejected(e)
-  | ~GdefMarksAccepted(sets) => GlyphMetadataAccepted(glyph_metadata_build(b,c,sets,font,glyphs))
+  | ~GdefMarksAccepted(sets) => GlyphMetadataAccepted(GlyphMetadataBox(glyph_metadata_build(b,c,sets,font,glyphs)))
 fun classes{n,g:nat}(b: !BufN(n),h: GdefHeaderInfoOf(n),font: int,glyphs: int(g)): GlyphMetadataRead =
   case+ gdef_classes_parse_n(b,h,glyphs) of
   | ~GdefClassRejected(e) => GlyphMetadataRejected(e)
@@ -29,7 +29,7 @@ fun header{n,o,l,g:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l),font: int,glyp
 fun accepted{n,g:nat}(b: !BufN(n),gdef: OtChildOf(n),font: int,glyphs: int(g)): GlyphMetadataRead = case+ gdef.kind of
   | ChildInvalid() => GlyphMetadataRejected(ot_error(OtBounds(),gdef.span))
   | ChildPresent() => header(b,gdef.span,font,glyphs)
-  | ChildMissing() => GlyphMetadataAccepted(glyph_metadata_build(b,glyph_metadata_empty_classes(),GdefNoMarks(),font,glyphs))
+  | ChildMissing() => GlyphMetadataAccepted(GlyphMetadataBox(glyph_metadata_build(b,glyph_metadata_empty_classes(),GdefNoMarks(bufn_len(b)),font,glyphs)))
 (* The glyph count is read as a natural number once per table; a negative count is rejected, never clamped. *)
 implement glyph_metadata_parse_n(b,gdef,font,glyphs) =
   if ilt(font,0) orelse not(ot_glyph_domain_valid(glyphs)) then GlyphMetadataRejected(ot_error(OtGlyphDomain(),gdef.span))

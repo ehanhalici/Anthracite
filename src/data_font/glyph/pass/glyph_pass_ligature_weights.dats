@@ -15,11 +15,11 @@ staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 fun components(core: GlyphCore): int = case+ core.association of | LigatureOwner() => core.components
   | Unassociated() => 1 | LigatureMark() => 1 | LigatureForward() => 1
-fun weight(m: !GlyphMetadata,core: GlyphCore,i: int): int =
-  if ieq(i,0) then components(core) else let val p=glyph_metadata_core_property(m,core) in
+fun weight{gm:nat}(m: !GlyphMetadataOf(gm),core: GlyphCore,i: int): int =
+  if ieq(i,0) then components(core) else let val p=glyph_metadata_core_property_of(m,core) in
     case+ p.property.kind of | GlyphMark() => 0 | GlyphBase() => components(core)
     | GlyphLigature() => components(core) | GlyphComponent() => components(core) | GlyphUnclassified() => components(core) end
-fun walk{n,c,d,k,i,l:nat | 4*k <= c; 4*k <= d; i + l <= k} .<l>. (left: int(l),m: !GlyphMetadata,s: !GlyphStorage(n),nodes: !BufN(c),weights: !BufN(d),
+fun walk{n,c,d,k,i,l:nat | 4*k <= c; 4*k <= d; i + l <= k}{gm:nat} .<l>. (left: int(l),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),nodes: !BufN(c),weights: !BufN(d),
   count: int(k),i: int(i)): bool =
   if left = 0 then true else
   case+ glyph_storage_node(s,bufn_get32(nodes,i)) of

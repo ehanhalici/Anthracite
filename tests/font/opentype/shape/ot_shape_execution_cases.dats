@@ -1,8 +1,12 @@
 #include "font/opentype/shape/ot_shape_test.hats"
 #include "support/test_errors.hats"
+fun glyph_substitution_schedule_apply_t_bound{sq:nat}{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),metadata: !GlyphMetadata,run: GlyphRun(1)): GlyphSubstitutionStageResult = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
+in if glyph_metadata_image(inner_) = len_ then glyph_substitution_schedule_apply(b,g,s,inner_,run)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_substitution_schedule_apply(b,g,s,h_,run) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_substitution_schedule_apply_t{sq:nat}(b: !Buf,g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),metadata: !GlyphMetadata,run: GlyphRun(1)): GlyphSubstitutionStageResult = let
   val () = buf_index_borrow(b)
-  val r = glyph_substitution_schedule_apply(b,g,s,metadata,run)
+  val r = glyph_substitution_schedule_apply_t_bound(b,g,s,metadata,run)
   val () = buf_unindex_borrow(b)
 in r end
 fun ready(status: GlyphPassStatus): bool = case+ status of | GlyphPassApplied() => true

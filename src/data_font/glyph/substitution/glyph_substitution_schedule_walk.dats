@@ -1,5 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_schedule_internal.hats"
-fun walk{nb:nat}{q,i,n:nat | i+n == q} .<n>. (left: int(n),b: !BufN(nb),g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,q),m: !GlyphMetadata,
+fun walk{nb:nat}{q,i,n:nat | i+n == q}{gm:nat | gm <= nb} .<n>. (left: int(n),b: !BufN(nb),g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,q),m: !GlyphMetadataOf(gm),
   run: &GlyphRun(1) >> GlyphRun(1),w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
   index: int(i),matches: int,remaining: &int >> int): GlyphSubstitutionCounts =
   if left = 0 then @{status=GlyphPassApplied(),visited=index,matches=matches} else let

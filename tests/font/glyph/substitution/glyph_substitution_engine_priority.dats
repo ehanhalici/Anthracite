@@ -1,8 +1,12 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
+fun glyph_substitution_lookup_t_bound{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,options: GlyphSubstitutionOptions): GlyphPassResult(1) = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = m
+in if glyph_metadata_image(inner_) = len_ then glyph_substitution_lookup(b,g,inner_,run,lookup,options)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_substitution_lookup(b,g,h_,run,lookup,options) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_substitution_lookup_t(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,options: GlyphSubstitutionOptions): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
-  val r = glyph_substitution_lookup(b,g,m,run,lookup,options)
+  val r = glyph_substitution_lookup_t_bound(b,g,m,run,lookup,options)
   val () = buf_unindex_borrow(b)
 in r end
 fun check(m: !GlyphMetadata): Nat = let var errors: Nat=0

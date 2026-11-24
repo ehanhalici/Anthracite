@@ -31,9 +31,13 @@ fun ot_shape_schedule_parse_t{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),domain
   val r = ot_shape_schedule_parse(b,t,domain,request,masks,font,glyphs)
   val () = buf_unindex_borrow(b)
 in r end
+fun glyph_position_schedule_apply_t_bound{sq:nat}{nb:nat}(b: !BufN(nb),g: !OtPositionGraph,s: !OtShapeSchedule(2,sq),m: !GlyphMetadata,p: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = m
+in if glyph_metadata_image(inner_) = len_ then glyph_position_schedule_apply(b,g,s,inner_,p,direction)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_position_schedule_apply(b,g,s,h_,p,direction) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_position_schedule_apply_t{sq:nat}(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2,sq),m: !GlyphMetadata,p: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult = let
   val () = buf_index_borrow(b)
-  val r = glyph_position_schedule_apply(b,g,s,m,p,direction)
+  val r = glyph_position_schedule_apply_t_bound(b,g,s,m,p,direction)
   val () = buf_unindex_borrow(b)
 in r end
 fun schedule_font_failed(): GlyphPositioned(0) = anth_die_box()

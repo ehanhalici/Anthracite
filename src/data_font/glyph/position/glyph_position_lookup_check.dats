@@ -23,7 +23,7 @@ fun requires_classes(a: OtLookupKind(2)): bool = case+ a of
   | PosSingle() => false | PosPair() => false | PosCursive() => false
   | PosContext() => false | PosChained() => false | PosExtension() => false
 implement glyph_position_lookup_check(t,m,meta) = let
-  val h=ot_position_lookup_info(t) and info=glyph_metadata_info(m)
+  val h=ot_position_lookup_info(t) and info=glyph_metadata_info_of(m)
   val status=glyph_position_filter_check(m,meta,ot_position_lookup_glyphs(t),h.flags,h.markSet)
 in if not(glyph_position_ready(status)) then status
   else if requires_classes(ot_position_lookup_action(t)) andalso not(info.classes) then PositionReference()

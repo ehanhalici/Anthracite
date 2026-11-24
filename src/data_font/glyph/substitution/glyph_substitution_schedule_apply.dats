@@ -3,13 +3,13 @@ fun finish(source: GlyphRun(1),run: GlyphRun(1),result: GlyphSubstitutionCounts)
   if glyph_substitution_ready(result.status) then let val ()=glyph_run_dispose(source)
     in SubStageResult(run,result.status,result.visited,result.matches) end else let val ()=glyph_run_dispose(run)
     in SubStageResult(source,result.status,0,0) end
-fun transaction{nb:nat}{sq:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),m: !GlyphMetadata,source: GlyphRun(1),
+fun transaction{nb:nat}{sq:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),m: !GlyphMetadataOf(gm),source: GlyphRun(1),
   workspace: GlyphSubstitutionWorkspace,remaining: &int >> int): GlyphSubstitutionStageResult = let
   var run: GlyphRun(1)=glyph_run_clone(source) and w: GlyphSubstitutionWorkspace=workspace
   val result=glyph_substitution_schedule_walk(b,g,s,m,run,w,remaining)
   val ()=glyph_substitution_workspace_dispose(w)
 in finish(source,run,result) end
-fun allocated{nb:nat}{sq:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),m: !GlyphMetadata,
+fun allocated{nb:nat}{sq:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),m: !GlyphMetadataOf(gm),
   run: GlyphRun(1),remaining: &int >> int): GlyphSubstitutionStageResult = let
   val+ OtSubstitutionGraph(font,glyphs,limits,entries)=g val capacity=glyph_substitution_capacity(run,limits)
 in case+ glyph_substitution_workspace_make(limits,capacity) of

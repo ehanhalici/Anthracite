@@ -7,5 +7,5 @@ staload "data_font/glyph/core/glyph_neighbor_types.sats"
    selected by the outer lookup; only subsequent context nodes are filtered.
    Default-ignorable/ZWJ script policies and input feature masks are separate.
    Metadata and bytes must refer to the same immutable parent font. *)
-fun glyph_neighbor{nb:nat}{phase:int}(b: !BufN(nb),metadata: !GlyphMetadata,run: !GlyphRun(phase),
+fun glyph_neighbor{nb:nat}{phase:int}{gm:nat | gm <= nb}(b: !BufN(nb),metadata: !GlyphMetadataOf(gm),run: !GlyphRun(phase),
   flags: OtLookupFlags,set: int,node: int,travel: GlyphTravel): GlyphNeighbor

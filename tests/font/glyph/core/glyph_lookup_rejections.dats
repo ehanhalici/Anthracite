@@ -22,9 +22,13 @@ fun glyph_metadata_parse_t(b: !Buf,gdef: OtChild,font: int,glyphs: int) : GlyphM
   val r = glyph_metadata_parse(b,gdef,font,glyphs)
   val () = buf_unindex_borrow(b)
 in r end
+fun glyph_pass_lookup_t_bound{nb:nat}(b: !BufN(nb),lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
+in if glyph_metadata_image(inner_) = len_ then glyph_pass_lookup(b,lookup,inner_,run,selection)
+  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_pass_lookup(b,lookup,h_,run,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_pass_lookup_t(b: !Buf,lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
-  val r = glyph_pass_lookup(b,lookup,metadata,run,selection)
+  val r = glyph_pass_lookup_t_bound(b,lookup,metadata,run,selection)
   val () = buf_unindex_borrow(b)
 in r end
 fun same(a: GlyphPassStatus,b: GlyphPassStatus): bool = case+ a of

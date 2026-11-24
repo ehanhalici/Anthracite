@@ -8,5 +8,5 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
    preserves source spans and attachment component history, and commits only
    after the complete pass succeeds. Default-ignorable script policy is a
    separate scheduler responsibility. *)
-fun glyph_pass_ligature{nb:nat}(b: !BufN(nb),t: !GsubLigatures,metadata: !GlyphMetadata,run: GlyphRun(1),
+fun glyph_pass_ligature{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GsubLigatures,metadata: !GlyphMetadataOf(gm),run: GlyphRun(1),
   flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPassResult(1)

@@ -11,6 +11,23 @@ staload "data_font/opentype/definition/gdef_header.sats"
 staload "data_font/opentype/definition/gdef_marks.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
+fun marks_bound{n:nat}(b: !BufN(n),h: GdefHeaderInfo,glyphs: int): GdefMarksRead =
+  case+ gdef_header_bind{n}(b,h) of
+  | ~None_vt() => GdefMarksRejected(ot_error(OtBounds(),h.span))
+  | ~Some_vt(bound) => gdef_marks_parse_n(b,bound,glyphs)
+fun gdef_marks_parse_t(b: !Buf,h: GdefHeaderInfo,glyphs: int): GdefMarksRead = let
+  val () = buf_index_borrow(b)
+  val r = marks_bound(b,h,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun contains_bound{nb:nat}(b: !BufN(nb),sets: !GdefMarkSets,index: int,gid: int): bool = let val len=bufn_len(b) in
+  if gdef_mark_image(sets) = len then gdef_mark_contains_n(b,sets,index,gid) else false end
+fun gdef_mark_contains_t(b: !Buf,sets: !GdefMarkSets,index: int,gid: int): bool = let
+  val () = buf_index_borrow(b)
+  val r = contains_bound(b,sets,index,gid)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun fixture(): Buf = ot_fixture_words("0001 0002 0000 0000 0000 0000 000E 0001 0002 0000 000C 0000 0016 0001 0003 0001 0003 0005 0002 0001 0003 0006 0000")
 fun expected(index: int,gid: int): bool =
@@ -19,18 +36,23 @@ fun expected(index: int,gid: int): bool =
 
 fun compare {n:nat} .<n>. (n: int(n),b: !Buf,sets: !GdefMarkSets,gid: int,errors: Nat): Nat =
   if n = 0 then errors else let
-    val a=gdef_mark_contains(b,sets,0,gid)=expected(0,gid)
-    val c=gdef_mark_contains(b,sets,1,gid)=expected(1,gid)
-    val d=not(gdef_mark_contains(b,sets,~1,gid) orelse gdef_mark_contains(b,sets,2,gid))
+    val a=gdef_mark_contains_t(b,sets,0,gid)=expected(0,gid)
+    val c=gdef_mark_contains_t(b,sets,1,gid)=expected(1,gid)
+    val d=not(gdef_mark_contains_t(b,sets,~1,gid) orelse gdef_mark_contains_t(b,sets,2,gid))
   in compare(n-1,b,sets, (gid+1), (errors+test_miss(a andalso c andalso d))) end
 
-fun parsed(b: !Buf,h: GdefHeaderInfo): Nat = case+ gdef_marks_parse(b,h,16) of
+fun parsed(b: !Buf,h: GdefHeaderInfo): Nat = case+ gdef_marks_parse_t(b,h,16) of
   | ~GdefMarksRejected(e) => 1
   | ~GdefMarksAccepted(sets) => let
     val count=gdef_mark_set_count(sets)
     val errors: Nat =compare(18,b,sets,~1,0)
+    (* The sets were bound to the image they were parsed from: read with another length they find nothing. *)
+    val full=buf_len(b)
+    val shrunk=buf_set_len_checked(b,isub(full,2))
+    val moved=gdef_mark_contains_t(b,sets,0,1)
+    val restored=buf_set_len_checked(b,full)
     val ()=gdef_marks_dispose(sets)
-  in (errors+test_miss(ieq(count,2))) end
+  in (errors+test_miss(ieq(count,2))+test_miss(shrunk andalso not(moved) andalso restored)) end
 
 fun valid(): Nat = let
   val b=fixture()
@@ -40,7 +62,7 @@ fun valid(): Nat = let
 in errors end
 
 fun rejected(b: !Buf): Nat = case+ gdef_header_parse(b,ot_fixture_span(b)) of
-  | ~GdefHeaderRejected(e) => 0 | ~GdefHeaderAccepted(h) => case+ gdef_marks_parse(b,h,16) of
+  | ~GdefHeaderRejected(e) => 0 | ~GdefHeaderAccepted(h) => case+ gdef_marks_parse_t(b,h,16) of
     | ~GdefMarksRejected(e) => 0
     | ~GdefMarksAccepted(sets) => let val ()=gdef_marks_dispose(sets) in 1 end
 
@@ -66,9 +88,10 @@ in errors end
 fun empty(): Nat = let
   val b=ot_fixture_words("0001 0000 0000 0000 0000 0000")
   val errors: Nat =case+ gdef_header_parse(b,ot_fixture_span(b)) of
-    | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => case+ gdef_marks_parse(b,h,16) of
+    | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => case+ gdef_marks_parse_t(b,h,16) of
       | ~GdefMarksRejected(e) => 1 | ~GdefMarksAccepted(sets) => let
-        val equal=ieq(gdef_mark_set_count(sets),0) andalso not(gdef_mark_contains(b,sets,0,1))
+        val count=gdef_mark_set_count(sets) val hit=gdef_mark_contains_t(b,sets,0,1)
+        val equal=ieq(count,0) andalso not(hit)
         val ()=gdef_marks_dispose(sets)
       in if equal then 0 else 1 end
   val ()=buf_free(b)

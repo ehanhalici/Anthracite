@@ -5,7 +5,7 @@ fun header(entry: !OtPositionGraphEntry): GraphHeader = case+ entry of
   | PositionGraphDirect(t) => let val+ OtPositionLookup(h,a,glyphs,tables)=t in @{vacant=false,header=h} end
   | PositionGraphContext(h,t) => @{vacant=false,header=h} | PositionGraphVacant() => @{vacant=true,header= @{span= @{offset=0,length=0},action=PosSingle(),
       flags= @{rtl=false,ignoreBase=false,ignoreLigature=false,ignoreMarks=false,useMarkSet=false,attachment=0},count=0,markSet=0}}
-fun check{n,i:nat | i <= n} .<n-i>. (index: int(i),t: !OtPositionGraphEntries(n,n),m: !GlyphMetadata,meta: GlyphRunMeta): GlyphPositionStatus = let
+fun check{n,i:nat | i <= n}{gm:nat} .<n-i>. (index: int(i),t: !OtPositionGraphEntries(n,n),m: !GlyphMetadataOf(gm),meta: GlyphRunMeta): GlyphPositionStatus = let
   val+ OtPositionGraphEntries(pf,gc | rows,n,filled)=t
 in if index = n then PositionReady() else let
   var loan: OtPositionGraphEntry=PositionGraphVacant()
@@ -16,7 +16,7 @@ in if index = n then PositionReady() else let
   val ()=ot_position_graph_entry_dispose(loan)
 in if glyph_position_ready(status) then check(index+1,t,m,meta) else status end end
 implement glyph_position_lookup_graph_validate(g,m,meta) = let val+ OtPositionGraph(font,glyphs,limits,entries)=g
-  val info=glyph_metadata_info(m)
+  val info=glyph_metadata_info_of(m)
 in if ine(font,meta.font) orelse ine(glyphs,meta.glyphs) orelse ine(font,info.font) orelse ine(glyphs,info.glyphs)
   then PositionDomain() else check(0,entries,m,meta) end
 implement glyph_position_lookup_graph_check(g,m,meta,lookup) = let val+ OtPositionGraph(font,glyphs,limits,entries)=g

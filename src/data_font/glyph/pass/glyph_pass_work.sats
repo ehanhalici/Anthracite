@@ -4,7 +4,7 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
-fun glyph_pass_domain_check(meta: GlyphRunMeta,metadata: !GlyphMetadata,glyphs: int,
+fun glyph_pass_domain_check{gm:nat}(meta: GlyphRunMeta,metadata: !GlyphMetadataOf(gm),glyphs: int,
   flags: OtLookupFlags,markSet: int,count: int): GlyphPassStatus
 fun glyph_pass_selected(selection: GlyphSelection,mask: uint): bool
 (* Live node count the walk reports: meta.live when applied, else 0; ~1 (logged) when an applied walk carries a negative
