@@ -61,14 +61,5 @@ in
   else ttf_glyph_bitmap(f, r, sc1, ax, npts, g)
 end
 
-(* The glyph id is the one value of the outline path that arrives as a plain integer (the atlas
-   cache key): it is compared once here, a negative id is rejected with a log line and draws as an
-   empty glyph; everything below reads it as a proven natural. *)
-implement raster_ttf(f, r, gid, g) = let
-  val id = airlock_int(gid)
-in
-  if id < 0 then let
-    val () = println! ("event=raster_ttf status=rejected reason=negative_glyph_id fallback=empty_glyph")
-  in fill_g(g, 0, 0, 0, 0, 0, 0, 0) end
-  else raster_outline(f, r, id, g)
-end
+(* The glyph id is a proven natural from the cmap (or the checked atlas key): the outline path reads it as is. *)
+implement raster_ttf(f, r, gid, g) = raster_outline(f, r, gid, g)

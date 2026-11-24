@@ -72,7 +72,7 @@ fun swap_em(f: !Font): void
 fun install_emoji(f: !Font, b: Buf, info: SfntInfo): void
 fun font_has_em(f: !Font): bool
 fun drop_tex(f: !Font): void
-fun cmap_gid(f: !Font, cp: int): int
+fun cmap_gid(f: !Font, cp: int): Nat
 (* The glyf bytes of glyph gid of the installed face, proven inside its image (the empty window for an id outside it). *)
 fun glyph_location {g:nat} (f: !Font, gid: int(g)): SfntWindow
 fun hmtx_adv(f: !Font, gid: int): int
