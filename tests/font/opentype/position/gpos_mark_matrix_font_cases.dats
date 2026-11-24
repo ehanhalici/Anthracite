@@ -42,8 +42,8 @@ fun lookup(b: !Buf,h: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int): Nat = let
   val root=ot_lookup_span(b,h,ot_fixture_read16(oracle,at))
   val kind=ot_fixture_read16(oracle, (at+2))
 in case+ root.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() => let
-    val child=ot_optional_child(root.span,ot_u16(b,root.span,6),8)
-  in if ine(ot_u16(b,root.span,0),kind) orelse ine(ot_u16(b,root.span,4),1) then 1 else
+    val child=ot_optional_child(root.span,ot_fixture_word16(b,root.span,6),8)
+  in if ine(ot_fixture_word16(b,root.span,0),kind) orelse ine(ot_fixture_word16(b,root.span,4),1) then 1 else
     case+ child.kind of | ChildMissing() => 1 | ChildInvalid() => 1
     | ChildPresent() => payload_of(b,child.span,glyphs,kind,oracle,at) end end
 fun rows {n:nat} .<n>. (n: int(n),b: !Buf,h: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int,acc: Nat): Nat =

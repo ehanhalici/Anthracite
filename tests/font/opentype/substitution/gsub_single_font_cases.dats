@@ -23,10 +23,10 @@ staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
 fun subtable(b: !Buf,s: OtSpan,flags: OtLookupFlags,glyphs: int,input: int,output: int): Nat = let
-  val count=ot_u16(b,s,4)
+  val count=ot_fixture_word16(b,s,4)
   val floor=iadd((6+imul(count,2)),if flags.useMarkSet then 2 else 0)
 in if ieq(count,0) orelse igt(floor,s.length) then 1 else let
-    val child=ot_optional_child(s,ot_u16(b,s,6),floor)
+    val child=ot_optional_child(s,ot_fixture_word16(b,s,6),floor)
   in case+ child.kind of
     | ChildMissing() => 1 | ChildInvalid() => 1
     | ChildPresent() => single_expect(b,child.span,glyphs,input,output) end end
@@ -34,7 +34,7 @@ fun lookup(b: !Buf,info: OtLayoutInfo,glyphs: int,index: int,input: int,output: 
   if ilt(index,0) orelse ige(index,info.lookupCount) then 1 else let val child=ot_lookup_span(b,info,index) in
     case+ child.kind of
     | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() => let val s=child.span in
-      if ilt(s.length,6) orelse ine(ot_u16(b,s,0),1) then 1 else case+ ot_lookup_flags_of(ot_u16(b,s,2)) of
+      if ilt(s.length,6) orelse ine(ot_fixture_word16(b,s,0),1) then 1 else case+ ot_lookup_flags_of(ot_fixture_word16(b,s,2)) of
       | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => subtable(b,s,f,glyphs,input,output) end end
 fun rows {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,glyphs: int,oracle: !Buf,i: int,total: Nat): Nat =
   if n = 0 then total else let

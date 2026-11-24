@@ -40,11 +40,11 @@ fun primitive(b: !Buf,s: OtSpan,glyphs: int,input: int,output: int): Nat =
     val ()=gsub_single_dispose(t)
   in errors end
 fun subtable(b: !Buf,s: OtSpan,metadata: !GlyphMetadata,glyphs: int,input: int,output: int): Nat =
-  if ilt(s.length,8) orelse ine(ot_u16(b,s,0),1) orelse ilt(ot_u16(b,s,4),1) then 1 else
-  case+ ot_lookup_flags_of(ot_u16(b,s,2)) of
+  if ilt(s.length,8) orelse ine(ot_fixture_word16(b,s,0),1) orelse ilt(ot_fixture_word16(b,s,4),1) then 1 else
+  case+ ot_lookup_flags_of(ot_fixture_word16(b,s,2)) of
   | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => let
-    val floor=iadd((6+imul(ot_u16(b,s,4),2)),if f.useMarkSet then 2 else 0)
-    val child=ot_optional_child(s,ot_u16(b,s,6),floor)
+    val floor=iadd((6+imul(ot_fixture_word16(b,s,4),2)),if f.useMarkSet then 2 else 0)
+    val child=ot_optional_child(s,ot_fixture_word16(b,s,6),floor)
   in case+ child.kind of
     | ChildMissing() => 1 | ChildInvalid() => 1
     | ChildPresent() => primitive(b,child.span,glyphs,input,output)+cached(b,s,metadata,glyphs,input,output) end

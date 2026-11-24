@@ -35,8 +35,8 @@ fun lookup(b: !Buf,h: OtLayoutInfo,glyphs: int,index: int,a: int,c: int,d: int):
 in case+ root.kind of
   | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() => let
     val s=root.span
-    val child=ot_optional_child(s,ot_u16(b,s,6),8)
-  in if ine(ot_u16(b,s,0),1) orelse ine(ot_u16(b,s,4),1) then 1 else case+ child.kind of
+    val child=ot_optional_child(s,ot_fixture_word16(b,s,6),8)
+  in if ine(ot_fixture_word16(b,s,0),1) orelse ine(ot_fixture_word16(b,s,4),1) then 1 else case+ child.kind of
     | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() => payload(b,child.span,glyphs,a,c,d) end end
 fun face(f: !SfntFace): Nat = let val+ SfntFace(b,info)=f in
   case+ sfnt_info_table(info,TableGpos()) of

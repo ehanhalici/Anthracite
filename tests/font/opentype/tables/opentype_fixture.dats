@@ -46,7 +46,8 @@ else let val ()=bufn_free(sn) val ()=buf_free(b) val ()=println!("event=test_fix
 
 implement ot_fixture_span(b) = @{offset=8,length=isub(buf_len(b),8)}
 implement ot_fixture_put16(b,p,v) = fixture_put16(b,iadd(8,p),v)
-implement ot_fixture_read16(b,p) = ot_u16(b,ot_fixture_span(b),p)
+implement ot_fixture_word16(b,s,at) = let val w=ot_word16(b,s,at) in w.value end
+implement ot_fixture_read16(b,p) = let val w=ot_word16(b,ot_fixture_span(b),p) in if w.ok then w.value else 0-1 end
 implement ot_fixture_reject_coverage(b,s,glyphs) = case+ ot_coverage_parse(b,s,glyphs) of
   | ~CoverageRejected(e) => 0 | ~CoverageAccepted(c) => 1
 implement ot_fixture_reject_class(b,s,glyphs) = case+ ot_classdef_parse(b,s,glyphs) of
