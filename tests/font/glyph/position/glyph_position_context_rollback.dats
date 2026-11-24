@@ -1,5 +1,10 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
 #include "support/test_errors.hats"
+fun glyph_position_lookup_graph_lookup_t(b: !Buf,graph: !OtPositionGraph,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),lookup: int,selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
+  val () = buf_index_borrow(b)
+  val r = glyph_position_lookup_graph_lookup(b,graph,metadata,positioned,lookup,selection,direction)
+  val () = buf_unindex_borrow(b)
+in r end
 fun rejected(p: GlyphPositioned(0),result: GlyphPositionStatus,v: int,m: int,errors: &Nat >> _): GlyphPositioned(0) = let
   val ()=if glyph_position_ready(result) orelse ine(v,0) orelse ine(m,0) then errors := (errors+(1)) else ()
 in p end
@@ -12,7 +17,7 @@ fun overflow(): Nat = let
   val p=position_test_run("0005 0006",errors)
   val ()=position_test_set(p,0,@{xAdvance=1024,yAdvance=0,xOffset=2147483631,yOffset=0,
     attachment=AttachmentNone(),parent= ~1,anchorX=0,anchorY=0})
-  val+ ~GlyphPositionResult(p,status,v,matches)=glyph_position_lookup_graph_lookup(b,g,m,p,0,position_test_all(),PositionLTR())
+  val+ ~GlyphPositionResult(p,status,v,matches)=glyph_position_lookup_graph_lookup_t(b,g,m,p,0,position_test_all(),PositionLTR())
   val p=rejected(p,status,v,matches,errors)
   val kind=(case+ status of | PositionOverflow() => 0 | PositionReady() => 1 | PositionDomain() => 1
     | PositionReference() => 1 | PositionCapacity() => 1 | PositionVariation() => 1): Nat
@@ -25,7 +30,7 @@ fun cycle(): Nat = let
   val b=position_context_fixture("0007 0000 0001 0008 0003 0001 0002 0010 0000 0001 0000 0000 0001 0001 0005",
     "0001 0000 0001 0008 0001 0008 0001 0020 0001 0001 0005","0001 0000 0000")
   val m=position_test_metadata(b) val g=position_context_parse(b,m)
-  val+ ~GlyphPositionResult(p,status,v,matches)=glyph_position_lookup_graph_lookup(b,g,m,
+  val+ ~GlyphPositionResult(p,status,v,matches)=glyph_position_lookup_graph_lookup_t(b,g,m,
     position_test_run("0005",errors),0,position_test_all(),PositionLTR())
   val p=rejected(p,status,v,matches,errors)
   val kind=(case+ status of | PositionReference() => 0 | PositionReady() => 1 | PositionDomain() => 1

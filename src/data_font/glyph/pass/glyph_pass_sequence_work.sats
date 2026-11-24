@@ -6,7 +6,7 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 fun glyph_pass_sequence_check{kind:int}(lookup: !OtSequenceLookup(kind),metadata: !GlyphMetadata,
   meta: GlyphRunMeta): GlyphPassStatus
-fun glyph_pass_sequence_eligible(b: !Buf,m: !GlyphMetadata,h: OtLookupInfo(1),
+fun glyph_pass_sequence_eligible{nb:nat}(b: !BufN(nb),m: !GlyphMetadata,h: OtLookupInfo(1),
   selection: GlyphSelection,core: GlyphCore): bool
-fun glyph_pass_alternate_walk{n:nat}(b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,
+fun glyph_pass_alternate_walk{nb:nat}{n:nat}(b: !BufN(nb),t: !OtSequenceLookup(3),m: !GlyphMetadata,
   s: !GlyphStorage(n),meta: GlyphRunMeta,selection: GlyphSelection,choice: int): GlyphPassWalk

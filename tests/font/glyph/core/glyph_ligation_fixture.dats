@@ -17,6 +17,11 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
+fun glyph_pass_ligature_t(b: !Buf,t: !GsubLigatures,metadata: !GlyphMetadata,run: GlyphRun(1),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_ligature(b,t,metadata,run,flags,set,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun ligation_metadata_failed(): GlyphMetadata = anth_die_box()
 fun ligation_table_failed(): GsubLigatures = anth_die_box()
 fun ligation_run_failed(): GlyphRun(1) = anth_die_box()
@@ -47,7 +52,7 @@ implement ligation_test_run(s,errors) = let val b=ot_fixture_words(s)
 in r end
 implement ligation_test_applied(run,b,m,flags,errors) = let
   val t=ligation_test_parse(b)
-  val+ ~GlyphPassResult(result,status,visited,matches)=glyph_pass_ligature(b,t,m,run,ligation_test_flags(flags),0,@{kind=GlyphAll(),mask=0u})
+  val+ ~GlyphPassResult(result,status,visited,matches)=glyph_pass_ligature_t(b,t,m,run,ligation_test_flags(flags),0,@{kind=GlyphAll(),mask=0u})
   val ()=case+ status of | GlyphPassApplied() => () | GlyphPassDomain() => errors := (errors+(1))
     | GlyphPassReference() => errors := (errors+(1)) | GlyphPassCapacity() => errors := (errors+(1))
   val ()=gsub_ligatures_dispose(t)

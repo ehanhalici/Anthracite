@@ -10,7 +10,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
-fun change{n:nat}(b: !Buf,scale: GlyphScale,cache: !GlyphPositionCache(n),query: GposPairView,
+fun change{nb:nat}{n:nat}(b: !BufN(nb),scale: GlyphScale,cache: !GlyphPositionCache(n),query: GposPairView,
   first: GlyphNode(n),second: GlyphNode(n),next: GlyphLinkId): GlyphPairStep = let
   val a=glyph_position_value(b,scale,query.first,glyph_position_cache_get(cache,first))
   val c=glyph_position_value(b,scale,query.second,glyph_position_cache_get(cache,second))
@@ -20,7 +20,7 @@ fun change{n:nat}(b: !Buf,scale: GlyphScale,cache: !GlyphPositionCache(n),query:
 in @{status=status,next=next,matched=true} end
 implement glyph_position_pair_apply(b,t,s,scale,cache,first,second,core) = let
   val second_core=glyph_storage_core(s,second)
-  val query=gpos_pair_query(b,t,core.glyph,second_core.glyph)
+  val query=gpos_pair_query_n(b,t,core.glyph,second_core.glyph)
   val first_links=glyph_storage_links(s,first) and second_links=glyph_storage_links(s,second)
   val next=case+ query.progress of | PairContinueSecond() => second | PairContinueFollowing() => second_links.next
 in if query.matched then change(b,scale,cache,query,first,second,next)

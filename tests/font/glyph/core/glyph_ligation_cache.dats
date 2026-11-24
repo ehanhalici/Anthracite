@@ -20,6 +20,11 @@ staload "data_font/glyph/pass/glyph_pass_ligation.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
+fun glyph_pass_ligation_t(b: !Buf,t: !OtLigationLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_ligation(b,t,m,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun checked(b: !Buf,m: !GlyphMetadata,expected: int,live: int): Nat =
   case+ ot_ligation_lookup_parse(b,ot_fixture_span(b),128) of | ~LigationLookupRejected(e) => 1
   | ~LigationLookupAccepted(t) => let
@@ -27,7 +32,7 @@ fun checked(b: !Buf,m: !GlyphMetadata,expected: int,live: int): Nat =
     val input=run_test_indices(10,11)
     var remaining: int=1024
     val q=ot_ligation_lookup_query(b,t,input,2,0,remaining)
-    val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_ligation(b,t,m,ligation_test_run("000A 000B",errors),@{kind=GlyphAll(),mask=0u})
+    val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_ligation_t(b,t,m,ligation_test_run("000A 000B",errors),@{kind=GlyphAll(),mask=0u})
     val v=glyph_run_query(run,0) and meta=glyph_run_meta(run)
     val ready=case+ status of | GlyphPassApplied() => true | GlyphPassDomain() => false | GlyphPassReference() => false | GlyphPassCapacity() => false
     val ok=ready andalso q.result.matched andalso ieq(q.result.glyph,expected) andalso ieq(v.core.glyph,expected)

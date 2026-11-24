@@ -16,12 +16,12 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
-fun based{n:nat}(b: !Buf,t: !GposMarkLigature,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,
+fun based{nb:nat}{n:nat}(b: !BufN(nb),t: !GposMarkLigature,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,
   c: !GlyphPositionCache(n),node: GlyphNode(n),parent: GlyphNode(n)): GlyphMarkStep = let
     val core=glyph_storage_core(s,node) and base=glyph_storage_core(s,parent)
-    val count=gpos_mark_ligature_components(b,t,base.glyph)
+    val count=gpos_mark_ligature_components_n(b,t,base.glyph)
     val component=glyph_position_mark_component(s,meta,node,parent,count)
-    val query=gpos_mark_ligature_query(b,t,core.glyph,base.glyph,component)
+    val query=gpos_mark_ligature_query_n(b,t,core.glyph,base.glyph,component)
   in if not(query.matched) then @{status=PositionReady(),matched=false} else let
     val cross=glyph_position_mark_cross(s,meta,c,parent)
     val status=glyph_position_anchor_attach(b,scale,c,cross,node,parent,query.mark,query.target)

@@ -17,6 +17,11 @@ staload "data_font/glyph/core/glyph_neighbor.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
+fun glyph_neighbor_t{phase:int}(b: !Buf,metadata: !GlyphMetadata,run: !GlyphRun(phase),flags: OtLookupFlags,set: int,node: int,travel: GlyphTravel): GlyphNeighbor = let
+  val () = buf_index_borrow(b)
+  val r = glyph_neighbor(b,metadata,run,flags,set,node,travel)
+  val () = buf_unindex_borrow(b)
+in r end
 fun sparse(errors: &Nat >> _): GlyphRun(1) = let
   val outputs=run_test_outputs(20,21)
   val first=run_test_take(glyph_run_multiple(pass_test_run(6),0,outputs,2),run_test_updated,errors)
@@ -25,10 +30,10 @@ fun sparse(errors: &Nat >> _): GlyphRun(1) = let
   val ()=bufn_free(outputs) and ()=bufn_free(nodes)
 in second end
 fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): Nat = let
-  val first=glyph_neighbor(b,m,run,f,0,0,GlyphForward())
-  val gap=glyph_neighbor(b,m,run,f,0,1,GlyphForward())
-  val reverse=glyph_neighbor(b,m,run,f,0,4,GlyphBackward())
-  val removed=glyph_neighbor(b,m,run,f,0,3,GlyphForward())
+  val first=glyph_neighbor_t(b,m,run,f,0,0,GlyphForward())
+  val gap=glyph_neighbor_t(b,m,run,f,0,1,GlyphForward())
+  val reverse=glyph_neighbor_t(b,m,run,f,0,4,GlyphBackward())
+  val removed=glyph_neighbor_t(b,m,run,f,0,3,GlyphForward())
   val gone: bool=case+ removed.status of | NeighborNode() => true | NeighborFound() => false
     | NeighborEnd() => false | NeighborDomain() => false | NeighborReference() => false
   val ok=ieq(first.node,6) andalso ieq(first.core.glyph,21) andalso ieq(gap.node,4)

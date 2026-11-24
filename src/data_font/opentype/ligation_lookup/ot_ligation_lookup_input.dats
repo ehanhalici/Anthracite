@@ -10,12 +10,12 @@ staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_info.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
-fun walk{n,i:nat | i <= n} .<n-i>. (index: int(i),b: !Buf,t: !OtLigationTables(n,n),glyph: int,maximum: int,
+fun walk{n,i:nat | i <= n}{nb:nat} .<n-i>. (index: int(i),b: !BufN(nb),t: !OtLigationTables(n,n),glyph: int,maximum: int,
   remaining: &int >> _): GsubLigatureInputBound = let val+ OtLigationTables(rows,count,filled)=t
 in if index = count then @{maximum=maximum,status=LigationInputReady()}
   else if ile(remaining,0) then @{maximum=0,status=LigationInputBudget()} else let
     val ()=remaining := isub(remaining,1)
-    val r=gsub_ligature_info_input(b,ot_ligation_tables_get(t,index),glyph,remaining)
+    val r=gsub_ligature_info_input_in(b,ot_ligation_tables_get(t,index),glyph,remaining)
   in case+ r.status of | LigationInputBudget() => r
     | LigationInputReady() => walk(index+1,b,t,glyph,imax(maximum,r.maximum),remaining) end end
-implement ot_ligation_tables_input(b,t,glyph,remaining) = walk(0,b,t,glyph,0,remaining)
+implement ot_ligation_tables_input_n(b,t,glyph,remaining) = walk(0,b,t,glyph,0,remaining)

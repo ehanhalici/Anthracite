@@ -1,5 +1,10 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
+fun glyph_substitution_lookup_t(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,options: GlyphSubstitutionOptions): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_substitution_lookup(b,g,m,run,lookup,options)
+  val () = buf_unindex_borrow(b)
+in r end
 fun child(index: int,count: int): Buf =
   if ieq((index+1),count) then ot_fixture_words("0001 0000 0001 0008 0001 0006 000A 0001 0001 0005")
   else let val b=ot_fixture_words("0005 0000 0001 0008 0003 0001 0001 000C 0000 0000 0001 0001 0005")
@@ -22,7 +27,7 @@ in b end
 implement substitution_engine_stress() = let var errors: Nat=0
   val mb=ligation_test_metadata_bytes() val m=ligation_test_metadata(mb)
   val b=fixture(2048) val g=substitution_engine_parse(b)
-  val run=substitution_engine_take(glyph_substitution_lookup(b,g,m,ligation_test_run("0005",errors),0,
+  val run=substitution_engine_take(glyph_substitution_lookup_t(b,g,m,ligation_test_run("0005",errors),0,
     @{selection= @{kind=GlyphAll(),mask=0u},alternate=1}),1,errors)
   val a=glyph_run_query(run,0)
   val ok=ieq(a.core.glyph,15) andalso ieq(a.core.sourceStart,0) andalso ieq(a.core.sourceEnd,2)

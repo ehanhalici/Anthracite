@@ -23,6 +23,11 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
+fun glyph_pass_multiple_t(b: !Buf,lookup: !OtSequenceLookup(2),metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_multiple(b,lookup,metadata,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun fixture(flags: int): Buf = let
   val b=ot_fixture_words("0001 0002 000E 0000 0000 0020 002E 0001 000A 0006 0001 0002 0003 0004 0000 0003 0001 000C 0004 0001 0000 0000 0002 0001 0001 0000 0008 0001 0001 000C 0002 0000 0001 000A 0000 0001 0012 0006 0022 0022 0022 0022 0022 0022 0001 0006 000A 000B 000C 000D 000E 000F 0002 0014 0015")
   val ()=ot_fixture_put16(b,62,flags)
@@ -49,7 +54,7 @@ fun one(flags: int,read_bits: int,matches: int,selection: GlyphSelection): Nat =
   val b=fixture(flags) val m=lookup_test_metadata(b,3,128) and t=table(b)
   var errors: Nat=0
   val input=seed(6,seq_test_nominal(128,10,6,errors),0,errors)
-  val run=pass_test_take(glyph_pass_multiple(b,t,m,input,selection),6,matches,errors)
+  val run=pass_test_take(glyph_pass_multiple_t(b,t,m,input,selection),6,matches,errors)
   val ()=errors := errors+rows(6,run,read_bits,0,6,0,~1,0)
   val meta=glyph_run_meta(run)
   val ()=if ieq(meta.used, (6+matches)) andalso ieq(meta.live,meta.used) then () else errors := errors+1

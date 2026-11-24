@@ -15,11 +15,16 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
+fun glyph_pass_lookup_t(b: !Buf,lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_lookup(b,lookup,metadata,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun one(raw: int,matches: int,expected: string,selection: GlyphSelection): Nat = let
   val b=lookup_test_fixture(raw)
   val metadata=lookup_test_metadata(b,3,128) and table=lookup_test_table(b,128)
   var errors: Nat=0
-  val run=pass_test_take(glyph_pass_lookup(b,table,metadata,pass_test_run(6),selection),6,matches,errors)
+  val run=pass_test_take(glyph_pass_lookup_t(b,table,metadata,pass_test_run(6),selection),6,matches,errors)
   val ()=errors := (errors+(lookup_test_glyphs(run,expected)))
   val ()=glyph_run_dispose(run) and ()=ot_single_lookup_dispose(table) and ()=glyph_metadata_dispose(metadata)
   val ()=buf_free(b)
@@ -28,8 +33,8 @@ fun repeated(): Nat = let
   val b=lookup_test_fixture(8)
   val metadata=lookup_test_metadata(b,3,128) and table=lookup_test_table(b,128)
   var errors: Nat=0
-  val first=pass_test_take(glyph_pass_lookup(b,table,metadata,pass_test_run(6),@{kind=GlyphAll(),mask=0u}),6,4,errors)
-  val second=pass_test_take(glyph_pass_lookup(b,table,metadata,first,@{kind=GlyphAll(),mask=0u}),6,2,errors)
+  val first=pass_test_take(glyph_pass_lookup_t(b,table,metadata,pass_test_run(6),@{kind=GlyphAll(),mask=0u}),6,4,errors)
+  val second=pass_test_take(glyph_pass_lookup_t(b,table,metadata,first,@{kind=GlyphAll(),mask=0u}),6,2,errors)
   val ()=errors := (errors+(lookup_test_glyphs(second,"000C 000C 000C 000F 000F 000F")))
   val ()=glyph_run_dispose(second) and ()=ot_single_lookup_dispose(table) and ()=glyph_metadata_dispose(metadata)
   val ()=buf_free(b)

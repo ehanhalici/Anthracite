@@ -1,6 +1,6 @@
 #include "data_font/glyph/substitution/glyph_substitution_stage_internal.hats"
 typedef StageCounts = @{status=GlyphPassStatus,applied=int,matches=int}
-fun walk{n,c,q,i:nat | 4*q <= c; i+n <= q} .<n>. (left: int(n),b: !Buf,g: !OtSubstitutionGraph,ids: !BufN(c),count: int(q),options: GlyphSubstitutionOptions,m: !GlyphMetadata,
+fun walk{nb:nat}{n,c,q,i:nat | 4*q <= c; i+n <= q} .<n>. (left: int(n),b: !BufN(nb),g: !OtSubstitutionGraph,ids: !BufN(c),count: int(q),options: GlyphSubstitutionOptions,m: !GlyphMetadata,
   run: &GlyphRun(1) >> GlyphRun(1),w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
   index: int(i),applied: int,matches: int,remaining: &int >> int): StageCounts =
   if left = 0 then @{status=GlyphPassApplied(),applied=applied,matches=matches} else let
@@ -13,14 +13,14 @@ fun finish(source: GlyphRun(1),run: GlyphRun(1),result: StageCounts): GlyphSubst
   if glyph_substitution_ready(result.status) then let val ()=glyph_run_dispose(source)
     in SubStageResult(run,result.status,result.applied,result.matches) end else let val ()=glyph_run_dispose(run)
     in SubStageResult(source,result.status,0,0) end
-fun transaction(b: !Buf,stage: !GlyphSubstitutionStage,m: !GlyphMetadata,source: GlyphRun(1),
+fun transaction{nb:nat}(b: !BufN(nb),stage: !GlyphSubstitutionStage,m: !GlyphMetadata,source: GlyphRun(1),
   workspace: GlyphSubstitutionWorkspace,remaining: &int >> int): GlyphSubstitutionStageResult = let
   val+ GlyphSubstitutionStage(g,ids,options,count)=stage
   var run: GlyphRun(1)=glyph_run_clone(source) and w: GlyphSubstitutionWorkspace=workspace
   val result=walk(count,b,g,ids,count,options,m,run,w,0,0,0,remaining)
   val ()=glyph_substitution_workspace_dispose(w)
 in finish(source,run,result) end
-fun allocated(b: !Buf,stage: !GlyphSubstitutionStage,m: !GlyphMetadata,run: GlyphRun(1),
+fun allocated{nb:nat}(b: !BufN(nb),stage: !GlyphSubstitutionStage,m: !GlyphMetadata,run: GlyphRun(1),
   remaining: &int >> int): GlyphSubstitutionStageResult = let
   val+ GlyphSubstitutionStage(g,ids,options,count)=stage
   val+ OtSubstitutionGraph(font,glyphs,limits,entries)=g

@@ -22,6 +22,16 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
+fun glyph_pass_multiple_t(b: !Buf,lookup: !OtSequenceLookup(2),metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_multiple(b,lookup,metadata,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
+fun glyph_pass_alternate_t(b: !Buf,lookup: !OtSequenceLookup(3),metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection,choice: int): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_alternate(b,lookup,metadata,run,selection,choice)
+  val () = buf_unindex_borrow(b)
+in r end
 fun outputs{n:nat} .<n>. (left: int(n),b: !Buf,run: !GlyphRun(1),oracle: !Buf,at: int,node: int,i: int,acc: Nat): Nat =
   if left = 0 then (acc+test_miss(ieq(node,~1))) else let
     val v=glyph_run_query(run,node)
@@ -30,7 +40,7 @@ fun outputs{n:nat} .<n>. (left: int(n),b: !Buf,run: !GlyphRun(1),oracle: !Buf,at
   in outputs(left-1,b,run,oracle,at,v.links.next, (i+1), (acc+errors)) end
 implement seq_font_multiple(b,t,m,glyphs,input,oracle,at,count) = let var errors: Nat=0
   val view=ot_multiple_lookup_query(b,t,input)
-  val run=pass_test_take(glyph_pass_multiple(b,t,m,seq_test_nominal(glyphs,input,1,errors),
+  val run=pass_test_take(glyph_pass_multiple_t(b,t,m,seq_test_nominal(glyphs,input,1,errors),
     @{kind=GlyphAll(),mask=0u}),1,1,errors)
   val out_n=airlock_int(count)
   val out_e=(if out_n >= 0 then outputs(out_n,b,run,oracle,at,0,0,0) else 1): Nat
@@ -42,7 +52,7 @@ in errors end
 fun alternate(b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,glyphs: int,input: int,choice: int,expected: int): Nat = let
   var errors: Nat=0
   val r=ot_alternate_lookup_query(b,t,input,choice)
-  val run=pass_test_take(glyph_pass_alternate(b,t,m,seq_test_nominal(glyphs,input,1,errors),
+  val run=pass_test_take(glyph_pass_alternate_t(b,t,m,seq_test_nominal(glyphs,input,1,errors),
     @{kind=GlyphAll(),mask=0u},choice),1,1,errors)
   val ()=errors := errors+seq_test_core(run,0,expected,0)
   val ()=if r.matched andalso ieq(r.glyph,expected) then () else errors := errors+1

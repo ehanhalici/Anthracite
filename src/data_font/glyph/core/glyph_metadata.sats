@@ -11,7 +11,7 @@ fun glyph_metadata_parse_n{n:nat}(b: !BufN(n),gdef: OtChildOf(n),font: int,glyph
 fun glyph_metadata_info(metadata: !GlyphMetadata): GlyphMetadataInfo
 fun glyph_metadata_capabilities(metadata: !GlyphMetadata): OtGdefCapabilities
 fun glyph_metadata_property(metadata: !GlyphMetadata,glyph: int): GlyphPropertyView
-fun glyph_metadata_allows(b: !Buf,metadata: !GlyphMetadata,flags: OtLookupFlags,set: int,glyph: int): bool
+fun glyph_metadata_allows{nb:nat}(b: !BufN(nb),metadata: !GlyphMetadata,flags: OtLookupFlags,set: int,glyph: int): bool
 fun glyph_metadata_dispose(metadata: GlyphMetadata): void
 (* Opt-in fallback needs a Unicode-prepared run. Actual GDEF classes, including
    class zero, always take precedence. No Unicode class is cached by glyph ID. *)
@@ -19,4 +19,4 @@ fun glyph_metadata_unicode(metadata: GlyphMetadata): GlyphMetadata
 fun glyph_metadata_has_classes(metadata: !GlyphMetadata): bool
 fun glyph_metadata_run_ready(metadata: !GlyphMetadata,meta: GlyphRunMeta): bool
 fun glyph_metadata_core_property(metadata: !GlyphMetadata,core: GlyphCore): GlyphPropertyView
-fun glyph_metadata_allows_core(b: !Buf,metadata: !GlyphMetadata,flags: OtLookupFlags,set: int,core: GlyphCore): bool
+fun glyph_metadata_allows_core{nb:nat}(b: !BufN(nb),metadata: !GlyphMetadata,flags: OtLookupFlags,set: int,core: GlyphCore): bool

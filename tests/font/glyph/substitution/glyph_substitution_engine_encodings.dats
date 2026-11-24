@@ -1,5 +1,10 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
+fun glyph_substitution_lookup_t(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,options: GlyphSubstitutionOptions): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_substitution_lookup(b,g,m,run,lookup,options)
+  val () = buf_unindex_borrow(b)
+in r end
 fun fixture(which: ContextFixture): Buf = let
   val p=context_fixture(which)
   val words=case+ context_fixture_mode(which) of | ContextPlain() => "0005 0008 0001 0008"
@@ -15,7 +20,7 @@ fun check(which: ContextFixture,m: !GlyphMetadata): Nat = let
   var errors: Nat=0
   val b=fixture(which) val g=substitution_engine_parse(b)
   val input=ligation_test_run("0001 0002 0005 000C 0006 0007 0008",errors)
-  val r=substitution_engine_take(glyph_substitution_lookup(b,g,m,input,0,
+  val r=substitution_engine_take(glyph_substitution_lookup_t(b,g,m,input,0,
     @{selection= @{kind=GlyphAll(),mask=0u},alternate=1}),1,errors)
   val a=glyph_run_query(r,2) and c=glyph_run_query(r,4) and mark=glyph_run_query(r,3)
   val ok=ieq(a.core.glyph,15) andalso ieq(c.core.glyph,16) andalso ieq(mark.core.glyph,12)

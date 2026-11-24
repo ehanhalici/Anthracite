@@ -20,6 +20,11 @@ staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
+fun glyph_pass_ligature_t(b: !Buf,t: !GsubLigatures,metadata: !GlyphMetadata,run: GlyphRun(1),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_ligature(b,t,metadata,run,flags,set,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun stamped{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
   val core=glyph_storage_core(s,at) in glyph_storage_set_core(s,at,glyph_run_new_mask(core,2u)) end
 (* A node outside the run is a broken fixture: fail loudly. *)
@@ -30,7 +35,7 @@ fun masks(b: !Buf,m: !GlyphMetadata): Nat = let
   var errors: Nat=0
   val t=ligation_test_parse(b)
   val run=masked(ligation_test_run("000A 000B 000B",errors))
-  val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_ligature(b,t,m,run,ligation_test_flags(0),0,@{kind=GlyphMasked(),mask=1u})
+  val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_ligature_t(b,t,m,run,ligation_test_flags(0),0,@{kind=GlyphMasked(),mask=1u})
   val meta=glyph_run_meta(run)
   val ok=ieq(meta.live,3) andalso ieq(matches,0) andalso ieq(visited,3)
   val ()=gsub_ligatures_dispose(t) and ()=glyph_run_dispose(run)
@@ -38,7 +43,7 @@ in (errors+test_miss(ok)) end
 fun rejected(b: !Buf,m: !GlyphMetadata): Nat = let
   var errors: Nat=0
   val t=ligation_test_parse(b)
-  val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_ligature(b,t,m,ligation_test_run("000A 000B",errors),ligation_test_flags(0),0,@{kind=GlyphAll(),mask=0u})
+  val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_ligature_t(b,t,m,ligation_test_run("000A 000B",errors),ligation_test_flags(0),0,@{kind=GlyphAll(),mask=0u})
   val v=glyph_run_query(run,0) and meta=glyph_run_meta(run)
   val reference=case+ status of | GlyphPassReference() => true | GlyphPassApplied() => false
     | GlyphPassDomain() => false | GlyphPassCapacity() => false

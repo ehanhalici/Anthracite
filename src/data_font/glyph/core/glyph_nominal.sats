@@ -9,4 +9,4 @@ staload "data_text/unicode/unicode_db.sats"
    cmap entries remain glyph 0, for the selected face's actual .notdef raster. *)
 fun glyph_nominal_read(face: !SfntFace,db: !UnicodeDb,text: !ScalarText,font: int,mask: uint): GlyphRunCreated
 (* Owner bridge: info was validated against these immutable face bytes. *)
-fun glyph_nominal_read_bytes(b: !Buf,info: SfntInfo,db: !UnicodeDb,text: !ScalarText,font: int,mask: uint): GlyphRunCreated
+fun glyph_nominal_read_bytes{nb:nat}(b: !BufN(nb),info: SfntInfo,db: !UnicodeDb,text: !ScalarText,font: int,mask: uint): GlyphRunCreated

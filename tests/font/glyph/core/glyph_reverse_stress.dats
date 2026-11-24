@@ -1,5 +1,10 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
 #include "support/test_errors.hats"
+fun glyph_pass_reverse_t(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_reverse(b,t,m,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),node: int,acc: Nat): Nat =
   if left = 0 then acc else let val row=glyph_run_query(run,node)
     val error=test_miss(ieq(row.core.glyph,11) andalso ieq(row.core.sourceStart,node)
@@ -8,7 +13,7 @@ fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),node: int,acc: Nat): Nat =
 implement reverse_pass_stress() = let
   val mb=ligation_test_metadata_bytes() val m=ligation_test_metadata(mb)
   val b=reverse_pass_table() val t=reverse_pass_parse(b) var errors: Nat=0
-  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse(b,t,m,reverse_pass_run(WORD16_SIGN_BIT,errors),
+  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse_t(b,t,m,reverse_pass_run(WORD16_SIGN_BIT,errors),
     @{kind=GlyphAll(),mask=0u})
   val ok=reverse_pass_ready(status) andalso ieq(visited,WORD16_SIGN_BIT) andalso ieq(matches,32767)
   val total=(errors+rows(WORD16_SIGN_BIT,r,0,0)+test_miss(ok))

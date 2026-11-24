@@ -17,13 +17,18 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_lookup.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+fun glyph_position_lookup_t(b: !Buf,lookup: !OtPositionLookup,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
+  val () = buf_index_borrow(b)
+  val r = glyph_position_lookup(b,lookup,metadata,positioned,selection,direction)
+  val () = buf_unindex_borrow(b)
+in r end
 fun cached_pair_position_test_failed(): OtPositionLookup = anth_die_box()
 fun table(b: !Buf): OtPositionLookup = case+ ot_position_lookup_parse(b,position_test_span(b),128) of
   | ~PositionLookupRejected(e) => cached_pair_position_test_failed() | ~PositionLookupAccepted(t) => t
 fun check(words: string,matches: int,second: int): Nat = let
   val b=position_test_fixture(words,TestBaseClasses()) val t=table(b) and m=position_test_metadata(b)
   var errors: Nat=0 val p=position_test_run("0005 0005 0005",errors)
-  val p=position_test_take(glyph_position_lookup(b,t,m,p,position_test_all(),PositionLTR()),3,matches,errors)
+  val p=position_test_take(glyph_position_lookup_t(b,t,m,p,position_test_all(),PositionLTR()),3,matches,errors)
   val ()=errors := errors+position_test_values(p,0,1031,0,0,0)+position_test_values(p,1,second,0,0,0)+position_test_values(p,2,0,0,0,0)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=ot_position_lookup_dispose(t) and ()=buf_free(b)
 in errors end

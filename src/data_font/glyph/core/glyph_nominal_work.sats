@@ -5,7 +5,7 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 fun glyph_nominal_fill{n,k:nat}(face: !SfntFace,db: !UnicodeDb,text: !ScalarText,
   storage: !GlyphStorage(n),mask: uint,count: int(k)): bool
-fun glyph_nominal_fill_bytes{n,k:nat}(b: !Buf,info: SfntInfo,db: !UnicodeDb,text: !ScalarText,
+fun glyph_nominal_fill_bytes{nb:nat}{n,k:nat}(b: !BufN(nb),info: SfntInfo,db: !UnicodeDb,text: !ScalarText,
   storage: !GlyphStorage(n),mask: uint,count: int(k)): bool
 fun glyph_nominal_meta{k:nat}(meta: GlyphRunMeta,count: int(k)): GlyphRunMeta
 (* The end of the furthest scalar in the source: 0 or more, or ~1 when a scalar reports a negative end

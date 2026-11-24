@@ -18,11 +18,11 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
-fun paired{n:nat}(b: !Buf,t: !GposPairs,s: !GlyphStorage(n),scale: GlyphScale,cache: !GlyphPositionCache(n),
+fun paired{nb:nat}{n:nat}(b: !BufN(nb),t: !GposPairs,s: !GlyphStorage(n),scale: GlyphScale,cache: !GlyphPositionCache(n),
   node: GlyphNode(n),second: int,core: GlyphCore): GlyphPairStep = case+ glyph_storage_node(s,second) of
   | ~GlyphNodeAbsent() => @{status=PositionReference(),next= ~1,matched=false}
   | ~GlyphNodeAt(at) => glyph_position_pair_apply(b,t,s,scale,cache,node,at,core)
-fun chosen{n:nat}(b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun chosen{nb:nat}{n:nat}(b: !BufN(nb),t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(n),node: GlyphNode(n),
   core: GlyphCore,next: GlyphLinkId): GlyphPairStep = let val neighbor=glyph_neighbor_search(b,metadata,s,meta,f,set,node,GlyphForward())
 in case+ neighbor.status of
@@ -33,13 +33,13 @@ in case+ neighbor.status of
   | NeighborDomain() => @{status=PositionDomain(),next=next,matched=false}
   | NeighborReference() => @{status=PositionReference(),next=next,matched=false}
   | NeighborNode() => @{status=PositionReference(),next= ~1,matched=false} end
-fun candidate{n:nat}(b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun candidate{nb:nat}{n:nat}(b: !BufN(nb),t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(n),node: GlyphNode(n),
   core: GlyphCore,next: GlyphLinkId): GlyphPairStep =
   if glyph_position_eligible(b,metadata,f,set,selection,core)
   then chosen(b,t,metadata,s,meta,scale,f,set,selection,cache,node,core,next)
   else @{status=PositionReady(),next=next,matched=false}
-fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),
+fun walk{nb:nat}{n,k:nat} .<k>. (left: int(k),b: !BufN(nb),t: !GposPairs,metadata: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,
   cache: !GlyphPositionCache(n),node: int,matches: &int >> _): GlyphPositionStatus =
   if ieq(node,~1) then PositionReady()

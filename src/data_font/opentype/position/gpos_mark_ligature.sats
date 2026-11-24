@@ -6,8 +6,9 @@ fun gpos_mark_ligature_parse_n{n,o,l:nat | o + l <= n}(b: !BufN(n),span: OtSpanA
 (* component is zero-based and in logical order, even for RTL text. Source-run
    GSUB associations select it; this reader never guesses a last component. *)
 fun gpos_mark_ligature_query(b: !Buf,table: !GposMarkLigature,mark: int,target: int,component: int): GposMarkLigatureView
+fun gpos_mark_ligature_query_n{nb:nat}(b: !BufN(nb),table: !GposMarkLigature,mark: int,target: int,component: int): GposMarkLigatureView
 fun gpos_mark_ligature_dispose(table: GposMarkLigature): void
 (* Glyph-domain size the table was validated against; always a natural number. *)
 fun gpos_mark_ligature_glyphs(table: !GposMarkLigature): [n:nat] int(n)
 (* Component count of the target's ligature group; 0 when the target is not covered (never ~1). *)
-fun gpos_mark_ligature_components(b: !Buf,table: !GposMarkLigature,target: int): [n:nat] int(n)
+fun gpos_mark_ligature_components_n{nb:nat}(b: !BufN(nb),table: !GposMarkLigature,target: int): [n:nat] int(n)

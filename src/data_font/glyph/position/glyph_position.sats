@@ -6,7 +6,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
    Source data remains untouched. This owner prevents mixing unscaled edits
    with positioning passes and prevents applying a pass after freezing. *)
 fun glyph_position_initialize(face: !SfntFace,run: GlyphRun(2),xPpem: int,yPpem: int): GlyphPositionRead
-fun glyph_position_initialize_bytes(b: !Buf,info: SfntInfo,run: GlyphRun(2),xPpem: int,yPpem: int): GlyphPositionRead
+fun glyph_position_initialize_bytes{nb:nat}(b: !BufN(nb),info: SfntInfo,run: GlyphRun(2),xPpem: int,yPpem: int): GlyphPositionRead
 fun glyph_position_scale{phase:int}(positioned: !GlyphPositioned(phase)): GlyphScale
 fun glyph_position_direction(positioned: !GlyphPositioned(1)): GlyphPositionDirection
 fun glyph_position_meta{phase:int}(positioned: !GlyphPositioned(phase)): GlyphRunMeta

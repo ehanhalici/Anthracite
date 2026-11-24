@@ -15,14 +15,14 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
-fun selected{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),node: GlyphNode(n),f: OtLookupFlags,set: int,selection: GlyphSelection): bool = let
+fun selected{nb:nat}{n:nat}(b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStorage(n),node: GlyphNode(n),f: OtLookupFlags,set: int,selection: GlyphSelection): bool = let
   val core=glyph_storage_core(s,node)
 in glyph_pass_selected(selection,core.mask) andalso glyph_metadata_allows_core(b,m,f,set,core) end
-fun step{n,j,c,d:nat}(b: !Buf,t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+fun step{nb:nat}{n,j,c,d:nat}(b: !BufN(nb),t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),remaining: &int >> _): GlyphLigatureStep(n) =
   if selected(b,m,s,node,f,set,selection) then glyph_ligature_step(b,t,m,s,meta,f,set,selection,node,glyphs,nodes,weights,remaining)
   else let val links=glyph_storage_links(s,node) in @{next=links.next,matched=false,status=GlyphPassApplied()} end
-fun walk{n,j,k,c,d:nat} .<k>. (left: int(k),b: !Buf,t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+fun walk{nb:nat}{n,j,k,c,d:nat} .<k>. (left: int(k),b: !BufN(nb),t: !OtLigationTables(j,j),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphLink(n),glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),
   remaining: &int >> _,visited: &int >> _,matches: &int >> _): GlyphPassStatus =
   if node < 0 then GlyphPassApplied() else if left = 0 then GlyphPassReference()

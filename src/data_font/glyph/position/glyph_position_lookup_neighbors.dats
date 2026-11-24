@@ -23,11 +23,11 @@ staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 fun neighbor_status(status: GlyphNeighborStatus): GlyphPositionStatus = case+ status of
   | NeighborFound() => PositionReady() | NeighborEnd() => PositionReady()
   | NeighborDomain() => PositionDomain() | NeighborReference() => PositionReference() | NeighborNode() => PositionReference()
-fun paired{n:nat}(b: !Buf,t: !GposPairs,s: !GlyphStorage(n),scale: GlyphScale,c: !GlyphPositionCache(n),
+fun paired{nb:nat}{n:nat}(b: !BufN(nb),t: !GposPairs,s: !GlyphStorage(n),scale: GlyphScale,c: !GlyphPositionCache(n),
   node: GlyphNode(n),second: int,core: GlyphCore): GlyphPairStep = case+ glyph_storage_node(s,second) of
   | ~GlyphNodeAbsent() => @{status=PositionReference(),next= ~1,matched=false}
   | ~GlyphNodeAt(at) => glyph_position_pair_apply(b,t,s,scale,c,node,at,core)
-fun linked{n:nat}(b: !Buf,t: !GposCursive,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),
+fun linked{nb:nat}{n:nat}(b: !BufN(nb),t: !GposCursive,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),
   f: OtLookupFlags,d: GlyphPositionDirection,first: int,second: GlyphNode(n),next: GlyphLinkId): GlyphPairStep = case+ glyph_storage_node(s,first) of
   | ~GlyphNodeAbsent() => @{status=PositionReference(),next=next,matched=false}
   | ~GlyphNodeAt(at) => let val a=glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,at,second)

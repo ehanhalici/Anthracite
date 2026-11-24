@@ -1,5 +1,10 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
 #include "support/test_errors.hats"
+fun glyph_position_lookup_graph_lookup_t(b: !Buf,graph: !OtPositionGraph,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),lookup: int,selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
+  val () = buf_index_borrow(b)
+  val r = glyph_position_lookup_graph_lookup(b,graph,metadata,positioned,lookup,selection,direction)
+  val () = buf_unindex_borrow(b)
+in r end
 fun context(index: int): Buf = let
   val b=ot_fixture_words("0007 0000 0001 0008 0003 0001 0001 000C 0000 0000 0001 0001 0005")
   val ()=ot_fixture_put16(b,18,index)
@@ -32,7 +37,7 @@ in b end
 implement position_context_stress() = let
   var errors: Nat=0
   val b=fixture(2048) val m=position_test_metadata(b) val g=position_context_parse(b,m)
-  val p=position_test_take(glyph_position_lookup_graph_lookup(b,g,m,position_test_run("0005",errors),0,
+  val p=position_test_take(glyph_position_lookup_graph_lookup_t(b,g,m,position_test_run("0005",errors),0,
     position_test_all(),PositionLTR()),1,1,errors)
   val checked=position_test_values(p,0,1024,0,32,0)
   val ()=glyph_position_dispose(p) and ()=ot_position_graph_dispose(g)

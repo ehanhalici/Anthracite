@@ -6,5 +6,5 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
    eligibility mask after lookup filtering. Font bytes stay immutable and
    must be the same parent used to parse table. Match count includes identities.
    A mismatched glyph domain returns the run untouched before any mutation. *)
-fun glyph_pass_single(b: !Buf,table: !GsubSingle,run: GlyphRun(1),
+fun glyph_pass_single{nb:nat}(b: !BufN(nb),table: !GsubSingle,run: GlyphRun(1),
   selection: GlyphSelection): GlyphPassResult(1)

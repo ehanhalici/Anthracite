@@ -26,6 +26,6 @@ fun native_shape_text_parse_range(b: !Buf,info: SfntInfo,plan: !NativeShapePlan,
 (* Input is a prepared, itemized, original-source-mapped render view.
    This facade does not invent paragraph direction, choose fonts or wrap lines.
    External Arabic context preserves joining across item/font boundaries. *)
-fun native_shape_run(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,
+fun native_shape_run{nb:nat}(b: !BufN(nb),info: SfntInfo,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,
   text: !NativeShapeText,context: ArabicContext,scale: NativeShapeScale): NativeShapeRead
 fun native_shape_data_dispose(data: NativeShapeData): void

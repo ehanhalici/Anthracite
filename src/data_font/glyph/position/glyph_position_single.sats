@@ -7,5 +7,5 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 (* One payload kernel; the outer lookup scheduler supplies its effective flags
    and subtable priority. All resources borrow the same immutable font bytes.
    A failed pass returns the untouched scaled owner, including attachments. *)
-fun glyph_position_single(b: !Buf,table: !GposSingle,metadata: !GlyphMetadata,
+fun glyph_position_single{nb:nat}(b: !BufN(nb),table: !GposSingle,metadata: !GlyphMetadata,
   positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult

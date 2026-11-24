@@ -1,8 +1,13 @@
 #include "font/glyph/context/glyph_context_arena_test.hats"
 #include "support/test_errors.hats"
+fun glyph_window_gather_limits_t{n:nat}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,options: GlyphWindowSelection,node: GlyphNode(n),w: !GlyphContextWindow,limits: OtContextLimits,remaining: &int >> _): GlyphWindowSpan = let
+  val () = buf_index_borrow(b)
+  val r = glyph_window_gather_limits(b,m,s,meta,options,node,w,limits,remaining)
+  val () = buf_unindex_borrow(b)
+in r end
 fun captured{n:nat}(arena: &GlyphContextArena >> GlyphContextArena,w: !GlyphContextWindow,m: !GlyphMetadata,
   b: !Buf,s: !GlyphStorage(n),meta: GlyphRunMeta,at: GlyphNode(n),count: int,remaining: &int >> int): GlyphContextChainRead = let
-  val span=glyph_window_gather_limits(b,m,s,meta,@{flags=ligation_test_flags(0),set=0,
+  val span=glyph_window_gather_limits_t(b,m,s,meta,@{flags=ligation_test_flags(0),set=0,
     selection= @{kind=GlyphAll(),mask=0u}},at,w,@{back=0,input=count,look=0},remaining)
 in glyph_context_arena_capture(arena,w,span,count,remaining) end
 fun capture(arena: &GlyphContextArena >> GlyphContextArena,w: !GlyphContextWindow,m: !GlyphMetadata,

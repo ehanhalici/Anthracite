@@ -1,5 +1,10 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
 #include "support/test_errors.hats"
+fun glyph_metadata_allows_core_t(b: !Buf,metadata: !GlyphMetadata,flags: OtLookupFlags,set: int,core: GlyphCore): bool = let
+  val () = buf_index_borrow(b)
+  val r = glyph_metadata_allows_core(b,metadata,flags,set,core)
+  val () = buf_unindex_borrow(b)
+in r end
 fun kind_code_of(k: GdefGlyphKind): int = case+ k of | GlyphBase() => 1 | GlyphMark() => 2
   | GlyphLigature() => 3 | GlyphUnclassified() => 0 | GlyphComponent() => 4
 fun expected_of(index: int): int = if ieq(index,1) orelse ieq(index,7) then 2 else 1
@@ -7,7 +12,7 @@ fun rows{n:nat} .<n>. (left: int(n),b: !Buf,m: !GlyphMetadata,r: !GlyphRun(0),in
   if left = 0 then errors else let val row=glyph_run_query(r,index) val p=glyph_metadata_core_property(m,row.core)
     val expected=expected_of(index) val control=ige(index,4) andalso ile(index,6)
     val flags= @{rtl=false,ignoreBase=false,ignoreLigature=false,ignoreMarks=true,useMarkSet=false,attachment=0}
-    val allowed=glyph_metadata_allows_core(b,m,flags,0,row.core)
+    val allowed=glyph_metadata_allows_core_t(b,m,flags,0,row.core)
     val ok=p.found andalso ieq(kind_code_of(p.property.kind),expected) andalso ieq(row.core.glyph,0)
       andalso (row.core.ignorable = control) andalso (allowed = ine(expected,2))
   in rows(left-1,b,m,r, (index+1), (errors+test_miss(ok))) end

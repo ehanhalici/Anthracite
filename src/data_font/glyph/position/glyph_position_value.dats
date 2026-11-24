@@ -12,8 +12,8 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
-fun field(b: !Buf,units: int,ppem: int,design: int,device: OtAdjustment,old: int): GlyphCoordinate = let
-  val sample=ot_adjustment_sample(b,device,ppem)
+fun field{nb:nat}(b: !BufN(nb),units: int,ppem: int,design: int,device: OtAdjustment,old: int): GlyphCoordinate = let
+  val sample=ot_adjustment_sample_n(b,device,ppem)
 in case+ sample.kind of
   | PixelVariation() => @{status=PositionVariation(),value=0}
   | PixelResolved() => let val delta=glyph_position_coordinate(units,ppem,design,sample.pixels) in

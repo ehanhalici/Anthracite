@@ -1,5 +1,10 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
 #include "support/test_errors.hats"
+fun glyph_substitution_lookup_t(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,options: GlyphSubstitutionOptions): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_substitution_lookup(b,g,m,run,lookup,options)
+  val () = buf_unindex_borrow(b)
+in r end
 fun table(): Buf = substitution_engine_fixture("0001 0008 0001 0008 0001 0006 0001 0001 0001 0000","0001 0000 0000","0001 0000 0000")
 fun rows{n:nat} .<n>. (left: int(n),r: !GlyphRun(1),index: int,errors: Nat): Nat =
   if left = 0 then errors else let val row=glyph_run_query(r,index)
@@ -9,14 +14,14 @@ fun rows{n:nat} .<n>. (left: int(n),r: !GlyphRun(1),index: int,errors: Nat): Nat
 fun applied(category: !PropertyMap(6),ignored: !PropertyMap(8)): Nat = let
   val b=table() val g=substitution_engine_parse(b) val m=unicode_glyph_test_metadata(b)
   var errors: Nat=0 val source=glyph_run_substitute(unicode_glyph_test_run(category,ignored,errors))
-  val r=substitution_engine_take(glyph_substitution_lookup(b,g,m,source,0,@{selection= @{kind=GlyphAll(),mask=0u},alternate=1}),6,errors)
+  val r=substitution_engine_take(glyph_substitution_lookup_t(b,g,m,source,0,@{selection= @{kind=GlyphAll(),mask=0u},alternate=1}),6,errors)
   val errors=(errors+(rows(8,r,0,0)))
   val ()=glyph_run_dispose(r) and ()=glyph_metadata_dispose(m) and ()=ot_substitution_graph_dispose(g) and ()=buf_free(b)
 in errors end
 fun unprepared(): Nat = let
   val b=table() val g=substitution_engine_parse(b) val m=unicode_glyph_test_metadata(b)
   var errors: Nat=0 val source=glyph_run_substitute(run_test_nominal(2,1,errors))
-  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_substitution_lookup(b,g,m,source,0,@{selection= @{kind=GlyphAll(),mask=0u},alternate=1})
+  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_substitution_lookup_t(b,g,m,source,0,@{selection= @{kind=GlyphAll(),mask=0u},alternate=1})
   val rejected=case+ status of | GlyphPassReference() => true | GlyphPassApplied() => false | GlyphPassDomain() => false | GlyphPassCapacity() => false
   val ok=rejected andalso ieq(visited,0) andalso ieq(matches,0)
   val ()=glyph_run_dispose(r) and ()=glyph_metadata_dispose(m) and ()=ot_substitution_graph_dispose(g) and ()=buf_free(b)

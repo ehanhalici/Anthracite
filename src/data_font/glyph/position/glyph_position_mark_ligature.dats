@@ -16,7 +16,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_mark.sats"
-fun execute(b: !Buf,t: !GposMarkLigature,m: !GlyphMetadata,p: GlyphPositioned(0),
+fun execute{nb:nat}(b: !BufN(nb),t: !GposMarkLigature,m: !GlyphMetadata,p: GlyphPositioned(0),
   flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
   val+ ~PositionAccumulating(run,scale)=p
   val+ ~GlyphRun(phase,meta,s)=run

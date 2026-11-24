@@ -4,6 +4,11 @@ staload "data_font/glyph/core/glyph_arabic.sats"
 staload "data_text/arabic/joining/arabic_join.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 staload "data_text/utf8/utf8.sats"
+fun glyph_substitution_schedule_apply_t{sq:nat}(b: !Buf,g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),metadata: !GlyphMetadata,run: GlyphRun(1)): GlyphSubstitutionStageResult = let
+  val () = buf_index_borrow(b)
+  val r = glyph_substitution_schedule_apply(b,g,s,metadata,run)
+  val () = buf_unindex_borrow(b)
+in r end
 fun shape_font_table_failed(): OtLayoutTable(1,0) = anth_die_box()
 fun table(b: !Buf,info: SfntInfo,m: !GlyphMetadata): OtLayoutTable(1,0) =
   case+ sfnt_info_table(info,TableGsub()) of | ~NoSfntTable() => shape_font_table_failed()
@@ -18,7 +23,7 @@ fun example{sq:nat}(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !
   val bytes=nominal_test_bytes(text) val decoded=nominal_test_decode(bytes) val masks=nominal_test_mask()
   val source=glyph_arabic_prepare(joining,masks,@{before=BoundaryNone(),after=BoundaryNone()},nominal_test_run(face,db,decoded))
   val+ SfntFace(b,info)=face
-  val+ ~SubStageResult(r,status,applied,matches)=glyph_substitution_schedule_apply(b,g,s,m,source)
+  val+ ~SubStageResult(r,status,applied,matches)=glyph_substitution_schedule_apply_t(b,g,s,m,source)
   val expected=ot_fixture_words(words) val meta=glyph_run_meta(r)
   val ready=case+ status of | GlyphPassApplied() => true | GlyphPassDomain() => false
     | GlyphPassReference() => false | GlyphPassCapacity() => false

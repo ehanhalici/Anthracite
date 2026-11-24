@@ -16,6 +16,16 @@ staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/glyph/pass/glyph_pass_lookup.sats"
+fun glyph_pass_lookup_t(b: !Buf,lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_lookup(b,lookup,metadata,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
+fun glyph_pass_single_t(b: !Buf,table: !GsubSingle,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_single(b,table,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun font_run_failed(): GlyphRun(1) = anth_die_box()
 fun nominal(glyphs: int,input: int,errors: &Nat >> _): GlyphRun(1) =
   case+ glyph_run_make(3,glyphs,4,2) of
@@ -35,19 +45,19 @@ fun inspect(run: !GlyphRun(1),first: int,second: int): Nat = let
 in if ok then 0 else 1 end
 implement pass_font_run(b,t,glyphs,input,output) = let
   var errors: Nat=0
-  val all=pass_test_take(glyph_pass_single(b,t,nominal(glyphs,input,errors),@{kind=GlyphAll(),mask=0u}),2,2,errors)
+  val all=pass_test_take(glyph_pass_single_t(b,t,nominal(glyphs,input,errors),@{kind=GlyphAll(),mask=0u}),2,2,errors)
   val ()=errors := (errors+(inspect(all,output,output)))
   val ()=glyph_run_dispose(all)
-  val masked=pass_test_take(glyph_pass_single(b,t,nominal(glyphs,input,errors),@{kind=GlyphMasked(),mask=1u}),2,1,errors)
+  val masked=pass_test_take(glyph_pass_single_t(b,t,nominal(glyphs,input,errors),@{kind=GlyphMasked(),mask=1u}),2,1,errors)
   val ()=errors := (errors+(inspect(masked,output,input)))
   val ()=glyph_run_dispose(masked)
 in errors end
 implement pass_font_lookup(b,t,metadata,glyphs,input,output) = let
   var errors: Nat=0
-  val all=pass_test_take(glyph_pass_lookup(b,t,metadata,nominal(glyphs,input,errors),@{kind=GlyphAll(),mask=0u}),2,2,errors)
+  val all=pass_test_take(glyph_pass_lookup_t(b,t,metadata,nominal(glyphs,input,errors),@{kind=GlyphAll(),mask=0u}),2,2,errors)
   val ()=errors := (errors+(inspect(all,output,output)))
   val ()=glyph_run_dispose(all)
-  val masked=pass_test_take(glyph_pass_lookup(b,t,metadata,nominal(glyphs,input,errors),@{kind=GlyphMasked(),mask=1u}),2,1,errors)
+  val masked=pass_test_take(glyph_pass_lookup_t(b,t,metadata,nominal(glyphs,input,errors),@{kind=GlyphMasked(),mask=1u}),2,1,errors)
   val ()=errors := (errors+(inspect(masked,output,input)))
   val ()=glyph_run_dispose(masked)
 in errors end

@@ -10,7 +10,7 @@ fun glyph_position_checked(value: llint): GlyphCoordinate
 fun glyph_position_sum(first: int,second: int): GlyphCoordinate
 fun glyph_position_change(xa: GlyphCoordinate,ya: GlyphCoordinate,xo: GlyphCoordinate,yo: GlyphCoordinate,
   old: GlyphPosition): GlyphPositionChange
-fun glyph_position_value(b: !Buf,scale: GlyphScale,value: OtValueInfo,old: GlyphPosition): GlyphPositionChange
+fun glyph_position_value{nb:nat}(b: !BufN(nb),scale: GlyphScale,value: OtValueInfo,old: GlyphPosition): GlyphPositionChange
 fun glyph_position_cache_make{n:nat}(count: int(n)): GlyphPositionCache(n)
 fun glyph_position_cache_get{n:nat}(cache: !GlyphPositionCache(n),index: GlyphNode(n)): GlyphPosition
 fun glyph_position_cache_set{n:nat}(cache: !GlyphPositionCache(n),index: GlyphNode(n),value: GlyphPosition): void
@@ -20,5 +20,5 @@ fun glyph_position_cache_copy{n:nat}(storage: !GlyphStorage(n),cache: !GlyphPosi
 fun glyph_position_cache_commit{n:nat}(cache: !GlyphPositionCache(n),storage: !GlyphStorage(n)): void
 fun glyph_position_nominal{n:nat}(face: !SfntFace,scale: GlyphScale,storage: !GlyphStorage(n),
   meta: GlyphRunMeta,cache: !GlyphPositionCache(n)): GlyphPositionStatus
-fun glyph_position_nominal_bytes{n:nat}(b: !Buf,info: SfntInfo,scale: GlyphScale,storage: !GlyphStorage(n),
+fun glyph_position_nominal_bytes{nb:nat}{n:nat}(b: !BufN(nb),info: SfntInfo,scale: GlyphScale,storage: !GlyphStorage(n),
   meta: GlyphRunMeta,cache: !GlyphPositionCache(n)): GlyphPositionStatus

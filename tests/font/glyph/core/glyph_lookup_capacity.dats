@@ -17,10 +17,15 @@ staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+fun glyph_pass_lookup_t(b: !Buf,lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_lookup(b,lookup,metadata,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun check(b: !Buf,m: !GlyphMetadata): Nat = case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
   | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(table) => let
     var errors: Nat=0
-    val run=lookup_test_reject(glyph_pass_lookup(b,table,m,pass_test_run(WORD16_SIGN_BIT),@{kind=GlyphAll(),mask=0u}),GlyphPassCapacity(),errors)
+    val run=lookup_test_reject(glyph_pass_lookup_t(b,table,m,pass_test_run(WORD16_SIGN_BIT),@{kind=GlyphAll(),mask=0u}),GlyphPassCapacity(),errors)
     val first=glyph_run_query(run,0) and last=glyph_run_query(run,32767)
     val ok=ieq(first.core.glyph,10) andalso ieq(last.core.glyph,25) andalso ieq(last.core.sourceEnd,WORD16_MODULUS)
     val ()=glyph_run_dispose(run) and ()=ot_single_lookup_dispose(table)

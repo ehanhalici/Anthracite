@@ -1,5 +1,5 @@
 #include "data_font/native/shape/native_shape_internal.hats"
-fun substitutions(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,plan: !NativeShapePlan,
+fun substitutions{nb:nat}(b: !BufN(nb),info: SfntInfo,cache: !NativeShapeCache,plan: !NativeShapePlan,
   run: GlyphRun(1),scale: NativeShapeScale): NativeShapeRead = let
   val+ ~SubStageResult(run,status,applied,matches)=native_shape_substitute(b,cache,plan,run)
   val ready=case+ status of | GlyphPassApplied() => true | GlyphPassDomain() => false
@@ -8,7 +8,7 @@ in if ready then native_shape_positioned(b,info,cache,plan,run,scale) else let
   val ()=glyph_run_dispose(run) var e: NativeShapeError=native_shape_error(NativeShapeSubstitution())
   val ()=e.substitution := status
 in NativeShapeRejected(e) end end
-fun nominal(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,
+fun nominal{nb:nat}(b: !BufN(nb),info: SfntInfo,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,
   text: !ScalarText,context: ArabicContext,scale: NativeShapeScale): NativeShapeRead = let
   val+ NativeShapeData(db,category,ignored,joining)=data val+ NativeShapePlan(sub,pos,p)=plan
 in case+ glyph_nominal_read_bytes(b,info,db,text,p.face.font,0u) of

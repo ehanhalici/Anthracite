@@ -6,4 +6,5 @@ fun gsub_reverse_parse(b: !Buf,span: OtSpan,glyphs: int): GsubReverseRead
 (* Logical uint32 input with lookup-context filtering already applied. A run
    scheduler must visit candidates from end to start for lookup type 8. *)
 fun gsub_reverse_match{c:nat}(b: !Buf,table: !GsubReverse,input: !BufN(c),count: int,start: int): GsubSingleResult
+fun gsub_reverse_match_n{nb,c:nat}(b: !BufN(nb),table: !GsubReverse,input: !BufN(c),count: int,start: int): GsubSingleResult
 fun gsub_reverse_dispose(table: GsubReverse): void

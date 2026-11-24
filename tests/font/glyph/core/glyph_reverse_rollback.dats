@@ -1,8 +1,18 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
 #include "support/test_errors.hats"
+fun glyph_pass_reverse_t(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_reverse(b,t,m,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
+fun glyph_pass_reverse_budget_t(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection,remaining: &int >> int): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_reverse_budget(b,t,m,run,selection,remaining)
+  val () = buf_unindex_borrow(b)
+in r end
 fun budget(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata): Nat = let
   var errors: Nat=0 and remaining: int=5
-  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse_budget(b,t,m,reverse_pass_run(4,errors),
+  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse_budget_t(b,t,m,reverse_pass_run(4,errors),
     @{kind=GlyphAll(),mask=0u},remaining)
   val a=glyph_run_query(r,0) and c=glyph_run_query(r,2)
   val limited=case+ status of | GlyphPassCapacity() => true | GlyphPassApplied() => false
@@ -17,7 +27,7 @@ fun foreign(errors: &Nat >> _): GlyphRun(1) = case+ glyph_run_make(4,128,1,1) of
     @{glyph=10,scalar=97,sourceStart=0,sourceEnd=1,cluster=0,mask=1u}),run_test_updated,errors))
 fun domain(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata): Nat = let var errors: Nat=0
   val run=foreign(errors)
-  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse(b,t,m,run,@{kind=GlyphAll(),mask=0u})
+  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse_t(b,t,m,run,@{kind=GlyphAll(),mask=0u})
   val wrong=case+ status of | GlyphPassDomain() => true | GlyphPassApplied() => false
     | GlyphPassReference() => false | GlyphPassCapacity() => false
   val ()=glyph_run_dispose(r)

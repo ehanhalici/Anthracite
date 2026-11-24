@@ -17,7 +17,7 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup.sats"
-fun execute(b: !Buf,t: !OtPositionLookup,m: !GlyphMetadata,p: GlyphPositioned(0),selection: GlyphSelection,d: GlyphPositionDirection): GlyphPositionResult = let
+fun execute{nb:nat}(b: !BufN(nb),t: !OtPositionLookup,m: !GlyphMetadata,p: GlyphPositioned(0),selection: GlyphSelection,d: GlyphPositionDirection): GlyphPositionResult = let
   val+ ~PositionAccumulating(run,scale)=p val+ ~GlyphRun(phase,meta,s)=run
   val c=glyph_position_cache_make(glyph_storage_count(s))
   val ()=glyph_position_cache_copy(s,c)

@@ -21,12 +21,17 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_schedule.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
+fun glyph_position_schedule_apply_t{sq:nat}(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2,sq),m: !GlyphMetadata,p: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult = let
+  val () = buf_index_borrow(b)
+  val r = glyph_position_schedule_apply(b,g,s,m,p,direction)
+  val () = buf_unindex_borrow(b)
+in r end
 fun schedule_font_failed(): GlyphPositioned(0) = anth_die_box()
 fun rejected(p: GlyphPositioned(0)): GlyphPositioned(0) = let val ()=glyph_position_dispose(p) in schedule_font_failed() end
 fun apply{sq:nat}(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2,sq),m: !GlyphMetadata,p: GlyphPositioned(0),
   errors: &Nat >> _): GlyphPositioned(0) = let
   val info=ot_shape_schedule_info(s)
-  val+ ~PositionStageResult(result,status,count,matches)=glyph_position_schedule_apply(b,g,s,m,p,PositionRTL())
+  val+ ~PositionStageResult(result,status,count,matches)=glyph_position_schedule_apply_t(b,g,s,m,p,PositionRTL())
   val ()=if glyph_position_ready(status) andalso ieq(count,info.count) andalso ieq(matches,3) then ()
     else errors := (errors+(1))
 in result end

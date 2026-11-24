@@ -16,6 +16,11 @@ staload "data_font/glyph/core/glyph_neighbor_types.sats"
 staload "data_font/glyph/core/glyph_neighbor.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
+fun glyph_neighbor_t{phase:int}(b: !Buf,metadata: !GlyphMetadata,run: !GlyphRun(phase),flags: OtLookupFlags,set: int,node: int,travel: GlyphTravel): GlyphNeighbor = let
+  val () = buf_index_borrow(b)
+  val r = glyph_neighbor(b,metadata,run,flags,set,node,travel)
+  val () = buf_unindex_borrow(b)
+in r end
 fun expect(v: GlyphNeighbor,node: int,glyph: int): Nat = case+ v.status of
   | NeighborFound() => if ieq(v.node,node) andalso ieq(v.core.glyph,glyph) then 0 else 1
   | NeighborEnd() => 1 | NeighborDomain() => 1 | NeighborReference() => 1 | NeighborNode() => 1
@@ -24,10 +29,10 @@ fun ended(v: GlyphNeighbor): Nat = case+ v.status of
   | NeighborDomain() => 1 | NeighborReference() => 1 | NeighborNode() => 1
 fun one(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),raw: int,node: int,travel: GlyphTravel,found: int,glyph: int): Nat =
   case+ ot_lookup_flags_of(raw) of
-  | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => expect(glyph_neighbor(b,m,run,f,0,node,travel),found,glyph)
+  | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => expect(glyph_neighbor_t(b,m,run,f,0,node,travel),found,glyph)
 fun end_at(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),raw: int,node: int,travel: GlyphTravel): Nat =
   case+ ot_lookup_flags_of(raw) of
-  | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => ended(glyph_neighbor(b,m,run,f,0,node,travel))
+  | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => ended(glyph_neighbor_t(b,m,run,f,0,node,travel))
 fun ordered(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1)): Nat =
   one(b,m,run,8,1,GlyphForward(),3,13)+one(b,m,run,9,1,GlyphForward(),3,13)+
   one(b,m,run,8,3,GlyphBackward(),1,11)+one(b,m,run,4,1,GlyphForward(),2,12)+

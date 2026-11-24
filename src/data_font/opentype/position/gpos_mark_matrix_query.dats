@@ -34,7 +34,7 @@ in if not(w.ok) then class_unbound() else let val class=w.value in
   | ~None_vt() => missing()
   | ~Some_vt(c) => let val found=case+ c.kind of | AnchorMissing() => false | AnchorPresent() => true
     in @{matched=found,mark=ot_anchor_cache_get(marks,mark),target=c,markClass=class} end end end end
-fun query_in{nb:nat}{kind:int}(b: !BufN(nb),table: !GposMarkMatrix(kind),mark: int,target: int): GposMarkMatrixView = let
+implement gpos_mark_matrix_query_n(b,table,mark,target) = let
   val+ GposMarkMatrix(domain,info,marks,targets)=table
   val t=ot_coverage_index_n(b,info.targets,target)
 in if not(t.found) then missing() else case+ ot_coverage_slot_n(b,info.marks,mark) of
@@ -42,14 +42,14 @@ in if not(t.found) then missing() else case+ ot_coverage_slot_n(b,info.marks,mar
   | ~OtSlotAt(i) => slots(b,info,marks,targets,i,t.index) end
 implement gpos_mark_matrix_query(b,table,mark,target) = let
   val () = buf_index_borrow(b)
-  val r = query_in(b,table,mark,target)
+  val r = gpos_mark_matrix_query_n(b,table,mark,target)
   val () = buf_unindex_borrow(b)
 in r end
 implement gpos_mark_matrix_dispose(table) = let val+ ~GposMarkMatrix(domain,info,marks,targets)=table
   val ()=ot_anchor_cache_dispose(marks)
 in ot_anchor_cache_dispose(targets) end
 implement gpos_mark_matrix_glyphs(table) = let val+ GposMarkMatrix(domain,info,marks,targets)=table in info.glyphs end
-implement gpos_mark_matrix_target(b,table,glyph) = let
+implement gpos_mark_matrix_target_n(b,table,glyph) = let
   val+ GposMarkMatrix(domain,info,marks,targets)=table
-  val index=ot_coverage_index(b,info.targets,glyph)
+  val index=ot_coverage_index_n(b,info.targets,glyph)
 in index.found end

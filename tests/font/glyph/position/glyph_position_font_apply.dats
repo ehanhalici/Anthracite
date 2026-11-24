@@ -30,6 +30,16 @@ staload "font/glyph/core/glyph_nominal_contracts.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+fun glyph_position_lookup_t(b: !Buf,lookup: !OtPositionLookup,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
+  val () = buf_index_borrow(b)
+  val r = glyph_position_lookup(b,lookup,metadata,positioned,selection,direction)
+  val () = buf_unindex_borrow(b)
+in r end
+fun glyph_position_stage_apply_t(b: !Buf,stage: !GlyphPositionStage,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult = let
+  val () = buf_index_borrow(b)
+  val r = glyph_position_stage_apply(b,stage,metadata,positioned,direction)
+  val () = buf_unindex_borrow(b)
+in r end
 fun signed(raw: int): int = if ige(raw,WORD16_SIGN_BIT) then isub(raw,WORD16_MODULUS) else raw
 fun check(p: !GlyphPositioned(1),words: string): Nat = let
   val oracle=ot_fixture_words(words)
@@ -42,15 +52,15 @@ fun check(p: !GlyphPositioned(1),words: string): Nat = let
 in e end
 fun positions(b: !Buf,info: SfntInfo,m: !GlyphMetadata,p: GlyphPositioned(0),errors: &Nat >> _): GlyphPositioned(0) = let
   val dot=position_font_lookup(b,info,3)
-  val p=position_test_take(glyph_position_lookup(b,dot,m,p,position_test_all(),PositionRTL()),5,2,errors)
+  val p=position_test_take(glyph_position_lookup_t(b,dot,m,p,position_test_all(),PositionRTL()),5,2,errors)
   val ()=ot_position_lookup_dispose(dot)
   val vowel=position_font_lookup(b,info,13)
-  val p=position_test_take(glyph_position_lookup(b,vowel,m,p,position_test_all(),PositionRTL()),5,1,errors)
+  val p=position_test_take(glyph_position_lookup_t(b,vowel,m,p,position_test_all(),PositionRTL()),5,1,errors)
   val ()=ot_position_lookup_dispose(vowel)
 in p end
 fun staged(b: !Buf,info: SfntInfo,m: !GlyphMetadata,p: GlyphPositioned(0),errors: &Nat >> _): GlyphPositioned(0) = let
   val stage=position_font_stage(b,info,m)
-  val+ ~PositionStageResult(p,status,applied,matches)=glyph_position_stage_apply(b,stage,m,p,PositionRTL())
+  val+ ~PositionStageResult(p,status,applied,matches)=glyph_position_stage_apply_t(b,stage,m,p,PositionRTL())
   val ()=if glyph_position_ready(status) andalso ieq(applied,24) andalso ieq(matches,3) then () else errors := (errors+(1))
   val ()=glyph_position_stage_dispose(stage)
 in p end

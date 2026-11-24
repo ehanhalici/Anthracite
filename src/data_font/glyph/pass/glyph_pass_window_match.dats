@@ -24,7 +24,7 @@ implement glyph_window_span_valid(span,limits,capacity) =
     andalso ile(span.input,limits.input) andalso ile(span.input,isub(span.count,span.start))
 implement glyph_window_match(b,p,w,span) = let val+ GlyphContextWindow(glyphs,nodes,limits,capacity)=w
   val count=if glyph_window_span_valid(span,limits,capacity) then span.count else 0
-in ot_context_match_bounded(b,p,glyphs,count,span.start,span.input) end
+in ot_context_match_bounded_n(b,p,glyphs,count,span.start,span.input) end
 implement glyph_window_node(w,span,sequence) = let val+ GlyphContextWindow(glyphs,nodes,limits,capacity)=w
   val at=airlock_int(iadd(span.start,sequence))
 in if not(glyph_window_span_valid(span,limits,capacity)) orelse ilt(sequence,0) orelse ige(sequence,span.input)

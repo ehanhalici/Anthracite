@@ -19,13 +19,13 @@ fun glyph_position_mark_affinity{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,n
    base has no components or the stored component is negative (rejected with a log line). *)
 fun glyph_position_mark_component{n,c:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: GlyphNode(n),parent: GlyphNode(n),count: int(c)): [r:int | r >= ~1; r < c] int(r)
 fun glyph_position_mark_base_accept{n:nat}(metadata: !GlyphMetadata,s: !GlyphStorage(n),core: GlyphCore,previous: GlyphLink(n)): bool
-fun glyph_position_mark_matrix_step{n:nat}{kind:int}(b: !Buf,t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,
+fun glyph_position_mark_matrix_step{nb:nat}{n:nat}{kind:int}(b: !BufN(nb),t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,
   s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,cache: !GlyphPositionCache(n),node: GlyphNode(n),parent: GlyphLinkId): GlyphMarkStep
-fun glyph_position_mark_matrix_walk{n:nat}{kind:int}(b: !Buf,t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,
+fun glyph_position_mark_matrix_walk{nb:nat}{n:nat}{kind:int}(b: !BufN(nb),t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,
   s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,flags: OtLookupFlags,set: int,selection: GlyphSelection,
   cache: !GlyphPositionCache(n),matches: &int >> _): GlyphPositionStatus
-fun glyph_position_mark_ligature_step{n:nat}(b: !Buf,t: !GposMarkLigature,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun glyph_position_mark_ligature_step{nb:nat}{n:nat}(b: !BufN(nb),t: !GposMarkLigature,s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,cache: !GlyphPositionCache(n),node: GlyphNode(n),parent: GlyphLinkId): GlyphMarkStep
-fun glyph_position_mark_ligature_walk{n:nat}(b: !Buf,t: !GposMarkLigature,metadata: !GlyphMetadata,s: !GlyphStorage(n),
+fun glyph_position_mark_ligature_walk{nb:nat}{n:nat}(b: !BufN(nb),t: !GposMarkLigature,metadata: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,scale: GlyphScale,flags: OtLookupFlags,set: int,selection: GlyphSelection,
   cache: !GlyphPositionCache(n),matches: &int >> _): GlyphPositionStatus

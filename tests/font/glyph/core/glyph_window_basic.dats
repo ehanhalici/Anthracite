@@ -1,12 +1,17 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
+fun glyph_window_match_t{kind:int}(b: !Buf,p: !OtContextProgram(kind),w: !GlyphContextWindow,span: GlyphWindowSpan): OtContextMatch(kind) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_window_match(b,p,w,span)
+  val () = buf_unindex_borrow(b)
+in r end
 fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),mb: !Buf,m: !GlyphMetadata,which: ContextFixture): Nat = let
   var errors: Nat=0 and remaining: int=32
   val r=ligation_test_run("0001 0002 0005 000C 0006 0007 0008",errors)
   val w=window_test_make(ot_context_limits(b,p))
   val o: GlyphWindowSelection= @{flags=ligation_test_flags(8),set=0,selection= @{kind=GlyphAll(),mask=0u}}
   val span=window_test_gather(mb,m,r,o,2,w,remaining)
-  val result=glyph_window_match(b,p,w,span)
+  val result=glyph_window_match_t(b,p,w,span)
   val chained=case+ context_fixture_mode(which) of | ContextPlain() => false | ContextChained() => true
   val first=glyph_window_node(w,span,0) and second=glyph_window_node(w,span,1)
   val ok=glyph_window_status_valid(span.status) andalso result.matched andalso ieq(result.inputCount,2)

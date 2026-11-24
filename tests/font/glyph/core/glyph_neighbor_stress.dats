@@ -16,6 +16,11 @@ staload "data_font/glyph/core/glyph_neighbor_types.sats"
 staload "data_font/glyph/core/glyph_neighbor.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
+fun glyph_neighbor_t{phase:int}(b: !Buf,metadata: !GlyphMetadata,run: !GlyphRun(phase),flags: OtLookupFlags,set: int,node: int,travel: GlyphTravel): GlyphNeighbor = let
+  val () = buf_index_borrow(b)
+  val r = glyph_neighbor(b,metadata,run,flags,set,node,travel)
+  val () = buf_unindex_borrow(b)
+in r end
 fun failed_nominal(): GlyphRun(0) = anth_die_box()
 fun append{n:nat} .<n>. (n: int(n),run: GlyphRun(0),i: int,errors: &Nat >> _): GlyphRun(0) =
   if n = 0 then run else let
@@ -26,8 +31,8 @@ fun nominal(errors: &Nat >> _): GlyphRun(1) = case+ glyph_run_make(3,128,WORD16_
   | ~GlyphRunRejected(s) => glyph_run_substitute(failed_nominal())
   | ~GlyphRunCreated(run) => glyph_run_substitute(append(WORD16_SIGN_BIT,run,0,errors))
 fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): Nat = let
-  val forward=glyph_neighbor(b,m,run,f,0,0,GlyphForward())
-  val back=glyph_neighbor(b,m,run,f,0,32767,GlyphBackward())
+  val forward=glyph_neighbor_t(b,m,run,f,0,0,GlyphForward())
+  val back=glyph_neighbor_t(b,m,run,f,0,32767,GlyphBackward())
   val ended: bool=case+ back.status of | NeighborEnd() => true | NeighborFound() => false
     | NeighborDomain() => false | NeighborReference() => false | NeighborNode() => false
   val ok=ieq(forward.node,32767) andalso ieq(forward.core.glyph,11)

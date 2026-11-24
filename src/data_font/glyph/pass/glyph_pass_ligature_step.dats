@@ -55,23 +55,23 @@ fun merge{n,c,d:nat}(m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >
   val failed: GlyphLigatureStep(n)= rejected{n}(next,GlyphPassReference())
 in if k >= 1 then (if 4*k <= bufn_capacity(nodes) then (if 4*k <= bufn_capacity(weights)
     then merged(m,s,meta,nodes,weights,k,glyph,next) else failed) else failed) else failed end
-fun queried{n,k,c,d:nat}(b: !Buf,t: !OtLigationTables(k,k),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+fun queried{nb:nat}{n,k,c,d:nat}(b: !BufN(nb),t: !OtLigationTables(k,k),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   input: GlyphLigatureInput,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),next: GlyphLink(n),remaining: &int >> _): GlyphLigatureStep(n) =
-  case+ input.status of | GlyphPassApplied() => let val query=ot_ligation_tables_query(b,t,glyphs,input.count,0,remaining) in
+  case+ input.status of | GlyphPassApplied() => let val query=ot_ligation_tables_query_n(b,t,glyphs,input.count,0,remaining) in
     case+ query.status of | LigatureMiss() => rejected{n}(next,GlyphPassApplied())
     | LigatureBudget() => rejected{n}(next,GlyphPassCapacity())
     | LigatureHit() => merge(m,s,meta,nodes,weights,query.result.components,query.result.glyph,next) end
   | GlyphPassDomain() => rejected{n}(next,GlyphPassDomain())
   | GlyphPassReference() => rejected{n}(next,GlyphPassReference())
   | GlyphPassCapacity() => rejected{n}(next,GlyphPassCapacity())
-fun prepared{n,k,c,d:nat}(b: !Buf,t: !OtLigationTables(k,k),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+fun prepared{nb:nat}{n,k,c,d:nat}(b: !BufN(nb),t: !OtLigationTables(k,k),m: !GlyphMetadata,s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),maximum: int,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),remaining: &int >> _): GlyphLigatureStep(n) = let
   val links=glyph_storage_links(s,node)
 in if ieq(maximum,0) then rejected{n}(links.next,GlyphPassApplied()) else let
   val input=glyph_ligature_input(b,m,s,meta,f,set,selection,node,maximum,glyphs,nodes,remaining)
 in queried(b,t,m,s,meta,input,glyphs,nodes,weights,links.next,remaining) end end
-implement glyph_ligature_step{n,k,c,d}(b,t,m,s,meta,f,set,selection,node,glyphs,nodes,weights,remaining) = let
+implement glyph_ligature_step{nb}{n,k,c,d}(b,t,m,s,meta,f,set,selection,node,glyphs,nodes,weights,remaining) = let
   val core=glyph_storage_core(s,node)
-  val needed=ot_ligation_tables_input(b,t,core.glyph,remaining)
+  val needed=ot_ligation_tables_input_n(b,t,core.glyph,remaining)
 in case+ needed.status of | LigationInputReady() => prepared(b,t,m,s,meta,f,set,selection,node,needed.maximum,glyphs,nodes,weights,remaining)
   | LigationInputBudget() => let val links=glyph_storage_links(s,node) in rejected{n}(links.next,GlyphPassCapacity()) end end
