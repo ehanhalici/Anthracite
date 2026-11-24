@@ -1,22 +1,22 @@
-fun topbar_toggle_search(s: &App_record >> _): void = let
+fun topbar_toggle_search(pf: !Ingress | s: &App_record >> _): void = let
   val () = s.side := (if is_side_search(s.side) then SideNone else SideSearch)
   val () = s.qfocus := toggle_of(is_side_search(s.side))
   val () = if is_side_search(s.side) then s.scope := 0 else ()
   val () = if is_side_search(s.side) then search_job_begin(s) else search_job_clear(s)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
-fun topbar_toggle_config(s: &App_record >> _): void = let
+fun topbar_toggle_config(pf: !Ingress | s: &App_record >> _): void = let
   val () = s.side := (if is_side_config(s.side) then SideNone else SideConfig)
   val () = s.settings_open := Off
   val () = s.settings_scroll := 0
   val () = s.qfocus := Off
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
-fun handle_topbar_action(s: &App_record >> _, w: int, x: int): void = let
+fun handle_topbar_action(pf: !Ingress | s: &App_record >> _, w: int, x: int): void = let
   val bw = s.btnw
   val x1 = topbar_btn_x(0)
   val x2 = topbar_btn_x(1)
@@ -24,14 +24,14 @@ fun handle_topbar_action(s: &App_record >> _, w: int, x: int): void = let
   val bx = topbar_mode_btn_x(w, s.modew)
   val () = s.editor_focused := Off
 in
-  if ige(x, bx) andalso ilt(x, iadd(bx, s.modew)) then topbar_toggle_view(s)
-  else if ige(x, x1) andalso ilt(x, iadd(x1, bw)) then topbar_toggle_files(s)
-  else if ige(x, x2) andalso ilt(x, iadd(x2, bw)) then topbar_toggle_search(s)
-  else if ige(x, x3) andalso ilt(x, iadd(x3, bw)) then topbar_toggle_config(s)
+  if ige(x, bx) andalso ilt(x, iadd(bx, s.modew)) then topbar_toggle_view(pf | s)
+  else if ige(x, x1) andalso ilt(x, iadd(x1, bw)) then topbar_toggle_files(pf | s)
+  else if ige(x, x2) andalso ilt(x, iadd(x2, bw)) then topbar_toggle_search(pf | s)
+  else if ige(x, x3) andalso ilt(x, iadd(x3, bw)) then topbar_toggle_config(pf | s)
   else ()
 end
 
-fun config_select_font(s: &App_record >> _, f: !Font, sel_fi: int): void =
+fun config_select_font(pf: !Ingress | s: &App_record >> _, f: !Font, sel_fi: int): void =
   if ige(sel_fi, 0) andalso ilt(sel_fi, s.fcnt) then (
     case+ path_meta_row(s.fmeta, sel_fi) of
     | ~Some_vt(row) => let
@@ -43,26 +43,26 @@ fun config_select_font(s: &App_record >> _, f: !Font, sel_fi: int): void =
         val () = font_set_px(f, s.fontpx)
         val () = s.font_idx := 1
         val () = s.btnw := 0
-        val () = save_app_session(s)
+        val () = save_app_session(pf | s)
       in
         ()
       end
     | ~None_vt() => ()
   ) else ()
 
-fun config_click_dispatch(
+fun config_click_dispatch(pf: !Ingress | 
   s: &App_record >> _, f: !Font, lay: CfgLayout, x: int, y: int, on_kasa: bool, on_fonts: bool, on_kb: bool
 ): void =
-  if on_kasa then (conf_list_vaults(s.vpaths, s.vnames, s.vmeta, s.vcnt); s.vault_select := On)
+  if on_kasa then (config_list_vaults(pf | s.vpaths, s.vnames, s.vmeta, s.vcnt); s.vault_select := On)
   else if slider_hit(x, y, s.sidew, lay.ed_sldr_y) then (
     s.drag := DragEditorFontSlider; s.fontpx := slider_px_from_x(x, s.sidew); s.btnw := 0
   ) else if slider_hit(x, y, s.sidew, lay.doc_sldr_y) then (
     s.drag := DragDocFontSlider; s.doc_fontpx := slider_px_from_x(x, s.sidew)
-  ) else if on_fonts then config_select_font(s, f, idiv(isub(y, lay.font_list_y), lay.frow_h))
-  else if on_kb then conf_load_keybindings(s.keymap)
+  ) else if on_fonts then config_select_font(pf | s, f, idiv(isub(y, lay.font_list_y), lay.frow_h))
+  else if on_kb then config_load_keybindings(pf | s.keymap)
   else ()
 
-fun handle_sidebar_config_action(s: &App_record >> _, f: !Font, x: int, y: int): void = let
+fun handle_sidebar_config_action(pf: !Ingress | s: &App_record >> _, f: !Font, x: int, y: int): void = let
   val () = s.editor_focused := Off
   val () = font_set_px(f, s.fontpx)
   val lay = config_layout(f, s)
@@ -74,7 +74,7 @@ fun handle_sidebar_config_action(s: &App_record >> _, f: !Font, x: int, y: int):
     andalso ige(y, lay.kb_y) andalso ilt(y, iadd(lay.kb_y, lay.btn_h))
 in
   if ilt(y, doc_top_y_of(s)) then ()
-  else config_click_dispatch(s, f, lay, x, y, on_kasa, on_fonts, on_kb)
+  else config_click_dispatch(pf | s, f, lay, x, y, on_kasa, on_fonts, on_kb)
 end
 
 fun editor_wiki_focus_act(s: &App_record >> _, cur_len: int, target_act: int): void = let
@@ -87,13 +87,13 @@ fun editor_wiki_focus_act(s: &App_record >> _, cur_len: int, target_act: int): v
 in
 end
 
-fun editor_wiki_focus(s: &App_record >> _, ts: !Tabs, old_len: int): void = let
+fun editor_wiki_focus(pf: !Ingress | s: &App_record >> _, ts: !Tabs, old_len: int): void = let
   val cur_len = tabs_len(ts)
   val target_act = if igt(cur_len, old_len) then isub(cur_len, 1) else s.active
   val () = editor_wiki_focus_act(s, cur_len, target_act)
   val side_open = (if is_side_none(s.side) then 0 else 1)
 in
-  save_session_impl(s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, ts)
+  save_session_impl(pf | s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, ts)
 end
 
 fun editor_click_hit(f: !Font, r: !Rend, s: &App_record >> _, ts: Tabs, mods: Mods, x: int, y: int, ox: int, oy: int, half: int, idx2: int, editor: Toggle): Tabs = let
@@ -267,7 +267,7 @@ in
     handle_editor_body_click(pf | s, f, r, ts, hit, idx, ox, pw, pane, is_left, is_pan, imgdel, clear)
 end
 
-fun down_pick_tab(s: &App_record >> _, x: int, ti: int, pane: int): void = let
+fun down_pick_tab(pf: !Ingress | s: &App_record >> _, x: int, ti: int, pane: int): void = let
   val () = s.drag := DragNone
   val () = s.dragi := ti
   val () = s.downx := x
@@ -277,7 +277,7 @@ fun down_pick_tab(s: &App_record >> _, x: int, ti: int, pane: int): void = let
   val () = if ieq(pane, 1) then (s.righti := ti; s.focus := On)
            else (s.active := ti; s.focus := Off)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
 fun tab_bar_hit_if(
@@ -286,7 +286,7 @@ fun tab_bar_hit_if(
 ): void =
   if go then tab_hit_test_pane_w(f, r, ts, sx, avail_w, x, filter, tab_pane, ti, close) else ()
 
-fun handle_down_tab_bar_selection(
+fun handle_down_tab_bar_selection(pf: !Ingress | 
   s: &App_record >> _, ts: !Tabs, f: !Font, r: !Rend,
   hit: DownHit, tab_x0: int, bx: int, w: int,
   ti: &int >> _, close: &bool >> _
@@ -309,7 +309,7 @@ fun handle_down_tab_bar_selection(
   val () = if on_tab andalso is_btn(hit.button, BtnMiddle) then close := true else ()
   val pick = on_tab andalso not(close)
 in
-  if pick then down_pick_tab(s, hit.x, ti, pane) else ()
+  if pick then down_pick_tab(pf | s, hit.x, ti, pane) else ()
 end
 
 fun text_item_hit(s: &App_record, hit: DownHit, which: TextItem): bool =

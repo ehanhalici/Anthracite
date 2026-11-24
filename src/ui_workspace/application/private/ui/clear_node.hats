@@ -107,7 +107,7 @@ in
   if is_edit_submit(vr) andalso igt(buf_len(s.promptb), 0) then let
     val target = buffer_c_string(s.promptb)
     val () = ensure_dir_report(pf | target)
-    val () = switch_to_vault(s, target)
+    val () = switch_to_vault(pf | s, target)
   in
   end else if is_edit_cancel(vr) andalso igt(buf_len(s.vault), 0) then s.vault_select := Off
   else ()
@@ -230,11 +230,11 @@ in
   buffer_clear(s.promptb)
 end
 
-fun toggle_view_mode(s: &App_record >> _): void = let
+fun toggle_view_mode(pf: !Ingress | s: &App_record >> _): void = let
   val vm = if is_view_edit(s.viewmode) then ViewRead else ViewEdit
   val () = s.viewmode := vm
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
 fun escape_sidebar_state(s: &App_record >> _): void = let
@@ -249,13 +249,13 @@ in
   buffer_clear(s.promptb)
 end
 
-fun apply_doc_font_delta(s: &App_record >> _, delta: int): void = let
+fun apply_doc_font_delta(pf: !Ingress | s: &App_record >> _, delta: int): void = let
   val next = imax(UI_FONT_PX_MIN, imin(UI_FONT_PX_MAX, iadd(s.doc_fontpx, delta)))
 in
-  if ine(next, s.doc_fontpx) then (s.doc_fontpx := next; save_app_session(s)) else ()
+  if ine(next, s.doc_fontpx) then (s.doc_fontpx := next; save_app_session(pf | s)) else ()
 end
 
-fun handle_sidebar_shortcut_cmd(s: &App_record >> _, cmd: Cmd, k: !KeyPress): void =
+fun handle_sidebar_shortcut_cmd(pf: !Ingress | s: &App_record >> _, cmd: Cmd, k: !KeyPress): void =
   if is_cmd(cmd, CMD_OPEN_DOC_SEARCH) then open_search_panel(s, 1)
   else if is_cmd(cmd, CMD_OPEN_SEARCH) then let
     val kc = key_press_char(k)
@@ -265,15 +265,15 @@ fun handle_sidebar_shortcut_cmd(s: &App_record >> _, cmd: Cmd, k: !KeyPress): vo
   end
   else if is_cmd(cmd, CMD_NEW_FILE) then begin_prompt(s, PromptNewFile)
   else if is_cmd(cmd, CMD_NEW_FOLDER) then begin_prompt(s, PromptNewFolder)
-  else if is_cmd(cmd, CMD_TOGGLE_VIEW) then toggle_view_mode(s)
-  else if is_cmd(cmd, CMD_SPLIT_TOGGLE) then toggle_split_pane(s)
-  else if is_cmd(cmd, CMD_RELOAD_KEYBINDINGS) then conf_load_keybindings(s.keymap)
-  else if is_cmd(cmd, CMD_DOC_FONT_INCREASE) then apply_doc_font_delta(s, 2)
-  else if is_cmd(cmd, CMD_DOC_FONT_DECREASE) then apply_doc_font_delta(s, ~2)
+  else if is_cmd(cmd, CMD_TOGGLE_VIEW) then toggle_view_mode(pf | s)
+  else if is_cmd(cmd, CMD_SPLIT_TOGGLE) then toggle_split_pane(pf | s)
+  else if is_cmd(cmd, CMD_RELOAD_KEYBINDINGS) then config_load_keybindings(pf | s.keymap)
+  else if is_cmd(cmd, CMD_DOC_FONT_INCREASE) then apply_doc_font_delta(pf | s, 2)
+  else if is_cmd(cmd, CMD_DOC_FONT_DECREASE) then apply_doc_font_delta(pf | s, ~2)
   else if is_cmd(cmd, CMD_ESCAPE) then (escape_sidebar_state(s); s.editor_focused := Off)
   else ()
 
-fun tab_select_close_or_new(s: &App_record >> _, cmd: Cmd, ts_inter: !Tabs): void = let
+fun tab_select_close_or_new(pf: !Ingress | s: &App_record >> _, cmd: Cmd, ts_inter: !Tabs): void = let
   val max_i = isub(tabs_len(ts_inter), 1)
   val () = if is_cmd(cmd, CMD_NEW_TAB) then (s.active := max_i; s.editor_focused := Off)
            (* clamp: closing tabs leaves the active index past the last tab (or no tab at all, max_i = ~1) *)
@@ -281,5 +281,5 @@ fun tab_select_close_or_new(s: &App_record >> _, cmd: Cmd, ts_inter: !Tabs): voi
   (* clamp: closing tabs leaves the right pane index past the last tab (or no tab at all) *)
   val () = s.righti := imax(0, imin(max_i, s.righti))
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end

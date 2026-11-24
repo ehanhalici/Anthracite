@@ -83,7 +83,7 @@ fun mark_split_panes(tp: &Buf >> _): void = let
   val () = mark_split_in(tp)
 in buf_unindex_var(tp) end
 
-fun split_pane_single(s: &App_record >> _): void = let
+fun split_pane_single(pf: !Ingress | s: &App_record >> _): void = let
   val ts = s.tabs
   val () = s.tabs := TNil()
   val ts2 = tabs_clone_tab(ts, 0)
@@ -100,10 +100,10 @@ fun split_pane_single(s: &App_record >> _): void = let
   val () = s.cursor_pane := 1
   val () = validate_panes_len(s, 2)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
-fun split_pane_multi(s: &App_record >> _, ti: int): void = let
+fun split_pane_multi(pf: !Ingress | s: &App_record >> _, ti: int): void = let
   val n = tabs_len(s.tabs)
   val () = tab_pane_init_split(s.tab_pane, n, ti)
   val () = s.split := On
@@ -116,10 +116,10 @@ fun split_pane_multi(s: &App_record >> _, ti: int): void = let
   in end else ()
   val () = validate_panes_len(s, n)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
-fun toggle_split_pane(s: &App_record >> _): void = let
+fun toggle_split_pane(pf: !Ingress | s: &App_record >> _): void = let
   val n = tabs_len(s.tabs)
 in
   if is_on(s.split) then let
@@ -131,12 +131,12 @@ in
     val () = s.focus := Off
     val () = s.cursor_pane := 0
   in
-    save_app_session(s)
-  end else if ile(n, 1) then split_pane_single(s)
+    save_app_session(pf | s)
+  end else if ile(n, 1) then split_pane_single(pf | s)
   else let
     val tgt = if igt(s.active, 0) then 0 else 1
   in
-    split_pane_multi(s, tgt)
+    split_pane_multi(pf | s, tgt)
   end
 end
 
@@ -560,7 +560,7 @@ fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
 
 (* Open every directory of dirs (a vault-relative directory path, possibly
    empty), then select and flash the tree row of the vault-relative path rel. *)
-fun app_reveal_in_tree(s: &App_record >> _, dirs: !Buf, rel_prefix: !Buf): void = let
+fun app_reveal_in_tree(pf: !Ingress | s: &App_record >> _, dirs: !Buf, rel_prefix: !Buf): void = let
   val () = if igt(s.tn, 0) then sync_open_dirs_from_tree(s) else ()
   val () = s.side := SideFiles
   val () = s.qfocus := Off
@@ -576,24 +576,24 @@ fun app_reveal_in_tree(s: &App_record >> _, dirs: !Buf, rel_prefix: !Buf): void 
   val () = buf_free(target)
   val () = tree_reveal_focus_row(s, src_row)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
-fun app_reveal_rel_in_tree(s: &App_record >> _, rel_prefix: !Buf): void = let
+fun app_reveal_rel_in_tree(pf: !Ingress | s: &App_record >> _, rel_prefix: !Buf): void = let
   val dirs = buffer_clone(rel_prefix)
-  val () = app_reveal_in_tree(s, dirs, rel_prefix)
+  val () = app_reveal_in_tree(pf | s, dirs, rel_prefix)
 in
   buf_free(dirs)
 end
 
 (* The open page: its parent directories are opened and its own row flashes. *)
-fun app_reveal_file_in_tree(s: &App_record >> _, rel_file: !Buf): void = let
+fun app_reveal_file_in_tree(pf: !Ingress | s: &App_record >> _, rel_file: !Buf): void = let
   val n = buf_len(rel_file)
   val sl = buf_rfind_byte(rel_file, 0, airlock_int(n), CHAR_SLASH)
   var dirs = buf_make(256)
   (* clamp: a file in the vault root has no slash (sl = ~1) and so no parent directories *)
   val () = buffer_append_range(dirs, rel_file, 0, imax(0, sl))
-  val () = app_reveal_in_tree(s, dirs, rel_file)
+  val () = app_reveal_in_tree(pf | s, dirs, rel_file)
 in
   buf_free(dirs)
 end
@@ -659,22 +659,22 @@ fun app_nav_step(pf: !Ingress | s: &App_record >> _, pane: int, dir: int): void 
   val ts2 = tabs_nav_step(pf | s, ts, pane, dir)
   val ph = s.tabs; val () = s.tabs := ts2; val () = tabs_free(ph)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
-fun reveal_seg_if(s: &App_record >> _, rel: !Buf, hit_end: int): void = let
+fun reveal_seg_if(pf: !Ingress | s: &App_record >> _, rel: !Buf, hit_end: int): void = let
   val lead = crumb_leading_offset(rel, hit_end)
 in
   if igt(hit_end, lead) then let
     var seg = buf_make(256)
     val () = buffer_append_range(seg, rel, lead, hit_end)
-    val () = app_reveal_rel_in_tree(s, seg)
+    val () = app_reveal_rel_in_tree(pf | s, seg)
   in
     buf_free(seg)
   end else ()
 end
 
-fun click_crumb_rel(
+fun click_crumb_rel(pf: !Ingress | 
   f: !Font, r: !Rend, s: &App_record >> _, pane_ox: int, pw: int, click_x: int, rel: !Buf, rel_file: !Buf
 ): void = let
   val rlen = buf_len(rel)
@@ -685,20 +685,20 @@ in
     val lead = crumb_leading_offset(rel, rlen)
     val hit_end = crumb_hit_end_m(seg_left(rlen, lead), f, r, rel, lead, rlen, start0, click_x)
   in
-    if ige(hit_end, 0) andalso ilt(hit_end, rlen) then reveal_seg_if(s, rel, hit_end)
-    else if ieq(hit_end, rlen) andalso igt(buf_len(rel_file), 0) then app_reveal_file_in_tree(s, rel_file)
+    if ige(hit_end, 0) andalso ilt(hit_end, rlen) then reveal_seg_if(pf | s, rel, hit_end)
+    else if ieq(hit_end, rlen) andalso igt(buf_len(rel_file), 0) then app_reveal_file_in_tree(pf | s, rel_file)
     else ()
   end else ()
 end
 
-fun handle_crumb_click(f: !Font, r: !Rend, s: &App_record >> _, ts: !Tabs, pane_ox: int, pw: int, tab_idx: int, click_x: int): void = let
+fun handle_crumb_click(pf: !Ingress | f: !Font, r: !Rend, s: &App_record >> _, ts: !Tabs, pane_ox: int, pw: int, tab_idx: int, click_x: int): void = let
   var pbuf = buf_make(256)
   var rel = buf_make(256)
   val () = tabs_get_path(ts, tab_idx, pbuf)
   var rel_file = buf_make(256)
   val () = pane_rel_path(s.vault, pbuf, rel)
   val () = pane_rel_file(s.vault, pbuf, rel_file)
-  val () = click_crumb_rel(f, r, s, pane_ox, pw, click_x, rel, rel_file)
+  val () = click_crumb_rel(pf | f, r, s, pane_ox, pw, click_x, rel, rel_file)
   val () = buf_free(pbuf)
   val () = buf_free(rel_file)
 in
@@ -719,6 +719,6 @@ fun handle_pane_header_click(pf: !Ingress |
 in
   if ige(x, bx) andalso ilt(x, iadd(bx, bw)) then tabs_nav_step(pf | s, ts, pane, ~1)
   else if ige(x, fx) andalso ilt(x, iadd(fx, bw)) then tabs_nav_step(pf | s, ts, pane, 1)
-  else if ige(x, sbx) andalso ilt(x, iadd(sbx, sbw)) then (toggle_split_pane(s); ts)
-  else (handle_crumb_click(f, r, s, ts, pane_ox, pw, tab_idx, x); ts)
+  else if ige(x, sbx) andalso ilt(x, iadd(sbx, sbw)) then (toggle_split_pane(pf | s); ts)
+  else (handle_crumb_click(pf | f, r, s, ts, pane_ox, pw, tab_idx, x); ts)
 end

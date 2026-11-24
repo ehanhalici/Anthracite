@@ -7,7 +7,7 @@ staload "data_font/resources/font.sats"
 absviewtype App = ptr
 
 fun app_open(pf: !Ingress | vault: string): App
-fun app_free(a: App): void
+fun app_free(pf: !Ingress | a: App): void
 fun app_draw(a: !App, f: !Font, r: !Rend, w: int, h: int): void
 fun app_work_pending(a: !App): bool
 (* Milliseconds the loop may sleep: 0 when a repaint is due, ~1 when no deadline is armed (wait for input). *)

@@ -1,4 +1,4 @@
-fun tab_cycle_next(s: &App_record >> _, ts_inter: !Tabs): void = let
+fun tab_cycle_next(pf: !Ingress | s: &App_record >> _, ts_inter: !Tabs): void = let
   val ntabs = tabs_len(ts_inter)
 in
   if igt(ntabs, 1) then let
@@ -6,11 +6,11 @@ in
     val cur_i = if ige(next_i, ntabs) then 0 else next_i
     val () = s.active := cur_i
   in
-    save_app_session(s)
+    save_app_session(pf | s)
   end else ()
 end
 
-fun tab_cycle_prev(s: &App_record >> _, ts_inter: !Tabs): void = let
+fun tab_cycle_prev(pf: !Ingress | s: &App_record >> _, ts_inter: !Tabs): void = let
   val ntabs = tabs_len(ts_inter)
 in
   if igt(ntabs, 1) then let
@@ -18,16 +18,16 @@ in
     val cur_i = if ilt(prev_i, 0) then isub(ntabs, 1) else prev_i
     val () = s.active := cur_i
   in
-    save_app_session(s)
+    save_app_session(pf | s)
   end else ()
 end
 
-fun handle_tab_nav_cmd(s: &App_record >> _, cmd: Cmd, ts_inter: !Tabs): void =
+fun handle_tab_nav_cmd(pf: !Ingress | s: &App_record >> _, cmd: Cmd, ts_inter: !Tabs): void =
   if is_cmd(cmd, CMD_CLOSE_TAB) orelse is_cmd(cmd, CMD_NEW_TAB) then (
     app_sync_tab_hists(s, ts_inter);
-    tab_select_close_or_new(s, cmd, ts_inter)
-  ) else if is_cmd(cmd, CMD_NEXT_TAB) then tab_cycle_next(s, ts_inter)
-  else if is_cmd(cmd, CMD_PREV_TAB) then tab_cycle_prev(s, ts_inter)
+    tab_select_close_or_new(pf | s, cmd, ts_inter)
+  ) else if is_cmd(cmd, CMD_NEXT_TAB) then tab_cycle_next(pf | s, ts_inter)
+  else if is_cmd(cmd, CMD_PREV_TAB) then tab_cycle_prev(pf | s, ts_inter)
   else ()
 
 fun run_query_refresh(s: &App_record >> _): void = search_job_begin(s)
@@ -39,10 +39,10 @@ fun search_query_edit(s: &App_record >> _, qr: EditResult): void = let
 in
 end
 
-fun search_hit_focus(s: &App_record >> _): void = let
+fun search_hit_focus(pf: !Ingress | s: &App_record >> _): void = let
   val () = if ieq(s.scope,SEARCH_SCOPE_VAULT) then s.qfocus := Off else ()
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
 fun run_doc_find(ts: Tabs, idx: int, q: !Buf, sh: Toggle): Tabs = let
@@ -94,7 +94,7 @@ fun key_tabs_step{n:nat}(pf: !Ingress | s: &App_record >> _, p: !Plat,f: !Font,r
   val edit_idx = if is_on(s.split) andalso ieq(s.cursor_pane, 1) then s.righti else s.active
   val ts_tab = apply_tab_cmd(ts, cmd, idx, s.closed)
   var ts_inter: Tabs = apply_nav_history_cmd(pf | s, cmd, ts_tab)
-  val () = handle_tab_nav_cmd(s, cmd, ts_inter)
+  val () = handle_tab_nav_cmd(pf | s, cmd, ts_inter)
   val doc_cmd = if is_on(s.editor_focused) then cmd else CMD_NONE
   val (ts_source,source_cmd)=tabs_source_edit(f,ts_inter,edit_idx,doc_cmd,s.scratch)
   val (ts_ready,remaining)=tabs_visual_vertical(f,r,ts_source,edit_idx,source_cmd,s.scratch)
@@ -111,17 +111,17 @@ fun key_editor_step{n:nat}(pf: !Ingress | s: &App_record >> _, p: !Plat, f: !Fon
   val qr = if is_on(s.qfocus) andalso is_prompt_none(s.prompt) then edit_line(s.query, k, text) else EditNone
   val () = search_query_edit(s, qr)
   val hit_go = is_on(s.qfocus) andalso is_edit_submit(qr) andalso igt(s.hn, 0)
-  val () = if hit_go then search_hit_focus(s) else ()
+  val () = if hit_go then search_hit_focus(pf | s) else ()
   val () = handle_prompt_submission(pf | s, pr)
   val cmd = key_code_mapped(s, k, toggle_of(act))
   val () = if is_cmd(cmd, CMD_ESCAPE) then app_fsm_step(s, ActEscape())
            else if is_modifying_cmd(cmd) orelse is_cmd(cmd, CMD_TEXT_INPUT) then app_fsm_step(s, ActTypeKey())
            else ()
-  val () = handle_sidebar_shortcut_cmd(s, cmd, k)
+  val () = handle_sidebar_shortcut_cmd(pf | s, cmd, k)
   val () = key_tabs_step(pf | s, p,f,r, k, text, cmd, toggle_of(hit_go), qr)
   val () = if is_cmd(cmd, CMD_SAVE) then let
       val () = (s.treedirty := On; s.search_catalog_ready := false)
-      val () = save_app_session(s)
+      val () = save_app_session(pf | s)
     in
     end else ()
 in
@@ -139,7 +139,7 @@ fun on_key{n:nat}(pf: !Ingress | a: !App, p: !Plat, f: !Font,r: !Rend, k: !KeyPr
       in
         fold@(a)
       end
-fun select_vault_row(s: &App_record >> _, vi: int): void =
+fun select_vault_row(pf: !Ingress | s: &App_record >> _, vi: int): void =
   if ige(vi, 0) andalso ilt(vi, s.vcnt) then (
     case+ path_meta_row(s.vmeta, vi) of
     | ~Some_vt(row) => let
@@ -148,7 +148,7 @@ fun select_vault_row(s: &App_record >> _, vi: int): void =
         var pbuf = buf_make(SELECT_VAULT_ROW_PBUF_INITIAL_BYTES)
         val () = buffer_append_range(pbuf, s.vpaths, poff, iadd(poff, plen))
         val target = buffer_c_string(pbuf)
-        val () = switch_to_vault(s, target)
+        val () = switch_to_vault(pf | s, target)
         val () = buf_free(pbuf)
       in
       end
@@ -159,7 +159,7 @@ fun vault_open_from_prompt(pf: !Ingress | s: &App_record >> _): void = let
   val target = buffer_c_string(s.promptb)
   val () = ensure_dir_report(pf | target)
 in
-  switch_to_vault(s, target)
+  switch_to_vault(pf | s, target)
 end
 
 fun handle_context_menu_action(s: &App_record >> _, inside: Toggle, item: int): void =
@@ -177,15 +177,15 @@ fun handle_context_menu_action(s: &App_record >> _, inside: Toggle, item: int): 
     end else ()
   ) else ()
 
-fun topbar_toggle_view(s: &App_record >> _): void = let
+fun topbar_toggle_view(pf: !Ingress | s: &App_record >> _): void = let
   val () = s.viewmode := (if is_view_edit(s.viewmode) then ViewRead else ViewEdit)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
-fun topbar_toggle_files(s: &App_record >> _): void = let
+fun topbar_toggle_files(pf: !Ingress | s: &App_record >> _): void = let
   val () = s.side := (if is_side_files(s.side) then SideNone else SideFiles)
   val () = s.qfocus := Off
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end

@@ -54,36 +54,17 @@ fun scan_vaults_rec{n:nat}(content: !BufN(n), cursor: int, paths: &Buf >> Buf, n
   val rest = airlock_int(isub(bufn_len(content), cursor))
 in if rest > 0 then scan_vaults_rec_left(rest, content, cursor, paths, names, meta, cnt, tmp_p, tmp_n) else () end
 
-fun parse_vault_list{n:nat}(read_ok: Toggle, content: !BufN(n), paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int): void =
-  if is_on(read_ok) then let
-    var tmp_p = buf_make(BUF_SZ_PATH)
-    var tmp_n = buf_make(BUF_SZ_NAME)
-    val () = scan_vaults_rec(content, 0, paths, names, meta, cnt, tmp_p, tmp_n)
-    val () = buf_free(tmp_p)
-    val () = buf_free(tmp_n)
-  in
-  end else ()
-
-implement conf_list_vaults(paths, names, meta, cnt) = let
+implement conf_vaults(content, paths, names, meta, cnt) = let
   val () = buffer_clear(paths)
   val () = buffer_clear(names)
   val () = buffer_clear(meta)
   val () = cnt := 0
-  var base = buf_make(BUF_SZ_PATH)
-  val ok = conf_init_dirs(base)
+  var tmp_p = buf_make(BUF_SZ_PATH)
+  var tmp_n = buf_make(BUF_SZ_NAME)
+  val () = scan_vaults_rec(content, 0, paths, names, meta, cnt, tmp_p, tmp_n)
+  val () = buf_free(tmp_p)
 in
-  if not(ok) then let
-    val () = buf_free(base)
-  in
-  end else let
-    var content = buf_make(BUF_SZ_CONTENT)
-    val read_ok = read_vaults_json(base, content)
-    val () = buf_index_var(content)
-    val () = parse_vault_list(toggle_of(read_ok), content, paths, names, meta, cnt)
-    val () = buf_unindex_var(content)
-    val () = buf_free(content)
-  in
-  end
+  buf_free(tmp_n)
 end
 
 (* left bounds the bytes still to scan (len - cur); every vault entry moves the
@@ -201,26 +182,29 @@ in
   new_json
 end
 
-fun save_active_vault_file(vpath: !Buf, vault: string): void = let
+fun vaults_json_of{nv:nat}(vault: string, paths: Buf, names: Buf, meta: Buf, nv: int(nv)): Buf = let
+  var m = meta
+  val () = buf_index_var(m)
+  val () = bufn_reserve(m, VAULT_META_STRIDE_BYTES * nv)
+  val new_json = build_vaults_json(vault, paths, names, m, nv)
+  val () = buf_unindex_var(m)
+  val () = buf_free(paths)
+  val () = buf_free(names)
+  val () = buf_free(m)
+in new_json end
+
+implement conf_vaults_json(content, vault) = let
   var paths = buf_make(BUF_SZ_PATHS)
   var names = buf_make(BUF_SZ_PATH)
   var meta = buf_make(BUF_SZ_PATH)
   var nvaults: int = 0
-  val () = conf_list_vaults(paths, names, meta, nvaults)
+  val () = conf_vaults(content, paths, names, meta, nvaults)
 in case+ nat_ix(nvaults) of
+  | ~Some_vt(nv) => Some_vt(vaults_json_of(vault, paths, names, meta, nv))
   | ~None_vt() => let
       val () = println!("event=vault_config_save status=rejected reason=negative_vault_count value=", nvaults)
       val () = buf_free(paths)
       val () = buf_free(names)
-    in buf_free(meta) end
-  | ~Some_vt(nv) => let
-      val () = buf_index_var(meta)
-      val () = bufn_reserve(meta, VAULT_META_STRIDE_BYTES * nv)
-      val new_json = build_vaults_json(vault, paths, names, meta, nv)
-      val () = buf_unindex_var(meta)
-      val () = buf_free(paths)
-      val () = buf_free(names)
       val () = buf_free(meta)
-      val () = write_checked("vault_config_save", buffer_c_string(vpath), new_json)
-    in buf_free(new_json) end
+    in None_vt() end
 end

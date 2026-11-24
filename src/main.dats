@@ -5,7 +5,6 @@
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "mem.sats"
-staload "config/conf.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"
 staload "core_render/gl.sats"
@@ -57,9 +56,9 @@ fun lock_dir_path(base: &Buf >> Buf, ok: bool): int =
     fd
   end
 
-fun acquire_instance_lock(): int = let
+fun acquire_instance_lock(pf: !Ingress | ): int = let
   var base = buf_make(256)
-  val ok = conf_init_dirs(base)
+  val ok = ingress_config_dir(pf | base)
   val fd = lock_dir_path(base, ok)
   val () = buf_free(base)
 in
@@ -71,7 +70,7 @@ fun is_selftest_arg(): bool =
 
 fun run_with_instance_guard(pf: !Ingress | ): void = let
   val selftest_isolated = is_selftest_arg() andalso ieq(c_strlen(c_getenv("ANTHRACITE_CONFIG_DIR")), 0)
-  val lock_fd = if selftest_isolated then ~3 else acquire_instance_lock()
+  val lock_fd = if selftest_isolated then ~3 else acquire_instance_lock(pf | )
 in
   if ieq(lock_fd, ~1) then exit(1)
   else let

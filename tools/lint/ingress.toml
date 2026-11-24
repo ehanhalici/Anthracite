@@ -4,8 +4,6 @@
 #   python3 tools/lint/ats_modules.py --freeze-ingress
 
 [raw_face_importers]
-"src/config/conf.dats" = ["src/os/fs.sats"]
-"src/config/private/conf/read_file.hats" = ["src/os/fs_buf.sats"]
 "src/core_runtime/application.dats" = ["src/os/fs.sats", "src/os/fs_buf.sats"]
 "src/core_runtime/clipboard.dats" = ["src/os/fs.sats"]
 "src/core_runtime/event_loop.dats" = ["src/os/fs.sats"]

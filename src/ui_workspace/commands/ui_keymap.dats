@@ -16,108 +16,66 @@ staload "ui_workspace/commands/ui_menu.sats"
 fun anth_ior(a: int, b: int): int =
   isub(iadd(a, b), anth_iand(a, b))
 
-(* The table holds n whole entries of KEYMAP_ENTRY_WORDS = 6 words (24 bytes): n is the length
-   in entries, a static bound below the capacity, so entry i < n and its words f < 6 are proven. *)
-fun km_entries{c:nat}(km: !BufN(c)): [n:nat | 24*n <= c] int(n) = ndiv_g1int_int1(bufn_len(km),24)
-fun km_word{c,i,f:nat | 24*(i+1) <= c; f < 6}(km: !BufN(c), i: int(i), f: int(f)): int = bufn_get32(km, 6*i+f)
-fun km_set_word{c,i,f:nat | 24*(i+1) <= c; f < 6}(km: !BufN(c), i: int(i), f: int(f), v: int): void = bufn_set32(km, 6*i+f, v)
+implement keymap_seq(m1, k1, m2, k2) = @{m1= m1, k1= k1, m2= m2, k2= k2}
+implement keymap_empty() = KmNil()
 
-implement keymap_count(km) = let
-  val n = airlock_int(buf_len(km))
-in
-  if n >= 0 then ndiv_g1int_int1(n, 24) else let
-    val () = println! ("event=keymap_count status=rejected reason=negative_length value=", n)
-  in 0 end
-end
-implement keymap_clear(km) = buf_clear(km)
+fun km_free{n:nat} .<n>. (km: KeymapOf(n)): void =
+  case+ km of
+  | ~KmNil() => ()
+  | ~KmCons(seq, cmd, rest) => km_free(rest)
 
-fun km_same_seq{c,i:nat | 24*(i+1) <= c}(km: !BufN(c), i: int(i), m1: int, k1: int, m2: int, k2: int): bool =
-  ieq(km_word(km, i, 0), m1)
-  andalso ieq(km_word(km, i, 1), k1)
-  andalso ieq(km_word(km, i, 2), m2)
-  andalso ieq(km_word(km, i, 3), k2)
+implement keymap_free(km) = km_free(km)
 
-(* The first entry i..n-1 holding the sequence, or ~1. *)
-fun km_find_m{c,n,i:nat | i <= n; 24*n <= c} .<n-i>. (
-  km: !BufN(c), n: int(n), i: int(i), m1: int, k1: int, m2: int, k2: int
-): [r:int | r >= ~1; r < n] int(r) =
-  if i >= n then ~1
-  else if km_same_seq(km, i, m1, k1, m2, k2) then i
-  else km_find_m(km, n, i+1, m1, k1, m2, k2)
+fun km_count{n,a:nat} .<n>. (km: !KeymapOf(n), acc: int(a)): int(n+a) =
+  case+ km of
+  | KmNil() => acc
+  | KmCons(seq, cmd, rest) => km_count(rest, acc + 1)
 
-fun km_has_prefix_m{c,n,i:nat | i <= n; 24*n <= c} .<n-i>. (km: !BufN(c), n: int(n), i: int(i), m1: int, k1: int): bool =
-  if i >= n then false
-  else let
-    val em1 = km_word(km, i, KEYMAP_FLD_MOD1)
-    val ek1 = km_word(km, i, KEYMAP_FLD_KEY1)
-    val ek2 = km_word(km, i, KEYMAP_FLD_KEY2)
-    val ecmd = km_word(km, i, KEYMAP_FLD_CMD)
-  in
-    if ieq(em1, m1) andalso ieq(ek1, k1) andalso igt(ek2, 0) andalso igt(ecmd, 0) then true
-    else km_has_prefix_m(km, n, i+1, m1, k1)
-  end
+implement keymap_count(km) = km_count(km, 0)
 
-fun km_clear_single_conflict{c,n:nat | 24*n <= c}(km: !BufN(c), n: int(n), m1: int, k1: int): void = let
-  val idx = km_find_m(km, n, 0, m1, k1, 0, 0)
-in
-  if idx >= 0 then km_set_word(km, idx, KEYMAP_FLD_CMD, 0) else ()
-end
+fun km_is(e: KmSeq, m1: int, k1: int, m2: int, k2: int): bool =
+  ieq(e.m1, m1) andalso ieq(e.k1, k1) andalso ieq(e.m2, m2) andalso ieq(e.k2, k2)
 
-fun km_clear_prefix_conflicts_m{c,n,i:nat | i <= n; 24*n <= c} .<n-i>. (
-  km: !BufN(c), n: int(n), i: int(i), m1: int, k1: int
-): void =
-  if i >= n then ()
-  else let
-    val em1 = km_word(km, i, KEYMAP_FLD_MOD1)
-    val ek1 = km_word(km, i, KEYMAP_FLD_KEY1)
-    val ek2 = km_word(km, i, KEYMAP_FLD_KEY2)
-    val () = if ieq(em1, m1) andalso ieq(ek1, k1) andalso igt(ek2, 0) then
-      km_set_word(km, i, KEYMAP_FLD_CMD, 0) else ()
-  in
-    km_clear_prefix_conflicts_m(km, n, i+1, m1, k1)
-  end
+fun km_same(e: KmSeq, s: KmSeq): bool = km_is(e, s.m1, s.k1, s.m2, s.k2)
 
-fun km_write_slot{c,i:nat | 24*(i+1) <= c}(km: !BufN(c), i: int(i), m1: int, k1: int, m2: int, k2: int, code: int): void = let
-  val () = km_set_word(km, i, KEYMAP_FLD_MOD1, m1)
-  val () = km_set_word(km, i, KEYMAP_FLD_KEY1, k1)
-  val () = km_set_word(km, i, KEYMAP_FLD_MOD2, m2)
-  val () = km_set_word(km, i, KEYMAP_FLD_KEY2, k2)
-  val () = km_set_word(km, i, KEYMAP_FLD_CMD, code)
-in
-  km_set_word(km, i, KEYMAP_FLD_ARG, 0)
-end
+(* The first entry holding the single chord (m1, k1) loses its command. *)
+fun km_clear_single{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: int): void =
+  case+ km of
+  | KmNil() => ()
+  | @KmCons(e, cmd, rest) =>
+    if km_is(e, m1, k1, 0, 0) then let val () = cmd := CMD_NONE prval () = fold@(km) in () end
+    else let val () = km_clear_single(rest, m1, k1) prval () = fold@(km) in () end
 
-(* Rebinding grows the table by one entry first (a no-op for the capacity when it already
-   holds the entry), then either rewrites the entry found or fills the new last one. *)
-fun km_bind_in{c:nat}(km: &BufN(c) >> BufN(c2), m1: int, k1: int, m2: int, k2: int, code: int): #[c2:nat] void = let
-  val n = km_entries(km)
-  val () = if igt(k2, 0) then km_clear_single_conflict(km, n, m1, k1)
-           else km_clear_prefix_conflicts_m(km, n, 0, m1, k1)
-  val existing = km_find_m(km, n, 0, m1, k1, m2, k2)
-  val () = bufn_reserve(km, 24*(n+1))
-in
-  if existing >= 0 then km_write_slot(km, existing, m1, k1, m2, k2, code)
-  else let
-    val () = bufn_set_len(km, 24*(n+1))
-  in km_write_slot(km, n, m1, k1, m2, k2, code) end
-end
+(* Every two-chord entry starting with (m1, k1) loses its command. *)
+fun km_clear_prefix{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: int): void =
+  case+ km of
+  | KmNil() => ()
+  | @KmCons(e, cmd, rest) => let
+      val () = if ieq(e.m1, m1) andalso ieq(e.k1, k1) andalso e.k2 > 0 then cmd := CMD_NONE else ()
+      val () = km_clear_prefix(rest, m1, k1)
+      prval () = fold@(km)
+    in () end
 
-implement keymap_bind(km, m1, k1, m2, k2, cmd) = let
-  val () = buf_index_var(km)
-  val () = km_bind_in(km, m1, k1, m2, k2, cmd_code(cmd))
-in buf_unindex_var(km) end
+(* The first entry holding seq takes cmd; without one, a new last entry is added. *)
+fun km_put{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(m), seq: KmSeq, code: Cmd): #[m:nat] void =
+  case+ km of
+  | ~KmNil() => km := KmCons(seq, code, KmNil())
+  | @KmCons(e, cmd, rest) =>
+    if km_same(e, seq) then let val () = cmd := code prval () = fold@(km) in () end
+    else let val () = km_put(rest, seq, code) prval () = fold@(km) in () end
 
-fun km_unbind_in{c:nat}(km: !BufN(c), m1: int, k1: int, m2: int, k2: int): void = let
-  val n = km_entries(km)
-  val idx = km_find_m(km, n, 0, m1, k1, m2, k2)
-in
-  if idx >= 0 then km_set_word(km, idx, KEYMAP_FLD_CMD, 0) else ()
-end
+implement keymap_bind(km, seq, cmd) = let
+  val () = if seq.k2 > 0 then km_clear_single(km, seq.m1, seq.k1) else km_clear_prefix(km, seq.m1, seq.k1)
+in km_put(km, seq, cmd) end
 
-implement keymap_unbind(km, m1, k1, m2, k2) = let
-  val () = buf_index_var(km)
-  val () = km_unbind_in(km, m1, k1, m2, k2)
-in buf_unindex_var(km) end
+fun km_unbind{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), seq: KmSeq): void =
+  case+ km of
+  | KmNil() => ()
+  | @KmCons(e, cmd, rest) =>
+    if km_same(e, seq) then let val () = cmd := CMD_NONE prval () = fold@(km) in () end
+    else let val () = km_unbind(rest, seq) prval () = fold@(km) in () end
+
+implement keymap_unbind(km, seq) = km_unbind(km, seq)
 
 implement keymap_event_mods(m) = let
   val c = m.ctrl
@@ -129,17 +87,20 @@ in
   else (if a then (if s then 6 else 2) else (if s then 4 else 0))
 end
 
-fun km_lookup_cmd{c:nat}(km: !BufN(c), m1: int, k1: int, m2: int, k2: int): Cmd = let
-  val n = km_entries(km)
-  val idx = km_find_m(km, n, 0, m1, k1, m2, k2)
-in
-  if idx >= 0 then cmd_of_code(km_word(km, idx, KEYMAP_FLD_CMD)) else CMD_NONE
-end
+fun km_lookup_cmd{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int, m2: int, k2: int): Cmd =
+  case+ km of
+  | KmNil() => CMD_NONE
+  | KmCons(e, cmd, rest) => if km_is(e, m1, k1, m2, k2) then cmd else km_lookup_cmd(rest, m1, k1, m2, k2)
 
-fun km_has_prefix{c:nat}(km: !BufN(c), m1: int, k1: int): bool = km_has_prefix_m(km, km_entries(km), 0, m1, k1)
+fun km_has_prefix{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int): bool =
+  case+ km of
+  | KmNil() => false
+  | KmCons(e, cmd, rest) =>
+    if ieq(e.m1, m1) andalso ieq(e.k1, k1) andalso e.k2 > 0 andalso not(is_cmd(cmd, CMD_NONE)) then true
+    else km_has_prefix(rest, m1, k1)
 
-fun km_resolve_second{c:nat}(
-  km: !BufN(c), ca: &Toggle >> _, cm: &int >> _, ck: &int >> _, mods: int, key: int
+fun km_resolve_second(
+  km: !Keymap, ca: &Toggle >> _, cm: &int >> _, ck: &int >> _, mods: int, key: int
 ): Cmd = let
   val cancel = ieq(key, KEYCODE_ESCAPE) orelse (ine(anth_iand(mods, KEYMOD_CTRL), 0) andalso ieq(key, 103))
   val m1 = cm
@@ -149,8 +110,8 @@ in
   if cancel then CMD_NONE else km_lookup_cmd(km, m1, k1, mods, key)
 end
 
-fun km_resolve_first{c:nat}(
-  km: !BufN(c), ca: &Toggle >> _, cm: &int >> _, ck: &int >> _, mods: int, key: int
+fun km_resolve_first(
+  km: !Keymap, ca: &Toggle >> _, cm: &int >> _, ck: &int >> _, mods: int, key: int
 ): Cmd =
   if km_has_prefix(km, mods, key) then let
     val () = (ca := On; cm := mods; ck := key)
@@ -165,7 +126,7 @@ fun km_resolve_first{c:nat}(
     else CMD_NONE
   end
 
-fun km_resolve_in{c:nat}(km: !BufN(c), ca: &Toggle >> _, cm: &int >> _, ck: &int >> _, mods: int, key: int, act: Toggle): Cmd =
+implement keymap_resolve(km, ca, cm, ck, mods, key, act) =
   if is_off(act) then let
     val () = (ca := Off; cm := 0; ck := 0)
   in
@@ -173,47 +134,29 @@ fun km_resolve_in{c:nat}(km: !BufN(c), ca: &Toggle >> _, cm: &int >> _, ck: &int
   end else if is_on(ca) then km_resolve_second(km, ca, cm, ck, mods, key)
   else km_resolve_first(km, ca, cm, ck, mods, key)
 
-implement keymap_resolve(km, ca, cm, ck, mods, key, act) = let
-  val () = buf_index_var(km)
-  val cmd = km_resolve_in(km, ca, cm, ck, mods, key, act)
-  val () = buf_unindex_var(km)
-in cmd end
-
-fun km_wheel_in{c:nat}(km: !BufN(c), mods: int, key: int): Cmd = km_lookup_cmd(km, mods, key, 0, 0)
-
 implement keymap_resolve_wheel(km, w) = let
   val mods = keymap_event_mods(w.mods)
   val key = if is_btn(w.btn, BtnWheelUp) then KEYCODE_WHEEL_UP else KEYCODE_WHEEL_DOWN
-  val () = buf_index_var(km)
-  val cmd = km_wheel_in(km, mods, key)
-  val () = buf_unindex_var(km)
-in cmd end
+in km_lookup_cmd(km, mods, key, 0, 0) end
 
 #include "ui_workspace/commands/private/ui_keymap/keymap_names.hats"
 #include "ui_workspace/commands/private/ui_keymap/keymap_parse.hats"
 #include "ui_workspace/commands/private/ui_keymap/keymap_defaults.hats"
 
-(* Entry idx of n, parsed once against the entry count (an index outside it formats nothing). *)
-fun km_format_in{c:nat}(km: !BufN(c), idx: int, dst: &Buf >> _): void = let
-  val n = km_entries(km)
-  val i = airlock_int(idx)
-in
-  if i >= 0 then (if i < n then let
-    val ccode = km_word(km, i, KEYMAP_FLD_CMD)
-    val cmd = cmd_of_code(ccode)
-    val k2 = km_word(km, i, KEYMAP_FLD_KEY2)
-  in
-    if igt(ccode, 0) then (
-      keymap_format_chord(km_word(km, i, KEYMAP_FLD_MOD1), km_word(km, i, KEYMAP_FLD_KEY1), dst);
-      if igt(k2, 0) then (buffer_append_string(dst, " "); keymap_format_chord(km_word(km, i, KEYMAP_FLD_MOD2), k2, dst)) else ();
-      buffer_append_string(dst, " -> ");
-      buffer_append_string(dst, keymap_cmd_name(cmd))
-    ) else ()
-  end else ()) else ()
-end
+fun km_format_seq(e: KmSeq, cmd: Cmd, dst: &Buf >> _): void =
+  if not(is_cmd(cmd, CMD_NONE)) then (
+    keymap_format_chord(e.m1, e.k1, dst);
+    if e.k2 > 0 then (buffer_append_string(dst, " "); keymap_format_chord(e.m2, e.k2, dst)) else ();
+    buffer_append_string(dst, " -> ");
+    buffer_append_string(dst, keymap_cmd_name(cmd))
+  ) else ()
+
+(* Entry idx counted from the first; an index outside the table formats nothing. *)
+fun km_format_nth{n:nat} .<n>. (km: !KeymapOf(n), idx: int, dst: &Buf >> _): void =
+  case+ km of
+  | KmNil() => ()
+  | KmCons(e, cmd, rest) => if ieq(idx, 0) then km_format_seq(e, cmd, dst) else km_format_nth(rest, isub(idx, 1), dst)
 
 implement keymap_format_entry(km, idx, dst) = let
   val () = buffer_clear(dst)
-  val () = buf_index_var(km)
-  val () = km_format_in(km, idx, dst)
-in buf_unindex_var(km) end
+in km_format_nth(km, idx, dst) end

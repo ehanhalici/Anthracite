@@ -1,13 +1,17 @@
 staload "data_font/text/font_text_draw.sats"
-fun selftest_prefs_roundtrip(): int = let
-  val () = conf_save_prefs("fonts/test.ttf", 21, 44, 310)
-  var p = buf_make(64)
-  var px: int = 0; var dpx: int = 0; var sw: int = 0
-  val loaded = conf_load_prefs(p, px, dpx, sw)
-  val eq_p = ieq(c_strcmp(buffer_c_string(p), "fonts/test.ttf"), 0)
-  val () = buf_free(p)
+fun prefs_fields_ok(s: !Session): bool =
+  case+ s of
+  | SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, ts, od) =>
+    ieq(c_strcmp(buffer_c_string(fp), "fonts/test.ttf"), 0) andalso ieq(px, 21) andalso ieq(dpx, 44) andalso ieq(sw, 310)
+
+fun selftest_prefs_roundtrip(pf: !Ingress | ): int = let
+  val () = config_save_prefs(pf | "fonts/test.ttf", 21, 44, 310)
+  var s = session_missing()
+  val loaded = config_load_prefs(pf | s)
+  val ok = prefs_fields_ok(s)
+  val () = session_free(s)
 in
-  if loaded andalso ieq(px, 21) andalso ieq(dpx, 44) andalso ieq(sw, 310) andalso eq_p then 1 else 0
+  if loaded andalso ok then 1 else 0
 end
 
 fun selftest_live_preview_heading(r: !Rend): int = let
@@ -35,20 +39,39 @@ in
   if loaded andalso igt(h, 0) andalso igt(h_step, b_step) andalso l0_prev andalso l1_raw andalso blurred_all_prev then 1 else 0
 end
 
-fun selftest_session_roundtrip(root: string): int = let
+fun selftest_tab_of(name: string, rest: Tabs): Tabs = let
+  var path = buf_make(16)
+  val () = buffer_append_string(path, name)
+in tabs_append(rest, doc_open(), path, buf_make(0), 0) end
+
+fun second_pane_right{n:nat}(ts: !SessionTabs(n)): bool =
+  case+ ts of
+  | STabsNil() => false
+  | STabsCons(p, sc, pn, rest) => (case+ rest of
+    | STabsNil() => false
+    | STabsCons(p2, sc2, pn2, rest2) => ieq(tab_pane_code(pn), 0) andalso ieq(tab_pane_code(pn2), 1))
+
+fun session_fields_ok(s: !Session): bool =
+  case+ s of
+  | SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, ts, od) => let
+      val act_ok = (case+ act of Some_vt(i) => ieq(i, 0) | None_vt() => false): bool
+      val ri_ok = (case+ ri of Some_vt(i) => ieq(i, 1) | None_vt() => false): bool
+      val panes_ok = second_pane_right(ts)
+    in
+      ieq(px, 22) andalso ieq(dpx, 64) andalso sp andalso so andalso ieq(sw, 260) andalso igt(buf_len(od), 0)
+        andalso act_ok andalso ri_ok andalso panes_ok
+    end
+
+fun selftest_session_roundtrip(pf: !Ingress | root: string): int = let
   var tp = buf_make(8); val () = buf_push(tp, 0); val () = buf_push(tp, 1)
   var od = buf_make(16); val () = buffer_append_string(od, "folder\n")
-  var dummy = TNil()
-  val () = conf_save_session_ex(root, "f.ttf", 22, 64, 0, 1, 0, 1, 1, 260, tp, od, dummy)
-  var fp = buf_make(32); var fpx: int = 0; var dfpx: int = 0; var vm: int = 0; var sp: int = 0
-  var act: int = 0; var righti: int = 0; var side_open: int = 0; var sidew: int = 0
-  var ltp = buf_make(8); var lod = buf_make(16)
-  val ts = conf_load_session_ex(root, fp, fpx, dfpx, vm, sp, act, righti, side_open, sidew, ltp, lod, dummy)
-  val () = tabs_free(ts)
-  val od_len = buf_len(lod)
-  val ok = (if ieq(fpx, 22) andalso ieq(dfpx, 64) andalso ieq(sp, 1) andalso ieq(righti, 1) andalso ieq(side_open, 1) andalso ieq(sidew, 260) andalso igt(od_len, 0) then 1 else 0)
-  val () = buf_free(tp); val () = buf_free(od); val () = buf_free(fp)
-  val () = buf_free(ltp); val () = buf_free(lod)
+  val two = selftest_tab_of("b.md", selftest_tab_of("a.md", TNil()))
+  val () = config_save_session(pf | root, "f.ttf", 22, 64, 0, 1, 0, 1, 1, 260, tp, od, two)
+  val () = tabs_free(two)
+  val s = config_load_session(pf | root)
+  val ok = (if session_fields_ok(s) then 1 else 0): int
+  val () = session_free(s)
+  val () = buf_free(tp); val () = buf_free(od)
 in
   ok
 end
@@ -64,8 +87,8 @@ fun selftest_files(pf: !Ingress | root: string): int = let
   val dstp = selftest_fixture_path(root, "sub/move.md")
   val move_ok = selftest_move_ops(pf | sub, src, dstp)
   val tree_ok = selftest_session_check_tree()
-  val sess_ok = selftest_session_roundtrip(root)
-  val prefs_ok = selftest_prefs_roundtrip()
+  val sess_ok = selftest_session_roundtrip(pf | root)
+  val prefs_ok = selftest_prefs_roundtrip(pf | )
   val () = buf_free(sub); val () = buf_free(src)
   val () = buf_free(one); val () = buf_free(dstp)
 in

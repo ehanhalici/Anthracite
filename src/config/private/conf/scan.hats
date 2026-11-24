@@ -1,60 +1,3 @@
-staload "os/fs_buf.sats"
-(* The whole file replaces dst; false (dst as it was) for a missing, empty, unreadable or too large file. *)
-fun read_file(path: string, dst: &Buf >> Buf): bool =
-  case+ text_file_read_max(path, MAX_CONF_FILE_SIZE) of
-  | ~TextFileError(code) => false
-  | ~TextFile(b) => if igt(buf_len(b), 0) then let
-      val old = dst val () = dst := b val () = buf_free(old)
-    in true end
-    else let val () = buf_free(b) in false end
-
-fun write_file(path: string, src: !Buf): int = let
-  val n = buf_len(src)
-in
-  fs_write_buf(path, src, n)
-end
-
-fun write_checked(event: string, path: string, src: !Buf): void =
-  if ieq(write_file(path, src), 1) then () else report_failure(event, path)
-
-fun ensure_dir(path: string): bool =
-  if ine(fs_exists(path), 0) then true
-  else if ieq(fs_mkdir(path), 0) then true
-  else if ine(fs_exists(path), 0) then true
-  else false
-
-fun init_dirs_sub(base: &Buf >> Buf, home: string, hlen: int): bool =
-  if igt(hlen, 0) then let
-    val () = buffer_append_string(base, home)
-    val () = buffer_append_string(base, "/.config")
-    val m1 = ensure_dir(buffer_c_string(base))
-    val () = buffer_append_string(base, "/anthracite")
-    val m2 = ensure_dir(buffer_c_string(base))
-  in
-    m1 andalso m2
-  end else let
-    val () = buffer_append_string(base, ".config")
-    val m1 = ensure_dir(buffer_c_string(base))
-    val () = buffer_append_string(base, "/anthracite")
-    val m2 = ensure_dir(buffer_c_string(base))
-  in
-    m1 andalso m2
-  end
-
-fun init_config_override(base: &Buf >> Buf, path: string): bool = let
-  val ()=buffer_append_string(base,path)
-in ensure_dir(buffer_c_string(base)) end
-
-implement conf_init_dirs(base) = let
-  val () = buffer_clear(base)
-  val override = c_getenv("ANTHRACITE_CONFIG_DIR")
-  val home = c_getenv("HOME")
-  val hlen = c_strlen(home)
-in
-  if igt(c_strlen(override),0) then init_config_override(base,override)
-  else init_dirs_sub(base, home, hlen)
-end
-
 (* The scanners read an indexed view of the text (BufN): it holds m bytes inside
    its capacity n and every position below is a static index <= m, so each byte
    read is proven. A dynamic position is parsed once per call (nat_ix); a negative
@@ -104,7 +47,7 @@ fun scan_space{n,e,i:nat | i <= e; e <= n} .<e-i>. (b: !BufN(n), e: int(e), i: i
 macdef CONF_INT_MAX_DIV10 = 214748364
 macdef CONF_INT_MAX_LAST_DIGIT = 7
 (* The digits from i on as a number; ~1 when the number does not fit an int
-   (the caller rejects it with a log line). *)
+   (the caller rejects it: ConfOutOfRange). *)
 fun scan_digits{n,e,i:nat | i <= e; e <= n} .<e-i>. (b: !BufN(n), e: int(e), i: int(i), acc: int): int =
   if i < e then (let val c = bufn_get(b, i) in
     if ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE) then (
@@ -117,29 +60,54 @@ fun digit_at{n,m,i:nat | i <= m; m <= n}(b: !BufN(n), m: int(m), i: int(i)): boo
 
 fun past_colon{m,c:nat | c <= m}(m: int(m), c: int(c)): [q:nat | q <= m] int(q) = if c < m then c+1 else c
 
-(* A value that is not a number, or does not fit an int, is rejected with a log
-   line and the key's documented default is used. *)
-fun int_rejected(reason: string, default_val: int): int = let
-  val () = println!("event=conf_parse status=rejected reason=", reason, " default=", default_val)
-in default_val end
+(* A number field: its value, absent, or why it cannot be read. *)
+datavtype ConfInt = IntAt of (int) | IntBad of (ConfReason)
 
-fun signed_at{n,m,s:nat | s <= m; m <= n}(b: !BufN(n), m: int(m), start: int(s), default_val: int): int =
+fun signed_at{n,m,s:nat | s <= m; m <= n}(b: !BufN(n), m: int(m), start: int(s)): ConfInt =
   if start < m then (let val neg = ieq(bufn_get(b, start), CHAR_MINUS)
     val first = (if neg then start+1 else start): [f:nat | f <= m] int(f)
-    in if not(digit_at(b, m, first)) then int_rejected("not_a_number", default_val)
+    in if not(digit_at(b, m, first)) then IntBad(ConfNotNumber())
       else let val v = scan_digits(b, m, first, 0)
-      in if ilt(v, 0) then int_rejected("out_of_range", default_val)
-        else if neg then isub(0, v) else v end end)
-  else int_rejected("missing_value", default_val)
+      in if ilt(v, 0) then IntBad(ConfOutOfRange())
+        else IntAt(if neg then isub(0, v) else v) end end)
+  else IntBad(ConfAbsent())
 
-fun extract_int_after{n:nat}(b: !BufN(n), pos: int, default_val: int): int = let
+(* The number after the colon that follows pos (the end of a key). *)
+fun int_after{n,p:nat}(b: !BufN(n), p: int(p)): ConfInt = let
   val m = bufn_len(b)
-in case+ nat_ix(pos) of
-  | ~None_vt() => int_rejected("negative_position", default_val)
-  | ~Some_vt(p) => if p <= m then let
-      val after_c = past_colon(m, scan_char(b, m, p, CHAR_COLON))
-    in signed_at(b, m, scan_space(b, m, after_c), default_val) end
-    else int_rejected("position_past_end", default_val) end
+in
+  if p <= m then signed_at(b, m, scan_space(b, m, past_colon(m, scan_char(b, m, p, CHAR_COLON))))
+  else IntBad(ConfAbsent())
+end
+
+(* The number of the first key in [from, before): before < 0 is the end of the text. *)
+fun int_field_in{n,k:nat}(b: !BufN(n), key: string, klen: int(k), from: int, before: int): ConfInt = let
+  val pos = find_substr(b, key, from)
+in
+  if pos < 0 then IntBad(ConfAbsent())
+  else if ige(before, 0) andalso ige(pos, before) then IntBad(ConfAbsent())
+  else int_after(b, pos + klen)
+end
+
+fun int_field{n,k:nat}(b: !BufN(n), key: string, klen: int(k)): ConfInt = int_field_in(b, key, klen, 0, ~1)
+
+(* Appends one rejection at the end, so the log keeps the order of the file. *)
+fun reject_push_in{n:nat} .<n>. (rj: &ConfRejects(n) >> ConfRejects(n+1), kind: string, why: ConfReason, fallback: string): void =
+  case+ rj of
+  | ~ConfRejectsNil() => rj := ConfRejectsCons(kind, why, fallback, ConfRejectsNil())
+  | @ConfRejectsCons(k, w, f, rest) => let
+      val () = reject_push_in(rest, kind, why, fallback)
+      prval () = fold@(rj)
+    in () end
+
+fun reject_push(rj: &ConfRejectList >> ConfRejectList, kind: string, why: ConfReason, fallback: string): void =
+  reject_push_in(rj, kind, why, fallback)
+
+fun rejects_free{n:nat} .<n>. (r: ConfRejects(n)): void = case+ r of
+  | ~ConfRejectsNil() => ()
+  | ~ConfRejectsCons(k, w, f, rest) => rejects_free(rest)
+
+implement conf_rejects_free(r) = rejects_free(r)
 
 fun push_range{n,i,j:nat | i <= j; j <= n} .<j-i>. (dst: &Buf >> Buf, src: !BufN(n), i: int(i), j: int(j)): void =
   if i < j then let val () = buf_push(dst, bufn_get(src, i)) in push_range(dst, src, i+1, j) end else ()
@@ -162,42 +130,10 @@ in case+ nat_ix(pos) of
     in if i >= m then false else string_from(b, m, i+1, dst) end
     else false end
 
-fun parse_active_vault{n:nat}(read_ok: Toggle, content: !BufN(n), dst: &Buf >> Buf): bool =
-  if is_on(read_ok) then let
-    val pos = find_substr(content, KEY_ACTIVE_VAULT, 0)
-  in
-    if ige(pos, 0) then extract_str_after(content, iadd(pos, KEY_ACTIVE_VAULT_LEN), dst)
-    else false
-  end else false
-
-fun read_vaults_json(base: Buf, content: &Buf >> Buf): bool = let
-  var vpath = buf_make(BUF_SZ_PATH)
-  val () = buffer_append_all(vpath, base)
-  val () = buf_free(base)
-  val () = buffer_append_string(vpath, "/vaults.json")
-  val read_ok = read_file(buffer_c_string(vpath), content)
-  val () = buf_free(vpath)
-in
-  read_ok
-end
-
-implement conf_get_active_vault(dst) = let
+implement conf_active_vault(content, dst) = let
   val () = buffer_clear(dst)
-  var base = buf_make(BUF_SZ_PATH)
-  val ok = conf_init_dirs(base)
+  val pos = find_substr(content, KEY_ACTIVE_VAULT, 0)
 in
-  if not(ok) then let
-    val () = buf_free(base)
-  in
-    false
-  end else let
-    var content = buf_make(BUF_SZ_CONTENT)
-    val read_ok = read_vaults_json(base, content)
-    val () = buf_index_var(content)
-    val res = parse_active_vault(toggle_of(read_ok), content, dst)
-    val () = buf_unindex_var(content)
-    val () = buf_free(content)
-  in
-    res
-  end
+  if ige(pos, 0) then extract_str_after(content, iadd(pos, KEY_ACTIVE_VAULT_LEN), dst)
+  else false
 end

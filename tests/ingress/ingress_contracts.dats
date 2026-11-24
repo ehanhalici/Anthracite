@@ -13,7 +13,10 @@
    - events: a zero or negative resize, an unknown button, wheel step or key code is
      EvRejected (and logged); buttons, wheel, motion and modifiers decode to their typed
      fields; typed text is filtered once (a text with an escape byte is dropped and
-     logged, the Escape key's own ESC is not text and not logged). *)
+     logged, the Escape key's own ESC is not text and not logged);
+   - configuration (phase 3): a valid session.json keeps every value, each invalid field
+     is rejected once (logged) and takes its named fallback session_fallback_<field>, a
+     missing session.json is session_missing(), a bad keybinding is skipped (logged). *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -26,6 +29,12 @@ staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "ingress/ingress.sats"
 staload "core_platform/input.sats"
+staload "flag.sats"
+staload "ui_workspace/common/ui_common.sats"
+staload "config/conf.sats"
+staload "core_runtime/config_io.sats"
+staload "ui_workspace/commands/ui_cmd.sats"
+staload "ui_workspace/commands/ui_keymap.sats"
 
 fun path_in(dir: string, name: string): Buf = let
   var b = buf_make(256)
@@ -286,12 +295,180 @@ in kept end
 
 fun event_cases(): Nat = resize_cases() + pointer_cases() + key_cases() + filter_cases()
 
+(* ---- Phase 3: configuration ---------------------------------------------------
+
+   config_parse on the bytes of session.json: a valid session keeps every value; each
+   invalid field is recorded once and takes its named fallback (the harness logs the
+   record with ingress_reject, as the shell does, and the runner checks the line); a
+   missing session.json is session_missing(). *)
+
+fun push_s(b: &Buf >> _, s: string): void = buf_push_cstr_range(b, s, 0, c_strlen(s))
+
+(* A session text with two tabs: fp is the whole font_path line, every other argument the raw
+   text of one value. *)
+fun session_text(fp: string, px: string, dpx: string, vm: string, sp: string, act: string,
+  ra: string, so: string, sw: string, sc: string, pn: string): Buf = let
+  var b = buf_make(512)
+  val () = push_s(b, "{\n  ") val () = push_s(b, fp)
+  val () = push_s(b, "\"font_px\": ") val () = push_s(b, px)
+  val () = push_s(b, ",\n  \"doc_font_px\": ") val () = push_s(b, dpx)
+  val () = push_s(b, ",\n  \"viewmode\": ") val () = push_s(b, vm)
+  val () = push_s(b, ",\n  \"split\": ") val () = push_s(b, sp)
+  val () = push_s(b, ",\n  \"active\": ") val () = push_s(b, act)
+  val () = push_s(b, ",\n  \"right_active\": ") val () = push_s(b, ra)
+  val () = push_s(b, ",\n  \"sidebar_open\": ") val () = push_s(b, so)
+  val () = push_s(b, ",\n  \"sidebar_width\": ") val () = push_s(b, sw)
+  val () = push_s(b, ",\n  \"tab_count\": 2,\n  \"tabs\": [\n    {\"path\": \"/v/a.md\", \"scroll\": 7, \"pane\": 0},\n")
+  val () = push_s(b, "    {\"path\": \"/v/b.md\", \"scroll\": ") val () = push_s(b, sc)
+  val () = push_s(b, ", \"pane\": ") val () = push_s(b, pn)
+  val () = push_s(b, "}\n  ],\n  \"open_dirs\": [\n    \"/v/d\"\n  ]\n}\n")
+in b end
+
+macdef FP_LINE = "\"font_path\": \"f.ttf\",\n  "
+
+fun valid_text(): Buf = session_text(FP_LINE, "20", "24", "1", "1", "0", "1", "0", "300", "9", "1")
+
+(* The values of a session, as plain numbers for the checks (index ~1 = none). *)
+typedef Sum = @{px= int, dpx= int, vm= int, sp= int, so= int, sw= int, act= int, ri= int,
+  n= int, sc= int, pn= int, fp= int, dirs= int}
+
+fun tabs_len_of{n:nat} .<n>. (ts: !SessionTabs(n), acc: int): int =
+  case+ ts of STabsNil() => acc | STabsCons(p, sc, pn, rest) => tabs_len_of(rest, iadd(acc, 1))
+
+(* The scroll and pane of the second tab (~1 when there is none). *)
+fun second_tab{n:nat}(ts: !SessionTabs(n)): @(int, int) =
+  case+ ts of
+  | STabsNil() => @(~1, ~1)
+  | STabsCons(p, sc, pn, rest) => (case+ rest of
+    | STabsNil() => @(~1, ~1)
+    | STabsCons(p2, sc2, pn2, rest2) => @(sc2, tab_pane_code(pn2)))
+
+fun sum_of(s: !Session): Sum =
+  case+ s of
+  | SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, ts, od) => let
+      val a = (case+ act of Some_vt(i) => i | None_vt() => ~1): int
+      val r = (case+ ri of Some_vt(i) => i | None_vt() => ~1): int
+      val n = tabs_len_of(ts, 0)
+      val @(sc, pn) = second_tab(ts)
+      val fp_ok = (if ieq(c_strcmp(buf_cstr(fp), "f.ttf"), 0) then 1 else 0): int
+    in @{px= px, dpx= dpx, vm= (if is_view_read(vm) then 1 else 0), sp= (if sp then 1 else 0),
+      so= (if so then 1 else 0), sw= sw, act= a, ri= r, n= n, sc= sc, pn= pn, fp= fp_ok, dirs= buf_len(od)} end
+
+fun rejects_len{n:nat} .<n>. (r: !ConfRejects(n), acc: int): int =
+  case+ r of ConfRejectsNil() => acc | ConfRejectsCons(k, w, f, rest) => rejects_len(rest, iadd(acc, 1))
+
+fun first_kind(r: !ConfRejectList): string =
+  case+ r of ConfRejectsNil() => "" | ConfRejectsCons(k, w, f, rest) => k
+
+(* The session of text, its values and its rejections; the rejections are logged. *)
+fun parse_sum(text: Buf, count: &int >> int, kind: &string >> string): Sum = let
+  val b = buf_index_open(text)
+  var rj: ConfRejectList = ConfRejectsNil()
+  val s = config_parse(b, rj)
+  val () = bufn_free(b)
+  val sum = sum_of(s)
+  val () = session_free(s)
+  val () = count := rejects_len(rj, 0)
+  val () = kind := first_kind(rj)
+  val () = config_log_rejects(rj)
+in sum end
+
+fun same_sum(a: Sum, b: Sum): bool =
+  ieq(a.px, b.px) andalso ieq(a.dpx, b.dpx) andalso ieq(a.vm, b.vm) andalso ieq(a.sp, b.sp)
+    andalso ieq(a.so, b.so) andalso ieq(a.sw, b.sw) andalso ieq(a.act, b.act) andalso ieq(a.ri, b.ri)
+    andalso ieq(a.n, b.n) andalso ieq(a.sc, b.sc) andalso ieq(a.pn, b.pn) andalso ieq(a.fp, b.fp)
+    andalso ieq(a.dirs, b.dirs)
+
+fun valid_sum(): Sum = @{px= 20, dpx= 24, vm= 1, sp= 1, so= 0, sw= 300, act= 0, ri= 1,
+  n= 2, sc= 9, pn= 1, fp= 1, dirs= 5}
+
+fun valid_session_case(): Nat = let
+  var count: int = ~1
+  var kind: string = ""
+  val got = parse_sum(valid_text(), count, kind)
+in test_miss(ieq(count, 0) andalso same_sum(got, valid_sum())) end
+
+(* One invalid field: exactly one rejection of that kind, the fallback in its place and
+   every other value as in the valid session. *)
+fun invalid_case(text: Buf, expect_kind: string, want: Sum): Nat = let
+  var count: int = ~1
+  var kind: string = ""
+  val got = parse_sum(text, count, kind)
+in test_miss(ieq(count, 1) andalso ieq(c_strcmp(kind, expect_kind), 0) andalso same_sum(got, want)) end
+
+fun with_px(v: Sum, px: int, dpx: int): Sum = @{px= px, dpx= dpx, vm= v.vm, sp= v.sp, so= v.so, sw= v.sw,
+  act= v.act, ri= v.ri, n= v.n, sc= v.sc, pn= v.pn, fp= v.fp, dirs= v.dirs}
+fun with_flags(v: Sum, vm: int, sp: int, so: int, sw: int): Sum = @{px= v.px, dpx= v.dpx, vm= vm, sp= sp, so= so, sw= sw,
+  act= v.act, ri= v.ri, n= v.n, sc= v.sc, pn= v.pn, fp= v.fp, dirs= v.dirs}
+fun with_tabs(v: Sum, act: int, ri: int, sc: int, pn: int, fp: int): Sum = @{px= v.px, dpx= v.dpx, vm= v.vm, sp= v.sp,
+  so= v.so, sw= v.sw, act= act, ri= ri, n= v.n, sc= sc, pn= pn, fp= fp, dirs= v.dirs}
+
+fun invalid_field_cases(): Nat = let
+  val v = valid_sum()
+  val e_px = invalid_case(session_text(FP_LINE, "500", "24", "1", "1", "0", "1", "0", "300", "9", "1"),
+    "config.font_px", with_px(v, 18, 24))
+  val e_dpx = invalid_case(session_text(FP_LINE, "20", "5", "1", "1", "0", "1", "0", "300", "9", "1"),
+    "config.doc_font_px", with_px(v, 20, 20))
+  val e_vm = invalid_case(session_text(FP_LINE, "20", "24", "7", "1", "0", "1", "0", "300", "9", "1"),
+    "config.viewmode", with_flags(v, 0, 1, 0, 300))
+  val e_sp = invalid_case(session_text(FP_LINE, "20", "24", "1", "2", "0", "1", "0", "300", "9", "1"),
+    "config.split", with_flags(v, 1, 0, 0, 300))
+  val e_so = invalid_case(session_text(FP_LINE, "20", "24", "1", "1", "0", "1", "abc", "300", "9", "1"),
+    "config.side_open", with_flags(v, 1, 1, 1, 300))
+  val e_sw = invalid_case(session_text(FP_LINE, "20", "24", "1", "1", "0", "1", "0", "40", "9", "1"),
+    "config.sidew", with_flags(v, 1, 1, 0, 160))
+  val e_act = invalid_case(session_text(FP_LINE, "20", "24", "1", "1", "9", "1", "0", "300", "9", "1"),
+    "config.active", with_tabs(v, 1, 1, 9, 1, 1))
+  val e_ri = invalid_case(session_text(FP_LINE, "20", "24", "1", "1", "0", "-1", "0", "300", "9", "1"),
+    "config.righti", with_tabs(v, 0, 0, 9, 1, 1))
+  val e_sc = invalid_case(session_text(FP_LINE, "20", "24", "1", "1", "0", "1", "0", "300", "-5", "1"),
+    "config.scroll", with_tabs(v, 0, 1, 0, 1, 1))
+  val e_pn = invalid_case(session_text(FP_LINE, "20", "24", "1", "1", "0", "1", "0", "300", "9", "4"),
+    "config.pane", with_tabs(v, 0, 1, 9, 0, 1))
+  val e_fp = invalid_case(session_text("", "20", "24", "1", "1", "0", "1", "0", "300", "9", "1"),
+    "config.font_path", with_tabs(v, 0, 1, 9, 1, 0))
+in (e_px + e_dpx + e_vm + e_sp) + (e_so + e_sw + e_act + e_ri) + (e_sc + e_pn + e_fp) end
+
+(* A vault without session.json: the documented session of a new vault. *)
+fun missing_session_case(pf: !Ingress | dir: string): Nat = let
+  val path = path_in(dir, "no-session.json")
+  val missing = (case+ config_read(pf | buf_cstr(path)) of
+    | ~ConfigMissing() => true | ~ConfigBytes(b) => let val () = buf_free(b) in false end): bool
+  val () = buf_free(path)
+  val s = config_load_session(pf | "/ingress-contracts/no-such-vault")
+  val got = sum_of(s)
+  val () = session_free(s)
+  val want = @{px= 18, dpx= 18, vm= 0, sp= 0, so= 1, sw= 240, act= ~1, ri= ~1, n= 0, sc= ~1, pn= ~1, fp= 0, dirs= 0}: Sum
+in test_miss(missing andalso same_sum(got, want)) end
+
+(* keybindings.json: a key that names no key and an unknown command are skipped (logged);
+   the valid binding after them still applies. *)
+fun keybinding_case(): Nat = let
+  var b = buf_make(256)
+  val () = push_s(b, "[{\"key\": \"Hyper+Q\", \"command\": \"save\"}, {\"key\": \"Ctrl+Q\", \"command\": \"no_such\"},\n")
+  val () = push_s(b, " {\"key\": \"Ctrl+J\", \"command\": \"save\"}]\n")
+  val t = buf_index_open(b)
+  var km = keymap_empty()
+  val () = keymap_load_defaults(km)
+  var rj: ConfRejectList = ConfRejectsNil()
+  val () = conf_keybindings_apply(t, km, rj)
+  val () = bufn_free(t)
+  var ca = Off: Toggle; var cm = 0: int; var ck = 0: int
+  val c = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, c_str_byte("j", 0), On)
+  val n = rejects_len(rj, 0)
+  val () = config_log_rejects(rj)
+  val () = keymap_free(km)
+in test_miss(ieq(n, 2) andalso is_cmd(c, CMD_SAVE)) end
+
+fun config_cases(pf: !Ingress | dir: string): Nat =
+  valid_session_case() + invalid_field_cases() + missing_session_case(pf | dir) + keybinding_case()
+
 implement main0() = let
   val (pf | ()) = ingress_open()
   val before = mem_live()
   val errors = (if ine(c_argc(), 2) then 1 else let val dir = c_argv(1) in
     missing_cases(pf | dir) + valid_cases(pf | dir) + invalid_cases(pf | dir) + effect_cases(pf | dir)
-      + event_cases() end): Nat
+      + event_cases() + config_cases(pf | dir) end): Nat
   val leaks = test_miss(ieq(before, mem_live()))
   prval () = ingress_close(pf)
   val () = println!("event=ingress_contracts errors=", errors, " buf_errors=", leaks)

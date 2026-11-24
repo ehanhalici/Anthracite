@@ -35,8 +35,8 @@ fun transform_down_tabs(pf: !Ingress |
   var close: bool = false
   val tx0 = topbar_tabs_x0(s)
   val mode_bx = topbar_mode_btn_x(w, s.modew)
-  val () = handle_down_tab_bar_selection(s, ts0, f, r, hit, tx0, mode_bx, w, ti, close)
-  val ts1 = close_clicked_tab_step(s, ts0, ti, toggle_of(close))
+  val () = handle_down_tab_bar_selection(pf | s, ts0, f, r, hit, tx0, mode_bx, w, ti, close)
+  val ts1 = close_clicked_tab_step(pf | s, ts0, ti, toggle_of(close))
   val ts2 = handle_down_sidebar_click(pf | s, f, ts1, hit.mods.ctrl, hit)
   val ts3 = handle_editor_click(pf | s, f, r, ts2, w, hit, idx, Off, Off)
   val () = handle_down_context_menu_open(s, f, r, hit)
@@ -53,7 +53,7 @@ fun on_down_tabs(pf: !Ingress | s: &App_record >> _, p: !Plat, f: !Font, r: !Ren
   val () = s.tabs := ts3
   val () = tabs_free(ph)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
 fun side_split_hit(s: &App_record, button: Btn, x: int, y: int): bool =
@@ -109,14 +109,14 @@ fun dispatch_menu_down(pf: !Ingress |
   ) else ()
   val () = (s.drag := DragNone; s.downx := ~1; s.downy := ~1)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
 fun dispatch_topbar_down(pf: !Ingress | 
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend,
   w: int, hit: DownHit
 ): void = let
-  val () = handle_topbar_action(s, w, hit.x)
+  val () = handle_topbar_action(pf | s, w, hit.x)
 in
   on_down_tabs(pf | s, p, f, r, w, hit)
 end
@@ -221,7 +221,7 @@ fun reorder_index(idx: int, from_i: int, to_i: int): int =
     if idx >= to_i andalso idx < from_i then iadd(idx, 1) else idx
   )
 
-fun app_reorder_tab(s: &App_record >> _, from_i: int, to_i: int): void = let
+fun app_reorder_tab(pf: !Ingress | s: &App_record >> _, from_i: int, to_i: int): void = let
   val ts = s.tabs
   val () = s.tabs := TNil()
   val ts2 = tabs_move(ts, from_i, to_i)
@@ -234,5 +234,5 @@ fun app_reorder_tab(s: &App_record >> _, from_i: int, to_i: int): void = let
   val () = s.righti := reorder_index(s.righti, from_i, to_i)
   val () = s.dragi := to_i
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end

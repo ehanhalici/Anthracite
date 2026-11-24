@@ -26,7 +26,7 @@ vtypedef App_record = @{
   tree_flash_row= int, tree_flash_until_ns= lint,
   tab_pane= Buf, open_dirs= Buf, selected_search_row= int, flash_until_ns= lint,
   fsm= EditorState,
-  tab_hists= TabHistList, keymap= Buf,
+  tab_hists= TabHistList, keymap= Keymap,
   chord_active= Toggle, chord_mods= int, chord_key= int,
   doc_h_left= int, doc_h_right= int, doc_vh= int, doc_top_y= int,
   scroll_drag_pane= int, scroll_drag_grab_y= int,
@@ -160,12 +160,12 @@ in
 end
 
 fun save_session_impl(
-  vault: !Buf, font_p: !Buf, font_px: int, doc_font_px: int, viewmode: ViewMode,
+  pf: !Ingress | vault: !Buf, font_p: !Buf, font_px: int, doc_font_px: int, viewmode: ViewMode,
   split: Toggle, active: int, righti: int, side_open: int, sidew: int,
   tab_pane: !Buf, open_dirs: !Buf, ts: !Tabs
 ): void =
   if igt(buf_len(vault), 0) then
-    conf_save_session_ex(buffer_c_string(vault), buffer_c_string(font_p), font_px, doc_font_px, view_mode_code(viewmode), toggle_int(split), active, righti, side_open, sidew, tab_pane, open_dirs, ts)
+    config_save_session(pf | buffer_c_string(vault), buffer_c_string(font_p), font_px, doc_font_px, view_mode_code(viewmode), toggle_int(split), active, righti, side_open, sidew, tab_pane, open_dirs, ts)
   else ()
 
 fun collect_open_dirs_m {rem:nat} .<rem>. (
@@ -198,11 +198,11 @@ fun sync_open_dirs_from_tree(s: &App_record >> _): void =
     collect_open_dirs(s.tree, s.tmeta, s.topen, s.tn, s.open_dirs)
   else ()
 
-fun save_app_prefs(s: &App_record): void =
-  conf_save_prefs(buffer_c_string(s.font_path), s.fontpx, s.doc_fontpx, s.sidew)
+fun save_app_prefs(pf: !Ingress | s: &App_record): void =
+  config_save_prefs(pf | buffer_c_string(s.font_path), s.fontpx, s.doc_fontpx, s.sidew)
 
-fun save_app_session(s: &App_record >> _): void = let
-  val () = save_app_prefs(s)
+fun save_app_session(pf: !Ingress | s: &App_record >> _): void = let
+  val () = save_app_prefs(pf | s)
   val n = tabs_len(s.tabs)
 in
   if n > 0 then let
@@ -210,7 +210,7 @@ in
     val () = sync_tab_pane(s.tab_pane, n, s.split, s.righti)
     val side_open = (if is_side_none(s.side) then 0 else 1)
   in
-    save_session_impl(s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, s.tabs)
+    save_session_impl(pf | s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, s.tabs)
   end else ()
 end
 
@@ -228,63 +228,86 @@ fun tabs_fallback(ts: Tabs): Tabs =
   | ~TNil() => make_empty_tabs()
   | ~TCons(d, p, t, s, rest) => TCons(d, p, t, s, rest)
 
-(* A saved tab index: a negative one is a corrupt session file (rejected, the first tab is used); one
-   past the last tab (tabs that no longer load) is the last tab. n_tabs is at least 1 (tabs_fallback). *)
-fun session_tab_index(n_tabs: int, idx: int, which: string): int =
-  if ilt(idx, 0) then let
-    val () = println!("event=session_tab_index status=rejected reason=negative_index which=", which, " value=", idx)
-  in 0 end
-  else imin(isub(n_tabs, 1), idx)
+(* A session ready for the application: its tabs opened (at least one), the font path,
+   the font sizes, the view mode, the split, the sidebar, the active and right tab. *)
+vtypedef Restored = @(Tabs, Buf, FontPx, FontPx, ViewMode, bool, bool, SideW, int, int)
 
-fun apply_tab_indices(
-  n_tabs: int, act_idx: int, right_idx: int, out_act: &int >> int, out_righti: &int >> int
-): void = let
-  val () = out_act := session_tab_index(n_tabs, act_idx, "active")
-  val () = out_righti := session_tab_index(n_tabs, right_idx, "right")
+fun open_tab_with(ts: Tabs, d: Doc, path: Buf, sc: int): Tabs = let
+  var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)
+  val () = base_name_no_md(path, title)
+  val owned = buffer_clone(path)
+  val () = buf_free(path)
 in
+  tabs_append(ts, d, owned, title, sc)
 end
 
-fun load_vault_tabs(
-  target: string, font_path: &Buf >> Buf, out_fpx: &int >> int, out_dfpx: &int >> int,
-  out_vm: &int >> int, out_sp: &int >> int, out_act: &int >> int,
-  out_righti: &int >> int, out_side_open: &int >> int, out_sidew: &int >> int,
-  out_tab_pane: &Buf >> Buf, out_open_dirs: &Buf >> Buf
-): Tabs = let
-  var fpx: int = 18; var dfpx: int = 18; var vmode: int = 0; var sp: int = 0; var act_idx: int = 0; var right_idx: int = 0
-  var side_open: int = 1; var sidew: int = UI_SIDEBAR_WIDTH
-  val loaded_tabs = conf_load_session_ex(target, font_path, fpx, dfpx, vmode, sp, act_idx, right_idx, side_open, sidew, out_tab_pane, out_open_dirs, TNil())
-  val has_prefs = conf_load_prefs(font_path, fpx, dfpx, sidew)
-  val () = if not(has_prefs) andalso igt(buf_len(font_path), 0) then conf_save_prefs(buffer_c_string(font_path), fpx, dfpx, sidew) else ()
-  val new_tabs = tabs_fallback(loaded_tabs)
-  val () = if ieq(buf_len(out_tab_pane), 0) then buf_push(out_tab_pane, 0) else ()
-  val n_tabs = tabs_len(new_tabs)
-  val () = out_fpx := (if igt(fpx, 0) then fpx else 18)
-  val () = out_dfpx := (if igt(dfpx, 0) then dfpx else out_fpx)
-  val () = out_vm := vmode
-  val () = out_sp := (if is_on(toggle_of(ieq(sp, 1))) andalso tab_pane_has(out_tab_pane, 1) then 1 else 0)
-  val tp_len = buf_len(out_tab_pane)
-  val () = if ieq(out_sp, 0) then tab_pane_fill_all(out_tab_pane, tp_len, 0) else ()
-  val () = out_side_open := side_open
-  val () = out_sidew := imax(UI_SIDEBAR_MIN_WIDTH, sidew)
-  val () = apply_tab_indices(n_tabs, act_idx, right_idx, out_act, out_righti)
-in
-  new_tabs
-end
+(* A saved tab whose file is still there: an image holds no text (as tabs_open opens it),
+   a note comes through the door. A note the door refuses opens no tab (logged, the file
+   is left as it is); its pane entry is not kept either. *)
+fun restore_existing(pf: !Ingress | ts: Tabs, path: Buf, sc: int, pane: int, tab_pane: &Buf >> Buf): Tabs =
+  if is_image_file(path) then let
+    val () = buf_push(tab_pane, pane)
+  in open_tab_with(ts, doc_open(), path, sc) end
+  else case+ ingress_read_note(pf | buffer_c_string(path)) of
+  | ~NoteRead(note) => let
+      var d: Doc = doc_open()
+      val () = doc_load_note(d, buffer_c_string(path), note)
+      val () = buf_push(tab_pane, pane)
+    in open_tab_with(ts, d, path, sc) end
+  | ~NoteMissing() => let
+      val () = buf_push(tab_pane, pane)
+    in open_tab_with(ts, doc_open(), path, sc) end
+  | ~NoteRejected(e) => let
+      val () = ingress_reject("note", e, "session_tab_skipped")
+      val () = buf_free(path)
+    in ts end
 
-fun init_vault_tabs_empty(
-  out_fpx: &int >> int, out_dfpx: &int >> int, out_vm: &int >> int, out_sp: &int >> int,
-  out_act: &int >> int, out_righti: &int >> int,
-  out_side_open: &int >> int, out_sidew: &int >> int,
-  out_tab_pane: &Buf >> Buf, out_open_dirs: &Buf >> Buf
-): Tabs = let
-  val () = out_fpx := 18; val () = out_dfpx := 18; val () = out_vm := 0; val () = out_sp := 0
-  val () = out_act := 0; val () = out_righti := 0
-  val () = out_side_open := 1; val () = out_sidew := UI_SIDEBAR_WIDTH
-  val () = buffer_clear(out_tab_pane); val () = buf_push(out_tab_pane, 0)
-  val () = buffer_clear(out_open_dirs)
-in
-  make_empty_tabs()
-end
+(* The saved tabs in order; a tab whose file is gone is not restored. Without a split
+   every tab is in the left pane. *)
+fun restore_tabs{n:nat} .<n>. (pf: !Ingress | xs: SessionTabs(n), ts: Tabs, split: bool, tab_pane: &Buf >> Buf): Tabs =
+  case+ xs of
+  | ~STabsNil() => ts
+  | ~STabsCons(path, sc, pane, rest) => let
+      val ts2 = (if ingress_exists(pf | buffer_c_string(path))
+        then restore_existing(pf | ts, path, sc, (if split then tab_pane_code(pane) else 0), tab_pane)
+        else let val () = buf_free(path) in ts end): Tabs
+    in restore_tabs(pf | rest, ts2, split, tab_pane) end
+
+(* A saved index of the opened tabs: one past the last opened tab (tabs whose file is
+   gone) is the last tab; n is at least 1 (tabs_fallback). *)
+fun opened_tab_index(n: int, o: Option_vt([i:nat] int(i))): int =
+  case+ o of
+  | ~None_vt() => 0
+  | ~Some_vt(i) => if ilt(i, n) then i else isub(n, 1)
+
+fun restore_session(pf: !Ingress | s: Session, tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf): Restored =
+  case+ s of
+  | ~SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, saved, od) => let
+      val () = buffer_clear(tab_pane)
+      val old_dirs = open_dirs
+      val () = open_dirs := od
+      val () = buf_free(old_dirs)
+      val tabs = tabs_fallback(restore_tabs(pf | saved, TNil(), sp, tab_pane))
+      val () = if ieq(buf_len(tab_pane), 0) then buf_push(tab_pane, 0) else ()
+      val n = tabs_len(tabs)
+      val split = sp andalso tab_pane_has(tab_pane, 1)
+    in @(tabs, fp, px, dpx, vm, split, so, sw, opened_tab_index(n, act), opened_tab_index(n, ri)) end
+
+(* The session of a vault with config.json over it. Without config.json yet, it is written
+   once from the session (when a font is named). *)
+fun load_vault_tabs(pf: !Ingress | target: string, tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf): Restored = let
+  var s = config_load_session(pf | target)
+  val has_prefs = config_load_prefs(pf | s)
+  val @(tabs, fp, px, dpx, vm, sp, so, sw, act, ri) = restore_session(pf | s, tab_pane, open_dirs)
+  val () = if not(has_prefs) andalso igt(buf_len(fp), 0) then config_save_prefs(pf | buffer_c_string(fp), px, dpx, sw) else ()
+in @(tabs, fp, px, dpx, vm, sp, so, sw, act, ri) end
+
+(* Before a vault is chosen (the vault picker): one empty tab and config.json. *)
+fun no_vault_tabs(pf: !Ingress | tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf): Restored = let
+  var s = session_none()
+  (* why: false means no config.json yet; session_none's defaults stay *)
+  val _ = config_load_prefs(pf | s)
+in restore_session(pf | s, tab_pane, open_dirs) end
 
 fun doc_top_y_of(s: &App_record): int =
   iadd(s.tb_h, s.hdr_h)

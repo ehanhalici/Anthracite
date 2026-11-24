@@ -6,18 +6,13 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
-staload "data_text/source/text_source.sats"
-staload "os/diag.sats"
-staload "data_ast/document/doc.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
 staload "config/conf.sats"
 
-macdef MAX_CONF_FILE_SIZE = 10000000
 macdef BUF_SZ_PATH = 256
 macdef BUF_SZ_NAME = 64
 macdef BUF_SZ_CONTENT = 4096
@@ -87,17 +82,15 @@ macdef VAULT_META_FIELD_NLEN = 3
 
 macdef SESSION_DEFAULT_FONT_PX = 18
 macdef SESSION_DEFAULT_DOC_FONT_PX = 18
-macdef SESSION_DEFAULT_VIEWMODE = 0
-macdef SESSION_DEFAULT_SPLIT = 0
-macdef SESSION_DEFAULT_ACTIVE = 0
+macdef SESSION_MISSING_SIDEBAR_WIDTH = 240
 
 
 #include "foundation/nat_ix.hats"
 
 (* Private implementation groups share this owner and its linear representation. *)
-#include "config/private/conf/read_file.hats"
+#include "config/private/conf/scan.hats"
 #include "config/private/conf/extract_vault_name.hats"
 #include "config/private/conf/conf_set_active_vault.hats"
-#include "config/private/conf/parse_one_tab.hats"
+#include "config/private/conf/session_parse.hats"
 #include "config/private/conf/prefs_conf.hats"
 #include "config/private/conf/keybindings_conf.hats"

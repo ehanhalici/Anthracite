@@ -10,6 +10,7 @@ staload "flag.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "config/conf.sats"
+staload "core_runtime/config_io.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/syntax/ast_dump.sats"
@@ -183,34 +184,44 @@ fun images(root: string): Nat = let
   val malformed=reject_empty(Png())+reject_empty(Bmp())+reject_empty(Jpeg())
 in (png+bmp)+jpeg+malformed+(png_malformed()+bmp_malformed())+test_resize(root) end
 
-fun save_session(vault: string): void = let
-  val ()=conf_set_active_vault(vault)
-  var panes: Buf=buf_make(1)
+fun session_tab(name: string, rest: Tabs): Tabs = let
+  var path: Buf = buf_make(TEST_BUFFER_BYTES)
+  val () = buffer_append_string(path, name)
+in tabs_append(rest, doc_open(), path, buf_make(0), 0) end
+
+(* Two tabs (the second in the right pane), so the saved indices are checked against them. *)
+fun save_session(pf: !Ingress | vault: string): void = let
+  val ()=config_set_active_vault(pf | vault)
+  var panes: Buf=buf_make(4)
+  val ()=buf_push(panes,0) val ()=buf_push(panes,1)
   var directories: Buf=buf_make(TEST_BUFFER_BYTES)
-  val tabs: Tabs=TNil()
+  val tabs: Tabs=session_tab("b.md",session_tab("a.md",TNil()))
   val ()=buffer_append_string(directories,"folder\n")
-  val ()=conf_save_session_ex(vault,"fixture.ttf",SESSION_FONT_PIXELS,SESSION_DOC_FONT_PIXELS,0,1,0,1,1,
+  val ()=config_save_session(pf | vault,"fixture.ttf",SESSION_FONT_PIXELS,SESSION_DOC_FONT_PIXELS,0,1,0,1,1,
     SESSION_SIDEBAR_PIXELS,panes,directories,tabs)
   val ()=tabs_free(tabs)
   val ()=buf_free(panes)
 in buf_free(directories) end
 
-fun load_session(vault: string): Nat = let
-  var font: Buf=buf_make(TEST_BUFFER_BYTES)
-  var panes: Buf=buf_make(TEST_BUFFER_BYTES)
-  var directories: Buf=buf_make(TEST_BUFFER_BYTES)
-  var pixels: int=0 and doc_pixels: int=0 and view: int=0 and split: int=0 and active: int=0
-  var right: int=0 and sidebar: int=0 and width: int=0
-  val tabs=conf_load_session_ex(vault,font,pixels,doc_pixels,view,split,active,right,sidebar,width,panes,directories,TNil())
-  val scalar_fields=ieq(pixels,SESSION_FONT_PIXELS) andalso ieq(doc_pixels,SESSION_DOC_FONT_PIXELS) andalso ieq(view,0) andalso ieq(split,1)
-    andalso ieq(active,0) andalso ieq(right,1) andalso ieq(sidebar,1) andalso ieq(width,SESSION_SIDEBAR_PIXELS)
-  val text_fields=ieq(c_strcmp(buffer_c_string(font),"fixture.ttf"),0)
-    andalso ieq(c_strcmp(buffer_c_string(directories),"folder\n"),0)
-  val ()=tabs_free(tabs)
-  val ()=buf_free(font)
-  val ()=buf_free(panes)
-  val ()=buf_free(directories)
-in check(scalar_fields andalso text_fields) end
+fun tab_count{n:nat} .<n>. (ts: !SessionTabs(n), acc: int): int =
+  case+ ts of STabsNil() => acc | STabsCons(p,sc,pn,rest) => tab_count(rest,iadd(acc,1))
+
+fun session_ok(s: !Session): bool =
+  case+ s of
+  | SessionOf(font,pixels,doc_pixels,view,split,sidebar,width,active,right,tabs,directories) => let
+      val active_ok=(case+ active of Some_vt(i) => ieq(i,0) | None_vt() => false): bool
+      val right_ok=(case+ right of Some_vt(i) => ieq(i,1) | None_vt() => false): bool
+      val tabs_ok=ieq(tab_count(tabs,0),2)
+    in ieq(pixels,SESSION_FONT_PIXELS) andalso ieq(doc_pixels,SESSION_DOC_FONT_PIXELS) andalso is_view_edit(view) andalso split
+      andalso active_ok andalso right_ok andalso sidebar andalso ieq(width,SESSION_SIDEBAR_PIXELS) andalso tabs_ok
+      andalso ieq(c_strcmp(buffer_c_string(font),"fixture.ttf"),0)
+      andalso ieq(c_strcmp(buffer_c_string(directories),"folder\n"),0) end
+
+fun load_session(pf: !Ingress | vault: string): Nat = let
+  val s=config_load_session(pf | vault)
+  val ok=session_ok(s)
+  val ()=session_free(s)
+in check(ok) end
 
 fun check_md_strip_one(input: string, expected: string): Nat = let
   var src=buf_make(64); var out=buf_make(64)
@@ -388,32 +399,39 @@ in
 end
 
 (* A prefs file with numbers that do not fit or are not numbers is rejected (logged):
-   the font size falls back to its default, the sidebar width keeps its value. *)
-fun prefs_reject_contracts(): Nat = let
+   the font size falls back to its default, the document size follows it, the sidebar
+   width keeps the session's value. *)
+fun prefs_ok(s: !Session): bool =
+  case+ s of
+  | SessionOf(font,pixels,doc_pixels,view,split,sidebar,width,active,right,tabs,directories) =>
+    ieq(pixels,SESSION_FONT_PIXELS) andalso ieq(doc_pixels,SESSION_FONT_PIXELS) andalso ieq(width,240)
+      andalso ieq(c_strcmp(buffer_c_string(font),"x.ttf"),0)
+
+fun prefs_reject_contracts(pf: !Ingress | ): Nat = let
   var base: Buf=buf_make(TEST_BUFFER_BYTES)
-  val ok_dir=conf_init_dirs(base)
+  val ok_dir=ingress_config_dir(pf | base)
   val ()=buffer_append_string(base,"/config.json")
   var body=buf_make(TEST_BUFFER_BYTES)
   val ()=buffer_append_string(body,"{\"font_path\": \"x.ttf\", \"font_px\": 99999999999, \"doc_font_px\": abc, \"sidebar_width\": -}")
   val blen=buf_len(body)
   val written=fs_write_buf(buffer_c_string(base),body,blen)
-  var font: Buf=buf_make(TEST_BUFFER_BYTES)
-  var pixels: int=7 and doc_pixels: int=7 and sidebar: int=33
-  val loaded=conf_load_prefs(font,pixels,doc_pixels,sidebar)
-  val good=ok_dir andalso ieq(written,1) andalso loaded andalso ieq(pixels,SESSION_FONT_PIXELS)
-    andalso ieq(doc_pixels,SESSION_FONT_PIXELS) andalso ieq(sidebar,33)
-  val ()=buf_free(base) val ()=buf_free(body) val ()=buf_free(font)
+  var s=session_missing()
+  val loaded=config_load_prefs(pf | s)
+  val fields=prefs_ok(s)
+  val good=ok_dir andalso ieq(written,1) andalso loaded andalso fields
+  val ()=session_free(s)
+  val ()=buf_free(base) val ()=buf_free(body)
 in check(good) end
 
-fun configuration(root: string): Nat = let
-  val ()=save_session(root)
+fun configuration(pf: !Ingress | root: string): Nat = let
+  val ()=save_session(pf | root)
   var active: Buf=buf_make(TEST_BUFFER_BYTES)
-  val loaded=conf_get_active_vault(active)
+  val loaded=config_active_vault(pf | active)
   val selected=loaded andalso ieq(c_strcmp(buffer_c_string(active),root),0)
   val ()=buf_free(active)
   val strip_err=check_md_strip_one("/a/din/mini vird.md","mini vird")+check_md_strip_one("/a/din/not.MD","not")+check_md_strip_one("/a/din/resim.png","resim.png")+check_md_strip_one("/a/din/.md",".md")
   val ui_err = menu_contract_checks()+tree_dup_delete_contracts(root)
-in prefs_reject_contracts()+check(selected)+load_session(root)+strip_err+ui_err end
+in prefs_reject_contracts(pf | )+check(selected)+load_session(pf | root)+strip_err+ui_err end
 
 fun document_case(index: int): string =
   if ieq(index,0) then "" else if ieq(index,1) then "alpha\nbeta\n"
@@ -474,7 +492,7 @@ fun documents{remaining:nat} .<remaining>. (remaining: int(remaining),index: int
   if remaining > 0 then documents(remaining-1,iadd(index,1),acc+compare_document(document_case(index)))
   else acc+undo_crash_regression()
 
-fun check_chord_flow(km: &Buf >> _): Nat = let
+fun check_chord_flow(km: !Keymap): Nat = let
   var ca = Off: Toggle; var cm = 0: int; var ck = 0: int
   val kz = c_str_byte("z", 0); val kx = c_str_byte("x", 0)
   val ks = c_str_byte("s", 0); val kg = c_str_byte("g", 0)
@@ -489,56 +507,69 @@ in
   check(is_cmd(c_def, CMD_UNDO) andalso on1 andalso off1 andalso is_cmd(c_can, CMD_NONE) andalso is_off(ca))
 end
 
-fun keymap_file_roundtrip(): Nat = let
+fun keymap_file_roundtrip(pf: !Ingress | ): Nat = let
   var kp = buf_make(TEST_BUFFER_BYTES)
-  val () = conf_keybindings_path(kp)
+  val () = config_keybindings_path(pf | kp)
   var json = buf_make(256)
   val () = buffer_append_string(json, "[{\"key\":\"C-x C-s\",\"command\":\"save\"},{\"key\":\"Ctrl+Z\",\"command\":\"unbind\"}]\n")
   val jlen = buf_len(json)
   val wr = fs_write_buf(buffer_c_string(kp), json, jlen)
-  var km = buf_make(4096)
-  val () = conf_load_keybindings(km)
+  var km = keymap_empty()
+  val () = config_load_keybindings(pf | km)
   var ca = Off: Toggle; var cm = 0: int; var ck = 0: int
   val c_unb = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, c_str_byte("z", 0), On)
   val _ = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, c_str_byte("x", 0), On)
   val c_sav = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, c_str_byte("s", 0), On)
-  val () = buf_free(kp); val () = buf_free(json); val () = buf_free(km)
+  val () = buf_free(kp); val () = buf_free(json); val () = keymap_free(km)
 in check(ieq(wr, 1) andalso is_cmd(c_unb, CMD_NONE) andalso is_cmd(c_sav, CMD_SAVE)) end
 
-fun check_fmt_entry(km: &Buf >> _, fmt: &Buf >> _): void =
+fun check_fmt_entry(km: !Keymap, fmt: &Buf >> _): void =
   if igt(keymap_count(km), 0) then keymap_format_entry(km, 0, fmt) else ()
 
-fun bind_if_ok(ok: bool, km: &Buf >> _, m1: int, k1: int, m2: int, k2: int, cmd: Cmd): void =
-  if ok then keymap_bind(km, m1, k1, m2, k2, cmd) else ()
+fun wheel_seq_ok(o: Option_vt(KmSeq)): bool =
+  case+ o of
+  | ~Some_vt(seq) => ieq(seq.m1, KEYMOD_CTRL) andalso ieq(seq.k1, KEYCODE_WHEEL_UP) andalso ieq(seq.k2, 0)
+  | ~None_vt() => false
 
-fun check_wheel_zoom_keymap(km: &Buf >> _): Nat = let
+fun check_wheel_zoom_keymap(km: !Keymap): Nat = let
   var ca = Off: Toggle; var cm = 0: int; var ck = 0: int
   val c_up = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, KEYCODE_WHEEL_UP, On)
   val c_dn = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, KEYCODE_WHEEL_DOWN, On)
   var wseq = buf_make(32); val () = buffer_append_string(wseq, "Ctrl+WheelUp")
-  var m1 = 0: int; var k1 = 0: int; var m2 = 0: int; var k2 = 0: int
   val wlen = buf_len(wseq)
-  val okp = keymap_parse_sequence(wseq, 0, wlen, m1, k1, m2, k2)
+  val okp = wheel_seq_ok(keymap_parse_sequence(wseq, 0, wlen))
   val () = buf_free(wseq)
 in
-  check(is_cmd(c_up, CMD_DOC_FONT_INCREASE) andalso is_cmd(c_dn, CMD_DOC_FONT_DECREASE)
-    andalso okp andalso ieq(m1, KEYMOD_CTRL) andalso ieq(k1, KEYCODE_WHEEL_UP))
+  check(is_cmd(c_up, CMD_DOC_FONT_INCREASE) andalso is_cmd(c_dn, CMD_DOC_FONT_DECREASE) andalso okp)
 end
 
-fun keymap_contracts(): Nat = let
-  var km = buf_make(4096)
+(* A text that names no key, or a modifier outside the three, is no sequence. *)
+fun bad_seq(s: string): bool = let
+  var b = buf_make(32); val () = buffer_append_string(b, s)
+  val n = buf_len(b)
+  val r = (case+ keymap_parse_sequence(b, 0, n) of ~Some_vt(seq) => false | ~None_vt() => true): bool
+  val () = buf_free(b)
+in r end
+
+fun bind_parsed(km: &Keymap >> Keymap, o: Option_vt(KmSeq), cmd: Cmd): bool =
+  case+ o of
+  | ~Some_vt(seq) => let val () = keymap_bind(km, seq, cmd) in true end
+  | ~None_vt() => false
+
+fun keymap_contracts(pf: !Ingress | ): Nat = let
+  var km = keymap_empty()
   val () = keymap_load_defaults(km)
   val ew = check_wheel_zoom_keymap(km)
   var seq = buf_make(32); val () = buffer_append_string(seq, "C-x C-s")
-  var m1 = 0: int; var k1 = 0: int; var m2 = 0: int; var k2 = 0: int
   val slen = buf_len(seq)
-  val parsed = keymap_parse_sequence(seq, 0, slen, m1, k1, m2, k2)
-  val () = bind_if_ok(parsed, km, m1, k1, m2, k2, CMD_SAVE)
+  val parsed = bind_parsed(km, keymap_parse_sequence(seq, 0, slen), CMD_SAVE)
   var fmt = buf_make(64)
   val () = check_fmt_entry(km, fmt)
+  val fmt_ok = igt(buf_len(fmt), 0)
   val e1 = check_chord_flow(km)
-  val () = buf_free(seq); val () = buf_free(fmt); val () = buf_free(km)
-in ew+check(parsed)+e1+keymap_file_roundtrip() end
+  val bad = bad_seq("Hyper+Q") andalso bad_seq("") andalso bad_seq("Ctrl+")
+  val () = buf_free(seq); val () = buf_free(fmt); val () = keymap_free(km)
+in ew+check(parsed andalso fmt_ok andalso bad)+e1+keymap_file_roundtrip(pf | ) end
 
 fun make_path_buf(s: string): Buf = let
   var b = buf_make(64); val () = buffer_append_string(b, s)
@@ -627,18 +658,21 @@ fun history_contracts(): Nat = let
   val () = (buf_free(p1); buf_free(p2); buf_free(p3); buf_free(p4); buf_free(old_p); buf_free(new_p))
 in (err+( (err_e+err_c)+check(mid_ok andalso trunc_ok andalso len_ok))) end
 
-fun run(mode: string,root: string): Nat =
+fun run(pf: !Ingress | mode: string,root: string): Nat =
   if ieq(c_strcmp(mode,"image"),0) then images(root)
-  else if ieq(c_strcmp(mode,"config"),0) then configuration(root)
+  else if ieq(c_strcmp(mode,"config"),0) then configuration(pf | root)
   else if ieq(c_strcmp(mode,"document"),0) then documents(DOCUMENT_CASES,0,0)
-  else if ieq(c_strcmp(mode,"keymap"),0) then keymap_contracts()
+  else if ieq(c_strcmp(mode,"keymap"),0) then keymap_contracts(pf | )
   else if ieq(c_strcmp(mode,"history"),0) then history_contracts()
   else 1
 
 implement main0() =
   if ine(c_argc(),3) then exit(2) else let
     val before=mem_live()
-    val errors: Nat =run(c_argv(1),c_argv(2))
+    (* The harness opens its own capability (tests may; src/main.dats is the program's only opener). *)
+    val (pf | ()) = ingress_open()
+    val errors: Nat =run(pf | c_argv(1),c_argv(2))
+    prval () = ingress_close(pf)
     val ownership=check(ieq(before,mem_live()))
     val total: Nat =(errors+(ownership))
     val ()=println!("event=workspace_contracts mode=",c_argv(1)," errors=",total)

@@ -4,9 +4,13 @@
 string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef suffix)
 set(scratch "${BINARY_DIR}/ingress-${suffix}")
 file(MAKE_DIRECTORY "${scratch}")
-execute_process(COMMAND "${EXECUTABLE}" "${scratch}"
+# Phase 3 reads and writes configuration: only in a scratch directory of its own (beside the
+# listed one, whose entries are counted), never the user's.
+file(MAKE_DIRECTORY "${scratch}-config")
+execute_process(COMMAND "${CMAKE_COMMAND}" -E env "ANTHRACITE_CONFIG_DIR=${scratch}-config"
+    "${EXECUTABLE}" "${scratch}"
   RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE diagnostics TIMEOUT 30)
-file(REMOVE_RECURSE "${scratch}")
+file(REMOVE_RECURSE "${scratch}" "${scratch}-config")
 if(NOT result EQUAL 0 OR NOT output MATCHES "event=ingress_contracts errors=0 buf_errors=0")
   message(FATAL_ERROR "Ingress contracts failed (${result}): ${output}\n${diagnostics}")
 endif()
@@ -22,4 +26,27 @@ string(REGEX MATCHALL "event=ingress kind=x11.text status=rejected" text_rejects
 list(LENGTH text_rejects text_reject_count)
 if(NOT text_reject_count EQUAL 2)
   message(FATAL_ERROR "Expected 2 rejected texts, got ${text_reject_count}: ${output}")
+endif()
+# Phase 3: each invalid session field is rejected visibly, once, with its named fallback.
+foreach(entry font_px:out_of_range:session_fallback_font_px doc_font_px:out_of_range:session_fallback_doc_font_px
+    viewmode:out_of_range:session_fallback_viewmode split:out_of_range:session_fallback_split
+    side_open:malformed:session_fallback_side_open sidew:out_of_range:session_fallback_sidew
+    active:out_of_range:session_fallback_active righti:out_of_range:session_fallback_righti
+    scroll:out_of_range:session_fallback_scroll pane:out_of_range:session_fallback_pane
+    font_path:missing:session_fallback_font_path)
+  string(REPLACE ":" ";" parts "${entry}")
+  list(GET parts 0 field)
+  list(GET parts 1 reason)
+  list(GET parts 2 fallback)
+  set(line "event=ingress kind=config.${field} status=rejected reason=${reason} fallback=${fallback}")
+  string(REGEX MATCHALL "${line}" found "${output}")
+  list(LENGTH found count)
+  if(NOT count EQUAL 1)
+    message(FATAL_ERROR "Expected one '${line}', got ${count}: ${output}")
+  endif()
+endforeach()
+string(REGEX MATCHALL "event=ingress kind=config.keybinding status=rejected reason=malformed fallback=keybinding_skipped" bindings "${output}")
+list(LENGTH bindings binding_count)
+if(NOT binding_count EQUAL 2)
+  message(FATAL_ERROR "Expected 2 skipped keybindings, got ${binding_count}: ${output}")
 endif()

@@ -89,7 +89,7 @@ in
   ok
 end
 
-implement keymap_parse_sequence(src, st0, en0, m1, k1, m2, k2) = let
+fun km_parse_ints(src: !Buf, st0: int, en0: int, m1: &int >> _, k1: &int >> _, m2: &int >> _, k2: &int >> _): bool = let
   val st = km_skip_ws(src, st0, en0)
   val sp = km_find_ws(src, st, en0)
   val () = (m1 := 0; k1 := 0; m2 := 0; k2 := 0)
@@ -103,6 +103,24 @@ in
     if ige(st2, en0) then ok1
     else ok1 andalso km_parse_one_chord(src, st2, km_find_ws(src, st2, en0), m2, k2)
   end
+end
+
+(* The parsed numbers become a proven sequence here, once: modifiers 0..7, keys 0..KEYMAP_KEY_MAX. *)
+fun km_seq_of(m1: int, k1: int, m2: int, k2: int): Option_vt(KmSeq) = let
+  val a = airlock_int(m1) val b = airlock_int(k1)
+  val c = airlock_int(m2) val d = airlock_int(k2)
+in
+  if a < 0 then None_vt() else if a > KEYMAP_MODS_MAX then None_vt()
+  else if b < 0 then None_vt() else if b > KEYMAP_KEY_MAX then None_vt()
+  else if c < 0 then None_vt() else if c > KEYMAP_MODS_MAX then None_vt()
+  else if d < 0 then None_vt() else if d > KEYMAP_KEY_MAX then None_vt()
+  else Some_vt(keymap_seq(a, b, c, d))
+end
+
+implement keymap_parse_sequence(src, st0, en0) = let
+  var m1: int = 0 and k1: int = 0 and m2: int = 0 and k2: int = 0
+in
+  if km_parse_ints(src, st0, en0, m1, k1, m2, k2) then km_seq_of(m1, k1, m2, k2) else None_vt()
 end
 
 fun km_append_extra_key(dst: &Buf >> _, key: int): void =

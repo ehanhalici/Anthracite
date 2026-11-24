@@ -25,36 +25,46 @@ macdef KEYCODE_F12 = 283
 macdef KEYCODE_WHEEL_UP = 288
 macdef KEYCODE_WHEEL_DOWN = 289
 
-macdef KEYMAP_ENTRY_WORDS = 6
-macdef KEYMAP_FLD_MOD1 = 0
-macdef KEYMAP_FLD_KEY1 = 1
-macdef KEYMAP_FLD_MOD2 = 2
-macdef KEYMAP_FLD_KEY2 = 3
-macdef KEYMAP_FLD_CMD = 4
-macdef KEYMAP_FLD_ARG = 5
-macdef KEYMAP_ENTRY_BYTES = 24
+(* The keymap is a typed table: every entry holds a proven key sequence and its
+   command, parsed once (keymap_parse_sequence, keybindings.json through
+   config_load_keybindings); nothing reads a stored word back. *)
+#define KEYMAP_MODS_MAX 7
+#define KEYMAP_KEY_MAX 289
+typedef KmMods = [m:nat | m <= KEYMAP_MODS_MAX] int(m)
+typedef KmKey = [k:nat | k <= KEYMAP_KEY_MAX] int(k)
+(* A key sequence: the chord (m1, k1), then the chord (m2, k2) when k2 > 0. *)
+typedef KmSeq = @{m1= KmMods, k1= KmKey, m2= KmMods, k2= KmKey}
+(* The entries in binding order. An unbound entry keeps its place with CMD_NONE
+   (the settings list shows it as an empty row, as before). *)
+datavtype KeymapOf(int) =
+  | KmNil(0) of ()
+  | {n:nat} KmCons(n+1) of (KmSeq, Cmd, KeymapOf(n))
+vtypedef Keymap = [n:nat] KeymapOf(n)
 
-fun keymap_count(km: !Buf): [n:nat] int(n)
-fun keymap_clear(km: &Buf >> _): void
-fun keymap_bind(km: &Buf >> _, mod1: int, key1: int, mod2: int, key2: int, cmd: Cmd): void
-fun keymap_unbind(km: &Buf >> _, mod1: int, key1: int, mod2: int, key2: int): void
-fun keymap_load_defaults(km: &Buf >> _): void
+fun keymap_seq{m1,k1,m2,k2:nat | m1 <= KEYMAP_MODS_MAX; k1 <= KEYMAP_KEY_MAX; m2 <= KEYMAP_MODS_MAX; k2 <= KEYMAP_KEY_MAX}
+  (m1: int(m1), k1: int(k1), m2: int(m2), k2: int(k2)): KmSeq
+fun keymap_empty(): Keymap
+fun keymap_free(km: Keymap): void
+fun keymap_count(km: !Keymap): [n:nat] int(n)
+fun keymap_bind(km: &Keymap >> Keymap, seq: KmSeq, cmd: Cmd): void
+fun keymap_unbind(km: &Keymap >> Keymap, seq: KmSeq): void
+(* km becomes the default table. *)
+fun keymap_load_defaults(km: &Keymap >> Keymap): void
 
 (* The KEYMOD_* bits of the held modifiers, 0 to 7. *)
 fun keymap_event_mods(m: Mods): [r:nat | r <= 7] int(r)
 fun keymap_resolve(
-  km: &Buf >> _, chord_active: &Toggle >> _, chord_mods: &int >> _, chord_key: &int >> _,
+  km: !Keymap, chord_active: &Toggle >> _, chord_mods: &int >> _, chord_key: &int >> _,
   mods: int, key: int, act: Toggle
 ): Cmd
-fun keymap_resolve_wheel(km: &Buf >> _, w: Pointer): Cmd
+fun keymap_resolve_wheel(km: !Keymap, w: Pointer): Cmd
 
 fun keymap_cmd_name(cmd: Cmd): string
 fun keymap_cmd_by_name(b: !Buf, st: int, en: int): Cmd
-fun keymap_parse_sequence(
-  src: !Buf, st: int, en: int,
-  m1: &int >> _, k1: &int >> _, m2: &int >> _, k2: &int >> _
-): bool
+(* The key sequence written in src[st, en) ("Ctrl+S", "C-x C-s"), or None_vt for a text
+   that names no key or a modifier outside the three. *)
+fun keymap_parse_sequence(src: !Buf, st: int, en: int): Option_vt(KmSeq)
 
 fun keymap_format_chord(mods: int, key: int, dst: &Buf >> _): void
-fun keymap_format_entry(km: &Buf >> _, idx: int, dst: &Buf >> _): void
+fun keymap_format_entry(km: !Keymap, idx: int, dst: &Buf >> _): void
 fun keymap_default_json(dst: &Buf >> _): void

@@ -1,36 +1,23 @@
-fun init_vault_tabs(
-  vb: !Buf, f_vsel: Toggle, font_path: &Buf >> Buf,
-  out_fpx: &int >> int, out_dfpx: &int >> int, out_vm: &int >> int, out_sp: &int >> int,
-  out_act: &int >> int, out_righti: &int >> int,
-  out_side_open: &int >> int, out_sidew: &int >> int,
-  out_tab_pane: &Buf >> Buf, out_open_dirs: &Buf >> Buf
-): Tabs =
-  if ieq(buf_len(vb), 0) orelse is_on(f_vsel) then
-    init_vault_tabs_empty(out_fpx, out_dfpx, out_vm, out_sp, out_act, out_righti, out_side_open, out_sidew, out_tab_pane, out_open_dirs)
+fun init_vault_tabs(pf: !Ingress | vb: !Buf, f_vsel: Toggle, tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf): Restored =
+  if ieq(buf_len(vb), 0) orelse is_on(f_vsel) then no_vault_tabs(pf | tab_pane, open_dirs)
   else let
-    val () = conf_set_active_vault(buffer_c_string(vb))
+    val () = config_set_active_vault(pf | buffer_c_string(vb))
   in
-    load_vault_tabs(buffer_c_string(vb), font_path, out_fpx, out_dfpx, out_vm, out_sp, out_act, out_righti, out_side_open, out_sidew, out_tab_pane, out_open_dirs)
+    load_vault_tabs(pf | buffer_c_string(vb), tab_pane, open_dirs)
   end
 
-fun switch_vault_tabs(
-  old_tabs: Tabs, target: string, font_path: &Buf >> Buf,
-  out_fpx: &int >> int, out_dfpx: &int >> int, out_vm: &int >> int, out_sp: &int >> int,
-  out_act: &int >> int, out_righti: &int >> int,
-  out_side_open: &int >> int, out_sidew: &int >> int,
-  out_tab_pane: &Buf >> Buf, out_open_dirs: &Buf >> Buf
-): Tabs = let
+fun switch_vault_tabs(pf: !Ingress | old_tabs: Tabs, target: string, tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf): Restored = let
   val () = tabs_save_all_physical(old_tabs)
   val () = tabs_free(old_tabs)
 in
-  load_vault_tabs(target, font_path, out_fpx, out_dfpx, out_vm, out_sp, out_act, out_righti, out_side_open, out_sidew, out_tab_pane, out_open_dirs)
+  load_vault_tabs(pf | target, tab_pane, open_dirs)
 end
 
-fun vault_switch_begin(s: &App_record >> _, target: string): void = let
-  val () = save_app_session(s)
+fun vault_switch_begin(pf: !Ingress | s: &App_record >> _, target: string): void = let
+  val () = save_app_session(pf | s)
   val () = buffer_clear(s.vault)
   val () = buffer_append_string(s.vault, target)
-  val () = conf_set_active_vault(target)
+  val () = config_set_active_vault(pf | target)
 in
 end
 
@@ -45,21 +32,22 @@ in
   s.search_nfiles := 0
 end
 
-fun vault_switch_finish(
-  s: &App_record >> _, new_t: Tabs, fpx: int, dfpx: int, vm: int, sp: int,
-  act: int, righti: int, side_open: int, sidew: int
-): void = let
+fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
+  val @(new_t, fp, fpx, dfpx, vm, sp, side_open, sidew, act, righti) = r
   val ph = s.tabs
   val () = s.tabs := new_t
   val () = tabs_free(ph)
+  val old_fp = s.font_path
+  val () = s.font_path := fp
+  val () = buf_free(old_fp)
   val () = s.fontpx := fpx
   val () = s.doc_fontpx := dfpx
   val () = s.btnw := 0
-  val () = s.viewmode := view_mode_of_code(vm)
-  val () = s.split := toggle_of(ieq(sp, 1))
+  val () = s.viewmode := vm
+  val () = s.split := toggle_of(sp)
   val () = s.active := act
   val () = s.righti := righti
-  val () = s.side := (if ieq(side_open, 1) then SideFiles else SideNone)
+  val () = s.side := (if side_open then SideFiles else SideNone)
   val () = s.sidew := sidew
   val () = (s.treedirty := On; s.search_catalog_ready := false)
   val () = buffer_clear(s.promptb)
@@ -68,21 +56,13 @@ fun vault_switch_finish(
 in
 end
 
-fun switch_to_vault(s: &App_record >> _, target: string): void = let
+fun switch_to_vault(pf: !Ingress | s: &App_record >> _, target: string): void = let
   val () = log_info("APP", "switch_to_vault", target)
-  val () = vault_switch_begin(s, target)
+  val () = vault_switch_begin(pf | s, target)
   val old_t = s.tabs
   val () = s.tabs := TNil()
-  var n_fpx: int = 18
-  var n_dfpx: int = 18
-  var n_vm: int = 0
-  var n_sp: int = 0
-  var n_act: int = 0
-  var n_righti: int = 0
-  var n_side_open: int = 1
-  var n_sidew: int = UI_SIDEBAR_WIDTH
-  val new_t = switch_vault_tabs(old_t, target, s.font_path, n_fpx, n_dfpx, n_vm, n_sp, n_act, n_righti, n_side_open, n_sidew, s.tab_pane, s.open_dirs)
-  val () = vault_switch_finish(s, new_t, n_fpx, n_dfpx, n_vm, n_sp, n_act, n_righti, n_side_open, n_sidew)
+  val r = switch_vault_tabs(pf | old_t, target, s.tab_pane, s.open_dirs)
+  val () = vault_switch_finish(s, r)
   val () = tab_hist_free(s.tab_hists)
   val () = s.tab_hists := tab_hist_sync(THNil(), s.tabs)
 in
@@ -102,7 +82,7 @@ end
 fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf, out_vsel: &int >> int): void =
   if ieq(buf_len(vb), 0) then let
     var act = buf_make(RESOLVE_VAULT_BUFFER_ACT_INITIAL_BYTES)
-    val found = conf_get_active_vault(act)
+    val found = config_active_vault(pf | act)
     val s_act = buffer_c_string(act)
     val act_ex = igt(buf_len(act), 0) andalso ingress_exists(pf | s_act)
     val () = if found andalso act_ex then set_vault_from_active(vb, out_vsel, s_act)
@@ -111,7 +91,7 @@ fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf, out_vsel: &int >> int):
   in
     ()
   end else let
-    val () = conf_set_active_vault(buffer_c_string(vb))
+    val () = config_set_active_vault(pf | buffer_c_string(vb))
     val () = out_vsel := 0
   in
     ()
@@ -208,49 +188,38 @@ in
   @(fpaths, fnames, fmeta, fcnt)
 end
 
-fun open_scan_vaults(): @(Buf, Buf, Buf, int) = let
+fun open_scan_vaults(pf: !Ingress | ): @(Buf, Buf, Buf, int) = let
   var vpaths = buf_make(OPEN_SCAN_VAULTS_VPATHS_INITIAL_BYTES)
   var vnames = buf_make(OPEN_SCAN_VAULTS_VNAMES_INITIAL_BYTES)
   var vmeta = buf_make(OPEN_SCAN_VAULTS_VMETA_INITIAL_BYTES)
   var vcnt: int = 0
-  val () = conf_list_vaults(vpaths, vnames, vmeta, vcnt)
+  val () = config_list_vaults(pf | vpaths, vnames, vmeta, vcnt)
 in
   @(vpaths, vnames, vmeta, vcnt)
 end
 
+(* The session, then the first regular font of the catalogue when none is named. *)
 fun open_init_session(
-  vb: !Buf, f_vsel: Toggle, fnames: &Buf >> _, fpaths: !Buf, fmeta: &Buf >> _, fcnt: int,
+  pf: !Ingress | vb: !Buf, f_vsel: Toggle, fnames: &Buf >> _, fpaths: !Buf, fmeta: &Buf >> _, fcnt: int,
   tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf
-): @(Tabs, Buf, int, int, int, int, int, int, int, int) = let
-  var fpath = buf_make(OPEN_INIT_SESSION_FPATH_INITIAL_BYTES)
-  var fpx: int = 18
-  var dfpx: int = 18
-  var vmode: int = 0
-  var sp: int = 0
-  var act_idx: int = 0
-  var right_idx: int = 0
-  var side_open: int = 1
-  var sidew: int = UI_SIDEBAR_WIDTH
-  val tabs = init_vault_tabs(vb, f_vsel, fpath, fpx, dfpx, vmode, sp, act_idx, right_idx, side_open, sidew, tab_pane, open_dirs)
-  (* why: false means no saved prefs yet; the defaults above stay *)
-  val _ = conf_load_prefs(fpath, fpx, dfpx, sidew)
+): Restored = let
+  val @(tabs, fp, fpx, dfpx, vm, sp, side_open, sidew, act, righti) = init_vault_tabs(pf | vb, f_vsel, tab_pane, open_dirs)
+  var fpath = fp
   val () = pick_first_font(fpath, fnames, fpaths, fmeta, fcnt)
 in
-  @(tabs, fpath, fpx, dfpx, vmode, sp, act_idx, right_idx, side_open, sidew)
+  @(tabs, fpath, fpx, dfpx, vm, sp, side_open, sidew, act, righti)
 end
 
 fun app_record_make(
   vb: Buf, tabs: Tabs, fpaths: Buf, fnames: Buf, fmeta: Buf, fcnt: int,
   vpaths: Buf, vnames: Buf, vmeta: Buf, vcnt: int, tab_pane: Buf, open_dirs: Buf,
-  fpath: Buf, fpx: int, dfpx: int, vmode: int, sp: int, act_idx: int, right_idx: int,
-  side_open: int, sidew: int, f_vsel: int
+  fpath: Buf, fpx: int, dfpx: int, vmode: ViewMode, sp: bool, act_idx: int, right_idx: int,
+  side_open: bool, sidew: int, f_vsel: int, km: Keymap
 ): App_record = let
   val th = tab_hist_sync(THNil(), tabs)
-  var km = buf_make(2048)
-  val () = conf_load_keybindings(km)
 in @{
-  vault= vb, tabs= tabs, cache= CNil(), closed= ClosedNone(), active= act_idx, righti= right_idx, split= toggle_of(ieq(sp, 1)),
-  focus= Off, side= (if ieq(side_open, 1) then SideFiles else SideNone), fontpx= fpx, doc_fontpx= dfpx,
+  vault= vb, tabs= tabs, cache= CNil(), closed= ClosedNone(), active= act_idx, righti= right_idx, split= toggle_of(sp),
+  focus= Off, side= (if side_open then SideFiles else SideNone), fontpx= fpx, doc_fontpx= dfpx,
   clip= buf_make(APP_RECORD_MAKE_CLIP_INITIAL_BYTES), menu= MenuNone, menux= 0, menuy= 0, drag= DragNone, dragi= ~1,
   prompt= PromptNone, promptb= buf_make(APP_RECORD_MAKE_PROMPTB_INITIAL_BYTES),
   query= buf_make(APP_RECORD_MAKE_QUERY_INITIAL_BYTES), qfocus= Off,
@@ -265,10 +234,10 @@ in @{
   search_source= @{document=the_null_ptr, generation= ~1}, search_skipped= false, search_catalog_ready= false,
   search_layout= search_geometry(18, UI_SIDEBAR_WIDTH, 0), sel= ~1, treedirty= On, paste= Off, hitk= KNone,
   hiti= ~1, downx= ~1, downy= ~1, scratch= buf_make(APP_RECORD_MAKE_SCRATCH_INITIAL_BYTES),
-  imgpath= buf_make(APP_RECORD_MAKE_IMGPATH_INITIAL_BYTES), viewmode= view_mode_of_code(vmode), font_idx= 0,
+  imgpath= buf_make(APP_RECORD_MAKE_IMGPATH_INITIAL_BYTES), viewmode= vmode, font_idx= 0,
   fpaths= fpaths, fnames= fnames, fmeta= fmeta, fcnt= fcnt, font_path= fpath,
   vault_select= toggle_of(ieq(f_vsel, 1)), vpaths= vpaths, vnames= vnames, vmeta= vmeta, vcnt= vcnt,
-  hoverx= ~1, hovery= ~1, sidew= (if igt(sidew, 0) then sidew else UI_SIDEBAR_WIDTH), btnw= 0, modew= 0,
+  hoverx= ~1, hovery= ~1, sidew= sidew, btnw= 0, modew= 0,
   menuw= 0, tb_h= UI_TOPBAR_HEIGHT, hdr_h= UI_PANE_HEADER_HEIGHT,
   editor_focused= Off, cursor_pane= 0, click_was_raw= Off, click_ctrl= Off,
   tree_flash_row= ~1, tree_flash_until_ns= 0L, tab_pane= tab_pane, open_dirs= open_dirs,
@@ -296,15 +265,17 @@ implement app_open(pf | vault) = let
   val @(fpaths, fnames0, fmeta0, fcnt) = open_scan_fonts()
   var fnames = fnames0
   var fmeta = fmeta0
-  val @(vpaths, vnames, vmeta, vcnt) = open_scan_vaults()
+  val @(vpaths, vnames, vmeta, vcnt) = open_scan_vaults(pf | )
   var tab_pane = buf_make(APP_OPEN_TAB_PANE_INITIAL_BYTES)
   var open_dirs = buf_make(APP_OPEN_OPEN_DIRS_INITIAL_BYTES)
-  val @(tabs, fpath, fpx, dfpx, vmode, sp, act_idx, right_idx, side_open, sidew) =
-    open_init_session(vb, toggle_of(ieq(f_vsel, 1)), fnames, fpaths, fmeta, fcnt, tab_pane, open_dirs)
+  val @(tabs, fpath, fpx, dfpx, vmode, sp, side_open, sidew, act_idx, right_idx) =
+    open_init_session(pf | vb, toggle_of(ieq(f_vsel, 1)), fnames, fpaths, fmeta, fcnt, tab_pane, open_dirs)
+  var km = keymap_empty()
+  val () = config_load_keybindings(pf | km)
   val r = app_record_make(
     vb, tabs, fpaths, fnames, fmeta, fcnt, vpaths, vnames, vmeta, vcnt,
     tab_pane, open_dirs, fpath, fpx, dfpx, vmode, sp, act_idx, right_idx,
-    side_open, sidew, f_vsel
+    side_open, sidew, f_vsel, km
   )
 in
   APP(r)

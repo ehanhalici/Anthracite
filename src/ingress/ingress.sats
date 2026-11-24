@@ -102,6 +102,17 @@ fun ingress_unlink(pf: !Ingress | path: string): bool
 fun ingress_mkdir(pf: !Ingress | path: string): bool
 fun ingress_rmdir(pf: !Ingress | path: string): bool
 
+(* ---- Configuration (phase 3) ----------------------------------------------
+
+   The configuration directory: $ANTHRACITE_CONFIG_DIR when it is set, otherwise
+   $HOME/.config/anthracite (.config/anthracite under the working directory without
+   HOME), made when it does not exist. dst becomes the path; false when a directory
+   cannot be made. The two environment variables are read here as raw strings until
+   phase 4 types the environment (ingress_env). *)
+fun ingress_config_dir(pf: !Ingress | dst: &Buf >> Buf): bool
+(* A directory at path, made when it does not exist: false when it cannot be made. *)
+fun ingress_ensure_dir(pf: !Ingress | path: string): bool
+
 (* ---- X11 events (phase 2) -------------------------------------------------
 
    ingress_next_event reads one event from the display and decodes it once, here:

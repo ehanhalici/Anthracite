@@ -1,15 +1,15 @@
 fun on_up_drop(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, w: int, x: int, y: int): void =
   case+ s.drag of
   | DragNone() => ()
-  | DragSplit() => save_app_session(s)
+  | DragSplit() => save_app_session(pf | s)
   | DragFile() => if ige(s.sel, 0) then on_up_move_file(pf | s, x, y, w) else ()
-  | DragTab() => on_up_drag_tab(s, w, x, y)
+  | DragTab() => on_up_drag_tab(pf | s, w, x, y)
   | DragEditor() => on_up_editor(pf | s, x, y)
-  | DragDocScroll() => save_app_session(s)
+  | DragDocScroll() => save_app_session(pf | s)
   | DragTreeScroll() => ()
-  | DragEditorPan() => save_app_session(s)
-  | DragEditorFontSlider() => save_app_session(s)
-  | DragDocFontSlider() => save_app_session(s)
+  | DragEditorPan() => save_app_session(pf | s)
+  | DragEditorFontSlider() => save_app_session(pf | s)
+  | DragDocFontSlider() => save_app_session(pf | s)
 
 fun on_up_clamp_active(s: &App_record >> _): void = let
   val n = tabs_len(s.tabs)
@@ -69,15 +69,15 @@ in
   tabs_free(ph)
 end
 
-fun wheel_editor(s: &App_record >> _, b: Pointer, upward: bool): void = let
+fun wheel_editor(pf: !Ingress | s: &App_record >> _, b: Pointer, upward: bool): void = let
   val wcmd = keymap_resolve_wheel(s.keymap, b)
 in
-  if is_cmd(wcmd, CMD_DOC_FONT_INCREASE) then apply_doc_font_delta(s, 2)
-  else if is_cmd(wcmd, CMD_DOC_FONT_DECREASE) then apply_doc_font_delta(s, ~2)
+  if is_cmd(wcmd, CMD_DOC_FONT_INCREASE) then apply_doc_font_delta(pf | s, 2)
+  else if is_cmd(wcmd, CMD_DOC_FONT_DECREASE) then apply_doc_font_delta(pf | s, ~2)
   else scroll_document(s, if upward then ~48 else 48)
 end
 
-fun on_wheel(a: !App, b: Pointer, h: int): void =
+fun on_wheel(pf: !Ingress | a: !App, b: Pointer, h: int): void =
   case+ a of
   | @APP(s) => let
       val upward = is_btn(b.btn, BtnWheelUp)
@@ -87,7 +87,7 @@ fun on_wheel(a: !App, b: Pointer, h: int): void =
         else if in_side andalso is_side_files(s.side) then scroll_tree(s, if upward then ~3 else 3, h)
         (* clamp: scrolling the settings above the top stops at 0, and a window taller than the settings has no range *)
         else if in_side andalso is_side_config(s.side) then s.settings_scroll := imax(0, imin(sidebar_config_max_scroll(s, h), iadd(s.settings_scroll, delta)))
-        else if not(in_side) then wheel_editor(s, b, upward)
+        else if not(in_side) then wheel_editor(pf | s, b, upward)
         else ()
     in
       fold@(a)
@@ -189,8 +189,8 @@ in
   | ~EvKey(k) => on_key_alone(pf | a, p, f, r, k)
   | ~EvText(k, text) => on_key_text(pf | a, p, f, r, k, text)
   | ~EvButton(press, b) => on_button(pf | a, p, f, r, press, b, w, h)
-  | ~EvMotion(m) => on_motion(a, f, r, m, w)
-  | ~EvWheel(b) => on_wheel(a, b, h)
+  | ~EvMotion(m) => on_motion(pf | a, f, r, m, w)
+  | ~EvWheel(b) => on_wheel(pf | a, b, h)
   | ~EvSelRequest(req) => on_sel_request(pf | a, p, req)
   | ~EvPaste(b) => on_sel_paste_bytes(a, b)
   | ~EvNone() => () | ~EvClose() => () | ~EvExpose() => () | ~EvResize(_, _) => ()

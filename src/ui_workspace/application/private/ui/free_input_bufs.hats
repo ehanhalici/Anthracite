@@ -47,7 +47,7 @@ in
   buf_free(vmeta)
 end
 
-implement app_free(a) = let
+implement app_free(pf | a) = let
   var app_val = a
   val () = case+ app_val of
   | @APP(s) => let
@@ -60,13 +60,13 @@ implement app_free(a) = let
   val ()=literal_pattern_release(s.search_pattern)
   val ts2 = tabs_flush_paths(s.tabs, s.vault)
   val side_open = (if is_side_none(s.side) then 0 else 1)
-  val () = save_session_impl(s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, ts2)
+  val () = save_session_impl(pf | s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, ts2)
   val () = free_input_bufs(s.clip, s.promptb, s.query, s.tree, s.tmeta, s.topen)
   val () = free_search_bufs(s.hits, s.hmeta, s.scratch, s.imgpath)
   val () = free_index_bufs(s.ixf, s.ixs, s.ixp, s.ixb, s.ixq, s.hjump)
   val () = free_font_bufs(s.fpaths, s.fnames, s.fmeta, s.font_path)
   val () = tab_hist_free(s.tab_hists)
-  val () = buf_free(s.keymap)
+  val () = keymap_free(s.keymap)
   val () = buf_free(s.notice)
 in
   free_app_state(s.vault, ts2, s.cache, s.closed, s.vpaths, s.vnames, s.vmeta, s.tab_pane, s.open_dirs)
@@ -243,7 +243,7 @@ in
   else tree_source_for_view(s, iadd(s.treescroll, idiv(isub(y, top_y), tree_row_h(s.fontpx))))
 end
 
-fun tree_toggle_source(s: &App_record >> _, source: int): void =
+fun tree_toggle_source(pf: !Ingress | s: &App_record >> _, source: int): void =
   if ige(source, 0) andalso is_dir_mark(meta_dir(s.tmeta, source), DirYes) then let
     val current = tree_row_open_state(s, source)
     val next = case+ current of | Off() => On | On() => Off
@@ -252,5 +252,5 @@ fun tree_toggle_source(s: &App_record >> _, source: int): void =
     val () = tree_open_put(s, source, tree_open_code(next))
     val () = sync_open_dirs_from_tree(s)
   in
-    save_app_session(s)
+    save_app_session(pf | s)
   end else ()

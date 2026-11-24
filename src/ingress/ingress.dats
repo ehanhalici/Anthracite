@@ -120,6 +120,38 @@ implement ingress_dir_close(pf | d) = let
   val () = dir_close(handle)
 in buf_free(parent) end
 
+(* ---- Configuration -------------------------------------------------------- *)
+
+fun ensure_dir_at(path: string): bool =
+  if ieq(fs_exists(path), 1) then true
+  else if ieq(fs_mkdir(path), 0) then true
+  else ieq(fs_exists(path), 1)
+
+implement ingress_ensure_dir(pf | path) = ensure_dir_at(path)
+
+fun push_str(b: &Buf >> Buf, s: string): void = let
+  val () = buf_push_cstr_range(b, s, 0, c_strlen(s))
+in buf_terminate(b) end
+
+(* <home>/.config, then <home>/.config/anthracite (home "" is the working directory). *)
+fun home_config_dir(b: &Buf >> Buf, home: string): bool = let
+  val () = if igt(c_strlen(home), 0) then (push_str(b, home); push_str(b, "/.config"))
+           else push_str(b, ".config")
+  val made_config = ensure_dir_at(buf_cstr(b))
+  val () = push_str(b, "/anthracite")
+  val made_app = ensure_dir_at(buf_cstr(b))
+in made_config andalso made_app end
+
+implement ingress_config_dir(pf | dst) = let
+  val () = buf_clear(dst)
+  val override = c_getenv("ANTHRACITE_CONFIG_DIR")
+in
+  if igt(c_strlen(override), 0) then let
+    val () = push_str(dst, override)
+  in ensure_dir_at(buf_cstr(dst)) end
+  else home_config_dir(dst, c_getenv("HOME"))
+end
+
 implement ingress_write_file(pf | path, b, n) = ieq(fs_write_buf(path, b, n), 1)
 implement ingress_rename(pf | src, dst) = ieq(fs_rename(src, dst), 0)
 implement ingress_unlink(pf | path) = ieq(fs_unlink(path), 0)

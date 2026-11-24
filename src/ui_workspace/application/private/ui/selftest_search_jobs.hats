@@ -9,8 +9,9 @@ fun selftest_search_state(pf: !Ingress | root: string): App_record = let
   val length=buf_len(body) var doc: Doc = doc_open() val ()=doc_insert_buf(doc,body,length)
   val wrote=ingress_write_file(pf | buf_cstr(path),body,length) val ()=buf_free(body)
   val tabs=TCons(doc,path,buf_make(0),0,TNil())
+  var km=keymap_empty() val ()=config_load_keybindings(pf | km)
 in app_record_make(vault,tabs,buf_make(0),buf_make(0),buf_make(0),0,buf_make(0),buf_make(0),buf_make(0),0,
-  buf_make(0),buf_make(0),buf_make(0),18,18,0,0,0,0,1,280,0) end
+  buf_make(0),buf_make(0),buf_make(0),18,18,ViewEdit(),false,0,0,true,280,0,km) end
 fun selftest_search_release(s: App_record): void = let
   val ()=literal_pattern_release(s.search_pattern)
   val ()=free_input_bufs(s.clip,s.promptb,s.query,s.tree,s.tmeta,s.topen)
@@ -19,7 +20,7 @@ fun selftest_search_release(s: App_record): void = let
   val ()=free_font_bufs(s.fpaths,s.fnames,s.fmeta,s.font_path)
   val ()=buf_free(s.notice)
   val ()=tab_hist_free(s.tab_hists)
-  val ()=buf_free(s.keymap)
+  val ()=keymap_free(s.keymap)
 in free_app_state(s.vault,s.tabs,s.cache,s.closed,s.vpaths,s.vnames,s.vmeta,s.tab_pane,s.open_dirs) end
 macdef SELFTEST_SEARCH_FRAME_MICROSECONDS = 2000
 (* One step per simulated frame: vault searches finish on worker threads, so

@@ -1,22 +1,4 @@
-(* Global cross-vault PC preferences persisted at <config_dir>/config.json. *)
-
-fun prefs_path_into(dst: &Buf >> Buf): bool = let
-  var base = buf_make(BUF_SZ_PATH)
-  val ok = conf_init_dirs(base)
-  val () = buffer_clear(dst)
-in
-  if ok then let
-    val () = buffer_append_all(dst, base)
-    val () = buffer_append_string(dst, "/config.json")
-    val () = buf_free(base)
-  in
-    true
-  end else let
-    val () = buf_free(base)
-  in
-    false
-  end
-end
+(* Global cross-vault PC preferences, <config_dir>/config.json: every field is optional. *)
 
 fun build_prefs_json(json: &Buf >> Buf, font_p: string, font_px: int, doc_font_px: int, sidew: int): void = let
   val () = buffer_clear(json)
@@ -32,73 +14,94 @@ in
   buffer_append_string(json, "\n}\n")
 end
 
-implement conf_save_prefs(font_p, font_px, doc_font_px, sidew) = let
-  var ppath = buf_make(BUF_SZ_PATH)
-  val ok = prefs_path_into(ppath)
+implement conf_prefs_json(font_p, font_px, doc_font_px, sidew) = let
+  var json = buf_make(BUF_SZ_CONTENT)
+  val () = build_prefs_json(json, font_p, font_px, doc_font_px, sidew)
+in json end
+
+fun font_if_named(ok: bool, fp: Buf): Option_vt(Buf) =
+  if ok andalso igt(buf_len(fp), 0) then Some_vt(fp)
+  else let val () = buf_free(fp) in None_vt() end
+
+fun font_path_checked(ok: bool, rj: &ConfRejectList >> ConfRejectList): void =
+  if ok then () else reject_push(rj, "config.prefs.font_path", ConfMalformed(), "prefs_keep_font_path")
+
+(* A non-empty font name, or None_vt (absent, empty or not a closed string: the session's name stays). *)
+fun prefs_font_path{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Option_vt(Buf) = let
+  val pos = find_substr(b, KEY_FONT_PATH, 0)
 in
-  if not(ok) then buf_free(ppath)
+  if pos < 0 then None_vt()
   else let
-    var json = buf_make(BUF_SZ_CONTENT)
-    val () = build_prefs_json(json, font_p, font_px, doc_font_px, sidew)
-    val () = write_checked("prefs_save", buffer_c_string(ppath), json)
-    val () = buf_free(json)
+    var fp = buf_make(BUF_SZ_PATH)
+    val ok = extract_str_after(b, pos + KEY_FONT_PATH_LEN, fp)
+    val () = font_path_checked(ok, rj)
   in
-    buf_free(ppath)
+    font_if_named(ok, fp)
   end
 end
 
-fun copy_font_if_nonempty(src: !Buf, dst: &Buf >> Buf): void =
-  if igt(buf_len(src), 0) then (
-    buffer_clear(dst);
-    buffer_append_all(dst, src)
-  ) else ()
+(* An absent size leaves the session's; an invalid one takes session_fallback_font_px. *)
+fun prefs_px{n,k:nat}(b: !BufN(n), key: string, klen: int(k), kind: string, fallback: string, rj: &ConfRejectList >> ConfRejectList): Option_vt(FontPx) =
+  case+ int_field(b, key, klen) of
+  | ~IntAt(v) => Some_vt(px_value(v, rj, kind, fallback, session_fallback_font_px()))
+  | ~IntBad(why) => (case+ why of
+    | ConfAbsent() => None_vt()
+    | ConfNotNumber() => Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
+    | ConfOutOfRange() => Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
+    | ConfMalformed() => Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px())))
 
-fun apply_loaded_prefs{n:nat}(
-  content: !BufN(n), font_p: &Buf >> Buf, font_px: &int >> int, doc_font_px: &int >> int, sidew: &int >> int
-): void = let
-  var tmp_fp = buf_make(BUF_SZ_PATH)
-  val () = buffer_clear(tmp_fp)
-  val () = extract_session_fonts(content, tmp_fp, font_px, doc_font_px)
-  val () = copy_font_if_nonempty(tmp_fp, font_p)
-  val () = buf_free(tmp_fp)
-  val sw_pos = find_substr(content, KEY_SIDEBAR_WIDTH, 0)
-in
-  if ige(sw_pos, 0) then sidew := extract_int_after(content, iadd(sw_pos, KEY_SIDEBAR_WIDTH_LEN), sidew)
-  else ()
-end
+fun prefs_doc_rejected(rj: &ConfRejectList >> ConfRejectList, why: ConfReason): Option_vt(FontPx) = let
+  val () = reject_push(rj, "config.prefs.doc_font_px", why, "session_fallback_doc_font_px")
+in None_vt() end
 
-fun read_and_apply_prefs(
-  path_str: string, font_p: &Buf >> Buf, font_px: &int >> int, doc_font_px: &int >> int, sidew: &int >> int
-): bool = let
-  var content = buf_make(BUF_SZ_CONTENT)
-  val r_ok = read_file(path_str, content)
-in
-  if r_ok then let
-    val () = buf_index_var(content)
-    val () = apply_loaded_prefs(content, font_p, font_px, doc_font_px, sidew)
-    val () = buf_unindex_var(content)
-    val () = buf_free(content)
-  in
-    true
-  end else let
-    val () = buf_free(content)
-  in
-    false
-  end
-end
+(* An absent or invalid document size follows the editor size (session_with_prefs). *)
+fun prefs_doc_px{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Option_vt(FontPx) =
+  case+ int_field(b, KEY_DOC_FONT_PX, KEY_DOC_FONT_PX_LEN) of
+  | ~IntAt(v) => let val p = airlock_int(v) in
+      if p >= FONT_MIN then (if p <= FONT_MAX then Some_vt(p) else prefs_doc_rejected(rj, ConfOutOfRange()))
+      else prefs_doc_rejected(rj, ConfOutOfRange()) end
+  | ~IntBad(why) => (case+ why of
+    | ConfAbsent() => None_vt()
+    | ConfNotNumber() => prefs_doc_rejected(rj, why)
+    | ConfOutOfRange() => prefs_doc_rejected(rj, why)
+    | ConfMalformed() => prefs_doc_rejected(rj, why))
 
-implement conf_load_prefs(font_p, font_px, doc_font_px, sidew) = let
-  var ppath = buf_make(BUF_SZ_PATH)
-  val ok = prefs_path_into(ppath)
-in
-  if ok then let
-    val res = read_and_apply_prefs(buffer_c_string(ppath), font_p, font_px, doc_font_px, sidew)
-    val () = buf_free(ppath)
-  in
-    res
-  end else let
-    val () = buf_free(ppath)
-  in
-    false
-  end
-end
+fun prefs_sidew_rejected(rj: &ConfRejectList >> ConfRejectList, why: ConfReason): Option_vt(SideW) = let
+  val () = reject_push(rj, "config.prefs.sidew", why, "prefs_keep_sidew")
+in None_vt() end
+
+(* An invalid width leaves the session's width (prefs_keep_sidew). *)
+fun prefs_sidew{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Option_vt(SideW) =
+  case+ int_field(b, KEY_SIDEBAR_WIDTH, KEY_SIDEBAR_WIDTH_LEN) of
+  | ~IntAt(v) => let val w = airlock_int(v) in
+      if w >= SIDE_MIN then Some_vt(w) else prefs_sidew_rejected(rj, ConfOutOfRange()) end
+  | ~IntBad(why) => (case+ why of
+    | ConfAbsent() => None_vt()
+    | ConfNotNumber() => prefs_sidew_rejected(rj, why)
+    | ConfOutOfRange() => prefs_sidew_rejected(rj, why)
+    | ConfMalformed() => prefs_sidew_rejected(rj, why))
+
+implement prefs_parse(b, rj) = let
+  val fp = prefs_font_path(b, rj)
+  val px = prefs_px(b, KEY_FONT_PX, KEY_FONT_PX_LEN, "config.prefs.font_px", "session_fallback_font_px", rj)
+  val dpx = prefs_doc_px(b, rj)
+  val sw = prefs_sidew(b, rj)
+in PrefsOf(fp, px, dpx, sw) end
+
+fun prefs_font_or(pfp: Option_vt(Buf), fp: Buf): Buf =
+  case+ pfp of
+  | ~Some_vt(b) => let val () = buf_free(fp) in b end
+  | ~None_vt() => fp
+
+fun px_or(o: Option_vt(FontPx), d: FontPx): FontPx = case+ o of ~Some_vt(v) => v | ~None_vt() => d
+fun sidew_or(o: Option_vt(SideW), d: SideW): SideW = case+ o of ~Some_vt(v) => v | ~None_vt() => d
+
+implement session_with_prefs(s, p) =
+  case+ s of
+  | ~SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, tabs, od) => (case+ p of
+    | ~PrefsOf(pfp, ppx, pdpx, psw) => let
+        val fp2 = prefs_font_or(pfp, fp)
+        val px2 = px_or(ppx, px)
+        val dpx2 = px_or(pdpx, px2)
+        val sw2 = sidew_or(psw, sw)
+      in SessionOf(fp2, px2, dpx2, vm, sp, so, sw2, act, ri, tabs, od) end)

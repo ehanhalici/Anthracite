@@ -40,5 +40,5 @@ fun handle_vault_select_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !
   val g = vault_geo(f, r, s, w, h)
   val row = vault_row_at(f, r, s, g, x, y)
 in
-  if ige(row, 0) then select_vault_row(s, row) else vault_click_buttons(pf | s, g, x, y)
+  if ige(row, 0) then select_vault_row(pf | s, row) else vault_click_buttons(pf | s, g, x, y)
 end

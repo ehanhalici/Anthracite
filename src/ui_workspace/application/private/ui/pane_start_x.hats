@@ -61,7 +61,7 @@ in
   )
 end
 
-fun motion_tab_reorder(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w: int): void =
+fun motion_tab_reorder(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w: int): void =
   if ilt(y, s.tb_h) andalso ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs)) then let
     val sidew = if not(is_side_none(s.side)) then s.sidew else 0
     val mid = iadd(sidew, idiv(isub(w, sidew), 2))
@@ -79,7 +79,7 @@ fun motion_tab_reorder(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, 
     val hit_t = tab_find_at_x_w(f, r, s.tabs, sx, avail_w, x, flt, s.tab_pane)
     val tgt = if ige(hit_t, 0) then hit_t else if ige(x, sx) then tab_pane_find_last(s.tab_pane, p) else ~1
   in
-    if ige(tgt, 0) andalso ine(tgt, s.dragi) then app_reorder_tab(s, s.dragi, tgt)
+    if ige(tgt, 0) andalso ine(tgt, s.dragi) then app_reorder_tab(pf | s, s.dragi, tgt)
     else ()
   end else ()
 
@@ -103,10 +103,10 @@ in
   if embedded orelse not(moved) then () else s.tabs := tabs_click_oy(f,r,s.tabs,idx,x,y,ox,doc_oy,half,lh,s.scratch,On,hitk,hiti,0)
 end
 
-fun motion_drag(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w: int): void =
+fun motion_drag(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w: int): void =
   case+ s.drag of
   | DragNone() => motion_tab_drag(s, x, y)
-  | DragTab() => motion_tab_reorder(s, f, r, x, y, w)
+  | DragTab() => motion_tab_reorder(pf | s, f, r, x, y, w)
   | DragFile() => ()
   | DragSplit() => resize_side(s, x, w)
   | DragEditor() => motion_editor_drag(s, f, r, x, y, w)
@@ -129,7 +129,7 @@ fun hover_focus_pane(s: &App_record >> _, x: int, y: int, w: int): void =
     if ige(x, sidew) andalso ige(y, 0) then s.focus := toggle_of(ige(x, mid)) else ()
   end else ()
 
-fun on_motion(a: !App, f: !Font, r: !Rend, m: Spot, w: int): void =
+fun on_motion(pf: !Ingress | a: !App, f: !Font, r: !Rend, m: Spot, w: int): void =
   case+ a of
   | @APP(s) => let
       val x = m.x
@@ -139,7 +139,7 @@ fun on_motion(a: !App, f: !Font, r: !Rend, m: Spot, w: int): void =
       val () = s.hovery := y
       val () = menu_hover_update(s, f, r, x, y, w, s.last_h)
       val () = hover_focus_pane(s, x, y, w)
-      val () = motion_drag(s, f, r, x, y, w)
+      val () = motion_drag(pf | s, f, r, x, y, w)
     in
       fold@(a)
     end
@@ -174,7 +174,7 @@ implement app_motion_changes(a,ev) = case+ ev of
   | EvSelRequest(_) => false | EvPaste(_) => false | EvSelLost() => false
   | EvSignalExit() => false | EvRejected(_) => false
 
-fun on_up_move_to_right(s: &App_record >> _, ti: int): void = let
+fun on_up_move_to_right(pf: !Ingress | s: &App_record >> _, ti: int): void = let
   val n = tabs_len(s.tabs)
   val () = tab_pane_put(s.tab_pane, ti, 1)
   val () = s.righti := ti
@@ -189,10 +189,10 @@ fun on_up_move_to_right(s: &App_record >> _, ti: int): void = let
   ) else ()
   val () = validate_panes_len(s, n)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
-fun on_up_move_to_left(s: &App_record >> _, ti: int): void = let
+fun on_up_move_to_left(pf: !Ingress | s: &App_record >> _, ti: int): void = let
   val n = tabs_len(s.tabs)
   val () = tab_pane_put(s.tab_pane, ti, 0)
   val () = s.active := ti
@@ -207,25 +207,25 @@ fun on_up_move_to_left(s: &App_record >> _, ti: int): void = let
   ) else ()
   val () = validate_panes_len(s, n)
 in
-  save_app_session(s)
+  save_app_session(pf | s)
 end
 
-fun apply_tab_drop(s: &App_record >> _,tab: int,count: int,to_right: bool,to_left: bool): void =
+fun apply_tab_drop(pf: !Ingress | s: &App_record >> _,tab: int,count: int,to_right: bool,to_left: bool): void =
   if ige(tab,0) andalso ilt(tab,count) then let
     val pane=tab_pane_at(s.tab_pane, tab)
   in
     if not(is_on(s.split)) then (
       if to_right then (
-        if ieq(count,1) then split_pane_single(s) else split_pane_multi(s,tab)
-      ) else save_app_session(s)
+        if ieq(count,1) then split_pane_single(pf | s) else split_pane_multi(pf | s,tab)
+      ) else save_app_session(pf | s)
     ) else (
-      if ieq(pane,0) andalso to_right then on_up_move_to_right(s,tab)
-      else if ieq(pane,1) andalso to_left then on_up_move_to_left(s,tab)
-      else save_app_session(s)
+      if ieq(pane,0) andalso to_right then on_up_move_to_right(pf | s,tab)
+      else if ieq(pane,1) andalso to_left then on_up_move_to_left(pf | s,tab)
+      else save_app_session(pf | s)
     )
   end else ()
 
-fun on_up_drag_tab(s: &App_record >> _, w: int, x: int, y: int): void = let
+fun on_up_drag_tab(pf: !Ingress | s: &App_record >> _, w: int, x: int, y: int): void = let
   val sidew = if not(is_side_none(s.side)) then s.sidew else 0
   val mid = iadd(sidew, idiv(isub(w, sidew), 2))
   val ti = s.dragi
@@ -235,7 +235,7 @@ fun on_up_drag_tab(s: &App_record >> _, w: int, x: int, y: int): void = let
   val to_r = if is_on(s.split) then ige(drop_x, mid) else ige(drop_x, mid) andalso ige(drop_y, s.tb_h)
   val to_l = is_on(s.split) andalso ige(drop_x, sidew) andalso ilt(drop_x, mid)
 in
-  apply_tab_drop(s, ti, n, to_r, to_l)
+  apply_tab_drop(pf | s, ti, n, to_r, to_l)
 end
 
 fun report_move_failure(rn: int, src: !Buf): void =
@@ -281,7 +281,7 @@ in
     val ts2 = tabs_rename_prefix(ts, srcp, final)
     val ph = s.tabs; val () = s.tabs := ts2; val () = tabs_free(ph)
     val () = app_rename_tab_hists(s, srcp, final)
-    val () = save_app_session(s)
+    val () = save_app_session(pf | s)
   in
     s.treedirty := On; s.search_catalog_ready := false
   end else report_move_failure(~1, srcp)
@@ -307,7 +307,7 @@ in
   buf_free(final)
 end
 
-fun open_dropped_file_in_pane(s: &App_record >> _, target_pane: int): void = let
+fun open_dropped_file_in_pane(pf: !Ingress | s: &App_record >> _, target_pane: int): void = let
   var srcp = buf_make(MOVE_DRAGGED_FILE_SRCP_INITIAL_BYTES)
   val () = row_path(s.tree, s.tmeta, s.dragi, srcp)
   val ex = tabs_find_path(s.tabs, srcp)
@@ -316,7 +316,7 @@ in
     buf_free(srcp);
     if is_on(s.split) andalso ieq(target_pane, 1) then (s.righti := ex; s.focus := On)
     else (s.active := ex; s.focus := Off);
-    save_app_session(s)
+    save_app_session(pf | s)
   ) else let
     val ts = s.tabs; val () = s.tabs := TNil()
     val ts2 = tabs_open_kept(ts, srcp, s.closed)
@@ -328,7 +328,7 @@ in
     val () = tab_pane_put(s.tab_pane, ni, target_pane)
     val () = if is_on(s.split) andalso ieq(target_pane, 1) then (s.righti := ni; s.focus := On)
              else (s.active := ni; s.focus := Off)
-  in save_app_session(s) end
+  in save_app_session(pf | s) end
 end
 
 fun move_dragged_sidebar_buf(pf: !Ingress | s: &App_record >> _, y: int, dstp: &Buf >> Buf): void =
@@ -341,7 +341,7 @@ fun on_up_move_file(pf: !Ingress | s: &App_record >> _, x: int, y: int, w: int):
   in
     if ige(x, sidew) then (
       if is_dir_mark(meta_dir(s.tmeta, s.dragi), DirNo) then
-        open_dropped_file_in_pane(s, if is_on(s.split) andalso ige(x, mid) then 1 else 0)
+        open_dropped_file_in_pane(pf | s, if is_on(s.split) andalso ige(x, mid) then 1 else 0)
       else ()
     ) else let
       var dstp = buf_make(MOVE_DRAGGED_FILE_DSTP_INITIAL_BYTES)
@@ -382,6 +382,6 @@ in
       s.cursor_pane := (if is_on(s.split) andalso is_on(s.focus) then 1 else 0)
     ) else ()
   in
-    save_app_session(s)
+    save_app_session(pf | s)
   end else ()
 end
