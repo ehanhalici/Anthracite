@@ -181,24 +181,6 @@ bound = "MATH_MAX_LEVEL = 6"
 reason = "Recursive descent over TeX groups with metric .<7-l, rank, b-p>.: MCtx(l) carries the level, every nested row goes through mctx_sub (l + 1), and \\left delimiters take a non-recursive path, so depth is at most 7 group levels."
 
 [[bounded_recursion]]
-file = "src/ui_workspace/tree/ui_tree.dats"
-names = ["scan_dir_impl", "scan_open", "scan_step", "scan_entry"]
-bound = "MAX_TREE_DEPTH = 6"
-reason = "File tree scan descends into subdirectories; scan_dir_impl stops past depth 6 (and at MAX_TREE_ITEMS)."
-
-[[bounded_recursion]]
-file = "src/ui_workspace/tree/ui_tree.dats"
-names = ["copy_dir_step"]
-bound = "16 (static metric depth)"
-reason = "Directory copy: copy_dir_tree starts at depth 16 and the lexicographic metric (depth, ...) decreases on every descent."
-
-[[bounded_recursion]]
-file = "src/search/ix_build.dats"
-names = ["handle_dir_child", "walk_dir_with_fuel"]
-bound = "MAX_INDEX_DEPTH = 12"
-reason = "Index walk descends into subdirectories only below depth 12; deeper ones are marked truncated."
-
-[[bounded_recursion]]
 file = "src/os/vault_path.dats"
 names = ["search_dir", "search_subs"]
 bound = "VAULT_SEARCH_DEPTH + 1 = 13 (static metric d)"
