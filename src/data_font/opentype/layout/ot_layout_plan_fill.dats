@@ -44,9 +44,12 @@ fun features {nb,c1,c2,c3,cs,lk,m,f,i,n:nat | 4*lk <= c1; 4*lk <= c2; 4*m <= c3;
     val ok=if ieq(bufn_get(selected,i),0) then true
       else feature_edges(b,ot_feature_at_in(b,info,i),lookups,cursors,seen,owners,capacity,i)
   in if ok then features(n-1,b,info,selected,all,lookups,cursors,seen,owners,capacity,i+1) else false end
-implement ot_plan_fill(b,info,selected,lookups,cursors,seen,owners,capacity) = let
+implement ot_plan_fill_in(b,info,selected,lookups,cursors,seen,owners,capacity) = let
   val+ OtFeatureSelection(flags,f)=selected
-  val () = buf_index_borrow(b)
   val r = features(f,b,info,flags,f,lookups,cursors,seen,owners,capacity,0)
+in r end
+implement ot_plan_fill(b,info,selected,lookups,cursors,seen,owners,capacity) = let
+  val () = buf_index_borrow(b)
+  val r = ot_plan_fill_in(b,info,selected,lookups,cursors,seen,owners,capacity)
   val () = buf_unindex_borrow(b)
 in r end

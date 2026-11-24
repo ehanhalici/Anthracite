@@ -42,12 +42,12 @@ in if not(ot_span_in(bufn_len(b),s)) then span_unbound()
   else if i > 65535 then span_unbound()
   else if 2 + 2*i + 2 > s.length then span_unbound()
   else ot_optional_child(info.lookups,ot_u16n(b,s,2+2*i),iadd(2,imul(info.lookupCount,2))) end
+implement ot_lookup_span_in(b,info,index) = span_bound(b,info,index)
 implement ot_lookup_span(b,info,index) = let
   val () = buf_index_borrow(b)
-  val r = span_bound(b,info,index)
+  val r = ot_lookup_span_in(b,info,index)
   val () = buf_unindex_borrow(b)
 in r end
-
 fun lookup_unbound(): natLte(65535) = let
   val ()=println!("event=ot_lookup status=rejected reason=lookup_outside_image") in 0 end
 fun count_bound {n:nat} (b: !BufN(n),s0: OtSpan,useMarkSet: bool): @(natLte(65535),natLte(65535)) = let

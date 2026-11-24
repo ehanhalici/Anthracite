@@ -46,11 +46,16 @@ fun work_bound {n:nat} (b: !BufN(n),s0: OtSpan,features: int,remaining: &int >> 
   val s=ot_span_lift(s0)
 in if ot_span_in(bufn_len(b),s) then ot_language_work_n(b,s,features,remaining)
   else Some_vt(ot_error(OtBounds(),s0)) end
+implement ot_language_work_in(b,s,features,remaining) = work_bound(b,s,features,remaining)
 implement ot_language_work(b,s,features,remaining) = let
   val () = buf_index_borrow(b)
-  val r = work_bound(b,s,features,remaining)
+  val r = ot_language_work_in(b,s,features,remaining)
   val () = buf_unindex_borrow(b)
 in r end
-
-implement ot_language_validate(b,s,features) = let var remaining: int=OT_WORK_BUDGET in
-  ot_language_work(b,s,features,remaining) end
+implement ot_language_validate_in(b,s,features) = let var remaining: int=OT_WORK_BUDGET in
+  ot_language_work_in(b,s,features,remaining) end
+implement ot_language_validate(b,s,features) = let
+  val () = buf_index_borrow(b)
+  val r = ot_language_validate_in(b,s,features)
+  val () = buf_unindex_borrow(b)
+in r end
