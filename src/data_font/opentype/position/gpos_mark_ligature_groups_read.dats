@@ -16,9 +16,10 @@ staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_groups.sats"
 fun append {a,n,i:nat | i < n} .<n-i,0>. (b: !Buf,info: GposMarkInfoOf(a,n),s: OtSpan,
   cache: GposLigatureGroups(n,i),total: int): GposLigatureGroupsRead(n) = let
-  val components=ot_u16(b,s,0)
+  val cw=ot_word16(b,s,0)
+  val components=cw.value
   val stride=imul(info.classes,2)
-in if components < 0 then let val ()=gpos_ligature_groups_dispose(cache)
+in if not(cw.ok) then let val ()=gpos_ligature_groups_dispose(cache)
     in LigatureGroupsRejected(ot_error(OtBounds(),s)) end
   else if not(ot_rows_fit(s,2,components,stride)) then let val ()=gpos_ligature_groups_dispose(cache)
     in LigatureGroupsRejected(ot_error(OtBounds(),s)) end else let
@@ -33,8 +34,10 @@ and fill {a,n,i:nat | i <= n} .<n-i,1>. (b: !Buf,info: GposMarkInfoOf(a,n),
   val count=gpos_ligature_groups_count(cache) and index=gpos_ligature_groups_filled(cache)
   val s=info.targetArray
 in if index = count then LigatureGroupsAccepted(cache,total) else let
-    val child=ot_optional_child(s,ot_u16(b,s,iadd(2,imul(index,2))),iadd(2,imul(count,2)))
-  in case+ child.kind of
+    val w=ot_word16(b,s,iadd(2,imul(index,2)))
+    val child=ot_optional_child(s,w.value,iadd(2,imul(count,2)))
+  in if not(w.ok) then let val ()=gpos_ligature_groups_dispose(cache) in LigatureGroupsRejected(ot_error(OtBounds(),s)) end
+    else case+ child.kind of
     | ChildMissing() => let val ()=gpos_ligature_groups_dispose(cache) in LigatureGroupsRejected(ot_error(OtBounds(),s)) end
     | ChildInvalid() => let val ()=gpos_ligature_groups_dispose(cache) in LigatureGroupsRejected(ot_error(OtBounds(),s)) end
     | ChildPresent() => if ilt(child.span.length,2) then let val ()=gpos_ligature_groups_dispose(cache)

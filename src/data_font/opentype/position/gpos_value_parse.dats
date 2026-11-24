@@ -9,8 +9,9 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_value_work.sats"
-fun device(b: !Buf,s: OtSpan,at: int,field: int,floor: int): OtAdjustmentRead =
-  ot_adjustment_parse(b,s,ot_value_device_offset(b,s,at,field),floor)
+fun device(b: !Buf,s: OtSpan,at: int,field: int,floor: int): OtAdjustmentRead = let
+  val w=ot_value_device_offset(b,s,at,field)
+in if w.ok then ot_adjustment_parse(b,s,w.value,floor) else AdjustmentRejected(ot_error(OtBounds(),s)) end
 fun y_advance(b: !Buf,s: OtSpan,at: int,f: OtValueFormat,floor: int,xp: OtAdjustment,
   yp: OtAdjustment,xa: OtAdjustment): OtValueRead = case+ device(b,s,at,f.yad,floor) of
   | ~AdjustmentRejected(e) => ValueRejected(e) | ~AdjustmentAccepted(ya) =>

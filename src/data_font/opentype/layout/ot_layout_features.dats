@@ -11,10 +11,28 @@ staload "data_font/opentype/layout/ot_layout_records.sats"
 staload "data_font/opentype/layout/ot_layout_features.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/features/ot_feature_params.sats"
-implement ot_feature_info(b,s) = let val count=ot_u16(b,s,2) in
-  @{span=s,count=count,parameters=ot_optional_child(s,ot_u16(b,s,0),iadd(4,imul(count,2)))} end
-implement ot_feature_at(b,info,index) = let val child=ot_record_child(b,info.features,index) in
-  ot_feature_info(b,child.span) end
+fun info_at {n,o,l:nat | o + l <= n} (b: !BufN(n),s: OtSpanAt(o,l)): OtFeatureInfo =
+  if s.length < 4 then let
+    val ()=println!("event=ot_feature status=rejected reason=feature_outside_image")
+  in @{span=s,count=0,parameters= @{kind=ChildInvalid(),span= @{offset=0,length=0}}} end
+  else let val count=ot_u16n(b,s,2) in
+    @{span=s,count=count,parameters=ot_optional_child(s,ot_u16n(b,s,0),iadd(4,imul(count,2)))} end
+implement ot_feature_info_in(b,s0) = let val s=ot_span_lift(s0) in
+  if ot_span_in(bufn_len(b),s) then info_at(b,s) else let
+    val ()=println!("event=ot_feature status=rejected reason=feature_outside_image")
+  in @{span=s0,count=0,parameters= @{kind=ChildInvalid(),span= @{offset=0,length=0}}} end end
+implement ot_feature_info(b,s) = let
+  val () = buf_index_borrow(b)
+  val r = ot_feature_info_in(b,s)
+  val () = buf_unindex_borrow(b)
+in r end
+implement ot_feature_at_in(b,info,index) = let val child=ot_record_child_in(b,info.features,index) in
+  ot_feature_info_in(b,child.span) end
+implement ot_feature_at(b,info,index) = let
+  val () = buf_index_borrow(b)
+  val r = ot_feature_at_in(b,info,index)
+  val () = buf_unindex_borrow(b)
+in r end
 
 (* The lookup indices lie inside the span (4 + 2*count <= length): each is a proven read. *)
 fun indices_valid {n,o,l,c,i:nat | o + l <= n; 4 + 2*c <= l; i <= c} .<c-i>.

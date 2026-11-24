@@ -31,6 +31,7 @@ implement ot_child_valid(child) = case+ child.kind of
 
 implement ot_u16n(b,s,relative) = sfnt_u16(b,s.offset+relative)
 implement ot_u32n(b,s,relative) = sfnt_u32(b,s.offset+relative)
+implement ot_s16n(b,s,relative) = sfnt_s16(b,s.offset+relative)
 implement ot_range_n(b,s,index) = let val at=4+6*index in
   @{first=ot_u16n(b,s,at),last=ot_u16n(b,s,at+2),value=ot_u16n(b,s,at+4)} end
 implement ot_span_in(m,s) =
@@ -44,3 +45,14 @@ implement ot_child_n(parent,relative,floor) =
   else if relative >= parent.length then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
   else @{kind=ChildPresent(),span= @{offset=parent.offset+relative,length=parent.length-relative}}
 implement ot_midpoint(lo,hi) = lo + half(hi - lo)
+implement ot_u16_row(b,s,at) = let val a=airlock_int(at) in
+  if a < 0 then @{ok=false,value=0}
+  else if a > s.length - 2 then @{ok=false,value=0}
+  else @{ok=true,value=ot_u16n(b,s,a)} end
+fun word_bound {n:nat} (b: !BufN(n),s0: OtSpan,at: int): OtWordRead = let val s=ot_span_lift(s0) in
+  if ot_span_in(bufn_len(b),s) then ot_u16_row(b,s,at) else @{ok=false,value=0} end
+implement ot_word16(b,s,at) = let
+  val () = buf_index_borrow(b)
+  val r = word_bound(b,s,at)
+  val () = buf_unindex_borrow(b)
+in r end

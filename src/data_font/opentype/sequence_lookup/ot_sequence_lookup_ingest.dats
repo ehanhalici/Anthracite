@@ -15,7 +15,7 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_work.sats"
 fun payload{kind:int}(b: !Buf,h: OtLookupInfo(1),glyphs: int,d: GsubSequenceDomain(kind),
   i: int,remaining: &int >> _): GsubSequencesRead(kind) = let
-  val child=ot_optional_child(h.span,ot_u16(b,h.span,iadd(6,imul(i,2))),ot_lookup_header_floor(h))
+  val child=ot_lookup_subtable_child(b,h.span,ot_lookup_header_floor(h),i)
 in case+ child.kind of
   | ChildMissing() => SequencesRejected(ot_error(OtBounds(),h.span))
   | ChildInvalid() => SequencesRejected(ot_error(OtBounds(),h.span))

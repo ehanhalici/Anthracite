@@ -15,9 +15,12 @@ staload "data_font/opentype/position/gpos_pair_sets.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 fun append {n,i:nat | i < n} .<n-i,0>. (b: !Buf,s: OtSpan,set: OtSpan,f: GposPairFormat,glyphs: int,
   cache: GposPairSets(n,i),total: int): GposPairSetRead(n) = let
-  val count=ot_u16(b,set,0) and stride=iadd(f.stride,2)
+  val cw=ot_word16(b,set,0)
+  val count=cw.value and stride=iadd(f.stride,2)
   val next=iadd(total,imul(count,2))
-in if not(ot_rows_fit(set,2,count,stride)) then let val ()=gpos_pair_sets_dispose(cache)
+in if not(cw.ok) then let val ()=gpos_pair_sets_dispose(cache)
+    in PairSetsRejected(ot_error(OtBounds(),set)) end
+  else if not(ot_rows_fit(set,2,count,stride)) then let val ()=gpos_pair_sets_dispose(cache)
     in PairSetsRejected(ot_error(OtBounds(),set)) end
   else if not(ot_value_cache_capacity(next)) then let val ()=gpos_pair_sets_dispose(cache)
     in PairSetsRejected(ot_error(OtCapacity(),set)) end
@@ -29,8 +32,10 @@ and fill {n,i:nat | i <= n} .<n-i,1>. (b: !Buf,s: OtSpan,f: GposPairFormat,glyph
   cache: GposPairSets(n,i),total: int): GposPairSetRead(n) = let
   val count=gpos_pair_sets_count(cache) and index=gpos_pair_sets_filled(cache)
 in if index = count then PairSetsAccepted(cache,total) else let
-    val child=ot_optional_child(s,ot_u16(b,s,iadd(10,imul(index,2))),iadd(10,imul(count,2)))
-  in case+ child.kind of
+    val w=ot_word16(b,s,iadd(10,imul(index,2)))
+    val child=ot_optional_child(s,w.value,iadd(10,imul(count,2)))
+  in if not(w.ok) then let val ()=gpos_pair_sets_dispose(cache) in PairSetsRejected(ot_error(OtBounds(),s)) end
+    else case+ child.kind of
     | ChildMissing() => let val ()=gpos_pair_sets_dispose(cache) in PairSetsRejected(ot_error(OtBounds(),s)) end
     | ChildInvalid() => let val ()=gpos_pair_sets_dispose(cache) in PairSetsRejected(ot_error(OtBounds(),s)) end
     | ChildPresent() => if ilt(child.span.length,2) then let val ()=gpos_pair_sets_dispose(cache)

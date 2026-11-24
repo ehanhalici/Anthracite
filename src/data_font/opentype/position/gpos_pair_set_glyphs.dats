@@ -13,8 +13,8 @@ staload "data_font/opentype/position/gpos_value_cache.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 fun rows {n:nat} .<n>. (n: int(n),b: !Buf,s: OtSpan,stride: int,glyphs: int,i: int,previous: int): bool =
-  if n = 0 then true else let val gid=ot_u16(b,s,iadd(2,imul(i,stride))) in
-    if ile(gid,previous) orelse ige(gid,glyphs) then false
+  if n = 0 then true else let val w=ot_word16(b,s,iadd(2,imul(i,stride))) val gid=w.value in
+    if not(w.ok) then false else if ile(gid,previous) orelse ige(gid,glyphs) then false
     else rows(n-1,b,s,stride,glyphs,iadd(i,1),gid) end
 (* Per set: no allocation. The caller checked ot_rows_fit for this count, so a negative count never
    arrives from a validated table; it is still rejected visibly (false), never clamped. *)

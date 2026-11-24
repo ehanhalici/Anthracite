@@ -13,22 +13,28 @@ fun actions(b: !Buf,s: OtSpan,mode: OtContextMode): OtContextPatternRead = let
 in if not(ot_rows_fit(s,p.actionsAt,p.actionCount,4)) then PatternRejected(ot_error(OtBounds(),s))
   else PatternAccepted(p) end
 fun plain(b: !Buf,s: OtSpan): OtContextPatternRead =
-  if ilt(s.length,4) then PatternRejected(ot_error(OtBounds(),s)) else let val count=ot_u16(b,s,0) in
-    if ieq(count,0) then PatternRejected(ot_error(OtFormat(),s))
+  if ilt(s.length,4) then PatternRejected(ot_error(OtBounds(),s)) else let val cw=ot_word16(b,s,0) val count=cw.value in
+    if not(cw.ok) then PatternRejected(ot_error(OtBounds(),s))
+    else if ieq(count,0) then PatternRejected(ot_error(OtFormat(),s))
     else if not(ot_rows_fit(s,4,isub(count,1),2)) then PatternRejected(ot_error(OtBounds(),s))
     else actions(b,s,ContextPlain()) end
 fun lookahead(b: !Buf,s: OtSpan,at: int): OtContextPatternRead = let
-  val count=ot_u16(b,s,isub(at,2))
-in if not(ot_rows_fit(s,iadd(at,2),count,2)) then PatternRejected(ot_error(OtBounds(),s))
+  val cw=ot_word16(b,s,isub(at,2))
+  val count=cw.value
+in if not(cw.ok) then PatternRejected(ot_error(OtBounds(),s))
+  else if not(ot_rows_fit(s,iadd(at,2),count,2)) then PatternRejected(ot_error(OtBounds(),s))
   else actions(b,s,ContextChained()) end
 fun input(b: !Buf,s: OtSpan,at: int): OtContextPatternRead = let
-  val count=ot_u16(b,s,isub(at,2))
-in if ieq(count,0) then PatternRejected(ot_error(OtFormat(),s))
+  val cw=ot_word16(b,s,isub(at,2))
+  val count=cw.value
+in if not(cw.ok) then PatternRejected(ot_error(OtBounds(),s))
+  else if ieq(count,0) then PatternRejected(ot_error(OtFormat(),s))
   else if not(ot_rows_fit(s,iadd(at,2),isub(count,1),2)) then PatternRejected(ot_error(OtBounds(),s))
   else lookahead(b,s,iadd(iadd(at,imul(isub(count,1),2)),2)) end
 fun chained(b: !Buf,s: OtSpan): OtContextPatternRead =
-  if ilt(s.length,2) then PatternRejected(ot_error(OtBounds(),s)) else let val count=ot_u16(b,s,0) in
-    if not(ot_rows_fit(s,4,count,2)) then PatternRejected(ot_error(OtBounds(),s))
+  if ilt(s.length,2) then PatternRejected(ot_error(OtBounds(),s)) else let val cw=ot_word16(b,s,0) val count=cw.value in
+    if not(cw.ok) then PatternRejected(ot_error(OtBounds(),s))
+    else if not(ot_rows_fit(s,4,count,2)) then PatternRejected(ot_error(OtBounds(),s))
     else input(b,s,iadd(4,imul(count,2))) end
 implement ot_context_rule_parse(b,s,mode) = case+ mode of
   | ContextPlain() => plain(b,s) | ContextChained() => chained(b,s)

@@ -9,10 +9,19 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_work.sats"
-implement ot_cov_cache_parse_child(b,child,glyphs,remaining) = case+ child.kind of
+fun present_in {n,o,l:nat | o + l <= n} (b: !BufN(n),s: OtSpanAt(o,l),glyphs: int,remaining: &int >> _): OtCoverageRead =
+  if s.length < 4 then CoverageRejected(ot_error(OtBounds(),s))
+  else if not(ot_layout_charge(remaining,iadd(ot_u16n(b,s,2),1)))
+    then CoverageRejected(ot_error(OtCapacity(),s))
+  else ot_coverage_parse_n(b,s,glyphs)
+implement ot_cov_cache_parse_child_in(b,child,glyphs,remaining) = case+ child.kind of
   | ChildMissing() => CoverageRejected(ot_error(OtBounds(),child.span))
   | ChildInvalid() => CoverageRejected(ot_error(OtBounds(),child.span))
-  | ChildPresent() => if ilt(child.span.length,4) then CoverageRejected(ot_error(OtBounds(),child.span))
-    else if not(ot_layout_charge(remaining,iadd(ot_u16(b,child.span,2),1)))
-      then CoverageRejected(ot_error(OtCapacity(),child.span))
-    else ot_coverage_parse(b,child.span,glyphs)
+  | ChildPresent() => let val s=ot_span_lift(child.span) in
+    if ot_span_in(bufn_len(b),s) then present_in(b,s,glyphs,remaining)
+    else CoverageRejected(ot_error(OtBounds(),child.span)) end
+implement ot_cov_cache_parse_child(b,child,glyphs,remaining) = let
+  val () = buf_index_borrow(b)
+  val r = ot_cov_cache_parse_child_in(b,child,glyphs,remaining)
+  val () = buf_unindex_borrow(b)
+in r end

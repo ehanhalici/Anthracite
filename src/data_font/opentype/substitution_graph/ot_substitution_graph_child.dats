@@ -6,7 +6,7 @@ fun resolved(b: !Buf,s: OtSpan,a: OtLookupKind(1)): OtExtensionRead(1) = case+ a
   | SubContext() => ExtensionAccepted(@{span=s,action=a}) | SubChained() => ExtensionAccepted(@{span=s,action=a})
   | SubReverse() => ExtensionAccepted(@{span=s,action=a})
 implement ot_substitution_graph_child(b,h,index) = let
-  val child=ot_optional_child(h.span,ot_u16(b,h.span,iadd(6,imul(index,2))),ot_lookup_header_floor(h))
+  val child=ot_lookup_subtable_child(b,h.span,ot_lookup_header_floor(h),index)
 in case+ child.kind of | ChildMissing() => ExtensionRejected(ot_error(OtBounds(),h.span))
   | ChildInvalid() => ExtensionRejected(ot_error(OtBounds(),h.span))
   | ChildPresent() => resolved(b,child.span,h.action) end

@@ -23,13 +23,11 @@ fun rules {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,info: OtContextInfo,domain:
         case+ ot_context_rule_validate(b,p,info.encoding,info.glyphs,info.lookups,domain,remaining) of
         | ~Some_vt(e) => Some_vt(e) | ~None_vt() => rules(n-1,b,info,domain,set,remaining,iadd(i,1)) end
 fun set{kind:int}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),s: OtSpan,remaining: &int >> _): Option_vt(OtError) =
-  if ilt(s.length,2) then Some_vt(ot_error(OtBounds(),s)) else let val count=ot_u16(b,s,0) in
-    if not(ot_rows_fit(s,2,count,2)) then Some_vt(ot_error(OtBounds(),s))
+  if ilt(s.length,2) then Some_vt(ot_error(OtBounds(),s)) else let val cw=ot_word16(b,s,0) val count=cw.value in
+    if not(cw.ok) then Some_vt(ot_error(OtBounds(),s))
+    else if not(ot_rows_fit(s,2,count,2)) then Some_vt(ot_error(OtBounds(),s))
     else if not(ot_layout_charge(remaining,iadd(count,1))) then Some_vt(ot_error(OtCapacity(),s))
-    else case+ nat_ix(count) of
-      | ~Some_vt(n) => rules(n,b,info,domain,s,remaining,0)
-      | ~None_vt() => let val ()=println!("event=context_sets status=rejected reason=negative_rule_count") in
-        Some_vt(ot_error(OtBounds(),s)) end end
+    else rules(count,b,info,domain,s,remaining,0) end
 fun sets {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),remaining: &int >> _,i: int): Option_vt(OtError) =
   if n = 0 then None_vt() else let val child=ot_context_set(b,info,i) in
     case+ child.kind of

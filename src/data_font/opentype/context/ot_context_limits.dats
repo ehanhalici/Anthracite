@@ -26,9 +26,8 @@ fun negative(limits: OtContextLimits): OtContextLimits = let
   val ()=println!("event=context_limits status=rejected reason=negative_count") in limits end
 (* ContextAccepted validated the rule count; a negative one adds nothing. *)
 fun set_rules(b: !Buf,info: OtContextInfo,s: OtSpan,limits: OtContextLimits): OtContextLimits =
-  case+ nat_ix(ot_u16(b,s,0)) of
-  | ~Some_vt(n) => rules(n,b,info,s,0,limits)
-  | ~None_vt() => negative(limits)
+  let val w=ot_word16(b,s,0) in
+    if w.ok then rules(w.value,b,info,s,0,limits) else negative(limits) end
 fun sets{n:nat} .<n>. (left: int(n),b: !Buf,info: OtContextInfo,i: int,limits: OtContextLimits): OtContextLimits =
   if left = 0 then limits else let val child=ot_context_set(b,info,i) in case+ child.kind of
     | ChildMissing() => sets(left-1,b,info,iadd(i,1),limits)

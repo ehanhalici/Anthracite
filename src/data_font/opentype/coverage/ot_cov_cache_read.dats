@@ -10,18 +10,21 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_work.sats"
-fun child{c,i:nat | 4*i+4 <= c}(b: !Buf,s: OtSpan,fields: !BufN(c),index: int(i),floor: int): OtChild = let
-  val field=bufn_get32(fields,index)
-in if ilt(field,0) orelse igt(field,isub(s.length,2))
-  then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
-  else ot_optional_child(s,ot_u16(b,s,field),floor) end
-fun parse_target(b: !Buf,s: OtSpan,target: OtChild,glyphs: int,remaining: &int >> _): OtCoverageRead =
+(* The offset word of the target lies inside the span (field + 2 <= length): a proven read. *)
+fun child{n,c,i:nat | 4*i+4 <= c}(b: !BufN(n),s0: OtSpan,fields: !BufN(c),index: int(i),floor: int): OtChild = let
+  val s=ot_span_lift(s0)
+  val field=airlock_int(bufn_get32(fields,index))
+in if not(ot_span_in(bufn_len(b),s)) then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
+  else if field < 0 then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
+  else if field > s.length - 2 then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
+  else ot_optional_child(s0,ot_u16n(b,s,field),floor) end
+fun parse_target {n:nat} (b: !BufN(n),s: OtSpan,target: OtChild,glyphs: int,remaining: &int >> _): OtCoverageRead =
   case+ target.kind of
   | ChildMissing() => CoverageRejected(ot_error(OtBounds(),s))
   | ChildInvalid() => CoverageRejected(ot_error(OtBounds(),s))
-  | ChildPresent() => ot_cov_cache_parse_child(b,target,glyphs,remaining)
-fun fill {n,i,c:nat | i <= n; 4*n <= c} .<n-i>. (b: !Buf,s: OtSpan,fields: !BufN(c),floor: int,
-  glyphs: int,cache: OtCoverageCache(n,i),remaining: &int >> _): OtCoverageCacheRead = let
+  | ChildPresent() => ot_cov_cache_parse_child_in(b,target,glyphs,remaining)
+fun fill {n,i,c,m:nat | i <= m; 4*m <= c} .<m-i>. (b: !BufN(n),s: OtSpan,fields: !BufN(c),floor: int,
+  glyphs: int,cache: OtCoverageCache(m,i),remaining: &int >> _): OtCoverageCacheRead = let
   val count=ot_cov_cache_count(cache)
   val index=ot_cov_cache_filled(cache)
 in if index = count then CoverageCacheAccepted(cache) else let
@@ -34,9 +37,11 @@ implement ot_cov_cache_read(b,s,fields,floor,glyphs) =
     orelse igt(floor,s.length) then CoverageCacheRejected(ot_error(OtBounds(),s))
   else if not(ot_glyph_domain_valid(glyphs)) then CoverageCacheRejected(ot_error(OtGlyphDomain(),s)) else let
     var remaining: int=OT_WORK_BUDGET
+    val () = buf_index_borrow(b)
     val () = buf_index_var(fields)
     val len=bufn_len(fields)
     val count=len / 4
     val read=fill(b,s,fields,floor,glyphs,ot_cov_cache_make(count),remaining)
     val () = buf_unindex_var(fields)
+    val () = buf_unindex_borrow(b)
   in read end

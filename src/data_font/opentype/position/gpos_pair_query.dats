@@ -18,24 +18,31 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 (* Binary search over left candidates starting at lo: each probe discards at
    least the middle one, so the candidate count is the measure. The result is the
-   found candidate (below the set count c) or ~1. *)
-fun search {k,lo,c:nat | lo+k <= c} .<k>. (left: int(k),b: !Buf,span: OtSpan,stride: int,
+   found candidate (below the set count c) or ~1. The set is bound to the image once; a row
+   outside it (never a validated set) is logged and ends the search as a miss. *)
+fun search {k,lo,c,nb,o,l:nat | lo+k <= c; o + l <= nb} .<k>. (left: int(k),b: !BufN(nb),span: OtSpanAt(o,l),stride: int,
   glyph: int,lo: int(lo),count: int(c)): [i:int | ~1 <= i; i < c] int(i) =
   if left = 0 then ~1 else let
     val half=left / 2
     val mid=lo+half
-    val value=ot_u16(b,span,iadd(2,imul(mid,stride)))
-  in if ieq(value,glyph) then mid
+    val w=ot_u16_row(b,span,iadd(2,imul(mid,stride)))
+  in if not(w.ok) then let val ()=println!("event=gpos_pair_query status=rejected reason=row_outside_set") in ~1 end
+    else let val value=w.value in
+    if ieq(value,glyph) then mid
     else if ilt(value,glyph) then search(left-half-1,b,span,stride,glyph,mid+1,count)
-    else search(half,b,span,stride,glyph,lo,count) end
-fun explicit {n,m:nat}(b: !Buf,info: GposPairInfoOf(n),sets: !GposPairTable(n,m),
+    else search(half,b,span,stride,glyph,lo,count) end end
+fun explicit_in {n,m,nb:nat}(b: !BufN(nb),info: GposPairInfoOf(n),sets: !GposPairTable(n,m),
   cache: !OtValueCache(m,m),first: int,second: int): GposPairView =
-  case+ ot_coverage_slot(b,info.coverage,first) of
+  case+ ot_coverage_slot_n(b,info.coverage,first) of
   | ~OtSlotMissing() => gpos_pair_missing()
   | ~OtSlotAt(slot) => let val set=gpos_pair_table_get(sets,slot)
-      val r=search(set.count,b,set.span,iadd(2,info.formats.stride),second,0,set.count)
+      val ss=ot_span_lift(set.span)
+    in if not(ot_span_in(bufn_len(b),ss)) then let
+        val ()=println!("event=gpos_pair_query status=rejected reason=set_outside_image") in gpos_pair_missing() end
+      else let
+      val r=search(set.count,b,ss,iadd(2,info.formats.stride),second,0,set.count)
     in if r < 0 then gpos_pair_missing() else
-      gpos_pair_view(cache,set.start+2*r,info.formats.progress) end
+      gpos_pair_view(cache,set.start+2*r,info.formats.progress) end end
 fun class_index(b: !Buf,info: GposPairInfo,first: int,second: int): int = let
   val a=ot_classdef_value(b,info.firstClass,first) and c=ot_classdef_value(b,info.secondClass,second)
 in imul(iadd(imul(a,info.secondCount),c),2) end
@@ -45,7 +52,11 @@ fun classes{n:nat}(cache: !OtValueCache(n,n),row: [i:int] int(i),progress: GposP
   if row >= 0 then (if row+1 < ot_value_cache_count(cache) then gpos_pair_view(cache,row,progress)
     else gpos_pair_missing()) else gpos_pair_missing()
 fun query(b: !Buf,table: !GposPairs,first: int,second: int): GposPairView = case+ table of
-  | PairGlyphs(info,sets,cache) => explicit(b,info,sets,cache,first,second)
+  | PairGlyphs(info,sets,cache) => let
+      val () = buf_index_borrow(b)
+      val r = explicit_in(b,info,sets,cache,first,second)
+      val () = buf_unindex_borrow(b)
+    in r end
   | PairClasses(info,cache) => let val c=ot_coverage_index(b,info.coverage,first) in
     if not(c.found) then gpos_pair_missing() else classes(cache,airlock_int(class_index(b,info,first,second)),info.formats.progress) end
   | PairNoOpClasses(info) => let val c=ot_coverage_index(b,info.coverage,first) in

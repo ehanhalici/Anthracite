@@ -7,3 +7,5 @@ fun ot_scripts_validate(b: !Buf,info: OtLayoutInfo): Option_vt(OtError)
 fun ot_script_select(b: !Buf,info: OtLayoutInfo,tag: OtTag): OtChild
 fun ot_language_default(b: !Buf,script: OtChild): OtChild
 fun ot_language_named(b: !Buf,script: OtChild,tag: OtTag): OtChild
+(* The same over the indexed image. *)
+fun ot_language_info_in{n:nat}(b: !BufN(n),span: OtSpan): OtLanguageInfo
