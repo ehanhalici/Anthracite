@@ -519,7 +519,7 @@ in set_reg_int(REG_SEARCH_OFF, if config.search then 0 else 1) end
 implement workers_set_wrap(on) = set_reg_int(REG_WRAP_OFF, if on then 0 else 1)
 implement workers_set_search(on) = set_reg_int(REG_SEARCH_OFF, if on then 0 else 1)
 fun flat_size(size: int): [n:nat | n <= 32] int(n) = let val n = airlock_int(size) in
-  if n >= 0 then (if n <= POOL_MAX then n else POOL_MAX) else 0 end
+  if n >= 0 then (if n <= POOL_MAX then n else let val () = k_die("workers_configure size above the pool limit") in 0 end) else 0 end
 implement workers_configure_flat(size, jitter, counters, wrap, search) =
   workers_configure(@{size_auto= size < 0, size= flat_size(size), jitter= jitter <> 0,
     counters= counters <> 0, wrap= wrap <> 0, search= search <> 0})
