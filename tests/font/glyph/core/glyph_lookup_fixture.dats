@@ -34,5 +34,5 @@ fun rows{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),expected: !Buf,i: int,acc: Na
       andalso ieq(v.core.scalar,1576) andalso ieq(v.core.cluster,i)
   in rows(n-1,run,expected, (i+1), (acc+test_miss(ok))) end
 implement lookup_test_glyphs(run,s) = let val expected=ot_fixture_words(s)
-  val errors: Nat =rows(6,run,expected,0,0) val ()=buf_free(expected)
+  val errors=rows(6,run,expected,0,0) val ()=buf_free(expected)
 in errors end

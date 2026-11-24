@@ -21,12 +21,12 @@ fun inspect{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),i: int,acc: Nat): Nat =
   in inspect(n-1,run, (i+1), (acc+test_miss(ok))) end
 implement pass_test_stress() = let
   val b=ot_fixture_words("0001 0006 0001 0002 0001 000A 0019 0000")
-  val errors: Nat=case+ gsub_single_parse(b,ot_fixture_span(b),128) of
+  val errors=(case+ gsub_single_parse(b,ot_fixture_span(b),128) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
     var e: int=0
     val run=pass_test_take(glyph_pass_single(b,t,pass_test_run(WORD16_SIGN_BIT),@{kind=GlyphAll(),mask=0u}),WORD16_SIGN_BIT,WORD16_SIGN_BIT,e)
     val extra=inspect(WORD16_SIGN_BIT,run,0,0)
     val ()=glyph_run_dispose(run) and ()=gsub_single_dispose(t)
-  in e+extra end
+  in e+extra end): Nat
   val ()=buf_free(b)
 in errors end

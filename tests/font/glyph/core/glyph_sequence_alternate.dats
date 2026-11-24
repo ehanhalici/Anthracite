@@ -28,7 +28,7 @@ in if r.matched = matched andalso ieq(r.glyph,glyph) then 0 else 1 end
 fun one(b: !Buf,count: int,choice: int,matched: bool,glyph: int): Nat = let
   val ()=ot_fixture_put16(b,24,count)
   val t=seq_test_table(b,GsubAlternate())
-  val errors: Nat =query(b,t,choice,matched,glyph)
+  val errors=query(b,t,choice,matched,glyph)
   val ()=ot_sequence_lookup_dispose(t)
 in errors end
 fun run(b: !Buf,t: !OtSequenceLookup(3),m: !GlyphMetadata,choice: int,matches: int,glyph: int): Nat = let var errors: Nat=0
@@ -40,7 +40,7 @@ in errors end
 implement seq_test_alternate() = let val b=seq_test_fixture()
   val ()=ot_fixture_put16(b,0,3) and ()=ot_fixture_put16(b,44,10)
   val t=seq_test_table(b,GsubAlternate()) and m=seq_test_metadata(b,3,128)
-  val errors: Nat =query(b,t,0,false,10)+query(b,t,~1,false,10)+query(b,t,1,true,11)
+  val errors=query(b,t,0,false,10)+query(b,t,~1,false,10)+query(b,t,1,true,11)
     +query(b,t,2,true,0)+query(b,t,3,true,11)+query(b,t,4,false,10)
     +run(b,t,m,2,1,0)+run(b,t,m,0,0,10)+run(b,t,m,4,0,10)
   val ()=ot_sequence_lookup_dispose(t) and ()=glyph_metadata_dispose(m)

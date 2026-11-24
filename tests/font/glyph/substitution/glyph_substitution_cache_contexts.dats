@@ -16,8 +16,8 @@ fun check(which: ContextFixture): Nat = let
   val second=ot_fixture_words("0001 0000 0001 0008 0001 0006 0001 0001 0001 0005")
   val third=ot_fixture_words("0001 0000 0000")
   val b=substitution_cache_fixture(root,second,third)
-  val error: Nat =case+ substitution_cache_parse(b) of | ~SubstitutionGraphRejected(e) => 1
-    | ~SubstitutionGraphAccepted(g) => let val checked=inspect(g,which) val ()=ot_substitution_graph_dispose(g) in checked end
+  val error=(case+ substitution_cache_parse(b) of | ~SubstitutionGraphRejected(e) => 1
+    | ~SubstitutionGraphAccepted(g) => let val checked=inspect(g,which) val ()=ot_substitution_graph_dispose(g) in checked end): Nat
   val ()=buf_free(b) and ()=buf_free(root) and ()=buf_free(p) and ()=buf_free(second) and ()=buf_free(third)
 in error end
 implement substitution_cache_contexts() = check(PlainGlyph())+check(PlainClass())+check(PlainCoverage())

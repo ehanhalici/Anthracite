@@ -6,7 +6,7 @@ fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),mb: !Buf,m: !GlyphMetad
   val w=window_test_make(ot_context_limits(b,p))
   val o: GlyphWindowSelection= @{flags=ligation_test_flags(8),set=0,selection= @{kind=GlyphAll(),mask=0u}}
   val span=window_test_gather(mb,m,r,o,2,w,remaining)
-  val result: Nat =glyph_window_match(b,p,w,span)
+  val result=glyph_window_match(b,p,w,span)
   val chained=case+ context_fixture_mode(which) of | ContextPlain() => false | ContextChained() => true
   val first=glyph_window_node(w,span,0) and second=glyph_window_node(w,span,1)
   val ok=glyph_window_status_valid(span.status) andalso result.matched andalso ieq(result.inputCount,2)
@@ -17,14 +17,14 @@ in (errors+test_miss(ok)) end
 fun parsed{kind:int}(b: !Buf,mb: !Buf,m: !GlyphMetadata,which: ContextFixture,domain: OtLayoutDomain(kind)): Nat =
   case+ ot_context_parse(b,ot_fixture_span(b),128,3,domain,context_fixture_mode(which)) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
-    val errors: Nat =queried(b,p,mb,m,which) val ()=ot_context_dispose(p)
+    val errors=queried(b,p,mb,m,which) val ()=ot_context_dispose(p)
   in errors end
 fun check(mb: !Buf,m: !GlyphMetadata,which: ContextFixture): Nat = let val b=context_fixture(which)
-  val errors: Nat =parsed(b,mb,m,which,OtSubstitution())+parsed(b,mb,m,which,OtPositioning())
+  val errors=parsed(b,mb,m,which,OtSubstitution())+parsed(b,mb,m,which,OtPositioning())
   val ()=buf_free(b)
 in errors end
 implement window_test_basic() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =check(b,m,PlainGlyph())+check(b,m,PlainClass())+check(b,m,PlainCoverage())
+  val errors=check(b,m,PlainGlyph())+check(b,m,PlainClass())+check(b,m,PlainCoverage())
     +check(b,m,ChainGlyph())+check(b,m,ChainClass())+check(b,m,ChainCoverage())
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

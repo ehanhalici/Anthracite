@@ -18,7 +18,7 @@ fun inspect{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),i: int,selection: GlyphSel
     val v=glyph_run_query(run,i)
     val d: int=case+ selection.kind of
       | GlyphAll() => delta | GlyphMasked() => if ieq(imod(i,2),1) then delta else 0
-    val ok=ieq(v.core.glyph, ((10+i)+d)) andalso ieq(v.core.sourceStart,imul(i,2))
+    val ok=ieq(v.core.glyph,iadd(iadd(10,i),d)) andalso ieq(v.core.sourceStart,imul(i,2))
       andalso ieq(v.core.sourceEnd,imul((i+1),2)) andalso ieq(v.core.cluster,i)
   in inspect(n-1,run, (i+1),selection,delta, (acc+test_miss(ok))) end
 fun apply(b: !Buf,t: !GsubSingle,selection: GlyphSelection,matches: int): Nat = let
@@ -42,28 +42,28 @@ fun mismatch(b: !Buf): Nat = case+ gsub_single_parse(b,ot_fixture_span(b),129) o
     val+ ~GlyphPassResult(run,status,n,m)=glyph_pass_single(b,t,pass_test_run(6),@{kind=GlyphAll(),mask=0u})
     val rejected: bool=case+ status of | GlyphPassApplied() => false | GlyphPassDomain() => true
       | GlyphPassReference() => false | GlyphPassCapacity() => false
-    val errors: Nat =inspect(6,run,0,@{kind=GlyphAll(),mask=0u},0,0)
+    val errors=inspect(6,run,0,@{kind=GlyphAll(),mask=0u},0,0)
     val ()=glyph_run_dispose(run) and ()=gsub_single_dispose(t)
   in (errors+test_miss(rejected andalso ieq(n,0) andalso ieq(m,0))) end
 fun identity(): Nat = let
   val b=ot_fixture_words("0002 000A 0002 0000 000B 0001 0002 000A 000B")
-  val errors: Nat=case+ gsub_single_parse(b,ot_fixture_span(b),128) of
+  val errors=(case+ gsub_single_parse(b,ot_fixture_span(b),128) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
-    var e: int=0
+    var e: Nat=0
     val run=pass_test_take(glyph_pass_single(b,t,pass_test_run(3),@{kind=GlyphAll(),mask=0u}),3,2,e)
     val a=glyph_run_query(run,0) and v=glyph_run_query(run,1) and c=glyph_run_query(run,2)
     val ok=ieq(a.core.glyph,0) andalso ieq(v.core.glyph,11) andalso ieq(c.core.glyph,12)
     val ()=glyph_run_dispose(run) and ()=gsub_single_dispose(t)
-  in (e+test_miss(ok)) end
+  in (e+test_miss(ok)) end): Nat
   val ()=buf_free(b)
 in errors end
 implement pass_test_basic() = let
   val b=ot_fixture_words("0001 0006 0001 0002 0001 000A 0019 0000")
-  val errors: Nat=case+ gsub_single_parse(b,ot_fixture_span(b),128) of
+  val errors=(case+ gsub_single_parse(b,ot_fixture_span(b),128) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
     val e=apply(b,t,@{kind=GlyphAll(),mask=0u},6)+apply(b,t,@{kind=GlyphMasked(),mask=2u},3)+disabled(b,t)
     val ()=gsub_single_dispose(t)
-  in e end
+  in e end): Nat
   val rejected=mismatch(b)
   val ()=buf_free(b)
 in (errors+((rejected+identity()))) end

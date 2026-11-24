@@ -11,6 +11,6 @@ fun check(m: !GlyphMetadata): Nat = let var errors: Nat=0
   val ()=glyph_run_dispose(r) and ()=ot_substitution_graph_dispose(g) and ()=buf_free(b)
 in (errors+test_miss(ok)) end
 implement substitution_engine_priority() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =check(m)
+  val errors=check(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

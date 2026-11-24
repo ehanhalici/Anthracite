@@ -32,11 +32,11 @@ fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): Nat =
     | NeighborDomain() => false | NeighborReference() => false | NeighborNode() => false
   val ok=ieq(forward.node,32767) andalso ieq(forward.core.glyph,11)
     andalso ieq(forward.core.sourceEnd,WORD16_MODULUS) andalso ended
-in if ok then 0 else 1 end
+in test_miss(ok) end
 implement lookup_test_neighbor_stress() = let
   val b=lookup_test_fixture(0) val m=lookup_test_metadata(b,3,128)
   var errors: Nat=0 val run=nominal(errors)
-  val extra: int=case+ ot_lookup_flags_of(8) of
-    | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => inspect(b,m,run,f)
+  val extra=(case+ ot_lookup_flags_of(8) of
+    | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => inspect(b,m,run,f)): Nat
   val ()=glyph_run_dispose(run) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
-in (errors+(extra)) end
+in errors+extra end

@@ -55,6 +55,6 @@ fun sparse(b: !Buf,t: !OtSequenceLookup(2),m: !GlyphMetadata): Nat = let var err
 in errors end
 implement seq_test_multiple() = let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
-  val errors: Nat =all(b,t,m)+masked(b,t,m)+empty(b,t,m)+sparse(b,t,m)
+  val errors=all(b,t,m)+masked(b,t,m)+empty(b,t,m)+sparse(b,t,m)
   val ()=ot_sequence_lookup_dispose(t) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

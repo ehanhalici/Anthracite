@@ -19,11 +19,11 @@ fun sequence(arena: !GlyphContextArena,r: GlyphContextChainRead,ids: string,rema
   fun check{n:nat} .<n>. (left: int(n),arena: !GlyphContextArena,chain: GlyphContextChain,
     expected: !Buf,index: int,remaining: &int >> int,acc: Nat): Nat =
     if left = 0 then acc else let val node=glyph_context_arena_node(arena,chain,index,remaining)
-      val error: Nat =if reverse_pass_ready(node.status) andalso ieq(node.node,ot_fixture_read16(expected,imul(index,2))) then 0 else 1
+      val error=test_miss(reverse_pass_ready(node.status) andalso ieq(node.node,ot_fixture_read16(expected,imul(index,2))))
     in check(left-1,arena,chain,expected, (index+1),remaining, (acc+error)) end
   val count=idiv(isub(buf_len(expected),8),2)
   val check_n=airlock_int(count)
-  val errors: Nat =(if check_n >= 0 then check(check_n,arena,r.chain,expected,0,remaining,0) else 1): int
+  val errors=(if check_n >= 0 then check(check_n,arena,r.chain,expected,0,remaining,0) else 1): Nat
   val status=reverse_pass_ready(r.status) andalso ieq(r.chain.count,count)
   val ()=buf_free(expected)
 in (errors+test_miss(status)) end
@@ -56,7 +56,7 @@ implement context_arena_edits() = let
   var arena: GlyphContextArena=glyph_context_arena_make(128)
   val a=capture(arena,w,m,b,run,0,4,remaining)
   val c=capture(arena,w,m,b,run,1,3,remaining)
-  val result: Nat =expanded(arena,a,c,run,remaining,errors)
+  val result=expanded(arena,a,c,run,remaining,errors)
   val source=glyph_run_query(run,1) and meta=glyph_run_meta(run) and target=glyph_run_meta(result)
   val ()=if ieq(source.core.glyph,6) andalso ieq(meta.used,4) andalso ieq(meta.live,4)
     andalso ieq(target.used,6) andalso ieq(target.live,5) then () else errors := (errors+(1))

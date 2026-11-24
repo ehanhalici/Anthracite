@@ -26,14 +26,14 @@ fun outputs{n:nat} .<n>. (left: int(n),b: !Buf,run: !GlyphRun(1),oracle: !Buf,at
   if left = 0 then (acc+test_miss(ieq(node,~1))) else let
     val v=glyph_run_query(run,node)
     val expected=ot_fixture_read16(oracle, (at+imul(i,2)))
-    val errors: Nat =seq_test_core(run,node,expected,0)
+    val errors=seq_test_core(run,node,expected,0)
   in outputs(left-1,b,run,oracle,at,v.links.next, (i+1), (acc+errors)) end
 implement seq_font_multiple(b,t,m,glyphs,input,oracle,at,count) = let var errors: Nat=0
   val view=ot_multiple_lookup_query(b,t,input)
   val run=pass_test_take(glyph_pass_multiple(b,t,m,seq_test_nominal(glyphs,input,1,errors),
     @{kind=GlyphAll(),mask=0u}),1,1,errors)
   val out_n=airlock_int(count)
-  val out_e=(if out_n >= 0 then outputs(out_n,b,run,oracle,at,0,0,0) else 1): int
+  val out_e=(if out_n >= 0 then outputs(out_n,b,run,oracle,at,0,0,0) else 1): Nat
   val ()=errors := (errors+(out_e))
   val meta=glyph_run_meta(run)
   val ()=if view.matched andalso ieq(view.count,count) andalso ieq(meta.live,count) then () else errors := errors+1

@@ -15,8 +15,8 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 fun rejected(words: string): Nat = let val b=position_test_fixture(words,TestBaseClasses())
-  val errors: Nat=case+ ot_position_lookup_parse(b,position_test_span(b),128) of
-    | ~PositionLookupRejected(e) => 0 | ~PositionLookupAccepted(t) => let val ()=ot_position_lookup_dispose(t) in 1 end
+  val errors=(case+ ot_position_lookup_parse(b,position_test_span(b),128) of
+    | ~PositionLookupRejected(e) => 0 | ~PositionLookupAccepted(t) => let val ()=ot_position_lookup_dispose(t) in 1 end): Nat
   val ()=buf_free(b)
 in errors end
 implement position_test_lookup_error_cases() = rejected("0001 0000 0002 000A 0018 0003 0008 0004 0000 0001 0001 0005 0001 0008 0004 0005 0001 0002 0005 0006")

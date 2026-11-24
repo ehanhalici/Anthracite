@@ -49,6 +49,6 @@ fun marked(m: !GlyphMetadata): Nat = let
   val ()=buf_free(b) and ()=glyph_run_dispose(run)
 in (errors+test_miss(ok)) end
 implement ligation_test_basic() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =basic(m)+retained(m,10,12,11,"000A 000C")+retained(m,12,13,12,"000C 000D")+marked(m)
+  val errors=basic(m)+retained(m,10,12,11,"000A 000C")+retained(m,12,13,12,"000C 000D")+marked(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

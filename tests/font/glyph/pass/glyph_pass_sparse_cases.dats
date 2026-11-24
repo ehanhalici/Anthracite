@@ -35,12 +35,12 @@ fun inspect(run: !GlyphRun(1)): Nat = let
 in if ok then 0 else 1 end
 implement pass_test_sparse() = let
   val b=ot_fixture_words("0001 0006 0001 0002 0001 000A 0019 0000")
-  val errors: Nat=case+ gsub_single_parse(b,ot_fixture_span(b),128) of
+  val errors=(case+ gsub_single_parse(b,ot_fixture_span(b),128) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
     var e: int=0
     val run=pass_test_take(glyph_pass_single(b,t,sparse(e),@{kind=GlyphAll(),mask=0u}),4,4,e)
     val extra=inspect(run)
     val ()=glyph_run_dispose(run) and ()=gsub_single_dispose(t)
-  in e+extra end
+  in e+extra end): Nat
   val ()=buf_free(b)
 in errors end

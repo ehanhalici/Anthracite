@@ -38,13 +38,13 @@ fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),read_bits: int,i: int,newI
     val matched=ine(imod(read_bits,2),0)
     val first=glyph_run_query(run,i) and second=glyph_run_query(run,newId)
     val a=seq_test_core(run,i,if matched then 20 else (10+i),i)
-    val c: int=if matched then seq_test_core(run,newId,21,i) else 0
+    val c=(if matched then seq_test_core(run,newId,21,i) else 0): Nat
     val linked=ieq(node,i) andalso ieq(first.links.previous,previous)
       andalso (not(matched) orelse (ieq(first.links.next,newId) andalso ieq(second.links.previous,i)))
     val next=if matched then second.links.next else first.links.next
     val prev=if matched then newId else i
   in rows(left-1,run,idiv(read_bits,2), (i+1),
-    (newId+test_miss(~(matched))),next,prev, (acc+((a+c)+test_miss(linked)))) end
+    iadd(newId,if matched then 1 else 0),next,prev,acc+a+c+test_miss(linked)) end
 fun one(flags: int,read_bits: int,matches: int,selection: GlyphSelection): Nat = let
   val b=fixture(flags) val m=lookup_test_metadata(b,3,128) and t=table(b)
   var errors: Nat=0

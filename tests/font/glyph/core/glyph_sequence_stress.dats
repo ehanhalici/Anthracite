@@ -26,7 +26,7 @@ fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),node: int,previous: int,i:
   if left = 0 then (acc+test_miss(ieq(node,~1))) else let
     val v=glyph_run_query(run,node)
     val expected=if ieq(imod(i,3),1) then 0 else 11
-    val errors: Nat =(seq_test_core(run,node,expected,idiv(i,3))+test_miss(ieq(v.links.previous,previous)))
+    val errors=(seq_test_core(run,node,expected,idiv(i,3))+test_miss(ieq(v.links.previous,previous)))
   in rows(left-1,run,v.links.next,node, (i+1), (acc+errors)) end
 fun expanded(): Nat = let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)

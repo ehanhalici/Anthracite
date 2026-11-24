@@ -28,7 +28,7 @@ fun rows{n:nat} .<n>. (left: int(n),face: !SfntFace,run: !GlyphRun(0),i: int,acc
   in rows(left-1,face,run, (i+1), (acc+test_miss(ok))) end
 implement nominal_test_malformed(face,db) = let val b=fixture() val text=nominal_test_decode(b)
   val run=nominal_test_run(face,db,text)
-  val errors: Nat =rows(7,face,run,0,0)
+  val errors=rows(7,face,run,0,0)
   val ok=ieq(scalar_count(text),7) andalso ieq(scalar_errors(text),5)
   val ()=glyph_run_dispose(run) and ()=scalar_dispose(text) and ()=buf_free(b)
 in (errors+test_miss(ok)) end

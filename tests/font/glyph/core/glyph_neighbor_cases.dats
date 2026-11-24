@@ -37,6 +37,6 @@ fun ordered(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1)): Nat =
 implement lookup_test_neighbors() = let
   val b=lookup_test_fixture(0) val m=lookup_test_metadata(b,3,128)
   val run=pass_test_run(6)
-  val errors: Nat =ordered(b,m,run)
+  val errors=ordered(b,m,run)
   val ()=glyph_run_dispose(run) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

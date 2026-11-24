@@ -11,18 +11,18 @@ fun reject(b: !Buf): Nat = case+ ot_reverse_lookup_parse(b,ot_fixture_span(b),12
   | ~ReverseLookupRejected(e) => 0 | ~ReverseLookupAccepted(t) => let val ()=ot_reverse_lookup_dispose(t) in 1 end
 fun priority(m: !GlyphMetadata): Nat = let
   val b=ot_fixture_words("0008 0000 0002 000A 0024 0001 000E 0000 0001 0014 0001 000A 0001 0001 000A 0001 0001 000B 0001 000E 0000 0001 0014 0001 000B 0001 0001 000A 0001 0001 000B")
-  val errors: Nat =check(b,m,10)
+  val errors=check(b,m,10)
   val ()=ot_fixture_put16(b,48,128)
   val invalid=reject(b) val ()=buf_free(b)
 in errors+invalid end
 fun extension(m: !GlyphMetadata): Nat = let
   val b=ot_fixture_words("0007 0000 0001 0008 0001 0008 0000 0008 0001 000E 0000 0001 0014 0001 000B 0001 0001 000A 0001 0001 000B")
-  val errors: Nat =check(b,m,11)
+  val errors=check(b,m,11)
   val ()=ot_fixture_put16(b,10,7)
   val invalid=reject(b) val ()=buf_free(b)
 in errors+invalid end
 implement reverse_pass_cache() = let
   val mb=ligation_test_metadata_bytes() val m=ligation_test_metadata(mb)
-  val errors: Nat =priority(m)+extension(m)
+  val errors=priority(m)+extension(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(mb)
 in errors end

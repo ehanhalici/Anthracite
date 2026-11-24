@@ -16,6 +16,6 @@ fun check(m: !GlyphMetadata,quota: int): Nat = let var errors: Nat=0 and remaini
 in (errors+test_miss(ok)) end
 implement substitution_engine_rollback() = let
   val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =check(m,4096)+check(m,24)
+  val errors=check(m,4096)+check(m,24)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

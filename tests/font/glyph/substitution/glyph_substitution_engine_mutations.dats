@@ -28,6 +28,6 @@ fun ligature(m: !GlyphMetadata): Nat = let var errors: Nat=0
 in (errors+test_miss(ok)) end
 implement substitution_engine_mutations() = let
   val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =multiple(m)+ligature(m)
+  val errors=multiple(m)+ligature(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

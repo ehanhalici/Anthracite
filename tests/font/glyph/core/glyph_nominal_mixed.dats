@@ -34,7 +34,7 @@ in if ok then 0 else 1 end
 implement nominal_test_mixed(face,db) = let
   val b=nominal_test_bytes("ıi̇ğشَّبَ") val text=nominal_test_decode(b) val run=nominal_test_run(face,db,text)
   val expected=ot_fixture_words("0131 0000 0002 0000 0069 0002 0003 0002 0307 0003 0005 0002 011F 0005 0007 0005 0634 0007 0009 0007 0651 0009 000B 0007 064E 000B 000D 0007 0628 000D 000F 000D 064E 000F 0011 000D")
-  val errors: Nat =rows(9,face,run,expected,0,0)
+  val errors=rows(9,face,run,expected,0,0)
   val meta=glyph_run_meta(run)
   val ok=ieq(meta.font,3) andalso ieq(meta.used,9) andalso ieq(meta.live,9) andalso ieq(meta.sourceLength,17)
     andalso ieq(meta.head,0) andalso ieq(meta.tail,8)

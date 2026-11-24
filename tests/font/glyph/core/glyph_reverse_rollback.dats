@@ -25,7 +25,7 @@ in (errors+test_miss(wrong andalso ieq(visited,0) andalso ieq(matches,0))) end
 implement reverse_pass_rollback() = let
   val mb=ligation_test_metadata_bytes() val m=ligation_test_metadata(mb)
   val b=reverse_pass_table() val t=reverse_pass_parse(b)
-  val errors: Nat =budget(b,t,m)+domain(b,t,m)
+  val errors=budget(b,t,m)+domain(b,t,m)
   val ()=ot_reverse_lookup_dispose(t) and ()=buf_free(b)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(mb)
 in errors end

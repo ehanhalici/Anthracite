@@ -10,7 +10,7 @@ fun applied(category: !PropertyMap(6),ignored: !PropertyMap(8)): Nat = let
   val b=table() val g=substitution_engine_parse(b) val m=unicode_glyph_test_metadata(b)
   var errors: Nat=0 val source=glyph_run_substitute(unicode_glyph_test_run(category,ignored,errors))
   val r=substitution_engine_take(glyph_substitution_lookup(b,g,m,source,0,@{selection= @{kind=GlyphAll(),mask=0u},alternate=1}),6,errors)
-  val errors: Nat =(errors+(rows(8,r,0,0)))
+  val errors=(errors+(rows(8,r,0,0)))
   val ()=glyph_run_dispose(r) and ()=glyph_metadata_dispose(m) and ()=ot_substitution_graph_dispose(g) and ()=buf_free(b)
 in errors end
 fun unprepared(): Nat = let
@@ -31,7 +31,7 @@ fun ligature(category: !PropertyMap(6),ignored: !PropertyMap(8)): Nat = let
   val ok=kind andalso not(row.core.ignorable) andalso glyph_metadata_run_ready(m,glyph_run_meta(r))
   val ()=glyph_run_dispose(r) and ()=bufn_free(nodes) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in (errors+test_miss(ok)) end
-fun kind_code(kind: GdefGlyphKind): Nat = case+ kind of | GlyphUnclassified() => 0 | GlyphBase() => 1
+fun kind_code(kind: GdefGlyphKind): int = case+ kind of | GlyphUnclassified() => 0 | GlyphBase() => 1
   | GlyphLigature() => 2 | GlyphMark() => 3 | GlyphComponent() => 4
 fun expanded(r: !GlyphRun(1),node: int,expected: GdefGlyphKind,ignored: bool): bool = let
   val row=glyph_run_query(r,node)

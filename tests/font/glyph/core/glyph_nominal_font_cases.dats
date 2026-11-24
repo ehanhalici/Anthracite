@@ -19,12 +19,12 @@ staload "font/opentype/shape/ot_shape_contracts.sats"
 fun note(face: !SfntFace,db: !UnicodeDb): Nat = if ieq(c_argc(),6) then nominal_test_file(face,db,c_argv(5)) else 0
 fun latin(path: string,db: !UnicodeDb): Nat = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(face) => let
-    val errors: Nat =nominal_test_mixed(face,db)+nominal_test_malformed(face,db)+nominal_test_stress(face,db)+note(face,db)
+    val errors=nominal_test_mixed(face,db)+nominal_test_malformed(face,db)+nominal_test_stress(face,db)+note(face,db)
     val ()=sfnt_dispose(face)
   in errors end
 fun arabic(path: string,db: !UnicodeDb,joining: !PropertyMap(3)): Nat = case+ sfnt_open(path) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(face) => let
-    val errors: Nat =nominal_test_mixed(face,db)+nominal_test_malformed(face,db)+nominal_test_stress(face,db)+note(face,db)
+    val errors=nominal_test_mixed(face,db)+nominal_test_malformed(face,db)+nominal_test_stress(face,db)+note(face,db)
     val ccmp=nominal_test_arabic(face,db,joining)
     val scheduled=shape_test_font(face,db,joining)
     val ()=sfnt_dispose(face)
@@ -34,11 +34,11 @@ fun arabic(path: string,db: !UnicodeDb,joining: !PropertyMap(3)): Nat = case+ sf
 fun joining(latin_path: string,arabic_path: string,db: !UnicodeDb,path: string): Nat =
   case+ property_load(path,JoiningProperty()) of
   | ~PropertyRejected(e) => 1 | ~PropertyLoaded(map) => let
-    val errors: Nat =latin(latin_path,db)+arabic(arabic_path,db,map)
+    val errors=latin(latin_path,db)+arabic(arabic_path,db,map)
     val ()=property_dispose(map)
   in errors end
 implement nominal_test_fonts(latin,arabic,unicode,joining_path) = case+ unicode_load(unicode) of
   | ~UnicodeDataError() => 1 | ~UnicodeLoaded(db) => let
-    val errors: Nat =joining(latin,arabic,db,joining_path)
+    val errors=joining(latin,arabic,db,joining_path)
     val ()=unicode_dispose(db)
   in errors end

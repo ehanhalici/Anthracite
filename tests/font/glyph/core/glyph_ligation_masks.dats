@@ -48,10 +48,10 @@ in (errors+test_miss(ok)) end
 implement ligation_test_masks() = let
   val b=ligation_test_table(10,11,14) and bytes=ligation_test_metadata_bytes()
   val m=ligation_test_metadata(bytes)
-  val errors: Nat =masks(b,m)
+  val errors=masks(b,m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(bytes)
-  val missing=case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
-    | ~GlyphMetadataAccepted(m) => let val errors: Nat =rejected(b,m) val ()=glyph_metadata_dispose(m) in errors end
-    | ~GlyphMetadataRejected(e) => 1
+  val missing=(case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
+    | ~GlyphMetadataAccepted(m) => let val errors=rejected(b,m) val ()=glyph_metadata_dispose(m) in errors end
+    | ~GlyphMetadataRejected(e) => 1): Nat
   val ()=buf_free(b)
-in (errors+(missing)) end
+in errors+missing end

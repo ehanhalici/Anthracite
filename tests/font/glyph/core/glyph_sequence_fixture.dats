@@ -51,8 +51,8 @@ implement seq_test_core_cluster(run,node,glyph,source,cluster) = let val v=glyph
 in if ok then 0 else 1 end
 implement seq_test_core(run,node,glyph,source) = seq_test_core_cluster(run,node,glyph,source,source)
 fun list{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,previous: int,i: int,acc: Nat): Nat =
-  if left = 0 then (acc+let val meta=glyph_run_meta(run) in
-    if ieq(node,~1) andalso ieq(meta.tail,previous) then 0 else 1 end) else let
+  if left = 0 then acc+(let val meta=glyph_run_meta(run) in
+    test_miss(ieq(node,~1) andalso ieq(meta.tail,previous)) end) else let
     val v=glyph_run_query(run,node)
     val found=case+ v.kind of | GlyphPresent() => true | GlyphMissing() => false
     val ok=found andalso ieq(v.core.glyph,ot_fixture_read16(expected,imul(i,2))) andalso ieq(v.links.previous,previous)
@@ -60,6 +60,6 @@ fun list{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),expected: !Buf,node: int,p
 implement seq_test_list(run,s) = let val expected=ot_fixture_words(s)
   val count=idiv(isub(buf_len(expected),8),2) and meta=glyph_run_meta(run)
   val list_n=airlock_int(count)
-  val errors: Nat =(if list_n >= 0 then list(list_n,run,expected,meta.head,~1,0,0) else 1): int
+  val errors=(if list_n >= 0 then list(list_n,run,expected,meta.head,~1,0,0) else 1): Nat
   val ()=buf_free(expected)
 in (errors+test_miss(ieq(meta.live,count))) end

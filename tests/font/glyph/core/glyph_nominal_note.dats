@@ -40,6 +40,6 @@ implement nominal_test_file(face,db,path) = case+ text_file_read(path) of
   | ~TextFileError(code) => let val ()=println!("event=glyph_nominal_note io_status=",code) in 1 end
   | ~TextFile(b) => let
     val text=nominal_test_decode(b)
-    val errors: Nat =inspect(face,db,text,buf_len(b))
+    val errors=inspect(face,db,text,buf_len(b))
     val ()=scalar_dispose(text) and ()=buf_free(b)
   in errors end

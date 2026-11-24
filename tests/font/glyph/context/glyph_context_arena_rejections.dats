@@ -25,7 +25,7 @@ fun reference(arena: &GlyphContextArena >> GlyphContextArena): Nat = let var err
   val ()=glyph_run_dispose(r)
 in (errors+test_miss(linked andalso rejected(bad.status) andalso rejected(insert.status) andalso rejected(cycle.status))) end
 implement context_arena_rejections() = let var arena: GlyphContextArena=glyph_context_arena_make(2)
-  val errors: Nat =append(arena)+reference(arena)
+  val errors=append(arena)+reference(arena)
   val ()=glyph_context_arena_reset(arena)
   var remaining: int=1
   val first=glyph_context_arena_append(arena,9,remaining)

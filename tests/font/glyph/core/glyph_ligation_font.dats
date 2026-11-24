@@ -48,23 +48,23 @@ fun row(b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,o: !Buf,at: int): 
   val child=ot_lookup_span(b,h,ot_fixture_read16(o,at))
 in case+ child.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() =>
   (case+ ot_ligation_lookup_parse(b,child.span,glyphs) of | ~LigationLookupRejected(e) => 1
-  | ~LigationLookupAccepted(t) => let val errors: Nat =applied(b,t,m,glyphs,o,at) val ()=ot_ligation_lookup_dispose(t) in errors end) end
+  | ~LigationLookupAccepted(t) => let val errors=applied(b,t,m,glyphs,o,at) val ()=ot_ligation_lookup_dispose(t) in errors end) end
 fun rows{n:nat} .<n>. (left: int(n),b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,o: !Buf,at: int,acc: Nat): Nat =
-  if left = 0 then acc else let val errors: Nat =row(b,h,m,glyphs,o,at) val count=ot_fixture_read16(o, (at+4))
+  if left = 0 then acc else let val errors=row(b,h,m,glyphs,o,at) val count=ot_fixture_read16(o, (at+4))
   in rows(left-1,b,h,m,glyphs,o, (at+(6+imul(count,2))), (acc+errors)) end
 fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_table(b,info.tables,TableGdef()) of
   | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}} | ~HasSfntTable(s) => @{kind=ChildPresent(),span=s}
 fun checked(b: !Buf,info: SfntInfo,h: OtLayoutInfo,s: string): Nat = case+ glyph_metadata_parse(b,gdef(b,info),3,info.glyphs) of
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(m) => let val o=ot_fixture_words(s)
     val rows_n=airlock_int(ot_fixture_read16(o,0))
-    val errors: Nat =(if rows_n >= 0 then rows(rows_n,b,h,m,info.glyphs,o,2,0) else 1): int
+    val errors=(if rows_n >= 0 then rows(rows_n,b,h,m,info.glyphs,o,2,0) else 1): Nat
     val ()=buf_free(o) and ()=glyph_metadata_dispose(m)
   in errors end
 fun face(f: !SfntFace,s: string): Nat = let val+ SfntFace(b,info)=f in case+ sfnt_table(b,info.tables,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(span) => case+ ot_layout_header_parse(b,span) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) => checked(b,info,h,s) end
 fun font(path: string,s: string): Nat = case+ sfnt_open(path) of | ~RejectedSfnt(e) => 1
-  | ~LoadedSfnt(f) => let val errors: Nat =face(f,s) val ()=sfnt_dispose(f) in errors end
+  | ~LoadedSfnt(f) => let val errors=face(f,s) val ()=sfnt_dispose(f) in errors end
 implement ligation_test_fonts(latin,arabic) = 
   font(latin,"0003 0006 0CB6 0002 0C9A 0C49 0007 0CB4 0002 0C9A 0C43 0008 0BE3 0002 0049 004F")
     +font(arabic,"0004 0005 0175 0002 0174 017E 000D 0131 0002 006B 012F 0027 00ED 0005 0008 0046 0044 0176 0051 0028 00EE 0003 0046 0044 0051")

@@ -44,6 +44,6 @@ fun nested(m: !GlyphMetadata): Nat = let
   val ()=bufn_free(nodes) and ()=buf_free(b) and ()=glyph_run_dispose(run)
 in (errors+test_miss(ok)) end
 implement ligation_test_associations() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =pair(m,0,0,2)+pair(m,1,0,3)+pair(m,1,4,2)+nested(m)
+  val errors=pair(m,0,0,2)+pair(m,1,0,3)+pair(m,1,4,2)+nested(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

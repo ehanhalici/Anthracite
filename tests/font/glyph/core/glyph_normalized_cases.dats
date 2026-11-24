@@ -28,14 +28,15 @@ fun rows{n:nat} .<n>. (left: int(n),r: !GlyphRun(0),oracle: !Buf,i: int,acc: Nat
   in rows(left-1,r,oracle, (i+1), (acc+test_miss(ok))) end
 fun normalized(face: !SfntFace,db: !UnicodeDb,data: !NormalizationData,source: string,want: string,limit: int): Nat = let
   val b=nominal_test_bytes(source) val text=nominal_test_decode(b)
-  val errors: Nat=case+ normalization_apply(data,text,NFC()) of | ~CannotNormalize(e) => 1
+  val errors=(case+ normalization_apply(data,text,NFC()) of | ~CannotNormalize(e) => 1
     | ~NormalizedText(view) => let
       val r=nominal_test_run(face,db,view) and oracle=ot_fixture_words(want)
       val count=idiv(isub(buf_len(oracle),8),8) and meta=glyph_run_meta(r)
       val rows_n=airlock_int(count)
-      val e: int=(if rows_n >= 0 then rows(rows_n,r,oracle,0,0) else 1+test_miss(ieq(meta.live,count) andalso ieq(meta.sourceLength,limit)))
+      val listed=(if rows_n >= 0 then rows(rows_n,r,oracle,0,0) else 1): Nat
+      val e=listed+test_miss(ieq(meta.live,count) andalso ieq(meta.sourceLength,limit))
       val ()=glyph_run_dispose(r) and ()=buf_free(oracle) and ()=scalar_dispose(view)
-    in e end
+    in e end): Nat
   val ()=scalar_dispose(text) and ()=buf_free(b)
 in errors end
 fun face(path: string,db: !UnicodeDb,data: !NormalizationData): Nat = case+ sfnt_open(path) of

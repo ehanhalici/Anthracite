@@ -22,7 +22,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
-fun status_code(s: GlyphPassStatus): Nat = case+ s of
+fun status_code(s: GlyphPassStatus): int = case+ s of
   | GlyphPassApplied() => 0 | GlyphPassDomain() => 1 | GlyphPassReference() => 2 | GlyphPassCapacity() => 3
 fun rejected(result: GlyphPassResult(1),expected: int,live: int,used: int): Nat = let
   val+ ~GlyphPassResult(run,status,visited,matches)=result
@@ -67,7 +67,7 @@ fun single_association(b: !Buf,m: !GlyphMetadata): Nat = let var errors: Nat=0
 in errors end
 implement seq_test_rejections() = let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
-  val errors: Nat =foreign(b,t)+associated(b,t,m)
+  val errors=foreign(b,t)+associated(b,t,m)
   val ()=ot_sequence_lookup_dispose(t)
   val retained=single_association(b,m)
   val ()=glyph_metadata_dispose(m)

@@ -18,7 +18,7 @@ in (errors+test_miss(ok)) end
 implement reverse_pass_basic() = let
   val mb=ligation_test_metadata_bytes() val m=ligation_test_metadata(mb)
   val b=reverse_pass_table() val t=reverse_pass_parse(b)
-  val errors: Nat =cascade(b,t,m)+empty(b,t,m)
+  val errors=cascade(b,t,m)+empty(b,t,m)
   val ()=ot_reverse_lookup_dispose(t) and ()=buf_free(b)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(mb)
 in errors end

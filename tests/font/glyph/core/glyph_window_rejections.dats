@@ -27,16 +27,16 @@ fun malformed(b: !Buf,p: !OtContextProgram(1),w: !GlyphContextWindow): Nat = let
     andalso ieq(glyph_window_node(w,input,0),~1)
 in if ok then 0 else 1 end
 fun spans(): Nat = let val b=context_fixture(PlainCoverage())
-  val errors: Nat=case+ ot_context_parse(b,ot_fixture_span(b),128,3,OtSubstitution(),ContextPlain()) of
+  val errors=(case+ ot_context_parse(b,ot_fixture_span(b),128,3,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
       val w=window_test_make(@{back=0,input=2,look=0})
       val e=malformed(b,p,w)
       val ()=glyph_window_dispose(w) and ()=ot_context_dispose(p)
-    in e end
+    in e end): Nat
   val ()=buf_free(b)
 in errors end
 implement window_test_rejections() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =capacity(b,m)+spans()+allocation(@{back=0,input=0,look=0})
+  val errors=capacity(b,m)+spans()+allocation(@{back=0,input=0,look=0})
     +allocation(@{back=SIGNED_INT_MAX_VALUE,input=SIGNED_INT_MAX_VALUE,look=SIGNED_INT_MAX_VALUE})
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

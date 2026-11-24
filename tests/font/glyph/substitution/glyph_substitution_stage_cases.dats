@@ -45,6 +45,6 @@ fun empty(m: !GlyphMetadata): Nat = let
   val ()=glyph_run_dispose(r) and ()=glyph_substitution_stage_dispose(stage) and ()=buf_free(b)
 in (errors+test_miss(ok)) end
 implement substitution_stage_cases() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =basic(m)+rollback(m)+quota(m)+empty(m)
+  val errors=basic(m)+rollback(m)+quota(m)+empty(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

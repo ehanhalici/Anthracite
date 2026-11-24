@@ -47,12 +47,12 @@ fun direct(m: !GlyphMetadata): Nat = let
 in first+identity+invalid end
 fun extended(m: !GlyphMetadata): Nat = let
   val b=ot_fixture_words("0007 0008 0002 000A 002A 0001 0004 0000 0008 0001 0008 0001 000E 0001 0001 000A 0001 0004 000E 0002 000B 0001 0004 0000 0008 0001 0008 0001 000E 0001 0001 000A 0001 0004 000F 0002 000B")
-  val errors: Nat =checked(b,m,14,1)
+  val errors=checked(b,m,14,1)
   val ()=ot_fixture_put16(b,44,1)
   val invalid=rejected(b)
   val ()=buf_free(b)
 in errors+invalid end
 implement ligation_test_cache() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =direct(m)+extended(m)
+  val errors=direct(m)+extended(m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

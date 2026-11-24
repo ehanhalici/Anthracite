@@ -5,7 +5,7 @@ fun invalid(first: string,second: string,third: string): Nat = let
   val m=position_test_metadata(b)
   val error: int=case+ ot_layout_parse(b,position_test_span(b),OtPositioning(),glyph_metadata_capabilities(m)) of
     | ~LayoutRejected(e) => 0 | ~LayoutAccepted(t) => let
-      val result: Nat =ot_position_graph_parse(b,t,3,128) val ()=ot_layout_dispose(t)
+      val result=ot_position_graph_parse(b,t,3,128) val ()=ot_layout_dispose(t)
     in case+ result of | ~PositionGraphRejected(e) => 0 | ~PositionGraphAccepted(g) => let val ()=ot_position_graph_dispose(g) in 1 end end
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in error end

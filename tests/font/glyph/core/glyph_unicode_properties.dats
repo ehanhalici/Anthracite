@@ -1,8 +1,8 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
 #include "support/test_errors.hats"
-fun kind_code_of(k: GdefGlyphKind): Nat = case+ k of | GlyphBase() => 1 | GlyphMark() => 2
+fun kind_code_of(k: GdefGlyphKind): int = case+ k of | GlyphBase() => 1 | GlyphMark() => 2
   | GlyphLigature() => 3 | GlyphUnclassified() => 0 | GlyphComponent() => 4
-fun expected_of(index: int): Nat = if ieq(index,1) orelse ieq(index,7) then 2 else 1
+fun expected_of(index: int): int = if ieq(index,1) orelse ieq(index,7) then 2 else 1
 fun rows{n:nat} .<n>. (left: int(n),b: !Buf,m: !GlyphMetadata,r: !GlyphRun(0),index: int,errors: Nat): Nat =
   if left = 0 then errors else let val row=glyph_run_query(r,index) val p=glyph_metadata_core_property(m,row.core)
     val expected=expected_of(index) val control=ige(index,4) andalso ile(index,6)
@@ -21,7 +21,7 @@ fun priority(category: !PropertyMap(6),ignored: !PropertyMap(8)): Nat = let
 in (errors+test_miss(ok)) end
 implement unicode_glyph_test_properties(category,ignored) = let val b=buf_make(1) val m=unicode_glyph_test_metadata(b)
   var errors: Nat=0 val r=unicode_glyph_test_run(category,ignored,errors)
-  val errors: Nat =(errors+(rows(8,b,m,r,0,0))) val ready=glyph_metadata_run_ready(m,glyph_run_meta(r))
+  val errors=(errors+(rows(8,b,m,r,0,0))) val ready=glyph_metadata_run_ready(m,glyph_run_meta(r))
   val classes=glyph_metadata_has_classes(m)
   val ()=glyph_run_dispose(r) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in (errors+((priority(category,ignored)+test_miss(ready andalso classes)))) end

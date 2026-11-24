@@ -51,14 +51,14 @@ fun bad_set(): Nat = let
 in errors end
 fun absent(): Nat = let
   val b=lookup_test_fixture(2)
-  val errors: Nat=case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
+  val errors=(case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
     | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(metadata) => let
       val table=lookup_test_table(b,128)
       var e: int=0
       val run=lookup_test_reject(glyph_pass_lookup(b,table,metadata,pass_test_run(6),@{kind=GlyphAll(),mask=0u}),GlyphPassReference(),e)
       val extra=lookup_test_glyphs(run,"000A 000B 000C 000D 000E 000F")
       val ()=glyph_run_dispose(run) and ()=ot_single_lookup_dispose(table) and ()=glyph_metadata_dispose(metadata)
-    in e+extra end
+    in e+extra end): Nat
   val ()=buf_free(b)
 in errors end
 implement lookup_test_references() = mismatch(4,128,128)+mismatch(3,129,128)+mismatch(3,128,129)+bad_set()+absent()

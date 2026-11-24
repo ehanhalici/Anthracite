@@ -29,13 +29,13 @@ staload "data_font/opentype/layout/ot_layout_lookups.sats"
 fun multiple(b: !Buf,s: OtSpan,m: !GlyphMetadata,glyphs: int,input: int,oracle: !Buf,at: int,count: int): Nat =
   case+ ot_sequence_lookup_parse(b,s,glyphs,GsubMultiple()) of
   | ~SequenceLookupRejected(e) => 1 | ~SequenceLookupAccepted(t) => let
-    val errors: Nat =seq_font_multiple(b,t,m,glyphs,input,oracle,at,count)
+    val errors=seq_font_multiple(b,t,m,glyphs,input,oracle,at,count)
     val ()=ot_sequence_lookup_dispose(t)
   in errors end
 fun alternate(b: !Buf,s: OtSpan,m: !GlyphMetadata,glyphs: int,input: int,oracle: !Buf,at: int,count: int): Nat =
   case+ ot_sequence_lookup_parse(b,s,glyphs,GsubAlternate()) of
   | ~SequenceLookupRejected(e) => 1 | ~SequenceLookupAccepted(t) => let
-    val errors: Nat =seq_font_alternate(b,t,m,glyphs,input,oracle,at,count)
+    val errors=seq_font_alternate(b,t,m,glyphs,input,oracle,at,count)
     val ()=ot_sequence_lookup_dispose(t)
   in errors end
 fun row(b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,oracle: !Buf,at: int): Nat = let
@@ -46,12 +46,12 @@ in case+ child.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresen
   | 2 => multiple(b,child.span,m,glyphs,input,oracle, (at+8),count)
   | 3 => alternate(b,child.span,m,glyphs,input,oracle, (at+8),count) | _ => 1) end
 fun rows{n:nat} .<n>. (left: int(n),b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,oracle: !Buf,at: int,acc: Nat): Nat =
-  if left = 0 then acc else let val errors: Nat =row(b,h,m,glyphs,oracle,at)
+  if left = 0 then acc else let val errors=row(b,h,m,glyphs,oracle,at)
     val count=ot_fixture_read16(oracle, (at+6))
   in rows(left-1,b,h,m,glyphs,oracle, (at+(8+imul(count,2))), (acc+errors)) end
 fun reference(b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int): Nat = let
   val oracle=ot_fixture_words("0007 0003 0001 008C 0002 00A0 0084 0002 000F 0266 0002 000E 0141 0002 0010 02EA 0002 003C 0137 0002 0017 000E 0001 0013 0002 0018 000E 0001 0010 0002 0019 0008 0001 0009 0002 001C 02D9 0001 0030")
-  val errors: Nat =rows(7,b,h,m,glyphs,oracle,2,0)
+  val errors=rows(7,b,h,m,glyphs,oracle,2,0)
   val ()=buf_free(oracle)
 in errors end
 fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_table(b,info.tables,TableGdef()) of
@@ -60,11 +60,11 @@ fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_table(b,info.tables,Table
 fun metadata(b: !Buf,info: SfntInfo,h: OtLayoutInfo): Nat =
   case+ glyph_metadata_parse(b,gdef(b,info),3,info.glyphs) of
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(m) => let
-    val errors: Nat =reference(b,h,m,info.glyphs) val ()=glyph_metadata_dispose(m)
+    val errors=reference(b,h,m,info.glyphs) val ()=glyph_metadata_dispose(m)
   in errors end
 fun face(face: !SfntFace): Nat = let val+ SfntFace(b,info)=face in
   case+ sfnt_table(b,info.tables,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_header_parse(b,s) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) => metadata(b,info,h) end
 implement seq_test_fonts(path) = case+ sfnt_open(path) of
-  | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let val errors: Nat =face(f) val ()=sfnt_dispose(f) in errors end
+  | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let val errors=face(f) val ()=sfnt_dispose(f) in errors end

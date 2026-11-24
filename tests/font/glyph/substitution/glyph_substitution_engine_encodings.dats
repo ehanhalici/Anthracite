@@ -24,7 +24,7 @@ fun check(which: ContextFixture,m: !GlyphMetadata): Nat = let
 in (errors+test_miss(ok)) end
 implement substitution_engine_encodings() = let
   val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =check(PlainGlyph(),m)+check(PlainClass(),m)+check(PlainCoverage(),m)
+  val errors=check(PlainGlyph(),m)+check(PlainClass(),m)+check(PlainCoverage(),m)
     +check(ChainGlyph(),m)+check(ChainClass(),m)+check(ChainCoverage(),m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end

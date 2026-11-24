@@ -27,9 +27,9 @@ fun check(b: !Buf,m: !GlyphMetadata): Nat = case+ ot_single_lookup_parse(b,ot_fi
   in (errors+test_miss(ok)) end
 implement lookup_test_capacity() = let
   val b=pass_test_large_lookup()
-  val errors: Nat=case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
+  val errors=(case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
     | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(m) => let
       val e=check(b,m) val ()=glyph_metadata_dispose(m)
-    in e end
+    in e end): Nat
   val ()=buf_free(b)
 in errors end

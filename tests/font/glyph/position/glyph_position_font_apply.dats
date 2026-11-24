@@ -30,7 +30,7 @@ staload "font/glyph/core/glyph_nominal_contracts.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
-fun signed(raw: int): Nat = if ige(raw,WORD16_SIGN_BIT) then isub(raw,WORD16_MODULUS) else raw
+fun signed(raw: int): int = if ige(raw,WORD16_SIGN_BIT) then isub(raw,WORD16_MODULUS) else raw
 fun check(p: !GlyphPositioned(1),words: string): Nat = let
   val oracle=ot_fixture_words(words)
   val e=position_test_values(p,0,ot_fixture_read16(oracle,0),0,0,0)
@@ -65,12 +65,12 @@ fun example(path: PositionTestPath,face: !SfntFace,db: !UnicodeDb,joining: !Prop
   val run=nominal_test_arabic_run(face,db,text,joining,errors)
   val p=adjust(path,b,info,m,position_font_initialized(face,glyph_run_position(run),ppem),errors)
   val p=position_test_frozen(glyph_position_finish(p,PositionRTL()),errors)
-  val errors: Nat =(errors+(check(p,oracle))) val ()=glyph_position_dispose(p)
+  val errors=(errors+(check(p,oracle))) val ()=glyph_position_dispose(p)
 in errors end
 implement position_font_apply(face,db,joining,ppem,oracle) = let
   val+ SfntFace(b,info)=face val m=nominal_test_metadata(b,info)
   val source=nominal_test_bytes("بَب") val text=nominal_test_decode(source)
-  val errors: Nat =example(PositionPrimitives(),face,db,joining,text,m,ppem,oracle)
+  val errors=example(PositionPrimitives(),face,db,joining,text,m,ppem,oracle)
     +example(PositionStage(),face,db,joining,text,m,ppem,oracle)
     +example(PositionSchedule(),face,db,joining,text,m,ppem,oracle)
   val ()=glyph_metadata_dispose(m) and ()=scalar_dispose(text) and ()=buf_free(source)

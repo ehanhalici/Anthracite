@@ -14,14 +14,14 @@ fun selected(b: !Buf,p: !OtContextProgram(1),mb: !Buf,m: !GlyphMetadata,r: !Glyp
   val w=window_test_make(ot_context_limits(b,p))
   val o: GlyphWindowSelection= @{flags=ligation_test_flags(0),set=0,selection= @{kind=GlyphMasked(),mask=1u}}
   val span=window_test_gather(mb,m,r,o,2,w,remaining)
-  val result: Nat =glyph_window_match(b,p,w,span)
+  val result=glyph_window_match(b,p,w,span)
   val ok=glyph_window_status_valid(span.status) andalso result.matched andalso ieq(result.inputCount,expected)
   val ()=glyph_window_dispose(w)
 in if ok then 0 else 1 end
 fun parse(b: !Buf,mb: !Buf,m: !GlyphMetadata,r: !GlyphRun(1),mode: OtContextMode,expected: int): Nat =
   case+ ot_context_parse(b,ot_fixture_span(b),128,3,OtSubstitution(),mode) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
-    val errors: Nat =selected(b,p,mb,m,r,expected) val ()=ot_context_dispose(p)
+    val errors=selected(b,p,mb,m,r,expected) val ()=ot_context_dispose(p)
   in errors end
 fun surroundings(mb: !Buf,m: !GlyphMetadata): Nat = let
   var errors: Nat=0
@@ -43,6 +43,6 @@ fun shorter(mb: !Buf,m: !GlyphMetadata): Nat = let
   val ()=buf_free(look) and ()=glyph_run_dispose(r)
 in (errors+((e+next))) end
 implement window_test_masks() = let val b=ligation_test_metadata_bytes() val m=ligation_test_metadata(b)
-  val errors: Nat =surroundings(b,m)+shorter(b,m)
+  val errors=surroundings(b,m)+shorter(b,m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors end
