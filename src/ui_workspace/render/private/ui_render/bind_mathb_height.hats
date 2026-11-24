@@ -112,7 +112,7 @@ fun prepare_layout_geometry{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),c
   else let
     val ()=visual_layout_prepare(f,r,d,colw,viewmode)
     val is_read = (if is_view_read(viewmode) then 1 else 0)
-  in doc_layout_mode(d,lh,is_read,colw) end
+  in doc_layout_clocked(rend_clock(r),d,lh,is_read,colw) end
 fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (d: !DocOf(nD1, tD1),index: !BufN(c),i: int(i),w: int(w),lh: int): void =
   if i >= w then () else let
     val node=bufn_get32(index,i)

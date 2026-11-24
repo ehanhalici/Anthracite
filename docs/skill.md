@@ -159,7 +159,12 @@ anahtarları `workers_set_wrap/_search` ile her an değişir (testler `setenv` y
 `ANTHRACITE_ARENA*` (`kernel/arena.dats`) `main`den önce okunduğu için kapsam dışıdır.
 Saat `ingress_now` ile `Instant` (nat ns, `foundation/instant.sats`) olarak okunur;
 çekirdek saati okumaz: olayın/karenin `Instant`'ını alır, zaman bütçeli döngüleri
-(arka plan sarma, embed işi) ise kabuğun verdiği `Clock` zaman kaynağıyla ölçer. Tek
+(arka plan sarma, embed işi) ise kabuğun verdiği `Clock` zaman kaynağıyla ölçer. Profil
+evre sayaçları da böyledir: `main.dats` `rend_set_clock(r, ingress_clock(pf | ))` ile `Rend`'e
+saati verir; render, font ve layout evreleri `performance_mark(clock)` / `performance_mark_end`
+ile `Rend`'in saatiyle ölçer (profil kapalıyken saat çağrılmaz; `Rend`'in saati yoksa 0 okunur,
+evre ölçülmez). Kalan ham sayaç: `performance_now_ns` yalnız `ast_reparse_v2` evresinde
+(belge saati taşımaz). Tek
 örnek kilidi `InstanceLock` (sahip pid'i `Option_vt(Nat)`), fontconfig `FontPathRead`
 döner.
 Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_path.sats`,

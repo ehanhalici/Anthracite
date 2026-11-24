@@ -75,9 +75,9 @@ fun drain_batch {batch:nat} .<batch>. (pf: !Ingress |
   end
 
 fun drain(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend): Repaint = let
-  val t0 = performance_now_ns()
+  val t0 = performance_mark(rend_clock(r))
   val dirty = drain_batch(pf | EVENT_DRAIN_BATCH_LIMIT, p, a, f, r, RepaintClean())
-  val () = performance_phase_end(PERF_PHASE_EVENT_DISPATCH, t0)
+  val () = performance_mark_end(rend_clock(r), PERF_PHASE_EVENT_DISPATCH, t0)
 in
   dirty
 end
@@ -86,17 +86,17 @@ end
 (* trace: the switch ANTHRACITE_TRACE_FRAMES, read once when the loop starts. *)
 fun frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: bool): void = let
   val started=ingress_now(pf | )
-  val pf0 = performance_now_ns()
+  val pf0 = performance_mark(rend_clock(r))
   var w: int = 0
   var h: int = 0
   val () = platform_dimensions(p, w, h)
   val () = rend_begin(r, w, h)
   val () = app_draw(pf | a, f, r, w, h)
   val () = rend_flush(r)
-  val ps0 = performance_now_ns()
+  val ps0 = performance_mark(rend_clock(r))
   val ()=plat_swap(p)
-  val () = performance_phase_end(PERF_PHASE_PLAT_SWAP, ps0)
-  val () = performance_phase_end(PERF_PHASE_FRAME_TOTAL, pf0)
+  val () = performance_mark_end(rend_clock(r), PERF_PHASE_PLAT_SWAP, ps0)
+  val () = performance_mark_end(rend_clock(r), PERF_PHASE_FRAME_TOTAL, pf0)
 in
   frame_trace(trace, started, ingress_now(pf | ))
 end

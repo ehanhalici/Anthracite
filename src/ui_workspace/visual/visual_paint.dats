@@ -80,40 +80,40 @@ fun paint{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,a
   colx: int,oy: int,scroll: int,lh: int,ph: int,c: uint,scratch: &Buf >> _): [r:nat] int(r) =
   paint_rule(f,r,d,rows,a,b,operation,None(),colx,oy,scroll,lh,ph,c,scratch)
 implement visual_draw_slice(f,r,d,a,b,colx,oy,scroll,lh,ph,c,scratch) = let
-  val t0 = performance_now_ns()
+  val t0 = performance_mark(rend_clock(r))
   val state=doc_visual_take(d)
   val width=case+ state of | None_vt() => 0 | Some_vt(rows) =>
     paint(f,r,d,rows,a,b,PaintGlyphs(@{start=a,finish=b}),colx,oy,scroll,lh,ph,c,scratch)
   val ()=doc_visual_put(d,state)
-  val () = performance_phase_end(PERF_PHASE_VISUAL_PAINT, t0)
+  val () = performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0)
 in width end
 implement visual_draw_selection(f,r,d,colx,oy,scroll,lh,scratch) = let
-  val t0 = performance_now_ns()
+  val t0 = performance_mark(rend_clock(r))
   val state=doc_visual_take(d)
   val a=imin(doc_caret(d),doc_anchor(d)) val b=imax(doc_caret(d),doc_anchor(d))
   val ()=case+ state of | None_vt() => () | Some_vt(rows) => let val+ VisualRows(t,m,l,data,n,key,plans)=rows
     in (* the painted width is not needed: a selection only draws *) seen_int(paint(f,r,d,rows,a,b,PaintSelection(@{start=a,finish=b},0),colx,oy,scroll,key.height,WORD16_MODULUS,col_sel(),scratch)) end
   val ()=doc_visual_put(d,state)
-in performance_phase_end(PERF_PHASE_VISUAL_PAINT, t0) end
+in performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0) end
 implement visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,offset,height,c,scratch) = let
-  val t0 = performance_now_ns()
+  val t0 = performance_mark(rend_clock(r))
   val state=doc_visual_take(d)
   val ()=case+ state of | None_vt() => () | Some_vt(rows) =>
     (* the painted width is not needed: a band only draws *)
     seen_int(paint(f,r,d,rows,a,b,PaintSelection(@{start=a,finish=b},height),colx,iadd(oy,offset),scroll,lh,ph,c,scratch))
   val ()=doc_visual_put(d,state)
-in performance_phase_end(PERF_PHASE_VISUAL_PAINT, t0) end
+in performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0) end
 (* A rule of the given thickness across [a, b), placed in every row it crosses; nothing when on is false. *)
 fun leaf_rule{nD1,tD1:nat}(on: bool,f: !Font,r: !Rend,d: !DocOf(nD1, tD1),a: int,b: int,colx: int,oy: int,scroll: int,lh: int,ph: int,
   rule: VisualRule,thickness: int,c: uint,scratch: &Buf >> _): void =
   if on then let
-    val t0 = performance_now_ns()
+    val t0 = performance_mark(rend_clock(r))
     val state=doc_visual_take(d)
     val ()=case+ state of | None_vt() => () | Some_vt(rows) =>
       (* the painted width is not needed: a rule only draws *)
       seen_int(paint_rule(f,r,d,rows,a,b,PaintSelection(@{start=a,finish=b},thickness),Some(rule),colx,oy,scroll,lh,ph,c,scratch))
     val ()=doc_visual_put(d,state)
-  in performance_phase_end(PERF_PHASE_VISUAL_PAINT, t0) end
+  in performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0) end
   (* no rule for this style: nothing to draw *)
   else ()
 implement visual_leaf_rules(f,r,d,a,b,colx,oy,scroll,lh,ph,style,scratch) = let

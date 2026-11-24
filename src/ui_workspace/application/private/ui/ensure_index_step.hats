@@ -144,21 +144,21 @@ fun draw_pass(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void 
   val ()=case+ a of | @APP(s) => let
     val ()=cache_work_begin(s.cache,s.now,ingress_clock(pf | ))
   in fold@(a) end
-  val t_panes = performance_now_ns()
+  val t_panes = performance_mark(rend_clock(r))
   val () = draw_panes(pf | f, r, a, w, h)
-  val () = performance_phase_end(PERF_PHASE_DRAW_PANES, t_panes)
+  val () = performance_mark_end(rend_clock(r), PERF_PHASE_DRAW_PANES, t_panes)
   val ov = app_overlay_state(a)
-  val t_side = performance_now_ns()
+  val t_side = performance_mark(rend_clock(r))
   val () = if not(is_side_none(ov.side)) then draw_side(pf | f, r, a, h) else ()
-  val () = performance_phase_end(PERF_PHASE_DRAW_SIDEBAR, t_side)
-  val t_over = performance_now_ns()
+  val () = performance_mark_end(rend_clock(r), PERF_PHASE_DRAW_SIDEBAR, t_side)
+  val t_over = performance_mark(rend_clock(r))
   val () = draw_app_hover_overlays(f, r, a, w, h)
   val () = draw_overlay_blur(r, ov, w, h)
   val () = ui_draw_prompt(f, r, a)
   val () = ui_draw_menu(f, r, a)
   val () = draw_vault_select(f, r, a, w, h)
   val () = ui_draw_notice(f, r, a, w, h)
-in performance_phase_end(PERF_PHASE_DRAW_OVERLAYS, t_over) end
+in performance_mark_end(rend_clock(r), PERF_PHASE_DRAW_OVERLAYS, t_over) end
 
 (* What the renderer asked during the pass is answered (render_settle); true when it did ask. *)
 fun app_settle(pf: !Ingress | a: !App): bool = case+ a of
@@ -179,7 +179,7 @@ fun settle_passes{n:nat} .<n>. (pf: !Ingress | left: int(n), f: !Font, r: !Rend,
   else ()
 
 implement app_draw(pf | a, f, r, w, h) = let
-  val t_draw = performance_now_ns()
+  val t_draw = performance_mark(rend_clock(r))
   val ()=case+ a of | @APP(s) => let
     val ()= (s.last_w := w; s.last_h := h)
     (* The frame's time: the flashes expire against it and the panes draw at it. *)
@@ -194,7 +194,7 @@ implement app_draw(pf | a, f, r, w, h) = let
   val ()=draw_pass(pf | f, r, a, w, h)
   val ()=settle_passes(pf | FRAME_SETTLE_PASSES, f, r, a, w, h)
 in
-  performance_phase_end(PERF_PHASE_APP_DRAW, t_draw)
+  performance_mark_end(rend_clock(r), PERF_PHASE_APP_DRAW, t_draw)
 end
 implement app_work_pending(pf | a) = case+ a of | @APP(s) => let
   val pending=cache_work_pending(s.cache)

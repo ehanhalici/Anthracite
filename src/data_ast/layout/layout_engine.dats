@@ -311,7 +311,6 @@ in
 end
 
 implement doc_layout_mode(d, line_height, is_read, colw) = let
-  val t0 = performance_now_ns()
   val lh = if ilt(line_height, 8) then 8 else line_height
   val version = doc_layout_version(d)
   val wrap = doc_wrap_cols(colw)
@@ -319,7 +318,14 @@ implement doc_layout_mode(d, line_height, is_read, colw) = let
   val result: [h:nat] int(h) =
     if doc_layout_cache_match(d, version, key, is_read) then layout_cached(d, lh, is_read, colw, version, key, wrap)
     else layout_rebuild(d, lh, is_read, colw, version, key, wrap)
-  val () = performance_phase_end(PERF_PHASE_DOC_LAYOUT, t0)
+in
+  result
+end
+
+implement doc_layout_clocked(clock, d, line_height, is_read, colw) = let
+  val t0 = performance_mark(clock)
+  val result = doc_layout_mode(d, line_height, is_read, colw)
+  val () = performance_mark_end(clock, PERF_PHASE_DOC_LAYOUT, t0)
 in
   result
 end

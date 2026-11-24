@@ -8,6 +8,7 @@ staload "mem.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "core_runtime/performance.sats"
+staload "foundation/instant.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"
@@ -204,11 +205,26 @@ fun benchmark(f: !Font,r: !Rend,p: !Plat,path: string,root: string,mode: ViewMod
   val ()=doc_free(d)
 in loaded end
 
+(* The benchmark's own time source (it has no Ingress): the monotonic clock as an Instant. *)
+fun bench_clock(): Instant = let
+  val t = mono_ns()
+  val seconds = airlock_int(g0int2int_lint_int(t / 1000000000L))
+  val nanoseconds = airlock_int(g0int2int_lint_int(t mod 1000000000L))
+in
+  if seconds >= 0 then
+    if nanoseconds >= 0 then let
+      val whole: [w:nat] lint(w) = g1int2int_int_lint(seconds) * g1int2int_int_lint(1000000000)
+    in whole + g1int2int_int_lint(nanoseconds) end
+    else 0L
+  else 0L
+end
+
 fun run(): void = let
   val ()=performance_runtime_init()
   val p=plat_open()
 in if not(plat_ok(p)) then let val ()=plat_close(p) in exit(1) end else let
   val r=rend_open()
+  val ()=rend_set_clock(r,bench_clock)
   val f=font_open()
   val ()=font_set_px(f,FONT_SIZE_PIXELS)
   val native=test_font_start(f)

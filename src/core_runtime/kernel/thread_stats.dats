@@ -112,14 +112,22 @@ implement performance_reset() = let val () = clear_rows(0, thread_stats_claimed(
 
 implement performance_now_ns() = if perf_on() then (if thread_is_main() then k_clock_ns() else 0L) else 0L
 
+fun phase_record{p:nat | p < PHASE_SLOTS}(p: int p, t0: lint, now: lint): void = let
+  val elapsed = if now > t0 then now - t0 else 0L
+  val () = k_phase_store(PHASE_TOTAL, p, k_phase_load(PHASE_TOTAL, p) + elapsed)
+  val () = k_phase_store(PHASE_CALLS, p, k_phase_load(PHASE_CALLS, p) + 1L)
+in if elapsed > k_phase_load(PHASE_MAX, p) then k_phase_store(PHASE_MAX, p, elapsed) else () end
+
 implement performance_phase_end(phase, t0) = let val p = airlock_int(phase) in
   if perf_on() then if t0 > 0L then if p >= 0 then if p < PERF_PHASE_COUNT then if p < PHASE_SLOTS then
-    if thread_is_main() then let
-      val now = k_clock_ns()
-      val elapsed = if now > t0 then now - t0 else 0L
-      val () = k_phase_store(PHASE_TOTAL, p, k_phase_load(PHASE_TOTAL, p) + elapsed)
-      val () = k_phase_store(PHASE_CALLS, p, k_phase_load(PHASE_CALLS, p) + 1L)
-    in if elapsed > k_phase_load(PHASE_MAX, p) then k_phase_store(PHASE_MAX, p, elapsed) else () end
+    if thread_is_main() then phase_record(p, t0, k_clock_ns())
+    else () else () else () else () else () else () end
+
+implement performance_mark(clock) = if perf_on() then (if thread_is_main() then (clock() + 0L) else 0L) else 0L
+
+implement performance_mark_end(clock, phase, t0) = let val p = airlock_int(phase) in
+  if perf_on() then if t0 > 0L then if p >= 0 then if p < PERF_PHASE_COUNT then if p < PHASE_SLOTS then
+    if thread_is_main() then phase_record(p, t0, (clock() + 0L))
     else () else () else () else () else () else () end
 
 fun phase_word{t:nat | t < 3}(t: int t, phase: int): ullint = let val p = airlock_int(phase) in

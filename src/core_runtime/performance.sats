@@ -2,6 +2,7 @@
 %{#
 #include "core_runtime/kernel/kernel.cats"
 %}
+staload "foundation/instant.sats"
 (* Optional telemetry, implemented in ATS2 by core_runtime/kernel/thread_stats.dats.
    No ownership or algorithmic decisions depend on it. *)
 fun performance_enable(enabled: int): void = "ext#anth_performance_enable"
@@ -9,6 +10,10 @@ fun performance_reset(): void = "ext#anth_performance_reset"
 fun performance_note(key: int, amount: int): void = "ext#anth_performance_note"
 fun performance_value(key: int): ullint = "ext#anth_performance_value"
 fun performance_now_ns(): lint = "ext#anth_perf_now_ns"
+(* The same pair measured on the time source the shell handed down (foundation/instant.sats):
+   the caller is core code that must not read the clock. Off: no call to the clock, 0. *)
+fun performance_mark(clock: Clock): lint
+fun performance_mark_end(clock: Clock, phase: int, t0: lint): void
 fun performance_phase_end(phase: int, t0: lint): void = "ext#anth_perf_phase_end"
 fun performance_phase_total(phase: int): ullint = "ext#anth_perf_phase_total"
 fun performance_phase_count(phase: int): ullint = "ext#anth_perf_phase_count"

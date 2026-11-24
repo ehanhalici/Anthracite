@@ -9,6 +9,7 @@ staload "airlock.sats"
 staload "os/cstr.sats"
 staload "core_render/gl.sats"
 staload "core_render/render.sats"
+staload "foundation/instant.sats"
 staload "core_runtime/performance.sats"
 
 #define RENDER_BATCH_MAX_VERTICES 4096
@@ -41,6 +42,7 @@ datavtype Rend_ = REND of @{
 , vh= int
 , blur_w= int
 , blur_h= int
+, clock= Clock
 }
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume Rend = Rend_

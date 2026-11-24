@@ -22,6 +22,11 @@ fun gl_init_state(prog: uint): void = let
 in
 end
 
+fun no_clock(): Instant = 0L
+
+implement rend_set_clock(r, clock) = let val+ @REND(s) = r in (s.clock := clock; fold@(r)) end
+implement rend_clock(r) = let val+ @REND(s) = r val c = s.clock in (fold@(r); c) end
+
 fun make_rend(prog: uint, blur_prog: uint, rect_prog: uint, vao: uint, vbo: uint, nbytes: int): Rend =
   REND(@{
     prog= prog, blur_prog= blur_prog, rect_prog= rect_prog, blur_tex= u0(), vao= vao, vbo= vbo
@@ -38,7 +43,7 @@ fun make_rend(prog: uint, blur_prog: uint, rect_prog: uint, vao: uint, vbo: uint
   , rect_loc_params= gl_uloc(rect_prog, "u_params")
   , batch= buf_make(nbytes)
   , clips= buf_make(RENDER_CLIP_INITIAL_BYTES)
-  , nvert= 0, mode= ShadeNone, tex= u0(), vw= 1, vh= 1, blur_w= 0, blur_h= 0
+  , nvert= 0, mode= ShadeNone, tex= u0(), vw= 1, vh= 1, blur_w= 0, blur_h= 0, clock= no_clock
   })
 
 implement rend_open() = let
@@ -94,14 +99,14 @@ implement rend_flush(r) =
       val n = s.nvert
       val () =
         if n > 0 then let
-          val t0 = performance_now_ns()
+          val t0 = performance_mark(s.clock)
           val () = performance_note(PERF_GL_FLUSH_CALLS, 1)
           val () = gl_airlock_upload_batch(s.vao, s.vbo, s.batch, n)
           val () = glUniform1i(s.loc_mode, shade_code(s.mode))
           val () = glActiveTexture(GL_TEXTURE0)
           val () = glBindTexture(GL_TEXTURE_2D, s.tex)
           val () = glDrawArrays(GL_TRIANGLES, 0, n)
-          val () = performance_phase_end(PERF_PHASE_REND_FLUSH, t0)
+          val () = performance_mark_end(s.clock, PERF_PHASE_REND_FLUSH, t0)
         in
           s.nvert := 0
         end else ()

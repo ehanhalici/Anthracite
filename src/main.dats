@@ -25,6 +25,7 @@ typedef VaultArgument = @{given=bool, path=string}
 fun run_display(pf: !Ingress | p: Plat, started_at: Instant, mode: Session, vault: VaultArgument): void = let
   val before = mem_live()
   val r = rend_open()
+  val () = rend_set_clock(r, ingress_clock(pf | ))
   val selftest = (case+ mode of SessionSelfTest() => true | SessionNormal() => false): bool
   val ok = if selftest then runtime_selftest(pf | p, r, started_at) else application_run(pf | p, r, vault.given, vault.path)
   val () = rend_close(r)
