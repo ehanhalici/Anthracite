@@ -14,8 +14,6 @@ implement ot_glyph_domain_valid(glyphs) = igt(glyphs,0) andalso ile(glyphs,WORD1
 implement ot_rows_fit(s,header,count,stride) = ige(header,0) andalso ile(header,s.length)
   andalso ige(count,0) andalso igt(stride,0) andalso ile(count,idiv(isub(s.length,header),stride))
 implement ot_u16(b,s,relative) = sfnt_be16(b,iadd(s.offset,relative))
-implement ot_range(b,s,index) = let val at=iadd(4,imul(index,6)) in
-  @{first=ot_u16(b,s,at),last=ot_u16(b,s,iadd(at,2)),value=ot_u16(b,s,iadd(at,4))} end
 implement ot_encoding_of(code) = case+ code of
   | 1 => Some_vt(OtList()) | 2 => Some_vt(OtRanges()) | _ => None_vt()
 implement ot_error(reason,s) = @{reason=reason,offset=s.offset}
