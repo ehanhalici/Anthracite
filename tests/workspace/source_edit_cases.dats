@@ -1,4 +1,5 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "support/test_errors.hats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/editing/doc_source_edit.sats"
 staload "data_font/native/ownership/font_source_grapheme.sats"
@@ -8,41 +9,41 @@ staload "data_text/grapheme/source_grapheme.sats"
 staload "ui_workspace/visual/source_navigation.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
-fun failed(): Nat = anth_die_int()
+fun failed(): int = anth_die_int()
 fun bytes(s: string): Buf = let val n=airlock_int(c_strlen(s)) val bn=bufn_make(airlock_pos(imax(n,1)))
   fun copy{c,k,j:nat} .<k>. (left: int(k),i: int(j),b: !BufN(c),s: string): void =
     if left = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,i+1,b,s) end else ()
 in if n >= 0 then let
   val ()=copy(n,0,bn,s) var b=buf_index_close(bn) val ()=buf_extend(b,n)
 in b end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
-fun score(ok: bool): Nat = if ok then 0 else 1
+fun score(ok: bool): Nat = test_miss(ok)
 fun caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1),c: int,a: int): Nat =
-  if ieq(doc_caret(d),c) andalso ieq(doc_anchor(d),a) then 0 else 1
+  test_miss(ieq(doc_caret(d),c) andalso ieq(doc_anchor(d),a))
 fun edit(f: !Font,d: &Doc >> Doc,e: SourceEdit,scratch: &Buf >> _): void =
   if doc_source_edit(f,d,e,scratch) then () else let val n=failed() in seen_int(n) (* failed() aborts; the int only types the branch *) end
 fun query(f: !Font,b: !Buf,at: int,expected: SourceBoundaries): Nat =
   case+ font_source_grapheme_query(f,b,buf_len(b),at) of | ~None_vt() => 1 | ~Some_vt(v) =>
-    if ieq(v.previous,expected.previous) andalso ieq(v.lower,expected.lower)
-      andalso ieq(v.upper,expected.upper) andalso ieq(v.next,expected.next) then 0 else 1
+    test_miss(ieq(v.previous,expected.previous) andalso ieq(v.lower,expected.lower)
+      andalso ieq(v.upper,expected.upper) andalso ieq(v.next,expected.next))
 fun cluster{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,d: &Doc >> Doc,b: !Buf,
   start: int,stop: int,i: int,scratch: &Buf >> _,acc: Nat): Nat =
-  if ige(i,stop) then acc else if fuel = 0 then iadd(acc,1) else let
+  if ige(i,stop) then acc else if fuel = 0 then acc+1 else let
     val errors: Nat =query(f,b,i,@{previous=start,lower=start,upper=stop,next=stop})
     val ()=doc_set_caret_move(d,i) val ()=edit(f,d,SourceLeft(),scratch) val left=caret(d,start,start)
     val ()=doc_set_caret_move(d,i) val ()=edit(f,d,SourceRight(),scratch) val right=caret(d,stop,stop)
-  in cluster(fuel-1,f,d,b,start,stop,iadd(i,1),scratch,iadd(acc,errors+left+right)) end
+  in cluster(fuel-1,f,d,b,start,stop,iadd(i,1),scratch,acc+errors+left+right) end
 fun cluster_checked(count: int,f: !Font,d: &Doc >> Doc,b: !Buf,start: int,stop: int,scratch: &Buf >> Buf): Nat = let val n=airlock_int(count) in
   (* the stop position is never before the start: an inverted pair (count below one) is a failure *)
   if n > 0 then cluster(n,f,d,b,start,stop,iadd(start,1),scratch,0) else 1 end
 fun steps{fuel:nat} .<fuel>. (fuel: int(fuel),f: !Font,d: &Doc >> Doc,b: !Buf,
   positions: List0_vt(int),start: int,scratch: &Buf >> _,acc: Nat): Nat =
-  if fuel = 0 then iadd(acc,let val ()=list_vt_free(positions) in 1 end) else case+ positions of | ~list_vt_nil() => acc | ~list_vt_cons(stop,tail) => let
+  if fuel = 0 then let val ()=list_vt_free(positions) in acc+1 end else case+ positions of | ~list_vt_nil() => acc | ~list_vt_cons(stop,tail) => let
     val ()=doc_set_caret_move(d,start) val ()=edit(f,d,SourceRight(),scratch) val right=caret(d,stop,stop)
     val ()=edit(f,d,SourceLeft(),scratch) val left=caret(d,start,start)
     val ()=edit(f,d,SourceSelectRight(),scratch) val shifted=caret(d,stop,start)
     val ()=edit(f,d,SourceSelectLeft(),scratch) val reversed=caret(d,start,start)
     val inside=cluster_checked(iadd(isub(stop,start),1),f,d,b,start,stop,scratch)
-  in steps(fuel-1,f,d,b,tail,stop,scratch,iadd(acc,right+left+shifted+reversed+inside)) end
+  in steps(fuel-1,f,d,b,tail,stop,scratch,acc+right+left+shifted+reversed+inside) end
 fun steps_checked(count: int,f: !Font,d: &Doc >> Doc,b: !Buf,positions: List0_vt(int),scratch: &Buf >> Buf): Nat = let val n=airlock_int(count) in
   if n >= 0 then steps(n,f,d,b,positions,0,scratch,0) else let val ()=list_vt_free(positions) in 1 end end
 fun sample(f: !Font,s: string,positions: List0_vt(int)): Nat = let
@@ -96,9 +97,9 @@ fun malformed(f: !Font): Nat = let
   var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,4)
   val errors: Nat =steps(4,f,d,b,$list_vt{int}(2,3,4),0,scratch,0)
   val ()=doc_set_caret_move(d,1) val ()=edit(f,d,SourceDelete(),scratch)
-  val intact: int=if ieq(doc_text_len(d),2) andalso byte_at_is(d,0,65) andalso byte_at_is(d,1,128) then 0 else 1
+  val intact=test_miss(ieq(doc_text_len(d),2) andalso byte_at_is(d,0,65) andalso byte_at_is(d,1,128))
   val ()=buf_free(scratch) val ()=doc_free(d) val ()=buf_free(b)
-in (errors+(intact)) end
+in errors+intact end
 fun relocated(f: !Font): Nat = let
   val b=bytes("İبَّZ") val space=bytes(" ") var d: Doc = doc_open() var scratch=buf_make(1)
   val ()=doc_insert_buf(d,b,10) val ()=doc_set_caret_move(d,2) val ()=doc_insert_buf(d,space,1)
@@ -122,23 +123,23 @@ fun inactive(): Nat = let
   val errors: Nat =caret(d,3,3)+score(not(active) andalso ieq(doc_text_len(d),3))
   val ()=font_free(f) val ()=doc_free(d) val ()=buf_free(b) val ()=buf_free(scratch)
 in errors end
-fun first_length(ts: !Tabs): Nat = case+ ts of
+fun first_length(ts: !Tabs): int = case+ ts of
   | TNil() => ~1 | TCons(d,path,title,scroll,rest) => doc_text_len(d)
 fun dispatch(f: !Font): Nat = let
   val b=bytes("بَّZ") var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,7)
   val ()=doc_set_caret_move(d,0)
   val ts=TCons(d,bytes(""),bytes(""),0,TNil())
   val (ts,cmd)=tabs_source_edit(f,ts,0,CMD_CARET_RIGHT(),scratch)
-  val moved: int=if is_cmd(cmd,CMD_NONE()) andalso ieq(tabs_caret(ts,0),6) then 0 else 1
+  val moved=test_miss(is_cmd(cmd,CMD_NONE()) andalso ieq(tabs_caret(ts,0),6))
   val (ts,cmd)=tabs_source_edit(f,ts,0,CMD_SELECT_LEFT(),scratch)
-  val selected: int=if is_cmd(cmd,CMD_NONE()) andalso ieq(tabs_caret(ts,0),0) then 0 else 1
+  val selected=test_miss(is_cmd(cmd,CMD_NONE()) andalso ieq(tabs_caret(ts,0),0))
   val (ts,cmd)=tabs_source_edit(f,ts,0,CMD_DELETE(),scratch)
-  val deleted: int=if is_cmd(cmd,CMD_NONE()) andalso ieq(first_length(ts),1) then 0 else 1
+  val deleted=test_miss(is_cmd(cmd,CMD_NONE()) andalso ieq(first_length(ts),1))
   val (ts,cmd)=tabs_source_edit(f,ts,0,CMD_WORD_RIGHT(),scratch)
-  val untouched: int=if is_cmd(cmd,CMD_WORD_RIGHT()) then 0 else 1
+  val untouched=test_miss(is_cmd(cmd,CMD_WORD_RIGHT()))
   val ()=tabs_free(ts) val ()=buf_free(scratch) val ()=buf_free(b)
-in iadd(iadd(moved,selected),iadd(deleted,untouched)) end
-extern fun native_source_edit_cases(f: !Font): int = "ext#native_source_edit_cases"
+in moved+selected+deleted+untouched end
+extern fun native_source_edit_cases(f: !Font): Nat = "ext#native_source_edit_cases"
 implement native_source_edit_cases(f) = let
   val before=mem_live() val errors: Nat =samples(f)+deletions(f)+selection(f,1,5,SourceDelete())
     +selection(f,5,1,SourceBackspace())+collapse(f)+malformed(f)+relocated(f)+stress(f)+inactive()+dispatch(f)
@@ -149,8 +150,8 @@ extern fun native_source_edit_cpu(generated: string,source: string): int = "ext#
 implement native_source_edit_cpu(generated,source) = let
   val before=mem_live() val f=font_open()
   val enabled=font_text_enable(f,@{generated=generated,source=source})
-  val errors: Nat=case+ enabled of
+  val errors = (case+ enabled of
     | ~FontTextEnabled() => native_source_edit_cases(f)
-    | ~FontTextAlreadyEnabled() => 1 | ~FontTextAssetsFailed(e) => 1
+    | ~FontTextAlreadyEnabled() => 1 | ~FontTextAssetsFailed(e) => 1): Nat
   val ()=font_free(f)
-in (errors+(score(ieq(before,mem_live())))) end
+in errors+score(ieq(before,mem_live())) end

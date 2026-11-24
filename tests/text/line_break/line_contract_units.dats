@@ -24,7 +24,7 @@ in if n >= 0 then let
   val ()=copy(n,bn,s,0)
   var source=buf_index_close(bn)
   val ()=buf_extend(source,n)
-  val result: Nat =text_decode(source,n)
+  val result=text_decode(source,n)
   val ()=buf_free(source)
 in result end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
 
@@ -40,15 +40,15 @@ fun check(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6),
   | ~InvalidTextSpan() => 1
   | ~DecodedText(text) => let
     val n=scalar_count(text)
-    val errors: Nat=case+ line_boundaries(map,width,category,db,text) of
+    val errors = (case+ line_boundaries(map,width,category,db,text) of
       | ~LineBoundariesRejected() => 1
       | ~LineBoundariesMade(actual) => let
-          val errors: Nat =(let val fuel=airlock_int((n+1)) in if fuel >= 0 then differences(fuel,actual,want,0,0) else 1 end): int
+          val errors =(let val fuel=airlock_int((n+1)) in if fuel >= 0 then differences(fuel,actual,want,0,0) else 1 end): Nat
           val ()=line_breaks_dispose(actual)
-        in errors end
+        in errors end): Nat
     val ()=scalar_dispose(text)
     val ()=if igt(errors,0) then println!("event=line_contract expected=",want," errors=", (errors+(0))) else ()
-  in (errors+(if ieq(c_strlen(want), (n+1)) then 0 else 1)) end
+  in (errors+(test_miss(ieq(c_strlen(want), (n+1))))) end
 
 implement line_contract_units(map,width,category,db) = let
   val baseline=mem_live()

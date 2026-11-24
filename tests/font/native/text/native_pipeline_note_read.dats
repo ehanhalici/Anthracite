@@ -11,15 +11,15 @@ fun itemized(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeT
   in stats.missing+stats.spans+stats.advances+stats.failures end
 fun analyzed(assets: !NativeTextAssets,a: NativeTextAnalysis,latin: !SfntFace,lc: !NativeShapeCache,
   arabic: !SfntFace,ac: !NativeShapeCache): Nat = let
-  val errors: Nat =case+ native_text_context_make(assets,a) of | ~NativeContextRejected(e) => 1
+  val errors = (case+ native_text_context_make(assets,a) of | ~NativeContextRejected(e) => 1
     | ~NativeContextAccepted(contexts) => let val result: Nat =itemized(assets,a,contexts,latin,lc,arabic,ac)
-      val ()=native_text_context_dispose(contexts) in result end
+      val ()=native_text_context_dispose(contexts) in result end): Nat
   val ()=native_text_analysis_dispose(a)
 in errors end
 fun source(assets: !NativeTextAssets,latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,ac: !NativeShapeCache,path: string): Nat =
   case+ text_file_read(path) of | ~TextFileError(e) => 1 | ~TextFile(bytes) => let
-    val errors: Nat =case+ native_text_analyze(assets,bytes,buf_len(bytes),AutoLtr()) of
-      | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(assets,a,latin,lc,arabic,ac)
+    val errors = (case+ native_text_analyze(assets,bytes,buf_len(bytes),AutoLtr()) of
+      | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(assets,a,latin,lc,arabic,ac)): Nat
     val ()=buf_free(bytes)
   in errors end
 fun cached(assets: !NativeTextAssets,latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,path: string): Nat = let

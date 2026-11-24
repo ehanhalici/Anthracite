@@ -1,6 +1,6 @@
 #include "font/native/shape/native_shape_test.hats"
 #include "support/test_errors.hats"
-fun signed(value: int): Nat = if ige(value,WORD16_SIGN_BIT) then isub(value,WORD16_MODULUS) else value
+fun signed(value: int): int = if ige(value,WORD16_SIGN_BIT) then isub(value,WORD16_MODULUS) else value
 fun row(p: !GlyphPositioned(1),node: int,expected: !Buf,index: int): Nat = let
   val v=glyph_position_query(p,node) and at=imul(index,8)
   val ok=ieq(v.core.glyph,ot_fixture_read16(expected,at))
@@ -9,14 +9,14 @@ fun row(p: !GlyphPositioned(1),node: int,expected: !Buf,index: int): Nat = let
     andalso ieq(v.position.yOffset,signed(ot_fixture_read16(expected, (at+6))))
   val ()=if ok then () else println!("event=native_shape_oracle index=",index," glyph=",v.core.glyph,
     " advance=",v.position.xAdvance," x=",v.position.xOffset," y=",v.position.yOffset)
-in if ok then 0 else 1 end
+in test_miss(ok) end
 fun rows{n:nat} .<n>. (left: int(n),p: !GlyphPositioned(1),expected: !Buf,index: int,node: int,acc: Nat): Nat =
   if left = 0 then (acc+test_miss(ieq(node,~1))) else let val v=glyph_position_query(p,node)
   in rows(left-1,p,expected, (index+1),v.links.next, (acc+row(p,node,expected,index))) end
 fun check(p: !GlyphPositioned(1),words: string): Nat = let
   val expected=ot_fixture_words(words) val count=idiv(isub(buf_len(expected),8),8) val meta=glyph_position_meta(p)
   val n=airlock_int(count)
-  val errors: Nat =(if ieq(meta.live,count) then (if n >= 0 then rows(n,p,expected,0,meta.head,0) else 1) else 1): int
+  val errors =(if ieq(meta.live,count) then (if n >= 0 then rows(n,p,expected,0,meta.head,0) else 1) else 1): Nat
   val ()=buf_free(expected)
 in errors end
 fun shaped(face: !SfntFace,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,
@@ -27,8 +27,8 @@ in case+ native_shape_run(b,info,cache,plan,data,text,@{before=BoundaryNone(),af
 implement native_test_example(face,cache,plan,data,normalization,mcm,source,words) = let
   val bytes=nominal_test_bytes(source) val text=nominal_test_decode(bytes)
   val+ SfntFace(b,info)=face
-  val errors: Nat =case+ native_shape_text_parse(b,info,plan,normalization,mcm,text) of | ~NativeTextRejected(e) => 1
+  val errors = (case+ native_shape_text_parse(b,info,plan,normalization,mcm,text) of | ~NativeTextRejected(e) => 1
     | ~NativeTextAccepted(view) => let val result: Nat =shaped(face,cache,plan,data,view,words)
-      val ()=native_shape_text_dispose(view) in result end
+      val ()=native_shape_text_dispose(view) in result end): Nat
   val ()=scalar_dispose(text) and ()=buf_free(bytes)
 in errors end

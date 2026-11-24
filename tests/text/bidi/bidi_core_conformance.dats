@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -11,7 +12,7 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
 #include "text/bidi/bidi_probe.hats"
 staload "data_text/bidi/bidi_status.sats"
-fun fixture_exhausted(): Nat = anth_die_int()
+fun fixture_exhausted(): int = anth_die_int()
 fun fixture_exhausted_at{k:nat}(count: int(k)): int(k) = let val code = anth_die_int() in seen_int(code) (* anth_die_int aborts; the code is only here to type the branch *); count end
 
 fun parse_cps {c,n,k:nat | 4*(n+k) <= c} .<n>. (n: int(n), input: !Buf, p: int, en: int, cps: !BufN(c), count: int(k)): [r:nat | r <= n+k] int(r) =
@@ -50,7 +51,7 @@ fun check_pair(map: !PropertyMap(2)): Nat = let
     andalso ieq(probe_level(work,5),1) andalso ieq(probe_level(work,6),0)
   val () = bidi_dispose(work)
   val () = scalar_dispose(text)
-in if pairs andalso levels andalso ieq(base,0) then 0 else 1 end
+in test_miss(pairs andalso levels andalso ieq(base,0)) end
 
 fun check_direction(map: !PropertyMap(2), value: string, expected: int): Nat = let
   val text = fixture(value)
@@ -59,7 +60,7 @@ fun check_direction(map: !PropertyMap(2), value: string, expected: int): Nat = l
   val level = bidi_paragraph_level(work,AutoLtr())
   val () = bidi_dispose(work)
   val () = scalar_dispose(text)
-in if ieq(level,expected) then 0 else 1 end
+in test_miss(ieq(level,expected)) end
 
 fun check_override(map: !PropertyMap(2)): Nat = let
   val text = fixture("202E 0061 2066 0062 2069 0063 202C 0064")
@@ -72,7 +73,7 @@ fun check_override(map: !PropertyMap(2)): Nat = let
   val levels = ieq(probe_level(work,1),1) andalso ieq(probe_level(work,3),2) andalso ieq(probe_level(work,4),1)
   val () = bidi_dispose(work)
   val () = scalar_dispose(text)
-in if classes andalso levels then 0 else 1 end
+in test_miss(classes andalso levels) end
 
 fun check_properties(map: !PropertyMap(2)): Nat =
   if ieq(property_value(map,1424),1) andalso ieq(property_value(map,1564),2)
@@ -89,7 +90,7 @@ fun run(): Nat = case+ property_load(c_argv(1),BidiProperty()) of
   | ~PropertyLoaded(map) => let
       val before = mem_live()
       val errors: Nat = check_all(map)
-      val balanced = if ieq(before,mem_live()) then 0 else 1
+      val balanced = test_miss(ieq(before,mem_live()))
       val () = property_dispose(map)
       val () = println!("event=bidi_core_conformance errors=",errors)
     in (errors+(balanced)) end

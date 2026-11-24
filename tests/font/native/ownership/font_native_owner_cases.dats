@@ -15,16 +15,16 @@ fun shape{kA:nat}(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA
   item: NativeTextItem,face: FontGlyphFace,id: int): Option_vt(FontNativeRun) = let
   val masks: OtShapeMasks= @{initial=1u,medial=2u,final=4u,isolated=8u,mirror=16u}
 in accepted(font_shape_native_item(f,assets,a,contexts,item,face,id,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16})) end
-fun ink_count(face: FontGlyphFace): Nat = case+ face of | GlyphPrimaryFace() => 2 | GlyphFallbackFace() => 4 | GlyphSymbolFace() => 4 | GlyphEmojiFace() => 4
+fun ink_count(face: FontGlyphFace): int = case+ face of | GlyphPrimaryFace() => 2 | GlyphFallbackFace() => 4 | GlyphSymbolFace() => 4 | GlyphEmojiFace() => 4
 fun drawn(f: !Font,r: !Rend,run: !FontNativeRun): bool = let
   val+ FontNativeRun(positioned,token)=run
   val expected=ink_count(token.face)
-  val result: Nat =font_draw_native_run(f,r,run,20.0,40.0,0xFFFFFFFFu)
+  val result=font_draw_native_run(f,r,run,20.0,40.0,0xFFFFFFFFu)
   val ok=ready(result.status) andalso ieq(result.drawn,expected)
   val ()=if ok then () else println!("event=native_font_draw expected=",expected," drawn=",result.drawn," ready=",ready(result.status))
 in ok end
 fun blocked(f: !Font,r: !Rend,run: !FontNativeRun): bool = let
-  val result: Nat =font_draw_native_run(f,r,run,20.0,40.0,0xFFFFFFFFu)
+  val result=font_draw_native_run(f,r,run,20.0,40.0,0xFFFFFFFFu)
 in stale(result.status) andalso ieq(result.drawn,0) end
 fun scale(status: FontRunStatus): bool = case+ status of
   | FontRunScale() => true | FontRunReady() => false | FontRunFace() => false
@@ -47,7 +47,7 @@ fun reloaded(f: !Font,r: !Rend,primary: !FontNativeRun,fallback: !FontNativeRun)
   val preserved=not(invalid) andalso ready(font_native_run_check(f,primary))
   val changed=font_use_file(f,c_argv(3))
   val ok=preserved andalso changed andalso blocked(f,r,primary) andalso drawn(f,r,fallback)
-in if ok then 0 else 1 end
+in test_miss(ok) end
 fun replacement{kA:nat}(f: !Font,r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,
   item: NativeTextItem,primary: !FontNativeRun): Nat = case+ shape(f,assets,a,contexts,item,GlyphFallbackFace(),52) of
   | ~None_vt() => 1 | ~Some_vt(fresh) => let val errors: Nat =reloaded(f,r,primary,fresh)

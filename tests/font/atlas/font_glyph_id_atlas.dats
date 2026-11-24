@@ -25,7 +25,7 @@ fun pixel_differs{c,d,i:nat}(b: !BufN(c),bg: !BufN(d),i: int(i)): bool =
     orelse ine(bufn_get(b,4*i+2),bufn_get(bg,2)) orelse ine(bufn_get(b,4*i+3),bufn_get(bg,3)) else true) else true
 fun changed{c,d,n,i:nat} .<n>. (left: int(n),b: !BufN(c),bg: !BufN(d),i: int(i)): Nat = if left = 0 then 0 else let
   val different=pixel_differs(b,bg,i)
-in (test_miss(~(different))+changed(left-1,b,bg,i+1)) end
+in (test_miss(not(different))+changed(left-1,b,bg,i+1)) end
 (* A negative pixel count yields no ink, which the caller counts as an error. *)
 fun changed_checked{c,d:nat}(count: int,b: !BufN(c),bg: !BufN(d)): Nat = let
   val n=airlock_int(count) in if n >= 0 then changed(n,b,bg,0) else 0 end

@@ -15,23 +15,23 @@ fun other(profile: OtShapeProfile): OtShapeProfile = case+ profile of
 fun reused(face: !SfntFace,cache: !NativeShapeCache,data: !NativeShapeData,n: !NormalizationData,mcm: !PropertyMap(9),
   profile: OtShapeProfile): Nat = let val+ SfntFace(b,info)=face
   val kept=native_shape_plans_count(cache)
-  val miss=case+ native_shape_plan_take(b,cache,native_test_request(other(profile)),native_test_masks()) of
-    | ~NativePlanRejected(e) => 0 | ~NativePlanAccepted(plan) => let val ()=native_shape_plan_dispose(plan) in 0 end
+  val miss=(case+ native_shape_plan_take(b,cache,native_test_request(other(profile)),native_test_masks()) of
+    | ~NativePlanRejected(e) => 0 | ~NativePlanAccepted(plan) => let val ()=native_shape_plan_dispose(plan) in 0 end): Nat
   val still=native_shape_plans_count(cache)
 in case+ native_shape_plan_take(b,cache,native_test_request(profile),native_test_masks()) of
   | ~NativePlanRejected(e) => 1 | ~NativePlanAccepted(plan) => let
     val taken=native_shape_plans_count(cache)
     val errors: Nat =examples(face,cache,plan,data,n,mcm,profile)
     val ()=native_shape_plan_keep(cache,plan)
-    val counts=if ieq(kept,1) andalso ieq(still,1) andalso ieq(taken,0) andalso ieq(native_shape_plans_count(cache),1) then 0 else 1
+    val counts=test_miss(ieq(kept,1) andalso ieq(still,1) andalso ieq(taken,0) andalso ieq(native_shape_plans_count(cache),1))
     val ()=println!("event=native_plan_cache kept=",kept," after_miss=",still," taken=",taken," errors=",errors)
-  in (miss+(errors+(counts))) end end
+  in miss+errors+counts end end
 fun planned(face: !SfntFace,cache: !NativeShapeCache,data: !NativeShapeData,n: !NormalizationData,mcm: !PropertyMap(9),
   profile: OtShapeProfile): Nat = let val+ SfntFace(b,info)=face
 in case+ native_shape_plan_parse(b,cache,native_test_request(profile),native_test_masks()) of
   | ~NativePlanRejected(e) => 1 | ~NativePlanAccepted(plan) => let val errors: Nat =examples(face,cache,plan,data,n,mcm,profile)
     val ()=native_shape_plan_keep(cache,plan)
-  in (errors+(reused(face,cache,data,n,mcm,profile))) end end
+  in errors+reused(face,cache,data,n,mcm,profile) end end
 fun cached(face: !SfntFace,data: !NativeShapeData,n: !NormalizationData,mcm: !PropertyMap(9),profile: OtShapeProfile): Nat = let
   val+ SfntFace(b,info)=face
 in case+ native_shape_cache_parse(b,info,3) of | ~NativeCacheRejected(e) => 1

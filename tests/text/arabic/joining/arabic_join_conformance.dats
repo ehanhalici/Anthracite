@@ -27,7 +27,7 @@ fun load(path: string): Nat = case+ property_load(path,JoiningProperty()) of
   in errors end
 implement main0() = let
   val before=mem_live()
-  val errors: Nat =if ieq(c_argc(),2) then load(c_argv(1)) else 1
+  val errors = (if ieq(c_argc(),2) then load(c_argv(1)) else 1): Nat
   val balanced=ieq(before,mem_live())
   val ()=println!("event=arabic_join_ownership buf_balanced=",balanced)
   val result: Nat =(errors+test_miss(balanced))

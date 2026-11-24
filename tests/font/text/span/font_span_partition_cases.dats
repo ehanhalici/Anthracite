@@ -34,9 +34,9 @@ fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n),count: int): N
   val+ FontSpanLayout(a,items,runs,rows,order,n,width,direction)=layout
   val ok=if ine(n,count) then false else if ieq(count,3) then alternating(f,r,layout) else cluster(f,r,layout)
   val ()=font_span_dispose(layout)
-in if ok then 0 else 1 end
+in test_miss(ok) end
 fun shaped(f: !Font,r: !Rend,assets: !NativeTextAssets,s: string,count: int): Nat = let val b=bytes(s)
-  val result: Nat =font_span_make(f,assets,b,buf_len(b),@{primary=91,fallback=92,scale= @{xPpem=16,yPpem=16}})
+  val result=font_span_make(f,assets,b,buf_len(b),@{primary=91,fallback=92,scale= @{xPpem=16,yPpem=16}})
   val ()=buf_free(b)
 in case+ result of | ~FontSpanRejected(error) => 1 | ~FontSpanAccepted(layout) => examined(f,r,layout,count) end
 fun loaded(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = let

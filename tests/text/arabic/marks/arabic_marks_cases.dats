@@ -7,10 +7,10 @@ fun rows{c,n,i:nat} .<n>. (left: int(n),source: !ScalarText,want: !BufN(c),index
   in rows(left-1,source,want,index+1, (acc+test_miss(ok))) end else (acc+1)
 implement marks_test_case(data,mcm,words,want) = let
   val source=marks_test_source(words) val expected=marks_test_words(want) val count=idiv(buf_len(expected),8) val [w:int] wanted=buf_index_open(expected)
-  val errors: Nat =case+ arabic_marks_apply(data,mcm,source) of | ~ArabicMarksRejected(e) => 1
+  val errors = (case+ arabic_marks_apply(data,mcm,source) of | ~ArabicMarksRejected(e) => 1
     | ~ArabicMarksReady(result) => let
-      val errors: Nat =(if ieq(count,scalar_count(result)) then (let val n=airlock_int(count) in if n >= 0 then rows(n,result,wanted,0,0) else 1 end) else 1): int
-      val ()=scalar_dispose(result) in errors end
+      val errors =(if ieq(count,scalar_count(result)) then (let val n=airlock_int(count) in if n >= 0 then rows(n,result,wanted,0,0) else 1 end) else 1): Nat
+      val ()=scalar_dispose(result) in errors end): Nat
   val ()=scalar_dispose(source) and ()=bufn_free(wanted)
 in errors end
 implement marks_test_cases(data,mcm) = 

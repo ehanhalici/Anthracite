@@ -2,7 +2,7 @@ staload "mem.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/script/script_types.sats"
 staload "script_compile.sats"
-typedef ScriptTestCounts = @{errors=int,rows=int,points=int}
+typedef ScriptTestCounts = @{errors=Nat,rows=int,points=int}
 fun script_test_units(s: !PropertyMap(7),e: !ScriptExtensions,d: !PropertyMap(8)): [ne:nat] int(ne)
 fun script_test_rejections(): [ne:nat] int(ne)
 fun script_test_scripts(a: !ScriptAliases,s: !PropertyMap(7),path: string): ScriptTestCounts

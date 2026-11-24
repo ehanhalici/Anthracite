@@ -17,11 +17,11 @@ fun scalar(b: &Buf >> _,cp: int): Nat = let
   val step=utf8_step(b,count,0)
 in case+ step.kind of
   | Utf8End() => 1 | Utf8Malformed() => 1
-  | Utf8Scalar() => if ieq(step.value,cp) andalso ieq(step.next,count) then 0 else 1 end
+  | Utf8Scalar() => test_miss(ieq(step.value,cp) andalso ieq(step.next,count)) end
 fun scalars {n:nat} .<n>. (n: int(n),b: &Buf >> _,cp: int,total: Nat): Nat =
   if n = 0 then total else let
-    val error: int=if ige(cp,UNICODE_SURROGATE_START) andalso ile(cp,57343) then 0 else scalar(b,cp)
-  in scalars(n-1,b, (cp+1), (total+error)) end
+    val error=(if ige(cp,UNICODE_SURROGATE_START) andalso ile(cp,57343) then 0 else scalar(b,cp)): Nat
+  in scalars(n-1,b, (cp+1), total+error) end
 fun first_bytes {n:nat} .<n>. (n: int(n),b: &Buf >> _,byte: int,total: Nat): Nat =
   if n = 0 then total else let
     val () = buf_index_var(b)
@@ -29,11 +29,11 @@ fun first_bytes {n:nat} .<n>. (n: int(n),b: &Buf >> _,byte: int,total: Nat): Nat
     val () = buf_unindex_var(b)
     val () = extend_checked(b,written)
     val step=utf8_step(b,written,0)
-    val error: int=case+ step.kind of
+    val error=(case+ step.kind of
       | Utf8End() => 1
-      | Utf8Scalar() => if ilt(byte,128) andalso ieq(step.value,byte) andalso ieq(step.next,1) then 0 else 1
-      | Utf8Malformed() => if ige(byte,128) andalso ieq(step.next,1) then 0 else 1
-  in first_bytes(n-1,b, (byte+1), (total+error)) end
+      | Utf8Scalar() => test_miss(ilt(byte,128) andalso ieq(step.value,byte) andalso ieq(step.next,1))
+      | Utf8Malformed() => test_miss(ige(byte,128) andalso ieq(step.next,1))): Nat
+  in first_bytes(n-1,b, (byte+1), total+error) end
 implement utf8_test_scalars() = let
   var b: Buf=buf_make(4)
   val errors: Nat =scalars(1114112,b,0,0)+first_bytes(256,b,0,0)

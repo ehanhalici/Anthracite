@@ -54,7 +54,7 @@ fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2
   | ~Some_vt(ia) => (
       case+ node_ix(doc_node_count(b),i) of
       | ~None_vt() => 1
-      | ~Some_vt(ib) => if ieq(doc_node_y_at(a,ia),doc_node_y_at(b,ib)) andalso ieq(doc_node_height_at(a,ia),doc_node_height_at(b,ib)) then 0 else 1
+      | ~Some_vt(ib) => test_miss(ieq(doc_node_y_at(a,ia),doc_node_y_at(b,ib)) andalso ieq(doc_node_height_at(a,ia),doc_node_height_at(b,ib)))
     )
 fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: Nat): Nat =
   if left = 0 then acc else same_nodes(left-1,a,b, (i+1),
@@ -84,10 +84,10 @@ fun compare_docs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),lh
   val ra=doc_visual_take(a) val rb=doc_visual_take(b)
   val rows=compare_rows(ra,rb)
   val ()=doc_visual_put(a,ra) val ()=doc_visual_put(b,rb)
-  val lines=if ine(doc_nlines(a),doc_nlines(b)) then 1 else same_lines_checked(doc_nlines(a),a,b)
-  val nodes=if ine(doc_nnodes(a),doc_nnodes(b)) then 1 else same_nodes_checked(doc_nnodes(a),a,b)
-  val pending=(visual_layout_pending(a)+visual_layout_pending(b))
-in ((rows+pending)+(lines+nodes)) end
+  val lines=(if ine(doc_nlines(a),doc_nlines(b)) then 1 else same_lines_checked(doc_nlines(a),a,b)): Nat
+  val nodes=(if ine(doc_nnodes(a),doc_nnodes(b)) then 1 else same_nodes_checked(doc_nnodes(a),a,b)): Nat
+  val pending=visual_layout_pending(a)+visual_layout_pending(b)
+in rows+pending+lines+nodes end
 
 fun runs{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,path: string,lh: int,reference: !DocOf(nD1, tD1),i: int,acc: Nat): Nat =
   if left = 0 then acc else let
@@ -123,6 +123,6 @@ implement main0() = if ine(c_argc(),3) then exit(2) else let
 in if not(plat_ok(p)) then let val ()=plat_close(p) in exit(77) end else let
   val r=rend_open() val f=font_open() val ()=font_set_px(f,18)
   val native=workspace_font_start(f)
-  val errors: Nat =if native then checked(f,r) else 1
+  val errors = (if native then checked(f,r) else 1): Nat
   val ()=font_free(f) val ()=rend_close(r) val ()=plat_close(p)
 in if igt(errors,0) then exit(1) else () end end

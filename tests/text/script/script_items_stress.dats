@@ -8,7 +8,7 @@ fun rows{n:nat} .<n>. (left: int(n),items: !ScriptItems,index: int,code: int,err
 fun nested(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),brackets: !BidiBrackets): Nat = let
   var b: Buf=buf_make(65540) val ()=append(WORD16_SIGN_BIT,b,40)
   val ()=buf_push(b,216) and ()=buf_push(b,168) val ()=append(WORD16_SIGN_BIT,b,41) val ()=buf_push(b,97)
-  val text=script_items_test_decode(b) val result: Nat =script_items_make(data,db,bidi,text,brackets)
+  val text=script_items_test_decode(b) val result=script_items_make(data,db,bidi,text,brackets)
   val ()=scalar_dispose(text) and ()=buf_free(b)
 in case+ result of | ~ScriptItemsRejected(e) => 1 | ~ScriptItemsAccepted(items) => let
   val errors: Nat =rows(65537,items,0,1098015074,0) val last=script_items_code(items,65537)
@@ -16,7 +16,7 @@ in case+ result of | ~ScriptItemsRejected(e) => 1 | ~ScriptItemsAccepted(items) 
 in (errors+test_miss(ok)) end end
 fun unmatched(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),brackets: !BidiBrackets): Nat = let
   var b: Buf=buf_make(65540) val ()=append(WORD16_SIGN_BIT,b,40) val ()=append(WORD16_SIGN_BIT,b,93) val ()=buf_push(b,97)
-  val text=script_items_test_decode(b) val result: Nat =script_items_make(data,db,bidi,text,brackets)
+  val text=script_items_test_decode(b) val result=script_items_make(data,db,bidi,text,brackets)
   val ()=scalar_dispose(text) and ()=buf_free(b)
 in case+ result of | ~ScriptItemsRejected(e) => 1 | ~ScriptItemsAccepted(items) => let
   val errors: Nat =rows(65537,items,0,1281455214,0) val ()=script_items_dispose(items)

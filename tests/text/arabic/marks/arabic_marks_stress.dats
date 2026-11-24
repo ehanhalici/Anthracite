@@ -16,8 +16,8 @@ fun check{n:nat} .<n>. (left: int(n),text: !ScalarText,index: int,acc: Nat): Nat
     val ok=scalar_value_is(text,index,cp) andalso scalar_start_is(text,index,imul(original,4))
   in check(left-1,text, (index+1), (acc+test_miss(ok))) end
 implement marks_test_stress(data,mcm) = let val before=mem_live() val text=source()
-  val errors: Nat =case+ arabic_marks_apply(data,mcm,text) of | ~ArabicMarksRejected(e) => 1
+  val errors = (case+ arabic_marks_apply(data,mcm,text) of | ~ArabicMarksRejected(e) => 1
     | ~ArabicMarksReady(result) => let val errors: Nat =check(32771,result,0,0)
-      val ()=scalar_dispose(result) in errors end
+      val ()=scalar_dispose(result) in errors end): Nat
   val ()=scalar_dispose(text)
-in (errors+(if ieq(before,mem_live()) then 0 else 1)) end
+in (errors+(test_miss(ieq(before,mem_live())))) end

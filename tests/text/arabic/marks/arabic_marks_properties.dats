@@ -1,6 +1,6 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
 #include "support/test_errors.hats"
-fun expected{c,n,i:nat} .<n>. (left: int(n),values: !BufN(c),cp: int,index: int(i)): Nat =
+fun expected{c,n,i:nat} .<n>. (left: int(n),values: !BufN(c),cp: int,index: int(i)): int =
   if left = 0 then 0 else if 4*index+4 <= bufn_capacity(values) then
     (if ieq(cp,bufn_get32(values,index)) then 1 else expected(left-1,values,cp,index+1)) else 0
 fun check{c,n:nat} .<n>. (left: int(n),mcm: !PropertyMap(9),values: !BufN(c),cp: int,errors: Nat): Nat =

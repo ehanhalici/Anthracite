@@ -16,7 +16,7 @@ fun math_geometry_case{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),mode: 
     andalso performance_value(PERF_WRAP_BUILDS)=0ULL andalso performance_value(PERF_LAYOUT_BUILDS)=0ULL
   val ()=performance_enable(0) val ()=cache_free(cache) val ()=buf_free(scratch) val ()=buf_free(root)
 in correct andalso stable end
-fun math_geometry(f: !Font,r: !Rend): int = let
+fun math_geometry(f: !Font,r: !Rend): Nat = let
   var d: Doc = doc_open() val text=bytes("$$ x^{∞}+y_1 $$\n\n$$\\sqrt{x^2}$$\n")
   val length=buf_len(text) val ()=doc_insert_buf(d,text,length) val ()=buf_free(text)
   val previous=font_get_px(f) val ()=font_set_px(f,18)
@@ -25,4 +25,4 @@ fun math_geometry(f: !Font,r: !Rend): int = let
   val ()=font_set_px(f,28) val larger=math_geometry_case(f,r,d,ViewRead,640)
   val ()=font_set_px(f,previous) val ()=doc_free(d)
   val ()=println!("event=math_geometry read=",read," edit=",edit," large=",large," larger=",larger)
-in if read andalso edit andalso large andalso larger then 0 else 1 end
+in test_miss(read andalso edit andalso large andalso larger) end

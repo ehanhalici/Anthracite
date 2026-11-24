@@ -1,10 +1,11 @@
 #include "font/native/ownership/font_native_test.hats"
+#include "support/test_errors.hats"
 staload "data_font/text/font_text_metrics.sats"
-extern fun native_text_metrics_cases(f: !Font): int = "ext#native_text_metrics_cases"
+extern fun native_text_metrics_cases(f: !Font): Nat = "ext#native_text_metrics_cases"
 fun hit(result: Option_vt(int),value: int): bool = case+ result of
   | ~None_vt() => false | ~Some_vt(actual) => ieq(actual,value)
 fun absent(result: Option_vt(int)): bool = case+ result of | ~None_vt() => true | ~Some_vt(value) => false
-fun collision(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let
+fun collision(m: &FontTextMetrics >> FontTextMetrics,f: !Font): Nat = let
   val an=bufn_make(2) val bn=bufn_make(2)
   val ()=bufn_set(an,0,65) val ()=bufn_set(an,1,97) val ()=bufn_set(bn,0,66) val ()=bufn_set(bn,1,66)
   val a=buf_index_close(an) val b=buf_index_close(bn) val ()=buf_fill(a) val ()=buf_fill(b)
@@ -14,7 +15,7 @@ fun collision(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let
   val ()=font_text_metrics_insert(m,f,b,2,16,456)
   val replaced=hit(font_text_metrics_lookup(m,f,a,2,16),123) andalso hit(font_text_metrics_lookup(m,f,b,2,16),456)
   val ()=buf_free(a) val ()=buf_free(b)
-in if matched andalso replaced then 0 else 1 end
+in test_miss(matched andalso replaced) end
 fun fill{n:nat} .<n>. (left: int(n),m: &FontTextMetrics >> FontTextMetrics,f: !Font,b: !Buf): void =
   if left = 0 then () else let val ()=font_text_metrics_insert(m,f,b,1024,16,789)
   in fill(left-1,m,f,b) end
@@ -33,23 +34,23 @@ fun populate{n:nat} .<n>. (left: int(n),m: &FontTextMetrics >> FontTextMetrics,f
   if left = 0 then () else let val ()=collision_key(b,i)
     val ()=font_text_metrics_insert(m,f,b,6,16,iadd(100,i))
   in populate(left-1,m,f,b,iadd(i,1)) end
-fun check{n:nat} .<n>. (left: int(n),m: !FontTextMetrics,f: !Font,b: &Buf >> _,i: int,acc: int): int =
+fun check{n:nat} .<n>. (left: int(n),m: !FontTextMetrics,f: !Font,b: &Buf >> _,i: int,acc: Nat): Nat =
   if left = 0 then acc else let val ()=collision_key(b,i)
-    val error=if hit(font_text_metrics_lookup(m,f,b,6,16),iadd(100,i)) then 0 else 1
-  in check(left-1,m,f,b,iadd(i,1),iadd(acc,error)) end
-fun ways(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let var b: Buf=buf_make(6) val ()=buf_fill(b)
+    val error=test_miss(hit(font_text_metrics_lookup(m,f,b,6,16),iadd(100,i)))
+  in check(left-1,m,f,b,iadd(i,1),acc+error) end
+fun ways(m: &FontTextMetrics >> FontTextMetrics,f: !Font): Nat = let var b: Buf=buf_make(6) val ()=buf_fill(b)
   val ()=populate(4,m,f,b,0) val errors=check(4,m,f,b,0,0)
   val ()=populate(1,m,f,b,4) val ()=collision_key(b,4)
   val accepted=hit(font_text_metrics_lookup(m,f,b,6,16),104) val ()=buf_free(b)
-in (errors+test_miss(accepted)) end
-fun arena(m: &FontTextMetrics >> FontTextMetrics,f: !Font): int = let val b=buf_make(1024) val ()=buf_zero(b) val ()=buf_fill(b)
+in errors+test_miss(accepted) end
+fun arena(m: &FontTextMetrics >> FontTextMetrics,f: !Font): Nat = let val b=buf_make(1024) val ()=buf_zero(b) val ()=buf_fill(b)
   val before=mem_live() val ()=fill(2050,m,f,b)
   val bounded=ieq(mem_live(),before) andalso hit(font_text_metrics_lookup(m,f,b,1024,16),789)
   val reload=font_use_file(f,c_argv(3))
   val stale=absent(font_text_metrics_lookup(m,f,b,1024,16)) val ()=buf_free(b)
-in if bounded andalso reload andalso stale then 0 else 1 end
+in test_miss(bounded andalso reload andalso stale) end
 implement native_text_metrics_cases(f) = let val before=mem_live() var m=font_text_metrics_make()
-  val errors=iadd(iadd(collision(m,f),ways(m,f)),arena(m,f)) val ()=font_text_metrics_dispose(m)
-  val result=(errors+(if ieq(mem_live(),before) then 0 else 1))
+  val errors=collision(m,f)+ways(m,f)+arena(m,f) val ()=font_text_metrics_dispose(m)
+  val result=errors+test_miss(ieq(mem_live(),before))
   val ()=println!("event=native_text_metrics errors=",result)
 in result end

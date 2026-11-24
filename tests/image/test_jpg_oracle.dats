@@ -1,6 +1,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 
 staload "mem.sats"
 staload "os/fs_buf.sats"
@@ -14,17 +15,17 @@ staload "./jpg_oracle_airlock.sats"
 
 
 fun compare_pixels {c,t,i:nat | i <= t} .<t-i>. (
-  ats_px: !BufN(c), c_px: ptr, total_bytes: int(t), i: int(i), diffs: int
-): int =
+  ats_px: !BufN(c), c_px: ptr, total_bytes: int(t), i: int(i), diffs: Nat
+): Nat =
   if i >= total_bytes then diffs
   else if i < bufn_capacity(ats_px) then let
     val b_ats = bufn_get(ats_px, i)
     val b_c = oracle_c_byte_at(c_px, i)
-    val d = if b_ats <> b_c then 1 else 0
+    val d = test_miss(not(b_ats <> b_c))
   in
-    compare_pixels(ats_px, c_px, total_bytes, i + 1, iadd(diffs, d))
+    compare_pixels(ats_px, c_px, total_bytes, i + 1, diffs + d)
   end
-  else iadd(diffs, 1)
+  else diffs + 1
 
 fun compare_decoded_output{c:nat}(px_ats: !BufN(c), px_c: ptr, wa: int, ha: int, wc: int, hc: int): Nat = let
   val dimensions_ok = ieq(wa, wc) andalso ieq(ha, hc) andalso igt(wa, 0) andalso igt(ha, 0)
@@ -35,9 +36,9 @@ in
     val () = println!("event=jpeg_oracle status=invalid_output ats=", wa, "x", ha, " c=", wc, "x", hc, " len=", bufn_len(px_ats))
   in 1 end
   else let
-    val diffs = (let val t = airlock_int(total_bytes) in if t >= 0 then compare_pixels(px_ats, px_c, t, 0, 0) else 1 end): int
+    val diffs = (let val t = airlock_int(total_bytes) in if t >= 0 then compare_pixels(px_ats, px_c, t, 0, 0) else 1 end): Nat
     val () = if diffs > 0 then println!("event=jpeg_oracle differing_bytes=", diffs) else ()
-  in if diffs > 0 then 1 else 0 end
+  in test_miss(not(diffs > 0)) end
 end
 
 fun run_oracle_comparison(src: !Buf): Nat = let
@@ -51,7 +52,7 @@ fun run_oracle_comparison(src: !Buf): Nat = let
   val () = bufn_free(indexed)
   val () = oracle_c_free(px_c)
 in
-  if error > 0 orelse live_start <> mem_live() then 1 else 0
+  test_miss(not(error > 0 orelse live_start <> mem_live()))
 end
 
 fun test_baseline_fixture(): Nat = let
@@ -103,13 +104,13 @@ fun test_rejected_input(src: !Buf): Nat = let
   val rejected = ieq(width, 0) andalso ieq(height, 0) andalso ieq(buf_len(pixels), 0)
   val () = buf_free(pixels)
 in
-  if rejected andalso ieq(live_start, mem_live()) then 0 else 1
+  test_miss(rejected andalso ieq(live_start, mem_live()))
 end
 
 fun test_fixture_path(path: string, reject: bool): Nat = let
   val src = read_fixture_file(path)
-  val errors: Nat = if buf_len(src) <= 0 then 1 else
-    (if reject then test_rejected_input(src) else run_oracle_comparison(src))
+  val errors = (if buf_len(src) <= 0 then 1 else
+    (if reject then test_rejected_input(src) else run_oracle_comparison(src))): Nat
   val () = buf_free(src)
   val () = oracle_c_print_fixture(path, errors)
 in errors end
@@ -119,14 +120,14 @@ fun test_default_fixtures(): Nat = let
   val () = oracle_c_print_result("oracle_baseline_match", if ieq(err1, 0) then 1 else 0)
   val err2 = test_progressive_fixture()
   val () = oracle_c_print_result("oracle_progressive_match", if ieq(err2, 0) then 1 else 0)
-in iadd(err1, err2) end
+in err1 + err2 end
 
 implement main0(argc, argv) = let
-  val errors: Nat = if argc = 1 then test_default_fixtures()
+  val errors = (if argc = 1 then test_default_fixtures()
     else if argc = 2 then test_fixture_path(argv[1], false)
     else if argc = 3 then
       (if argv[1] = "reject" then test_fixture_path(argv[2], true) else 1)
-    else 1
+    else 1): Nat
 in
   if igt(errors, 0) then exit(1) else exit(0)
 end

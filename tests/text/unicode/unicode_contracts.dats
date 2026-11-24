@@ -22,7 +22,7 @@ in bytes end
 
 fun bad_brackets(value: string): Nat = let
   val source = fixture_bytes(value)
-  val result: Nat = bidi_brackets_parse(source)
+  val result=bidi_brackets_parse(source)
   val () = buf_free(source)
 in case+ result of
   | ~BracketsRejected(error) => 0
@@ -30,7 +30,7 @@ in case+ result of
 
 fun bad_mirrors(value: string): Nat = let
   val source = fixture_bytes(value)
-  val result: Nat = bidi_mirrors_parse(source)
+  val result=bidi_mirrors_parse(source)
   val () = buf_free(source)
 in case+ result of
   | ~MirrorsRejected(error) => 0
@@ -63,8 +63,8 @@ fun rejected{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): Nat = case+ pr
 fun truncations {n:nat} .<n>. (n: int(n), size: int): Nat = if n = 0 then 0 else let
   val bytes = buf_index_close(map_fixture())
   val sized = buf_set_len_checked(bytes,size)
-  val errors: Nat = if sized then rejected(bytes,WordProperty()) else let val () = buf_free(bytes) in 1 end
-in (errors+(truncations(n-1, (size+1)))) end
+  val errors = (if sized then rejected(bytes,WordProperty()) else let val () = buf_free(bytes) in 1 end): Nat
+in errors+truncations(n-1, (size+1)) end
 
 fun check_domain(): Nat = rejected(buf_index_close(map_fixture()),BidiProperty())
 fun check_value(): Nat = let
@@ -96,7 +96,7 @@ fun check_mirror(): Nat = case+ bidi_mirrors_load(c_argv(1)) of
   | ~MirrorsRejected(error) => let val () = println!("event=mirror_load_failed") in 1 end
   | ~MirrorsLoaded(data) => let
       val+ BidiMirrors(rows,count) = data
-      val errors: Nat = (let val n = airlock_int(count) in if n >= 0 then mirror_rows(n,data,0,0) else 1 end): int
+      val errors =(let val n = airlock_int(count) in if n >= 0 then mirror_rows(n,data,0,0) else 1 end): Nat
       val unchanged = ieq(bidi_mirror_codepoint(data,65,1),65)
         andalso ieq(bidi_mirror_codepoint(data,64830,1),64830)
         andalso ieq(bidi_mirror_codepoint(data,64831,1),64831)
@@ -116,6 +116,6 @@ fun run(): Nat = let
   val errors: Nat = truncated + domain + value + range + version + mirror + source
   val () = println!("event=unicode_contract_details truncated=",truncated," domain=",domain," value=",value," range=",range," version=",version," mirror=",mirror)
   val () = println!("event=unicode_contracts errors=",errors)
-in (errors+(if ieq(before,mem_live()) then 0 else 1)) end
+in (errors+(test_miss(ieq(before,mem_live())))) end
 
 implement main0() = if ine(c_argc(),2) then exit(2) else if igt(run(),0) then exit(1) else ()

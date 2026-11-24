@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "os/fs_buf.sats"
 staload "airlock.sats"
@@ -33,7 +34,7 @@ macdef DOCUMENT_CASES = 9
 
 datatype Codec = Png | Bmp | Jpeg
 
-fun check(ok: bool): Nat = if ok then 0 else 1
+fun check(ok: bool): Nat = test_miss(ok)
 fun fixture(codec: Codec): Buf = case+ codec of
   | Png() => make_png() | Bmp() => make_bmp() | Jpeg() => make_jpg()
 fun decode(codec: Codec,source: !Buf,width: &int >> _,height: &int >> _): Buf = case+ codec of
@@ -97,9 +98,9 @@ end
 fun put4(b: &Buf >> _, at: int, b0: int, b1: int, b2: int, b3: int): void = let
   val () = buf_index_var(b)
   val () = put_byte(b, at, b0)
-  val () = put_byte(b, iadd(at, 1), b1)
-  val () = put_byte(b, iadd(at, 2), b2)
-  val () = put_byte(b, iadd(at, 3), b3)
+  val () = put_byte(b, at+1, b1)
+  val () = put_byte(b, at+2, b2)
+  val () = put_byte(b, at+3, b3)
 in
   buf_unindex_var(b)
 end
@@ -130,14 +131,14 @@ in r end
 
 fun png_malformed(): Nat = let
   val huge_chunk=png_patched_rejected(8,255,255,255,255)
-  val huge_dims=iadd(png_patched_rejected(16,0,1,0,0),png_patched_rejected(20,0,1,0,0))
-  val max_dims=iadd(png_patched_rejected(16,255,255,255,255),png_patched_rejected(20,255,255,255,255))
-  val zero_dim=iadd(png_patched_rejected(16,0,0,0,0),png_patched_rejected(20,0,0,0,0))
+  val huge_dims=png_patched_rejected(16,0,1,0,0)+png_patched_rejected(20,0,1,0,0)
+  val max_dims=png_patched_rejected(16,255,255,255,255)+png_patched_rejected(20,255,255,255,255)
+  val zero_dim=png_patched_rejected(16,0,0,0,0)+png_patched_rejected(20,0,0,0,0)
   val over_dim=png_patched_rejected(16,0,0,32,1)
   val bad_zlib=png_patched_rejected(41,121,156,99,224)
   val bad_block=png_patched_rejected(43,7,0,0,0)
-  val truncated=iadd(png_truncated_rejected(45),png_truncated_rejected(10))
-in iadd(iadd(huge_chunk,huge_dims),iadd(iadd(max_dims,zero_dim),iadd(over_dim,iadd(bad_zlib,iadd(bad_block,truncated))))) end
+  val truncated=png_truncated_rejected(45)+png_truncated_rejected(10)
+in (huge_chunk+huge_dims)+(max_dims+zero_dim)+over_dim+bad_zlib+bad_block+truncated end
 
 fun bmp_patched(at: int, b0: int, b1: int, b2: int, b3: int, expect_w: int, expect_h: int): Nat = let
   var source: Buf=make_bmp()
@@ -171,14 +172,14 @@ fun bmp_malformed(): Nat = let
   val min_h=bmp_patched(22,0,0,0,128,0,0)
   val negative_off=bmp_patched(10,255,255,255,255,0,0)
   val zero_w=bmp_patched(18,0,0,0,0,0,0)
-in iadd(iadd(top_down,iadd(huge_w,min_h)),iadd(iadd(negative_off,zero_w),iadd(bmp_offset_beyond_file(),bmp_truncated()))) end
+in (top_down+huge_w+min_h)+(negative_off+zero_w)+bmp_offset_beyond_file()+bmp_truncated() end
 
 fun images(root: string): Nat = let
   val png=fixture_pixels(Png(),1,1,10,20,30,0)
   val bmp=fixture_pixels(Bmp(),2,1,10,20,30,0)
   val jpeg=fixture_pixels(Jpeg(),8,8,40,90,140,30)
-  val malformed=iadd(reject_empty(Png()),iadd(reject_empty(Bmp()),reject_empty(Jpeg())))
-in iadd(iadd(png,bmp),iadd(jpeg,iadd(malformed,iadd(iadd(png_malformed(),bmp_malformed()),test_resize(root))))) end
+  val malformed=reject_empty(Png())+reject_empty(Bmp())+reject_empty(Jpeg())
+in (png+bmp)+jpeg+malformed+(png_malformed()+bmp_malformed())+test_resize(root) end
 
 fun save_session(vault: string): void = let
   val ()=conf_set_active_vault(vault)
@@ -233,7 +234,7 @@ fun hit_all_root_m {n,j:nat} .<n>. (
   if rem = 0 then true
   else let
     val ry = iadd(20, menu_var_row_y(mv, i))
-    val mid_y = iadd(ry, idiv(UI_MENU_ITEM_HEIGHT, 2))
+    val mid_y = ry+idiv(UI_MENU_ITEM_HEIGHT, 2)
   in
     if ieq(menu_hit_root(mv, 20, 20, 260, 40, mid_y), i) then
       hit_all_root_m(rem - 1, mv, i + 1)
@@ -246,7 +247,7 @@ fun hit_all_sub_m {n,j:nat} .<n>. (
   if rem = 0 then true
   else let
     val ry = iadd(30, menu_sub_row_y(sub, i))
-    val mid_y = iadd(ry, idiv(UI_MENU_ITEM_HEIGHT, 2))
+    val mid_y = ry+idiv(UI_MENU_ITEM_HEIGHT, 2)
   in
     if ieq(menu_hit_sub(sub, 30, 30, 240, 50, mid_y), i) then
       hit_all_sub_m(rem - 1, sub, i + 1)
@@ -408,12 +409,9 @@ fun configuration(root: string): Nat = let
   val loaded=conf_get_active_vault(active)
   val selected=loaded andalso ieq(c_strcmp(buffer_c_string(active),root),0)
   val ()=buf_free(active)
-  val strip_err=iadd(check_md_strip_one("/a/din/mini vird.md","mini vird"),
-    iadd(check_md_strip_one("/a/din/not.MD","not"),
-    iadd(check_md_strip_one("/a/din/resim.png","resim.png"),
-    check_md_strip_one("/a/din/.md",".md"))))
-  val ui_err = iadd(menu_contract_checks(), tree_dup_delete_contracts(root))
-in iadd(prefs_reject_contracts(),iadd(check(selected),iadd(load_session(root),iadd(strip_err, ui_err)))) end
+  val strip_err=check_md_strip_one("/a/din/mini vird.md","mini vird")+check_md_strip_one("/a/din/not.MD","not")+check_md_strip_one("/a/din/resim.png","resim.png")+check_md_strip_one("/a/din/.md",".md")
+  val ui_err = menu_contract_checks()+tree_dup_delete_contracts(root)
+in prefs_reject_contracts()+check(selected)+load_session(root)+strip_err+ui_err end
 
 fun document_case(index: int): string =
   if ieq(index,0) then "" else if ieq(index,1) then "alpha\nbeta\n"
@@ -471,8 +469,8 @@ fun undo_crash_regression(): Nat = let
 in check(ok1) end
 
 fun documents{remaining:nat} .<remaining>. (remaining: int(remaining),index: int,acc: Nat): Nat =
-  if remaining > 0 then documents(remaining-1,iadd(index,1),iadd(acc,compare_document(document_case(index))))
-  else iadd(acc,undo_crash_regression())
+  if remaining > 0 then documents(remaining-1,iadd(index,1),acc+compare_document(document_case(index)))
+  else acc+undo_crash_regression()
 
 fun check_chord_flow(km: &Buf >> _): Nat = let
   var ca = Off: Toggle; var cm = 0: int; var ck = 0: int
@@ -538,7 +536,7 @@ fun keymap_contracts(): Nat = let
   val () = check_fmt_entry(km, fmt)
   val e1 = check_chord_flow(km)
   val () = buf_free(seq); val () = buf_free(fmt); val () = buf_free(km)
-in iadd(ew, iadd(check(parsed), iadd(e1, keymap_file_roundtrip()))) end
+in ew+check(parsed)+e1+keymap_file_roundtrip() end
 
 fun make_path_buf(s: string): Buf = let
   var b = buf_make(64); val () = buffer_append_string(b, s)
@@ -603,7 +601,7 @@ fun chrome_and_readable_contracts(): Nat = let
   val r_sm = ieq(readable_col_w(1400, 20), 850) andalso ieq(readable_col_x(0, 1400, 20), 275)
   val r_lg = igt(readable_col_w(1400, 50), 850) andalso ilt(readable_col_x(0, 1400, 50), 100)
 in
-  iadd(text_filter_contracts(), check(min_ok andalso big_ok andalso r_sm andalso r_lg))
+  text_filter_contracts()+check(min_ok andalso big_ok andalso r_sm andalso r_lg)
 end
 
 fun history_contracts(): Nat = let
@@ -625,7 +623,7 @@ fun history_contracts(): Nat = let
   val len_ok = ieq(tab_hist_len(hl6), 1)
   val () = tab_hist_free(hl6)
   val () = (buf_free(p1); buf_free(p2); buf_free(p3); buf_free(p4); buf_free(old_p); buf_free(new_p))
-in (err+( iadd(iadd(err_e, err_c), check(mid_ok andalso trunc_ok andalso len_ok)))) end
+in (err+( (err_e+err_c)+check(mid_ok andalso trunc_ok andalso len_ok))) end
 
 fun run(mode: string,root: string): Nat =
   if ieq(c_strcmp(mode,"image"),0) then images(root)
