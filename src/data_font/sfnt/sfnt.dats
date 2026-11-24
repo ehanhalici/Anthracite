@@ -679,57 +679,6 @@ in
   else metrics_at(b,hm.offset,info.glyphs,info.hmetrics,k)
 end
 
-(* ---- the same lookups over an unindexed image (checked readers) ---- *)
-
-fun cmap4_gid(b: !Buf, o: int, segs: int, i: int, cp: int): int = let
-  val start = sfnt_be16(b,iadd(o,iadd(16,imul(iadd(segs,i),2))))
-  val delta = sfnt_be16(b,iadd(o,iadd(16,imul(iadd(imul(segs,2),i),2))))
-  val at = iadd(o,iadd(16,imul(iadd(imul(segs,3),i),2)))
-  val range = sfnt_be16(b,at)
-  val word = if ieq(range,0) then cp else sfnt_be16(b,iadd(at,iadd(range,imul(isub(cp,start),2))))
-in if ine(range,0) andalso ieq(word,0) then 0 else imod(iadd(word,delta),WORD16_MODULUS) end
-
-fun cmap4_search {n:nat} .<n>. (
-  n: int(n), b: !Buf, o: int, segs: int, cp: int, lo: int, hi: int
-): int =
-  if ige(lo,hi) then 0 else if n = 0 then 0 else let
-    val mid = iadd(lo,idiv(isub(hi,lo),2))
-    val endcp = sfnt_be16(b,iadd(o,iadd(14,imul(mid,2))))
-    val startcp = sfnt_be16(b,iadd(o,iadd(16,imul(iadd(segs,mid),2))))
-  in if igt(cp,endcp) then cmap4_search(n-1,b,o,segs,cp,iadd(mid,1),hi)
-    else if ilt(cp,startcp) then cmap4_search(n-1,b,o,segs,cp,lo,mid)
-    else cmap4_gid(b,o,segs,mid,cp) end
-
-fun cmap12_search {n:nat} .<n>. (
-  n: int(n), b: !Buf, o: int, cp: int, lo: int, hi: int
-): int =
-  if ige(lo,hi) then 0 else if n = 0 then 0 else let
-    val mid = iadd(lo,idiv(isub(hi,lo),2))
-    val at = iadd(o,iadd(16,imul(mid,12)))
-    val start = sfnt_be32(b,at)
-    val finish = sfnt_be32(b,iadd(at,4))
-  in if ilt(cp,start) then cmap12_search(n-1,b,o,cp,lo,mid)
-    else if igt(cp,finish) then cmap12_search(n-1,b,o,cp,iadd(mid,1),hi)
-    else iadd(sfnt_be32(b,iadd(at,8)),isub(cp,start)) end
-
-fun map_raw(b: !Buf, info: SfntInfo, cp: int): int =
-  if ilt(cp,0) orelse igt(cp,UNICODE_MAX_SCALAR) orelse (ige(cp,UNICODE_SURROGATE_START) andalso ile(cp,57343)) then 0
-  else let val map = info.cmap in case+ map.kind of
-  | CmapSegmented() => if igt(cp,WORD16_MAX_VALUE) then 0
-      else cmap4_search(map.segs+1,b,map.offset,map.segs,cp,0,map.segs)
-  | CmapGrouped() => cmap12_search(map.groups+1,b,map.offset,cp,0,map.groups) end
-
-implement sfnt_map(b,info,cp) = checked_nat("sfnt_map", map_raw(b,info,cp))
-
-implement sfnt_metrics(b,info,gid) =
-  if ilt(gid,0) orelse ige(gid,info.glyphs) then @{advance=0,bearing=0}
-  else let
-    val h = imin(gid,isub(info.hmetrics,1))
-    val advance = sfnt_be16(b,iadd(info.hmtx.offset,imul(h,4)))
-    val bp = if ilt(gid,info.hmetrics) then iadd(imul(gid,4),2)
-      else iadd(imul(info.hmetrics,4),imul(isub(gid,info.hmetrics),2))
-  in @{advance=advance,bearing=sfnt_signed16(b,iadd(info.hmtx.offset,bp))} end
-
 fun glyph_span_rejected {m,go:nat | go <= m} (m: int(m), glyf: int(go), reason: string): SfntSpanOf(m) = let
   val () = println!("event=sfnt_glyph_span status=rejected reason=",reason," fallback=empty_glyph")
 in @{offset=glyf,length=0} end
@@ -780,6 +729,19 @@ implement sfnt_glyph_window_in(b,info,gid) = let
   val span = sfnt_glyph_span_n(b,bound,gid)
   val () = buf_unindex_var(b)
 in @{image=len,offset=span.offset,length=span.length} end
+(* The lookups over a borrowed image: indexed for the lookup, the face bound to it by one comparison. *)
+implement sfnt_map(b,info,cp) = let
+  val () = buf_index_borrow(b)
+  val bound = sfnt_info_bind(info,bufn_len(b))
+  val g = sfnt_map_n(b,bound,cp)
+  val () = buf_unindex_borrow(b)
+in g end
+implement sfnt_metrics(b,info,gid) = let
+  val () = buf_index_borrow(b)
+  val bound = sfnt_info_bind(info,bufn_len(b))
+  val m = sfnt_metrics_n(b,bound,gid)
+  val () = buf_unindex_borrow(b)
+in m end
 implement sfnt_glyph(face,cp) = case+ face of
   | @SfntFace(b,info) => let val g = sfnt_map_in(b,info,cp) in fold@(face); g end
 implement sfnt_glyph_metrics(face,gid) = case+ face of
