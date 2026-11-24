@@ -18,4 +18,7 @@ typedef OtContextMatchOf(kind:int,n:int) = @{domain=OtLayoutDomain(kind),matched
   inputCount=int,actions=OtSpan,actionCount=int(n),rule=int}
 typedef OtContextMatch(kind:int) = [n:nat] OtContextMatchOf(kind,n)
 typedef OtContextAction(kind:int) = @{domain=OtLayoutDomain(kind),position=int,lookup=int}
+(* An action record of a matched rule: found, or outside the rule's span (a font whose validated
+   rule span does not hold its records; the caller rejects the match). *)
+datavtype OtContextActionRead(kind:int) = ContextActionFound(kind) of OtContextAction(kind) | ContextActionOutside(kind)
 typedef OtContextLimits = @{back=int,input=int,look=int}

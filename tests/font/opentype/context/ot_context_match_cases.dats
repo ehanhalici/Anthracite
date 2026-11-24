@@ -22,12 +22,16 @@ fun input(): [n:nat] BufN(n) = let
   val ()=bufn_set32(b,3,6) and ()=bufn_set32(b,4,7) and ()=bufn_set32(b,5,8)
 in b end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 16 then bufn_set32(b,3,9) else ()
+fun action_is{kind:int}(a: OtContextActionRead(kind),position: int,lookup: int): bool =
+  case+ a of
+  | ~ContextActionFound(x) => ieq(x.position,position) andalso ieq(x.lookup,lookup)
+  | ~ContextActionOutside() => false
 fun actions{kind:int}(b: !Buf,r: OtContextMatch(kind)): Nat = let val w=r in
   if not(w.matched) orelse ine(w.inputCount,2) then 1 else if w.actionCount = 2 then let
     val first=ot_context_action(b,w,0)
     val second=ot_context_action(b,w,1)
-  in if ieq(first.position,1) andalso ieq(first.lookup,2) andalso
-    ieq(second.position,0) andalso ieq(second.lookup,1) then 0 else 1 end else 1 end
+    val a=action_is(first,1,2) and b=action_is(second,0,1)
+  in if a andalso b then 0 else 1 end else 1 end
 fun bounded{kind:int}{n:nat}(b: !Buf,p: !OtContextProgram(kind),v: !BufN(n),which: ContextFixture): Nat = let
   val short=ot_context_match_bounded(b,p,v,6,2,1)
   val exact=ot_context_match_bounded(b,p,v,6,2,2)
