@@ -7,6 +7,6 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_engine_types.sats"
 fun glyph_substitution_schedule_check{sq:nat}(g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),
   m: !GlyphMetadata,run: !GlyphRun(1)): GlyphPassStatus
-fun glyph_substitution_schedule_walk{sq:nat}(b: !Buf,g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),m: !GlyphMetadata,
+fun glyph_substitution_schedule_walk{nb:nat}{sq:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),m: !GlyphMetadata,
   run: &GlyphRun(1) >> GlyphRun(1),w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
   remaining: &int >> int): GlyphSubstitutionCounts

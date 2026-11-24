@@ -16,7 +16,7 @@ fun neighbor_invariant(): GlyphNeighbor = @{status=NeighborNode(),node= ~1,core=
 fun adjacent{n:nat}(s: !GlyphStorage(n),node: GlyphNode(n),travel: GlyphTravel): GlyphLink(n) = let
   val links=glyph_storage_links(s,node)
 in case+ travel of | GlyphForward() => links.next | GlyphBackward() => links.previous end
-fun search{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun search{nb:nat}{n,k:nat} .<k>. (left: int(k),b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   f: OtLookupFlags,set: int,node: GlyphLink(n),travel: GlyphTravel): GlyphNeighbor =
   if node < 0 then glyph_neighbor_empty(NeighborEnd())
   else if left = 0 then neighbor_invariant()

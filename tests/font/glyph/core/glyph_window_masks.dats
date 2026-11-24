@@ -1,6 +1,11 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
+fun glyph_window_match_t{kind:int}(b: !Buf,p: !OtContextProgram(kind),w: !GlyphContextWindow,span: GlyphWindowSpan): OtContextMatch(kind) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_window_match(b,p,w,span)
+  val () = buf_unindex_borrow(b)
+in r end
 fun masked_at{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
   var core: GlyphCore=glyph_storage_core(s,at)
   val ()=core.mask := 2u
@@ -14,7 +19,7 @@ fun selected(b: !Buf,p: !OtContextProgram(1),mb: !Buf,m: !GlyphMetadata,r: !Glyp
   val w=window_test_make(ot_context_limits(b,p))
   val o: GlyphWindowSelection= @{flags=ligation_test_flags(0),set=0,selection= @{kind=GlyphMasked(),mask=1u}}
   val span=window_test_gather(mb,m,r,o,2,w,remaining)
-  val result=glyph_window_match(b,p,w,span)
+  val result=glyph_window_match_t(b,p,w,span)
   val ok=glyph_window_status_valid(span.status) andalso result.matched andalso ieq(result.inputCount,expected)
   val ()=glyph_window_dispose(w)
 in if ok then 0 else 1 end

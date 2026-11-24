@@ -51,7 +51,7 @@ in if info.back > start then miss else if info.look >= count-start then miss
     (if lookahead(info.look,bt,cache,input,start,info.back+1,0)
       then output_of(bt,info,index,glyph) else miss) else miss end
 (* count and start are parsed once against the column: a window that does not fit it is a no-match. *)
-fun match_in {nb,c:nat}(b: !BufN(nb),table: !GsubReverse,input: !BufN(c),count: int,start: int): GsubSingleResult = let
+implement gsub_reverse_match_n(b,table,input,count,start) = let
   val k=airlock_int(count) and s=airlock_int(start)
   val miss: GsubSingleResult= @{matched=false,glyph=0}
 in if k < 0 then miss else if s < 0 then miss else if s >= k then miss
@@ -63,7 +63,7 @@ in if k < 0 then miss else if s < 0 then miss else if s >= k then miss
   else miss end
 implement gsub_reverse_match(b,table,input,count,start) = let
   val () = buf_index_borrow(b)
-  val r = match_in(b,table,input,count,start)
+  val r = gsub_reverse_match_n(b,table,input,count,start)
   val () = buf_unindex_borrow(b)
 in r end
 implement gsub_reverse_dispose(table) = let val+ ~GsubReverse(info,cache)=table in ot_cov_cache_dispose(cache) end

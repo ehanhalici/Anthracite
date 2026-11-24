@@ -10,7 +10,7 @@ staload "data_font/glyph/pass/glyph_pass_sequence_work.sats"
 staload "data_font/glyph/pass/glyph_pass_sequence.sats"
 staload "data_font/glyph/core/glyph_expansion_types.sats"
 staload "data_font/glyph/core/glyph_expansion_work.sats"
-fun prepare(b: !Buf,t: !OtSequenceLookup(2),m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+fun prepare{nb:nat}(b: !BufN(nb),t: !OtSequenceLookup(2),m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val+ ~GlyphRun(phase,meta,s)=run
 in case+ glyph_expansion_read(b,t,m,s,meta,selection) of
   | ~ExpansionRejected(status) => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0)

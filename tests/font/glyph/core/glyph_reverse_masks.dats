@@ -2,6 +2,11 @@
 #include "support/test_errors.hats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
+fun glyph_pass_reverse_t(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_reverse(b,t,m,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun cleared{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
   val core=glyph_storage_core(s,at)
 in glyph_storage_set_core(s,at,glyph_run_new_mask(core,0u)) end
@@ -13,14 +18,14 @@ fun masked(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata): Nat = let var errors:
   val base=reverse_pass_run(2,errors)
   val ()=mask(base,1)
   val run=base
-  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse(b,t,m,run,@{kind=GlyphMasked(),mask=1u})
+  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse_t(b,t,m,run,@{kind=GlyphMasked(),mask=1u})
   val first=glyph_run_query(r,0)
   val ok=reverse_pass_ready(status) andalso ieq(matches,1) andalso ieq(first.core.glyph,11)
   val ()=glyph_run_dispose(r)
 in (errors+test_miss(ok)) end
 fun marks(m: !GlyphMetadata): Nat = let var errors: Nat=0
   val b=reverse_pass_table() val ()=ot_fixture_put16(b,2,8) val t=reverse_pass_parse(b)
-  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse(b,t,m,ligation_test_run("000A 000C 000B",errors),
+  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse_t(b,t,m,ligation_test_run("000A 000C 000B",errors),
     @{kind=GlyphAll(),mask=0u})
   val first=glyph_run_query(r,0) and mark=glyph_run_query(r,1)
   val ok=reverse_pass_ready(status) andalso ieq(matches,1) andalso ieq(first.core.glyph,11)

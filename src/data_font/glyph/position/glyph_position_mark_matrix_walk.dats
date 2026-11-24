@@ -26,7 +26,7 @@ fun adopted{n:nat}(m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,sele
   | ~GlyphNodeAbsent() => @{status=PositionReference(),node= ~1}
   | ~GlyphNodeAt(found) => @{status=PositionReady(),node=if glyph_position_is_mark(m,v.core)
       andalso glyph_pass_selected(selection,v.core.mask) andalso glyph_position_mark_affinity(s,meta,node,found) then found else ~1}
-fun parent{n:nat}{kind:int}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun parent{nb:nat}{n:nat}{kind:int}(b: !BufN(nb),m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
   domain: GposMarkMatrixDomain(kind),f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),base: GlyphLinkId): GlyphMarkParent = case+ domain of
   | MarkToBase() => @{status=PositionReady(),node=base}
   | MarkToMark() => let val v=glyph_neighbor_search(b,m,s,meta,glyph_position_mark_flags(f),set,node,GlyphBackward())
@@ -35,7 +35,7 @@ fun parent{n:nat}{kind:int}(b: !Buf,m: !GlyphMetadata,s: !GlyphStorage(n),meta: 
       | NeighborNode() => @{status=PositionReference(),node= ~1}
       | NeighborDomain() => @{status=PositionDomain(),node= ~1}
       | NeighborReference() => @{status=PositionReference(),node= ~1} end
-fun candidate{n:nat}{kind:int}(b: !Buf,t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,
+fun candidate{nb:nat}{n:nat}{kind:int}(b: !BufN(nb),t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,
   s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,
   c: !GlyphPositionCache(n),domain: GposMarkMatrixDomain(kind),node: GlyphNode(n),base: GlyphLinkId,core: GlyphCore): GlyphMarkStep =
   if glyph_position_eligible(b,metadata,f,set,selection,core)
@@ -43,13 +43,13 @@ fun candidate{n:nat}{kind:int}(b: !Buf,t: !GposMarkMatrix(kind),metadata: !Glyph
     if glyph_position_ready(p.status) then glyph_position_mark_matrix_step(b,t,metadata,s,meta,scale,c,node,p.node)
     else @{status=p.status,matched=false} end
   else @{status=PositionReady(),matched=false}
-fun next_base{n:nat}{kind:int}(b: !Buf,t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,s: !GlyphStorage(n),
+fun next_base{nb:nat}{n:nat}{kind:int}(b: !BufN(nb),t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,s: !GlyphStorage(n),
   selection: GlyphSelection,node: GlyphLinkId,base: GlyphLinkId,core: GlyphCore,previous: GlyphLink(n)): GlyphLinkId =
   if glyph_position_is_mark(metadata,core) then base
   else if not(glyph_pass_selected(selection,core.mask)) then base
-  else if glyph_position_mark_base_accept(metadata,s,core,previous) orelse gpos_mark_matrix_target(b,t,core.glyph) then node
+  else if glyph_position_mark_base_accept(metadata,s,core,previous) orelse gpos_mark_matrix_target_n(b,t,core.glyph) then node
   else base
-fun walk{n:nat}{kind:int}{k:nat} .<k>. (left: int(k),b: !Buf,t: !GposMarkMatrix(kind),
+fun walk{nb:nat}{n:nat}{kind:int}{k:nat} .<k>. (left: int(k),b: !BufN(nb),t: !GposMarkMatrix(kind),
   metadata: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,
   selection: GlyphSelection,c: !GlyphPositionCache(n),domain: GposMarkMatrixDomain(kind),node: GlyphLink(n),base: GlyphLinkId,matches: &int >> _): GlyphPositionStatus =
   if node < 0 then PositionReady()

@@ -15,7 +15,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_cursive_work.sats"
-fun apply{n:nat}(b: !Buf,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),
+fun apply{nb:nat}{n:nat}(b: !BufN(nb),s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),
   f: OtLookupFlags,d: GlyphPositionDirection,first: GlyphNode(n),second: GlyphNode(n),query: GposCursivePair): GlyphCursiveStep = let
   val exit=glyph_position_anchor_sample(b,scale,query.exit.anchor) and entry=glyph_position_anchor_sample(b,scale,query.entry.anchor)
   val delta=glyph_position_anchor_delta(b,scale,query.exit.anchor,query.entry.anchor)
@@ -26,6 +26,6 @@ in if not(glyph_position_ready(status)) then @{status=status,matched=true} else 
 in @{status=glyph_position_cursive_connect(s,meta,c,f,first,second,delta),matched=true} end end
 implement glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,first,second) = let
   val a=glyph_storage_core(s,first) and e=glyph_storage_core(s,second)
-  val query=gpos_cursive_pair(b,t,a.glyph,e.glyph)
+  val query=gpos_cursive_pair_n(b,t,a.glyph,e.glyph)
 in if not(query.matched) then @{status=PositionReady(),matched=false}
   else apply(b,s,meta,scale,c,f,d,first,second,query) end

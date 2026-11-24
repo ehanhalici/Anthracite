@@ -16,7 +16,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
-fun mark{n:nat}{kind:int}(b: !Buf,t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,s: !GlyphStorage(n),
+fun mark{nb:nat}{n:nat}{kind:int}(b: !BufN(nb),t: !GposMarkMatrix(kind),metadata: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),node: GlyphNode(n),p: GlyphMarkParent,next: GlyphLinkId): GlyphPairStep =
   if not(glyph_position_ready(p.status)) then @{status=p.status,next=next,matched=false} else let
     val step=glyph_position_mark_matrix_step(b,t,metadata,s,meta,scale,c,node,p.node)

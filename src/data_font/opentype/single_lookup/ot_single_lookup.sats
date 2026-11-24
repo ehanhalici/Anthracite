@@ -7,6 +7,7 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
    belong to outer traversal, not this scalar, allocation-free candidate query. *)
 fun ot_single_lookup_parse(b: !Buf,span: OtSpan,glyphs: int): OtSingleLookupRead
 fun ot_single_lookup_query(b: !Buf,lookup: !OtSingleLookup,glyph: int): GsubSingleResult
+fun ot_single_lookup_query_n{nb:nat}(b: !BufN(nb),lookup: !OtSingleLookup,glyph: int): GsubSingleResult
 fun ot_single_lookup_header(lookup: !OtSingleLookup): OtSingleHeader
 (* Glyph-domain size the lookup was validated against; always a natural number. *)
 fun ot_single_lookup_glyphs(lookup: !OtSingleLookup): [n:nat] int(n)

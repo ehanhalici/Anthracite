@@ -7,10 +7,10 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_engine_types.sats"
 staload "data_font/glyph/context/glyph_context_arena_types.sats"
-fun glyph_substitution_enter(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
+fun glyph_substitution_enter{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
   options: GlyphSubstitutionOptions,w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,depth: int,
   generation: &int >> int,remaining: &int >> int): GlyphSubstitutionEvent
-fun glyph_substitution_actions(b: !Buf,run: !GlyphRun(1),w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
+fun glyph_substitution_actions{nb:nat}(b: !BufN(nb),run: !GlyphRun(1),w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
   depth: int,generation: int,remaining: &int >> int): GlyphSubstitutionEvent
 fun glyph_substitution_next(run: !GlyphRun(1),node: int,remaining: &int >> int): GlyphContextNode
 fun glyph_substitution_ready(status: GlyphPassStatus): bool
@@ -23,13 +23,13 @@ fun glyph_substitution_workspace_dispose(w: GlyphSubstitutionWorkspace): void
 fun glyph_substitution_event_fault(status: GlyphPassStatus): GlyphSubstitutionEvent
 fun glyph_substitution_event_continue(depth: int): GlyphSubstitutionEvent
 fun glyph_substitution_event_done(depth: int,next: int,matched: bool): GlyphSubstitutionEvent
-fun glyph_substitution_transition(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,
+fun glyph_substitution_transition{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,
   run: &GlyphRun(1) >> GlyphRun(1),options: GlyphSubstitutionOptions,w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
   depth: int,generation: &int >> int,remaining: &int >> int): GlyphSubstitutionEvent
-fun glyph_substitution_nested(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,
+fun glyph_substitution_nested{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,
   run: &GlyphRun(1) >> GlyphRun(1),lookup: int,node: int,options: GlyphSubstitutionOptions,
   w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,generation: &int >> int,
   remaining: &int >> int): GlyphSubstitutionEvent
-fun glyph_substitution_walk(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
+fun glyph_substitution_walk{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),
   lookup: int,options: GlyphSubstitutionOptions,w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
   remaining: &int >> int): GlyphSubstitutionCounts

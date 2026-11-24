@@ -1,5 +1,10 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
+fun glyph_window_match_t{kind:int}(b: !Buf,p: !OtContextProgram(kind),w: !GlyphContextWindow,span: GlyphWindowSpan): OtContextMatch(kind) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_window_match(b,p,w,span)
+  val () = buf_unindex_borrow(b)
+in r end
 fun allocation(limits: OtContextLimits): Nat = case+ glyph_window_make(limits) of
   | ~WindowRejected(status) => if glyph_window_status_valid(status) then 1 else 0
   | ~WindowAllocated(w) => let val ()=glyph_window_dispose(w) in 1 end
@@ -22,7 +27,7 @@ in (errors+test_miss(good)) end
 fun malformed(b: !Buf,p: !OtContextProgram(1),w: !GlyphContextWindow): Nat = let
   val beyond: GlyphWindowSpan= @{status=WindowReady(),start=0,count=SIGNED_INT_MAX_VALUE,input=2}
   val input: GlyphWindowSpan= @{status=WindowReady(),start=0,count=2,input=SIGNED_INT_MAX_VALUE}
-  val a=glyph_window_match(b,p,w,beyond) and c=glyph_window_match(b,p,w,input)
+  val a=glyph_window_match_t(b,p,w,beyond) and c=glyph_window_match_t(b,p,w,input)
   val ok=not(a.matched) andalso not(c.matched) andalso ieq(glyph_window_node(w,beyond,0),~1)
     andalso ieq(glyph_window_node(w,input,0),~1)
 in if ok then 0 else 1 end

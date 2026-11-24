@@ -16,6 +16,11 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_cursive.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+fun glyph_position_cursive_t(b: !Buf,table: !GposCursive,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
+  val () = buf_index_borrow(b)
+  val r = glyph_position_cursive(b,table,metadata,positioned,flags,set,selection,direction)
+  val () = buf_unindex_borrow(b)
+in r end
 datatype CursiveTestRoot = FirstRoot | LastRoot
 fun cursive_position_test_failed(): GposCursive = anth_die_box()
 fun table(b: !Buf): GposCursive = case+ gpos_cursive_parse(b,position_test_span(b),128) of
@@ -29,7 +34,7 @@ fun check(d: GlyphPositionDirection,root: CursiveTestRoot,xa: int,xc: int,xoa: i
   val t=table(b) and m=position_test_metadata(b) var errors: Nat=0
   val p=position_test_run("0005 0006",errors)
   val ()=position_test_set(p,1,@{xAdvance=500,yAdvance=0,xOffset=0,yOffset=0,attachment=AttachmentNone(),parent= ~1,anchorX=0,anchorY=0})
-  val p=position_test_take(glyph_position_cursive(b,t,m,p,flags(root),0,position_test_all(),d),2,1,errors)
+  val p=position_test_take(glyph_position_cursive_t(b,t,m,p,flags(root),0,position_test_all(),d),2,1,errors)
   val p=position_test_frozen(glyph_position_finish(p,d),errors)
   val ()=errors := errors+position_test_values(p,0,xa,0,xoa,ya)+position_test_values(p,1,xc,0,xoc,yc)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=gpos_cursive_dispose(t) and ()=buf_free(b)
@@ -40,7 +45,7 @@ fun reverse(): Nat = let
   val p=position_test_run("0005 0006 0009 000A 000B",errors)
   val ()=position_test_set(p,0,cursive(3,17)) and ()=position_test_set(p,3,cursive(4,23))
   val ()=position_test_set(p,4,@{xAdvance=0,yAdvance=0,xOffset=0,yOffset=31,attachment=AttachmentNone(),parent= ~1,anchorX=0,anchorY=0})
-  val p=position_test_take(glyph_position_cursive(b,t,m,p,flags(LastRoot()),0,position_test_all(),PositionRTL()),5,1,errors)
+  val p=position_test_take(glyph_position_cursive_t(b,t,m,p,flags(LastRoot()),0,position_test_all(),PositionRTL()),5,1,errors)
   val p=position_test_frozen(glyph_position_finish(p,PositionRTL()),errors)
   val ()=errors := errors+position_test_values(p,0,~100,0,~100,200)
     +position_test_values(p,3,0,0,0,183)+position_test_values(p,4,0,0,0,160)

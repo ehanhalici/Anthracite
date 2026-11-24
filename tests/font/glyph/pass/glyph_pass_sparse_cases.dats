@@ -14,6 +14,11 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+fun glyph_pass_single_t(b: !Buf,table: !GsubSingle,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_single(b,table,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun sparse(errors: &Nat >> _): GlyphRun(1) = let
   val outputs=run_test_outputs(20,21)
   val expanded=run_test_take(glyph_run_multiple(pass_test_run(4),0,outputs,2),run_test_updated,errors)
@@ -38,7 +43,7 @@ implement pass_test_sparse() = let
   val errors=(case+ gsub_single_parse(b,ot_fixture_span(b),128) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
     var e: int=0
-    val run=pass_test_take(glyph_pass_single(b,t,sparse(e),@{kind=GlyphAll(),mask=0u}),4,4,e)
+    val run=pass_test_take(glyph_pass_single_t(b,t,sparse(e),@{kind=GlyphAll(),mask=0u}),4,4,e)
     val extra=inspect(run)
     val ()=glyph_run_dispose(run) and ()=gsub_single_dispose(t)
   in e+extra end): Nat

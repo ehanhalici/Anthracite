@@ -1,11 +1,16 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
+fun glyph_substitution_lookup_budget_t(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,options: GlyphSubstitutionOptions,remaining: &int >> int): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_substitution_lookup_budget(b,g,m,run,lookup,options,remaining)
+  val () = buf_unindex_borrow(b)
+in r end
 fun check(m: !GlyphMetadata,quota: int): Nat = let var errors: Nat=0 and remaining: int=quota
   val b=substitution_engine_fixture("0005 0000 0001 0008 0003 0002 0002 0012 0018 0000 0001 0003 0002 0001 0001 0005 0001 0001 0006",
     "0002 0000 0001 0008 0001 0008 0001 000E 0001 0001 0005 0003 0007 0008 0009",
     "0005 0000 0001 0008 0003 0001 0001 000C 0000 0002 0001 0001 0006")
   val g=substitution_engine_parse(b)
-  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_substitution_lookup_budget(b,g,m,ligation_test_run("0005 0006",errors),0,
+  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_substitution_lookup_budget_t(b,g,m,ligation_test_run("0005 0006",errors),0,
     @{selection= @{kind=GlyphAll(),mask=0u},alternate=1},remaining)
   val rejected=case+ status of | GlyphPassReference() => ieq(quota,4096) | GlyphPassCapacity() => ieq(quota,24)
     | GlyphPassApplied() => false | GlyphPassDomain() => false

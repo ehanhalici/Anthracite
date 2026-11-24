@@ -22,6 +22,11 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
+fun glyph_pass_multiple_t(b: !Buf,lookup: !OtSequenceLookup(2),metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_multiple(b,lookup,metadata,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),node: int,previous: int,i: int,acc: Nat): Nat =
   if left = 0 then (acc+test_miss(ieq(node,~1))) else let
     val v=glyph_run_query(run,node)
@@ -31,7 +36,7 @@ fun rows{n:nat} .<n>. (left: int(n),run: !GlyphRun(1),node: int,previous: int,i:
 fun expanded(): Nat = let val b=seq_test_fixture()
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
   var errors: Nat=0
-  val run=pass_test_take(glyph_pass_multiple(b,t,m,seq_test_nominal(128,10,WORD16_SIGN_BIT,errors),
+  val run=pass_test_take(glyph_pass_multiple_t(b,t,m,seq_test_nominal(128,10,WORD16_SIGN_BIT,errors),
     @{kind=GlyphAll(),mask=0u}),WORD16_SIGN_BIT,WORD16_SIGN_BIT,errors)
   val ()=errors := errors+rows(98304,run,0,~1,0,0)
   val meta=glyph_run_meta(run)
@@ -55,7 +60,7 @@ in b end
 fun capacity(b: Buf,count: int): Nat = let
   val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
   var errors: Nat=0
-  val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_multiple(b,t,m,
+  val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_multiple_t(b,t,m,
     seq_test_nominal(128,10,count,errors),@{kind=GlyphAll(),mask=0u})
   val denied=case+ status of | GlyphPassCapacity() => true | GlyphPassApplied() => false
     | GlyphPassDomain() => false | GlyphPassReference() => false

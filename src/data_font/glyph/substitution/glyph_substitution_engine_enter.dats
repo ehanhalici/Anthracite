@@ -22,7 +22,7 @@ fun result(run: !GlyphRun(1),before: GlyphRunMeta,glyph: int,step: GlyphSubstitu
         else GlyphPassApplied()
     in if glyph_substitution_ready(status) then glyph_substitution_event_done(depth,step.next,step.matched)
       else glyph_substitution_event_fault(status) end
-fun stepped(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
+fun stepped{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
   w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,frame: GlyphSubstitutionFrame,depth: int,generation: &int >> int,
   remaining: &int >> int): GlyphSubstitutionEvent = let
   val+ @GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,maximum)=w
@@ -36,12 +36,12 @@ fun loaded(w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,depth: i
   val read=glyph_substitution_stack_get(stack,depth)
   prval ()=fold@(w)
 in read end
-fun execute(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
+fun execute{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
   w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,depth: int,generation: &int >> int,
   remaining: &int >> int): GlyphSubstitutionEvent = case+ loaded(w,depth) of
   | ~FrameMissing() => glyph_substitution_event_fault(GlyphPassReference())
   | ~FrameFound(frame) => stepped(b,g,m,run,o,w,frame,depth,generation,remaining)
-fun checked(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
+fun checked{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
   w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,frame: GlyphSubstitutionFrame,depth: int,generation: &int >> int,
   remaining: &int >> int): GlyphSubstitutionEvent = let
   val+ GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,maximum)=w

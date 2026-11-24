@@ -26,11 +26,11 @@ implement gsub_single_query_info_in(b,info,glyph) = let
   val found=ot_coverage_index_n(b,info.coverage,glyph)
 in if found.found then @{matched=true,glyph=output(b,info,glyph,found.index)}
   else @{matched=false,glyph=glyph} end
-implement gsub_single_query_info(b,info,glyph) = let
+implement gsub_single_query_n(b,table,glyph) = let val+ GsubSingle(info)=table in
+  gsub_single_query_info_in(b,info,glyph) end
+implement gsub_single_query(b,table,glyph) = let
   val () = buf_index_borrow(b)
-  val r = gsub_single_query_info_in(b,info,glyph)
+  val r = gsub_single_query_n(b,table,glyph)
   val () = buf_unindex_borrow(b)
 in r end
-implement gsub_single_query(b,table,glyph) = let val+ GsubSingle(info)=table in
-  gsub_single_query_info(b,info,glyph) end
 implement gsub_single_dispose(table) = let val+ ~GsubSingle(info)=table in () end

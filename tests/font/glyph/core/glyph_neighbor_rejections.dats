@@ -16,10 +16,15 @@ staload "data_font/glyph/core/glyph_neighbor_types.sats"
 staload "data_font/glyph/core/glyph_neighbor.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
+fun glyph_neighbor_t{phase:int}(b: !Buf,metadata: !GlyphMetadata,run: !GlyphRun(phase),flags: OtLookupFlags,set: int,node: int,travel: GlyphTravel): GlyphNeighbor = let
+  val () = buf_index_borrow(b)
+  val r = glyph_neighbor(b,metadata,run,flags,set,node,travel)
+  val () = buf_unindex_borrow(b)
+in r end
 fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): Nat = let
-  val invalid=glyph_neighbor(b,m,run,f,0,6,GlyphForward())
-  val negative=glyph_neighbor(b,m,run,f,0,~1,GlyphBackward())
-  val reference=glyph_neighbor(b,m,run,f,1,0,GlyphForward())
+  val invalid=glyph_neighbor_t(b,m,run,f,0,6,GlyphForward())
+  val negative=glyph_neighbor_t(b,m,run,f,0,~1,GlyphBackward())
+  val reference=glyph_neighbor_t(b,m,run,f,1,0,GlyphForward())
   val bad_node: bool=case+ invalid.status of | NeighborNode() => true | NeighborFound() => false
     | NeighborEnd() => false | NeighborDomain() => false | NeighborReference() => false
   val bad_negative: bool=case+ negative.status of | NeighborNode() => true | NeighborFound() => false
@@ -29,7 +34,7 @@ fun inspect(b: !Buf,m: !GlyphMetadata,run: !GlyphRun(1),f: OtLookupFlags): Nat =
 in if bad_node andalso bad_negative andalso bad_reference then 0 else 1 end
 fun foreign(b: !Buf,run: !GlyphRun(1),f: OtLookupFlags): Nat = let
   val m=lookup_test_metadata(b,4,128)
-  val result=glyph_neighbor(b,m,run,f,0,0,GlyphForward())
+  val result=glyph_neighbor_t(b,m,run,f,0,0,GlyphForward())
   val rejected: bool=case+ result.status of | NeighborDomain() => true | NeighborFound() => false
     | NeighborEnd() => false | NeighborReference() => false | NeighborNode() => false
   val ()=glyph_metadata_dispose(m)
@@ -42,7 +47,7 @@ implement lookup_test_neighbor_rejections() = let
   val positioned=glyph_run_position(run)
   val phase_errors=(case+ ot_lookup_flags_of(8) of
     | ~FlagsRejected(e) => 1 | ~FlagsAccepted(f) => let
-      val result=glyph_neighbor(b,m,positioned,f,0,1,GlyphForward())
+      val result=glyph_neighbor_t(b,m,positioned,f,0,1,GlyphForward())
     in test_miss(ieq(result.node,3) andalso ieq(result.core.glyph,13)) end): Nat
   val ()=glyph_run_dispose(positioned) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in errors+phase_errors end

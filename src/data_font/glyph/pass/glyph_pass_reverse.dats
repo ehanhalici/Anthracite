@@ -1,5 +1,5 @@
 #include "data_font/glyph/pass/glyph_pass_reverse_internal.hats"
-fun checked{n:nat}(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,s: GlyphStorage(n),meta: GlyphRunMeta,
+fun checked{nb:nat}{n:nat}(b: !BufN(nb),t: !OtReverseLookup,m: !GlyphMetadata,s: GlyphStorage(n),meta: GlyphRunMeta,
   selection: GlyphSelection,limits: OtContextLimits,remaining: &int >> int): GlyphPassResult(1) =
   case+ glyph_window_make(limits) of
     | ~WindowRejected(e) => GlyphPassResult(GlyphRun(RunSubstitution(),meta,s),glyph_reverse_window_status(e),0,0)

@@ -9,10 +9,15 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
-implement ot_adjustment_sample(b,a,ppem) = case+ a.kind of
+implement ot_adjustment_sample_n(b,a,ppem) = case+ a.kind of
   | AdjustmentAbsent() => @{kind=PixelResolved(),pixels=0,outer=0,inner=0}
-  | AdjustmentDevice() => @{kind=PixelResolved(),pixels=ot_device_pixels(b,a.device,ppem),outer=0,inner=0}
+  | AdjustmentDevice() => @{kind=PixelResolved(),pixels=ot_device_pixels_n(b,a.device,ppem),outer=0,inner=0}
   | AdjustmentVariation() => @{kind=PixelVariation(),pixels=0,outer=a.outer,inner=a.inner}
+implement ot_adjustment_sample(b,a,ppem) = let
+  val () = buf_index_borrow(b)
+  val r = ot_adjustment_sample_n(b,a,ppem)
+  val () = buf_unindex_borrow(b)
+in r end
 implement ot_value_sample(b,v,ppem) = @{units=v.units,
   xPlace=ot_adjustment_sample(b,v.xPlace,ppem),yPlace=ot_adjustment_sample(b,v.yPlace,ppem),
   xAdvance=ot_adjustment_sample(b,v.xAdvance,ppem),yAdvance=ot_adjustment_sample(b,v.yAdvance,ppem)}

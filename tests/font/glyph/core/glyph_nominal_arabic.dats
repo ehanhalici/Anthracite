@@ -35,6 +35,11 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph.sats"
 staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_engine.sats"
+fun glyph_substitution_lookup_t(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,options: GlyphSubstitutionOptions): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_substitution_lookup(b,g,m,run,lookup,options)
+  val () = buf_unindex_borrow(b)
+in r end
 fun nominal_graph_failed(): OtSubstitutionGraph = anth_die_box()
 fun graph_table(b: !Buf,span: OtSpan,m: !GlyphMetadata,glyphs: int): OtSubstitutionGraph =
   case+ ot_layout_parse(b,span,OtSubstitution(),glyph_metadata_capabilities(m)) of
@@ -60,15 +65,15 @@ fun check(run: !GlyphRun(1),words: string): Nat = let val expected=ot_fixture_wo
   val ()=buf_free(expected)
 in (errors+test_miss(ok)) end
 fun forms(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),errors: &Nat >> _): GlyphRun(1) = let
-  val run=pass_test_take(glyph_substitution_lookup(b,g,m,run,25,@{selection= @{kind=GlyphMasked(),mask=4u},alternate=1}),5,1,errors)
-  val run=pass_test_take(glyph_substitution_lookup(b,g,m,run,23,@{selection= @{kind=GlyphMasked(),mask=1u},alternate=1}),5,1,errors)
+  val run=pass_test_take(glyph_substitution_lookup_t(b,g,m,run,25,@{selection= @{kind=GlyphMasked(),mask=4u},alternate=1}),5,1,errors)
+  val run=pass_test_take(glyph_substitution_lookup_t(b,g,m,run,23,@{selection= @{kind=GlyphMasked(),mask=1u},alternate=1}),5,1,errors)
 in run end
 implement nominal_test_arabic_run(face,db,text,joining,errors) = let
   val+ SfntFace(b,info)=face
   val m=nominal_test_metadata(b,info) and mask=nominal_test_mask()
   val g=graph(b,info,m)
   val run=glyph_arabic_prepare(joining,mask,@{before=BoundaryNone(),after=BoundaryNone()},nominal_test_run(face,db,text))
-  val run=pass_test_take(glyph_substitution_lookup(b,g,m,run,15,@{selection= @{kind=GlyphAll(),mask=0u},alternate=1}),3,2,errors)
+  val run=pass_test_take(glyph_substitution_lookup_t(b,g,m,run,15,@{selection= @{kind=GlyphAll(),mask=0u},alternate=1}),3,2,errors)
   val ()=errors := errors+check(run,"000E 0000 0002 0000 0000 0141 0000 0002 0000 0003 017A 0002 0004 0000 0001 000E 0004 0006 0004 0002 0141 0004 0006 0004 0004")
   val run=forms(b,g,m,run,errors)
   val ()=errors := errors+check(run,"0013 0000 0002 0000 0000 0141 0000 0002 0000 0003 017A 0002 0004 0000 0001 000F 0004 0006 0004 0002 0141 0004 0006 0004 0004")

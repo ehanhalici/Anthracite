@@ -12,8 +12,8 @@ in case+ glyph_storage_node(s,node) of
   | ~GlyphNodeAt(at) => changed(s,at,result) end
 implement glyph_substitution_scalar(b,e,run,options,node) = let val view=glyph_run_query(run,node)
 in case+ e of
-  | SubstitutionGraphSingle(h,t) => replace(run,node,ot_single_lookup_query(b,t,view.core.glyph))
-  | SubstitutionGraphAlternate(h,t) => replace(run,node,ot_alternate_lookup_query(b,t,view.core.glyph,options.alternate))
+  | SubstitutionGraphSingle(h,t) => replace(run,node,ot_single_lookup_query_n(b,t,view.core.glyph))
+  | SubstitutionGraphAlternate(h,t) => replace(run,node,ot_alternate_lookup_query_n(b,t,view.core.glyph,options.alternate))
   | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
   | SubstitutionGraphMultiple(h,t) => glyph_substitution_fault(GlyphPassReference())
   | SubstitutionGraphLigature(h,t) => glyph_substitution_fault(GlyphPassReference())

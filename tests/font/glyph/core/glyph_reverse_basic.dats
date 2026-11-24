@@ -1,8 +1,13 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
 #include "support/test_errors.hats"
+fun glyph_pass_reverse_t(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_reverse(b,t,m,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun cascade(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata): Nat = let
   var errors: Nat=0
-  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse(b,t,m,reverse_pass_run(4,errors),@{kind=GlyphAll(),mask=0u})
+  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse_t(b,t,m,reverse_pass_run(4,errors),@{kind=GlyphAll(),mask=0u})
   val a=glyph_run_query(r,0) and c=glyph_run_query(r,2) and last=glyph_run_query(r,3)
   val ok=reverse_pass_ready(status) andalso ieq(visited,4) andalso ieq(matches,3)
     andalso ieq(a.core.glyph,11) andalso ieq(c.core.glyph,11) andalso ieq(last.core.glyph,11)
@@ -11,7 +16,7 @@ fun cascade(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata): Nat = let
 in (errors+test_miss(ok)) end
 fun empty(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata): Nat = let
   var errors: Nat=0
-  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse(b,t,m,reverse_pass_run(0,errors),@{kind=GlyphAll(),mask=0u})
+  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_reverse_t(b,t,m,reverse_pass_run(0,errors),@{kind=GlyphAll(),mask=0u})
   val ok=reverse_pass_ready(status) andalso ieq(visited,0) andalso ieq(matches,0)
   val ()=glyph_run_dispose(r)
 in (errors+test_miss(ok)) end

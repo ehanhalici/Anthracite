@@ -11,10 +11,10 @@ fun push(stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,frame: GlyphSu
   val status=glyph_substitution_stack_reserve(stack,iadd(depth,2))
 in if not(glyph_substitution_ready(status)) then glyph_substitution_event_fault(status)
   else pushed(stack,frame,depth,lookup,node,generation) end
-fun action{n,i:nat | i < n}(b: !Buf,frame: GlyphSubstitutionFrame,context: OtContextMatchOf(1,n),index: int(i),
+fun action{nb:nat}{n,i:nat | i < n}(b: !BufN(nb),frame: GlyphSubstitutionFrame,context: OtContextMatchOf(1,n),index: int(i),
   stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
   arena: !GlyphContextArena,depth: int,generation: int,remaining: &int >> int): GlyphSubstitutionEvent = let
-in case+ ot_context_action(b,context,index) of
+in case+ ot_context_action_n(b,context,index) of
   | ~ContextActionOutside() => glyph_substitution_event_fault(GlyphPassReference())
   | ~ContextActionFound(lookup) =>
     if ige(lookup.position,frame.chain.count) then (
@@ -28,7 +28,7 @@ fun advance(run: !GlyphRun(1),frame: GlyphSubstitutionFrame,depth: int,remaining
   in if glyph_substitution_ready(next.status) then glyph_substitution_event_done(depth,next.node,frame.matched)
     else glyph_substitution_event_fault(next.status) end
 (* The frame's action cursor against the opened match's action count: a spent cursor advances. *)
-fun stepped(b: !Buf,run: !GlyphRun(1),frame: GlyphSubstitutionFrame,stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
+fun stepped{nb:nat}(b: !BufN(nb),run: !GlyphRun(1),frame: GlyphSubstitutionFrame,stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
   arena: &GlyphContextArena >> GlyphContextArena,depth: int,generation: int,remaining: &int >> int): GlyphSubstitutionEvent = let
   val context=frame.context and index=airlock_int(frame.action)
 in if index >= 0 then (if index < context.actionCount then action(b,frame,context,index,stack,arena,depth,generation,remaining)

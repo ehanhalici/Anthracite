@@ -38,7 +38,7 @@ in if ilt(component,0) orelse ige(component,group.components) then missing()
     | ~None_vt() => missing()
     | ~Some_vt(c) => let val found=case+ c.kind of | AnchorMissing() => false | AnchorPresent() => true
       in @{matched=found,mark=ot_anchor_cache_get(marks,mark),target=c,markClass=class,components=group.components} end end end end
-fun query_in{nb:nat}(b: !BufN(nb),table: !GposMarkLigature,mark: int,target: int,component: int): GposMarkLigatureView = let
+implement gpos_mark_ligature_query_n(b,table,mark,target,component) = let
   val+ GposMarkLigature(info,marks,groups,targets)=table
 in case+ ot_coverage_slot_n(b,info.marks,mark) of
   | ~OtSlotMissing() => missing()
@@ -47,15 +47,15 @@ in case+ ot_coverage_slot_n(b,info.marks,mark) of
     | ~OtSlotAt(j) => slots(b,info,marks,groups,targets,i,j,component) end
 implement gpos_mark_ligature_query(b,table,mark,target,component) = let
   val () = buf_index_borrow(b)
-  val r = query_in(b,table,mark,target,component)
+  val r = gpos_mark_ligature_query_n(b,table,mark,target,component)
   val () = buf_unindex_borrow(b)
 in r end
 implement gpos_mark_ligature_dispose(table) = let val+ ~GposMarkLigature(info,marks,groups,targets)=table
   val ()=ot_anchor_cache_dispose(marks) and ()=ot_anchor_cache_dispose(targets)
 in gpos_ligature_groups_dispose(groups) end
 implement gpos_mark_ligature_glyphs(table) = let val+ GposMarkLigature(info,marks,groups,targets)=table in info.glyphs end
-implement gpos_mark_ligature_components(b,table,target) = let
+implement gpos_mark_ligature_components_n(b,table,target) = let
   val+ GposMarkLigature(info,marks,groups,targets)=table
-in case+ ot_coverage_slot(b,info.targets,target) of
+in case+ ot_coverage_slot_n(b,info.targets,target) of
   | ~OtSlotMissing() => 0
   | ~OtSlotAt(j) => let val g=gpos_ligature_groups_get(groups,j) in g.components end end

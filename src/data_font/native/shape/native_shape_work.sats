@@ -22,9 +22,9 @@ fun native_shape_pos_plan_dispose(t: NativePosPlan): void
 fun native_shape_direction(r: OtShapeRequest): GlyphPositionDirection
 fun native_shape_error(reason: NativeShapeFailure): NativeShapeError
 fun native_shape_prepare(data: !NativeShapeData,plan: !NativeShapePlan,context: ArabicContext,run: GlyphRun(0)): GlyphRun(1)
-fun native_shape_substitute(b: !Buf,cache: !NativeShapeCache,plan: !NativeShapePlan,run: GlyphRun(1)): GlyphSubstitutionStageResult
-fun native_shape_position(b: !Buf,cache: !NativeShapeCache,plan: !NativeShapePlan,p: GlyphPositioned(0)): GlyphPositionStageResult
-fun native_shape_positioned(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,plan: !NativeShapePlan,
+fun native_shape_substitute{nb:nat}(b: !BufN(nb),cache: !NativeShapeCache,plan: !NativeShapePlan,run: GlyphRun(1)): GlyphSubstitutionStageResult
+fun native_shape_position{nb:nat}(b: !BufN(nb),cache: !NativeShapeCache,plan: !NativeShapePlan,p: GlyphPositioned(0)): GlyphPositionStageResult
+fun native_shape_positioned{nb:nat}(b: !BufN(nb),info: SfntInfo,cache: !NativeShapeCache,plan: !NativeShapePlan,
   run: GlyphRun(1),scale: NativeShapeScale): NativeShapeRead
 datavtype NativeShapeCleared = NativeShapeClearDone of GlyphPositioned(0) | NativeShapeClearBroken of GlyphPositioned(0)
 fun native_shape_clear_advances(cache: !NativeShapeCache,p: GlyphPositioned(0)): NativeShapeCleared

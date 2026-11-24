@@ -3,14 +3,14 @@ fun finish(source: GlyphRun(1),run: GlyphRun(1),result: GlyphSubstitutionCounts)
   if glyph_substitution_ready(result.status) then let val ()=glyph_run_dispose(source)
     in GlyphPassResult(run,result.status,result.visited,result.matches) end else let val ()=glyph_run_dispose(run)
     in GlyphPassResult(source,result.status,0,0) end
-fun transaction(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,source: GlyphRun(1),lookup: int,o: GlyphSubstitutionOptions,
+fun transaction{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,source: GlyphRun(1),lookup: int,o: GlyphSubstitutionOptions,
   workspace: GlyphSubstitutionWorkspace,remaining: &int >> int): GlyphPassResult(1) = let
   var run: GlyphRun(1)=glyph_run_clone(source)
   var w: GlyphSubstitutionWorkspace=workspace
   val result=glyph_substitution_walk(b,g,m,run,lookup,o,w,remaining)
   val ()=glyph_substitution_workspace_dispose(w)
 in finish(source,run,result) end
-fun apply(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,
+fun apply{nb:nat}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,
   o: GlyphSubstitutionOptions,remaining: &int >> int): GlyphPassResult(1) = let
   val+ OtSubstitutionGraph(font,glyphs,limits,entries)=g
   val capacity=glyph_substitution_capacity(run,limits)

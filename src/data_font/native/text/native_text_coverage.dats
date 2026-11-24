@@ -8,18 +8,26 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_font/native/text/native_text_coverage.sats"
-fun covered{k,n,i:nat | i+n <= k} .<n>. (left: int(n),b: !Buf,info: SfntInfo,ignorable: !PropertyMap(8),
+fun covered{nb:nat}{im:nat | im <= nb}{k,n,i:nat | i+n <= k} .<n>. (left: int(n),b: !BufN(nb),info: SfntInfoOf(im),ignorable: !PropertyMap(8),
   source: !ScalarTextOf(k),index: int(i)): bool = if left = 0 then true else let
   val cp=scalar_value_at(source,index)
-  val supported=ine(property_value(ignorable,cp),0) orelse igt(sfnt_map(b,info,cp),0)
+  val supported=ine(property_value(ignorable,cp),0) orelse igt(sfnt_map_n(b,info,cp),0)
 in supported andalso covered(left-1,b,info,ignorable,source,index+1) end
+(* The cmap of a face is read over its image indexed once, the face bound to it by one comparison. *)
+fun covered_in{k,n,i:nat | i+n <= k}(left: int(n),b: !Buf,info: SfntInfo,ignorable: !PropertyMap(8),
+  source: !ScalarTextOf(k),index: int(i)): bool = let
+  val () = buf_index_borrow(b)
+  val bound = sfnt_info_bind(info,bufn_len(b))
+  val r = covered(left,b,bound,ignorable,source,index)
+  val () = buf_unindex_borrow(b)
+in r end
 (* A range that is inverted or does not lie inside the scalars names no scalars of the text: it is covered by no
    face (an item always ends past its start). *)
 implement native_text_range_covered(b,info,ignorable,source,start,finish) = let val s=airlock_int(start) val f=airlock_int(finish)
 in if s < 0 then false else if f < s then false else if f > scalar_count(source) then false
-  else covered(f-s,b,info,ignorable,source,s) end
+  else covered_in(f-s,b,info,ignorable,source,s) end
 implement native_text_cluster_face(preferred,pinfo,alternative,ainfo,ignorable,source,start,finish) = let val s=airlock_int(start) val f=airlock_int(finish)
 in if s < 0 then ClusterMissing() else if f < s then ClusterMissing() else if f > scalar_count(source) then ClusterMissing()
-  else if covered(f-s,preferred,pinfo,ignorable,source,s) then ClusterPreferred()
-  else if covered(f-s,alternative,ainfo,ignorable,source,s) then ClusterAlternative()
+  else if covered_in(f-s,preferred,pinfo,ignorable,source,s) then ClusterPreferred()
+  else if covered_in(f-s,alternative,ainfo,ignorable,source,s) then ClusterAlternative()
   else ClusterMissing() end

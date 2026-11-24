@@ -1,6 +1,6 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
-fun outputs{n,c,i,k:nat | 4*(i+n) <= c; i+n <= k} .<n>. (left: int(n),b: !Buf,view: GsubSequenceViewOf(k),output: !BufN(c),index: int(i)): void =
-  if left = 0 then () else let val ()=bufn_set32(output,index,gsub_sequence_glyph(b,view,index))
+fun outputs{nb:nat}{n,c,i,k:nat | 4*(i+n) <= c; i+n <= k} .<n>. (left: int(n),b: !BufN(nb),view: GsubSequenceViewOf(k),output: !BufN(c),index: int(i)): void =
+  if left = 0 then () else let val ()=bufn_set32(output,index,gsub_sequence_glyph_n(b,view,index))
   in outputs(left-1,b,view,output,index+1) end
 fun reserve(run: &GlyphRun(1) >> GlyphRun(1),capacity: int): GlyphPassStatus = let
   val+ ~GlyphRunEdited(result,status,node)=glyph_run_reserve(run,capacity)
@@ -11,7 +11,7 @@ fun expand{c:nat}(run: &GlyphRun(1) >> GlyphRun(1),node: int,output: !BufN(c),co
   val ()=run := result
 in glyph_substitution_done(glyph_substitution_edit_status(status),next,true,@{node=node,first=used,added=isub(count,1)}) end
 (* The word count is parsed once against the ensured table: 1 <= k and 4*k <= capacity; the glyph IDs are then written proven. *)
-fun staged{c:nat}(b: !Buf,run: &GlyphRun(1) >> GlyphRun(1),node: int,view: GsubSequenceView,output: !BufN(c),
+fun staged{nb:nat}{c:nat}(b: !BufN(nb),run: &GlyphRun(1) >> GlyphRun(1),node: int,view: GsubSequenceView,output: !BufN(c),
   next: int,used: int,added: int): GlyphSubstitutionStep = let val v=view val k=v.count in
   if k >= 1 then (if 4*k <= bufn_capacity(output) then let
       val ()=outputs(k,b,v,output,0)
@@ -20,7 +20,7 @@ fun staged{c:nat}(b: !Buf,run: &GlyphRun(1) >> GlyphRun(1),node: int,view: GsubS
       | GlyphPassDomain() => glyph_substitution_fault(status) | GlyphPassReference() => glyph_substitution_fault(status)
       | GlyphPassCapacity() => glyph_substitution_fault(status) end
     else glyph_substitution_fault(GlyphPassCapacity())) else glyph_substitution_fault(GlyphPassReference()) end
-fun execute(b: !Buf,run: &GlyphRun(1) >> GlyphRun(1),node: int,view: GsubSequenceView,output: &Buf >> Buf,maximum: int,
+fun execute{nb:nat}(b: !BufN(nb),run: &GlyphRun(1) >> GlyphRun(1),node: int,view: GsubSequenceView,output: &Buf >> Buf,maximum: int,
   remaining: &int >> int): GlyphSubstitutionStep = let
   val current=glyph_run_query(run,node) and meta=glyph_run_meta(run)
   val added=isub(view.count,1)
@@ -35,7 +35,7 @@ in if ile(view.count,0) then glyph_substitution_fault(GlyphPassReference())
     in result end end
 implement glyph_substitution_multiple(b,e,run,node,output,maximum,remaining) = case+ e of
   | SubstitutionGraphMultiple(h,t) => let val current=glyph_run_query(run,node)
-    val view=ot_multiple_lookup_query(b,t,current.core.glyph)
+    val view=ot_multiple_lookup_query_n(b,t,current.core.glyph)
     in if view.matched then execute(b,run,node,view,output,maximum,remaining) else glyph_substitution_unchanged(current.links.next) end
   | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
   | SubstitutionGraphSingle(h,t) => glyph_substitution_fault(GlyphPassReference())

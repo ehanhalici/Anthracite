@@ -25,6 +25,11 @@ staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+fun glyph_pass_ligation_t(b: !Buf,t: !OtLigationLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_ligation(b,t,m,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun ligation_font_run_failed(): GlyphRun(1) = anth_die_box()
 fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),o: !Buf,at: int,i: int,errors: &Nat >> _): GlyphRun(0) =
   if left = 0 then run else let
@@ -39,7 +44,7 @@ fun run(glyphs: int,o: !Buf,at: int,count: int,errors: &Nat >> _): GlyphRun(1) =
 fun applied(b: !Buf,t: !OtLigationLookup,m: !GlyphMetadata,glyphs: int,o: !Buf,at: int): Nat = let
   var errors: Nat=0
   val count=ot_fixture_read16(o, (at+4)) and expected=ot_fixture_read16(o, (at+2))
-  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_ligation(b,t,m,run(glyphs,o, (at+6),count,errors),@{kind=GlyphAll(),mask=0u})
+  val+ ~GlyphPassResult(r,status,visited,matches)=glyph_pass_ligation_t(b,t,m,run(glyphs,o, (at+6),count,errors),@{kind=GlyphAll(),mask=0u})
   val v=glyph_run_query(r,0) and meta=glyph_run_meta(r)
   val ready=case+ status of | GlyphPassApplied() => true | GlyphPassDomain() => false | GlyphPassReference() => false | GlyphPassCapacity() => false
   val ok=ready andalso ieq(matches,1) andalso ieq(meta.live,1) andalso ieq(v.core.glyph,expected)

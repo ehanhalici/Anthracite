@@ -16,6 +16,11 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_pair.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+fun glyph_position_pair_t(b: !Buf,table: !GposPairs,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
+  val () = buf_index_borrow(b)
+  val r = glyph_position_pair(b,table,metadata,positioned,flags,set,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun pair_position_test_failed(): GposPairs = anth_die_box()
 fun table(b: !Buf): GposPairs = case+ gpos_pair_parse(b,position_test_span(b),128) of
   | ~PairRejected(e) => pair_position_test_failed() | ~PairAccepted(t) => t
@@ -25,7 +30,7 @@ fun basic(): Nat = let
   val t=table(b) and m=position_test_metadata(b)
   var errors: Nat=0
   val p=position_test_run("0005 0007 0006",errors)
-  val p=position_test_take(glyph_position_pair(b,t,m,p,ignore_marks(),0,position_test_all()),3,1,errors)
+  val p=position_test_take(glyph_position_pair_t(b,t,m,p,ignore_marks(),0,position_test_all()),3,1,errors)
   val ()=errors := errors+position_test_values(p,0,1014,0,0,0)+position_test_values(p,1,0,0,0,0)+position_test_values(p,2,0,0,0,0)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=gpos_pair_dispose(t) and ()=buf_free(b)
 in errors end
@@ -35,7 +40,7 @@ fun blocked(): Nat = let
   var errors: Nat=0
   val p=position_test_run("0005 0006 0006",errors)
   val ()=position_test_mask(p,1,2u)
-  val p=position_test_take(glyph_position_pair(b,t,m,p,position_test_flags(),0,@{kind=GlyphMasked(),mask=1u}),3,0,errors)
+  val p=position_test_take(glyph_position_pair_t(b,t,m,p,position_test_flags(),0,@{kind=GlyphMasked(),mask=1u}),3,0,errors)
   val ()=errors := errors+position_test_values(p,0,1024,0,0,0)
   val ()=glyph_position_dispose(p) and ()=glyph_metadata_dispose(m) and ()=gpos_pair_dispose(t) and ()=buf_free(b)
 in errors end

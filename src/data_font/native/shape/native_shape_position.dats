@@ -12,7 +12,7 @@ fun frozen(cache: !NativeShapeCache,plan: !NativeShapePlan,p: GlyphPositioned(0)
   case+ native_shape_clear_advances(cache,p) of
   | ~NativeShapeClearDone(cleared) => finished(plan,cleared)
   | ~NativeShapeClearBroken(broken) => rejected(broken,PositionReference())
-fun positioned(b: !Buf,cache: !NativeShapeCache,plan: !NativeShapePlan,p: GlyphPositioned(0)): NativeShapeRead = let
+fun positioned{nb:nat}(b: !BufN(nb),cache: !NativeShapeCache,plan: !NativeShapePlan,p: GlyphPositioned(0)): NativeShapeRead = let
   val+ ~PositionStageResult(p,status,applied,matches)=native_shape_position(b,cache,plan,p)
 in if glyph_position_ready(status) then frozen(cache,plan,p) else rejected(p,status) end
 implement native_shape_positioned(b,info,cache,plan,run,scale) =

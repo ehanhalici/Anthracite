@@ -17,6 +17,11 @@ staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+fun glyph_pass_lookup_t(b: !Buf,lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
+  val () = buf_index_borrow(b)
+  val r = glyph_pass_lookup(b,lookup,metadata,run,selection)
+  val () = buf_unindex_borrow(b)
+in r end
 fun same(a: GlyphPassStatus,b: GlyphPassStatus): bool = case+ a of
   | GlyphPassApplied() => (case+ b of | GlyphPassApplied() => true | GlyphPassDomain() => false
     | GlyphPassReference() => false | GlyphPassCapacity() => false)
@@ -34,7 +39,7 @@ fun mismatch(font: int,propertyGlyphs: int,tableGlyphs: int): Nat = let
   val b=lookup_test_fixture(0)
   val metadata=lookup_test_metadata(b,font,propertyGlyphs) and table=lookup_test_table(b,tableGlyphs)
   var errors: Nat=0
-  val run=lookup_test_reject(glyph_pass_lookup(b,table,metadata,pass_test_run(6),@{kind=GlyphAll(),mask=0u}),GlyphPassDomain(),errors)
+  val run=lookup_test_reject(glyph_pass_lookup_t(b,table,metadata,pass_test_run(6),@{kind=GlyphAll(),mask=0u}),GlyphPassDomain(),errors)
   val ()=errors := (errors+(lookup_test_glyphs(run,"000A 000B 000C 000D 000E 000F")))
   val ()=glyph_run_dispose(run) and ()=ot_single_lookup_dispose(table) and ()=glyph_metadata_dispose(metadata)
   val ()=buf_free(b)
@@ -44,7 +49,7 @@ fun bad_set(): Nat = let
   val ()=ot_fixture_put16(b,68,1)
   val metadata=lookup_test_metadata(b,3,128) and table=lookup_test_table(b,128)
   var errors: Nat=0
-  val run=lookup_test_reject(glyph_pass_lookup(b,table,metadata,pass_test_run(6),@{kind=GlyphAll(),mask=0u}),GlyphPassReference(),errors)
+  val run=lookup_test_reject(glyph_pass_lookup_t(b,table,metadata,pass_test_run(6),@{kind=GlyphAll(),mask=0u}),GlyphPassReference(),errors)
   val ()=errors := (errors+(lookup_test_glyphs(run,"000A 000B 000C 000D 000E 000F")))
   val ()=glyph_run_dispose(run) and ()=ot_single_lookup_dispose(table) and ()=glyph_metadata_dispose(metadata)
   val ()=buf_free(b)
@@ -55,7 +60,7 @@ fun absent(): Nat = let
     | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(metadata) => let
       val table=lookup_test_table(b,128)
       var e: int=0
-      val run=lookup_test_reject(glyph_pass_lookup(b,table,metadata,pass_test_run(6),@{kind=GlyphAll(),mask=0u}),GlyphPassReference(),e)
+      val run=lookup_test_reject(glyph_pass_lookup_t(b,table,metadata,pass_test_run(6),@{kind=GlyphAll(),mask=0u}),GlyphPassReference(),e)
       val extra=lookup_test_glyphs(run,"000A 000B 000C 000D 000E 000F")
       val ()=glyph_run_dispose(run) and ()=ot_single_lookup_dispose(table) and ()=glyph_metadata_dispose(metadata)
     in e+extra end): Nat

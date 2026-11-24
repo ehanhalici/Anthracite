@@ -12,7 +12,7 @@ fun accepted(status: GlyphEditStatus): bool = case+ status of
   | GlyphUpdated() => true | GlyphUnchanged() => true | GlyphCapacity() => false | GlyphNode() => false
   | GlyphDomain() => false | GlyphSource() => false | GlyphOrder() => false
   | GlyphAssociationError() => false | GlyphOverflow() => false
-fun execute{n:nat}(b: !Buf,plan: GlyphExpansionPlan(n,n),run: GlyphRun(1)): GlyphPassResult(1) = let
+fun execute{nb:nat}{n:nat}(b: !BufN(nb),plan: GlyphExpansionPlan(n,n),run: GlyphRun(1)): GlyphPassResult(1) = let
   val+ GlyphExpansionPlan(rows,count,filled,added,matches)=plan
   val+ ~GlyphRun(phase,meta,s)=run
   val outcome=glyph_expansion_commit(b,plan,s,meta)

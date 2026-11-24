@@ -60,19 +60,17 @@ in if not(index.found) then @{status=LigatureMiss(),result=missing()} else let v
   val n=gsub_ligature_set_count_in(b,child) in
   rules(n,b,child.span,input,count,start,0,remaining) end end
 (* count and start are parsed once against the column: a window that does not fit it is a miss. *)
-fun query_in {nb,c:nat} (b: !BufN(nb),info: GsubLigatureInfo,input: !BufN(c),count: int,start: int,remaining: &int >> _): GsubLigatureMatch = let
+implement gsub_ligature_info_query_in(b,info,input,count,start,remaining) = let
   val k=airlock_int(count) and s=airlock_int(start)
 in if k < 0 then @{status=LigatureMiss(),result=missing()} else if s < 0 then @{status=LigatureMiss(),result=missing()}
   else if s >= k then @{status=LigatureMiss(),result=missing()}
   else if 4*k <= bufn_capacity(input) then looked(b,info,input,k,s,remaining)
   else @{status=LigatureMiss(),result=missing()} end
-implement gsub_ligature_info_query(b,info,input,count,start,remaining) = let
+implement gsub_ligatures_query(b,table,input,count,start,remaining) = let val+ GsubLigatures(info)=table
   val () = buf_index_borrow(b)
-  val r = query_in(b,info,input,count,start,remaining)
+  val r = gsub_ligature_info_query_in(b,info,input,count,start,remaining)
   val () = buf_unindex_borrow(b)
 in r end
-implement gsub_ligatures_query(b,table,input,count,start,remaining) = let val+ GsubLigatures(info)=table
-in gsub_ligature_info_query(b,info,input,count,start,remaining) end
 implement gsub_ligatures_match(b,table,input,count,start) = let var remaining: int=OT_LIGATURE_MATCH_BUDGET
   val query=gsub_ligatures_query(b,table,input,count,start,remaining)
 in case+ query.status of | LigatureHit() => query.result | LigatureMiss() => query.result

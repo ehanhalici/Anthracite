@@ -7,10 +7,10 @@ staload "data_font/opentype/reverse_lookup/ot_reverse_lookup_types.sats"
 typedef GlyphReverseMatch = @{status=GlyphPassStatus,matched=bool,glyph=int}
 typedef GlyphReverseCount = @{status=GlyphPassStatus,visited=int,matches=int}
 fun glyph_reverse_window_status(status: GlyphWindowStatus): GlyphPassStatus
-fun glyph_reverse_query{n:nat}(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,s: !GlyphStorage(n),
+fun glyph_reverse_query{nb:nat}{n:nat}(b: !BufN(nb),t: !OtReverseLookup,m: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,selection: GlyphSelection,node: GlyphNode(n),w: !GlyphContextWindow,
   remaining: &int >> int): GlyphReverseMatch
-fun glyph_reverse_walk{n:nat}(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,s: !GlyphStorage(n),
+fun glyph_reverse_walk{nb:nat}{n:nat}(b: !BufN(nb),t: !OtReverseLookup,m: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,selection: GlyphSelection,w: !GlyphContextWindow,remaining: &int >> int): GlyphReverseCount
-fun glyph_reverse_execute{n:nat}(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,s: GlyphStorage(n),
+fun glyph_reverse_execute{nb:nat}{n:nat}(b: !BufN(nb),t: !OtReverseLookup,m: !GlyphMetadata,s: GlyphStorage(n),
   meta: GlyphRunMeta,selection: GlyphSelection,w: GlyphContextWindow,remaining: &int >> int): GlyphPassResult(1)
