@@ -16,5 +16,6 @@ fun ot_value_parse_n{n,o,l:nat | o + l <= n}(b: !BufN(n),parent: OtSpanAt(o,l),a
 fun ot_value_zero(): OtValueInfo
 fun ot_value_sample(b: !Buf,value: OtValueInfo,ppem: int): OtValueSample
 fun ot_anchor_parse(b: !Buf,span: OtSpan): OtAnchorRead
+fun ot_anchor_parse_n{n,o,l:nat | o + l <= n}(b: !BufN(n),span: OtSpanAt(o,l)): OtAnchorRead
 (* A contour anchor is returned as a contour descriptor, not falsely resolved
    from the design coordinates: the outline/hinting owner supplies that point. *)
