@@ -9,4 +9,5 @@ fun ot_cov_cache_get{n,i:nat | i < n}(cache: !OtCoverageCache(n,n),index: int(i)
 fun ot_cov_cache_dispose{n,i:nat}(cache: OtCoverageCache(n,i)): void
 (* Fields is a borrowed uint32 list of checked-source Offset16 field locations,
    not cloned Coverage bytes. Referenced tables are parsed exactly once. *)
+fun ot_cov_cache_read_n{n:nat}(b: !BufN(n),span: OtSpan,fields: &Buf >> _,floor: int,glyphs: int): OtCoverageCacheRead
 fun ot_cov_cache_read(b: !Buf,span: OtSpan,fields: &Buf >> _,floor: int,glyphs: int): OtCoverageCacheRead

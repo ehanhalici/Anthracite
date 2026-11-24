@@ -32,16 +32,19 @@ in if index = count then CoverageCacheAccepted(cache) else let
   in case+ parse_target(b,s,target,glyphs,remaining) of
     | ~CoverageRejected(e) => let val ()=ot_cov_cache_dispose(cache) in CoverageCacheRejected(e) end
     | ~CoverageAccepted(c) => fill(b,s,fields,floor,glyphs,ot_cov_cache_append(cache,c),remaining) end end
-implement ot_cov_cache_read(b,s,fields,floor,glyphs) =
-  if not(ot_span_valid(b,s)) orelse ine(imod(buf_len(fields),4),0) orelse ilt(floor,0)
+implement ot_cov_cache_read_n{n}(b,s,fields,floor,glyphs) =
+  if not(ot_span_in(bufn_len(b),ot_span_lift(s))) orelse ine(imod(buf_len(fields),4),0) orelse ilt(floor,0)
     orelse igt(floor,s.length) then CoverageCacheRejected(ot_error(OtBounds(),s))
   else if not(ot_glyph_domain_valid(glyphs)) then CoverageCacheRejected(ot_error(OtGlyphDomain(),s)) else let
     var remaining: int=OT_WORK_BUDGET
-    val () = buf_index_borrow(b)
     val () = buf_index_var(fields)
     val len=bufn_len(fields)
     val count=len / 4
     val read=fill(b,s,fields,floor,glyphs,ot_cov_cache_make(count),remaining)
     val () = buf_unindex_var(fields)
-    val () = buf_unindex_borrow(b)
   in read end
+implement ot_cov_cache_read(b,s,fields,floor,glyphs) = let
+  val () = buf_index_borrow(b)
+  val r = ot_cov_cache_read_n(b,s,fields,floor,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end

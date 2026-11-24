@@ -54,8 +54,5 @@ in if ile(p.inputCount,inputLimit) then
         (if ot_span_in(bufn_len(b),ps) then runs(b,ps,info,p,input,start,back,inp,look,atom) else unbound())
        else false) else false) else false) else false) else false) else false)
   else false end
-implement ot_context_atoms_match(b,info,p,input,count,start,inputLimit,atom) = let
-  val () = buf_index_borrow(b)
-  val r = matched_in(b,info,p,input,count,start,inputLimit,atom)
-  val () = buf_unindex_borrow(b)
-in r end
+implement ot_context_atoms_match(b,info,p,input,count,start,inputLimit,atom) =
+  matched_in(b,info,p,input,count,start,inputLimit,atom)

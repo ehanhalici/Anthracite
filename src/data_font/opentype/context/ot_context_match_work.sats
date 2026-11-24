@@ -8,9 +8,9 @@ fun ot_context_missing{kind:int}(domain: OtLayoutDomain(kind)): OtContextMatch(k
 fun ot_context_result{kind:int}(domain: OtLayoutDomain(kind),pattern: OtContextPattern,rule: int): OtContextMatch(kind)
 (* The pattern is parsed once against the proven window (s < k, 4*k <= c): a pattern that does not
    fit it, or is not inside inputLimit, is a visible no-match (false). *)
-fun ot_context_atoms_match{c,k,s:nat | s < k; 4*k <= c}(b: !Buf,info: OtContextInfo,p: OtContextPattern,input: !BufN(c),
+fun ot_context_atoms_match{nb,c,k,s:nat | s < k; 4*k <= c}(b: !BufN(nb),info: OtContextInfo,p: OtContextPattern,input: !BufN(c),
   count: int(k),start: int(s),inputLimit: int,atom: OtContextAtom): bool
-fun ot_context_direct_match{kind:int}{n:pos}{c,k,s:nat | s < k; 4*k <= c}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),
+fun ot_context_direct_match{kind:int}{nb:nat}{n:pos}{c,k,s:nat | s < k; 4*k <= c}(b: !BufN(nb),info: OtContextInfo,domain: OtLayoutDomain(kind),
   cache: !OtCoverageCache(n,n),input: !BufN(c),count: int(k),start: int(s),inputLimit: int): OtContextMatch(kind)
-fun ot_context_sets_match{kind:int}{c,k,s:nat | s < k; 4*k <= c}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),
+fun ot_context_sets_match{kind:int}{nb,o,l:nat | o + l <= nb}{c,k,s:nat | s < k; 4*k <= c}(b: !BufN(nb),sp: OtSpanAt(o,l),info: OtContextInfo,domain: OtLayoutDomain(kind),
   input: !BufN(c),count: int(k),start: int(s),inputLimit: int,index: int,atom: OtContextAtom): OtContextMatch(kind)
