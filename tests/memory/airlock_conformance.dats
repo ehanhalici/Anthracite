@@ -5,6 +5,7 @@
 staload "airlock.sats"
 staload "os/fs.sats"
 
+staload "os/cstr.sats"
 datatype BoundaryTest = ValidI32 | OverflowNarrow | UnderflowNarrow | InvalidArguments
 
 fun mode_of(): BoundaryTest =

@@ -1,5 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 fun part_draw{n,r:nat | r < n}(f: !Font,r: !Rend,runs: !FontSpanRunsOf(n),row: int(r),part: FontSpanPart,
   x: double,y: double,color: uint): FontRunStatus = case+ part.kind of
   | SpanTabPart() => FontRunReady() | SpanLineEndPart() => FontRunReady() | SpanSkipPart() => FontRunReady() | SpanTextPart() => let

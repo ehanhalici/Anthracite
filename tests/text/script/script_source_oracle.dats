@@ -1,6 +1,7 @@
 #include "text/script/script_test.hats"
 #include "support/test_errors.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun points{n:nat} .<n>. (left: int(n),s: !PropertyMap(7),cp: int,code: int,errors: Nat): Nat =
   if left = 0 then errors else points(left-1,s,iadd(cp,1),code,errors+test_miss(ieq(property_value(s,cp),code)))
 fun row(a: !ScriptAliases,s: !PropertyMap(7),b: !Buf,p: int,en: int,c: ScriptTestCounts): ScriptTestCounts =

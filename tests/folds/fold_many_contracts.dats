@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
 
 (* BUG-044: fold k is stored at word k. Thousands of folds must neither abort

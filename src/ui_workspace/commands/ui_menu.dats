@@ -6,7 +6,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "core_platform/input.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"

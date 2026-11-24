@@ -6,6 +6,7 @@
 staload "mem.sats"
 staload "flag.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/text/run/font_run.sats"

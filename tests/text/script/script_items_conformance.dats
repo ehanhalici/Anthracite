@@ -1,5 +1,6 @@
 #include "text/script/script_items_test.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun tested(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),brackets: !BidiBrackets): int = let
   val cases=script_items_test_cases(data,db,bidi,brackets) and stress=script_items_test_stress(data,db,bidi,brackets)
   val rejected=script_items_test_rejections(data,db,bidi,brackets)

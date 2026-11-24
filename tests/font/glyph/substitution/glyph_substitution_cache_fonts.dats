@@ -1,6 +1,7 @@
 #include "font/glyph/substitution/glyph_substitution_cache_test.hats"
 #include "support/test_errors.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun graph(b: !Buf,t: !OtLayoutTable(1,0),glyphs: int): Nat =
   case+ ot_substitution_graph_parse(b,t,3,glyphs) of | ~SubstitutionGraphRejected(e) => let
     val ()=println!("event=substitution_font_cache reason=rejected offset=",e.offset)

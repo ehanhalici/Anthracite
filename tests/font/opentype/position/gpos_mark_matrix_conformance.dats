@@ -15,6 +15,7 @@ staload "data_font/opentype/position/gpos_mark_matrix.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_mark_matrix_contracts.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 datatype TestMode = SyntheticMarks | FontMarks
 fun fonts(mode: TestMode): int = case+ mode of
   | SyntheticMarks() => 0 | FontMarks() => mark_matrix_test_fonts(c_argv(1),c_argv(2))

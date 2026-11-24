@@ -1,5 +1,6 @@
 #include "script_compile_internal.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 macdef SCRIPT_DENSE_BYTES = 4456448
 (* The encoded table reaches the output file atomically (the generator, not the parser, writes). *)
 fun write_encoded(bytes: Option_vt(Buf), path: string): bool = case+ bytes of

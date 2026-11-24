@@ -1,6 +1,7 @@
 #include "text/script/script_test.hats"
 #include "support/test_errors.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun store_tag{c,i:nat}(tags: !BufN(c),i: int(i),code: int): void =
   if 4*i+4 <= bufn_capacity(tags) then bufn_set32(tags,i,code) else ()
 fun read_tag{c:nat}(tags: !BufN(c),index: int): int = let

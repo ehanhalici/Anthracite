@@ -7,7 +7,7 @@ staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_font/opentype/layout/ot_layout_tags.sats"
 fun byte_valid(value: int): bool = ige(value,32) andalso ile(value,126)
 implement ot_tag_valid(code) = ige(code,0) andalso byte_valid(idiv(code,16777216))

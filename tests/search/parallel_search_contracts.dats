@@ -9,6 +9,7 @@
 staload "airlock.sats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
 staload "core_runtime/workers.sats"

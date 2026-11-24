@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "os/fs.sats"
 
+staload "os/cstr.sats"
 macdef TEST_INT_MAX = 2147483647
 macdef TEST_INT_MIN = ~2147483647 - 1
 

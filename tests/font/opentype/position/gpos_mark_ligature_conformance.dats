@@ -17,6 +17,7 @@ staload "data_font/opentype/position/gpos_mark_ligature.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_mark_ligature_contracts.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 datatype TestMode = SyntheticLigatureMarks | FontLigatureMarks
 fun fonts(mode: TestMode): int = case+ mode of
   | SyntheticLigatureMarks() => 0 | FontLigatureMarks() => mark_ligature_test_fonts(c_argv(1),c_argv(2))

@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_font/native/shape/native_shape_types.sats"
 staload "data_font/native/shape/native_shape.sats"
 staload "data_text/unicode/unicode_db.sats"

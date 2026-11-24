@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_ast/layout/layout.sats"
 staload "search/ix_store.sats"
 

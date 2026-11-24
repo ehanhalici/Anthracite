@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "os/fs_buf.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/unicode/unicode_property.sats"

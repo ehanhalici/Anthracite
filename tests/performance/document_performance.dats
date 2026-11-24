@@ -6,6 +6,7 @@
 staload "airlock.sats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_platform/platform.sats"

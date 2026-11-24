@@ -15,6 +15,7 @@ staload "data_font/opentype/position/gpos_pairs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 datatype TestMode = SyntheticPairs | FontPairs
 fun fonts(mode: TestMode): int = case+ mode of
   | SyntheticPairs() => 0 | FontPairs() => gpos_pair_test_font(c_argv(1))

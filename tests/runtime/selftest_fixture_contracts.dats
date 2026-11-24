@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "os/fs_buf.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
 
 fun isolated_paths(first: string, second: string): bool = let

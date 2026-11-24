@@ -3,6 +3,7 @@
 #include "common.hats"
 
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "mem.sats"
 staload "config/conf.sats"
 staload "core_platform/platform.sats"

@@ -7,6 +7,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 #include "data_ast/folding/private/fold_region/mark_hidden_lines.hats"
 
 fun ordinary_marks(): int = let

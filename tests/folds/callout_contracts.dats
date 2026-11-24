@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/folding/fold_region.sats"

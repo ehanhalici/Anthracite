@@ -2,6 +2,7 @@
 #include "support/test_errors.hats"
 staload "data_font/text/font_text.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 staload "data_text/source/text_source.sats"

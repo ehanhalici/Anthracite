@@ -1,5 +1,6 @@
 #include "script_compile_internal.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun compiled(aliases: !ScriptAliases,b: Buf,output: string): bool = let
   val ix = buf_index_open(b)
   var rows: Buf=buf_make(1024) and tags: Buf=buf_make(1024)

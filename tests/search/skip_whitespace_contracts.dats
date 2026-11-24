@@ -7,6 +7,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 #include "search/private/ix_query/skip_whitespace.hats"
 
 fun ordinary_scan(): int = let

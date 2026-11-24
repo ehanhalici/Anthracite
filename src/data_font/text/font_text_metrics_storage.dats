@@ -7,6 +7,7 @@ staload "airlock.sats"
 staload "data_font/text/font_text_metrics.sats"
 staload "data_font/resources/font.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun trace(k: FontTextMetricKey): void =
   if c_strcmp(c_getenv("ANTHRACITE_TRACE_METRIC_MISSES"),"1") = 0 then
     println!("event=metric_miss length=",k.length," bucket=",k.bucket) else ()

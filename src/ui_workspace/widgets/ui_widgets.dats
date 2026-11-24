@@ -9,7 +9,7 @@ macdef CODE_DRAW_LINE_NUM_NUM_B_INITIAL_BYTES = 16
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "core_render/render.sats"
 staload "core_render/gl.sats"
 staload "data_font/resources/font.sats"

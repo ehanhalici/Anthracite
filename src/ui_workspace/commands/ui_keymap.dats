@@ -6,7 +6,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "core_platform/input.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/commands/ui_cmd.sats"

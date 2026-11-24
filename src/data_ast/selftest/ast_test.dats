@@ -10,7 +10,7 @@ macdef FUZZ_STEP_EDIT_BUFFER_INITIAL_BYTES = 4
 
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast_dump.sats"
 staload "data_ast/syntax/ast_verify.sats"

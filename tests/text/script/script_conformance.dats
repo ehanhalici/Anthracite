@@ -1,5 +1,6 @@
 #include "text/script/script_test.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun tested(a: !ScriptAliases,s: !PropertyMap(7),e: !ScriptExtensions,d: !PropertyMap(8)): int = let
   val units=script_test_units(s,e,d) and rejected=script_test_rejections()
   val scripts=script_test_scripts(a,s,c_argv(5)) and extensions=script_test_extensions(s,e,c_argv(6))

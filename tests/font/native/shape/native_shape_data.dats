@@ -1,5 +1,6 @@
 #include "font/native/shape/native_shape_test.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 (* Test fixtures keep a distinct generated module from production data ownership. *)
 fun joining(db: UnicodeDb,category: PropertyMap(6),ignored: PropertyMap(8)): Option_vt(NativeShapeData) =
   case+ property_load(text_file_read(c_argv(4)),JoiningProperty()) of

@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "os/fs.sats"
 
+staload "os/cstr.sats"
 macdef TEST_INT_MAX = 2147483647
 macdef TEST_INT_MIN = ~2147483647 - 1
 macdef FIRST_WORD = 16909060 (* 0x01020304 *)

@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_anchor.sats"
 fun bytes(text: string): Buf = let val length=airlock_int(c_strlen(text)) val bn=bufn_make(airlock_pos(imax(length,1)))

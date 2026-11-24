@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "text/normalization/normalization_contracts.sats"
 staload "data_text/normalization/normalization_load.sats"

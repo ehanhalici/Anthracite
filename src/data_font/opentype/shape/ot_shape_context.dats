@@ -1,5 +1,5 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 (* Byte index i < c holds from the invariant i + left <= c. *)
 fun copy{c,i,n:nat | i+n <= c} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void =
   if left = 0 then () else let val ()=bufn_set(b,index,c_str_byte(text,index))

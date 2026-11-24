@@ -1,5 +1,6 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun modifier(data: !NormalizationData): int = case+ property_load(text_file_read(c_argv(2)),ModifierMarkProperty()) of
   | ~PropertyRejected(e) => 1 | ~PropertyLoaded(mcm) => let
     val cases=marks_test_cases(data,mcm) and stress=marks_test_stress(data,mcm)

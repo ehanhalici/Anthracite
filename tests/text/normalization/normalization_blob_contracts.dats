@@ -5,6 +5,7 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/normalization/normalization_types.sats"

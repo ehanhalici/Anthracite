@@ -144,7 +144,9 @@ ham olayı görmez, yalnız `core_platform/input.sats` tiplerini (KeyPress, Poin
 Mods, Btn) okur.
 Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_path.sats`,
 `core_platform/x11.sats`) içe alan ve henüz taşınmamış dosyalar
-`tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür.
+`tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür. Saf C dize/sayı yardımcıları (`c_strlen`, `c_strcmp`, `c_str_byte`,
+`c_str_ptr`, `n_i2d`, `n_d2i`, `n_cos`, `n_floor`) dış dünya değildir; `os/cstr.sats`
+yüzündedir ve M005 dışındadır.
 
 **Paranoyak denetçi** (`tools/lint/ats_paranoid.py`, birim testleri
 `ats_paranoid_rules`): kapının tersine hiçbir şeyi affetmez. Kapının bütün

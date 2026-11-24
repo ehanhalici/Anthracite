@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "text/utf8/utf8_contracts.sats"
 
 fun one{n:nat | n >= 1}(b: !BufN(n),cp: int): int(1) = let val ()=bufn_set(b,0,cp) in 1 end

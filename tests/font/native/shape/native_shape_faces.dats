@@ -1,6 +1,7 @@
 #include "font/native/shape/native_shape_test.hats"
 #include "support/test_errors.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun examples(face: !SfntFace,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,
   n: !NormalizationData,mcm: !PropertyMap(9),profile: OtShapeProfile): Nat = case+ profile of
   | ShapeCommonHorizontal() => native_test_example(face,cache,plan,data,n,mcm,"Ş İ","0120 0269 0000 0000 0003 0269 0000 0000 00F2 0269 0000 0000")

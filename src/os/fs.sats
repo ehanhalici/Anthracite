@@ -48,18 +48,10 @@ fun dir_next(d: ptr, name: ptr, namemax: int, isdir: &int >> _): int = "mac#anth
 fun mono_ns(): lint = "mac#anth_now_ns"
 fun rss_kb(): int = "mac#anth_rss_kb"
 
-fun c_strlen(s: string): int = "mac#strlen"
-fun c_strcmp(a: string, b: string): int = "mac#strcmp"
 fun c_fc_arabic_font(dst: ptr, n: int): int = "mac#anth_fc_arabic_font"
-fun c_str_byte(s: string, i: int): int = "mac#anth_str_byte"
-fun c_str_ptr(s: string): ptr = "mac#anth_str_ptr"
 fun c_getenv(k: string): string = "mac#anth_getenv"
 fun c_fc_font(dst: ptr, n: int): int = "mac#anth_fc_font"
 fun c_argc(): int = "mac#anth_argc"
 fun c_argv(i: int): string = "mac#anth_argv"
 fun c_cwd(dst: ptr, n: int): int = "mac#anth_cwd"
 
-fun n_i2d(i: int): double = "mac#anth_i2d"
-fun n_d2i(d: double): int = "mac#anth_d2i"
-fun n_cos(x: double): double = "mac#cos"
-fun n_floor(x: double): double = "mac#floor"

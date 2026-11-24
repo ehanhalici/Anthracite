@@ -6,6 +6,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "ingress/ingress.sats"
 staload "core_platform/platform.sats"
 staload "core_platform/input.sats"

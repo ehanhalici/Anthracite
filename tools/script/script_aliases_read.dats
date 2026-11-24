@@ -1,5 +1,6 @@
 #include "script_compile_internal.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 datavtype AliasScan = AliasScanFailed | {c:nat} AliasScanned of AliasList(c)
 fun alias_free{c:nat} .<c>. (list: AliasList(c)): void = case+ list of
   | ~AliasNil() => ()

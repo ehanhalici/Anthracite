@@ -1,5 +1,6 @@
 #include "font/native/text/native_pipeline_test.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun note(assets: !NativeTextAssets,latin: !SfntFace,arabic: !SfntFace): int =
   if ieq(c_argc(),6) then pipeline_note_cases(assets,latin,arabic,c_argv(5)) else 0
 fun faces(assets: !NativeTextAssets,latin: !SfntFace): int = case+ sfnt_open_read(text_file_read(c_argv(4))) of

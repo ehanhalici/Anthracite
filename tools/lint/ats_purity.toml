@@ -35,6 +35,7 @@ files = [
   "src/mem.sats",
   "src/mem_c.sats",
   "src/os/fs.sats",
+  "src/os/cstr.sats",
   "src/os/diag.sats",
   "src/core_platform/x11.sats",
   "src/core_render/gl.sats",

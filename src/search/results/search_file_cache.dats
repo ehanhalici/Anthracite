@@ -5,6 +5,7 @@
 staload "airlock.sats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "os/file_stamp.sats"
 staload "data_text/source/text_source.sats"
 staload "search/results/search_file_cache.sats"

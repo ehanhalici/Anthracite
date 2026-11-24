@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "font/resources/font_fixture.sats"

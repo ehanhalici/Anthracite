@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "flag.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"

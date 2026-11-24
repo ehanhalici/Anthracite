@@ -5,6 +5,7 @@
 #include "foundation/nat_ix.hats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
 
 macdef FIXTURE_ROOT_CAPACITY_BYTES = 256

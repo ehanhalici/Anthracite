@@ -5,6 +5,7 @@
 #include "foundation/nat_ix.hats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "os/vault_path.sats"
 
 #define NAME_BYTES 256

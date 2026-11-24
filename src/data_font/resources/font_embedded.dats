@@ -5,7 +5,7 @@
 
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 staload "data_font/resources/font_embedded.sats"
 staload "data_font/resources/font_embedded_c.sats"

@@ -6,6 +6,7 @@
 staload "mem.sats"
 staload "flag.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 staload "os/diag.sats"
 staload "airlock.sats"

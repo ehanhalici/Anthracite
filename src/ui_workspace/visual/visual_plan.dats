@@ -4,7 +4,7 @@
 #include "common.hats"
 staload "airlock.sats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/span/font_span_paint.sats"

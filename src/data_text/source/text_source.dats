@@ -4,7 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 
 implement text_file_free(r) = case+ r of

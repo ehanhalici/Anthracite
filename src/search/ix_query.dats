@@ -7,7 +7,7 @@ macdef IX_QUERY_PARSE_OMAP_INITIAL_BYTES = 64
 
 
 staload "mem.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "airlock.sats"
 staload "search/ix_fold.sats"
 staload "search/ix_query.sats"

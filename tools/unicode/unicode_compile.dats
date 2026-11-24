@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 #include "text_scan.hats"
 

@@ -1,6 +1,7 @@
 #include "text/script/script_test.hats"
 #include "support/test_errors.hats"
 staload "os/fs.sats"
+staload "os/cstr.sats"
 fun assign{n,cp:nat} .<n>. (left: int(n),dense: !BufN(1114112),cp: int(cp)): void =
   if left = 0 then () else if cp < bufn_capacity(dense) then let val ()=bufn_set(dense,cp,1) in assign(left-1,dense,cp+1) end else ()
 fun assign_checked(count: int,dense: !BufN(1114112),first: int): void = let val n=airlock_int(count) val cp=airlock_int(first) in

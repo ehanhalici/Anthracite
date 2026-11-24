@@ -6,7 +6,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "mem_c.sats"
-staload "os/fs.sats"
+staload "os/cstr.sats"
 #include "foundation/checked_ix.hats"
 
 
