@@ -6,3 +6,8 @@ fun ot_coverage_parse(b: !Buf,span: OtSpan,glyphs: int): OtCoverageRead
 fun ot_coverage_parse_n{n,o,l:nat | o + l <= n}(b: !BufN(n),span: OtSpanAt(o,l),glyphs: int): OtCoverageRead
 fun ot_coverage_index_n{n:nat}(b: !BufN(n),coverage: OtCoverageInfo,glyph: int): OtIndex
 fun ot_coverage_slot_n{n:nat}{t:nat}(b: !BufN(n),coverage: OtCoverageInfoOf(t),glyph: int): OtSlotOf(t)
+(* The descriptor bound to the first m bytes once, at ingestion: span and rows inside the image.
+   None when it does not (the caller rejects with its own error). *)
+fun ot_coverage_bind{m:nat}{t:nat}(m: int(m),coverage: OtCoverageInfoOf(t)): Option_vt(OtCoverageBoundOf(m,t))
+(* The lookup of a bound coverage: every probe is a proven read of an image of n >= m bytes. *)
+fun ot_coverage_index_bound{n,m:nat | m <= n}(b: !BufN(n),coverage: OtCoverageBound(m),glyph: int): OtIndex

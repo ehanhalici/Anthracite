@@ -49,3 +49,16 @@ implement ot_coverage_index_n(b,c,gid) = index_result(index_of(b,c,gid))
 fun slot_of {t:nat} (index: int,c: OtCoverageInfoOf(t)): OtSlotOf(t) = let val i=airlock_int(index) in
   if i >= 0 then (if i < c.total then OtSlotAt(i) else OtSlotMissing()) else OtSlotMissing() end
 implement ot_coverage_slot_n(b,c,gid) = slot_of(index_of(b,c,gid),c)
+
+(* A bound coverage: the span and rows were proven inside the image when it was bound, so the
+   probes are proven reads with no comparison against the image. *)
+implement ot_coverage_bind{m}{t}(m,c) = let
+  val s=ot_span_lift(c.span) val k=airlock_int(c.count)
+in if not(ot_span_in(m,s)) then None_vt()
+  else if k < 0 then None_vt()
+  else case+ c.encoding of
+  | OtList() => if 4 + 2*k <= s.length then Some_vt(@{span=s,encoding=OtList(),list=k,ranges=0,total=c.total}) else None_vt()
+  | OtRanges() => if 4 + 6*k <= s.length then Some_vt(@{span=s,encoding=OtRanges(),list=0,ranges=k,total=c.total}) else None_vt() end
+implement ot_coverage_index_bound{n,m}(b,c,gid) = index_result(case+ c.encoding of
+  | OtList() => list_index(b,c.span,c.list,gid,0,c.list)
+  | OtRanges() => range_index(b,c.span,c.ranges,gid,0,c.ranges))

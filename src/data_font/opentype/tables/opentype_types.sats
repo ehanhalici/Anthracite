@@ -33,6 +33,12 @@ typedef OtIndex = @{found=bool,index=int}
    index by it. *)
 typedef OtCoverageInfoOf(t:int) = @{span=OtSpan,encoding=OtEncoding,count=int,total=int(t)}
 typedef OtCoverageInfo = [t:nat] OtCoverageInfoOf(t)
+(* A coverage bound to the first m bytes of an image: its span inside them and its rows (list: 2 bytes
+   each, ranges: 6 bytes each, after the 4-byte header) inside its span. Only the count of the stored
+   encoding is nonzero; a query of it is a proven read with no run-time check. *)
+typedef OtCoverageBoundOf(m:int,t:int) = [o,l,kl,kr:nat | o + l <= m; 4 + 2*kl <= l; 4 + 6*kr <= l]
+  @{span=OtSpanAt(o,l),encoding=OtEncoding,list=int(kl),ranges=int(kr),total=int(t)}
+typedef OtCoverageBound(m:int) = [t:nat] OtCoverageBoundOf(m,t)
 datavtype OtSlotOf(t:int) = OtSlotMissing(t) | {i:nat | i < t} OtSlotAt(t) of int(i)
 typedef OtClassInfo = @{span=OtSpan,encoding=OtEncoding,count=int,first=int,maximum=int}
 datavtype OtCoverageRead = {t:nat} CoverageAccepted of OtCoverageInfoOf(t) | CoverageRejected of OtError
