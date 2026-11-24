@@ -1,7 +1,17 @@
 #include "data_font/native/shape/native_shape_internal.hats"
-fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_info_table(info,TableGdef()) of
-  | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}}
-  | ~HasSfntTable(span) => @{kind=ChildPresent(),span=span}
+(* GDEF is the bound face's directory slot, proven inside the image at ingestion: the glyph
+   metadata is parsed over the indexed bytes with no span check. *)
+fun metadata{n:nat}(b: !BufN(n),info: SfntInfo,font: int): GlyphMetadataRead = let
+  val bound=sfnt_info_bind(info,bufn_len(b))
+  val slot=sfnt_info_slot(bound,TableGdef())
+  val gdef: OtChildOf(n)= @{kind=(if slot.present then ChildPresent() else ChildMissing()): OtChildKind,
+    span= @{offset=slot.offset,length=slot.length}}
+in glyph_metadata_parse_n(b,gdef,font,info.glyphs) end
+fun metadata_read(b: !Buf,info: SfntInfo,font: int): GlyphMetadataRead = let
+  val () = buf_index_borrow(b)
+  val r = metadata(b,info,font)
+  val () = buf_unindex_borrow(b)
+in r end
 fun positions(b: !Buf,info: SfntInfo,font: int,m: GlyphMetadata,sub: NativeSubstitution): NativeShapeCacheRead =
   case+ native_shape_pos_cache(b,info,m,font) of
   | ~NativePosRejected(e) => let val ()=native_shape_sub_dispose(sub) and ()=glyph_metadata_dispose(m)
@@ -11,7 +21,7 @@ fun substitutions(b: !Buf,info: SfntInfo,font: int,m: GlyphMetadata): NativeShap
   case+ native_shape_sub_cache(b,info,m,font) of
   | ~NativeSubRejected(e) => let val ()=glyph_metadata_dispose(m) in NativeCacheRejected(e) end
   | ~NativeSubAccepted(sub) => positions(b,info,font,m,sub)
-implement native_shape_cache_parse(b,info,font) = case+ glyph_metadata_parse(b,gdef(b,info),font,info.glyphs) of
+implement native_shape_cache_parse(b,info,font) = case+ metadata_read(b,info,font) of
   | ~GlyphMetadataRejected(e) => NativeCacheRejected(e)
   | ~GlyphMetadataAccepted(m) => substitutions(b,info,font,glyph_metadata_unicode(m))
 implement native_shape_cache_dispose(cache) = let val+ ~NativeShapeCache(m,sub,pos,info,plans)=cache

@@ -7,6 +7,6 @@ fun glyph_property_rows_append{n,i:nat | i < n}(rows: GlyphPropertyRows(n,i),pro
 fun glyph_property_rows_count{n:nat}(rows: !GlyphPropertyRows(n,n)): int(n)
 fun glyph_property_rows_get{n,i:nat | i < n}(rows: !GlyphPropertyRows(n,n),index: int(i)): GlyphProperty
 fun glyph_property_rows_dispose{n,i:nat}(rows: GlyphPropertyRows(n,i)): void
-fun glyph_property_rows_read{g:nat}(b: !Buf,classes: GdefClassMetadata,glyphs: int(g)): GlyphPropertyRows(g,g)
+fun glyph_property_rows_read{n:nat}{g:nat}(b: !BufN(n),classes: GdefClassMetadata,glyphs: int(g)): GlyphPropertyRows(g,g)
 fun glyph_metadata_empty_classes(): GdefClassMetadata
-fun glyph_metadata_build{g:nat}(b: !Buf,classes: GdefClassMetadata,marks: GdefMarkSets,font: int,glyphs: int(g)): GlyphMetadata
+fun glyph_metadata_build{n:nat}{g:nat}(b: !BufN(n),classes: GdefClassMetadata,marks: GdefMarkSets,font: int,glyphs: int(g)): GlyphMetadata

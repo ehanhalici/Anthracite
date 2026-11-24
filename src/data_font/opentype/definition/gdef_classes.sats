@@ -6,3 +6,7 @@ fun gdef_glyph_kind(b: !Buf,metadata: GdefClassMetadata,glyph: int): GdefGlyphKi
 (* Mark attachment class of a glyph: 0 when none is defined; never negative (no ~1 sentinel). *)
 fun gdef_mark_attachment(b: !Buf,metadata: GdefClassMetadata,glyph: int): [r:int | r >= 0; r <= 65535] int(r)
 fun gdef_glyph_kind_of(code: int): GdefGlyphKind
+(* The same while GDEF is parsed over the image (children proven inside it). *)
+fun gdef_classes_parse_n{n:nat}(b: !BufN(n),header: GdefHeaderInfoOf(n),glyphs: int): GdefClassRead
+fun gdef_glyph_kind_n{n:nat}(b: !BufN(n),metadata: GdefClassMetadata,glyph: int): GdefGlyphKind
+fun gdef_mark_attachment_n{n:nat}(b: !BufN(n),metadata: GdefClassMetadata,glyph: int): [r:int | r >= 0; r <= 65535] int(r)

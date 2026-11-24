@@ -6,6 +6,8 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 (* Immutable parent font bytes must outlive the metadata. Missing GDEF stays
    explicitly unclassified, not silently guessed to be base or mark. *)
 fun glyph_metadata_parse(b: !Buf,gdef: OtChild,font: int,glyphs: int): GlyphMetadataRead
+(* The same over the image: the GDEF child is proven inside it (the bound face's slot). *)
+fun glyph_metadata_parse_n{n:nat}(b: !BufN(n),gdef: OtChildOf(n),font: int,glyphs: int): GlyphMetadataRead
 fun glyph_metadata_info(metadata: !GlyphMetadata): GlyphMetadataInfo
 fun glyph_metadata_capabilities(metadata: !GlyphMetadata): OtGdefCapabilities
 fun glyph_metadata_property(metadata: !GlyphMetadata,glyph: int): GlyphPropertyView

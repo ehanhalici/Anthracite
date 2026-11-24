@@ -16,3 +16,7 @@ implement gdef_glyph_kind(b,m,gid) =
   if m.defined then gdef_glyph_kind_of(ot_classdef_value(b,m.classes,gid)) else GlyphUnclassified()
 implement gdef_mark_attachment(b,m,gid) =
   if m.attachmentDefined then ot_classdef_value(b,m.attachment,gid) else 0
+implement gdef_glyph_kind_n(b,m,gid) =
+  if m.defined then gdef_glyph_kind_of(ot_classdef_value_n(b,m.classes,gid)) else GlyphUnclassified()
+implement gdef_mark_attachment_n(b,m,gid) =
+  if m.attachmentDefined then ot_classdef_value_n(b,m.attachment,gid) else 0
