@@ -24,12 +24,3 @@ implement ot_adjustment_parse_n{n,o,l}(b,parent,offset,floor) =
     | ChildMissing() => AdjustmentAccepted(ot_adjustment_absent())
     | ChildInvalid() => AdjustmentRejected(ot_error(OtBounds(),parent))
     | ChildPresent() => child(b,target.span) end
-fun parse_bound{n:nat}(b: !BufN(n),p0: OtSpan,offset: int,floor: int): OtAdjustmentRead = let
-  val p=ot_span_lift(p0)
-in if ot_span_in(bufn_len(b),p) then ot_adjustment_parse_n(b,p,offset,floor)
-  else AdjustmentRejected(ot_error(OtBounds(),p0)) end
-implement ot_adjustment_parse(b,parent,offset,floor) = let
-  val () = buf_index_borrow(b)
-  val r = parse_bound(b,parent,offset,floor)
-  val () = buf_unindex_borrow(b)
-in r end

@@ -26,12 +26,3 @@ implement ot_value_cache_read_n{n,o,l,m}(b,s,at,count,format,floor) =
     then ValueCacheRejected(ot_error(OtBounds(),s))
   else if not(ot_value_cache_capacity(count)) then ValueCacheRejected(ot_error(OtCapacity(),s))
   else fill(b,s,at,format,floor,ot_value_cache_make(count))
-fun read_bound{n,m:nat}(b: !BufN(n),s0: OtSpan,at: int,count: int(m),format: OtValueFormat,floor: int): OtValueCacheRead(m) = let
-  val s=ot_span_lift(s0)
-in if ot_span_in(bufn_len(b),s) then ot_value_cache_read_n(b,s,at,count,format,floor)
-  else ValueCacheRejected(ot_error(OtBounds(),s0)) end
-implement ot_value_cache_read(b,s,at,count,format,floor) = let
-  val () = buf_index_borrow(b)
-  val r = read_bound(b,s,at,count,format,floor)
-  val () = buf_unindex_borrow(b)
-in r end

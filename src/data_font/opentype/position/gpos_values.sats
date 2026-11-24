@@ -6,7 +6,6 @@ fun ot_value_format(code: int): OtValueFormatRead
    does not include the field. *)
 fun ot_value_field(format: OtValueFormat,field: OtValueField): OtFieldOffset
 fun ot_adjustment_absent(): OtAdjustment
-fun ot_adjustment_parse(b: !Buf,parent: OtSpan,offset: int,floor: int): OtAdjustmentRead
 fun ot_adjustment_parse_n{n,o,l:nat | o + l <= n}(b: !BufN(n),parent: OtSpanAt(o,l),offset: int,floor: int): OtAdjustmentRead
 fun ot_adjustment_sample(b: !Buf,value: OtAdjustment,ppem: int): OtPixelSample
 (* at is relative to the immediate parent, NOT always the lookup subtable.

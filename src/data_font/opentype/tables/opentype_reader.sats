@@ -32,7 +32,7 @@ fun ot_midpoint{lo,hi:nat | lo < hi}(lo: int(lo),hi: int(hi)): [m:nat | lo <= m;
    field of a record the caller walks): one comparison against the span, and the caller rejects
    with its OtError when ok is false (the word is then 0, never a sentinel read). *)
 fun ot_u16_row{n,o,l:nat | o + l <= n}(b: !BufN(n),span: OtSpanAt(o,l),at: int): OtWordRead
-(* The same for a parse that still holds the image unindexed (plain face over ot_u16_row): the
+(* Only the test fixtures call this now (src has no call site). The same for a parse that still holds the image unindexed (plain face over ot_u16_row): the
    span is bound to the image and the word to the span by one comparison each; a word outside
    either is ok=false with the value 0, and the parse rejects with its OtError. *)
 fun ot_word16(b: !Buf,span: OtSpan,at: int): OtWordRead
