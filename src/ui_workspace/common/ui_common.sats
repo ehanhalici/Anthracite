@@ -147,6 +147,12 @@ macdef UI_BREADCRUMB_BTN_GAP = 4
 macdef UI_BREADCRUMB_ARROW_SIZE_PIXELS = 16
 macdef UI_DOC_TITLE_TOP_PAD = 28
 macdef UI_DOC_TITLE_BOTTOM_PAD = 20
+(* The note title is drawn at 7/4 of the document size, one row per wrapped line. *)
+macdef UI_DOC_TITLE_SCALE_NUM = 7
+macdef UI_DOC_TITLE_SCALE_DEN = 4
+(* The scaled draw clamps its pixel size to this window (font_text_scaled_dispatch). *)
+macdef UI_DOC_TITLE_PX_MIN = 1
+macdef UI_DOC_TITLE_PX_MAX = 96
 macdef UI_FONT_PX_MIN = 12
 macdef UI_FONT_PX_MAX = 80
 macdef UI_CONFIG_UI_FONT_PX = 18

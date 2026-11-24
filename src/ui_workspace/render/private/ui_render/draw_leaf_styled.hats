@@ -83,7 +83,7 @@ fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !Do
   val () = if not(prev_line) then draw_raw_block_prefix(f, r, d, i, k, colx, oy, scroll, lh, ph, scratch, pen_x, pen_line) else ()
 in
   if is_heading(k) then
-    draw_node_heading(f, r, d, i, k, oy, ph, scroll, lh, colx, y, viewmode, scratch, py, pa, pen_x, pen_line)
+    draw_node_heading(d, i, colx, y, py, pa, pen_x, pen_line)
   else if is_kind(k, KHr) andalso prev_line then (
     pen_line := ~1; pen_x := colx;
     rend_rect(r, colx, iadd(y, 4), editor_colw(f, r, ox, pw), 2, col_line())
@@ -114,7 +114,7 @@ fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1,
   val colx = editor_colx(f, r, ox, pw)
   val p_k = parent_kind(d, i)
   val in_read = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, doc_line_of(d, doc_node_start_at(d, i)))
-  val skip = is_on(doc_node_hidden_at(d, i)) orelse (in_read andalso (is_heading(p_k) orelse is_kind(p_k, KImage) orelse is_kind(p_k, KEmbed) orelse is_kind(p_k, KMathb)))
+  val skip = is_on(doc_node_hidden_at(d, i)) orelse (in_read andalso (is_kind(p_k, KImage) orelse is_kind(p_k, KEmbed) orelse is_kind(p_k, KMathb)))
 in
   if skip then ()
   else let

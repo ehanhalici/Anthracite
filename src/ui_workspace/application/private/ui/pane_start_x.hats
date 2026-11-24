@@ -91,7 +91,8 @@ fun motion_editor_drag(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, 
   val ox = if is_on(s.focus) then iadd(sidew, half) else sidew
   val idx = pane_of(s.focus, s.active, s.righti)
   val lh = font_line_h(f)
-  val doc_oy = doc_content_top_y(doc_top_y_of(s), lh)
+  val doc_top = doc_top_y_of(s)
+  val doc_oy = pane_content_top_y(f, r, s.tabs, idx, ox, half, doc_top, lh)
   var hitk: NodeKind = KNone
   var hiti: int = ~1
   val embedded=cache_embed_selection_active(s.cache)

@@ -1,56 +1,14 @@
 staload "data_font/text/font_text_draw.sats"
-fun heading_top_pad(k: NodeKind): int =
-  if is_kind(k, KH1) then 14
-  else if is_kind(k, KH2) then 10
-  else if is_kind(k, KH3) then 8
-  else if is_kind(k, KH4) then 6
-  else if is_kind(k, KH5) then 4
-  else 0
-
-fun draw_heading_text{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), a: int, b: int, k: NodeKind, colx: int, yy: int, scratch: &Buf >> _): void = let
-  var snum: int = 1
-  var sden: int = 1
-  val () = heading_scale(k, snum, sden)
-  val st0 = skip_hash(d, a, b)
-  val st = skip_gap(d, st0, b)
-  val en_h = trim_tail(d, b, st)
-  val scap = buf_cap(scratch)
-  val n = if igt(en_h, st) then doc_slice_buf(d, st, en_h, scratch, scap) else 0
-  val pad_y = iadd(yy, heading_top_pad(k))
-  val is_rtl = if igt(n, 0) then ui_text_line_direction_code(f, scratch, n) else 0
-  val wc = doc_get_wrap(d)
-  val max_w = if wc > 0 then imul(wc, UI_WRAP_CELL_WIDTH) else 720
-  val raw_w = if igt(n, 0) then font_width_buf(f, r, scratch, n) else 0
-  val tw = if igt(sden, 0) then idiv(imul(raw_w, snum), sden) else raw_w
-  (* clamp: a heading wider than the column (an unbreakable run) leaves no right-align slack and starts at the column *)
-  val hx = if igt(is_rtl, 0) then iadd(colx, imax(0, isub(max_w, tw))) else colx
-in
-  (* the drawn width is not needed here *) seen_int(if igt(n, 0) then font_draw_scaled_buf(f, r, hx, pad_y, scratch, n, col_heading(), snum, sden) else 0)
-end
-
-fun draw_node_heading{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind,
-                      oy: int, ph: int, scroll: int, lh: int, colx: int, y: int,
-                      viewmode: ViewMode, scratch: &Buf >> _,
+(* A heading node only places the pen: its text is painted by its leaves, like every
+   other line, so a heading is drawn once and a link inside it is not painted twice. *)
+fun draw_node_heading{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), colx: int, y: int,
                       py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _): void = let
   val () = py := y
   val a = doc_node_start_at(d, i)
-  val b = doc_node_end_at(d, i)
   val () = pa := a
-  val line = doc_line_of(d, a)
-  val yy = isub(iadd(oy, doc_line_y(d, line)), scroll)
-  val prev_line = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, line)
-  val step = imax(lh, doc_line_step(d, line))
-  val () = pen_line := pen_pack(line, 0)
-  val () = pen_x := colx
+  val () = pen_line := pen_pack(doc_line_of(d, a), 0)
 in
-  if ilt(iadd(yy, step), oy) orelse igt(yy, iadd(oy, ph)) then ()
-  else if prev_line then (
-    if visual_layout_refresh(f,r,d) then let
-      val () = (* the drawn width is not needed here *) seen_int(visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, col_heading(), scratch))
-      (* Faux bold: the heading drawn again, shifted right by a share of its line step. *)
-    in seen_int(visual_draw_slice(f, r, d, a, b, iadd(colx, imax(1, idiv(step, 26))), oy, scroll, lh, ph, col_heading(), scratch)) end
-    else ()
-  ) else ()
+  pen_x := colx
 end
 
 fun draw_node_box{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind,

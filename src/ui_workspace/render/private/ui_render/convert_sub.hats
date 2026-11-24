@@ -272,12 +272,8 @@ fun draw_leaf_content{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !Do
   val yy = isub(iadd(oy, iadd(doc_line_y(d, line), imul(cur_row, lh))), scroll)
   val x0 = (if ine(line, pl_line) then colx else pen_x) : int
   val () = if visual_layout_refresh(f,r,d) then visual_leaf_background(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch) else ()
+  (* One pass in the one document face: bold, italic, links and headings differ only by colour. *)
   val tw = draw_view_slice(f, r, d, st, en, colx, oy, scroll, lh, ph, col, scratch, pen_x, pen_line)
-  (* Faux bold: the same glyphs again, shifted right; advances and wrapping stay as they were. *)
-  val is_bold = iand(style, STYLE_BOLD) != 0 orelse iand(style, STYLE_HEADING) != 0
-  val () = if is_bold andalso not(is_kind(k, KMark)) then
-      (* the faux-bold pass only paints; its width is not needed *) seen_int(draw_view_slice(f, r, d, st, en, iadd(colx, imax(1, idiv(lh, 28))), oy, scroll, lh, ph, col, scratch, pen_x, pen_line))
-    else ()
   val () = if is_read andalso not(is_kind(k, KMark)) andalso in_done_task(d, i) andalso visual_layout_refresh(f,r,d) then
       visual_draw_band(f, r, d, st, en, colx, oy, scroll, lh, ph, idiv(lh, 2), 1, col_muted(), scratch)
     else ()
