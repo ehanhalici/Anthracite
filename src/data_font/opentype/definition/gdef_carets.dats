@@ -62,19 +62,13 @@ fun parse_present {n,o,l:nat | o + l <= n} (b: !BufN(n),s: OtSpanAt(o,l),glyphs:
 
 fun parse_bound {n:nat} (b: !BufN(n),s0: OtSpan,glyphs: int): GdefLigCaretsRead = let val s=ot_span_lift(s0) in
   if ot_span_in(bufn_len(b),s) then parse_present(b,s,glyphs) else GdefLigCaretsRejected(ot_error(OtBounds(),s0)) end
-fun parse_present_plain(b: !Buf,s: OtSpan,glyphs: int): GdefLigCaretsRead = let
-  val () = buf_index_borrow(b)
-  val r = parse_bound(b,s,glyphs)
-  val () = buf_unindex_borrow(b)
-in r end
-
-implement gdef_carets_parse(b,h,glyphs) =
+implement gdef_carets_parse{n}(b,h,glyphs) =
   if not(ot_glyph_domain_valid(glyphs)) then GdefLigCaretsRejected(ot_error(OtGlyphDomain(),h.span)) else
     case+ h.carets.kind of
     | ChildMissing() => GdefLigCaretsAccepted(GdefLigCarets(bufn_make(GDEF_CARETS_PARSE_BUFFER_INITIAL_BYTES),0,
         @{span= @{offset=0,length=0},encoding=OtList(),count=0,total=0}))
     | ChildInvalid() => GdefLigCaretsRejected(ot_error(OtBounds(),h.span))
-    | ChildPresent() => parse_present_plain(b,h.carets.span,glyphs)
+    | ChildPresent() => parse_bound(b,h.carets.span,glyphs)
 
 implement gdef_carets_count(carets) = let val+ GdefLigCarets(descriptors,count,c)=carets in count end
 
