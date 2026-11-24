@@ -5,6 +5,11 @@ staload "data_text/source/text_source.sats"
    variation tables ignored. Parsing owns no GPU resources and never rewrites
    source bytes. Table spans and cmap structures are checked at ingestion. *)
 typedef SfntSpan = @{offset=int, length=int}
+(* A span proven inside the first n bytes of a font image: every read inside it
+   is an index the type checker proves, with no run-time check. *)
+typedef SfntSpanOf(n:int) = [o,l:nat | o + l <= n] @{offset=int(o), length=int(l)}
+(* An optional directory table; an absent one is the empty span with present=false. *)
+typedef SfntSlotOf(n:int) = [o,l:nat | o + l <= n] @{present=bool, offset=int(o), length=int(l)}
 
 datatype SfntTable =
   | TableHead | TableHhea | TableMaxp | TableCmap | TableLoca | TableGlyf
@@ -13,7 +18,11 @@ datatype SfntTable =
 
 datavtype SfntOptional = NoSfntTable | HasSfntTable of SfntSpan
 datatype SfntCmapKind = CmapSegmented | CmapGrouped
-typedef SfntCmap = @{kind=SfntCmapKind,span=SfntSpan,count=int}
+(* The selected character map subtable. segs counts the format-4 segments (their four
+   arrays end at 16 + 8*segs), groups the format-12 groups (16 + 12*groups); the count of
+   the other format is 0. Both bounds are facts of the type, proven once at ingestion. *)
+typedef SfntCmapOf(n:int) = [o,l,s,g:nat | o + l <= n; (s == 0 || 16 + 8*s <= l); (g == 0 || 16 + 12*g <= l)]
+  @{kind=SfntCmapKind, offset=int(o), length=int(l), segs=int(s), groups=int(g)}
 datatype SfntOutlineKind = OutlineTrueType | OutlineCff
 
 datatype SfntErrorKind = SfntReadError | SfntDirectoryError | SfntContainerError
@@ -27,11 +36,27 @@ macdef SfntMetrics() = @{kind=SfntMetricsError(),code=0}
 macdef SfntCharacterMap() = @{kind=SfntCharacterMapError(),code=0}
 macdef SfntLocations() = @{kind=SfntLocationsError(),code=0}
 
-typedef SfntInfo = @{
-  tables=int, units=int, ascender=int, descender=int, line_gap=int,
-  glyphs=int, hmetrics=int, long_loca=bool, outline=SfntOutlineKind,
-  glyf=SfntSpan, loca=SfntSpan, cff=SfntSpan, hmtx=SfntSpan, cmap=SfntCmap
+(* The parsed face of an image of n bytes (image = n, the length it was parsed at). Every span lies inside the image; hmtx holds
+   the hmetrics long metrics and the glyphs - hmetrics trailing bearings; loca holds
+   loca_entries offsets (glyphs + 1 for a TrueType outline, 0 for CFF) of 4 bytes when
+   long_loca, else 2. These are the facts the lookups read under, so they need no check. *)
+typedef SfntInfoOf(n:int) = [g,m,ho,hl,lo,ll,e,go,gl,co,cl:nat; lb:bool |
+  g <= 65535; m <= g; (m > 0 || g == 0);
+  ho + hl <= n; 4*m + 2*(g-m) <= hl;
+  lo + ll <= n; (e == 0 || e == g+1); ((lb && 4*e <= ll) || (~lb && 2*e <= ll));
+  go + gl <= n; co + cl <= n] @{
+  image=int(n), tables=int, units=int, ascender=int, descender=int, line_gap=int,
+  glyphs=int(g), hmetrics=int(m), long_loca=bool(lb), loca_entries=int(e), outline=SfntOutlineKind,
+  glyf= @{offset=int(go), length=int(gl)}, loca= @{offset=int(lo), length=int(ll)},
+  cff= @{offset=int(co), length=int(cl)}, hmtx= @{offset=int(ho), length=int(hl)},
+  cmap=SfntCmapOf(n), head=SfntSlotOf(n), hhea=SfntSlotOf(n), maxp=SfntSlotOf(n),
+  cmap_table=SfntSlotOf(n), kern=SfntSlotOf(n),
+  gsub=SfntSlotOf(n), gpos=SfntSlotOf(n), gdef=SfntSlotOf(n)
 }
+(* The face of some image: the link to the bytes is re-established once per lookup by
+   sfnt_info_bind, one comparison of the image length (a face used with other bytes finds
+   nothing). *)
+typedef SfntInfo = [n:nat] SfntInfoOf(n)
 
 typedef SfntCffContext = @{
   valid=bool, cff=SfntSpan,
@@ -47,12 +72,17 @@ datavtype SfntLoaded = LoadedSfnt of SfntFace | RejectedSfnt of SfntError
 
 typedef GlyphMetrics = @{advance=int, bearing=int}
 
-(* Byte readers require an already checked containing span. The unsigned
-   32-bit reader rejects values beyond the supported signed offset domain.
-   A read that is not inside the file is reported, never read: sfnt_be16 and
-   sfnt_be32 answer ~1 (like the 32-bit domain rejection) and sfnt_signed16
-   answers SFNT_ABSENT16, which no 16-bit value equals. Every other result is
-   the value read, so the range is part of the type. *)
+(* Proven big-endian readers of an indexed image: the offset is a static fact, so a
+   read has no run-time check and no absent result. sfnt_u32 answers ~1 only for a
+   word with its top bit set, outside the supported signed offset domain. *)
+fun sfnt_u16 {n,o:nat | o + 2 <= n} (b: !BufN(n), o: int(o)): [r:nat | r <= 65535] int(r)
+fun sfnt_s16 {n,o:nat | o + 2 <= n} (b: !BufN(n), o: int(o)): [r:int | r >= ~32768; r <= 32767] int(r)
+fun sfnt_u32 {n,o:nat | o + 4 <= n} (b: !BufN(n), o: int(o)): [r:int | r >= ~1; r <= 2147483647] int(r)
+
+(* Checked readers for consumers that still hold the image as an unindexed Buf (the
+   OpenType tables, glyph components): a read that is not inside the file is reported,
+   never read: sfnt_be16 and sfnt_be32 answer ~1 (like the 32-bit domain rejection) and
+   sfnt_signed16 answers SFNT_ABSENT16, which no 16-bit value equals. *)
 macdef SFNT_ABSENT16 = ~32769
 fun sfnt_be16(b: !Buf, offset: int): [r:int | r >= ~1; r <= 65535] int(r)
 fun sfnt_signed16(b: !Buf, offset: int): [r:int | r >= ~32769; r <= 32767] int(r)
@@ -60,7 +90,14 @@ fun sfnt_be32(b: !Buf, offset: int): [r:int | r >= ~1; r <= 2147483647] int(r)
 fun sfnt_contains(span: SfntSpan, offset: int, size: int): bool
 (* The four ASCII bytes of the table tag as a big-endian word. *)
 fun sfnt_table_code(table: SfntTable): [c:nat] int(c)
-fun sfnt_table(b: !Buf, count: int, table: SfntTable): SfntOptional
+(* A directory table of the parsed face: no byte is read, the span was proven at ingestion.
+   A face with tables = 0 (the emoji face, shaped from its cmap alone) exposes none. *)
+fun sfnt_info_table(info: SfntInfo, table: SfntTable): SfntOptional
+(* The same face with its directory hidden (tables = 0): its cmap, metrics and outlines
+   are read as before, sfnt_info_table finds no table. *)
+fun sfnt_info_hide_tables(info: SfntInfo): SfntInfo
+(* Parses the image in place; its bytes are indexed for the parse and the buffer is
+   handed back unchanged. *)
 fun sfnt_parse(b: &Buf): SfntParsed
 (* Takes ownership of the whole file image; the face owns it on success. *)
 fun sfnt_open_buffer(b: Buf): SfntLoaded
@@ -68,8 +105,17 @@ fun sfnt_open_buffer(b: Buf): SfntLoaded
 fun sfnt_open_read(input: TextFileResult): SfntLoaded
 fun sfnt_dispose(face: SfntFace): void
 fun sfnt_info(face: !SfntFace): SfntInfo
-(* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar; a negative id read
-   from a bad cmap is logged and read as 0. *)
+(* The face read under the image of m bytes. A face parsed at another length (never one
+   parsed from these bytes) is rejected with a log line and read as the empty face of the
+   image (no glyphs, no tables): lookups then find nothing, never a stray byte. *)
+fun sfnt_info_bind {m:nat} (info: SfntInfo, m: int(m)): SfntInfoOf(m)
+fun sfnt_info_empty {m:nat} (m: int(m)): SfntInfoOf(m)
+(* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar.
+   The face is one of the first m bytes (its length) of an owner of capacity n. *)
+fun sfnt_map_n {n,m:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), cp: int): [g:nat] int(g)
+fun sfnt_metrics_n {n,m:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), gid: int): GlyphMetrics
+(* The same lookups over an unindexed image, through the checked readers; a negative id
+   read from a bad cmap is logged and read as 0. *)
 fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): [g:nat] int(g)
 fun sfnt_metrics(b: !Buf, info: SfntInfo, gid: int): GlyphMetrics
 fun sfnt_glyph(face: !SfntFace, cp: int): [g:nat] int(g)

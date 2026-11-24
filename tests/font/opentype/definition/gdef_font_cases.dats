@@ -37,7 +37,7 @@ fun glyphs(b: !Buf,info: SfntInfo,h: GdefHeaderInfo,base: int,mark: int,expected
   in if base_ok andalso mark_ok andalso igt(bg,0) andalso igt(mg,0) then 0 else 1 end
 
 fun table(b: !Buf,info: SfntInfo,base: int,mark: int,expected: GdefGlyphKind): Nat =
-  case+ sfnt_table(b,info.tables,TableGdef()) of
+  case+ sfnt_info_table(info,TableGdef()) of
   | ~NoSfntTable() => 1
   | ~HasSfntTable(span) => case+ gdef_header_parse(b,span) of
     | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => glyphs(b,info,h,base,mark,expected)

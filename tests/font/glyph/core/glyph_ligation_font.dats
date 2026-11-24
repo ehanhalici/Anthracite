@@ -54,7 +54,7 @@ in case+ child.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresen
 fun rows{n:nat} .<n>. (left: int(n),b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,o: !Buf,at: int,acc: Nat): Nat =
   if left = 0 then acc else let val errors=row(b,h,m,glyphs,o,at) val count=ot_fixture_read16(o, (at+4))
   in rows(left-1,b,h,m,glyphs,o, (at+(6+imul(count,2))), (acc+errors)) end
-fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_table(b,info.tables,TableGdef()) of
+fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_info_table(info,TableGdef()) of
   | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}} | ~HasSfntTable(s) => @{kind=ChildPresent(),span=s}
 fun checked(b: !Buf,info: SfntInfo,h: OtLayoutInfo,s: string): Nat = case+ glyph_metadata_parse(b,gdef(b,info),3,info.glyphs) of
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(m) => let val o=ot_fixture_words(s)
@@ -62,7 +62,7 @@ fun checked(b: !Buf,info: SfntInfo,h: OtLayoutInfo,s: string): Nat = case+ glyph
     val errors=(if rows_n >= 0 then rows(rows_n,b,h,m,info.glyphs,o,2,0) else 1): Nat
     val ()=buf_free(o) and ()=glyph_metadata_dispose(m)
   in errors end
-fun face(f: !SfntFace,s: string): Nat = let val+ SfntFace(b,info)=f in case+ sfnt_table(b,info.tables,TableGsub()) of
+fun face(f: !SfntFace,s: string): Nat = let val+ SfntFace(b,info)=f in case+ sfnt_info_table(info,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(span) => case+ ot_layout_header_parse(b,span) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) => checked(b,info,h,s) end
 fun font(path: string,s: string): Nat = case+ sfnt_open_read(text_file_read(path)) of | ~RejectedSfnt(e) => 1

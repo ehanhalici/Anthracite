@@ -1,5 +1,5 @@
 #include "data_font/native/shape/native_shape_internal.hats"
-fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_table(b,info.tables,TableGdef()) of
+fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_info_table(info,TableGdef()) of
   | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}}
   | ~HasSfntTable(span) => @{kind=ChildPresent(),span=span}
 fun positions(b: !Buf,info: SfntInfo,font: int,m: GlyphMetadata,sub: NativeSubstitution): NativeShapeCacheRead =

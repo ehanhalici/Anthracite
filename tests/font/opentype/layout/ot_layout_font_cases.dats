@@ -42,7 +42,7 @@ fun features{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),font: LayoutTestFont,do
     val ()=ot_feature_set_dispose(set)
   in errors end
 fun table{kind:int}(b: !Buf,info: SfntInfo,tag: SfntTable,domain: OtLayoutDomain(kind),
-  caps: OtGdefCapabilities,font: LayoutTestFont): Nat = case+ sfnt_table(b,info.tables,tag) of
+  caps: OtGdefCapabilities,font: LayoutTestFont): Nat = case+ sfnt_info_table(info,tag) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_parse(b,s,domain,caps) of
     | ~LayoutRejected(e) => let
       val ()=println!("event=ot_layout_font_rejected table_offset=",s.offset," error_offset=",e.offset)
@@ -64,7 +64,7 @@ fun marks(b: !Buf,info: SfntInfo,h: GdefHeaderInfo,c: GdefClassMetadata,font: La
 fun classes(b: !Buf,info: SfntInfo,h: GdefHeaderInfo,font: LayoutTestFont): Nat =
   case+ gdef_classes_parse(b,h,info.glyphs) of
   | ~GdefClassRejected(e) => 1 | ~GdefClassAccepted(c) => marks(b,info,h,c,font)
-fun gdef(b: !Buf,info: SfntInfo,font: LayoutTestFont): Nat = case+ sfnt_table(b,info.tables,TableGdef()) of
+fun gdef(b: !Buf,info: SfntInfo,font: LayoutTestFont): Nat = case+ sfnt_info_table(info,TableGdef()) of
   | ~NoSfntTable() => tables(b,info,@{classes=false,attachments=false,markSets=0},font)
   | ~HasSfntTable(s) => case+ gdef_header_parse(b,s) of
     | ~GdefHeaderRejected(e) => 1 | ~GdefHeaderAccepted(h) => classes(b,info,h,font)

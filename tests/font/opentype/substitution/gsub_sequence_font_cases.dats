@@ -66,7 +66,7 @@ fun reference(b: !Buf,info: OtLayoutInfo,glyphs: int): Nat = let
   val errors: Nat =rows(7,b,info,glyphs,oracle,2,0)
   val ()=buf_free(oracle)
 in errors end
-fun gsub(b: !Buf,info: SfntInfo): Nat = case+ sfnt_table(b,info.tables,TableGsub()) of
+fun gsub(b: !Buf,info: SfntInfo): Nat = case+ sfnt_info_table(info,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_header_parse(b,s) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) =>
       if not(ot_rows_fit(h.lookups,2,h.lookupCount,2)) then 1 else reference(b,h,info.glyphs)

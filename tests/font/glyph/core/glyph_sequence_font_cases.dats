@@ -56,7 +56,7 @@ fun reference(b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int): Nat = let
   val errors=rows(7,b,h,m,glyphs,oracle,2,0)
   val ()=buf_free(oracle)
 in errors end
-fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_table(b,info.tables,TableGdef()) of
+fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_info_table(info,TableGdef()) of
   | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}}
   | ~HasSfntTable(s) => @{kind=ChildPresent(),span=s}
 fun metadata(b: !Buf,info: SfntInfo,h: OtLayoutInfo): Nat =
@@ -65,7 +65,7 @@ fun metadata(b: !Buf,info: SfntInfo,h: OtLayoutInfo): Nat =
     val errors=reference(b,h,m,info.glyphs) val ()=glyph_metadata_dispose(m)
   in errors end
 fun face(face: !SfntFace): Nat = let val+ SfntFace(b,info)=face in
-  case+ sfnt_table(b,info.tables,TableGsub()) of
+  case+ sfnt_info_table(info,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_header_parse(b,s) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) => metadata(b,info,h) end
 implement seq_test_fonts(path) = case+ sfnt_open_read(text_file_read(path)) of

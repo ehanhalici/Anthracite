@@ -59,7 +59,7 @@ fun reference(b: !Buf,h: OtLayoutInfo,glyphs: int,which: TestFace): Nat = let
   val ()=buf_free(oracle)
 in errors end
 fun face(f: !SfntFace,which: TestFace): Nat = let val+ SfntFace(b,info)=f in
-  case+ sfnt_table(b,info.tables,TableGpos()) of
+  case+ sfnt_info_table(info,TableGpos()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_header_parse(b,s) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) => reference(b,h,info.glyphs,which) end
 fun loaded(path: string,which: TestFace): Nat = case+ sfnt_open_read(text_file_read(path)) of

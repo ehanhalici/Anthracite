@@ -67,10 +67,10 @@ fun oracle(b: !Buf,info: OtLayoutInfo,metadata: !GlyphMetadata,glyphs: int,font:
   val ()=println!("event=glyph_pass_font oracle_rows=",count," oracle_errors=",errors)
 in errors end
 fun table(b: !Buf,info: SfntInfo,metadata: !GlyphMetadata,font: SingleTestFont): Nat =
-  case+ sfnt_table(b,info.tables,TableGsub()) of
+  case+ sfnt_info_table(info,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_header_parse(b,s) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(layout) => oracle(b,layout,metadata,info.glyphs,font)
-fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_table(b,info.tables,TableGdef()) of
+fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_info_table(info,TableGdef()) of
   | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}}
   | ~HasSfntTable(s) => @{kind=ChildPresent(),span=s}
 fun face(f: !SfntFace,font: SingleTestFont): Nat = let val+ SfntFace(b,info)=f in

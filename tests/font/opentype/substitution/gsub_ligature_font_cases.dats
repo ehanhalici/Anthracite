@@ -60,7 +60,7 @@ fun oracle(b: !Buf,info: OtLayoutInfo,glyphs: int,font: LigatureTestFont): Nat =
     | ~Some_vt(n) => rows(n,b,info,glyphs,o,2,0) | ~None_vt() => 1)
   val ()=buf_free(o)
 in errors end
-fun gsub(b: !Buf,info: SfntInfo,font: LigatureTestFont): Nat = case+ sfnt_table(b,info.tables,TableGsub()) of
+fun gsub(b: !Buf,info: SfntInfo,font: LigatureTestFont): Nat = case+ sfnt_info_table(info,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_header_parse(b,s) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) =>
       if not(ot_rows_fit(h.lookups,2,h.lookupCount,2)) then 1 else oracle(b,h,info.glyphs,font)

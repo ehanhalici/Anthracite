@@ -88,11 +88,11 @@ fun optional_offset(table: SfntOptional): int = case+ table of
 implement install_face_tables(f, info) = case+ f of
   | @FONT(s) => let
       val () = s.info := @{present=true,info=info}
-      val () = s.cmap_off := optional_offset(sfnt_table(s.file,info.tables,TableCmap()))
+      val () = s.cmap_off := optional_offset(sfnt_info_table(info,TableCmap()))
       val () = s.glyf_off := info.glyf.offset
       val () = s.loca_off := info.loca.offset
       val () = s.hmtx_off := info.hmtx.offset
-      val () = s.kern_off := optional_offset(sfnt_table(s.file,info.tables,TableKern()))
+      val () = s.kern_off := optional_offset(sfnt_info_table(info,TableKern()))
       val () = s.cff_ctx := (case+ info.outline of
         | OutlineTrueType() => sfnt_cff_context_empty()
         | OutlineCff() => sfnt_cff_context(s.file, info.cff))
@@ -164,8 +164,8 @@ fun fallback_cff_ctx(b0: Buf, info: SfntInfo): @(SfntCffContext, Buf) = let
 in @(ctx, b) end
 
 implement install_fallback(f, b0, info) = let
-  val cmap = optional_offset(sfnt_table(b0,info.tables,TableCmap()))
-  val kern = optional_offset(sfnt_table(b0,info.tables,TableKern()))
+  val cmap = optional_offset(sfnt_info_table(info,TableCmap()))
+  val kern = optional_offset(sfnt_info_table(info,TableKern()))
   val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
 in case+ f of
   | @FONT(s) => let
@@ -249,8 +249,8 @@ end
 implement swap_sy(f) = if swap_sy_source(f) then swap_sy_fields(f) else ()
 
 implement install_symbol(f, b0, info) = let
-  val cmap = optional_offset(sfnt_table(b0,info.tables,TableCmap()))
-  val kern = optional_offset(sfnt_table(b0,info.tables,TableKern()))
+  val cmap = optional_offset(sfnt_info_table(info,TableCmap()))
+  val kern = optional_offset(sfnt_info_table(info,TableKern()))
   val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
 in case+ f of
   | @FONT(s) => let
@@ -334,14 +334,12 @@ end
 implement swap_em(f) = if swap_em_source(f) then swap_em_fields(f) else ()
 
 implement install_emoji(f, b0, info) = let
-  val cmap = optional_offset(sfnt_table(b0,info.tables,TableCmap()))
-  val kern = optional_offset(sfnt_table(b0,info.tables,TableKern()))
+  val cmap = optional_offset(sfnt_info_table(info,TableCmap()))
+  val kern = optional_offset(sfnt_info_table(info,TableKern()))
   val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
   (* The emoji face is shaped from its cmap and advances alone: its layout tables (a ccmp that
      deletes glyphs, which the substitution engine cannot) are not exposed to the shaper. *)
-  val bare: SfntInfo = @{tables=0,units=info.units,ascender=info.ascender,descender=info.descender,
-    line_gap=info.line_gap,glyphs=info.glyphs,hmetrics=info.hmetrics,long_loca=info.long_loca,
-    outline=info.outline,glyf=info.glyf,loca=info.loca,cff=info.cff,hmtx=info.hmtx,cmap=info.cmap}
+  val bare = sfnt_info_hide_tables(info)
 in case+ f of
   | @FONT(s) => let
       val () = font_native_cache_reset(s.native_emoji)

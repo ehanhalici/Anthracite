@@ -29,7 +29,7 @@ fun nominal_header_failed(): int = anth_die_int()
 fun nominal_table_failed(): OtSequenceLookup(2) = anth_die_box()
 fun nominal_metadata_failed(): GlyphMetadata = anth_die_box()
 fun nominal_mask_failed(): ArabicMaskPlan = anth_die_box()
-fun gsub(b: !Buf,info: SfntInfo): OtSpan = case+ sfnt_table(b,info.tables,TableGsub()) of
+fun gsub(b: !Buf,info: SfntInfo): OtSpan = case+ sfnt_info_table(info,TableGsub()) of
   | ~HasSfntTable(s) => s | ~NoSfntTable() => let val failed=nominal_header_failed() in @{offset=failed,length=0} end
 implement nominal_test_table(b,info,index) = case+ ot_layout_header_parse(b,gsub(b,info)) of
   | ~HeaderRejected(e) => nominal_table_failed()
@@ -38,7 +38,7 @@ implement nominal_test_table(b,info,index) = case+ ot_layout_header_parse(b,gsub
     | ChildPresent() => (case+ ot_sequence_lookup_parse(b,child.span,info.glyphs,GsubMultiple()) of
       | ~SequenceLookupRejected(e) => nominal_table_failed() | ~SequenceLookupAccepted(t) => t) end
 implement nominal_test_metadata(b,info) = let
-  val child: OtChild=case+ sfnt_table(b,info.tables,TableGdef()) of
+  val child: OtChild=case+ sfnt_info_table(info,TableGdef()) of
     | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}}
     | ~HasSfntTable(s) => @{kind=ChildPresent(),span=s}
 in case+ glyph_metadata_parse(b,child,3,info.glyphs) of

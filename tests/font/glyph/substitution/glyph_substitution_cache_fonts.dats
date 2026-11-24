@@ -11,7 +11,7 @@ fun layout(b: !Buf,span: OtSpan,glyphs: int): Nat =
     | ~LayoutRejected(e) => 1 | ~LayoutAccepted(t) => let val error=graph(b,t,glyphs)
       val ()=ot_layout_dispose(t) in error end
 fun face(f: !SfntFace): Nat = let val+ SfntFace(b,info)=f
-in case+ sfnt_table(b,info.tables,TableGsub()) of
+in case+ sfnt_info_table(info,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(span) => layout(b,span,info.glyphs) end
 fun font(path: string): Nat = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let

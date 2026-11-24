@@ -46,5 +46,5 @@ fun table(b: !Buf,info: SfntInfo,span: OtSpan,m: !GlyphMetadata,p: GlyphPosition
   errors: &Nat >> _): GlyphPositioned(0) = case+ ot_layout_parse(b,span,OtPositioning(),glyph_metadata_capabilities(m)) of
   | ~LayoutRejected(e) => rejected(p) | ~LayoutAccepted(t) => let
     val result=cached(b,info,t,m,p,errors) val ()=ot_layout_dispose(t) in result end
-implement position_font_scheduled(b,info,m,p,errors) = case+ sfnt_table(b,info.tables,TableGpos()) of
+implement position_font_scheduled(b,info,m,p,errors) = case+ sfnt_info_table(info,TableGpos()) of
   | ~NoSfntTable() => rejected(p) | ~HasSfntTable(span) => table(b,info,span,m,p,errors)
