@@ -10,6 +10,7 @@ staload "core_platform/input.sats"
 staload "core_platform/x11.sats"
 staload "core_platform/platform.sats"
 staload "core_platform/x11_events.sats"
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 
 (* ---- Text filter ----------------------------------------------------------- *)

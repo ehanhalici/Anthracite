@@ -12,6 +12,7 @@ staload "core_runtime/application.sats"
 staload "core_runtime/performance.sats"
 staload "data_ast/document/doc.sats"
 staload "foundation/instant.sats"
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 
 (* How the session runs, from the arguments (ingress_args). The vault argument is the

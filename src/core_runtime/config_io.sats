@@ -5,6 +5,7 @@
    here with ingress_write_file. Every rejection the parsers record is logged once, here,
    with ingress_reject (event=ingress kind=config.<field> status=rejected ...). *)
 staload "mem.sats"
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "config/conf.sats"
 staload "ui_workspace/tabs/ui_tab.sats"

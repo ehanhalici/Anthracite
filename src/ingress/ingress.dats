@@ -9,6 +9,7 @@ staload "os/fs_buf.sats"
 staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "foundation/instant.sats"
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absview). Kanit disi cast veya ham C yoktur:
@@ -21,17 +22,6 @@ primplement ingress_close(pf) = let prval unit_v() = pf in () end
 
 implement ingress_worker_grant(pf | ) = (unit_v() | ())
 primplement ingress_worker_return(pf, w) = let prval unit_v() = w in () end
-
-implement ingress_error_name(e) = case+ e of
-  | IngressIoFailed() => "io_failed"
-  | IngressMissing() => "missing"
-  | IngressTooLarge() => "too_large"
-  | IngressBadUtf8() => "bad_utf8"
-  | IngressOutOfRange() => "out_of_range"
-  | IngressMalformed() => "malformed"
-
-implement ingress_reject(kind, e, fallback) =
-  println!("event=ingress kind=", kind, " status=rejected reason=", ingress_error_name(e), " fallback=", fallback)
 
 (* ---- Files ---------------------------------------------------------------- *)
 
@@ -280,3 +270,17 @@ in
   else home_config_dir(dst, config_home(pf | ))
 end
 
+
+(* A worker's capability opens the same door for the job it was granted for: its requests
+   are fulfilled by the same interpreter (ingress_need.dats) under it. *)
+implement ingress_worker_answer(w | n) = let
+  prval pf = unit_v()
+  val a = ingress_answer(pf | n)
+  prval unit_v() = pf
+in a end
+
+implement ingress_worker_answer_all(w | xs) = let
+  prval pf = unit_v()
+  val a = ingress_answer_all(pf | xs)
+  prval unit_v() = pf
+in a end

@@ -1,0 +1,189 @@
+(* Effect requests: how the pure core asks for the outside world (Ingress phase 6).
+
+   The core never reads, writes or waits. When a step of its work needs something from
+   outside (the bytes of a note, a file's stamp, a directory listing, a write), it returns
+   a typed request, a Need(k), together with the state it will resume from. The shell
+   (the holder of the Ingress capability: src/core_runtime, src/ui_workspace/application,
+   src/ui_workspace/workers) fulfils it through the door, ingress_answer in
+   src/ingress/ingress.sats, and hands the typed answer, an Answer(k) of the same kind k,
+   back to the core's resume function. This is an effect handler in ATS2: the request and
+   the answer are values, the kind index ties each answer to its request (a resume that
+   takes an Answer(nk_note) can only be given the answer to a NeedNote), and the core
+   stays a pure function of its inputs.
+
+   This face is pure: it holds types, the constructors of requests and the release of
+   answers, and nothing in it touches the outside world. The core may import it; the
+   ingress face itself stays with the shell (module rule M006). *)
+
+staload "mem.sats"
+staload "data_ast/document/doc.sats"
+
+(* ---- What the door can answer -------------------------------------------------- *)
+
+(* Why outside input was rejected. Every rejection is logged once (event=ingress
+   status=rejected); the receiver then picks a named fallback. *)
+datatype IngressError =
+  | IngressIoFailed
+  | IngressMissing
+  | IngressTooLarge
+  | IngressBadUtf8
+  | IngressOutOfRange
+  | IngressMalformed
+
+fun ingress_error_name(e: IngressError): string
+
+(* The one log line of a rejection: kind is the input (config.font_px, note, resize ...),
+   fallback the name of the behaviour chosen instead (none when it is dropped). *)
+fun ingress_reject(kind: string, e: IngressError, fallback: string): void
+
+(* A whole file (Buf of its size, capacity size + 1), absent, or rejected. *)
+datavtype FileRead =
+  | FileBytes of Buf
+  | FileMissing of ()
+  | FileRejected of IngressError
+fun file_read_free(r: FileRead): void
+
+(* A note: its bytes enter a document only as a NoteText, valid UTF-8 checked at the door
+   (doc_note_admit). Invalid UTF-8 is IngressBadUtf8: the note is not opened and its file
+   is not touched (fallback note_invalid_utf8). *)
+datavtype NoteRead =
+  | NoteRead of NoteText
+  | NoteMissing of ()
+  | NoteRejected of IngressError
+fun note_read_free(r: NoteRead): void
+(* Notes above this size are not opened. *)
+#define INGRESS_NOTE_MAX_BYTES 50000000
+
+(* What is at a path: a file of a natural size, a directory, or nothing. A file whose size
+   the system cannot state as an int (above 2 GiB, a failed stat) is rejected
+   (IngressOutOfRange), never given a made-up size. *)
+datatype FileKind = KindFile | KindDir
+datavtype StatRead =
+  | Stat of (FileKind, [n:nat] int(n))
+  | StatMissing of ()
+  | StatRejected of IngressError
+(* Something is at the path (a rejected size is still something). *)
+fun stat_exists(r: !StatRead): bool
+fun stat_is_dir(r: !StatRead): bool
+(* The size of a file; 0 for a directory or nothing. *)
+fun stat_size(r: !StatRead): [n:nat] int(n)
+fun stat_read_free(r: StatRead): void
+
+(* One entry of a directory being read entry by entry (ingress_dir_next). *)
+datatype DirEntry = DirFile | DirSub | DirEnd
+
+(* A whole directory listing, in the order the system returned it: each entry's name (at
+   most INGRESS_NAME_MAX bytes, "." and ".." included as the system reports them) and
+   whether it is a subdirectory. *)
+datavtype DirList(int) =
+  | DirListNil(0) of ()
+  | {n:nat} DirListCons(n+1) of (Buf, FileKind, DirList(n))
+datavtype DirRead =
+  | {n:nat} DirListed of (DirList(n))
+  | DirMissing of ()
+fun dir_list_free{n:nat}(xs: DirList(n)): void
+fun dir_read_free(r: DirRead): void
+
+(* File identity as the system reports it (os/file_stamp.sats): an equal stamp is the same
+   unchanged file. The same record as the raw face's, by structure. *)
+typedef FileStamp = @{seconds=lint,nanoseconds=int,length=lint,device=ullint,inode=ullint}
+fun file_stamp_same(a: FileStamp, b: FileStamp): bool
+
+(* The stamp of a note's source as a reader sees it: its unsaved copy (the virtual file under
+   /dev/shm/anthracite) when that exists and is not empty, otherwise the file itself; exists
+   is false when there is nothing to stamp. *)
+typedef SourceStamp = @{exists=bool,seconds=lint,nanoseconds=int,length=lint,device=ullint,inode=ullint,shadow=bool}
+fun source_stamp_same(a: SourceStamp, b: SourceStamp): bool
+
+(* Whether a note is on disk, and whether it has an unsaved copy (the virtual file exists). *)
+typedef NoteState = @{exists=bool,shadow=bool}
+
+(* Where a write goes: the file itself; a note's unsaved copy (its virtual file); or the note
+   itself, after which its unsaved copy is removed. Note writes are logged by the door as
+   DOC save_ok / save_failed, as the core's save did. *)
+datatype WriteTo = WriteFile | WriteNoteShadow | WriteNotePhysical
+
+(* The other output effects on the file system; each answers whether it took effect. *)
+datavtype FsOp =
+  | FsMkdir of (Buf)
+  | FsCreateEmpty of (Buf)
+  | FsRename of (Buf, Buf)
+  | FsUnlink of (Buf)
+  | FsRmdir of (Buf)
+  | FsRemoveTree of (Buf)
+  | FsCopyFile of (Buf, Buf)
+
+(* ---- Requests and answers -------------------------------------------------------- *)
+
+stadef nk_note = 0
+stadef nk_file = 1
+stadef nk_head = 2
+stadef nk_stat = 3
+stadef nk_stamp = 4
+stadef nk_source = 5
+stadef nk_state = 6
+stadef nk_dir = 7
+stadef nk_write = 8
+stadef nk_op = 9
+stadef nk_pause = 10
+stadef nk_resolve = 11
+stadef nk_media = 12
+
+(* Every path in a request is an owned, terminated Buf (need_path / need_path_of). *)
+datavtype Need(int) =
+  (* A note through doc_note_admit (its unsaved copy when there is one). *)
+  | NeedNote(nk_note) of (Buf)
+  (* A whole file of at most limit bytes. *)
+  | NeedFile(nk_file) of (Buf, int)
+  (* The first count bytes of a file (fewer when it is shorter). *)
+  | NeedHead(nk_head) of (Buf, int)
+  | NeedStat(nk_stat) of (Buf)
+  | NeedStamp(nk_stamp) of (Buf)
+  | NeedSourceStamp(nk_source) of (Buf)
+  | NeedNoteState(nk_state) of (Buf)
+  | NeedDir(nk_dir) of (Buf)
+  (* where, path, bytes: the whole length of bytes is written. *)
+  | NeedWrite(nk_write) of (WriteTo, Buf, Buf)
+  | NeedOp(nk_op) of (FsOp)
+  (* A wait of about this many microseconds (none for a negative count). *)
+  | NeedPause(nk_pause) of (int)
+  (* A vault-relative link target (os/vault_path vault_resolve): vault, rel. *)
+  | NeedResolve(nk_resolve) of (Buf, Buf)
+  (* vault/sub + rel when that file exists (os/vault_path vault_media_file): vault, sub, rel. *)
+  | NeedMedia(nk_media) of (Buf, string, Buf)
+
+datavtype Answer(int) =
+  | AnswerNote(nk_note) of (NoteRead)
+  | AnswerFile(nk_file) of (FileRead)
+  | AnswerHead(nk_head) of (FileRead)
+  | AnswerStat(nk_stat) of (StatRead)
+  | AnswerStamp(nk_stamp) of (Option_vt(FileStamp))
+  | AnswerSourceStamp(nk_source) of (SourceStamp)
+  | AnswerNoteState(nk_state) of (NoteState)
+  | AnswerDir(nk_dir) of (DirRead)
+  | AnswerWrite(nk_write) of (bool)
+  | AnswerOp(nk_op) of (bool)
+  | AnswerPause(nk_pause) of ()
+  | AnswerResolve(nk_resolve) of (Buf)
+  | AnswerMedia(nk_media) of (Option_vt(Buf))
+
+fun need_free{k:int}(n: Need(k)): void
+fun answer_free{k:int}(a: Answer(k)): void
+
+(* A terminated owned copy of a path, for a request. *)
+fun need_path(s: string): Buf
+fun need_path_of(b: !Buf): Buf
+
+(* Requests of one kind asked together (every open tab, every note of a directory), and
+   their answers in the same order: the shell fulfils a batch in one pass, so the core is
+   re-entered once per batch, not once per request. *)
+datavtype Needs(int, int) =
+  | {k:int} NeedsNil(k, 0) of ()
+  | {k:int}{n:nat} NeedsCons(k, n+1) of (Need(k), Needs(k, n))
+datavtype Answers(int, int) =
+  | {k:int} AnswersNil(k, 0) of ()
+  | {k:int}{n:nat} AnswersCons(k, n+1) of (Answer(k), Answers(k, n))
+fun needs_free{k:int}{n:nat}(xs: Needs(k, n)): void
+fun answers_free{k:int}{n:nat}(xs: Answers(k, n)): void
+fun needs_reverse{k:int}{n:nat}(xs: Needs(k, n)): Needs(k, n)
+fun answers_reverse{k:int}{n:nat}(xs: Answers(k, n)): Answers(k, n)

@@ -4,6 +4,7 @@
 #include "common.hats"
 
 staload "mem.sats"
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "airlock.sats"
 staload "core_runtime/text_engine_startup.sats"

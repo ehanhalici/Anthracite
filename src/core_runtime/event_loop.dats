@@ -5,6 +5,7 @@
 
 staload "airlock.sats"
 staload "mem.sats"
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "flag.sats"
 staload "core_platform/platform.sats"

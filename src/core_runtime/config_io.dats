@@ -5,6 +5,7 @@
 
 staload "mem.sats"
 staload "os/diag.sats"
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "config/conf.sats"
 staload "ui_workspace/common/ui_common.sats"

@@ -1,3 +1,4 @@
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"

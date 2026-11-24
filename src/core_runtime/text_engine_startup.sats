@@ -1,3 +1,4 @@
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/native/text/native_text_assets_types.sats"

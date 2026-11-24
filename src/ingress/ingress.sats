@@ -12,6 +12,7 @@
    a visible Rejected result. This is the ATS2 counterpart of an IO monad. *)
 
 staload "mem.sats"
+staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
 staload "core_platform/input.sats"
 staload "core_platform/x11.sats"
@@ -31,22 +32,6 @@ prfun ingress_close(pf: Ingress): void
 fun ingress_worker_grant(pf: !Ingress | (*none*)): (WorkerIngress | void)
 prfun ingress_worker_return(pf: !Ingress, w: WorkerIngress): void
 
-(* Why outside input was rejected. Every rejection is logged once by ingress
-   (event=ingress status=rejected); the caller then picks a named fallback. *)
-datatype IngressError =
-  | IngressIoFailed
-  | IngressMissing
-  | IngressTooLarge
-  | IngressBadUtf8
-  | IngressOutOfRange
-  | IngressMalformed
-
-fun ingress_error_name(e: IngressError): string
-
-(* The one log line of a rejection: kind is the input (config.font_px, note, resize ...),
-   fallback the name of the behaviour the caller chose instead (none when it drops it). *)
-fun ingress_reject(kind: string, e: IngressError, fallback: string): void
-
 (* ---- Files (phase 1) -------------------------------------------------------
 
    Every function below asks for the capability and returns a value the core can
@@ -55,32 +40,13 @@ fun ingress_reject(kind: string, e: IngressError, fallback: string): void
    rejection; a file that cannot be used is a FileRejected that the caller logs with
    ingress_reject under the name of the fallback it chooses. *)
 
-(* A whole file (Buf of its size, capacity size + 1), absent, or rejected. *)
-datavtype FileRead =
-  | FileBytes of Buf
-  | FileMissing of ()
-  | FileRejected of IngressError
+(* A whole file (FileRead, effect/need.sats). *)
 fun ingress_read_file(pf: !Ingress | path: string, limit: int): FileRead
 
-(* A note: its bytes enter a document only as a NoteText, valid UTF-8 checked here
-   at the door (doc_note_admit). Invalid UTF-8 is IngressBadUtf8: the note is not
-   opened and its file is not touched (fallback note_invalid_utf8). *)
-datavtype NoteRead =
-  | NoteRead of NoteText
-  | NoteMissing of ()
-  | NoteRejected of IngressError
-(* Notes above this size are not opened (as doc_load). *)
-#define INGRESS_NOTE_MAX_BYTES 50000000
+(* A note (NoteRead, effect/need.sats): valid UTF-8 checked here at the door. *)
 fun ingress_read_note(pf: !Ingress | path: string): NoteRead
 
-(* What is at a path: a file of a natural size, a directory, or nothing. A file whose
-   size the system cannot state as an int (above 2 GiB, a failed stat) is rejected
-   (IngressOutOfRange), never given a made-up size. *)
-datatype FileKind = KindFile | KindDir
-datavtype StatRead =
-  | Stat of (FileKind, [n:nat] int(n))
-  | StatMissing of ()
-  | StatRejected of IngressError
+(* What is at a path (StatRead, effect/need.sats). *)
 fun ingress_stat(pf: !Ingress | path: string): StatRead
 fun ingress_is_dir(pf: !Ingress | path: string): bool
 fun ingress_exists(pf: !Ingress | path: string): bool
@@ -88,7 +54,6 @@ fun ingress_exists(pf: !Ingress | path: string): bool
 (* Directory listing: one entry at a time into name (a file or a subdirectory),
    DirEnd after the last. The handle is linear: it is closed exactly once. *)
 datavtype IngressDir = IngressDirOf of (ptr, Buf)
-datatype DirEntry = DirFile | DirSub | DirEnd
 fun ingress_dir_open(pf: !Ingress | path: string): Option_vt(IngressDir)
 (* Entry names are at most this many bytes (a file name component). *)
 #define INGRESS_NAME_MAX 255
@@ -233,3 +198,15 @@ datavtype FontPathRead =
   | FontPathFound of (Buf)
   | FontPathNone of ()
 fun ingress_font_path(pf: !Ingress | q: FontQuery): FontPathRead
+
+(* ---- Effect requests (phase 6) -------------------------------------------
+
+   The pure core asks for the outside world with a typed request (Need(k),
+   effect/need.sats) and resumes from the typed answer of the same kind. The shell
+   fulfils each request here, through the functions above; a worker fulfils its job's
+   requests with the capability the shell granted it for that job. A batch is fulfilled
+   in order, in one pass. *)
+fun ingress_answer{k:int}(pf: !Ingress | n: Need(k)): Answer(k)
+fun ingress_worker_answer{k:int}(pf: !WorkerIngress | n: Need(k)): Answer(k)
+fun ingress_answer_all{k:int}{n:nat}(pf: !Ingress | xs: Needs(k, n)): Answers(k, n)
+fun ingress_worker_answer_all{k:int}{n:nat}(pf: !WorkerIngress | xs: Needs(k, n)): Answers(k, n)

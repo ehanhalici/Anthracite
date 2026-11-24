@@ -1,0 +1,159 @@
+(* The interpreter of effect requests (effect/need.sats): each Need(k) the pure core
+   returns is fulfilled here, under the capability, and answered with an Answer(k) of the
+   same kind. Every request is done exactly as the core did it before it stopped reading
+   (the same system calls, the same logs), so moving a read behind a request changes no
+   behaviour. *)
+#define ATS_DYNLOADFLAG 0
+#include "share/atspre_define.hats"
+#include "share/atspre_staload.hats"
+#include "common.hats"
+staload "mem.sats"
+staload "os/fs.sats"
+staload "os/cstr.sats"
+staload "os/fs_buf.sats"
+staload "os/diag.sats"
+staload FS = "os/file_stamp.sats"
+staload "os/vault_path.sats"
+staload "data_text/source/text_source.sats"
+staload "data_ast/document/doc.sats"
+staload "effect/need.sats"
+staload "ingress/ingress.sats"
+
+(* Room of a virtual-file path (os fs_vfs_path), as the core's readers sized it. *)
+macdef VFS_PATH_BYTES = 512
+(* A directory listing stops after this many entries; the cut is logged (dir_listing_cut).
+   It is far above every reader's own limit, so no reader sees a cut listing. *)
+macdef DIR_LIST_MAX_ENTRIES = 1048576
+
+fun head_of(path: string, count: int): FileRead =
+  case+ text_file_read_head(path, count) of
+  | ~TextFile(b) => FileBytes(b)
+  | ~TextFileError(code) =>
+    if ine(fs_exists(path), 1) then FileMissing() else FileRejected(IngressIoFailed())
+
+(* The virtual file of path into vfs: empty when the path is. *)
+fun vfs_of(path: string, vfs: !Buf): string = let
+  val () = fs_vfs_buf(path, vfs, isub(VFS_PATH_BYTES, 1))
+in buf_cstr(vfs) end
+
+(* The stamp record of os/fs.sats (fs_file_stamp), which also says whether the file exists. *)
+typedef DiskStamp = @{exists=bool,seconds=lint,nanoseconds=int,length=lint,device=ullint,inode=ullint}
+
+fun source_stamp_of(path: string): SourceStamp = let
+  val vfs = buf_make(VFS_PATH_BYTES)
+  val shadow = fs_file_stamp(vfs_of(path, vfs))
+  val active = shadow.exists andalso shadow.length > 0L
+  val s = (if active then shadow else fs_file_stamp(path)): DiskStamp
+  val () = buf_free(vfs)
+in @{exists=s.exists,seconds=s.seconds,nanoseconds=s.nanoseconds,length=s.length,device=s.device,inode=s.inode,shadow=active} end
+
+fun note_state_of(path: string): NoteState = let
+  val vfs = buf_make(VFS_PATH_BYTES)
+  val vp = vfs_of(path, vfs)
+  val shadow = igt(c_strlen(vp), 0) andalso ieq(fs_exists(vp), 1)
+  val () = buf_free(vfs)
+in @{exists=ieq(fs_exists(path), 1),shadow=shadow} end
+
+(* The note save of the core's doc_save: the write and its DOC log line. *)
+fun note_write(path: string, b: !Buf): bool = let
+  val ok = ieq(fs_write_buf(path, b, buf_len(b)), 1)
+  val () = if ok then log_info("DOC", "save_ok", path) else log_error("DOC", "save_failed", path)
+in ok end
+
+fun write_shadow(path: string, b: !Buf): bool =
+  if ile(c_strlen(path), 0) then false
+  else let
+    val vfs = buf_make(VFS_PATH_BYTES)
+    val vp = vfs_of(path, vfs)
+    val ok = (if igt(c_strlen(vp), 0) then note_write(vp, b) else false): bool
+    val () = buf_free(vfs)
+  in ok end
+
+(* The note itself, then its unsaved copy is removed (a failed removal is reported). *)
+fun write_physical(path: string, b: !Buf): bool =
+  if ile(c_strlen(path), 0) then false
+  else let
+    val ok = note_write(path, b)
+    val vfs = buf_make(VFS_PATH_BYTES)
+    val vp = vfs_of(path, vfs)
+    val ul = (if igt(c_strlen(vp), 0) andalso ieq(fs_exists(vp), 1) then fs_unlink(vp) else 0): int
+    val () = if ine(ul, 0) then report_failure("vfs_unlink", vp) else ()
+    val () = buf_free(vfs)
+  in ok end
+
+fun write_to(pf: !Ingress | to: WriteTo, path: string, b: !Buf): bool =
+  case+ to of
+  | WriteFile() => ingress_write_file(pf | path, b, buf_len(b))
+  | WriteNoteShadow() => write_shadow(path, b)
+  | WriteNotePhysical() => write_physical(path, b)
+
+fun run_op(pf: !Ingress | fop: FsOp): bool =
+  case+ fop of
+  | ~FsMkdir(p) => let val ok = ingress_mkdir(pf | buf_cstr(p)) val () = buf_free(p) in ok end
+  | ~FsCreateEmpty(p) => let val ok = ieq(fs_atomic_write(buf_cstr(p), the_null_ptr, 0), 1) val () = buf_free(p) in ok end
+  | ~FsRename(a, b) => let val ok = ingress_rename(pf | buf_cstr(a), buf_cstr(b)) val () = buf_free(a) val () = buf_free(b) in ok end
+  | ~FsUnlink(p) => let val ok = ingress_unlink(pf | buf_cstr(p)) val () = buf_free(p) in ok end
+  | ~FsRmdir(p) => let val ok = ingress_rmdir(pf | buf_cstr(p)) val () = buf_free(p) in ok end
+  | ~FsRemoveTree(p) => let val () = fs_remove_tree(buf_cstr(p)) val () = buf_free(p) in true end
+  | ~FsCopyFile(a, b) => let val ok = ieq(fs_copy_file(buf_cstr(a), buf_cstr(b)), 0) val () = buf_free(a) val () = buf_free(b) in ok end
+
+fun list_reverse{a,b:nat} .<a>. (xs: DirList(a), acc: DirList(b)): DirList(a + b) =
+  case+ xs of
+  | ~DirListNil() => acc
+  | ~DirListCons(name, kind, rest) => list_reverse(rest, DirListCons(name, kind, acc))
+
+(* The entries of an open directory in order; left bounds the listing (a cut is logged). *)
+fun list_entries{l,a:nat} .<l>. (pf: !Ingress | d: !IngressDir, left: int(l), acc: DirList(a)): [m:nat] DirList(m) =
+  if left = 0 then let
+    val () = ingress_reject("dir", IngressTooLarge(), "dir_listing_cut")
+  in list_reverse(acc, DirListNil()) end
+  else let
+    var name = buf_make(0)
+    val entry = ingress_dir_next(pf | d, name)
+  in case+ entry of
+    | DirEnd() => let val () = buf_free(name) in list_reverse(acc, DirListNil()) end
+    | DirFile() => list_entries(pf | d, left - 1, DirListCons(name, KindFile(), acc))
+    | DirSub() => list_entries(pf | d, left - 1, DirListCons(name, KindDir(), acc))
+  end
+
+fun dir_of(pf: !Ingress | path: string): DirRead =
+  case+ ingress_dir_open(pf | path) of
+  | ~None_vt() => DirMissing()
+  | ~Some_vt(d) => let
+      val xs = list_entries(pf | d, DIR_LIST_MAX_ENTRIES, DirListNil())
+      val () = ingress_dir_close(pf | d)
+    in DirListed(xs) end
+
+fun resolve_of(vault: !Buf, rel: !Buf): Buf = let
+  var dst = buf_make(64)
+  val () = vault_resolve(vault, rel, dst)
+in dst end
+
+fun media_of(vault: !Buf, sub: string, rel: !Buf): Option_vt(Buf) = let
+  var found = buf_make(0)
+  val hit = vault_media_file(vault, sub, rel, found)
+in if hit then Some_vt(found) else let val () = buf_free(found) in None_vt() end end
+
+implement ingress_answer(pf | n) = case+ n of
+  | ~NeedNote(p) => let val r = ingress_read_note(pf | buf_cstr(p)) val () = buf_free(p) in AnswerNote(r) end
+  | ~NeedFile(p, limit) => let val r = ingress_read_file(pf | buf_cstr(p), limit) val () = buf_free(p) in AnswerFile(r) end
+  | ~NeedHead(p, count) => let val r = head_of(buf_cstr(p), count) val () = buf_free(p) in AnswerHead(r) end
+  | ~NeedStat(p) => let val r = ingress_stat(pf | buf_cstr(p)) val () = buf_free(p) in AnswerStat(r) end
+  | ~NeedStamp(p) => let val r = $FS.file_stamp(buf_cstr(p)) val () = buf_free(p) in AnswerStamp(r) end
+  | ~NeedSourceStamp(p) => let val r = source_stamp_of(buf_cstr(p)) val () = buf_free(p) in AnswerSourceStamp(r) end
+  | ~NeedNoteState(p) => let val r = note_state_of(buf_cstr(p)) val () = buf_free(p) in AnswerNoteState(r) end
+  | ~NeedDir(p) => let val r = dir_of(pf | buf_cstr(p)) val () = buf_free(p) in AnswerDir(r) end
+  | ~NeedWrite(to, p, b) => let
+      val ok = write_to(pf | to, buf_cstr(p), b) val () = buf_free(p) val () = buf_free(b)
+    in AnswerWrite(ok) end
+  | ~NeedOp(fop) => AnswerOp(run_op(pf | fop))
+  | ~NeedPause(us) => let val () = ingress_pause(pf | us) in AnswerPause() end
+  | ~NeedResolve(v, r) => let val dst = resolve_of(v, r) val () = buf_free(v) val () = buf_free(r) in AnswerResolve(dst) end
+  | ~NeedMedia(v, sub, r) => let val m = media_of(v, sub, r) val () = buf_free(v) val () = buf_free(r) in AnswerMedia(m) end
+
+implement ingress_answer_all{k}{n}(pf | xs) = let
+  fun walk{a,b:nat} .<a>. (pf: !Ingress | xs: Needs(k, a), acc: Answers(k, b)): Answers(k, a + b) =
+    case+ xs of
+    | ~NeedsNil() => acc
+    | ~NeedsCons(x, rest) => let val a = ingress_answer(pf | x) in walk(pf | rest, AnswersCons(a, acc)) end
+in answers_reverse(walk(pf | xs, AnswersNil())) end

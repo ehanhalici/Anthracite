@@ -3,6 +3,7 @@
    (ingress_now, ingress_clock): a harness opens its own capability for them (tests may; in
    the program only src/main.dats opens one). *)
 staload "foundation/instant.sats"
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 fun test_now(): Instant = let
   val (pf | ()) = ingress_open()

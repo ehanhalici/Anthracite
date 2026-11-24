@@ -161,6 +161,32 @@ taşınmamış dosyalar
 `c_str_ptr`, `n_i2d`, `n_d2i`, `n_cos`, `n_floor`) dış dünya değildir; `os/cstr.sats`
 yüzündedir ve M005 dışındadır.
 
+**Etki istekleri** (Faz 6, `src/effect/need.sats`; efekt-işleyici yapısı): çekirdek
+okumaz, yazmaz, beklemez. Dışarıya ihtiyacı olan adım tipli bir istek döner:
+`Need(k)` (`NeedNote`, `NeedFile`, `NeedHead`, `NeedStat`, `NeedStamp`,
+`NeedSourceStamp`, `NeedNoteState`, `NeedDir`, `NeedWrite`, `NeedOp`, `NeedPause`,
+`NeedResolve`, `NeedMedia`). Kabuk isteği `ingress_answer(pf | need)` ile kapıdan
+yerine getirir ve aynı türden `Answer(k)`'yı (`AnswerNote of NoteRead`,
+`AnswerFile of FileRead`, `AnswerStat of StatRead`, `AnswerDir of DirRead` ...)
+çekirdeğin devam fonksiyonuna verir. `k` türü isteği yanıta bağlar: `Answer(nk_note)`
+bekleyen bir devam yalnız `NeedNote`'un yanıtını alabilir (tip denetimi zorlar).
+- Yüz saftır: tipler, istek kurucuları (`need_path`, `need_path_of`) ve yanıt
+  serbest bırakma; çekirdek içe alabilir. `IngressError`, `ingress_reject`,
+  `FileRead`/`NoteRead`/`StatRead`/`DirRead` de buradadır; `ingress.sats` (yalnız
+  kabuk, M006) bu yüzü içe alır.
+- Adım biçimi: tek istekli iş `X_need(...) : Need(k)` + `X_answer(..., Answer(k))`
+  çiftidir; çok adımlı iş, modülünün kendi devam tipiyle
+  `step(state, answer) → Done(sonuç) | Ask(Need(k), state)` döner (ör. arama
+  dizininin kasa yürüyüşü: dizin listesi → dosya damgaları → alt dizin).
+- Toplu istek: aynı türden istekler `Needs(k, n)` olarak birlikte istenir,
+  yanıtlar `Answers(k, n)` aynı sırayla döner (`ingress_answer_all`); çekirdek istek
+  başına değil toplu iş başına bir kez yeniden girer (O(n²) yeniden giriş yok).
+- Worker: işin kabuğu (`ui_workspace/workers`) iş için verilen `WorkerIngress` ile
+  aynı yorumlayıcıyı kullanır (`ingress_worker_answer`).
+- Yorumlayıcı (`src/ingress/ingress_need.dats`) her isteği çekirdeğin eskiden yaptığı
+  gibi yapar (aynı sistem çağrıları, aynı `DOC save_ok` logları): okumanın isteğe
+  taşınması davranış değiştirmez.
+
 **Paranoyak denetçi** (`tools/lint/ats_paranoid.py`, birim testleri
 `ats_paranoid_rules`): kapının tersine hiçbir şeyi affetmez. Kapının bütün
 kurallarını izin listeleri, sınır dosyaları ve ratchet'ler boşaltılarak çalıştırır

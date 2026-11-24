@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 staload "airlock.sats"
 staload "mem.sats"
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text.sats"

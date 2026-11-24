@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 
 staload "mem.sats"
+staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"
