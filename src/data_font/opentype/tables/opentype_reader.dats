@@ -40,6 +40,8 @@ implement ot_child_n(parent,relative,floor) =
   else if relative < floor then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
   else if relative >= parent.length then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
   else @{kind=ChildPresent(),span= @{offset=parent.offset+relative,length=parent.length-relative}}
+implement ot_child_dyn{n,o,l}(parent,relative,floor) =
+  ot_child_n{n,o,l}(parent,airlock_int(relative),airlock_int(floor))
 implement ot_midpoint(lo,hi) = lo + half(hi - lo)
 implement ot_u16_row(b,s,at) = let val a=airlock_int(at) in
   if a < 0 then @{ok=false,value=0}

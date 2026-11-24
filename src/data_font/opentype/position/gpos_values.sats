@@ -7,10 +7,12 @@ fun ot_value_format(code: int): OtValueFormatRead
 fun ot_value_field(format: OtValueFormat,field: OtValueField): OtFieldOffset
 fun ot_adjustment_absent(): OtAdjustment
 fun ot_adjustment_parse(b: !Buf,parent: OtSpan,offset: int,floor: int): OtAdjustmentRead
+fun ot_adjustment_parse_n{n,o,l:nat | o + l <= n}(b: !BufN(n),parent: OtSpanAt(o,l),offset: int,floor: int): OtAdjustmentRead
 fun ot_adjustment_sample(b: !Buf,value: OtAdjustment,ppem: int): OtPixelSample
 (* at is relative to the immediate parent, NOT always the lookup subtable.
    For PairPos format 1 this is the PairSet table. floor covers all its records. *)
 fun ot_value_parse(b: !Buf,parent: OtSpan,at: int,format: OtValueFormat,floor: int): OtValueRead
+fun ot_value_parse_n{n,o,l:nat | o + l <= n}(b: !BufN(n),parent: OtSpanAt(o,l),at: int,format: OtValueFormat,floor: int): OtValueRead
 fun ot_value_zero(): OtValueInfo
 fun ot_value_sample(b: !Buf,value: OtValueInfo,ppem: int): OtValueSample
 fun ot_anchor_parse(b: !Buf,span: OtSpan): OtAnchorRead

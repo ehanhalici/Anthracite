@@ -24,6 +24,9 @@ fun ot_span_lift(span: OtSpan): [o,l:int] OtSpanAt(o,l)
    missing, one below floor, negative (a 32-bit offset outside the domain) or at/after the end
    invalid (both with the empty span). *)
 fun ot_child_n{n,o,l:nat | o + l <= n}{r,f:int}(parent: OtSpanAt(o,l),relative: int(r),floor: int(f)): OtChildOf(n)
+(* The same child for an offset and floor a parse computes at run time (a field of a record it walks):
+   the comparisons are ot_child_n's, the offset is a number of the font, not a static fact. *)
+fun ot_child_dyn{n,o,l:nat | o + l <= n}(parent: OtSpanAt(o,l),relative: int,floor: int): OtChildOf(n)
 fun ot_midpoint{lo,hi:nat | lo < hi}(lo: int(lo),hi: int(hi)): [m:nat | lo <= m; m < hi] int(m)
 (* A word at an offset that is not a static fact of the span (a row of a stride the font fixes, a
    field of a record the caller walks): one comparison against the span, and the caller rejects
