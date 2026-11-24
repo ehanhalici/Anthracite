@@ -1,8 +1,11 @@
 staload "mem.sats"
 staload "foundation/int_kinds.sats"
 
+(* The bytes of a file as the reader in src/os (and src/ingress) delivers them,
+   or the reader's error code. The parsers of this module and its users take
+   this value: they never open a file themselves. *)
 datavtype TextFileResult = TextFile of Buf | TextFileError of int
-fun text_file_read(path: string): TextFileResult
+fun text_file_free(r: TextFileResult): void
 (* The first position at or after p that is not blank (space, tab, CR), within endpos. A position that is
    negative or past endpos is rejected visibly and returned unchanged, and ~40 callers feed it from
    their own unindexed int positions, so the result stays a ByteOffset instead of a natural. *)

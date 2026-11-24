@@ -1,3 +1,4 @@
+staload "data_text/source/text_source.sats"
 staload "mem.sats"
 datatype BracketKind = NoBracket | OpenBracket | CloseBracket
 typedef BracketInfo = @{kind=BracketKind, paired=int}
@@ -7,7 +8,7 @@ datavtype BidiBrackets = {c,n:nat | 12*n <= c} BidiBrackets of (BufN(c), int(n))
 datatype BracketFailure = BracketIo | BracketData
 typedef BracketError = @{failure=BracketFailure,code=int}
 datavtype BracketLoad = BracketsLoaded of BidiBrackets | BracketsRejected of BracketError
-fun bidi_brackets_load(path: string): BracketLoad
+fun bidi_brackets_load(input: TextFileResult): BracketLoad
 fun bidi_brackets_parse(source: !Buf): BracketLoad
 (* Slot of cp in the sorted table, ~1 when absent; a found slot is below the row count. *)
 fun bidi_bracket_slot{c,n:nat | 12*n <= c}(rows: !BufN(c), count: int(n), cp: int): [i:int | ~1 <= i; i < n] int(i)

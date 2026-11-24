@@ -67,6 +67,7 @@ implement app_free(a) = let
   val () = free_font_bufs(s.fpaths, s.fnames, s.fmeta, s.font_path)
   val () = tab_hist_free(s.tab_hists)
   val () = buf_free(s.keymap)
+  val () = buf_free(s.notice)
 in
   free_app_state(s.vault, ts2, s.cache, s.closed, s.vpaths, s.vnames, s.vmeta, s.tab_pane, s.open_dirs)
 end

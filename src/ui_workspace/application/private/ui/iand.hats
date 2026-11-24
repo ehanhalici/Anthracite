@@ -45,7 +45,8 @@ vtypedef App_record = @{
   settings_open= Toggle, settings_tab= SettingsTab, settings_scroll= int,
   menu_var= MenuVariant, menu_sub= SubmenuL1,
   menu_sub_x= int, menu_sub_y= int, menu_sub_w= int,
-  menu_tree_idx= int, paste_plain= Toggle
+  menu_tree_idx= int, paste_plain= Toggle,
+  notice= Buf (* one line shown until the next key or click: a refused note (note_open.hats) *)
 }
 datavtype App_ = APP of App_record
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)

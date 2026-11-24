@@ -91,7 +91,7 @@ in if not(header_valid(raw,domain)) then reject_map(buf_index_close(raw),@{failu
         val () = println!("event=unicode_property status=rejected reason=negative_range_count")
       in reject_map(buf_index_close(raw),@{failure=PropertyHeader(),code=0}) end end end
 
-implement property_load(path,domain) = case+ text_file_read(path) of
+implement property_load(input,domain) = case+ input of
   | ~TextFileError(code) => PropertyRejected(@{failure=PropertyIo(),code=code})
   | ~TextFile(b) => property_parse(b,domain)
 

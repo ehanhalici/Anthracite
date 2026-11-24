@@ -21,7 +21,7 @@ fun run(map: !PropertyMap(3)): Nat = let
   val ()=println!("event=arabic_join_conformance mask_errors=",masks," example_errors=",examples,
     " boundary_errors=",boundaries," rule_errors=",rules," stress_errors=",stress)
 in masks+examples+boundaries+rules+stress end
-fun load(path: string): Nat = case+ property_load(path,JoiningProperty()) of
+fun load(path: string): Nat = case+ property_load(text_file_read(path),JoiningProperty()) of
   | ~PropertyRejected(e) => 1 | ~PropertyLoaded(map) => let
     val errors: Nat =run(map) val ()=property_dispose(map)
   in errors end

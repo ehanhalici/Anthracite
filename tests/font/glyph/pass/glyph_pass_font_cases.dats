@@ -4,6 +4,7 @@
 #include "common.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
+staload "os/fs.sats"
 staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -76,7 +77,7 @@ fun face(f: !SfntFace,font: SingleTestFont): Nat = let val+ SfntFace(b,info)=f i
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(metadata) => let
     val errors=table(b,info,metadata,font) val ()=glyph_metadata_dispose(metadata)
   in errors end end
-implement pass_test_font(path,font) = case+ sfnt_open(path) of
+implement pass_test_font(path,font) = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors=face(f,font) val ()=sfnt_dispose(f)
   in errors end

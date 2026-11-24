@@ -4,6 +4,7 @@
 #include "common.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
+staload "os/fs.sats"
 staload "airlock.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/unicode_db.sats"

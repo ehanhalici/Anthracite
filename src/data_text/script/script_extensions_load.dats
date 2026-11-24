@@ -24,7 +24,7 @@ fun sized{c:nat}(b: BufN(c)): ScriptExtensionsRead =
     | (~None_vt(),~Some_vt(_)) => rejected(b,PropertyHeader()) end
 implement script_extensions_parse(b) = let val [c:int] t=buf_index_open(b)
 in if not(header(t)) then rejected(t,PropertyHeader()) else sized(t) end
-implement script_extensions_load(path) = case+ text_file_read(path) of
+implement script_extensions_load(input) = case+ input of
   | ~TextFileError(code) => ScriptExtensionsRejected(@{failure=PropertyIo(),code=code})
   | ~TextFile(b) => script_extensions_parse(b)
 implement script_extensions_dispose(extensions) = let val+ ~ScriptExtensions(b,count,total)=extensions

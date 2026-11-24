@@ -47,22 +47,15 @@ fun click_go(f: !Font, r: !Rend, ts: Tabs, idx: int, x: int, y: int, ox: int, oy
 fun wiki_go(ts: Tabs, idx: int, vault: !Buf, go: Toggle, kept: &ClosedDocs >> _): Tabs =
   if is_on(go) then wiki_open(ts, idx, vault, 0, kept) else ts
 
-fun read_all(path: !Buf, dst: &Buf >> _): void = let
-  val p = buffer_c_string(path)
-  val sz = fs_size(p)
-in
-  if sz <= 0 orelse sz > 8000000 then buffer_preserve(dst)
-  else let
-    val fd = fs_open_read(p)
-    val () = buffer_clear(dst)
-    val () = buf_ensure(dst, iadd(sz, 1))
-    val n = read_available_file_bytes(dst, fd, sz)
-    val () = if fd >= 0 then fs_close(fd) else ()
-    val fitted = buf_set_len_checked(dst, if igt(n, 0) then n else 0)
-  in
-    if fitted then () else println!("event=read_all status=failed reason=length_outside_capacity")
-  end
-end
+(* The whole file replaces dst; a missing, empty or unreadable file (or one above 8 MB) leaves dst as it was. *)
+fun read_all(pf: !Ingress | path: !Buf, dst: &Buf >> _): void =
+  case+ ingress_read_file(pf | buffer_c_string(path), 8000000) of
+  | ~FileMissing() => buffer_preserve(dst)
+  | ~FileRejected(e) => let val () = ingress_reject("clip_image", e, "clipboard_unchanged") in buffer_preserve(dst) end
+  | ~FileBytes(b) => if igt(buf_len(b), 0) then let
+      val old = dst val () = dst := b
+    in buf_free(old) end
+    else let val () = buf_free(b) in buffer_preserve(dst) end
 
 fun fill_node_path{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, vault: !Buf, dst: &Buf >> _): void = let
   var rel = buf_make(FILL_NODE_PATH_REL_INITIAL_BYTES)
@@ -75,25 +68,25 @@ in
   buf_free(full)
 end
 
-fun copy_node_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, vault: !Buf, clip: &Buf >> _): void = let
+fun copy_node_here{nD1,tD1:nat}(pf: !Ingress | doc: !DocOf(nD1, tD1), ni: int, vault: !Buf, clip: &Buf >> _): void = let
   var shown = buf_make(COPY_NODE_HERE_SHOWN_INITIAL_BYTES)
   val () = fill_node_path(doc, ni, vault, shown)
-  val () = read_all(shown, clip)
+  val () = read_all(pf | shown, clip)
 in
   buf_free(shown)
 end
 
-fun copy_node_file_walk{n:nat} .<n>. (ts: !TabList(n), idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void =
+fun copy_node_file_walk{n:nat} .<n>. (pf: !Ingress | ts: !TabList(n), idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void =
   case+ ts of
   | TNil() => buffer_preserve(clip)
   | TCons(doc, _, _, _, rest) =>
-    if ieq(i, idx) then copy_node_here(doc, ni, vault, clip)
-    else copy_node_file_walk(rest, idx, ni, vault, clip, iadd(i, 1))
+    if ieq(i, idx) then copy_node_here(pf | doc, ni, vault, clip)
+    else copy_node_file_walk(pf | rest, idx, ni, vault, clip, iadd(i, 1))
 
-fun copy_node_file(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void = copy_node_file_walk(ts, idx, ni, vault, clip, i)
+fun copy_node_file(pf: !Ingress | ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, i: int): void = copy_node_file_walk(pf | ts, idx, ni, vault, clip, i)
 
-fun clip_image(ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, go: Toggle): void =
-  if is_on(go) then copy_node_file(ts, idx, ni, vault, clip, 0) else buffer_preserve(clip)
+fun clip_image(pf: !Ingress | ts: !Tabs, idx: int, ni: int, vault: !Buf, clip: &Buf >> _, go: Toggle): void =
+  if is_on(go) then copy_node_file(pf | ts, idx, ni, vault, clip, 0) else buffer_preserve(clip)
 
 fun erase_span(doc: &Doc >> Doc, a: int, b: int): void = let
   val () = doc_set_caret_move(doc, a)

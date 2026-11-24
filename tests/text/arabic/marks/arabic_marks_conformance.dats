@@ -1,5 +1,6 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
-fun modifier(data: !NormalizationData): int = case+ property_load(c_argv(2),ModifierMarkProperty()) of
+staload "os/fs.sats"
+fun modifier(data: !NormalizationData): int = case+ property_load(text_file_read(c_argv(2)),ModifierMarkProperty()) of
   | ~PropertyRejected(e) => 1 | ~PropertyLoaded(mcm) => let
     val cases=marks_test_cases(data,mcm) and stress=marks_test_stress(data,mcm)
     val properties=marks_test_properties(mcm)
@@ -7,7 +8,7 @@ fun modifier(data: !NormalizationData): int = case+ property_load(c_argv(2),Modi
     val ()=println!("event=arabic_marks cases_errors=",cases," stress_errors=",stress)
     val ()=property_dispose(mcm)
   in cases+stress+properties end
-fun data(): int = case+ normalization_load(c_argv(1)) of | ~NormalizationRejected(e) => 1
+fun data(): int = case+ normalization_load(text_file_read(c_argv(1))) of | ~NormalizationRejected(e) => 1
   | ~NormalizationLoaded(n) => let val errors=modifier(n) val ()=normalization_dispose(n) in errors end
 fun owned(before: int): int = if ieq(before,mem_live()) then 0 else 1
 fun cases(): int = if ieq(c_argc(),3) then data() else 1

@@ -21,7 +21,7 @@ fun run_loaded(data: !NormalizationData): int = let
   val () = print_string(" dense_errors=") val () = print_int(dense) val () = print_newline()
 in iadd(dense,iadd(source,iadd(provenance,iadd(blob,if balanced then 0 else 1)))) end
 
-fun run(): int = case+ normalization_load(c_argv(1)) of
+fun run(): int = case+ normalization_load(text_file_read(c_argv(1))) of
   | ~NormalizationRejected(error) => 1
   | ~NormalizationLoaded(data) => let
       val errors = run_loaded(data)

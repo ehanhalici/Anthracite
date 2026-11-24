@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "data_text/source/text_source.sats"
 
 (* Static TrueType faces; a variable face (fvar) is read at its default instance, its
    variation tables ignored. Parsing owns no GPU resources and never rewrites
@@ -61,9 +62,10 @@ fun sfnt_contains(span: SfntSpan, offset: int, size: int): bool
 fun sfnt_table_code(table: SfntTable): [c:nat] int(c)
 fun sfnt_table(b: !Buf, count: int, table: SfntTable): SfntOptional
 fun sfnt_parse(b: &Buf): SfntParsed
-fun sfnt_open(path: string): SfntLoaded
 (* Takes ownership of the whole file image; the face owns it on success. *)
 fun sfnt_open_buffer(b: Buf): SfntLoaded
+(* The face of a file as the reader delivered it (src/os text_file_read): a reader error is SfntIo. *)
+fun sfnt_open_read(input: TextFileResult): SfntLoaded
 fun sfnt_dispose(face: SfntFace): void
 fun sfnt_info(face: !SfntFace): SfntInfo
 (* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar; a negative id read

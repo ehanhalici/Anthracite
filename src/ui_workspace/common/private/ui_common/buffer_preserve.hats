@@ -1,4 +1,3 @@
-staload "os/fs_buf.sats"
 staload "data_font/text/font_text_draw.sats"
 implement buffer_preserve(b) = ()
 implement buffer_clear(b) = buf_clear(b)
@@ -106,19 +105,13 @@ in
   orelse (ieq(b0, 66) andalso ieq(b1, 77))
 end
 
-fun sniff_image(path: string): bool = let
-  val fd = fs_open_read(path)
-in
-  if fd < 0 then false
-  else let
-    val h = buf_make(8)
-    val n = fs_read_buf(fd, h, 4)
-    val () = fs_close(fd)
-    val fitted = buf_set_len_checked(h, if igt(n, 0) then n else 0)
-    val ok = fitted andalso ieq(n, 4) andalso image_signature(h)
-    val () = buf_free(h)
-  in ok end
-end
+fun sniff_image(path: string): bool =
+  case+ text_file_read_head(path, 4) of
+  | ~TextFileError(code) => false
+  | ~TextFile(h) => let
+      val ok = ieq(buf_len(h), 4) andalso image_signature(h)
+      val () = buf_free(h)
+    in ok end
 
 implement is_image_file(b) =
   if is_image_path(b) then true

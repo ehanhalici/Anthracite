@@ -1,4 +1,3 @@
-staload "os/fs_buf.sats"
 fun doc_buf_push_range_m{nD1,tD1:nat} {i:nat}{e:int | i <= e; e <= tD1} .<e - i>. (d: !DocOf(nD1, tD1), i: int(i), e: int(e), dst: &Buf >> _): void =
   if i < e then let
     val () = buf_push(dst, doc_byte_at(d, i))
@@ -80,41 +79,18 @@ in
   if si <= sn then count_nl_m(b, capn, si, sn, k) else k
 end
 
-(* Bytes read into b: 0 after a rejected descriptor or a failed read, both logged. *)
-implement read_available_file_bytes(b, fd, sz) =
-  if fd < 0 then let
-    val () = println! ("event=file_read status=rejected reason=bad_descriptor fd=", fd)
-  in 0 end
-  else let
-    val n = airlock_int(fs_read_buf(fd, b, sz))
-  in
-    if n >= 0 then n
-    else let val () = println! ("event=file_read status=failed reason=read_error fd=", fd) in 0 end
-  end
-
-fun file_lines(path: !Buf, capn: int): int = let
-  val p = buffer_c_string(path)
-  val sz = fs_size(p)
-in
-  if sz <= 0 orelse sz > 50000000 then 0
-  else let
-    val fd = fs_open_read(p)
-    var b: Buf = buf_make(iadd(sz, 1))
-    val n = read_available_file_bytes(b, fd, sz)
-    val () = if fd >= 0 then fs_close(fd) else ()
-    val fitted = buf_set_len_checked(b, if igt(n, 0) then n else 0)
-    val k = if fitted then count_nl(b, capn, 0, 1)
-      else let val () = println!("event=file_lines status=failed reason=length_outside_capacity") in 0 end
-    val () = buf_free(b)
-  in
-    k
-  end
-end
+fun file_lines(path: !Buf, capn: int): int =
+  case+ text_file_read_max(buffer_c_string(path), 50000000) of
+  | ~TextFileError(code) => 0
+  | ~TextFile(b) => let
+      val k = if igt(buf_len(b), 0) then count_nl(b, capn, 0, 1) else 0
+      val () = buf_free(b)
+    in k end
 
 fun load_tex(path: !Buf, r: !Rend, w: &int >> _, h: &int >> _): uint = let
   val im = img_open()
   val p = buffer_c_string(path)
-  val ok = img_load(im, p)
+  val ok = img_load(im, p, text_file_read_max(p, IMAGE_MAX_FILE_BYTES))
   (* a failed load is logged by img_load; an upload that yields no texture is logged here *)
   val uploaded = if ieq(ok, 1) then img_upload(im, r) else 0u
   val tex = if ieq(ok, 1) andalso not(texture_is_valid(uploaded)) then let

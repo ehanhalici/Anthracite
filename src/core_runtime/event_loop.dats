@@ -5,6 +5,7 @@
 
 staload "airlock.sats"
 staload "mem.sats"
+staload "ingress/ingress.sats"
 staload "flag.sats"
 staload "core_platform/platform.sats"
 staload "core_platform/x11.sats"
@@ -23,7 +24,7 @@ fun damage(a: !App, k: Ev, ev: &event): Repaint =
     if app_motion_changes(a, ev) then RepaintNeeded() else RepaintClean()
   else event_repaint(k)
 
-fun dispatch(p: !Plat,a: !App,f: !Font,r: !Rend,ev: &event): Repaint = let
+fun dispatch(pf: !Ingress | p: !Plat,a: !App,f: !Font,r: !Rend,ev: &event): Repaint = let
   var w: int = 0
   var h: int = 0
   val ()=platform_dimensions(p,w,h)
@@ -32,10 +33,10 @@ fun dispatch(p: !Plat,a: !App,f: !Font,r: !Rend,ev: &event): Repaint = let
   val ()=if is_ev(k,EvKey) then plat_ensure_im(p) else ()
   val ()=if is_ev(k,EvClose) then plat_stop(p) else ()
   val ()=if is_ev(k,EvResize) then plat_set_wh(p,ev_w(ev),ev_h(ev)) else ()
-  val ()=app_event(a,p,f,r,ev,w,h)
+  val ()=app_event(pf | a,p,f,r,ev,w,h)
 in changed end
 
-fun drain_batch {batch:nat} .<batch>. (
+fun drain_batch {batch:nat} .<batch>. (pf: !Ingress | 
   batch_left: int(batch), p: !Plat, a: !App, f: !Font, r: !Rend, dirty: Repaint
 ): Repaint =
   if batch_left = 0 then dirty
@@ -46,16 +47,16 @@ fun drain_batch {batch:nat} .<batch>. (
     else let
       var ev: event
       val () = plat_next(p, ev)
-      val changed = dispatch(p, a, f, r, ev)
+      val changed = dispatch(pf | p, a, f, r, ev)
     in
       if is_off(plat_running(p)) then dirty
-      else drain_batch(batch_left - 1, p, a, f, r, repaint_merge(dirty, changed))
+      else drain_batch(pf | batch_left - 1, p, a, f, r, repaint_merge(dirty, changed))
     end
   end
 
-fun drain(p: !Plat, a: !App, f: !Font, r: !Rend): Repaint = let
+fun drain(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend): Repaint = let
   val t0 = performance_now_ns()
-  val dirty = drain_batch(EVENT_DRAIN_BATCH_LIMIT, p, a, f, r, RepaintClean())
+  val dirty = drain_batch(pf | EVENT_DRAIN_BATCH_LIMIT, p, a, f, r, RepaintClean())
   val () = performance_phase_end(PERF_PHASE_EVENT_DISPATCH, t0)
 in
   dirty
@@ -99,13 +100,13 @@ end
 (* The session loop runs until the window closes; it is the one place a frame
    budget would be wrong: 2^28 frames is days of input events (BUG-038). It is
    a tail call, so it compiles to a jump and uses no stack per frame. *)
-fun frame_loop(p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool): void =
+fun frame_loop(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool): void =
   if is_off(plat_running(p)) then ()
   else let
-    val dirty = drain(p, a, f, r)
+    val dirty = drain(pf | p, a, f, r)
   in
     if is_off(plat_running(p)) then ()
-    else frame_loop(p, a, f, r, frame_draw(p, a, f, r, loaded,dirty))
+    else frame_loop(pf | p, a, f, r, frame_draw(p, a, f, r, loaded,dirty))
   end
 
 fun first_frame(p: !Plat,a: !App,f: !Font,r: !Rend): void = let
@@ -113,8 +114,8 @@ fun first_frame(p: !Plat,a: !App,f: !Font,r: !Rend): void = let
   val ()=println!("event=workspace_frame status=presented")
 in wait_logged(p,if app_work_pending(a) then 0 else app_idle_wait(a)) end
 
-implement event_loop_run(p, a, f, r, loaded) = let val initial=drain(p,a,f,r)
+implement event_loop_run(pf | p, a, f, r, loaded) = let val initial=drain(pf | p,a,f,r)
 in if is_off(plat_running(p)) then () else let
   val ready=if loaded then loaded else workspace_font_start(f)
   val ()=first_frame(p,a,f,r)
-in frame_loop(p,a,f,r,ready) end end
+in frame_loop(pf | p,a,f,r,ready) end end

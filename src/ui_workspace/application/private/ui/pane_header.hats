@@ -630,16 +630,16 @@ in
   in ok end
 end
 
-fun nav_open_if_ok(ts: Tabs, idx: int, ok: bool, np: Buf, nsc: int, nc: int): Tabs =
+fun nav_open_if_ok(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: int, ok: bool, np: Buf, nsc: int, nc: int): Tabs =
   if ok then (
     if igt(buf_len(np), 0) then let
-      val ts2 = tabs_open_at(ts, idx, np)
+      val ts2 = app_open_note_at(pf | notice, ts, idx, np)
       val ts3 = tabs_set_scroll(ts2, idx, nsc)
     in tabs_set_caret(ts3, idx, nc) end
     else (buf_free(np); ts)
   ) else (buf_free(np); ts)
 
-fun tabs_nav_step(s: &App_record >> _, ts: Tabs, pane: int, dir: int): Tabs = let
+fun tabs_nav_step(pf: !Ingress | s: &App_record >> _, ts: Tabs, pane: int, dir: int): Tabs = let
   val idx = if ieq(pane, 1) andalso is_on(s.split) then s.righti else s.active
   var cp = buf_make(256)
   var np = buf_make(256)
@@ -651,12 +651,12 @@ fun tabs_nav_step(s: &App_record >> _, ts: Tabs, pane: int, dir: int): Tabs = le
   val ok = run_nav_step(s, idx, dir, cp, csc, cc, np, nsc, nc)
   val () = buf_free(cp)
 in
-  nav_open_if_ok(ts, idx, ok, np, nsc, nc)
+  nav_open_if_ok(pf | s.notice, ts, idx, ok, np, nsc, nc)
 end
 
-fun app_nav_step(s: &App_record >> _, pane: int, dir: int): void = let
+fun app_nav_step(pf: !Ingress | s: &App_record >> _, pane: int, dir: int): void = let
   val ts = s.tabs; val () = s.tabs := TNil()
-  val ts2 = tabs_nav_step(s, ts, pane, dir)
+  val ts2 = tabs_nav_step(pf | s, ts, pane, dir)
   val ph = s.tabs; val () = s.tabs := ts2; val () = tabs_free(ph)
 in
   save_app_session(s)
@@ -705,7 +705,7 @@ in
   buf_free(rel)
 end
 
-fun handle_pane_header_click(
+fun handle_pane_header_click(pf: !Ingress | 
   f: !Font, r: !Rend, s: &App_record >> _, ts: Tabs, pane: int, x: int, pane_ox: int, pw: int
 ): Tabs = let
   val () = s.focus := toggle_of(ieq(pane, 1))
@@ -717,8 +717,8 @@ fun handle_pane_header_click(
   val sbw = split_btn_w(s.hdr_h)
   val tab_idx = if ieq(pane, 1) andalso is_on(s.split) then s.righti else s.active
 in
-  if ige(x, bx) andalso ilt(x, iadd(bx, bw)) then tabs_nav_step(s, ts, pane, ~1)
-  else if ige(x, fx) andalso ilt(x, iadd(fx, bw)) then tabs_nav_step(s, ts, pane, 1)
+  if ige(x, bx) andalso ilt(x, iadd(bx, bw)) then tabs_nav_step(pf | s, ts, pane, ~1)
+  else if ige(x, fx) andalso ilt(x, iadd(fx, bw)) then tabs_nav_step(pf | s, ts, pane, 1)
   else if ige(x, sbx) andalso ilt(x, iadd(sbx, sbw)) then (toggle_split_pane(s); ts)
   else (handle_crumb_click(f, r, s, ts, pane_ox, pw, tab_idx, x); ts)
 end

@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "os/fs_buf.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "airlock.sats"
 staload "data_text/unicode/property_writer.sats"
@@ -35,21 +34,19 @@ fun header{kind:int}(output: &Buf >> _, domain: PropertyDomain(kind), count: int
   val () = bufn_set32(output,3,count)
 in buf_unindex_var(output) end
 
-fun write_rows{kind:int}{d:nat | 4*1114112 <= d}(domain: PropertyDomain(kind), dense: !BufN(d), path: string): bool = let
+fun encode_rows{kind:int}{d:nat | 4*1114112 <= d}(domain: PropertyDomain(kind), dense: !BufN(d)): Buf = let
   var output = buf_make(WORD16_MODULUS)
   val [c:int] count = compress(UNICODE_MAX_SCALAR,dense,1,0,bufn_get32(dense,0),output,0)
   val () = header(output,domain,count)
   val size = 16 + 12*count
   val () = buf_extend(output,size)
-  val written = fs_write_buf(path,output,size)
-  val () = buf_free(output)
-in ieq(written,1) end
+in output end
 
-fun write_dense{kind:int}{d:nat}(domain: PropertyDomain(kind), dense: !BufN(d), path: string): bool =
-  if bufn_capacity(dense) >= 4*1114112 then write_rows(domain,dense,path) else false
+fun encode_dense{kind:int}{d:nat}(domain: PropertyDomain(kind), dense: !BufN(d)): Option_vt(Buf) =
+  if bufn_capacity(dense) >= 4*1114112 then Some_vt(encode_rows(domain,dense)) else None_vt()
 
-implement property_write(domain,dense,path) = let
+implement property_encode(domain,dense) = let
   val () = buf_index_var(dense)
-  val ok = write_dense(domain,dense,path)
+  val bytes = encode_dense(domain,dense)
   val () = buf_unindex_var(dense)
-in ok end
+in bytes end

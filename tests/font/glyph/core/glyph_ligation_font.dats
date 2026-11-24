@@ -4,6 +4,7 @@
 #include "common.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
+staload "os/fs.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -63,7 +64,7 @@ fun checked(b: !Buf,info: SfntInfo,h: OtLayoutInfo,s: string): Nat = case+ glyph
 fun face(f: !SfntFace,s: string): Nat = let val+ SfntFace(b,info)=f in case+ sfnt_table(b,info.tables,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(span) => case+ ot_layout_header_parse(b,span) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) => checked(b,info,h,s) end
-fun font(path: string,s: string): Nat = case+ sfnt_open(path) of | ~RejectedSfnt(e) => 1
+fun font(path: string,s: string): Nat = case+ sfnt_open_read(text_file_read(path)) of | ~RejectedSfnt(e) => 1
   | ~LoadedSfnt(f) => let val errors=face(f,s) val ()=sfnt_dispose(f) in errors end
 implement ligation_test_fonts(latin,arabic) = 
   font(latin,"0003 0006 0CB6 0002 0C9A 0C49 0007 0CB4 0002 0C9A 0C43 0008 0BE3 0002 0049 004F")

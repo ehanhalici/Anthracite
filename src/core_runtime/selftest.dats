@@ -4,6 +4,7 @@
 #include "common.hats"
 
 staload "mem.sats"
+staload "ingress/ingress.sats"
 staload "airlock.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "os/fs.sats"
@@ -28,11 +29,11 @@ macdef SELFTEST_TITLE_X = 24
 macdef SELFTEST_TITLE_Y = 48
 macdef SELFTEST_TITLE = "Anthracite"
 
-fun run_core_fixture_tests(r: !Rend, root: string): int = let
+fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string): int = let
   val font_result = font_selftest(r)
   val doc_result = doc_selftest(root)
-  val image_result = img_selftest(root)
-  val app_result = app_selftest(r, root)
+  val image_result = img_selftest()
+  val app_result = app_selftest(pf | r, root)
   val () = println! ("font_selftest=", font_result)
   val () = println! ("doc_selftest=", doc_result)
   val () = println! ("img_selftest=", image_result)
@@ -42,10 +43,10 @@ in
   ok
 end
 
-fun run_core_selftests(r: !Rend): int = let
+fun run_core_selftests(pf: !Ingress | r: !Rend): int = let
   var root: Buf = buf_make(1)
   val opened = selftest_fixture_open(root)
-  val ok = if opened then run_core_fixture_tests(r, buf_cstr(root)) else 0
+  val ok = if opened then run_core_fixture_tests(pf | r, buf_cstr(root)) else 0
   val () = buf_free(root)
 in ok end
 
@@ -162,12 +163,12 @@ in
   ok
 end
 
-implement runtime_selftest(p, r, started_at) = let
+implement runtime_selftest(pf | p, r, started_at) = let
   val f = font_open()
   val _ = workspace_font_start(f)
   val () = draw_self_frame(p, r, f)
   val elapsed = anth_ms(started_at, mono_ns())
-  val core_ok = run_core_selftests(r)
+  val core_ok = run_core_selftests(pf | r)
   val clip_result = clipboard_selftest(p)
   val waited = self_poll_ms(p)
   val rss = rss_kb()

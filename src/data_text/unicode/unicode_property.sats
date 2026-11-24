@@ -1,3 +1,4 @@
+staload "data_text/source/text_source.sats"
 staload "mem.sats"
 
 datatype PropertyDomain(int) =
@@ -26,7 +27,7 @@ fun property_domain_code{kind:int}(domain: PropertyDomain(kind)): int(kind)
 (* The largest value a table of this domain may hold. *)
 fun property_domain_max{kind:int}(domain: PropertyDomain(kind)): [m:nat] int(m)
 fun property_serialized_value_valid{kind:int}(domain: PropertyDomain(kind),value: int): bool
-fun property_load{kind:int}(path: string, domain: PropertyDomain(kind)): PropertyLoad(kind)
+fun property_load{kind:int}(input: TextFileResult, domain: PropertyDomain(kind)): PropertyLoad(kind)
 fun property_parse{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): PropertyLoad(kind)
 (* The stored value of cp (0 for a scalar in no range); a negative stored word is logged and read as 0,
    the loader having rejected it. *)

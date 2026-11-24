@@ -79,12 +79,12 @@ fun embedded_key_command(s: &App_record >> _,p: !Plat,cmd: Cmd): Cmd =
   else if cache_embed_selection_active(s.cache) andalso (is_modifying_cmd(cmd) orelse is_cmd(cmd,CMD_TEXT_INPUT)) then CMD_NONE
   else let val ()=if not(is_cmd(cmd,CMD_NONE)) then cache_clear_embed_selection(s.cache) else () in cmd end
 
-fun apply_nav_history_cmd(s: &App_record >> _, cmd: Cmd, ts: Tabs): Tabs =
-  if is_cmd(cmd, CMD_NAV_BACK) then tabs_nav_step(s, ts, if is_on(s.focus) then 1 else 0, ~1)
-  else if is_cmd(cmd, CMD_NAV_FORWARD) then tabs_nav_step(s, ts, if is_on(s.focus) then 1 else 0, 1)
+fun apply_nav_history_cmd(pf: !Ingress | s: &App_record >> _, cmd: Cmd, ts: Tabs): Tabs =
+  if is_cmd(cmd, CMD_NAV_BACK) then tabs_nav_step(pf | s, ts, if is_on(s.focus) then 1 else 0, ~1)
+  else if is_cmd(cmd, CMD_NAV_FORWARD) then tabs_nav_step(pf | s, ts, if is_on(s.focus) then 1 else 0, 1)
   else ts
 
-fun key_tabs_step(s: &App_record >> _, p: !Plat,f: !Font,r: !Rend, ev: &event, requested: Cmd, hit_go: Toggle, qr: EditResult): void = let
+fun key_tabs_step(pf: !Ingress | s: &App_record >> _, p: !Plat,f: !Font,r: !Rend, ev: &event, requested: Cmd, hit_go: Toggle, qr: EditResult): void = let
   val cmd=embedded_key_command(s,p,requested)
   val ()=font_set_px(f,s.doc_fontpx)
   val ts0 = s.tabs
@@ -93,7 +93,7 @@ fun key_tabs_step(s: &App_record >> _, p: !Plat,f: !Font,r: !Rend, ev: &event, r
   val idx = pane_of(s.focus, s.active, s.righti)
   val edit_idx = if is_on(s.split) andalso ieq(s.cursor_pane, 1) then s.righti else s.active
   val ts_tab = apply_tab_cmd(ts, cmd, idx, s.closed)
-  var ts_inter: Tabs = apply_nav_history_cmd(s, cmd, ts_tab)
+  var ts_inter: Tabs = apply_nav_history_cmd(pf | s, cmd, ts_tab)
   val () = handle_tab_nav_cmd(s, cmd, ts_inter)
   val doc_cmd = if is_on(s.editor_focused) then cmd else CMD_NONE
   val (ts_source,source_cmd)=tabs_source_edit(f,ts_inter,edit_idx,doc_cmd,s.scratch)
@@ -105,20 +105,20 @@ fun key_tabs_step(s: &App_record >> _, p: !Plat,f: !Font,r: !Rend, ev: &event, r
 in
 end
 
-fun key_editor_step(s: &App_record >> _, p: !Plat, f: !Font,r: !Rend, ev: &event): void = let
+fun key_editor_step(pf: !Ingress | s: &App_record >> _, p: !Plat, f: !Font,r: !Rend, ev: &event): void = let
   val act = is_prompt_none(s.prompt) andalso is_off(s.qfocus)
   val pr = if not(is_prompt_none(s.prompt)) then edit_line(s.promptb, ev, s.scratch) else EditNone
   val qr = if is_on(s.qfocus) andalso is_prompt_none(s.prompt) then edit_line(s.query, ev, s.scratch) else EditNone
   val () = search_query_edit(s, qr)
   val hit_go = is_on(s.qfocus) andalso is_edit_submit(qr) andalso igt(s.hn, 0)
   val () = if hit_go then search_hit_focus(s) else ()
-  val () = handle_prompt_submission(s, pr)
+  val () = handle_prompt_submission(pf | s, pr)
   val cmd = key_code_mapped(s, ev, toggle_of(act))
   val () = if is_cmd(cmd, CMD_ESCAPE) then app_fsm_step(s, ActEscape())
            else if is_modifying_cmd(cmd) orelse is_cmd(cmd, CMD_TEXT_INPUT) then app_fsm_step(s, ActTypeKey())
            else ()
   val () = handle_sidebar_shortcut_cmd(s, cmd, ev)
-  val () = key_tabs_step(s, p,f,r, ev, cmd, toggle_of(hit_go), qr)
+  val () = key_tabs_step(pf | s, p,f,r, ev, cmd, toggle_of(hit_go), qr)
   val () = if is_cmd(cmd, CMD_SAVE) then let
       val () = (s.treedirty := On; s.search_catalog_ready := false)
       val () = save_app_session(s)
@@ -127,15 +127,15 @@ fun key_editor_step(s: &App_record >> _, p: !Plat, f: !Font,r: !Rend, ev: &event
 in
 end
 
-fun on_key(a: !App, p: !Plat, f: !Font,r: !Rend, ev: &event): void =
+fun on_key(pf: !Ingress | a: !App, p: !Plat, f: !Font,r: !Rend, ev: &event): void =
   case+ a of
   | @APP(s) =>
       if is_on(s.vault_select) then let
-        val () = handle_vault_select_key(s, ev)
+        val () = handle_vault_select_key(pf | s, ev)
       in
         fold@(a)
       end else let
-        val () = key_editor_step(s, p, f,r, ev)
+        val () = key_editor_step(pf | s, p, f,r, ev)
       in
         fold@(a)
       end
@@ -155,9 +155,9 @@ fun select_vault_row(s: &App_record >> _, vi: int): void =
     | ~None_vt() => ()
   ) else ()
 
-fun vault_open_from_prompt(s: &App_record >> _): void = let
+fun vault_open_from_prompt(pf: !Ingress | s: &App_record >> _): void = let
   val target = buffer_c_string(s.promptb)
-  val () = ensure_dir_report(target)
+  val () = ensure_dir_report(pf | target)
 in
   switch_to_vault(s, target)
 end

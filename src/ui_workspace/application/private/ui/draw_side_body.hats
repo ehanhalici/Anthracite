@@ -271,9 +271,9 @@ fun font_load_report(f: !Font, path: string): void =
   if font_use_file(f, path) then () else report_failure("font_load", path)
 
 (* Klasor zaten varsa basarilidir; mkdir hatasi yalnizca klasor yoksa raporlanir. *)
-fun ensure_dir_report(path: string): void =
-  if path_is_dir(path) then ()
-  else if ieq(fs_mkdir(path), 0) then ()
+fun ensure_dir_report(pf: !Ingress | path: string): void =
+  if ingress_is_dir(pf | path) then ()
+  else if ingress_mkdir(pf | path) then ()
   else report_failure("vault_dir_create", path)
 
 fun same_loaded_font(cur: !Buf, target: !Buf): bool = let

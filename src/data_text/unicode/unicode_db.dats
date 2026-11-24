@@ -81,8 +81,8 @@ in
   else rejected(b)
 end
 
-implement unicode_load(path) =
-  case+ text_file_read(path) of
+implement unicode_load(input) =
+  case+ input of
   | ~TextFile(b) => accept_database(b)
   | ~TextFileError(code) => UnicodeDataError()
 

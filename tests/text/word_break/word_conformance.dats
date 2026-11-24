@@ -86,7 +86,7 @@ fun check_file(map: !PropertyMap(1), db: !UnicodeDb, path: string): test_summary
       val () = buf_free(source)
     in summary end
 
-fun with_graphemes(map: !PropertyMap(1)): Nat = case+ unicode_load(c_argv(2)) of
+fun with_graphemes(map: !PropertyMap(1)): Nat = case+ unicode_load(text_file_read(c_argv(2))) of
   | ~UnicodeDataError() => 1
   | ~UnicodeLoaded(db) => let
       val summary = check_file(map,db,c_argv(3))
@@ -94,7 +94,7 @@ fun with_graphemes(map: !PropertyMap(1)): Nat = case+ unicode_load(c_argv(2)) of
       val () = println!("event=word_conformance cases=",summary.cases," errors=",summary.errors)
     in summary.errors+test_miss(ieq(summary.cases,1944)) end
 
-fun run(): Nat = case+ property_load(c_argv(1),WordProperty()) of
+fun run(): Nat = case+ property_load(text_file_read(c_argv(1)),WordProperty()) of
   | ~PropertyRejected(error) => 1
   | ~PropertyLoaded(map) => let val errors = with_graphemes(map) val () = property_dispose(map) in errors end
 

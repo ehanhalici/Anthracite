@@ -77,7 +77,7 @@ fun test_file(brackets: !BidiBrackets): int = case+ text_file_read(c_argv(2)) of
       val () = println!("event=bidi_class_conformance cases=",state.scores.cases," errors=",state.scores.errors)
     in iadd(state.scores.errors,if ieq(state.scores.cases,770241) then 0 else 1) end
 
-fun run(): int = case+ bidi_brackets_load(c_argv(1)) of
+fun run(): int = case+ bidi_brackets_load(text_file_read(c_argv(1))) of
   | ~BracketsRejected(error) => 1
   | ~BracketsLoaded(brackets) => let
       val errors = test_file(brackets)

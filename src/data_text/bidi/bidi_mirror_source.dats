@@ -70,7 +70,7 @@ implement bidi_mirrors_parse(source) = case+ nat_ix(buf_len(source)) of
       val [k:int] output = alloc(8*len)
     in parsed(len,source,output) end
 
-implement bidi_mirrors_load(path) = case+ text_file_read(path) of
+implement bidi_mirrors_load(input) = case+ input of
   | ~TextFileError(code) => MirrorsRejected(@{failure=MirrorIo(),code=code})
   | ~TextFile(source) => let
       val result = bidi_mirrors_parse(source)

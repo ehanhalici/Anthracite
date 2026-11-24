@@ -48,13 +48,13 @@ fun substitution_tests(): int = let
   val ()=println!("event=glyph_substitution_engine encoding_errors=",encodings," mutation_errors=",mutations,
     " rollback_errors=",rollback," priority_errors=",priority," stress_errors=",stress," stage_errors=",stage)
 in encodings+mutations+rollback+priority+stress+stage+schedule end
-fun unicode_test_ignored(category: !PropertyMap(6)): int = case+ property_load(c_argv(6),IgnorableProperty()) of
+fun unicode_test_ignored(category: !PropertyMap(6)): int = case+ property_load(text_file_read(c_argv(6)),IgnorableProperty()) of
   | ~PropertyRejected(e) => 1 | ~PropertyLoaded(ignored) => let
     val properties=unicode_glyph_test_properties(category,ignored) and substitutions=unicode_glyph_test_substitution(category,ignored)
     val ()=property_dispose(ignored)
     val ()=println!("event=glyph_unicode properties_errors=",properties," substitution_errors=",substitutions)
   in properties+substitutions end
-fun unicode_tests(): int = if not(ieq(c_argc(),7)) then 0 else case+ property_load(c_argv(5),CategoryProperty()) of
+fun unicode_tests(): int = if not(ieq(c_argc(),7)) then 0 else case+ property_load(text_file_read(c_argv(5)),CategoryProperty()) of
   | ~PropertyRejected(e) => 1 | ~PropertyLoaded(category) => let
     val errors=unicode_test_ignored(category) val ()=property_dispose(category) in errors end
 fun synthetic(): PassCounts = let

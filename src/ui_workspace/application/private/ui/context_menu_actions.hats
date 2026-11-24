@@ -80,14 +80,14 @@ fun exec_copy(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
   val () = (plat_own(p, false); plat_own(p, true))
 in ts end
 
-fun exec_clip_action(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int, act: ClipAction): Tabs =
+fun exec_clip_action(pf: !Ingress | s: &App_record >> _, p: !Plat, ts: Tabs, idx: int, act: ClipAction): Tabs =
   case+ act of
   | ClipCut() => exec_cut(s, p, ts, idx)
   | ClipCopy() => exec_copy(s, p, ts, idx)
   | ClipPaste() => (s.paste_plain := Off; s.paste := On; plat_paste(p, false); ts)
   | ClipPastePlain() => (s.paste_plain := On; s.paste := On; plat_paste(p, false); ts)
   | ClipSelectAll() => tabs_cmd(ts, idx, CMD_SELECT_ALL)
-  | ClipImgCopy() => (clip_image(ts, idx, s.hiti, s.vault, s.clip, On); plat_own(p, false); plat_own(p, true); ts)
+  | ClipImgCopy() => (clip_image(pf | ts, idx, s.hiti, s.vault, s.clip, On); plat_own(p, false); plat_own(p, true); ts)
   | ClipImgReveal() => (s.side := SideFiles; ts)
   | ClipImgRemove() => del_go(ts, idx, s.hiti, On)
 
@@ -153,23 +153,23 @@ fun exec_tree_action(s: &App_record >> _, ts0: Tabs, act: TreeAction): Tabs =
   | TreeActRename() => (prefill_rename_prompt(s); ts0)
   | TreeActDelete() => exec_tree_delete(s, ts0)
 
-fun execute_context_action(s: &App_record >> _, p: !Plat, ts0: Tabs, idx: int, act: ContextAction): Tabs =
+fun execute_context_action(pf: !Ingress | s: &App_record >> _, p: !Plat, ts0: Tabs, idx: int, act: ContextAction): Tabs =
   case+ act of
   | ~CtxNone() => ts0
   | ~CtxWrap(e) => exec_wrap_edit(ts0, idx, e)
   | ~CtxPrefix(e) => exec_prefix_edit(ts0, idx, e)
   | ~CtxInsert(e) => exec_insert_edit(ts0, idx, e)
-  | ~CtxClip(c) => exec_clip_action(s, p, ts0, idx, c)
+  | ~CtxClip(c) => exec_clip_action(pf | s, p, ts0, idx, c)
   | ~CtxTree(t) => exec_tree_action(s, ts0, t)
 
-fun handle_menu_click_v2(
+fun handle_menu_click_v2(pf: !Ingress | 
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend, ts0: Tabs, idx: int, x: int, y: int, keep_open: &bool >> _
 ): Tabs = let
   val hit_s = if is_sub_none(s.menu_sub) then ~1 else menu_hit_sub(s.menu_sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y)
 in
   if ige(hit_s, 0) then (
     keep_open := false;
-    execute_context_action(s, p, ts0, idx, menu_sub_action(s.menu_sub, hit_s))
+    execute_context_action(pf | s, p, ts0, idx, menu_sub_action(s.menu_sub, hit_s))
   ) else let
     val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
     val hit_r = menu_hit_root(s.menu_var, s.menux, s.menuy, mw, x, y)
@@ -187,7 +187,7 @@ in
         ts0
       end else (
         keep_open := false;
-        execute_context_action(s, p, ts0, idx, menu_var_action(s.menu_var, hit_r))
+        execute_context_action(pf | s, p, ts0, idx, menu_var_action(s.menu_var, hit_r))
       )
     end else (keep_open := false; ts0)
   end

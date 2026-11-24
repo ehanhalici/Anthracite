@@ -141,10 +141,10 @@ in
   test_hierarchy(d)
 end
 
-implement doc_fold_dump(path) = let
+implement doc_fold_dump(path, note) = let
   var d: Doc = doc_open()
-  val ok = doc_load(d, path)
-  val () = if ok then fold_dump_body(d, path) else println! ("fold_dump: cannot open ", path)
+  val () = doc_load_note(d, path, note)
+  val () = fold_dump_body(d, path)
 in
   doc_free(d)
 end

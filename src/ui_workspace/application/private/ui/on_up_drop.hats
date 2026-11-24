@@ -1,10 +1,10 @@
-fun on_up_drop(s: &App_record >> _, f: !Font, r: !Rend, w: int, x: int, y: int): void =
+fun on_up_drop(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, w: int, x: int, y: int): void =
   case+ s.drag of
   | DragNone() => ()
   | DragSplit() => save_app_session(s)
-  | DragFile() => if ige(s.sel, 0) then on_up_move_file(s, x, y, w) else ()
+  | DragFile() => if ige(s.sel, 0) then on_up_move_file(pf | s, x, y, w) else ()
   | DragTab() => on_up_drag_tab(s, w, x, y)
-  | DragEditor() => on_up_editor(s, x, y)
+  | DragEditor() => on_up_editor(pf | s, x, y)
   | DragDocScroll() => save_app_session(s)
   | DragTreeScroll() => ()
   | DragEditorPan() => save_app_session(s)
@@ -19,12 +19,12 @@ fun on_up_clamp_active(s: &App_record >> _): void = let
 in
 end
 
-fun on_up(a: !App, f: !Font, r: !Rend, ev: &event, w: int): void =
+fun on_up(pf: !Ingress | a: !App, f: !Font, r: !Rend, ev: &event, w: int): void =
   case+ a of
   | @APP(s) => let
       val x = ev_x(ev)
       val y = ev_y(ev)
-      val () = on_up_drop(s, f, r, w, x, y)
+      val () = on_up_drop(pf | s, f, r, w, x, y)
       val () = s.drag := DragNone
       val () = s.tree_drag_pending := Off
       val () = s.dragi := ~1
@@ -163,13 +163,15 @@ fun prepare_chrome(a: !App, f: !Font, r: !Rend): void =
       fold@(a)
     end
 
-implement app_event(a, p, f, r, ev, w, h) = let
+implement app_event(pf | a, p, f, r, ev, w, h) = let
   val () = prepare_chrome(a, f, r)
   val k = event_of(ev_kind(ev))
+  (* a key or a click dismisses the notice line (a refused note) before it is handled *)
+  val () = if is_ev(k, EvKey) orelse is_ev(k, EvDown) then app_notice_clear(a) else ()
 in
-  if is_ev(k, EvKey) then on_key(a, p, f,r, ev)
-  else if is_ev(k, EvDown) then on_down(a, p, f, r, ev, w, h)
-  else if is_ev(k, EvUp) then on_up(a, f, r, ev, w)
+  if is_ev(k, EvKey) then on_key(pf | a, p, f,r, ev)
+  else if is_ev(k, EvDown) then on_down(pf | a, p, f, r, ev, w, h)
+  else if is_ev(k, EvUp) then on_up(pf | a, f, r, ev, w)
   else if is_ev(k, EvMotion) then on_motion(a, f, r, ev, w)
   else if is_ev(k, EvWheel) then on_wheel(a, ev, h)
   else if is_ev(k, EvSelReq) orelse is_ev(k, EvSelNotify) then on_sel(a, p, ev)
@@ -192,15 +194,15 @@ fun node_y_height{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int): @(int, int) =
   | ~None_vt() => @(~1, 0)
   | ~Some_vt(k) => @(doc_node_y_at(doc, k), doc_node_height_at(doc, k))
 
-fun selftest_write_notes(root: string): int = let
+fun selftest_write_notes(pf: !Ingress | root: string): int = let
   val f1 = selftest_fixture_path(root, "a.md")
   val f2 = selftest_fixture_path(root, "b.md")
   var body = buf_make(32)
   val () = buffer_append_string(body, "anthracite bir\n")
-  val w1 = write_text(f1, body)
+  val w1 = app_write_text(pf | f1, body)
   val () = buffer_clear(body)
   val () = buffer_append_string(body, "anthracite iki\n")
-  val w2 = write_text(f2, body)
+  val w2 = app_write_text(pf | f2, body)
   val () = buf_free(f1)
   val () = buf_free(f2)
   val () = buf_free(body)
@@ -208,10 +210,10 @@ in
   (if ieq(w1, 1) andalso ieq(w2, 1) then 1 else 0)
 end
 
-fun selftest_search(d1: !Buf): int = let
+fun selftest_search(pf: !Ingress | d1: !Buf): int = let
   var q = buf_make(16)
   val () = buffer_append_string(q, "anthracite")
-  val writes_ok = selftest_write_notes(buffer_c_string(d1))
+  val writes_ok = selftest_write_notes(pf | buffer_c_string(d1))
   var hits = buf_make(64)
   var hmeta = buf_make(64)
   var hn: int = 0

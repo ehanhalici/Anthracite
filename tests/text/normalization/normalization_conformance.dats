@@ -64,7 +64,7 @@ fun test_file(data: !NormalizationData): int = case+ text_file_read(c_argv(2)) o
       val () = buf_free(source)
     in errors end
 
-fun run(): int = case+ normalization_load(c_argv(1)) of
+fun run(): int = case+ normalization_load(text_file_read(c_argv(1))) of
   | ~NormalizationRejected(error) => let val () = println!("event=normalization_load_failed") in 1 end
   | ~NormalizationLoaded(data) => let
       val errors = test_file(data)

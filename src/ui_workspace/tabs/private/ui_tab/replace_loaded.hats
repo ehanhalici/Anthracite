@@ -36,6 +36,15 @@ fun tabs_replace_path(ts: Tabs, idx: int, path: Buf): Tabs =
     end
   end
 
+implement tabs_open_note_at(ts, idx, path, note) = let
+  var doc: Doc = doc_open()
+  val () = doc_load_note(doc, buffer_c_string(path), note)
+  val dd = doc
+in
+  if ige(idx, 0) andalso ilt(idx, tabs_len(ts)) then replace_loaded(ts, idx, dd, path)
+  else open_loaded(ts, dd, path)
+end
+
 implement tabs_open_at(ts, idx, path) =
   if ige(idx, 0) andalso ilt(idx, tabs_len(ts)) then
     tabs_replace_path(ts, idx, path)

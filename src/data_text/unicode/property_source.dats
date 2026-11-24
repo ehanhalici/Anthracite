@@ -68,14 +68,15 @@ in
   else false
 end
 
-fun read_dense{kind:int}{d:nat}(domain: PropertyDomain(kind), path: string, dense: !BufN(d)): bool =
-  if bufn_capacity(dense) >= 4*1114112 then (case+ text_file_read(path) of
-    | ~TextFileError(code) => false
-    | ~TextFile(b) => let val valid = read_rows(domain,b,dense) val () = buf_free(b) in valid end)
-  else false
+fun read_dense{kind:int}{d:nat}(domain: PropertyDomain(kind), input: TextFileResult, dense: !BufN(d)): bool =
+  case+ input of
+  | ~TextFileError(code) => false
+  | ~TextFile(b) => if bufn_capacity(dense) >= 4*1114112 then let
+      val valid = read_rows(domain,b,dense) val () = buf_free(b) in valid end
+    else let val () = buf_free(b) in false end
 
-implement property_source_read(domain,path,dense) = let
+implement property_source_read(domain,input,dense) = let
   val () = buf_index_var(dense)
-  val ok = read_dense(domain,path,dense)
+  val ok = read_dense(domain,input,dense)
   val () = buf_unindex_var(dense)
 in ok end

@@ -285,24 +285,13 @@ in
   if si <= sn then paint_file_m(f, r, b, sn, nlines, x, lh, c, si, 0, y0) else ()
 end
 
-fun draw_file_lines(f: !Font, r: !Rend, path: !Buf, x: int, y: int, lh: int, nlines: int, c: uint): void = let
-  val p = buffer_c_string(path)
-  val sz = fs_size(p)
-in
-  if sz <= 0 orelse sz > 50000000 then ()
-  else let
-    val fd = fs_open_read(p)
-    var b: Buf = buf_make(iadd(sz, 1))
-    val n0 = read_available_file_bytes(b, fd, sz)
-    val () = if fd >= 0 then fs_close(fd) else ()
-    val n = if igt(n0, 0) then n0 else 0
-    val fitted = buf_set_len_checked(b, n)
-    val () = if fitted then paint_file(f, r, b, n, nlines, x, lh, c, 0, 0, x, y)
-      else println!("event=paint_file status=failed reason=length_outside_capacity")
-  in
-    buf_free(b)
-  end
-end
+fun draw_file_lines(f: !Font, r: !Rend, path: !Buf, x: int, y: int, lh: int, nlines: int, c: uint): void =
+  case+ text_file_read_max(buffer_c_string(path), 50000000) of
+  | ~TextFileError(code) => ()
+  | ~TextFile(b) => let
+      val n = buf_len(b)
+      val () = if igt(n, 0) then paint_file(f, r, b, n, nlines, x, lh, c, 0, 0, x, y) else ()
+    in buf_free(b) end
 
 
 

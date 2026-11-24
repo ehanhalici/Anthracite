@@ -1,4 +1,5 @@
 #include "text/script/script_test.hats"
+staload "os/fs.sats"
 fun tested(a: !ScriptAliases,s: !PropertyMap(7),e: !ScriptExtensions,d: !PropertyMap(8)): int = let
   val units=script_test_units(s,e,d) and rejected=script_test_rejections()
   val scripts=script_test_scripts(a,s,c_argv(5)) and extensions=script_test_extensions(s,e,c_argv(6))
@@ -9,12 +10,12 @@ fun tested(a: !ScriptAliases,s: !PropertyMap(7),e: !ScriptExtensions,d: !Propert
     " ignorable_points=1114112 ignorable_errors=",ignorables)
 in units+rejected+scripts.errors+extensions.errors+ignorables end
 fun with_ignorables(a: !ScriptAliases,s: !PropertyMap(7),e: !ScriptExtensions): int =
-  case+ property_load(c_argv(3),IgnorableProperty()) of | ~PropertyRejected(error) => 1
+  case+ property_load(text_file_read(c_argv(3)),IgnorableProperty()) of | ~PropertyRejected(error) => 1
   | ~PropertyLoaded(d) => let val errors=tested(a,s,e,d) val ()=property_dispose(d) in errors end
 fun with_extensions(a: !ScriptAliases,s: !PropertyMap(7)): int =
-  case+ script_extensions_load(c_argv(2)) of | ~ScriptExtensionsRejected(error) => 1
+  case+ script_extensions_load(text_file_read(c_argv(2))) of | ~ScriptExtensionsRejected(error) => 1
   | ~ScriptExtensionsAccepted(e) => let val errors=with_ignorables(a,s,e) val ()=script_extensions_dispose(e) in errors end
-fun with_scripts(a: !ScriptAliases): int = case+ property_load(c_argv(1),ScriptProperty()) of
+fun with_scripts(a: !ScriptAliases): int = case+ property_load(text_file_read(c_argv(1)),ScriptProperty()) of
   | ~PropertyRejected(error) => 1 | ~PropertyLoaded(s) => let val errors=with_extensions(a,s) val ()=property_dispose(s) in errors end
 fun run(): int = case+ script_aliases_read(c_argv(4)) of | ~None_vt() => 1
   | ~Some_vt(a) => let val errors=with_scripts(a) val ()=script_aliases_dispose(a) in errors end

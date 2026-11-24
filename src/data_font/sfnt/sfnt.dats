@@ -459,7 +459,8 @@ implement sfnt_open_buffer(b) =
     | ~None_vt() => open_parsed(b)
   ) else open_parsed(b)
 
-implement sfnt_open(path) = case+ text_file_read(path) of
+
+implement sfnt_open_read(input) = case+ input of
   | ~TextFileError(code) => RejectedSfnt(SfntIo(code))
   | ~TextFile(b) => sfnt_open_buffer(b)
 

@@ -1,6 +1,7 @@
 #include "font/native/text/native_pipeline_note.hats"
 #include "support/test_errors.hats"
 staload "data_text/source/text_source.sats"
+staload "os/fs.sats"
 fun itemized(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
   latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,ac: !NativeShapeCache): Nat =
   case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1 | ~NativeItemsAccepted(items) => let

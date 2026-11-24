@@ -58,7 +58,7 @@ fun face(f: !SfntFace,which: TestFace): Nat = let val+ SfntFace(b,info)=f in
   case+ sfnt_table(b,info.tables,TableGpos()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_header_parse(b,s) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) => reference(b,h,info.glyphs,which) end
-fun loaded(path: string,which: TestFace): Nat = case+ sfnt_open(path) of
+fun loaded(path: string,which: TestFace): Nat = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let val errors: Nat =face(f,which) val ()=sfnt_dispose(f) in errors end
 implement mark_ligature_test_fonts(latin,arabic) = 
   loaded(latin,LatinLigatureMarks())+loaded(arabic,ArabicLigatureMarks())

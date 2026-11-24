@@ -3,29 +3,12 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "data_text/source/text_source.sats"
 
-fun read_owned(fd: int, size: int): TextFileResult = let
-  val b = buf_make(size)
-  val count = if ieq(size, 0) then 0 else fs_read_buf(fd, b, size)
-  val () = fs_close(fd)
-in
-  if ieq(count, size) then (
-    if buf_set_len_checked(b, size) then TextFile(b)
-    else let val () = buf_free(b) in TextFileError(count) end)
-  else let val () = buf_free(b) in TextFileError(count) end
-end
-
-implement text_file_read(path) = let
-  val size = fs_size(path)
-in
-  if ilt(size, 0) then TextFileError(size) else let
-    val fd = fs_open_read(path)
-  in if ilt(fd, 0) then TextFileError(fd) else read_owned(fd, size) end
-end
+implement text_file_free(r) = case+ r of
+  | ~TextFile(b) => buf_free(b) | ~TextFileError(code) => ()
 
 fun find_byte {n,p:nat} .<n>. (n: int(n), b: !Buf, p: int(p), ch: int): [q:int | p <= q; q <= p+n] int(q) =
   if n = 0 then p else if ieq(buf_peek(b, p), ch) then p else find_byte(n - 1, b, p + 1, ch)

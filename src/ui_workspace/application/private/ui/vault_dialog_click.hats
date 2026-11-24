@@ -24,21 +24,21 @@ fun vault_row_at(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, x: int, y: int
 fun vault_close_dialog(s: &App_record >> _): void =
   if igt(buf_len(s.vault), 0) then s.vault_select := Off else ()
 
-fun vault_click_buttons(s: &App_record >> _, g: VaultGeo, x: int, y: int): void = let
+fun vault_click_buttons(pf: !Ingress | s: &App_record >> _, g: VaultGeo, x: int, y: int): void = let
   val cs = VAULT_DIALOG_CLOSE_SIZE
   val on_open = vault_in_rect(x, y, vault_button_x(g), iadd(g.my, g.input_y), VAULT_DIALOG_BUTTON_WIDTH, vault_input_h(g))
   val on_close = vault_in_rect(x, y, vault_close_x(g), vault_close_y(g), cs, cs)
   val outside = not(vault_in_rect(x, y, g.mx, g.my, g.dw, g.dh))
 in
-  if on_open andalso igt(buf_len(s.promptb), 0) then vault_open_from_prompt(s)
+  if on_open andalso igt(buf_len(s.promptb), 0) then vault_open_from_prompt(pf | s)
   else if on_close orelse outside then vault_close_dialog(s)
   else ()
 end
 
-fun handle_vault_select_click(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w: int, h: int): void = let
+fun handle_vault_select_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w: int, h: int): void = let
   val () = font_set_px(f, s.fontpx)
   val g = vault_geo(f, r, s, w, h)
   val row = vault_row_at(f, r, s, g, x, y)
 in
-  if ige(row, 0) then select_vault_row(s, row) else vault_click_buttons(s, g, x, y)
+  if ige(row, 0) then select_vault_row(s, row) else vault_click_buttons(pf | s, g, x, y)
 end

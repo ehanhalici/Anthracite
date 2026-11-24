@@ -143,14 +143,14 @@ fun check_all(map: !PropertyMap(2), brackets: !BidiBrackets): Nat = let
   val () = println!("event=bidi_document_conformance errors=",errors)
 in (errors+(test_miss(ieq(before,mem_live())))) end
 
-fun with_brackets(map: !PropertyMap(2)): Nat = case+ bidi_brackets_load(c_argv(2)) of
+fun with_brackets(map: !PropertyMap(2)): Nat = case+ bidi_brackets_load(text_file_read(c_argv(2))) of
   | ~BracketsRejected(error) => 1
   | ~BracketsLoaded(brackets) => let
       val errors: Nat = check_all(map,brackets)
       val () = bidi_brackets_dispose(brackets)
     in errors end
 
-fun run(): Nat = case+ property_load(c_argv(1),BidiProperty()) of
+fun run(): Nat = case+ property_load(text_file_read(c_argv(1)),BidiProperty()) of
   | ~PropertyRejected(error) => 1
   | ~PropertyLoaded(map) => let val errors: Nat = with_brackets(map) val () = property_dispose(map) in errors end
 

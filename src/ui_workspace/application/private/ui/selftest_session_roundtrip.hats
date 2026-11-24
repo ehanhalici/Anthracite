@@ -53,16 +53,16 @@ in
   ok
 end
 
-fun selftest_files(root: string): int = let
+fun selftest_files(pf: !Ingress | root: string): int = let
   val sub = selftest_fixture_path(root, "sub")
-  val made = fs_mkdir(buffer_c_string(sub))
-  val () = if ieq(made, 0) then () else println! ("event=selftest_fixture status=failed reason=mkdir_failed")
+  val made = ingress_mkdir(pf | buffer_c_string(sub))
+  val () = if made then () else println! ("event=selftest_fixture status=failed reason=mkdir_failed")
   val src = selftest_fixture_path(root, "move.md")
   var one = buf_make(4)
   val () = buffer_append_string(one, "x\n")
-  val wrote = write_text(src, one)
+  val wrote = app_write_text(pf | src, one)
   val dstp = selftest_fixture_path(root, "sub/move.md")
-  val move_ok = selftest_move_ops(sub, src, dstp)
+  val move_ok = selftest_move_ops(pf | sub, src, dstp)
   val tree_ok = selftest_session_check_tree()
   val sess_ok = selftest_session_roundtrip(root)
   val prefs_ok = selftest_prefs_roundtrip()
@@ -334,17 +334,17 @@ in
   if loaded andalso ok12 andalso ok14 andalso ok18 andalso ok22 andalso ok26 andalso ok32 then 1 else 0
 end
 
-implement app_selftest(r, root) = let
+implement app_selftest(pf | r, root) = let
   var d1 = buf_make(32)
   val () = buffer_append_string(d1, root)
-  val search_ok = if ieq(selftest_search(d1),1) andalso ieq(ix_selftest(root),1)
-    andalso ieq(selftest_search_ui(r,root),1) then 1 else 0
+  val search_ok = if ieq(selftest_search(pf | d1),1) andalso ieq(ix_selftest(root),1)
+    andalso ieq(selftest_search_ui(pf | r,root),1) then 1 else 0
   val @(flow_ok, ih, doc, cache, vault, scratch) = selftest_flow(r, root)
   val lp_ok = selftest_live_preview_heading(r)
   val chrome_ok = selftest_tabs(d1)
   val contain_ok = selftest_ui_containment(r)
-  val files_ok = if ieq(selftest_files(root),1) andalso editor_fsm_selftest()
-    andalso ieq(selftest_embed_navigation(root),1) then 1 else 0
+  val files_ok = if ieq(selftest_files(pf | root),1) andalso editor_fsm_selftest()
+    andalso ieq(selftest_embed_navigation(pf | root),1) andalso ieq(selftest_invalid_note(pf | root),1) then 1 else 0
   val nav_ok = selftest_draw(r, doc, cache, vault, scratch)
   val () = buf_free(d1)
 in

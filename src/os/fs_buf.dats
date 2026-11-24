@@ -7,6 +7,7 @@ staload "os/fs_buf.sats"
 staload "os/fs.sats"
 staload "core_runtime/performance.sats"
 staload "airlock.sats"
+staload "data_text/source/text_source.sats"
 #include "foundation/checked_ix.hats"
 
 implement fs_read_buf(fd, b, n) = let
@@ -32,3 +33,44 @@ implement c_cwd_buf(dst, n) = checked_flag("c_cwd_buf", c_cwd(buf_ptr(dst), n))
 
 implement c_fc_font_buf(dst, n) = checked_flag("c_fc_font_buf", c_fc_font(buf_ptr(dst), n))
 implement c_fc_arabic_font_buf(dst, n) = checked_flag("c_fc_arabic_font_buf", c_fc_arabic_font(buf_ptr(dst), n))
+
+(* The whole file in one owner of size + 1 bytes (room for a C terminator), its
+   length the size. A short read is an error: no caller sees half a file. *)
+fun read_owned(fd: int, size: int): TextFileResult = let
+  val b = buf_make(size + 1)
+  val count = (if size = 0 then 0 else fs_read_buf(fd, b, size)): int
+  val () = fs_close(fd)
+in
+  if count = size then (
+    if buf_set_len_checked(b, size) then TextFile(b)
+    else let val () = buf_free(b) in TextFileError(count) end)
+  else let val () = buf_free(b) in TextFileError(count) end
+end
+
+implement text_file_read_max(path, limit) = let
+  val size = fs_size(path)
+in
+  if size < 0 then TextFileError(~1)
+  else if size > limit then TextFileError(~2)
+  else let
+    val fd = fs_open_read(path)
+  in if fd < 0 then TextFileError(~1) else read_owned(fd, size) end
+end
+
+implement text_file_read(path) = text_file_read_max(path, 2147483647)
+
+implement text_file_read_head(path, count) = let
+  val fd = fs_open_read(path)
+in
+  if fd < 0 then TextFileError(~1)
+  else if count <= 0 then let val () = fs_close(fd) in TextFile(buf_make(1)) end
+  else let
+    val b = buf_make(count + 1)
+    val n = fs_read_buf(fd, b, count)
+    val () = fs_close(fd)
+  in
+    if n >= 0 then (if buf_set_len_checked(b, n) then TextFile(b)
+      else let val () = buf_free(b) in TextFileError(n) end)
+    else let val () = buf_free(b) in TextFileError(n) end
+  end
+end

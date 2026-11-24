@@ -266,10 +266,10 @@ in
   ) else (buffer_clear(dstp); buffer_append_all(dstp, s.vault); igt(buf_len(dstp), 0))
 end
 
-fun finish_move_rename(s: &App_record >> _, srcp: !Buf, final: !Buf): void = let
-  val rn = fs_rename(buffer_c_string(srcp), buffer_c_string(final))
+fun finish_move_rename(pf: !Ingress | s: &App_record >> _, srcp: !Buf, final: !Buf): void = let
+  val moved = ingress_rename(pf | buffer_c_string(srcp), buffer_c_string(final))
 in
-  if ieq(rn, 0) then let
+  if moved then let
     val ts = s.tabs; val () = s.tabs := TNil()
     val ts2 = tabs_rename_prefix(ts, srcp, final)
     val ph = s.tabs; val () = s.tabs := ts2; val () = tabs_free(ph)
@@ -277,23 +277,23 @@ in
     val () = save_app_session(s)
   in
     s.treedirty := On; s.search_catalog_ready := false
-  end else report_move_failure(rn, srcp)
+  end else report_move_failure(~1, srcp)
 end
 
-fun try_finish_move(s: &App_record >> _, dstp: !Buf, srcp: !Buf, final: !Buf): void = let
+fun try_finish_move(pf: !Ingress | s: &App_record >> _, dstp: !Buf, srcp: !Buf, final: !Buf): void = let
   val blocked = drag_is_self_or_desc(srcp, dstp) orelse drag_buf_eq(srcp, final)
 in
-  if not(blocked) then finish_move_rename(s, srcp, final) else ()
+  if not(blocked) then finish_move_rename(pf | s, srcp, final) else ()
 end
 
-fun move_dragged_file_to_dir(s: &App_record >> _, dstp: !Buf): void = let
+fun move_dragged_file_to_dir(pf: !Ingress | s: &App_record >> _, dstp: !Buf): void = let
   var srcp = buf_make(MOVE_DRAGGED_FILE_SRCP_INITIAL_BYTES)
   var name = buf_make(MOVE_DRAGGED_FILE_NAME_INITIAL_BYTES)
   var final = buf_make(MOVE_DRAGGED_FILE_FINAL_INITIAL_BYTES)
   val () = row_path(s.tree, s.tmeta, s.dragi, srcp)
   val () = base_name(srcp, name)
   val () = child_path(dstp, name, final)
-  val () = try_finish_move(s, dstp, srcp, final)
+  val () = try_finish_move(pf | s, dstp, srcp, final)
   val () = buf_free(srcp)
   val () = buf_free(name)
 in
@@ -324,10 +324,10 @@ in
   in save_app_session(s) end
 end
 
-fun move_dragged_sidebar_buf(s: &App_record >> _, y: int, dstp: &Buf >> Buf): void =
-  if resolve_file_drop_dir(s, y, dstp) then move_dragged_file_to_dir(s, dstp) else ()
+fun move_dragged_sidebar_buf(pf: !Ingress | s: &App_record >> _, y: int, dstp: &Buf >> Buf): void =
+  if resolve_file_drop_dir(s, y, dstp) then move_dragged_file_to_dir(pf | s, dstp) else ()
 
-fun on_up_move_file(s: &App_record >> _, x: int, y: int, w: int): void =
+fun on_up_move_file(pf: !Ingress | s: &App_record >> _, x: int, y: int, w: int): void =
   if ige(s.dragi, 0) andalso ilt(s.dragi, s.tn) then let
     val sidew = if not(is_side_none(s.side)) then s.sidew else 0
     val mid = iadd(sidew, idiv(isub(w, sidew), 2))
@@ -338,11 +338,11 @@ fun on_up_move_file(s: &App_record >> _, x: int, y: int, w: int): void =
       else ()
     ) else let
       var dstp = buf_make(MOVE_DRAGGED_FILE_DSTP_INITIAL_BYTES)
-      val () = move_dragged_sidebar_buf(s, y, dstp)
+      val () = move_dragged_sidebar_buf(pf | s, y, dstp)
     in buf_free(dstp) end
   end else ()
 
-fun on_up_editor(s: &App_record >> _, x: int, y: int): void = let
+fun on_up_editor(pf: !Ingress | s: &App_record >> _, x: int, y: int): void = let
   val dx = iabs(isub(x, s.downx))
   val dy = iabs(isub(y, s.downy))
   val clicked_no_drag = ige(s.downx,0) andalso ilt(dx,5) andalso ilt(dy,5)
@@ -359,7 +359,7 @@ in
     var target_act: int = ~1
     val ts0 = s.tabs
     val () = s.tabs := TNil()
-    val ts2 = app_wiki_go(s, ts0, idx, true, use_new, target_act)
+    val ts2 = app_wiki_go(pf | s, ts0, idx, true, use_new, target_act)
     val () = cache_clear_embed_selection(s.cache)
     val ph = s.tabs
     val () = s.tabs := ts2
