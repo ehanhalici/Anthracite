@@ -18,8 +18,18 @@ fun component_bytes(flags: int, a: int, c: int): Buf = let
   val () = buf_fill(b)
 in b end
 
-fun read_component(b: !Buf, size: int): ComponentRead =
-  glyph_component_read(b,@{offset=0,length=size},0,3)
+(* The record is read from the first size bytes of the buffer (the glyph), under a glyph count of 3. *)
+fun read_in {c,l:nat} (b: !BufN(c), size: int(l)): ComponentReadOf(0,l) = let
+  val len = bufn_len(b)
+in
+  if size <= len then glyph_component_read(b,0,size,0,3) else InvalidComponent()
+end
+
+fun read_component {l:nat} (b: !Buf, size: int(l)): ComponentReadOf(0,l) = let
+  val () = buf_index_borrow(b)
+  val result = read_in(b,size)
+  val () = buf_unindex_borrow(b)
+in result end
 
 fun unsigned_points(): int = let
   val b = component_bytes(1,40000,60000)
@@ -72,7 +82,7 @@ fun off_diagonal(): int = let
   val () = buf_free(b)
 in if ok then 0 else 1 end
 
-fun invalid_component(flags: int, size: int): int = let
+fun invalid_component {l:nat} (flags: int, size: int(l)): int = let
   val b = component_bytes(flags,0,0)
   val ok = case+ read_component(b,size) of | ~InvalidComponent() => true | ~ParsedComponent(c) => false
   val () = buf_free(b)

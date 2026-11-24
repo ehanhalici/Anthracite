@@ -50,8 +50,6 @@ staload "data_font/resources/font_registry.sats"
 #define FONT_CACHE_BYTES 49152
 #define FONT_CFF_STACK_WORDS 64
 #define FONT_CFF_STACK_BYTES 256
-#define FONT_CFF_RETURN_WORDS 48
-#define FONT_CFF_RETURN_BYTES 192
 
 datavtype Font_ = FONT of @{
   file= Buf, fb_file= Option_vt(Buf), sy_file= Option_vt(Buf), em_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, sy_info= SfntMetadata, em_info= SfntMetadata, atlas= BufN(FONT_ATLAS_BYTES), cache= BufN(FONT_CACHE_BYTES)
@@ -66,7 +64,7 @@ datavtype Font_ = FONT of @{
 , native_primary= Option_vt(NativeShapeCache), native_fallback= Option_vt(NativeShapeCache), native_symbol= Option_vt(NativeShapeCache), native_emoji= Option_vt(NativeShapeCache)
 , native_generation= int, native_fb_generation= int, native_sy_generation= int, native_em_generation= int
 , cff_ctx= SfntCffContext, fb_cff_ctx= SfntCffContext, sy_cff_ctx= SfntCffContext, em_cff_ctx= SfntCffContext
-, cff_stk= BufN(FONT_CFF_STACK_BYTES), cff_ret= BufN(FONT_CFF_RETURN_BYTES)
+, cff_stk= BufN(FONT_CFF_STACK_BYTES)
 , text_session= Option_vt(FontTextSession)
 , registry= [n:pos] int(n)
 (* Face files this Font was loaded from, so another thread can open the same faces. *)

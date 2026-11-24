@@ -58,11 +58,17 @@ typedef SfntInfoOf(n:int) = [g,m,ho,hl,lo,ll,e,go,gl,co,cl:nat; lb:bool |
    nothing). *)
 typedef SfntInfo = [n:nat] SfntInfoOf(n)
 
-typedef SfntCffContext = @{
-  valid=bool, cff=SfntSpan,
-  charstrings=int, gsubrs=int, lsubrs=int,
-  fdarray=int, fdselect=int
+(* The CFF context of a face: its table and the INDEX/DICT positions, validated once at ingestion
+   (-1 for an absent one). The positions are typed integers of unknown value; every query compares
+   them again with the image it reads (a context built on other bytes finds nothing). *)
+typedef SfntCffContext = [co,cl,cs,gs,ls,fa,fs:int] @{
+  valid=bool, cff= @{offset=int(co), length=int(cl)},
+  charstrings=int(cs), gsubrs=int(gs), lsubrs=int(ls),
+  fdarray=int(fa), fdselect=int(fs)
 }
+(* A CFF item of the face's image: the span is proven inside the image of image bytes, so the
+   reads of its bytes are proven indices; present=false is the empty span. *)
+typedef SfntWindowSlot = [n,o,l:nat | o + l <= n] @{present=bool, image=int(n), offset=int(o), length=int(l)}
 
 datavtype SfntParsed = ValidSfnt of SfntInfo | InvalidSfnt of SfntError
 typedef SfntMetadata = @{present=bool,info=SfntInfo}
@@ -118,13 +124,18 @@ fun sfnt_info_empty {m:nat} (m: int(m)): SfntInfoOf(m)
 fun sfnt_map_n {n,m:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), cp: int): [g:nat] int(g)
 fun sfnt_metrics_n {n,m:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), gid: int): GlyphMetrics
 (* The glyf bytes of glyph gid of a TrueType face, read from loca under the proven
-   entry count; an id outside the face (or a CFF face) has the empty span at glyf. *)
-fun sfnt_glyph_span_n {n,m:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), gid: int): SfntSpan
+   entry count; an id outside the face (or a CFF face) has the empty span at glyf. A loca pair
+   that is reversed or leaves the image is rejected with a log line and read as the empty span:
+   the span is proven inside the image, so every read of the glyph is a proven index. *)
+fun sfnt_glyph_span_n {n,m,g:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), gid: int(g)): SfntSpanOf(m)
+(* A span with the length of the image it was proven in: a reader of the glyph bytes proves
+   its offsets against image, and compares that length with the bytes it reads (one comparison). *)
+typedef SfntWindow = [n,o,l:nat | o + l <= n] @{image=int(n), offset=int(o), length=int(l)}
 (* The lookups of a face over the image variable that holds it: the image is indexed for
    the lookup and the face bound to it by one comparison (sfnt_info_bind). *)
 fun sfnt_map_in(b: &Buf, info: SfntInfo, cp: int): [g:nat] int(g)
 fun sfnt_metrics_in(b: &Buf, info: SfntInfo, gid: int): GlyphMetrics
-fun sfnt_glyph_span_in(b: &Buf, info: SfntInfo, gid: int): SfntSpan
+fun sfnt_glyph_window_in {g:nat} (b: &Buf, info: SfntInfo, gid: int(g)): SfntWindow
 (* The same lookups over an unindexed image, through the checked readers; a negative id
    read from a bad cmap is logged and read as 0. *)
 fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): [g:nat] int(g)
@@ -133,11 +144,13 @@ fun sfnt_glyph(face: !SfntFace, cp: int): [g:nat] int(g)
 fun sfnt_glyph_metrics(face: !SfntFace, gid: int): GlyphMetrics
 
 fun sfnt_cff_context_empty(): SfntCffContext
-fun sfnt_cff_context(b: &Buf, cff: SfntSpan): SfntCffContext
+(* The context of the CFF table of the face over its image (the face is bound to the bytes by
+   one length comparison; a mismatched face has no table). *)
+fun sfnt_cff_context(b: &Buf, info: SfntInfo): SfntCffContext
 fun sfnt_cff_subr_bias(count: int): [r:int | r >= 107; r <= 32768] int(r)
-fun sfnt_cff_glyph_span(b: &Buf, ctx: SfntCffContext, gid: int): SfntOptional
-(* The subroutine counts are 0 when the context is invalid or holds none; never negative. *)
+fun sfnt_cff_glyph_window {g:nat} (b: &Buf, ctx: SfntCffContext, gid: int(g)): SfntWindowSlot
+(* The subroutine counts are 0 when the context is invalid or holds none. *)
 fun sfnt_cff_gsubr_count(b: &Buf, ctx: SfntCffContext): [n:nat] int(n)
-fun sfnt_cff_gsubr_span(b: &Buf, ctx: SfntCffContext, idx: int): SfntOptional
-fun sfnt_cff_lsubr_count(b: &Buf, ctx: SfntCffContext, gid: int): [n:nat] int(n)
-fun sfnt_cff_lsubr_span(b: &Buf, ctx: SfntCffContext, gid: int, idx: int): SfntOptional
+fun sfnt_cff_gsubr_window {i:nat} (b: &Buf, ctx: SfntCffContext, idx: int(i)): SfntWindowSlot
+fun sfnt_cff_lsubr_count {g:nat} (b: &Buf, ctx: SfntCffContext, gid: int(g)): [n:nat] int(n)
+fun sfnt_cff_lsubr_window {g,i:nat} (b: &Buf, ctx: SfntCffContext, gid: int(g), idx: int(i)): SfntWindowSlot

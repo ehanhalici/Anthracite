@@ -50,7 +50,7 @@ in
   fill_g(g, ax, bx, top, bw, bh, x0, y0)
 end
 
-implement raster_ttf(f, r, gid, g) = let
+fun raster_outline {g:nat} (f: !Font, r: !Rend, gid: int(g), g: &gmet >> _): void = let
   val () = if font_outline_is_cff(f) then load_cff_outline(f, gid) else load_ttf_outline(f, gid)
   val adv = hmtx_adv(f, gid)
   val sc1 = scale_of(f)
@@ -59,4 +59,16 @@ implement raster_ttf(f, r, gid, g) = let
 in
   if npts <= 0 then fill_g(g, ax, 0, 0, 0, 0, 0, 0)
   else ttf_glyph_bitmap(f, r, sc1, ax, npts, g)
+end
+
+(* The glyph id is the one value of the outline path that arrives as a plain integer (the atlas
+   cache key): it is compared once here, a negative id is rejected with a log line and draws as an
+   empty glyph; everything below reads it as a proven natural. *)
+implement raster_ttf(f, r, gid, g) = let
+  val id = airlock_int(gid)
+in
+  if id < 0 then let
+    val () = println! ("event=raster_ttf status=rejected reason=negative_glyph_id fallback=empty_glyph")
+  in fill_g(g, 0, 0, 0, 0, 0, 0, 0) end
+  else raster_outline(f, r, id, g)
 end

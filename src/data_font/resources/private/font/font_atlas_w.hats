@@ -25,46 +25,64 @@ implement put_file(f, b) =
       buf_free(old)
     end
 
-implement file_u8(f, o) =
+(* The face bytes are read at offsets the type checker proves below n, the length of the
+   image the offsets were proven in (a window or a CFF span of the installed face). The bytes
+   are compared with n once per read; bytes of another length (a face swapped between the
+   lookup and the read) are reported and read as 0, never read at a stray offset. *)
+fun file_image_mismatch(): [v:nat | v < 256] int(v) = let
+  val () = println!("event=font_file_read status=rejected reason=image_length_mismatch fallback=zero")
+in 0 end
+
+fun file_image_mismatch16(): [v:nat | v <= 65535] int(v) = let
+  val _ = file_image_mismatch()
+in 0 end
+
+fun image_u8 {c,n,p:nat | p < n} (b: !BufN(c), n: int(n), p: int(p)): [v:nat | v < 256] int(v) = let
+  val len = bufn_len(b)
+in
+  if n = len then bufn_get(b, p) else file_image_mismatch()
+end
+
+fun image_u16 {c,n,p:nat | p + 2 <= n} (b: !BufN(c), n: int(n), p: int(p)): [v:nat | v <= 65535] int(v) = let
+  val len = bufn_len(b)
+in
+  if n = len then bufn_get(b, p) * 256 + bufn_get(b, p + 1) else file_image_mismatch16()
+end
+
+implement file_u8_at(f, n, p) =
   case+ f of
   | @FONT(s) => let
       val () = buf_index_var(s.file)
-      val v = u8(s.file, o)
+      val v = image_u8(s.file, n, p)
       val () = buf_unindex_var(s.file)
     in
       fold@(f); v
     end
 
-implement file_u16(f, o) =
+implement file_u16_at(f, n, p) =
   case+ f of
   | @FONT(s) => let
       val () = buf_index_var(s.file)
-      val v = u16(s.file, o)
+      val v = image_u16(s.file, n, p)
       val () = buf_unindex_var(s.file)
     in
       fold@(f); v
     end
 
-fun file_u32(f: !Font, o: int): int =
-  case+ f of
-  | @FONT(s) => let
-      val () = buf_index_var(s.file)
-      val v = u32(s.file, o)
-      val () = buf_unindex_var(s.file)
-    in
-      fold@(f); v
-    end
+implement file_i16_at(f, n, p) = let
+  val v = file_u16_at(f, n, p)
+in
+  if v >= 32768 then v - 65536 else v
+end
 
-implement file_i16(f, o) =
-  case+ f of
-  | @FONT(s) => let
-      val () = buf_index_var(s.file)
-      val v = i16(s.file, o)
-      val () = buf_unindex_var(s.file)
-    in
-      fold@(f); v
-    end
-
+implement font_cff_i32_at(f, n, p) = let
+  val hi = file_u16_at(f, n, p)
+  val lo = file_u16_at(f, n, p + 2)
+in
+  if hi < 32768 then hi * 65536 + lo
+  else if hi = 32768 && lo = 0 then ~2147483647 - 1
+  else (hi - 65536) * 65536 + lo
+end
 
 fun zero_atlas(b: !BufN(FONT_ATLAS_BYTES)): void = let
   val () = zero_words(b, 0, 262144)
@@ -89,7 +107,7 @@ implement install_face_tables(f, info) = case+ f of
       val () = s.info := @{present=true,info=info}
       val () = s.cff_ctx := (case+ info.outline of
         | OutlineTrueType() => sfnt_cff_context_empty()
-        | OutlineCff() => sfnt_cff_context(s.file, info.cff))
+        | OutlineCff() => sfnt_cff_context(s.file, info))
     in fold@(f) end
 
 (* The face swaps with the fallback only when a fallback source is installed. *)
@@ -114,7 +132,7 @@ implement swap_fb(f) = case+ f of
 fun cff_ctx_of(b: &Buf, info: SfntInfo): SfntCffContext =
   case+ info.outline of
   | OutlineTrueType() => sfnt_cff_context_empty()
-  | OutlineCff() => sfnt_cff_context(b, info.cff)
+  | OutlineCff() => sfnt_cff_context(b, info)
 
 fun fallback_cff_ctx(b0: Buf, info: SfntInfo): @(SfntCffContext, Buf) = let
   var b = b0
@@ -243,9 +261,9 @@ implement cmap_gid(f, cp) = case+ f of
 
 implement glyph_location(f, gid) = case+ f of
   | @FONT(s) => let
-      val span = if s.info.present then sfnt_glyph_span_in(s.file,s.info.info,gid)
-        else @{offset=0,length=0}
-    in fold@(f); span end
+      val win = if s.info.present then sfnt_glyph_window_in(s.file,s.info.info,gid)
+        else @{image=0,offset=0,length=0}
+    in fold@(f); win end
 
 implement hmtx_adv(f, gid) = case+ f of
   | @FONT(s) => let

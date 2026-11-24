@@ -6,4 +6,11 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
-fun decode_simple(f: !Font, p0: int, ncont: int, dx: double, dy: double, xx: double, yy: double, xy: double, yx: double): void
+(* A simple glyph of l >= 10 bytes at o of an image of n bytes (its header read: ncont contours):
+   every read of its flags, end points and coordinates is a proven offset inside the glyph. A glyph
+   that is truncated, asks for more contours than the end table holds or more points than the
+   limit is rejected with a log line and adds nothing (the counts stay). *)
+fun decode_simple {n,o,l,c:nat | 10 <= l; o + l <= n; 1 <= c} (
+  f: !Font, n: int(n), o: int(o), l: int(l), ncont: int(c),
+  dx: double, dy: double, xx: double, yy: double, xy: double, yx: double
+): void

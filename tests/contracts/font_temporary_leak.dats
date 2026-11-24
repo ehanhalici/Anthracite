@@ -16,7 +16,7 @@ fun dropped(result: SfntOptional): void = ()
 #elif defined(CHECK_SFNT_PARSED)
 fun dropped(result: SfntParsed): void = ()
 #elif defined(CHECK_COMPONENT)
-fun dropped(result: ComponentRead): void = ()
+fun dropped {p,l:int} (result: ComponentReadOf(p,l)): void = ()
 #elif defined(CHECK_FEATURE_PARAMS)
 fun dropped(result: OtFeatureParams): void = ()
 #endif
