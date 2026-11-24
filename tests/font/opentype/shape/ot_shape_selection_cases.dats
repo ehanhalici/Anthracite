@@ -12,9 +12,9 @@ in if ieq(row.lookup,id) andalso selected andalso correct then 0 else 1 end else
 fun schedule(m: !GlyphMetadata,required: int): Nat = let
   val b=shape_test_fixture(required,"0001 0000 0001 0008 0001 0006 0001 0001 0001 0007")
   val [n:int] s=shape_test_schedule(b,m,required) val info=ot_shape_schedule_info(s)
-  val errors: Nat =if ieq(info.count,4) then check_row(s,0,0,ShapeComposition(),0u)
+  val errors=(if ieq(info.count,4) then check_row(s,0,0,ShapeComposition(),0u)
     +check_row(s,1,1,ShapeIsolated(),8u)+check_row(s,2,1,ShapeInitial(),if ieq(required,1) then 0u else 1u)
-    +check_row(s,3,2,ShapeRequiredLigatures(),0u) else 1
+    +check_row(s,3,2,ShapeRequiredLigatures(),0u) else 1): Nat
   val ()=ot_shape_schedule_dispose(s) and ()=buf_free(b)
 in errors end
 fun shape_layout_failed(): OtLayoutTable(1,0) = anth_die_box()

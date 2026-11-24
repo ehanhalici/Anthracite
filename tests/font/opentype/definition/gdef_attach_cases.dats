@@ -14,7 +14,7 @@ staload "data_font/opentype/position/gpos_value_work.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
 
-fun caret_kind_code(k: GdefCaretKind): Nat = case+ k of
+fun caret_kind_code(k: GdefCaretKind): int = case+ k of
   | CaretCoordinate() => 1 | CaretContour() => 2 | CaretDevice() => 3 | CaretInvalid() => 0
 
 fun checked(b: !Buf,h: GdefHeaderInfo): Nat = case+ gdef_attach_parse(b,h,16) of

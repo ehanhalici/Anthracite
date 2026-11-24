@@ -23,7 +23,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 datatype TestFace = LatinLigatureMarks | ArabicLigatureMarks
-fun signed16(raw: int): Nat = if ige(raw,WORD16_SIGN_BIT) then isub(raw,WORD16_MODULUS) else raw
+fun signed16(raw: int): int = if ige(raw,WORD16_SIGN_BIT) then isub(raw,WORD16_MODULUS) else raw
 fun sample(b: !Buf,t: !GposMarkLigature,oracle: !Buf,at: int): Nat = let
   val r=gpos_mark_ligature_query(b,t,ot_fixture_read16(oracle, (at+2)),
     ot_fixture_read16(oracle, (at+4)),ot_fixture_read16(oracle, (at+6)))

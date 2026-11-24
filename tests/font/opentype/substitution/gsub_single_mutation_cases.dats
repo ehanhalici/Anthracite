@@ -15,7 +15,7 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_single_contracts.sats"
-fun error_code(reason: OtErrorReason): Nat = case+ reason of
+fun error_code(reason: OtErrorReason): int = case+ reason of
   | OtBounds() => 1 | OtFormat() => 2 | OtGlyphDomain() => 3 | OtOrder() => 4
   | OtCoverageIndex() => 5 | OtPadding() => 6 | OtReference() => 7
   | OtUnsupported() => 8 | OtCapacity() => 9

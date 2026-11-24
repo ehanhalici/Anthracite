@@ -19,7 +19,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 (* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
-fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): Nat = let val w=v and k=airlock_int(i) in
+fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
   if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
 
 implement sequence_fixture() = ot_fixture_words("0001 000A 0002 0012 001A 0001 0002 0002 0005 0003 0007 0000 0007 0001 0004")

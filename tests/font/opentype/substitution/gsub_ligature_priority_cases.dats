@@ -38,12 +38,12 @@ fun queries(b: !Buf,longest: int): Nat = case+ gsub_ligatures_parse(b,ot_fixture
   in errors+mismatch end
 fun empty(): Nat = let
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0000")
-  val errors: Nat=case+ gsub_ligatures_parse(b,ot_fixture_span(b),1) of
+  val errors=(case+ gsub_ligatures_parse(b,ot_fixture_span(b),1) of
     | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
       val v=bufn_make(4)
       val errors: Nat =expect(b,t,v,1,0,0,0)
       val ()=bufn_free(v) and ()=gsub_ligatures_dispose(t)
-    in errors end
+    in errors end): Nat
   val ()=buf_free(b)
 in errors end
 implement ligature_test_priority() = let

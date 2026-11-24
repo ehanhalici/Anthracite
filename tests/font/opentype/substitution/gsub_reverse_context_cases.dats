@@ -48,12 +48,12 @@ fun parsed(b: !Buf): Nat = case+ gsub_reverse_parse(b,ot_fixture_span(b),10) of
   in errors end
 fun no_context(): Nat = let
   val b=ot_fixture_words("0001 000C 0000 0000 0001 0001 0001 0001 0000")
-  val errors: Nat=case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of
+  val errors=(case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of
     | ~ReverseRejected(e) => 1 | ~ReverseAccepted(t) => let
       val v=bufn_make(4)
       val errors: Nat =expect(b,t,v,1,0,1)
       val ()=bufn_free(v) and ()=gsub_reverse_dispose(t)
-    in errors end
+    in errors end): Nat
   val ()=buf_free(b)
 in errors end
 implement reverse_test_context() = let

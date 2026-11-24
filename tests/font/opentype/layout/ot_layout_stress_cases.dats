@@ -43,9 +43,9 @@ fun request(b: !Buf,t: !OtLayoutTable(1,0)): Nat =
     val errors: Nat =selected(b,t,set) val ()=ot_feature_set_dispose(set)
   in errors end
 fun check(b: Buf): Nat = let
-  val errors: Nat=case+ ot_layout_parse(b,ot_fixture_span(b),OtSubstitution(),@{classes=false,attachments=false,markSets=0}) of
+  val errors=(case+ ot_layout_parse(b,ot_fixture_span(b),OtSubstitution(),@{classes=false,attachments=false,markSets=0}) of
     | ~LayoutRejected(e) => 1 | ~LayoutAccepted(t) => let
-      val errors: Nat =request(b,t) val ()=ot_layout_dispose(t) in errors end
+      val errors: Nat =request(b,t) val ()=ot_layout_dispose(t) in errors end): Nat
   val ()=buf_free(b)
 in errors end
 implement layout_test_stress() = check(language_fixture())+check(feature_fixture())

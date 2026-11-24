@@ -23,7 +23,7 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 (* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
-fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): Nat = let val w=v and k=airlock_int(i) in
+fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
   if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
 fun view_glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,oracle: !Buf,at: int,i: int,acc: Nat): Nat =
   if n = 0 then acc else let

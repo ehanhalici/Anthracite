@@ -25,12 +25,12 @@ fun missing {kind:int}(b: !Buf,t: !GposMarkMatrix(kind),mark: int,target: int): 
   val r=gpos_mark_matrix_query(b,t,mark,target)
 in if r.matched then 1 else 0 end
 fun check {kind:int}(domain: GposMarkMatrixDomain(kind)): Nat = let val b=mark_matrix_fixture()
-  val errors: Nat =case+ gpos_mark_matrix_parse(b,ot_fixture_span(b),10,domain) of
+  val errors=(case+ gpos_mark_matrix_parse(b,ot_fixture_span(b),10,domain) of
     | ~MarkMatrixRejected(e) => 1 | ~MarkMatrixAccepted(t) => let
       val errors: Nat =sample(b,t,7,5,0,100,200)+sample(b,t,8,5,1,300,400)+sample(b,t,8,6,1,500,600)+
         missing(b,t,7,6)+missing(b,t,9,5)+missing(b,t,7,4)
       val ()=gpos_mark_matrix_dispose(t)
-    in errors end
+    in errors end): Nat
   val ()=buf_free(b)
 in errors end
 implement mark_matrix_test_matches() = check(MarkToBase())+check(MarkToMark())

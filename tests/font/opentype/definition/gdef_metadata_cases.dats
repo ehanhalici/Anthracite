@@ -12,7 +12,7 @@ staload "data_font/opentype/definition/gdef_classes.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
 
-fun kind_code(k: GdefGlyphKind): Nat = case+ k of
+fun kind_code(k: GdefGlyphKind): int = case+ k of
   | GlyphUnclassified() => 0 | GlyphBase() => 1 | GlyphLigature() => 2
   | GlyphMark() => 3 | GlyphComponent() => 4
 

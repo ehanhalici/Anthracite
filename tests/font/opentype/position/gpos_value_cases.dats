@@ -26,7 +26,7 @@ fun sample_checks(a: OtValueSample,z: OtValueSample,f: OtValueFormat): Nat = let
   val xp=(pixels(a.xPlace,if ilt(f.xd,0) then 0 else ~2)+pixels(z.xPlace,if ilt(f.xd,0) then 0 else ~1))
   val yp=(pixels(a.yPlace,if ilt(f.yd,0) then 0 else 7)+pixels(z.yPlace,if ilt(f.yd,0) then 0 else ~8))
   val xa=(pixels(a.xAdvance,if ilt(f.xad,0) then 0 else 127)+pixels(z.xAdvance,if ilt(f.xad,0) then 0 else ~128))
-  val ya: int=if ilt(f.yad,0) then pixels(a.yAdvance,0) else variation(a.yAdvance)
+  val ya=(if ilt(f.yad,0) then pixels(a.yAdvance,0) else variation(a.yAdvance)): Nat
 in ((xp+yp)+(xa+ya)) end
 fun samples(b: !Buf,v: OtValueInfo,f: OtValueFormat): Nat = let
   val a=ot_value_sample(b,v,5) and z=ot_value_sample(b,v,6)
@@ -38,7 +38,7 @@ fun check(f: OtValueFormat): Nat = let val b=gpos_fixture_value(f) in
   | ~ValueRejected(e) => let val ()=buf_free(b) in 1 end
   | ~ValueAccepted(v) => let val errors: Nat =samples(b,v,f) val ()=buf_free(b) in errors end end
 fun formats {n:nat} .<n>. (n: int(n),code: int,acc: Nat): Nat =
-  if n = 0 then acc else let val errors: Nat =case+ ot_value_format(code) of
-    | ~ValueFormatRejected() => 1 | ~ValueFormatAccepted(f) => check(f)
+  if n = 0 then acc else let val errors=(case+ ot_value_format(code) of
+    | ~ValueFormatRejected() => 1 | ~ValueFormatAccepted(f) => check(f)): Nat
   in formats(n-1, (code+1), (acc+errors)) end
 implement gpos_test_values() = formats(256,0,0)
