@@ -14,8 +14,9 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 implement gpos_pair_coverage(b,s,floor,glyphs) = let
-  val child=ot_optional_child(s,ot_u16(b,s,2),floor)
-in case+ child.kind of
+  val w=ot_word16(b,s,2)
+  val child=ot_optional_child(s,w.value,floor)
+in if not(w.ok) then CoverageRejected(ot_error(OtBounds(),s)) else case+ child.kind of
   | ChildMissing() => CoverageRejected(ot_error(OtBounds(),s))
   | ChildInvalid() => CoverageRejected(ot_error(OtBounds(),s))
   | ChildPresent() => ot_coverage_parse(b,child.span,glyphs) end

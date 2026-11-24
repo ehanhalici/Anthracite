@@ -14,21 +14,36 @@ staload "data_font/opentype/features/ot_feature_variations.sats"
 fun missing_child(): OtChild =
   @{kind=ChildMissing(), span= @{offset=0, length=0}}
 
-fun find_active {n:nat} .<n>. (
-  n: int(n), b: !Buf, span: OtSpan, count: int, coords: !Buf, axisCount: int, i: int
+(* The records lie inside the span (8 + 8*count <= length): each is a proven read. *)
+fun find_active {n,o,l,c,m,i:nat | o + l <= n; 8 + 8*c <= l; i + m == c} .<m>. (
+  m: int(m), b: !BufN(n), span: OtSpanAt(o,l), count: int(c), coords: !Buf, axisCount: int, i: int(i)
 ): OtChild =
-  if n = 0 then missing_child() else let
-    val at = iadd(8, imul(i, 8))
-    val floor = iadd(8, imul(count, 8))
-    val csetOff = ot_u32(b, span, at)
-    val substOff = ot_u32(b, span, iadd(at, 4))
-    val cset = ot_optional_child(span, csetOff, floor)
-  in if ot_condition_set_eval(b, cset, coords, axisCount)
-    then ot_optional_child(span, substOff, floor)
-    else find_active(n - 1, b, span, count, coords, axisCount, iadd(i, 1)) end
+  if m = 0 then missing_child() else let
+    val csetOff = ot_u32n(b, span, 8 + 8*i)
+    val substOff = ot_u32n(b, span, 8 + 8*i + 4)
+    val cset = ot_child_n{n,o,l}(span, csetOff, 8 + 8*count)
+  in if ot_condition_set_eval_n(b, cset, coords, axisCount)
+    then let val c = ot_child_n{n,o,l}(span, substOff, 8 + 8*count) in @{kind=c.kind, span=c.span} end
+    else find_active(m - 1, b, span, count, coords, axisCount, i + 1) end
 
-implement ot_feature_variations_active_subst(b, vinfo, coords, axisCount) =
-  find_active(vinfo.count, b, vinfo.span, vinfo.count, coords, axisCount, 0)
+(* The descriptor is bound to the image once per query; a validated one always binds, one that
+   does not is logged and has no active substitution. *)
+fun active_bound {n:nat} (b: !BufN(n), vinfo: OtFeatureVariationsInfo, coords: !Buf, axisCount: int): OtChild = let
+  val s = ot_span_lift(vinfo.span)
+  val count = airlock_int(vinfo.count)
+in if not(ot_span_in(bufn_len(b), s)) then unbound()
+  else if count < 0 then unbound()
+  else if 8 + 8*count > s.length then unbound()
+  else find_active(count, b, s, count, coords, axisCount, 0) end
+and unbound(): OtChild = let
+  val () = println!("event=feature_variations status=rejected reason=descriptor_outside_image")
+in missing_child() end
+
+implement ot_feature_variations_active_subst(b, vinfo, coords, axisCount) = let
+  val () = buf_index_borrow(b)
+  val r = active_bound(b, vinfo, coords, axisCount)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun subst_feature(
   b: !Buf, subst: OtChild, index: int, fallback: OtFeatureInfo

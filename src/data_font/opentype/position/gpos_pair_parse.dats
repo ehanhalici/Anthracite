@@ -14,9 +14,10 @@ staload "data_font/opentype/position/gpos_value_cache.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
-fun format_of(b: !Buf,s: OtSpan,glyphs: Nat,f: GposPairFormat): GposPairRead = case+ ot_u16(b,s,0) of
+fun format_of(b: !Buf,s: OtSpan,glyphs: Nat,f: GposPairFormat): GposPairRead = let val w=ot_word16(b,s,0) in
+  if not(w.ok) then PairRejected(ot_error(OtBounds(),s)) else case+ w.value of
   | 1 => gpos_pair_explicit(b,s,glyphs,f) | 2 => gpos_pair_classes(b,s,glyphs,f)
-  | _ => PairRejected(ot_error(OtFormat(),s))
+  | _ => PairRejected(ot_error(OtFormat(),s)) end
 implement gpos_pair_parse(b,s,glyphs) =
   if not(ot_span_valid(b,s)) orelse ilt(s.length,10) then PairRejected(ot_error(OtBounds(),s))
   else if not(ot_glyph_domain_valid(glyphs)) then PairRejected(ot_error(OtGlyphDomain(),s))

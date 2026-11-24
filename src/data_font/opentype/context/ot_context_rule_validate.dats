@@ -17,8 +17,10 @@ fun position_valid{kind:int}(domain: OtLayoutDomain(kind),position: int,count: i
   | OtPositioning() => ilt(position,count)
 fun actions {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,p: OtContextPattern,lookups: int,
   domain: OtLayoutDomain(kind),i: int): bool =
-  if n = 0 then true else let val at=iadd(p.actionsAt,imul(i,4)) in
-    if not(position_valid(domain,ot_u16(b,p.span,at),p.inputCount)) orelse ige(ot_u16(b,p.span,iadd(at,2)),lookups) then false
+  if n = 0 then true else let val at=iadd(p.actionsAt,imul(i,4))
+    val pw=ot_word16(b,p.span,at) and lw=ot_word16(b,p.span,iadd(at,2)) in
+    if not(pw.ok) then false else if not(lw.ok) then false
+    else if not(position_valid(domain,pw.value,p.inputCount)) orelse ige(lw.value,lookups) then false
     else actions(n-1,b,p,lookups,domain,iadd(i,1)) end
 fun atoms(b: !Buf,p: OtContextPattern,glyphs: int,encoding: OtContextEncoding): bool = case+ encoding of
   | ContextClasses() => true | ContextCoverages() => true

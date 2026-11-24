@@ -17,14 +17,30 @@ implement ot_script_select(b,info,tag) = let val found=ot_record_find(b,info.scr
   in if fallback.found then ot_record_child(b,info.scripts,fallback.index)
     else @{kind=ChildMissing(),span= @{offset=0,length=0}} end end
 
-implement ot_language_default(b,script) = case+ script.kind of
+fun default_unbound(): OtChild = let
+  val ()=println!("event=ot_language status=rejected reason=script_outside_image") in
+  @{kind=ChildInvalid(),span= @{offset=0,length=0}} end
+(* The script table lies inside the image and holds its default offset and language count. *)
+fun default_bound {n:nat} (b: !BufN(n),script: OtChild): OtChild = case+ script.kind of
   | ChildMissing() => script | ChildInvalid() => script
-  | ChildPresent() => let val r=ot_record_list(b,script.span,4) in
-    ot_optional_child(r.span,ot_u16(b,r.span,0),iadd(4,imul(r.count,6))) end
+  | ChildPresent() => let val s=ot_span_lift(script.span) in
+    if not(ot_span_in(bufn_len(b),s)) then default_unbound()
+    else if s.length < 4 then default_unbound()
+    else ot_optional_child(script.span,ot_u16n(b,s,0),iadd(4,imul(ot_u16n(b,s,2),6))) end
+implement ot_language_default(b,script) = let
+  val () = buf_index_borrow(b)
+  val r = default_bound(b,script)
+  val () = buf_unindex_borrow(b)
+in r end
 
-implement ot_language_named(b,script,tag) = case+ script.kind of
+fun named_bound {n:nat} (b: !BufN(n),script: OtChild,tag: OtTag): OtChild = case+ script.kind of
   | ChildMissing() => script | ChildInvalid() => script
   | ChildPresent() => let
-    val r=ot_record_list(b,script.span,4)
-    val found=ot_record_find(b,r,tag)
-  in if found.found then ot_record_child(b,r,found.index) else ot_language_default(b,script) end
+    val r=ot_record_list_in(b,script.span,4)
+    val found=ot_record_find_in(b,r,tag)
+  in if found.found then ot_record_child_in(b,r,found.index) else default_bound(b,script) end
+implement ot_language_named(b,script,tag) = let
+  val () = buf_index_borrow(b)
+  val r = named_bound(b,script,tag)
+  val () = buf_unindex_borrow(b)
+in r end

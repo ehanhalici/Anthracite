@@ -30,8 +30,9 @@ in case+ nat_ix(count) of
   else CursiveRejected(ot_error(OtCoverageIndex(),s)) end
 fun coverage(b: !Buf,s: OtSpan,count: int,glyphs: Nat): GposCursiveRead = let
   val floor=iadd(6,imul(count,4))
-  val child=ot_optional_child(s,ot_u16(b,s,2),floor)
-in case+ child.kind of
+  val w=ot_word16(b,s,2)
+  val child=ot_optional_child(s,w.value,floor)
+in if not(w.ok) then CursiveRejected(ot_error(OtBounds(),s)) else case+ child.kind of
   | ChildMissing() => CursiveRejected(ot_error(OtBounds(),s))
   | ChildInvalid() => CursiveRejected(ot_error(OtBounds(),s))
   | ChildPresent() => case+ ot_coverage_parse(b,child.span,glyphs) of
@@ -39,9 +40,12 @@ in case+ child.kind of
 implement gpos_cursive_parse(b,s,glyphs) =
   if not(ot_span_valid(b,s)) orelse ilt(s.length,6) then CursiveRejected(ot_error(OtBounds(),s))
   else if not(ot_glyph_domain_valid(glyphs)) then CursiveRejected(ot_error(OtGlyphDomain(),s))
-  else if ine(ot_u16(b,s,0),1) then CursiveRejected(ot_error(OtFormat(),s)) else let val count=ot_u16(b,s,4) in
+  else let val fmt=ot_word16(b,s,0) and cw=ot_word16(b,s,4) in
+    if not(fmt.ok) then CursiveRejected(ot_error(OtBounds(),s))
+    else if not(cw.ok) then CursiveRejected(ot_error(OtBounds(),s))
+    else if ine(fmt.value,1) then CursiveRejected(ot_error(OtFormat(),s)) else let val count=cw.value in
     if not(ot_rows_fit(s,6,count,4)) then CursiveRejected(ot_error(OtBounds(),s))
     else case+ nat_ix(glyphs) of
       | ~None_vt() => let val ()=println!("event=gpos_cursive status=rejected reason=negative_glyphs")
         in CursiveRejected(ot_error(OtGlyphDomain(),s)) end
-      | ~Some_vt(g) => coverage(b,s,count,g) end
+      | ~Some_vt(g) => coverage(b,s,count,g) end end

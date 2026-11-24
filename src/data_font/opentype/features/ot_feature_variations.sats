@@ -12,6 +12,19 @@ fun ot_feature_variations_validate_n{n:nat}(
   b: !BufN(n), info: OtLayoutInfoOf(n), remaining: &int >> _
 ): Option_vt(OtError)
 
+(* The same over the indexed image: a span proven inside it is read with every offset proven. *)
+fun ot_condition_eval_n{n,o,l:nat | o + l <= n}(
+  b: !BufN(n), span: OtSpanAt(o,l), coords: !Buf, axisCount: int
+): bool
+
+fun ot_condition_set_eval_n{n:nat}(
+  b: !BufN(n), child: OtChildOf(n), coords: !Buf, axisCount: int
+): bool
+
+fun ot_feature_table_subst_find_n{n,o,l:nat | o + l <= n}(
+  b: !BufN(n), substSpan: OtSpanAt(o,l), featureIndex: int
+): OtChildOf(n)
+
 fun ot_condition_eval(
   b: !Buf, span: OtSpan, coords: !Buf, axisCount: int
 ): bool

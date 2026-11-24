@@ -23,8 +23,10 @@ fun values{t,n:nat}(b: !Buf,s: OtSpan,c: OtCoverageInfoOf(t),f: OtValueFormat,at
 fun coverage(b: !Buf,s: OtSpan,glyphs: Nat,f: OtValueFormat,at: int,count: int,
   encoding: SingleKind): GposSingleRead = let
   val floor=iadd(at,imul(count,f.size))
-  val target=ot_optional_child(s,ot_u16(b,s,2),floor)
-in if igt(floor,s.length) then PositionSingleRejected(ot_error(OtBounds(),s)) else case+ target.kind of
+  val w=ot_word16(b,s,2)
+  val target=ot_optional_child(s,w.value,floor)
+in if not(w.ok) then PositionSingleRejected(ot_error(OtBounds(),s))
+  else if igt(floor,s.length) then PositionSingleRejected(ot_error(OtBounds(),s)) else case+ target.kind of
   | ChildMissing() => PositionSingleRejected(ot_error(OtBounds(),s))
   | ChildInvalid() => PositionSingleRejected(ot_error(OtBounds(),s))
   | ChildPresent() => case+ ot_coverage_parse(b,target.span,glyphs) of
@@ -38,17 +40,20 @@ in if igt(floor,s.length) then PositionSingleRejected(ot_error(OtBounds(),s)) el
              else values(b,s,c,f,at,k,floor,PositionIndexed(),glyphs))
           else PositionSingleRejected(ot_error(OtCoverageIndex(),s)))) end
 fun format_of(b: !Buf,s: OtSpan,glyphs: Nat,f: OtValueFormat): GposSingleRead =
-  case+ ot_u16(b,s,0) of
+  let val fmt=ot_word16(b,s,0) in if not(fmt.ok) then PositionSingleRejected(ot_error(OtBounds(),s)) else
+  case+ fmt.value of
   | 1 => coverage(b,s,glyphs,f,6,1,KindUniform())
-  | 2 => if ilt(s.length,8) then PositionSingleRejected(ot_error(OtBounds(),s))
-    else coverage(b,s,glyphs,f,8,ot_u16(b,s,6),KindIndexed())
-  | _ => PositionSingleRejected(ot_error(OtFormat(),s))
+  | 2 => if ilt(s.length,8) then PositionSingleRejected(ot_error(OtBounds(),s)) else let val cw=ot_word16(b,s,6) in
+    if cw.ok then coverage(b,s,glyphs,f,8,cw.value,KindIndexed()) else PositionSingleRejected(ot_error(OtBounds(),s)) end
+  | _ => PositionSingleRejected(ot_error(OtFormat(),s)) end
 implement gpos_single_parse(b,s,glyphs) =
   if not(ot_span_valid(b,s)) orelse ilt(s.length,6) then PositionSingleRejected(ot_error(OtBounds(),s))
   else if not(ot_glyph_domain_valid(glyphs)) then PositionSingleRejected(ot_error(OtGlyphDomain(),s))
   else case+ nat_ix(glyphs) of
     | ~None_vt() => let val ()=println!("event=gpos_single status=rejected reason=negative_glyphs")
       in PositionSingleRejected(ot_error(OtGlyphDomain(),s)) end
-    | ~Some_vt(g) => case+ ot_value_format(ot_u16(b,s,4)) of
+    | ~Some_vt(g) => let val vw=ot_word16(b,s,4) in
+      if not(vw.ok) then PositionSingleRejected(ot_error(OtBounds(),s)) else
+      case+ ot_value_format(vw.value) of
       | ~ValueFormatRejected() => PositionSingleRejected(ot_error(OtFormat(),s))
-      | ~ValueFormatAccepted(f) => format_of(b,s,g,f)
+      | ~ValueFormatAccepted(f) => format_of(b,s,g,f) end

@@ -9,9 +9,22 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
-implement ot_language_info(b,s) = let val required=ot_u16(b,s,2) in
-  @{span=s,count=ot_u16(b,s,4),
+fun language_at {n,o,l:nat | o + l <= n} (b: !BufN(n),s: OtSpanAt(o,l)): OtLanguageInfo =
+  if s.length < 6 then let
+    val ()=println!("event=ot_language status=rejected reason=langsys_outside_image")
+  in @{span=s,count=0,required= @{found=false,index=0}} end
+  else let val required=ot_u16n(b,s,2) in
+  @{span=s,count=ot_u16n(b,s,4),
     required= @{found=ine(required,WORD16_MAX_VALUE),index=if ine(required,WORD16_MAX_VALUE) then required else 0}} end
+implement ot_language_info_in(b,s0) = let val s=ot_span_lift(s0) in
+  if ot_span_in(bufn_len(b),s) then language_at(b,s) else let
+    val ()=println!("event=ot_language status=rejected reason=langsys_outside_image")
+  in @{span=s0,count=0,required= @{found=false,index=0}} end end
+implement ot_language_info(b,s) = let
+  val () = buf_index_borrow(b)
+  val r = ot_language_info_in(b,s)
+  val () = buf_unindex_borrow(b)
+in r end
 
 (* The feature indices lie inside the span (6 + 2*count <= length): each is a proven read. *)
 fun indices_valid {n,o,l,c,i:nat | o + l <= n; 6 + 2*c <= l; i <= c} .<c-i>.

@@ -25,6 +25,8 @@ datatype OtErrorReason = OtBounds | OtFormat | OtGlyphDomain | OtOrder | OtCover
   | OtReference | OtUnsupported | OtCapacity
 typedef OtError = @{reason=OtErrorReason,offset=int}
 typedef OtRange = @{first=int,last=int,value=int}
+(* A uint16 read at an offset the type does not fix: ok=false when it lies outside its span (value 0). *)
+typedef OtWordRead = @{ok=bool,value=natLte(65535)}
 typedef OtIndex = @{found=bool,index=int}
 (* The coverage total t links a coverage to every table indexed by its glyph index: a found
    slot is typed [i | i < t]. OtCoverageInfo is the existential form for code that does not

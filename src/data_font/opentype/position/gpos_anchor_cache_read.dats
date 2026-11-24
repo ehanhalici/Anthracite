@@ -12,7 +12,8 @@ staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache.sats"
 fun read(b: !Buf,s: OtSpan,field: int,floor: int,p: OtAnchorPresence): OtAnchorSlotRead =
   if ilt(field,0) orelse igt(field,isub(s.length,2)) then AnchorSlotRejected(ot_error(OtBounds(),s))
-  else ot_anchor_slot_parse(b,s,ot_u16(b,s,field),floor,p)
+  else let val w=ot_word16(b,s,field) in
+    if w.ok then ot_anchor_slot_parse(b,s,w.value,floor,p) else AnchorSlotRejected(ot_error(OtBounds(),s)) end
 fun fill {n,i,c:nat | i <= n; 4*n <= c} .<n-i>. (b: !Buf,s: OtSpan,fields: !BufN(c),floor: int,
   p: OtAnchorPresence,cache: OtAnchorCache(n,i)): OtAnchorCacheRead = let
   val count=ot_anchor_cache_count(cache) and index=ot_anchor_cache_filled(cache)

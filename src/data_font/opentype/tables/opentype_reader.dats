@@ -14,8 +14,6 @@ implement ot_glyph_domain_valid(glyphs) = igt(glyphs,0) andalso ile(glyphs,WORD1
 implement ot_rows_fit(s,header,count,stride) = ige(header,0) andalso ile(header,s.length)
   andalso ige(count,0) andalso igt(stride,0) andalso ile(count,idiv(isub(s.length,header),stride))
 implement ot_u16(b,s,relative) = sfnt_be16(b,iadd(s.offset,relative))
-implement ot_range(b,s,index) = let val at=iadd(4,imul(index,6)) in
-  @{first=ot_u16(b,s,at),last=ot_u16(b,s,iadd(at,2)),value=ot_u16(b,s,iadd(at,4))} end
 implement ot_encoding_of(code) = case+ code of
   | 1 => Some_vt(OtList()) | 2 => Some_vt(OtRanges()) | _ => None_vt()
 implement ot_error(reason,s) = @{reason=reason,offset=s.offset}
@@ -31,6 +29,7 @@ implement ot_child_valid(child) = case+ child.kind of
 
 implement ot_u16n(b,s,relative) = sfnt_u16(b,s.offset+relative)
 implement ot_u32n(b,s,relative) = sfnt_u32(b,s.offset+relative)
+implement ot_s16n(b,s,relative) = sfnt_s16(b,s.offset+relative)
 implement ot_range_n(b,s,index) = let val at=4+6*index in
   @{first=ot_u16n(b,s,at),last=ot_u16n(b,s,at+2),value=ot_u16n(b,s,at+4)} end
 implement ot_span_in(m,s) =
@@ -44,3 +43,14 @@ implement ot_child_n(parent,relative,floor) =
   else if relative >= parent.length then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
   else @{kind=ChildPresent(),span= @{offset=parent.offset+relative,length=parent.length-relative}}
 implement ot_midpoint(lo,hi) = lo + half(hi - lo)
+implement ot_u16_row(b,s,at) = let val a=airlock_int(at) in
+  if a < 0 then @{ok=false,value=0}
+  else if a > s.length - 2 then @{ok=false,value=0}
+  else @{ok=true,value=ot_u16n(b,s,a)} end
+fun word_bound {n:nat} (b: !BufN(n),s0: OtSpan,at: int): OtWordRead = let val s=ot_span_lift(s0) in
+  if ot_span_in(bufn_len(b),s) then ot_u16_row(b,s,at) else @{ok=false,value=0} end
+implement ot_word16(b,s,at) = let
+  val () = buf_index_borrow(b)
+  val r = word_bound(b,s,at)
+  val () = buf_unindex_borrow(b)
+in r end

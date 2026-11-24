@@ -15,7 +15,7 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
 staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 fun payload(b: !Buf,h: OtLookupInfo(1),glyphs: int,i: int): GsubLigaturesRead = let
-  val child=ot_optional_child(h.span,ot_u16(b,h.span,iadd(6,imul(i,2))),ot_lookup_header_floor(h))
+  val child=ot_lookup_subtable_child(b,h.span,ot_lookup_header_floor(h),i)
 in case+ child.kind of | ChildMissing() => LigaturesRejected(ot_error(OtBounds(),h.span))
   | ChildInvalid() => LigaturesRejected(ot_error(OtBounds(),h.span))
   | ChildPresent() => ot_ligation_payload(b,child.span,glyphs,h.action) end

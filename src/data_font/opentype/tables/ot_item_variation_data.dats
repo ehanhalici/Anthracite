@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
+staload "foundation/int_kinds.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
@@ -15,44 +16,62 @@ fun round_fixed16(acc: llint): int = let
   val rounded = if acc >= 0LL then (acc + 32768LL) / 65536LL else (acc - 32768LL) / 65536LL
 in airlock_i32(rounded) end
 
-(* A column outside the file is SFNT_ABSENT16, which the sum turns into the malformed-row result. *)
-fun column_delta(b: !Buf, s: OtSpan, rowAt: int, words: int, k: int): int =
-  if ilt(k, words) then sfnt_signed16(b, iadd(s.offset, iadd(rowAt, imul(k, 2))))
+(* The columns of a row lie inside the span: k < words reads the 16-bit column at rowAt + 2k, a
+   later one the byte at rowAt + words + k, and both end before rowAt + words + count. *)
+fun column_delta {n,o,l,w,c,a,k:nat | o + l <= n; a + w + c <= l; k < c}
+  (b: !BufN(n),s: OtSpanAt(o,l),rowAt: int(a),words: int(w),count: int(c),k: int(k)): int =
+  if k < words then ot_s16n(b,s,rowAt+2*k)
   else let
-    val raw = buf_peek(b, iadd(s.offset, iadd(rowAt, iadd(imul(words, 2), isub(k, words)))))
-  in if ilt(raw, 0) then SFNT_ABSENT16 else if ige(raw, 128) then isub(raw, 256) else raw end
+    val raw = bufn_get(b,s.offset+rowAt+words+k)
+  in if raw >= 128 then raw - 256 else raw end
 
-macdef ROW_MALFORMED = ~9223372036854775807LL
-
-fun sum_delta_columns {n:nat} .<n>. (
-  n: int(n), b: !Buf, s: OtSpan, regions: OtVariationRegionList, words: int,
-  coords: !Buf, axisCount: int, rowAt: int, k: int, acc: llint
+fun sum_delta_columns {n,o,l,w,c,a,k:nat | o + l <= n; 6 + 2*c <= l; a + w + c <= l; k <= c} .<c-k>. (
+  b: !BufN(n), s: OtSpanAt(o,l), regions: OtVariationRegionList, words: int(w), count: int(c),
+  coords: !Buf, axisCount: int, rowAt: int(a), k: int(k), acc: llint
 ): llint =
-  if n = 0 then acc else let
-    val delta = column_delta(b, s, rowAt, words, k)
-  in if ilt(delta, ~32768) then ROW_MALFORMED else let
-    val rindex = ot_u16(b, s, iadd(6, imul(k, 2)))
-    val sc = ot_item_var_region_scalar(b, regions, rindex, coords, axisCount)
+  if k >= count then acc else let
+    val delta = column_delta(b, s, rowAt, words, count, k)
+    val rindex = ot_u16n(b, s, 6 + 2*k)
+    val sc = ot_item_var_region_scalar_n(b, regions, rindex, coords, axisCount)
     val term = g0int2int_int_llint(delta) * g0int2int_int_llint(sc)
-    val nextAcc = acc + term
-  in sum_delta_columns(n - 1, b, s, regions, words, coords, axisCount, rowAt, iadd(k, 1), nextAcc) end end
+  in sum_delta_columns(b, s, regions, words, count, coords, axisCount, rowAt, k + 1, acc + term) end
 
-fun row_delta(total: llint): int =
-  if total = ROW_MALFORMED then let
-    val () = println!("event=item_var_delta status=rejected reason=row_malformed") in 0 end
-  else round_fixed16(total)
+fun row_missing(): int = let
+  val () = println!("event=item_var_delta status=rejected reason=row_outside_data") in 0 end
 
-implement ot_item_var_data_delta(
-  b, s, regions, inner, coords, axisCount
-) = let
-  val itemCount = ot_u16(b, s, 0)
-  val rawWords = ot_u16(b, s, 2)
-  val words = imod(rawWords, WORD16_SIGN_BIT)
-  val rcount = ot_u16(b, s, 4)
-  val rowBytes = iadd(imul(words, 2), isub(rcount, words))
-  val deltaOffset = iadd(6, imul(rcount, 2))
-  val rowAt = iadd(deltaOffset, imul(inner, rowBytes))
-in if ilt(inner, 0) orelse ige(inner, itemCount) orelse ilt(s.length, iadd(rowAt, rowBytes)) then 0
-  else if rcount < 0 then let
-    val () = println!("event=item_var_delta status=rejected reason=region_count_outside_file") in 0 end
-  else row_delta(sum_delta_columns(rcount, b, s, regions, words, coords, axisCount, rowAt, 0, 0LL)) end
+(* The 15 low bits of the field count the 16-bit columns. *)
+fun words_of {r:nat | r <= 65535} (raw: int(r)): [w:nat | w <= 32767] int(w) =
+  if raw >= 32768 then raw - 32768 else raw
+
+fun rows {n,o,l,c,w:nat | o + l <= n; 6 + 2*c <= l} (
+  b: !BufN(n), s: OtSpanAt(o,l), regions: OtVariationRegionList, inner: int,
+  coords: !Buf, axisCount: int, count: int(c), words: int(w)
+): FontUnitDelta = let
+  val rowAtL = 6LL + 2LL * g0int2int_int_llint(count)
+    + g0int2int_int_llint(inner) * g0int2int_int_llint(words + count)
+in if rowAtL + g0int2int_int_llint(words + count) > g0int2int_int_llint(s.length) then row_missing() else let
+  val rowAt = airlock_int(airlock_i32(rowAtL))
+in if rowAt < 6 + 2*count then row_missing()
+  else if rowAt + words + count > s.length then row_missing()
+  else round_fixed16(sum_delta_columns(b, s, regions, words, count, coords, axisCount, rowAt, 0, 0LL)) end end
+
+implement ot_item_var_data_delta_n(b, s, regions, inner, coords, axisCount) =
+  if s.length < 6 then row_missing() else let
+    val itemCount = ot_u16n(b, s, 0)
+    val words = words_of(ot_u16n(b, s, 2))
+    val rcount = ot_u16n(b, s, 4)
+  in if inner < 0 then 0
+    else if inner >= itemCount then 0
+    else if 6 + 2*rcount > s.length then row_missing()
+    else rows(b, s, regions, inner, coords, axisCount, rcount, words) end
+
+fun data_bound {n:nat} (
+  b: !BufN(n), s0: OtSpan, regions: OtVariationRegionList, inner: int, coords: !Buf, axisCount: int
+): FontUnitDelta = let val s = ot_span_lift(s0) in
+  if ot_span_in(bufn_len(b), s) then ot_item_var_data_delta_n(b, s, regions, inner, coords, axisCount)
+  else row_missing() end
+implement ot_item_var_data_delta(b, s, regions, inner, coords, axisCount) = let
+  val () = buf_index_borrow(b)
+  val r = data_bound(b, s, regions, inner, coords, axisCount)
+  val () = buf_unindex_borrow(b)
+in r end

@@ -10,8 +10,9 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
 fun read_class(b: !Buf,info: OtContextInfo,field: int): OtClassRead = let
-  val child=ot_optional_child(info.span,ot_u16(b,info.span,field),info.floor)
-in case+ child.kind of
+  val w=ot_word16(b,info.span,field)
+  val child=ot_optional_child(info.span,w.value,info.floor)
+in if not(w.ok) then ClassRejected(ot_error(OtBounds(),info.span)) else case+ child.kind of
   | ChildMissing() => ClassRejected(ot_error(OtBounds(),info.span))
   | ChildInvalid() => ClassRejected(ot_error(OtBounds(),info.span))
   | ChildPresent() => ot_classdef_parse(b,child.span,info.glyphs) end

@@ -7,11 +7,12 @@ staload "airlock.sats"
 #include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
+staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
 fun payload(b: !Buf,h: OtSingleHeader,glyphs: int,i: int): GsubSingleRead = let
-  val child=ot_optional_child(h.span,ot_u16(b,h.span,iadd(6,imul(i,2))),h.floor)
+  val child=ot_lookup_subtable_child(b,h.span,h.floor,i)
 in case+ child.kind of
   | ChildMissing() => SingleRejected(ot_error(OtBounds(),h.span))
   | ChildInvalid() => SingleRejected(ot_error(OtBounds(),h.span))

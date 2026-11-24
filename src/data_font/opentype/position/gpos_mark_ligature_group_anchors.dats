@@ -21,9 +21,11 @@ fun fill {n,i:nat | i <= n}{r:nat} .<r>. (remaining: int(r),b: !Buf,group: GposL
 in if remaining = 0 then LigatureAnchorsPartial(cache)
   else if filled = capacity then let val ()=ot_anchor_cache_dispose(cache)
     in LigatureAnchorsRejected(ot_error(OtReference(),group.span)) end else
-    case+ ot_anchor_slot_parse(b,group.span,ot_u16(b,group.span,field),group.floor,AnchorOptional()) of
+    let val w=ot_word16(b,group.span,field) in
+    if not(w.ok) then let val ()=ot_anchor_cache_dispose(cache) in LigatureAnchorsRejected(ot_error(OtBounds(),group.span)) end else
+    case+ ot_anchor_slot_parse(b,group.span,w.value,group.floor,AnchorOptional()) of
     | ~AnchorSlotRejected(e) => let val ()=ot_anchor_cache_dispose(cache) in LigatureAnchorsRejected(e) end
-    | ~AnchorSlotAccepted(v) => fill(remaining-1,b,group,ot_anchor_cache_append(cache,v)) end
+    | ~AnchorSlotAccepted(v) => fill(remaining-1,b,group,ot_anchor_cache_append(cache,v)) end end
 (* Per group: no allocation; a negative product is rejected visibly, never clamped. *)
 implement gpos_ligature_group_anchors(b,group,classes,cache) = let val n=airlock_int(imul(group.components,classes)) in
   if n >= 0 then fill(n,b,group,cache)

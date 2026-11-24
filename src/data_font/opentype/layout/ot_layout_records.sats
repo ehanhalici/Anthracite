@@ -17,3 +17,9 @@ fun ot_record_child_n{n,o,l,h,c,i:nat | o + l <= n; h + 6*c <= l; i < c}(b: !Buf
 (* Tags valid and ascending (repeated allowed), every child present / and pairwise distinct. *)
 fun ot_records_repeated_n{n,o,l,h,c:nat | o + l <= n; h + 6*c <= l}(b: !BufN(n),records: OtRecordsAt(o,l,h,c)): bool
 fun ot_records_unique_n{n,o,l,h,c:nat | o + l <= n; h + 6*c <= l}(b: !BufN(n),records: OtRecordsAt(o,l,h,c)): bool
+(* A stored list (descriptor kept by the caller) over the indexed image: the list is bound to
+   it once (span inside, rows inside the span); one that does not bind is logged, never read. *)
+fun ot_record_list_in{n:nat}(b: !BufN(n),span: OtSpan,header: int): OtRecordList
+fun ot_record_tag_in{n:nat}(b: !BufN(n),records: OtRecordList,index: int): OtTag
+fun ot_record_child_in{n:nat}(b: !BufN(n),records: OtRecordList,index: int): OtChild
+fun ot_record_find_in{n:nat}(b: !BufN(n),records: OtRecordList,tag: OtTag): OtIndex

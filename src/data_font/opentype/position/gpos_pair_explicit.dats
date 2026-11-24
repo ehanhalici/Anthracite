@@ -29,7 +29,8 @@ fun sets{t:nat}(b: !Buf,s: OtSpan,c: OtCoverageInfoOf(t),f: GposPairFormat,glyph
     | ~PairSetsRejected(e) => PairRejected(e) | ~PairSetsAccepted(cache,total) =>
       ingest(b,s,gpos_pair_info(s,c,f,glyphs),cache,total))
   else PairRejected(ot_error(OtCoverageIndex(),s))
-implement gpos_pair_explicit(b,s,glyphs,f) = let val count=ot_u16(b,s,8) in
-  if not(ot_rows_fit(s,10,count,2)) then PairRejected(ot_error(OtBounds(),s)) else
+implement gpos_pair_explicit(b,s,glyphs,f) = let val cw=ot_word16(b,s,8) val count=cw.value in
+  if not(cw.ok) then PairRejected(ot_error(OtBounds(),s))
+  else if not(ot_rows_fit(s,10,count,2)) then PairRejected(ot_error(OtBounds(),s)) else
     case+ gpos_pair_coverage(b,s,iadd(10,imul(count,2)),glyphs) of
     | ~CoverageRejected(e) => PairRejected(e) | ~CoverageAccepted(c) => sets(b,s,c,f,glyphs,count) end

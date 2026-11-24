@@ -16,7 +16,7 @@ fun resolved(b: !Buf,s: OtSpan,glyphs: int,a: OtLookupKind(1)): OtReverseSlotRea
   | SubAlternate() => direct(b,s,glyphs,a) | SubLigature() => direct(b,s,glyphs,a)
   | SubContext() => direct(b,s,glyphs,a) | SubChained() => direct(b,s,glyphs,a)
 implement ot_reverse_slot_parse(b,h,glyphs,index) = let
-  val child=ot_optional_child(h.span,ot_u16(b,h.span,iadd(6,imul(index,2))),ot_lookup_header_floor(h))
+  val child=ot_lookup_subtable_child(b,h.span,ot_lookup_header_floor(h),index)
 in case+ child.kind of | ChildPresent() => resolved(b,child.span,glyphs,h.action)
   | ChildMissing() => ReverseSlotRejected(ot_error(OtBounds(),h.span))
   | ChildInvalid() => ReverseSlotRejected(ot_error(OtBounds(),h.span)) end

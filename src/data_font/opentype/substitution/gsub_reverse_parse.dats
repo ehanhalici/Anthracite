@@ -12,24 +12,34 @@ staload "data_font/opentype/substitution/gsub_reverse_types.sats"
 staload "data_font/opentype/tables/opentype_glyphs.sats"
 staload "data_font/opentype/substitution/gsub_reverse.sats"
 staload "data_font/opentype/substitution/gsub_reverse_work.sats"
-fun outputs{back,look:nat}(b: !Buf,s: OtSpan,glyphs: int,back: int(back),look: int(look)): GsubReverseRead = let
-  val at=iadd(10,imul(iadd(back,look),2))
-  val count=ot_u16(b,s,isub(at,2))
-in if not(ot_rows_fit(s,at,count,2)) then ReverseRejected(ot_error(OtBounds(),s))
-  else if not(ot_glyph_array_valid(b,s,at,count,glyphs)) then ReverseRejected(ot_error(OtGlyphDomain(),s))
-  else gsub_reverse_coverages(b,@{span=s,back=back,look=look,output=at,count=count,glyphs=glyphs}) end
-fun lookahead{back:nat}(b: !Buf,s: OtSpan,glyphs: int,back: int(back)): GsubReverseRead =
-  case+ nat_ix(ot_u16(b,s,iadd(6,imul(back,2)))) of
-  | ~None_vt() => let val ()=println!("event=reverse_parse status=rejected reason=negative_lookahead_count")
-    in ReverseRejected(ot_error(OtBounds(),s)) end
-  | ~Some_vt(look) => if not(ot_rows_fit(s,iadd(10,imul(back,2)),look,2)) then ReverseRejected(ot_error(OtBounds(),s))
-    else outputs(b,s,glyphs,back,look)
-implement gsub_reverse_parse(b,s,glyphs) =
-  if not(ot_span_valid(b,s)) orelse ilt(s.length,6) then ReverseRejected(ot_error(OtBounds(),s))
-  else if not(ot_glyph_domain_valid(glyphs)) then ReverseRejected(ot_error(OtGlyphDomain(),s))
-  else if ine(ot_u16(b,s,0),1) then ReverseRejected(ot_error(OtFormat(),s))
-  else case+ nat_ix(ot_u16(b,s,4)) of
-  | ~None_vt() => let val ()=println!("event=reverse_parse status=rejected reason=negative_backtrack_count")
-    in ReverseRejected(ot_error(OtBounds(),s)) end
-  | ~Some_vt(back) => if not(ot_rows_fit(s,8,back,2)) then ReverseRejected(ot_error(OtBounds(),s))
-    else lookahead(b,s,glyphs,back)
+(* The header of the table: every count and offset is a proven read; the coverage cache is built
+   afterwards (it reads through the unindexed image). *)
+datavtype Header = HeaderBad of OtError | {bb,ll:nat} HeaderOk of GsubReverseInfo(bb,ll)
+fun outputs {n,o,l,back,look:nat | o + l <= n; 10 + 2*(back+look) <= l}
+  (b: !BufN(n),s: OtSpanAt(o,l),glyphs: int,back: int(back),look: int(look)): Header = let
+  val at=10+2*(back+look)
+  val count=ot_u16n(b,s,at-2)
+in if at + 2*count > s.length then HeaderBad(ot_error(OtBounds(),s))
+  else if not(ot_glyph_array_valid_n(b,s,at,count,glyphs)) then HeaderBad(ot_error(OtGlyphDomain(),s))
+  else HeaderOk(@{span=s,back=back,look=look,output=at,count=count,glyphs=glyphs}) end
+fun lookahead {n,o,l,back:nat | o + l <= n; 10 + 2*back <= l}(b: !BufN(n),s: OtSpanAt(o,l),glyphs: int,back: int(back)): Header = let
+  val look=ot_u16n(b,s,6+2*back)
+in if 10 + 2*back + 2*look > s.length then HeaderBad(ot_error(OtBounds(),s))
+  else outputs(b,s,glyphs,back,look) end
+fun header_at {n,o,l:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l),glyphs: int): Header =
+  if s.length < 6 then HeaderBad(ot_error(OtBounds(),s))
+  else if not(ot_glyph_domain_valid(glyphs)) then HeaderBad(ot_error(OtGlyphDomain(),s))
+  else if ot_u16n(b,s,0) != 1 then HeaderBad(ot_error(OtFormat(),s))
+  else let val back=ot_u16n(b,s,4) in
+    if 8 + 2*back > s.length then HeaderBad(ot_error(OtBounds(),s))
+    else if 10 + 2*back > s.length then HeaderBad(ot_error(OtBounds(),s))
+    else lookahead(b,s,glyphs,back) end
+fun header_bound {n:nat}(b: !BufN(n),s0: OtSpan,glyphs: int): Header = let val s=ot_span_lift(s0) in
+  if ot_span_in(bufn_len(b),s) then header_at(b,s,glyphs) else HeaderBad(ot_error(OtBounds(),s0)) end
+implement gsub_reverse_parse(b,s,glyphs) = let
+  val () = buf_index_borrow(b)
+  val h = header_bound(b,s,glyphs)
+  val () = buf_unindex_borrow(b)
+in case+ h of
+  | ~HeaderBad(e) => ReverseRejected(e)
+  | ~HeaderOk(info) => gsub_reverse_coverages(b,info) end

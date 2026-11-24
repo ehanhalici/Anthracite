@@ -12,7 +12,7 @@ staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_work.sats"
 fun payload(b: !Buf,h: OtLookupInfo(2),glyphs: int,i: int): OtPositionPayloadRead = let
-  val child=ot_optional_child(h.span,ot_u16(b,h.span,iadd(6,imul(i,2))),ot_lookup_header_floor(h))
+  val child=ot_lookup_subtable_child(b,h.span,ot_lookup_header_floor(h),i)
 in case+ child.kind of | ChildMissing() => PositionPayloadRejected(ot_error(OtBounds(),h.span))
   | ChildInvalid() => PositionPayloadRejected(ot_error(OtBounds(),h.span))
   | ChildPresent() => ot_position_payload_resolve(b,child.span,glyphs,h.action) end

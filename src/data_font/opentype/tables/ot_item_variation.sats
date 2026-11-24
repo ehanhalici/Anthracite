@@ -11,6 +11,24 @@ fun ot_item_var_store_parse(
   b: !Buf, span: OtSpan
 ): OtItemVarStoreRead
 
+(* The same over the indexed image: a span proven inside it is parsed with every read proven; a
+   stored descriptor (regions, store, data span) is bound to the image once per query. *)
+fun ot_item_var_store_parse_n{n,o,l:nat | o + l <= n}(
+  b: !BufN(n), span: OtSpanAt(o,l)
+): OtItemVarStoreRead
+
+fun ot_item_var_region_scalar_n{n:nat}(
+  b: !BufN(n), regions: OtVariationRegionList, regionIndex: int, coords: !Buf, axisCount: int
+): [s:nat | s <= 65536] int(s)
+
+fun ot_item_var_store_delta_n{n:nat}(
+  b: !BufN(n), store: OtItemVarStoreInfo, outerIndex: int, innerIndex: int, coords: !Buf, axisCount: int
+): FontUnitDelta
+
+fun ot_item_var_data_delta_n{n,o,l:nat | o + l <= n}(
+  b: !BufN(n), s: OtSpanAt(o,l), regions: OtVariationRegionList, inner: int, coords: !Buf, axisCount: int
+): FontUnitDelta
+
 fun ot_item_var_region_scalar(
   b: !Buf, regions: OtVariationRegionList, regionIndex: int, coords: !Buf, axisCount: int
 ): [s:nat | s <= 65536] int(s)

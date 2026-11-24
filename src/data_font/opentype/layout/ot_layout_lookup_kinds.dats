@@ -30,8 +30,36 @@ implement ot_lookup_kind_code(action) = case+ action of
   | PosSingle() => 1 | PosPair() => 2 | PosCursive() => 3
   | PosMarkBase() => 4 | PosMarkLigature() => 5 | PosMarkMark() => 6
   | PosContext() => 7 | PosChained() => 8 | PosExtension() => 9
-implement ot_lookup_span(b,info,index) = ot_optional_child(info.lookups,
-  ot_u16(b,info.lookups,iadd(2,imul(index,2))),iadd(2,imul(info.lookupCount,2)))
-implement ot_lookup_info(b,s,action,flags) = let val count=ot_u16(b,s,4) in
-  @{span=s,action=action,flags=flags,count=count,
-    markSet=if flags.useMarkSet then ot_u16(b,s,iadd(6,imul(count,2))) else 0} end
+fun span_unbound(): OtChild = let
+  val ()=println!("event=ot_lookup status=rejected reason=lookup_list_outside_image") in
+  @{kind=ChildInvalid(),span= @{offset=0,length=0}} end
+(* The lookup list bound to the image once: its span inside it and the offset of the index inside
+   the list; an index outside it (never a validated one) is logged and invalid. *)
+fun span_bound {n:nat} (b: !BufN(n),info: OtLayoutInfo,index: int): OtChild = let
+  val s=ot_span_lift(info.lookups) val i=airlock_int(index)
+in if not(ot_span_in(bufn_len(b),s)) then span_unbound()
+  else if i < 0 then span_unbound()
+  else if i > 65535 then span_unbound()
+  else if 2 + 2*i + 2 > s.length then span_unbound()
+  else ot_optional_child(info.lookups,ot_u16n(b,s,2+2*i),iadd(2,imul(info.lookupCount,2))) end
+implement ot_lookup_span(b,info,index) = let
+  val () = buf_index_borrow(b)
+  val r = span_bound(b,info,index)
+  val () = buf_unindex_borrow(b)
+in r end
+
+fun lookup_unbound(): int = let
+  val ()=println!("event=ot_lookup status=rejected reason=lookup_outside_image") in 0 end
+fun count_bound {n:nat} (b: !BufN(n),s0: OtSpan,useMarkSet: bool): @(int,int) = let
+  val s=ot_span_lift(s0)
+in if not(ot_span_in(bufn_len(b),s)) then @(lookup_unbound(),0)
+  else if s.length < 6 then @(lookup_unbound(),0) else let
+    val count=ot_u16n(b,s,4)
+  in if useMarkSet then (if 6 + 2*count + 2 > s.length then @(lookup_unbound(),0)
+      else @(count,ot_u16n(b,s,6+2*count)))
+    else @(count,0) end end
+implement ot_lookup_info(b,s,action,flags) = let
+  val () = buf_index_borrow(b)
+  val r = count_bound(b,s,flags.useMarkSet)
+  val () = buf_unindex_borrow(b)
+in @{span=s,action=action,flags=flags,count=r.0,markSet=r.1} end
