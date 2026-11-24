@@ -24,6 +24,7 @@ fun work_remove_at{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m)): 
   | @CCons(_,_,_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
   | @CEmbed(_,_,_,_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
   | @CSelection(_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
+  | @CMemo(_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
   | @CView(_,_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
 implement cache_work_begin(cache,now,clock) = let
   val ()=work_remove_at(cache)
@@ -36,6 +37,7 @@ fun work_state{n:nat} .<n>. (cache: !CacheList(n)): EmbedWorkState =
   | CCons(p,t,w,h,rest) => work_state(rest)
   | CEmbed(p,s,d,w,h,rest) => work_state(rest)
   | CSelection(s,p,rest) => work_state(rest)
+  | CMemo(m,rest) => work_state(rest)
   | CView(p,s,state,rest) => work_state(rest)
 fun work_update{n:nat} .<n>. (cache: !CacheList(n),state: EmbedWorkState): void =
   case+ cache of
@@ -44,6 +46,7 @@ fun work_update{n:nat} .<n>. (cache: !CacheList(n),state: EmbedWorkState): void 
   | CCons(p,t,w,h,rest) => work_update(rest,state)
   | CEmbed(p,s,d,w,h,rest) => work_update(rest,state)
   | CSelection(s,p,rest) => work_update(rest,state)
+  | CMemo(m,rest) => work_update(rest,state)
   | CView(p,s,view,rest) => work_update(rest,state)
 fun work_scope(cache: !Cache): EmbedWorkScope = let val state=work_state(cache) in state.scope end
 fun work_set_scope(cache: !Cache,scope: EmbedWorkScope): void = let
@@ -55,6 +58,7 @@ fun work_mark_pending(cache: !Cache): void = let
   val ()=state.pending := true
 in work_update(cache,state) end
 implement cache_work_pending(cache) = let val state=work_state(cache) in state.pending end
+implement cache_work_mark_pending(cache) = work_mark_pending(cache)
 implement cache_frame_now(cache) = let val state=work_state(cache) in state.now end
 fun work_clock(cache: !Cache): Clock = let val state=work_state(cache) in state.clock end
 fun work_allow(cache: !Cache): bool = let
@@ -91,6 +95,7 @@ fun work_has_document{n:nat} .<n>. (cache: !CacheList(n),path: !Buf,stamp: Embed
   | CWork(state,pins,rest) => work_has_document(rest,path,stamp)
   | CCons(p,t,w,h,rest) => work_has_document(rest,path,stamp)
   | CSelection(s,p,rest) => work_has_document(rest,path,stamp)
+  | CMemo(m,rest) => work_has_document(rest,path,stamp)
   | CView(p,s,state,rest) => work_has_document(rest,path,stamp)
   | CEmbed(p,s,d,w,h,rest) => (buffer_equal_from(p,path,0) andalso embedded_source_equal(s,stamp))
     orelse work_has_document(rest,path,stamp)
@@ -116,6 +121,7 @@ fun work_pin_add{n:nat} .<n>. (cache: !CacheList(n),path: !Buf,stamp: EmbedSourc
   | CCons(p,t,w,h,rest) => work_pin_add(rest,path,stamp,key)
   | CEmbed(p,s,d,w,h,rest) => work_pin_add(rest,path,stamp,key)
   | CSelection(s,p,rest) => work_pin_add(rest,path,stamp,key)
+  | CMemo(m,rest) => work_pin_add(rest,path,stamp,key)
   | CView(p,s,state,rest) => work_pin_add(rest,path,stamp,key)
 extern fun work_clone_pins(cache: !Cache): EmbedPinsAll
 extern fun work_promote_documents(cache: &Cache >> _): void

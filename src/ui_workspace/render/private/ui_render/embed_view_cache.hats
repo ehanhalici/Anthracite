@@ -11,6 +11,7 @@ fun cache_view_busy{n:nat} .<n>. (cache: !CacheList(n),path: !Buf): bool =
   | CWork(state,pins,rest) => cache_view_busy(rest,path)
   | CEmbed(p,s,d,w,h,rest) => cache_view_busy(rest,path)
   | CSelection(s,p,rest) => cache_view_busy(rest,path)
+  | CMemo(m,rest) => cache_view_busy(rest,path)
   | CView(p,stamp,state,rest) => let val pending=case+ state of | EmbedViewPending() => true | EmbedViewReady(key,g) => false
     in (pending andalso buffer_equal_from(p,path,0)) orelse cache_view_busy(rest,path) end
 fun cache_view_source_active{n:nat} .<n>. (cache: !CacheList(n),source: EmbedSourceStamp): bool =
@@ -19,6 +20,7 @@ fun cache_view_source_active{n:nat} .<n>. (cache: !CacheList(n),source: EmbedSou
   | CWork(state,pins,rest) => cache_view_source_active(rest,source)
   | CEmbed(p,s,d,w,h,rest) => cache_view_source_active(rest,source)
   | CSelection(s,p,rest) => cache_view_source_active(rest,source)
+  | CMemo(m,rest) => cache_view_source_active(rest,source)
   | CView(p,stamp,state,rest) => let val pending=case+ state of | EmbedViewPending() => true | EmbedViewReady(key,g) => false
     in (pending andalso embedded_source_equal(stamp,source)) orelse cache_view_source_active(rest,source) end
 fun cache_view_begin(cache: &Cache >> _,path: !Buf,stamp: EmbedSourceStamp): void =
@@ -31,6 +33,7 @@ fun cache_view_end_at{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m)
   | @CCons(_,_,_,_,rest) => let val ()=cache_view_end_at(rest,path) prval ()=fold@(cache) in () end
   | @CEmbed(_,_,_,_,_,rest) => let val ()=cache_view_end_at(rest,path) prval ()=fold@(cache) in () end
   | @CSelection(_,_,rest) => let val ()=cache_view_end_at(rest,path) prval ()=fold@(cache) in () end
+  | @CMemo(_,rest) => let val ()=cache_view_end_at(rest,path) prval ()=fold@(cache) in () end
   | @CView{k}(p,_,state,rest) =>
     if view_pending(state) andalso buffer_equal_from(p,path,0) then let
       val tail=rest val ()=buf_free(p) val old=state val ()=cache_view_release(old) val ()=free@{k}{0}(cache)
@@ -48,13 +51,14 @@ fun cache_view_take_at{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m
   | @CCons(_,_,_,_,rest) => let val r=cache_view_take_at(rest,path,stamp,key) prval ()=fold@(cache) in r end
   | @CEmbed(_,_,_,_,_,rest) => let val r=cache_view_take_at(rest,path,stamp,key) prval ()=fold@(cache) in r end
   | @CSelection(_,_,rest) => let val r=cache_view_take_at(rest,path,stamp,key) prval ()=fold@(cache) in r end
+  | @CMemo(_,rest) => let val r=cache_view_take_at(rest,path,stamp,key) prval ()=fold@(cache) in r end
   | @CView{k}(saved,old_stamp,state,rest) =>
     if view_matches(saved,old_stamp,state,path,stamp,key) then let
       val tail=rest val ()=buf_free(saved) val old=state val ()=free@{k}{0}(cache) val ()=cache := tail
     in case+ old of | ~EmbedViewReady(k,geometry) => Some_vt(geometry) | ~EmbedViewPending() => None_vt() end
     else let val r=cache_view_take_at(rest,path,stamp,key) prval ()=fold@(cache) in r end
 fun cache_view_restore{nD1,tD1:nat}(f: !Font,doc: !DocOf(nD1, tD1),cache: &Cache >> _,path: !Buf,width: int): bool = let
-  val stamp=embedded_source_stamp(buf_cstr(path)) val key=visual_layout_key(f,doc,width,ViewRead)
+  val stamp=memo_stamp(cache,path) val key=visual_layout_key(f,doc,width,ViewRead)
   val geometry=cache_view_take_at(cache,path,stamp,key)
 in case+ geometry of | ~None_vt() => false | ~Some_vt(snapshot) => doc_geometry_put(doc,snapshot) end
 fun view_charge(path: !Buf,geometry: !DocGeometry): llint =
@@ -68,6 +72,7 @@ fun view_pin_charge{n:nat}{b:bool} .<n>. (cache: !CacheList(n),pinned: !Buf,sele
   | CWork(state,pins,rest) => view_pin_charge(rest,pinned,selection)
   | CEmbed(p,s,d,w,h,rest) => view_pin_charge(rest,pinned,selection)
   | CSelection(s,p,rest) => view_pin_charge(rest,pinned,selection)
+  | CMemo(m,rest) => view_pin_charge(rest,pinned,selection)
   | CView(p,s,state,rest) => let
     val charge: llint=case+ state of | EmbedViewPending() => 0LL
       | EmbedViewReady(key,geometry) => if view_pin_matches(p,s,key,pinned,selection) then view_charge(p,geometry) else 0LL
@@ -89,6 +94,7 @@ fun cache_view_trim_at{n:nat}{b:bool} .<n>. (cache: &CacheList(n) >> [m:nat] Cac
   | @CCons(_,_,_,_,rest) => let val ()=cache_view_trim_at(rest,count,bytes,pinned,selection,reserved) prval ()=fold@(cache) in () end
   | @CEmbed(_,_,_,_,_,rest) => let val ()=cache_view_trim_at(rest,count,bytes,pinned,selection,reserved) prval ()=fold@(cache) in () end
   | @CSelection(_,_,rest) => let val ()=cache_view_trim_at(rest,count,bytes,pinned,selection,reserved) prval ()=fold@(cache) in () end
+  | @CMemo(_,rest) => let val ()=cache_view_trim_at(rest,count,bytes,pinned,selection,reserved) prval ()=fold@(cache) in () end
   | @CView{k}(p,s,state,rest) => let
       val keep=(case+ state of | EmbedViewPending() => true
         | EmbedViewReady(key,geometry) => view_retained(p,s,key,geometry,count,bytes,pinned,selection,reserved)): bool
@@ -130,6 +136,7 @@ fun view_cache_stats{n:nat} .<n>. (cache: !CacheList(n),stats: EmbedCacheStats):
   | CNil() => stats | CCons(p,t,w,h,rest) => view_cache_stats(rest,stats)
   | CWork(state,pins,rest) => view_cache_stats(rest,stats)
   | CSelection(s,p,rest) => view_cache_stats(rest,stats)
+  | CMemo(m,rest) => view_cache_stats(rest,stats)
   | CEmbed(p,s,d,w,h,rest) => let var updated: EmbedCacheStats=stats val ()=updated.documents := iadd(updated.documents,1)
     in view_cache_stats(rest,updated) end
   | CView(p,s,state,rest) => view_cache_stats(rest,view_stats_add(state,p,stats))

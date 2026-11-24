@@ -20,6 +20,7 @@ staload "data_ast/layout/layout_engine.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/render/ui_render.sats"
 #include "support/test_clock.hats"
+#include "support/test_frame.hats"
 #include "support/test_font_start.hats"
 macdef VIEW_WIDTH_PIXELS = 1280
 macdef VIEW_HEIGHT_PIXELS = 800
@@ -111,7 +112,7 @@ fun paint{nD1,tD1:nat}(f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Bu
   val t0=mono_ns()
   val ()=cache_work_begin(cache,test_now(),test_clock())
   val ()=rend_begin(r,VIEW_WIDTH_PIXELS,VIEW_HEIGHT_PIXELS)
-  val ()=draw_doc(f,r,d,0,UI_TOPBAR_HEIGHT,VIEW_WIDTH_PIXELS,
+  val ()=test_draw_doc(f,r,d,0,UI_TOPBAR_HEIGHT,VIEW_WIDTH_PIXELS,
     view_height(),scroll,FONT_SIZE_PIXELS,vault,cache,scratch,mode)
   val ()=rend_flush(r)
   val t1=mono_ns()

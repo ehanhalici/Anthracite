@@ -46,10 +46,7 @@ fun calc_image_dh(ih: int, iw: int, req_h: int, dw: int): int =
   else if ile(iw, 0) then 32
   else imax(9, idiv(imul(ih, dw), iw))
 
-fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k), c: &Cache >> _, r: !Rend, shown: !Buf, colw: int): void = let
-  var iw: int = 0
-  var ih: int = 0
-  val () = (* only the size is read here: a failed load is logged by load_tex and the draw site shows the placeholder *) seen_uint(ensure_tex(c, shown, r, iw, ih))
+fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k), colw: int, iw: int, ih: int): void = let
   val @(req_w, req_h) = image_requested_size(d, i)
   val dw = calc_image_dw(iw, req_w, colw)
   val dh = calc_image_dh(ih, iw, req_h, dw)
@@ -58,6 +55,15 @@ fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(
 in
   doc_set_at(d, i, NF_HEIGHT, dh);
   doc_set_at(d, i, NF_AUX, dh)
+end
+
+fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k), c: &Cache >> _, r: !Rend, shown: !Buf, colw: int): void = let
+  var iw: int = 0
+  var ih: int = 0
+  val () = (* only the size is read here: a failed load is logged by load_tex and the draw site shows the placeholder *) seen_uint(ensure_tex(c, shown, r, iw, ih))
+in
+  (* an image not read yet (a negative size) keeps the height it had *)
+  if ilt(iw, 0) then () else bind_image_size(d, i, colw, iw, ih)
 end
 
 datatype EmbedScope = EmbedWhole | EmbedAnchored
@@ -110,13 +116,19 @@ in if loaded then let
     val height=prepare_embedded_view(f,child,c,r,vault,shown,lh,embed_text_width(f,r,colw),scope,anchor)
     val content=if ilt(height,0) then ~1 else iadd(imax(lh,embedded_content_height(child,scope,anchor,lh,height)),EMBED_FRAME_PADDING_PIXELS)
     val ()=save_embed_cache(c,shown,stamp,child,colw,lh)
-  in content end else let val ()=doc_free(child) in iadd(lh,EMBED_FRAME_PADDING_PIXELS) end end
+  in content end else let
+    val pending=memo_note_pending(c,shown)
+    val ()=doc_free(child)
+  (* a note not answered yet keeps the height it had (not measured: ~1); one that cannot be read is a box *)
+  in if pending then ~1 else iadd(lh,EMBED_FRAME_PADDING_PIXELS) end end
 
 fun measure_embedded_height(f: !Font,c: &Cache >> _,r: !Rend,vault: !Buf,shown: !Buf,
   anchor: !Buf,scope: EmbedScope,level: int,lh: int,colw: int): int =
   if igt(level,MAX_EMBED_DEPTH) then iadd(lh,8) else let
-    val mtime=embedded_source_stamp(buf_cstr(shown))
-  in if not(mtime.file.exists) then iadd(lh,EMBED_FRAME_PADDING_PIXELS)
+    val @(known,mtime)=memo_stamp_state(c,shown)
+  (* an unanswered source keeps the height it had (not measured: ~1) *)
+  in if not(known) then ~1
+    else if not(mtime.exists) then iadd(lh,EMBED_FRAME_PADDING_PIXELS)
     else if not(work_has_document(c,shown,mtime)) andalso not(work_allow(c)) then ~1
     else measure_loaded_embed(f,c,r,vault,shown,anchor,scope,level,lh,colw,mtime) end
 
@@ -147,29 +159,38 @@ fun adopt_media_path(hit: bool, found: Buf, shown: &Buf >> _): void =
   if hit then let val () = buffer_clear(shown) val () = buf_append_at(shown, found, 0, buf_len(found)) in buf_free(found) end
   else buf_free(found)
 
-fun try_media_folder(vault: !Buf, sub: string, rel: !Buf, shown: &Buf >> _): bool = let
-  var found = buf_make(0)
-  val hit = vault_media_file(vault, sub, rel, found)
-  val owned: Buf = found
-  val () = adopt_media_path(hit, owned, shown)
-in hit end
+(* The folders of memo_media_sub in order, from index, the first that holds the file wins
+   (shown becomes it); false while one asked of them is unanswered. *)
+fun try_media_folders{n:nat} .<n>. (left: int(n), c: &Cache >> _, vault: !Buf, rel: !Buf, shown: &Buf >> Buf, index: int): bool =
+  if left = 0 then true else let
+    var found = buf_make(0)
+    val hit = memo_media(c, vault, index, rel, found)
+  in case+ hit of
+    | MemoUnknown() => let val () = buf_free(found) in false end
+    | MemoYes() => let
+        val () = buffer_clear(shown)
+        val length = buf_len(found)
+        val () = buf_append_at(shown, found, 0, length)
+        val () = buf_free(found)
+      in true end
+    | MemoNo() => let val () = buf_free(found) in try_media_folders(left - 1, c, vault, rel, shown, iadd(index, 1)) end
+  end
 
-fun try_media_folders(vault: !Buf, rel: !Buf, shown: &Buf >> _): void =
-  if try_media_folder(vault, "attachments/", rel, shown) then ()
-  else if try_media_folder(vault, "assets/", rel, shown) then ()
-  else if try_media_folder(vault, "images/", rel, shown) then ()
-  else ()
-
-fun resolve_media_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, vault: !Buf, rel: &Buf >> _, full: &Buf >> _, shown: &Buf >> _): void = let
+(* The file a media link names, by the answers the shell gave (resolution, whether the
+   file is there, the media folders); false while one of them is still a request, and
+   then shown is not the file. *)
+fun resolve_media_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, vault: !Buf, c: &Cache >> _, rel: &Buf >> Buf, full: &Buf >> Buf, shown: &Buf >> Buf): bool = let
   val () = take_path(d, i, rel)
-  val () = resolve_path(vault, rel, full)
-  val () = with_md(full, shown)
-  val ok = fs_exists(buffer_c_string(shown))
 in
-  if ieq(ok, 0) andalso igt(buf_len(rel), 0) then let
-    val rok = fs_exists(buffer_c_string(rel))
-  in
-    if ieq(rok, 1) then take_path(d, i, shown)
-    else try_media_folders(vault, rel, shown)
-  end else ()
+  if not(memo_resolve(c, vault, rel, full)) then false else let
+    val () = with_md(full, shown)
+  in case+ memo_stat(c, shown) of
+    | MemoUnknown() => false
+    | MemoYes() => true
+    | MemoNo() => if igt(buf_len(rel), 0) then (case+ memo_stat(c, rel) of
+        | MemoUnknown() => false
+        | MemoYes() => let val () = take_path(d, i, shown) in true end
+        | MemoNo() => try_media_folders(3, c, vault, rel, shown, 0))
+      else true
+  end
 end

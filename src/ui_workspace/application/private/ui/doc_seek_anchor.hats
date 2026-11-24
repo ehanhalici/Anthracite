@@ -78,14 +78,14 @@ fun jump_tab_anchor_if(pf: !Ingress | ts: Tabs, anchor: &Buf >> _, go: Toggle): 
     ts
   end
 
-fun wiki_target_prep{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), vault: !Buf, w: int, anchor: &Buf >> _, shown: &Buf >> _): int = let
+fun wiki_target_prep{nD1,tD1:nat}(pf: !Ingress | doc: !DocOf(nD1, tD1), vault: !Buf, w: int, anchor: &Buf >> _, shown: &Buf >> _): int = let
   var rel = buf_make(WIKI_TARGET_PREP_REL_INITIAL_BYTES)
   var full = buf_make(WIKI_TARGET_PREP_FULL_INITIAL_BYTES)
   val has_w = toggle_of(ige(w, 0))
   val () = take_if(doc, w, rel, has_w)
   val () = take_anchor_if(doc, w, anchor, has_w)
   val rlen = buf_len(rel)
-  val () = resolve_path(vault, rel, full)
+  val () = render_resolve(pf | vault, rel, full)
   val () = with_md(full, shown)
   val () = buf_free(rel)
   val () = buf_free(full)
@@ -136,7 +136,7 @@ fun handle_link_click{nD1,tD1:nat}(pf: !Ingress | doc: !DocOf(nD1, tD1), lnk: in
   val () = open_url_if(pf | url, is_ext)
   val () = buf_free(url)
 in
-  if is_ext then ~2 else wiki_target_prep(doc, vault, lnk, anchor, shown)
+  if is_ext then ~2 else wiki_target_prep(pf | doc, vault, lnk, anchor, shown)
 end
 
 fun tabs_wiki_prep_here{nD1,tD1:nat}(pf: !Ingress | doc: !DocOf(nD1, tD1), vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = let
@@ -147,7 +147,7 @@ in
   else let
     val w = find_wiki(doc, caret, 0)
   in
-    if ilt(w, 0) then ~1 else wiki_target_prep(doc, vault, w, anchor, shown)
+    if ilt(w, 0) then ~1 else wiki_target_prep(pf | doc, vault, w, anchor, shown)
   end
 end
 

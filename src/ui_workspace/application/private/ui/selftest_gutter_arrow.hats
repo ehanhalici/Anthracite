@@ -200,7 +200,7 @@ fun selftest_flow(pf: !Ingress | r: !Rend, root: string): @(int, int, Doc, Cache
   var vault = buf_make(8)
   val () = buffer_append_string(vault, root)
   var scratch = buf_make(256)
-  val height = prepare_document_layout(f,doc, cache, r, vault, 18, 720, ViewEdit)
+  val height = render_prepare(pf | f,doc, cache, r, vault, 18, 720, ViewEdit)
   val ()=font_free(f)
   val ii = find_img(doc, 0)
   val @(iy, ih) = node_y_height(doc, ii)

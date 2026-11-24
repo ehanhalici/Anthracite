@@ -57,8 +57,6 @@ in
   | ~None_vt() => ()
 end
 
-implement resolve_path(vault, rel, dst) = vault_resolve(vault, rel, dst)
-
 implement with_md(path, dst) = let
   val () = buffer_clear(dst)
   val () = buffer_append_range(dst, path, 0, buf_len(path))
@@ -66,31 +64,17 @@ in
   buffer_append_string_if(dst, toggle_of(not(ends(path, ".md") orelse is_image_path(path))), ".md")
 end
 
-fun count_nl_m {i,n:int | i <= n} .<n - i>. (b: !Buf, capn: int, i: int(i), n: int(n), k: int): int =
-  if i < n then (
-    if ige(k, capn) then k
-    else count_nl_m(b, capn, i + 1, n, (if buf_byte_is(b, i, CHAR_LF) then iadd(k, 1) else k))
-  ) else k
+(* The image from the bytes the shell read (NeedFile): a file that is not there or not read is
+   a failed load (logged by img_load), as a failed read was. *)
+fun image_input(file: FileRead): TextFileResult = case+ file of
+  | ~FileBytes(b) => TextFile(b)
+  | ~FileMissing() => TextFileError(~1)
+  | ~FileRejected(e) => TextFileError(~1)
 
-fun count_nl(b: !Buf, capn: int, i: int, k: int): int = let
-  val si = airlock_int(i)
-  val sn = airlock_int(buf_len(b))
-in
-  if si <= sn then count_nl_m(b, capn, si, sn, k) else k
-end
-
-fun file_lines(path: !Buf, capn: int): int =
-  case+ text_file_read_max(buffer_c_string(path), 50000000) of
-  | ~TextFileError(code) => 0
-  | ~TextFile(b) => let
-      val k = if igt(buf_len(b), 0) then count_nl(b, capn, 0, 1) else 0
-      val () = buf_free(b)
-    in k end
-
-fun load_tex(path: !Buf, r: !Rend, w: &int >> _, h: &int >> _): uint = let
+fun load_tex(file: FileRead, path: !Buf, r: !Rend, w: &int >> _, h: &int >> _): uint = let
   val im = img_open()
   val p = buffer_c_string(path)
-  val ok = img_load(im, p, text_file_read_max(p, IMAGE_MAX_FILE_BYTES))
+  val ok = img_load(im, p, image_input(file))
   (* a failed load is logged by img_load; an upload that yields no texture is logged here *)
   val uploaded = if ieq(ok, 1) then img_upload(im, r) else 0u
   val tex = if ieq(ok, 1) andalso not(texture_is_valid(uploaded)) then let
@@ -103,14 +87,16 @@ in
   tex
 end
 
-
-fun ensure_tex_miss(c: &Cache >> _, path: !Buf, r: !Rend, w: &int >> _, h: &int >> _): uint = let
-  val t = load_tex(path, r, w, h)
-  val owned = buffer_clone(path)
-  val () = c := cache_put(c, owned, t, w, h)
-in
-  t
-end
+(* The image is read by the shell (a request until then): a texture that is not loaded yet is
+   not cached, and reads as none with a negative size (the size of a failed load is 0). *)
+fun ensure_tex_miss(c: &Cache >> _, path: !Buf, r: !Rend, w: &int >> _, h: &int >> _): uint =
+  case+ memo_take_file(c, path, IMAGE_MAX_FILE_BYTES) of
+  | ~None_vt() => let val () = w := ~1 val () = h := ~1 in 0u end
+  | ~Some_vt(file) => let
+      val t = load_tex(file, path, r, w, h)
+      val owned = buffer_clone(path)
+      val () = c := cache_put(c, owned, t, w, h)
+    in t end
 
 fun ensure_tex(c: &Cache >> _, path: !Buf, r: !Rend, w: &int >> _, h: &int >> _): uint = let
   var tex: uint = 0u
