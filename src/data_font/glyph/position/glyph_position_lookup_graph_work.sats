@@ -29,11 +29,11 @@ fun glyph_position_lookup_graph_map_make(lookups: int,used: int,cells: int): Gly
 fun glyph_position_lookup_graph_map_dispose(map: GlyphPositionLookupGraphMap): void
 fun glyph_position_lookup_graph_map_build{nb:nat}{n:nat}(b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadata,s: !GlyphStorage(n),
   meta: GlyphRunMeta,map: !GlyphPositionLookupGraphMap): GlyphPositionStatus
-fun glyph_position_lookup_graph_map_node(map: !GlyphPositionLookupGraphMap,lookup: int,node: int,sequence: int): GlyphLinkId
+fun glyph_position_lookup_graph_map_node(map: !GlyphPositionLookupGraphMap,lookup: int,node: GlyphLinkId,sequence: int): GlyphLinkId
 (* Mark (lookup,node) active: false when it is outside the map or already active (a cycle). *)
-fun glyph_position_lookup_graph_map_enter(map: !GlyphPositionLookupGraphMap,lookup: int,node: int): bool
+fun glyph_position_lookup_graph_map_enter(map: !GlyphPositionLookupGraphMap,lookup: int,node: GlyphLinkId): bool
 (* Clear the mark: false when (lookup,node) is outside the map. *)
-fun glyph_position_lookup_graph_map_leave(map: !GlyphPositionLookupGraphMap,lookup: int,node: int): bool
+fun glyph_position_lookup_graph_map_leave(map: !GlyphPositionLookupGraphMap,lookup: int,node: GlyphLinkId): bool
 fun glyph_position_lookup_graph_check(graph: !OtPositionGraph,m: !GlyphMetadata,meta: GlyphRunMeta,lookup: int): GlyphPositionStatus
 fun glyph_position_lookup_graph_validate(graph: !OtPositionGraph,m: !GlyphMetadata,meta: GlyphRunMeta): GlyphPositionStatus
 fun glyph_position_lookup_graph_parents{n:nat}(m: !GlyphMetadata,s: !GlyphStorage(n),meta: GlyphRunMeta,
