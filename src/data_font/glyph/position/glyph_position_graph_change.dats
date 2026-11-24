@@ -25,8 +25,8 @@ fun marked{n:nat}(g: !GlyphPositionGraph(n),d: GlyphPositionDirection,node: Glyp
 in glyph_position_change(xa,ya,x,y,p) end
 fun mark{n:nat}(g: !GlyphPositionGraph(n),d: GlyphPositionDirection,node: GlyphNode(n),
   p: GlyphPosition,parent: GlyphPosition): GlyphPositionChange = case+ glyph_position_graph_node(g,p.parent) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),value=p}
-  | ~GlyphNodeAt(base) => marked(g,d,node,base,p,parent)
+  | @{found=false,at=_} => @{status=PositionReference(),value=p}
+  | @{found=true,at=base} => marked(g,d,node,base,p,parent)
 implement glyph_position_graph_change(g,mode,node,p,parent) = case+ p.attachment of
   | AttachmentNone() => @{status=PositionReady(),value=p}
   | AttachmentCursive() => glyph_position_change(@{status=PositionReady(),value=p.xAdvance},

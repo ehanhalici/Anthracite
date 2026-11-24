@@ -22,8 +22,8 @@ fun walk{nb:nat}{n,k:nat} .<k>. (left: int(k),b: !BufN(nb),t: !GsubSingle,s: !Gl
   meta: GlyphRunMeta,selection: GlyphSelection,node: GlyphLink(n),matches: int): GlyphPassWalk =
   if left = 0 then (if node < 0 then @{status=GlyphPassApplied(),matches=matches} else broken())
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => broken()
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => broken()
+  | @{found=true,at=at} => let
     val core=glyph_storage_core(s,at)
     val links=glyph_storage_links(s,at)
     val matched=if glyph_pass_selected(selection,core.mask) then replace(b,t,s,at,core) else 0

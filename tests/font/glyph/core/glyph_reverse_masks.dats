@@ -17,7 +17,7 @@ in glyph_storage_set_core(s,at,glyph_run_new_mask(core,0u)) end
 (* A node outside the run is a broken fixture: fail loudly. *)
 fun mask(run: !GlyphRun(1),node: int): void = let
   val+ GlyphRun(phase,meta,s)=run
-in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => cleared(s,at) end
+in case+ glyph_storage_node(s,node) of | @{found=false,at=_} => anth_die_void() | @{found=true,at=at} => cleared(s,at) end
 fun masked(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata): Nat = let var errors: Nat=0
   val base=reverse_pass_run(2,errors)
   val ()=mask(base,1)

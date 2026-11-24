@@ -27,5 +27,5 @@ fun based{nb:nat}{n:nat}{kind:int}(b: !BufN(nb),t: !GposMarkMatrix(kind),s: !Gly
 implement glyph_position_mark_matrix_step(b,t,m,s,meta,scale,c,node,parent) =
   if ieq(parent,~1) then @{status=PositionReady(),matched=false}
   else case+ glyph_storage_node(s,parent) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),matched=false}
-  | ~GlyphNodeAt(at) => based(b,t,s,meta,scale,c,node,at)
+  | @{found=false,at=_} => @{status=PositionReference(),matched=false}
+  | @{found=true,at=at} => based(b,t,s,meta,scale,c,node,at)

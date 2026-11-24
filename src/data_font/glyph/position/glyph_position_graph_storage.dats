@@ -27,4 +27,4 @@ implement glyph_position_graph_push{n,d}(g,depth,node) = let val+ GlyphPositionG
 implement glyph_position_graph_path{n,d}(g,depth) = let val+ GlyphPositionGraph(n,o,s,p)=g in
   arrayptr_get_at<GlyphLink(n)>(p,i2sz(depth)) end
 implement glyph_position_graph_node(g,id) = let val+ GlyphPositionGraph(n,o,s,p)=g val k=airlock_int(id) in
-  if k < 0 then GlyphNodeAbsent() else if k < n then GlyphNodeAt(k) else GlyphNodeAbsent() end
+  if k < 0 then @{found=false,at=0} else if k < n then @{found=true,at=k} else @{found=false,at=0} end

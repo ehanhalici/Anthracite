@@ -59,10 +59,10 @@ in glyph_storage_set_core(s,at,glyph_run_new_mask(c,mask)) end
 (* A node outside the run is a broken fixture: fail loudly. *)
 implement position_test_set(p,node,value) = let val+ PositionAccumulating(run,scale)=p
   val+ GlyphRun(phase,meta,s)=run
-in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => set_at(s,at,value) end
+in case+ glyph_storage_node(s,node) of | @{found=false,at=_} => anth_die_void() | @{found=true,at=at} => set_at(s,at,value) end
 implement position_test_mask(p,node,mask) = let val+ PositionAccumulating(run,scale)=p
   val+ GlyphRun(phase,meta,s)=run
-in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => mask_at(s,at,mask) end
+in case+ glyph_storage_node(s,node) of | @{found=false,at=_} => anth_die_void() | @{found=true,at=at} => mask_at(s,at,mask) end
 fun create(b: !Buf,size: int,errors: &Nat >> _): GlyphPositioned(0) = let val n=airlock_int(size) in
   if n < 0 then let val ()=println! ("event=position_fixture status=rejected reason=negative_size") in position_fixture_failed() end
   else case+ glyph_run_make(3,128,imul(size,2),size) of

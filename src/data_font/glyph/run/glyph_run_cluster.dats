@@ -26,4 +26,4 @@ in let
 in if found.0 then assign(live,s,first,last,found.1) else false end end
 implement glyph_run_cluster_merge(s,meta,nodes,count) = let
   val first=bufn_get32(nodes,0) and last=bufn_get32(nodes,count-1)
-in case+ glyph_storage_node(s,first) of | ~GlyphNodeAbsent() => false | ~GlyphNodeAt(at) => merge(s,meta,at,last) end
+in case+ glyph_storage_node(s,first) of | @{found=false,at=_} => false | @{found=true,at=at} => merge(s,meta,at,last) end

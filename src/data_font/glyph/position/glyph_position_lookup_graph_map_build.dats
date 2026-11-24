@@ -25,8 +25,8 @@ fun walk{nb:nat}{n,k,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb} .<k>
   nodes: !arrayptr(GlyphLinkId,la,c),ranks: !arrayptr(GraphRank(w),lb,c),o: int(o),wd: int(w),node: GlyphLink(n),rank: &GraphCount(w) >> _): GlyphPositionStatus =
   if node < 0 then PositionReady() else if left = 0 then PositionReference()
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => PositionReference()
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => PositionReference()
+  | @{found=true,at=at} => let
     val links=glyph_storage_links(s,at)
   in if marked(b,md,s,h,nodes,ranks,o,wd,at,rank) then walk(left-1,b,md,s,meta,h,nodes,ranks,o,wd,links.next,rank) else PositionReference() end
 fun walked{nb:nat}{n,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb}(b: !BufN(nb),md: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,h: OtLookupInfo(2),

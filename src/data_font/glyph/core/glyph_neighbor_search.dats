@@ -21,12 +21,12 @@ fun search{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),
   if node < 0 then glyph_neighbor_empty(NeighborEnd())
   else if left = 0 then neighbor_invariant()
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => neighbor_invariant()
-  | ~GlyphNodeAt(at) => let val core=glyph_storage_core(s,at)
+  | @{found=false,at=_} => neighbor_invariant()
+  | @{found=true,at=at} => let val core=glyph_storage_core(s,at)
   in if glyph_metadata_allows_core(b,m,f,set,core) then @{status=NeighborFound(),node=node,core=core}
     else search(left-1,b,m,s,meta,f,set,adjacent(s,at,travel),travel) end
 implement glyph_neighbor_search(b,m,s,meta,f,set,node,travel) =
   case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => glyph_neighbor_empty(NeighborNode())
-  | ~GlyphNodeAt(at) => let val live=meta.live in
+  | @{found=false,at=_} => glyph_neighbor_empty(NeighborNode())
+  | @{found=true,at=at} => let val live=meta.live in
     search(live,b,m,s,meta,f,set,adjacent(s,at,travel),travel) end

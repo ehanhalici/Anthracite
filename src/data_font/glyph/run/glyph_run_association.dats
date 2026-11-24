@@ -16,16 +16,16 @@ fun owner {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),meta: GlyphRunM
   if remaining = 0 then missing()
   else if ilt(node,0) orelse ige(node,meta.used) then missing() else
   case+ glyph_storage_node(s,node) of
-  | ~GlyphNodeAbsent() => missing()
-  | ~GlyphNodeAt(at) => let val core=glyph_storage_core(s,at) in
+  | @{found=false,at=_} => missing()
+  | @{found=true,at=at} => let val core=glyph_storage_core(s,at) in
   case+ core.association of | Unassociated() => missing() | LigatureMark() => missing()
     | LigatureForward() => if igt(core.component,isub(GLYPH_COMPONENT_LIMIT,component)) then missing()
       else owner(remaining-1,s,meta,core.ligature,iadd(component,core.component))
     | LigatureOwner() => (case+ glyph_run_live(s,meta,node) of
-      | ~GlyphNodeAbsent() => missing() | ~GlyphNodeAt(live) => found(core,at,component)) end
+      | @{found=false,at=_} => missing() | @{found=true,at=live} => found(core,at,component)) end
 implement glyph_run_association(s,meta,node) = case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => missing()
-  | ~GlyphNodeAt(at) => let val core=glyph_storage_core(s,at) in
+  | @{found=false,at=_} => missing()
+  | @{found=true,at=at} => let val core=glyph_storage_core(s,at) in
     case+ core.association of | Unassociated() => missing() | LigatureOwner() => missing()
     | LigatureForward() => missing() | LigatureMark() =>
       let val fuel: Nat=meta.used+1 in owner(fuel,s,meta,core.ligature,core.component) end end

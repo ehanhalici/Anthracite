@@ -29,8 +29,8 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t:
   cache: !GlyphPositionCache(n),node: GlyphLink(n),matches: &int >> _): GlyphPositionStatus =
   if left = 0 then (if node < 0 then PositionReady() else PositionReference())
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => PositionReference()
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => PositionReference()
+  | @{found=true,at=at} => let
     val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
     val status=if glyph_position_eligible(b,metadata,flags,set,selection,core)
       then apply(b,t,scale,cache,at,core,matches) else PositionReady()

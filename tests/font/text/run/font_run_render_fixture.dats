@@ -32,7 +32,7 @@ fun initialized(face: !SfntFace,r: GlyphRun(0)): GlyphPositioned(0) =
   case+ glyph_position_initialize(face,glyph_run_position(glyph_run_substitute(r)),16,16) of
   | ~PositionInitialized(p) => p | ~PositionRejected(r,status) => let val ()=glyph_run_dispose(r) in render_fixture_position_failed() end
 fun placed{n:nat}(s: !GlyphStorage(n),node: int,p: GlyphPosition): void =
-  case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => glyph_storage_set_position(s,at,p)
+  case+ glyph_storage_node(s,node) of | @{found=false,at=_} => anth_die_void() | @{found=true,at=at} => glyph_storage_set_position(s,at,p)
 (* A node outside the run is a broken fixture: fail loudly. *)
 fun shifted(p: !GlyphPositioned(0)): void = let val+ PositionAccumulating(r,scale)=p val+ GlyphRun(phase,meta,s)=r
   val ()=placed(s,0,@{xAdvance=700,yAdvance=0,xOffset=31,yOffset=17,

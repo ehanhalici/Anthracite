@@ -19,8 +19,8 @@ fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,
   c: !GlyphPositionCache(n),node: int,sum: llint): GlyphCoordinate =
   if left = 0 then @{status=PositionReference(),value=0}
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),value=0}
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => @{status=PositionReference(),value=0}
+  | @{found=true,at=at} => let
     val p=glyph_position_cache_get(c,at)
     val next=sum+g0int2int_int_llint(p.yOffset)
   in case+ p.attachment of | AttachmentNone() => glyph_position_checked(next)

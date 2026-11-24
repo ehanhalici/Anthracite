@@ -25,8 +25,8 @@ fun merge {n,c,d,k,r,i:nat | 4*k <= c; 4*k <= d; i + r <= k} .<r>. (remaining: i
   weights: !BufN(d),owner: int,summary: MergeSummary): @(bool,MergeSummary) =
   if remaining = 0 then @(true,summary) else
   case+ glyph_storage_node(s,bufn_get32(nodes,index)) of
-  | ~GlyphNodeAbsent() => @(false,summary)
-  | ~GlyphNodeAt(node) => let
+  | @{found=false,at=_} => @(false,summary)
+  | @{found=true,at=node} => let
     val core=glyph_storage_core(s,node)
     val links=glyph_storage_links(s,node)
     val tail=if ieq(summary.tail,node) then links.previous else summary.tail
@@ -58,13 +58,13 @@ in if not(done.0) then MetaRejected() else let
 in merged_meta(meta,done.1,count,kind) end end
 implement glyph_run_merge_counted(s,meta,nodes,weights,count,glyph,kind) =
   case+ glyph_storage_node(s,bufn_get32(nodes,0)) of
-  | ~GlyphNodeAbsent() => MetaRejected() | ~GlyphNodeAt(owner) => finish(s,meta,nodes,weights,count,glyph,kind,owner)
+  | @{found=false,at=_} => MetaRejected() | @{found=true,at=owner} => finish(s,meta,nodes,weights,count,glyph,kind,owner)
 fun weights{n,c,d,k,i,l:nat | 4*k <= c; 4*k <= d; i + l <= k} .<l>. (left: int(l),s: !GlyphStorage(n),nodes: !BufN(c),values: !BufN(d),
   count: int(k),i: int(i)): bool =
   if left = 0 then true else
   case+ glyph_storage_node(s,bufn_get32(nodes,i)) of
-  | ~GlyphNodeAbsent() => false
-  | ~GlyphNodeAt(node) => let val core=glyph_storage_core(s,node)
+  | @{found=false,at=_} => false
+  | @{found=true,at=node} => let val core=glyph_storage_core(s,node)
     val ()=bufn_set32(values,i,component_weight(core))
   in weights(left-1,s,nodes,values,count,i+1) end
 fun settled{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(ready: bool,s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),values: !BufN(d),

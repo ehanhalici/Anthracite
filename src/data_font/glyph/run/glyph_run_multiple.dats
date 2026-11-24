@@ -29,7 +29,7 @@ fun fitted {n,c,u:nat}{k:pos}(phase: GlyphRunPhase(1),meta: GlyphRunMeta,s: Glyp
 (* The count is parsed once against the glyph-ID table: 1 <= k and 4*k <= capacity, else GlyphDomain. *)
 implement glyph_run_multiple(run,node,output,count) = let val+ ~GlyphRun(phase,meta,s)=run val k=airlock_int(count) in
   case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
-  | ~GlyphNodeAt(at) => if k < 1 then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphDomain(),~1)
+  | @{found=false,at=_} => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
+  | @{found=true,at=at} => if k < 1 then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphDomain(),~1)
     else if k > GLYPH_RUN_OUTPUT_LIMIT then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphDomain(),~1)
     else let val used=meta.used in fitted(phase,meta,s,at,node,output,k,used) end end

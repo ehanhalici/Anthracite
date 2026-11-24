@@ -18,8 +18,8 @@ fun capture(arena: &GlyphContextArena >> GlyphContextArena,w: !GlyphContextWindo
   b: !Buf,run: !GlyphRun(1),node: int,count: int,remaining: &int >> int): GlyphContextChainRead = let
   val+ GlyphRun(phase,meta,s)=run
 in case+ glyph_storage_node(s,node) of
-  | ~GlyphNodeAbsent() => @{status=GlyphPassReference(),chain=glyph_context_chain_empty()}
-  | ~GlyphNodeAt(at) => captured(arena,w,m,b,s,meta,at,count,remaining) end
+  | @{found=false,at=_} => @{status=GlyphPassReference(),chain=glyph_context_chain_empty()}
+  | @{found=true,at=at} => captured(arena,w,m,b,s,meta,at,count,remaining) end
 fun rebase(arena: &GlyphContextArena >> GlyphContextArena,chain: GlyphContextChain,run: !GlyphRun(1),
   insertion: GlyphContextInsertion,remaining: &int >> int): GlyphContextChainRead = let val+ GlyphRun(phase,meta,s)=run
 in glyph_context_arena_rebase(arena,chain,s,meta,insertion,remaining) end

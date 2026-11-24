@@ -15,8 +15,8 @@ in if core.ignorable then
 fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,m: !GlyphMetadata,node: GlyphLink(n)): bool =
   if left = 0 then node < 0
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => false
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => false
+  | @{found=true,at=at} => let
     val core=glyph_storage_core(s,at) and p=glyph_storage_position(s,at) and links=glyph_storage_links(s,at)
     val ()=glyph_storage_set_position(s,at,cleared(m,core,p))
   in walk(left-1,s,meta,m,links.next) end

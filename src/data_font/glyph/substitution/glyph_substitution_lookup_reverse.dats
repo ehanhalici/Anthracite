@@ -12,8 +12,8 @@ fun apply{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtReverseLookup,m: !GlyphM
   w: !GlyphContextWindow,remaining: &int >> int): GlyphSubstitutionStep = let
   val+ GlyphRun(phase,meta,s)=run
 in case+ glyph_storage_node(s,node) of
-  | ~GlyphNodeAbsent() => glyph_substitution_fault(GlyphPassReference())
-  | ~GlyphNodeAt(at) => queried(b,t,m,s,meta,o,at,w,remaining) end
+  | @{found=false,at=_} => glyph_substitution_fault(GlyphPassReference())
+  | @{found=true,at=at} => queried(b,t,m,s,meta,o,at,w,remaining) end
 implement glyph_substitution_reverse(b,e,m,run,o,node,w,remaining) = case+ e of
   | SubstitutionGraphReverse(h,t) => apply(b,t,m,run,o,node,w,remaining)
   | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())

@@ -22,8 +22,8 @@ in if not(bindable(core)) then false else case+ target.association of
 implement glyph_run_bind_mark(run,node,owner,component) = let val+ ~GlyphRun(phase,meta,s)=run in
   if ieq(node,owner) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1) else
   case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
-  | ~GlyphNodeAt(a) => case+ glyph_run_live(s,meta,owner) of
-    | ~GlyphNodeAbsent() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
-    | ~GlyphNodeAt(b) => if bind(s,a,b,component) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphUpdated(),a)
+  | @{found=false,at=_} => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
+  | @{found=true,at=a} => case+ glyph_run_live(s,meta,owner) of
+    | @{found=false,at=_} => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
+    | @{found=true,at=b} => if bind(s,a,b,component) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphUpdated(),a)
       else GlyphRunEdited(GlyphRun(phase,meta,s),GlyphAssociationError(),~1) end

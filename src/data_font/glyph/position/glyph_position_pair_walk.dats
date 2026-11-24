@@ -20,8 +20,8 @@ staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 fun paired{nb:nat}{n:nat}(b: !BufN(nb),t: !GposPairs,s: !GlyphStorage(n),scale: GlyphScale,cache: !GlyphPositionCache(n),
   node: GlyphNode(n),second: int,core: GlyphCore): GlyphPairStep = case+ glyph_storage_node(s,second) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),next= ~1,matched=false}
-  | ~GlyphNodeAt(at) => glyph_position_pair_apply(b,t,s,scale,cache,node,at,core)
+  | @{found=false,at=_} => @{status=PositionReference(),next= ~1,matched=false}
+  | @{found=true,at=at} => glyph_position_pair_apply(b,t,s,scale,cache,node,at,core)
 fun chosen{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposPairs,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(n),node: GlyphNode(n),
   core: GlyphCore,next: GlyphLinkId): GlyphPairStep = let val neighbor=glyph_neighbor_search(b,metadata,s,meta,f,set,node,GlyphForward())
@@ -45,8 +45,8 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t:
   if ieq(node,~1) then PositionReady()
   else if left = 0 then PositionReference()
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => PositionReference()
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => PositionReference()
+  | @{found=true,at=at} => let
     val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
     val result: GlyphPairStep=candidate(b,t,metadata,s,meta,scale,f,set,selection,cache,at,core,links.next)
     val @{status=status,next=next,matched=matched}=result

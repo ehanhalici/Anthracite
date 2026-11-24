@@ -23,5 +23,5 @@ fun walk {n,c,k,i,r:nat | 4*k <= c; i <= k} .<r>. (remaining: int(r),s: !GlyphSt
     else walk(remaining-1,s,nodes,count,links.next,index+1,iadd(components,weight)) end end
 implement glyph_run_selection(s,meta,nodes,count) =
   if count < 1 then GlyphNode() else if igt(count,meta.live) then GlyphNode() else let val first=bufn_get32(nodes,0)
-  in case+ glyph_run_live(s,meta,first) of | ~GlyphNodeAbsent() => GlyphNode()
-    | ~GlyphNodeAt(at) => let val fuel: Nat=meta.used+1 in walk(fuel,s,nodes,count,at,0,0) end end
+  in case+ glyph_run_live(s,meta,first) of | @{found=false,at=_} => GlyphNode()
+    | @{found=true,at=at} => let val fuel: Nat=meta.used+1 in walk(fuel,s,nodes,count,at,0,0) end end

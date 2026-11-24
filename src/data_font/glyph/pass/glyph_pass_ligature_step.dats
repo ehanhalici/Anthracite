@@ -38,8 +38,8 @@ in case+ kind of
 fun merged{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}{gm:nat}(m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,nodes: !BufN(c),weights: !BufN(d),
   count: int(k),glyph: int,next: GlyphLink(n)): GlyphLigatureStep(n) = case+ glyph_run_selection(s,meta,nodes,count) of
   | GlyphUpdated() => (case+ glyph_storage_node(s,bufn_get32(nodes,count-1)) of
-    | ~GlyphNodeAbsent() => rejected{n}(next,GlyphPassReference())
-    | ~GlyphNodeAt(at) => let val last=glyph_storage_links(s,at) in applied(m,s,meta,nodes,weights,count,glyph,next,last.next) end)
+    | @{found=false,at=_} => rejected{n}(next,GlyphPassReference())
+    | @{found=true,at=at} => let val last=glyph_storage_links(s,at) in applied(m,s,meta,nodes,weights,count,glyph,next,last.next) end)
   | GlyphOverflow() => rejected{n}(next,GlyphPassCapacity())
   | GlyphUnchanged() => rejected{n}(next,GlyphPassReference())
   | GlyphCapacity() => rejected{n}(next,GlyphPassCapacity())

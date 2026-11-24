@@ -31,4 +31,4 @@ fun fitted{nb:nat}{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,at: GlyphNode(n
 in if count < 1 then MetaRejected() else if used + count - 1 > glyph_storage_count(s) then MetaRejected()
   else apply(s,meta,at,node,b,v,used,count) end
 implement glyph_expansion_replace(s,meta,node,b,view) = case+ glyph_storage_node(s,node) of
-  | ~GlyphNodeAbsent() => MetaRejected() | ~GlyphNodeAt(at) => fitted(s,meta,at,node,b,view)
+  | @{found=false,at=_} => MetaRejected() | @{found=true,at=at} => fitted(s,meta,at,node,b,view)

@@ -17,8 +17,8 @@ fun query{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),p: !OtSubstitutionContext,m: !
   | SubstitutionContextVacant() => glyph_substitution_fault(GlyphPassReference())
   | SubstitutionContext(program,limits) => let val+ GlyphRun(phase,meta,s)=run in
     case+ glyph_storage_node(s,node) of
-    | ~GlyphNodeAbsent() => glyph_substitution_fault(GlyphPassReference())
-    | ~GlyphNodeAt(at) => let val links=glyph_storage_links(s,at)
+    | @{found=false,at=_} => glyph_substitution_fault(GlyphPassReference())
+    | @{found=true,at=at} => let val links=glyph_storage_links(s,at)
       val span=glyph_window_gather_limits(b,m,s,meta,@{flags=h.flags,set=h.markSet,selection=o.selection},at,w,limits,remaining)
   in case+ span.status of | WindowReady() => matched(run,w,span,glyph_window_match(b,program,w,span),arena,links.next,remaining)
     | WindowSkipped() => glyph_substitution_unchanged(links.next)

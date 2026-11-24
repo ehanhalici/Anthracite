@@ -8,8 +8,8 @@ in if not(result.matched) then glyph_substitution_unchanged(links.next) else let
 fun replace(run: !GlyphRun(1),node: int,result: GsubSingleResult): GlyphSubstitutionStep = let
   val+ GlyphRun(phase,meta,s)=run
 in case+ glyph_storage_node(s,node) of
-  | ~GlyphNodeAbsent() => glyph_substitution_fault(GlyphPassReference())
-  | ~GlyphNodeAt(at) => changed(s,at,result) end
+  | @{found=false,at=_} => glyph_substitution_fault(GlyphPassReference())
+  | @{found=true,at=at} => changed(s,at,result) end
 implement glyph_substitution_scalar(b,e,run,options,node) = let val view=glyph_run_query(run,node)
 in case+ e of
   | SubstitutionGraphSingle(h,t) => replace(run,node,ot_single_lookup_query_n(b,t,view.core.glyph))

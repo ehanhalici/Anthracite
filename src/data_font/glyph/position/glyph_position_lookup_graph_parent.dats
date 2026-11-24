@@ -11,8 +11,8 @@ fun walk{nb:nat}{n,r:nat}{gm:nat | gm <= nb} .<r>. (left: int(r),b: !BufN(nb),p:
   if node < 0 then @{status=PositionReady(),node= ~1}
   else if left = 0 then @{status=PositionReference(),node= ~1}
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),node= ~1}
-  | ~GlyphNodeAt(at) => if ile(remaining,0) then @{status=PositionCapacity(),node= ~1} else let
+  | @{found=false,at=_} => @{status=PositionReference(),node= ~1}
+  | @{found=true,at=at} => if ile(remaining,0) then @{status=PositionCapacity(),node= ~1} else let
     val ()=remaining := isub(remaining,1)
     val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
   in if accepted(b,p,m,s,core,links.previous) then @{status=PositionReady(),node=node}

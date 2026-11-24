@@ -38,7 +38,7 @@ fun stamped{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
   val core=glyph_storage_core(s,at) in glyph_storage_set_core(s,at,glyph_run_new_mask(core,2u)) end
 (* A node outside the run is a broken fixture: fail loudly. *)
 fun masked(run: GlyphRun(1)): GlyphRun(1) = let val+ ~GlyphRun(p,meta,s)=run
-  val ()=case+ glyph_storage_node(s,1) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => stamped(s,at)
+  val ()=case+ glyph_storage_node(s,1) of | @{found=false,at=_} => anth_die_void() | @{found=true,at=at} => stamped(s,at)
 in GlyphRun(p,meta,s) end
 fun masks(b: !Buf,m: !GlyphMetadata): Nat = let
   var errors: Nat=0

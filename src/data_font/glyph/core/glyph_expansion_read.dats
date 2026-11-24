@@ -36,8 +36,8 @@ fun read{nb:nat}{n,i,c:nat | i <= c}{gm:nat | gm <= nb} .<c-i>. (b: !BufN(nb),t:
 in if filled = count then (if node < 0 then ExpansionAccepted(plan)
   else rejected(plan,GlyphPassReference()))
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => rejected(plan,GlyphPassReference())
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => rejected(plan,GlyphPassReference())
+  | @{found=true,at=at} => let
     val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
     val v=chosen(b,t,m,h,selection,core)
   in case+ check(meta,core,v,added) of

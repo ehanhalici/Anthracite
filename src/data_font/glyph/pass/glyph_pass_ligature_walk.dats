@@ -27,8 +27,8 @@ fun walk{nb:nat}{n,j,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb} .<k>. (left: int
   remaining: &int >> _,visited: &int >> _,matches: &int >> _): GlyphPassStatus =
   if node < 0 then GlyphPassApplied() else if left = 0 then GlyphPassReference()
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => GlyphPassReference()
-  | ~GlyphNodeAt(at) => if ile(remaining,0) then GlyphPassCapacity() else let
+  | @{found=false,at=_} => GlyphPassReference()
+  | @{found=true,at=at} => if ile(remaining,0) then GlyphPassCapacity() else let
     val ()=remaining := isub(remaining,1)
     val result=step(b,t,m,s,meta,f,set,selection,at,glyphs,nodes,weights,remaining)
     val ()=visited := iadd(visited,1) and ()=matches := iadd(matches,if result.matched then 1 else 0)

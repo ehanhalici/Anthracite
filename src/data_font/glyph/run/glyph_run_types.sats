@@ -33,7 +33,9 @@ datavtype GlyphMetaOutcome = MetaUpdated of GlyphRunMeta | MetaRejected
 (* A node id proven below the storage count n. Plain int ids (links, node tables) cross into this type only
    through glyph_storage_node / glyph_run_live, which compare against n and report GlyphNodeAbsent otherwise. *)
 typedef GlyphNode(n:int) = [i:nat | i < n] int(i)
-datavtype GlyphNodeRef(n:int) = GlyphNodeAbsent(n) | {i:nat | i < n} GlyphNodeAt(n) of int(i)
+(* A live node of n, or none: a flat record (no box), found => 0 <= at < n. A case on
+   @{found=true,at=x} / @{found=false,at=_} proves x < n in the found branch. *)
+typedef GlyphNodeRef(n:int) = [b:bool][i:int | (b && i >= 0 && i < n) || (~b && i == 0)] @{found=bool(b),at=int(i)}
 (* A stored link is a node below n or the sentinel -1; it is proven when written, so walkers never re-check its range. *)
 typedef GlyphLink(n:int) = [j:int | ~1 <= j; j < n] int(j)
 typedef GlyphStoredLinks(n:int) = @{life=GlyphLife,previous=GlyphLink(n),next=GlyphLink(n)}

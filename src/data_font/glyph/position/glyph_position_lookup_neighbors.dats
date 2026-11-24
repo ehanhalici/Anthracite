@@ -25,12 +25,12 @@ fun neighbor_status(status: GlyphNeighborStatus): GlyphPositionStatus = case+ st
   | NeighborDomain() => PositionDomain() | NeighborReference() => PositionReference() | NeighborNode() => PositionReference()
 fun paired{nb:nat}{n:nat}(b: !BufN(nb),t: !GposPairs,s: !GlyphStorage(n),scale: GlyphScale,c: !GlyphPositionCache(n),
   node: GlyphNode(n),second: int,core: GlyphCore): GlyphPairStep = case+ glyph_storage_node(s,second) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),next= ~1,matched=false}
-  | ~GlyphNodeAt(at) => glyph_position_pair_apply(b,t,s,scale,c,node,at,core)
+  | @{found=false,at=_} => @{status=PositionReference(),next= ~1,matched=false}
+  | @{found=true,at=at} => glyph_position_pair_apply(b,t,s,scale,c,node,at,core)
 fun linked{nb:nat}{n:nat}(b: !BufN(nb),t: !GposCursive,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),
   f: OtLookupFlags,d: GlyphPositionDirection,first: int,second: GlyphNode(n),next: GlyphLinkId): GlyphPairStep = case+ glyph_storage_node(s,first) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),next=next,matched=false}
-  | ~GlyphNodeAt(at) => let val a=glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,at,second)
+  | @{found=false,at=_} => @{status=PositionReference(),next=next,matched=false}
+  | @{found=true,at=at} => let val a=glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,at,second)
     in @{status=a.status,next=next,matched=a.matched} end
 implement glyph_position_lookup_pair(b,t,m,s,meta,scale,c,f,set,selection,node,core,next) = let
   val v=glyph_neighbor_search(b,m,s,meta,f,set,node,GlyphForward())

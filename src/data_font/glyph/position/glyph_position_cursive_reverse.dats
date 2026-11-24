@@ -19,8 +19,8 @@ fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,c: 
   if ieq(cursor,parent) then PositionReady()
   else if left = 0 then PositionReference()
   else case+ glyph_run_live(s,meta,cursor) of
-  | ~GlyphNodeAbsent() => PositionReference()
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => PositionReference()
+  | @{found=true,at=at} => let
     val p=glyph_position_cache_get(c,at)
     val reverse=glyph_position_checked(~g0int2int_int_llint(y))
   in if not(glyph_position_ready(reverse.status)) then reverse.status else let

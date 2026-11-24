@@ -29,5 +29,5 @@ fun based{nb:nat}{n:nat}(b: !BufN(nb),t: !GposMarkLigature,s: !GlyphStorage(n),m
 implement glyph_position_mark_ligature_step(b,t,s,meta,scale,c,node,parent) =
   if ieq(parent,~1) then @{status=PositionReady(),matched=false}
   else case+ glyph_storage_node(s,parent) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),matched=false}
-  | ~GlyphNodeAt(at) => based(b,t,s,meta,scale,c,node,at)
+  | @{found=false,at=_} => @{status=PositionReference(),matched=false}
+  | @{found=true,at=at} => based(b,t,s,meta,scale,c,node,at)

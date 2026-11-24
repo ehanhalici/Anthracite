@@ -10,8 +10,8 @@ fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (left: int(f),b: !BufN(nb),t:
   remaining: &int >> int,node: GlyphLink(n),visited: int,matches: int): GlyphReverseCount =
   if left = 0 then (if node < 0 then @{status=GlyphPassApplied(),visited=visited,matches=matches}
     else reverse_invariant()) else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => reverse_invariant()
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => reverse_invariant()
+  | @{found=true,at=at} => let
     val links=glyph_storage_links(s,at)
     val r=glyph_reverse_query(b,t,m,s,meta,selection,at,w,remaining)
   in case+ r.status of | GlyphPassDomain() => @{status=r.status,visited=visited,matches=matches}

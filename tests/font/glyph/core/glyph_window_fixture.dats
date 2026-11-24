@@ -14,5 +14,5 @@ implement window_test_make(limits) = case+ glyph_window_make(limits) of
   | ~WindowAllocated(w) => w | ~WindowRejected(status) => window_test_failed()
 implement window_test_gather(b,m,run,o,node,w,remaining) = let val+ GlyphRun(phase,meta,storage)=run
 in case+ glyph_storage_node(storage,node) of
-  | ~GlyphNodeAbsent() => @{status=WindowReference(),start=0,count=0,input=0}
-  | ~GlyphNodeAt(at) => glyph_window_gather_t(b,m,storage,meta,o,at,w,remaining) end
+  | @{found=false,at=_} => @{status=WindowReference(),start=0,count=0,input=0}
+  | @{found=true,at=at} => glyph_window_gather_t(b,m,storage,meta,o,at,w,remaining) end

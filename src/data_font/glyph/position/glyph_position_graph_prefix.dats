@@ -17,8 +17,8 @@ fun walk{n,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
   if node < 0 then PositionReady()
   else if left = 0 then PositionReference()
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => PositionReference()
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => PositionReference()
+  | @{found=true,at=at} => let
     val p=glyph_position_cache_get(cache,at)
     val next: GlyphPositionOrigin= @{x=pen.x+g0int2int_int_llint(p.xAdvance),y=pen.y+g0int2int_int_llint(p.yAdvance)}
     val origin=case+ d of | PositionLTR() => pen | PositionRTL() => next

@@ -10,8 +10,8 @@ staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 implement glyph_run_single(run,node,glyph) = let val+ ~GlyphRun(phase,meta,s)=run in
   case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
-  | ~GlyphNodeAt(at) => if not(glyph_run_glyph(meta,glyph)) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphDomain(),~1) else let
+  | @{found=false,at=_} => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
+  | @{found=true,at=at} => if not(glyph_run_glyph(meta,glyph)) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphDomain(),~1) else let
     val old=glyph_storage_core(s,at)
     val ()=glyph_storage_set_core(s,at,glyph_run_new_glyph(old,glyph))
   in GlyphRunEdited(GlyphRun(phase,meta,s),GlyphUpdated(),at) end end

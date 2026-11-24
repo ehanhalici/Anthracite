@@ -23,8 +23,8 @@ staload "data_font/glyph/position/glyph_position_mark_work.sats"
 fun adopted{n:nat}{gm:nat}(m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,selection: GlyphSelection,node: GlyphNode(n),
   v: GlyphNeighbor): GlyphMarkParent =
   case+ glyph_storage_node(s,v.node) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),node= ~1}
-  | ~GlyphNodeAt(found) => @{status=PositionReady(),node=if glyph_position_is_mark(m,v.core)
+  | @{found=false,at=_} => @{status=PositionReference(),node= ~1}
+  | @{found=true,at=found} => @{status=PositionReady(),node=if glyph_position_is_mark(m,v.core)
       andalso glyph_pass_selected(selection,v.core.mask) andalso glyph_position_mark_affinity(s,meta,node,found) then found else ~1}
 fun parent{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   domain: GposMarkMatrixDomain(kind),f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),base: GlyphLinkId): GlyphMarkParent = case+ domain of
@@ -55,8 +55,8 @@ fun walk{nb:nat}{n:nat}{kind:int}{k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),
   if node < 0 then PositionReady()
   else if left = 0 then PositionReference()
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => PositionReference()
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => PositionReference()
+  | @{found=true,at=at} => let
     val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
     val step=candidate(b,t,metadata,s,meta,scale,f,set,selection,c,domain,at,base,core)
     val ()=if step.matched then matches := iadd(matches,1) else ()

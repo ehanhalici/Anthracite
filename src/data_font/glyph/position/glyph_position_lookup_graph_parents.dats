@@ -4,8 +4,8 @@ fun walk{n,r:nat}{gm:nat} .<r>. (left: int(r),m: !GlyphMetadataOf(gm),s: !GlyphS
   selection: GlyphSelection,parents: !GlyphPositionParents(n),node: GlyphLink(n),previous: GlyphLink(n)): GlyphPositionStatus =
   if node < 0 then PositionReady() else if left = 0 then PositionReference()
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => PositionReference()
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => PositionReference()
+  | @{found=true,at=at} => let
     val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
     val ()=glyph_position_parents_set(parents,at,previous)
     val keep=not(glyph_position_is_mark(m,core)) andalso glyph_pass_selected(selection,core.mask)

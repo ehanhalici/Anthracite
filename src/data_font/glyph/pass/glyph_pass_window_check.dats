@@ -26,4 +26,4 @@ implement glyph_window_check(b,m,s,meta,o,node) = case+ glyph_neighbor_check(m,m
   | NeighborDomain() => WindowDomain() | NeighborReference() => WindowReference()
   | NeighborNode() => WindowReference() | NeighborEnd() => WindowReference()
   | NeighborFound() => case+ glyph_run_live(s,meta,node) of
-    | ~GlyphNodeAbsent() => WindowReference() | ~GlyphNodeAt(live) => selected(b,m,s,o,node)
+    | @{found=false,at=_} => WindowReference() | @{found=true,at=live} => selected(b,m,s,o,node)

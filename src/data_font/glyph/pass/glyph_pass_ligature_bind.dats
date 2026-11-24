@@ -32,7 +32,7 @@ fun walk{n,c,d,k,r,i:nat | 4*k <= c; 4*k <= d; i <= k} .<r>. (left: int(r),s: !G
 implement glyph_ligature_bind(s,meta,nodes,weights,count) = let
   val owner=bufn_get32(nodes,0) and weight=bufn_get32(weights,0)
 in case+ glyph_storage_node(s,owner) of
-  | ~GlyphNodeAbsent() => false
-  | ~GlyphNodeAt(at) => let val links=glyph_storage_links(s,at)
+  | @{found=false,at=_} => false
+  | @{found=true,at=at} => let val links=glyph_storage_links(s,at)
         val live=meta.live
     in walk(live,s,meta,nodes,weights,count,owner,links.next,1,0,weight) end end

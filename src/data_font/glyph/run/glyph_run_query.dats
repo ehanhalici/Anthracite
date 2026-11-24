@@ -13,6 +13,6 @@ fun view {n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): GlyphView = let val l=gl
     position=glyph_storage_position(s,at)} end
 implement glyph_run_query(run,node) = let val+ GlyphRun(phase,meta,s)=run in
   case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => @{kind=GlyphMissing(),core=glyph_core_empty(),
+  | @{found=false,at=_} => @{kind=GlyphMissing(),core=glyph_core_empty(),
     links= @{life=GlyphVacant(),previous= ~1,next= ~1},position=glyph_position_empty()}
-  | ~GlyphNodeAt(at) => view(s,at) end
+  | @{found=true,at=at} => view(s,at) end

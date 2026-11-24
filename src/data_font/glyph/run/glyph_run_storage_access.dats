@@ -20,10 +20,10 @@ implement glyph_storage_set_links{n}(s,index,v) = let val+ GlyphStorage(count,co
 implement glyph_storage_set_position(s,index,v) = let val+ GlyphStorage(count,core,links,positions)=s in
   arrayptr_set_at<GlyphPosition>(positions,g1int2uint_int_size(index),v) end
 implement glyph_storage_node(s,node) = let val+ GlyphStorage(count,core,links,positions)=s val k=airlock_int(node) in
-  if k < 0 then GlyphNodeAbsent() else if k < count then GlyphNodeAt(k) else GlyphNodeAbsent() end
+  if k < 0 then @{found=false,at=0} else if k < count then @{found=true,at=k} else @{found=false,at=0} end
 implement glyph_storage_link(s,id) = let val k=airlock_int(id) in
   if k = ~1 then GlyphLinkEnd() else case+ glyph_storage_node(s,k) of
-    | ~GlyphNodeAbsent() => GlyphLinkBad() | ~GlyphNodeAt(at) => GlyphLinkAt(at) end
+    | @{found=false,at=_} => GlyphLinkBad() | @{found=true,at=at} => GlyphLinkAt(at) end
 (* The target is at least as large, so every stored link of the source is also a valid link of the target. *)
 fun widen{n,m:nat | n <= m}(l: GlyphStoredLinks(n)): GlyphStoredLinks(m) = @{life=l.life,previous=l.previous,next=l.next}
 fun copy {n,m,r,i:nat | i + r <= n; n <= m} .<r>. (remaining: int(r),source: !GlyphStorage(n),target: !GlyphStorage(m),index: int(i)): void =

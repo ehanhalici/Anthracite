@@ -19,8 +19,8 @@ fun entered{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtPositionGraph,m
   val+ OtPositionGraph(font,glyphs,limits,t)=g val+ OtPositionGraphEntries(pf,gc | rows,count,filled)=t
 in if ilt(frame.lookup,0) orelse ige(frame.lookup,count) then glyph_position_lookup_graph_event_fault(PositionReference())
   else case+ glyph_run_live(s,meta,frame.node) of
-  | ~GlyphNodeAbsent() => glyph_position_lookup_graph_event_fault(PositionReference())
-  | ~GlyphNodeAt(at) => guarded(b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,depth,frame,at,remaining) end
+  | @{found=false,at=_} => glyph_position_lookup_graph_event_fault(PositionReference())
+  | @{found=true,at=at} => guarded(b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,depth,frame,at,remaining) end
 fun routed{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(n),selection: GlyphSelection,d: GlyphPositionDirection,
   parents: !GlyphPositionParents(n),w: !GlyphContextWindow,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,map: !GlyphPositionLookupGraphMap,

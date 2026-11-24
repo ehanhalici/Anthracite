@@ -18,7 +18,7 @@ in glyph_storage_set_core(s,at,core) end
 (* A node outside the run is a broken fixture: fail loudly. *)
 fun mask(run: !GlyphRun(1),node: int): void = let
   val+ GlyphRun(phase,meta,s)=run
-in case+ glyph_storage_node(s,node) of | ~GlyphNodeAbsent() => anth_die_void() | ~GlyphNodeAt(at) => masked_at(s,at) end
+in case+ glyph_storage_node(s,node) of | @{found=false,at=_} => anth_die_void() | @{found=true,at=at} => masked_at(s,at) end
 fun selected(b: !Buf,p: !OtContextProgram(1),mb: !Buf,m: !GlyphMetadata,r: !GlyphRun(1),expected: int): Nat = let
   var remaining: int=32
   val w=window_test_make(ot_context_limits(b,p))

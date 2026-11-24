@@ -13,8 +13,8 @@ fun chain {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),meta: GlyphRunM
   if ieq(cursor,~1) then AttachmentValid() else if ieq(node,cursor) then AttachmentCycle()
   else if remaining = 0 then AttachmentInvalid()
   else case+ glyph_run_live(s,meta,cursor) of
-    | ~GlyphNodeAbsent() => AttachmentInvalid()
-    | ~GlyphNodeAt(at) => let val p=glyph_storage_position(s,at) in chain(remaining-1,s,meta,node,p.parent) end
+    | @{found=false,at=_} => AttachmentInvalid()
+    | @{found=true,at=at} => let val p=glyph_storage_position(s,at) in chain(remaining-1,s,meta,node,p.parent) end
 fun walked {n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int,parent: int): GlyphAttachmentCheck = let
   val fuel: Nat=meta.used+1 in chain(fuel,s,meta,node,parent) end
 implement glyph_run_attachment_check(s,meta,node,p) = case+ p.attachment of

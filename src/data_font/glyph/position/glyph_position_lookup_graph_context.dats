@@ -4,8 +4,8 @@ fun matched{n:nat}(s: !GlyphStorage(n),w: !GlyphContextWindow,span: GlyphWindowS
   if not(result.matched) then glyph_position_lookup_graph_completed(@{status=PositionReady(),next=next,matched=false}) else let
     val last=glyph_window_node(w,span,isub(result.inputCount,1))
   in case+ glyph_storage_node(s,last) of
-    | ~GlyphNodeAbsent() => glyph_position_lookup_graph_failed(PositionReference(),next)
-    | ~GlyphNodeAt(at) => let val links=glyph_storage_links(s,at)
+    | @{found=false,at=_} => glyph_position_lookup_graph_failed(PositionReference(),next)
+    | @{found=true,at=at} => let val links=glyph_storage_links(s,at)
       in @{kind=GraphNested(),status=PositionReady(),next=links.next,matched=true,context=result} end end
 fun query{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),slot: !OtPositionContext,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   h: OtLookupInfo(2),selection: GlyphSelection,node: GlyphNode(n),w: !GlyphContextWindow,remaining: &int >> _): GlyphPositionLookupGraphStep =

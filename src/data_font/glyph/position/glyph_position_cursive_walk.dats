@@ -22,8 +22,8 @@ staload "data_font/glyph/position/glyph_position_cursive_work.sats"
 fun linked{nb:nat}{n:nat}(b: !BufN(nb),t: !GposCursive,s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,
   c: !GlyphPositionCache(n),f: OtLookupFlags,d: GlyphPositionDirection,first: int,second: GlyphNode(n)): GlyphCursiveStep =
   case+ glyph_storage_node(s,first) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),matched=false}
-  | ~GlyphNodeAt(at) => glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,at,second)
+  | @{found=false,at=_} => @{status=PositionReference(),matched=false}
+  | @{found=true,at=at} => glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,at,second)
 fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposCursive,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,
   c: !GlyphPositionCache(n),node: GlyphNode(n),core: GlyphCore): GlyphCursiveStep =
@@ -38,8 +38,8 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t:
   c: !GlyphPositionCache(n),node: GlyphLink(n),matches: &int >> _): GlyphPositionStatus =
   if node < 0 then PositionReady() else if left = 0 then PositionReference()
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => PositionReference()
-  | ~GlyphNodeAt(at) => let
+  | @{found=false,at=_} => PositionReference()
+  | @{found=true,at=at} => let
     val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
     val step=candidate(b,t,metadata,s,meta,scale,f,set,selection,d,c,at,core)
     val ()=if step.matched then matches := iadd(matches,1) else ()

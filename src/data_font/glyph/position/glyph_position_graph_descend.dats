@@ -17,8 +17,8 @@ fun descend{n,r,d:nat | d+r <= n} .<r>. (left: int(r),s: !GlyphStorage(n),meta: 
   c: !GlyphPositionCache(n),g: !GlyphPositionGraph(n),mode: GlyphPositionGraphMode,node: GlyphLinkId,depth: int(d)): GlyphPositionPathStep =
   if ieq(node,~1) then @{status=PositionReady(),node=node,depth=depth}
   else case+ glyph_run_live(s,meta,node) of
-  | ~GlyphNodeAbsent() => @{status=PositionReference(),node=node,depth=depth}
-  | ~GlyphNodeAt(at) => case+ glyph_position_graph_visit(g,at) of
+  | @{found=false,at=_} => @{status=PositionReference(),node=node,depth=depth}
+  | @{found=true,at=at} => case+ glyph_position_graph_visit(g,at) of
     | PositionResolved() => @{status=PositionReady(),node=node,depth=depth}
     | PositionVisiting() => @{status=PositionReference(),node=node,depth=depth}
     | PositionFresh() => if left = 0 then @{status=PositionReference(),node=node,depth=depth} else let
@@ -36,8 +36,8 @@ fun settle{n:nat}(g: !GlyphPositionGraph(n),c: !GlyphPositionCache(n),mode: Glyp
   val parent=glyph_position_graph_parent(mode,p)
 in if ieq(parent,~1) then finish(g,c,node,glyph_position_graph_change(g,mode,node,p,glyph_position_empty()))
   else case+ glyph_position_graph_node(g,parent) of
-  | ~GlyphNodeAbsent() => PositionReference()
-  | ~GlyphNodeAt(base) => finish(g,c,node,glyph_position_graph_change(g,mode,node,p,glyph_position_cache_get(c,base))) end
+  | @{found=false,at=_} => PositionReference()
+  | @{found=true,at=base} => finish(g,c,node,glyph_position_graph_change(g,mode,node,p,glyph_position_cache_get(c,base))) end
 fun unwind{n,k:nat | k <= n} .<k>. (depth: int(k),g: !GlyphPositionGraph(n),c: !GlyphPositionCache(n),mode: GlyphPositionGraphMode): GlyphPositionStatus =
   if depth = 0 then PositionReady() else let
     val node=glyph_position_graph_path(g,depth-1)
