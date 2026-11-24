@@ -14,3 +14,5 @@ implement font_draw_at(f,r,x,y,b,start,n,color) = if font_text_active(f) then
     | ~FontTextSourceReady(source) => slice_drawn(f,r,x,y,source,n,color)) else font_text_inactive()
 implement font_draw_scaled_buf(f,r,x,y,b,n,color,num,den) = if font_text_active(f) then
   font_text_scaled_buffer(f,r,x,y,b,n,color,num,den) else font_text_inactive()
+implement font_width_scaled_buf(f,r,b,n,num,den) = if font_text_active(f) then
+  font_text_scaled_width(f,b,n,num,den) else font_text_inactive()

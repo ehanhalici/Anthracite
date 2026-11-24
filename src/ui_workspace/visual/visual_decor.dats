@@ -16,12 +16,4 @@ implement visual_leaf_background(f,r,d,a,b,colx,oy,scroll,lh,ph,style,scratch) =
 in
   if ine(anth_iand(style,STYLE_CODE),0) then visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,0,lh,col_codebg(),scratch) else ()
 end
-implement visual_leaf_rules(f,r,d,a,b,colx,oy,scroll,lh,ph,style,scratch) = let
-  val ()=if ine(anth_iand(style,STYLE_LINK),0) then
-    visual_draw_rule(f,r,d,a,b,colx,oy,scroll,lh,ph,RuleUnder(),1,col_link(),scratch) else ()
-  val ()=if ine(anth_iand(style,STYLE_UNDER),0) then
-    visual_draw_rule(f,r,d,a,b,colx,oy,scroll,lh,ph,RuleUnder(),1,col_text(),scratch) else ()
-  val ()=if ine(anth_iand(style,STYLE_STRIKE),0) then
-    visual_draw_rule(f,r,d,a,b,colx,oy,scroll,lh,ph,RuleMiddle(),1,col_muted(),scratch) else ()
-in if ine(anth_iand(style,STYLE_ERROR),0) then
-  visual_draw_rule(f,r,d,a,b,colx,oy,scroll,lh,ph,RuleUnder(),2,col_danger(),scratch) else () end
+(* visual_leaf_rules lives in visual_paint.dats: a rule is placed per visual row. *)

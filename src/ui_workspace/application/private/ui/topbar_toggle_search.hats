@@ -233,10 +233,10 @@ fun handle_editor_body_click(
 ): Tabs = let
   val () = font_set_px(f, s.doc_fontpx)
   val doc_lh = font_line_h(f)
-  val idx2 = pane_of(s.focus, s.active, s.righti)
-  val doc_oy = pane_content_top_y(f, r, ts, idx2, ox, half, doc_top_y_of(s), doc_lh)
+  val doc_oy = pane_content_top_y(f, r, ts, pane_of(s.focus, s.active, s.righti), ox, half, doc_top_y_of(s), doc_lh)
   val () = s.doc_top_y := doc_oy
   val sb_hit = is_left andalso ige(hit.y, doc_oy) andalso ige(hit.x, isub(iadd(ox, half), UI_SCROLLBAR_HIT_WIDTH)) andalso igt(doc_pane_total_h(s, pane), s.doc_vh)
+  val idx2 = pane_of(s.focus, s.active, s.righti)
 in
   if is_left andalso ilt(hit.y, doc_oy) then (s.editor_focused := Off; ts)
   else if is_pan then (begin_editor_pan_tabs(s, ts, pane, hit.y); ts)

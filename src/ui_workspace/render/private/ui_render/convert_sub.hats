@@ -224,7 +224,7 @@ fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int
   else if is_kind(parent_kind(d, i), KFnInline) then col_link()
   else if iand(style, STYLE_LINK) != 0 then col_link()
   else if iand(style, STYLE_HIGH) != 0 then col_hightxt()
-  else if iand(style, STYLE_BOLD) != 0 then col_white()
+  else if iand(style, STYLE_BOLD) != 0 then COL_BOLD
   else if iand(style, STYLE_ITALIC) != 0 then col_task()
   else if iand(style, STYLE_STRIKE) != 0 then col_muted()
   else if iand(style, STYLE_MATH) != 0 then col_math()
@@ -275,7 +275,7 @@ fun draw_leaf_content{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font, r: !Rend, d: !Do
   (* One pass in the one document face: bold, italic, links and headings differ only by colour. *)
   val tw = draw_view_slice(f, r, d, st, en, colx, oy, scroll, lh, ph, col, scratch, pen_x, pen_line)
   val () = if is_read andalso not(is_kind(k, KMark)) andalso in_done_task(d, i) andalso visual_layout_refresh(f,r,d) then
-      visual_draw_rule(f, r, d, st, en, colx, oy, scroll, lh, ph, RuleMiddle(), 1, col_muted(), scratch)
+      visual_draw_band(f, r, d, st, en, colx, oy, scroll, lh, ph, idiv(lh, 2), 1, col_muted(), scratch)
     else ()
 in
   if visual_layout_refresh(f,r,d) then visual_leaf_rules(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch)

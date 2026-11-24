@@ -14,6 +14,10 @@ implement font_text_scaled_buffer(f,r,x,y,b,n,color,num,den) = let
   val result=font_text_draw_baseline(f,r,b,n,n_i2d(x),baseline,color)
   val ()=font_set_px_val(f,old)
 in font_text_result_pixels(result) end
+implement font_text_scaled_width(f,b,n,num,den) = let
+  val old=font_get_px(f) val ()=font_set_px_val(f,ppem(old,num,den))
+  val result=font_text_width(f,b,n) val ()=font_set_px_val(f,old)
+in font_text_result_pixels(result) end
 fun scaled_copy(f: !Font,r: !Rend,x: int,y: int,source: Buf,n: int,color: uint,num: int,den: int): [n:nat] int(n) = let
   val result=font_text_scaled_buffer(f,r,x,y,source,n,color,num,den) val ()=buf_free(source)
 in result end

@@ -322,116 +322,110 @@ in
 end
 
 (* The note title wraps like body text: rows break after a space; a word wider than the
-   column breaks between code points. The title is drawn at UI_DOC_TITLE_SCALE_NUM /
-   UI_DOC_TITLE_SCALE_DEN of the document size, so it is measured at that size too. *)
-fun doc_title_row_h(doc_lh: int): int =
-  idiv(imul(doc_lh, UI_DOC_TITLE_SCALE_NUM), UI_DOC_TITLE_SCALE_DEN)
+   column breaks between code points. The title is drawn and measured at
+   UI_DOC_TITLE_SCALE_NUM / UI_DOC_TITLE_SCALE_DEN of the document size by the same
+   scaled text path, so a row that measured as fitting is drawn as measured. Byte
+   positions are indexed: every scan step moves right and stays inside the title. *)
+(* Rows are 7/4 of the document line; the line height of a font under 100 px times 7 stays far inside int. *)
+fun doc_title_row_h{l:nat}(doc_lh: int(l)): [h:nat] int(h) =
+  ndiv(doc_lh * UI_DOC_TITLE_SCALE_NUM, UI_DOC_TITLE_SCALE_DEN)
 
-fun doc_title_block_height(doc_lh: int, rows: int): int =
-  iadd(UI_DOC_TITLE_TOP_PAD, iadd(imul(imax(1, rows), doc_title_row_h(doc_lh)), UI_DOC_TITLE_BOTTOM_PAD))
+(* A few rows of a few dozen pixels: the product stays far inside int. *)
+fun doc_title_rows_h{c,h:nat}(rows: int(c), row_h: int(h)): [p:nat] int(p) = let
+  prval () = mul_gte_gte_gte{c,h}()
+in rows * row_h end
 
-fun doc_content_top_y(doc_top: int, doc_lh: int, rows: int): int =
-  iadd(doc_top, doc_title_block_height(doc_lh, rows))
+fun doc_title_block_height{l:nat}{c:pos}(doc_lh: int(l), rows: int(c)): [h:nat] int(h) =
+  UI_DOC_TITLE_TOP_PAD + doc_title_rows_h(rows, doc_title_row_h(doc_lh)) + UI_DOC_TITLE_BOTTOM_PAD
 
-fun doc_title_px(px: int): int =
-  imax(UI_DOC_TITLE_PX_MIN, imin(UI_DOC_TITLE_PX_MAX, idiv(imul(px, UI_DOC_TITLE_SCALE_NUM), UI_DOC_TITLE_SCALE_DEN)))
+fun doc_content_top_y{l:nat}{c:pos}(doc_top: int, doc_lh: int(l), rows: int(c)): int =
+  doc_top + doc_title_block_height(doc_lh, rows)
 
-(* Width of title bytes [st, en) at the title size; the document size is restored. *)
-fun doc_title_width(f: !Font, r: !Rend, t: !Buf, st: int, en: int, tmp: &Buf >> _): int = let
+(* Copies title bytes [st, en) into tmp. *)
+fun doc_title_slice{s,e:nat | s <= e}(t: !Buf, st: int(s), en: int(e), tmp: &Buf >> _): void = let
   val () = buf_clear(tmp)
-  val () = buf_append_at(tmp, t, st, isub(en, st))
-  val n = buf_len(tmp)
-  val old = font_get_px(f)
-  val () = font_set_px_val(f, doc_title_px(old))
-  val w = font_width_buf(f, r, tmp, n)
-  val () = font_set_px_val(f, old)
-in w end
+in buf_append_at(tmp, t, st, en - st) end
 
-fun doc_title_fits(f: !Font, r: !Rend, t: !Buf, st: int, en: int, max_w: int, tmp: &Buf >> _): bool =
-  ile(doc_title_width(f, r, t, st, en, tmp), max_w)
+fun doc_title_fits{s,e:nat | s <= e}(f: !Font, r: !Rend, t: !Buf, st: int(s), en: int(e), max_w: int, tmp: &Buf >> _): bool = let
+  val () = doc_title_slice(t, st, en, tmp)
+  val len = buf_len(tmp)
+in ile(font_width_scaled_buf(f, r, tmp, len, UI_DOC_TITLE_SCALE_NUM, UI_DOC_TITLE_SCALE_DEN), max_w) end
 
-(* A code point starts at an ASCII byte or a lead byte (>= 0xC0), never at a
-   UTF-8 continuation byte (0x80..0xBF); past the end counts as a start. *)
+(* A code point starts at an ASCII byte or a lead byte (>= 0xC0), never at a UTF-8
+   continuation byte (0x80..0xBF); past the end counts as a start. *)
 fun doc_title_cp_start(t: !Buf, p: int): bool = let
   val b = buf_peek(t, p)
 in ilt(b, 0x80) orelse ige(b, 0xC0) end
 
-(* The last space before which [st, p) still fits; best when none does. left bounds the scan. *)
-fun doc_title_word_end{k:nat} .<k>. (left: int(k), f: !Font, r: !Rend, t: !Buf, st: int, p: int, n: int,
-                                     max_w: int, best: int, tmp: &Buf >> _): int =
-  if left = 0 then best
-  else if ige(p, n) then (if doc_title_fits(f, r, t, st, n, max_w, tmp) then n else best)
-  else if igt(p, st) andalso buf_byte_is(t, p, CHAR_SPACE) then
-    (if doc_title_fits(f, r, t, st, p, max_w, tmp) then doc_title_word_end(left - 1, f, r, t, st, iadd(p, 1), n, max_w, p, tmp) else best)
-  else doc_title_word_end(left - 1, f, r, t, st, iadd(p, 1), n, max_w, best, tmp)
+(* The last space p in (st, n), or n, before which [st, p) still fits; best when none does. *)
+fun doc_title_word_end{s,p,n,b:nat | s <= p; p <= n; s <= b; b <= n} .<n - p>. (
+  f: !Font, r: !Rend, t: !Buf, st: int(s), p: int(p), n: int(n), max_w: int, best: int(b), tmp: &Buf >> _
+): [e:nat | s <= e; e <= n] int(e) =
+  if p = n then (if doc_title_fits(f, r, t, st, n, max_w, tmp) then n else best)
+  else if p > st andalso buf_byte_is(t, p, CHAR_SPACE) then
+    (if doc_title_fits(f, r, t, st, p, max_w, tmp) then doc_title_word_end(f, r, t, st, p + 1, n, max_w, p, tmp) else best)
+  else doc_title_word_end(f, r, t, st, p + 1, n, max_w, best, tmp)
 
-(* The last code point boundary before which [st, p) still fits; best when none does. *)
-fun doc_title_cp_end{k:nat} .<k>. (left: int(k), f: !Font, r: !Rend, t: !Buf, st: int, p: int, n: int,
-                                   max_w: int, best: int, tmp: &Buf >> _): int =
-  if left = 0 then best
-  else if ige(p, n) then (if doc_title_fits(f, r, t, st, n, max_w, tmp) then n else best)
-  else if igt(p, st) andalso doc_title_cp_start(t, p) then
-    (if doc_title_fits(f, r, t, st, p, max_w, tmp) then doc_title_cp_end(left - 1, f, r, t, st, iadd(p, 1), n, max_w, p, tmp) else best)
-  else doc_title_cp_end(left - 1, f, r, t, st, iadd(p, 1), n, max_w, best, tmp)
+(* The last code point boundary p in (st, n] before which [st, p) still fits; best when none does. *)
+fun doc_title_cp_end{s,p,n,b:nat | s <= p; p <= n; s <= b; b <= n} .<n - p>. (
+  f: !Font, r: !Rend, t: !Buf, st: int(s), p: int(p), n: int(n), max_w: int, best: int(b), tmp: &Buf >> _
+): [e:nat | s <= e; e <= n] int(e) =
+  if p = n then (if doc_title_fits(f, r, t, st, n, max_w, tmp) then n else best)
+  else if p > st andalso doc_title_cp_start(t, p) then
+    (if doc_title_fits(f, r, t, st, p, max_w, tmp) then doc_title_cp_end(f, r, t, st, p + 1, n, max_w, p, tmp) else best)
+  else doc_title_cp_end(f, r, t, st, p + 1, n, max_w, best, tmp)
 
-(* The first code point after st: a row holds at least this much. *)
-fun doc_title_first_cp{k:nat} .<k>. (left: int(k), t: !Buf, p: int, n: int): int =
-  if left = 0 then n
-  else if ige(p, n) then n
+(* The first code point boundary at or after p: a row holds at least one code point. *)
+fun doc_title_first_cp{p,n:nat | p <= n} .<n - p>. (t: !Buf, p: int(p), n: int(n)): [e:nat | p <= e; e <= n] int(e) =
+  if p = n then n
   else if doc_title_cp_start(t, p) then p
-  else doc_title_first_cp(left - 1, t, iadd(p, 1), n)
+  else doc_title_first_cp(t, p + 1, n)
 
-(* End of the row starting at st (st < n): always past st. *)
-fun doc_title_row_end(f: !Font, r: !Rend, t: !Buf, st: int, n: int, max_w: int, tmp: &Buf >> _): int = let
-  val span = airlock_int(iadd(isub(n, st), 1))
+(* End of the row starting at st: past st, so every row consumes title bytes. *)
+fun doc_title_row_end{s,n:nat | s < n}(f: !Font, r: !Rend, t: !Buf, st: int(s), n: int(n), max_w: int, tmp: &Buf >> _): [e:nat | s < e; e <= n] int(e) = let
+  val word = doc_title_word_end(f, r, t, st, st, n, max_w, st, tmp)
 in
-  if span < 0 then n
+  if word > st then word
   else let
-    val word = doc_title_word_end(span, f, r, t, st, st, n, max_w, st, tmp)
-  in
-    if igt(word, st) then word
-    else let
-      val cp = doc_title_cp_end(span, f, r, t, st, st, n, max_w, st, tmp)
-    in
-      if igt(cp, st) then cp else doc_title_first_cp(span, t, iadd(st, 1), n)
-    end
-  end
+    val cp = doc_title_cp_end(f, r, t, st, st, n, max_w, st, tmp)
+  in if cp > st then cp else doc_title_first_cp(t, st + 1, n) end
 end
 
 (* The start of the next row: the spaces a break stands on are not drawn. *)
-fun doc_title_skip_spaces{k:nat} .<k>. (left: int(k), t: !Buf, p: int, n: int): int =
-  if left = 0 then p
-  else if ilt(p, n) andalso buf_byte_is(t, p, CHAR_SPACE) then doc_title_skip_spaces(left - 1, t, iadd(p, 1), n)
-  else p
+fun doc_title_skip_spaces{p,n:nat | p <= n} .<n - p>. (t: !Buf, p: int(p), n: int(n)): [q:nat | p <= q; q <= n] int(q) =
+  if p < n then (if buf_byte_is(t, p, CHAR_SPACE) then doc_title_skip_spaces(t, p + 1, n) else p) else p
 
-(* Rows from st on; when draw is set each row is painted at y + row * row_h. left bounds the rows. *)
-fun doc_title_rows_m{k:nat} .<k>. (left: int(k), f: !Font, r: !Rend, t: !Buf, st: int, n: int, max_w: int,
-                                   draw: bool, x: int, y: int, row_h: int, rows: int, tmp: &Buf >> _): int =
-  if left = 0 then rows
-  else if ige(st, n) then rows
-  else let
-    val en = imax(iadd(st, 1), doc_title_row_end(f, r, t, st, n, max_w, tmp))
-    val () = if draw then let
-        val () = buf_clear(tmp)
-        val () = buf_append_at(tmp, t, st, isub(imin(en, n), st))
-        val len = buf_len(tmp)
-      in
-        (* why: the drawn width is not needed after painting *)
-        seen_int(font_draw_scaled_buf(f, r, x, iadd(y, imul(rows, row_h)), tmp, len, col_heading(), UI_DOC_TITLE_SCALE_NUM, UI_DOC_TITLE_SCALE_DEN))
-      end else ()
-    val skip = airlock_int(isub(n, en))
-    val next = if skip >= 0 then doc_title_skip_spaces(skip, t, en, n) else n
-  in
-    doc_title_rows_m(left - 1, f, r, t, next, n, max_w, draw, x, y, row_h, iadd(rows, 1), tmp)
-  end
+(* Rows from st on, the row at st included: more than the rows counted before it. *)
+fun doc_title_count{s,n,k:nat | s < n} .<n - s>. (f: !Font, r: !Rend, t: !Buf, st: int(s), n: int(n), max_w: int, rows: int(k), tmp: &Buf >> _): [c:nat | c > k] int(c) = let
+  val next = doc_title_skip_spaces(t, doc_title_row_end(f, r, t, st, n, max_w, tmp), n)
+in if next < n then doc_title_count(f, r, t, next, n, max_w, rows + 1, tmp) else rows + 1 end
 
-(* Rows the title takes in a column max_w wide (at least 1); paints them when draw is set. *)
-fun doc_title_layout(f: !Font, r: !Rend, t: !Buf, max_w: int, draw: bool, x: int, y: int, row_h: int): int = let
+(* Rows the title takes in a column max_w wide; an untitled note keeps one empty row. *)
+fun doc_title_rows(f: !Font, r: !Rend, t: !Buf, max_w: int): [c:pos] int(c) = let
   val n = buf_len(t)
-  var tmp = buf_make(256)
-  val rows = doc_title_rows_m(n, f, r, t, 0, n, max_w, draw, x, y, row_h, 0, tmp)
-  val () = buf_free(tmp)
-in imax(1, rows) end
+in
+  if n > 0 then let
+    var tmp = buf_make(256)
+    val rows = doc_title_count(f, r, t, 0, n, max_w, 0, tmp)
+    val () = buf_free(tmp)
+  in rows end
+  else 1
+end
+
+(* Paints the rows from st on, row after row from y; left is the number of rows still to paint. *)
+fun doc_title_paint{k,s,n:nat | s <= n} .<k>. (left: int(k), f: !Font, r: !Rend, t: !Buf, st: int(s), n: int(n), max_w: int,
+                                               x: int, y: int, row_h: int, tmp: &Buf >> _): void =
+  if left = 0 then ()
+  else if st = n then ()
+  else let
+    val en = doc_title_row_end(f, r, t, st, n, max_w, tmp)
+    val () = doc_title_slice(t, st, en, tmp)
+    val len = buf_len(tmp)
+    (* why: font_draw_scaled_buf answers the drawn width; the row was measured to fit before it was drawn *)
+    val () = seen_int(font_draw_scaled_buf(f, r, x, y, tmp, len, col_heading(), UI_DOC_TITLE_SCALE_NUM, UI_DOC_TITLE_SCALE_DEN))
+  in
+    doc_title_paint(left - 1, f, r, t, doc_title_skip_spaces(t, en, n), n, max_w, x, y + row_h, row_h, tmp)
+  end
 
 fun resolve_doc_name_step(ts: !Tabs, tab_idx: int, pbuf: !Buf, tbuf: &Buf >> Buf): void = let
   val plen = buf_len(pbuf)
@@ -449,41 +443,33 @@ in
 end
 
 (* Title rows of the tab shown in the pane at ox, pw wide; the font is at the document size. *)
-fun pane_title_rows(f: !Font, r: !Rend, ts: !Tabs, tab_idx: int, ox: int, pw: int): int = let
+fun pane_title_rows(f: !Font, r: !Rend, ts: !Tabs, tab_idx: int, ox: int, pw: int): [c:pos] int(c) = let
   var tbuf = buf_make(128)
   val () = resolve_doc_header_name(ts, tab_idx, tbuf)
-  val rows = doc_title_layout(f, r, tbuf, editor_colw(f, r, ox, pw), false, 0, 0, 0)
+  val rows = doc_title_rows(f, r, tbuf, editor_colw(f, r, ox, pw))
   val () = buf_free(tbuf)
 in rows end
 
 (* The top of the document body in the pane at ox, pw wide, below its wrapped title. *)
-fun pane_content_top_y(f: !Font, r: !Rend, ts: !Tabs, tab_idx: int, ox: int, pw: int, doc_top: int, doc_lh: int): int =
+fun pane_content_top_y{l:nat}(f: !Font, r: !Rend, ts: !Tabs, tab_idx: int, ox: int, pw: int, doc_top: int, doc_lh: int(l)): int =
   doc_content_top_y(doc_top, doc_lh, pane_title_rows(f, r, ts, tab_idx, ox, pw))
 
-fun draw_pane_doc_title_text(f: !Font, r: !Rend, doc_top: int, ox: int, pw: int, title: !Buf, rows: int, doc_lh: int): void = let
-  val colx = editor_colx(f, r, ox, pw)
-  val ty = iadd(doc_top, UI_DOC_TITLE_TOP_PAD)
-  val th = doc_title_block_height(doc_lh, rows)
-  val div_y = isub(iadd(doc_top, th), 8)
-  val div_w = editor_colw(f, r, ox, pw)
-  val () = rend_clip_push(r, ox, doc_top, pw, th)
-  val () = if igt(buf_len(title), 0) then
-    (* why: the row count is already known; this pass only paints *)
-    seen_int(doc_title_layout(f, r, title, div_w, true, colx, ty, doc_title_row_h(doc_lh)))
-  else ()
-  val () = rend_rect(r, colx, div_y, div_w, 1, col_line())
-in
-  rend_clip_pop(r)
-end
-
-fun draw_pane_doc_title(f: !Font, r: !Rend, s: &App_record, ts: !Tabs, ox: int, pw: int, tab_idx: int, doc_lh: int): void = let
+fun draw_pane_doc_title{l:nat}(f: !Font, r: !Rend, s: &App_record, ts: !Tabs, ox: int, pw: int, tab_idx: int, doc_lh: int(l)): void = let
   val doc_top = doc_top_y_of(s)
   var tbuf = buf_make(128)
   val () = resolve_doc_header_name(ts, tab_idx, tbuf)
-  val rows = doc_title_layout(f, r, tbuf, editor_colw(f, r, ox, pw), false, 0, 0, 0)
+  val colx = editor_colx(f, r, ox, pw)
+  val colw = editor_colw(f, r, ox, pw)
+  val rows = doc_title_rows(f, r, tbuf, colw)
   val th = doc_title_block_height(doc_lh, rows)
   val () = rend_rect(r, ox, doc_top, pw, th, col_bg())
-  val () = draw_pane_doc_title_text(f, r, doc_top, ox, pw, tbuf, rows, doc_lh)
+  val () = rend_clip_push(r, ox, doc_top, pw, th)
+  var tmp = buf_make(256)
+  val tlen = buf_len(tbuf)
+  val () = doc_title_paint(rows, f, r, tbuf, 0, tlen, colw, colx, doc_top + UI_DOC_TITLE_TOP_PAD, doc_title_row_h(doc_lh), tmp)
+  val () = buf_free(tmp)
+  val () = rend_rect(r, colx, doc_top + th - 8, colw, 1, col_line())
+  val () = rend_clip_pop(r)
 in
   buf_free(tbuf)
 end

@@ -179,12 +179,15 @@ implement prepare_document_layout(f,d,cache,r,vault,lh,width,mode) =
     val ()=if igt(visual_layout_pending(d),0) then work_mark_pending(cache) else ()
   in height end
 
+(* Bold emphasis: a warm amber (0xE5B567), apart from the blue italic and link and the light grey body. *)
+macdef COL_BOLD = col_rgba(0xE5, 0xB5, 0x67, 0xFF)
+
 fun kind_col(k: NodeKind): uint =
   if is_heading(k) then col_heading()
   else if is_kind(k, KWiki) orelse is_kind(k, KEmbed) orelse is_kind(k, KLink) then col_link()
   else if is_kind(k, KTag) then col_tag()
   else if is_kind(k, KHigh) then col_hightxt()
-  else if is_kind(k, KBold) then col_white()
+  else if is_kind(k, KBold) then COL_BOLD
   else if is_kind(k, KItalic) then col_task()
   else if is_kind(k, KStrike) then col_muted()
   else if is_kind(k, KMath) orelse is_kind(k, KMathb) then col_math()
