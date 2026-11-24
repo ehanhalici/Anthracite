@@ -111,10 +111,19 @@ def main():
                        check=True, stdout=subprocess.DEVNULL)
         try:
             result = run_document(document, fixture, env) if env.get("DISPLAY") else None
-            if result is None or "event=benchmark_context" not in result.stdout:
+            if result is not None and result.returncode != 0:
+                # A failing run on a given display is a failure to report, never a reason to
+                # quietly move to another display (an empty rc=1 once hid a flaky X open).
+                print(f"document_performance failed on DISPLAY={env['DISPLAY']} with rc={result.returncode}")
+                print("stdout:", result.stdout[-4000:] or "<empty>", sep="\n")
+                print("stderr:", result.stderr[-4000:] or "<empty>", sep="\n")
+                if not result.stdout and not result.stderr:
+                    print("silent exit: no output at all (platform_open rejection lines are missing)")
+                return 1
+            if result is None:
                 xvfb = start_xvfb(env)
                 if xvfb is None:
-                    print("SKIP: no usable X display and no Xvfb")
+                    print("SKIP: no X display (DISPLAY unset) and no Xvfb")
                     return SKIP
                 result = run_document(document, fixture, env)
             if result.returncode != 0:
