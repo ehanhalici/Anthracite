@@ -23,8 +23,6 @@ in if filled = count then SingleTablesAccepted(t) else case+ payload(b,h,glyphs,
   | ~SingleRejected(e) => let val ()=ot_single_tables_dispose(t) in SingleTablesRejected(e) end
   | ~SingleAccepted(single) => let val+ ~GsubSingle(info)=single in
     read(b,h,glyphs,ot_single_tables_append(t,info)) end end
-(* The lookup header validated the subtable count; a negative one is rejected visibly. *)
-implement ot_single_tables_read(b,h,glyphs) = case+ nat_ix(h.count) of
-  | ~Some_vt(n) => read(b,h,glyphs,ot_single_tables_make(n))
-  | ~None_vt() => let val ()=println!("event=single_lookup_ingest status=rejected reason=negative_count")
-    in SingleTablesRejected(ot_error(OtBounds(),h.span)) end
+(* The subtable count is a uint16 in the header's type. *)
+implement ot_single_tables_read(b,h,glyphs) = let val n=h.count in
+  read(b,h,glyphs,ot_single_tables_make(n)) end
