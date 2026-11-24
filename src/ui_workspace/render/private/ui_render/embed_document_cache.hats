@@ -6,10 +6,13 @@ in case+ cached of
       val ()=doc_set_embed_level(child,level)
       val ()=cache_view_begin(c,shown,mtime)
     in @(child,true) end
-  | ~None_vt() => let val ()=performance_note(PERF_EMBED_MISSES,1)
-      var child: Doc = doc_open() val loaded=embedded_doc_load(child,path,level)
-      val ()=if loaded then cache_view_begin(c,shown,mtime) else ()
-    in @(child,loaded) end
+  (* A miss reads the note through the shell: until it is answered the embed is not loaded. *)
+  | ~None_vt() => (case+ memo_take_note(c,shown) of
+    | ~None_vt() => @(doc_open(),false)
+    | ~Some_vt(note) => let val ()=performance_note(PERF_EMBED_MISSES,1)
+        var child: Doc = doc_open() val loaded=embedded_doc_load(child,path,level,note)
+        val ()=if loaded then cache_view_begin(c,shown,mtime) else ()
+      in @(child,loaded) end)
 end end
 fun save_embed_cache(c: &Cache >> _,shown: !Buf,mtime: EmbedSourceStamp,child: Doc,width: int,height: int): void = let
   val ()=cache_view_store(c,shown,mtime,child)

@@ -27,6 +27,43 @@ datavtype EmbedPins(int) =
   | {n:nat} EmbedPinsCons(n+1) of (Buf,EmbedSourceStamp,VisualKey,EmbedPins(n))
 vtypedef EmbedPinsAll = [n:nat] EmbedPins(n)
 
+(* ---- The frame's answer memo ----------------------------------------------------
+   The renderer reads nothing. What it needs from outside is a request kept in the cache's
+   memo (Need(k) of effect/need.sats, in the shape of a key); the shell answers the requests
+   (Answer(k), kept in the entry's slot) before the frame (an entry used by the last frame is
+   asked again, so it is as fresh as a read at the start of the frame) and between draw
+   passes (a request the frame made unanswered is answered and the frame is drawn again).
+   Until it is answered a request reads as the absent thing (no stamp, no media), and the
+   frame that made it is not left on the screen. *)
+#define MEMO_STAMP 0
+#define MEMO_NOTE 1
+#define MEMO_FILE 2
+#define MEMO_HEAD 3
+#define MEMO_STAT 4
+#define MEMO_RESOLVE 5
+#define MEMO_MEDIA 6
+(* kind, the path (the vault of a resolve or a media), the link (empty when the kind has none),
+   the byte limit of a file or the folder of a media (memo_media_sub). *)
+datavtype MemoKey = MemoKey of (int,Buf,Buf,int)
+datavtype MemoSlot =
+  | SlotAsked of ()
+  (* A stamp; for a stat and an image sniff the exists field is the answer. *)
+  | SlotFlat of (SourceStamp)
+  (* A resolved path (always some), a media file (none: there is none). *)
+  | SlotPath of (Option_vt(Buf))
+  | SlotNote of (NoteRead)
+  | SlotFile of (FileRead)
+(* The used flag: the entry was looked up since the shell last refreshed the memo. *)
+datavtype MemoList(n:int) =
+  | MemoNil(0) of ()
+  | {n:nat} MemoCons(n+1) of (MemoKey,MemoSlot,bool,MemoList(n))
+vtypedef Memo = [n:nat] MemoList(n)
+fun memo_free{n:nat}(m: MemoList(n)): void
+fun memo_key_free(key: MemoKey): void
+fun memo_slot_free(slot: MemoSlot): void
+(* The folders searched for a media file, in order (index 0..2). *)
+fun memo_media_sub(index: int): string
+
 (* The render cache, indexed by its length: every walker terminates on n. *)
 datavtype CacheList(n:int) =
   | CNil(0) of ()
@@ -35,6 +72,7 @@ datavtype CacheList(n:int) =
   | {n:nat} CSelection(n+1) of (EmbeddedSelection,Buf,CacheList(n))
   | {n:nat} CView(n+1) of (Buf,EmbedSourceStamp,EmbedViewState,CacheList(n))
   | {n:nat} CWork(n+1) of (EmbedWorkState,EmbedPinsAll,CacheList(n))
+  | {n:nat} CMemo(n+1) of (Memo,CacheList(n))
 vtypedef Cache = [n:nat] CacheList(n)
 
 (* A frame begins: now is its time, clock the time source of its work budgets, both read by
@@ -43,14 +81,21 @@ fun cache_work_begin(cache: &Cache >> _, now: Instant, clock: Clock): void
 (* The time of the frame begun last (0 before any frame). *)
 fun cache_frame_now(cache: !Cache): Instant
 fun cache_work_pending(cache: !Cache): bool
+(* The frame has more to do than it did (answers still to come): a frame follows at once. *)
+fun cache_work_mark_pending(cache: !Cache): void
+(* The shell takes the memo out of the cache to answer it, and puts it back. *)
+fun cache_memo_take(cache: &Cache >> _): Memo
+fun cache_memo_put(cache: &Cache >> _,m: Memo): void
+(* Some request of the memo has no answer yet. *)
+fun cache_memo_unanswered(cache: &Cache >> _): bool
 (* Limited Unicode math preview, not a full TeX/MathJax layout engine. Appends. *)
 fun math_append_preview{nD1,tD1:nat}(d: !DocOf(nD1, tD1),start: int,finish: int,destination: &Buf >> _): void
 
 fun cache_clear_embed_selection(cache: &Cache >> _): void
-fun cache_copy_embed_selection(cache: !Cache,destination: &Buf >> _): bool
+fun cache_copy_embed_selection(cache: &Cache >> _,destination: &Buf >> _): bool
 fun cache_embed_selection_active(cache: !Cache): bool
 fun cache_embed_selection_dragged(cache: !Cache): bool
-fun cache_embed_navigation(cache: !Cache,vault: !Buf,path: &Buf >> _,anchor: &Buf >> _): EmbedNavigationKind
+fun cache_embed_navigation(cache: &Cache >> _,vault: !Buf,path: &Buf >> _,anchor: &Buf >> _): EmbedNavigationKind
 typedef EmbedCacheStats = @{documents=int,views=int,pending=int,viewBytes=llint}
 fun cache_embed_stats(cache: !Cache): EmbedCacheStats
 fun tabs_embed_select(f: !Font,r: !Rend,tabs: !Tabs,index: int,x: int,y: int,ox: int,width: int,
@@ -88,7 +133,6 @@ fun editor_colx(f: !Font, r: !Rend, ox: int, pw: int): ScreenX
 fun editor_colw(f: !Font, r: !Rend, ox: int, pw: int): [w:nat] int(w)
 fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
 fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
-fun resolve_path(vault: !Buf, rel: !Buf, dst: &Buf >> _): void
 fun with_md(path: !Buf, dst: &Buf >> _): void
 (* The laid-out document height in pixels. *)
 fun prepare_document_layout{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1), c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int, viewmode: ViewMode): [h:nat] int(h)

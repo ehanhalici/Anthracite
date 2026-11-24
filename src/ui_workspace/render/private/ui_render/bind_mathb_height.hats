@@ -16,6 +16,10 @@ fun bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font,d: !DocOf(nD1, tD1), 
   else if is_kind(k, KMathb) then bind_mathb_height(f, r, d, i, lh)
   else ()
 
+(* The media is bound once the link's answers are all known (resolve_media_path). *)
+fun bind_one_kind_when{nD1,tD1:nat}{ix:nat | ix < nD1}(ready: bool,f: !Font,d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int, shown: !Buf): void =
+  if ready then bind_one_kind(f,d,i,k,c,r,vault,lh,colw,shown) else ()
+
 fun media_in_view{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1),i: int(k)): bool = let val range=doc_view_range(d)
 in ilt(doc_node_start_at(d,i),range.finish) andalso igt(doc_node_end_at(d,i),range.start) end
 fun bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(f: !Font,d: !DocOf(nD1, tD1), i: int(ix), c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int): void =
@@ -26,8 +30,8 @@ in
     var rel = buf_make(BIND_ONE_REL_INITIAL_BYTES)
     var full = buf_make(BIND_ONE_FULL_INITIAL_BYTES)
     var shown = buf_make(BIND_ONE_SHOWN_INITIAL_BYTES)
-    val () = resolve_media_path(d, i, vault, rel, full, shown)
-    val () = bind_one_kind(f,d, i, k, c, r, vault, lh, colw, shown)
+    val ready = resolve_media_path(d, i, vault, c, rel, full, shown)
+    val () = bind_one_kind_when(ready, f,d, i, k, c, r, vault, lh, colw, shown)
     val () = buf_free(rel)
     val () = buf_free(full)
   in
@@ -251,49 +255,6 @@ fun draw_bytes{nD10,tD10:nat}(f: !Font, r: !Rend, d: !DocOf(nD10, tD10), a: int,
 in
   if sa <= sb then draw_bytes_m(f, r, d, sa, sb, x0, iadd(x0, pre_w), oy, scroll, c, scratch) else ()
 end
-
-fun buf_find_nl(b: !Buf, n: int, i: int): int = let
-  val r = buf_find_byte(b, airlock_int(i), airlock_int(n), CHAR_LF)
-in
-  if ige(r, 0) then r else n
-end
-
-fun paint_file_m {i,n:int | i <= n} .<n - i>. (
-  f: !Font, r: !Rend, b: !Buf, n: int(n), nlines: int,
-  x: int, lh: int, c: uint, i0: int(i), line: int, y0: int
-): void =
-  if i0 < n then (
-    if ige(line, nlines) then ()
-    else let
-      val eol = buf_find_nl(b, n, i0)
-      val len = isub(eol, i0)
-      val () = if igt(len, 0) then let
-        val _ = font_draw_at(f, r, x, y0, b, i0, len, c)
-      in () end else ()
-      val next_i0 = if ilt(eol, n) andalso buf_byte_is(b, eol, CHAR_LF) then iadd(eol, 1) else eol
-    in
-      paint_file_m(f, r, b, n, nlines, x, lh, c, cursor_next(i0, n, next_i0), iadd(line, 1), iadd(y0, lh))
-    end
-  ) else ()
-
-fun paint_file(f: !Font, r: !Rend, b: !Buf, n: int, nlines: int, x: int, lh: int, c: uint, i0: int, line: int, x0: int, y0: int): void = let
-  val () = (* unused parameter: the text is painted from the buffer start, not from a line number *) seen_int(line)
-  val () = seen_int(x0)
-  val sn = airlock_int(n)
-  val si = airlock_int(i0)
-in
-  if si <= sn then paint_file_m(f, r, b, sn, nlines, x, lh, c, si, 0, y0) else ()
-end
-
-fun draw_file_lines(f: !Font, r: !Rend, path: !Buf, x: int, y: int, lh: int, nlines: int, c: uint): void =
-  case+ text_file_read_max(buffer_c_string(path), 50000000) of
-  | ~TextFileError(code) => ()
-  | ~TextFile(b) => let
-      val n = buf_len(b)
-      val () = if igt(n, 0) then paint_file(f, r, b, n, nlines, x, lh, c, 0, 0, x, y) else ()
-    in buf_free(b) end
-
-
 
 fun bsearch_mid {l,h:int | l <= h} (l: int(l), h: int(h)): [m:int | l <= m; m <= h] int(m) = let
   val sm = airlock_int(iadd(l, idiv(isub(h, l), 2)))

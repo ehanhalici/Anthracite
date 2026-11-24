@@ -16,6 +16,7 @@ fun find_work_pins{n:nat} .<n>. (cache: !CacheList(n)): EmbedPinsAll =
   | CCons(p,t,w,h,rest) => find_work_pins(rest)
   | CEmbed(p,s,d,w,h,rest) => find_work_pins(rest)
   | CSelection(s,p,rest) => find_work_pins(rest)
+  | CMemo(m,rest) => find_work_pins(rest)
   | CView(p,s,state,rest) => find_work_pins(rest)
 implement work_clone_pins(cache) = find_work_pins(cache)
 fun promote_visible_view(cache: &Cache >> _,path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): void = let
@@ -27,7 +28,7 @@ fun promote_visible_document(cache: &Cache >> _,path: !Buf,stamp: EmbedSourceSta
 in case+ doc of | ~None_vt() => () | ~Some_vt(child) =>
   cache := CEmbed(view_path_copy(path),stamp,child,0,0,cache) end
 fun promote_pin(cache: &Cache >> _,path: !Buf,stamp: EmbedSourceStamp,key: VisualKey,views: bool): void =
-  if not(embedded_source_equal(stamp,embedded_source_stamp(buf_cstr(path)))) then ()
+  if not(embedded_source_equal(stamp,memo_stamp(cache,path))) then ()
   else if views then promote_visible_view(cache,path,stamp,key) else promote_visible_document(cache,path,stamp)
 fun promote_pins{n:nat} .<n>. (cache: &Cache >> _,pins: EmbedPins(n),views: bool): void =
   case+ pins of

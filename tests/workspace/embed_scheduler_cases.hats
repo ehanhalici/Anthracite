@@ -10,7 +10,7 @@ fun scheduler_pages{n:nat} .<n>. (left: int(n),root: !Buf,index: int,remove: boo
   in scheduler_pages(left-1,root,iadd(index,1),remove,contents,acc+test_miss(ieq(result,0))) end
 fun scheduler_frame{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),root: !Buf,cache: &Cache >> _,scratch: &Buf >> _,scroll: int): void = let
   val ()=rend_begin(r,640,480)
-in draw_doc(f,r,d,0,36,640,120,scroll,font_line_h(f),root,cache,scratch,ViewRead) end
+in test_draw_doc(f,r,d,0,36,640,120,scroll,font_line_h(f),root,cache,scratch,ViewRead) end
 fun scheduler_drain{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),root: !Buf,cache: &Cache >> _,scratch: &Buf >> _): bool =
   if left = 0 then false else let
     val ()=cache_work_begin(cache,test_now(),test_clock()) val ()=scheduler_frame(f,r,d,root,cache,scratch,0)
@@ -20,7 +20,7 @@ fun scheduler_anchor(f: !Font,r: !Rend,d: Doc,root: !Buf,cache: &Cache >> _,scra
   val scroll=iadd(doc_line_y(d,3),1)
   val tabs=TCons(d,buf_make(0),buf_make(0),scroll,TNil())
   val ()=cache_work_begin(cache,test_now(),test_clock())
-  val drawn=draw_focus(f,r,tabs,0,0,36,640,120,font_line_h(f),root,cache,scratch,0,ViewRead)
+  val drawn=test_draw_focus(f,r,tabs,0,0,36,640,120,font_line_h(f),root,cache,scratch,0,ViewRead)
   val stable=case+ drawn of | TNil() => false | TCons(doc,p,t,sc,rest) => ieq(sc,iadd(doc_line_y(doc,3),1))
   val ()=tabs_free(drawn)
 in stable end
@@ -39,6 +39,7 @@ in test_miss(stable) end
 fun scheduled_view_exists{n:nat} .<n>. (left: int(n),cache: !Cache,path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): bool =
   if left = 0 then false else case+ cache of | CNil() => false
   | CWork(s,pins,rest) => scheduled_view_exists(left-1,rest,path,stamp,key)
+  | CMemo(memo,rest) => scheduled_view_exists(left-1,rest,path,stamp,key)
   | CSelection(s,p,rest) => scheduled_view_exists(left-1,rest,path,stamp,key)
   | CCons(p,t,w,h,rest) => scheduled_view_exists(left-1,rest,path,stamp,key)
   | CEmbed(p,s,d,w,h,rest) => scheduled_view_exists(left-1,rest,path,stamp,key)
@@ -65,6 +66,7 @@ fun snapshot_scheduled_pins{n:nat} .<n>. (left: int(n),cache: !Cache): EmbedPins
   if left = 0 then EmbedPinsNil() else case+ cache of | CNil() => EmbedPinsNil()
   | CWork(s,pins,rest) => copy_scheduled_pins(pins)
   | CSelection(s,p,rest) => snapshot_scheduled_pins(left-1,rest)
+  | CMemo(memo,rest) => snapshot_scheduled_pins(left-1,rest)
   | CCons(p,t,w,h,rest) => snapshot_scheduled_pins(left-1,rest)
   | CEmbed(p,s,d,w,h,rest) => snapshot_scheduled_pins(left-1,rest)
   | CView(p,s,state,rest) => snapshot_scheduled_pins(left-1,rest)
@@ -84,7 +86,7 @@ in pinned andalso igt(count,0) andalso ieq(stats.views,128) andalso stats.viewBy
 fun overscan_closure_frame{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),root: !Buf,cache: &Cache >> _,scratch: &Buf >> _): void = let
   val lh=font_document_line_height(f,font_line_h(f))
   val ()=rend_begin(r,640,480)
-in draw_doc(f,r,d,0,36,640,imul(iadd(lh,8),2),0,font_line_h(f),root,cache,scratch,ViewRead) end
+in test_draw_doc(f,r,d,0,36,640,imul(iadd(lh,8),2),0,font_line_h(f),root,cache,scratch,ViewRead) end
 fun overscan_closure_case(f: !Font,r: !Rend,root: !Buf): Nat = let
   val created=scheduler_pages(5,root,0,false,"short\n",0)
   val source=bytes("![[depth-A]]\n![[depth-B]]\n![[depth-C]]\n![[depth-D]]\n![[depth-E]]\n")

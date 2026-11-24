@@ -76,6 +76,8 @@ fun cache_free_walk{n:nat} .<n>. (c: CacheList(n)): void =
       in cache_free_walk(rest) end
     | ~CSelection(_,path,rest) => let val ()=buf_free(path)
       in cache_free_walk(rest) end
+    | ~CMemo(memo,rest) => let val ()=memo_free(memo)
+      in cache_free_walk(rest) end
     | ~CCons(p, t, _, _, rest) => let
         val () = free_cached_texture(p,t)
       in
@@ -94,6 +96,7 @@ fun cache_lookup_at{n:nat} .<n>. (c: !CacheList(n), path: !Buf, tex: &uint >> _,
   case+ c of
   | CNil() => hit := Off
   | CSelection(_, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
+  | CMemo(m,rest) => cache_lookup_at(rest, path, tex, w, h, hit)
   | CWork(_, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
   | CView(_, _, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
   | CEmbed(_, _, _, _, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
@@ -116,6 +119,7 @@ fun cache_take_embed_at{n:nat} .<n>. (c: &CacheList(n) >> [m:nat] CacheList(m), 
   | @CWork(_, _, rest) => let val r = cache_take_embed_at(rest, path, cur_mt) prval () = fold@(c) in r end
   | @CView(_, _, _, rest) => let val r = cache_take_embed_at(rest, path, cur_mt) prval () = fold@(c) in r end
   | @CSelection(_, _, rest) => let val r = cache_take_embed_at(rest, path, cur_mt) prval () = fold@(c) in r end
+  | @CMemo(_,rest) => let val r = cache_take_embed_at(rest, path, cur_mt) prval () = fold@(c) in r end
   | @CCons(_, _, _, _, rest) => let val r = cache_take_embed_at(rest, path, cur_mt) prval () = fold@(c) in r end
   | @CEmbed{k}(p, mt, doc, _, _, rest) =>
     if buffer_equal_from(p, path, 0) then let
@@ -133,6 +137,7 @@ fun count_embeds{n:nat} .<n>. (c: !CacheList(n), acc: int): int =
     | CWork(state,pins,rest) => count_embeds(rest,acc)
     | CView(_,_,_,rest) => count_embeds(rest,acc)
     | CSelection(_,_,rest) => count_embeds(rest,acc)
+    | CMemo(m,rest) => count_embeds(rest,acc)
     | CCons(_, _, _, _, rest) => count_embeds(rest, acc)
     | CEmbed(_, _, _, _, _, rest) => count_embeds(rest, iadd(acc, 1))
 
@@ -147,6 +152,7 @@ fun trim_embeds_at{n:nat} .<n>. (c: &CacheList(n) >> [m:nat] CacheList(m), keep:
   | @CWork(_, _, rest) => let val () = trim_embeds_at(rest, keep, pinned, cur) prval () = fold@(c) in () end
   | @CView(_, _, _, rest) => let val () = trim_embeds_at(rest, keep, pinned, cur) prval () = fold@(c) in () end
   | @CSelection(_, _, rest) => let val () = trim_embeds_at(rest, keep, pinned, cur) prval () = fold@(c) in () end
+  | @CMemo(_,rest) => let val () = trim_embeds_at(rest, keep, pinned, cur) prval () = fold@(c) in () end
   | @CCons(_, _, _, _, rest) => let val () = trim_embeds_at(rest, keep, pinned, cur) prval () = fold@(c) in () end
   | @CEmbed{k}(p, _, doc, _, _, rest) =>
     if retain_embed_position(p, pinned, keep, cur) then let

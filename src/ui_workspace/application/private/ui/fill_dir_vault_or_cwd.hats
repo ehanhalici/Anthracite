@@ -57,11 +57,11 @@ fun read_all(pf: !Ingress | path: !Buf, dst: &Buf >> _): void =
     in buf_free(old) end
     else let val () = buf_free(b) in buffer_preserve(dst) end
 
-fun fill_node_path{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, vault: !Buf, dst: &Buf >> _): void = let
+fun fill_node_path{nD1,tD1:nat}(pf: !Ingress | doc: !DocOf(nD1, tD1), ni: int, vault: !Buf, dst: &Buf >> _): void = let
   var rel = buf_make(FILL_NODE_PATH_REL_INITIAL_BYTES)
   var full = buf_make(FILL_NODE_PATH_FULL_INITIAL_BYTES)
   val () = take_if(doc, ni, rel, toggle_of(ige(ni, 0)))
-  val () = resolve_path(vault, rel, full)
+  val () = render_resolve(pf | vault, rel, full)
   val () = with_md(full, dst)
   val () = buf_free(rel)
 in
@@ -70,7 +70,7 @@ end
 
 fun copy_node_here{nD1,tD1:nat}(pf: !Ingress | doc: !DocOf(nD1, tD1), ni: int, vault: !Buf, clip: &Buf >> _): void = let
   var shown = buf_make(COPY_NODE_HERE_SHOWN_INITIAL_BYTES)
-  val () = fill_node_path(doc, ni, vault, shown)
+  val () = fill_node_path(pf | doc, ni, vault, shown)
   val () = read_all(pf | shown, clip)
 in
   buf_free(shown)

@@ -139,16 +139,9 @@ fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
       fold@(a)
     end
 
-implement app_draw(pf | a, f, r, w, h) = let
-  val t_draw = performance_now_ns()
+(* One drawing of the frame: its panes, sidebar and overlays, as the cache's work begins. *)
+fun draw_pass(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void = let
   val ()=case+ a of | @APP(s) => let
-    val ()= (s.last_w := w; s.last_h := h)
-    (* The frame's time: the flashes expire against it and the panes draw at it. *)
-    val ()=s.now := ingress_now(pf | )
-    val ()=if s.flash_until_ns > 0L then
-      (if s.now >= s.flash_until_ns then s.flash_until_ns := 0L else ()) else ()
-    val ()=if s.tree_flash_until_ns > 0L then
-      (if s.now >= s.tree_flash_until_ns then (s.tree_flash_until_ns := 0L; s.tree_flash_row := ~1) else ()) else ()
     val ()=cache_work_begin(s.cache,s.now,ingress_clock(pf | ))
   in fold@(a) end
   val t_panes = performance_now_ns()
@@ -165,7 +158,41 @@ implement app_draw(pf | a, f, r, w, h) = let
   val () = ui_draw_menu(f, r, a)
   val () = draw_vault_select(f, r, a, w, h)
   val () = ui_draw_notice(f, r, a, w, h)
-  val () = performance_phase_end(PERF_PHASE_DRAW_OVERLAYS, t_over)
+in performance_phase_end(PERF_PHASE_DRAW_OVERLAYS, t_over) end
+
+(* What the renderer asked during the pass is answered (render_settle); true when it did ask. *)
+fun app_settle(pf: !Ingress | a: !App): bool = case+ a of
+  | @APP(s) => let val asked=render_settle(pf | s.cache) in fold@(a); asked end
+(* The frame has answers it could not draw with yet: a frame follows at once. *)
+fun app_frame_continues(a: !App): void = case+ a of
+  | @APP(s) => let val ()=cache_work_mark_pending(s.cache) in fold@(a) end
+(* The passes a frame may be drawn again in: each answers one step of what the renderer asks
+   (a link, whether its file is there, the note, the nested embeds); what is left goes on in
+   the next frame. *)
+macdef FRAME_SETTLE_PASSES = 16
+fun settle_passes{n:nat} .<n>. (pf: !Ingress | left: int(n), f: !Font, r: !Rend, a: !App, w: int, h: int): void =
+  if app_settle(pf | a) then
+    (if left = 0 then app_frame_continues(a) else let
+      val ()=rend_begin(r, w, h)
+      val ()=draw_pass(pf | f, r, a, w, h)
+    in settle_passes(pf | left - 1, f, r, a, w, h) end)
+  else ()
+
+implement app_draw(pf | a, f, r, w, h) = let
+  val t_draw = performance_now_ns()
+  val ()=case+ a of | @APP(s) => let
+    val ()= (s.last_w := w; s.last_h := h)
+    (* The frame's time: the flashes expire against it and the panes draw at it. *)
+    val ()=s.now := ingress_now(pf | )
+    val ()=if s.flash_until_ns > 0L then
+      (if s.now >= s.flash_until_ns then s.flash_until_ns := 0L else ()) else ()
+    val ()=if s.tree_flash_until_ns > 0L then
+      (if s.now >= s.tree_flash_until_ns then (s.tree_flash_until_ns := 0L; s.tree_flash_row := ~1) else ()) else ()
+    (* The requests the last frame made are asked again: the frame draws with answers as fresh as a read at its start. *)
+    val ()=render_refresh(pf | s.cache)
+  in fold@(a) end
+  val ()=draw_pass(pf | f, r, a, w, h)
+  val ()=settle_passes(pf | FRAME_SETTLE_PASSES, f, r, a, w, h)
 in
   performance_phase_end(PERF_PHASE_APP_DRAW, t_draw)
 end

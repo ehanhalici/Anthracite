@@ -184,13 +184,15 @@ fun is_press(ev: !Event): bool = case+ ev of
 fun app_event_now(pf: !Ingress | a: !App): void = case+ a of
   | @APP(s) => let val () = s.now := ingress_now(pf | ) in fold@(a) end
 
+fun app_answer_renderer(pf: !Ingress | a: !App): void = case+ a of
+  | @APP(s) => let val () = render_answer(pf | s.cache) in fold@(a) end
+
 implement app_event(pf | a, p, f, r, ev, w, h) = let
   val () = app_event_now(pf | a)
   val () = prepare_chrome(pf | a, f, r)
   (* a key or a click dismisses the notice line (a refused note) before it is handled *)
   val () = if is_press(ev) then app_notice_clear(a) else ()
-in
-  case+ ev of
+  val () = (case+ ev of
   | ~EvKey(k) => on_key_alone(pf | a, p, f, r, k)
   | ~EvText(k, text) => on_key_text(pf | a, p, f, r, k, text)
   | ~EvButton(press, b) => on_button(pf | a, p, f, r, press, b, w, h)
@@ -199,7 +201,10 @@ in
   | ~EvSelRequest(req) => on_sel_request(pf | a, p, req)
   | ~EvPaste(b) => on_sel_paste_bytes(pf | a, b)
   | ~EvNone() => () | ~EvClose() => () | ~EvExpose() => () | ~EvResize(_, _) => ()
-  | ~EvSelLost() => () | ~EvSignalExit() => () | ~EvRejected(_) => ()
+  | ~EvSelLost() => () | ~EvSignalExit() => () | ~EvRejected(_) => ())
+in
+  (* what the event asked of the renderer (a click on an embed asks for its source) is answered *)
+  app_answer_renderer(pf | a)
 end
 (* The first KImage node from i, or ~1; each step visits one of the n nodes. *)
 fun find_img_run{n,t:nat}{i:nat | i <= n} .<n-i>. (doc: !DocOf(n, t), n: int(n), i: int(i)): int =
@@ -259,7 +264,7 @@ fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): int = let
   var cache: Cache = CNil()
   var vault = buf_make(8)
   val () = buffer_append_string(vault, root)
-  val _ = prepare_document_layout(f,doc, cache, r, vault, 18, 720, ViewEdit)
+  val _ = render_prepare(pf | f,doc, cache, r, vault, 18, 720, ViewEdit)
   val ()=font_free(f)
   val ii = find_img(doc, 0)
   val @(_, ih) = node_y_height(doc, ii)

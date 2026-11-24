@@ -30,6 +30,7 @@ staload "font/resources/font_gl_airlock.sats"
 staload "core_render/gl.sats"
 staload "core_runtime/performance.sats"
 staload "os/selftest_fixture.sats"
+#include "support/test_frame.hats"
 
 (* Selection fill as read back from GL: RGB bytes of col_sel() (RGBA, red in the top byte). *)
 fun sel_channel{s:nat | s < 32}(shift: int s): int = g0uint2int_uint_int(g0uint_land_uint(g0uint_lsr_uint(col_sel(),shift),255u))
@@ -291,14 +292,14 @@ in (errors+test_miss(restored)) end
 fun warm_layout(f: !Font,r: !Rend): Nat = let
   var d: Doc = doc_open() val source=bytes("plain text\n") val length=buf_len(source)
   val ()=doc_insert_buf(d,source,length) var cache: Cache=CNil() val vault=buf_make(0)
-  val first=prepare_document_layout(f,d,cache,r,vault,24,240,ViewRead)
+  val first=test_prepare(f,d,cache,r,vault,24,240,ViewRead)
   val ()=performance_enable(1) val ()=performance_reset()
-  val second=prepare_document_layout(f,d,cache,r,vault,24,240,ViewRead)
+  val second=test_prepare(f,d,cache,r,vault,24,240,ViewRead)
   val hit=ieq(first,second) andalso performance_value(PERF_MEDIA_INDEX_BUILDS)=0ULL
     andalso performance_value(PERF_VISUAL_INDEX_BUILDS)=0ULL
     andalso performance_value(PERF_LAYOUT_BUILDS)=0ULL andalso performance_value(PERF_WRAP_BUILDS)=0ULL
   val ()=doc_insert_buf(d,source,length) val ()=performance_reset()
-  val changed=prepare_document_layout(f,d,cache,r,vault,24,240,ViewRead)
+  val changed=test_prepare(f,d,cache,r,vault,24,240,ViewRead)
   val invalidated=performance_value(PERF_MEDIA_INDEX_BUILDS)=1ULL
     andalso performance_value(PERF_VISUAL_INDEX_BUILDS)=1ULL
   val ()=performance_enable(0) val ()=buf_free(source) val ()=buf_free(vault)
@@ -372,6 +373,7 @@ fun embed_file_cache{n:nat} .<n>. (fuel: int(n),cache: !Cache,acc: int): int =
   | CCons(p,t,w,h,rest) => embed_file_cache(fuel-1,rest,acc)
   | CSelection(info,path,rest) => embed_file_cache(fuel-1,rest,acc)
   | CWork(state,pins,rest) => embed_file_cache(fuel-1,rest,acc)
+  | CMemo(memo,rest) => embed_file_cache(fuel-1,rest,acc)
   | CView(path,stamp,state,rest) => embed_file_cache(fuel-1,rest,acc)
   | CEmbed(p,mtime,d,w,h,rest) => embed_file_cache(fuel-1,rest,acc+1)
 fun cached_first_byte{n:nat} .<n>. (fuel: int(n),cache: !Cache): int =
@@ -379,13 +381,14 @@ fun cached_first_byte{n:nat} .<n>. (fuel: int(n),cache: !Cache): int =
   | CCons(p,t,w,h,rest) => cached_first_byte(fuel-1,rest)
   | CSelection(info,path,rest) => cached_first_byte(fuel-1,rest)
   | CWork(state,pins,rest) => cached_first_byte(fuel-1,rest)
+  | CMemo(memo,rest) => cached_first_byte(fuel-1,rest)
   | CView(path,stamp,state,rest) => cached_first_byte(fuel-1,rest)
   | CEmbed(p,mtime,d,w,h,rest) => (case+ text_ix(doc_text_len(d),0) of
       | ~None_vt() => ~1
       | ~Some_vt(q) => doc_byte_at(d,q))
 fun embed_reload{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cache >> _,root: !Buf,expected: int): Nat = let
   val ()=performance_reset()
-  val height=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
+  val height=test_prepare(f,d,cache,r,root,24,300,ViewRead)
   val first=cached_first_byte(128,cache)
 in test_miss(performance_value(PERF_DOCUMENT_LOADS)=1ULL andalso ieq(first,expected)) end
 (* The first byte of the file text; an empty text has none, and the refresh checks then fail. *)
@@ -408,12 +411,12 @@ fun embed_refresh{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cac
 in physical+redirected+restored+test_miss(ieq(wrote,1) andalso ieq(wrote_shadow,1) andalso ieq(removed,0)) end
 fun populate_views{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cache >> _,root: !Buf,i: int): void =
   if left = 0 then () else let
-    val height=prepare_document_layout(f,d,cache,r,root,24,iadd(340,imul(i,7)),ViewRead)
+    val height=test_prepare(f,d,cache,r,root,24,iadd(340,imul(i,7)),ViewRead)
   in populate_views(left-1,f,r,d,cache,root,iadd(i,1)) end
 fun embed_widths{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cache >> _,root: !Buf): Nat = let
-  val narrow=prepare_document_layout(f,d,cache,r,root,24,240,ViewRead)
-  val wide=prepare_document_layout(f,d,cache,r,root,24,480,ViewRead)
-  val ()=performance_reset() val restored=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
+  val narrow=test_prepare(f,d,cache,r,root,24,240,ViewRead)
+  val wide=test_prepare(f,d,cache,r,root,24,480,ViewRead)
+  val ()=performance_reset() val restored=test_prepare(f,d,cache,r,root,24,300,ViewRead)
   val reused=performance_value(PERF_DOCUMENT_LOADS)=0ULL andalso performance_value(PERF_WRAP_BUILDS)=1ULL
   val ()=populate_views(20,f,r,d,cache,root,0)
   val stats=cache_embed_stats(cache)
@@ -426,13 +429,13 @@ fun embed_fixture_test(f: !Font,r: !Rend,root: !Buf,path: !Buf): Nat = let
   val written=fs_write_buf(buf_cstr(path),child,child_length)
   var d: Doc = doc_open() val length=buf_len(parent) val ()=doc_insert_buf(d,parent,length)
   var cache: Cache=CNil() val ()=performance_enable(1) val ()=performance_reset()
-  val total=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
+  val total=test_prepare(f,d,cache,r,root,24,300,ViewRead)
   val loaded=performance_value(PERF_DOCUMENT_LOADS)=1ULL andalso performance_value(PERF_AST_PARSES)=1ULL
   var small: int=SIGNED_INT_MAX_VALUE var large: int=0
   val count=embed_heights_all(d,small,large)
   val files=embed_file_cache(128,cache,0)
   val ranged=ieq(count,7) andalso igt(large,small) andalso ieq(files,1)
-  val ()=performance_reset() val warm=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
+  val ()=performance_reset() val warm=test_prepare(f,d,cache,r,root,24,300,ViewRead)
   val reused=performance_value(PERF_DOCUMENT_LOADS)=0ULL andalso ieq(total,warm)
   val no_layout=performance_value(PERF_WRAP_BUILDS)=0ULL andalso performance_value(PERF_LAYOUT_BUILDS)=0ULL
   val widths=embed_widths(f,r,d,cache,root)
@@ -444,7 +447,7 @@ in widths+refresh+test_miss(ieq(written,1) andalso loaded andalso ranged andalso
 fun selection_parent_draw(f: !Font,r: !Rend,tabs: !Tabs,root: !Buf,cache: &Cache >> _,scratch: &Buf >> _): void =
   case+ tabs of | TNil() => () | TCons(d,path,title,scroll,rest) => let
     val ()=rend_begin(r,640,480)
-    val ()=draw_doc(f,r,d,0,UI_TOPBAR_HEIGHT,640,isub(480,UI_TOPBAR_HEIGHT),0,font_line_h(f),root,cache,scratch,ViewRead)
+    val ()=test_draw_doc(f,r,d,0,UI_TOPBAR_HEIGHT,640,isub(480,UI_TOPBAR_HEIGHT),0,font_line_h(f),root,cache,scratch,ViewRead)
   in rend_flush(r) end
 fun embed_top{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),n: int(n),wanted: int,i: int(i)): int =
   if i >= n then ~1 else let val embedded=is_kind(doc_node_kind_at(d,i),KEmbed)
@@ -478,11 +481,13 @@ in (errors+test_miss(igt(found,0))) end
 fun selected_info{n:nat} .<n>. (left: int(n),cache: !Cache): Option_vt(EmbeddedSelection) =
   if left = 0 then None_vt() else case+ cache of | CNil() => None_vt() | CSelection(info,path,rest) => Some_vt(info)
   | CWork(state,pins,rest) => selected_info(left-1,rest)
+  | CMemo(memo,rest) => selected_info(left-1,rest)
   | CCons(p,t,w,h,rest) => selected_info(left-1,rest) | CEmbed(p,s,d,w,h,rest) => selected_info(left-1,rest)
   | CView(p,s,state,rest) => selected_info(left-1,rest)
 fun selected_view_exists{n:nat} .<n>. (left: int(n),cache: !Cache,info: EmbeddedSelection): bool =
   if left = 0 then false else case+ cache of | CNil() => false
   | CWork(state,pins,rest) => selected_view_exists(left-1,rest,info)
+  | CMemo(memo,rest) => selected_view_exists(left-1,rest,info)
   | CSelection(s,p,rest) => selected_view_exists(left-1,rest,info)
   | CCons(p,t,w,h,rest) => selected_view_exists(left-1,rest,info)
   | CEmbed(p,s,d,w,h,rest) => selected_view_exists(left-1,rest,info)
@@ -531,12 +536,12 @@ fun nested_embed_case(f: !Font,r: !Rend,root: !Buf,text: string,expected: int): 
   val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
   var cache: Cache=CNil() var scratch: Buf=buf_make(256)
   val ()=performance_enable(1) val ()=performance_reset()
-  val height=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
+  val height=test_prepare(f,d,cache,r,root,24,300,ViewRead)
   val loaded=performance_value(PERF_DOCUMENT_LOADS)=g0int2uint_int_ullint(expected)
-  val ()=rend_begin(r,640,480) val ()=draw_doc(f,r,d,0,UI_TOPBAR_HEIGHT,640,isub(480,UI_TOPBAR_HEIGHT),0,font_line_h(f),root,cache,scratch,ViewRead)
+  val ()=rend_begin(r,640,480) val ()=test_draw_doc(f,r,d,0,UI_TOPBAR_HEIGHT,640,isub(480,UI_TOPBAR_HEIGHT),0,font_line_h(f),root,cache,scratch,ViewRead)
   val stats=cache_embed_stats(cache)
   val bounded=ieq(stats.documents,expected) andalso ieq(stats.pending,0) andalso ilt(height,5000)
-  val ()=performance_reset() val warm=prepare_document_layout(f,d,cache,r,root,24,300,ViewRead)
+  val ()=performance_reset() val warm=test_prepare(f,d,cache,r,root,24,300,ViewRead)
   val reused=performance_value(PERF_DOCUMENT_LOADS)=0ULL
   val ()=performance_enable(0) val ()=cache_free(cache) val ()=doc_free(d) val ()=buf_free(scratch)
   val ()=println!("event=nested_embeds expected=",expected," loaded=",loaded," bounded=",bounded," reused=",reused)

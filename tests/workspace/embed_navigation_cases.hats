@@ -11,11 +11,11 @@ fun nested_link_check(f: !Font,r: !Rend,tabs: !Tabs,root: !Buf,cache: &Cache >> 
   val x=iadd(nested_link_x(f,r,tabs),1) val y=iadd(selection_top(tabs,0),1)
   val selected=tabs_embed_select(f,r,tabs,0,x,y,0,640,font_line_h(f),root,cache,scratch,false)
   var path: Buf=buf_make(0) var anchor: Buf=buf_make(0)
-  val kind=cache_embed_navigation(cache,root,path,anchor)
+  val kind=test_embed_navigation(cache,root,path,anchor)
   val length=c_strlen(anchor_text)
   val matched=buffer_equal_from(path,expected,0) andalso ieq(buf_len(anchor),length) andalso text_token_is(anchor,0,length,anchor_text)
   val extended=tabs_embed_select(f,r,tabs,0,iadd(x,12),y,0,640,font_line_h(f),root,cache,scratch,true)
-  val dragged=case+ cache_embed_navigation(cache,root,path,anchor) of | EmbedNavigationNone() => true | EmbedNavigationFile() => false | EmbedNavigationExternal() => false
+  val dragged=case+ test_embed_navigation(cache,root,path,anchor) of | EmbedNavigationNone() => true | EmbedNavigationFile() => false | EmbedNavigationExternal() => false
   val ()=buf_free(path) val ()=buf_free(anchor) val ()=cache_clear_embed_selection(cache)
 in selected andalso navigation_kind_matches(kind,external) andalso matched andalso extended andalso dragged end
 fun nested_link_fixture(f: !Font,r: !Rend,root: !Buf): Nat = let

@@ -82,7 +82,7 @@ end
 fun app_embedded_nav_in_place(pf: !Ingress | s: &App_record >> _, ts: Tabs, index: int, target: &int >> _): Tabs = let
   var anchor: Buf = buf_make(0)
   var path: Buf = buf_make(0)
-  val kind = cache_embed_navigation(s.cache, s.vault, path, anchor)
+  val kind = render_embed_navigation(pf | s.cache, s.vault, path, anchor)
   val result = app_embedded_dispatch_in_place(pf | s, ts, index, kind, path, anchor, target)
   val () = buf_free(anchor)
 in
@@ -130,10 +130,10 @@ in
   app_wiki_open(pf | ts, idx, vault, dummy, kept)
 end
 
-fun app_embedded_navigation(pf: !Ingress | ts: Tabs,index: int,vault: !Buf,cache: !Cache,target: &int >> _,kept: &ClosedDocs >> _): Tabs = let
+fun app_embedded_navigation(pf: !Ingress | ts: Tabs,index: int,vault: !Buf,cache: &Cache >> _,target: &int >> _,kept: &ClosedDocs >> _): Tabs = let
   var anchor: Buf=buf_make(0)
   var path: Buf=buf_make(0)
-  val kind=cache_embed_navigation(cache,vault,path,anchor)
+  val kind=render_embed_navigation(pf | cache,vault,path,anchor)
   val result=app_embedded_dispatch(pf | ts,index,vault,kind,path,anchor,target,kept)
   val ()=buf_free(anchor)
 in result end

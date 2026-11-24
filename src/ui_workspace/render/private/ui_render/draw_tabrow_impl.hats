@@ -194,25 +194,28 @@ implement draw_image_viewer(f, r, path, ox, oy, pw, ph, c, scratch) = let
 in
   if texture_is_valid(tex) andalso igt(iw, 0) andalso igt(ih, 0) then
     draw_image_viewer_tex(f, r, path, ox, oy, pw, ph, tex, iw, ih, scratch)
+  (* the image bytes are a request not answered yet: the frame is drawn again with them, not a failure *)
+  else if ilt(iw, 0) then ()
   else
     draw_image_viewer_failed(f, r, path, ox, oy, pw, ph, scratch)
 end
 
-(* Transitional (phase 6, until the renderer asks for its reads): the image sniff of a tab
-   whose name does not tell. *)
-fun render_image_sniff(path: !Buf): bool =
+(* The image sniff of a tab whose name does not tell: the first bytes the shell read
+   (NeedHead); not an image until they are answered. *)
+fun render_image_sniff(c: &Cache >> _, path: !Buf): bool =
   case+ image_by_name(path) of
   | ~Some_vt(known) => known
-  | ~None_vt() => (case+ text_file_read_head(buffer_c_string(path), 4) of
-    | ~TextFileError(code) => false
-    | ~TextFile(h) => let val ok = image_signature(h) val () = buf_free(h) in ok end)
+  | ~None_vt() => (case+ memo_sniff(c, path) of
+    | MemoYes() => true
+    | MemoNo() => false
+    | MemoUnknown() => false)
 
 fun draw_tab_content_ex{nD1,tD1:nat}(
   f: !Font, r: !Rend, doc: !DocOf(nD1, tD1), path: !Buf, ox: int, oy: int, pw: int, ph: int,
   sc: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, viewmode: ViewMode,
   shover: Toggle, sdrag: Toggle, hovy: int, out_h: &int >> _
 ): int =
-  if is_image_path(path) orelse (ieq(doc_text_len(doc), 0) andalso render_image_sniff(path)) then
+  if is_image_path(path) orelse (ieq(doc_text_len(doc), 0) andalso render_image_sniff(c, path)) then
     (out_h := 0; draw_image_viewer(f, r, path, ox, oy, pw, ph, c, scratch); sc)
   else
     draw_document_scrolled_ex(f, r, doc, ox, oy, pw, ph, sc, lh, vault, c, scratch, viewmode, shover, sdrag, hovy, out_h)
@@ -237,8 +240,13 @@ in if ilt(line,0) then scroll else let
         val pt=visual_caret_point(f,doc,colx,0,0,line_height,scratch)
       in pt.y end else doc_line_y(doc,line)
     val centered=isub(iadd(target_y,idiv(line_height,2)),idiv(ph,2))
-  (* clamp: a document shorter than a line has no scroll range, and a caret less than half a pane from the top centers at 0 *)
-  in imin(imax(0,isub(raw_height,line_height)),imax(0,centered)) end end
+  in if cache_memo_unanswered(cache) then let
+      (* The layout was made without an answer the shell has yet to give (an embed, an image):
+         the jump is kept for the frame drawn again with it. *)
+      val ()=doc_request_jump(doc,line)
+    in scroll end
+    (* clamp: a document shorter than a line has no scroll range, and a caret less than half a pane from the top centers at 0 *)
+    else imin(imax(0,isub(raw_height,line_height)),imax(0,centered)) end end
 
 fun draw_focus_impl_walk {n:nat} .<n>. (
   f: !Font, r: !Rend, ts: &TabList(n) >> TabList(n), idx: int, ox: int, oy: int, pw: int, ph: int, lh: int,

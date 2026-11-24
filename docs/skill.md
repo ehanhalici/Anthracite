@@ -157,7 +157,7 @@ Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_pa
 `core_platform/x11.sats`, `core_platform/x11_events.sats`; ortam, argüman, saat, cwd,
 kilit ve fontconfig çağrıları `os/fs.sats`/`os/fs_buf.sats`'tadır) içe alan ve henüz
 taşınmamış dosyalar
-`tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür. Saf C dize/sayı yardımcıları (`c_strlen`, `c_strcmp`, `c_str_byte`,
+`tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür (artık boştur). Saf C dize/sayı yardımcıları (`c_strlen`, `c_strcmp`, `c_str_byte`,
 `c_str_ptr`, `n_i2d`, `n_d2i`, `n_cos`, `n_floor`) dış dünya değildir; `os/cstr.sats`
 yüzündedir ve M005 dışındadır.
 
@@ -192,15 +192,31 @@ bekleyen bir devam yalnız `NeedNote`'un yanıtını alabilir (tip denetimi zorl
 - Yorumlayıcı (`src/ingress/ingress_need.dats`) her isteği çekirdeğin eskiden yaptığı
   gibi yapar (aynı sistem çağrıları, aynı `DOC save_ok` logları): okumanın isteğe
   taşınması davranış değiştirmez.
-- Kalan (Faz 6 sonu, `tools/lint/ingress.toml`'daki 3 satır): renderer çizerken okur
-  (gömme kaynak damgaları her karede ve gömme gezinme/seçim olaylarında, gömme önbelleği
-  ıskasında gömülü not, doku önbelleği ıskasında resim baytları, metin dosyası satırları,
-  kasa bağlantı/medya çözümü, uzantısız sekmenin resim koklaması). Hedef tasarım: render
-  önbelleğinde (`Cache`) kare başına bir yanıt hafızası; çekirdek bakar, bilinmeyen anahtarı
-  istek olarak kaydeder; kabuk kareden önce önceki karenin kullandığı uçucu yanıtları
-  yeniler (bugünkü kare başı okumayla aynı tazelik), ıskada yanıtlayıp kareyi
-  `rend_begin`'den yeniden çizer (en çok birkaç geçiş), olaydan sonra kalan istekleri
-  yanıtlar.
+- Renderer (kare başına yanıt hafızası): renderer (`src/ui_workspace/render`, `embed`)
+  çizerken okumaz; `tools/lint/ingress.toml` tablosu boştur. Okuması gereken yer
+  `Cache`'in `CMemo` hücresindeki yanıt hafızasına bakar (`memo_stamp`, `memo_stat`,
+  `memo_sniff`, `memo_resolve`, `memo_media`, `memo_take_note`, `memo_take_file`;
+  `render_memo.hats`): yanıt varsa kullanır; yoksa isteği (`MemoKey`: tür, yol, bağlantı,
+  sınır) kaydeder ve "yok" okur (damga yok, medya yok, gömme yüklenmedi). Anahtarlar
+  `Need(k)` isteklerinin biçimidir: damga `NeedSourceStamp`, gömülü not `NeedNote`, resim
+  baytları `NeedFile`, uzantısız sekme `NeedHead`, dosya var mı `NeedStat`, bağlantı çözümü
+  `NeedResolve`, medya klasörleri `NeedMedia`. Gömme kaynak damgası `SourceStamp`'tır
+  (`EmbedSourceStamp`). Not ve resim baytları bir kez alınır (`memo_take_*`); diğer yanıtlar
+  kareler arası tutulur.
+- Kabuk (`ui_workspace/application/render_effects.dats`, `app_draw`): kareden önce
+  `render_refresh` (önceki karenin baktığı her kayıt `ingress_answer` ile yeniden
+  sorulur, bakılmayan düşer: tazelik bugünkü kare başı okumayla aynı); kare çizilir;
+  kare istek kaydettiyse `render_settle` yanıtlar ve kare `rend_begin`'den yeniden çizilir
+  (en çok `FRAME_SETTLE_PASSES` geçiş; her geçiş bir zincir adımı çözer: bağlantı, dosya var
+  mı, damga, not, iç içe gömme; artan istek sonraki karede sürer: `cache_work_mark_pending`).
+  Olaydan sonra `render_answer` kalan istekleri yanıtlar; gömme tıklaması bağlantısı
+  çözümsüzse yanıtlanır ve bir kez daha sorulur. Yanıtsız bir istek varken çizilen kare
+  ekranda kalmaz: yalnız ilk geçiştir (soğuk başlangıç, değişen dosya, yeni gömme).
+  Çizim yan etkisi tek seferlik olanlar (`doc_take_jump`) yanıtsız istek varken
+  tüketilmez, sonraki geçişe kalır. Yanıtsız istek "ölçülmedi" demektir (gömme/resim
+  yüksekliği önceki değerini korur, "bulunamadı" kutusu çizilmez). Rendereri doğrudan süren
+  düzenekler (kabuk selftest'leri, `tests/support/test_frame.hats`) kabuğun rolünü
+  `render_prepare` / `render_refresh` / `render_settle` ile oynar.
 
 **Paranoyak denetçi** (`tools/lint/ats_paranoid.py`, birim testleri
 `ats_paranoid_rules`): kapının tersine hiçbir şeyi affetmez. Kapının bütün
