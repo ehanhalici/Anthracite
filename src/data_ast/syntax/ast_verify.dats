@@ -4,7 +4,6 @@
 #include "common.hats"
 
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast_verify.sats"

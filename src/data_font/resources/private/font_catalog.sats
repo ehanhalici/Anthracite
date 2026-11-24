@@ -6,4 +6,4 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
-fun load_default(f: !Font): bool
+fun load_default(f: !Font, sources: FontDefaultSources): bool

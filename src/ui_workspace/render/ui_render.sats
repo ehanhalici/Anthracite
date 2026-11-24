@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/instant.sats"
 staload "foundation/int_kinds.sats"
 staload "flag.sats"
 staload "ui_workspace/common/ui_common.sats"
@@ -17,7 +18,9 @@ datavtype EmbedViewState = EmbedViewPending | EmbedViewReady of (VisualKey,DocGe
 datatype EmbedWorkBand = EmbedWorkVisible | EmbedWorkOverscan
 typedef EmbedWorkScope = @{active=bool,document=ptr,anchorLine=int,scroll=int,height=int,
   foreground=bool,childDelta=int,band=EmbedWorkBand}
-typedef EmbedWorkState = @{enabled=bool,deadline=lint,pending=bool,scope=EmbedWorkScope}
+(* now: the time of the frame being drawn; clock: the shell's time source for the frame's
+   embed and background shaping budgets (cache_work_begin). *)
+typedef EmbedWorkState = @{enabled=bool,deadline=lint,pending=bool,scope=EmbedWorkScope,now=Instant,clock=Clock}
 datavtype EmbedPins(int) =
   | EmbedPinsNil(0)
   | {n:nat} EmbedPinsCons(n+1) of (Buf,EmbedSourceStamp,VisualKey,EmbedPins(n))
@@ -33,7 +36,11 @@ datavtype CacheList(n:int) =
   | {n:nat} CWork(n+1) of (EmbedWorkState,EmbedPinsAll,CacheList(n))
 vtypedef Cache = [n:nat] CacheList(n)
 
-fun cache_work_begin(cache: &Cache >> _): void
+(* A frame begins: now is its time, clock the time source of its work budgets, both read by
+   the shell through ingress. *)
+fun cache_work_begin(cache: &Cache >> _, now: Instant, clock: Clock): void
+(* The time of the frame begun last (0 before any frame). *)
+fun cache_frame_now(cache: !Cache): Instant
 fun cache_work_pending(cache: !Cache): bool
 (* Limited Unicode math preview, not a full TeX/MathJax layout engine. Appends. *)
 fun math_append_preview{nD1,tD1:nat}(d: !DocOf(nD1, tD1),start: int,finish: int,destination: &Buf >> _): void

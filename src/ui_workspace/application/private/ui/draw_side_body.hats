@@ -145,8 +145,8 @@ in
   ui_draw_fitted_text(f, r, bx, by, s.modew, bh, 28, 8, Off, text, tcol)
 end
 
-fun apply_jump_if(ts: Tabs, act: int, jline: int, jcol: int, jlen: int): Tabs =
-  if ige(jline, 0) then tabs_jump_span(ts, act, jline, jcol, jlen) else ts
+fun apply_jump_if(ts: Tabs, act: int, jline: int, jcol: int, jlen: int, now: Instant): Tabs =
+  if ige(jline, 0) then tabs_jump_span(ts, act, jline, jcol, jlen, now) else ts
 
 fun draw_split_tabs(f: !Font, r: !Rend, ts: Tabs, th: int, tab_x0: int, mid: int, bx: int, act: int, righti: int, tab_pane: !Buf, hx: int, hy: int): Tabs = let
   val left_w = imax(40, isub(isub(mid, 4), tab_x0))
@@ -237,9 +237,9 @@ end
 
 fun consume_editor_jump(s: &App_record >> _, ts0: Tabs): Tabs = let
   val mlen = if ige(s.jump_line, 0) then search_jump_match_len(s) else 0
-  val ts = apply_jump_if(ts0, pane_of(s.focus, s.active, s.righti), s.jump_line, s.jump_col, mlen)
+  val ts = apply_jump_if(ts0, pane_of(s.focus, s.active, s.righti), s.jump_line, s.jump_col, mlen, s.now)
   val () = if ige(s.jump_line, 0) then (
-    s.flash_until_ns := mono_ns() + UI_NAVIGATION_FLASH_NS;
+    s.flash_until_ns := s.now + UI_NAVIGATION_FLASH_NS;
     s.editor_focused := On;
     s.cursor_pane := (if is_on(s.split) andalso is_on(s.focus) then 1 else 0)
   ) else ()
@@ -267,8 +267,8 @@ in
   if is_on(s.split) then ui_divider(r, mid, 0, h, Vertical) else ()
 end
 
-fun font_load_report(f: !Font, path: string): void =
-  if font_use_file(f, path) then () else report_failure("font_load", path)
+fun font_load_report(pf: !Ingress | f: !Font, path: string): void =
+  if workspace_use_font_file(pf | f, path) then () else report_failure("font_load", path)
 
 (* Klasor zaten varsa basarilidir; mkdir hatasi yalnizca klasor yoksa raporlanir. *)
 fun ensure_dir_report(pf: !Ingress | path: string): void =
@@ -287,7 +287,7 @@ in
   else false
 end
 
-fun load_font_if_needed(f: !Font, s: &App_record): void =
+fun load_font_if_needed(pf: !Ingress | f: !Font, s: &App_record): void =
   if ieq(s.font_idx, 0) andalso igt(buf_len(s.font_path), 0) then let
     var cur_prim = buf_make(256)
     var cur_fb = buf_make(256)
@@ -295,7 +295,7 @@ fun load_font_if_needed(f: !Font, s: &App_record): void =
     val already = same_loaded_font(cur_prim, s.font_path)
     val () = buf_free(cur_prim)
     val () = buf_free(cur_fb)
-    val () = if not(already) then font_load_report(f, buffer_c_string(s.font_path)) else ()
+    val () = if not(already) then font_load_report(pf | f, buffer_c_string(s.font_path)) else ()
     val () = font_set_px(f, s.fontpx)
     val () = s.font_idx := 1
     val () = s.btnw := 0

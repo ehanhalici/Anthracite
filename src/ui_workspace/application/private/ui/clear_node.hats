@@ -113,11 +113,11 @@ in
   else ()
 end
 
-fun prompt_fill_paths(s: &App_record, dir: &Buf >> _, cur: &Buf >> _): void = let
+fun prompt_fill_paths(pf: !Ingress | s: &App_record, dir: &Buf >> _, cur: &Buf >> _): void = let
   val sel_valid = ige(s.sel, 0) andalso ilt(s.sel, s.tn)
   val () = row_if(s.tree, s.tmeta, s.sel, cur, toggle_of(sel_valid))
   val use_dir = sel_valid andalso is_dir_mark(meta_dir(s.tmeta, s.sel), DirYes)
-  val () = fill_dir(dir, cur, s.vault, toggle_of(use_dir), if sel_valid then s.sel else ~1)
+  val () = fill_dir(pf | dir, cur, s.vault, toggle_of(use_dir), if sel_valid then s.sel else ~1)
 in
 end
 
@@ -202,7 +202,7 @@ fun handle_prompt_submission(pf: !Ingress | s: &App_record >> _, pr: EditResult)
     if igt(buf_len(s.promptb), 0) then let
       var dir = buf_make(HANDLE_PROMPT_SUBMISSION_DIR_INITIAL_BYTES)
       var cur = buf_make(HANDLE_PROMPT_SUBMISSION_CUR_INITIAL_BYTES)
-      val () = prompt_fill_paths(s, dir, cur)
+      val () = prompt_fill_paths(pf | s, dir, cur)
       val prompt_kind = s.prompt
       val () = dispatch_prompt_action(pf | s, prompt_kind, dir, cur)
       val () = s.prompt := PromptNone

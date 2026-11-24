@@ -25,6 +25,9 @@ vtypedef App_record = @{
   editor_focused= Toggle, cursor_pane= int, click_was_raw= Toggle, click_ctrl= Toggle,
   tree_flash_row= int, tree_flash_until_ns= lint,
   tab_pane= Buf, open_dirs= Buf, selected_search_row= int, flash_until_ns= lint,
+  (* The time of the event or frame being handled (ingress_now when it began): flash
+     deadlines, double clicks and the frame's drawing read it instead of the clock. *)
+  now= Instant,
   fsm= EditorState,
   tab_hists= TabHistList, keymap= Keymap,
   chord_active= Toggle, chord_mods= int, chord_key= int,

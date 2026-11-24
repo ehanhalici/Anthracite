@@ -4,15 +4,12 @@
 #include "common.hats"
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef LIST_EMBEDDED_PATH_INITIAL_BYTES = 1024
-macdef LOAD_FONTCONFIG_DEFAULT_BUFFER_INITIAL_BYTES = 512
 macdef META_RECORD_BYTES = 16
 macdef META_RECORD_WORDS = 4
 
 staload "mem.sats"
-staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "core_render/gl.sats"
 staload "core_render/render.sats"
@@ -91,24 +88,11 @@ fun load_embedded_default(f: !Font): bool =
   font_use_file(f, embedded_font_default_ref())
   orelse load_embedded_from(embedded_font_count(), f, 0)
 
-(* System default font via fontconfig: the last resort when no face is embedded. *)
-fun load_fontconfig_default(f: !Font): bool = let
-  var b = buf_make(LOAD_FONTCONFIG_DEFAULT_BUFFER_INITIAL_BYTES)
-  val n = c_fc_font_buf(b, 511)
-  val s = buf_cstr(b)
-  val hit = ieq(n, 1) andalso igt(c_strlen(s), 0) andalso font_use_file(f, s)
-  val () = buf_free(b)
-in
-  hit
-end
+(* The environment's faces (read by the shell), then the embedded ones. fontconfig's system
+   face, the last resort, is asked by the shell when this is false. *)
+implement load_default(f, sources) =
+  if igt(c_strlen(sources.font), 0) andalso font_use_file(f, sources.font) then true
+  else if igt(c_strlen(sources.primary), 0) andalso font_use_file(f, sources.primary) then true
+  else load_embedded_default(f)
 
-implement load_default(f) = let
-  val env = c_getenv("ANTHRACITE_FONT")
-  val env_prim = c_getenv("ANTHRACITE_PRIMARY_FONT")
-in
-  if igt(c_strlen(env), 0) andalso font_use_file(f, env) then true
-  else if igt(c_strlen(env_prim), 0) andalso font_use_file(f, env_prim) then true
-  else load_embedded_default(f) orelse load_fontconfig_default(f)
-end
-
-implement font_load_default(f) = load_default(f)
+implement font_load_default(f, sources) = load_default(f, sources)

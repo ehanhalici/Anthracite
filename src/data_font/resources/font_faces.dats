@@ -3,14 +3,12 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 (* Initial allocation policy; capacities are measured in bytes. *)
-macdef INIT_FALLBACK_FONT_PBUF_INITIAL_BYTES = 512
 (* Accepted size window of a font file, in bytes. *)
 macdef FACE_FILE_MIN_BYTES = 12
 macdef FACE_FILE_MAX_BYTES = 128000000
 
 
 staload "mem.sats"
-staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/fs.sats"
@@ -81,18 +79,9 @@ implement font_use_emoji_file(f,path) = case+ open_face(path) of
       val () = drop_tex(f)
     in true end
 
-fun load_fallback_path(f: !Font, path: string): void =
-  if font_use_fallback_file(f,path) then ()
-  else println!("event=font_fallback status=unavailable")
-
-fun init_fallback_font(f: !Font): void =
-  if font_has_fb(f) then ()
-  else let
-    val pbuf = buf_make(INIT_FALLBACK_FONT_PBUF_INITIAL_BYTES)
-    val ok = c_fc_arabic_font_buf(pbuf,512)
-    val () = if igt(ok,0) then load_fallback_path(f,buf_cstr(pbuf)) else ()
-    val () = buf_free(pbuf)
-  in () end
+(* The fallback face for a primary face that has none comes from fontconfig, which the
+   shell asks (core_runtime/text_engine_startup: workspace_system_fallback). *)
+implement font_has_fallback(f) = font_has_fb(f)
 
 fun fit_px_after_load(f: !Font): void = let
   val cur_px = font_get_px(f)
@@ -108,7 +97,7 @@ fun commit_font(f: !Font, face: SfntFace): void = let
   val () = install_face_metrics(f,info)
   val () = install_face_tables(f,info)
   val () = store_ttf_metrics(f)
-in fit_px_after_load(f); init_fallback_font(f) end
+in fit_px_after_load(f) end
 
 implement font_use_file(f, path) =
   if not(face_size_acceptable(path)) then false

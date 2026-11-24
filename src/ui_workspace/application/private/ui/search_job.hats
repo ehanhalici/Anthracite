@@ -73,13 +73,13 @@ fun search_process_one(s: &App_record >> _): void = let
 in s.search_cursor := iadd(s.search_cursor,1) end
 fun search_total(s: &App_record >> _): int =
   if ieq(s.scope,SEARCH_SCOPE_DOCUMENT) then 1 else ix_file_total(s.ixf)
-fun search_drain{n:nat} .<n>. (left: int(n),s: &App_record >> _,deadline: lint): void =
+fun search_drain{n:nat} .<n>. (pf: !Ingress | left: int(n),s: &App_record >> _,deadline: lint): void =
   if left = 0 then () else let
     val total=search_total(s)
   in if ige(s.search_cursor,total) orelse ige(s.hn,SEARCH_RESULT_LIMIT) then
     s.search_state := (if s.search_skipped orelse ige(s.hn,SEARCH_RESULT_LIMIT) then SEARCH_PARTIAL else SEARCH_IDLE)
-    else if mono_ns() >= deadline then () else let val ()=search_process_one(s)
-    in search_drain(left-1,s,deadline) end end
+    else if ingress_now(pf | ) >= deadline then () else let val ()=search_process_one(s)
+    in search_drain(pf | left-1,s,deadline) end end
 fun search_refresh_document(s: &App_record >> _): void =
   if ieq(s.scope,SEARCH_SCOPE_DOCUMENT) andalso igt(buf_len(s.query),0) then let
     val index=pane_of(s.focus,s.active,s.righti) val current=search_doc_stamp_of(s.tabs,index)
@@ -100,8 +100,8 @@ fun search_parallel_frame(s: &App_record >> _): void = let
 in if step.done then
     s.search_state := (if s.search_skipped orelse ige(s.hn,SEARCH_RESULT_LIMIT) then SEARCH_PARTIAL else SEARCH_IDLE)
   else () end
-fun search_job_step(s: &App_record >> _): void =
+fun search_job_step(pf: !Ingress | s: &App_record >> _): void =
   if is_side_search(s.side) then let val ()=search_refresh_document(s)
   in if not(ieq(s.search_state,SEARCH_RUNNING)) then ()
     else if ieq(s.scope,SEARCH_SCOPE_VAULT) andalso search_active() then search_parallel_frame(s)
-    else search_drain(MAX_INDEX_FILES+1,s,mono_ns()+SEARCH_WORK_BUDGET_NS) end else ()
+    else search_drain(pf | MAX_INDEX_FILES+1,s,ingress_now(pf | )+SEARCH_WORK_BUDGET_NS) end else ()

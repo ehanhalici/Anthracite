@@ -8,6 +8,7 @@ staload "os/cstr.sats"
 staload "os/fs_buf.sats"
 staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
+staload "foundation/instant.sats"
 staload "ingress/ingress.sats"
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absview). Kanit disi cast veya ham C yoktur:
@@ -142,18 +143,140 @@ fun home_config_dir(b: &Buf >> Buf, home: string): bool = let
   val made_app = ensure_dir_at(buf_cstr(b))
 in made_config andalso made_app end
 
-implement ingress_config_dir(pf | dst) = let
-  val () = buf_clear(dst)
-  val override = c_getenv("ANTHRACITE_CONFIG_DIR")
-in
-  if igt(c_strlen(override), 0) then let
-    val () = push_str(dst, override)
-  in ensure_dir_at(buf_cstr(dst)) end
-  else home_config_dir(dst, c_getenv("HOME"))
-end
-
 implement ingress_write_file(pf | path, b, n) = ieq(fs_write_buf(path, b, n), 1)
 implement ingress_rename(pf | src, dst) = ieq(fs_rename(src, dst), 0)
 implement ingress_unlink(pf | path) = ieq(fs_unlink(path), 0)
 implement ingress_mkdir(pf | path) = ieq(fs_mkdir(path), 0)
 implement ingress_rmdir(pf | path) = ieq(fs_rmdir(path), 0)
+
+(* ---- Process ---------------------------------------------------------------- *)
+
+implement ingress_args_of(count, first, second) =
+  if count > 2 andalso c_strcmp(first, "--fold-dump") = 0 then RunFoldDump(second)
+  else if count > 1 andalso c_strcmp(first, "--selftest") = 0 then RunSelfTest()
+  else if count > 1 then RunNormal(Some_vt(first))
+  else RunNormal(None_vt())
+
+implement ingress_args(pf | ) = ingress_args_of(c_argc(), c_argv(1), c_argv(2))
+
+implement ingress_run_mode_free(m) = case+ m of
+  | ~RunNormal(vault) => (case+ vault of ~Some_vt(_) => () | ~None_vt() => ())
+  | ~RunSelfTest() => ()
+  | ~RunFoldDump(_) => ()
+
+implement ingress_env(pf | name) = let
+  val v = c_getenv_opt(name)
+in
+  if stropt_is_none(v) then EnvUnset()
+  else let val s = stropt_unsome(v) in
+    if string_isnot_empty(s) then EnvSet(s) else EnvEmpty() end
+end
+
+(* The log line of a rejected variable: kind env.<name>, as ingress_reject writes it. *)
+fun env_reject(name: string, e: IngressError, fallback: string): void =
+  println!("event=ingress kind=env.", name, " status=rejected reason=", ingress_error_name(e), " fallback=", fallback)
+
+implement ingress_env_switch(pf | name, unset_value, fallback) =
+  case+ ingress_env(pf | name) of
+  | ~EnvUnset() => unset_value
+  | ~EnvSet(v) =>
+    if c_strcmp(v, "1") = 0 then true
+    else if c_strcmp(v, "0") = 0 then false
+    else let val () = env_reject(name, IngressMalformed(), fallback) in unset_value end
+  | ~EnvEmpty() => let val () = env_reject(name, IngressMalformed(), fallback) in unset_value end
+
+implement ingress_env_path(pf | name, fallback) =
+  case+ ingress_env(pf | name) of
+  | ~EnvUnset() => ""
+  | ~EnvSet(v) => v
+  | ~EnvEmpty() => let val () = env_reject(name, IngressMalformed(), fallback) in "" end
+
+(* A reading of the monotonic clock as an Instant: its whole seconds and the nanoseconds
+   past them pass the airlock as natural numbers, and the Instant is rebuilt from them, so
+   it is proven not negative. A negative reading cannot be a time: it is rejected and read
+   as 0 (fallback clock_zero). *)
+fun instant_of(t: lint): Instant = let
+  val seconds = airlock_int(g0int2int_lint_int(t / 1000000000L))
+  val nanoseconds = airlock_int(g0int2int_lint_int(t mod 1000000000L))
+  fun rejected(): Instant = let val () = ingress_reject("clock", IngressOutOfRange(), "clock_zero") in 0L end
+in
+  if seconds >= 0 then
+    if nanoseconds >= 0 then let
+      val whole: [w:nat] lint(w) = g1int2int_int_lint(seconds) * g1int2int_int_lint(1000000000)
+    in whole + g1int2int_int_lint(nanoseconds) end
+    else rejected()
+  else rejected()
+end
+
+fun clock_read(): Instant = instant_of(mono_ns())
+
+implement ingress_now(pf | ) = clock_read()
+implement ingress_clock(pf | ) = clock_read
+
+(* /proc/self/status reports 0 when it has no VmRSS line; a negative count is no size: it is
+   rejected and read as 0 (fallback rss_zero). *)
+implement ingress_rss_kb(pf | ) = let val k = airlock_int(rss_kb()) in
+  if k < 0 then let val () = ingress_reject("process.rss_kb", IngressOutOfRange(), "rss_zero") in 0 end
+  else k end
+implement ingress_pause(pf | microseconds) =
+  if microseconds > 0 then let
+    val slept = os_pause_microseconds(microseconds)
+  in if slept < 0 then println!("event=ingress_pause status=failed result=", slept) else () end
+  else ()
+implement ingress_open_url(pf | url) = fs_open_url(url)
+
+implement ingress_cwd(pf | ) = let
+  val b = buf_make(4096)
+  val ok = c_cwd_buf(b, 4095)
+in
+  if ieq(ok, 1) andalso buf_set_len_checked(b, c_strlen(buf_cstr(b))) then let
+    val () = buf_terminate(b)
+  in Some_vt(b) end
+  else let val () = buf_free(b) in None_vt() end
+end
+
+implement ingress_instance_lock(pf | path) = let
+  var owner: int = 0
+  val fd = fs_instance_lock(path, owner)
+  val pid = airlock_int(owner)
+in
+  if fd >= 0 then LockHeld(fd)
+  else if ieq(fd, ~1) then let
+    val owner = (if pid > 0 then Some_vt(pid) else None_vt()): Option_vt(Nat)
+  in LockBusy(owner) end
+  else LockUnavailable()
+end
+
+implement ingress_instance_release(pf | lock) = case+ lock of
+  | ~LockHeld(fd) => fs_instance_unlock(fd)
+  | ~LockBusy(pid) => (case+ pid of ~Some_vt(_) => () | ~None_vt() => ())
+  | ~LockUnavailable() => ()
+
+implement ingress_font_path(pf | q) = let
+  val b = buf_make(512)
+  val ok = (case+ q of
+    | FontQueryMono() => c_fc_font_buf(b, 511)
+    | FontQueryArabic() => c_fc_arabic_font_buf(b, 512)): int
+in
+  if ieq(ok, 1) andalso igt(c_strlen(buf_cstr(b)), 0) then FontPathFound(b)
+  else let val () = buf_free(b) in FontPathNone() end
+end
+
+(* Without HOME the configuration directory is made under the working directory:
+   that fallback is named and logged. *)
+fun config_home(pf: !Ingress | ): string =
+  case+ ingress_env(pf | "HOME") of
+  | ~EnvSet(v) => v
+  | ~EnvEmpty() => let val () = env_reject("HOME", IngressMalformed(), "config_dir_working_directory") in "" end
+  | ~EnvUnset() => let val () = env_reject("HOME", IngressMissing(), "config_dir_working_directory") in "" end
+
+implement ingress_config_dir(pf | dst) = let
+  val () = buf_clear(dst)
+  val override = ingress_env_path(pf | "ANTHRACITE_CONFIG_DIR", "config_dir_home")
+in
+  if igt(c_strlen(override), 0) then let
+    val () = push_str(dst, override)
+  in ensure_dir_at(buf_cstr(dst)) end
+  else home_config_dir(dst, config_home(pf | ))
+end
+

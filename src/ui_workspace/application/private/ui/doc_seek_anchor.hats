@@ -13,7 +13,7 @@ in
   if left >= 0 then doc_seek_anchor_run(left, d, n, a, al, i) else ~1
 end
 
-fun doc_jump_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), anchor: &Buf >> _, cur_sc: int): int = let
+fun doc_jump_anchor{nD1,tD1:nat}(pf: !Ingress | d: !DocOf(nD1, tD1), anchor: &Buf >> _, cur_sc: int): int = let
   val alen = buf_len(anchor)
 in
   if igt(alen, 0) then let
@@ -25,7 +25,7 @@ in
       val () = doc_set_caret_move(d, pos)
       val line = doc_line_of(d, pos)
       val () = doc_request_jump(d,line)
-      val () = doc_set_flash(d, line, mono_ns() + UI_NAVIGATION_FLASH_NS)
+      val () = doc_set_flash(d, line, ingress_now(pf | ) + UI_NAVIGATION_FLASH_NS)
       val ly = doc_line_y(d, line)
     in
       (* clamp: a target line within 350 pixels of the document top scrolls to 0 *)
@@ -41,8 +41,8 @@ fun take_anchor_if{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), w: int, anchor: &Buf >> _
 fun take_if{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), w: int, rel: &Buf >> _, go: Toggle): void =
   if is_on(go) then take_path(doc, w, rel) else buffer_preserve(rel)
 
-fun doc_jump_if{nD1,tD1:nat}(d: !DocOf(nD1, tD1), anchor: &Buf >> _, cur_sc: int, go: Toggle): int =
-  if is_on(go) then doc_jump_anchor(d, anchor, cur_sc)
+fun doc_jump_if{nD1,tD1:nat}(pf: !Ingress | d: !DocOf(nD1, tD1), anchor: &Buf >> _, cur_sc: int, go: Toggle): int =
+  if is_on(go) then doc_jump_anchor(pf | d, anchor, cur_sc)
   else let
     val () = buffer_preserve(anchor)
   in
@@ -51,27 +51,27 @@ fun doc_jump_if{nD1,tD1:nat}(d: !DocOf(nD1, tD1), anchor: &Buf >> _, cur_sc: int
 
 (* In place: the jump lands on cell idx (its scroll is updated); past the end
    nothing happens. *)
-fun tabs_jump_anchor_at{n:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int, anchor: &Buf >> _): void =
+fun tabs_jump_anchor_at{n:nat} .<n>. (pf: !Ingress | ts: &TabList(n) >> TabList(n), idx: int, anchor: &Buf >> _): void =
   case+ ts of
   | TNil() => buffer_preserve(anchor)
   | @TCons(doc, path, title, sc, rest) => let
-      val nsc = doc_jump_if(doc, anchor, sc, toggle_of(ieq(idx, 0)))
+      val nsc = doc_jump_if(pf | doc, anchor, sc, toggle_of(ieq(idx, 0)))
     in
       if ieq(idx, 0) then let
         val () = buffer_preserve(anchor)
         val () = sc := nsc
         prval () = fold@(ts)
       in () end
-      else let val () = tabs_jump_anchor_at(rest, isub(idx, 1), anchor) prval () = fold@(ts) in () end
+      else let val () = tabs_jump_anchor_at(pf | rest, isub(idx, 1), anchor) prval () = fold@(ts) in () end
     end
 
-fun tabs_jump_anchor(ts: Tabs, idx: int, anchor: &Buf >> _): Tabs = let
+fun tabs_jump_anchor(pf: !Ingress | ts: Tabs, idx: int, anchor: &Buf >> _): Tabs = let
   var cells = ts
-  val () = tabs_jump_anchor_at(cells, idx, anchor)
+  val () = tabs_jump_anchor_at(pf | cells, idx, anchor)
 in cells end
 
-fun jump_tab_anchor_if(ts: Tabs, anchor: &Buf >> _, go: Toggle): Tabs =
-  if is_on(go) then tabs_jump_anchor(ts, isub(tabs_len(ts), 1), anchor)
+fun jump_tab_anchor_if(pf: !Ingress | ts: Tabs, anchor: &Buf >> _, go: Toggle): Tabs =
+  if is_on(go) then tabs_jump_anchor(pf | ts, isub(tabs_len(ts), 1), anchor)
   else let
     val () = buffer_preserve(anchor)
   in
@@ -126,24 +126,24 @@ fun find_link{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): int =
   | ~None_vt() => ~1
   | ~Some_vt(c) => find_link_run(doc, doc_node_count(doc), caret, c)
 
-fun open_url_if(url: !Buf, go: bool): void =
-  if go then fs_open_url(buffer_c_string(url)) else ()
+fun open_url_if(pf: !Ingress | url: !Buf, go: bool): void =
+  if go then ingress_open_url(pf | buffer_c_string(url)) else ()
 
-fun handle_link_click{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), lnk: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = let
+fun handle_link_click{nD1,tD1:nat}(pf: !Ingress | doc: !DocOf(nD1, tD1), lnk: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = let
   var url = buf_make(HANDLE_LINK_CLICK_URL_INITIAL_BYTES)
   val () = take_path(doc, lnk, url)
   val is_ext = is_external_prefix(url)
-  val () = open_url_if(url, is_ext)
+  val () = open_url_if(pf | url, is_ext)
   val () = buf_free(url)
 in
   if is_ext then ~2 else wiki_target_prep(doc, vault, lnk, anchor, shown)
 end
 
-fun tabs_wiki_prep_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = let
+fun tabs_wiki_prep_here{nD1,tD1:nat}(pf: !Ingress | doc: !DocOf(nD1, tD1), vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int = let
   val caret = doc_caret(doc)
   val lnk = find_link(doc, caret, 0)
 in
-  if ige(lnk, 0) then handle_link_click(doc, lnk, vault, anchor, shown)
+  if ige(lnk, 0) then handle_link_click(pf | doc, lnk, vault, anchor, shown)
   else let
     val w = find_wiki(doc, caret, 0)
   in
@@ -151,37 +151,37 @@ in
   end
 end
 
-fun tabs_wiki_prep_walk{n:nat} .<n>. (
+fun tabs_wiki_prep_walk{n:nat} .<n>. (pf: !Ingress | 
   ts: !TabList(n), idx: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _
 ): int =
   case+ ts of
   | TNil() => ~1
   | TCons(doc, path, title, sc, rest) =>
-      if ieq(idx, 0) then tabs_wiki_prep_here(doc, vault, anchor, shown)
-      else tabs_wiki_prep_walk(rest, isub(idx, 1), vault, anchor, shown)
+      if ieq(idx, 0) then tabs_wiki_prep_here(pf | doc, vault, anchor, shown)
+      else tabs_wiki_prep_walk(pf | rest, isub(idx, 1), vault, anchor, shown)
 
-fun tabs_wiki_prep(ts: !Tabs, idx: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int =
-  tabs_wiki_prep_walk(ts, idx, vault, anchor, shown)
+fun tabs_wiki_prep(pf: !Ingress | ts: !Tabs, idx: int, vault: !Buf, anchor: &Buf >> _, shown: &Buf >> _): int =
+  tabs_wiki_prep_walk(pf | ts, idx, vault, anchor, shown)
 
-fun tabs_jump_anchor_if(ts: Tabs, idx: int, anchor: &Buf >> _, alen: int): Tabs =
-  if igt(alen, 0) then tabs_jump_anchor(ts, idx, anchor)
+fun tabs_jump_anchor_if(pf: !Ingress | ts: Tabs, idx: int, anchor: &Buf >> _, alen: int): Tabs =
+  if igt(alen, 0) then tabs_jump_anchor(pf | ts, idx, anchor)
   else let
     val () = buffer_preserve(anchor)
   in
     ts
   end
 
-fun wiki_open_existing(ts: Tabs, existing: int, anchor: &Buf >> _, alen: int, target_act: &int >> _): Tabs = let
-  val ts2 = tabs_jump_anchor_if(ts, existing, anchor, alen)
+fun wiki_open_existing(pf: !Ingress | ts: Tabs, existing: int, anchor: &Buf >> _, alen: int, target_act: &int >> _): Tabs = let
+  val ts2 = tabs_jump_anchor_if(pf | ts, existing, anchor, alen)
   val () = target_act := existing
 in
   ts2
 end
 
-fun wiki_open_new(ts: Tabs, anchor: &Buf >> _, shown: Buf, alen: int, target_act: &int >> _, kept: &ClosedDocs >> _): Tabs = let
+fun wiki_open_new(pf: !Ingress | ts: Tabs, anchor: &Buf >> _, shown: Buf, alen: int, target_act: &int >> _, kept: &ClosedDocs >> _): Tabs = let
   val ts2 = tabs_open_kept(ts, shown, kept)
   val new_idx = isub(tabs_len(ts2), 1)
-  val ts3 = tabs_jump_anchor_if(ts2, new_idx, anchor, alen)
+  val ts3 = tabs_jump_anchor_if(pf | ts2, new_idx, anchor, alen)
   val () = target_act := new_idx
 in
   ts3

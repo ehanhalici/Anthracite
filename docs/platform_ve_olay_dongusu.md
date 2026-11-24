@@ -8,7 +8,9 @@ varyantlarıdır; bütün yükleri taşıyan ayrı bir `Event` sum-type uygulama
 ## Yaşam döngüsü
 
 `plat_open`, `plat_ok`, `platform_dimensions`, `plat_pending`, `plat_wait`,
-`plat_next`, `plat_swap`, `plat_stop`, `plat_close` temel arayüzlerdir.
+`plat_swap`, `plat_stop`, `plat_close` temel arayüzlerdir. Ham olay okuması
+(`plat_next`, `plat_reply`, `plat_read`) `core_platform/x11_events.sats` ham yüzündedir;
+olayları yalnız `ingress_next_event` okur ve tipli `Event`'e çevirir.
 GLX bağlamı açıldıktan sonra `Rend` hazırlanır. Kapanışta render ve platform
 kaynakları sırayla bırakılır. Ekran açılamaması yapılandırılmış hata üretir ve
 platform kaynağı bırakıldıktan sonra `exit(1)` ile sonuçlanır (BUG-001 çözüldü).

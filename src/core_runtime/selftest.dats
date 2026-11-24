@@ -7,7 +7,6 @@ staload "mem.sats"
 staload "ingress/ingress.sats"
 staload "airlock.sats"
 staload "core_runtime/text_engine_startup.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
 staload "core_platform/platform.sats"
@@ -129,7 +128,7 @@ fun self_wait_logged(p: !Plat, ms: int): void = let
 in if ready < 0 then println!("event=plat_wait status=failed result=", ready) else () end
 
 fun wait_self_poll {n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat, started: lint): int = let
-  val elapsed = anth_ms(started, mono_ns())
+  val elapsed = anth_ms(started, ingress_now(pf | ))
 in
   if left = 0 then elapsed
   else if ige(elapsed, SELFTEST_POLL_TIMEOUT_MS) then elapsed
@@ -143,7 +142,7 @@ in
 end
 
 fun self_poll_ms(pf: !Ingress | p: !Plat): int =
-  wait_self_poll(pf | 16, p, mono_ns())
+  wait_self_poll(pf | 16, p, ingress_now(pf | ))
 
 implement runtime_selftest_memory_check(before) = let
   val after = mem_live()
@@ -164,13 +163,13 @@ end
 
 implement runtime_selftest(pf | p, r, started_at) = let
   val f = font_open()
-  val _ = workspace_font_start(f)
+  val _ = workspace_font_start(pf | f)
   val () = draw_self_frame(p, r, f)
-  val elapsed = anth_ms(started_at, mono_ns())
+  val elapsed = anth_ms(started_at, ingress_now(pf | ))
   val core_ok = run_core_selftests(pf | r)
   val clip_result = clipboard_selftest(pf | p)
   val waited = self_poll_ms(pf | p)
-  val rss = rss_kb()
+  val rss = ingress_rss_kb(pf | )
   val live = mem_live()
   val poll_ok = if waited >= SELFTEST_MIN_POLL_MS then 1 else 0
   val rss_ok = if live > 0 andalso live < SELFTEST_LIVE_MEMORY_BUDGET_BYTES then 1 else 0

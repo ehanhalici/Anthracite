@@ -39,7 +39,7 @@ fun config_select_font(pf: !Ingress | s: &App_record >> _, f: !Font, sel_fi: int
         val plen = row.path_len
         val () = buffer_clear(s.font_path)
         val () = buffer_append_range(s.font_path, s.fpaths, poff, iadd(poff, plen))
-        val () = font_load_report(f, buffer_c_string(s.font_path))
+        val () = font_load_report(pf | f, buffer_c_string(s.font_path))
         val () = font_set_px(f, s.fontpx)
         val () = s.font_idx := 1
         val () = s.btnw := 0
@@ -78,7 +78,7 @@ in
 end
 
 fun editor_wiki_focus_act(s: &App_record >> _, cur_len: int, target_act: int): void = let
-  val () = s.flash_until_ns := mono_ns()+UI_NAVIGATION_FLASH_NS
+  val () = s.flash_until_ns := s.now+UI_NAVIGATION_FLASH_NS
   val () = sync_open_dirs_from_tree(s)
   val () = sync_tab_pane(s.tab_pane, cur_len, s.split, s.righti)
   val pane = tab_pane_at(s.tab_pane, target_act)
@@ -116,7 +116,7 @@ fun app_wiki_go(pf: !Ingress |
   s: &App_record >> _, ts: Tabs, idx: int, gowiki: bool, new_tab: bool, target_act: &int >> _
 ): Tabs =
   if not(gowiki) then (target_act := ~1; ts)
-  else if new_tab then app_embedded_navigation(ts, idx, s.vault, s.cache, target_act, s.closed)
+  else if new_tab then app_embedded_navigation(pf | ts, idx, s.vault, s.cache, target_act, s.closed)
   else app_embedded_nav_in_place(pf | s, ts, idx, target_act)
 
 fun assign_new_tab_pane(s: &App_record >> _, origin_pane: int, old_len: int, cur_len: int, target_act: int): void =
@@ -192,7 +192,7 @@ end
 fun apply_editor_double_click(s: &App_record >> _, ts: Tabs, idx: int, x: int, y: int, keep: bool, editor: bool): Tabs =
   if not(editor) orelse keep then (reset_click_track(s); ts)
   else let
-    val now = mono_ns()
+    val now = s.now
     val cur_pos = tabs_caret(ts, idx)
     val is_dbl = s.last_click_ns > 0L andalso now - s.last_click_ns <= UI_DOUBLE_CLICK_NS
       andalso ieq(idx, s.last_click_tab) andalso ile(iabs(isub(x, s.last_click_x)), 8) andalso ile(iabs(isub(y, s.last_click_y)), 8)

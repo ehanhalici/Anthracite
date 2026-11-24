@@ -214,11 +214,11 @@ fun app_record_make(
   vb: Buf, tabs: Tabs, fpaths: Buf, fnames: Buf, fmeta: Buf, fcnt: int,
   vpaths: Buf, vnames: Buf, vmeta: Buf, vcnt: int, tab_pane: Buf, open_dirs: Buf,
   fpath: Buf, fpx: int, dfpx: int, vmode: ViewMode, sp: bool, act_idx: int, right_idx: int,
-  side_open: bool, sidew: int, f_vsel: int, km: Keymap
+  side_open: bool, sidew: int, f_vsel: int, km: Keymap, closed: ClosedDocs, now: Instant
 ): App_record = let
   val th = tab_hist_sync(THNil(), tabs)
 in @{
-  vault= vb, tabs= tabs, cache= CNil(), closed= ClosedNone(), active= act_idx, righti= right_idx, split= toggle_of(sp),
+  vault= vb, tabs= tabs, cache= CNil(), closed= closed, active= act_idx, righti= right_idx, split= toggle_of(sp),
   focus= Off, side= (if side_open then SideFiles else SideNone), fontpx= fpx, doc_fontpx= dfpx,
   clip= buf_make(APP_RECORD_MAKE_CLIP_INITIAL_BYTES), menu= MenuNone, menux= 0, menuy= 0, drag= DragNone, dragi= ~1,
   prompt= PromptNone, promptb= buf_make(APP_RECORD_MAKE_PROMPTB_INITIAL_BYTES),
@@ -241,7 +241,7 @@ in @{
   menuw= 0, tb_h= UI_TOPBAR_HEIGHT, hdr_h= UI_PANE_HEADER_HEIGHT,
   editor_focused= Off, cursor_pane= 0, click_was_raw= Off, click_ctrl= Off,
   tree_flash_row= ~1, tree_flash_until_ns= 0L, tab_pane= tab_pane, open_dirs= open_dirs,
-  selected_search_row= ~1, flash_until_ns= 0L, fsm= StateIdle(), tab_hists= th, keymap= km,
+  selected_search_row= ~1, flash_until_ns= 0L, now= now, fsm= StateIdle(), tab_hists= th, keymap= km,
   chord_active= Off, chord_mods= 0, chord_key= 0, doc_h_left= 0, doc_h_right= 0, doc_vh= 600, doc_top_y= UI_DOC_TOP_Y,
   scroll_drag_pane= 0, scroll_drag_grab_y= 0, pan_start_y= 0, pan_start_scroll= 0,
   tree_drag_pending= Off, last_w= 1100, last_h= 720,
@@ -275,7 +275,10 @@ implement app_open(pf | vault) = let
   val r = app_record_make(
     vb, tabs, fpaths, fnames, fmeta, fcnt, vpaths, vnames, vmeta, vcnt,
     tab_pane, open_dirs, fpath, fpx, dfpx, vmode, sp, act_idx, right_idx,
-    side_open, sidew, f_vsel, km
+    side_open, sidew, f_vsel, km,
+    (* ANTHRACITE_TAB_CACHE=0 keeps no closed document: read once, here. *)
+    closed_docs_make(ingress_env_switch(pf | "ANTHRACITE_TAB_CACHE", true, "tab_cache_on")),
+    ingress_now(pf | )
   )
 in
   APP(r)

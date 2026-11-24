@@ -49,7 +49,7 @@ fun arena(m: &FontTextMetrics >> FontTextMetrics,f: !Font): Nat = let val b=buf_
   val reload=font_use_file(f,c_argv(3))
   val stale=absent(font_text_metrics_lookup(m,f,b,1024,16)) val ()=buf_free(b)
 in test_miss(bounded andalso reload andalso stale) end
-implement native_text_metrics_cases(f) = let val before=mem_live() var m=font_text_metrics_make()
+implement native_text_metrics_cases(f) = let val before=mem_live() var m=font_text_metrics_make(false)
   val errors=collision(m,f)+ways(m,f)+arena(m,f) val ()=font_text_metrics_dispose(m)
   val result=errors+test_miss(ieq(mem_live(),before))
   val ()=println!("event=native_text_metrics errors=",result)

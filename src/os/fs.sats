@@ -50,6 +50,8 @@ fun rss_kb(): int = "mac#anth_rss_kb"
 
 fun c_fc_arabic_font(dst: ptr, n: int): int = "mac#anth_fc_arabic_font"
 fun c_getenv(k: string): string = "mac#anth_getenv"
+(* The same variable as a value that tells a variable that is not set from an empty one. *)
+fun c_getenv_opt(k: string): Stropt0 = "mac#getenv"
 fun c_fc_font(dst: ptr, n: int): int = "mac#anth_fc_font"
 fun c_argc(): int = "mac#anth_argc"
 fun c_argv(i: int): string = "mac#anth_argv"

@@ -1,16 +1,16 @@
-fun fill_dir_vault_or_cwd(dir: &Buf >> _, vault: !Buf): void = let
+fun fill_dir_vault_or_cwd(pf: !Ingress | dir: &Buf >> _, vault: !Buf): void = let
   val n = buf_len(vault)
 in
-  if igt(n, 0) then buffer_append_range(dir, vault, 0, n) else fill_dir_cwd(dir)
+  if igt(n, 0) then buffer_append_range(dir, vault, 0, n) else fill_dir_cwd(pf | dir)
 end
 
-fun fill_dir(dir: &Buf >> _, cur: !Buf, vault: !Buf, use_dir: Toggle, sel: int): void =
+fun fill_dir(pf: !Ingress | dir: &Buf >> _, cur: !Buf, vault: !Buf, use_dir: Toggle, sel: int): void =
   if is_on(use_dir) andalso igt(buf_len(cur), 0) then let
     val n = buf_len(cur)
   in
     buffer_append_range(dir, cur, 0, n)
   end else if ige(sel, 0) andalso igt(buf_len(cur), 0) then fill_dir_from_dirname(dir, cur, vault)
-  else fill_dir_vault_or_cwd(dir, vault)
+  else fill_dir_vault_or_cwd(pf | dir, vault)
 
 fun copy_if(ts: !Tabs, idx: int, clip: &Buf >> _, go: Toggle): void =
   if is_on(go) then tabs_copy(ts, idx, clip) else buffer_preserve(clip)
@@ -44,8 +44,8 @@ fun click_go(f: !Font, r: !Rend, ts: Tabs, idx: int, x: int, y: int, ox: int, oy
     ts
   end
 
-fun wiki_go(ts: Tabs, idx: int, vault: !Buf, go: Toggle, kept: &ClosedDocs >> _): Tabs =
-  if is_on(go) then wiki_open(ts, idx, vault, 0, kept) else ts
+fun wiki_go(pf: !Ingress | ts: Tabs, idx: int, vault: !Buf, go: Toggle, kept: &ClosedDocs >> _): Tabs =
+  if is_on(go) then wiki_open(pf | ts, idx, vault, 0, kept) else ts
 
 (* The whole file replaces dst; a missing, empty or unreadable file (or one above 8 MB) leaves dst as it was. *)
 fun read_all(pf: !Ingress | path: !Buf, dst: &Buf >> _): void =

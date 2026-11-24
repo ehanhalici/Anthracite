@@ -1,4 +1,3 @@
-staload "os/fs_buf.sats"
 fun tabs_idx_path_eq(ts: !Tabs, idx: int, target: !Buf): bool = let
   var cp = buf_make(256)
   val () = tabs_get_path(ts, idx, cp)
@@ -29,11 +28,11 @@ fun wiki_open_in_place(pf: !Ingress |
   if tabs_idx_path_eq(ts, idx, shown) then let
     val () = buf_free(shown)
   in
-    wiki_open_existing(ts, idx, anchor, alen, target_act)
+    wiki_open_existing(pf | ts, idx, anchor, alen, target_act)
   end else let
     val () = app_push_tab_hist(s, ts, idx, shown)
     val ts2 = app_open_note_at(pf | s.notice, ts, idx, shown)
-    val ts3 = tabs_jump_anchor_if(ts2, idx, anchor, alen)
+    val ts3 = tabs_jump_anchor_if(pf | ts2, idx, anchor, alen)
     val () = target_act := idx
   in
     ts3
@@ -50,14 +49,14 @@ fun app_wiki_dispatch_in_place(pf: !Ingress |
   end else if ieq(rlen, 0) then let
     val () = buf_free(shown)
   in
-    wiki_open_existing(ts, idx, anchor, alen, target_act)
+    wiki_open_existing(pf | ts, idx, anchor, alen, target_act)
   end else
     wiki_open_in_place(pf | s, ts, idx, anchor, shown, alen, target_act)
 
 fun app_wiki_open_in_place(pf: !Ingress | s: &App_record >> _, ts: Tabs, idx: int, target_act: &int >> _): Tabs = let
   var anchor = buf_make(APP_WIKI_OPEN_ANCHOR_INITIAL_BYTES)
   var shown = buf_make(APP_WIKI_OPEN_SHOWN_INITIAL_BYTES)
-  val rlen = tabs_wiki_prep(ts, idx, s.vault, anchor, shown)
+  val rlen = tabs_wiki_prep(pf | ts, idx, s.vault, anchor, shown)
   val alen = buf_len(anchor)
   val ts_out = app_wiki_dispatch_in_place(pf | s, ts, idx, rlen, alen, anchor, shown, target_act)
   val () = buf_free(anchor)
@@ -74,7 +73,7 @@ in
   | EmbedNavigationNone() => let val () = buf_free(path) in app_wiki_open_in_place(pf | s, ts, index, target) end
   | EmbedNavigationFile() => wiki_open_in_place(pf | s, ts, index, anchor, path, length, target)
   | EmbedNavigationExternal() => let
-      val () = fs_open_url(buf_cstr(path))
+      val () = ingress_open_url(pf | buf_cstr(path))
       val () = buf_free(path)
       val () = target := ~1
     in ts end
@@ -90,18 +89,18 @@ in
   result
 end
 
-fun wiki_open_file(ts: Tabs, anchor: &Buf >> _, shown: Buf, alen: int, target_act: &int >> _, kept: &ClosedDocs >> _): Tabs = let
+fun wiki_open_file(pf: !Ingress | ts: Tabs, anchor: &Buf >> _, shown: Buf, alen: int, target_act: &int >> _, kept: &ClosedDocs >> _): Tabs = let
   val existing = tabs_find_path(ts, shown)
 in
   if ige(existing, 0) then let
     val () = buf_free(shown)
   in
-    wiki_open_existing(ts, existing, anchor, alen, target_act)
+    wiki_open_existing(pf | ts, existing, anchor, alen, target_act)
   end else
-    wiki_open_new(ts, anchor, shown, alen, target_act, kept)
+    wiki_open_new(pf | ts, anchor, shown, alen, target_act, kept)
 end
 
-fun app_wiki_dispatch(ts: Tabs, idx: int, rlen: int, alen: int, anchor: &Buf >> _, shown: Buf, target_act: &int >> _, kept: &ClosedDocs >> _): Tabs =
+fun app_wiki_dispatch(pf: !Ingress | ts: Tabs, idx: int, rlen: int, alen: int, anchor: &Buf >> _, shown: Buf, target_act: &int >> _, kept: &ClosedDocs >> _): Tabs =
   if rlen < 0 then let
     val () = buf_free(shown)
     val () = target_act := ~1
@@ -110,41 +109,41 @@ fun app_wiki_dispatch(ts: Tabs, idx: int, rlen: int, alen: int, anchor: &Buf >> 
   end else if ieq(rlen, 0) then let
     val () = buf_free(shown)
   in
-    wiki_open_existing(ts, idx, anchor, alen, target_act)
+    wiki_open_existing(pf | ts, idx, anchor, alen, target_act)
   end else
-    wiki_open_file(ts, anchor, shown, alen, target_act, kept)
+    wiki_open_file(pf | ts, anchor, shown, alen, target_act, kept)
 
-fun app_wiki_open(ts: Tabs, idx: int, vault: !Buf, target_act: &int >> _, kept: &ClosedDocs >> _): Tabs = let
+fun app_wiki_open(pf: !Ingress | ts: Tabs, idx: int, vault: !Buf, target_act: &int >> _, kept: &ClosedDocs >> _): Tabs = let
   var anchor = buf_make(APP_WIKI_OPEN_ANCHOR_INITIAL_BYTES)
   var shown = buf_make(APP_WIKI_OPEN_SHOWN_INITIAL_BYTES)
-  val rlen = tabs_wiki_prep(ts, idx, vault, anchor, shown)
+  val rlen = tabs_wiki_prep(pf | ts, idx, vault, anchor, shown)
   val alen = buf_len(anchor)
-  val ts_out = app_wiki_dispatch(ts, idx, rlen, alen, anchor, shown, target_act, kept)
+  val ts_out = app_wiki_dispatch(pf | ts, idx, rlen, alen, anchor, shown, target_act, kept)
   val () = buf_free(anchor)
 in
   ts_out
 end
 
-fun wiki_open(ts: Tabs, idx: int, vault: !Buf, i: int, kept: &ClosedDocs >> _): Tabs = let
+fun wiki_open(pf: !Ingress | ts: Tabs, idx: int, vault: !Buf, i: int, kept: &ClosedDocs >> _): Tabs = let
   var dummy: int = ~1
 in
-  app_wiki_open(ts, idx, vault, dummy, kept)
+  app_wiki_open(pf | ts, idx, vault, dummy, kept)
 end
 
-fun app_embedded_navigation(ts: Tabs,index: int,vault: !Buf,cache: !Cache,target: &int >> _,kept: &ClosedDocs >> _): Tabs = let
+fun app_embedded_navigation(pf: !Ingress | ts: Tabs,index: int,vault: !Buf,cache: !Cache,target: &int >> _,kept: &ClosedDocs >> _): Tabs = let
   var anchor: Buf=buf_make(0)
   var path: Buf=buf_make(0)
   val kind=cache_embed_navigation(cache,vault,path,anchor)
-  val result=app_embedded_dispatch(ts,index,vault,kind,path,anchor,target,kept)
+  val result=app_embedded_dispatch(pf | ts,index,vault,kind,path,anchor,target,kept)
   val ()=buf_free(anchor)
 in result end
-and app_embedded_dispatch(ts: Tabs,index: int,vault: !Buf,kind: EmbedNavigationKind,path: Buf,
+and app_embedded_dispatch(pf: !Ingress | ts: Tabs,index: int,vault: !Buf,kind: EmbedNavigationKind,path: Buf,
   anchor: &Buf >> _,target: &int >> _,kept: &ClosedDocs >> _): Tabs = let val length=buf_len(anchor)
 in case+ kind of
-  | EmbedNavigationNone() => let val ()=buf_free(path) in app_wiki_open(ts,index,vault,target,kept) end
-  | EmbedNavigationFile() => wiki_open_file(ts,anchor,path,length,target,kept)
+  | EmbedNavigationNone() => let val ()=buf_free(path) in app_wiki_open(pf | ts,index,vault,target,kept) end
+  | EmbedNavigationFile() => wiki_open_file(pf | ts,anchor,path,length,target,kept)
   | EmbedNavigationExternal() => let
-      val ()=fs_open_url(buf_cstr(path)) val ()=buf_free(path) val ()=target := ~1
+      val ()=ingress_open_url(pf | buf_cstr(path)) val ()=buf_free(path) val ()=target := ~1
     in ts end
 end
 
@@ -248,19 +247,12 @@ fun key_dispatch{n:nat}(ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >>
 fun row_if(tree: !Buf, meta: &Buf >> _, sel: int, cur: &Buf >> _, go: Toggle): void =
   if is_on(go) then row_path(tree, meta, sel, cur) else buffer_preserve(cur)
 
-fun append_cwd(dir: &Buf >> _, cwd: !Buf, count: int): void =
-  if count > 0 then buffer_append_string(dir, buf_cstr(cwd))
-  else let
-    val () = buffer_preserve(dir)
-  in println! ("event=fill_dir_cwd status=failed reason=cwd_unavailable") end
-
-fun fill_dir_cwd(dir: &Buf >> _): void = let
-  var cwd_buf = buf_make(FILL_DIR_CWD_CWD_BUF_INITIAL_BYTES)
-  val count = c_cwd_buf(cwd_buf, 511)
-  val () = append_cwd(dir, cwd_buf, count)
-in
-  buf_free(cwd_buf)
-end
+fun fill_dir_cwd(pf: !Ingress | dir: &Buf >> _): void =
+  case+ ingress_cwd(pf | ) of
+  | ~Some_vt(cwd) => let val () = buffer_append_string(dir, buf_cstr(cwd)) in buf_free(cwd) end
+  | ~None_vt() => let
+      val () = buffer_preserve(dir)
+    in println! ("event=fill_dir_cwd status=failed reason=cwd_unavailable") end
 
 fun fill_dir_from_dirname(dir: &Buf >> _, cur: !Buf, vault: !Buf): void = let
   val () = dirname_of(cur, dir)

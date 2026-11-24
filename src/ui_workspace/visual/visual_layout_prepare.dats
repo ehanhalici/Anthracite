@@ -31,7 +31,7 @@ in @{version=doc_layout_version(d),width=imax(1,width),px=font_get_px(f),height=
   rawStart=r0,rawFinish=r1,build=0} end
 staload "airlock.sats"
 staload "mem.sats"
-staload "os/fs.sats"
+staload "foundation/instant.sats"
 (* Viewport overscan above and below, in viewport heights / 2. *)
 macdef BAND_OVERSCAN_HALVES = 1
 macdef BAND_SETTLE_FUEL = 4
@@ -65,24 +65,34 @@ in count end
    "not loaded" during this call; rows shaped here used the loaded faces. *)
 fun rekey(rows: VisualRows,key: VisualKey): VisualRows = let val+ ~VisualRows(t,m,l,data,n,old,plans)=rows
 in VisualRows(t,m,l,data,n,with_build(key,old.build),plans) end
-fun wrap_stored{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,deadline: lint): [n:nat] int(n) = let
+fun wrap_stored{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,budget: !WrapBudget): [n:nat] int(n) = let
   val state=doc_visual_take(d)
 in case+ state of
   | ~None_vt() => let val ()=doc_visual_put(d,None_vt()) in 0 end
   | ~Some_vt(rows0) => let var rows=rows0
-      val wrapped=visual_wrap_lines(f,r,d,rows,range,deadline)
+      val wrapped=visual_wrap_lines(f,r,d,rows,range,budget)
       val ()=doc_visual_put(d,Some_vt(rekey(rows,visual_layout_key(f,d,width,mode))))
       val ()=if igt(wrapped.count,0) then doc_layout_mark_rows(d,wrapped.first,wrapped.last) else ()
     in wrapped.count end end
-implement visual_layout_wrap_range(f,r,d,width,mode,range,deadline) =
+fun wrap_range_within{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,budget: !WrapBudget): [n:nat] int(n) =
   if not(font_text_active(f)) orelse not(stored_matches(f,d,width,mode)) then 0 else let
     val t0 = performance_now_ns()
-    val wrapped=wrap_stored(f,r,d,width,mode,range,deadline)
+    val wrapped=wrap_stored(f,r,d,width,mode,range,budget)
   in performance_phase_end(PERF_PHASE_VISUAL_PREPARE, t0); wrapped end
+fun wrap_unbounded{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange): [n:nat] int(n) = let
+  val budget=WrapUnbounded()
+  val wrapped=wrap_stored(f,r,d,width,mode,range,budget)
+  val ()=wrap_budget_free(budget)
+in wrapped end
+implement visual_layout_wrap_range(f,r,d,width,mode,range) = let
+  val budget=WrapUnbounded()
+  val wrapped=wrap_range_within(f,r,d,width,mode,range,budget)
+  val ()=wrap_budget_free(budget)
+in wrapped end
 implement visual_layout_prepare(f,r,d,width,mode) =
   if not(font_text_active(f)) then () else let
     val t0 = performance_now_ns()
-    val () = if stored_matches(f,d,width,mode) then (* lines shaped: prepare shapes the whole document, the count only matters to the budgeted callers *) seen_int(wrap_stored(f,r,d,width,mode,@{first=0,last=doc_nlines(d)},0L))
+    val () = if stored_matches(f,d,width,mode) then (* lines shaped: prepare shapes the whole document, the count only matters to the budgeted callers *) seen_int(wrap_unbounded(f,r,d,width,mode,@{first=0,last=doc_nlines(d)}))
       else fresh(f,r,d,width,mode,true)
   in performance_phase_end(PERF_PHASE_VISUAL_PREPARE, t0) end
 implement visual_layout_prepare_deferred(f,r,d,width,mode) =
@@ -103,7 +113,7 @@ fun refresh_stored{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int
   val line = doc_line_of(d,doc_caret(d))
   (* clamp: a caret within 64 lines of the document start has a window clipped to line 0 *)
   val near = @{first=imax(0,isub(line,REFRESH_CARET_LINES)),last=imin(doc_nlines(d),iadd(line,REFRESH_CARET_LINES))}: VisualLineRange
-  val _ = visual_layout_wrap_range(f,r,d,width,mode,near,0L)
+  val _ = visual_layout_wrap_range(f,r,d,width,mode,near)
 in doc_visual_active(d) end
 implement visual_layout_refresh(f,r,d) =
   if doc_visual_active(d) then true else let
@@ -128,7 +138,7 @@ fun layout_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1),mode: ViewMode,lh: int,width:
    band, so re-lay out until the band has no placeholders (bounded). *)
 fun settle{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,lh: int,view: VisualViewport): [h:nat] int(h) = let
   val height=layout_height(d,mode,lh,width)
-  val wrapped=visual_layout_wrap_range(f,r,d,width,mode,view_band(d,view),0L)
+  val wrapped=visual_layout_wrap_range(f,r,d,width,mode,view_band(d,view))
 in if ieq(wrapped,0) then height else if fuel = 0 then layout_height(d,mode,lh,width)
   else settle(fuel-1,f,r,d,width,mode,lh,view) end
 implement visual_layout_prepare_band(f,r,d,width,mode,lh,view) = let
@@ -149,12 +159,14 @@ in case+ state of
       val ()=performance_phase_end(PERF_PHASE_VISUAL_PREPARE,t0)
       val ()=doc_visual_put(d,Some_vt(rows))
     in if igt(wrapped.count,0) then doc_layout_mark_rows(d,wrapped.first,wrapped.last) else () end end
-fun background_budget{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,band: VisualLineRange,budget_ns: lint): void = let
-  val deadline=mono_ns()+budget_ns
-  val below=visual_layout_wrap_range(f,r,d,width,mode,@{first=iadd(band.last,1),last=doc_nlines(d)},deadline)
-  val above=if mono_ns() < deadline then visual_layout_wrap_range(f,r,d,width,mode,@{first=0,last=isub(band.first,1)},deadline) else 0
+fun background_budget{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,band: VisualLineRange,clock: Clock,budget_ns: lint): void = let
+  val deadline=clock()+budget_ns
+  val budget=WrapUntil(clock,deadline)
+  val below=wrap_range_within(f,r,d,width,mode,@{first=iadd(band.last,1),last=doc_nlines(d)},budget)
+  val above=if clock() < deadline then wrap_range_within(f,r,d,width,mode,@{first=0,last=isub(band.first,1)},budget) else 0
+  val ()=wrap_budget_free(budget)
 in (* lines shaped: the budgeted background pass reports nothing, the next frame asks the pending count *) seen_int(iadd(below,above)) end
-implement visual_layout_background(f,r,d,width,mode,view,budget_ns) =
+implement visual_layout_background(f,r,d,width,mode,view,clock,budget_ns) =
   if ile(visual_layout_pending(d),0) orelse not(stored_matches(f,d,width,mode)) then ()
   else if visual_wrap_parallel_available() then background_parallel(f,d,view_band(d,view))
-  else background_budget(f,r,d,width,mode,view_band(d,view),budget_ns)
+  else background_budget(f,r,d,width,mode,view_band(d,view),clock,budget_ns)

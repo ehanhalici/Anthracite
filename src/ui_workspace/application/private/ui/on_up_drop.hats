@@ -147,10 +147,10 @@ fun on_sel_paste_bytes{c:nat}(a: !App, b: BufN(c)): void =
       fold@(a)
     end
 
-fun prepare_chrome(a: !App, f: !Font, r: !Rend): void =
+fun prepare_chrome(pf: !Ingress | a: !App, f: !Font, r: !Rend): void =
   case+ a of
   | @APP(s) => let
-      val () = load_font_if_needed(f, s)
+      val () = load_font_if_needed(pf | f, s)
       val () = ensure_chrome(f, r, s)
     in
       fold@(a)
@@ -180,8 +180,13 @@ fun is_press(ev: !Event): bool = case+ ev of
   | EvMotion(_) => false | EvWheel(_) => false | EvSelRequest(_) => false | EvPaste(_) => false
   | EvSelLost() => false | EvSignalExit() => false | EvRejected(_) => false
 
+(* The event's time: what it starts (a flash, a double click) is timed from here. *)
+fun app_event_now(pf: !Ingress | a: !App): void = case+ a of
+  | @APP(s) => let val () = s.now := ingress_now(pf | ) in fold@(a) end
+
 implement app_event(pf | a, p, f, r, ev, w, h) = let
-  val () = prepare_chrome(a, f, r)
+  val () = app_event_now(pf | a)
+  val () = prepare_chrome(pf | a, f, r)
   (* a key or a click dismisses the notice line (a refused note) before it is handled *)
   val () = if is_press(ev) then app_notice_clear(a) else ()
 in
@@ -245,9 +250,9 @@ in
   search_ok
 end
 
-fun selftest_img_resize(r: !Rend, root: string): int = let
+fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): int = let
   val f=font_open()
-  val _ = workspace_font_start(f)
+  val _ = workspace_font_start(pf | f)
   var doc: Doc = doc_open()
   val s = "![[anth-t.png|68x90]]\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))

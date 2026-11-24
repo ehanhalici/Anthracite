@@ -13,7 +13,6 @@ macdef IX_MATCH_SEARCH_TERMS_INITIAL_BYTES = 64
 
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
 staload "ui_workspace/common/ui_common.sats"

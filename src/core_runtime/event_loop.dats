@@ -17,7 +17,6 @@ staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/event_repaint.sats"
 staload "core_runtime/frame_trace.sats"
 staload "core_runtime/performance.sats"
-staload "os/fs.sats"
 
 fun damage(a: !App, ev: !Event): Repaint = let
   val k = ingress_event_kind(ev)
@@ -83,36 +82,37 @@ in
 end
 
 
-fun frame_present(p: !Plat, a: !App, f: !Font, r: !Rend): void = let
-  val started=mono_ns()
+(* trace: the switch ANTHRACITE_TRACE_FRAMES, read once when the loop starts. *)
+fun frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: bool): void = let
+  val started=ingress_now(pf | )
   val pf0 = performance_now_ns()
   var w: int = 0
   var h: int = 0
   val () = platform_dimensions(p, w, h)
   val () = rend_begin(r, w, h)
-  val () = app_draw(a, f, r, w, h)
+  val () = app_draw(pf | a, f, r, w, h)
   val () = rend_flush(r)
   val ps0 = performance_now_ns()
   val ()=plat_swap(p)
   val () = performance_phase_end(PERF_PHASE_PLAT_SWAP, ps0)
   val () = performance_phase_end(PERF_PHASE_FRAME_TOTAL, pf0)
 in
-  frame_trace(started)
+  frame_trace(trace, started, ingress_now(pf | ))
 end
 
-fun frame_draw_if_needed(p: !Plat,a: !App,f: !Font,r: !Rend,dirty: Repaint): void =
-  if app_work_pending(a) then frame_present(p,a,f,r)
-  else case+ dirty of | RepaintClean() => () | RepaintNeeded() => frame_present(p,a,f,r)
+fun frame_draw_if_needed(pf: !Ingress | p: !Plat,a: !App,f: !Font,r: !Rend,dirty: Repaint,trace: bool): void =
+  if app_work_pending(pf | a) then frame_present(pf | p,a,f,r,trace)
+  else case+ dirty of | RepaintClean() => () | RepaintNeeded() => frame_present(pf | p,a,f,r,trace)
 (* plat_wait: events ready (>= 0) or a failed poll (< 0); a failure is logged,
    the loop then simply re-checks the pending events on its next turn. *)
 fun wait_logged(p: !Plat, ms: int): void = let
   val ready = plat_wait(p, ms)
 in if ready < 0 then println!("event=plat_wait status=failed result=", ready) else () end
 
-fun frame_draw(p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool,dirty: Repaint): bool = let
-  val loaded2 = if not(loaded) then workspace_font_start(f) else loaded
-  val () = frame_draw_if_needed(p,a,f,r,dirty)
-  val () = wait_logged(p, if app_work_pending(a) then 0 else app_idle_wait(a))
+fun frame_draw(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool,dirty: Repaint,trace: bool): bool = let
+  val loaded2 = if not(loaded) then workspace_font_start(pf | f) else loaded
+  val () = frame_draw_if_needed(pf | p,a,f,r,dirty,trace)
+  val () = wait_logged(p, if app_work_pending(pf | a) then 0 else app_idle_wait(pf | a))
 in
   loaded2
 end
@@ -120,22 +120,24 @@ end
 (* The session loop runs until the window closes; it is the one place a frame
    budget would be wrong: 2^28 frames is days of input events (BUG-038). It is
    a tail call, so it compiles to a jump and uses no stack per frame. *)
-fun frame_loop(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool): void =
+fun frame_loop(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool, trace: bool): void =
   if is_off(plat_running(p)) then ()
   else let
     val dirty = drain(pf | p, a, f, r)
   in
     if is_off(plat_running(p)) then ()
-    else frame_loop(pf | p, a, f, r, frame_draw(p, a, f, r, loaded,dirty))
+    else frame_loop(pf | p, a, f, r, frame_draw(pf | p, a, f, r, loaded,dirty,trace), trace)
   end
 
-fun first_frame(p: !Plat,a: !App,f: !Font,r: !Rend): void = let
-  val ()=frame_present(p,a,f,r)
+fun first_frame(pf: !Ingress | p: !Plat,a: !App,f: !Font,r: !Rend,trace: bool): void = let
+  val ()=frame_present(pf | p,a,f,r,trace)
   val ()=println!("event=workspace_frame status=presented")
-in wait_logged(p,if app_work_pending(a) then 0 else app_idle_wait(a)) end
+in wait_logged(p,if app_work_pending(pf | a) then 0 else app_idle_wait(pf | a)) end
 
 implement event_loop_run(pf | p, a, f, r, loaded) = let val initial=drain(pf | p,a,f,r)
+  (* The frame trace switch is read once, here: an unset one is off. *)
+  val trace=ingress_env_switch(pf | "ANTHRACITE_TRACE_FRAMES",false,"trace_frames_off")
 in if is_off(plat_running(p)) then () else let
-  val ready=if loaded then loaded else workspace_font_start(f)
-  val ()=first_frame(p,a,f,r)
-in frame_loop(pf | p,a,f,r,ready) end end
+  val ready=if loaded then loaded else workspace_font_start(pf | f)
+  val ()=first_frame(pf | p,a,f,r,trace)
+in frame_loop(pf | p,a,f,r,ready,trace) end end

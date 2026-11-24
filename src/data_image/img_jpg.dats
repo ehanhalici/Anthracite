@@ -9,7 +9,6 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
 staload "core_render/render.sats"
 staload "data_image/img_common.sats"
 staload "data_image/img_jpg.sats"

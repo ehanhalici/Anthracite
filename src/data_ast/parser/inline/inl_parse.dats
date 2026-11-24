@@ -5,7 +5,6 @@
 
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/parser/inline/inl_parse.sats"

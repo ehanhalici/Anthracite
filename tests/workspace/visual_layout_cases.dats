@@ -555,6 +555,7 @@ fun remove_depth_chain{n:nat} .<n>. (left: int(n),root: !Buf,index: int,acc: Nat
   if left = 0 then acc else let val path=depth_path(root,index) val removed=fs_unlink(buf_cstr(path))
     val ()=buf_free(path)
   in remove_depth_chain(left-1,root,iadd(index,1),acc+test_miss(ieq(removed,0))) end
+#include "support/test_clock.hats"
 #include "workspace/embed_scheduler_cases.hats"
 #include "workspace/embed_navigation_cases.hats"
 #include "workspace/math_geometry_cases.hats"
@@ -683,7 +684,7 @@ staload "support/test_os_airlock.sats"
    asynchronously, so each step yields 200 us (bounded: 25 000 steps = 5 s). *)
 fun drain{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,view: VisualViewport,lh: int): Nat =
   if ile(visual_layout_pending(d),0) then 0 else if left = 0 then 1 else let
-    val ()=visual_layout_background(f,r,d,width,ViewRead,view,1L)
+    val ()=visual_layout_background(f,r,d,width,ViewRead,view,test_clock(),1L)
     val _=doc_layout_mode(d,lh,1,width)
     val _=pause_microseconds(200)
   in drain(left-1,f,r,d,width,view,lh) end

@@ -141,9 +141,22 @@ derlemede silinir) ister. Yetkiyi yalnızca kabuk tutar (`src/main.dats` açar;
 X11 olayı `ingress_next_event` içinde bir kez çözülür (`Event`: EvKey/EvText/EvButton/
 EvMotion/EvWheel/EvResize/EvPaste/...; aralık dışı alan `EvRejected`, döngü atar); UI
 ham olayı görmez, yalnız `core_platform/input.sats` tiplerini (KeyPress, Pointer, Spot,
-Mods, Btn) okur.
+Mods, Btn) okur. Ham olay okumaları (`plat_next`, `plat_reply`, `plat_read`) ham yüz
+`core_platform/x11_events.sats`'tadır; yalnız ingress içe alır.
+Süreç girdileri de kapıdan girer: argv bir kez `ingress_args` ile `RunMode`'a
+(RunNormal/RunSelfTest/RunFoldDump) ayrışır; ortam `ingress_env` ile `EnvRead`
+(EnvSet/EnvEmpty/EnvUnset) olarak okunur, anahtar ve yol değişkenleri
+(`ingress_env_switch`, `ingress_env_path`) kullanılamaz değerde `env.<ad>` reddi ve adlı
+yedek alır; izleme bayrakları kabukta bir kez okunup çekirdeğe tipli değer olarak iner.
+Saat `ingress_now` ile `Instant` (nat ns, `foundation/instant.sats`) olarak okunur;
+çekirdek saati okumaz: olayın/karenin `Instant`'ını alır, zaman bütçeli döngüleri
+(arka plan sarma, embed işi) ise kabuğun verdiği `Clock` zaman kaynağıyla ölçer. Tek
+örnek kilidi `InstanceLock` (sahip pid'i `Option_vt(Nat)`), fontconfig `FontPathRead`
+döner.
 Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_path.sats`,
-`core_platform/x11.sats`) içe alan ve henüz taşınmamış dosyalar
+`core_platform/x11.sats`, `core_platform/x11_events.sats`; ortam, argüman, saat, cwd,
+kilit ve fontconfig çağrıları `os/fs.sats`/`os/fs_buf.sats`'tadır) içe alan ve henüz
+taşınmamış dosyalar
 `tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür. Saf C dize/sayı yardımcıları (`c_strlen`, `c_strcmp`, `c_str_byte`,
 `c_str_ptr`, `n_i2d`, `n_d2i`, `n_cos`, `n_floor`) dış dünya değildir; `os/cstr.sats`
 yüzündedir ve M005 dışındadır.

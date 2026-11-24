@@ -96,11 +96,11 @@ end
 
 fun draw_flash_line{nD1,tD1:nat}(
   f: !Font, r: !Rend, d: !DocOf(nD1, tD1), oy: int, scroll: int, lh: int,
-  ox: int, colx: int, pw: int, ph: int, scratch: &Buf >> _
+  ox: int, colx: int, pw: int, ph: int, scratch: &Buf >> _, now: Instant
 ): void = let
   var f_st: int = 0
   var f_en: int = 0
-  val fl = doc_get_flash_span(d, mono_ns(), f_st, f_en)
+  val fl = doc_get_flash_span(d, now, f_st, f_en)
 in
   if ige(fl, 0) andalso ilt(fl, doc_nlines(d)) then let
     val fy = isub(iadd(oy, doc_line_y(d, fl)), scroll)
@@ -117,7 +117,7 @@ in
 end
 
 fun draw_doc_content{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ox: int, oy: int, pw: int, ph: int, scroll: int, lh: int, vault: !Buf, c: &Cache >> _, scratch: &Buf >> _, viewmode: ViewMode, colx: int, py: &int >> _, pa: &int >> _, pen_x: &int >> _, pen_line: &int >> _, hovy: int): void = let
-  val () = draw_flash_line(f, r, d, oy, scroll, lh, ox, colx, pw, ph, scratch)
+  val () = draw_flash_line(f, r, d, oy, scroll, lh, ox, colx, pw, ph, scratch, cache_frame_now(c))
 in
   if doc_nnodes(d) > 0 then let
     val start_i = first_vis_node(d, scroll)

@@ -24,6 +24,7 @@ macdef TAB_HIT_TEST_EMPTY_B_INITIAL_BYTES = 0
 
 
 staload "mem.sats"
+staload "foundation/instant.sats"
 staload "core_runtime/performance.sats"
 staload "airlock.sats"
 staload "flag.sats"

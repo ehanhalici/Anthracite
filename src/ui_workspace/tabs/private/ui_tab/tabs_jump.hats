@@ -1,7 +1,7 @@
-implement tabs_jump_span(ts, idx, line, col, mlen) = let
-  implement tab_at$work<>(doc, path, title, scroll) = if ige(line, 0) then doc_jump_loc(doc, line, col, mlen) else ()
+implement tabs_jump_span(ts, idx, line, col, mlen, now) = let
+  implement tab_at$work<>(doc, path, title, scroll) = if ige(line, 0) then doc_jump_loc(doc, line, col, mlen, now) else ()
 in tabs_at<>(ts, idx) end
-implement tabs_jump(ts, idx, line, col) = tabs_jump_span(ts, idx, line, col, 0)
+implement tabs_jump(ts, idx, line, col, now) = tabs_jump_span(ts, idx, line, col, 0, now)
 
 (* The walk ends at cell idx; a negative idx never matches and finds the default. *)
 fun tabs_find_doc_walk{n:nat} .<n>. (ts: !TabList(n), idx: int, q: !Buf, from: int, dir: int): [r:int | r >= ~1] int(r) =

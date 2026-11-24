@@ -6,6 +6,9 @@ macdef VISUAL_WRAP_BACKGROUND_BUDGET_NS = 6000000L
 macdef VISUAL_DEFER_MIN_BYTES = 4096
 macdef EMBED_ESTIMATED_LINES = 4
 macdef EMBED_FRAME_PADDING_PIXELS = 8
+(* A cache without a begun frame has no time source: its clock stays at 0, so no work
+   budget runs out on it (no budgeted work is scheduled without a frame: the scope is inactive). *)
+fun clock_stopped(): Instant = 0L
 fun work_scope_empty(): EmbedWorkScope =
   @{active=false,document=the_null_ptr,anchorLine= ~1,scroll=0,height=0,
     foreground=true,childDelta=0,band=EmbedWorkVisible()}
@@ -22,13 +25,13 @@ fun work_remove_at{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m)): 
   | @CEmbed(_,_,_,_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
   | @CSelection(_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
   | @CView(_,_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
-implement cache_work_begin(cache) = let
+implement cache_work_begin(cache,now,clock) = let
   val ()=work_remove_at(cache)
-  val state: EmbedWorkState= @{enabled=true,deadline=0L,pending=false,scope=work_scope_empty()}
+  val state: EmbedWorkState= @{enabled=true,deadline=0L,pending=false,scope=work_scope_empty(),now=now,clock=clock}
 in cache := CWork(state,EmbedPinsNil(),cache) end
 fun work_state{n:nat} .<n>. (cache: !CacheList(n)): EmbedWorkState =
   case+ cache of
-  | CNil() => @{enabled=false,deadline=0L,pending=false,scope=work_scope_empty()}
+  | CNil() => @{enabled=false,deadline=0L,pending=false,scope=work_scope_empty(),now=0L,clock=clock_stopped}
   | CWork(state,pins,rest) => state
   | CCons(p,t,w,h,rest) => work_state(rest)
   | CEmbed(p,s,d,w,h,rest) => work_state(rest)
@@ -52,10 +55,12 @@ fun work_mark_pending(cache: !Cache): void = let
   val ()=state.pending := true
 in work_update(cache,state) end
 implement cache_work_pending(cache) = let val state=work_state(cache) in state.pending end
+implement cache_frame_now(cache) = let val state=work_state(cache) in state.now end
+fun work_clock(cache: !Cache): Clock = let val state=work_state(cache) in state.clock end
 fun work_allow(cache: !Cache): bool = let
   var state: EmbedWorkState=work_state(cache)
 in if not(state.scope.active) orelse state.scope.foreground then true else let
-    val now=mono_ns()
+    val now=state.clock()
     val ()=if state.deadline = 0L then state.deadline := now+EMBED_BACKGROUND_BUDGET_NS else ()
     val allowed: bool=now < state.deadline
     val ()=if allowed then () else state.pending := true

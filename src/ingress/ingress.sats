@@ -16,6 +16,7 @@ staload "data_ast/document/doc.sats"
 staload "core_platform/input.sats"
 staload "core_platform/x11.sats"
 staload "core_platform/platform.sats"
+staload "foundation/instant.sats"
 
 (* Capability to touch the outside world. src/main.dats opens it exactly once (ATS023). *)
 absview Ingress
@@ -107,8 +108,9 @@ fun ingress_rmdir(pf: !Ingress | path: string): bool
    The configuration directory: $ANTHRACITE_CONFIG_DIR when it is set, otherwise
    $HOME/.config/anthracite (.config/anthracite under the working directory without
    HOME), made when it does not exist. dst becomes the path; false when a directory
-   cannot be made. The two environment variables are read here as raw strings until
-   phase 4 types the environment (ingress_env). *)
+   cannot be made. Both variables are read through ingress_env: an empty one is rejected
+   (logged) like a missing one, and a missing HOME is logged too (fallback
+   config_dir_working_directory). *)
 fun ingress_config_dir(pf: !Ingress | dst: &Buf >> Buf): bool
 (* A directory at path, made when it does not exist: false when it cannot be made. *)
 fun ingress_ensure_dir(pf: !Ingress | path: string): bool
@@ -165,3 +167,69 @@ fun ingress_key_of(code: int, ch: int, state: int, text: Buf, n: int): Event
    returns their count. A text with an escape byte, or an n beyond the capacity or
    negative, is rejected (logged) and yields 0. *)
 fun ingress_filter_text(b: &Buf >> _, n: int): [w:nat] int(w)
+
+(* ---- Process: arguments, environment, clock, lock, fontconfig (phase 4) ---
+
+   The command line is parsed once, the environment is read by name into a typed
+   EnvRead, the clock is read as an Instant, the single-instance lock and fontconfig
+   answer with typed values. A variable that is not set is an ordinary outcome (the
+   caller's named default, no log); a variable set to a value the caller cannot use is
+   rejected (ingress_reject) and the caller's named fallback is taken. *)
+
+(* How the process was started: a session (with the vault named by the first argument,
+   if any), the self test (--selftest), or a fold dump of one note (--fold-dump path). *)
+datavtype RunMode =
+  | RunNormal of (Option_vt(string))
+  | RunSelfTest of ()
+  | RunFoldDump of (string)
+fun ingress_args(pf: !Ingress | (*none*)): RunMode
+(* The parser behind ingress_args: count arguments (the program name included), the
+   first two after the program name ("" when absent). Contract tests call it directly. *)
+fun ingress_args_of(count: int, first: string, second: string): RunMode
+fun ingress_run_mode_free(m: RunMode): void
+
+(* One environment variable: set to a non-empty value, set but empty, or not set. *)
+datavtype EnvRead =
+  | {n:pos} EnvSet of (string(n))
+  | EnvEmpty of ()
+  | EnvUnset of ()
+fun ingress_env(pf: !Ingress | name: string): EnvRead
+(* A switch variable: "1" is on, "0" off, unset is unset_value; any other value (an empty
+   one included) is rejected as env.<name> (logged once here) and takes unset_value under
+   the name fallback. *)
+fun ingress_env_switch(pf: !Ingress | name: string, unset_value: bool, fallback: string): bool
+(* A path variable: its value when set, "" when unset (the caller's default). An empty
+   value is rejected as env.<name> (logged once here, fallback) and reads as unset. *)
+fun ingress_env_path(pf: !Ingress | name: string, fallback: string): string
+
+(* The monotonic clock. *)
+fun ingress_now(pf: !Ingress | (*none*)): Instant
+(* A time source for a core loop that keeps a time budget (foundation/instant.sats). *)
+fun ingress_clock(pf: !Ingress | (*none*)): Clock
+(* The resident memory of the process in KiB: 0 when the system does not report it. *)
+fun ingress_rss_kb(pf: !Ingress | (*none*)): [k:nat] int(k)
+(* Waits about this many microseconds (none for a negative count). *)
+fun ingress_pause(pf: !Ingress | microseconds: int): void
+(* Hands an external link to the desktop opener (xdg-open). *)
+fun ingress_open_url(pf: !Ingress | url: string): void
+(* The working directory as a terminated Buf, None when the system cannot state it. *)
+fun ingress_cwd(pf: !Ingress | (*none*)): Option_vt(Buf)
+
+(* The single-instance lock: held (its file descriptor, released exactly once), held by
+   another running instance (its pid when the lock file names one), or not available (the
+   lock file cannot be opened: the session runs without it). *)
+datavtype InstanceLock =
+  | LockHeld of (int)
+  | LockBusy of (Option_vt(Nat))
+  | LockUnavailable of ()
+fun ingress_instance_lock(pf: !Ingress | path: string): InstanceLock
+fun ingress_instance_release(pf: !Ingress | lock: InstanceLock): void
+
+(* fontconfig: a monospace system face (the last resort for the primary face), or a face
+   for Arabic text (the fallback face when none is loaded). The answer is the path of an
+   existing file, or none. *)
+datatype FontQuery = FontQueryMono | FontQueryArabic
+datavtype FontPathRead =
+  | FontPathFound of (Buf)
+  | FontPathNone of ()
+fun ingress_font_path(pf: !Ingress | q: FontQuery): FontPathRead

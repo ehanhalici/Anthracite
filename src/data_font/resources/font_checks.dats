@@ -158,7 +158,7 @@ implement font_selftest(r) = let
   val ink = glyph_ink65(f, r, g)
   (* Before any face loads a glyph is an empty cell (no bitmap fallback). *)
   val ok1 = (if ieq(g.bw, 0) andalso ieq(ink, 0) then 1 else 0) : int
-  val loaded = load_default(f)
+  val loaded = load_default(f, @{font="", primary=""})
   val gid = (if loaded then cmap_gid(f, 65) else 0) : int
   val inkA = glyph_ink65(f, r, g)
   val axA = g.ax

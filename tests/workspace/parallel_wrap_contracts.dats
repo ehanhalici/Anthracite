@@ -29,6 +29,8 @@ staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 staload "support/test_os_airlock.sats"
+#include "support/test_clock.hats"
+#include "support/test_font_start.hats"
 macdef WIDTH_PIXELS = 850
 macdef VIEW_PIXELS = 776
 macdef DRAIN_STEPS = 50000
@@ -63,7 +65,7 @@ fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD
 
 fun drain{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),view: VisualViewport,lh: int): Nat =
   if ile(visual_layout_pending(d),0) then 0 else if left = 0 then 1 else let
-    val ()=visual_layout_background(f,r,d,WIDTH_PIXELS,ViewRead,view,1000000L)
+    val ()=visual_layout_background(f,r,d,WIDTH_PIXELS,ViewRead,view,test_clock(),1000000L)
     val _=doc_layout_mode(d,lh,1,WIDTH_PIXELS)
     val _=pause_microseconds(DRAIN_PAUSE_MICROSECONDS)
   in drain(left-1,f,r,d,view,lh) end
@@ -123,7 +125,7 @@ implement main0() = if ine(c_argc(),3) then exit(2) else let
   val p=plat_open()
 in if not(plat_ok(p)) then let val ()=plat_close(p) in exit(77) end else let
   val r=rend_open() val f=font_open() val ()=font_set_px(f,18)
-  val native=workspace_font_start(f)
+  val native=test_font_start(f)
   val errors = (if native then checked(f,r) else 1): Nat
   val ()=font_free(f) val ()=rend_close(r) val ()=plat_close(p)
 in if igt(errors,0) then exit(1) else () end end

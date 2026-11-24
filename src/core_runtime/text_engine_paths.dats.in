@@ -17,5 +17,5 @@ implement workspace_symbol_font_path() =
   configured("ANTHRACITE_SYMBOL_FONT","@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.ttf")
 implement workspace_emoji_font_path() =
   configured("ANTHRACITE_EMOJI_FONT","@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/noto-emoji/NotoEmoji.ttf")
-implement workspace_primary_font_path() =
-  configured("ANTHRACITE_PRIMARY_FONT",configured("ANTHRACITE_FONT",embedded_font_default_ref()))
+implement workspace_primary_font_path(primary,font) =
+  if c_strlen(primary) > 0 then primary else if c_strlen(font) > 0 then font else embedded_font_default_ref()

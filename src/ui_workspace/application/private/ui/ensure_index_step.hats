@@ -1,5 +1,5 @@
 staload "data_font/text/font_text_draw.sats"
-fun ensure_index_step(s: &App_record >> _): void = search_job_step(s)
+fun ensure_index_step(pf: !Ingress | s: &App_record >> _): void = search_job_step(pf | s)
 
 fun draw_tab_drag_buf(f: !Font, r: !Rend, w: int, hx: int, hy: int, tbuf: !Buf): void = let
   val n = buf_len(tbuf)
@@ -57,11 +57,11 @@ fun draw_tab_drag_overlay(f: !Font, r: !Rend, s: &App_record, ox: int, pw: int, 
     draw_tab_drag_ghost(f, r, s, w)
   end else ()
 
-fun draw_panes(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
+fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void =
   case+ a of
   | @APP(s) => let
-      val () = ensure_index_step(s)
-      val () = load_font_if_needed(f, s)
+      val () = ensure_index_step(pf | s)
+      val () = load_font_if_needed(pf | f, s)
       val () = font_set_px(f, s.fontpx)
       val () = ensure_chrome(f, r, s)
       val () = if not(is_side_none(s.side)) then let
@@ -139,18 +139,20 @@ fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
       fold@(a)
     end
 
-implement app_draw(a, f, r, w, h) = let
+implement app_draw(pf | a, f, r, w, h) = let
   val t_draw = performance_now_ns()
   val ()=case+ a of | @APP(s) => let
     val ()= (s.last_w := w; s.last_h := h)
+    (* The frame's time: the flashes expire against it and the panes draw at it. *)
+    val ()=s.now := ingress_now(pf | )
     val ()=if s.flash_until_ns > 0L then
-      (if mono_ns() >= s.flash_until_ns then s.flash_until_ns := 0L else ()) else ()
+      (if s.now >= s.flash_until_ns then s.flash_until_ns := 0L else ()) else ()
     val ()=if s.tree_flash_until_ns > 0L then
-      (if mono_ns() >= s.tree_flash_until_ns then (s.tree_flash_until_ns := 0L; s.tree_flash_row := ~1) else ()) else ()
-    val ()=cache_work_begin(s.cache)
+      (if s.now >= s.tree_flash_until_ns then (s.tree_flash_until_ns := 0L; s.tree_flash_row := ~1) else ()) else ()
+    val ()=cache_work_begin(s.cache,s.now,ingress_clock(pf | ))
   in fold@(a) end
   val t_panes = performance_now_ns()
-  val () = draw_panes(f, r, a, w, h)
+  val () = draw_panes(pf | f, r, a, w, h)
   val () = performance_phase_end(PERF_PHASE_DRAW_PANES, t_panes)
   val ov = app_overlay_state(a)
   val t_side = performance_now_ns()
@@ -167,15 +169,15 @@ implement app_draw(a, f, r, w, h) = let
 in
   performance_phase_end(PERF_PHASE_APP_DRAW, t_draw)
 end
-implement app_work_pending(a) = case+ a of | @APP(s) => let
+implement app_work_pending(pf | a) = case+ a of | @APP(s) => let
   val pending=cache_work_pending(s.cache)
   val searching=is_side_search(s.side) andalso ieq(s.search_state,SEARCH_RUNNING)
-  val now = mono_ns()
+  val now = ingress_now(pf | )
   val expired: bool=if s.flash_until_ns > 0L then now >= s.flash_until_ns else false
   val tree_expired: bool=if s.tree_flash_until_ns > 0L then now >= s.tree_flash_until_ns else false
 in fold@(a); pending orelse searching orelse expired orelse tree_expired end
-implement app_idle_wait(a) = case+ a of | @APP(s) => let
-  val now = mono_ns()
+implement app_idle_wait(pf | a) = case+ a of | @APP(s) => let
+  val now = ingress_now(pf | )
   val d1 = search_flash_wait(now, s.flash_until_ns)
   val d2 = search_flash_wait(now, s.tree_flash_until_ns)
   val delay = if d1 = 0 orelse d2 = 0 then 0

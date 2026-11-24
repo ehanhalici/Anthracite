@@ -174,7 +174,7 @@ in if scope.active andalso scope.document = doc_identity(d) then prepare_schedul
     in prepare_layout_geometry(f,r,d,cache,lh,width,mode) end end
 implement prepare_document_layout(f,d,cache,r,vault,lh,width,mode) =
   if not(deferred_wrap(d,cache)) then prepare_document_layout_now(f,d,cache,r,vault,lh,width,mode) else let
-    val ()=visual_layout_background(f,r,d,width,mode,scope_viewport(cache),VISUAL_WRAP_BACKGROUND_BUDGET_NS)
+    val ()=visual_layout_background(f,r,d,width,mode,scope_viewport(cache),work_clock(cache),VISUAL_WRAP_BACKGROUND_BUDGET_NS)
     val height=prepare_document_layout_now(f,d,cache,r,vault,lh,width,mode)
     val ()=if igt(visual_layout_pending(d),0) then work_mark_pending(cache) else ()
   in height end

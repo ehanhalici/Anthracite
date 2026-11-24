@@ -5,12 +5,12 @@ fun math_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),n: int(n),i: 
   in matches andalso math_heights(d,n,i+1,lh) end
 fun math_geometry_case{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),mode: ViewMode,width: int): bool = let
   val root=buf_make(0) var cache: Cache=CNil() var scratch=buf_make(0)
-  val ()=cache_work_begin(cache) val ()=rend_begin(r,640,480)
+  val ()=cache_work_begin(cache,test_now(),test_clock()) val ()=rend_begin(r,640,480)
   val ()=draw_doc(f,r,d,0,36,width,400,0,font_line_h(f),root,cache,scratch,mode)
   val lh=font_document_line_height(f,font_line_h(f)) val version=doc_layout_version(d)
   val height=doc_layout_cache_height(d) val correct=math_heights(d,doc_node_count(d),0,lh)
   val ()=performance_enable(1) val ()=performance_reset()
-  val ()=cache_work_begin(cache) val ()=rend_begin(r,640,480)
+  val ()=cache_work_begin(cache,test_now(),test_clock()) val ()=rend_begin(r,640,480)
   val ()=draw_doc(f,r,d,0,36,width,400,0,font_line_h(f),root,cache,scratch,mode)
   val stable=ieq(version,doc_layout_version(d)) andalso ieq(height,doc_layout_cache_height(d))
     andalso performance_value(PERF_WRAP_BUILDS)=0ULL andalso performance_value(PERF_LAYOUT_BUILDS)=0ULL

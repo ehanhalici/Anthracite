@@ -85,6 +85,12 @@ class EveryRuleFires(unittest.TestCase):
         # yorumdaki kalıp kod alarmı üretmez (yalnızca PX43 ham metne bakar)
         self.assertNotIn("PX13", codes(DATS, "(* airlock_nat(x) *)\nval x = 1\n"))
 
+    def test_raw_x11_event_reads_are_a_raw_face(self):
+        # ingress Faz 4: plat_next/plat_reply/plat_read yalnız ingress'ten görülür
+        self.assertIn("PX44", codes(DATS, 'staload "core_platform/x11_events.sats"\n'))
+        self.assertNotIn("PX44", codes("src/ingress/ingress_event.dats", 'staload "core_platform/x11_events.sats"\n'))
+        self.assertNotIn("PX44", codes(DATS, 'staload "core_platform/platform.sats"\n'))
+
 
 class GateIsASubset(unittest.TestCase):
     """Kapının her kuralı izin listeleri boşaltılarak PX00 olarak geçer."""

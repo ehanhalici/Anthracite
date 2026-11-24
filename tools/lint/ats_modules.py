@@ -22,8 +22,9 @@ Rules:
         does not contain it (that bypasses the public face).
   M004  a test under tests/<area>/ may import private files only of the module
         that area tests (TEST_OWNERS); other test areas see public faces only.
-  M005  raw outside-world faces (RAW_FACES: file system, X11 events, env/argv,
-        clock) are imported only by src/ingress/ and by their owners (src/os/,
+  M005  raw outside-world faces (RAW_FACES: file system, X11 events, environment,
+        arguments, clock, working directory, instance lock, fontconfig) are imported
+        only by src/ingress/ and by their owners (src/os/,
         src/core_platform/). Every other importer must be listed, with the faces
         it imports, in tools/lint/ingress.toml [raw_face_importers]; the table
         only shrinks (`--freeze-ingress` prints the current one).
@@ -57,12 +58,17 @@ TEST_OWNERS = {
     "text": "src/data_text",
 }
 # Faces through which data from outside the process enters (or leaves) the program.
+# os/fs.sats also holds the process reads (mono_ns, rss_kb, c_getenv, c_getenv_opt, c_argc,
+# c_argv, c_cwd, fs_instance_lock/unlock, c_fc_font, c_fc_arabic_font); os/fs_buf.sats their
+# Buf forms (c_cwd_buf, c_fc_font_buf, c_fc_arabic_font_buf). core_platform/x11_events.sats
+# holds the raw event reads of a Plat (plat_next, plat_reply, plat_read).
 RAW_FACES = (
     "src/os/fs.sats",
     "src/os/fs_buf.sats",
     "src/os/file_stamp.sats",
     "src/os/vault_path.sats",
     "src/core_platform/x11.sats",
+    "src/core_platform/x11_events.sats",
 )
 # Owners of the raw faces and the ingress layer itself.
 RAW_FACE_OWNERS = ("src/os", "src/core_platform", "src/ingress")

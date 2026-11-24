@@ -5,7 +5,6 @@
 
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "ingress/ingress.sats"
 staload "core_platform/platform.sats"
@@ -90,7 +89,7 @@ in if ready < 0 then println!("event=plat_wait status=failed result=", ready) el
 fun clip_wait_steps {k:nat} .<k>. (pf: !Ingress | left: int(k), p: !Plat, data: &Buf >> _,
   matched: &int >> _, deadline: lint): ClipOutcome =
   if left = 0 then ClipTimedOut()
-  else if mono_ns() >= deadline then ClipTimedOut()
+  else if ingress_now(pf | ) >= deadline then ClipTimedOut()
   else if plat_pending(p) = 0 then let val () = clip_wait_logged(p, CLIP_WAIT_MS) in
     clip_wait_steps(pf | left - 1, p, data, matched, deadline) end
   else let
@@ -103,7 +102,7 @@ fun clip_attempt(pf: !Ingress | p: !Plat, data: &Buf >> _, matched: &int >> _): 
   val () = plat_own(p, false)
 in if not(plat_owns(p, false)) then ClipLost() else let
     val () = plat_paste(p, false)
-  in clip_wait_steps(pf | CLIP_WAIT_STEPS, p, data, matched, mono_ns() + CLIP_ATTEMPT_NS) end end
+  in clip_wait_steps(pf | CLIP_WAIT_STEPS, p, data, matched, ingress_now(pf | ) + CLIP_ATTEMPT_NS) end end
 
 fun clip_attempts{k:nat} .<k>. (pf: !Ingress | left: int(k), p: !Plat, data: &Buf >> _, matched: &int >> _): ClipOutcome = let
   val outcome = clip_attempt(pf | p, data, matched)

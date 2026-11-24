@@ -34,6 +34,15 @@ CASES = [
         "src/os/fs.sats": "fun fs_size(p: string): int\n",
         "tools/lint/ingress.toml": '[raw_face_importers]\n"src/data/d.dats" = ["src/os/fs.sats"]\n',
         "src/data/d.dats": "\n"}, 1, "M005"),
+    ("raw X11 event reads outside ingress are closed", {
+        "src/core_platform/x11_events.sats": "fun plat_next(p: !Plat, ev: &event? >> event): void\n",
+        "src/core_runtime/loop.dats": 'staload "core_platform/x11_events.sats"\n'}, 1, "M005"),
+    ("raw X11 event reads inside ingress are open", {
+        "src/core_platform/x11_events.sats": "fun plat_next(p: !Plat, ev: &event? >> event): void\n",
+        "src/ingress/ingress_event.dats": 'staload "core_platform/x11_events.sats"\n'}, 0, ""),
+    ("the platform face without the raw event reads is open", {
+        "src/core_platform/platform.sats": "fun plat_swap(p: !Plat): void\n",
+        "src/core_runtime/loop.dats": 'staload "core_platform/platform.sats"\n'}, 0, ""),
     ("ingress capability outside the shell is closed", {
         "src/ingress/ingress.sats": "absview Ingress\n",
         "src/data/d.dats": 'staload "ingress/ingress.sats"\n'}, 1, "M006"),

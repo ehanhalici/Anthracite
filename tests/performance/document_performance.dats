@@ -18,6 +18,8 @@ staload "data_ast/document/doc_layout_cache.sats"
 staload "data_ast/layout/layout_engine.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/render/ui_render.sats"
+#include "support/test_clock.hats"
+#include "support/test_font_start.hats"
 macdef VIEW_WIDTH_PIXELS = 1280
 macdef VIEW_HEIGHT_PIXELS = 800
 macdef FONT_SIZE_PIXELS = 18
@@ -106,7 +108,7 @@ fun scroll_at(s: int,k: int,maximum: int): int =
    so frame totals that are VSync-locked do not hide CPU cost. *)
 fun paint{nD1,tD1:nat}(f: !Font,r: !Rend,p: !Plat,d: !DocOf(nD1, tD1),vault: !Buf,cache: &Cache >> _,scratch: &Buf >> _,mode: ViewMode,scroll: int): @(lint,lint,lint) = let
   val t0=mono_ns()
-  val ()=cache_work_begin(cache)
+  val ()=cache_work_begin(cache,test_now(),test_clock())
   val ()=rend_begin(r,VIEW_WIDTH_PIXELS,VIEW_HEIGHT_PIXELS)
   val ()=draw_doc(f,r,d,0,UI_TOPBAR_HEIGHT,VIEW_WIDTH_PIXELS,
     view_height(),scroll,FONT_SIZE_PIXELS,vault,cache,scratch,mode)
@@ -207,7 +209,7 @@ in if not(plat_ok(p)) then let val ()=plat_close(p) in exit(1) end else let
   val r=rend_open()
   val f=font_open()
   val ()=font_set_px(f,FONT_SIZE_PIXELS)
-  val native=workspace_font_start(f)
+  val native=test_font_start(f)
   val ()=performance_enable(1)
   val edit=c_argc()>3 andalso c_strcmp(c_argv(3),"edit")=0
   val mode=if edit then ViewEdit else ViewRead

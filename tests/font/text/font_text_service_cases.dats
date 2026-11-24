@@ -7,6 +7,7 @@ staload "data_font/text/span/font_span_types.sats"
 staload "data_font/private/font_storage.sats"
 staload "font/text/font_text_abi_airlock.sats"
 staload "core_runtime/text_engine_startup.sats"
+#include "support/test_font_start.hats"
 staload "data_font/text/font_text_draw.sats"
 extern fun native_source_edit_cases(f: !Font): Nat = "ext#native_source_edit_cases"
 extern fun native_event_repaint_cases(): Nat = "ext#native_event_repaint_cases"
@@ -89,7 +90,7 @@ implement native_text_service_cases(r) = let val before=mem_live() val f=font_op
 in result end
 
 implement native_workspace_startup_case(r) = let val before=mem_live() val f=font_open()
-  val started=workspace_font_start(f) val b=bytes("Native")
+  val started=test_font_start(f) val b=bytes("Native")
   val width=font_width_buf(f,r,b,buf_len(b))
   val drawn=font_draw_buf(f,r,20,330,b,buf_len(b),0xFFFFFFFFu)
   val active=started andalso font_text_active(f) andalso igt(width,0) andalso ieq(drawn,width)

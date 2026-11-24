@@ -50,3 +50,22 @@ list(LENGTH bindings binding_count)
 if(NOT binding_count EQUAL 2)
   message(FATAL_ERROR "Expected 2 skipped keybindings, got ${binding_count}: ${output}")
 endif()
+# Phase 4: a set but unusable variable is rejected visibly, once, with its named fallback;
+# an unset one is not a rejection.
+foreach(entry ANTHRACITE_INGRESS_TEST_BAD:malformed:test_switch_default
+    ANTHRACITE_INGRESS_TEST_EMPTY:malformed:test_switch_default
+    ANTHRACITE_INGRESS_TEST_EMPTY:malformed:test_path_default)
+  string(REPLACE ":" ";" parts "${entry}")
+  list(GET parts 0 name)
+  list(GET parts 1 reason)
+  list(GET parts 2 fallback)
+  set(line "event=ingress kind=env.${name} status=rejected reason=${reason} fallback=${fallback}")
+  string(REGEX MATCHALL "${line}" found "${output}")
+  list(LENGTH found count)
+  if(NOT count EQUAL 1)
+    message(FATAL_ERROR "Expected one '${line}', got ${count}: ${output}")
+  endif()
+endforeach()
+if(output MATCHES "kind=env.ANTHRACITE_INGRESS_TEST_UNSET")
+  message(FATAL_ERROR "An unset variable was logged as a rejection: ${output}")
+endif()

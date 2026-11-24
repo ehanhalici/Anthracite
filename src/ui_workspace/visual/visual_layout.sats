@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/instant.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
@@ -18,6 +19,11 @@ typedef VisualLineInput = @{line=int,a=int,b=int,target=int,style=VisualRowStyle
 datavtype VisualShaped = {n:nat} VisualShaped of (Buf,Buf,VisualParagraphs,int(n))
 (* Lines shaped by one visual_wrap_lines call; first > last when count = 0. *)
 typedef VisualWrapped = @{count=[c:nat] int(c),first=int,last=int}
+(* How long a wrap may shape: without a limit, or until deadline on the clock the shell
+   handed down (a frame's background budget; foundation/instant.sats). At least one line is
+   shaped either way. *)
+datavtype WrapBudget = WrapUnbounded of () | WrapUntil of (Clock, lint)
+fun wrap_budget_free(b: WrapBudget): void
 (* Viewport in document coordinates: top = line_y(anchorLine) + offset (anchorLine < 0: top = offset). *)
 typedef VisualViewport = @{anchorLine=int,offset=int,height=int}
 (* Every line exact (embedded documents, callers without a viewport). *)
@@ -28,13 +34,14 @@ fun visual_layout_prepare{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),wid
 fun visual_layout_refresh{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1)): bool
 (* Visible-first: on a stale key, rebuild rows with placeholders only (no shaping). *)
 fun visual_layout_prepare_deferred{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): void
-(* Shapes pending lines in range until deadline (0L = no limit, at least one line
-   otherwise); marks the shaped lines dirty so the next layout is incremental. Returns lines shaped. *)
-fun visual_layout_wrap_range{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,deadline: lint): [n:nat] int(n)
+(* Shapes every pending line in range; marks the shaped lines dirty so the next layout is
+   incremental. Returns lines shaped. *)
+fun visual_layout_wrap_range{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange): [n:nat] int(n)
 (* Deferred rows, then layout + shape the viewport band until it is exact. Returns layout height. *)
 fun visual_layout_prepare_band{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,lh: int,view: VisualViewport): [h:nat] int(h)
-(* Shapes pending lines below, then above the viewport band within budget_ns. *)
-fun visual_layout_background{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,view: VisualViewport,budget_ns: lint): void
+(* Shapes pending lines below, then above the viewport band within budget_ns, measured on
+   clock (the shell's time source: the core does not read the clock itself). *)
+fun visual_layout_background{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,view: VisualViewport,clock: Clock,budget_ns: lint): void
 (* Lines still holding a placeholder row; 0 when no rows are stored. *)
 fun visual_layout_pending{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
 fun visual_layout_key{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): VisualKey
@@ -42,7 +49,7 @@ fun visual_projection_make{nD1,tD1:nat}(d: !DocOf(nD1, tD1),key: VisualKey): Vis
 fun visual_wrap_fill{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows): void
 (* exact=false: placeholder rows only (visual_layout_prepare_deferred). *)
 fun visual_wrap_build{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,exact: bool): void
-fun visual_wrap_lines{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,range: VisualLineRange,deadline: lint): VisualWrapped
+fun visual_wrap_lines{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,range: VisualLineRange,budget: !WrapBudget): VisualWrapped
 fun visual_wrap_line_input{nD1,tD1:nat}(d: !DocOf(nD1, tD1),rows: !VisualRows,line: int,cur: &int >> _): VisualLineInput
 (* Shapes one projected line held alone in `text` (offsets 0..length) without
    any document: appends its rows to `out` (offsets relative to the line,

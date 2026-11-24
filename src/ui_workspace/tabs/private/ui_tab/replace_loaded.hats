@@ -142,7 +142,7 @@ implement tabs_toggle_task(ts, idx, ni) = let
   implement tab_at$work<>(doc, path, title, scroll) = if ige(ni, 0) then doc_toggle_task(doc, ni) else ()
 in tabs_at<>(ts, idx) end
 
-fun doc_jump_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), target: int, col: int, mlen: int): void = let
+fun doc_jump_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), target: int, col: int, mlen: int, now: Instant): void = let
   val ls = doc_line_start(d, target)
   val finish=if ilt(iadd(target,1),doc_nlines(d)) then doc_line_start(d,iadd(target,1)) else doc_text_len(d)
   val room = isub(finish, ls)
@@ -154,17 +154,17 @@ in
     val () = doc_reveal(d, caret)
     val () = doc_set_caret_move(d, caret)
     val () = doc_request_jump(d,target)
-    val () = doc_set_flash_span(d,target,caret,mend,mono_ns()+UI_NAVIGATION_FLASH_NS)
+    val () = doc_set_flash_span(d,target,caret,mend,now+UI_NAVIGATION_FLASH_NS)
   in
   end
 end
 
-fun doc_jump_loc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, col: int, mlen: int): void = let
+fun doc_jump_loc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, col: int, mlen: int, now: Instant): void = let
   val nl = doc_nlines(d)
 in
   if ilt(line, 0) orelse ilt(col, 0) orelse ilt(mlen, 0) then
     println!("event=tab_jump status=rejected reason=negative_argument line=", line, " col=", col, " mlen=", mlen)
   else if ieq(nl, 0) then println!("event=tab_jump status=rejected reason=document_without_lines")
-  else doc_jump_at(d, imin(line, isub(nl, 1)), col, mlen)
+  else doc_jump_at(d, imin(line, isub(nl, 1)), col, mlen, now)
 end
 

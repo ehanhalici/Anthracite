@@ -16,7 +16,13 @@
      logged, the Escape key's own ESC is not text and not logged);
    - configuration (phase 3): a valid session.json keeps every value, each invalid field
      is rejected once (logged) and takes its named fallback session_fallback_<field>, a
-     missing session.json is session_missing(), a bad keybinding is skipped (logged). *)
+     missing session.json is session_missing(), a bad keybinding is skipped (logged);
+   - process (phase 4): the command line parses once into a RunMode (a session with or
+     without a vault argument, the self test, a fold dump); an environment variable reads as
+     EnvSet / EnvEmpty / EnvUnset; a switch or path variable that is set but unusable is
+     rejected (logged once) and takes its named fallback, an unset one its default without a
+     log; the clock never runs backwards; the instance lock is held once (a second take is
+     busy and names the owner's pid) and is unavailable without a lock file. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -35,6 +41,8 @@ staload "config/conf.sats"
 staload "core_runtime/config_io.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
+staload "foundation/instant.sats"
+staload "support/test_os_airlock.sats"
 
 fun path_in(dir: string, name: string): Buf = let
   var b = buf_make(256)
@@ -463,12 +471,115 @@ in test_miss(ieq(n, 2) andalso is_cmd(c, CMD_SAVE)) end
 fun config_cases(pf: !Ingress | dir: string): Nat =
   valid_session_case() + invalid_field_cases() + missing_session_case(pf | dir) + keybinding_case()
 
+(* ---- Phase 4: arguments, environment, clock, instance lock ---- *)
+
+fun normal_with(m: RunMode, want: string): bool = case+ m of
+  | ~RunNormal(v) => (case+ v of ~Some_vt(a) => c_strcmp(a, want) = 0 | ~None_vt() => false)
+  | ~RunSelfTest() => false
+  | ~RunFoldDump(_) => false
+fun normal_without(m: RunMode): bool = case+ m of
+  | ~RunNormal(v) => (case+ v of ~Some_vt(_) => false | ~None_vt() => true)
+  | ~RunSelfTest() => false
+  | ~RunFoldDump(_) => false
+fun self_test(m: RunMode): bool = case+ m of
+  | ~RunSelfTest() => true
+  | ~RunNormal(v) => let val () = (case+ v of ~Some_vt(_) => () | ~None_vt() => ()) in false end
+  | ~RunFoldDump(_) => false
+fun fold_dump(m: RunMode, want: string): bool = case+ m of
+  | ~RunFoldDump(path) => c_strcmp(path, want) = 0
+  | ~RunNormal(v) => let val () = (case+ v of ~Some_vt(_) => () | ~None_vt() => ()) in false end
+  | ~RunSelfTest() => false
+
+(* argv is parsed once: the first argument names the mode, a second one is the fold dump's
+   note; --fold-dump without a note is an ordinary (vault) argument, as before. *)
+fun args_cases(pf: !Ingress | dir: string): Nat = let
+  val none = test_miss(normal_without(ingress_args_of(1, "", "")))
+  val vault = test_miss(normal_with(ingress_args_of(2, "/vault", ""), "/vault"))
+  val extra = test_miss(normal_with(ingress_args_of(3, "/vault", "more"), "/vault"))
+  val st = test_miss(self_test(ingress_args_of(2, "--selftest", "")))
+  val st2 = test_miss(self_test(ingress_args_of(3, "--selftest", "more")))
+  val fd = test_miss(fold_dump(ingress_args_of(3, "--fold-dump", "/note.md"), "/note.md"))
+  val fd_alone = test_miss(normal_with(ingress_args_of(2, "--fold-dump", ""), "--fold-dump"))
+  (* this harness runs with one argument, the scratch directory *)
+  val own = test_miss(normal_with(ingress_args(pf | ), dir))
+in (none + vault + extra + st) + (st2 + fd + fd_alone + own) end
+
+fun env_set_value(pf: !Ingress | name: string, want: string): bool = case+ ingress_env(pf | name) of
+  | ~EnvSet(v) => c_strcmp(v, want) = 0 | ~EnvEmpty() => false | ~EnvUnset() => false
+fun env_is_empty(pf: !Ingress | name: string): bool = case+ ingress_env(pf | name) of
+  | ~EnvSet(_) => false | ~EnvEmpty() => true | ~EnvUnset() => false
+fun env_is_unset(pf: !Ingress | name: string): bool = case+ ingress_env(pf | name) of
+  | ~EnvSet(_) => false | ~EnvEmpty() => false | ~EnvUnset() => true
+
+fun env_cases(pf: !Ingress | ): Nat = let
+  val _ = set_env("ANTHRACITE_INGRESS_TEST_SET", "value", 1)
+  val _ = set_env("ANTHRACITE_INGRESS_TEST_EMPTY", "", 1)
+  val _ = set_env("ANTHRACITE_INGRESS_TEST_ON", "1", 1)
+  val _ = set_env("ANTHRACITE_INGRESS_TEST_OFF", "0", 1)
+  val _ = set_env("ANTHRACITE_INGRESS_TEST_BAD", "yes", 1)
+  val present = test_miss(env_set_value(pf | "ANTHRACITE_INGRESS_TEST_SET", "value"))
+  val empty = test_miss(env_is_empty(pf | "ANTHRACITE_INGRESS_TEST_EMPTY"))
+  val missing = test_miss(env_is_unset(pf | "ANTHRACITE_INGRESS_TEST_UNSET"))
+  val on = test_miss(ingress_env_switch(pf | "ANTHRACITE_INGRESS_TEST_ON", false, "test_switch_default"))
+  val off = test_miss(not(ingress_env_switch(pf | "ANTHRACITE_INGRESS_TEST_OFF", true, "test_switch_default")))
+  (* rejected (logged): a value that is neither 1 nor 0, and an empty one *)
+  val bad = test_miss(ingress_env_switch(pf | "ANTHRACITE_INGRESS_TEST_BAD", true, "test_switch_default"))
+  val bad_empty = test_miss(not(ingress_env_switch(pf | "ANTHRACITE_INGRESS_TEST_EMPTY", false, "test_switch_default")))
+  val unset_default = test_miss(ingress_env_switch(pf | "ANTHRACITE_INGRESS_TEST_UNSET", true, "test_switch_default"))
+  val path = test_miss(c_strcmp(ingress_env_path(pf | "ANTHRACITE_INGRESS_TEST_SET", "test_path_default"), "value") = 0)
+  (* rejected (logged): an empty path reads as unset *)
+  val path_empty = test_miss(ieq(c_strlen(ingress_env_path(pf | "ANTHRACITE_INGRESS_TEST_EMPTY", "test_path_default")), 0))
+  val path_unset = test_miss(ieq(c_strlen(ingress_env_path(pf | "ANTHRACITE_INGRESS_TEST_UNSET", "test_path_default")), 0))
+in (present + empty + missing + on) + (off + bad + bad_empty + unset_default) + (path + path_empty + path_unset) end
+
+(* The clock never runs backwards: ingress_now and the Clock handed to core loops agree. *)
+fun clock_steps{n:nat} .<n>. (pf: !Ingress | left: int(n), last: Instant, clock: Clock): bool =
+  if left = 0 then true else let
+    val now = ingress_now(pf | )
+    val read = clock()
+  in if now >= last andalso read >= now then clock_steps(pf | left - 1, read, clock) else false end
+fun clock_cases(pf: !Ingress | ): Nat = let
+  val first = ingress_now(pf | )
+  val steady = clock_steps(pf | 1000, first, ingress_clock(pf | ))
+  val () = ingress_pause(pf | 2000)
+  val later = ingress_now(pf | )
+in test_miss(steady) + test_miss(later > first) end
+
+fun lock_busy_pid(lock: !InstanceLock): bool = case+ lock of
+  | LockBusy(pid) => (case+ pid of Some_vt(n) => n > 0 | None_vt() => false)
+  | LockHeld(_) => false | LockUnavailable() => false
+fun lock_held(lock: !InstanceLock): bool = case+ lock of
+  | LockHeld(_) => true | LockBusy(_) => false | LockUnavailable() => false
+fun lock_unavailable(lock: !InstanceLock): bool = case+ lock of
+  | LockUnavailable() => true | LockHeld(_) => false | LockBusy(_) => false
+
+fun lock_cases(pf: !Ingress | dir: string): Nat = let
+  val path = path_in(dir, "instance.lock")
+  val first = ingress_instance_lock(pf | buf_cstr(path))
+  val second = ingress_instance_lock(pf | buf_cstr(path))
+  val held = test_miss(lock_held(first))
+  val busy = test_miss(lock_busy_pid(second))
+  val () = ingress_instance_release(pf | second)
+  val () = ingress_instance_release(pf | first)
+  val again = ingress_instance_lock(pf | buf_cstr(path))
+  val reheld = test_miss(lock_held(again))
+  val () = ingress_instance_release(pf | again)
+  val gone = ingress_unlink(pf | buf_cstr(path))
+  val () = buf_free(path)
+  val nowhere = ingress_instance_lock(pf | "/ingress-contracts/no-such-dir/instance.lock")
+  val unavailable = test_miss(lock_unavailable(nowhere))
+  val () = ingress_instance_release(pf | nowhere)
+in (held + busy + reheld) + (test_miss(gone) + unavailable) end
+
+fun process_cases(pf: !Ingress | dir: string): Nat =
+  args_cases(pf | dir) + env_cases(pf | ) + clock_cases(pf | ) + lock_cases(pf | dir)
+
 implement main0() = let
   val (pf | ()) = ingress_open()
   val before = mem_live()
   val errors = (if ine(c_argc(), 2) then 1 else let val dir = c_argv(1) in
     missing_cases(pf | dir) + valid_cases(pf | dir) + invalid_cases(pf | dir) + effect_cases(pf | dir)
-      + event_cases() + config_cases(pf | dir) end): Nat
+      + event_cases() + config_cases(pf | dir) + process_cases(pf | dir) end): Nat
   val leaks = test_miss(ieq(before, mem_live()))
   prval () = ingress_close(pf)
   val () = println!("event=ingress_contracts errors=", errors, " buf_errors=", leaks)

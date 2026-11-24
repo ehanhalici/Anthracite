@@ -2,7 +2,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "mem.sats"
 staload "core_platform/platform.sats"
@@ -12,16 +11,19 @@ staload "core_runtime/selftest.sats"
 staload "core_runtime/application.sats"
 staload "core_runtime/performance.sats"
 staload "data_ast/document/doc.sats"
+staload "foundation/instant.sats"
 staload "ingress/ingress.sats"
 
-macdef FIRST_ARGUMENT = 1
-macdef FOLD_PATH_ARGUMENT = 2
+(* How the session runs, from the arguments (ingress_args). The vault argument is the
+   first argument when one was given (VaultGiven: given is true). *)
+datatype Session = SessionNormal | SessionSelfTest
+typedef VaultArgument = @{given=bool, path=string}
 
-fun run_display(pf: !Ingress | p: Plat, started_at: lint): void = let
+fun run_display(pf: !Ingress | p: Plat, started_at: Instant, mode: Session, vault: VaultArgument): void = let
   val before = mem_live()
   val r = rend_open()
-  val selftest = c_argc() > FIRST_ARGUMENT andalso c_strcmp(c_argv(FIRST_ARGUMENT), "--selftest") = 0
-  val ok = if selftest then runtime_selftest(pf | p, r, started_at) else application_run(pf | p, r)
+  val selftest = (case+ mode of SessionSelfTest() => true | SessionNormal() => false): bool
+  val ok = if selftest then runtime_selftest(pf | p, r, started_at) else application_run(pf | p, r, vault.given, vault.path)
   val () = rend_close(r)
   val memory_ok = if selftest then runtime_selftest_memory_check(before) else 1
   val () = plat_close(p)
@@ -29,8 +31,8 @@ in
   if ieq(ok, 0) orelse ieq(memory_ok, 0) then exit(1) else ()
 end
 
-fun start_application(pf: !Ingress | ): void = let
-  val t0 = mono_ns()
+fun start_application(pf: !Ingress | mode: Session, vault: VaultArgument): void = let
+  val t0 = ingress_now(pf | )
   val p = plat_open()
 in
   if not(plat_ok(p)) then let
@@ -38,47 +40,58 @@ in
     val () = plat_close(p)
   in
     exit(1)
-  end else run_display(pf | p, t0)
+  end else run_display(pf | p, t0, mode, vault)
 end
 
-fun lock_dir_path(base: &Buf >> Buf, ok: bool): int =
-  if not(ok) then ~2
+fun lock_reported(lock: !InstanceLock, path: string): void = case+ lock of
+  | LockBusy(pid) => let
+      val owner = (case+ pid of Some_vt(n) => n | None_vt() => 0): int
+    in println!("event=single_instance status=blocked reason=already_running pid=", owner, " lock_path=", path) end
+  | LockHeld(_) => ()
+  | LockUnavailable() => ()
+
+fun lock_dir_path(pf: !Ingress | base: &Buf >> Buf, ok: bool): InstanceLock =
+  if not(ok) then LockUnavailable()
   else let
     val lock_suf = "/instance.lock"
     val () = buf_append(base, c_str_ptr(lock_suf), sz2i(string1_length(lock_suf)))
-    var owner_pid: int = 0
     val path = buf_cstr(base)
-    val fd = fs_instance_lock(path, owner_pid)
-    val () = if ieq(fd, ~1) then
-      println!("event=single_instance status=blocked reason=already_running pid=", owner_pid, " lock_path=", path)
-    else ()
+    val lock = ingress_instance_lock(pf | path)
+    val () = lock_reported(lock, path)
   in
-    fd
+    lock
   end
 
-fun acquire_instance_lock(pf: !Ingress | ): int = let
+fun acquire_instance_lock(pf: !Ingress | ): InstanceLock = let
   var base = buf_make(256)
   val ok = ingress_config_dir(pf | base)
-  val fd = lock_dir_path(base, ok)
+  val lock = lock_dir_path(pf | base, ok)
   val () = buf_free(base)
 in
-  fd
+  lock
 end
 
-fun is_selftest_arg(): bool =
-  c_argc() > FIRST_ARGUMENT andalso c_strcmp(c_argv(FIRST_ARGUMENT), "--selftest") = 0
+fun is_busy(lock: !InstanceLock): bool = case+ lock of
+  | LockBusy(_) => true | LockHeld(_) => false | LockUnavailable() => false
 
-fun run_with_instance_guard(pf: !Ingress | ): void = let
-  val selftest_isolated = is_selftest_arg() andalso ieq(c_strlen(c_getenv("ANTHRACITE_CONFIG_DIR")), 0)
-  val lock_fd = if selftest_isolated then ~3 else acquire_instance_lock(pf | )
-in
-  if ieq(lock_fd, ~1) then exit(1)
+(* A self test without its own configuration directory runs isolated: no lock. *)
+fun isolated_selftest(pf: !Ingress | mode: Session): bool = case+ mode of
+  | SessionNormal() => false
+  | SessionSelfTest() => (case+ ingress_env(pf | "ANTHRACITE_CONFIG_DIR") of
+    | ~EnvSet(_) => false | ~EnvEmpty() => true | ~EnvUnset() => true)
+
+fun run_with_instance_guard(pf: !Ingress | mode: Session, vault: VaultArgument): void =
+  if isolated_selftest(pf | mode) then start_application(pf | mode, vault)
   else let
-    val () = start_application(pf | )
+    val lock = acquire_instance_lock(pf | )
   in
-    fs_instance_unlock(lock_fd)
+    if is_busy(lock) then let val () = ingress_instance_release(pf | lock) in exit(1) end
+    else let
+      val () = start_application(pf | mode, vault)
+    in
+      ingress_instance_release(pf | lock)
+    end
   end
-end
 
 (* --fold-dump: the note comes through the door like every other note. *)
 fun run_fold_dump(pf: !Ingress | path: string): void =
@@ -89,13 +102,20 @@ fun run_fold_dump(pf: !Ingress | path: string): void =
       val () = ingress_reject("note", e, "fold_dump_skipped")
     in println! ("fold_dump: cannot open ", path) end
 
+fun run_mode(pf: !Ingress | mode: RunMode): void = case+ mode of
+  | ~RunFoldDump(path) => run_fold_dump(pf | path)
+  | ~RunSelfTest() => run_with_instance_guard(pf | SessionSelfTest(), @{given=false, path=""})
+  | ~RunNormal(vault) => (case+ vault of
+    | ~Some_vt(arg) => run_with_instance_guard(pf | SessionNormal(), @{given=true, path=arg})
+    | ~None_vt() => run_with_instance_guard(pf | SessionNormal(), @{given=false, path=""}))
+
 (* The process opens its one Ingress capability here and closes it on the way out;
-   readers of outside input receive it from here (src/ingress/ingress.sats). *)
+   readers of outside input receive it from here (src/ingress/ingress.sats). The
+   arguments are parsed once, here. *)
 implement main0() = let
   val (ingress | ()) = ingress_open()
   val () = performance_runtime_init()
-  val fold_dump = c_argc() > FOLD_PATH_ARGUMENT andalso c_strcmp(c_argv(FIRST_ARGUMENT), "--fold-dump") = 0
-  val () = if fold_dump then run_fold_dump(ingress | c_argv(FOLD_PATH_ARGUMENT)) else run_with_instance_guard(ingress | )
+  val () = run_mode(ingress | ingress_args(ingress | ))
   prval () = ingress_close(ingress)
 in
   ()

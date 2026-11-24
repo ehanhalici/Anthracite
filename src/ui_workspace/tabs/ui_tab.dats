@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 
 staload "mem.sats"
+staload "foundation/instant.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/fs.sats"

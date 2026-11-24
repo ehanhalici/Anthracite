@@ -11,19 +11,24 @@ macdef CLOSED_DOC_TEXT_LIMIT_BYTES = 16777216
 fun closed_stamp(path: !Buf): Option_vt(FileStamp) = file_stamp(buf_cstr(path))
 fun same_stamp(a: FileStamp, b: FileStamp): bool = file_stamp_equal(a, b)
 
-fun closed_disabled(): bool = let val v = c_getenv("ANTHRACITE_TAB_CACHE")
-in igt(c_strlen(v), 0) andalso ieq(c_str_byte(v, 0), CHAR_ZERO) end
+(* A store made with closed_docs_make(false) keeps nothing (the shell read
+   ANTHRACITE_TAB_CACHE=0 once, when the application opened). *)
+implement closed_docs_make(keep) = if keep then ClosedNone() else ClosedOff()
+fun closed_off(kept: !ClosedDocs): bool = case+ kept of
+  | ClosedOff() => true | ClosedNone() => false | ClosedKept(_, _, _, _, _) => false
 
 fun closed_docs_free_walk{n:nat} .<n>. (kept: ClosedDocList(n)): void =
   case+ kept of
   | ~ClosedNone() => ()
+  | ~ClosedOff() => ()
   | ~ClosedKept(path, stamp, bytes, doc, rest) => let
       val () = buf_free(path) val () = doc_free(doc) in closed_docs_free_walk(rest) end
 implement closed_docs_free(kept) = closed_docs_free_walk(kept)
 
 fun closed_count{n,a:nat} .<n>. (left: int(n), kept: !ClosedDocs, acc: int(a)): [c:nat] int(c) =
   if left = 0 then acc else case+ kept of
-  | ClosedNone() => acc | ClosedKept(path, stamp, bytes, doc, rest) => closed_count(left - 1, rest, acc + 1)
+  | ClosedNone() => acc | ClosedOff() => acc
+  | ClosedKept(path, stamp, bytes, doc, rest) => closed_count(left - 1, rest, acc + 1)
 implement closed_docs_count(kept) = closed_count(CLOSED_DOCS_WALK_FUEL, kept, 0)
 
 fun closed_drop_all(kept: ClosedDocs): ClosedDocs = let val () = closed_docs_free(kept) in ClosedNone() end
@@ -31,6 +36,7 @@ fun closed_drop_all(kept: ClosedDocs): ClosedDocs = let val () = closed_docs_fre
 fun closed_trim_at{n:nat} .<n>. (left: int(n), kept: &ClosedDocs >> _, count: int, used: int): void =
   if left = 0 then kept := closed_drop_all(kept) else case+ kept of
   | ClosedNone() => ()
+  | ClosedOff() => ()
   | @ClosedKept(path, stamp, bytes, doc, rest) =>
     if ige(count, CLOSED_DOCS_MAX_ENTRIES) orelse igt(iadd(used, bytes), CLOSED_DOCS_BUDGET_BYTES)
     then let prval () = fold@(kept) in kept := closed_drop_all(kept) end
@@ -40,6 +46,7 @@ fun closed_trim_at{n:nat} .<n>. (left: int(n), kept: &ClosedDocs >> _, count: in
 fun closed_take{n:nat} .<n>. (left: int(n), kept: &ClosedDocs >> _, path: !Buf, now: FileStamp): Option_vt(Doc) =
   if left = 0 then None_vt() else case+ kept of
   | ClosedNone() => None_vt()
+  | ClosedOff() => None_vt()
   | @ClosedKept(p, stamp, bytes, doc, rest) =>
     if buffer_equal_from(p, path, 0) then let
       val same = same_stamp(stamp, now)
@@ -48,7 +55,8 @@ fun closed_take{n:nat} .<n>. (left: int(n), kept: &ClosedDocs >> _, path: !Buf, 
       | ~ClosedKept(p2, _, _, found, tail) => let
           val () = buf_free(p2) val () = kept := tail
         in if same then Some_vt(found) else let val () = doc_free(found) in None_vt() end end
-      | ~ClosedNone() => let val () = kept := ClosedNone() in None_vt() end end
+      | ~ClosedNone() => let val () = kept := ClosedNone() in None_vt() end
+      | ~ClosedOff() => let val () = kept := ClosedOff() in None_vt() end end
     else let val result = closed_take(left - 1, rest, path, now) prval () = fold@(kept) in result end
 
 fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _): void =
@@ -64,7 +72,7 @@ fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _): void =
 (* Tab closing as in drop_head: save first; a failed save keeps the tab. *)
 fun drop_head_kept(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs, kept: &ClosedDocs >> _): Tabs =
   if save_ok(doc, path) then let
-    val () = if is_image_file(path) orelse closed_disabled() then doc_free(doc) else closed_keep(doc, path, kept)
+    val () = if is_image_file(path) orelse closed_off(kept) then doc_free(doc) else closed_keep(doc, path, kept)
     val () = buf_free(path) val () = buf_free(title)
     val () = seen_int(sc) (* the scroll offset of a closed tab is not kept with its document *)
   in rest end
@@ -87,7 +95,7 @@ fun kept_document(path: !Buf, kept: &ClosedDocs >> _): Option_vt(Doc) =
   | ~None_vt() => None_vt()
   | ~Some_vt(now) => closed_take(CLOSED_DOCS_WALK_FUEL, kept, path, now)
 implement tabs_open_kept(ts, path, kept) =
-  if is_image_file(path) orelse closed_disabled() then tabs_open(ts, path)
+  if is_image_file(path) orelse closed_off(kept) then tabs_open(ts, path)
   else case+ kept_document(path, kept) of
   | ~Some_vt(doc) => open_loaded(ts, doc, path)
   | ~None_vt() => tabs_open(ts, path)

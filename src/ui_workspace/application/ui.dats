@@ -46,7 +46,6 @@ macdef CLOSE_ACTIVE_TAB_BUFFER_INITIAL_BYTES = 4
 macdef CLOSE_ACTIVE_TAB_BUFFER_ALTERNATE_INITIAL_BYTES = 16
 macdef NEW_EMPTY_TAB_BUFFER_INITIAL_BYTES = 4
 macdef NEW_EMPTY_TAB_BUFFER_ALTERNATE_INITIAL_BYTES = 16
-macdef FILL_DIR_CWD_CWD_BUF_INITIAL_BYTES = 512
 macdef OPEN_ROW_CUR_INITIAL_BYTES = 8
 macdef FILL_NODE_PATH_REL_INITIAL_BYTES = 64
 macdef FILL_NODE_PATH_FULL_INITIAL_BYTES = 160
@@ -65,9 +64,9 @@ macdef MOVE_DRAGGED_FILE_FINAL_INITIAL_BYTES = 8
 
 
 staload "mem.sats"
+staload "foundation/instant.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
 staload "os/diag.sats"

@@ -409,39 +409,4 @@ in
   end else doc_free(dd)
 end
 
-fun step_one_file{n,i:nat | i < n}(fid: int(i), ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _): void = let
-  val poff = ix_file_get(ixf, fid, IX_F_PATHOFF)
-  val plen = ix_file_get(ixf, fid, IX_F_PATHLEN)
-  var path = buf_make(iadd(plen, 1))
-  val () = buffer_append_range(path, ixp, poff, iadd(poff, plen))
-  val ps = buffer_c_string(path)
-  val () = ix_index_file(ps, fid, ixs, ixp, ixb)
-  val () = buf_free(path)
-  val () = ix_file_set(ixf, fid, IX_F_STATE, 0)
-in
-end
 
-(* left = n - fid files remain; each step visits one. *)
-fun step_loop_left {n,k,i:nat | i + k <= n} .<k>. (left: int(k), fid: int(i), ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, start_ns: lint, budget_ns: lint): [r:nat | r <= 1] int(r) =
-  if left = 0 then 0
-  else let
-    val elapsed = mono_ns() - start_ns
-  in
-    if elapsed > budget_ns then 1
-    else let
-      val st = ix_file_get(ixf, fid, IX_F_STATE)
-      val () = if ieq(st, 1) then step_one_file(fid, ixf, ixs, ixp, ixb) else ()
-    in
-      step_loop_left(left - 1, fid + 1, ixf, ixs, ixp, ixb, start_ns, budget_ns)
-    end
-  end
-
-fun step_all_in{n:nat}(ixf: !IxFilesOf(n), ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _, budget_ns: lint): [r:nat | r <= 1] int(r) = let
-  val nfiles = ix_file_count(ixf)
-  val () = ix_bloom_ensure(ixb, nfiles)
-  val start_ns = mono_ns()
-in
-  step_loop_left(nfiles, 0, ixf, ixs, ixp, ixb, start_ns, budget_ns)
-end
-
-implement ix_step_all(vault, ixf, ixs, ixp, ixb, budget_ns) = step_all_in(ixf, ixs, ixp, ixb, budget_ns)

@@ -14,7 +14,14 @@ fun font_use_file(f: !Font, path: string): bool
 fun font_use_fallback_file(f: !Font, path: string): bool
 fun font_use_symbol_file(f: !Font, path: string): bool
 fun font_use_emoji_file(f: !Font, path: string): bool
-fun font_load_default(f: !Font): bool
+(* Where a default primary face may come from, as the shell read it (ANTHRACITE_FONT,
+   ANTHRACITE_PRIMARY_FONT): "" when the variable is not set. *)
+typedef FontDefaultSources = @{font=string, primary=string}
+(* The first face that loads: sources.font, sources.primary, the build's embedded default,
+   any other embedded face. false when none loads (the shell then asks fontconfig). *)
+fun font_load_default(f: !Font, sources: FontDefaultSources): bool
+(* A fallback face (Arabic) is loaded: the shell asks fontconfig for one when not. *)
+fun font_has_fallback(f: !Font): bool
 fun font_has_ttf(f: !Font): Toggle
 fun font_set_px(f: !Font, px: int): void
 (* The pixel size: never negative (font_set_px_val rejects a negative one). *)

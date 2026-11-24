@@ -14,10 +14,10 @@ in
   if loaded andalso ok then 1 else 0
 end
 
-fun selftest_live_preview_heading(r: !Rend): int = let
+fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
   val f = font_open()
-  val _ = workspace_font_start(f)
-  val loaded = font_load_default(f)
+  val _ = workspace_font_start(pf | f)
+  val loaded = font_load_default(f, @{font="", primary=""})
   val () = font_set_px(f, 20)
   val lh = font_line_h(f)
   var d: Doc = doc_open()
@@ -157,9 +157,9 @@ fun selftest_widgets_b(fnt: !Font, r: !Rend): void = let
 in
 end
 
-fun selftest_draw(r: !Rend, doc: Doc, cache0: Cache, vault: Buf, scratch0: Buf): int = let
+fun selftest_draw(pf: !Ingress | r: !Rend, doc: Doc, cache0: Cache, vault: Buf, scratch0: Buf): int = let
   val fnt = font_open()
-  val _ = workspace_font_start(fnt)
+  val _ = workspace_font_start(pf | fnt)
   val () = rend_begin(r, 800, 600)
   var cache: Cache = cache0
   var scratch = scratch0
@@ -342,10 +342,10 @@ in
   v_ok andalso s_ok andalso mode_ok andalso fit_ok andalso tab_ok andalso span_ok
 end
 
-fun selftest_ui_containment(r: !Rend): int = let
+fun selftest_ui_containment(pf: !Ingress | r: !Rend): int = let
   val fnt = font_open()
-  val _ = workspace_font_start(fnt)
-  val loaded = font_load_default(fnt)
+  val _ = workspace_font_start(pf | fnt)
+  val loaded = font_load_default(fnt, @{font="", primary=""})
   val ok12 = selftest_ui_containment_px(fnt, r, 12)
   val ok14 = selftest_ui_containment_px(fnt, r, 14)
   val ok18 = selftest_ui_containment_px(fnt, r, 18)
@@ -362,13 +362,13 @@ implement app_selftest(pf | r, root) = let
   val () = buffer_append_string(d1, root)
   val search_ok = if ieq(selftest_search(pf | d1),1) andalso ieq(ix_selftest(root),1)
     andalso ieq(selftest_search_ui(pf | r,root),1) then 1 else 0
-  val @(flow_ok, ih, doc, cache, vault, scratch) = selftest_flow(r, root)
-  val lp_ok = selftest_live_preview_heading(r)
-  val chrome_ok = selftest_tabs(d1)
-  val contain_ok = selftest_ui_containment(r)
+  val @(flow_ok, ih, doc, cache, vault, scratch) = selftest_flow(pf | r, root)
+  val lp_ok = selftest_live_preview_heading(pf | r)
+  val chrome_ok = selftest_tabs(pf | d1)
+  val contain_ok = selftest_ui_containment(pf | r)
   val files_ok = if ieq(selftest_files(pf | root),1) andalso editor_fsm_selftest()
     andalso ieq(selftest_embed_navigation(pf | root),1) andalso ieq(selftest_invalid_note(pf | root),1) then 1 else 0
-  val nav_ok = selftest_draw(r, doc, cache, vault, scratch)
+  val nav_ok = selftest_draw(pf | r, doc, cache, vault, scratch)
   val () = buf_free(d1)
 in
   selftest_report(toggle_of(ieq(search_ok, 1)), toggle_of(ieq(flow_ok, 1) andalso ieq(lp_ok, 1)), ih, toggle_of(ieq(chrome_ok, 1) andalso ieq(contain_ok, 1) andalso ieq(nav_ok, 1)), toggle_of(ieq(files_ok, 1)))

@@ -3,10 +3,12 @@ staload "data_font/resources/font.sats"
 (* The table holds 32768 slots of 13 words (52 bytes each): 1703936 bytes; the arena is 2 MiB.
    Both capacities are static, so a slot below 32768 and an arena range inside 2097152
    are proven by the type checker. *)
-datavtype FontTextMetrics = FontTextMetrics of (BufN(1703936),BufN(2097152),int)
+(* The last field: a miss is traced (event=metric_miss), as the shell read
+   ANTHRACITE_TRACE_METRIC_MISSES when it enabled the session. *)
+datavtype FontTextMetrics = FontTextMetrics of (BufN(1703936),BufN(2097152),int,bool)
 (* bucket is the hash reduced modulo 8192; its four ways are the slots 4*bucket .. 4*bucket+3. *)
 typedef FontTextMetricKey = @{length=int,px=int,primary=int,fallback=int,symbol=int,emoji=int,primaryGeneration=int,fallbackGeneration=int,symbolGeneration=int,emojiGeneration=int,bucket=natLt(8192)}
-fun font_text_metrics_make(): FontTextMetrics
+fun font_text_metrics_make(trace: bool): FontTextMetrics
 fun font_text_metrics_dispose(m: FontTextMetrics): void
 fun font_text_metrics_lookup(m: !FontTextMetrics,f: !Font,b: !Buf,n: int,px: int): Option_vt(int)
 fun font_text_metrics_insert(m: &FontTextMetrics >> FontTextMetrics,f: !Font,b: !Buf,n: int,px: int,value: int): void

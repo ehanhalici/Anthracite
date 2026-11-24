@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/instant.sats"
 staload "data_ast/document/doc.sats"
 staload "os/file_stamp.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
@@ -18,13 +19,17 @@ datavtype Pair = PAIR of (Tabs, Tabs)
    CLOSED_DOCS_MAX_ENTRIES documents and CLOSED_DOCS_BUDGET_BYTES (estimated). *)
 datavtype ClosedDocList(n:int) =
   | ClosedNone(0) of ()
+  (* A store that keeps nothing: closing frees the document, opening reads the file. *)
+  | ClosedOff(0) of ()
   | {n,dn,dt:nat} ClosedKept(n+1) of (Buf, FileStamp, int, DocOf(dn, dt), ClosedDocList(n))
 vtypedef ClosedDocs = [n:nat] ClosedDocList(n)
+fun closed_docs_make(keep: bool): ClosedDocs
 fun closed_docs_free(kept: ClosedDocs): void
 (* The number of kept documents (at most CLOSED_DOCS_MAX_ENTRIES). *)
 fun closed_docs_count(kept: !ClosedDocs): [c:nat] int(c)
 (* Same as tabs_drop / tabs_open, but closing keeps the document and opening
-   reuses a kept one. ANTHRACITE_TAB_CACHE=0 keeps nothing. *)
+   reuses a kept one. A store made with closed_docs_make(false) (the shell read
+   ANTHRACITE_TAB_CACHE=0) keeps nothing. *)
 fun tabs_drop_kept(ts: Tabs, i: int, kept: &ClosedDocs >> _): Tabs
 fun tabs_open_kept(ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs
 
@@ -67,8 +72,9 @@ fun tabs_save_all_physical(ts: !Tabs): void
 fun tabs_ensure_paths(ts: Tabs, vault: !Buf): Tabs
 fun tabs_flush_paths(ts: Tabs, vault: !Buf): Tabs
 fun touch_doc(d: &Doc >> Doc): void
-fun tabs_jump(ts: Tabs, idx: int, line: int, col: int): Tabs
-fun tabs_jump_span(ts: Tabs, idx: int, line: int, col: int, mlen: int): Tabs
+(* now: the time of the jump (the shell's clock reading); the jumped-to line flashes from it. *)
+fun tabs_jump(ts: Tabs, idx: int, line: int, col: int, now: Instant): Tabs
+fun tabs_jump_span(ts: Tabs, idx: int, line: int, col: int, mlen: int, now: Instant): Tabs
 (* The byte offset of the next match of q in tab idx, or ~1 when there is none (or no such tab). *)
 fun tabs_find_doc(ts: !Tabs, idx: int, q: !Buf, from: int, dir: int): [r:int | r >= ~1] int(r)
 fun tabs_select_range(ts: Tabs, idx: int, st: int, en: int): Tabs

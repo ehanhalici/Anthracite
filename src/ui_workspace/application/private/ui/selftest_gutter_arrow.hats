@@ -1,6 +1,6 @@
-fun selftest_gutter_arrow(r: !Rend): int = let
+fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): int = let
   val f = font_open()
-  val _ = workspace_font_start(f)
+  val _ = workspace_font_start(pf | f)
   val () = font_set_px(f, 16)
   val aw = font_arrow_w(f, r)
   val colx = editor_colx(f, r, 0, 800)
@@ -14,12 +14,12 @@ in
   ok
 end
 
-fun selftest_visual_wrap(r: !Rend): int = let
+fun selftest_visual_wrap(pf: !Ingress | r: !Rend): int = let
   var doc: Doc = doc_open()
   val s = "Intro [[folder/nested/sub/note.md|Very Long Alias Title Here]] outro\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
-  val _ = workspace_font_start(f)
+  val _ = workspace_font_start(pf | f)
   val () = font_set_px(f, 16)
   var cache: Cache = CNil()
   var vault = buf_make(8)
@@ -60,12 +60,12 @@ in
   if igt(n, 1) andalso iand(ast_style(doc, 1), STYLE_ERROR) != 0 then 1 else 0
 end
 
-fun selftest_ast_error_tolerance(r: !Rend): int = let
+fun selftest_ast_error_tolerance(pf: !Ingress | r: !Rend): int = let
   var doc: Doc = doc_open()
   val s = "```\ncode\n`inline [[wiki $$math [link](url\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
-  val _ = workspace_font_start(f)
+  val _ = workspace_font_start(pf | f)
   val () = font_set_px(f, 16)
   val rend_ok = selftest_error_render(f, r, doc)
   val err_ok = selftest_error_has_err(doc)
@@ -92,12 +92,12 @@ in
   ok
 end
 
-fun selftest_math_visualizer(r: !Rend): int = let
+fun selftest_math_visualizer(pf: !Ingress | r: !Rend): int = let
   var doc: Doc = doc_open()
   val s = "Math test\n\n$$ s = \\sqrt{ { \\Sigma (x_i - \\bar x)^2 } \\over n } $$\n\n$E = mc^2$ and $\\sqrt{a^2 + b^2}$\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
-  val _ = workspace_font_start(f)
+  val _ = workspace_font_start(pf | f)
   val () = font_set_px(f, 16)
   val rend_ok = selftest_math_render(f, r, doc)
   val () = font_free(f)
@@ -156,12 +156,12 @@ in
   if ieq(l1, 2) andalso ieq(l2, 3) andalso p_ok then 1 else 0
 end
 
-fun selftest_md_and_dblclick(r: !Rend): int = let
+fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): int = let
   var doc: Doc = doc_open()
   val s = "- madde\n* yildiz\n+ arti\n\\- kacis\n> alinti\n> [!NOTE] uyari\n`kod`\n| a | b |\n|---|---|\n"
   val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
   val f = font_open()
-  val _ = workspace_font_start(f)
+  val _ = workspace_font_start(pf | f)
   val () = font_set_px(f, 16)
   val rend_ok = selftest_error_render(f, r, doc)
   val () = doc_set_caret_move(doc, 0)
@@ -176,24 +176,24 @@ in
   if ieq(rend_ok, 1) andalso ieq(rend_raw_ok, 1) andalso dbl_ok then 1 else 0
 end
 
-fun selftest_flow_checks(r: !Rend, root: string): int = let
-  val rz_ok = selftest_img_resize(r, root)
+fun selftest_flow_checks(pf: !Ingress | r: !Rend, root: string): int = let
+  val rz_ok = selftest_img_resize(pf | r, root)
   val ext_ok = selftest_external_link()
   val pfx_ok = selftest_quote_prefix()
-  val ga_ok = selftest_gutter_arrow(r)
-  val vw_ok = selftest_visual_wrap(r)
-  val err_ok = selftest_ast_error_tolerance(r)
-  val math_ok = selftest_math_visualizer(r)
-  val md_ok = selftest_md_and_dblclick(r)
+  val ga_ok = selftest_gutter_arrow(pf | r)
+  val vw_ok = selftest_visual_wrap(pf | r)
+  val err_ok = selftest_ast_error_tolerance(pf | r)
+  val math_ok = selftest_math_visualizer(pf | r)
+  val md_ok = selftest_md_and_dblclick(pf | r)
   val drag_ok = selftest_tab_drag_split_reorder()
 in
   if ieq(rz_ok, 1) andalso ieq(ext_ok, 1) andalso ieq(pfx_ok, 1) andalso ieq(ga_ok, 1)
      andalso ieq(vw_ok, 1) andalso ieq(err_ok, 1) andalso ieq(math_ok, 1) andalso ieq(md_ok, 1) andalso ieq(drag_ok, 1) then 1 else 0
 end
 
-fun selftest_flow(r: !Rend, root: string): @(int, int, Doc, Cache, Buf, Buf) = let
+fun selftest_flow(pf: !Ingress | r: !Rend, root: string): @(int, int, Doc, Cache, Buf, Buf) = let
   val f=font_open()
-  val _ = workspace_font_start(f)
+  val _ = workspace_font_start(pf | f)
   var doc: Doc = doc_open()
   val () = doc_insert(doc, c_str_ptr("hello\n\n![](anth-t.png)\n\nworld\n"), c_strlen("hello\n\n![](anth-t.png)\n\nworld\n"))
   var cache: Cache = CNil()
@@ -204,7 +204,7 @@ fun selftest_flow(r: !Rend, root: string): @(int, int, Doc, Cache, Buf, Buf) = l
   val ()=font_free(f)
   val ii = find_img(doc, 0)
   val @(iy, ih) = node_y_height(doc, ii)
-  val checks = selftest_flow_checks(r, root)
+  val checks = selftest_flow_checks(pf | r, root)
   val flow_ok = if ige(ii, 0) andalso igt(ih, 8) andalso ige(height, iadd(iy, ih)) andalso ieq(checks, 1) then 1 else 0
 in
   @(flow_ok, ih, doc, cache, vault, scratch)
@@ -221,7 +221,7 @@ fun selftest_pane_search(): bool = let
   val ()=buf_free(panes)
 in ieq(first,1) andalso ieq(last,1) end
 
-fun selftest_tabs(d1: !Buf): int = let
+fun selftest_tabs(pf: !Ingress | d1: !Buf): int = let
   var docA: Doc = doc_open()
   val () = doc_insert(docA, c_str_ptr("[[b]]\n"), 6)
   val () = doc_set_caret_move(docA, 2)
@@ -234,9 +234,9 @@ fun selftest_tabs(d1: !Buf): int = let
   val tsC = tabs_drop(tsB, 1)
   val n1 = tabs_len(tsC)
   var kept: ClosedDocs = ClosedNone()
-  val tsD = wiki_open(tsC, 0, d1, 0, kept)
+  val tsD = wiki_open(pf | tsC, 0, d1, 0, kept)
   val nw = tabs_len(tsD)
-  val tsE = wiki_open(tsD, 0, d1, 0, kept)
+  val tsE = wiki_open(pf | tsD, 0, d1, 0, kept)
   val () = closed_docs_free(kept)
   val nw2 = tabs_len(tsE)
   val dedup_ok = (if ieq(nw2, 2) then 1 else 0)

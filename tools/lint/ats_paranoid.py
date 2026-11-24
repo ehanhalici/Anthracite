@@ -294,7 +294,7 @@ C_FILE_RISK = re.compile(r"\b(?:for|while|do|goto)\b|\b(?:malloc|calloc|realloc|
 
 
 RAW_FACES = ("os/fs.sats", "os/fs_buf.sats", "os/file_stamp.sats", "os/vault_path.sats",
-             "core_platform/x11.sats")
+             "core_platform/x11.sats", "core_platform/x11_events.sats")
 try:
     INGRESS_TABLE = tomllib.loads((ROOT / "tools/lint/ingress.toml").read_text()).get("raw_face_importers", {})
 except FileNotFoundError:

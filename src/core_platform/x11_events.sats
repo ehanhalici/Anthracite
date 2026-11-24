@@ -1,0 +1,11 @@
+staload "core_platform/x11.sats"
+staload "core_platform/platform.sats"
+
+(* The raw X11 event reads of a Plat. A raw outside-world face (tools/lint/ats_modules.py
+   RAW_FACES, M005): only src/ingress imports it, where ingress_next_event decodes each event
+   once into a typed Event; the rest of the program never sees a raw event. Implemented in
+   core_platform/platform.dats. *)
+fun plat_next(p: !Plat, ev: &event? >> event): void
+fun plat_reply(p: !Plat, ev: &event, data: ptr, n: int): void
+(* The bytes of the selection property copied into dst: at most cap, 0 when none. *)
+fun plat_read{c:nat}(p: !Plat, ev: &event, dst: ptr, cap: int(c)): [n:nat | n <= c] int(n)

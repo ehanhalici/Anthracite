@@ -551,7 +551,7 @@ fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
   if ige(src_row, 0) then let
     val () = s.sel := src_row
     val () = s.tree_flash_row := src_row
-    val () = s.tree_flash_until_ns := mono_ns() + 1000000000L
+    val () = s.tree_flash_until_ns := s.now + 1000000000L
     val vi = tree_view_index_of_source(s, src_row)
   in
     (* clamp: a revealed row within two rows of the tree top scrolls to 0 *)

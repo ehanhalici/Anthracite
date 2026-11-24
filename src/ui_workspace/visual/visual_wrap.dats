@@ -7,9 +7,9 @@ macdef VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES = 256
 macdef SHAPE_UNITS_PER_PIXEL = 64
 
 staload "airlock.sats"
-staload "os/fs.sats"
 staload "os/diag.sats"
 staload "mem.sats"
+staload "foundation/instant.sats"
 staload "core_runtime/performance.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
@@ -335,8 +335,11 @@ fun copy_line(rows: &VisualRows >> VisualRows,old_lines: &Buf >> _,old_data: !Bu
   val ()=buf_copy_range(data,imul(n,row_bytes),old_data,imul(first,row_bytes),imul(count,row_bytes))
 in rows := VisualRows(t,m,l,data,iadd(n,count),k,plans) end
 
-fun within_budget(deadline: lint,wrapped: int): bool =
-  ieq(wrapped,0) orelse deadline = 0L orelse mono_ns() < deadline
+implement wrap_budget_free(b) = case+ b of ~WrapUnbounded() => () | ~WrapUntil(_, _) => ()
+(* The first line is always shaped; the next ones while the shell's clock is before the deadline. *)
+fun within_budget(budget: !WrapBudget,wrapped: int): bool = case+ budget of
+  | WrapUnbounded() => true
+  | WrapUntil(clock, deadline) => ieq(wrapped,0) orelse clock() < deadline
 
 (* Whether the old rows hold a placeholder for the line; a line outside the old tables is
    reported and not chosen (it is copied, never shaped). *)
@@ -363,15 +366,15 @@ fun splice_line{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &Visual
   else let val ()=copy_line(rows,old_lines,old_data,line) in true end
 (* full: the row table filled up; the lines left are copied, never shaped. *)
 fun splice{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,
-  old_lines: &Buf >> _,old_data: &Buf >> _,old_n: int,line: int,range: VisualLineRange,deadline: lint,
+  old_lines: &Buf >> _,old_data: &Buf >> _,old_n: int,line: int,range: VisualLineRange,budget: !WrapBudget,
   cur: &int >> _,scratch: &Buf >> _,wrapped: VisualWrapped,full: bool): VisualWrapped =
   if left = 0 then let val ()=close_lines(rows,line) in wrapped end else let
     val chosen=not(full) andalso ige(line,range.first) andalso ile(line,range.last)
-      andalso old_line_pending(old_lines,old_data,old_n,line) andalso within_budget(deadline,wrapped.count)
+      andalso old_line_pending(old_lines,old_data,old_n,line) andalso within_budget(budget,wrapped.count)
     val stored=splice_line(f,r,d,rows,old_lines,old_data,line,chosen,cur,scratch,wrapped)
     val ()=if stored then () else rows_full()
     val next: VisualWrapped=if chosen then one_more(wrapped,line) else wrapped
-  in splice(left-1,f,r,d,rows,old_lines,old_data,old_n,iadd(line,1),range,deadline,cur,scratch,next,full orelse not(stored)) end
+  in splice(left-1,f,r,d,rows,old_lines,old_data,old_n,iadd(line,1),range,budget,cur,scratch,next,full orelse not(stored)) end
 
 (* A line outside the tables stops the scan: it reports the event and answers "no pending line". *)
 fun has_pending_in{n:nat} .<n>. (left: int(n),rows: !VisualRows,line: int): bool =
@@ -387,7 +390,7 @@ fun has_pending_in{n:nat} .<n>. (left: int(n),rows: !VisualRows,line: int): bool
 (* A span of 0 or fewer lines has none pending. *)
 fun span_pending{s:int}(span: int(s),rows: !VisualRows,first: int): bool =
   if span >= 0 then has_pending_in(span,rows,first) else false
-implement visual_wrap_lines(f,r,d,rows,range,deadline) = let
+implement visual_wrap_lines(f,r,d,rows,range,budget) = let
   val nlines=doc_nlines(d)
   val first=range.first val last=imin(isub(nlines,1),range.last)
   val nothing=no_lines()
@@ -404,7 +407,7 @@ in if negative orelse ile(visual_rows_pending(rows),0) orelse igt(first,last)
   var scratch = buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
   var cur: int = 0
   val bounded: VisualLineRange= @{first=first,last=last}
-  val wrapped=splice(nlines,f,r,d,target,old_lines,old_data,n,0,bounded,deadline,cur,scratch,nothing,false)
+  val wrapped=splice(nlines,f,r,d,target,old_lines,old_data,n,0,bounded,budget,cur,scratch,nothing,false)
   val ()=visual_rows_set_pending(target,isub(before,wrapped.count))
   val ()=buf_free(scratch) val ()=buf_free(old_lines) val ()=buf_free(old_data)
   val ()=rows := target

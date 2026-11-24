@@ -35,7 +35,7 @@ in case+ key of | ~None_vt() => false | ~Some_vt(k) => let
   val caret_line=doc_line_of(d,doc_caret(d))
   val near: VisualLineRange= @{first=isub(caret_line,NAVIGATION_WRAP_LINES),last=iadd(caret_line,NAVIGATION_WRAP_LINES)}
   (* lines shaped: the move only needs the rows to exist, not how many were shaped *)
-  val ()=seen_int(visual_layout_wrap_range(f,r,d,k.width,mode,near,0L))
+  val ()=seen_int(visual_layout_wrap_range(f,r,d,k.width,mode,near))
   val height=doc_layout_mode(d,lh,if is_view_read(mode) then 1 else 0,iadd(k.width,80))
 in true end end
 fun move{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),m: VerticalEdit,scratch: &Buf >> _): void = let

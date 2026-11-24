@@ -506,7 +506,7 @@ in
     val () = ui_cell(f, r, 6, row_y, isub(sidew, 12), row_h, depth,
       toggle_of(is_dir_mark(mark, DirYes)), toggle_of(tree_row_is_open(s, source)),
       icon, buffer_c_string(s.scratch), "", toggle_of(is_sel), toggle_of(is_hov))
-    val flashing = ieq(source, s.tree_flash_row) andalso s.tree_flash_until_ns > 0L andalso mono_ns() < s.tree_flash_until_ns
+    val flashing = ieq(source, s.tree_flash_row) andalso s.tree_flash_until_ns > 0L andalso s.now < s.tree_flash_until_ns
     val () = if flashing then
       rend_rect(r, 6, iadd(row_y, 1), isub(sidew, 12), imax(1, isub(row_h, 2)), col_row_flash())
     else ()
