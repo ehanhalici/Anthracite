@@ -131,7 +131,7 @@ in
     var cur = buf_make(256)
     val () = row_path(s.tree, s.tmeta, row, cur)
     val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
-    val ts1 = tab_keep_one(tabs_discard_matching(ts0, cur, is_d), On)
+    val ts1 = tab_keep_one(ingress_clock(pf | ), tabs_discard_matching(ts0, cur, is_d), On)
     val n = tabs_len(ts1)
     val () = if ilt(s.active, 0) orelse ige(s.active, n) then s.active := 0 else ()
     val () = if ilt(s.righti, 0) orelse ige(s.righti, n) then s.righti := 0 else ()

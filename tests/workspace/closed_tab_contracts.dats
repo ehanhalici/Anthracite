@@ -26,11 +26,11 @@ staload "ingress/ingress.sats"
    tab_effects.hats runs them): each request answered through the door. *)
 fun open_run{s:nat} .<s>. (pf: !Ingress | ts: Tabs, path: Buf, step: TabOpen(s), kept: &ClosedDocs >> _): Tabs =
   case+ step of
-  | ~TabOpenCheck(n) => (case+ tabs_open_checked(ts, ~1, path, closed_docs_on(kept), ingress_answer(pf | n)) of
+  | ~TabOpenCheck(n) => (case+ tabs_open_checked(ingress_clock(pf | ), ts, ~1, path, closed_docs_on(kept), ingress_answer(pf | n)) of
     | ~TabOpenedDone(ts2) => ts2 | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, p2, next, kept))
   | ~TabOpenKept(n) => (case+ tabs_open_kept_stamped(ts, path, kept, ingress_answer(pf | n)) of
     | ~TabOpenedDone(ts2) => ts2 | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, p2, next, kept))
-  | ~TabOpenNote(n) => tabs_open_note(ts, ~1, path, ingress_answer(pf | n))
+  | ~TabOpenNote(n) => tabs_open_note(ingress_clock(pf | ), ts, ~1, path, ingress_answer(pf | n))
 fun tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs = let
   val step = tab_open_plan(path, closed_docs_on(kept)) in open_run(pf | ts, path, step, kept) end
 fun save_run(pf: !Ingress | ts: !Tabs, i: int, step: TabSave): @(bool, bool) =

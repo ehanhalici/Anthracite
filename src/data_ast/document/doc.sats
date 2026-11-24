@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "effect/need.sats"
 staload "flag.sats"
 staload "foundation/int_kinds.sats"
+staload "foundation/instant.sats"
 
 (* The document owner, indexed by its node count n and its text length t. A
    function that cannot change them borrows it (d: !Doc, or !DocOf(n, t) when
@@ -124,6 +125,10 @@ fun doc_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_clear_nodes{n,t:nat}(d: &DocOf(n, t) >> DocOf(0, t)): void
 
 fun doc_open(): Doc
+(* The time source the shell gave this document for timing its reparses; a document the
+   shell has not given one (tests, tools) reads 0 and its reparses are not timed. *)
+fun doc_set_clock{n,t:nat}(d: !DocOf(n, t), clock: Clock): void
+fun doc_clock{n,t:nat}(d: !DocOf(n, t)): Clock
 (* Comparison-only token; never dereference it. Text edits invalidate it. *)
 fun doc_identity{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ptr
 fun doc_request_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1),line: int): void

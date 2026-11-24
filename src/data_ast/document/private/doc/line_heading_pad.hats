@@ -22,7 +22,7 @@ fun reparse(d: &Doc >> Doc, at: int, oldlen: int): void = let
   val ins_bytes = (if igt(delta, 0) then delta else 0)
   val () = lines_apply_edit(d, at, del_bytes, ins_bytes)
   val () = folds_apply_edit(d, at, del_bytes, ins_bytes)
-  val () = ast_reparse_v2(d, at, del_bytes, ins_bytes)
+  val () = ast_reparse_v2(doc_clock(d), d, at, del_bytes, ins_bytes)
 in
   fold_apply(d)
 end

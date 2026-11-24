@@ -173,8 +173,8 @@ fun step_back_top{n,t:nat}(d: !DocOf(n, t), p_top: &int >> _, c_top: &int >> _):
       if ige(cc, 0) then (p_top := pp; c_top := cc) else ()
     end
 
-implement ast_reparse_v2(d, at, oldlen, newlen) = let
-  val t0 = performance_now_ns()
+implement ast_reparse_v2(clock, d, at, oldlen, newlen) = let
+  val t0 = performance_mark(clock)
   val is_md = doc_is_md(d)
   val () =
     if is_off(is_md) then (doc_clear_nodes(d); doc_set_span(d, 0))
@@ -199,5 +199,5 @@ implement ast_reparse_v2(d, at, oldlen, newlen) = let
       end
     end
 in
-  performance_phase_end(PERF_PHASE_AST_REPARSE, t0)
+  performance_mark_end(clock, PERF_PHASE_AST_REPARSE, t0)
 end

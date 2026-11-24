@@ -10,7 +10,7 @@ in case+ cached of
   | ~None_vt() => (case+ memo_take_note(c,shown) of
     | ~None_vt() => @(doc_open(),false)
     | ~Some_vt(note) => let val ()=performance_note(PERF_EMBED_MISSES,1)
-        var child: Doc = doc_open() val loaded=embedded_doc_load(child,path,level,note)
+        var child: Doc = doc_open() val ()=doc_set_clock(child,work_clock(c)) val loaded=embedded_doc_load(child,path,level,note)
         val ()=if loaded then cache_view_begin(c,shown,mtime) else ()
       in @(child,loaded) end)
 end end
