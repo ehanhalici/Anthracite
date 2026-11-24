@@ -48,9 +48,9 @@ implement ot_lookup_span(b,info,index) = let
   val () = buf_unindex_borrow(b)
 in r end
 
-fun lookup_unbound(): int = let
+fun lookup_unbound(): natLte(65535) = let
   val ()=println!("event=ot_lookup status=rejected reason=lookup_outside_image") in 0 end
-fun count_bound {n:nat} (b: !BufN(n),s0: OtSpan,useMarkSet: bool): @(int,int) = let
+fun count_bound {n:nat} (b: !BufN(n),s0: OtSpan,useMarkSet: bool): @(natLte(65535),natLte(65535)) = let
   val s=ot_span_lift(s0)
 in if not(ot_span_in(bufn_len(b),s)) then @(lookup_unbound(),0)
   else if s.length < 6 then @(lookup_unbound(),0) else let

@@ -22,7 +22,7 @@ typedef OtLanguageInfo = @{span=OtSpan,count=int,required=OtIndex}
 typedef OtFeatureInfo = @{span=OtSpan,count=int,parameters=OtChild}
 typedef OtGdefCapabilities = @{classes=bool,attachments=bool,markSets=int}
 typedef OtLookupInfo(kind:int) = @{span=OtSpan,action=OtLookupKind(kind),
-  flags=OtLookupFlags,count=int,markSet=int}
+  flags=OtLookupFlags,count=natLte(65535),markSet=natLte(65535)}
 (* Phase 0 validates topology and lookup headers only. It is not an executable
    shaping table; subtable payloads and FeatureParams need their own readers. *)
 datavtype OtLayoutTable(kind:int,phase:int) = OtLayoutStructure(kind,0) of OtLayoutInfo
