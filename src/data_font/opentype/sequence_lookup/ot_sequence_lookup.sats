@@ -6,6 +6,14 @@ staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 (* Direct and uniformly extended GSUB 2/3. Descriptors borrow immutable font
    bytes. Querying never reboxes payloads or reparses their headers. *)
+(* The lookup bound to the image it is parsed from (m = the image's n): every subtable and coverage was bound
+   once, so a query of it is a proven read with no comparison. *)
+fun ot_sequence_lookup_parse_bound{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int,
+  domain: GsubSequenceDomain(kind)): OtSequenceLookupBoundRead(kind,nb)
+fun ot_multiple_lookup_query_bound{n,m:nat | m <= n}(b: !BufN(n),lookup: !OtSequenceLookupOf(2,m),glyph: int): GsubSequenceView
+fun ot_alternate_lookup_query_bound{n,m:nat | m <= n}(b: !BufN(n),lookup: !OtSequenceLookupOf(3,m),glyph: int,choice: int): GsubSingleResult
+fun ot_sequence_lookup_header_of{kind:int}{m:nat}(lookup: !OtSequenceLookupOf(kind,m)): OtLookupInfo(1)
+fun ot_sequence_lookup_dispose_of{kind:int}{m:nat}(lookup: OtSequenceLookupOf(kind,m)): void
 fun ot_sequence_lookup_parse{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int,
   domain: GsubSequenceDomain(kind)): OtSequenceLookupRead(kind)
 fun ot_multiple_lookup_query(b: !Buf,lookup: !OtSequenceLookup(2),glyph: int): GsubSequenceView

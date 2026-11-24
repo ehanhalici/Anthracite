@@ -2,6 +2,8 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_sequence_types.sats"
+(* The subtable bound to the image it is parsed from (m = the image's n). *)
+fun gsub_sequences_parse_bound{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)): GsubSequenceBoundRead(kind,nb)
 fun gsub_sequences_parse{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)): GsubSequencesRead(kind)
 fun gsub_sequences_query{kind:int}(b: !Buf,table: !GsubSequences(kind),glyph: int): GsubSequenceView
 (* A glyph ID is 0..65535. The view is bound to the image once per read; a view outside it

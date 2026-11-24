@@ -13,26 +13,29 @@ staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_work.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
-fun cache{nb:nat}{kind:int}{g:nat}(b: !BufN(nb),h: OtLookupInfo(1),glyphs: int(g),d: GsubSequenceDomain(kind)): OtSequenceLookupRead(kind) =
+fun cache{nb:nat}{kind:int}{g:nat}(b: !BufN(nb),h: OtLookupInfo(1),glyphs: int(g),d: GsubSequenceDomain(kind)): OtSequenceLookupBoundRead(kind,nb) =
   case+ ot_sequence_tables_read(b,h,glyphs,d) of
-  | ~SequenceTablesRejected(e) => SequenceLookupRejected(e)
-  | ~SequenceTablesAccepted(t) => SequenceLookupAccepted(OtSequenceLookup(h,glyphs,t))
-fun checked{nb:nat}{kind:int}{g:nat}(b: !BufN(nb),h: OtLookupInfo(1),glyphs: int(g),d: GsubSequenceDomain(kind)): OtSequenceLookupRead(kind) =
+  | ~SequenceTablesRejected(e) => SequenceLookupBoundRejected(e)
+  | ~SequenceTablesAccepted(t) => SequenceLookupBoundAccepted(OtSequenceLookupAt(h,glyphs,t))
+fun checked{nb:nat}{kind:int}{g:nat}(b: !BufN(nb),h: OtLookupInfo(1),glyphs: int(g),d: GsubSequenceDomain(kind)): OtSequenceLookupBoundRead(kind,nb) =
   if ot_sequence_action_matches(d,h.action) then cache(b,h,glyphs,d) else case+ h.action of
   | SubExtension() => (case+ ot_extension_lookup_validate(b,h.span,OtSubstitution(),h.count,ot_lookup_header_floor(h)) of
-    | ~Some_vt(e) => SequenceLookupRejected(e) | ~None_vt() => cache(b,h,glyphs,d))
-  | SubSingle() => SequenceLookupRejected(ot_error(OtUnsupported(),h.span))
-  | SubMultiple() => SequenceLookupRejected(ot_error(OtUnsupported(),h.span))
-  | SubAlternate() => SequenceLookupRejected(ot_error(OtUnsupported(),h.span))
-  | SubLigature() => SequenceLookupRejected(ot_error(OtUnsupported(),h.span))
-  | SubContext() => SequenceLookupRejected(ot_error(OtUnsupported(),h.span))
-  | SubChained() => SequenceLookupRejected(ot_error(OtUnsupported(),h.span))
-  | SubReverse() => SequenceLookupRejected(ot_error(OtUnsupported(),h.span))
-implement ot_sequence_lookup_parse(b,s,glyphs,d) =
-  if not(ot_glyph_domain_valid(glyphs)) then SequenceLookupRejected(ot_error(OtGlyphDomain(),s)) else
+    | ~Some_vt(e) => SequenceLookupBoundRejected(e) | ~None_vt() => cache(b,h,glyphs,d))
+  | SubSingle() => SequenceLookupBoundRejected(ot_error(OtUnsupported(),h.span))
+  | SubMultiple() => SequenceLookupBoundRejected(ot_error(OtUnsupported(),h.span))
+  | SubAlternate() => SequenceLookupBoundRejected(ot_error(OtUnsupported(),h.span))
+  | SubLigature() => SequenceLookupBoundRejected(ot_error(OtUnsupported(),h.span))
+  | SubContext() => SequenceLookupBoundRejected(ot_error(OtUnsupported(),h.span))
+  | SubChained() => SequenceLookupBoundRejected(ot_error(OtUnsupported(),h.span))
+  | SubReverse() => SequenceLookupBoundRejected(ot_error(OtUnsupported(),h.span))
+implement ot_sequence_lookup_parse_bound(b,s,glyphs,d) =
+  if not(ot_glyph_domain_valid(glyphs)) then SequenceLookupBoundRejected(ot_error(OtGlyphDomain(),s)) else
   case+ nat_ix(glyphs) of
   | ~None_vt() => let val ()=println!("event=sequence_lookup_parse status=rejected reason=negative_glyphs")
-    in SequenceLookupRejected(ot_error(OtGlyphDomain(),s)) end
+    in SequenceLookupBoundRejected(ot_error(OtGlyphDomain(),s)) end
   | ~Some_vt(g) => case+ ot_lookup_header_parse(b,s,OtSubstitution()) of
-    | ~LookupHeaderRejected(e) => SequenceLookupRejected(e)
+    | ~LookupHeaderRejected(e) => SequenceLookupBoundRejected(e)
     | ~LookupHeaderAccepted(h) => checked(b,h,g,d)
+implement ot_sequence_lookup_parse(b,s,glyphs,d) = case+ ot_sequence_lookup_parse_bound(b,s,glyphs,d) of
+  | ~SequenceLookupBoundRejected(e) => SequenceLookupRejected(e)
+  | ~SequenceLookupBoundAccepted(lookup) => SequenceLookupAccepted(OtSequenceLookup(bufn_capacity(b),lookup))

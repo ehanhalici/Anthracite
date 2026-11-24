@@ -4,12 +4,12 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 fun ot_sequence_action_matches{kind:int}(domain: GsubSequenceDomain(kind),action: OtLookupKind(1)): bool
-fun ot_sequence_tables_make{n:nat}(count: int(n)): OtSequenceTables(n,0)
-fun ot_sequence_tables_append{n,i:nat | i < n}(tables: OtSequenceTables(n,i),info: GsubSequenceInfo): OtSequenceTables(n,i+1)
-fun ot_sequence_tables_count{n:nat}(tables: !OtSequenceTables(n,n)): int(n)
-fun ot_sequence_tables_get{n,k:nat | k < n}(tables: !OtSequenceTables(n,n),index: int(k)): GsubSequenceInfo
-fun ot_sequence_tables_dispose{n,i:nat}(tables: OtSequenceTables(n,i)): void
+fun ot_sequence_tables_make{m:nat}{n:nat}(image: int(m),count: int(n)): OtSequenceTables(m,n,0)
+fun ot_sequence_tables_append{m,n,i:nat | i < n}(tables: OtSequenceTables(m,n,i),info: GsubSequenceInfoOf(m)): OtSequenceTables(m,n,i+1)
+fun ot_sequence_tables_count{m,n:nat}(tables: !OtSequenceTables(m,n,n)): int(n)
+fun ot_sequence_tables_get{m,n,k:nat | k < n}(tables: !OtSequenceTables(m,n,n),index: int(k)): GsubSequenceInfoOf(m)
+fun ot_sequence_tables_dispose{m,n,i:nat}(tables: OtSequenceTables(m,n,i)): void
 fun ot_sequence_tables_read{kind:int}{nb:nat}(b: !BufN(nb),header: OtLookupInfo(1),glyphs: int,
-  domain: GsubSequenceDomain(kind)): OtSequenceTablesRead
+  domain: GsubSequenceDomain(kind)): OtSequenceTablesRead(nb)
 fun ot_sequence_payload{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,action: OtLookupKind(1),
-  glyphs: int,domain: GsubSequenceDomain(kind),remaining: &int >> _): GsubSequencesRead(kind)
+  glyphs: int,domain: GsubSequenceDomain(kind),remaining: &int >> _): GsubSequenceBoundRead(kind,nb)
