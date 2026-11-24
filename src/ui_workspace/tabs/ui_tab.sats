@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "foundation/instant.sats"
+staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
 staload "os/file_stamp.sats"
 staload "ui_workspace/commands/ui_cmd.sats"

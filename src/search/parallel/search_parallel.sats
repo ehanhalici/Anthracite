@@ -16,6 +16,7 @@ staload "search/ix_store.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
 staload "search/results/search_file_cache.sats"
+staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 %{#
 #include "core_runtime/kernel/kernel.cats"

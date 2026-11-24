@@ -19,20 +19,18 @@ in
   if r1 andalso r2 andalso r3 andalso r4 andalso not(ok_sp) andalso not(ok_empty) then 1 else 0
 end
 
-implement doc_selftest(root) = let
+implement doc_selftest() = let
   var d: Doc = doc_open()
   val a_ok = selftest_markdown_part(d)
   val b_ok = selftest_layout_part(d)
   val c_ok = selftest_history_part()
-  val () = selftest_big_part()
-  val v_ok = selftest_vfs_part(root)
   val d_ok = selftest_delete_part()
   val f_ok = selftest_folding_model()
   val w_ok = selftest_word_select_at()
   val t_ok = ast_selftest()
   val () = doc_free(d)
 in
-  (if ieq(a_ok, 1) andalso ieq(b_ok, 1) andalso ieq(c_ok, 1) andalso ieq(v_ok, 1) andalso ieq(d_ok, 1) andalso ieq(f_ok, 1) andalso ieq(w_ok, 1) andalso ieq(t_ok, 1) then 1 else 0)
+  (if ieq(a_ok, 1) andalso ieq(b_ok, 1) andalso ieq(c_ok, 1) andalso ieq(d_ok, 1) andalso ieq(f_ok, 1) andalso ieq(w_ok, 1) andalso ieq(t_ok, 1) then 1 else 0)
 end
 
 fun line_node_foldable_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), line: int, i: int(i), nn: int(n)): [r:int | r >= ~1; r < n] int(r) =

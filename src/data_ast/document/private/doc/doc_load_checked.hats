@@ -1,8 +1,12 @@
-implement doc_load_checked(d, path) = let
-  val res = doc_load(d, path)
+(* Var olan bir dosya yuklenemezse bos belge kaydetmeye yol acmamak icin
+   hata raporlanir ve false doner. Dosya yoksa (yeni belge) true doner. *)
+implement doc_load_read_checked(d, path, r) = let
+  val present = (case+ r of
+    | NoteRead(_) => true | NoteMissing() => false | NoteRejected(_) => true): bool
+  val res = doc_load_read(d, path, r)
 in
   if res then true
-  else if ieq(fs_exists(path), 1) then let
+  else if present then let
     val () = report_failure("doc_load", path)
   in
     false

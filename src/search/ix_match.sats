@@ -3,6 +3,7 @@
 staload "mem.sats"
 staload "search/ix_store.sats"
 staload "data_ast/document/doc.sats"
+staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 
 datatype SearchScope = ScopeVault | ScopeDoc

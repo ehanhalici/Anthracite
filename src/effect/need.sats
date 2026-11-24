@@ -16,7 +16,14 @@
    ingress face itself stays with the shell (module rule M006). *)
 
 staload "mem.sats"
-staload "data_ast/document/doc.sats"
+
+(* Note bytes admitted into a document: valid UTF-8, checked once at entry by
+   doc_note_admit (data_ast/document/doc.sats; the door's ingress_read_note calls it and
+   nothing else builds a NoteText). A note that is not valid UTF-8 is never opened and
+   never rewritten: replacing its bytes with U+FFFD and saving would corrupt the user's
+   file, so the bytes are dropped and the file is left untouched. *)
+datavtype NoteText = NoteText of Buf
+datavtype NoteAdmit = NoteAdmitted of NoteText | NoteInvalidUtf8 of ()
 
 (* ---- What the door can answer -------------------------------------------------- *)
 
@@ -167,8 +174,23 @@ datavtype Answer(int) =
   | AnswerResolve(nk_resolve) of (Buf)
   | AnswerMedia(nk_media) of (Option_vt(Buf))
 
-fun need_free{k:int}(n: Need(k)): void
-fun answer_free{k:int}(a: Answer(k)): void
+(* The payload of an answer of each kind. *)
+fun answer_note(a: Answer(nk_note)): NoteRead
+fun answer_file(a: Answer(nk_file)): FileRead
+fun answer_head(a: Answer(nk_head)): FileRead
+fun answer_stat(a: Answer(nk_stat)): StatRead
+fun answer_stamp(a: Answer(nk_stamp)): Option_vt(FileStamp)
+fun answer_source_stamp(a: Answer(nk_source)): SourceStamp
+fun answer_note_state(a: Answer(nk_state)): NoteState
+fun answer_dir(a: Answer(nk_dir)): DirRead
+fun answer_written(a: Answer(nk_write)): bool
+fun answer_done(a: Answer(nk_op)): bool
+fun answer_paused(a: Answer(nk_pause)): void
+fun answer_resolved(a: Answer(nk_resolve)): Buf
+fun answer_media(a: Answer(nk_media)): Option_vt(Buf)
+
+fun need_free{k:nat}(n: Need(k)): void
+fun answer_free{k:nat}(a: Answer(k)): void
 
 (* A terminated owned copy of a path, for a request. *)
 fun need_path(s: string): Buf
@@ -178,12 +200,12 @@ fun need_path_of(b: !Buf): Buf
    their answers in the same order: the shell fulfils a batch in one pass, so the core is
    re-entered once per batch, not once per request. *)
 datavtype Needs(int, int) =
-  | {k:int} NeedsNil(k, 0) of ()
-  | {k:int}{n:nat} NeedsCons(k, n+1) of (Need(k), Needs(k, n))
+  | {k:nat} NeedsNil(k, 0) of ()
+  | {k:nat}{n:nat} NeedsCons(k, n+1) of (Need(k), Needs(k, n))
 datavtype Answers(int, int) =
-  | {k:int} AnswersNil(k, 0) of ()
-  | {k:int}{n:nat} AnswersCons(k, n+1) of (Answer(k), Answers(k, n))
-fun needs_free{k:int}{n:nat}(xs: Needs(k, n)): void
-fun answers_free{k:int}{n:nat}(xs: Answers(k, n)): void
-fun needs_reverse{k:int}{n:nat}(xs: Needs(k, n)): Needs(k, n)
-fun answers_reverse{k:int}{n:nat}(xs: Answers(k, n)): Answers(k, n)
+  | {k:nat} AnswersNil(k, 0) of ()
+  | {k:nat}{n:nat} AnswersCons(k, n+1) of (Answer(k), Answers(k, n))
+fun needs_free{k:nat}{n:nat}(xs: Needs(k, n)): void
+fun answers_free{k:nat}{n:nat}(xs: Answers(k, n)): void
+fun needs_reverse{k:nat}{n:nat}(xs: Needs(k, n)): Needs(k, n)
+fun answers_reverse{k:nat}{n:nat}(xs: Answers(k, n)): Answers(k, n)

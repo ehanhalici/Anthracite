@@ -15,51 +15,13 @@ in
   else println!("event=page_down_select status=rejected reason=negative_lines lines=", nlines)
 end
 
-implement doc_save(d, path) = let
+(* The text of d, whole, as the bytes of a write request. *)
+implement doc_save_need(d, path, target) = let
   var b = buf_make(DOC_SAVE_BUFFER_INITIAL_BYTES)
   val () = doc_text(d, b)
-  val n = buf_len(b)
-  val ok = fs_write_buf(path, b, n)
-  val () = if ieq(ok, 1) then log_info("DOC", "save_ok", path)
-           else log_error("DOC", "save_failed", path)
-  val () = buf_free(b)
-in
-  ok
-end
+in NeedWrite(target, need_path(path), b) end
 
-implement doc_save_vfs(d, path) = let
-  val plen = c_strlen(path)
-in
-  if plen <= 0 then 0
-  else let
-    var vbuf = buf_make(DOC_SAVE_VFS_VBUF_INITIAL_BYTES)
-    val () = fs_vfs_buf(path, vbuf, 511)
-    val vp = buf_cstr(vbuf)
-    val vlen = c_strlen(vp)
-    val res = if vlen > 0 then doc_save(d, vp) else 0
-    val () = buf_free(vbuf)
-  in
-    res
-  end
-end
-
-implement doc_save_physical(d, path) = let
-  val plen = c_strlen(path)
-in
-  if plen <= 0 then 0
-  else let
-    val res = doc_save(d, path)
-    var vbuf = buf_make(DOC_SAVE_PHYSICAL_VBUF_INITIAL_BYTES)
-    val () = fs_vfs_buf(path, vbuf, 511)
-    val vp = buf_cstr(vbuf)
-    val vlen = c_strlen(vp)
-    val ul = if igt(vlen, 0) andalso ieq(fs_exists(vp), 1) then fs_unlink(vp) else 0
-    val () = if ine(ul, 0) then report_failure("vfs_unlink", vp) else ()
-    val () = buf_free(vbuf)
-  in
-    res
-  end
-end
+implement doc_saved(a) = case+ a of ~AnswerWrite(ok) => ok
 
 (* The gap capacity of an empty text that will receive `want` bytes: the bytes plus
    64 spare, and at least 256. *)
@@ -200,15 +162,6 @@ in
   else wrap_at_caret(d, a, pre, plen, suf, suflen)
 end
 
-fun resolve_load_path(path: string, vbuf: !Buf): string = let
-  val () = fs_vfs_buf(path, vbuf, 511)
-  val vp = buf_cstr(vbuf)
-  val vlen = c_strlen(vp)
-  val has_vfs = igt(vlen, 0) andalso ieq(fs_exists(vp), 1) andalso igt(fs_size(vp), 0)
-in
-  if has_vfs then vp else path
-end
-
 fun is_markdown_path(path: string): bool = let
   val plen = c_strlen(path)
 in
@@ -246,6 +199,89 @@ in
   log_info("DOC", "load_ok", path)
 end
 
+(* A missing, unreadable or invalid note leaves the document unchanged (false): an empty
+   document saved over an existing file would destroy it. *)
+fun load_note_read(d: &Doc >> Doc, path: string, r: NoteRead): bool =
+  case+ r of
+  | ~NoteRead(note) => let val () = install_note(d, path, note) in true end
+  | ~NoteMissing() => false
+  | ~NoteRejected(e) => (case+ e of
+    | IngressBadUtf8() => let
+        val () = println!("event=doc_read status=rejected reason=bad_utf8 fallback=note_invalid_utf8 path=", path)
+      in false end
+    | IngressIoFailed() => false | IngressMissing() => false | IngressTooLarge() => false
+    | IngressOutOfRange() => false | IngressMalformed() => false)
+
+implement doc_load_read(d, path, r) = let
+  val () = performance_note(PERF_DOCUMENT_LOADS, 1)
+  val res = load_note_read(d, path, r)
+  val () = if res then log_info("DOC", "load_ok", path)
+           else log_warn("DOC", "load_failed", path)
+in
+  res
+end
+
+(* ---- Transitional (Ingress phase 6): the core readers below are left only for callers
+   not yet moved to doc_load_read / doc_save_need; they go when the last one moves. ---- *)
+macdef DOC_LOAD_MAX_BYTES = 50000000
+macdef DOC_SAVE_VFS_VBUF_INITIAL_BYTES = 512
+macdef DOC_SAVE_PHYSICAL_VBUF_INITIAL_BYTES = 512
+macdef DOC_LOAD_VBUF_INITIAL_BYTES = 512
+implement doc_save(d, path) = let
+  var b = buf_make(DOC_SAVE_BUFFER_INITIAL_BYTES)
+  val () = doc_text(d, b)
+  val n = buf_len(b)
+  val ok = fs_write_buf(path, b, n)
+  val () = if ieq(ok, 1) then log_info("DOC", "save_ok", path)
+           else log_error("DOC", "save_failed", path)
+  val () = buf_free(b)
+in
+  ok
+end
+
+implement doc_save_vfs(d, path) = let
+  val plen = c_strlen(path)
+in
+  if plen <= 0 then 0
+  else let
+    var vbuf = buf_make(DOC_SAVE_VFS_VBUF_INITIAL_BYTES)
+    val () = fs_vfs_buf(path, vbuf, 511)
+    val vp = buf_cstr(vbuf)
+    val vlen = c_strlen(vp)
+    val res = if vlen > 0 then doc_save(d, vp) else 0
+    val () = buf_free(vbuf)
+  in
+    res
+  end
+end
+
+implement doc_save_physical(d, path) = let
+  val plen = c_strlen(path)
+in
+  if plen <= 0 then 0
+  else let
+    val res = doc_save(d, path)
+    var vbuf = buf_make(DOC_SAVE_PHYSICAL_VBUF_INITIAL_BYTES)
+    val () = fs_vfs_buf(path, vbuf, 511)
+    val vp = buf_cstr(vbuf)
+    val vlen = c_strlen(vp)
+    val ul = if igt(vlen, 0) andalso ieq(fs_exists(vp), 1) then fs_unlink(vp) else 0
+    val () = if ine(ul, 0) then report_failure("vfs_unlink", vp) else ()
+    val () = buf_free(vbuf)
+  in
+    res
+  end
+end
+
+fun resolve_load_path(path: string, vbuf: !Buf): string = let
+  val () = fs_vfs_buf(path, vbuf, 511)
+  val vp = buf_cstr(vbuf)
+  val vlen = c_strlen(vp)
+  val has_vfs = igt(vlen, 0) andalso ieq(fs_exists(vp), 1) andalso igt(fs_size(vp), 0)
+in
+  if has_vfs then vp else path
+end
+
 (* A failed or short read leaves the document unchanged (false): an empty
    document saved over an existing file would destroy it. *)
 fun load_doc_file(d: &Doc >> Doc, path: string, actual_path: string): bool =
@@ -271,3 +307,16 @@ end
 
 (* Var olan bir dosya yuklenemezse bos belge kaydetmeye yol acmamak icin
    hata raporlanir ve 0 doner. Dosya yoksa (yeni belge) 1 doner. *)
+
+implement doc_load_checked(d, path) = let
+  val res = doc_load(d, path)
+in
+  if res then true
+  else if ieq(fs_exists(path), 1) then let
+    val () = report_failure("doc_load", path)
+  in
+    false
+  end
+  else true
+end
+

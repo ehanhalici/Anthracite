@@ -5,15 +5,11 @@
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef DOC_OPEN_HIDDEN_INITIAL_BYTES = 64
 (* Notes above 50 MB are not opened. *)
-macdef DOC_LOAD_MAX_BYTES = 50000000
 macdef DOC_TAKE_REGIONS_BUFFER_INITIAL_BYTES = 0
 macdef DOC_TAKE_HIDDEN_BUFFER_INITIAL_BYTES = 0
 macdef TAKE_GAP_BUFFER_INITIAL_BYTES = 1
 macdef TAKE_LAYOUT_BUFFER_INITIAL_BYTES = 1
 macdef DOC_SAVE_BUFFER_INITIAL_BYTES = 16
-macdef DOC_SAVE_VFS_VBUF_INITIAL_BYTES = 512
-macdef DOC_SAVE_PHYSICAL_VBUF_INITIAL_BYTES = 512
-macdef DOC_LOAD_VBUF_INITIAL_BYTES = 512
 macdef REPLACE_TASK_MARK_BUFFER_INITIAL_BYTES = 2
 
 
@@ -22,8 +18,9 @@ staload "core_runtime/performance.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/fs.sats"
-staload "os/cstr.sats"
+staload "effect/need.sats"
 staload "data_text/source/text_source.sats"
+staload "os/cstr.sats"
 staload "data_text/utf8/utf8_work.sats"
 staload "os/selftest_fixture.sats"
 staload "os/diag.sats"

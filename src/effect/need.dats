@@ -4,7 +4,6 @@
 #include "common.hats"
 staload "mem.sats"
 staload "os/cstr.sats"
-staload "data_ast/document/doc.sats"
 staload "effect/need.sats"
 
 implement ingress_error_name(e) = case+ e of
@@ -24,7 +23,7 @@ implement file_read_free(r) = case+ r of
   | ~FileRejected(e) => ()
 
 implement note_read_free(r) = case+ r of
-  | ~NoteRead(t) => doc_note_free(t)
+  | ~NoteRead(t) => let val+ ~NoteText(b) = t in buf_free(b) end
   | ~NoteMissing() => ()
   | ~NoteRejected(e) => ()
 
@@ -119,13 +118,13 @@ implement need_path_of(src) = let
 in b end
 
 implement needs_free(xs) = let
-  fun walk{k:int}{n:nat} .<n>. (xs: Needs(k, n)): void = case+ xs of
+  fun walk{k:nat}{n:nat} .<n>. (xs: Needs(k, n)): void = case+ xs of
     | ~NeedsNil() => ()
     | ~NeedsCons(x, rest) => let val () = need_free(x) in walk(rest) end
 in walk(xs) end
 
 implement answers_free(xs) = let
-  fun walk{k:int}{n:nat} .<n>. (xs: Answers(k, n)): void = case+ xs of
+  fun walk{k:nat}{n:nat} .<n>. (xs: Answers(k, n)): void = case+ xs of
     | ~AnswersNil() => ()
     | ~AnswersCons(x, rest) => let val () = answer_free(x) in walk(rest) end
 in walk(xs) end
@@ -141,3 +140,17 @@ implement answers_reverse{k}{n}(xs) = let
     | ~AnswersNil() => acc
     | ~AnswersCons(x, rest) => walk(rest, AnswersCons(x, acc))
 in walk(xs, AnswersNil()) end
+
+implement answer_note(a) = case+ a of ~AnswerNote(r) => r
+implement answer_file(a) = case+ a of ~AnswerFile(r) => r
+implement answer_head(a) = case+ a of ~AnswerHead(r) => r
+implement answer_stat(a) = case+ a of ~AnswerStat(r) => r
+implement answer_stamp(a) = case+ a of ~AnswerStamp(r) => r
+implement answer_source_stamp(a) = case+ a of ~AnswerSourceStamp(r) => r
+implement answer_note_state(a) = case+ a of ~AnswerNoteState(r) => r
+implement answer_dir(a) = case+ a of ~AnswerDir(r) => r
+implement answer_written(a) = case+ a of ~AnswerWrite(ok) => ok
+implement answer_done(a) = case+ a of ~AnswerOp(ok) => ok
+implement answer_paused(a) = case+ a of ~AnswerPause() => ()
+implement answer_resolved(a) = case+ a of ~AnswerResolve(b) => b
+implement answer_media(a) = case+ a of ~AnswerMedia(m) => m

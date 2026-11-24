@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "effect/need.sats"
 staload "flag.sats"
 staload "foundation/int_kinds.sats"
 
@@ -187,22 +188,28 @@ fun doc_page_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_slice{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: ptr, cap: int): [n:nat] int(n)
 fun doc_slice_buf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: !Buf, cap: int): [n:nat] int(n)
 fun doc_text{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _): void
-(* Note bytes admitted into a document: valid UTF-8, checked once at entry by
-   doc_note_admit (src/ingress/ingress_read_note and doc_load call it; nothing
-   else builds a NoteText). A note that is not valid UTF-8 is never opened and
-   never rewritten: replacing its bytes with U+FFFD and saving would corrupt the
-   user's file, so the bytes are dropped and the file is left untouched. *)
-datavtype NoteText = NoteText of Buf
-datavtype NoteAdmit = NoteAdmitted of NoteText | NoteInvalidUtf8 of ()
+(* Note bytes enter a document as a NoteText (effect/need.sats), admitted once here. *)
 fun doc_note_admit(b: Buf): NoteAdmit
 fun doc_note_free(note: NoteText): void
 (* The document becomes the note's text; path names it (Markdown mode by its extension). *)
 fun doc_load_note(d: &Doc >> Doc, path: string, note: NoteText): void
-(* Reads the note at path (its virtual-file copy when one exists) through doc_note_admit:
-   false for a missing, unreadable, too large or invalid-UTF-8 file (the document is unchanged). *)
+(* The core does not read notes: the shell answers a NeedNote (effect/need.sats) and the
+   document is built from the answer. A note that is missing, unreadable, too large or not
+   valid UTF-8 leaves the document unchanged: false (DOC load_failed logged; an invalid
+   note is logged as event=doc_read status=rejected ... fallback=note_invalid_utf8). *)
+fun doc_load_read(d: &Doc >> Doc, path: string, r: NoteRead): bool
+(* doc_load_read for a note about to be edited: a missing note is a new document (true);
+   a note that is there but cannot be loaded is reported (doc_load) and refused (false),
+   so an empty document is never saved over it. *)
+fun doc_load_read_checked(d: &Doc >> Doc, path: string, r: NoteRead): bool
+(* The request that saves the text of d at path (target: the note, its unsaved copy, or the
+   note with its copy removed); the door logs DOC save_ok / save_failed. *)
+fun doc_save_need{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string, target: WriteTo): Need(nk_write)
+(* Whether the save a doc_save_need asked for was written. *)
+fun doc_saved(a: Answer(nk_write)): bool
+(* Transitional (phase 6): the core readers and writers left for callers not yet moved. *)
 fun doc_load(d: &Doc >> Doc, path: string): bool
 fun doc_load_checked(d: &Doc >> Doc, path: string): bool
-(* The save family: 1 when the text was written, else 0 (a failure is logged). *)
 fun doc_save{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): [r:nat | r <= 1] int(r)
 fun doc_save_vfs{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): [r:nat | r <= 1] int(r)
 fun doc_save_physical{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): [r:nat | r <= 1] int(r)
@@ -289,6 +296,7 @@ fun column_x(pane: int, avail: int): ScreenX
 fun readable_col_w(avail: int, lh: int): PixelDelta
 fun readable_col_x(pane: int, avail: int, lh: int): ScreenX
 (* 1 when every self-test check passed, else 0. *)
-fun doc_selftest(fixture_root: string): [r:nat | r <= 1] int(r)
+(* The pure part: the shell adds the note save checks (core_runtime/selftest.dats). *)
+fun doc_selftest(): [r:nat | r <= 1] int(r)
 (* The fold structure of a note the shell read (src/main.dats --fold-dump), printed. *)
 fun doc_fold_dump(path: string, note: NoteText): void

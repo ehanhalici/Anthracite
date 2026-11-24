@@ -10,12 +10,14 @@ staload "airlock.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
+staload "os/diag.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"
 staload "core_render/gl.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text_draw.sats"
 staload "data_ast/document/doc.sats"
+staload "data_ast/layout/layout_engine.sats"
 staload "data_image/image.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/application/ui.sats"
@@ -29,9 +31,53 @@ macdef SELFTEST_TITLE_X = 24
 macdef SELFTEST_TITLE_Y = 48
 macdef SELFTEST_TITLE = "Anthracite"
 
+(* The note save checks of the document self test, through the door: a large file loads
+   (when the build left its configure log), a save to the unsaved copy lands there and not
+   in the note, and the physical save writes the note and removes the copy. *)
+fun selftest_big_load(pf: !Ingress | ): void = let
+  var d_big: Doc = doc_open()
+  val path = "build/CMakeFiles/CMakeConfigureLog.yaml"
+  val big_ok = doc_load_read(d_big, path, answer_note(ingress_answer(pf | NeedNote(need_path(path)))))
+  val big_lines = doc_nlines(d_big)
+  val big_h = doc_layout(d_big, 18)
+  val big_tail = isub(doc_text_len(d_big), 10)
+  val big_c_line = doc_line_of(d_big, big_tail)
+  val () = doc_free(d_big)
+  val big_digit = (if big_ok then 1 else 0) : int
+in
+  println! ("big_load=", big_digit, " lines=", big_lines, " h=", big_h, " last_line=", big_c_line)
+end
+
+fun note_state(pf: !Ingress | path: string): NoteState =
+  answer_note_state(ingress_answer(pf | NeedNoteState(need_path(path))))
+
+fun selftest_note_saves(pf: !Ingress | root: string): int = let
+  var dvfs: Doc = doc_open()
+  val text = "vfs test content\n"
+  val () = doc_insert(dvfs, c_str_ptr(text), c_strlen(text))
+  val disk_path = selftest_fixture_path(root, "vfs.txt")
+  val p = buf_cstr(disk_path)
+  val shadow_ok = doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNoteShadow())))
+  val s1 = note_state(pf | p)
+  val vfs_ok1 = (if shadow_ok andalso s1.shadow andalso not(s1.exists) then 1 else 0): int
+  val physical_ok = doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNotePhysical())))
+  val s2 = note_state(pf | p)
+  val vfs_ok2 = (if physical_ok andalso s2.exists andalso not(s2.shadow) then 1 else 0): int
+  val () = if ingress_unlink(pf | p) then () else report_failure("selftest_unlink", p)
+  val () = doc_free(dvfs)
+  val () = buf_free(disk_path)
+  val vfs_ok = (if ieq(vfs_ok1, 1) andalso ieq(vfs_ok2, 1) then 1 else 0) : int
+  val () = println! ("vfs_autosave=", vfs_ok, " in_ram=", vfs_ok1, " close_disk=", vfs_ok2)
+in
+  vfs_ok
+end
+
 fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string): int = let
   val font_result = font_selftest(r)
-  val doc_result = doc_selftest(root)
+  val core_doc = doc_selftest()
+  val () = selftest_big_load(pf | )
+  val saves = selftest_note_saves(pf | root)
+  val doc_result = (if ieq(core_doc, 1) andalso ieq(saves, 1) then 1 else 0): int
   val image_result = img_selftest()
   val app_result = app_selftest(pf | r, root)
   val () = println! ("font_selftest=", font_result)

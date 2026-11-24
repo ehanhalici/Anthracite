@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 
 macdef MAX_TAB_HISTORY_ENTRIES = 64

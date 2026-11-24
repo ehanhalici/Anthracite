@@ -17,6 +17,7 @@ staload "os/selftest_fixture.sats"
 staload "data_ast/document/doc.sats"
 staload "core_runtime/performance.sats"
 staload "ui_workspace/common/ui_common.sats"
+staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "support/test_os_airlock.sats"
 (* mtime has one-second resolution in the stamp used by some file systems. *)

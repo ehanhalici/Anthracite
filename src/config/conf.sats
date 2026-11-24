@@ -11,6 +11,7 @@
    - keybindings.json: changes to the default keymap (conf_keybindings_apply). *)
 staload "mem.sats"
 staload "ui_workspace/common/ui_common.sats"
+staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"

@@ -6,7 +6,6 @@
 [raw_face_importers]
 "src/data_ast/document/doc.dats" = ["src/os/fs.sats"]
 "src/data_ast/document/private/doc/page_down_select.hats" = ["src/os/fs_buf.sats"]
-"src/data_ast/document/private/doc/selftest_fm_check.hats" = ["src/os/fs_buf.sats"]
 "src/data_font/private/native_text_assets_internal.hats" = ["src/os/fs.sats"]
 "src/data_font/resources/font_faces.dats" = ["src/os/fs.sats"]
 "src/search/ix_build.dats" = ["src/os/fs.sats", "src/os/fs_buf.sats"]

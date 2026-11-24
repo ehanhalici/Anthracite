@@ -1,4 +1,3 @@
-staload "os/fs_buf.sats"
 fun selftest_fm_check(): int = let
   var d2: Doc = doc_open()
   val () = put_str(d2, "---\ntitle: x\n---\n")
@@ -168,55 +167,6 @@ in
   (if ieq(undo_ok, 1) andalso ieq(redo_ok, 1) andalso ieq(wrap_ok, 1) andalso ieq(nav_ok, 1) andalso ieq(ml_ok, 1) then 1 else 0)
 end
 
-fun selftest_big_part(): void = let
-  var d_big: Doc = doc_open()
-  val big_ok = doc_load(d_big, "build/CMakeFiles/CMakeConfigureLog.yaml")
-  val big_lines = doc_nlines(d_big)
-  val big_h = doc_layout(d_big, 18)
-  val big_tail = isub(doc_text_len(d_big), 10)
-  val big_c_line = doc_line_of(d_big, big_tail)
-  val () = doc_free(d_big)
-  val big_digit = (if big_ok then 1 else 0) : int
-  val () = println! ("big_load=", big_digit, " lines=", big_lines, " h=", big_h, " last_line=", big_c_line)
-in
-end
-
-fun selftest_vfs_autosave_ok(svfs_ok: Toggle, p: string, vpath: string): int = let
-  val in_vfs = fs_exists(vpath)
-  val on_disk_yet = fs_exists(p)
-in
-  (if is_on(svfs_ok) andalso ieq(in_vfs, 1) andalso ieq(on_disk_yet, 0) then 1 else 0)
-end
-
-fun selftest_vfs_close_ok{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: string, vpath: string): int = let
-  val sphys_ok = doc_save_physical(d, p)
-  val on_disk_now = fs_exists(p)
-  val in_vfs_after = fs_exists(vpath)
-in
-  (if ieq(sphys_ok, 1) andalso ieq(on_disk_now, 1) andalso ieq(in_vfs_after, 0) then 1 else 0)
-end
-
-fun selftest_vfs_part(root: string): int = let
-  var dvfs: Doc = doc_open()
-  val () = put_str(dvfs, "vfs test content\n")
-  val disk_path = selftest_fixture_path(root, "vfs.txt")
-  val test_disk_p = buf_cstr(disk_path)
-  val svfs_ok = doc_save_vfs(dvfs, test_disk_p)
-  var vbuf = buf_make(512)
-  val () = fs_vfs_buf(test_disk_p, vbuf, 511)
-  val vpath = buf_cstr(vbuf)
-  val vfs_ok1 = selftest_vfs_autosave_ok(toggle_of(ieq(svfs_ok, 1)), test_disk_p, vpath)
-  val vfs_ok2 = selftest_vfs_close_ok(dvfs, test_disk_p, vpath)
-  val ul = fs_unlink(test_disk_p)
-  val () = if ine(ul, 0) then report_failure("selftest_unlink", test_disk_p) else ()
-  val () = buf_free(vbuf)
-  val () = doc_free(dvfs)
-  val () = buf_free(disk_path)
-  val vfs_ok = (if ieq(vfs_ok1, 1) andalso ieq(vfs_ok2, 1) then 1 else 0) : int
-  val () = println! ("vfs_autosave=", vfs_ok, " in_ram=", vfs_ok1, " close_disk=", vfs_ok2)
-in
-  vfs_ok
-end
 
 fun eqb{n,t:nat}(d: !DocOf(n, t), i: int, b: int): int =
   (if byte_is(d, i, b) then 1 else 0)

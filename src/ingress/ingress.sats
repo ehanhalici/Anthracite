@@ -206,7 +206,7 @@ fun ingress_font_path(pf: !Ingress | q: FontQuery): FontPathRead
    fulfils each request here, through the functions above; a worker fulfils its job's
    requests with the capability the shell granted it for that job. A batch is fulfilled
    in order, in one pass. *)
-fun ingress_answer{k:int}(pf: !Ingress | n: Need(k)): Answer(k)
-fun ingress_worker_answer{k:int}(pf: !WorkerIngress | n: Need(k)): Answer(k)
-fun ingress_answer_all{k:int}{n:nat}(pf: !Ingress | xs: Needs(k, n)): Answers(k, n)
-fun ingress_worker_answer_all{k:int}{n:nat}(pf: !WorkerIngress | xs: Needs(k, n)): Answers(k, n)
+fun ingress_answer{k:nat}(pf: !Ingress | n: Need(k)): Answer(k)
+fun ingress_worker_answer{k:nat}(pf: !WorkerIngress | n: Need(k)): Answer(k)
+fun ingress_answer_all{k:nat}{n:nat}(pf: !Ingress | xs: Needs(k, n)): Answers(k, n)
+fun ingress_worker_answer_all{k:nat}{n:nat}(pf: !WorkerIngress | xs: Needs(k, n)): Answers(k, n)

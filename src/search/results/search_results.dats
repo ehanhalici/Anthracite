@@ -11,6 +11,7 @@ staload "data_text/source/text_source.sats"
 staload "search/results/search_results.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_file_cache.sats"
+staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/common/ui_common.sats"
 macdef SEARCH_SNIPPET_BEFORE_BYTES = 80

@@ -11,6 +11,7 @@ staload "search/results/search_file_cache.sats"
 staload "search/parallel/search_parallel.sats"
 staload "core_runtime/workers.sats"
 staload "ui_workspace/workers/worker_jobs.sats"
+staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/common/ui_common.sats"
 

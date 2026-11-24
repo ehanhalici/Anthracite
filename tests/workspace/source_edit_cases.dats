@@ -8,6 +8,7 @@ staload "data_font/text/font_text_types.sats"
 staload "data_text/grapheme/source_grapheme.sats"
 staload "ui_workspace/visual/source_navigation.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
+staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 fun failed(): int = anth_die_int()
 fun bytes(s: string): Buf = let val n=airlock_int(c_strlen(s)) val bn=bufn_make(airlock_pos(imax(n,1)))

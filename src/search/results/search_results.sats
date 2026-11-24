@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_file_cache.sats"
+staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 macdef SEARCH_RESULT_WORDS = 4
 macdef SEARCH_RESULT_MATCH = 0
