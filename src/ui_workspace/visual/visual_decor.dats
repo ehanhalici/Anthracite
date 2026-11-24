@@ -18,10 +18,10 @@ in
 end
 implement visual_leaf_rules(f,r,d,a,b,colx,oy,scroll,lh,ph,style,scratch) = let
   val ()=if ine(anth_iand(style,STYLE_LINK),0) then
-    visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,isub(lh,2),1,col_link(),scratch) else ()
+    visual_draw_rule(f,r,d,a,b,colx,oy,scroll,lh,ph,RuleUnder(),1,col_link(),scratch) else ()
   val ()=if ine(anth_iand(style,STYLE_UNDER),0) then
-    visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,isub(lh,2),1,col_text(),scratch) else ()
+    visual_draw_rule(f,r,d,a,b,colx,oy,scroll,lh,ph,RuleUnder(),1,col_text(),scratch) else ()
   val ()=if ine(anth_iand(style,STYLE_STRIKE),0) then
-    visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,idiv(lh,2),1,col_muted(),scratch) else ()
+    visual_draw_rule(f,r,d,a,b,colx,oy,scroll,lh,ph,RuleMiddle(),1,col_muted(),scratch) else ()
 in if ine(anth_iand(style,STYLE_ERROR),0) then
-  visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,isub(lh,2),2,col_danger(),scratch) else () end
+  visual_draw_rule(f,r,d,a,b,colx,oy,scroll,lh,ph,RuleUnder(),2,col_danger(),scratch) else () end

@@ -16,7 +16,14 @@ staload "core_render/render.sats"
 staload "core_render/gl.sats"
 staload "ui_workspace/visual/visual_paint.sats"
 staload "ui_workspace/visual/visual_plan.sats"
-fun fixed_row{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
+(* The row-relative offset of a rule; 0 when the paint is not a rule. An underline sits a
+   quarter of the row's pixel size below its baseline, kept inside the row; a strike line
+   crosses the row's middle. *)
+fun rule_offset(rule: Option(VisualRule),row: VisualRow): int = case+ rule of
+  | None() => 0
+  | Some(RuleUnder()) => imin(isub(row.height,2),iadd(row.ascent,iadd(idiv(row.px,4),1)))
+  | Some(RuleMiddle()) => idiv(row.height,2)
+fun fixed_row{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,rule: Option(VisualRule),
   colx: int,oy: int,scroll: int,lh: int,c: uint,scratch: &Buf >> _): [w:nat] int(w) = let
   val ()=performance_note(PERF_PAINT_ROWS,1)
   val @(ok,row)=visual_rows_at(rows,i)
@@ -25,30 +32,30 @@ in if not(ok) then 0 else let
   val selected: TextRange= @{start=isub(a,row.start),finish=isub(b,row.start)}
   val sel_h=if igt(paint.height,0) then paint.height else row.height
   val operation: TextPaint= @{selection=paint.selection,range=selected,height=sel_h}
-  val y=isub(iadd(oy,iadd(doc_line_y(d,row.line),iadd(row.top,imul(row.ordinal,row.height)))),scroll)
+  val y=iadd(isub(iadd(oy,iadd(doc_line_y(d,row.line),iadd(row.top,imul(row.ordinal,row.height)))),scroll),rule_offset(rule,row))
 in if ilt(a,b) then visual_plan_paint(f,r,rows,i,operation,colx,y,c,scratch) else 0 end end
-fun row_paint{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
+fun row_paint{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,rule: Option(VisualRule),
   colx: int,oy: int,scroll: int,lh: int,c: uint,scratch: &Buf >> _): [w:nat] int(w) = let
   val @(ok,row)=visual_rows_at(rows,i)
 in if not(ok) then 0 else let
   val old=font_get_px(f) val ()=font_set_px_val(f,row.px)
-  val result=fixed_row(f,r,d,rows,i,range,paint,colx,oy,scroll,lh,c,scratch)
+  val result=fixed_row(f,r,d,rows,i,range,paint,rule,colx,oy,scroll,lh,c,scratch)
   val ()=font_set_px_val(f,old)
 in result end end
-fun row_width{nD1,tD1:nat}(skip: bool,f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
+fun row_width{nD1,tD1:nat}(skip: bool,f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,rule: Option(VisualRule),
   colx: int,oy: int,scroll: int,lh: int,c: uint,scratch: &Buf >> _): [w:nat] int(w) =
-  if skip then 0 else row_paint(f,r,d,rows,i,range,paint,colx,oy,scroll,lh,c,scratch)
+  if skip then 0 else row_paint(f,r,d,rows,i,range,paint,rule,colx,oy,scroll,lh,c,scratch)
 fun wider{a,b:nat}(a: int(a),b: int(b)): [r:nat] int(r) = if ige(a,b) then a else b
 (* widest: the widest row painted so far (rows paint left to right from 0). left = rows still to visit. *)
-fun walk{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,
+fun walk{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,rule: Option(VisualRule),
   colx: int,oy: int,scroll: int,lh: int,ph: int,c: uint,scratch: &Buf >> _,widest: [w:nat] int(w)): [r:nat] int(r) =
   if left = 0 then widest else let val @(ok,row)=visual_rows_at(rows,i)
   in if not(ok) then widest else let
     val y=isub(iadd(oy,iadd(doc_line_y(d,row.line),iadd(row.top,imul(row.ordinal,row.height)))),scroll)
   in if ige(row.start,range.finish) orelse igt(y,iadd(oy,ph)) then widest else let
-    val width=row_width(ile(doc_line_step(d,row.line),0) orelse ilt(iadd(y,row.height),oy) orelse igt(y,iadd(oy,ph)),f,r,d,rows,i,range,paint,colx,oy,scroll,lh,c,scratch)
-  in walk(left-1,f,r,d,rows,iadd(i,1),range,paint,colx,oy,scroll,lh,ph,c,scratch,wider(widest,width)) end end end
-fun paint{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,a: int,b: int,operation: TextPaint,
+    val width=row_width(ile(doc_line_step(d,row.line),0) orelse ilt(iadd(y,row.height),oy) orelse igt(y,iadd(oy,ph)),f,r,d,rows,i,range,paint,rule,colx,oy,scroll,lh,c,scratch)
+  in walk(left-1,f,r,d,rows,iadd(i,1),range,paint,rule,colx,oy,scroll,lh,ph,c,scratch,wider(widest,width)) end end end
+fun paint{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,a: int,b: int,operation: TextPaint,rule: Option(VisualRule),
   colx: int,oy: int,scroll: int,lh: int,ph: int,c: uint,scratch: &Buf >> _): [r:nat] int(r) = let
   val @(ok_a,off_a)=visual_rows_offset(rows,a) val @(ok_b,off_b)=visual_rows_offset(rows,b)
   val range: TextRange= @{start=off_a,finish=off_b}
@@ -57,12 +64,12 @@ fun paint{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,a
   (* count - i rows are left to visit; i past the count leaves none. *)
   val left=airlock_int(isub(count,i))
 in if not(ok_a andalso ok_b andalso ok_i) then 0
-  else if left >= 0 then walk(left,f,r,d,rows,i,range,operation,colx,oy,scroll,lh,ph,c,scratch,0) else 0 end
+  else if left >= 0 then walk(left,f,r,d,rows,i,range,operation,rule,colx,oy,scroll,lh,ph,c,scratch,0) else 0 end
 implement visual_draw_slice(f,r,d,a,b,colx,oy,scroll,lh,ph,c,scratch) = let
   val t0 = performance_now_ns()
   val state=doc_visual_take(d)
   val width=case+ state of | None_vt() => 0 | Some_vt(rows) =>
-    paint(f,r,d,rows,a,b,PaintGlyphs(@{start=a,finish=b}),colx,oy,scroll,lh,ph,c,scratch)
+    paint(f,r,d,rows,a,b,PaintGlyphs(@{start=a,finish=b}),None(),colx,oy,scroll,lh,ph,c,scratch)
   val ()=doc_visual_put(d,state)
   val () = performance_phase_end(PERF_PHASE_VISUAL_PAINT, t0)
 in width end
@@ -71,7 +78,7 @@ implement visual_draw_selection(f,r,d,colx,oy,scroll,lh,scratch) = let
   val state=doc_visual_take(d)
   val a=imin(doc_caret(d),doc_anchor(d)) val b=imax(doc_caret(d),doc_anchor(d))
   val ()=case+ state of | None_vt() => () | Some_vt(rows) => let val+ VisualRows(t,m,l,data,n,key,plans)=rows
-    in (* the painted width is not needed: a selection only draws *) seen_int(paint(f,r,d,rows,a,b,PaintSelection(@{start=a,finish=b},0),colx,oy,scroll,key.height,WORD16_MODULUS,col_sel(),scratch)) end
+    in (* the painted width is not needed: a selection only draws *) seen_int(paint(f,r,d,rows,a,b,PaintSelection(@{start=a,finish=b},0),None(),colx,oy,scroll,key.height,WORD16_MODULUS,col_sel(),scratch)) end
   val ()=doc_visual_put(d,state)
 in performance_phase_end(PERF_PHASE_VISUAL_PAINT, t0) end
 implement visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,offset,height,c,scratch) = let
@@ -79,6 +86,14 @@ implement visual_draw_band(f,r,d,a,b,colx,oy,scroll,lh,ph,offset,height,c,scratc
   val state=doc_visual_take(d)
   val ()=case+ state of | None_vt() => () | Some_vt(rows) =>
     (* the painted width is not needed: a band only draws *)
-    seen_int(paint(f,r,d,rows,a,b,PaintSelection(@{start=a,finish=b},height),colx,iadd(oy,offset),scroll,lh,ph,c,scratch))
+    seen_int(paint(f,r,d,rows,a,b,PaintSelection(@{start=a,finish=b},height),None(),colx,iadd(oy,offset),scroll,lh,ph,c,scratch))
+  val ()=doc_visual_put(d,state)
+in performance_phase_end(PERF_PHASE_VISUAL_PAINT, t0) end
+implement visual_draw_rule(f,r,d,a,b,colx,oy,scroll,lh,ph,rule,thickness,c,scratch) = let
+  val t0 = performance_now_ns()
+  val state=doc_visual_take(d)
+  val ()=case+ state of | None_vt() => () | Some_vt(rows) =>
+    (* the painted width is not needed: a rule only draws *)
+    seen_int(paint(f,r,d,rows,a,b,PaintSelection(@{start=a,finish=b},thickness),Some(rule),colx,oy,scroll,lh,ph,c,scratch))
   val ()=doc_visual_put(d,state)
 in performance_phase_end(PERF_PHASE_VISUAL_PAINT, t0) end
