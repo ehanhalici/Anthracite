@@ -44,6 +44,7 @@ ANTH_KERNEL_POOL_ROOTS()
 #define REG_SLOTS 0
 #define REG_JITTER 1
 #define REG_COUNTERS 2
+#define REG_FORCED 3
 #define REG_COUNT 8
 #define REG_LOAD_SAMPLED_AT 9
 #define REG_ACTIVE_COUNT 10
@@ -53,6 +54,8 @@ ANTH_KERNEL_POOL_ROOTS()
 #define REG_WRAP_CURSOR 18
 #define REG_WRAP_TOTAL 19
 #define REG_WRAP_DISABLED 20
+#define REG_WRAP_OFF 21
+#define REG_SEARCH_OFF 22
 #define REG_SEARCH_GENERATION 24
 #define REG_SEARCH_ACTIVE 25
 #define REG_SEARCH_CHUNKS 26
@@ -162,7 +165,6 @@ extern fun k_die(msg: string): void = "mac#anth_k_die"
 extern fun k_run_job(context: ptr, job: ptr): ptr = "mac#anth_k_run_job"
 extern fun k_context_open(): ptr = "mac#anth_k_context_open"
 extern fun k_clock_ns(): lint = "mac#anth_k_clock_ns"
-extern fun k_getenv(name: string): Stropt0 = "mac#getenv"
 
 (* ---- small helpers ---- *)
 fun imax_1(i: int): int = if i > 0 then i else 1
@@ -194,11 +196,6 @@ typedef maybe_chunk = [i:int | i >= ~1; i < SEARCH_CHUNKS] int i
 fun started_worker(i: int): maybe_wid = let val i = airlock_int(i) val n = pool_count() in
   if i >= 0 then (if i < n then i else ~1) else ~1 end
 fun wstat_add{f:nat | f < WSTATS}(w: wid, f: int f, v: lint): void = k_wstat_store(w, f, k_wstat(w, f) + v)
-fun env_first(name: string): int = let val v = k_getenv(name) in
-  if stropt_is_some(v) then let val s = stropt_unsome(v) in
-    if string_isnot_empty(s) then char2int0(string_head(s)) else 0 end
-  else 0 end
-fun env_is(name: string, c: char): bool = env_first(name) = char2int0(c)
 
 (* ---- rings ---- *)
 fun ring_push{r:nat | r < RINGS}(w: wid, r: int r, kind: int, payload: ptr): bool = let
@@ -474,19 +471,6 @@ fun list_cores(): natLte(POOL_MAX) = let
   val n = scan_cores(0, 0, self, 0)
 in scan_cores(0, 1, self, n) end
 
-(* atoi: leading decimal integer of the value ("-1" is -1). *)
-(* left: characters not yet read; one per step, so the walk ends at the string end. *)
-fun env_digits{n:nat}{k:nat} .<k>. (s: string n, left: int k, i: int, negative: bool, acc: int): int =
-  if left = 0 then (if negative then ~acc else acc) else let val i = airlock_int(i) in
-  if i >= 0 then (if i < sz2i(string1_length(s)) then let val c = char2int0(string_get_at(s, i2sz(i))) in
-      if i = 0 andalso c = 45 then env_digits(s, left - 1, 1, true, 0)
-      else if is_digit(c) andalso acc < 100000 then env_digits(s, left - 1, i + 1, negative, acc * 10 + (c - 48))
-      else if negative then ~acc else acc end
-    else if negative then ~acc else acc) else acc end
-fun parse_env_int(name: string): int = let val v = k_getenv(name) in
-  if stropt_is_some(v) then let val s = stropt_unsome(v) in env_digits(s, sz2i(string1_length(s)), 0, false, 0) end else 0 end
-fun env_present(name: string): bool = stropt_is_some(k_getenv(name))
-
 fun setup_worker{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (i: int i, wanted: int, cores: int): void =
   if i < POOL_MAX then (if i < wanted then let
       (* More workers than free cores (forced by env): unassigned extras. *)
@@ -506,12 +490,11 @@ fun start_workers{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (i: int i, wanted: int):
   else i
 
 fun pool_start(): void = let
-  val () = set_reg_int(REG_JITTER, if env_is("ANTHRACITE_THREAD_JITTER", '1') then 1 else 0)
-  val () = set_reg_int(REG_COUNTERS, if env_is("ANTHRACITE_WORKER_COUNTERS", '1') then 1 else 0)
   val cores = list_cores()
   val quota = cgroup_cpus()
   val n: int = if quota > 0 andalso cores > quota - 1 then (if quota - 1 > 0 then quota - 1 else 0) else cores
-  val wanted0: int = if env_present("ANTHRACITE_WORKERS") then parse_env_int("ANTHRACITE_WORKERS") else n
+  val forced = reg_int(REG_FORCED)
+  val wanted0: int = if forced > 0 then forced - 1 else n
   val wanted: int = if int_gt(wanted0, POOL_MAX) then POOL_MAX else wanted0
   val tick = k_clk_tck()
   val () = k_set_reg(REG_TICK_NS, if tick > 0L then 1000000000L / tick else 10000000L)
@@ -521,6 +504,25 @@ in if int_gt(1, wanted) then () else let
     (* The main thread is claimed before any worker can ask. *)
     val _ = thread_is_main()
   in set_reg_int(REG_COUNT, start_workers(0, wanted)) end end
+
+(* The configuration from the shell. Registers in line 0 are written only while no worker
+   exists (the pool is not started); the main thread's wrap/search switches any time. *)
+val worker_config_default = @{size_auto=true, size=0, jitter=false, counters=false, wrap=true, search=true}
+implement workers_configure(config) = let
+  val () = if k_pool_state() = 0 then let
+      val () = set_reg_int(REG_FORCED, if config.size_auto then 0 else config.size + 1)
+      val () = set_reg_int(REG_JITTER, if config.jitter then 1 else 0)
+    in set_reg_int(REG_COUNTERS, if config.counters then 1 else 0) end
+    else ()
+  val () = set_reg_int(REG_WRAP_OFF, if config.wrap then 0 else 1)
+in set_reg_int(REG_SEARCH_OFF, if config.search then 0 else 1) end
+implement workers_set_wrap(on) = set_reg_int(REG_WRAP_OFF, if on then 0 else 1)
+implement workers_set_search(on) = set_reg_int(REG_SEARCH_OFF, if on then 0 else 1)
+fun flat_size(size: int): [n:nat | n <= 32] int(n) = let val n = airlock_int(size) in
+  if n >= 0 then (if n <= POOL_MAX then n else POOL_MAX) else 0 end
+implement workers_configure_flat(size, jitter, counters, wrap, search) =
+  workers_configure(@{size_auto= size < 0, size= flat_size(size), jitter= jitter <> 0,
+    counters= counters <> 0, wrap= wrap <> 0, search= search <> 0})
 
 fun await_pool(): void = if k_pool_state() = 2 then () else let val () = k_yield() in await_pool() end
 implement workers_ensure() =
@@ -670,7 +672,7 @@ implement wrap_received(worker) = reg_bump(REG_WRAP_TOTAL, ~1)
 implement wrap_outstanding() = reg_int(REG_WRAP_TOTAL)
 implement wrap_disable() = set_reg_int(REG_WRAP_DISABLED, 1)
 implement wrap_enabled() =
-  reg_int(REG_WRAP_DISABLED) = 0 andalso not(env_is("ANTHRACITE_PARALLEL_WRAP", '0')) andalso workers_ensure() > 0
+  reg_int(REG_WRAP_DISABLED) = 0 andalso reg_int(REG_WRAP_OFF) = 0 andalso workers_ensure() > 0
 
 (* ---- main-thread plan for parallel literal search ----
    One search runs at a time. Its files are split into chunks (first file of
@@ -721,4 +723,4 @@ implement search_unpark_raw(chunk) = let val c = planned_chunk(chunk) in
 implement search_sent() = reg_bump(REG_SEARCH_INFLIGHT, 1)
 implement search_got() = reg_bump(REG_SEARCH_INFLIGHT, ~1)
 implement search_inflight() = reg_int(REG_SEARCH_INFLIGHT)
-implement search_parallel_enabled() = not(env_is("ANTHRACITE_PARALLEL_SEARCH", '0')) andalso workers_ensure() > 0
+implement search_parallel_enabled() = reg_int(REG_SEARCH_OFF) = 0 andalso workers_ensure() > 0

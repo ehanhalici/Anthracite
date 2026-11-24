@@ -1,5 +1,7 @@
 staload "os/fs.sats"
 staload "os/fs_buf.sats"
+staload "os/cstr.sats"
+staload "core_runtime/workers.sats"
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 staload "data_text/source/text_source.sats"
@@ -740,12 +742,15 @@ fun deferred_rows_match_full(f: !Font,r: !Rend): Nat = let
   val ()=doc_free(full) val ()=doc_free(deferred)
 in geometry+test_miss(igt(started,0))+visible+leftover+differ+heights end
 
-(* ANTHRACITE_PARALLEL_WRAP is read per step: "0" = main-thread budget path, "1" = workers. *)
+(* The parallel wrap switch of the worker configuration: "0" is the main-thread budget path,
+   anything else the workers. *)
+fun set_wrap_mode(mode: string): void = workers_set_wrap(c_strcmp(mode,"0") <> 0)
+(* The switch is read per step: "0" = main-thread budget path, "1" = workers. *)
 fun deferred_in_mode(f: !Font,r: !Rend,mode: string): Nat = let
-  val _=set_env("ANTHRACITE_PARALLEL_WRAP",mode,1)
+  val ()=set_wrap_mode(mode)
   val () = print_string("event=visual_deferred_mode parallel=") val () = print_string(mode) val () = print_newline()
   val errors=deferred_rows_match_full(f,r)
-  val _=set_env("ANTHRACITE_PARALLEL_WRAP","1",1)
+  val ()=set_wrap_mode("1")
 in errors end
 implement native_visual_layout_cases(f,r) = let val before=mem_live() var d: Doc = doc_open()
   val body=test(f,r,d) val markup=markdown(f,r) val hard=hard_lines(f,r)+crlf_and_guards(f,r)

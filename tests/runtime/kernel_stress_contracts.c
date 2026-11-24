@@ -39,6 +39,7 @@ void *anth_arena_malloc(size_t size);
 void anth_arena_free(void *ptr);
 long anth_arena_stat(int field);
 int anth_workers_ensure(void);
+void anth_workers_configure(int size, int jitter, int counters, int wrap, int search);
 int anth_workers_count(void);
 int anth_workers_has_room(int worker);
 int anth_workers_queued(int worker);
@@ -197,8 +198,7 @@ static void *observer_body(void *arg) {
 }
 
 static int mode_pool(void) {
-  setenv("ANTHRACITE_WORKERS", "4", 1);
-  setenv("ANTHRACITE_THREAD_JITTER", "1", 1);
+  anth_workers_configure(4, 1, 0, 1, 1);
   const uint64_t total = 4000;
   seen_ids = calloc((size_t)total, 1);
   deadline = now_ns() + (uint64_t)WALL_SECONDS * 1000000000ull;
@@ -226,8 +226,7 @@ static int mode_pool(void) {
 
 /* ---- mode ring ---------------------------------------------------------- */
 static int mode_ring(void) {
-  setenv("ANTHRACITE_WORKERS", "1", 1);
-  setenv("ANTHRACITE_THREAD_JITTER", "0", 1);
+  anth_workers_configure(1, 0, 0, 1, 1);
   const uint64_t total = 3000, hold = 500;
   seen_ids = calloc((size_t)total, 1);
   deadline = now_ns() + (uint64_t)WALL_SECONDS * 1000000000ull;

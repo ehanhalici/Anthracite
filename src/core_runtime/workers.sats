@@ -22,11 +22,35 @@
    sleep on a futex word (Dekker handshake with the producer).
 
    Payloads are owned ATS boxes; ownership moves with the payload (the typed
-   submit/take wrappers of each job kind). ANTHRACITE_WORKERS=<n> overrides the
-   worker count (0 disables the pool). *)
+   submit/take wrappers of each job kind).
+
+   Configuration: the kernel reads no environment. The shell reads the variables once
+   (core_runtime/worker_config.sats) and hands a WorkerConfig to workers_configure;
+   ANTHRACITE_WORKERS=<n> is a forced pool size (0 disables the pool). *)
 %{#
 #include "core_runtime/kernel/kernel.cats"
 %}
+(* The pool's configuration. The pool size, jitter and counters take effect only when
+   the pool has not started yet (workers_ensure starts it once); wrap and search may be
+   switched at any time from the main thread. Not configured: the pool size is
+   automatic, jitter and counters off, parallel wrap and search on. *)
+macdef WORKER_POOL_LIMIT = 32
+typedef WorkerConfig = @{
+  size_auto= bool,                      (* true: one worker per free physical core *)
+  size= [n:nat | n <= 32] int(n),       (* the forced worker count when not size_auto; 0 disables the pool *)
+  jitter= bool,                         (* random short delays before jobs (tests) *)
+  counters= bool,                       (* per-worker hardware counters *)
+  wrap= bool,                           (* background line shaping on the workers *)
+  search= bool                          (* vault search on the workers *)
+}
+val worker_config_default: WorkerConfig
+fun workers_configure(config: WorkerConfig): void
+(* Switch only the parallel wrap / search of the current configuration (main thread). *)
+fun workers_set_wrap(on: bool): void
+fun workers_set_search(on: bool): void
+(* The same for a caller that is not ATS (the C stress test): size < 0 is automatic,
+   a size above WORKER_POOL_LIMIT is the limit; flags are 0 or not 0. *)
+fun workers_configure_flat(size: int, jitter: int, counters: int, wrap: int, search: int): void = "ext#anth_workers_configure"
 macdef WORKER_JOB_WRAP = 0
 macdef WORKER_JOB_SEARCH = 1
 fun workers_ensure(): int = "ext#anth_workers_ensure"

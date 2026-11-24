@@ -15,6 +15,8 @@ staload "os/cstr.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
 staload "core_runtime/performance.sats"
+staload "core_runtime/workers.sats"
+staload "core_runtime/worker_config.sats"
 staload "support/test_os_airlock.sats"
 macdef DEFAULT_REPEAT = 20
 macdef MAX_REPEAT = 10000
@@ -43,6 +45,7 @@ fun main_with(pf: !Ingress | ): void = if c_argc() < 3 orelse c_argc() > 4 then 
   val count=imin(MAX_REPEAT,requested)
   var vault=buf_make(0) var query=buf_make(0)
   val ()=buffer_append_string(vault,c_argv(1)) val ()=buffer_append_string(query,c_argv(2))
+  val ()=workers_configure(worker_config_read(pf | ))
   val ()=performance_enable(1)
   val before=mem_live()
   val ()=repeat_checked(pf | count,vault,query)

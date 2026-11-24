@@ -17,6 +17,7 @@ staload "os/cstr.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/workers.sats"
+staload "core_runtime/worker_config.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
@@ -72,7 +73,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,d: !DocOf(nD
   in drain(left-1,f,r,d,view,lh) end
 
 fun shaped(f: !Font,r: !Rend,path: string,lh: int,parallel: string): Doc = let
-  val _=set_env("ANTHRACITE_PARALLEL_WRAP",parallel,1)
+  val ()=workers_set_wrap(c_strcmp(parallel,"0") <> 0)
   var d: Doc = doc_open() val _=doc_load(d,path) val ()=doc_set_caret_move(d,0)
   val view: VisualViewport= @{anchorLine= ~1,offset=0,height=VIEW_PIXELS}
   val _=visual_layout_prepare_band(f,r,d,WIDTH_PIXELS,ViewRead,lh,view)
@@ -122,10 +123,19 @@ fun checked(f: !Font,r: !Rend): Nat = let
   val ()=doc_free(reference)
 in (errors+test_miss(ieq(leaked,0))) end
 
+(* The driver's worker variables (ANTHRACITE_WORKERS, _THREAD_JITTER, _WORKER_COUNTERS) are
+   read once through the door and handed to the pool before it starts. *)
+fun configured_workers(): void = let
+  val (pf | ()) = ingress_open()
+  val () = workers_configure(worker_config_read(pf | ))
+  prval () = ingress_close(pf)
+in () end
+
 implement main0() = if ine(c_argc(),3) then exit(2) else let
   val p=plat_open()
 in if not(plat_ok(p)) then let val ()=plat_close(p) in exit(77) end else let
   val r=rend_open() val f=font_open() val ()=font_set_px(f,18)
+  val () = configured_workers()
   val native=test_font_start(f)
   val errors = (if native then checked(f,r) else 1): Nat
   val ()=font_free(f) val ()=rend_close(r) val ()=plat_close(p)

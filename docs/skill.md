@@ -148,6 +148,15 @@ Süreç girdileri de kapıdan girer: argv bir kez `ingress_args` ile `RunMode`'a
 (EnvSet/EnvEmpty/EnvUnset) olarak okunur, anahtar ve yol değişkenleri
 (`ingress_env_switch`, `ingress_env_path`) kullanılamaz değerde `env.<ad>` reddi ve adlı
 yedek alır; izleme bayrakları kabukta bir kez okunup çekirdeğe tipli değer olarak iner.
+Worker havuzu ortamı da kabuktan gelir: çekirdek (`kernel/workers.dats`) `getenv` çağırmaz;
+`worker_config_read(pf | )` (`core_runtime/worker_config.sats`) `ANTHRACITE_WORKERS` (aralık tipli
+0..32 sayı ya da otomatik), `_THREAD_JITTER`, `_WORKER_COUNTERS`, `_PARALLEL_WRAP`,
+`_PARALLEL_SEARCH` (bool) değişkenlerini bir kez okur, `main.dats` sonucu `workers_configure`
+ile verir. Tanımsız: adlı varsayılan, log yok; boş/bozuk: `env.<ad>` reddi + adlı yedek
+(`workers_auto`, `workers_limit`, `thread_jitter_off`, `worker_counters_off`, `parallel_wrap_on`,
+`parallel_search_on`). Havuz boyutu/jitter/sayaç yalnız havuz başlamadan etkilidir; wrap/search
+anahtarları `workers_set_wrap/_search` ile her an değişir (testler `setenv` yerine bunu kullanır).
+`ANTHRACITE_ARENA*` (`kernel/arena.dats`) `main`den önce okunduğu için kapsam dışıdır.
 Saat `ingress_now` ile `Instant` (nat ns, `foundation/instant.sats`) olarak okunur;
 çekirdek saati okumaz: olayın/karenin `Instant`'ını alır, zaman bütçeli döngüleri
 (arka plan sarma, embed işi) ise kabuğun verdiği `Clock` zaman kaynağıyla ölçer. Tek

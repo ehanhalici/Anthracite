@@ -10,6 +10,8 @@ staload "core_render/gl.sats"
 staload "core_runtime/selftest.sats"
 staload "core_runtime/application.sats"
 staload "core_runtime/performance.sats"
+staload "core_runtime/workers.sats"
+staload "core_runtime/worker_config.sats"
 staload "data_ast/document/doc.sats"
 staload "foundation/instant.sats"
 staload "effect/need.sats"
@@ -116,6 +118,7 @@ fun run_mode(pf: !Ingress | mode: RunMode): void = case+ mode of
 implement main0() = let
   val (ingress | ()) = ingress_open()
   val () = performance_runtime_init()
+  val () = workers_configure(worker_config_read(ingress | ))
   val () = run_mode(ingress | ingress_args(ingress | ))
   prval () = ingress_close(ingress)
 in

@@ -16,6 +16,7 @@ staload "os/cstr.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
 staload "core_runtime/workers.sats"
+staload "core_runtime/worker_config.sats"
 staload "support/test_os_airlock.sats"
 
 fun same(a: !Buf,b: !Buf): bool = buffer_equal_from(a,b,0)
@@ -35,9 +36,9 @@ fun parallel_runs_checked(pf: !Ingress | repeat: int,vault: !Buf,query: !Buf,hit
   else let val () = println!("event=parallel_search status=rejected reason=bad_repeat") in 1 end end
 fun one_query(pf: !Ingress | vault: !Buf,text: string,repeat: int): int = let
   var query=buf_make(0) val ()=buffer_append_string(query,text)
-  val _=set_env("ANTHRACITE_PARALLEL_SEARCH","0",1)
+  val ()=workers_set_search(false)
   var hits=buf_make(0) var meta=buf_make(0) val rows=search(pf | vault,query,hits,meta)
-  val _=set_env("ANTHRACITE_PARALLEL_SEARCH","1",1)
+  val ()=workers_set_search(true)
   val started=mono_ns()
   val mismatches=parallel_runs_checked(pf | repeat,vault,query,hits,meta,rows)
   val elapsed=mono_ns()-started
@@ -52,6 +53,7 @@ fun queries{n:nat} .<n>. (pf: !Ingress | left: int(n),vault: !Buf,i: int,repeat:
 fun queries_checked(pf: !Ingress | count: int,vault: !Buf,repeat: int): int = let val n=airlock_int(count) in
   if n >= 0 then queries(pf | n,vault,3,repeat,0) else 1 end
 fun main_with(pf: !Ingress | ): void = if c_argc() < 4 then exit(2) else let
+  val ()=workers_configure(worker_config_read(pf | ))
   val _=workers_ensure()
   var vault=buf_make(0) val ()=buffer_append_string(vault,c_argv(1))
   val before=mem_live()
