@@ -37,8 +37,9 @@ fun parse_bound{n:nat}(b: !BufN(n),s0: OtSpan,glyphs: int): GposMarkLigatureRead
   val s=ot_span_lift(s0)
 in if ot_span_in(bufn_len(b),s) then gpos_mark_ligature_parse_n(b,s,glyphs)
   else MarkLigatureRejected(ot_error(OtBounds(),s0)) end
+implement gpos_mark_ligature_parse_in(b,s,glyphs) = parse_bound(b,s,glyphs)
 implement gpos_mark_ligature_parse(b,s,glyphs) = let
   val () = buf_index_borrow(b)
-  val r = parse_bound(b,s,glyphs)
+  val r = gpos_mark_ligature_parse_in(b,s,glyphs)
   val () = buf_unindex_borrow(b)
 in r end

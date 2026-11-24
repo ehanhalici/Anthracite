@@ -39,8 +39,9 @@ in if n < 0 then let val ()=println! ("event=ot_extension_lookup status=rejected
   else if f < 6 + 2*n then Some_vt(ot_error(OtBounds(),s0))
   else if f > s.length then Some_vt(ot_error(OtBounds(),s0))
   else ot_extension_lookup_validate_n(b,s,domain,n,f) end
+implement ot_extension_lookup_validate_in(b,s,domain,count,floor) = validate_bound(b,s,domain,count,floor)
 implement ot_extension_lookup_validate(b,s,domain,count,floor) = let
   val () = buf_index_borrow(b)
-  val r = validate_bound(b,s,domain,count,floor)
+  val r = ot_extension_lookup_validate_in(b,s,domain,count,floor)
   val () = buf_unindex_borrow(b)
 in r end

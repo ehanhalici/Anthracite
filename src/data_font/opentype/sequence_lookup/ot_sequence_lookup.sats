@@ -8,6 +8,8 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
    bytes. Querying never reboxes payloads or reparses their headers. *)
 fun ot_sequence_lookup_parse{kind:int}(b: !Buf,span: OtSpan,glyphs: int,
   domain: GsubSequenceDomain(kind)): OtSequenceLookupRead(kind)
+fun ot_sequence_lookup_parse_in{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int,
+  domain: GsubSequenceDomain(kind)): OtSequenceLookupRead(kind)
 fun ot_multiple_lookup_query(b: !Buf,lookup: !OtSequenceLookup(2),glyph: int): GsubSequenceView
 fun ot_multiple_lookup_query_n{nb:nat}(b: !BufN(nb),lookup: !OtSequenceLookup(2),glyph: int): GsubSequenceView
 (* Stop on actual selection, not merely Coverage: a prior short or empty set

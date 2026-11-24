@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 fun gpos_mark_ligature_parse(b: !Buf,span: OtSpan,glyphs: int): GposMarkLigatureRead
+fun gpos_mark_ligature_parse_in{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int): GposMarkLigatureRead
 fun gpos_mark_ligature_parse_n{n,o,l:nat | o + l <= n}(b: !BufN(n),span: OtSpanAt(o,l),glyphs: int): GposMarkLigatureRead
 (* component is zero-based and in logical order, even for RTL text. Source-run
    GSUB associations select it; this reader never guesses a last component. *)

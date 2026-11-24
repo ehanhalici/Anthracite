@@ -4,6 +4,8 @@ staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 fun gsub_sequences_parse_work{kind:int}(b: !Buf,span: OtSpan,glyphs: int,
   domain: GsubSequenceDomain(kind),remaining: &int >> _): GsubSequencesRead(kind)
+fun gsub_sequences_parse_work_in{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int,
+  domain: GsubSequenceDomain(kind),remaining: &int >> _): GsubSequencesRead(kind)
 fun gsub_alternate_select_info_in{n:nat}(b: !BufN(n),info: GsubSequenceInfo,glyph: int,choice: int): GsubSingleResult
 fun gsub_sequences_validate{kind:int}(b: !Buf,info: GsubSequenceInfo,
   domain: GsubSequenceDomain(kind),remaining: &int >> _): Option_vt(OtError)

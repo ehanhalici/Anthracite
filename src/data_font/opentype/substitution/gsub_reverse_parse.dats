@@ -36,10 +36,11 @@ fun header_at {n,o,l:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l),glyphs: int)
     else lookahead(b,s,glyphs,back) end
 fun header_bound {n:nat}(b: !BufN(n),s0: OtSpan,glyphs: int): Header = let val s=ot_span_lift(s0) in
   if ot_span_in(bufn_len(b),s) then header_at(b,s,glyphs) else HeaderBad(ot_error(OtBounds(),s0)) end
+implement gsub_reverse_parse_in(b,s,glyphs) = case+ header_bound(b,s,glyphs) of
+  | ~HeaderBad(e) => ReverseRejected(e)
+  | ~HeaderOk(info) => gsub_reverse_coverages_in(b,info)
 implement gsub_reverse_parse(b,s,glyphs) = let
   val () = buf_index_borrow(b)
-  val h = header_bound(b,s,glyphs)
+  val r = gsub_reverse_parse_in(b,s,glyphs)
   val () = buf_unindex_borrow(b)
-in case+ h of
-  | ~HeaderBad(e) => ReverseRejected(e)
-  | ~HeaderOk(info) => gsub_reverse_coverages(b,info) end
+in r end

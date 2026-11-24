@@ -33,12 +33,12 @@ fun parse_bound{kind:int}{n:nat}(b: !BufN(n),s0: OtSpan,domain: OtLayoutDomain(k
   val s=ot_span_lift(s0)
 in if ot_span_in(bufn_len(b),s) then ot_lookup_header_parse_n(b,s,domain)
   else LookupHeaderRejected(ot_error(OtBounds(),s0)) end
+implement ot_lookup_header_parse_in(b,s,domain) = parse_bound(b,s,domain)
 implement ot_lookup_header_parse(b,s,domain) = let
   val () = buf_index_borrow(b)
-  val r = parse_bound(b,s,domain)
+  val r = ot_lookup_header_parse_in(b,s,domain)
   val () = buf_unindex_borrow(b)
 in r end
-
 fun subtable_unbound(): OtChild = let
   val ()=println!("event=ot_lookup_header status=rejected reason=subtable_offset_outside_image") in
   @{kind=ChildInvalid(),span= @{offset=0,length=0}} end

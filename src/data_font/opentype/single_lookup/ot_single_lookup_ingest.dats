@@ -11,18 +11,23 @@ staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
-fun payload(b: !Buf,h: OtSingleHeader,glyphs: int,i: int): GsubSingleRead = let
-  val child=ot_lookup_subtable_child(b,h.span,h.floor,i)
+fun payload{nb:nat}(b: !BufN(nb),h: OtSingleHeader,glyphs: int,i: int): GsubSingleRead = let
+  val child=ot_lookup_subtable_child_in(b,h.span,h.floor,i)
 in case+ child.kind of
   | ChildMissing() => SingleRejected(ot_error(OtBounds(),h.span))
   | ChildInvalid() => SingleRejected(ot_error(OtBounds(),h.span))
-  | ChildPresent() => ot_single_payload(b,child.span,h.envelope,glyphs) end
-fun read{n,i:nat | i <= n} .<n-i>. (b: !Buf,h: OtSingleHeader,glyphs: int,t: OtSingleTables(n,i)): OtSingleTablesRead = let
+  | ChildPresent() => ot_single_payload_in(b,child.span,h.envelope,glyphs) end
+fun read{nb:nat}{n,i:nat | i <= n} .<n-i>. (b: !BufN(nb),h: OtSingleHeader,glyphs: int,t: OtSingleTables(n,i)): OtSingleTablesRead = let
   val+ OtSingleTables(rows,count,filled)=t
 in if filled = count then SingleTablesAccepted(t) else case+ payload(b,h,glyphs,filled) of
   | ~SingleRejected(e) => let val ()=ot_single_tables_dispose(t) in SingleTablesRejected(e) end
   | ~SingleAccepted(single) => let val+ ~GsubSingle(info)=single in
     read(b,h,glyphs,ot_single_tables_append(t,info)) end end
 (* The subtable count is a uint16 in the header's type. *)
-implement ot_single_tables_read(b,h,glyphs) = let val n=h.count in
+implement ot_single_tables_read_in(b,h,glyphs) = let val n=h.count in
   read(b,h,glyphs,ot_single_tables_make(n)) end
+implement ot_single_tables_read(b,h,glyphs) = let
+  val () = buf_index_borrow(b)
+  val r = ot_single_tables_read_in(b,h,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end

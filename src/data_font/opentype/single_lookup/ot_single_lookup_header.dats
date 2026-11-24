@@ -21,7 +21,12 @@ fun action(h: OtLookupInfo(1)): OtSingleHeaderRead = case+ h.action of
   | SubContext() => SingleHeaderRejected(ot_error(OtUnsupported(),h.span))
   | SubChained() => SingleHeaderRejected(ot_error(OtUnsupported(),h.span))
   | SubReverse() => SingleHeaderRejected(ot_error(OtUnsupported(),h.span))
-implement ot_single_header_parse(b,s) =
-  case+ ot_lookup_header_parse(b,s,OtSubstitution()) of
+implement ot_single_header_parse_in(b,s) =
+  case+ ot_lookup_header_parse_in(b,s,OtSubstitution()) of
   | ~LookupHeaderRejected(e) => SingleHeaderRejected(e)
   | ~LookupHeaderAccepted(h) => action(h)
+implement ot_single_header_parse(b,s) = let
+  val () = buf_index_borrow(b)
+  val r = ot_single_header_parse_in(b,s)
+  val () = buf_unindex_borrow(b)
+in r end

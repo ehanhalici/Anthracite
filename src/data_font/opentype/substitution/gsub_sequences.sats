@@ -3,6 +3,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 fun gsub_sequences_parse{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)): GsubSequencesRead(kind)
+fun gsub_sequences_parse_in{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)): GsubSequencesRead(kind)
 fun gsub_sequences_query{kind:int}(b: !Buf,table: !GsubSequences(kind),glyph: int): GsubSequenceView
 (* A glyph ID is 0..65535. The view is bound to the image once per read; a view outside it
    (never one a validated table produced) is logged and reads glyph 0. *)

@@ -30,10 +30,13 @@ fun cost_in {nb:nat} (b: !BufN(nb),info: GsubLigatureInfo): llint = let
   val floor=g0int2int_int_llint(iadd(info.count,info.coverage.count))+1024LL
 in case+ nat_ix(info.count) of
   | ~Some_vt(n) => sets(n,b,info,0,floor) | ~None_vt() => rejected() end
-implement ot_ligation_charge(b,info,remaining) = let
-  val () = buf_index_borrow(b)
+implement ot_ligation_charge_in(b,info,remaining) = let
   val cost=cost_in(b,info)
-  val () = buf_unindex_borrow(b)
 in if cost < g0int2int_int_llint(0) then false else if cost > g0int2int_int_llint(remaining) then false else let
   val ()=remaining := isub(remaining,airlock_i32(cost))
 in true end end
+implement ot_ligation_charge(b,info,remaining) = let
+  val () = buf_index_borrow(b)
+  val r = ot_ligation_charge_in(b,info,remaining)
+  val () = buf_unindex_borrow(b)
+in r end

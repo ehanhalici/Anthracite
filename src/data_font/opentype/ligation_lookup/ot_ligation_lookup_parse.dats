@@ -21,13 +21,13 @@ fun finished{n,g:nat}(h: OtLookupInfo(1),glyphs: int(g),maximum: int,t: OtLigati
   | ~Some_vt(m) => LigationLookupAccepted(OtLigationLookup(h,glyphs,m,t))
   | ~None_vt() => let val ()=println!("event=ligation_lookup_parse status=rejected reason=negative_maximum")
     val ()=ot_ligation_tables_dispose(t) in LigationLookupRejected(ot_error(OtBounds(),h.span)) end
-fun cache{g:nat}(b: !Buf,h: OtLookupInfo(1),glyphs: int(g)): OtLigationLookupRead = let var maximum: int=0
-in case+ ot_ligation_tables_read(b,h,glyphs,maximum) of | ~LigationTablesRejected(e) => LigationLookupRejected(e)
+fun cache{nb:nat}{g:nat}(b: !BufN(nb),h: OtLookupInfo(1),glyphs: int(g)): OtLigationLookupRead = let var maximum: int=0
+in case+ ot_ligation_tables_read_in(b,h,glyphs,maximum) of | ~LigationTablesRejected(e) => LigationLookupRejected(e)
   | ~LigationTablesAccepted(t) => finished(h,glyphs,maximum,t) end
-fun checked{g:nat}(b: !Buf,h: OtLookupInfo(1),glyphs: int(g)): OtLigationLookupRead =
-  case+ ot_lookup_extension_validate(b,h.span,h.action,h.count,ot_lookup_header_floor(h)) of
+fun checked{nb:nat}{g:nat}(b: !BufN(nb),h: OtLookupInfo(1),glyphs: int(g)): OtLigationLookupRead =
+  case+ ot_lookup_extension_validate_in(b,h.span,h.action,h.count,ot_lookup_header_floor(h)) of
   | ~Some_vt(e) => LigationLookupRejected(e) | ~None_vt() => cache(b,h,glyphs)
-fun selected{g:nat}(b: !Buf,h: OtLookupInfo(1),glyphs: int(g)): OtLigationLookupRead = case+ h.action of
+fun selected{nb:nat}{g:nat}(b: !BufN(nb),h: OtLookupInfo(1),glyphs: int(g)): OtLigationLookupRead = case+ h.action of
   | SubLigature() => checked(b,h,glyphs) | SubExtension() => checked(b,h,glyphs)
   | SubSingle() => LigationLookupRejected(ot_error(OtUnsupported(),h.span))
   | SubMultiple() => LigationLookupRejected(ot_error(OtUnsupported(),h.span))
@@ -35,11 +35,16 @@ fun selected{g:nat}(b: !Buf,h: OtLookupInfo(1),glyphs: int(g)): OtLigationLookup
   | SubContext() => LigationLookupRejected(ot_error(OtUnsupported(),h.span))
   | SubChained() => LigationLookupRejected(ot_error(OtUnsupported(),h.span))
   | SubReverse() => LigationLookupRejected(ot_error(OtUnsupported(),h.span))
-implement ot_ligation_lookup_parse(b,s,glyphs) =
+implement ot_ligation_lookup_parse_in(b,s,glyphs) =
   if not(ot_glyph_domain_valid(glyphs)) then LigationLookupRejected(ot_error(OtGlyphDomain(),s)) else
   case+ nat_ix(glyphs) of
   | ~None_vt() => let val ()=println!("event=ligation_lookup_parse status=rejected reason=negative_glyphs")
     in LigationLookupRejected(ot_error(OtGlyphDomain(),s)) end
-  | ~Some_vt(g) => case+ ot_lookup_header_parse(b,s,OtSubstitution()) of
+  | ~Some_vt(g) => case+ ot_lookup_header_parse_in(b,s,OtSubstitution()) of
     | ~LookupHeaderRejected(e) => LigationLookupRejected(e)
     | ~LookupHeaderAccepted(h) => selected(b,h,g)
+implement ot_ligation_lookup_parse(b,s,glyphs) = let
+  val () = buf_index_borrow(b)
+  val r = ot_ligation_lookup_parse_in(b,s,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end

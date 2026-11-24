@@ -11,5 +11,9 @@ fun ot_sequence_tables_get{n,k:nat | k < n}(tables: !OtSequenceTables(n,n),index
 fun ot_sequence_tables_dispose{n,i:nat}(tables: OtSequenceTables(n,i)): void
 fun ot_sequence_tables_read{kind:int}(b: !Buf,header: OtLookupInfo(1),glyphs: int,
   domain: GsubSequenceDomain(kind)): OtSequenceTablesRead
+fun ot_sequence_tables_read_in{kind:int}{nb:nat}(b: !BufN(nb),header: OtLookupInfo(1),glyphs: int,
+  domain: GsubSequenceDomain(kind)): OtSequenceTablesRead
 fun ot_sequence_payload{kind:int}(b: !Buf,span: OtSpan,action: OtLookupKind(1),
+  glyphs: int,domain: GsubSequenceDomain(kind),remaining: &int >> _): GsubSequencesRead(kind)
+fun ot_sequence_payload_in{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,action: OtLookupKind(1),
   glyphs: int,domain: GsubSequenceDomain(kind),remaining: &int >> _): GsubSequencesRead(kind)

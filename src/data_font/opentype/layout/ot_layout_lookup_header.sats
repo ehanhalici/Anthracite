@@ -4,6 +4,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 datavtype OtLookupHeaderRead(kind:int) = LookupHeaderAccepted(kind) of OtLookupInfo(kind)
   | LookupHeaderRejected(kind) of OtError
 fun ot_lookup_header_parse{kind:int}(b: !Buf,span: OtSpan,domain: OtLayoutDomain(kind)): OtLookupHeaderRead(kind)
+fun ot_lookup_header_parse_in{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,domain: OtLayoutDomain(kind)): OtLookupHeaderRead(kind)
 (* The first byte past the lookup header and its subtable offsets: the count is a uint16 in the
    descriptor's type, so the floor has no failing case. *)
 fun ot_lookup_header_floor{kind:int}(header: OtLookupInfo(kind)): [r:nat] int(r)

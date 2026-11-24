@@ -30,8 +30,9 @@ fun parse_bound{n:nat}(b: !BufN(n),s0: OtSpan,glyphs: int): GposPairRead = let
   val s=ot_span_lift(s0)
 in if ot_span_in(bufn_len(b),s) then gpos_pair_parse_n(b,s,glyphs)
   else PairRejected(ot_error(OtBounds(),s0)) end
+implement gpos_pair_parse_in(b,s,glyphs) = parse_bound(b,s,glyphs)
 implement gpos_pair_parse(b,s,glyphs) = let
   val () = buf_index_borrow(b)
-  val r = parse_bound(b,s,glyphs)
+  val r = gpos_pair_parse_in(b,s,glyphs)
   val () = buf_unindex_borrow(b)
 in r end

@@ -45,8 +45,9 @@ fun parse_at {n,o,l:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l),glyphs: int):
   else format_of(b,s,glyphs)
 fun parse_bound {n:nat}(b: !BufN(n),s0: OtSpan,glyphs: int): GsubSingleRead = let val s=ot_span_lift(s0) in
   if ot_span_in(bufn_len(b),s) then parse_at(b,s,glyphs) else SingleRejected(ot_error(OtBounds(),s0)) end
+implement gsub_single_parse_in(b,s,glyphs) = parse_bound(b,s,glyphs)
 implement gsub_single_parse(b,s,glyphs) = let
   val () = buf_index_borrow(b)
-  val r = parse_bound(b,s,glyphs)
+  val r = gsub_single_parse_in(b,s,glyphs)
   val () = buf_unindex_borrow(b)
 in r end

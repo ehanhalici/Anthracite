@@ -4,6 +4,8 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 fun ot_context_parse{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,
   domain: OtLayoutDomain(kind),mode: OtContextMode): OtContextRead(kind)
+fun ot_context_parse_in{kind:int}{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int,lookups: int,
+  domain: OtLayoutDomain(kind),mode: OtContextMode): OtContextRead(kind)
 (* The same over the indexed image: the parse binds nothing further, every table is a typed child. *)
 fun ot_context_parse_n{kind:int}{n,o,l:nat | o + l <= n}(b: !BufN(n),span: OtSpanAt(o,l),glyphs: int,lookups: int,
   domain: OtLayoutDomain(kind),mode: OtContextMode): OtContextRead(kind)
