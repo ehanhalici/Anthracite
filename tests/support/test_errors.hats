@@ -3,16 +3,9 @@
 
 staload "airlock.sats"
 
-(* An error count accumulated through plain-int test helpers, narrowed once at the
-   end of a contract function. A negative count is impossible by construction; if it
-   ever appears it is logged and counted as one more error, never accepted. *)
-fun test_errors_nat(count: int): [n:nat] int(n) = let
-  val [c:int] c = airlock_int(count)
-in
-  if c >= 0 then c else let
-    val () = println!("event=test_errors_negative count=", c)
-  in 1 end
-end
+(* Test error counts are carried as prelude `Nat` from the first `var errors: Nat`
+   to the contract's `[n:nat] int(n)` result: every helper that adds to a count
+   returns `Nat`, so no count is ever narrowed at run time. *)
 
 (* One error for a failed check, none for a passed one; the range lets accumulators
    stay proven natural numbers. *)
