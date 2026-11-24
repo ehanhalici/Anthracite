@@ -29,6 +29,7 @@ staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
 staload "ui_workspace/commands/ui_menu.sats"
 staload "ui_workspace/tree/ui_tree.sats"
+staload "ui_workspace/application/tree_effects.sats"
 
 macdef TEST_BUFFER_BYTES = 1024
 macdef SESSION_FONT_PIXELS = 18
@@ -295,11 +296,11 @@ fun make_child_path(base: string, tail: string): Buf = let
   val () = buffer_append_string(b, tail)
 in b end
 
-fun check_dup_file(vs: string, out_file: &Buf >> Buf): bool = let
+fun check_dup_file(pf: !Ingress | vs: string, out_file: &Buf >> Buf): bool = let
   val note = make_child_path(vs, "note.md")
   val body = "merhaba\n"
   val _ = fs_atomic_write(buffer_c_string(note), c_str_ptr(body), 8)
-  val dup_ok = do_duplicate(note, false, out_file)
+  val dup_ok = app_do_duplicate(pf | note, false, out_file)
   val name_ok = ends(out_file, "note 1.md")
   val sz_ok = ieq(fs_size(buffer_c_string(out_file)), 8)
   val () = buf_free(note)
@@ -307,14 +308,14 @@ in
   dup_ok andalso name_ok andalso sz_ok
 end
 
-fun check_dup_dir(vs: string, out_dir: &Buf >> Buf): bool = let
+fun check_dup_dir(pf: !Ingress | vs: string, out_dir: &Buf >> Buf): bool = let
   val fdir = make_child_path(vs, "folder")
   val sub = make_child_path(vs, "folder/sub")
   val _ = fs_mkdir(buffer_c_string(fdir))
   val _ = fs_mkdir(buffer_c_string(sub))
   val nested = make_child_path(vs, "folder/sub/a.md")
   val _ = fs_atomic_write(buffer_c_string(nested), c_str_ptr("nested\n"), 7)
-  val dup_ok = do_duplicate(fdir, true, out_dir)
+  val dup_ok = app_do_duplicate(pf | fdir, true, out_dir)
   val copied = make_child_path(buffer_c_string(out_dir), "sub/a.md")
   val child_ok = ieq(fs_exists(buffer_c_string(copied)), 1) andalso ieq(fs_size(buffer_c_string(copied)), 7)
   val () = (buf_free(fdir); buf_free(sub); buf_free(nested); buf_free(copied))
@@ -322,31 +323,31 @@ in
   dup_ok andalso child_ok
 end
 
-fun check_delete_guards(v: !Buf, vs: string, out_dir: !Buf, out_file: !Buf): bool = let
+fun check_delete_guards(pf: !Ingress | v: !Buf, vs: string, out_dir: !Buf, out_file: !Buf): bool = let
   val v_copy = buffer_clone(v)
-  val ref_root = not(do_delete_in_vault(v, v_copy, true))
+  val ref_root = not(app_do_delete_in_vault(pf | v, v_copy, true))
   val dir_kept = ieq(fs_isdir(vs), 1)
   val esc = make_child_path(vs, "../escape")
-  val ref_esc = not(do_delete_in_vault(v, esc, false))
-  val del_d = do_delete_in_vault(v, out_dir, true)
+  val ref_esc = not(app_do_delete_in_vault(pf | v, esc, false))
+  val del_d = app_do_delete_in_vault(pf | v, out_dir, true)
   val d_gone = ieq(fs_exists(buffer_c_string(out_dir)), 0)
-  val del_f = do_delete_in_vault(v, out_file, false)
+  val del_f = app_do_delete_in_vault(pf | v, out_file, false)
   val f_gone = ieq(fs_exists(buffer_c_string(out_file)), 0)
   val () = (buf_free(v_copy); buf_free(esc))
 in
   ref_root andalso dir_kept andalso ref_esc andalso del_d andalso d_gone andalso del_f andalso f_gone
 end
 
-fun do_rn_str(old: !Buf, raw: string, out_p: &Buf >> Buf): bool = let
+fun do_rn_str(pf: !Ingress | old: !Buf, raw: string, out_p: &Buf >> Buf): bool = let
   var nb = buf_make(32)
   val () = buffer_append_string(nb, raw)
-  val ok = do_rename_resolved(old, nb, out_p)
+  val ok = app_do_rename_resolved(pf | old, nb, out_p)
   val () = buf_free(nb)
 in
   ok
 end
 
-fun tree_rename_contracts(v: !Buf, vs: string): bool = let
+fun tree_rename_contracts(pf: !Ingress | v: !Buf, vs: string): bool = let
   val n0 = make_child_path(vs, "rn_init.md")
   val _ = fs_atomic_write(buffer_c_string(n0), c_str_ptr("abc\n"), 4)
   var p1 = buf_make(128)
@@ -354,28 +355,28 @@ fun tree_rename_contracts(v: !Buf, vs: string): bool = let
   var p3 = buf_make(128)
   var p_empty = buf_make(128)
   var p_ws = buf_make(128)
-  val ok1 = do_rn_str(n0, "renamed", p1)
+  val ok1 = do_rn_str(pf | n0, "renamed", p1)
   val e1a = ends(p1, "renamed.md")
   val e1b = ieq(fs_exists(buffer_c_string(p1)), 1)
-  val ok2 = do_rn_str(p1, "v1.2", p2)
+  val ok2 = do_rn_str(pf | p1, "v1.2", p2)
   val e2a = ends(p2, "v1.2.md")
   val e2b = ieq(fs_exists(buffer_c_string(p2)), 1)
-  val ok3 = do_rn_str(p2, "final.md", p3)
+  val ok3 = do_rn_str(pf | p2, "final.md", p3)
   val e3a = ends(p3, "final.md")
   val e3b = not(ends(p3, ".md.md"))
   val e3c = ieq(fs_exists(buffer_c_string(p3)), 1)
-  val emp1 = not(do_rn_str(p3, "", p_empty))
-  val emp2 = not(do_rn_str(p3, "   ", p_ws))
+  val emp1 = not(do_rn_str(pf | p3, "", p_empty))
+  val emp2 = not(do_rn_str(pf | p3, "   ", p_ws))
   val kept = ieq(fs_exists(buffer_c_string(p3)), 1)
-  val c1 = do_delete_in_vault(v, p3, false)
+  val c1 = app_do_delete_in_vault(pf | v, p3, false)
   val dA = make_child_path(vs, "dirA")
   val _ = fs_mkdir(buffer_c_string(dA))
   var dB = buf_make(128)
-  val okd = do_rn_str(dA, "dirB", dB)
+  val okd = do_rn_str(pf | dA, "dirB", dB)
   val eda = ends(dB, "dirB")
   val edb = not(ends(dB, ".md"))
   val edc = ieq(fs_isdir(buffer_c_string(dB)), 1)
-  val cd = do_delete_in_vault(v, dB, true)
+  val cd = app_do_delete_in_vault(pf | v, dB, true)
   val () = (buf_free(n0); buf_free(p1); buf_free(p2); buf_free(p3); buf_free(p_empty); buf_free(p_ws); buf_free(dA); buf_free(dB))
 in
   ok1 andalso e1a andalso e1b andalso ok2 andalso e2a andalso e2b
@@ -384,16 +385,16 @@ in
     andalso okd andalso eda andalso edb andalso edc andalso cd
 end
 
-fun tree_dup_delete_contracts(root: string): Nat = let
+fun tree_dup_delete_contracts(pf: !Ingress | root: string): Nat = let
   val v = make_child_path(root, "dup_vault")
   val _ = fs_mkdir(buffer_c_string(v))
   val vs = buffer_c_string(v)
   var out_file = buf_make(128)
   var out_dir = buf_make(128)
-  val ok_f = check_dup_file(vs, out_file)
-  val ok_d = check_dup_dir(vs, out_dir)
-  val ok_del = check_delete_guards(v, vs, out_dir, out_file)
-  val ok_rn = tree_rename_contracts(v, vs)
+  val ok_f = check_dup_file(pf | vs, out_file)
+  val ok_d = check_dup_dir(pf | vs, out_dir)
+  val ok_del = check_delete_guards(pf | v, vs, out_dir, out_file)
+  val ok_rn = tree_rename_contracts(pf | v, vs)
   val () = (buf_free(v); buf_free(out_file); buf_free(out_dir))
 in
   check(ok_f andalso ok_d andalso ok_del andalso ok_rn)
@@ -431,7 +432,7 @@ fun configuration(pf: !Ingress | root: string): Nat = let
   val selected=loaded andalso ieq(c_strcmp(buffer_c_string(active),root),0)
   val ()=buf_free(active)
   val strip_err=check_md_strip_one("/a/din/mini vird.md","mini vird")+check_md_strip_one("/a/din/not.MD","not")+check_md_strip_one("/a/din/resim.png","resim.png")+check_md_strip_one("/a/din/.md",".md")
-  val ui_err = menu_contract_checks()+tree_dup_delete_contracts(root)
+  val ui_err = menu_contract_checks()+tree_dup_delete_contracts(pf | root)
 in prefs_reject_contracts(pf | )+check(selected)+load_session(pf | root)+strip_err+ui_err end
 
 fun document_case(index: int): string =

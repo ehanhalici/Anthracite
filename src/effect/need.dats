@@ -74,6 +74,7 @@ fun fs_op_free(fop: FsOp): void = case+ fop of
   | ~FsRmdir(p) => buf_free(p)
   | ~FsRemoveTree(p) => buf_free(p)
   | ~FsCopyFile(a, b) => (buf_free(a); buf_free(b))
+  | ~FsCopyTree(a, b) => (buf_free(a); buf_free(b))
 
 implement need_free(n) = case+ n of
   | ~NeedNote(p) => buf_free(p)

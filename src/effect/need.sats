@@ -123,6 +123,9 @@ datavtype FsOp =
   | FsRmdir of (Buf)
   | FsRemoveTree of (Buf)
   | FsCopyFile of (Buf, Buf)
+  (* src, dst: a directory with everything below it (16 levels, MAX_DIR_ENTRIES entries per
+     directory); false at the first entry that cannot be copied. *)
+  | FsCopyTree of (Buf, Buf)
 
 (* ---- Requests and answers -------------------------------------------------------- *)
 

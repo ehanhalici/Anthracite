@@ -4,13 +4,13 @@ fun draw_side_body(f: !Font, r: !Rend, s: &App_record, h: int): void =
   else if is_side_files(s.side) then draw_sidebar_files(f, r, s, s.sidew, h)
   else draw_sidebar_config(f, r, s, h)
 
-fun draw_side(f: !Font, r: !Rend, a: !App, h: int): void =
+fun draw_side(pf: !Ingress | f: !Font, r: !Rend, a: !App, h: int): void =
   case+ a of
   | @APP(s) => let
       val () = font_set_px(f, s.fontpx)
       val () = draw_side_frame(r, s, h)
       val () = if is_side_search(s.side) then () else draw_side_title(f, r, s)
-      val () = ensure_tree_fresh(s)
+      val () = ensure_tree_fresh(pf | s)
       val () = draw_side_body(f, r, s, h)
       val () = rend_clip_pop(r)
     in

@@ -50,8 +50,6 @@ fun path_meta_row(meta: &Buf >> _, row: int): Option_vt(PathRow)
 (* DirAsk (kind unknown) for a row the table does not hold. *)
 fun meta_dir(meta: &Buf >> _, row: int): DirMark
 fun meta_depth(meta: &Buf >> _, row: int): Option_vt(int)
-fun path_is_dir(path: string): bool
-fun child_kind(child: !Buf, skip: Toggle, isdir: DirMark): DirMark
 
 macdef MAX_TREE_ITEMS = 400
 macdef MAX_TREE_DEPTH = 6

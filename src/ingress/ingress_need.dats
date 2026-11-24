@@ -94,6 +94,100 @@ fun write_to(pf: !Ingress | to: WriteTo, path: string, b: !Buf): bool =
   | WriteNoteShadow() => write_shadow(path, b)
   | WriteNotePhysical() => write_physical(path, b)
 
+(* The tree copy of the file tree's duplicate (as it was in ui_tree): a directory is made,
+   then each entry ("." and ".." skipped) is copied, a subdirectory (by its kind, or by a stat
+   of it) with its tree; the copy stops, false, at the first entry that fails. At most 16
+   levels and COPY_TREE_ENTRIES entries per directory. *)
+macdef COPY_TREE_DEPTH = 16
+macdef COPY_TREE_ENTRIES = 65536
+macdef COPY_TREE_NAME_BYTES = 256
+
+fun path_join(a: !Buf, name: !Buf): Buf = let
+  var b: Buf = buf_make(iadd(iadd(buf_len(a), buf_len(name)), 2))
+  val na = buf_len(a)
+  val () = buf_append_at(b, a, 0, na)
+  val () = if igt(na, 0) andalso not(buf_byte_is(a, isub(na, 1), 47)) then buf_push(b, 47) else ()
+  val () = buf_append_at(b, name, 0, buf_len(name))
+  val () = buf_terminate(b)
+in b end
+
+(* The open directories of the copy, innermost first: handle, source, destination, the
+   levels still allowed below it, the entries it may still read. *)
+datavtype CopyStack(int) =
+  | CopyStackNil(0) of ()
+  | {s:nat} CopyStackCons(s+1) of (ptr, Buf, Buf, int, int, CopyStack(s))
+
+fun copy_stack_close{s:nat} .<s>. (st: CopyStack(s)): void = case+ st of
+  | ~CopyStackNil() => ()
+  | ~CopyStackCons(dp, src, dst, depth, rem, rest) => let
+      val () = dir_close(dp) val () = buf_free(src) val () = buf_free(dst)
+    in copy_stack_close(rest) end
+
+(* A directory at depth levels left: made at dst, opened at src. *)
+fun copy_open{s:nat}(depth: int, src: Buf, dst: Buf, below: CopyStack(s)): Option_vt(CopyStack(s+1)) =
+  if ile(depth, 0) then let val () = buf_free(src) val () = buf_free(dst) val () = copy_stack_close(below) in None_vt() end
+  else if ine(fs_mkdir(buf_cstr(dst)), 0) then let
+    val () = buf_free(src) val () = buf_free(dst) val () = copy_stack_close(below) in None_vt() end
+  else let
+    val dp = dir_open(buf_cstr(src))
+  in
+    if dp = the_null_ptr then let val () = buf_free(src) val () = buf_free(dst) val () = copy_stack_close(below) in None_vt() end
+    else Some_vt(CopyStackCons(dp, src, dst, depth, COPY_TREE_ENTRIES, below))
+  end
+
+(* One entry of the innermost directory per step; fuel bounds the steps of one copy (a cut
+   is logged and the copy fails). *)
+fun copy_steps{f,s:nat} .<f>. (fuel: int(f), st: CopyStack(s)): bool =
+  case+ st of
+  | ~CopyStackNil() => true
+  | ~CopyStackCons(dp, src, dst, depth, rem, rest) =>
+    if fuel = 0 then let
+      val () = println!("event=ingress kind=copy_tree status=rejected reason=too_large fallback=not_copied")
+    in copy_stack_close(CopyStackCons(dp, src, dst, depth, rem, rest)); false end
+    else if ile(rem, 0) then let
+      val () = dir_close(dp) val () = buf_free(src) val () = buf_free(dst)
+    in copy_steps(fuel - 1, rest) end
+    else let
+      var name = buf_make(COPY_TREE_NAME_BYTES)
+      var isdir: int = 0
+      val has_next = dir_next_buf(dp, name, 255, isdir)
+    in
+      if ieq(has_next, 0) then let
+        val () = buf_free(name) val () = dir_close(dp) val () = buf_free(src) val () = buf_free(dst)
+      in copy_steps(fuel - 1, rest) end
+      else let
+        val () = buf_trim_nul(name)
+        val () = buf_terminate(name)
+        val ns = buf_cstr(name)
+      in
+        if ieq(c_strcmp(ns, "."), 0) orelse ieq(c_strcmp(ns, ".."), 0) then let
+          val () = buf_free(name)
+        in copy_steps(fuel - 1, CopyStackCons(dp, src, dst, depth, isub(rem, 1), rest)) end
+        else let
+          val c_src = path_join(src, name)
+          val c_dst = path_join(dst, name)
+          val () = buf_free(name)
+          val is_d = ieq(fs_isdir(buf_cstr(c_src)), 1) orelse ieq(isdir, 1)
+          val here = CopyStackCons(dp, src, dst, depth, isub(rem, 1), rest)
+        in
+          if is_d then (case+ copy_open(isub(depth, 1), c_src, c_dst, here) of
+            | ~Some_vt(st2) => copy_steps(fuel - 1, st2)
+            | ~None_vt() => false)
+          else let
+            val ok = ieq(fs_copy_file(buf_cstr(c_src), buf_cstr(c_dst)), 0)
+            val () = buf_free(c_src) val () = buf_free(c_dst)
+          in if ok then copy_steps(fuel - 1, here) else let val () = copy_stack_close(here) in false end end
+        end
+      end
+    end
+
+macdef COPY_TREE_FUEL = 16777216
+
+fun copy_tree(depth: int, src: !Buf, dst: !Buf): bool =
+  case+ copy_open(depth, need_path_of(src), need_path_of(dst), CopyStackNil()) of
+  | ~Some_vt(st) => copy_steps(COPY_TREE_FUEL, st)
+  | ~None_vt() => false
+
 fun run_op(pf: !Ingress | fop: FsOp): bool =
   case+ fop of
   | ~FsMkdir(p) => let val ok = ingress_mkdir(pf | buf_cstr(p)) val () = buf_free(p) in ok end
@@ -103,6 +197,7 @@ fun run_op(pf: !Ingress | fop: FsOp): bool =
   | ~FsRmdir(p) => let val ok = ingress_rmdir(pf | buf_cstr(p)) val () = buf_free(p) in ok end
   | ~FsRemoveTree(p) => let val () = fs_remove_tree(buf_cstr(p)) val () = buf_free(p) in true end
   | ~FsCopyFile(a, b) => let val ok = ieq(fs_copy_file(buf_cstr(a), buf_cstr(b)), 0) val () = buf_free(a) val () = buf_free(b) in ok end
+  | ~FsCopyTree(a, b) => let val ok = copy_tree(COPY_TREE_DEPTH, a, b) val () = buf_free(a) val () = buf_free(b) in ok end
 
 fun list_reverse{a,b:nat} .<a>. (xs: DirList(a), acc: DirList(b)): DirList(a + b) =
   case+ xs of

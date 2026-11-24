@@ -1,0 +1,17 @@
+(* The shell side of the file tree's requests (ui_workspace/tree/ui_tree.sats): each one is
+   answered through the door and handed back to the tree. The tree decides what to list,
+   create, rename, delete or copy; these functions only run its requests. *)
+staload "mem.sats"
+staload "ingress/ingress.sats"
+
+(* The tree rows of path at depth (ui_tree.sats: tree_scan_start). *)
+fun app_tree_scan(pf: !Ingress | path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _): void
+(* A new note or folder named name in dir (nothing for an empty name; a failure is reported). *)
+fun app_do_create(pf: !Ingress | dir: !Buf, name: !Buf, isdir: bool): void
+(* true when old was renamed to out_new. *)
+fun app_do_rename_resolved(pf: !Ingress | old: !Buf, name: !Buf, out_new: &Buf >> Buf): bool
+fun app_do_delete(pf: !Ingress | path: !Buf): void
+(* true when src was copied to out_path (its free "<stem> <k><ext>" name). *)
+fun app_do_duplicate(pf: !Ingress | src: !Buf, is_dir: bool, out_path: &Buf >> Buf): bool
+(* true when target, strictly inside the vault, is gone. *)
+fun app_do_delete_in_vault(pf: !Ingress | vault: !Buf, target: !Buf, is_dir: bool): bool

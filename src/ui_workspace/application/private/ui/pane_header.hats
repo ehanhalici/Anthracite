@@ -567,7 +567,7 @@ fun app_reveal_in_tree(pf: !Ingress | s: &App_record >> _, dirs: !Buf, rel_prefi
   val () = open_dirs_add_chain_m(seg_left(buf_len(dirs), 0), s.open_dirs, s.vault, dirs, 0, buf_len(dirs))
   val () = s.tn := 0
   val () = s.treedirty := On
-  val () = ensure_tree_fresh(s)
+  val () = ensure_tree_fresh(pf | s)
   var target = buf_make(256)
   val () = buffer_append_all(target, s.vault)
   val () = push_slash_if_needed(target, s.vault)

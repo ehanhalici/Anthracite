@@ -109,7 +109,7 @@ in
   end else ()
 end
 
-fun exec_tree_duplicate(s: &App_record >> _): void = let
+fun exec_tree_duplicate(pf: !Ingress | s: &App_record >> _): void = let
   val row = s.menu_tree_idx
 in
   if ige(row, 0) andalso ilt(row, s.tn) then let
@@ -117,14 +117,14 @@ in
     var outp = buf_make(256)
     val () = row_path(s.tree, s.tmeta, row, cur)
     val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
-    val () = if do_duplicate(cur, is_d, outp) then (s.treedirty := On; s.search_catalog_ready := false) else ()
+    val () = if app_do_duplicate(pf | cur, is_d, outp) then (s.treedirty := On; s.search_catalog_ready := false) else ()
     val () = buf_free(cur)
   in
     buf_free(outp)
   end else ()
 end
 
-fun exec_tree_delete(s: &App_record >> _, ts0: Tabs): Tabs = let
+fun exec_tree_delete(pf: !Ingress | s: &App_record >> _, ts0: Tabs): Tabs = let
   val row = s.menu_tree_idx
 in
   if ige(row, 0) andalso ilt(row, s.tn) then let
@@ -136,7 +136,7 @@ in
     val () = if ilt(s.active, 0) orelse ige(s.active, n) then s.active := 0 else ()
     val () = if ilt(s.righti, 0) orelse ige(s.righti, n) then s.righti := 0 else ()
     val () = validate_panes_len(s, n)
-    val deleted = do_delete_in_vault(s.vault, cur, is_d)
+    val deleted = app_do_delete_in_vault(pf | s.vault, cur, is_d)
     val () = if deleted then () else println! ("event=tree_delete status=failed reason=not_deleted")
     val () = (s.sel := ~1; s.menu_tree_idx := ~1; s.treedirty := On; s.search_catalog_ready := false)
     val () = buf_free(cur)
@@ -145,13 +145,13 @@ in
   end else ts0
 end
 
-fun exec_tree_action(s: &App_record >> _, ts0: Tabs, act: TreeAction): Tabs =
+fun exec_tree_action(pf: !Ingress | s: &App_record >> _, ts0: Tabs, act: TreeAction): Tabs =
   case+ act of
   | TreeActNewNote() => (begin_prompt(s, PromptNewFile); ts0)
   | TreeActNewDir() => (begin_prompt(s, PromptNewFolder); ts0)
-  | TreeActDuplicate() => (exec_tree_duplicate(s); ts0)
+  | TreeActDuplicate() => (exec_tree_duplicate(pf | s); ts0)
   | TreeActRename() => (prefill_rename_prompt(s); ts0)
-  | TreeActDelete() => exec_tree_delete(s, ts0)
+  | TreeActDelete() => exec_tree_delete(pf | s, ts0)
 
 fun execute_context_action(pf: !Ingress | s: &App_record >> _, p: !Plat, ts0: Tabs, idx: int, act: ContextAction): Tabs =
   case+ act of
@@ -160,7 +160,7 @@ fun execute_context_action(pf: !Ingress | s: &App_record >> _, p: !Plat, ts0: Ta
   | ~CtxPrefix(e) => exec_prefix_edit(pf | ts0, idx, e)
   | ~CtxInsert(e) => exec_insert_edit(pf | ts0, idx, e)
   | ~CtxClip(c) => exec_clip_action(pf | s, p, ts0, idx, c)
-  | ~CtxTree(t) => exec_tree_action(s, ts0, t)
+  | ~CtxTree(t) => exec_tree_action(pf | s, ts0, t)
 
 fun handle_menu_click_v2(pf: !Ingress | 
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend, ts0: Tabs, idx: int, x: int, y: int, keep_open: &bool >> _

@@ -1,11 +1,70 @@
 staload "mem.sats"
+staload "effect/need.sats"
 
-fun scan_dir(path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _): void
-fun do_create(dir: !Buf, name: !Buf, isdir: bool): void
-fun do_rename(old: !Buf, name: !Buf): void
-fun do_rename_resolved(old: !Buf, name: !Buf, out_new: &Buf >> Buf): bool
-fun do_delete(path: !Buf): void
-fun do_duplicate(src_path: !Buf, is_dir: bool, out_path: &Buf >> Buf): bool
-fun do_delete_in_vault(vault: !Buf, target: !Buf, is_dir: bool): bool
-(* 1 when body was written to path (atomically), 0 when the write failed (logged). *)
-fun write_text(path: !Buf, body: !Buf): [r:nat | r <= 1] int(r)
+(* The file tree reads and changes nothing itself (Ingress phase 6): every listing, stat and
+   file system change is a request (effect/need.sats) the shell answers through the door
+   (ui_workspace/application/tree_effects.sats), and the tree resumes from the answer. *)
+
+(* ---- Listing --------------------------------------------------------------------
+
+   The tree is listed depth first, as rows (meta: depth, kind, text offset, path length;
+   text: the paths): a directory's entries in the order the system lists them, each
+   subdirectory listed right after its row, down to MAX_TREE_DEPTH (6) levels and at most
+   MAX_TREE_ITEMS rows; dot entries are skipped. Each directory is one NeedDir; a directory
+   with more than MAX_TREE_ENTRIES entries is cut (logged). *)
+datavtype TreeFrames(int, int) =
+  | TreeFramesNil(0, 0) of ()
+  | {s,m,m2:nat} TreeFramesCons(s+1, m) of ([d:nat | d <= 6] int(d), Buf, DirList(m), [l:nat] int(l), TreeFrames(s, m2))
+(* The walk so far, and the directory (its depth and path) whose listing was asked for. *)
+datavtype TreeWalk = {s,m:nat} TreeWalkOf of (TreeFrames(s, m), [d:nat | d <= 6] int(d), Buf)
+datavtype TreeScan =
+  | TreeScanDone of ()
+  | TreeScanAsk of (Need(nk_dir), TreeWalk)
+(* The listing of path at depth; n rows are already there (nothing is listed past the limit
+   or outside depths 0..6). *)
+fun tree_scan_start(path: !Buf, depth: int, n: int): TreeScan
+fun tree_scan_resume(w: TreeWalk, a: Answer(nk_dir), meta: &Buf >> _, text: &Buf >> _, n: &int >> _): TreeScan
+fun tree_walk_free(w: TreeWalk): void
+
+(* ---- Changes --------------------------------------------------------------------
+
+   A change is a request and, should it fail, what is reported (report_failure(event, path)). *)
+datavtype TreeOp =
+  | TreeOpNone of ()
+  | TreeOpAsk of (Need(nk_op), Buf, string)
+(* Whether the change took effect; a failure is reported here. *)
+fun tree_op_done(path: Buf, event: string, a: Answer(nk_op)): bool
+
+(* A new note (name.md unless the name has a dot) or folder in dir; none for an empty name. *)
+fun tree_create_op(dir: !Buf, name: !Buf, isdir: bool): TreeOp
+
+(* Renaming old to name (trimmed) in the same directory, keeping .md on a note: first the
+   kind of old is asked (a directory never gets .md), none for an empty, "." / ".." or
+   slashed name; then the rename, none when the name is unchanged. out_new is the new path. *)
+fun tree_rename_plan(old: !Buf, name: !Buf, out_new: &Buf >> Buf): Option_vt(Need(nk_stat))
+fun tree_rename_stat(old: !Buf, name: !Buf, out_new: &Buf >> Buf, a: Answer(nk_stat)): TreeOp
+
+(* Deleting path: its kind is asked first (a directory is removed with rmdir). *)
+fun tree_delete_plan(path: !Buf): Need(nk_stat)
+fun tree_delete_stat(path: !Buf, a: Answer(nk_stat)): TreeOp
+
+(* Deleting target strictly inside the vault (never the vault, never a path with a ".."
+   segment): none outside it. Its kind is asked; a directory (or is_dir) is removed with its
+   tree, a file is unlinked (reported when it fails); nothing happens to a missing target.
+   It is deleted when a last stat finds nothing there. *)
+fun tree_delete_in_vault_plan(vault: !Buf, target: !Buf): Option_vt(Need(nk_stat))
+datavtype TreeDelete =
+  | TreeDeleteMissing of ()
+  | TreeDeleteAsk of (TreeOp)
+fun tree_delete_in_vault_stat(target: !Buf, is_dir: bool, a: Answer(nk_stat)): TreeDelete
+fun tree_delete_gone(a: Answer(nk_stat)): bool
+
+(* Duplicating src as "<stem> <k><ext>" beside it, k the first of 1..1000 whose path is free:
+   each candidate's stat is asked in turn, then the copy (a directory with its tree). *)
+datavtype DupProbe = DupProbeOf of ([r:nat] int(r), Buf, Buf, Buf, int, bool)
+datavtype DupStep =
+  | DupNone of ()
+  | DupAsk of (Need(nk_stat), DupProbe)
+  | DupCopy of (Need(nk_op))
+fun tree_dup_plan(src: !Buf, is_dir: bool, out_path: &Buf >> Buf): DupStep
+fun tree_dup_probe(src: !Buf, k: DupProbe, a: Answer(nk_stat), out_path: &Buf >> Buf): DupStep

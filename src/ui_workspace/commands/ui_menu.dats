@@ -576,13 +576,3 @@ implement edit_line(b, k, text) =
     if igt(added, 0) then EditChanged else EditNone
   end
 
-implement act_prompt(dir, cur, name, kind) =
-  if is_prompt_newfile(kind) then do_create(dir, name, false)
-  else if is_prompt_newfolder(kind) then do_create(dir, name, true)
-  else if is_prompt_rename(kind) then do_rename(cur, name)
-  else let
-    val () = seen_buf(dir) (* no such prompt kind needs a path: the buffers are only borrowed *)
-    val () = seen_buf(cur) (* same: nothing to act on *)
-    val () = seen_buf(name) (* same: nothing to act on *)
-  in
-  end

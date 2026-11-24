@@ -12,14 +12,14 @@ fun tree_expander_hit(s: &App_record, source: int, x: int): bool =
     | ~None_vt() => false
   )
 
-fun ensure_tree_fresh(s: &App_record >> _): void =
+fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
   if is_on(s.treedirty) andalso is_side_files(s.side) then let
     val () = if igt(s.tn, 0) then sync_open_dirs_from_tree(s) else ()
     val () = buffer_clear(s.tree)
     val () = buffer_clear(s.tmeta)
     val () = buffer_clear(s.topen)
     val () = s.tn := 0
-    val () = scan_dir(s.vault, 0, s.tmeta, s.tree, s.tn)
+    val () = app_tree_scan(pf | s.vault, 0, s.tmeta, s.tree, s.tn)
     val () = tree_open_defaults(s.tree, s.tmeta, s.open_dirs, s.topen, s.tn)
     val () = if ige(s.sel, s.tn) then s.sel := ~1 else ()
     val () = s.treescroll := 0

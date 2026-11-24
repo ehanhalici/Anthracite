@@ -9,7 +9,6 @@ fun draw_prompt(f: !Font, r: !Rend, b: !Buf, prompt: PromptKind): void
 (* One key press on a line editor (prompt, query): text is what it typed (after the
    ingress text filter), empty for a key that typed nothing. *)
 fun edit_line{n:nat}(b: &Buf >> Buf, k: !KeyPress, text: !BufN(n)): EditResult
-fun act_prompt(dir: !Buf, cur: !Buf, name: !Buf, kind: PromptKind): void
 
 datatype TextItem = TextCut | TextCopy | TextPaste | TextClear
 datatype ImageItem = ImageCopy | ImageReveal | ImageDelete

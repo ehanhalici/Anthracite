@@ -56,13 +56,6 @@ implement meta_depth(meta, row) = case+ meta_quad(meta, row) of
   | ~Some_vt(q) => Some_vt(q.0)
   | ~None_vt() => None_vt()
 
-implement path_is_dir(path) = ieq(fs_isdir(path), 1)
-
-implement child_kind(child, skip, isdir) =
-  if is_on(skip) then DirNo
-  else if is_dir_mark(isdir, DirYes) then DirYes
-  else if is_dir_mark(isdir, DirNo) then DirNo
-  else dir_mark_of(fs_isdir(buffer_c_string(child)))
 
 implement is_side_none(x) = case+ x of
   | SideNone() => true

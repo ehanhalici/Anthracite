@@ -5,7 +5,6 @@
 
 staload "mem.sats"
 staload "flag.sats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "os/diag.sats"

@@ -162,7 +162,7 @@ in
   switch_to_vault(pf | s, target)
 end
 
-fun handle_context_menu_action(s: &App_record >> _, inside: Toggle, item: int): void =
+fun handle_context_menu_action(pf: !Ingress | s: &App_record >> _, inside: Toggle, item: int): void =
   if is_on(inside) andalso is_menu_filetree(s.menu) then (
     if ieq(item, tree_row(TreeNewFile)) then s.prompt := PromptNewFile
     else if ieq(item, tree_row(TreeNewFolder)) then s.prompt := PromptNewFolder
@@ -170,7 +170,7 @@ fun handle_context_menu_action(s: &App_record >> _, inside: Toggle, item: int): 
     else if ieq(item, tree_row(TreeDelete)) andalso ige(s.sel, 0) then let
       var cur = buf_make(HANDLE_CONTEXT_MENU_ACTION_CUR_INITIAL_BYTES)
       val () = row_path(s.tree, s.tmeta, s.sel, cur)
-      val () = do_delete(cur)
+      val () = app_do_delete(pf | cur)
       val () = (s.treedirty := On; s.search_catalog_ready := false)
     in
       buf_free(cur)

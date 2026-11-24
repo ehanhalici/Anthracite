@@ -179,18 +179,18 @@ fun apply_rename_tabs_if(ok: bool, s: &App_record >> _, cur: !Buf, newp: !Buf): 
     app_rename_tab_hists(s, cur, newp)
   end else ()
 
-fun submit_rename_inline(s: &App_record >> _, cur: !Buf): void = let
+fun submit_rename_inline(pf: !Ingress | s: &App_record >> _, cur: !Buf): void = let
   var newp = buf_make(256)
-  val ok = do_rename_resolved(cur, s.promptb, newp)
+  val ok = app_do_rename_resolved(pf | cur, s.promptb, newp)
   val () = apply_rename_tabs_if(ok, s, cur, newp)
 in
   buf_free(newp)
 end
 
 fun dispatch_prompt_action(pf: !Ingress | s: &App_record >> _, prompt_kind: PromptKind, dir: !Buf, cur: !Buf): void =
-  if is_prompt_rename(prompt_kind) then submit_rename_inline(s, cur)
+  if is_prompt_rename(prompt_kind) then submit_rename_inline(pf | s, cur)
   else (
-    act_prompt(dir, cur, s.promptb, prompt_kind);
+    (if is_prompt_newfile(prompt_kind) then app_do_create(pf | dir, s.promptb, false) else if is_prompt_newfolder(prompt_kind) then app_do_create(pf | dir, s.promptb, true) else ());
     submit_open_new_file(pf | s, dir, prompt_kind);
     if is_prompt_newfile(prompt_kind) then s.active := 0 else ()
   )

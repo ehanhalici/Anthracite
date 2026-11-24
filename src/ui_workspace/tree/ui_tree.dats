@@ -10,10 +10,9 @@ macdef DO_RENAME_PATH_INITIAL_BYTES = 8
 
 
 staload "mem.sats"
-staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
+staload "effect/need.sats"
 staload "os/cstr.sats"
 staload "os/diag.sats"
 staload "ui_workspace/common/ui_common.sats"
@@ -58,119 +57,92 @@ fun tree_add_if(meta: &Buf >> _, text: &Buf >> _, n: &int >> _, depth: int, isdi
   end
 
 
-(* The directory walk is bounded by two static metrics: the depth d <= MAX_TREE_DEPTH (6) of the
-   directory (every descent adds one) and the number of entries read from one directory stream.
-   The stream has no static length, so reading stops after MAX_TREE_ENTRIES entries: the listing
-   is then truncated, which is logged ("ui_tree" warning). The rows are capped by MAX_TREE_ITEMS. *)
+(* The walk is bounded by static metrics: the frames on the stack (each a directory at depth
+   d <= MAX_TREE_DEPTH (6)) and the entries left in the top frame's listing; a listing read
+   past MAX_TREE_ENTRIES entries is truncated, which is logged ("ui_tree" warning). The rows
+   are capped by MAX_TREE_ITEMS. *)
 macdef MAX_TREE_ENTRIES = 1000000
 
 fun tree_entries_exhausted(path: !Buf): void =
   log_warn("ui_tree", "directory has more entries than MAX_TREE_ENTRIES; listing truncated", buffer_c_string(path))
 
-(* Metric: (7 - d, rank, entries left); the rank decreases along impl > open > step > entry > maybe. *)
-fun scan_dir_impl {d:nat | d <= 6} .<7-d, 4, 0>. (depth: int(d), path: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _): void =
-  if ige(n, MAX_TREE_ITEMS) then let
-    val () = buffer_preserve(meta)
-  in
-    buffer_preserve(text)
-  end else let
-    val p = buffer_c_string(path)
-    val dp = dir_open(p)
-    var name = buf_make(SCAN_DIR_IMPL_NAME_INITIAL_BYTES)
-    var isdir: int = 0
-    val () = scan_open(depth, dp, path, meta, text, n, name, isdir)
-  in
-    buf_free(name)
-  end
-and scan_open {d:nat | d <= 6} .<7-d, 3, 0>. (depth: int(d), dp: ptr, path: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void =
-  if dp = 0 then let
-    val () = buffer_preserve(meta)
-    val () = buffer_preserve(text)
-    val () = buffer_preserve(name)
-  in
-    ()
-  end else let
-    val () = scan_step(depth, MAX_TREE_ENTRIES, dp, path, meta, text, n, name, isdir)
-    val () = dir_close(dp)
-  in
-    ()
-  end
-and scan_step {d,b:nat | d <= 6} .<7-d, 2, b>. (depth: int(d), left: int(b), dp: ptr, path: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void =
-  if left = 0 then tree_entries_exhausted(path)
-  else if dir_next_buf(dp, name, 255, isdir) = 0 then let
-    val () = buffer_preserve(meta)
-    val () = buffer_preserve(text)
-    val () = buffer_preserve(name)
-  in
-    ()
-  end else let
-    val () = scan_entry(depth, path, meta, text, n, name, isdir)
-  in
-    scan_step(depth, left - 1, dp, path, meta, text, n, name, isdir)
-  end
-and scan_entry {d:nat | d <= 6} .<7-d, 1, 0>. (depth: int(d), path: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, name: &Buf >> _, isdir: &int >> _): void = let
-  val () = buf_trim_nul(name)
-  val skip = scan_skip(name)
-  val child = join2(path, name)
-  val isd = child_kind(child, toggle_of(skip), dir_mark_of(isdir))
-  val goadd = not(skip) andalso ilt(n, MAX_TREE_ITEMS)
-  val () = tree_add_if(meta, text, n, depth, isd, child, toggle_of(goadd))
-  val godir = not(skip) andalso is_dir_mark(isd, DirYes)
-  val () = scan_maybe(depth, child, meta, text, n, toggle_of(godir))
-  val () = buf_free(child)
-in
-end
-and scan_maybe {d:nat | d <= 6} .<7-d, 0, 0>. (depth: int(d), child: !Buf, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, go: Toggle): void =
-  if is_on(go) then (
-    if depth < 6 then scan_dir_impl(depth + 1, child, meta, text, n)
-    else let
-      val () = buffer_preserve(meta)
-    in
-      buffer_preserve(text)
-    end
-  ) else let
-    val () = buffer_preserve(meta)
-  in
-    buffer_preserve(text)
-  end
+fun frames_free{s,m:nat} .<s>. (fs: TreeFrames(s, m)): void =
+  case+ fs of
+  | ~TreeFramesNil() => ()
+  | ~TreeFramesCons(d, path, xs, left, rest) => let
+      val () = buf_free(path) val () = dir_list_free(xs) in frames_free(rest) end
+
+implement tree_walk_free(w) = let
+  val+ ~TreeWalkOf(fs, d, path) = w
+  val () = buf_free(path)
+in frames_free(fs) end
+
+(* One step of the walk: the next entry of the top frame (its row, then its listing when it
+   is a directory to descend into), or the frame done. *)
+fun advance{s,m:nat} .<s, m>. (fs: TreeFrames(s, m), meta: &Buf >> _, text: &Buf >> _, n: &int >> _): TreeScan =
+  case+ fs of
+  | ~TreeFramesNil() => TreeScanDone()
+  | ~TreeFramesCons(d, path, xs, left, rest) =>
+    if left = 0 then let
+      val () = tree_entries_exhausted(path)
+      val () = buf_free(path) val () = dir_list_free(xs)
+    in advance(rest, meta, text, n) end
+    else (case+ xs of
+      | ~DirListNil() => let val () = buf_free(path) in advance(rest, meta, text, n) end
+      | ~DirListCons(name, kind, more) => let
+          val skip = scan_skip(name)
+          val child = join2(path, name)
+          val () = buf_free(name)
+          val isd = (if skip then DirNo() else (case+ kind of KindDir() => DirYes() | KindFile() => DirNo())): DirMark
+          val goadd = not(skip) andalso ilt(n, MAX_TREE_ITEMS)
+          val () = tree_add_if(meta, text, n, d, isd, child, toggle_of(goadd))
+          val godir = not(skip) andalso is_dir_mark(isd, DirYes) andalso ilt(n, MAX_TREE_ITEMS)
+          val here = TreeFramesCons(d, path, more, left - 1, rest)
+        in
+          if godir then
+            (if d < 6 then TreeScanAsk(NeedDir(need_path_of(child)), TreeWalkOf(here, d + 1, child))
+             else let val () = buf_free(child) in advance(here, meta, text, n) end)
+          else let val () = buf_free(child) in advance(here, meta, text, n) end
+        end)
 
 (* A depth above MAX_TREE_DEPTH (or below 0) lists nothing. *)
-implement scan_dir(path, depth, meta, text, n) = let val d = airlock_int(depth)
-in if d >= 0 then (if d <= 6 then scan_dir_impl(d, path, meta, text, n)
-    else let val () = buffer_preserve(meta) in buffer_preserve(text) end)
-  else let val () = buffer_preserve(meta) in buffer_preserve(text) end end
-
-(* fs_atomic_write answers 1 (written) or 0; anything else is rejected as a failed write. *)
-implement write_text(path, body) = let
-  val n = buf_len(body)
-  val w = airlock_int(fs_write_buf(buffer_c_string(path), body, n))
+implement tree_scan_start(path, depth, n) = let val d = airlock_int(depth)
 in
-  if w = 1 then 1 else let
-    val () = report_failure("write_text", buffer_c_string(path))
-  in 0 end
+  if d >= 0 then
+    (if d <= 6 then (if ige(n, MAX_TREE_ITEMS) then TreeScanDone()
+       else TreeScanAsk(NeedDir(need_path_of(path)), TreeWalkOf(TreeFramesNil(), d, need_path_of(path))))
+     else TreeScanDone())
+  else TreeScanDone()
 end
 
-fun create_dir_report(p: string): void =
-  if ieq(fs_mkdir(p), 0) then () else report_failure("create_dir", p)
+(* A directory that cannot be opened lists nothing. *)
+implement tree_scan_resume(w, a, meta, text, n) = let
+  val+ ~TreeWalkOf(fs, d, path) = w
+in
+  case+ answer_dir(a) of
+  | ~DirListed(xs) => advance(TreeFramesCons(d, path, xs, MAX_TREE_ENTRIES, fs), meta, text, n)
+  | ~DirMissing() => let val () = buf_free(path) in advance(fs, meta, text, n) end
+end
 
-fun create_file_report(p: string): void =
-  if ieq(fs_atomic_write(p, the_null_ptr, 0), 1) then ()
-  else report_failure("create_file", p)
+implement tree_op_done(path, event, a) = let
+  val ok = answer_done(a)
+  val () = if ok then () else report_failure(event, buffer_c_string(path))
+  val () = buf_free(path)
+in ok end
 
-implement do_create(dir, name, isdir) = let
+implement tree_create_op(dir, name, isdir) = let
   val nlen = buf_len(name)
 in
-  if nlen <= 0 then ()
+  if nlen <= 0 then TreeOpNone()
   else let
-    var path = buf_make(DO_CREATE_PATH_INITIAL_BYTES)
+    var path: Buf = buf_make(DO_CREATE_PATH_INITIAL_BYTES)
     val () = child_path(dir, name, path)
     val has_dot = has_dot_char(name, 0)
     val need_md = not(isdir) andalso not(has_dot)
     val () = buffer_append_string_if(path, toggle_of(need_md), ".md")
-    val p = buffer_c_string(path)
-    val () = if isdir then create_dir_report(p) else create_file_report(p)
+    val op_need = (if isdir then NeedOp(FsMkdir(need_path_of(path))) else NeedOp(FsCreateEmpty(need_path_of(path)))): Need(nk_op)
   in
-    buf_free(path)
+    TreeOpAsk(op_need, path, (if isdir then "create_dir" else "create_file"))
   end
 end
 
@@ -190,64 +162,65 @@ end
 
 fun rn_has_slash(b: !Buf, en: int): bool = ige(buf_find_byte(b, 0, airlock_int(en), 47), 0)
 
-fun rename_trimmed_step(old: !Buf, trimmed: !Buf, out_new: &Buf >> Buf): bool = let
+fun rename_target(old: !Buf, trimmed: !Buf, out_new: &Buf >> Buf, old_is_dir: bool): TreeOp = let
   var dir = buf_make(DO_RENAME_DIR_INITIAL_BYTES)
   val () = dirname_of(old, dir)
   val () = child_path(dir, trimmed, out_new)
-  val old_is_md = not(path_is_dir(buffer_c_string(old))) andalso ends_ci(old, ".md")
+  val old_is_md = not(old_is_dir) andalso ends_ci(old, ".md")
   val need_md = old_is_md andalso not(ends_ci(trimmed, ".md"))
   val () = buffer_append_string_if(out_new, toggle_of(need_md), ".md")
   val () = buf_free(dir)
 in
-  if ieq(c_strcmp(buffer_c_string(old), buffer_c_string(out_new)), 0) then false
-  else let
-    val rn = fs_rename(buffer_c_string(old), buffer_c_string(out_new))
-    val () = if ieq(rn, 0) then () else report_failure("tree_rename", buffer_c_string(old))
-  in
-    ieq(rn, 0)
-  end
+  if ieq(c_strcmp(buffer_c_string(old), buffer_c_string(out_new)), 0) then TreeOpNone()
+  else TreeOpAsk(NeedOp(FsRename(need_path_of(old), need_path_of(out_new))), need_path_of(old), "tree_rename")
 end
 
-fun rn_validate_and_go(old: !Buf, trimmed: !Buf, out_new: &Buf >> Buf): bool = let
+fun rn_valid(trimmed: !Buf): bool = let
   val tlen = buf_len(trimmed)
   val ts = buffer_c_string(trimmed)
-  val bad = ieq(c_strcmp(ts, "."), 0) orelse ieq(c_strcmp(ts, ".."), 0)
-    orelse rn_has_slash(trimmed, tlen)
 in
-  if bad then false else rename_trimmed_step(old, trimmed, out_new)
+  not(ieq(c_strcmp(ts, "."), 0) orelse ieq(c_strcmp(ts, ".."), 0) orelse rn_has_slash(trimmed, tlen))
 end
 
-implement do_rename_resolved(old, name, out_new) = let
-  val () = buffer_clear(out_new)
+(* The name trimmed of blanks, when it is a usable file name. *)
+fun rn_trimmed(name: !Buf): Option_vt(Buf) = let
   val n = buf_len(name)
   val st = rn_trim_left(name, n)
   val en = rn_trim_right(name, st, n)
 in
-  if ige(st, en) then false
+  if ige(st, en) then None_vt()
   else let
     var trimmed = buf_make(DO_RENAME_PATH_INITIAL_BYTES)
     val () = buffer_append_range(trimmed, name, st, en)
-    val ok = rn_validate_and_go(old, trimmed, out_new)
-    val () = buf_free(trimmed)
-  in
-    ok
-  end
+  in if rn_valid(trimmed) then Some_vt(trimmed) else let val () = buf_free(trimmed) in None_vt() end end
 end
 
-implement do_rename(old, name) = let
-  var out_new = buf_make(DO_RENAME_PATH_INITIAL_BYTES)
-  val renamed = do_rename_resolved(old, name, out_new)
-  val () = if renamed then () else println! ("event=do_rename status=not_renamed reason=invalid_or_unchanged_name")
+implement tree_rename_plan(old, name, out_new) = let
+  val () = buffer_clear(out_new)
 in
-  buf_free(out_new)
+  case+ rn_trimmed(name) of
+  | ~None_vt() => None_vt()
+  | ~Some_vt(t) => let val () = buf_free(t) in Some_vt(NeedStat(need_path_of(old))) end
 end
 
-implement do_delete(path) = let
-  val p = buffer_c_string(path)
-  val failed = ine(if path_is_dir(p) then fs_rmdir(p) else fs_unlink(p), 0)
+implement tree_rename_stat(old, name, out_new, a) = let
+  val r = answer_stat(a)
+  val old_is_dir = stat_is_dir(r)
+  val () = stat_read_free(r)
 in
-  if failed then report_failure("tree_delete", p) else ()
+  case+ rn_trimmed(name) of
+  | ~None_vt() => TreeOpNone()
+  | ~Some_vt(t) => let val op_ = rename_target(old, t, out_new, old_is_dir) val () = buf_free(t) in op_ end
 end
+
+implement tree_delete_plan(path) = NeedStat(need_path_of(path))
+
+implement tree_delete_stat(path, a) = let
+  val r = answer_stat(a)
+  val is_dir = stat_is_dir(r)
+  val () = stat_read_free(r)
+  val op_need = (if is_dir then NeedOp(FsRmdir(need_path_of(path))) else NeedOp(FsUnlink(need_path_of(path)))): Need(nk_op)
+in TreeOpAsk(op_need, need_path_of(path), "tree_delete") end
 
 fun last_dot(b: !Buf, n: int): int = buf_rfind_byte(b, 1, airlock_int(n), 46)
 
@@ -276,86 +249,20 @@ in
   buffer_append_all(dst, ext)
 end
 
-fun find_dup_path_m {rem:nat} .<rem>. (
-  rem: int(rem), dir: !Buf, stem: !Buf, ext: !Buf, idx: int, out: &Buf >> Buf
-): bool =
-  if rem = 0 then false
+(* A candidate path: probe it, or give up after 1000. *)
+fun dup_next{rem:nat}(rem: int(rem), dir: Buf, stem: Buf, ext: Buf, idx: int, is_dir: bool, out: &Buf >> Buf): DupStep =
+  if rem = 0 then let
+    val () = buf_free(dir) val () = buf_free(stem) val () = buf_free(ext)
+  in DupNone() end
   else let
     val () = make_dup_candidate(dir, stem, ext, idx, out)
-  in
-    if ieq(fs_exists(buffer_c_string(out)), 0) then true
-    else find_dup_path_m(rem - 1, dir, stem, ext, iadd(idx, 1), out)
-  end
+  in DupAsk(NeedStat(need_path_of(out)), DupProbeOf(rem - 1, dir, stem, ext, idx, is_dir)) end
 
-fun copy_dir_tree {depth:nat} .<depth, 2, 0>. (
-  depth: int(depth), src: !Buf, dst: !Buf
-): bool =
-  if depth = 0 then false
-  else if ine(fs_mkdir(buffer_c_string(dst)), 0) then false
-  else let
-    val dp = dir_open(buffer_c_string(src))
-  in
-    if dp = the_null_ptr then false
-    else let
-      val ok = copy_dir_step(depth, dp, src, dst, MAX_DIR_ENTRIES)
-      val () = dir_close(dp)
-    in
-      ok
-    end
-  end
-and copy_dir_step {depth:pos}{rem:nat} .<depth, 1, rem>. (
-  depth: int(depth), dp: ptr, src: !Buf, dst: !Buf, rem: int(rem)
-): bool =
-  if rem = 0 then true
-  else let
-    var name = buf_make(SCAN_DIR_IMPL_NAME_INITIAL_BYTES)
-    var isdir: int = 0
-    val has_next = dir_next_buf(dp, name, 255, isdir)
-  in
-    if ieq(has_next, 0) then (buf_free(name); true)
-    else let
-      val () = buf_trim_nul(name)
-      val ok_entry = copy_dir_entry(depth, src, dst, name, isdir)
-      val () = buf_free(name)
-    in
-      if ok_entry then copy_dir_step(depth, dp, src, dst, rem - 1) else false
-    end
-  end
-and copy_dir_entry {depth:pos} .<depth, 0, 0>. (
-  depth: int(depth), src: !Buf, dst: !Buf, name: !Buf, isdir: int
-): bool = let
-  val ns = buffer_c_string(name)
-in
-  if ieq(c_strcmp(ns, "."), 0) orelse ieq(c_strcmp(ns, ".."), 0) then true
-  else let
-    val c_src = join2(src, name)
-    val c_dst = join2(dst, name)
-    val is_d = path_is_dir(buffer_c_string(c_src)) orelse ieq(isdir, 1)
-    val ok =
-      if is_d then copy_dir_tree(depth - 1, c_src, c_dst)
-      else ieq(fs_copy_file(buffer_c_string(c_src), buffer_c_string(c_dst)), 0)
-  in
-    buf_free(c_src); buf_free(c_dst); ok
-  end
-end
-
-fun dup_with_parts(
-  src_path: !Buf, is_dir: bool, dir: !Buf, stem: !Buf, ext: !Buf, out_path: &Buf >> Buf
-): bool = let
-  val dlen = buf_len(dir)
-  val found: bool = if igt(dlen, 0) then find_dup_path_m(1000, dir, stem, ext, 1, out_path) else false
-in
-  if found then (
-    if is_dir then copy_dir_tree(16, src_path, out_path)
-    else ieq(fs_copy_file(buffer_c_string(src_path), buffer_c_string(out_path)), 0)
-  ) else false
-end
-
-implement do_duplicate(src_path, is_dir, out_path) = let
+implement tree_dup_plan(src_path, is_dir, out_path) = let
   val () = buffer_clear(out_path)
   val slen = buf_len(src_path)
 in
-  if ile(slen, 0) then false
+  if ile(slen, 0) then DupNone()
   else let
     var dir = buf_make(64)
     var name = buf_make(64)
@@ -364,10 +271,27 @@ in
     val () = dirname_of(src_path, dir)
     val () = base_name(src_path, name)
     val () = split_stem_ext(name, is_dir, stem, ext)
-    val ok = dup_with_parts(src_path, is_dir, dir, stem, ext, out_path)
-    val () = buf_free(dir); val () = buf_free(name); val () = buf_free(stem); val () = buf_free(ext)
+    val () = buf_free(name)
   in
-    ok
+    if igt(buf_len(dir), 0) then dup_next(1000, dir, stem, ext, 1, is_dir, out_path)
+    else let val () = buf_free(dir) val () = buf_free(stem) val () = buf_free(ext) in DupNone() end
+  end
+end
+
+(* A free candidate is copied to (a directory with its tree, MAX_DIR_ENTRIES entries per
+   directory, 16 levels); a taken one moves on to the next. *)
+implement tree_dup_probe(src_path, k, a, out_path) = let
+  val+ ~DupProbeOf(rem, dir, stem, ext, idx, is_dir) = k
+  val r = answer_stat(a)
+  val taken = stat_exists(r)
+  val () = stat_read_free(r)
+in
+  if taken then dup_next(rem, dir, stem, ext, iadd(idx, 1), is_dir, out_path)
+  else let
+    val () = buf_free(dir) val () = buf_free(stem) val () = buf_free(ext)
+  in
+    if is_dir then DupCopy(NeedOp(FsCopyTree(need_path_of(src_path), need_path_of(out_path))))
+    else DupCopy(NeedOp(FsCopyFile(need_path_of(src_path), need_path_of(out_path))))
   end
 end
 
@@ -405,16 +329,23 @@ in
   ) else false
 end
 
-implement do_delete_in_vault(vault, target, is_dir) =
-  if not(path_strictly_inside_vault(vault, target)) then false
-  else let
-    val p = buffer_c_string(target)
-  in
-    if ieq(fs_exists(p), 0) then false
-    else let
-      val () = if is_dir orelse path_is_dir(p) then fs_remove_tree(p)
-        else if ieq(fs_unlink(p), 0) then () else report_failure("tree_delete", p)
-    in
-      ieq(fs_exists(p), 0)
-    end
-  end
+implement tree_delete_in_vault_plan(vault, target) =
+  if not(path_strictly_inside_vault(vault, target)) then None_vt()
+  else Some_vt(NeedStat(need_path_of(target)))
+
+implement tree_delete_in_vault_stat(target, is_dir, a) = let
+  val r = answer_stat(a)
+  val present = stat_exists(r)
+  val dir = stat_is_dir(r)
+  val () = stat_read_free(r)
+in
+  if not(present) then TreeDeleteMissing()
+  else if is_dir orelse dir then TreeDeleteAsk(TreeOpAsk(NeedOp(FsRemoveTree(need_path_of(target))), need_path_of(target), "tree_delete"))
+  else TreeDeleteAsk(TreeOpAsk(NeedOp(FsUnlink(need_path_of(target))), need_path_of(target), "tree_delete"))
+end
+
+implement tree_delete_gone(a) = let
+  val r = answer_stat(a)
+  val gone = not(stat_exists(r))
+  val () = stat_read_free(r)
+in gone end
