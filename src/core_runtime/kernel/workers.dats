@@ -513,7 +513,7 @@ implement workers_configure(config) = let
       val () = set_reg_int(REG_FORCED, if config.size_auto then 0 else config.size + 1)
       val () = set_reg_int(REG_JITTER, if config.jitter then 1 else 0)
     in set_reg_int(REG_COUNTERS, if config.counters then 1 else 0) end
-    else ()
+    else println!("event=workers_configure status=rejected reason=pool_started fallback=running_pool")
   val () = set_reg_int(REG_WRAP_OFF, if config.wrap then 0 else 1)
 in set_reg_int(REG_SEARCH_OFF, if config.search then 0 else 1) end
 implement workers_set_wrap(on) = set_reg_int(REG_WRAP_OFF, if on then 0 else 1)
