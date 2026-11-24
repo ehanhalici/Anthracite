@@ -57,25 +57,12 @@ datavtype Font_ = FONT of @{
   file= Buf, fb_file= Option_vt(Buf), sy_file= Option_vt(Buf), em_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, sy_info= SfntMetadata, em_info= SfntMetadata, atlas= BufN(FONT_ATLAS_BYTES), cache= BufN(FONT_CACHE_BYTES)
 , xs= BufN(FONT_POINT_BYTES), ys= BufN(FONT_POINT_BYTES), fl= BufN(FONT_FLAG_BYTES)
 , ends= BufN(FONT_END_BYTES), edges= BufN(FONT_EDGE_BYTES), cov= BufN(FONT_COVERAGE_BYTES)
-, px= [n:nat] int(n), units= int, asc= int, desc= int, lgap= int
-, num_h= int, nglyph= int, loca_fmt= Toggle
-, cmap_off= int, glyf_off= int, loca_off= int, hmtx_off= int, kern_off= int
+, px= [n:nat] int(n), asc= int, desc= int, lgap= int
 , npts= [n:nat | n <= 3200] int(n), nends= [n:nat | n <= 512] int(n), nedges= [n:nat | n <= 10000] int(n)
 , pen_x= int, pen_y= int, row_h= int
 , aw= [n:nat] int(n), ah= [n:nat] int(n), tex= uint
 , has_ttf= Toggle, line_h= [n:nat] int(n), asc_px= [n:nat] int(n)
-, fb_has= Toggle
-, fb_units= int, fb_cmap= int, fb_glyf= int, fb_loca= int, fb_hmtx= int, fb_loca_fmt= Toggle
-, fb_nglyph= int, fb_num_h= int
-, fb_kern= int
-, sy_has= Toggle
-, sy_units= int, sy_cmap= int, sy_glyf= int, sy_loca= int, sy_hmtx= int, sy_loca_fmt= Toggle
-, sy_nglyph= int, sy_num_h= int
-, sy_kern= int
-, em_has= Toggle
-, em_units= int, em_cmap= int, em_glyf= int, em_loca= int, em_hmtx= int, em_loca_fmt= Toggle
-, em_nglyph= int, em_num_h= int
-, em_kern= int
+, fb_has= Toggle, sy_has= Toggle, em_has= Toggle
 , native_primary= Option_vt(NativeShapeCache), native_fallback= Option_vt(NativeShapeCache), native_symbol= Option_vt(NativeShapeCache), native_emoji= Option_vt(NativeShapeCache)
 , native_generation= int, native_fb_generation= int, native_sy_generation= int, native_em_generation= int
 , cff_ctx= SfntCffContext, fb_cff_ctx= SfntCffContext, sy_cff_ctx= SfntCffContext, em_cff_ctx= SfntCffContext

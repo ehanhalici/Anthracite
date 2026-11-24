@@ -713,20 +713,46 @@ implement sfnt_metrics(b,info,gid) =
       else iadd(imul(info.hmetrics,4),imul(isub(gid,info.hmetrics),2))
   in @{advance=advance,bearing=sfnt_signed16(b,iadd(info.hmtx.offset,bp))} end
 
+(* Entry k and k+1 of loca, k below the glyph count (so k + 2 <= loca_entries). *)
+fun glyph_span_at {n,lo,ll,e,k:nat; lb:bool | lo + ll <= n; (lb && 4*e <= ll) || (~lb && 2*e <= ll); k + 2 <= e} (
+  b: !BufN(n), lb: bool(lb), lo: int(lo), ll: int(ll), e: int(e), glyf: int, k: int(k)
+): SfntSpan =
+  if lb then let val start = sfnt_u32(b,lo+4*k) val finish = sfnt_u32(b,lo+4*k+4)
+    in @{offset=iadd(glyf,start),length=isub(finish,start)} end
+  else let val start = sfnt_u16(b,lo+2*k) * 2 val finish = sfnt_u16(b,lo+2*k+2) * 2
+    in @{offset=iadd(glyf,start),length=isub(finish,start)} end
+
+implement sfnt_glyph_span_n(b,info,gid) = let
+  val k = airlock_int(gid)
+  val lo = info.loca
+  val empty = @{offset=info.glyf.offset,length=0}
+in
+  if k < 0 then empty
+  else if k >= info.glyphs then empty
+  else if info.loca_entries = 0 then empty
+  else glyph_span_at(b,info.long_loca,lo.offset,lo.length,info.loca_entries,info.glyf.offset,k)
+end
+
 (* A face reads its own bytes: the bind is the one span check of the lookup. *)
-fun glyph_in(b: &Buf, info: SfntInfo, cp: int): [g:nat] int(g) = let
+implement sfnt_map_in(b,info,cp) = let
   val () = buf_index_var(b)
   val bound = sfnt_info_bind(info,bufn_len(b))
   val g = sfnt_map_n(b,bound,cp)
   val () = buf_unindex_var(b)
 in g end
-fun metrics_in(b: &Buf, info: SfntInfo, gid: int): GlyphMetrics = let
+implement sfnt_metrics_in(b,info,gid) = let
   val () = buf_index_var(b)
   val bound = sfnt_info_bind(info,bufn_len(b))
   val m = sfnt_metrics_n(b,bound,gid)
   val () = buf_unindex_var(b)
 in m end
+implement sfnt_glyph_span_in(b,info,gid) = let
+  val () = buf_index_var(b)
+  val bound = sfnt_info_bind(info,bufn_len(b))
+  val span = sfnt_glyph_span_n(b,bound,gid)
+  val () = buf_unindex_var(b)
+in span end
 implement sfnt_glyph(face,cp) = case+ face of
-  | @SfntFace(b,info) => let val g = glyph_in(b,info,cp) in fold@(face); g end
+  | @SfntFace(b,info) => let val g = sfnt_map_in(b,info,cp) in fold@(face); g end
 implement sfnt_glyph_metrics(face,gid) = case+ face of
-  | @SfntFace(b,info) => let val m = metrics_in(b,info,gid) in fold@(face); m end
+  | @SfntFace(b,info) => let val m = sfnt_metrics_in(b,info,gid) in fold@(face); m end

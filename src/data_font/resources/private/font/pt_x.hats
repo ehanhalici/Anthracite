@@ -89,7 +89,7 @@ implement set_fl(f, i, v) =
 
 implement component_at(f, span, p) = case+ f of
   | @FONT(s) => let
-      val result = glyph_component_read(s.file,span,p,s.nglyph)
+      val result = glyph_component_read(s.file,span,p,s.info.info.glyphs)
     in fold@(f); result end
 
 implement zero_cov(f) =

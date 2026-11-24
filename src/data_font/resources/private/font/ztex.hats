@@ -34,25 +34,12 @@ implement font_open() = FONT(@{
 , atlas= bufn_make(FONT_ATLAS_BYTES), cache= bufn_make(FONT_CACHE_BYTES)
 , xs= bufn_make(FONT_POINT_BYTES), ys= bufn_make(FONT_POINT_BYTES), fl= bufn_make(FONT_FLAG_BYTES)
 , ends= bufn_make(FONT_END_BYTES), edges= bufn_make(FONT_EDGE_BYTES), cov= bufn_make(FONT_COVERAGE_BYTES)
-, px= 16, units= 0, asc= 0, desc= 0, lgap= 0
-, num_h= 0, nglyph= 0, loca_fmt= Off
-, cmap_off= ~1, glyf_off= ~1, loca_off= ~1, hmtx_off= ~1, kern_off= ~1
+, px= 16, asc= 0, desc= 0, lgap= 0
 , npts= 0, nends= 0, nedges= 0
 , pen_x= 2, pen_y= 2, row_h= 0
 , aw= FONT_ATLAS_WIDTH_PIXELS, ah= FONT_ATLAS_HEIGHT_PIXELS, tex= ztex()
 , has_ttf= Off, line_h= 18, asc_px= 14
-, fb_has= Off
-, fb_units= 0, fb_cmap= ~1, fb_glyf= ~1, fb_loca= ~1, fb_hmtx= ~1, fb_loca_fmt= Off
-, fb_nglyph= 0, fb_num_h= 0
-, fb_kern= ~1
-, sy_has= Off
-, sy_units= 0, sy_cmap= ~1, sy_glyf= ~1, sy_loca= ~1, sy_hmtx= ~1, sy_loca_fmt= Off
-, sy_nglyph= 0, sy_num_h= 0
-, sy_kern= ~1
-, em_has= Off
-, em_units= 0, em_cmap= ~1, em_glyf= ~1, em_loca= ~1, em_hmtx= ~1, em_loca_fmt= Off
-, em_nglyph= 0, em_num_h= 0
-, em_kern= ~1
+, fb_has= Off, sy_has= Off, em_has= Off
 , native_primary= None_vt(), native_fallback= None_vt(), native_symbol= None_vt(), native_emoji= None_vt(), native_generation= 0, native_fb_generation= 0, native_sy_generation= 0, native_em_generation= 0
 , cff_ctx= sfnt_cff_context_empty(), fb_cff_ctx= sfnt_cff_context_empty(), sy_cff_ctx= sfnt_cff_context_empty(), em_cff_ctx= sfnt_cff_context_empty()
 , cff_stk= bufn_make(FONT_CFF_STACK_BYTES), cff_ret= bufn_make(FONT_CFF_RETURN_BYTES)
@@ -96,8 +83,10 @@ implement font_get_px(f) = case+ f of
 implement f_registry(f) = case+ f of
   | @FONT(s) => let val value = s.registry in fold@(f); value end
 
+(* The face counts are read from the installed face (0 for none): one source of truth that
+   moves with the face when a fallback is swapped in. *)
 implement font_get_units(f) = case+ f of
-  | @FONT(s) => let val value = s.units in fold@(f); value end
+  | @FONT(s) => let val value = s.info.info.units in fold@(f); value end
 
 implement font_get_ascender(f) = case+ f of
   | @FONT(s) => let val value = s.asc in fold@(f); value end
@@ -108,41 +97,20 @@ implement font_get_descender(f) = case+ f of
 implement font_get_line_gap(f) = case+ f of
   | @FONT(s) => let val value = s.lgap in fold@(f); value end
 
-fun f_get_num_h(f: !Font): int = case+ f of
-  | @FONT(s) => let val value = s.num_h in fold@(f); value end
-
 implement font_get_fallback_glyph_count(f) = case+ f of
-  | @FONT(s) => let val value=s.fb_nglyph in fold@(f); value end
+  | @FONT(s) => let val value=s.fb_info.info.glyphs in fold@(f); value end
 implement font_get_fallback_units(f) = case+ f of
-  | @FONT(s) => let val value=s.fb_units in fold@(f); value end
+  | @FONT(s) => let val value=s.fb_info.info.units in fold@(f); value end
 implement font_get_symbol_glyph_count(f) = case+ f of
-  | @FONT(s) => let val value=s.sy_nglyph in fold@(f); value end
+  | @FONT(s) => let val value=s.sy_info.info.glyphs in fold@(f); value end
 implement font_get_symbol_units(f) = case+ f of
-  | @FONT(s) => let val value=s.sy_units in fold@(f); value end
+  | @FONT(s) => let val value=s.sy_info.info.units in fold@(f); value end
 implement font_get_emoji_glyph_count(f) = case+ f of
-  | @FONT(s) => let val value=s.em_nglyph in fold@(f); value end
+  | @FONT(s) => let val value=s.em_info.info.glyphs in fold@(f); value end
 implement font_get_emoji_units(f) = case+ f of
-  | @FONT(s) => let val value=s.em_units in fold@(f); value end
+  | @FONT(s) => let val value=s.em_info.info.units in fold@(f); value end
 implement font_get_glyph_count(f) = case+ f of
-  | @FONT(s) => let val value = s.nglyph in fold@(f); value end
-
-fun f_get_loca_fmt(f: !Font): Toggle = case+ f of
-  | @FONT(s) => let val value = s.loca_fmt in fold@(f); value end
-
-fun f_get_cmap_off(f: !Font): int = case+ f of
-  | @FONT(s) => let val value = s.cmap_off in fold@(f); value end
-
-implement font_get_glyf_off(f) = case+ f of
-  | @FONT(s) => let val value = s.glyf_off in fold@(f); value end
-
-fun f_get_loca_off(f: !Font): int = case+ f of
-  | @FONT(s) => let val value = s.loca_off in fold@(f); value end
-
-fun f_get_hmtx_off(f: !Font): int = case+ f of
-  | @FONT(s) => let val value = s.hmtx_off in fold@(f); value end
-
-implement font_get_kern_off(f) = case+ f of
-  | @FONT(s) => let val value = s.kern_off in fold@(f); value end
+  | @FONT(s) => let val value = s.info.info.glyphs in fold@(f); value end
 
 implement font_get_point_count(f) = case+ f of
   | @FONT(s) => let val value = s.npts in fold@(f); value end
@@ -169,9 +137,6 @@ implement font_set_px_val(f, v) = let val i = airlock_int(v) in
   else println! ("event=font_set_px_val status=rejected reason=negative_px")
 end
 
-implement font_set_units(f, v) = case+ f of
-  | @FONT(s) => let val () = s.units := v in fold@(f) end
-
 implement font_set_ascender(f, v) = case+ f of
   | @FONT(s) => let val () = s.asc := v in fold@(f) end
 
@@ -180,30 +145,6 @@ implement font_set_descender(f, v) = case+ f of
 
 implement font_set_line_gap(f, v) = case+ f of
   | @FONT(s) => let val () = s.lgap := v in fold@(f) end
-
-implement font_set_horizontal_metric_count(f, v) = case+ f of
-  | @FONT(s) => let val () = s.num_h := v in fold@(f) end
-
-implement font_set_glyph_count(f, v) = case+ f of
-  | @FONT(s) => let val () = s.nglyph := v in fold@(f) end
-
-implement font_set_loca_fmt(f, v) = case+ f of
-  | @FONT(s) => let val () = s.loca_fmt := v in fold@(f) end
-
-fun f_set_cmap_off(f: !Font, v: int): void = case+ f of
-  | @FONT(s) => let val () = s.cmap_off := v in fold@(f) end
-
-fun f_set_glyf_off(f: !Font, v: int): void = case+ f of
-  | @FONT(s) => let val () = s.glyf_off := v in fold@(f) end
-
-fun f_set_loca_off(f: !Font, v: int): void = case+ f of
-  | @FONT(s) => let val () = s.loca_off := v in fold@(f) end
-
-fun f_set_hmtx_off(f: !Font, v: int): void = case+ f of
-  | @FONT(s) => let val () = s.hmtx_off := v in fold@(f) end
-
-fun f_set_kern_off(f: !Font, v: int): void = case+ f of
-  | @FONT(s) => let val () = s.kern_off := v in fold@(f) end
 
 implement font_set_point_count(f, v) = case+ f of
   | @FONT(s) => let val () = s.npts := v in fold@(f) end

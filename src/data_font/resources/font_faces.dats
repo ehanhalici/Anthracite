@@ -27,14 +27,11 @@ staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_cache.sats"
 staload "data_font/private/font_metrics.sats"
 
+(* The vertical metrics of the primary face; its counts and tables are read from its info. *)
 fun install_face_metrics(f: !Font, info: SfntInfo): void = let
-  val () = font_set_units(f,info.units)
   val () = font_set_ascender(f,info.ascender)
   val () = font_set_descender(f,info.descender)
-  val () = font_set_line_gap(f,info.line_gap)
-  val () = font_set_horizontal_metric_count(f,info.hmetrics)
-  val () = font_set_glyph_count(f,info.glyphs)
-in font_set_loca_fmt(f,toggle_of(info.long_loca)) end
+in font_set_line_gap(f,info.line_gap) end
 
 (* A face is either an embedded reference or the bytes of a file the shell read. *)
 macdef FACE_READ_LIMIT_BYTES = 2147483647

@@ -114,6 +114,14 @@ fun sfnt_info_empty {m:nat} (m: int(m)): SfntInfoOf(m)
    The face is one of the first m bytes (its length) of an owner of capacity n. *)
 fun sfnt_map_n {n,m:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), cp: int): [g:nat] int(g)
 fun sfnt_metrics_n {n,m:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), gid: int): GlyphMetrics
+(* The glyf bytes of glyph gid of a TrueType face, read from loca under the proven
+   entry count; an id outside the face (or a CFF face) has the empty span at glyf. *)
+fun sfnt_glyph_span_n {n,m:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), gid: int): SfntSpan
+(* The lookups of a face over the image variable that holds it: the image is indexed for
+   the lookup and the face bound to it by one comparison (sfnt_info_bind). *)
+fun sfnt_map_in(b: &Buf, info: SfntInfo, cp: int): [g:nat] int(g)
+fun sfnt_metrics_in(b: &Buf, info: SfntInfo, gid: int): GlyphMetrics
+fun sfnt_glyph_span_in(b: &Buf, info: SfntInfo, gid: int): SfntSpan
 (* The same lookups over an unindexed image, through the checked readers; a negative id
    read from a bad cmap is logged and read as 0. *)
 fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): [g:nat] int(g)

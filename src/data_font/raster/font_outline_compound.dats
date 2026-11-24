@@ -21,10 +21,7 @@ staload "data_font/raster/private/font_outline_simple.sats"
 staload "data_font/raster/private/font_outline_compound.sats"
 
 
-fun outline_span(f: !Font, gid: int): SfntSpan = let
-  val start = loca_at(f,gid)
-  val finish = loca_at(f,iadd(gid,1))
-in @{offset=iadd(font_get_glyf_off(f),start),length=isub(finish,start)} end
+fun outline_span(f: !Font, gid: int): SfntSpan = glyph_location(f,gid)
 
 fun translate_points {n,i:nat | i + n <= POINT_LIMIT} .<n>. (
   n: int(n), f: !Font, i: int(i), dx: int, dy: int
