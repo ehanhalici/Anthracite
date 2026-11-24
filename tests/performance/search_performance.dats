@@ -28,7 +28,7 @@ fun run_once(pf: !Ingress | vault: !Buf, query: !Buf, index: int): void = let
   val ()=print!("event=literal_search_benchmark run=",index," elapsed_ns=",elapsed," rows=",rows)
   val ()=print!(" document_loads=",performance_value(PERF_DOCUMENT_LOADS)," ast_parses=",performance_value(PERF_AST_PARSES))
   val ()=println!(" read_bytes=",performance_value(PERF_READ_BYTES)," alloc_calls=",performance_value(PERF_ALLOC_CALLS),
-    " alloc_bytes=",performance_value(PERF_ALLOC_BYTES))
+    " alloc_bytes=",performance_value(PERF_ALLOC_BYTES)," heap_allocs=",performance_value(PERF_HEAP_ALLOCS))
   val ()=buf_free(hits) val ()=buf_free(meta)
 in () end
 

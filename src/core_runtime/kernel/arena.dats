@@ -14,6 +14,7 @@
 #include "share/atspre_staload.hats"
 staload "airlock.sats"
 staload "core_runtime/kernel/arena.sats"
+staload "core_runtime/performance.sats"
 %{^
 #define ANTH_KERNEL_ARENA_IMPL 1
 #include "core_runtime/kernel/kernel.cats"
@@ -458,8 +459,13 @@ implement arena_calloc(count, size) = let val n = k_size_lint(count) val each = 
 implement arena_realloc(p, size) = resize(p, k_size_lint(size))
 implement arena_free(p) = release(p)
 implement arena_usable(p) = k_lint_size(usable(p))
-implement arena_hook_malloc(size) = arena_malloc(size)
-implement arena_hook_calloc(count, size) = arena_calloc(count, size)
+(* Every ATS allocation is counted (heap_allocs) when the counters are on; off, the note returns at
+   its first test. *)
+extern fun arena_counting(): int = "mac#anth_k_perf_enabled"
+(* Off (the app), the cost is one inlined load and branch; the call is made only while counting. *)
+fun count_alloc(): void = if arena_counting() <> 0 then performance_note(PERF_HEAP_ALLOCS, 1) else ()
+implement arena_hook_malloc(size) = let val () = count_alloc() in arena_malloc(size) end
+implement arena_hook_calloc(count, size) = let val () = count_alloc() in arena_calloc(count, size) end
 implement arena_hook_realloc(p, size) = arena_realloc(p, size)
 implement arena_hook_free(p) = arena_free(p)
 

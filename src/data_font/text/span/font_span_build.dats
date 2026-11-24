@@ -34,13 +34,20 @@ fun paragraph(f: !Font,assets: !NativeTextAssets,a: NativeTextAnalysis,options: 
   val single=if n = 0 then true else ieq(bidi_document_paragraph_end_at(bidi,0),n)
 in if single then contextual(f,assets,a,options) else let val ()=native_text_analysis_dispose(a)
   in FontSpanRejected(SpanParagraph()) end end
+(* The heap allocations of one shaping call: the calling thread's own heap_allocs before and after. *)
+fun shape_allocs_since(start: int): void = performance_note(PERF_SHAPE_HEAP_ALLOCS,performance_here(PERF_HEAP_ALLOCS)-start)
 implement font_span_make(f,assets,source,length,options) = let
   val ()=performance_note(PERF_SHAPE_CALLS,1)
   val ()=performance_note(PERF_SHAPED_BYTES,length)
-in case+ native_text_analyze(assets,source,length,AutoLtr()) of
-  | ~NativeAnalysisRejected(e) => FontSpanRejected(SpanAnalysis())
-  | ~NativeAnalysisAccepted(a) => paragraph(f,assets,a,options)
-end
+  val start=performance_here(PERF_HEAP_ALLOCS)
+  val r=(case+ native_text_analyze(assets,source,length,AutoLtr()) of
+    | ~NativeAnalysisRejected(e) => FontSpanRejected(SpanAnalysis())
+    | ~NativeAnalysisAccepted(a) => paragraph(f,assets,a,options)): FontSpanRead
+  val ()=shape_allocs_since(start)
+in r end
 implement font_span_from_analysis(f,assets,analysis,length,options) = let
   val ()=performance_note(PERF_SHAPE_CALLS,1) val ()=performance_note(PERF_SHAPED_BYTES,length)
-in paragraph(f,assets,analysis,options) end
+  val start=performance_here(PERF_HEAP_ALLOCS)
+  val r=paragraph(f,assets,analysis,options)
+  val ()=shape_allocs_since(start)
+in r end

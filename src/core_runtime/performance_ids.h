@@ -23,7 +23,11 @@
 #define PERF_ALLOC_BYTES 20
 #define PERF_WRAP_LINES 21
 #define PERF_LAYOUT_UPDATES 22
-#define PERF_COUNTER_COUNT 23
+/* Every ATS allocation (boxes, arrays, buffers) through the arena hooks; alloc_calls counts Buf only. */
+#define PERF_HEAP_ALLOCS 23
+/* The heap allocations made by the shaping calls (font_span_make / font_span_from_analysis). */
+#define PERF_SHAPE_HEAP_ALLOCS 24
+#define PERF_COUNTER_COUNT 25
 
 #define PERF_PHASE_FRAME_TOTAL 0
 #define PERF_PHASE_EVENT_DISPATCH 1

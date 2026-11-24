@@ -99,6 +99,10 @@ implement performance_sum(key) = let val k = airlock_int(key) in
     else to_ull(0L)) else to_ull(0L)) else to_ull(0L) end
 
 implement performance_value(key) = performance_sum(key)
+implement performance_here(key) = let val k = airlock_int(key) val s = thread_stats_slot() in
+  if k >= 0 then (if k < PERF_COUNTER_COUNT then (if k < WORD_LIVE then let
+      val v = airlock_int(g0int2int_lint_int(k_stats_load(s, k))) in if v >= 0 then v else 0 end
+    else 0) else 0) else 0 end
 
 (* ---- phases (main thread only; other threads' calls are ignored) ---- *)
 fun clear_phases{p:nat | p <= PHASE_SLOTS} .<PHASE_SLOTS-p>. (p: int p): void =

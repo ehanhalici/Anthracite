@@ -67,3 +67,16 @@ cmake --build /tmp/anth-rel --target document_performance search_performance
 Checks: `ctest -L perf` (`performance_budgets`, `arena_scaling_contracts`,
 `pool_scaling_contracts`; the scaling checks skip themselves when the machine is
 busy) and, in a `-DANTHRACITE_TSAN=ON` build directory, `ctest -L tsan`.
+
+## A/B and profile comparison
+
+- `ab_compare.py BASE_BIN NEW_BIN FIXTURE_DIR [RUNS] [ROUNDS]`: first-frame phase
+  times of two `document_performance` builds, alternating order, median and min
+  per round. Build the base separately (`git worktree add --detach … <commit>`,
+  copy `fonts/`); run at load average < 2.
+- `profile_diff.py LIBPROFILER BASE_BIN NEW_BIN FIXTURE_DIR [RUNS] [self|incl]`:
+  function-level CPU sample difference using gperftools' `libprofiler.so`
+  (no `pprof` needed).
+- Counters: `heap_allocs` counts every ATS allocation through the arena hooks
+  (`alloc_calls` counts `Buf` only); `shape_heap_allocs` is the part made
+  inside shaping calls. Both are budgeted in `tests/performance/perf_budget.py`.

@@ -61,7 +61,9 @@ static const char *g_counter_names[PERF_COUNTER_COUNT] = {
   "alloc_calls",
   "alloc_bytes",
   "wrap_lines",
-  "layout_updates"
+  "layout_updates",
+  "heap_allocs",
+  "shape_heap_allocs"
 };
 
 static const char *g_phase_names[PERF_PHASE_COUNT] = {

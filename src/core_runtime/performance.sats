@@ -9,6 +9,8 @@ fun performance_enable(enabled: int): void = "ext#anth_performance_enable"
 fun performance_reset(): void = "ext#anth_performance_reset"
 fun performance_note(key: int, amount: int): void = "ext#anth_performance_note"
 fun performance_value(key: int): ullint = "ext#anth_performance_value"
+(* The calling thread's own count of a counter (its row only; no other thread writes it). *)
+fun performance_here(key: int): [n:nat] int(n) = "ext#anth_performance_here"
 (* A phase start/end measured on the time source the shell handed down (foundation/instant.sats):
    the caller is core code that must not read the clock. Off: no call to the clock, 0. *)
 fun performance_mark(clock: Clock): lint
