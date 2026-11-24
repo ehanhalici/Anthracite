@@ -13,12 +13,10 @@ staload "data_font/opentype/context/ot_context_match_work.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
 implement ot_context_missing(domain) =
   @{domain=domain,matched=false,inputCount=0,actions= @{offset=0,length=0},actionCount=0,rule=0}
-(* Hot path (per match): the count is narrowed by a test, no boxed Option_vt. *)
-implement ot_context_result(domain,p,rule) = let val count=airlock_int(p.actionCount) in
-  if count >= 0 then @{domain=domain,matched=true,inputCount=p.inputCount,
-    actions= @{offset=iadd(p.span.offset,p.actionsAt),length=imul(p.actionCount,4)},actionCount=count,rule=rule}
-  else let val ()=println!("event=context_result status=rejected reason=negative_action_count") in
-    ot_context_missing(domain) end end
+(* Hot path (per match): the action count is a uint16 in the pattern's type. *)
+implement ot_context_result(domain,p,rule) = let val count=p.actionCount in
+  @{domain=domain,matched=true,inputCount=p.inputCount,
+    actions= @{offset=iadd(p.span.offset,p.actionsAt),length=imul(p.actionCount,4)},actionCount=count,rule=rule} end
 (* An action record lies inside the matched rule's span (validated); one outside it is logged and
    answers ContextActionOutside, which the caller rejects as a reference fault. *)
 implement ot_context_action(b,result,index) = let

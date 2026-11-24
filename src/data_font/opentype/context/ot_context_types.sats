@@ -4,8 +4,8 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 datatype OtContextMode = ContextPlain | ContextChained
 datatype OtContextEncoding = ContextGlyphs | ContextClasses | ContextCoverages
-typedef OtContextPattern = @{span=OtSpan,backAt=int,backCount=int,inputAt=int,inputCount=int,
-  lookAt=int,lookCount=int,actionsAt=int,actionCount=int}
+typedef OtContextPattern = @{span=OtSpan,backAt=int,backCount=natLte(65535),inputAt=int,inputCount=natLte(65535),
+  lookAt=int,lookCount=natLte(65535),actionsAt=int,actionCount=natLte(65535)}
 datavtype OtContextPatternRead = PatternAccepted of OtContextPattern | PatternRejected of OtError
 typedef OtContextInfo = @{span=OtSpan,mode=OtContextMode,encoding=OtContextEncoding,
   setHeader=int,setCount=int,floor=int,glyphs=int,lookups=int,backClass=OtClassInfo,

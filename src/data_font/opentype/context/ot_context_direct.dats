@@ -28,7 +28,7 @@ fun plain(b: !Buf,s: OtSpan,glyphs: int,lookups: int): OtContextHeaderRead =
 fun actions(b: !Buf,s: OtSpan,p: OtContextPattern,glyphs: int,lookups: int): OtContextHeaderRead =
   if not(ot_rows_fit(s,p.actionsAt,p.actionCount,4)) then ContextHeaderRejected(ot_error(OtBounds(),s))
   else accepted(s,p,glyphs,lookups,ContextChained())
-fun look(b: !Buf,s: OtSpan,back: int,inputAt: int,inputCount: int,
+fun look(b: !Buf,s: OtSpan,back: natLte(65535),inputAt: int,inputCount: natLte(65535),
   glyphs: int,lookups: int): OtContextHeaderRead = let
   val lookAt=iadd(iadd(inputAt,imul(inputCount,2)),2)
   val lw=ot_word16(b,s,isub(lookAt,2))
@@ -40,7 +40,7 @@ in if not(lw.ok) then ContextHeaderRejected(ot_error(OtBounds(),s))
   else if not(aw.ok) then ContextHeaderRejected(ot_error(OtBounds(),s))
   else actions(b,s,@{span=s,backAt=4,backCount=back,inputAt=inputAt,inputCount=inputCount,
     lookAt=lookAt,lookCount=lookCount,actionsAt=actionsAt,actionCount=aw.value},glyphs,lookups) end
-fun input(b: !Buf,s: OtSpan,back: int,glyphs: int,lookups: int): OtContextHeaderRead = let
+fun input(b: !Buf,s: OtSpan,back: natLte(65535),glyphs: int,lookups: int): OtContextHeaderRead = let
   val at=iadd(6,imul(back,2))
   val cw=ot_word16(b,s,isub(at,2))
   val count=cw.value
