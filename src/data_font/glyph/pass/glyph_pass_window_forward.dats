@@ -50,7 +50,6 @@ implement glyph_window_forward(b,m,s,meta,o,node,maximum,inputMaximum,start,glyp
   val at=airlock_int(start)
 in if at < 0 then let val ()=println! ("event=glyph_window_forward status=rejected reason=negative_start") in @{status=WindowReference(),count=0,input=0} end
   else if 4*at+4 <= bufn_capacity(glyphs) then let val ()=glyph_window_write(s,node,glyphs,nodes,at)
-    val live=airlock_int(meta.live)
-  in if live < 0 then let val ()=println! ("event=glyph_window_forward status=rejected reason=negative_live_count") in @{status=WindowReference(),count=0,input=0} end
-    else walk(live,b,m,s,meta,o,node,links.next,maximum,inputMaximum,at,glyphs,nodes,1,1,remaining) end
+    val live=meta.live
+  in walk(live,b,m,s,meta,o,node,links.next,maximum,inputMaximum,at,glyphs,nodes,1,1,remaining) end
   else @{status=WindowCapacity(),count=0,input=0} end

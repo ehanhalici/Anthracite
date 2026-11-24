@@ -26,7 +26,7 @@ typedef GlyphLinks = @{life=GlyphLife,previous=GlyphLinkId,next=GlyphLinkId}
 typedef GlyphPosition = @{xAdvance=int,yAdvance=int,xOffset=int,yOffset=int,
   attachment=GlyphAttachment,parent=GlyphLinkId,anchorX=int,anchorY=int}
 (* head and tail are node ids of the live list, or -1 while the run is empty; nothing below -1 exists. *)
-typedef GlyphRunMeta = @{used=int,live=int,head=GlyphLinkId,tail=GlyphLinkId,font=int,glyphs=int,sourceLength=int,nextLigature=int,
+typedef GlyphRunMeta = @{used=Nat,live=Nat,head=GlyphLinkId,tail=GlyphLinkId,font=int,glyphs=int,sourceLength=int,nextLigature=int,
   properties=GlyphSourceProperties}
 (* MetaRejected: a node id of an already validated table lies outside the run; the caller reports it. *)
 datavtype GlyphMetaOutcome = MetaUpdated of GlyphRunMeta | MetaRejected

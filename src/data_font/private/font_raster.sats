@@ -6,4 +6,4 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
-fun raster_ttf(f: !Font, r: !Rend, gid: int, g: &gmet >> _): void
+fun raster_ttf(f: !Font, r: !Rend, gid: Nat, g: &gmet >> _): void

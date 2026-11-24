@@ -45,8 +45,8 @@ fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,t: !GposCursive,metadata: !GlyphMe
     val ()=if step.matched then matches := iadd(matches,1) else ()
   in if not(glyph_position_ready(step.status)) then step.status
     else walk(left-1,b,t,metadata,s,meta,scale,f,set,selection,d,c,links.next,matches) end
-implement glyph_position_cursive_walk(b,t,m,s,meta,scale,f,set,selection,d,c,matches) = let val live=airlock_int(meta.live) in
-  if live < 0 then glyph_position_live_rejected("glyph_position_cursive_walk") else case+ glyph_storage_link(s,meta.head) of
+implement glyph_position_cursive_walk(b,t,m,s,meta,scale,f,set,selection,d,c,matches) = let val live=meta.live in
+  case+ glyph_storage_link(s,meta.head) of
   | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,scale,f,set,selection,d,c,~1,matches)
   | ~GlyphLinkAt(first) => walk(live,b,t,m,s,meta,scale,f,set,selection,d,c,first,matches)
   | ~GlyphLinkBad() => PositionReference() end

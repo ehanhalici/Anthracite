@@ -10,9 +10,7 @@ staload "data_font/opentype/tables/opentype_lookup_flags.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
-implement ot_lookup_header_floor(h) = let val c=airlock_int(h.count) in
-  if c >= 0 then (if h.flags.useMarkSet then 8+2*c else 6+2*c)
-  else let val ()=println! ("event=ot_lookup_header status=rejected reason=negative_count") in ~1 end end
+implement ot_lookup_header_floor(h) = if h.flags.useMarkSet then 8+2*h.count else 6+2*h.count
 (* The lookup header proven inside the image: the subtable count and the mark-set index are
    proven reads once the offsets (and the mark-set field) fit the span. *)
 fun flagged{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(b: !BufN(n),s: OtSpanAt(o,l),a: OtLookupKind(kind),f: OtLookupFlags): OtLookupHeaderRead(kind) = let

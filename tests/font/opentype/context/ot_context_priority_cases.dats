@@ -49,6 +49,10 @@ fun ignored_extra(): Nat = let
     in if r.matched then 1 else 0 end
   val ()=buf_free(b)
 in errors end
+fun lookup_is{kind:int}(a: OtContextActionRead(kind),lookup: int): bool =
+  case+ a of
+  | ~ContextActionFound(x) => ieq(x.lookup,lookup)
+  | ~ContextActionOutside() => false
 fun priority(b: !Buf,expected: int,lookup: int): Nat =
   case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
@@ -57,7 +61,8 @@ fun priority(b: !Buf,expected: int,lookup: int): Nat =
     val w=r
     val error: int=if not(w.matched) orelse ine(w.inputCount,expected) then 1 else if w.actionCount = 1 then let
       val action=ot_context_action(b,w,0)
-    in if ieq(action.lookup,lookup) then 0 else 1 end else 1
+    val hit=lookup_is(action,lookup)
+    in if hit then 0 else 1 end else 1
     val ()=bufn_free(v) and ()=ot_context_dispose(program)
   in error end
 fun limited_priority(): Nat = let
@@ -68,8 +73,8 @@ fun limited_priority(): Nat = let
       val r=ot_context_match_bounded(b,p,v,3,0,1)
       val limits=ot_context_limits(b,p)
       val w=r
-      val ok: bool=if w.actionCount = 1 then let val action=ot_context_action(b,w,0) in
-        w.matched andalso ieq(w.inputCount,1) andalso ieq(action.lookup,2) andalso ieq(limits.input,2) end else false
+      val ok: bool=if w.actionCount = 1 then let val action=ot_context_action(b,w,0) val hit=lookup_is(action,2) in
+        w.matched andalso ieq(w.inputCount,1) andalso hit andalso ieq(limits.input,2) end else false
       val ()=bufn_free(v) and ()=ot_context_dispose(p)
     in if ok then 0 else 1 end
   val ()=buf_free(b)

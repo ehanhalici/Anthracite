@@ -45,9 +45,8 @@ fun unwind{n,k:nat | k <= n} .<k>. (depth: int(k),g: !GlyphPositionGraph(n),c: !
     in if glyph_position_ready(status) then unwind(depth-1,g,c,mode) else status end end
 fun unwind_from{n:nat}(depth: GlyphPathDepth,g: !GlyphPositionGraph(n),c: !GlyphPositionCache(n),mode: GlyphPositionGraphMode,count: int(n)): GlyphPositionStatus = if depth <= count then unwind(depth,g,c,mode) else PositionReference()
 implement glyph_position_graph_chain{n}(s,meta,c,g,mode,node) = let
-  val live=airlock_int(meta.live) and count=glyph_storage_count(s)
-in if live < 0 then glyph_position_live_rejected("glyph_position_graph_descend")
-  else if live <= count then let
+  val live=meta.live and count=glyph_storage_count(s)
+in if live <= count then let
     val path=descend(live,s,meta,c,g,mode,node,0)
   in if glyph_position_ready(path.status) then unwind_from(path.depth,g,c,mode,count) else path.status end
   else PositionReference() end

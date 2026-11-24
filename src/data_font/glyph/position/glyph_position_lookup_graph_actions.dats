@@ -16,9 +16,11 @@ fun acted(b: !Buf,stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGr
   depth: int,frame: GlyphPositionLookupGraphFrame): GlyphPositionLookupGraphEvent = let
   val context=frame.context and index=airlock_int(frame.action)
 in if index >= 0 then (if index < context.actionCount then let
-    val action=ot_context_action(b,context,index)
-    val node=glyph_position_lookup_graph_map_node(map,frame.lookup,frame.node,action.position)
-  in push(stack,depth,frame,action.lookup,node) end else spent(stack,map,depth,frame)) else spent(stack,map,depth,frame) end
+  in case+ ot_context_action(b,context,index) of
+    | ~ContextActionOutside() => glyph_position_lookup_graph_event_fault(PositionReference())
+    | ~ContextActionFound(action) => let
+      val node=glyph_position_lookup_graph_map_node(map,frame.lookup,frame.node,action.position)
+    in push(stack,depth,frame,action.lookup,node) end end else spent(stack,map,depth,frame)) else spent(stack,map,depth,frame) end
 implement glyph_position_lookup_graph_actions(b,stack,map,depth) =
   case+ glyph_position_lookup_graph_stack_get(stack,depth) of
   | ~GraphFrameMissing() => glyph_position_lookup_graph_event_fault(PositionReference())

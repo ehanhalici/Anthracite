@@ -212,7 +212,7 @@ fun fvar_test_eval(b: !Buf, vinfo: OtFeatureVariationsInfo): Nat = let
     | ChildPresent() => let
         val alt = ot_feature_table_subst_find(b, act_in.span, 0)
       in case+ alt.kind of
-        | ChildPresent() => if ieq(ot_u16(b, alt.span, 2), 1) andalso ieq(ot_u16(b, alt.span, 4), 5) then 0 else 1
+        | ChildPresent() => if ieq(ot_fixture_word16(b,alt.span,2), 1) andalso ieq(ot_fixture_word16(b,alt.span,4), 5) then 0 else 1
         | ChildMissing() => 1 | ChildInvalid() => 1 end
     | ChildMissing() => 1 | ChildInvalid() => 1): Nat
   val e2 = (case+ act_out.kind of | ChildMissing() => 0 | ChildPresent() => 1 | ChildInvalid() => 1): Nat

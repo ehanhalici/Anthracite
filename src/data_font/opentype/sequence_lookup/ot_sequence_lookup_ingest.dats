@@ -30,8 +30,4 @@ in if filled = count then SequenceTablesAccepted(t) else case+ payload(b,h,glyph
 implement ot_sequence_tables_read(b,h,glyphs,d) = let var remaining: int=OT_WORK_BUDGET
   val charged=ot_layout_charge(remaining,iadd(h.count,1))
 in if not(charged) then SequenceTablesRejected(ot_error(OtCapacity(),h.span))
-  else (* The lookup header validated the subtable count; a negative one is rejected visibly. *)
-    case+ nat_ix(h.count) of
-    | ~Some_vt(n) => read(b,h,glyphs,d,ot_sequence_tables_make(n),remaining)
-    | ~None_vt() => let val ()=println!("event=sequence_lookup_ingest status=rejected reason=negative_count")
-      in SequenceTablesRejected(ot_error(OtBounds(),h.span)) end end
+  else let val n=h.count in read(b,h,glyphs,d,ot_sequence_tables_make(n),remaining) end end

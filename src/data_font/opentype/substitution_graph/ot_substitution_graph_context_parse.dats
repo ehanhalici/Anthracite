@@ -13,8 +13,4 @@ fun read{n,k:nat} .<n>. (left: int(n),b: !Buf,h: OtLookupInfo(1),glyphs: int,loo
     | ~SubContextSlotRejected(e) => let val ()=ot_substitution_context_list_dispose(xs) in SubContextTablesRejected(e) end
     | ~SubContextSlotAccepted(p) => read(left-1,b,h,glyphs,lookups,mode,list_vt_cons(p,xs),count+1)
 implement ot_substitution_context_tables(b,h,glyphs,lookups,mode) =
-  (* Once per lookup: a negative subtable count is rejected visibly, never read as zero. *)
-  (case+ nat_ix(h.count) of
-  | ~Some_vt(n) => read(n,b,h,glyphs,lookups,mode,list_vt_nil(),0)
-  | ~None_vt() => let val ()=println!("event=substitution_graph_context status=rejected reason=negative_count")
-    in SubContextTablesRejected(ot_error(OtBounds(),h.span)) end)
+  let val n=h.count in read(n,b,h,glyphs,lookups,mode,list_vt_nil(),0) end

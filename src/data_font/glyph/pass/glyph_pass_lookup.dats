@@ -15,8 +15,7 @@ implement glyph_pass_lookup(b,t,m,run,selection) = let
   val status=glyph_pass_lookup_check(t,m,meta)
 in case+ status of
   | GlyphPassApplied() => let val walked=glyph_pass_lookup_walk(b,t,m,s,meta,selection) in
-    let val live=glyph_pass_walk_live(walked,meta) in if live < 0 then GlyphPassResult(GlyphRun(phase,meta,s),GlyphPassReference(),0,0)
-    else GlyphPassResult(GlyphRun(phase,meta,s),walked.status,live,walked.matches) end end
+    let val live=glyph_pass_walk_live(walked,meta) in GlyphPassResult(GlyphRun(phase,meta,s),walked.status,live,walked.matches) end end
   | GlyphPassDomain() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0)
   | GlyphPassReference() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0)
   | GlyphPassCapacity() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0) end

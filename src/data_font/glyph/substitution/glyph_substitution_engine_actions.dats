@@ -14,13 +14,15 @@ in if not(glyph_substitution_ready(status)) then glyph_substitution_event_fault(
 fun action{n,i:nat | i < n}(b: !Buf,frame: GlyphSubstitutionFrame,context: OtContextMatchOf(1,n),index: int(i),
   stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
   arena: !GlyphContextArena,depth: int,generation: int,remaining: &int >> int): GlyphSubstitutionEvent = let
-  val lookup=ot_context_action(b,context,index)
-in if ige(lookup.position,frame.chain.count) then (
-    if glyph_substitution_stack_set(stack,depth,glyph_substitution_frame_action(frame))
-    then glyph_substitution_event_continue(depth) else glyph_substitution_event_fault(GlyphPassReference())) else let
-    val target=glyph_context_arena_node(arena,frame.chain,lookup.position,remaining)
-  in if glyph_substitution_ready(target.status) then push(stack,frame,depth,lookup.lookup,target.node,generation)
-    else glyph_substitution_event_fault(target.status) end end
+in case+ ot_context_action(b,context,index) of
+  | ~ContextActionOutside() => glyph_substitution_event_fault(GlyphPassReference())
+  | ~ContextActionFound(lookup) =>
+    if ige(lookup.position,frame.chain.count) then (
+      if glyph_substitution_stack_set(stack,depth,glyph_substitution_frame_action(frame))
+      then glyph_substitution_event_continue(depth) else glyph_substitution_event_fault(GlyphPassReference())) else let
+      val target=glyph_context_arena_node(arena,frame.chain,lookup.position,remaining)
+    in if glyph_substitution_ready(target.status) then push(stack,frame,depth,lookup.lookup,target.node,generation)
+      else glyph_substitution_event_fault(target.status) end end
 fun advance(run: !GlyphRun(1),frame: GlyphSubstitutionFrame,depth: int,remaining: &int >> int): GlyphSubstitutionEvent = let
     val next=glyph_substitution_next(run,frame.next,remaining)
   in if glyph_substitution_ready(next.status) then glyph_substitution_event_done(depth,next.node,frame.matched)

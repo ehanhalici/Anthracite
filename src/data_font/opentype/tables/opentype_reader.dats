@@ -13,11 +13,9 @@ implement ot_span_valid(b,s) = ige(s.offset,0) andalso ige(s.length,0)
 implement ot_glyph_domain_valid(glyphs) = igt(glyphs,0) andalso ile(glyphs,WORD16_MAX_VALUE)
 implement ot_rows_fit(s,header,count,stride) = ige(header,0) andalso ile(header,s.length)
   andalso ige(count,0) andalso igt(stride,0) andalso ile(count,idiv(isub(s.length,header),stride))
-implement ot_u16(b,s,relative) = sfnt_be16(b,iadd(s.offset,relative))
 implement ot_encoding_of(code) = case+ code of
   | 1 => Some_vt(OtList()) | 2 => Some_vt(OtRanges()) | _ => None_vt()
 implement ot_error(reason,s) = @{reason=reason,offset=s.offset}
-implement ot_u32(b,s,relative) = sfnt_be32(b,iadd(s.offset,relative))
 implement ot_optional_child(parent,relative,floor) =
   if ieq(relative,0) then @{kind=ChildMissing(),span= @{offset=0,length=0}}
   else if ilt(relative,floor) orelse ige(relative,parent.length) then

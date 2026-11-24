@@ -36,8 +36,8 @@ fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,t: !GposSingle,metadata: !GlyphMet
       then apply(b,t,scale,cache,at,core,matches) else PositionReady()
   in if not(glyph_position_ready(status)) then status
     else walk(left-1,b,t,metadata,s,meta,scale,flags,set,selection,cache,links.next,matches) end
-implement glyph_position_single_walk(b,t,m,s,meta,scale,flags,set,selection,cache,matches) = let val live=airlock_int(meta.live) in
-  if live < 0 then glyph_position_live_rejected("glyph_position_single_walk") else case+ glyph_storage_link(s,meta.head) of
+implement glyph_position_single_walk(b,t,m,s,meta,scale,flags,set,selection,cache,matches) = let val live=meta.live in
+  case+ glyph_storage_link(s,meta.head) of
   | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,scale,flags,set,selection,cache,~1,matches)
   | ~GlyphLinkAt(first) => walk(live,b,t,m,s,meta,scale,flags,set,selection,cache,first,matches)
   | ~GlyphLinkBad() => PositionReference() end

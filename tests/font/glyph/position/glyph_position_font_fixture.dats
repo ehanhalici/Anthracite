@@ -7,6 +7,7 @@ staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
+staload "font/opentype/tables/opentype_fixture.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
@@ -24,8 +25,8 @@ fun position_font_table_failed(): PositionFontTable = anth_die_box()
 fun position_font_init_failed(): GlyphPositioned(0) = anth_die_box()
 fun position_font_lookup_failed(): OtPositionLookup = anth_die_box()
 fun payload(b: !Buf,info: SfntInfo,h: OtLookupInfo(2)): PositionFontTable = let
-  val child=ot_optional_child(h.span,ot_u16(b,h.span,6),ot_lookup_header_floor(h))
-in if ine(h.count,1) orelse ine(ot_u16(b,h.span,0),4) then position_font_table_failed() else case+ child.kind of
+  val child=ot_optional_child(h.span,ot_fixture_word16(b,h.span,6),ot_lookup_header_floor(h))
+in if ine(h.count,1) orelse ine(ot_fixture_word16(b,h.span,0),4) then position_font_table_failed() else case+ child.kind of
   | ChildMissing() => position_font_table_failed() | ChildInvalid() => position_font_table_failed()
   | ChildPresent() => (case+ gpos_mark_matrix_parse(b,child.span,info.glyphs,MarkToBase()) of
     | ~MarkMatrixRejected(e) => position_font_table_failed() | ~MarkMatrixAccepted(t) => PositionFontTable(t,h.flags,h.markSet)) end

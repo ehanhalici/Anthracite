@@ -1,6 +1,5 @@
 #include "data_font/glyph/pass/glyph_pass_reverse_internal.hats"
 fun reverse_invariant(): GlyphReverseCount = @{status=GlyphPassReference(),visited=0,matches=0}
-fun live_rejected(): GlyphReverseCount = let val ()=println! ("event=glyph_reverse_walk status=rejected reason=negative_live_count") in reverse_invariant() end
 fun apply{n:nat}(s: !GlyphStorage(n),node: GlyphNode(n),r: GlyphReverseMatch): int =
   if not(r.matched) then 0 else let
     val core=glyph_storage_core(s,node)
@@ -20,8 +19,8 @@ fun walk{n,f:nat} .<f>. (left: int(f),b: !Buf,t: !OtReverseLookup,m: !GlyphMetad
     | GlyphPassCapacity() => @{status=r.status,visited=visited,matches=matches}
     | GlyphPassApplied() => let val changed=apply(s,at,r)
       in walk(left-1,b,t,m,s,meta,selection,w,remaining,links.previous,iadd(visited,1),iadd(matches,changed)) end end
-implement glyph_reverse_walk(b,t,m,s,meta,selection,w,remaining) = let val live=airlock_int(meta.live) in
-  if live < 0 then live_rejected() else case+ glyph_storage_link(s,meta.tail) of
+implement glyph_reverse_walk(b,t,m,s,meta,selection,w,remaining) = let val live=meta.live in
+  case+ glyph_storage_link(s,meta.tail) of
   | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,selection,w,remaining,~1,0,0)
   | ~GlyphLinkAt(last) => walk(live,b,t,m,s,meta,selection,w,remaining,last,0,0)
   | ~GlyphLinkBad() => reverse_invariant() end

@@ -28,8 +28,8 @@ fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,info: SfntInfo,scale: GlyphScale,s
   in walk(left-1,b,info,scale,s,meta,cache,links.next) end end
 implement glyph_position_nominal(face,scale,s,meta,cache) = let val+ SfntFace(b,info)=face
 in glyph_position_nominal_bytes(b,info,scale,s,meta,cache) end
-implement glyph_position_nominal_bytes(b,info,scale,s,meta,cache) = let val live=airlock_int(meta.live) in
-  if live < 0 then glyph_position_live_rejected("glyph_position_nominal") else case+ glyph_storage_link(s,meta.head) of
+implement glyph_position_nominal_bytes(b,info,scale,s,meta,cache) = let val live=meta.live in
+  case+ glyph_storage_link(s,meta.head) of
   | ~GlyphLinkEnd() => walk(live,b,info,scale,s,meta,cache,~1)
   | ~GlyphLinkAt(first) => walk(live,b,info,scale,s,meta,cache,first)
   | ~GlyphLinkBad() => PositionReference() end

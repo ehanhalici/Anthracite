@@ -41,10 +41,13 @@ in case+ kind of | MergeAssociation() => core | MergeLigature() =>
   @{glyph=glyph,scalar=old.scalar,sourceStart=summary.start,sourceEnd=summary.limit,cluster=summary.cluster,
     mask=old.mask,association=LigatureOwner(),ligature=owner,component=0,components=summary.components,multiplied=old.multiplied,
     unicodeKind=GlyphLigature(),ignorable=false} end
-fun merged_meta(meta: GlyphRunMeta,summary: MergeSummary,count: int,kind: GlyphMergeKind): GlyphRunMeta = let
-  val added: int=case+ kind of | MergeAssociation() => 0 | MergeLigature() => 1
-in @{used=meta.used,live=isub(meta.live,isub(count,1)),head=meta.head,tail=summary.tail,font=meta.font,
-  glyphs=meta.glyphs,sourceLength=meta.sourceLength,nextLigature=iadd(meta.nextLigature,added),properties=meta.properties} end
+(* The merge removes count-1 live nodes: a run that holds fewer is not the run the node ids came from. *)
+fun merged_meta{k:pos}(meta: GlyphRunMeta,summary: MergeSummary,count: int(k),kind: GlyphMergeKind): GlyphMetaOutcome = let
+  val added: Nat=case+ kind of | MergeAssociation() => 0 | MergeLigature() => 1
+  val live: Nat=meta.live
+in if live < count-1 then MetaRejected() else
+  MetaUpdated(@{used=meta.used,live=live-(count-1),head=meta.head,tail=summary.tail,font=meta.font,
+    glyphs=meta.glyphs,sourceLength=meta.sourceLength,nextLigature=iadd(meta.nextLigature,added),properties=meta.properties}) end
 fun finish {n,c,d,k:nat | 4*k <= c; 4*k <= d; 1 <= k}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),
   count: int(k),glyph: int,kind: GlyphMergeKind,owner: GlyphNode(n)): GlyphMetaOutcome = let
   val old=glyph_storage_core(s,owner)
@@ -52,7 +55,7 @@ fun finish {n,c,d,k:nat | 4*k <= c; 4*k <= d; 1 <= k}(s: !GlyphStorage(n),meta: 
     cluster=old.cluster,components=bufn_get32(weights,0),tail=meta.tail,ignorable=old.ignorable})
 in if not(done.0) then MetaRejected() else let
   val ()=glyph_storage_set_core(s,owner,owner_core(old,glyph,owner,done.1,kind))
-in MetaUpdated(merged_meta(meta,done.1,count,kind)) end end
+in merged_meta(meta,done.1,count,kind) end end
 implement glyph_run_merge_counted(s,meta,nodes,weights,count,glyph,kind) =
   case+ glyph_storage_node(s,bufn_get32(nodes,0)) of
   | ~GlyphNodeAbsent() => MetaRejected() | ~GlyphNodeAt(owner) => finish(s,meta,nodes,weights,count,glyph,kind,owner)

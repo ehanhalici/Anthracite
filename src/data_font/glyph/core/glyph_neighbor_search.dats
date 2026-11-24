@@ -28,7 +28,5 @@ fun search{n,k:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphStora
 implement glyph_neighbor_search(b,m,s,meta,f,set,node,travel) =
   case+ glyph_run_live(s,meta,node) of
   | ~GlyphNodeAbsent() => glyph_neighbor_empty(NeighborNode())
-  | ~GlyphNodeAt(at) => let val live=airlock_int(meta.live) in
-    if live < 0 then let val ()=println! ("event=glyph_neighbor status=rejected reason=negative_live")
-      in glyph_neighbor_empty(NeighborNode()) end
-    else search(live,b,m,s,meta,f,set,adjacent(s,at,travel),travel) end
+  | ~GlyphNodeAt(at) => let val live=meta.live in
+    search(live,b,m,s,meta,f,set,adjacent(s,at,travel),travel) end

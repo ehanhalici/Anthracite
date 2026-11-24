@@ -136,8 +136,8 @@ typedef SfntWindow = [n,o,l:nat | o + l <= n] @{image=int(n), offset=int(o), len
 fun sfnt_map_in(b: &Buf, info: SfntInfo, cp: int): [g:nat] int(g)
 fun sfnt_metrics_in(b: &Buf, info: SfntInfo, gid: int): GlyphMetrics
 fun sfnt_glyph_window_in {g:nat} (b: &Buf, info: SfntInfo, gid: int(g)): SfntWindow
-(* The same lookups over an unindexed image, through the checked readers; a negative id
-   read from a bad cmap is logged and read as 0. *)
+(* The same lookups over a borrowed image: indexed for the lookup, the face bound to it by one
+   comparison (a face of other bytes finds nothing), then the proven readers. *)
 fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): [g:nat] int(g)
 fun sfnt_metrics(b: !Buf, info: SfntInfo, gid: int): GlyphMetrics
 fun sfnt_glyph(face: !SfntFace, cp: int): [g:nat] int(g)

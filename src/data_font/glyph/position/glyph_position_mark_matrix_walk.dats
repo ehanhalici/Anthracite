@@ -65,8 +65,8 @@ fun walk{n:nat}{kind:int}{k:nat} .<k>. (left: int(k),b: !Buf,t: !GposMarkMatrix(
     else walk(left-1,b,t,metadata,s,meta,scale,f,set,selection,c,domain,links.next,next,matches) end
 implement glyph_position_mark_matrix_walk(b,t,m,s,meta,scale,f,set,selection,c,matches) = let
   val+ GposMarkMatrix(domain,info,a,d)=t
-  val live=airlock_int(meta.live)
-in if live < 0 then glyph_position_live_rejected("glyph_position_mark_matrix_walk") else case+ glyph_storage_link(s,meta.head) of
+  val live=meta.live
+in case+ glyph_storage_link(s,meta.head) of
   | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,scale,f,set,selection,c,domain,~1,~1,matches)
   | ~GlyphLinkAt(first) => walk(live,b,t,m,s,meta,scale,f,set,selection,c,domain,first,~1,matches)
   | ~GlyphLinkBad() => PositionReference() end

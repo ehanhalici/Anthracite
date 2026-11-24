@@ -24,12 +24,11 @@ fun apply{n,u,k:nat | u+k-1 <= n; 1 <= k}(s: !GlyphStorage(n),meta: GlyphRunMeta
   val last=insert(count-1,s,core,used,at,links.next,b,view,1,count)
   val ()=glyph_run_previous(s,links.next,last)
   val ()=glyph_storage_set_core(s,at,glyph_run_multiple_core(core,gsub_sequence_glyph(b,view,0),0,view.count))
-in MetaUpdated(glyph_run_expansion_meta(meta,node,last,isub(view.count,1))) end
+in MetaUpdated(glyph_run_expansion_meta(meta,node,last,count-1)) end
 fun fitted{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,at: GlyphNode(n),node: int,b: !Buf,view: GsubSequenceView): GlyphMetaOutcome = let
-  val v=view and used=airlock_int(meta.used)
+  val v=view and used=meta.used
   val count=v.count
-in if used < 0 then let val ()=println! ("event=glyph_expansion status=rejected reason=negative_used") in MetaRejected() end
-  else if count < 1 then MetaRejected() else if used + count - 1 > glyph_storage_count(s) then MetaRejected()
+in if count < 1 then MetaRejected() else if used + count - 1 > glyph_storage_count(s) then MetaRejected()
   else apply(s,meta,at,node,b,v,used,count) end
 implement glyph_expansion_replace(s,meta,node,b,view) = case+ glyph_storage_node(s,node) of
   | ~GlyphNodeAbsent() => MetaRejected() | ~GlyphNodeAt(at) => fitted(s,meta,at,node,b,view)

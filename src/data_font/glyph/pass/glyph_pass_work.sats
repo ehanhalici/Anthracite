@@ -9,6 +9,6 @@ fun glyph_pass_domain_check(meta: GlyphRunMeta,metadata: !GlyphMetadata,glyphs: 
 fun glyph_pass_selected(selection: GlyphSelection,mask: uint): bool
 (* Live node count the walk reports: meta.live when applied, else 0; ~1 (logged) when an applied walk carries a negative
    meta.live, which the caller must turn into GlyphPassReference. *)
-fun glyph_pass_walk_live(w: GlyphPassWalk,meta: GlyphRunMeta): [r:int | r >= ~1] int(r)
+fun glyph_pass_walk_live(w: GlyphPassWalk,meta: GlyphRunMeta): Nat
 fun glyph_pass_single_walk{n:nat}(b: !Buf,table: !GsubSingle,s: !GlyphStorage(n),
   meta: GlyphRunMeta,selection: GlyphSelection): GlyphPassWalk

@@ -54,6 +54,5 @@ fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,t: !GposPairs,metadata: !GlyphMeta
   in if not(glyph_position_ready(status)) then status
     else walk(left-1,b,t,metadata,s,meta,scale,f,set,selection,cache,next,matches) end
 implement glyph_position_pair_walk(b,t,m,s,meta,scale,f,set,selection,cache,matches) =
-  let val live=airlock_int(meta.live) in
-  if live < 0 then glyph_position_live_rejected("glyph_position_pair_walk")
-  else walk(live,b,t,m,s,meta,scale,f,set,selection,cache,meta.head,matches) end
+  let val live=meta.live in
+  walk(live,b,t,m,s,meta,scale,f,set,selection,cache,meta.head,matches) end

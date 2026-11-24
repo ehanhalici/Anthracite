@@ -11,40 +11,47 @@ staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_cache_types.sats"
 staload "data_font/private/font_cache.sats"
 staload "data_font/private/font_raster.sats"
+(* A glyph id of the key (plain) is a natural below the face's glyph count, or no glyph of that face. *)
+fun glyph_checked(glyph: int,count: int): Option_vt(Nat) = let val g=airlock_int(glyph) in
+  if g < 0 then None_vt() else if ige(g,count) then None_vt() else Some_vt(g) end
 fun reset(g: &gmet >> _): void = g := @{ax=0,bx=0,top=0,bw=0,bh=0,x0=0,y0=0,ok=Off()}
-fun fresh(f: !Font,r: !Rend,key: FontCacheKey,g: &gmet >> _): void = let
-  val ()=raster_ttf(f,r,key.value,g)
+fun fresh(f: !Font,r: !Rend,key: FontCacheKey,id: Nat,g: &gmet >> _): void = let
+  val ()=raster_ttf(f,r,id,g)
 in cache_put_key(f,key,g) end
 fun primary(f: !Font,r: !Rend,glyph: int,g: &gmet >> _): FontGlyphStatus =
-  if ilt(glyph,0) orelse ige(glyph,font_get_glyph_count(f)) then GlyphRasterDomain() else let
+    case+ glyph_checked(glyph,font_get_glyph_count(f)) of
+  | ~None_vt() => GlyphRasterDomain() | ~Some_vt(id) => let
     val key: FontCacheKey= @{kind=CachePrimaryGlyph(),value=glyph,ppem=font_get_px(f)}
-    val ()=if cache_get_key(f,key,g) = 1 then () else fresh(f,r,key,g)
+    val ()=if cache_get_key(f,key,g) = 1 then () else fresh(f,r,key,id,g)
   in GlyphRasterReady() end
 fun fallback(f: !Font,r: !Rend,glyph: int,g: &gmet >> _): FontGlyphStatus =
   if not(font_has_fb(f)) then GlyphRasterUnavailable()
-  else if ilt(glyph,0) orelse ige(glyph,font_get_fallback_glyph_count(f)) then GlyphRasterDomain() else let
+  else case+ glyph_checked(glyph,font_get_fallback_glyph_count(f)) of
+  | ~None_vt() => GlyphRasterDomain() | ~Some_vt(id) => let
     val key: FontCacheKey= @{kind=CacheFallbackGlyph(),value=glyph,ppem=font_get_px(f)}
     val ()=if cache_get_key(f,key,g) = 1 then () else let
       val ()=swap_fb(f)
-      val ()=fresh(f,r,key,g)
+      val ()=fresh(f,r,key,id,g)
     in swap_fb(f) end
   in GlyphRasterReady() end
 fun symbol(f: !Font,r: !Rend,glyph: int,g: &gmet >> _): FontGlyphStatus =
   if not(font_has_sy(f)) then GlyphRasterUnavailable()
-  else if ilt(glyph,0) orelse ige(glyph,font_get_symbol_glyph_count(f)) then GlyphRasterDomain() else let
+  else case+ glyph_checked(glyph,font_get_symbol_glyph_count(f)) of
+  | ~None_vt() => GlyphRasterDomain() | ~Some_vt(id) => let
     val key: FontCacheKey= @{kind=CacheSymbolGlyph(),value=glyph,ppem=font_get_px(f)}
     val ()=if cache_get_key(f,key,g) = 1 then () else let
       val ()=swap_sy(f)
-      val ()=fresh(f,r,key,g)
+      val ()=fresh(f,r,key,id,g)
     in swap_sy(f) end
   in GlyphRasterReady() end
 fun emoji(f: !Font,r: !Rend,glyph: int,g: &gmet >> _): FontGlyphStatus =
   if not(font_has_em(f)) then GlyphRasterUnavailable()
-  else if ilt(glyph,0) orelse ige(glyph,font_get_emoji_glyph_count(f)) then GlyphRasterDomain() else let
+  else case+ glyph_checked(glyph,font_get_emoji_glyph_count(f)) of
+  | ~None_vt() => GlyphRasterDomain() | ~Some_vt(id) => let
     val key: FontCacheKey= @{kind=CacheEmojiGlyph(),value=glyph,ppem=font_get_px(f)}
     val ()=if cache_get_key(f,key,g) = 1 then () else let
       val ()=swap_em(f)
-      val ()=fresh(f,r,key,g)
+      val ()=fresh(f,r,key,id,g)
     in swap_em(f) end
   in GlyphRasterReady() end
 implement font_glyph_id(f,r,face,glyph,g) = let val ()=reset(g) in case+ face of
