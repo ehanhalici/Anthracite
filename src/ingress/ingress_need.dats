@@ -47,12 +47,19 @@ fun source_stamp_of(path: string): SourceStamp = let
   val () = buf_free(vfs)
 in @{exists=s.exists,seconds=s.seconds,nanoseconds=s.nanoseconds,length=s.length,device=s.device,inode=s.inode,shadow=active} end
 
-fun note_state_of(path: string): NoteState = let
+(* The image sniff of ui_common's is_image_file: the first four bytes. *)
+fun sniff_image(path: string): bool =
+  case+ text_file_read_head(path, 4) of
+  | ~TextFileError(code) => false
+  | ~TextFile(h) => let val ok = image_signature(h) val () = buf_free(h) in ok end
+
+fun note_state_of(path: string, sniff: bool): NoteState = let
   val vfs = buf_make(VFS_PATH_BYTES)
   val vp = vfs_of(path, vfs)
   val shadow = igt(c_strlen(vp), 0) andalso ieq(fs_exists(vp), 1)
   val () = buf_free(vfs)
-in @{exists=ieq(fs_exists(path), 1),shadow=shadow} end
+  val image = (if sniff then sniff_image(path) else false): bool
+in @{exists=ieq(fs_exists(path), 1),shadow=shadow,image=image} end
 
 (* The note save of the core's doc_save: the write and its DOC log line. *)
 fun note_write(path: string, b: !Buf): bool = let
@@ -141,7 +148,7 @@ implement ingress_answer(pf | n) = case+ n of
   | ~NeedStat(p) => let val r = ingress_stat(pf | buf_cstr(p)) val () = buf_free(p) in AnswerStat(r) end
   | ~NeedStamp(p) => let val r = $FS.file_stamp(buf_cstr(p)) val () = buf_free(p) in AnswerStamp(r) end
   | ~NeedSourceStamp(p) => let val r = source_stamp_of(buf_cstr(p)) val () = buf_free(p) in AnswerSourceStamp(r) end
-  | ~NeedNoteState(p) => let val r = note_state_of(buf_cstr(p)) val () = buf_free(p) in AnswerNoteState(r) end
+  | ~NeedNoteState(p, sniff) => let val r = note_state_of(buf_cstr(p), sniff) val () = buf_free(p) in AnswerNoteState(r) end
   | ~NeedDir(p) => let val r = dir_of(pf | buf_cstr(p)) val () = buf_free(p) in AnswerDir(r) end
   | ~NeedWrite(to, p, b) => let
       val ok = write_to(pf | to, buf_cstr(p), b) val () = buf_free(p) val () = buf_free(b)

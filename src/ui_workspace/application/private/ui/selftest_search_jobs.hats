@@ -47,7 +47,7 @@ fun selftest_search_click(pf: !Ingress | s: &App_record >> _,f: !Font,r: !Rend):
   val ()=rend_begin(r,800,600) val ()=draw_sidebar_search(f,r,s,280,600)
   val g=s.search_layout val second=iadd(g.resultsTop,imul(2,g.rowHeight))
   val old=s.tabs val ()=s.tabs := TNil()
-  val clicked=handle_search_click(s,old,40,iadd(second,1)) val empty=s.tabs val ()=s.tabs := clicked val ()=tabs_free(empty)
+  val clicked=handle_search_click(pf | s,old,40,iadd(second,1)) val empty=s.tabs val ()=s.tabs := clicked val ()=tabs_free(empty)
   val line=s.jump_line val col=s.jump_col val ()=draw_editor_panes(f,r,s,280,520,800,600)
   val jumped=case+ s.tabs of | TNil() => false | TCons(doc,path,title,scroll,rest) => let
     var fst: int = 0
@@ -60,18 +60,18 @@ fun selftest_search_click(pf: !Ingress | s: &App_record >> _,f: !Font,r: !Rend):
   end
   val timed=search_flash_wait(ingress_now(pf | ),s.flash_until_ns) > 0
 in jumped andalso ige(line,60) andalso timed end
-fun selftest_search_group_click(s: &App_record >> _): bool = let
+fun selftest_search_group_click(pf: !Ingress | s: &App_record >> _): bool = let
   val hdr_cnt = (case+ search_result_row(s.hmeta, 0) of
     | ~Some_vt(hdr_hit) => hdr_hit.match_length
     | ~None_vt() => ~1)
   val g=s.search_layout val old=s.tabs val ()=s.tabs := TNil()
-  val closed=handle_search_click(s,old,12,g.resultsTop) val empty=s.tabs val ()=s.tabs := closed val ()=tabs_free(empty)
+  val closed=handle_search_click(pf | s,old,12,g.resultsTop) val empty=s.tabs val ()=s.tabs := closed val ()=tabs_free(empty)
   val hidden=search_visible_count(s.hmeta,s.ixq)
   val old=s.tabs val ()=s.tabs := TNil()
-  val opened=handle_search_click(s,old,12,g.resultsTop) val empty=s.tabs val ()=s.tabs := opened val ()=tabs_free(empty)
+  val opened=handle_search_click(pf | s,old,12,g.resultsTop) val empty=s.tabs val ()=s.tabs := opened val ()=tabs_free(empty)
   val visible=search_visible_count(s.hmeta,s.ixq)
   val old=s.tabs val ()=s.tabs := TNil()
-  val nav=handle_search_click(s,old,80,g.resultsTop) val empty=s.tabs val ()=s.tabs := nav val ()=tabs_free(empty)
+  val nav=handle_search_click(pf | s,old,80,g.resultsTop) val empty=s.tabs val ()=s.tabs := nav val ()=tabs_free(empty)
   val nav_ok = ieq(search_visible_count(s.hmeta,s.ixq),3) andalso ieq(s.jump_line,0) andalso ieq(s.selected_search_row,0)
 in ieq(hdr_cnt,2) andalso ieq(hidden,1) andalso ieq(visible,3) andalso nav_ok end
 fun selftest_search_expired(pf: !Ingress | state: App_record): @(App_record,bool) = let
@@ -85,7 +85,7 @@ fun selftest_search_ui(pf: !Ingress | r: !Rend,root: string): int = let
   val before=mem_live() var state: App_record=selftest_search_state(pf | root)
   val raw=selftest_search_raw(pf | state) val f=font_open() val native=workspace_font_start(pf | f) val ()=font_set_px(f,18)
   val ()=rend_begin(r,800,600) val ()=draw_sidebar_search(f,r,state,180,600)
-  val click=selftest_search_click(pf | state,f,r) val groups=selftest_search_group_click(state)
+  val click=selftest_search_click(pf | state,f,r) val groups=selftest_search_group_click(pf | state)
   val vault=selftest_search_query(pf | state,SEARCH_SCOPE_VAULT,"iğne") val vault_hit=ige(state.hn,2)
   val cancelled=selftest_search_query(pf | state,SEARCH_SCOPE_DOCUMENT,"absent") val empty=ieq(state.hn,0)
   val (state,expired)=selftest_search_expired(pf | state) val ()=font_free(f)

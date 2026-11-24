@@ -82,7 +82,7 @@ implement need_free(n) = case+ n of
   | ~NeedStat(p) => buf_free(p)
   | ~NeedStamp(p) => buf_free(p)
   | ~NeedSourceStamp(p) => buf_free(p)
-  | ~NeedNoteState(p) => buf_free(p)
+  | ~NeedNoteState(p, _) => buf_free(p)
   | ~NeedDir(p) => buf_free(p)
   | ~NeedWrite(_, p, b) => (buf_free(p); buf_free(b))
   | ~NeedOp(fop) => fs_op_free(fop)
@@ -154,3 +154,12 @@ implement answer_done(a) = case+ a of ~AnswerOp(ok) => ok
 implement answer_paused(a) = case+ a of ~AnswerPause() => ()
 implement answer_resolved(a) = case+ a of ~AnswerResolve(b) => b
 implement answer_media(a) = case+ a of ~AnswerMedia(m) => m
+
+implement image_signature(h) = let
+  val b0 = buf_peek(h, 0) and b1 = buf_peek(h, 1) and b2 = buf_peek(h, 2) and b3 = buf_peek(h, 3)
+in
+  ieq(buf_len(h), 4) andalso (
+    (ieq(b0, 137) andalso ieq(b1, 80) andalso ieq(b2, 78) andalso ieq(b3, 71))
+    orelse (ieq(b0, 255) andalso ieq(b1, 216) andalso ieq(b2, 255))
+    orelse (ieq(b0, 66) andalso ieq(b1, 77)))
+end

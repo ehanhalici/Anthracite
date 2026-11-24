@@ -603,7 +603,7 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
   val stamp1 = (case+ ingress_answer(pf | NeedStamp(need_path_of(path))) of ~AnswerStamp(s) => s): Option_vt(FileStamp)
   val shadow = (case+ ingress_answer(pf | NeedWrite(WriteNoteShadow(), need_path_of(path), bytes_of("iki\n"))) of
     | ~AnswerWrite(ok) => test_miss(ok)): Nat
-  val state1 = (case+ ingress_answer(pf | NeedNoteState(need_path_of(path))) of ~AnswerNoteState(s) => s): NoteState
+  val state1 = (case+ ingress_answer(pf | NeedNoteState(need_path_of(path), false)) of ~AnswerNoteState(s) => s): NoteState
   val shadowed = test_miss(state1.exists andalso state1.shadow)
   val src1 = (case+ ingress_answer(pf | NeedSourceStamp(need_path_of(path))) of ~AnswerSourceStamp(s) => s): SourceStamp
   val note = (case+ ingress_answer(pf | NeedNote(need_path_of(path))) of
@@ -612,7 +612,7 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
       | ~NoteMissing() => 1 | ~NoteRejected(e) => 1)): Nat
   val physical = (case+ ingress_answer(pf | NeedWrite(WriteNotePhysical(), need_path_of(path), bytes_of("uc\n"))) of
     | ~AnswerWrite(ok) => test_miss(ok)): Nat
-  val state2 = (case+ ingress_answer(pf | NeedNoteState(need_path_of(path))) of ~AnswerNoteState(s) => s): NoteState
+  val state2 = (case+ ingress_answer(pf | NeedNoteState(need_path_of(path), false)) of ~AnswerNoteState(s) => s): NoteState
   val unshadowed = test_miss(state2.exists andalso not(state2.shadow) andalso src1.shadow)
   val stamp2 = (case+ ingress_answer(pf | NeedStamp(need_path_of(path))) of ~AnswerStamp(s) => s): Option_vt(FileStamp)
   val changed = (case+ stamp1 of

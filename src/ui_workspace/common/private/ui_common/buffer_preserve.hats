@@ -97,26 +97,15 @@ implement is_image_path(b) =
   ends_ci(b, ".png") orelse ends_ci(b, ".jpg") orelse ends_ci(b, ".jpeg")
   orelse ends_ci(b, ".bmp") orelse ends_ci(b, ".webp")
 
-fun image_signature(h: !Buf): bool = let
-  val b0 = buf_peek(h, 0) and b1 = buf_peek(h, 1) and b2 = buf_peek(h, 2) and b3 = buf_peek(h, 3)
-in
-  (ieq(b0, 137) andalso ieq(b1, 80) andalso ieq(b2, 78) andalso ieq(b3, 71))
-  orelse (ieq(b0, 255) andalso ieq(b1, 216) andalso ieq(b2, 255))
-  orelse (ieq(b0, 66) andalso ieq(b1, 77))
-end
+implement image_by_name(b) =
+  if is_image_path(b) then Some_vt(true)
+  else if ends_ci(b, ".md") orelse ile(buf_len(b), 0) then Some_vt(false)
+  else None_vt()
 
-fun sniff_image(path: string): bool =
-  case+ text_file_read_head(path, 4) of
-  | ~TextFileError(code) => false
-  | ~TextFile(h) => let
-      val ok = ieq(buf_len(h), 4) andalso image_signature(h)
-      val () = buf_free(h)
-    in ok end
-
-implement is_image_file(b) =
-  if is_image_path(b) then true
-  else if ends_ci(b, ".md") orelse ile(buf_len(b), 0) then false
-  else sniff_image(buffer_c_string(b))
+implement image_by_state(b, s) =
+  case+ image_by_name(b) of
+  | ~Some_vt(known) => known
+  | ~None_vt() => s.image
 
 implement draw_s(f, r, x, y, s, c) =
   (* The drawn width carries no meaning for draw_s: no caller uses it. *)

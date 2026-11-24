@@ -1,4 +1,3 @@
-staload "os/fs_buf.sats"
 fun run_cmd(d: &Doc >> Doc, cmd: Cmd): void = let
   val () = run_motion_cmd(d, cmd)
 in
@@ -126,83 +125,44 @@ fun resolve_one_path(path: Buf, title: !Buf, vault: !Buf): Buf =
   resolve_save_path(path, title, vault, 0)
 
 
-fun sync_vfs_one(doc: &Doc >> Doc, path: !Buf, go: Toggle): void =
-  if is_on(go) andalso igt(buf_len(path), 0) then let
-    val () = if save_ok(doc, path) then () else ()
+(* The flush of one tab (see tabs_flush_plan): an untitled tab without text has nothing to
+   keep, so the dirty-only flush (on exit) never creates a file for it. *)
+fun untitled_blank{nD1,tD1:nat}(path: !Buf, doc: !DocOf(nD1, tD1), all: bool): bool =
+  if all then false else ieq(buf_len(path), 0) andalso ieq(doc_text_len(doc), 0)
+
+fun flush_cell{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: &Buf >> _, title: !Buf, vault: !Buf, all: bool): TabSave =
+  if untitled_blank(path, doc, all) then TabSaveNothing(false)
+  else let
+    val () = path := resolve_one_path(path, title, vault)
   in
-    ()
-  end else let
-    val () = touch_doc(doc)
-  in
-    ()
+    if all then save_plan_cell(doc, path)
+    else if ile(buf_len(path), 0) then TabSaveNothing(false)
+    else case+ image_by_name(path) of
+      | ~Some_vt(image) => if image then TabSaveNothing(true) else TabSaveCheck(NeedNoteState(need_path_of(path), false))
+      | ~None_vt() => TabSaveCheck(NeedNoteState(need_path_of(path), true))
   end
 
-fun tabs_sync_vfs_walk{n:nat} .<n>. (ts: !TabList(n), idx: int): void =
+fun flush_plan_at{n:nat} .<n>. (ts: !TabList(n), idx: int, vault: !Buf, all: bool): TabSave =
   case+ ts of
-  | TNil() => ()
-  | @TCons(doc, path, title, sc, rest) => let
-      val () = sync_vfs_one(doc, path, toggle_of(ieq(idx, 0)))
-      val () = seen_int(sc) (* syncing the files never reads the scroll offset *)
-      val () = if ine(idx, 0) then tabs_sync_vfs_walk(rest, isub(idx, 1)) else ()
-    in
-      fold@(ts)
-    end
+  | TNil() => TabSaveNothing(false)
+  | @TCons(doc, path, title, _, rest) =>
+    if ieq(idx, 0) then let val r = flush_cell(doc, path, title, vault, all) prval () = fold@(ts) in r end
+    else let val r = flush_plan_at(rest, isub(idx, 1), vault, all) prval () = fold@(ts) in r end
+implement tabs_flush_plan(ts, idx, vault, all) = flush_plan_at(ts, idx, vault, all)
 
-fun tabs_sync_vfs_impl(ts: !Tabs, idx: int): void = tabs_sync_vfs_walk(ts, idx)
+(* A note is flushed on exit when its file is missing or it has an unsaved copy. *)
+fun flush_checked_cell{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf, all: bool, s: NoteState): TabSave =
+  if image_by_state(path, s) then TabSaveNothing(true)
+  else if all then save_write(doc, path)
+  else if not(s.exists) orelse s.shadow then save_write(doc, path)
+  else TabSaveNothing(false)
 
-implement tabs_sync_vfs(ts, idx) = tabs_sync_vfs_impl(ts, idx)
-
-implement tabs_save_all_physical(ts) = let
-  implement tab_each$work<>(doc, path, title, scroll) = if save_ok(doc, path) then () else ()
-in tabs_each<>(ts) end
-
-datatype FlushPolicy = FlushAll | FlushDirtyOnly
-
-fun tab_needs_flush(p2: !Buf, pol: FlushPolicy): bool =
-  case+ pol of
-  | FlushAll() => true
-  | FlushDirtyOnly() =>
-      if ile(buf_len(p2), 0) orelse is_image_file(p2) then false
-      else let
-        val ps = buffer_c_string(p2)
-      in
-        if ieq(fs_exists(ps), 0) then true
-        else let
-          var vbuf = buf_make(256)
-          val () = fs_vfs_buf(ps, vbuf, 255)
-          val vp = buf_cstr(vbuf)
-          val dirty = igt(c_strlen(vp), 0) andalso ieq(fs_exists(vp), 1)
-          val () = buf_free(vbuf)
-        in dirty end
-      end
-
-(* An untitled tab (no path) with no text has nothing to keep: the dirty-only
-   flush (on exit) never creates a file for it. An explicit save still does. *)
-fun untitled_blank(path: !Buf, doc: !Doc, pol: FlushPolicy): bool =
-  case+ pol of
-  | FlushAll() => false
-  | FlushDirtyOnly() => ieq(buf_len(path), 0) andalso ieq(doc_text_len(doc), 0)
-
-(* Every tab: resolve its path under the vault, then flush it when pol asks. *)
-fun tabs_save_paths_at{n:nat} .<n>. (ts: !TabList(n), vault: !Buf, pol: FlushPolicy): void =
+fun flush_checked_at{n:nat} .<n>. (ts: !TabList(n), idx: int, all: bool, s: NoteState): TabSave =
   case+ ts of
-  | TNil() => ()
-  | @TCons(doc, path, title, _, rest) => let
-      val () = if untitled_blank(path, doc, pol) then () else let
-        val () = path := resolve_one_path(path, title, vault)
-      in
-        if tab_needs_flush(path, pol) then (if save_ok(doc, path) then () else ()) else ()
-      end
-      val () = tabs_save_paths_at(rest, vault, pol) prval () = fold@(ts)
-    in () end
-fun tabs_save_paths(ts: Tabs, vault: !Buf, pol: FlushPolicy): Tabs = let
-  val () = tabs_save_paths_at(ts, vault, pol) in ts end
-
-implement tabs_ensure_paths(ts, vault) =
-  tabs_save_paths(ts, vault, FlushAll())
-
-implement tabs_flush_paths(ts, vault) =
-  tabs_save_paths(ts, vault, FlushDirtyOnly())
+  | TNil() => TabSaveNothing(false)
+  | TCons(doc, path, _, _, rest) =>
+    if ieq(idx, 0) then flush_checked_cell(doc, path, all, s) else flush_checked_at(rest, isub(idx, 1), all, s)
+implement tabs_flush_checked(ts, idx, all, a) = flush_checked_at(ts, idx, all, answer_note_state(a))
 
 
 fun copy_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), dst: &Buf >> _): void = let
@@ -234,37 +194,6 @@ fun open_loaded(ts: Tabs, doc: Doc, path: Buf): Tabs = let
 in
   tabs_add(ts, doc, path, title)
 end
-
-fun open_image(ts: Tabs, path: Buf): Tabs = let
-  val p = buffer_c_string(path)
-  val ok = fs_exists(p)
-in
-  if ieq(ok, 1) then let
-    var doc: Doc = doc_open()
-  in
-    open_loaded(ts, doc, path)
-  end else let
-    val () = buf_free(path)
-  in
-    ts
-  end
-end
-
-fun open_document(ts: Tabs, path: Buf): Tabs = let
-    var doc: Doc = doc_open()
-    val ok = doc_load_checked(doc, buffer_c_string(path))
-    val dd = doc
-  in
-    if ok then open_loaded(ts, dd, path)
-    else let
-      val () = doc_free(dd)
-      val () = buf_free(path)
-    in
-      ts
-    end
-  end
-implement tabs_open(ts, path) =
-  if is_image_file(path) then open_image(ts, path) else open_document(ts, path)
 
 implement tabs_wrap(ts, idx, pre, plen, suf, suflen) = let
   implement tab_at$work<>(doc, path, title, scroll) = doc_wrap(doc, pre, plen, suf, suflen)

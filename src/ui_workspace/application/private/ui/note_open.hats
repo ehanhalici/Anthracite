@@ -26,18 +26,20 @@ fun note_fallback(e: IngressError): string = case+ e of
   | IngressMissing() => "note_not_opened" | IngressOutOfRange() => "note_not_opened"
   | IngressMalformed() => "note_not_opened"
 
-(* tabs_open_at through the door. An image tab reads no note; a missing note opens an empty
-   document for the new file (tabs_open_at, as before). *)
+(* A tab opened through the door (tab_effects.hats). A note that is refused is not opened: the
+   refusal is logged once and shown in the notice line; a missing note opens an empty
+   document for the new file; an image tab reads no note. *)
 fun app_open_note_at(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: int, path: Buf): Tabs =
-  if is_image_file(path) then tabs_open_at(ts, idx, path)
-  else case+ ingress_read_note(pf | buffer_c_string(path)) of
-  | ~NoteRead(note) => tabs_open_note_at(ts, idx, path, note)
-  | ~NoteMissing() => tabs_open_at(ts, idx, path)
-  | ~NoteRejected(e) => let
-      val () = ingress_reject("note", e, note_fallback(e))
-      val () = notice_set(notice, e, path)
-      val () = buf_free(path)
-    in ts end
+  if app_is_image(pf | path) then app_tabs_open_at(pf | ts, idx, path)
+  else case+ ingress_answer(pf | NeedNote(need_path_of(path))) of
+  | ~AnswerNote(r) => (case+ r of
+    | ~NoteRejected(e) => let
+        val () = ingress_reject("note", e, note_fallback(e))
+        val () = notice_set(notice, e, path)
+        val () = buf_free(path)
+      in ts end
+    | ~NoteRead(note) => tabs_open_note(ts, idx, path, AnswerNote(NoteRead(note)))
+    | ~NoteMissing() => tabs_open_note(ts, idx, path, AnswerNote(NoteMissing())))
 
 fun app_open_note(pf: !Ingress | notice: &Buf >> _, ts: Tabs, path: Buf): Tabs =
   app_open_note_at(pf | notice, ts, ~1, path)

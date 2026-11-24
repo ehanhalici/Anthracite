@@ -2,7 +2,6 @@ staload "mem.sats"
 staload "foundation/instant.sats"
 staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
-staload "os/file_stamp.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 
 (* The tab list, indexed by its length: every walker terminates on n. *)
@@ -28,15 +27,67 @@ fun closed_docs_make(keep: bool): ClosedDocs
 fun closed_docs_free(kept: ClosedDocs): void
 (* The number of kept documents (at most CLOSED_DOCS_MAX_ENTRIES). *)
 fun closed_docs_count(kept: !ClosedDocs): [c:nat] int(c)
-(* Same as tabs_drop / tabs_open, but closing keeps the document and opening
-   reuses a kept one. A store made with closed_docs_make(false) (the shell read
-   ANTHRACITE_TAB_CACHE=0) keeps nothing. *)
-fun tabs_drop_kept(ts: Tabs, i: int, kept: &ClosedDocs >> _): Tabs
-fun tabs_open_kept(ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs
+(* Whether the store keeps documents (a store made with closed_docs_make(false), the
+   shell read ANTHRACITE_TAB_CACHE=0, keeps nothing). *)
+fun closed_docs_on(kept: !ClosedDocs): bool
+
+(* ---- Effects of the tab list (Ingress phase 6) --------------------------------------
+
+   The tab list reads and writes nothing itself. Opening a tab, saving one and closing one
+   are resumable steps: each returns the request it needs (effect/need.sats), the shell
+   answers it through the door (src/ui_workspace/application) and resumes with the answer.
+
+   Opening: tab_open_plan names the first request for a path: NeedNoteState when the name
+   does not tell an image from a note (or to see that an image is there), NeedStamp when a
+   kept document of the note may be reused, NeedNote otherwise. The index of TabOpen(s) is
+   the number of requests still possible after this one, so the shell's loop ends. A tab
+   opened at idx replaces tab idx when there is one and is appended otherwise. *)
+datavtype TabOpen(int) =
+  | TabOpenCheck(2) of (Need(nk_state))
+  | TabOpenKept(1) of (Need(nk_stamp))
+  | TabOpenNote(0) of (Need(nk_note))
+datavtype TabOpened(int) =
+  | {s:nat} TabOpenedDone(s) of (Tabs)
+  | {s,r:nat | r < s} TabOpenedAsk(s) of (Tabs, Buf, TabOpen(r))
+(* use_kept: look for a kept document first (closed_docs_on of the store, false for an
+   open that never reuses one). *)
+fun tab_open_plan(path: !Buf, use_kept: bool): [s:nat | s <= 2] TabOpen(s)
+(* An image opens as a tab without text when its file is there (else nothing opens); a note
+   goes on to its next request. *)
+fun tabs_open_checked(ts: Tabs, idx: int, path: Buf, use_kept: bool, a: Answer(nk_state)): TabOpened(2)
+(* The kept document when its file is unchanged (appended), else the note is asked for. *)
+fun tabs_open_kept_stamped(ts: Tabs, path: Buf, kept: &ClosedDocs >> _, a: Answer(nk_stamp)): TabOpened(1)
+(* A note that is there but cannot be loaded opens nothing (reported); a missing note opens
+   an empty document for the new file. *)
+fun tabs_open_note(ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)): Tabs
+
+(* Saving tab idx: nothing to write (no such tab, no path, an image), a check of whether the
+   path is an image (or, for a flush, whether it changed), or the write of its text. *)
+datavtype TabSave =
+  (* nothing to write; true when the tab is an image *)
+  | TabSaveNothing of (bool)
+  | TabSaveCheck of (Need(nk_state))
+  | TabSaveWrite of (Need(nk_write))
+fun tabs_save_plan(ts: !Tabs, idx: int): TabSave
+fun tabs_save_checked(ts: !Tabs, idx: int, a: Answer(nk_state)): TabSave
+(* Whether the write took effect; a failed write is reported (doc_save) here. *)
+fun tabs_save_done(ts: !Tabs, idx: int, a: Answer(nk_write)): bool
+(* The flush of tab idx before it is written: its path is first resolved under the vault
+   (an untitled tab becomes vault/title.md); all: every tab is written (an explicit save),
+   else only one whose file is missing or has an unsaved copy (on exit), and an untitled
+   tab without text is never written. *)
+fun tabs_flush_plan(ts: !Tabs, idx: int, vault: !Buf, all: bool): TabSave
+fun tabs_flush_checked(ts: !Tabs, idx: int, all: bool, a: Answer(nk_state)): TabSave
+
+(* Closing tab i after its save: a tab whose save failed stays open (no data is lost). *)
+fun tabs_drop_saved(ts: Tabs, i: int, saved: bool): Tabs
+(* Closing tab i into the store: the stamp of its saved file is asked first (none for an
+   image, a failed save or a store that keeps nothing); the document is kept under it. *)
+fun tabs_keep_plan(ts: !Tabs, i: int, saved: bool, image: bool, kept: !ClosedDocs): Option_vt(Need(nk_stamp))
+fun tabs_drop_kept_saved(ts: Tabs, i: int, saved: bool, kept: &ClosedDocs >> _, stamp: Option_vt(Answer(nk_stamp))): Tabs
 
 fun tabs_free(ts: Tabs): void
 fun tabs_len(ts: !Tabs): [n:nat] int(n)
-fun tabs_drop(ts: Tabs, i: int): Tabs
 fun tabs_add(ts: Tabs, doc: Doc, path: Buf, title: Buf): Tabs
 fun tabs_replace(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): Tabs
 fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs
@@ -55,11 +106,6 @@ fun tabs_get_path(ts: !Tabs, idx: int, dst: &Buf >> _): void
 fun tabs_get_title(ts: !Tabs, idx: int, dst: &Buf >> _): void
 fun tabs_rename_prefix(ts: Tabs, old_p: !Buf, new_p: !Buf): Tabs
 fun tabs_copy(ts: !Tabs, idx: int, dst: &Buf >> _): void
-fun tabs_open(ts: Tabs, path: Buf): Tabs
-fun tabs_open_at(ts: Tabs, idx: int, path: Buf): Tabs
-(* tabs_open_at for a note whose bytes the shell already read through the ingress door
-   (a NoteText is valid UTF-8): the document is built from them, nothing is read here. *)
-fun tabs_open_note_at(ts: Tabs, idx: int, path: Buf, note: NoteText): Tabs
 fun tabs_detach(ts: Tabs, i: int): Pair
 fun tabs_link(one: Tabs, ts: Tabs): Tabs
 fun tabs_insert(ts: Tabs, i: int, one: Tabs): Tabs
@@ -68,10 +114,6 @@ fun tabs_clone_tab(ts: Tabs, idx: int): Tabs
 fun tabs_toggle(ts: Tabs, idx: int, ni: int): Tabs
 fun tabs_toggle_deep(ts: Tabs, idx: int, ni: int): Tabs
 fun tabs_toggle_task(ts: Tabs, idx: int, ni: int): Tabs
-fun tabs_sync_vfs(ts: !Tabs, idx: int): void
-fun tabs_save_all_physical(ts: !Tabs): void
-fun tabs_ensure_paths(ts: Tabs, vault: !Buf): Tabs
-fun tabs_flush_paths(ts: Tabs, vault: !Buf): Tabs
 fun touch_doc(d: &Doc >> Doc): void
 (* now: the time of the jump (the shell's clock reading); the jumped-to line flashes from it. *)
 fun tabs_jump(ts: Tabs, idx: int, line: int, col: int, now: Instant): Tabs

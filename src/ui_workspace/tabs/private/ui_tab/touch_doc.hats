@@ -23,34 +23,53 @@ fun tabs_len_walk{n,a:nat} .<n>. (ts: !TabList(n), acc: int(a)): int(n + a) =
 
 implement tabs_len(ts) = tabs_len_walk(ts, 0)
 
-fun save_ok{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf): bool =
-  if is_image_file(path) then true
-  else if igt(buf_len(path), 0) then let
-    val ok = doc_save_physical(doc, buffer_c_string(path))
-  in
-    if ieq(ok, 1) then true
-    else let
-      val () = report_failure("doc_save", buffer_c_string(path))
-    in
-      false
-    end
-  end
-  else true
+(* The save of one tab: nothing for an untitled tab or an image (an image tab holds no
+   text: writing it would destroy the image), else the physical write of its text. *)
+fun save_write{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf): TabSave =
+  TabSaveWrite(doc_save_need(doc, buffer_c_string(path), WriteNotePhysical()))
 
-(* Kayit basarisiz olursa sekme korunur: veri kaybi olmaz. *)
-fun drop_head(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs): Tabs =
-  if save_ok(doc, path) then let
-    val () = doc_free(doc)
-    val () = buf_free(path)
-    val () = buf_free(title)
-    val () = seen_int(sc) (* the closed tab's scroll offset is dropped with it *)
-  in
-    rest
-  end
-  else TCons(doc, path, title, sc, rest)
+fun save_plan_cell{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf): TabSave =
+  case+ image_by_name(path) of
+  | ~Some_vt(image) =>
+    if image then TabSaveNothing(true)
+    else if ile(buf_len(path), 0) then TabSaveNothing(false)
+    else save_write(doc, path)
+  | ~None_vt() => TabSaveCheck(NeedNoteState(need_path_of(path), true))
 
-(* In place: the cell at i is replaced by drop_head's result (the rest, or the
-   same tab again when its save failed). *)
+fun save_plan_at{n:nat} .<n>. (ts: !TabList(n), idx: int): TabSave =
+  case+ ts of
+  | TNil() => TabSaveNothing(false)
+  | TCons(doc, path, _, _, rest) =>
+    if ieq(idx, 0) then save_plan_cell(doc, path) else save_plan_at(rest, isub(idx, 1))
+implement tabs_save_plan(ts, idx) = if idx < 0 then TabSaveNothing(false) else save_plan_at(ts, idx)
+
+fun save_checked_at{n:nat} .<n>. (ts: !TabList(n), idx: int, s: NoteState): TabSave =
+  case+ ts of
+  | TNil() => TabSaveNothing(false)
+  | TCons(doc, path, _, _, rest) =>
+    if ieq(idx, 0) then (if image_by_state(path, s) then TabSaveNothing(true) else save_write(doc, path))
+    else save_checked_at(rest, isub(idx, 1), s)
+implement tabs_save_checked(ts, idx, a) = save_checked_at(ts, idx, answer_note_state(a))
+
+fun report_save_at{n:nat} .<n>. (ts: !TabList(n), idx: int): void =
+  case+ ts of
+  | TNil() => ()
+  | TCons(doc, path, _, _, rest) =>
+    if ieq(idx, 0) then report_failure("doc_save", buffer_c_string(path)) else report_save_at(rest, isub(idx, 1))
+implement tabs_save_done(ts, idx, a) = let
+  val ok = answer_written(a)
+in if ok then true else let val () = report_save_at(ts, idx) in false end end
+
+fun drop_head(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs): Tabs = let
+  val () = doc_free(doc)
+  val () = buf_free(path)
+  val () = buf_free(title)
+  val () = seen_int(sc) (* the closed tab's scroll offset is dropped with it *)
+in
+  rest
+end
+
+(* In place: the cell at i is replaced by the rest. *)
 fun tabs_drop_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int): void =
   case+ ts of
   | TNil() => ()
@@ -59,11 +78,13 @@ fun tabs_drop_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int): v
       | ~TCons(doc, path, title, sc, tail) => ts := drop_head(doc, path, title, sc, tail)
       | ~TNil() => ts := TNil() end
     else let val () = tabs_drop_at(rest, isub(i, 1)) prval () = fold@(ts) in () end
-(* A negative index names no tab: it is rejected visibly and nothing is dropped. *)
-implement tabs_drop(ts, i) =
+(* A negative index names no tab: it is rejected visibly and nothing is dropped. Kayit
+   basarisiz olursa sekme korunur: veri kaybi olmaz. *)
+implement tabs_drop_saved(ts, i, saved) =
   if i < 0 then let
     val () = println! ("event=tabs_drop status=rejected reason=negative_index index=", i)
   in ts end
+  else if not(saved) then ts
   else let
     var cells = ts val () = tabs_drop_at(cells, i)
   in cells end

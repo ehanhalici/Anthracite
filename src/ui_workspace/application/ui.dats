@@ -113,6 +113,7 @@ staload "ui_workspace/state/editor_fsm.sats"
 
 
 (* Private implementation groups share this owner and its linear representation. *)
+#include "ui_workspace/application/private/ui/tab_effects.hats"
 #include "ui_workspace/application/private/ui/iand.hats"
 #include "ui_workspace/application/private/ui/init_vault_tabs.hats"
 #include "ui_workspace/application/private/ui/note_open.hats"

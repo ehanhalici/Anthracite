@@ -49,7 +49,7 @@ in
 end
 
 fun note_state(pf: !Ingress | path: string): NoteState =
-  answer_note_state(ingress_answer(pf | NeedNoteState(need_path(path))))
+  answer_note_state(ingress_answer(pf | NeedNoteState(need_path(path), false)))
 
 fun selftest_note_saves(pf: !Ingress | root: string): int = let
   var dvfs: Doc = doc_open()

@@ -102,8 +102,12 @@ fun file_stamp_same(a: FileStamp, b: FileStamp): bool
 typedef SourceStamp = @{exists=bool,seconds=lint,nanoseconds=int,length=lint,device=ullint,inode=ullint,shadow=bool}
 fun source_stamp_same(a: SourceStamp, b: SourceStamp): bool
 
-(* Whether a note is on disk, and whether it has an unsaved copy (the virtual file exists). *)
-typedef NoteState = @{exists=bool,shadow=bool}
+(* Whether a note is on disk, whether it has an unsaved copy (the virtual file exists), and,
+   when the request asked to sniff, whether its first bytes are an image signature (PNG,
+   JPEG, BMP: image_signature); image is false when not asked. *)
+typedef NoteState = @{exists=bool,shadow=bool,image=bool}
+(* The first bytes of a file are those of a PNG, JPEG or BMP image (at least 4 bytes). *)
+fun image_signature(head: !Buf): bool
 
 (* Where a write goes: the file itself; a note's unsaved copy (its virtual file); or the note
    itself, after which its unsaved copy is removed. Note writes are logged by the door as
@@ -147,7 +151,8 @@ datavtype Need(int) =
   | NeedStat(nk_stat) of (Buf)
   | NeedStamp(nk_stamp) of (Buf)
   | NeedSourceStamp(nk_source) of (Buf)
-  | NeedNoteState(nk_state) of (Buf)
+  (* path, sniff: read the first bytes for an image signature too. *)
+  | NeedNoteState(nk_state) of (Buf, bool)
   | NeedDir(nk_dir) of (Buf)
   (* where, path, bytes: the whole length of bytes is written. *)
   | NeedWrite(nk_write) of (WriteTo, Buf, Buf)

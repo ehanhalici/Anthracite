@@ -231,7 +231,7 @@ fun selftest_tabs(pf: !Ingress | d1: !Buf): int = let
   var tb = buf_make(4); var pb = buf_make(4)
   val tsB = tabs_add(tsA, docB, pb, tb)
   val n2 = tabs_len(tsB)
-  val tsC = tabs_drop(tsB, 1)
+  val tsC = app_tabs_drop(pf | tsB, 1)
   val n1 = tabs_len(tsC)
   var kept: ClosedDocs = ClosedNone()
   val tsD = wiki_open(pf | tsC, 0, d1, 0, kept)

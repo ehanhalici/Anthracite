@@ -147,8 +147,8 @@ in case+ kind of
     in ts end
 end
 
-fun close_active_tab(ts: Tabs, idx: int, kept: &ClosedDocs >> _): Tabs = let
-  val ts2 = tabs_drop_kept(ts, idx, kept)
+fun close_active_tab(pf: !Ingress | ts: Tabs, idx: int, kept: &ClosedDocs >> _): Tabs = let
+  val ts2 = app_tabs_drop_kept(pf | ts, idx, kept)
 in
   if ieq(tabs_len(ts2), 0) then let
     var d: Doc = doc_open()
@@ -186,10 +186,10 @@ in
   ts
 end
 
-fun apply_key_cut(ts: Tabs, idx: int, clip: &Buf >> _, p: !Plat): Tabs = let
+fun apply_key_cut(pf: !Ingress | ts: Tabs, idx: int, clip: &Buf >> _, p: !Plat): Tabs = let
   val ts1 = apply_key_copy(ts, idx, clip, p)
   val ts2 = tabs_cmd(ts1, idx, CMD_DELETE_SELECTION)
-  val () = tabs_sync_vfs(ts2, idx)
+  val () = app_tabs_sync(pf | ts2, idx)
 in
   ts2
 end
@@ -207,42 +207,42 @@ fun put_newline_byte(scratch: &Buf >> _): void = let
   val () = bufn_set(scratch, 0, 10)
 in buf_unindex_var(scratch) end
 
-fun apply_key_newline(ts: Tabs, idx: int, scratch: &Buf >> _): Tabs = let
+fun apply_key_newline(pf: !Ingress | ts: Tabs, idx: int, scratch: &Buf >> _): Tabs = let
   val () = put_newline_byte(scratch)
   val ts2 = tabs_ins_buf(ts, idx, scratch, 1)
-  val () = tabs_sync_vfs(ts2, idx)
+  val () = app_tabs_sync(pf | ts2, idx)
 in
   ts2
 end
 
-fun apply_key_command(ts: Tabs, idx: int, cmd: Cmd): Tabs = let
+fun apply_key_command(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd): Tabs = let
   val ts2 = tabs_cmd(ts, idx, cmd)
-  val () = if is_modifying_cmd(cmd) then tabs_sync_vfs(ts2, idx) else ()
+  val () = if is_modifying_cmd(cmd) then app_tabs_sync(pf | ts2, idx) else ()
 in
   ts2
 end
 
-fun apply_key(ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratch: &Buf >> _, p: !Plat, paste: &Toggle >> _): Tabs =
-  if is_cmd(cmd, CMD_SAVE) then tabs_ensure_paths(ts, vault)
+fun apply_key(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratch: &Buf >> _, p: !Plat, paste: &Toggle >> _): Tabs =
+  if is_cmd(cmd, CMD_SAVE) then app_tabs_ensure_paths(pf | ts, vault)
   else if is_cmd(cmd, CMD_COPY) then apply_key_copy(ts, idx, clip, p)
-  else if is_cmd(cmd, CMD_CUT) then apply_key_cut(ts, idx, clip, p)
+  else if is_cmd(cmd, CMD_CUT) then apply_key_cut(pf | ts, idx, clip, p)
   else if is_cmd(cmd, CMD_PASTE) then apply_key_paste(ts, paste, p)
-  else if is_cmd(cmd, CMD_NEWLINE) then apply_key_newline(ts, idx, scratch)
+  else if is_cmd(cmd, CMD_NEWLINE) then apply_key_newline(pf | ts, idx, scratch)
   else if is_cmd(cmd, CMD_ESCAPE) then tabs_cmd(ts, idx, CMD_COLLAPSE_SELECTION)
-  else if not(is_cmd(cmd, CMD_NONE)) then apply_key_command(ts, idx, cmd)
+  else if not(is_cmd(cmd, CMD_NONE)) then apply_key_command(pf | ts, idx, cmd)
   else ts
 
 (* Text input inserts the typed bytes (ingress filtered them), unless ctrl is held. *)
-fun key_dispatch{n:nat}(ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratch: &Buf >> _, p: !Plat, paste: &Toggle >> _, ctrl: bool, text: !BufN(n)): Tabs =
+fun key_dispatch{n:nat}(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratch: &Buf >> _, p: !Plat, paste: &Toggle >> _, ctrl: bool, text: !BufN(n)): Tabs =
   if is_cmd(cmd, CMD_TEXT_INPUT) then
     if ctrl then ts
     else if igt(bufn_len(text), 0) then let
       val ts2 = tabs_ins_bytes(ts, idx, text)
-      val () = tabs_sync_vfs(ts2, idx)
+      val () = app_tabs_sync(pf | ts2, idx)
     in
       ts2
     end else ts
-  else apply_key(ts, idx, cmd, vault, clip, scratch, p, paste)
+  else apply_key(pf | ts, idx, cmd, vault, clip, scratch, p, paste)
 
 fun row_if(tree: !Buf, meta: &Buf >> _, sel: int, cur: &Buf >> _, go: Toggle): void =
   if is_on(go) then row_path(tree, meta, sel, cur) else buffer_preserve(cur)

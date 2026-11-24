@@ -19,10 +19,10 @@ fun toggle_go(ts: Tabs, idx: int, ni: int, is_alt: bool, go: Toggle): Tabs =
     else tabs_toggle(ts, idx, ni)
   ) else ts
 
-fun toggle_task_go(ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
+fun toggle_task_go(pf: !Ingress | ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
   if is_on(go) then let
     val ts2 = tabs_toggle_task(ts, idx, ni)
-    val () = tabs_sync_vfs(ts2, idx)
+    val () = app_tabs_sync(pf | ts2, idx)
   in
     ts2
   end else ts
@@ -53,27 +53,27 @@ in
   end
 end
 
-fun open_hit_file(ts: Tabs, path: !Buf, act: &int >> _, kept: &ClosedDocs >> _): Tabs = let
+fun open_hit_file(pf: !Ingress | ts: Tabs, path: !Buf, act: &int >> _, kept: &ClosedDocs >> _): Tabs = let
   val existing = tabs_find_path(ts, path)
 in
   if ige(existing, 0) then (act := existing; ts)
   else let
-    val res = tabs_open_kept(ts, buffer_clone(path), kept)
+    val res = app_tabs_open_kept(pf | ts, buffer_clone(path), kept)
     val () = act := isub(tabs_len(res), 1)
   in
     res
   end
 end
 
-fun open_hit_target(ts: Tabs,path: !Buf,scope: int,active: &int >> _,kept: &ClosedDocs >> _): Tabs =
-  if ieq(scope,SEARCH_SCOPE_DOCUMENT) then ts else open_hit_file(ts,path,active,kept)
-fun open_found_hit(found: bool,ts: Tabs,path: !Buf,scope: int,active: &int >> _,kept: &ClosedDocs >> _): Tabs =
-  if found then open_hit_target(ts,path,scope,active,kept) else ts
-fun open_hit(s: &App_record >> _, ts: Tabs, srow: int, go: Toggle): Tabs =
+fun open_hit_target(pf: !Ingress | ts: Tabs,path: !Buf,scope: int,active: &int >> _,kept: &ClosedDocs >> _): Tabs =
+  if ieq(scope,SEARCH_SCOPE_DOCUMENT) then ts else open_hit_file(pf | ts,path,active,kept)
+fun open_found_hit(pf: !Ingress | found: bool,ts: Tabs,path: !Buf,scope: int,active: &int >> _,kept: &ClosedDocs >> _): Tabs =
+  if found then open_hit_target(pf | ts,path,scope,active,kept) else ts
+fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: int, go: Toggle): Tabs =
   if is_on(go) then let
     var hitfile = buf_make(OPEN_HIT_HITFILE_INITIAL_BYTES)
     val found = find_hit_file(s.hmeta, s.hits, srow, hitfile)
-    val ts2 = open_found_hit(found,ts,hitfile,s.scope,s.active,s.closed)
+    val ts2 = open_found_hit(pf | found,ts,hitfile,s.scope,s.active,s.closed)
     val () = if ieq(s.scope,SEARCH_SCOPE_VAULT) then s.focus := Off else ()
     val () = buf_free(hitfile)
     val () = open_hit_jump(s, srow)
@@ -93,13 +93,13 @@ fun open_created_file(pf: !Ingress | notice: &Buf >> _, ts: Tabs, dir: !Buf, nam
     app_open_note(pf | notice, ts, new_file)
   end else ts
 
-fun apply_tab_cmd(ts: Tabs, cmd: Cmd, idx: int, kept: &ClosedDocs >> _): Tabs =
-  if is_cmd(cmd, CMD_CLOSE_TAB) then close_active_tab(ts, idx, kept)
+fun apply_tab_cmd(pf: !Ingress | ts: Tabs, cmd: Cmd, idx: int, kept: &ClosedDocs >> _): Tabs =
+  if is_cmd(cmd, CMD_CLOSE_TAB) then close_active_tab(pf | ts, idx, kept)
   else if is_cmd(cmd, CMD_NEW_TAB) then new_empty_tab(ts)
   else ts
 
-fun hit_open_if(s: &App_record >> _, ts: Tabs, hn: int, qf: Toggle, qr: EditResult): Tabs =
-  if is_on(qf) andalso is_edit_submit(qr) andalso igt(hn, 0) then open_hit(s, ts, 0, On) else ts
+fun hit_open_if(pf: !Ingress | s: &App_record >> _, ts: Tabs, hn: int, qf: Toggle, qr: EditResult): Tabs =
+  if is_on(qf) andalso is_edit_submit(qr) andalso igt(hn, 0) then open_hit(pf | s, ts, 0, On) else ts
 
 fun handle_vault_select_key{n:nat}(pf: !Ingress | s: &App_record >> _, k: !KeyPress, text: !BufN(n)): void = let
   val vr = edit_line(s.promptb, k, text)

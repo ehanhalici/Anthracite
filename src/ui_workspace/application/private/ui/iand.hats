@@ -248,7 +248,7 @@ end
    a note comes through the door. A note the door refuses opens no tab (logged, the file
    is left as it is); its pane entry is not kept either. *)
 fun restore_existing(pf: !Ingress | ts: Tabs, path: Buf, sc: int, pane: int, tab_pane: &Buf >> Buf): Tabs =
-  if is_image_file(path) then let
+  if app_is_image(pf | path) then let
     val () = buf_push(tab_pane, pane)
   in open_tab_with(ts, doc_open(), path, sc) end
   else case+ ingress_read_note(pf | buffer_c_string(path)) of

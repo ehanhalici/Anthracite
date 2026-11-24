@@ -58,7 +58,7 @@ implement app_free(pf | a) = let
     end
   val+ ~APP(s) = app_val
   val ()=literal_pattern_release(s.search_pattern)
-  val ts2 = tabs_flush_paths(s.tabs, s.vault)
+  val ts2 = app_tabs_flush_paths(pf | s.tabs, s.vault)
   val side_open = (if is_side_none(s.side) then 0 else 1)
   val () = save_session_impl(pf | s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, ts2)
   val () = free_input_bufs(s.clip, s.promptb, s.query, s.tree, s.tmeta, s.topen)

@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "effect/need.sats"
 staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
@@ -21,9 +22,12 @@ fun ends(b: !Buf, s: string): bool
 fun ends_ci(b: !Buf, s: string): bool
 fun strip_md_ext(b: &Buf >> Buf): void
 fun is_image_path(path: !Buf): bool
-(* An image by its extension, or (not a .md file) by its first bytes: a PNG,
-   JPEG or BMP signature. Reads the file only in the second case. *)
-fun is_image_file(path: !Buf): bool
+(* An image by its extension, or (not a .md file) by its first bytes: a PNG, JPEG or BMP
+   signature. The core reads no bytes: image_by_name decides by the name (Some(true) for an
+   image extension, Some(false) for a .md file or an empty path); when it cannot (None) the
+   shell answers NeedNoteState(path, true) and image_by_state decides by the signature. *)
+fun image_by_name(path: !Buf): Option_vt(bool)
+fun image_by_state(path: !Buf, s: NoteState): bool
 fun draw_s(f: !Font, r: !Rend, x: int, y: int, s: string, c: uint): void
 fun join2(a: !Buf, b: !Buf): Buf
 (* The offset just after the last "/", or 0 when the path holds no slash. *)

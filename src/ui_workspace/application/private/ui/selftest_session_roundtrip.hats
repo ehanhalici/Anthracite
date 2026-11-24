@@ -111,12 +111,12 @@ fun selftest_draw_doc{nD1,tD1:nat}(fnt: !Font, r: !Rend, doc: !DocOf(nD1, tD1), 
 in
 end
 
-fun selftest_nav_and_scroll(fnt: !Font, r: !Rend): int = let
+fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): int = let
   var off: int = 0; var tlen: int = 0
   val () = scrollbar_thumb_metrics(2000, 500, 500, 750, off, tlen)
   val sc = scrollbar_y_to_scroll(iadd(UI_DOC_TOP_Y, off), UI_DOC_TOP_Y, 500, 2000, 500, 0)
   var p = buf_make(64); val () = buffer_append_string(p, "/sub/very_long_note_name_for_truncation.md")
-  val dummy = tabs_open(TNil(), p)
+  val dummy = app_tabs_open(pf | TNil(), p)
   var tp = buf_make(4); val () = buf_push(tp, 0)
   var ti: int = ~1; var bx: int = 0; var ov: bool = false
   val () = tab_hover_info(fnt, r, dummy, 80, 120, 0, tp, ti, bx, ov)
@@ -166,7 +166,7 @@ fun selftest_draw(pf: !Ingress | r: !Rend, doc: Doc, cache0: Cache, vault: Buf, 
   val () = selftest_draw_doc(fnt, r, doc, vault, cache, scratch)
   val () = selftest_widgets_a(fnt, r, scratch)
   val () = selftest_widgets_b(fnt, r)
-  val nav_ok = selftest_nav_and_scroll(fnt, r)
+  val nav_ok = selftest_nav_and_scroll(pf | fnt, r)
   val () = font_free(fnt)
   val () = doc_free(doc)
   val () = cache_free(cache)

@@ -65,12 +65,12 @@ in
   end
 end
 
-fun resolve_search_enter(s: &App_record >> _, ts0: Tabs, qr: EditResult, hit_go: Toggle, shift: bool): Tabs =
+fun resolve_search_enter(pf: !Ingress | s: &App_record >> _, ts0: Tabs, qr: EditResult, hit_go: Toggle, shift: bool): Tabs =
   if is_on(hit_go) then let
     val row=search_next_result(s.hmeta,s.selected_search_row,if shift then ~1 else 1)
     val () = s.editor_focused := On
     val () = s.cursor_pane := (if is_on(s.split) andalso is_on(s.focus) then 1 else 0)
-  in open_hit(s,ts0,row,toggle_of(ige(row,0))) end else ts0
+  in open_hit(pf | s,ts0,row,toggle_of(ige(row,0))) end else ts0
 
 fun embedded_key_command(s: &App_record >> _,p: !Plat,cmd: Cmd): Cmd =
   if is_cmd(cmd,CMD_COPY) then let val copied=cache_copy_embed_selection(s.cache,s.clip)
@@ -89,16 +89,16 @@ fun key_tabs_step{n:nat}(pf: !Ingress | s: &App_record >> _, p: !Plat,f: !Font,r
   val ()=font_set_px(f,s.doc_fontpx)
   val ts0 = s.tabs
   val () = s.tabs := TNil()
-  val ts: Tabs = resolve_search_enter(s, ts0, qr, hit_go, key_press_shift(k))
+  val ts: Tabs = resolve_search_enter(pf | s, ts0, qr, hit_go, key_press_shift(k))
   val idx = pane_of(s.focus, s.active, s.righti)
   val edit_idx = if is_on(s.split) andalso ieq(s.cursor_pane, 1) then s.righti else s.active
-  val ts_tab = apply_tab_cmd(ts, cmd, idx, s.closed)
+  val ts_tab = apply_tab_cmd(pf | ts, cmd, idx, s.closed)
   var ts_inter: Tabs = apply_nav_history_cmd(pf | s, cmd, ts_tab)
   val () = handle_tab_nav_cmd(pf | s, cmd, ts_inter)
   val doc_cmd = if is_on(s.editor_focused) then cmd else CMD_NONE
   val (ts_source,source_cmd)=tabs_source_edit(f,ts_inter,edit_idx,doc_cmd,s.scratch)
   val (ts_ready,remaining)=tabs_visual_vertical(f,r,ts_source,edit_idx,source_cmd,s.scratch)
-  val ts2 = key_dispatch(ts_ready, edit_idx, remaining, s.vault, s.clip, s.scratch, p, s.paste, key_press_ctrl(k), text)
+  val ts2 = key_dispatch(pf | ts_ready, edit_idx, remaining, s.vault, s.clip, s.scratch, p, s.paste, key_press_ctrl(k), text)
   val ph = s.tabs
   val () = s.tabs := ts2
   val () = tabs_free(ph)

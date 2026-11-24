@@ -199,8 +199,8 @@ fun find_wiki{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): int =
   | ~None_vt() => ~1
   | ~Some_vt(c) => find_wiki_run(doc, doc_node_count(doc), caret, c)
 
-fun open_or(rest: Tabs, owned: Buf, go: Toggle): Tabs =
-  if is_on(go) then tabs_open(rest, owned)
+fun open_or(pf: !Ingress | rest: Tabs, owned: Buf, go: Toggle): Tabs =
+  if is_on(go) then app_tabs_open(pf | rest, owned)
   else let
     val () = buf_free(owned)
   in

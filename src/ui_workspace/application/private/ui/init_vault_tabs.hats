@@ -7,7 +7,7 @@ fun init_vault_tabs(pf: !Ingress | vb: !Buf, f_vsel: Toggle, tab_pane: &Buf >> B
   end
 
 fun switch_vault_tabs(pf: !Ingress | old_tabs: Tabs, target: string, tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf): Restored = let
-  val () = tabs_save_all_physical(old_tabs)
+  val () = app_tabs_save_all_physical(pf | old_tabs)
   val () = tabs_free(old_tabs)
 in
   load_vault_tabs(pf | target, tab_pane, open_dirs)

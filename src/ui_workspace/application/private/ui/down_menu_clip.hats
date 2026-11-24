@@ -60,7 +60,7 @@ in
 end
 
 fun close_clicked_tab_step(pf: !Ingress | s: &App_record >> _, ts0: Tabs, ti: int, close: Toggle): Tabs = let
-  val ts2 = tab_keep_one(drop_if(ts0, ti, close, s.closed), close)
+  val ts2 = tab_keep_one(drop_if(pf | ts0, ti, close, s.closed), close)
   val () = if is_on(close) then down_menu_close(pf | s, ts2, ti) else ()
 in
   ts2
@@ -157,7 +157,7 @@ end
 
 fun tree_open_new_tab(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): Tabs = let
   val origin_pane = if is_on(s.split) andalso is_on(s.focus) then 1 else 0
-  val res = tabs_open_kept(ts, path, s.closed)
+  val res = app_tabs_open_kept(pf | ts, path, s.closed)
   val () = app_sync_tab_hists(s, res)
   val n = tabs_len(res)
   val act = isub(n, 1)
@@ -201,7 +201,7 @@ in
   if is_file then tree_open_file(pf | s, ts, row, is_ctrl) else ts
 end
 
-fun search_result_click(s: &App_record >> _, ts: Tabs, row: int, x: int): Tabs =
+fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: int, x: int): Tabs =
   if ilt(row, 0) orelse ige(row, s.hn) then ts
   else if search_row_is_header(s.hmeta, row) then (
     if ilt(x, iadd(SEARCH_LEFT_PIXELS, 20)) then let
@@ -212,15 +212,15 @@ fun search_result_click(s: &App_record >> _, ts: Tabs, row: int, x: int): Tabs =
     end else let
       val () = s.qfocus := Off
     in
-      open_hit(s, ts, row, On)
+      open_hit(pf | s, ts, row, On)
     end
   ) else let
     val () = s.qfocus := Off
   in
-    open_hit(s, ts, row, On)
+    open_hit(pf | s, ts, row, On)
   end
 
-fun handle_search_click(s: &App_record >> _, ts: Tabs, x: int, y: int): Tabs = let
+fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: int, y: int): Tabs = let
   val () = s.editor_focused := Off
   val scope = search_scope_hit(s.search_layout, x, y)
 in
@@ -235,7 +235,7 @@ in
     val visible = search_visible_hit(s.search_layout, y, s.hscroll)
     val row = search_source_row(s.hmeta, s.ixq, visible)
   in
-    search_result_click(s, ts, row, x)
+    search_result_click(pf | s, ts, row, x)
   end
 end
 
@@ -264,7 +264,7 @@ fun handle_down_sidebar_click(pf: !Ingress |
       (case+ s.side of
        | SideNone() => ts
        | SideFiles() => (if is_btn(hit.button, BtnLeft) then handle_files_click(pf | s, ts, is_ctrl, hit.x, hit.y) else ts)
-       | SideSearch() => (if is_btn(hit.button,BtnLeft) then handle_search_click(s,ts,hit.x,hit.y) else ts)
+       | SideSearch() => (if is_btn(hit.button,BtnLeft) then handle_search_click(pf | s,ts,hit.x,hit.y) else ts)
        | SideConfig() => (if is_btn(hit.button, BtnLeft) then handle_config_click(pf | s, f, ts, hit.x, hit.y) else ts))
   | DownMenu() => ts | DownResize() => ts
   | DownTopbar() => ts | DownEditor() => ts

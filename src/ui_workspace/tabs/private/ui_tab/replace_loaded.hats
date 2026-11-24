@@ -5,52 +5,42 @@ in
   tabs_replace(ts, idx, doc, path, title)
 end
 
-fun replace_image(ts: Tabs, idx: int, path: Buf): Tabs = let
-  val p = buffer_c_string(path)
-  val ok = fs_exists(p)
+(* A tab opened at idx replaces tab idx when there is one, else it is appended. *)
+fun open_doc_at(ts: Tabs, idx: int, doc: Doc, path: Buf): Tabs =
+  if ige(idx, 0) andalso ilt(idx, tabs_len(ts)) then replace_loaded(ts, idx, doc, path)
+  else open_loaded(ts, doc, path)
+
+fun note_plan(path: !Buf, use_kept: bool): [s:nat | s <= 1] TabOpen(s) =
+  if use_kept then TabOpenKept(NeedStamp(need_path_of(path))) else TabOpenNote(NeedNote(need_path_of(path)))
+
+implement tab_open_plan(path, use_kept) =
+  case+ image_by_name(path) of
+  | ~Some_vt(image) => if image then TabOpenCheck(NeedNoteState(need_path_of(path), false)) else note_plan(path, use_kept)
+  | ~None_vt() => TabOpenCheck(NeedNoteState(need_path_of(path), true))
+
+(* An image tab holds no text: it opens when its file is there. *)
+implement tabs_open_checked(ts, idx, path, use_kept, a) = let
+  val s = answer_note_state(a)
 in
-  if ieq(ok, 1) then let
-    var doc: Doc = doc_open()
-  in
-    replace_loaded(ts, idx, doc, path)
-  end else let
+  if image_by_state(path, s) then
+    (if s.exists then TabOpenedDone(open_doc_at(ts, idx, doc_open(), path))
+     else let val () = buf_free(path) in TabOpenedDone(ts) end)
+  else let val next = note_plan(path, use_kept) in TabOpenedAsk(ts, path, next) end
+end
+
+implement tabs_open_note(ts, idx, path, a) = let
+  var doc: Doc = doc_open()
+  val ok = doc_load_read_checked(doc, buffer_c_string(path), answer_note(a))
+  val dd = doc
+in
+  if ok then open_doc_at(ts, idx, dd, path)
+  else let
+    val () = doc_free(dd)
     val () = buf_free(path)
   in
     ts
   end
 end
-
-fun tabs_replace_path(ts: Tabs, idx: int, path: Buf): Tabs =
-  if is_image_file(path) then replace_image(ts, idx, path)
-  else let
-    var doc: Doc = doc_open()
-    val ok = doc_load_checked(doc, buffer_c_string(path))
-    val dd = doc
-  in
-    if ok then replace_loaded(ts, idx, dd, path)
-    else let
-      val () = doc_free(dd)
-      val () = buf_free(path)
-    in
-      ts
-    end
-  end
-
-implement tabs_open_note_at(ts, idx, path, note) = let
-  var doc: Doc = doc_open()
-  val () = doc_load_note(doc, buffer_c_string(path), note)
-  val dd = doc
-in
-  if ige(idx, 0) andalso ilt(idx, tabs_len(ts)) then replace_loaded(ts, idx, dd, path)
-  else open_loaded(ts, dd, path)
-end
-
-implement tabs_open_at(ts, idx, path) =
-  if ige(idx, 0) andalso ilt(idx, tabs_len(ts)) then
-    tabs_replace_path(ts, idx, path)
-  else
-    tabs_open(ts, path)
-
 
 (* In place: unlinks cell i and returns it as a one-element list (TNil() past the end). *)
 fun tabs_detach_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int): Tabs =

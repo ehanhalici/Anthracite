@@ -112,14 +112,14 @@ fun sanitize_plain_paste_m{c:nat}(b: !BufN(c)): void = let
   val r = sanitize_plain_paste_in(b, 0, 0, n)
 in bufn_set_len(b, r) end
 
-fun on_sel_paste{c:nat}(s: &App_record >> _, b: !BufN(c)): void = let
+fun on_sel_paste{c:nat}(pf: !Ingress | s: &App_record >> _, b: !BufN(c)): void = let
   val () = if is_on(s.paste_plain) then sanitize_plain_paste_m(b) else ()
   val idx = pane_of(s.focus, s.active, s.righti)
   val ts = s.tabs
   val () = s.tabs := TNil()
   val ph = s.tabs
   val ts2 = tabs_ins_bytes(ts, idx, b)
-  val () = tabs_sync_vfs(ts2, idx)
+  val () = app_tabs_sync(pf | ts2, idx)
   val () = s.tabs := ts2
   val () = tabs_free(ph)
   val () = s.paste := Off
@@ -138,10 +138,10 @@ fun on_sel_request(pf: !Ingress | a: !App, p: !Plat, req: SelRequest): void =
     end
 
 (* The selection we asked for arrived: it is inserted only while a paste waits. *)
-fun on_sel_paste_bytes{c:nat}(a: !App, b: BufN(c)): void =
+fun on_sel_paste_bytes{c:nat}(pf: !Ingress | a: !App, b: BufN(c)): void =
   case+ a of
   | @APP(s) => let
-      val () = if is_on(s.paste) then on_sel_paste(s, b) else ()
+      val () = if is_on(s.paste) then on_sel_paste(pf | s, b) else ()
       val () = bufn_free(b)
     in
       fold@(a)
@@ -197,7 +197,7 @@ in
   | ~EvMotion(m) => on_motion(pf | a, f, r, m, w)
   | ~EvWheel(b) => on_wheel(pf | a, b, h)
   | ~EvSelRequest(req) => on_sel_request(pf | a, p, req)
-  | ~EvPaste(b) => on_sel_paste_bytes(a, b)
+  | ~EvPaste(b) => on_sel_paste_bytes(pf | a, b)
   | ~EvNone() => () | ~EvClose() => () | ~EvExpose() => () | ~EvResize(_, _) => ()
   | ~EvSelLost() => () | ~EvSignalExit() => () | ~EvRejected(_) => ()
 end

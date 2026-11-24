@@ -23,54 +23,54 @@ fun menu_hover_update(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w
   end
 
 (* Markdown edits: every one changes the buffer, then syncs the virtual file. *)
-fun md_synced(ts: Tabs, idx: int): Tabs = let val () = tabs_sync_vfs(ts, idx) in ts end
+fun md_synced(pf: !Ingress | ts: Tabs, idx: int): Tabs = let val () = app_tabs_sync(pf | ts, idx) in ts end
 
-fun md_wrap(ts: Tabs, idx: int, left: string, right: string): Tabs =
-  md_synced(tabs_wrap(ts, idx, left, c_strlen(left), right, c_strlen(right)), idx)
+fun md_wrap(pf: !Ingress | ts: Tabs, idx: int, left: string, right: string): Tabs =
+  md_synced(pf | tabs_wrap(ts, idx, left, c_strlen(left), right, c_strlen(right)), idx)
 
-fun md_prefix(ts: Tabs, idx: int, marker: string): Tabs =
-  md_synced(tabs_set_line_prefix(ts, idx, marker, c_strlen(marker)), idx)
+fun md_prefix(pf: !Ingress | ts: Tabs, idx: int, marker: string): Tabs =
+  md_synced(pf | tabs_set_line_prefix(ts, idx, marker, c_strlen(marker)), idx)
 
 fun tabs_ins_lit(ts: Tabs, idx: int, s: string): Tabs =
   tabs_ins(ts, idx, c_str_ptr(s), c_strlen(s))
 
-fun md_insert(ts: Tabs, idx: int, text: string): Tabs = md_synced(tabs_ins_lit(ts, idx, text), idx)
+fun md_insert(pf: !Ingress | ts: Tabs, idx: int, text: string): Tabs = md_synced(pf | tabs_ins_lit(ts, idx, text), idx)
 
-fun exec_wrap_edit(ts: Tabs, idx: int, e: WrapEdit): Tabs =
+fun exec_wrap_edit(pf: !Ingress | ts: Tabs, idx: int, e: WrapEdit): Tabs =
   case+ e of
-  | WrapWikiLink() => md_wrap(ts, idx, "[[", "]]")
-  | WrapExtLink() => md_wrap(ts, idx, "[", "](https://)")
-  | WrapBold() => md_wrap(ts, idx, "**", "**")
-  | WrapItalic() => md_wrap(ts, idx, "*", "*")
-  | WrapStrike() => md_wrap(ts, idx, "~~", "~~")
-  | WrapHighlight() => md_wrap(ts, idx, "==", "==")
-  | WrapFootnote() => md_wrap(ts, idx, "[^", "]")
-  | WrapCodeBlock() => md_wrap(ts, idx, "```\n", "\n```")
-  | WrapMathBlock() => md_wrap(ts, idx, "$$\n", "\n$$")
+  | WrapWikiLink() => md_wrap(pf | ts, idx, "[[", "]]")
+  | WrapExtLink() => md_wrap(pf | ts, idx, "[", "](https://)")
+  | WrapBold() => md_wrap(pf | ts, idx, "**", "**")
+  | WrapItalic() => md_wrap(pf | ts, idx, "*", "*")
+  | WrapStrike() => md_wrap(pf | ts, idx, "~~", "~~")
+  | WrapHighlight() => md_wrap(pf | ts, idx, "==", "==")
+  | WrapFootnote() => md_wrap(pf | ts, idx, "[^", "]")
+  | WrapCodeBlock() => md_wrap(pf | ts, idx, "```\n", "\n```")
+  | WrapMathBlock() => md_wrap(pf | ts, idx, "$$\n", "\n$$")
 
-fun exec_prefix_edit(ts: Tabs, idx: int, e: PrefixEdit): Tabs =
+fun exec_prefix_edit(pf: !Ingress | ts: Tabs, idx: int, e: PrefixEdit): Tabs =
   case+ e of
-  | PrefixBulletList() => md_prefix(ts, idx, "- ")
-  | PrefixNumberList() => md_prefix(ts, idx, "1. ")
-  | PrefixTaskList() => md_prefix(ts, idx, "- [ ] ")
-  | PrefixHeading1() => md_prefix(ts, idx, "# ")
-  | PrefixHeading2() => md_prefix(ts, idx, "## ")
-  | PrefixHeading3() => md_prefix(ts, idx, "### ")
-  | PrefixHeading4() => md_prefix(ts, idx, "#### ")
-  | PrefixHeading5() => md_prefix(ts, idx, "##### ")
-  | PrefixHeading6() => md_prefix(ts, idx, "###### ")
+  | PrefixBulletList() => md_prefix(pf | ts, idx, "- ")
+  | PrefixNumberList() => md_prefix(pf | ts, idx, "1. ")
+  | PrefixTaskList() => md_prefix(pf | ts, idx, "- [ ] ")
+  | PrefixHeading1() => md_prefix(pf | ts, idx, "# ")
+  | PrefixHeading2() => md_prefix(pf | ts, idx, "## ")
+  | PrefixHeading3() => md_prefix(pf | ts, idx, "### ")
+  | PrefixHeading4() => md_prefix(pf | ts, idx, "#### ")
+  | PrefixHeading5() => md_prefix(pf | ts, idx, "##### ")
+  | PrefixHeading6() => md_prefix(pf | ts, idx, "###### ")
 
-fun exec_insert_edit(ts: Tabs, idx: int, e: InsertEdit): Tabs =
+fun exec_insert_edit(pf: !Ingress | ts: Tabs, idx: int, e: InsertEdit): Tabs =
   case+ e of
-  | InsertTable() => md_insert(ts, idx, "| Sütun 1 | Sütun 2 |\n| --- | --- |\n|  |  |\n")
-  | InsertCallout() => md_insert(ts, idx, "\n> [!note] Başlık\n> ")
-  | InsertHr() => md_insert(ts, idx, "\n---\n")
+  | InsertTable() => md_insert(pf | ts, idx, "| Sütun 1 | Sütun 2 |\n| --- | --- |\n|  |  |\n")
+  | InsertCallout() => md_insert(pf | ts, idx, "\n> [!note] Başlık\n> ")
+  | InsertHr() => md_insert(pf | ts, idx, "\n---\n")
 
-fun exec_cut(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
+fun exec_cut(pf: !Ingress | s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
   val () = copy_if(ts, idx, s.clip, On)
   val () = (plat_own(p, false); plat_own(p, true))
   val ts2 = tabs_cmd(ts, idx, CMD_CUT)
-  val () = tabs_sync_vfs(ts2, idx)
+  val () = app_tabs_sync(pf | ts2, idx)
 in ts2 end
 
 fun exec_copy(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
@@ -82,7 +82,7 @@ in ts end
 
 fun exec_clip_action(pf: !Ingress | s: &App_record >> _, p: !Plat, ts: Tabs, idx: int, act: ClipAction): Tabs =
   case+ act of
-  | ClipCut() => exec_cut(s, p, ts, idx)
+  | ClipCut() => exec_cut(pf | s, p, ts, idx)
   | ClipCopy() => exec_copy(s, p, ts, idx)
   | ClipPaste() => (s.paste_plain := Off; s.paste := On; plat_paste(p, false); ts)
   | ClipPastePlain() => (s.paste_plain := On; s.paste := On; plat_paste(p, false); ts)
@@ -156,9 +156,9 @@ fun exec_tree_action(s: &App_record >> _, ts0: Tabs, act: TreeAction): Tabs =
 fun execute_context_action(pf: !Ingress | s: &App_record >> _, p: !Plat, ts0: Tabs, idx: int, act: ContextAction): Tabs =
   case+ act of
   | ~CtxNone() => ts0
-  | ~CtxWrap(e) => exec_wrap_edit(ts0, idx, e)
-  | ~CtxPrefix(e) => exec_prefix_edit(ts0, idx, e)
-  | ~CtxInsert(e) => exec_insert_edit(ts0, idx, e)
+  | ~CtxWrap(e) => exec_wrap_edit(pf | ts0, idx, e)
+  | ~CtxPrefix(e) => exec_prefix_edit(pf | ts0, idx, e)
+  | ~CtxInsert(e) => exec_insert_edit(pf | ts0, idx, e)
   | ~CtxClip(c) => exec_clip_action(pf | s, p, ts0, idx, c)
   | ~CtxTree(t) => exec_tree_action(s, ts0, t)
 

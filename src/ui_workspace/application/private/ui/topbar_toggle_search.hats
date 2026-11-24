@@ -96,7 +96,7 @@ in
   save_session_impl(pf | s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, ts)
 end
 
-fun editor_click_hit(f: !Font, r: !Rend, s: &App_record >> _, ts: Tabs, mods: Mods, x: int, y: int, ox: int, oy: int, half: int, idx2: int, editor: Toggle): Tabs = let
+fun editor_click_hit(pf: !Ingress | f: !Font, r: !Rend, s: &App_record >> _, ts: Tabs, mods: Mods, x: int, y: int, ox: int, oy: int, half: int, idx2: int, editor: Toggle): Tabs = let
   val keep = mods.shift
   val is_alt = mods.alt
   val () = font_set_px(f, s.doc_fontpx)
@@ -107,7 +107,7 @@ fun editor_click_hit(f: !Font, r: !Rend, s: &App_record >> _, ts: Tabs, mods: Mo
   val on_arrow = is_on(editor) andalso ige(x, arr_min) andalso ilt(x, colx_hit) andalso ige(s.hiti, 0)
   val on_task = is_on(editor) andalso is_kind(s.hitk, KTask) andalso ige(x, colx_hit) andalso ilt(x, iadd(colx_hit, 36)) andalso ige(s.hiti, 0)
   val ts4_a = toggle_go(ts4, idx2, s.hiti, is_alt, toggle_of(on_arrow))
-  val ts4_b = toggle_task_go(ts4_a, idx2, s.hiti, toggle_of(on_task))
+  val ts4_b = toggle_task_go(pf | ts4_a, idx2, s.hiti, toggle_of(on_task))
 in
   ts4_b
 end
@@ -206,7 +206,7 @@ fun handle_editor_normal_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: 
   val () = if editor then (s.drag := DragEditor; s.downx := hit.x; s.downy := hit.y) else ()
   val keep = hit.mods.shift
   val idx2 = pane_of(s.focus, s.active, s.righti)
-  val ts4 = editor_click_hit(f, r, s, ts, hit.mods, hit.x, hit.y, ox, oy, half, idx2, toggle_of(editor))
+  val ts4 = editor_click_hit(pf | f, r, s, ts, hit.mods, hit.x, hit.y, ox, oy, half, idx2, toggle_of(editor))
   val () = begin_embedded_selection(s, f, r, ts4, idx2, hit, ox, oy, half, editor, hit.mods.ctrl)
   val res = editor_post_click(pf | s, ts4, idx, idx2, imgdel, clear, false, false)
 in
