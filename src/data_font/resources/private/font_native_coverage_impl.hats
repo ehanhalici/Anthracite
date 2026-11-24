@@ -11,7 +11,10 @@ fun covered_file{n:nat}(b: !Buf,info: SfntMetadata,assets: !NativeTextAssets,
     val+ NativeTextBase(data,norm,mcm)=base
     val+ NativeShapeData(db,category,ignorable,joining)=data
     val+ NativeTextAnalysis(text,doc,items,breaks,graphemes,source_length)=a
-  in native_text_range_covered(b,info.info,ignorable,text,item.start,item.finish) end
+    val () = buf_index_borrow(b)
+    val result = native_text_range_covered_in(b,info.info,ignorable,text,item.start,item.finish)
+    val () = buf_unindex_borrow(b)
+  in result end
 fun covered_fallback{n:nat}(b: &Option_vt(Buf) >> _,info: SfntMetadata,assets: !NativeTextAssets,
   a: !NativeTextAnalysisOf(n),item: NativeTextItem): bool = case+ b of
   | @None_vt() => let prval ()=fold@(b) in false end

@@ -12,11 +12,15 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 fun native_shape_sub_cache(b: !Buf,info: SfntInfo,m: !GlyphMetadata,font: int): NativeSubRead
+fun native_shape_sub_cache_in{nb:nat}(b: !BufN(nb),info: SfntInfo,m: !GlyphMetadata,font: int): NativeSubRead
 fun native_shape_pos_cache(b: !Buf,info: SfntInfo,m: !GlyphMetadata,font: int): NativePosRead
+fun native_shape_pos_cache_in{nb:nat}(b: !BufN(nb),info: SfntInfo,m: !GlyphMetadata,font: int): NativePosRead
 fun native_shape_sub_dispose(t: NativeSubstitution): void
 fun native_shape_pos_dispose(t: NativePositioning): void
 fun native_shape_sub_plan(b: !Buf,t: !NativeSubstitution,info: NativePlanInfo): NativeSubPlanRead
+fun native_shape_sub_plan_in{nb:nat}(b: !BufN(nb),t: !NativeSubstitution,info: NativePlanInfo): NativeSubPlanRead
 fun native_shape_pos_plan(b: !Buf,t: !NativePositioning,info: NativePlanInfo): NativePosPlanRead
+fun native_shape_pos_plan_in{nb:nat}(b: !BufN(nb),t: !NativePositioning,info: NativePlanInfo): NativePosPlanRead
 fun native_shape_sub_plan_dispose(t: NativeSubPlan): void
 fun native_shape_pos_plan_dispose(t: NativePosPlan): void
 fun native_shape_direction(r: OtShapeRequest): GlyphPositionDirection

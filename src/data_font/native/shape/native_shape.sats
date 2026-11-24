@@ -9,12 +9,15 @@ staload "data_text/unicode/unicode_property.sats"
 (* Parse once per immutable face. The owning Font invalidates the cache before
    replacing its exact source bytes; caches/schedules never own duplicate faces. *)
 fun native_shape_cache_parse(b: !Buf,info: SfntInfo,font: int): NativeShapeCacheRead
+fun native_shape_cache_parse_in{nb:nat}(b: !BufN(nb),info: SfntInfo,font: int): NativeShapeCacheRead
 fun native_shape_cache_dispose(cache: NativeShapeCache): void
 fun native_shape_plan_parse(b: !Buf,cache: !NativeShapeCache,request: OtShapeRequest,masks: OtShapeMasks): NativeShapePlanRead
+fun native_shape_plan_parse_in{nb:nat}(b: !BufN(nb),cache: !NativeShapeCache,request: OtShapeRequest,masks: OtShapeMasks): NativeShapePlanRead
 fun native_shape_plan_dispose(plan: NativeShapePlan): void
 (* Plan cache: take a plan equal to (request, masks) from the face cache or parse
    one; give it back with native_shape_plan_keep after shaping. *)
 fun native_shape_plan_take(b: !Buf,cache: !NativeShapeCache,request: OtShapeRequest,masks: OtShapeMasks): NativeShapePlanRead
+fun native_shape_plan_take_in{nb:nat}(b: !BufN(nb),cache: !NativeShapeCache,request: OtShapeRequest,masks: OtShapeMasks): NativeShapePlanRead
 fun native_shape_plan_keep(cache: !NativeShapeCache,plan: NativeShapePlan): void
 fun native_shape_plans_dispose(plans: NativePlanCache): void
 fun native_shape_plans_count(cache: !NativeShapeCache): [n:nat] int(n)

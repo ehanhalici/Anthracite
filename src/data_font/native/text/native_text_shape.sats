@@ -14,3 +14,6 @@ staload "data_font/native/text/native_text_shape_types.sats"
 fun native_text_item_shape(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,assets: !NativeTextAssets,
   analysis: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,
   language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale): NativeItemShapeRead
+fun native_text_item_shape_in{nb:nat}(b: !BufN(nb),info: SfntInfo,cache: !NativeShapeCache,assets: !NativeTextAssets,
+  analysis: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,
+  language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale): NativeItemShapeRead

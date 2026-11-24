@@ -1,16 +1,21 @@
 #include "data_font/native/shape/native_shape_internal.hats"
-fun positions(b: !Buf,t: !NativePositioning,sub: NativeSubPlan,info: NativePlanInfo): NativeShapePlanRead =
-  case+ native_shape_pos_plan(b,t,info) of
+fun positions{nb:nat}(b: !BufN(nb),t: !NativePositioning,sub: NativeSubPlan,info: NativePlanInfo): NativeShapePlanRead =
+  case+ native_shape_pos_plan_in(b,t,info) of
     | ~NativePosPlanRejected(e) => let val ()=native_shape_sub_plan_dispose(sub) in NativePlanRejected(e) end
     | ~NativePosPlanAccepted(pos) => NativePlanAccepted(NativeShapePlan(sub,pos,info))
-fun planned(b: !Buf,cache: !NativeShapeCache,info: NativePlanInfo): NativeShapePlanRead = let
+fun planned{nb:nat}(b: !BufN(nb),cache: !NativeShapeCache,info: NativePlanInfo): NativeShapePlanRead = let
   val+ NativeShapeCache(m,sub,pos,face,plans)=cache
-in case+ native_shape_sub_plan(b,sub,info) of | ~NativeSubPlanRejected(e) => NativePlanRejected(e)
+in case+ native_shape_sub_plan_in(b,sub,info) of | ~NativeSubPlanRejected(e) => NativePlanRejected(e)
   | ~NativeSubPlanAccepted(s) => positions(b,pos,s,info) end
-implement native_shape_plan_parse(b,cache,request,masks) = let val+ NativeShapeCache(m,sub,pos,face,plans)=cache
+implement native_shape_plan_parse_in(b,cache,request,masks) = let val+ NativeShapeCache(m,sub,pos,face,plans)=cache
   val info: NativePlanInfo= @{face=face,request=request,masks=masks}
 in if ot_shape_masks_valid(masks) then planned(b,cache,info)
   else NativePlanRejected(ot_error(OtReference(),@{offset=0,length=0})) end
+implement native_shape_plan_parse(b,cache,request,masks) = let
+  val () = buf_index_borrow(b)
+  val r = native_shape_plan_parse_in(b,cache,request,masks)
+  val () = buf_unindex_borrow(b)
+in r end
 implement native_shape_plan_dispose(plan) = let val+ ~NativeShapePlan(sub,pos,info)=plan
   val ()=native_shape_sub_plan_dispose(sub) in native_shape_pos_plan_dispose(pos) end
 
@@ -58,13 +63,18 @@ fun truncate{n,k:nat} .<n>. (left: int(k),plans: &NativePlans(n) >> [m:nat] Nati
         in plans_dispose(tail) end
       | ~NativePlansEmpty() => plans := NativePlansEmpty() end
     else let val ()=truncate(left-1,rest) prval ()=fold@(plans) in () end
-implement native_shape_plan_take(b,cache,request,masks) = let
+implement native_shape_plan_take_in(b,cache,request,masks) = let
   val+ @NativeShapeCache(m,sub,pos,face,plans)=cache
   val found=extract(plans,request,masks)
   prval ()=fold@(cache)
 in case+ found of
   | ~Some_vt(plan) => NativePlanAccepted(plan)
-  | ~None_vt() => native_shape_plan_parse(b,cache,request,masks) end
+  | ~None_vt() => native_shape_plan_parse_in(b,cache,request,masks) end
+implement native_shape_plan_take(b,cache,request,masks) = let
+  val () = buf_index_borrow(b)
+  val r = native_shape_plan_take_in(b,cache,request,masks)
+  val () = buf_unindex_borrow(b)
+in r end
 implement native_shape_plan_keep(cache,plan) = let
   val+ @NativeShapeCache(m,sub,pos,face,plans)=cache
   val ()=plans := NativePlansCons(plan,plans)

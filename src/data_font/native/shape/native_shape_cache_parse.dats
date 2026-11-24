@@ -7,23 +7,23 @@ fun metadata{n:nat}(b: !BufN(n),info: SfntInfo,font: int): GlyphMetadataRead = l
   val gdef: OtChildOf(n)= @{kind=(if slot.present then ChildPresent() else ChildMissing()): OtChildKind,
     span= @{offset=slot.offset,length=slot.length}}
 in glyph_metadata_parse_n(b,gdef,font,info.glyphs) end
-fun metadata_read(b: !Buf,info: SfntInfo,font: int): GlyphMetadataRead = let
-  val () = buf_index_borrow(b)
-  val r = metadata(b,info,font)
-  val () = buf_unindex_borrow(b)
-in r end
-fun positions(b: !Buf,info: SfntInfo,font: int,m: GlyphMetadata,sub: NativeSubstitution): NativeShapeCacheRead =
-  case+ native_shape_pos_cache(b,info,m,font) of
+fun positions{nb:nat}(b: !BufN(nb),info: SfntInfo,font: int,m: GlyphMetadata,sub: NativeSubstitution): NativeShapeCacheRead =
+  case+ native_shape_pos_cache_in(b,info,m,font) of
   | ~NativePosRejected(e) => let val ()=native_shape_sub_dispose(sub) and ()=glyph_metadata_dispose(m)
     in NativeCacheRejected(e) end
   | ~NativePosAccepted(pos) => NativeCacheAccepted(NativeShapeCache(m,sub,pos,@{font=font,glyphs=info.glyphs,units=info.units},NativePlansEmpty()))
-fun substitutions(b: !Buf,info: SfntInfo,font: int,m: GlyphMetadata): NativeShapeCacheRead =
-  case+ native_shape_sub_cache(b,info,m,font) of
+fun substitutions{nb:nat}(b: !BufN(nb),info: SfntInfo,font: int,m: GlyphMetadata): NativeShapeCacheRead =
+  case+ native_shape_sub_cache_in(b,info,m,font) of
   | ~NativeSubRejected(e) => let val ()=glyph_metadata_dispose(m) in NativeCacheRejected(e) end
   | ~NativeSubAccepted(sub) => positions(b,info,font,m,sub)
-implement native_shape_cache_parse(b,info,font) = case+ metadata_read(b,info,font) of
+implement native_shape_cache_parse_in(b,info,font) = case+ metadata(b,info,font) of
   | ~GlyphMetadataRejected(e) => NativeCacheRejected(e)
   | ~GlyphMetadataAccepted(m) => substitutions(b,info,font,glyph_metadata_unicode(m))
+implement native_shape_cache_parse(b,info,font) = let
+  val () = buf_index_borrow(b)
+  val r = native_shape_cache_parse_in(b,info,font)
+  val () = buf_unindex_borrow(b)
+in r end
 implement native_shape_cache_dispose(cache) = let val+ ~NativeShapeCache(m,sub,pos,info,plans)=cache
   val ()=native_shape_plans_dispose(plans)
   val ()=native_shape_sub_dispose(sub) and ()=native_shape_pos_dispose(pos)

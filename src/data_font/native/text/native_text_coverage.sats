@@ -3,7 +3,7 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 datatype NativeClusterFace = ClusterPreferred | ClusterAlternative | ClusterMissing
-fun native_text_range_covered{k:nat}(b: !Buf,info: SfntInfo,ignorable: !PropertyMap(8),
+fun native_text_range_covered_in{nb,k:nat}(b: !BufN(nb),info: SfntInfo,ignorable: !PropertyMap(8),
   source: !ScalarTextOf(k),start: int,finish: int): bool
 (* Pre-shaping cmap coverage for a validated whole EGC in the source view.
    A missing mark rejects the entire face, never just the mark. Default
