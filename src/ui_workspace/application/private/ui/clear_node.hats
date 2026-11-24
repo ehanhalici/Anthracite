@@ -216,12 +216,12 @@ fun handle_prompt_submission(pf: !Ingress | s: &App_record >> _, pr: EditResult)
   end else if is_edit_cancel(pr) then prompt_reset(s)
   else ()
 
-fun open_search_panel(s: &App_record >> _, sc: int): void = let
+fun open_search_panel(pf: !Ingress | s: &App_record >> _, sc: int): void = let
   val () = s.side := SideSearch
   val () = s.qfocus := On
   val () = s.scope := sc
   val ()=buffer_clear(s.query)
-in search_job_begin(s) end
+in search_job_begin(pf | s) end
 
 fun begin_prompt(s: &App_record >> _, kind: PromptKind): void = let
   val () = s.prompt := kind
@@ -256,12 +256,12 @@ in
 end
 
 fun handle_sidebar_shortcut_cmd(pf: !Ingress | s: &App_record >> _, cmd: Cmd, k: !KeyPress): void =
-  if is_cmd(cmd, CMD_OPEN_DOC_SEARCH) then open_search_panel(s, 1)
+  if is_cmd(cmd, CMD_OPEN_DOC_SEARCH) then open_search_panel(pf | s, 1)
   else if is_cmd(cmd, CMD_OPEN_SEARCH) then let
     val kc = key_press_char(k)
     val is_doc = ieq(kc, 102) orelse ieq(kc, 70)
   in
-    open_search_panel(s, if is_doc then 1 else 0)
+    open_search_panel(pf | s, if is_doc then 1 else 0)
   end
   else if is_cmd(cmd, CMD_NEW_FILE) then begin_prompt(s, PromptNewFile)
   else if is_cmd(cmd, CMD_NEW_FOLDER) then begin_prompt(s, PromptNewFolder)

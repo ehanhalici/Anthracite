@@ -3,6 +3,9 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "effect/need.sats"
+staload "ingress/ingress.sats"
+staload "ui_workspace/application/search_effects.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
@@ -28,23 +31,23 @@ fun checked(pattern: LiteralPattern,text: !Buf,count: int,first: int,finish: int
     val ()=literal_pattern_free(pattern)
     val ()=buf_free(ranges)
 in if ieq(found,count) andalso (ieq(count,0) orelse (ieq(start,first) andalso ieq(stop,finish))) then 0 else 1 end
-fun check(query: string,source: string,count: int,first: int,finish: int): int = let
+fun check(pf: !Ingress | query: string,source: string,count: int,first: int,finish: int): int = let
   val q=bytes(query) val text=bytes(source)
-  val errors=case+ literal_pattern_open(q,c_argv(1)) of
+  val errors=case+ app_literal_pattern(pf | q,c_argv(1)) of
     | ~None_vt() => 1 | ~Some_vt(pattern) => checked(pattern,text,count,first,finish)
   val ()=buf_free(q) val ()=buf_free(text)
 in errors end
-fun cases(): int =
-  check("i","İIıi",4,0,6)+check("ABA","xababaY",2,1,6)
-  +check("ά","ΆΛΦΑ άλφα",2,0,11)+check("աբ","ԱԲԳաբգ",2,0,10)
-  +check("ა","Აა",2,0,6)+check("𐐨","𐐀𐐨",2,0,8)
-  +check("file:abc [[.*]]","x file:abc [[.*]] y",1,2,17)
-  +check("A B","A xx B\nA B",1,7,10)+check("","abc",0,0,0)
-  +check("ss","ßẞ",0,0,0)+check("ß","ßẞ",2,0,5)
+fun cases(pf: !Ingress | ): int =
+  check(pf | "i","İIıi",4,0,6)+check(pf | "ABA","xababaY",2,1,6)
+  +check(pf | "ά","ΆΛΦΑ άλφα",2,0,11)+check(pf | "աբ","ԱԲԳաբգ",2,0,10)
+  +check(pf | "ა","Აა",2,0,6)+check(pf | "𐐨","𐐀𐐨",2,0,8)
+  +check(pf | "file:abc [[.*]]","x file:abc [[.*]] y",1,2,17)
+  +check(pf | "A B","A xx B\nA B",1,7,10)+check(pf | "","abc",0,0,0)
+  +check(pf | "ss","ßẞ",0,0,0)+check(pf | "ß","ßẞ",2,0,5)
 (* Rejected requests answer ~1 (and log): a negative limit, one above the match limit. *)
-fun rejected(limit: int): int = let
+fun rejected(pf: !Ingress | limit: int): int = let
   val q=bytes("a") val text=bytes("aaa")
-  val errors=case+ literal_pattern_open(q,c_argv(1)) of
+  val errors=case+ app_literal_pattern(pf | q,c_argv(1)) of
     | ~None_vt() => 1
     | ~Some_vt(pattern) => let var ranges=buf_make(0)
         val found=literal_collect(pattern,text,ranges,limit)
@@ -52,10 +55,16 @@ fun rejected(limit: int): int = let
       in if ieq(found,~1) then 0 else 1 end
   val ()=buf_free(q) val ()=buf_free(text)
 in errors end
-implement main0() = let
+fun main_with(pf: !Ingress | ): void = let
   val before=mem_live() val ()=performance_enable(1) val ()=performance_reset()
-  val errors=cases()+rejected(~1)+rejected(4097) val balanced=ieq(before,mem_live())
+  val errors=cases(pf | )+rejected(pf | ~1)+rejected(pf | 4097) val balanced=ieq(before,mem_live())
   val raw=performance_value(PERF_DOCUMENT_LOADS)=0ULL andalso performance_value(PERF_AST_PARSES)=0ULL
   val ()=performance_enable(0)
   val ()=println!("event=literal_search errors=",errors," balanced=",balanced," raw=",raw)
 in if igt(errors,0) orelse not(balanced) orelse not(raw) then exit(1) else () end
+
+implement main0() = let
+  val (pf | ()) = ingress_open()
+  val () = main_with(pf | )
+  prval () = ingress_close(pf)
+in () end

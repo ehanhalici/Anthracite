@@ -17,12 +17,19 @@ macdef SEARCH_JUMP_COLUMN = 2
 typedef SearchAppendResult = @{matches=int,truncated=bool}
 fun search_append_matches(source: !Buf,path: !Buf,pattern: !LiteralPattern,file: int,
   text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult
-fun search_append_file{n:nat}(path: !Buf,tabs: !TabList(n),pattern: !LiteralPattern,file: int,
-  text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchAppendResult
-(* File bytes as search reads them from disk (VFS shadow first), never from tabs. *)
-fun search_disk_source(path: !Buf): Option_vt(Buf)
-(* The same bytes through a worker's file cache (search_file_cache.sats). *)
-fun search_cached_source(cache: &FileCache >> _,path: !Buf): Option_vt(Buf)
+(* A file is searched in its open tab's text when a tab has it (search_tab_text), else in the
+   source the shell read (its unsaved copy first, at most LITERAL_SOURCE_LIMIT_BYTES): the
+   request search_source_need, then search_append_read (a source that cannot be read is a
+   file cut short). The worker's cached path asks the source stamp first
+   (search_source_stamp_need) and reads only on a cache miss. *)
+fun search_tab_text{n:nat}(path: !Buf,tabs: !TabList(n)): Option_vt(Buf)
+(* The requests own the path (it comes back with the answer). *)
+fun search_source_need(path: Buf): Need(nk_srcfile)
+fun search_source_stamp_need(path: Buf): Need(nk_source)
+(* The read for a cache miss: the file the stamp named. *)
+fun search_source_read_need(path: Buf,stamp: SourceStamp): Need(nk_srcfile)
+fun search_append_read(path: !Buf,pattern: !LiteralPattern,file: int,
+  text: &Buf >> _,metadata: &Buf >> _,jumps: &Buf >> _,rows: &int >> _,r: FileRead): SearchAppendResult
 (* Rows currently shown (headers and the matches of expanded groups). *)
 fun search_visible_count(metadata: !Buf,collapsed: !Buf): [n:nat] int(n)
 (* The metadata row shown at position visible; ~1 when there is none. *)

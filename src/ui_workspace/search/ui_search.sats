@@ -22,10 +22,7 @@ fun search_scope_hit(geometry: SearchGeometry,x: int,y: int): [r:int | r >= ~1; 
 fun search_visible_hit(geometry: SearchGeometry,y: int,scroll: int): [r:int | r >= ~1] int(r)
 (* Milliseconds until the flash ends (rounded up), 0 once it has ended, or ~1 when no flash is set. *)
 fun search_flash_wait(now: lint,deadline: lint): [r:int | r >= ~1] int(r)
-fun literal_pattern_open_default(query: !Buf): Option_vt(LiteralPattern)
 
-fun search_dir(path: !Buf, q: !Buf, hits: &Buf >> _, hmeta: &Buf >> _, hn: &int >> _, depth: int): void
-fun refresh_search(vault: !Buf, q: !Buf, hits: &Buf >> _, hmeta: &Buf >> _, hn: &int >> _): void
 (* True when the row's file header was found: its path is then in dst (empty otherwise). *)
 fun find_hit_file(hmeta: &Buf >> _, hits: !Buf, row: int, dst: &Buf >> _): bool
 (* The drawn width in pixels; 0 when n <= 0 draws nothing. *)

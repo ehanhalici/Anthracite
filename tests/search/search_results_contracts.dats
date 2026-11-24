@@ -3,6 +3,9 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "effect/need.sats"
+staload "ingress/ingress.sats"
+staload "ui_workspace/application/search_effects.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
@@ -22,7 +25,7 @@ in value end
 fun offsets(meta: &Buf >> _,jumps: &Buf >> _): bool = search_row_is_header(meta,0)
   andalso ieq(read_word(jumps,iadd(SEARCH_JUMP_WORDS,SEARCH_JUMP_LINE)),1)
   andalso ieq(read_word(jumps,iadd(imul(2,SEARCH_JUMP_WORDS),SEARCH_JUMP_COLUMN)),7)
-fun result_case(pattern: LiteralPattern): int = let
+fun result_case(pf: !Ingress | pattern: LiteralPattern): int = let
   val source=bytes("İLK\nİĞNE iğne\nson") val path=bytes("group.md")
   var hits=buf_make(0) var meta=buf_make(0) var jumps=buf_make(0) var collapsed=buf_make(0) var empty=buf_make(0) var rows: int=0
   val first=search_append_matches(source,path,pattern,3,hits,meta,jumps,rows)
@@ -43,8 +46,14 @@ fun result_case(pattern: LiteralPattern): int = let
   val ()=literal_pattern_free(pattern) val ()=buf_free(source) val ()=buf_free(path)
   val ()=buf_free(empty) val ()=buf_free(hits) val ()=buf_free(meta) val ()=buf_free(jumps) val ()=buf_free(collapsed)
 in if good andalso not(no_group) then 0 else 1 end
-implement main0() = let
+fun main_with(pf: !Ingress | ): void = let
   val before=mem_live() val query=bytes("iğne")
-  val errors=case+ literal_pattern_open(query,c_argv(1)) of | ~None_vt() => 1 | ~Some_vt(pattern) => result_case(pattern)
+  val errors=case+ app_literal_pattern(pf | query,c_argv(1)) of | ~None_vt() => 1 | ~Some_vt(pattern) => result_case(pf | pattern)
   val ()=buf_free(query)
 in if igt(errors,0) orelse ine(before,mem_live()) then exit(1) else () end
+
+implement main0() = let
+  val (pf | ()) = ingress_open()
+  val () = main_with(pf | )
+  prval () = ingress_close(pf)
+in () end

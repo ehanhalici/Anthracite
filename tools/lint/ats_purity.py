@@ -51,7 +51,7 @@ RULES = {
     "ATS020": "public .sats function documented with a ~1 sentinel but typed as plain int above the frozen count",
     "ATS021": "imax(0, ...) clamp without a (* clamp: why *) justification above the frozen per-file count (prove, reject or justify)",
     "ATS022": "public .sats function returning bare int above the frozen per-file count (range type, int(n), or a named kind from foundation/int_kinds.sats)",
-    "ATS023": "ingress_open (the Ingress capability) opened anywhere but once in src/main.dats",
+    "ATS023": "ingress_open (the Ingress capability) opened anywhere but once in src/main.dats; ingress_worker_open anywhere but once in the worker thread entry",
 }
 
 
@@ -753,6 +753,9 @@ def rule_ratchets(src: Source, cfg: Config, report: Report) -> None:
 # the process opens it exactly once, in main. Tests are harnesses and may open their own.
 
 INGRESS_OPEN = re.compile(r"(?<!fun )(?<!implement )\bingress_open\s*\(")
+# A worker thread opens its own capability once, at its entry (the worker context).
+INGRESS_WORKER_OPEN = re.compile(r"(?<!fun )(?<!implement )\bingress_worker_open\s*\(")
+WORKER_ENTRY = "src/ui_workspace/workers/worker_context.dats"
 
 
 def rule_ingress_open(sources: list, report: Report) -> None:
@@ -767,6 +770,14 @@ def rule_ingress_open(sources: list, report: Report) -> None:
             report.add(src, offset, "ATS023", "ingress_open more than once in src/main.dats")
     if not in_main and any(s.path == "src/main.dats" for s in sources):
         report.add_at("src/main.dats", 1, "ATS023", "src/main.dats never opens the Ingress capability")
+    workers = [(src, m.start()) for src in sources if src.path.startswith("src/")
+               for m in INGRESS_WORKER_OPEN.finditer(src.code)]
+    for src, offset in workers:
+        if src.path != WORKER_ENTRY:
+            report.add(src, offset, "ATS023", f"ingress_worker_open outside {WORKER_ENTRY}: a worker job answers under its thread's capability")
+    in_entry = [x for x in workers if x[0].path == WORKER_ENTRY]
+    for src, offset in in_entry[1:]:
+        report.add(src, offset, "ATS023", "ingress_worker_open more than once in the worker thread entry")
 
 
 # ATS011 -------------------------------------------------------------------

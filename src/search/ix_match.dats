@@ -23,6 +23,7 @@ staload "search/ix_fold.sats"
 staload "search/ix_query.sats"
 staload "flag.sats"
 staload "search/ix_build.sats"
+staload "effect/need.sats"
 staload "search/ix_match.sats"
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
@@ -225,81 +226,95 @@ fun scan_doc_lines_left{nD1,tD1:nat}{k,pc,tc:nat} .<k>. (left: int(k), d: !DocOf
 fun populate_doc_from_tab(doc: &Doc >> Doc, tab_text: !Buf): void =
   doc_insert(doc, buf_ptr(tab_text), buf_len(tab_text))
 
-fun load_match_doc(doc: &Doc >> Doc, path: !Buf, tabs: !Tabs): bool = let
-  var tab_text = buf_make(LOAD_MATCH_DOC_TAB_TEXT_INITIAL_BYTES)
-  val found = tabs_copy_doc_text(tabs, path, tab_text)
+(* The matches of one loaded document: the rows it added (its header included). *)
+fun match_doc{pc,tc:nat}(dd: Doc, path: !Buf, fid: int, pool: !BufN(pc), terms: !BufN(tc), nterms: int,
+  hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _): int = let
+  var hfile: int = 0
+  var headed: int = 0
+  val nlines = doc_nlines(dd)
+  val () = scan_doc_lines_left(nlines, dd, fid, path, nlines, 0, pool, terms, nterms, hits, hmeta, hjump, hn, hfile, headed)
+  val () = doc_free(dd)
 in
-  if found > 0 then let
-    val () = populate_doc_from_tab(doc, tab_text)
-    val () = buf_free(tab_text)
-  in
-    true
-  end else let
-    val () = buf_free(tab_text)
-  in
-    doc_load(doc, buffer_c_string(path))
-  end
+  hfile
 end
 
-fun match_file_content{pc,tc:nat}(path: !Buf, fid: int, tabs: !Tabs, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _): int = let
-  var doc: Doc = doc_open()
-  val ok = load_match_doc(doc, path, tabs)
-  val dd = doc
-in
-  if ok then let
-    var hfile: int = 0
-    var headed: int = 0
-    val nlines = doc_nlines(dd)
-    val () = scan_doc_lines_left(nlines, dd, fid, path, nlines, 0, pool, terms, nterms, hits, hmeta, hjump, hn, hfile, headed)
-    val () = doc_free(dd)
-  in
-    hfile
-  end else (doc_free(dd); 0)
-end
-
-fun match_indexed_file{n,i,pc,tc:nat | i < n}(fid: int(i),tabs: !Tabs,ixf: !IxFilesOf(n),ixp: !Buf,pool: !BufN(pc),terms: !BufN(tc),nterms: int,
-  hits: &Buf >> _,hmeta: &Buf >> _,hjump: &Buf >> _,hn: &int >> _): int = let
+fun file_path{n,i:nat | i < n}(fid: int(i), ixf: !IxFilesOf(n), ixp: !Buf): Buf = let
   val offset=ix_file_get(ixf,fid,IX_F_PATHOFF)
   val size=ix_file_get(ixf,fid,IX_F_PATHLEN)
   var path: Buf=buf_make(iadd(size,1))
   val ()=buffer_append_range(path,ixp,offset,iadd(offset,size))
-  val count=match_file_content(path,fid,tabs,pool,terms,nterms,hits,hmeta,hjump,hn)
-  val ()=buf_free(path)
-in count end
+in path end
 
-(* left = n - fid files remain; each step visits one. *)
-fun match_files_left {n,k,i,pc,tc:nat | i + k <= n} .<k>. (left: int(k), fid: int(i), tabs: !Tabs, ixf: !IxFilesOf(n), ixp: !Buf, ixb: &Buf >> _, pool: !BufN(pc), terms: !BufN(tc), nterms: int, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, nfiles_hit: &int >> _, is_partial: &int >> _): void =
-  if left = 0 then ()
-  else if ige(hn,MAX_SEARCH_HITS) then is_partial := 1
-  else let
-    val state=ix_file_get(ixf,fid,IX_F_STATE)
-    val eligible=ine(state,2) andalso
-      bloom_check_terms(ixb,fid,pool,terms,nterms)
-    val ()=if eligible then let
-      val count=match_indexed_file(fid,tabs,ixf,ixp,pool,terms,nterms,hits,hmeta,hjump,hn)
-    in if igt(count,0) then nfiles_hit := iadd(nfiles_hit,1) else () end else ()
-  in match_files_left(left-1,fid+1,tabs,ixf,ixp,ixb,pool,terms,nterms,
-    hits,hmeta,hjump,hn,nfiles_hit,is_partial) end
-
-fun match_indexed{n:nat}(tabs: !Tabs, ixf: !IxFilesOf(n), ixp: !Buf, ixb: &Buf >> _, pool: &Buf >> _, terms: &Buf >> _, nterms: int,
-  hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _, nfiles_hit: &int >> _, is_partial: &int >> _): void = let
-  val () = buf_index_var(pool)
-  val () = buf_index_var(terms)
-  val () = match_files_left(ix_file_count(ixf), 0, tabs, ixf, ixp, ixb, pool, terms, nterms, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
-  val () = buf_unindex_var(terms)
-in buf_unindex_var(pool) end
-
-implement ix_match_search(q, vault, tabs, ixf, ixs, ixp, ixb, hits, hmeta, hjump, hn, nfiles_hit, is_partial) = let
+implement ix_match_start(q) = let
   var pool = buf_make(IX_MATCH_SEARCH_POOL_INITIAL_BYTES)
   var terms = buf_make(IX_MATCH_SEARCH_TERMS_INITIAL_BYTES)
   val nterms = ix_query_parse(q, pool, terms)
+in IxMatchRunOf(buf_index_open(pool), buf_index_open(terms), nterms, 0) end
+
+implement ix_match_free(run) = let
+  val+ ~IxMatchRunOf(pool, terms, nterms, fid) = run
+in bufn_free(pool); bufn_free(terms) end
+
+(* Files from fid on: an index the catalog does not admit is passed; one open in a tab is
+   matched in its text; the first other one stops the walk with its request. *)
+fun next_from{n,k,pc,tc:nat} .<k>. (left: int(k), pool: BufN(pc), terms: BufN(tc), nterms: int, fid: int, tabs: !Tabs,
+  ixf: !IxFilesOf(n), ixp: !Buf, ixb: &Buf >> _, hits: &Buf >> _, hmeta: &Buf >> _, hjump: &Buf >> _, hn: &int >> _,
+  nfiles_hit: &int >> _, is_partial: &int >> _): IxMatch =
+  if left = 0 then IxMatchDone(IxMatchRunOf(pool, terms, nterms, fid))
+  else if ige(hn,MAX_SEARCH_HITS) then let val () = is_partial := 1 in IxMatchDone(IxMatchRunOf(pool, terms, nterms, fid)) end
+  else case+ ix_file_ix(ixf, fid) of
+  | ~None_vt() => IxMatchDone(IxMatchRunOf(pool, terms, nterms, fid))
+  | ~Some_vt(i) => let
+      val state=ix_file_get(ixf,i,IX_F_STATE)
+      val eligible=ine(state,2) andalso bloom_check_terms(ixb,i,pool,terms,nterms)
+    in
+      if not(eligible) then next_from(left-1,pool,terms,nterms,iadd(fid,1),tabs,ixf,ixp,ixb,hits,hmeta,hjump,hn,nfiles_hit,is_partial)
+      else let
+        val path = file_path(i, ixf, ixp)
+        var tab_text = buf_make(LOAD_MATCH_DOC_TAB_TEXT_INITIAL_BYTES)
+        val found = tabs_copy_doc_text(tabs, path, tab_text)
+      in
+        if found > 0 then let
+          var doc: Doc = doc_open()
+          val () = populate_doc_from_tab(doc, tab_text)
+          val () = buf_free(tab_text)
+          val count = match_doc(doc, path, i, pool, terms, nterms, hits, hmeta, hjump, hn)
+          val () = buf_free(path)
+          val () = if igt(count, 0) then nfiles_hit := iadd(nfiles_hit, 1) else ()
+        in next_from(left-1,pool,terms,nterms,iadd(fid,1),tabs,ixf,ixp,ixb,hits,hmeta,hjump,hn,nfiles_hit,is_partial) end
+        else let
+          val () = buf_free(tab_text)
+          val need = NeedNote(need_path_of(path))
+          val () = buf_free(path)
+        in IxMatchAsk(need, IxMatchRunOf(pool, terms, nterms, fid)) end
+      end
+    end
+
+implement ix_match_next(run, tabs, ixf, ixp, ixb, hits, hmeta, hjump, hn, nfiles_hit, is_partial) = let
+  val+ ~IxMatchRunOf(pool, terms, nterms, fid) = run
+  val count = ix_file_count(ixf)
 in
-  if igt(nterms, 0) then let
-    val () = match_indexed(tabs, ixf, ixp, ixb, pool, terms, nterms, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
-    val () = buf_free(pool)
-    val () = buf_free(terms)
-  in
-  end else (buf_free(pool); buf_free(terms))
+  if ile(nterms, 0) then IxMatchDone(IxMatchRunOf(pool, terms, nterms, count))
+  else let val [k:int] left = airlock_int(isub(count, fid)) in
+    if left >= 0 then next_from(left, pool, terms, nterms, fid, tabs, ixf, ixp, ixb, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
+    else IxMatchDone(IxMatchRunOf(pool, terms, nterms, fid))
+  end
+end
+
+implement ix_match_answer(run, a, ixf, ixp, hits, hmeta, hjump, hn, nfiles_hit) = let
+  val+ ~IxMatchRunOf(pool, terms, nterms, fid) = run
+in case+ ix_file_ix(ixf, fid) of
+  | ~None_vt() => let val () = answer_free(a) in IxMatchRunOf(pool, terms, nterms, iadd(fid, 1)) end
+  | ~Some_vt(i) => let
+      val path = file_path(i, ixf, ixp)
+      var doc: Doc = doc_open()
+      val ok = doc_load_read(doc, buffer_c_string(path), answer_note(a))
+      val dd = doc
+      val count = (if ok then match_doc(dd, path, i, pool, terms, nterms, hits, hmeta, hjump, hn)
+        else let val () = doc_free(dd) in 0 end): int
+      val () = buf_free(path)
+      val () = if igt(count, 0) then nfiles_hit := iadd(nfiles_hit, 1) else ()
+    in IxMatchRunOf(pool, terms, nterms, iadd(fid, 1)) end
 end
 
 fun check_match_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, q: !Buf, qlen: int): bool = let

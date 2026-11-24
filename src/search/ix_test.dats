@@ -23,7 +23,6 @@ macdef TEST_SEARCH_MATCH_VAULT_INITIAL_BYTES = 4
 
 
 staload "mem.sats"
-staload "os/fs_buf.sats"
 staload "flag.sats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
@@ -119,12 +118,7 @@ in
   c1 andalso c2 andalso igt(p, 0) andalso ieq(past, ~1) andalso ieq(below, ~1) andalso ige(back, 0)
 end
 
-fun setup_test_index(path: !Buf, text: string, ixf: &IxFiles >> _, ixs: &Buf >> _, ixp: &Buf >> _, ixb: &Buf >> _): void = let
-  var body = buf_make(SETUP_TEST_INDEX_BODY_INITIAL_BYTES)
-  val () = buffer_append_string(body, text)
-  val blen = buf_len(body)
-  val _ = fs_write_buf(buffer_c_string(path), body, blen)
-  val () = buf_free(body)
+implement ix_test_index(path, text, ixf, ixs, ixp, ixb) = let
   val poff = buf_len(ixp)
   val plen = buf_len(path)
   val () = buffer_append_range(ixp, path, 0, plen)
@@ -137,24 +131,6 @@ in
   doc_free(doc)
 end
 
-fun test_search_match(root: string): bool = let
-  val path = selftest_fixture_path(root, "test_match.md")
-  val text = "# Proje\nBu belgede #onemli etiket ve [[Notlar]] var.\nAyrica İSTANBUL sehri.\n"
-  var ixf: IxFiles = ix_files_make(); var ixs = buf_make(TEST_SEARCH_MATCH_IXS_INITIAL_BYTES); var ixp = buf_make(TEST_SEARCH_MATCH_IXP_INITIAL_BYTES); var ixb = buf_make(TEST_SEARCH_MATCH_IXB_INITIAL_BYTES)
-  val () = setup_test_index(path, text, ixf, ixs, ixp, ixb)
-  var hits = buf_make(TEST_SEARCH_MATCH_HITS_INITIAL_BYTES); var hmeta = buf_make(TEST_SEARCH_MATCH_HMETA_INITIAL_BYTES); var hjump = buf_make(TEST_SEARCH_MATCH_HJUMP_INITIAL_BYTES)
-  var q = buf_make(TEST_SEARCH_MATCH_BUFFER_INITIAL_BYTES)
-  val () = buffer_append_string(q, "ıstanbul")
-  var hn: int = 0; var nfiles: int = 0; var partial: int = 0
-  var vault = buf_make(TEST_SEARCH_MATCH_VAULT_INITIAL_BYTES); val dummy_tabs = TNil()
-  val () = ix_match_search(q, vault, dummy_tabs, ixf, ixs, ixp, ixb, hits, hmeta, hjump, hn, nfiles, partial)
-  val ok = igt(hn, 0)
-  val () = (tabs_free(dummy_tabs); buf_free(path); ix_files_free(ixf); buf_free(ixs); buf_free(ixp))
-  val () = (buf_free(ixb); buf_free(hits); buf_free(hmeta); buf_free(hjump); buf_free(q); buf_free(vault))
-in
-  ok
-end
-
-implement ix_selftest(root) =
-  if test_turkish_fold() andalso test_query_parse() andalso test_bloom_trigram() andalso test_doc_find_and_reveal() andalso test_search_match(root) then 1
+implement ix_selftest() =
+  if test_turkish_fold() andalso test_query_parse() andalso test_bloom_trigram() andalso test_doc_find_and_reveal() then 1
   else 0

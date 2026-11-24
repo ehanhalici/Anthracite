@@ -29,6 +29,12 @@ absview WorkerIngress
 fun ingress_open(): (Ingress | void)
 prfun ingress_close(pf: Ingress): void
 
+(* A worker thread's own capability, opened once at the entry of the thread (the worker's
+   counterpart of ingress_open: only src/ui_workspace/workers/worker_context.dats, once, rule
+   ATS023) and closed when the thread ends. Jobs answer their requests under it. *)
+fun ingress_worker_open(): (WorkerIngress | void)
+prfun ingress_worker_close(w: WorkerIngress): void
+
 fun ingress_worker_grant(pf: !Ingress | (*none*)): (WorkerIngress | void)
 prfun ingress_worker_return(pf: !Ingress, w: WorkerIngress): void
 

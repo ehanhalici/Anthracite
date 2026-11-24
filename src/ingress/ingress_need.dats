@@ -210,7 +210,7 @@ fun list_entries{l,a:nat} .<l>. (pf: !Ingress | d: !IngressDir, left: int(l), ac
     val () = ingress_reject("dir", IngressTooLarge(), "dir_listing_cut")
   in list_reverse(acc, DirListNil()) end
   else let
-    var name = buf_make(0)
+    var name = buf_make(INGRESS_NAME_MAX + 1)
     val entry = ingress_dir_next(pf | d, name)
   in case+ entry of
     | DirEnd() => let val () = buf_free(name) in list_reverse(acc, DirListNil()) end
@@ -236,15 +236,37 @@ fun media_of(vault: !Buf, sub: string, rel: !Buf): Option_vt(Buf) = let
   val hit = vault_media_file(vault, sub, rel, found)
 in if hit then Some_vt(found) else let val () = buf_free(found) in None_vt() end end
 
+(* The source search reads (as search_results read it): the unsaved copy when it is not empty
+   (or as the stamp named it), else the note; a file above limit is not read. *)
+fun source_read(effective: string, limit: int): FileRead =
+  if igt(fs_size(effective), limit) then FileRejected(IngressTooLarge())
+  else case+ text_file_read(effective) of
+    | ~TextFile(b) => FileBytes(b)
+    | ~TextFileError(code) => if ine(fs_exists(effective), 1) then FileMissing() else FileRejected(IngressIoFailed())
+
+fun source_file_of(path: string, limit: int, which: SourceWhich): FileRead =
+  case+ which of
+  | SourceNote() => source_read(path, limit)
+  | SourceShadow() => let
+      val vfs = buf_make(VFS_PATH_BYTES) val r = source_read(vfs_of(path, vfs), limit) val () = buf_free(vfs)
+    in r end
+  | SourceAuto() => let
+      val vfs = buf_make(VFS_PATH_BYTES) val vp = vfs_of(path, vfs)
+      val r = source_read((if igt(fs_size(vp), 0) then vp else path), limit) val () = buf_free(vfs)
+    in r end
+
+(* A request's path as a C string (terminated in place: a path Buf has room for it). *)
+fun path_str(p: !Buf): string = let val () = buf_terminate(p) in buf_cstr(p) end
+
 implement ingress_answer(pf | n) = case+ n of
   | ~NeedNote(p) => let val r = ingress_read_note(pf | buf_cstr(p)) val () = buf_free(p) in AnswerNote(r) end
   | ~NeedFile(p, limit) => let val r = ingress_read_file(pf | buf_cstr(p), limit) val () = buf_free(p) in AnswerFile(r) end
   | ~NeedHead(p, count) => let val r = head_of(buf_cstr(p), count) val () = buf_free(p) in AnswerHead(r) end
   | ~NeedStat(p) => let val r = ingress_stat(pf | buf_cstr(p)) val () = buf_free(p) in AnswerStat(r) end
-  | ~NeedStamp(p) => let val r = $FS.file_stamp(buf_cstr(p)) val () = buf_free(p) in AnswerStamp(r) end
-  | ~NeedSourceStamp(p) => let val r = source_stamp_of(buf_cstr(p)) val () = buf_free(p) in AnswerSourceStamp(r) end
+  | ~NeedStamp(p) => let val r = $FS.file_stamp(path_str(p)) in AnswerStamp(r, p) end
+  | ~NeedSourceStamp(p) => let val r = source_stamp_of(path_str(p)) in AnswerSourceStamp(r, p) end
   | ~NeedNoteState(p, sniff) => let val r = note_state_of(buf_cstr(p), sniff) val () = buf_free(p) in AnswerNoteState(r) end
-  | ~NeedDir(p) => let val r = dir_of(pf | buf_cstr(p)) val () = buf_free(p) in AnswerDir(r) end
+  | ~NeedDir(p) => let val r = dir_of(pf | path_str(p)) in AnswerDir(r, p) end
   | ~NeedWrite(to, p, b) => let
       val ok = write_to(pf | to, buf_cstr(p), b) val () = buf_free(p) val () = buf_free(b)
     in AnswerWrite(ok) end
@@ -252,6 +274,7 @@ implement ingress_answer(pf | n) = case+ n of
   | ~NeedPause(us) => let val () = ingress_pause(pf | us) in AnswerPause() end
   | ~NeedResolve(v, r) => let val dst = resolve_of(v, r) val () = buf_free(v) val () = buf_free(r) in AnswerResolve(dst) end
   | ~NeedMedia(v, sub, r) => let val m = media_of(v, sub, r) val () = buf_free(v) val () = buf_free(r) in AnswerMedia(m) end
+  | ~NeedSourceFile(p, limit, which) => let val r = source_file_of(path_str(p), limit, which) in AnswerSourceFile(r, p) end
 
 implement ingress_answer_all{k}{n}(pf | xs) = let
   fun walk{a,b:nat} .<a>. (pf: !Ingress | xs: Needs(k, a), acc: Answers(k, b)): Answers(k, a + b) =

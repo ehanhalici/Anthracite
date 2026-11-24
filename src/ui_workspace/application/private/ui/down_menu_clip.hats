@@ -226,7 +226,7 @@ fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: int, y:
 in
   if ige(scope, 0) then let
     val () = s.qfocus := On
-    val () = if ine(s.scope, scope) then (s.scope := scope; run_query_refresh(s)) else ()
+    val () = if ine(s.scope, scope) then (s.scope := scope; run_query_refresh(pf | s)) else ()
   in
     ts
   end else if ige(y, s.search_layout.queryTop) andalso ilt(y, iadd(s.search_layout.queryTop, s.search_layout.queryHeight)) then

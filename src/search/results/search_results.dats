@@ -4,10 +4,7 @@
 #include "common.hats"
 #include "foundation/utf8_encoding.hats"
 staload "mem.sats"
-staload "os/fs_buf.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
-staload "data_text/source/text_source.sats"
 staload "search/results/search_results.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_file_cache.sats"
@@ -124,27 +121,17 @@ implement search_append_matches(source,path,pattern,file,text,metadata,jumps,row
   var ranges=buf_make(0) val count=literal_collect(pattern,source,ranges,iadd(SEARCH_RESULT_LIMIT,1))
   val result=append_indexed(source,path,count,file,ranges,text,metadata,jumps,rows) val ()=buf_free(ranges)
 in result end
-fun effective_source(path: !Buf,shadow: !Buf): Option_vt(Buf) = let
-  val effective=if igt(fs_size(buf_cstr(shadow)),0) then buf_cstr(shadow) else buf_cstr(path)
-  val result=(if igt(fs_size(effective),LITERAL_SOURCE_LIMIT_BYTES) then None_vt() else case+ text_file_read(effective) of
-    | ~TextFileError(code) => None_vt() | ~TextFile(source) => Some_vt(source)): Option_vt(Buf)
-in result end
-fun disk_source(path: !Buf): Option_vt(Buf) = let var shadow=buf_make(SEARCH_VFS_PATH_CAPACITY_BYTES)
-  val ()=fs_vfs_buf(buf_cstr(path),shadow,isub(SEARCH_VFS_PATH_CAPACITY_BYTES,1))
-  val result=effective_source(path,shadow) val ()=buf_free(shadow)
-in result end
-implement search_disk_source(path) = disk_source(path)
-fun cached_effective(cache: &FileCache >> _,path: !Buf,shadow: !Buf): Option_vt(Buf) = let
-  val effective=if igt(fs_size(buf_cstr(shadow)),0) then buf_cstr(shadow) else buf_cstr(path)
-in search_file_cache_read(cache,effective,LITERAL_SOURCE_LIMIT_BYTES) end
-implement search_cached_source(cache,path) = let var shadow=buf_make(SEARCH_VFS_PATH_CAPACITY_BYTES)
-  val ()=fs_vfs_buf(buf_cstr(path),shadow,isub(SEARCH_VFS_PATH_CAPACITY_BYTES,1))
-  val result=cached_effective(cache,path,shadow) val ()=buf_free(shadow)
-in result end
-fun read_source{n:nat}(path: !Buf,tabs: !TabList(n)): Option_vt(Buf) = let var text=buf_make(0)
+implement search_tab_text(path,tabs) = let var text=buf_make(0)
   val found=tabs_copy_doc_text(tabs,path,text)
-in if igt(found,0) then Some_vt(text) else let val ()=buf_free(text) in disk_source(path) end end
-implement search_append_file(path,tabs,pattern,file,text,metadata,jumps,rows) =
-  case+ read_source(path,tabs) of | ~None_vt() => @{matches=0,truncated=true}
-  | ~Some_vt(source) => let val result=search_append_matches(source,path,pattern,file,text,metadata,jumps,rows)
+in if igt(found,0) then Some_vt(text) else let val ()=buf_free(text) in None_vt() end end
+implement search_source_need(path) = NeedSourceFile(path,LITERAL_SOURCE_LIMIT_BYTES,SourceAuto())
+implement search_source_stamp_need(path) = NeedSourceStamp(path)
+implement search_source_read_need(path,stamp) = let
+  val which=(if stamp.shadow then SourceShadow() else SourceNote()): SourceWhich
+in NeedSourceFile(path,LITERAL_SOURCE_LIMIT_BYTES,which) end
+implement search_append_read(path,pattern,file,text,metadata,jumps,rows,r) =
+  case+ r of
+  | ~FileBytes(source) => let val result=search_append_matches(source,path,pattern,file,text,metadata,jumps,rows)
     val ()=buf_free(source) in result end
+  | ~FileMissing() => @{matches=0,truncated=true}
+  | ~FileRejected(e) => @{matches=0,truncated=true}

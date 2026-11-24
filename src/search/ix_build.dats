@@ -9,9 +9,8 @@ macdef HANDLE_DIR_CHILD_NAME_INITIAL_BYTES = 256
 
 
 staload "mem.sats"
-staload "os/fs_buf.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
+staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
 staload "search/ix_store.sats"
@@ -319,16 +318,14 @@ in
   end
 end
 
-fun walk_file_entry(ixf: &IxFiles >> _, ixp: &Buf >> _, table: &Buf >> _, path: &Buf >> _): void =
-  if ends_with_md(path) then let
-    var mt: int = 0
-    val sz = fs_size_mtime(buffer_c_string(path), mt)
-    val _ = register_file(ixf, ixp, table, path, sz, mt)
-  in
-  end else ()
-
-fun child_is_dir(isdir: int, child: !Buf): int =
-  if ige(isdir, 0) then isdir else fs_isdir(buffer_c_string(child))
+(* A note's size and mtime as the walk registers them (os anth_size_mtime): -1 and -1 for a
+   file that is gone, size -1 above 2 GiB. *)
+fun stamp_size(st: !Option_vt(FileStamp)): int = case+ st of
+  | Some_vt(x) => if x.length > 2147483647L then ~1 else g0int2int_lint_int(x.length)
+  | None_vt() => ~1
+fun stamp_mtime(st: !Option_vt(FileStamp)): int = case+ st of
+  | Some_vt(x) => g0int2int_lint_int(x.seconds)
+  | None_vt() => ~1
 
 fun first_is_dot{c:nat}(name: !BufN(c)): bool =
   if bufn_capacity(name) >= 1 then ieq(bufn_get(name, 0), CHAR_DOT) else false
@@ -340,73 +337,102 @@ fun is_dot_or_empty(name: &Buf >> _): bool =
     val () = buf_unindex_var(name)
   in r end
 
-(* The walk is bounded by two natural counters instead of a fuel budget (the
-   name walk_dir_with_fuel is kept for its [[bounded_recursion]] entry): dl is
-   the number of directory levels still allowed below the current one
-   (MAX_INDEX_DEPTH at the vault root) and e the entries still to read in the
-   current directory (MAX_INDEX_FILES + 1 at its start). A subdirectory below
-   the depth limit, or an entry past the budget, sets trunc. *)
-fun handle_dir_child {dl,e:nat} .<dl, e, 0>. (dl: int(dl), e: int(e), child: &Buf >> _, is_d: int, trunc: &int >> _, ixf: &IxFiles >> _, ixp: &Buf >> _, table: &Buf >> _): void =
-  if is_d != 0 then (
-    if dl > 0 then let
-      val ps = buffer_c_string(child)
-      val sub_dp = dir_open(ps)
-    in
-      if sub_dp != 0 then (
-        walk_dir_with_fuel(dl - 1, MAX_INDEX_FILES + 1, sub_dp, child, ixf, ixp, table, trunc);
-        dir_close(sub_dp)
-      ) else ()
-    end else trunc := 1
-  ) else walk_file_entry(ixf, ixp, table, child)
+fun frames_free{s,m:nat} .<s>. (fs: IxFrames(s, m)): void = case+ fs of
+  | ~IxFramesNil() => ()
+  | ~IxFramesCons(d, path, xs, e, st, rest) => let
+      val () = buf_free(path) val () = dir_list_free(xs) val () = answers_free(st) in frames_free(rest) end
 
-and walk_dir_with_fuel {dl,e:nat} .<dl, e, 1>. (dl: int(dl), e: int(e), dp: ptr, parent: !Buf, ixf: &IxFiles >> _, ixp: &Buf >> _, table: &Buf >> _, trunc: &int >> _): void =
-  if e = 0 then trunc := 1
-  else let
-    var name = buf_make(HANDLE_DIR_CHILD_NAME_INITIAL_BYTES)
-    var isdir: int = 0
-    val ok = dir_next_buf(dp, name, 255, isdir)
-    val () = buf_trim_nul(name)
-  in
-    if ok = 0 then buf_free(name)
-    else if is_dot_or_empty(name) then (
-      buf_free(name); walk_dir_with_fuel(dl, e - 1, dp, parent, ixf, ixp, table, trunc)
-    ) else let
-      var child = join2(parent, name)
-      val () = buf_free(name)
-      (* readdir's d_type answers "directory?" without a stat; unknown -> stat. *)
-      val is_d = child_is_dir(isdir, child)
-      val () = handle_dir_child(dl, e, child, is_d, trunc, ixf, ixp, table)
-      val () = buf_free(child)
-    in
-      walk_dir_with_fuel(dl, e - 1, dp, parent, ixf, ixp, table, trunc)
+implement ix_walk_free(w) = let
+  val+ ~IxWalkOf(fs, table, d) = w
+  val () = buf_free(table)
+in frames_free(fs) end
+
+(* The notes among the first e entries of a listing (the entries the walk visits), each
+   asked for its stamp, in listing order. *)
+fun note_stamps{m,e,k:nat} .<m>. (xs: !DirList(m), e: int(e), parent: !Buf, acc: Needs(nk_stamp, k)): [j:nat] Needs(nk_stamp, j) =
+  if e = 0 then needs_reverse(acc)
+  else case+ xs of
+  | DirListNil() => needs_reverse(acc)
+  | DirListCons(name, kind, rest) => if scan_skip(name) then note_stamps(rest, e - 1, parent, acc) else (case+ kind of
+    | KindDir() => note_stamps(rest, e - 1, parent, acc)
+    | KindFile() =>
+      if ends(name, ".md") then note_stamps(rest, e - 1, parent, NeedsCons(NeedStamp(join2(parent, name)), acc))
+      else note_stamps(rest, e - 1, parent, acc))
+
+(* One step of the walk: the next entry of the top frame (a note registered with its stamp
+   answer, a subdirectory listed in turn), or the frame done. *)
+fun advance{s,m:nat} .<s, m>. (fs: IxFrames(s, m), table: Buf, ixf: &IxFiles >> _, ixp: &Buf >> _, trunc: &int >> _): IxWalkStep =
+  case+ fs of
+  | ~IxFramesNil() => let val () = buf_free(table) in IxWalkDone() end
+  | ~IxFramesCons(dl, parent, xs, e, st, rest) =>
+    if e = 0 then let
+      (* more entries than the budget: the rest of this directory is not walked *)
+      val () = trunc := 1
+      val () = buf_free(parent) val () = dir_list_free(xs) val () = answers_free(st)
+    in advance(rest, table, ixf, ixp, trunc) end
+    else (case+ xs of
+      | ~DirListNil() => let val () = buf_free(parent) val () = answers_free(st) in advance(rest, table, ixf, ixp, trunc) end
+      | ~DirListCons(name, kind, more) => let
+          var nm = name
+        in
+          if is_dot_or_empty(nm) then let val () = buf_free(nm)
+            in advance(IxFramesCons(dl, parent, more, e - 1, st, rest), table, ixf, ixp, trunc) end
+          else (case+ kind of
+            | KindDir() => let
+                val child = join2(parent, nm)
+                val () = buf_free(nm)
+              in
+                if dl > 0 then let val here = IxFramesCons(dl, parent, more, e - 1, st, rest)
+                  in IxWalkDir(NeedDir(child), IxWalkOf(here, table, dl - 1)) end
+                else let
+                  val () = trunc := 1 val () = buf_free(child)
+                in advance(IxFramesCons(dl, parent, more, e - 1, st, rest), table, ixf, ixp, trunc) end
+              end
+            | KindFile() =>
+              if ends(nm, ".md") then let val () = buf_free(nm) in case+ st of
+                | ~AnswersCons(a, st2) => let
+                    val @(stamp, child) = answer_stamp_at(a)
+                    val sz = stamp_size(stamp) val mt = stamp_mtime(stamp)
+                    val () = (case+ stamp of ~Some_vt(_) => () | ~None_vt() => ())
+                    var tb = table
+                    var path = child
+                    val _ = register_file(ixf, ixp, tb, path, sz, mt)
+                    val () = buf_free(path)
+                  in advance(IxFramesCons(dl, parent, more, e - 1, st2, rest), tb, ixf, ixp, trunc) end
+                | ~AnswersNil() => let
+                    (* every visited note was asked for: a missing answer is a fault, logged *)
+                    val () = println!("event=ix_walk status=rejected reason=missing_stamp fallback=note_skipped")
+                  in advance(IxFramesCons(dl, parent, more, e - 1, AnswersNil(), rest), table, ixf, ixp, trunc) end end
+              else let val () = buf_free(nm)
+                in advance(IxFramesCons(dl, parent, more, e - 1, st, rest), table, ixf, ixp, trunc) end)
+        end)
+
+implement ix_walk_start(vault, ixf, ixp) = let
+  val table = table_make(ixf, ixp)
+in IxWalkDir(NeedDir(need_path_of(vault)), IxWalkOf(IxFramesNil(), table, MAX_INDEX_DEPTH)) end
+
+(* A listing arrives: its notes are asked for their stamps (nothing to ask: the walk goes on);
+   a directory that cannot be opened is skipped. *)
+implement ix_walk_resume(w, a, ixf, ixp, trunc) = let
+  val+ ~IxWalkOf(fs, table, dl) = w
+  val @(r, path) = answer_dir_at(a)
+in
+  case+ r of
+  | ~DirListed(xs) => let
+      val stamps = note_stamps(xs, MAX_INDEX_FILES + 1, path, NeedsNil())
+    in case+ stamps of
+      | ~NeedsNil() => advance(IxFramesCons(dl, path, xs, MAX_INDEX_FILES + 1, AnswersNil(), fs), table, ixf, ixp, trunc)
+      | NeedsCons(_, _) => IxWalkStamps(stamps, IxWalkOf(IxFramesCons(dl, path, xs, MAX_INDEX_FILES + 1, AnswersNil(), fs), table, 0))
     end
-  end
-
-implement ix_walk_vault(vault, ixf, ixp, trunc) = let
-  val ps = buffer_c_string(vault)
-  val dp = dir_open(ps)
-in
-  if dp != 0 then let
-    var table = table_make(ixf, ixp)
-    val () = walk_dir_with_fuel(MAX_INDEX_DEPTH, MAX_INDEX_FILES + 1, dp, vault, ixf, ixp, table, trunc)
-    val () = buf_free(table)
-    val () = dir_close(dp)
-  in
-  end else ()
+  | ~DirMissing() => let val () = buf_free(path) in advance(fs, table, ixf, ixp, trunc) end
 end
 
-implement ix_index_file(path, fid, ixs, ixp, ixb) = let
-  var doc: Doc = doc_open()
-  val ok = doc_load(doc, path)
-  val dd = doc
-in
-  if ok then let
-    val sfirst = ix_sym_count(ixs)
-    val () = ix_extract_doc(dd, fid, ixs, ixp, ixb)
-    val scnt = isub(ix_sym_count(ixs), sfirst)
-    val () = doc_free(dd)
-  in
-  end else doc_free(dd)
+(* The stamps of the top frame's notes arrive: the walk goes on through that directory. *)
+implement ix_walk_stamped(w, a, ixf, ixp, trunc) = let
+  val+ ~IxWalkOf(fs, table, dl) = w
+in case+ fs of
+  | ~IxFramesCons(d, parent, xs, e, st, rest) => let
+      val () = answers_free(st)
+    in advance(IxFramesCons(d, parent, xs, e, a, rest), table, ixf, ixp, trunc) end
+  | ~IxFramesNil() => let val () = answers_free(a) val () = buf_free(table) in IxWalkDone() end
 end
-
-

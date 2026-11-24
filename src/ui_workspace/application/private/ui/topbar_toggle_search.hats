@@ -2,7 +2,7 @@ fun topbar_toggle_search(pf: !Ingress | s: &App_record >> _): void = let
   val () = s.side := (if is_side_search(s.side) then SideNone else SideSearch)
   val () = s.qfocus := toggle_of(is_side_search(s.side))
   val () = if is_side_search(s.side) then s.scope := 0 else ()
-  val () = if is_side_search(s.side) then search_job_begin(s) else search_job_clear(s)
+  val () = if is_side_search(s.side) then search_job_begin(pf | s) else search_job_clear(s)
 in
   save_app_session(pf | s)
 end

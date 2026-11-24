@@ -90,21 +90,23 @@ implement need_free(n) = case+ n of
   | ~NeedPause(_) => ()
   | ~NeedResolve(v, r) => (buf_free(v); buf_free(r))
   | ~NeedMedia(v, _, r) => (buf_free(v); buf_free(r))
+  | ~NeedSourceFile(p, _, _) => buf_free(p)
 
 implement answer_free(a) = case+ a of
   | ~AnswerNote(r) => note_read_free(r)
   | ~AnswerFile(r) => file_read_free(r)
   | ~AnswerHead(r) => file_read_free(r)
   | ~AnswerStat(r) => stat_read_free(r)
-  | ~AnswerStamp(s) => (case+ s of ~Some_vt(_) => () | ~None_vt() => ())
-  | ~AnswerSourceStamp(_) => ()
+  | ~AnswerStamp(s, p) => let val () = buf_free(p) in case+ s of ~Some_vt(_) => () | ~None_vt() => () end
+  | ~AnswerSourceStamp(_, p) => buf_free(p)
   | ~AnswerNoteState(_) => ()
-  | ~AnswerDir(r) => dir_read_free(r)
+  | ~AnswerDir(r, p) => (buf_free(p); dir_read_free(r))
   | ~AnswerWrite(_) => ()
   | ~AnswerOp(_) => ()
   | ~AnswerPause() => ()
   | ~AnswerResolve(b) => buf_free(b)
   | ~AnswerMedia(m) => (case+ m of ~Some_vt(b) => buf_free(b) | ~None_vt() => ())
+  | ~AnswerSourceFile(r, p) => (buf_free(p); file_read_free(r))
 
 implement need_path(s) = let
   var b = buf_make(iadd(c_strlen(s), 1))
@@ -146,10 +148,10 @@ implement answer_note(a) = case+ a of ~AnswerNote(r) => r
 implement answer_file(a) = case+ a of ~AnswerFile(r) => r
 implement answer_head(a) = case+ a of ~AnswerHead(r) => r
 implement answer_stat(a) = case+ a of ~AnswerStat(r) => r
-implement answer_stamp(a) = case+ a of ~AnswerStamp(r) => r
-implement answer_source_stamp(a) = case+ a of ~AnswerSourceStamp(r) => r
+implement answer_stamp(a) = case+ a of ~AnswerStamp(r, p) => let val () = buf_free(p) in r end
+implement answer_source_stamp(a) = case+ a of ~AnswerSourceStamp(r, p) => let val () = buf_free(p) in r end
 implement answer_note_state(a) = case+ a of ~AnswerNoteState(r) => r
-implement answer_dir(a) = case+ a of ~AnswerDir(r) => r
+implement answer_dir(a) = case+ a of ~AnswerDir(r, p) => let val () = buf_free(p) in r end
 implement answer_written(a) = case+ a of ~AnswerWrite(ok) => ok
 implement answer_done(a) = case+ a of ~AnswerOp(ok) => ok
 implement answer_paused(a) = case+ a of ~AnswerPause() => ()
@@ -164,3 +166,8 @@ in
     orelse (ieq(b0, 255) andalso ieq(b1, 216) andalso ieq(b2, 255))
     orelse (ieq(b0, 66) andalso ieq(b1, 77)))
 end
+implement answer_source_file(a) = case+ a of ~AnswerSourceFile(r, p) => let val () = buf_free(p) in r end
+implement answer_stamp_at(a) = case+ a of ~AnswerStamp(r, p) => @(r, p)
+implement answer_source_stamp_at(a) = case+ a of ~AnswerSourceStamp(r, p) => @(r, p)
+implement answer_dir_at(a) = case+ a of ~AnswerDir(r, p) => @(r, p)
+implement answer_source_file_at(a) = case+ a of ~AnswerSourceFile(r, p) => @(r, p)

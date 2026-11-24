@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "effect/need.sats"
 staload "search/literal/literal_work.sats"
 macdef SEARCH_CASE_MAGIC = 0x53434D50
 macdef SEARCH_CASE_VERSION = 1
@@ -21,7 +22,11 @@ macdef LITERAL_MATCH_LIMIT = 4096
    KMP failure words (4*m bytes inside f): all bounds are checked once when the
    pattern is built. *)
 datavtype LiteralPattern = {q,m,f:nat | m <= q; 4*m <= f} LiteralPattern of (LiteralTable,BufN(q),int(m),BufN(f))
-fun literal_pattern_open(query: !Buf,case_map_path: string): Option_vt(LiteralPattern)
+(* A pattern is compiled from the query and the case map the shell read: the request for
+   the map (at most SEARCH_CASE_LIMIT_BYTES), none for a query above LITERAL_QUERY_LIMIT_BYTES
+   (no pattern). A map that is missing, too large or not a case map gives no pattern. *)
+fun literal_pattern_need(query: !Buf,case_map_path: string): Option_vt(Need(nk_file))
+fun literal_pattern_from(query: !Buf,map: Answer(nk_file)): Option_vt(LiteralPattern)
 fun literal_pattern_free(pattern: LiteralPattern): void
 fun literal_pattern_release(pattern: Option_vt(LiteralPattern)): void
 (* Clears ranges. Returns the match count (0..4096, the LITERAL_MATCH_LIMIT), or

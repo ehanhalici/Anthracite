@@ -360,7 +360,7 @@ end
 implement app_selftest(pf | r, root) = let
   var d1 = buf_make(32)
   val () = buffer_append_string(d1, root)
-  val search_ok = if ieq(selftest_search(pf | d1),1) andalso ieq(ix_selftest(root),1)
+  val search_ok = if ieq(selftest_search(pf | d1),1) andalso ieq(app_ix_selftest(pf | root),1)
     andalso ieq(selftest_search_ui(pf | r,root),1) then 1 else 0
   val @(flow_ok, ih, doc, cache, vault, scratch) = selftest_flow(pf | r, root)
   val lp_ok = selftest_live_preview_heading(pf | r)

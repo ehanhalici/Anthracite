@@ -20,6 +20,8 @@ assume WorkerIngress = unit_v
 implement ingress_open() = (unit_v() | ())
 primplement ingress_close(pf) = let prval unit_v() = pf in () end
 
+implement ingress_worker_open() = (unit_v() | ())
+primplement ingress_worker_close(w) = let prval unit_v() = w in () end
 implement ingress_worker_grant(pf | ) = (unit_v() | ())
 primplement ingress_worker_return(pf, w) = let prval unit_v() = w in () end
 

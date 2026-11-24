@@ -102,6 +102,10 @@ fun file_stamp_same(a: FileStamp, b: FileStamp): bool
 typedef SourceStamp = @{exists=bool,seconds=lint,nanoseconds=int,length=lint,device=ullint,inode=ullint,shadow=bool}
 fun source_stamp_same(a: SourceStamp, b: SourceStamp): bool
 
+(* Which file a note's source is read from: the unsaved copy when it is not empty, else the
+   note (SourceAuto, the door looks); or the one a SourceStamp already named. *)
+datatype SourceWhich = SourceAuto | SourceShadow | SourceNote
+
 (* Whether a note is on disk, whether it has an unsaved copy (the virtual file exists), and,
    when the request asked to sniff, whether its first bytes are an image signature (PNG,
    JPEG, BMP: image_signature); image is false when not asked. *)
@@ -142,6 +146,7 @@ stadef nk_op = 9
 stadef nk_pause = 10
 stadef nk_resolve = 11
 stadef nk_media = 12
+stadef nk_srcfile = 13
 
 (* Every path in a request is an owned, terminated Buf (need_path / need_path_of). *)
 datavtype Need(int) =
@@ -166,21 +171,26 @@ datavtype Need(int) =
   | NeedResolve(nk_resolve) of (Buf, Buf)
   (* vault/sub + rel when that file exists (os/vault_path vault_media_file): vault, sub, rel. *)
   | NeedMedia(nk_media) of (Buf, string, Buf)
+  (* A note's source for search, raw (not checked as UTF-8): path, limit, which file. *)
+  | NeedSourceFile(nk_srcfile) of (Buf, int, SourceWhich)
 
 datavtype Answer(int) =
   | AnswerNote(nk_note) of (NoteRead)
   | AnswerFile(nk_file) of (FileRead)
   | AnswerHead(nk_head) of (FileRead)
   | AnswerStat(nk_stat) of (StatRead)
-  | AnswerStamp(nk_stamp) of (Option_vt(FileStamp))
-  | AnswerSourceStamp(nk_source) of (SourceStamp)
+  (* A stamp, a listing and a source hand the request's path back with the answer, so a walk
+     that goes on with that path does not copy it. *)
+  | AnswerStamp(nk_stamp) of (Option_vt(FileStamp), Buf)
+  | AnswerSourceStamp(nk_source) of (SourceStamp, Buf)
   | AnswerNoteState(nk_state) of (NoteState)
-  | AnswerDir(nk_dir) of (DirRead)
+  | AnswerDir(nk_dir) of (DirRead, Buf)
   | AnswerWrite(nk_write) of (bool)
   | AnswerOp(nk_op) of (bool)
   | AnswerPause(nk_pause) of ()
   | AnswerResolve(nk_resolve) of (Buf)
   | AnswerMedia(nk_media) of (Option_vt(Buf))
+  | AnswerSourceFile(nk_srcfile) of (FileRead, Buf)
 
 (* The payload of an answer of each kind. *)
 fun answer_note(a: Answer(nk_note)): NoteRead
@@ -196,6 +206,12 @@ fun answer_done(a: Answer(nk_op)): bool
 fun answer_paused(a: Answer(nk_pause)): void
 fun answer_resolved(a: Answer(nk_resolve)): Buf
 fun answer_media(a: Answer(nk_media)): Option_vt(Buf)
+fun answer_source_file(a: Answer(nk_srcfile)): FileRead
+(* The same with the request's path handed back. *)
+fun answer_stamp_at(a: Answer(nk_stamp)): @(Option_vt(FileStamp), Buf)
+fun answer_source_stamp_at(a: Answer(nk_source)): @(SourceStamp, Buf)
+fun answer_dir_at(a: Answer(nk_dir)): @(DirRead, Buf)
+fun answer_source_file_at(a: Answer(nk_srcfile)): @(FileRead, Buf)
 
 fun need_free{k:nat}(n: Need(k)): void
 fun answer_free{k:nat}(a: Answer(k)): void

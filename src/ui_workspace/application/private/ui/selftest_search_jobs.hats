@@ -32,12 +32,12 @@ fun selftest_search_drain{n:nat} .<n>. (pf: !Ingress | left: int(n),s: &App_reco
 fun selftest_search_query(pf: !Ingress | s: &App_record >> _,scope: int,text: string): bool = let
   val ()=s.qfocus := On
   val ()=s.scope := scope val ()=s.side := SideSearch val ()=buffer_clear(s.query)
-  val ()=buffer_append_string(s.query,text) val ()=search_job_begin(s)
+  val ()=buffer_append_string(s.query,text) val ()=search_job_begin(pf | s)
 in selftest_search_drain(pf | 100,s) end
 fun selftest_search_raw(pf: !Ingress | s: &App_record >> _): bool = let
   val ()=performance_enable(1) val ()=performance_reset()
   val finished=selftest_search_query(pf | s,SEARCH_SCOPE_DOCUMENT,"nEeDlE") val rows=s.hn
-  val generation=s.search_cursor val ()=search_query_edit(s,EditNone)
+  val generation=s.search_cursor val ()=search_query_edit(pf | s,EditNone)
   val stable=ieq(generation,s.search_cursor) andalso ieq(rows,s.hn)
   val raw=performance_value(PERF_DOCUMENT_LOADS)=0ULL andalso performance_value(PERF_AST_PARSES)=0ULL
   val ()=performance_enable(0)

@@ -4,8 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
-staload "os/fs.sats"
-staload "data_text/source/text_source.sats"
+staload "effect/need.sats"
 staload "search/literal/literal_search.sats"
 staload "search/literal/literal_work.sats"
 (* The query holds m bytes inside its capacity q and the failure table 4*m
@@ -39,9 +38,12 @@ fun pattern(table: LiteralTable,source: !Buf): LiteralPattern = let
   val ()=fold_query(table,source,query,starts,ends)
   val ()=buf_free(starts) val ()=buf_free(ends)
 in pattern_open(table,buf_index_open(query)) end
-implement literal_pattern_open(query,path) =
-  if igt(buf_len(query),LITERAL_QUERY_LIMIT_BYTES) orelse igt(fs_size(path),SEARCH_CASE_LIMIT_BYTES) then None_vt() else case+ text_file_read(path) of
-  | ~TextFileError(code) => None_vt() | ~TextFile(raw) => (case+ literal_case_open(raw) of
+implement literal_pattern_need(query,path) =
+  if igt(buf_len(query),LITERAL_QUERY_LIMIT_BYTES) then None_vt() else Some_vt(NeedFile(need_path(path),SEARCH_CASE_LIMIT_BYTES))
+implement literal_pattern_from(query,map) =
+  case+ answer_file(map) of
+  | ~FileMissing() => None_vt() | ~FileRejected(e) => None_vt()
+  | ~FileBytes(raw) => (case+ literal_case_open(raw) of
     | ~None_vt() => None_vt() | ~Some_vt(table) => Some_vt(pattern(table,query)))
 implement literal_pattern_free(p) = let val+ ~LiteralPattern(table,query,m,failure)=p
   val+ ~LiteralTable(tb,e)=table

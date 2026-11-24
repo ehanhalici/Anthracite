@@ -30,11 +30,11 @@ fun handle_tab_nav_cmd(pf: !Ingress | s: &App_record >> _, cmd: Cmd, ts_inter: !
   else if is_cmd(cmd, CMD_PREV_TAB) then tab_cycle_prev(pf | s, ts_inter)
   else ()
 
-fun run_query_refresh(s: &App_record >> _): void = search_job_begin(s)
+fun run_query_refresh(pf: !Ingress | s: &App_record >> _): void = search_job_begin(pf | s)
 
-fun search_query_edit(s: &App_record >> _, qr: EditResult): void = let
+fun search_query_edit(pf: !Ingress | s: &App_record >> _, qr: EditResult): void = let
   val changed = is_on(s.qfocus) andalso is_edit_changed(qr)
-  val () = if changed then run_query_refresh(s) else ()
+  val () = if changed then run_query_refresh(pf | s) else ()
   val () = if is_on(s.qfocus) andalso is_edit_cancel(qr) then s.qfocus := Off else ()
 in
 end
@@ -109,7 +109,7 @@ fun key_editor_step{n:nat}(pf: !Ingress | s: &App_record >> _, p: !Plat, f: !Fon
   val act = is_prompt_none(s.prompt) andalso is_off(s.qfocus)
   val pr = if not(is_prompt_none(s.prompt)) then edit_line(s.promptb, k, text) else EditNone
   val qr = if is_on(s.qfocus) andalso is_prompt_none(s.prompt) then edit_line(s.query, k, text) else EditNone
-  val () = search_query_edit(s, qr)
+  val () = search_query_edit(pf | s, qr)
   val hit_go = is_on(s.qfocus) andalso is_edit_submit(qr) andalso igt(s.hn, 0)
   val () = if hit_go then search_hit_focus(pf | s) else ()
   val () = handle_prompt_submission(pf | s, pr)

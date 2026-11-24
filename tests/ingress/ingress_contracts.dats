@@ -600,12 +600,12 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
     | ~AnswerHead(r) => (case+ r of
       | ~FileBytes(b) => let val ok = same_text(b, "bi") val () = buf_free(b) in test_miss(ok) end
       | ~FileMissing() => 1 | ~FileRejected(e) => 1)): Nat
-  val stamp1 = (case+ ingress_answer(pf | NeedStamp(need_path_of(path))) of ~AnswerStamp(s) => s): Option_vt(FileStamp)
+  val stamp1 = answer_stamp(ingress_answer(pf | NeedStamp(need_path_of(path))))
   val shadow = (case+ ingress_answer(pf | NeedWrite(WriteNoteShadow(), need_path_of(path), bytes_of("iki\n"))) of
     | ~AnswerWrite(ok) => test_miss(ok)): Nat
   val state1 = (case+ ingress_answer(pf | NeedNoteState(need_path_of(path), false)) of ~AnswerNoteState(s) => s): NoteState
   val shadowed = test_miss(state1.exists andalso state1.shadow)
-  val src1 = (case+ ingress_answer(pf | NeedSourceStamp(need_path_of(path))) of ~AnswerSourceStamp(s) => s): SourceStamp
+  val src1 = answer_source_stamp(ingress_answer(pf | NeedSourceStamp(need_path_of(path))))
   val note = (case+ ingress_answer(pf | NeedNote(need_path_of(path))) of
     | ~AnswerNote(r) => (case+ r of
       | ~NoteRead(t) => let val+ ~NoteText(b) = t val ok = same_text(b, "iki\n") val () = buf_free(b) in test_miss(ok) end
@@ -614,17 +614,16 @@ fun need_cases(pf: !Ingress | dir: string): Nat = let
     | ~AnswerWrite(ok) => test_miss(ok)): Nat
   val state2 = (case+ ingress_answer(pf | NeedNoteState(need_path_of(path), false)) of ~AnswerNoteState(s) => s): NoteState
   val unshadowed = test_miss(state2.exists andalso not(state2.shadow) andalso src1.shadow)
-  val stamp2 = (case+ ingress_answer(pf | NeedStamp(need_path_of(path))) of ~AnswerStamp(s) => s): Option_vt(FileStamp)
+  val stamp2 = answer_stamp(ingress_answer(pf | NeedStamp(need_path_of(path))))
   val changed = (case+ stamp1 of
     | ~Some_vt(a) => (case+ stamp2 of ~Some_vt(b) => test_miss(not(file_stamp_same(a, b))) | ~None_vt() => 1)
     | ~None_vt() => (case+ stamp2 of ~Some_vt(b) => 1 | ~None_vt() => 1)): Nat
   val sub = path_in(dir, "istek-alt")
   val made = (case+ ingress_answer(pf | NeedOp(FsMkdir(need_path_of(sub)))) of ~AnswerOp(ok) => test_miss(ok)): Nat
-  val listed = (case+ ingress_answer(pf | NeedDir(need_path(dir))) of
-    | ~AnswerDir(r) => (case+ r of
+  val listed = (case+ answer_dir(ingress_answer(pf | NeedDir(need_path(dir)))) of
       | ~DirListed(xs) => let val @(files, subs) = dir_count(xs, 0, 0) val () = dir_list_free(xs)
         in test_miss(igt(files, 0) andalso igt(subs, 0)) end
-      | ~DirMissing() => 1)): Nat
+      | ~DirMissing() => 1): Nat
   (* a batch: two stats answered in order *)
   val batch = NeedsCons(NeedStat(need_path_of(sub)), NeedsCons(NeedStat(need_path_of(path)), NeedsNil()))
   val ordered = (case+ ingress_answer_all(pf | batch) of

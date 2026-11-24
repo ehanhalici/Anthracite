@@ -126,7 +126,7 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS020 | Açık `.sats` yüzünde belgesi `~1` diyen ama dönüş tipi aralıksız `int` olan fonksiyon (ratchet, hedef 0): aralık tipte yazılır (`[r:int \| r >= ~1 …]`) ya da `Option`/datatype döner |
 | ATS021 | Gerekçesiz `imax(0, …)` kırpması (dosya bazlı ratchet, `src/` hedefi 0): değer indeksli taşınır, gizli değişmezse `airlock_int` + test ile görünür ret olur; meşru geometri/pencere sınırıysa aynı ya da önceki satırda `(* clamp: neden *)` gerekçesi taşır |
 | ATS022 | Açık `.sats` yüzünde çıplak `int` dönen fonksiyon (dosya bazlı ratchet, yalnızca azalır): sayı/ofset `[n:nat] int(n)`, nöbetçi aralık tipi; doğası gereği işaretli ya da okumada kanıtlanamayan değer `src/foundation/int_kinds.sats` adlarından birini (`ScreenX`, `ScreenY`, `PixelDelta`, `FontUnitDelta`, `ByteOffset`, `StoredWord`) döner. `= "mac#…"`/`"ext#…"` C sınırı sayılmaz |
-| ATS023 | `ingress_open` (dış dünya yetkisi) yalnızca `src/main.dats` içinde ve tam bir kez açılır; testler kendi düzeneklerini kurduğu için muaftır |
+| ATS023 | `ingress_open` (dış dünya yetkisi) yalnızca `src/main.dats` içinde ve tam bir kez açılır; bir worker iş parçacığının kendi yetkisi `ingress_worker_open` yalnızca iş parçacığının girişinde (`src/ui_workspace/workers/worker_context.dats`) bir kez açılır; testler kendi düzeneklerini kurduğu için muaftır |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
 
@@ -181,8 +181,14 @@ bekleyen bir devam yalnız `NeedNote`'un yanıtını alabilir (tip denetimi zorl
 - Toplu istek: aynı türden istekler `Needs(k, n)` olarak birlikte istenir,
   yanıtlar `Answers(k, n)` aynı sırayla döner (`ingress_answer_all`); çekirdek istek
   başına değil toplu iş başına bir kez yeniden girer (O(n²) yeniden giriş yok).
-- Worker: işin kabuğu (`ui_workspace/workers`) iş için verilen `WorkerIngress` ile
-  aynı yorumlayıcıyı kullanır (`ingress_worker_answer`).
+- Worker: her worker iş parçacığı kendi `WorkerIngress` yetkisini girişinde bir kez
+  açar (`ingress_worker_open`, yalnız `ui_workspace/workers/worker_context.dats`,
+  ATS023) ve `WorkerContext` içinde tutar; işin kabuğu (`worker_jobs.dats`) çekirdek
+  işin isteklerini aynı yorumlayıcıyla yanıtlar (`ingress_worker_answer`). Arama işi
+  dosya dosya ilerler (`SearchRun(r)`, r kalan dosya): kaynak damgası
+  (`NeedSourceStamp`) → worker önbelleği ya da kaynak (`NeedSourceFile`) → eşleme.
+  Damga, dizin ve kaynak yanıtları isteğin yolunu geri verir (`answer_*_at`): yürüyüş
+  yolu kopyalamaz (ayırma bütçesi korunur).
 - Yorumlayıcı (`src/ingress/ingress_need.dats`) her isteği çekirdeğin eskiden yaptığı
   gibi yapar (aynı sistem çağrıları, aynı `DOC save_ok` logları): okumanın isteğe
   taşınması davranış değiştirmez.

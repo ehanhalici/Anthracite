@@ -41,6 +41,11 @@ class Rules(unittest.TestCase):
         self.assertIn("ATS023", one(twice, "ATS023", path=main))
         self.assertIn("ATS023", one("implement main0() = ()\n", "ATS023", path=main))
         self.assertEqual(one("val (pf | ()) = ingress_open()\n", "ATS023", path="tests/x/t.dats"), [])
+        entry = "src/ui_workspace/workers/worker_context.dats"
+        self.assertIn("ATS023", one("val (w | ()) = ingress_worker_open()\n", "ATS023"))
+        self.assertEqual(one("val (w | ()) = ingress_worker_open()\n", "ATS023", path=entry), [])
+        twice_w = "val (a | ()) = ingress_worker_open()\nval (b | ()) = ingress_worker_open()\n"
+        self.assertIn("ATS023", one(twice_w, "ATS023", path=entry))
 
     def test_unsafe(self):
         self.assertIn("ATS001", one('staload UN = "prelude/SATS/unsafe.sats"\n'))

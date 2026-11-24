@@ -39,17 +39,51 @@ vtypedef SearchResult = [n,r:nat] SearchResultOf(n,r)
 fun search_result_park(chunk: int,result: SearchResult): void = "mac#anth_k_park_box"
 fun search_result_unpark(chunk: int): SearchResult = "mac#anth_k_unpark_box"
 
-(* Worker side: the worker keeps one compiled pattern, keyed by its query. *)
-fun search_job_pattern(slot: Option_vt(LiteralPattern),key: &Buf >> _,job: !SearchJob): Option_vt(LiteralPattern)
-fun search_job_run{b:bool}(slot: !option_vt(LiteralPattern,b),cache: &FileCache >> _,job: SearchJob): SearchResult
+(* Worker side: the worker keeps one compiled pattern, keyed by its query. A job with a new
+   query asks for the case map (search_job_pattern_need; none when the key is the job's
+   query, or the query is too long), then compiles it (search_job_pattern). *)
+datavtype PatternUpdate = PatternKeep of () | PatternNew of (Option_vt(Need(nk_file)))
+datavtype PatternMap = MapKeep of () | MapNew of (Option_vt(Answer(nk_file)))
+fun search_job_pattern_need(key: !Buf,job: !SearchJob): PatternUpdate
+fun search_job_pattern(slot: Option_vt(LiteralPattern),key: &Buf >> _,job: !SearchJob,map: PatternMap): Option_vt(LiteralPattern)
+
+(* A job runs file by file and reads nothing itself: each file's source stamp is asked
+   (NeedSourceStamp), the worker's cache answers it or the source is asked (NeedSourceFile),
+   and the file is matched. The worker shell (ui_workspace/workers) fulfils the requests under
+   its thread's capability. The index of SearchRun(r) is the files left. *)
+datavtype SearchRun(int) =
+  | {n,c,cd,i:nat | 12*n <= c; 20*n <= cd; i <= n}
+    SearchRunOf(n-i) of (SearchStamp,Buf,Buf,Buf,BufN(c),int(n),int(i),Buf,Buf,Buf,BufN(cd),int)
+datavtype SearchNext(int) =
+  | {r:nat} SearchNextDone(r) of (SearchResult)
+  | {r:pos} SearchNextFile(r) of (Need(nk_source),SearchRun(r))
+datavtype SearchFile(int) =
+  | {r:pos} SearchFileDone(r) of (SearchRun(r-1))
+  | {r:pos} SearchFileRead(r) of (Need(nk_srcfile),SourceStamp,SearchRun(r))
+fun search_job_start(job: SearchJob): [r:nat] SearchRun(r)
+(* Without a pattern every file is recorded as not searched (no request). *)
+fun search_job_next{b:bool}{r:nat}(slot: !option_vt(LiteralPattern,b),run: SearchRun(r)): SearchNext(r)
+fun search_job_stamped{b:bool}{r:pos}(slot: !option_vt(LiteralPattern,b),cache: &FileCache >> _,run: SearchRun(r),a: Answer(nk_source)): SearchFile(r)
+fun search_job_read{b:bool}{r:pos}(slot: !option_vt(LiteralPattern,b),cache: &FileCache >> _,run: SearchRun(r),stamp: SourceStamp,a: Answer(nk_srcfile)): SearchRun(r-1)
 
 (* Main side. files: files merged this step; matched: of those, files with
    matches; truncated: some file was cut short; done: search finished. *)
 typedef SearchMerged = @{files=int,matched=int,truncated=bool,done=bool}
 fun search_parallel_available(): bool
 fun search_parallel_begin(files: !IxFiles): void
+(* One step merges the chunks that arrived, in catalog order. A file a worker could not
+   search (it had no pattern) is searched here, from its source: the merge then stops with
+   the request for it (SearchStepRead) and resumes from the answer (search_parallel_resume). *)
+datavtype SearchMergeCursor = {n,r,i:nat | i < n} SearchMergeCursorOf of (SearchResultOf(n,r),int(i),int,SearchMerged)
+datavtype SearchStep =
+  | SearchStepDone of (SearchMerged)
+  (* the request, where the merge stopped, and whether the step's chunks were planned *)
+  | SearchStepRead of (Need(nk_srcfile),SearchMergeCursor,bool)
 fun search_parallel_step(files: !IxFiles,paths: !Buf,query: !Buf,case_map: !Buf,tabs: !Tabs,pattern: !LiteralPattern,
-  hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchMerged
+  hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchStep
+fun search_merge_cursor_free(cursor: SearchMergeCursor): void
+fun search_parallel_resume(cursor: SearchMergeCursor,a: Answer(nk_srcfile),planned: bool,files: !IxFiles,paths: !Buf,tabs: !Tabs,pattern: !LiteralPattern,
+  hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): SearchStep
 (* Drops parked results and ends the run; stale in-flight results are
    discarded when they arrive (generation mismatch). *)
 fun search_parallel_cancel(): void
