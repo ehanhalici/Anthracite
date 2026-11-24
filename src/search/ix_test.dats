@@ -95,8 +95,8 @@ end
 (* 1 collapsed, 0 open, ~1 when the node i is not in the document. *)
 fun collapsed_state{n,t:nat}(d: !DocOf(n, t), i: int): int =
   case+ node_ix(doc_node_count(d), i) of
-  | ~None_vt() => ~1
-  | ~Some_vt(k) => if is_on(doc_node_collapsed_at(d, k)) then 1 else 0
+  | @{found=false, at=_} => ~1
+  | @{found=true, at=k} => if is_on(doc_node_collapsed_at(d, k)) then 1 else 0
 
 fun test_doc_find_and_reveal(): bool = let
   var doc: Doc = doc_open()

@@ -11,8 +11,8 @@ fun inline_link_node{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (count: int(nD1),d
     val inside=ile(doc_node_start_at(doc,index),offset) andalso ilt(offset,doc_node_end_at(doc,index))
     val link=is_kind(kind,KWiki) orelse is_kind(kind,KLink)
     val smaller=(case+ node_ix(count,best) of
-      | ~None_vt() => true
-      | ~Some_vt(b) => ile(isub(doc_node_end_at(doc,index),doc_node_start_at(doc,index)),isub(doc_node_end_at(doc,b),doc_node_start_at(doc,b))))
+      | @{found=false, at=_} => true
+      | @{found=true, at=b} => ile(isub(doc_node_end_at(doc,index),doc_node_start_at(doc,index)),isub(doc_node_end_at(doc,b),doc_node_start_at(doc,b))))
     val next=if inside andalso link andalso smaller then index else best
   in inline_link_node(count,doc,offset,index+1,next) end
 fun link_hit_none(): EmbedLinkHit = @{child=the_null_ptr,version=0,node= ~1,source=embedded_source_absent()}
@@ -30,12 +30,12 @@ fun embed_link_hit{nD1,tD1:nat}{n:nat} .<n,1>. (fuel: int(n),f: !Font,r: !Rend,d
     val node=if inside then (case+ node_covering(doc,y,box.y,scroll) of ~Some_vt(x) => x | ~None_vt() => ~1) else ~1
     val count=doc_node_count(doc)
   in if not(inside) then link_hit_none() else (case+ node_ix(count,node) of
-    | ~Some_vt(nx) => if is_kind(doc_node_kind_at(doc,nx),KEmbed) then
+    | @{found=true, at=nx} => if is_kind(doc_node_kind_at(doc,nx),KEmbed) then
         embed_link_descend(fuel,f,r,doc,path,nx,box,x,y,scroll,vault,cache,scratch)
       else let
         val offset=visual_click_source(f,doc,x,y,editor_colx(f,r,box.x,box.width),box.y,scroll,box.lh,scratch)
       in link_hit_record(doc,path,inline_link_node(count,doc,offset,0,~1),cache) end
-    | ~None_vt() => let
+    | @{found=false, at=_} => let
         val offset=visual_click_source(f,doc,x,y,editor_colx(f,r,box.x,box.width),box.y,scroll,box.lh,scratch)
       in link_hit_record(doc,path,inline_link_node(count,doc,offset,0,~1),cache) end) end
 and embed_link_descend{nD1,tD1:nat}{n:pos}{nx:nat | nx < nD1} .<n,0>. (fuel: int(n),f: !Font,r: !Rend,parent: !DocOf(nD1, tD1),parent_path: !Buf,node: int(nx),

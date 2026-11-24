@@ -15,6 +15,8 @@ import statistics
 import subprocess
 import sys
 
+TEST_DISPLAY = ":5.0"
+
 PHASES = ("font_glyph", "visual_prepare", "visual_paint", "doc_layout", "rend_flush")
 LINE = re.compile(r"name=(\w+) calls=([1-9]\d*) total_ns=(\d+)")
 
@@ -41,7 +43,8 @@ def main():
     runs = int(sys.argv[4]) if len(sys.argv) > 4 else 31
     rounds = int(sys.argv[5]) if len(sys.argv) > 5 else 2
     env = dict(os.environ)
-    env.setdefault("DISPLAY", ":5")
+    # Always the nested Xephyr test display, never the inherited one (the user's desktop is :0).
+    env["DISPLAY"] = TEST_DISPLAY
     for index in range(rounds):
         samples = ({}, {})
         for run in range(runs):

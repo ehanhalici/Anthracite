@@ -20,8 +20,8 @@ fun owners{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), in
     val line = imul(index, 2)
     val node = doc_line_node_foldable(d, line)
     val ok = (case+ node_ix(doc_node_count(d), node) of
-      | ~None_vt() => false
-      | ~Some_vt(k) => is_kind(doc_node_kind_at(d, k), KH1))
+      | @{found=false, at=_} => false
+      | @{found=true, at=k} => is_kind(doc_node_kind_at(d, k), KH1))
   in ok andalso owners(remaining-1, d, iadd(index, 1)) end else true
 
 fun fill_checked(count: int, text: &Buf >> Buf): void = let val n=airlock_int(count) in

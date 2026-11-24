@@ -223,8 +223,8 @@ fun find_wiki_run{n,t:nat}{k:nat | k <= n} .<n-k>. (doc: !DocOf(n, t), n: int(n)
 
 fun find_wiki{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): int =
   case+ node_ix(doc_node_count(doc), k) of
-  | ~None_vt() => ~1
-  | ~Some_vt(c) => find_wiki_run(doc, doc_node_count(doc), caret, c)
+  | @{found=false, at=_} => ~1
+  | @{found=true, at=c} => find_wiki_run(doc, doc_node_count(doc), caret, c)
 
 fun open_or(pf: !Ingress | rest: Tabs, owned: Buf, go: Toggle): Tabs =
   if is_on(go) then app_tabs_open(pf | rest, owned)
@@ -242,8 +242,8 @@ fun doc_seek_sub_at_run{nD1,tD1:nat} {k:nat} .<k>. (
   else if ige(dp, n) then false
   else (
     case+ text_ix(doc_text_len(d), dp) of
-    | ~None_vt() => false
-    | ~Some_vt(p) =>
+    | @{found=false, at=_} => false
+    | @{found=true, at=p} =>
         if buf_byte_is(a, ai, doc_byte_at(d, p)) then
           doc_seek_sub_at_run(left - 1, d, n, a, iadd(dp, 1), iadd(ai, 1))
         else false

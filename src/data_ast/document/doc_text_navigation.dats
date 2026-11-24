@@ -10,8 +10,8 @@ staload "data_text/utf8/utf8.sats"
 fun byte_at{n,t:nat}{o,l:nat | o < l; l <= t}(d: !DocOf(n, t), l: int(l), offset: int(o), relative: int): int =
   if ilt(relative,isub(l,offset)) then (
     case+ text_ix(l, iadd(offset,relative)) of
-    | ~Some_vt(p) => doc_byte_at(d, p)
-    | ~None_vt() => 0
+    | @{found=true, at=p} => doc_byte_at(d, p)
+    | @{found=false, at=_} => 0
   ) else 0
 fun next{n,t:nat}{o,l:nat | o < l; l <= t}(d: !DocOf(n, t),offset: int(o),l: int(l)): int = let
   val window: Utf8Window= @{available=imin(4,isub(l,offset)),first=doc_byte_at(d,offset),
@@ -25,15 +25,15 @@ fun advance{n,t:nat}{l:nat | l <= t}{left:nat} .<left>. (left: int(left),d: !Doc
   if ile(count,0) then start else if left = 0 then start
   else (
     case+ text_ix(l, start) of
-    | ~None_vt() => start
-    | ~Some_vt(p) => advance(left-1,d,l,next(d,p,l),isub(count,1))
+    | @{found=false, at=_} => start
+    | @{found=true, at=p} => advance(left-1,d,l,next(d,p,l),isub(count,1))
   )
 fun count{n,t:nat}{l:nat | l <= t}{left,c:nat} .<left>. (left: int(left),d: !DocOf(n, t),l: int(l),start: int,total: int(c)): [r:nat] int(r) =
   if left = 0 then total
   else (
     case+ text_ix(l, start) of
-    | ~None_vt() => total
-    | ~Some_vt(p) => count(left-1,d,l,next(d,p,l),total+1)
+    | @{found=false, at=_} => total
+    | @{found=true, at=p} => count(left-1,d,l,next(d,p,l),total+1)
   )
 (* The bytes left from start to the limit: a start past the limit leaves none, so
    the walk ends where it stands (advance) or counts nothing (count). *)

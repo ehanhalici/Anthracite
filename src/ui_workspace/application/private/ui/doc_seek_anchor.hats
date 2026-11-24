@@ -123,8 +123,8 @@ fun find_link_run{n,t:nat}{k:nat | k <= n} .<n-k>. (doc: !DocOf(n, t), n: int(n)
 
 fun find_link{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): int =
   case+ node_ix(doc_node_count(doc), k) of
-  | ~None_vt() => ~1
-  | ~Some_vt(c) => find_link_run(doc, doc_node_count(doc), caret, c)
+  | @{found=false, at=_} => ~1
+  | @{found=true, at=c} => find_link_run(doc, doc_node_count(doc), caret, c)
 
 fun open_url_if(pf: !Ingress | url: !Buf, go: bool): void =
   if go then ingress_open_url(pf | buffer_c_string(url)) else ()

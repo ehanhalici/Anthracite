@@ -9,26 +9,26 @@ fun k3(a: int, b: int, c: int): int = iadd(imul(a, 65536), iadd(imul(b, 256), c)
 (* The byte at p of [p, e), lowercased; 0 outside it. *)
 fun type_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, e: int): int =
   (case+ doc_byte_in(d, p, e) of
-   | ~Some_vt(b) => lower_byte(b)
-   | ~None_vt() => 0)
+   | @{found=true, at=b} => lower_byte(b)
+   | @{found=false, at=_} => 0)
 
 (* The type name of the callout node i, as the key of its first three letters; 0 without one. *)
 fun callout_key{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int): int = let
   val nn = doc_node_count(d)
 in
   case+ node_ix(nn, callout) of
-  | ~None_vt() => 0
-  | ~Some_vt(ci) => let
+  | @{found=false, at=_} => 0
+  | @{found=true, at=ci} => let
       val head = doc_find_child(d, ci, KCalloutHead)
     in
       case+ node_ix(nn, head) of
-      | ~None_vt() => 0
-      | ~Some_vt(hi) => let
+      | @{found=false, at=_} => 0
+      | @{found=true, at=hi} => let
           val info = doc_find_child(d, hi, KInfo)
         in
           case+ node_ix(nn, info) of
-          | ~None_vt() => 0
-          | ~Some_vt(ii) => let
+          | @{found=false, at=_} => 0
+          | @{found=true, at=ii} => let
               val st = doc_node_start_at(d, ii)
               val en = doc_node_end_at(d, ii)
             in
@@ -68,8 +68,8 @@ fun callout_tint{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int): uint = rgb_alp
 fun container_depth_at{nD1,tD1:nat}{k:nat} .<k>. (fuel: int(k), d: !DocOf(nD1, tD1), nn: int(nD1), i: int, acc: int): int =
   if fuel = 0 then acc
   else (case+ node_ix(nn, i) of
-    | ~None_vt() => acc
-    | ~Some_vt(ci) => let
+    | @{found=false, at=_} => acc
+    | @{found=true, at=ci} => let
         val k = doc_node_kind_at(d, ci)
         val up = (if is_kind(k, KQuote) orelse is_kind(k, KCallout) then iadd(acc, 1) else acc) : int
       in container_depth_at(fuel - 1, d, nn, doc_node_parent_at(d, ci), up) end)
@@ -87,7 +87,7 @@ fun title_color{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix),
       val nn = doc_node_count(d)
     in
       case+ node_ix(nn, head) of
-      | ~None_vt() => None_vt()
-      | ~Some_vt(hi) => Some_vt(callout_color(d, doc_node_parent_at(d, hi)))
+      | @{found=false, at=_} => None_vt()
+      | @{found=true, at=hi} => Some_vt(callout_color(d, doc_node_parent_at(d, hi)))
     end else None_vt()
   ) else None_vt()

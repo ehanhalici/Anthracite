@@ -74,8 +74,8 @@ fun deletions(f: !Font): Nat =
   +erased(f,"a\r\nb",2,SourceDelete(),1,3)+erased(f,"a\r\nb",2,SourceBackspace(),1,3)
 fun byte_at_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1),p: int,v: int): bool =
   case+ text_ix(doc_text_len(d),p) of
-  | ~None_vt() => false
-  | ~Some_vt(q) => ieq(doc_byte_at(d,q),v)
+  | @{found=false, at=_} => false
+  | @{found=true, at=q} => ieq(doc_byte_at(d,q),v)
 fun selection(f: !Font,a: int,c: int,e: SourceEdit): Nat = let
   val b=bytes("İŞZ") var d: Doc = doc_open() var scratch=buf_make(1) val ()=doc_insert_buf(d,b,7)
   val ()=doc_set_caret_move(d,a) val ()=doc_set_caret_extend(d,c) val ()=edit(f,d,e,scratch)

@@ -174,11 +174,11 @@ in buf_free(anchor) end
 fun indent_cols_m{k:nat} .<k>. (left: int(k), d: !Doc, p: int, e: int, col: int): int =
   if left = 0 then col
   else case+ doc_byte_in(d, p, e) of
-    | ~Some_vt(b) =>
+    | @{found=true, at=b} =>
         if ieq(b, CHAR_SPACE) then indent_cols_m(left - 1, d, iadd(p, 1), e, iadd(col, 1))
         else if ieq(b, CHAR_TAB) then indent_cols_m(left - 1, d, iadd(p, 1), e, imul(iadd(idiv(col, 4), 1), 4))
         else col
-    | ~None_vt() => col
+    | @{found=false, at=_} => col
 
 fun line_indent_columns{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
   val st = doc_node_start_at(d, i)

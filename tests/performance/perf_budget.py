@@ -38,7 +38,7 @@ DOCUMENT_BUDGETS = [
     ("first", "counter.gl_flush_calls", "max", 100),     # 91 today; atlas uploads flush
     # heap_allocs: every ATS allocation through the arena hooks (boxes, arrays, buffers), not only Buf;
     # shape_heap_allocs: the part made inside shaping calls. Region/monad work (2026-11-25) lowers these.
-    ("first", "counter.heap_allocs", "max", 715_000),          # 680,641 today (992,060 before the flat GlyphNodeRef)
+    ("first", "counter.heap_allocs", "max", 270_000),          # 256,940 today (992,060 before flat index results)
     ("first", "counter.shape_heap_allocs", "max", 90_000),     # 84,928 today, 41 shape calls (was 377,449)
     ("background", "counter.wrap_builds", "max", 0),     # no rebuild while draining
     ("background", "counter.layout_builds", "max", 0),   # incremental only
@@ -48,14 +48,14 @@ DOCUMENT_BUDGETS = [
     ("warm_idle", "counter.wrap_builds", "max", 0),
     ("warm_idle", "counter.layout_builds", "max", 0),
     ("warm_idle", "counter.alloc_calls", "max", 32),     # 12 today
-    ("warm_idle", "counter.heap_allocs", "max", 2_800),        # 2,575 today with no shaping (was 18,687)
+    ("warm_idle", "counter.heap_allocs", "max", 450),          # 425 today with no shaping (was 18,687)
     ("warm_idle", "counter.gl_flush_calls", "max", 32),  # 29 today; task boxes and strike lines are solid rects between text runs
     ("warm_scroll_wheel", "counter.wrap_builds", "max", 0),
     ("warm_scroll_wheel", "counter.layout_builds", "max", 0),
     ("warm_scroll_wheel", "counter.shape_calls", "median", 2),   # 1 today
     ("warm_scroll_wheel", "counter.shape_calls", "p95", 6),      # 4 today
     ("warm_scroll_wheel", "counter.alloc_calls", "p95", 250),    # 222 today with the shape-plan cache (was 465)
-    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 9_600),   # 9,039 today (was 51,108)
+    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 6_800),   # 6,434 today, 5,920 of it shaping (was 51,108)
 ]
 SEARCH_BUDGETS = [
     ("search", "counter.alloc_calls", "max", 1_200),     # 1,079 today for 50 notes

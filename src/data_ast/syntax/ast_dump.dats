@@ -131,17 +131,17 @@ fun dump_tree_left{n,t:nat}{k:nat}{i:nat | i < n} .<k>. (
       val fc = doc_node_first_child_at(d, i)
     in
       case+ node_ix(n, fc) of
-      | ~Some_vt(f) => let val () = dump_char(dst, 40) in dump_tree_left(left - 1, d, n, root, f, true, dst) end
-      | ~None_vt() => dump_tree_left(left - 1, d, n, root, i, false, dst)
+      | @{found=true, at=f} => let val () = dump_char(dst, 40) in dump_tree_left(left - 1, d, n, root, f, true, dst) end
+      | @{found=false, at=_} => dump_tree_left(left - 1, d, n, root, i, false, dst)
     end
   else if ieq(i, root) then ()
   else let val s = doc_node_next_sib_at(d, i) in
     case+ node_ix(n, s) of
-    | ~Some_vt(si) => let val () = dump_char(dst, 32) in dump_tree_left(left - 1, d, n, root, si, true, dst) end
-    | ~None_vt() => let val p = doc_node_parent_at(d, i) val () = dump_char(dst, 41) in
+    | @{found=true, at=si} => let val () = dump_char(dst, 32) in dump_tree_left(left - 1, d, n, root, si, true, dst) end
+    | @{found=false, at=_} => let val p = doc_node_parent_at(d, i) val () = dump_char(dst, 41) in
         case+ node_ix(n, p) of
-        | ~Some_vt(pi) => dump_tree_left(left - 1, d, n, root, pi, false, dst)
-        | ~None_vt() => ()
+        | @{found=true, at=pi} => dump_tree_left(left - 1, d, n, root, pi, false, dst)
+        | @{found=false, at=_} => ()
       end
   end
 

@@ -131,13 +131,13 @@ fun skip_space_tab{n,t,i,e:nat | i <= e; e <= t}(d: !DocOf(n, t), i: int(i), e: 
 (* Is the byte at i, inside the range [0, e), the byte ch / a space or tab? *)
 fun is_byte_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, ch: int): bool =
   case+ doc_byte_in(d, i, e) of
-  | ~Some_vt(b) => ieq(b, ch)
-  | ~None_vt() => false
+  | @{found=true, at=b} => ieq(b, ch)
+  | @{found=false, at=_} => false
 
 fun is_space_tab_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
   case+ doc_byte_in(d, i, e) of
-  | ~Some_vt(b) => is_space_or_tab(b)
-  | ~None_vt() => false
+  | @{found=true, at=b} => is_space_or_tab(b)
+  | @{found=false, at=_} => false
 
 fun parse_atx_heading{t,p,h,le:nat | p + h <= le; le <= t}(
   d: &DocText(t) >> DocText(t), stk: &Buf >> _, ls: int, le: int(le), p: int(p), hashes: int(h)

@@ -61,11 +61,11 @@ fun selftest_fold_flag{n,t:nat}(d: !DocOf(n, t), hi: int): int = let
   val nn = doc_node_count(d)
 in
   case+ node_ix(nn, hi) of
-  | ~None_vt() => 0
-  | ~Some_vt(a) => (
+  | @{found=false, at=_} => 0
+  | @{found=true, at=a} => (
       case+ node_ix(nn, iadd(hi, 1)) of
-      | ~None_vt() => 0
-      | ~Some_vt(b) =>
+      | @{found=false, at=_} => 0
+      | @{found=true, at=b} =>
           (if is_on(doc_node_collapsed_at(d, a)) andalso ieq(doc_node_height_at(d, b), 0) then 1 else 0)
     )
 end

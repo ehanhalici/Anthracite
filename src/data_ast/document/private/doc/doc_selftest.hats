@@ -56,8 +56,8 @@ fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: int): void = let
   val is_f = (if ige(ni, 0) then 1 else 0) : int
   val fend = (
     case+ node_ix(doc_node_count(d), ni) of
-    | ~Some_vt(k) => doc_node_fold_end_at(d, k)
-    | ~None_vt() => 0
+    | @{found=true, at=k} => doc_node_fold_end_at(d, k)
+    | @{found=false, at=_} => 0
   ) : int
 in
   println! ("L", line, ": st=", st, " step=", step, " fold=", is_f, " end=", fend)
@@ -75,8 +75,8 @@ fun dump_lines_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1
 
 fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: int): void =
   case+ node_ix(doc_node_count(d), line_node_foldable(d, line)) of
-  | ~None_vt() => ()
-  | ~Some_vt(ni) => let
+  | @{found=false, at=_} => ()
+  | @{found=true, at=ni} => let
       val () = println! ("--- TEST TOGGLE LINE ", line, " ---")
       val () = doc_toggle(d, ni)
       val _ = doc_layout(d, 18)
@@ -105,11 +105,11 @@ fun test_hierarchy{n,t:nat}(d: !DocOf(n, t)): void = let
   val nn = doc_node_count(d)
 in
   case+ node_ix(nn, line_node_foldable(d, 8)) of
-  | ~None_vt() => ()
-  | ~Some_vt(n8) => (
+  | @{found=false, at=_} => ()
+  | @{found=true, at=n8} => (
       case+ node_ix(nn, line_node_foldable(d, 10)) of
-      | ~None_vt() => ()
-      | ~Some_vt(n10) => let
+      | @{found=false, at=_} => ()
+      | @{found=true, at=n10} => let
           val () = println! ("=== TEST HIERARCHY (H1 and H2) ===")
           val () = doc_toggle(d, n10)
           val _ = doc_layout(d, 18)

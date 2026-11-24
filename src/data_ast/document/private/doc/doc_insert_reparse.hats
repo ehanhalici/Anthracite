@@ -66,14 +66,14 @@ end
    / None); a position inside is read through its proof p < t. *)
 fun byte_is{n,t:nat}(d: !DocOf(n, t), p: int, b: int): bool =
   case+ text_ix(doc_text_len(d), p) of
-  | ~Some_vt(q) => ieq(doc_byte_at(d, q), b)
-  | ~None_vt() => false
+  | @{found=true, at=q} => ieq(doc_byte_at(d, q), b)
+  | @{found=false, at=_} => false
 
 (* Is byte b right before position e (the byte at e - 1)? *)
 fun byte_before_is{n,t:nat}(d: !DocOf(n, t), e: int, b: int): bool =
   case+ text_ix(doc_text_len(d) + 1, e) of
-  | ~Some_vt(q) => if q >= 1 then ieq(doc_byte_at(d, q - 1), b) else false
-  | ~None_vt() => false
+  | @{found=true, at=q} => if q >= 1 then ieq(doc_byte_at(d, q - 1), b) else false
+  | @{found=false, at=_} => false
 
 (* left = continuation bytes still allowed to step over (a UTF-8 sequence has at most 3). *)
 fun utf8_back{n,t:nat}{pos:nat | pos <= t}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), pos: int(pos)): [r:nat | r <= pos] int(r) =
@@ -108,13 +108,13 @@ end
    the text does not move. *)
 fun prev_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
   case+ text_ix(doc_text_len(d) + 1, c) of
-  | ~Some_vt(p) => utf8_prev(d, p)
-  | ~None_vt() => c
+  | @{found=true, at=p} => utf8_prev(d, p)
+  | @{found=false, at=_} => c
 
 fun next_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
   case+ text_ix(doc_text_len(d) + 1, c) of
-  | ~Some_vt(p) => utf8_next(d, p)
-  | ~None_vt() => c
+  | @{found=true, at=p} => utf8_next(d, p)
+  | @{found=false, at=_} => c
 
 implement doc_delete_range(d, start, finish) = let
   (* clamp: the delete start is clipped to the text window [0, length] *)

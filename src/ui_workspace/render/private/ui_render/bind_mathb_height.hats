@@ -82,8 +82,8 @@ fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (f
   if i >= w then () else let
     val node=bufn_get32(index,i) val previous=work_scope(cc)
     val ()=(case+ node_ix(doc_node_count(d),node) of
-      | ~None_vt() => ()
-      | ~Some_vt(nx) => if work_in_band(d,nx,cc) andalso not(is_on(doc_node_hidden_at(d,nx))) then let
+      | @{found=false, at=_} => ()
+      | @{found=true, at=nx} => if work_in_band(d,nx,cc) andalso not(is_on(doc_node_hidden_at(d,nx))) then let
           val ()=work_focus(d,nx,cc)
         in bind_one(f,d,nx,cc,r,vault,lh,colw) end else ())
     val ()=work_set_scope(cc,previous)
@@ -117,8 +117,8 @@ fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (d
   if i >= w then () else let
     val node=bufn_get32(index,i)
     val ()=(case+ node_ix(doc_node_count(d),node) of
-      | ~None_vt() => ()
-      | ~Some_vt(nx) => let
+      | @{found=false, at=_} => ()
+      | @{found=true, at=nx} => let
         val k=doc_node_kind_at(d,nx)
         val estimate=if is_kind(k,KEmbed) then iadd(imul(lh,EMBED_ESTIMATED_LINES),EMBED_FRAME_PADDING_PIXELS)
           else if is_kind(k,KMathb) then doc_math_block_height(lh) else imul(lh,EMBED_ESTIMATED_LINES)

@@ -202,8 +202,8 @@ fun take_advance{nD1,tD1:nat}(d: !DocOf(nD1, tD1), mode: PathScan, i0: int, b0: 
     @(ScanDone(), b0)
   else if is_scan(mode, ScanCopy) then (
     case+ text_ix(doc_text_len(d), i0) of
-    | ~Some_vt(q) => let val () = buf_push(dst, doc_byte_at(d, q)) in @(mode, iadd(i0, 1)) end
-    | ~None_vt() => @(ScanDone(), b0)
+    | @{found=true, at=q} => let val () = buf_push(dst, doc_byte_at(d, q)) in @(mode, iadd(i0, 1)) end
+    | @{found=false, at=_} => @(ScanDone(), b0)
   ) else @(mode, iadd(i0, 1))
 
 (* A cursor step proven to advance: a dynamic next position is clamped into (p, e]. *)

@@ -83,8 +83,8 @@ fun extract_child_sym{nD1,tD1:nat}{i:nat | i < nD1}(d: !DocOf(nD1, tD1), fid: in
   val c = doc_find_child(d, i, ck)
 in
   case+ node_ix(doc_node_count(d), c) of
-  | ~None_vt() => ()
-  | ~Some_vt(c) => let
+  | @{found=false, at=_} => ()
+  | @{found=true, at=c} => let
     val cs = doc_node_start_at(d, c)
     val ce = doc_node_end_at(d, c)
     val toff = buf_len(ixp)

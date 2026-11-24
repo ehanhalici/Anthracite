@@ -20,8 +20,13 @@ macdef AST_NODE_WORDS = 16
    branch), then used by the typed readers with no further check. *)
 typedef NodeIx(n:int) = [k:nat | k < n] int(k)
 typedef TextIx(t:int) = [p:nat | p < t] int(p)
-fun node_ix{n:nat}(n: int(n), i: int): Option_vt(NodeIx(n))
-fun text_ix{t:nat}(t: int(t), p: int): Option_vt(TextIx(t))
+(* Flat results (no box; these run per node and per byte): found => 0 <= at < bound. A case on
+   @{found=true,at=k} / @{found=false,at=_} proves k below the bound in the found branch. *)
+typedef NodeIxRead(n:int) = [b:bool][k:int | (b && k >= 0 && k < n) || (~b && k == 0)] @{found=bool(b), at=int(k)}
+typedef TextIxRead(t:int) = [b:bool][k:int | (b && k >= 0 && k < t) || (~b && k == 0)] @{found=bool(b), at=int(k)}
+typedef DocByteRead = @{found=bool, at=[v:nat | v < 256] int(v)}
+fun node_ix{n:nat}(n: int(n), i: int): NodeIxRead(n)
+fun text_ix{t:nat}(t: int(t), p: int): TextIxRead(t)
 
 datatype NodeKind =
   | KNone
@@ -233,7 +238,7 @@ fun doc_text_len{n,t:nat}(d: !DocOf(n, t)): int(t)
 (* The byte at p < t, a byte value (no check: p < t is the type). *)
 fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): [v:nat | v < 256] int(v)
 (* The byte at i when 0 <= i < e <= t, else None (no byte of the range [0, e)). *)
-fun doc_byte_in{n,t:nat}(d: !DocOf(n, t), i: int, e: int): Option_vt([v:nat | v < 256] int(v))
+fun doc_byte_in{n,t:nat}(d: !DocOf(n, t), i: int, e: int): DocByteRead
 (* The parse status of the node table: PARSE_OK, or the first reason a parse
    could not complete (the node limit, a start position outside the text given
    to blk_parse_until, a node index outside the table). doc_clear_nodes resets it; a parse that sees it set stops. *)

@@ -139,8 +139,8 @@ implement doc_byte_in(d, i, e) = let
   val [e1:int] e1 = airlock_int(e)
 in
   case+ text_ix(t, i) of
-  | ~Some_vt(k) => if k < e1 then Some_vt(doc_byte_at(d, k)) else None_vt()
-  | ~None_vt() => None_vt()
+  | @{found=true, at=k} => if k < e1 then @{found=true, at=doc_byte_at(d, k)} else @{found=false, at=0}
+  | @{found=false, at=_} => @{found=false, at=0}
 end
 
 implement doc_byte_at(d, p) =

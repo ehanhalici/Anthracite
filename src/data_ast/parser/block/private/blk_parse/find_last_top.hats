@@ -16,8 +16,8 @@ fun find_top_left{n,t:nat} {k:nat} .<k>. (
   if left = 0 then (p_top := prev; c_top := ~1)
   else (
     case+ node_ix(n, cur) of
-    | ~None_vt() => (p_top := prev; c_top := ~1)
-    | ~Some_vt(ci) => let
+    | @{found=false, at=_} => (p_top := prev; c_top := ~1)
+    | @{found=true, at=ci} => let
         val st = doc_node_start_at(d, ci)
         val en = doc_node_end_at(d, ci)
         val sub = doc_node_subend_at(d, ci)
@@ -42,8 +42,8 @@ fun collect_res_left{n,t:nat} {k,c:nat} .<k>. (
   if left = 0 then count
   else (
     case+ node_ix(n, cur) of
-    | ~None_vt() => count
-    | ~Some_vt(ci) => let
+    | @{found=false, at=_} => count
+    | @{found=true, at=ci} => let
         val st = doc_node_start_at(d, ci)
         val sub = doc_node_subend_at(d, ci)
         val next_cur = (if igt(sub, cur) then sub else iadd(cur, 1))
@@ -68,8 +68,8 @@ end
 fun set_next_sib{n,t:nat}(d: !DocOf(n, t), i: int, sib: int): void =
   if ige(i, 0) then (
     case+ node_ix(doc_node_count(d), i) of
-    | ~None_vt() => ()
-    | ~Some_vt(k) => doc_set_at(d, k, NF_NEXT_SIB, sib)
+    | @{found=false, at=_} => ()
+    | @{found=true, at=k} => doc_set_at(d, k, NF_NEXT_SIB, sib)
   ) else ()
 
 fun splice_head_link{n,t:nat}(d: !DocOf(n, t), p_top: int, head_end: int, first_new_top: int): void =
@@ -164,8 +164,8 @@ end
    edit; they move back by one node when there is one. *)
 fun step_back_top{n,t:nat}(d: !DocOf(n, t), p_top: &int >> _, c_top: &int >> _): void =
   case+ node_ix(doc_node_count(d), p_top) of
-  | ~None_vt() => ()
-  | ~Some_vt(pk) => let
+  | @{found=false, at=_} => ()
+  | @{found=true, at=pk} => let
       var pp: int = ~1
       var cc: int = ~1
       val () = find_top(d, doc_node_start_at(d, pk), pp, cc)
@@ -191,8 +191,8 @@ implement ast_reparse_v2(clock, d, at, oldlen, newlen) = let
         if ilt(c_top, 0) then ast_parse_all(d)
         else (
           case+ node_ix(doc_node_count(d), c_top) of
-          | ~None_vt() => ast_parse_all(d)
-          | ~Some_vt(ck) => let
+          | @{found=false, at=_} => ast_parse_all(d)
+          | @{found=true, at=ck} => let
               val c_st = doc_node_start_at(d, ck)
             in ast_reparse_do(d, at, oldlen, newlen, isub(newlen, oldlen), p_top, c_top, c_st) end
         )

@@ -87,8 +87,8 @@ implement doc_node_close(d, i, en, cs, ce) =
     val n = doc_node_count(d)
   in
     case+ node_ix(n, i) of
-    | ~None_vt() => doc_parse_reject(d, PARSE_NODE_INDEX)
-    | ~Some_vt(k) => doc_node_close_at(d, k, en, cs, ce)
+    | @{found=false, at=_} => doc_parse_reject(d, PARSE_NODE_INDEX)
+    | @{found=true, at=k} => doc_node_close_at(d, k, en, cs, ce)
   end
 
 (* A parse status is PARSE_OK or one of the three reasons; any other value is
@@ -123,8 +123,8 @@ fun doc_find_child_left{n,t:nat}{k:nat} .<k>. (
 ): [r:int | r >= ~1; r < n] int(r) =
   if left = 0 then ~1 else (
     case+ node_ix(n, c) of
-    | ~None_vt() => ~1
-    | ~Some_vt(ci) =>
+    | @{found=false, at=_} => ~1
+    | @{found=true, at=ci} =>
         if is_kind(doc_node_kind_at(d, ci), kind) then ci
         else doc_find_child_left(left - 1, d, n, doc_node_next_sib_at(d, ci), kind)
   )
@@ -133,8 +133,8 @@ implement doc_find_child(d, i, kind) = let
   val n = doc_node_count(d)
 in
   case+ node_ix(n, i) of
-  | ~None_vt() => ~1
-  | ~Some_vt(k) => doc_find_child_left(n, d, n, doc_node_first_child_at(d, k), kind)
+  | @{found=false, at=_} => ~1
+  | @{found=true, at=k} => doc_find_child_left(n, d, n, doc_node_first_child_at(d, k), kind)
 end
 
 implement doc_ver(d) = d_ver(d)
@@ -230,8 +230,8 @@ fun count_nl{n,t:nat}(d: !DocOf(n, t), p: int, en: int, lines: int): int = let
   val tl = doc_text_len(d)
 in
   case+ text_ix(tl + 1, en) of
-  | ~None_vt() => lines
-  | ~Some_vt(e) => let val [q:int] q = airlock_int(p) in
+  | @{found=false, at=_} => lines
+  | @{found=true, at=e} => let val [q:int] q = airlock_int(p) in
       if q >= 0 then count_nl_left(e, d, q, e, lines) else lines
     end
 end
@@ -240,8 +240,8 @@ implement doc_is_foldable(d, i) = let
   val n = doc_node_count(d)
 in
   case+ node_ix(n, i) of
-  | ~None_vt() => false
-  | ~Some_vt(k) => iand(doc_node_flags_at(d, k), FL_FOLDABLE) != 0
+  | @{found=false, at=_} => false
+  | @{found=true, at=k} => iand(doc_node_flags_at(d, k), FL_FOLDABLE) != 0
 end
 
 fun clear_flags_left{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), nn: int(n), i: int(i)): void =

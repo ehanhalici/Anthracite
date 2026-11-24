@@ -39,13 +39,13 @@ fun doc_char_class(b: int): CharClass =
 (* The class of the byte at / right before a position; none when the text has no such byte. *)
 fun class_at{n,t:nat}(d: !DocOf(n, t), p: int): Option_vt(CharClass) =
   case+ text_ix(doc_text_len(d), p) of
-  | ~Some_vt(q) => Some_vt(doc_char_class(doc_byte_at(d, q)))
-  | ~None_vt() => None_vt()
+  | @{found=true, at=q} => Some_vt(doc_char_class(doc_byte_at(d, q)))
+  | @{found=false, at=_} => None_vt()
 
 fun class_before{n,t:nat}(d: !DocOf(n, t), e: int): Option_vt(CharClass) =
   case+ text_ix(doc_text_len(d) + 1, e) of
-  | ~Some_vt(q) => if q >= 1 then Some_vt(doc_char_class(doc_byte_at(d, q - 1))) else None_vt()
-  | ~None_vt() => None_vt()
+  | @{found=true, at=q} => if q >= 1 then Some_vt(doc_char_class(doc_byte_at(d, q - 1))) else None_vt()
+  | @{found=false, at=_} => None_vt()
 
 fun class_at_is{n,t:nat}(d: !DocOf(n, t), p: int, cls: CharClass): bool =
   case+ class_at(d, p) of
@@ -198,8 +198,8 @@ fun select_word_span{n,t:nat}(d: !DocOf(n, t), ls0: int, le0: int, wp0: int): bo
   val [wp:int] wp = airlock_int(wp0)
 in
   case+ text_ix(tl + 1, le0) of
-  | ~None_vt() => false
-  | ~Some_vt(le) =>
+  | @{found=false, at=_} => false
+  | @{found=true, at=le} =>
     if ls >= 0 then (
       if wp >= ls then (
         if wp < le then let

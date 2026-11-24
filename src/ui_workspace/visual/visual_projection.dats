@@ -67,13 +67,13 @@ in if k >= 0 then pad_set_k(pad, k, v) else reject_position("pad_set", k) end
 
 fun widths_get(widths: !BufN(256), col: int): int =
   case+ node_ix(TABLE_COLUMNS, col) of
-  | ~Some_vt(k) => bufn_get32(widths, k)
-  | ~None_vt() => 0
+  | @{found=true, at=k} => bufn_get32(widths, k)
+  | @{found=false, at=_} => 0
 
 fun widths_set(widths: !BufN(256), col: int, v: int): void =
   case+ node_ix(TABLE_COLUMNS, col) of
-  | ~Some_vt(k) => bufn_set32(widths, k, v)
-  | ~None_vt() => ()
+  | @{found=true, at=k} => bufn_set32(widths, k, v)
+  | @{found=false, at=_} => ()
 
 fun widths_zero{k:nat | k <= 64} .<64-k>. (widths: !BufN(256), k: int(k)): void =
   if k < 64 then let
@@ -86,8 +86,8 @@ fun is_blank_byte(b: int): bool = ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
 fun cell_shows{n,t:nat}(d: !DocOf(n, t), mask: &Buf >> _, p: int, e: int): bool =
   if ieq(mask_at(mask, p), 0) then false
   else (case+ doc_byte_in(d, p, e) of
-    | ~Some_vt(b) => not(is_blank_byte(b))
-    | ~None_vt() => false)
+    | @{found=true, at=b} => not(is_blank_byte(b))
+    | @{found=false, at=_} => false)
 
 fun cell_first{n,t:nat}{p,e:nat | p <= e} .<e-p>. (d: !DocOf(n, t), mask: &Buf >> _, p: int(p), e: int(e)): [q:nat | p <= q; q <= e] int(q) =
   if p < e then (if cell_shows(d, mask, p, e) then p else cell_first(d, mask, p + 1, e)) else p
@@ -100,8 +100,8 @@ fun shown_cps{n,t:nat}{p,e:nat | p <= e} .<e-p>. (d: !DocOf(n, t), mask: &Buf >>
   if p < e then let
     val kept = ine(mask_at(mask, p), 0)
     val one = (case+ doc_byte_in(d, p, e) of
-      | ~Some_vt(b) => (if kept andalso (b < 128 orelse b >= 192) then 1 else 0)
-      | ~None_vt() => 0) : int
+      | @{found=true, at=b} => (if kept andalso (b < 128 orelse b >= 192) then 1 else 0)
+      | @{found=false, at=_} => 0) : int
   in shown_cps(d, mask, p + 1, e, acc + one) end
   else acc
 
@@ -121,14 +121,14 @@ in
 end
 
 fun is_pipe_at{n,t:nat}(d: !DocOf(n, t), p: int, e: int): bool =
-  (case+ doc_byte_in(d, p, e) of ~Some_vt(b) => ieq(b, CHAR_PIPE) | ~None_vt() => false)
+  (case+ doc_byte_in(d, p, e) of @{found=true, at=b} => ieq(b, CHAR_PIPE) | @{found=false, at=_} => false)
 
 (* The end of the segment from p: the next pipe, or e. *)
 fun seg_end{n,t:nat}{p,e:nat | p <= e} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): [q:nat | p <= q; q <= e] int(q) =
   if p < e then (if is_pipe_at(d, p, e) then p else seg_end(d, p + 1, e)) else p
 
 fun blank_at{n,t:nat}(d: !DocOf(n, t), p: int, e: int): bool =
-  (case+ doc_byte_in(d, p, e) of ~Some_vt(b) => is_blank_byte(b) | ~None_vt() => false)
+  (case+ doc_byte_in(d, p, e) of @{found=true, at=b} => is_blank_byte(b) | @{found=false, at=_} => false)
 
 fun plain_first{n,t:nat}{p,e:nat | p <= e} .<e-p>. (d: !DocOf(n, t), p: int(p), e: int(e)): [q:nat | p <= q; q <= e] int(q) =
   if p < e then (if blank_at(d, p, e) then plain_first(d, p + 1, e) else p) else p
@@ -148,8 +148,8 @@ in
     val z = plain_last(d, a, q)
   in
     if a < z then let
-      val lc = (case+ doc_byte_in(d, a, e) of ~Some_vt(b) => ieq(b, CHAR_COLON) | ~None_vt() => false)
-      val rc = (case+ doc_byte_in(d, z - 1, e) of ~Some_vt(b) => ieq(b, CHAR_COLON) | ~None_vt() => false)
+      val lc = (case+ doc_byte_in(d, a, e) of @{found=true, at=b} => ieq(b, CHAR_COLON) | @{found=false, at=_} => false)
+      val rc = (case+ doc_byte_in(d, z - 1, e) of @{found=true, at=b} => ieq(b, CHAR_COLON) | @{found=false, at=_} => false)
     in
       if lc andalso rc then 1 else if rc then 2 else 0
     end else 0
@@ -197,8 +197,8 @@ fun cell_width_row{n,t:nat}{k:nat} .<k>. (
 ): void =
   if fuel = 0 then ()
   else (case+ node_ix(n, c) of
-    | ~None_vt() => ()
-    | ~Some_vt(ci) => let
+    | @{found=false, at=_} => ()
+    | @{found=true, at=ci} => let
         val () = (if is_kind(doc_node_kind_at(d, ci), KTableCell) then let
             var a: int = 0
             var b: int = 0
@@ -217,8 +217,8 @@ fun table_widths{n,t:nat}{k:nat} .<k>. (
 ): void =
   if fuel = 0 then ()
   else (case+ node_ix(n, row) of
-    | ~None_vt() => ()
-    | ~Some_vt(ri) => let
+    | @{found=false, at=_} => ()
+    | @{found=true, at=ri} => let
         val () = (if is_kind(doc_node_kind_at(d, ri), KTableRow) andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri))) then
           cell_width_row(n, d, n, mask, widths, doc_node_first_child_at(d, ri)) else ())
       in
@@ -240,8 +240,8 @@ fun pad_cells{n,t:nat}{k:nat} .<k>. (
 ): void =
   if fuel = 0 then ()
   else (case+ node_ix(n, c) of
-    | ~None_vt() => ()
-    | ~Some_vt(ci) => let
+    | @{found=false, at=_} => ()
+    | @{found=true, at=ci} => let
         val () = (if is_kind(doc_node_kind_at(d, ci), KTableCell) then let
             val cs = doc_node_start_at(d, ci)
             val ce = doc_node_end_at(d, ci)
@@ -275,8 +275,8 @@ fun pad_rows{n,t:nat}{k:nat} .<k>. (
 ): void =
   if fuel = 0 then ()
   else (case+ node_ix(n, row) of
-    | ~None_vt() => ()
-    | ~Some_vt(ri) => let
+    | @{found=false, at=_} => ()
+    | @{found=true, at=ri} => let
         val () = (if is_kind(doc_node_kind_at(d, ri), KTableRow) andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri))) then
           pad_cells(n, d, n, mask, pad, widths, dst, den, doc_node_first_child_at(d, ri)) else ())
       in
@@ -319,8 +319,8 @@ fun find_delim{n,t:nat}{k:nat} .<k>. (
 ): void =
   if fuel = 0 then ()
   else (case+ node_ix(n, c) of
-    | ~None_vt() => ()
-    | ~Some_vt(ci) =>
+    | @{found=false, at=_} => ()
+    | @{found=true, at=ci} =>
         if is_kind(doc_node_kind_at(d, ci), KTableDelim) then (st := doc_node_start_at(d, ci); en := doc_node_end_at(d, ci))
         else find_delim(fuel - 1, d, n, doc_node_next_sib_at(d, ci), st, en))
 
@@ -352,42 +352,42 @@ fun table_pads{n,t:nat}{i:nat | i <= n} .<n-i>. (
 
 (* The node under a parent link read from node i: None when there is no parent
    (~1) or the link leaves the table. *)
-fun parent_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Option_vt(NodeIx(n)) =
+fun parent_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeIxRead(n) =
   node_ix(doc_node_count(d), doc_node_parent_at(d, i))
 
 fun parent_kind_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeKind =
   (case+ parent_of(d, i) of
-   | ~None_vt() => KNone
-   | ~Some_vt(p) => doc_node_kind_at(d, p))
+   | @{found=false, at=_} => KNone
+   | @{found=true, at=p} => doc_node_kind_at(d, p))
 
 (* The list marker of an item: KMark directly under KLi. *)
-fun list_mark_item{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Option_vt(NodeIx(n)) =
+fun list_mark_item{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeIxRead(n) =
   if is_kind(doc_node_kind_at(d, i), KMark) then (
     case+ parent_of(d, i) of
-    | ~None_vt() => None_vt()
-    | ~Some_vt(p) => if is_kind(doc_node_kind_at(d, p), KLi) then Some_vt(p) else None_vt()
-  ) else None_vt()
+    | @{found=false, at=_} => @{found=false, at=0}
+    | @{found=true, at=p} => if is_kind(doc_node_kind_at(d, p), KLi) then @{found=true, at=p} else @{found=false, at=0}
+  ) else @{found=false, at=0}
 fun in_ordered_list{n,t:nat}{li:nat | li < n}(d: !DocOf(n, t), li: int(li)): bool =
   case+ parent_of(d, li) of
-  | ~None_vt() => false
-  | ~Some_vt(list) => is_kind(doc_node_kind_at(d, list), KOl)
+  | @{found=false, at=_} => false
+  | @{found=true, at=list} => is_kind(doc_node_kind_at(d, list), KOl)
 
 (* "- " of a bullet item without a task box: read mode draws it as "• ". *)
 fun is_bullet_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): bool =
   case+ list_mark_item(d, i) of
-  | ~None_vt() => false
-  | ~Some_vt(li) => not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
+  | @{found=false, at=_} => false
+  | @{found=true, at=li} => not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
 (* "12. " of an ordered item: read mode keeps the number as written. *)
 fun is_ordered_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): bool =
   case+ list_mark_item(d, i) of
-  | ~None_vt() => false
-  | ~Some_vt(li) => in_ordered_list(d, li)
+  | @{found=false, at=_} => false
+  | @{found=true, at=li} => in_ordered_list(d, li)
 
 fun is_table_pipe_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): bool = let
   val k = doc_node_kind_at(d, i)
   val p_k = (case+ parent_of(d, i) of
-    | ~None_vt() => KNone
-    | ~Some_vt(p) => doc_node_kind_at(d, p)) : NodeKind
+    | @{found=false, at=_} => KNone
+    | @{found=true, at=p} => doc_node_kind_at(d, p)) : NodeKind
 in
   is_kind(k, KMark) andalso is_kind(p_k, KTableRow)
 end
@@ -395,8 +395,8 @@ end
 fun hidden_markup{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): bool = let
   val k = doc_node_kind_at(d, i)
   val p_k = (case+ parent_of(d, i) of
-    | ~None_vt() => KNone
-    | ~Some_vt(p) => doc_node_kind_at(d, p)) : NodeKind
+    | @{found=false, at=_} => KNone
+    | @{found=true, at=p} => doc_node_kind_at(d, p)) : NodeKind
   val h_mark = is_kind(k, KMark) andalso not(is_bullet_mark(d, i)) andalso not(is_ordered_mark(d, i)) andalso not(is_table_pipe_mark(d, i))
 in
   h_mark orelse is_kind(k, KLinkDest) orelse is_kind(k, KLinkTitle)
@@ -411,18 +411,18 @@ fun indent_markers{n,t:nat}{p,e:nat | p <= e} .<e-p>. (
 ): void =
   if p < e then (
     case+ doc_byte_in(d, p, e) of
-    | ~Some_vt(b) =>
+    | @{found=true, at=b} =>
         if ieq(b, CHAR_GT) then let
           val () = if igt(seen, 0) then mask_fill(mask, p, p + 1, MASK_INDENT) else ()
         in indent_markers(d, mask, p + 1, e, seen + 1) end
         else indent_markers(d, mask, p + 1, e, seen)
-    | ~None_vt() => ()
+    | @{found=false, at=_} => ()
   ) else ()
 
 fun apply_callout_prefix_mask{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), mask: &Buf >> _, i: int(i), st: int): void =
   case+ parent_of(d, i) of
-  | ~None_vt() => ()
-  | ~Some_vt(p) =>
+  | @{found=false, at=_} => ()
+  | @{found=true, at=p} =>
       if is_kind(doc_node_kind_at(d, p), KCallout) andalso ige(st, 0) then let
         val ls = doc_line_start(d, doc_line_of(d, st))
       in
@@ -450,11 +450,11 @@ fun hide_yaml_dashes{n,t:nat}{p,e:nat | p <= e} .<e-p>. (
 ): void =
   if p < e then (
     case+ doc_byte_in(d, p, e) of
-    | ~None_vt() => ()
-    | ~Some_vt(b) =>
+    | @{found=false, at=_} => ()
+    | @{found=true, at=b} =>
         if ieq(b, CHAR_LF) then hide_yaml_dashes(d, mask, p + 1, e, true)
         else if at_start andalso is_blank_byte(b) then hide_yaml_dashes(d, mask, p + 1, e, true)
-        else if at_start andalso ieq(b, CHAR_MINUS) andalso (case+ doc_byte_in(d, p + 1, e) of ~Some_vt(c) => is_blank_byte(c) | ~None_vt() => false) then let
+        else if at_start andalso ieq(b, CHAR_MINUS) andalso (case+ doc_byte_in(d, p + 1, e) of @{found=true, at=c} => is_blank_byte(c) | @{found=false, at=_} => false) then let
           val () = mask_fill(mask, p, p + 1, 0)
         in hide_yaml_dashes(d, mask, p + 1, e, false) end
         else hide_yaml_dashes(d, mask, p + 1, e, false)

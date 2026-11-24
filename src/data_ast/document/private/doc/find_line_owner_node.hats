@@ -28,8 +28,8 @@ end
 
 fun stamp_one_region_node{n,t:nat}(d: !DocOf(n, t), off: int, ni: int, nn: int(n)): void =
   case+ node_ix(nn, ni) of
-  | ~None_vt() => ()
-  | ~Some_vt(k) => let
+  | @{found=false, at=_} => ()
+  | @{found=true, at=k} => let
       val fl = doc_node_flags_at(d, k)
       val new_fl = (if ieq(iand(fl, FL_FOLDABLE), 0) then iadd(fl, FL_FOLDABLE) else fl)
       val () = node_put_at(d, k, 15, new_fl)

@@ -33,8 +33,8 @@ fun line_source_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, wc: int): int 
   val ends_lf =
     if igt(raw_len, 0) then (
       case+ text_ix(doc_text_len(d), isub(en, 1)) of
-      | ~Some_vt(p) => ieq(doc_byte_at(d, p), CHAR_LF)
-      | ~None_vt() => false
+      | @{found=true, at=p} => ieq(doc_byte_at(d, p), CHAR_LF)
+      | @{found=false, at=_} => false
     ) else false
   val llen = (if ends_lf then isub(raw_len, 1) else raw_len) : int
   val cols = doc_codepoints(d, st, iadd(st, llen))
@@ -59,8 +59,8 @@ fun advance_node_cursor_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
 
 fun advance_node_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, st: int): int =
   case+ node_ix(n, cur) of
-  | ~None_vt() => n
-  | ~Some_vt(c) => advance_node_cursor_at(d, n, c, st)
+  | @{found=false, at=_} => n
+  | @{found=true, at=c} => advance_node_cursor_at(d, n, c, st)
 
 fun line_scan_extras_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
   d: !DocOf(n, t), n: int(n), i: int(i), st: int, en: int, lh: int, is_read: int, acc_w: int, acc_h: int
@@ -87,8 +87,8 @@ fun line_scan_extras{n,t:nat}(
   d: !DocOf(n, t), n: int(n), i: int, st: int, en: int, lh: int, is_read: int
 ): @(int, int) =
   case+ node_ix(n, i) of
-  | ~None_vt() => @(0, 0)
-  | ~Some_vt(c) => line_scan_extras_at(d, n, c, st, en, lh, is_read, 0, 0)
+  | @{found=false, at=_} => @(0, 0)
+  | @{found=true, at=c} => line_scan_extras_at(d, n, c, st, en, lh, is_read, 0, 0)
 
 (* Does a node starting in [st, en) carry FL_LINE_HIDDEN (a fence, a setext underline,
    a comment or math block line, a standalone block id)? The read view gives
@@ -103,8 +103,8 @@ fun line_hidden_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
 
 fun line_hidden_flag{n,t:nat}(d: !DocOf(n, t), n: int(n), i: int, en: int): bool =
   case+ node_ix(n, i) of
-  | ~None_vt() => false
-  | ~Some_vt(c) => line_hidden_scan(d, n, c, en)
+  | @{found=false, at=_} => false
+  | @{found=true, at=c} => line_hidden_scan(d, n, c, en)
 
 fun line_calc_step{n,t:nat}(d: !DocOf(n, t), line: int, nn: int(n), lh: int, is_read: int, wc: int, cur: &int >> _): int = let
   val hid = doc_is_line_hidden(d, line)

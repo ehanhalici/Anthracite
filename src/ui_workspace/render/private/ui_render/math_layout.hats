@@ -82,7 +82,7 @@ fun matom_doc{nD1,tD1:nat}{l:int}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), p: in
   val res = if not(fitted) then let
     val () = println!("event=buf_length status=failed reason=length_outside_capacity")
   in mbox_make(0, 0, 0) end else let
-    val pad = if ieq(isub(e, p), 1) andalso (case+ text_ix(doc_text_len(d), p) of ~Some_vt(q) => math_is_binary_op(doc_byte_at(d, q)) | ~None_vt() => false) then mpx(c, imax(2, idiv(c.lh, 6))) else 0
+    val pad = if ieq(isub(e, p), 1) andalso (case+ text_ix(doc_text_len(d), p) of @{found=true, at=q} => math_is_binary_op(doc_byte_at(d, q)) | @{found=false, at=_} => false) then mpx(c, imax(2, idiv(c.lh, 6))) else 0
     val box = matom_buf(f, r, tb, n, mctx_at(c, iadd(c.x, pad), c.y), paint)
   in
     mbox_make(iadd(box.w, imul(pad, 2)), box.a, box.d)
@@ -203,8 +203,8 @@ fun mscr_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: int, sc: MScr): MScr = let
 in
   if ige(q, b) then sc
   else case+ text_ix(doc_text_len(d), q) of
-  | ~None_vt() => sc
-  | ~Some_vt(qq) => let
+  | @{found=false, at=_} => sc
+  | @{found=true, at=qq} => let
     val ch = doc_byte_at(d, qq)
   in
     if ieq(ch, MATH_CARET) andalso ilt(sc.us, 0) then let
@@ -281,8 +281,8 @@ fun math_font_safe(sym: string): string =
 fun msymbol{nD1,tD1:nat}{l:int}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), p: int, b: int, c: MCtx(l), paint: Toggle): MItem =
   if ige(iadd(p, 1), b) then mitem_zero(b)
   else case+ text_ix(doc_text_len(d), iadd(p, 1)) of
-  | ~None_vt() => mitem_zero(b)
-  | ~Some_vt(pp) => let
+  | @{found=false, at=_} => mitem_zero(b)
+  | @{found=true, at=pp} => let
     val ch = doc_byte_at(d, pp)
     val e = imin(b, doc_advance_cps(d, iadd(p, 1), b, 1))
   in
@@ -528,8 +528,8 @@ and mcmd_delim{nD1,tD1:nat} {l:nat | l <= 6} .<7-l, 24, 0>. (
 in
   if ige(q, b) then mitem_zero(b)
   else case+ text_ix(doc_text_len(d), q) of
-  | ~None_vt() => mitem_zero(b)
-  | ~Some_vt(qq) => let
+  | @{found=false, at=_} => mitem_zero(b)
+  | @{found=true, at=qq} => let
     val ch = doc_byte_at(d, qq)
   in
     if ieq(ch, MATH_DOT) then mitem_zero(iadd(q, 1))
@@ -544,8 +544,8 @@ and mbase{nD1,tD1:nat} {l:nat | l <= 6} .<7-l, 32, 0>. (
   f: !Font, r: !Rend, d: !DocOf(nD1, tD1), p: int, b: int, c: MCtx(l), paint: Toggle
 ): MItem =
   case+ text_ix(doc_text_len(d), p) of
-  | ~None_vt() => mitem_zero(b)
-  | ~Some_vt(pp) => let
+  | @{found=false, at=_} => mitem_zero(b)
+  | @{found=true, at=pp} => let
     val ch = doc_byte_at(d, pp)
   in
     if ieq(ch, MATH_BACKSLASH) then mcmd(f, r, d, p, b, c, paint)

@@ -22,8 +22,8 @@ fun fill{n:nat} .<n>. (left: int(n), b: &Buf >> _): void =
 
 fun is_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, v: int): bool =
   case+ doc_byte_in(d, i, e) of
-  | ~Some_vt(b) => ieq(b, v)
-  | ~None_vt() => false
+  | @{found=true, at=b} => ieq(b, v)
+  | @{found=false, at=_} => false
 
 (* Line k of the text is "#\n" at bytes 2k and 2k + 1. *)
 fun text_intact{nD1,tD1,k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, len: int): bool =

@@ -35,8 +35,8 @@ implement doc_toggle(d, i0) = let
   val n = doc_node_count(d)
 in
   case+ node_ix(n, i0) of
-  | ~None_vt() => ()
-  | ~Some_vt(k) => let
+  | @{found=false, at=_} => ()
+  | @{found=true, at=k} => let
       val st = doc_node_start_at(d, k)
       val line = doc_line_of(d, st)
       val reg = doc_line_region(d, line)
@@ -86,8 +86,8 @@ implement doc_toggle_deep(d, i0) = let
   val n = doc_node_count(d)
 in
   case+ node_ix(n, i0) of
-  | ~None_vt() => ()
-  | ~Some_vt(k) => toggle_region_subtree(d, doc_line_region(d, doc_line_of(d, doc_node_start_at(d, k))))
+  | @{found=false, at=_} => ()
+  | @{found=true, at=k} => toggle_region_subtree(d, doc_line_region(d, doc_line_of(d, doc_node_start_at(d, k))))
 end
 
 (* The box "[x]" in [p, en): both brackets are bytes below the text length t. *)
@@ -123,19 +123,19 @@ fun task_box_target{n,t:nat}(d: !DocOf(n, t), i0: int): Option_vt(@(int, int)) =
   val n = doc_node_count(d)
 in
   case+ node_ix(n, i0) of
-  | ~None_vt() => None_vt()
-  | ~Some_vt(k0) => (
+  | @{found=false, at=_} => None_vt()
+  | @{found=true, at=k0} => (
       case+ node_ix(n, find_task_node_up(d, k0)) of
-      | ~None_vt() => None_vt()
-      | ~Some_vt(k) =>
+      | @{found=false, at=_} => None_vt()
+      | @{found=true, at=k} =>
           if not(is_kind(doc_node_kind_at(d, k), KTask)) then None_vt()
           else let
             val st = doc_node_start_at(d, k)
             val pos = task_box_find(d, doc_node_end_at(d, k), st)
           in
             case+ text_ix(doc_text_len(d), pos) of
-            | ~None_vt() => None_vt()
-            | ~Some_vt(q) => Some_vt(@(pos, doc_byte_at(d, q)))
+            | @{found=false, at=_} => None_vt()
+            | @{found=true, at=q} => Some_vt(@(pos, doc_byte_at(d, q)))
           end
     )
 end

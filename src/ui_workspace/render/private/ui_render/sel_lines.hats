@@ -78,8 +78,8 @@ in
     else let
     in
       case+ node_ix(doc_node_count(d), raw_idx) of
-      | ~Some_vt(x) => rewind_line_start(d, raw_idx, doc_line_of(d, doc_node_start_at(d, x)))
-      | ~None_vt() => raw_idx
+      | @{found=true, at=x} => rewind_line_start(d, raw_idx, doc_line_of(d, doc_node_start_at(d, x)))
+      | @{found=false, at=_} => raw_idx
     end
   end
 end

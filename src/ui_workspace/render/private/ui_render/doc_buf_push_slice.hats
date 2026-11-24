@@ -21,16 +21,16 @@ fun take_path_at{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)
   val target = (if ige(kd, 0) then kd else kw)
 in
   case+ node_ix(doc_node_count(d), target) of
-  | ~Some_vt(x) => doc_buf_push_range(d, doc_node_start_at(d, x), doc_node_end_at(d, x), dst)
-  | ~None_vt() => take_path_run(d, ScanSeek(), doc_node_start_at(d, i), doc_node_end_at(d, i), dst)
+  | @{found=true, at=x} => doc_buf_push_range(d, doc_node_start_at(d, x), doc_node_end_at(d, x), dst)
+  | @{found=false, at=_} => take_path_run(d, ScanSeek(), doc_node_start_at(d, i), doc_node_end_at(d, i), dst)
 end
 
 implement take_path(d, i, dst) = let
   val () = buffer_clear(dst)
 in
   case+ node_ix(doc_node_count(d), i) of
-  | ~Some_vt(x) => take_path_at(d, x, dst)
-  | ~None_vt() => ()
+  | @{found=true, at=x} => take_path_at(d, x, dst)
+  | @{found=false, at=_} => ()
 end
 
 fun take_anchor_at{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), dst: &Buf >> _): void = let
@@ -39,22 +39,22 @@ fun take_anchor_at{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(i
   val target = (if ige(kb, 0) then kb else kh)
 in
   case+ node_ix(doc_node_count(d), target) of
-  | ~Some_vt(x) => let
+  | @{found=true, at=x} => let
       val cs0 = doc_node_start_at(d, x)
       val ce = doc_node_end_at(d, x)
       val cs = (if ilt(cs0, ce) andalso doc_byte_is(d, cs0, CHAR_HASH) then iadd(cs0, 1) else cs0)
     in
       doc_buf_push_range(d, cs, ce, dst)
     end
-  | ~None_vt() => ()
+  | @{found=false, at=_} => ()
 end
 
 implement take_anchor(d, i, dst) = let
   val () = buffer_clear(dst)
 in
   case+ node_ix(doc_node_count(d), i) of
-  | ~Some_vt(x) => take_anchor_at(d, x, dst)
-  | ~None_vt() => ()
+  | @{found=true, at=x} => take_anchor_at(d, x, dst)
+  | @{found=false, at=_} => ()
 end
 
 implement with_md(path, dst) = let
@@ -152,8 +152,8 @@ fun parse_image_dim{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p1: int, en: int, w: int):
   val p2 = skip_spaces(d, p1, en)
 in
   if ilt(p2, en) then (case+ text_ix(doc_text_len(d), p2) of
-  | ~None_vt() => @(0, 0)
-  | ~Some_vt(q2) => let
+  | @{found=false, at=_} => @(0, 0)
+  | @{found=true, at=q2} => let
     val c = doc_byte_at(d, q2)
   in
     if ieq(c, 120) orelse ieq(c, 88) then let
@@ -172,8 +172,8 @@ fun parse_image_size_str{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): @(
   val p0 = skip_spaces(d, st, en)
 in
   if ilt(p0, en) then (case+ text_ix(doc_text_len(d), p0) of
-  | ~None_vt() => @(0, 0)
-  | ~Some_vt(q0) => let
+  | @{found=false, at=_} => @(0, 0)
+  | @{found=true, at=q0} => let
     val c0 = doc_byte_at(d, q0)
   in
     if ieq(c0, 120) orelse ieq(c0, 88) then let

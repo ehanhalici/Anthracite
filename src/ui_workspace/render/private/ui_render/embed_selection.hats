@@ -73,8 +73,8 @@ fun select_document{nD1,tD1:nat}(f: !Font,r: !Rend,parent: !DocOf(nD1, tD1),x: i
   val hit=(case+ node_covering(parent,y,UI_TOPBAR_HEIGHT,scroll) of ~Some_vt(x) => x | ~None_vt() => ~1)
   val node=selection_node(cache,parent,hit,extend)
 in case+ node_ix(doc_node_count(parent),node) of
-  | ~None_vt() => false
-  | ~Some_vt(nx) => if not(is_kind(doc_node_kind_at(parent,nx),KEmbed)) then false else let
+  | @{found=false, at=_} => false
+  | @{found=true, at=nx} => if not(is_kind(doc_node_kind_at(parent,nx),KEmbed)) then false else let
     val depth=doc_node_depth_at(parent,nx)
     val box: EmbedHitBox= @{x=iadd(editor_colx(f,r,ox,width),imul(depth,20)),
       y=isub(iadd(UI_TOPBAR_HEIGHT,doc_node_y_at(parent,nx)),scroll),

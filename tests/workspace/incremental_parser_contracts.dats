@@ -47,11 +47,11 @@ fun node_pair_equal{nD1,tD1,nD2,tD2:nat}{ia,ib:nat | ia < nD1; ib < nD2}(
 (* A node index outside either table is a mismatch. *)
 fun node_equal{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int): bool =
   case+ node_ix(doc_node_count(a), index) of
-  | ~None_vt() => false
-  | ~Some_vt(ia) => (
+  | @{found=false, at=_} => false
+  | @{found=true, at=ia} => (
       case+ node_ix(doc_node_count(b), index) of
-      | ~None_vt() => false
-      | ~Some_vt(ib) => node_pair_equal(a,b,ia,ib,index)
+      | @{found=false, at=_} => false
+      | @{found=true, at=ib} => node_pair_equal(a,b,ia,ib,index)
     )
 
 fun nodes_equal{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n), a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), index: int): bool =

@@ -65,8 +65,8 @@ in
   in
     next_p
   end else if ilt(p, en) then (case+ text_ix(doc_text_len(d), p) of
-    | ~None_vt() => p
-    | ~Some_vt(q) => let
+    | @{found=false, at=_} => p
+    | @{found=true, at=q} => let
       val b = doc_byte_at(d, q)
       val () = if ieq(b, 44) then buffer_append_string(out, " ") else buf_push(out, b)
     in
@@ -164,8 +164,8 @@ in
 end
 fun in_ordered_list{nD1,tD1:nat}(d: !DocOf(nD1, tD1), li: int): bool =
   case+ node_ix(doc_node_count(d), li) of
-  | ~Some_vt(x) => is_kind(parent_kind(d, x), KOl)
-  | ~None_vt() => false
+  | @{found=true, at=x} => is_kind(parent_kind(d, x), KOl)
+  | @{found=false, at=_} => false
 
 (* "- " of a bullet item without a task box: read mode draws it as "• ". *)
 fun is_bullet_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): bool = let
@@ -188,21 +188,21 @@ end
 (* The status byte of a task box "[x]" (the x), a space when there is none. *)
 fun task_status{nD1,tD1:nat}(d: !DocOf(nD1, tD1), task: int): int =
   case+ node_ix(doc_node_count(d), task) of
-  | ~None_vt() => CHAR_SPACE
-  | ~Some_vt(x) => let
+  | @{found=false, at=_} => CHAR_SPACE
+  | @{found=true, at=x} => let
       val st = doc_node_start_at(d, x)
     in
       case+ doc_byte_in(d, iadd(st, 1), iadd(st, 3)) of
-      | ~Some_vt(b) => b
-      | ~None_vt() => CHAR_SPACE
+      | @{found=true, at=b} => b
+      | @{found=false, at=_} => CHAR_SPACE
     end
 
 (* The list item a node sits in: the node itself or its nearest ancestor KLi, or ~1. *)
 fun enclosing_item{nD1,tD1:nat}{k:nat} .<k>. (fuel: int(k), d: !DocOf(nD1, tD1), nn: int(nD1), i: int): int =
   if fuel = 0 then ~1
   else (case+ node_ix(nn, i) of
-    | ~None_vt() => ~1
-    | ~Some_vt(x) =>
+    | @{found=false, at=_} => ~1
+    | @{found=true, at=x} =>
         if is_kind(doc_node_kind_at(d, x), KLi) then i
         else enclosing_item(fuel - 1, d, nn, doc_node_parent_at(d, x)))
 

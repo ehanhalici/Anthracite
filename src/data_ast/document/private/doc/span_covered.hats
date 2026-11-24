@@ -97,13 +97,13 @@ end
 (* Is node i in the table and in fold state want? A node outside the table is in no state. *)
 fun node_collapsed_is{n,t:nat}(d: !DocOf(n, t), i: int, want: Toggle): bool =
   case+ node_ix(doc_node_count(d), i) of
-  | ~Some_vt(k) => ieq(toggle_int(doc_node_collapsed_at(d, k)), toggle_int(want))
-  | ~None_vt() => false
+  | @{found=true, at=k} => ieq(toggle_int(doc_node_collapsed_at(d, k)), toggle_int(want))
+  | @{found=false, at=_} => false
 
 fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: int): Option_vt(int) =
   case+ node_ix(doc_node_count(d), i) of
-  | ~Some_vt(k) => Some_vt(doc_node_start_at(d, k))
-  | ~None_vt() => None_vt()
+  | @{found=true, at=k} => Some_vt(doc_node_start_at(d, k))
+  | @{found=false, at=_} => None_vt()
 
 fun selftest_check_head_preserve(): int = let
   var d: Doc = doc_open()

@@ -18,6 +18,8 @@ import re
 import struct
 import subprocess
 import sys
+
+TEST_DISPLAY = ":5.0"
 import tempfile
 
 
@@ -95,7 +97,8 @@ def main():
     runs = int(sys.argv[5]) if len(sys.argv) > 5 else 20
     mode = sys.argv[6] if len(sys.argv) > 6 else "self"
     env = dict(os.environ)
-    env.setdefault("DISPLAY", ":5")
+    # Always the nested Xephyr test display, never the inherited one (the user's desktop is :0).
+    env["DISPLAY"] = TEST_DISPLAY
     with tempfile.TemporaryDirectory(prefix="anthracite-profile-") as work:
         for run in range(runs):
             for tag, binary in (("a", base), ("b", new)):

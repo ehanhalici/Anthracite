@@ -209,16 +209,16 @@ in (errors+test_miss(geometry andalso fewer)) end
 (* A node index outside the table is not a node of that kind. *)
 fun node_is_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, k: NodeKind): bool =
   case+ node_ix(doc_node_count(d), i) of
-  | ~None_vt() => false
-  | ~Some_vt(ix) => is_kind(doc_node_kind_at(d, ix), k)
+  | @{found=false, at=_} => false
+  | @{found=true, at=ix} => is_kind(doc_node_kind_at(d, ix), k)
 fun node_is_heading{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool =
   case+ node_ix(doc_node_count(d), i) of
-  | ~None_vt() => false
-  | ~Some_vt(ix) => is_heading(doc_node_kind_at(d, ix))
+  | @{found=false, at=_} => false
+  | @{found=true, at=ix} => is_heading(doc_node_kind_at(d, ix))
 fun byte_at_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int): bool =
   case+ text_ix(doc_text_len(d), p) of
-  | ~None_vt() => false
-  | ~Some_vt(q) => ieq(doc_byte_at(d, q), v)
+  | @{found=false, at=_} => false
+  | @{found=true, at=q} => ieq(doc_byte_at(d, q), v)
 fun folding_and_task(f: !Font, r: !Rend): Nat = let
   var d: Doc = doc_open()
   val b = bytes("# Baslik 1\nParagraf 1\n\nParagraf 2\n# Baslik 2\n- [ ] Gorev 1\n")
@@ -386,8 +386,8 @@ fun cached_first_byte{n:nat} .<n>. (fuel: int(n),cache: !Cache): int =
   | CMemo(memo,rest) => cached_first_byte(fuel-1,rest)
   | CView(path,stamp,state,rest) => cached_first_byte(fuel-1,rest)
   | CEmbed(p,mtime,d,w,h,rest) => (case+ text_ix(doc_text_len(d),0) of
-      | ~None_vt() => ~1
-      | ~Some_vt(q) => doc_byte_at(d,q))
+      | @{found=false, at=_} => ~1
+      | @{found=true, at=q} => doc_byte_at(d,q))
 fun embed_reload{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),cache: &Cache >> _,root: !Buf,expected: int): Nat = let
   val ()=performance_reset()
   val height=test_prepare(f,d,cache,r,root,24,300,ViewRead)
@@ -462,8 +462,8 @@ fun first_embed{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),n: int(n),i: i
 fun selection_x(f: !Font,r: !Rend,tabs: !Tabs): int = case+ tabs of
   | TNil() => 0 | TCons(d,p,t,s,rest) => let val node=first_embed(d,doc_node_count(d),0)
   in (case+ node_ix(doc_node_count(d),node) of
-    | ~None_vt() => 0
-    | ~Some_vt(ni) => let
+    | @{found=false, at=_} => 0
+    | @{found=true, at=ni} => let
         val indent=imul(doc_node_depth_at(d,ni),20) val x=iadd(editor_colx(f,r,0,640),indent)
       in editor_colx(f,r,x,isub(doc_visual_width(d),indent)) end) end
 fun selection_pixels{c,n,i:nat} .<n>. (left: int(n),pixels: !BufN(c),i: int(i),bottom: int,found: &int >> _,errors: Nat): Nat =
@@ -706,11 +706,11 @@ fun same_lines_checked{nD1,tD1,nD2,tD2:nat}(count: int,a: !DocOf(nD1, tD1),b: !D
   if n >= 0 then same_lines(n,a,b,0,0) else 1 end
 fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int): Nat =
   case+ node_ix(doc_node_count(a),i) of
-  | ~None_vt() => 1
-  | ~Some_vt(ia) => (
+  | @{found=false, at=_} => 1
+  | @{found=true, at=ia} => (
       case+ node_ix(doc_node_count(b),i) of
-      | ~None_vt() => 1
-      | ~Some_vt(ib) => test_miss(ieq(doc_node_y_at(a,ia),doc_node_y_at(b,ib)) andalso ieq(doc_node_height_at(a,ia),doc_node_height_at(b,ib)))
+      | @{found=false, at=_} => 1
+      | @{found=true, at=ib} => test_miss(ieq(doc_node_y_at(a,ia),doc_node_y_at(b,ib)) andalso ieq(doc_node_height_at(a,ia),doc_node_height_at(b,ib)))
     )
 fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: Nat): Nat =
   if left = 0 then acc else same_nodes(left-1,a,b,iadd(i,1),

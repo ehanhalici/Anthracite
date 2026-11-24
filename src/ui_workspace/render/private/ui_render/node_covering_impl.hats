@@ -3,8 +3,8 @@ fun node_covering_impl{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll
   val best = node_covering_m(d, y, oy, scroll, 0, sn, ~1)
 in
   case+ node_ix(sn, best) of
-  | ~Some_vt(x) => Some_vt(x)
-  | ~None_vt() => None_vt()
+  | @{found=true, at=x} => Some_vt(x)
+  | @{found=false, at=_} => None_vt()
 end
 
 implement node_covering(d, y, oy, scroll) = node_covering_impl(d, y, oy, scroll)
@@ -50,8 +50,8 @@ fun click_doc{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), x: int, y: i
 in
   if ige(ni, 0) andalso (is_kind(hk, KImage) orelse is_kind(hk, KEmbed)) andalso not(was_raw) then
     (case+ node_ix(doc_node_count(d), ni) of
-      | ~Some_vt(x) => doc_set_caret_move(d, doc_node_start_at(d, x))
-      | ~None_vt() => ())
+      | @{found=true, at=x} => doc_set_caret_move(d, doc_node_start_at(d, x))
+      | @{found=false, at=_} => ())
   else if visual_layout_refresh(f,r,d) then let
     val target=visual_click_source(f,d,x,y,colx,oy,scroll,lh,scratch)
   in if is_on(keep) then doc_set_caret_extend(d,target) else doc_set_caret_move(d,target) end

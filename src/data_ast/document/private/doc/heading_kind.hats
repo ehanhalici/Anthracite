@@ -99,8 +99,8 @@ fun ast_style_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), nn: int
     if cur < 0 then acc
     else (
       case+ node_ix(nn, cur) of
-      | ~None_vt() => acc
-      | ~Some_vt(c) => let
+      | @{found=false, at=_} => acc
+      | @{found=true, at=c} => let
           val k = doc_node_kind_at(d, c)
           val fl = doc_node_flags_at(d, c)
           val bit = lor_int(style_bit(k), flag_style(fl))
@@ -119,8 +119,8 @@ implement ast_style(d, i) = let
   val nn = doc_node_count(d)
 in
   case+ node_ix(nn, i) of
-  | ~None_vt() => 0
-  | ~Some_vt(k) => let
+  | @{found=false, at=_} => 0
+  | @{found=true, at=k} => let
       val self_fl = doc_node_flags_at(d, k)
       val init_err = (if iand(self_fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
       val init = lor_int(init_err, lor_int(flag_style(self_fl), style_bit(doc_node_kind_at(d, k))))
@@ -223,13 +223,13 @@ implement doc_text_len(d) =
 implement node_ix(n, i) = let
   val [k:int] k = airlock_int(i)
 in
-  if k >= 0 then (if k < n then Some_vt(k) else None_vt()) else None_vt()
+  if k >= 0 then (if k < n then @{found=true, at=k} else @{found=false, at=0}) else @{found=false, at=0}
 end
 
 implement text_ix(t, p) = let
   val [k:int] k = airlock_int(p)
 in
-  if k >= 0 then (if k < t then Some_vt(k) else None_vt()) else None_vt()
+  if k >= 0 then (if k < t then @{found=true, at=k} else @{found=false, at=0}) else @{found=false, at=0}
 end
 
 implement doc_node_kind_at(d, i) = kind_of(node_get_at(d, i, 0))
@@ -291,6 +291,6 @@ implement doc_layout_store_node_y(d, node, y) = let
   val n = doc_node_count(d)
 in
   case+ node_ix(n, node) of
-  | ~None_vt() => ()
-  | ~Some_vt(k) => doc_node_set_y_at(d, k, y)
+  | @{found=false, at=_} => ()
+  | @{found=true, at=k} => doc_node_set_y_at(d, k, y)
 end

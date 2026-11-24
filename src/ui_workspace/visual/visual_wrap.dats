@@ -105,8 +105,8 @@ fun advance_wrap_cursor_at{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n:
 (* The cursor cur is a stored int: parsed once before the walk. *)
 fun advance_wrap_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, pos: int): int =
   case+ node_ix(n, cur) of
-  | ~None_vt() => n
-  | ~Some_vt(c) => advance_wrap_cursor_at(d, n, c, pos)
+  | @{found=false, at=_} => n
+  | @{found=true, at=c} => advance_wrap_cursor_at(d, n, c, pos)
 
 fun block_kind_at{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), pos: int, i: int(i), best_k: NodeKind): NodeKind =
   if i >= n then best_k
@@ -126,15 +126,15 @@ fun block_kind_at{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), 
 
 fun block_kind_from{n,t:nat}(d: !DocOf(n, t), n: int(n), pos: int, cur: int): NodeKind =
   case+ node_ix(n, cur) of
-  | ~None_vt() => KNone
-  | ~Some_vt(c) => block_kind_at(d, n, pos, c, KNone)
+  | @{found=false, at=_} => KNone
+  | @{found=true, at=c} => block_kind_at(d, n, pos, c, KNone)
 
 (* Whether the byte just before the end position `stop` is v (false when that
    position is not in the text). *)
 fun byte_before_is{n,t:nat}(d: !DocOf(n, t), stop: int, v: int): bool =
   case+ text_ix(doc_text_len(d), isub(stop, 1)) of
-  | ~None_vt() => false
-  | ~Some_vt(p) => ieq(doc_byte_at(d, p), v)
+  | @{found=false, at=_} => false
+  | @{found=true, at=p} => ieq(doc_byte_at(d, p), v)
 
 fun line_target_width_kind(k: NodeKind, default_w: int): int =
   if is_kind(k, KQuote) orelse is_kind(k, KCallout) then imax(32, isub(default_w, 24))

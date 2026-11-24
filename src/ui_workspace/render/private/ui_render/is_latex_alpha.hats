@@ -174,8 +174,8 @@ fun math_script_scalar{nD1,tD1:nat}(d: !DocOf(nD1, tD1),p: int,en: int,out: &Buf
   val finish=doc_advance_cps(d,p,en,1)
 in
   case+ text_ix(doc_text_len(d),p) of
-  | ~None_vt() => p
-  | ~Some_vt(q) => let
+  | @{found=false, at=_} => p
+  | @{found=true, at=q} => let
     val byte=doc_byte_at(d,q)
     val symbol=if superscript then math_char_to_sup(byte) else math_char_to_sub(byte)
     val ()=if igt(c_strlen(symbol),0) then buffer_append_string(out,symbol) else let

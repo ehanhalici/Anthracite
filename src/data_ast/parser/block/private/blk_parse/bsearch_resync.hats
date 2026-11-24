@@ -52,8 +52,8 @@ fun parse_with_resync{tD1,f:nat}{c,n:nat | 8*n <= c}(
   val tl = doc_text_len(d)
 in
   case+ text_ix(tl + 1, from) of
-  | ~Some_vt(p0) => parse_lines_at(d, tl, p0, stk, resync, count, delta, minpos, matched_old)
-  | ~None_vt() => let
+  | @{found=true, at=p0} => parse_lines_at(d, tl, p0, stk, resync, count, delta, minpos, matched_old)
+  | @{found=false, at=_} => let
       val () = println!("event=parse status=failed reason=text_range from=", from, " text=", tl)
       val () = doc_parse_reject(d, PARSE_TEXT_RANGE)
     in
@@ -207,8 +207,8 @@ fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 64*t <= c}(
       val n = doc_node_count(d)
     in
       case+ node_ix(n, iadd(parent, idxdelta)) of
-      | ~None_vt() => ()
-      | ~Some_vt(k) => doc_set_at(d, k, NF_FIRST_CHILD, shifted)
+      | @{found=false, at=_} => ()
+      | @{found=true, at=k} => doc_set_at(d, k, NF_FIRST_CHILD, shifted)
     end
   end else ()
 
@@ -228,8 +228,8 @@ in
   if ige(new_i, 0) then (
     restore_copied_parent(d, old_b, total, par0, idxdelta);
     case+ node_ix(doc_node_count(d), new_i) of
-    | ~None_vt() => ()
-    | ~Some_vt(k) => (
+    | @{found=false, at=_} => ()
+    | @{found=true, at=k} => (
         set_node_extra1(d, old_b, total, i, k, idxdelta);
         set_node_extra2(d, old_b, total, i, k, delta, idxdelta)
       )
@@ -266,8 +266,8 @@ fun find_last_top_left{n,t:nat} {k:nat} .<k>. (
   else if ige(cur, to_i) then last
   else (
     case+ node_ix(n, cur) of
-    | ~None_vt() => last
-    | ~Some_vt(ci) => let
+    | @{found=false, at=_} => last
+    | @{found=true, at=ci} => let
         val sub = doc_node_subend_at(d, ci)
         val next_i = (if igt(sub, cur) then sub else iadd(cur, 1))
       in

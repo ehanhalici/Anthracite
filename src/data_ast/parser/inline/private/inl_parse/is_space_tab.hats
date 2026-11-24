@@ -26,18 +26,18 @@ typedef inl_end(p:int, e:int) = [q:int | p < q; q <= e] int(q)
 (* Is the byte at i, inside the range [0, e), the byte ch / a space or tab? *)
 fun is_byte_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, ch: int): bool =
   case+ doc_byte_in(d, i, e) of
-  | ~Some_vt(b) => ieq(b, ch)
-  | ~None_vt() => false
+  | @{found=true, at=b} => ieq(b, ch)
+  | @{found=false, at=_} => false
 
 fun is_space_tab_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
   case+ doc_byte_in(d, i, e) of
-  | ~Some_vt(b) => is_space_tab(b)
-  | ~None_vt() => false
+  | @{found=true, at=b} => is_space_tab(b)
+  | @{found=false, at=_} => false
 
 fun is_punct_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
   case+ doc_byte_in(d, i, e) of
-  | ~Some_vt(b) => is_ascii_punct(b)
-  | ~None_vt() => false
+  | @{found=true, at=b} => is_ascii_punct(b)
+  | @{found=false, at=_} => false
 
 (* The first byte ch in [p, e): its position q, p <= q < e, or None. *)
 fun find_char_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
@@ -208,8 +208,8 @@ fun doc_to_lower(c: int): int =
 (* Is the byte at i, inside the range [0, e), the byte c after lower-casing? *)
 fun lower_is_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, c: int): bool =
   case+ doc_byte_in(d, i, e) of
-  | ~Some_vt(b) => ieq(doc_to_lower(b), c)
-  | ~None_vt() => false
+  | @{found=true, at=b} => ieq(doc_to_lower(b), c)
+  | @{found=false, at=_} => false
 
 fun doc_ends_ext4{nD1,tD1:nat}(d: !DocOf(nD1, tD1), en: int, c1: int, c2: int, c3: int, c4: int): bool =
   lower_is_in(d, isub(en, 4), en, c1) andalso lower_is_in(d, isub(en, 3), en, c2) andalso

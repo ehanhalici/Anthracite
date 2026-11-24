@@ -12,8 +12,8 @@ staload "data_ast/syntax/ast_verify.sats"
 
 fun node0_is_callout{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool =
   case+ node_ix(doc_node_count(d), 0) of
-  | ~None_vt() => false
-  | ~Some_vt(k) => is_kind(doc_node_kind_at(d, k), KCallout)
+  | @{found=false, at=_} => false
+  | @{found=true, at=k} => is_kind(doc_node_kind_at(d, k), KCallout)
 
 fun verify(text: string, body_lines: int, end_line: int): int = let
   val before = mem_live()

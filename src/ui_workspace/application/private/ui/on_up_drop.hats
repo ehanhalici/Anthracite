@@ -214,14 +214,14 @@ fun find_img_run{n,t:nat}{i:nat | i <= n} .<n-i>. (doc: !DocOf(n, t), n: int(n),
 
 fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: int): int =
   case+ node_ix(doc_node_count(doc), i) of
-  | ~None_vt() => ~1
-  | ~Some_vt(c) => find_img_run(doc, doc_node_count(doc), c)
+  | @{found=false, at=_} => ~1
+  | @{found=true, at=c} => find_img_run(doc, doc_node_count(doc), c)
 
 (* The y and height of node ni, (~1, 0) when ni is not a node. *)
 fun node_y_height{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int): @(int, int) =
   case+ node_ix(doc_node_count(doc), ni) of
-  | ~None_vt() => @(~1, 0)
-  | ~Some_vt(k) => @(doc_node_y_at(doc, k), doc_node_height_at(doc, k))
+  | @{found=false, at=_} => @(~1, 0)
+  | @{found=true, at=k} => @(doc_node_y_at(doc, k), doc_node_height_at(doc, k))
 
 fun selftest_write_notes(pf: !Ingress | root: string): int = let
   val f1 = selftest_fixture_path(root, "a.md")

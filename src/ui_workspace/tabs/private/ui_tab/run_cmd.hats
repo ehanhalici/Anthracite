@@ -204,8 +204,8 @@ fun md_digit_prefix_m{nD1,tD1:nat} {rem:nat} .<rem>. (d: !DocOf(nD1, tD1), i: in
   else if ige(i, n) orelse igt(cnt, 5) then 0
   else (
     case+ text_ix(doc_text_len(d), i) of
-    | ~None_vt() => 0
-    | ~Some_vt(p) => let
+    | @{found=false, at=_} => 0
+    | @{found=true, at=p} => let
         val c = doc_byte_at(d, p)
       in
         if ige(c, 48) andalso ile(c, 57) then md_digit_prefix_m(d, iadd(i, 1), n, iadd(cnt, 1), rem - 1)
@@ -220,8 +220,8 @@ fun md_hash_prefix_m{nD1,tD1:nat} {rem:nat} .<rem>. (d: !DocOf(nD1, tD1), i: int
   else if ige(i, n) orelse igt(cnt, 6) then 0
   else (
     case+ text_ix(doc_text_len(d), i) of
-    | ~None_vt() => 0
-    | ~Some_vt(p) => let
+    | @{found=false, at=_} => 0
+    | @{found=true, at=p} => let
         val c = doc_byte_at(d, p)
       in
         if ieq(c, 35) then md_hash_prefix_m(d, iadd(i, 1), n, iadd(cnt, 1), rem - 1)
@@ -234,8 +234,8 @@ fun md_line_prefix_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, n: int): int =
   if ilt(ls, 0) orelse ige(ls, n) then 0
   else (
     case+ text_ix(doc_text_len(d), ls) of
-    | ~None_vt() => 0
-    | ~Some_vt(p0) => let
+    | @{found=false, at=_} => 0
+    | @{found=true, at=p0} => let
         val b0 = doc_byte_at(d, p0)
       in
         if ieq(b0, 35) then md_hash_prefix_m(d, ls, n, 0, 8)

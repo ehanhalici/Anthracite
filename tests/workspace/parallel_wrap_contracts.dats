@@ -55,11 +55,11 @@ fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD
   if left = 0 then acc else same_lines(left-1,a,b, (i+1), (acc+test_miss(ieq(doc_line_y(a,i),doc_line_y(b,i)) andalso ieq(doc_line_step(a,i),doc_line_step(b,i)))))
 fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int): Nat =
   case+ node_ix(doc_node_count(a),i) of
-  | ~None_vt() => 1
-  | ~Some_vt(ia) => (
+  | @{found=false, at=_} => 1
+  | @{found=true, at=ia} => (
       case+ node_ix(doc_node_count(b),i) of
-      | ~None_vt() => 1
-      | ~Some_vt(ib) => test_miss(ieq(doc_node_y_at(a,ia),doc_node_y_at(b,ib)) andalso ieq(doc_node_height_at(a,ia),doc_node_height_at(b,ib)))
+      | @{found=false, at=_} => 1
+      | @{found=true, at=ib} => test_miss(ieq(doc_node_y_at(a,ia),doc_node_y_at(b,ib)) andalso ieq(doc_node_height_at(a,ia),doc_node_height_at(b,ib)))
     )
 fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (left: int(n),a: !DocOf(nD1, tD1),b: !DocOf(nD2, tD2),i: int,acc: Nat): Nat =
   if left = 0 then acc else same_nodes(left-1,a,b, (i+1),

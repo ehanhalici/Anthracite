@@ -73,7 +73,8 @@ busy) and, in a `-DANTHRACITE_TSAN=ON` build directory, `ctest -L tsan`.
 - `ab_compare.py BASE_BIN NEW_BIN FIXTURE_DIR [RUNS] [ROUNDS]`: first-frame phase
   times of two `document_performance` builds, alternating order, median and min
   per round. Build the base separately (`git worktree add --detach … <commit>`,
-  copy `fonts/`); run at load average < 2.
+  copy `fonts/`); run at load average < 2. Both tools always run on the nested
+  Xephyr display `:5.0` and ignore the inherited `DISPLAY`.
 - `profile_diff.py LIBPROFILER BASE_BIN NEW_BIN FIXTURE_DIR [RUNS] [self|incl]`:
   function-level CPU sample difference using gperftools' `libprofiler.so`
   (no `pprof` needed).

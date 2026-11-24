@@ -326,8 +326,8 @@ fun image_item_hit(s: &App_record, hit: DownHit, which: ImageItem): bool =
 
 fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, dst: &Buf >> _): void =
   case+ node_ix(doc_node_count(doc), ni) of
-  | ~None_vt() => ()
-  | ~Some_vt(k) => let
+  | @{found=false, at=_} => ()
+  | @{found=true, at=k} => let
       val st = doc_node_start_at(doc, k)
       val en = doc_node_end_at(doc, k)
       val () = buf_ensure(dst, iadd(isub(en, st), 2))

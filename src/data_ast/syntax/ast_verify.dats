@@ -36,8 +36,8 @@ fun v_i2_node{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), n: int(n), i: int(i)): bo
   val sib_ok =
     if sib >= 0 then (
       case+ node_ix(n, sib) of
-      | ~None_vt() => false
-      | ~Some_vt(s) => sib = sub andalso doc_node_parent_at(d, s) = p
+      | @{found=false, at=_} => false
+      | @{found=true, at=s} => sib = sub andalso doc_node_parent_at(d, s) = p
     ) else true
 in
   p_ok andalso sub_ok andalso fc_ok andalso sib_ok
@@ -56,8 +56,8 @@ fun v_i3_child_left{n,t:nat} {k:nat} .<k>. (
   left: int(k), d: !DocOf(n, t), n: int(n), c: int, st: int, en: int
 ): bool =
   case+ node_ix(n, c) of
-  | ~None_vt() => true
-  | ~Some_vt(ci) =>
+  | @{found=false, at=_} => true
+  | @{found=true, at=ci} =>
       if left = 0 then false
       else let
         val c_st = doc_node_start_at(d, ci)
@@ -66,8 +66,8 @@ fun v_i3_child_left{n,t:nat} {k:nat} .<k>. (
         val next_c = doc_node_next_sib_at(d, ci)
         val ord_ok =
           (case+ node_ix(n, next_c) of
-           | ~None_vt() => true
-           | ~Some_vt(nx) => c_en <= doc_node_start_at(d, nx))
+           | @{found=false, at=_} => true
+           | @{found=true, at=nx} => c_en <= doc_node_start_at(d, nx))
       in
         if in_bounds andalso ord_ok then v_i3_child_left(left - 1, d, n, next_c, st, en)
         else false
@@ -128,8 +128,8 @@ fun v_i5{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)
     val sib = doc_node_next_sib_at(d, i)
     val gap_ok =
       (case+ node_ix(n, sib) of
-       | ~None_vt() => true
-       | ~Some_vt(s) => v_gap(d, doc_node_end_at(d, i), doc_node_start_at(d, s)))
+       | @{found=false, at=_} => true
+       | @{found=true, at=s} => v_gap(d, doc_node_end_at(d, i), doc_node_start_at(d, s)))
   in
     if gap_ok then v_i5(d, n, i + 1)
     else false
@@ -146,8 +146,8 @@ fun v_i6{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)
       if p < 0 then dp = 0
       else (
         case+ node_ix(n, p) of
-        | ~None_vt() => false
-        | ~Some_vt(pi) => dp = doc_node_depth_at(d, pi) + 1
+        | @{found=false, at=_} => false
+        | @{found=true, at=pi} => dp = doc_node_depth_at(d, pi) + 1
       )
   in
     if dp_ok then v_i6(d, n, i + 1)

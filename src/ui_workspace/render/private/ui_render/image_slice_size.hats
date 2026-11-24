@@ -25,13 +25,13 @@ fun image_requested_size{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: i
   val ka = doc_find_child(d, i, KWikiAlias)
 in
   case+ node_ix(nn, ka) of
-  | ~Some_vt(xa) => image_slice_size(d, doc_node_start_at(d, xa), doc_node_end_at(d, xa))
-  | ~None_vt() => let
+  | @{found=true, at=xa} => image_slice_size(d, doc_node_start_at(d, xa), doc_node_end_at(d, xa))
+  | @{found=false, at=_} => let
       val kt = doc_find_child(d, i, KText)
     in
       case+ node_ix(nn, kt) of
-      | ~Some_vt(xt) => image_slice_size(d, doc_node_start_at(d, xt), doc_node_end_at(d, xt))
-      | ~None_vt() => image_node_size_fallback(d, i)
+      | @{found=true, at=xt} => image_slice_size(d, doc_node_start_at(d, xt), doc_node_end_at(d, xt))
+      | @{found=false, at=_} => image_node_size_fallback(d, i)
     end
 end
 

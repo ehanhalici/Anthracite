@@ -143,14 +143,14 @@ fun is_ar_byte(b: int): bool =
 (* Whether the text holds the byte v at p (false when p is not in the text). *)
 fun byte_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int): bool =
   case+ text_ix(doc_text_len(d), p) of
-  | ~None_vt() => false
-  | ~Some_vt(q) => ieq(doc_byte_at(d, q), v)
+  | @{found=false, at=_} => false
+  | @{found=true, at=q} => ieq(doc_byte_at(d, q), v)
 
 (* Whether the text holds an Arabic lead byte at p (false when p is not in the text). *)
 fun ar_byte_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int): bool =
   case+ text_ix(doc_text_len(d), p) of
-  | ~None_vt() => false
-  | ~Some_vt(q) => is_ar_byte(doc_byte_at(d, q))
+  | @{found=false, at=_} => false
+  | @{found=true, at=q} => is_ar_byte(doc_byte_at(d, q))
 
 fun doc_caret_is_ar{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let
   val c = doc_caret(d)

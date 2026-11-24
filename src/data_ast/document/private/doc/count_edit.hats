@@ -98,11 +98,11 @@ in
     val t1 = doc_text_len(d) + 1
   in
     case+ text_ix(t1, iadd(at, newlen)) of
-    | ~None_vt() => rebuild_lines(d)
-    | ~Some_vt(e) =>
+    | @{found=false, at=_} => rebuild_lines(d)
+    | @{found=true, at=e} =>
         (case+ text_ix(t1, at) of
-         | ~None_vt() => rebuild_lines(d)
-         | ~Some_vt(a) => lines_apply_range(d, old_n, a, oldlen, newlen, e))
+         | @{found=false, at=_} => rebuild_lines(d)
+         | @{found=true, at=a} => lines_apply_range(d, old_n, a, oldlen, newlen, e))
   end
 end
 

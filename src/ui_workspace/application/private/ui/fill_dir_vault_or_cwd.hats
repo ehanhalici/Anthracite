@@ -98,8 +98,8 @@ end
 (* The byte span of node ni, None when ni is not a node of the document. *)
 fun node_span{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int): Option_vt(@(int, int)) =
   case+ node_ix(doc_node_count(doc), ni) of
-  | ~None_vt() => None_vt()
-  | ~Some_vt(k) => Some_vt(@(doc_node_start_at(doc, k), doc_node_end_at(doc, k)))
+  | @{found=false, at=_} => None_vt()
+  | @{found=true, at=k} => Some_vt(@(doc_node_start_at(doc, k), doc_node_end_at(doc, k)))
 
 fun touch_here(doc: &Doc >> Doc): void = let
   val () = doc_touch(doc)
