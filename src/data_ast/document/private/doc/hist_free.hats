@@ -67,6 +67,7 @@ datavtype Doc_(int, int) = {n,t:nat} DOC(n, t) of @{
 , pending_jump= int
 , view_start= int, view_finish= int, parse_generation= int, parse_status= int
 , regions= Buf, hidden= Buf
+, clock= Clock
 }
 (* The gap buffer's logical length is its capacity: every byte of the allocation is
    addressable, so every byte can be read through GapOf (doc_byte_at, doc_peek). The line
@@ -83,6 +84,8 @@ assume DocOf(n:int, t:int) = Doc_(n, t)
 #include "data_ast/document/private/doc/doc_visual_owner.hats"
 #include "data_ast/document/private/doc/doc_visual_index_impl.hats"
 
+fun doc_no_clock(): Instant = 0L
+
 implement doc_open() = DOC(@{
   gap= gap_make(255), lines= lines_buf_make(), nodes= nodes_make(), lay= layout_open(), visual= None_vt(), media= buf_make(0), anchors= buf_make(0)
 , uhist= HNil(), rhist= HNil()
@@ -94,7 +97,11 @@ implement doc_open() = DOC(@{
 , pending_jump= ~1
 , view_start= 0, view_finish= ~1, parse_generation= 0, parse_status= 0
 , regions= buf_make(64 * 16), hidden= buf_make(DOC_OPEN_HIDDEN_INITIAL_BYTES)
+, clock= doc_no_clock
 })
+
+implement doc_set_clock(d, clock) = case+ d of | @DOC(s) => let val () = s.clock := clock in fold@(d) end
+implement doc_clock(d) = case+ d of | @DOC(s) => let val c = s.clock in fold@(d); c end
 
 implement doc_set_flash_span(d, line, start, finish, until) =
   case+ d of

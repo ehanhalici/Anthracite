@@ -54,12 +54,12 @@ datavtype TabOpened(int) =
 fun tab_open_plan(path: !Buf, use_kept: bool): [s:nat | s <= 2] TabOpen(s)
 (* An image opens as a tab without text when its file is there (else nothing opens); a note
    goes on to its next request. *)
-fun tabs_open_checked(ts: Tabs, idx: int, path: Buf, use_kept: bool, a: Answer(nk_state)): TabOpened(2)
+fun tabs_open_checked(clock: Clock, ts: Tabs, idx: int, path: Buf, use_kept: bool, a: Answer(nk_state)): TabOpened(2)
 (* The kept document when its file is unchanged (appended), else the note is asked for. *)
 fun tabs_open_kept_stamped(ts: Tabs, path: Buf, kept: &ClosedDocs >> _, a: Answer(nk_stamp)): TabOpened(1)
 (* A note that is there but cannot be loaded opens nothing (reported); a missing note opens
    an empty document for the new file. *)
-fun tabs_open_note(ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)): Tabs
+fun tabs_open_note(clock: Clock, ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)): Tabs
 
 (* Saving tab idx: nothing to write (no such tab, no path, an image), a check of whether the
    path is an image (or, for a flush, whether it changed), or the write of its text. *)

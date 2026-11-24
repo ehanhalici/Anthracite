@@ -2,6 +2,7 @@
 
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
+staload "foundation/instant.sats"
 
 (* Every position below is a static index: a line start ls <= t, a range p <= e <= t. *)
 fun line_end{n,t,ls:nat | ls <= t}(d: !DocOf(n, t), ls: int(ls)): [le:nat | ls <= le; le <= t] int(le)
@@ -24,5 +25,5 @@ fun blk_parse_until{t,f,n:nat}(
 fun ast_parse_all{t:nat}(d: &DocText(t) >> DocText(t)): void
 
 fun ast_reparse_v2{t:nat}(
-  d: &DocText(t) >> DocText(t), at: int, oldlen: int, newlen: int
+  clock: Clock, d: &DocText(t) >> DocText(t), at: int, oldlen: int, newlen: int
 ): void

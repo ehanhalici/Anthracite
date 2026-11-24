@@ -60,7 +60,7 @@ in
 end
 
 fun close_clicked_tab_step(pf: !Ingress | s: &App_record >> _, ts0: Tabs, ti: int, close: Toggle): Tabs = let
-  val ts2 = tab_keep_one(drop_if(pf | ts0, ti, close, s.closed), close)
+  val ts2 = tab_keep_one(ingress_clock(pf | ), drop_if(pf | ts0, ti, close, s.closed), close)
   val () = if is_on(close) then down_menu_close(pf | s, ts2, ti) else ()
 in
   ts2

@@ -11,13 +11,13 @@ fun app_is_image(pf: !Ingress | path: !Buf): bool =
 (* The open loop: the index of TabOpen(s) falls with each request. *)
 fun app_tab_open_run{s:nat} .<s>. (pf: !Ingress | ts: Tabs, idx: int, path: Buf, step: TabOpen(s), kept: &ClosedDocs >> _): Tabs =
   case+ step of
-  | ~TabOpenCheck(n) => (case+ tabs_open_checked(ts, idx, path, closed_docs_on(kept), ingress_answer(pf | n)) of
+  | ~TabOpenCheck(n) => (case+ tabs_open_checked(ingress_clock(pf | ), ts, idx, path, closed_docs_on(kept), ingress_answer(pf | n)) of
     | ~TabOpenedDone(ts2) => ts2
     | ~TabOpenedAsk(ts2, path2, next) => app_tab_open_run(pf | ts2, idx, path2, next, kept))
   | ~TabOpenKept(n) => (case+ tabs_open_kept_stamped(ts, path, kept, ingress_answer(pf | n)) of
     | ~TabOpenedDone(ts2) => ts2
     | ~TabOpenedAsk(ts2, path2, next) => app_tab_open_run(pf | ts2, idx, path2, next, kept))
-  | ~TabOpenNote(n) => tabs_open_note(ts, idx, path, ingress_answer(pf | n))
+  | ~TabOpenNote(n) => tabs_open_note(ingress_clock(pf | ), ts, idx, path, ingress_answer(pf | n))
 
 (* Opens path in a tab at idx (replacing tab idx, appended past the end); a store that keeps
    closed documents lends one when its file is unchanged. *)

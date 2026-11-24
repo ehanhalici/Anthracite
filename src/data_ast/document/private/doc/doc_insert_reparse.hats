@@ -1,7 +1,7 @@
 fun doc_insert_reparse(d: &Doc >> Doc, at: int, n: int): void = let
   val () = lines_apply_edit(d, at, 0, n)
   val () = folds_apply_edit(d, at, 0, n)
-  val () = ast_reparse_v2(d, at, 0, n)
+  val () = ast_reparse_v2(doc_clock(d), d, at, 0, n)
 in
   fold_apply(d)
 end

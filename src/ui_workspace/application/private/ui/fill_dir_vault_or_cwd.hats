@@ -21,9 +21,9 @@ fun cmd_if(ts: Tabs, idx: int, cmd: Cmd, go: Toggle): Tabs =
 fun drop_if(pf: !Ingress | ts: Tabs, ti: int, go: Toggle, kept: &ClosedDocs >> _): Tabs =
   if is_on(go) then app_tabs_drop_kept(pf | ts, ti, kept) else ts
 
-fun tab_keep_one(ts: Tabs, close: Toggle): Tabs =
+fun tab_keep_one(clock: Clock, ts: Tabs, close: Toggle): Tabs =
   if is_on(close) then
-    if ieq(tabs_len(ts), 0) then new_empty_tab(ts) else ts
+    if ieq(tabs_len(ts), 0) then new_empty_tab(clock, ts) else ts
   else ts
 
 fun open_row(pf: !Ingress | ts: Tabs, tree: !Buf, meta: &Buf >> _, row: int, go: Toggle): Tabs =

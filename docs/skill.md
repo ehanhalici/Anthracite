@@ -163,8 +163,11 @@ Saat `ingress_now` ile `Instant` (nat ns, `foundation/instant.sats`) olarak okun
 evre sayaçları da böyledir: `main.dats` `rend_set_clock(r, ingress_clock(pf | ))` ile `Rend`'e
 saati verir; render, font ve layout evreleri `performance_mark(clock)` / `performance_mark_end`
 ile `Rend`'in saatiyle ölçer (profil kapalıyken saat çağrılmaz; `Rend`'in saati yoksa 0 okunur,
-evre ölçülmez). Kalan ham sayaç: `performance_now_ns` yalnız `ast_reparse_v2` evresinde
-(belge saati taşımaz). Tek
+evre ölçülmez). `AST_REPARSE` evresi belgenin saatiyle ölçülür: `Doc` bir `Clock` alanı taşır
+(`doc_set_clock`/`doc_clock`; `doc_open()` saatsiz, 0 okur), kabuk üretimdeki her belge
+oluşturma yerinde `ingress_clock` ile verir (embed alt belgeleri `work_clock`, klon kaynağın
+saatini alır); `ast_reparse_v2` saati parametre alır. Ham saat okuyan `performance_now_ns`
+ve `performance_phase_end` kalktı. Tek
 örnek kilidi `InstanceLock` (sahip pid'i `Option_vt(Nat)`), fontconfig `FontPathRead`
 döner.
 Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_path.sats`,

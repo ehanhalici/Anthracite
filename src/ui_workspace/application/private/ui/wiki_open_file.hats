@@ -152,6 +152,7 @@ fun close_active_tab(pf: !Ingress | ts: Tabs, idx: int, kept: &ClosedDocs >> _):
 in
   if ieq(tabs_len(ts2), 0) then let
     var d: Doc = doc_open()
+    val () = doc_set_clock(d, ingress_clock(pf | ))
     var p = buf_make(CLOSE_ACTIVE_TAB_BUFFER_INITIAL_BYTES)
     var t = buf_make(CLOSE_ACTIVE_TAB_BUFFER_ALTERNATE_INITIAL_BYTES)
     val () = buffer_append_string(t, "Yeni Not")
@@ -160,8 +161,9 @@ in
   end else ts2
 end
 
-fun new_empty_tab(ts: Tabs): Tabs = let
+fun new_empty_tab(clock: Clock, ts: Tabs): Tabs = let
   var d: Doc = doc_open()
+  val () = doc_set_clock(d, clock)
   var p = buf_make(NEW_EMPTY_TAB_BUFFER_INITIAL_BYTES)
   var t = buf_make(NEW_EMPTY_TAB_BUFFER_ALTERNATE_INITIAL_BYTES)
   val () = buffer_append_string(t, "Yeni Not")
