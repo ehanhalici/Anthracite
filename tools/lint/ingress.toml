@@ -4,6 +4,13 @@
 #   python3 tools/lint/ats_modules.py --freeze-ingress
 
 [raw_face_importers]
+# Phase 6 left these: the renderer still reads while it draws (embed source stamps on every
+# frame and in embed navigation/selection events, the embedded note on an embed-cache miss,
+# image bytes on a texture-cache miss, text file rows, vault link and media resolution, the
+# image sniff of a tab without an extension). Their requests need a per-frame answer memo in
+# the render cache that the shell refreshes before each frame (from the previous frame's
+# requests) and fills between draw passes; that design is written down in docs/skill.md
+# (Ingress, "Kalan") and is the next step, not a limit of the door.
 "src/ui_workspace/embed/embedded_doc.dats" = ["src/os/fs.sats", "src/os/fs_buf.sats"]
 "src/ui_workspace/embed/embedded_doc.sats" = ["src/os/fs.sats"]
 "src/ui_workspace/render/ui_render.dats" = ["src/os/fs.sats", "src/os/vault_path.sats"]

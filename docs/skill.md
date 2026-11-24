@@ -192,6 +192,15 @@ bekleyen bir devam yalnız `NeedNote`'un yanıtını alabilir (tip denetimi zorl
 - Yorumlayıcı (`src/ingress/ingress_need.dats`) her isteği çekirdeğin eskiden yaptığı
   gibi yapar (aynı sistem çağrıları, aynı `DOC save_ok` logları): okumanın isteğe
   taşınması davranış değiştirmez.
+- Kalan (Faz 6 sonu, `tools/lint/ingress.toml`'daki 3 satır): renderer çizerken okur
+  (gömme kaynak damgaları her karede ve gömme gezinme/seçim olaylarında, gömme önbelleği
+  ıskasında gömülü not, doku önbelleği ıskasında resim baytları, metin dosyası satırları,
+  kasa bağlantı/medya çözümü, uzantısız sekmenin resim koklaması). Hedef tasarım: render
+  önbelleğinde (`Cache`) kare başına bir yanıt hafızası; çekirdek bakar, bilinmeyen anahtarı
+  istek olarak kaydeder; kabuk kareden önce önceki karenin kullandığı uçucu yanıtları
+  yeniler (bugünkü kare başı okumayla aynı tazelik), ıskada yanıtlayıp kareyi
+  `rend_begin`'den yeniden çizer (en çok birkaç geçiş), olaydan sonra kalan istekleri
+  yanıtlar.
 
 **Paranoyak denetçi** (`tools/lint/ats_paranoid.py`, birim testleri
 `ats_paranoid_rules`): kapının tersine hiçbir şeyi affetmez. Kapının bütün
