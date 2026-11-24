@@ -10,6 +10,5 @@ fun ot_ligation_tables_dispose{n,i:nat | i <= n}(t: OtLigationTables(n,i)): void
 fun ot_ligation_tables_read{nb:nat}(b: !BufN(nb),h: OtLookupInfo(1),glyphs: int,maximum: &int >> _): OtLigationTablesRead
 fun ot_ligation_payload{nb:nat}(b: !BufN(nb),s: OtSpan,glyphs: int,action: OtLookupKind(1)): GsubLigaturesRead
 fun ot_ligation_charge{nb:nat}(b: !BufN(nb),info: GsubLigatureInfo,remaining: &int >> _): bool
-fun ot_ligation_tables_query{n,c:nat}(b: !Buf,t: !OtLigationTables(n,n),input: !BufN(c),count: int,start: int,remaining: &int >> _): GsubLigatureMatch
 fun ot_ligation_tables_query_n{n,c,nb:nat}(b: !BufN(nb),t: !OtLigationTables(n,n),input: !BufN(c),count: int,start: int,remaining: &int >> _): GsubLigatureMatch
 fun ot_ligation_tables_input_n{n,nb:nat}(b: !BufN(nb),t: !OtLigationTables(n,n),glyph: int,remaining: &int >> _): GsubLigatureInputBound

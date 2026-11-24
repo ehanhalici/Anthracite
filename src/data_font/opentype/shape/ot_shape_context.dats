@@ -34,7 +34,7 @@ implement ot_shape_context(b,t,domain,r,masks) = let
   val language=language(b,script,r.language)
   val required=required(b,language)
   val stage=if required.found then required_stage(ot_shape_stage_count(domain,r.profile),domain,r,
-    ot_record_tag_in(b,info.features,required.index),0) else ShapeVariation()
+    ot_record_tag(b,info.features,required.index),0) else ShapeVariation()
 in @{domain=domain,request=r,masks=masks,language=language,required=required,requiredStage=stage} end
 fun selected{nb:nat}{kind:int}(b: !BufN(nb),t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),stage: OtShapeStage,
   set: !OtFeatureSet): OtPlanRead(kind) =

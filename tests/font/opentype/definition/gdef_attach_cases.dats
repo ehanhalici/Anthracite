@@ -14,6 +14,21 @@ staload "data_font/opentype/position/gpos_value_work.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
 
+fun gdef_attach_point_t(b: !Buf,attach: !GdefAttachList,glyph: int): GdefAttachPoint = let
+  val () = buf_index_borrow(b)
+  val r = gdef_attach_point(b,attach,glyph)
+  val () = buf_unindex_borrow(b)
+in r end
+fun gdef_carets_ligature_t(b: !Buf,carets: !GdefLigCarets,glyph: int): GdefLigGlyph = let
+  val () = buf_index_borrow(b)
+  val r = gdef_carets_ligature(b,carets,glyph)
+  val () = buf_unindex_borrow(b)
+in r end
+fun gdef_caret_value_t(b: !Buf,carets: !GdefLigCarets,lig: GdefLigGlyph,index: int): GdefCaretValue = let
+  val () = buf_index_borrow(b)
+  val r = gdef_caret_value(b,carets,lig,index)
+  val () = buf_unindex_borrow(b)
+in r end
 fun caret_kind_code(k: GdefCaretKind): int = case+ k of
   | CaretCoordinate() => 1 | CaretContour() => 2 | CaretDevice() => 3 | CaretInvalid() => 0
 
@@ -21,9 +36,9 @@ fun checked(b: !Buf,h: GdefHeaderInfo): Nat = case+ gdef_attach_parse(b,h,16) of
   | ~GdefAttachRejected(e) => 1
   | ~GdefAttachAccepted(list) => let
     val count=gdef_attach_count(list)
-    val first=gdef_attach_point(b,list,1)
-    val absent=gdef_attach_point(b,list,99)
-    val second=gdef_attach_point(b,list,3)
+    val first=gdef_attach_point_t(b,list,1)
+    val absent=gdef_attach_point_t(b,list,99)
+    val second=gdef_attach_point_t(b,list,3)
     val ()=gdef_attach_dispose(list)
     val ok=ieq(count,2) andalso ieq(first.count,3) andalso ieq(first.span.offset,52)
       andalso ieq(second.count,1) andalso ieq(absent.count,0)
@@ -43,7 +58,7 @@ fun attach_absent(s: string): Nat = let
     | ~GdefHeaderAccepted(h) => case+ gdef_attach_parse(b,h,16) of
       | ~GdefAttachRejected(e) => 1 | ~GdefAttachAccepted(a) => let
         val count=gdef_attach_count(a)
-        val point=gdef_attach_point(b,a,3)
+        val point=gdef_attach_point_t(b,a,3)
         val empty=ieq(count,0) andalso ieq(point.count,0)
         val ()=gdef_attach_dispose(a)
       in if empty then 0 else 1 end
@@ -63,12 +78,12 @@ fun carets_checked(b: !Buf,h: GdefHeaderInfo): Nat = case+ gdef_carets_parse(b,h
   | ~GdefLigCaretsRejected(e) => 1
   | ~GdefLigCaretsAccepted(carets) => let
     val count=gdef_carets_count(carets)
-    val lig=gdef_carets_ligature(b,carets,5)
-    val absent=gdef_carets_ligature(b,carets,99)
-    val coordinate=gdef_caret_value(b,carets,lig,0)
-    val contour=gdef_caret_value(b,carets,lig,1)
-    val device=gdef_caret_value(b,carets,lig,2)
-    val beyond=gdef_caret_value(b,carets,lig,7)
+    val lig=gdef_carets_ligature_t(b,carets,5)
+    val absent=gdef_carets_ligature_t(b,carets,99)
+    val coordinate=gdef_caret_value_t(b,carets,lig,0)
+    val contour=gdef_caret_value_t(b,carets,lig,1)
+    val device=gdef_caret_value_t(b,carets,lig,2)
+    val beyond=gdef_caret_value_t(b,carets,lig,7)
     val ()=gdef_carets_dispose(carets)
     val ok=ieq(count,1) andalso ieq(lig.carets,3) andalso ieq(lig.span.offset,56)
       andalso ieq(absent.carets,0)
@@ -91,8 +106,8 @@ fun carets_absent(s: string): Nat = let
     | ~GdefHeaderRejected(e) => 1
     | ~GdefHeaderAccepted(h) => case+ gdef_carets_parse(b,h,16) of
       | ~GdefLigCaretsRejected(e) => 1 | ~GdefLigCaretsAccepted(c) => let
-        val lig=gdef_carets_ligature(b,c,5)
-        val value=gdef_caret_value(b,c,lig,0)
+        val lig=gdef_carets_ligature_t(b,c,5)
+        val value=gdef_caret_value_t(b,c,lig,0)
         val empty=ieq(gdef_carets_count(c),0) andalso ieq(lig.carets,0)
           andalso ieq(value.value,0)
         val ()=gdef_carets_dispose(c)

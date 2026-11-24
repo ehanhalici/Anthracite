@@ -11,17 +11,21 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/features/ot_feature_variations_types.sats"
 staload "data_font/opentype/features/ot_feature_variations.sats"
 
-fun axis_coord(coords: !Buf, axis: int, count: int): int =
-  if ilt(axis, count) then let
-    val at_0 = imul(axis, 2)
-    val at_8 = iadd(8, imul(axis, 2))
-  in if ige(buf_len(coords), iadd(at_8, 2)) andalso ieq(buf_len(coords), iadd(8, imul(count, 2)))
-    then sfnt_signed16(coords, at_8)
-    else if ige(buf_len(coords), iadd(at_0, 2)) then sfnt_signed16(coords, at_0)
+(* The coordinate of an axis: at offset 8 when the buffer is exactly a header plus one word per
+   axis, else at offset 0; a coordinate outside the buffer is 0. Both reads are proven. *)
+fun axis_coord {k,a:nat} (coords: !BufN(k), axis: int(a), count: int): int =
+  if axis < count then let
+    val len = bufn_len(coords)
+    val at0 = 2*axis
+    val at8 = 8 + 2*axis
+  in if at8 + 2 <= len then
+      (if len = 8 + 2*count then sfnt_s16(coords, at8)
+       else if at0 + 2 <= len then sfnt_s16(coords, at0) else 0)
+    else if at0 + 2 <= len then sfnt_s16(coords, at0)
     else 0 end
   else 0
 
-implement ot_condition_eval_n(b, span, coords, axisCount) =
+implement ot_condition_eval_n{n,o,l,k}(b, span, coords, axisCount) =
   if span.length < 8 then false else let
     val fmt = ot_u16n(b, span, 0)
     val axis = ot_u16n(b, span, 2)
@@ -31,8 +35,8 @@ implement ot_condition_eval_n(b, span, coords, axisCount) =
   in ieq(fmt, 1) andalso ile(minVal, maxVal) andalso ige(c, minVal) andalso ile(c, maxVal) end
 
 (* The offsets lie inside the span (2 + 4*count <= length): each is a proven read. *)
-fun all_conditions {n,o,l,c,m,i:nat | o + l <= n; 2 + 4*c <= l; i + m == c} .<m>. (
-  m: int(m), b: !BufN(n), span: OtSpanAt(o,l), count: int(c), coords: !Buf, axisCount: int, i: int(i)
+fun all_conditions {n,o,l,c,m,i,k:nat | o + l <= n; 2 + 4*c <= l; i + m == c} .<m>. (
+  m: int(m), b: !BufN(n), span: OtSpanAt(o,l), count: int(c), coords: !BufN(k), axisCount: int, i: int(i)
 ): bool =
   if m = 0 then true else let
     val off = ot_u32n(b, span, 2 + 4*i)
@@ -42,7 +46,7 @@ fun all_conditions {n,o,l,c,m,i:nat | o + l <= n; 2 + 4*c <= l; i + m == c} .<m>
         then all_conditions(m - 1, b, span, count, coords, axisCount, i + 1) else false
     | ChildMissing() => false | ChildInvalid() => false end
 
-implement ot_condition_set_eval_n(b, child, coords, axisCount) = case+ child.kind of
+implement ot_condition_set_eval_n{n,k}(b, child, coords, axisCount) = case+ child.kind of
   | ChildMissing() => true
   | ChildInvalid() => false
   | ChildPresent() => let
@@ -51,13 +55,3 @@ implement ot_condition_set_eval_n(b, child, coords, axisCount) = case+ child.kin
       val count = ot_u16n(b, span, 0)
     in if span.length < 2 + 4*count then false
       else all_conditions(count, b, span, count, coords, axisCount, 0) end end
-
-fun eval_bound {n:nat} (b: !BufN(n), span0: OtSpan, coords: !Buf, axisCount: int): bool = let val span = ot_span_lift(span0) in
-  if ot_span_in(bufn_len(b), span) then ot_condition_eval_n(b, span, coords, axisCount) else false end
-fun set_bound {n:nat} (b: !BufN(n), child: OtChild, coords: !Buf, axisCount: int): bool = let
-  val span = ot_span_lift(child.span)
-in case+ child.kind of
-  | ChildMissing() => true
-  | ChildInvalid() => false
-  | ChildPresent() => if ot_span_in(bufn_len(b), span)
-      then ot_condition_set_eval_n(b, @{kind=ChildPresent(), span=span}, coords, axisCount) else false end

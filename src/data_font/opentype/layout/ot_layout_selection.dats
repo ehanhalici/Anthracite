@@ -12,9 +12,9 @@ staload "data_font/opentype/layout/ot_layout_tags.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
 
 implement ot_script_select(b,info,tag) = let val found=ot_record_find_in(b,info.scripts,tag) in
-  if found.found then ot_record_child_in(b,info.scripts,found.index) else let
+  if found.found then ot_record_child(b,info.scripts,found.index) else let
     val fallback=ot_record_find_in(b,info.scripts,ot_tag_default())
-  in if fallback.found then ot_record_child_in(b,info.scripts,fallback.index)
+  in if fallback.found then ot_record_child(b,info.scripts,fallback.index)
     else @{kind=ChildMissing(),span= @{offset=0,length=0}} end end
 fun default_unbound(): OtChild = let
   val ()=println!("event=ot_language status=rejected reason=script_outside_image") in
@@ -32,7 +32,7 @@ fun named_bound {n:nat} (b: !BufN(n),script: OtChild,tag: OtTag): OtChild = case
   | ChildPresent() => let
     val r=ot_record_list_in(b,script.span,4)
     val found=ot_record_find_in(b,r,tag)
-  in if found.found then ot_record_child_in(b,r,found.index) else default_bound(b,script) end
+  in if found.found then ot_record_child(b,r,found.index) else default_bound(b,script) end
 implement ot_language_named(b,script,tag) = let
   val () = buf_index_borrow(b)
   val r = named_bound(b,script,tag)

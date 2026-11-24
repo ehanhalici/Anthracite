@@ -12,6 +12,16 @@ staload "data_font/opentype/definition/gdef_classes.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
 
+fun gdef_glyph_kind_t(b: !Buf,metadata: GdefClassMetadata,glyph: int): GdefGlyphKind = let
+  val () = buf_index_borrow(b)
+  val r = gdef_glyph_kind_n(b,metadata,glyph)
+  val () = buf_unindex_borrow(b)
+in r end
+fun gdef_mark_attachment_t(b: !Buf,metadata: GdefClassMetadata,glyph: int): [r:int | r >= 0; r <= 65535] int(r) = let
+  val () = buf_index_borrow(b)
+  val r = gdef_mark_attachment_n(b,metadata,glyph)
+  val () = buf_unindex_borrow(b)
+in r end
 fun kind_code(k: GdefGlyphKind): int = case+ k of
   | GlyphUnclassified() => 0 | GlyphBase() => 1 | GlyphLigature() => 2
   | GlyphMark() => 3 | GlyphComponent() => 4
@@ -19,12 +29,12 @@ fun kind_code(k: GdefGlyphKind): int = case+ k of
 fun metadata(b: !Buf,h: GdefHeaderInfo): Nat = case+ gdef_classes_parse(b,h,16) of
   | ~GdefClassRejected(e) => 1
   | ~GdefClassAccepted(m) => let
-    val a=kind_code(gdef_glyph_kind(b,m,1))
-    val c=kind_code(gdef_glyph_kind(b,m,2))
-    val d=kind_code(gdef_glyph_kind(b,m,3))
-    val e=kind_code(gdef_glyph_kind(b,m,4))
-    val f=kind_code(gdef_glyph_kind(b,m,0))
-    val mark=gdef_mark_attachment(b,m,3)
+    val a=kind_code(gdef_glyph_kind_t(b,m,1))
+    val c=kind_code(gdef_glyph_kind_t(b,m,2))
+    val d=kind_code(gdef_glyph_kind_t(b,m,3))
+    val e=kind_code(gdef_glyph_kind_t(b,m,4))
+    val f=kind_code(gdef_glyph_kind_t(b,m,0))
+    val mark=gdef_mark_attachment_t(b,m,3)
   in if ieq(a,1) andalso ieq(c,2) andalso ieq(d,3) andalso ieq(e,4) andalso ieq(f,0)
     andalso ieq(mark,WORD16_MAX_VALUE) andalso m.defined andalso m.attachmentDefined then 0 else 1 end
 
@@ -38,7 +48,7 @@ in errors end
 fun absent_classes(b: !Buf,h: GdefHeaderInfo): Nat = case+ gdef_classes_parse(b,h,16) of
   | ~GdefClassRejected(e) => 1
   | ~GdefClassAccepted(m) => if m.defined orelse m.attachmentDefined then 1 else
-    if ieq(kind_code(gdef_glyph_kind(b,m,0)),0) andalso ieq(gdef_mark_attachment(b,m,1),0) then 0 else 1
+    if ieq(kind_code(gdef_glyph_kind_t(b,m,0)),0) andalso ieq(gdef_mark_attachment_t(b,m,1),0) then 0 else 1
 
 fun absent(s: string): Nat = let
   val b=ot_fixture_words(s)

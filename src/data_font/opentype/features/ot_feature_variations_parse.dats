@@ -22,7 +22,7 @@ fun parse_n {n,o,l:nat | o + l <= n} (b: !BufN(n), span: OtSpanAt(o,l))
     else if count > (span.length - 8) / 8 then ~1
     else count end
 
-fun parse_bound {n:nat} (b: !BufN(n), span: OtSpan): OtFeatureVariationsRead = let
+implement ot_feature_variations_parse{n}(b, span) = let
   val s = ot_span_lift(span)
 in if not(ot_span_in(bufn_len(b), s)) then FeatureVariationsRejected(ot_error(OtBounds(), span))
   else if s.length < 8 then FeatureVariationsRejected(ot_error(OtBounds(), span))
@@ -32,11 +32,7 @@ in if not(ot_span_in(bufn_len(b), s)) then FeatureVariationsRejected(ot_error(Ot
     if count >= 0 then FeatureVariationsAccepted(@{span=span, count=count})
     else FeatureVariationsRejected(ot_error(OtBounds(), span)) end end
 
-implement ot_feature_variations_parse(b, span) = let
-  val () = buf_index_borrow(b)
-  val r = parse_bound(b, span)
-  val () = buf_unindex_borrow(b)
-in r end
+
 
 fun validate_lookups {n,o,l,c,i:nat | o + l <= n; 4 + 2*c <= l; i <= c} .<c-i>. (
   b: !BufN(n), span: OtSpanAt(o,l), count: int(c), lookups: int, i: int(i)

@@ -14,6 +14,11 @@ staload "data_font/opentype/definition/gdef_header.sats"
 staload "data_font/opentype/definition/gdef_classes.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
 
+fun gdef_glyph_kind_t(b: !Buf,metadata: GdefClassMetadata,glyph: int): GdefGlyphKind = let
+  val () = buf_index_borrow(b)
+  val r = gdef_glyph_kind_n(b,metadata,glyph)
+  val () = buf_unindex_borrow(b)
+in r end
 fun is_mark(k: GdefGlyphKind): bool = case+ k of
   | GlyphMark() => true | GlyphBase() => false | GlyphUnclassified() => false
   | GlyphLigature() => false | GlyphComponent() => false
@@ -27,8 +32,8 @@ fun glyphs(b: !Buf,info: SfntInfo,h: GdefHeaderInfo,base: int,mark: int,expected
   | ~GdefClassAccepted(m) => let
     val bg=sfnt_map(b,info,base)
     val mg=sfnt_map(b,info,mark)
-    val bk=gdef_glyph_kind(b,m,bg)
-    val mk=gdef_glyph_kind(b,m,mg)
+    val bk=gdef_glyph_kind_t(b,m,bg)
+    val mk=gdef_glyph_kind_t(b,m,mg)
     val base_ok=ieq(class_code(bk),class_code(expected))
     val mark_ok=is_mark(mk)
     val ()=println!("event=gdef_font base_gid=",bg," mark_gid=",mg,

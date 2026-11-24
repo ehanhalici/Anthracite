@@ -44,11 +44,6 @@ in if not(ot_span_in(bufn_len(b),s)) then unbound()
 
 fun index_result(index: int): OtIndex = @{found=ige(index,0),index=if ige(index,0) then index else 0}
 implement ot_coverage_index_n(b,c,gid) = index_result(index_of(b,c,gid))
-implement ot_coverage_index(b,c,gid) = let
-  val () = buf_index_borrow(b)
-  val index = index_of(b,c,gid)
-  val () = buf_unindex_borrow(b)
-in index_result(index) end
 (* The slot is below the total by the parse: a list slot is a probe below the count, a range slot
    is the validated running total. A slot outside it is answered as a miss, never indexed. *)
 fun slot_of {t:nat} (index: int,c: OtCoverageInfoOf(t)): OtSlotOf(t) = let val i=airlock_int(index) in

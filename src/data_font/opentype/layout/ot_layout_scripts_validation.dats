@@ -50,13 +50,9 @@ implement ot_scripts_work_n(b,info,remaining) = let val r=info.scripts in
   else if not(ot_records_unique_n(b,r)) then Some_vt(ot_error(OtOrder(),r.span))
   else scripts(b,r,0,info.features.count,remaining) end
 
-fun work_bound {n:nat} (b: !BufN(n),info: OtLayoutInfo,remaining: &int >> _): Option_vt(OtError) =
+(* The stored descriptor is bound to the image once (spans and counts). *)
+implement ot_scripts_work{n}(b,info,remaining) =
   case+ ot_layout_info_bind{n}(b,info) of
   | ~None_vt() => Some_vt(ot_error(OtBounds(),info.scripts.span))
   | ~Some_vt(bound) => ot_scripts_work_n(b,bound,remaining)
-implement ot_scripts_work(b,info,remaining) = let
-  val () = buf_index_borrow(b)
-  val r = work_bound(b,info,remaining)
-  val () = buf_unindex_borrow(b)
-in r end
 

@@ -42,8 +42,4 @@ in if not(ot_span_in(bufn_len(b),s)) then unbound()
   | OtRanges() => if 4 + 6*k <= s.length then range_value(b,s,k,gid,0,k) else unbound() end
 
 implement ot_classdef_value_n(b,c,gid) = value_of(b,c,gid)
-implement ot_classdef_value(b,c,gid) = let
-  val () = buf_index_borrow(b)
-  val v = value_of(b,c,gid)
-  val () = buf_unindex_borrow(b)
-in v end
+

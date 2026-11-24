@@ -21,7 +21,7 @@ fun select {nb,o,l,cnt,i,r,f,c:nat | o + l <= nb; 6 + 2*cnt <= l; i + r == cnt; 
   set: !OtFeatureSet,flags: !BufN(c),features: int(f),i: int(i)): bool =
   if r = 0 then true else let
     val raw=ot_u16n(b,ls,6+2*i)
-    val tag=ot_record_tag_in(b,info.features,raw)
+    val tag=ot_record_tag(b,info.features,raw)
   in if ot_feature_set_contains(set,tag) then (if raw < features
       then let val ()=bufn_set(flags,raw,1) in select(r-1,b,info,ls,cnt,set,flags,features,i+1) end
       else false)

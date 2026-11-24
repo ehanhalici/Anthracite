@@ -24,13 +24,8 @@ in if index = n then @{status=LigatureMiss(),result= @{matched=false,glyph=0,com
 in case+ r.status of | LigatureHit() => r | LigatureBudget() => r
   | LigatureMiss() => query(index+1,b,t,input,count,start,remaining) end end
 implement ot_ligation_tables_query_n(b,t,input,count,start,remaining) = query(0,b,t,input,count,start,remaining)
-implement ot_ligation_tables_query(b,t,input,count,start,remaining) = let
-  val () = buf_index_borrow(b)
-  val r = ot_ligation_tables_query_n(b,t,input,count,start,remaining)
-  val () = buf_unindex_borrow(b)
-in r end
 implement ot_ligation_lookup_query(b,t,input,count,start,remaining) = let val+ OtLigationLookup(h,glyphs,maximum,rows)=t
-in ot_ligation_tables_query(b,rows,input,count,start,remaining) end
+in ot_ligation_tables_query_n(b,rows,input,count,start,remaining) end
 implement ot_ligation_lookup_info(t) = let val+ OtLigationLookup(h,glyphs,maximum,rows)=t in h end
 implement ot_ligation_lookup_glyphs(t) = let val+ OtLigationLookup(h,glyphs,maximum,rows)=t in glyphs end
 implement ot_ligation_lookup_maximum(t) = let val+ OtLigationLookup(h,glyphs,maximum,rows)=t in maximum end

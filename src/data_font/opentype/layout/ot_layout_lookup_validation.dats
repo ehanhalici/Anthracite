@@ -65,15 +65,8 @@ in if 2 + 2*count > s.length then Some_vt(ot_error(OtBounds(),s))
   else lookups(b,s,count,domain,caps,0,remaining) end
 
 (* The public face: the stored descriptor is bound to the image once (spans and counts). *)
-fun work_bound{kind:int}{n:nat}(b: !BufN(n),info: OtLayoutInfo,domain: OtLayoutDomain(kind),
-  caps: OtGdefCapabilities,remaining: &int >> _): Option_vt(OtError) =
+implement ot_lookups_work{kind}{n}(b,info,domain,caps,remaining) =
   case+ ot_layout_info_bind{n}(b,info) of
   | ~None_vt() => Some_vt(ot_error(OtBounds(),info.lookups))
   | ~Some_vt(bound) => ot_lookups_work_n{kind}{n}(b,bound,domain,caps,remaining)
-
-implement ot_lookups_work(b,info,domain,caps,remaining) = let
-  val () = buf_index_borrow(b)
-  val r = work_bound(b,info,domain,caps,remaining)
-  val () = buf_unindex_borrow(b)
-in r end
 

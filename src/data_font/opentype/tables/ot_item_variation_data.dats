@@ -25,9 +25,9 @@ fun column_delta {n,o,l,w,c,a,k:nat | o + l <= n; a + w + c <= l; k < c}
     val raw = bufn_get(b,s.offset+rowAt+words+k)
   in if raw >= 128 then raw - 256 else raw end
 
-fun sum_delta_columns {n,o,l,w,c,a,k:nat | o + l <= n; 6 + 2*c <= l; a + w + c <= l; k <= c} .<c-k>. (
+fun sum_delta_columns {n,o,l,w,c,a,k,z:nat | o + l <= n; 6 + 2*c <= l; a + w + c <= l; k <= c} .<c-k>. (
   b: !BufN(n), s: OtSpanAt(o,l), regions: OtVariationRegionList, words: int(w), count: int(c),
-  coords: !Buf, axisCount: int, rowAt: int(a), k: int(k), acc: llint
+  coords: !BufN(z), axisCount: int, rowAt: int(a), k: int(k), acc: llint
 ): llint =
   if k >= count then acc else let
     val delta = column_delta(b, s, rowAt, words, count, k)
@@ -43,9 +43,9 @@ fun row_missing(): int = let
 fun words_of {r:nat | r <= 65535} (raw: int(r)): [w:nat | w <= 32767] int(w) =
   if raw >= 32768 then raw - 32768 else raw
 
-fun rows {n,o,l,c,w:nat | o + l <= n; 6 + 2*c <= l} (
+fun rows {n,o,l,c,w,z:nat | o + l <= n; 6 + 2*c <= l} (
   b: !BufN(n), s: OtSpanAt(o,l), regions: OtVariationRegionList, inner: int,
-  coords: !Buf, axisCount: int, count: int(c), words: int(w)
+  coords: !BufN(z), axisCount: int, count: int(c), words: int(w)
 ): FontUnitDelta = let
   val rowAtL = 6LL + 2LL * g0int2int_int_llint(count)
     + g0int2int_int_llint(inner) * g0int2int_int_llint(words + count)
@@ -55,7 +55,7 @@ in if rowAt < 6 + 2*count then row_missing()
   else if rowAt + words + count > s.length then row_missing()
   else round_fixed16(sum_delta_columns(b, s, regions, words, count, coords, axisCount, rowAt, 0, 0LL)) end end
 
-implement ot_item_var_data_delta_n(b, s, regions, inner, coords, axisCount) =
+implement ot_item_var_data_delta_n{n,o,l,z}(b, s, regions, inner, coords, axisCount) =
   if s.length < 6 then row_missing() else let
     val itemCount = ot_u16n(b, s, 0)
     val words = words_of(ot_u16n(b, s, 2))
@@ -64,9 +64,3 @@ implement ot_item_var_data_delta_n(b, s, regions, inner, coords, axisCount) =
     else if inner >= itemCount then 0
     else if 6 + 2*rcount > s.length then row_missing()
     else rows(b, s, regions, inner, coords, axisCount, rcount, words) end
-
-fun data_bound {n:nat} (
-  b: !BufN(n), s0: OtSpan, regions: OtVariationRegionList, inner: int, coords: !Buf, axisCount: int
-): FontUnitDelta = let val s = ot_span_lift(s0) in
-  if ot_span_in(bufn_len(b), s) then ot_item_var_data_delta_n(b, s, regions, inner, coords, axisCount)
-  else row_missing() end

@@ -10,6 +10,11 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
+fun ot_classdef_value_t(b: !Buf,classes: OtClassInfo,glyph: int): [r:int | r >= 0; r <= 65535] int(r) = let
+  val () = buf_index_borrow(b)
+  val r = ot_classdef_value_n(b,classes,glyph)
+  val () = buf_unindex_borrow(b)
+in r end
 datatype ClassCase = ClList | ClRanges | ClEmpty
 fun expected(test: ClassCase,gid: int): int = case+ test of
   | ClList() => if ieq(gid,2) then 1 else if ieq(gid,4) then WORD16_MAX_VALUE else 0
@@ -21,7 +26,7 @@ fun compare {n:nat} .<n>. (n: int(n),b: !Buf,c: OtClassInfo,test: ClassCase,
   gid: int,errors: Nat): Nat =
   if n = 0 then errors else let
     val want=expected(test,gid)
-    val got=ot_classdef_value(b,c,gid)
+    val got=ot_classdef_value_t(b,c,gid)
   in compare(n-1,b,c,test, (gid+1), (errors+test_miss(ieq(got,want)))) end
 
 fun parsed(b: !Buf,test: ClassCase,maximum: int): Nat =

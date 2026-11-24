@@ -83,9 +83,9 @@ fun point_at {c,n,i:nat | i < n; 24*n <= c}(descriptors: !BufN(c),count: int(n),
     count=bufn_get32(descriptors,at+2)} end
 
 fun empty_point(): GdefAttachPoint = @{span= @{offset=0,length=0},count=0}
-implement gdef_attach_point(b,attach,glyph) = let
+implement gdef_attach_point{n}(b,attach,glyph) = let
   val+ GdefAttachList(descriptors,count,c)=attach
-  val found=ot_coverage_index(b,c,glyph)
+  val found=ot_coverage_index_n(b,c,glyph)
 (* The coverage was built over exactly count glyphs, so validated input never reaches the logged fallbacks. *)
 in if not(found.found) then empty_point() else let val i=airlock_int(found.index) in
   if i < 0 then let val ()=println!("event=gdef_attach status=rejected reason=index_negative") in empty_point() end

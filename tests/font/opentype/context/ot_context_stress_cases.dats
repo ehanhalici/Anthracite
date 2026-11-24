@@ -21,14 +21,19 @@ fun ot_context_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,d
   val () = buf_unindex_borrow(b)
 in r end
 
+fun ot_context_match_t{kind:int}{c:nat}(b: !Buf,program: !OtContextProgram(kind),input: !BufN(c),count: int,start: int): OtContextMatch(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_match_n(b,program,input,count,start)
+  val () = buf_unindex_borrow(b)
+in r end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 262140 then bufn_set32(b,65534,1) else ()
 fun parsed(b: !Buf): Nat = case+ ot_context_parse_t(b,ot_fixture_span(b),2,0,OtSubstitution(),ContextPlain()) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=bufn_make(262140)
-    val r=ot_context_match(b,program,v,WORD16_MAX_VALUE,0)
-    val short=ot_context_match(b,program,v,65534,0)
+    val r=ot_context_match_t(b,program,v,WORD16_MAX_VALUE,0)
+    val short=ot_context_match_t(b,program,v,65534,0)
     val ()=poke(v)
-    val bad=ot_context_match(b,program,v,WORD16_MAX_VALUE,0)
+    val bad=ot_context_match_t(b,program,v,WORD16_MAX_VALUE,0)
     val ok=r.matched andalso ieq(r.inputCount,WORD16_MAX_VALUE) andalso ieq(r.actionCount,0)
       andalso not(short.matched) andalso not(bad.matched)
     val ()=bufn_free(v) and ()=ot_context_dispose(program)

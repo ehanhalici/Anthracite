@@ -1,8 +1,6 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
-fun ot_record_tag(b: !Buf,records: OtRecordList,index: int): OtTag
-fun ot_record_child(b: !Buf,records: OtRecordList,index: int): OtChild
 (* The same over the image while the table is parsed. The count of a list is read at
    header - 2; its rows are proven inside the span once ot_records_fit holds, and every
    read of a fitting list is a proven index. *)
@@ -16,6 +14,6 @@ fun ot_records_unique_n{n,o,l,h,c:nat | o + l <= n; h + 6*c <= l}(b: !BufN(n),re
 (* A stored list (descriptor kept by the caller) over the indexed image: the list is bound to
    it once (span inside, rows inside the span); one that does not bind is logged, never read. *)
 fun ot_record_list_in{n:nat}(b: !BufN(n),span: OtSpan,header: int): OtRecordList
-fun ot_record_tag_in{n:nat}(b: !BufN(n),records: OtRecordList,index: int): OtTag
-fun ot_record_child_in{n:nat}(b: !BufN(n),records: OtRecordList,index: int): OtChild
+fun ot_record_tag{n:nat}(b: !BufN(n),records: OtRecordList,index: int): OtTag
+fun ot_record_child{n:nat}(b: !BufN(n),records: OtRecordList,index: int): OtChild
 fun ot_record_find_in{n:nat}(b: !BufN(n),records: OtRecordList,tag: OtTag): OtIndex

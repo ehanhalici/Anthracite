@@ -84,9 +84,9 @@ fun lig_at {c,n,i:nat | i < n; 28*n <= c}(descriptors: !BufN(c),count: int(n),in
 
 fun empty_lig(): GdefLigGlyph = @{span= @{offset=0,length=0},carets=0}
 (* The coverage was built over exactly count glyphs, so validated input never reaches the logged fallbacks. *)
-implement gdef_carets_ligature(b,carets,glyph) = let
+implement gdef_carets_ligature{n}(b,carets,glyph) = let
   val+ GdefLigCarets(descriptors,count,c)=carets
-  val found=ot_coverage_index(b,c,glyph)
+  val found=ot_coverage_index_n(b,c,glyph)
 in if not(found.found) then empty_lig() else let val i=airlock_int(found.index) in
   if i < 0 then let val ()=println!("event=gdef_carets status=rejected reason=index_negative") in empty_lig() end
   else if i >= count then let val ()=println!("event=gdef_carets status=rejected reason=index_outside_table") in empty_lig() end
@@ -122,11 +122,7 @@ in if k < 0 then caret_unbound() else if i < 0 then empty_caret() else if i >= k
 fun caret_value {n:nat} (b: !BufN(n),lig: GdefLigGlyph,index: int): GdefCaretValue = let val s=ot_span_lift(lig.span) in
   if ot_span_in(bufn_len(b),s) then caret_in(b,s,lig.carets,index) else caret_unbound() end
 
-implement gdef_caret_value(b,carets,lig,index) = let
-  val () = buf_index_borrow(b)
-  val r = caret_value(b,lig,index)
-  val () = buf_unindex_borrow(b)
-in r end
+implement gdef_caret_value{n}(b,carets,lig,index) = caret_value(b,lig,index)
 
 implement gdef_carets_dispose(carets) = let val+ ~GdefLigCarets(descriptors,count,c)=carets
 in bufn_free(descriptors) end

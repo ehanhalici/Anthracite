@@ -43,10 +43,3 @@ in if k < 0 then ot_context_missing(domain) else if s < 0 then ot_context_missin
   else ot_context_missing(domain) end
 implement ot_context_match_n(b,program,input,count,start) =
   ot_context_match_bounded_n(b,program,input,count,start,isub(count,start))
-implement ot_context_match_bounded(b,program,input,count,start,inputLimit) = let
-  val () = buf_index_borrow(b)
-  val r = ot_context_match_bounded_n(b,program,input,count,start,inputLimit)
-  val () = buf_unindex_borrow(b)
-in r end
-implement ot_context_match(b,program,input,count,start) =
-  ot_context_match_bounded(b,program,input,count,start,isub(count,start))

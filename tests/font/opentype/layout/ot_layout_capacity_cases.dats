@@ -24,6 +24,21 @@ fun ot_language_work_t(b: !Buf,span: OtSpan,features: int,remaining: &int >> _) 
   val r = ot_language_work(b,span,features,remaining)
   val () = buf_unindex_borrow(b)
 in r end
+fun ot_features_work_t(b: !Buf,info: OtLayoutInfo,remaining: &int >> _) : Option_vt(OtError) = let
+  val () = buf_index_borrow(b)
+  val r = ot_features_work(b,info,remaining)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_scripts_work_t(b: !Buf,info: OtLayoutInfo,remaining: &int >> _) : Option_vt(OtError) = let
+  val () = buf_index_borrow(b)
+  val r = ot_scripts_work(b,info,remaining)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_lookups_work_t{kind:int}(b: !Buf,info: OtLayoutInfo,domain: OtLayoutDomain(kind),caps: OtGdefCapabilities,remaining: &int >> _) : Option_vt(OtError) = let
+  val () = buf_index_borrow(b)
+  val r = ot_lookups_work(b,info,domain,caps,remaining)
+  val () = buf_unindex_borrow(b)
+in r end
 fun capacity(e: OtErrorReason): Nat = case+ e of
   | OtCapacity() => 0 | OtBounds() => 1 | OtFormat() => 1 | OtGlyphDomain() => 1
   | OtOrder() => 1 | OtCoverageIndex() => 1 | OtPadding() => 1 | OtReference() => 1 | OtUnsupported() => 1
@@ -40,18 +55,18 @@ fun charge(): Nat = let
 in if exact andalso empty andalso not(over) andalso not(negative) andalso ieq(remaining,0) then 0 else 1 end
 fun shared(b: !Buf,info: OtLayoutInfo): Nat = let
   var remaining: int=27
-  val first=accepted(ot_lookups_work(b,info,OtSubstitution(),@{classes=false,attachments=false,markSets=0},remaining))
-  val second=accepted(ot_features_work(b,info,remaining))
-  val third=rejected(ot_scripts_work(b,info,remaining))
+  val first=accepted(ot_lookups_work_t(b,info,OtSubstitution(),@{classes=false,attachments=false,markSets=0},remaining))
+  val second=accepted(ot_features_work_t(b,info,remaining))
+  val third=rejected(ot_scripts_work_t(b,info,remaining))
 in first+second+third end
 fun low(b: !Buf,info: OtLayoutInfo): Nat = let
   var features: int=10
   var scripts: int=10
   var lookups: int=6
   var language: int=2
-  val a=rejected(ot_features_work(b,info,features))
-  val c=rejected(ot_scripts_work(b,info,scripts))
-  val d=rejected(ot_lookups_work(b,info,OtSubstitution(),@{classes=false,attachments=false,markSets=0},lookups))
+  val a=rejected(ot_features_work_t(b,info,features))
+  val c=rejected(ot_scripts_work_t(b,info,scripts))
+  val d=rejected(ot_lookups_work_t(b,info,OtSubstitution(),@{classes=false,attachments=false,markSets=0},lookups))
   val span= @{offset=52,length=128}
   val e=rejected(ot_language_work_t(b,span,info.features.count,language))
 in a+c+d+e end

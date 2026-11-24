@@ -25,6 +25,11 @@ fun ot_ligation_lookup_parse_t(b: !Buf,span: OtSpan,glyphs: int) : OtLigationLoo
   val r = ot_ligation_lookup_parse(b,span,glyphs)
   val () = buf_unindex_borrow(b)
 in r end
+fun ot_ligation_lookup_query_t{c:nat}(b: !Buf,t: !OtLigationLookup,input: !BufN(c),count: int,start: int,remaining: &int >> _): GsubLigatureMatch = let
+  val () = buf_index_borrow(b)
+  val r = ot_ligation_lookup_query(b,t,input,count,start,remaining)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_pass_ligation_t(b: !Buf,t: !OtLigationLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
   val r = glyph_pass_ligation(b,t,m,run,selection)
@@ -36,7 +41,7 @@ fun checked(b: !Buf,m: !GlyphMetadata,expected: int,live: int): Nat =
     var errors: Nat=0
     val input=run_test_indices(10,11)
     var remaining: int=1024
-    val q=ot_ligation_lookup_query(b,t,input,2,0,remaining)
+    val q=ot_ligation_lookup_query_t(b,t,input,2,0,remaining)
     val+ ~GlyphPassResult(run,status,visited,matches)=glyph_pass_ligation_t(b,t,m,ligation_test_run("000A 000B",errors),@{kind=GlyphAll(),mask=0u})
     val v=glyph_run_query(run,0) and meta=glyph_run_meta(run)
     val ready=case+ status of | GlyphPassApplied() => true | GlyphPassDomain() => false | GlyphPassReference() => false | GlyphPassCapacity() => false

@@ -21,6 +21,17 @@ fun ot_context_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,d
   val () = buf_unindex_borrow(b)
 in r end
 
+fun ot_context_match_t{kind:int}{c:nat}(b: !Buf,program: !OtContextProgram(kind),input: !BufN(c),count: int,start: int): OtContextMatch(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_match_n(b,program,input,count,start)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_context_match_bounded_t{kind:int}{c:nat}(b: !Buf,program: !OtContextProgram(kind),input: !BufN(c),count: int,start: int,inputLimit: int): OtContextMatch(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_match_bounded_n(b,program,input,count,start,inputLimit)
+  val () = buf_unindex_borrow(b)
+in r end
+
 fun input(): [n:nat] BufN(n) = let
   val b=bufn_make(24)
   val ()=bufn_set32(b,0,1) and ()=bufn_set32(b,1,2) and ()=bufn_set32(b,2,5)
@@ -38,10 +49,10 @@ fun actions{kind:int}(b: !Buf,r: OtContextMatch(kind)): Nat = let val w=r in
     val a=action_is(first,1,2) and b=action_is(second,0,1)
   in if a andalso b then 0 else 1 end else 1 end
 fun bounded{kind:int}{n:nat}(b: !Buf,p: !OtContextProgram(kind),v: !BufN(n),which: ContextFixture): Nat = let
-  val short=ot_context_match_bounded(b,p,v,6,2,1)
-  val exact=ot_context_match_bounded(b,p,v,6,2,2)
-  val negative=ot_context_match_bounded(b,p,v,6,2,~1)
-  val beyond=ot_context_match_bounded(b,p,v,6,2,5)
+  val short=ot_context_match_bounded_t(b,p,v,6,2,1)
+  val exact=ot_context_match_bounded_t(b,p,v,6,2,2)
+  val negative=ot_context_match_bounded_t(b,p,v,6,2,~1)
+  val beyond=ot_context_match_bounded_t(b,p,v,6,2,5)
   val limits=ot_context_limits(b,p)
   val context: int=case+ context_fixture_mode(which) of | ContextPlain() => 0 | ContextChained() => 2
   val valid=not(short.matched) andalso not(negative.matched) andalso not(beyond.matched)
@@ -50,12 +61,12 @@ in (actions(b,exact)+test_miss(valid)) end
 fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),which: ContextFixture): Nat = let
   val v=input()
   val bounded_errors=bounded(b,p,v,which)
-  val r=ot_context_match(b,p,v,6,2)
-  val boundary=ot_context_match(b,p,v,7,2)
-  val before=ot_context_match(b,p,v,6,~1)
-  val miss=ot_context_match(b,p,v,6,0)
+  val r=ot_context_match_t(b,p,v,6,2)
+  val boundary=ot_context_match_t(b,p,v,7,2)
+  val before=ot_context_match_t(b,p,v,6,~1)
+  val miss=ot_context_match_t(b,p,v,6,0)
   val ()=poke(v)
-  val changed=ot_context_match(b,p,v,6,2)
+  val changed=ot_context_match_t(b,p,v,6,2)
   val expected=context_fixture_classes(which)
   val ()=bufn_free(v)
 in (bounded_errors+(actions(b,r)+test_miss(not(boundary.matched) andalso not(before.matched) andalso not(miss.matched)

@@ -21,6 +21,17 @@ fun ot_context_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,d
   val () = buf_unindex_borrow(b)
 in r end
 
+fun ot_context_match_t{kind:int}{c:nat}(b: !Buf,program: !OtContextProgram(kind),input: !BufN(c),count: int,start: int): OtContextMatch(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_match_n(b,program,input,count,start)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_context_match_bounded_t{kind:int}{c:nat}(b: !Buf,program: !OtContextProgram(kind),input: !BufN(c),count: int,start: int,inputLimit: int): OtContextMatch(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_match_bounded_n(b,program,input,count,start,inputLimit)
+  val () = buf_unindex_borrow(b)
+in r end
+
 fun input(): [n:nat] BufN(n) = let
   val b=bufn_make(16)
   val ()=bufn_set32(b,0,5) and ()=bufn_set32(b,1,6) and ()=bufn_set32(b,2,7)
@@ -29,7 +40,7 @@ fun noop(b: !Buf,mode: OtContextMode): Nat =
   case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,OtSubstitution(),mode) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=input()
-    val r=ot_context_match(b,program,v,3,0)
+    val r=ot_context_match_t(b,program,v,3,0)
     val ok=r.matched andalso ieq(r.inputCount,2) andalso ieq(r.actionCount,0)
     val ()=bufn_free(v) and ()=ot_context_dispose(program)
   in if ok then 0 else 1 end
@@ -39,7 +50,7 @@ fun empty_set(): Nat = let
   val errors: Nat=case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
       val v=input()
-      val r=ot_context_match(b,program,v,3,0)
+      val r=ot_context_match_t(b,program,v,3,0)
       val ()=bufn_free(v) and ()=ot_context_dispose(program)
     in if r.matched then 1 else 0 end
   val ()=buf_free(b)
@@ -49,7 +60,7 @@ fun ignored_extra(): Nat = let
   val errors: Nat=case+ ot_context_parse_t(b,ot_fixture_span(b),10,0,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
       val v=input()
-      val r=ot_context_match(b,program,v,3,1)
+      val r=ot_context_match_t(b,program,v,3,1)
       val ()=bufn_free(v) and ()=ot_context_dispose(program)
     in if r.matched then 1 else 0 end
   val ()=buf_free(b)
@@ -62,7 +73,7 @@ fun priority(b: !Buf,expected: int,lookup: int): Nat =
   case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=input()
-    val r=ot_context_match(b,program,v,3,0)
+    val r=ot_context_match_t(b,program,v,3,0)
     val w=r
     val error: int=if not(w.matched) orelse ine(w.inputCount,expected) then 1 else if w.actionCount = 1 then let
       val action=ot_context_action(b,w,0)
@@ -75,7 +86,7 @@ fun limited_priority(): Nat = let
   val errors: Nat=case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
       val v=input()
-      val r=ot_context_match_bounded(b,p,v,3,0,1)
+      val r=ot_context_match_bounded_t(b,p,v,3,0,1)
       val limits=ot_context_limits(b,p)
       val w=r
       val ok: bool=if w.actionCount = 1 then let val action=ot_context_action(b,w,0) val hit=lookup_is(action,2) in

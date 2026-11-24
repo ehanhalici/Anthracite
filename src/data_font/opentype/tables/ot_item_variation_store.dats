@@ -61,20 +61,11 @@ implement ot_item_var_store_parse_n{n,o,l}(b, span) =
       val rlist = ot_child_n{n,o,l}(span, rlistOff, 8 + 4*count)
     in parse_store_regions(b, span, rlist, count) end end
 
-fun parse_bound {n:nat} (b: !BufN(n), span0: OtSpan): OtItemVarStoreRead = let val span = ot_span_lift(span0) in
-  if ot_span_in(bufn_len(b), span) then ot_item_var_store_parse_n(b, span)
-  else ItemVarStoreRejected(ot_error(OtBounds(), span0)) end
-implement ot_item_var_store_parse(b, span) = let
-  val () = buf_index_borrow(b)
-  val r = parse_bound(b, span)
-  val () = buf_unindex_borrow(b)
-in r end
-
 fun store_missing(): int = let
   val () = println!("event=item_var_store status=rejected reason=subtable_outside_store") in 0 end
 
-fun store_delta_at {n,o,l:nat | o + l <= n} (
-  b: !BufN(n), s: OtSpanAt(o,l), store: OtItemVarStoreInfo, outerIndex: int, innerIndex: int, coords: !Buf, axisCount: int
+fun store_delta_at {n,o,l,k:nat | o + l <= n} (
+  b: !BufN(n), s: OtSpanAt(o,l), store: OtItemVarStoreInfo, outerIndex: int, innerIndex: int, coords: !BufN(k), axisCount: int
 ): FontUnitDelta = let
   val outer = airlock_int(outerIndex)
   val dc = airlock_int(store.dataCount)
@@ -88,19 +79,13 @@ in if outer < 0 then store_missing()
     | ChildPresent() => ot_item_var_data_delta_n(b, child.span, store.regions, innerIndex, coords, axisCount)
     | ChildMissing() => 0 | ChildInvalid() => 0 end end
 
-fun store_delta_bound {n:nat} (
-  b: !BufN(n), store: OtItemVarStoreInfo, outerIndex: int, innerIndex: int, coords: !Buf, axisCount: int
+fun store_delta_bound {n,k:nat} (
+  b: !BufN(n), store: OtItemVarStoreInfo, outerIndex: int, innerIndex: int, coords: !BufN(k), axisCount: int
 ): FontUnitDelta =
   if ilt(outerIndex, 0) orelse ige(outerIndex, store.dataCount) then 0 else let
     val s = ot_span_lift(store.span)
   in if ot_span_in(bufn_len(b), s) then store_delta_at(b, s, store, outerIndex, innerIndex, coords, axisCount)
     else store_missing() end
 
-implement ot_item_var_store_delta_n(b, store, outerIndex, innerIndex, coords, axisCount) =
+implement ot_item_var_store_delta_n{n,k}(b, store, outerIndex, innerIndex, coords, axisCount) =
   store_delta_bound(b, store, outerIndex, innerIndex, coords, axisCount)
-implement ot_item_var_store_delta(b, store, outerIndex, innerIndex, coords, axisCount) = let
-  val () = buf_index_borrow(b)
-  val r = store_delta_bound(b, store, outerIndex, innerIndex, coords, axisCount)
-  val () = buf_unindex_borrow(b)
-in r end
-

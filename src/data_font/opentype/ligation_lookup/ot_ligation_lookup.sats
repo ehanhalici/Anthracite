@@ -10,4 +10,4 @@ fun ot_ligation_lookup_glyphs(t: !OtLigationLookup): [n:nat] int(n)
 (* Largest ligature component count over all subtables; always a natural number. *)
 fun ot_ligation_lookup_maximum(t: !OtLigationLookup): [n:nat] int(n)
 fun ot_ligation_lookup_dispose(t: OtLigationLookup): void
-fun ot_ligation_lookup_query{c:nat}(b: !Buf,t: !OtLigationLookup,input: !BufN(c),count: int,start: int,remaining: &int >> _): GsubLigatureMatch
+fun ot_ligation_lookup_query{nb,c:nat}(b: !BufN(nb),t: !OtLigationLookup,input: !BufN(c),count: int,start: int,remaining: &int >> _): GsubLigatureMatch

@@ -47,16 +47,26 @@ in if size >= 0 then (if rows >= 0 then let
 in b end else let val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_count") in anth_die_box() end)
   else let val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_size") in anth_die_box() end end
 
+fun ot_coverage_index_t(b: !Buf,coverage: OtCoverageInfo,glyph: int): OtIndex = let
+  val () = buf_index_borrow(b)
+  val r = ot_coverage_index_n(b,coverage,glyph)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_classdef_value_t(b: !Buf,classes: OtClassInfo,glyph: int): [r:int | r >= 0; r <= 65535] int(r) = let
+  val () = buf_index_borrow(b)
+  val r = ot_classdef_value_n(b,classes,glyph)
+  val () = buf_unindex_borrow(b)
+in r end
 fun coverage_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtCoverageInfo,gid: int,errors: Nat): Nat =
   if n = 0 then errors else let
-    val got=ot_coverage_index(b,c,gid)
+    val got=ot_coverage_index_t(b,c,gid)
     val valid=ige(gid,0) andalso ilt(gid,WORD16_MAX_VALUE)
     val equal=if valid then got.found andalso ieq(got.index,gid) else not(got.found)
   in coverage_query(n-1,b,c, (gid+1), (errors+test_miss(equal))) end
 
 fun class_query {n:nat} .<n>. (n: int(n),b: !Buf,c: OtClassInfo,gid: int,errors: Nat): Nat =
   if n = 0 then errors else let
-    val got=ot_classdef_value(b,c,gid)
+    val got=ot_classdef_value_t(b,c,gid)
     val want=if ige(gid,0) andalso ilt(gid,WORD16_MAX_VALUE) then imod(gid,7) else 0
   in class_query(n-1,b,c, (gid+1), (errors+test_miss(ieq(got,want)))) end
 

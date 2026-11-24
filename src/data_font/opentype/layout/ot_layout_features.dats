@@ -17,17 +17,12 @@ fun info_at {n,o,l:nat | o + l <= n} (b: !BufN(n),s: OtSpanAt(o,l)): OtFeatureIn
   in @{span=s,count=0,parameters= @{kind=ChildInvalid(),span= @{offset=0,length=0}}} end
   else let val count=ot_u16n(b,s,2) in
     @{span=s,count=count,parameters=ot_optional_child(s,ot_u16n(b,s,0),iadd(4,imul(count,2)))} end
-implement ot_feature_info_in(b,s0) = let val s=ot_span_lift(s0) in
+implement ot_feature_info(b,s0) = let val s=ot_span_lift(s0) in
   if ot_span_in(bufn_len(b),s) then info_at(b,s) else let
     val ()=println!("event=ot_feature status=rejected reason=feature_outside_image")
   in @{span=s0,count=0,parameters= @{kind=ChildInvalid(),span= @{offset=0,length=0}}} end end
-implement ot_feature_info(b,s) = let
-  val () = buf_index_borrow(b)
-  val r = ot_feature_info_in(b,s)
-  val () = buf_unindex_borrow(b)
-in r end
-implement ot_feature_at_in(b,info,index) = let val child=ot_record_child_in(b,info.features,index) in
-  ot_feature_info_in(b,child.span) end
+implement ot_feature_at_in(b,info,index) = let val child=ot_record_child(b,info.features,index) in
+  ot_feature_info(b,child.span) end
 (* The lookup indices lie inside the span (4 + 2*count <= length): each is a proven read. *)
 fun indices_valid {n,o,l,c,i:nat | o + l <= n; 4 + 2*c <= l; i <= c} .<c-i>.
   (b: !BufN(n),s: OtSpanAt(o,l),count: int(c),i: int(i),lookups: int): bool =
@@ -71,15 +66,10 @@ implement ot_features_work_n(b,info,remaining) = let val r=info.features in
     | ~Some_vt(e) => Some_vt(e)
     | ~None_vt() => ot_feature_variations_validate_n(b,info,remaining) end
 
-fun work_bound {n:nat} (b: !BufN(n),info: OtLayoutInfo,remaining: &int >> _): Option_vt(OtError) =
+implement ot_features_work{n}(b,info,remaining) =
   case+ ot_layout_info_bind{n}(b,info) of
   | ~None_vt() => Some_vt(ot_error(OtBounds(),info.features.span))
   | ~Some_vt(bound) => ot_features_work_n(b,bound,remaining)
-implement ot_features_work(b,info,remaining) = let
-  val () = buf_index_borrow(b)
-  val r = work_bound(b,info,remaining)
-  val () = buf_unindex_borrow(b)
-in r end
 
-implement ot_features_validate(b,info) = let var remaining: int=OT_WORK_BUDGET in
+implement ot_features_validate{n}(b,info) = let var remaining: int=OT_WORK_BUDGET in
   ot_features_work(b,info,remaining) end

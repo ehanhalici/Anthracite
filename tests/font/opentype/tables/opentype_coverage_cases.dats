@@ -11,6 +11,11 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
 datatype CoverageCase = CovList | CovRanges | CovFull | CovEmpty
+fun ot_coverage_index_t(b: !Buf,coverage: OtCoverageInfo,glyph: int): OtIndex = let
+  val () = buf_index_borrow(b)
+  val r = ot_coverage_index_n(b,coverage,glyph)
+  val () = buf_unindex_borrow(b)
+in r end
 fun expected(test: CoverageCase,gid: int): int = case+ test of
   | CovList() => if ieq(gid,0) then 0 else if ieq(gid,3) then 1
     else if ieq(gid,10) then 2 else if ieq(gid,65534) then 3 else ~1
@@ -23,7 +28,7 @@ fun compare {n:nat} .<n>. (n: int(n),b: !Buf,c: OtCoverageInfo,test: CoverageCas
   gid: int,errors: Nat): Nat =
   if n = 0 then errors else let
     val want=expected(test,gid)
-    val got=ot_coverage_index(b,c,gid)
+    val got=ot_coverage_index_t(b,c,gid)
     val equal=if ilt(want,0) then not(got.found) else got.found andalso ieq(got.index,want)
   in compare(n-1,b,c,test, (gid+1), (errors+test_miss(equal))) end
 

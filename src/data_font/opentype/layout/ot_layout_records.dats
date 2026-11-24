@@ -28,12 +28,7 @@ in if not(ot_span_in(bufn_len(b),s)) then bad_tag()
   else if i > 65535 then bad_tag()
   else if h + 6*i + 4 > s.length then bad_tag()
   else ot_tag_at_n(b,s,h+6*i) end
-implement ot_record_tag_in(b,r,index) = record_tag_bound(b,r,index)
-implement ot_record_tag(b,r,index) = let
-  val () = buf_index_borrow(b)
-  val t = record_tag_bound(b,r,index)
-  val () = buf_unindex_borrow(b)
-in t end
+implement ot_record_tag(b,r,index) = record_tag_bound(b,r,index)
 
 fun child_unbound(): OtChild = let
   val ()=println!("event=ot_records status=rejected reason=row_outside_image") in
@@ -48,25 +43,7 @@ in if not(ot_span_in(bufn_len(b),s)) then child_unbound()
   else if i > 65535 then child_unbound()
   else if h + 6*i + 6 > s.length then child_unbound()
   else ot_optional_child(r.span,ot_u16n(b,s,h+6*i+4),iadd(r.header,imul(r.count,6))) end
-implement ot_record_child_in(b,r,index) = record_child_bound(b,r,index)
-implement ot_record_child(b,r,index) = let
-  val () = buf_index_borrow(b)
-  val c = record_child_bound(b,r,index)
-  val () = buf_unindex_borrow(b)
-in c end
-
-fun ordered {n:nat} .<n>. (n: int(n),b: !Buf,r: OtRecordList,i: int,previous: int): bool =
-  if n = 0 then true else let
-    val tag=ot_record_tag(b,r,i)
-    val child=ot_record_child(b,r,i)
-  in if not(ot_tag_valid(tag.code)) orelse ilt(tag.code,previous) then false else
-    case+ child.kind of
-    | ChildMissing() => false | ChildInvalid() => false
-    | ChildPresent() => ordered(n-1,b,r,iadd(i,1),tag.code) end
-
-fun distinct {n:nat} .<n>. (n: int(n),b: !Buf,r: OtRecordList,i: int,previous: int): bool =
-  if n = 0 then true else let val tag=ot_record_tag(b,r,i) in
-    if ile(tag.code,previous) then false else distinct(n-1,b,r,iadd(i,1),tag.code) end
+implement ot_record_child(b,r,index) = record_child_bound(b,r,index)
 
 (* Binary search over the rows [lo, hi) of a list whose rows lie inside its span. *)
 fun find_n {n,o,l,h,c,lo,hi:nat | o + l <= n; h + 6*c <= l; lo <= hi; hi <= c} .<hi-lo>.
