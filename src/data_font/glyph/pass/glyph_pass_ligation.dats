@@ -11,9 +11,12 @@ staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 staload "data_font/glyph/pass/glyph_pass_ligation.sats"
 implement glyph_pass_ligation(b,t,m,run,selection) = let
   val+ ~GlyphRun(phase,meta,s)=run
-  val+ OtLigationLookup(h,glyphs,maximum,rows)=t
-  val status=glyph_ligature_check(m,meta,glyphs,h.flags,h.markSet,h.count)
-in case+ status of | GlyphPassApplied() => glyph_ligature_apply(b,rows,maximum,m,phase,meta,s,h.flags,h.markSet,selection)
+  val+ OtLigationLookup(image,inner)=t
+  val+ OtLigationLookupAt(h,glyphs,maximum,rows)=inner
+in if image <= bufn_capacity(b) then let val status=glyph_ligature_check(m,meta,glyphs,h.flags,h.markSet,h.count) in
+  case+ status of | GlyphPassApplied() => glyph_ligature_apply(b,rows,maximum,m,phase,meta,s,h.flags,h.markSet,selection)
   | GlyphPassDomain() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0)
   | GlyphPassReference() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0)
   | GlyphPassCapacity() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0) end
+  else let val ()=println!("event=glyph_pass status=rejected reason=ligation_image_shorter_than_lookup")
+  in GlyphPassResult(GlyphRun(phase,meta,s),GlyphPassReference(),0,0) end end

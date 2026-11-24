@@ -42,11 +42,13 @@ in case+ status of | GlyphPassApplied() => if props.classes then status else Gly
 implement glyph_pass_ligature(b,t,m,run,f,set,selection) = let
   val+ ~GlyphRun(phase,meta,s)=run
   val+ GsubLigatures(info)=t
-  val status=glyph_ligature_check(m,meta,info.glyphs,f,set,1)
-in case+ status of | GlyphPassApplied() => let val tables=ot_ligation_tables_append(ot_ligation_tables_make(1),info)
+in if info.image <= bufn_capacity(b) then let val status=glyph_ligature_check(m,meta,info.glyphs,f,set,1) in
+  case+ status of | GlyphPassApplied() => let val tables=ot_ligation_tables_append(ot_ligation_tables_make(info.image,1),info)
     val result=glyph_ligature_apply(b,tables,info.maximum,m,phase,meta,s,f,set,selection)
     val ()=ot_ligation_tables_dispose(tables)
   in result end
   | GlyphPassDomain() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0)
   | GlyphPassReference() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0)
   | GlyphPassCapacity() => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0) end
+  else let val ()=println!("event=glyph_pass status=rejected reason=ligature_image_shorter_than_table")
+  in GlyphPassResult(GlyphRun(phase,meta,s),GlyphPassReference(),0,0) end end

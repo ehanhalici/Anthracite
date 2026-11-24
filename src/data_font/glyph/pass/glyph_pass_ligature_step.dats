@@ -55,7 +55,7 @@ fun merge{n,c,d:nat}{gm:nat}(m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &
   val failed: GlyphLigatureStep(n)= rejected{n}(next,GlyphPassReference())
 in if k >= 1 then (if 4*k <= bufn_capacity(nodes) then (if 4*k <= bufn_capacity(weights)
     then merged(m,s,meta,nodes,weights,k,glyph,next) else failed) else failed) else failed end
-fun queried{nb:nat}{n,k,c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtLigationTables(k,k),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+fun queried{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(b: !BufN(nb),t: !OtLigationTables(tm,k,k),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   input: GlyphLigatureInput,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),next: GlyphLink(n),remaining: &int >> _): GlyphLigatureStep(n) =
   case+ input.status of | GlyphPassApplied() => let val query=ot_ligation_tables_query_n(b,t,glyphs,input.count,0,remaining) in
     case+ query.status of | LigatureMiss() => rejected{n}(next,GlyphPassApplied())
@@ -64,7 +64,7 @@ fun queried{nb:nat}{n,k,c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtLigationT
   | GlyphPassDomain() => rejected{n}(next,GlyphPassDomain())
   | GlyphPassReference() => rejected{n}(next,GlyphPassReference())
   | GlyphPassCapacity() => rejected{n}(next,GlyphPassCapacity())
-fun prepared{nb:nat}{n,k,c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtLigationTables(k,k),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+fun prepared{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(b: !BufN(nb),t: !OtLigationTables(tm,k,k),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),maximum: int,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),remaining: &int >> _): GlyphLigatureStep(n) = let
   val links=glyph_storage_links(s,node)
 in if ieq(maximum,0) then rejected{n}(links.next,GlyphPassApplied()) else let

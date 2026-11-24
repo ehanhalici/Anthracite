@@ -12,13 +12,10 @@ staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 fun bad_child(): OtChild = let
   val ()=println!("event=gsub_ligature status=rejected reason=offset_outside_image") in
   @{kind=ChildInvalid(),span= @{offset=0,length=0}} end
-implement gsub_ligature_set_in(b,info,index) = let
-  val s=ot_span_lift(info.span) val i=airlock_int(index)
-in if not(ot_span_in(bufn_len(b),s)) then bad_child()
-  else if i < 0 then bad_child()
-  else if i > 65535 then bad_child()
-  else if 6 + 2*i + 2 > s.length then bad_child()
-  else ot_optional_child(info.span,ot_u16n(b,s,6+2*i),iadd(6,imul(info.count,2))) end
+implement gsub_ligature_set_in{n,m}(b,info,index) = let val i=airlock_int(index)
+in if i < 0 then bad_child()
+  else if i >= info.count then bad_child()
+  else ot_optional_child(info.span,ot_u16n(b,info.span,info.head+2*i),iadd(info.head,imul(info.count,2))) end
 implement gsub_ligature_rule_in(b,set,index) = let
   val s=ot_span_lift(set) val i=airlock_int(index)
 in if not(ot_span_in(bufn_len(b),s)) then bad_child()

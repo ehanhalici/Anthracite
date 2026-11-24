@@ -23,11 +23,11 @@ fun glyph_ligature_weights{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}{gm:nat}(m: !Gl
 fun glyph_ligature_bind{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),count: int(k)): bool
 fun glyph_ligature_merge{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),count: int(k),
   glyph: int,kind: GlyphLigatureKind): GlyphLigatureMerge
-fun glyph_ligature_step{nb:nat}{n,k,c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtLigationTables(k,k),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+fun glyph_ligature_step{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(b: !BufN(nb),t: !OtLigationTables(tm,k,k),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),remaining: &int >> _): GlyphLigatureStep(n)
-fun glyph_ligature_walk{nb:nat}{n,k,c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtLigationTables(k,k),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
+fun glyph_ligature_walk{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(b: !BufN(nb),t: !OtLigationTables(tm,k,k),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   f: OtLookupFlags,set: int,selection: GlyphSelection,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),
   visited: &int >> _,matches: &int >> _): GlyphPassStatus
-fun glyph_ligature_apply{nb:nat}{n,k:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtLigationTables(k,k),maximum: int,m: !GlyphMetadataOf(gm),
+fun glyph_ligature_apply{nb:nat}{n,k:nat}{gm,tm:nat | gm <= nb; tm <= nb}(b: !BufN(nb),t: !OtLigationTables(tm,k,k),maximum: int,m: !GlyphMetadataOf(gm),
   phase: GlyphRunPhase(1),meta: GlyphRunMeta,s: GlyphStorage(n),f: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPassResult(1)
 fun glyph_ligature_check{gm:nat}(m: !GlyphMetadataOf(gm),meta: GlyphRunMeta,glyphs: int,f: OtLookupFlags,set: int,count: int): GlyphPassStatus

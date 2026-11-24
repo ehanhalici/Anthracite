@@ -1,8 +1,13 @@
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
-datavtype OtLigationTables(int,int) = {n,i:nat | i <= n}{l:addr} OtLigationTables(n,i) of
-  (arrayptr(GsubLigatureInfo,l,n),int(n),int(i))
-datavtype OtLigationTablesRead = {n:nat} LigationTablesAccepted of OtLigationTables(n,n) | LigationTablesRejected of OtError
-datavtype OtLigationLookup = {n,g,m:nat} OtLigationLookup of (OtLookupInfo(1),int(g),int(m),OtLigationTables(n,n))
+(* The subtables of a lookup, all bound to the first m bytes of the image. *)
+datavtype OtLigationTables(int,int,int) = {m,n,i:nat | i <= n}{l:addr} OtLigationTables(m,n,i) of
+  (arrayptr(GsubLigatureInfoOf(m),l,n),int(n),int(i))
+datavtype OtLigationTablesRead(m:int) = {n:nat} LigationTablesAccepted(m) of OtLigationTables(m,n,n) | LigationTablesRejected(m) of OtError
+datavtype OtLigationLookupOf(m:int) = {n,g,mx:nat} OtLigationLookupAt(m) of (OtLookupInfo(1),int(g),int(mx),OtLigationTables(m,n,n))
+datavtype OtLigationLookupBoundRead(m:int) = LigationLookupBoundAccepted(m) of OtLigationLookupOf(m) | LigationLookupBoundRejected(m) of OtError
+(* The lookup of the box: it holds the image length m it was bound to, compared once per query with the
+   image it is read with. *)
+datavtype OtLigationLookup = {m:nat} OtLigationLookup of (int(m),OtLigationLookupOf(m))
 datavtype OtLigationLookupRead = LigationLookupAccepted of OtLigationLookup | LigationLookupRejected of OtError

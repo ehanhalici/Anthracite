@@ -54,21 +54,26 @@ fun rules {nb,n:nat}{c,k,s:nat | s < k; 4*k <= c} .<n>. (n: int(n),b: !BufN(nb),
     | LigatureHit() => r
     | LigatureBudget() => r
     | LigatureMiss() => rules(n-1,b,set,input,count,start,iadd(index,1),remaining) end
-fun looked {nb,c,k,s:nat | s < k; 4*k <= c}(b: !BufN(nb),info: GsubLigatureInfo,input: !BufN(c),count: int(k),start: int(s),remaining: &int >> _): GsubLigatureMatch = let
-  val index=ot_coverage_index_n(b,info.coverage,bufn_get32(input,start))
+fun looked {nb,c,k,s,m:nat | s < k; 4*k <= c; m <= nb}(b: !BufN(nb),info: GsubLigatureInfoOf(m),input: !BufN(c),count: int(k),start: int(s),remaining: &int >> _): GsubLigatureMatch = let
+  val index=ot_coverage_index_bound{nb,m}(b,info.coverage,bufn_get32(input,start))
 in if not(index.found) then @{status=LigatureMiss(),result=missing()} else let val child=gsub_ligature_set_in(b,info,index.index)
   val n=gsub_ligature_set_count_in(b,child) in
   rules(n,b,child.span,input,count,start,0,remaining) end end
 (* count and start are parsed once against the column: a window that does not fit it is a miss. *)
-implement gsub_ligature_info_query_in(b,info,input,count,start,remaining) = let
+implement gsub_ligature_info_query_in{nb,c,m}(b,info,input,count,start,remaining) = let
   val k=airlock_int(count) and s=airlock_int(start)
 in if k < 0 then @{status=LigatureMiss(),result=missing()} else if s < 0 then @{status=LigatureMiss(),result=missing()}
   else if s >= k then @{status=LigatureMiss(),result=missing()}
   else if 4*k <= bufn_capacity(input) then looked(b,info,input,k,s,remaining)
   else @{status=LigatureMiss(),result=missing()} end
+fun image_log(): GsubLigatureMatch = let
+  val ()=println!("event=ligature_match status=rejected reason=image_shorter_than_table") in
+  @{status=LigatureMiss(),result=missing()} end
+fun queried{nb,c,m:nat}(b: !BufN(nb),info: GsubLigatureInfoOf(m),input: !BufN(c),count: int,start: int,remaining: &int >> _): GsubLigatureMatch =
+  if info.image <= bufn_capacity(b) then gsub_ligature_info_query_in{nb,c,m}(b,info,input,count,start,remaining) else image_log()
 implement gsub_ligatures_query(b,table,input,count,start,remaining) = let val+ GsubLigatures(info)=table
   val () = buf_index_borrow(b)
-  val r = gsub_ligature_info_query_in(b,info,input,count,start,remaining)
+  val r = queried(b,info,input,count,start,remaining)
   val () = buf_unindex_borrow(b)
 in r end
 implement gsub_ligatures_match(b,table,input,count,start) = let var remaining: int=OT_LIGATURE_MATCH_BUDGET

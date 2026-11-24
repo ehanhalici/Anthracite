@@ -13,21 +13,21 @@ staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
-fun extended{nb:nat}(b: !BufN(nb),s: OtSpan,glyphs: int): GsubLigaturesRead = case+ ot_extension_parse(b,s,OtSubstitution()) of
-  | ~ExtensionRejected(e) => LigaturesRejected(e) | ~ExtensionAccepted(t) => case+ t.action of
-    | SubLigature() => gsub_ligatures_parse(b,t.span,glyphs)
-    | SubSingle() => LigaturesRejected(ot_error(OtUnsupported(),t.span))
-    | SubMultiple() => LigaturesRejected(ot_error(OtUnsupported(),t.span))
-    | SubAlternate() => LigaturesRejected(ot_error(OtUnsupported(),t.span))
-    | SubContext() => LigaturesRejected(ot_error(OtUnsupported(),t.span))
-    | SubChained() => LigaturesRejected(ot_error(OtUnsupported(),t.span))
-    | SubExtension() => LigaturesRejected(ot_error(OtUnsupported(),t.span))
-    | SubReverse() => LigaturesRejected(ot_error(OtUnsupported(),t.span))
+fun extended{nb:nat}(b: !BufN(nb),s: OtSpan,glyphs: int): GsubLigatureBoundRead(nb) = case+ ot_extension_parse(b,s,OtSubstitution()) of
+  | ~ExtensionRejected(e) => LigaturesBoundRejected(e) | ~ExtensionAccepted(t) => case+ t.action of
+    | SubLigature() => gsub_ligatures_parse_bound(b,t.span,glyphs)
+    | SubSingle() => LigaturesBoundRejected(ot_error(OtUnsupported(),t.span))
+    | SubMultiple() => LigaturesBoundRejected(ot_error(OtUnsupported(),t.span))
+    | SubAlternate() => LigaturesBoundRejected(ot_error(OtUnsupported(),t.span))
+    | SubContext() => LigaturesBoundRejected(ot_error(OtUnsupported(),t.span))
+    | SubChained() => LigaturesBoundRejected(ot_error(OtUnsupported(),t.span))
+    | SubExtension() => LigaturesBoundRejected(ot_error(OtUnsupported(),t.span))
+    | SubReverse() => LigaturesBoundRejected(ot_error(OtUnsupported(),t.span))
 implement ot_ligation_payload(b,s,glyphs,action) = case+ action of
-  | SubLigature() => gsub_ligatures_parse(b,s,glyphs) | SubExtension() => extended(b,s,glyphs)
-  | SubSingle() => LigaturesRejected(ot_error(OtUnsupported(),s))
-  | SubMultiple() => LigaturesRejected(ot_error(OtUnsupported(),s))
-  | SubAlternate() => LigaturesRejected(ot_error(OtUnsupported(),s))
-  | SubContext() => LigaturesRejected(ot_error(OtUnsupported(),s))
-  | SubChained() => LigaturesRejected(ot_error(OtUnsupported(),s))
-  | SubReverse() => LigaturesRejected(ot_error(OtUnsupported(),s))
+  | SubLigature() => gsub_ligatures_parse_bound(b,s,glyphs) | SubExtension() => extended(b,s,glyphs)
+  | SubSingle() => LigaturesBoundRejected(ot_error(OtUnsupported(),s))
+  | SubMultiple() => LigaturesBoundRejected(ot_error(OtUnsupported(),s))
+  | SubAlternate() => LigaturesBoundRejected(ot_error(OtUnsupported(),s))
+  | SubContext() => LigaturesBoundRejected(ot_error(OtUnsupported(),s))
+  | SubChained() => LigaturesBoundRejected(ot_error(OtUnsupported(),s))
+  | SubReverse() => LigaturesBoundRejected(ot_error(OtUnsupported(),s))
