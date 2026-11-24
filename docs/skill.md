@@ -128,6 +128,22 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS022 | Açık `.sats` yüzünde çıplak `int` dönen fonksiyon (dosya bazlı ratchet, yalnızca azalır): sayı/ofset `[n:nat] int(n)`, nöbetçi aralık tipi; doğası gereği işaretli ya da okumada kanıtlanamayan değer `src/foundation/int_kinds.sats` adlarından birini (`ScreenX`, `ScreenY`, `PixelDelta`, `FontUnitDelta`, `ByteOffset`, `StoredWord`) döner. `= "mac#…"`/`"ext#…"` C sınırı sayılmaz |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
+
+**Paranoyak denetçi** (`tools/lint/ats_paranoid.py`, birim testleri
+`ats_paranoid_rules`): kapının tersine hiçbir şeyi affetmez. Kapının bütün
+kurallarını izin listeleri, sınır dosyaları ve ratchet'ler boşaltılarak çalıştırır
+(PX00). Üstüne kanıtın kapsamadığı her yeri satır satır bildiren PX01–PX43
+kurallarını ekler: kırpma, çalışma zamanı daraltması, atılan sonuç, sessiz
+varsayılan, düz int, taşma, sıfıra bölme, ham işaretçi, C, atlanan test, denetim
+aracı değişikliği. İzinli ya da gerekçeli yerler de raporlanır; yanlarında
+`{izinli}`, `{gerekçeli}`, `{sınır}`, `{listede}`, `{test}` etiketi yazar. Yanlış
+alarm beklenir, ayıklamak insanın işidir.
+
+- Pre-commit hook'u `--staged` ile çalışır. Değişen satırlardaki alarmları ve
+  dosya bazında HEAD'e göre artan sayıları (PX39) gösterir. Commit'i durdurmaz;
+  `ANTHRACITE_PARANOID_STRICT=1` ile durdurur.
+- Tam döküm: `ats_paranoid.py --all` ya da `ats_paranoid.py src --min YÜKSEK`.
+- Bir kuralın açıklaması: `--explain PX14`.
 `tools/lint/c_bindings.py` (CTest `c_bindings`), her `mac#`/`ext#`/`sta#`
 bağlamasını clang AST'sindeki gerçek C bildirimiyle karşılaştırır. Şunlar hata
 sayılır: çözülemeyen sembol, parametre sayısı, tip sınıfı veya tamsayı genişliği

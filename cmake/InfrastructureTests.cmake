@@ -18,6 +18,7 @@ add_test(NAME performance_summary_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}
 # ATS2 purity gate (same check as the pre-commit hook) and its own rule contracts.
 add_test(NAME ats_purity COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/ats_purity.py" --all)
 add_test(NAME ats_purity_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_ats_purity.py")
+add_test(NAME ats_paranoid_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_ats_paranoid.py")
 add_test(NAME ats_modules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/ats_modules.py")
 add_test(NAME ats_modules_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_ats_modules.py")
 # Every mac#/ext#/sta# binding against its C declaration (clang AST of the boundary headers).

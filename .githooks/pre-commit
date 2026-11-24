@@ -4,6 +4,14 @@
 # Install once per clone:  git config core.hooksPath .githooks
 top="$(git rev-parse --show-toplevel)"
 python3 "$top/tools/lint/ats_purity.py" --staged || exit 1
+# Paranoid proof audit: every place the proofs do not cover, on the staged changed
+# lines (tools/lint/ats_paranoid.py). It only raises alarms (false positives are
+# expected and sorted by a human); ANTHRACITE_PARANOID_STRICT=1 makes them block.
+if [ "${ANTHRACITE_PARANOID_STRICT:-0}" = "1" ]; then
+  python3 "$top/tools/lint/ats_paranoid.py" --staged --strict || exit 1
+else
+  python3 "$top/tools/lint/ats_paranoid.py" --staged || true
+fi
 # Module boundaries: a module is reached only through its public .sats
 # (tools/lint/ats_modules.py, rules in docs/skill.md).
 exec python3 "$top/tools/lint/ats_modules.py"
