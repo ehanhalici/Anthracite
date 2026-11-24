@@ -162,6 +162,20 @@ fun test_gold_bold(): bool = ast_expect("**a**", "Para[0,5](Bold[0,5](Mark[0,2] 
 fun test_gold_wiki(): bool = ast_expect("[[a|b]]", "Para[0,7](Wiki[0,7](Mark[0,2] WikiTarget[2,3] Mark[3,4] WikiAlias[4,5] Mark[5,7]))")
 fun test_gold_codespan(): bool = ast_expect("`x`", "Para[0,3](CodeSpan[0,3](Mark[0,1] Raw[1,2] Mark[2,3]))")
 fun test_gold_link(): bool = ast_expect("[x](y)", "Para[0,6](Link[0,6](Mark[0,1] Text[1,2] Mark[2,4] LinkDest[4,5] Mark[5,6]))")
+(* "[text][http(s)://url]": an external link like "[text](url)" (Obsidian renders it so). *)
+fun test_gold_link_url_ref(): bool = ast_expect("[a][https://x.y]", "Para[0,16](Link[0,16](Mark[0,1] Text[1,2] Mark[2,4] LinkDest[4,15] Mark[15,16]))")
+(* A reference label that is not a URL keeps its plain-text reading. *)
+fun test_gold_link_label_ref(): bool = ast_expect("[a][ref]", "Para[0,8](Text[0,8])")
+(* A scheme with no address is not a link target: the bare-URL reading stays. *)
+fun test_gold_link_scheme_only(): bool = ast_expect("[a][https://]", "Para[0,13](Text[0,4] Url[4,13])")
+fun test_gold_link_url_ref_heading(): bool = ast_expect("# [a][http://x]", "H1[0,15](Mark[0,2] Link[2,15](Mark[2,3] Text[3,4] Mark[4,6] LinkDest[6,14] Mark[14,15]))")
+fun test_gold_link_url_ref_in_bold(): bool = ast_expect("**[a][https://x]**", "Para[0,18](Bold[0,18](Mark[0,2] Link[2,16](Mark[2,3] Text[3,4] Mark[4,6] LinkDest[6,15] Mark[15,16]) Mark[16,18]))")
+fun test_gold_link_url_ref_bold_text(): bool = ast_expect("[**b**][https://x]", "Para[0,18](Link[0,18](Mark[0,1] Bold[1,6](Mark[1,3] Text[3,4] Mark[4,6]) Mark[6,8] LinkDest[8,17] Mark[17,18]))")
+(* Every case runs, so each failing one is reported. *)
+fun tests_link_url_ref(): bool = let
+  val url = test_gold_link_url_ref() val label = test_gold_link_label_ref() val scheme = test_gold_link_scheme_only()
+  val heading = test_gold_link_url_ref_heading() val in_bold = test_gold_link_url_ref_in_bold() val bold_text = test_gold_link_url_ref_bold_text()
+in url andalso label andalso scheme andalso heading andalso in_bold andalso bold_text end
 
 fun test_crlf(): bool = let
   var d1: Doc = doc_open()
@@ -188,8 +202,9 @@ fun tests_gold(): bool =
 implement ast_selftest() = let
   val b_ok = tests_basic()
   val g_ok = tests_gold()
+  val r_ok = tests_link_url_ref()
   val f_ok = test_fuzz_seeds_left(20, 101, 50)
-  val ok = b_ok andalso g_ok andalso f_ok
+  val ok = b_ok andalso g_ok andalso r_ok andalso f_ok
 in
   if ok then 1 else 0
 end

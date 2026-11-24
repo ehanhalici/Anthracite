@@ -169,6 +169,42 @@ fun link_declined{t,p,l,en:nat | p < l; l <= en; en <= t}(
   if is_img then (if en > l_st then img_unclosed(d, parent, last_sib, p, en, txt_st) else None_vt())
   else None_vt()
 
+(* A closed link (or image) over p .. r_e + 1: the label [l_st, r_b), the two-byte
+   mark at r_b ("](" or "]["), the destination up to r_e and its closing mark. *)
+fun link_closed{t,p,l,rb,re,en:nat | p < l; l <= rb; rb + 2 <= re; re < en; en <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), txt_st: int, depth: int,
+  is_img: bool, l_st: int(l), r_b: int(rb), r_e: int(re), en: int(en)
+): Option_vt(inl_end(p, en)) = let
+  val () = emit_text(d, parent, last_sib, txt_st, p)
+  val k = (if is_img then KImage else KLink)
+  val lnk = doc_node_add(d, k, p, r_e + 1, parent, last_sib, 0, 0)
+in
+  if lnk >= 0 then (
+    link_add_children(d, lnk, p, l_st, r_b, r_e, depth);
+    last_sib := lnk;
+    Some_vt(r_e + 1)
+  ) else None_vt()
+end
+
+(* "[text][http(s)://url]": Obsidian renders it as an external link, so it is read as
+   "[text](url)". A label that is not an http(s) address with something after the
+   scheme, or one holding a space, is declined and keeps its plain-text reading. *)
+fun link_url_ref{t,p,l,rb,en:nat | p < l; l <= rb; rb + 1 < en; en <= t}(
+  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, depth: int,
+  l_st: int(l), r_b: int(rb)
+): Option_vt(inl_end(p, en)) =
+  case+ check_url_prefix(d, r_b + 2, en) of
+  | ~None_vt() => None_vt()
+  | ~Some_vt(pre) =>
+    case+ find_char_at(d, r_b + 2 + pre, en, CHAR_RBRACKET) of
+    | ~None_vt() => None_vt()
+    | ~Some_vt(r_q) =>
+      if r_q > r_b + 2 + pre then (
+        if scan_url_end_at(d, r_b + 2 + pre, r_q) = r_q then
+          link_closed(d, parent, last_sib, p, txt_st, depth, false, l_st, r_b, r_q, en)
+        else None_vt()
+      ) else None_vt()
+
 (* l_st is the label start: p + 1 for a link, p + 2 for an image. *)
 fun try_link_or_image{t,p,l,en:nat | p < l; l <= en; en <= t}(
   d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, depth: int,
@@ -179,18 +215,12 @@ fun try_link_or_image{t,p,l,en:nat | p < l; l <= en; en <= t}(
     if r_b + 1 < en then (
       if ieq(doc_byte_at(d, r_b + 1), CHAR_LPAREN) then (
         case+ find_char_at(d, r_b + 2, en, 41) of
-        | ~Some_vt(r_p) => let
-            val () = emit_text(d, parent, last_sib, txt_st, p)
-            val k = (if is_img then KImage else KLink)
-            val lnk = doc_node_add(d, k, p, r_p + 1, parent, last_sib, 0, 0)
-          in
-            if ige(lnk, 0) then (
-              link_add_children(d, lnk, p, l_st, r_b, r_p, depth);
-              last_sib := lnk;
-              Some_vt(r_p + 1)
-            ) else None_vt()
-          end
+        | ~Some_vt(r_p) => link_closed(d, parent, last_sib, p, txt_st, depth, is_img, l_st, r_b, r_p, en)
         | ~None_vt() => link_unclosed(d, parent, last_sib, p, en, txt_st, l_st, r_b, depth, is_img)
+      ) else if not(is_img) andalso ieq(doc_byte_at(d, r_b + 1), CHAR_LBRACKET) then (
+        case+ link_url_ref(d, parent, last_sib, p, en, txt_st, depth, l_st, r_b) of
+        | ~Some_vt(q) => Some_vt(q)
+        | ~None_vt() => link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
       ) else link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
     ) else link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
   | ~None_vt() => link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)

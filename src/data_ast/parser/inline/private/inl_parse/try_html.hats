@@ -4,33 +4,6 @@
    no closing partner stays plain text. The node flags carry the style (u:
    FL_UNDERLINE, kbd: FL_KBD, sub: FL_SUB, sup: FL_SUP). *)
 
-fun is_url_char(b: int): bool =
-  not(is_space_tab(b)) andalso ine(b, CHAR_LF) andalso ine(b, CHAR_CR) andalso ine(b, CHAR_LT) andalso ine(b, CHAR_GT)
-
-(* The end of the run of URL characters from p: p <= q <= e. *)
-fun scan_url_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
-  d: !DocOf(n, t), p: int(p), e: int(e)
-): [q:nat | p <= q; q <= e] int(q) =
-  if p < e then (
-    if is_url_char(doc_byte_at(d, p)) then scan_url_end_at(d, p + 1, e) else p
-  ) else p
-
-(* The length k (7 or 8) of the "http://" / "https://" prefix at p, which fits
-   in the range (p + k <= e), or None. *)
-fun check_url_prefix{n,t,p,e:nat | p <= e; e <= t}(
-  d: !DocOf(n, t), p: int(p), e: int(e)
-): Option_vt([k:int | 7 <= k; k <= 8; p + k <= e] int(k)) =
-  if p + 7 < e then (
-    if is_byte_in(d, p, e, 104) andalso is_byte_in(d, p + 1, e, 116)
-       andalso is_byte_in(d, p + 2, e, 116) andalso is_byte_in(d, p + 3, e, 112) then (
-      if is_byte_in(d, p + 4, e, 115) andalso is_byte_in(d, p + 5, e, CHAR_COLON)
-         andalso is_byte_in(d, p + 6, e, CHAR_SLASH) andalso is_byte_in(d, p + 7, e, CHAR_SLASH) then Some_vt(8)
-      else if is_byte_in(d, p + 4, e, CHAR_COLON) andalso is_byte_in(d, p + 5, e, CHAR_SLASH)
-         andalso is_byte_in(d, p + 6, e, CHAR_SLASH) then Some_vt(7)
-      else None_vt()
-    ) else None_vt()
-  ) else None_vt()
-
 fun is_alpha_byte(b: int): bool =
   (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z)) orelse (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_Z))
 
