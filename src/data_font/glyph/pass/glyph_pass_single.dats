@@ -10,7 +10,7 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/glyph/pass/glyph_pass_single.sats"
 implement glyph_pass_single(b,t,run,selection) = let
-  val+ GsubSingle(info)=t
+  val+ GsubSingle(m,info)=t
   val+ ~GlyphRun(phase,meta,s)=run
 in if ine(info.glyphs,meta.glyphs) then
   GlyphPassResult(GlyphRun(phase,meta,s),GlyphPassDomain(),0,0) else let
