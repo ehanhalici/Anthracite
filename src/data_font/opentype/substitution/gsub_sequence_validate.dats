@@ -23,11 +23,6 @@ in if not(ot_span_in(bufn_len(b),s)) then child_unbound()
   else if i > 65535 then child_unbound()
   else if 6 + 2*i + 2 > s.length then child_unbound()
   else ot_optional_child(info.span,ot_u16n(b,s,6+2*i),iadd(6,imul(info.count,2))) end
-implement gsub_sequence_child(b,info,index) = let
-  val () = buf_index_borrow(b)
-  val r = gsub_sequence_child_in(b,info,index)
-  val () = buf_unindex_borrow(b)
-in r end
 fun count_valid{kind:int}(domain: GsubSequenceDomain(kind),count: int): bool = case+ domain of
   | GsubMultiple() => igt(count,0) | GsubAlternate() => true
 fun sequence{kind:int}{n,o,l:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l),glyphs: int,domain: GsubSequenceDomain(kind),

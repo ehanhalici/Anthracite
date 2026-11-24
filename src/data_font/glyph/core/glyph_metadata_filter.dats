@@ -17,7 +17,5 @@ fun allows{nb:nat}(b: !BufN(nb),metadata: !GlyphMetadata,f: OtLookupFlags,set: i
   val+ GlyphMetadata(info,rows,marks)=metadata
 in property.found andalso not(ot_lookup_skips_context(f,property.property.kind,
   property.property.attachment,member(b,marks,f,set,glyph,property.property.kind))) end
-implement glyph_metadata_allows(b,metadata,f,set,glyph) =
-  allows(b,metadata,f,set,glyph,glyph_metadata_property(metadata,glyph))
 implement glyph_metadata_allows_core(b,metadata,f,set,core) =
   allows(b,metadata,f,set,core.glyph,glyph_metadata_core_property(metadata,core))

@@ -23,8 +23,3 @@ fun sets{nb,n:nat}{m:nat} .<n>. (left: int(n),b: !BufN(nb),info: GsubLigatureInf
 implement gsub_ligature_maximum_in(b,info) = case+ nat_ix(info.count) of
   | ~Some_vt(n) => sets(n,b,info,0,0)
   | ~None_vt() => let val ()=println!("event=ligature_maximum status=rejected reason=negative_count") in 0 end
-implement gsub_ligature_maximum(b,info) = let
-  val () = buf_index_borrow(b)
-  val r = gsub_ligature_maximum_in(b,info)
-  val () = buf_unindex_borrow(b)
-in r end

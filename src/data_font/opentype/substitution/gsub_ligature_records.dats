@@ -19,11 +19,6 @@ in if not(ot_span_in(bufn_len(b),s)) then bad_child()
   else if i > 65535 then bad_child()
   else if 6 + 2*i + 2 > s.length then bad_child()
   else ot_optional_child(info.span,ot_u16n(b,s,6+2*i),iadd(6,imul(info.count,2))) end
-implement gsub_ligature_set(b,info,index) = let
-  val () = buf_index_borrow(b)
-  val r = gsub_ligature_set_in(b,info,index)
-  val () = buf_unindex_borrow(b)
-in r end
 implement gsub_ligature_rule_in(b,set,index) = let
   val s=ot_span_lift(set) val i=airlock_int(index)
 in if not(ot_span_in(bufn_len(b),s)) then bad_child()
@@ -32,12 +27,6 @@ in if not(ot_span_in(bufn_len(b),s)) then bad_child()
   else if i > 65535 then bad_child()
   else if 2 + 2*i + 2 > s.length then bad_child()
   else ot_optional_child(set,ot_u16n(b,s,2+2*i),iadd(2,imul(ot_u16n(b,s,0),2))) end
-implement gsub_ligature_rule(b,set,index) = let
-  val () = buf_index_borrow(b)
-  val r = gsub_ligature_rule_in(b,set,index)
-  val () = buf_unindex_borrow(b)
-in r end
-
 fun count_unbound(): [r:nat | r <= 65535] int(r) = let
   val ()=println!("event=gsub_ligature status=rejected reason=table_outside_image") in 0 end
 (* The first word of a present table (rule count of a set, glyph of a rule) lies inside its span. *)

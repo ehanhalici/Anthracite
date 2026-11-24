@@ -5,7 +5,6 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 fun gsub_sequences_parse_work{kind:int}(b: !Buf,span: OtSpan,glyphs: int,
   domain: GsubSequenceDomain(kind),remaining: &int >> _): GsubSequencesRead(kind)
 fun gsub_alternate_select_info_in{n:nat}(b: !BufN(n),info: GsubSequenceInfo,glyph: int,choice: int): GsubSingleResult
-fun gsub_sequence_child(b: !Buf,info: GsubSequenceInfo,index: int): OtChild
 fun gsub_sequences_validate{kind:int}(b: !Buf,info: GsubSequenceInfo,
   domain: GsubSequenceDomain(kind),remaining: &int >> _): Option_vt(OtError)
 (* The same over the indexed image: a stored descriptor is bound to it once per call. *)

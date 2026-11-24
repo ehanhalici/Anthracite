@@ -54,8 +54,3 @@ in index_result(index) end
 fun slot_of {t:nat} (index: int,c: OtCoverageInfoOf(t)): OtSlotOf(t) = let val i=airlock_int(index) in
   if i >= 0 then (if i < c.total then OtSlotAt(i) else OtSlotMissing()) else OtSlotMissing() end
 implement ot_coverage_slot_n(b,c,gid) = slot_of(index_of(b,c,gid),c)
-implement ot_coverage_slot(b,c,gid) = let
-  val () = buf_index_borrow(b)
-  val index = index_of(b,c,gid)
-  val () = buf_unindex_borrow(b)
-in slot_of(index,c) end
