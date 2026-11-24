@@ -37,8 +37,8 @@ fun rows {n:nat}{kind:int}{pn,pm:nat} .<n>. (n: int(n),p: !OtStagePlan(kind,pn,p
     val size=ot_fixture_read16(b, (cursor+2))
     val start=(cursor+4)
     val rest=(start+imul(size,2))
-    val error: int=if ine(probe_lookup(p,i),lookup) orelse ine(probe_count(p,i),size) then 1
-      else (let val n=airlock_int(size) in if n >= 0 then owners(n,p,b,i,0,start,0) else 1 end)
+    val error=(if ine(probe_lookup(p,i),lookup) orelse ine(probe_count(p,i),size) then 1
+      else (let val n=airlock_int(size) in if n >= 0 then owners(n,p,b,i,0,start,0) else 1 end)): Nat
   in rows(n-1,p,b, (i+1),rest, (acc+error)) end
 implement layout_font_plan_check(p,font,domain) = let
   val b=expected(font,domain)

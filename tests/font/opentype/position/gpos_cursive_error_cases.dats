@@ -33,10 +33,10 @@ fun domains(): Nat = let val b=gpos_cursive_fixture()
 in errors end
 fun presence(): Nat = let val b=ot_fixture_words("0000")
   val s=ot_fixture_span(b)
-  val required=case+ ot_anchor_slot_parse(b,s,0,2,AnchorRequired()) of
-    | ~AnchorSlotRejected(e) => 0 | ~AnchorSlotAccepted(v) => 1
-  val optional=case+ ot_anchor_slot_parse(b,s,0,2,AnchorOptional()) of
-    | ~AnchorSlotRejected(e) => 1 | ~AnchorSlotAccepted(v) => (case+ v.kind of | AnchorMissing() => 0 | AnchorPresent() => 1)
+  val required=(case+ ot_anchor_slot_parse(b,s,0,2,AnchorRequired()) of
+    | ~AnchorSlotRejected(e) => 0 | ~AnchorSlotAccepted(v) => 1): Nat
+  val optional=(case+ ot_anchor_slot_parse(b,s,0,2,AnchorOptional()) of
+    | ~AnchorSlotRejected(e) => 1 | ~AnchorSlotAccepted(v) => (case+ v.kind of | AnchorMissing() => 0 | AnchorPresent() => 1)): Nat
   val ()=buf_free(b)
 in (required+optional) end
 implement gpos_cursive_test_errors() = domains()+presence()+

@@ -29,8 +29,8 @@ in if a.matched andalso c.matched andalso not(missing.matched) andalso pair.matc
   andalso not(reverse.matched) andalso entry andalso exit andalso contour
   andalso ieq(pair.exit.anchor.x,100) andalso ieq(pair.entry.anchor.y,400) then 0 else 1 end
 implement gpos_cursive_test_matches() = let val b=gpos_cursive_fixture()
-  val errors: Nat =case+ gpos_cursive_parse(b,ot_fixture_span(b),10) of
+  val errors=(case+ gpos_cursive_parse(b,ot_fixture_span(b),10) of
     | ~CursiveRejected(e) => 1 | ~CursiveAccepted(t) => let val errors: Nat =sample(b,t)
-      val ()=gpos_cursive_dispose(t) in errors end
+      val ()=gpos_cursive_dispose(t) in errors end): Nat
   val ()=buf_free(b)
 in errors end

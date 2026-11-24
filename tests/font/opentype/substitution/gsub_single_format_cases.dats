@@ -26,11 +26,11 @@ fun expected(s: string,glyphs: int,input: int,output: int): Nat = let
 in errors end
 fun empty(): Nat = let
   val b=ot_fixture_words("0002 0006 0000 0001 0000")
-  val errors: Nat=case+ gsub_single_parse(b,ot_fixture_span(b),8) of
+  val errors=(case+ gsub_single_parse(b,ot_fixture_span(b),8) of
     | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
       val errors: Nat =queries(b,t)+miss(b,t,0)
       val ()=gsub_single_dispose(t)
-    in errors end
+    in errors end): Nat
   val ()=buf_free(b)
 in errors end
 implement single_test_formats() = empty()+

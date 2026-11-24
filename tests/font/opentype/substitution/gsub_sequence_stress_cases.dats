@@ -19,7 +19,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 (* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
-fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): Nat = let val w=v and k=airlock_int(i) in
+fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
   if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
 
 fun capacity(b: !Buf,t: !GsubSequences(2)): Nat = let
@@ -35,7 +35,7 @@ fun glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,i: int,acc: Nat)
 fun multiple(b: !Buf): Nat = case+ gsub_sequences_parse(b,ot_fixture_span(b),1,GsubMultiple()) of
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
     val v=gsub_sequences_query(b,t,0)
-    val errors: Nat=if not(v.matched) orelse ine(v.count,WORD16_MAX_VALUE) then 1 else glyphs(WORD16_MAX_VALUE,b,v,0,0)
+    val errors=(if not(v.matched) orelse ine(v.count,WORD16_MAX_VALUE) then 1 else glyphs(WORD16_MAX_VALUE,b,v,0,0)): Nat
     val work=capacity(b,t)
     val ()=gsub_sequences_dispose(t)
   in (errors+(work)) end

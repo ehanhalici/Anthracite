@@ -35,12 +35,12 @@ fun checks(b: !Buf,t: !GposPairs,which: PairFixture): Nat = case+ which of
     if r.matched andalso ieq(r.first.units.xAdvance,~10) andalso
       (case+ r.progress of | PairContinueSecond() => true | PairContinueFollowing() => false) then 0 else 1 end
 fun check(which: PairFixture): Nat = let val b=gpos_pair_fixture(which)
-  val errors: Nat =case+ gpos_pair_parse(b,ot_fixture_span(b),10) of
+  val errors=(case+ gpos_pair_parse(b,ot_fixture_span(b),10) of
     | ~PairRejected(e) => 1 | ~PairAccepted(t) => let
       val errors: Nat =checks(b,t,which)
       val missing=gpos_pair_query(b,t,5,10) and negative=gpos_pair_query(b,t,5,~1)
       val ()=gpos_pair_dispose(t)
-    in (errors+test_miss(~(missing.matched orelse negative.matched))) end
+    in (errors+test_miss(~(missing.matched orelse negative.matched))) end): Nat
   val ()=buf_free(b)
 in errors end
 implement gpos_pair_test_matches() = check(GlyphPairs())+check(ClassPairs())+

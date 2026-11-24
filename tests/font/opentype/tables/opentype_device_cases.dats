@@ -12,7 +12,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
 (* Independent unsigned bit-operation oracle for the division-based kernel. *)
-fun expected(packing: OtPacking,word: int,index: int): Nat = let
+fun expected(packing: OtPacking,word: int,index: int): int = let
   val read_bits=case+ packing of | OtBits2() => 2 | OtBits4() => 4 | OtBits8() => 8
   val base=case+ packing of | OtBits2() => 4 | OtBits4() => 16 | OtBits8() => 256
   val shift=isub(16,imul((index+1),read_bits))
@@ -34,7 +34,7 @@ fun words {n:nat} .<n>. (n: int(n),b: !Buf,d: OtDeviceInfo,word: int,errors: Nat
     val ()=ot_fixture_put16(b,6,word)
     val count=(isub(d.last,d.first)+1)
     val pos_n=airlock_int(count)
-    val next=(if pos_n >= 0 then positions(pos_n,b,d,word,0,errors) else (errors+(1))): int
+    val next=(if pos_n >= 0 then positions(pos_n,b,d,word,0,errors) else errors+1): Nat
   in words(n-1,b,d, (word+1),next) end
 
 fun parsed(b: !Buf): Nat = case+ ot_device_parse(b,ot_fixture_span(b)) of
@@ -49,7 +49,7 @@ fun check(s: string): Nat = let
   val b=ot_fixture_words(s)
   val errors: Nat =parsed(b)
   val ()=buf_free(b)
-in (errors+(if ieq(mem_live(),baseline) then 0 else 1)) end
+in (errors+test_miss(ieq(mem_live(),baseline))) end
 
 fun variation(): Nat = let
   val b=ot_fixture_words("FFFF FFFE 8000")

@@ -35,8 +35,8 @@ in errors end
 fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: Nat): Nat =
   if n = 0 then acc else let
     val s= @{offset=8,length=length}
-    val error: int=case+ ot_extension_parse(b,s,OtSubstitution()) of
-      | ~ExtensionRejected(e) => 0 | ~ExtensionAccepted(v) => 1
+    val error=(case+ ot_extension_parse(b,s,OtSubstitution()) of
+      | ~ExtensionRejected(e) => 0 | ~ExtensionAccepted(v) => 1): Nat
   in cuts(n-1,b, (length+1), (acc+error)) end
 fun extended_single(b: !Buf): Nat = case+ ot_extension_parse(b,ot_fixture_span(b),OtSubstitution()) of
   | ~ExtensionRejected(e) => 1 | ~ExtensionAccepted(v) => case+ gsub_single_parse(b,v.span,2) of

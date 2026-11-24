@@ -11,7 +11,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
 datatype ClassCase = ClList | ClRanges | ClEmpty
-fun expected(test: ClassCase,gid: int): Nat = case+ test of
+fun expected(test: ClassCase,gid: int): int = case+ test of
   | ClList() => if ieq(gid,2) then 1 else if ieq(gid,4) then WORD16_MAX_VALUE else 0
   | ClRanges() => if ieq(gid,0) orelse ieq(gid,1) then 1
     else if ieq(gid,UNICODE_REPLACEMENT_SCALAR) orelse ieq(gid,65534) then WORD16_MAX_VALUE else 0
@@ -35,7 +35,7 @@ fun check(s: string,test: ClassCase,maximum: int): Nat = let
   val b=ot_fixture_words(s)
   val errors: Nat =parsed(b,test,maximum)
   val ()=buf_free(b)
-in (errors+(if ieq(mem_live(),baseline) then 0 else 1)) end
+in (errors+test_miss(ieq(mem_live(),baseline))) end
 
 implement ot_test_classes() = let
   val a=check("0001 0002 0003 0001 0000 FFFF",ClList(),WORD16_MAX_VALUE)

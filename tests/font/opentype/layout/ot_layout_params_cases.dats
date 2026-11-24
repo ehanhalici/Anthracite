@@ -15,13 +15,13 @@ staload "font/opentype/layout/ot_layout_contracts.sats"
 
 (* Expected outcomes follow OpenType 1.9.1 field layouts; the rejection
    reasons are compared by code, not by string or by a magic integer. *)
-fun reason_code(r: OtErrorReason): Nat = case+ r of
+fun reason_code(r: OtErrorReason): int = case+ r of
   | OtBounds() => 1 | OtFormat() => 2 | OtGlyphDomain() => 3 | OtOrder() => 4
   | OtCoverageIndex() => 5 | OtPadding() => 6 | OtReference() => 7
   | OtUnsupported() => 8 | OtCapacity() => 9
 fun reason_is(a: OtErrorReason, b: OtErrorReason): bool = ieq(reason_code(a),reason_code(b))
-fun pack4(a: int, b: int, c: int, d: int): Nat =
-  ((imul(a,16777216)+imul(b,WORD16_MODULUS))+(imul(c,256)+d))
+fun pack4(a: int, b: int, c: int, d: int): int =
+  iadd(iadd(imul(a,16777216),imul(b,WORD16_MODULUS)),iadd(imul(c,256),d))
 fun tag_size(): OtTag = @{code=pack4(115,105,122,101)}
 fun tag_ss01(): OtTag = @{code=pack4(115,115,48,49)}
 fun tag_ss20(): OtTag = @{code=pack4(115,115,50,48)}
@@ -208,14 +208,14 @@ fun fvar_test_eval(b: !Buf, vinfo: OtFeatureVariationsInfo): Nat = let
   val c_out = ot_fixture_words("6000")
   val act_in = ot_feature_variations_active_subst(b, vinfo, c_in, 1)
   val act_out = ot_feature_variations_active_subst(b, vinfo, c_out, 1)
-  val e1 = case+ act_in.kind of
+  val e1 = (case+ act_in.kind of
     | ChildPresent() => let
         val alt = ot_feature_table_subst_find(b, act_in.span, 0)
       in case+ alt.kind of
         | ChildPresent() => if ieq(ot_u16(b, alt.span, 2), 1) andalso ieq(ot_u16(b, alt.span, 4), 5) then 0 else 1
         | ChildMissing() => 1 | ChildInvalid() => 1 end
-    | ChildMissing() => 1 | ChildInvalid() => 1
-  val e2 = case+ act_out.kind of | ChildMissing() => 0 | ChildPresent() => 1 | ChildInvalid() => 1
+    | ChildMissing() => 1 | ChildInvalid() => 1): Nat
+  val e2 = (case+ act_out.kind of | ChildMissing() => 0 | ChildPresent() => 1 | ChildInvalid() => 1): Nat
   val () = buf_free(c_in) and () = buf_free(c_out)
 in (e1+e2) end
 

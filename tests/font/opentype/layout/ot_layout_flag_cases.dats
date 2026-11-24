@@ -39,10 +39,10 @@ fun kinds {n:nat} .<n>. (n: int(n),b: !Buf,code: int,acc: Nat): Nat =
     val span=ot_fixture_span(b)
     val caps= @{classes=false,attachments=false,markSets=0}
     (* This fixture has only primitive placeholders, not extension headers. *)
-    val sub: int=if ige(code,1) andalso ile(code,8) andalso ine(code,7) then layout_accept(b,OtSubstitution(),caps)
-      else layout_reject(b,span,OtSubstitution(),caps)
-    val pos: int=if ige(code,1) andalso ile(code,8) then layout_accept(b,OtPositioning(),caps)
-      else layout_reject(b,span,OtPositioning(),caps)
+    val sub=(if ige(code,1) andalso ile(code,8) andalso ine(code,7) then layout_accept(b,OtSubstitution(),caps)
+      else layout_reject(b,span,OtSubstitution(),caps)): Nat
+    val pos=(if ige(code,1) andalso ile(code,8) then layout_accept(b,OtPositioning(),caps)
+      else layout_reject(b,span,OtPositioning(),caps)): Nat
   in kinds(n-1,b, (code+1), (acc+(sub+pos))) end
 implement layout_test_flags() = let
   val absent= @{classes=false,attachments=false,markSets=0}

@@ -25,7 +25,7 @@ fun mapping(b: &Buf, supplementary: int): Nat = case+ sfnt_parse(b) of
 fun valid_maps(): Nat = let
   var f4 = fixture_font(Fixture4())
   var f12 = fixture_font(Fixture12())
-  val errors: Nat = iadd(mapping(f4,0),mapping(f12,2))
+  val errors = mapping(f4,0)+mapping(f12,2)
   val () = buf_free(f4)
   val () = buf_free(f12)
 in errors end
@@ -74,8 +74,8 @@ in case+ sfnt_parse(b) of
 fun truncated {n:nat} .<n>. (n: int(n), b: &Buf, length: int, errors: Nat): Nat =
   if n = 0 then errors else let
     val sized = buf_set_len_checked(b,length)
-    val failed = if sized then rejects(b) else 1
-  in truncated(n-1,b,iadd(length,1),(errors+(failed))) end
+    val failed = (if sized then rejects(b) else 1): Nat
+  in truncated(n-1,b,iadd(length,1),errors+failed) end
 
 fun truncation_cases(): Nat = let
   var b = fixture_font(Fixture12())
@@ -111,7 +111,7 @@ fun shift_ttc_tables {n:nat} .<n>. (
 
 fun wrap_in_ttc(src: !Buf): Buf = let
   val n = buf_len(src)
-  val total: Nat = airlock_int(iadd(n, 16))
+  val total = airlock_int(iadd(n, 16))
   val nt = airlock_int(sfnt_be16(src, 4))
 in if total >= 0 then (if nt >= 0 then let
   var dst = buf_make(iadd(n, 16))
@@ -140,7 +140,7 @@ fun ttc_cases(): Nat = let
   val ok_bad1 = rejects(ttc)
   val () = buf_free(base)
   val () = buf_free(ttc)
-in iadd(ok_good, iadd(ok_bad0, ok_bad1)) end
+in ok_good+(ok_bad0+ok_bad1) end
 
 (* The raw CFF bytes of the fixture at fixed offsets inside its 400-byte image. *)
 fun cff_bytes(b: !BufN(400)): void = let
@@ -256,11 +256,11 @@ fun cff_cases(): Nat = let
   val () = buf_unindex_var(b) (* missing CharStrings op -> replaced by nop 0 *)
   val bad_cff = rejects(b)
   val () = buf_free(b)
-in iadd(ok, iadd(bad_maxp, bad_cff)) end
+in ok+(bad_maxp+bad_cff) end
 
 (* Entry checks: a corrupt count, offset or length is refused by the validation of the
    directory (or the CFF INDEX) before any table is read; the error kind names the stage. *)
-fun reject_code(b: &Buf): Nat = case+ sfnt_parse(b) of
+fun reject_code(b: &Buf): int = case+ sfnt_parse(b) of
   | ~ValidSfnt(info) => 0
   | ~InvalidSfnt(error) => (case+ error.kind of
     | SfntReadError() => 1 | SfntDirectoryError() => 2 | SfntContainerError() => 3

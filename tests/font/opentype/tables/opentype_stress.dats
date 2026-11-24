@@ -12,9 +12,9 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
 datatype Stress = CoverageList | CoverageRanges | ClassList | ClassRanges
-fun header_size(test: Stress): Nat = case+ test of
+fun header_size(test: Stress): int = case+ test of
   | CoverageList() => 4 | CoverageRanges() => 4 | ClassList() => 6 | ClassRanges() => 4
-fun row_size(test: Stress): Nat = case+ test of
+fun row_size(test: Stress): int = case+ test of
   | CoverageList() => 2 | CoverageRanges() => 6 | ClassList() => 2 | ClassRanges() => 6
 
 fun header(b: !Buf,test: Stress,count: int): void = case+ test of

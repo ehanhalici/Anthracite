@@ -15,7 +15,7 @@ staload "font/glyph/pass/glyph_pass_contracts.sats"
 fun fixture(): Buf = ot_fixture_words(
   "0001 0000 0002 000A 0018 0001 0006 0001 0001 0002 000A 000B 0001 0006 0002 0001 0002 000A 000C")
 fun expect(b: !Buf,t: !OtSingleLookup,glyph: int,output: int): Nat = let
-  val result: Nat =ot_single_lookup_query(b,t,glyph)
+  val result=ot_single_lookup_query(b,t,glyph)
 in if result.matched andalso ieq(result.glyph,output) then 0 else 1 end
 fun inspect(b: !Buf): Nat = case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
   | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(t) => let
@@ -41,18 +41,18 @@ fun truncated(b: !Buf): Nat = case+ nat_ix(isub(buf_len(b),8)) of
   | ~Some_vt(n) => cuts(n,b,0,0) | ~None_vt() => 1
 fun special(delta: int,output: int): Nat = let
   val b=fixture() val ()=ot_fixture_put16(b,14,delta)
-  val errors: Nat=case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
+  val errors=(case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
     | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(t) => let
       val e=expect(b,t,10,output) val ()=ot_single_lookup_dispose(t)
-    in e end
+    in e end): Nat
   val ()=buf_free(b)
 in errors end
 fun extension(): Nat = let
   val b=ot_fixture_words("0007 0000 0001 0008 0001 0001 0000 0008 0001 0006 0001 0001 0001 000A")
-  val errors: Nat=case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
+  val errors=(case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
     | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(t) => let
       val e=expect(b,t,10,11) val ()=ot_single_lookup_dispose(t)
-    in e end
+    in e end): Nat
   val ()=buf_free(b)
 in errors end
 fun extended_priority(): Nat = let
@@ -66,22 +66,22 @@ fun extended_priority(): Nat = let
 in errors+rejected_mixed+rejected_other end
 fun mark_set(): Nat = let
   val b=ot_fixture_words("0001 0010 0001 000A 0003 0001 0006 0001 0001 0001 000A")
-  val errors: Nat=case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
+  val errors=(case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
     | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(t) => let
       val h=ot_single_lookup_header(t)
       val e=expect(b,t,10,11)
       val ()=ot_single_lookup_dispose(t)
-    in (e+test_miss(h.flags.useMarkSet andalso ieq(h.markSet,3))) end
+    in (e+test_miss(h.flags.useMarkSet andalso ieq(h.markSet,3))) end): Nat
   val ()=buf_free(b)
 in errors end
 fun empty_lookup(): Nat = let
   val b=ot_fixture_words("0001 0000 0000")
-  val errors: Nat=case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
+  val errors=(case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
     | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(t) => let
-      val result: Nat =ot_single_lookup_query(b,t,10)
+      val result=ot_single_lookup_query(b,t,10)
       val h=ot_single_lookup_header(t)
       val ()=ot_single_lookup_dispose(t)
-    in if not(result.matched) andalso ieq(result.glyph,10) andalso ieq(h.count,0) then 0 else 1 end
+    in test_miss(not(result.matched) andalso ieq(result.glyph,10) andalso ieq(h.count,0)) end): Nat
   val ()=buf_free(b)
 in errors end
 implement pass_test_cached() = let

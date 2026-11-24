@@ -20,14 +20,14 @@ fun rejected(b: !Buf,s: OtSpan,test: Check,glyphs: int): Nat = case+ test of
 fun truncated {n:nat} .<n>. (n: int(n),b: !Buf,test: Check,size: int,errors: Nat): Nat =
   if n = 0 then errors else let
     val sized=buf_set_len_checked(b, (8+size))
-    val next=if sized then rejected(b,ot_fixture_span(b),test,WORD16_MAX_VALUE) else 1
-  in truncated(n-1,b,test, (size+1), (errors+(next))) end
+    val next=(if sized then rejected(b,ot_fixture_span(b),test,WORD16_MAX_VALUE) else 1): Nat
+  in truncated(n-1,b,test, (size+1), errors+next) end
 
 fun prefixes(s: string,test: Check): Nat = let
   val b=ot_fixture_words(s)
   val size=isub(buf_len(b),8)
   val n=airlock_int(size)
-  val errors: Nat =(if n >= 0 then truncated(n,b,test,0,0) else 1): int
+  val errors=(if n >= 0 then truncated(n,b,test,0,0) else 1): Nat
   val ()=buf_free(b)
 in errors end
 
@@ -77,9 +77,9 @@ fun device_errors(): Nat =
 fun glyph_array_errors(): Nat = let
   val b=ot_fixture_words("0001 0002 0003")
   val s=ot_fixture_span(b)
-  val negative=if ot_glyph_array_valid(b,s,0,~1,10) then 1 else 0
-  val inside=if ot_glyph_array_valid(b,s,0,3,10) then 0 else 1
-  val outside=if ot_glyph_array_valid(b,s,0,3,3) then 1 else 0
+  val negative=test_miss(not(ot_glyph_array_valid(b,s,0,~1,10)))
+  val inside=test_miss(ot_glyph_array_valid(b,s,0,3,10))
+  val outside=test_miss(not(ot_glyph_array_valid(b,s,0,3,3)))
   val ()=buf_free(b)
 in (negative+(inside+outside)) end
 
@@ -90,5 +90,5 @@ implement ot_test_mutations() = let
   val d=prefixes("0002 0002 0000 0001 0001 FFFD FFFE FFFF",CheckClass())
   val e=prefixes("000A 0012 0001 0000 0000",CheckDevice())
   val f=spans(CheckCoverage())+spans(CheckClass())+spans(CheckDevice())
-  val rows: int=if ot_rows_fit(@{offset=0,length=8},4,SIGNED_INT_MAX_VALUE,6) then 1 else 0
+  val rows=test_miss(not(ot_rows_fit(@{offset=0,length=8},4,SIGNED_INT_MAX_VALUE,6)))
 in (a+b+c+d+e+f+rows)+glyph_array_errors()+coverage_errors()+class_errors()+device_errors() end

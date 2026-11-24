@@ -26,11 +26,10 @@ fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposCursive,i: int,acc: Nat): N
   if n = 0 then acc else let val r=gpos_cursive_query(b,t,i)
     val entry=case+ r.entry.kind of | AnchorMissing() => true | AnchorPresent() => false
     val exit=case+ r.exit.kind of | AnchorMissing() => true | AnchorPresent() => false
-    val errors: Nat =if r.matched andalso entry andalso exit then 0 else 1
-  in queries(n-1,b,t, (i+1), (acc+errors)) end
+  in queries(n-1,b,t, (i+1), (acc+test_miss(r.matched andalso entry andalso exit))) end
 implement gpos_cursive_test_stress() = let val b=fixture()
-  val errors: Nat =case+ gpos_cursive_parse(b,ot_fixture_span(b),16382) of
+  val errors=(case+ gpos_cursive_parse(b,ot_fixture_span(b),16382) of
     | ~CursiveRejected(e) => 1 | ~CursiveAccepted(t) => let val errors: Nat =queries(16382,b,t,0,0)
-      val ()=gpos_cursive_dispose(t) in errors end
+      val ()=gpos_cursive_dispose(t) in errors end): Nat
   val ()=buf_free(b)
 in errors end

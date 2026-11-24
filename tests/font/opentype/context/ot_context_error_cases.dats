@@ -46,11 +46,11 @@ fun expanded_position(): Nat = let
   val b=context_fixture(PlainCoverage())
   val ()=ot_fixture_put16(b,10,2)
   val substitution=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
-    | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let val ()=ot_context_dispose(p) in 0 end
+    | ~ContextRejected(e) => false | ~ContextAccepted(p) => let val ()=ot_context_dispose(p) in true end
   val positioning=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtPositioning(),ContextPlain()) of
-    | ~ContextRejected(e) => 0 | ~ContextAccepted(p) => let val ()=ot_context_dispose(p) in 1 end
+    | ~ContextRejected(e) => true | ~ContextAccepted(p) => let val ()=ot_context_dispose(p) in false end
   val ()=buf_free(b)
-in (substitution+positioning) end
+in test_miss(substitution)+test_miss(positioning) end
 implement context_test_errors() = domains()+expanded_position()+
   truncated(PlainGlyph())+truncated(PlainClass())+truncated(PlainCoverage())+
   truncated(ChainGlyph())+truncated(ChainClass())+truncated(ChainCoverage())+

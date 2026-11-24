@@ -21,8 +21,7 @@ fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposSingle,i: int,acc: Nat): Na
   if n = 0 then acc else let
     val r=gpos_single_query(b,t,i)
     val expected=if ilt(i,WORD16_SIGN_BIT) then i else isub(i,WORD16_MODULUS)
-    val errors: Nat =if r.matched andalso ieq(r.value.units.xPlace,expected) then 0 else 1
-  in queries(n-1,b,t, (i+1), (acc+errors)) end
+  in queries(n-1,b,t, (i+1), (acc+test_miss(r.matched andalso ieq(r.value.units.xPlace,expected)))) end
 fun fixture(): Buf = let
   val b=buf_make(65552)
   val ()=buf_fill(b)
@@ -34,20 +33,19 @@ fun fixture(): Buf = let
   val ()=ot_fixture_put16(b,65542,0)
 in b end
 fun indexed(): Nat = let val b=fixture()
-  val errors: Nat =case+ gpos_single_parse(b,ot_fixture_span(b),32763) of
+  val errors=(case+ gpos_single_parse(b,ot_fixture_span(b),32763) of
     | ~PositionSingleRejected(e) => 1 | ~PositionSingleAccepted(t) => let
-      val errors: Nat =queries(32763,b,t,0,0) val ()=gpos_single_dispose(t) in errors end
+      val errors: Nat =queries(32763,b,t,0,0) val ()=gpos_single_dispose(t) in errors end): Nat
   val ()=buf_free(b)
 in errors end
 fun zero_queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GposSingle,i: int,acc: Nat): Nat =
   if n = 0 then acc else let val r=gpos_single_query(b,t,i)
-    val errors: Nat =if r.matched andalso ieq(r.value.units.xPlace,0) then 0 else 1
-  in zero_queries(n-1,b,t, (i+1), (acc+errors)) end
+  in zero_queries(n-1,b,t, (i+1), (acc+test_miss(r.matched andalso ieq(r.value.units.xPlace,0)))) end
 fun empty_values(): Nat = let
   val b=ot_fixture_words("0002 0008 0000 FFFF 0002 0001 0000 FFFE 0000")
-  val errors: Nat =case+ gpos_single_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
+  val errors=(case+ gpos_single_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
     | ~PositionSingleRejected(e) => 1 | ~PositionSingleAccepted(t) => let
-      val errors: Nat =zero_queries(WORD16_MAX_VALUE,b,t,0,0) val ()=gpos_single_dispose(t) in errors end
+      val errors: Nat =zero_queries(WORD16_MAX_VALUE,b,t,0,0) val ()=gpos_single_dispose(t) in errors end): Nat
   val ()=buf_free(b)
 in errors end
 implement gpos_single_test_stress() = indexed()+empty_values()

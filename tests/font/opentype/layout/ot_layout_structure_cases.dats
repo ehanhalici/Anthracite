@@ -40,7 +40,7 @@ in errors+changed(0,2)+changed(2,2) end
 implement layout_test_structure() = let
   val b=layout_fixture()
   val room=airlock_int(isub(buf_len(b),8))
-  val swept: int=if room >= 0 then cuts(room,b,0,0) else 1
+  val swept=(if room >= 0 then cuts(room,b,0,0) else 1): Nat
   val errors: Nat=((layout_accept(b,OtSubstitution(),caps)+layout_accept(b,OtPositioning(),caps))+(swept+outside(b)))
   val ()=buf_free(b)
 in errors+versions()+small("0001 0000 000A 000C 000E 0000 0000 0000")+

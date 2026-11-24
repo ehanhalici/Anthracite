@@ -11,7 +11,7 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
 
 datatype CoverageCase = CovList | CovRanges | CovFull | CovEmpty
-fun expected(test: CoverageCase,gid: int): Nat = case+ test of
+fun expected(test: CoverageCase,gid: int): int = case+ test of
   | CovList() => if ieq(gid,0) then 0 else if ieq(gid,3) then 1
     else if ieq(gid,10) then 2 else if ieq(gid,65534) then 3 else ~1
   | CovRanges() => if ieq(gid,0) orelse ieq(gid,1) then gid
@@ -27,18 +27,18 @@ fun compare {n:nat} .<n>. (n: int(n),b: !Buf,c: OtCoverageInfo,test: CoverageCas
     val equal=if ilt(want,0) then not(got.found) else got.found andalso ieq(got.index,want)
   in compare(n-1,b,c,test, (gid+1), (errors+test_miss(equal))) end
 
-fun parsed(b: !Buf,test: CoverageCase,total: Nat): Nat =
+fun parsed(b: !Buf,test: CoverageCase,total: int): Nat =
   case+ ot_coverage_parse(b,ot_fixture_span(b),WORD16_MAX_VALUE) of
   | ~CoverageRejected(e) => 1
   | ~CoverageAccepted(c) =>
     (compare(65538,b,c,test,~1,0)+test_miss(ieq(c.total,total)))
 
-fun check(s: string,test: CoverageCase,total: Nat): Nat = let
+fun check(s: string,test: CoverageCase,total: int): Nat = let
   val baseline=mem_live()
   val b=ot_fixture_words(s)
   val errors: Nat =parsed(b,test,total)
   val ()=buf_free(b)
-in (errors+(if ieq(mem_live(),baseline) then 0 else 1)) end
+in (errors+test_miss(ieq(mem_live(),baseline))) end
 
 implement ot_test_coverages() = let
   val a=check("0001 0004 0000 0003 000A FFFE",CovList(),4)
