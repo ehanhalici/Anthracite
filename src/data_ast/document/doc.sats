@@ -187,6 +187,19 @@ fun doc_page_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_slice{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: ptr, cap: int): [n:nat] int(n)
 fun doc_slice_buf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: !Buf, cap: int): [n:nat] int(n)
 fun doc_text{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _): void
+(* Note bytes admitted into a document: valid UTF-8, checked once at entry by
+   doc_note_admit (src/ingress/ingress_read_note and doc_load call it; nothing
+   else builds a NoteText). A note that is not valid UTF-8 is never opened and
+   never rewritten: replacing its bytes with U+FFFD and saving would corrupt the
+   user's file, so the bytes are dropped and the file is left untouched. *)
+datavtype NoteText = NoteText of Buf
+datavtype NoteAdmit = NoteAdmitted of NoteText | NoteInvalidUtf8 of ()
+fun doc_note_admit(b: Buf): NoteAdmit
+fun doc_note_free(note: NoteText): void
+(* The document becomes the note's text; path names it (Markdown mode by its extension). *)
+fun doc_load_note(d: &Doc >> Doc, path: string, note: NoteText): void
+(* Reads the note at path (its virtual-file copy when one exists) through doc_note_admit:
+   false for a missing, unreadable, too large or invalid-UTF-8 file (the document is unchanged). *)
 fun doc_load(d: &Doc >> Doc, path: string): bool
 fun doc_load_checked(d: &Doc >> Doc, path: string): bool
 (* The save family: 1 when the text was written, else 0 (a failure is logged). *)
@@ -277,4 +290,5 @@ fun readable_col_w(avail: int, lh: int): PixelDelta
 fun readable_col_x(pane: int, avail: int, lh: int): ScreenX
 (* 1 when every self-test check passed, else 0. *)
 fun doc_selftest(fixture_root: string): [r:nat | r <= 1] int(r)
-fun doc_fold_dump(path: string): void
+(* The fold structure of a note the shell read (src/main.dats --fold-dump), printed. *)
+fun doc_fold_dump(path: string, note: NoteText): void

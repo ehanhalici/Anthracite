@@ -59,7 +59,7 @@ fun header(b: !Buf,s: OtSpan,glyphs: int,font: SingleTestFont): Nat =
 fun table(b: !Buf,info: SfntInfo,font: SingleTestFont): Nat = case+ sfnt_table(b,info.tables,TableGsub()) of
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => header(b,s,info.glyphs,font)
 fun face(face: !SfntFace,font: SingleTestFont): Nat = let val+ SfntFace(b,info)=face in table(b,info,font) end
-implement single_test_font(path,font) = case+ sfnt_open(path) of
+implement single_test_font(path,font) = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors: Nat =face(f,font) val ()=sfnt_dispose(f)
   in errors end

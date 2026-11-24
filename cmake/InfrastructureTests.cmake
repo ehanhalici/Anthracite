@@ -149,6 +149,13 @@ foreach(case paragraf_liste girintili_devam ic_ice_liste durum_koruma baslik_hiy
 endforeach()
 set_tests_properties(fold_callout_alinti PROPERTIES LABELS fold)
 
+anthracite_contract_test(ingress_contracts tests/ingress/ingress_contracts.dats)
+target_link_libraries(ingress_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME ingress_contracts COMMAND "${CMAKE_COMMAND}"
+  "-DEXECUTABLE=$<TARGET_FILE:ingress_contracts>" "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+  -P "${CMAKE_SOURCE_DIR}/tests/ingress/run_ingress_contracts.cmake")
+
 anthracite_contract_test(workspace_contracts tests/workspace/workspace_contracts.dats)
 target_link_libraries(workspace_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})

@@ -1,23 +1,12 @@
 staload "os/fs_buf.sats"
-fun read_file(path: string, dst: &Buf >> Buf): bool = let
-  val sz = fs_size(path)
-in
-  if sz <= 0 orelse sz > MAX_CONF_FILE_SIZE then false
-  else let
-    val fd = fs_open_read(path)
-  in
-    if fd < 0 then false
-    else let
-      val () = buffer_clear(dst)
-      val () = buf_ensure(dst, iadd(sz, 1))
-      val n = fs_read_buf(fd, dst, sz)
-      val () = fs_close(fd)
-      val ok = buf_set_len_checked(dst, if igt(n, 0) then n else 0)
-    in
-      igt(n, 0) andalso ok
-    end
-  end
-end
+(* The whole file replaces dst; false (dst as it was) for a missing, empty, unreadable or too large file. *)
+fun read_file(path: string, dst: &Buf >> Buf): bool =
+  case+ text_file_read_max(path, MAX_CONF_FILE_SIZE) of
+  | ~TextFileError(code) => false
+  | ~TextFile(b) => if igt(buf_len(b), 0) then let
+      val old = dst val () = dst := b val () = buf_free(old)
+    in true end
+    else let val () = buf_free(b) in false end
 
 fun write_file(path: string, src: !Buf): int = let
   val n = buf_len(src)

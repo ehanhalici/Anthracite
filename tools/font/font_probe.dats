@@ -27,7 +27,7 @@ fun error_code(error: SfntError): string = case+ error.kind of
   | SfntOutlineError() => "outline"
   | SfntMetricsError() => "metrics" | SfntCharacterMapError() => "cmap" | SfntLocationsError() => "loca"
 
-fun run(path: string): int = case+ sfnt_open(path) of
+fun run(path: string): int = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(error) => let
       val () = println!("event=font_probe status=rejected reason=",error_code(error))
     in 1 end

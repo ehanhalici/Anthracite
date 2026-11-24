@@ -217,37 +217,45 @@ in
   else false
 end
 
-fun read_doc_bytes(d: &Doc >> Doc, path: string, fd: int, sz: int): bool = let
-  val b = buf_make(iadd(sz, 1))
-  val n = fs_read_buf(fd, b, sz)
-  val () = fs_close(fd)
-  (* A failed read (n < 0) is reported and leaves an empty document, as a file
-     with no bytes does. *)
-  val () = if n < 0 then println!("event=doc_read status=failed reason=read_error path=", path) else ()
-  val n0 = (if n > 0 then n else 0)
-  val fitted = buf_set_len_checked(b, n0)
+implement doc_note_admit(b) = let
+  val [l:int] l = airlock_int(buf_len(b))
 in
-  if fitted then let
-    val () = doc_set_md(d, toggle_of(is_markdown_path(path)))
-    val () = replace_all(d, b, n0)
-    val () = buf_free(b)
-  in true end
-  else let
-    val () = println!("event=doc_read status=failed reason=length_outside_capacity")
-    val () = buf_free(b)
-  in false end
+  if l >= 0 then let
+    val measured = utf8_measure(b, l)
+  in
+    if ieq(measured.errors, 0) then NoteAdmitted(NoteText(b))
+    else let val () = buf_free(b) in NoteInvalidUtf8() end
+  end
+  else let val () = buf_free(b) in NoteInvalidUtf8() end
 end
 
-fun load_doc_file(d: &Doc >> Doc, path: string, actual_path: string): bool = let
-  val sz = fs_size(actual_path)
+implement doc_note_free(note) = let val+ ~NoteText(b) = note in buf_free(b) end
+
+fun install_note(d: &Doc >> Doc, path: string, note: NoteText): void = let
+  val+ ~NoteText(b) = note
+  val () = doc_set_md(d, toggle_of(is_markdown_path(path)))
+  val () = replace_all(d, b, buf_len(b))
 in
-  if sz < 0 orelse sz > 50000000 then false
-  else let
-    val fd = fs_open_read(actual_path)
-  in
-    if fd < 0 then false else read_doc_bytes(d, path, fd, sz)
-  end
+  buf_free(b)
 end
+
+implement doc_load_note(d, path, note) = let
+  val () = performance_note(PERF_DOCUMENT_LOADS, 1)
+  val () = install_note(d, path, note)
+in
+  log_info("DOC", "load_ok", path)
+end
+
+(* A failed or short read leaves the document unchanged (false): an empty
+   document saved over an existing file would destroy it. *)
+fun load_doc_file(d: &Doc >> Doc, path: string, actual_path: string): bool =
+  case+ text_file_read_max(actual_path, DOC_LOAD_MAX_BYTES) of
+  | ~TextFileError(code) => false
+  | ~TextFile(b) => (case+ doc_note_admit(b) of
+    | ~NoteAdmitted(note) => let val () = install_note(d, path, note) in true end
+    | ~NoteInvalidUtf8() => let
+        val () = println!("event=doc_read status=rejected reason=bad_utf8 fallback=note_invalid_utf8 path=", path)
+      in false end)
 
 implement doc_load(d, path) = let
   val () = performance_note(PERF_DOCUMENT_LOADS, 1)

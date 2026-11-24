@@ -1,5 +1,10 @@
 #include "script_compile_internal.hats"
+staload "os/fs.sats"
 macdef SCRIPT_DENSE_BYTES = 4456448
+(* The encoded table reaches the output file atomically (the generator, not the parser, writes). *)
+fun write_encoded(bytes: Option_vt(Buf), path: string): bool = case+ bytes of
+  | ~None_vt() => false
+  | ~Some_vt(b) => let val n = buf_len(b) val written = fs_write_buf(path,b,n) val () = buf_free(b) in ieq(written,1) end
 fun assign{c,n,cp:nat | cp+n <= 1114112; 4456448 <= c} .<n>. (left: int(n),dense: !BufN(c),cp: int(cp),code: int): void =
   if left > 0 then let val () = bufn_set32(dense,cp,code) in assign(left-1,dense,cp+1,code) end else ()
 (* The scalar span is parsed once: past this test every code point is below the limit. *)
@@ -34,6 +39,6 @@ implement script_source_compile(aliases,path,output) = case+ text_file_read(path
     val b = buf_index_open(b0)
     var dense: Buf = buf_make(SCRIPT_DENSE_BYTES)
     val valid = dense_fill(aliases,b,dense)
-    val written = if valid then property_write(ScriptProperty(),dense,output) else false
+    val written = if valid then write_encoded(property_encode(ScriptProperty(),dense),output) else false
     val ()=bufn_free(b) and ()=buf_free(dense)
   in written end

@@ -5,15 +5,12 @@
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef IMG_OPEN_BUFFER_INITIAL_BYTES = 4
 macdef IMG_DECODE_TYPED_BUFFER_INITIAL_BYTES = 4
-macdef IMG_LOAD_IMPL_RAW_INITIAL_BYTES = 64
 
 
 staload "mem.sats"
-staload "os/fs_buf.sats"
 staload "airlock.sats"
 staload "flag.sats"
-staload "os/fs.sats"
-staload "os/selftest_fixture.sats"
+staload "data_text/source/text_source.sats"
 staload "os/diag.sats"
 staload "core_render/render.sats"
 staload "data_image/image.sats"
@@ -25,7 +22,6 @@ staload "data_image/img_jpg.sats"
 
 macdef IMAGE_RGBA_CHANNELS = 4
 macdef IMAGE_MAX_DIMENSION_PIXELS = 2048
-macdef IMAGE_MAX_FILE_BYTES = 33554432
 macdef IMAGE_FORMAT_UNKNOWN = 0
 macdef IMAGE_FORMAT_PNG = 1
 macdef IMAGE_FORMAT_BMP = 2
@@ -114,25 +110,12 @@ fun img_downscale_if_needed(im: !Image, w: int, h: int, path: string, f: string,
     if ieq(r, 1) then () else log_error_at(f, l, "IMAGE", "downscale failed", path)
   end else ()
 
-fun img_read_file(path: string, dst: &Buf >> _): bool = let
-  val sz = fs_size(path)
-in
-  if sz <= 0 orelse sz > IMAGE_MAX_FILE_BYTES then false
-  else let
-    val fd = fs_open_read(path)
-  in
-    if fd < 0 then false
-    else let
-      val () = buf_clear(dst)
-      val () = buf_ensure(dst, iadd(sz, 1))
-      val n = fs_read_buf(fd, dst, sz)
-      val () = fs_close(fd)
-      val ok = buf_set_len_checked(dst, if igt(n, 0) then n else 0)
-    in
-      igt(n, 0) andalso ok
-    end
-  end
-end
+(* The file's bytes when the reader delivered a non-empty file within the image limit. *)
+fun img_bytes(input: TextFileResult): Option_vt(Buf) = case+ input of
+  | ~TextFileError(code) => None_vt()
+  | ~TextFile(b) => let val n = buf_len(b) in
+      if n <= 0 orelse n > IMAGE_MAX_FILE_BYTES then let val () = buf_free(b) in None_vt() end
+      else Some_vt(b) end
 
 fun img_decode_failed(px: Buf, path: string, f: string, l: int): [r:nat | r <= 1] int(r) = let
   val () = buf_free(px)
@@ -166,16 +149,15 @@ in
   else img_decode_failed(px, path, f, l)
 end
 
-fun img_load_impl(im: !Image, path: string, f: string, l: int): [r:nat | r <= 1] int(r) = let
-  var raw = buf_make(IMG_LOAD_IMPL_RAW_INITIAL_BYTES)
-  val ok = img_read_file(path, raw)
-in
-  if not(ok) then let
-    val () = buf_free(raw)
+fun img_load_impl(im: !Image, path: string, input: TextFileResult, f: string, l: int): [r:nat | r <= 1] int(r) =
+  case+ img_bytes(input) of
+  | ~None_vt() => let
     val () = log_error_at(f, l, "IMAGE", "file open/read failed", path)
   in
     0
-  end else let
+  end
+  | ~Some_vt(bytes) => let
+    var raw: Buf = bytes
     val ty = img_detect_type(raw)
     var w: int = 0
     var h: int = 0
@@ -184,10 +166,9 @@ in
   in
     img_apply_decoded(im, px, w, h, path, f, l)
   end
-end
 
-implement img_load_at(im, path, file, line) = img_load_impl(im, path, file, line)
-implement img_load(im, path) = img_load_impl(im, path, SOURCE_FILE, SOURCE_LINE)
+implement img_load_at(im, path, input, file, line) = img_load_impl(im, path, input, file, line)
+implement img_load(im, path, input) = img_load_impl(im, path, input, SOURCE_FILE, SOURCE_LINE)
 
 fun resize_px_zero(dst: &Buf >> _): void = let
   val () = buf_push(dst, 0)
@@ -276,13 +257,6 @@ implement img_resize(im, tw, th) =
         | (~None_vt(), ~None_vt()) => let val () = println! ("event=image_resize status=rejected reason=negative_size") in 0 end
     end
 
-fun write_buf(path: string, b: !Buf): void = let
-  val n = buf_len(b)
-  val r = fs_write_buf(path, b, n)
-in
-  if ieq(r, 1) then () else println! ("event=image_selftest_write status=rejected reason=write_failed path=", path)
-end
-
 fun pix(im: !Image, i: int): int =
   case+ im of
   | @IMG(s) => let
@@ -291,28 +265,19 @@ fun pix(im: !Image, i: int): int =
       fold@(im); v
     end
 
-fun selftest_write_png_bmp(png_path: string, bmp_path: string): void = let
-  val pb = make_png()
-  val () = write_buf(png_path, pb)
-  val () = buf_free(pb)
-  val bb = make_bmp()
-  val () = write_buf(bmp_path, bb)
-  val () = buf_free(bb)
-in
-end
-
-fun selftest_png_ok(im: !Image, path: string, missing_path: string): int = let
-  val pn = img_load(im, path)
+(* The decoders run on bytes built in memory: a missing file reaches img_load as the reader's error. *)
+fun selftest_png_ok(im: !Image): int = let
+  val pn = img_load(im, "selftest.png", TextFile(make_png()))
   val pr = pix(im, 0)
   val pg = pix(im, 1)
   val pb2 = pix(im, 2)
-  val bad = img_load(im, missing_path)
+  val bad = img_load(im, "nonexistent.png", TextFileError(~1))
 in
   (if ieq(pn, 1) andalso ieq(bad, 0) andalso ieq(pr, 10) andalso ieq(pg, 20) andalso ieq(pb2, 30) then 1 else 0)
 end
 
-fun selftest_bmp_ok(im: !Image, path: string): int = let
-  val bn = img_load(im, path)
+fun selftest_bmp_ok(im: !Image): int = let
+  val bn = img_load(im, "selftest.bmp", TextFile(make_bmp()))
   val br = pix(im, 0)
   val bg = pix(im, 1)
   val bb2 = pix(im, 2)
@@ -320,11 +285,8 @@ in
   (if ieq(bn, 1) andalso ieq(image_width(im), 2) andalso ieq(image_height(im), 1) andalso ieq(br, 10) andalso ieq(bg, 20) andalso ieq(bb2, 30) then 1 else 0)
 end
 
-fun selftest_jpg_ok(im: !Image, path: string, pok: int, bok: int): int = let
-  val jb = make_jpg()
-  val () = write_buf(path, jb)
-  val () = buf_free(jb)
-  val jn = img_load(im, path)
+fun selftest_jpg_ok(im: !Image, pok: int, bok: int): int = let
+  val jn = img_load(im, "selftest.jpg", TextFile(make_jpg()))
   val jr = pix(im, 0)
   val jg = pix(im, 1)
   val jbl = pix(im, 2)
@@ -338,21 +300,12 @@ in
   if ieq(jok, 1) andalso ieq(resize_ok, 1) then 1 else 0
 end
 
-implement img_selftest(root) = let
-  val png_path = selftest_fixture_path(root, "anth-t.png")
-  val bmp_path = selftest_fixture_path(root, "anth-t.bmp")
-  val jpg_path = selftest_fixture_path(root, "anth-t.jpg")
-  val missing = selftest_fixture_path(root, "nonexistent.png")
-  val () = selftest_write_png_bmp(buf_cstr(png_path), buf_cstr(bmp_path))
+implement img_selftest() = let
   val im = img_open()
-  val pok = selftest_png_ok(im, buf_cstr(png_path), buf_cstr(missing))
-  val bok = selftest_bmp_ok(im, buf_cstr(bmp_path))
-  val jok = selftest_jpg_ok(im, buf_cstr(jpg_path), pok, bok)
+  val pok = selftest_png_ok(im)
+  val bok = selftest_bmp_ok(im)
+  val jok = selftest_jpg_ok(im, pok, bok)
   val () = img_free(im)
-  val () = buf_free(png_path)
-  val () = buf_free(bmp_path)
-  val () = buf_free(jpg_path)
-  val () = buf_free(missing)
 in
   (if ieq(pok, 1) andalso ieq(bok, 1) andalso ieq(jok, 1) then 1 else 0)
 end

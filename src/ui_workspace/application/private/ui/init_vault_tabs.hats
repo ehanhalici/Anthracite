@@ -99,13 +99,13 @@ fun set_vault_from_picker(out_vsel: &int >> int): void = let
 in
 end
 
-fun resolve_vault_buffer(vb: &Buf >> Buf, out_vsel: &int >> int): void =
+fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf, out_vsel: &int >> int): void =
   if ieq(buf_len(vb), 0) then let
     var act = buf_make(RESOLVE_VAULT_BUFFER_ACT_INITIAL_BYTES)
     val found = conf_get_active_vault(act)
     val s_act = buffer_c_string(act)
-    val act_ex = if igt(buf_len(act), 0) then fs_exists(s_act) else 0
-    val () = if found andalso ieq(act_ex, 1) then set_vault_from_active(vb, out_vsel, s_act)
+    val act_ex = igt(buf_len(act), 0) andalso ingress_exists(pf | s_act)
+    val () = if found andalso act_ex then set_vault_from_active(vb, out_vsel, s_act)
       else set_vault_from_picker(out_vsel)
     val () = buf_free(act)
   in
@@ -189,11 +189,11 @@ in
   ) else ()
 end
 
-fun open_resolve_vault(vault: string): @(Buf, int) = let
+fun open_resolve_vault(pf: !Ingress | vault: string): @(Buf, int) = let
   var vb = buf_make(OPEN_RESOLVE_VAULT_BUFFER_INITIAL_BYTES)
   val () = buffer_append_string(vb, vault)
   var f_vsel: int = 0
-  val () = resolve_vault_buffer(vb, f_vsel)
+  val () = resolve_vault_buffer(pf | vb, f_vsel)
 in
   @(vb, f_vsel)
 end
@@ -280,7 +280,7 @@ in @{
   settings_open= Off, settings_tab= SetVault, settings_scroll= 0,
   menu_var= MenuVarEditText, menu_sub= SubNone,
   menu_sub_x= 0, menu_sub_y= 0, menu_sub_w= 200,
-  menu_tree_idx= ~1, paste_plain= Off
+  menu_tree_idx= ~1, paste_plain= Off, notice= buf_make(0)
 } end
 
 fun app_fsm_step(s: &App_record >> _, act: EditorAction): void = let
@@ -291,8 +291,8 @@ in
 end
 
 
-implement app_open(vault) = let
-  val @(vb, f_vsel) = open_resolve_vault(vault)
+implement app_open(pf | vault) = let
+  val @(vb, f_vsel) = open_resolve_vault(pf | vault)
   val @(fpaths, fnames0, fmeta0, fcnt) = open_scan_fonts()
   var fnames = fnames0
   var fmeta = fmeta0

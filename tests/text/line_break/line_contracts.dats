@@ -10,7 +10,7 @@ staload "data_text/unicode/unicode_db.sats"
 staload "text/line_break/line_contracts.sats"
 
 fun with_emoji(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMap(6)): int =
-  case+ unicode_load(c_argv(4)) of
+  case+ unicode_load(text_file_read(c_argv(4))) of
   | ~UnicodeDataError() => 1
   | ~UnicodeLoaded(db) => let
     val units=line_contract_units(map,width,category,db)
@@ -25,18 +25,18 @@ fun with_emoji(map: !PropertyMap(4),width: !PropertyMap(5),category: !PropertyMa
   in units+stress+dense end
 
 fun with_category(map: !PropertyMap(4),width: !PropertyMap(5)): int =
-  case+ property_load(c_argv(3),CategoryProperty()) of
+  case+ property_load(text_file_read(c_argv(3)),CategoryProperty()) of
   | ~PropertyRejected(error) => 1
   | ~PropertyLoaded(category) => let
     val errors=with_emoji(map,width,category)
     val ()=property_dispose(category)
   in errors end
 
-fun with_width(map: !PropertyMap(4)): int = case+ property_load(c_argv(2),EastAsianProperty()) of
+fun with_width(map: !PropertyMap(4)): int = case+ property_load(text_file_read(c_argv(2)),EastAsianProperty()) of
   | ~PropertyRejected(error) => 1
   | ~PropertyLoaded(width) => let val errors=with_category(map,width) val ()=property_dispose(width) in errors end
 
-fun run(): int = case+ property_load(c_argv(1),LineProperty()) of
+fun run(): int = case+ property_load(text_file_read(c_argv(1)),LineProperty()) of
   | ~PropertyRejected(error) => 1
   | ~PropertyLoaded(map) => let val errors=with_width(map) val ()=property_dispose(map) in errors end
 

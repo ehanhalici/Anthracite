@@ -1,14 +1,13 @@
-staload "os/fs_buf.sats"
 fun selftest_search_lines{n:nat} .<n>. (left: int(n),body: &Buf >> _): void =
   if left = 0 then () else let val ()=buffer_append_string(body,"plain line\n")
   in selftest_search_lines(left-1,body) end
-fun selftest_search_state(root: string): App_record = let
+fun selftest_search_state(pf: !Ingress | root: string): App_record = let
   var vault=buf_make(0) val ()=buffer_append_string(vault,root)
   val path=selftest_fixture_path(root,"search-jobs.md") var body=buf_make(0)
   val ()=buffer_append_string(body,"# Group\n- parent\n  Needle here\n\n")
   val ()=selftest_search_lines(60,body) val ()=buffer_append_string(body,"İĞNE Needle end\n")
   val length=buf_len(body) var doc: Doc = doc_open() val ()=doc_insert_buf(doc,body,length)
-  val wrote=fs_write_buf(buf_cstr(path),body,length) val ()=buf_free(body)
+  val wrote=ingress_write_file(pf | buf_cstr(path),body,length) val ()=buf_free(body)
   val tabs=TCons(doc,path,buf_make(0),0,TNil())
 in app_record_make(vault,tabs,buf_make(0),buf_make(0),buf_make(0),0,buf_make(0),buf_make(0),buf_make(0),0,
   buf_make(0),buf_make(0),buf_make(0),18,18,0,0,0,0,1,280,0) end
@@ -18,6 +17,7 @@ fun selftest_search_release(s: App_record): void = let
   val ()=free_search_bufs(s.hits,s.hmeta,s.scratch,s.imgpath)
   val ()=free_index_bufs(s.ixf,s.ixs,s.ixp,s.ixb,s.ixq,s.hjump)
   val ()=free_font_bufs(s.fpaths,s.fnames,s.fmeta,s.font_path)
+  val ()=buf_free(s.notice)
   val ()=tab_hist_free(s.tab_hists)
   val ()=buf_free(s.keymap)
 in free_app_state(s.vault,s.tabs,s.cache,s.closed,s.vpaths,s.vnames,s.vmeta,s.tab_pane,s.open_dirs) end
@@ -79,17 +79,17 @@ fun selftest_search_expired(state: App_record): @(App_record,bool) = let
   val pending=app_work_pending(app) val delay=app_idle_wait(app)
   val+ ~APP(s)=app
 in (s,pending andalso ieq(delay,0)) end
-fun selftest_search_ui(r: !Rend,root: string): int = let
-  val before=mem_live() var state: App_record=selftest_search_state(root)
+fun selftest_search_ui(pf: !Ingress | r: !Rend,root: string): int = let
+  val before=mem_live() var state: App_record=selftest_search_state(pf | root)
   val raw=selftest_search_raw(state) val f=font_open() val native=workspace_font_start(f) val ()=font_set_px(f,18)
   val ()=rend_begin(r,800,600) val ()=draw_sidebar_search(f,r,state,180,600)
   val click=selftest_search_click(state,f,r) val groups=selftest_search_group_click(state)
   val vault=selftest_search_query(state,SEARCH_SCOPE_VAULT,"iğne") val vault_hit=ige(state.hn,2)
   val cancelled=selftest_search_query(state,SEARCH_SCOPE_DOCUMENT,"absent") val empty=ieq(state.hn,0)
   val (state,expired)=selftest_search_expired(state) val ()=font_free(f)
-  val path=selftest_fixture_path(root,"search-jobs.md") val removed=fs_unlink(buf_cstr(path)) val ()=buf_free(path)
+  val path=selftest_fixture_path(root,"search-jobs.md") val removed=ingress_unlink(pf | buf_cstr(path)) val ()=buf_free(path)
   val ()=selftest_search_release(state) val balanced=ieq(before,mem_live())
-  val ok=raw andalso native andalso click andalso groups andalso vault andalso vault_hit andalso cancelled andalso empty andalso expired andalso balanced andalso ieq(removed,0)
+  val ok=raw andalso native andalso click andalso groups andalso vault andalso vault_hit andalso cancelled andalso empty andalso expired andalso balanced andalso removed
   val ()=println!("event=workspace_search raw=",raw," click=",click," groups=",groups," vault=",vault,
     " hit=",vault_hit," cancelled=",cancelled," empty=",empty," expired=",expired," balanced=",balanced)
 in if ok then 1 else 0 end

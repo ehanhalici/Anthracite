@@ -4,6 +4,7 @@
 #include "common.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
+staload "os/fs.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "data_font/resources/font.sats"
@@ -36,7 +37,7 @@ fun opened(r: !Rend,path: string,face: !SfntFace): Nat = let
   val errors: Nat =size(f,r,face,16)+size(f,r,face,24)+size(f,r,face,48)
   val ()=rend_flush(r) and ()=font_free(f)
 in (errors+test_miss(loaded)) end
-implement id_test_primary(r,path) = case+ sfnt_open(path) of
+implement id_test_primary(r,path) = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(face) => let
     val errors: Nat =opened(r,path,face)
     val ()=sfnt_dispose(face)

@@ -44,7 +44,7 @@ fun open_face(path: string): SfntLoaded =
     case+ embedded_font_read(path) of
     | ~TextFileError(code) => RejectedSfnt(SfntIo(code))
     | ~TextFile(image) => sfnt_open_buffer(image)
-  ) else sfnt_open(path)
+  ) else sfnt_open_read(text_file_read(path))
 
 fun face_size_acceptable(path: string): bool =
   if embedded_font_is_ref(path) then true

@@ -4,9 +4,15 @@
 #include "common.hats"
 staload "mem.sats"
 staload "os/fs.sats"
+staload "os/fs_buf.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/property_source.sats"
 staload "data_text/unicode/property_writer.sats"
+
+(* The encoded table reaches the output file atomically (the generator, not the parser, writes). *)
+fun write_encoded(bytes: Option_vt(Buf), path: string): bool = case+ bytes of
+  | ~None_vt() => false
+  | ~Some_vt(b) => let val n = buf_len(b) val written = fs_write_buf(path,b,n) val () = buf_free(b) in ieq(written,1) end
 
 fun domain_of(name: string): Option_vt(AnyPropertyDomain) =
   if ieq(c_strcmp(name,"word"),0) then Some_vt(WordProperty())
@@ -20,8 +26,8 @@ fun domain_of(name: string): Option_vt(AnyPropertyDomain) =
 
 fun compile{kind:int}(domain: PropertyDomain(kind)): bool = let
   var dense: Buf = buf_make(imul(UNICODE_SCALAR_LIMIT,4))
-  val loaded = property_source_read(domain,c_argv(2),dense)
-  val ok = if loaded then property_write(domain,dense,c_argv(3)) else false
+  val loaded = property_source_read(domain,text_file_read(c_argv(2)),dense)
+  val ok = if loaded then write_encoded(property_encode(domain,dense),c_argv(3)) else false
   val () = buf_free(dense)
 in ok end
 

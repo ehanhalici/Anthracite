@@ -82,7 +82,7 @@ fun open_hit(s: &App_record >> _, ts: Tabs, srow: int, go: Toggle): Tabs =
     ts2
   end else ts
 
-fun open_created_file(ts: Tabs, dir: !Buf, name: !Buf, kind: PromptKind): Tabs =
+fun open_created_file(pf: !Ingress | notice: &Buf >> _, ts: Tabs, dir: !Buf, name: !Buf, kind: PromptKind): Tabs =
   if is_prompt_newfile(kind) then let
     var new_file = buf_make(OPEN_CREATED_FILE_NEW_FILE_INITIAL_BYTES)
     val () = child_path(dir, name, new_file)
@@ -90,7 +90,7 @@ fun open_created_file(ts: Tabs, dir: !Buf, name: !Buf, kind: PromptKind): Tabs =
     val need_md = not(has_dot)
     val () = buffer_append_string_if(new_file, toggle_of(need_md), ".md")
   in
-    tabs_open(ts, new_file)
+    app_open_note(pf | notice, ts, new_file)
   end else ts
 
 fun apply_tab_cmd(ts: Tabs, cmd: Cmd, idx: int, kept: &ClosedDocs >> _): Tabs =
@@ -101,12 +101,12 @@ fun apply_tab_cmd(ts: Tabs, cmd: Cmd, idx: int, kept: &ClosedDocs >> _): Tabs =
 fun hit_open_if(s: &App_record >> _, ts: Tabs, hn: int, qf: Toggle, qr: EditResult): Tabs =
   if is_on(qf) andalso is_edit_submit(qr) andalso igt(hn, 0) then open_hit(s, ts, 0, On) else ts
 
-fun handle_vault_select_key(s: &App_record >> _, ev: &event): void = let
+fun handle_vault_select_key(pf: !Ingress | s: &App_record >> _, ev: &event): void = let
   val vr = edit_line(s.promptb, ev, s.scratch)
 in
   if is_edit_submit(vr) andalso igt(buf_len(s.promptb), 0) then let
     val target = buffer_c_string(s.promptb)
-    val () = ensure_dir_report(target)
+    val () = ensure_dir_report(pf | target)
     val () = switch_to_vault(s, target)
   in
   end else if is_edit_cancel(vr) andalso igt(buf_len(s.vault), 0) then s.vault_select := Off
@@ -121,10 +121,10 @@ fun prompt_fill_paths(s: &App_record, dir: &Buf >> _, cur: &Buf >> _): void = le
 in
 end
 
-fun submit_open_new_file(s: &App_record >> _, dir: !Buf, prompt_kind: PromptKind): void = let
+fun submit_open_new_file(pf: !Ingress | s: &App_record >> _, dir: !Buf, prompt_kind: PromptKind): void = let
   val ts_curr = s.tabs
   val () = s.tabs := TNil()
-  val ts_next = open_created_file(ts_curr, dir, s.promptb, prompt_kind)
+  val ts_next = open_created_file(pf | s.notice, ts_curr, dir, s.promptb, prompt_kind)
   val ph = s.tabs
   val () = s.tabs := ts_next
   val () = tabs_free(ph)
@@ -187,15 +187,15 @@ in
   buf_free(newp)
 end
 
-fun dispatch_prompt_action(s: &App_record >> _, prompt_kind: PromptKind, dir: !Buf, cur: !Buf): void =
+fun dispatch_prompt_action(pf: !Ingress | s: &App_record >> _, prompt_kind: PromptKind, dir: !Buf, cur: !Buf): void =
   if is_prompt_rename(prompt_kind) then submit_rename_inline(s, cur)
   else (
     act_prompt(dir, cur, s.promptb, prompt_kind);
-    submit_open_new_file(s, dir, prompt_kind);
+    submit_open_new_file(pf | s, dir, prompt_kind);
     if is_prompt_newfile(prompt_kind) then s.active := 0 else ()
   )
 
-fun handle_prompt_submission(s: &App_record >> _, pr: EditResult): void =
+fun handle_prompt_submission(pf: !Ingress | s: &App_record >> _, pr: EditResult): void =
   if is_edit_submit(pr) then let
     val () = trim_buf_ws(s.promptb)
   in
@@ -204,7 +204,7 @@ fun handle_prompt_submission(s: &App_record >> _, pr: EditResult): void =
       var cur = buf_make(HANDLE_PROMPT_SUBMISSION_CUR_INITIAL_BYTES)
       val () = prompt_fill_paths(s, dir, cur)
       val prompt_kind = s.prompt
-      val () = dispatch_prompt_action(s, prompt_kind, dir, cur)
+      val () = dispatch_prompt_action(pf | s, prompt_kind, dir, cur)
       val () = s.prompt := PromptNone
       val () = app_fsm_step(s, ActDismissPrompt())
       val () = buffer_clear(s.promptb)

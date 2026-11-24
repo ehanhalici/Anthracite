@@ -1,8 +1,8 @@
-fun down_menu_clip(s: &App_record >> _, p: !Plat, ts0: !Tabs, idx: int, cut: Toggle, copy: Toggle, imgcopy: Toggle, paste: Toggle, imgrev: Toggle): void = let
+fun down_menu_clip(pf: !Ingress | s: &App_record >> _, p: !Plat, ts0: !Tabs, idx: int, cut: Toggle, copy: Toggle, imgcopy: Toggle, paste: Toggle, imgrev: Toggle): void = let
   val () = copy_if(ts0, idx, s.clip, toggle_of(is_on(cut) orelse is_on(copy)))
   val fallback = is_on(copy) andalso ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
   val () = copy_fallback_if(ts0, idx, s.hiti, s.clip, fallback)
-  val () = clip_image(ts0, idx, s.hiti, s.vault, s.clip, imgcopy)
+  val () = clip_image(pf | ts0, idx, s.hiti, s.vault, s.clip, imgcopy)
   val own = is_on(cut) orelse is_on(copy) orelse is_on(imgcopy)
   val () = if own then plat_own(p, false) else ()
   val () = if own then plat_own(p, true) else ()
@@ -137,7 +137,7 @@ in
   save_session_impl(s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, res)
 end
 
-fun tree_open_replace_active(s: &App_record >> _, ts: Tabs, path: Buf): Tabs = let
+fun tree_open_replace_active(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): Tabs = let
   val n = tabs_len(ts)
   val target0 = pane_of(s.focus, s.active, s.righti)
   val has_prev = ige(target0, 0) andalso ilt(target0, n)
@@ -145,7 +145,7 @@ fun tree_open_replace_active(s: &App_record >> _, ts: Tabs, path: Buf): Tabs = l
   var old_p = buf_make(256)
   var old_sc: int = 0; var old_c: int = 0
   val () = capture_old_preview(s, ts, target, has_prev, old_p, old_sc, old_c)
-  val res = tabs_open_at(ts, target, path)
+  val res = app_open_note_at(pf | s.notice, ts, target, path)
   val res_len = tabs_len(res)
   val act = if has_prev then target else isub(res_len, 1)
   val () = push_replaced_history(s, res, target, has_prev, old_p, old_sc, old_c)
@@ -172,7 +172,7 @@ in
   res
 end
 
-fun tree_open_file(s: &App_record >> _, ts: Tabs, row: int, is_ctrl: bool): Tabs = let
+fun tree_open_file(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: int, is_ctrl: bool): Tabs = let
   var cur = buf_make(TREE_OPEN_FILE_CUR_INITIAL_BYTES)
   val () = row_path(s.tree, s.tmeta, row, cur)
 in
@@ -185,11 +185,11 @@ in
     in
       tree_open_existing(s, ts, existing)
     end else
-      tree_open_replace_active(s, ts, cur)
+      tree_open_replace_active(pf | s, ts, cur)
   end
 end
 
-fun handle_tree_click(s: &App_record >> _, ts: Tabs, is_ctrl: bool, x: int, y: int): Tabs = let
+fun handle_tree_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, is_ctrl: bool, x: int, y: int): Tabs = let
   val () = s.editor_focused := Off
   val row = tree_source_at_y(s, y)
   val valid_row = ige(row, 0) andalso ilt(row, s.tn)
@@ -198,7 +198,7 @@ fun handle_tree_click(s: &App_record >> _, ts: Tabs, is_ctrl: bool, x: int, y: i
   val () = down_select_tree_row(s, row, toggle_of(valid_row))
   val () = if on_expander then tree_toggle_source(s, row) else ()
 in
-  if is_file then tree_open_file(s, ts, row, is_ctrl) else ts
+  if is_file then tree_open_file(pf | s, ts, row, is_ctrl) else ts
 end
 
 fun search_result_click(s: &App_record >> _, ts: Tabs, row: int, x: int): Tabs =
@@ -246,7 +246,7 @@ in
   ts
 end
 
-fun handle_files_click(s: &App_record >> _, ts: Tabs, is_ctrl: bool, x: int, y: int): Tabs = let
+fun handle_files_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, is_ctrl: bool, x: int, y: int): Tabs = let
   val top_y = tree_top_y_of(s)
   val track_h = imax(1, isub(s.last_h, top_y))
   val vis_rows = imax(1, idiv(track_h, tree_row_h(s.fontpx)))
@@ -254,16 +254,16 @@ fun handle_files_click(s: &App_record >> _, ts: Tabs, is_ctrl: bool, x: int, y: 
   val on_sb = need_sb andalso ige(y, top_y) andalso ige(x, isub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
 in
   if on_sb then (s.editor_focused := Off; begin_tree_scroll_drag(s, y, s.last_h); ts)
-  else handle_tree_click(s, ts, is_ctrl, x, y)
+  else handle_tree_click(pf | s, ts, is_ctrl, x, y)
 end
 
-fun handle_down_sidebar_click(
+fun handle_down_sidebar_click(pf: !Ingress | 
   s: &App_record >> _, f: !Font, ts: Tabs, is_ctrl: bool, hit: DownHit
 ): Tabs = case+ hit.zone of
   | DownSidebar() =>
       (case+ s.side of
        | SideNone() => ts
-       | SideFiles() => (if is_btn(hit.button, BtnLeft) then handle_files_click(s, ts, is_ctrl, hit.x, hit.y) else ts)
+       | SideFiles() => (if is_btn(hit.button, BtnLeft) then handle_files_click(pf | s, ts, is_ctrl, hit.x, hit.y) else ts)
        | SideSearch() => (if is_btn(hit.button,BtnLeft) then handle_search_click(s,ts,hit.x,hit.y) else ts)
        | SideConfig() => (if is_btn(hit.button, BtnLeft) then handle_config_click(s, f, ts, hit.x, hit.y) else ts))
   | DownMenu() => ts | DownResize() => ts

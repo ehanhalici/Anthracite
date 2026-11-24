@@ -4,6 +4,7 @@
 #include "common.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
+staload "os/fs.sats"
 staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -39,15 +40,15 @@ fun normalized(face: !SfntFace,db: !UnicodeDb,data: !NormalizationData,source: s
     in e end): Nat
   val ()=scalar_dispose(text) and ()=buf_free(b)
 in errors end
-fun face(path: string,db: !UnicodeDb,data: !NormalizationData): Nat = case+ sfnt_open(path) of
+fun face(path: string,db: !UnicodeDb,data: !NormalizationData): Nat = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val e=normalized(f,db,data,"Ş İ","015E 0000 0003 0000 0020 0003 0004 0003 0130 0004 0007 0004",7)
       +normalized(f,db,data,"بَّ","0628 0000 0002 0000 064E 0004 0006 0000 0651 0002 0004 0000",6)
     val ()=sfnt_dispose(f)
   in e end
-fun data(latin: string,arabic: string,db: !UnicodeDb,path: string): Nat = case+ normalization_load(path) of
+fun data(latin: string,arabic: string,db: !UnicodeDb,path: string): Nat = case+ normalization_load(text_file_read(path)) of
   | ~NormalizationRejected(e) => 1 | ~NormalizationLoaded(n) => let
     val e=face(latin,db,n)+face(arabic,db,n) val ()=normalization_dispose(n)
   in e end
-implement position_test_normalized(latin,arabic,unicode,normalization) = case+ unicode_load(unicode) of
+implement position_test_normalized(latin,arabic,unicode,normalization) = case+ unicode_load(text_file_read(unicode)) of
   | ~UnicodeDataError() => 1 | ~UnicodeLoaded(db) => let val e=data(latin,arabic,db,normalization) val ()=unicode_dispose(db) in e end

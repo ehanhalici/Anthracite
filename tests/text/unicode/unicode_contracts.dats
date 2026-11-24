@@ -92,7 +92,7 @@ fun mirror_rows {n:nat} .<n>. (n: int(n), data: !BidiMirrors, i: int, errors: Na
       andalso ieq(bidi_mirror_codepoint(data,cp,125),expected)
   in mirror_rows(n-1,data, (i+1), (errors+test_miss(valid))) end
 
-fun check_mirror(): Nat = case+ bidi_mirrors_load(c_argv(1)) of
+fun check_mirror(): Nat = case+ bidi_mirrors_load(text_file_read(c_argv(1))) of
   | ~MirrorsRejected(error) => let val () = println!("event=mirror_load_failed") in 1 end
   | ~MirrorsLoaded(data) => let
       val+ BidiMirrors(rows,count) = data

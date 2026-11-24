@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
+staload "os/fs_buf.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
@@ -13,6 +14,11 @@ staload "data_text/normalization/normalization_graph.sats"
 staload "data_text/normalization/normalization_graph_build.sats"
 staload "data_text/normalization/normalization_exclusions.sats"
 staload "data_text/normalization/normalization_writer.sats"
+
+(* The encoded table reaches the output file atomically (the generator, not the parser, writes). *)
+fun write_encoded(bytes: Option_vt(Buf), path: string): bool = case+ bytes of
+  | ~None_vt() => false
+  | ~Some_vt(b) => let val n = buf_len(b) val written = fs_write_buf(path,b,n) val () = buf_free(b) in ieq(written,1) end
 
 fun exclusions(draft: !NormalizationDraft): bool = case+ text_file_read(c_argv(2)) of
   | ~TextFileError(code) => false
@@ -24,7 +30,7 @@ fun exclusions(draft: !NormalizationDraft): bool = case+ text_file_read(c_argv(2
 fun compile_draft(draft: !NormalizationDraft): bool = let
   val acyclic = normalization_draft_graph(draft)
   val excluded = acyclic andalso exclusions(draft)
-in excluded andalso normalization_draft_write(draft,c_argv(3)) end
+in excluded andalso write_encoded(normalization_draft_encode(draft),c_argv(3)) end
 
 fun compile_source(source: !Buf): bool = case+ normalization_source(source) of
   | ~DraftRejected(error) => false

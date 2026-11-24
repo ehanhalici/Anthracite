@@ -65,14 +65,14 @@ fun test_file(map: !PropertyMap(2), brackets: !BidiBrackets): int = case+ text_f
       val () = println!("event=bidi_character_conformance cases=",scores.cases," errors=",scores.errors)
     in iadd(scores.errors,if ieq(scores.cases,91707) then 0 else 1) end
 
-fun test_brackets(map: !PropertyMap(2)): int = case+ bidi_brackets_load(c_argv(2)) of
+fun test_brackets(map: !PropertyMap(2)): int = case+ bidi_brackets_load(text_file_read(c_argv(2))) of
   | ~BracketsRejected(error) => 1
   | ~BracketsLoaded(brackets) => let
       val errors = test_file(map,brackets)
       val () = bidi_brackets_dispose(brackets)
     in errors end
 
-fun run(): int = case+ property_load(c_argv(1),BidiProperty()) of
+fun run(): int = case+ property_load(text_file_read(c_argv(1)),BidiProperty()) of
   | ~PropertyRejected(error) => 1
   | ~PropertyLoaded(map) => let
       val errors = test_brackets(map)

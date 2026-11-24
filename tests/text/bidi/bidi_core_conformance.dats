@@ -85,7 +85,7 @@ fun check_all(map: !PropertyMap(2)): Nat =
   + check_direction(map,"2067 05D0 0061",0)
   + check_direction(map,"2066 0061 2069 05D0",1)
 
-fun run(): Nat = case+ property_load(c_argv(1),BidiProperty()) of
+fun run(): Nat = case+ property_load(text_file_read(c_argv(1)),BidiProperty()) of
   | ~PropertyRejected(error) => 1
   | ~PropertyLoaded(map) => let
       val before = mem_live()

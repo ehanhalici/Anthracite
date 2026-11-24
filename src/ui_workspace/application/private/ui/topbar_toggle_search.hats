@@ -112,25 +112,25 @@ in
   ts4_b
 end
 
-fun app_wiki_go(
+fun app_wiki_go(pf: !Ingress | 
   s: &App_record >> _, ts: Tabs, idx: int, gowiki: bool, new_tab: bool, target_act: &int >> _
 ): Tabs =
   if not(gowiki) then (target_act := ~1; ts)
   else if new_tab then app_embedded_navigation(ts, idx, s.vault, s.cache, target_act, s.closed)
-  else app_embedded_nav_in_place(s, ts, idx, target_act)
+  else app_embedded_nav_in_place(pf | s, ts, idx, target_act)
 
 fun assign_new_tab_pane(s: &App_record >> _, origin_pane: int, old_len: int, cur_len: int, target_act: int): void =
   if igt(cur_len, old_len) andalso ige(target_act, old_len) then
     tab_pane_put(s.tab_pane, target_act, origin_pane)
   else ()
 
-fun editor_post_click(
+fun editor_post_click(pf: !Ingress | 
   s: &App_record >> _, ts4: Tabs, idx: int, idx2: int, imgdel: Toggle, clear: Toggle, gowiki: bool, new_tab: bool
 ): Tabs = let
   var target_act: int = ~1
   val old_len = tabs_len(ts4)
   val origin_pane = if is_on(s.split) andalso is_on(s.focus) then 1 else 0
-  val ts5 = app_wiki_go(s, ts4, idx2, gowiki, new_tab, target_act)
+  val ts5 = app_wiki_go(pf | s, ts4, idx2, gowiki, new_tab, target_act)
   val ts6 = del_go(ts5, idx, s.hiti, toggle_of(is_on(imgdel)))
   val ts7 = clear_go(ts6, idx, toggle_of(is_on(clear)))
   val cur_len = tabs_len(ts7)
@@ -201,14 +201,14 @@ fun apply_editor_double_click(s: &App_record >> _, ts: Tabs, idx: int, x: int, y
     else (record_single_click(s, idx, x, y, cur_pos, now); ts)
   end
 
-fun handle_editor_normal_click(s: &App_record >> _, f: !Font, r: !Rend, ts: Tabs, ev: &event,
+fun handle_editor_normal_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, ts: Tabs, ev: &event,
                                hit: DownHit, idx: int, ox: int, oy: int, half: int, imgdel: Toggle, clear: Toggle, editor: bool): Tabs = let
   val () = if editor then (s.drag := DragEditor; s.downx := hit.x; s.downy := hit.y) else ()
   val keep = ine(iand(ev_mods(ev), mod_shift()), 0)
   val idx2 = pane_of(s.focus, s.active, s.righti)
   val ts4 = editor_click_hit(f, r, s, ts, ev, hit.x, hit.y, ox, oy, half, idx2, toggle_of(editor))
   val () = begin_embedded_selection(s, f, r, ts4, idx2, hit, ox, oy, half, editor, ctrl_on(ev))
-  val res = editor_post_click(s, ts4, idx, idx2, imgdel, clear, false, false)
+  val res = editor_post_click(pf | s, ts4, idx, idx2, imgdel, clear, false, false)
 in
   apply_editor_double_click(s, res, idx2, hit.x, hit.y, keep, editor)
 end
@@ -226,7 +226,7 @@ in
   tabs_sync_cursor_focus(ts, true, idx2)
 end
 
-fun handle_editor_body_click(
+fun handle_editor_body_click(pf: !Ingress | 
   s: &App_record >> _, f: !Font, r: !Rend, ts: Tabs, ev: &event,
   hit: DownHit, idx: int, ox: int, half: int, pane: int,
   is_left: bool, is_pan: bool, imgdel: Toggle, clear: Toggle
@@ -244,11 +244,11 @@ in
   else let
     val () = if is_left then begin_editor_body_click(s, ts, idx2, pane, doc_oy, doc_lh, hit.y, ctrl_on(ev)) else ()
   in
-    handle_editor_normal_click(s, f, r, ts, ev, hit, idx, ox, doc_oy, half, imgdel, clear, is_left)
+    handle_editor_normal_click(pf | s, f, r, ts, ev, hit, idx, ox, doc_oy, half, imgdel, clear, is_left)
   end
 end
 
-fun handle_editor_click(s: &App_record >> _, f: !Font, r: !Rend, ts: Tabs, ev: &event,
+fun handle_editor_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, ts: Tabs, ev: &event,
                         w: int, hit: DownHit, idx: int, imgdel: Toggle, clear: Toggle): Tabs = let
   val zone_ed = is_zone_editor(hit.zone)
   val is_left = zone_ed andalso is_btn(hit.button, BtnLeft)
@@ -262,9 +262,9 @@ fun handle_editor_click(s: &App_record >> _, f: !Font, r: !Rend, ts: Tabs, ev: &
   val pw = if is_on(s.split) andalso is_on(s.focus) then isub(pw0, half) else half
 in
   if is_left andalso ilt(hit.y, doc_top_y_of(s)) then
-    handle_pane_header_click(f, r, s, ts, pane, hit.x, ox, pw)
+    handle_pane_header_click(pf | f, r, s, ts, pane, hit.x, ox, pw)
   else
-    handle_editor_body_click(s, f, r, ts, ev, hit, idx, ox, pw, pane, is_left, is_pan, imgdel, clear)
+    handle_editor_body_click(pf | s, f, r, ts, ev, hit, idx, ox, pw, pane, is_left, is_pan, imgdel, clear)
 end
 
 fun down_pick_tab(s: &App_record >> _, x: int, ti: int, pane: int): void = let

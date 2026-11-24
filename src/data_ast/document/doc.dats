@@ -4,6 +4,8 @@
 #include "common.hats"
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef DOC_OPEN_HIDDEN_INITIAL_BYTES = 64
+(* Notes above 50 MB are not opened. *)
+macdef DOC_LOAD_MAX_BYTES = 50000000
 macdef DOC_TAKE_REGIONS_BUFFER_INITIAL_BYTES = 0
 macdef DOC_TAKE_HIDDEN_BUFFER_INITIAL_BYTES = 0
 macdef TAKE_GAP_BUFFER_INITIAL_BYTES = 1
@@ -20,6 +22,8 @@ staload "core_runtime/performance.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/fs.sats"
+staload "data_text/source/text_source.sats"
+staload "data_text/utf8/utf8_work.sats"
 staload "os/selftest_fixture.sats"
 staload "os/diag.sats"
 staload "data_ast/document/doc.sats"

@@ -70,7 +70,7 @@ fun gsub(b: !Buf,info: SfntInfo): Nat = case+ sfnt_table(b,info.tables,TableGsub
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) =>
       if not(ot_rows_fit(h.lookups,2,h.lookupCount,2)) then 1 else reference(b,h,info.glyphs)
 fun face(face: !SfntFace): Nat = let val+ SfntFace(b,info)=face in gsub(b,info) end
-implement sequence_test_fonts(path) = case+ sfnt_open(path) of
+implement sequence_test_fonts(path) = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors: Nat =face(f) val ()=sfnt_dispose(f)
   in errors end

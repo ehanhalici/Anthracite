@@ -28,6 +28,6 @@ in if not(normalization_header_valid(bytes,header)) then reject(bytes,NormHeader
   else if not(normalization_structure_valid(bytes,header)) then reject(bytes,NormRanges())
   else graph_check(buf_index_close(bytes),header) end
 
-implement normalization_load(path) = case+ text_file_read(path) of
+implement normalization_load(input) = case+ input of
   | ~TextFileError(code) => NormalizationRejected(NormIo(code))
   | ~TextFile(bytes) => normalization_parse(bytes)

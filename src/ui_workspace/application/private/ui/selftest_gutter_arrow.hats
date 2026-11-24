@@ -246,16 +246,16 @@ in
   (if ieq(n2, 2) andalso ieq(n1, 1) andalso ieq(nw, 2) andalso ieq(dedup_ok, 1) andalso ieq(sp_ok, 1) then 1 else 0)
 end
 
-fun selftest_move_ops(sub: !Buf, src: !Buf, dstp: !Buf): int = let
-  val mv = fs_rename(buffer_c_string(src), buffer_c_string(dstp))
-  val moved = fs_exists(buffer_c_string(dstp))
-  val unlinked = fs_unlink(buffer_c_string(dstp))
-  val () = if ieq(unlinked, 0) then () else println! ("event=selftest_cleanup status=failed reason=unlink_failed")
-  val gone = fs_exists(buffer_c_string(dstp))
-  val removed = fs_rmdir(buffer_c_string(sub))
-  val () = if ieq(removed, 0) then () else println! ("event=selftest_cleanup status=failed reason=rmdir_failed")
+fun selftest_move_ops(pf: !Ingress | sub: !Buf, src: !Buf, dstp: !Buf): int = let
+  val mv = ingress_rename(pf | buffer_c_string(src), buffer_c_string(dstp))
+  val moved = ingress_exists(pf | buffer_c_string(dstp))
+  val unlinked = ingress_unlink(pf | buffer_c_string(dstp))
+  val () = if unlinked then () else println! ("event=selftest_cleanup status=failed reason=unlink_failed")
+  val gone = ingress_exists(pf | buffer_c_string(dstp))
+  val removed = ingress_rmdir(pf | buffer_c_string(sub))
+  val () = if removed then () else println! ("event=selftest_cleanup status=failed reason=rmdir_failed")
 in
-  (if ieq(mv, 0) andalso ieq(moved, 1) andalso ieq(gone, 0) then 1 else 0)
+  (if mv andalso moved andalso not(gone) then 1 else 0)
 end
 
 fun selftest_session_check_tree(): int = let

@@ -49,6 +49,9 @@ fun tabs_rename_prefix(ts: Tabs, old_p: !Buf, new_p: !Buf): Tabs
 fun tabs_copy(ts: !Tabs, idx: int, dst: &Buf >> _): void
 fun tabs_open(ts: Tabs, path: Buf): Tabs
 fun tabs_open_at(ts: Tabs, idx: int, path: Buf): Tabs
+(* tabs_open_at for a note whose bytes the shell already read through the ingress door
+   (a NoteText is valid UTF-8): the document is built from them, nothing is read here. *)
+fun tabs_open_note_at(ts: Tabs, idx: int, path: Buf, note: NoteText): Tabs
 fun tabs_detach(ts: Tabs, i: int): Pair
 fun tabs_link(one: Tabs, ts: Tabs): Tabs
 fun tabs_insert(ts: Tabs, i: int, one: Tabs): Tabs

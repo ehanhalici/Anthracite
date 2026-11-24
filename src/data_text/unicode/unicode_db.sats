@@ -1,3 +1,4 @@
+staload "data_text/source/text_source.sats"
 staload "mem.sats"
 
 datatype GraphemeClass =
@@ -9,7 +10,7 @@ datatype ConjunctClass = InNone | InConsonant | InExtend | InLinker
 datavtype UnicodeDb = {c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c} UnicodeDb of (BufN(c), int(n))
 datavtype UnicodeLoad = UnicodeLoaded of UnicodeDb | UnicodeDataError of ()
 
-fun unicode_load(path: string): UnicodeLoad
+fun unicode_load(input: TextFileResult): UnicodeLoad
 fun unicode_dispose(db: UnicodeDb): void
 fun unicode_grapheme(db: !UnicodeDb, cp: int): GraphemeClass
 fun unicode_conjunct(db: !UnicodeDb, cp: int): ConjunctClass

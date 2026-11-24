@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "os/fs_buf.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_row.sats"
@@ -57,24 +56,22 @@ fun fill{c,pc,n,m,p:nat | 4*norm_body(n,m,p) <= c; 12*p <= pc}(
   val () = mappings(n,m,p,draft,output,0)
 in copy_pairs(n,m,p,pairs,output,0) end
 
-fun write_out{pc,n,m,p:nat | 12*p <= pc}(
-  n: int(n), m: int(m), p: int(p), draft: !NormalizationDraft, pairs: !BufN(pc), path: string
-): bool = let
+fun encode_out{pc,n,m,p:nat | 12*p <= pc}(
+  n: int(n), m: int(m), p: int(p), draft: !NormalizationDraft, pairs: !BufN(pc)
+): Buf = let
   val output = bufn_make(4*(8+9*n+m+3*p))
   val () = fill(n,m,p,draft,pairs,output)
   val size = 4*(8+9*n+m+3*p)
   val () = bufn_set_len(output,size)
-  val bytes = buf_index_close(output)
-  val written = fs_write_buf(path,bytes,size)
-  val () = buf_free(bytes)
-in ieq(written,1) end
+in buf_index_close(output) end
 
-implement normalization_draft_write(draft,path) = let
+implement normalization_draft_encode(draft) = let
   val n = normalization_draft_count(draft)
   val m = normalization_draft_mappings(draft)
 in case+ normalization_draft_pairs(draft) of
-  | ~DraftPairsRejected() => false
+  | ~DraftPairsRejected() => None_vt()
   | ~DraftPairs(pairs,p) => let
-      val ok = write_out(n,m,p,draft,pairs,path)
+      val bytes = encode_out(n,m,p,draft,pairs)
       val () = bufn_free(pairs)
-    in ok andalso normalization_draft_valid(draft) end end
+    in if normalization_draft_valid(draft) then Some_vt(bytes)
+      else let val () = buf_free(bytes) in None_vt() end end end

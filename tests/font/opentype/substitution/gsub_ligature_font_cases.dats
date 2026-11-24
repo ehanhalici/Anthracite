@@ -64,7 +64,7 @@ fun gsub(b: !Buf,info: SfntInfo,font: LigatureTestFont): Nat = case+ sfnt_table(
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) =>
       if not(ot_rows_fit(h.lookups,2,h.lookupCount,2)) then 1 else oracle(b,h,info.glyphs,font)
 fun face(face: !SfntFace,font: LigatureTestFont): Nat = let val+ SfntFace(b,info)=face in gsub(b,info,font) end
-implement ligature_test_font(path,font) = case+ sfnt_open(path) of
+implement ligature_test_font(path,font) = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let
     val errors: Nat =face(f,font) val ()=sfnt_dispose(f)
   in errors end

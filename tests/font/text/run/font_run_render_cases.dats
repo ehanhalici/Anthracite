@@ -36,7 +36,7 @@ fun shape(f: !Font,r: !Rend,face: !SfntFace,slot: FontGlyphFace,d: GlyphPosition
   val ()=font_set_px(f,16)
   val ()=glyph_position_dispose(p) and ()=buf_free(expected) and ()=buf_free(image)
 in errors end
-fun loaded(f: !Font,r: !Rend,path: string,slot: FontGlyphFace,d: GlyphPositionDirection,a: int,c: int): Nat = case+ sfnt_open(path) of
+fun loaded(f: !Font,r: !Rend,path: string,slot: FontGlyphFace,d: GlyphPositionDirection,a: int,c: int): Nat = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(face) => let val errors: Nat =shape(f,r,face,slot,d,a,c) val ()=sfnt_dispose(face) in errors end
 fun font(primary: string,source: string,r: !Rend,slot: FontGlyphFace,d: GlyphPositionDirection,a: int,c: int): Nat = let
   val f=font_open() val installed=font_use_file(f,primary)

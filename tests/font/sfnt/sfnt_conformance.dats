@@ -93,7 +93,7 @@ fun range_mapping(): Nat = let
   val () = buf_free(b)
 in result end
 
-fun missing_source(): Nat = case+ sfnt_open("") of
+fun missing_source(): Nat = case+ sfnt_open_read(text_file_read("")) of
   | ~LoadedSfnt(face) => let val ()=sfnt_dispose(face) in 1 end
   | ~RejectedSfnt(error) => (case+ error.kind of
     | SfntReadError() => if ine(error.code,0) then 0 else 1 | SfntDirectoryError() => 1 | SfntContainerError() => 1

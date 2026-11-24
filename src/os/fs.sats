@@ -1,6 +1,18 @@
 %{#
 #include "os/fs.cats"
 %}
+staload "mem.sats"
+staload "data_text/source/text_source.sats"
+
+(* The one whole-file reader of the program (stat, open, one read, close).
+   src/ingress wraps it with the Ingress capability; a caller without the
+   capability that still reads (listed in tools/lint/ingress.toml) uses it
+   directly. TextFileError carries ~1 when the file is missing or its size is
+   unknown, ~2 when it is larger than limit, else the short read count. *)
+fun text_file_read(path: string): TextFileResult
+fun text_file_read_max(path: string, limit: int): TextFileResult
+(* The first bytes of a file, at most count (fewer when the file is shorter): a signature sniff. *)
+fun text_file_read_head(path: string, count: int): TextFileResult
 
 fun fs_open_read(path: string): int = "mac#anth_open_read"
 fun fs_read(fd: int, buf: ptr, n: int): int = "mac#anth_read"

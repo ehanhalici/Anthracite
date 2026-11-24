@@ -143,7 +143,7 @@ fun check_file(db: !UnicodeDb, path: string): conformance_summary =
       val () = buf_free(source)
     in summary end
 
-fun run(): Nat = case+ unicode_load(c_argv(1)) of
+fun run(): Nat = case+ unicode_load(text_file_read(c_argv(1))) of
   | ~UnicodeDataError() => 1
   | ~UnicodeLoaded(db) => let
       val summary = check_file(db,c_argv(2))

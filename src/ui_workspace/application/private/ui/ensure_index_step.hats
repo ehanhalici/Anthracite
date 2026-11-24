@@ -162,6 +162,7 @@ implement app_draw(a, f, r, w, h) = let
   val () = ui_draw_prompt(f, r, a)
   val () = ui_draw_menu(f, r, a)
   val () = draw_vault_select(f, r, a, w, h)
+  val () = ui_draw_notice(f, r, a, w, h)
   val () = performance_phase_end(PERF_PHASE_DRAW_OVERLAYS, t_over)
 in
   performance_phase_end(PERF_PHASE_APP_DRAW, t_draw)

@@ -23,7 +23,7 @@ in
   end else ()
 end
 
-fun wiki_open_in_place(
+fun wiki_open_in_place(pf: !Ingress | 
   s: &App_record >> _, ts: Tabs, idx: int, anchor: &Buf >> _, shown: Buf, alen: int, target_act: &int >> _
 ): Tabs =
   if tabs_idx_path_eq(ts, idx, shown) then let
@@ -32,14 +32,14 @@ fun wiki_open_in_place(
     wiki_open_existing(ts, idx, anchor, alen, target_act)
   end else let
     val () = app_push_tab_hist(s, ts, idx, shown)
-    val ts2 = tabs_open_at(ts, idx, shown)
+    val ts2 = app_open_note_at(pf | s.notice, ts, idx, shown)
     val ts3 = tabs_jump_anchor_if(ts2, idx, anchor, alen)
     val () = target_act := idx
   in
     ts3
   end
 
-fun app_wiki_dispatch_in_place(
+fun app_wiki_dispatch_in_place(pf: !Ingress | 
   s: &App_record >> _, ts: Tabs, idx: int, rlen: int, alen: int, anchor: &Buf >> _, shown: Buf, target_act: &int >> _
 ): Tabs =
   if rlen < 0 then let
@@ -52,27 +52,27 @@ fun app_wiki_dispatch_in_place(
   in
     wiki_open_existing(ts, idx, anchor, alen, target_act)
   end else
-    wiki_open_in_place(s, ts, idx, anchor, shown, alen, target_act)
+    wiki_open_in_place(pf | s, ts, idx, anchor, shown, alen, target_act)
 
-fun app_wiki_open_in_place(s: &App_record >> _, ts: Tabs, idx: int, target_act: &int >> _): Tabs = let
+fun app_wiki_open_in_place(pf: !Ingress | s: &App_record >> _, ts: Tabs, idx: int, target_act: &int >> _): Tabs = let
   var anchor = buf_make(APP_WIKI_OPEN_ANCHOR_INITIAL_BYTES)
   var shown = buf_make(APP_WIKI_OPEN_SHOWN_INITIAL_BYTES)
   val rlen = tabs_wiki_prep(ts, idx, s.vault, anchor, shown)
   val alen = buf_len(anchor)
-  val ts_out = app_wiki_dispatch_in_place(s, ts, idx, rlen, alen, anchor, shown, target_act)
+  val ts_out = app_wiki_dispatch_in_place(pf | s, ts, idx, rlen, alen, anchor, shown, target_act)
   val () = buf_free(anchor)
 in
   ts_out
 end
 
-fun app_embedded_dispatch_in_place(
+fun app_embedded_dispatch_in_place(pf: !Ingress | 
   s: &App_record >> _, ts: Tabs, index: int, kind: EmbedNavigationKind, path: Buf, anchor: &Buf >> _, target: &int >> _
 ): Tabs = let
   val length = buf_len(anchor)
 in
   case+ kind of
-  | EmbedNavigationNone() => let val () = buf_free(path) in app_wiki_open_in_place(s, ts, index, target) end
-  | EmbedNavigationFile() => wiki_open_in_place(s, ts, index, anchor, path, length, target)
+  | EmbedNavigationNone() => let val () = buf_free(path) in app_wiki_open_in_place(pf | s, ts, index, target) end
+  | EmbedNavigationFile() => wiki_open_in_place(pf | s, ts, index, anchor, path, length, target)
   | EmbedNavigationExternal() => let
       val () = fs_open_url(buf_cstr(path))
       val () = buf_free(path)
@@ -80,11 +80,11 @@ in
     in ts end
 end
 
-fun app_embedded_nav_in_place(s: &App_record >> _, ts: Tabs, index: int, target: &int >> _): Tabs = let
+fun app_embedded_nav_in_place(pf: !Ingress | s: &App_record >> _, ts: Tabs, index: int, target: &int >> _): Tabs = let
   var anchor: Buf = buf_make(0)
   var path: Buf = buf_make(0)
   val kind = cache_embed_navigation(s.cache, s.vault, path, anchor)
-  val result = app_embedded_dispatch_in_place(s, ts, index, kind, path, anchor, target)
+  val result = app_embedded_dispatch_in_place(pf | s, ts, index, kind, path, anchor, target)
   val () = buf_free(anchor)
 in
   result

@@ -42,5 +42,5 @@ fun face(f: !SfntFace): Nat = let val+ SfntFace(b,info)=f in
   | ~NoSfntTable() => 1 | ~HasSfntTable(s) => case+ ot_layout_header_parse(b,s) of
     | ~HeaderRejected(e) => 1 | ~HeaderAccepted(h) =>
       lookup(b,h,info.glyphs,7,648,649,712)+lookup(b,h,info.glyphs,9,1232,1235,1248) end
-implement gpos_single_test_font(path) = case+ sfnt_open(path) of
+implement gpos_single_test_font(path) = case+ sfnt_open_read(text_file_read(path)) of
   | ~RejectedSfnt(e) => 1 | ~LoadedSfnt(f) => let val errors: Nat =face(f) val ()=sfnt_dispose(f) in errors end

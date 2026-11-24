@@ -27,7 +27,7 @@ fun handle_down_context_menu_open(s: &App_record >> _, f: !Font, r: !Rend, hit: 
     | DownTopbar() => ()
     | DownEditor() => open_general_context(s, f, r, hit)
 
-fun transform_down_tabs(
+fun transform_down_tabs(pf: !Ingress | 
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend,
   ev: &event, w: int, hit: DownHit, ts0: Tabs, idx: int
 ): Tabs = let
@@ -37,18 +37,18 @@ fun transform_down_tabs(
   val mode_bx = topbar_mode_btn_x(w, s.modew)
   val () = handle_down_tab_bar_selection(s, ts0, f, r, hit, tx0, mode_bx, w, ti, close)
   val ts1 = close_clicked_tab_step(s, ts0, ti, toggle_of(close))
-  val ts2 = handle_down_sidebar_click(s, f, ts1, ctrl_on(ev), hit)
-  val ts3 = handle_editor_click(s, f, r, ts2, ev, w, hit, idx, Off, Off)
+  val ts2 = handle_down_sidebar_click(pf | s, f, ts1, ctrl_on(ev), hit)
+  val ts3 = handle_editor_click(pf | s, f, r, ts2, ev, w, hit, idx, Off, Off)
   val () = handle_down_context_menu_open(s, f, r, hit)
 in
   ts3
 end
 
-fun on_down_tabs(s: &App_record >> _, p: !Plat, f: !Font, r: !Rend, ev: &event, w: int, hit: DownHit): void = let
+fun on_down_tabs(pf: !Ingress | s: &App_record >> _, p: !Plat, f: !Font, r: !Rend, ev: &event, w: int, hit: DownHit): void = let
   val ts0 = s.tabs
   val () = s.tabs := TNil()
   val idx = pane_of(s.focus, s.active, s.righti)
-  val ts3 = transform_down_tabs(s, p, f, r, ev, w, hit, ts0, idx)
+  val ts3 = transform_down_tabs(pf | s, p, f, r, ev, w, hit, ts0, idx)
   val ph = s.tabs
   val () = s.tabs := ts3
   val () = tabs_free(ph)
@@ -91,7 +91,7 @@ in
     zone=down_zone(s, button, x, y, sidew), inside=toggle_of(inside), item=item}
 end
 
-fun dispatch_menu_down(
+fun dispatch_menu_down(pf: !Ingress | 
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend,
   hit: DownHit
 ): void = let
@@ -99,7 +99,7 @@ fun dispatch_menu_down(
   val () = s.tabs := TNil()
   val idx = pane_of(s.focus, s.active, s.righti)
   var keep_open: bool = false
-  val ts1 = handle_menu_click_v2(s, p, f, r, ts0, idx, hit.x, hit.y, keep_open)
+  val ts1 = handle_menu_click_v2(pf | s, p, f, r, ts0, idx, hit.x, hit.y, keep_open)
   val ph = s.tabs
   val () = s.tabs := ts1
   val () = tabs_free(ph)
@@ -112,16 +112,16 @@ in
   save_app_session(s)
 end
 
-fun dispatch_topbar_down(
+fun dispatch_topbar_down(pf: !Ingress | 
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend,
   ev: &event, w: int, hit: DownHit
 ): void = let
   val () = handle_topbar_action(s, w, hit.x)
 in
-  on_down_tabs(s, p, f, r, ev, w, hit)
+  on_down_tabs(pf | s, p, f, r, ev, w, hit)
 end
 
-fun dispatch_down_hit(
+fun dispatch_down_hit(pf: !Ingress | 
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend,
   ev: &event, w: int, hit: DownHit
 ): void = let
@@ -129,10 +129,10 @@ fun dispatch_down_hit(
 in
   case+ hit.zone of
   | DownResize() => begin_side_split(s, hit.x, hit.y)
-  | DownMenu() => dispatch_menu_down(s, p, f, r, hit)
-  | DownTopbar() => dispatch_topbar_down(s, p, f, r, ev, w, hit)
-  | DownSidebar() => on_down_tabs(s, p, f, r, ev, w, hit)
-  | DownEditor() => on_down_tabs(s, p, f, r, ev, w, hit)
+  | DownMenu() => dispatch_menu_down(pf | s, p, f, r, hit)
+  | DownTopbar() => dispatch_topbar_down(pf | s, p, f, r, ev, w, hit)
+  | DownSidebar() => on_down_tabs(pf | s, p, f, r, ev, w, hit)
+  | DownEditor() => on_down_tabs(pf | s, p, f, r, ev, w, hit)
 end
 
 fun click_on_rename_row(s: &App_record, x: int, y: int): bool =
@@ -140,7 +140,7 @@ fun click_on_rename_row(s: &App_record, x: int, y: int): bool =
     andalso ilt(x, s.sidew) andalso ige(y, tree_top_y_of(s))
     andalso ige(s.sel, 0) andalso ieq(tree_source_at_y(s, y), s.sel)
 
-fun on_down_panes(s: &App_record >> _, p: !Plat, f: !Font, r: !Rend, ev: &event, w: int): void = let
+fun on_down_panes(pf: !Ingress | s: &App_record >> _, p: !Plat, f: !Font, r: !Rend, ev: &event, w: int): void = let
   val hit = down_hit(s, ev)
 in
   if click_on_rename_row(s, hit.x, hit.y) andalso is_btn(hit.button, BtnLeft) then ()
@@ -149,22 +149,22 @@ in
     val () = s.downx := hit.x
     val () = s.downy := hit.y
   in
-    dispatch_down_hit(s, p, f, r, ev, w, hit)
+    dispatch_down_hit(pf | s, p, f, r, ev, w, hit)
   end
 end
 
-fun on_down(a: !App, p: !Plat, f: !Font, r: !Rend, ev: &event, w: int, h: int): void =
+fun on_down(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, ev: &event, w: int, h: int): void =
   case+ a of
   | @APP(s) =>
       if is_on(s.vault_select) then let
-        val () = handle_vault_select_click(s, f, r, ev_x(ev), ev_y(ev), w, h)
+        val () = handle_vault_select_click(pf | s, f, r, ev_x(ev), ev_y(ev), w, h)
       in
         fold@(a)
       end else let
         val () = s.last_w := w
         val () = s.last_h := h
         val () = cache_clear_embed_selection(s.cache)
-        val () = on_down_panes(s, p, f, r, ev, w)
+        val () = on_down_panes(pf | s, p, f, r, ev, w)
       in
         fold@(a)
       end

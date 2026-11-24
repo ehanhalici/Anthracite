@@ -82,8 +82,6 @@ fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
 fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
 fun resolve_path(vault: !Buf, rel: !Buf, dst: &Buf >> _): void
 fun with_md(path: !Buf, dst: &Buf >> _): void
-(* Bytes read into b; 0 after a bad descriptor or a failed read, both logged. *)
-fun read_available_file_bytes(b: !Buf, fd: int, sz: int): [n:nat] int(n)
 (* The laid-out document height in pixels. *)
 fun prepare_document_layout{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1), c: &Cache >> _, r: !Rend, vault: !Buf, lh: int, colw: int, viewmode: ViewMode): [h:nat] int(h)
 (* The node covering y, scanning from the first node: None when no node covers it. *)
