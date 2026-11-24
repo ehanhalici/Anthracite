@@ -4,31 +4,6 @@ fun ztex(): uint = u_zero()
 fun zero_words {c:nat}{i,r:nat | 4*(i+r) <= c} .<r>. (b: !BufN(c), i: int(i), r: int(r)): void =
   if r = 0 then () else let val () = bufn_set32(b, i, 0) in zero_words(b, i + 1, r - 1) end
 
-(* The font blob is read through its indexed view: an offset is parsed once against the
-   capacity (a table that points past the end of the file reads as 0, so the truncated
-   structure fails its own validation) and the byte read itself is proven. *)
-fun u8 {c:nat} (b: !BufN(c), o: int): int = let
-  val k = airlock_int(o)
-  val cap = bufn_capacity(b)
-in
-  if k < 0 then 0 else if k < cap then bufn_get(b, k) else 0
-end
-
-fun u16 {c:nat} (b: !BufN(c), o: int): int = u8(b, o) * 256 + u8(b, o + 1)
-
-fun u32 {c:nat} (b: !BufN(c), o: int): int = let
-  val hi = u16(b, o)
-  val lo = u16(b, o + 2)
-in
-  anth_u32(hi, lo)
-end
-
-fun i16 {c:nat} (b: !BufN(c), o: int): int = let
-  val v = u16(b, o)
-in
-  if v >= WORD16_SIGN_BIT then v - WORD16_MODULUS else v
-end
-
 implement font_open() = FONT(@{
   file= buf_make(FONT_OPEN_FILE_INITIAL_BYTES), fb_file= None_vt(), sy_file= None_vt(), em_file= None_vt(), info= sfnt_metadata_empty(), fb_info= sfnt_metadata_empty(), sy_info= sfnt_metadata_empty(), em_info= sfnt_metadata_empty()
 , atlas= bufn_make(FONT_ATLAS_BYTES), cache= bufn_make(FONT_CACHE_BYTES)
@@ -42,7 +17,7 @@ implement font_open() = FONT(@{
 , fb_has= Off, sy_has= Off, em_has= Off
 , native_primary= None_vt(), native_fallback= None_vt(), native_symbol= None_vt(), native_emoji= None_vt(), native_generation= 0, native_fb_generation= 0, native_sy_generation= 0, native_em_generation= 0
 , cff_ctx= sfnt_cff_context_empty(), fb_cff_ctx= sfnt_cff_context_empty(), sy_cff_ctx= sfnt_cff_context_empty(), em_cff_ctx= sfnt_cff_context_empty()
-, cff_stk= bufn_make(FONT_CFF_STACK_BYTES), cff_ret= bufn_make(FONT_CFF_RETURN_BYTES)
+, cff_stk= bufn_make(FONT_CFF_STACK_BYTES)
 , text_session= None_vt(), registry= font_registry_next()
 , source_id= 0, primary_path= buf_make(0), fallback_path= buf_make(0)
 })
@@ -72,7 +47,6 @@ implement font_free(f) = let
   val () = bufn_free(s.ends)
   val () = bufn_free(s.edges)
   val () = bufn_free(s.cff_stk)
-  val () = bufn_free(s.cff_ret)
 in
   bufn_free(s.cov)
 end

@@ -53,9 +53,13 @@ fun font_set_has_ttf(f: !Font, v: Toggle): void
 fun font_set_line_h(f: !Font, v: int): void
 fun font_set_ascender_px(f: !Font, v: int): void
 fun put_file(f: !Font, b: Buf): void
-fun file_u8(f: !Font, o: int): int
-fun file_u16(f: !Font, o: int): int
-fun file_i16(f: !Font, o: int): int
+(* Reads of the installed face's bytes at offsets proven below n, the length of the image
+   they were proven in (a glyph window or a CFF span of the face); the bytes are compared with
+   n once per read and a face of another length is reported and read as 0. *)
+fun file_u8_at {n,p:nat | p < n} (f: !Font, n: int(n), p: int(p)): [v:nat | v < 256] int(v)
+fun file_u16_at {n,p:nat | p + 2 <= n} (f: !Font, n: int(n), p: int(p)): [v:nat | v <= 65535] int(v)
+fun file_i16_at {n,p:nat | p + 2 <= n} (f: !Font, n: int(n), p: int(p)): [v:int | v >= ~32768; v <= 32767] int(v)
+fun font_cff_i32_at {n,p:nat | p + 4 <= n} (f: !Font, n: int(n), p: int(p)): [v:int] int(v)
 fun clear_atlas(f: !Font): void
 fun install_face_tables(f: !Font, info: SfntInfo): void
 fun swap_fb(f: !Font): void
@@ -69,8 +73,8 @@ fun install_emoji(f: !Font, b: Buf, info: SfntInfo): void
 fun font_has_em(f: !Font): bool
 fun drop_tex(f: !Font): void
 fun cmap_gid(f: !Font, cp: int): int
-(* The glyf bytes of glyph gid of the installed face (the empty span for an id outside it). *)
-fun glyph_location(f: !Font, gid: int): SfntSpan
+(* The glyf bytes of glyph gid of the installed face, proven inside its image (the empty window for an id outside it). *)
+fun glyph_location {g:nat} (f: !Font, gid: int(g)): SfntWindow
 fun hmtx_adv(f: !Font, gid: int): int
 fun pt_set {i:nat | i < POINT_CAP} (f: !Font, i: int(i), x: int, y: int, on: int): void
 fun pt_x {i:nat | i < POINT_CAP} (f: !Font, i: int(i)): int
@@ -83,7 +87,9 @@ fun edge_push(f: !Font, x0: int, y0: int, x1: int, y1: int): void
 fun edge_get {e,k:nat | e < EDGE_CAP; k < 4} (f: !Font, e: int(e), k: int(k)): int
 fun set_x {i:nat | i < POINT_CAP} (f: !Font, i: int(i), x: int): void
 fun set_fl {i:nat | i < POINT_CAP} (f: !Font, i: int(i), v: int): void
-fun component_at(f: !Font, span: SfntSpan, p: int): ComponentRead
+(* The component record at p of the glyph bytes o .. o+l proven inside an image of n bytes (a window of
+   glyph_location); bytes of another length are reported and read as an invalid component. *)
+fun component_at {n,o,l,p:nat | o + l <= n; p <= l} (f: !Font, n: int(n), o: int(o), l: int(l), p: int(p)): ComponentReadOf(p, l)
 fun zero_cov(f: !Font): void
 fun cov_set {i:nat | i < COVERAGE_CAP} (f: !Font, i: int(i), v: int): void
 fun cov_get {i:nat | i < COVERAGE_CAP} (f: !Font, i: int(i)): int
@@ -97,15 +103,11 @@ fun upload_atlas(f: !Font, r: !Rend, tex: uint, x: int, y: int, w: int, h: int):
 fun font_note_primary_path(f: !Font,path: string): void
 fun font_note_fallback_path(f: !Font,path: string): void
 fun font_outline_is_cff(f: !Font): bool
-fun font_cff_glyph_span(f: !Font, gid: int): SfntOptional
-fun font_cff_gsubr_count(f: !Font): int
-fun font_cff_gsubr_span(f: !Font, idx: int): SfntOptional
-fun font_cff_lsubr_count(f: !Font, gid: int): int
-fun font_cff_lsubr_span(f: !Font, gid: int, idx: int): SfntOptional
-(* The CFF operand stack has 64 words (the VM keeps at most 48 values); the return stack holds
-   16 frames of 3 words (caller offset, length, resume pc). *)
+fun font_cff_glyph_window {g:nat} (f: !Font, gid: int(g)): SfntWindowSlot
+fun font_cff_gsubr_count(f: !Font): [n:nat] int(n)
+fun font_cff_gsubr_window {i:nat} (f: !Font, idx: int(i)): SfntWindowSlot
+fun font_cff_lsubr_count {g:nat} (f: !Font, gid: int(g)): [n:nat] int(n)
+fun font_cff_lsubr_window {g,i:nat} (f: !Font, gid: int(g), idx: int(i)): SfntWindowSlot
+(* The CFF operand stack has 64 words (the VM keeps at most 48 values). *)
 fun font_cff_stk_get {i:nat | i < 64} (f: !Font, i: int(i)): int
 fun font_cff_stk_set {i:nat | i < 64} (f: !Font, i: int(i), v: int): void
-fun font_cff_ret_get {fr,k:nat | fr < 16; k < 3} (f: !Font, frame: int(fr), k: int(k)): int
-fun font_cff_ret_set {fr,k:nat | fr < 16; k < 3} (f: !Font, frame: int(fr), k: int(k), v: int): void
-fun font_cff_i32(f: !Font, off: int): int

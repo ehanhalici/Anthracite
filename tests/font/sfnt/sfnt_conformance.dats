@@ -235,9 +235,9 @@ fun check_cff_ok(b: &Buf): Nat = case+ sfnt_parse(b) of
   | ~InvalidSfnt(error) => 1
   | ~ValidSfnt(info) => let
       val is_cff = (case+ info.outline of | OutlineCff() => true | OutlineTrueType() => false) : bool
-      val ctx = sfnt_cff_context(b, info.cff)
-      val cs_ok = case+ sfnt_cff_glyph_span(b, ctx, 1) of
-        | ~NoSfntTable() => false | ~HasSfntTable(sp) => ieq(sp.length, 5)
+      val ctx = sfnt_cff_context(b, info)
+      val window = sfnt_cff_glyph_window(b, ctx, 1)
+      val cs_ok = window.present andalso ieq(window.length, 5)
       val gid = sfnt_map(b, info, 65)
       val m = sfnt_metrics(b, info, 1)
     in

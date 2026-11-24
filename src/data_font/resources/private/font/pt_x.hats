@@ -87,9 +87,20 @@ implement set_fl(f, i, v) =
       fold@(f)
     end
 
-implement component_at(f, span, p) = case+ f of
+fun component_in {c,n,o,l,p,g:nat | o + l <= n; p <= l} (
+  b: !BufN(c), n: int(n), o: int(o), l: int(l), p: int(p), glyphs: int(g)
+): ComponentReadOf(p, l) = let
+  val len = bufn_len(b)
+in
+  if n = len then glyph_component_read(b, o, l, p, glyphs)
+  else let val _ = file_image_mismatch() in InvalidComponent() end
+end
+
+implement component_at(f, n, o, l, p) = case+ f of
   | @FONT(s) => let
-      val result = glyph_component_read(s.file,span,p,s.info.info.glyphs)
+      val () = buf_index_var(s.file)
+      val result = component_in(s.file, n, o, l, p, s.info.info.glyphs)
+      val () = buf_unindex_var(s.file)
     in fold@(f); result end
 
 implement zero_cov(f) =
@@ -201,9 +212,9 @@ implement font_outline_is_cff(f) = case+ f of
         | OutlineCff() => true) else false
     in fold@(f); is_cff end
 
-implement font_cff_glyph_span(f, gid) = case+ f of
+implement font_cff_glyph_window(f, gid) = case+ f of
   | @FONT(s) => let
-      val res = sfnt_cff_glyph_span(s.file, s.cff_ctx, gid)
+      val res = sfnt_cff_glyph_window(s.file, s.cff_ctx, gid)
     in fold@(f); res end
 
 implement font_cff_gsubr_count(f) = case+ f of
@@ -211,9 +222,9 @@ implement font_cff_gsubr_count(f) = case+ f of
       val n = sfnt_cff_gsubr_count(s.file, s.cff_ctx)
     in fold@(f); n end
 
-implement font_cff_gsubr_span(f, idx) = case+ f of
+implement font_cff_gsubr_window(f, idx) = case+ f of
   | @FONT(s) => let
-      val res = sfnt_cff_gsubr_span(s.file, s.cff_ctx, idx)
+      val res = sfnt_cff_gsubr_window(s.file, s.cff_ctx, idx)
     in fold@(f); res end
 
 implement font_cff_lsubr_count(f, gid) = case+ f of
@@ -221,9 +232,9 @@ implement font_cff_lsubr_count(f, gid) = case+ f of
       val n = sfnt_cff_lsubr_count(s.file, s.cff_ctx, gid)
     in fold@(f); n end
 
-implement font_cff_lsubr_span(f, gid, idx) = case+ f of
+implement font_cff_lsubr_window(f, gid, idx) = case+ f of
   | @FONT(s) => let
-      val res = sfnt_cff_lsubr_span(s.file, s.cff_ctx, gid, idx)
+      val res = sfnt_cff_lsubr_window(s.file, s.cff_ctx, gid, idx)
     in fold@(f); res end
 
 implement font_cff_stk_get(f, i) = case+ f of
@@ -235,22 +246,3 @@ implement font_cff_stk_set(f, i, v) = case+ f of
   | @FONT(s) => let
       val () = bufn_set32(s.cff_stk, i, v)
     in fold@(f) end
-
-implement font_cff_ret_get(f, frame, k) = case+ f of
-  | @FONT(s) => let
-      val v = bufn_get32(s.cff_ret, frame * 3 + k)
-    in fold@(f); v end
-
-implement font_cff_ret_set(f, frame, k, v) = case+ f of
-  | @FONT(s) => let
-      val () = bufn_set32(s.cff_ret, frame * 3 + k, v)
-    in fold@(f) end
-
-implement font_cff_i32(f, off) = let
-  val hi = file_u16(f, off)
-  val lo = file_u16(f, iadd(off, 2))
-in
-  if ilt(hi, 32768) then iadd(imul(hi, WORD16_MODULUS), lo)
-  else if ieq(hi, 32768) andalso ieq(lo, 0) then ~2147483647 - 1
-  else iadd(imul(isub(hi, WORD16_MODULUS), WORD16_MODULUS), lo)
-end

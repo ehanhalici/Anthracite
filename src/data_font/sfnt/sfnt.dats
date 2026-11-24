@@ -380,11 +380,10 @@ fun outline_tables_present {m:nat} (dir: SfntDirOf(m), outline: SfntOutlineKind)
       andalso dir.glyf.present
   | OutlineCff() => dir.cff.present andalso dir.cff.length >= 4
 
-fun outline_of {m:nat} (slot: SfntSlotOf(m)): @{offset=int,length=int} = @{offset=slot.offset,length=slot.length}
-
 (* The CFF table is parsed against the image; glyphs is the maxp count it must match. *)
-fun cff_outline_valid {n,m:nat | m <= n} (b: !BufN(n), dir: SfntDirOf(m), glyphs: int): bool = let
-  val ctx = cff_build_ctx(b,outline_of{m}(dir.cff),glyphs)
+fun cff_outline_valid {n,m:nat | m <= n} (b: !BufN(n), len: int(m), dir: SfntDirOf(m), glyphs: int): bool = let
+  val slot = dir.cff
+  val ctx = cff_build_ctx(b,len,@{offset=slot.offset,length=slot.length},glyphs)
 in ctx.valid end
 
 fun loca_fits {lb:bool}{e,l:nat} (lb: bool(lb), e: int(e), l: int(l)): bool((lb && 4*e <= l) || (~lb && 2*e <= l)) =
@@ -460,7 +459,7 @@ in
         | OutlineTrueType() =>
             if lb then (if 4*e > lo.length then false else loca_long_check(e,b,lo.offset,0,0,dir.glyf.length))
             else (if 2*e > lo.length then false else loca_short_check(e,b,lo.offset,0,0,dir.glyf.length))
-        | OutlineCff() => cff_outline_valid{n,m}(b,dir,glyphs)): bool
+        | OutlineCff() => cff_outline_valid{n,m}(b,len,dir,glyphs)): bool
     in
       if not(located) then InvalidSfnt(SfntLocations())
       else face_info(b,len,dir,t,outline,units,sfnt_s16(b,a.offset+4),sfnt_s16(b,a.offset+6),
@@ -731,24 +730,34 @@ implement sfnt_metrics(b,info,gid) =
       else iadd(imul(info.hmetrics,4),imul(isub(gid,info.hmetrics),2))
   in @{advance=advance,bearing=sfnt_signed16(b,iadd(info.hmtx.offset,bp))} end
 
+fun glyph_span_rejected {m,go:nat | go <= m} (m: int(m), glyf: int(go), reason: string): SfntSpanOf(m) = let
+  val () = println!("event=sfnt_glyph_span status=rejected reason=",reason," fallback=empty_glyph")
+in @{offset=glyf,length=0} end
+
+(* The loca pair is compared once: the glyph lies after the glyf start and inside the image,
+   else it is rejected (logged) and empty. *)
+fun glyph_span_between {m,go,s,f:int | go <= m; go >= 0; s >= ~1; f >= ~1} (
+  m: int(m), glyf: int(go), start: int(s), finish: int(f)
+): SfntSpanOf(m) =
+  if start < 0 then glyph_span_rejected(m,glyf,"loca_entry_unreadable")
+  else if finish < start then glyph_span_rejected(m,glyf,"loca_reversed")
+  else if finish > m - glyf then glyph_span_rejected(m,glyf,"glyph_outside_image")
+  else @{offset=glyf + start,length=finish - start}
+
 (* Entry k and k+1 of loca, k below the glyph count (so k + 2 <= loca_entries). *)
-fun glyph_span_at {n,lo,ll,e,k:nat; lb:bool | lo + ll <= n; (lb && 4*e <= ll) || (~lb && 2*e <= ll); k + 2 <= e} (
-  b: !BufN(n), lb: bool(lb), lo: int(lo), ll: int(ll), e: int(e), glyf: int, k: int(k)
-): SfntSpan =
-  if lb then let val start = sfnt_u32(b,lo+4*k) val finish = sfnt_u32(b,lo+4*k+4)
-    in @{offset=iadd(glyf,start),length=isub(finish,start)} end
-  else let val start = sfnt_u16(b,lo+2*k) * 2 val finish = sfnt_u16(b,lo+2*k+2) * 2
-    in @{offset=iadd(glyf,start),length=isub(finish,start)} end
+fun glyph_span_at {n,m,lo,ll,e,k,go:nat; lb:bool | m <= n; lo + ll <= m; go <= m; (lb && 4*e <= ll) || (~lb && 2*e <= ll); k + 2 <= e} (
+  b: !BufN(n), m: int(m), lb: bool(lb), lo: int(lo), ll: int(ll), e: int(e), glyf: int(go), k: int(k)
+): SfntSpanOf(m) =
+  if lb then glyph_span_between(m,glyf,sfnt_u32(b,lo+4*k),sfnt_u32(b,lo+4*k+4))
+  else glyph_span_between(m,glyf,sfnt_u16(b,lo+2*k) * 2,sfnt_u16(b,lo+2*k+2) * 2)
 
 implement sfnt_glyph_span_n(b,info,gid) = let
-  val k = airlock_int(gid)
   val lo = info.loca
-  val empty = @{offset=info.glyf.offset,length=0}
+  val gl = info.glyf
 in
-  if k < 0 then empty
-  else if k >= info.glyphs then empty
-  else if info.loca_entries = 0 then empty
-  else glyph_span_at(b,info.long_loca,lo.offset,lo.length,info.loca_entries,info.glyf.offset,k)
+  if gid >= info.glyphs then @{offset=gl.offset,length=0}
+  else if info.loca_entries = 0 then @{offset=gl.offset,length=0}
+  else glyph_span_at(b,info.image,info.long_loca,lo.offset,lo.length,info.loca_entries,gl.offset,gid)
 end
 
 (* A face reads its own bytes: the bind is the one span check of the lookup. *)
@@ -764,12 +773,13 @@ implement sfnt_metrics_in(b,info,gid) = let
   val m = sfnt_metrics_n(b,bound,gid)
   val () = buf_unindex_var(b)
 in m end
-implement sfnt_glyph_span_in(b,info,gid) = let
+implement sfnt_glyph_window_in(b,info,gid) = let
   val () = buf_index_var(b)
-  val bound = sfnt_info_bind(info,bufn_len(b))
+  val len = bufn_len(b)
+  val bound = sfnt_info_bind(info,len)
   val span = sfnt_glyph_span_n(b,bound,gid)
   val () = buf_unindex_var(b)
-in span end
+in @{image=len,offset=span.offset,length=span.length} end
 implement sfnt_glyph(face,cp) = case+ face of
   | @SfntFace(b,info) => let val g = sfnt_map_in(b,info,cp) in fold@(face); g end
 implement sfnt_glyph_metrics(face,gid) = case+ face of
