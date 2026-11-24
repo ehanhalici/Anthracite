@@ -172,6 +172,8 @@ fun ingress_env_switch(pf: !Ingress | name: string, unset_value: bool, fallback:
 (* A path variable: its value when set, "" when unset (the caller's default). An empty
    value is rejected as env.<name> (logged once here, fallback) and reads as unset. *)
 fun ingress_env_path(pf: !Ingress | name: string, fallback: string): string
+(* The same on a worker thread, under the thread's capability. *)
+fun ingress_worker_env_path(w: !WorkerIngress | name: string, fallback: string): string
 
 (* The monotonic clock. *)
 fun ingress_now(pf: !Ingress | (*none*)): Instant

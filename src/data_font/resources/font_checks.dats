@@ -150,7 +150,7 @@ end
 (* Faces come from the optional fonts/ directory; one that was not embedded has
    nothing to load, and the previous face stays active. *)
 fun optional_face_loads(f: !Font, face_ref: string): bool =
-  if ilt(embedded_font_find(face_ref), 0) then true else font_use_file(f, face_ref)
+  if ilt(embedded_font_find(face_ref), 0) then true else font_use_face(f, face_ref, None_vt())
 
 implement font_selftest(r) = let
   val f = font_open()
@@ -158,7 +158,7 @@ implement font_selftest(r) = let
   val ink = glyph_ink65(f, r, g)
   (* Before any face loads a glyph is an empty cell (no bitmap fallback). *)
   val ok1 = (if ieq(g.bw, 0) andalso ieq(ink, 0) then 1 else 0) : int
-  val loaded = load_default(f, @{font="", primary=""})
+  val loaded = load_default(f)
   val gid = (if loaded then cmap_gid(f, 65) else 0) : int
   val inkA = glyph_ink65(f, r, g)
   val axA = g.ax

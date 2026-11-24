@@ -1,6 +1,7 @@
 #include "data_font/private/native_text_analysis_internal.hats"
 #include "font/native/text/native_probe.hats"
 staload "font/native/text/native_text_item_cases.sats"
+#include "support/test_asset_files.hats"
 fun copy{c,n,i:nat} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i)): void = if left = 0 then () else if index < bufn_capacity(b) then let
   val ()=bufn_set(b,index,c_str_byte(text,index)) in copy(left-1,text,b,index+1) end else ()
 fun bytes(text: string): Buf = let val size=airlock_int(c_strlen(text)) val bn=bufn_make(airlock_pos(imax(size,1)))
@@ -46,7 +47,7 @@ fun invalid(assets: !NativeTextAssets): int = let val source=buf_make(1)
 in errors end
 #include "font/native/text/native_analysis_window_cases.hats"
 fun cases(): int = if ine(c_argc(),3) then 1 else
-  case+ native_text_assets_load(@{generated=c_argv(1),source=c_argv(2)}) of | ~NativeAssetsRejected(e) => 1
+  case+ native_text_assets_open(@{generated=c_argv(1),source=c_argv(2)}) of | ~NativeAssetsRejected(e) => 1
     | ~NativeAssetsAccepted(assets) => let val errors=mixed(assets)+normalized(assets)+empty(assets)+invalid(assets)+native_text_item_cases(assets)+native_analysis_window_cases(assets)
       val ()=native_text_assets_dispose(assets) in errors end
 fun ownership(before: int): int = if ieq(before,mem_live()) then 0 else 1

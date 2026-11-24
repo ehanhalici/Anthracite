@@ -1,5 +1,6 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
+#include "support/test_font_files.hats"
 staload "data_font/private/font_native_owner.sats"
 fun ready(status: FontRunStatus): bool = case+ status of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false

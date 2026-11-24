@@ -1,5 +1,6 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
+#include "support/test_font_files.hats"
 staload "data_font/text/font_text_metrics.sats"
 extern fun native_text_metrics_cases(f: !Font): Nat = "ext#native_text_metrics_cases"
 fun hit(result: Option_vt(int),value: int): bool = case+ result of

@@ -1,21 +1,36 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
-staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "effect/need.sats"
+staload "ingress/ingress.sats"
 staload "data_font/resources/font_embedded.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_runtime/text_engine_startup.sats"
-fun configured(key: string,fallback: string): string = let val value=c_getenv(key)
-in if c_strlen(value) > 0 then value else fallback end
-implement workspace_text_location() =
-  @{generated=configured("ANTHRACITE_TEXT_DATA","@CMAKE_CURRENT_BINARY_DIR@"),
-    source=configured("ANTHRACITE_UNICODE_SOURCE","@CMAKE_CURRENT_SOURCE_DIR@/vendor/unicode/18.0.0")}
-implement workspace_arabic_font_path() =
-  configured("ANTHRACITE_ARABIC_FONT","@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/notonaskh-arabic/NotoNaskhArabic-Regular.ttf")
-implement workspace_symbol_font_path() =
-  configured("ANTHRACITE_SYMBOL_FONT","@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.ttf")
-implement workspace_emoji_font_path() =
-  configured("ANTHRACITE_EMOJI_FONT","@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/noto-emoji/NotoEmoji.ttf")
+(* A path variable through the door (ingress_env_path: unset is the build's default; an empty
+   value is rejected, logged, and takes the default too). *)
+fun configured(value: string,fallback: string): string =
+  if c_strlen(value) > 0 then value else fallback
+macdef TEXT_DATA = "@CMAKE_CURRENT_BINARY_DIR@"
+macdef UNICODE_SOURCE = "@CMAKE_CURRENT_SOURCE_DIR@/vendor/unicode/18.0.0"
+macdef ARABIC_FONT = "@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/notonaskh-arabic/NotoNaskhArabic-Regular.ttf"
+macdef SYMBOL_FONT = "@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.ttf"
+macdef EMOJI_FONT = "@CMAKE_CURRENT_SOURCE_DIR@/vendor/fonts/noto-emoji/NotoEmoji.ttf"
+implement workspace_text_location(pf | ) =
+  @{generated=configured(ingress_env_path(pf | "ANTHRACITE_TEXT_DATA","text_data_build"),TEXT_DATA),
+    source=configured(ingress_env_path(pf | "ANTHRACITE_UNICODE_SOURCE","unicode_source_build"),UNICODE_SOURCE)}
+implement workspace_text_location_worker(w | ) =
+  @{generated=configured(ingress_worker_env_path(w | "ANTHRACITE_TEXT_DATA","text_data_build"),TEXT_DATA),
+    source=configured(ingress_worker_env_path(w | "ANTHRACITE_UNICODE_SOURCE","unicode_source_build"),UNICODE_SOURCE)}
+implement workspace_arabic_font_path(pf | ) =
+  configured(ingress_env_path(pf | "ANTHRACITE_ARABIC_FONT","arabic_font_build"),ARABIC_FONT)
+implement workspace_symbol_font_path(pf | ) =
+  configured(ingress_env_path(pf | "ANTHRACITE_SYMBOL_FONT","symbol_font_build"),SYMBOL_FONT)
+implement workspace_emoji_font_path(pf | ) =
+  configured(ingress_env_path(pf | "ANTHRACITE_EMOJI_FONT","emoji_font_build"),EMOJI_FONT)
+implement workspace_symbol_font_path_worker(w | ) =
+  configured(ingress_worker_env_path(w | "ANTHRACITE_SYMBOL_FONT","symbol_font_build"),SYMBOL_FONT)
+implement workspace_emoji_font_path_worker(w | ) =
+  configured(ingress_worker_env_path(w | "ANTHRACITE_EMOJI_FONT","emoji_font_build"),EMOJI_FONT)
 implement workspace_primary_font_path(primary,font) =
   if c_strlen(primary) > 0 then primary else if c_strlen(font) > 0 then font else embedded_font_default_ref()

@@ -4,6 +4,8 @@ foreach(SOURCE ${NATIVE_TEXT_ASSETS_SOURCES})
   get_filename_component(MODULE "${SOURCE}" NAME_WE)
   list(APPEND NATIVE_TEXT_ASSETS_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
 endforeach()
+# The assets are built from the shell's answers to their requests (src/effect/need.sats).
+list(APPEND NATIVE_TEXT_ASSETS_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/need_dats.c")
 set(NATIVE_ASSETS_TEST_C "${CMAKE_CURRENT_BINARY_DIR}/native_text_assets_conformance_dats.c")
 add_custom_command(OUTPUT "${NATIVE_ASSETS_TEST_C}"
   COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"

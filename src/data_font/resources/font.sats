@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "effect/need.sats"
 staload "flag.sats"
 staload "core_render/render.sats"
 
@@ -10,16 +11,23 @@ absviewtype Font = ptr
 
 fun font_open(): Font
 fun font_free(f: Font): void
-fun font_use_file(f: !Font, path: string): bool
-fun font_use_fallback_file(f: !Font, path: string): bool
-fun font_use_symbol_file(f: !Font, path: string): bool
-fun font_use_emoji_file(f: !Font, path: string): bool
+(* A face reads no file: a face built into the program (an embedded reference) needs no
+   request (font_face_need is None), a file face is the shell's answer to font_face_need
+   (core_runtime/font_files.sats). A face file outside the accepted size window, missing or
+   unreadable is not loaded (false). *)
+fun font_face_need(path: string, primary: bool): Option_vt(Need(nk_file))
+fun font_use_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
+fun font_use_fallback_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
+fun font_use_symbol_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
+fun font_use_emoji_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
 (* Where a default primary face may come from, as the shell read it (ANTHRACITE_FONT,
    ANTHRACITE_PRIMARY_FONT): "" when the variable is not set. *)
 typedef FontDefaultSources = @{font=string, primary=string}
 (* The first face that loads: sources.font, sources.primary, the build's embedded default,
    any other embedded face. false when none loads (the shell then asks fontconfig). *)
-fun font_load_default(f: !Font, sources: FontDefaultSources): bool
+(* The build's default embedded face, then any other embedded face (the environment's faces
+   are the shell's: core_runtime/font_files.sats font_load_default). *)
+fun font_load_embedded_default(f: !Font): bool
 (* A fallback face (Arabic) is loaded: the shell asks fontconfig for one when not. *)
 fun font_has_fallback(f: !Font): bool
 fun font_has_ttf(f: !Font): Toggle

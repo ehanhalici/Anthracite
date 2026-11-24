@@ -13,6 +13,19 @@ staload "search/parallel/search_parallel.sats"
 staload "ui_workspace/visual/visual_wrap_parallel.sats"
 staload "ui_workspace/workers/worker_context.sats"
 staload "ui_workspace/workers/worker_jobs.sats"
+staload "core_runtime/text_engine_startup.sats"
+
+fun font_release(slot: Option_vt(Font)): void = case+ slot of | ~None_vt() => () | ~Some_vt(f) => font_free(f)
+(* The worker's Font for a job: kept when the job's sources are the same, else opened anew
+   from the main Font's face files, read under the thread's capability. *)
+fun job_font(w: !WorkerIngress | slot: Option_vt(Font),same: bool,job: !WrapJob): Option_vt(Font) =
+  if same then slot else let
+    val ()=font_release(slot)
+    var primary=buf_make(64) var fallback=buf_make(64)
+    val ()=wrap_job_faces(job,primary,fallback)
+    val f=workspace_worker_font(w | primary,fallback)
+    val ()=buf_free(primary) val ()=buf_free(fallback)
+  in f end
 
 implement wrap_job_submit(worker,job) = worker_job_submit(worker,WORKER_JOB_WRAP,JobWrap(job))
 implement wrap_result_take(worker) = let val+ ~ResultWrap(result)=worker_result_take(worker,WORKER_JOB_WRAP) in result end
@@ -20,7 +33,8 @@ implement search_job_submit(worker,job) = worker_job_submit(worker,WORKER_JOB_SE
 implement search_result_take(worker) = let val+ ~ResultSearch(result)=worker_result_take(worker,WORKER_JOB_SEARCH) in result end
 
 fun run_wrap(context: !WorkerContext,job: WrapJob): WrapResult = let val+ @WorkerContext(w | font,source,pattern,query,files)=context
-  val ()=font := wrap_job_font(font,source,job)
+  (* The font is kept while the job's sources are the ones it was opened from. *)
+  val ()=font := job_font(w | font,ieq(source,wrap_job_source(job)),job)
   val ()=source := wrap_job_source(job)
   val result=wrap_job_run(font,job)
   prval ()=fold@(context)

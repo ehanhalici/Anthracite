@@ -29,13 +29,11 @@ staload "search/ix_build.sats"
 staload "search/ix_match.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
-staload "core_runtime/text_engine_startup.sats"
 staload "search/parallel/search_parallel.sats"
 staload "core_runtime/workers.sats"
 
-implement search_case_map_path(path) = let
-  val location=workspace_text_location()
-  val ()=buffer_append_string(path,location.generated)
+implement search_case_map_path(generated,path) = let
+  val ()=buffer_append_string(path,generated)
 in buffer_append_string(path,"/search-case-map.bin") end
 (* hmeta holds n whole rows of SEARCH_RESULT_WORDS = 4 words (16 bytes) within its capacity c, so
    row r < n and its words are proven. The header of the file a row belongs to is the nearest row

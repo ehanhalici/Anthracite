@@ -1,5 +1,6 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
+#include "support/test_font_files.hats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/private/font_text_owner.sats"

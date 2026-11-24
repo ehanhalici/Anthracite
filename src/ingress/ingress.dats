@@ -286,3 +286,9 @@ implement ingress_worker_answer_all(w | xs) = let
   val a = ingress_answer_all(pf | xs)
   prval unit_v() = pf
 in a end
+
+implement ingress_worker_env_path(w | name, fallback) = let
+  prval pf = unit_v()
+  val v = ingress_env_path(pf | name, fallback)
+  prval unit_v() = pf
+in v end

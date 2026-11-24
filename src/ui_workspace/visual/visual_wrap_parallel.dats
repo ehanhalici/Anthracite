@@ -43,14 +43,6 @@ macdef WRAP_INITIAL_BYTES = 256
 (* ---- worker side ---- *)
 
 fun font_release(slot: Option_vt(Font)): void = case+ slot of | ~None_vt() => () | ~Some_vt(f) => font_free(f)
-(* Same face files as the main Font, then the shared Unicode assets. *)
-fun open_from(primary: !Buf,fallback: !Buf): Option_vt(Font) = let
-  val f=font_open()
-  val loaded=igt(buf_len(primary),0) andalso font_use_file(f,buf_cstr(primary))
-  val ()=if loaded andalso igt(buf_len(fallback),0) then (if font_use_fallback_file(f,buf_cstr(fallback)) then () else ()) else ()
-  val ready=loaded andalso workspace_worker_text_start(f)
-in if ready then Some_vt(f) else let val ()=font_free(f) in None_vt() end end
-
 (* Record i of the n the table holds (36 * n <= c): its nine words are proven. *)
 fun record_get{c,i,f:nat | 36*(i+1) <= c; f < 9}(records: !BufN(c),i: int(i),field: int(f)): int =
   bufn_get32(records,WRAP_JOB_LINE_WORDS*i+field)
@@ -97,11 +89,10 @@ fun failed_job(job: WrapJob): WrapResult = let val+ ~WrapJob(stamp,records,text,
 in WrapResult(stamp,buf_make(1),bufn_make(1),WrapParagraphsNil(),0,WRAP_STATUS_NO_FONT) end
 
 implement wrap_job_source(job) = let val+ WrapJob(stamp,records,text,count,primary,fallback)=job in stamp.source end
-fun job_reopen(job: !WrapJob): Option_vt(Font) = let val+ WrapJob(stamp,records,text,count,primary,fallback)=job
-in open_from(primary,fallback) end
-(* Keeps the font while the job's sources are the ones it was opened from. *)
-implement wrap_job_font(slot,source,job) =
-  if ieq(source,wrap_job_source(job)) then slot else let val ()=font_release(slot) in job_reopen(job) end
+implement wrap_job_faces(job,p,b) = let val+ WrapJob(stamp,records,text,count,primary,fallback)=job
+  val ()=buf_clear(p) val ()=buf_append_at(p,primary,0,buf_len(primary)) val ()=buf_terminate(p)
+  val ()=buf_clear(b) val ()=buf_append_at(b,fallback,0,buf_len(fallback)) val ()=buf_terminate(b)
+in () end
 implement wrap_job_run(slot,job) = case+ slot of
   | Some_vt(f) => shaped_job(f,job) | None_vt() => failed_job(job)
 

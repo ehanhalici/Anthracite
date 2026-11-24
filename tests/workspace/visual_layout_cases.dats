@@ -1,3 +1,4 @@
+staload "os/fs.sats"
 staload "os/fs_buf.sats"
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"

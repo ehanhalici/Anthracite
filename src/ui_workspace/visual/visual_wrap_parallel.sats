@@ -31,7 +31,9 @@ datavtype WrapResult = {n,c:nat | 16*n <= c} WrapResult of (WrapStamp,Buf,BufN(c
 (* Worker side (see ui_workspace/workers/worker_context.dats): a worker keeps
    its Font while jobs carry the same source id, and reopens it otherwise. *)
 fun wrap_job_source(job: !WrapJob): [s:nat] int(s)
-fun wrap_job_font(slot: Option_vt(Font),source: int,job: !WrapJob): Option_vt(Font)
+(* The face files of the main Font the job was shaped for (the worker shell opens the
+   worker's Font from them when the job's source changed). *)
+fun wrap_job_faces(job: !WrapJob, primary: &Buf >> _, fallback: &Buf >> _): void
 fun wrap_job_run{b:bool}(slot: !option_vt(Font,b),job: WrapJob): WrapResult
 
 

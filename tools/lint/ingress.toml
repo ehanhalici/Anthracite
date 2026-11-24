@@ -6,11 +6,6 @@
 [raw_face_importers]
 "src/data_ast/document/doc.dats" = ["src/os/fs.sats"]
 "src/data_ast/document/private/doc/page_down_select.hats" = ["src/os/fs_buf.sats"]
-"src/data_font/private/native_text_assets_internal.hats" = ["src/os/fs.sats"]
-"src/data_font/resources/font_faces.dats" = ["src/os/fs.sats"]
 "src/ui_workspace/embed/embedded_doc.dats" = ["src/os/fs.sats", "src/os/fs_buf.sats"]
 "src/ui_workspace/embed/embedded_doc.sats" = ["src/os/fs.sats"]
 "src/ui_workspace/render/ui_render.dats" = ["src/os/fs.sats", "src/os/vault_path.sats"]
-# Lint gap closed after Phase 4: .dats.in templates were not scanned. Not a new import;
-# text data and fallback font paths (worker and core search users) move in Phase 6.
-"src/core_runtime/text_engine_paths.dats.in" = ["src/os/fs.sats"]

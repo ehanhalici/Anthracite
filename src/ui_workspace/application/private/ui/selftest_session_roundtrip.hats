@@ -17,7 +17,7 @@ end
 fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
   val f = font_open()
   val _ = workspace_font_start(pf | f)
-  val loaded = font_load_default(f, @{font="", primary=""})
+  val loaded = font_load_default(pf | f, @{font="", primary=""})
   val () = font_set_px(f, 20)
   val lh = font_line_h(f)
   var d: Doc = doc_open()
@@ -345,7 +345,7 @@ end
 fun selftest_ui_containment(pf: !Ingress | r: !Rend): int = let
   val fnt = font_open()
   val _ = workspace_font_start(pf | fnt)
-  val loaded = font_load_default(fnt, @{font="", primary=""})
+  val loaded = font_load_default(pf | fnt, @{font="", primary=""})
   val ok12 = selftest_ui_containment_px(fnt, r, 12)
   val ok14 = selftest_ui_containment_px(fnt, r, 14)
   val ok18 = selftest_ui_containment_px(fnt, r, 18)

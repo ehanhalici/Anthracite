@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "support/test_errors.hats"
+#include "support/test_font_files.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"

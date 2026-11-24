@@ -1,3 +1,4 @@
+staload "os/fs.sats"
 #include "data_font/native/text/native_text_shape_internal.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"

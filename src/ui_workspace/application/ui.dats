@@ -109,6 +109,7 @@ staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/text_engine_startup.sats"
+staload "core_runtime/font_files.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "ui_workspace/state/editor_fsm.sats"
 

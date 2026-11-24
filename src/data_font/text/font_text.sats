@@ -1,3 +1,5 @@
+staload "effect/need.sats"
+staload "data_font/native/text/native_text_assets.sats"
 staload "mem.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text_types.sats"
@@ -7,10 +9,12 @@ staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_render/render.sats"
 (* Initialization shell only. On success the session allocates its own unique
    primary/fallback face IDs from the global registry (FontNativeRun contract). *)
-fun font_text_enable(f: !Font,location: NativeAssetLocation): FontTextEnable
+(* The text engine from the asset files the shell read (native_text_assets_needs): an engine
+   already on keeps its assets (the answers are dropped). *)
+fun font_text_enable(f: !Font,location: NativeAssetLocation,files: Answers(nk_file,NATIVE_ASSET_FILES)): FontTextEnable
 (* The same, tracing every metric cache miss (event=metric_miss) when trace is true: the shell
    reads the switch ANTHRACITE_TRACE_METRIC_MISSES once and hands it here. *)
-fun font_text_enable_traced(f: !Font,location: NativeAssetLocation,trace: bool): FontTextEnable
+fun font_text_enable_traced(f: !Font,location: NativeAssetLocation,files: Answers(nk_file,NATIVE_ASSET_FILES),trace: bool): FontTextEnable
 fun font_text_active(f: !Font): bool
 fun font_text_width(f: !Font,b: !Buf,length: int): FontTextResult
 (* Serialized paragraph base direction: value is 0 (LTR) or 1 (RTL). *)

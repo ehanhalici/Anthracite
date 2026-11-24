@@ -90,7 +90,7 @@ fun search_parallel_with{b:bool}(pf: !Ingress | slot: !option_vt(LiteralPattern,
   | Some_vt(pattern) => app_search_parallel_step(pf | files,paths,query,map,tabs,pattern,hits,meta,jumps,rows)
 (* One frame of a parallel vault search: merge what workers finished. *)
 fun search_parallel_frame(pf: !Ingress | s: &App_record >> _): void = let
-  var map=buf_make(0) val ()=search_case_map_path(map)
+  var map=buf_make(0) val ()=search_case_map_path((workspace_text_location(pf | )).generated,map)
   val step=search_parallel_with(pf | s.search_pattern,s.ixf,s.ixp,s.query,map,s.tabs,s.hits,s.hmeta,s.hjump,s.hn)
   val ()=buf_free(map)
   val ()=s.search_cursor := iadd(s.search_cursor,step.files)

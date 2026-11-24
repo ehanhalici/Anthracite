@@ -20,7 +20,7 @@ set(NATIVE_TEXT_KERNEL_C_SOURCES
   ${SUBSTITUTION_GRAPH_C_SOURCES} ${OT_C_SOURCES} ${OT_LAYOUT_C_SOURCES} ${OT_CONTEXT_C_SOURCES} ${OT_COV_CACHE_C_SOURCES}
   ${NORMALIZATION_C_SOURCES} ${SCRIPT_C_SOURCES} ${SCRIPT_ITEMS_C_SOURCES} ${BIDI_C_SOURCES} ${LINE_ENGINE_C_SOURCES} ${UTF8_C_SOURCES})
 foreach(MODULE sfnt glyph_pass_selection glyph_neighbor glyph_neighbor_checks glyph_neighbor_search
-    unicode_sort unicode_db unicode_property grapheme mem fs_buf text_source text_fields
+    unicode_sort unicode_db unicode_property grapheme mem fs_buf text_source text_fields need
     font_run_measure font_run_geometry)
   list(APPEND NATIVE_TEXT_KERNEL_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
 endforeach()

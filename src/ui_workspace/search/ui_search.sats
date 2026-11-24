@@ -27,5 +27,6 @@ fun search_flash_wait(now: lint,deadline: lint): [r:int | r >= ~1] int(r)
 fun find_hit_file(hmeta: &Buf >> _, hits: !Buf, row: int, dst: &Buf >> _): bool
 (* The drawn width in pixels; 0 when n <= 0 draws nothing. *)
 fun hit_text(hits: !Buf, off: int, n: int, f: !Font, r: !Rend, x: int, y: int, c: uint): [w:nat] int(w)
-(* Path of the generated case map literal patterns are compiled with. *)
-fun search_case_map_path(dst: &Buf >> _): void
+(* Path of the generated case map literal patterns are compiled with, in the text data
+   directory generated (core_runtime text_engine_startup workspace_text_location). *)
+fun search_case_map_path(generated: string, dst: &Buf >> _): void

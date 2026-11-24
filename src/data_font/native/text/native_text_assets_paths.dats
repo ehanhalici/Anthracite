@@ -40,3 +40,25 @@ implement native_asset_path(location,kind) = let val path=file(kind)
   val root_size=airlock_int(c_strlen(root)) and size=airlock_int(c_strlen(path.name))
 in if root_size >= 0 then (if size >= 0 then joined(root,path.name,root_size,size) else rejected()) else rejected() end
 implement native_asset_error(kind) = @{asset=kind,reason=AssetData(),detail=0}
+
+fun kind_code(kind: NativeAssetKind): int = case+ kind of
+  | AssetGrapheme() => 0 | AssetCategory() => 1 | AssetIgnorable() => 2 | AssetJoining() => 3
+  | AssetNormalization() => 4 | AssetModifierMarks() => 5 | AssetScripts() => 6 | AssetExtensions() => 7
+  | AssetBidi() => 8 | AssetBrackets() => 9 | AssetMirrors() => 10 | AssetWords() => 11
+  | AssetLines() => 12 | AssetEastAsian() => 13
+
+fun files_rebuild{a,r:nat} .<a>. (acc: AssetFilesOf(a),rest: AssetFilesOf(r)): AssetFilesOf(a+r) = case+ acc of
+  | ~AssetFilesNil() => rest
+  | ~AssetFilesCons(k,v,more) => files_rebuild(more,AssetFilesCons(k,v,rest))
+
+(* The file of kind, removed from the list; a kind already taken (or never read) is a missing file. *)
+fun files_take{n,a:nat} .<n>. (xs: AssetFilesOf(n),acc: AssetFilesOf(a),code: int): @(TextFileResult, AssetFiles) = case+ xs of
+  | ~AssetFilesNil() => @(TextFileError(~1), files_rebuild(acc,AssetFilesNil()))
+  | ~AssetFilesCons(k,v,rest) =>
+    if ieq(kind_code(k),code) then @(v, files_rebuild(acc,rest))
+    else files_take(rest,AssetFilesCons(k,v,acc),code)
+
+implement asset_take(files,kind) = let
+  val @(r,rest)=files_take(files,AssetFilesNil(),kind_code(kind))
+  val ()=files := rest
+in r end

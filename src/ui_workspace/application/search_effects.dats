@@ -18,6 +18,8 @@ staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
 staload "search/parallel/search_parallel.sats"
 staload "core_runtime/workers.sats"
+staload "data_font/native/text/native_text_assets_types.sats"
+staload "core_runtime/text_engine_startup.sats"
 staload "ui_workspace/application/search_effects.sats"
 
 implement app_literal_pattern(pf | query, map_path) =
@@ -26,7 +28,7 @@ implement app_literal_pattern(pf | query, map_path) =
   | ~Some_vt(n) => literal_pattern_from(query, ingress_answer(pf | n))
 
 implement app_literal_pattern_default(pf | query) = let
-  var path = buf_make(0) val () = search_case_map_path(path)
+  var path = buf_make(0) val () = search_case_map_path((workspace_text_location(pf | )).generated,path)
   val r = app_literal_pattern(pf | query, buffer_c_string(path)) val () = buf_free(path)
 in r end
 
@@ -108,7 +110,7 @@ fun settle{n:nat} .<n>. (pf: !Ingress | left: int(n)): void =
 fun refresh_all{nf:nat}(pf: !Ingress | files: !IxFilesOf(nf),paths: !Buf,query: !Buf,tabs: !Tabs,pattern: !LiteralPattern,
   hits: &Buf >> _,meta: &Buf >> _,jumps: &Buf >> _,rows: &int >> _): void =
   if search_parallel_available() then let
-    var map=buf_make(0) val ()=search_case_map_path(map)
+    var map=buf_make(0) val ()=search_case_map_path((workspace_text_location(pf | )).generated,map)
     val ()=search_parallel_begin(files)
     val ()=refresh_parallel(pf | SEARCH_PARALLEL_POLL_LIMIT,files,paths,query,map,tabs,pattern,hits,meta,jumps,rows)
     (* A run cut short by the row limit still has chunks on workers: wait for

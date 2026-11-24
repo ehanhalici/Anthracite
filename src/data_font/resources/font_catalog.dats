@@ -80,19 +80,16 @@ end
 
 fun load_embedded_from {n:nat} .<n>. (rem: int(n), f: !Font, index: int): bool =
   if rem = 0 then false
-  else if font_use_file(f, embedded_font_ref(index)) then true
+  else if font_use_face(f, embedded_font_ref(index), None_vt()) then true
   else load_embedded_from(rem - 1, f, iadd(index, 1))
 
 (* The build-time default face first, then any other embedded face. *)
 fun load_embedded_default(f: !Font): bool =
-  font_use_file(f, embedded_font_default_ref())
+  font_use_face(f, embedded_font_default_ref(), None_vt())
   orelse load_embedded_from(embedded_font_count(), f, 0)
 
-(* The environment's faces (read by the shell), then the embedded ones. fontconfig's system
-   face, the last resort, is asked by the shell when this is false. *)
-implement load_default(f, sources) =
-  if igt(c_strlen(sources.font), 0) andalso font_use_file(f, sources.font) then true
-  else if igt(c_strlen(sources.primary), 0) andalso font_use_file(f, sources.primary) then true
-  else load_embedded_default(f)
+(* The embedded faces; the environment's faces come first and fontconfig's system face last,
+   both asked by the shell. *)
+implement load_default(f) = load_embedded_default(f)
 
-implement font_load_default(f, sources) = load_default(f, sources)
+implement font_load_embedded_default(f) = load_default(f)
