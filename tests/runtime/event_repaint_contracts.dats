@@ -3,17 +3,17 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "airlock.sats"
-staload "core_platform/x11.sats"
+staload "core_platform/input.sats"
 staload "core_runtime/event_repaint.sats"
 
 macdef EVENT_VARIANTS = 11
 
-fun event_at(i: int): Ev =
-  if ieq(i,0) then EvNone() else if ieq(i,1) then EvClose()
-  else if ieq(i,2) then EvResize() else if ieq(i,3) then EvExpose()
-  else if ieq(i,4) then EvKey() else if ieq(i,5) then EvDown()
-  else if ieq(i,6) then EvUp() else if ieq(i,7) then EvMotion()
-  else if ieq(i,8) then EvWheel() else if ieq(i,9) then EvSelReq() else EvSelNotify()
+fun event_at(i: int): EvKind =
+  if ieq(i,0) then KindNone() else if ieq(i,1) then KindClose()
+  else if ieq(i,2) then KindResize() else if ieq(i,3) then KindExpose()
+  else if ieq(i,4) then KindKey() else if ieq(i,5) then KindDown()
+  else if ieq(i,6) then KindUp() else if ieq(i,7) then KindMotion()
+  else if ieq(i,8) then KindWheel() else if ieq(i,9) then KindSelReq() else KindSelNotify()
 
 fun needed(r: Repaint): bool = case+ r of
   | RepaintClean() => false | RepaintNeeded() => true

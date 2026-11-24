@@ -101,8 +101,8 @@ fun apply_tab_cmd(ts: Tabs, cmd: Cmd, idx: int, kept: &ClosedDocs >> _): Tabs =
 fun hit_open_if(s: &App_record >> _, ts: Tabs, hn: int, qf: Toggle, qr: EditResult): Tabs =
   if is_on(qf) andalso is_edit_submit(qr) andalso igt(hn, 0) then open_hit(s, ts, 0, On) else ts
 
-fun handle_vault_select_key(pf: !Ingress | s: &App_record >> _, ev: &event): void = let
-  val vr = edit_line(s.promptb, ev, s.scratch)
+fun handle_vault_select_key{n:nat}(pf: !Ingress | s: &App_record >> _, k: !KeyPress, text: !BufN(n)): void = let
+  val vr = edit_line(s.promptb, k, text)
 in
   if is_edit_submit(vr) andalso igt(buf_len(s.promptb), 0) then let
     val target = buffer_c_string(s.promptb)
@@ -255,10 +255,10 @@ in
   if ine(next, s.doc_fontpx) then (s.doc_fontpx := next; save_app_session(s)) else ()
 end
 
-fun handle_sidebar_shortcut_cmd(s: &App_record >> _, cmd: Cmd, ev: &event): void =
+fun handle_sidebar_shortcut_cmd(s: &App_record >> _, cmd: Cmd, k: !KeyPress): void =
   if is_cmd(cmd, CMD_OPEN_DOC_SEARCH) then open_search_panel(s, 1)
   else if is_cmd(cmd, CMD_OPEN_SEARCH) then let
-    val kc = key_char(ev)
+    val kc = key_press_char(k)
     val is_doc = ieq(kc, 102) orelse ieq(kc, 70)
   in
     open_search_panel(s, if is_doc then 1 else 0)

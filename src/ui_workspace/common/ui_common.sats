@@ -35,9 +35,6 @@ fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf): void
 fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf): void
 fun has_dot_char(b: !Buf, i: int): bool
 fun texture_is_valid(t: uint): bool
-(* The kept byte count of the first n bytes; a rejected input (negative n, n beyond the capacity,
-   an escape byte) is logged and gives 0. *)
-fun filter_text(b: &Buf >> _, n: int): [w:nat] int(w)
 fun scan_skip(name: !Buf): bool
 typedef TreeRow = @{depth= int, dir= DirMark, text_off= int, text_len= int}
 typedef PathRow = @{path_off= int, path_len= int, name_off= int, name_len= int}

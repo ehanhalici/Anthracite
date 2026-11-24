@@ -7,7 +7,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/fs.sats"
-staload "core_platform/x11.sats"
+staload "core_platform/input.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"
 staload "core_render/gl.sats"
@@ -16,23 +16,6 @@ staload "data_font/text/font_text_draw.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/commands/ui_menu.sats"
-
-implement key_is(ev, k) = ieq(x_key_is(ev, key_id(k)), 1)
-implement ctrl_on(ev) = anth_iand(ev_mods(ev), mod_ctrl()) <> 0
-implement shift_on(ev) = anth_iand(ev_mods(ev), mod_shift()) <> 0
-implement alt_on(ev) = anth_iand(ev_mods(ev), mod_alt()) <> 0
-(* The C side returns 'a'..'z', '0'..'9' or 0; any other value is rejected visibly and reads as no key. *)
-implement key_char(ev) = let
-  val c = airlock_int(ev_key_char(ev))
-in
-  if c >= 0 then (
-    if c <= 122 then c else let
-      val () = println! ("event=key_char status=rejected reason=out_of_range value=", c)
-    in 0 end
-  ) else let
-    val () = println! ("event=key_char status=rejected reason=negative value=", c)
-  in 0 end
-end
 
 implement text_row(t) = case+ t of
   | TextCut() => 0
@@ -50,9 +33,6 @@ implement tree_row(t) = case+ t of
   | TreeNewFolder() => 1
   | TreeRename() => 2
   | TreeDelete() => 3
-
-fun ev_text_buf(ev: &event, dst: !Buf, n: int): int =
-  ev_text(ev, buf_ptr(dst), n)
 
 staload "ui_workspace/widgets/ui_widgets.sats"
 
@@ -577,35 +557,21 @@ fun push_typed_run {m:nat}{n,j:nat | n <= m; j <= n} .<n-j>. (
     push_typed_run(b, scratch, n, j + 1)
   end
 
-fun push_typed_in {m:nat} (b: &Buf >> Buf, scratch: !BufN(m), n0: int): void = let
-  val n = airlock_int(n0)
-  val cap = bufn_capacity(scratch)
-in
-  if n > 0 then (if n <= cap then push_typed_run(b, scratch, n, 0) else ()) else ()
-end
-
-fun push_typed(b: &Buf >> Buf, scratch: &Buf >> _, n: int): void = let
-  val () = buf_index_var(scratch)
-  val () = push_typed_in(b, scratch, n)
-in buf_unindex_var(scratch) end
-
-fun edit_insert_typed(b: &Buf >> Buf, ev: &event, scratch: &Buf >> Buf): int = let
+(* The typed bytes: their length is at most the capacity, so every read is proven. *)
+fun edit_insert_typed{m:nat}(b: &Buf >> Buf, text: !BufN(m)): int = let
   val before = buf_len(b)
-  val cap = buf_cap(scratch)
-  val raw_n = ev_text_buf(ev, scratch, cap)
-  val n = filter_text(scratch, raw_n)
-  val () = push_typed(b, scratch, n)
+  val () = push_typed_run(b, text, bufn_len(text), 0)
 in
   isub(buf_len(b), before)
 end
 
-implement edit_line(b, ev, scratch) =
-  if ctrl_on(ev) then EditNone
-  else if key_is(ev, KeyBackspace) then edit_backspace(b)
-  else if key_is(ev, KeyReturn) then EditSubmit
-  else if key_is(ev, KeyEscape) then EditCancel
+implement edit_line(b, k, text) =
+  if key_press_ctrl(k) then EditNone
+  else if key_press_is(k, KeyBackspace) then edit_backspace(b)
+  else if key_press_is(k, KeyReturn) then EditSubmit
+  else if key_press_is(k, KeyEscape) then EditCancel
   else let
-    val added = edit_insert_typed(b, ev, scratch)
+    val added = edit_insert_typed(b, text)
   in
     if igt(added, 0) then EditChanged else EditNone
   end

@@ -1,13 +1,5 @@
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
-fun plat_read_buf{c:nat}(p: !Plat, ev: &event, dst: !Buf, cap: int(c)): [n:nat | n <= c] int(n) =
-  plat_read(p, ev, buf_ptr(dst), cap)
-
-fun plat_reply_buf(p: !Plat, ev: &event, data: !Buf, n: int): void =
-  plat_reply(p, ev, buf_ptr(data), n)
-
-fun ev_text_buf(ev: &event, dst: !Buf, n: int): int =
-  ev_text(ev, buf_ptr(dst), n)
 
 typedef SearchDocumentStamp = @{document=ptr,generation=int}
 datatype SettingsTab = SetVault | SetAppearance | SetShortcuts
@@ -56,7 +48,7 @@ extern fun search_job_clear(s: &App_record >> _): void
 datatype DownZone = DownMenu | DownResize | DownTopbar | DownSidebar | DownEditor
 
 typedef DownHit = @{
-  x= int, y= int, sidew= int, button= Btn,
+  x= int, y= int, sidew= int, button= Btn, mods= Mods,
   zone= DownZone, inside= Toggle, item= int
 }
 

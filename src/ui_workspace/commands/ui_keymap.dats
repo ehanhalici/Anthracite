@@ -7,7 +7,7 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "os/fs.sats"
-staload "core_platform/x11.sats"
+staload "core_platform/input.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
@@ -119,27 +119,14 @@ implement keymap_unbind(km, m1, k1, m2, k2) = let
   val () = km_unbind_in(km, m1, k1, m2, k2)
 in buf_unindex_var(km) end
 
-implement keymap_event_mods(ev) = let
-  val c = ctrl_on(ev)
-  val a = alt_on(ev)
-  val s = shift_on(ev)
+implement keymap_event_mods(m) = let
+  val c = m.ctrl
+  val a = m.alt
+  val s = m.shift
 in
   (* the eight KEYMOD_CTRL (1) / KEYMOD_ALT (2) / KEYMOD_SHIFT (4) combinations *)
   if c then (if a then (if s then 7 else 3) else (if s then 5 else 1))
   else (if a then (if s then 6 else 2) else (if s then 4 else 0))
-end
-
-(* The C side returns printable ASCII, a KEYCODE_* value or 0; any other value is rejected visibly and reads as no key. *)
-implement keymap_event_key(ev) = let
-  val k = airlock_int(ev_keysym(ev))
-in
-  if k >= 0 then (
-    if k <= 283 then k else let
-      val () = println! ("event=keymap_event_key status=rejected reason=out_of_range value=", k)
-    in 0 end
-  ) else let
-    val () = println! ("event=keymap_event_key status=rejected reason=negative value=", k)
-  in 0 end
 end
 
 fun km_lookup_cmd{c:nat}(km: !BufN(c), m1: int, k1: int, m2: int, k2: int): Cmd = let
@@ -194,9 +181,9 @@ in cmd end
 
 fun km_wheel_in{c:nat}(km: !BufN(c), mods: int, key: int): Cmd = km_lookup_cmd(km, mods, key, 0, 0)
 
-implement keymap_resolve_wheel(km, ev) = let
-  val mods = keymap_event_mods(ev)
-  val key = if is_btn(button_of(ev_button(ev)), BtnWheelUp) then KEYCODE_WHEEL_UP else KEYCODE_WHEEL_DOWN
+implement keymap_resolve_wheel(km, w) = let
+  val mods = keymap_event_mods(w.mods)
+  val key = if is_btn(w.btn, BtnWheelUp) then KEYCODE_WHEEL_UP else KEYCODE_WHEEL_DOWN
   val () = buf_index_var(km)
   val cmd = km_wheel_in(km, mods, key)
   val () = buf_unindex_var(km)

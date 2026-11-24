@@ -8,7 +8,7 @@ staload "mem.sats"
 staload "ingress/ingress.sats"
 staload "flag.sats"
 staload "core_platform/platform.sats"
-staload "core_platform/x11.sats"
+staload "core_platform/input.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "ui_workspace/application/ui.sats"
@@ -19,22 +19,44 @@ staload "core_runtime/frame_trace.sats"
 staload "core_runtime/performance.sats"
 staload "os/fs.sats"
 
-fun damage(a: !App, k: Ev, ev: &event): Repaint =
-  if is_ev(k, EvMotion) then
+fun damage(a: !App, ev: !Event): Repaint = let
+  val k = ingress_event_kind(ev)
+in
+  if is_kind_ev(k, KindMotion) then
     if app_motion_changes(a, ev) then RepaintNeeded() else RepaintClean()
   else event_repaint(k)
+end
 
-fun dispatch(pf: !Ingress | p: !Plat,a: !App,f: !Font,r: !Rend,ev: &event): Repaint = let
+(* The window effects of an event: the input method on a key, the stop on a close
+   or a termination signal, the new size on a resize (ingress proved it positive). *)
+fun plat_effects(p: !Plat, ev: !Event): void = case+ ev of
+  | EvKey(_) => plat_ensure_im(p)
+  | EvText(_, _) => plat_ensure_im(p)
+  | EvClose() => plat_stop(p)
+  | EvSignalExit() => plat_stop(p)
+  | EvResize(w, h) => plat_set_wh(p, w, h)
+  | EvNone() => () | EvExpose() => () | EvButton(_, _) => () | EvMotion(_) => ()
+  | EvWheel(_) => () | EvSelRequest(_) => () | EvPaste(_) => () | EvSelLost() => ()
+  | EvRejected(_) => ()
+
+fun is_rejected(ev: !Event): bool = case+ ev of
+  | EvRejected(_) => true
+  | EvNone() => false | EvClose() => false | EvExpose() => false | EvResize(_, _) => false
+  | EvKey(_) => false | EvText(_, _) => false | EvButton(_, _) => false | EvMotion(_) => false
+  | EvWheel(_) => false | EvSelRequest(_) => false | EvPaste(_) => false | EvSelLost() => false
+  | EvSignalExit() => false
+
+(* A rejected event was logged by ingress when it was read; the loop drops it. *)
+fun dispatch(pf: !Ingress | p: !Plat,a: !App,f: !Font,r: !Rend,ev: Event): Repaint = let
   var w: int = 0
   var h: int = 0
   val ()=platform_dimensions(p,w,h)
-  val k=event_of(ev_kind(ev))
-  val changed=damage(a,k,ev)
-  val ()=if is_ev(k,EvKey) then plat_ensure_im(p) else ()
-  val ()=if is_ev(k,EvClose) then plat_stop(p) else ()
-  val ()=if is_ev(k,EvResize) then plat_set_wh(p,ev_w(ev),ev_h(ev)) else ()
-  val ()=app_event(pf | a,p,f,r,ev,w,h)
-in changed end
+  val changed=damage(a,ev)
+  val ()=plat_effects(p,ev)
+in
+  if is_rejected(ev) then let val () = ingress_event_free(ev) in changed end
+  else let val ()=app_event(pf | a,p,f,r,ev,w,h) in changed end
+end
 
 fun drain_batch {batch:nat} .<batch>. (pf: !Ingress | 
   batch_left: int(batch), p: !Plat, a: !App, f: !Font, r: !Rend, dirty: Repaint
@@ -45,9 +67,7 @@ fun drain_batch {batch:nat} .<batch>. (pf: !Ingress |
   in
     if not(event_batch_has_budget(batch_left, pending)) then dirty
     else let
-      var ev: event
-      val () = plat_next(p, ev)
-      val changed = dispatch(pf | p, a, f, r, ev)
+      val changed = dispatch(pf | p, a, f, r, ingress_next_event(pf | p))
     in
       if is_off(plat_running(p)) then dirty
       else drain_batch(pf | batch_left - 1, p, a, f, r, repaint_merge(dirty, changed))

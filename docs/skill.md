@@ -138,6 +138,10 @@ derlemede silinir) ister. Yetkiyi yalnızca kabuk tutar (`src/main.dats` açar;
 İspatlı çekirdek yetkiyi göremez (M006): dış girdiyi ancak ingress'in kanıtlı tipe
 çevirdiği değer ya da görünür bir `Rejected` olarak alır. Geçersiz girdi
 `event=ingress ... status=rejected fallback=<ad>` logu yazar; yedek davranışın adı vardır.
+X11 olayı `ingress_next_event` içinde bir kez çözülür (`Event`: EvKey/EvText/EvButton/
+EvMotion/EvWheel/EvResize/EvPaste/...; aralık dışı alan `EvRejected`, döngü atar); UI
+ham olayı görmez, yalnız `core_platform/input.sats` tiplerini (KeyPress, Pointer, Spot,
+Mods, Btn) okur.
 Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_path.sats`,
 `core_platform/x11.sats`) içe alan ve henüz taşınmamış dosyalar
 `tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür.

@@ -1,6 +1,6 @@
 staload "mem.sats"
 staload "flag.sats"
-staload "core_platform/x11.sats"
+staload "core_platform/input.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 
 macdef KEYMOD_CTRL = 1
@@ -40,15 +40,13 @@ fun keymap_bind(km: &Buf >> _, mod1: int, key1: int, mod2: int, key2: int, cmd: 
 fun keymap_unbind(km: &Buf >> _, mod1: int, key1: int, mod2: int, key2: int): void
 fun keymap_load_defaults(km: &Buf >> _): void
 
-(* The KEYMOD_* bits held by the event, 0 to 7. *)
-fun keymap_event_mods(ev: &event): [r:nat | r <= 7] int(r)
-(* The event key as a printable ASCII code, a KEYCODE_* value up to F12 (283), or 0 for no key. *)
-fun keymap_event_key(ev: &event): [r:nat | r <= 283] int(r)
+(* The KEYMOD_* bits of the held modifiers, 0 to 7. *)
+fun keymap_event_mods(m: Mods): [r:nat | r <= 7] int(r)
 fun keymap_resolve(
   km: &Buf >> _, chord_active: &Toggle >> _, chord_mods: &int >> _, chord_key: &int >> _,
   mods: int, key: int, act: Toggle
 ): Cmd
-fun keymap_resolve_wheel(km: &Buf >> _, ev: &event): Cmd
+fun keymap_resolve_wheel(km: &Buf >> _, w: Pointer): Cmd
 
 fun keymap_cmd_name(cmd: Cmd): string
 fun keymap_cmd_by_name(b: !Buf, st: int, en: int): Cmd

@@ -1,6 +1,7 @@
 %{#
 #include "core_platform/x11.cats"
 %}
+staload "core_platform/input.sats"
 
 abst@ype event = $extype"anth_event"
 
@@ -16,62 +17,10 @@ macdef EV_SEL_REQ = $extval(int, "ANTH_EV_SEL_REQ")
 macdef EV_SEL_NOTIFY = $extval(int, "ANTH_EV_SEL_NOTIFY")
 macdef EV_SEL_CLEAR = $extval(int, "ANTH_EV_SEL_CLEAR")
 
-datatype Ev =
-  | EvNone
-  | EvClose
-  | EvResize
-  | EvExpose
-  | EvKey
-  | EvDown
-  | EvUp
-  | EvMotion
-  | EvWheel
-  | EvSelReq
-  | EvSelNotify
-  | EvSelClear
-
-fun event_of(n: int): Ev
-fun is_ev(a: Ev, b: Ev): bool
+(* The kind code of the C event (anth_event.kind) as a value. *)
+fun event_of(n: int): EvKind
 
 fun ev_kind(ev: &event): int = "mac#anth_ev_kind"
-
-macdef KEY_LEFT = $extval(int, "ANTH_KEY_LEFT")
-macdef KEY_RIGHT = $extval(int, "ANTH_KEY_RIGHT")
-macdef KEY_UP = $extval(int, "ANTH_KEY_UP")
-macdef KEY_DOWN = $extval(int, "ANTH_KEY_DOWN")
-macdef KEY_BACKSPACE = $extval(int, "ANTH_KEY_BACKSPACE")
-
-macdef KEY_DELETE = $extval(int, "ANTH_KEY_DELETE")
-macdef KEY_HOME = $extval(int, "ANTH_KEY_HOME")
-macdef KEY_END = $extval(int, "ANTH_KEY_END")
-macdef KEY_RETURN = $extval(int, "ANTH_KEY_RETURN")
-macdef KEY_TAB = $extval(int, "ANTH_KEY_TAB")
-macdef KEY_ESCAPE = $extval(int, "ANTH_KEY_ESCAPE")
-macdef KEY_PAGE_UP = $extval(int, "ANTH_KEY_PAGE_UP")
-macdef KEY_PAGE_DOWN = $extval(int, "ANTH_KEY_PAGE_DOWN")
-
-datatype Key =
-  | KeyLeft
-  | KeyRight
-  | KeyUp
-  | KeyDown
-  | KeyBackspace
-  | KeyDelete
-  | KeyHome
-  | KeyEnd
-  | KeyReturn
-  | KeyTab
-  | KeyEscape
-  | KeyPageUp
-  | KeyPageDown
-
-(* The code of k in the C key enum: 0 (left) .. 12 (page down). *)
-fun key_id(k: Key): [c:nat | c <= 12] int(c)
-
-datatype Btn = BtnLeft | BtnMiddle | BtnRight | BtnWheelUp | BtnOther
-
-fun button_of(n: int): Btn
-fun is_btn(a: Btn, b: Btn): bool
 
 fun x_err_install(): void = "mac#anth_xerr_install"
 fun x_open(name: ptr): ptr = "mac#XOpenDisplay"
@@ -119,7 +68,6 @@ fun ev_text(ev: &event, dst: ptr, n: int): int = "mac#anth_ev_text"
 fun ev_key_char(ev: &event): int = "mac#anth_ev_key_char"
 fun ev_keysym(ev: &event): int = "mac#anth_ev_keysym"
 
-fun x_key_is(ev: &event, id: int): int = "mac#anth_key_is"
 fun mod_ctrl(): int = "mac#anth_mod_ctrl"
 fun mod_shift(): int = "mac#anth_mod_shift"
 fun mod_alt(): int = "mac#anth_mod_alt"

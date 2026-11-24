@@ -10,7 +10,6 @@ staload "core_runtime/text_engine_startup.sats"
 staload "os/fs.sats"
 staload "os/selftest_fixture.sats"
 staload "core_platform/platform.sats"
-staload "core_platform/x11.sats"
 staload "core_render/render.sats"
 staload "core_render/gl.sats"
 staload "data_font/resources/font.sats"
@@ -113,14 +112,13 @@ fun draw_self_frame(p: !Plat, r: !Rend, f: !Font): void = let
 in
 end
 
-fun drain_self_events {n:nat} .<n>. (left: int(n), p: !Plat): void =
+fun drain_self_events {n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat): void =
   if left = 0 then ()
   else if plat_pending(p) = 0 then ()
   else let
-    var ev: event
-    val () = plat_next(p, ev)
+    val () = ingress_event_free(ingress_next_event(pf | p))
   in
-    drain_self_events(left - 1, p)
+    drain_self_events(pf | left - 1, p)
   end
 
 (* plat_wait: events ready (>= 0) or a failed poll (< 0); a failure is logged
@@ -129,22 +127,22 @@ fun self_wait_logged(p: !Plat, ms: int): void = let
   val ready = plat_wait(p, ms)
 in if ready < 0 then println!("event=plat_wait status=failed result=", ready) else () end
 
-fun wait_self_poll {n:nat} .<n>. (left: int(n), p: !Plat, started: lint): int = let
+fun wait_self_poll {n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat, started: lint): int = let
   val elapsed = anth_ms(started, mono_ns())
 in
   if left = 0 then elapsed
   else if ige(elapsed, SELFTEST_POLL_TIMEOUT_MS) then elapsed
   else let
-    val () = drain_self_events(64, p)
+    val () = drain_self_events(pf | 64, p)
     val rem = imax(1, isub(SELFTEST_POLL_TIMEOUT_MS, elapsed))
     val () = self_wait_logged(p, rem)
   in
-    wait_self_poll(left - 1, p, started)
+    wait_self_poll(pf | left - 1, p, started)
   end
 end
 
-fun self_poll_ms(p: !Plat): int =
-  wait_self_poll(16, p, mono_ns())
+fun self_poll_ms(pf: !Ingress | p: !Plat): int =
+  wait_self_poll(pf | 16, p, mono_ns())
 
 implement runtime_selftest_memory_check(before) = let
   val after = mem_live()
@@ -169,8 +167,8 @@ implement runtime_selftest(pf | p, r, started_at) = let
   val () = draw_self_frame(p, r, f)
   val elapsed = anth_ms(started_at, mono_ns())
   val core_ok = run_core_selftests(pf | r)
-  val clip_result = clipboard_selftest(p)
-  val waited = self_poll_ms(p)
+  val clip_result = clipboard_selftest(pf | p)
+  val waited = self_poll_ms(pf | p)
   val rss = rss_kb()
   val live = mem_live()
   val poll_ok = if waited >= SELFTEST_MIN_POLL_MS then 1 else 0

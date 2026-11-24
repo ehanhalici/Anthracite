@@ -13,6 +13,9 @@
 
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
+staload "core_platform/input.sats"
+staload "core_platform/x11.sats"
+staload "core_platform/platform.sats"
 
 (* Capability to touch the outside world. src/main.dats opens it exactly once (ATS023). *)
 absview Ingress
@@ -98,3 +101,56 @@ fun ingress_rename(pf: !Ingress | src: string, dst: string): bool
 fun ingress_unlink(pf: !Ingress | path: string): bool
 fun ingress_mkdir(pf: !Ingress | path: string): bool
 fun ingress_rmdir(pf: !Ingress | path: string): bool
+
+(* ---- X11 events (phase 2) -------------------------------------------------
+
+   ingress_next_event reads one event from the display and decodes it once, here:
+   the key id, its letter, the modifiers, the button, the point, the new window
+   size, the typed text (filtered) and a pasted selection reach the shell as these
+   typed values; nobody else reads the raw event. An event whose fields are out of
+   range (a zero size, an unknown button or key code) is EvRejected: ingress has
+   logged it once (ingress_reject, fallback=drop) and the loop drops it. *)
+
+(* A selection request from another client: answered once, with the clipboard bytes. *)
+datavtype SelRequest = SelRequestOf of (event)
+
+datavtype Event =
+  | EvNone of ()
+  | EvClose of ()
+  | EvExpose of ()
+  | EvResize of ([w:pos] int(w), [h:pos] int(h))
+  (* A key press that typed no text (or only its own control code). *)
+  | EvKey of (KeyPress)
+  (* A key press that typed text: its bytes after the text filter, at least one. *)
+  | {n:nat} EvText of (KeyPress, BufN(n))
+  | EvButton of (Press, Pointer)
+  | EvMotion of (Spot)
+  | EvWheel of (Pointer)
+  | EvSelRequest of (SelRequest)
+  (* The bytes of the requested selection (empty when the owner refused it). *)
+  | {n:nat} EvPaste of (BufN(n))
+  | EvSelLost of ()
+  | EvSignalExit of ()
+  | EvRejected of (IngressError)
+
+fun ingress_next_event(pf: !Ingress | p: !Plat): Event
+fun ingress_event_kind(ev: !Event): EvKind
+fun ingress_event_free(ev: Event): void
+(* Answers a selection request with the first n bytes of data. *)
+fun ingress_answer_request(pf: !Ingress | p: !Plat, req: SelRequest, data: !Buf, n: int): void
+
+(* The selection read of a paste holds at most this many bytes: the whole property
+   the X server hands over in one read (2^20 32-bit units), so a paste is never cut. *)
+#define INGRESS_PASTE_MAX_BYTES 4194305
+
+(* The decoders behind ingress_next_event, on the raw fields of one event (contract tests). *)
+fun ingress_mods_of(state: int): Mods
+fun ingress_resize_of(w: int, h: int): Event
+fun ingress_pointer_of(kind: EvKind, button: int, x: int, y: int, state: int): Event
+(* A key press: code from the keysym (anth_ev_keysym), ch its letter (anth_ev_key_char),
+   text the n raw bytes it typed (consumed). *)
+fun ingress_key_of(code: int, ch: int, state: int, text: Buf, n: int): Event
+(* Keeps tab, newline and printable bytes of the first n bytes of b, in place, and
+   returns their count. A text with an escape byte, or an n beyond the capacity or
+   negative, is rejected (logged) and yields 0. *)
+fun ingress_filter_text(b: &Buf >> _, n: int): [w:nat] int(w)

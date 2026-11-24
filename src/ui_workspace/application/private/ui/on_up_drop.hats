@@ -19,11 +19,11 @@ fun on_up_clamp_active(s: &App_record >> _): void = let
 in
 end
 
-fun on_up(pf: !Ingress | a: !App, f: !Font, r: !Rend, ev: &event, w: int): void =
+fun on_up(pf: !Ingress | a: !App, f: !Font, r: !Rend, b: Pointer, w: int): void =
   case+ a of
   | @APP(s) => let
-      val x = ev_x(ev)
-      val y = ev_y(ev)
+      val x = b.x
+      val y = b.y
       val () = on_up_drop(pf | s, f, r, w, x, y)
       val () = s.drag := DragNone
       val () = s.tree_drag_pending := Off
@@ -69,25 +69,25 @@ in
   tabs_free(ph)
 end
 
-fun wheel_editor(s: &App_record >> _, ev: &event, upward: bool): void = let
-  val wcmd = keymap_resolve_wheel(s.keymap, ev)
+fun wheel_editor(s: &App_record >> _, b: Pointer, upward: bool): void = let
+  val wcmd = keymap_resolve_wheel(s.keymap, b)
 in
   if is_cmd(wcmd, CMD_DOC_FONT_INCREASE) then apply_doc_font_delta(s, 2)
   else if is_cmd(wcmd, CMD_DOC_FONT_DECREASE) then apply_doc_font_delta(s, ~2)
   else scroll_document(s, if upward then ~48 else 48)
 end
 
-fun on_wheel(a: !App, ev: &event, h: int): void =
+fun on_wheel(a: !App, b: Pointer, h: int): void =
   case+ a of
   | @APP(s) => let
-      val upward = is_btn(button_of(ev_button(ev)), BtnWheelUp)
+      val upward = is_btn(b.btn, BtnWheelUp)
       val delta = if upward then ~32 else 32
-      val in_side = not(is_side_none(s.side)) andalso ilt(ev_x(ev), s.sidew) andalso ige(ev_y(ev), s.tb_h)
+      val in_side = not(is_side_none(s.side)) andalso ilt(b.x, s.sidew) andalso ige(b.y, s.tb_h)
       val () = if in_side andalso is_side_search(s.side) then scroll_search(s, if upward then ~3 else 3)
         else if in_side andalso is_side_files(s.side) then scroll_tree(s, if upward then ~3 else 3, h)
         (* clamp: scrolling the settings above the top stops at 0, and a window taller than the settings has no range *)
         else if in_side andalso is_side_config(s.side) then s.settings_scroll := imax(0, imin(sidebar_config_max_scroll(s, h), iadd(s.settings_scroll, delta)))
-        else if not(in_side) then wheel_editor(s, ev, upward)
+        else if not(in_side) then wheel_editor(s, b, upward)
         else ()
     in
       fold@(a)
@@ -106,34 +106,19 @@ fun sanitize_plain_paste_in{c,i,j,rem:nat | j <= i; i + rem <= c} .<rem>. (
     else sanitize_plain_paste_in(b, i + 1, j, rem - 1)
   end
 
-(* The read count never exceeds the scratch capacity (plat_read_buf fills at most
-   cap bytes); bufn_reserve states that as a static index (a no-op while it holds). *)
-fun sanitize_plain_paste_m(b: &Buf >> _, n: int): int = let
-  val [m:int] m = airlock_int(n)
-in
-  if m >= 0 then let
-    val () = buf_index_var(b)
-    val () = bufn_reserve(b, m)
-    val r = sanitize_plain_paste_in(b, 0, 0, m)
-    val () = buf_unindex_var(b)
-  in r end
-  else let
-    val () = println! ("event=paste_plain status=rejected reason=negative_read_count")
-  in 0 end
-end
+(* The pasted length is at most the capacity, so the compaction reads and writes are proven. *)
+fun sanitize_plain_paste_m{c:nat}(b: !BufN(c)): void = let
+  val n = bufn_len(b)
+  val r = sanitize_plain_paste_in(b, 0, 0, n)
+in bufn_set_len(b, r) end
 
-fun on_sel_paste(s: &App_record >> _, p: !Plat, ev: &event): void = let
-  val cap = buf_cap(s.scratch)
-  val raw_n = plat_read_buf(p, ev, s.scratch, cap)
-  val n =
-    if is_on(s.paste_plain) andalso igt(raw_n, 0) then
-      sanitize_plain_paste_m(s.scratch, raw_n)
-    else raw_n
+fun on_sel_paste{c:nat}(s: &App_record >> _, b: !BufN(c)): void = let
+  val () = if is_on(s.paste_plain) then sanitize_plain_paste_m(b) else ()
   val idx = pane_of(s.focus, s.active, s.righti)
   val ts = s.tabs
   val () = s.tabs := TNil()
   val ph = s.tabs
-  val ts2 = tabs_ins_buf(ts, idx, s.scratch, n)
+  val ts2 = tabs_ins_bytes(ts, idx, b)
   val () = tabs_sync_vfs(ts2, idx)
   val () = s.tabs := ts2
   val () = tabs_free(ph)
@@ -142,14 +127,22 @@ fun on_sel_paste(s: &App_record >> _, p: !Plat, ev: &event): void = let
 in
 end
 
-fun on_sel(a: !App, p: !Plat, ev: &event): void =
+(* Another client asks for our selection: the clipboard bytes answer it. *)
+fun on_sel_request(pf: !Ingress | a: !App, p: !Plat, req: SelRequest): void =
   case+ a of
   | @APP(s) => let
-      val k = event_of(ev_kind(ev))
-      val nclip = buf_len(s.clip)
-      val () = if is_ev(k, EvSelReq) then plat_reply_buf(p, ev, s.clip, nclip)
-        else if is_ev(k, EvSelNotify) andalso is_on(s.paste) then on_sel_paste(s, p, ev)
-        else ()
+      val n = buf_len(s.clip)
+      val () = ingress_answer_request(pf | p, req, s.clip, n)
+    in
+      fold@(a)
+    end
+
+(* The selection we asked for arrived: it is inserted only while a paste waits. *)
+fun on_sel_paste_bytes{c:nat}(a: !App, b: BufN(c)): void =
+  case+ a of
+  | @APP(s) => let
+      val () = if is_on(s.paste) then on_sel_paste(s, b) else ()
+      val () = bufn_free(b)
     in
       fold@(a)
     end
@@ -163,19 +156,45 @@ fun prepare_chrome(a: !App, f: !Font, r: !Rend): void =
       fold@(a)
     end
 
+(* A key press that typed nothing reaches the editors with an empty text. *)
+fun on_key_alone(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, k: KeyPress): void = let
+  val none = bufn_make(1)
+  val () = on_key(pf | a, p, f, r, k, none)
+  val () = bufn_free(none)
+in key_press_free(k) end
+
+fun on_key_text{n:nat}(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, k: KeyPress, text: BufN(n)): void = let
+  val () = on_key(pf | a, p, f, r, k, text)
+  val () = bufn_free(text)
+in key_press_free(k) end
+
+fun on_button(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, press: Press, b: Pointer, w: int, h: int): void =
+  case+ press of
+  | Pressed() => on_down(pf | a, p, f, r, b, w, h)
+  | Released() => on_up(pf | a, f, r, b, w)
+
+fun is_press(ev: !Event): bool = case+ ev of
+  | EvKey(_) => true | EvText(_, _) => true
+  | EvButton(press, _) => (case+ press of | Pressed() => true | Released() => false)
+  | EvNone() => false | EvClose() => false | EvExpose() => false | EvResize(_, _) => false
+  | EvMotion(_) => false | EvWheel(_) => false | EvSelRequest(_) => false | EvPaste(_) => false
+  | EvSelLost() => false | EvSignalExit() => false | EvRejected(_) => false
+
 implement app_event(pf | a, p, f, r, ev, w, h) = let
   val () = prepare_chrome(a, f, r)
-  val k = event_of(ev_kind(ev))
   (* a key or a click dismisses the notice line (a refused note) before it is handled *)
-  val () = if is_ev(k, EvKey) orelse is_ev(k, EvDown) then app_notice_clear(a) else ()
+  val () = if is_press(ev) then app_notice_clear(a) else ()
 in
-  if is_ev(k, EvKey) then on_key(pf | a, p, f,r, ev)
-  else if is_ev(k, EvDown) then on_down(pf | a, p, f, r, ev, w, h)
-  else if is_ev(k, EvUp) then on_up(pf | a, f, r, ev, w)
-  else if is_ev(k, EvMotion) then on_motion(a, f, r, ev, w)
-  else if is_ev(k, EvWheel) then on_wheel(a, ev, h)
-  else if is_ev(k, EvSelReq) orelse is_ev(k, EvSelNotify) then on_sel(a, p, ev)
-  else ()
+  case+ ev of
+  | ~EvKey(k) => on_key_alone(pf | a, p, f, r, k)
+  | ~EvText(k, text) => on_key_text(pf | a, p, f, r, k, text)
+  | ~EvButton(press, b) => on_button(pf | a, p, f, r, press, b, w, h)
+  | ~EvMotion(m) => on_motion(a, f, r, m, w)
+  | ~EvWheel(b) => on_wheel(a, b, h)
+  | ~EvSelRequest(req) => on_sel_request(pf | a, p, req)
+  | ~EvPaste(b) => on_sel_paste_bytes(a, b)
+  | ~EvNone() => () | ~EvClose() => () | ~EvExpose() => () | ~EvResize(_, _) => ()
+  | ~EvSelLost() => () | ~EvSignalExit() => () | ~EvRejected(_) => ()
 end
 (* The first KImage node from i, or ~1; each step visits one of the n nodes. *)
 fun find_img_run{n,t:nat}{i:nat | i <= n} .<n-i>. (doc: !DocOf(n, t), n: int(n), i: int(i)): int =

@@ -2,15 +2,15 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-staload "core_platform/x11.sats"
+staload "core_platform/input.sats"
 staload "core_runtime/event_repaint.sats"
 implement event_repaint(k) = case+ k of
-  | EvNone() => RepaintClean() | EvClose() => RepaintClean()
-  | EvSelReq() => RepaintClean() | EvSelClear() => RepaintClean()
-  | EvExpose() => RepaintNeeded() | EvResize() => RepaintNeeded()
-  | EvKey() => RepaintNeeded() | EvDown() => RepaintNeeded()
-  | EvUp() => RepaintNeeded() | EvMotion() => RepaintNeeded()
-  | EvWheel() => RepaintNeeded() | EvSelNotify() => RepaintNeeded()
+  | KindNone() => RepaintClean() | KindClose() => RepaintClean()
+  | KindSelReq() => RepaintClean() | KindSelClear() => RepaintClean()
+  | KindExpose() => RepaintNeeded() | KindResize() => RepaintNeeded()
+  | KindKey() => RepaintNeeded() | KindDown() => RepaintNeeded()
+  | KindUp() => RepaintNeeded() | KindMotion() => RepaintNeeded()
+  | KindWheel() => RepaintNeeded() | KindSelNotify() => RepaintNeeded()
 implement repaint_merge(a,b) = case+ a of
   | RepaintNeeded() => RepaintNeeded() | RepaintClean() => b
 implement event_batch_has_budget(batch_left, pending) =

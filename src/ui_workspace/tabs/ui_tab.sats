@@ -37,6 +37,8 @@ fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs
 fun tabs_cmd(ts: Tabs, idx: int, cmd: Cmd): Tabs
 fun tabs_ins(ts: Tabs, idx: int, p: ptr, n: int): Tabs
 fun tabs_ins_buf(ts: Tabs, idx: int, b: !Buf, n: int): Tabs
+(* Inserts the bytes of b (its length, proven within its capacity) at the caret of tab idx. *)
+fun tabs_ins_bytes{n:nat}(ts: Tabs, idx: int, b: !BufN(n)): Tabs
 fun tabs_scroll(ts: Tabs, idx: int, dv: int, lim: int): Tabs
 (* The scroll offset of tab idx in pixels; 0 when there is no such tab. Every scroll writer clamps at 0 except
    tabs_append, so a negative stored offset (a corrupt session file) is logged and read as 0. *)

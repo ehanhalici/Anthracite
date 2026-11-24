@@ -129,11 +129,11 @@ fun hover_focus_pane(s: &App_record >> _, x: int, y: int, w: int): void =
     if ige(x, sidew) andalso ige(y, 0) then s.focus := toggle_of(ige(x, mid)) else ()
   end else ()
 
-fun on_motion(a: !App, f: !Font, r: !Rend, ev: &event, w: int): void =
+fun on_motion(a: !App, f: !Font, r: !Rend, m: Spot, w: int): void =
   case+ a of
   | @APP(s) => let
-      val x = ev_x(ev)
-      val y = ev_y(ev)
+      val x = m.x
+      val y = m.y
       val () = s.last_w := w
       val () = s.hoverx := x
       val () = s.hovery := y
@@ -144,10 +144,10 @@ fun on_motion(a: !App, f: !Font, r: !Rend, ev: &event, w: int): void =
       fold@(a)
     end
 
-fun motion_changes(s: &App_record,ev: &event): bool = let
+fun motion_changes(s: &App_record, m: Spot): bool = let
   val sidew=if is_side_none(s.side) then 0 else s.sidew
   val mid = iadd(sidew, idiv(isub(imax(s.last_w, sidew), sidew), 2))
-  val nx = ev_x(ev); val ny = ev_y(ev)
+  val nx = m.x; val ny = m.y
   val old_editor=ige(s.hoverx,sidew) andalso ige(s.hovery,s.doc_top_y)
   val new_editor=ige(nx,sidew) andalso ige(ny,s.doc_top_y)
   val split_cross = is_on(s.split) andalso (ine(if ige(s.hoverx, mid) then 1 else 0, if ige(nx, mid) then 1 else 0))
@@ -164,8 +164,15 @@ in case+ s.drag of
   | DragEditorFontSlider() => true | DragDocFontSlider() => true
 end
 
-implement app_motion_changes(a,ev) = case+ a of
-  | @APP(s) => let val result=motion_changes(s,ev) prval ()=fold@(a) in result end
+fun app_spot_changes(a: !App, m: Spot): bool = case+ a of
+  | @APP(s) => let val result=motion_changes(s,m) prval ()=fold@(a) in result end
+
+implement app_motion_changes(a,ev) = case+ ev of
+  | EvMotion(m) => app_spot_changes(a, m)
+  | EvNone() => false | EvClose() => false | EvExpose() => false | EvResize(_, _) => false
+  | EvKey(_) => false | EvText(_, _) => false | EvButton(_, _) => false | EvWheel(_) => false
+  | EvSelRequest(_) => false | EvPaste(_) => false | EvSelLost() => false
+  | EvSignalExit() => false | EvRejected(_) => false
 
 fun on_up_move_to_right(s: &App_record >> _, ti: int): void = let
   val n = tabs_len(s.tabs)

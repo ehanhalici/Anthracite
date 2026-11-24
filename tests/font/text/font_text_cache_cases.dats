@@ -4,7 +4,7 @@ staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/private/font_text_owner.sats"
 staload "core_runtime/event_repaint.sats"
-staload "core_platform/x11.sats"
+staload "core_platform/input.sats"
 fun exhausted(): int = anth_die_int()
 fun links{n:nat} .<n>. (chain: !FontTextChain(n),acc: int): int = case+ chain of
   | FontTextEnd() => acc | FontTextLink(key,layout,px,tail) => links(tail,iadd(acc,1))

@@ -3,73 +3,25 @@
 #include "share/atspre_staload.hats"
 
 staload "flag.sats"
+staload "core_platform/input.sats"
 staload "core_platform/x11.sats"
 staload "core_platform/platform.sats"
 staload "airlock.sats"
 #include "foundation/checked_ix.hats"
 
 implement event_of(n) =
-  if n = EV_CLOSE then EvClose
-  else if n = EV_RESIZE then EvResize
-  else if n = EV_EXPOSE then EvExpose
-  else if n = EV_KEY then EvKey
-  else if n = EV_DOWN then EvDown
-  else if n = EV_UP then EvUp
-  else if n = EV_MOTION then EvMotion
-  else if n = EV_WHEEL then EvWheel
-  else if n = EV_SEL_REQ then EvSelReq
-  else if n = EV_SEL_NOTIFY then EvSelNotify
-  else if n = EV_SEL_CLEAR then EvSelClear
-  else EvNone
-
-fun ev_code(k: Ev): int = case+ k of
-  | EvNone() => 0
-  | EvClose() => 1
-  | EvResize() => 2
-  | EvExpose() => 3
-  | EvKey() => 4
-  | EvDown() => 5
-  | EvUp() => 6
-  | EvMotion() => 7
-  | EvWheel() => 8
-  | EvSelReq() => 9
-  | EvSelNotify() => 10
-  | EvSelClear() => 11
-
-implement is_ev(a, b) = ev_code(a) = ev_code(b)
-
-fn key_code(x: int): [c:nat | c <= 12] int(c) = checked_upto("key_id", x, 12)
-
-implement key_id(k) = case+ k of
-  | KeyLeft() => key_code(KEY_LEFT)
-  | KeyRight() => key_code(KEY_RIGHT)
-  | KeyUp() => key_code(KEY_UP)
-  | KeyDown() => key_code(KEY_DOWN)
-  | KeyBackspace() => key_code(KEY_BACKSPACE)
-  | KeyDelete() => key_code(KEY_DELETE)
-  | KeyHome() => key_code(KEY_HOME)
-  | KeyEnd() => key_code(KEY_END)
-  | KeyReturn() => key_code(KEY_RETURN)
-  | KeyTab() => key_code(KEY_TAB)
-  | KeyEscape() => key_code(KEY_ESCAPE)
-  | KeyPageUp() => key_code(KEY_PAGE_UP)
-  | KeyPageDown() => key_code(KEY_PAGE_DOWN)
-
-implement button_of(n) =
-  if n = 1 then BtnLeft
-  else if n = 2 then BtnMiddle
-  else if n = 3 then BtnRight
-  else if n = 4 then BtnWheelUp
-  else BtnOther
-
-fun btn_code(k: Btn): int = case+ k of
-  | BtnLeft() => 1
-  | BtnMiddle() => 2
-  | BtnRight() => 3
-  | BtnWheelUp() => 4
-  | BtnOther() => 0
-
-implement is_btn(a, b) = btn_code(a) = btn_code(b)
+  if n = EV_CLOSE then KindClose
+  else if n = EV_RESIZE then KindResize
+  else if n = EV_EXPOSE then KindExpose
+  else if n = EV_KEY then KindKey
+  else if n = EV_DOWN then KindDown
+  else if n = EV_UP then KindUp
+  else if n = EV_MOTION then KindMotion
+  else if n = EV_WHEEL then KindWheel
+  else if n = EV_SEL_REQ then KindSelReq
+  else if n = EV_SEL_NOTIFY then KindSelNotify
+  else if n = EV_SEL_CLEAR then KindSelClear
+  else KindNone
 
 datavtype Plat_ = PLAT of @{
   dpy= ptr
@@ -79,8 +31,8 @@ datavtype Plat_ = PLAT of @{
 , list= ptr
 , im= ptr
 , ic= ptr
-, w= int
-, h= int
+, w= [w:pos] int(w)
+, h= [h:pos] int(h)
 , fd= int
 , running= Toggle
 , wm= ulint
@@ -99,7 +51,7 @@ fun zuli(): ulint = x_ulint0()
 fun plat_dead(): Plat = PLAT(@{
   dpy= the_null_ptr, win= zuli(), ctx= the_null_ptr, vi= the_null_ptr
 , list= the_null_ptr, im= the_null_ptr, ic= the_null_ptr
-, w= 0, h= 0, fd= ~1, running= Off
+, w= PLAT_DEFAULT_W, h= PLAT_DEFAULT_H, fd= ~1, running= Off
 , wm= zuli(), clip= zuli(), prim= zuli(), utf8= zuli()
 , targets= zuli(), prop= zuli(), png= zuli()
 })
@@ -133,7 +85,7 @@ fun plat_finish(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr, wm: ulint): 
 in
   PLAT(@{
     dpy= dpy, win= win, ctx= ctx, vi= vi, list= list, im= im, ic= ic
-  , w= 1100, h= 720, fd= x_fd(dpy), running= On
+  , w= PLAT_DEFAULT_W, h= PLAT_DEFAULT_H, fd= x_fd(dpy), running= On
   , wm= wm, clip= clip, prim= prim, utf8= utf8
   , targets= targets, prop= prop, png= png
   })
@@ -141,7 +93,7 @@ end
 
 fun plat_open_window(dpy: ptr, root: ulint, fb: ptr, visual: ptr, vi: ptr, list: ptr, depth: int): Plat = let
   val cmap = x_create_colormap(dpy, root, visual, x_alloc_none())
-  val win = x_create_window(dpy, root, visual, depth, 80, 60, 1100, 720, cmap)
+  val win = x_create_window(dpy, root, visual, depth, 80, 60, PLAT_DEFAULT_W, PLAT_DEFAULT_H, cmap)
   val _ = x_store_name(dpy, win, "Anthracite")
   val wm = x_intern(dpy, "WM_DELETE_WINDOW", 0)
   val () = x_wm(dpy, win, wm)

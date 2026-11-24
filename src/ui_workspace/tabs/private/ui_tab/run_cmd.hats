@@ -15,6 +15,8 @@ in tabs_at<>(ts, idx) end
 
 implement tabs_ins_buf(ts, idx, b, n) = tabs_ins(ts, idx, buf_ptr(b), n)
 
+implement tabs_ins_bytes(ts, idx, b) = tabs_ins(ts, idx, bufn_ptr(b), bufn_len(b))
+
 implement tabs_scroll(ts, idx, dv, lim) = let
   (* clamp: scrolling above the top stops at 0; a limit below 0 (short pane) pins the view at 0 *)
   implement tab_at$work<>(doc, path, title, scroll) = scroll := imax(0, imin(lim, iadd(scroll, dv)))

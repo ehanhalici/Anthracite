@@ -19,6 +19,7 @@ staload "data_image/img_png.sats"
 staload "data_image/img_bmp.sats"
 staload "data_image/img_jpg.sats"
 staload "ui_workspace/common/ui_common.sats"
+staload "ingress/ingress.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/tabs/ui_tab_history.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
@@ -575,7 +576,7 @@ fun filter_case(first: int, second: int, n: int): Nat = let
   val () = buffer_push_byte(b, first)
   val () = buffer_push_byte(b, second)
   val () = buffer_push_byte(b, 98)
-  val w = filter_text(b, n)
+  val w = ingress_filter_text(b, n)
   val () = buf_free(b)
 in w end
 

@@ -170,8 +170,8 @@ in
   tabs_add(ts, d, p, t)
 end
 
-fun key_code_mapped(s: &App_record >> _, ev: &event, act: Toggle): Cmd =
-  keymap_resolve(s.keymap, s.chord_active, s.chord_mods, s.chord_key, keymap_event_mods(ev), keymap_event_key(ev), act)
+fun key_code_mapped(s: &App_record >> _, k: !KeyPress, act: Toggle): Cmd =
+  keymap_resolve(s.keymap, s.chord_active, s.chord_mods, s.chord_key, keymap_event_mods(key_press_mods(k)), key_press_key(k), act)
 
 fun is_modifying_cmd(cmd: Cmd): bool =
   is_cmd(cmd, CMD_BACKSPACE) orelse is_cmd(cmd, CMD_DELETE) orelse is_cmd(cmd, CMD_DELETE_SELECTION)
@@ -233,21 +233,16 @@ fun apply_key(ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratc
   else if not(is_cmd(cmd, CMD_NONE)) then apply_key_command(ts, idx, cmd)
   else ts
 
-fun key_dispatch(ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratch: &Buf >> _, p: !Plat, paste: &Toggle >> _, ev: &event): Tabs =
+(* Text input inserts the typed bytes (ingress filtered them), unless ctrl is held. *)
+fun key_dispatch{n:nat}(ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratch: &Buf >> _, p: !Plat, paste: &Toggle >> _, ctrl: bool, text: !BufN(n)): Tabs =
   if is_cmd(cmd, CMD_TEXT_INPUT) then
-    if ctrl_on(ev) then ts
-    else let
-      val cap = buf_cap(scratch)
-      val raw_n = ev_text_buf(ev, scratch, cap)
-      val n = filter_text(scratch, raw_n)
+    if ctrl then ts
+    else if igt(bufn_len(text), 0) then let
+      val ts2 = tabs_ins_bytes(ts, idx, text)
+      val () = tabs_sync_vfs(ts2, idx)
     in
-      if igt(n, 0) then let
-        val ts2 = tabs_ins_buf(ts, idx, scratch, n)
-        val () = tabs_sync_vfs(ts2, idx)
-      in
-        ts2
-      end else ts
-    end
+      ts2
+    end else ts
   else apply_key(ts, idx, cmd, vault, clip, scratch, p, paste)
 
 fun row_if(tree: !Buf, meta: &Buf >> _, sel: int, cur: &Buf >> _, go: Toggle): void =
