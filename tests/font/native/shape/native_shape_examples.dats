@@ -5,6 +5,12 @@ fun native_shape_run_t(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,plan: !Na
   val r = native_shape_run(b,info,cache,plan,data,text,context,scale)
   val () = buf_unindex_borrow(b)
 in r end
+fun native_shape_text_parse_t(b: !Buf,info: SfntInfo,plan: !NativeShapePlan,normalization: !NormalizationData,
+  mcm: !PropertyMap(9),source: !ScalarText): NativeShapeTextRead = let
+  val () = buf_index_borrow(b)
+  val r = native_shape_text_parse(b,info,plan,normalization,mcm,source)
+  val () = buf_unindex_borrow(b)
+in r end
 fun signed(value: int): int = if ige(value,WORD16_SIGN_BIT) then isub(value,WORD16_MODULUS) else value
 fun row(p: !GlyphPositioned(1),node: int,expected: !Buf,index: int): Nat = let
   val v=glyph_position_query(p,node) and at=imul(index,8)
@@ -32,7 +38,7 @@ in case+ native_shape_run_t(b,info,cache,plan,data,text,@{before=BoundaryNone(),
 implement native_test_example(face,cache,plan,data,normalization,mcm,source,words) = let
   val bytes=nominal_test_bytes(source) val text=nominal_test_decode(bytes)
   val+ SfntFace(b,info)=face
-  val errors = (case+ native_shape_text_parse(b,info,plan,normalization,mcm,text) of | ~NativeTextRejected(e) => 1
+  val errors = (case+ native_shape_text_parse_t(b,info,plan,normalization,mcm,text) of | ~NativeTextRejected(e) => 1
     | ~NativeTextAccepted(view) => let val result: Nat =shaped(face,cache,plan,data,view,words)
       val ()=native_shape_text_dispose(view) in result end): Nat
   val ()=scalar_dispose(text) and ()=buf_free(bytes)

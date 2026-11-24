@@ -4,7 +4,7 @@ staload "data_text/normalization/normalization_engine.sats"
 staload "data_text/arabic/marks/arabic_marks_types.sats"
 staload "data_text/arabic/marks/arabic_marks.sats"
 staload "data_font/native/shape/native_shape_text_work.sats"
-fun arabic(b: !Buf,info: SfntInfo,n: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,start: int,finish: int): NativeShapeTextRead =
+fun arabic{nb:nat}(b: !BufN(nb),info: SfntInfo,n: !NormalizationData,mcm: !PropertyMap(9),source: !ScalarText,start: int,finish: int): NativeShapeTextRead =
   case+ arabic_marks_apply_range(n,mcm,source,start,finish) of | ~ArabicMarksRejected(e) => NativeTextRejected(e)
   | ~ArabicMarksReady(text) => (case+ native_shape_text_compose(b,info,n,text) of
     | ~ArabicMarksRejected(e) => NativeTextRejected(e)

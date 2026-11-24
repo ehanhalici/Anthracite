@@ -18,10 +18,10 @@ fun native_shape_plan_take(b: !Buf,cache: !NativeShapeCache,request: OtShapeRequ
 fun native_shape_plan_keep(cache: !NativeShapeCache,plan: NativeShapePlan): void
 fun native_shape_plans_dispose(plans: NativePlanCache): void
 fun native_shape_plans_count(cache: !NativeShapeCache): [n:nat] int(n)
-fun native_shape_text_parse(b: !Buf,info: SfntInfo,plan: !NativeShapePlan,normalization: !NormalizationData,
+fun native_shape_text_parse{nb:nat}(b: !BufN(nb),info: SfntInfo,plan: !NativeShapePlan,normalization: !NormalizationData,
   mcm: !PropertyMap(9),source: !ScalarText): NativeShapeTextRead
 fun native_shape_text_dispose(text: NativeShapeText): void
-fun native_shape_text_parse_range(b: !Buf,info: SfntInfo,plan: !NativeShapePlan,normalization: !NormalizationData,
+fun native_shape_text_parse_range{nb:nat}(b: !BufN(nb),info: SfntInfo,plan: !NativeShapePlan,normalization: !NormalizationData,
   mcm: !PropertyMap(9),source: !ScalarText,start: int,finish: int): NativeShapeTextRead
 (* Input is a prepared, itemized, original-source-mapped render view.
    This facade does not invent paragraph direction, choose fonts or wrap lines.
