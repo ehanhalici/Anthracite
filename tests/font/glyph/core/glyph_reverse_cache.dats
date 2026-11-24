@@ -1,5 +1,10 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
 #include "support/test_errors.hats"
+fun ot_reverse_lookup_parse_t(b: !Buf,span: OtSpan,glyphs: int) : OtReverseLookupRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_reverse_lookup_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_pass_reverse_t(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
   val r = glyph_pass_reverse(b,t,m,run,selection)
@@ -12,7 +17,7 @@ fun check(b: !Buf,m: !GlyphMetadata,expected: int): Nat = let
   val ok=reverse_pass_ready(status) andalso ieq(first.core.glyph,expected) andalso ieq(matches,1)
   val ()=glyph_run_dispose(r) and ()=ot_reverse_lookup_dispose(t)
 in (errors+test_miss(ok)) end
-fun reject(b: !Buf): Nat = case+ ot_reverse_lookup_parse(b,ot_fixture_span(b),128) of
+fun reject(b: !Buf): Nat = case+ ot_reverse_lookup_parse_t(b,ot_fixture_span(b),128) of
   | ~ReverseLookupRejected(e) => 0 | ~ReverseLookupAccepted(t) => let val ()=ot_reverse_lookup_dispose(t) in 1 end
 fun priority(m: !GlyphMetadata): Nat = let
   val b=ot_fixture_words("0008 0000 0002 000A 0024 0001 000E 0000 0001 0014 0001 000A 0001 0001 000A 0001 0001 000B 0001 000E 0000 0001 0014 0001 000B 0001 0001 000A 0001 0001 000B")

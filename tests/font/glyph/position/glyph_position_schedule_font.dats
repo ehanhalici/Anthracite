@@ -21,6 +21,16 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_schedule.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
+fun ot_position_graph_parse_t(b: !Buf,table: !OtLayoutTable(2,0),font: int,glyphs: int) : OtPositionGraphRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_position_graph_parse(b,table,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_shape_schedule_parse_t{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),domain: OtLayoutDomain(kind),request: OtShapeRequest,masks: OtShapeMasks,font: int,glyphs: int) : OtShapeRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_shape_schedule_parse(b,t,domain,request,masks,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_position_schedule_apply_t{sq:nat}(b: !Buf,g: !OtPositionGraph,s: !OtShapeSchedule(2,sq),m: !GlyphMetadata,p: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_schedule_apply(b,g,s,m,p,direction)
@@ -40,11 +50,11 @@ fun planned(b: !Buf,info: SfntInfo,t: !OtLayoutTable(2,0),g: !OtPositionGraph,m:
   val request: OtShapeRequest= @{profile=ShapeArabicHorizontal(),script= @{code=1634885986},
     language=ShapeDefaultLanguage(),direction=ShapeRTL()}
   val masks: OtShapeMasks= @{initial=1u,medial=2u,final=4u,isolated=8u,mirror=16u}
-in case+ ot_shape_schedule_parse(b,t,OtPositioning(),request,masks,3,info.glyphs) of
+in case+ ot_shape_schedule_parse_t(b,t,OtPositioning(),request,masks,3,info.glyphs) of
   | ~ShapeRejected(e) => rejected(p) | ~ShapeAccepted(s) => let val result=apply(b,g,s,m,p,errors)
     val ()=ot_shape_schedule_dispose(s) in result end end
 fun cached(b: !Buf,info: SfntInfo,t: !OtLayoutTable(2,0),m: !GlyphMetadata,p: GlyphPositioned(0),
-  errors: &Nat >> _): GlyphPositioned(0) = case+ ot_position_graph_parse(b,t,3,info.glyphs) of
+  errors: &Nat >> _): GlyphPositioned(0) = case+ ot_position_graph_parse_t(b,t,3,info.glyphs) of
   | ~PositionGraphRejected(e) => rejected(p) | ~PositionGraphAccepted(g) => let
     val result=planned(b,info,t,g,m,p,errors) val ()=ot_position_graph_dispose(g) in result end
 fun table(b: !Buf,info: SfntInfo,span: OtSpan,m: !GlyphMetadata,p: GlyphPositioned(0),

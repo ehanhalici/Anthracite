@@ -18,8 +18,13 @@ staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_reverse_contracts.sats"
+fun gsub_reverse_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubReverseRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_reverse_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 
-fun reject(b: !Buf,s: OtSpan,glyphs: int): Nat = case+ gsub_reverse_parse(b,s,glyphs) of
+fun reject(b: !Buf,s: OtSpan,glyphs: int): Nat = case+ gsub_reverse_parse_t(b,s,glyphs) of
   | ~ReverseRejected(e) => 0 | ~ReverseAccepted(t) => let val ()=gsub_reverse_dispose(t) in 1 end
 fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: Nat): Nat =
   if n = 0 then acc else cuts(n-1,b, (length+1), (acc+reject(b,@{offset=8,length=length},10)))

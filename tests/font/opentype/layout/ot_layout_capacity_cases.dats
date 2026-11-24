@@ -19,6 +19,11 @@ staload "font/opentype/layout/ot_layout_contracts.sats"
 
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
+fun ot_language_work_t(b: !Buf,span: OtSpan,features: int,remaining: &int >> _) : Option_vt(OtError) = let
+  val () = buf_index_borrow(b)
+  val r = ot_language_work(b,span,features,remaining)
+  val () = buf_unindex_borrow(b)
+in r end
 fun capacity(e: OtErrorReason): Nat = case+ e of
   | OtCapacity() => 0 | OtBounds() => 1 | OtFormat() => 1 | OtGlyphDomain() => 1
   | OtOrder() => 1 | OtCoverageIndex() => 1 | OtPadding() => 1 | OtReference() => 1 | OtUnsupported() => 1
@@ -48,7 +53,7 @@ fun low(b: !Buf,info: OtLayoutInfo): Nat = let
   val c=rejected(ot_scripts_work(b,info,scripts))
   val d=rejected(ot_lookups_work(b,info,OtSubstitution(),@{classes=false,attachments=false,markSets=0},lookups))
   val span= @{offset=52,length=128}
-  val e=rejected(ot_language_work(b,span,info.features.count,language))
+  val e=rejected(ot_language_work_t(b,span,info.features.count,language))
 in a+c+d+e end
 fun parsed(b: !Buf): Nat = case+ ot_layout_header_parse(b,ot_fixture_span(b)) of
   | ~HeaderRejected(e) => 1 | ~HeaderAccepted(info) => shared(b,info)+low(b,info)

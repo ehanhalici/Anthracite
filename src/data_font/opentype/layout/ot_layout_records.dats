@@ -17,12 +17,6 @@ in if not(ot_span_in(bufn_len(b),s)) then @{span=s0,header=header,count=list_unb
   else if h < 2 then @{span=s0,header=header,count=list_unbound()}
   else if h > s.length then @{span=s0,header=header,count=list_unbound()}
   else @{span=s0,header=header,count=ot_u16n(b,s,h-2)} end
-implement ot_record_list(b,s,header) = let
-  val () = buf_index_borrow(b)
-  val r = ot_record_list_in(b,s,header)
-  val () = buf_unindex_borrow(b)
-in r end
-
 fun bad_tag(): OtTag = let
   val ()=println!("event=ot_records status=rejected reason=row_outside_image") in @{code=0} end
 (* The list bound to the image: its span inside it and its rows inside its span. *)
@@ -74,13 +68,6 @@ fun distinct {n:nat} .<n>. (n: int(n),b: !Buf,r: OtRecordList,i: int,previous: i
   if n = 0 then true else let val tag=ot_record_tag(b,r,i) in
     if ile(tag.code,previous) then false else distinct(n-1,b,r,iadd(i,1),tag.code) end
 
-implement ot_records_repeated(b,r) = let val n=airlock_int(r.count) in
-  if n < 0 then let val ()=println! ("event=ot_records status=rejected reason=negative_count") in false end
-  else ot_rows_fit(r.span,r.header,n,6) andalso ordered(n,b,r,0,~1) end
-implement ot_records_unique(b,r) = let val n=airlock_int(r.count) in
-  if n < 0 then let val ()=println! ("event=ot_records status=rejected reason=negative_count") in false end
-  else ot_records_repeated(b,r) andalso distinct(n,b,r,0,~1) end
-
 (* Binary search over the rows [lo, hi) of a list whose rows lie inside its span. *)
 fun find_n {n,o,l,h,c,lo,hi:nat | o + l <= n; h + 6*c <= l; lo <= hi; hi <= c} .<hi-lo>.
   (b: !BufN(n),r: OtRecordsAt(o,l,h,c),tag: OtTag,lo: int(lo),hi: int(hi)): OtIndex =
@@ -103,12 +90,6 @@ in if not(ot_span_in(bufn_len(b),s)) then unbound()
   else if h + 6*c > s.length then unbound()
   else find_n(b,@{span=s,header=h,count=c},tag,0,c) end
 implement ot_record_find_in(b,r,tag) = find_bound(b,r,tag)
-implement ot_record_find(b,r,tag) = let
-  val () = buf_index_borrow(b)
-  val i = find_bound(b,r,tag)
-  val () = buf_unindex_borrow(b)
-in i end
-
 (* ---- proven reads of a fitting record list (the parse) ---- *)
 implement ot_record_head_n{n,o,l,h}(b,s,header) = let
   val at: int(h-2) = header-2

@@ -1,6 +1,16 @@
 #include "font/native/text/native_pipeline_test.hats"
 #include "support/test_errors.hats"
 staload "font/opentype/tables/opentype_fixture.sats"
+fun native_shape_cache_parse_t(b: !Buf,info: SfntInfo,font: int) : NativeShapeCacheRead = let
+  val () = buf_index_borrow(b)
+  val r = native_shape_cache_parse(b,info,font)
+  val () = buf_unindex_borrow(b)
+in r end
+fun native_text_item_shape_t(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,assets: !NativeTextAssets,analysis: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale) : NativeItemShapeRead = let
+  val () = buf_index_borrow(b)
+  val r = native_text_item_shape(b,info,cache,assets,analysis,contexts,item,language,masks,scale)
+  val () = buf_unindex_borrow(b)
+in r end
 fun expected(row: NativeTextItem): string = if ieq(row.level,0) then
   "0120 0269 0000 0000 0003 0269 0000 0000 00F2 0269 0000 0000 0003 0269 0000 0000" else
   "000E 0317 0000 0000 0141 0000 013B FFE0 0174 0000 011E FEEC 017A 0000 0110 FF53"
@@ -22,7 +32,7 @@ in test_miss(ok) end
 fun shaped{kA:nat}(assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContexts,
   face: !SfntFace,cache: !NativeShapeCache,item: NativeTextItem): Nat = let val+ SfntFace(b,info)=face
   val masks: OtShapeMasks= @{initial=1u,medial=2u,final=4u,isolated=8u,mirror=16u}
-in case+ native_text_item_shape(b,info,cache,assets,a,contexts,item,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16}) of
+in case+ native_text_item_shape_t(b,info,cache,assets,a,contexts,item,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16}) of
   | ~NativeItemUnsupported(s) => 1 | ~NativeItemPlanError(e) => 1 | ~NativeItemTextError(e) => 1
   | ~NativeItemRunError(e) => 1 | ~NativeItemShaped(run) => checked(run,item) end
 fun itemized_pair{kA:nat}{n:nat}{c:pos}(assets: !NativeTextAssets,a: !NativeTextAnalysisOf(kA),contexts: !NativeTextContextsOf(c),
@@ -46,7 +56,7 @@ fun analyzed{k:nat}(assets: !NativeTextAssets,a: NativeTextAnalysisOf(k),latin: 
 in errors end
 fun cached(assets: !NativeTextAssets,latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace): Nat = let
   val+ SfntFace(b,info)=arabic
-in case+ native_shape_cache_parse(b,info,2) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(ac) => let
+in case+ native_shape_cache_parse_t(b,info,2) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(ac) => let
     val bytes=pipeline_bytes("Ş İ بَّ")
     val errors = (case+ native_text_analyze(assets,bytes,buf_len(bytes),AutoLtr()) of
       | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(assets,a,latin,lc,arabic,ac)): Nat
@@ -54,6 +64,6 @@ in case+ native_shape_cache_parse(b,info,2) of | ~NativeCacheRejected(e) => 1 | 
     val ()=buf_free(bytes) and ()=native_shape_cache_dispose(ac)
   in errors+joined end end
 implement pipeline_shape_cases(assets,latin,arabic) = let val+ SfntFace(b,info)=latin
-in case+ native_shape_cache_parse(b,info,1) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(lc) => let
+in case+ native_shape_cache_parse_t(b,info,1) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(lc) => let
     val errors: Nat =cached(assets,latin,lc,arabic) val ()=native_shape_cache_dispose(lc)
   in errors end end

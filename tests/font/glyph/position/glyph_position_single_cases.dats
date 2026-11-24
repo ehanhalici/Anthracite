@@ -16,13 +16,18 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_single.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+fun gpos_single_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GposSingleRead = let
+  val () = buf_index_borrow(b)
+  val r = gpos_single_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_position_single_t(b: !Buf,table: !GposSingle,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_single(b,table,metadata,positioned,flags,set,selection)
   val () = buf_unindex_borrow(b)
 in r end
 fun single_position_test_failed(): GposSingle = anth_die_box()
-fun table(b: !Buf): GposSingle = case+ gpos_single_parse(b,position_test_span(b),128) of
+fun table(b: !Buf): GposSingle = case+ gpos_single_parse_t(b,position_test_span(b),128) of
   | ~PositionSingleRejected(e) => single_position_test_failed() | ~PositionSingleAccepted(t) => t
 fun basic(): Nat = let
   val b=position_test_fixture("0001 000A 0005 FFFF 0002 0001 0002 0005 0006",TestBaseClasses())

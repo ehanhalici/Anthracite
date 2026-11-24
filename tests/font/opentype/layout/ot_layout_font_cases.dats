@@ -22,12 +22,27 @@ staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_header.sats"
 staload "data_font/opentype/definition/gdef_classes.sats"
 staload "data_font/opentype/definition/gdef_marks.sats"
+fun ot_language_default_t(b: !Buf,script: OtChild) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_language_default(b,script)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_script_select_t(b: !Buf,info: OtLayoutInfo,tag: OtTag) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_script_select(b,info,tag)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_stage_plan_t{kind:int}(b: !Buf,table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet) : OtPlanRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_stage_plan(b,table,language,set)
+  val () = buf_unindex_borrow(b)
+in r end
 fun plan{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),font: LayoutTestFont,domain: OtLayoutDomain(kind),set: !OtFeatureSet): Nat = let
   val info=ot_layout_info(t)
   val script=layout_font_script(font)
-  val s=ot_script_select(b,info,script)
-  val l=ot_language_default(b,s)
-in case+ ot_stage_plan(b,t,l,set) of
+  val s=ot_script_select_t(b,info,script)
+  val l=ot_language_default_t(b,s)
+in case+ ot_stage_plan_t(b,t,l,set) of
   | ~PlanRejected(e) => 1 | ~PlanAccepted(p) => let
     val count=ot_plan_lookup_count(p)
     val errors: Nat =layout_font_plan_check(p,font,domain)

@@ -27,9 +27,4 @@ implement ot_tag_at_in(b,s0,p0) = let val s=ot_span_lift(s0) val p=airlock_int(p
   else if p < 0 then tag_unbound()
   else if p > s.length - 4 then tag_unbound()
   else ot_tag_at_n(b,s,p) end
-implement ot_tag_at(b,s,p) = let
-  val () = buf_index_borrow(b)
-  val r = ot_tag_at_in(b,s,p)
-  val () = buf_unindex_borrow(b)
-in r end
 implement ot_tag_default() = @{code=1145457748}

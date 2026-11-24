@@ -21,6 +21,16 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+fun gpos_mark_matrix_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GposMarkMatrixDomain(kind)) : GposMarkMatrixRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = gpos_mark_matrix_parse(b,span,glyphs,domain)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_lookup_span_t(b: !Buf,info: OtLayoutInfo,index: int) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_lookup_span(b,info,index)
+  val () = buf_unindex_borrow(b)
+in r end
 datatype TestFace = LatinMarks | ArabicMarks
 fun signed16(raw: int): int = if ige(raw,WORD16_SIGN_BIT) then isub(raw,WORD16_MODULUS) else raw
 fun sample {kind:int}(b: !Buf,t: !GposMarkMatrix(kind),oracle: !Buf,at: int): Nat = let
@@ -32,14 +42,14 @@ fun sample {kind:int}(b: !Buf,t: !GposMarkMatrix(kind),oracle: !Buf,at: int): Na
     ieq(r.target.anchor.y,signed16(ot_fixture_read16(oracle, (at+16))))
 in if ok then 0 else 1 end
 fun payload {kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GposMarkMatrixDomain(kind),oracle: !Buf,at: int): Nat =
-  case+ gpos_mark_matrix_parse(b,s,glyphs,domain) of
+  case+ gpos_mark_matrix_parse_t(b,s,glyphs,domain) of
   | ~MarkMatrixRejected(e) => 1 | ~MarkMatrixAccepted(t) => let
     val errors: Nat =sample(b,t,oracle,at) val ()=gpos_mark_matrix_dispose(t) in errors end
 fun payload_of(b: !Buf,s: OtSpan,glyphs: int,kind: int,oracle: !Buf,at: int): Nat = case+ kind of
   | 4 => payload(b,s,glyphs,MarkToBase(),oracle,at)
   | 6 => payload(b,s,glyphs,MarkToMark(),oracle,at) | _ => 1
 fun lookup(b: !Buf,h: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int): Nat = let
-  val root=ot_lookup_span(b,h,ot_fixture_read16(oracle,at))
+  val root=ot_lookup_span_t(b,h,ot_fixture_read16(oracle,at))
   val kind=ot_fixture_read16(oracle, (at+2))
 in case+ root.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() => let
     val child=ot_optional_child(root.span,ot_fixture_word16(b,root.span,6),8)

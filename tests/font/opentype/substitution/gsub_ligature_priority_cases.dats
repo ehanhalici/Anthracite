@@ -15,6 +15,11 @@ staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_ligature_contracts.sats"
+fun gsub_ligatures_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubLigaturesRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_ligatures_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 
 implement ligature_fixture() = ot_fixture_words("0001 0008 0001 000E 0001 0001 0001 0003 0008 000E 0016 0009 0002 0002 0008 0003 0002 0003 0007 0001")
 fun input(): [n:nat] BufN(n) = let
@@ -27,7 +32,7 @@ fun expect{n:nat}(b: !Buf,t: !GsubLigatures,v: !BufN(n),count: int,start: int,gl
   val r=gsub_ligatures_match(b,t,v,count,start)
   val expected=igt(components,0)
 in if (r.matched = expected) andalso ieq(r.glyph,glyph) andalso ieq(r.components,components) then 0 else 1 end
-fun queries(b: !Buf,longest: int): Nat = case+ gsub_ligatures_parse(b,ot_fixture_span(b),10) of
+fun queries(b: !Buf,longest: int): Nat = case+ gsub_ligatures_parse_t(b,ot_fixture_span(b),10) of
   | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
     val v=input()
     val errors: Nat =expect(b,t,v,4,1,longest,if ieq(longest,9) then 2 else 3)+
@@ -39,7 +44,7 @@ fun queries(b: !Buf,longest: int): Nat = case+ gsub_ligatures_parse(b,ot_fixture
   in errors+mismatch end
 fun empty(): Nat = let
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0000")
-  val errors=(case+ gsub_ligatures_parse(b,ot_fixture_span(b),1) of
+  val errors=(case+ gsub_ligatures_parse_t(b,ot_fixture_span(b),1) of
     | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
       val v=bufn_make(4)
       val errors: Nat =expect(b,t,v,1,0,0,0)

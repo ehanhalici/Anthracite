@@ -47,9 +47,4 @@ in if ilt(font,0) orelse not(ot_glyph_domain_valid(glyphs)) then GlyphMetadataRe
     else GlyphMetadataRejected(ot_error(OtBounds(),gdef.span))
   | ChildMissing() => glyph_metadata_parse_n(b,empty,font,glyphs)
   | ChildInvalid() => GlyphMetadataRejected(ot_error(OtBounds(),gdef.span)) end
-implement glyph_metadata_parse_in(b,gdef,font,glyphs) = parse_bound(b,gdef,font,glyphs)
-implement glyph_metadata_parse(b,gdef,font,glyphs) = let
-  val () = buf_index_borrow(b)
-  val r = glyph_metadata_parse_in(b,gdef,font,glyphs)
-  val () = buf_unindex_borrow(b)
-in r end
+implement glyph_metadata_parse(b,gdef,font,glyphs) = parse_bound(b,gdef,font,glyphs)

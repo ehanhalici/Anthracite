@@ -10,6 +10,11 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
+fun ot_single_lookup_parse_t(b: !Buf,span: OtSpan,glyphs: int) : OtSingleLookupRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_single_lookup_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun offsets{n:nat} .<n>. (n: int(n),b: !Buf,i: int): void =
   if n = 0 then () else let val ()=ot_fixture_put16(b,iadd(6,imul(i,2)),65534)
   in offsets(n-1,b,iadd(i,1)) end
@@ -23,7 +28,7 @@ implement pass_test_large_lookup() = let
 in b end
 implement pass_test_cache_stress() = let
   val b=pass_test_large_lookup()
-  val errors: Nat=case+ ot_single_lookup_parse(b,ot_fixture_span(b),128) of
+  val errors: Nat=case+ ot_single_lookup_parse_t(b,ot_fixture_span(b),128) of
     | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(t) => let
       val a=ot_single_lookup_query(b,t,10) and m=ot_single_lookup_query(b,t,11)
       val h=ot_single_lookup_header(t)

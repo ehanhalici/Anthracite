@@ -11,9 +11,6 @@ staload "data_font/native/text/native_text_shape_types.sats"
    borrows an analysis range, applies its script/direction and external Arabic
    context, then returns a frozen run with original source byte spans.
    Font selection, visual order, wrapping and GPU work remain separate. *)
-fun native_text_item_shape(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,assets: !NativeTextAssets,
-  analysis: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,
-  language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale): NativeItemShapeRead
-fun native_text_item_shape_in{nb:nat}(b: !BufN(nb),info: SfntInfo,cache: !NativeShapeCache,assets: !NativeTextAssets,
+fun native_text_item_shape{nb:nat}(b: !BufN(nb),info: SfntInfo,cache: !NativeShapeCache,assets: !NativeTextAssets,
   analysis: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,
   language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale): NativeItemShapeRead

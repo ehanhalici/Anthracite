@@ -18,6 +18,11 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+fun glyph_metadata_parse_t(b: !Buf,gdef: OtChild,font: int,glyphs: int) : GlyphMetadataRead = let
+  val () = buf_index_borrow(b)
+  val r = glyph_metadata_parse(b,gdef,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun position_fixture_failed(): GlyphPositioned(0) = anth_die_box()
 fun position_fixture_metadata_failed(): GlyphMetadata = anth_die_box()
 fun position_fixture_freeze_failed(): GlyphPositioned(1) = anth_die_box()
@@ -40,7 +45,7 @@ fun length_word(b: !Buf): int = iadd(iadd(buf_peek(b,0),imul(buf_peek(b,1),256))
   iadd(imul(buf_peek(b,2),65536),imul(buf_peek(b,3),16777216)))
 implement position_test_span(b) = @{offset=8,length=length_word(b)}
 implement position_test_metadata(b) = let val start=iadd(8,length_word(b)) in
-  case+ glyph_metadata_parse(b,@{kind=ChildPresent(),span= @{offset=start,length=isub(buf_len(b),start)}},3,128) of
+  case+ glyph_metadata_parse_t(b,@{kind=ChildPresent(),span= @{offset=start,length=isub(buf_len(b),start)}},3,128) of
   | ~GlyphMetadataRejected(e) => position_fixture_metadata_failed() | ~GlyphMetadataAccepted(m) => m end
 fun append{n:nat} .<n>. (left: int(n),r: GlyphRun(0),b: !Buf,i: int,errors: &Nat >> _): GlyphRun(0) =
   if left = 0 then r else let

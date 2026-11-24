@@ -1,5 +1,10 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
+fun ot_context_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,domain: OtLayoutDomain(kind),mode: OtContextMode) : OtContextRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_parse(b,span,glyphs,lookups,domain,mode)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_window_match_t{kind:int}(b: !Buf,p: !OtContextProgram(kind),w: !GlyphContextWindow,span: GlyphWindowSpan): OtContextMatch(kind) = let
   val () = buf_index_borrow(b)
   val r = glyph_window_match(b,p,w,span)
@@ -32,7 +37,7 @@ fun malformed(b: !Buf,p: !OtContextProgram(1),w: !GlyphContextWindow): Nat = let
     andalso ieq(glyph_window_node(w,input,0),~1)
 in if ok then 0 else 1 end
 fun spans(): Nat = let val b=context_fixture(PlainCoverage())
-  val errors=(case+ ot_context_parse(b,ot_fixture_span(b),128,3,OtSubstitution(),ContextPlain()) of
+  val errors=(case+ ot_context_parse_t(b,ot_fixture_span(b),128,3,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
       val w=window_test_make(@{back=0,input=2,look=0})
       val e=malformed(b,p,w)

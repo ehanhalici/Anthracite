@@ -20,6 +20,11 @@ staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
+fun glyph_metadata_parse_t(b: !Buf,gdef: OtChild,font: int,glyphs: int) : GlyphMetadataRead = let
+  val () = buf_index_borrow(b)
+  val r = glyph_metadata_parse(b,gdef,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_pass_ligature_t(b: !Buf,t: !GsubLigatures,metadata: !GlyphMetadata,run: GlyphRun(1),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
   val r = glyph_pass_ligature(b,t,metadata,run,flags,set,selection)
@@ -55,7 +60,7 @@ implement ligation_test_masks() = let
   val m=ligation_test_metadata(bytes)
   val errors=masks(b,m)
   val ()=glyph_metadata_dispose(m) and ()=buf_free(bytes)
-  val missing=(case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
+  val missing=(case+ glyph_metadata_parse_t(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
     | ~GlyphMetadataAccepted(m) => let val errors=rejected(b,m) val ()=glyph_metadata_dispose(m) in errors end
     | ~GlyphMetadataRejected(e) => 1): Nat
   val ()=buf_free(b)

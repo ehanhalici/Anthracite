@@ -19,7 +19,7 @@ fun payload{nb:nat}{kind:int}(b: !BufN(nb),h: OtLookupInfo(1),glyphs: int,d: Gsu
 in case+ child.kind of
   | ChildMissing() => SequencesRejected(ot_error(OtBounds(),h.span))
   | ChildInvalid() => SequencesRejected(ot_error(OtBounds(),h.span))
-  | ChildPresent() => ot_sequence_payload_in(b,child.span,h.action,glyphs,d,remaining) end
+  | ChildPresent() => ot_sequence_payload(b,child.span,h.action,glyphs,d,remaining) end
 fun read{nb:nat}{n,i:nat | i <= n}{kind:int} .<n-i>. (b: !BufN(nb),h: OtLookupInfo(1),glyphs: int,
   d: GsubSequenceDomain(kind),t: OtSequenceTables(n,i),remaining: &int >> _): OtSequenceTablesRead = let
   val+ OtSequenceTables(rows,count,filled)=t
@@ -27,12 +27,7 @@ in if filled = count then SequenceTablesAccepted(t) else case+ payload(b,h,glyph
   | ~SequencesRejected(e) => let val ()=ot_sequence_tables_dispose(t) in SequenceTablesRejected(e) end
   | ~SequencesAccepted(single) => let val+ ~GsubSequences(info)=single in
     read(b,h,glyphs,d,ot_sequence_tables_append(t,info),remaining) end end
-implement ot_sequence_tables_read_in(b,h,glyphs,d) = let var remaining: int=OT_WORK_BUDGET
+implement ot_sequence_tables_read(b,h,glyphs,d) = let var remaining: int=OT_WORK_BUDGET
   val charged=ot_layout_charge(remaining,iadd(h.count,1))
 in if not(charged) then SequenceTablesRejected(ot_error(OtCapacity(),h.span))
   else let val n=h.count in read(b,h,glyphs,d,ot_sequence_tables_make(n),remaining) end end
-implement ot_sequence_tables_read(b,h,glyphs,d) = let
-  val () = buf_index_borrow(b)
-  val r = ot_sequence_tables_read_in(b,h,glyphs,d)
-  val () = buf_unindex_borrow(b)
-in r end

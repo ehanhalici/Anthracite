@@ -22,6 +22,11 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
+fun ot_sequence_lookup_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)) : OtSequenceLookupRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_sequence_lookup_parse(b,span,glyphs,domain)
+  val () = buf_unindex_borrow(b)
+in r end
 (* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
 fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
   if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
@@ -35,7 +40,7 @@ fun multiple(b: !Buf): Nat = let val t=seq_test_table(b,GsubMultiple())
   val ()=ot_sequence_lookup_dispose(t)
 in if ok then 0 else 1 end
 fun reject{kind:int}(b: !Buf,s: OtSpan,d: GsubSequenceDomain(kind)): Nat =
-  case+ ot_sequence_lookup_parse(b,s,128,d) of
+  case+ ot_sequence_lookup_parse_t(b,s,128,d) of
   | ~SequenceLookupRejected(e) => 0 | ~SequenceLookupAccepted(t) => let val ()=ot_sequence_lookup_dispose(t) in 1 end
 fun cuts{n:nat} .<n>. (left: int(n),b: !Buf,i: int,acc: Nat): Nat =
   if left = 0 then acc else cuts(left-1,b, (i+1), (acc+reject(b,@{offset=8,length=i},GsubMultiple())))

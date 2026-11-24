@@ -49,12 +49,7 @@ fun requested_bound {nb:nat}(b: !BufN(nb),info: OtLayoutInfo,language: OtChild,s
   val f=airlock_int(info.features.count) in
   if f >= 0 then selected_flags(b,info,language,set,f)
   else let val ()=println! ("event=ot_plan_selection status=rejected reason=negative_feature_table_count") in SelectionRejected() end end
-implement ot_plan_selection_requested_in(b,info,language,set) = requested_bound(b,info,language,set)
-implement ot_plan_selection_requested(b,info,language,set) = let
-  val () = buf_index_borrow(b)
-  val r = ot_plan_selection_requested_in(b,info,language,set)
-  val () = buf_unindex_borrow(b)
-in r end
+implement ot_plan_selection_requested(b,info,language,set) = requested_bound(b,info,language,set)
 fun require {nb,f,c:nat | f <= c}(b: !BufN(nb),language: OtChild,flags: !BufN(c),f: int(f)): bool =
   case+ language.kind of
   | ChildMissing() => true | ChildInvalid() => true
@@ -69,12 +64,7 @@ fun selection_bound {nb:nat}(b: !BufN(nb),info: OtLayoutInfo,language: OtChild,s
     val+ OtFeatureSelection(flags,f)=selected
     val ok=require(b,language,flags,f)
   in if ok then SelectionAccepted(selected) else let val ()=ot_plan_selection_dispose(selected) in SelectionRejected() end end
-implement ot_plan_selection_in(b,info,language,set) = selection_bound(b,info,language,set)
-implement ot_plan_selection(b,info,language,set) = let
-  val () = buf_index_borrow(b)
-  val r = ot_plan_selection_in(b,info,language,set)
-  val () = buf_unindex_borrow(b)
-in r end
+implement ot_plan_selection(b,info,language,set) = selection_bound(b,info,language,set)
 implement ot_plan_selection_dispose(selected) = let val+ ~OtFeatureSelection(flags,f)=selected in bufn_free(flags) end
 
 (* Feature i < f holds from the invariant i + n = f. ~1: over the work budget. *)
@@ -83,11 +73,6 @@ fun cost {nb,n,f,i,c:nat | i+n == f; f <= c} .<n>. (n: int(n),b: !BufN(nb),info:
     val extra=if ieq(bufn_get(flags,i),0) then 0 else let val f=ot_feature_at_in(b,info,i) in iadd(f.count,1) end
   in if igt(extra,isub(OT_WORK_BUDGET,total)) then ~1
     else cost(n-1,b,info,flags,all,i+1,iadd(total,extra)) end
-implement ot_plan_reference_cost_in(b,info,selected) = let val+ OtFeatureSelection(flags,f)=selected
+implement ot_plan_reference_cost(b,info,selected) = let val+ OtFeatureSelection(flags,f)=selected
   val total=airlock_int(cost(f,b,info,flags,f,0,0))
 in if total >= 0 then total else ~1 end
-implement ot_plan_reference_cost(b,info,selected) = let
-  val () = buf_index_borrow(b)
-  val r = ot_plan_reference_cost_in(b,info,selected)
-  val () = buf_unindex_borrow(b)
-in r end

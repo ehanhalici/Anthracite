@@ -16,8 +16,13 @@ staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_ligature_contracts.sats"
+fun gsub_ligatures_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubLigaturesRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_ligatures_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 
-fun reject(b: !Buf,s: OtSpan,glyphs: int): Nat = case+ gsub_ligatures_parse(b,s,glyphs) of
+fun reject(b: !Buf,s: OtSpan,glyphs: int): Nat = case+ gsub_ligatures_parse_t(b,s,glyphs) of
   | ~LigaturesRejected(e) => 0 | ~LigaturesAccepted(t) => let val ()=gsub_ligatures_dispose(t) in 1 end
 fun changed(at: int,value: int): Nat = let
   val b=ligature_fixture()

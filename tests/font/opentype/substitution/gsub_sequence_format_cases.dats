@@ -19,6 +19,11 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
+fun gsub_sequences_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)) : GsubSequencesRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = gsub_sequences_parse(b,span,glyphs,domain)
+  val () = buf_unindex_borrow(b)
+in r end
 (* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
 fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
   if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
@@ -40,20 +45,20 @@ fun select(b: !Buf,t: !GsubSequences(3),input: int,choice: int,expected: int): N
   val r=gsub_alternate_select(b,t,input,choice)
   val matched=ieq(input,2) andalso ige(choice,1) andalso ile(choice,3)
 in if ieq(r.glyph,expected) andalso (r.matched = matched) then 0 else 1 end
-fun alternatives(b: !Buf): Nat = case+ gsub_sequences_parse(b,ot_fixture_span(b),8,GsubAlternate()) of
+fun alternatives(b: !Buf): Nat = case+ gsub_sequences_parse_t(b,ot_fixture_span(b),8,GsubAlternate()) of
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
     val errors: Nat =queries(65538,b,t,~1,0)+select(b,t,2,1,7)+select(b,t,2,2,0)+select(b,t,2,3,7)+
       select(b,t,2,0,2)+select(b,t,2,~1,2)+select(b,t,2,4,2)+select(b,t,3,1,3)
     val ()=gsub_sequences_dispose(t)
   in errors end
-fun multiple(b: !Buf): Nat = case+ gsub_sequences_parse(b,ot_fixture_span(b),8,GsubMultiple()) of
+fun multiple(b: !Buf): Nat = case+ gsub_sequences_parse_t(b,ot_fixture_span(b),8,GsubMultiple()) of
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
     val errors: Nat =queries(65538,b,t,~1,0)
     val ()=gsub_sequences_dispose(t)
   in errors end
 fun empty_set(): Nat = let
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0000 0000")
-  val errors: Nat=case+ gsub_sequences_parse(b,ot_fixture_span(b),1,GsubAlternate()) of
+  val errors: Nat=case+ gsub_sequences_parse_t(b,ot_fixture_span(b),1,GsubAlternate()) of
     | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
       val v=gsub_sequences_query(b,t,0)
       val r=gsub_alternate_select(b,t,0,1)

@@ -17,6 +17,21 @@ staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
 #include "font/opentype/layout/ot_layout_plan_probe.hats"
+fun ot_language_default_t(b: !Buf,script: OtChild) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_language_default(b,script)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_script_select_t(b: !Buf,info: OtLayoutInfo,tag: OtTag) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_script_select(b,info,tag)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_stage_plan_t{kind:int}(b: !Buf,table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet) : OtPlanRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_stage_plan(b,table,language,set)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun default_plan{n,m:nat}(plan: !OtStagePlan(1,n,m)): Nat =
   if ine(ot_plan_lookup_count(plan),3) then 1
@@ -39,7 +54,7 @@ fun inspect{n,m:nat}(plan: !OtStagePlan(1,n,m),expected: PlanExpectation): Nat =
   | RequiredPlan() => if ine(ot_plan_lookup_count(plan),2) then 1
     else if ine(probe_lookup(plan,0),0) orelse ine(probe_lookup(plan,1),2) then 1 else 0
 fun plan(b: !Buf,t: !OtLayoutTable(1,0),l: OtChild,set: !OtFeatureSet,expected: PlanExpectation): Nat =
-  case+ ot_stage_plan(b,t,l,set) of
+  case+ ot_stage_plan_t(b,t,l,set) of
   | ~PlanRejected(e) => 1 | ~PlanAccepted(p) => let
     val errors: Nat =inspect(p,expected)
     val ()=ot_plan_dispose(p)
@@ -48,11 +63,11 @@ fun selected(b: !Buf,t: !OtLayoutTable(1,0),s: string): Nat =
   case+ ot_feature_set_parse(layout_bytes(s)) of
   | ~FeatureSetRejected(e) => 1 | ~FeatureSetAccepted(set) => let
     val info=ot_layout_info(t)
-    val latin=ot_script_select(b,info,layout_tag("latn"))
-    val default=ot_language_default(b,latin)
+    val latin=ot_script_select_t(b,info,layout_tag("latn"))
+    val default=ot_language_default_t(b,latin)
     val named=ot_language_named(b,latin,layout_tag("TRK "))
     val fallback=ot_language_named(b,latin,layout_tag("ENG "))
-    val dflt=ot_language_default(b,ot_script_select(b,info,layout_tag("arab")))
+    val dflt=ot_language_default_t(b,ot_script_select_t(b,info,layout_tag("arab")))
     val errors: Nat =plan(b,t,default,set,DefaultPlan())+plan(b,t,named,set,NamedPlan())+
       plan(b,t,fallback,set,DefaultPlan())+plan(b,t,dflt,set,EmptyPlan())
     val ()=ot_feature_set_dispose(set)
@@ -61,12 +76,12 @@ fun other(b: !Buf,t: !OtLayoutTable(1,0),s: string,expected: PlanExpectation): N
   case+ ot_feature_set_parse(layout_bytes(s)) of
   | ~FeatureSetRejected(e) => 1 | ~FeatureSetAccepted(set) => let
     val info=ot_layout_info(t)
-    val l=ot_language_default(b,ot_script_select(b,info,layout_tag("latn")))
+    val l=ot_language_default_t(b,ot_script_select_t(b,info,layout_tag("latn")))
     val errors: Nat =plan(b,t,l,set,expected)
     val ()=ot_feature_set_dispose(set)
   in errors end
 fun reject_plan(b: !Buf,t: !OtLayoutTable(1,0),set: !OtFeatureSet,l: OtChild): Nat =
-  case+ ot_stage_plan(b,t,l,set) of
+  case+ ot_stage_plan_t(b,t,l,set) of
   | ~PlanRejected(e) => 0
   | ~PlanAccepted(p) => let val ()=ot_plan_dispose(p) in 1 end
 fun bad_languages(b: !Buf,t: !OtLayoutTable(1,0),set: !OtFeatureSet): Nat =

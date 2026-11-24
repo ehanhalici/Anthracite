@@ -28,12 +28,6 @@ implement ot_feature_info(b,s) = let
 in r end
 implement ot_feature_at_in(b,info,index) = let val child=ot_record_child_in(b,info.features,index) in
   ot_feature_info_in(b,child.span) end
-implement ot_feature_at(b,info,index) = let
-  val () = buf_index_borrow(b)
-  val r = ot_feature_at_in(b,info,index)
-  val () = buf_unindex_borrow(b)
-in r end
-
 (* The lookup indices lie inside the span (4 + 2*count <= length): each is a proven read. *)
 fun indices_valid {n,o,l,c,i:nat | o + l <= n; 4 + 2*c <= l; i <= c} .<c-i>.
   (b: !BufN(n),s: OtSpanAt(o,l),count: int(c),i: int(i),lookups: int): bool =

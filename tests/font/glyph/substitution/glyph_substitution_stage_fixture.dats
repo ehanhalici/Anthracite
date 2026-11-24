@@ -1,4 +1,24 @@
 #include "font/glyph/substitution/glyph_substitution_stage_test.hats"
+fun glyph_substitution_stage_parse_t{n,m:nat}(b: !Buf,table: !OtLayoutTable(1,0),plan: !OtStagePlan(1,n,m),metadata: !GlyphMetadata,options: GlyphSubstitutionOptions) : GlyphSubstitutionStageRead = let
+  val () = buf_index_borrow(b)
+  val r = glyph_substitution_stage_parse(b,table,plan,metadata,options)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_language_default_t(b: !Buf,script: OtChild) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_language_default(b,script)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_script_select_t(b: !Buf,info: OtLayoutInfo,tag: OtTag) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_script_select(b,info,tag)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_stage_plan_t{kind:int}(b: !Buf,table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet) : OtPlanRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_stage_plan(b,table,language,set)
+  val () = buf_unindex_borrow(b)
+in r end
 fun substitution_stage_failed(): GlyphSubstitutionStage = anth_die_box()
 fun append(b: &Buf >> Buf,words: string,index: int): void = let
   val child=ot_fixture_words(words) val offset=isub(buf_len(b),8)
@@ -12,10 +32,10 @@ implement substitution_stage_fixture(last) = let
   val ()=append(b,last,2)
 in b end
 fun planned(b: !Buf,t: !OtLayoutTable(1,0),m: !GlyphMetadata,set: !OtFeatureSet): GlyphSubstitutionStage = let
-  val language=ot_language_default(b,ot_script_select(b,ot_layout_info(t),@{code=1634885986}))
-in case+ ot_stage_plan(b,t,language,set) of | ~PlanRejected(e) => substitution_stage_failed()
+  val language=ot_language_default_t(b,ot_script_select_t(b,ot_layout_info(t),@{code=1634885986}))
+in case+ ot_stage_plan_t(b,t,language,set) of | ~PlanRejected(e) => substitution_stage_failed()
   | ~PlanAccepted(p) => let
-    val result=glyph_substitution_stage_parse(b,t,p,m,@{selection= @{kind=GlyphAll(),mask=0u},alternate=1})
+    val result=glyph_substitution_stage_parse_t(b,t,p,m,@{selection= @{kind=GlyphAll(),mask=0u},alternate=1})
     val ()=ot_plan_dispose(p)
   in case+ result of | ~SubStageRejected(e) => substitution_stage_failed() | ~SubStageAccepted(stage) => stage end end
 fun selected(b: !Buf,t: !OtLayoutTable(1,0),m: !GlyphMetadata,features: string): GlyphSubstitutionStage =

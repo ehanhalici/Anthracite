@@ -20,9 +20,14 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
+fun gsub_sequences_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)) : GsubSequencesRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = gsub_sequences_parse(b,span,glyphs,domain)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun reject{kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)): Nat =
-  case+ gsub_sequences_parse(b,s,glyphs,domain) of
+  case+ gsub_sequences_parse_t(b,s,glyphs,domain) of
   | ~SequencesRejected(e) => 0 | ~SequencesAccepted(t) => let val ()=gsub_sequences_dispose(t) in 1 end
 fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: Nat): Nat =
   if n = 0 then acc else cuts(n-1,b, (length+1), (acc+reject(b,@{offset=8,length=length},8,GsubMultiple())+

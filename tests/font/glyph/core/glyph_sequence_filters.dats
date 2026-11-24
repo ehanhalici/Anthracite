@@ -23,6 +23,11 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
+fun ot_sequence_lookup_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)) : OtSequenceLookupRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_sequence_lookup_parse(b,span,glyphs,domain)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_pass_multiple_t(b: !Buf,lookup: !OtSequenceLookup(2),metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
   val r = glyph_pass_multiple(b,lookup,metadata,run,selection)
@@ -33,7 +38,7 @@ fun fixture(flags: int): Buf = let
   val ()=ot_fixture_put16(b,62,flags)
 in b end
 fun filter_table_failed(): OtSequenceLookup(2) = anth_die_box()
-fun table(b: !Buf): OtSequenceLookup(2) = case+ ot_sequence_lookup_parse(b,@{offset=68,length=isub(buf_len(b),68)},128,GsubMultiple()) of
+fun table(b: !Buf): OtSequenceLookup(2) = case+ ot_sequence_lookup_parse_t(b,@{offset=68,length=isub(buf_len(b),68)},128,GsubMultiple()) of
   | ~SequenceLookupRejected(e) => filter_table_failed() | ~SequenceLookupAccepted(t) => t
 fun seed{n:nat} .<n>. (left: int(n),run: GlyphRun(1),i: int,errors: &Nat >> _): GlyphRun(1) =
   if left = 0 then run else seed(left-1,

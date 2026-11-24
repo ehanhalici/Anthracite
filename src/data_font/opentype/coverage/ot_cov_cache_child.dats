@@ -20,8 +20,3 @@ implement ot_cov_cache_parse_child_in(b,child,glyphs,remaining) = case+ child.ki
   | ChildPresent() => let val s=ot_span_lift(child.span) in
     if ot_span_in(bufn_len(b),s) then present_in(b,s,glyphs,remaining)
     else CoverageRejected(ot_error(OtBounds(),child.span)) end
-implement ot_cov_cache_parse_child(b,child,glyphs,remaining) = let
-  val () = buf_index_borrow(b)
-  val r = ot_cov_cache_parse_child_in(b,child,glyphs,remaining)
-  val () = buf_unindex_borrow(b)
-in r end

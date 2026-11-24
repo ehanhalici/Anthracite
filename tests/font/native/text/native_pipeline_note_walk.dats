@@ -1,5 +1,10 @@
 #include "font/native/text/native_pipeline_note.hats"
 #include "support/test_errors.hats"
+fun native_text_item_shape_t(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,assets: !NativeTextAssets,analysis: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale) : NativeItemShapeRead = let
+  val () = buf_index_borrow(b)
+  val r = native_text_item_shape(b,info,cache,assets,analysis,contexts,item,language,masks,scale)
+  val () = buf_unindex_borrow(b)
+in r end
 fun printing_of(category: int): bool =
   if ieq(category,26) orelse ieq(category,24) orelse ieq(category,25) then false else true
 fun mark(kind: GdefGlyphKind): bool = case+ kind of
@@ -31,7 +36,7 @@ fun failed(stats: PipelineNoteStats): PipelineNoteStats = @{items=stats.items,gl
 fun shaped(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
   face: !SfntFace,cache: !NativeShapeCache,item: NativeTextItem,stats: PipelineNoteStats): PipelineNoteStats = let
   val+ SfntFace(b,info)=face val masks: OtShapeMasks= @{initial=1u,medial=2u,final=4u,isolated=8u,mirror=16u}
-in case+ native_text_item_shape(b,info,cache,assets,a,contexts,item,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16}) of
+in case+ native_text_item_shape_t(b,info,cache,assets,a,contexts,item,ShapeDefaultLanguage(),masks,@{xPpem=16,yPpem=16}) of
   | ~NativeItemShaped(run) => counted(assets,run,item,stats)
   | ~NativeItemUnsupported(s) => failed(stats) | ~NativeItemPlanError(e) => failed(stats)
   | ~NativeItemTextError(e) => failed(stats) | ~NativeItemRunError(e) => failed(stats) end

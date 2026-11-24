@@ -19,6 +19,16 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_mark.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+fun gpos_mark_ligature_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GposMarkLigatureRead = let
+  val () = buf_index_borrow(b)
+  val r = gpos_mark_ligature_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun gpos_mark_matrix_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GposMarkMatrixDomain(kind)) : GposMarkMatrixRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = gpos_mark_matrix_parse(b,span,glyphs,domain)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_position_mark_matrix_t{kind:int}(b: !Buf,table: !GposMarkMatrix(kind),metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_mark_matrix(b,table,metadata,positioned,flags,set,selection)
@@ -32,10 +42,10 @@ in r end
 fun matrix_position_test_failed{kind:int}(): GposMarkMatrix(kind) = anth_die_box()
 fun ligature_position_test_failed(): GposMarkLigature = anth_die_box()
 fun words(): string = "0001 000C 0014 0002 001C 0032 0001 0002 0007 0008 0001 0002 0005 0006 0002 0000 000A 0001 0010 0001 000A 0014 0001 001E 0028 0002 000A 0010 0000 0016 0001 0064 00C8 0001 012C 0190 0001 01F4 0258"
-fun ligature_table(b: !Buf): GposMarkLigature = case+ gpos_mark_ligature_parse(b,position_test_span(b),128) of
+fun ligature_table(b: !Buf): GposMarkLigature = case+ gpos_mark_ligature_parse_t(b,position_test_span(b),128) of
   | ~MarkLigatureRejected(e) => ligature_position_test_failed() | ~MarkLigatureAccepted(t) => t
 fun table{kind:int}(b: !Buf,d: GposMarkMatrixDomain(kind)): GposMarkMatrix(kind) =
-  case+ gpos_mark_matrix_parse(b,position_test_span(b),128,d) of
+  case+ gpos_mark_matrix_parse_t(b,position_test_span(b),128,d) of
   | ~MarkMatrixRejected(e) => matrix_position_test_failed() | ~MarkMatrixAccepted(t) => t
 fun base(d: GlyphPositionDirection,want: int): Nat = let
   val b=position_test_fixture(words(),TestBaseClasses()) val t=table(b,MarkToBase()) and m=position_test_metadata(b)

@@ -38,16 +38,6 @@ fun parse_bound{kind:int}{n:nat}(b: !BufN(n),s0: OtSpan,glyphs: int,domain: Gsub
   remaining: &int >> _): GsubSequencesRead(kind) = let val s=ot_span_lift(s0) in
   if ot_span_in(bufn_len(b),s) then parse_at(b,s,glyphs,domain,remaining)
   else SequencesRejected(ot_error(OtBounds(),s0)) end
-implement gsub_sequences_parse_work_in(b,s,glyphs,domain,remaining) = parse_bound(b,s,glyphs,domain,remaining)
-implement gsub_sequences_parse_work(b,s,glyphs,domain,remaining) = let
-  val () = buf_index_borrow(b)
-  val r = gsub_sequences_parse_work_in(b,s,glyphs,domain,remaining)
-  val () = buf_unindex_borrow(b)
-in r end
-implement gsub_sequences_parse_in(b,s,glyphs,domain) = let var remaining: int=OT_WORK_BUDGET in
-  gsub_sequences_parse_work_in(b,s,glyphs,domain,remaining) end
-implement gsub_sequences_parse(b,s,glyphs,domain) = let
-  val () = buf_index_borrow(b)
-  val r = gsub_sequences_parse_in(b,s,glyphs,domain)
-  val () = buf_unindex_borrow(b)
-in r end
+implement gsub_sequences_parse_work(b,s,glyphs,domain,remaining) = parse_bound(b,s,glyphs,domain,remaining)
+implement gsub_sequences_parse(b,s,glyphs,domain) = let var remaining: int=OT_WORK_BUDGET in
+  gsub_sequences_parse_work(b,s,glyphs,domain,remaining) end

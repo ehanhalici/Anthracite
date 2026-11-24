@@ -1,9 +1,14 @@
 #include "font/glyph/core/glyph_reverse_test.hats"
+fun ot_reverse_lookup_parse_t(b: !Buf,span: OtSpan,glyphs: int) : OtReverseLookupRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_reverse_lookup_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun reverse_pass_failed(): OtReverseLookup = anth_die_box()
 fun reverse_run_failed(): GlyphRun(1) = anth_die_box()
 implement reverse_pass_ready(s) = case+ s of | GlyphPassApplied() => true
   | GlyphPassDomain() => false | GlyphPassReference() => false | GlyphPassCapacity() => false
-implement reverse_pass_parse(b) = case+ ot_reverse_lookup_parse(b,ot_fixture_span(b),128) of
+implement reverse_pass_parse(b) = case+ ot_reverse_lookup_parse_t(b,ot_fixture_span(b),128) of
   | ~ReverseLookupAccepted(t) => t | ~ReverseLookupRejected(e) => reverse_pass_failed()
 implement reverse_pass_table() =
   ot_fixture_words("0008 0000 0001 0008 0001 000E 0000 0001 0014 0001 000B 0001 0001 000A 0001 0001 000B")

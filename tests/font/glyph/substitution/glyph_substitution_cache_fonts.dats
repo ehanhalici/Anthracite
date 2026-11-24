@@ -2,8 +2,13 @@
 #include "support/test_errors.hats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+fun ot_substitution_graph_parse_t(b: !Buf,table: !OtLayoutTable(1,0),font: int,glyphs: int) : OtSubstitutionGraphRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_substitution_graph_parse(b,table,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun graph(b: !Buf,t: !OtLayoutTable(1,0),glyphs: int): Nat =
-  case+ ot_substitution_graph_parse(b,t,3,glyphs) of | ~SubstitutionGraphRejected(e) => let
+  case+ ot_substitution_graph_parse_t(b,t,3,glyphs) of | ~SubstitutionGraphRejected(e) => let
     val ()=println!("event=substitution_font_cache reason=rejected offset=",e.offset)
   in 1 end | ~SubstitutionGraphAccepted(g) => let val ()=ot_substitution_graph_dispose(g) in 0 end
 fun layout(b: !Buf,span: OtSpan,glyphs: int): Nat =

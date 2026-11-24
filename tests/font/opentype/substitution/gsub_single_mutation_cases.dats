@@ -16,13 +16,18 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_single_contracts.sats"
+fun gsub_single_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubSingleRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_single_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun error_code(reason: OtErrorReason): int = case+ reason of
   | OtBounds() => 1 | OtFormat() => 2 | OtGlyphDomain() => 3 | OtOrder() => 4
   | OtCoverageIndex() => 5 | OtPadding() => 6 | OtReference() => 7
   | OtUnsupported() => 8 | OtCapacity() => 9
 fun cause(s: string,glyphs: int,reason: OtErrorReason,offset: int): Nat = let
   val b=ot_fixture_words(s)
-  val errors: Nat=case+ gsub_single_parse(b,ot_fixture_span(b),glyphs) of
+  val errors: Nat=case+ gsub_single_parse_t(b,ot_fixture_span(b),glyphs) of
     | ~SingleAccepted(t) => let val ()=gsub_single_dispose(t) in 1 end
     | ~SingleRejected(e) => if ieq(error_code(e.reason),error_code(reason)) andalso ieq(e.offset,offset) then 0 else 1
   val ()=buf_free(b)

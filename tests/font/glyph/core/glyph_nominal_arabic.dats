@@ -35,6 +35,11 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph.sats"
 staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_engine.sats"
+fun ot_substitution_graph_parse_t(b: !Buf,table: !OtLayoutTable(1,0),font: int,glyphs: int) : OtSubstitutionGraphRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_substitution_graph_parse(b,table,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_substitution_lookup_t(b: !Buf,g: !OtSubstitutionGraph,m: !GlyphMetadata,run: GlyphRun(1),lookup: int,options: GlyphSubstitutionOptions): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
   val r = glyph_substitution_lookup(b,g,m,run,lookup,options)
@@ -44,7 +49,7 @@ fun nominal_graph_failed(): OtSubstitutionGraph = anth_die_box()
 fun graph_table(b: !Buf,span: OtSpan,m: !GlyphMetadata,glyphs: int): OtSubstitutionGraph =
   case+ ot_layout_parse(b,span,OtSubstitution(),glyph_metadata_capabilities(m)) of
   | ~LayoutRejected(e) => nominal_graph_failed() | ~LayoutAccepted(t) => let
-    val result=ot_substitution_graph_parse(b,t,3,glyphs) val ()=ot_layout_dispose(t)
+    val result=ot_substitution_graph_parse_t(b,t,3,glyphs) val ()=ot_layout_dispose(t)
   in case+ result of | ~SubstitutionGraphRejected(e) => nominal_graph_failed() | ~SubstitutionGraphAccepted(g) => g end
 fun graph(b: !Buf,info: SfntInfo,m: !GlyphMetadata): OtSubstitutionGraph =
   case+ sfnt_info_table(info,TableGsub()) of | ~NoSfntTable() => nominal_graph_failed()

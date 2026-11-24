@@ -21,17 +21,27 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+fun gpos_pair_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GposPairRead = let
+  val () = buf_index_borrow(b)
+  val r = gpos_pair_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_lookup_span_t(b: !Buf,info: OtLayoutInfo,index: int) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_lookup_span(b,info,index)
+  val () = buf_unindex_borrow(b)
+in r end
 fun sample(b: !Buf,t: !GposPairs,first: int,second: int,want: int): Nat = let
   val r=gpos_pair_query(b,t,first,second)
   val progress=case+ r.progress of | PairContinueSecond() => true | PairContinueFollowing() => false
 in if r.matched andalso ieq(r.first.units.xAdvance,want) andalso
   ieq(r.second.units.xAdvance,0) andalso progress then 0 else 1 end
-fun payload(b: !Buf,s: OtSpan,glyphs: int): Nat = case+ gpos_pair_parse(b,s,glyphs) of
+fun payload(b: !Buf,s: OtSpan,glyphs: int): Nat = case+ gpos_pair_parse_t(b,s,glyphs) of
   | ~PairRejected(e) => 1 | ~PairAccepted(t) => let
     val errors: Nat =sample(b,t,36,57,~131)+sample(b,t,55,82,~348)+sample(b,t,58,68,~131)+sample(b,t,36,36,57)
     val ()=gpos_pair_dispose(t)
   in errors end
-fun lookup(b: !Buf,h: OtLayoutInfo,glyphs: int): Nat = let val root=ot_lookup_span(b,h,14) in
+fun lookup(b: !Buf,h: OtLayoutInfo,glyphs: int): Nat = let val root=ot_lookup_span_t(b,h,14) in
   case+ root.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() => let
     val s=root.span
     val child=ot_optional_child(s,ot_fixture_word16(b,s,6),8)

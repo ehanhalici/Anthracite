@@ -34,9 +34,4 @@ fun parse_bound{kind:int}{n:nat}(b: !BufN(n),s0: OtSpan,glyphs: int,lookups: int
   val s=ot_span_lift(s0)
 in if ot_span_in(bufn_len(b),s) then ot_context_parse_n(b,s,glyphs,lookups,domain,mode)
   else ContextRejected(ot_error(OtBounds(),s0)) end
-implement ot_context_parse_in(b,s,glyphs,lookups,domain,mode) = parse_bound(b,s,glyphs,lookups,domain,mode)
-implement ot_context_parse(b,s,glyphs,lookups,domain,mode) = let
-  val () = buf_index_borrow(b)
-  val r = ot_context_parse_in(b,s,glyphs,lookups,domain,mode)
-  val () = buf_unindex_borrow(b)
-in r end
+implement ot_context_parse(b,s,glyphs,lookups,domain,mode) = parse_bound(b,s,glyphs,lookups,domain,mode)

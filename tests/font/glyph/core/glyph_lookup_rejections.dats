@@ -17,6 +17,11 @@ staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+fun glyph_metadata_parse_t(b: !Buf,gdef: OtChild,font: int,glyphs: int) : GlyphMetadataRead = let
+  val () = buf_index_borrow(b)
+  val r = glyph_metadata_parse(b,gdef,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_pass_lookup_t(b: !Buf,lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
   val r = glyph_pass_lookup(b,lookup,metadata,run,selection)
@@ -56,7 +61,7 @@ fun bad_set(): Nat = let
 in errors end
 fun absent(): Nat = let
   val b=lookup_test_fixture(2)
-  val errors=(case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
+  val errors=(case+ glyph_metadata_parse_t(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
     | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(metadata) => let
       val table=lookup_test_table(b,128)
       var e: int=0

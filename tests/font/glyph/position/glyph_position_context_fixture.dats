@@ -1,4 +1,9 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
+fun ot_position_graph_parse_t(b: !Buf,table: !OtLayoutTable(2,0),font: int,glyphs: int) : OtPositionGraphRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_position_graph_parse(b,table,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun position_context_failed(): OtPositionGraph = anth_die_box()
 fun append_buffer(b: &Buf >> Buf,child: !Buf,index: int): void = let
   val at=isub(buf_len(b),8)
@@ -34,5 +39,5 @@ implement position_context_program(which) = let
 in b end
 implement position_context_parse(b,m) = case+ ot_layout_parse(b,position_test_span(b),OtPositioning(),glyph_metadata_capabilities(m)) of
   | ~LayoutRejected(e) => position_context_failed() | ~LayoutAccepted(t) => let
-    val result=ot_position_graph_parse(b,t,3,128) val ()=ot_layout_dispose(t)
+    val result=ot_position_graph_parse_t(b,t,3,128) val ()=ot_layout_dispose(t)
   in case+ result of | ~PositionGraphRejected(e) => position_context_failed() | ~PositionGraphAccepted(g) => g end

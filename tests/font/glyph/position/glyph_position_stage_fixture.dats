@@ -21,12 +21,32 @@ staload "data_font/sfnt/sfnt.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
+fun glyph_position_stage_parse_t{n,m:nat}(b: !Buf,table: !OtLayoutTable(2,0),plan: !OtStagePlan(2,n,m),metadata: !GlyphMetadata,selection: GlyphSelection) : GlyphPositionStageRead = let
+  val () = buf_index_borrow(b)
+  val r = glyph_position_stage_parse(b,table,plan,metadata,selection)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_language_default_t(b: !Buf,script: OtChild) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_language_default(b,script)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_script_select_t(b: !Buf,info: OtLayoutInfo,tag: OtTag) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_script_select(b,info,tag)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_stage_plan_t{kind:int}(b: !Buf,table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet) : OtPlanRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_stage_plan(b,table,language,set)
+  val () = buf_unindex_borrow(b)
+in r end
 fun stage_fixture_failed(): GlyphPositionStage = anth_die_box()
 fun planned(b: !Buf,t: !OtLayoutTable(2,0),m: !GlyphMetadata,set: !OtFeatureSet): GlyphPositionStage = let
-  val language=ot_language_default(b,ot_script_select(b,ot_layout_info(t),@{code=1634885986}))
-in case+ ot_stage_plan(b,t,language,set) of | ~PlanRejected(e) => stage_fixture_failed()
+  val language=ot_language_default_t(b,ot_script_select_t(b,ot_layout_info(t),@{code=1634885986}))
+in case+ ot_stage_plan_t(b,t,language,set) of | ~PlanRejected(e) => stage_fixture_failed()
   | ~PlanAccepted(p) => let
-    val result=glyph_position_stage_parse(b,t,p,m,position_test_all()) val ()=ot_plan_dispose(p)
+    val result=glyph_position_stage_parse_t(b,t,p,m,position_test_all()) val ()=ot_plan_dispose(p)
   in case+ result of | ~PositionStageAccepted(stage) => stage | ~PositionStageRejected(e) => stage_fixture_failed() end end
 fun selected(b: !Buf,t: !OtLayoutTable(2,0),m: !GlyphMetadata): GlyphPositionStage =
   case+ ot_feature_set_parse(nominal_test_bytes("markmkmk")) of | ~FeatureSetRejected(e) => stage_fixture_failed()

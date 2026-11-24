@@ -15,9 +15,14 @@ staload "data_font/opentype/context/ot_context.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
+fun ot_context_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,domain: OtLayoutDomain(kind),mode: OtContextMode) : OtContextRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_parse(b,span,glyphs,lookups,domain,mode)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 262140 then bufn_set32(b,65534,1) else ()
-fun parsed(b: !Buf): Nat = case+ ot_context_parse(b,ot_fixture_span(b),2,0,OtSubstitution(),ContextPlain()) of
+fun parsed(b: !Buf): Nat = case+ ot_context_parse_t(b,ot_fixture_span(b),2,0,OtSubstitution(),ContextPlain()) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=bufn_make(262140)
     val r=ot_context_match(b,program,v,WORD16_MAX_VALUE,0)

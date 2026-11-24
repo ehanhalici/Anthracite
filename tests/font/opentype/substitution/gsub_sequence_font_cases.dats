@@ -23,6 +23,16 @@ staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+fun gsub_sequences_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)) : GsubSequencesRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = gsub_sequences_parse(b,span,glyphs,domain)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_lookup_span_t(b: !Buf,info: OtLayoutInfo,index: int) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_lookup_span(b,info,index)
+  val () = buf_unindex_borrow(b)
+in r end
 (* Test-side reader: an out-of-range index answers ~1, which no fixture glyph equals. *)
 fun seq_glyph(b: !Buf,v: GsubSequenceView,i: int): int = let val w=v and k=airlock_int(i) in
   if k >= 0 then (if k < w.count then gsub_sequence_glyph(b,w,k) else ~1) else ~1 end
@@ -32,7 +42,7 @@ fun view_glyphs {n:nat} .<n>. (n: int(n),b: !Buf,v: GsubSequenceView,oracle: !Bu
     val actual=seq_glyph(b,v,i)
   in view_glyphs(n-1,b,v,oracle,at, (i+1), (acc+test_miss(ieq(expected,actual)))) end
 fun payload{kind:int}(b: !Buf,s: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind),
-  oracle: !Buf,at: int,input: int,count: int): Nat = case+ gsub_sequences_parse(b,s,glyphs,domain) of
+  oracle: !Buf,at: int,input: int,count: int): Nat = case+ gsub_sequences_parse_t(b,s,glyphs,domain) of
   | ~SequencesRejected(e) => 1 | ~SequencesAccepted(t) => let
     val v=gsub_sequences_query(b,t,input)
     val errors: Nat=if not(v.matched) orelse ine(v.count,count) then 1
@@ -48,7 +58,7 @@ fun lookup(b: !Buf,info: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int): Nat = l
   val raw=ot_fixture_read16(oracle,at)
   val input=ot_fixture_read16(oracle, (at+4))
   val count=ot_fixture_read16(oracle, (at+6))
-in if ige(index,info.lookupCount) then 1 else let val child=ot_lookup_span(b,info,index) in
+in if ige(index,info.lookupCount) then 1 else let val child=ot_lookup_span_t(b,info,index) in
   case+ child.kind of
   | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() => let val s=child.span in
     if ilt(s.length,8) orelse ine(ot_fixture_word16(b,s,0),raw) orelse ine(ot_fixture_word16(b,s,4),1) then 1 else let

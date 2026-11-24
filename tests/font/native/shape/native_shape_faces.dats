@@ -2,6 +2,21 @@
 #include "support/test_errors.hats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+fun native_shape_cache_parse_t(b: !Buf,info: SfntInfo,font: int) : NativeShapeCacheRead = let
+  val () = buf_index_borrow(b)
+  val r = native_shape_cache_parse(b,info,font)
+  val () = buf_unindex_borrow(b)
+in r end
+fun native_shape_plan_parse_t(b: !Buf,cache: !NativeShapeCache,request: OtShapeRequest,masks: OtShapeMasks) : NativeShapePlanRead = let
+  val () = buf_index_borrow(b)
+  val r = native_shape_plan_parse(b,cache,request,masks)
+  val () = buf_unindex_borrow(b)
+in r end
+fun native_shape_plan_take_t(b: !Buf,cache: !NativeShapeCache,request: OtShapeRequest,masks: OtShapeMasks) : NativeShapePlanRead = let
+  val () = buf_index_borrow(b)
+  val r = native_shape_plan_take(b,cache,request,masks)
+  val () = buf_unindex_borrow(b)
+in r end
 fun examples(face: !SfntFace,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,
   n: !NormalizationData,mcm: !PropertyMap(9),profile: OtShapeProfile): Nat = case+ profile of
   | ShapeCommonHorizontal() => native_test_example(face,cache,plan,data,n,mcm,"Ş İ","0120 0269 0000 0000 0003 0269 0000 0000 00F2 0269 0000 0000")
@@ -17,10 +32,10 @@ fun other(profile: OtShapeProfile): OtShapeProfile = case+ profile of
 fun reused(face: !SfntFace,cache: !NativeShapeCache,data: !NativeShapeData,n: !NormalizationData,mcm: !PropertyMap(9),
   profile: OtShapeProfile): Nat = let val+ SfntFace(b,info)=face
   val kept=native_shape_plans_count(cache)
-  val miss=(case+ native_shape_plan_take(b,cache,native_test_request(other(profile)),native_test_masks()) of
+  val miss=(case+ native_shape_plan_take_t(b,cache,native_test_request(other(profile)),native_test_masks()) of
     | ~NativePlanRejected(e) => 0 | ~NativePlanAccepted(plan) => let val ()=native_shape_plan_dispose(plan) in 0 end): Nat
   val still=native_shape_plans_count(cache)
-in case+ native_shape_plan_take(b,cache,native_test_request(profile),native_test_masks()) of
+in case+ native_shape_plan_take_t(b,cache,native_test_request(profile),native_test_masks()) of
   | ~NativePlanRejected(e) => 1 | ~NativePlanAccepted(plan) => let
     val taken=native_shape_plans_count(cache)
     val errors: Nat =examples(face,cache,plan,data,n,mcm,profile)
@@ -30,13 +45,13 @@ in case+ native_shape_plan_take(b,cache,native_test_request(profile),native_test
   in miss+errors+counts end end
 fun planned(face: !SfntFace,cache: !NativeShapeCache,data: !NativeShapeData,n: !NormalizationData,mcm: !PropertyMap(9),
   profile: OtShapeProfile): Nat = let val+ SfntFace(b,info)=face
-in case+ native_shape_plan_parse(b,cache,native_test_request(profile),native_test_masks()) of
+in case+ native_shape_plan_parse_t(b,cache,native_test_request(profile),native_test_masks()) of
   | ~NativePlanRejected(e) => 1 | ~NativePlanAccepted(plan) => let val errors: Nat =examples(face,cache,plan,data,n,mcm,profile)
     val ()=native_shape_plan_keep(cache,plan)
   in errors+reused(face,cache,data,n,mcm,profile) end end
 fun cached(face: !SfntFace,data: !NativeShapeData,n: !NormalizationData,mcm: !PropertyMap(9),profile: OtShapeProfile): Nat = let
   val+ SfntFace(b,info)=face
-in case+ native_shape_cache_parse(b,info,3) of | ~NativeCacheRejected(e) => 1
+in case+ native_shape_cache_parse_t(b,info,3) of | ~NativeCacheRejected(e) => 1
   | ~NativeCacheAccepted(cache) => let val errors: Nat =planned(face,cache,data,n,mcm,profile)
     val ()=native_shape_cache_dispose(cache) in errors end end
 fun loaded(path: string,data: !NativeShapeData,n: !NormalizationData,mcm: !PropertyMap(9),profile: OtShapeProfile): Nat =

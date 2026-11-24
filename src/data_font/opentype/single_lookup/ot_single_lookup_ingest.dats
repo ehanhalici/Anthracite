@@ -16,7 +16,7 @@ fun payload{nb:nat}(b: !BufN(nb),h: OtSingleHeader,glyphs: int,i: int): GsubSing
 in case+ child.kind of
   | ChildMissing() => SingleRejected(ot_error(OtBounds(),h.span))
   | ChildInvalid() => SingleRejected(ot_error(OtBounds(),h.span))
-  | ChildPresent() => ot_single_payload_in(b,child.span,h.envelope,glyphs) end
+  | ChildPresent() => ot_single_payload(b,child.span,h.envelope,glyphs) end
 fun read{nb:nat}{n,i:nat | i <= n} .<n-i>. (b: !BufN(nb),h: OtSingleHeader,glyphs: int,t: OtSingleTables(n,i)): OtSingleTablesRead = let
   val+ OtSingleTables(rows,count,filled)=t
 in if filled = count then SingleTablesAccepted(t) else case+ payload(b,h,glyphs,filled) of
@@ -24,10 +24,5 @@ in if filled = count then SingleTablesAccepted(t) else case+ payload(b,h,glyphs,
   | ~SingleAccepted(single) => let val+ ~GsubSingle(info)=single in
     read(b,h,glyphs,ot_single_tables_append(t,info)) end end
 (* The subtable count is a uint16 in the header's type. *)
-implement ot_single_tables_read_in(b,h,glyphs) = let val n=h.count in
+implement ot_single_tables_read(b,h,glyphs) = let val n=h.count in
   read(b,h,glyphs,ot_single_tables_make(n)) end
-implement ot_single_tables_read(b,h,glyphs) = let
-  val () = buf_index_borrow(b)
-  val r = ot_single_tables_read_in(b,h,glyphs)
-  val () = buf_unindex_borrow(b)
-in r end

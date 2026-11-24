@@ -16,6 +16,11 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_cursive.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+fun gpos_cursive_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GposCursiveRead = let
+  val () = buf_index_borrow(b)
+  val r = gpos_cursive_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_position_cursive_t(b: !Buf,table: !GposCursive,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_cursive(b,table,metadata,positioned,flags,set,selection,direction)
@@ -23,7 +28,7 @@ fun glyph_position_cursive_t(b: !Buf,table: !GposCursive,metadata: !GlyphMetadat
 in r end
 datatype CursiveTestRoot = FirstRoot | LastRoot
 fun cursive_position_test_failed(): GposCursive = anth_die_box()
-fun table(b: !Buf): GposCursive = case+ gpos_cursive_parse(b,position_test_span(b),128) of
+fun table(b: !Buf): GposCursive = case+ gpos_cursive_parse_t(b,position_test_span(b),128) of
   | ~CursiveRejected(e) => cursive_position_test_failed() | ~CursiveAccepted(t) => t
 fun flags(root: CursiveTestRoot): OtLookupFlags = @{rtl=case+ root of | FirstRoot() => false | LastRoot() => true,
   ignoreBase=false,ignoreLigature=false,ignoreMarks=false,useMarkSet=false,attachment=0}

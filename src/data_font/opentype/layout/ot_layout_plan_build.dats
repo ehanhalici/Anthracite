@@ -73,7 +73,7 @@ in
   else let
     val ()=copy(l,offsets,cursors,l,0)
     val seen=words_store(l)
-    val placed=ot_plan_fill_in(b,info,selected,l,cursors,seen,owners,m)
+    val placed=ot_plan_fill(b,info,selected,l,cursors,seen,owners,m)
     val ()=bufn_free(seen) and ()=bufn_free(cursors)
   in if placed then filled(info,counts,offsets,owners,l,m)
     else let val ()=bufn_free(counts) and ()=bufn_free(offsets) and ()=bufn_free(owners)
@@ -83,7 +83,7 @@ end
 fun build_sized{nb:nat}{kind:int}{l:nat}(b: !BufN(nb),info: OtLayoutInfo,selected: !OtFeatureSelection,l: int(l)): OtPlanRead(kind) = let
   val counts=words_store(l)
   val seen=words_store(l)
-  val total=ot_plan_count_edges_in(b,info,selected,l,counts,seen)
+  val total=ot_plan_count_edges(b,info,selected,l,counts,seen)
   val ()=bufn_free(seen)
 in if total < 0 then let val ()=bufn_free(counts) in PlanRejected(ot_error(OtFormat(),info.span)) end
   else sized(b,info,selected,l,counts,total) end
@@ -105,37 +105,27 @@ fun finish{nb:nat}{kind:int}(b: !BufN(nb),info: OtLayoutInfo,selection: OtFeatur
 fun picked{nb:nat}{kind:int}(b: !BufN(nb),info: OtLayoutInfo,read: OtFeatureSelectionRead): OtPlanRead(kind) =
   case+ read of
   | ~SelectionRejected() => PlanRejected(ot_error(OtFormat(),info.span))
-  | ~SelectionAccepted(selection) => let val cost=ot_plan_reference_cost_in(b,info,selection) in finish(b,info,selection,cost) end
+  | ~SelectionAccepted(selection) => let val cost=ot_plan_reference_cost(b,info,selection) in finish(b,info,selection,cost) end
 fun selected{nb:nat}{kind:int}(b: !BufN(nb),info: OtLayoutInfo,language: OtChild,set: !OtFeatureSet): OtPlanRead(kind) =
-  picked(b,info,ot_plan_selection_in(b,info,language,set))
+  picked(b,info,ot_plan_selection(b,info,language,set))
 fun requested{nb:nat}{kind:int}(b: !BufN(nb),info: OtLayoutInfo,language: OtChild,set: !OtFeatureSet): OtPlanRead(kind) =
-  picked(b,info,ot_plan_selection_requested_in(b,info,language,set))
+  picked(b,info,ot_plan_selection_requested(b,info,language,set))
 
 fun validate_language{nb:nat}(b: !BufN(nb),info: OtLayoutInfo,language: OtChild): Option_vt(OtError) =
   case+ language.kind of
   | ChildMissing() => None_vt()
   | ChildInvalid() => Some_vt(ot_error(OtBounds(),language.span))
   | ChildPresent() => let val span=language.span in
-    if not(ot_span_valid_in(b,span)) orelse ilt(span.offset,info.span.offset)
+    if not(ot_span_valid(b,span)) orelse ilt(span.offset,info.span.offset)
       orelse igt(span.offset,iadd(info.span.offset,info.span.length))
       orelse igt(span.length,isub(iadd(info.span.offset,info.span.length),span.offset))
-    then Some_vt(ot_error(OtBounds(),span)) else ot_language_validate_in(b,span,info.features.count) end
+    then Some_vt(ot_error(OtBounds(),span)) else ot_language_validate(b,span,info.features.count) end
 
-implement ot_stage_plan_in(b,table,language,set) = let val info=ot_layout_info(table) in
+implement ot_stage_plan(b,table,language,set) = let val info=ot_layout_info(table) in
   case+ validate_language(b,info,language) of
   | ~Some_vt(e) => PlanRejected(e)
   | ~None_vt() => selected(b,info,language,set) end
-implement ot_stage_plan(b,table,language,set) = let
-  val () = buf_index_borrow(b)
-  val r = ot_stage_plan_in(b,table,language,set)
-  val () = buf_unindex_borrow(b)
-in r end
-implement ot_stage_plan_requested_in(b,table,language,set) = let val info=ot_layout_info(table) in
+implement ot_stage_plan_requested(b,table,language,set) = let val info=ot_layout_info(table) in
   case+ validate_language(b,info,language) of
   | ~Some_vt(e) => PlanRejected(e)
   | ~None_vt() => requested(b,info,language,set) end
-implement ot_stage_plan_requested(b,table,language,set) = let
-  val () = buf_index_borrow(b)
-  val r = ot_stage_plan_requested_in(b,table,language,set)
-  val () = buf_unindex_borrow(b)
-in r end

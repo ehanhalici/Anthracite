@@ -20,13 +20,18 @@ staload "data_font/glyph/pass/glyph_pass_ligation.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
+fun ot_ligation_lookup_parse_t(b: !Buf,span: OtSpan,glyphs: int) : OtLigationLookupRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_ligation_lookup_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_pass_ligation_t(b: !Buf,t: !OtLigationLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
   val r = glyph_pass_ligation(b,t,m,run,selection)
   val () = buf_unindex_borrow(b)
 in r end
 fun checked(b: !Buf,m: !GlyphMetadata,expected: int,live: int): Nat =
-  case+ ot_ligation_lookup_parse(b,ot_fixture_span(b),128) of | ~LigationLookupRejected(e) => 1
+  case+ ot_ligation_lookup_parse_t(b,ot_fixture_span(b),128) of | ~LigationLookupRejected(e) => 1
   | ~LigationLookupAccepted(t) => let
     var errors: Nat=0
     val input=run_test_indices(10,11)
@@ -39,7 +44,7 @@ fun checked(b: !Buf,m: !GlyphMetadata,expected: int,live: int): Nat =
       andalso ieq(meta.live,live) andalso ieq(matches,1) andalso ieq(ot_ligation_lookup_maximum(t),2)
     val ()=bufn_free(input) and ()=glyph_run_dispose(run) and ()=ot_ligation_lookup_dispose(t)
   in (errors+test_miss(ok)) end
-fun rejected(b: !Buf): Nat = case+ ot_ligation_lookup_parse(b,ot_fixture_span(b),128) of
+fun rejected(b: !Buf): Nat = case+ ot_ligation_lookup_parse_t(b,ot_fixture_span(b),128) of
   | ~LigationLookupRejected(e) => 0 | ~LigationLookupAccepted(t) => let val ()=ot_ligation_lookup_dispose(t) in 1 end
 fun direct(m: !GlyphMetadata): Nat = let
   val b=ot_fixture_words("0004 0008 0002 000A 0022 0001 0008 0001 000E 0001 0001 000A 0001 0004 000E 0002 000B 0001 0008 0001 000E 0001 0001 000A 0001 0004 000F 0002 000B")

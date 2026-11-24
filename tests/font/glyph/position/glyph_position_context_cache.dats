@@ -1,5 +1,10 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
 #include "support/test_errors.hats"
+fun ot_position_graph_parse_t(b: !Buf,table: !OtLayoutTable(2,0),font: int,glyphs: int) : OtPositionGraphRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_position_graph_parse(b,table,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_position_lookup_graph_lookup_t(b: !Buf,graph: !OtPositionGraph,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),lookup: int,selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_lookup_graph_lookup(b,graph,metadata,positioned,lookup,selection,direction)
@@ -10,7 +15,7 @@ fun invalid(first: string,second: string,third: string): Nat = let
   val m=position_test_metadata(b)
   val error: int=case+ ot_layout_parse(b,position_test_span(b),OtPositioning(),glyph_metadata_capabilities(m)) of
     | ~LayoutRejected(e) => 0 | ~LayoutAccepted(t) => let
-      val result=ot_position_graph_parse(b,t,3,128) val ()=ot_layout_dispose(t)
+      val result=ot_position_graph_parse_t(b,t,3,128) val ()=ot_layout_dispose(t)
     in case+ result of | ~PositionGraphRejected(e) => 0 | ~PositionGraphAccepted(g) => let val ()=ot_position_graph_dispose(g) in 1 end end
   val ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in error end

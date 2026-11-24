@@ -1,7 +1,6 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
-fun ot_span_valid(b: !Buf,span: OtSpan): bool
-fun ot_span_valid_in{nb:nat}(b: !BufN(nb),span: OtSpan): bool
+fun ot_span_valid{nb:nat}(b: !BufN(nb),span: OtSpan): bool
 (* maxp.numGlyphs is uint16; valid glyph IDs stop at numGlyphs - 1. *)
 fun ot_glyph_domain_valid(glyphs: int): bool
 fun ot_rows_fit(span: OtSpan,header: int,count: int,stride: int): bool

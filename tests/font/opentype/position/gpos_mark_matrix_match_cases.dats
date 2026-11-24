@@ -15,6 +15,11 @@ staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_mark_matrix_contracts.sats"
+fun gpos_mark_matrix_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GposMarkMatrixDomain(kind)) : GposMarkMatrixRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = gpos_mark_matrix_parse(b,span,glyphs,domain)
+  val () = buf_unindex_borrow(b)
+in r end
 implement mark_matrix_fixture() = ot_fixture_words(
   "0001 000C 0014 0002 001C 0032 0001 0002 0007 0008 0001 0002 0005 0006 0002 0000 000A 0001 0010 0001 000A 0014 0001 001E 0028 0002 000A 0010 0000 0016 0001 0064 00C8 0001 012C 0190 0001 01F4 0258")
 fun sample {kind:int}(b: !Buf,t: !GposMarkMatrix(kind),mark: int,target: int,class: int,x: int,y: int): Nat = let
@@ -25,7 +30,7 @@ fun missing {kind:int}(b: !Buf,t: !GposMarkMatrix(kind),mark: int,target: int): 
   val r=gpos_mark_matrix_query(b,t,mark,target)
 in if r.matched then 1 else 0 end
 fun check {kind:int}(domain: GposMarkMatrixDomain(kind)): Nat = let val b=mark_matrix_fixture()
-  val errors=(case+ gpos_mark_matrix_parse(b,ot_fixture_span(b),10,domain) of
+  val errors=(case+ gpos_mark_matrix_parse_t(b,ot_fixture_span(b),10,domain) of
     | ~MarkMatrixRejected(e) => 1 | ~MarkMatrixAccepted(t) => let
       val errors: Nat =sample(b,t,7,5,0,100,200)+sample(b,t,8,5,1,300,400)+sample(b,t,8,6,1,500,600)+
         missing(b,t,7,6)+missing(b,t,9,5)+missing(b,t,7,4)

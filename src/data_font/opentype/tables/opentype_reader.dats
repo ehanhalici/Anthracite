@@ -8,13 +8,8 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 
-implement ot_span_valid_in(b,s) = ige(s.offset,0) andalso ige(s.length,0)
+implement ot_span_valid(b,s) = ige(s.offset,0) andalso ige(s.length,0)
   andalso ile(s.offset,bufn_len(b)) andalso ile(s.length,isub(bufn_len(b),s.offset))
-implement ot_span_valid(b,s) = let
-  val () = buf_index_borrow(b)
-  val r = ot_span_valid_in(b,s)
-  val () = buf_unindex_borrow(b)
-in r end
 implement ot_glyph_domain_valid(glyphs) = igt(glyphs,0) andalso ile(glyphs,WORD16_MAX_VALUE)
 implement ot_rows_fit(s,header,count,stride) = ige(header,0) andalso ile(header,s.length)
   andalso ige(count,0) andalso igt(stride,0) andalso ile(count,idiv(isub(s.length,header),stride))

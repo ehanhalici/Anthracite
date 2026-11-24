@@ -4,13 +4,9 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_graph_types.sats"
-fun ot_position_graph_child(b: !Buf,h: OtLookupInfo(2),index: int): OtExtensionRead(2)
-fun ot_position_graph_child_in{nb:nat}(b: !BufN(nb),h: OtLookupInfo(2),index: int): OtExtensionRead(2)
-fun ot_position_graph_entry(b: !Buf,span: OtSpan,glyphs: int,lookups: int): OtPositionGraphEntryRead
-fun ot_position_graph_entry_in{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int,lookups: int): OtPositionGraphEntryRead
-fun ot_position_context_tables(b: !Buf,h: OtLookupInfo(2),glyphs: int,lookups: int,
-  mode: OtContextMode): OtPositionContextTablesRead
-fun ot_position_context_tables_in{nb:nat}(b: !BufN(nb),h: OtLookupInfo(2),glyphs: int,lookups: int,
+fun ot_position_graph_child{nb:nat}(b: !BufN(nb),h: OtLookupInfo(2),index: int): OtExtensionRead(2)
+fun ot_position_graph_entry{nb:nat}(b: !BufN(nb),span: OtSpan,glyphs: int,lookups: int): OtPositionGraphEntryRead
+fun ot_position_context_tables{nb:nat}(b: !BufN(nb),h: OtLookupInfo(2),glyphs: int,lookups: int,
   mode: OtContextMode): OtPositionContextTablesRead
 fun ot_position_context_dispose(slot: OtPositionContext): void
 fun ot_position_context_list_dispose{n:nat}(xs: list_vt(OtPositionContext,n)): void

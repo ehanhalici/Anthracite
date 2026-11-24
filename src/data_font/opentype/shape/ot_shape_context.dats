@@ -25,34 +25,24 @@ fun required_stage{kind:int}{n:nat} .<n>. (left: int(n),domain: OtLayoutDomain(k
   in if contains(tag,ot_shape_stage_tags(r,stage)) then stage
     else required_stage(left-1,domain,r,tag,iadd(index,1)) end
 fun language{nb:nat}(b: !BufN(nb),script: OtChild,request: OtShapeLanguage): OtChild = case+ request of
-  | ShapeDefaultLanguage() => ot_language_default_in(b,script)
+  | ShapeDefaultLanguage() => ot_language_default(b,script)
 fun required{nb:nat}(b: !BufN(nb),l: OtChild): OtIndex = case+ l.kind of
   | ChildPresent() => let val info=ot_language_info_in(b,l.span) in info.required end
   | ChildMissing() => @{found=false,index=0} | ChildInvalid() => @{found=false,index=0}
-implement ot_shape_context_in(b,t,domain,r,masks) = let
-  val info=ot_layout_info(t) val script=ot_script_select_in(b,info,r.script)
+implement ot_shape_context(b,t,domain,r,masks) = let
+  val info=ot_layout_info(t) val script=ot_script_select(b,info,r.script)
   val language=language(b,script,r.language)
   val required=required(b,language)
   val stage=if required.found then required_stage(ot_shape_stage_count(domain,r.profile),domain,r,
     ot_record_tag_in(b,info.features,required.index),0) else ShapeVariation()
 in @{domain=domain,request=r,masks=masks,language=language,required=required,requiredStage=stage} end
-implement ot_shape_context(b,t,domain,r,masks) = let
-  val () = buf_index_borrow(b)
-  val r = ot_shape_context_in(b,t,domain,r,masks)
-  val () = buf_unindex_borrow(b)
-in r end
 fun selected{nb:nat}{kind:int}(b: !BufN(nb),t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),stage: OtShapeStage,
   set: !OtFeatureSet): OtPlanRead(kind) =
-  if ot_shape_stage_equal(stage,c.requiredStage) then ot_stage_plan_in(b,t,c.language,set)
-  else ot_stage_plan_requested_in(b,t,c.language,set)
-implement ot_shape_plan_in(b,t,c,stage) = case+ feature_set(ot_shape_stage_tags(c.request,stage)) of
+  if ot_shape_stage_equal(stage,c.requiredStage) then ot_stage_plan(b,t,c.language,set)
+  else ot_stage_plan_requested(b,t,c.language,set)
+implement ot_shape_plan(b,t,c,stage) = case+ feature_set(ot_shape_stage_tags(c.request,stage)) of
   | ~FeatureSetRejected(e) => let val info=ot_layout_info(t) in PlanRejected(ot_error(e,info.span)) end
   | ~FeatureSetAccepted(set) => let
     val result=selected(b,t,c,stage,set)
     val ()=ot_feature_set_dispose(set)
   in result end
-implement ot_shape_plan(b,t,c,stage) = let
-  val () = buf_index_borrow(b)
-  val r = ot_shape_plan_in(b,t,c,stage)
-  val () = buf_unindex_borrow(b)
-in r end

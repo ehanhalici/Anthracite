@@ -7,9 +7,7 @@ staload "data_font/glyph/substitution/glyph_substitution_stage_types.sats"
 (* Script stages own ordered plan IDs and one uniform glyph selection.
    Different feature masks belong to separate stages. One scratch run and
    reusable workspace cover every lookup; any late failure rolls all back. *)
-fun glyph_substitution_stage_parse{n,m:nat}(b: !Buf,table: !OtLayoutTable(1,0),plan: !OtStagePlan(1,n,m),
-  metadata: !GlyphMetadata,options: GlyphSubstitutionOptions): GlyphSubstitutionStageRead
-fun glyph_substitution_stage_parse_in{n,m:nat}{nb:nat}(b: !BufN(nb),table: !OtLayoutTable(1,0),plan: !OtStagePlan(1,n,m),
+fun glyph_substitution_stage_parse{n,m:nat}{nb:nat}(b: !BufN(nb),table: !OtLayoutTable(1,0),plan: !OtStagePlan(1,n,m),
   metadata: !GlyphMetadata,options: GlyphSubstitutionOptions): GlyphSubstitutionStageRead
 fun glyph_substitution_stage_apply{nb:nat}(b: !BufN(nb),stage: !GlyphSubstitutionStage,metadata: !GlyphMetadata,
   run: GlyphRun(1)): GlyphSubstitutionStageResult

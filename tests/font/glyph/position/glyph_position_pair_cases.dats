@@ -16,13 +16,18 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_pair.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+fun gpos_pair_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GposPairRead = let
+  val () = buf_index_borrow(b)
+  val r = gpos_pair_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_position_pair_t(b: !Buf,table: !GposPairs,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_pair(b,table,metadata,positioned,flags,set,selection)
   val () = buf_unindex_borrow(b)
 in r end
 fun pair_position_test_failed(): GposPairs = anth_die_box()
-fun table(b: !Buf): GposPairs = case+ gpos_pair_parse(b,position_test_span(b),128) of
+fun table(b: !Buf): GposPairs = case+ gpos_pair_parse_t(b,position_test_span(b),128) of
   | ~PairRejected(e) => pair_position_test_failed() | ~PairAccepted(t) => t
 fun ignore_marks(): OtLookupFlags = @{rtl=false,ignoreBase=false,ignoreLigature=false,ignoreMarks=true,useMarkSet=false,attachment=0}
 fun basic(): Nat = let

@@ -1,6 +1,11 @@
 #include "font/opentype/shape/ot_shape_test.hats"
 #include "support/test_errors.hats"
 staload "data_font/opentype/shape/ot_shape_work.sats"
+fun ot_shape_schedule_parse_t{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),domain: OtLayoutDomain(kind),request: OtShapeRequest,masks: OtShapeMasks,font: int,glyphs: int) : OtShapeRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_shape_schedule_parse(b,t,domain,request,masks,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun check_row{sq:nat}(s: !OtShapeSchedule(1,sq),index: int,id: int,stage: OtShapeStage,mask: uint): Nat = let
   val n=ot_shape_schedule_count(s) val i=airlock_int(index)
 in if i >= 0 then (if i < n then let
@@ -23,7 +28,7 @@ fun table(b: !Buf,m: !GlyphMetadata): OtLayoutTable(1,0) = case+ ot_layout_parse
 fun rejected(m: !GlyphMetadata): Nat = let
   val b=shape_test_fixture(WORD16_MAX_VALUE,"0001 0000 0000") val t=table(b,m)
   val invalid: OtShapeMasks= @{initial=1u,medial=1u,final=4u,isolated=8u,mirror=16u}
-  val errors: Nat =case+ ot_shape_schedule_parse(b,t,OtSubstitution(),shape_test_request(),invalid,3,128) of
+  val errors: Nat =case+ ot_shape_schedule_parse_t(b,t,OtSubstitution(),shape_test_request(),invalid,3,128) of
     | ~ShapeRejected(e) => 0 | ~ShapeAccepted(s) => let val ()=ot_shape_schedule_dispose(s) in 1 end
   val ()=ot_layout_dispose(t) and ()=buf_free(b)
 in errors end

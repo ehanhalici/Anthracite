@@ -33,9 +33,4 @@ fun parse_bound{kind:int}{n:nat}(b: !BufN(n),s0: OtSpan,glyphs: int,domain: Gpos
   val s=ot_span_lift(s0)
 in if ot_span_in(bufn_len(b),s) then gpos_mark_matrix_parse_n(b,s,glyphs,domain)
   else MarkMatrixRejected(ot_error(OtBounds(),s0)) end
-implement gpos_mark_matrix_parse_in(b,s,glyphs,domain) = parse_bound(b,s,glyphs,domain)
-implement gpos_mark_matrix_parse(b,s,glyphs,domain) = let
-  val () = buf_index_borrow(b)
-  val r = gpos_mark_matrix_parse_in(b,s,glyphs,domain)
-  val () = buf_unindex_borrow(b)
-in r end
+implement gpos_mark_matrix_parse(b,s,glyphs,domain) = parse_bound(b,s,glyphs,domain)

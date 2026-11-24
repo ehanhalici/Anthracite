@@ -2,12 +2,10 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 datavtype OtPlanRead(kind:int) = {n,m:nat} PlanAccepted(kind) of OtStagePlan(kind,n,m) | PlanRejected(kind) of OtError
-fun ot_stage_plan{kind:int}(b: !Buf,table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet): OtPlanRead(kind)
-fun ot_stage_plan_in{kind:int}{nb:nat}(b: !BufN(nb),table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet): OtPlanRead(kind)
+fun ot_stage_plan{kind:int}{nb:nat}(b: !BufN(nb),table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet): OtPlanRead(kind)
 (* Later script stages select only explicitly requested features. The script
    scheduler assigns the required feature to one stage, not every stage. *)
-fun ot_stage_plan_requested{kind:int}(b: !Buf,table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet): OtPlanRead(kind)
-fun ot_stage_plan_requested_in{kind:int}{nb:nat}(b: !BufN(nb),table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet): OtPlanRead(kind)
+fun ot_stage_plan_requested{kind:int}{nb:nat}(b: !BufN(nb),table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet): OtPlanRead(kind)
 fun ot_plan_lookup_count{kind:int}{n,m:nat}(plan: !OtStagePlan(kind,n,m)): int(n)
 fun ot_plan_owner_count{kind:int}{n,m:nat}(plan: !OtStagePlan(kind,n,m)): int(m)
 fun ot_plan_lookup{kind:int}{n,m,i:nat | i < n}(plan: !OtStagePlan(kind,n,m),index: int(i)): [k:nat] int(k)

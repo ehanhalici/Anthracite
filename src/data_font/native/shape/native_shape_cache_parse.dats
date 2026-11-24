@@ -8,22 +8,17 @@ fun metadata{n:nat}(b: !BufN(n),info: SfntInfo,font: int): GlyphMetadataRead = l
     span= @{offset=slot.offset,length=slot.length}}
 in glyph_metadata_parse_n(b,gdef,font,info.glyphs) end
 fun positions{nb:nat}(b: !BufN(nb),info: SfntInfo,font: int,m: GlyphMetadata,sub: NativeSubstitution): NativeShapeCacheRead =
-  case+ native_shape_pos_cache_in(b,info,m,font) of
+  case+ native_shape_pos_cache(b,info,m,font) of
   | ~NativePosRejected(e) => let val ()=native_shape_sub_dispose(sub) and ()=glyph_metadata_dispose(m)
     in NativeCacheRejected(e) end
   | ~NativePosAccepted(pos) => NativeCacheAccepted(NativeShapeCache(m,sub,pos,@{font=font,glyphs=info.glyphs,units=info.units},NativePlansEmpty()))
 fun substitutions{nb:nat}(b: !BufN(nb),info: SfntInfo,font: int,m: GlyphMetadata): NativeShapeCacheRead =
-  case+ native_shape_sub_cache_in(b,info,m,font) of
+  case+ native_shape_sub_cache(b,info,m,font) of
   | ~NativeSubRejected(e) => let val ()=glyph_metadata_dispose(m) in NativeCacheRejected(e) end
   | ~NativeSubAccepted(sub) => positions(b,info,font,m,sub)
-implement native_shape_cache_parse_in(b,info,font) = case+ metadata(b,info,font) of
+implement native_shape_cache_parse(b,info,font) = case+ metadata(b,info,font) of
   | ~GlyphMetadataRejected(e) => NativeCacheRejected(e)
   | ~GlyphMetadataAccepted(m) => substitutions(b,info,font,glyph_metadata_unicode(m))
-implement native_shape_cache_parse(b,info,font) = let
-  val () = buf_index_borrow(b)
-  val r = native_shape_cache_parse_in(b,info,font)
-  val () = buf_unindex_borrow(b)
-in r end
 implement native_shape_cache_dispose(cache) = let val+ ~NativeShapeCache(m,sub,pos,info,plans)=cache
   val ()=native_shape_plans_dispose(plans)
   val ()=native_shape_sub_dispose(sub) and ()=native_shape_pos_dispose(pos)

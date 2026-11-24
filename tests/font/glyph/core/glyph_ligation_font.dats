@@ -25,6 +25,21 @@ staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+fun glyph_metadata_parse_t(b: !Buf,gdef: OtChild,font: int,glyphs: int) : GlyphMetadataRead = let
+  val () = buf_index_borrow(b)
+  val r = glyph_metadata_parse(b,gdef,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_ligation_lookup_parse_t(b: !Buf,span: OtSpan,glyphs: int) : OtLigationLookupRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_ligation_lookup_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_lookup_span_t(b: !Buf,info: OtLayoutInfo,index: int) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_lookup_span(b,info,index)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_pass_ligation_t(b: !Buf,t: !OtLigationLookup,m: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
   val r = glyph_pass_ligation(b,t,m,run,selection)
@@ -52,16 +67,16 @@ fun applied(b: !Buf,t: !OtLigationLookup,m: !GlyphMetadata,glyphs: int,o: !Buf,a
   val ()=glyph_run_dispose(r)
 in (errors+test_miss(ok)) end
 fun row(b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,o: !Buf,at: int): Nat = let
-  val child=ot_lookup_span(b,h,ot_fixture_read16(o,at))
+  val child=ot_lookup_span_t(b,h,ot_fixture_read16(o,at))
 in case+ child.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() =>
-  (case+ ot_ligation_lookup_parse(b,child.span,glyphs) of | ~LigationLookupRejected(e) => 1
+  (case+ ot_ligation_lookup_parse_t(b,child.span,glyphs) of | ~LigationLookupRejected(e) => 1
   | ~LigationLookupAccepted(t) => let val errors=applied(b,t,m,glyphs,o,at) val ()=ot_ligation_lookup_dispose(t) in errors end) end
 fun rows{n:nat} .<n>. (left: int(n),b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,o: !Buf,at: int,acc: Nat): Nat =
   if left = 0 then acc else let val errors=row(b,h,m,glyphs,o,at) val count=ot_fixture_read16(o, (at+4))
   in rows(left-1,b,h,m,glyphs,o, (at+(6+imul(count,2))), (acc+errors)) end
 fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_info_table(info,TableGdef()) of
   | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}} | ~HasSfntTable(s) => @{kind=ChildPresent(),span=s}
-fun checked(b: !Buf,info: SfntInfo,h: OtLayoutInfo,s: string): Nat = case+ glyph_metadata_parse(b,gdef(b,info),3,info.glyphs) of
+fun checked(b: !Buf,info: SfntInfo,h: OtLayoutInfo,s: string): Nat = case+ glyph_metadata_parse_t(b,gdef(b,info),3,info.glyphs) of
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(m) => let val o=ot_fixture_words(s)
     val rows_n=airlock_int(ot_fixture_read16(o,0))
     val errors=(if rows_n >= 0 then rows(rows_n,b,h,m,info.glyphs,o,2,0) else 1): Nat

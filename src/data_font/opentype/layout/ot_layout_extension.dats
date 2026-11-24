@@ -30,9 +30,4 @@ fun parse_bound{n:nat}{kind:int}(b: !BufN(n),s0: OtSpan,domain: OtLayoutDomain(k
   val s=ot_span_lift(s0)
 in if ot_span_in(bufn_len(b),s) then ot_extension_parse_n(b,s,domain)
   else ExtensionRejected(ot_error(OtBounds(),s0)) end
-implement ot_extension_parse_in(b,s,domain) = parse_bound(b,s,domain)
-implement ot_extension_parse(b,s,domain) = let
-  val () = buf_index_borrow(b)
-  val r = ot_extension_parse_in(b,s,domain)
-  val () = buf_unindex_borrow(b)
-in r end
+implement ot_extension_parse(b,s,domain) = parse_bound(b,s,domain)

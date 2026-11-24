@@ -1,6 +1,11 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
+fun ot_context_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,domain: OtLayoutDomain(kind),mode: OtContextMode) : OtContextRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_parse(b,span,glyphs,lookups,domain,mode)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_window_match_t{kind:int}(b: !Buf,p: !OtContextProgram(kind),w: !GlyphContextWindow,span: GlyphWindowSpan): OtContextMatch(kind) = let
   val () = buf_index_borrow(b)
   val r = glyph_window_match(b,p,w,span)
@@ -24,7 +29,7 @@ fun selected(b: !Buf,p: !OtContextProgram(1),mb: !Buf,m: !GlyphMetadata,r: !Glyp
   val ()=glyph_window_dispose(w)
 in if ok then 0 else 1 end
 fun parse(b: !Buf,mb: !Buf,m: !GlyphMetadata,r: !GlyphRun(1),mode: OtContextMode,expected: int): Nat =
-  case+ ot_context_parse(b,ot_fixture_span(b),128,3,OtSubstitution(),mode) of
+  case+ ot_context_parse_t(b,ot_fixture_span(b),128,3,OtSubstitution(),mode) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
     val errors=selected(b,p,mb,m,r,expected) val ()=ot_context_dispose(p)
   in errors end

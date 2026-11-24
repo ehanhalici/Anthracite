@@ -28,20 +28,35 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+fun glyph_metadata_parse_t(b: !Buf,gdef: OtChild,font: int,glyphs: int) : GlyphMetadataRead = let
+  val () = buf_index_borrow(b)
+  val r = glyph_metadata_parse(b,gdef,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_lookup_span_t(b: !Buf,info: OtLayoutInfo,index: int) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_lookup_span(b,info,index)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_sequence_lookup_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)) : OtSequenceLookupRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_sequence_lookup_parse(b,span,glyphs,domain)
+  val () = buf_unindex_borrow(b)
+in r end
 fun multiple(b: !Buf,s: OtSpan,m: !GlyphMetadata,glyphs: int,input: int,oracle: !Buf,at: int,count: int): Nat =
-  case+ ot_sequence_lookup_parse(b,s,glyphs,GsubMultiple()) of
+  case+ ot_sequence_lookup_parse_t(b,s,glyphs,GsubMultiple()) of
   | ~SequenceLookupRejected(e) => 1 | ~SequenceLookupAccepted(t) => let
     val errors=seq_font_multiple(b,t,m,glyphs,input,oracle,at,count)
     val ()=ot_sequence_lookup_dispose(t)
   in errors end
 fun alternate(b: !Buf,s: OtSpan,m: !GlyphMetadata,glyphs: int,input: int,oracle: !Buf,at: int,count: int): Nat =
-  case+ ot_sequence_lookup_parse(b,s,glyphs,GsubAlternate()) of
+  case+ ot_sequence_lookup_parse_t(b,s,glyphs,GsubAlternate()) of
   | ~SequenceLookupRejected(e) => 1 | ~SequenceLookupAccepted(t) => let
     val errors=seq_font_alternate(b,t,m,glyphs,input,oracle,at,count)
     val ()=ot_sequence_lookup_dispose(t)
   in errors end
 fun row(b: !Buf,h: OtLayoutInfo,m: !GlyphMetadata,glyphs: int,oracle: !Buf,at: int): Nat = let
-  val child=ot_lookup_span(b,h,ot_fixture_read16(oracle, (at+2)))
+  val child=ot_lookup_span_t(b,h,ot_fixture_read16(oracle, (at+2)))
   val input=ot_fixture_read16(oracle, (at+4)) and count=ot_fixture_read16(oracle, (at+6))
 in case+ child.kind of | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() =>
   (case+ ot_fixture_read16(oracle,at) of
@@ -60,7 +75,7 @@ fun gdef(b: !Buf,info: SfntInfo): OtChild = case+ sfnt_info_table(info,TableGdef
   | ~NoSfntTable() => @{kind=ChildMissing(),span= @{offset=0,length=0}}
   | ~HasSfntTable(s) => @{kind=ChildPresent(),span=s}
 fun metadata(b: !Buf,info: SfntInfo,h: OtLayoutInfo): Nat =
-  case+ glyph_metadata_parse(b,gdef(b,info),3,info.glyphs) of
+  case+ glyph_metadata_parse_t(b,gdef(b,info),3,info.glyphs) of
   | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(m) => let
     val errors=reference(b,h,m,info.glyphs) val ()=glyph_metadata_dispose(m)
   in errors end

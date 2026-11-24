@@ -3,6 +3,11 @@
 staload "data_text/source/text_source.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+fun native_shape_cache_parse_t(b: !Buf,info: SfntInfo,font: int) : NativeShapeCacheRead = let
+  val () = buf_index_borrow(b)
+  val r = native_shape_cache_parse(b,info,font)
+  val () = buf_unindex_borrow(b)
+in r end
 fun itemized(assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
   latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,ac: !NativeShapeCache): Nat =
   case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1 | ~NativeItemsAccepted(items) => let
@@ -26,10 +31,10 @@ fun source(assets: !NativeTextAssets,latin: !SfntFace,lc: !NativeShapeCache,arab
   in errors end
 fun cached(assets: !NativeTextAssets,latin: !SfntFace,lc: !NativeShapeCache,arabic: !SfntFace,path: string): Nat = let
   val+ SfntFace(b,info)=arabic
-in case+ native_shape_cache_parse(b,info,2) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(ac) => let
+in case+ native_shape_cache_parse_t(b,info,2) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(ac) => let
     val result: Nat =source(assets,latin,lc,arabic,ac,path) val ()=native_shape_cache_dispose(ac)
   in result end end
 implement pipeline_note_cases(assets,latin,arabic,path) = let val+ SfntFace(b,info)=latin
-in case+ native_shape_cache_parse(b,info,1) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(lc) => let
+in case+ native_shape_cache_parse_t(b,info,1) of | ~NativeCacheRejected(e) => 1 | ~NativeCacheAccepted(lc) => let
     val result: Nat =cached(assets,latin,lc,arabic,path) val ()=native_shape_cache_dispose(lc)
   in result end end

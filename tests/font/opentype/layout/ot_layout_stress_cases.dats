@@ -17,6 +17,21 @@ staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
 #include "font/opentype/layout/ot_layout_plan_probe.hats"
+fun ot_language_default_t(b: !Buf,script: OtChild) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_language_default(b,script)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_script_select_t(b: !Buf,info: OtLayoutInfo,tag: OtTag) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_script_select(b,info,tag)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_stage_plan_t{kind:int}(b: !Buf,table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet) : OtPlanRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_stage_plan(b,table,language,set)
+  val () = buf_unindex_borrow(b)
+in r end
 
 (* Maximum unsigned-16 reference arrays remain legal even with duplicates. *)
 fun language_fixture(): Buf = let
@@ -33,8 +48,8 @@ fun single{n,m:nat}(plan: !OtStagePlan(1,n,m)): Nat =
   else if ine(probe_owner(plan,0,0),0) then 1 else 0
 fun selected(b: !Buf,t: !OtLayoutTable(1,0),set: !OtFeatureSet): Nat = let
   val info=ot_layout_info(t)
-  val lang=ot_language_default(b,ot_script_select(b,info,layout_tag("latn")))
-in case+ ot_stage_plan(b,t,lang,set) of
+  val lang=ot_language_default_t(b,ot_script_select_t(b,info,layout_tag("latn")))
+in case+ ot_stage_plan_t(b,t,lang,set) of
   | ~PlanRejected(e) => 1 | ~PlanAccepted(plan) => let
     val errors: Nat =single(plan) val ()=ot_plan_dispose(plan)
   in errors end end

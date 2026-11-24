@@ -15,6 +15,11 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
+fun gpos_pair_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GposPairRead = let
+  val () = buf_index_borrow(b)
+  val r = gpos_pair_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun expected(b: !Buf,t: !GposPairs,first: int,second: int,a: int,c: int,found: bool): Nat = let
   val r=gpos_pair_query(b,t,first,second)
   val progress=case+ r.progress of | PairContinueSecond() => not(found) | PairContinueFollowing() => found
@@ -35,7 +40,7 @@ fun checks(b: !Buf,t: !GposPairs,which: PairFixture): Nat = case+ which of
     if r.matched andalso ieq(r.first.units.xAdvance,~10) andalso
       (case+ r.progress of | PairContinueSecond() => true | PairContinueFollowing() => false) then 0 else 1 end
 fun check(which: PairFixture): Nat = let val b=gpos_pair_fixture(which)
-  val errors=(case+ gpos_pair_parse(b,ot_fixture_span(b),10) of
+  val errors=(case+ gpos_pair_parse_t(b,ot_fixture_span(b),10) of
     | ~PairRejected(e) => 1 | ~PairAccepted(t) => let
       val errors: Nat =checks(b,t,which)
       val missing=gpos_pair_query(b,t,5,10) and negative=gpos_pair_query(b,t,5,~1)

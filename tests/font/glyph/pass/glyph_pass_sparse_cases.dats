@@ -5,6 +5,7 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
@@ -14,6 +15,11 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+fun gsub_single_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubSingleRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_single_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_pass_single_t(b: !Buf,table: !GsubSingle,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
   val r = glyph_pass_single(b,table,run,selection)
@@ -40,7 +46,7 @@ fun inspect(run: !GlyphRun(1)): Nat = let
 in if ok then 0 else 1 end
 implement pass_test_sparse() = let
   val b=ot_fixture_words("0001 0006 0001 0002 0001 000A 0019 0000")
-  val errors=(case+ gsub_single_parse(b,ot_fixture_span(b),128) of
+  val errors=(case+ gsub_single_parse_t(b,ot_fixture_span(b),128) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
     var e: int=0
     val run=pass_test_take(glyph_pass_single_t(b,t,sparse(e),@{kind=GlyphAll(),mask=0u}),4,4,e)

@@ -15,7 +15,12 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
-fun reject(b: !Buf,s: OtSpan,glyphs: int): Nat = case+ gpos_pair_parse(b,s,glyphs) of
+fun gpos_pair_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GposPairRead = let
+  val () = buf_index_borrow(b)
+  val r = gpos_pair_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun reject(b: !Buf,s: OtSpan,glyphs: int): Nat = case+ gpos_pair_parse_t(b,s,glyphs) of
   | ~PairRejected(e) => 0 | ~PairAccepted(t) => let val ()=gpos_pair_dispose(t) in 1 end
 fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,len: int,acc: Nat): Nat =
   if n = 0 then acc else cuts(n-1,b, (len+1), (acc+reject(b,@{offset=8,length=len},10)))

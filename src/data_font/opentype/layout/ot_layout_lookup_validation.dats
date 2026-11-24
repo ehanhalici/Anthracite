@@ -77,5 +77,3 @@ implement ot_lookups_work(b,info,domain,caps,remaining) = let
   val () = buf_unindex_borrow(b)
 in r end
 
-implement ot_lookups_validate(b,info,domain,caps) = let var remaining: int=OT_WORK_BUDGET in
-  ot_lookups_work(b,info,domain,caps,remaining) end

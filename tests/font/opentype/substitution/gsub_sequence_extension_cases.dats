@@ -20,12 +20,22 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
+fun gsub_single_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubSingleRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_single_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_extension_parse_t{kind:int}(b: !Buf,span: OtSpan,domain: OtLayoutDomain(kind)) : OtExtensionRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_extension_parse(b,span,domain)
+  val () = buf_unindex_borrow(b)
+in r end
 fun target {kind:int}(b: !Buf,domain: OtLayoutDomain(kind),expected: int): Nat =
-  case+ ot_extension_parse(b,ot_fixture_span(b),domain) of
+  case+ ot_extension_parse_t(b,ot_fixture_span(b),domain) of
   | ~ExtensionRejected(e) => 1 | ~ExtensionAccepted(v) =>
     if ieq(v.span.offset,expected) then 0 else 1
 fun reject {kind:int}(b: !Buf,domain: OtLayoutDomain(kind)): Nat =
-  case+ ot_extension_parse(b,ot_fixture_span(b),domain) of
+  case+ ot_extension_parse_t(b,ot_fixture_span(b),domain) of
   | ~ExtensionRejected(e) => 0 | ~ExtensionAccepted(v) => 1
 fun change(at: int,value: int): Nat = let
   val b=ot_fixture_words("0001 0001 0000 0008 0001")
@@ -36,11 +46,11 @@ in errors end
 fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,length: int,acc: Nat): Nat =
   if n = 0 then acc else let
     val s= @{offset=8,length=length}
-    val error=(case+ ot_extension_parse(b,s,OtSubstitution()) of
+    val error=(case+ ot_extension_parse_t(b,s,OtSubstitution()) of
       | ~ExtensionRejected(e) => 0 | ~ExtensionAccepted(v) => 1): Nat
   in cuts(n-1,b, (length+1), (acc+error)) end
-fun extended_single(b: !Buf): Nat = case+ ot_extension_parse(b,ot_fixture_span(b),OtSubstitution()) of
-  | ~ExtensionRejected(e) => 1 | ~ExtensionAccepted(v) => case+ gsub_single_parse(b,v.span,2) of
+fun extended_single(b: !Buf): Nat = case+ ot_extension_parse_t(b,ot_fixture_span(b),OtSubstitution()) of
+  | ~ExtensionRejected(e) => 1 | ~ExtensionAccepted(v) => case+ gsub_single_parse_t(b,v.span,2) of
     | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
       val r=gsub_single_query(b,t,0)
       val ok=r.matched andalso ieq(r.glyph,1)

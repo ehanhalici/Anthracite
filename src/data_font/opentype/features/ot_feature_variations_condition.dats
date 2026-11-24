@@ -54,12 +54,6 @@ implement ot_condition_set_eval_n(b, child, coords, axisCount) = case+ child.kin
 
 fun eval_bound {n:nat} (b: !BufN(n), span0: OtSpan, coords: !Buf, axisCount: int): bool = let val span = ot_span_lift(span0) in
   if ot_span_in(bufn_len(b), span) then ot_condition_eval_n(b, span, coords, axisCount) else false end
-implement ot_condition_eval(b, span, coords, axisCount) = let
-  val () = buf_index_borrow(b)
-  val r = eval_bound(b, span, coords, axisCount)
-  val () = buf_unindex_borrow(b)
-in r end
-
 fun set_bound {n:nat} (b: !BufN(n), child: OtChild, coords: !Buf, axisCount: int): bool = let
   val span = ot_span_lift(child.span)
 in case+ child.kind of
@@ -67,8 +61,3 @@ in case+ child.kind of
   | ChildInvalid() => false
   | ChildPresent() => if ot_span_in(bufn_len(b), span)
       then ot_condition_set_eval_n(b, @{kind=ChildPresent(), span=span}, coords, axisCount) else false end
-implement ot_condition_set_eval(b, child, coords, axisCount) = let
-  val () = buf_index_borrow(b)
-  val r = set_bound(b, child, coords, axisCount)
-  val () = buf_unindex_borrow(b)
-in r end

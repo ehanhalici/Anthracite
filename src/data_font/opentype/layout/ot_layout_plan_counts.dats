@@ -43,15 +43,10 @@ fun features {nb,c1,c2,cs,lk,f,i,n:nat | 4*lk <= c1; 4*lk <= c2; i+n == f; f <= 
       else feature_edges(b,ot_feature_at_in(b,info,i),lookups,counts,seen,i,total)
   in if ilt(next,0) then ~1 else features(n-1,b,info,selected,all,lookups,counts,seen,i+1,next) end
 
-implement ot_plan_count_edges_in(b,info,selected,lookups,counts,seen) = let
+implement ot_plan_count_edges(b,info,selected,lookups,counts,seen) = let
   val+ OtFeatureSelection(flags,f)=selected
   val total=airlock_int(features(f,b,info,flags,f,lookups,counts,seen,0,0))
 in if total >= 0 then total else ~1 end
-implement ot_plan_count_edges(b,info,selected,lookups,counts,seen) = let
-  val () = buf_index_borrow(b)
-  val r = ot_plan_count_edges_in(b,info,selected,lookups,counts,seen)
-  val () = buf_unindex_borrow(b)
-in r end
 (* offsets[i] for i <= l, counts[i] for i < l: i + r = l. *)
 fun prefixes {c1,c2,l,i,r:nat | 4*l <= c1; 4*(l+1) <= c2; i+r == l} .<r>. (r: int(r),counts: !BufN(c1),offsets: !BufN(c2),all: int(l),
   i: int(i),total: int): int = let

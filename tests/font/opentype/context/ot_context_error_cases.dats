@@ -16,9 +16,14 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
 #include "foundation/nat_ix.hats"
+fun ot_context_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,domain: OtLayoutDomain(kind),mode: OtContextMode) : OtContextRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_parse(b,span,glyphs,lookups,domain,mode)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun reject(b: !Buf,s: OtSpan,mode: OtContextMode,glyphs: int,lookups: int): Nat =
-  case+ ot_context_parse(b,s,glyphs,lookups,OtSubstitution(),mode) of
+  case+ ot_context_parse_t(b,s,glyphs,lookups,OtSubstitution(),mode) of
   | ~ContextRejected(e) => 0 | ~ContextAccepted(program) => let val ()=ot_context_dispose(program) in 1 end
 fun cuts {n:nat} .<n>. (n: int(n),b: !Buf,mode: OtContextMode,length: int,acc: Nat): Nat =
   if n = 0 then acc else cuts(n-1,b,mode, (length+1), (acc+reject(b,@{offset=8,length=length},mode,10,3)))
@@ -46,9 +51,9 @@ in errors end
 fun expanded_position(): Nat = let
   val b=context_fixture(PlainCoverage())
   val ()=ot_fixture_put16(b,10,2)
-  val substitution=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
+  val substitution=case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => false | ~ContextAccepted(p) => let val ()=ot_context_dispose(p) in true end
-  val positioning=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtPositioning(),ContextPlain()) of
+  val positioning=case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,OtPositioning(),ContextPlain()) of
     | ~ContextRejected(e) => true | ~ContextAccepted(p) => let val ()=ot_context_dispose(p) in false end
   val ()=buf_free(b)
 in test_miss(substitution)+test_miss(positioning) end

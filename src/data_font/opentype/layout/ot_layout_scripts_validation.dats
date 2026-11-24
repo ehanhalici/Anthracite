@@ -60,5 +60,3 @@ implement ot_scripts_work(b,info,remaining) = let
   val () = buf_unindex_borrow(b)
 in r end
 
-implement ot_scripts_validate(b,info) = let var remaining: int=OT_WORK_BUDGET in
-  ot_scripts_work(b,info,remaining) end

@@ -4,6 +4,16 @@ staload "data_font/glyph/core/glyph_arabic.sats"
 staload "data_text/arabic/joining/arabic_join.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 staload "data_text/utf8/utf8.sats"
+fun ot_shape_schedule_parse_t{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),domain: OtLayoutDomain(kind),request: OtShapeRequest,masks: OtShapeMasks,font: int,glyphs: int) : OtShapeRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_shape_schedule_parse(b,t,domain,request,masks,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_substitution_graph_parse_t(b: !Buf,table: !OtLayoutTable(1,0),font: int,glyphs: int) : OtSubstitutionGraphRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_substitution_graph_parse(b,table,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_substitution_schedule_apply_t{sq:nat}(b: !Buf,g: !OtSubstitutionGraph,s: !OtShapeSchedule(1,sq),metadata: !GlyphMetadata,run: GlyphRun(1)): GlyphSubstitutionStageResult = let
   val () = buf_index_borrow(b)
   val r = glyph_substitution_schedule_apply(b,g,s,metadata,run)
@@ -42,13 +52,13 @@ fun scheduled{sq:nat}(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m:
 in errors end
 fun graph{sq:nat}(face: !SfntFace,db: !UnicodeDb,joining: !PropertyMap(3),m: !GlyphMetadata,
   t: !OtLayoutTable(1,0),s: OtShapeSchedule(1,sq)): Nat = let val+ SfntFace(b,info)=face
-in case+ ot_substitution_graph_parse(b,t,3,info.glyphs) of
+in case+ ot_substitution_graph_parse_t(b,t,3,info.glyphs) of
   | ~SubstitutionGraphRejected(e) => let val ()=ot_shape_schedule_dispose(s) in 1 end
   | ~SubstitutionGraphAccepted(g) => let val errors: Nat =scheduled(face,db,joining,m,g,s)
     val ()=ot_substitution_graph_dispose(g) in errors end end
 implement shape_test_font(face,db,joining) = let
   val+ SfntFace(b,info)=face val m=nominal_test_metadata(b,info) val t=table(b,info,m)
-  val errors: Nat =case+ ot_shape_schedule_parse(b,t,OtSubstitution(),shape_test_request(),shape_test_masks(),3,info.glyphs) of
+  val errors: Nat =case+ ot_shape_schedule_parse_t(b,t,OtSubstitution(),shape_test_request(),shape_test_masks(),3,info.glyphs) of
     | ~ShapeRejected(e) => 1 | ~ShapeAccepted(s) => graph(face,db,joining,m,t,s)
   val ()=ot_layout_dispose(t) and ()=glyph_metadata_dispose(m)
 in errors end

@@ -15,6 +15,16 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
+fun glyph_metadata_parse_t(b: !Buf,gdef: OtChild,font: int,glyphs: int) : GlyphMetadataRead = let
+  val () = buf_index_borrow(b)
+  val r = glyph_metadata_parse(b,gdef,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_single_lookup_parse_t(b: !Buf,span: OtSpan,glyphs: int) : OtSingleLookupRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_single_lookup_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun metadata_failed(): GlyphMetadata = anth_die_box()
 fun lookup_failed(): OtSingleLookup = anth_die_box()
 implement lookup_test_fixture(flags) = let
@@ -22,9 +32,9 @@ implement lookup_test_fixture(flags) = let
   val ()=ot_fixture_put16(b,62,flags)
 in b end
 implement lookup_test_metadata(b,font,glyphs) =
-  case+ glyph_metadata_parse(b,@{kind=ChildPresent(),span= @{offset=8,length=60}},font,glyphs) of
+  case+ glyph_metadata_parse_t(b,@{kind=ChildPresent(),span= @{offset=8,length=60}},font,glyphs) of
   | ~GlyphMetadataRejected(e) => metadata_failed() | ~GlyphMetadataAccepted(metadata) => metadata
-implement lookup_test_table(b,glyphs) = case+ ot_single_lookup_parse(b,@{offset=68,length=isub(buf_len(b),68)},glyphs) of
+implement lookup_test_table(b,glyphs) = case+ ot_single_lookup_parse_t(b,@{offset=68,length=isub(buf_len(b),68)},glyphs) of
   | ~SingleLookupRejected(e) => lookup_failed() | ~SingleLookupAccepted(t) => t
 fun rows{n:nat} .<n>. (n: int(n),run: !GlyphRun(1),expected: !Buf,i: int,acc: Nat): Nat =
   if n = 0 then acc else let

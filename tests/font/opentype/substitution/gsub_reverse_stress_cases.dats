@@ -17,6 +17,11 @@ staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_reverse_contracts.sats"
+fun gsub_reverse_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubReverseRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_reverse_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun offsets {n:nat} .<n>. (n: int(n),b: !Buf,at: int): void =
   if n = 0 then () else let val ()=fixture_put16(b,at,65534) in
@@ -33,7 +38,7 @@ fun fixture(): Buf = let
   val ()=buf_fill(b)
 in b end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 4 then bufn_set32(b,0,1) else ()
-fun parsed(b: !Buf): Nat = case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of
+fun parsed(b: !Buf): Nat = case+ gsub_reverse_parse_t(b,ot_fixture_span(b),2) of
   | ~ReverseRejected(e) => 1 | ~ReverseAccepted(t) => let
     val input=bufn_make(131048)
     val r=gsub_reverse_match(b,t,input,32762,32761)

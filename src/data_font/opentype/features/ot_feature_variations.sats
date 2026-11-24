@@ -25,13 +25,7 @@ fun ot_feature_table_subst_find_n{n,o,l:nat | o + l <= n}(
   b: !BufN(n), substSpan: OtSpanAt(o,l), featureIndex: int
 ): OtChildOf(n)
 
-fun ot_condition_eval(
-  b: !Buf, span: OtSpan, coords: !Buf, axisCount: int
-): bool
 
-fun ot_condition_set_eval(
-  b: !Buf, child: OtChild, coords: !Buf, axisCount: int
-): bool
 
 fun ot_feature_variations_active_subst(
   b: !Buf, vinfo: OtFeatureVariationsInfo, coords: !Buf, axisCount: int
@@ -41,6 +35,3 @@ fun ot_feature_table_subst_find(
   b: !Buf, substSpan: OtSpan, featureIndex: int
 ): OtChild
 
-fun ot_feature_at_with_variations(
-  b: !Buf, info: OtLayoutInfo, featureIndex: int, coords: !Buf, axisCount: int
-): OtFeatureInfo

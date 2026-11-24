@@ -17,6 +17,11 @@ staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_reverse_contracts.sats"
+fun gsub_reverse_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubReverseRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_reverse_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 
 (* Current {5,6}, backtrack {2} then {1}, lookahead {7}, replacement {8,9}. *)
 implement reverse_fixture() = ot_fixture_words("0001 0014 0002 001C 0022 0001 0028 0002 0008 0009 0001 0002 0005 0006 0001 0001 0002 0001 0001 0001 0001 0001 0007")
@@ -43,13 +48,13 @@ fun queries(b: !Buf,t: !GsubReverse): Nat = let
   val reversed=miss(b,t,v,4,2)
   val ()=bufn_free(v)
 in good+second+reversed end
-fun parsed(b: !Buf): Nat = case+ gsub_reverse_parse(b,ot_fixture_span(b),10) of
+fun parsed(b: !Buf): Nat = case+ gsub_reverse_parse_t(b,ot_fixture_span(b),10) of
   | ~ReverseRejected(e) => 1 | ~ReverseAccepted(t) => let
     val errors: Nat =queries(b,t) val ()=gsub_reverse_dispose(t)
   in errors end
 fun no_context(): Nat = let
   val b=ot_fixture_words("0001 000C 0000 0000 0001 0001 0001 0001 0000")
-  val errors=(case+ gsub_reverse_parse(b,ot_fixture_span(b),2) of
+  val errors=(case+ gsub_reverse_parse_t(b,ot_fixture_span(b),2) of
     | ~ReverseRejected(e) => 1 | ~ReverseAccepted(t) => let
       val v=bufn_make(4)
       val errors: Nat =expect(b,t,v,1,0,1)

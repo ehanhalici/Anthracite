@@ -15,6 +15,11 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_single_contracts.sats"
+fun gsub_single_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubSingleRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_single_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun miss(b: !Buf,t: !GsubSingle,glyph: int): Nat = let val r=gsub_single_query(b,t,glyph) in
   if not(r.matched) andalso ieq(r.glyph,glyph) then 0 else 1 end
@@ -27,7 +32,7 @@ fun expected(s: string,glyphs: int,input: int,output: int): Nat = let
 in errors end
 fun empty(): Nat = let
   val b=ot_fixture_words("0002 0006 0000 0001 0000")
-  val errors=(case+ gsub_single_parse(b,ot_fixture_span(b),8) of
+  val errors=(case+ gsub_single_parse_t(b,ot_fixture_span(b),8) of
     | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
       val errors: Nat =queries(b,t)+miss(b,t,0)
       val ()=gsub_single_dispose(t)

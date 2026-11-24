@@ -29,22 +29,10 @@ fun ot_item_var_data_delta_n{n,o,l:nat | o + l <= n}(
   b: !BufN(n), s: OtSpanAt(o,l), regions: OtVariationRegionList, inner: int, coords: !Buf, axisCount: int
 ): FontUnitDelta
 
-fun ot_item_var_region_scalar(
-  b: !Buf, regions: OtVariationRegionList, regionIndex: int, coords: !Buf, axisCount: int
-): [s:nat | s <= 65536] int(s)
 
 fun ot_item_var_store_delta(
   b: !Buf, store: OtItemVarStoreInfo, outerIndex: int, innerIndex: int, coords: !Buf, axisCount: int
 ): FontUnitDelta
 
-fun ot_item_var_data_delta(
-  b: !Buf, s: OtSpan, regions: OtVariationRegionList, inner: int, coords: !Buf, axisCount: int
-): FontUnitDelta
 
-fun gdef_var_store_parse(
-  b: !Buf, h: GdefHeaderInfo
-): OtItemVarStoreRead
 
-fun gdef_var_store_delta(
-  b: !Buf, h: GdefHeaderInfo, outerIndex: int, innerIndex: int, coords: !Buf, axisCount: int
-): FontUnitDelta

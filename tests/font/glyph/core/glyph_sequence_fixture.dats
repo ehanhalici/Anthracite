@@ -22,15 +22,25 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
+fun glyph_metadata_parse_t(b: !Buf,gdef: OtChild,font: int,glyphs: int) : GlyphMetadataRead = let
+  val () = buf_index_borrow(b)
+  val r = glyph_metadata_parse(b,gdef,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_sequence_lookup_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GsubSequenceDomain(kind)) : OtSequenceLookupRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_sequence_lookup_parse(b,span,glyphs,domain)
+  val () = buf_unindex_borrow(b)
+in r end
 fun seq_metadata_failed(): GlyphMetadata = anth_die_box()
 fun seq_lookup_failed{kind:int}(): OtSequenceLookup(kind) = anth_die_box()
 fun seq_run_failed(): GlyphRun(1) = anth_die_box()
 implement seq_test_fixture() = ot_fixture_words(
   "0002 0000 0002 000A 0020 0001 0008 0001 000E 0001 0001 000A 0003 000B 0000 000B 0001 0008 0001 000E 0001 0001 000B 0002 000C 000D")
 implement seq_test_metadata(b,font,glyphs) =
-  case+ glyph_metadata_parse(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},font,glyphs) of
+  case+ glyph_metadata_parse_t(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},font,glyphs) of
   | ~GlyphMetadataRejected(e) => seq_metadata_failed() | ~GlyphMetadataAccepted(m) => m
-implement seq_test_table(b,d) = case+ ot_sequence_lookup_parse(b,ot_fixture_span(b),128,d) of
+implement seq_test_table(b,d) = case+ ot_sequence_lookup_parse_t(b,ot_fixture_span(b),128,d) of
   | ~SequenceLookupRejected(e) => seq_lookup_failed() | ~SequenceLookupAccepted(t) => t
 fun append{n:nat} .<n>. (left: int(n),run: GlyphRun(0),input: int,i: int,errors: &Nat >> _): GlyphRun(0) =
   if left = 0 then run else let

@@ -1,5 +1,10 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
+fun ot_context_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,domain: OtLayoutDomain(kind),mode: OtContextMode) : OtContextRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_parse(b,span,glyphs,lookups,domain,mode)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_window_match_t{kind:int}(b: !Buf,p: !OtContextProgram(kind),w: !GlyphContextWindow,span: GlyphWindowSpan): OtContextMatch(kind) = let
   val () = buf_index_borrow(b)
   val r = glyph_window_match(b,p,w,span)
@@ -14,7 +19,7 @@ fun prepared(errors: &Nat >> _): GlyphRun(1) = let
 in r end
 fun look(mb: !Buf,m: !GlyphMetadata,r: !GlyphRun(1)): Nat = let
   val b=ot_fixture_words("0003 0000 0001 000E 0001 0014 0000 0001 0001 000C 0001 0001 000D")
-  val errors=(case+ ot_context_parse(b,ot_fixture_span(b),128,0,OtPositioning(),ContextChained()) of
+  val errors=(case+ ot_context_parse_t(b,ot_fixture_span(b),128,0,OtPositioning(),ContextChained()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
       var remaining: int=2
       val w=window_test_make(ot_context_limits(b,p))

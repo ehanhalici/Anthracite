@@ -104,11 +104,3 @@ implement ot_item_var_store_delta(b, store, outerIndex, innerIndex, coords, axis
   val () = buf_unindex_borrow(b)
 in r end
 
-implement gdef_var_store_parse(b, h) = case+ h.variations.kind of
-  | ChildPresent() => ot_item_var_store_parse(b, h.variations.span)
-  | ChildMissing() => ItemVarStoreRejected(ot_error(OtBounds(), h.span)) | ChildInvalid() => ItemVarStoreRejected(ot_error(OtBounds(), h.span))
-
-implement gdef_var_store_delta(b, h, outerIndex, innerIndex, coords, axisCount) =
-  case+ gdef_var_store_parse(b, h) of
-  | ~ItemVarStoreAccepted(store) => ot_item_var_store_delta(b, store, outerIndex, innerIndex, coords, axisCount)
-  | ~ItemVarStoreRejected(_) => 0

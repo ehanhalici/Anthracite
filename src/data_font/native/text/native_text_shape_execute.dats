@@ -15,4 +15,4 @@ in case+ native_shape_text_parse_range(b,info,plan,n,mcm,source,item.start,item.
     | ~Some_vt(context) => let val result=shaped(b,info,cache,plan,data,text,context,scale)
       val ()=native_shape_text_dispose(text)
     in result end) end
-implement native_item_shape_planned_in(b,info,cache,assets,a,contexts,item,plan,scale) = planned(b,info,cache,assets,a,contexts,item,plan,scale)
+implement native_item_shape_planned(b,info,cache,assets,a,contexts,item,plan,scale) = planned(b,info,cache,assets,a,contexts,item,plan,scale)

@@ -16,6 +16,11 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_ligature_contracts.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
+fun gsub_ligatures_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubLigaturesRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_ligatures_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun work(b: !Buf,t: !GsubLigatures): Nat = let
   val+ GsubLigatures(info)=t
   var remaining: int=1
@@ -36,7 +41,7 @@ fun budget{n:nat}(b: !Buf,t: !GsubLigatures,input: !BufN(n)): Nat = let
   val+ GsubLigatures(info)=t
 in if exhausted andalso not(r.result.matched) andalso ieq(remaining,0) andalso ieq(info.maximum,WORD16_MAX_VALUE) then 0 else 1 end
 fun poke{n:nat}(b: !BufN(n)): void = if bufn_capacity(b) >= 262140 then bufn_set32(b,65534,1) else ()
-fun parsed(b: !Buf): Nat = case+ gsub_ligatures_parse(b,ot_fixture_span(b),2) of
+fun parsed(b: !Buf): Nat = case+ gsub_ligatures_parse_t(b,ot_fixture_span(b),2) of
   | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
     val input=bufn_make(262140)
     val errors: Nat =matched(b,t,input)+work(b,t)+budget(b,t,input)

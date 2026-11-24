@@ -15,6 +15,11 @@ staload "data_font/opentype/context/ot_context.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
+fun ot_context_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,domain: OtLayoutDomain(kind),mode: OtContextMode) : OtContextRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_parse(b,span,glyphs,lookups,domain,mode)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun input(): [n:nat] BufN(n) = let
   val b=bufn_make(24)
@@ -56,7 +61,7 @@ fun queried{kind:int}(b: !Buf,p: !OtContextProgram(kind),which: ContextFixture):
 in (bounded_errors+(actions(b,r)+test_miss(not(boundary.matched) andalso not(before.matched) andalso not(miss.matched)
   andalso (changed.matched = expected)))) end
 fun parsed{kind:int}(b: !Buf,which: ContextFixture,domain: OtLayoutDomain(kind)): Nat =
-  case+ ot_context_parse(b,ot_fixture_span(b),10,3,domain,context_fixture_mode(which)) of
+  case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,domain,context_fixture_mode(which)) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
     val errors: Nat =queried(b,p,which) val ()=ot_context_dispose(p)
   in errors end

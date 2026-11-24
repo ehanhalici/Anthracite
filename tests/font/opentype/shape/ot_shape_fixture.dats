@@ -1,4 +1,9 @@
 #include "font/opentype/shape/ot_shape_test.hats"
+fun ot_shape_schedule_parse_t{kind:int}(b: !Buf,t: !OtLayoutTable(kind,0),domain: OtLayoutDomain(kind),request: OtShapeRequest,masks: OtShapeMasks,font: int,glyphs: int) : OtShapeRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_shape_schedule_parse(b,t,domain,request,masks,font,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun shape_test_failed(): [n:nat] OtShapeSchedule(1,n) = anth_die_box()
 fun append_words(b: &Buf >> Buf,words: string): void = let val child=ot_fixture_words(words)
   val ()=buf_append_at(b,child,8,isub(buf_len(child),8)) in buf_free(child) end
@@ -18,7 +23,7 @@ implement shape_test_request() = @{profile=ShapeArabicHorizontal(),script= @{cod
 implement shape_test_schedule(b,m,required) = case+ ot_layout_parse(b,ot_fixture_span(b),OtSubstitution(),glyph_metadata_capabilities(m)) of
   | ~LayoutRejected(e) => let val ()=println!("event=shape_fixture status=layout_rejected offset=",e.offset)
     in shape_test_failed() end | ~LayoutAccepted(t) => let
-    val result=ot_shape_schedule_parse(b,t,OtSubstitution(),shape_test_request(),shape_test_masks(),3,128)
+    val result=ot_shape_schedule_parse_t(b,t,OtSubstitution(),shape_test_request(),shape_test_masks(),3,128)
     val ()=ot_layout_dispose(t)
   in case+ result of | ~ShapeRejected(e) => let val ()=println!("event=shape_fixture status=schedule_rejected offset=",e.offset)
     in shape_test_failed() end | ~ShapeAccepted(s) => s end

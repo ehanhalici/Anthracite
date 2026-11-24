@@ -15,6 +15,11 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_single_contracts.sats"
+fun gsub_single_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubSingleRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_single_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun array_fixture(): Buf = let
   val b=buf_make(131074)
@@ -40,7 +45,7 @@ fun queries {n:nat} .<n>. (n: int(n),b: !Buf,t: !GsubSingle,kind: QueryOracle,gl
     val ok=(expected.matched = result.matched) andalso ieq(expected.glyph,result.glyph)
   in queries(n-1,b,t,kind, (glyph+1), (total+test_miss(ok))) end
 fun parsed(b: !Buf,glyphs: int,kind: QueryOracle): Nat =
-  case+ gsub_single_parse(b,ot_fixture_span(b),glyphs) of
+  case+ gsub_single_parse_t(b,ot_fixture_span(b),glyphs) of
   | ~SingleRejected(e) => 1 | ~SingleAccepted(t) => let
     val errors: Nat =queries(65538,b,t,kind,~1,0)
     val ()=gsub_single_dispose(t)

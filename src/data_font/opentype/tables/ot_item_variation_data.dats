@@ -70,8 +70,3 @@ fun data_bound {n:nat} (
 ): FontUnitDelta = let val s = ot_span_lift(s0) in
   if ot_span_in(bufn_len(b), s) then ot_item_var_data_delta_n(b, s, regions, inner, coords, axisCount)
   else row_missing() end
-implement ot_item_var_data_delta(b, s, regions, inner, coords, axisCount) = let
-  val () = buf_index_borrow(b)
-  val r = data_bound(b, s, regions, inner, coords, axisCount)
-  val () = buf_unindex_borrow(b)
-in r end

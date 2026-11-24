@@ -20,11 +20,21 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+fun gsub_ligatures_parse_t(b: !Buf,span: OtSpan,glyphs: int) : GsubLigaturesRead = let
+  val () = buf_index_borrow(b)
+  val r = gsub_ligatures_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
+fun ot_lookup_span_t(b: !Buf,info: OtLayoutInfo,index: int) : OtChild = let
+  val () = buf_index_borrow(b)
+  val r = ot_lookup_span(b,info,index)
+  val () = buf_unindex_borrow(b)
+in r end
 fun input {c,n,i:nat} .<n>. (n: int(n),v: !BufN(c),oracle: !Buf,at: int,i: int(i)): void =
   if n = 0 then () else if 4*i+4 <= bufn_capacity(v) then let val ()=bufn_set32(v,i,ot_fixture_read16(oracle, (at+imul(i,2)))) in
     input(n-1,v,oracle,at,i+1) end else ()
 fun payload(b: !Buf,s: OtSpan,glyphs: int,oracle: !Buf,at: int): Nat =
-  case+ gsub_ligatures_parse(b,s,glyphs) of
+  case+ gsub_ligatures_parse_t(b,s,glyphs) of
   | ~LigaturesRejected(e) => 1 | ~LigaturesAccepted(t) => let
     val size=ot_fixture_read16(oracle, (at+4))
     val expected=ot_fixture_read16(oracle, (at+2))
@@ -38,7 +48,7 @@ fun payload(b: !Buf,s: OtSpan,glyphs: int,oracle: !Buf,at: int): Nat =
   in if ok then 0 else 1 end
 fun lookup(b: !Buf,info: OtLayoutInfo,glyphs: int,oracle: !Buf,at: int): Nat = let
   val index=ot_fixture_read16(oracle,at)
-in if ige(index,info.lookupCount) then 1 else let val child=ot_lookup_span(b,info,index) in
+in if ige(index,info.lookupCount) then 1 else let val child=ot_lookup_span_t(b,info,index) in
   case+ child.kind of
   | ChildMissing() => 1 | ChildInvalid() => 1 | ChildPresent() => let val s=child.span in
     if ilt(s.length,8) orelse ine(ot_fixture_word16(b,s,0),4) orelse ine(ot_fixture_word16(b,s,4),1) then 1 else let

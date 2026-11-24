@@ -15,13 +15,18 @@ staload "data_font/opentype/context/ot_context.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
+fun ot_context_parse_t{kind:int}(b: !Buf,span: OtSpan,glyphs: int,lookups: int,domain: OtLayoutDomain(kind),mode: OtContextMode) : OtContextRead(kind) = let
+  val () = buf_index_borrow(b)
+  val r = ot_context_parse(b,span,glyphs,lookups,domain,mode)
+  val () = buf_unindex_borrow(b)
+in r end
 
 fun input(): [n:nat] BufN(n) = let
   val b=bufn_make(16)
   val ()=bufn_set32(b,0,5) and ()=bufn_set32(b,1,6) and ()=bufn_set32(b,2,7)
 in b end
 fun noop(b: !Buf,mode: OtContextMode): Nat =
-  case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),mode) of
+  case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,OtSubstitution(),mode) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=input()
     val r=ot_context_match(b,program,v,3,0)
@@ -31,7 +36,7 @@ fun noop(b: !Buf,mode: OtContextMode): Nat =
 fun empty_set(): Nat = let
   val b=context_fixture(PlainGlyph())
   val ()=ot_fixture_put16(b,6,0)
-  val errors: Nat=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
+  val errors: Nat=case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
       val v=input()
       val r=ot_context_match(b,program,v,3,0)
@@ -41,7 +46,7 @@ fun empty_set(): Nat = let
 in errors end
 fun ignored_extra(): Nat = let
   val b=ot_fixture_words("0001 0008 0001 0010 0001 0002 0005 0006 0001 0004 0002 0000 0006")
-  val errors: Nat=case+ ot_context_parse(b,ot_fixture_span(b),10,0,OtSubstitution(),ContextPlain()) of
+  val errors: Nat=case+ ot_context_parse_t(b,ot_fixture_span(b),10,0,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
       val v=input()
       val r=ot_context_match(b,program,v,3,1)
@@ -54,7 +59,7 @@ fun lookup_is{kind:int}(a: OtContextActionRead(kind),lookup: int): bool =
   | ~ContextActionFound(x) => ieq(x.lookup,lookup)
   | ~ContextActionOutside() => false
 fun priority(b: !Buf,expected: int,lookup: int): Nat =
-  case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
+  case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
   | ~ContextRejected(e) => 1 | ~ContextAccepted(program) => let
     val v=input()
     val r=ot_context_match(b,program,v,3,0)
@@ -67,7 +72,7 @@ fun priority(b: !Buf,expected: int,lookup: int): Nat =
   in error end
 fun limited_priority(): Nat = let
   val b=ot_fixture_words("0001 0008 0001 000E 0001 0001 0005 0002 0006 0010 0002 0001 0006 0000 0001 0001 0001 0000 0002")
-  val errors: Nat=case+ ot_context_parse(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
+  val errors: Nat=case+ ot_context_parse_t(b,ot_fixture_span(b),10,3,OtSubstitution(),ContextPlain()) of
     | ~ContextRejected(e) => 1 | ~ContextAccepted(p) => let
       val v=input()
       val r=ot_context_match_bounded(b,p,v,3,0,1)

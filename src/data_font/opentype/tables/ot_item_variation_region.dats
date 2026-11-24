@@ -73,8 +73,3 @@ fun region_scalar_raw {n:nat} (b: !BufN(n), regions: OtVariationRegionList, regi
 
 implement ot_item_var_region_scalar_n(b, regions, regionIndex, coords, axisCount) =
   checked_upto("ot_item_var_region_scalar", region_scalar_raw(b, regions, regionIndex, coords, axisCount), 65536)
-implement ot_item_var_region_scalar(b, regions, regionIndex, coords, axisCount) = let
-  val () = buf_index_borrow(b)
-  val r = ot_item_var_region_scalar_n(b, regions, regionIndex, coords, axisCount)
-  val () = buf_unindex_borrow(b)
-in r end

@@ -17,13 +17,18 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_lookup.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+fun ot_position_lookup_parse_t(b: !Buf,span: OtSpan,glyphs: int) : OtPositionLookupRead = let
+  val () = buf_index_borrow(b)
+  val r = ot_position_lookup_parse(b,span,glyphs)
+  val () = buf_unindex_borrow(b)
+in r end
 fun glyph_position_lookup_t(b: !Buf,lookup: !OtPositionLookup,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_lookup(b,lookup,metadata,positioned,selection,direction)
   val () = buf_unindex_borrow(b)
 in r end
 fun cached_mark_position_test_failed(): OtPositionLookup = anth_die_box()
-fun table(b: !Buf): OtPositionLookup = case+ ot_position_lookup_parse(b,position_test_span(b),128) of
+fun table(b: !Buf): OtPositionLookup = case+ ot_position_lookup_parse_t(b,position_test_span(b),128) of
   | ~PositionLookupRejected(e) => cached_mark_position_test_failed() | ~PositionLookupAccepted(t) => t
 fun priority(): Nat = let
   val b=position_test_fixture("0004 0000 0002 000A 0032 0001 000C 0012 0001 0018 0024 0001 0001 0007 0001 0001 0005 0001 0000 0006 0001 000A 0014 0001 0000 0001 000C 0012 0001 0018 0024 0001 0001 0007 0001 0001 0005 0001 0000 0006 0001 000A 0014 0001 0004 0001 0064 00C8",TestBaseClasses())
