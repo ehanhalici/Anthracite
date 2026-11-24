@@ -127,7 +127,8 @@ def files():
         if "/.claude" in "/" + rel(d):
             continue
         for f in fs:
-            if f.endswith((".sats", ".dats", ".hats")):
+            # .dats.in templates are configured into real sources at build time: scan them too.
+            if f.endswith((".sats", ".dats", ".hats", ".dats.in")):
                 yield os.path.join(d, f)
 
 
