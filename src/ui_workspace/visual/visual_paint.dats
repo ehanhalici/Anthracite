@@ -19,13 +19,18 @@ staload "ui_workspace/visual/visual_plan.sats"
 staload "ui_workspace/visual/visual_decor.sats"
 staload "data_ast/syntax/ast.sats"
 (* Where a rule sits in each visual row it crosses. Rows of a heading are taller than the body
-   line, so the place follows the row: an underline halfway down the part below the baseline,
-   a strike line through the row's middle. Glyph paints carry no rule. *)
+   line, so the place follows the row's own baseline: an underline lies the body's distance
+   below it (on a body row exactly where the body line puts it, 2 pixels above the line end),
+   a strike line crosses the row's middle. Glyph paints carry no rule. *)
 datatype VisualRule = RuleUnder | RuleMiddle
-fun rule_offset(rule: Option(VisualRule),row: VisualRow): int = case+ rule of
+fun rule_offset(rule: Option(VisualRule),row: VisualRow,body: VisualKey): int = case+ rule of
   | None() => 0
-  | Some(RuleUnder()) => row.ascent + half(row.height - row.ascent)
+  | Some(RuleUnder()) => row.ascent + body.height - 2 - body.ascent
   | Some(RuleMiddle()) => half(row.height)
+(* A rule on a row at least half again the body size (a large heading) is one pixel thicker. *)
+fun rule_height(rule: Option(VisualRule),height: int,row: VisualRow,body: VisualKey): int = case+ rule of
+  | None() => height
+  | Some(_) => if row.px < body.px + half(body.px) then height else height + 1
 fun fixed_row{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,rule: Option(VisualRule),
   colx: int,oy: int,scroll: int,lh: int,c: uint,scratch: &Buf >> _): [w:nat] int(w) = let
   val ()=performance_note(PERF_PAINT_ROWS,1)
@@ -34,9 +39,11 @@ in if not(ok) then 0 else let
   val a=imax(range.start,row.start) val b=imin(range.finish,row.finish)
   val selected: TextRange= @{start=isub(a,row.start),finish=isub(b,row.start)}
   val sel_h=if igt(paint.height,0) then paint.height else row.height
+  val+ VisualRows(text,map,lines,data,count,body,plans)=rows
+  val sel_h=rule_height(rule,sel_h,row,body)
   val operation: TextPaint= @{selection=paint.selection,range=selected,height=sel_h}
   val y=isub(iadd(oy,iadd(doc_line_y(d,row.line),iadd(row.top,imul(row.ordinal,row.height)))),scroll)
-  val y=y+rule_offset(rule,row)
+  val y=y+rule_offset(rule,row,body)
 in if ilt(a,b) then visual_plan_paint(f,r,rows,i,operation,colx,y,c,scratch) else 0 end end
 fun row_paint{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: !VisualRows,i: int,range: TextRange,paint: TextPaint,rule: Option(VisualRule),
   colx: int,oy: int,scroll: int,lh: int,c: uint,scratch: &Buf >> _): [w:nat] int(w) = let
