@@ -8,6 +8,7 @@ staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
+#include "support/test_doc_load.hats"
 staload "data_ast/folding/fold_region.sats"
 
 fun check_lines{n:nat} .<n>. (

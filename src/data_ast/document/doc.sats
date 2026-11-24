@@ -207,12 +207,6 @@ fun doc_load_read_checked(d: &Doc >> Doc, path: string, r: NoteRead): bool
 fun doc_save_need{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string, target: WriteTo): Need(nk_write)
 (* Whether the save a doc_save_need asked for was written. *)
 fun doc_saved(a: Answer(nk_write)): bool
-(* Transitional (phase 6): the core readers and writers left for callers not yet moved. *)
-fun doc_load(d: &Doc >> Doc, path: string): bool
-fun doc_load_checked(d: &Doc >> Doc, path: string): bool
-fun doc_save{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): [r:nat | r <= 1] int(r)
-fun doc_save_vfs{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): [r:nat | r <= 1] int(r)
-fun doc_save_physical{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): [r:nat | r <= 1] int(r)
 fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
 (* Line geometry: the start offset of line i (0 for a line outside the table; a
    negative stored word is reported and read as 0), its y and its step (the layout

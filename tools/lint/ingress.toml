@@ -4,8 +4,6 @@
 #   python3 tools/lint/ats_modules.py --freeze-ingress
 
 [raw_face_importers]
-"src/data_ast/document/doc.dats" = ["src/os/fs.sats"]
-"src/data_ast/document/private/doc/page_down_select.hats" = ["src/os/fs_buf.sats"]
 "src/ui_workspace/embed/embedded_doc.dats" = ["src/os/fs.sats", "src/os/fs_buf.sats"]
 "src/ui_workspace/embed/embedded_doc.sats" = ["src/os/fs.sats"]
 "src/ui_workspace/render/ui_render.dats" = ["src/os/fs.sats", "src/os/vault_path.sats"]
