@@ -34,3 +34,7 @@ fun glyph_metadata_image{m:nat}(metadata: !GlyphMetadataOf(m)): int(m)
 (* The face of an image with no glyphs and no classes: what a holder answers with when its metadata was
    bound to another image (never a stray read). *)
 fun glyph_metadata_hollow{m:nat}(image: int(m),font: int): GlyphMetadataOf(m)
+(* The same metadata read with an image of another length m: its classes and properties do not depend on
+   the image, so they carry over when it holds no mark-set descriptors; with descriptors (bound to the old
+   image) it is the hollow face. Linear in the glyph count; not a per-query call. *)
+fun glyph_metadata_retarget{k,m:nat}(image: int(m),metadata: !GlyphMetadataOf(k)): GlyphMetadataOf(m)

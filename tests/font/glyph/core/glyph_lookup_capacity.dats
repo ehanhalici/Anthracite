@@ -30,7 +30,7 @@ in r end
 fun glyph_pass_lookup_t_bound{nb:nat}(b: !BufN(nb),lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
 in if glyph_metadata_image(inner_) = len_ then glyph_pass_lookup(b,lookup,inner_,run,selection)
-  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_pass_lookup(b,lookup,h_,run,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
+  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_pass_lookup(b,lookup,h_,run,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_pass_lookup_t(b: !Buf,lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
   val () = buf_index_borrow(b)
   val r = glyph_pass_lookup_t_bound(b,lookup,metadata,run,selection)

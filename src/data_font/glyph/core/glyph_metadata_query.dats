@@ -33,3 +33,10 @@ implement glyph_metadata_info(metadata) = let val+ GlyphMetadataBox(inner)=metad
 implement glyph_metadata_capabilities(metadata) = let val+ GlyphMetadataBox(inner)=metadata in glyph_metadata_capabilities_of(inner) end
 implement glyph_metadata_property(metadata,glyph) = let val+ GlyphMetadataBox(inner)=metadata in glyph_metadata_property_of(inner,glyph) end
 implement glyph_metadata_dispose(metadata) = let val+ ~GlyphMetadataBox(inner)=metadata in glyph_metadata_dispose_of(inner) end
+fun clone_rows{n,i:nat | i <= n} .<n-i>. (source: !GlyphPropertyRows(n,n),count: int(n),copy: GlyphPropertyRows(n,i),at: int(i)): GlyphPropertyRows(n,n) =
+  if at >= count then copy
+  else clone_rows(source,count,glyph_property_rows_append(copy,glyph_property_rows_get(source,at)),at+1)
+implement glyph_metadata_retarget(image,metadata) = let val+ GlyphMetadata(info,rows,marks)=metadata
+  val count=glyph_property_rows_count(rows)
+in if gdef_mark_set_count(marks) > 0 then glyph_metadata_hollow(image,info.font)
+  else GlyphMetadata(info,clone_rows(rows,count,glyph_property_rows_make(count),0),GdefNoMarks(image)) end

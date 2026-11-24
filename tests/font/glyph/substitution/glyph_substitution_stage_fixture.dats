@@ -2,7 +2,7 @@
 fun glyph_substitution_stage_parse_t_bound{n,m:nat}{nb:nat}(b: !BufN(nb),table: !OtLayoutTable(1,0),plan: !OtStagePlan(1,n,m),metadata: !GlyphMetadata,options: GlyphSubstitutionOptions): GlyphSubstitutionStageRead = let
   val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
 in if glyph_metadata_image(inner_) = len_ then glyph_substitution_stage_parse(b,table,plan,inner_,options)
-  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_substitution_stage_parse(b,table,plan,h_,options) val () = glyph_metadata_dispose_of(h_) in r_ end end
+  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_substitution_stage_parse(b,table,plan,h_,options) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_substitution_stage_parse_t{n,m:nat}(b: !Buf,table: !OtLayoutTable(1,0),plan: !OtStagePlan(1,n,m),metadata: !GlyphMetadata,options: GlyphSubstitutionOptions) : GlyphSubstitutionStageRead = let
   val () = buf_index_borrow(b)
   val r = glyph_substitution_stage_parse_t_bound(b,table,plan,metadata,options)

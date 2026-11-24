@@ -32,7 +32,7 @@ in r end
 fun glyph_position_mark_matrix_t_bound{kind:int}{nb:nat}(b: !BufN(nb),table: !GposMarkMatrix(kind),metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
   val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
 in if glyph_metadata_image(inner_) = len_ then glyph_position_mark_matrix(b,table,inner_,positioned,flags,set,selection)
-  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_position_mark_matrix(b,table,h_,positioned,flags,set,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
+  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_position_mark_matrix(b,table,h_,positioned,flags,set,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_position_mark_matrix_t{kind:int}(b: !Buf,table: !GposMarkMatrix(kind),metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_mark_matrix_t_bound(b,table,metadata,positioned,flags,set,selection)
@@ -41,7 +41,7 @@ in r end
 fun glyph_position_mark_ligature_t_bound{nb:nat}(b: !BufN(nb),table: !GposMarkLigature,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
   val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
 in if glyph_metadata_image(inner_) = len_ then glyph_position_mark_ligature(b,table,inner_,positioned,flags,set,selection)
-  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_position_mark_ligature(b,table,h_,positioned,flags,set,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
+  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_position_mark_ligature(b,table,h_,positioned,flags,set,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_position_mark_ligature_t(b: !Buf,table: !GposMarkLigature,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_mark_ligature_t_bound(b,table,metadata,positioned,flags,set,selection)

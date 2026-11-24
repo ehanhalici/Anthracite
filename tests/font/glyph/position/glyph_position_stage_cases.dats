@@ -21,7 +21,7 @@ staload "font/glyph/position/glyph_position_font_contracts.sats"
 fun glyph_position_stage_apply_t_bound{nb:nat}(b: !BufN(nb),stage: !GlyphPositionStage,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult = let
   val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
 in if glyph_metadata_image(inner_) = len_ then glyph_position_stage_apply(b,stage,inner_,positioned,direction)
-  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_position_stage_apply(b,stage,h_,positioned,direction) val () = glyph_metadata_dispose_of(h_) in r_ end end
+  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_position_stage_apply(b,stage,h_,positioned,direction) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_position_stage_apply_t(b: !Buf,stage: !GlyphPositionStage,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),direction: GlyphPositionDirection): GlyphPositionStageResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_stage_apply_t_bound(b,stage,metadata,positioned,direction)

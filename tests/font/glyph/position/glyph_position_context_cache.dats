@@ -8,7 +8,7 @@ in r end
 fun glyph_position_lookup_graph_lookup_t_bound{nb:nat}(b: !BufN(nb),graph: !OtPositionGraph,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),lookup: int,selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
   val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
 in if glyph_metadata_image(inner_) = len_ then glyph_position_lookup_graph_lookup(b,graph,inner_,positioned,lookup,selection,direction)
-  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_position_lookup_graph_lookup(b,graph,h_,positioned,lookup,selection,direction) val () = glyph_metadata_dispose_of(h_) in r_ end end
+  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_position_lookup_graph_lookup(b,graph,h_,positioned,lookup,selection,direction) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_position_lookup_graph_lookup_t(b: !Buf,graph: !OtPositionGraph,metadata: !GlyphMetadata,positioned: GlyphPositioned(0),lookup: int,selection: GlyphSelection,direction: GlyphPositionDirection): GlyphPositionResult = let
   val () = buf_index_borrow(b)
   val r = glyph_position_lookup_graph_lookup_t_bound(b,graph,metadata,positioned,lookup,selection,direction)

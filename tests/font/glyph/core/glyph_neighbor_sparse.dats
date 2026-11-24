@@ -20,7 +20,7 @@ staload "font/glyph/core/glyph_lookup_contracts.sats"
 fun glyph_neighbor_t_bound{phase:int}{nb:nat}(b: !BufN(nb),metadata: !GlyphMetadata,run: !GlyphRun(phase),flags: OtLookupFlags,set: int,node: int,travel: GlyphTravel): GlyphNeighbor = let
   val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
 in if glyph_metadata_image(inner_) = len_ then glyph_neighbor(b,inner_,run,flags,set,node,travel)
-  else let val h_ = glyph_metadata_hollow(len_,0) val r_ = glyph_neighbor(b,h_,run,flags,set,node,travel) val () = glyph_metadata_dispose_of(h_) in r_ end end
+  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_neighbor(b,h_,run,flags,set,node,travel) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_neighbor_t{phase:int}(b: !Buf,metadata: !GlyphMetadata,run: !GlyphRun(phase),flags: OtLookupFlags,set: int,node: int,travel: GlyphTravel): GlyphNeighbor = let
   val () = buf_index_borrow(b)
   val r = glyph_neighbor_t_bound(b,metadata,run,flags,set,node,travel)
