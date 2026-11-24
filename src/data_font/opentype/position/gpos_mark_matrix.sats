@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 fun gpos_mark_matrix_parse{kind:int}(b: !Buf,span: OtSpan,glyphs: int,domain: GposMarkMatrixDomain(kind)): GposMarkMatrixRead(kind)
+fun gpos_mark_matrix_parse_n{kind:int}{n,o,l:nat | o + l <= n}(b: !BufN(n),span: OtSpanAt(o,l),glyphs: int,domain: GposMarkMatrixDomain(kind)): GposMarkMatrixRead(kind)
 (* The scheduler chooses the preceding base/mark and associates source clusters.
    This reader only resolves the font's corresponding attachment anchors. *)
 fun gpos_mark_matrix_query{kind:int}(b: !Buf,table: !GposMarkMatrix(kind),mark: int,target: int): GposMarkMatrixView

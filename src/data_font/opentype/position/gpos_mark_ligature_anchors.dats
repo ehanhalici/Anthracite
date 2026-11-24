@@ -22,7 +22,7 @@ fun complete {a,g,t,i:nat | i <= t}(info: GposMarkInfoOf(a,g),marks: OtAnchorCac
   else let val ()=ot_anchor_cache_dispose(marks) and ()=ot_anchor_cache_dispose(cache)
     val ()=gpos_ligature_groups_dispose(groups)
   in MarkLigatureRejected(ot_error(OtReference(),info.targetArray)) end
-fun fill {a,g,i:nat | i <= g}{t,j:nat | j <= t} .<g-i>. (index: int(i),b: !Buf,info: GposMarkInfoOf(a,g),
+fun fill {bn,a,g,i:nat | i <= g}{t,j:nat | j <= t} .<g-i>. (index: int(i),b: !BufN(bn),info: GposMarkInfoOf(a,g),
   marks: OtAnchorCache(a,a),groups: GposLigatureGroups(g,g),cache: OtAnchorCache(t,j)): GposMarkLigatureRead =
   if index = gpos_ligature_groups_count(groups) then complete(info,marks,groups,cache) else let
     val group=gpos_ligature_groups_get(groups,index)
@@ -30,4 +30,4 @@ fun fill {a,g,i:nat | i <= g}{t,j:nat | j <= t} .<g-i>. (index: int(i),b: !Buf,i
     | ~LigatureAnchorsRejected(e) => let val ()=ot_anchor_cache_dispose(marks)
       val ()=gpos_ligature_groups_dispose(groups) in MarkLigatureRejected(e) end
     | ~LigatureAnchorsPartial(next) => fill(index+1,b,info,marks,groups,next) end
-implement gpos_ligature_anchors(b,info,marks,groups,count) = fill(0,b,info,marks,groups,ot_anchor_cache_make(count))
+implement gpos_ligature_anchors{bn,a,g,t}(b,info,marks,groups,count) = fill(0,b,info,marks,groups,ot_anchor_cache_make(count))

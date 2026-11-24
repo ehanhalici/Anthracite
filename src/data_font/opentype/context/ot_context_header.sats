@@ -4,6 +4,7 @@ staload "data_font/opentype/context/ot_context_types.sats"
 datavtype OtContextHeaderRead = ContextHeaderAccepted of OtContextInfo | ContextHeaderRejected of OtError
 fun ot_context_info(span: OtSpan,mode: OtContextMode,encoding: OtContextEncoding,
   header: int,count: int,floor: int,glyphs: int,lookups: int): OtContextInfo
-fun ot_context_header_parse(b: !Buf,span: OtSpan,glyphs: int,lookups: int,mode: OtContextMode): OtContextHeaderRead
-fun ot_context_classes(b: !Buf,info: OtContextInfo): OtContextHeaderRead
-fun ot_context_direct(b: !Buf,span: OtSpan,glyphs: int,lookups: int,mode: OtContextMode): OtContextHeaderRead
+fun ot_context_header_parse{n,o,l:nat | o + l <= n}(b: !BufN(n),span: OtSpanAt(o,l),glyphs: int,lookups: int,mode: OtContextMode): OtContextHeaderRead
+(* sp is the info's span bound to the image; info is the descriptor being built. *)
+fun ot_context_classes{n,o,l:nat | o + l <= n}(b: !BufN(n),sp: OtSpanAt(o,l),info: OtContextInfo): OtContextHeaderRead
+fun ot_context_direct{n,o,l:nat | o + l <= n}(b: !BufN(n),span: OtSpanAt(o,l),glyphs: int,lookups: int,mode: OtContextMode): OtContextHeaderRead

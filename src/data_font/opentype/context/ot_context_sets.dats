@@ -12,36 +12,35 @@ staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
 staload "data_font/opentype/context/ot_context_work.sats"
 #include "foundation/nat_ix.hats"
-fun rules {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),set: OtSpan,
+fun rules {n,o,l,m:nat | o + l <= n}{kind:int} .<m>. (m: int(m),b: !BufN(n),info: OtContextInfo,domain: OtLayoutDomain(kind),set: OtSpanAt(o,l),
   remaining: &int >> _,i: int): Option_vt(OtError) =
-  if n = 0 then None_vt() else let val child=ot_context_rule(b,set,i) in
+  if m = 0 then None_vt() else let val child=ot_context_rule(b,set,i) in
     case+ child.kind of
     | ChildMissing() => Some_vt(ot_error(OtBounds(),set))
     | ChildInvalid() => Some_vt(ot_error(OtBounds(),set))
     | ChildPresent() => case+ ot_context_rule_parse(b,child.span,info.mode) of
       | ~PatternRejected(e) => Some_vt(e) | ~PatternAccepted(p) =>
         case+ ot_context_rule_validate(b,p,info.encoding,info.glyphs,info.lookups,domain,remaining) of
-        | ~Some_vt(e) => Some_vt(e) | ~None_vt() => rules(n-1,b,info,domain,set,remaining,iadd(i,1)) end
-fun set{kind:int}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),s: OtSpan,remaining: &int >> _): Option_vt(OtError) =
-  if ilt(s.length,2) then Some_vt(ot_error(OtBounds(),s)) else let val cw=ot_word16(b,s,0) val count=cw.value in
-    if not(cw.ok) then Some_vt(ot_error(OtBounds(),s))
-    else if not(ot_rows_fit(s,2,count,2)) then Some_vt(ot_error(OtBounds(),s))
+        | ~Some_vt(e) => Some_vt(e) | ~None_vt() => rules(m-1,b,info,domain,set,remaining,iadd(i,1)) end
+fun set{kind:int}{n,o,l:nat | o + l <= n}(b: !BufN(n),info: OtContextInfo,domain: OtLayoutDomain(kind),s: OtSpanAt(o,l),remaining: &int >> _): Option_vt(OtError) =
+  if s.length < 2 then Some_vt(ot_error(OtBounds(),s)) else let val count=ot_u16n(b,s,0) in
+    if not(ot_rows_fit(s,2,count,2)) then Some_vt(ot_error(OtBounds(),s))
     else if not(ot_layout_charge(remaining,iadd(count,1))) then Some_vt(ot_error(OtCapacity(),s))
     else rules(count,b,info,domain,s,remaining,0) end
-fun sets {n:nat}{kind:int} .<n>. (n: int(n),b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),remaining: &int >> _,i: int): Option_vt(OtError) =
-  if n = 0 then None_vt() else let val child=ot_context_set(b,info,i) in
+fun sets {m,n,o,l:nat | o + l <= n}{kind:int} .<m>. (m: int(m),b: !BufN(n),sp: OtSpanAt(o,l),info: OtContextInfo,domain: OtLayoutDomain(kind),remaining: &int >> _,i: int): Option_vt(OtError) =
+  if m = 0 then None_vt() else let val child=ot_context_set(b,sp,info,i) in
     case+ child.kind of
-    | ChildMissing() => sets(n-1,b,info,domain,remaining,iadd(i,1))
+    | ChildMissing() => sets(m-1,b,sp,info,domain,remaining,iadd(i,1))
     | ChildInvalid() => Some_vt(ot_error(OtBounds(),info.span))
     | ChildPresent() => case+ set(b,info,domain,child.span,remaining) of
-      | ~Some_vt(e) => Some_vt(e) | ~None_vt() => sets(n-1,b,info,domain,remaining,iadd(i,1)) end
-fun all_sets{kind:int}(b: !Buf,info: OtContextInfo,domain: OtLayoutDomain(kind),remaining: &int >> _): Option_vt(OtError) =
+      | ~Some_vt(e) => Some_vt(e) | ~None_vt() => sets(m-1,b,sp,info,domain,remaining,iadd(i,1)) end
+fun all_sets{kind:int}{n,o,l:nat | o + l <= n}(b: !BufN(n),sp: OtSpanAt(o,l),info: OtContextInfo,domain: OtLayoutDomain(kind),remaining: &int >> _): Option_vt(OtError) =
   case+ nat_ix(info.setCount) of
-  | ~Some_vt(n) => sets(n,b,info,domain,remaining,0)
+  | ~Some_vt(m) => sets(m,b,sp,info,domain,remaining,0)
   | ~None_vt() => let val ()=println!("event=context_sets status=rejected reason=negative_set_count") in
     Some_vt(ot_error(OtBounds(),info.span)) end
-implement ot_context_validate(b,info,domain) = let var remaining: int=OT_WORK_BUDGET in
+implement ot_context_validate{kind}{n,o,l}(b,sp,info,domain) = let var remaining: int=OT_WORK_BUDGET in
   case+ info.encoding of
   | ContextCoverages() => ot_context_rule_validate(b,info.pattern,ContextCoverages(),info.glyphs,info.lookups,domain,remaining)
-  | ContextGlyphs() => all_sets(b,info,domain,remaining)
-  | ContextClasses() => all_sets(b,info,domain,remaining) end
+  | ContextGlyphs() => all_sets(b,sp,info,domain,remaining)
+  | ContextClasses() => all_sets(b,sp,info,domain,remaining) end
