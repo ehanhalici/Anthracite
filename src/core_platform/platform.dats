@@ -138,7 +138,8 @@ in
   else if left = 0 then dpy
   else let
     val () = println!("event=platform_open status=retry reason=cannot_open_display attempt=", attempt)
-    val _ = os_pause_microseconds(25000 * attempt)
+    val paused = os_pause_microseconds(25000 * attempt)
+    val () = if paused <> 0 then println!("event=platform_open status=retry_no_delay reason=sleep_interrupted") else ()
   in open_display(left - 1, attempt + 1) end
 end
 
