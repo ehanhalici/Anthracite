@@ -5,6 +5,7 @@
 staload "flag.sats"
 staload "core_platform/input.sats"
 staload "core_platform/x11.sats"
+staload "os/fs.sats"
 staload "core_platform/platform.sats"
 staload "core_platform/x11_events.sats"
 staload "airlock.sats"
@@ -64,6 +65,8 @@ in
 end
 
 fun plat_abort_ctx(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr): Plat = let
+  val () = if ptr_is_null(ctx) then println!("event=platform_open status=rejected reason=gl_context_create_failed")
+    else println!("event=platform_open status=rejected reason=gl_make_current_failed")
   val () = if ptr_isnot_null(ctx) then x_destroy_ctx(dpy, ctx) else ()
   val _ = x_destroy(dpy, win)
   val _ = if ptr_isnot_null(vi) then x_free(vi) else 0
@@ -121,12 +124,32 @@ in
   else plat_open_window(dpy, root, fb, visual, vi, list, depth)
 end
 
+(* XOpenDisplay is retried: a loaded X server (a nested Xephyr under CI-style load) drops
+   a fraction of connections before sending the setup reply (EOF/ECONNRESET), which Xlib
+   reports as a plain NULL. Each failed attempt and the final rejection are logged; the
+   delay grows 25 ms per attempt, so a dead display is rejected after ~0.9 s. *)
+macdef OPEN_ATTEMPTS = 6
+fun open_display{k:nat} .<k>. (left: int(k), attempt: int): ptr = let
+  val dpy = x_open(the_null_ptr)
+in
+  if ptr_isnot_null(dpy) then let
+    val () = if attempt > 1 then println!("event=platform_open status=retried attempts=", attempt) else ()
+  in dpy end
+  else if left = 0 then dpy
+  else let
+    val () = println!("event=platform_open status=retry reason=cannot_open_display attempt=", attempt)
+    val _ = os_pause_microseconds(25000 * attempt)
+  in open_display(left - 1, attempt + 1) end
+end
+
 implement plat_open() = let
   val () = x_install_signals()
   val () = x_err_install()
-  val dpy = x_open(the_null_ptr)
+  val dpy = open_display(OPEN_ATTEMPTS, 1)
 in
-  if ptr_is_null(dpy) then plat_dead() else plat_open_display(dpy)
+  if ptr_is_null(dpy) then let
+    val () = println!("event=platform_open status=rejected reason=cannot_open_display attempts=", OPEN_ATTEMPTS + 1)
+  in plat_dead() end else plat_open_display(dpy)
 end
 
 implement plat_close(p) = let
