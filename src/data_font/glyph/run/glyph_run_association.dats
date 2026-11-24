@@ -28,7 +28,5 @@ implement glyph_run_association(s,meta,node) = case+ glyph_run_live(s,meta,node)
   | ~GlyphNodeAt(at) => let val core=glyph_storage_core(s,at) in
     case+ core.association of | Unassociated() => missing() | LigatureOwner() => missing()
     | LigatureForward() => missing() | LigatureMark() =>
-      let val fuel=airlock_int(iadd(meta.used,1)) in
-      if fuel >= 0 then owner(fuel,s,meta,core.ligature,core.component)
-      else let val ()=println! ("event=glyph_run_association status=rejected reason=negative_used") in missing() end end end
+      let val fuel: Nat=meta.used+1 in owner(fuel,s,meta,core.ligature,core.component) end end
 implement glyph_run_mark_association(run,node) = let val+ GlyphRun(phase,meta,s)=run in glyph_run_association(s,meta,node) end

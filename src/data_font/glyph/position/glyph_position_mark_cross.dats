@@ -26,6 +26,5 @@ fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,
   in case+ p.attachment of | AttachmentNone() => glyph_position_checked(next)
     | AttachmentMark() => glyph_position_checked(next)
     | AttachmentCursive() => walk(left-1,s,meta,c,p.parent,next) end
-implement glyph_position_mark_cross(s,meta,c,node) = let val live=airlock_int(meta.live) in
-  if live < 0 then let val ()=glyph_position_live_log("glyph_position_mark_cross") in @{status=PositionReference(),value=0} end
-  else walk(live,s,meta,c,node,0LL) end
+implement glyph_position_mark_cross(s,meta,c,node) = let val live=meta.live in
+  walk(live,s,meta,c,node,0LL) end

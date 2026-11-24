@@ -30,6 +30,5 @@ fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,c: 
 implement glyph_position_cursive_reverse(s,meta,c,child,parent) = let val p=glyph_position_cache_get(c,child) in
   case+ p.attachment of | AttachmentNone() => PositionReady() | AttachmentMark() => PositionReady()
   | AttachmentCursive() => let val ()=glyph_position_cache_set(c,child,glyph_position_cursive_detached(p))
-    in let val live=airlock_int(meta.live) in
-      if live < 0 then glyph_position_live_rejected("glyph_position_cursive_reverse")
-      else walk(live,s,meta,c,p.parent,child,parent,p.yOffset) end end end
+    in let val live=meta.live in
+      walk(live,s,meta,c,p.parent,child,parent,p.yOffset) end end end

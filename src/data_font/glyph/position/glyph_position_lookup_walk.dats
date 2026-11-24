@@ -39,8 +39,7 @@ fun walk{n,k,r:nat} .<r>. (left: int(r),b: !Buf,t: !OtPositionTables(k,k),metada
 implement glyph_position_lookup_walk(b,t,m,s,meta,scale,c,selection,d,matches) = let
   val+ OtPositionLookup(h,a,glyphs,tables)=t val+ OtPositionTables(pf,gc | rows,count,filled)=tables
   val bases=glyph_position_bases_make(count)
-  val live=airlock_int(meta.live)
-  val status=if live < 0 then glyph_position_live_rejected("glyph_position_lookup_walk")
-    else walk(live,b,tables,m,s,meta,scale,c,h,selection,d,meta.head,bases,matches)
+  val live=meta.live
+  val status=walk(live,b,tables,m,s,meta,scale,c,h,selection,d,meta.head,bases,matches)
   val ()=glyph_position_bases_dispose(bases)
 in status end

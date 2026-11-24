@@ -13,7 +13,6 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "data_font/glyph/pass/glyph_pass_work.sats"
 (* A list that does not end at -1 within meta.live hops, or a node outside the run, is rejected as GlyphPassReference. *)
 fun broken(): GlyphPassWalk = @{status=GlyphPassReference(),matches=0}
-fun live_rejected(): GlyphPassWalk = let val ()=println! ("event=glyph_pass_single status=rejected reason=negative_live_count") in broken() end
 fun replace{n:nat}(b: !Buf,t: !GsubSingle,s: !GlyphStorage(n),node: GlyphNode(n),core: GlyphCore): int = let
   val result=gsub_single_query(b,t,core.glyph)
 in if not(result.matched) then 0 else let
@@ -29,8 +28,8 @@ fun walk{n,k:nat} .<k>. (left: int(k),b: !Buf,t: !GsubSingle,s: !GlyphStorage(n)
     val links=glyph_storage_links(s,at)
     val matched=if glyph_pass_selected(selection,core.mask) then replace(b,t,s,at,core) else 0
   in walk(left-1,b,t,s,meta,selection,links.next,iadd(matches,matched)) end
-implement glyph_pass_single_walk(b,t,s,meta,selection) = let val live=airlock_int(meta.live) in
-  if live < 0 then live_rejected() else case+ glyph_storage_link(s,meta.head) of
+implement glyph_pass_single_walk(b,t,s,meta,selection) = let val live=meta.live in
+  case+ glyph_storage_link(s,meta.head) of
   | ~GlyphLinkEnd() => walk(live,b,t,s,meta,selection,~1,0)
   | ~GlyphLinkAt(first) => walk(live,b,t,s,meta,selection,first,0)
   | ~GlyphLinkBad() => broken() end

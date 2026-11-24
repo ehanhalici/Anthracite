@@ -23,6 +23,5 @@ fun walk{n:nat} .<n>. (left: int(n),r: !Rend,p: !GlyphPositioned(1),range: TextR
     val d=glyph_position_direction(p) val ()=box(r,v,range,font_run_origin(d,pen,v.position),x,y,h,c)
   in walk(left-1,r,p,range,x,y,h,c,v.links.next,font_run_next(d,pen,v.position)) end
 implement font_position_select(r,p,range,x,y,h,c) = let val meta=glyph_position_meta(p) val extent=font_run_measure(p)
-  val live=airlock_int(meta.live)
-in if live >= 0 then walk(live,r,p,range,x,y,h,c,meta.head,font_run_initial(glyph_position_direction(p),extent))
-  else glyph_position_live_log("font_position_select") end
+  val live=meta.live
+in walk(live,r,p,range,x,y,h,c,meta.head,font_run_initial(glyph_position_direction(p),extent)) end

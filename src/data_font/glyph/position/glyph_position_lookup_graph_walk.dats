@@ -10,6 +10,5 @@ fun walk{n,f:nat} .<f>. (left: int(f),b: !Buf,g: !OtPositionGraph,m: !GlyphMetad
   in if not(glyph_position_ready(step.status)) then step.status
     else walk(left-1,b,g,m,s,meta,scale,c,selection,d,lookup,step.next,parents,w,stack,map,remaining,matches) end
 implement glyph_position_lookup_graph_walk(b,g,m,s,meta,scale,c,selection,d,lookup,parents,w,stack,map,remaining,matches) =
-  let val live=airlock_int(meta.live) in
-  if live < 0 then glyph_position_live_rejected("glyph_position_lookup_graph_walk")
-  else walk(live,b,g,m,s,meta,scale,c,selection,d,lookup,meta.head,parents,w,stack,map,remaining,matches) end
+  let val live=meta.live in
+  walk(live,b,g,m,s,meta,scale,c,selection,d,lookup,meta.head,parents,w,stack,map,remaining,matches) end

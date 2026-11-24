@@ -31,8 +31,7 @@ fun walk{n,k,c,i:nat} .<k>. (left: int(k),b: !Buf,m: !GlyphMetadata,s: !GlyphSto
     else @{status=WindowCapacity(),count=0,input=0} end
 implement glyph_window_back(b,m,s,meta,o,node,maximum,glyphs,nodes,remaining) = let
   val links=glyph_storage_links(s,node)
-  val live=airlock_int(meta.live)
-in if live < 0 then let val ()=println! ("event=glyph_window_back status=rejected reason=negative_live_count") in @{status=WindowReference(),count=0,input=0} end
-  else let val result=walk(live,b,m,s,meta,o,links.previous,maximum,glyphs,nodes,0,remaining)
+  val live=meta.live
+in let val result=walk(live,b,m,s,meta,o,links.previous,maximum,glyphs,nodes,0,remaining)
   in if not(glyph_window_status_valid(result.status)) then result
   else if glyph_window_reverse(glyphs,nodes,result.count) then result else @{status=WindowCapacity(),count=0,input=0} end end

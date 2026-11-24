@@ -27,6 +27,5 @@ fun walk{n:nat} .<n>. (left: int(n),p: !GlyphPositioned(1),offset: int,query: Te
   in walk(left-1,p,offset,query,v.links.next,font_run_next(d,pen,v.position),next) end
 implement font_position_hit(p,offset,query,best) = let val meta=glyph_position_meta(p) val extent=font_run_measure(p)
 (* The live count comes from the run meta; a negative one is rejected visibly, never walked as 0. *)
-  val live=airlock_int(meta.live)
-in if live >= 0 then walk(live,p,offset,query,meta.head,font_run_initial(glyph_position_direction(p),extent),best)
-  else let val ()=glyph_position_live_log("font_position_hit") in best end end
+  val live=meta.live
+in walk(live,p,offset,query,meta.head,font_run_initial(glyph_position_direction(p),extent),best) end

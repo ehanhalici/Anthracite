@@ -14,7 +14,7 @@ fun expand {n,c,u:nat}{k:pos | 4*k <= c; u+k-1 <= n}(phase: GlyphRunPhase(1),met
   val last=glyph_run_insert(s,core,used,at,links.next,output,count)
   val ()=glyph_run_previous(s,links.next,last)
   val ()=glyph_storage_set_core(s,at,glyph_run_multiple_core(core,bufn_get32(output,0),0,count))
-  val added=isub(count,1)
+  val added: Nat=count-1
   val next=glyph_run_expansion_meta(meta,node,last,added)
 in GlyphRunEdited(GlyphRun(phase,next,s),GlyphUpdated(),at) end
 fun table {n,c,u:nat}{k:pos | u+k-1 <= n}(phase: GlyphRunPhase(1),meta: GlyphRunMeta,s: GlyphStorage(n),
@@ -32,7 +32,4 @@ implement glyph_run_multiple(run,node,output,count) = let val+ ~GlyphRun(phase,m
   | ~GlyphNodeAbsent() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
   | ~GlyphNodeAt(at) => if k < 1 then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphDomain(),~1)
     else if k > GLYPH_RUN_OUTPUT_LIMIT then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphDomain(),~1)
-    else let val used=airlock_int(meta.used) in
-      if used >= 0 then fitted(phase,meta,s,at,node,output,k,used)
-      else let val ()=println! ("event=glyph_run_multiple status=rejected reason=negative_used")
-        in GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1) end end end
+    else let val used=meta.used in fitted(phase,meta,s,at,node,output,k,used) end end

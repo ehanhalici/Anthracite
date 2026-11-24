@@ -28,6 +28,5 @@ fun walk{n:nat} .<n>. (left: int(n),f: !Font,r: !Rend,p: !GlyphPositioned(1),tok
     | FontRunRaster() => status | FontRunGraph() => status end
 implement font_position_paint(f,r,p,token,range,x,y,c) = let
   val meta=glyph_position_meta(p) val extent=font_run_measure(p)
-  val live=airlock_int(meta.live)
-in if live >= 0 then walk(live,f,r,p,token,range,x,y,c,meta.head,font_run_initial(glyph_position_direction(p),extent))
-  else let val ()=glyph_position_live_log("font_position_paint") in FontRunGraph() end end
+  val live=meta.live
+in walk(live,f,r,p,token,range,x,y,c,meta.head,font_run_initial(glyph_position_direction(p),extent)) end

@@ -26,6 +26,5 @@ fun sum{n:nat} .<n>. (left: int(n),p: !GlyphPositioned(1),node: int,b: RunBounds
   in case+ v.kind of | GlyphMissing() => @{status=FontRunGraph(),xAdvance=0,yAdvance=0,drawn=0}
     | GlyphPresent() => sum(left-1,p,v.links.next,advance(b,v.position)) end
 implement font_run_measure(p) = let val meta=glyph_position_meta(p)
-  val live=airlock_int(meta.live)
-in if live >= 0 then sum(live,p,meta.head,@{x=0LL,y=0LL,minX=0LL,maxX=0LL,minY=0LL,maxY=0LL})
-  else let val ()=glyph_position_live_log("font_run_measure") in @{status=FontRunGraph(),xAdvance=0,yAdvance=0,drawn=0} end end
+  val live=meta.live
+in sum(live,p,meta.head,@{x=0LL,y=0LL,minX=0LL,maxX=0LL,minY=0LL,maxY=0LL}) end
