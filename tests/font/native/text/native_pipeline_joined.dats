@@ -15,13 +15,13 @@ in if not(read) then 1 else case+ native_text_item_shape(b,info,cache,assets,a,c
   | ~NativeItemShaped(run) => checked(run) | ~NativeItemUnsupported(s) => 1
   | ~NativeItemPlanError(e) => 1 | ~NativeItemTextError(e) => 1 | ~NativeItemRunError(e) => 1 end
 fun analyzed(assets: !NativeTextAssets,a: NativeTextAnalysis,arabic: !SfntFace,cache: !NativeShapeCache): Nat = let
-  val errors: Nat =case+ native_text_context_make(assets,a) of | ~NativeContextRejected(e) => 1
+  val errors = (case+ native_text_context_make(assets,a) of | ~NativeContextRejected(e) => 1
     | ~NativeContextAccepted(contexts) => let val result: Nat =shaped(assets,a,contexts,arabic,cache)
-      val ()=native_text_context_dispose(contexts) in result end
+      val ()=native_text_context_dispose(contexts) in result end): Nat
   val ()=native_text_analysis_dispose(a)
 in errors end
 implement pipeline_joined_case(assets,arabic,cache) = let val bytes=pipeline_bytes("بَبَب")
-  val errors: Nat =case+ native_text_analyze(assets,bytes,buf_len(bytes),AutoLtr()) of
-    | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(assets,a,arabic,cache)
+  val errors = (case+ native_text_analyze(assets,bytes,buf_len(bytes),AutoLtr()) of
+    | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(assets,a,arabic,cache)): Nat
   val ()=buf_free(bytes)
 in errors end

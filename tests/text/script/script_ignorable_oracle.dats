@@ -13,7 +13,7 @@ fun lines{n:nat} .<n>. (left: int(n),b: !Buf,dense: !BufN(1114112),p: int,en: in
   if ige(p,en) then () else if left = 0 then () else let val finish=text_line_end(b,p,en)
     val ()=row(b,dense,text_skip_space(b,p,finish),finish)
   in lines(left-1,b,dense, (finish+1),en) end
-fun compare{n,cp:nat | n+cp <= 1114112} .<n>. (left: int(n),d: !PropertyMap(8),dense: !BufN(1114112),cp: int(cp),errors: Nat): int =
+fun compare{n,cp:nat | n+cp <= 1114112} .<n>. (left: int(n),d: !PropertyMap(8),dense: !BufN(1114112),cp: int(cp),errors: Nat): Nat =
   if left = 0 then errors else let val ok=ieq(property_value(d,cp),bufn_get(dense,cp))
   in compare(left-1,d,dense,cp+1, (errors+test_miss(ok))) end
 fun lines_checked(limit: int,b: !Buf,dense: !BufN(1114112),p: int,en: int): void = let val n=airlock_int(limit) in

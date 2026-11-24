@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -13,8 +14,8 @@ fun check_lines{n:nat} .<n>. (
 ,acc: Nat): Nat =
   if remaining > 0 then let
     val expected=if igt(line,owner) andalso ilt(line,finish) then 1 else 0
-    val error: Nat =if ieq(fold_region_line_hidden(hidden,line),expected) then 0 else 1
-  in check_lines(remaining-1,hidden,iadd(line,1),owner,finish,iadd(acc,error)) end else acc
+    val error: Nat =test_miss(ieq(fold_region_line_hidden(hidden,line),expected))
+  in check_lines(remaining-1,hidden,iadd(line,1),owner,finish,acc+error) end else acc
 
 fun lines_checked(count: int,hidden: !Buf,owner: int,finish: int): Nat = let val n=airlock_int(count) in
   if n >= 0 then check_lines(n,hidden,0,owner,finish,0) else 1 end
@@ -31,7 +32,7 @@ fun check_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1),regions: &Buf >> _,index: int,row
   val opened=lines_checked(doc_nlines(d),hidden,~1,0)
   val ()=buf_free(hidden)
   val ()=println!("region owner=",owner," end=",finish," kind=",row.kind)
-in iadd(folded,opened) end
+in folded+opened end
 
 (* A record the table does not hold is one error. *)
 fun check_one{nD1,tD1:nat}(d: !DocOf(nD1, tD1),regions: &Buf >> _,index: int): Nat =
@@ -42,7 +43,7 @@ fun check_one{nD1,tD1:nat}(d: !DocOf(nD1, tD1),regions: &Buf >> _,index: int): N
 fun check_regions{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n),d: !DocOf(nD1, tD1),regions: &Buf >> _,index: int,acc: Nat): Nat =
   if remaining > 0 then let
     val errors: Nat =check_one(d,regions,index)
-  in check_regions(remaining-1,d,regions,iadd(index,1),iadd(acc,errors)) end
+  in check_regions(remaining-1,d,regions,iadd(index,1),acc+errors) end
   else acc
 
 fun regions_checked{nD1,tD1:nat}(count: int,d: !DocOf(nD1, tD1),regions: &Buf >> Buf): Nat = let val n=airlock_int(count) in
@@ -55,12 +56,12 @@ fun run(path: string): Nat = let
   val count=fold_region_build(d,regions)
   val errors: Nat =regions_checked(count,d,regions)
   (* The count agrees with the build, and a line or offset that owns no record is ~1. *)
-  val lookups=if ieq(fold_region_count(regions),count) andalso ieq(fold_region_of_line(regions,~5),~1)
-    andalso ieq(fold_region_find_by_offset(regions,~7),~1) then 0 else 1
+  val lookups=test_miss(ieq(fold_region_count(regions),count) andalso ieq(fold_region_of_line(regions,~5),~1)
+    andalso ieq(fold_region_find_by_offset(regions,~7),~1))
   val ()=buf_free(regions)
   val ()=doc_free(d)
-  val health=if loaded andalso ieq(before,mem_live()) then 0 else 1
-in iadd((errors+(lookups)),health) end
+  val health=test_miss(loaded andalso ieq(before,mem_live()))
+in errors+lookups+health end
 
 implement main0() =
   if ine(c_argc(),2) then exit(2) else let

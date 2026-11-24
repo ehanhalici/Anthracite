@@ -17,7 +17,7 @@ fun ready(s: FontRunStatus): bool = case+ s of
   | FontRunReady() => true | FontRunFace() => false | FontRunScale() => false
   | FontRunOverflow() => false | FontRunRaster() => false | FontRunGraph() => false
 fun spans(f: !Font,assets: !NativeTextAssets,s: string): FontSpanRead = let
-  val b=bytes(s) val result: Nat =font_span_make(f,assets,b,buf_len(b),options())
+  val b=bytes(s) val result=font_span_make(f,assets,b,buf_len(b),options())
   val ()=buf_free(b)
 in result end
 fun drawn{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n)): bool =
@@ -31,7 +31,7 @@ fun notdef_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): Nat = 
   val ok=has andalso igt(font_span_width(layout),0) andalso ieq(row.sourceStart,0) andalso ieq(row.sourceEnd,4)
     andalso drawn(f,r,layout)
   val ()=font_span_dispose(layout)
-in if ok then 0 else 1 end
+in test_miss(ok) end
 fun notdef(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = case+ spans(f,assets,"😀") of
   | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => notdef_checked(f,r,layout)
 fun script_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n),label: string): Nat = let
@@ -39,7 +39,7 @@ fun script_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n),label: s
   val ok=igt(width,0) andalso drawn(f,r,layout)
   val ()=println!("event=native_span_missing_",label," width=",width," ok=",ok)
   val ()=font_span_dispose(layout)
-in if ok then 0 else 1 end
+in test_miss(ok) end
 fun hebrew(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = case+ spans(f,assets,"שלום") of
   | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => script_checked(f,r,layout,"hebrew")
 fun surrounded(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = case+ spans(f,assets,"İשלום") of
@@ -50,7 +50,7 @@ fun still_accepted(f: !Font,r: !Rend,assets: !NativeTextAssets,s: string): Nat =
       val direction=font_span_direction(layout)
       val ok=ready(font_span_check(f,layout))
       val ()=println!("event=native_span_missing_accepted direction=",direction," ok=",ok)
-      val ()=font_span_dispose(layout) in if ok then 0 else 1 end
+      val ()=font_span_dispose(layout) in test_miss(ok) end
   val ()=buf_free(b)
 in errors end
 fun loaded(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = let
@@ -65,7 +65,7 @@ fun symbol_covered{n:nat}(g: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): Nat = 
   val ok=igt(font_span_width(layout),0) andalso drawn(g,r,layout) andalso ieq(symbol.font,font_registry_id(g))
   val ()=println!("event=native_span_missing_symbol width=",font_span_width(layout)," ok=",ok)
   val ()=font_span_dispose(layout)
-in if ok then 0 else 1 end
+in test_miss(ok) end
 fun symbol_spanned(g: !Font,r: !Rend,assets: !NativeTextAssets): Nat = case+ spans(g,assets,"μΣα❝❞") of
   | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => symbol_covered(g,r,layout)
 fun symbol(r: !Rend,assets: !NativeTextAssets): Nat = let
@@ -84,7 +84,7 @@ fun emoji_covered{n:nat}(g: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): Nat = l
   val ok=igt(font_span_width(layout),0) andalso drawn(g,r,layout) andalso ieq(face.font,font_registry_id(g))
   val ()=println!("event=native_span_missing_emoji width=",font_span_width(layout)," ok=",ok)
   val ()=font_span_dispose(layout)
-in if ok then 0 else 1 end
+in test_miss(ok) end
 fun emoji_spanned(g: !Font,r: !Rend,assets: !NativeTextAssets): Nat = case+ spans(g,assets,"😀✅") of
   | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => emoji_covered(g,r,layout)
 fun emoji(r: !Rend,assets: !NativeTextAssets): Nat = let
@@ -98,6 +98,6 @@ fun emoji(r: !Rend,assets: !NativeTextAssets): Nat = let
 implement native_span_missing_cases(r,assets) = let val f=font_open()
   val primary=font_use_file(f,c_argv(3)) and fallback=font_use_fallback_file(f,c_argv(4))
   val ()=font_set_px(f,16)
-  val errors: Nat =if primary andalso fallback then ((loaded(f,r,assets)+symbol(r,assets))+emoji(r,assets)) else 1
+  val errors = (if primary andalso fallback then ((loaded(f,r,assets)+symbol(r,assets))+emoji(r,assets)) else 1): Nat
   val ()=font_free(f)
 in errors end

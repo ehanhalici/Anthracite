@@ -10,17 +10,17 @@ fun itemized{k:nat}{c:pos}(r: !Rend,assets: !NativeTextAssets,a: !NativeTextAnal
   case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1
     | ~NativeItemsAccepted(items) => itemized_cases(r,assets,a,contexts,items)
 fun analyzed{k:nat}(r: !Rend,assets: !NativeTextAssets,a: NativeTextAnalysisOf(k)): Nat = let
-  val errors: Nat =case+ native_text_context_make(assets,a) of | ~NativeContextRejected(e) => 1
+  val errors = (case+ native_text_context_make(assets,a) of | ~NativeContextRejected(e) => 1
     | ~NativeContextAccepted(contexts) => let val result: Nat =itemized(r,assets,a,contexts)
-      val ()=native_text_context_dispose(contexts) in result end
+      val ()=native_text_context_dispose(contexts) in result end): Nat
   val ()=native_text_analysis_dispose(a)
 in errors end
 fun loaded(r: !Rend,assets: !NativeTextAssets): Nat = let val text="Ş İ بَّ" val size=airlock_int(c_strlen(text))
   val bn=bufn_make(airlock_pos(imax(size,1)))
 in if size >= 0 then let
   val ()=copy(size,text,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,size)
-  val errors: Nat =case+ native_text_analyze(assets,b,size,AutoLtr()) of
-    | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(r,assets,a)
+  val errors = (case+ native_text_analyze(assets,b,size,AutoLtr()) of
+    | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(r,assets,a)): Nat
   val ()=buf_free(b)
 in errors end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in 1 end end
 implement native_font_suite(r) = if ine(c_argc(),7) then 0 else

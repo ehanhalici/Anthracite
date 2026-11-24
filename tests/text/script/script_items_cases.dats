@@ -13,7 +13,7 @@ fun consumed(result: ScriptItemsRead,expected: string): Nat = case+ result of
   | ~ScriptItemsRejected(e) => 1 | ~ScriptItemsAccepted(items) => checked(items,expected)
 fun test(data: !ScriptData,db: !UnicodeDb,bidi: !PropertyMap(2),brackets: !BidiBrackets,value: string,expected: string): Nat = let
   val b=script_items_test_bytes(value) val text=script_items_test_decode(b)
-  val result: Nat =script_items_make(data,db,bidi,text,brackets)
+  val result=script_items_make(data,db,bidi,text,brackets)
   val ()=scalar_dispose(text) and ()=buf_free(b)
   val errors: Nat =consumed(result,expected)
   val ()=if ieq(errors,0) then () else println!("event=script_item_case text=",value," errors=",errors)

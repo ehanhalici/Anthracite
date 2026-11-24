@@ -51,13 +51,13 @@ fun truncated {n:nat} .<n>. (n: int(n), bytes: Buf, header: NormalizationHeader,
   if n = 0 then let val () = buf_free(bytes) in errors end else let
     var b: Buf = bytes
     val sized = buf_set_len_checked(b,size)
-    val accepted = if sized then let
+    val accepted = (if sized then let
         val () = buf_index_var(b)
         val ok = normalization_header_valid(b,header)
         val () = buf_unindex_var(b)
-      in ok end else false
-    val failed = if sized then 0 else 1
-  in truncated(n-1,b,header, (size+1), (errors+((failed+test_miss(~(accepted)))))) end
+      in ok end else false): bool
+    val failed = test_miss(sized)
+  in truncated(n-1,b,header, (size+1), errors+failed+test_miss(not(accepted))) end
 
 fun all_truncations(path: string): Nat = case+ text_file_read(path) of
   | ~TextFileError(code) => 1

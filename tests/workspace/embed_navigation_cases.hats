@@ -18,7 +18,7 @@ fun nested_link_check(f: !Font,r: !Rend,tabs: !Tabs,root: !Buf,cache: &Cache >> 
   val dragged=case+ cache_embed_navigation(cache,root,path,anchor) of | EmbedNavigationNone() => true | EmbedNavigationFile() => false | EmbedNavigationExternal() => false
   val ()=buf_free(path) val ()=buf_free(anchor) val ()=cache_clear_embed_selection(cache)
 in selected andalso navigation_kind_matches(kind,external) andalso matched andalso extended andalso dragged end
-fun nested_link_fixture(f: !Font,r: !Rend,root: !Buf): int = let
+fun nested_link_fixture(f: !Font,r: !Rend,root: !Buf): Nat = let
   val outer=write_note(root,"nav-outer.md","![[nav-inner]]\n")
   val inner=write_note(root,"nav-inner.md","[[nav-destination#^target|deep]]\n")
   val destination=write_note(root,"nav-destination.md","destination ^target\n")
@@ -36,4 +36,4 @@ fun nested_link_fixture(f: !Font,r: !Rend,root: !Buf): int = let
   val a=fs_unlink(buf_cstr(outer)) val b=fs_unlink(buf_cstr(inner)) val c=fs_unlink(buf_cstr(destination))
   val ()=buf_free(outer) val ()=buf_free(inner) val ()=buf_free(destination)
   val ()=println!("event=embed_navigation deepest=",deepest," nested_box=",nested_box," same_file=",same_file," external=",external)
-in if deepest andalso nested_box andalso same_file andalso external andalso ieq(a,0) andalso ieq(b,0) andalso ieq(c,0) then 0 else 1 end
+in test_miss(deepest andalso nested_box andalso same_file andalso external andalso ieq(a,0) andalso ieq(b,0) andalso ieq(c,0)) end

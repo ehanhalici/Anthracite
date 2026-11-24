@@ -10,7 +10,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
 staload "text/normalization/normalization_fixture.sats"
 staload "data_text/normalization/normalization_row.sats"
-typedef StableScores = @{scalars=int, errors=int}
+typedef StableScores = @{scalars=int, errors=Nat}
 
 fun check_form(data: !NormalizationData, input: !ScalarText, cp: int, form: NormalizationForm): Nat =
   case+ normalization_apply(data,input,form) of
@@ -18,7 +18,7 @@ fun check_form(data: !NormalizationData, input: !ScalarText, cp: int, form: Norm
   | ~NormalizedText(actual) => let
       val valid = ieq(scalar_count(actual),1) andalso scalar_value_is(actual,0,cp)
       val () = scalar_dispose(actual)
-    in if valid then 0 else 1 end
+    in test_miss(valid) end
 
 fun check_scalar(data: !NormalizationData, cp: int): Nat = let
   val values = bufn_make(4)
@@ -47,4 +47,4 @@ implement normalization_fixture_stable(data,mask) = let
   val scores = sweep(1114112,data,mask,0,@{scalars=0,errors=0})
   val balanced = ieq(before,mem_live())
   val () = println!("event=normalization_stable scalars=",scores.scalars," checks=",imul(scores.scalars,4)," errors=",scores.errors," balanced=",balanced)
-in (scores.errors+test_miss(balanced)) end
+in scores.errors+test_miss(balanced) end

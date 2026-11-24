@@ -15,13 +15,13 @@ staload "text/line_break/line_contracts.sats"
 
 datatype Stress = StressMarks | StressSpaces | StressRegional
 
-fun cp_of(test: Stress,i: int,n: int): Nat = case+ test of
+fun cp_of(test: Stress,i: int,n: int): int = case+ test of
   | StressRegional() => 127462
   | StressSpaces() => if ieq(i,0) then 40 else if ieq(i,isub(n,1)) then 97 else 32
   | StressMarks() => if ieq(i,0) orelse ieq(i,isub(n,1)) then 97
     else if ieq(i,isub(n,2)) then 32 else 776
 
-fun boundary_of(test: Stress,i: int,n: int): Nat =
+fun boundary_of(test: Stress,i: int,n: int): int =
   if ieq(i,n) then 2 else if ieq(i,0) then 0 else case+ test of
   | StressRegional() => if ieq(imod(i,2),0) then 1 else 0
   | StressSpaces() => 0
@@ -54,14 +54,14 @@ fun check{n:pos}(map: !PropertyMap(4),width: !PropertyMap(5),category: !Property
   db: !UnicodeDb,test: Stress,n: int(n)): Nat = let
   val baseline=mem_live()
   val text=text_of(test,n)
-  val errors: Nat=case+ line_boundaries(map,width,category,db,text) of
+  val errors = (case+ line_boundaries(map,width,category,db,text) of
     | ~LineBoundariesRejected() => 1
     | ~LineBoundariesMade(result) => let
-        val errors: Nat =(let val fuel=airlock_int((n+1)) in if fuel >= 0 then differences(fuel,test,result,0,n,0) else 1 end): int
+        val errors =(let val fuel=airlock_int((n+1)) in if fuel >= 0 then differences(fuel,test,result,0,n,0) else 1 end): Nat
         val ()=line_breaks_dispose(result)
-      in errors end
+      in errors end): Nat
   val ()=scalar_dispose(text)
-in (errors+(if ieq(mem_live(),baseline) then 0 else 1)) end
+in (errors+(test_miss(ieq(mem_live(),baseline)))) end
 
 implement line_contract_stress(map,width,category,db) = let
   val a=check(map,width,category,db,StressMarks(),32771)

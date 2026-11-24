@@ -60,19 +60,19 @@ fun expectation{n:nat}(items: !NativeTextItemsOf(n),kind: ItemCase): bool = case
   | ItemStress() => ieq(native_text_items_count(items),WORD16_MODULUS)
 fun items_checked{n:nat}(a: !NativeTextAnalysis,items: NativeTextItemsOf(n),kind: ItemCase): Nat = let
   val ok=coverage_checked(native_text_items_count(items),a,items) andalso expectation(items,kind)
-  val ()=native_text_items_dispose(items) in if ok then 0 else 1 end
+  val ()=native_text_items_dispose(items) in test_miss(ok) end
 (* A negative start is rejected as ~1 (logged), never mapped to a boundary. *)
-fun rejected_start(a: !NativeTextAnalysis): Nat = if ieq(native_text_item_finish(a, ~3), ~1) then 0 else 1
+fun rejected_start(a: !NativeTextAnalysis): Nat = test_miss(ieq(native_text_item_finish(a, ~3), ~1))
 fun analyzed(a: NativeTextAnalysis,kind: ItemCase): Nat = let
   val rejection=rejected_start(a)
-  val built=case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1
-    | ~NativeItemsAccepted(items) => items_checked(a,items,kind)
-  val errors: Nat =(rejection+built)
+  val built=(case+ native_text_items_make(a) of | ~NativeItemsRejected(e) => 1
+    | ~NativeItemsAccepted(items) => items_checked(a,items,kind)): Nat
+  val errors: Nat =rejection+built
   val ()=native_text_analysis_dispose(a)
 in errors end
 fun check(assets: !NativeTextAssets,text: string,kind: ItemCase): Nat = let val source=bytes(text)
-  val errors: Nat =case+ native_text_analyze(assets,source,buf_len(source),AutoLtr()) of
-    | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(a,kind)
+  val errors = (case+ native_text_analyze(assets,source,buf_len(source),AutoLtr()) of
+    | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(a,kind)): Nat
   val ()=buf_free(source)
 in errors end
 fun repeated{c,n,i:nat | 3*(n+i) <= c} .<n>. (left: int(n),source: !BufN(c),index: int(i)): void =
@@ -82,8 +82,8 @@ fun repeated{c,n,i:nat | 3*(n+i) <= c} .<n>. (left: int(n),source: !BufN(c),inde
   in repeated(left-1,source,index+1) end
 fun stress(assets: !NativeTextAssets): Nat = let val sn=bufn_make(98304)
   val ()=repeated(WORD16_SIGN_BIT,sn,0) val source=buf_index_close(sn) val ()=buf_fill(source)
-  val errors: Nat =case+ native_text_analyze(assets,source,buf_len(source),AutoLtr()) of
-    | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(a,ItemStress())
+  val errors = (case+ native_text_analyze(assets,source,buf_len(source),AutoLtr()) of
+    | ~NativeAnalysisRejected(e) => 1 | ~NativeAnalysisAccepted(a) => analyzed(a,ItemStress())): Nat
   val ()=buf_free(source)
 in errors end
 implement native_text_item_cases(assets) = check(assets,"",ItemEmpty())+check(assets,"Türkçe بَب",ItemMixed())

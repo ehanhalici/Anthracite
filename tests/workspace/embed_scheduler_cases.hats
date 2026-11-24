@@ -1,13 +1,13 @@
 staload "os/fs_buf.sats"
-fun scheduler_pages{n:nat} .<n>. (left: int(n),root: !Buf,index: int,remove: bool,contents: string,acc: int): int =
+fun scheduler_pages{n:nat} .<n>. (left: int(n),root: !Buf,index: int,remove: bool,contents: string,acc: Nat): Nat =
   if left = 0 then acc else let
     val path=depth_path(root,index)
     val result=if remove then fs_unlink(buf_cstr(path)) else let
       val text=bytes(contents) val length=buf_len(text)
       val written=fs_write_buf(buf_cstr(path),text,length) val ()=buf_free(text)
-    in if ieq(written,1) then 0 else 1 end
+    in test_miss(ieq(written,1)) end
     val ()=buf_free(path)
-  in scheduler_pages(left-1,root,iadd(index,1),remove,contents,iadd(acc,if ieq(result,0) then 0 else 1)) end
+  in scheduler_pages(left-1,root,iadd(index,1),remove,contents,acc+test_miss(ieq(result,0))) end
 fun scheduler_frame{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),root: !Buf,cache: &Cache >> _,scratch: &Buf >> _,scroll: int): void = let
   val ()=rend_begin(r,640,480)
 in draw_doc(f,r,d,0,36,640,120,scroll,font_line_h(f),root,cache,scratch,ViewRead) end
@@ -24,7 +24,7 @@ fun scheduler_anchor(f: !Font,r: !Rend,d: Doc,root: !Buf,cache: &Cache >> _,scra
   val stable=case+ drawn of | TNil() => false | TCons(doc,p,t,sc,rest) => ieq(sc,iadd(doc_line_y(doc,3),1))
   val ()=tabs_free(drawn)
 in stable end
-fun hidden_embed_schedule(f: !Font,r: !Rend,root: !Buf): int = let
+fun hidden_embed_schedule(f: !Font,r: !Rend,root: !Buf): Nat = let
   val source=bytes("# folded\n![[depth-A]]\n") var d: Doc = doc_open() val length=buf_len(source)
   val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
   val node=doc_line_node_foldable(d,0) val ()=doc_toggle(d,node)
@@ -35,7 +35,7 @@ fun hidden_embed_schedule(f: !Font,r: !Rend,root: !Buf): int = let
   val stable=performance_value(PERF_DOCUMENT_LOADS)=0ULL andalso performance_value(PERF_WRAP_BUILDS)=0ULL
     andalso performance_value(PERF_LAYOUT_BUILDS)=0ULL
   val ()=performance_enable(0) val ()=cache_free(cache) val ()=buf_free(scratch) val ()=doc_free(d)
-in if stable then 0 else 1 end
+in test_miss(stable) end
 fun scheduled_view_exists{n:nat} .<n>. (left: int(n),cache: !Cache,path: !Buf,stamp: EmbedSourceStamp,key: VisualKey): bool =
   if left = 0 then false else case+ cache of | CNil() => false
   | CWork(s,pins,rest) => scheduled_view_exists(left-1,rest,path,stamp,key)
@@ -85,7 +85,7 @@ fun overscan_closure_frame{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),ro
   val lh=font_document_line_height(f,font_line_h(f))
   val ()=rend_begin(r,640,480)
 in draw_doc(f,r,d,0,36,640,imul(iadd(lh,8),2),0,font_line_h(f),root,cache,scratch,ViewRead) end
-fun overscan_closure_case(f: !Font,r: !Rend,root: !Buf): int = let
+fun overscan_closure_case(f: !Font,r: !Rend,root: !Buf): Nat = let
   val created=scheduler_pages(5,root,0,false,"short\n",0)
   val source=bytes("![[depth-A]]\n![[depth-B]]\n![[depth-C]]\n![[depth-D]]\n![[depth-E]]\n")
   var d: Doc = doc_open() val length=buf_len(source) val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
@@ -101,8 +101,8 @@ fun overscan_closure_case(f: !Font,r: !Rend,root: !Buf): int = let
   val ()=performance_enable(0) val ()=cache_free(cache) val ()=buf_free(scratch) val ()=doc_free(d)
   val removed=scheduler_pages(5,root,0,true,"",0)
   val ()=println!("event=overscan_closure ready=",ready," warm=",warm," stable=",stable," documents=",first.documents)
-in iadd(created+removed,if ready andalso warm andalso stable andalso igt(first.documents,0) andalso ilt(first.documents,5) then 0 else 1) end
-fun scheduler_fixture(f: !Font,r: !Rend,root: !Buf): int = let
+in created+removed+test_miss(ready andalso warm andalso stable andalso igt(first.documents,0) andalso ilt(first.documents,5)) end
+fun scheduler_fixture(f: !Font,r: !Rend,root: !Buf): Nat = let
   val closure=overscan_closure_case(f,r,root)
   val created=scheduler_pages(5,root,0,false,"alpha\nbeta\ngamma\ndelta\nepsilon\nzeta\n",0)
   val hidden=hidden_embed_schedule(f,r,root)
@@ -125,4 +125,4 @@ fun scheduler_fixture(f: !Font,r: !Rend,root: !Buf): int = let
   val ()=cache_free(cache) val ()=buf_free(scratch)
   val removed=scheduler_pages(5,root,0,true,"",0)
   val ()=println!("event=embed_scheduler deferred=",deferred," drained=",drained," limited=",limited," reached=",reached," anchor=",stable," pins=",pinned)
-in iadd(created+removed+hidden+closure,if deferred andalso drained andalso limited andalso tall andalso reached andalso stable andalso pinned then 0 else 1) end
+in created+removed+hidden+closure+test_miss(deferred andalso drained andalso limited andalso tall andalso reached andalso stable andalso pinned) end

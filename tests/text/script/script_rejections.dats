@@ -12,7 +12,7 @@ fun changed{w:nat | w < 10}(word: int(w),value: int): Nat = let val b=fixture() 
 in reject(buf_index_close(b)) end
 fun truncated{n:nat} .<n>. (left: int(n),size: int,acc: Nat): Nat =
   if left = 0 then acc else let val b=buf_index_close(fixture()) val sized=buf_set_len_checked(b,size)
-    val r=if sized then reject(b) else let val ()=buf_free(b) in 1 end
+    val r = (if sized then reject(b) else let val ()=buf_free(b) in 1 end): Nat
   in truncated(left-1, (size+1), (acc+r)) end
 fun bad_script(): Nat = let val b=bufn_make(28) val ()=bufn_set_len(b,28)
   val ()=bufn_set32(b,0,PROPERTY_MAGIC) and ()=bufn_set32(b,1,PROPERTY_VERSION)

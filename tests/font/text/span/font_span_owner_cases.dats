@@ -23,14 +23,14 @@ fun examined{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): Nat = let
     andalso ieq(second.sourceStart,8) andalso ieq(second.sourceEnd,14)
     andalso ieq(font_span_direction(layout),0) andalso ready(font_span_draw(f,r,layout,20.0,40.0,0xFFFFFFFFu))
   val ()=font_span_dispose(layout)
-in if ok then 0 else 1 end
+in test_miss(ok) end
 fun mixed(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = let val source=bytes("Ş İ بَّ")
-  val result: Nat =font_span_make(f,assets,source,buf_len(source),@{primary=61,fallback=62,scale= @{xPpem=16,yPpem=16}})
+  val result=font_span_make(f,assets,source,buf_len(source),@{primary=61,fallback=62,scale= @{xPpem=16,yPpem=16}})
   val ()=buf_free(source)
 in case+ result of | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => examined(f,r,layout) end
 fun empty_checked{n:nat}(f: !Font,r: !Rend,layout: FontSpanLayoutOf(n)): Nat = let
   val ok=ieq(font_span_width(layout),0) andalso ready(font_span_draw(f,r,layout,20.0,40.0,0xFFFFFFFFu))
-  val ()=font_span_dispose(layout) in if ok then 0 else 1 end
+  val ()=font_span_dispose(layout) in test_miss(ok) end
 fun empty(f: !Font,r: !Rend,assets: !NativeTextAssets): Nat = let val source=buf_make(0)
   val errors: Nat =case+ font_span_make(f,assets,source,0,@{primary=61,fallback=62,scale= @{xPpem=16,yPpem=16}}) of
     | ~FontSpanRejected(e) => 1 | ~FontSpanAccepted(layout) => empty_checked(f,r,layout)

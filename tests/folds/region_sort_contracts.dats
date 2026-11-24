@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_ast/folding/fold_region.sats"
@@ -11,7 +12,7 @@ macdef TERNARY_CASE_COUNT = 6561 (* Every eight-owner sequence over {-1,0,1}. *)
 macdef SIGNED_OWNER_MAX = 2147483647
 macdef SIGNED_OWNER_MIN = ~2147483647 - 1
 
-fun owner_fixture(index: int, count: int, code: int): Nat =
+fun owner_fixture(index: int, count: int, code: int): int =
   if ieq(code, ~2) then (if ieq(imod(index, 2), 0) then SIGNED_OWNER_MAX else SIGNED_OWNER_MIN)
   else if ilt(code, 0) then isub(count, index) else isub(imod(code, 3), 1)
 
@@ -51,9 +52,9 @@ fun verify{c,o,s,n,i:nat} .<n>. (left: int(n), b: !BufN(c), original: !BufN(o), 
       val identity = bufn_get32(b, FR_ENTRY_WORDS*index + FR_OFFSET)
       val sorted = ordered(b, index, owner, identity)
       val record = record_ok(b, original, seen, index, identity, owner, count)
-      val error: Nat = if sorted andalso record then 0 else 1
-    in verify(left-1, b, original, seen, index+1, count, (errors+( error))) end
-    else verify(left-1, b, original, seen, index+1, count, (errors+( 1))))
+      val error: Nat = test_miss(sorted andalso record)
+    in verify(left-1, b, original, seen, index+1, count, errors+error) end
+    else verify(left-1, b, original, seen, index+1, count, errors+1))
   else errors
 
 fun verify_checked{c,o,s:nat}(count: int, b: !BufN(c), original: !BufN(o), seen: !BufN(s)): Nat = let val n=airlock_int(count) in
@@ -74,7 +75,7 @@ in errors end
 fun run_case(count: int, code: int): Nat = let
   val before = mem_live()
   val [n:int] cnt = airlock_int(count)
-  val errors: Nat = if cnt >= 1 then let
+  val errors = (if cnt >= 1 then let
       val bn = bufn_make(16*cnt)
       val () = bufn_set_len(bn, 16*cnt)
       val () = fill(cnt, bn, 0, count, code)
@@ -87,20 +88,21 @@ fun run_case(count: int, code: int): Nat = let
       val () = buf_clear(b)
       val errors: Nat = check_sorted(b, count)
       val () = buf_free(b)
-    in errors end
-in (errors+( if ieq(before, mem_live()) then 0 else 1)) end
+    in errors end): Nat
+  val leak = test_miss(ieq(before, mem_live()))
+in errors+leak end
 
 fun exhaustive{n:nat} .<n>. (left: int(n), code: int,acc: Nat): Nat =
-  if left > 0 then exhaustive(left-1, iadd(code, 1),iadd(acc,run_case(8, code))) else acc
+  if left > 0 then exhaustive(left-1, iadd(code, 1),acc+run_case(8, code)) else acc
 
 fun growth{n:nat} .<n>. (left: int(n), count: int,acc: Nat): Nat =
   if left > 0 then let
     val errors: Nat = run_case(count, ~1)
     val () = println!("event=region_sort count=", count, " errors=", errors)
-  in growth(left-1, imul(count, 2),iadd(acc,errors)) end else acc
+  in growth(left-1, imul(count, 2),acc+errors) end else acc
 
 implement main0() = let
-  val small = iadd(iadd(run_case(0, 0), run_case(1, 0)), run_case(8, ~2))
-  val errors: Nat = iadd(small, iadd(exhaustive(TERNARY_CASE_COUNT, 0,0), growth(17, 1,0)))
+  val small: Nat = run_case(0, 0)+run_case(1, 0)+run_case(8, ~2)
+  val errors: Nat = small+exhaustive(TERNARY_CASE_COUNT, 0,0)+growth(17, 1,0)
   val () = println!("event=region_sort_contracts errors=", errors)
 in if igt(errors, 0) then exit(1) else () end
