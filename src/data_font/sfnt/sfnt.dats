@@ -584,7 +584,7 @@ fun word16_sum {a,b:nat | a <= 65535; b <= 65535} (a: int(a), b: int(b)): [r:nat
 
 (* The glyph of code c in segment i; the glyph word of a range segment is read after one
    check against the subtable (the parse proved every such word inside it). *)
-fun cmap4_gid_n {n,o,l,s,i,c,st:nat | o + l <= n; 16 + 8*s <= l; i < s} (
+fun cmap4_gid_n {n,o,l,s,i,c,st:nat | o + l <= n; 16 + 8*s <= l; i < s; st <= c} (
   b: !BufN(n), o: int(o), l: int(l), s: int(s), i: int(i), c: int(c), start: int(st)
 ): [g:nat] int(g) = let
   val delta = sfnt_u16(b,o+16+2*(2*s+i))
@@ -593,8 +593,7 @@ fun cmap4_gid_n {n,o,l,s,i,c,st:nat | o + l <= n; 16 + 8*s <= l; i < s} (
 in
   if range = 0 then (if c <= WORD16_MAX_VALUE then word16_sum(c,delta) else 0)
   else let val rel = at + range + 2*(c - start) in
-    if c < start then 0
-    else if rel + 2 > l then let
+    if rel + 2 > l then let
       val () = println!("event=sfnt_map status=rejected reason=glyph_word_outside_cmap")
     in 0 end
     else let val word = sfnt_u16(b,o+rel) in
@@ -629,12 +628,18 @@ fun cmap12_search_n {n,o,l,g,lo,hi,k,c:nat | o + l <= n; 16 + 12*g <= l; lo <= h
       in 0 end
     end end
 
+(* Glyph 0 is the face's missing glyph (.notdef): the answer for a code it does not map. *)
+macdef NOTDEF_GLYPH = 0
+
+fun is_scalar {c:int} (c: int(c)): bool(c >= 0 && c <= UNICODE_MAX_SCALAR && (c < UNICODE_SURROGATE_START || c >= UNICODE_SURROGATE_LIMIT)) =
+  if c < 0 then false else if c > UNICODE_MAX_SCALAR then false
+  else if c < UNICODE_SURROGATE_START then true else c >= UNICODE_SURROGATE_LIMIT
+
 implement sfnt_map_n(b,info,cp) = let
   val c = airlock_int(cp)
   val map = info.cmap
 in
-  if c < 0 then 0 else if c > UNICODE_MAX_SCALAR then 0
-  else if c >= UNICODE_SURROGATE_START andalso c < UNICODE_SURROGATE_LIMIT then 0
+  if not(is_scalar(c)) then NOTDEF_GLYPH
   else case+ map.kind of
   | CmapSegmented() =>
       if c > WORD16_MAX_VALUE then 0
