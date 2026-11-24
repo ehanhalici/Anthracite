@@ -23,28 +23,32 @@ fun parse_target {n:nat} (b: !BufN(n),s: OtSpan,target: OtChild,glyphs: int,rema
   | ChildMissing() => CoverageRejected(ot_error(OtBounds(),s))
   | ChildInvalid() => CoverageRejected(ot_error(OtBounds(),s))
   | ChildPresent() => ot_cov_cache_parse_child_in(b,target,glyphs,remaining)
-fun fill {n,i,c,m:nat | i <= m; 4*m <= c} .<m-i>. (b: !BufN(n),s: OtSpan,fields: !BufN(c),floor: int,
-  glyphs: int,cache: OtCoverageCache(m,i),remaining: &int >> _): OtCoverageCacheRead = let
+fun fill {n,i,k,c:nat | i <= k; 4*k <= c} .<k-i>. (b: !BufN(n),s: OtSpan,fields: !BufN(c),floor: int,
+  glyphs: int,cache: OtCoverageCache(n,k,i),remaining: &int >> _): OtCoverageCacheReadOf(n) = let
   val count=ot_cov_cache_count(cache)
   val index=ot_cov_cache_filled(cache)
-in if index = count then CoverageCacheAccepted(cache) else let
+in if index = count then CoverageCacheBoundAccepted(cache) else let
     val target=child(b,s,fields,index,floor)
   in case+ parse_target(b,s,target,glyphs,remaining) of
-    | ~CoverageRejected(e) => let val ()=ot_cov_cache_dispose(cache) in CoverageCacheRejected(e) end
-    | ~CoverageAccepted(c) => fill(b,s,fields,floor,glyphs,ot_cov_cache_append(cache,c),remaining) end end
+    | ~CoverageRejected(e) => let val ()=ot_cov_cache_dispose(cache) in CoverageCacheBoundRejected(e) end
+    | ~CoverageAccepted(c) => (case+ ot_coverage_bind(bufn_capacity(b),c) of
+      | ~None_vt() => let val ()=ot_cov_cache_dispose(cache) in CoverageCacheBoundRejected(ot_error(OtBounds(),s)) end
+      | ~Some_vt(cb) => fill(b,s,fields,floor,glyphs,ot_cov_cache_append(cache,cb),remaining)) end end
 implement ot_cov_cache_read_n{n}(b,s,fields,floor,glyphs) =
   if not(ot_span_in(bufn_len(b),ot_span_lift(s))) orelse ine(imod(buf_len(fields),4),0) orelse ilt(floor,0)
-    orelse igt(floor,s.length) then CoverageCacheRejected(ot_error(OtBounds(),s))
-  else if not(ot_glyph_domain_valid(glyphs)) then CoverageCacheRejected(ot_error(OtGlyphDomain(),s)) else let
+    orelse igt(floor,s.length) then CoverageCacheBoundRejected(ot_error(OtBounds(),s))
+  else if not(ot_glyph_domain_valid(glyphs)) then CoverageCacheBoundRejected(ot_error(OtGlyphDomain(),s)) else let
     var remaining: int=OT_WORK_BUDGET
     val () = buf_index_var(fields)
     val len=bufn_len(fields)
     val count=len / 4
-    val read=fill(b,s,fields,floor,glyphs,ot_cov_cache_make(count),remaining)
+    val read=fill(b,s,fields,floor,glyphs,ot_cov_cache_make{n}(count),remaining)
     val () = buf_unindex_var(fields)
   in read end
 implement ot_cov_cache_read(b,s,fields,floor,glyphs) = let
   val () = buf_index_borrow(b)
   val r = ot_cov_cache_read_n(b,s,fields,floor,glyphs)
   val () = buf_unindex_borrow(b)
-in r end
+in (case+ r of
+  | ~CoverageCacheBoundRejected(e) => CoverageCacheRejected(e)
+  | ~CoverageCacheBoundAccepted(cache) => CoverageCacheAccepted(cache)) end

@@ -13,7 +13,7 @@ fun bad_child{n:nat}(): OtChildOf(n) = let
   @{kind=ChildInvalid(),span= @{offset=0,length=0}} end
 (* The offset word of a set or rule lies inside its table once the table is bound; one outside it
    (never a validated table) is logged and the child is invalid. *)
-implement ot_context_set{n,o,l}(b,sp,info,index) = let
+implement ot_context_set{n,o,l,m}(b,sp,info,index) = let
   val w=ot_u16_row(b,sp,iadd(info.setHeader,imul(index,2)))
 in if w.ok then ot_child_dyn{n,o,l}(sp,w.value,info.floor) else bad_child{n}() end
 implement ot_context_rule{n,o,l}(b,set,index) = let

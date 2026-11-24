@@ -9,26 +9,39 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
-fun read_class{n,o,l:nat | o + l <= n}(b: !BufN(n),sp: OtSpanAt(o,l),info: OtContextInfo,field: int): OtClassRead = let
+fun read_class{n,o,l:nat | o + l <= n}(b: !BufN(n),sp: OtSpanAt(o,l),info: OtContextInfoOf(n),field: int): OtClassRead = let
   val w=ot_u16_row(b,sp,field)
   val child=ot_child_dyn{n,o,l}(sp,w.value,info.floor)
 in if not(w.ok) then ClassRejected(ot_error(OtBounds(),sp)) else case+ child.kind of
   | ChildMissing() => ClassRejected(ot_error(OtBounds(),sp))
   | ChildInvalid() => ClassRejected(ot_error(OtBounds(),sp))
   | ChildPresent() => ot_classdef_parse_n(b,child.span,info.glyphs) end
-fun with_input(info: OtContextInfo,c: OtClassInfo): OtContextInfo = let
-  var output: OtContextInfo=info val ()=output.inputClass := c in output end
-fun with_back(info: OtContextInfo,c: OtClassInfo): OtContextInfo = let
-  var output: OtContextInfo=info val ()=output.backClass := c in output end
-fun with_look(info: OtContextInfo,c: OtClassInfo): OtContextInfo = let
-  var output: OtContextInfo=info val ()=output.lookClass := c in output end
-fun look{n,o,l:nat | o + l <= n}(b: !BufN(n),sp: OtSpanAt(o,l),info: OtContextInfo): OtContextHeaderRead = case+ read_class(b,sp,info,8) of
+(* Each class definition is bound to the image once, as it is read. *)
+fun with_input{n:nat}(info: OtContextInfoOf(n),c: OtClassDefBoundOf(n)): OtContextInfoOf(n) =
+  @{image=info.image,span=info.span,mode=info.mode,encoding=info.encoding,setHeader=info.setHeader,setCount=info.setCount,
+    floor=info.floor,glyphs=info.glyphs,lookups=info.lookups,backClass=info.backClass,inputClass=c,lookClass=info.lookClass,pattern=info.pattern}
+fun with_back{n:nat}(info: OtContextInfoOf(n),c: OtClassDefBoundOf(n)): OtContextInfoOf(n) =
+  @{image=info.image,span=info.span,mode=info.mode,encoding=info.encoding,setHeader=info.setHeader,setCount=info.setCount,
+    floor=info.floor,glyphs=info.glyphs,lookups=info.lookups,backClass=c,inputClass=info.inputClass,lookClass=info.lookClass,pattern=info.pattern}
+fun with_look{n:nat}(info: OtContextInfoOf(n),c: OtClassDefBoundOf(n)): OtContextInfoOf(n) =
+  @{image=info.image,span=info.span,mode=info.mode,encoding=info.encoding,setHeader=info.setHeader,setCount=info.setCount,
+    floor=info.floor,glyphs=info.glyphs,lookups=info.lookups,backClass=info.backClass,inputClass=info.inputClass,lookClass=c,pattern=info.pattern}
+fun bound_class{n:nat}(b: !BufN(n),c: OtClassInfo): Option_vt(OtClassDefBoundOf(n)) = ot_classdef_bind(bufn_capacity(b),c)
+fun look{n,o,l:nat | o + l <= n}(b: !BufN(n),sp: OtSpanAt(o,l),info: OtContextInfoOf(n)): OtContextHeaderRead(n) = case+ read_class(b,sp,info,8) of
   | ~ClassRejected(e) => ContextHeaderRejected(e)
-  | ~ClassAccepted(c) => ContextHeaderAccepted(with_look(info,c))
-fun back{n,o,l:nat | o + l <= n}(b: !BufN(n),sp: OtSpanAt(o,l),info: OtContextInfo): OtContextHeaderRead = case+ read_class(b,sp,info,4) of
-  | ~ClassRejected(e) => ContextHeaderRejected(e) | ~ClassAccepted(c) => look(b,sp,with_back(info,c))
+  | ~ClassAccepted(c) => (case+ bound_class(b,c) of
+    | ~None_vt() => ContextHeaderRejected(ot_error(OtBounds(),sp))
+    | ~Some_vt(cb) => ContextHeaderAccepted(with_look(info,cb)))
+fun back{n,o,l:nat | o + l <= n}(b: !BufN(n),sp: OtSpanAt(o,l),info: OtContextInfoOf(n)): OtContextHeaderRead(n) = case+ read_class(b,sp,info,4) of
+  | ~ClassRejected(e) => ContextHeaderRejected(e)
+  | ~ClassAccepted(c) => (case+ bound_class(b,c) of
+    | ~None_vt() => ContextHeaderRejected(ot_error(OtBounds(),sp))
+    | ~Some_vt(cb) => look(b,sp,with_back(info,cb)))
 fun input_field(mode: OtContextMode): int = case+ mode of | ContextPlain() => 4 | ContextChained() => 6
 implement ot_context_classes{n,o,l}(b,sp,info) = case+ read_class(b,sp,info,input_field(info.mode)) of
-  | ~ClassRejected(e) => ContextHeaderRejected(e) | ~ClassAccepted(c) => let val out=with_input(info,c) in
-    case+ info.mode of
-    | ContextPlain() => ContextHeaderAccepted(out) | ContextChained() => back(b,sp,out) end
+  | ~ClassRejected(e) => ContextHeaderRejected(e)
+  | ~ClassAccepted(c) => (case+ bound_class(b,c) of
+    | ~None_vt() => ContextHeaderRejected(ot_error(OtBounds(),sp))
+    | ~Some_vt(cb) => let val out=with_input(info,cb) in
+      case+ info.mode of
+      | ContextPlain() => ContextHeaderAccepted(out) | ContextChained() => back(b,sp,out) end)

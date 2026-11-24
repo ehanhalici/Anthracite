@@ -8,16 +8,16 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
-fun empty(): OtCoverageInfo = @{span= @{offset=0,length=0},encoding=OtList(),count=0,total=0}
-implement ot_cov_cache_make(count) = let
-  val rows=arrayptr_make_elt<OtCoverageInfo>(g1int2uint_int_size(count),empty())
+staload "data_font/opentype/tables/opentype_coverage.sats"
+implement ot_cov_cache_make{m}{n}(count) = let
+  val rows=arrayptr_make_elt<OtCoverageBound(m)>(g1int2uint_int_size(count),ot_coverage_vacant{m}())
 in OtCoverageCache(rows,count,0) end
-implement ot_cov_cache_append(cache,info) = let
+implement ot_cov_cache_append{m,n,i}(cache,info) = let
   val+ ~OtCoverageCache(rows,count,filled)=cache
-  val ()=arrayptr_set_at<OtCoverageInfo>(rows,g1int2uint_int_size(filled),info)
+  val ()=arrayptr_set_at<OtCoverageBound(m)>(rows,g1int2uint_int_size(filled),info)
 in OtCoverageCache(rows,count,filled+1) end
 implement ot_cov_cache_count(cache) = let val+ OtCoverageCache(rows,count,filled)=cache in count end
 implement ot_cov_cache_filled(cache) = let val+ OtCoverageCache(rows,count,filled)=cache in filled end
-implement ot_cov_cache_get(cache,index) = let val+ OtCoverageCache(rows,count,filled)=cache in
-  arrayptr_get_at<OtCoverageInfo>(rows,g1int2uint_int_size(index)) end
+implement ot_cov_cache_get{m,n,i}(cache,index) = let val+ OtCoverageCache(rows,count,filled)=cache in
+  arrayptr_get_at<OtCoverageBound(m)>(rows,g1int2uint_int_size(index)) end
 implement ot_cov_cache_dispose(cache) = let val+ ~OtCoverageCache(rows,count,filled)=cache in arrayptr_free(rows) end

@@ -49,11 +49,11 @@ implement ot_classdef_bind{m}(m,c) = let
   val s=ot_span_lift(c.span) val k=airlock_int(c.count)
 in if not(ot_span_in(m,s)) then None_vt()
   else if k < 0 then None_vt()
-  else if s.length = 0 then (if k = 0 then Some_vt(ot_classdef_vacant{m}()) else None_vt())
+  else if s.length = 0 then (if k = 0 then Some_vt(ot_classdef_vacant(m)) else None_vt())
   else case+ c.encoding of
-  | OtList() => if 6 + 2*k <= s.length then Some_vt(@{span=s,head=6,encoding=OtList(),list=k,ranges=0,first=c.first,maximum=c.maximum}) else None_vt()
-  | OtRanges() => if 4 + 6*k <= s.length then Some_vt(@{span=s,head=4,encoding=OtRanges(),list=0,ranges=k,first=c.first,maximum=c.maximum}) else None_vt() end
-implement ot_classdef_vacant{m}() = @{span= @{offset=0,length=0},head=0,encoding=OtList(),list=0,ranges=0,first=0,maximum=0}
+  | OtList() => if 6 + 2*k <= s.length then Some_vt(@{image=m,span=s,head=6,encoding=OtList(),list=k,ranges=0,first=c.first,maximum=c.maximum}) else None_vt()
+  | OtRanges() => if 4 + 6*k <= s.length then Some_vt(@{image=m,span=s,head=4,encoding=OtRanges(),list=0,ranges=k,first=c.first,maximum=c.maximum}) else None_vt() end
+implement ot_classdef_vacant{m}(image) = @{image=image,span= @{offset=0,length=0},head=0,encoding=OtList(),list=0,ranges=0,first=0,maximum=0}
 implement ot_classdef_value_bound{n,m}(b,c,gid) = case+ c.encoding of
   | OtList() => list_value(b,c.span,c.head,c.list,isub(gid,c.first))
   | OtRanges() => range_value(b,c.span,c.head,c.ranges,gid,0,c.ranges)

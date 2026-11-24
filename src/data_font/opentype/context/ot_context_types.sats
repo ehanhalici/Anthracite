@@ -7,11 +7,15 @@ datatype OtContextEncoding = ContextGlyphs | ContextClasses | ContextCoverages
 typedef OtContextPattern = @{span=OtSpan,backAt=int,backCount=natLte(65535),inputAt=int,inputCount=natLte(65535),
   lookAt=int,lookCount=natLte(65535),actionsAt=int,actionCount=natLte(65535)}
 datavtype OtContextPatternRead = PatternAccepted of OtContextPattern | PatternRejected of OtError
-typedef OtContextInfo = @{span=OtSpan,mode=OtContextMode,encoding=OtContextEncoding,
-  setHeader=int,setCount=int,floor=int,glyphs=int,lookups=int,backClass=OtClassInfo,
-  inputClass=OtClassInfo,lookClass=OtClassInfo,pattern=OtContextPattern}
+(* The descriptor of a context table bound to the first m bytes of its image (image = m): its span inside them and
+   its three class definitions bound to the same image, so a query reads them with no comparison. *)
+typedef OtContextInfoOf(m:int) = [o,l:nat | o + l <= m]
+  @{image=int(m),span=OtSpanAt(o,l),mode=OtContextMode,encoding=OtContextEncoding,
+  setHeader=int,setCount=int,floor=int,glyphs=int,lookups=int,backClass=OtClassDefBoundOf(m),
+  inputClass=OtClassDefBoundOf(m),lookClass=OtClassDefBoundOf(m),pattern=OtContextPattern}
+typedef OtContextInfo = [m:nat] OtContextInfoOf(m)
 datavtype OtContextProgram(kind:int) =
-  | {n:pos} OtContextProgram(kind) of (OtContextInfo,OtLayoutDomain(kind),OtCoverageCache(n,n))
+  | {m:nat}{n:pos} OtContextProgram(kind) of (OtContextInfoOf(m),OtLayoutDomain(kind),OtCoverageCache(m,n,n))
 datavtype OtContextRead(kind:int) = ContextAccepted(kind) of OtContextProgram(kind) | ContextRejected(kind) of OtError
 (* n = number of 4-byte action records of the matched rule at actions. *)
 typedef OtContextMatchOf(kind:int,n:int) = @{domain=OtLayoutDomain(kind),matched=bool,

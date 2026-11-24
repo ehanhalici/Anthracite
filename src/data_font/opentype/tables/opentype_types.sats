@@ -44,7 +44,7 @@ datavtype OtSlotOf(t:int) = OtSlotMissing(t) | {i:nat | i < t} OtSlotAt(t) of in
 (* A class definition bound to the first m bytes of an image (head: 6 bytes for a list, 4 for ranges): the
    same facts as a bound coverage, no run-time check on a query. The vacant one has no rows. *)
 typedef OtClassDefBoundOf(m:int) = [o,l,h,kl,kr:nat | o + l <= m; h + 2*kl <= l; h + 6*kr <= l]
-  @{span=OtSpanAt(o,l),head=int(h),encoding=OtEncoding,list=int(kl),ranges=int(kr),first=int,maximum=int}
+  @{image=int(m),span=OtSpanAt(o,l),head=int(h),encoding=OtEncoding,list=int(kl),ranges=int(kr),first=int,maximum=int}
 typedef OtClassInfo = @{span=OtSpan,encoding=OtEncoding,count=int,first=int,maximum=int}
 datavtype OtCoverageRead = {t:nat} CoverageAccepted of OtCoverageInfoOf(t) | CoverageRejected of OtError
 datavtype OtClassRead = ClassAccepted of OtClassInfo | ClassRejected of OtError

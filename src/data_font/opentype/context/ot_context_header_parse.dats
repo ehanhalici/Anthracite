@@ -9,12 +9,12 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
 fun sets{n,o,l:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l),glyphs: int,lookups: int,mode: OtContextMode,
-  encoding: OtContextEncoding,header: int): OtContextHeaderRead =
+  encoding: OtContextEncoding,header: int): OtContextHeaderRead(n) =
   if ilt(s.length,header) then ContextHeaderRejected(ot_error(OtBounds(),s)) else let
     val cw=ot_u16_row(b,s,isub(header,2))
     val count=cw.value
     val floor=iadd(header,imul(count,2))
-    val info=ot_context_info(s,mode,encoding,header,count,floor,glyphs,lookups)
+    val info=ot_context_info(bufn_capacity(b),s,mode,encoding,header,count,floor,glyphs,lookups,ot_context_empty_pattern(s))
   in if not(cw.ok) then ContextHeaderRejected(ot_error(OtBounds(),s))
     else if not(ot_rows_fit(s,header,count,2)) then ContextHeaderRejected(ot_error(OtBounds(),s))
     else case+ encoding of

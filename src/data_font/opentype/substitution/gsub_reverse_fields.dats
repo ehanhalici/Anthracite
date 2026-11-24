@@ -13,7 +13,7 @@ staload "data_font/opentype/substitution/gsub_reverse_work.sats"
 fun fields {c,n,s:nat | 4*(s+n) <= c} .<n>. (n: int(n),output: !BufN(c),slot: int(s),at: int): void =
   if n = 0 then () else let val ()=bufn_set32(output,slot,at) in
     fields(n-1,output,slot+1,iadd(at,2)) end
-implement gsub_reverse_fields(info) = let
+implement gsub_reverse_fields{m,b,l}(info) = let
   val total=info.back+info.look+1
   val output=bufn_make(4*total)
   val ()=bufn_set32(output,0,2)
