@@ -9,5 +9,7 @@ fun ot_coverage_slot_n{n:nat}{t:nat}(b: !BufN(n),coverage: OtCoverageInfoOf(t),g
 (* The descriptor bound to the first m bytes once, at ingestion: span and rows inside the image.
    None when it does not (the caller rejects with its own error). *)
 fun ot_coverage_bind{m:nat}{t:nat}(m: int(m),coverage: OtCoverageInfoOf(t)): Option_vt(OtCoverageBoundOf(m,t))
+(* The coverage that is not there: no rows, so a query of it is a miss. *)
+fun ot_coverage_vacant{m:nat}(): OtCoverageBoundOf(m,0)
 (* The lookup of a bound coverage: every probe is a proven read of an image of n >= m bytes. *)
 fun ot_coverage_index_bound{n,m:nat | m <= n}(b: !BufN(n),coverage: OtCoverageBound(m),glyph: int): OtIndex

@@ -10,22 +10,22 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 
 (* Binary search over the rows [lo, hi): the rows lie inside the span (4 + stride*count <= l),
    so each probe is a proven read. *)
-fun list_index {n,o,l,c:nat | o + l <= n; 4 + 2*c <= l}{lo,hi:nat | lo <= hi; hi <= c} .<hi-lo>.
-  (b: !BufN(n),s: OtSpanAt(o,l),count: int(c),gid: int,lo: int(lo),hi: int(hi)): int =
+fun list_index {n,o,l,h,c:nat | o + l <= n; h + 2*c <= l}{lo,hi:nat | lo <= hi; hi <= c} .<hi-lo>.
+  (b: !BufN(n),s: OtSpanAt(o,l),head: int(h),count: int(c),gid: int,lo: int(lo),hi: int(hi)): int =
   if lo >= hi then ~1 else let
     val mid=ot_midpoint(lo,hi)
-    val value=ot_u16n(b,s,4+2*mid)
-  in if ilt(gid,value) then list_index(b,s,count,gid,lo,mid)
-    else if igt(gid,value) then list_index(b,s,count,gid,mid+1,hi)
+    val value=ot_u16n(b,s,head+2*mid)
+  in if ilt(gid,value) then list_index(b,s,head,count,gid,lo,mid)
+    else if igt(gid,value) then list_index(b,s,head,count,gid,mid+1,hi)
     else mid end
 
-fun range_index {n,o,l,c:nat | o + l <= n; 4 + 6*c <= l}{lo,hi:nat | lo <= hi; hi <= c} .<hi-lo>.
-  (b: !BufN(n),s: OtSpanAt(o,l),count: int(c),gid: int,lo: int(lo),hi: int(hi)): int =
+fun range_index {n,o,l,h,c:nat | o + l <= n; h + 6*c <= l}{lo,hi:nat | lo <= hi; hi <= c} .<hi-lo>.
+  (b: !BufN(n),s: OtSpanAt(o,l),head: int(h),count: int(c),gid: int,lo: int(lo),hi: int(hi)): int =
   if lo >= hi then ~1 else let
     val mid=ot_midpoint(lo,hi)
-    val row=ot_range_n(b,s,mid)
-  in if ilt(gid,row.first) then range_index(b,s,count,gid,lo,mid)
-    else if igt(gid,row.last) then range_index(b,s,count,gid,mid+1,hi)
+    val row=ot_range_at_n(b,s,head,mid)
+  in if ilt(gid,row.first) then range_index(b,s,head,count,gid,lo,mid)
+    else if igt(gid,row.last) then range_index(b,s,head,count,gid,mid+1,hi)
     else iadd(row.value,isub(gid,row.first)) end
 
 (* The descriptor is bound to the image once: its span inside the bytes and its rows inside
@@ -39,8 +39,8 @@ fun index_of {n:nat} (b: !BufN(n),c: OtCoverageInfo,gid: int): int = let
 in if not(ot_span_in(bufn_len(b),s)) then unbound()
   else if k < 0 then unbound()
   else case+ c.encoding of
-  | OtList() => if 4 + 2*k <= s.length then list_index(b,s,k,gid,0,k) else unbound()
-  | OtRanges() => if 4 + 6*k <= s.length then range_index(b,s,k,gid,0,k) else unbound() end
+  | OtList() => if 4 + 2*k <= s.length then list_index(b,s,4,k,gid,0,k) else unbound()
+  | OtRanges() => if 4 + 6*k <= s.length then range_index(b,s,4,k,gid,0,k) else unbound() end
 
 fun index_result(index: int): OtIndex = @{found=ige(index,0),index=if ige(index,0) then index else 0}
 implement ot_coverage_index_n(b,c,gid) = index_result(index_of(b,c,gid))
@@ -57,8 +57,9 @@ implement ot_coverage_bind{m}{t}(m,c) = let
 in if not(ot_span_in(m,s)) then None_vt()
   else if k < 0 then None_vt()
   else case+ c.encoding of
-  | OtList() => if 4 + 2*k <= s.length then Some_vt(@{span=s,encoding=OtList(),list=k,ranges=0,total=c.total}) else None_vt()
-  | OtRanges() => if 4 + 6*k <= s.length then Some_vt(@{span=s,encoding=OtRanges(),list=0,ranges=k,total=c.total}) else None_vt() end
+  | OtList() => if 4 + 2*k <= s.length then Some_vt(@{span=s,head=4,encoding=OtList(),list=k,ranges=0,total=c.total}) else None_vt()
+  | OtRanges() => if 4 + 6*k <= s.length then Some_vt(@{span=s,head=4,encoding=OtRanges(),list=0,ranges=k,total=c.total}) else None_vt() end
+implement ot_coverage_vacant{m}() = @{span= @{offset=0,length=0},head=0,encoding=OtList(),list=0,ranges=0,total=0}
 implement ot_coverage_index_bound{n,m}(b,c,gid) = index_result(case+ c.encoding of
-  | OtList() => list_index(b,c.span,c.list,gid,0,c.list)
-  | OtRanges() => range_index(b,c.span,c.ranges,gid,0,c.ranges))
+  | OtList() => list_index(b,c.span,c.head,c.list,gid,0,c.list)
+  | OtRanges() => range_index(b,c.span,c.head,c.ranges,gid,0,c.ranges))

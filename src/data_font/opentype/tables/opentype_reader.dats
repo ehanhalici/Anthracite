@@ -30,6 +30,8 @@ implement ot_u32n(b,s,relative) = sfnt_u32(b,s.offset+relative)
 implement ot_s16n(b,s,relative) = sfnt_s16(b,s.offset+relative)
 implement ot_range_n(b,s,index) = let val at=4+6*index in
   @{first=ot_u16n(b,s,at),last=ot_u16n(b,s,at+2),value=ot_u16n(b,s,at+4)} end
+implement ot_range_at_n(b,s,head,index) = let val at=head+6*index in
+  @{first=ot_u16n(b,s,at),last=ot_u16n(b,s,at+2),value=ot_u16n(b,s,at+4)} end
 implement ot_span_in(m,s) =
   if s.offset >= 0 then (if s.length >= 0 then (if s.offset <= m then s.length <= m - s.offset else false)
     else false) else false
