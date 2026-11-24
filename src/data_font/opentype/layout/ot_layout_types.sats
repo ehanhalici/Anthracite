@@ -10,6 +10,14 @@ datatype OtLookupKind(int) =
 typedef OtTag = @{code=int}
 typedef OtRecordList = @{span=OtSpan,header=int,count=int}
 typedef OtLayoutInfo = @{span=OtSpan,scripts=OtRecordList,features=OtRecordList,lookups=OtSpan,lookupCount=int,variations=OtChild}
+(* The same descriptors over the image of n bytes while the table is parsed: every span is
+   inside the image and every count is a uint16 read from it. A record list's rows (6 bytes
+   from header) are proven inside its span (OtRecordsAt) once the list is validated. *)
+typedef OtRecordsAt(o:int,l:int,h:int,c:int) = @{span=OtSpanAt(o,l),header=int(h),count=int(c)}
+typedef OtRecordHeadOf(n:int) = [o,l,h,c:nat | o + l <= n; h <= l; c <= 65535] OtRecordsAt(o,l,h,c)
+typedef OtLayoutInfoOf(n:int) = [so,sl,lo,ll,lc:nat | so + sl <= n; lo + ll <= n; lc <= 65535] @{
+  span=OtSpanAt(so,sl),scripts=OtRecordHeadOf(n),features=OtRecordHeadOf(n),
+  lookups=OtSpanAt(lo,ll),lookupCount=int(lc),variations=OtChildOf(n)}
 typedef OtLanguageInfo = @{span=OtSpan,count=int,required=OtIndex}
 typedef OtFeatureInfo = @{span=OtSpan,count=int,parameters=OtChild}
 typedef OtGdefCapabilities = @{classes=bool,attachments=bool,markSets=int}

@@ -556,6 +556,19 @@ fun info_table {n:nat} (info: SfntInfoOf(n), table: SfntTable): SfntOptional =
 
 implement sfnt_info_table(info,table) = info_table(info,table)
 
+fun span_slot {n:nat}{o,l:nat | o + l <= n} (present: bool, offset: int(o), length: int(l)): SfntSlotOf(n) =
+  @{present=present,offset=offset,length=length}
+implement sfnt_info_slot{m}(info,table) =
+  if ile(info.tables,0) then slot_none{m}() else case+ table of
+  | TableHead() => info.head | TableHhea() => info.hhea
+  | TableMaxp() => info.maxp | TableCmap() => info.cmap_table
+  | TableKern() => info.kern | TableGsub() => info.gsub
+  | TableGpos() => info.gpos | TableGdef() => info.gdef
+  | TableLoca() => span_slot{m}(info.loca_entries > 0,info.loca.offset,info.loca.length)
+  | TableGlyf() => span_slot{m}(info.loca_entries > 0,info.glyf.offset,info.glyf.length)
+  | TableHmtx() => span_slot{m}(true,info.hmtx.offset,info.hmtx.length)
+  | TableCff() => span_slot{m}(info.loca_entries = 0,info.cff.offset,info.cff.length)
+
 fun hide_tables {n:nat} (info: SfntInfoOf(n)): SfntInfoOf(n) =
   @{image=info.image,tables=0,units=info.units,ascender=info.ascender,descender=info.descender,
     line_gap=info.line_gap,glyphs=info.glyphs,hmetrics=info.hmetrics,long_loca=info.long_loca,

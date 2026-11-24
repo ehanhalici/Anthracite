@@ -39,6 +39,7 @@ implement ot_span_in(m,s) =
 implement ot_span_lift(s) = let val o=airlock_int(s.offset) val l=airlock_int(s.length) in @{offset=o,length=l} end
 implement ot_child_n(parent,relative,floor) =
   if relative = 0 then @{kind=ChildMissing(),span= @{offset=0,length=0}}
+  else if relative < 0 then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
   else if relative < floor then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
   else if relative >= parent.length then @{kind=ChildInvalid(),span= @{offset=0,length=0}}
   else @{kind=ChildPresent(),span= @{offset=parent.offset+relative,length=parent.length-relative}}

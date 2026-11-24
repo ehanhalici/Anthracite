@@ -21,3 +21,4 @@ implement ot_tag_of_string(text) =
     else Some_vt(@{code=iadd(imul(iadd(imul(iadd(imul(a,256),b),256),c),256),d)}) end
 implement ot_tag_at(b,s,p) = @{code=ot_u32(b,s,p)}
 implement ot_tag_default() = @{code=1145457748}
+implement ot_tag_at_n(b,s,p) = @{code=ot_u32n(b,s,p)}

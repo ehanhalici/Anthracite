@@ -15,3 +15,4 @@ datavtype OtFeatureParamsRead = FeatureParamsAccepted of OtFeatureParams
   | FeatureParamsRejected of OtError
 fun ot_feature_params_parse(b: !Buf,tag: OtTag,params: OtChild): OtFeatureParamsRead
 fun ot_feature_params_dispose(params: OtFeatureParams): void
+fun ot_feature_params_parse_n{n:nat}(b: !BufN(n),tag: OtTag,params: OtChildOf(n)): OtFeatureParamsRead

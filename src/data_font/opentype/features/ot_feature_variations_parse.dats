@@ -11,119 +11,124 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/features/ot_feature_variations_types.sats"
 staload "data_font/opentype/features/ot_feature_variations.sats"
 
-implement ot_feature_variations_parse(b, span) =
-  if not(ot_span_valid(b, span)) orelse ilt(span.length, 8)
-    then FeatureVariationsRejected(ot_error(OtBounds(), span))
-  else if ine(ot_u16(b, span, 0), 1) orelse ine(ot_u16(b, span, 2), 0)
+(* The header proven inside the image: the u32 record count is bounded by the span in the
+   division form (no overflow), so every record read is a proven index; ~1 is a count that
+   does not fit (the caller rejects the table with OtBounds). *)
+fun parse_n {n,o,l:nat | o + l <= n} (b: !BufN(n), span: OtSpanAt(o,l))
+  : [c:int | c >= ~1; c < 0 || 8 + 8*c <= l] int(c) =
+  if span.length < 8 then ~1 else let
+    val count = ot_u32n(b, span, 4)
+  in if count < 0 then ~1
+    else if count > (span.length - 8) / 8 then ~1
+    else count end
+
+fun parse_bound {n:nat} (b: !BufN(n), span: OtSpan): OtFeatureVariationsRead = let
+  val s = ot_span_lift(span)
+in if not(ot_span_in(bufn_len(b), s)) then FeatureVariationsRejected(ot_error(OtBounds(), span))
+  else if s.length < 8 then FeatureVariationsRejected(ot_error(OtBounds(), span))
+  else if ine(ot_u16n(b, s, 0), 1) orelse ine(ot_u16n(b, s, 2), 0)
     then FeatureVariationsRejected(ot_error(OtFormat(), span))
-  else let
-    val count = ot_u32(b, span, 4)
-  in if count < 0 then FeatureVariationsRejected(ot_error(OtBounds(), span))
-    else if not(ot_rows_fit(span, 8, count, 8))
-    then FeatureVariationsRejected(ot_error(OtBounds(), span))
-    else FeatureVariationsAccepted(@{span=span, count=count}) end
+  else let val count = parse_n(b, s) in
+    if count >= 0 then FeatureVariationsAccepted(@{span=span, count=count})
+    else FeatureVariationsRejected(ot_error(OtBounds(), span)) end end
 
-fun validate_lookups {n:nat} .<n>. (
-  n: int(n), b: !Buf, span: OtSpan, lookups: int, i: int
+implement ot_feature_variations_parse(b, span) = let
+  val () = buf_index_borrow(b)
+  val r = parse_bound(b, span)
+  val () = buf_unindex_borrow(b)
+in r end
+
+fun validate_lookups {n,o,l,c,i:nat | o + l <= n; 4 + 2*c <= l; i <= c} .<c-i>. (
+  b: !BufN(n), span: OtSpanAt(o,l), count: int(c), lookups: int, i: int(i)
 ): bool =
-  if n = 0 then true else let
-    val idx = ot_u16(b, span, iadd(4, imul(i, 2)))
+  if i >= count then true else let
+    val idx = ot_u16n(b, span, 4 + 2*i)
   in if ige(idx, lookups) then false
-    else validate_lookups(n - 1, b, span, lookups, iadd(i, 1)) end
+    else validate_lookups(b, span, count, lookups, i + 1) end
 
-fun validate_alt_feature(b: !Buf, s: OtSpan, lookups: int): bool =
-  if ilt(s.length, 4) then false else let
-    val count = ot_u16(b, s, 2)
-  in if count < 0 then let
-    val ()=println!("event=feature_variations status=rejected reason=negative_alternate_count")
-  in false end
-    else if ilt(s.length, iadd(4, imul(count, 2))) then false
-    else validate_lookups(count, b, s, lookups, 0) end
+fun validate_alt_feature {n,o,l:nat | o + l <= n} (b: !BufN(n), s: OtSpanAt(o,l), lookups: int): bool =
+  if s.length < 4 then false else let
+    val count = ot_u16n(b, s, 2)
+  in if s.length < 4 + 2*count then false
+    else validate_lookups(b, s, count, lookups, 0) end
 
-fun validate_subst_records {n:nat} .<n>. (
-  n: int(n), b: !Buf, s: OtSpan, features: int, lookups: int, floor: int, i: int
+fun validate_subst_records {n,o,l,c,i:nat | o + l <= n; 6 + 6*c <= l; i <= c}{f:int} .<c-i>. (
+  b: !BufN(n), s: OtSpanAt(o,l), count: int(c), features: int, lookups: int, floor: int(f), i: int(i)
 ): bool =
-  if n = 0 then true else let
-    val at = iadd(6, imul(i, 6))
-    val fidx = ot_u16(b, s, at)
-    val altOff = ot_u32(b, s, iadd(at, 2))
-    val alt = ot_optional_child(s, altOff, floor)
+  if i >= count then true else let
+    val at = 6 + 6*i
+    val fidx = ot_u16n(b, s, at)
+    val alt = ot_child_n{n,o,l}(s, ot_u32n(b, s, at + 2), floor)
   in if ige(fidx, features) then false
     else case+ alt.kind of
       | ChildPresent() => if validate_alt_feature(b, alt.span, lookups)
-          then validate_subst_records(n - 1, b, s, features, lookups, floor, iadd(i, 1)) else false
+          then validate_subst_records(b, s, count, features, lookups, floor, i + 1) else false
       | ChildMissing() => false | ChildInvalid() => false end
 
-fun validate_subst_table(b: !Buf, s: OtSpan, features: int, lookups: int): bool =
-  if ilt(s.length, 6) then false
-  else if ine(ot_u16(b, s, 0), 1) orelse ine(ot_u16(b, s, 2), 0) then false
+fun validate_subst_table {n,o,l:nat | o + l <= n} (b: !BufN(n), s: OtSpanAt(o,l), features: int, lookups: int): bool =
+  if s.length < 6 then false
+  else if ine(ot_u16n(b, s, 0), 1) orelse ine(ot_u16n(b, s, 2), 0) then false
   else let
-    val count = ot_u16(b, s, 4)
-    val floor = iadd(6, imul(count, 6))
-  in if count < 0 then let
-    val ()=println!("event=feature_variations status=rejected reason=negative_substitution_count")
-  in false end
-    else if ilt(s.length, floor) then false
-    else validate_subst_records(count, b, s, features, lookups, floor, 0) end
+    val count = ot_u16n(b, s, 4)
+  in if s.length < 6 + 6*count then false
+    else validate_subst_records(b, s, count, features, lookups, 6 + 6*count, 0) end
 
-fun validate_condition(b: !Buf, s: OtSpan): bool =
-  if ilt(s.length, 8) then false else let
-    val fmt = ot_u16(b, s, 0)
-    val minVal = sfnt_signed16(b, iadd(s.offset, 4))
-    val maxVal = sfnt_signed16(b, iadd(s.offset, 6))
-  in ieq(fmt, 1) andalso ige(minVal, ~32768) andalso ile(minVal, maxVal) end
+(* Format 1: the filter values are signed 16-bit reads inside the 8-byte condition. *)
+fun validate_condition {n,o,l:nat | o + l <= n} (b: !BufN(n), s: OtSpanAt(o,l)): bool =
+  if s.length < 8 then false else let
+    val fmt = ot_u16n(b, s, 0)
+    val minVal = sfnt_s16(b, s.offset + 4)
+    val maxVal = sfnt_s16(b, s.offset + 6)
+  in ieq(fmt, 1) andalso ile(minVal, maxVal) end
 
-fun validate_conditions {n:nat} .<n>. (
-  n: int(n), b: !Buf, s: OtSpan, floor: int, i: int
+fun validate_conditions {n,o,l,c,i:nat | o + l <= n; 2 + 4*c <= l; i <= c}{f:int} .<c-i>. (
+  b: !BufN(n), s: OtSpanAt(o,l), count: int(c), floor: int(f), i: int(i)
 ): bool =
-  if n = 0 then true else let
-    val off = ot_u32(b, s, iadd(2, imul(i, 4)))
-    val child = ot_optional_child(s, off, floor)
+  if i >= count then true else let
+    val child = ot_child_n{n,o,l}(s, ot_u32n(b, s, 2 + 4*i), floor)
   in case+ child.kind of
     | ChildPresent() => if validate_condition(b, child.span)
-        then validate_conditions(n - 1, b, s, floor, iadd(i, 1)) else false
+        then validate_conditions(b, s, count, floor, i + 1) else false
     | ChildMissing() => false | ChildInvalid() => false end
 
-fun validate_condition_set(b: !Buf, s: OtSpan): bool =
-  if ilt(s.length, 2) then false else let
-    val count = ot_u16(b, s, 0)
-    val floor = iadd(2, imul(count, 4))
-  in if count < 0 then let
-    val ()=println!("event=feature_variations status=rejected reason=negative_condition_count")
-  in false end
-    else if ilt(s.length, floor) then false
-    else validate_conditions(count, b, s, floor, 0) end
+fun validate_condition_set {n,o,l:nat | o + l <= n} (b: !BufN(n), s: OtSpanAt(o,l)): bool =
+  if s.length < 2 then false else let
+    val count = ot_u16n(b, s, 0)
+  in if s.length < 2 + 4*count then false
+    else validate_conditions(b, s, count, 2 + 4*count, 0) end
 
-fun cset_valid(b: !Buf, cset: OtChild): bool = case+ cset.kind of
+fun cset_valid {n:nat} (b: !BufN(n), cset: OtChildOf(n)): bool = case+ cset.kind of
   | ChildMissing() => true
   | ChildInvalid() => false
   | ChildPresent() => validate_condition_set(b, cset.span)
 
-fun subst_valid(b: !Buf, subst: OtChild, features: int, lookups: int): bool = case+ subst.kind of
+fun subst_valid {n:nat} (b: !BufN(n), subst: OtChildOf(n), features: int, lookups: int): bool = case+ subst.kind of
   | ChildPresent() => validate_subst_table(b, subst.span, features, lookups)
   | ChildMissing() => false | ChildInvalid() => false
 
-fun validate_variation_records {n:nat} .<n>. (
-  n: int(n), b: !Buf, s: OtSpan, count: int, info: OtLayoutInfo, i: int
+fun validate_variation_records {n,o,l,c,i:nat | o + l <= n; 8 + 8*c <= l; i <= c} .<c-i>. (
+  b: !BufN(n), s: OtSpanAt(o,l), count: int(c), features: int, lookups: int, i: int(i)
 ): Option_vt(OtError) =
-  if n = 0 then None_vt() else let
-    val at = iadd(8, imul(i, 8))
-    val floor = iadd(8, imul(count, 8))
-    val csetOff = ot_u32(b, s, at)
-    val substOff = ot_u32(b, s, iadd(at, 4))
-    val cset = ot_optional_child(s, csetOff, floor)
-    val subst = ot_optional_child(s, substOff, floor)
-  in if not(cset_valid(b, cset)) orelse not(subst_valid(b, subst, info.features.count, info.lookupCount))
+  if i >= count then None_vt() else let
+    val at = 8 + 8*i
+    val floor = 8 + 8*count
+    val cset = ot_child_n{n,o,l}(s, ot_u32n(b, s, at), floor)
+    val subst = ot_child_n{n,o,l}(s, ot_u32n(b, s, at + 4), floor)
+  in if not(cset_valid(b, cset)) orelse not(subst_valid(b, subst, features, lookups))
     then Some_vt(ot_error(OtBounds(), s))
-    else validate_variation_records(n - 1, b, s, count, info, iadd(i, 1)) end
+    else validate_variation_records(b, s, count, features, lookups, i + 1) end
 
-implement ot_feature_variations_validate(b, info, remaining) =
-  case+ info.variations.kind of
+fun validate_present {n,o,l:nat | o + l <= n} (b: !BufN(n), s: OtSpanAt(o,l), features: int, lookups: int)
+  : Option_vt(OtError) =
+  if s.length < 8 then Some_vt(ot_error(OtBounds(), s))
+  else if ine(ot_u16n(b, s, 0), 1) orelse ine(ot_u16n(b, s, 2), 0) then Some_vt(ot_error(OtFormat(), s))
+  else let val count = parse_n(b, s) in
+    if count >= 0 then validate_variation_records(b, s, count, features, lookups, 0)
+    else Some_vt(ot_error(OtBounds(), s)) end
+
+implement ot_feature_variations_validate_n(b, info, remaining) = let
+  val v = info.variations
+in case+ v.kind of
   | ChildMissing() => None_vt()
   | ChildInvalid() => Some_vt(ot_error(OtBounds(), info.span))
-  | ChildPresent() => let
-      val span = info.variations.span
-    in case+ ot_feature_variations_parse(b, span) of
-      | ~FeatureVariationsRejected(e) => Some_vt(e)
-      | ~FeatureVariationsAccepted(vinfo) =>
-          validate_variation_records(vinfo.count, b, span, vinfo.count, info, 0) end
+  | ChildPresent() => validate_present(b, v.span, info.features.count, info.lookupCount) end

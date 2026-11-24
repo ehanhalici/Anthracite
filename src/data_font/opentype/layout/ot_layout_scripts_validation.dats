@@ -12,42 +12,53 @@ staload "data_font/opentype/layout/ot_layout_tags.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 
-fun languages {n:nat} .<n>. (n: int(n),b: !Buf,r: OtRecordList,index: int,features: int,remaining: &int >> _): Option_vt(OtError) =
-  if n = 0 then None_vt() else let val child=ot_record_child(b,r,index) in
-    case+ ot_language_work(b,child.span,features,remaining) of
-    | ~Some_vt(e) => Some_vt(e) | ~None_vt() => languages(n-1,b,r,iadd(index,1),features,remaining) end
+staload "data_font/opentype/layout/ot_layout_header.sats"
 
-fun default_language(b: !Buf,r: OtRecordList,tag: OtTag,features: int,remaining: &int >> _): Option_vt(OtError) = let
-  val child=ot_optional_child(r.span,ot_u16(b,r.span,0),iadd(4,imul(r.count,6)))
+fun languages {n,o,l,h,c,i:nat | o + l <= n; h + 6*c <= l; i <= c} .<c-i>.
+  (b: !BufN(n),r: OtRecordsAt(o,l,h,c),i: int(i),features: int,remaining: &int >> _): Option_vt(OtError) =
+  if i >= r.count then None_vt() else let val child=ot_record_child_n(b,r,i) in
+    case+ ot_language_work_n(b,child.span,features,remaining) of
+    | ~Some_vt(e) => Some_vt(e) | ~None_vt() => languages(b,r,i+1,features,remaining) end
+
+fun default_language {n,o,l,h,c:nat | o + l <= n; h + 6*c <= l; 4 <= h}
+  (b: !BufN(n),r: OtRecordsAt(o,l,h,c),tag: OtTag,features: int,remaining: &int >> _): Option_vt(OtError) = let
+  val child=ot_child_n{n,o,l}(r.span,ot_u16n(b,r.span,0),4+6*r.count)
   val default=ot_tag_default()
 in case+ child.kind of
   | ChildInvalid() => Some_vt(ot_error(OtBounds(),r.span))
   | ChildMissing() => if ieq(tag.code,default.code) then Some_vt(ot_error(OtReference(),r.span)) else None_vt()
-  | ChildPresent() => ot_language_work(b,child.span,features,remaining) end
+  | ChildPresent() => ot_language_work_n(b,child.span,features,remaining) end
 
-fun script(b: !Buf,s: OtSpan,tag: OtTag,features: int,remaining: &int >> _): Option_vt(OtError) =
-  if ilt(s.length,4) then Some_vt(ot_error(OtBounds(),s)) else let val r=ot_record_list(b,s,4) in
-    if not(ot_layout_charge(remaining,iadd(r.count,1))) then Some_vt(ot_error(OtCapacity(),s))
-    else if not(ot_records_unique(b,r)) then Some_vt(ot_error(OtOrder(),s)) else
+fun script {n,o,l:nat | o + l <= n} (b: !BufN(n),s: OtSpanAt(o,l),tag: OtTag,features: int,remaining: &int >> _): Option_vt(OtError) =
+  if s.length < 4 then Some_vt(ot_error(OtBounds(),s)) else let val r=ot_record_head_n(b,s,4) in
+    if not(ot_layout_charge(remaining,r.count+1)) then Some_vt(ot_error(OtCapacity(),s))
+    else if not(ot_records_fit(r)) then Some_vt(ot_error(OtOrder(),s))
+    else if not(ot_records_unique_n(b,r)) then Some_vt(ot_error(OtOrder(),s)) else
       case+ default_language(b,r,tag,features,remaining) of
       | ~Some_vt(e) => Some_vt(e)
-      | ~None_vt() => let val n=airlock_int(r.count) in
-        if n < 0 then let val ()=println! ("event=ot_script status=rejected reason=negative_language_count")
-          in Some_vt(ot_error(OtBounds(),s)) end
-        else languages(n,b,r,0,features,remaining) end end
+      | ~None_vt() => languages(b,r,0,features,remaining) end
 
-fun scripts {n:nat} .<n>. (n: int(n),b: !Buf,info: OtLayoutInfo,index: int,remaining: &int >> _): Option_vt(OtError) =
-  if n = 0 then None_vt() else let val child=ot_record_child(b,info.scripts,index) in
-    case+ script(b,child.span,ot_record_tag(b,info.scripts,index),info.features.count,remaining) of
-    | ~Some_vt(e) => Some_vt(e) | ~None_vt() => scripts(n-1,b,info,iadd(index,1),remaining) end
+fun scripts {n,o,l,h,c,i:nat | o + l <= n; h + 6*c <= l; i <= c} .<c-i>.
+  (b: !BufN(n),r: OtRecordsAt(o,l,h,c),i: int(i),features: int,remaining: &int >> _): Option_vt(OtError) =
+  if i >= r.count then None_vt() else let val child=ot_record_child_n(b,r,i) in
+    case+ script(b,child.span,ot_record_tag_n(b,r,i),features,remaining) of
+    | ~Some_vt(e) => Some_vt(e) | ~None_vt() => scripts(b,r,i+1,features,remaining) end
 
-implement ot_scripts_work(b,info,remaining) =
-  if not(ot_layout_charge(remaining,info.scripts.count)) then Some_vt(ot_error(OtCapacity(),info.scripts.span))
-  else if not(ot_records_unique(b,info.scripts)) then Some_vt(ot_error(OtOrder(),info.scripts.span))
-  else let val n=airlock_int(info.scripts.count) in
-    if n < 0 then let val ()=println! ("event=ot_scripts status=rejected reason=negative_script_count")
-      in Some_vt(ot_error(OtBounds(),info.scripts.span)) end
-    else scripts(n,b,info,0,remaining) end
+implement ot_scripts_work_n(b,info,remaining) = let val r=info.scripts in
+  if not(ot_layout_charge(remaining,r.count)) then Some_vt(ot_error(OtCapacity(),r.span))
+  else if not(ot_records_fit(r)) then Some_vt(ot_error(OtOrder(),r.span))
+  else if not(ot_records_unique_n(b,r)) then Some_vt(ot_error(OtOrder(),r.span))
+  else scripts(b,r,0,info.features.count,remaining) end
+
+fun work_bound {n:nat} (b: !BufN(n),info: OtLayoutInfo,remaining: &int >> _): Option_vt(OtError) =
+  case+ ot_layout_info_bind{n}(b,info) of
+  | ~None_vt() => Some_vt(ot_error(OtBounds(),info.scripts.span))
+  | ~Some_vt(bound) => ot_scripts_work_n(b,bound,remaining)
+implement ot_scripts_work(b,info,remaining) = let
+  val () = buf_index_borrow(b)
+  val r = work_bound(b,info,remaining)
+  val () = buf_unindex_borrow(b)
+in r end
 
 implement ot_scripts_validate(b,info) = let var remaining: int=OT_WORK_BUDGET in
   ot_scripts_work(b,info,remaining) end

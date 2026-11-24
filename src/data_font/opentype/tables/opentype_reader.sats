@@ -26,6 +26,7 @@ fun ot_span_in{m:nat}{o,l:int}(m: int(m),span: OtSpanAt(o,l)): bool(o >= 0 && l 
    lift carries no fact, ot_span_in establishes the bounds. *)
 fun ot_span_lift(span: OtSpan): [o,l:int] OtSpanAt(o,l)
 (* The child at relative offset r of a span: the rest of the span from r. A child at 0 is
-   missing, one below floor or at/after the end invalid (both with the empty span). *)
-fun ot_child_n{n,o,l:nat | o + l <= n}{f:int}(parent: OtSpanAt(o,l),relative: natLte(65535),floor: int(f)): OtChildOf(n)
+   missing, one below floor, negative (a 32-bit offset outside the domain) or at/after the end
+   invalid (both with the empty span). *)
+fun ot_child_n{n,o,l:nat | o + l <= n}{r,f:int}(parent: OtSpanAt(o,l),relative: int(r),floor: int(f)): OtChildOf(n)
 fun ot_midpoint{lo,hi:nat | lo < hi}(lo: int(lo),hi: int(hi)): [m:nat | lo <= m; m < hi] int(m)

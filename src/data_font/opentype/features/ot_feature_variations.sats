@@ -7,8 +7,9 @@ fun ot_feature_variations_parse(
   b: !Buf, span: OtSpan
 ): OtFeatureVariationsRead
 
-fun ot_feature_variations_validate(
-  b: !Buf, info: OtLayoutInfo, remaining: &int >> _
+(* Over the image while the layout table is parsed: every read a proven index. *)
+fun ot_feature_variations_validate_n{n:nat}(
+  b: !BufN(n), info: OtLayoutInfoOf(n), remaining: &int >> _
 ): Option_vt(OtError)
 
 fun ot_condition_eval(

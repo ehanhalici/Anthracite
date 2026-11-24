@@ -5,3 +5,4 @@ fun ot_tag_of_string(text: string): Option_vt(OtTag)
 fun ot_tag_valid(code: int): bool
 fun ot_tag_at(b: !Buf,span: OtSpan,relative: int): OtTag
 fun ot_tag_default(): OtTag
+fun ot_tag_at_n{n,o,l,r:nat | o + l <= n; r + 4 <= l}(b: !BufN(n),span: OtSpanAt(o,l),relative: int(r)): OtTag

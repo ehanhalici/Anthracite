@@ -8,3 +8,9 @@ fun ot_features_work(b: !Buf,info: OtLayoutInfo,remaining: &int >> _): Option_vt
 fun ot_scripts_work(b: !Buf,info: OtLayoutInfo,remaining: &int >> _): Option_vt(OtError)
 fun ot_lookups_work{kind:int}(b: !Buf,info: OtLayoutInfo,domain: OtLayoutDomain(kind),
   caps: OtGdefCapabilities,remaining: &int >> _): Option_vt(OtError)
+(* The same over the image while the table is parsed (every read a proven index). *)
+fun ot_lookups_work_n{kind:int}{n:nat}(b: !BufN(n),info: OtLayoutInfoOf(n),domain: OtLayoutDomain(kind),
+  caps: OtGdefCapabilities,remaining: &int >> _): Option_vt(OtError)
+fun ot_features_work_n{n:nat}(b: !BufN(n),info: OtLayoutInfoOf(n),remaining: &int >> _): Option_vt(OtError)
+fun ot_scripts_work_n{n:nat}(b: !BufN(n),info: OtLayoutInfoOf(n),remaining: &int >> _): Option_vt(OtError)
+fun ot_language_work_n{n,o,l:nat | o + l <= n}(b: !BufN(n),span: OtSpanAt(o,l),features: int,remaining: &int >> _): Option_vt(OtError)

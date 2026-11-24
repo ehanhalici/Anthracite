@@ -93,6 +93,9 @@ fun sfnt_table_code(table: SfntTable): [c:nat] int(c)
 (* A directory table of the parsed face: no byte is read, the span was proven at ingestion.
    A face with tables = 0 (the emoji face, shaped from its cmap alone) exposes none. *)
 fun sfnt_info_table(info: SfntInfo, table: SfntTable): SfntOptional
+(* The directory slot of a face bound to an image of m bytes: no byte is read, the slot was
+   proven inside the image at ingestion. A hidden directory (tables = 0) has every slot absent. *)
+fun sfnt_info_slot{m:nat}(info: SfntInfoOf(m), table: SfntTable): SfntSlotOf(m)
 (* The same face with its directory hidden (tables = 0): its cmap, metrics and outlines
    are read as before, sfnt_info_table finds no table. *)
 fun sfnt_info_hide_tables(info: SfntInfo): SfntInfo
