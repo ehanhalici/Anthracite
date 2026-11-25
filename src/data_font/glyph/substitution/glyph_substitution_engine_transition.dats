@@ -12,5 +12,5 @@ fun loaded(w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,depth: i
 in read end
 implement glyph_substitution_transition(b,g,m,run,o,w,depth,generation,remaining) =
   case+ loaded(w,depth) of
-  | ~FrameMissing() => glyph_substitution_event_fault(GlyphPassReference())
-  | ~FrameFound(frame) => dispatch(b,g,m,run,o,w,frame,depth,generation,remaining)
+  | @{found=false,frame=_} => glyph_substitution_event_fault(GlyphPassReference())
+  | @{found=true,frame=frame} => dispatch(b,g,m,run,o,w,frame,depth,generation,remaining)

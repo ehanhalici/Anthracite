@@ -30,5 +30,5 @@ fun routed{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtPositionGraph,m:
   | GraphActions() => glyph_position_lookup_graph_actions(b,stack,map,depth)
 implement glyph_position_lookup_graph_transition(b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,depth,remaining) =
   case+ glyph_position_lookup_graph_stack_get(stack,depth) of
-  | ~GraphFrameMissing() => glyph_position_lookup_graph_event_fault(PositionReference())
-  | ~GraphFrameFound(frame) => routed(b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,depth,frame,remaining)
+  | @{found=false,frame=_} => glyph_position_lookup_graph_event_fault(PositionReference())
+  | @{found=true,frame=frame} => routed(b,g,m,s,meta,scale,c,selection,d,parents,w,stack,map,depth,frame,remaining)

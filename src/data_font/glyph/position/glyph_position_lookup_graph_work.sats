@@ -19,7 +19,8 @@ fun glyph_position_lookup_graph_frame(old: GlyphPositionLookupGraphFrame,step: G
 fun glyph_position_lookup_graph_action(old: GlyphPositionLookupGraphFrame): GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_stack_make(maximum: int): GlyphPositionLookupGraphStack
 (* A depth outside the stack is reported (FrameMissing / false); nothing is read or written then. *)
-datavtype GlyphPositionLookupGraphFrameRead = GraphFrameFound of GlyphPositionLookupGraphFrame | GraphFrameMissing
+(* A flat record (no box; read on every nested lookup step): the frame when found, the empty one otherwise. *)
+typedef GlyphPositionLookupGraphFrameRead = @{found=bool,frame=GlyphPositionLookupGraphFrame}
 fun glyph_position_lookup_graph_stack_get(stack: !GlyphPositionLookupGraphStack,index: int): GlyphPositionLookupGraphFrameRead
 fun glyph_position_lookup_graph_stack_set(stack: !GlyphPositionLookupGraphStack,index: int,value: GlyphPositionLookupGraphFrame): bool
 fun glyph_position_lookup_graph_stack_dispose(stack: GlyphPositionLookupGraphStack): void

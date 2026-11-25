@@ -37,7 +37,7 @@ implement glyph_substitution_actions(b,run,w,depth,generation,remaining) = let
   val+ @GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,maximum)=w
   val read=glyph_substitution_stack_get(stack,depth)
   val event=case+ read of
-    | ~FrameMissing() => glyph_substitution_event_fault(GlyphPassReference())
-    | ~FrameFound(frame) => stepped(b,run,frame,stack,arena,depth,generation,remaining)
+    | @{found=false,frame=_} => glyph_substitution_event_fault(GlyphPassReference())
+    | @{found=true,frame=frame} => stepped(b,run,frame,stack,arena,depth,generation,remaining)
   prval ()=fold@(w)
 in event end

@@ -11,7 +11,8 @@ fun glyph_substitution_frame_chain(old: GlyphSubstitutionFrame,chain: GlyphConte
 fun glyph_substitution_stack_make(maximum: int): GlyphSubstitutionStack
 fun glyph_substitution_stack_dispose(stack: GlyphSubstitutionStack): void
 (* A depth outside the stack is reported: FrameMissing / false; nothing is read or written then. *)
-datavtype GlyphSubstitutionFrameRead = FrameFound of GlyphSubstitutionFrame | FrameMissing
+(* A flat record (no box; read on every nested lookup step): the frame when found, the empty one otherwise. *)
+typedef GlyphSubstitutionFrameRead = @{found=bool,frame=GlyphSubstitutionFrame}
 fun glyph_substitution_stack_get(stack: !GlyphSubstitutionStack,index: int): GlyphSubstitutionFrameRead
 fun glyph_substitution_stack_set(stack: !GlyphSubstitutionStack,index: int,frame: GlyphSubstitutionFrame): bool
 fun glyph_substitution_stack_reserve(stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,needed: int): GlyphPassStatus

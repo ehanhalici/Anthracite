@@ -8,8 +8,8 @@ in if glyph_substitution_stack_set(stack,index,glyph_substitution_frame_chain(fr
 fun rebase(stack: !GlyphSubstitutionStack,index: int,arena: &GlyphContextArena >> GlyphContextArena,
   run: !GlyphRun(1),insertion: GlyphContextInsertion,remaining: &int >> int): GlyphPassStatus =
   case+ glyph_substitution_stack_get(stack,index) of
-  | ~FrameMissing() => GlyphPassReference()
-  | ~FrameFound(frame) => chained(stack,index,frame,arena,run,insertion,remaining)
+  | @{found=false,frame=_} => GlyphPassReference()
+  | @{found=true,frame=frame} => chained(stack,index,frame,arena,run,insertion,remaining)
 fun frames{n:nat} .<n>. (left: int(n),stack: !GlyphSubstitutionStack,arena: &GlyphContextArena >> GlyphContextArena,
   run: !GlyphRun(1),insertion: GlyphContextInsertion,remaining: &int >> int): GlyphPassStatus =
   if left = 0 then GlyphPassApplied() else let val status=rebase(stack,left-1,arena,run,insertion,remaining)

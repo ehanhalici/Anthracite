@@ -4,8 +4,8 @@ fun check{n:nat} .<n>. (left: int(n),stack: !GlyphSubstitutionStack,lookup: int,
   if left = 0 then GlyphPassApplied() else if ile(remaining,0) then GlyphPassCapacity() else let
     val ()=remaining := isub(remaining,1)
   in case+ glyph_substitution_stack_get(stack,left-1) of
-  | ~FrameMissing() => GlyphPassReference()
-  | ~FrameFound(frame) => if ieq(frame.lookup,lookup) andalso ieq(frame.node,node) andalso ieq(frame.generation,generation)
+  | @{found=false,frame=_} => GlyphPassReference()
+  | @{found=true,frame=frame} => if ieq(frame.lookup,lookup) andalso ieq(frame.node,node) andalso ieq(frame.generation,generation)
     then GlyphPassReference() else check(left-1,stack,lookup,node,generation,remaining) end
 implement glyph_substitution_stack_cycle(stack,depth,lookup,node,generation,remaining) =
   let val d=airlock_int(depth) in

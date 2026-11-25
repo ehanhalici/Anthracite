@@ -39,8 +39,8 @@ in read end
 fun execute{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadataOf(gm),run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
   w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,depth: int,generation: &int >> int,
   remaining: &int >> int): GlyphSubstitutionEvent = case+ loaded(w,depth) of
-  | ~FrameMissing() => glyph_substitution_event_fault(GlyphPassReference())
-  | ~FrameFound(frame) => stepped(b,g,m,run,o,w,frame,depth,generation,remaining)
+  | @{found=false,frame=_} => glyph_substitution_event_fault(GlyphPassReference())
+  | @{found=true,frame=frame} => stepped(b,g,m,run,o,w,frame,depth,generation,remaining)
 fun checked{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !GlyphMetadataOf(gm),run: &GlyphRun(1) >> GlyphRun(1),o: GlyphSubstitutionOptions,
   w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,frame: GlyphSubstitutionFrame,depth: int,generation: &int >> int,
   remaining: &int >> int): GlyphSubstitutionEvent = let
@@ -50,5 +50,5 @@ in if glyph_substitution_ready(status) then execute(b,g,m,run,o,w,depth,generati
   else glyph_substitution_event_fault(status) end
 implement glyph_substitution_enter(b,g,m,run,o,w,depth,generation,remaining) =
   case+ loaded(w,depth) of
-  | ~FrameMissing() => glyph_substitution_event_fault(GlyphPassReference())
-  | ~FrameFound(frame) => checked(b,g,m,run,o,w,frame,depth,generation,remaining)
+  | @{found=false,frame=_} => glyph_substitution_event_fault(GlyphPassReference())
+  | @{found=true,frame=frame} => checked(b,g,m,run,o,w,frame,depth,generation,remaining)

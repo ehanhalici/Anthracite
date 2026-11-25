@@ -23,5 +23,5 @@ in if index >= 0 then (if index < context.actionCount then let
     in push(stack,depth,frame,action.lookup,node) end end else spent(stack,map,depth,frame)) else spent(stack,map,depth,frame) end
 implement glyph_position_lookup_graph_actions(b,stack,map,depth) =
   case+ glyph_position_lookup_graph_stack_get(stack,depth) of
-  | ~GraphFrameMissing() => glyph_position_lookup_graph_event_fault(PositionReference())
-  | ~GraphFrameFound(frame) => acted(b,stack,map,depth,frame)
+  | @{found=false,frame=_} => glyph_position_lookup_graph_event_fault(PositionReference())
+  | @{found=true,frame=frame} => acted(b,stack,map,depth,frame)

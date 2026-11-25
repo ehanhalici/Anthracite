@@ -9,7 +9,7 @@ implement glyph_substitution_stack_make(maximum) = let
 in if ilt(maximum,1) orelse igt(maximum,limit) then sized(1,0)
   else sized(airlock_pos(imin(maximum,64)),maximum) end
 implement glyph_substitution_stack_get(stack,index) = let val+ GlyphSubstitutionStack(rows,n,maximum)=stack val k=airlock_int(index) in
-  if k < 0 then FrameMissing() else if k < n then FrameFound(arrayptr_get_at<GlyphSubstitutionFrame>(rows,i2sz(k))) else FrameMissing() end
+  if k < 0 then @{found=false,frame=glyph_substitution_frame_empty()} else if k < n then @{found=true,frame=arrayptr_get_at<GlyphSubstitutionFrame>(rows,i2sz(k))} else @{found=false,frame=glyph_substitution_frame_empty()} end
 implement glyph_substitution_stack_set(stack,index,value) = let val+ GlyphSubstitutionStack(rows,n,maximum)=stack val k=airlock_int(index) in
   if k < 0 then false else if k < n then let val ()=arrayptr_set_at<GlyphSubstitutionFrame>(rows,i2sz(k),value) in true end else false end
 implement glyph_substitution_stack_dispose(stack) = let val+ ~GlyphSubstitutionStack(rows,n,maximum)=stack
