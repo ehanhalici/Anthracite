@@ -8,6 +8,10 @@ pkgs.mkShell {
     ats2
     clang
     lld
+    # Performans: gperftools CPU profili (libprofiler.so, tools/performance/profile_diff.py),
+    # ölçüm/özet betikleri; nm ve addr2line stdenv binutils'ten gelir.
+    gperftools
+    python3
   ];
 
   buildInputs = with pkgs; [
@@ -23,6 +27,8 @@ pkgs.mkShell {
     fi
     export PATSHOMERELOC=$PATSHOME
 
+    export ANTHRACITE_LIBPROFILER=${pkgs.gperftools}/lib/libprofiler.so
+
     unset NIX_ENFORCE_NO_NATIVE
     export NIX_HARDENING_ENABLE="''${NIX_HARDENING_ENABLE//fortify/}"
 
@@ -34,6 +40,7 @@ pkgs.mkShell {
     clang --version | head -n 1
     echo "Debug:   ./compile.sh -d"
     echo "Release: ./compile.sh -r"
+    echo "Profil:  \$ANTHRACITE_LIBPROFILER (testler yalnız DISPLAY=:5.0)"
     echo "========================================="
   '';
 }

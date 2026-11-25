@@ -33,7 +33,7 @@ nix-shell shell.nix --run 'cd build-verify && DISPLAY=:5.0 ctest -L perf'   # lo
 - nix komutları sandbox dışında çalışır. Yarıda kalan derleme **0 baytlık `*_dats.c`** bırakabilir (make onu güncel sayar, bağlamada "undefined symbol" çıkar): `find build-verify -maxdepth 1 -name '*_dats.c' -size 0 -delete`.
 - `fonts/` boşsa graphics testleri düşer; worktree'lere `fonts/` (ve gerekirse `.agents/`, boş `src/data_font/legacy`) ana depodan kopyalanır, commit edilmez.
 - **Perf A/B:** taban ayrı derlenir (`git worktree add --detach <dir> <commit>`, `cp -r fonts <dir>/`, `cmake -DCMAKE_BUILD_TYPE=Release`, `make document_performance anthracite`). Fixture: `python3 tools/performance/gen_fixture.py <fx>`. Ölçüm: `python3 tools/performance/ab_compare.py BASE NEW <fx> 31 2` (kendisi `:5.0` kullanır), yük < 2 iken. Kabul: hedef evreler tabandan kötü değil (≤ +%1; F5 için ≤ %0).
-- **Profil:** `tools/performance/profile_diff.py /nix/store/gq32rsnfkxrn09r63qh9pr7yh3xhvcsz-gperftools-2.17.2/lib/libprofiler.so BASE NEW <fx> 16 self|incl`.
+- **Profil:** `tools/performance/profile_diff.py "$ANTHRACITE_LIBPROFILER" BASE NEW <fx> 16 self|incl`.
 - **Piksel:** iki ikiliyle aynı notları `:5.0`'da açıp ekran görüntüsünü `cmp` ile karşılaştır (XTest betiği: Ek C); logda beklenmeyen `rejected` olmamalı.
 - **Ayırma sayaçları** (deterministik): `DISPLAY=:5.0 build-verify/document_performance <fx>/vault <fx>/heavy.md read wheel > out.txt; python3 tools/performance/summarize.py out.txt` → `counter.heap_allocs` (tüm ATS ayırmaları), `counter.shape_heap_allocs` (shaping içi), `counter.alloc_calls` (yalnız Buf).
 
