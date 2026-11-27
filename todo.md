@@ -1,7 +1,7 @@
 # todo.md — devam dosyası (Ingress + bellek monadı çalışmaları)
 
 Bu dosyayı okuyan ajan, kaldığı yerden devam edebilmeli. Önce **Kurallar**'ı, sonra **Kalanlar**'ı okuyun.
-Tarih: 2026-11-25. Ana dal: `ats2-purity-gate` = `1af68ac8`. Hiçbir şey push edilmedi (push YOK).
+Tarih: 2026-11-27. Ana dal: `ats2-purity-gate` = `1af68ac8`. Hiçbir şey push edilmedi (push YOK).
 
 ---
 
@@ -33,6 +33,8 @@ nix-shell shell.nix --run 'cd build-verify && DISPLAY=:5.0 ctest -L perf'   # lo
 - nix komutları sandbox dışında çalışır. Yarıda kalan derleme **0 baytlık `*_dats.c`** bırakabilir (make onu güncel sayar, bağlamada "undefined symbol" çıkar): `find build-verify -maxdepth 1 -name '*_dats.c' -size 0 -delete`.
 - `fonts/` boşsa graphics testleri düşer; worktree'lere `fonts/` (ve gerekirse `.agents/`, boş `src/data_font/legacy`) ana depodan kopyalanır, commit edilmez.
 - **Perf A/B:** taban ayrı derlenir (`git worktree add --detach <dir> <commit>`, `cp -r fonts <dir>/`, `cmake -DCMAKE_BUILD_TYPE=Release`, `make document_performance anthracite`). Fixture: `python3 tools/performance/gen_fixture.py <fx>`. Ölçüm: `python3 tools/performance/ab_compare.py BASE NEW <fx> 31 2` (kendisi `:5.0` kullanır), yük < 2 iken. Kabul: hedef evreler tabandan kötü değil (≤ +%1; F5 için ≤ %0).
+- **Xephyr :5 kapalıysa** (yeniden başlatma sonrası): kullanıcı onayıyla `i3-msg -q 'exec --no-startup-id Xephyr :5 -screen 1600x1000 -ac -glamor'`, sonra pencereyi `i3-msg -q '[class="Xephyr"] move container to workspace number 3'` ile 3. workspace'e taşı. X soketi ve nix daemon sandbox içinden görünmez: `:5.0` koşuları, nix ve `git worktree` komutları sandbox dışında.
+- Sandbox içi ve dışı komutlar `/tmp/...scratchpad` için farklı görünüm görebilir: bir dosyayı yazan ve okuyan adımları aynı kipte çalıştır. Yama üretirken `git diff --no-color --no-ext-diff` (kullanıcının git ayarı harici diff aracı kullanıyor; düz `git diff` `git apply` edilemez).
 - **Profil:** `tools/performance/profile_diff.py "$ANTHRACITE_LIBPROFILER" BASE NEW <fx> 16 self|incl`.
 - **Piksel:** iki ikiliyle aynı notları `:5.0`'da açıp ekran görüntüsünü `cmp` ile karşılaştır (XTest betiği: Ek C); logda beklenmeyen `rejected` olmamalı.
 - **Ayırma sayaçları** (deterministik): `DISPLAY=:5.0 build-verify/document_performance <fx>/vault <fx>/heavy.md read wheel > out.txt; python3 tools/performance/summarize.py out.txt` → `counter.heap_allocs` (tüm ATS ayırmaları), `counter.shape_heap_allocs` (shaping içi), `counter.alloc_calls` (yalnız Buf).
@@ -56,6 +58,7 @@ Tamamlanan fazlar (hepsi `:5.0`'da doğrulandı, 289/289, kapılar 0, piksel ayn
 | `7b57832c` | F2a | `GlyphNodeRef` kutusuz bağımlı kayıt `@{found,at}`; 64 dosyada kalıp `@{found=true,at=x}` / `@{found=false,at=_}` |
 | `1c5d5b9b` | F2b | `glyph_checked` (çizilen glif başına `Some_vt`) ve data_ast `node_ix`/`text_ix`/`doc_byte_in` (45 dosya) kutusuz; perf araçları `:5.0` |
 | `1af68ac8` | F2c | `FrameFound`/`GraphFrameFound` (iç içe lookup adımı başına kutu) kutusuz `@{found,frame}` |
+| (bu commit) | F2d | Ilık karede ayırma 425 → 0: plan önbelleği yerinde ödünç (`visual_plans_lend/return`), metin ölçüm önbelleği düz okuma, metin önbelleği kutusuz en-yeni-başa (kutu takası), `FontTextResult` doğrusal mühürlü düz kayıt, oturum yerinde okunur, ham metin oturumun yedek buffer'ında, `leaf_rule` sızıntısı (`Some` kutusu her karede, hiç bırakılmıyordu), `rekey`/iş düğümü/başlık rengi yerinde, medya indeksi doc içinde okunur |
 
 Kalıp (tekrar kullan): `typedef XRead(n) = [b:bool][k:int | (b && k >= 0 && k < n) || (~b && k == 0)] @{found=bool(b), at=int(k)}`. `case+ e of | @{found=true,at=x} => … | @{found=false,at=_} => …` dalında derleyici `x < n` kanıtlar (ATS2 ayrık kısıtı çözüyor). Kayıt alanı doğrusal değerse bu olmaz → ATS `opt` çıkış parametresi (`&T? >> opt(T,b)`, `opt_unsome/opt_unnone`) kullan.
 
@@ -63,10 +66,10 @@ Sayılar (F0 → şimdi):
 
 | Ölçü | F0 | Şimdi |
 |---|---|---|
-| ilk kare `heap_allocs` | 992.060 | 197.809 |
+| ilk kare `heap_allocs` | 992.060 | 197.484 |
 | ilk kare `shape_heap_allocs` (41 shape) | 377.449 | 25.797 |
-| ılık boşta kare `heap_allocs` | 18.687 | 425 |
-| kaydırma `heap_allocs` p95 | 51.108 | 2.334 |
+| ılık boşta kare `heap_allocs` | 18.687 | 0 |
+| kaydırma `heap_allocs` p95 | 51.108 | 1.714 (1.641'i shaping) |
 | `visual_prepare` (A/B, :5.0) | — | −%35 |
 | `doc_layout` | — | −%30 |
 | `visual_paint` | — | −%9 … −%18 |
@@ -75,46 +78,39 @@ CPU profili: arena ayır/bırak süresi koşunun %40,6'sıydı → %34 ve bunun 
 
 ## 4. Kalanlar (öncelik sırasıyla)
 
-### 4.1 Ilık karede kalan 425 ayırmayı 0'a indir (kullanıcı ilkesi: sürekli ayır/bırak yok)
-Kesin kaynaklar (iz, Ek A; boşta kare başına):
-- **Visual plan önbelleği ~195/kare:** `src/data_ast/layout/visual_plan_storage.dats` `take_slot`/`put_slot` + `src/ui_workspace/visual/visual_plan.dats` `acquire`. Satır başına `VisualPlanOwned` sökülüp `Some_vt(layout)` kurulur, `acquire` `FontSpanAccepted(layout)` kutusu kurar, `put` yeni `VisualPlanOwned` kurar (3 ayır + 3 bırak). Çözüm: önbellek isabetinde layout'u slotta **yerinde ödünç ver** (`@VisualPlanOwned(...)` + `fold@`; `painted`/`queried` `!FontSpanLayout` alsın), yalnız ıskada take/put. data_ast→core_render bağımlılığı eklemeden: storage'a "isabet var mı + ödünç referans" API'si (view tabanlı `array_ptr_takeout` deseni, `visual_paragraph_storage.dats:62`).
-- **Metin ölçüm/çizim önbelleği ~200/kare:** `font_text_metrics_lookup`/`find` (`src/data_font/text/font_text_metrics_storage.dats`), `font_text_cache_select`/`chain`/`selected` (`font_text_cache_search/storage/build.dats`), `active` (`font_text_measure.dats`, `font_text_render.dats`): `Option_vt` sonuçlar → F2 kalıbı ya da `opt` çıkış parametresi.
-- Küçükler: `draw_s` (`ui_common`), `fixed_caret`, `visual_layout_prepare_band settle`, `prepare_document_layout`.
-- Bitince: `warm_idle heap_allocs` bütçesi ≈ 0.
-
-### 4.2 Shaping çağrısı başına ~630 ayırma (F3)
+### 4.1 Shaping çağrısı başına ~630 ayırma (F3)
 İz (ilk kare, shaping içi): metin analizi `native_text_analyze` (çözülmüş metin, `bidi_document_make`, `line_boundaries`, betik/grafem buffer'ları) ~%25; `font_span_make`/`font_span_order`/`paragraph` ~%20; `native_item_shape_planned`, `native_shape_text_parse_range`, `native_shape_positioned`, `native_shape_substitute` ~%25; `glyph_substitution_schedule_budget/walk`, `glyph_position_schedule_apply/execute` ~%15; `ot_shape_plan`. Çözüm: iş parçacığı başına yeniden kullanılan çalışma alanı (`GlyphSubstitutionWorkspace`, `GlyphPositionLookupWorkspace` zaten `&w` ile geçiyor; çağrı başına `make`/`dispose` yerine reset), analiz buffer'ları için `bufn_reserve` + uzunluk sıfırlama. Ölçüt: kaydırmada `shape_heap_allocs` ≈ 0.
 
-### 4.3 Açılış maliyeti (arena süresinin çoğu burada)
+### 4.2 Açılış maliyeti (arena süresinin çoğu burada)
 - `font_open <- workspace_worker_font`: her worker fontu ayrı açıyor (font baytları + önbellekler kopyası). Salt okunur font görüntüsünü paylaş (kural: paylaşılan veri salt okunur olabilir; `.agents/rules/threading_and_memory_layout.md`).
 - `text_file_read_max <- read_checked`: büyük buffer + sıfırlama; `property_parse`/`unicode_load` `buf_extend` ile ikiye katlayarak büyütme → dosya boyutuyla önceden boyutlandır. `bidi_brackets/mirrors_parse`, `normalization_data_open`, `embedded_font_read` (`buf_append`).
 - `font_text_metrics_make <- enable_session`.
 
-### 4.4 F1 — Bölge monadı (arena üstünde nesilli bölgeler)
-Tasarım (plan §1): `absview Region(r)` doğrusal jeton, `RArr(a,r,n)` erişimi `!Region(r)` ister, `region_reset` `Region(r) >> Region(r2) | r2 > r` (eski nesil tip düzeyinde kullanılamaz), `region_close`; ömürler: font / kare / iş (worker başına). Jetonlar kabukta açılır (yeni kapı: ATS024 `region_open` yalnız kabukta, M007). **Dikkat:** ham baytları tipli diziye çevirmek `praxi`/cast gerektirebilir (yasak). Önerilen güvenli yol: eleman tipine göre büyüyen `arrayptr` havuzları (GlyphContextArena deseni) + nesil indeksi; tip kanıtı `Pool(a,r,u)` kullanılan uzunluk indeksiyle. 4.1–4.2'deki yerinde ödünç/yeniden kullanım çoğu ihtiyacı F1 olmadan karşılayabilir; F1'i, kare ve iş ömürlü geçiciler (render buffer'ları, arama satır buffer'ları) için uygula.
+### 4.3 F1 — Bölge monadı (arena üstünde nesilli bölgeler)
+Tasarım (plan §1): `absview Region(r)` doğrusal jeton, `RArr(a,r,n)` erişimi `!Region(r)` ister, `region_reset` `Region(r) >> Region(r2) | r2 > r` (eski nesil tip düzeyinde kullanılamaz), `region_close`; ömürler: font / kare / iş (worker başına). Jetonlar kabukta açılır (yeni kapı: ATS024 `region_open` yalnız kabukta, M007). **Dikkat:** ham baytları tipli diziye çevirmek `praxi`/cast gerektirebilir (yasak). Önerilen güvenli yol: eleman tipine göre büyüyen `arrayptr` havuzları (GlyphContextArena deseni) + nesil indeksi; tip kanıtı `Pool(a,r,u)` kullanılan uzunluk indeksiyle. Plan/metin önbelleklerindeki gibi yerinde ödünç (commit `bellek F2d`) ve 4.1'deki yeniden kullanım çoğu ihtiyacı F1 olmadan karşılayabilir; F1'i, kare ve iş ömürlü geçiciler (render buffer'ları, arama satır buffer'ları) için uygula.
 
-### 4.5 F4 — Referans aktarımı + PX45
+### 4.4 F4 — Referans aktarımı + PX45
 Sıcak döngülerde büyük kayıtlar değerle kopyalanıyor (~123 parametre, yalnız 37'si `&`): `GlyphRunMeta` (200 yer), `GlyphScale`, `OtLookupFlags`, `GlyphCore`, `OtShapeContext`, `OtLayoutInfo`, `VisualKey` (`visual_projection.dats:518` düğüm döngüsü), `OtContextInfoOf`, `GdefClassMetadata` (`gdef_classes_query.dats:20-25` çift kopya), `GlyphView` (`glyph_position_query` glif başına). Kuyruk özyinelemesi her turda argümanları yeniden kopyalar. `&T`/`!T` ve dizi elemanında `array_ptr_takeout`. Yeni paranoid kuralı PX45 (sıcak modülde değerle büyük kayıt) — BİLGİ seviyesi, sayısı yalnız düşer.
 
-### 4.6 F5 — GPOS bağlama yeniden tasarımı (bekleyen)
+### 4.5 F5 — GPOS bağlama yeniden tasarımı (bekleyen)
 Dallar: `wave8-cov` (cov 6–10, GPOS; `ad12e006`) ilk karede shaping'i ~%10, `visual_prepare`'i %3–4 yavaşlattığı için BİRLEŞTİRİLMEDİ; `wave8-perf` (`Option_vt`→düz kayıt bind denemesi; yavaşlamayı çözmedi, ölçüldü) kaynak olarak duruyor. Ölçülmüş bulgular: yavaşlama cov 6 (GPOS single/cursive) ile başlar, cov 7 (pair/mark) ile artar; ayırma değil (2.296 bind ayırmasını kaldırmak değiştirmedi); büyüyen kayıtlar (coverage 5→7, classdef 6→9, PairInfo 22→32 kelime), sabit başlık ofsetinin çalışma zamanı `head` alanı olması, sorgu başına 2–3 sarmalayıcı + `image <= bufn_capacity`, dışa açık `_ref` sorguların inline edilememesi.
 Plan: kodlamaya göre ayrı tipler (`OtCoverageListOf`/`RangesOf`, sabit başlık 4; boş kapsam ayrı kurucu → `head` kalkar), tanımlayıcılar font önbelleğinde SoA, görüntü denetimi shape girişinde bir kez, sıcak sorgu yardımcıları `.hats` ile çağıranın derleme birimine. Hedef: `visual_prepare`/`font_glyph` tabana göre ≤ %0.
 
-### 4.7 F6–F7 — Render/arama ve font bölgeleri
+### 4.6 F6–F7 — Render/arama ve font bölgeleri
 Render: `heading_top_pad.hats` (düğüm başına 3–4 `buf_make`), `draw_tabrow_impl.hats`, `math_layout.hats`, `embed_*`, `render_memo.hats` (`buffer_clone`). Arama: `src/search/ix_match.dats` satır/aday/isabet buffer'ları, `search_parallel.dats` iş sonuçları. Font bölgesi: OT önbellekleri (F5 SoA ile birlikte).
 
-### 4.8 Küçük açık işler (kapsam dışı ama not)
+### 4.7 Küçük açık işler (kapsam dışı ama not)
 - glyph/** içinde 204 `~1` nöbetçisi; CFF `cff_call` alt program indeksi lift'i; `glyph_position_lookup_graph_map`'te 6 `airlock_int`.
 - `ANTHRACITE_ARENA*` `main`'den önce okunur (Ingress'e alınamaz, tasarım gerek).
 - Satır içi eksik gömmenin "[Icerik bulunamadi]" kutusu metnin üstüne biniyor (eskiden beri, render hatası).
 - Hebrew/Devanagari yedek yazı yüzü yok; emoji ten tonu kutu.
 - `rend_flush` bir ölçümde en iyi koşuda +%2–3 göründü (GL; değişikliklerle ilgisiz görünüyor) — tekrar ölç.
-- 140+ eski agent worktree'si `.claude/worktrees/` altında; temizlik kullanıcı onayıyla.
 
 ## 5. Dallar ve worktree'ler
-- Ana: `ats2-purity-gate` (`1af68ac8`). Birleşmiş: `mem-f0`, `mem-f2`, `mem-f2b`, `mem-f2c`, `wave8-gsub`.
-- Bekleyen kaynak dallar: `wave8-cov` (`ad12e006`, GPOS cov 6–10), `wave8-perf` (bind düz kayıt denemesi), `wave8b`.
-- Karalama worktree'leri (silinebilir, kalıcı değil): `<scratchpad>/bf0` (F0 taban ikilisi), `<scratchpad>/tr` (iz yamalı derleme, Ek A), `<scratchpad>/wp`, `<scratchpad>/pb`. `<scratchpad>` = `/tmp/nix-shell-3494-2611058195/claude-1000/-home-emrehan-kod-kod-anthracite/179bd762-9b1a-4607-bb12-86e960ce91ab/scratchpad` (temizlenebilir; gerekirse yeniden kur).
+- Ana: `ats2-purity-gate`. Birleşmiş geliştirme dalları ve worktree'leri silindi (2026-11-25).
+- Bekleyen kaynak dallar: `wave8-cov` (`ad12e006`, GPOS cov 6–10), `wave8-perf` (bind düz kayıt denemesi), `wave8b`; `worktree-agent-ad1be6b297b099b17` (birleşmemiş, commit edilmemiş değişiklik var), `worktree-agent-a45e4a4e292dac06e` (birleşmiş ama worktree'de commit edilmemiş 34 değişiklik). Kullanıcı dalları: `master`, `v2`, `ats2-kernel-parallel`, `dev/elegant-antonelli-eb426a`.
+- `.claude/worktrees/` altındaki günlük dosyaları geliştirme için tutulur (git'e girmez, silme).
+- Karalama worktree'leri gerektiğinde scratchpad'de yeniden kurulur (`git worktree add --detach`).
 
 ---
 
@@ -171,5 +167,35 @@ for a,n in c.most_common(top):
 ```
 (`_dats.c` satırına bakıp hangi ATS fonksiyonunu çağırdığını oku: `sed -n 'L-6,Lp' build/<dosya>_dats.c`.)
 
-## Ek C — `:5.0` ekran görüntüsü / tıklama (XTest, ctypes)
-`<scratchpad>/xdrive.py shot|click|key` (önceki faz ajanının betiği; libX11/libXtst nix yolu ile ctypes). Yoksa: `XOpenDisplay(None)` + `XGetImage(root)` → PNG; `XTestFakeButtonEvent`. Her zaman `DISPLAY=:5.0` ile çalıştır. Uygulamayı `ANTHRACITE_CONFIG_DIR=<kopya> DISPLAY=:5.0 timeout 14 build-verify/anthracite` ile aç; `instance.lock`'u önce sil.
+## Ek C — `:5.0` ekran görüntüsü (XGetImage, ctypes)
+Taban ve yeni ikiliyi aynı yapılandırma kopyasıyla sırayla aç, ~9 sn sonra kök pencerenin ham baytlarını al, `cmp` ile karşılaştır (aynı sha = piksel aynı). Taban için `<base>/build`'de `make anthracite`; her ikili kendi worktree kökünden çalışır (`fonts/`).
+```
+S=<scratchpad>; L=<libX11.so.6 yolu: ldd build-verify/anthracite | grep X11>
+shoot() { rm -rf $S/conf_run && cp -r $S/conf $S/conf_run && rm -f $S/conf_run/instance.lock; cd $1
+  ANTHRACITE_CONFIG_DIR=$S/conf_run DISPLAY=:5.0 timeout 14 $2 > $S/$3.log 2>&1 & sleep 9
+  DISPLAY=:5.0 ANTH_LIBX11=$L python3 $S/shot.py $S/$3.raw; wait; }
+shoot <base> <base>/build/anthracite base; shoot <repo> <repo>/build-verify/anthracite new; cmp $S/base.raw $S/new.raw && echo PIXEL_SAME
+```
+`$S/conf` = `~/.config/anthracite` kopyası (yalnız okunur). `shot.py`:
+```python
+# python3 shot.py <out.raw>  -- DISPLAY=:5.0 root window raw BGRA bytes (for cmp/hash)
+import ctypes,ctypes.util,os,sys,hashlib
+assert os.environ.get("DISPLAY")==":5.0", "only :5.0"
+X=ctypes.CDLL(os.environ.get("ANTH_LIBX11") or ctypes.util.find_library("X11"))
+X.XOpenDisplay.restype=ctypes.c_void_p; X.XDefaultRootWindow.restype=ctypes.c_ulong
+X.XDefaultRootWindow.argtypes=[ctypes.c_void_p]
+X.XGetImage.restype=ctypes.c_void_p
+X.XGetImage.argtypes=[ctypes.c_void_p,ctypes.c_ulong,ctypes.c_int,ctypes.c_int,ctypes.c_uint,ctypes.c_uint,ctypes.c_ulong,ctypes.c_int]
+X.XDisplayWidth.argtypes=[ctypes.c_void_p,ctypes.c_int]; X.XDisplayHeight.argtypes=[ctypes.c_void_p,ctypes.c_int]
+d=X.XOpenDisplay(None); assert d
+w,h=X.XDisplayWidth(d,0),X.XDisplayHeight(d,0)
+img=X.XGetImage(d,X.XDefaultRootWindow(d),0,0,w,h,0xFFFFFFFF,2)
+class XImage(ctypes.Structure):
+    _fields_=[("width",ctypes.c_int),("height",ctypes.c_int),("xoffset",ctypes.c_int),("format",ctypes.c_int),("data",ctypes.c_void_p),
+              ("byte_order",ctypes.c_int),("bitmap_unit",ctypes.c_int),("bitmap_bit_order",ctypes.c_int),("bitmap_pad",ctypes.c_int),
+              ("depth",ctypes.c_int),("bytes_per_line",ctypes.c_int),("bits_per_pixel",ctypes.c_int)]
+im=XImage.from_address(img)
+raw=ctypes.string_at(im.data,im.bytes_per_line*im.height)
+open(sys.argv[1],"wb").write(raw)
+print(w,h,hashlib.sha256(raw).hexdigest()[:16])
+```

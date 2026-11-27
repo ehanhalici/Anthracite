@@ -25,19 +25,19 @@ in if query.caret then hit_nat(rounded(raw))
   (* clamp: the hit offset is clipped to the text window [0, length] *)
   else hit_nat(click_offset(layout,imin(length,imax(0,raw)),length)) end
 fun queried{b:bool}(slot: !option_vt(FontTextCache,b),n: int,query: TextQuery): FontTextResult = case+ slot of
-  | None_vt() => FontTextFailed(SpanShaping()) | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache
+  | None_vt() => font_text_failed(SpanShaping()) | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache
     val value=font_span_text_hit(layout,query,n)
-  in FontTextValue(value) end
+  in font_text_valued(value) end
 fun active(f: !Font,session: &FontTextSession >> FontTextSession,b: !Buf,n: int,query: TextQuery): FontTextResult = let
-  val+ ~FontTextSession(assets,old,p,a,m)=session var cache: Option_vt(FontTextCache)=old val px=font_get_px(f)
+  val+ @FontTextSession(assets,held,p,a,m,spare)=session var cache: Option_vt(FontTextCache)=held val px=font_get_px(f)
   val options: FontSpanOptions= @{primary=p,fallback=a,scale= @{xPpem=px,yPpem=px}}
   val result=(case+ font_text_cache_prepare(cache,f,assets,b,n,options) of
-    | ~Some_vt(e) => FontTextFailed(e) | ~None_vt() => queried(cache,n,query)): FontTextResult
-  val ()=session := FontTextSession(assets,cache,p,a,m)
+    | ~Some_vt(e) => font_text_failed(e) | ~None_vt() => queried(cache,n,query)): FontTextResult
+  val ()=held := cache prval ()=fold@(session)
 in result end
 fun dispatch{b:bool}(state: &option_vt(FontTextSession,b) >> option_vt(FontTextSession,b),f: !Font,
   source: !Buf,n: int,query: TextQuery): FontTextResult = case+ state of
-  | @None_vt() => let prval ()=fold@(state) in FontTextInactive() end
+  | @None_vt() => let prval ()=fold@(state) in font_text_unready() end
   | @Some_vt(session) => let val result=active(f,session,source,n,query) prval ()=fold@(state) in result end
 implement font_text_hit(f,b,n,query) = let var state=font_text_take(f)
   val result=dispatch(state,f,b,n,query) val ()=font_text_put(f,state)

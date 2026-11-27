@@ -6,13 +6,14 @@ staload "os/cstr.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 staload "data_text/source/text_source.sats"
-fun drawn(result: FontTextResult,width: int): Nat = case+ result of
-  | ~FontTextValue(actual) => test_miss(ieq(actual,width))
-  | ~FontTextInactive() => 1 | ~FontTextFailed(error) => 1
+fun drawn(result: FontTextResult,width: int): Nat = let val read=font_text_open(result) in case+ read.issue of
+  | FontTextReady() => test_miss(ieq(read.value,width))
+  | FontTextInactive() => 1 | FontTextFailed() => 1 end
 fun line_checked(f: !Font,r: !Rend,b: Buf,n: int,index: int): Nat = let
-  val errors=(case+ font_text_width(f,b,n) of
-    | ~FontTextInactive() => 1 | ~FontTextFailed(error) => 1
-    | ~FontTextValue(width) => drawn(font_text_draw(f,r,b,n,20,300,0xFFFFFFFFu),width)): Nat
+  val measured=font_text_open(font_text_width(f,b,n))
+  val errors=(case+ measured.issue of
+    | FontTextInactive() => 1 | FontTextFailed() => 1
+    | FontTextReady() => drawn(font_text_draw(f,r,b,n,20,300,0xFFFFFFFFu),measured.value)): Nat
   val ()=if ine(errors,0) then println!("event=native_note_line line=", (index+0)," errors=", errors) else ()
   val ()=buf_free(b)
 in errors end

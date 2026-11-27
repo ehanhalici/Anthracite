@@ -6,6 +6,18 @@ staload "data_font/text/font_text_metrics.sats"
 datavtype FontTextChain(n:int) = FontTextEnd(0) | {n:nat} FontTextLink(n+1) of (Buf,FontSpanLayout,int,FontTextChain(n))
 vtypedef FontTextChainAny = [n:nat] FontTextChain(n)
 datavtype FontTextCache = {n:nat} FontTextCache of (Buf,FontSpanLayout,int,FontTextChain(n))
-datavtype FontTextSession = FontTextSession of (NativeTextAssets,Option_vt(FontTextCache),int,int,FontTextMetrics)
+(* The last field is the session's reusable copy buffer for raw (pointer) text: a draw or width
+   request from a C string is copied there instead of into a fresh buffer per call. *)
+datavtype FontTextSession = FontTextSession of (NativeTextAssets,Option_vt(FontTextCache),int,int,FontTextMetrics,Buf)
 datavtype FontTextEnable = FontTextEnabled | FontTextAlreadyEnabled | FontTextAssetsFailed of NativeAssetError
-datavtype FontTextResult = FontTextValue of int | FontTextInactive | FontTextFailed of FontSpanFailure
+(* A text result is a flat record sealed by a linear proof: no box per query, and a caller
+   still cannot drop it unread (the seal is only opened by font_text_open). The error field
+   is meaningful only when issue is FontTextFailed; value is 0 unless issue is FontTextReady. *)
+dataview FontTextSeal = FontTextSealed
+datatype FontTextIssue = FontTextReady | FontTextInactive | FontTextFailed
+typedef FontTextRead = @{issue=FontTextIssue,value=int,error=FontSpanFailure}
+vtypedef FontTextResult = (FontTextSeal | FontTextRead)
+fun font_text_valued(value: int): FontTextResult
+fun font_text_unready(): FontTextResult
+fun font_text_failed(error: FontSpanFailure): FontTextResult
+fun font_text_open(result: FontTextResult): FontTextRead

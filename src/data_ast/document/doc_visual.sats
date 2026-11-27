@@ -12,3 +12,7 @@ fun doc_visual_node_bottom{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: int): Option_
 (* Owned sparse media index; first word is the indexed document version. *)
 fun doc_media_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf
 fun doc_media_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: Buf): void
+(* Read in place (no take/put): the index's word count, and word i as @{found=true,value=v}
+   (found=false when i is not a word of the index). *)
+fun doc_media_words{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:nat] int(w)
+fun doc_media_word{nD1,tD1:nat}(d: !DocOf(nD1, tD1),i: int): @{found=bool,value=int}

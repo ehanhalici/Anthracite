@@ -14,4 +14,7 @@ fun font_text_cache_chain(slot: Option_vt(FontTextCache)): FontTextChainAny
 fun font_text_cache_head{n:nat}(chain: FontTextChain(n)): Option_vt(FontTextCache)
 fun font_text_cache_select(slot: Option_vt(FontTextCache),f: !Font,b: !Buf,length: int,px: int):
   @(Option_vt(FontTextCache),FontTextChainAny)
+(* In place: unlinks the box of the first matching entry and returns it, its tail emptied
+   (FontTextEnd when nothing matches); the chain keeps the others in order. No allocation. *)
+fun font_text_chain_unlink{n:nat}(chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),f: !Font,b: !Buf,length: int,px: int): FontTextChainAny
 fun font_text_cache_retain(slot: Option_vt(FontTextCache),count: int,bytes: int): FontTextChainAny

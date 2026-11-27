@@ -233,11 +233,9 @@ fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int
   else kind_col(k)
 
 fun leaf_color_for{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind, style: int, is_read: bool): uint =
-  if is_read then (
-    case+ title_color(d, i, k) of
-    | ~Some_vt(c) => c
-    | ~None_vt() => leaf_color_plain(d, i, k, style, is_read)
-  ) else leaf_color_plain(d, i, k, style, is_read)
+  if is_read then let val title = title_color(d, i, k)
+  in if title.found then title.color else leaf_color_plain(d, i, k, style, is_read) end
+  else leaf_color_plain(d, i, k, style, is_read)
 
 fun draw_bullet_fallback{nD1,tD1:nat}(
   f: !Font, r: !Rend, d: !DocOf(nD1, tD1), st: int, oy: int, ph: int, scroll: int,

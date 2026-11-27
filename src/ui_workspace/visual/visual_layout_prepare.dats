@@ -63,15 +63,18 @@ implement visual_layout_pending(d) = let
 in count end
 (* Faces load lazily while shaping, so the font part of the key can change from
    "not loaded" during this call; rows shaped here used the loaded faces. *)
-fun rekey(rows: VisualRows,key: VisualKey): VisualRows = let val+ ~VisualRows(t,m,l,data,n,old,plans)=rows
-in VisualRows(t,m,l,data,n,with_build(key,old.build),plans) end
+(* In place: the stored rows keep their box; only the key's build field is refreshed. *)
+fun rekey(rows: &VisualRows >> VisualRows,key: VisualKey): void = let val+ @VisualRows(t,m,l,data,n,old,plans)=rows
+  val ()=old := with_build(key,old.build) prval ()=fold@(rows)
+in () end
 fun wrap_stored{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,budget: !WrapBudget): [n:nat] int(n) = let
-  val state=doc_visual_take(d)
+  var state=doc_visual_take(d)
 in case+ state of
-  | ~None_vt() => let val ()=doc_visual_put(d,None_vt()) in 0 end
-  | ~Some_vt(rows0) => let var rows=rows0
+  | @None_vt() => let prval ()=fold@(state) val ()=doc_visual_put(d,state) in 0 end
+  | @Some_vt(rows) => let
       val wrapped=visual_wrap_lines(f,r,d,rows,range,budget)
-      val ()=doc_visual_put(d,Some_vt(rekey(rows,visual_layout_key(f,d,width,mode))))
+      val ()=rekey(rows,visual_layout_key(f,d,width,mode))
+      prval ()=fold@(state) val ()=doc_visual_put(d,state)
       val ()=if igt(wrapped.count,0) then doc_layout_mark_rows(d,wrapped.first,wrapped.last) else ()
     in wrapped.count end end
 fun wrap_range_within{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,budget: !WrapBudget): [n:nat] int(n) =

@@ -45,6 +45,15 @@ in count end
 implement doc_media_take(d) = case+ d of | @DOC(s) => let
   val index=s.media val ()=s.media := buf_make(0) prval ()=fold@(d)
 in index end
+fun media_word_in{c,w:nat | 4*w <= c}(index: !BufN(c),w: int(w),i: int): @{found=bool,value=int} = let val k=airlock_int(i)
+in if k >= 0 then (if k < w then @{found=true,value=bufn_get32(index,k)} else @{found=false,value=0}) else @{found=false,value=0} end
+implement doc_media_words(d) = case+ d of | @DOC(s) => let
+  val ()=buf_index_var(s.media) val w=bufn_len(s.media)/4 val ()=buf_unindex_var(s.media) prval ()=fold@(d)
+in w end
+implement doc_media_word(d,i) = case+ d of | @DOC(s) => let
+  val ()=buf_index_var(s.media) val w=bufn_len(s.media)/4
+  val r=media_word_in(s.media,w,i) val ()=buf_unindex_var(s.media) prval ()=fold@(d)
+in r end
 implement doc_media_put(d,index) = case+ d of | @DOC(s) => let
   val old=s.media val ()=s.media := index val ()=buf_free(old) prval ()=fold@(d)
 in () end

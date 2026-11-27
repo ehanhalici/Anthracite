@@ -39,6 +39,13 @@ datavtype VisualRows = VisualRows of (Buf,Buf,Buf,Buf,int,VisualKey,VisualPlans)
 fun visual_plans_make(count: int,lines: int): VisualPlans
 fun visual_plans_take(plans: !VisualPlans,row: int): Option_vt(FontSpanLayout)
 fun visual_plans_put(plans: !VisualPlans,row: int,layout: FontSpanLayout): void
+(* Hit path without boxes: lend moves the row's VisualPlanOwned box out of its slot
+   (VisualPlanEmpty when the slot holds another row or nothing; a stale plan is
+   disposed), the caller reads the layout in place, and return puts the same box
+   back into the slot of the row it names (disposed when over the byte budget). *)
+fun visual_plans_lend(plans: !VisualPlans,row: int): VisualPlanSlot
+fun visual_plans_return(plans: !VisualPlans,slot: VisualPlanSlot): void
+fun visual_plan_slot_release(slot: VisualPlanSlot): void
 fun visual_plans_dispose(plans: VisualPlans): void
 fun visual_plans_bytes(plans: !VisualPlans): llint
 fun visual_paragraphs_make(count: int): VisualParagraphs  (* a negative count: rejected visibly, no slots *)

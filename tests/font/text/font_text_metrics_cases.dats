@@ -3,9 +3,8 @@
 #include "support/test_font_files.hats"
 staload "data_font/text/font_text_metrics.sats"
 extern fun native_text_metrics_cases(f: !Font): Nat = "ext#native_text_metrics_cases"
-fun hit(result: Option_vt(int),value: int): bool = case+ result of
-  | ~None_vt() => false | ~Some_vt(actual) => ieq(actual,value)
-fun absent(result: Option_vt(int)): bool = case+ result of | ~None_vt() => true | ~Some_vt(value) => false
+fun hit(result: FontTextMetricRead,value: int): bool = result.found andalso ieq(result.value,value)
+fun absent(result: FontTextMetricRead): bool = not(result.found)
 fun collision(m: &FontTextMetrics >> FontTextMetrics,f: !Font): Nat = let
   val an=bufn_make(2) val bn=bufn_make(2)
   val ()=bufn_set(an,0,65) val ()=bufn_set(an,1,97) val ()=bufn_set(bn,0,66) val ()=bufn_set(bn,1,66)

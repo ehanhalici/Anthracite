@@ -77,27 +77,41 @@ fun media_index_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: &Buf >> _): void
     val ()=buf_extend(index,WORD32_BYTES)
     val ()=media_index_fill(doc_node_count(d),d,index,0)
   in media_index_stamp(index,doc_parse_generation(d)) end
+fun bind_media_node{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),cc: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,node: int): void = let
+  val previous=work_scope(cc)
+  val ()=(case+ node_ix(doc_node_count(d),node) of
+    | @{found=false, at=_} => ()
+    | @{found=true, at=nx} => if work_in_band(d,nx,cc) andalso not(is_on(doc_node_hidden_at(d,nx))) then let
+        val ()=work_focus(d,nx,cc)
+      in bind_one(f,d,nx,cc,r,vault,lh,colw) end else ())
+in work_set_scope(cc,previous) end
 fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (f: !Font,d: !DocOf(nD1, tD1),cc: &Cache >> _,r: !Rend,
   vault: !Buf,lh: int,colw: int,index: !BufN(c),i: int(i),w: int(w)): void =
   if i >= w then () else let
-    val node=bufn_get32(index,i) val previous=work_scope(cc)
-    val ()=(case+ node_ix(doc_node_count(d),node) of
-      | @{found=false, at=_} => ()
-      | @{found=true, at=nx} => if work_in_band(d,nx,cc) andalso not(is_on(doc_node_hidden_at(d,nx))) then let
-          val ()=work_focus(d,nx,cc)
-        in bind_one(f,d,nx,cc,r,vault,lh,colw) end else ())
-    val ()=work_set_scope(cc,previous)
+    val ()=bind_media_node(f,d,cc,r,vault,lh,colw,bufn_get32(index,i))
   in bind_media_index(f,d,cc,r,vault,lh,colw,index,i+1,w) end
+(* A current index is read where it lies in the document (no take/put, no allocation per frame). *)
+fun bind_media_read{nD1,tD1:nat}{i,w:nat | i <= w} .<w-i>. (f: !Font,d: !DocOf(nD1, tD1),cc: &Cache >> _,r: !Rend,
+  vault: !Buf,lh: int,colw: int,i: int(i),w: int(w)): void =
+  if i >= w then () else let val word=doc_media_word(d,i)
+    val ()=if word.found then bind_media_node(f,d,cc,r,vault,lh,colw,word.value) else ()
+  in bind_media_read(f,d,cc,r,vault,lh,colw,i+1,w) end
+fun media_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let val head=doc_media_word(d,0)
+in head.found andalso ieq(head.value,doc_parse_generation(d)) end
 fun bind_media_all{nD1,tD1:nat}{c:nat}(f: !Font,d: !DocOf(nD1, tD1),cc: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,index: !BufN(c)): void = let
   val w=bufn_len(index)/4
 in if w >= 1 then bind_media_index(f,d,cc,r,vault,lh,colw,index,1,w) else () end
-fun bind_media{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),c: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,i: int): void = let
+fun bind_media_rebuilt{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),c: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int): void = let
   var index=doc_media_take(d) val ()=media_index_prepare(d,index)
   val ()=buf_index_var(index)
   val ()=bind_media_all(f,d,c,r,vault,lh,colw,index)
   val ()=buf_unindex_var(index)
   val ()=media_index_stamp(index,doc_parse_generation(d))
 in doc_media_put(d,index) end
+fun bind_media{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),c: &Cache >> _,r: !Rend,vault: !Buf,lh: int,colw: int,i: int): void =
+  if media_current(d) then let val w=doc_media_words(d)
+  in if w >= 1 then bind_media_read(f,d,c,r,vault,lh,colw,1,w) else () end
+  else bind_media_rebuilt(f,d,c,r,vault,lh,colw)
 
 (* Top-level documents drawn in a viewport shape only the visible band now and
    the rest in background frames. Embedded documents stay exact: their height
@@ -113,27 +127,34 @@ fun prepare_layout_geometry{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),c
     val ()=visual_layout_prepare(f,r,d,colw,viewmode)
     val is_read = (if is_view_read(viewmode) then 1 else 0)
   in doc_layout_clocked(rend_clock(r),d,lh,is_read,colw) end
+fun seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1),node: int,lh: int): void =
+  case+ node_ix(doc_node_count(d),node) of
+  | @{found=false, at=_} => ()
+  | @{found=true, at=nx} => let
+    val k=doc_node_kind_at(d,nx)
+    val estimate=if is_kind(k,KEmbed) then iadd(imul(lh,EMBED_ESTIMATED_LINES),EMBED_FRAME_PADDING_PIXELS)
+      else if is_kind(k,KMathb) then doc_math_block_height(lh) else imul(lh,EMBED_ESTIMATED_LINES)
+  in if media_in_view(d,nx) andalso not(is_on(doc_node_hidden_at(d,nx))) andalso ile(doc_node_height_at(d,nx),0) then
+    (doc_set_at(d,nx,NF_HEIGHT,estimate);doc_set_at(d,nx,NF_AUX,estimate);doc_bump_ver(d)) else () end
 fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4*w <= c}{i:nat | i <= w} .<w-i>. (d: !DocOf(nD1, tD1),index: !BufN(c),i: int(i),w: int(w),lh: int): void =
-  if i >= w then () else let
-    val node=bufn_get32(index,i)
-    val ()=(case+ node_ix(doc_node_count(d),node) of
-      | @{found=false, at=_} => ()
-      | @{found=true, at=nx} => let
-        val k=doc_node_kind_at(d,nx)
-        val estimate=if is_kind(k,KEmbed) then iadd(imul(lh,EMBED_ESTIMATED_LINES),EMBED_FRAME_PADDING_PIXELS)
-          else if is_kind(k,KMathb) then doc_math_block_height(lh) else imul(lh,EMBED_ESTIMATED_LINES)
-      in if media_in_view(d,nx) andalso not(is_on(doc_node_hidden_at(d,nx))) andalso ile(doc_node_height_at(d,nx),0) then
-        (doc_set_at(d,nx,NF_HEIGHT,estimate);doc_set_at(d,nx,NF_AUX,estimate);doc_bump_ver(d)) else () end)
+  if i >= w then () else let val ()=seed_media_node(d,bufn_get32(index,i),lh)
   in seed_media_index(d,index,i+1,w,lh) end
+fun seed_media_read{nD1,tD1:nat}{i,w:nat | i <= w} .<w-i>. (d: !DocOf(nD1, tD1),i: int(i),w: int(w),lh: int): void =
+  if i >= w then () else let val word=doc_media_word(d,i)
+    val ()=if word.found then seed_media_node(d,word.value,lh) else ()
+  in seed_media_read(d,i+1,w,lh) end
 fun seed_media_all{nD1,tD1:nat}{c:nat}(d: !DocOf(nD1, tD1),index: !BufN(c),lh: int): void = let
   val w=bufn_len(index)/4
 in if w >= 1 then seed_media_index(d,index,1,w,lh) else () end
-fun seed_media{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int): void = let
+fun seed_media_rebuilt{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int): void = let
   var index=doc_media_take(d) val ()=media_index_prepare(d,index)
   val ()=buf_index_var(index)
   val ()=seed_media_all(d,index,lh)
   val ()=buf_unindex_var(index)
 in doc_media_put(d,index) end
+fun seed_media{nD1,tD1:nat}(d: !DocOf(nD1, tD1),lh: int): void =
+  if media_current(d) then let val w=doc_media_words(d) in if w >= 1 then seed_media_read(d,1,w,lh) else () end
+  else seed_media_rebuilt(d,lh)
 (* Convergence loops (layout stabilises when no media height changes). A pass
    binds the media in view and re-lays out; the loop ends when the layout version
    no longer moves. Media heights settle within a few passes, so each loop is

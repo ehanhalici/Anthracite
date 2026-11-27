@@ -1,8 +1,8 @@
 #include "data_font/private/font_text_internal.hats"
 staload "effect/need.sats"
 implement font_text_session_release(state) = case+ state of
-  | ~None_vt() => () | ~Some_vt(session) => let val+ ~FontTextSession(assets,cache,primary,fallback,metrics)=session
-    val ()=font_text_metrics_dispose(metrics) val ()=font_text_cache_release(cache) in native_text_assets_dispose(assets) end
+  | ~None_vt() => () | ~Some_vt(session) => let val+ ~FontTextSession(assets,cache,primary,fallback,metrics,spare)=session
+    val ()=buf_free(spare) val ()=font_text_metrics_dispose(metrics) val ()=font_text_cache_release(cache) in native_text_assets_dispose(assets) end
 fun inactive(state: !Option_vt(FontTextSession)): bool = case+ state of
   | None_vt() => true | Some_vt(session) => false
 staload "data_font/resources/font_registry.sats"
@@ -13,7 +13,7 @@ in if not(off) then let val ()=answers_free(files) in FontTextAlreadyEnabled() e
   | ~NativeAssetsAccepted(assets) => let
     val primary=font_registry_next()
     val fallback=font_registry_next()
-    val ()=font_text_put(f,Some_vt(FontTextSession(assets,None_vt(),primary,fallback,font_text_metrics_make(trace))))
+    val ()=font_text_put(f,Some_vt(FontTextSession(assets,None_vt(),primary,fallback,font_text_metrics_make(trace),buf_make(256))))
   in FontTextEnabled() end end
 implement font_text_enable(f,location,files) = enable_session(f,location,files,false)
 implement font_text_enable_traced(f,location,files,trace) = enable_session(f,location,files,trace)

@@ -312,8 +312,9 @@ fun evict_font_cache{n:nat} .<n>. (left: int(n),f: !Font,i: int): void =
     val ()=buffer_append_string(source,"eviction ")
     val ()=buf_push(source,iadd(CHAR_UPPER_A,idiv(i,16))) val ()=buf_push(source,iadd(CHAR_UPPER_A,imod(i,16)))
     val length=buf_len(source)
-    val width=case+ font_text_width(f,source,length) of
-      | ~FontTextValue(value) => value | ~FontTextInactive() => ~1 | ~FontTextFailed(error) => ~1
+    val read=font_text_open(font_text_width(f,source,length))
+    val width=case+ read.issue of
+      | FontTextReady() => read.value | FontTextInactive() => ~1 | FontTextFailed() => ~1
     val ()=buf_free(source)
   in evict_font_cache(left-1,f,iadd(i,1)) end
 fun owned_row_plans(f: !Font,r: !Rend): Nat = let

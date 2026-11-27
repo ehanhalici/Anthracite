@@ -26,10 +26,17 @@ fun work_remove_at{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m)): 
   | @CSelection(_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
   | @CMemo(_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
   | @CView(_,_,_,rest) => let val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
+fun fresh_work{n:nat}(cache: &CacheList(n) >> [m:nat] CacheList(m),state: EmbedWorkState): void = let
+  val ()=work_remove_at(cache) in cache := CWork(state,EmbedPinsNil(),cache) end
+(* A frame that finds its work node at the head refreshes it in place (no node per frame). *)
 implement cache_work_begin(cache,now,clock) = let
-  val ()=work_remove_at(cache)
   val state: EmbedWorkState= @{enabled=true,deadline=0L,pending=false,scope=work_scope_empty(),now=now,clock=clock}
-in cache := CWork(state,EmbedPinsNil(),cache) end
+in case+ cache of
+  | @CWork(old,pins,rest) => let val ()=old := state val ()=work_pins_free(pins) val ()=pins := EmbedPinsNil()
+      val ()=work_remove_at(rest) prval ()=fold@(cache) in () end
+  | CNil() => fresh_work(cache,state) | CCons(_,_,_,_,_) => fresh_work(cache,state)
+  | CEmbed(_,_,_,_,_,_) => fresh_work(cache,state) | CSelection(_,_,_) => fresh_work(cache,state)
+  | CMemo(_,_) => fresh_work(cache,state) | CView(_,_,_,_) => fresh_work(cache,state) end
 fun work_state{n:nat} .<n>. (cache: !CacheList(n)): EmbedWorkState =
   case+ cache of
   | CNil() => @{enabled=false,deadline=0L,pending=false,scope=work_scope_empty(),now=0L,clock=clock_stopped}

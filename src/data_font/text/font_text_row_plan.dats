@@ -6,11 +6,11 @@ fun selected_plan(hit: Option_vt(FontTextCache),f: !Font,assets: !NativeTextAsse
     val ()=buf_free(key) val ()=font_text_chain_release(tail)
   in FontSpanAccepted(layout) end
 fun session_plan(f: !Font,session: &FontTextSession >> _,source: !Buf,length: int): FontSpanRead = let
-  val+ ~FontTextSession(assets,cache,primary,fallback,metrics)=session val px=font_get_px(f)
+  val+ ~FontTextSession(assets,cache,primary,fallback,metrics,spare)=session val px=font_get_px(f)
   val options: FontSpanOptions= @{primary=primary,fallback=fallback,scale= @{xPpem=px,yPpem=px}}
   val (hit,remaining)=font_text_cache_select(cache,f,source,length,px)
   val result=selected_plan(hit,f,assets,source,length,options)
-  val ()=session := FontTextSession(assets,font_text_cache_head(remaining),primary,fallback,metrics)
+  val ()=session := FontTextSession(assets,font_text_cache_head(remaining),primary,fallback,metrics,spare)
 in result end
 fun dispatch(f: !Font,state: &Option_vt(FontTextSession) >> _,source: !Buf,length: int): FontSpanRead = case+ state of
   | @None_vt() => let prval ()=fold@(state) in FontSpanRejected(SpanContext()) end

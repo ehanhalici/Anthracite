@@ -4,7 +4,7 @@ staload "data_font/native/ownership/font_source_grapheme.sats"
 staload "data_text/grapheme/source_grapheme.sats"
 fun query{active:bool}(state: !option_vt(FontTextSession,active),b: !Buf,n: int,at: int): Option_vt(SourceBoundaries) =
   case+ state of | None_vt() => None_vt() | Some_vt(session) => let
-    val+ FontTextSession(assets,cache,p,f,m)=session
+    val+ FontTextSession(assets,cache,p,f,m,spare)=session
     val+ NativeTextAssets(aux,words,lines,east)=assets
     val+ NativeTextAux(base,scripts,bidi,brackets,mirrors)=aux
     val+ NativeTextBase(shape,normalization,modifiers)=base

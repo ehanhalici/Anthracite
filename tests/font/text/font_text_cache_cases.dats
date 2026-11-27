@@ -12,7 +12,7 @@ fun count{b:bool}(slot: !option_vt(FontTextCache,b)): int = case+ slot of
   | None_vt() => 0 | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache in links(tail,1) end
 fun entries(f: !Font): int = let val state=font_text_take(f)
   val total=case+ state of | None_vt() => 0 | Some_vt(session) => let
-    val+ FontTextSession(assets,cache,primary,fallback,metrics)=session
+    val+ FontTextSession(assets,cache,primary,fallback,metrics,spare)=session
   in count(cache) end
   val ()=font_text_put(f,state)
 in total end
@@ -23,8 +23,9 @@ fun fill{n:nat} .<n>. (left: int(n),f: !Font,b: &Buf >> _,i: int): void =
     val ()=put_pair(b,iadd(65,imod(i,26)),iadd(65,idiv(i,26)))
     val ()=buf_unindex_var(b)
     val ()=buf_fill(b)
-    val width=case+ font_text_width(f,b,2) of
-      | ~FontTextValue(value) => value | ~FontTextInactive() => exhausted() | ~FontTextFailed(error) => exhausted()
+    val read=font_text_open(font_text_width(f,b,2))
+    val width=case+ read.issue of
+      | FontTextReady() => read.value | FontTextInactive() => exhausted() | FontTextFailed() => exhausted()
   in fill(left-1,f,b,iadd(i,1)) end else ()
 implement native_text_cache_cases(f) = let val before=entries(f) var b: Buf=buf_make(2)
   val ()=fill(3,f,b,0) val warm=entries(f)

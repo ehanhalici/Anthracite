@@ -13,17 +13,19 @@ implement font_text_metrics_dispose(m) = let val+ ~FontTextMetrics(table,arena,c
   val ()=bufn_free(arena) in bufn_free(table) end
 fun word{s,f:nat | s < 32768; f < 13}(t: !BufN(1703936),slot: int(s),field: int(f)): int =
   bufn_get32(t,13*slot+field)
+(* The matching way, in a flat record: found => at < 32768, otherwise at = 0. *)
+typedef MetricWay = [f:bool][k:int | (f && k >= 0 && k < 32768) || (~f && k == 0)] @{found=bool(f),at=int(k)}
 fun find{n,i:nat | i+n <= 32768} .<n>. (left: int(n),table: !BufN(1703936),arena: !BufN(2097152),b: !Buf,
-  k: FontTextMetricKey,i: int(i)): Option_vt(natLt(32768)) =
-  if left = 0 then None_vt() else
-    if font_text_metric_matches(table,arena,b,k,i) then Some_vt(i)
+  k: FontTextMetricKey,i: int(i)): MetricWay =
+  if left = 0 then @{found=false,at=0} else
+    if font_text_metric_matches(table,arena,b,k,i) then @{found=true,at=i}
     else find(left-1,table,arena,b,k,i+1)
 implement font_text_metrics_lookup(m,f,b,n,px) =
-  if ilt(n,0) orelse igt(n,buf_len(b)) then None_vt() else let
+  if ilt(n,0) orelse igt(n,buf_len(b)) then @{found=false,value=0} else let
     val+ FontTextMetrics(table,arena,cursor,on)=m val k=font_text_metric_key(f,b,n,px)
   in case+ find(4,table,arena,b,k,4*k.bucket) of
-    | ~Some_vt(i) => Some_vt(word(table,i,8))
-    | ~None_vt() => let val ()=trace(on,k) in None_vt() end end
+    | @{found=true,at=i} => @{found=true,value=word(table,i,8)}
+    | @{found=false,at=_} => let val ()=trace(on,k) in @{found=false,value=0} end end
 fun record(t: !BufN(1703936),slot: natLt(32768),k: FontTextMetricKey,offset: int,value: int): void = let
   val ()=bufn_set32(t,13*slot+1,offset) val ()=bufn_set32(t,13*slot+2,k.length)
   val ()=bufn_set32(t,13*slot+3,k.px) val ()=bufn_set32(t,13*slot+4,k.primaryGeneration)
@@ -44,7 +46,7 @@ in if r >= 0 then (if r < 4 then base+r else base) else base end
 fun admission(t: !BufN(1703936),arena: !BufN(2097152),b: !Buf,k: FontTextMetricKey,cursor: int): natLt(32768) = let
   val base=4*k.bucket
 in case+ find(4,t,arena,b,k,base) of
-    | ~Some_vt(i) => i | ~None_vt() => vacant(4,t,base,victim_of(base,cursor)) end
+    | @{found=true,at=i} => i | @{found=false,at=_} => vacant(4,t,base,victim_of(base,cursor)) end
 fun zeroed(t: BufN(1703936)): BufN(1703936) = let
   var raw: Buf=buf_index_close(t) val ()=buf_zero(raw)
   val [c:int] reopened=buf_index_open(raw)

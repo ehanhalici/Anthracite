@@ -20,9 +20,9 @@ fun bytes(s: string): Buf = let val n=airlock_int(c_strlen(s)) val bn=bufn_make(
 in if n >= 0 then let
   val ()=copy(n,s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,n)
 in b end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
-fun value(result: FontTextResult,expected: int): Nat = case+ result of
-  | ~FontTextValue(actual) => test_miss(ieq(actual,expected))
-  | ~FontTextInactive() => 1 | ~FontTextFailed(error) => 1
+fun value(result: FontTextResult,expected: int): Nat = let val read=font_text_open(result) in case+ read.issue of
+  | FontTextReady() => test_miss(ieq(read.value,expected))
+  | FontTextInactive() => 1 | FontTextFailed() => 1 end
 fun enabled(result: FontTextEnable): bool = case+ result of
   | ~FontTextEnabled() => true | ~FontTextAlreadyEnabled() => false | ~FontTextAssetsFailed(e) => false
 fun repeated(result: FontTextEnable): Nat = case+ result of
@@ -30,7 +30,7 @@ fun repeated(result: FontTextEnable): Nat = case+ result of
 fun missing(result: FontTextEnable): Nat = case+ result of
   | ~FontTextAssetsFailed(e) => 0 | ~FontTextEnabled() => 1 | ~FontTextAlreadyEnabled() => 1
 fun key{b:bool}(state: !option_vt(FontTextSession,b)): int = case+ state of
-  | None_vt() => ~1 | Some_vt(session) => let val+ FontTextSession(assets,cache,primary,fallback,metrics)=session
+  | None_vt() => ~1 | Some_vt(session) => let val+ FontTextSession(assets,cache,primary,fallback,metrics,spare)=session
     in case+ cache of | None_vt() => ~1 | Some_vt(c) => let val+ FontTextCache(source,layout,px,tail)=c
       in buf_peek(source,0) end end
 fun cached_byte(f: !Font): int = let val state=font_text_take(f) val first=key(state)

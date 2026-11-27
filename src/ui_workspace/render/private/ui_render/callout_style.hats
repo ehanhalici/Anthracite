@@ -79,15 +79,15 @@ fun container_depth{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(
 in container_depth_at(nn, d, nn, doc_node_parent_at(d, i), 0) end
 
 (* The colour of a callout title leaf (the type shown as the title, or the title
-   text) or None for any other leaf. *)
-fun title_color{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind): Option_vt(uint) =
+   text); found=false for any other leaf. *)
+fun title_color{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix), k: NodeKind): @{found=bool,color=uint} =
   if is_kind(k, KInfo) orelse is_kind(k, KText) then (
     if is_kind(parent_kind(d, i), KCalloutHead) then let
       val head = doc_node_parent_at(d, i)
       val nn = doc_node_count(d)
     in
       case+ node_ix(nn, head) of
-      | @{found=false, at=_} => None_vt()
-      | @{found=true, at=hi} => Some_vt(callout_color(d, doc_node_parent_at(d, hi)))
-    end else None_vt()
-  ) else None_vt()
+      | @{found=false, at=_} => @{found=false,color=0u}
+      | @{found=true, at=hi} => @{found=true,color=callout_color(d, doc_node_parent_at(d, hi))}
+    end else @{found=false,color=0u}
+  ) else @{found=false,color=0u}

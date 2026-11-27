@@ -12,3 +12,13 @@ fun select{n:nat} .<n>. (chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),f:
 implement font_text_cache_select(slot,f,b,length,px) = let
   val first=font_text_cache_chain(slot) var chain=first val found=select(chain,f,b,length,px)
 in @(found,chain) end
+fun unlink{n:nat} .<n>. (chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),f: !Font,b: !Buf,length: int,px: int):
+  FontTextChainAny = case+ chain of
+  | FontTextEnd() => FontTextEnd()
+  | @FontTextLink(key,layout,size,tail) =>
+    if font_text_entry_matches(key,layout,size,f,b,length,px) then let
+      val rest=tail val ()=tail := FontTextEnd()
+      prval ()=fold@(chain) val node=chain val ()=chain := rest
+    in node end
+    else let val found=unlink(tail,f,b,length,px) prval ()=fold@(chain) in found end
+implement font_text_chain_unlink(chain,f,b,length,px) = unlink(chain,f,b,length,px)

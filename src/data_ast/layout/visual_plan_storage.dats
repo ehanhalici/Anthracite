@@ -98,3 +98,44 @@ implement visual_plans_forget_from(plans,row) = let val+ @VisualPlans(pf,gc | p,
   prval ()=pf := all
   prval ()=fold@(plans)
 in () end
+fun slot_row(slot: !VisualPlanSlot): @(bool,int) = case+ slot of
+  | VisualPlanEmpty() => @(false,0) | VisualPlanOwned(saved,layout,charge) => @(true,saved)
+implement visual_plan_slot_release(slot) = release(slot)
+fun lend_slot(slot: &VisualPlanSlot >> _,row: int,bytes: &llint >> _): VisualPlanSlot = let
+  val ()=bytes := bytes-slot_memory(slot)
+  val old=slot val ()=slot := VisualPlanEmpty()
+  val @(owned,saved)=slot_row(old)
+in if owned andalso ieq(saved,row) then old else let val ()=release(old) in VisualPlanEmpty() end end
+fun lend_at{l:addr}{n:nat}(pf: array_v(VisualPlanSlot,l,n) | p: ptr(l),n: int(n),row: int,bytes: &llint >> _)
+  : (array_v(VisualPlanSlot,l,n) | VisualPlanSlot) = let val r=airlock_int(row)
+in if r >= 0 then (if n > 0 then let
+    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(slot_of(r,n)))
+    val lent=lend_slot(!cell,row,bytes)
+  in (restore(at) | lent) end else (pf | VisualPlanEmpty())) else (pf | VisualPlanEmpty()) end
+implement visual_plans_lend(plans,row) = let val+ @VisualPlans(pf,gc | p,n,paragraphs,bytes)=plans
+  val (back | lent)=lend_at(pf | p,n,row,bytes) prval ()=pf := back
+  prval ()=fold@(plans)
+in lent end
+(* The layout may have grown while it was lent (paint caches), so its charge is read again. *)
+fun recharge(slot: !VisualPlanSlot): llint = case+ slot of
+  | VisualPlanEmpty() => 0LL
+  | @VisualPlanOwned(saved,layout,charge) => let val c=font_span_memory_bytes(layout) val ()=charge := c
+    prval ()=fold@(slot) in c end
+fun return_slot(slot: &VisualPlanSlot >> _,back: VisualPlanSlot,charge: llint,bytes: &llint >> _): void = let
+  val ()=bytes := bytes-slot_memory(slot)+charge
+  val old=slot val ()=release(old)
+in slot := back end
+fun return_at{l:addr}{n:nat}(pf: array_v(VisualPlanSlot,l,n) | p: ptr(l),n: int(n),back: VisualPlanSlot,charge: llint,over: bool,bytes: &llint >> _)
+  : (array_v(VisualPlanSlot,l,n) | void) = let val @(owned,row)=slot_row(back) val r=airlock_int(row)
+in if over orelse not(owned) then let val ()=release(back) in (pf | ()) end
+  else if r >= 0 then (if n > 0 then let
+    val (at,restore | cell)=array_ptr_takeout(pf | p,i2sz(slot_of(r,n)))
+    val ()=return_slot(!cell,back,charge,bytes)
+  in (restore(at) | ()) end else let val ()=release(back) in (pf | ()) end)
+  else let val ()=release(back) in (pf | ()) end end
+implement visual_plans_return(plans,slot) = let val charge=recharge(slot)
+  val+ @VisualPlans(pf,gc | p,n,paragraphs,bytes)=plans
+  val over=bytes+charge > VISUAL_ROW_PLAN_BUDGET_BYTES
+  val (back | ())=return_at(pf | p,n,slot,charge,over,bytes) prval ()=pf := back
+  prval ()=fold@(plans)
+in () end

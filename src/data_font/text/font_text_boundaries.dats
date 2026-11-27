@@ -27,7 +27,7 @@ fun analyzed{L:nat}(assets: !NativeTextAssets,b: !Buf,n: int(L)): BufN(L+1) = ca
     val ()=bufn_set(flags,n,5) val ()=native_text_analysis_dispose(a)
   in if filled then flags else let val ()=bufn_free(flags) in fallback_flags(n) end end
 fun active_tables{b:bool}{L:nat}(state: !option_vt(FontTextSession,b),source: !Buf,n: int(L)): BufN(L+1) = case+ state of
-  | None_vt() => fallback_flags(n) | Some_vt(session) => let val+ FontTextSession(assets,cache,p,f,m)=session
+  | None_vt() => fallback_flags(n) | Some_vt(session) => let val+ FontTextSession(assets,cache,p,f,m,spare)=session
   in analyzed(assets,source,n) end
 (* A negative length is rejected visibly and answers the no-break table of an empty text, never a clamped length. *)
 fun active{b:bool}(state: !option_vt(FontTextSession,b),source: !Buf,n: int): Buf = let val length=airlock_int(n)
@@ -128,12 +128,12 @@ fun metrics_result{L:nat | L <= 536870910}(error: Option_vt(FontSpanFailure),f: 
     | SpanUnsupported() => metrics_fallback(length))
     | ~None_vt() => cached_metrics(cache,length)
 fun session_metrics{L:nat | L <= 536870910}(f: !Font,session: &FontTextSession >> FontTextSession,b: !Buf,length: int(L)): WrapTablesOf(L) = let
-  val+ ~FontTextSession(assets,old,primary,fallback,m)=session
-  var cache: Option_vt(FontTextCache)=old val px=font_get_px(f)
+  val+ @FontTextSession(assets,held,primary,fallback,m,spare)=session
+  var cache: Option_vt(FontTextCache)=held val px=font_get_px(f)
   val options: FontSpanOptions= @{primary=primary,fallback=fallback,scale= @{xPpem=px,yPpem=px}}
   val error=font_text_cache_prepare(cache,f,assets,b,length,options)
   val result=metrics_result(error,f,assets,cache,b,length,options)
-  val ()=session := FontTextSession(assets,cache,primary,fallback,m)
+  val ()=held := cache prval ()=fold@(session)
 in result end
 fun active_metrics{L:nat | L <= 536870910}(f: !Font,state: &Option_vt(FontTextSession) >> _,b: !Buf,length: int(L)): WrapTablesOf(L) = case+ state of
   | @None_vt() => let prval ()=fold@(state) in metrics_fallback(length) end

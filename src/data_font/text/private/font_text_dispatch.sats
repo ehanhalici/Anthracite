@@ -6,6 +6,9 @@ staload "core_render/render.sats"
    (reported and answered as a failed request), never a clamped or empty source. *)
 datavtype FontTextSource = FontTextSourceReady of Buf | FontTextSourceRejected of ()
 fun font_text_raw_source(p: ptr,length: int): FontTextSource
+(* Raw text drawn or measured through the session's spare buffer (no copy buffer per call). *)
+fun font_text_draw_raw{n:nat}(f: !Font,r: !Rend,p: ptr,length: int(n),x: int,y: int,color: uint): FontTextResult
+fun font_text_width_raw{n:nat}(f: !Font,p: ptr,length: int(n)): FontTextResult
 fun font_text_slice_source(b: !Buf,start: int,length: int): FontTextSource
 fun font_text_source_rejected(): int(0)
 fun font_text_draw_baseline(f: !Font,r: !Rend,b: !Buf,length: int,x: double,baseline: double,color: uint): FontTextResult

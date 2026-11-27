@@ -10,7 +10,9 @@ datavtype FontTextMetrics = FontTextMetrics of (BufN(1703936),BufN(2097152),int,
 typedef FontTextMetricKey = @{length=int,px=int,primary=int,fallback=int,symbol=int,emoji=int,primaryGeneration=int,fallbackGeneration=int,symbolGeneration=int,emojiGeneration=int,bucket=natLt(8192)}
 fun font_text_metrics_make(trace: bool): FontTextMetrics
 fun font_text_metrics_dispose(m: FontTextMetrics): void
-fun font_text_metrics_lookup(m: !FontTextMetrics,f: !Font,b: !Buf,n: int,px: int): Option_vt(int)
+(* A lookup answers in a flat record (no box per query): @{found=true,value=v} or @{found=false,value=0}. *)
+typedef FontTextMetricRead = @{found=bool,value=int}
+fun font_text_metrics_lookup(m: !FontTextMetrics,f: !Font,b: !Buf,n: int,px: int): FontTextMetricRead
 fun font_text_metrics_insert(m: &FontTextMetrics >> FontTextMetrics,f: !Font,b: !Buf,n: int,px: int,value: int): void
 fun font_text_metric_key(f: !Font,b: !Buf,n: int,px: int): FontTextMetricKey
 fun font_text_metric_matches(table: !BufN(1703936),arena: !BufN(2097152),b: !Buf,key: FontTextMetricKey,slot: natLt(32768)): bool
