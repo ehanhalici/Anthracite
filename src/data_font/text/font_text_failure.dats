@@ -6,7 +6,7 @@ fun failure_code(error: FontSpanFailure): int = case+ error of
   | SpanMissing() => 8 | SpanUnsupported() => 9
 implement font_text_valued(value) = (FontTextSealed() | @{issue=FontTextReady(),value=value,error=SpanShaping()})
 implement font_text_unready() = (FontTextSealed() | @{issue=FontTextInactive(),value=0,error=SpanShaping()})
-implement font_text_failed(error) = (FontTextSealed() | @{issue=FontTextFailed(),value=0,error=error})
+implement font_text_layout_error(error) = (FontTextSealed() | @{issue=FontTextFailed(),value=0,error=error})
 implement font_text_open(result) = let val (seal | read)=result prval FontTextSealed()=seal in read end
 implement font_text_result_pixels(result) = let val read=font_text_open(result) in case+ read.issue of
   | FontTextReady() => let val v=airlock_int(read.value) in

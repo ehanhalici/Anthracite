@@ -19,5 +19,5 @@ typedef FontTextRead = @{issue=FontTextIssue,value=int,error=FontSpanFailure}
 vtypedef FontTextResult = (FontTextSeal | FontTextRead)
 fun font_text_valued(value: int): FontTextResult
 fun font_text_unready(): FontTextResult
-fun font_text_failed(error: FontSpanFailure): FontTextResult
+fun font_text_layout_error(error: FontSpanFailure): FontTextResult
 fun font_text_open(result: FontTextResult): FontTextRead

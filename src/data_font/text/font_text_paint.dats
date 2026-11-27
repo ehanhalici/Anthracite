@@ -5,19 +5,19 @@ staload "data_font/text/font_text_paint.sats"
 staload "data_font/resources/font_document_metrics.sats"
 fun pixels(value: int): int = iadd(idiv(value,64),if ieq(imod(value,64),0) then 0 else 1)
 fun painted{b:bool}(slot: !option_vt(FontTextCache,b),f: !Font,r: !Rend,paint: TextPaint,x: int,y: int,c: uint): FontTextResult =
-  case+ slot of | None_vt() => font_text_failed(SpanShaping()) | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache
+  case+ slot of | None_vt() => font_text_layout_error(SpanShaping()) | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache
     val metrics=font_document_metrics(f)
     val baseline=if paint.selection then y else iadd(y,metrics.ascent)
     val status=font_span_paint(f,r,layout,paint,n_i2d(x),n_i2d(baseline),c)
   in case+ status of | FontRunReady() => font_text_valued(pixels(font_span_width(layout)))
-    | FontRunFace() => font_text_failed(SpanShaping()) | FontRunScale() => font_text_failed(SpanShaping())
-    | FontRunOverflow() => font_text_failed(SpanOverflow()) | FontRunRaster() => font_text_failed(SpanShaping())
-    | FontRunGraph() => font_text_failed(SpanShaping()) end
+    | FontRunFace() => font_text_layout_error(SpanShaping()) | FontRunScale() => font_text_layout_error(SpanShaping())
+    | FontRunOverflow() => font_text_layout_error(SpanOverflow()) | FontRunRaster() => font_text_layout_error(SpanShaping())
+    | FontRunGraph() => font_text_layout_error(SpanShaping()) end
 fun active(f: !Font,r: !Rend,session: &FontTextSession >> FontTextSession,b: !Buf,n: int,paint: TextPaint,x: int,y: int,c: uint): FontTextResult = let
   val+ @FontTextSession(assets,held,p,a,m,spare)=session var cache: Option_vt(FontTextCache)=held val px=font_get_px(f)
   val options: FontSpanOptions= @{primary=p,fallback=a,scale= @{xPpem=px,yPpem=px}}
   val result=(case+ font_text_cache_prepare(cache,f,assets,b,n,options) of
-    | ~Some_vt(e) => font_text_failed(e) | ~None_vt() => painted(cache,f,r,paint,x,y,c)): FontTextResult
+    | ~Some_vt(e) => font_text_layout_error(e) | ~None_vt() => painted(cache,f,r,paint,x,y,c)): FontTextResult
   val ()=held := cache prval ()=fold@(session)
 in result end
 fun dispatch{b:bool}(state: &option_vt(FontTextSession,b) >> option_vt(FontTextSession,b),f: !Font,r: !Rend,

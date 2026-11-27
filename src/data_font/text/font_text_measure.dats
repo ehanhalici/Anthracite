@@ -3,7 +3,7 @@ staload "core_runtime/performance.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 fun pixels(value: int): int = iadd(idiv(value,64),if ieq(imod(value,64),0) then 0 else 1)
 fun measured{b:bool}(slot: !option_vt(FontTextCache,b)): FontTextResult = case+ slot of
-  | None_vt() => font_text_failed(SpanShaping())
+  | None_vt() => font_text_layout_error(SpanShaping())
   | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache
     in font_text_valued(pixels(font_span_width(layout))) end
 fun remember(result: FontTextRead,metrics: &FontTextMetrics >> FontTextMetrics,f: !Font,b: !Buf,n: int,px: int): void =
@@ -13,7 +13,7 @@ fun miss(f: !Font,assets: !NativeTextAssets,cache: &Option_vt(FontTextCache) >> 
   metrics: &FontTextMetrics >> FontTextMetrics,b: !Buf,length: int,options: FontSpanOptions): FontTextResult = let
   val prepared=font_text_cache_prepare(cache,f,assets,b,length,options)
   val result=(case+ prepared of
-    | ~Some_vt(error) => font_text_failed(error) | ~None_vt() => measured(cache)): FontTextResult
+    | ~Some_vt(error) => font_text_layout_error(error) | ~None_vt() => measured(cache)): FontTextResult
   val (seal | read)=result
   val ()=remember(read,metrics,f,b,length,options.scale.yPpem)
 in (seal | read) end

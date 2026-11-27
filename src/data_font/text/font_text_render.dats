@@ -8,11 +8,11 @@ fun status(s: FontRunStatus,width: int): FontTextResult = let val code=raster_st
   val ()=if ine(code,0) then println!("event=native_span_raster reason_code=",code) else ()
 in case+ s of
   | FontRunReady() => font_text_valued(width)
-  | FontRunFace() => font_text_failed(SpanShaping()) | FontRunScale() => font_text_failed(SpanShaping())
-  | FontRunOverflow() => font_text_failed(SpanOverflow()) | FontRunRaster() => font_text_failed(SpanShaping())
-  | FontRunGraph() => font_text_failed(SpanShaping()) end
+  | FontRunFace() => font_text_layout_error(SpanShaping()) | FontRunScale() => font_text_layout_error(SpanShaping())
+  | FontRunOverflow() => font_text_layout_error(SpanOverflow()) | FontRunRaster() => font_text_layout_error(SpanShaping())
+  | FontRunGraph() => font_text_layout_error(SpanShaping()) end
 fun rendered{b:bool}(f: !Font,r: !Rend,slot: !option_vt(FontTextCache,b),x: double,y: double,color: uint): FontTextResult = case+ slot of
-  | None_vt() => font_text_failed(SpanShaping()) | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache
+  | None_vt() => font_text_layout_error(SpanShaping()) | Some_vt(cache) => let val+ FontTextCache(key,layout,px,tail)=cache
     val outcome=font_span_draw(f,r,layout,x,y,color)
   in status(outcome,pixels(font_span_width(layout))) end
 fun drawn_with(f: !Font,r: !Rend,assets: !NativeTextAssets,held: &Option_vt(FontTextCache) >> _,primary: int,fallback: int,
@@ -21,7 +21,7 @@ fun drawn_with(f: !Font,r: !Rend,assets: !NativeTextAssets,held: &Option_vt(Font
   val options: FontSpanOptions= @{primary=primary,fallback=fallback,scale= @{xPpem=px,yPpem=px}}
   val prepared=font_text_cache_prepare(cache,f,assets,b,length,options)
   val result=(case+ prepared of
-    | ~Some_vt(error) => font_text_failed(error) | ~None_vt() => rendered(f,r,cache,x,y,color)): FontTextResult
+    | ~Some_vt(error) => font_text_layout_error(error) | ~None_vt() => rendered(f,r,cache,x,y,color)): FontTextResult
   val ()=held := cache
 in result end
 fun active(f: !Font,r: !Rend,session: &FontTextSession >> FontTextSession,b: !Buf,length: int,x: double,y: double,color: uint): FontTextResult = let

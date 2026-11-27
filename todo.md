@@ -58,7 +58,7 @@ Tamamlanan fazlar (hepsi `:5.0`'da doğrulandı, 289/289, kapılar 0, piksel ayn
 | `7b57832c` | F2a | `GlyphNodeRef` kutusuz bağımlı kayıt `@{found,at}`; 64 dosyada kalıp `@{found=true,at=x}` / `@{found=false,at=_}` |
 | `1c5d5b9b` | F2b | `glyph_checked` (çizilen glif başına `Some_vt`) ve data_ast `node_ix`/`text_ix`/`doc_byte_in` (45 dosya) kutusuz; perf araçları `:5.0` |
 | `1af68ac8` | F2c | `FrameFound`/`GraphFrameFound` (iç içe lookup adımı başına kutu) kutusuz `@{found,frame}` |
-| (bu commit) | F2d | Ilık karede ayırma 425 → 0: plan önbelleği yerinde ödünç (`visual_plans_lend/return`), metin ölçüm önbelleği düz okuma, metin önbelleği kutusuz en-yeni-başa (kutu takası), `FontTextResult` doğrusal mühürlü düz kayıt, oturum yerinde okunur, ham metin oturumun yedek buffer'ında, `leaf_rule` sızıntısı (`Some` kutusu her karede, hiç bırakılmıyordu), `rekey`/iş düğümü/başlık rengi yerinde, medya indeksi doc içinde okunur |
+| `1231de09` | F2d | Ilık karede ayırma 425 → 0: plan önbelleği yerinde ödünç (`visual_plans_lend/return`), metin ölçüm önbelleği düz okuma, metin önbelleği kutusuz en-yeni-başa (kutu takası), `FontTextResult` doğrusal mühürlü düz kayıt, oturum yerinde okunur, ham metin oturumun yedek buffer'ında, `leaf_rule` sızıntısı (`Some` kutusu her karede, hiç bırakılmıyordu), `rekey`/iş düğümü/başlık rengi yerinde, medya indeksi doc içinde okunur |
 
 Kalıp (tekrar kullan): `typedef XRead(n) = [b:bool][k:int | (b && k >= 0 && k < n) || (~b && k == 0)] @{found=bool(b), at=int(k)}`. `case+ e of | @{found=true,at=x} => … | @{found=false,at=_} => …` dalında derleyici `x < n` kanıtlar (ATS2 ayrık kısıtı çözüyor). Kayıt alanı doğrusal değerse bu olmaz → ATS `opt` çıkış parametresi (`&T? >> opt(T,b)`, `opt_unsome/opt_unnone`) kullan.
 
