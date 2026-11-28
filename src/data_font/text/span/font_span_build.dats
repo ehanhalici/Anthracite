@@ -3,27 +3,27 @@ staload "core_runtime/performance.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 fun order_table{n:nat}(n: int(n)): [c:nat | 4*n <= c] BufN(c) = if n = 0 then bufn_make(1) else bufn_make(4*n)
 fun allocated{n:nat}(f: !Font,assets: !NativeTextAssets,a: NativeTextAnalysis,contexts: !NativeTextContexts,
-  items: NativeTextItemsOf(n),options: FontSpanOptions): FontSpanRead = let
+  items: NativeTextItemsOf(n),faces: arrayptr(FontSpanCandidate,n),options: FontSpanOptions): FontSpanRead = let
   val n=native_text_items_count(items) val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
   val base=if scalar_count(text) = 0 then 0 else bidi_document_base_at(bidi,0)
   val empty: FontSpanPart= @{kind=SpanTextPart(),start=0,finish=0,sourceStart=0,sourceEnd=0,level=0,width=0,x=0}
 in if not(ieq(base,0) orelse ieq(base,1)) then let
     val ()=println! ("event=font_span_make status=rejected reason=base_direction_not_0_or_1")
-    val ()=native_text_items_dispose(items) val ()=native_text_analysis_dispose(a)
+    val ()=native_text_items_dispose(items) val ()=arrayptr_free(faces) val ()=native_text_analysis_dispose(a)
   in FontSpanRejected(SpanParagraph()) end else let
   val layout=FontSpanLayout(a,items,font_span_runs_make(n),arrayptr_make_elt<FontSpanPart>(i2sz(n),empty),
     order_table(n),n,0,base)
   val+ FontSpanLayout(analysis,parts,runs,rows,order,count,width,direction)=layout
-in case+ font_span_fill(f,assets,analysis,contexts,layout,options) of
-  | ~Some_vt(error) => let val ()=font_span_dispose(layout) in FontSpanRejected(error) end
-  | ~None_vt() => (case+ font_span_total(layout) of
+in case+ font_span_fill(f,assets,analysis,contexts,layout,faces,options) of
+  | ~Some_vt(error) => let val ()=arrayptr_free(faces) val ()=font_span_dispose(layout) in FontSpanRejected(error) end
+  | ~None_vt() => let val ()=arrayptr_free(faces) in (case+ font_span_total(layout) of
     | ~None_vt() => let val ()=font_span_dispose(layout) in FontSpanRejected(SpanOverflow()) end
     | ~Some_vt(total) => if font_span_order(assets,layout) then FontSpanAccepted(layout)
-      else let val ()=font_span_dispose(layout) in FontSpanRejected(SpanItems()) end) end end
+      else let val ()=font_span_dispose(layout) in FontSpanRejected(SpanItems()) end) end end end
 fun itemized(f: !Font,assets: !NativeTextAssets,a: NativeTextAnalysis,contexts: !NativeTextContexts,
   options: FontSpanOptions): FontSpanRead = case+ font_span_items_make(f,assets,a) of
-  | ~NativeItemsRejected(e) => let val ()=native_text_analysis_dispose(a) in FontSpanRejected(SpanItems()) end
-  | ~NativeItemsAccepted(items) => allocated(f,assets,a,contexts,items,options)
+  | ~FontSpanItemsRejected(e) => let val ()=native_text_analysis_dispose(a) in FontSpanRejected(SpanItems()) end
+  | ~FontSpanItemsAccepted(items,faces) => allocated(f,assets,a,contexts,items,faces,options)
 fun contextual(f: !Font,assets: !NativeTextAssets,a: NativeTextAnalysis,options: FontSpanOptions): FontSpanRead =
   case+ native_text_context_make(assets,a) of
   | ~NativeContextRejected(e) => let val ()=native_text_analysis_dispose(a) in FontSpanRejected(SpanContext()) end

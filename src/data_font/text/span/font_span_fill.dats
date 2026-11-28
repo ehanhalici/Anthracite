@@ -69,8 +69,8 @@ fun notdef{n,i:nat | i < n}(f: !Font,assets: !NativeTextAssets,a: !NativeTextAna
   val read=font_shape_native_item(f,assets,a,c,item,face,id,ShapeDefaultLanguage(),masks,options.scale)
 in notdef_stored(layout,index,item,read) end
 fun placed{n,i:nat | i < n}(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,c: !NativeTextContexts,
-  layout: !FontSpanLayoutOf(n),options: FontSpanOptions,index: int(i),item: NativeTextItem,pen: llint): Option_vt(FontSpanFailure) =
-  case+ font_span_candidate(f,assets,a,item) of
+  layout: !FontSpanLayoutOf(n),options: FontSpanOptions,index: int(i),item: NativeTextItem,face: FontSpanCandidate,pen: llint): Option_vt(FontSpanFailure) =
+  case+ face of
   | SpanTabCandidate() => tab(layout,index,item,font_span_space_shape(f,assets,options),pen)
   | SpanLineEndCandidate() => line_end(layout,index,item,font_span_space_shape(f,assets,options))
   | SpanPrimaryCandidate() => stored(layout,index,item,font_span_shape_on(f,assets,a,c,item,options,GlyphPrimaryFace()))
@@ -87,14 +87,15 @@ fun pending(error: FontSpanFailure): bool = case+ error of
   | SpanCapacity() => false | SpanOverflow() => false | SpanParagraph() => false
   | SpanMissing() => true | SpanUnsupported() => true
 fun walk{m,n,i:nat | i+m <= n} .<m>. (left: int(m),f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,c: !NativeTextContexts,
-  layout: !FontSpanLayoutOf(n),options: FontSpanOptions,index: int(i),pen: llint): Option_vt(FontSpanFailure) =
+  layout: !FontSpanLayoutOf(n),faces: !arrayptr(FontSpanCandidate,n),options: FontSpanOptions,index: int(i),pen: llint): Option_vt(FontSpanFailure) =
   if pen > 2147483647LL then Some_vt(SpanOverflow()) else if left = 0 then None_vt() else let
     val+ FontSpanLayout(analysis,items,runs,rows,order,count,width,direction)=layout val item=native_text_items_at(items,index)
-  in case+ placed(f,assets,a,c,layout,options,index,item,pen) of
-    | ~Some_vt(error) => if pending(error) then walk(left-1,f,assets,a,c,layout,options,index+1,pen)
+    val face=arrayptr_get_at<FontSpanCandidate>(faces,i2sz(index))
+  in case+ placed(f,assets,a,c,layout,options,index,item,face,pen) of
+    | ~Some_vt(error) => if pending(error) then walk(left-1,f,assets,a,c,layout,faces,options,index+1,pen)
       else Some_vt(error)
     | ~None_vt() => let val part=font_span_part_at(layout,index)
-      in walk(left-1,f,assets,a,c,layout,options,index+1,pen+g0int2int_int_llint(part.width)) end end
-implement font_span_fill(f,assets,a,c,layout,options) = let
+      in walk(left-1,f,assets,a,c,layout,faces,options,index+1,pen+g0int2int_int_llint(part.width)) end end
+implement font_span_fill(f,assets,a,c,layout,faces,options) = let
   val+ FontSpanLayout(analysis,items,runs,rows,order,n,width,direction)=layout
-in walk(n,f,assets,a,c,layout,options,0,0LL) end
+in walk(n,f,assets,a,c,layout,faces,options,0,0LL) end

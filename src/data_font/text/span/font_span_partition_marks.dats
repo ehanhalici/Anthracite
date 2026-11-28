@@ -4,7 +4,7 @@ staload "data_font/native/text/native_text_items_work.sats"
 (* Every analysis cluster/item must end strictly past its start; a step that does not advance is reported as false. *)
 typedef PartitionPrevious = @{started=bool,candidate=FontSpanCandidate}
 fun cut(previous: PartitionPrevious,next: FontSpanCandidate): int =
-  if previous.started andalso font_span_candidate_same(previous.candidate,next) then 0 else 1
+  if previous.started andalso font_span_candidate_same(previous.candidate,next) then 0 else font_span_candidate_code(next)
 (* left counts the items still to cover; each cluster or item ends strictly past
    its start, so a step that does not advance is a broken analysis. *)
 (* A cluster start comes from the analysis: parsed once against the cut table; one past it is a broken analysis (false). *)

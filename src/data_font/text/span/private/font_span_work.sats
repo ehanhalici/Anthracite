@@ -8,8 +8,9 @@ staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_font/native/text/native_text_context_types.sats"
 staload "data_font/native/text/native_text_items_types.sats"
 staload "data_font/native/ownership/font_native_types.sats"
+staload "data_font/text/span/private/font_span_partition.sats"
 fun font_span_fill{n:nat}(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,
-  layout: !FontSpanLayoutOf(n),options: FontSpanOptions): Option_vt(FontSpanFailure)
+  layout: !FontSpanLayoutOf(n),faces: !arrayptr(FontSpanCandidate,n),options: FontSpanOptions): Option_vt(FontSpanFailure)
 fun font_span_order{n:nat}(assets: !NativeTextAssets,layout: !FontSpanLayoutOf(n)): bool
 (* Parts are read and written at a row proven below the part count. *)
 fun font_span_set_part_at{n,i:nat | i < n}(layout: !FontSpanLayoutOf(n),index: int(i),row: FontSpanPart): void

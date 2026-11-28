@@ -21,6 +21,14 @@ implement font_span_candidate_same(first,second) = case+ first of
   | SpanMissingCandidate() => missing(second)
   | SpanTabCandidate() => false
   | SpanLineEndCandidate() => false
+implement font_span_candidate_code(c) = case+ c of
+  | SpanPrimaryCandidate() => 1 | SpanFallbackCandidate() => 2 | SpanSymbolCandidate() => 3 | SpanEmojiCandidate() => 4
+  | SpanMissingCandidate() => 5 | SpanTabCandidate() => 6 | SpanLineEndCandidate() => 7
+implement font_span_candidate_of_code(code) =
+  if ieq(code,1) then @(true,SpanPrimaryCandidate()) else if ieq(code,2) then @(true,SpanFallbackCandidate())
+  else if ieq(code,3) then @(true,SpanSymbolCandidate()) else if ieq(code,4) then @(true,SpanEmojiCandidate())
+  else if ieq(code,5) then @(true,SpanMissingCandidate()) else if ieq(code,6) then @(true,SpanTabCandidate())
+  else if ieq(code,7) then @(true,SpanLineEndCandidate()) else @(false,SpanMissingCandidate())
 fun hard_end(cp: int): bool = ieq(cp,10) orelse ieq(cp,13) orelse ieq(cp,11) orelse ieq(cp,12)
   orelse ieq(cp,133) orelse ieq(cp,8232) orelse ieq(cp,8233)
 (* The symbol face (Greek, math letters), then the emoji face, are the last resorts before a
