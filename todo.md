@@ -149,6 +149,13 @@ Kalan (büyük ayırma izi, 2026-11-28: `large_alloc`'a boyut+backtrace kancası
 
 - Worker küçük ölçüm tablosu (`b73057b2`, 1024 kova): kural 9 gereği yeniden kontrol et — worker'ların ıska oranı/`background` fazı büyük tabloya göre kötüleşirse büyük tabloya dön (RAM pahasına CPU).
 
+### 4.3b Sıcak nokta kısayolları (profil güdümlü, 2026-11-28)
+Yapıldı: normalizasyon bileşim koruması (`08604972`, `visual_prepare` −%1,3..−2,2); GPOS mark-to-base önce işaret kapsamı + hedef satırı kutusuz (`584370c4`, −%0,6..−0,9; `gpos_mark_matrix_query_n` 53 → 29 örnek). Profil artık düz: en sıcak fonksiyon toplamın ~%1,5'i.
+Adaylar (her biri tahmini ≤ %1):
+- `sfnt_map_n` (cmap ikili arama, karakter başına iki kez: kapsam denetimi + nominal doldurma): U+0000–024F ve U+0600–06FF için yüz yüklenirken doldurulan doğrudan tablo. Tablo ya görüntünün sonuna eklenir (`SfntInfoOf` kanıtlı ofset) ya da çağıranlara geçirilir → çekirdek sfnt tipi değişir.
+- `doc_line_of` / `doc_node_kind_at`: satır ikili araması her çağrıda; son isabet önbelleği (ana iş parçacığı) ya da çağıranın elindeki satırı geçirmek.
+- `glyph_position_query` (her çağrıda ~25 sözcüklük `GlyphView`), `glyph_substitution_context`.
+
 ### 4.4 Shaping çağrı başı ayırmalar (F3 kalanı; CPU etkisi küçük, düşük öncelik)
 Yapıldı (F3a, F3b): `GlyphLinkRef` kutusuz; iç içe lookup başına `glyph_context_arena_reset` kutusu (kaydırma ayırmalarının %28'i) yerinde; `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. İlk kare shaping 25.797 → 11.546, kaydırma p95 1.714 → 794.
 Kalan (kaydırma izi, 166 shape çağrısı, toplam ~48.800 ayırma; Ek A/B, `trfn.py` gruplaması):
