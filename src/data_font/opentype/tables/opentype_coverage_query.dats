@@ -47,7 +47,7 @@ implement ot_coverage_index_n(b,c,gid) = index_result(index_of(b,c,gid))
 (* The slot is below the total by the parse: a list slot is a probe below the count, a range slot
    is the validated running total. A slot outside it is answered as a miss, never indexed. *)
 fun slot_of {t:nat} (index: int,c: OtCoverageInfoOf(t)): OtSlotOf(t) = let val i=airlock_int(index) in
-  if i >= 0 then (if i < c.total then OtSlotAt(i) else OtSlotMissing()) else OtSlotMissing() end
+  if i >= 0 then (if i < c.total then @{found=true,at=i} else @{found=false,at=0}) else @{found=false,at=0} end
 implement ot_coverage_slot_n(b,c,gid) = slot_of(index_of(b,c,gid),c)
 
 (* A bound coverage: the span and rows were proven inside the image when it was bound, so the

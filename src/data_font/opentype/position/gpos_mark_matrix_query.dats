@@ -38,8 +38,8 @@ implement gpos_mark_matrix_query_n(b,table,mark,target) = let
   val+ GposMarkMatrix(domain,info,marks,targets)=table
   val t=ot_coverage_index_n(b,info.targets,target)
 in if not(t.found) then missing() else case+ ot_coverage_slot_n(b,info.marks,mark) of
-  | ~OtSlotMissing() => missing()
-  | ~OtSlotAt(i) => slots(b,info,marks,targets,i,t.index) end
+  | @{found=false,at=_} => missing()
+  | @{found=true,at=i} => slots(b,info,marks,targets,i,t.index) end
 implement gpos_mark_matrix_query(b,table,mark,target) = let
   val () = buf_index_borrow(b)
   val r = gpos_mark_matrix_query_n(b,table,mark,target)

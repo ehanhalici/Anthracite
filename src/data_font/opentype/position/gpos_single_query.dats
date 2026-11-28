@@ -19,8 +19,8 @@ implement gpos_single_query_n(b,table,glyph) = let val+ GposSingle(info,cache)=t
       if not(c.found) then @{matched=false,value=ot_value_zero()}
       else @{matched=true,value=ot_value_cache_get(cache,0)} end
   | PositionIndexed() => case+ ot_coverage_slot_n(b,info.coverage,glyph) of
-    | ~OtSlotMissing() => @{matched=false,value=ot_value_zero()}
-    | ~OtSlotAt(i) => @{matched=true,value=ot_value_cache_get(cache,i)} end
+    | @{found=false,at=_} => @{matched=false,value=ot_value_zero()}
+    | @{found=true,at=i} => @{matched=true,value=ot_value_cache_get(cache,i)} end
 implement gpos_single_query(b,table,glyph) = let
   val () = buf_index_borrow(b)
   val r = gpos_single_query_n(b,table,glyph)

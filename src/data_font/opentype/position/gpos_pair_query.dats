@@ -34,8 +34,8 @@ fun search {k,lo,c,nb,o,l:nat | lo+k <= c; o + l <= nb} .<k>. (left: int(k),b: !
 fun explicit_in {n,m,nb:nat}(b: !BufN(nb),info: GposPairInfoOf(n),sets: !GposPairTable(n,m),
   cache: !OtValueCache(m,m),first: int,second: int): GposPairView =
   case+ ot_coverage_slot_n(b,info.coverage,first) of
-  | ~OtSlotMissing() => gpos_pair_missing()
-  | ~OtSlotAt(slot) => let val set=gpos_pair_table_get(sets,slot)
+  | @{found=false,at=_} => gpos_pair_missing()
+  | @{found=true,at=slot} => let val set=gpos_pair_table_get(sets,slot)
       val ss=ot_span_lift(set.span)
     in if not(ot_span_in(bufn_len(b),ss)) then let
         val ()=println!("event=gpos_pair_query status=rejected reason=set_outside_image") in gpos_pair_missing() end

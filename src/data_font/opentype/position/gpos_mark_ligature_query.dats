@@ -41,10 +41,10 @@ in if ilt(component,0) orelse ige(component,group.components) then missing()
 implement gpos_mark_ligature_query_n(b,table,mark,target,component) = let
   val+ GposMarkLigature(info,marks,groups,targets)=table
 in case+ ot_coverage_slot_n(b,info.marks,mark) of
-  | ~OtSlotMissing() => missing()
-  | ~OtSlotAt(i) => case+ ot_coverage_slot_n(b,info.targets,target) of
-    | ~OtSlotMissing() => missing()
-    | ~OtSlotAt(j) => slots(b,info,marks,groups,targets,i,j,component) end
+  | @{found=false,at=_} => missing()
+  | @{found=true,at=i} => case+ ot_coverage_slot_n(b,info.targets,target) of
+    | @{found=false,at=_} => missing()
+    | @{found=true,at=j} => slots(b,info,marks,groups,targets,i,j,component) end
 implement gpos_mark_ligature_query(b,table,mark,target,component) = let
   val () = buf_index_borrow(b)
   val r = gpos_mark_ligature_query_n(b,table,mark,target,component)
@@ -57,5 +57,5 @@ implement gpos_mark_ligature_glyphs(table) = let val+ GposMarkLigature(info,mark
 implement gpos_mark_ligature_components_n(b,table,target) = let
   val+ GposMarkLigature(info,marks,groups,targets)=table
 in case+ ot_coverage_slot_n(b,info.targets,target) of
-  | ~OtSlotMissing() => 0
-  | ~OtSlotAt(j) => let val g=gpos_ligature_groups_get(groups,j) in g.components end end
+  | @{found=false,at=_} => 0
+  | @{found=true,at=j} => let val g=gpos_ligature_groups_get(groups,j) in g.components end end

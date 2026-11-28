@@ -15,8 +15,8 @@ staload "data_font/opentype/position/gpos_cursive.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 implement gpos_cursive_query_n(b,table,glyph) = let val+ GposCursive(c,glyphs,cache)=table in
   case+ ot_coverage_slot_n(b,c,glyph) of
-  | ~OtSlotMissing() => @{matched=false,entry=ot_anchor_missing(),exit=ot_anchor_missing()}
-  | ~OtSlotAt(i) => @{matched=true,entry=ot_anchor_cache_get(cache,i+i),exit=ot_anchor_cache_get(cache,i+i+1)} end
+  | @{found=false,at=_} => @{matched=false,entry=ot_anchor_missing(),exit=ot_anchor_missing()}
+  | @{found=true,at=i} => @{matched=true,entry=ot_anchor_cache_get(cache,i+i),exit=ot_anchor_cache_get(cache,i+i+1)} end
 implement gpos_cursive_pair_n(b,table,first,second) = let
   val a=gpos_cursive_query_n(b,table,first) and c=gpos_cursive_query_n(b,table,second)
   val exit=case+ a.exit.kind of | AnchorMissing() => false | AnchorPresent() => true
