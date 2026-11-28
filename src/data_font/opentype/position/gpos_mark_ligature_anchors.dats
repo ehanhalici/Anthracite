@@ -22,7 +22,7 @@ fun complete {a,g,t,i:nat | i <= t}(info: GposMarkInfoOf(a,g),marks: OtAnchorCac
   else let val ()=ot_anchor_cache_dispose(marks) and ()=ot_anchor_cache_dispose(cache)
     val ()=gpos_ligature_groups_dispose(groups)
   in MarkLigatureRejected(ot_error(OtReference(),info.targetArray)) end
-fun fill {bn,a,g,i:nat | i <= g}{t,j:nat | j <= t} .<g-i>. (index: int(i),b: !BufN(bn),info: GposMarkInfoOf(a,g),
+fun fill {bn,a,g,i:nat | i <= g}{t,j:nat | j <= t} .<g-i>. (index: int(i),b: !BufN(bn),info: &GposMarkInfoOf(a,g),
   marks: OtAnchorCache(a,a),groups: GposLigatureGroups(g,g),cache: OtAnchorCache(t,j)): GposMarkLigatureRead =
   if index = gpos_ligature_groups_count(groups) then complete(info,marks,groups,cache) else let
     val group=gpos_ligature_groups_get(groups,index)

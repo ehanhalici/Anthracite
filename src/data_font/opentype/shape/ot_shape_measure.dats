@@ -1,6 +1,6 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 fun result(t: OtShapeCountKind,count: int,e: OtError): OtShapeCount = @{kind=t,count=count,error=e}
-fun walk{nb:nat}{kind:int}{n:nat} .<n>. (left: int(n),b: !BufN(nb),t: !OtLayoutTable(kind,0),c: OtShapeContext(kind),
+fun walk{nb:nat}{kind:int}{n:nat} .<n>. (left: int(n),b: !BufN(nb),t: !OtLayoutTable(kind,0),c: &OtShapeContext(kind),
   index: int,count: int,remaining: &int >> int): OtShapeCount =
   if left = 0 then result(ShapeCountReady(),count,ot_error(OtCapacity(),@{offset=0,length=0})) else let
     val stage=ot_shape_stage_of(c.domain,c.request.profile,index)

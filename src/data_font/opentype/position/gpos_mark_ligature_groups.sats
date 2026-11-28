@@ -7,4 +7,4 @@ fun gpos_ligature_groups_filled{n,i:nat}(groups: !GposLigatureGroups(n,i)): int(
 fun gpos_ligature_groups_append{n,i:nat | i < n}(groups: GposLigatureGroups(n,i),value: GposLigatureGroup): GposLigatureGroups(n,i+1)
 fun gpos_ligature_groups_get{n,i:nat | i < n}(groups: !GposLigatureGroups(n,n),index: int(i)): GposLigatureGroup
 fun gpos_ligature_groups_dispose{n,i:nat}(groups: GposLigatureGroups(n,i)): void
-fun gpos_ligature_groups_read{bn,a,g:nat}(b: !BufN(bn),info: GposMarkInfoOf(a,g)): GposLigatureGroupsRead(g)
+fun gpos_ligature_groups_read{bn,a,g:nat}(b: !BufN(bn),info: &GposMarkInfoOf(a,g)): GposLigatureGroupsRead(g)
