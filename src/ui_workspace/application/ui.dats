@@ -51,7 +51,6 @@ macdef FILL_NODE_PATH_REL_INITIAL_BYTES = 64
 macdef FILL_NODE_PATH_FULL_INITIAL_BYTES = 160
 macdef COPY_NODE_HERE_SHOWN_INITIAL_BYTES = 160
 macdef OPEN_HIT_HITFILE_INITIAL_BYTES = 16
-macdef OPEN_CREATED_FILE_NEW_FILE_INITIAL_BYTES = 8
 macdef HANDLE_PROMPT_SUBMISSION_DIR_INITIAL_BYTES = 8
 macdef HANDLE_PROMPT_SUBMISSION_CUR_INITIAL_BYTES = 8
 macdef SELECT_VAULT_ROW_PBUF_INITIAL_BYTES = 256
@@ -86,6 +85,8 @@ staload "ui_workspace/application/ui.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/application/tree_effects.sats"
+staload "ingress/watch.sats"
+staload "ui_workspace/merge/merge3.sats"
 staload "ui_workspace/application/render_effects.sats"
 staload "ui_workspace/search/ui_search.sats"
 staload "ui_workspace/commands/ui_menu.sats"
@@ -127,8 +128,15 @@ staload "core_runtime/workers.sats"
 #include "ui_workspace/application/private/ui/search_job.hats"
 #include "ui_workspace/application/private/ui/tree_expander_hit.hats"
 #include "ui_workspace/application/private/ui/pane_header.hats"
+#include "ui_workspace/application/private/ui/explorer_header.hats"
 #include "ui_workspace/application/private/ui/draw_side_body.hats"
 #include "ui_workspace/application/private/ui/drag_helpers.hats"
+#include "ui_workspace/application/private/ui/name_tip.hats"
+#include "ui_workspace/application/private/ui/merge_words.hats"
+#include "ui_workspace/application/private/ui/merge_dialog.hats"
+#include "ui_workspace/application/private/ui/merge_events.hats"
+#include "ui_workspace/application/private/ui/settings_window.hats"
+#include "ui_workspace/application/private/ui/settings_events.hats"
 #include "ui_workspace/application/private/ui/vault_dialog.hats"
 #include "ui_workspace/application/private/ui/ensure_index_step.hats"
 #include "ui_workspace/application/private/ui/doc_seek_anchor.hats"
@@ -146,4 +154,7 @@ staload "core_runtime/workers.sats"
 #include "ui_workspace/application/private/ui/selftest_gutter_arrow.hats"
 #include "ui_workspace/application/private/ui/selftest_embed_navigation.hats"
 #include "ui_workspace/application/private/ui/selftest_search_jobs.hats"
+#include "ui_workspace/application/private/ui/selftest_sidebar_scroll.hats"
+#include "ui_workspace/application/private/ui/selftest_name_tip.hats"
+#include "ui_workspace/application/private/ui/selftest_dialog_fit.hats"
 #include "ui_workspace/application/private/ui/selftest_session_roundtrip.hats"

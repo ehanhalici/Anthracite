@@ -49,6 +49,11 @@ fun workers_configure(config: WorkerConfig): void
 (* Switch only the parallel wrap / search of the current configuration (main thread). *)
 fun workers_set_wrap(on: bool): void
 fun workers_set_search(on: bool): void
+(* How many search jobs may run at once (main thread): 0 sets no limit. *)
+fun workers_set_search_limit(limit: int): void = "ext#anth_workers_set_search_limit"
+fun search_worker_limit(): int = "ext#anth_search_worker_limit"
+(* The cores the pool found on this machine, 0 before it started. *)
+fun workers_host_cores(): int = "ext#anth_workers_host_cores"
 (* The same for a caller that is not ATS (the C stress test): size < 0 is automatic,
    a size above WORKER_POOL_LIMIT is the limit; flags are 0 or not 0. *)
 fun workers_configure_flat(size: int, jitter: int, counters: int, wrap: int, search: int): void = "ext#anth_workers_configure"

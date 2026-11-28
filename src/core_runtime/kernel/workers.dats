@@ -54,6 +54,7 @@ ANTH_KERNEL_POOL_ROOTS()
 #define REG_LOAD_SAMPLED_AT 9
 #define REG_ACTIVE_COUNT 10
 #define REG_TICK_NS 11
+#define REG_HOST_CORES 12
 #define REG_WRAP_BUILD 16
 #define REG_WRAP_START 17
 #define REG_WRAP_CURSOR 18
@@ -61,6 +62,7 @@ ANTH_KERNEL_POOL_ROOTS()
 #define REG_WRAP_DISABLED 20
 #define REG_WRAP_OFF 21
 #define REG_SEARCH_OFF 22
+#define REG_SEARCH_LIMIT 23
 #define REG_SEARCH_GENERATION 24
 #define REG_SEARCH_ACTIVE 25
 #define REG_SEARCH_CHUNKS 26
@@ -496,6 +498,7 @@ fun start_workers{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (i: int i, wanted: int):
 
 fun pool_start(): void = let
   val cores = list_cores()
+  val () = set_reg_int(REG_HOST_CORES, cores)
   val quota = cgroup_cpus()
   val n: int = if quota > 0 andalso cores > quota - 1 then (if quota - 1 > 0 then quota - 1 else 0) else cores
   val forced = reg_int(REG_FORCED)
@@ -523,6 +526,9 @@ implement workers_configure(config) = let
 in set_reg_int(REG_SEARCH_OFF, if config.search then 0 else 1) end
 implement workers_set_wrap(on) = set_reg_int(REG_WRAP_OFF, if on then 0 else 1)
 implement workers_set_search(on) = set_reg_int(REG_SEARCH_OFF, if on then 0 else 1)
+implement workers_set_search_limit(limit) = set_reg_int(REG_SEARCH_LIMIT, limit)
+implement search_worker_limit() = reg_int(REG_SEARCH_LIMIT)
+implement workers_host_cores() = reg_int(REG_HOST_CORES)
 fun flat_size(size: int): [n:nat | n <= 32] int(n) = let val n = airlock_int(size) in
   if n >= 0 then (if n <= POOL_MAX then n else let val () = k_die("workers_configure size above the pool limit") in 0 end) else 0 end
 implement workers_configure_flat(size, jitter, counters, wrap, search) =

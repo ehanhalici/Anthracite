@@ -312,6 +312,44 @@ in
   rend_rrect(r, iadd(x, idiv(isub(sz, psz), 2)), iadd(y, idiv(isub(sz, psz), 2)), psz, psz, pr, col)
 end
 
+(* An outlined folder with a plus inside: it sits on any background. *)
+fun draw_new_folder_icon(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
+  val tr = col_clear()
+  val body_y = iadd(y, 2)
+  val body_h = imax(6, isub(sz, 3))
+  val mid_x = iadd(x, idiv(sz, 2))
+  val mid_y = iadd(body_y, idiv(body_h, 2))
+  val () = rend_rect(r, iadd(x, 1), y, idiv(sz, 3), 2, col)
+  val () = rend_rrect_ex(r, x, body_y, sz, body_h, 2, 2, 2, 2, tr, tr, 1, col, 1)
+  val () = rend_rect(r, isub(mid_x, 3), mid_y, 7, 1, col)
+in
+  rend_rect(r, mid_x, isub(mid_y, 3), 1, 7, col)
+end
+
+(* An upward arrow beside three lines of growing length. *)
+fun draw_sort_icon(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
+  val ax = iadd(x, 3)
+  val lx = iadd(x, 8)
+  val room = imax(4, isub(sz, 8))
+  val () = rend_rect(r, ax, iadd(y, 1), 1, isub(sz, 2), col)
+  val () = rend_rect(r, isub(ax, 1), iadd(y, 2), 3, 1, col)
+  val () = rend_rect(r, isub(ax, 2), iadd(y, 3), 5, 1, col)
+  val () = rend_rect(r, lx, iadd(y, 2), idiv(room, 3), 1, col)
+  val () = rend_rect(r, lx, iadd(y, idiv(sz, 2)), idiv(imul(room, 2), 3), 1, col)
+in
+  rend_rect(r, lx, isub(iadd(y, sz), 3), room, 1, col)
+end
+
+(* A thin tick, two strokes: down to the right, then up to the right (the menu mark). *)
+fun draw_tick_icon(r: !Rend, x: int, y: int, sz: int, col: uint): void = let
+  val short = imax(3, idiv(sz, 3))
+  val foot_x = iadd(x, short)
+  val foot_y = isub(iadd(y, sz), 3)
+  val () = diag_stroke_run(r, x, isub(foot_y, short), 0, short, col)
+in
+  pencil_stroke_run(r, foot_x, foot_y, 0, isub(sz, short), col)
+end
+
 fun draw_chevron_thin_r(r: !Rend, x: int, y: int, sz: int, col: uint): void =
   chevron_right_run(r, x, y, sz, col, 0, idiv(sz, 2))
 
@@ -333,6 +371,9 @@ implement ui_draw_icon(f, r, icon, x, y, sz, col) =
   else if ieq(icon, UI_ICON_EDIT) then draw_edit_icon(r, x, y, sz, col)
   else if ieq(icon, UI_ICON_EYE) then draw_eye_icon(r, x, y, sz, col)
   else if ieq(icon, UI_ICON_CHEVRON_RIGHT) then draw_chevron_thin_r(r, x, y, sz, col)
+  else if ieq(icon, UI_ICON_NEW_FOLDER) then draw_new_folder_icon(r, x, y, sz, col)
+  else if ieq(icon, UI_ICON_SORT) then draw_sort_icon(r, x, y, sz, col)
+  else if ieq(icon, UI_ICON_TICK) then draw_tick_icon(r, x, y, sz, col)
   else ()
 
 implement ui_divider(r, x, y, len, is_vert) =

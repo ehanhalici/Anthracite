@@ -92,13 +92,16 @@ fun key_tabs_step{n:nat}(pf: !Ingress | s: &App_record >> _, p: !Plat,f: !Font,r
   val ts: Tabs = resolve_search_enter(pf | s, ts0, qr, hit_go, key_press_shift(k))
   val idx = pane_of(s.focus, s.active, s.righti)
   val edit_idx = if is_on(s.split) andalso ieq(s.cursor_pane, 1) then s.righti else s.active
+  (* a closed tab is saved; an untitled one with text gets its file first *)
+  val () = if is_cmd(cmd, CMD_CLOSE_TAB) then app_name_untitled(pf | ts, idx, s.vault, false) else ()
   val ts_tab = apply_tab_cmd(pf | ts, cmd, idx, s.closed)
   var ts_inter: Tabs = apply_nav_history_cmd(pf | s, cmd, ts_tab)
   val () = handle_tab_nav_cmd(pf | s, cmd, ts_inter)
   val doc_cmd = if is_on(s.editor_focused) then cmd else CMD_NONE
   val (ts_source,source_cmd)=tabs_source_edit(f,ts_inter,edit_idx,doc_cmd,s.scratch)
   val (ts_ready,remaining)=tabs_visual_vertical(f,r,ts_source,edit_idx,source_cmd,s.scratch)
-  val ts2 = key_dispatch(pf | ts_ready, edit_idx, remaining, s.vault, s.clip, s.scratch, p, s.paste, key_press_ctrl(k), text)
+  val ts2 = key_dispatch(pf | ts_ready, edit_idx, remaining, s.vault, s.clip, s.scratch, p, s.paste, key_press_ctrl(k), text, s.run)
+  val () = if is_cmd(cmd, CMD_CLOSE_TAB) then trim_closed(s) else ()
   val ph = s.tabs
   val () = s.tabs := ts2
   val () = tabs_free(ph)
@@ -130,7 +133,15 @@ end
 fun on_key{n:nat}(pf: !Ingress | a: !App, p: !Plat, f: !Font,r: !Rend, k: !KeyPress, text: !BufN(n)): void =
   case+ a of
   | @APP(s) =>
-      if is_on(s.vault_select) then let
+      if merge_is_open(s) then let
+        val () = merge_key(pf | s, k)
+      in
+        fold@(a)
+      end else if is_on(s.settings_open) then let
+        val () = settings_key(pf | s, k)
+      in
+        fold@(a)
+      end else if is_on(s.vault_select) then let
         val () = handle_vault_select_key(pf | s, k, text)
       in
         fold@(a)

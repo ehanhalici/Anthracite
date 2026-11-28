@@ -4,7 +4,7 @@ fun tree_expander_hit(s: &App_record, source: int, x: int): bool =
   else (
     case+ meta_depth(s.tmeta, source) of
     | ~Some_vt(depth) => let
-        val expander_x = iadd(14, imul(depth, UI_TREE_INDENT_PIXELS))
+        val expander_x = iadd(14, imul(depth, s.run.tree_indent))
       in
         is_dir_mark(meta_dir(s.tmeta, source), DirYes)
           andalso ige(x, expander_x) andalso ilt(x, iadd(expander_x, 18))
@@ -12,17 +12,45 @@ fun tree_expander_hit(s: &App_record, source: int, x: int): bool =
     | ~None_vt() => false
   )
 
+(* left = tree rows still to compare (tn - i). *)
+fun find_tree_row_by_path_m {k:nat} .<k>. (
+  left: int(k), s: &App_record, target: !Buf, i: int
+): int =
+  if left = 0 then ~1
+  else let
+    var rp = buf_make(256)
+    val () = row_path(s.tree, s.tmeta, i, rp)
+    val eq = ieq(c_strcmp(buffer_c_string(rp), buffer_c_string(target)), 0)
+    val () = buf_free(rp)
+  in
+    if eq then i else find_tree_row_by_path_m(left - 1, s, target, iadd(i, 1))
+  end
+
+fun find_tree_row_by_path(s: &App_record, target: !Buf): int = let
+  val [rows:int] rows = airlock_int(s.tn)
+in
+  if rows >= 0 then find_tree_row_by_path_m(rows, s, target, 0)
+  else let
+    val () = println! ("event=reveal_in_tree status=rejected reason=negative_row_count")
+  in ~1 end
+end
+
+(* The tree listed again; the selected row follows its path (rows move when the list or the
+   order changes), so a new note still goes where the user last clicked. *)
 fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
   if is_on(s.treedirty) andalso is_side_files(s.side) then let
+    val had_sel = ige(s.sel, 0) andalso ilt(s.sel, s.tn)
+    var kept: Buf = buf_make(256)
+    val () = if had_sel then row_path(s.tree, s.tmeta, s.sel, kept) else buffer_preserve(kept)
     val () = if igt(s.tn, 0) then sync_open_dirs_from_tree(s) else ()
     val () = buffer_clear(s.tree)
     val () = buffer_clear(s.tmeta)
     val () = buffer_clear(s.topen)
     val () = s.tn := 0
-    val () = app_tree_scan(pf | s.vault, 0, s.tmeta, s.tree, s.tn)
+    val () = app_tree_scan(pf | s.vault, 0, s.tmeta, s.tree, s.tn, s.tree_sort)
     val () = tree_open_defaults(s.tree, s.tmeta, s.open_dirs, s.topen, s.tn)
-    val () = if ige(s.sel, s.tn) then s.sel := ~1 else ()
-    val () = s.treescroll := 0
+    val () = s.sel := (if had_sel then find_tree_row_by_path(s, kept) else ~1)
+    val () = buf_free(kept)
   in
     s.treedirty := Off
   end else ()
@@ -314,16 +342,21 @@ in
   | ~None_vt() => None_vt()
 end
 
-fun draw_search_header_row(f: !Font, r: !Rend, s: &App_record, row: int, y: int, hit: SearchRow): void = let
-  val off = hit.text_off
-  val length = hit.length
-  val match_cnt = hit.match_length
+(* The name a file header shows: its path inside the vault. *)
+fun search_header_label(s: &App_record, off: int, length: int, label: &Buf >> _): void = let
   val root = buf_len(s.vault)
   val relative = igt(length, root) andalso search_relative_prefix(root, s.hits, off, s.vault)
   val skip = if relative then iadd(root, 1) else 0
-  var label: Buf = buf_make(0)
+  val () = buffer_clear(label)
   val () = buffer_append_range(label, s.hits, iadd(off, skip), iadd(off, length))
-  val () = if ieq(length, 0) then buffer_append_string(label, "Adsız belge") else ()
+in
+  if ieq(length, 0) then buffer_append_string(label, "Adsız belge") else ()
+end
+
+fun draw_search_header_row(f: !Font, r: !Rend, s: &App_record, row: int, y: int, hit: SearchRow): void = let
+  val match_cnt = hit.match_length
+  var label: Buf = buf_make(0)
+  val () = search_header_label(s, hit.text_off, hit.length, label)
   var cbuf: Buf = buf_make(16)
   val () = buffer_append_integer(cbuf, match_cnt)
   val expanded = if ilt(row, buf_len(s.ixq)) then not(buf_byte_is(s.ixq, row, 1)) else true
@@ -442,6 +475,19 @@ fun search_status_text(state: int, hn: int, qlen: int, scope: int): string =
   else if ieq(scope, 1) then "Belge içi (Enter: sonraki)"
   else "Arama tamamlandı"
 
+(* A bar beside the results only when they do not all fit, as the file tree's. *)
+fun draw_search_scroll_bar(r: !Rend, s: &App_record, total: int, sidew: int, h: int): void = let
+  val g = s.search_layout
+  val hover = ige(s.hoverx, isub(sidew, UI_SCROLLBAR_HIT_WIDTH)) andalso ilt(s.hoverx, sidew)
+    andalso ige(s.hovery, g.resultsTop)
+  val dragged = is_drag_search_scroll(s.drag)
+in
+  if igt(g.rows, 0) andalso igt(total, g.rows) then
+    ui_scroll_bar(r, isub(sidew, 8), g.resultsTop, 8, isub(h, g.resultsTop), Vertical, total, g.rows,
+      s.hscroll, toggle_of(hover), toggle_of(dragged))
+  else ()
+end
+
 fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: int,h: int): void = let
   val g=search_geometry_ex(font_document_line_height(f,font_line_h(f)),s.tb_h,sidew,h)
   val ()=s.search_layout := g
@@ -458,21 +504,32 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: int,h: int): 
   val st = search_status_text(s.search_state, s.hn, qn, s.scope)
   val () = if igt(c_strlen(st), 0) then draw_s(f,r,SEARCH_LEFT_PIXELS,g.statusTop,st,col_muted()) else ()
   val [k:int] k = airlock_int(g.rows)
-in
   (* No room for a result row (rows at or below 0) is the empty range: nothing to draw. *)
-  if k > 0 then search_rows(k,f,r,s,0) else ()
+  val () = if k > 0 then search_rows(k,f,r,s,0) else ()
+in
+  draw_search_scroll_bar(r, s, total, sidew, h)
 end
 
 (* left = guides still to draw (depth - d). *)
 fun draw_inline_guides_m {n:nat} .<n>. (
-  left: int(n), r: !Rend, y: int, h: int, d: int
+  left: int(n), r: !Rend, y: int, h: int, d: int, indent: int
 ): void =
   if left = 0 then () else let
-    val gx = iadd(18, imul(d, UI_TREE_INDENT_PIXELS))
+    val gx = iadd(18, imul(d, indent))
     val () = rend_rect(r, gx, y, 1, h, col_tree_guide())
   in
-    draw_inline_guides_m(left - 1, r, y, h, iadd(d, 1))
+    draw_inline_guides_m(left - 1, r, y, h, iadd(d, 1), indent)
   end
+
+(* The name a tree row shows: the last part of its path, a note without ".md". *)
+fun tree_row_label(tree: !Buf, off: int, n: int, mark: DirMark, dst: &Buf >> _): void = let
+  var base = buf_make(DRAW_TREE_ROW_BASE_INITIAL_BYTES)
+  val () = buffer_append_range(base, tree, off, iadd(off, n))
+  val () = base_name(base, dst)
+  val () = if is_dir_mark(mark, DirNo) then strip_md_ext(dst) else ()
+in
+  buf_free(base)
+end
 
 fun draw_tree_row_at(f: !Font, r: !Rend, s: &App_record, source: int, viewrow: int, sidew: int, row: TreeRow): void = let
   val depth = row.depth
@@ -480,38 +537,34 @@ fun draw_tree_row_at(f: !Font, r: !Rend, s: &App_record, source: int, viewrow: i
   val off = row.text_off
   val n = row.text_len
   val is_sel = ieq(s.sel, source)
-  val row_h = tree_row_h(s.fontpx)
+  val row_h = tree_row_h(s)
   val row_y = iadd(tree_top_y_of(s), imul(viewrow, row_h))
 in
   if is_prompt_rename(s.prompt) andalso is_sel then let
     val () = rend_rrect(r, 6, iadd(row_y, 2), imax(1, isub(sidew, 12)), imax(1, isub(row_h, 4)), 6, col_accent_soft())
     val [dk:int] dk = airlock_int(depth)
-    val () = if dk > 0 then draw_inline_guides_m(dk, r, row_y, row_h, 0) else ()
-    val exp_x = iadd(14, imul(depth, UI_TREE_INDENT_PIXELS))
+    val () = if dk > 0 then draw_inline_guides_m(dk, r, row_y, row_h, 0, s.run.tree_indent) else ()
+    val exp_x = iadd(14, imul(depth, s.run.tree_indent))
     val () = if is_dir_mark(mark, DirYes) then
       ui_expander(f, r, exp_x, iadd(row_y, idiv(isub(row_h, 8), 2)), toggle_of(tree_row_is_open(s, source)), Off)
     else ()
-    val edit_x = iadd(22, imul(depth, UI_TREE_INDENT_PIXELS))
+    val edit_x = iadd(22, imul(depth, s.run.tree_indent))
     val edit_w = imax(48, isub(isub(sidew, 10), edit_x))
     val cur_n = buf_len(s.promptb)
   in
     ui_line_edit_draw(f, r, edit_x, iadd(row_y, 3), edit_w, imax(20, isub(row_h, 6)), s.promptb, cur_n, cur_n, On, "")
   end else let
-    var base = buf_make(DRAW_TREE_ROW_BASE_INITIAL_BYTES)
-    val () = buffer_append_range(base, s.tree, off, iadd(off, n))
-    val () = base_name(base, s.scratch)
-    val () = if is_dir_mark(mark, DirNo) then strip_md_ext(s.scratch) else ()
+    val () = tree_row_label(s.tree, off, n, mark, s.scratch)
     val icon = UI_ICON_NONE
     val is_hov = ige(s.hoverx, 6) andalso ilt(s.hoverx, isub(sidew, 6)) andalso ige(s.hovery, row_y) andalso ilt(s.hovery, iadd(row_y, row_h))
     val () = ui_cell(f, r, 6, row_y, isub(sidew, 12), row_h, depth,
       toggle_of(is_dir_mark(mark, DirYes)), toggle_of(tree_row_is_open(s, source)),
       icon, buffer_c_string(s.scratch), "", toggle_of(is_sel), toggle_of(is_hov))
     val flashing = ieq(source, s.tree_flash_row) andalso s.tree_flash_until_ns > 0L andalso s.now < s.tree_flash_until_ns
-    val () = if flashing then
+  in
+    if flashing then
       rend_rect(r, 6, iadd(row_y, 1), isub(sidew, 12), imax(1, isub(row_h, 2)), col_row_flash())
     else ()
-  in
-    buf_free(base)
   end
 end
 
@@ -537,9 +590,11 @@ fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int): 
   val top_y = tree_top_y_of(s)
   (* clamp: a window shorter than the tree top leaves no height for rows *)
   val visible_h = imax(0, isub(h, top_y))
-  val rows = imax(1, idiv(visible_h, tree_row_h(s.fontpx)))
+  val () = tree_clamp_scroll(s, h)
+  val rows = tree_page_rows(s, h)
   val total = tree_visible_count(s)
-  val [rk:int] rk = airlock_int(rows)
+  (* one more than the page: the row the window edge cuts is drawn, as it can be clicked *)
+  val [rk:int] rk = airlock_int(iadd(rows, 1))
   val () = if rk >= 0 then file_rows_with_fuel(rk, f, r, s, 0, sidew)
     else println! ("event=draw_sidebar_files status=rejected reason=negative_row_count")
   val shover = ige(s.hoverx, isub(sidew, UI_SCROLLBAR_HIT_WIDTH)) andalso ilt(s.hoverx, sidew) andalso ige(s.hovery, top_y)
@@ -547,202 +602,6 @@ fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int): 
 in
   if igt(total, rows) then ui_scroll_bar(r, isub(sidew, 8), top_y, 8, visible_h,
     Vertical, total, rows, s.treescroll, toggle_of(shover), toggle_of(sdrag)) else ()
-end
-
-fun draw_config_vault_section(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout): void = let
-  val cw = imax(40, isub(s.sidew, 24))
-  val () = ui_draw_fitted_text(f, r, 12, lay.vault_lbl_y, cw, lay.lh, 0, 0, Off, "Kasa Konumu", col_muted())
-  val vn = buf_len(s.vault)
-  val () =
-    if igt(vn, 0) then ui_draw_fitted_buf(f, r, 12, lay.vault_path_y, cw, lay.lh, 0, 0, Off, s.vault, col_text())
-    else ui_draw_fitted_text(f, r, 12, lay.vault_path_y, cw, lay.lh, 0, 0, Off, "(Seçilmedi)", col_text())
-  val body_y = doc_top_y_of(s)
-  val hov = ige(s.hoverx, 12) andalso ilt(s.hoverx, iadd(12, lay.vault_btn_w))
-    andalso ige(s.hovery, body_y) andalso ige(s.hovery, lay.vault_btn_y) andalso ilt(s.hovery, iadd(lay.vault_btn_y, lay.btn_h))
-in
-  ui_button(f, r, 12, lay.vault_btn_y, lay.vault_btn_w, lay.btn_h, "Kasayı Değiştir", toggle_of(hov), On)
-end
-
-macdef UI_CFG_SLIDER_X = 12
-macdef UI_CFG_SLIDER_TRACK_H = 6
-macdef UI_CFG_SLIDER_HIT_PAD = 8
-macdef UI_CFG_SLIDER_HIT_H = 24
-macdef UI_CFG_SLIDER_KNOB_W = 14
-macdef UI_CFG_SLIDER_KNOB_H = 14
-
-fun slider_track_w(sidew: int): int = imax(80, isub(sidew, 24))
-
-fun slider_px_from_x(x: int, sidew: int): int = let
-  val tw = slider_track_w(sidew)
-  (* clamp: a press or drag left of the slider track (or past its end) sets the minimum (or maximum) *)
-  val rel = imax(0, imin(tw, isub(x, UI_CFG_SLIDER_X)))
-  val span = isub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
-in
-  iadd(UI_FONT_PX_MIN, idiv(iadd(imul(rel, span), idiv(tw, 2)), tw))
-end
-
-fun slider_hit(x: int, y: int, sidew: int, sy: int): bool = let
-  val tw = slider_track_w(sidew)
-  val top = isub(sy, UI_CFG_SLIDER_HIT_PAD)
-in
-  ige(x, UI_CFG_SLIDER_X) andalso ile(x, iadd(UI_CFG_SLIDER_X, tw))
-    andalso ige(y, top) andalso ilt(y, iadd(top, UI_CFG_SLIDER_HIT_H))
-end
-
-fun draw_slider_header(f: !Font, r: !Rend, sidew: int, y: int, lh: int, title: string, px: int): void = let
-  var b = buf_make(16)
-  val () = buffer_append_integer(b, px)
-  val () = buffer_append_string(b, " px")
-  val n = buf_len(b)
-  val bw = iadd(font_width_buf(f, r, b, n), 14)
-  val bx = imax(UI_CFG_SLIDER_X, isub(sidew, iadd(bw, 12)))
-  (* clamp: in a narrow sidebar the badge leaves no width for the title *)
-  val lw = imax(0, isub(bx, iadd(UI_CFG_SLIDER_X, 6)))
-  val () = ui_draw_fitted_text(f, r, UI_CFG_SLIDER_X, y, lw, lh, 0, 0, Off, title, col_text())
-  val () = ui_badge(f, r, bx, isub(y, 2), buffer_c_string(b), col_bar(), col_accent_hi())
-in
-  buf_free(b)
-end
-
-fun draw_px_slider_track(r: !Rend, sx: int, sy: int, tw: int, px: int, active: Toggle): void = let
-  val clamped = imax(UI_FONT_PX_MIN, imin(UI_FONT_PX_MAX, px))
-  val span = isub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
-  val fill_w = idiv(imul(isub(clamped, UI_FONT_PX_MIN), tw), span)
-  val knob_x = imax(sx, imin(isub(iadd(sx, tw), UI_CFG_SLIDER_KNOB_W), isub(iadd(sx, fill_w), idiv(UI_CFG_SLIDER_KNOB_W, 2))))
-  val knob_y = isub(sy, 4)
-  val () = rend_rrect_ex(r, sx, sy, tw, UI_CFG_SLIDER_TRACK_H, 3, 3, 3, 3, col_bar(), col_bar(), 1, col_line(), 1)
-  val () = if igt(fill_w, 0) then rend_rrect(r, sx, sy, fill_w, UI_CFG_SLIDER_TRACK_H, 3, col_accent()) else ()
-  val kc = if is_on(active) then col_white() else col_heading()
-in
-  rend_rrect_ex(r, knob_x, knob_y, UI_CFG_SLIDER_KNOB_W, UI_CFG_SLIDER_KNOB_H, 7, 7, 7, 7, kc, kc, 1, col_accent_hi(), 1)
-end
-
-fun draw_config_font_sliders(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout): void = let
-  val tw = slider_track_w(s.sidew)
-  val () = draw_slider_header(f, r, s.sidew, lay.ed_lbl_y, lay.lh, "Editör Yazı Boyutu", s.fontpx)
-  val () = draw_px_slider_track(r, UI_CFG_SLIDER_X, lay.ed_sldr_y, tw, s.fontpx, toggle_of(is_drag_editor_font_slider(s.drag)))
-  val () = draw_slider_header(f, r, s.sidew, lay.doc_lbl_y, lay.lh, "Dosya İçeriği Boyutu", s.doc_fontpx)
-in
-  draw_px_slider_track(r, UI_CFG_SLIDER_X, lay.doc_sldr_y, tw, s.doc_fontpx, toggle_of(is_drag_doc_font_slider(s.drag)))
-end
-
-(* A row the table does not hold leaves both buffers empty. *)
-fun font_row_fill(s: &App_record, fi: int, pbuf: &Buf >> _, nbuf: &Buf >> _): void =
-  case+ path_meta_row(s.fmeta, fi) of
-  | ~Some_vt(row) => let
-      val () = buffer_append_range(pbuf, s.fpaths, row.path_off, iadd(row.path_off, row.path_len))
-    in buffer_append_range(nbuf, s.fnames, row.name_off, iadd(row.name_off, row.name_len)) end
-  | ~None_vt() => ()
-
-fun draw_config_font_row(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout, fi: int, body_y: int, h: int): void = let
-  val fy = iadd(lay.font_list_y, imul(fi, lay.frow_h))
-in
-  if ile(iadd(fy, lay.frow_h), body_y) orelse ige(fy, h) then ()
-  else let
-    var pbuf = buf_make(DRAW_CONFIG_FONT_ROW_PBUF_INITIAL_BYTES)
-    var nbuf = buf_make(DRAW_CONFIG_FONT_ROW_NBUF_INITIAL_BYTES)
-    val () = font_row_fill(s, fi, pbuf, nbuf)
-    val is_sel = ieq(c_strcmp(buffer_c_string(pbuf), buffer_c_string(s.font_path)), 0)
-    val f_icon = if is_sel then UI_ICON_CHECK else UI_ICON_NONE
-    val rw = imax(40, isub(s.sidew, 20))
-    val is_hov = ige(s.hoverx, 10) andalso ilt(s.hoverx, isub(s.sidew, 10))
-      andalso ige(s.hovery, body_y) andalso ilt(s.hovery, h)
-      andalso ige(s.hovery, fy) andalso ilt(s.hovery, iadd(fy, lay.frow_h))
-    val () = ui_cell(f, r, 10, fy, rw, lay.frow_h, 0, Off, Off, f_icon, buffer_c_string(nbuf), "", toggle_of(is_sel), toggle_of(is_hov))
-    val () = buf_free(pbuf)
-  in
-    buf_free(nbuf)
-  end
-end
-
-(* left = font rows still to draw (fcnt - fi). *)
-fun font_rows_with_fuel {n:nat} .<n>. (left: int(n), f: !Font, r: !Rend, s: &App_record, lay: CfgLayout, fi: int, body_y: int, h: int): void =
-  if left = 0 then () else let
-    val () = draw_config_font_row(f, r, s, lay, fi, body_y, h)
-  in
-    font_rows_with_fuel(left - 1, f, r, s, lay, iadd(fi, 1), body_y, h)
-  end
-
-fun draw_keymap_line(f: !Font, r: !Rend, sidew: int, y: int, kb_rh: int, line: !Buf): int = let
-  val n = buf_len(line)
-  val bw = imax(40, isub(sidew, 24))
-  val bh = imax(16, isub(kb_rh, 2))
-in
-  if igt(n, 0) then (
-    rend_rrect(r, 12, y, bw, bh, 5, col_bar());
-    ui_draw_fitted_buf(f, r, 12, y, bw, bh, 8, 8, Off, line, col_muted());
-    1
-  ) else 0
-end
-
-(* left = entries still to visit (total - idx). *)
-fun draw_keymap_rows_m {n:nat} .<n>. (
-  left: int(n), f: !Font, r: !Rend, s: &App_record,
-  idx: int, y: int, step_y: int, shown: int
-): void =
-  if left = 0 then ()
-  else if ige(shown, UI_KEYMAP_MAX_SHOW) then ()
-  else let
-    var line = buf_make(64)
-    val () = keymap_format_entry(s.keymap, idx, line)
-    val drew = draw_keymap_line(f, r, s.sidew, y, step_y, line)
-    val () = buf_free(line)
-  in
-    draw_keymap_rows_m(left - 1, f, r, s, iadd(idx, 1),
-      if igt(drew, 0) then iadd(y, step_y) else y,
-      step_y, iadd(shown, drew))
-  end
-
-fun draw_sidebar_keybindings(f: !Font, r: !Rend, s: &App_record, lay: CfgLayout): void = let
-  val body_y = doc_top_y_of(s)
-  (* clamp: in a narrow sidebar the button leaves no width for the title *)
-  val lw = imax(0, isub(lay.kb_btn_x, 18))
-  val () = ui_draw_fitted_text(f, r, 12, lay.kb_y, lw, lay.btn_h, 0, 0, Off, "Klavye Kısayolları", col_heading())
-  val hov = ige(s.hoverx, lay.kb_btn_x) andalso ilt(s.hoverx, iadd(lay.kb_btn_x, lay.kb_btn_w))
-    andalso ige(s.hovery, body_y) andalso ige(s.hovery, lay.kb_y) andalso ilt(s.hovery, iadd(lay.kb_y, lay.btn_h))
-  val () = ui_button(f, r, lay.kb_btn_x, lay.kb_y, lay.kb_btn_w, lay.btn_h, "Yenile", toggle_of(hov), Off)
-  val total = keymap_count(s.keymap)
-  val [tk:int] tk = airlock_int(total)
-  val kb_rh = imax(24, iadd(lay.lh, 6))
-in
-  (* A keymap with no bindings is the empty range. *)
-  if tk > 0 then draw_keymap_rows_m(tk, f, r, s, 0, lay.kb_rows_y, kb_rh, 0) else ()
-end
-
-fun sidebar_config_content_h(s: &App_record, lh: int): int = let
-  val lay0 = config_layout_step(0, imax(18, lh), s.sidew, s.fcnt)
-  val shown = imin(keymap_count(s.keymap), UI_KEYMAP_MAX_SHOW)
-  val kb_rh = imax(24, iadd(lay0.lh, 6))
-in
-  iadd(12, iadd(lay0.kb_rows_y, iadd(imul(shown, kb_rh), 16)))
-end
-
-fun sidebar_config_max_scroll(s: &App_record, h: int): int = let
-  val body_h = imax(1, isub(h, doc_top_y_of(s)))
-  val ch = sidebar_config_content_h(s, imax(18, s.fontpx))
-in
-  (* clamp: settings shorter than the window have no scroll range *)
-  imax(0, isub(ch, body_h))
-end
-
-fun draw_sidebar_config(f: !Font, r: !Rend, s: &App_record, h: int): void = let
-  val body_y = doc_top_y_of(s)
-  val body_h = imax(1, isub(h, body_y))
-  val lay = config_layout(f, s)
-  val () = rend_clip_push(r, 0, body_y, imax(1, isub(s.sidew, 1)), body_h)
-  val () = draw_config_vault_section(f, r, s, lay)
-  val () = draw_config_font_sliders(f, r, s, lay)
-  val () = ui_draw_fitted_text(f, r, UI_CFG_SLIDER_X, lay.eng_title_y, imax(40, isub(s.sidew, 24)), lay.lh, 0, 0, Off, ui_text_engine_title(f), col_muted())
-  val [fk:int] fk = airlock_int(s.fcnt)
-  (* No fonts is the empty range. *)
-  val () = if fk > 0 then font_rows_with_fuel(fk, f, r, s, lay, 0, body_y, h) else ()
-  val () = draw_sidebar_keybindings(f, r, s, lay)
-  val () = rend_clip_pop(r)
-  val ch = sidebar_config_content_h(s, font_line_h(f))
-in
-  if igt(ch, body_h) then
-    ui_scroll_bar(r, isub(s.sidew, 8), body_y, 7, body_h, Vertical, ch, body_h, s.settings_scroll, Off, Off)
-  else ()
 end
 
 fun draw_side_frame(r: !Rend, s: &App_record, h: int): void = let

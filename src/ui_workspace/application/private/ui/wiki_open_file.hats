@@ -224,8 +224,34 @@ in
   ts2
 end
 
-fun apply_key(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratch: &Buf >> _, p: !Plat, paste: &Toggle >> _): Tabs =
-  if is_cmd(cmd, CMD_SAVE) then app_tabs_ensure_paths(pf | ts, vault)
+(* Ctrl+S writes every changed note at once; untitled tabs with text, and the one being
+   edited, are named first. *)
+fun apply_key_save(pf: !Ingress | ts: Tabs, idx: int, vault: !Buf): Tabs = let
+  val () = app_name_all_untitled(pf | ts, vault)
+  val () = app_name_untitled(pf | ts, idx, vault, true)
+in app_tabs_ensure_paths(pf | ts, vault) end
+
+fun is_page_cmd(cmd: Cmd): bool =
+  is_cmd(cmd, CMD_PAGE_UP) orelse is_cmd(cmd, CMD_PAGE_DOWN) orelse is_cmd(cmd, CMD_SELECT_PAGE_UP)
+    orelse is_cmd(cmd, CMD_SELECT_PAGE_DOWN)
+
+fun put_spaces{k:nat} .<k>. (left: int(k), b: &Buf >> _): void =
+  if left = 0 then () else let val () = buf_push(b, 32) in put_spaces(left - 1, b) end
+
+(* Tab inserts as many spaces as the settings choose. *)
+fun apply_key_indent(pf: !Ingress | ts: Tabs, idx: int, run: RunPrefs): Tabs = let
+  var spaces: Buf = buf_make(8)
+  val () = put_spaces(run.indent, spaces)
+  val n = buf_len(spaces)
+  val ts2 = tabs_ins_buf(ts, idx, spaces, n)
+  val () = buf_free(spaces)
+  val () = app_tabs_sync(pf | ts2, idx)
+in ts2 end
+
+fun apply_key(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratch: &Buf >> _, p: !Plat, paste: &Toggle >> _, run: RunPrefs): Tabs =
+  if is_cmd(cmd, CMD_SAVE) then apply_key_save(pf | ts, idx, vault)
+  else if is_cmd(cmd, CMD_INDENT) then apply_key_indent(pf | ts, idx, run)
+  else if is_page_cmd(cmd) then tabs_page(ts, idx, cmd, run.page_lines)
   else if is_cmd(cmd, CMD_COPY) then apply_key_copy(ts, idx, clip, p)
   else if is_cmd(cmd, CMD_CUT) then apply_key_cut(pf | ts, idx, clip, p)
   else if is_cmd(cmd, CMD_PASTE) then apply_key_paste(ts, paste, p)
@@ -235,7 +261,7 @@ fun apply_key(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &B
   else ts
 
 (* Text input inserts the typed bytes (ingress filtered them), unless ctrl is held. *)
-fun key_dispatch{n:nat}(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratch: &Buf >> _, p: !Plat, paste: &Toggle >> _, ctrl: bool, text: !BufN(n)): Tabs =
+fun key_dispatch{n:nat}(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd, vault: !Buf, clip: &Buf >> _, scratch: &Buf >> _, p: !Plat, paste: &Toggle >> _, ctrl: bool, text: !BufN(n), run: RunPrefs): Tabs =
   if is_cmd(cmd, CMD_TEXT_INPUT) then
     if ctrl then ts
     else if igt(bufn_len(text), 0) then let
@@ -244,7 +270,7 @@ fun key_dispatch{n:nat}(pf: !Ingress | ts: Tabs, idx: int, cmd: Cmd, vault: !Buf
     in
       ts2
     end else ts
-  else apply_key(pf | ts, idx, cmd, vault, clip, scratch, p, paste)
+  else apply_key(pf | ts, idx, cmd, vault, clip, scratch, p, paste, run)
 
 fun row_if(tree: !Buf, meta: &Buf >> _, sel: int, cur: &Buf >> _, go: Toggle): void =
   if is_on(go) then row_path(tree, meta, sel, cur) else buffer_preserve(cur)

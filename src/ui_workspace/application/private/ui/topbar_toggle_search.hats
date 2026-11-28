@@ -7,15 +7,6 @@ in
   save_app_session(pf | s)
 end
 
-fun topbar_toggle_config(pf: !Ingress | s: &App_record >> _): void = let
-  val () = s.side := (if is_side_config(s.side) then SideNone else SideConfig)
-  val () = s.settings_open := Off
-  val () = s.settings_scroll := 0
-  val () = s.qfocus := Off
-in
-  save_app_session(pf | s)
-end
-
 fun handle_topbar_action(pf: !Ingress | s: &App_record >> _, w: int, x: int): void = let
   val bw = s.btnw
   val x1 = topbar_btn_x(0)
@@ -27,54 +18,8 @@ in
   if ige(x, bx) andalso ilt(x, iadd(bx, s.modew)) then topbar_toggle_view(pf | s)
   else if ige(x, x1) andalso ilt(x, iadd(x1, bw)) then topbar_toggle_files(pf | s)
   else if ige(x, x2) andalso ilt(x, iadd(x2, bw)) then topbar_toggle_search(pf | s)
-  else if ige(x, x3) andalso ilt(x, iadd(x3, bw)) then topbar_toggle_config(pf | s)
+  else if ige(x, x3) andalso ilt(x, iadd(x3, bw)) then settings_open_window(s)
   else ()
-end
-
-fun config_select_font(pf: !Ingress | s: &App_record >> _, f: !Font, sel_fi: int): void =
-  if ige(sel_fi, 0) andalso ilt(sel_fi, s.fcnt) then (
-    case+ path_meta_row(s.fmeta, sel_fi) of
-    | ~Some_vt(row) => let
-        val poff = row.path_off
-        val plen = row.path_len
-        val () = buffer_clear(s.font_path)
-        val () = buffer_append_range(s.font_path, s.fpaths, poff, iadd(poff, plen))
-        val () = font_load_report(pf | f, buffer_c_string(s.font_path))
-        val () = font_set_px(f, s.fontpx)
-        val () = s.font_idx := 1
-        val () = s.btnw := 0
-        val () = save_app_session(pf | s)
-      in
-        ()
-      end
-    | ~None_vt() => ()
-  ) else ()
-
-fun config_click_dispatch(pf: !Ingress | 
-  s: &App_record >> _, f: !Font, lay: CfgLayout, x: int, y: int, on_kasa: bool, on_fonts: bool, on_kb: bool
-): void =
-  if on_kasa then (config_list_vaults(pf | s.vpaths, s.vnames, s.vmeta, s.vcnt); s.vault_select := On)
-  else if slider_hit(x, y, s.sidew, lay.ed_sldr_y) then (
-    s.drag := DragEditorFontSlider; s.fontpx := slider_px_from_x(x, s.sidew); s.btnw := 0
-  ) else if slider_hit(x, y, s.sidew, lay.doc_sldr_y) then (
-    s.drag := DragDocFontSlider; s.doc_fontpx := slider_px_from_x(x, s.sidew)
-  ) else if on_fonts then config_select_font(pf | s, f, idiv(isub(y, lay.font_list_y), lay.frow_h))
-  else if on_kb then config_load_keybindings(pf | s.keymap)
-  else ()
-
-fun handle_sidebar_config_action(pf: !Ingress | s: &App_record >> _, f: !Font, x: int, y: int): void = let
-  val () = s.editor_focused := Off
-  val () = font_set_px(f, s.fontpx)
-  val lay = config_layout(f, s)
-  val on_kasa = ige(x, 12) andalso ilt(x, iadd(12, lay.vault_btn_w))
-    andalso ige(y, lay.vault_btn_y) andalso ilt(y, iadd(lay.vault_btn_y, lay.btn_h))
-  val on_fonts = ige(x, 10) andalso ilt(x, isub(s.sidew, 10))
-    andalso ige(y, lay.font_list_y) andalso ilt(y, iadd(lay.font_list_y, imul(s.fcnt, lay.frow_h)))
-  val on_kb = ige(x, lay.kb_btn_x) andalso ilt(x, iadd(lay.kb_btn_x, lay.kb_btn_w))
-    andalso ige(y, lay.kb_y) andalso ilt(y, iadd(lay.kb_y, lay.btn_h))
-in
-  if ilt(y, doc_top_y_of(s)) then ()
-  else config_click_dispatch(pf | s, f, lay, x, y, on_kasa, on_fonts, on_kb)
 end
 
 fun editor_wiki_focus_act(s: &App_record >> _, cur_len: int, target_act: int): void = let
@@ -160,7 +105,6 @@ fun begin_embedded_selection(s: &App_record >> _,f: !Font,r: !Rend,tabs: !Tabs,i
     val selected=tabs_embed_select(f,r,tabs,index,hit.x,rel_y,ox,width,font_line_h(f),s.vault,s.cache,s.scratch,false)
   in () end else ()
 
-#define UI_DOUBLE_CLICK_NS 500000000L
 
 fun reset_click_track(s: &App_record >> _): void = let
   val () = s.last_click_ns := 0L
@@ -194,7 +138,7 @@ fun apply_editor_double_click(s: &App_record >> _, ts: Tabs, idx: int, x: int, y
   else let
     val now = s.now
     val cur_pos = tabs_caret(ts, idx)
-    val is_dbl = s.last_click_ns > 0L andalso now - s.last_click_ns <= UI_DOUBLE_CLICK_NS
+    val is_dbl = s.last_click_ns > 0L andalso now - s.last_click_ns <= ms_ns(s.run.double_click_ms)
       andalso ieq(idx, s.last_click_tab) andalso ile(iabs(isub(x, s.last_click_x)), 8) andalso ile(iabs(isub(y, s.last_click_y)), 8)
   in
     if is_dbl then select_double_click_word(s, ts, idx, cur_pos)

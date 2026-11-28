@@ -55,6 +55,11 @@ fun x_open_im(dpy: ptr, win: ulint, im: &ptr >> _, ic: &ptr >> _): void = "mac#a
 fun x_close_im(im: ptr, ic: ptr): void = "mac#anth_close_im"
 fun x_fd(dpy: ptr): int = "mac#anth_x_fd"
 fun x_poll(fd: int, ms: int): int = "mac#anth_poll"
+(* The event loop sleeps on the X connection and on the file change notifications at once:
+   both are put in one epoll set, whose own descriptor is then polled. The record passed to
+   epoll_ctl is built in ATS (platform.dats). *)
+fun os_epoll_create(flags: int): int = "mac#epoll_create1"
+fun os_epoll_ctl(epfd: int, how: int, fd: int, record: ptr): int = "mac#epoll_ctl"
 fun x_next(dpy: ptr, ic: ptr, wm: ulint, ev: &event? >> event): void = "mac#anth_next"
 
 fun ev_x(ev: &event): int = "mac#anth_ev_x"

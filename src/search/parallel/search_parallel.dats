@@ -279,9 +279,13 @@ fun sticky_worker(chunk: int): int = let val count=workers_count()
   val home=imod(chunk,imax(1,count))
 in if igt(count,0) andalso workers_has_room(home) andalso ilt(workers_queued(home),SEARCH_JOBS_PER_WORKER)
   then home else workers_pick(SEARCH_JOBS_PER_WORKER) end
+(* As many jobs are already running as the settings allow the search: the next one waits. *)
+fun at_limit(): bool = let val limit=search_worker_limit()
+in igt(limit,0) andalso ige(search_inflight(),limit) end
 (* false when a planned chunk range is not a catalog range: the run is cut short. *)
 fun dispatch{n,nf:nat} .<n>. (left: int(n),files: !IxFilesOf(nf),paths: !Buf,query: !Buf,map: !Buf): bool =
-  if left = 0 then true else if ige(search_dispatched(),search_chunks()) then true else let
+  if left = 0 then true else if ige(search_dispatched(),search_chunks()) then true
+  else if at_limit() then true else let
     val worker=sticky_worker(search_dispatched())
   in if ilt(worker,0) then true else let
       val chunk=search_dispatched()

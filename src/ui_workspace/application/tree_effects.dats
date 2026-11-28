@@ -11,7 +11,7 @@ staload "ui_workspace/application/tree_effects.sats"
 
 (* Every listing the walk asks for adds a row first (its directory's), so a listing beyond
    MAX_TREE_ITEMS + 1 cannot be asked; the fuel only bounds the loop for the checker. *)
-macdef TREE_SCAN_FUEL = 402
+macdef TREE_SCAN_FUEL = 4002
 
 fun scan_run{f:nat} .<f>. (pf: !Ingress | fuel: int(f), step: TreeScan, meta: &Buf >> _, text: &Buf >> _, n: &int >> _): void =
   case+ step of
@@ -23,17 +23,27 @@ fun scan_run{f:nat} .<f>. (pf: !Ingress | fuel: int(f), step: TreeScan, meta: &B
     in () end
     else scan_run(pf | fuel - 1, tree_scan_resume(w, ingress_answer(pf | need), meta, text, n), meta, text, n)
 
-implement app_tree_scan(pf | path, depth, meta, text, n) =
-  scan_run(pf | TREE_SCAN_FUEL, tree_scan_start(path, depth, n), meta, text, n)
+implement app_tree_scan(pf | path, depth, meta, text, n, sort) =
+  scan_run(pf | TREE_SCAN_FUEL, tree_scan_start(path, depth, n, sort), meta, text, n)
 
 fun op_run(pf: !Ingress | t: TreeOp): bool =
   case+ t of
   | ~TreeOpNone() => false
   | ~TreeOpAsk(need, path, event) => tree_op_done(path, event, ingress_answer(pf | need))
 
-implement app_do_create(pf | dir, name, isdir) = let
-  val done = op_run(pf | tree_create_op(dir, name, isdir))
-in if done then () else () end
+implement app_do_create(pf | dir, name, isdir, out_path) = let
+  val () = buffer_clear(out_path)
+in
+  case+ tree_create_op(dir, name, isdir) of
+  | ~TreeOpNone() => false
+  | ~TreeOpAsk(need, path, event) => let
+      val () = buffer_append_all(out_path, path)
+      val taken = tree_create_taken(path, ingress_answer(pf | NeedStat(need_path_of(path))))
+    in
+      if taken then let val () = need_free(need) val () = buf_free(path) in true end
+      else tree_op_done(path, event, ingress_answer(pf | need))
+    end
+end
 
 implement app_do_rename_resolved(pf | old, name, out_new) =
   case+ tree_rename_plan(old, name, out_new) of

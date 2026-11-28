@@ -50,6 +50,7 @@ fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
   val () = s.side := (if side_open then SideFiles else SideNone)
   val () = s.sidew := sidew
   val () = (s.treedirty := On; s.search_catalog_ready := false)
+  val () = s.treescroll := 0
   val () = buffer_clear(s.promptb)
   val () = s.vault_select := Off
   val () = reset_index_state(s)
@@ -58,11 +59,13 @@ end
 
 fun switch_to_vault(pf: !Ingress | s: &App_record >> _, target: string): void = let
   val () = log_info("APP", "switch_to_vault", target)
+  val () = app_save_everything(pf | s.tabs, s.vault)
   val () = vault_switch_begin(pf | s, target)
   val old_t = s.tabs
   val () = s.tabs := TNil()
   val r = switch_vault_tabs(pf | old_t, target, s.tab_pane, s.open_dirs)
   val () = vault_switch_finish(s, r)
+  val () = ingress_watch_tree(pf | s.watch, s.vault)
   val () = tab_hist_free(s.tab_hists)
   val () = s.tab_hists := tab_hist_sync(THNil(), s.tabs)
 in
@@ -246,10 +249,11 @@ in @{
   scroll_drag_pane= 0, scroll_drag_grab_y= 0, pan_start_y= 0, pan_start_scroll= 0,
   tree_drag_pending= Off, last_w= 1100, last_h= 720,
   last_click_ns= 0L, last_click_x= ~1, last_click_y= ~1, last_click_pos= ~1, last_click_tab= ~1,
-  settings_open= Off, settings_tab= SetVault, settings_scroll= 0,
+  settings_open= Off, settings_tab= SetGeneral, settings_scroll= 0, settings_drag_px= 18,
   menu_var= MenuVarEditText, menu_sub= SubNone,
   menu_sub_x= 0, menu_sub_y= 0, menu_sub_w= 200,
-  menu_tree_idx= ~1, paste_plain= Off, notice= buf_make(0)
+  menu_tree_idx= ~1, paste_plain= Off, tree_sort= SortNameAsc, run= run_prefs_default(), tip_key= ~1, tip_deadline_ns= 0L, watch= WatcherOf(~1, buf_make(1), buf_make(1), 0), merge= MergeClosed(),
+  notice= buf_make(0)
 } end
 
 fun app_fsm_step(s: &App_record >> _, act: EditorAction): void = let
@@ -272,14 +276,27 @@ implement app_open(pf | vault) = let
     open_init_session(pf | vb, toggle_of(ieq(f_vsel, 1)), fnames, fpaths, fmeta, fcnt, tab_pane, open_dirs)
   var km = keymap_empty()
   val () = config_load_keybindings(pf | km)
+  (* The file tree's order and the settings window's choices, from the preferences of
+     every vault. *)
+  val @(sort, run) = config_load_choices(pf | true)
   val r = app_record_make(
     vb, tabs, fpaths, fnames, fmeta, fcnt, vpaths, vnames, vmeta, vcnt,
     tab_pane, open_dirs, fpath, fpx, dfpx, vmode, sp, act_idx, right_idx,
     side_open, sidew, f_vsel, km,
     (* ANTHRACITE_TAB_CACHE=0 keeps no closed document: read once, here. *)
-    closed_docs_make(ingress_env_switch(pf | "ANTHRACITE_TAB_CACHE", true, "tab_cache_on")),
+    closed_docs_make(ingress_env_switch(pf | "ANTHRACITE_TAB_CACHE", opt_on(run, OptTabCache), "tab_cache_on")),
     ingress_now(pf | )
   )
+  var app = APP(r)
+  val () = case+ app of
+    | @APP(s) => let
+        val () = s.tree_sort := sort
+        val () = s.run := run
+        val old = s.watch
+        val () = s.watch := ingress_watch_open(pf | )
+        val () = ingress_watch_close(old)
+        val () = ingress_watch_tree(pf | s.watch, s.vault)
+      in fold@(app) end
 in
-  APP(r)
+  app
 end

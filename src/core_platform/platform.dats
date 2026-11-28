@@ -9,6 +9,7 @@ staload "os/fs.sats"
 staload "core_platform/platform.sats"
 staload "core_platform/x11_events.sats"
 staload "airlock.sats"
+staload "mem.sats"
 #include "foundation/checked_ix.hats"
 
 implement event_of(n) =
@@ -227,6 +228,37 @@ implement plat_wait(p, ms) =
         else if x_pending(r.dpy) > 0 then 1 else checked_or_neg1("plat_wait", x_poll(r.fd, ms)))
     in
       fold@(p); n
+    end
+
+(* An epoll set of the X connection and fd; its descriptor is then the one polled. The
+   record's events word is EPOLLIN (1); its data is not used (the set is only polled), and
+   16 zeroed bytes cover struct epoll_event on every ABI. *)
+macdef EPOLL_CLOSE_ON_EXEC = 524288
+macdef EPOLL_ADD = 1
+macdef EPOLL_RECORD_BYTES = 16
+
+fun epoll_add(set: int, fd: int): bool = let
+  var record: Buf = buf_make(EPOLL_RECORD_BYTES)
+  val () = buf_push(record, 1)
+  val () = buf_extend(record, EPOLL_RECORD_BYTES - 1)
+  val ok = os_epoll_ctl(set, EPOLL_ADD, fd, buf_ptr(record)) = 0
+  val () = buf_free(record)
+in ok end
+
+fun epoll_of(x_fd: int, fd: int): int = let
+  val set = os_epoll_create(EPOLL_CLOSE_ON_EXEC)
+in
+  if set < 0 then x_fd
+  else if epoll_add(set, x_fd) andalso epoll_add(set, fd) then set
+  else x_fd
+end
+
+implement plat_also_wake(p, fd) =
+  case+ p of
+  | @PLAT(r) => let
+      val () = if fd >= 0 then r.fd := epoll_of(r.fd, fd) else ()
+    in
+      fold@(p)
     end
 
 implement plat_ensure_im(p) =

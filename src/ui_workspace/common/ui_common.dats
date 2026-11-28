@@ -18,3 +18,4 @@ staload "ui_workspace/common/ui_common.sats"
 (* Private implementation groups share this owner and its linear representation. *)
 #include "ui_workspace/common/private/ui_common/buffer_preserve.hats"
 #include "ui_workspace/common/private/ui_common/has_esc_byte.hats"
+#include "ui_workspace/common/private/ui_common/options.hats"

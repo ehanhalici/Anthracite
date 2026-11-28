@@ -7,6 +7,7 @@
 staload "mem.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
+staload "ui_workspace/common/ui_common.sats"
 staload "config/conf.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
@@ -33,7 +34,15 @@ fun config_save_session(
 
 (* config.json over s; false (s unchanged) when there is no config.json. *)
 fun config_load_prefs(pf: !Ingress | s: &Session >> Session): bool
-fun config_save_prefs(pf: !Ingress | font_p: string, font_px: int, doc_font_px: int, sidew: int): void
+fun config_save_prefs(
+  pf: !Ingress | font_p: string, font_px: int, doc_font_px: int, sidew: int, sort: TreeSort, run: RunPrefs
+): void
+(* The file tree's order from config.json (SortNameAsc without one). *)
+fun config_load_tree_sort(pf: !Ingress | ): TreeSort
+(* The file tree's order and the settings window's choices from config.json, read once;
+   the defaults without one. log: whether rejected fields are logged (the application
+   logs them; the earlier read that configures the workers does not). *)
+fun config_load_choices(pf: !Ingress | log: bool): @(TreeSort, RunPrefs)
 
 (* keybindings.json: km becomes the defaults with the file's changes; a missing file is
    written with the default bindings. *)

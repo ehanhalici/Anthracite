@@ -60,8 +60,10 @@ in
 end
 
 fun close_clicked_tab_step(pf: !Ingress | s: &App_record >> _, ts0: Tabs, ti: int, close: Toggle): Tabs = let
+  val () = if is_on(close) then app_name_untitled(pf | ts0, ti, s.vault, false) else ()
   val ts2 = tab_keep_one(ingress_clock(pf | ), drop_if(pf | ts0, ti, close, s.closed), close)
   val () = if is_on(close) then down_menu_close(pf | s, ts2, ti) else ()
+  val () = if is_on(close) then trim_closed(s) else ()
 in
   ts2
 end
@@ -72,6 +74,13 @@ fun down_select_tree_row(s: &App_record >> _, row: int, valid_row: Toggle): void
   val () = s.tree_drag_pending := valid_row
   val () = s.dragi := (if is_on(valid_row) then row else ~1)
 in
+end
+
+fun down_select_nothing(s: &App_record >> _): void = let
+  val () = s.drag := DragNone
+  val () = s.tree_drag_pending := Off
+in
+  s.dragi := ~1
 end
 
 fun tree_open_existing(pf: !Ingress | s: &App_record >> _, ts: Tabs, existing: int): Tabs = let
@@ -223,8 +232,11 @@ fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: int, 
 fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: int, y: int): Tabs = let
   val () = s.editor_focused := Off
   val scope = search_scope_hit(s.search_layout, x, y)
+  val on_bar = search_overflows(s) andalso ige(y, s.search_layout.resultsTop)
+    andalso ige(x, isub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
 in
-  if ige(scope, 0) then let
+  if on_bar then (begin_search_scroll_drag(s, y); ts)
+  else if ige(scope, 0) then let
     val () = s.qfocus := On
     val () = if ine(s.scope, scope) then (s.scope := scope; run_query_refresh(pf | s)) else ()
   in
@@ -239,21 +251,14 @@ in
   end
 end
 
-fun handle_config_click(pf: !Ingress | s: &App_record >> _, f: !Font, ts: Tabs, x: int, y: int): Tabs = let
-  val () = s.editor_focused := Off
-  val () = handle_sidebar_config_action(pf | s, f, x, y)
-in
-  ts
-end
-
 fun handle_files_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, is_ctrl: bool, x: int, y: int): Tabs = let
   val top_y = tree_top_y_of(s)
-  val track_h = imax(1, isub(s.last_h, top_y))
-  val vis_rows = imax(1, idiv(track_h, tree_row_h(s.fontpx)))
-  val need_sb = igt(tree_visible_count(s), vis_rows)
+  val need_sb = tree_overflows(s, s.last_h)
   val on_sb = need_sb andalso ige(y, top_y) andalso ige(x, isub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
 in
-  if on_sb then (s.editor_focused := Off; begin_tree_scroll_drag(s, y, s.last_h); ts)
+  (* The header (its buttons: explorer_header_down) leaves the selected row alone. *)
+  if ilt(y, top_y) then (s.editor_focused := Off; down_select_nothing(s); ts)
+  else if on_sb then (s.editor_focused := Off; begin_tree_scroll_drag(s, y, s.last_h); ts)
   else handle_tree_click(pf | s, ts, is_ctrl, x, y)
 end
 
@@ -264,8 +269,7 @@ fun handle_down_sidebar_click(pf: !Ingress |
       (case+ s.side of
        | SideNone() => ts
        | SideFiles() => (if is_btn(hit.button, BtnLeft) then handle_files_click(pf | s, ts, is_ctrl, hit.x, hit.y) else ts)
-       | SideSearch() => (if is_btn(hit.button,BtnLeft) then handle_search_click(pf | s,ts,hit.x,hit.y) else ts)
-       | SideConfig() => (if is_btn(hit.button, BtnLeft) then handle_config_click(pf | s, f, ts, hit.x, hit.y) else ts))
+       | SideSearch() => (if is_btn(hit.button,BtnLeft) then handle_search_click(pf | s,ts,hit.x,hit.y) else ts))
   | DownMenu() => ts | DownResize() => ts
   | DownTopbar() => ts | DownEditor() => ts
 

@@ -91,6 +91,19 @@ datavtype DirRead =
 fun dir_list_free{n:nat}(xs: DirList(n)): void
 fun dir_read_free(r: DirRead): void
 
+(* A directory listing whose entries carry a time (seconds, nanoseconds), for a reader that
+   orders them: none (both 0), the last modification, or the creation time (the one a note's
+   saves carry over, else the birth time). A file system without birth times gives the
+   modification time instead (logged). *)
+datatype StampKind = StampNone | StampModified | StampCreated
+datavtype StampedList(int) =
+  | StampedNil(0) of ()
+  | {n:nat} StampedCons(n+1) of (Buf, FileKind, lint, int, StampedList(n))
+datavtype StampedRead =
+  | {n:nat} StampedListed of (StampedList(n))
+  | StampedMissing of ()
+fun stamped_list_free{n:nat}(xs: StampedList(n)): void
+
 (* File identity as the system reports it (os/file_stamp.sats): an equal stamp is the same
    unchanged file. The same record as the raw face's, by structure. *)
 typedef FileStamp = @{seconds=lint,nanoseconds=int,length=lint,device=ullint,inode=ullint}
@@ -117,6 +130,8 @@ fun image_signature(head: !Buf): bool
    itself, after which its unsaved copy is removed. Note writes are logged by the door as
    DOC save_ok / save_failed, as the core's save did. *)
 datatype WriteTo = WriteFile | WriteNoteShadow | WriteNotePhysical
+  (* the base of a note's unsaved edits, kept beside its unsaved copy *)
+  | WriteNoteBase
 
 (* The other output effects on the file system; each answers whether it took effect. *)
 datavtype FsOp =
@@ -147,6 +162,8 @@ stadef nk_pause = 10
 stadef nk_resolve = 11
 stadef nk_media = 12
 stadef nk_srcfile = 13
+stadef nk_stamped = 14
+stadef nk_base = 15
 
 (* Every path in a request is an owned, terminated Buf (need_path / need_path_of). *)
 datavtype Need(int) =
@@ -162,6 +179,9 @@ datavtype Need(int) =
   (* path, sniff: read the first bytes for an image signature too. *)
   | NeedNoteState(nk_state) of (Buf, bool)
   | NeedDir(nk_dir) of (Buf)
+  | NeedStampedDir(nk_stamped) of (Buf, StampKind)
+  (* the base kept for a note's unsaved edits, absent when there is none *)
+  | NeedNoteBase(nk_base) of (Buf)
   (* where, path, bytes: the whole length of bytes is written. *)
   | NeedWrite(nk_write) of (WriteTo, Buf, Buf)
   | NeedOp(nk_op) of (FsOp)
@@ -185,6 +205,8 @@ datavtype Answer(int) =
   | AnswerSourceStamp(nk_source) of (SourceStamp, Buf)
   | AnswerNoteState(nk_state) of (NoteState)
   | AnswerDir(nk_dir) of (DirRead, Buf)
+  | AnswerStampedDir(nk_stamped) of (StampedRead)
+  | AnswerNoteBase(nk_base) of (FileRead)
   | AnswerWrite(nk_write) of (bool)
   | AnswerOp(nk_op) of (bool)
   | AnswerPause(nk_pause) of ()
@@ -201,6 +223,8 @@ fun answer_stamp(a: Answer(nk_stamp)): Option_vt(FileStamp)
 fun answer_source_stamp(a: Answer(nk_source)): SourceStamp
 fun answer_note_state(a: Answer(nk_state)): NoteState
 fun answer_dir(a: Answer(nk_dir)): DirRead
+fun answer_stamped_dir(a: Answer(nk_stamped)): StampedRead
+fun answer_note_base(a: Answer(nk_base)): FileRead
 fun answer_written(a: Answer(nk_write)): bool
 fun answer_done(a: Answer(nk_op)): bool
 fun answer_paused(a: Answer(nk_pause)): void

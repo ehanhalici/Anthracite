@@ -18,6 +18,11 @@ fun fs_open_read(path: string): int = "mac#anth_open_read"
 fun fs_read(fd: int, buf: ptr, n: int): int = "mac#anth_read"
 fun fs_atomic_write(path: string, buf: ptr, n: int): int = "mac#anth_atomic_write"
 fun fs_close(fd: int): void = "mac#anth_close"
+(* The Linux file change notifications (inotify), the system calls as they are: the
+   descriptor is read with fs_read, the records are decoded in ATS (src/ingress/watch.dats). *)
+fun os_inotify_init(flags: int): int = "mac#inotify_init1"
+fun os_inotify_add_watch(fd: int, path: string, mask: uint): int = "mac#inotify_add_watch"
+fun os_inotify_rm_watch(fd: int, wd: int): int = "mac#inotify_rm_watch"
 fun os_pause_microseconds(us: int): int = "mac#usleep"
 fun fs_size(path: string): int = "mac#anth_size"
 fun fs_mtime(path: string): int = "mac#anth_mtime"
@@ -26,6 +31,12 @@ typedef FileStamp = @{exists=bool,seconds=lint,nanoseconds=int,length=lint,devic
 fun fs_stat_stamp_raw(path: string,seconds: &lint >> _,nanoseconds: &int >> _,length: &lint >> _,
   device: &ullint >> _,inode: &ullint >> _): int = "mac#anth_stat_stamp"
 fun fs_file_stamp(path: string): FileStamp
+(* The creation time of path: 1 when the file system records one. *)
+fun fs_birth_raw(path: string, seconds: &lint >> _, nanoseconds: &int >> _): int = "mac#anth_stat_birth"
+(* The creation time kept in the file's extended attribute: 1 read, 0 not there, ~1 not a
+   time record. Set returns 0 when it is kept. *)
+fun fs_birth_attr_get(path: string, seconds: &lint >> _, nanoseconds: &int >> _): [r:int | ~1 <= r; r <= 1] int(r) = "mac#anth_birth_attr_get"
+fun fs_birth_attr_set(path: string, seconds: lint, nanoseconds: int): int = "mac#anth_birth_attr_set"
 fun fs_file_stamp_equal(a: FileStamp,b: FileStamp): bool
 fun fs_isdir(path: string): int = "mac#anth_isdir"
 fun fs_exists(path: string): int = "mac#anth_exists"

@@ -2,7 +2,28 @@ fun iand(a: int, n: int): int = anth_iand(a, n)
 
 
 typedef SearchDocumentStamp = @{document=ptr,generation=int}
-datatype SettingsTab = SetVault | SetAppearance | SetShortcuts
+(* The settings window's categories, in the order of its left column. *)
+datatype SettingsTab =
+  | SetGeneral | SetAppearance | SetEditor | SetSaving | SetPerformance | SetAdvanced | SetShortcuts
+(* The merge window: the note's path, the merge, its scroll, each chunk's place (words, see
+   merge_dialog.hats), the width they were laid out for (~1 to lay out again) and the
+   height of them all. *)
+datavtype MergeSlot =
+  | MergeClosed of ()
+  | MergeShown of (Buf, Merge, int, Buf, int, int)
+
+fun merge_slot_open(slot: !MergeSlot): bool =
+  case+ slot of
+  | MergeClosed() => false
+  | MergeShown(_, _, _, _, _, _) => true
+
+fun merge_slot_free(slot: MergeSlot): void =
+  case+ slot of
+  | ~MergeClosed() => ()
+  | ~MergeShown(path, m, _, rows, _, _) => let
+      val () = buf_free(path)
+      val () = merge_free(m)
+    in buf_free(rows) end
 vtypedef App_record = @{
   vault= Buf, tabs= Tabs, cache= Cache, closed= ClosedDocs,
   active= int, righti= int, split= Toggle, focus= Toggle, side= Sidebar, fontpx= int, doc_fontpx= int,
@@ -38,15 +59,26 @@ vtypedef App_record = @{
   last_click_ns= lint, last_click_x= int, last_click_y= int,
   last_click_pos= int, last_click_tab= int,
   settings_open= Toggle, settings_tab= SettingsTab, settings_scroll= int,
+  (* the editor font size when its slider's drag began (settings_font_px) *)
+  settings_drag_px= int,
   menu_var= MenuVariant, menu_sub= SubmenuL1,
   menu_sub_x= int, menu_sub_y= int, menu_sub_w= int,
   menu_tree_idx= int, paste_plain= Toggle,
+  tree_sort= TreeSort,
+  (* the settings window's choices (config.json) *)
+  run= RunPrefs,
+  (* the cut name under the pointer (name_tip.hats) *)
+  tip_key= int, tip_deadline_ns= lint,
+  (* other programs' changes, and the merge they ask for *)
+  watch= Watcher, merge= MergeSlot,
   notice= Buf (* one line shown until the next key or click: a refused note (note_open.hats) *)
 }
 datavtype App_ = APP of App_record
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume App = App_
 extern fun search_job_clear(s: &App_record >> _): void
+
+fun merge_is_open(s: &App_record): bool = merge_slot_open(s.merge)
 
 datatype DownZone = DownMenu | DownResize | DownTopbar | DownSidebar | DownEditor
 
@@ -202,7 +234,7 @@ fun sync_open_dirs_from_tree(s: &App_record >> _): void =
   else ()
 
 fun save_app_prefs(pf: !Ingress | s: &App_record): void =
-  config_save_prefs(pf | buffer_c_string(s.font_path), s.fontpx, s.doc_fontpx, s.sidew)
+  config_save_prefs(pf | buffer_c_string(s.font_path), s.fontpx, s.doc_fontpx, s.sidew, s.tree_sort, s.run)
 
 fun save_app_session(pf: !Ingress | s: &App_record >> _): void = let
   val () = save_app_prefs(pf | s)
@@ -308,7 +340,7 @@ fun load_vault_tabs(pf: !Ingress | target: string, tab_pane: &Buf >> Buf, open_d
   var s = config_load_session(pf | target)
   val has_prefs = config_load_prefs(pf | s)
   val @(tabs, fp, px, dpx, vm, sp, so, sw, act, ri) = restore_session(pf | s, tab_pane, open_dirs)
-  val () = if not(has_prefs) andalso igt(buf_len(fp), 0) then config_save_prefs(pf | buffer_c_string(fp), px, dpx, sw) else ()
+  val () = if not(has_prefs) andalso igt(buf_len(fp), 0) then config_save_prefs(pf | buffer_c_string(fp), px, dpx, sw, SortNameAsc, run_prefs_default()) else ()
 in @(tabs, fp, px, dpx, vm, sp, so, sw, act, ri) end
 
 (* Before a vault is chosen (the vault picker): one empty tab and config.json. *)
@@ -324,54 +356,14 @@ fun doc_top_y_of(s: &App_record): int =
 fun tree_top_y_of(s: &App_record): int =
   iadd(doc_top_y_of(s), 8)
 
-fun tree_row_h(fontpx: int): int =
-  imax(UI_TREE_ROW_HEIGHT, iadd(fontpx, 14))
+fun tree_row_h(s: &App_record): int =
+  imax(s.run.tree_row, iadd(s.fontpx, 14))
+
+(* The store of closed tabs holds no more than the settings allow. *)
+fun trim_closed(s: &App_record >> _): void = let
+  val count: int = s.run.closed_max
+  val bytes: int = imul(s.run.closed_mb, 1048576)
+in closed_docs_trim(s.closed, count, bytes) end
 
 fun topbar_tabs_x0(s: &App_record): int =
   if not(is_side_none(s.side)) then imax(124, s.sidew) else 124
-
-fun side_divider_hovered(s: &App_record): bool =
-  not(is_side_none(s.side)) andalso ige(s.hovery, s.tb_h)
-    andalso ige(s.hoverx, isub(s.sidew, idiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
-    andalso ilt(s.hoverx, iadd(s.sidew, idiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
-
-typedef CfgLayout = @{
-  lh= int, btn_h= int, frow_h= int,
-  vault_lbl_y= int, vault_path_y= int, vault_btn_y= int, vault_btn_w= int,
-  ed_lbl_y= int, ed_sldr_y= int,
-  doc_lbl_y= int, doc_sldr_y= int,
-  eng_title_y= int, font_list_y= int,
-  kb_y= int, kb_rows_y= int, kb_btn_x= int, kb_btn_w= int
-}
-
-fun config_layout_tail(
-  top_y: int, lh: int, btn_h: int, frow_h: int, vb_y: int, vb_w: int, kb_w: int, sidew: int, fcnt: int
-): CfgLayout = let
-  val ed_ly = iadd(vb_y, iadd(btn_h, 16))
-  val ed_sy = iadd(ed_ly, iadd(lh, 12))
-  val doc_ly = iadd(ed_sy, 24)
-  val doc_sy = iadd(doc_ly, iadd(lh, 12))
-  val eng_y = iadd(doc_sy, 26)
-  val fl_y = iadd(eng_y, iadd(lh, 6))
-  val kb_y = iadd(fl_y, iadd(imul(fcnt, frow_h), 14))
-in @{
-  lh= lh, btn_h= btn_h, frow_h= frow_h,
-  vault_lbl_y= top_y, vault_path_y= iadd(top_y, iadd(lh, 4)), vault_btn_y= vb_y, vault_btn_w= vb_w,
-  ed_lbl_y= ed_ly, ed_sldr_y= ed_sy, doc_lbl_y= doc_ly, doc_sldr_y= doc_sy,
-  eng_title_y= eng_y, font_list_y= fl_y, kb_y= kb_y, kb_rows_y= iadd(kb_y, iadd(btn_h, 8)),
-  kb_btn_x= imax(12, isub(sidew, iadd(kb_w, 12))), kb_btn_w= kb_w
-} end
-
-fun config_layout_step(top_y: int, lh: int, sidew: int, fcnt: int): CfgLayout = let
-  val btn_h = imax(28, iadd(lh, 8))
-  val frow_h = imax(28, iadd(lh, 6))
-  val vb_y = iadd(iadd(top_y, iadd(lh, 4)), iadd(lh, 8))
-  val max_bw = imax(80, isub(sidew, 24))
-  val vb_w = max_bw
-  val kb_w = imin(max_bw, 92)
-in
-  config_layout_tail(top_y, lh, btn_h, frow_h, vb_y, vb_w, kb_w, sidew, fcnt)
-end
-
-fun config_layout(f: !Font, s: &App_record): CfgLayout =
-  config_layout_step(isub(iadd(doc_top_y_of(s), 12), s.settings_scroll), imax(18, font_line_h(f)), s.sidew, s.fcnt)

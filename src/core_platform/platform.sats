@@ -17,6 +17,9 @@ fun plat_stop(p: !Plat): void
 fun plat_pending(p: !Plat): [n:nat] int(n)
 (* Events ready (>= 0), or ~1 when the poll failed (the caller logs it). *)
 fun plat_wait(p: !Plat, ms: int): [r:int | r >= ~1] int(r)
+(* From now on plat_wait also wakes when fd has something to read (the file change
+   notifications). *)
+fun plat_also_wake(p: !Plat, fd: int): void
 (* The raw event reads (plat_next, plat_reply, plat_read) are in core_platform/x11_events.sats,
    a raw face: only src/ingress decodes events (tools/lint/ats_modules.py M005). *)
 fun plat_ensure_im(p: !Plat): void

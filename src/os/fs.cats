@@ -17,6 +17,10 @@
 #include <sys/stat.h>
 #include <sys/file.h>
 #include <dirent.h>
+#include <sys/syscall.h>
+#include <sys/xattr.h>
+#include <sys/inotify.h>
+#include <linux/stat.h>
 
 static inline int anth_open_read(const char *p) { return open(p, O_RDONLY); }
 static inline int anth_read(int fd, void *b, int n) {
@@ -83,6 +87,31 @@ static inline int anth_stat_stamp(const char *path, long *seconds, int *nanoseco
   *device = (unsigned long long)value.st_dev;
   *inode = (unsigned long long)value.st_ino;
   return 1;
+}
+/* Birth time through the statx system call; 0 when the path or the file system has none. */
+static inline int anth_stat_birth(const char *path, long *seconds, int *nanoseconds) {
+  struct statx value;
+  if (syscall(SYS_statx, AT_FDCWD, path, 0, STATX_BTIME, &value) != 0) return 0;
+  if (!(value.stx_mask & STATX_BTIME)) return 0;
+  *seconds = (long)value.stx_btime.tv_sec;
+  *nanoseconds = (int)value.stx_btime.tv_nsec;
+  return 1;
+}
+/* The extended attribute that keeps a file's creation time across a save that replaces it:
+   1 read, 0 not there (or unsupported), -1 there with another size. */
+#define ANTH_BIRTH_ATTR "user.anthracite.created"
+static inline int anth_birth_attr_get(const char *path, long *seconds, int *nanoseconds) {
+  long record[2];
+  ssize_t n = getxattr(path, ANTH_BIRTH_ATTR, record, sizeof record);
+  if (n < 0) return errno == ERANGE ? -1 : 0;
+  if (n != (ssize_t)sizeof record || record[1] < 0 || record[1] > 999999999) return -1;
+  *seconds = record[0];
+  *nanoseconds = (int)record[1];
+  return 1;
+}
+static inline int anth_birth_attr_set(const char *path, long seconds, int nanoseconds) {
+  long record[2] = { seconds, (long)nanoseconds };
+  return setxattr(path, ANTH_BIRTH_ATTR, record, sizeof record, 0);
 }
 static inline int anth_isdir(const char *p) {
   struct stat st;

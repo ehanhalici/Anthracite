@@ -27,6 +27,44 @@ fun handle_down_context_menu_open(s: &App_record >> _, f: !Font, r: !Rend, hit: 
     | DownTopbar() => ()
     | DownEditor() => open_general_context(s, f, r, hit)
 
+fun begin_explorer_prompt(s: &App_record >> _, kind: PromptKind): void = let
+  val () = s.qfocus := Off
+  val () = s.editor_focused := Off
+in
+  begin_prompt(s, kind)
+end
+
+fun open_sort_menu(s: &App_record >> _, f: !Font, r: !Rend): void = let
+  val () = font_set_px(f, s.fontpx)
+  val mw = imin(imax(40, isub(s.last_w, 8)), menu_var_measure_width(f, r, MenuVarSort))
+  var mx = explorer_button_x(s, 2)
+  var my = isub(doc_top_y_of(s), 2)
+  val () = menu_clamp_root(MenuVarSort, mx, my, mw, s.last_w, s.last_h)
+  val () = (s.menux := mx; s.menuy := my; s.menuw := mw)
+  val () = s.menu := MenuFileTree
+  val () = s.menu_var := MenuVarSort
+  val () = s.menu_sub := SubNone
+  val () = s.menu_tree_idx := ~1
+in
+  app_fsm_step(s, ActOpenMenu(MenuFileTree))
+end
+
+fun explorer_button_down(s: &App_record >> _, f: !Font, r: !Rend, button: ExplorerButton): void =
+  case+ button of
+  | ExplorerNone() => ()
+  | ExplorerNewNote() => begin_explorer_prompt(s, PromptNewFile)
+  | ExplorerNewDir() => begin_explorer_prompt(s, PromptNewFolder)
+  | ExplorerSort() => open_sort_menu(s, f, r)
+
+(* A left press on one of the file explorer's header buttons. *)
+fun explorer_header_down(s: &App_record >> _, f: !Font, r: !Rend, hit: DownHit): void =
+  if not(is_btn(hit.button, BtnLeft)) then ()
+  else case+ hit.zone of
+    | DownSidebar() => let
+        val button = explorer_button_at(s, hit.x, hit.y)
+      in explorer_button_down(s, f, r, button) end
+    | DownMenu() => () | DownResize() => () | DownTopbar() => () | DownEditor() => ()
+
 fun transform_down_tabs(pf: !Ingress | 
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend,
   w: int, hit: DownHit, ts0: Tabs, idx: int
@@ -38,6 +76,7 @@ fun transform_down_tabs(pf: !Ingress |
   val () = handle_down_tab_bar_selection(pf | s, ts0, f, r, hit, tx0, mode_bx, w, ti, close)
   val ts1 = close_clicked_tab_step(pf | s, ts0, ti, toggle_of(close))
   val ts2 = handle_down_sidebar_click(pf | s, f, ts1, hit.mods.ctrl, hit)
+  val () = explorer_header_down(s, f, r, hit)
   val ts3 = handle_editor_click(pf | s, f, r, ts2, w, hit, idx, Off, Off)
   val () = handle_down_context_menu_open(s, f, r, hit)
 in
@@ -57,10 +96,7 @@ in
 end
 
 fun side_split_hit(s: &App_record, button: Btn, x: int, y: int): bool =
-  not(is_side_none(s.side)) andalso is_btn(button, BtnLeft)
-    andalso ige(y, s.tb_h)
-    andalso ige(x, isub(s.sidew, idiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
-    andalso ilt(x, iadd(s.sidew, idiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
+  is_btn(button, BtnLeft) andalso side_grab_hit(s, x, y)
 
 fun begin_side_split(s: &App_record >> _, x: int, y: int): void = let
   val () = s.drag := DragSplit
@@ -146,6 +182,7 @@ in
   if click_on_rename_row(s, hit.x, hit.y) andalso is_btn(hit.button, BtnLeft) then ()
   else let
     val () = if is_prompt_rename(s.prompt) then prompt_reset(s) else ()
+    val () = name_tip_dismiss(s)
     val () = s.downx := hit.x
     val () = s.downy := hit.y
   in
@@ -156,7 +193,17 @@ end
 fun on_down(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, b: Pointer, w: int, h: int): void =
   case+ a of
   | @APP(s) =>
-      if is_on(s.vault_select) then let
+      if merge_is_open(s) then let
+        val () = if is_btn(b.btn, BtnLeft) then merge_press(pf | s, f, r, b.x, b.y, w, h) else ()
+      in
+        fold@(a)
+      end else if is_on(s.settings_open) then let
+        val () = s.last_w := w
+        val () = s.last_h := h
+        val () = if is_btn(b.btn, BtnLeft) then settings_press(pf | s, f, r, b.x, b.y, w, h) else ()
+      in
+        fold@(a)
+      end else if is_on(s.vault_select) then let
         val () = handle_vault_select_click(pf | s, f, r, b.x, b.y, w, h)
       in
         fold@(a)

@@ -148,8 +148,20 @@ fun ui_cell_icon(f: !Font, r: !Rend, x_cur: &int >> _, y: int, h: int, icon: int
   in
   end else ()
 
+(* Room kept at a cell's right edge: its value and a gap, or the plain margin. *)
+fun ui_cell_reserve(has_value: bool, value_w: int): int =
+  if has_value then iadd(value_w, 14) else 6
+
+implement ui_cell_label_room(w, depth, value_w) = let
+  val lead = iadd(iadd(8, imul(depth, UI_TREE_INDENT_PIXELS)), 16)
+  val room = airlock_int(isub(w, iadd(lead, ui_cell_reserve(igt(value_w, 0), value_w))))
+in
+  (* a cell narrower than its indent and value leaves no label room *)
+  if room >= 0 then room else 0
+end
+
 fun ui_cell_label(f: !Font, r: !Rend, x: int, w: int, y: int, h: int, x_cur: int, lcol: uint, label: string, vlen: int, vw: int): void = let
-  val res_r = if igt(vlen, 0) then iadd(vw, 14) else 6
+  val res_r = ui_cell_reserve(igt(vlen, 0), vw)
   (* clamp: a cell narrower than its indent, icon and value leaves no label room; the box is empty *)
   val box_w = imax(0, isub(iadd(x, w), iadd(x_cur, res_r)))
 in

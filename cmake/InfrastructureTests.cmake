@@ -159,7 +159,7 @@ add_test(NAME ingress_contracts COMMAND "${CMAKE_COMMAND}"
 anthracite_contract_test(workspace_contracts tests/workspace/workspace_contracts.dats)
 target_link_libraries(workspace_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
-foreach(mode image config document keymap history)
+foreach(mode image config document keymap history merge)
   add_test(NAME workspace_${mode}_contracts COMMAND "${CMAKE_COMMAND}"
     "-DEXECUTABLE=$<TARGET_FILE:workspace_contracts>" "-DMODE=${mode}"
     "-DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}" -P "${CMAKE_SOURCE_DIR}/tests/workspace/run_isolated.cmake")

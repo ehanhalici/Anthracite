@@ -1,0 +1,568 @@
+(* ---- The settings window --------------------------------------------------------
+
+   Opened from the top bar over the application (blurred behind it): the categories in the
+   left column, the chosen one's settings on the right, scrolled when they do not fit.
+   The window is 2.25 times as wide as it is tall (taller only when the left column would
+   not fit) and its text has the editor's font size, made smaller only when the window is
+   too small for it. While the editor font slider is dragged the window keeps the size it
+   had, so the slider does not move under the pointer. Every category
+   is a list of items; drawing, pressing and measuring walk the same list, so they agree on
+   where each one is. Changes apply and are saved at once (config.json); the ones read at
+   startup say so. Escape or "X" closes. *)
+
+macdef SETTINGS_MARGIN = 28
+(* width : height = SETTINGS_RATIO_W : SETTINGS_RATIO_H *)
+macdef SETTINGS_RATIO_W = 9
+macdef SETTINGS_RATIO_H = 4
+macdef SETTINGS_MAX_H = 1020
+macdef SETTINGS_PAD = 24
+#define SETTINGS_TABS 7
+macdef SETTINGS_SCROLL_STEP = 72
+macdef SETTINGS_BAR_W = 21
+macdef SETTINGS_WRAP_FUEL = 64
+macdef SETTINGS_SLIDER_TRACK_H = 9
+macdef SETTINGS_SLIDER_HIT_PAD = 12
+macdef SETTINGS_SLIDER_HIT_H = 36
+macdef SETTINGS_SLIDER_KNOB = 21
+macdef SETTINGS_SLIDER_MAX_W = 630
+(* The sidebar width a stepper press adds or takes. *)
+macdef SETTINGS_SIDEW_STEP = 20
+(* The text is at most the window's width / FIT_COLS and the room's height / FIT_ROWS, so
+   that a control's label and buttons and the left column's rows fit. *)
+macdef SETTINGS_FIT_COLS = 36
+macdef SETTINGS_FIT_ROWS = 15
+
+typedef SettingsGeo = @{
+  mx=int, my=int, dw=int, dh=int, lh=int, btn_h=int, row_h=int, nav_w=int,
+  cx=int, cy=int, cw=int, ch=int, close_x=int, close_y=int,
+  value_w=int, switch_w=int, button_w=int
+}
+
+fun settings_room(size: int, least: int): int = imax(least, isub(size, imul(SETTINGS_MARGIN, 2)))
+
+(* The window's text size in a (w, h) application window. *)
+fun settings_font_px(s: &App_record, w: int, h: int): int = let
+  val chosen = (if is_drag_editor_font_slider(s.drag) then s.settings_drag_px else s.fontpx): int
+  val room_h = settings_room(h, 160)
+  val width = imin(settings_room(w, 360),
+    idiv(imul(imin(SETTINGS_MAX_H, room_h), SETTINGS_RATIO_W), SETTINGS_RATIO_H))
+  val by_w = idiv(isub(width, 48), SETTINGS_FIT_COLS)
+  val by_h = idiv(isub(room_h, 34), SETTINGS_FIT_ROWS)
+in imin(chosen, imax(UI_FONT_PX_MIN, imin(by_w, by_h))) end
+
+fun settings_tab_label(i: int): string =
+  if ieq(i, 1) then "Görünüm" else if ieq(i, 2) then "Editör" else if ieq(i, 3) then "Kaydetme"
+  else if ieq(i, 4) then "Performans" else if ieq(i, 5) then "Gelişmiş"
+  else if ieq(i, 6) then "Kısayollar" else "Genel"
+
+fun settings_widest_tab{k:nat | k <= SETTINGS_TABS} .<SETTINGS_TABS - k>. (
+  f: !Font, r: !Rend, i: int(k), widest: int
+): int =
+  if i >= SETTINGS_TABS then widest
+  else let
+    val label = settings_tab_label(i)
+    val w = font_width(f, r, c_str_ptr(label), c_strlen(label))
+  in settings_widest_tab(f, r, i + 1, imax(widest, w)) end
+
+(* The largest window of the ratio that fits (w, h) with the margins, SETTINGS_MAX_H tall
+   at most; where that is too low for the left column it grows taller. The font must be
+   set to settings_font_px. *)
+fun settings_geo(f: !Font, r: !Rend, w: int, h: int): SettingsGeo = let
+  val lh = imax(14, font_line_h(f))
+  val btn_h = iadd(lh, idiv(lh, 2))
+  val row_h = btn_h
+  val room_w = settings_room(w, 360)
+  val room_h = settings_room(h, 160)
+  val head_h = iadd(btn_h, SETTINGS_PAD)
+  val tall = imin(SETTINGS_MAX_H, imin(room_h, idiv(imul(room_w, SETTINGS_RATIO_H), SETTINGS_RATIO_W)))
+  val column = iadd(head_h, iadd(imul(row_h, SETTINGS_TABS), 20))
+  val dh = imax(tall, imin(room_h, column))
+  val dw = imin(room_w, idiv(imul(dh, SETTINGS_RATIO_W), SETTINGS_RATIO_H))
+  val mx = idiv(isub(w, dw), 2)
+  val my = idiv(isub(h, dh), 2)
+  val labels = iadd(settings_widest_tab(f, r, 0, 0), imul(lh, 3))
+  val nav_w = imin(idiv(imul(dw, 2), 5), imax(idiv(dw, 6), labels))
+  val cy = iadd(my, head_h)
+in @{
+  mx=mx, my=my, dw=dw, dh=dh, lh=lh, btn_h=btn_h, row_h=row_h, nav_w=nav_w,
+  cx=iadd(mx, iadd(nav_w, SETTINGS_PAD)), cy=cy,
+  cw=isub(dw, iadd(nav_w, imul(SETTINGS_PAD, 2))),
+  ch=imax(lh, isub(iadd(my, dh), iadd(cy, 10))),
+  close_x=isub(iadd(mx, dw), iadd(btn_h, 12)), close_y=iadd(my, 10),
+  value_w=imul(lh, 5), switch_w=imul(lh, 5), button_w=imul(lh, 12)
+} end
+
+fun settings_hover(x: int, y: int, bx: int, by: int, bw: int, bh: int): bool =
+  ige(x, bx) andalso ilt(x, iadd(bx, bw)) andalso ige(y, by) andalso ilt(y, iadd(by, bh))
+
+(* ---- The categories and their items --------------------------------------------- *)
+
+fun settings_tab_at(i: int): SettingsTab =
+  if ieq(i, 1) then SetAppearance else if ieq(i, 2) then SetEditor else if ieq(i, 3) then SetSaving
+  else if ieq(i, 4) then SetPerformance else if ieq(i, 5) then SetAdvanced
+  else if ieq(i, 6) then SetShortcuts else SetGeneral
+
+fun settings_tab_code(t: SettingsTab): int =
+  case+ t of
+  | SetGeneral() => 0 | SetAppearance() => 1 | SetEditor() => 2 | SetSaving() => 3
+  | SetPerformance() => 4 | SetAdvanced() => 5 | SetShortcuts() => 6
+
+datatype ItemKind =
+  | ItemHeading | ItemNote | ItemVaultPath | ItemVaultButton | ItemSortRow
+  | ItemReadMode | ItemSplit | ItemSidebar | ItemSidebarWidth
+  | ItemEditorSize | ItemDocSize | ItemFontRow
+  | ItemChoice
+  | ItemKeysButton | ItemKeyRow
+
+(* n: the sort code, font or binding of a row; opt: the choice of an ItemChoice; text: a
+   heading, a note or the hint under a control. *)
+typedef SetItem = @{kind=ItemKind, n=int, opt=Opt, text=string}
+
+fun item_of(kind: ItemKind, text: string): SetItem = @{kind=kind, n=0, opt=OptAutosave, text=text}
+fun item_row(kind: ItemKind, n: int): SetItem = @{kind=kind, n=n, opt=OptAutosave, text=""}
+fun item_choice(o: Opt, hint: string): SetItem = @{kind=ItemChoice, n=0, opt=o, text=hint}
+fun item_heading(text: string): SetItem = item_of(ItemHeading, text)
+fun item_note(text: string): SetItem = item_of(ItemNote, text)
+
+macdef GENERAL_FIXED = 9
+fun general_item(i: int): SetItem =
+  if ieq(i, 0) then item_heading("Kasa")
+  else if ieq(i, 1) then item_of(ItemVaultPath, "")
+  else if ieq(i, 2) then item_of(ItemVaultButton, "")
+  else if ieq(i, 3) then item_heading("Pencere düzeni")
+  else if ieq(i, 4) then item_of(ItemReadMode, "Notu biçimlenmiş gösterir; kapalıyken düzenlenir.")
+  else if ieq(i, 5) then item_of(ItemSplit, "İki notu yan yana gösterir.")
+  else if ieq(i, 6) then item_of(ItemSidebar, "Dosya gezgini ve arama paneli.")
+  else if ieq(i, 7) then item_of(ItemSidebarWidth, "Kenarından sürükleyerek de değişir.")
+  else if ieq(i, 8) then item_heading("Dosya sıralaması (dizinler her zaman üstte)")
+  else item_row(ItemSortRow, isub(i, GENERAL_FIXED))
+
+macdef APPEARANCE_FIXED = 11
+fun appearance_item(i: int): SetItem =
+  if ieq(i, 0) then item_heading("Yazı boyutu")
+  else if ieq(i, 1) then item_of(ItemEditorSize, "")
+  else if ieq(i, 2) then item_of(ItemDocSize, "")
+  else if ieq(i, 3) then item_heading("Dosya gezgini")
+  else if ieq(i, 4) then item_choice(OptTreeRow, "Büyük yazı boyutunda satır yazıya göre uzar.")
+  else if ieq(i, 5) then item_choice(OptTreeIndent, "Alt klasörlerin içeri kayma miktarı.")
+  else if ieq(i, 6) then item_choice(OptTipMs, "Kesilen adın tamamını gösteren kutudan önceki bekleme.")
+  else if ieq(i, 7) then item_heading("Fark penceresi")
+  else if ieq(i, 8) then item_choice(OptMergeScale, "Dosya içeriği boyutuna göre yazı ölçeği.")
+  else if ieq(i, 9) then item_choice(OptMergeContext, "Her değişikliğin iki yanında gösterilen aynı satır sayısı.")
+  else if ieq(i, 10) then item_heading("Yazı tipi")
+  else item_row(ItemFontRow, isub(i, APPEARANCE_FIXED))
+
+fun editor_item(i: int): SetItem =
+  if ieq(i, 0) then item_heading("Yazma")
+  else if ieq(i, 1) then item_choice(OptIndent, "Tab tuşunun eklediği boşluk sayısı.")
+  else if ieq(i, 2) then item_choice(OptPageLines, "Page Up / Page Down ile atlanan satır sayısı.")
+  else if ieq(i, 3) then item_heading("Fare")
+  else if ieq(i, 4) then item_choice(OptWheelPx, "Tekerleğin bir adımında not bu kadar kayar.")
+  else if ieq(i, 5) then item_choice(OptWheelRows, "Dosya gezgini ve arama sonuçları için.")
+  else item_choice(OptDoubleClick, "İki tıklamanın çift tıklama sayılacağı en uzun ara.")
+
+fun saving_item(i: int): SetItem =
+  if ieq(i, 0) then item_heading("Otomatik kayıt")
+  else if ieq(i, 1) then item_choice(OptAutosaveOn, "Kapalıyken yalnız aşağıdaki durumlarda yazılır.")
+  else if ieq(i, 2) then item_choice(OptAutosave,
+    "Yazmayı bıraktıktan bu kadar sonra değişen notlar kaydedilir.")
+  else if ieq(i, 3) then item_heading("Her zaman")
+  else if ieq(i, 4) then item_note("Ctrl+S değişen her notu anında kaydeder.")
+  else if ieq(i, 5) then item_note(
+    "Sekmeyi kapatırken, kasa değiştirirken ve çıkarken kaydedilmemiş her şey yazılır.")
+  else item_note(
+    "Başka bir programın değiştirdiği notun üstüne yazılmaz: fark penceresi açılır; karar verilmeden çıkılırsa sizin metniniz \"(kaydedilmemiş)\" kopyasına yazılır.")
+
+fun performance_item(i: int): SetItem =
+  if ieq(i, 0) then item_heading("İşlemci")
+  else if ieq(i, 1) then item_choice(OptWorkers,
+    "Satır sarma ve çizim hazırlığı için iş parçacığı. Yeniden başlatınca uygulanır.")
+  else if ieq(i, 2) then item_choice(OptSearch,
+    "Kasa aramasının kullandığı çekirdek. 1: yalnız ana çekirdek (çoğu kasada en hızlısı).")
+  else if ieq(i, 3) then item_choice(OptWrap, "Uzun notların satırlarını arka planda sarar.")
+  else if ieq(i, 4) then item_heading("Bellek")
+  else if ieq(i, 5) then item_choice(OptTabCache, "Kapanan sekmeler bellekte tutulur, yeniden açılışları anındadır.")
+  else if ieq(i, 6) then item_choice(OptClosedMax, "Bellekte tutulan kapalı sekme sayısı.")
+  else item_choice(OptClosedMb, "Kapalı sekmelerin kullanabileceği en çok bellek (tahmini).")
+
+fun advanced_item(i: int): SetItem =
+  if ieq(i, 0) then item_heading("Tanılama (yeniden başlatınca uygulanır, çıktılar terminale yazılır)")
+  else if ieq(i, 1) then item_choice(OptTraceFrames, "Her karenin süresini yazar.")
+  else if ieq(i, 2) then item_choice(OptTraceMetrics, "Yazı ölçüsü önbelleğinde bulunamayanları yazar.")
+  else if ieq(i, 3) then item_choice(OptCounters, "İş parçacıklarının donanım sayaçlarını tutar.")
+  else if ieq(i, 4) then item_choice(OptJitter, "İşlerden önce rastgele kısa beklemeler ekler (hata arama).")
+  else if ieq(i, 5) then item_heading("Yalnız ortam değişkeniyle")
+  else item_note(
+    "ANTHRACITE_CONFIG_DIR, ANTHRACITE_FONT, ANTHRACITE_PRIMARY_FONT, ANTHRACITE_ARENA, ANTHRACITE_ARENA_MAX, ANTHRACITE_ARENA_NO_PREFAULT, ANTHRACITE_PERF_PROFILE, ANTHRACITE_PERF_LOG")
+
+fun shortcuts_item(i: int): SetItem =
+  if ieq(i, 0) then item_of(ItemKeysButton, "")
+  else if ieq(i, 1) then item_note("Kısayollar yapılandırma dizinindeki keybindings.json dosyasından okunur.")
+  else item_row(ItemKeyRow, isub(i, 2))
+
+fun settings_count(s: &App_record): int =
+  case+ s.settings_tab of
+  | SetGeneral() => iadd(GENERAL_FIXED, 6)
+  | SetAppearance() => iadd(APPEARANCE_FIXED, s.fcnt)
+  | SetEditor() => 7
+  | SetSaving() => 7
+  | SetPerformance() => 8
+  | SetAdvanced() => 7
+  | SetShortcuts() => iadd(2, keymap_count(s.keymap))
+
+fun settings_item(s: &App_record, i: int): SetItem =
+  case+ s.settings_tab of
+  | SetGeneral() => general_item(i)
+  | SetAppearance() => appearance_item(i)
+  | SetEditor() => editor_item(i)
+  | SetSaving() => saving_item(i)
+  | SetPerformance() => performance_item(i)
+  | SetAdvanced() => advanced_item(i)
+  | SetShortcuts() => shortcuts_item(i)
+
+(* ---- The choices' names and values ------------------------------------------------ *)
+
+fun opt_label(o: Opt): string =
+  case+ o of
+  | OptAutosaveOn() => "Otomatik kayıt"
+  | OptAutosave() => "Kaydetme öncesi bekleme"
+  | OptWorkers() => "Normal çekirdek sayısı"
+  | OptSearch() => "Arama çekirdek sayısı"
+  | OptWrap() => "Paralel satır sarma"
+  | OptTabCache() => "Sekme önbelleği"
+  | OptClosedMax() => "Tutulan kapalı sekme"
+  | OptClosedMb() => "Kapalı sekme belleği"
+  | OptTreeRow() => "Satır yüksekliği"
+  | OptTreeIndent() => "Girinti"
+  | OptTipMs() => "İpucu gecikmesi"
+  | OptMergeScale() => "Yazı ölçeği"
+  | OptMergeContext() => "Bağlam satırı"
+  | OptIndent() => "Tab girintisi"
+  | OptPageLines() => "Sayfa atlama"
+  | OptWheelPx() => "Not kaydırma adımı"
+  | OptWheelRows() => "Liste kaydırma adımı"
+  | OptDoubleClick() => "Çift tıklama süresi"
+  | OptTraceFrames() => "Kare izleme"
+  | OptTraceMetrics() => "Yazı ölçüsü izleme"
+  | OptJitter() => "İş parçacığı sarsıntısı"
+  | OptCounters() => "Donanım sayaçları"
+
+fun opt_unit(o: Opt): string =
+  case+ o of
+  | OptAutosave() => " sn"
+  | OptClosedMb() => " MB"
+  | OptTreeRow() => " px" | OptTreeIndent() => " px" | OptWheelPx() => " px"
+  | OptTipMs() => " ms" | OptDoubleClick() => " ms"
+  | OptMergeScale() => " %"
+  | OptMergeContext() => " satır" | OptPageLines() => " satır" | OptWheelRows() => " satır"
+  | OptIndent() => " boşluk"
+  | OptAutosaveOn() => "" | OptWorkers() => "" | OptSearch() => "" | OptWrap() => ""
+  | OptTabCache() => "" | OptClosedMax() => "" | OptTraceFrames() => "" | OptTraceMetrics() => ""
+  | OptJitter() => "" | OptCounters() => ""
+
+(* The amount one "-" or "+" press changes a value of o (the autosave pause grows faster
+   the longer it is). *)
+fun opt_step(o: Opt, v: int, up: bool): int =
+  case+ o of
+  | OptAutosave() =>
+    if up then (if ilt(v, 10) then 1 else if ilt(v, 60) then 5 else if ilt(v, 300) then 30 else 60)
+    else (if ile(v, 10) then 1 else if ile(v, 60) then 5 else if ile(v, 300) then 30 else 60)
+  | OptClosedMb() => 16
+  | OptTreeRow() => 2 | OptTreeIndent() => 2
+  | OptTipMs() => 100 | OptDoubleClick() => 50
+  | OptMergeScale() => 25
+  | OptWheelPx() => 8
+  | OptAutosaveOn() => 1 | OptWorkers() => 1 | OptSearch() => 1 | OptWrap() => 1
+  | OptTabCache() => 1 | OptClosedMax() => 1 | OptMergeContext() => 1 | OptIndent() => 1
+  | OptPageLines() => 1 | OptWheelRows() => 1 | OptTraceFrames() => 1 | OptTraceMetrics() => 1
+  | OptJitter() => 1 | OptCounters() => 1
+
+fun opt_is_switch(o: Opt): bool = ieq(opt_max(o), 1) andalso ieq(opt_min(o), 0)
+
+(* The most threads a setting can choose: the machine's cores once the pool counted them. *)
+fun thread_limit(): int = let
+  val cores = workers_host_cores()
+in if igt(cores, 0) then imin(cores, THREAD_SETTING_MAX) else THREAD_SETTING_MAX end
+
+fun opt_limit(o: Opt): int =
+  case+ o of
+  | OptWorkers() => thread_limit() | OptSearch() => thread_limit()
+  | OptAutosaveOn() => opt_max(o) | OptAutosave() => opt_max(o) | OptWrap() => opt_max(o)
+  | OptTabCache() => opt_max(o) | OptClosedMax() => opt_max(o) | OptClosedMb() => opt_max(o)
+  | OptTreeRow() => opt_max(o) | OptTreeIndent() => opt_max(o) | OptTipMs() => opt_max(o)
+  | OptMergeScale() => opt_max(o) | OptMergeContext() => opt_max(o) | OptIndent() => opt_max(o)
+  | OptPageLines() => opt_max(o) | OptWheelPx() => opt_max(o) | OptWheelRows() => opt_max(o)
+  | OptDoubleClick() => opt_max(o) | OptTraceFrames() => opt_max(o)
+  | OptTraceMetrics() => opt_max(o) | OptJitter() => opt_max(o) | OptCounters() => opt_max(o)
+
+(* ---- Heights -------------------------------------------------------------------- *)
+
+fun text_rows(f: !Font, r: !Rend, text: string, w: int): int = let
+  var b: Buf = buf_make(256)
+  var seg: Buf = buf_make(256)
+  val () = buffer_append_string(b, text)
+  val @(rows, _) = name_tip_measure(SETTINGS_WRAP_FUEL, f, r, b, 0, w, seg, 0, 0)
+  val () = buf_free(b)
+  val () = buf_free(seg)
+in imax(1, rows) end
+
+(* A control's row with its hint under it. *)
+fun control_height(f: !Font, r: !Rend, g: SettingsGeo, hint: string): int =
+  iadd(g.btn_h, iadd(imul(text_rows(f, r, hint, g.cw), g.lh), g.lh))
+
+fun item_height(f: !Font, r: !Rend, g: SettingsGeo, it: SetItem): int =
+  case+ it.kind of
+  | ItemHeading() => iadd(g.lh, g.lh)
+  | ItemNote() => iadd(imul(text_rows(f, r, it.text, g.cw), g.lh), 10)
+  | ItemVaultPath() => iadd(g.lh, 10)
+  | ItemVaultButton() => iadd(g.btn_h, 12)
+  | ItemSortRow() => g.row_h
+  | ItemReadMode() => control_height(f, r, g, it.text)
+  | ItemSplit() => control_height(f, r, g, it.text)
+  | ItemSidebar() => control_height(f, r, g, it.text)
+  | ItemSidebarWidth() => control_height(f, r, g, it.text)
+  | ItemEditorSize() => iadd(g.lh, 69)
+  | ItemDocSize() => iadd(g.lh, 69)
+  | ItemFontRow() => g.row_h
+  | ItemChoice() => control_height(f, r, g, it.text)
+  | ItemKeysButton() => iadd(g.btn_h, 12)
+  | ItemKeyRow() => iadd(g.lh, 12)
+
+fun height_from{k:nat} .<k>. (
+  left: int(k), f: !Font, r: !Rend, g: SettingsGeo, s: &App_record, i: int, sum: int
+): int =
+  if left = 0 then sum
+  else let
+    val it = settings_item(s, i)
+  in height_from(left - 1, f, r, g, s, iadd(i, 1), iadd(sum, item_height(f, r, g, it))) end
+
+fun settings_content_h(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record): int = let
+  val n = airlock_int(settings_count(s))
+in if n >= 0 then iadd(height_from(n, f, r, g, s, 0, 0), 12) else 0 end
+
+(* ---- Drawing --------------------------------------------------------------------- *)
+
+fun settings_text(f: !Font, r: !Rend, text: string, x: int, y: int, w: int, lh: int, col: uint): void = let
+  var b: Buf = buf_make(256)
+  var seg: Buf = buf_make(256)
+  val () = buffer_append_string(b, text)
+  val () = merge_paint_wrapped(SETTINGS_WRAP_FUEL, f, r, b, 0, w, seg, x, y, lh, col)
+  val () = buf_free(b)
+in buf_free(seg) end
+
+fun settings_slider_w(g: SettingsGeo): int = imax(80, imin(SETTINGS_SLIDER_MAX_W, g.cw))
+
+fun settings_slider_px(x: int, g: SettingsGeo): int = let
+  val tw = settings_slider_w(g)
+  (* clamp: a press or drag left of the slider track (or past its end) sets the minimum (or maximum) *)
+  val rel = imax(0, imin(tw, isub(x, g.cx)))
+  val span = isub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
+in iadd(UI_FONT_PX_MIN, idiv(iadd(imul(rel, span), idiv(tw, 2)), tw)) end
+
+fun slider_track_y(g: SettingsGeo, y: int): int = iadd(y, iadd(g.lh, 27))
+
+fun draw_slider_item(
+  f: !Font, r: !Rend, g: SettingsGeo, y: int, title: string, px: int, active: bool
+): void = let
+  val tw = settings_slider_w(g)
+  var b: Buf = buf_make(16)
+  val () = buffer_append_integer(b, px)
+  val () = buffer_append_string(b, " px")
+  val bn = buf_len(b)
+  val bw = iadd(font_width_buf(f, r, b, bn), 21)
+  val () = ui_draw_fitted_text(f, r, g.cx, iadd(y, 6), imax(40, isub(tw, bw)), g.lh, 0, 0, Off, title, col_text())
+  val () = ui_badge(f, r, isub(iadd(g.cx, tw), bw), iadd(y, 3), buffer_c_string(b), col_bar(), col_accent_hi())
+  val () = buf_free(b)
+  val sy = slider_track_y(g, y)
+  val clamped = imax(UI_FONT_PX_MIN, imin(UI_FONT_PX_MAX, px))
+  val span = isub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
+  val fill_w = idiv(imul(isub(clamped, UI_FONT_PX_MIN), tw), span)
+  val knob_x = imax(g.cx, imin(isub(iadd(g.cx, tw), SETTINGS_SLIDER_KNOB), isub(iadd(g.cx, fill_w), idiv(SETTINGS_SLIDER_KNOB, 2))))
+  val () = rend_rrect_ex(r, g.cx, sy, tw, SETTINGS_SLIDER_TRACK_H, 5, 5, 5, 5, col_bar(), col_bar(), 1, col_line(), 1)
+  val () = if igt(fill_w, 0) then rend_rrect(r, g.cx, sy, fill_w, SETTINGS_SLIDER_TRACK_H, 5, col_accent()) else ()
+  val kc = if active then col_white() else col_heading()
+in
+  rend_rrect_ex(r, knob_x, isub(sy, 6), SETTINGS_SLIDER_KNOB, SETTINGS_SLIDER_KNOB, 10, 10, 10, 10, kc, kc, 1, col_accent_hi(), 1)
+end
+
+(* The "-" and "+" of a stepper, right aligned; the value sits between them. *)
+fun step_plus_x(g: SettingsGeo): int = isub(iadd(g.cx, g.cw), g.btn_h)
+fun step_minus_x(g: SettingsGeo): int = isub(step_plus_x(g), iadd(g.value_w, g.btn_h))
+fun switch_x(g: SettingsGeo): int = isub(iadd(g.cx, g.cw), g.switch_w)
+
+fun draw_step_item(
+  f: !Font, r: !Rend, g: SettingsGeo, y: int, title: string, value: !Buf, hint: string, hx: int, hy: int
+): void = let
+  val by = iadd(y, 6)
+  val mx = step_minus_x(g)
+  val px = step_plus_x(g)
+  val () = ui_draw_fitted_text(f, r, g.cx, by, imax(40, isub(mx, iadd(g.cx, 8))), g.btn_h, 0, 0, Off, title, col_text())
+  val () = ui_button(f, r, mx, by, g.btn_h, g.btn_h, "-", toggle_of(settings_hover(hx, hy, mx, by, g.btn_h, g.btn_h)), Off)
+  val () = ui_draw_fitted_buf(f, r, iadd(mx, g.btn_h), by, g.value_w, g.btn_h, 4, 4, On, value, col_heading())
+  val () = ui_button(f, r, px, by, g.btn_h, g.btn_h, "+", toggle_of(settings_hover(hx, hy, px, by, g.btn_h, g.btn_h)), Off)
+in settings_text(f, r, hint, g.cx, iadd(by, iadd(g.btn_h, 9)), g.cw, g.lh, col_muted()) end
+
+fun draw_switch_item(
+  f: !Font, r: !Rend, g: SettingsGeo, y: int, title: string, on: bool, hint: string, hx: int, hy: int
+): void = let
+  val by = iadd(y, 6)
+  val bx = switch_x(g)
+  val () = ui_draw_fitted_text(f, r, g.cx, by, imax(40, isub(bx, iadd(g.cx, 8))), g.btn_h, 0, 0, Off, title, col_text())
+  val () = ui_button(f, r, bx, by, g.switch_w, g.btn_h, (if on then "Açık" else "Kapalı"): string,
+    toggle_of(settings_hover(hx, hy, bx, by, g.switch_w, g.btn_h)), toggle_of(on))
+in settings_text(f, r, hint, g.cx, iadd(by, iadd(g.btn_h, 9)), g.cw, g.lh, col_muted()) end
+
+fun draw_number_item(
+  f: !Font, r: !Rend, g: SettingsGeo, y: int, title: string, v: int, unit: string, hint: string, hx: int, hy: int
+): void = let
+  var b: Buf = buf_make(32)
+  val () = buffer_append_integer(b, v)
+  val () = buffer_append_string(b, unit)
+  val () = draw_step_item(f, r, g, y, title, b, hint, hx, hy)
+in buf_free(b) end
+
+fun draw_word_item(
+  f: !Font, r: !Rend, g: SettingsGeo, y: int, title: string, word: string, hint: string, hx: int, hy: int
+): void = let
+  var b: Buf = buf_make(32)
+  val () = buffer_append_string(b, word)
+  val () = draw_step_item(f, r, g, y, title, b, hint, hx, hy)
+in buf_free(b) end
+
+fun draw_choice_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, it: SetItem): void = let
+  val o = it.opt
+  val v: int = opt_get(s.run, o)
+in
+  if opt_is_switch(o) then
+    draw_switch_item(f, r, g, y, opt_label(o), ine(v, 0), it.text, s.hoverx, s.hovery)
+  else if ieq(v, 0) andalso ieq(opt_max(o), 32) then
+    draw_word_item(f, r, g, y, opt_label(o), "Otomatik", it.text, s.hoverx, s.hovery)
+  else draw_number_item(f, r, g, y, opt_label(o), v, opt_unit(o), it.text, s.hoverx, s.hovery)
+end
+
+(* A row the table does not hold leaves both buffers empty. *)
+fun font_row_fill(s: &App_record, fi: int, pbuf: &Buf >> _, nbuf: &Buf >> _): void =
+  case+ path_meta_row(s.fmeta, fi) of
+  | ~Some_vt(row) => let
+      val () = buffer_append_range(pbuf, s.fpaths, row.path_off, iadd(row.path_off, row.path_len))
+    in buffer_append_range(nbuf, s.fnames, row.name_off, iadd(row.name_off, row.name_len)) end
+  | ~None_vt() => ()
+
+fun draw_font_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, fi: int): void = let
+  var pbuf: Buf = buf_make(256)
+  var nbuf: Buf = buf_make(128)
+  val () = font_row_fill(s, fi, pbuf, nbuf)
+  val chosen = ieq(c_strcmp(buffer_c_string(pbuf), buffer_c_string(s.font_path)), 0)
+  val icon = if chosen then UI_ICON_CHECK else UI_ICON_NONE
+  val () = ui_cell(f, r, g.cx, y, g.cw, g.row_h, 0, Off, Off, icon, buffer_c_string(nbuf), "", toggle_of(chosen),
+    toggle_of(settings_hover(s.hoverx, s.hovery, g.cx, y, g.cw, g.row_h)))
+  val () = buf_free(pbuf)
+in buf_free(nbuf) end
+
+fun draw_sort_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, code: int): void = let
+  val chosen = ieq(tree_sort_code(s.tree_sort), code)
+  val icon = if chosen then UI_ICON_CHECK else UI_ICON_NONE
+  val [c:int] c = airlock_int(code)
+  val label = (if c >= 0 then menu_var_label(MenuVarSort(), c) else ""): string
+in
+  ui_cell(f, r, g.cx, y, g.cw, g.row_h, 0, Off, Off, icon, label, "", toggle_of(chosen),
+    toggle_of(settings_hover(s.hoverx, s.hovery, g.cx, y, g.cw, g.row_h)))
+end
+
+fun draw_key_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, idx: int): void = let
+  var line: Buf = buf_make(96)
+  val () = keymap_format_entry(s.keymap, idx, line)
+  val () = if igt(buf_len(line), 0) then let
+      val () = rend_rrect(r, g.cx, y, g.cw, iadd(g.lh, 6), 8, col_bar())
+    in ui_draw_fitted_buf(f, r, g.cx, y, g.cw, iadd(g.lh, 6), 12, 12, Off, line, col_muted()) end else ()
+in buf_free(line) end
+
+fun draw_button_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, label: string, hx: int, hy: int): void = let
+  val bw = imin(g.button_w, g.cw)
+in
+  ui_button(f, r, g.cx, y, bw, g.btn_h, label, toggle_of(settings_hover(hx, hy, g.cx, y, bw, g.btn_h)), On)
+end
+
+fun draw_vault_path_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record): void =
+  if igt(buf_len(s.vault), 0) then ui_draw_fitted_buf(f, r, g.cx, y, g.cw, g.lh, 0, 0, Off, s.vault, col_muted())
+  else ui_draw_fitted_text(f, r, g.cx, y, g.cw, g.lh, 0, 0, Off, "(Seçilmedi)", col_muted())
+
+fun draw_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, it: SetItem): void =
+  case+ it.kind of
+  | ItemHeading() => ui_draw_fitted_text(f, r, g.cx, iadd(y, idiv(g.lh, 2)), g.cw, g.lh, 0, 0, Off, it.text, col_accent_hi())
+  | ItemNote() => settings_text(f, r, it.text, g.cx, y, g.cw, g.lh, col_muted())
+  | ItemVaultPath() => draw_vault_path_item(f, r, g, y, s)
+  | ItemVaultButton() => draw_button_item(f, r, g, y, "Kasayı Değiştir", s.hoverx, s.hovery)
+  | ItemSortRow() => draw_sort_item(f, r, g, y, s, it.n)
+  | ItemReadMode() => draw_switch_item(f, r, g, y, "Okuma modu", is_view_read(s.viewmode), it.text, s.hoverx, s.hovery)
+  | ItemSplit() => draw_switch_item(f, r, g, y, "Bölünmüş görünüm", is_on(s.split), it.text, s.hoverx, s.hovery)
+  | ItemSidebar() => draw_switch_item(f, r, g, y, "Yan panel", not(is_side_none(s.side)), it.text, s.hoverx, s.hovery)
+  | ItemSidebarWidth() => draw_number_item(f, r, g, y, "Yan panel genişliği", s.sidew, " px", it.text, s.hoverx, s.hovery)
+  | ItemEditorSize() => draw_slider_item(f, r, g, y, "Editör yazı boyutu", s.fontpx, is_drag_editor_font_slider(s.drag))
+  | ItemDocSize() => draw_slider_item(f, r, g, y, "Dosya içeriği boyutu", s.doc_fontpx, is_drag_doc_font_slider(s.drag))
+  | ItemFontRow() => draw_font_item(f, r, g, y, s, it.n)
+  | ItemChoice() => draw_choice_item(f, r, g, y, s, it)
+  | ItemKeysButton() => draw_button_item(f, r, g, y, "Yenile", s.hoverx, s.hovery)
+  | ItemKeyRow() => draw_key_item(f, r, g, y, s, it.n)
+
+(* Items outside the window are measured, not drawn. *)
+fun draw_items_from{k:nat} .<k>. (
+  left: int(k), f: !Font, r: !Rend, g: SettingsGeo, s: &App_record, i: int, y: int
+): void =
+  if left = 0 then ()
+  else if ige(y, iadd(g.cy, g.ch)) then ()
+  else let
+    val it = settings_item(s, i)
+    val h = item_height(f, r, g, it)
+    val () = if igt(iadd(y, h), g.cy) then draw_item(f, r, g, y, s, it) else ()
+  in draw_items_from(left - 1, f, r, g, s, iadd(i, 1), iadd(y, h)) end
+
+fun draw_nav_from{k:nat} .<k>. (left: int(k), f: !Font, r: !Rend, g: SettingsGeo, s: &App_record, i: int): void =
+  if left = 0 then ()
+  else let
+    val x = iadd(g.mx, 8)
+    val y = iadd(g.cy, imul(i, g.row_h))
+    val w = isub(g.nav_w, 16)
+    val () = ui_cell(f, r, x, y, w, g.row_h, 0, Off, Off, UI_ICON_NONE, settings_tab_label(i), "",
+      toggle_of(ieq(settings_tab_code(s.settings_tab), i)),
+      toggle_of(settings_hover(s.hoverx, s.hovery, x, y, w, g.row_h)))
+  in draw_nav_from(left - 1, f, r, g, s, iadd(i, 1)) end
+
+(* The scroll is bounded where the content's height is known: nothing scrolls when it fits,
+   and the last item is as far as it goes. *)
+fun settings_bound_scroll(g: SettingsGeo, total: int, s: &App_record >> _): void = let
+  (* clamp: settings that fit the window have no scroll range *)
+  val limit = imax(0, isub(total, g.ch))
+  (* clamp: scrolling above the top stops there *)
+in s.settings_scroll := imax(0, imin(limit, s.settings_scroll)) end
+
+fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void = let
+  val total = settings_content_h(f, r, g, s)
+  val () = settings_bound_scroll(g, total, s)
+  val () = ui_pane_begin(r, g.mx, g.my, g.dw, g.dh, col_side())
+  val () = ui_draw_fitted_text(f, r, iadd(g.mx, 27), g.close_y, imax(40, isub(g.close_x, iadd(g.mx, 45))), g.btn_h, 0, 0, Off, "Ayarlar", col_heading())
+  val () = ui_button(f, r, g.close_x, g.close_y, g.btn_h, g.btn_h, "X",
+    toggle_of(settings_hover(s.hoverx, s.hovery, g.close_x, g.close_y, g.btn_h, g.btn_h)), Off)
+  val () = ui_divider(r, g.mx, isub(g.cy, 9), g.dw, Horizontal)
+  val () = ui_divider(r, iadd(g.mx, g.nav_w), isub(g.cy, 9), isub(iadd(g.my, g.dh), isub(g.cy, 9)), Vertical)
+  val () = draw_nav_from(SETTINGS_TABS, f, r, g, s, 0)
+  val () = rend_clip_push(r, isub(g.cx, 9), g.cy, iadd(g.cw, 18), g.ch)
+  val n = airlock_int(settings_count(s))
+  val () = if n >= 0 then draw_items_from(n, f, r, g, s, 0, isub(g.cy, s.settings_scroll)) else ()
+  val () = rend_clip_pop(r)
+in
+  if igt(total, g.ch) then
+    ui_scroll_bar(r, isub(iadd(g.mx, g.dw), 15), g.cy, 12, g.ch, Vertical, total, g.ch, s.settings_scroll, Off,
+      toggle_of(is_drag_settings_scroll(s.drag)))
+  else ()
+end
+
+fun draw_settings_window(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
+  case+ a of
+  | @APP(s) => let
+      val () = if is_on(s.settings_open) then let
+          val () = font_set_px(f, settings_font_px(s, w, h))
+          val g = settings_geo(f, r, w, h)
+          val () = settings_draw(f, r, g, s)
+        in font_set_px(f, s.fontpx) end else ()
+    in fold@(a) end

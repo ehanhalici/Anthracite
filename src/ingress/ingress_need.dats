@@ -61,6 +61,57 @@ fun note_state_of(path: string, sniff: bool): NoteState = let
   val image = (if sniff then sniff_image(path) else false): bool
 in @{exists=ieq(fs_exists(path), 1),shadow=shadow,image=image} end
 
+(* ---- A note's creation time ------------------------------------------------------
+
+   A save writes a new file and renames it over the note, so the file system's birth time
+   becomes that of the save. The note's own creation time is therefore carried in an
+   extended attribute from one file to the next, and read before the birth time. A file
+   system without user attributes loses it (logged). *)
+fun attribute_creation(path: string, seconds: &lint >> _, nanoseconds: &int >> _): bool = let
+  val found = fs_birth_attr_get(path, seconds, nanoseconds)
+  val () = if ilt(found, 0) then ingress_reject("birth_time_attribute", IngressMalformed(), "birth_time") else ()
+in igt(found, 0) end
+
+(* false when neither the attribute nor the file system knows when path was created. *)
+fun creation_of(path: string, seconds: &lint >> _, nanoseconds: &int >> _): bool =
+  if attribute_creation(path, seconds, nanoseconds) then true
+  else igt(fs_birth_raw(path, seconds, nanoseconds), 0)
+
+fun keep_creation(path: string, seconds: lint, nanoseconds: int): void =
+  if ine(fs_birth_attr_set(path, seconds, nanoseconds), 0) then
+    ingress_reject("birth_time_attribute", IngressIoFailed(), "creation_time_reset")
+  else ()
+
+(* The base of a note's unsaved edits lives beside its unsaved copy. *)
+fun base_path_of(path: string): Buf = let
+  val vfs = buf_make(VFS_PATH_BYTES)
+  val vp = vfs_of(path, vfs)
+  var out: Buf = buf_make(VFS_PATH_BYTES)
+  val () = buf_push_cstr_range(out, vp, 0, c_strlen(vp))
+  val () = if igt(c_strlen(vp), 0) then buf_push_cstr_range(out, ".base", 0, 5) else ()
+  val () = buf_terminate(out)
+  val () = buf_free(vfs)
+in out end
+
+fun write_base(path: string, b: !Buf): bool = let
+  val bp = base_path_of(path)
+  val ok = (if igt(buf_len(bp), 0) then ieq(fs_write_buf(buf_cstr(bp), b, buf_len(b)), 1) else false): bool
+  val () = buf_free(bp)
+in ok end
+
+fun forget_base(path: string): void = let
+  val bp = base_path_of(path)
+  val () = if igt(buf_len(bp), 0) andalso ieq(fs_exists(buf_cstr(bp)), 1) then
+    (if ine(fs_unlink(buf_cstr(bp)), 0) then report_failure("vfs_unlink", buf_cstr(bp)) else ()) else ()
+in buf_free(bp) end
+
+fun read_base(pf: !Ingress | path: string): FileRead = let
+  val bp = base_path_of(path)
+  val r = (if igt(buf_len(bp), 0) andalso ieq(fs_exists(buf_cstr(bp)), 1)
+    then ingress_read_file(pf | buf_cstr(bp), INGRESS_NOTE_MAX_BYTES) else FileMissing()): FileRead
+  val () = buf_free(bp)
+in r end
+
 (* The note save of the core's doc_save: the write and its DOC log line. *)
 fun note_write(path: string, b: !Buf): bool = let
   val ok = ieq(fs_write_buf(path, b, buf_len(b)), 1)
@@ -80,12 +131,18 @@ fun write_shadow(path: string, b: !Buf): bool =
 fun write_physical(path: string, b: !Buf): bool =
   if ile(c_strlen(path), 0) then false
   else let
+    var seconds: lint = 0L
+    var nanoseconds: int = 0
+    (* read before the write: afterwards path is another file *)
+    val known = creation_of(path, seconds, nanoseconds)
     val ok = note_write(path, b)
+    val () = if ok andalso known then keep_creation(path, seconds, nanoseconds) else ()
     val vfs = buf_make(VFS_PATH_BYTES)
     val vp = vfs_of(path, vfs)
     val ul = (if igt(c_strlen(vp), 0) andalso ieq(fs_exists(vp), 1) then fs_unlink(vp) else 0): int
     val () = if ine(ul, 0) then report_failure("vfs_unlink", vp) else ()
     val () = buf_free(vfs)
+    val () = if ok then forget_base(path) else ()
   in ok end
 
 fun write_to(pf: !Ingress | to: WriteTo, path: string, b: !Buf): bool =
@@ -93,6 +150,7 @@ fun write_to(pf: !Ingress | to: WriteTo, path: string, b: !Buf): bool =
   | WriteFile() => ingress_write_file(pf | path, b, buf_len(b))
   | WriteNoteShadow() => write_shadow(path, b)
   | WriteNotePhysical() => write_physical(path, b)
+  | WriteNoteBase() => write_base(path, b)
 
 (* The tree copy of the file tree's duplicate (as it was in ui_tree): a directory is made,
    then each entry ("." and ".." skipped) is copied, a subdirectory (by its kind, or by a stat
@@ -226,6 +284,58 @@ fun dir_of(pf: !Ingress | path: string): DirRead =
       val () = ingress_dir_close(pf | d)
     in DirListed(xs) end
 
+(* The time of path as an ordering listing reports it; born is cleared when a creation time was
+   asked and the file system has none (the modification time stands in for it). *)
+fun modified_of(path: string): @(lint, int) = let
+  val s = fs_file_stamp(path)
+in @(s.seconds, s.nanoseconds) end
+
+fun born_of(path: string, born: &bool >> _): @(lint, int) = let
+  var seconds: lint = 0L
+  var nanoseconds: int = 0
+in
+  if creation_of(path, seconds, nanoseconds) then @(seconds, nanoseconds)
+  else let val () = born := false in modified_of(path) end
+end
+
+fun stamp_of(dir: !Buf, name: !Buf, kind: StampKind, born: &bool >> _): @(lint, int) =
+  case+ kind of
+  | StampNone() => @(0L, 0)
+  | StampModified() => let
+      val p = path_join(dir, name)
+      val t = modified_of(buf_cstr(p))
+      val () = buf_free(p)
+    in t end
+  | StampCreated() => let
+      val p = path_join(dir, name)
+      val t = born_of(buf_cstr(p), born)
+      val () = buf_free(p)
+    in t end
+
+fun stamped_reverse{x,y:nat} .<x>. (xs: StampedList(x), acc: StampedList(y)): StampedRead =
+  case+ xs of
+  | ~StampedNil() => StampedListed(acc)
+  | ~StampedCons(name, kind, s, ns, rest) => stamped_reverse(rest, StampedCons(name, kind, s, ns, acc))
+
+(* The listing with each entry's time, in the order the system listed it. *)
+fun stamp_entries{l,a:nat} .<l>. (
+  dir: !Buf, xs: DirList(l), kind: StampKind, born: &bool >> _, acc: StampedList(a)
+): StampedRead =
+  case+ xs of
+  | ~DirListNil() => stamped_reverse(acc, StampedNil())
+  | ~DirListCons(name, fkind, rest) => let
+      val t = stamp_of(dir, name, kind, born)
+    in stamp_entries(dir, rest, kind, born, StampedCons(name, fkind, t.0, t.1, acc)) end
+
+fun stamped_dir_of(pf: !Ingress | path: !Buf, kind: StampKind): StampedRead =
+  case+ dir_of(pf | buf_cstr(path)) of
+  | ~DirMissing() => StampedMissing()
+  | ~DirListed(xs) => let
+      var born: bool = true
+      val r = stamp_entries(path, xs, kind, born, StampedNil())
+      val () = if born then () else ingress_reject("birth_time", IngressIoFailed(), "modification_time")
+    in r end
+
 fun resolve_of(vault: !Buf, rel: !Buf): Buf = let
   var dst = buf_make(64)
   val () = vault_resolve(vault, rel, dst)
@@ -267,6 +377,10 @@ implement ingress_answer(pf | n) = case+ n of
   | ~NeedSourceStamp(p) => let val r = source_stamp_of(path_str(p)) in AnswerSourceStamp(r, p) end
   | ~NeedNoteState(p, sniff) => let val r = note_state_of(buf_cstr(p), sniff) val () = buf_free(p) in AnswerNoteState(r) end
   | ~NeedDir(p) => let val r = dir_of(pf | path_str(p)) in AnswerDir(r, p) end
+  | ~NeedNoteBase(p) => let val r = read_base(pf | buf_cstr(p)) val () = buf_free(p) in AnswerNoteBase(r) end
+  | ~NeedStampedDir(p, kind) => let
+      val r = stamped_dir_of(pf | p, kind) val () = buf_free(p)
+    in AnswerStampedDir(r) end
   | ~NeedWrite(to, p, b) => let
       val ok = write_to(pf | to, buf_cstr(p), b) val () = buf_free(p) val () = buf_free(b)
     in AnswerWrite(ok) end

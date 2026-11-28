@@ -13,6 +13,11 @@ staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/font_files.sats"
+staload "ui_workspace/common/ui_common.sats"
+staload "ui_workspace/tabs/ui_tab.sats"
+staload "ui_workspace/commands/ui_keymap.sats"
+staload "config/conf.sats"
+staload "core_runtime/config_io.sats"
 staload "mem.sats"
 (* A failed start is a value: the caller (application) ends the session
    instead of the process aborting here. *)
@@ -59,7 +64,9 @@ implement workspace_font_start(pf | f) = let
   (* An unset variable is the embedded default; an empty one is rejected (logged). *)
   val sources: FontDefaultSources = @{font=ingress_env_path(pf | "ANTHRACITE_FONT","font_embedded_default"),
     primary=ingress_env_path(pf | "ANTHRACITE_PRIMARY_FONT","font_embedded_default")}
-  val trace = ingress_env_switch(pf | "ANTHRACITE_TRACE_METRIC_MISSES",false,"trace_metric_misses_off")
+  (* why: the sort is the application's concern; it also logs rejected fields *)
+  val @(_, run) = config_load_choices(pf | false)
+  val trace = ingress_env_switch(pf | "ANTHRACITE_TRACE_METRIC_MISSES",opt_on(run, OptTraceMetrics),"trace_metric_misses_off")
   val path = workspace_primary_font_path(sources.primary, sources.font)
   val loaded = workspace_use_font_file(pf | f, path)
     orelse (font_load_default(pf | f, sources) andalso let val () = workspace_system_fallback(pf | f) in true end)

@@ -62,6 +62,7 @@ vtypedef Hist = [n:nat] HistN(n)
 (* Private implementation groups share this owner and its linear representation. *)
 #include "data_ast/document/private/doc/gap_nodes.hats"
 #include "data_ast/document/private/doc/hist_free.hats"
+#include "data_ast/document/private/doc/doc_disk.hats"
 #include "data_ast/document/private/doc/fold_has.hats"
 #include "data_ast/document/private/doc/folds_apply_edit.hats"
 #include "data_ast/document/private/doc/gap_room.hats"

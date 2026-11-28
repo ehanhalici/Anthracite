@@ -33,14 +33,19 @@ implement closed_docs_count(kept) = closed_count(CLOSED_DOCS_WALK_FUEL, kept, 0)
 
 fun closed_drop_all(kept: ClosedDocs): ClosedDocs = let val () = closed_docs_free(kept) in ClosedNone() end
 (* Keeps the first entries while both limits hold; frees the rest (in place). *)
-fun closed_trim_at{n:nat} .<n>. (left: int(n), kept: &ClosedDocs >> _, count: int, used: int): void =
+fun closed_trim_at{n:nat} .<n>. (
+  left: int(n), kept: &ClosedDocs >> _, count: int, used: int, max_count: int, max_bytes: int
+): void =
   if left = 0 then kept := closed_drop_all(kept) else case+ kept of
   | ClosedNone() => ()
   | ClosedOff() => ()
   | @ClosedKept(path, stamp, bytes, doc, rest) =>
-    if ige(count, CLOSED_DOCS_MAX_ENTRIES) orelse igt(iadd(used, bytes), CLOSED_DOCS_BUDGET_BYTES)
+    if ige(count, max_count) orelse igt(iadd(used, bytes), max_bytes)
     then let prval () = fold@(kept) in kept := closed_drop_all(kept) end
-    else let val () = closed_trim_at(left - 1, rest, iadd(count, 1), iadd(used, bytes)) prval () = fold@(kept) in () end
+    else let
+      val () = closed_trim_at(left - 1, rest, iadd(count, 1), iadd(used, bytes), max_count, max_bytes)
+      prval () = fold@(kept)
+    in () end
 
 (* Removes the entry for `path`; returns its document when the file is unchanged. *)
 fun closed_take{n:nat} .<n>. (left: int(n), kept: &ClosedDocs >> _, path: !Buf, now: FileStamp): Option_vt(Doc) =
@@ -67,7 +72,9 @@ fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _, stamp: Option_vt(F
       val stale = closed_take(CLOSED_DOCS_WALK_FUEL, kept, path, stamp)
       val () = case+ stale of | ~None_vt() => () | ~Some_vt(old) => doc_free(old)
       val () = kept := ClosedKept(buffer_clone(path), stamp, bytes, doc, kept)
-    in closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, 0) end
+    in closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, 0, CLOSED_DOCS_MAX_ENTRIES, CLOSED_DOCS_BUDGET_BYTES) end
+implement closed_docs_trim(kept, count, bytes) =
+  closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, 0, count, bytes)
 
 fun stamp_of(a: Option_vt(Answer(nk_stamp))): Option_vt(FileStamp) =
   case+ a of

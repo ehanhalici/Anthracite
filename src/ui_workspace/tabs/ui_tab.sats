@@ -25,6 +25,8 @@ datavtype ClosedDocList(n:int) =
 vtypedef ClosedDocs = [n:nat] ClosedDocList(n)
 fun closed_docs_make(keep: bool): ClosedDocs
 fun closed_docs_free(kept: ClosedDocs): void
+(* Drops the oldest entries past count documents or bytes (estimated) of them. *)
+fun closed_docs_trim(kept: &ClosedDocs >> _, count: int, bytes: int): void
 (* The number of kept documents (at most CLOSED_DOCS_MAX_ENTRIES). *)
 fun closed_docs_count(kept: !ClosedDocs): [c:nat] int(c)
 (* Whether the store keeps documents (a store made with closed_docs_make(false), the
@@ -92,6 +94,8 @@ fun tabs_add(ts: Tabs, doc: Doc, path: Buf, title: Buf): Tabs
 fun tabs_replace(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): Tabs
 fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs
 fun tabs_cmd(ts: Tabs, idx: int, cmd: Cmd): Tabs
+(* A page command (move or select, up or down) by lines lines; any other cmd does nothing. *)
+fun tabs_page(ts: Tabs, idx: int, cmd: Cmd, lines: int): Tabs
 fun tabs_ins(ts: Tabs, idx: int, p: ptr, n: int): Tabs
 fun tabs_ins_buf(ts: Tabs, idx: int, b: !Buf, n: int): Tabs
 (* Inserts the bytes of b (its length, proven within its capacity) at the caret of tab idx. *)

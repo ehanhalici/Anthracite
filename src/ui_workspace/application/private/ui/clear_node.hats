@@ -82,17 +82,6 @@ fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: int, go: Toggle
     ts2
   end else ts
 
-fun open_created_file(pf: !Ingress | notice: &Buf >> _, ts: Tabs, dir: !Buf, name: !Buf, kind: PromptKind): Tabs =
-  if is_prompt_newfile(kind) then let
-    var new_file = buf_make(OPEN_CREATED_FILE_NEW_FILE_INITIAL_BYTES)
-    val () = child_path(dir, name, new_file)
-    val has_dot = has_dot_char(name, 0)
-    val need_md = not(has_dot)
-    val () = buffer_append_string_if(new_file, toggle_of(need_md), ".md")
-  in
-    app_open_note(pf | notice, ts, new_file)
-  end else ts
-
 fun apply_tab_cmd(pf: !Ingress | ts: Tabs, cmd: Cmd, idx: int, kept: &ClosedDocs >> _): Tabs =
   if is_cmd(cmd, CMD_CLOSE_TAB) then close_active_tab(pf | ts, idx, kept)
   else if is_cmd(cmd, CMD_NEW_TAB) then new_empty_tab(ingress_clock(pf | ), ts)
@@ -121,14 +110,32 @@ fun prompt_fill_paths(pf: !Ingress | s: &App_record, dir: &Buf >> _, cur: &Buf >
 in
 end
 
-fun submit_open_new_file(pf: !Ingress | s: &App_record >> _, dir: !Buf, prompt_kind: PromptKind): void = let
-  val ts_curr = s.tabs
-  val () = s.tabs := TNil()
-  val ts_next = open_created_file(pf | s.notice, ts_curr, dir, s.promptb, prompt_kind)
-  val ph = s.tabs
-  val () = s.tabs := ts_next
-  val () = tabs_free(ph)
+(* The tab showing a new note: the one already open for it, else a new tab in the focused
+   pane; the editor takes the keyboard. *)
+fun focus_note_tab(s: &App_record >> _, ts: !Tabs, act: int): void = let
+  val pane = if is_on(s.split) andalso is_on(s.focus) then 1 else 0
+  val () = app_sync_tab_hists(s, ts)
+  val () = sync_tab_pane(s.tab_pane, tabs_len(ts), s.split, s.righti)
+  val () = tab_pane_put(s.tab_pane, act, pane)
 in
+  if ieq(pane, 1) then (s.righti := act; s.cursor_pane := 1; s.editor_focused := On)
+  else (s.active := act; s.cursor_pane := 0; s.editor_focused := On)
+end
+
+fun show_created_note(pf: !Ingress | s: &App_record >> _, path: !Buf): void = let
+  val ts0 = s.tabs
+  val () = s.tabs := TNil()
+  val existing = tabs_find_path(ts0, path)
+  val count = tabs_len(ts0)
+  val ts1 = (if ige(existing, 0) then ts0 else app_open_note(pf | s.notice, ts0, buffer_clone(path))): Tabs
+  val grown = igt(tabs_len(ts1), count)
+  val () = if ige(existing, 0) then focus_note_tab(s, ts1, existing)
+           else if grown then focus_note_tab(s, ts1, isub(tabs_len(ts1), 1))
+           else ()
+  val ph = s.tabs
+  val () = s.tabs := ts1
+in
+  tabs_free(ph)
 end
 
 fun prompt_reset(s: &App_record >> _): void = let
@@ -179,21 +186,46 @@ fun apply_rename_tabs_if(ok: bool, s: &App_record >> _, cur: !Buf, newp: !Buf): 
     app_rename_tab_hists(s, cur, newp)
   end else ()
 
-fun submit_rename_inline(pf: !Ingress | s: &App_record >> _, cur: !Buf): void = let
-  var newp = buf_make(256)
+(* true when cur was renamed to newp. *)
+fun submit_rename_inline(pf: !Ingress | s: &App_record >> _, cur: !Buf, newp: &Buf >> Buf): bool = let
+  val () = app_save_unsaved(pf | s.tabs)
   val ok = app_do_rename_resolved(pf | cur, s.promptb, newp)
   val () = apply_rename_tabs_if(ok, s, cur, newp)
 in
-  buf_free(newp)
+  ok
 end
 
-fun dispatch_prompt_action(pf: !Ingress | s: &App_record >> _, prompt_kind: PromptKind, dir: !Buf, cur: !Buf): void =
-  if is_prompt_rename(prompt_kind) then submit_rename_inline(pf | s, cur)
-  else (
-    (if is_prompt_newfile(prompt_kind) then app_do_create(pf | dir, s.promptb, false) else if is_prompt_newfolder(prompt_kind) then app_do_create(pf | dir, s.promptb, true) else ());
-    submit_open_new_file(pf | s, dir, prompt_kind);
-    if is_prompt_newfile(prompt_kind) then s.active := 0 else ()
-  )
+fun submit_new_note(pf: !Ingress | s: &App_record >> _, dir: !Buf, made: &Buf >> Buf): bool = let
+  val ok = app_do_create(pf | dir, s.promptb, false, made)
+  val () = if ok then show_created_note(pf | s, made) else ()
+in
+  ok
+end
+
+(* Runs the prompt; true when made now names the entry to show in the tree. *)
+fun dispatch_prompt_action(
+  pf: !Ingress | s: &App_record >> _, prompt_kind: PromptKind, dir: !Buf, cur: !Buf, made: &Buf >> Buf
+): bool =
+  if is_prompt_rename(prompt_kind) then submit_rename_inline(pf | s, cur, made)
+  else if is_prompt_newfile(prompt_kind) then submit_new_note(pf | s, dir, made)
+  else if is_prompt_newfolder(prompt_kind) then app_do_create(pf | dir, s.promptb, true, made)
+  else let val () = buffer_preserve(made) in false end
+
+(* The new or renamed entry is selected and flashed, its folders opened. *)
+fun reveal_path_in_tree(pf: !Ingress | s: &App_record >> _, path: !Buf): void = let
+  val root = buf_len(s.vault)
+  val len = buf_len(path)
+  val inside = igt(root, 0) andalso igt(len, iadd(root, 1)) andalso buf_range_eq(path, 0, s.vault, 0, root)
+    andalso buf_byte_is(path, root, CHAR_SLASH)
+in
+  if inside andalso is_side_files(s.side) then let
+    var rel = buf_make(256)
+    val () = buffer_append_range(rel, path, iadd(root, 1), len)
+    val () = app_reveal_file_in_tree(pf | s, rel)
+  in
+    buf_free(rel)
+  end else ()
+end
 
 fun handle_prompt_submission(pf: !Ingress | s: &App_record >> _, pr: EditResult): void =
   if is_edit_submit(pr) then let
@@ -202,13 +234,16 @@ fun handle_prompt_submission(pf: !Ingress | s: &App_record >> _, pr: EditResult)
     if igt(buf_len(s.promptb), 0) then let
       var dir = buf_make(HANDLE_PROMPT_SUBMISSION_DIR_INITIAL_BYTES)
       var cur = buf_make(HANDLE_PROMPT_SUBMISSION_CUR_INITIAL_BYTES)
+      var made: Buf = buf_make(256)
       val () = prompt_fill_paths(pf | s, dir, cur)
       val prompt_kind = s.prompt
-      val () = dispatch_prompt_action(pf | s, prompt_kind, dir, cur)
+      val shown = dispatch_prompt_action(pf | s, prompt_kind, dir, cur, made)
       val () = s.prompt := PromptNone
       val () = app_fsm_step(s, ActDismissPrompt())
       val () = buffer_clear(s.promptb)
       val () = (s.treedirty := On; s.search_catalog_ready := false)
+      val () = if shown then reveal_path_in_tree(pf | s, made) else ()
+      val () = buf_free(made)
       val () = buf_free(dir)
     in
       buf_free(cur)

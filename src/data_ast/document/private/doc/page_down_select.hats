@@ -187,6 +187,7 @@ fun install_note(d: &Doc >> Doc, path: string, note: NoteText): void = let
   val+ ~NoteText(b) = note
   val () = doc_set_md(d, toggle_of(is_markdown_path(path)))
   val () = replace_all(d, b, buf_len(b))
+  val () = doc_disk_forget(d)
 in
   buf_free(b)
 end

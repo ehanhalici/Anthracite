@@ -56,30 +56,20 @@ implement meta_depth(meta, row) = case+ meta_quad(meta, row) of
   | ~Some_vt(q) => Some_vt(q.0)
   | ~None_vt() => None_vt()
 
-
 implement is_side_none(x) = case+ x of
   | SideNone() => true
   | SideFiles() => false
   | SideSearch() => false
-  | SideConfig() => false
 
 implement is_side_files(x) = case+ x of
   | SideFiles() => true
   | SideNone() => false
   | SideSearch() => false
-  | SideConfig() => false
 
 implement is_side_search(x) = case+ x of
   | SideSearch() => true
   | SideNone() => false
   | SideFiles() => false
-  | SideConfig() => false
-
-implement is_side_config(x) = case+ x of
-  | SideConfig() => true
-  | SideNone() => false
-  | SideFiles() => false
-  | SideSearch() => false
 
 implement is_menu_none(x) = case+ x of
   | MenuNone() => true
@@ -172,6 +162,8 @@ fun drag_code(x: DragKind): int = case+ x of
   | DragEditorPan() => 7
   | DragEditorFontSlider() => 8
   | DragDocFontSlider() => 9
+  | DragSearchScroll() => 10
+  | DragSettingsScroll() => 11
 
 implement is_drag_none(x) = ieq(drag_code(x), 0)
 implement is_drag_tab(x) = ieq(drag_code(x), 1)
@@ -183,12 +175,25 @@ implement is_drag_tree_scroll(x) = ieq(drag_code(x), 6)
 implement is_drag_editor_pan(x) = ieq(drag_code(x), 7)
 implement is_drag_editor_font_slider(x) = ieq(drag_code(x), 8)
 implement is_drag_doc_font_slider(x) = ieq(drag_code(x), 9)
+implement is_drag_search_scroll(x) = ieq(drag_code(x), 10)
+implement is_drag_settings_scroll(x) = ieq(drag_code(x), 11)
 
 implement view_mode_code(v) = case+ v of
   | ViewEdit() => 0
   | ViewRead() => 1
 
 implement view_mode_of_code(n) = if ieq(n, 1) then ViewRead else ViewEdit
+
+implement tree_sort_code(s) = case+ s of
+  | SortNameAsc() => 0 | SortNameDesc() => 1
+  | SortModifiedNew() => 2 | SortModifiedOld() => 3
+  | SortCreatedNew() => 4 | SortCreatedOld() => 5
+
+implement tree_sort_of_code(n) =
+  if ieq(n, 1) then SortNameDesc
+  else if ieq(n, 2) then SortModifiedNew else if ieq(n, 3) then SortModifiedOld
+  else if ieq(n, 4) then SortCreatedNew else if ieq(n, 5) then SortCreatedOld
+  else SortNameAsc
 
 implement chrome_topbar_h(line_h) = let
   val want = airlock_int(iadd(line_h, 14))

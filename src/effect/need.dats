@@ -57,6 +57,12 @@ implement dir_read_free(r) = case+ r of
   | ~DirListed(xs) => dir_list_free(xs)
   | ~DirMissing() => ()
 
+implement stamped_list_free(xs) = let
+  fun walk{n:nat} .<n>. (xs: StampedList(n)): void = case+ xs of
+    | ~StampedNil() => ()
+    | ~StampedCons(name, _, _, _, rest) => let val () = buf_free(name) in walk(rest) end
+in walk(xs) end
+
 implement file_stamp_same(a, b) =
   a.seconds = b.seconds andalso ieq(a.nanoseconds, b.nanoseconds) andalso a.length = b.length
   andalso a.device = b.device andalso a.inode = b.inode
@@ -85,6 +91,8 @@ implement need_free(n) = case+ n of
   | ~NeedSourceStamp(p) => buf_free(p)
   | ~NeedNoteState(p, _) => buf_free(p)
   | ~NeedDir(p) => buf_free(p)
+  | ~NeedStampedDir(p, _) => buf_free(p)
+  | ~NeedNoteBase(p) => buf_free(p)
   | ~NeedWrite(_, p, b) => (buf_free(p); buf_free(b))
   | ~NeedOp(fop) => fs_op_free(fop)
   | ~NeedPause(_) => ()
@@ -101,6 +109,10 @@ implement answer_free(a) = case+ a of
   | ~AnswerSourceStamp(_, p) => buf_free(p)
   | ~AnswerNoteState(_) => ()
   | ~AnswerDir(r, p) => (buf_free(p); dir_read_free(r))
+  | ~AnswerStampedDir(r) => (case+ r of
+    | ~StampedListed(xs) => stamped_list_free(xs)
+    | ~StampedMissing() => ())
+  | ~AnswerNoteBase(r) => file_read_free(r)
   | ~AnswerWrite(_) => ()
   | ~AnswerOp(_) => ()
   | ~AnswerPause() => ()
@@ -152,6 +164,8 @@ implement answer_stamp(a) = case+ a of ~AnswerStamp(r, p) => let val () = buf_fr
 implement answer_source_stamp(a) = case+ a of ~AnswerSourceStamp(r, p) => let val () = buf_free(p) in r end
 implement answer_note_state(a) = case+ a of ~AnswerNoteState(r) => r
 implement answer_dir(a) = case+ a of ~AnswerDir(r, p) => let val () = buf_free(p) in r end
+implement answer_stamped_dir(a) = case+ a of ~AnswerStampedDir(r) => r
+implement answer_note_base(a) = case+ a of ~AnswerNoteBase(r) => r
 implement answer_written(a) = case+ a of ~AnswerWrite(ok) => ok
 implement answer_done(a) = case+ a of ~AnswerOp(ok) => ok
 implement answer_paused(a) = case+ a of ~AnswerPause() => ()

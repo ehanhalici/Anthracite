@@ -58,6 +58,7 @@ implement app_free(pf | a) = let
     end
   val+ ~APP(s) = app_val
   val ()=literal_pattern_release(s.search_pattern)
+  val () = app_save_everything(pf | s.tabs, s.vault)
   val ts2 = app_tabs_flush_paths(pf | s.tabs, s.vault)
   val side_open = (if is_side_none(s.side) then 0 else 1)
   val () = save_session_impl(pf | s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, ts2)
@@ -68,6 +69,8 @@ implement app_free(pf | a) = let
   val () = tab_hist_free(s.tab_hists)
   val () = keymap_free(s.keymap)
   val () = buf_free(s.notice)
+  val () = ingress_watch_close(s.watch)
+  val () = merge_slot_free(s.merge)
 in
   free_app_state(s.vault, ts2, s.cache, s.closed, s.vpaths, s.vnames, s.vmeta, s.tab_pane, s.open_dirs)
 end
@@ -236,11 +239,72 @@ in
   in 0 end
 end
 
+(* ---- The tree's scroll -----------------------------------------------------------
+
+   One rule: only what overflows the page scrolls (h is the window height). The scroll is
+   bounded wherever the tree is drawn or moved, so a closed folder, a taller window or a
+   new list never leaves rows above the page; it moves otherwise only when the user scrolls
+   or a row has to be brought into view. *)
+
+(* The rows the tree area holds in full (at least one). *)
+fun tree_page_rows(s: &App_record, h: int): int =
+  imax(1, idiv(isub(h, tree_top_y_of(s)), tree_row_h(s)))
+
+fun tree_overflows(s: &App_record, h: int): bool =
+  igt(tree_visible_count(s), tree_page_rows(s, h))
+
+fun tree_clamp_scroll(s: &App_record >> _, h: int): void = let
+  (* clamp: a tree that fits the page has no scroll range *)
+  val limit = imax(0, isub(tree_visible_count(s), tree_page_rows(s, h)))
+in
+  (* clamp: scrolling above the first row stops there *)
+  s.treescroll := imax(0, imin(limit, s.treescroll))
+end
+
+(* Brings visible row vi onto the page with up to two rows around it; a row already on the
+   page moves nothing. *)
+fun tree_scroll_to_show(s: &App_record >> _, vi: int, h: int): void = let
+  val rows = tree_page_rows(s, h)
+  val around = imin(2, idiv(isub(rows, 1), 2))
+  val () = if ilt(vi, s.treescroll) then s.treescroll := isub(vi, around)
+           else if ige(vi, iadd(s.treescroll, rows)) then s.treescroll := isub(iadd(vi, iadd(around, 1)), rows)
+           else ()
+in
+  tree_clamp_scroll(s, h)
+end
+
+(* ---- The search results' scroll ---------------------------------------------------
+
+   The same rule over the result rows of the last drawn layout (search_layout). *)
+fun search_overflows(s: &App_record): bool =
+  igt(s.search_layout.rows, 0) andalso igt(search_visible_count(s.hmeta, s.ixq), s.search_layout.rows)
+
+(* ---- The sidebar's resize handle --------------------------------------------------
+
+   It takes the pixels on both sides of the sidebar's edge; beside a scroll bar (the file
+   tree's or the search results') only those outside the edge, so that the bar stays the
+   list's. *)
+fun sidebar_bar_at(s: &App_record, y: int): bool =
+  if is_side_files(s.side) then ige(y, tree_top_y_of(s)) andalso tree_overflows(s, s.last_h)
+  else if is_side_search(s.side) then ige(y, s.search_layout.resultsTop) andalso search_overflows(s)
+  else false
+
+fun side_grab_hit(s: &App_record, x: int, y: int): bool =
+  not(is_side_none(s.side)) andalso ige(y, s.tb_h)
+    andalso ige(x, isub(s.sidew, idiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
+    andalso ilt(x, iadd(s.sidew, idiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
+    andalso (ige(x, s.sidew) orelse not(sidebar_bar_at(s, y)))
+
+fun side_divider_hovered(s: &App_record): bool =
+  side_grab_hit(s, s.hoverx, s.hovery)
+
 fun tree_source_at_y(s: &App_record, y: int): int = let
   val top_y = tree_top_y_of(s)
 in
   if ilt(y, top_y) then ~1
-  else tree_source_for_view(s, iadd(s.treescroll, idiv(isub(y, top_y), tree_row_h(s.fontpx))))
+  else let
+    val row_h = tree_row_h(s)
+  in tree_source_for_view(s, iadd(s.treescroll, idiv(isub(y, top_y), row_h))) end
 end
 
 fun tree_toggle_source(pf: !Ingress | s: &App_record >> _, source: int): void =

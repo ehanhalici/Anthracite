@@ -79,7 +79,7 @@ end
 fun begin_tree_scroll_drag(s: &App_record >> _, y: int, h: int): void = let
   val top_y = tree_top_y_of(s)
   val track_h = imax(1, isub(h, top_y))
-  val vis_rows = imax(1, idiv(track_h, tree_row_h(s.fontpx)))
+  val vis_rows = tree_page_rows(s, h)
   val total = tree_visible_count(s)
   var toff: int = 0; var tlen: int = 0
   val () = scrollbar_thumb_metrics(total, vis_rows, track_h, s.treescroll, toff, tlen)
@@ -97,10 +97,34 @@ end
 fun motion_tree_scroll(s: &App_record >> _, y: int): void = let
   val top_y = tree_top_y_of(s)
   val track_h = imax(1, isub(s.last_h, top_y))
-  val vis_rows = imax(1, idiv(track_h, tree_row_h(s.fontpx)))
+  val vis_rows = tree_page_rows(s, s.last_h)
   val total = tree_visible_count(s)
 in
   s.treescroll := scrollbar_y_to_scroll(y, top_y, track_h, total, vis_rows, s.scroll_drag_grab_y)
+end
+
+(* The results' bar: a press beside the thumb brings the thumb to the pointer, as the tree's. *)
+fun motion_search_scroll(s: &App_record >> _, y: int): void = let
+  val top_y = s.search_layout.resultsTop
+  val track_h = imax(1, isub(s.last_h, top_y))
+  val total = search_visible_count(s.hmeta, s.ixq)
+in
+  s.hscroll := scrollbar_y_to_scroll(y, top_y, track_h, total, s.search_layout.rows, s.scroll_drag_grab_y)
+end
+
+fun begin_search_scroll_drag(s: &App_record >> _, y: int): void = let
+  val top_y = s.search_layout.resultsTop
+  val track_h = imax(1, isub(s.last_h, top_y))
+  val total = search_visible_count(s.hmeta, s.ixq)
+  var toff: int = 0
+  var tlen: int = 0
+  val () = scrollbar_thumb_metrics(total, s.search_layout.rows, track_h, s.hscroll, toff, tlen)
+  val ty = iadd(top_y, toff)
+  val on_thumb = ige(y, ty) andalso ilt(y, iadd(ty, tlen))
+  val () = s.drag := DragSearchScroll
+  val () = s.scroll_drag_grab_y := (if on_thumb then isub(y, ty) else idiv(tlen, 2))
+in
+  if not(on_thumb) then motion_search_scroll(s, y) else ()
 end
 
 fun begin_editor_pan_tabs(s: &App_record >> _, ts: !Tabs, pane: int, y: int): void = let
@@ -206,7 +230,7 @@ fun draw_file_drag_sidebar_target(f: !Font, r: !Rend, s: &App_record, h: int): v
 in
   if valid andalso is_dir_mark(meta_dir(s.tmeta, row), DirYes) then let
     val vr = isub(tree_view_index_of_source(s, row), s.treescroll)
-    val row_h = tree_row_h(s.fontpx)
+    val row_h = tree_row_h(s)
     val ry = iadd(top_y, imul(vr, row_h))
   in
     if ige(ry, top_y) andalso ilt(ry, h) then

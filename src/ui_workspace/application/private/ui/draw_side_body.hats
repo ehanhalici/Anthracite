@@ -2,14 +2,15 @@ staload "data_font/text/font_text_draw.sats"
 fun draw_side_body(f: !Font, r: !Rend, s: &App_record, h: int): void =
   if is_side_search(s.side) then draw_sidebar_search(f, r, s, s.sidew,h)
   else if is_side_files(s.side) then draw_sidebar_files(f, r, s, s.sidew, h)
-  else draw_sidebar_config(f, r, s, h)
+  else ()
 
 fun draw_side(pf: !Ingress | f: !Font, r: !Rend, a: !App, h: int): void =
   case+ a of
   | @APP(s) => let
       val () = font_set_px(f, s.fontpx)
       val () = draw_side_frame(r, s, h)
-      val () = if is_side_search(s.side) then () else draw_side_title(f, r, s)
+      val () = if is_side_files(s.side) then draw_explorer_header(f, r, s)
+        else if is_side_search(s.side) then () else draw_side_title(f, r, s)
       val () = ensure_tree_fresh(pf | s)
       val () = draw_side_body(f, r, s, h)
       val () = rend_clip_pop(r)
@@ -22,8 +23,12 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
   | @APP(s) => let
       val () = font_set_px(f, s.fontpx)
       val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
+      val checked = (case+ s.menu_var of
+        | MenuVarSort() => tree_sort_code(s.tree_sort)
+        | MenuVarEditText() => ~1 | MenuVarImage() => ~1 | MenuVarReadText() => ~1
+        | MenuVarTreeItem() => ~1 | MenuVarTreeEmpty() => ~1): int
       val () = if not(is_menu_none(s.menu)) then
-        draw_menu_v2(f, r, s.menu_var, s.menu_sub, s.menux, s.menuy, mw, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, s.hoverx, s.hovery)
+        draw_menu_v2(f, r, s.menu_var, s.menu_sub, s.menux, s.menuy, mw, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, s.hoverx, s.hovery, checked)
       else ()
     in
       fold@(a)
@@ -93,7 +98,7 @@ fun draw_topbar_side_buttons(f: !Font, r: !Rend, s: &App_record): void = let
   val x3 = topbar_btn_x(2)
   val () = ui_icon_only_button(f, r, UI_ICON_SIDEBAR, x1, iy, bw, toggle_of(is_side_files(s.side)), toggle_of(bar_hovered(s, x1, bw)))
   val () = ui_icon_only_button(f, r, UI_ICON_SEARCH, x2, iy, bw, toggle_of(is_side_search(s.side)), toggle_of(bar_hovered(s, x2, bw)))
-  val () = ui_icon_only_button(f, r, UI_ICON_SETTINGS, x3, iy, bw, toggle_of(is_side_config(s.side)), toggle_of(bar_hovered(s, x3, bw)))
+  val () = ui_icon_only_button(f, r, UI_ICON_SETTINGS, x3, iy, bw, s.settings_open, toggle_of(bar_hovered(s, x3, bw)))
 in
 end
 

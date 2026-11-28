@@ -98,7 +98,7 @@ fun menu_item_count(menu: MenuKind): int = case+ menu of
 typedef OverlaySnap = @{
   side= Sidebar, prompt= PromptKind, menu= MenuKind, mv= MenuVariant, sub= SubmenuL1,
   mx= int, my= int, mw= int, sx= int, sy= int, sw= int,
-  vault_select= Toggle
+  vault_select= Toggle, merge= bool, settings= bool
 }
 
 fun draw_overlay_blur(r: !Rend, ov: OverlaySnap, w: int, h: int): void = let
@@ -107,9 +107,10 @@ fun draw_overlay_blur(r: !Rend, ov: OverlaySnap, w: int, h: int): void = let
   val sub_open = menu_open andalso not(is_sub_none(ov.sub)) andalso igt(menu_sub_count(ov.sub), 0)
   val sh = if sub_open then menu_sub_height(ov.sub) else 0
   val floating_p = is_prompt_newfile(ov.prompt) orelse is_prompt_newfolder(ov.prompt)
-  val active = floating_p orelse igt(mh, 0) orelse is_on(ov.vault_select)
+  val modal = is_on(ov.vault_select) orelse ov.merge orelse ov.settings
+  val active = floating_p orelse igt(mh, 0) orelse modal
   val () = if active then rend_capture(r) else ()
-  val () = if is_on(ov.vault_select) then rend_blur_rect(r, 0, 0, w, h, 8) else ()
+  val () = if modal then rend_blur_rect(r, 0, 0, w, h, 8) else ()
   val () = if floating_p then rend_blur_rect(r, 12, 68, 256, 56, 6) else ()
   val () = if igt(mh, 0) then rend_blur_rect(r, ov.mx, ov.my, ov.mw, mh, 6) else ()
 in
@@ -123,7 +124,7 @@ fun app_overlay_state(a: !App): OverlaySnap =
       val result: OverlaySnap = @{
         side= s.side, prompt= s.prompt, menu= s.menu, mv= s.menu_var, sub= s.menu_sub,
         mx= s.menux, my= s.menuy, mw= mw, sx= s.menu_sub_x, sy= s.menu_sub_y, sw= s.menu_sub_w,
-        vault_select= s.vault_select
+        vault_select= s.vault_select, merge= merge_is_open(s), settings= is_on(s.settings_open)
       }
     in
       fold@(a);
@@ -135,6 +136,7 @@ fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
   | @APP(s) => let
       val () = draw_file_drag_overlay(f, r, s, w, h)
       val () = draw_tab_tooltip(f, r, s, w)
+      val () = draw_name_tip(f, r, s, w, h)
     in
       fold@(a)
     end
@@ -156,7 +158,9 @@ fun draw_pass(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void 
   val () = draw_overlay_blur(r, ov, w, h)
   val () = ui_draw_prompt(f, r, a)
   val () = ui_draw_menu(f, r, a)
+  val () = draw_settings_window(f, r, a, w, h)
   val () = draw_vault_select(f, r, a, w, h)
+  val () = draw_merge_window(f, r, a, w, h)
   val () = ui_draw_notice(f, r, a, w, h)
 in performance_mark_end(rend_clock(r), PERF_PHASE_DRAW_OVERLAYS, t_over) end
 
@@ -190,28 +194,43 @@ implement app_draw(pf | a, f, r, w, h) = let
       (if s.now >= s.tree_flash_until_ns then (s.tree_flash_until_ns := 0L; s.tree_flash_row := ~1) else ()) else ()
     (* The requests the last frame made are asked again: the frame draws with answers as fresh as a read at its start. *)
     val ()=render_refresh(pf | s.cache)
+    val ()=app_adopt_tabs(pf | s.tabs, s.now)
+    val ()=if opt_on(s.run, OptAutosaveOn) then
+      app_autosave(pf | s.tabs, s.now, autosave_ns(s.run.autosave_s), s.vault) else ()
+    val ()=app_merge_sync(pf | s)
   in fold@(a) end
   val ()=draw_pass(pf | f, r, a, w, h)
   val ()=settle_passes(pf | FRAME_SETTLE_PASSES, f, r, a, w, h)
 in
   performance_mark_end(rend_clock(r), PERF_PHASE_APP_DRAW, t_draw)
 end
+implement app_trace_frames(a) = case+ a of
+  | @APP(s) => let val on = opt_on(s.run, OptTraceFrames) prval () = fold@(a) in on end
+
+(* When the next autosave is due, 0 when none is (also with autosave off). *)
+fun autosave_next_at(s: &App_record >> _): lint =
+  if opt_on(s.run, OptAutosaveOn) then autosave_deadline(s.tabs, 0L, autosave_ns(s.run.autosave_s)) else 0L
+
 implement app_work_pending(pf | a) = case+ a of | @APP(s) => let
   val pending=cache_work_pending(s.cache)
   val searching=is_side_search(s.side) andalso ieq(s.search_state,SEARCH_RUNNING)
   val now = ingress_now(pf | )
   val expired: bool=if s.flash_until_ns > 0L then now >= s.flash_until_ns else false
   val tree_expired: bool=if s.tree_flash_until_ns > 0L then now >= s.tree_flash_until_ns else false
-in fold@(a); pending orelse searching orelse expired orelse tree_expired end
+  val tip_due: bool=if s.tip_deadline_ns > 0L then now >= s.tip_deadline_ns else false
+  val write_at = autosave_next_at(s)
+  val write_due: bool=if write_at > 0L then now >= write_at else false
+in fold@(a); pending orelse searching orelse expired orelse tree_expired orelse tip_due orelse write_due end
+(* The sooner of two waits, ~1 meaning none. *)
+fun sooner_wait{x,y:int | x >= ~1; y >= ~1}(x: int(x), y: int(y)): [z:int | z >= ~1] int(z) =
+  if x < 0 then y else if y < 0 then x else if x < y then x else y
 implement app_idle_wait(pf | a) = case+ a of | @APP(s) => let
   val now = ingress_now(pf | )
   val d1 = search_flash_wait(now, s.flash_until_ns)
   val d2 = search_flash_wait(now, s.tree_flash_until_ns)
-  val delay = if d1 = 0 orelse d2 = 0 then 0
-    else if d1 < 0 then d2
-    else if d2 < 0 then d1
-    else if d1 < d2 then d1
-    else d2
+  val d3 = search_flash_wait(now, s.tip_deadline_ns)
+  val d4 = search_flash_wait(now, autosave_next_at(s))
+  val delay = sooner_wait(sooner_wait(d1, d2), sooner_wait(d3, d4))
 in fold@(a); delay end
 (* The first KWiki/KEmbed node from k whose span holds the caret, or ~1; each
    step visits one of the n nodes. *)

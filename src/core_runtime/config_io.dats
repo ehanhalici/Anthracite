@@ -156,12 +156,55 @@ in
     in true end
 end
 
-implement config_save_prefs(pf | font_p, font_px, doc_font_px, sidew) = let
+fun tree_sort_in(bytes: Buf): TreeSort = let
+  val b = buf_index_open(bytes)
+  var rj: ConfRejectList = ConfRejectsNil()
+  val sort = prefs_tree_sort(b, rj)
+  val () = bufn_free(b)
+  val () = config_log_rejects(rj)
+in sort end
+
+implement config_load_tree_sort(pf | ) = let
+  var path = buf_make(CONFIG_PATH_BYTES)
+  val ok = config_path(pf | "/config.json", path)
+  val r = read_if(pf | ok, path)
+  val () = buf_free(path)
+in
+  case+ r of
+  | ~ConfigMissing() => SortNameAsc
+  | ~ConfigBytes(bytes) => tree_sort_in(bytes)
+end
+
+fun settle_rejects(found: ConfRejectList, log: bool): void =
+  if log then config_log_rejects(found) else conf_rejects_free(found)
+
+fun choices_in(bytes: Buf, log: bool): @(TreeSort, RunPrefs) = let
+  val b = buf_index_open(bytes)
+  var rj: ConfRejectList = ConfRejectsNil()
+  val sort = prefs_tree_sort(b, rj)
+  val run = prefs_run(b, rj)
+  val () = bufn_free(b)
+  val found: ConfRejectList = rj
+  val () = settle_rejects(found, log)
+in @(sort, run) end
+
+implement config_load_choices(pf | log) = let
+  var path = buf_make(CONFIG_PATH_BYTES)
+  val ok = config_path(pf | "/config.json", path)
+  val r = read_if(pf | ok, path)
+  val () = buf_free(path)
+in
+  case+ r of
+  | ~ConfigMissing() => @(SortNameAsc, run_prefs_default())
+  | ~ConfigBytes(bytes) => choices_in(bytes, log)
+end
+
+implement config_save_prefs(pf | font_p, font_px, doc_font_px, sidew, sort, run) = let
   var path = buf_make(CONFIG_PATH_BYTES)
   val ok = config_path(pf | "/config.json", path)
 in
   if ok then let
-    val json = conf_prefs_json(font_p, font_px, doc_font_px, sidew)
+    val json = conf_prefs_json(font_p, font_px, doc_font_px, sidew, sort, run)
     val () = write_checked(pf | "prefs_save", buffer_c_string(path), json)
     val () = buf_free(json)
   in buf_free(path) end

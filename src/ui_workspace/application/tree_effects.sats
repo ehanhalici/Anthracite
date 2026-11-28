@@ -3,11 +3,13 @@
    create, rename, delete or copy; these functions only run its requests. *)
 staload "mem.sats"
 staload "ingress/ingress.sats"
+staload "ui_workspace/common/ui_common.sats"
 
 (* The tree rows of path at depth (ui_tree.sats: tree_scan_start). *)
-fun app_tree_scan(pf: !Ingress | path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _): void
-(* A new note or folder named name in dir (nothing for an empty name; a failure is reported). *)
-fun app_do_create(pf: !Ingress | dir: !Buf, name: !Buf, isdir: bool): void
+fun app_tree_scan(pf: !Ingress | path: !Buf, depth: int, meta: &Buf >> _, text: &Buf >> _, n: &int >> _, sort: TreeSort): void
+(* A new note or folder named name in dir (nothing for an empty name; a failure is reported).
+   true when out_path now names it, or something that was already there and is left as it is. *)
+fun app_do_create(pf: !Ingress | dir: !Buf, name: !Buf, isdir: bool, out_path: &Buf >> Buf): bool
 (* true when old was renamed to out_new. *)
 fun app_do_rename_resolved(pf: !Ingress | old: !Buf, name: !Buf, out_new: &Buf >> Buf): bool
 fun app_do_delete(pf: !Ingress | path: !Buf): void

@@ -1,0 +1,464 @@
+(* ---- The merge window -----------------------------------------------------------
+
+   Opened over the application (blurred behind it) for a tab whose note another program
+   changed while it had unwritten edits. Three columns: ours (the editor's text), the
+   result (starting as the base, the note as it was when the edits began) and theirs (the
+   note on disk now). Each change has a ">" or "<" that takes it into the result and an "X"
+   that rejects it; "Onayla" writes the result once every change is decided, "Sonra" puts
+   the merge off (Ctrl+S asks it again). Unchanged runs are folded to a few lines. *)
+macdef MERGE_MARGIN = 28
+macdef MERGE_PAD = 24
+(* A choice button is a square of the line height, at least this; the gutter holds two. *)
+macdef MERGE_BUTTON_MIN = 42
+macdef MERGE_BUTTON_GAP = 9
+macdef MERGE_LINE_PAD = 9
+macdef MERGE_BLOCK_PAD = 6
+macdef MERGE_SCROLL_STEP = 90
+macdef MERGE_HEADER_Y = 12
+macdef MERGE_BAR_W = 21
+macdef MERGE_ROW_WORDS = 2
+macdef MERGE_WRAP_FUEL = 4096
+
+typedef MergeGeo = @{
+  mx=int, my=int, dw=int, dh=int, lh=int, col_w=int, x_ours=int, x_mid=int, x_theirs=int,
+  head_y=int, body_y=int, body_h=int, foot_y=int, apply_x=int, apply_w=int, later_x=int,
+  later_w=int, ok_x=int, ok_w=int, btn_h=int, choice=int, gutter=int,
+  context=int (* unchanged lines kept on each side of a change *)
+}
+
+(* The window's text: the document's size scaled as the settings choose, and no larger than
+   the three columns of a w wide application window can hold. *)
+macdef MERGE_FIT_COLS = 40
+fun merge_font_px(s: &App_record, w: int): int = let
+  val chosen = idiv(imul(s.doc_fontpx, s.run.merge_scale), 100)
+  val fits = idiv(isub(w, imul(MERGE_MARGIN, 2)), MERGE_FIT_COLS)
+in imin(chosen, imax(UI_FONT_PX_MIN, fits)) end
+
+fun merge_geo(f: !Font, r: !Rend, w: int, h: int, context: int): MergeGeo = let
+  val lh = imax(18, font_line_h(f))
+  val mx = MERGE_MARGIN
+  val my = MERGE_MARGIN
+  val dw = imax(320, isub(w, imul(MERGE_MARGIN, 2)))
+  val dh = imax(240, isub(h, imul(MERGE_MARGIN, 2)))
+  val choice = imax(MERGE_BUTTON_MIN, lh)
+  val gutter = iadd(imul(choice, 2), imul(MERGE_BUTTON_GAP, 2))
+  val col_w = imax(60, idiv(isub(isub(dw, imul(MERGE_PAD, 2)), imul(gutter, 2)), 3))
+  val x_ours = iadd(mx, MERGE_PAD)
+  val x_mid = iadd(iadd(x_ours, col_w), gutter)
+  val btn_h = iadd(lh, 18)
+  val head_y = iadd(my, iadd(btn_h, imul(MERGE_PAD, 1)))
+  val body_y = iadd(head_y, iadd(lh, 15))
+  val foot_y = isub(iadd(my, dh), iadd(btn_h, MERGE_PAD))
+  val right = isub(iadd(mx, dw), MERGE_PAD)
+  val label = "Çakışmayanları uygula"
+  val apply_w = imin(iadd(font_width(f, r, c_str_ptr(label), c_strlen(label)), 48), idiv(dw, 2))
+  (* the footer's buttons take their labels' widths *)
+  val later = "Sonra"
+  val accept = "Onayla"
+  val later_w = iadd(font_width(f, r, c_str_ptr(later), c_strlen(later)), 48)
+  val ok_w = iadd(font_width(f, r, c_str_ptr(accept), c_strlen(accept)), 48)
+  val ok_x = isub(right, ok_w)
+in @{mx=mx,my=my,dw=dw,dh=dh,lh=lh,col_w=col_w,x_ours=x_ours,x_mid=x_mid,
+  x_theirs=iadd(iadd(x_mid, col_w), gutter),head_y=head_y,body_y=body_y,
+  body_h=imax(lh, isub(isub(foot_y, 12), body_y)),foot_y=foot_y,
+  apply_x=isub(right, apply_w),apply_w=apply_w,
+  later_x=isub(ok_x, iadd(later_w, 15)),later_w=later_w,ok_x=ok_x,ok_w=ok_w,btn_h=btn_h,
+  choice=choice,gutter=gutter,context=context} end
+
+(* ---- A column's lines: up to two runs of a text ---------------------------------- *)
+
+typedef MergeSpan = @{side=MergeSide,lo=int,hi=int}
+typedef MergeColumn = @{first=MergeSpan,second=MergeSpan,folded=int}
+
+fun merge_span(side: MergeSide, lo: int, hi: int): MergeSpan = @{side=side,lo=lo,hi=hi}
+fun merge_column(first: MergeSpan, second: MergeSpan, folded: int): MergeColumn =
+  @{first=first,second=second,folded=folded}
+
+fun merge_is_taken(m: !Merge >> _, c: int, side: MergeSide): bool =
+  case+ merge_choice(m, c, side) of ChoiceTaken() => true | ChoicePending() => false | ChoiceRejected() => false
+
+fun merge_is_rejected(m: !Merge >> _, c: int, side: MergeSide): bool =
+  case+ merge_choice(m, c, side) of ChoiceRejected() => true | ChoicePending() => false | ChoiceTaken() => false
+
+(* An unchanged run: whole when short, else its first and last ctx lines. *)
+fun merge_same_column(k: MergeChunk, ctx: int): MergeColumn = let
+  val n = isub(k.bhi, k.blo)
+in
+  if ile(n, iadd(imul(ctx, 2), 1)) then
+    merge_column(merge_span(MergeBase, k.blo, k.bhi), merge_span(MergeBase, 0, 0), 0)
+  else merge_column(merge_span(MergeBase, k.blo, iadd(k.blo, ctx)),
+    merge_span(MergeBase, isub(k.bhi, ctx), k.bhi), isub(n, imul(ctx, 2)))
+end
+
+(* The result column of a change: what the choices so far give. *)
+fun merge_result_column(m: !Merge >> _, c: int, k: MergeChunk, ctx: int): MergeColumn = let
+  val ours = merge_is_taken(m, c, MergeOurs)
+  val theirs = merge_is_taken(m, c, MergeTheirs)
+  val none = merge_span(MergeBase, 0, 0)
+  val base = merge_span(MergeBase, k.blo, k.bhi)
+  val o = merge_span(MergeOurs, k.olo, k.ohi)
+  val t = merge_span(MergeTheirs, k.tlo, k.thi)
+in
+  case+ k.kind of
+  | ChunkSame() => merge_same_column(k, ctx)
+  | ChunkOurs() => merge_column(if ours then o else base, none, 0)
+  | ChunkAgreed() => merge_column(if ours then o else base, none, 0)
+  | ChunkTheirs() => merge_column(if theirs then t else base, none, 0)
+  | ChunkConflict() =>
+    if ours andalso theirs then merge_column(o, t, 0)
+    else merge_column(if ours then o else if theirs then t else base, none, 0)
+end
+
+(* The three columns of chunk c: ours, result, theirs. *)
+fun merge_side_column(m: !Merge >> _, c: int, k: MergeChunk, column: int, ctx: int): MergeColumn =
+  case+ k.kind of
+  | ChunkSame() => merge_same_column(k, ctx)
+  | ChunkOurs() => merge_change_column(m, c, k, column, ctx)
+  | ChunkTheirs() => merge_change_column(m, c, k, column, ctx)
+  | ChunkAgreed() => merge_change_column(m, c, k, column, ctx)
+  | ChunkConflict() => merge_change_column(m, c, k, column, ctx)
+and merge_change_column(m: !Merge >> _, c: int, k: MergeChunk, column: int, ctx: int): MergeColumn =
+  if ieq(column, 0) then merge_column(merge_span(MergeOurs, k.olo, k.ohi), merge_span(MergeBase, 0, 0), 0)
+  else if ieq(column, 2) then merge_column(merge_span(MergeTheirs, k.tlo, k.thi), merge_span(MergeBase, 0, 0), 0)
+  else merge_result_column(m, c, k, ctx)
+
+(* ---- Wrapped lines ---------------------------------------------------------------- *)
+
+fun merge_line_rows(f: !Font, r: !Rend, m: !Merge >> _, side: MergeSide, line: int, w: int): int = let
+  var text: Buf = buf_make(128)
+  var seg: Buf = buf_make(128)
+  val () = merge_line(m, side, line, text)
+  val @(rows, _) = name_tip_measure(MERGE_WRAP_FUEL, f, r, text, 0, w, seg, 0, 0)
+  val () = buf_free(text)
+  val () = buf_free(seg)
+in imax(1, rows) end
+
+fun merge_span_rows{k:nat} .<k>. (
+  left: int(k), f: !Font, r: !Rend, m: !Merge >> _, sp: MergeSpan, line: int, w: int, rows: int
+): int =
+  if left = 0 then rows
+  else if ige(line, sp.hi) then rows
+  else merge_span_rows(left - 1, f, r, m, sp, iadd(line, 1), w, iadd(rows, merge_line_rows(f, r, m, sp.side, line, w)))
+
+fun merge_column_rows(f: !Font, r: !Rend, m: !Merge >> _, col: MergeColumn, w: int): int = let
+  val n1 = airlock_int(isub(col.first.hi, col.first.lo))
+  val n2 = airlock_int(isub(col.second.hi, col.second.lo))
+  val a = (if n1 > 0 then merge_span_rows(n1, f, r, m, col.first, col.first.lo, w, 0) else 0): int
+  val b = (if n2 > 0 then merge_span_rows(n2, f, r, m, col.second, col.second.lo, w, 0) else 0): int
+  val marker = (if igt(col.folded, 0) then 1 else 0): int
+in iadd(iadd(a, b), marker) end
+
+fun merge_text_w(g: MergeGeo): int = imax(20, isub(g.col_w, imul(MERGE_LINE_PAD, 2)))
+
+fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: int): int = let
+  val k = merge_chunk(m, c)
+  val w = merge_text_w(g)
+  val ours = merge_column_rows(f, r, m, merge_side_column(m, c, k, 0, g.context), w)
+  val mid = merge_column_rows(f, r, m, merge_side_column(m, c, k, 1, g.context), w)
+  val theirs = merge_column_rows(f, r, m, merge_side_column(m, c, k, 2, g.context), w)
+  val rows = imax(1, imax(ours, imax(mid, theirs)))
+  val text_h = imul(rows, g.lh)
+  val change = (case+ k.kind of
+    | ChunkSame() => false | ChunkOurs() => true | ChunkTheirs() => true | ChunkAgreed() => true
+    | ChunkConflict() => true): bool
+in iadd(if change then imax(text_h, g.choice) else text_h, imul(MERGE_BLOCK_PAD, 2)) end
+
+(* The y (from the top of the body) and height of every chunk, then the total. *)
+fun merge_layout_from{k:nat} .<k>. (
+  left: int(k), f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, rows: &Buf >> _, c: int, y: int
+): int =
+  if left = 0 then y
+  else let
+    val h = merge_chunk_height(f, r, g, m, c)
+    val () = merge_word_set(rows, imul(c, MERGE_ROW_WORDS), y)
+    val () = merge_word_set(rows, iadd(imul(c, MERGE_ROW_WORDS), 1), h)
+  in merge_layout_from(left - 1, f, r, g, m, rows, iadd(c, 1), iadd(y, h)) end
+
+(* ---- The window's state ------------------------------------------------------------ *)
+
+fun merge_close(s: &App_record >> _): void = let
+  val old = s.merge
+  val () = s.merge := MergeClosed()
+in merge_slot_free(old) end
+
+fun merge_open_window(s: &App_record >> _, path: !Buf, base: Buf, ours: Buf, theirs: Buf): void = let
+  val () = merge_close(s)
+  val m = merge_open(base, ours, theirs)
+  val old = s.merge
+  val () = s.merge := MergeShown(buffer_clone(path), m, 0, buf_make(64), ~1, 0)
+in merge_slot_free(old) end
+
+(* The layout is made again when the width changed or a choice did (width ~1). *)
+fun merge_relayout(f: !Font, r: !Rend, g: MergeGeo, s: &App_record >> _): void =
+  case+ s.merge of
+  | MergeClosed() => ()
+  | @MergeShown(_, m, scroll, rows, width, total) => let
+      val () = if ine(width, g.col_w) then let
+          val n = airlock_int(merge_chunks(m))
+          val () = total := (if n >= 0 then merge_layout_from(n, f, r, g, m, rows, 0, 0) else 0)
+        in width := g.col_w end else ()
+      (* clamp: a merge that fits the window has no scroll range *)
+      val limit = imax(0, isub(total, g.body_h))
+      (* clamp: scrolling above the first line stops there *)
+      val () = scroll := imax(0, imin(limit, scroll))
+      prval () = fold@(s.merge)
+    in end
+
+(* ---- Drawing ----------------------------------------------------------------------- *)
+
+fun merge_paint_wrapped{k:nat} .<k>. (
+  left: int(k), f: !Font, r: !Rend, text: &Buf >> _, st: int, w: int, seg: &Buf >> _, x: int, y: int,
+  lh: int, col: uint
+): void = let
+  val n = buf_len(text)
+in
+  if left = 0 then ()
+  else if ige(st, n) then ()
+  else let
+    val en = name_tip_line_end(f, r, text, st, n, w, seg)
+    val () = draw_buf_range(f, r, text, st, en, x, y, col, seg)
+  in merge_paint_wrapped(left - 1, f, r, text, en, w, seg, x, iadd(y, lh), lh, col) end
+end
+
+fun merge_draw_text_line(
+  f: !Font, r: !Rend, text: &Buf >> _, x: int, y: int, w: int, lh: int, col: uint, seg: &Buf >> _
+): int = let
+  val @(rows, _) = name_tip_measure(MERGE_WRAP_FUEL, f, r, text, 0, w, seg, 0, 0)
+  val () = merge_paint_wrapped(MERGE_WRAP_FUEL, f, r, text, 0, w, seg, x, y, lh, col)
+in imax(1, rows) end
+
+(* The span's lines from y; lines outside the body are measured, not painted. *)
+fun merge_draw_span{k:nat} .<k>. (
+  left: int(k), f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, sp: MergeSpan, line: int, x: int, y: int,
+  col: uint
+): int =
+  if left = 0 then y
+  else if ige(line, sp.hi) then y
+  else if ige(y, iadd(g.body_y, g.body_h)) then y
+  else let
+    var text: Buf = buf_make(128)
+    var seg: Buf = buf_make(128)
+    val () = merge_line(m, sp.side, line, text)
+    val w = merge_text_w(g)
+    val rows = merge_draw_text_line(f, r, text, x, y, w, g.lh, col, seg)
+    val () = buf_free(text)
+    val () = buf_free(seg)
+  in merge_draw_span(left - 1, f, r, g, m, sp, iadd(line, 1), x, iadd(y, imul(rows, g.lh)), col) end
+
+fun merge_draw_marker(f: !Font, r: !Rend, g: MergeGeo, x: int, y: int, folded: int): int = let
+  var b: Buf = buf_make(32)
+  val () = buffer_append_string(b, "⋯ ")
+  val () = buffer_append_integer(b, folded)
+  val () = buffer_append_string(b, " satır aynı")
+  val n = buf_len(b)
+  (* why: the drawn width is not needed after painting *)
+  val () = seen_int(font_draw_buf(f, r, x, y, b, n, col_muted()))
+  val () = buf_free(b)
+in iadd(y, g.lh) end
+
+fun merge_draw_column(
+  f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, col: MergeColumn, x: int, y: int, color: uint
+): void = let
+  val tx = iadd(x, MERGE_LINE_PAD)
+  val n1 = airlock_int(isub(col.first.hi, col.first.lo))
+  val y1 = (if n1 > 0 then merge_draw_span(n1, f, r, g, m, col.first, col.first.lo, tx, y, color) else y): int
+  val y2 = (if igt(col.folded, 0) then merge_draw_marker(f, r, g, tx, y1, col.folded) else y1): int
+  val n2 = airlock_int(isub(col.second.hi, col.second.lo))
+in
+  (* why: the second span ends the column; its lower edge is not needed *)
+  if n2 > 0 then seen_int(merge_draw_span(n2, f, r, g, m, col.second, col.second.lo, tx, y2, color)) else ()
+end
+
+fun merge_hover(s_x: int, s_y: int, x: int, y: int, w: int, h: int): bool =
+  ige(s_x, x) andalso ilt(s_x, iadd(x, w)) andalso ige(s_y, y) andalso ilt(s_y, iadd(y, h))
+
+fun merge_draw_button(
+  f: !Font, r: !Rend, label: string, x: int, y: int, w: int, h: int, active: bool, hover: bool
+): void =
+  ui_button(f, r, x, y, w, h, label, toggle_of(hover), toggle_of(active))
+
+(* A choice button: its one character keeps almost no padding, so it fits the square. *)
+fun merge_draw_choice_button(
+  f: !Font, r: !Rend, label: string, x: int, y: int, size: int, active: bool, hover: bool
+): void = let
+  val bg = if active then col_accent() else if hover then col_surface_hi() else col_surface()
+  val edge = if active orelse hover then col_accent_hi() else col_line()
+  val () = rend_rrect_ex(r, x, y, size, size, 9, 9, 9, 9, bg, bg, 1, edge, 1)
+in
+  ui_draw_fitted_text(f, r, x, y, size, size, 2, 2, On, label, if active then col_white() else col_heading())
+end
+
+(* The buttons of one side in its gutter: take (">" ours, "<" theirs) and reject "X". *)
+fun merge_side_buttons_x(g: MergeGeo, side: MergeSide): int =
+  case+ side of
+  | MergeOurs() => iadd(iadd(g.x_ours, g.col_w), 3)
+  | MergeTheirs() => iadd(iadd(g.x_mid, g.col_w), 3)
+  | MergeBase() => 0
+
+(* Ours: ">" nearest the result is on the left, "X" after it; theirs mirrored. *)
+fun merge_take_x(g: MergeGeo, side: MergeSide): int =
+  case+ side of
+  | MergeOurs() => merge_side_buttons_x(g, side)
+  | MergeTheirs() => iadd(merge_side_buttons_x(g, side), iadd(g.choice, MERGE_BUTTON_GAP))
+  | MergeBase() => 0
+
+fun merge_reject_x(g: MergeGeo, side: MergeSide): int =
+  case+ side of
+  | MergeOurs() => iadd(merge_side_buttons_x(g, side), iadd(g.choice, MERGE_BUTTON_GAP))
+  | MergeTheirs() => merge_side_buttons_x(g, side)
+  | MergeBase() => 0
+
+fun merge_has_side(kind: ChunkKind, side: MergeSide): bool =
+  case+ kind of
+  | ChunkSame() => false
+  | ChunkOurs() => (case+ side of MergeOurs() => true | MergeTheirs() => false | MergeBase() => false)
+  | ChunkTheirs() => (case+ side of MergeTheirs() => true | MergeOurs() => false | MergeBase() => false)
+  | ChunkAgreed() => (case+ side of MergeBase() => false | MergeOurs() => true | MergeTheirs() => true)
+  | ChunkConflict() => (case+ side of MergeBase() => false | MergeOurs() => true | MergeTheirs() => true)
+
+fun merge_draw_choice(
+  f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: int, kind: ChunkKind, side: MergeSide, y: int,
+  hx: int, hy: int
+): void =
+  if not(merge_has_side(kind, side)) then ()
+  else let
+    val take = (case+ side of MergeOurs() => ">" | MergeTheirs() => "<" | MergeBase() => ""): string
+    val tx = merge_take_x(g, side)
+    val rx = merge_reject_x(g, side)
+    val () = merge_draw_choice_button(f, r, take, tx, y, g.choice, merge_is_taken(m, c, side),
+      merge_hover(hx, hy, tx, y, g.choice, g.choice))
+  in
+    merge_draw_choice_button(f, r, "X", rx, y, g.choice, merge_is_rejected(m, c, side),
+      merge_hover(hx, hy, rx, y, g.choice, g.choice))
+  end
+
+fun merge_tint(m: !Merge >> _, c: int, kind: ChunkKind, side: MergeSide): uint = let
+  val decided = merge_is_taken(m, c, side) orelse merge_is_rejected(m, c, side)
+in
+  if decided then col_surface()
+  else case+ kind of
+    | ChunkConflict() => col_danger_soft()
+    | ChunkOurs() => col_accent_soft() | ChunkTheirs() => col_accent_soft()
+    | ChunkAgreed() => col_accent_soft() | ChunkSame() => col_surface()
+end
+
+fun merge_draw_tints(r: !Rend, g: MergeGeo, m: !Merge >> _, c: int, kind: ChunkKind, y: int, h: int): void = let
+  val () = if merge_has_side(kind, MergeOurs) then
+    rend_rect(r, g.x_ours, y, g.col_w, h, merge_tint(m, c, kind, MergeOurs)) else ()
+  val () = if merge_has_side(kind, MergeTheirs) then
+    rend_rect(r, g.x_theirs, y, g.col_w, h, merge_tint(m, c, kind, MergeTheirs)) else ()
+in
+  case+ kind of
+  | ChunkSame() => ()
+  | ChunkOurs() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
+  | ChunkTheirs() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
+  | ChunkAgreed() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
+  | ChunkConflict() => rend_rect(r, g.x_mid, y, g.col_w, h, col_surface())
+end
+
+fun merge_draw_chunk(
+  f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: int, y: int, h: int, hx: int, hy: int
+): void = let
+  val k = merge_chunk(m, c)
+  val ty = iadd(y, MERGE_BLOCK_PAD)
+  val () = merge_draw_tints(r, g, m, c, k.kind, y, isub(h, 2))
+  val color = (case+ k.kind of
+    | ChunkSame() => col_muted() | ChunkOurs() => col_text() | ChunkTheirs() => col_text()
+    | ChunkAgreed() => col_text() | ChunkConflict() => col_text()): uint
+  val () = merge_draw_column(f, r, g, m, merge_side_column(m, c, k, 0, g.context), g.x_ours, ty, color)
+  val () = merge_draw_column(f, r, g, m, merge_side_column(m, c, k, 1, g.context), g.x_mid, ty, color)
+  val () = merge_draw_column(f, r, g, m, merge_side_column(m, c, k, 2, g.context), g.x_theirs, ty, color)
+  val () = merge_draw_choice(f, r, g, m, c, k.kind, MergeOurs, ty, hx, hy)
+in
+  merge_draw_choice(f, r, g, m, c, k.kind, MergeTheirs, ty, hx, hy)
+end
+
+fun merge_draw_chunks{k:nat} .<k>. (
+  left: int(k), f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, rows: &Buf >> _, c: int, scroll: int,
+  hx: int, hy: int
+): void =
+  if left = 0 then ()
+  else let
+    val y = iadd(g.body_y, isub(merge_word_get(rows, imul(c, MERGE_ROW_WORDS)), scroll))
+    val h = merge_word_get(rows, iadd(imul(c, MERGE_ROW_WORDS), 1))
+    val () = if igt(iadd(y, h), g.body_y) andalso ilt(y, iadd(g.body_y, g.body_h)) then
+      merge_draw_chunk(f, r, g, m, c, y, h, hx, hy) else ()
+  in merge_draw_chunks(left - 1, f, r, g, m, rows, iadd(c, 1), scroll, hx, hy) end
+
+(* A column's heading, its short form where the column is too narrow for the whole. *)
+fun merge_draw_header(
+  f: !Font, r: !Rend, g: MergeGeo, x: int, full: string, brief: string, col: uint
+): void = let
+  val needed = iadd(font_width(f, r, c_str_ptr(full), c_strlen(full)), imul(MERGE_LINE_PAD, 2))
+  val label = (if ile(needed, g.col_w) then full else brief): string
+in ui_draw_fitted_text(f, r, x, g.head_y, g.col_w, g.lh, MERGE_LINE_PAD, 0, Off, label, col) end
+
+fun merge_draw_titles(f: !Font, r: !Rend, g: MergeGeo, path: !Buf): void = let
+  var title: Buf = buf_make(256)
+  var name: Buf = buf_make(128)
+  val () = base_name(path, name)
+  val () = buffer_append_string(title, "Dışarıda değişti: ")
+  val () = buffer_append_all(title, name)
+  val () = ui_draw_fitted_buf(f, r, iadd(g.mx, MERGE_PAD), iadd(g.my, MERGE_HEADER_Y), isub(g.apply_x, iadd(g.mx, imul(MERGE_PAD, 2))), g.btn_h, 0, 0, Off, title, col_heading())
+  val () = buf_free(title)
+  val () = buf_free(name)
+  val () = merge_draw_header(f, r, g, g.x_ours, "Bizim (kaydedilmemiş)", "Bizim", col_accent_hi())
+  val () = merge_draw_header(f, r, g, g.x_mid, "Sonuç (eski hâlden)", "Sonuç", col_heading())
+in
+  ui_draw_fitted_text(f, r, g.x_theirs, g.head_y, g.col_w, g.lh, MERGE_LINE_PAD, 0, Off, "Dışarıdaki", col_accent_hi())
+end
+
+fun merge_draw_footer(f: !Font, r: !Rend, g: MergeGeo, pending: int, hx: int, hy: int): void = let
+  var status: Buf = buf_make(64)
+  val () = if igt(pending, 0) then let
+      val () = buffer_append_integer(status, pending)
+    in buffer_append_string(status, " karar bekliyor") end
+    else buffer_append_string(status, "Bütün değişiklikler karara bağlandı")
+  val () = ui_draw_fitted_buf(f, r, iadd(g.mx, MERGE_PAD), g.foot_y, isub(g.later_x, iadd(g.mx, imul(MERGE_PAD, 2))), g.btn_h, 0, 0, Off, status, col_muted())
+  val () = buf_free(status)
+  val () = merge_draw_button(f, r, "Sonra", g.later_x, g.foot_y, g.later_w, g.btn_h, false,
+    merge_hover(hx, hy, g.later_x, g.foot_y, g.later_w, g.btn_h))
+  val ready = ile(pending, 0)
+in
+  if ready then merge_draw_button(f, r, "Onayla", g.ok_x, g.foot_y, g.ok_w, g.btn_h, true,
+    merge_hover(hx, hy, g.ok_x, g.foot_y, g.ok_w, g.btn_h))
+  else let
+    val () = rend_rrect_ex(r, g.ok_x, g.foot_y, g.ok_w, g.btn_h, 9, 9, 9, 9, col_side(), col_side(), 1, col_line(), 1)
+  in ui_draw_fitted_text(f, r, g.ok_x, g.foot_y, g.ok_w, g.btn_h, 8, 8, On, "Onayla", col_muted()) end
+end
+
+fun merge_draw_window(f: !Font, r: !Rend, g: MergeGeo, s: &App_record >> _): void = let
+  val hx = s.hoverx
+  val hy = s.hovery
+in
+  case+ s.merge of
+  | MergeClosed() => ()
+  | @MergeShown(path, m, scroll, rows, _, total) => let
+      val () = ui_pane_begin(r, g.mx, g.my, g.dw, g.dh, col_side())
+      val () = merge_draw_titles(f, r, g, path)
+      val () = merge_draw_button(f, r, "Çakışmayanları uygula", g.apply_x, iadd(g.my, MERGE_HEADER_Y), g.apply_w, g.btn_h,
+        false, merge_hover(hx, hy, g.apply_x, iadd(g.my, MERGE_HEADER_Y), g.apply_w, g.btn_h))
+      val () = ui_divider(r, g.mx, isub(g.body_y, 6), g.dw, Horizontal)
+      val () = rend_clip_push(r, g.mx, g.body_y, g.dw, g.body_h)
+      val n = airlock_int(merge_chunks(m))
+      val () = if n >= 0 then merge_draw_chunks(n, f, r, g, m, rows, 0, scroll, hx, hy) else ()
+      val () = rend_clip_pop(r)
+      val () = if igt(total, g.body_h) then
+        ui_scroll_bar(r, isub(iadd(g.mx, g.dw), 15), g.body_y, 12, g.body_h, Vertical, total, g.body_h, scroll, Off, Off)
+        else ()
+      val () = ui_divider(r, g.mx, isub(g.foot_y, 12), g.dw, Horizontal)
+      val () = merge_draw_footer(f, r, g, merge_pending(m), hx, hy)
+      prval () = fold@(s.merge)
+    in end
+end
+
+fun draw_merge_window(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
+  case+ a of
+  | @APP(s) => let
+      val () = if merge_is_open(s) then let
+          val () = font_set_px(f, merge_font_px(s, w))
+          val g = merge_geo(f, r, w, h, s.run.merge_context)
+          val () = merge_relayout(f, r, g, s)
+        in merge_draw_window(f, r, g, s) end else ()
+      val () = font_set_px(f, s.fontpx)
+    in fold@(a) end

@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "effect/need.sats"
+staload "ui_workspace/common/ui_common.sats"
 
 (* The file tree reads and changes nothing itself (Ingress phase 6): every listing, stat and
    file system change is a request (effect/need.sats) the shell answers through the door
@@ -8,22 +9,23 @@ staload "effect/need.sats"
 (* ---- Listing --------------------------------------------------------------------
 
    The tree is listed depth first, as rows (meta: depth, kind, text offset, path length;
-   text: the paths): a directory's entries in the order the system lists them, each
+   text: the paths): a directory's entries in the order of the sort (directories before
+   files, ui_tree_order.sats), each
    subdirectory listed right after its row, down to MAX_TREE_DEPTH (6) levels and at most
-   MAX_TREE_ITEMS rows; dot entries are skipped. Each directory is one NeedDir; a directory
+   MAX_TREE_ITEMS rows; dot entries are skipped. Each directory is one NeedStampedDir; a directory
    with more than MAX_TREE_ENTRIES entries is cut (logged). *)
 datavtype TreeFrames(int, int) =
   | TreeFramesNil(0, 0) of ()
-  | {s,m,m2:nat} TreeFramesCons(s+1, m) of ([d:nat | d <= 6] int(d), Buf, DirList(m), [l:nat] int(l), TreeFrames(s, m2))
+  | {s,m,m2:nat} TreeFramesCons(s+1, m) of ([d:nat | d <= 6] int(d), Buf, StampedList(m), [l:nat] int(l), TreeFrames(s, m2))
 (* The walk so far, and the directory (its depth and path) whose listing was asked for. *)
-datavtype TreeWalk = {s,m:nat} TreeWalkOf of (TreeFrames(s, m), [d:nat | d <= 6] int(d), Buf)
+datavtype TreeWalk = {s,m:nat} TreeWalkOf of (TreeFrames(s, m), [d:nat | d <= 6] int(d), Buf, TreeSort)
 datavtype TreeScan =
   | TreeScanDone of ()
-  | TreeScanAsk of (Need(nk_dir), TreeWalk)
+  | TreeScanAsk of (Need(nk_stamped), TreeWalk)
 (* The listing of path at depth; n rows are already there (nothing is listed past the limit
    or outside depths 0..6). *)
-fun tree_scan_start(path: !Buf, depth: int, n: int): TreeScan
-fun tree_scan_resume(w: TreeWalk, a: Answer(nk_dir), meta: &Buf >> _, text: &Buf >> _, n: &int >> _): TreeScan
+fun tree_scan_start(path: !Buf, depth: int, n: int, sort: TreeSort): TreeScan
+fun tree_scan_resume(w: TreeWalk, a: Answer(nk_stamped), meta: &Buf >> _, text: &Buf >> _, n: &int >> _): TreeScan
 fun tree_walk_free(w: TreeWalk): void
 
 (* ---- Changes --------------------------------------------------------------------
@@ -37,6 +39,9 @@ fun tree_op_done(path: Buf, event: string, a: Answer(nk_op)): bool
 
 (* A new note (name.md unless the name has a dot) or folder in dir; none for an empty name. *)
 fun tree_create_op(dir: !Buf, name: !Buf, isdir: bool): TreeOp
+(* Creating never replaces what is already there: when the stat of the target finds
+   something, the change is dropped (logged) and the caller opens what exists. *)
+fun tree_create_taken(path: !Buf, a: Answer(nk_stat)): bool
 
 (* Renaming old to name (trimmed) in the same directory, keeping .md on a note: first the
    kind of old is asked (a directory never gets .md), none for an empty, "." / ".." or

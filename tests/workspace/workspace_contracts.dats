@@ -30,6 +30,7 @@ staload "ui_workspace/commands/ui_keymap.sats"
 staload "ui_workspace/commands/ui_menu.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/application/tree_effects.sats"
+staload "ui_workspace/merge/merge3.sats"
 
 macdef TEST_BUFFER_BYTES = 1024
 macdef SESSION_FONT_PIXELS = 18
@@ -400,6 +401,131 @@ in
   check(ok_f andalso ok_d andalso ok_del andalso ok_rn)
 end
 
+(* ---- The file tree's order ---- *)
+
+datavtype Scanned = ScannedOf of (Buf, Buf, int)
+
+fun scanned_free(x: Scanned): void = let
+  val+ ~ScannedOf(meta, text, _) = x
+  val () = buf_free(meta)
+in buf_free(text) end
+
+fun scan_sorted(pf: !Ingress | v: !Buf, sort: TreeSort): Scanned = let
+  var meta: Buf = buf_make(64)
+  var text: Buf = buf_make(64)
+  var n: int = 0
+  val () = app_tree_scan(pf | v, 0, meta, text, n, sort)
+in ScannedOf(meta, text, n) end
+
+(* Row i of the scan is the entry whose path ends in tail. *)
+fun row_is(x: !Scanned, i: int, tail: string): bool =
+  case+ x of
+  | @ScannedOf(meta, text, n) => let
+      var path: Buf = buf_make(256)
+      val () = if ilt(i, n) then row_path(text, meta, i, path) else buffer_clear(path)
+      val ok = ends(path, tail)
+      val () = buf_free(path)
+      prval () = fold@(x)
+    in ok end
+
+fun row_count(x: !Scanned): int =
+  case+ x of
+  | ScannedOf(_, _, n) => n
+
+fun touch_in(pf: !Ingress | vs: string, tail: string): void = let
+  val p = make_child_path(vs, tail)
+  val _ = fs_atomic_write(buffer_c_string(p), c_str_ptr("abc\n"), 4)
+  val () = buf_free(p)
+in
+  (* later than the file system's timestamp granularity *)
+  ingress_pause(pf | 30000)
+end
+
+fun dir_in(vs: string, tail: string): void = let
+  val p = make_child_path(vs, tail)
+  val _ = fs_mkdir(buffer_c_string(p))
+in buf_free(p) end
+
+(* Directories first in every order; names by the Turkish alphabet, digit runs by value. *)
+fun tree_order_by_name(pf: !Ingress | v: !Buf): bool = let
+  val up = scan_sorted(pf | v, SortNameAsc)
+  val ok_up = ieq(row_count(up), 9)
+    andalso row_is(up, 0, "/alfa") andalso row_is(up, 1, "/alfa/inner.md") andalso row_is(up, 2, "/Zeta")
+    andalso row_is(up, 3, "/a2.md") andalso row_is(up, 4, "/a10.md") andalso row_is(up, 5, "/b.md")
+    andalso row_is(up, 6, "/Çay.md") andalso row_is(up, 7, "/dal.md") andalso row_is(up, 8, "/zeytin.md")
+  val () = scanned_free(up)
+  val down = scan_sorted(pf | v, SortNameDesc)
+  val ok_down = row_is(down, 0, "/Zeta") andalso row_is(down, 1, "/alfa") andalso row_is(down, 2, "/alfa/inner.md")
+    andalso row_is(down, 3, "/zeytin.md") andalso row_is(down, 8, "/a2.md")
+  val () = scanned_free(down)
+in ok_up andalso ok_down end
+
+(* The files were written in the order zeytin, dal, Çay, b, a10, a2: newest first is the
+   reverse. Both directories stay above them. *)
+fun tree_order_by_time(pf: !Ingress | v: !Buf, newest: TreeSort, oldest: TreeSort): bool = let
+  val down = scan_sorted(pf | v, newest)
+  val ok_new = row_is(down, 3, "/a2.md") andalso row_is(down, 4, "/a10.md") andalso row_is(down, 8, "/zeytin.md")
+  val () = scanned_free(down)
+  val up = scan_sorted(pf | v, oldest)
+  val ok_old = row_is(up, 3, "/zeytin.md") andalso row_is(up, 4, "/dal.md") andalso row_is(up, 8, "/a2.md")
+  val () = scanned_free(up)
+in ok_new andalso ok_old end
+
+(* A new note with the name of an existing one leaves it as it is. *)
+fun tree_create_keeps(pf: !Ingress | v: !Buf): bool = let
+  var name: Buf = buf_make(16)
+  val () = buffer_append_string(name, "dal")
+  var made: Buf = buf_make(256)
+  val named = app_do_create(pf | v, name, false, made)
+  val ok = named andalso ends(made, "/dal.md") andalso ieq(fs_size(buffer_c_string(made)), 4)
+  val () = buf_free(name)
+  val () = buf_free(made)
+in ok end
+
+(* One physical save of a note, as the editor does it. *)
+fun save_note(pf: !Ingress | vs: string, tail: string): bool = let
+  val p = make_child_path(vs, tail)
+  var body: Buf = buf_make(16)
+  val () = buffer_append_string(body, "saved\n")
+  val ok = answer_written(ingress_answer(pf | NeedWrite(WriteNotePhysical(), need_path_of(p), body)))
+  val () = buf_free(p)
+  val () = ingress_pause(pf | 30000)
+in ok end
+
+(* The oldest note, saved twice, is the newest by change and still the oldest by creation. *)
+fun tree_creation_survives_saves(pf: !Ingress | v: !Buf, vs: string): bool = let
+  val first = save_note(pf | vs, "zeytin.md")
+  val second = save_note(pf | vs, "zeytin.md")
+  val changed = scan_sorted(pf | v, SortModifiedNew)
+  val ok_changed = row_is(changed, 3, "/zeytin.md")
+  val () = scanned_free(changed)
+  val ok_born = tree_order_by_time(pf | v, SortCreatedNew, SortCreatedOld)
+in first andalso second andalso ok_changed andalso ok_born end
+
+fun tree_order_contracts(pf: !Ingress | root: string): Nat = let
+  val v = make_child_path(root, "order_vault")
+  val _ = fs_mkdir(buffer_c_string(v))
+  val vs = buffer_c_string(v)
+  val () = dir_in(vs, "Zeta")
+  val () = dir_in(vs, "alfa")
+  val () = touch_in(pf | vs, "alfa/inner.md")
+  val () = touch_in(pf | vs, "zeytin.md")
+  val () = touch_in(pf | vs, "dal.md")
+  val () = touch_in(pf | vs, "Çay.md")
+  val () = touch_in(pf | vs, "b.md")
+  val () = touch_in(pf | vs, "a10.md")
+  val () = touch_in(pf | vs, "a2.md")
+  val by_name = tree_order_by_name(pf | v)
+  val by_change = tree_order_by_time(pf | v, SortModifiedNew, SortModifiedOld)
+  val by_birth = tree_order_by_time(pf | v, SortCreatedNew, SortCreatedOld)
+  val kept = tree_create_keeps(pf | v)
+  val survives = tree_creation_survives_saves(pf | v, vs)
+  val () = println!("event=tree_order_contracts name=", by_name, " modified=", by_change, " created=", by_birth, " kept=", kept, " saved=", survives)
+  val () = buf_free(v)
+in
+  check(by_name andalso by_change andalso by_birth andalso kept andalso survives)
+end
+
 (* A prefs file with numbers that do not fit or are not numbers is rejected (logged):
    the font size falls back to its default, the document size follows it, the sidebar
    width keeps the session's value. *)
@@ -432,7 +558,7 @@ fun configuration(pf: !Ingress | root: string): Nat = let
   val selected=loaded andalso ieq(c_strcmp(buffer_c_string(active),root),0)
   val ()=buf_free(active)
   val strip_err=check_md_strip_one("/a/din/mini vird.md","mini vird")+check_md_strip_one("/a/din/not.MD","not")+check_md_strip_one("/a/din/resim.png","resim.png")+check_md_strip_one("/a/din/.md",".md")
-  val ui_err = menu_contract_checks()+tree_dup_delete_contracts(pf | root)
+  val ui_err = menu_contract_checks()+tree_dup_delete_contracts(pf | root)+tree_order_contracts(pf | root)
 in prefs_reject_contracts(pf | )+check(selected)+load_session(pf | root)+strip_err+ui_err end
 
 fun document_case(index: int): string =
@@ -660,12 +786,141 @@ fun history_contracts(): Nat = let
   val () = (buf_free(p1); buf_free(p2); buf_free(p3); buf_free(p4); buf_free(old_p); buf_free(new_p))
 in (err+( (err_e+err_c)+check(mid_ok andalso trunc_ok andalso len_ok))) end
 
+(* ---- The three-way merge ---- *)
+
+fun text_of(s: string): Buf = let
+  var b: Buf = buf_make(64)
+  val () = buffer_append_string(b, s)
+in b end
+
+fun choose_all{k:nat} .<k>. (left: int(k), m: !Merge >> _, c: int, ours: bool, theirs: bool): void =
+  if left = 0 then ()
+  else let
+    val () = merge_choose(m, c, MergeOurs, ours)
+    val () = merge_choose(m, c, MergeTheirs, theirs)
+  in choose_all(left - 1, m, iadd(c, 1), ours, theirs) end
+
+fun decided(m: !Merge >> _, ours: bool, theirs: bool): void = let
+  val n = airlock_int(merge_chunks(m))
+in if n >= 0 then choose_all(n, m, 0, ours, theirs) else () end
+
+fun result_is(m: !Merge >> _, want: !Buf): bool = let
+  var got: Buf = buf_make(64)
+  val () = merge_result(m, got)
+  val n = buf_len(got)
+  val ok = ieq(n, buf_len(want)) andalso buf_range_eq(got, 0, want, 0, n)
+  val () = buf_free(got)
+in ok end
+
+(* The merge of base, ours and theirs with every change of the chosen sides taken. *)
+fun merges_to(base: string, ours: string, theirs: string, take_o: bool, take_t: bool, want: string): bool = let
+  var m: Merge = merge_open(text_of(base), text_of(ours), text_of(theirs))
+  val () = decided(m, take_o, take_t)
+  val resolved = ieq(merge_pending(m), 0)
+  val w = text_of(want)
+  val ok = resolved andalso result_is(m, w)
+  val () = buf_free(w)
+  val () = merge_free(m)
+in ok end
+
+fun first_change{k:nat} .<k>. (left: int(k), m: !Merge >> _, c: int): ChunkKind =
+  if left = 0 then ChunkSame
+  else let val chunk = merge_chunk(m, c) in
+    case+ chunk.kind of
+    | ChunkSame() => first_change(left - 1, m, iadd(c, 1))
+    | ChunkOurs() => ChunkOurs | ChunkTheirs() => ChunkTheirs
+    | ChunkAgreed() => ChunkAgreed | ChunkConflict() => ChunkConflict
+  end
+
+fun kind_is(base: string, ours: string, theirs: string, want: int): bool = let
+  var m: Merge = merge_open(text_of(base), text_of(ours), text_of(theirs))
+  val n = airlock_int(merge_chunks(m))
+  val kind = (if n >= 0 then first_change(n, m, 0) else ChunkSame): ChunkKind
+  val got = (case+ kind of
+    | ChunkSame() => 0 | ChunkOurs() => 1 | ChunkTheirs() => 2 | ChunkAgreed() => 3 | ChunkConflict() => 4): int
+  val () = merge_free(m)
+in ieq(got, want) end
+
+fun merge_cases(): bool = let
+  val both = merges_to("a\nb\nc\n", "a\nB\nc\n", "a\nb\nc\nd\n", true, true, "a\nB\nc\nd\n")
+  val none = merges_to("a\nb\nc\n", "a\nB\nc\n", "a\nb\nc\nd\n", false, false, "a\nb\nc\n")
+  val ours_only = merges_to("a\nb\nc\n", "a\nB\nc\n", "a\nb\nc\nd\n", true, false, "a\nB\nc\n")
+  val conflict = merges_to("x\n", "y\n", "z\n", true, true, "y\nz\n")
+  val keep_theirs = merges_to("x\n", "y\n", "z\n", false, true, "z\n")
+  val empty_base = merges_to("", "bizim\n", "", true, true, "bizim\n")
+  val deleted = merges_to("a\nb\nc\n", "a\nc\n", "a\nb\nc\n", true, true, "a\nc\n")
+  val unended = merges_to("a\n", "a\nours", "a\ntheirs", true, true, "a\nours\ntheirs")
+  val kinds = kind_is("a\n", "b\n", "a\n", 1) andalso kind_is("a\n", "a\n", "b\n", 2)
+    andalso kind_is("a\n", "b\n", "b\n", 3) andalso kind_is("a\n", "b\n", "c\n", 4)
+    andalso kind_is("a\nb\n", "A\nb\n", "a\nB\n", 4) andalso kind_is("a\nm\nb\n", "A\nm\nb\n", "a\nm\nB\n", 1)
+  val () = println!("event=merge_cases both=", both, " none=", none, " ours=", ours_only, " conflict=", conflict,
+    " theirs=", keep_theirs, " empty=", empty_base, " deleted=", deleted, " unended=", unended, " kinds=", kinds)
+in
+  both andalso none andalso ours_only andalso conflict andalso keep_theirs andalso empty_base
+    andalso deleted andalso unended andalso kinds
+end
+
+(* A pseudo random text of up to 40 short lines over a small alphabet (so lines repeat). *)
+fun next_random(x: int): int = let
+  val y = iadd(imul(anth_iand(x, 32767), 25173), 13849)
+in anth_iand(y, 65535) end
+
+fun random_lines{k:nat} .<k>. (left: int(k), b: &Buf >> _, x: int): int =
+  if left = 0 then x
+  else let
+    val y = next_random(x)
+    val () = buf_push(b, iadd(97, imod(idiv(y, 7), 5)))
+    val () = buf_push(b, 10)
+  in random_lines(left - 1, b, y) end
+
+fun random_text(seed: int, b: &Buf >> _): int = let
+  val y = next_random(seed)
+  val n = airlock_int(imod(idiv(y, 3), 40))
+in if n >= 0 then random_lines(n, b, y) else y end
+
+(* Taking everything of one side that changed a copy of the base gives that side. *)
+fun roundtrip_once(a: !Buf, b: !Buf): bool = let
+  var m1: Merge = merge_open(buffer_clone(a), buffer_clone(b), buffer_clone(a))
+  val () = decided(m1, true, true)
+  val ours_ok = result_is(m1, b)
+  val () = decided(m1, false, false)
+  val base_ok = result_is(m1, a)
+  val () = merge_free(m1)
+  var m2: Merge = merge_open(buffer_clone(a), buffer_clone(a), buffer_clone(b))
+  val () = decided(m2, true, true)
+  val theirs_ok = result_is(m2, b)
+  val () = merge_free(m2)
+  var m3: Merge = merge_open(buffer_clone(a), buffer_clone(b), buffer_clone(b))
+  val () = decided(m3, true, true)
+  val agreed_ok = result_is(m3, b)
+  val () = merge_free(m3)
+in ours_ok andalso base_ok andalso theirs_ok andalso agreed_ok end
+
+fun roundtrips{k:nat} .<k>. (left: int(k), seed: int, bad: int): int =
+  if left = 0 then bad
+  else let
+    var a: Buf = buf_make(128)
+    var b: Buf = buf_make(128)
+    val s1 = random_text(seed, a)
+    val s2 = random_text(iadd(s1, left), b)
+    val ok = roundtrip_once(a, b)
+    val () = buf_free(a)
+    val () = buf_free(b)
+  in roundtrips(left - 1, s2, (if ok then bad else iadd(bad, 1))) end
+
+fun merge_contracts(): Nat = let
+  val cases = merge_cases()
+  val bad = roundtrips(600, 1, 0)
+  val () = println!("event=merge_roundtrips runs=600 bad=", bad)
+in check(cases andalso ieq(bad, 0)) end
+
 fun run(pf: !Ingress | mode: string,root: string): Nat =
   if ieq(c_strcmp(mode,"image"),0) then images(root)
   else if ieq(c_strcmp(mode,"config"),0) then configuration(pf | root)
   else if ieq(c_strcmp(mode,"document"),0) then documents(DOCUMENT_CASES,0,0)
   else if ieq(c_strcmp(mode,"keymap"),0) then keymap_contracts(pf | )
   else if ieq(c_strcmp(mode,"history"),0) then history_contracts()
+  else if ieq(c_strcmp(mode,"merge"),0) then merge_contracts()
   else 1
 
 implement main0() =

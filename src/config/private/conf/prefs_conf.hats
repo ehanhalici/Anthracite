@@ -1,6 +1,21 @@
 (* Global cross-vault PC preferences, <config_dir>/config.json: every field is optional. *)
 
-fun build_prefs_json(json: &Buf >> Buf, font_p: string, font_px: int, doc_font_px: int, sidew: int): void = let
+fun append_choice(json: &Buf >> Buf, key: string, v: int): void = let
+  val () = buffer_append_string(json, ",\n  ")
+  val () = buffer_append_string(json, key)
+  val () = buffer_append_string(json, ": ")
+in buffer_append_integer(json, v) end
+
+fun append_run_prefs{k:nat | k <= OPT_COUNT} .<OPT_COUNT - k>. (json: &Buf >> Buf, run: RunPrefs, i: int(k)): void =
+  if i >= OPT_COUNT then ()
+  else let
+    val o = opt_at(i)
+    val () = append_choice(json, opt_key(o), opt_get(run, o))
+  in append_run_prefs(json, run, i + 1) end
+
+fun build_prefs_json(
+  json: &Buf >> Buf, font_p: string, font_px: int, doc_font_px: int, sidew: int, sort: TreeSort, run: RunPrefs
+): void = let
   val () = buffer_clear(json)
   val () = buffer_append_string(json, "{\n  \"font_path\": \"")
   val () = buffer_append_string(json, font_p)
@@ -10,14 +25,59 @@ fun build_prefs_json(json: &Buf >> Buf, font_p: string, font_px: int, doc_font_p
   val () = buffer_append_integer(json, doc_font_px)
   val () = buffer_append_string(json, ",\n  \"sidebar_width\": ")
   val () = buffer_append_integer(json, sidew)
+  val () = buffer_append_string(json, ",\n  \"tree_sort\": ")
+  val () = buffer_append_integer(json, tree_sort_code(sort))
+  val () = append_run_prefs(json, run, 0)
 in
   buffer_append_string(json, "\n}\n")
 end
 
-implement conf_prefs_json(font_p, font_px, doc_font_px, sidew) = let
+implement conf_prefs_json(font_p, font_px, doc_font_px, sidew, sort, run) = let
   var json = buf_make(BUF_SZ_CONTENT)
-  val () = build_prefs_json(json, font_p, font_px, doc_font_px, sidew)
+  val () = build_prefs_json(json, font_p, font_px, doc_font_px, sidew, sort, run)
 in json end
+
+(* One choice of the settings window: absent keeps the default; not a number, malformed or
+   outside its range is recorded and keeps it too. *)
+fun prefs_choice{n,k:nat}(
+  b: !BufN(n), key: string, klen: int(k), o: Opt, run: RunPrefs, rj: &ConfRejectList >> ConfRejectList
+): RunPrefs =
+  case+ int_field(b, key, klen) of
+  | ~IntAt(v) =>
+    if ige(v, opt_min(o)) andalso ile(v, opt_max(o)) then opt_set(run, o, v)
+    else let val () = reject_push(rj, opt_kind(o), ConfOutOfRange(), "prefs_run_default") in run end
+  | ~IntBad(why) => (case+ why of
+    | ConfAbsent() => run
+    | ConfNotNumber() => let val () = reject_push(rj, opt_kind(o), why, "prefs_run_default") in run end
+    | ConfOutOfRange() => let val () = reject_push(rj, opt_kind(o), why, "prefs_run_default") in run end
+    | ConfMalformed() => let val () = reject_push(rj, opt_kind(o), why, "prefs_run_default") in run end)
+
+fun prefs_choices{n:nat}{k:nat | k <= OPT_COUNT} .<OPT_COUNT - k>. (
+  b: !BufN(n), i: int(k), run: RunPrefs, rj: &ConfRejectList >> ConfRejectList
+): RunPrefs =
+  if i >= OPT_COUNT then run
+  else let
+    val o = opt_at(i)
+    val key = opt_key(o)
+    val [len:int] len = airlock_int(c_strlen(key))
+    val next = (if len >= 0 then prefs_choice(b, key, len, o, run, rj) else run): RunPrefs
+  in prefs_choices(b, i + 1, next, rj) end
+
+implement prefs_run(b, rj) = prefs_choices(b, 0, run_prefs_default(), rj)
+
+fun rejected_tree_sort(rj: &ConfRejectList >> ConfRejectList, why: ConfReason): TreeSort = let
+  val () = reject_push(rj, "config.prefs.tree_sort", why, "prefs_tree_sort_name")
+in SortNameAsc end
+
+implement prefs_tree_sort(b, rj) =
+  case+ int_field(b, KEY_TREE_SORT, KEY_TREE_SORT_LEN) of
+  | ~IntAt(v) =>
+    if ige(v, 0) andalso ile(v, 5) then tree_sort_of_code(v) else rejected_tree_sort(rj, ConfOutOfRange())
+  | ~IntBad(why) => (case+ why of
+    | ConfAbsent() => SortNameAsc
+    | ConfNotNumber() => rejected_tree_sort(rj, why)
+    | ConfOutOfRange() => rejected_tree_sort(rj, why)
+    | ConfMalformed() => rejected_tree_sort(rj, why))
 
 fun font_if_named(ok: bool, fp: Buf): Option_vt(Buf) =
   if ok andalso igt(buf_len(fp), 0) then Some_vt(fp)

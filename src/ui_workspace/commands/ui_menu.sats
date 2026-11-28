@@ -20,6 +20,7 @@ datatype MenuVariant =
   | MenuVarReadText
   | MenuVarTreeItem
   | MenuVarTreeEmpty
+  | MenuVarSort
 
 datatype SubmenuL1 =
   | SubNone
@@ -50,10 +51,11 @@ datavtype ContextAction =
   | CtxInsert of InsertEdit
   | CtxClip of ClipAction
   | CtxTree of TreeAction
+  | CtxSort of TreeSort
 
 (* Total, injective numbering of ContextAction (equality and tests): 0 none, 100+ wrap, 200+ prefix,
-   300+ insert, 400+ clip, 500+ tree. *)
-fun context_action_code(a: !ContextAction): [r:nat | r <= 508] int(r)
+   300+ insert, 400+ clip, 500+ tree, 600+ sort. *)
+fun context_action_code(a: !ContextAction): [r:nat | r <= 605] int(r)
 fun context_action_free(a: ContextAction): void
 fun sub_menu_code(s: SubmenuL1): [r:nat | r <= 3] int(r)
 
@@ -86,4 +88,5 @@ fun menu_hit_sub(sub: SubmenuL1, sx: int, sy: int, sw: int, x: int, y: int): [r:
 fun menu_sub_pos(mv: MenuVariant, sub: SubmenuL1, mx: int, my: int, mw: int, sub_w: int, w: int, h: int, sx: &int >> _, sy: &int >> _, sw: &int >> _): void
 fun menu_clamp_root(mv: MenuVariant, mx: &int >> _, my: &int >> _, mw: int, w: int, h: int): void
 fun menu_compute_width(f: !Font, r: !Rend): [w:nat] int(w)
-fun draw_menu_v2(f: !Font, r: !Rend, mv: MenuVariant, sub: SubmenuL1, mx: int, my: int, mw: int, sx: int, sy: int, sw: int, hx: int, hy: int): void
+(* checked: the root row carrying the check mark (the sort menu's current order), ~1 none. *)
+fun draw_menu_v2(f: !Font, r: !Rend, mv: MenuVariant, sub: SubmenuL1, mx: int, my: int, mw: int, sx: int, sy: int, sw: int, hx: int, hy: int, checked: int): void

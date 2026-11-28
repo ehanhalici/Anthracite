@@ -130,6 +130,36 @@ fun doc_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_clear_nodes{n,t:nat}(d: &DocOf(n, t) >> DocOf(0, t)): void
 
 fun doc_open(): Doc
+
+(* ---- The note on disk ------------------------------------------------------------
+
+   An edit is kept in memory and in the note's unsaved copy; the note itself is written only
+   after a pause (the shell's autosave) or when asked. While edits are unwritten the document
+   keeps the note as it was on disk when they began (base): the base of a three-way merge
+   when another program changes the note. *)
+datatype DocConflict =
+  | DocInSync
+  (* the note changed on disk under unwritten edits: the merge is to be asked for *)
+  | DocConflicted
+  (* the note was removed on disk: nothing is written until the user saves *)
+  | DocRemoved
+  (* the user put the merge off: nothing is written until it is asked again *)
+  | DocPostponed
+fun doc_conflict{n,t:nat}(d: !DocOf(n, t)): DocConflict
+fun doc_set_conflict{n,t:nat}(d: !DocOf(n, t), c: DocConflict): void
+(* Whether the shell has looked at the unsaved copy of a freshly loaded note. *)
+fun doc_adopted{n,t:nat}(d: !DocOf(n, t)): bool
+fun doc_set_adopted{n,t:nat}(d: !DocOf(n, t)): void
+(* When the last unwritten edit was made; 0 when everything is on disk. *)
+fun doc_unsaved_at{n,t:nat}(d: !DocOf(n, t)): Instant
+fun doc_set_unsaved{n,t:nat}(d: !DocOf(n, t), at: Instant): void
+(* The document takes b as its base. *)
+fun doc_set_base{n,t:nat}(d: !DocOf(n, t), b: Buf): void
+fun doc_base_copy{n,t:nat}(d: !DocOf(n, t), dst: &Buf >> _): void
+fun doc_base_equals{n,t:nat}(d: !DocOf(n, t), b: !Buf): bool
+fun doc_text_equals{n,t:nat}(d: !DocOf(n, t), b: !Buf): bool
+(* Everything is on disk: no unwritten edit, no base, no conflict. *)
+fun doc_mark_saved{n,t:nat}(d: !DocOf(n, t)): void
 (* The time source the shell gave this document for timing its reparses; a document the
    shell has not given one (tests, tools) reads 0 and its reparses are not timed. *)
 fun doc_set_clock{n,t:nat}(d: !DocOf(n, t), clock: Clock): void

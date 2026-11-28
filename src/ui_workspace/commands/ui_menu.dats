@@ -88,7 +88,7 @@ implement is_sub_none(s) = ieq(sub_menu_code(s), 0)
 
 implement sub_menu_eq(a, b) = ieq(sub_menu_code(a), sub_menu_code(b))
 
-(* Codes: 0 none, 100+ wrap, 200+ prefix, 300+ insert, 400+ clip, 500+ tree. *)
+(* Codes: 0 none, 100+ wrap, 200+ prefix, 300+ insert, 400+ clip, 500+ tree, 600+ sort. *)
 fun wrap_edit_code(e: WrapEdit): [r:nat | r <= 8] int(r) =
   case+ e of
   | WrapWikiLink() => 0 | WrapExtLink() => 1 | WrapBold() => 2 | WrapItalic() => 3 | WrapStrike() => 4
@@ -121,6 +121,7 @@ implement context_action_code(a) =
   | CtxInsert(i) => 300 + insert_edit_code(i)
   | CtxClip(c) => 400 + clip_action_code(c)
   | CtxTree(t) => 500 + tree_action_code(t)
+  | CtxSort(k) => 600 + tree_sort_code(k)
 
 implement context_action_free(a) =
   case+ a of
@@ -130,6 +131,7 @@ implement context_action_free(a) =
   | ~CtxInsert(_) => ()
   | ~CtxClip(_) => ()
   | ~CtxTree(_) => ()
+  | ~CtxSort(_) => ()
 
 implement menu_var_count(mv) =
   case+ mv of
@@ -138,6 +140,7 @@ implement menu_var_count(mv) =
   | MenuVarReadText() => 2
   | MenuVarTreeItem() => 5
   | MenuVarTreeEmpty() => 2
+  | MenuVarSort() => 6
 
 implement menu_sub_count(sub) =
   case+ sub of
@@ -153,6 +156,7 @@ fun var_sep_before(mv: MenuVariant, i: int): bool =
   | MenuVarImage() => false
   | MenuVarReadText() => false
   | MenuVarTreeEmpty() => false
+  | MenuVarSort() => ieq(i, 2) orelse ieq(i, 4)
 
 fun sub_sep_before(sub: SubmenuL1, i: int): bool =
   case+ sub of
@@ -168,6 +172,7 @@ fun var_sep_count_before(mv: MenuVariant, i: int): [s:nat | s <= 2] int(s) =
   | MenuVarImage() => 0
   | MenuVarReadText() => 0
   | MenuVarTreeEmpty() => 0
+  | MenuVarSort() => if ige(i, 4) then 2 else if ige(i, 2) then 1 else 0
 
 fun sub_sep_count_before(sub: SubmenuL1, i: int): [s:nat | s <= 1] int(s) =
   case+ sub of
@@ -222,6 +227,7 @@ implement menu_var_action(mv, idx) =
   | MenuVarTreeItem() => tree_item_action(idx)
   | MenuVarTreeEmpty() =>
       if ieq(idx, 0) then CtxTree(TreeActNewNote()) else if ieq(idx, 1) then CtxTree(TreeActNewDir()) else CtxNone()
+  | MenuVarSort() => if ige(idx, 0) andalso ile(idx, 5) then CtxSort(tree_sort_of_code(idx)) else CtxNone()
 
 fun sub_para_action(i: int): ContextAction =
   if ieq(i, 0) then CtxPrefix(PrefixBulletList())
@@ -264,6 +270,7 @@ implement menu_var_submenu(mv, idx) =
   | MenuVarReadText() => SubNone
   | MenuVarTreeItem() => SubNone
   | MenuVarTreeEmpty() => SubNone
+  | MenuVarSort() => SubNone
 
 fun edit_text_label(i: int): string =
   if ieq(i, 0) then "Bağlantı ekle"
@@ -284,6 +291,14 @@ fun tree_item_label(i: int): string =
   else if ieq(i, 3) then "Yeniden adlandır"
   else "Sil"
 
+fun sort_label(i: int): string =
+  if ieq(i, 0) then "İsme göre sırala (A'dan Z'ye)"
+  else if ieq(i, 1) then "İsme göre sırala (Z'den A'ya)"
+  else if ieq(i, 2) then "Değiştirilme zamanına göre sırala (yeniden eskiye)"
+  else if ieq(i, 3) then "Değiştirilme zamanına göre sırala (eskiden yeniye)"
+  else if ieq(i, 4) then "Oluşturma tarihi (yeniden eskiye)"
+  else "Oluşturma tarihi (eskiden yeniye)"
+
 implement menu_var_label(mv, idx) =
   case+ mv of
   | MenuVarEditText() => edit_text_label(idx)
@@ -294,6 +309,7 @@ implement menu_var_label(mv, idx) =
   | MenuVarTreeItem() => tree_item_label(idx)
   | MenuVarTreeEmpty() =>
       if ieq(idx, 0) then "Yeni not" else "Yeni klasör"
+  | MenuVarSort() => sort_label(idx)
 
 fun sub_para_label(i: int): string =
   if ieq(i, 0) then "Madde işaretli liste"
@@ -331,6 +347,7 @@ implement menu_var_row_for_sub(mv, sub) =
   | MenuVarReadText() => ~1
   | MenuVarTreeItem() => ~1
   | MenuVarTreeEmpty() => ~1
+  | MenuVarSort() => ~1
 
 fun hit_root_m {rem,i:nat} .<rem>. (
   rem: int(rem), mv: MenuVariant, my: int, i: int(i), y: int
@@ -397,6 +414,12 @@ fun nat_max{a,b:nat}(a: int(a), b: int(b)): [c:nat | c >= a; c >= b] int(c) =
 fun menu_pad_r(has_sub: bool): [p:nat] int(p) =
   if has_sub then UI_MENU_SUB_PAD_R else UI_MENU_PAD_R
 
+(* Rows of this menu keep room on the right for a check mark. *)
+fun var_has_mark(mv: MenuVariant): bool = case+ mv of
+  | MenuVarSort() => true
+  | MenuVarEditText() => false | MenuVarImage() => false | MenuVarReadText() => false
+  | MenuVarTreeItem() => false | MenuVarTreeEmpty() => false
+
 fun measure_var_w_m {rem,b:nat} .<rem>. (
   rem: int(rem), f: !Font, r: !Rend, mv: MenuVariant, i: int, best: int(b)
 ): [w:nat] int(w) =
@@ -405,7 +428,7 @@ fun measure_var_w_m {rem,b:nat} .<rem>. (
     val lbl = menu_var_label(mv, i)
     val tw = font_width(f, r, c_str_ptr(lbl), c_strlen(lbl))
     val has_sub = not(is_sub_none(menu_var_submenu(mv, i)))
-    val pr = menu_pad_r(has_sub)
+    val pr = menu_pad_r(has_sub orelse var_has_mark(mv))
     val rw = tw + UI_MENU_PAD_L + pr
   in
     measure_var_w_m(rem - 1, f, r, mv, iadd(i, 1), nat_max(best, rw))
@@ -459,10 +482,16 @@ fun var_is_danger(mv: MenuVariant, i: int): bool =
   | MenuVarEditText() => false
   | MenuVarReadText() => false
   | MenuVarTreeEmpty() => false
+  | MenuVarSort() => false
+
+fun draw_row_mark(f: !Font, r: !Rend, px: int, iy: int, pw: int, marked: bool): void =
+  if marked then
+    ui_draw_icon(f, r, UI_ICON_TICK, isub(iadd(px, pw), 28), iadd(iy, idiv(isub(UI_MENU_ITEM_HEIGHT, 14), 2)), 14, col_text())
+  else ()
 
 fun draw_root_rows_m {n,i:nat} .<n>. (
   left: int(n), f: !Font, r: !Rend, mv: MenuVariant, sub: SubmenuL1,
-  mx: int, my: int, mw: int, idx: int(i), hit_i: int
+  mx: int, my: int, mw: int, idx: int(i), hit_i: int, checked: int
 ): void =
   if left = 0 then ()
   else let
@@ -471,8 +500,9 @@ fun draw_root_rows_m {n,i:nat} .<n>. (
     val iy = iadd(my, menu_var_row_y(mv, idx))
     val () = draw_menu_row(f, r, mx, iy, mw, menu_var_label(mv, idx),
       var_sep_before(mv, idx), ieq(hit_i, idx) orelse sub_open, not(is_sub_none(row_sub)), var_is_danger(mv, idx))
+    val () = draw_row_mark(f, r, mx, iy, mw, ieq(checked, idx))
   in
-    draw_root_rows_m(left - 1, f, r, mv, sub, mx, my, mw, idx + 1, hit_i)
+    draw_root_rows_m(left - 1, f, r, mv, sub, mx, my, mw, idx + 1, hit_i, checked)
   end
 
 fun draw_sub_rows_m {n,i:nat} .<n>. (
@@ -488,13 +518,13 @@ fun draw_sub_rows_m {n,i:nat} .<n>. (
     draw_sub_rows_m(left - 1, f, r, sub, sx, sy, sw, idx + 1, hit_i)
   end
 
-implement draw_menu_v2(f, r, mv, sub, mx, my, mw, sx, sy, sw, hx, hy) = let
+implement draw_menu_v2(f, r, mv, sub, mx, my, mw, sx, sy, sw, hx, hy, checked) = let
   val n = menu_var_count(mv)
   val mh = menu_var_height(mv)
   val hit_r = menu_hit_root(mv, mx, my, mw, hx, hy)
   val () = if igt(n, 0) then (
     ui_pane_begin(r, mx, my, mw, mh, col_menu());
-    draw_root_rows_m(n, f, r, mv, sub, mx, my, mw, 0, hit_r)
+    draw_root_rows_m(n, f, r, mv, sub, mx, my, mw, 0, hit_r, checked)
   ) else ()
   val sn = menu_sub_count(sub)
   val sh = menu_sub_height(sub)

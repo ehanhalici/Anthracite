@@ -4,6 +4,12 @@
 staload "airlock.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
+staload "mem.sats"
+staload "ui_workspace/common/ui_common.sats"
+staload "ui_workspace/tabs/ui_tab.sats"
+staload "ui_workspace/commands/ui_keymap.sats"
+staload "config/conf.sats"
+staload "core_runtime/config_io.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/worker_config.sats"
 
@@ -24,18 +30,35 @@ fun count_limited(n: int): SizeRead = let val k = airlock_int(n) in
   else let val () = ingress_reject("env.ANTHRACITE_WORKERS", IngressMalformed(), "workers_auto") in @{automatic=true, count=0} end end
 
 (* (size_auto, size) *)
-fun read_size(pf: !Ingress | ): SizeRead =
+fun read_size(pf: !Ingress | chosen: OptValue): SizeRead =
   case+ ingress_env(pf | "ANTHRACITE_WORKERS") of
-  | ~EnvUnset() => @{automatic=true, count=0}
+  | ~EnvUnset() =>
+    if chosen > 0 then @{automatic=false, count=(if chosen <= 32 then chosen else 32): PoolCount}
+    else @{automatic=true, count=0}
   | ~EnvSet(v) => count_limited(digits(v, sz2i(string1_length(v)), 0, 0))
   | ~EnvEmpty() => let val () = ingress_reject("env.ANTHRACITE_WORKERS", IngressMalformed(), "workers_auto") in @{automatic=true, count=0} end
 
+fun chosen_prefs(pf: !Ingress | ): RunPrefs = let
+  (* why: the sort is the application's concern; its read also logs rejected fields *)
+  val @(_, run) = config_load_choices(pf | false)
+in run end
+
+implement worker_search_limit(pf | ) =
+  case+ ingress_env(pf | "ANTHRACITE_PARALLEL_SEARCH") of
+  | ~EnvUnset() => let
+      val run = chosen_prefs(pf | )
+      val threads = run.search_threads
+    in if threads > 1 then (if threads <= 32 then threads else 32) else 0 end
+  | ~EnvSet(_) => 0
+  | ~EnvEmpty() => 0
+
 implement worker_config_read(pf | ) = let
-  val size = read_size(pf | )
-  val jitter = ingress_env_switch(pf | "ANTHRACITE_THREAD_JITTER", false, "thread_jitter_off")
-  val counters = ingress_env_switch(pf | "ANTHRACITE_WORKER_COUNTERS", false, "worker_counters_off")
-  val wrap = ingress_env_switch(pf | "ANTHRACITE_PARALLEL_WRAP", true, "parallel_wrap_on")
+  val run = chosen_prefs(pf | )
+  val size = read_size(pf | run.workers)
+  val jitter = ingress_env_switch(pf | "ANTHRACITE_THREAD_JITTER", opt_on(run, OptJitter), "thread_jitter_off")
+  val counters = ingress_env_switch(pf | "ANTHRACITE_WORKER_COUNTERS", opt_on(run, OptCounters), "worker_counters_off")
+  val wrap = ingress_env_switch(pf | "ANTHRACITE_PARALLEL_WRAP", opt_on(run, OptWrap), "parallel_wrap_on")
   (* Search is sequential unless asked (kural 10): one core searches a 67 MB, 169-note vault in
      1.8 ms (11 workers: 4.7 ms; cold first run 6.7 ms vs 19.4 ms), far inside the interaction budget. *)
-  val search = ingress_env_switch(pf | "ANTHRACITE_PARALLEL_SEARCH", false, "parallel_search_off")
+  val search = ingress_env_switch(pf | "ANTHRACITE_PARALLEL_SEARCH", run.search_threads > 1, "parallel_search_off")
 in @{size_auto=size.automatic, size=size.count, jitter=jitter, counters=counters, wrap=wrap, search=search} end

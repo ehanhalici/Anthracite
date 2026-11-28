@@ -19,6 +19,8 @@ fun selftest_search_release(s: App_record): void = let
   val ()=free_index_bufs(s.ixf,s.ixs,s.ixp,s.ixb,s.ixq,s.hjump)
   val ()=free_font_bufs(s.fpaths,s.fnames,s.fmeta,s.font_path)
   val ()=buf_free(s.notice)
+  val ()=ingress_watch_close(s.watch)
+  val ()=merge_slot_free(s.merge)
   val ()=tab_hist_free(s.tab_hists)
   val ()=keymap_free(s.keymap)
 in free_app_state(s.vault,s.tabs,s.cache,s.closed,s.vpaths,s.vnames,s.vmeta,s.tab_pane,s.open_dirs) end

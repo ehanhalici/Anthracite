@@ -21,6 +21,9 @@ staload "data_font/resources/font.sats"
 #define UI_ICON_EDIT 15
 #define UI_ICON_EYE 16
 #define UI_ICON_CHEVRON_RIGHT 17
+#define UI_ICON_NEW_FOLDER 18
+#define UI_ICON_SORT 19
+#define UI_ICON_TICK 20
 
 (* Two-state visual flags and orientation (Toggle lives in flag.sats). *)
 datatype Axis = Horizontal | Vertical
@@ -47,6 +50,9 @@ fun ui_icon_button(f: !Font, r: !Rend, icon: int, text: string, x: int, y: int, 
 fun ui_icon_only_button(f: !Font, r: !Rend, icon: int, x: int, y: int, sz: int, is_active: Toggle, is_hover: Toggle): void
 fun ui_segmented_pair(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, left_lbl: string, right_lbl: string, right_active: Toggle, hover_idx: int): void
 fun ui_search_input_draw(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, b: !Buf, cursor: int, mark: int, is_focused: Toggle, placeholder: string): void
+(* The width a ui_cell without an icon gives its label: w and depth as for ui_cell, value_w
+   the width of its value text (0 without one). A wider label is cut. *)
+fun ui_cell_label_room(w: int, depth: int, value_w: int): [n:nat] int(n)
 fun ui_cell(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, depth: int, is_expandable: Toggle, is_expanded: Toggle, icon: int, label: string, value_text: string, is_selected: Toggle, is_hover: Toggle): void
 fun ui_loading_overlay(f: !Font, r: !Rend, w: int, h: int, progress_pct: int, title: string, status_msg: string): void
 fun ui_code_slice(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, line_num: int, code_text: string, is_active: Toggle, has_bp: Toggle, is_hover: Toggle): void

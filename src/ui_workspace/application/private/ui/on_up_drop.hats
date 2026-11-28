@@ -7,9 +7,11 @@ fun on_up_drop(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, w: int, x
   | DragEditor() => on_up_editor(pf | s, x, y)
   | DragDocScroll() => save_app_session(pf | s)
   | DragTreeScroll() => ()
+  | DragSearchScroll() => ()
   | DragEditorPan() => save_app_session(pf | s)
   | DragEditorFontSlider() => save_app_session(pf | s)
   | DragDocFontSlider() => save_app_session(pf | s)
+  | DragSettingsScroll() => ()
 
 fun on_up_clamp_active(s: &App_record >> _): void = let
   val n = tabs_len(s.tabs)
@@ -37,13 +39,9 @@ fun on_up(pf: !Ingress | a: !App, f: !Font, r: !Rend, b: Pointer, w: int): void 
     end
 
 fun scroll_tree(s: &App_record >> _, delta: int, h: int): void = let
-  (* clamp: a window shorter than the tree top leaves no rows (at least one is kept) *)
-  val visible_rows = imax(1, idiv(imax(0, isub(h, tree_top_y_of(s))), tree_row_h(s.fontpx)))
-  (* clamp: a tree with fewer rows than fit in the window has no scroll range *)
-  val max_scroll = imax(0, isub(tree_visible_count(s), visible_rows))
+  val () = s.treescroll := iadd(s.treescroll, delta)
 in
-  (* clamp: scrolling above the top stops at 0 *)
-  s.treescroll := imax(0, imin(max_scroll, iadd(s.treescroll, delta)))
+  tree_clamp_scroll(s, h)
 end
 
 fun scroll_search(s: &App_record >> _, delta: int): void = let
@@ -74,19 +72,27 @@ fun wheel_editor(pf: !Ingress | s: &App_record >> _, b: Pointer, upward: bool): 
 in
   if is_cmd(wcmd, CMD_DOC_FONT_INCREASE) then apply_doc_font_delta(pf | s, 2)
   else if is_cmd(wcmd, CMD_DOC_FONT_DECREASE) then apply_doc_font_delta(pf | s, ~2)
-  else scroll_document(s, if upward then ~48 else 48)
+  else let
+    val step: int = s.run.wheel_px
+  in scroll_document(s, if upward then isub(0, step) else step) end
 end
+
+(* The rows a wheel notch moves a sidebar list. *)
+fun wheel_rows(s: &App_record, upward: bool): int = let
+  val rows: int = s.run.wheel_rows
+in if upward then isub(0, rows) else rows end
 
 fun on_wheel(pf: !Ingress | a: !App, b: Pointer, h: int): void =
   case+ a of
   | @APP(s) => let
       val upward = is_btn(b.btn, BtnWheelUp)
-      val delta = if upward then ~32 else 32
       val in_side = not(is_side_none(s.side)) andalso ilt(b.x, s.sidew) andalso ige(b.y, s.tb_h)
-      val () = if in_side andalso is_side_search(s.side) then scroll_search(s, if upward then ~3 else 3)
-        else if in_side andalso is_side_files(s.side) then scroll_tree(s, if upward then ~3 else 3, h)
-        (* clamp: scrolling the settings above the top stops at 0, and a window taller than the settings has no range *)
-        else if in_side andalso is_side_config(s.side) then s.settings_scroll := imax(0, imin(sidebar_config_max_scroll(s, h), iadd(s.settings_scroll, delta)))
+      val rows = wheel_rows(s, upward)
+      val () = if merge_is_open(s) then merge_scroll_by(s, if upward then ~MERGE_SCROLL_STEP else MERGE_SCROLL_STEP)
+        else if is_on(s.settings_open) then
+          settings_scroll_by(s, if upward then ~SETTINGS_SCROLL_STEP else SETTINGS_SCROLL_STEP)
+        else if in_side andalso is_side_search(s.side) then scroll_search(s, rows)
+        else if in_side andalso is_side_files(s.side) then scroll_tree(s, rows, h)
         else if not(in_side) then wheel_editor(pf | s, b, upward)
         else ()
     in
@@ -141,7 +147,7 @@ fun on_sel_request(pf: !Ingress | a: !App, p: !Plat, req: SelRequest): void =
 fun on_sel_paste_bytes{c:nat}(pf: !Ingress | a: !App, b: BufN(c)): void =
   case+ a of
   | @APP(s) => let
-      val () = if is_on(s.paste) then on_sel_paste(pf | s, b) else ()
+      val () = if is_on(s.paste) andalso not(merge_is_open(s)) andalso is_off(s.settings_open) then on_sel_paste(pf | s, b) else ()
       val () = bufn_free(b)
     in
       fold@(a)

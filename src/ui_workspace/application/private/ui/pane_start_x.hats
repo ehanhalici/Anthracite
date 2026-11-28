@@ -112,17 +112,15 @@ fun motion_drag(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, x: int, 
   | DragEditor() => motion_editor_drag(s, f, r, x, y, w)
   | DragDocScroll() => motion_doc_scroll(s, y)
   | DragTreeScroll() => motion_tree_scroll(s, y)
+  | DragSearchScroll() => motion_search_scroll(s, y)
   | DragEditorPan() => motion_editor_pan(s, y)
-  | DragEditorFontSlider() => (
-      s.fontpx := slider_px_from_x(x, s.sidew);
-      s.btnw := 0
-    )
-  | DragDocFontSlider() =>
-      s.doc_fontpx := slider_px_from_x(x, s.sidew)
+  | DragEditorFontSlider() => settings_drag(f, r, s, x, y, w, s.last_h)
+  | DragDocFontSlider() => settings_drag(f, r, s, x, y, w, s.last_h)
+  | DragSettingsScroll() => settings_drag(f, r, s, x, y, w, s.last_h)
 
 fun hover_focus_pane(s: &App_record >> _, x: int, y: int, w: int): void =
   if is_on(s.split) andalso is_drag_none(s.drag) andalso is_menu_none(s.menu)
-     andalso is_prompt_none(s.prompt) andalso is_off(s.vault_select) then let
+     andalso is_prompt_none(s.prompt) andalso is_off(s.vault_select) andalso is_off(s.settings_open) then let
     val sidew = if not(is_side_none(s.side)) then s.sidew else 0
     val mid = iadd(sidew, idiv(isub(w, sidew), 2))
   in
@@ -158,10 +156,11 @@ fun motion_changes(s: &App_record, m: Spot): bool = let
   (* Okuma modunda katlama oku satır hover'ına bağlı; satır değişince yeniden çizilmeli. *)
   val hover_row_moved=is_view_read(s.viewmode) andalso new_editor andalso ine(s.hovery,ny)
 in case+ s.drag of
-  | DragNone() => is_on(s.vault_select) orelse not(is_menu_none(s.menu)) orelse ige(s.downx,0) orelse not(old_editor andalso new_editor) orelse split_cross orelse near_sb orelse hover_row_moved
+  | DragNone() => merge_is_open(s) orelse is_on(s.settings_open) orelse is_on(s.vault_select) orelse not(is_menu_none(s.menu)) orelse ige(s.downx,0) orelse not(old_editor andalso new_editor) orelse split_cross orelse near_sb orelse hover_row_moved
   | DragTab() => true | DragFile() => true | DragSplit() => true | DragEditor() => true
   | DragDocScroll() => true | DragTreeScroll() => true | DragEditorPan() => true
-  | DragEditorFontSlider() => true | DragDocFontSlider() => true
+  | DragEditorFontSlider() => true | DragDocFontSlider() => true | DragSearchScroll() => true
+  | DragSettingsScroll() => true
 end
 
 fun app_spot_changes(a: !App, m: Spot): bool = case+ a of
@@ -274,6 +273,7 @@ in
 end
 
 fun finish_move_rename(pf: !Ingress | s: &App_record >> _, srcp: !Buf, final: !Buf): void = let
+  val () = app_save_unsaved(pf | s.tabs)
   val moved = ingress_rename(pf | buffer_c_string(srcp), buffer_c_string(final))
 in
   if moved then let

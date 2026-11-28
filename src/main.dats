@@ -120,6 +120,7 @@ implement main0() = let
   val (ingress | ()) = ingress_open()
   val () = performance_runtime_init()
   val () = workers_configure(worker_config_read(ingress | ))
+  val () = workers_set_search_limit(worker_search_limit(ingress | ))
   val () = run_mode(ingress | ingress_args(ingress | ))
   prval () = ingress_close(ingress)
 in

@@ -19,4 +19,12 @@ fun app_event(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, ev: Event, w
 (* A motion that changes what is drawn (hover zones, drags); false for any other event. *)
 fun app_motion_changes(a: !App, ev: !Event): bool
 (* 1 when every application selftest passed, 0 otherwise. *)
+(* The changes other programs made since the last call (watched with inotify): the tree is
+   listed again, clean tabs are read again and conflicting ones ask for the merge. true
+   when there were any. *)
+fun app_external_poll(pf: !Ingress | a: !App): bool
+(* The descriptor that becomes readable when there are changes (~1 none). *)
+fun app_watch_fd(a: !App): [r:int | r >= ~1] int(r)
+(* The settings' frame trace switch (ANTHRACITE_TRACE_FRAMES overrides it). *)
+fun app_trace_frames(a: !App): bool
 fun app_selftest(pf: !Ingress | r: !Rend, fixture_root: string): [r:nat | r <= 1] int(r)

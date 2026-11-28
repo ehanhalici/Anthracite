@@ -117,6 +117,7 @@ in
     var outp = buf_make(256)
     val () = row_path(s.tree, s.tmeta, row, cur)
     val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
+    val () = app_save_unsaved(pf | s.tabs)
     val () = if app_do_duplicate(pf | cur, is_d, outp) then (s.treedirty := On; s.search_catalog_ready := false) else ()
     val () = buf_free(cur)
   in
@@ -131,6 +132,7 @@ in
     var cur = buf_make(256)
     val () = row_path(s.tree, s.tmeta, row, cur)
     val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
+    val () = app_save_unsaved(pf | ts0)
     val ts1 = tab_keep_one(ingress_clock(pf | ), tabs_discard_matching(ts0, cur, is_d), On)
     val n = tabs_len(ts1)
     val () = if ilt(s.active, 0) orelse ige(s.active, n) then s.active := 0 else ()
@@ -161,6 +163,7 @@ fun execute_context_action(pf: !Ingress | s: &App_record >> _, p: !Plat, ts0: Ta
   | ~CtxInsert(e) => exec_insert_edit(pf | ts0, idx, e)
   | ~CtxClip(c) => exec_clip_action(pf | s, p, ts0, idx, c)
   | ~CtxTree(t) => exec_tree_action(pf | s, ts0, t)
+  | ~CtxSort(k) => (apply_tree_sort(s, k); ts0)
 
 fun handle_menu_click_v2(pf: !Ingress | 
   s: &App_record >> _, p: !Plat, f: !Font, r: !Rend, ts0: Tabs, idx: int, x: int, y: int, keep_open: &bool >> _

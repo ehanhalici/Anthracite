@@ -1,0 +1,361 @@
+(* ---- The merge window's input, and the changes other programs make ---------------- *)
+
+(* The disk text of path (empty when it is not there). *)
+fun merge_disk_text(pf: !Ingress | path: !Buf): Buf =
+  case+ note_disk(pf | path) of
+  | ~FileBytes(b) => b
+  | ~FileMissing() => buf_make(1)
+  | ~FileRejected(e) => let val () = ingress_reject("merge_read", e, "empty") in buf_make(1) end
+
+(* The document of a conflicted tab, asked again from the disk: 0 none needed, 1 the window
+   opened. A note back to its base, or to the editor's text, needs no merge. *)
+fun merge_open_for{n,t:nat}(pf: !Ingress | s: &App_record >> _, doc: !DocOf(n, t), path: !Buf): bool = let
+  val theirs = merge_disk_text(pf | path)
+in
+  if doc_base_equals(doc, theirs) then let
+    val () = buf_free(theirs)
+    val () = doc_set_conflict(doc, DocInSync)
+  in false end
+  else if doc_text_equals(doc, theirs) then let
+    val () = buf_free(theirs)
+    val () = doc_set_conflict(doc, DocInSync)
+    val need = doc_save_need(doc, buffer_c_string(path), WriteNotePhysical())
+    val ok = note_write_now(pf | doc, need)
+    val () = if ok then () else report_failure("doc_save", buffer_c_string(path))
+  in false end
+  else let
+    var base: Buf = buf_make(1)
+    val () = doc_base_copy(doc, base)
+    var ours: Buf = buf_make(1)
+    val () = doc_text(doc, ours)
+    val () = merge_open_window(s, path, base, ours, theirs)
+  in true end
+end
+
+fun merge_scan{k:nat} .<k>. (pf: !Ingress | s: &App_record >> _, ts: !TabList(k)): bool =
+  case+ ts of
+  | TNil() => false
+  | TCons(doc, path, _, _, rest) =>
+    (case+ doc_conflict(doc) of
+    | DocConflicted() => if merge_open_for(pf | s, doc, path) then true else merge_scan(pf | s, rest)
+    | DocInSync() => merge_scan(pf | s, rest)
+    | DocRemoved() => merge_scan(pf | s, rest)
+    | DocPostponed() => merge_scan(pf | s, rest))
+
+(* Opens the window for the first tab in conflict, when it is not open. *)
+fun app_merge_sync(pf: !Ingress | s: &App_record >> _): void =
+  if merge_is_open(s) then ()
+  else let
+    val ts = s.tabs
+    val () = s.tabs := TNil()
+    val _ = merge_scan(pf | s, ts)
+    val ph = s.tabs
+    val () = s.tabs := ts
+  in tabs_free(ph) end
+
+(* The result replaces the editor's text as an edit (undo brings the old one back). *)
+fun merge_set_text(d: &Doc >> Doc, result: !Buf): void = let
+  val caret = doc_caret(d)
+  val () = doc_set_caret_move(d, 0)
+  val len = doc_text_len(d)
+  val () = doc_set_caret_extend(d, len)
+  val n = buf_len(result)
+  val () = if igt(n, 0) then doc_insert_buf(d, result, n) else doc_delete(d)
+in doc_set_caret_move(d, caret) end
+
+fun merge_apply_doc(
+  pf: !Ingress | doc: &Doc >> Doc, path: !Buf, result: !Buf
+): void = let
+  val () = merge_set_text(doc, result)
+  (* the note on disk is the new base: the write below replaces exactly it *)
+  val () = doc_set_base(doc, merge_disk_text(pf | path))
+  val () = doc_set_conflict(doc, DocInSync)
+  val () = doc_set_unsaved(doc, ingress_now(pf | ))
+in note_edited(pf | doc, path, ingress_now(pf | )) end
+
+fun merge_apply_at{k:nat} .<k>. (
+  pf: !Ingress | ts: &TabList(k) >> TabList(k), idx: int, result: !Buf
+): void =
+  case+ ts of
+  | TNil() => ()
+  | @TCons(doc, path, _, _, rest) =>
+    if ieq(idx, 0) then let val () = merge_apply_doc(pf | doc, path, result) prval () = fold@(ts) in () end
+    else let val () = doc_touch(doc) val () = merge_apply_at(pf | rest, isub(idx, 1), result) prval () = fold@(ts) in () end
+
+fun merge_apply_tabs(pf: !Ingress | ts: Tabs, idx: int, result: !Buf): Tabs = let
+  var cells = ts
+  val () = merge_apply_at(pf | cells, idx, result)
+in cells end
+
+fun merge_tab_postpone{k:nat} .<k>. (ts: !TabList(k), idx: int): void =
+  case+ ts of
+  | TNil() => ()
+  | TCons(doc, _, _, _, rest) =>
+    if ieq(idx, 0) then doc_set_conflict(doc, DocPostponed) else merge_tab_postpone(rest, isub(idx, 1))
+
+(* The path and the result of a decided merge; the window closes. *)
+datavtype MergeDone = MergeNotReady of () | MergeReady of (Buf, Buf)
+
+fun merge_take_result(s: &App_record >> _): MergeDone = let
+  val done = (case+ s.merge of
+    | MergeClosed() => MergeNotReady()
+    | @MergeShown(p, m, _, _, _, _) => let
+        val r = (if ile(merge_pending(m), 0) then let
+            var result: Buf = buf_make(256)
+            val () = merge_result(m, result)
+          in MergeReady(buffer_clone(p), result) end else MergeNotReady()): MergeDone
+        prval () = fold@(s.merge)
+      in r end): MergeDone
+  val () = case+ done of MergeReady(_, _) => merge_close(s) | MergeNotReady() => ()
+in done end
+
+fun merge_write(pf: !Ingress | s: &App_record >> _, path: !Buf, result: !Buf): void = let
+  val ts = s.tabs
+  val () = s.tabs := TNil()
+  val idx = tabs_find_path(ts, path)
+  val merged = (if ige(idx, 0) then merge_apply_tabs(pf | ts, idx, result) else ts): Tabs
+  val () = if ige(idx, 0) then let
+      val r = app_tab_save(pf | merged, idx)
+    in if r.saved then () else println!("event=merge status=failed reason=not_written") end else ()
+  val ph = s.tabs
+  val () = s.tabs := merged
+  val () = tabs_free(ph)
+  val () = s.treedirty := On
+in s.search_catalog_ready := false end
+
+fun merge_confirm(pf: !Ingress | s: &App_record >> _): void =
+  case+ merge_take_result(s) of
+  | ~MergeNotReady() => ()
+  | ~MergeReady(path, result) => let
+      val () = merge_write(pf | s, path, result)
+      val () = buf_free(path)
+    in buf_free(result) end
+
+fun merge_postpone(s: &App_record >> _): void = let
+  var path: Buf = buf_make(128)
+  val () = (case+ s.merge of
+    | MergeClosed() => ()
+    | @MergeShown(p, _, _, _, _, _) => let
+        val len = buf_len(p)
+        val () = buf_append_at(path, p, 0, len)
+        prval () = fold@(s.merge)
+      in end)
+  val idx = tabs_find_path(s.tabs, path)
+  val () = if ige(idx, 0) then merge_tab_postpone(s.tabs, idx) else ()
+  val () = buffer_clear(s.notice)
+  val () = buffer_append_string(s.notice, "Fark ertelendi, not kaydedilmiyor. Ctrl+S ile yeniden açılır.")
+  val () = buf_free(path)
+in merge_close(s) end
+
+(* A choice changes heights: the layout is made again. *)
+fun merge_decide(s: &App_record >> _, c: int, side: MergeSide, take: bool): void =
+  case+ s.merge of
+  | MergeClosed() => ()
+  | @MergeShown(_, m, _, _, width, _) => let
+      val () = merge_choose(m, c, side, take)
+      val () = width := ~1
+      prval () = fold@(s.merge)
+    in end
+
+fun merge_apply_clean(s: &App_record >> _): void =
+  case+ s.merge of
+  | MergeClosed() => ()
+  | @MergeShown(_, m, _, _, width, _) => let
+      val () = merge_take_clean(m)
+      val () = width := ~1
+      prval () = fold@(s.merge)
+    in end
+
+fun merge_scroll_by(s: &App_record >> _, delta: int): void =
+  case+ s.merge of
+  | MergeClosed() => ()
+  | @MergeShown(_, _, scroll, _, _, _) => let
+      (* clamp: scrolling above the top stops there; the drawing bounds the end *)
+      val () = scroll := imax(0, iadd(scroll, delta))
+      prval () = fold@(s.merge)
+    in end
+
+(* The change button at (x, y): its chunk, side and whether it takes; c = ~1 when none. *)
+typedef MergeHit = @{chunk=int,side=MergeSide,take=bool}
+
+fun merge_side_hit(g: MergeGeo, kind: ChunkKind, c: int, side: MergeSide, y0: int, x: int, y: int): MergeHit = let
+  val none = @{chunk= ~1,side=MergeBase,take=false}
+in
+  if not(merge_has_side(kind, side)) then none
+  else if merge_hover(x, y, merge_take_x(g, side), y0, g.choice, g.choice) then @{chunk=c,side=side,take=true}
+  else if merge_hover(x, y, merge_reject_x(g, side), y0, g.choice, g.choice) then @{chunk=c,side=side,take=false}
+  else none
+end
+
+fun merge_hit_chunks{k:nat} .<k>. (
+  left: int(k), g: MergeGeo, m: !Merge >> _, rows: &Buf >> _, c: int, scroll: int, x: int, y: int
+): MergeHit =
+  if left = 0 then @{chunk= ~1,side=MergeBase,take=false}
+  else let
+    val top = iadd(g.body_y, isub(merge_word_get(rows, imul(c, MERGE_ROW_WORDS)), scroll))
+    val k = merge_chunk(m, c)
+    val a = merge_side_hit(g, k.kind, c, MergeOurs, iadd(top, MERGE_BLOCK_PAD), x, y)
+    val b = merge_side_hit(g, k.kind, c, MergeTheirs, iadd(top, MERGE_BLOCK_PAD), x, y)
+  in
+    if ige(a.chunk, 0) then a else if ige(b.chunk, 0) then b
+    else merge_hit_chunks(left - 1, g, m, rows, iadd(c, 1), scroll, x, y)
+  end
+
+fun merge_hit(g: MergeGeo, s: &App_record >> _, x: int, y: int): MergeHit =
+  case+ s.merge of
+  | MergeClosed() => @{chunk= ~1,side=MergeBase,take=false}
+  | @MergeShown(_, m, scroll, rows, _, _) => let
+      val n = airlock_int(merge_chunks(m))
+      val inside = ige(y, g.body_y) andalso ilt(y, iadd(g.body_y, g.body_h))
+      val none = @{chunk= ~1,side=MergeBase,take=false}: MergeHit
+      val hit = (if not(inside) then none
+        else if n >= 0 then merge_hit_chunks(n, g, m, rows, 0, scroll, x, y) else none): MergeHit
+      prval () = fold@(s.merge)
+    in hit end
+
+(* A press beside the body's right edge jumps there, as a press on a bar's track. *)
+fun merge_track_press(g: MergeGeo, s: &App_record >> _, y: int): void =
+  case+ s.merge of
+  | MergeClosed() => ()
+  | @MergeShown(_, _, scroll, _, _, total) => let
+      val () = scroll := scrollbar_y_to_scroll(y, g.body_y, g.body_h, total, g.body_h, idiv(g.body_h, 8))
+      prval () = fold@(s.merge)
+    in end
+
+fun merge_press(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w: int, h: int): void = let
+  val () = font_set_px(f, merge_font_px(s, w))
+  val g = merge_geo(f, r, w, h, s.run.merge_context)
+  val hit = merge_hit(g, s, x, y)
+in
+  if ige(hit.chunk, 0) then merge_decide(s, hit.chunk, hit.side, hit.take)
+  else if merge_hover(x, y, g.apply_x, iadd(g.my, MERGE_HEADER_Y), g.apply_w, g.btn_h) then merge_apply_clean(s)
+  else if merge_hover(x, y, g.later_x, g.foot_y, g.later_w, g.btn_h) then merge_postpone(s)
+  else if merge_hover(x, y, g.ok_x, g.foot_y, g.ok_w, g.btn_h) then merge_confirm(pf | s)
+  else if merge_hover(x, y, isub(iadd(g.mx, g.dw), MERGE_BAR_W), g.body_y, MERGE_BAR_W, g.body_h) then merge_track_press(g, s, y)
+  else ();
+  (* events read before the next frame measure with the document's size again *)
+  font_set_px(f, s.doc_fontpx)
+end
+
+fun merge_key(pf: !Ingress | s: &App_record >> _, k: !KeyPress): void =
+  if key_press_is(k, KeyEscape) then merge_postpone(s)
+  else if key_press_is(k, KeyReturn) then merge_confirm(pf | s)
+  else ()
+
+(* ---- Changes made by other programs ------------------------------------------------ *)
+
+fun path_changed{n:nat} .<n>. (xs: !Changes(n), path: !Buf): bool =
+  case+ xs of
+  | ChangesNil() => false
+  | ChangesCons(p, rest) =>
+    if ieq(c_strcmp(buffer_c_string(p), buffer_c_string(path)), 0) then true else path_changed(rest, path)
+
+fun external_notice(notice: &Buf >> _, message: string, path: !Buf): void = let
+  var name: Buf = buf_make(128)
+  val () = base_name(path, name)
+  val () = buffer_clear(notice)
+  val () = buffer_append_string(notice, message)
+  val () = buffer_append_all(notice, name)
+in buf_free(name) end
+
+(* A note without unwritten edits is read again; the caret stays where it was. *)
+fun external_reload(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >> _): void =
+  case+ ingress_read_note(pf | buffer_c_string(path)) of
+  | ~NoteRead(note) => let
+      val caret = doc_caret(doc)
+      val () = doc_load_note(doc, buffer_c_string(path), note)
+      val () = doc_mark_saved(doc)
+    in doc_set_caret_move(doc, caret) end
+  | ~NoteMissing() => ()
+  | ~NoteRejected(e) => let
+      val () = ingress_reject("note", e, "kept_old_text")
+    in external_notice(notice, "Dışarıdaki değişiklik okunamadı: ", path) end
+
+(* The disk changed under one tab: reload, nothing, or a conflict for the merge. *)
+fun external_tab(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >> _): void =
+  if not(note_has_path(pf | path)) then ()
+  else let
+    val () = note_adopt(pf | doc, path, ingress_now(pf | ))
+  in
+    case+ note_disk(pf | path) of
+    | ~FileMissing() => let
+        val () = (case+ doc_conflict(doc) of
+          | DocRemoved() => ()
+          | DocInSync() => external_notice(notice, "Not dışarıda silindi (Ctrl+S yeniden oluşturur): ", path)
+          | DocConflicted() => () | DocPostponed() => ())
+      in doc_set_conflict(doc, DocRemoved) end
+    | ~FileRejected(e) => let
+        val () = ingress_reject("note", e, "kept_old_text")
+      in external_notice(notice, "Dışarıdaki değişiklik okunamadı: ", path) end
+    | ~FileBytes(b) => let
+        val same = doc_text_equals(doc, b)
+        val based = doc_base_equals(doc, b)
+        val clean = doc_unsaved_at(doc) = 0L
+        val () = buf_free(b)
+      in
+        if same then (if clean then doc_mark_saved(doc) else let
+            val need = doc_save_need(doc, buffer_c_string(path), WriteNotePhysical())
+            val ok = note_write_now(pf | doc, need)
+          in if ok then () else report_failure("doc_save", buffer_c_string(path)) end)
+        else if clean then external_reload(pf | doc, path, notice)
+        else if based then doc_set_conflict(doc, DocInSync)
+        else doc_set_conflict(doc, DocConflicted)
+      end
+  end
+
+fun external_tab_if(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >> _, changed: bool): void =
+  if changed then external_tab(pf | doc, path, notice) else doc_forget(doc)
+
+fun external_tabs{k,n:nat} .<k>. (
+  pf: !Ingress | ts: &TabList(k) >> TabList(k), xs: !Changes(n), lost: bool, notice: &Buf >> _
+): void =
+  case+ ts of
+  | TNil() => ()
+  | @TCons(doc, path, _, _, rest) => let
+      val changed = lost orelse path_changed(xs, path)
+      val () = external_tab_if(pf | doc, path, notice, changed)
+      val () = external_tabs(pf | rest, xs, lost, notice)
+      prval () = fold@(ts) in () end
+
+(* A merge shown for a note that changed again is asked afresh. *)
+fun merge_refresh{n:nat}(s: &App_record >> _, xs: !Changes(n)): void = let
+  val stale = (case+ s.merge of
+    | MergeClosed() => false
+    | @MergeShown(p, _, _, _, _, _) => let
+        val hit = path_changed(xs, p)
+        prval () = fold@(s.merge)
+      in hit end): bool
+in if stale then merge_close(s) else () end
+
+fun external_tab_list{n:nat}(pf: !Ingress | ts: Tabs, xs: !Changes(n), lost: bool, notice: &Buf >> _): Tabs = let
+  var cells = ts
+  val () = external_tabs(pf | cells, xs, lost, notice)
+in cells end
+
+fun external_apply{n:nat}(pf: !Ingress | s: &App_record >> _, xs: !Changes(n), lost: bool): void = let
+  val () = s.treedirty := On
+  val () = s.search_catalog_ready := false
+  val ts = s.tabs
+  val () = s.tabs := TNil()
+  val next = external_tab_list(pf | ts, xs, lost, s.notice)
+  val ph = s.tabs
+  val () = s.tabs := next
+  val () = tabs_free(ph)
+in merge_refresh(s, xs) end
+
+implement app_external_poll(pf | a) =
+  case+ a of
+  | @APP(s) => let
+      val+ ~WatchReadOf(xs, n, lost) = ingress_watch_poll(pf | s.watch)
+      val changed = n > 0 orelse lost
+      val () = if changed then external_apply(pf | s, xs, lost) else ()
+      val () = changes_free(xs)
+      val () = fold@(a)
+    in changed end
+
+implement app_watch_fd(a) =
+  case+ a of
+  | @APP(s) => let val fd = ingress_watch_fd(s.watch) val () = fold@(a) in fd end
+
+(* The watched tree follows the vault. *)
+fun app_watch_vault(pf: !Ingress | s: &App_record >> _): void = ingress_watch_tree(pf | s.watch, s.vault)

@@ -51,15 +51,76 @@ fun path_meta_row(meta: &Buf >> _, row: int): Option_vt(PathRow)
 fun meta_dir(meta: &Buf >> _, row: int): DirMark
 fun meta_depth(meta: &Buf >> _, row: int): Option_vt(int)
 
-macdef MAX_TREE_ITEMS = 400
+(* Rows of the file tree. Directories are listed above files, so a cap that is too small
+   would cut the files of the root first. *)
+macdef MAX_TREE_ITEMS = 4000
 macdef MAX_TREE_DEPTH = 6
 macdef MAX_SEARCH_HITS = 200
 macdef MAX_DIR_ENTRIES = 65536
 
-datatype Sidebar = SideNone | SideFiles | SideSearch | SideConfig
+datatype Sidebar = SideNone | SideFiles | SideSearch
 datatype MenuKind = MenuNone | MenuText | MenuImage | MenuFileTree
 datatype PromptKind = PromptNone | PromptNewFile | PromptNewFolder | PromptRename
 datatype ViewMode = ViewEdit | ViewRead
+(* The order of the entries of one directory in the file tree. Directories always come
+   before files; the order applies inside each of the two groups. *)
+datatype TreeSort =
+  | SortNameAsc | SortNameDesc
+  | SortModifiedNew | SortModifiedOld
+  | SortCreatedNew | SortCreatedOld
+(* The settings window's choices, kept in config.json beside the fonts, the sizes and the
+   tree order. Each is a number inside its own range (a switch is 0 or 1); opt_* describe
+   one, so that reading, writing, drawing and stepping all walk the same list. *)
+typedef OptValue = [v:nat] int(v)
+datatype Opt =
+  | OptAutosaveOn
+  | OptAutosave
+  | OptWorkers
+  | OptSearch
+  | OptWrap
+  | OptTabCache
+  | OptClosedMax
+  | OptClosedMb
+  | OptTreeRow
+  | OptTreeIndent
+  | OptTipMs
+  | OptMergeScale
+  | OptMergeContext
+  | OptIndent
+  | OptPageLines
+  | OptWheelPx
+  | OptWheelRows
+  | OptDoubleClick
+  | OptTraceFrames
+  | OptTraceMetrics
+  | OptJitter
+  | OptCounters
+typedef RunPrefs = @{
+  autosave_on= OptValue, autosave_s= OptValue, workers= OptValue,
+  search_threads= OptValue, parallel_wrap= OptValue, tab_cache= OptValue,
+  closed_max= OptValue, closed_mb= OptValue, tree_row= OptValue,
+  tree_indent= OptValue, tip_ms= OptValue, merge_scale= OptValue,
+  merge_context= OptValue, indent= OptValue, page_lines= OptValue,
+  wheel_px= OptValue, wheel_rows= OptValue, double_click_ms= OptValue,
+  trace_frames= OptValue, trace_metrics= OptValue, jitter= OptValue,
+  counters= OptValue
+}
+#define OPT_COUNT 22
+macdef THREAD_SETTING_MAX = 32
+fun run_prefs_default(): RunPrefs
+(* The i-th choice, 0 <= i < OPT_COUNT (the order of config.json). *)
+fun opt_at(i: int): Opt
+fun opt_get(run: RunPrefs, o: Opt): OptValue
+(* v brought into the range of o. *)
+fun opt_set(run: RunPrefs, o: Opt, v: int): RunPrefs
+fun opt_on(run: RunPrefs, o: Opt): bool
+(* The name in config.json, quoted; and the name a rejected value is logged under. *)
+fun opt_key(o: Opt): string
+fun opt_kind(o: Opt): string
+fun opt_default(o: Opt): OptValue
+fun opt_min(o: Opt): OptValue
+fun opt_max(o: Opt): OptValue
+
 datatype EditResult = EditNone | EditChanged | EditSubmit | EditCancel
 datatype DragKind =
   | DragNone
@@ -72,11 +133,12 @@ datatype DragKind =
   | DragEditorPan
   | DragEditorFontSlider
   | DragDocFontSlider
+  | DragSearchScroll
+  | DragSettingsScroll
 
 fun is_side_none(x: Sidebar): bool
 fun is_side_files(x: Sidebar): bool
 fun is_side_search(x: Sidebar): bool
-fun is_side_config(x: Sidebar): bool
 fun is_menu_none(x: MenuKind): bool
 fun is_menu_text(x: MenuKind): bool
 fun is_menu_image(x: MenuKind): bool
@@ -98,12 +160,18 @@ fun is_drag_split(x: DragKind): bool
 fun is_drag_editor(x: DragKind): bool
 fun is_drag_doc_scroll(x: DragKind): bool
 fun is_drag_tree_scroll(x: DragKind): bool
+fun is_drag_search_scroll(x: DragKind): bool
+fun is_drag_settings_scroll(x: DragKind): bool
 fun is_drag_editor_pan(x: DragKind): bool
 fun is_drag_editor_font_slider(x: DragKind): bool
 fun is_drag_doc_font_slider(x: DragKind): bool
 (* 0 = edit, 1 = read: the session file code. *)
 fun view_mode_code(v: ViewMode): [c:nat | c <= 1] int(c)
 fun view_mode_of_code(n: int): ViewMode
+(* The sort menu row and the preferences file code, 0..5 in the order of the datatype. *)
+fun tree_sort_code(s: TreeSort): [c:nat | c <= 5] int(c)
+(* A code outside 0..5 is the first order. *)
+fun tree_sort_of_code(n: int): TreeSort
 (* At least UI_TOPBAR_HEIGHT / UI_PANE_HEADER_HEIGHT. *)
 fun chrome_topbar_h(line_h: int): [h:int | h >= 40] int(h)
 fun chrome_hdr_h(line_h: int): [h:int | h >= 32] int(h)
@@ -151,6 +219,4 @@ macdef UI_DOC_TITLE_SCALE_NUM = 7
 macdef UI_DOC_TITLE_SCALE_DEN = 4
 macdef UI_FONT_PX_MIN = 12
 macdef UI_FONT_PX_MAX = 80
-macdef UI_CONFIG_UI_FONT_PX = 18
-macdef UI_KEYMAP_MAX_SHOW = 14
 macdef UI_NAVIGATION_FLASH_NS = 1000000000L

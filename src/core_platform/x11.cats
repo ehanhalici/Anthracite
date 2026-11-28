@@ -9,6 +9,7 @@
 #include <GL/gl.h>
 #include <GL/glx.h>
 #include <poll.h>
+#include <sys/epoll.h>
 #include <signal.h>
 #include <string.h>
 #include <stdio.h>

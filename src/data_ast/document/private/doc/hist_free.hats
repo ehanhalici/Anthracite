@@ -68,6 +68,8 @@ datavtype Doc_(int, int) = {n,t:nat} DOC(n, t) of @{
 , view_start= int, view_finish= int, parse_generation= int, parse_status= int
 , regions= Buf, hidden= Buf
 , clock= Clock
+  (* the note on disk (doc_disk.hats) *)
+, adopted= bool, unsaved_at= Instant, conflict= DocConflict, base= Buf
 }
 (* The gap buffer's logical length is its capacity: every byte of the allocation is
    addressable, so every byte can be read through GapOf (doc_byte_at, doc_peek). The line
@@ -98,6 +100,7 @@ implement doc_open() = DOC(@{
 , view_start= 0, view_finish= ~1, parse_generation= 0, parse_status= 0
 , regions= buf_make(64 * 16), hidden= buf_make(DOC_OPEN_HIDDEN_INITIAL_BYTES)
 , clock= doc_no_clock
+, adopted= false, unsaved_at= 0L, conflict= DocInSync, base= buf_make(0)
 })
 
 implement doc_set_clock(d, clock) = case+ d of | @DOC(s) => let val () = s.clock := clock in fold@(d) end
@@ -195,6 +198,7 @@ implement doc_free(d) = let
   val () = buf_free(s.folds)
   val () = buf_free(s.regions)
   val () = buf_free(s.hidden)
+  val () = buf_free(s.base)
   val () = hist_free(s.uhist)
 in
   hist_free(s.rhist)

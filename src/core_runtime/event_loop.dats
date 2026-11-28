@@ -124,7 +124,10 @@ end
 fun frame_loop(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, loaded: bool, trace: bool): void =
   if is_off(plat_running(p)) then ()
   else let
-    val dirty = drain(pf | p, a, f, r)
+    (* other programs' changes first: an edit that follows them starts from what they wrote *)
+    val external = app_external_poll(pf | a)
+    val drained = drain(pf | p, a, f, r)
+    val dirty = (if external then repaint_merge(drained, RepaintNeeded()) else drained): Repaint
   in
     if is_off(plat_running(p)) then ()
     else frame_loop(pf | p, a, f, r, frame_draw(pf | p, a, f, r, loaded,dirty,trace), trace)
@@ -137,8 +140,9 @@ in wait_logged(p,if app_work_pending(pf | a) then 0 else app_idle_wait(pf | a)) 
 
 implement event_loop_run(pf | p, a, f, r, loaded) = let val initial=drain(pf | p,a,f,r)
   (* The frame trace switch is read once, here: an unset one is off. *)
-  val trace=ingress_env_switch(pf | "ANTHRACITE_TRACE_FRAMES",false,"trace_frames_off")
+  val trace=ingress_env_switch(pf | "ANTHRACITE_TRACE_FRAMES",app_trace_frames(a),"trace_frames_off")
 in if is_off(plat_running(p)) then () else let
   val ready=if loaded then loaded else workspace_font_start(pf | f)
+  val ()=plat_also_wake(p, app_watch_fd(a))
   val ()=first_frame(pf | p,a,f,r,trace)
 in frame_loop(pf | p,a,f,r,ready,trace) end end

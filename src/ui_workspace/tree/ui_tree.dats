@@ -17,6 +17,7 @@ staload "os/cstr.sats"
 staload "os/diag.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
+staload "ui_workspace/tree/ui_tree_order.sats"
 
 (* Row n of the meta table (4 words): the table is grown to hold it first, so the
    four stores are proven. A negative row index is rejected visibly: nothing is stored. *)
@@ -70,26 +71,26 @@ fun frames_free{s,m:nat} .<s>. (fs: TreeFrames(s, m)): void =
   case+ fs of
   | ~TreeFramesNil() => ()
   | ~TreeFramesCons(d, path, xs, left, rest) => let
-      val () = buf_free(path) val () = dir_list_free(xs) in frames_free(rest) end
+      val () = buf_free(path) val () = stamped_list_free(xs) in frames_free(rest) end
 
 implement tree_walk_free(w) = let
-  val+ ~TreeWalkOf(fs, d, path) = w
+  val+ ~TreeWalkOf(fs, d, path, _) = w
   val () = buf_free(path)
 in frames_free(fs) end
 
 (* One step of the walk: the next entry of the top frame (its row, then its listing when it
    is a directory to descend into), or the frame done. *)
-fun advance{s,m:nat} .<s, m>. (fs: TreeFrames(s, m), meta: &Buf >> _, text: &Buf >> _, n: &int >> _): TreeScan =
+fun advance{s,m:nat} .<s, m>. (fs: TreeFrames(s, m), sort: TreeSort, meta: &Buf >> _, text: &Buf >> _, n: &int >> _): TreeScan =
   case+ fs of
   | ~TreeFramesNil() => TreeScanDone()
   | ~TreeFramesCons(d, path, xs, left, rest) =>
     if left = 0 then let
       val () = tree_entries_exhausted(path)
-      val () = buf_free(path) val () = dir_list_free(xs)
-    in advance(rest, meta, text, n) end
+      val () = buf_free(path) val () = stamped_list_free(xs)
+    in advance(rest, sort, meta, text, n) end
     else (case+ xs of
-      | ~DirListNil() => let val () = buf_free(path) in advance(rest, meta, text, n) end
-      | ~DirListCons(name, kind, more) => let
+      | ~StampedNil() => let val () = buf_free(path) in advance(rest, sort, meta, text, n) end
+      | ~StampedCons(name, kind, _, _, more) => let
           val skip = scan_skip(name)
           val child = join2(path, name)
           val () = buf_free(name)
@@ -100,28 +101,30 @@ fun advance{s,m:nat} .<s, m>. (fs: TreeFrames(s, m), meta: &Buf >> _, text: &Buf
           val here = TreeFramesCons(d, path, more, left - 1, rest)
         in
           if godir then
-            (if d < 6 then TreeScanAsk(NeedDir(need_path_of(child)), TreeWalkOf(here, d + 1, child))
-             else let val () = buf_free(child) in advance(here, meta, text, n) end)
-          else let val () = buf_free(child) in advance(here, meta, text, n) end
+            (if d < 6 then TreeScanAsk(NeedStampedDir(need_path_of(child), tree_sort_stamp(sort)), TreeWalkOf(here, d + 1, child, sort))
+             else let val () = buf_free(child) in advance(here, sort, meta, text, n) end)
+          else let val () = buf_free(child) in advance(here, sort, meta, text, n) end
         end)
 
 (* A depth above MAX_TREE_DEPTH (or below 0) lists nothing. *)
-implement tree_scan_start(path, depth, n) = let val d = airlock_int(depth)
+implement tree_scan_start(path, depth, n, sort) = let val d = airlock_int(depth)
 in
   if d >= 0 then
     (if d <= 6 then (if ige(n, MAX_TREE_ITEMS) then TreeScanDone()
-       else TreeScanAsk(NeedDir(need_path_of(path)), TreeWalkOf(TreeFramesNil(), d, need_path_of(path))))
+       else TreeScanAsk(NeedStampedDir(need_path_of(path), tree_sort_stamp(sort)),
+         TreeWalkOf(TreeFramesNil(), d, need_path_of(path), sort)))
      else TreeScanDone())
   else TreeScanDone()
 end
 
 (* A directory that cannot be opened lists nothing. *)
 implement tree_scan_resume(w, a, meta, text, n) = let
-  val+ ~TreeWalkOf(fs, d, path) = w
+  val+ ~TreeWalkOf(fs, d, path, sort) = w
 in
-  case+ answer_dir(a) of
-  | ~DirListed(xs) => advance(TreeFramesCons(d, path, xs, MAX_TREE_ENTRIES, fs), meta, text, n)
-  | ~DirMissing() => let val () = buf_free(path) in advance(fs, meta, text, n) end
+  case+ answer_stamped_dir(a) of
+  | ~StampedListed(xs) =>
+    advance(TreeFramesCons(d, path, tree_order_entries(xs, sort), MAX_TREE_ENTRIES, fs), sort, meta, text, n)
+  | ~StampedMissing() => let val () = buf_free(path) in advance(fs, sort, meta, text, n) end
 end
 
 implement tree_op_done(path, event, a) = let
@@ -145,6 +148,13 @@ in
     TreeOpAsk(op_need, path, (if isdir then "create_dir" else "create_file"))
   end
 end
+
+implement tree_create_taken(path, a) = let
+  val r = answer_stat(a)
+  val taken = stat_exists(r)
+  val () = stat_read_free(r)
+  val () = if taken then println!("event=tree_create status=rejected reason=exists fallback=open_existing path=", buffer_c_string(path)) else ()
+in taken end
 
 fun rn_is_ws(b: int): bool = ieq(b, 32) orelse ieq(b, 9)
 

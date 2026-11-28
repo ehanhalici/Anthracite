@@ -4,11 +4,29 @@ fun prefs_fields_ok(s: !Session): bool =
   | SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, ts, od) =>
     ieq(c_strcmp(buffer_c_string(fp), "fonts/test.ttf"), 0) andalso ieq(px, 21) andalso ieq(dpx, 44) andalso ieq(sw, 310)
 
+(* Every choice, each away from its default: the top of its range, or the bottom when the
+   default is the top. *)
+fun test_choice(o: Opt): int =
+  if ieq(opt_default(o), opt_max(o)) then opt_min(o) else opt_max(o)
+
+fun choices_set{k:nat | k <= OPT_COUNT} .<OPT_COUNT - k>. (i: int(k), run: RunPrefs): RunPrefs =
+  if i >= OPT_COUNT then run
+  else let val o = opt_at(i) in choices_set(i + 1, opt_set(run, o, test_choice(o))) end
+
+fun choices_kept{k:nat | k <= OPT_COUNT} .<OPT_COUNT - k>. (i: int(k), run: RunPrefs): bool =
+  if i >= OPT_COUNT then true
+  else let val o = opt_at(i) in
+    if ieq(opt_get(run, o), test_choice(o)) then choices_kept(i + 1, run) else false end
+
 fun selftest_prefs_roundtrip(pf: !Ingress | ): int = let
-  val () = config_save_prefs(pf | "fonts/test.ttf", 21, 44, 310)
+  val chosen = choices_set(0, run_prefs_default())
+  val () = config_save_prefs(pf | "fonts/test.ttf", 21, 44, 310, SortModifiedNew, chosen)
   var s = session_missing()
   val loaded = config_load_prefs(pf | s)
-  val ok = prefs_fields_ok(s)
+  val sort = config_load_tree_sort(pf | )
+  val @(_, run) = config_load_choices(pf | true)
+  val ok = prefs_fields_ok(s) andalso ieq(tree_sort_code(sort), tree_sort_code(SortModifiedNew))
+    andalso choices_kept(0, run)
   val () = session_free(s)
 in
   if loaded andalso ok then 1 else 0
@@ -367,7 +385,9 @@ implement app_selftest(pf | r, root) = let
   val chrome_ok = selftest_tabs(pf | d1)
   val contain_ok = selftest_ui_containment(pf | r)
   val files_ok = if ieq(selftest_files(pf | root),1) andalso editor_fsm_selftest()
-    andalso ieq(selftest_embed_navigation(pf | root),1) andalso ieq(selftest_invalid_note(pf | root),1) then 1 else 0
+    andalso ieq(selftest_embed_navigation(pf | root),1) andalso ieq(selftest_invalid_note(pf | root),1)
+    andalso ieq(selftest_sidebar_scroll(pf | r, root),1) andalso ieq(selftest_name_tip(pf | r, root),1)
+    andalso ieq(selftest_dialog_fit(pf | r, root),1) then 1 else 0
   val nav_ok = selftest_draw(pf | r, doc, cache, vault, scratch)
   val () = buf_free(d1)
 in

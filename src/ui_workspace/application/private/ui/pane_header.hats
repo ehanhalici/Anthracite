@@ -504,29 +504,6 @@ fun open_dirs_add_chain_m {k:nat} .<k>. (
       if next_left < left then open_dirs_add_chain_m(next_left, open_dirs, vault, rel, iadd(sl, 1), n) else ()
     end
 
-(* left = tree rows still to compare (tn - i). *)
-fun find_tree_row_by_path_m {k:nat} .<k>. (
-  left: int(k), s: &App_record, target: !Buf, i: int
-): int =
-  if left = 0 then ~1
-  else let
-    var rp = buf_make(256)
-    val () = row_path(s.tree, s.tmeta, i, rp)
-    val eq = ieq(c_strcmp(buffer_c_string(rp), buffer_c_string(target)), 0)
-    val () = buf_free(rp)
-  in
-    if eq then i else find_tree_row_by_path_m(left - 1, s, target, iadd(i, 1))
-  end
-
-fun find_tree_row_by_path(s: &App_record, target: !Buf): int = let
-  val [rows:int] rows = airlock_int(s.tn)
-in
-  if rows >= 0 then find_tree_row_by_path_m(rows, s, target, 0)
-  else let
-    val () = println! ("event=reveal_in_tree status=rejected reason=negative_row_count")
-  in ~1 end
-end
-
 (* left = visible tree rows still to test (visible count - vi); a row past the end has no source. *)
 fun tree_view_index_of_source_m {k:nat} .<k>. (
   left: int(k), s: &App_record, wanted_src: int, vi: int
@@ -554,8 +531,7 @@ fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
     val () = s.tree_flash_until_ns := s.now + 1000000000L
     val vi = tree_view_index_of_source(s, src_row)
   in
-    (* clamp: a revealed row within two rows of the tree top scrolls to 0 *)
-    if ige(vi, 0) then s.treescroll := imax(0, isub(vi, 2)) else ()
+    if ige(vi, 0) then tree_scroll_to_show(s, vi, s.last_h) else ()
   end else ()
 
 (* Open every directory of dirs (a vault-relative directory path, possibly

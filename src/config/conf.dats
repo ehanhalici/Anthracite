@@ -71,6 +71,9 @@ macdef KEY_SIDEBAR_OPEN_LEN = 14
 macdef KEY_SIDEBAR_WIDTH = "\"sidebar_width\""
 macdef KEY_SIDEBAR_WIDTH_LEN = 15
 
+macdef KEY_TREE_SORT = "\"tree_sort\""
+macdef KEY_TREE_SORT_LEN = 11
+
 macdef CHAR_LBRACE = 123
 macdef CHAR_RBRACE = 125
 

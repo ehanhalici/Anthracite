@@ -8,6 +8,17 @@ implement tabs_cmd(ts, idx, cmd) = let
   implement tab_at$work<>(doc, path, title, scroll) = run_cmd(doc, cmd)
 in tabs_at<>(ts, idx) end
 
+fun run_page{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd, lines: int): void =
+  if is_cmd(cmd, CMD_PAGE_UP) then doc_page_up_move(d, lines)
+  else if is_cmd(cmd, CMD_PAGE_DOWN) then doc_page_down_move(d, lines)
+  else if is_cmd(cmd, CMD_SELECT_PAGE_UP) then doc_page_up_select(d, lines)
+  else if is_cmd(cmd, CMD_SELECT_PAGE_DOWN) then doc_page_down_select(d, lines)
+  else ()
+
+implement tabs_page(ts, idx, cmd, lines) = let
+  implement tab_at$work<>(doc, path, title, scroll) = run_page(doc, cmd, lines)
+in tabs_at<>(ts, idx) end
+
 implement tabs_ins(ts, idx, p, n) = let
   implement tab_at$work<>(doc, path, title, scroll) = if igt(n, 0) then doc_insert(doc, p, n) else ()
 in tabs_at<>(ts, idx) end
@@ -126,12 +137,12 @@ fun resolve_one_path(path: Buf, title: !Buf, vault: !Buf): Buf =
 
 
 (* The flush of one tab (see tabs_flush_plan): an untitled tab without text has nothing to
-   keep, so the dirty-only flush (on exit) never creates a file for it. *)
-fun untitled_blank{nD1,tD1:nat}(path: !Buf, doc: !DocOf(nD1, tD1), all: bool): bool =
-  if all then false else ieq(buf_len(path), 0) andalso ieq(doc_text_len(doc), 0)
+   keep, so no flush creates a file for it (Ctrl+S names the active one first). *)
+fun untitled_blank{nD1,tD1:nat}(path: !Buf, doc: !DocOf(nD1, tD1)): bool =
+  ieq(buf_len(path), 0) andalso ieq(doc_text_len(doc), 0)
 
 fun flush_cell{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: &Buf >> _, title: !Buf, vault: !Buf, all: bool): TabSave =
-  if untitled_blank(path, doc, all) then TabSaveNothing(false)
+  if untitled_blank(path, doc) then TabSaveNothing(false)
   else let
     val () = path := resolve_one_path(path, title, vault)
   in
