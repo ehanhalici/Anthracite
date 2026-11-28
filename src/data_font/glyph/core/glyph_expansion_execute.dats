@@ -14,12 +14,12 @@ fun accepted(status: GlyphEditStatus): bool = case+ status of
   | GlyphAssociationError() => false | GlyphOverflow() => false
 fun execute{nb:nat}{n:nat}(b: !BufN(nb),plan: GlyphExpansionPlan(n,n),run: GlyphRun(1)): GlyphPassResult(1) = let
   val+ GlyphExpansionPlan(rows,count,filled,added,matches)=plan
-  val+ ~GlyphRun(phase,meta,s)=run
+  val+ @GlyphRun(phase,meta,s)=run
   val outcome=glyph_expansion_commit(b,plan,s,meta)
   val ()=glyph_expansion_dispose(plan)
 in case+ outcome of
-  | ~MetaUpdated(next) => GlyphPassResult(GlyphRun(phase,next,s),GlyphPassApplied(),count,matches)
-  | ~MetaRejected() => GlyphPassResult(GlyphRun(phase,meta,s),GlyphPassReference(),0,0) end
+  | ~MetaUpdated(next) => let val ()=meta := next prval ()=fold@(run) in GlyphPassResult(run,GlyphPassApplied(),count,matches) end
+  | ~MetaRejected() => let prval ()=fold@(run) in GlyphPassResult(run,GlyphPassReference(),0,0) end end
 implement glyph_expansion_execute(b,plan,run) = let
   val+ GlyphExpansionPlan(rows,count,filled,added,matches)=plan
   val meta=glyph_run_meta(run)

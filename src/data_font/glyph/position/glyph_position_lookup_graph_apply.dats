@@ -1,11 +1,13 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 fun execute{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadataOf(gm),p: GlyphPositioned(0),lookup: int,
   selection: GlyphSelection,d: GlyphPositionDirection,w: !GlyphContextWindow,capacity: GlyphPositionLookupGraphCapacity): GlyphPositionResult = let
-  val+ ~PositionAccumulating(run,scale)=p val+ ~GlyphRun(phase,meta,s)=run
+  val+ @PositionAccumulating(run,scale)=p val+ @GlyphRun(phase,meta,s)=run
   var matches: int=0 var read: GlyphRunMeta=meta
   val status=glyph_position_lookup_graph_scratch(b,g,m,s,read,scale,selection,d,lookup,w,capacity,matches)
-in GlyphPositionResult(PositionAccumulating(GlyphRun(phase,meta,s),scale),status,
-  if glyph_position_ready(status) then meta.live else 0,if glyph_position_ready(status) then matches else 0) end
+  val live=if glyph_position_ready(status) then meta.live else 0
+  val done=if glyph_position_ready(status) then matches else 0
+  prval ()=fold@(run) prval ()=fold@(p)
+in GlyphPositionResult(p,status,live,done) end
 fun allocated{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtPositionGraph,m: !GlyphMetadataOf(gm),p: GlyphPositioned(0),lookup: int,
   selection: GlyphSelection,d: GlyphPositionDirection,capacity: GlyphPositionLookupGraphCapacity): GlyphPositionResult = let
   val+ OtPositionGraph(font,glyphs,limits,entries)=g

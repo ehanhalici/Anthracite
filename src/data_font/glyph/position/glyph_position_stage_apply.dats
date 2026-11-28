@@ -6,7 +6,7 @@ staload "data_font/glyph/position/glyph_position_stage_work.sats"
 staload "data_font/glyph/position/glyph_position_stage.sats"
 fun execute{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),stage: !GlyphPositionStage,m: !GlyphMetadataOf(gm),p: GlyphPositioned(0),d: GlyphPositionDirection,
   w: !GlyphContextWindow,capacity: GlyphPositionLookupGraphCapacity): GlyphPositionStageResult = let
-  val+ ~PositionAccumulating(run,scale)=p val+ ~GlyphRun(phase,meta,s)=run var read: GlyphRunMeta=meta
+  val+ @PositionAccumulating(run,scale)=p val+ @GlyphRun(phase,meta,s)=run var read: GlyphRunMeta=meta
   val+ GlyphPositionStage(g,ids,selection,count)=stage
   val+ OtPositionGraph(font,glyphs,limits,entries)=g val+ OtPositionGraphEntries(pf,gc | rows,total,filled)=entries
   val workspace=glyph_position_lookup_workspace_make(glyph_storage_count(s),meta.used,total,capacity)
@@ -16,8 +16,10 @@ fun execute{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),stage: !GlyphPositionStage,m
     glyph_position_stage_walk(b,stage,m,s,read,scale,d,w,workspace,remaining,applied,matches) else prepared
   val ()=if glyph_position_ready(status) then glyph_position_lookup_workspace_commit(workspace,s) else ()
   val ()=glyph_position_lookup_workspace_dispose(workspace)
-in PositionStageResult(PositionAccumulating(GlyphRun(phase,meta,s),scale),status,
-  if glyph_position_ready(status) then applied else 0,if glyph_position_ready(status) then matches else 0) end
+  val live=if glyph_position_ready(status) then applied else 0
+  val done=if glyph_position_ready(status) then matches else 0
+  prval ()=fold@(run) prval ()=fold@(p)
+in PositionStageResult(p,status,live,done) end
 fun allocated{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),stage: !GlyphPositionStage,m: !GlyphMetadataOf(gm),p: GlyphPositioned(0),d: GlyphPositionDirection,
   capacity: GlyphPositionLookupGraphCapacity): GlyphPositionStageResult = let
   val+ GlyphPositionStage(g,ids,selection,count)=stage val+ OtPositionGraph(font,glyphs,limits,entries)=g

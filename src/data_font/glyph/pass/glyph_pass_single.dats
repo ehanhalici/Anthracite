@@ -11,8 +11,8 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/glyph/pass/glyph_pass_single.sats"
 implement glyph_pass_single(b,t,run,selection) = let
   val+ GsubSingle(m,info)=t
-  val+ ~GlyphRun(phase,meta,s)=run
+  val+ @GlyphRun(phase,meta,s)=run
 in if ine(info.glyphs,meta.glyphs) then
-  GlyphPassResult(GlyphRun(phase,meta,s),GlyphPassDomain(),0,0) else let
+  let prval ()=fold@(run) in GlyphPassResult(run,GlyphPassDomain(),0,0) end else let
     val walked=glyph_pass_single_walk(b,t,s,meta,selection)
-  in let val live=glyph_pass_walk_live(walked,meta) in GlyphPassResult(GlyphRun(phase,meta,s),walked.status,live,walked.matches) end end end
+  in let val live=glyph_pass_walk_live(walked,meta) prval ()=fold@(run) in GlyphPassResult(run,walked.status,live,walked.matches) end end end
