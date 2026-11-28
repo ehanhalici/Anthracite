@@ -40,14 +40,19 @@
 8. **Work size.** A job's working set fits half a worker's L2 share
    (`workers_chunk_bytes`); files are never split across jobs. Prefer
    several small jobs per worker over one large one so stealing can balance.
-9. **CPU and parallelism before RAM.** RAM and CPU trade against each other; when they
-   conflict, spend RAM to save CPU and keep threads independent. Prefer a per-thread copy
-   (each worker its own tables, caches, workspaces) over one shared structure: shared data
-   that any thread writes forces cache-line transfers between cores (the writer invalidates
-   the line, the others stall until it is coherent again) and the parallel speed-up is lost.
-   Read-only sharing is allowed only for data that is never written after the threads start
-   and does not sit on a line that something else writes. A RAM saving is accepted only when
-   it is CPU-neutral under A/B (`tools/performance/ab_compare.py`, `:5.0`) and keeps the
-   threads independent; a change that saves RAM but costs CPU or adds cross-thread traffic
-   is rejected. RAM is still not wasted: drop allocations that buy no CPU (e.g. resident
-   pages nothing reads).
+9. **CPU first, then RAM; decide case by case.** RAM and CPU trade against each other; when
+   they conflict, spend RAM to save CPU and keep threads independent. Prefer a per-thread copy
+   over one shared structure that threads write: a written shared line forces cache-line
+   transfers between cores (the writer invalidates the line, the others stall until it is
+   coherent again) and the parallel speed-up is lost. Read-only data may be shared when it
+   does not hurt the cache layout: it is never written after the threads start and no written
+   field shares its cache lines (no false sharing); if either fails, keep per-thread copies.
+   A RAM saving is accepted only when it is CPU-neutral under A/B
+   (`tools/performance/ab_compare.py`, `:5.0`) and keeps the threads independent. RAM is still
+   not wasted: drop allocations that buy no CPU (e.g. resident pages nothing reads).
+10. **Parallelize only where one core is not enough.** Splitting work across threads and
+   merging the results is justified only when a measured single-thread run misses its budget
+   (frame time, interaction latency) on an ordinary ~2 GHz core and the parallel run is
+   measurably faster end to end. Otherwise it is over-engineering: keep the sequential path.
+   Every parallel path keeps its sequential switch (rule 7) so this stays measurable. The aim
+   is the simplest method that solves the problem well, not the most parallel one.
