@@ -62,6 +62,7 @@ SAMPLES = {
     "PX41": ("cmake/Sample.cmake", "set_tests_properties(a PROPERTIES DISABLED TRUE)\n"),
     "PX43": (DATS, "(* TODO: prove this *)\nval x = 1\n"),
     "PX44": (DATS, 'staload "os/fs.sats"\n'),
+    "PX45": ("src/data_font/glyph/x/sample.dats", "fun f(meta: GlyphRunMeta): int = 0\n"),
 }
 # Bu kurallar yalnızca özel yollarda üretilir; aşağıda ayrı testleri var.
 SPECIAL = {"PX00", "PX34", "PX39", "PX42"}
@@ -84,6 +85,14 @@ class EveryRuleFires(unittest.TestCase):
     def test_comments_do_not_hide_but_do_not_fake(self):
         # yorumdaki kalıp kod alarmı üretmez (yalnızca PX43 ham metne bakar)
         self.assertNotIn("PX13", codes(DATS, "(* airlock_nat(x) *)\nval x = 1\n"))
+
+    def test_large_record_by_value_only_in_hot_modules(self):
+        # kural 9/10, F4: büyük kayıt değerle yalnız sıcak modülde alarm; & ve ! ile geçen alarm vermez
+        hot = "src/data_font/glyph/x/sample.dats"
+        self.assertIn("PX45", codes(hot, "fun f(core: GlyphCore): int = 0\n"))
+        self.assertNotIn("PX45", codes(hot, "fun f(core: &GlyphCore): int = 0\n"))
+        self.assertNotIn("PX45", codes(hot, "fun f(core: !GlyphView): int = 0\n"))
+        self.assertNotIn("PX45", codes(DATS, "fun f(core: GlyphCore): int = 0\n"))
 
     def test_raw_x11_event_reads_are_a_raw_face(self):
         # ingress Faz 4: plat_next/plat_reply/plat_read yalnız ingress'ten görülür

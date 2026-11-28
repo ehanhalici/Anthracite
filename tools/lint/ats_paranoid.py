@@ -191,6 +191,11 @@ RULES: dict = {
              "Dosya sistemi, X11 olayları, ortam/argüman ya da saat yüzü src/ingress dışında içe "
              "alınıyor: dış girdi Ingress yetkisi olmadan, ispatlı tipe çevrilmeden çekirdeğe "
              "giriyor. tools/lint/ingress.toml tablosunda olsa bile ({taşınacak}) bu bir açıktır."),
+    "PX45": ("BİLGİ", "sıcak modülde büyük kayıt değerle geçiyor",
+             "Glif/OpenType/visual modüllerinde büyük bir kayıt (GlyphRunMeta, GlyphCore, GlyphView, "
+             "VisualKey, OtCoverageBoundOf, ...) & ya da ! olmadan değerle alınıyor: her çağrıda (kuyruk "
+             "özyinelemesinde her turda) kopyalanır. Kural 9/10 ve todo §4.2 (F4): yalnız okunan alanları "
+             "geçir ya da referansla (&, @ + fold@) oku. Sayısı yalnız düşer (dosya başına artış PX39)."),
     "PX43": ("BİLGİ", "TODO / FIXME / HACK / geçici notu",
              "Yazarın kendisinin eksik ya da geçici dediği bir yer: ispat ya da davranış "
              "tamamlanmamış olabilir."),
@@ -293,6 +298,13 @@ C_FILE_RISK = re.compile(r"\b(?:for|while|do|goto)\b|\b(?:malloc|calloc|realloc|
                          r"size_t|float|double|[A-Z]\w*)\s*\*?\s*\)\s*[\w(&*]|\w\s*\+\+|\+\s*=|\[\s*\w+\s*[+-]")
 
 
+# PX45: records of at least six words that hot code passes around (todo §4.2).
+LARGE_RECORDS = ("GlyphRunMeta", "GlyphCore", "GlyphView", "GlyphPosition", "VisualKey", "OtShapeContext",
+                 "OtLayoutInfo", "OtCoverageBoundOf", "OtCoverageBound", "OtClassDefBoundOf", "GposMarkInfoOf",
+                 "GposSingleInfoOf", "OtContextInfoOf", "GdefClassMetadata")
+HOT_PREFIXES = ("src/data_font/glyph/", "src/data_font/opentype/", "src/ui_workspace/visual/")
+PX45 = re.compile(r"\b(\w+)\s*:\s*(" + "|".join(LARGE_RECORDS) + r")\b")
+
 RAW_FACES = ("os/fs.sats", "os/fs_buf.sats", "os/file_stamp.sats", "os/vault_path.sats",
              "core_platform/x11.sats", "core_platform/x11_events.sats")
 try:
@@ -390,6 +402,10 @@ def scan_rules(src: gate.Source, cfg: gate.Config, add) -> None:
             add(src, m.start(), "PX41", f"{m.group(0)}: test atlanabilir/ters çevrilebilir", base)
         for m in P31.finditer(code):
             add(src, m.start(), "PX31", f"{m.group(0).strip()[:50]}: test denetimi sabitleniyor", base)
+    # PX45: sıcak modülde büyük kayıt değerle (& ya da ! yok)
+    if path.startswith(HOT_PREFIXES):
+        for m in PX45.finditer(code):
+            add(src, m.start(), "PX45", f"{m.group(1)}: {m.group(2)} değerle geçiyor", base)
     # Ingress duvarı: ham dış dünya yüzleri yalnızca ingress ve sahiplerinden içe alınır
     if path.startswith("src/") and not path.startswith(("src/ingress/", "src/os/", "src/core_platform/")):
         for offset, text in src.strings:
