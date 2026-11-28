@@ -7,4 +7,4 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 fun glyph_position_filter_check{gm:nat}(metadata: !GlyphMetadataOf(gm),meta: &GlyphRunMeta,glyphs: int,
   flags: OtLookupFlags,set: int): GlyphPositionStatus
 fun glyph_position_eligible{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),metadata: !GlyphMetadataOf(gm),flags: OtLookupFlags,set: int,
-  selection: GlyphSelection,core: GlyphCore): bool
+  selection: GlyphSelection,core: &GlyphCore): bool

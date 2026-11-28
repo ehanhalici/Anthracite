@@ -24,7 +24,7 @@ fun neighbor_status(status: GlyphNeighborStatus): GlyphPositionStatus = case+ st
   | NeighborFound() => PositionReady() | NeighborEnd() => PositionReady()
   | NeighborDomain() => PositionDomain() | NeighborReference() => PositionReference() | NeighborNode() => PositionReference()
 fun paired{nb:nat}{n:nat}(b: !BufN(nb),t: !GposPairs,s: !GlyphStorage(n),scale: GlyphScale,c: !GlyphPositionCache(n),
-  node: GlyphNode(n),second: int,core: GlyphCore): GlyphPairStep = case+ glyph_storage_node(s,second) of
+  node: GlyphNode(n),second: int,core: &GlyphCore): GlyphPairStep = case+ glyph_storage_node(s,second) of
   | @{found=false,at=_} => @{status=PositionReference(),next= ~1,matched=false}
   | @{found=true,at=at} => glyph_position_pair_apply(b,t,s,scale,c,node,at,core)
 fun linked{nb:nat}{n:nat}(b: !BufN(nb),t: !GposCursive,s: !GlyphStorage(n),meta: &GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),

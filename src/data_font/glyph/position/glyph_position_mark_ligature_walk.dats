@@ -20,10 +20,10 @@ staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposMarkLigature,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,c: !GlyphPositionCache(n),
-  node: GlyphNode(n),base: GlyphLinkId,core: GlyphCore): GlyphMarkStep =
+  node: GlyphNode(n),base: GlyphLinkId,core: &GlyphCore): GlyphMarkStep =
   if glyph_position_eligible(b,metadata,f,set,selection,core)
   then glyph_position_mark_ligature_step(b,t,s,meta,scale,c,node,base) else @{status=PositionReady(),matched=false}
-fun next_base{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposMarkLigature,metadata: !GlyphMetadataOf(gm),selection: GlyphSelection,node: GlyphLinkId,base: GlyphLinkId,core: GlyphCore): GlyphLinkId =
+fun next_base{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposMarkLigature,metadata: !GlyphMetadataOf(gm),selection: GlyphSelection,node: GlyphLinkId,base: GlyphLinkId,core: &GlyphCore): GlyphLinkId =
   if glyph_position_is_mark(metadata,core) then base
   else if not(glyph_pass_selected(selection,core.mask)) then base
   else if not(core.multiplied) orelse ieq(core.component,0) orelse igt(gpos_mark_ligature_components_n(b,t,core.glyph),0) then node
@@ -36,7 +36,8 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t:
   else case+ glyph_run_live(s,meta,node) of
   | @{found=false,at=_} => PositionReference()
   | @{found=true,at=at} => let
-    val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
+    var core: GlyphCore=glyph_storage_core(s,at)
+    val links=glyph_storage_links(s,at)
     val step=candidate(b,t,metadata,s,meta,scale,f,set,selection,c,at,base,core)
     val ()=if step.matched then matches := iadd(matches,1) else ()
     val next=next_base(b,t,metadata,selection,node,base,core)

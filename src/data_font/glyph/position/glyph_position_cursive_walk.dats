@@ -26,7 +26,7 @@ fun linked{nb:nat}{n:nat}(b: !BufN(nb),t: !GposCursive,s: !GlyphStorage(n),meta:
   | @{found=true,at=at} => glyph_position_cursive_step(b,t,s,meta,scale,c,f,d,at,second)
 fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposCursive,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,
-  c: !GlyphPositionCache(n),node: GlyphNode(n),core: GlyphCore): GlyphCursiveStep =
+  c: !GlyphPositionCache(n),node: GlyphNode(n),core: &GlyphCore): GlyphCursiveStep =
   if not(glyph_position_eligible(b,metadata,f,set,selection,core)) then @{status=PositionReady(),matched=false} else let
     val v=glyph_neighbor_search(b,metadata,s,meta,f,set,node,GlyphBackward())
   in case+ v.status of | NeighborFound() => if glyph_pass_selected(selection,v.core.mask)
@@ -40,7 +40,8 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t:
   else case+ glyph_run_live(s,meta,node) of
   | @{found=false,at=_} => PositionReference()
   | @{found=true,at=at} => let
-    val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
+    var core: GlyphCore=glyph_storage_core(s,at)
+    val links=glyph_storage_links(s,at)
     val step=candidate(b,t,metadata,s,meta,scale,f,set,selection,d,c,at,core)
     val ()=if step.matched then matches := iadd(matches,1) else ()
   in if not(glyph_position_ready(step.status)) then step.status

@@ -15,9 +15,9 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 fun glyph_position_lookup_check{gm:nat}(t: !OtPositionLookup,m: !GlyphMetadataOf(gm),meta: &GlyphRunMeta): GlyphPositionStatus
 fun glyph_position_lookup_single{nb:nat}{n:nat}(b: !BufN(nb),t: !GposSingle,scale: GlyphScale,c: !GlyphPositionCache(n),
-  node: GlyphNode(n),core: GlyphCore,next: GlyphLinkId): GlyphPairStep
+  node: GlyphNode(n),core: &GlyphCore,next: GlyphLinkId): GlyphPairStep
 fun glyph_position_lookup_pair{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposPairs,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
-  scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),core: GlyphCore,next: GlyphLinkId): GlyphPairStep
+  scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),core: &GlyphCore,next: GlyphLinkId): GlyphPairStep
 fun glyph_position_lookup_cursive{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposCursive,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,node: GlyphNode(n),next: GlyphLinkId): GlyphPairStep
 fun glyph_position_lookup_mark{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,

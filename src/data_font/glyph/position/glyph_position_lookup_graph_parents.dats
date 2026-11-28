@@ -6,7 +6,8 @@ fun walk{n,r:nat}{gm:nat} .<r>. (left: int(r),m: !GlyphMetadataOf(gm),s: !GlyphS
   else case+ glyph_run_live(s,meta,node) of
   | @{found=false,at=_} => PositionReference()
   | @{found=true,at=at} => let
-    val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
+    var core: GlyphCore=glyph_storage_core(s,at)
+    val links=glyph_storage_links(s,at)
     val ()=glyph_position_parents_set(parents,at,previous)
     val keep=not(glyph_position_is_mark(m,core)) andalso glyph_pass_selected(selection,core.mask)
   in walk(left-1,m,s,meta,selection,parents,links.next,pick{n}(keep,at,previous)) end

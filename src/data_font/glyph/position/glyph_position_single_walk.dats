@@ -17,7 +17,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_single_work.sats"
 fun apply{nb:nat}{n:nat}(b: !BufN(nb),t: !GposSingle,scale: GlyphScale,cache: !GlyphPositionCache(n),
-  node: GlyphNode(n),core: GlyphCore,matches: &int >> _): GlyphPositionStatus = let val query=gpos_single_query_n(b,t,core.glyph)
+  node: GlyphNode(n),core: &GlyphCore,matches: &int >> _): GlyphPositionStatus = let val query=gpos_single_query_n(b,t,core.glyph)
 in if not(query.matched) then PositionReady() else let
   val change=glyph_position_value(b,scale,query.value,glyph_position_cache_get(cache,node))
   val ()=if glyph_position_ready(change.status) then let
@@ -31,7 +31,8 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t:
   else case+ glyph_run_live(s,meta,node) of
   | @{found=false,at=_} => PositionReference()
   | @{found=true,at=at} => let
-    val core=glyph_storage_core(s,at) and links=glyph_storage_links(s,at)
+    var core: GlyphCore=glyph_storage_core(s,at)
+    val links=glyph_storage_links(s,at)
     val status=if glyph_position_eligible(b,metadata,flags,set,selection,core)
       then apply(b,t,scale,cache,at,core,matches) else PositionReady()
   in if not(glyph_position_ready(status)) then status

@@ -22,7 +22,8 @@ fun mark{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposMarkMa
     val step=glyph_position_mark_matrix_step(b,t,metadata,s,meta,scale,c,node,p.node)
   in @{status=step.status,next=next,matched=step.matched} end
 implement glyph_position_lookup_payload(b,p,m,s,meta,scale,c,f,set,selection,d,node,base) = let
-  val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
+  var core: GlyphCore=glyph_storage_core(s,node)
+    val links=glyph_storage_links(s,node)
 in case+ p of
   | PositionPayloadVacant() => @{status=PositionReference(),next= ~1,matched=false}
   | PositionPayloadSingle(t) => glyph_position_lookup_single(b,t,scale,c,node,core,links.next)

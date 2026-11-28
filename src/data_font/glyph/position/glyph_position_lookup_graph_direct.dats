@@ -22,7 +22,8 @@ in if index = z then @{status=PositionReady(),next=links.next,matched=false}
     else tables(index+1,b,t,m,s,meta,scale,c,h,selection,d,node,parents,remaining) end end
 implement glyph_position_lookup_graph_direct(b,t,m,s,meta,scale,c,selection,d,node,parents,remaining) = let
   val+ OtPositionLookup(h,a,glyphs,tables0)=t
-  val links=glyph_storage_links(s,node) and core=glyph_storage_core(s,node)
+  var core: GlyphCore=glyph_storage_core(s,node)
+  val links=glyph_storage_links(s,node)
 in if not(glyph_position_eligible(b,m,h.flags,h.markSet,selection,core))
   then @{status=PositionReady(),next=links.next,matched=false}
   else tables(0,b,tables0,m,s,meta,scale,c,h,selection,d,node,parents,remaining) end

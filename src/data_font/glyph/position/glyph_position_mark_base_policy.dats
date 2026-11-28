@@ -14,6 +14,6 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 implement glyph_position_mark_base_accept(m,s,c,previous) =
   if not(c.multiplied) orelse ieq(c.component,0) then true else if previous < 0 then true else let
-    val p=glyph_storage_core(s,previous)
+    var p: GlyphCore=glyph_storage_core(s,previous)
   in glyph_position_is_mark(m,p) orelse not(p.multiplied) orelse ine(c.ligature,p.ligature)
     orelse ine(c.component,iadd(p.component,1)) end
