@@ -20,9 +20,9 @@ fun missing(): GposMarkLigatureView =
   @{matched=false,mark=ot_anchor_missing(),target=ot_anchor_missing(),markClass=0,components=0}
 (* The anchor row is start+component*classes+class: component and class are read from the font at
    query time, so the one run-time check is this row against the target cache; a miss is a visible no-match. *)
-fun target_row{t:nat}(targets: !OtAnchorCache(t,t),row: [i:int] int(i)): Option_vt(OtAnchorSlot) =
-  if row >= 0 then (if row < ot_anchor_cache_count(targets) then Some_vt(ot_anchor_cache_get(targets,row))
-    else None_vt()) else None_vt()
+fun target_row{t:nat}(targets: !OtAnchorCache(t,t),row: [i:int] int(i)): @{found=bool,slot=OtAnchorSlot} =
+  if row >= 0 then (if row < ot_anchor_cache_count(targets) then @{found=true,slot=ot_anchor_cache_get(targets,row)}
+    else @{found=false,slot=ot_anchor_missing()}) else @{found=false,slot=ot_anchor_missing()}
 fun class_unbound(): GposMarkLigatureView = let
   val ()=println!("event=gpos_mark_ligature status=rejected reason=mark_record_outside_image") in missing() end
 (* The mark's record lies inside the mark array (validated at the parse); the array is bound to the
@@ -34,9 +34,10 @@ fun slots {a,g,t,i,j:nat | i < a; j < g}{nb:nat}(b: !BufN(nb),info: GposMarkInfo
 in if ilt(component,0) orelse ige(component,group.components) then missing()
   else if not(ot_span_in(bufn_len(b),ms)) then class_unbound() else let
     val w=ot_u16_row(b,ms,2+4*mark)
-  in if not(w.ok) then class_unbound() else let val class=w.value in case+ target_row(targets,airlock_int(iadd(group.start,iadd(imul(component,info.classes),class)))) of
-    | ~None_vt() => missing()
-    | ~Some_vt(c) => let val found=case+ c.kind of | AnchorMissing() => false | AnchorPresent() => true
+  in if not(w.ok) then class_unbound() else let val class=w.value
+    val row=target_row(targets,airlock_int(iadd(group.start,iadd(imul(component,info.classes),class))))
+  in if not(row.found) then missing() else let val c=row.slot
+      val found=case+ c.kind of | AnchorMissing() => false | AnchorPresent() => true
       in @{matched=found,mark=ot_anchor_cache_get(marks,mark),target=c,markClass=class,components=group.components} end end end end
 implement gpos_mark_ligature_query_n(b,table,mark,target,component) = let
   val+ GposMarkLigature(info,marks,groups,targets)=table
