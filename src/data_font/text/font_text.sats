@@ -12,6 +12,8 @@ staload "core_render/render.sats"
 (* The text engine from the asset files the shell read (native_text_assets_needs): an engine
    already on keeps its assets (the answers are dropped). *)
 fun font_text_enable(f: !Font,location: NativeAssetLocation,files: Answers(nk_file,NATIVE_ASSET_FILES)): FontTextEnable
+(* A worker thread's session: the same engine with a small width-measure table (font_text_metrics_make_small). *)
+fun font_text_enable_worker(f: !Font,location: NativeAssetLocation,files: Answers(nk_file,NATIVE_ASSET_FILES)): FontTextEnable
 (* The same, tracing every metric cache miss (event=metric_miss) when trace is true: the shell
    reads the switch ANTHRACITE_TRACE_METRIC_MISSES once and hands it here. *)
 fun font_text_enable_traced(f: !Font,location: NativeAssetLocation,files: Answers(nk_file,NATIVE_ASSET_FILES),trace: bool): FontTextEnable

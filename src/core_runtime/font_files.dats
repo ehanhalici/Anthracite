@@ -42,4 +42,4 @@ implement font_text_start(pf | f, location, trace) =
   else font_text_enable_traced(f, location, ingress_answer_all(pf | native_text_assets_needs(location)), trace)
 implement font_worker_text_start(w | f, location) =
   if font_text_active(f) then FontTextAlreadyEnabled()
-  else font_text_enable(f, location, ingress_worker_answer_all(w | native_text_assets_needs(location)))
+  else font_text_enable_worker(f, location, ingress_worker_answer_all(w | native_text_assets_needs(location)))

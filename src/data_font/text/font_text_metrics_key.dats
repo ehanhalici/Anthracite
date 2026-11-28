@@ -21,21 +21,21 @@ implement font_text_metric_key(f,b,n,px) = let
   val p=font_native_current(f,GlyphPrimaryFace()) val a=font_native_current(f,GlyphFallbackFace()) val y=font_native_current(f,GlyphSymbolFace()) val e=font_native_current(f,GlyphEmojiFace())
 in @{length=n,px=px,primary=p.font,fallback=a.font,symbol=y.font,emoji=e.font,primaryGeneration=p.generation,
   fallbackGeneration=a.generation,symbolGeneration=y.generation,emojiGeneration=e.generation,bucket=bucket_of(hash_of(b,n))} end
-(* Slot w of the table: slot < 32768 and field < 11 give word 13*slot+field < 425984. *)
-fun word{s,f:nat | s < 32768; f < 13}(t: !BufN(1703936),slot: int(s),field: int(f)): int =
+(* Slot w of the table: slot < 4*b and field < 13 give word 13*slot+field < 52*b. *)
+fun word{b:pos}{s,f:nat | s < 4*b; f < 13}(t: !BufN(208*b),nb: int(b),slot: int(s),field: int(f)): int =
   bufn_get32(t,13*slot+field)
-fun bytes{n,o,i:nat | o+i+n <= 2097152} .<n>. (left: int(n),arena: !BufN(2097152),b: !Buf,offset: int(o),i: int(i)): bool =
+fun bytes{a:pos}{n,o,i:nat | o+i+n <= a} .<n>. (left: int(n),arena: !BufN(a),b: !Buf,offset: int(o),i: int(i)): bool =
   if left = 0 then true else ieq(bufn_get(arena,offset+i),buf_peek(b,i))
     andalso bytes(left-1,arena,b,offset,i+1)
 (* The stored offset is table data: one range check per record, then the arena bytes are proven. *)
-fun arena_match(t: !BufN(1703936),arena: !BufN(2097152),b: !Buf,length: int,slot: natLt(32768)): bool = let
-  val offset=airlock_int(word(t,slot,1)) val n=airlock_int(length)
-in if offset >= 0 then (if n >= 0 then (if offset+n <= 2097152 then bytes(n,arena,b,offset,0) else false) else false) else false end
-implement font_text_metric_matches(t,arena,b,k,slot) =
-  ieq(word(t,slot,0),1) andalso ieq(word(t,slot,2),k.length)
-  andalso ieq(word(t,slot,3),k.px) andalso ieq(word(t,slot,4),k.primaryGeneration)
-  andalso ieq(word(t,slot,5),k.fallbackGeneration) andalso ieq(word(t,slot,6),k.primary)
-  andalso ieq(word(t,slot,7),k.fallback) andalso ieq(word(t,slot,9),k.symbol)
-  andalso ieq(word(t,slot,10),k.symbolGeneration) andalso ieq(word(t,slot,11),k.emoji)
-  andalso ieq(word(t,slot,12),k.emojiGeneration)
-  andalso arena_match(t,arena,b,k.length,slot)
+fun arena_match{b,a:pos}(t: !BufN(208*b),nb: int(b),arena: !BufN(a),na: int(a),b: !Buf,length: int,slot: natLt(4*b)): bool = let
+  val offset=airlock_int(word(t,nb,slot,1)) val n=airlock_int(length)
+in if offset >= 0 then (if n >= 0 then (if offset+n <= na then bytes(n,arena,b,offset,0) else false) else false) else false end
+implement font_text_metric_matches(t,nb,arena,na,b,k,slot) =
+  ieq(word(t,nb,slot,0),1) andalso ieq(word(t,nb,slot,2),k.length)
+  andalso ieq(word(t,nb,slot,3),k.px) andalso ieq(word(t,nb,slot,4),k.primaryGeneration)
+  andalso ieq(word(t,nb,slot,5),k.fallbackGeneration) andalso ieq(word(t,nb,slot,6),k.primary)
+  andalso ieq(word(t,nb,slot,7),k.fallback) andalso ieq(word(t,nb,slot,9),k.symbol)
+  andalso ieq(word(t,nb,slot,10),k.symbolGeneration) andalso ieq(word(t,nb,slot,11),k.emoji)
+  andalso ieq(word(t,nb,slot,12),k.emojiGeneration)
+  andalso arena_match(t,nb,arena,na,b,k.length,slot)
