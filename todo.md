@@ -174,6 +174,7 @@ Adaylar (her biri tahmini ≤ %1):
 
 ### 4.3c Layout tamponu yerinde (2026-11-28) — YAPILDI
 Profilde `alloc`+`release` ~%1,6; çağıran `ensure_layout_capacity` ← `doc_layout_store_node_y/height`: `take_layout` her çağrıda yer tutucu `buf_make` kurup `put_layout` onu bırakıyordu (düğüm başına layout geçişinde ~4 ayırma). Artık `@DOC(s)` altında `s.lay` yerinde yazılır, `take_layout`/`put_layout` silindi. İlk kare `heap_allocs` 182.496 → 15.868, `alloc_calls` 85.049 → 2.338 (bütçeler ratchet: 17.000 / 2.600); A/B `doc_layout` −%30, `visual_prepare` +%2,8..3,6 (profil toplamı aynı; net kare süresi belirgin düşük).
+Aynı yer tutucu desen `doc_take_regions/hidden`, `doc_anchor_index_take/put`, `doc_media_take/put`'ta da var ama her biri yeniden kurulum başına 1–2 ayırma (düğüm başına değil) ve çağıranlar tampon alınmışken `d` üzerinde başka işlem yapıyor → yerinde yazım çağıran API'lerinin değişmesini ister; değmez, bırakıldı. Kalan ayırma profili (`alloc` 31 / `release` 11 örnek, 8 koşu): açılışta dosya okuma, shaping çalışma alanı (§4.4), bidi/satır belirteci tamponları — her biri 1–5 örnek, dağınık.
 
 ### 4.4 Shaping çağrı başı ayırmalar (F3 kalanı; CPU etkisi küçük, düşük öncelik)
 Yapıldı (F3a, F3b): `GlyphLinkRef` kutusuz; iç içe lookup başına `glyph_context_arena_reset` kutusu (kaydırma ayırmalarının %28'i) yerinde; `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. İlk kare shaping 25.797 → 11.546, kaydırma p95 1.714 → 794.
