@@ -5,7 +5,7 @@ fun header(entry: !OtPositionGraphEntry): GraphHeader = case+ entry of
   | PositionGraphDirect(t) => let val+ OtPositionLookup(h,a,glyphs,tables)=t in @{vacant=false,header=h} end
   | PositionGraphContext(h,t) => @{vacant=false,header=h} | PositionGraphVacant() => @{vacant=true,header= @{span= @{offset=0,length=0},action=PosSingle(),
       flags= @{rtl=false,ignoreBase=false,ignoreLigature=false,ignoreMarks=false,useMarkSet=false,attachment=0},count=0,markSet=0}}
-fun check{n,i:nat | i <= n}{gm:nat} .<n-i>. (index: int(i),t: !OtPositionGraphEntries(n,n),m: !GlyphMetadataOf(gm),meta: GlyphRunMeta): GlyphPositionStatus = let
+fun check{n,i:nat | i <= n}{gm:nat} .<n-i>. (index: int(i),t: !OtPositionGraphEntries(n,n),m: !GlyphMetadataOf(gm),meta: &GlyphRunMeta): GlyphPositionStatus = let
   val+ OtPositionGraphEntries(pf,gc | rows,n,filled)=t
 in if index = n then PositionReady() else let
   var loan: OtPositionGraphEntry=PositionGraphVacant()

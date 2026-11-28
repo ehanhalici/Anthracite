@@ -7,7 +7,7 @@ fun matched{n:nat}(s: !GlyphStorage(n),w: !GlyphContextWindow,span: GlyphWindowS
     | @{found=false,at=_} => glyph_position_lookup_graph_failed(PositionReference(),next)
     | @{found=true,at=at} => let val links=glyph_storage_links(s,at)
       in @{kind=GraphNested(),status=PositionReady(),next=links.next,matched=true,context=result} end end
-fun query{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),slot: !OtPositionContext,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun query{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),slot: !OtPositionContext,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   h: OtLookupInfo(2),selection: GlyphSelection,node: GlyphNode(n),w: !GlyphContextWindow,remaining: &int >> _): GlyphPositionLookupGraphStep =
   case+ slot of | PositionContextVacant() => glyph_position_lookup_graph_failed(PositionReference(),~1)
   | PositionContext(program,limits) => let
@@ -18,7 +18,7 @@ fun query{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),slot: !OtPositionContex
     glyph_position_lookup_graph_failed(glyph_position_lookup_graph_window_status(span.status),links.next)
     else matched(s,w,span,glyph_window_match(b,program,w,span),links.next) end
 fun tables{nb:nat}{n,k,i:nat | i <= k}{gm:nat | gm <= nb} .<k-i>. (index: int(i),b: !BufN(nb),t: !OtPositionContexts(k,k),m: !GlyphMetadataOf(gm),
-  s: !GlyphStorage(n),meta: GlyphRunMeta,h: OtLookupInfo(2),selection: GlyphSelection,node: GlyphNode(n),
+  s: !GlyphStorage(n),meta: &GlyphRunMeta,h: OtLookupInfo(2),selection: GlyphSelection,node: GlyphNode(n),
   w: !GlyphContextWindow,remaining: &int >> _): GlyphPositionLookupGraphStep = let
   val+ OtPositionContexts(pf,gc | rows,k,filled)=t val links=glyph_storage_links(s,node)
 in if index = k then glyph_position_lookup_graph_completed(@{status=PositionReady(),next=links.next,matched=false})

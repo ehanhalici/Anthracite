@@ -6,7 +6,7 @@ fun accepted{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),p: !OtPositionPayloa
   | PositionPayloadLigature(t) => not(core.multiplied) orelse ieq(core.component,0) orelse igt(gpos_mark_ligature_components_n(b,t,core.glyph),0)
   | PositionPayloadVacant() => false | PositionPayloadSingle(t) => false
   | PositionPayloadPair(t) => false | PositionPayloadCursive(t) => false | PositionPayloadMark(t) => false
-fun walk{nb:nat}{n,r:nat}{gm:nat | gm <= nb} .<r>. (left: int(r),b: !BufN(nb),p: !OtPositionPayload,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun walk{nb:nat}{n,r:nat}{gm:nat | gm <= nb} .<r>. (left: int(r),b: !BufN(nb),p: !OtPositionPayload,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   node: GlyphLink(n),parents: !GlyphPositionParents(n),remaining: &int >> _): GlyphMarkParent =
   if node < 0 then @{status=PositionReady(),node= ~1}
   else if left = 0 then @{status=PositionReference(),node= ~1}

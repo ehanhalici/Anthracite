@@ -10,10 +10,12 @@ fun checked{nb:nat}{sq:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtPositionGraph,
   d: GlyphPositionDirection): GlyphPositionStageResult = let
   val+ PositionAccumulating(run,scale)=p val+ OtPositionGraph(font,glyphs,limits,entries)=g
   val+ OtPositionGraphEntries(pf,gc | rows,total,filled)=entries
-  val capacity=glyph_position_lookup_graph_capacity(total,glyph_run_meta(run),limits)
+  var meta: GlyphRunMeta=glyph_run_meta(run)
+  val capacity=glyph_position_lookup_graph_capacity(total,meta,limits)
 in if glyph_position_ready(capacity.status) then allocated(b,g,s,m,p,d,capacity)
   else PositionStageResult(p,capacity.status,0,0) end
 implement glyph_position_schedule_apply(b,g,s,m,p,d) = let val+ PositionAccumulating(run,scale)=p
-  val status=glyph_position_schedule_check(g,s,m,glyph_run_meta(run)) val info=ot_shape_schedule_info(s)
+  var meta: GlyphRunMeta=glyph_run_meta(run)
+  val status=glyph_position_schedule_check(g,s,m,meta) val info=ot_shape_schedule_info(s)
 in if not(glyph_position_ready(status)) then PositionStageResult(p,status,0,0)
   else if ieq(info.count,0) then PositionStageResult(p,PositionReady(),0,0) else checked(b,g,s,m,p,d) end

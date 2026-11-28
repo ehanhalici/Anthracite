@@ -1,5 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
-fun payload{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),p: !OtPositionPayload,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun payload{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),p: !OtPositionPayload,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(n),h: OtLookupInfo(2),selection: GlyphSelection,d: GlyphPositionDirection,
   node: GlyphNode(n),parents: !GlyphPositionParents(n),remaining: &int >> _): GlyphPairStep = let
   val parent=glyph_position_lookup_graph_parent(b,p,m,s,meta,node,parents,remaining)
@@ -7,7 +7,7 @@ fun payload{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),p: !OtPositionPayload
 in if not(glyph_position_ready(parent.status)) then @{status=parent.status,next=links.next,matched=false}
   else glyph_position_lookup_payload(b,p,m,s,meta,scale,c,h.flags,h.markSet,selection,d,node,parent.node) end
 fun tables{nb:nat}{n,z,i:nat | i <= z}{gm:nat | gm <= nb} .<z-i>. (index: int(i),b: !BufN(nb),t: !OtPositionTables(z,z),m: !GlyphMetadataOf(gm),
-  s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),h: OtLookupInfo(2),
+  s: !GlyphStorage(n),meta: &GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),h: OtLookupInfo(2),
   selection: GlyphSelection,d: GlyphPositionDirection,node: GlyphNode(n),parents: !GlyphPositionParents(n),remaining: &int >> _): GlyphPairStep = let
   val+ OtPositionTables(pf,gc | rows,z,filled)=t val links=glyph_storage_links(s,node)
 in if index = z then @{status=PositionReady(),next=links.next,matched=false}

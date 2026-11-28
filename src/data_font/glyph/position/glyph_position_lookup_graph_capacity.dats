@@ -4,7 +4,7 @@ fun domain(lookups: int,used: int,limits: OtContextLimits): bool =
     andalso ige(limits.back,0) andalso ile(limits.back,WORD16_MAX_VALUE)
     andalso ige(limits.input,1) andalso ile(limits.input,WORD16_MAX_VALUE)
     andalso ige(limits.look,0) andalso ile(limits.look,WORD16_MAX_VALUE)
-fun budget(lookups: int,meta: GlyphRunMeta,limits: OtContextLimits): GlyphPositionLookupGraphCapacity = let
+fun budget(lookups: int,meta: &GlyphRunMeta,limits: OtContextLimits): GlyphPositionLookupGraphCapacity = let
   val cells=g0int2int_int_llint(lookups)*g0int2int_int_llint(meta.used)
   val window=g0int2int_int_llint(limits.back)+g0int2int_int_llint(limits.input)+g0int2int_int_llint(limits.look)
   val cost=cells*12LL+g0int2int_int_llint(lookups)*4LL
