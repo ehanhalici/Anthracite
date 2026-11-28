@@ -1,5 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
-fun reconcile(run: !GlyphRun(1),before: GlyphRunMeta,step: GlyphSubstitutionStep,
+fun reconcile(run: !GlyphRun(1),before: &GlyphRunMeta,step: GlyphSubstitutionStep,
   stack: !GlyphSubstitutionStack,arena: &GlyphContextArena >> GlyphContextArena,depth: int,
   generation: &int >> int,remaining: &int >> int): GlyphPassStatus = let
   val after=glyph_run_meta(run)
@@ -7,7 +7,7 @@ fun reconcile(run: !GlyphRun(1),before: GlyphRunMeta,step: GlyphSubstitutionStep
   val ()=generation := iadd(generation,1)
 in if structural then glyph_substitution_stack_rebase(stack,depth,arena,run,step.insertion,remaining)
   else GlyphPassApplied() end
-fun result(run: !GlyphRun(1),before: GlyphRunMeta,glyph: int,step: GlyphSubstitutionStep,frame: GlyphSubstitutionFrame,
+fun result(run: !GlyphRun(1),before: &GlyphRunMeta,glyph: int,step: GlyphSubstitutionStep,frame: GlyphSubstitutionFrame,
   stack: !GlyphSubstitutionStack,arena: &GlyphContextArena >> GlyphContextArena,depth: int,
   generation: &int >> int,remaining: &int >> int): GlyphSubstitutionEvent =
   if not(glyph_substitution_ready(step.status)) then glyph_substitution_event_fault(step.status) else
@@ -26,7 +26,7 @@ fun stepped{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),g: !OtSubstitutionGraph,m: !
   w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,frame: GlyphSubstitutionFrame,depth: int,generation: &int >> int,
   remaining: &int >> int): GlyphSubstitutionEvent = let
   val+ @GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,maximum)=w
-  val before=glyph_run_meta(run) and view=glyph_run_query(run,frame.node)
+  var before: GlyphRunMeta=glyph_run_meta(run) val view=glyph_run_query(run,frame.node)
   val step=glyph_substitution_step(b,g,m,run,o,frame.lookup,frame.node,window,arena,output,glyphs,nodes,weights,maximum,remaining)
   val event=result(run,before,view.core.glyph,step,frame,stack,arena,depth,generation,remaining)
   prval ()=fold@(w)

@@ -15,7 +15,7 @@ fun query{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),p: !OtSubstitutionContext,m: !
   o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
   remaining: &int >> int): GlyphSubstitutionStep = case+ p of
   | SubstitutionContextVacant() => glyph_substitution_fault(GlyphPassReference())
-  | SubstitutionContext(program,limits) => let val+ GlyphRun(phase,meta,s)=run in
+  | SubstitutionContext(program,limits) => let val+ GlyphRun(phase,meta0,s)=run var meta: GlyphRunMeta=meta0 in
     case+ glyph_storage_node(s,node) of
     | @{found=false,at=_} => glyph_substitution_fault(GlyphPassReference())
     | @{found=true,at=at} => let val links=glyph_storage_links(s,at)

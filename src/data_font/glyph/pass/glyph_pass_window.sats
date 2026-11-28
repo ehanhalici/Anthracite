@@ -11,12 +11,12 @@ fun glyph_window_dispose(w: GlyphContextWindow): void
 (* One reusable pair of native uint32 columns, allocated outside candidate
    traversal. Mask/association restrictions bound INPUT, never back/look text.
    Bytes, metadata and the borrowed run must belong to one immutable font. *)
-fun glyph_window_gather{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun glyph_window_gather{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   options: GlyphWindowSelection,node: GlyphNode(n),w: !GlyphContextWindow,remaining: &int >> _): GlyphWindowSpan
 (* A graph reuses a maximum-sized owner, but each subtable retains its own
    input/look boundary. Lookahead must not acquire another table's mask or
    ligature-affinity restrictions. *)
-fun glyph_window_gather_limits{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun glyph_window_gather_limits{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   options: GlyphWindowSelection,node: GlyphNode(n),w: !GlyphContextWindow,limits: OtContextLimits,
   remaining: &int >> _): GlyphWindowSpan
 fun glyph_window_match{nb:nat}{kind:int}(b: !BufN(nb),p: !OtContextProgram(kind),w: !GlyphContextWindow,span: GlyphWindowSpan): OtContextMatch(kind)

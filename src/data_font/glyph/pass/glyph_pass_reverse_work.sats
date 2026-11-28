@@ -8,9 +8,9 @@ typedef GlyphReverseMatch = @{status=GlyphPassStatus,matched=bool,glyph=int}
 typedef GlyphReverseCount = @{status=GlyphPassStatus,visited=int,matches=int}
 fun glyph_reverse_window_status(status: GlyphWindowStatus): GlyphPassStatus
 fun glyph_reverse_query{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtReverseLookup,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
-  meta: GlyphRunMeta,selection: GlyphSelection,node: GlyphNode(n),w: !GlyphContextWindow,
+  meta: &GlyphRunMeta,selection: GlyphSelection,node: GlyphNode(n),w: !GlyphContextWindow,
   remaining: &int >> int): GlyphReverseMatch
 fun glyph_reverse_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtReverseLookup,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
-  meta: GlyphRunMeta,selection: GlyphSelection,w: !GlyphContextWindow,remaining: &int >> int): GlyphReverseCount
+  meta: &GlyphRunMeta,selection: GlyphSelection,w: !GlyphContextWindow,remaining: &int >> int): GlyphReverseCount
 fun glyph_reverse_execute{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtReverseLookup,m: !GlyphMetadataOf(gm),s: GlyphStorage(n),
-  meta: GlyphRunMeta,selection: GlyphSelection,w: GlyphContextWindow,remaining: &int >> int): GlyphPassResult(1)
+  meta: &GlyphRunMeta,selection: GlyphSelection,w: GlyphContextWindow,remaining: &int >> int): GlyphPassResult(1)

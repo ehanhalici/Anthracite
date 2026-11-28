@@ -10,7 +10,7 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 staload "data_font/glyph/pass/glyph_pass_ligation.sats"
 implement glyph_pass_ligation(b,t,m,run,selection) = let
-  val+ ~GlyphRun(phase,meta,s)=run
+  val+ ~GlyphRun(phase,meta0,s)=run var meta: GlyphRunMeta=meta0
   val+ OtLigationLookup(image,inner)=t
   val+ OtLigationLookupAt(h,glyphs,maximum,rows)=inner
 in if image <= bufn_capacity(b) then let val status=glyph_ligature_check(m,meta,glyphs,h.flags,h.markSet,h.count) in

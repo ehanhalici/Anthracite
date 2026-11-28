@@ -16,7 +16,7 @@ in case+ glyph_expansion_read(b,t,m,s,meta,selection) of
   | ~ExpansionRejected(status) => GlyphPassResult(GlyphRun(phase,meta,s),status,0,0)
   | ~ExpansionAccepted(plan) => glyph_expansion_execute(b,plan,GlyphRun(phase,meta,s)) end
 implement glyph_pass_multiple(b,t,m,run,selection) = let
-  val+ GlyphRun(phase,meta,s)=run
+  val+ GlyphRun(phase,meta0,s)=run var meta: GlyphRunMeta=meta0
   val status=glyph_pass_sequence_check(t,m,meta)
 in case+ status of
   | GlyphPassApplied() => prepare(b,t,m,run,selection)

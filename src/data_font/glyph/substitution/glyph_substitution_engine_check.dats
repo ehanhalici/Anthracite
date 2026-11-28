@@ -2,7 +2,7 @@
 implement glyph_substitution_ready(status) = case+ status of | GlyphPassApplied() => true
   | GlyphPassDomain() => false | GlyphPassReference() => false | GlyphPassCapacity() => false
 fun headers{n,i:nat | i <= n}{gm:nat} .<n-i>. (index: int(i),entries: !OtSubstitutionGraphEntries(n,n),
-  m: !GlyphMetadataOf(gm),meta: GlyphRunMeta): GlyphPassStatus = let val+ OtSubstitutionGraphEntries(pf,gc | rows,n,filled)=entries
+  m: !GlyphMetadataOf(gm),meta: &GlyphRunMeta): GlyphPassStatus = let val+ OtSubstitutionGraphEntries(pf,gc | rows,n,filled)=entries
 in if index = n then GlyphPassApplied() else let
   var entry: OtSubstitutionGraphEntry=SubstitutionGraphVacant()
   val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(index),entry)
@@ -14,7 +14,7 @@ in if glyph_substitution_ready(status) then headers(index+1,entries,m,meta) else
 implement glyph_substitution_validate_graph(g,m,run) = let
   val+ OtSubstitutionGraph(font,glyphs,limits,entries)=g
   val+ OtSubstitutionGraphEntries(pf,gc | rows,n,filled)=entries
-  val meta=glyph_run_meta(run) and info=glyph_metadata_info_of(m)
+  var meta: GlyphRunMeta=glyph_run_meta(run) val info=glyph_metadata_info_of(m)
 in if ine(meta.font,font) orelse ine(info.font,font) orelse ine(meta.glyphs,glyphs) orelse ine(info.glyphs,glyphs)
   then GlyphPassDomain() else headers(0,entries,m,meta) end
 implement glyph_substitution_validate(g,m,run,lookup) = let

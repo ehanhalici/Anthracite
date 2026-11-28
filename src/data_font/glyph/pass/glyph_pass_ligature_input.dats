@@ -13,10 +13,10 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-fun eligible{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,f: OtLookupFlags,set: int,
+fun eligible{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,f: OtLookupFlags,set: int,
   selection: GlyphSelection,first: GlyphNode(n),node: GlyphNode(n),remaining: &int >> _): GlyphLigatureAffinity = let val core=glyph_storage_core(s,node)
 in if glyph_pass_selected(selection,core.mask) then glyph_ligature_affinity(b,m,s,meta,f,set,first,node,remaining) else LigatureIncompatible() end
-fun walk{nb:nat}{n,k,c,q:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,f: OtLookupFlags,set: int,
+fun walk{nb:nat}{n,k,c,q:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,f: OtLookupFlags,set: int,
   selection: GlyphSelection,first: GlyphNode(n),node: GlyphLink(n),maximum: int,glyphs: !BufN(c),nodes: !BufN(c),count: int(q),remaining: &int >> _): GlyphLigatureInput =
   if node < 0 then @{count=count,status=GlyphPassApplied()}
   else if ige(count,maximum) then @{count=count,status=GlyphPassApplied()}

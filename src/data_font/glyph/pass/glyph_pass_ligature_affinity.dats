@@ -13,9 +13,9 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-fun owner_id(core: GlyphCore,node: int): int = case+ core.association of
+fun owner_id(core: &GlyphCore,node: int): int = case+ core.association of
   | LigatureOwner() => node | Unassociated() => ~1 | LigatureMark() => ~1 | LigatureForward() => ~1
-fun skipped{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun skipped{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   f: OtLookupFlags,set: int,node: GlyphLink(n),owner: int,remaining: &int >> _): GlyphLigatureAffinity =
   if node < 0 then LigatureIncompatible() else if ile(remaining,0) then LigatureAffinityCapacity()
   else if left = 0 then LigatureIncompatible() else let
@@ -31,4 +31,5 @@ in if a.found then (if c.found andalso ieq(a.owner,c.owner) andalso ieq(a.compon
   else let val links=glyph_storage_links(s,first)
     val live=meta.live
   in skipped(live,b,m,s,meta,f,set,links.previous,a.owner,remaining) end)
-  else if not(c.found) orelse ieq(c.owner,owner_id(glyph_storage_core(s,first),first)) then LigatureCompatible() else LigatureIncompatible() end
+  else let var firstCore: GlyphCore=glyph_storage_core(s,first)
+  in if not(c.found) orelse ieq(c.owner,owner_id(firstCore,first)) then LigatureCompatible() else LigatureIncompatible() end end

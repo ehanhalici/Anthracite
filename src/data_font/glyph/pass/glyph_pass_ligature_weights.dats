@@ -13,9 +13,9 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-fun components(core: GlyphCore): int = case+ core.association of | LigatureOwner() => core.components
+fun components(core: &GlyphCore): int = case+ core.association of | LigatureOwner() => core.components
   | Unassociated() => 1 | LigatureMark() => 1 | LigatureForward() => 1
-fun weight{gm:nat}(m: !GlyphMetadataOf(gm),core: GlyphCore,i: int): int =
+fun weight{gm:nat}(m: !GlyphMetadataOf(gm),core: &GlyphCore,i: int): int =
   if ieq(i,0) then components(core) else let val p=glyph_metadata_core_property_of(m,core) in
     case+ p.property.kind of | GlyphMark() => 0 | GlyphBase() => components(core)
     | GlyphLigature() => components(core) | GlyphComponent() => components(core) | GlyphUnclassified() => components(core) end
@@ -24,7 +24,7 @@ fun walk{n,c,d,k,i,l:nat | 4*k <= c; 4*k <= d; i + l <= k}{gm:nat} .<l>. (left: 
   if left = 0 then true else
   case+ glyph_storage_node(s,bufn_get32(nodes,i)) of
   | @{found=false,at=_} => false
-  | @{found=true,at=at} => let val core=glyph_storage_core(s,at)
+  | @{found=true,at=at} => let var core: GlyphCore=glyph_storage_core(s,at)
     val ()=bufn_set32(weights,i,weight(m,core,i))
   in walk(left-1,m,s,nodes,weights,count,i+1) end
 implement glyph_ligature_weights(m,s,nodes,count,weights) = walk(count,m,s,nodes,weights,count,0)

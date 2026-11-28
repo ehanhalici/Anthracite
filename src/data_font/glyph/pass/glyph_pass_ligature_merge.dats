@@ -12,19 +12,19 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-fun single{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: int,glyph: int): GlyphLigatureMerge =
+fun single{n:nat}(s: !GlyphStorage(n),meta: &GlyphRunMeta,node: int,glyph: int): GlyphLigatureMerge =
   case+ glyph_storage_node(s,node) of
   | @{found=false,at=_} => @{status=GlyphPassReference(),meta=meta}
   | @{found=true,at=at} => let val old=glyph_storage_core(s,at)
     val ()=glyph_storage_set_core(s,at,glyph_run_new_glyph(old,glyph))
   in @{status=GlyphPassApplied(),meta=meta} end
-fun merged{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),
+fun merged{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(s: !GlyphStorage(n),meta: &GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),
   count: int(k),glyph: int,kind: GlyphMergeKind): GlyphLigatureMerge =
   if not(glyph_run_cluster_merge(s,meta,nodes,count)) then @{status=GlyphPassReference(),meta=meta}
   else case+ glyph_run_merge_counted(s,meta,nodes,weights,count,glyph,kind) of
   | ~MetaUpdated(updated) => @{status=GlyphPassApplied(),meta=updated}
   | ~MetaRejected() => @{status=GlyphPassReference(),meta=meta}
-fun compound{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),
+fun compound{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(s: !GlyphStorage(n),meta: &GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),
   count: int(k),glyph: int): GlyphLigatureMerge =
   if glyph_ligature_bind(s,meta,nodes,weights,count) then merged(s,meta,nodes,weights,count,glyph,MergeLigature())
   else @{status=GlyphPassReference(),meta=meta}

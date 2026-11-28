@@ -1,7 +1,7 @@
 #include "data_font/glyph/pass/glyph_pass_reverse_internal.hats"
 staload "data_font/glyph/core/glyph_core_draft_types.sats"
 staload "data_font/glyph/core/glyph_core_draft.sats"
-fun finish{n:nat}(draft: GlyphCoreDraft(n),meta: GlyphRunMeta,r: GlyphReverseCount): GlyphPassResult(1) =
+fun finish{n:nat}(draft: GlyphCoreDraft(n),meta: &GlyphRunMeta,r: GlyphReverseCount): GlyphPassResult(1) =
   case+ r.status of
     | GlyphPassApplied() => GlyphPassResult(GlyphRun(RunSubstitution(),meta,glyph_core_draft_commit(draft)),r.status,r.visited,r.matches)
     | GlyphPassDomain() => GlyphPassResult(GlyphRun(RunSubstitution(),meta,glyph_core_draft_rollback(draft)),r.status,0,0)
