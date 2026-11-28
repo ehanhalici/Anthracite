@@ -60,7 +60,7 @@ Tamamlanan fazlar (hepsi `:5.0`'da doğrulandı, 289/289, kapılar 0, piksel ayn
 | `1af68ac8` | F2c | `FrameFound`/`GraphFrameFound` (iç içe lookup adımı başına kutu) kutusuz `@{found,frame}` |
 | `1231de09` | F2d | Ilık karede ayırma 425 → 0: plan önbelleği yerinde ödünç (`visual_plans_lend/return`), metin ölçüm önbelleği düz okuma, metin önbelleği kutusuz en-yeni-başa (kutu takası), `FontTextResult` doğrusal mühürlü düz kayıt, oturum yerinde okunur, ham metin oturumun yedek buffer'ında, `leaf_rule` sızıntısı (`Some` kutusu her karede, hiç bırakılmıyordu), `rekey`/iş düğümü/başlık rengi yerinde, medya indeksi doc içinde okunur |
 | `5af5a0c5` | F3a | İç içe lookup başına `glyph_context_arena_reset` kutusu yerinde (kaydırma ayırmalarının %28'i); `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. Shaping ilk kare 25.797 → 11.546; A/B `visual_prepare` −%2 |
-| (F3b) | F3b | `GlyphLinkRef` kutusuz bağımlı kayıt `@{at,done,node}` (18 dosya); `native_shape_clear_advances` ve `glyph_position_schedule_execute` koşuyu yerinde günceller. Shaping ilk kare 11.546 → 10.890; A/B nötr |
+| `924b25d3` | F3b | `GlyphLinkRef` kutusuz bağımlı kayıt `@{at,done,node}` (18 dosya); `native_shape_clear_advances` ve `glyph_position_schedule_execute` koşuyu yerinde günceller. Shaping ilk kare 11.546 → 10.890; A/B nötr |
 
 Kalıp (tekrar kullan): `typedef XRead(n) = [b:bool][k:int | (b && k >= 0 && k < n) || (~b && k == 0)] @{found=bool(b), at=int(k)}`. `case+ e of | @{found=true,at=x} => … | @{found=false,at=_} => …` dalında derleyici `x < n` kanıtlar (ATS2 ayrık kısıtı çözüyor). Kayıt alanı doğrusal değerse bu olmaz → ATS `opt` çıkış parametresi (`&T? >> opt(T,b)`, `opt_unsome/opt_unnone`) kullan.
 
