@@ -187,7 +187,7 @@ in
   else let val () = reject_position("delim_align", p) in 0 end
 end
 
-fun cell_in_raw{n,t:nat}(d: !DocOf(n, t), key: VisualKey, st: int): bool = let
+fun cell_in_raw{n,t:nat}(d: !DocOf(n, t), key: &VisualKey, st: int): bool = let
   val line = doc_line_of(d, st)
 in ige(line, key.rawStart) andalso ile(line, key.rawFinish) end
 
@@ -213,7 +213,7 @@ fun cell_width_row{n,t:nat}{k:nat} .<k>. (
       end)
 
 fun table_widths{n,t:nat}{k:nat} .<k>. (
-  fuel: int(k), d: !DocOf(n, t), n: int(n), key: VisualKey, mask: &Buf >> _, widths: !BufN(256), row: int
+  fuel: int(k), d: !DocOf(n, t), n: int(n), key: &VisualKey, mask: &Buf >> _, widths: !BufN(256), row: int
 ): void =
   if fuel = 0 then ()
   else (case+ node_ix(n, row) of
@@ -270,7 +270,7 @@ fun pad_cells{n,t:nat}{k:nat} .<k>. (
 
 (* A row: each cell's content gets its gap and alignment pad. *)
 fun pad_rows{n,t:nat}{k:nat} .<k>. (
-  fuel: int(k), d: !DocOf(n, t), n: int(n), key: VisualKey, mask: &Buf >> _, pad: &Buf >> _, widths: !BufN(256),
+  fuel: int(k), d: !DocOf(n, t), n: int(n), key: &VisualKey, mask: &Buf >> _, pad: &Buf >> _, widths: !BufN(256),
   dst: int, den: int, row: int
 ): void =
   if fuel = 0 then ()
@@ -299,7 +299,7 @@ in
 end
 
 fun pad_delim{n,t:nat}(
-  d: !DocOf(n, t), key: VisualKey, mask: &Buf >> _, pad: &Buf >> _, widths: !BufN(256), s: int, e: int
+  d: !DocOf(n, t), key: &VisualKey, mask: &Buf >> _, pad: &Buf >> _, widths: !BufN(256), s: int, e: int
 ): void =
   if cell_in_raw(d, key, s) then ()
   else let
@@ -325,7 +325,7 @@ fun find_delim{n,t:nat}{k:nat} .<k>. (
         else find_delim(fuel - 1, d, n, doc_node_next_sib_at(d, ci), st, en))
 
 fun pad_table{n,t:nat}{i:nat | i < n}(
-  d: !DocOf(n, t), n: int(n), key: VisualKey, mask: &Buf >> _, pad: &Buf >> _, i: int(i)
+  d: !DocOf(n, t), n: int(n), key: &VisualKey, mask: &Buf >> _, pad: &Buf >> _, i: int(i)
 ): void = let
   val widths = bufn_make(256)
   val () = widths_zero(widths, 0)
@@ -341,7 +341,7 @@ in
 end
 
 fun table_pads{n,t:nat}{i:nat | i <= n} .<n-i>. (
-  d: !DocOf(n, t), n: int(n), key: VisualKey, mask: &Buf >> _, pad: &Buf >> _, i: int(i)
+  d: !DocOf(n, t), n: int(n), key: &VisualKey, mask: &Buf >> _, pad: &Buf >> _, i: int(i)
 ): void =
   if i >= n then ()
   else let
@@ -501,7 +501,7 @@ in
   end else ()
 end
 
-fun apply_node_mask{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), key: VisualKey, mask: &Buf >> _, i: int(i)): void = let
+fun apply_node_mask{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), key: &VisualKey, mask: &Buf >> _, i: int(i)): void = let
   val st = doc_node_start_at(d, i)
   val en = doc_node_end_at(d, i)
   val line = doc_line_of(d, st)
@@ -515,7 +515,7 @@ in
   else ()
 end
 
-fun nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), key: VisualKey, mask: &Buf >> _, i: int(i)): void =
+fun nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), key: &VisualKey, mask: &Buf >> _, i: int(i)): void =
   if i >= n then () else let
     val () = apply_node_mask(d, key, mask, i)
   in
@@ -661,11 +661,12 @@ in () end
 macdef VISUAL_PROJECTION_MAX_BYTES = 268435454
 implement visual_projection_make(d, key) =
   let val n: [k:nat] int(k) = if igt(doc_text_len(d), VISUAL_PROJECTION_MAX_BYTES) then 0 else doc_text_len(d)
+    var vkey: VisualKey = key
     var mask = buf_make(imax(1, n)) val () = buf_zero(mask)
     var pad = buf_make(imax(1, n)) val () = buf_zero(pad)
     val () = mask_fill(mask, 0, n, 1)
-    val () = nodes(d, doc_node_count(d), key, mask, 0)
-    val () = table_pads(d, doc_node_count(d), key, mask, pad, 0)
+    val () = nodes(d, doc_node_count(d), vkey, mask, 0)
+    val () = table_pads(d, doc_node_count(d), vkey, mask, pad, 0)
     var text = buf_make(imax(1, imul(n, 3))) var map = buf_make(imul(iadd(n, 1), 4))
     val () = project_buffers(d, mask, pad, text, map, n) val () = buf_free(mask) val () = buf_free(pad)
     (* nlines+1 row offsets, then the pending-line count (visual_rows_pending). *)

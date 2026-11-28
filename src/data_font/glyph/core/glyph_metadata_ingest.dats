@@ -8,12 +8,12 @@ staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_classes.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata_work.sats"
-fun read{m:nat}{n,i:nat | i <= n} .<n-i>. (b: !BufN(m),c: GdefClassMetadata,rows: GlyphPropertyRows(n,i)): GlyphPropertyRows(n,n) = let
+fun read{m:nat}{n,i:nat | i <= n} .<n-i>. (b: !BufN(m),c: &GdefClassMetadata,rows: GlyphPropertyRows(n,i)): GlyphPropertyRows(n,n) = let
   val+ GlyphPropertyRows(data,count,filled)=rows
 in if filled = count then rows else let
   val property: GlyphProperty= @{kind=gdef_glyph_kind_n(b,c,filled),attachment=gdef_mark_attachment_n(b,c,filled)}
 in read(b,c,glyph_property_rows_append(rows,property)) end end
-implement glyph_property_rows_read(b,c,glyphs) = read(b,c,glyph_property_rows_make(glyphs))
+implement glyph_property_rows_read(b,c,glyphs) = let var cc: GdefClassMetadata = c in read(b,cc,glyph_property_rows_make(glyphs)) end
 implement glyph_metadata_build(b,c,marks,font,glyphs) = let
   val info: GlyphMetadataInfo= @{font=font,glyphs=glyphs,classes=c.defined,attachments=c.attachmentDefined,source=GlyphClassesGdef()}
   val rows=glyph_property_rows_read(b,c,glyphs)

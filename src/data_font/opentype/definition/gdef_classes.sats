@@ -5,6 +5,6 @@ fun gdef_classes_parse(b: !Buf,header: GdefHeaderInfo,glyphs: int): GdefClassRea
 fun gdef_glyph_kind_of(code: int): GdefGlyphKind
 (* Over the image: the header children proven inside it while GDEF is parsed. *)
 fun gdef_classes_parse_n{n:nat}(b: !BufN(n),header: GdefHeaderInfoOf(n),glyphs: int): GdefClassRead
-fun gdef_glyph_kind_n{n:nat}(b: !BufN(n),metadata: GdefClassMetadata,glyph: int): GdefGlyphKind
+fun gdef_glyph_kind_n{n:nat}(b: !BufN(n),metadata: &GdefClassMetadata,glyph: int): GdefGlyphKind
 (* Mark attachment class of a glyph: 0 when none is defined; never negative (no ~1 sentinel). *)
-fun gdef_mark_attachment_n{n:nat}(b: !BufN(n),metadata: GdefClassMetadata,glyph: int): [r:int | r >= 0; r <= 65535] int(r)
+fun gdef_mark_attachment_n{n:nat}(b: !BufN(n),metadata: &GdefClassMetadata,glyph: int): [r:int | r >= 0; r <= 65535] int(r)

@@ -14,12 +14,14 @@ staload "font/opentype/definition/gdef_contracts.sats"
 
 fun gdef_glyph_kind_t(b: !Buf,metadata: GdefClassMetadata,glyph: int): GdefGlyphKind = let
   val () = buf_index_borrow(b)
-  val r = gdef_glyph_kind_n(b,metadata,glyph)
+  var m: GdefClassMetadata = metadata
+  val r = gdef_glyph_kind_n(b,m,glyph)
   val () = buf_unindex_borrow(b)
 in r end
 fun gdef_mark_attachment_t(b: !Buf,metadata: GdefClassMetadata,glyph: int): [r:int | r >= 0; r <= 65535] int(r) = let
   val () = buf_index_borrow(b)
-  val r = gdef_mark_attachment_n(b,metadata,glyph)
+  var m: GdefClassMetadata = metadata
+  val r = gdef_mark_attachment_n(b,m,glyph)
   val () = buf_unindex_borrow(b)
 in r end
 fun kind_code(k: GdefGlyphKind): int = case+ k of

@@ -130,7 +130,7 @@ Kalan (ölç → değiştir; her adım A/B + profil):
 - `GlyphRunMeta` zinciri: kuyruk özyinelemeli yürüyüşler (`glyph_position_lookup_graph_walk` → `nested` → `transition` …) her adımda meta'yı değerle geçiriyor; yalnız position katmanında 44 imza. Yöntem: yürüyüş başında `var` ile tutup `&GlyphRunMeta` geçirmek ya da yalnız okunan alanları (`used`, `live`, `head`) geçirmek. Önce sıcak zincirde dene, kazancı ölç.
 - `glyph_position_query` her çağrıda ~25 sözcüklük `GlyphView` döndürüyor; çağıranlar (raster/paint/measure) tüm alanları kullanıyor → yerinde ödünç (`@`) gerekir.
 - Sök-kur desenleri (`val+ ~GlyphRun(...)` + yeniden kurma, 31 dosyada 37 yer): `@` + `fold@`.
-- `VisualKey` (`visual_projection.dats` düğüm döngüsü), `GdefClassMetadata` (`gdef_classes_query.dats` çift kopya).
+- ~~`VisualKey`, `GdefClassMetadata`~~ yapıldı (F4c): `visual_projection.dats` iç fonksiyonları `&VisualKey`, `gdef_glyph_kind_n`/`gdef_mark_attachment_n` `&GdefClassMetadata`; PX45 379 → 370; A/B hedef evre medyanları ±%1 içinde (CPU nötr).
 
 ### 4.3 Açılış CPU'su ve bellek (yalnız CPU-nötr kısımlar)
 Ölçüldü (2026-11-28, `:5.0`): ilk kareye ~110 ms; bu sürede süreç yalnız ~18 ms CPU harcıyor (`plat_open` X/GL %33, ilk kare raster/atlas %33, worker başlangıcı %18). Profilde `large_alloc` %29 görünmesi 11 worker'ın arka planda font/tablo kurmasından; ilk kareyi geciktirmiyor. Asıl sorun bellekti: arena + THP=always ile RSS 686 MB (libc 224 MB) — 32 KiB üstü her blok bir 2 MiB segment alıyor ve THP onu tamamen yerleşik yapıyordu. Yapıldı: span'inin yarısından azını dolduran büyük bloklara `MADV_NOHUGEPAGE` (başlık ilk dokunulmadan önce; `kernel.cats` `anth_k_small_pages`) → benchmark RSS 686 → 354 MB, uygulama 235 → 216 MB; açılış ve kareler nötr.
