@@ -114,6 +114,7 @@ Sonraki deneme için: sorgu sayısını sayaçla karşılaştır (bağlı/bağla
 Yapıldı:
 - **F4a:** `glyph_metadata_allows_glyph` — süzgeç yalnız okuduğu iki alanı alır; 11 sıcak çağıran 13 alanlık `GlyphCore`'u kopyalamaz. Profil: süzgeç 147 → 105 örnek, toplam CPU −%1,1; A/B `visual_prepare` −%1,4.
 - **PX45** (paranoid, BİLGİ): glif/OpenType/visual modüllerinde büyük kayıt değerle → alarm; sayı yalnız düşer (PX39). Başlangıç **411**: `GlyphRunMeta` 200, `GlyphCore` 53, `OtLayoutInfo` 38, `OtContextInfoOf` 33, `GlyphPosition` 23, `VisualKey` 15, `GposMarkInfoOf` 13, `OtShapeContext` 12, bağlı kapsam/sınıf ~16, `GdefClassMetadata` 6.
+- **F4b:** `GlyphRunMeta` position zincirinde (lookup graph, çalışma alanı, schedule, stage) referansla; PX45 411 → 379. A/B nötr: bu zincirde kopya CPU'da ölçülebilir değil → kalan `GlyphRunMeta` imzaları CPU için değil yalnız PX45 sayısı için; düşük öncelik.
 Kalan (ölç → değiştir; her adım A/B + profil):
 - `GlyphRunMeta` zinciri: kuyruk özyinelemeli yürüyüşler (`glyph_position_lookup_graph_walk` → `nested` → `transition` …) her adımda meta'yı değerle geçiriyor; yalnız position katmanında 44 imza. Yöntem: yürüyüş başında `var` ile tutup `&GlyphRunMeta` geçirmek ya da yalnız okunan alanları (`used`, `live`, `head`) geçirmek. Önce sıcak zincirde dene, kazancı ölç.
 - `glyph_position_query` her çağrıda ~25 sözcüklük `GlyphView` döndürüyor; çağıranlar (raster/paint/measure) tüm alanları kullanıyor → yerinde ödünç (`@`) gerekir.
