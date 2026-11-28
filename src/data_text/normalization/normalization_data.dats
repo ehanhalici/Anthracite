@@ -58,6 +58,11 @@ fun dense_rows{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{i:nat | i <= r} .<r-i>. (
   if i >= r then () else let val s = airlock_int(row_field(b,r,m,p,i,0)) in
     if s < 0 then () else if s >= UNICODE_DENSE_SCALARS then ()
     else let val () = bufn_set32(b, 8 + 9*r + m + 3*p + s, i) in dense_rows(b,r,m,p,i + 1) end end
+#define HANGUL_V_FIRST 4449
+(* The smallest second scalar over the k..p-1 pairs, starting from acc (the Hangul vowel base). *)
+fun second_min{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{k:nat | k <= p} .<p-k>. (
+  b: !BufN(c), r: int(r), m: int(m), p: int(p), k: int(k), acc: int): int =
+  if k >= p then acc else second_min(b,r,m,p,k+1,imin(acc,pair_word(b,r,m,p,k,1)))
 (* Room for the dense row index after the table's words: its byte length, rounded down to
    whole words, plus one word per dense scalar. *)
 fun grown(b0: Buf): Buf = let
@@ -69,7 +74,7 @@ in b end
 fun indexed{c,r,m,p:nat}(b: BufN(c), header: NormalizationHeader, r: int(r), m: int(m), p: int(p)): NormalizationLoad =
   if bufn_capacity(b) >= 4*(8 + 9*r + m + 3*p + UNICODE_DENSE_SCALARS) then let
     val () = dense_clear(b,r,m,p,0) val () = dense_rows(b,r,m,p,0)
-  in NormalizationLoaded(NormalizationData(b,header,r,m,p)) end
+  in NormalizationLoaded(NormalizationData(b,header,r,m,p,second_min(b,r,m,p,0,HANGUL_V_FIRST))) end
   else let val () = bufn_free(b) in NormalizationRejected(NormLength()) end
 (* A negative header count is not a table: rejected, never clamped to 0. *)
 fun header_rejected(bytes: Buf): NormalizationLoad = let
@@ -85,35 +90,35 @@ implement normalization_data_open(bytes,header) =
       | ~Some_vt(p) => indexed(buf_index_open(grown(bytes)),header,r,m,p)))
 
 (* ---- lookups ---- *)
-implement normalization_header(data) = let val+ NormalizationData(_,header,_,_,_) = data in header end
-implement normalization_row_total(data) = let val+ NormalizationData(_,_,r,_,_) = data in r end
-implement normalization_pair_total(data) = let val+ NormalizationData(_,_,_,_,p) = data in p end
+implement normalization_header(data) = let val+ NormalizationData(_,header,_,_,_,_) = data in header end
+implement normalization_row_total(data) = let val+ NormalizationData(_,_,r,_,_,_) = data in r end
+implement normalization_pair_total(data) = let val+ NormalizationData(_,_,_,_,p,_) = data in p end
 
 fun dense_match{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
   b: !BufN(c), r: int(r), m: int(m), p: int(p), s: int(s)): bool =
   if s < UNICODE_DENSE_SCALARS then
     ieq(dense_word(b,r,m,p,s),row_search(b,r,m,p,s,0,r)) andalso dense_match(b,r,m,p,s + 1)
   else true
-implement normalization_dense_match(data) = let val+ NormalizationData(b,_,r,m,p) = data in dense_match(b,r,m,p,0) end
+implement normalization_dense_match(data) = let val+ NormalizationData(b,_,r,m,p,_) = data in dense_match(b,r,m,p,0) end
 
 implement normalization_info(data,cp) = let
-  val+ NormalizationData(b,_,r,m,p) = data
+  val+ NormalizationData(b,_,r,m,p,_) = data
   val row = row_of(b,r,m,p,cp)
 in if row < 0 then normalization_leaf_info(cp) else row_read(b,r,m,p,row) end
 
 implement normalization_row_at(data,i) = let
-  val+ NormalizationData(b,_,r,m,p) = data
+  val+ NormalizationData(b,_,r,m,p,_) = data
   val k = airlock_int(i)
 in if k < 0 then @(false,normalization_default_row(0)) else if k < r then @(true,row_read(b,r,m,p,k))
   else @(false,normalization_default_row(0)) end
 
 implement normalization_mapping_at(data,index) = let
-  val+ NormalizationData(b,_,r,m,p) = data
+  val+ NormalizationData(b,_,r,m,p,_) = data
   val k = airlock_int(index)
 in if k < 0 then @(false,0) else if k < m then @(true,mapping_word(b,r,m,p,k)) else @(false,0) end
 
 implement normalization_pair_at(data,i) = let
-  val+ NormalizationData(b,_,r,m,p) = data
+  val+ NormalizationData(b,_,r,m,p,_) = data
   val k = airlock_int(i)
 in if k < 0 then @(false,@{left=0,right=0,composite=0}) else if k < p then
     @(true,@{left=pair_word(b,r,m,p,k,0),right=pair_word(b,r,m,p,k,1),composite=pair_word(b,r,m,p,k,2)})
@@ -128,16 +133,16 @@ fun push_words{c,r,m,p:nat | 4*norm_words(r,m,p) <= c}{sc,sw,q,n,o,j:nat | 4*sw 
   in push_words(b,r,m,p,stack,sw,q,n,o,j+1) end
 
 implement normalization_push_mapping{c,sw,q,n}(data,stack,sw,q,n,offset) = let
-  val+ NormalizationData(b,_,r,m,p) = data
+  val+ NormalizationData(b,_,r,m,p,_) = data
   val o = airlock_int(offset)
 in if o < 0 then false else if o + n <= m then let
     val () = push_words(b,r,m,p,stack,sw,q,n,o,0)
   in true end else false end
 
 implement normalization_compose_pair(data,left,right) = let
+  val+ NormalizationData(b,_,r,m,p,guard) = data
+in if ilt(right,guard) then ~1 else let
   val hangul = normalization_hangul_compose(left,right)
-in if ige(hangul,0) then hangul else let
-    val+ NormalizationData(b,_,r,m,p) = data
-  in pair_search(b,r,m,p,left,right,0,p) end end
+in if ige(hangul,0) then hangul else pair_search(b,r,m,p,left,right,0,p) end end
 
-implement normalization_dispose(data) = let val+ ~NormalizationData(b,_,_,_,_) = data in bufn_free(b) end
+implement normalization_dispose(data) = let val+ ~NormalizationData(b,_,_,_,_,_) = data in bufn_free(b) end

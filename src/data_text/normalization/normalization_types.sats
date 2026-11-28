@@ -19,8 +19,11 @@ typedef NormalizationRow = @{
    so every lookup reads at a proven word offset. *)
 stadef norm_body(r:int, m:int, p:int): int = 8 + 9*r + m + 3*p
 stadef norm_words(r:int, m:int, p:int): int = norm_body(r,m,p) + UNICODE_DENSE_SCALARS
+(* The last field is the composition guard: the smallest second scalar of any composition pair or
+   Hangul jamo (min with U+1161), found once at load. A pair whose second scalar is below it cannot
+   compose, so the search is skipped (most text: every Latin letter pair). *)
 datavtype NormalizationData = {c,r,m,p:nat | 4*norm_words(r,m,p) <= c}
-  NormalizationData of (BufN(c), NormalizationHeader, int(r), int(m), int(p))
+  NormalizationData of (BufN(c), NormalizationHeader, int(r), int(m), int(p), int)
 datavtype NormalizationLoad = NormalizationLoaded of NormalizationData | NormalizationRejected of NormalizationError
 (* The order/composition call order is checked statically, without new assumes. *)
 (* The three parallel scalar columns (value, source start, source end) of an
