@@ -90,6 +90,17 @@ Sayılar (F0 → şimdi):
 
 CPU profili: arena ayır/bırak süresi koşunun %40,6'sıydı → %34 ve bunun neredeyse tamamı artık **açılış** (worker font açma, Unicode dosya okuma, tablo büyütme, gömülü font, bidi tabloları).
 
+### 3.3 Otonom tur (2026-11-28, §1.1 kapsamı: §4.0 → F5 → F4) — TAMAM
+| Commit | Ne | Ölçüm (`:5.0`) |
+|---|---|---|
+| `f6ad9e9a` | §4.0: otomatik worker havuzu en çok 4; arama varsayılan sıralı | RSS 303 → 233 MB; `visual_prepare` −%2, `doc_layout` −%2; süreç CPU'su −%28 (benchmark) |
+| `48b19a8d`, `c2b5be02`, `874c9a52` | F5: `OtSlotOf` kutusuz, cov 6 GPOS single/cursive bağlı, kapsam aralık probe'u satır içi + sabit başlık tipte | tüm evreler medyan ±%1 |
+| `f5-gpos-cov7` dalı | F5 cov 7 (pair/mark bağlama) — ALINMADI | `visual_prepare` +%1,7..1,9 |
+| `68f9d041` | F4a: `glyph_metadata_allows_glyph` | `visual_prepare` −%1,4, toplam CPU −%1,1 |
+| `d7dd5b46` | PX45 kuralı (büyük kayıt değerle) | başlangıç 411 |
+| `a76983d7` | F4b: `GlyphRunMeta` position zincirinde referansla | nötr; PX45 → 379 |
+Son profil düz (en sıcak fonksiyon toplamın %1,8'i); arena ayır/bırak %0,1. Sonraki tur için öneri: §4.3 açılış CPU'su (Unicode ayrıştırmayı hızlandırma), F5 cov 7'yi sayaçla inceleme, kalan PX45 yalnız fırsat buldukça.
+
 ## 4. Kalanlar (öncelik sırasıyla — duruma göre, bkz. §1 ve kural 9–10)
 
 Revizyon (2026-11-28, ikinci): sıralama ölçülen CPU kazancına ve "en basit uygun yöntem" ilkesine göre. Arena küçük ayırma/bırakma kalıcı durumda CPU'nun %0,1'i (ölçüldü), bu yüzden yalnız ayırma sayısını düşüren işler (F1, F3 kalanı) geride. Önce paralelliğin gerekçesi ölçülür (4.0): worker başına kopyalarla ilgili kararlar (Unicode verisi, worker `Font`'u, ölçüm tablosu) onun sonucuna bağlı.
