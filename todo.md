@@ -121,7 +121,7 @@ Ana dala alınan (A/B tüm evreler medyan ±%1, 286/286):
 Ana dala ALINMAYAN (karar §1.1: hedef tutmadı, dal `f5-gpos-cov7`): cov 7 (`GposPairs`, `GposMarkMatrix`, `GposMarkLigature` kapsam ve sınıf tanımlarının bağlanması) — ilk hali `visual_prepare` +%4; mark matrix `info` referansla, hedef satırı kutusuz, aralık probe'u satır içi, sabit başlık sonrası hâlâ +%1,7..1,9. Profil: bağlı kapsam araması (`ot_coverage_index_bound` + `range_index` + `gpos_mark_matrix_query_n`) eski bağlanmamış `index_of`'un yaklaşık iki katı örnek alıyor; C çıktısı benzer → çağrı sayısı ya da satır içine alma farkı şüpheli, sayaçla doğrulanmadı. cov 8–10 (GDEF bağlama, sorgu yolunda kopyasızlık) denenmedi.
 Sonraki deneme için: sorgu sayısını sayaçla karşılaştır (bağlı/bağlanmamış), `gpos_mark_matrix_target_n` çağrı sıklığı, bağlı sorgunun `.hats` ile çağıranın derleme birimine alınması.
 
-### 4.2 F4 — Referans aktarımı + PX45 — BAŞLADI (2026-11-28)
+### 4.2 F4 — Referans aktarımı + PX45 — BÜYÜK ÖLÇÜDE TAMAM (2026-11-28; PX45 411 → 184, kalanlar zorunlu giriş kopyaları ya da döndürülen/saklanan kayıtlar)
 Yapıldı:
 - **F4a:** `glyph_metadata_allows_glyph` — süzgeç yalnız okuduğu iki alanı alır; 11 sıcak çağıran 13 alanlık `GlyphCore`'u kopyalamaz. Profil: süzgeç 147 → 105 örnek, toplam CPU −%1,1; A/B `visual_prepare` −%1,4.
 - **PX45** (paranoid, BİLGİ): glif/OpenType/visual modüllerinde büyük kayıt değerle → alarm; sayı yalnız düşer (PX39). Başlangıç **411**: `GlyphRunMeta` 200, `GlyphCore` 53, `OtLayoutInfo` 38, `OtContextInfoOf` 33, `GlyphPosition` 23, `VisualKey` 15, `GposMarkInfoOf` 13, `OtShapeContext` 12, bağlı kapsam/sınıf ~16, `GdefClassMetadata` 6.
@@ -159,6 +159,7 @@ Kalan (büyük ayırma izi, 2026-11-28: `large_alloc`'a boyut+backtrace kancası
 ### 4.3b Sıcak nokta kısayolları (profil güdümlü, 2026-11-28)
 Yapıldı: normalizasyon bileşim koruması (`08604972`, `visual_prepare` −%1,3..−2,2); GPOS mark-to-base önce işaret kapsamı + hedef satırı kutusuz (`584370c4`, −%0,6..−0,9; `gpos_mark_matrix_query_n` 53 → 29 örnek). Profil artık düz: en sıcak fonksiyon toplamın ~%1,5'i.
 Adaylar (her biri tahmini ≤ %1):
+- Ölçüm (2026-11-28, F4k sonrası, 8 koşu çağıran profili): `doc_line_of` ~%0,5 (çoğu `doc_compute_foldability`: yükleme ve layout rebuild; kalanı `draw_leaf_styled`, `stamp_y`) → önbellek değmez, atlandı. `sfnt_map_n` ~%1,3: karakter başına 4 sorgu — `font_native_item_covered` üç evrede (span partition_mark, span_shape, span_fill) aynı öğe için tekrar + `glyph_nominal_fill_bytes`. Doğrudan tablo yerine önce öğe başına kapsam sonucunu bir kez hesaplayıp evrelere taşımak daha basit olabilir (font_span modülleri arası tesisat).
 - `sfnt_map_n` (cmap ikili arama, karakter başına iki kez: kapsam denetimi + nominal doldurma): U+0000–024F ve U+0600–06FF için yüz yüklenirken doldurulan doğrudan tablo. Tablo ya görüntünün sonuna eklenir (`SfntInfoOf` kanıtlı ofset) ya da çağıranlara geçirilir → çekirdek sfnt tipi değişir.
 - `doc_line_of` / `doc_node_kind_at`: satır ikili araması her çağrıda; son isabet önbelleği (ana iş parçacığı) ya da çağıranın elindeki satırı geçirmek.
 - `glyph_position_query` (her çağrıda ~25 sözcüklük `GlyphView`), `glyph_substitution_context`.
