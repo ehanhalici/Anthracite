@@ -20,6 +20,16 @@ Tarih: 2026-11-27. Ana dal: `ats2-purity-gate` = `1af68ac8`. Hiçbir şey push e
 - **Paralellik yalnız tek çekirdek yetmediğinde** (kural 10): bir iş ortalama ~2 GHz tek çekirdekte bütçesini (kare süresi, etkileşim gecikmesi) karşılıyorsa iş parçacıklarına bölüp sonuç birleştirmek aşırı mühendisliktir. Amaç problemi çözen en uygun ve en basit yöntem; paralel yol yalnız ölçülüp uçtan uca belirgin hızlıysa kalır.
 - Kullanıcı tercihi: işleri ben (ana ajan) faz faz yaparım; Sonnet alt ajanları yalnız mekanik ve çakışmasız işlerde, denetimde. (Geçmişte alt ajanlar takıldı / doğrulamadan durdu / perf regresyonu getirdi.)
 
+### 1.1 Otonom çalışma kararları (kullanıcı, 2026-11-28)
+- **Kapsam:** §4.0 → §4.1 (F5) → §4.2 (F4) sırayla; her biri ayrı dalda, doğrulanmış, ayrı commit, sonra `ats2-purity-gate`'e `--ff-only`. Push yok.
+- **§4.0 sonucu:** tek çekirdek bütçeyi karşılıyorsa karar benim: sıralı yolu varsayılan yap ya da worker sayısını azalt / tembel başlat; paralel yol anahtarla kalır, `parallel_*_contracts` geçer.
+- **Perf kabulü:** iki turda hedef evrelerin medyanı ≤ +%1; aşarsa gperftools profil farkında değişen fonksiyonlar yavaşlamamış ve toplam CPU artmamışsa kabul (gürültü), aksi halde geri al.
+- **İzinli yapısal değişiklikler:** `kernel.cats`'e tek satırlık döngüsüz makro; yeni opak sahip tipi (sayı 10 → 11+, gerekçesiyle); threading kural 2'yi kural 9 koşullarıyla (salt okunur, cache-güvenli paylaşım) esnetmek; bir değişiklik CPU kazandırıp sayaç ayırmasını artırıyorsa perf bütçesini gerekçesiyle yukarı çekmek.
+- **F5 hedefi tutmazsa** (tabanı geçemezse): çalışma kendi dalında commit, ölçümler buraya, ana dala alınmaz, F4'e geç.
+- **Bozulma:** temiz derleme ya da testler bozulur ve çözülemezse o adımı geri al, nedenini buraya yaz, ana dalı yeşil bırak, sıradakine geç.
+- **Xephyr :5 kapanırsa:** `i3-msg -q 'exec --no-startup-id Xephyr :5 -screen 1600x1000 -ac -glamor'`, sonra `[class="Xephyr"] move container to workspace number 3` (§2).
+- **Alt ajan yok:** mekanik dönüşümler de betikle, ana ajan tarafından.
+
 ## 2. Derleme ve doğrulama (her adımdan sonra)
 
 ```
