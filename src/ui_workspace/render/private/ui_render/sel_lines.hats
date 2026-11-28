@@ -35,7 +35,8 @@ fun find_first_vis_m{nD1,tD1:nat} {l:nat}{h:int | l <= h; h <= nD1} .<h - l>. (d
     val mid = bsearch_mid_lt(lo, hi)
     val y = doc_node_y_at(d, mid)
     val h = doc_node_height_at(d, mid)
-    val bottom=case+ doc_visual_node_bottom(d,mid) of | ~None_vt() => iadd(y,h) | ~Some_vt(value) => value
+    val known=doc_visual_node_bottom(d,mid)
+    val bottom=if known.found then known.value else iadd(y,h)
   in
     if ilt(bottom, target_y) then find_first_vis_m(d, mid + 1, hi, target_y)
     else find_first_vis_m(d, lo, mid, target_y)

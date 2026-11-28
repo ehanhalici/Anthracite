@@ -59,6 +59,7 @@ Tamamlanan fazlar (hepsi `:5.0`'da doğrulandı, 289/289, kapılar 0, piksel ayn
 | `1c5d5b9b` | F2b | `glyph_checked` (çizilen glif başına `Some_vt`) ve data_ast `node_ix`/`text_ix`/`doc_byte_in` (45 dosya) kutusuz; perf araçları `:5.0` |
 | `1af68ac8` | F2c | `FrameFound`/`GraphFrameFound` (iç içe lookup adımı başına kutu) kutusuz `@{found,frame}` |
 | `1231de09` | F2d | Ilık karede ayırma 425 → 0: plan önbelleği yerinde ödünç (`visual_plans_lend/return`), metin ölçüm önbelleği düz okuma, metin önbelleği kutusuz en-yeni-başa (kutu takası), `FontTextResult` doğrusal mühürlü düz kayıt, oturum yerinde okunur, ham metin oturumun yedek buffer'ında, `leaf_rule` sızıntısı (`Some` kutusu her karede, hiç bırakılmıyordu), `rekey`/iş düğümü/başlık rengi yerinde, medya indeksi doc içinde okunur |
+| (F3a commit'i) | F3a | İç içe lookup başına `glyph_context_arena_reset` kutusu yerinde (kaydırma ayırmalarının %28'i); `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. Shaping ilk kare 25.797 → 11.546; A/B `visual_prepare` −%2 |
 
 Kalıp (tekrar kullan): `typedef XRead(n) = [b:bool][k:int | (b && k >= 0 && k < n) || (~b && k == 0)] @{found=bool(b), at=int(k)}`. `case+ e of | @{found=true,at=x} => … | @{found=false,at=_} => …` dalında derleyici `x < n` kanıtlar (ATS2 ayrık kısıtı çözüyor). Kayıt alanı doğrusal değerse bu olmaz → ATS `opt` çıkış parametresi (`&T? >> opt(T,b)`, `opt_unsome/opt_unnone`) kullan.
 
@@ -66,10 +67,10 @@ Sayılar (F0 → şimdi):
 
 | Ölçü | F0 | Şimdi |
 |---|---|---|
-| ilk kare `heap_allocs` | 992.060 | 197.484 |
-| ilk kare `shape_heap_allocs` (41 shape) | 377.449 | 25.797 |
+| ilk kare `heap_allocs` | 992.060 | 183.233 |
+| ilk kare `shape_heap_allocs` (41 shape) | 377.449 | 11.546 |
 | ılık boşta kare `heap_allocs` | 18.687 | 0 |
-| kaydırma `heap_allocs` p95 | 51.108 | 1.714 (1.641'i shaping) |
+| kaydırma `heap_allocs` p95 | 51.108 | 794 (708'i shaping) |
 | `visual_prepare` (A/B, :5.0) | — | −%35 |
 | `doc_layout` | — | −%30 |
 | `visual_paint` | — | −%9 … −%18 |
@@ -78,8 +79,16 @@ CPU profili: arena ayır/bırak süresi koşunun %40,6'sıydı → %34 ve bunun 
 
 ## 4. Kalanlar (öncelik sırasıyla)
 
-### 4.1 Shaping çağrısı başına ~630 ayırma (F3)
-İz (ilk kare, shaping içi): metin analizi `native_text_analyze` (çözülmüş metin, `bidi_document_make`, `line_boundaries`, betik/grafem buffer'ları) ~%25; `font_span_make`/`font_span_order`/`paragraph` ~%20; `native_item_shape_planned`, `native_shape_text_parse_range`, `native_shape_positioned`, `native_shape_substitute` ~%25; `glyph_substitution_schedule_budget/walk`, `glyph_position_schedule_apply/execute` ~%15; `ot_shape_plan`. Çözüm: iş parçacığı başına yeniden kullanılan çalışma alanı (`GlyphSubstitutionWorkspace`, `GlyphPositionLookupWorkspace` zaten `&w` ile geçiyor; çağrı başına `make`/`dispose` yerine reset), analiz buffer'ları için `bufn_reserve` + uzunluk sıfırlama. Ölçüt: kaydırmada `shape_heap_allocs` ≈ 0.
+### 4.1 Shaping çağrısı başına kalan ayırmalar (F3, devam ediyor)
+Yapıldı (F3a): iç içe lookup başına `glyph_context_arena_reset` kutusu (kaydırma ayırmalarının %28'i) yerinde; `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. İlk kare shaping 25.797 → 11.546, kaydırma p95 1.714 → 794.
+Kalan (kaydırma izi, 166 shape çağrısı, toplam ~48.800 ayırma; Ek A/B, `trfn.py` gruplaması):
+- **Glif çalışma alanları (~%10):** `glyph_substitution_workspace_make` (window + stack + context arena + output + 3 `bufn`) ve `glyph_position_schedule_apply/execute` (window + `glyph_position_lookup_workspace_make` + `glyph_storage_link`/graph map), `glyph_position_finish`, `native_shape_clear_advances`, `checked_43` (`native_shape_positioned`). Çözüm: yüz başına `NativeShapeCache` (`native_shape_substitute.dats`, alanlar `m,sub,pos,face,plans`) içinde kalıcı çalışma alanı; `glyph_substitution_schedule_budget`/`glyph_position_schedule_apply` `&w` alsın, çağrı başında `fit` (gerekirse büyüt) + reset. Sınırlar (`OtContextLimits`) yüz başına sabit, kapasite koşuya bağlı → büyüyen tampon.
+- **Metin analizi (~%20):** `text_decode`, `bidi_document_make/line/blank`, `bidi_runs_make/sequence`, `script_items_budget`, `line_tokens_make`, `native_text_analysis_window` (`make_window`, `word_column`). Dikkat: `NativeTextAnalysis` sonucu paragraf önbelleğinde (`VisualParagraph`) saklanıyor; bu buffer'lar geçici değil, sonuç. Yalnız iş tamponları (`make_work_54`, `alloc_47 workspace`) yeniden kullanılabilir; sonuçlar için F1 havuzu gerekir.
+- **Normalizasyon (~%6):** `normalization_decompose_range` (`cols_make`, `expand_sized`), `normalization_order`, `normalization_compose` her çağrıda tampon kurar → oturum başına kazıma tamponu.
+- **Span (~%5):** `font_span_items_make` (`cut_table`), `font_span_order` (`flag_table`) — span sonucu kalıcı, tablolar geçici.
+- **Yüz önbelleği kuruluşu (bir kez):** `native_shape_cache_parse` → `glyph_metadata_build`, GPOS `ot_anchor_cache_read_n` (~5.000) kaydırmada yeni yüz (yedek font) ilk kullanıldığında; çağrı başına değil.
+- **Render (F6):** `matom_doc` (`ui_render/math_layout.hats:78`) her matematik atomu için `buf_make`; `mraw_doc` aynı. Kazıma `Buf`'ı `MCtx` ya da çağırandan geçmeli.
+Yöntem: her alt adımda iz → düzeltme → `:5.0` doğrulama → bütçe ratchet. Ölçüt: kaydırmada `shape_heap_allocs` p95 ≈ 0.
 
 ### 4.2 Açılış maliyeti (arena süresinin çoğu burada)
 - `font_open <- workspace_worker_font`: her worker fontu ayrı açıyor (font baytları + önbellekler kopyası). Salt okunur font görüntüsünü paylaş (kural: paylaşılan veri salt okunur olabilir; `.agents/rules/threading_and_memory_layout.md`).

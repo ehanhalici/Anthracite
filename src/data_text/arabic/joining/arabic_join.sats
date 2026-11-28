@@ -2,7 +2,9 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 fun arabic_joining_of(code: int): ArabicJoining
 fun arabic_joining(map: !PropertyMap(3),scalar: int): ArabicJoining
-fun arabic_boundary_of(joining: ArabicJoining): Option_vt(ArabicBoundary)
+(* found=false for a transparent class (it takes its neighbour's boundary); boundary is then BoundaryNone. *)
+typedef ArabicBoundaryRead = @{found=bool,boundary=ArabicBoundary}
+fun arabic_boundary_of(joining: ArabicJoining): ArabicBoundaryRead
 fun arabic_join_start(boundary: ArabicBoundary): ArabicJoinState
 fun arabic_join_step(state: ArabicJoinState,joining: ArabicJoining): ArabicJoinStep
 fun arabic_join_end(state: ArabicJoinState,boundary: ArabicBoundary): ArabicForm

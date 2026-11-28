@@ -8,7 +8,7 @@ fun doc_visual_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool
 (* The pixel width the rows were built for (0 when no rows exist). *)
 fun doc_visual_width{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:nat] int(w)
 fun doc_visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_visual_node_bottom{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: int): Option_vt(int)
+fun doc_visual_node_bottom{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: int): @{found=bool,value=int}
 (* Owned sparse media index; first word is the indexed document version. *)
 fun doc_media_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf
 fun doc_media_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: Buf): void

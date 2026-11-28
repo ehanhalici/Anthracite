@@ -6,9 +6,10 @@ implement glyph_context_arena_make(maximum) = let
   val slots=if allowed then maximum else 0
 in GlyphContextArena(buf_index_open(buf_make(imul(imin(slots,64),8))),0,slots) end
 implement glyph_context_arena_dispose(arena) = let val+ ~GlyphContextArena(rows,used,maximum)=arena in bufn_free(rows) end
-implement glyph_context_arena_reset(arena) = let val+ ~GlyphContextArena(rows,used,maximum)=arena
-  val ()=bufn_set_len(rows,0)
-in arena := GlyphContextArena(rows,0,maximum) end
+(* In place: the arena keeps its box and rows; only the used count and row length go back to 0. *)
+implement glyph_context_arena_reset(arena) = let val+ @GlyphContextArena(rows,used,maximum)=arena
+  val ()=bufn_set_len(rows,0) val ()=used := 0 prval ()=fold@(arena)
+in () end
 implement glyph_context_arena_valid(arena,id) = let val+ GlyphContextArena(rows,used,maximum)=arena
 in ige(id,0) andalso ilt(id,used) end
 (* A slot id is parsed once against the row count; its two words are then proven. *)

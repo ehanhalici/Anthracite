@@ -16,9 +16,9 @@ implement arabic_joining_of(code) = case+ code of
   | _ => JoinNone() (* loader rejects codes above property_domain_max; UCD default *)
 implement arabic_joining(map,scalar) = arabic_joining_of(property_value(map,scalar))
 implement arabic_boundary_of(joining) = case+ joining of
-  | JoinNone() => Some_vt(BoundaryNone())
-  | JoinRight() => Some_vt(BoundaryRight())
-  | JoinLeft() => Some_vt(BoundaryLeft())
-  | JoinDual() => Some_vt(BoundaryDual())
-  | JoinCausing() => Some_vt(BoundaryCausing())
-  | JoinTransparent() => None_vt()
+  | JoinNone() => @{found=true,boundary=BoundaryNone()}
+  | JoinRight() => @{found=true,boundary=BoundaryRight()}
+  | JoinLeft() => @{found=true,boundary=BoundaryLeft()}
+  | JoinDual() => @{found=true,boundary=BoundaryDual()}
+  | JoinCausing() => @{found=true,boundary=BoundaryCausing()}
+  | JoinTransparent() => @{found=false,boundary=BoundaryNone()}

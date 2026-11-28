@@ -18,8 +18,7 @@ fun accepted(fields: ArabicMaskFields): Nat = case+ arabic_mask_plan(fields) of
       andalso arabic_form_mask(p,FormNone()) = 0u
     val ()=arabic_mask_dispose(p)
   in if ok then 0 else 1 end
-fun boundary(): Nat = case+ arabic_boundary_of(JoinTransparent()) of
-  | ~None_vt() => 0 | ~Some_vt(b) => 1
+fun boundary(): Nat = let val read=arabic_boundary_of(JoinTransparent()) in if read.found then 1 else 0 end
 implement arabic_test_masks() = boundary()+
   accepted(@{initial=0u,medial=0u,final=0u,isolated=0u})+
   accepted(@{initial=2147483648u,medial=1u,final=2u,isolated=4u})+
