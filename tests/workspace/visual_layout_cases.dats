@@ -579,12 +579,30 @@ fun nested_embeds(f: !Font,r: !Rend,root: !Buf): Nat = let
   val removed=remove_depth_chain(9,root,0,0) val a=fs_unlink(buf_cstr(first)) val b=fs_unlink(buf_cstr(second))
   val ()=buf_free(first) val ()=buf_free(second)
 in cycle+self+missing+depth+removed+test_miss(ieq(a,0) andalso ieq(b,0)) end
+(* A missing embed beside text sits below the text rows and its line step counts them; a list
+   item holding only the embed keeps the block step. *)
+fun embed_top_of{n,t:nat}(d: !DocOf(n, t),wanted: int): int = embed_top(d,doc_node_count(d),wanted,0)
+fun inline_embed_case(f: !Font,r: !Rend,root: !Buf): Nat = let
+  val source=bytes("text ![[nope-a]]\n\n- ![[nope-b]]\n") val length=buf_len(source) var d: Doc = doc_open()
+  val ()=doc_insert_buf(d,source,length) val ()=buf_free(source)
+  var cache: Cache=CNil() val lh=24
+  val height=test_prepare(f,d,cache,r,root,lh,300,ViewRead)
+  var small: int=SIGNED_INT_MAX_VALUE var large: int=0
+  val count=embed_heights_all(d,small,large)
+  val inline_y=embed_top_of(d,0)
+  val block_y=embed_top_of(d,1)
+  val below=ige(isub(inline_y,UI_TOPBAR_HEIGHT),iadd(doc_line_y(d,0),lh))
+  val inline_step=ige(doc_line_step(d,0),iadd(lh,large))
+  val block_step=ige(isub(doc_line_step(d,0),doc_line_step(d,2)),lh) andalso ieq(isub(block_y,UI_TOPBAR_HEIGHT),doc_line_y(d,2))
+  val ()=cache_free(cache) val ()=doc_free(d)
+  val ()=println!("event=inline_embed below=",below," inline_step=",inline_step," block_step=",block_step)
+in test_miss(ieq(count,2) andalso below andalso inline_step andalso block_step) end
 fun embedded_documents(f: !Font,r: !Rend): Nat = let var root=buf_make(512)
   val created=selftest_fixture_open(root)
 in if not(created) then let val ()=buf_free(root) in 1 end else let
     val path=selftest_fixture_path(buf_cstr(root),"child.md")
     val errors=embed_fixture_test(f,r,root,path)+embed_selection_fixture(f,r,root,path)
-    val nesting=nested_link_fixture(f,r,root)+nested_embeds(f,r,root)+scheduler_fixture(f,r,root)
+    val nesting=nested_link_fixture(f,r,root)+nested_embeds(f,r,root)+scheduler_fixture(f,r,root)+inline_embed_case(f,r,root)
     val removed=fs_unlink(buf_cstr(path)) val closed=fs_rmdir(buf_cstr(root))
     val ()=buf_free(path) val ()=buf_free(root)
   in nesting+(errors+test_miss(ieq(removed,0) andalso ieq(closed,0))) end end

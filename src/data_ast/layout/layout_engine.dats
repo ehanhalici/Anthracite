@@ -62,6 +62,97 @@ fun advance_node_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, st: int):
   | @{found=false, at=_} => n
   | @{found=true, at=c} => advance_node_cursor_at(d, n, c, st)
 
+(* Inline embeds. A widget (image or embed) is inline when its line holds non-whitespace
+   source outside the widget span [ns, ne) once the leading blockquote marks, indentation,
+   list markers (-, *, + or 1. / 1)) and task boxes ([ ], [x]) are stripped: such a widget
+   is stamped below the text rows of its line and the line step counts those rows. *)
+fun inl_byte{n,t:nat}(d: !DocOf(n, t), p: int, en: int): int =
+  case+ doc_byte_in(d, p, en) of
+  | @{found=false, at=_} => ~1
+  | @{found=true, at=v} => v
+
+fun inl_is_digit(c: int): bool = ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE)
+
+fun inl_skip_digits{n,t:nat}{k:nat} .<k>. (fuel: int(k), d: !DocOf(n, t), p: int, en: int): int =
+  if fuel = 0 then p
+  else if inl_is_digit(inl_byte(d, p, en)) then inl_skip_digits(fuel - 1, d, iadd(p, 1), en)
+  else p
+
+(* The offset after the leading prefix marks, never past ns. *)
+fun inl_prefix_end{n,t:nat}{k:nat} .<k>. (fuel: int(k), d: !DocOf(n, t), p: int, ns: int, en: int): int =
+  if fuel = 0 then p
+  else if ige(p, ns) then p
+  else let
+    val c = inl_byte(d, p, en)
+    val c1 = inl_byte(d, iadd(p, 1), en)
+  in
+    if ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_GT) then
+      inl_prefix_end(fuel - 1, d, iadd(p, 1), ns, en)
+    else if (ieq(c, CHAR_MINUS) orelse ieq(c, CHAR_STAR) orelse ieq(c, CHAR_PLUS)) andalso ieq(c1, CHAR_SPACE) then
+      inl_prefix_end(fuel - 1, d, iadd(p, 2), ns, en)
+    else if ieq(c, CHAR_LBRACKET) andalso ieq(inl_byte(d, iadd(p, 2), en), CHAR_RBRACKET)
+      andalso (ieq(c1, CHAR_SPACE) orelse ieq(c1, CHAR_LOWER_X) orelse ieq(c1, iadd(CHAR_UPPER_A, 23)))
+      andalso ieq(inl_byte(d, iadd(p, 3), en), CHAR_SPACE) then
+      inl_prefix_end(fuel - 1, d, iadd(p, 4), ns, en)
+    else if inl_is_digit(c) then let
+      val q = inl_skip_digits(fuel - 1, d, p, en)
+      val m = inl_byte(d, q, en)
+    in
+      if (ieq(m, CHAR_DOT) orelse ieq(m, CHAR_RPAREN)) andalso ieq(inl_byte(d, iadd(q, 1), en), CHAR_SPACE) then
+        inl_prefix_end(fuel - 1, d, iadd(q, 2), ns, en)
+      else p
+    end
+    else p
+  end
+
+(* Is there non-whitespace source in [p, en) outside [ns, ne)? *)
+fun inl_has_text{n,t:nat}{k:nat} .<k>. (fuel: int(k), d: !DocOf(n, t), p: int, ns: int, ne: int, en: int): bool =
+  if fuel = 0 then false
+  else if ige(p, en) then false
+  else if ige(p, ns) andalso ilt(p, ne) then inl_has_text(fuel - 1, d, ne, ns, ne, en)
+  else let
+    val c = inl_byte(d, p, en)
+  in
+    if ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF) orelse ieq(c, CHAR_CR) orelse ilt(c, 0) then
+      inl_has_text(fuel - 1, d, iadd(p, 1), ns, ne, en)
+    else true
+  end
+
+fun embed_is_inline{n,t:nat}(d: !DocOf(n, t), st: int, en: int, ns: int, ne: int): bool = let
+  val [k:int] k = airlock_int(isub(en, st))
+in
+  if k >= 0 then let
+    val p0 = inl_prefix_end(k, d, st, ns, en)
+  in inl_has_text(k + 1, d, p0, ns, ne, en) end
+  else false
+end
+
+fun line_end_of{n,t:nat}(d: !DocOf(n, t), line: int): int =
+  if ilt(iadd(line, 1), doc_nlines(d)) then doc_line_start(d, iadd(line, 1)) else doc_text_len(d)
+
+(* Does a visible image or embed starting in [st, en) sit inline on that line? *)
+fun line_inline_widget{n,t:nat}{i:nat | i <= n} .<n-i>. (
+  d: !DocOf(n, t), n: int(n), i: int(i), st: int, en: int
+): bool =
+  if i >= n then false
+  else let
+    val ns = doc_node_start_at(d, i)
+  in
+    if ns >= en then false
+    else let
+      val k = doc_node_kind_at(d, i)
+      val widget = is_kind(k, KImage) orelse is_kind(k, KEmbed)
+    in
+      if widget andalso is_off(doc_node_hidden_at(d, i)) andalso embed_is_inline(d, st, en, ns, doc_node_end_at(d, i)) then true
+      else line_inline_widget(d, n, i + 1, st, en)
+    end
+  end
+
+fun line_has_inline_widget{n,t:nat}(d: !DocOf(n, t), n: int(n), i: int, st: int, en: int): bool =
+  case+ node_ix(n, i) of
+  | @{found=false, at=_} => false
+  | @{found=true, at=c} => line_inline_widget(d, n, c, st, en)
+
 fun line_scan_extras_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
   d: !DocOf(n, t), n: int(n), i: int(i), st: int, en: int, lh: int, is_read: int, acc_w: int, acc_h: int
 ): @(int, int) =
@@ -123,7 +214,7 @@ in
   in
     if vanishes then 0
     else if ieq(prev_line, 1) andalso igt(extra, 0) then
-      iadd(extra, hpad)
+      (if line_has_inline_widget(d, nn, cur, st, en) then iadd(imul(rows, lh), iadd(extra, hpad)) else iadd(extra, hpad))
     else if ieq(prev_line, 1) andalso igt(snum, sden) then let
       val scaled_lh = imax(lh, idiv(imul(lh, snum), sden))
       val pads = iadd(doc_heading_top_pad_of(hk), doc_heading_bottom_pad_of(hk))
@@ -168,8 +259,10 @@ fun stamp_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t),i: int(i),k: NodeKind):
 fun stamp_y{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t),lh: int,is_read: int,wc: int,i: int(i)): int = let
   val line=doc_line_of(d,doc_node_start_at(d,i)) val ly=doc_line_y(d,line) val k=doc_node_kind_at(d,i)
   val prev=doc_line_is_preview(d,is_read,line)
-in if (is_kind(k,KImage) orelse is_kind(k,KEmbed)) andalso not(prev) then
-  iadd(ly,imul(line_source_rows(d,line,wc),lh)) else ly end
+  val widget=is_kind(k,KImage) orelse is_kind(k,KEmbed)
+  val below=if not(widget) then false else if not(prev) then true
+    else embed_is_inline(d,doc_line_start(d,line),line_end_of(d,line),doc_node_start_at(d,i),doc_node_end_at(d,i))
+in if below then iadd(ly,imul(line_source_rows(d,line,wc),lh)) else ly end
 
 (* Each step stamps one of the n nodes. *)
 fun stamp_nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
