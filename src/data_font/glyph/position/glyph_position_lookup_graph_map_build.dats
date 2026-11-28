@@ -32,9 +32,9 @@ fun walk{nb:nat}{n,k,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb} .<k>
 fun walked{nb:nat}{n,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb}(b: !BufN(nb),md: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,h: OtLookupInfo(2),
   nodes: !arrayptr(GlyphLinkId,la,c),ranks: !arrayptr(GraphRank(w),lb,c),o: int(o),wd: int(w),rank: &GraphCount(w) >> _): GlyphPositionStatus = let val live=meta.live in
   case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(live,b,md,s,meta,h,nodes,ranks,o,wd,~1,rank)
-  | ~GlyphLinkAt(first) => walk(live,b,md,s,meta,h,nodes,ranks,o,wd,first,rank)
-  | ~GlyphLinkBad() => PositionReference() end
+  | @{at=false,done=true,node=_} => walk(live,b,md,s,meta,h,nodes,ranks,o,wd,~1,rank)
+  | @{at=true,done=_,node=first} => walk(live,b,md,s,meta,h,nodes,ranks,o,wd,first,rank)
+  | @{at=false,done=false,node=_} => PositionReference() end
 (* Row index of the lookup: its row [index*w, index*w+w) lies inside the cells because index < l. *)
 fun tables{nb:nat}{n,k,i,l,w,c:nat | i <= k; k <= l}{la,lb,ld:addr}{gm:nat | gm <= nb} .<k-i>. (pf: MUL(l,w,c) | index: int(i),b: !BufN(nb),t: !OtPositionGraphEntries(k,k),
   md: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !arrayptr(GlyphLinkId,la,c),ranks: !arrayptr(GraphRank(w),lb,c),

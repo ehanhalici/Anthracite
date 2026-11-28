@@ -21,6 +21,6 @@ fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (left: int(f),b: !BufN(nb),t:
       in walk(left-1,b,t,m,s,meta,selection,w,remaining,links.previous,iadd(visited,1),iadd(matches,changed)) end end
 implement glyph_reverse_walk(b,t,m,s,meta,selection,w,remaining) = let val live=meta.live in
   case+ glyph_storage_link(s,meta.tail) of
-  | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,selection,w,remaining,~1,0,0)
-  | ~GlyphLinkAt(last) => walk(live,b,t,m,s,meta,selection,w,remaining,last,0,0)
-  | ~GlyphLinkBad() => reverse_invariant() end
+  | @{at=false,done=true,node=_} => walk(live,b,t,m,s,meta,selection,w,remaining,~1,0,0)
+  | @{at=true,done=_,node=last} => walk(live,b,t,m,s,meta,selection,w,remaining,last,0,0)
+  | @{at=false,done=false,node=_} => reverse_invariant() end

@@ -37,6 +37,6 @@ fun walk{nb:nat}{n,j,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb} .<k>. (left: int
 implement glyph_ligature_walk(b,t,m,s,meta,f,set,selection,glyphs,nodes,weights,visited,matches) = let var remaining: int=GLYPH_WORK_BUDGET
 val live=meta.live
 in case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,f,set,selection,~1,glyphs,nodes,weights,remaining,visited,matches)
-  | ~GlyphLinkAt(first) => walk(live,b,t,m,s,meta,f,set,selection,first,glyphs,nodes,weights,remaining,visited,matches)
-  | ~GlyphLinkBad() => GlyphPassReference() end
+  | @{at=false,done=true,node=_} => walk(live,b,t,m,s,meta,f,set,selection,~1,glyphs,nodes,weights,remaining,visited,matches)
+  | @{at=true,done=_,node=first} => walk(live,b,t,m,s,meta,f,set,selection,first,glyphs,nodes,weights,remaining,visited,matches)
+  | @{at=false,done=false,node=_} => GlyphPassReference() end

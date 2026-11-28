@@ -16,9 +16,9 @@ fun attach {n:nat}(phase: GlyphRunPhase(0),meta: GlyphRunMeta,s: GlyphStorage(n)
 in GlyphRunEdited(GlyphRun(phase,next,s),GlyphUpdated(),node) end
 fun linked {n:nat}(phase: GlyphRunPhase(0),meta: GlyphRunMeta,s: GlyphStorage(n),node: GlyphNode(n),seed: GlyphSeed): GlyphRunEdit(0) =
   case+ glyph_storage_link(s,meta.tail) of
-  | ~GlyphLinkEnd() => attach(phase,meta,s,node,~1,seed)
-  | ~GlyphLinkAt(tail) => attach(phase,meta,s,node,tail,seed)
-  | ~GlyphLinkBad() => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
+  | @{at=false,done=true,node=_} => attach(phase,meta,s,node,~1,seed)
+  | @{at=true,done=_,node=tail} => attach(phase,meta,s,node,tail,seed)
+  | @{at=false,done=false,node=_} => GlyphRunEdited(GlyphRun(phase,meta,s),GlyphNode(),~1)
 fun room {n:nat}(phase: GlyphRunPhase(0),meta: GlyphRunMeta,s: GlyphStorage(n),seed: GlyphSeed): GlyphRunEdit(0) = let
   val used=meta.used val count=glyph_storage_count(s)
 in if used < count then linked(phase,meta,s,used,seed) else GlyphRunEdited(GlyphRun(phase,meta,s),GlyphCapacity(),~1) end

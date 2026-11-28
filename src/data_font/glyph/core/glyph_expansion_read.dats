@@ -50,6 +50,6 @@ implement glyph_expansion_read(b,t,m,s,meta,selection) = let
 in let
   val plan=glyph_expansion_make(live) and h=ot_sequence_lookup_header(t)
 in case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => read(b,t,m,s,meta,h,selection,plan,~1)
-  | ~GlyphLinkAt(first) => read(b,t,m,s,meta,h,selection,plan,first)
-  | ~GlyphLinkBad() => rejected(plan,GlyphPassReference()) end end
+  | @{at=false,done=true,node=_} => read(b,t,m,s,meta,h,selection,plan,~1)
+  | @{at=true,done=_,node=first} => read(b,t,m,s,meta,h,selection,plan,first)
+  | @{at=false,done=false,node=_} => rejected(plan,GlyphPassReference()) end end

@@ -30,6 +30,6 @@ fun walk{nb:nat}{n,k:nat} .<k>. (left: int(k),b: !BufN(nb),t: !GsubSingle,s: !Gl
   in walk(left-1,b,t,s,meta,selection,links.next,iadd(matches,matched)) end
 implement glyph_pass_single_walk(b,t,s,meta,selection) = let val live=meta.live in
   case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(live,b,t,s,meta,selection,~1,0)
-  | ~GlyphLinkAt(first) => walk(live,b,t,s,meta,selection,first,0)
-  | ~GlyphLinkBad() => broken() end
+  | @{at=false,done=true,node=_} => walk(live,b,t,s,meta,selection,~1,0)
+  | @{at=true,done=_,node=first} => walk(live,b,t,s,meta,selection,first,0)
+  | @{at=false,done=false,node=_} => broken() end

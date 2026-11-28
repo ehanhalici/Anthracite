@@ -19,6 +19,6 @@ fun walk{n,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
   in if glyph_position_ready(status) then walk(left-1,s,meta,c,g,mode,links.next) else status end
 implement glyph_position_graph_resolve(s,meta,c,g,mode) = let val live=meta.live in
   case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(live,s,meta,c,g,mode,~1)
-  | ~GlyphLinkAt(first) => walk(live,s,meta,c,g,mode,first)
-  | ~GlyphLinkBad() => PositionReference() end
+  | @{at=false,done=true,node=_} => walk(live,s,meta,c,g,mode,~1)
+  | @{at=true,done=_,node=first} => walk(live,s,meta,c,g,mode,first)
+  | @{at=false,done=false,node=_} => PositionReference() end

@@ -32,8 +32,8 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t:
 fun entry{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtSequenceLookup(3),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
   selection: GlyphSelection,choice: int): GlyphPassWalk = let val h=ot_sequence_lookup_header(t) val live=meta.live in
   case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,h,selection,choice,~1,0)
-  | ~GlyphLinkAt(first) => walk(live,b,t,m,s,meta,h,selection,choice,first,0)
-  | ~GlyphLinkBad() => broken() end
+  | @{at=false,done=true,node=_} => walk(live,b,t,m,s,meta,h,selection,choice,~1,0)
+  | @{at=true,done=_,node=first} => walk(live,b,t,m,s,meta,h,selection,choice,first,0)
+  | @{at=false,done=false,node=_} => broken() end
 implement glyph_pass_alternate_walk(b,t,m,s,meta,selection,choice) =
   if ile(choice,0) then @{status=GlyphPassApplied(),matches=0} else entry(b,t,m,s,meta,selection,choice)

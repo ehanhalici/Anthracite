@@ -67,6 +67,6 @@ implement glyph_position_mark_matrix_walk(b,t,m,s,meta,scale,f,set,selection,c,m
   val+ GposMarkMatrix(domain,info,a,d)=t
   val live=meta.live
 in case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,scale,f,set,selection,c,domain,~1,~1,matches)
-  | ~GlyphLinkAt(first) => walk(live,b,t,m,s,meta,scale,f,set,selection,c,domain,first,~1,matches)
-  | ~GlyphLinkBad() => PositionReference() end
+  | @{at=false,done=true,node=_} => walk(live,b,t,m,s,meta,scale,f,set,selection,c,domain,~1,~1,matches)
+  | @{at=true,done=_,node=first} => walk(live,b,t,m,s,meta,scale,f,set,selection,c,domain,first,~1,matches)
+  | @{at=false,done=false,node=_} => PositionReference() end

@@ -60,6 +60,7 @@ Tamamlanan fazlar (hepsi `:5.0`'da doğrulandı, 289/289, kapılar 0, piksel ayn
 | `1af68ac8` | F2c | `FrameFound`/`GraphFrameFound` (iç içe lookup adımı başına kutu) kutusuz `@{found,frame}` |
 | `1231de09` | F2d | Ilık karede ayırma 425 → 0: plan önbelleği yerinde ödünç (`visual_plans_lend/return`), metin ölçüm önbelleği düz okuma, metin önbelleği kutusuz en-yeni-başa (kutu takası), `FontTextResult` doğrusal mühürlü düz kayıt, oturum yerinde okunur, ham metin oturumun yedek buffer'ında, `leaf_rule` sızıntısı (`Some` kutusu her karede, hiç bırakılmıyordu), `rekey`/iş düğümü/başlık rengi yerinde, medya indeksi doc içinde okunur |
 | `5af5a0c5` | F3a | İç içe lookup başına `glyph_context_arena_reset` kutusu yerinde (kaydırma ayırmalarının %28'i); `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. Shaping ilk kare 25.797 → 11.546; A/B `visual_prepare` −%2 |
+| (F3b) | F3b | `GlyphLinkRef` kutusuz bağımlı kayıt `@{at,done,node}` (18 dosya); `native_shape_clear_advances` ve `glyph_position_schedule_execute` koşuyu yerinde günceller. Shaping ilk kare 11.546 → 10.890; A/B nötr |
 
 Kalıp (tekrar kullan): `typedef XRead(n) = [b:bool][k:int | (b && k >= 0 && k < n) || (~b && k == 0)] @{found=bool(b), at=int(k)}`. `case+ e of | @{found=true,at=x} => … | @{found=false,at=_} => …` dalında derleyici `x < n` kanıtlar (ATS2 ayrık kısıtı çözüyor). Kayıt alanı doğrusal değerse bu olmaz → ATS `opt` çıkış parametresi (`&T? >> opt(T,b)`, `opt_unsome/opt_unnone`) kullan.
 
@@ -67,10 +68,10 @@ Sayılar (F0 → şimdi):
 
 | Ölçü | F0 | Şimdi |
 |---|---|---|
-| ilk kare `heap_allocs` | 992.060 | 183.233 |
-| ilk kare `shape_heap_allocs` (41 shape) | 377.449 | 11.546 |
+| ilk kare `heap_allocs` | 992.060 | 182.577 |
+| ilk kare `shape_heap_allocs` (41 shape) | 377.449 | 10.890 |
 | ılık boşta kare `heap_allocs` | 18.687 | 0 |
-| kaydırma `heap_allocs` p95 | 51.108 | 794 (708'i shaping) |
+| kaydırma `heap_allocs` p95 | 51.108 | 730 (644'ü shaping) |
 | `visual_prepare` (A/B, :5.0) | — | −%35 |
 | `doc_layout` | — | −%30 |
 | `visual_paint` | — | −%9 … −%18 |
@@ -80,7 +81,7 @@ CPU profili: arena ayır/bırak süresi koşunun %40,6'sıydı → %34 ve bunun 
 ## 4. Kalanlar (öncelik sırasıyla)
 
 ### 4.1 Shaping çağrısı başına kalan ayırmalar (F3, devam ediyor)
-Yapıldı (F3a): iç içe lookup başına `glyph_context_arena_reset` kutusu (kaydırma ayırmalarının %28'i) yerinde; `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. İlk kare shaping 25.797 → 11.546, kaydırma p95 1.714 → 794.
+Yapıldı (F3a, F3b): `GlyphLinkRef` kutusuz; iç içe lookup başına `glyph_context_arena_reset` kutusu (kaydırma ayırmalarının %28'i) yerinde; `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. İlk kare shaping 25.797 → 11.546, kaydırma p95 1.714 → 794.
 Kalan (kaydırma izi, 166 shape çağrısı, toplam ~48.800 ayırma; Ek A/B, `trfn.py` gruplaması):
 - **Glif çalışma alanları (~%10):** `glyph_substitution_workspace_make` (window + stack + context arena + output + 3 `bufn`) ve `glyph_position_schedule_apply/execute` (window + `glyph_position_lookup_workspace_make` + `glyph_storage_link`/graph map), `glyph_position_finish`, `native_shape_clear_advances`, `checked_43` (`native_shape_positioned`). Çözüm: yüz başına `NativeShapeCache` (`native_shape_substitute.dats`, alanlar `m,sub,pos,face,plans`) içinde kalıcı çalışma alanı; `glyph_substitution_schedule_budget`/`glyph_position_schedule_apply` `&w` alsın, çağrı başında `fit` (gerekirse büyüt) + reset. Sınırlar (`OtContextLimits`) yüz başına sabit, kapasite koşuya bağlı → büyüyen tampon.
 - **Metin analizi (~%20):** `text_decode`, `bidi_document_make/line/blank`, `bidi_runs_make/sequence`, `script_items_budget`, `line_tokens_make`, `native_text_analysis_window` (`make_window`, `word_column`). Dikkat: `NativeTextAnalysis` sonucu paragraf önbelleğinde (`VisualParagraph`) saklanıyor; bu buffer'lar geçici değil, sonuç. Yalnız iş tamponları (`make_work_54`, `alloc_47 workspace`) yeniden kullanılabilir; sonuçlar için F1 havuzu gerekir.

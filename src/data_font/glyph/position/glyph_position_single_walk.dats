@@ -38,6 +38,6 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t:
     else walk(left-1,b,t,metadata,s,meta,scale,flags,set,selection,cache,links.next,matches) end
 implement glyph_position_single_walk(b,t,m,s,meta,scale,flags,set,selection,cache,matches) = let val live=meta.live in
   case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(live,b,t,m,s,meta,scale,flags,set,selection,cache,~1,matches)
-  | ~GlyphLinkAt(first) => walk(live,b,t,m,s,meta,scale,flags,set,selection,cache,first,matches)
-  | ~GlyphLinkBad() => PositionReference() end
+  | @{at=false,done=true,node=_} => walk(live,b,t,m,s,meta,scale,flags,set,selection,cache,~1,matches)
+  | @{at=true,done=_,node=first} => walk(live,b,t,m,s,meta,scale,flags,set,selection,cache,first,matches)
+  | @{at=false,done=false,node=_} => PositionReference() end

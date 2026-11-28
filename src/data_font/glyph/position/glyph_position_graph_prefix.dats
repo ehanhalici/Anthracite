@@ -27,6 +27,6 @@ fun walk{n,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
   in walk(left-1,s,meta,cache,g,d,links.next,next) end
 implement glyph_position_graph_prefix(s,meta,c,g,d) = let val live=meta.live in
   case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(live,s,meta,c,g,d,~1,@{x=0LL,y=0LL})
-  | ~GlyphLinkAt(first) => walk(live,s,meta,c,g,d,first,@{x=0LL,y=0LL})
-  | ~GlyphLinkBad() => PositionReference() end
+  | @{at=false,done=true,node=_} => walk(live,s,meta,c,g,d,~1,@{x=0LL,y=0LL})
+  | @{at=true,done=_,node=first} => walk(live,s,meta,c,g,d,first,@{x=0LL,y=0LL})
+  | @{at=false,done=false,node=_} => PositionReference() end

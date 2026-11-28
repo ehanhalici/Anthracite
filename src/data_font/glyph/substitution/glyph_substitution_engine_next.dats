@@ -12,7 +12,7 @@ fun walk{n,f:nat} .<f>. (left: int(f),s: !GlyphStorage(n),meta: GlyphRunMeta,nod
     in walk(left-1,s,meta,links.next,remaining) end end
 implement glyph_substitution_next(run,node,remaining) = let val+ GlyphRun(phase,meta,s)=run in
   case+ glyph_storage_link(s,node) of
-  | ~GlyphLinkEnd() => @{status=GlyphPassApplied(),node= ~1}
-  | ~GlyphLinkAt(first) => let val fuel=meta.used in
+  | @{at=false,done=true,node=_} => @{status=GlyphPassApplied(),node= ~1}
+  | @{at=true,done=_,node=first} => let val fuel=meta.used in
     walk(fuel,s,meta,first,remaining) end
-  | ~GlyphLinkBad() => @{status=GlyphPassReference(),node= ~1} end
+  | @{at=false,done=false,node=_} => @{status=GlyphPassReference(),node= ~1} end

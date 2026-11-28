@@ -39,7 +39,10 @@ typedef GlyphNodeRef(n:int) = [b:bool][i:int | (b && i >= 0 && i < n) || (~b && 
 (* A stored link is a node below n or the sentinel -1; it is proven when written, so walkers never re-check its range. *)
 typedef GlyphLink(n:int) = [j:int | ~1 <= j; j < n] int(j)
 typedef GlyphStoredLinks(n:int) = @{life=GlyphLife,previous=GlyphLink(n),next=GlyphLink(n)}
-datavtype GlyphLinkRef(n:int) = GlyphLinkEnd(n) | {i:nat | i < n} GlyphLinkAt(n) of int(i) | GlyphLinkBad(n)
+(* A link read, unboxed: @{at=true,node=i} with i < n; @{at=false,done=true} the end of the list;
+   @{at=false,done=false} a broken link. Match with @{at=true,done=_,node=x} / @{at=false,done=true,node=_} /
+   @{at=false,done=false,node=_}. *)
+typedef GlyphLinkRef(n:int) = [a,e:bool][i:int | (a && i >= 0 && i < n) || (~a && i == 0)] @{at=bool(a),done=bool(e),node=int(i)}
 datavtype GlyphStorage(int) = {n:nat}{a,b,c:addr} GlyphStorage(n) of
   (int(n),arrayptr(GlyphCore,a,n),arrayptr(GlyphStoredLinks(n),b,n),arrayptr(GlyphPosition,c,n))
 datavtype GlyphRun(phase:int) = {n:nat} GlyphRun(phase) of (GlyphRunPhase(phase),GlyphRunMeta,GlyphStorage(n))

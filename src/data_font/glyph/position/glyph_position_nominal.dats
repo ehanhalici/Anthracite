@@ -34,6 +34,6 @@ in r end
 implement glyph_position_nominal_bytes(b,info,scale,s,meta,cache) = let val live=meta.live
   val bound=sfnt_info_bind(info,bufn_len(b)) in
   case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk(live,b,bound,scale,s,meta,cache,~1)
-  | ~GlyphLinkAt(first) => walk(live,b,bound,scale,s,meta,cache,first)
-  | ~GlyphLinkBad() => PositionReference() end
+  | @{at=false,done=true,node=_} => walk(live,b,bound,scale,s,meta,cache,~1)
+  | @{at=true,done=_,node=first} => walk(live,b,bound,scale,s,meta,cache,first)
+  | @{at=false,done=false,node=_} => PositionReference() end

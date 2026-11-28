@@ -24,12 +24,14 @@ fun walk_live{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,m: !GlyphMetadata,no
   val live=meta.live
 in walk(live,s,meta,m,node) end
 fun started{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,m: !GlyphMetadata): bool = case+ glyph_storage_link(s,meta.head) of
-  | ~GlyphLinkEnd() => walk_live(s,meta,m,~1)
-  | ~GlyphLinkAt(first) => walk_live(s,meta,m,first)
-  | ~GlyphLinkBad() => false
+  | @{at=false,done=true,node=_} => walk_live(s,meta,m,~1)
+  | @{at=true,done=_,node=first} => walk_live(s,meta,m,first)
+  | @{at=false,done=false,node=_} => false
 implement native_shape_clear_advances(cache,p) = let
   val+ NativeShapeCache(m,sub,pos,face,plans)=cache
-  val+ ~PositionAccumulating(run,scale)=p val+ ~GlyphRun(phase,meta,s)=run
+  var q: GlyphPositioned(0)=p
+  val+ @PositionAccumulating(run,scale)=q val+ @GlyphRun(phase,meta,s)=run
   val ok=started(s,meta,m)
-in if ok then NativeShapeClearDone(PositionAccumulating(GlyphRun(phase,meta,s),scale))
-  else NativeShapeClearBroken(PositionAccumulating(GlyphRun(phase,meta,s),scale)) end
+  prval ()=fold@(run) prval ()=fold@(q)
+  val r=q
+in if ok then NativeShapeClearDone(r) else NativeShapeClearBroken(r) end
