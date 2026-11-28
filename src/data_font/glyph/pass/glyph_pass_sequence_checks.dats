@@ -14,4 +14,4 @@ staload "data_font/glyph/pass/glyph_pass_sequence_work.sats"
 implement glyph_pass_sequence_check(t,m,meta) = let val h=ot_sequence_lookup_header(t) in
   glyph_pass_domain_check(meta,m,ot_sequence_lookup_glyphs(t),h.flags,h.markSet,h.count) end
 implement glyph_pass_sequence_eligible(b,m,h,selection,core) =
-  glyph_pass_selected(selection,core.mask) andalso glyph_metadata_allows_core(b,m,h.flags,h.markSet,core)
+  glyph_pass_selected(selection,core.mask) andalso glyph_metadata_allows_glyph(b,m,h.flags,h.markSet,core.glyph,core.unicodeKind)

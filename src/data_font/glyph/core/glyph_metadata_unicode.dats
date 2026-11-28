@@ -18,11 +18,12 @@ in info.classes orelse (case+ info.source of | GlyphClassesGdef() => false | Gly
 implement glyph_metadata_run_ready_of(m,meta) = let val info=glyph_metadata_info_of(m)
 in if info.classes then true else case+ info.source of | GlyphClassesGdef() => true
   | GlyphClassesUnicode() => (case+ meta.properties of | GlyphSourceRaw() => false | GlyphSourceUnicode() => true) end
-implement glyph_metadata_core_property_of(m,core) = let val info=glyph_metadata_info_of(m)
-  val property=glyph_metadata_property_of(m,core.glyph)
+implement glyph_metadata_glyph_property_of(m,glyph,kind) = let val info=glyph_metadata_info_of(m)
+  val property=glyph_metadata_property_of(m,glyph)
 in if not(property.found) orelse info.classes then property else case+ info.source of
   | GlyphClassesGdef() => property | GlyphClassesUnicode() =>
-    @{found=true,property= @{kind=core.unicodeKind,attachment=property.property.attachment}} end
+    @{found=true,property= @{kind=kind,attachment=property.property.attachment}} end
+implement glyph_metadata_core_property_of(m,core) = glyph_metadata_glyph_property_of(m,core.glyph,core.unicodeKind)
 implement glyph_metadata_has_classes(m) = let val+ GlyphMetadataBox(inner)=m in glyph_metadata_has_classes_of(inner) end
 implement glyph_metadata_run_ready(m,meta) = let val+ GlyphMetadataBox(inner)=m in glyph_metadata_run_ready_of(inner,meta) end
 implement glyph_metadata_core_property(m,core) = let val+ GlyphMetadataBox(inner)=m in glyph_metadata_core_property_of(inner,core) end

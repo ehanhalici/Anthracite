@@ -3,6 +3,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
+staload "data_font/opentype/definition/gdef_types.sats"
 (* Immutable parent font bytes must outlive the metadata. Missing GDEF stays
    explicitly unclassified, not silently guessed to be base or mark. *)
 fun glyph_metadata_parse{nb:nat}(b: !BufN(nb),gdef: OtChild,font: int,glyphs: int): GlyphMetadataRead
@@ -27,7 +28,11 @@ fun glyph_metadata_run_ready(metadata: !GlyphMetadata,meta: GlyphRunMeta): bool
 fun glyph_metadata_run_ready_of{m:nat}(metadata: !GlyphMetadataOf(m),meta: GlyphRunMeta): bool
 fun glyph_metadata_core_property(metadata: !GlyphMetadata,core: GlyphCore): GlyphPropertyView
 fun glyph_metadata_core_property_of{m:nat}(metadata: !GlyphMetadataOf(m),core: GlyphCore): GlyphPropertyView
+(* The same from the two core fields it reads (the glyph and its Unicode kind): hot callers pass
+   these instead of copying the whole GlyphCore record per query. *)
+fun glyph_metadata_glyph_property_of{m:nat}(metadata: !GlyphMetadataOf(m),glyph: int,kind: GdefGlyphKind): GlyphPropertyView
 fun glyph_metadata_allows_core{nb,m:nat | m <= nb}(b: !BufN(nb),metadata: !GlyphMetadataOf(m),flags: OtLookupFlags,set: int,core: GlyphCore): bool
+fun glyph_metadata_allows_glyph{nb,m:nat | m <= nb}(b: !BufN(nb),metadata: !GlyphMetadataOf(m),flags: OtLookupFlags,set: int,glyph: int,kind: GdefGlyphKind): bool
 (* The length of the image the metadata was bound to at parse. A holder that reads with other bytes
    compares it with the length of the image it reads (one comparison per stage, not per query). *)
 fun glyph_metadata_image{m:nat}(metadata: !GlyphMetadataOf(m)): int(m)

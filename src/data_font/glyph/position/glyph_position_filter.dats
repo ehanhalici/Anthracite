@@ -19,4 +19,4 @@ implement glyph_position_filter_check(m,meta,glyphs,flags,set) = let val info=gl
     orelse not(ot_lookup_dependencies(flags,set,glyph_metadata_capabilities_of(m))) then PositionReference()
   else PositionReady() end
 implement glyph_position_eligible(b,m,flags,set,selection,core) =
-  glyph_pass_selected(selection,core.mask) andalso glyph_metadata_allows_core(b,m,flags,set,core)
+  glyph_pass_selected(selection,core.mask) andalso glyph_metadata_allows_glyph(b,m,flags,set,core.glyph,core.unicodeKind)

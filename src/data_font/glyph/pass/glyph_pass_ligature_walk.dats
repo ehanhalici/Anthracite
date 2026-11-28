@@ -17,7 +17,7 @@ staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 fun selected{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),node: GlyphNode(n),f: OtLookupFlags,set: int,selection: GlyphSelection): bool = let
   val core=glyph_storage_core(s,node)
-in glyph_pass_selected(selection,core.mask) andalso glyph_metadata_allows_core(b,m,f,set,core) end
+in glyph_pass_selected(selection,core.mask) andalso glyph_metadata_allows_glyph(b,m,f,set,core.glyph,core.unicodeKind) end
 fun step{nb:nat}{n,j,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(b: !BufN(nb),t: !OtLigationTables(tm,j,j),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta >> _,
   f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),remaining: &int >> _): GlyphLigatureStep(n) =
   if selected(b,m,s,node,f,set,selection) then glyph_ligature_step(b,t,m,s,meta,f,set,selection,node,glyphs,nodes,weights,remaining)

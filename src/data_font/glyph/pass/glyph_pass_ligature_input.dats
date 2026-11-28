@@ -24,7 +24,7 @@ fun walk{nb:nat}{n,k,c,q:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb
   else if remaining = 0 then @{count=count,status=GlyphPassCapacity()} else let
     val ()=remaining := isub(remaining,1)
     val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
-  in if not(glyph_metadata_allows_core(b,m,f,set,core)) then
+  in if not(glyph_metadata_allows_glyph(b,m,f,set,core.glyph,core.unicodeKind)) then
     walk(left-1,b,m,s,meta,f,set,selection,first,links.next,maximum,glyphs,nodes,count,remaining)
   else case+ eligible(b,m,s,meta,f,set,selection,first,node,remaining) of
     | LigatureIncompatible() => @{count=count,status=GlyphPassApplied()}

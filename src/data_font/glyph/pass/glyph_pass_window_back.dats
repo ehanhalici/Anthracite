@@ -24,7 +24,7 @@ fun walk{nb:nat}{n,k,c,i:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb
   else if ile(remaining,0) then @{status=WindowCapacity(),count=0,input=0} else let
     val ()=remaining := isub(remaining,1)
     val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
-  in if not(glyph_metadata_allows_core(b,m,o.flags,o.set,core))
+  in if not(glyph_metadata_allows_glyph(b,m,o.flags,o.set,core.glyph,core.unicodeKind))
     then walk(left-1,b,m,s,meta,o,links.previous,maximum,glyphs,nodes,count,remaining)
     else if 4*count+4 <= bufn_capacity(glyphs) then let val ()=glyph_window_write(s,node,glyphs,nodes,count)
       in walk(left-1,b,m,s,meta,o,links.previous,maximum,glyphs,nodes,count+1,remaining) end

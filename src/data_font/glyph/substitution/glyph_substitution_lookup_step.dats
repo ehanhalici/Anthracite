@@ -16,7 +16,7 @@ fun selected{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),e: !OtSubstitution
   output: &Buf >> Buf,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = let
   val info=glyph_substitution_entry_info(e) and current=glyph_run_query(run,node) val h=info.header
 in if info.vacant then glyph_substitution_fault(GlyphPassReference())
-  else if not(glyph_pass_selected(o.selection,current.core.mask)) orelse not(glyph_metadata_allows_core(b,m,h.flags,h.markSet,current.core))
+  else if not(glyph_pass_selected(o.selection,current.core.mask)) orelse not(glyph_metadata_allows_glyph(b,m,h.flags,h.markSet,current.core.glyph,current.core.unicodeKind))
   then glyph_substitution_unchanged(current.links.next)
   else if igt(h.count,remaining) then glyph_substitution_fault(GlyphPassCapacity()) else let
     val ()=remaining := isub(remaining,h.count)
