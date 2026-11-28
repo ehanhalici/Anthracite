@@ -94,12 +94,13 @@ CPU profili: arena ayır/bırak süresi koşunun %40,6'sıydı → %34 ve bunun 
 
 Revizyon (2026-11-28, ikinci): sıralama ölçülen CPU kazancına ve "en basit uygun yöntem" ilkesine göre. Arena küçük ayırma/bırakma kalıcı durumda CPU'nun %0,1'i (ölçüldü), bu yüzden yalnız ayırma sayısını düşüren işler (F1, F3 kalanı) geride. Önce paralelliğin gerekçesi ölçülür (4.0): worker başına kopyalarla ilgili kararlar (Unicode verisi, worker `Font`'u, ölçüm tablosu) onun sonucuna bağlı.
 
-### 4.0 Paralellik gerekçe denetimi (kural 10) — önce bu
-Bugün 11 worker var (`event=worker_pool workers=11`); her biri kendi yazı yüzlerini, Unicode verisini (~4 MB ayrıştırılmış + dosya okuma) ve ölçüm tablosunu kuruyor (açılışta arka plan CPU'su, ~50–60 MB RAM). Ölç:
-- **Satır kırma:** `ANTHRACITE_PARALLEL_WRAP=0` ile `=1` (varsayılan) karşılaştır: ağır notta ilk kare, `background` fazı, kaydırma p95, düzenleme sonrası yeniden sarma süresi. Tek çekirdekte bütçeyi (16,6 ms kare) karşılıyorsa sıralı yola geç ya da worker'ı yalnız büyük belgelerde (eşik ölçülerek) kullan.
-- **Arama:** `ANTHRACITE_PARALLEL_SEARCH=0/1`, `search_performance` (50 not ve büyük vault): etkileşim bütçesi (~50–100 ms) tek çekirdekte tutuyorsa sıralı.
-- **Worker sayısı:** paralel kalan yollarda hızlanma eğrisi (1, 2, 4, 11 worker); doygunluk noktasının ötesindeki worker'lar kaldırılır ya da tembel başlatılır (iş gelmeden font/Unicode kurmaz).
-- Sonuca göre: worker azalırsa Unicode verisi paylaşımı ve worker `Font`'u maddeleri büyük ölçüde anlamsızlaşır.
+### 4.0 Paralellik gerekçe denetimi (kural 10) — YAPILDI (2026-11-28)
+Ölçüm (`:5.0`, 11 fiziksel çekirdek; `document_performance` 5./6. argüman = worker sayısı / paralel satır kırma, `ANTHRACITE_WORKERS`/`_PARALLEL_SEARCH` ile `search_performance`; betik scratchpad `par.py`):
+- **Satır kırma, 86 KB not:** ilk kare ve kaydırma kareleri tüm yapılandırmalarda aynı; çalıştırma başına CPU ~0,9 s hepsinde. Fark yalnız arka planda (belgenin tamamının sarılması ~0,3 s daha kısa).
+- **Satır kırma, 346 KB not:** sıralı 3,63 s / 1,96 s CPU; 1 worker 3,01 s / 1,65 s; 4 worker 2,43 s / 1,38 s, arka plan kare p95 19 ms; 11 worker 2,31 s / 1,42 s, arka plan p95 29 ms (sonuç birleştirme ana iş parçacığını yüklüyor). → paralel satır kırma gerekçeli, ama 4'ün üstü doygun.
+- **Arama:** 50 notluk fixture sıralı 2,3 ms (11 worker 0,56 ms); kullanıcının 67 MB / 169 notluk vault'u sıralı **1,8 ms**, 11 worker 4,7 ms (soğuk ilk koşu 6,7 ms'ye karşı 19,4 ms). İkisi de etkileşim bütçesinin çok altında → paralel arama aşırı mühendislik.
+Uygulanan (dal `par-audit`): otomatik havuz `AUTO_WORKERS_MAX = 4` (`workers.dats`), arama varsayılan sıralı (`ANTHRACITE_PARALLEL_SEARCH=1` ile açılır; `perf_budget.py` paralel sızıntı kontrolü bunu açıkça ayarlıyor). Sonuç: RSS 303 → 233 MB; A/B `visual_prepare` −%2, `doc_layout` −%2, `visual_paint` +%0,7..0,9; ilk kare aynı; 289/289.
+Sonraki: 4 worker'la Unicode paylaşımı ve worker `Font`'u maddelerinin kazancı ~4× küçüldü (her biri ~5 MB) → düşük öncelik.
 
 ### 4.1 F5 — GPOS bağlama yeniden tasarımı (CPU)
 Dallar: `wave8-cov` (cov 6–10, GPOS; `ad12e006`) ilk karede shaping'i ~%10, `visual_prepare`'i %3–4 yavaşlattığı için BİRLEŞTİRİLMEDİ; `wave8-perf` (`Option_vt`→düz kayıt bind denemesi; yavaşlamayı çözmedi, ölçüldü) kaynak olarak duruyor. Ölçülmüş bulgular: yavaşlama cov 6 (GPOS single/cursive) ile başlar, cov 7 (pair/mark) ile artar; ayırma değil (2.296 bind ayırmasını kaldırmak değiştirmedi); büyüyen kayıtlar (coverage 5→7, classdef 6→9, PairInfo 22→32 kelime), sabit başlık ofsetinin çalışma zamanı `head` alanı olması, sorgu başına 2–3 sarmalayıcı + `image <= bufn_capacity`, dışa açık `_ref` sorguların inline edilememesi.

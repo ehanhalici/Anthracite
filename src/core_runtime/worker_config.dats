@@ -35,5 +35,7 @@ implement worker_config_read(pf | ) = let
   val jitter = ingress_env_switch(pf | "ANTHRACITE_THREAD_JITTER", false, "thread_jitter_off")
   val counters = ingress_env_switch(pf | "ANTHRACITE_WORKER_COUNTERS", false, "worker_counters_off")
   val wrap = ingress_env_switch(pf | "ANTHRACITE_PARALLEL_WRAP", true, "parallel_wrap_on")
-  val search = ingress_env_switch(pf | "ANTHRACITE_PARALLEL_SEARCH", true, "parallel_search_on")
+  (* Search is sequential unless asked (kural 10): one core searches a 67 MB, 169-note vault in
+     1.8 ms (11 workers: 4.7 ms; cold first run 6.7 ms vs 19.4 ms), far inside the interaction budget. *)
+  val search = ingress_env_switch(pf | "ANTHRACITE_PARALLEL_SEARCH", false, "parallel_search_off")
 in @{size_auto=size.automatic, size=size.count, jitter=jitter, counters=counters, wrap=wrap, search=search} end

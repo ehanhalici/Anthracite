@@ -10,6 +10,8 @@ staload "os/cstr.sats"
 staload "core_runtime/performance.sats"
 staload "foundation/instant.sats"
 staload "core_runtime/text_engine_startup.sats"
+staload "core_runtime/workers.sats"
+staload "support/test_os_airlock.sats"
 staload "core_platform/platform.sats"
 staload "core_render/render.sats"
 staload "core_render/gl.sats"
@@ -228,6 +230,9 @@ fun run(): void = let
 in if not(plat_ok(p)) then let val ()=plat_close(p) in exit(1) end else let
   val r=rend_open()
   val ()=rend_set_clock(r,bench_clock)
+  (* Optional arguments 5 and 6 (the parallelism audit, kural 10): worker count (< 0 automatic) and
+     parallel wrap 0/1. Without them the pool is configured as before (automatic, parallel). *)
+  val ()=if c_argc()>6 then workers_configure_flat(c_atoi(c_argv(5)),0,0,c_atoi(c_argv(6)),1) else ()
   val f=font_open()
   val ()=font_set_px(f,FONT_SIZE_PIXELS)
   val native=test_font_start(f)

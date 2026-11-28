@@ -5,7 +5,8 @@
    Lifetime: created once (text engine startup) and kept until the process
    exits; no thread is created or destroyed afterwards.
 
-   Placement: one worker per physical core (SMT siblings are not cores), each
+   Placement: one worker per physical core (SMT siblings are not cores), at most
+   AUTO_WORKERS_MAX (4, measured) when sized automatically, each
    pinned to its core's logical CPUs. Cores sharing the main thread's L3 come
    first, then the rest; the main thread's own core is left out. The pool is
    capped by the affinity mask and the cgroup CPU quota.
@@ -33,10 +34,10 @@
 (* The pool's configuration. The pool size, jitter and counters take effect only when
    the pool has not started yet (workers_ensure starts it once); wrap and search may be
    switched at any time from the main thread. Not configured: the pool size is
-   automatic, jitter and counters off, parallel wrap and search on. *)
+   automatic, jitter and counters off, parallel wrap on, parallel search off (sequential is faster, kural 10). *)
 macdef WORKER_POOL_LIMIT = 32
 typedef WorkerConfig = @{
-  size_auto= bool,                      (* true: one worker per free physical core *)
+  size_auto= bool,                      (* true: one worker per free physical core, at most 4 *)
   size= [n:nat | n <= 32] int(n),       (* the forced worker count when not size_auto; 0 disables the pool *)
   jitter= bool,                         (* random short delays before jobs (tests) *)
   counters= bool,                       (* per-worker hardware counters *)

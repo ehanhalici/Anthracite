@@ -19,6 +19,11 @@ ANTH_KERNEL_POOL_ROOTS()
 %}
 
 #define POOL_MAX 32
+(* The automatic pool size is one worker per free physical core, at most this many (kural 10,
+   measured 2026-11-28 on 11 cores, `:5.0`): a 346 KB note wraps in the background in 2.43 s with
+   4 workers vs 2.31 s with 11, with less total CPU (1.38 s vs 1.42 s) and a main-thread background
+   frame p95 of 19 ms vs 29 ms (fewer results to splice); 1 worker 3.01 s, sequential 3.63 s. *)
+#define AUTO_WORKERS_MAX 4
 #define RING_SLOTS 256
 #define RINGS 3
 #define RING_JOBS 0
@@ -494,7 +499,7 @@ fun pool_start(): void = let
   val quota = cgroup_cpus()
   val n: int = if quota > 0 andalso cores > quota - 1 then (if quota - 1 > 0 then quota - 1 else 0) else cores
   val forced = reg_int(REG_FORCED)
-  val wanted0: int = if forced > 0 then forced - 1 else n
+  val wanted0: int = if forced > 0 then forced - 1 else (if int_gt(n, AUTO_WORKERS_MAX) then AUTO_WORKERS_MAX else n)
   val wanted: int = if int_gt(wanted0, POOL_MAX) then POOL_MAX else wanted0
   val tick = k_clk_tck()
   val () = k_set_reg(REG_TICK_NS, if tick > 0L then 1000000000L / tick else 10000000L)
@@ -507,7 +512,7 @@ in if int_gt(1, wanted) then () else let
 
 (* The configuration from the shell. Registers in line 0 are written only while no worker
    exists (the pool is not started); the main thread's wrap/search switches any time. *)
-val worker_config_default = @{size_auto=true, size=0, jitter=false, counters=false, wrap=true, search=true}
+val worker_config_default = @{size_auto=true, size=0, jitter=false, counters=false, wrap=true, search=false}
 implement workers_configure(config) = let
   val () = if k_pool_state() = 0 then let
       val () = set_reg_int(REG_FORCED, if config.size_auto then 0 else config.size + 1)

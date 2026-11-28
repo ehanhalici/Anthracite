@@ -3,7 +3,9 @@
 1. **One pool, created once.** `src/core_runtime/kernel/workers.dats` starts at text
    engine startup and lives until exit. Never create or join threads per task.
    Workers sit one per physical core (SMT siblings are not cores), main thread's
-   L3 domain first; the main (event loop / GL) thread is never pinned.
+   L3 domain first, at most `AUTO_WORKERS_MAX` (4, measured: rule 10) when sized
+   automatically; the main (event loop / GL) thread is never pinned. Search runs
+   sequentially by default (one core is faster); `ANTHRACITE_PARALLEL_SEARCH=1` enables it.
 2. **Workers never touch shared mutable state.** A worker owns its `Font`,
    `FontTextSession`, shape-plan cache, compiled search pattern, file cache,
    arena heap and counter block (`ui_workspace/workers/worker_context.dats`).

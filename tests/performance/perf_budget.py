@@ -143,8 +143,9 @@ def main():
             sequential = dict(env, ANTHRACITE_PARALLEL_SEARCH="0")
             search_result = subprocess.run([search, str(fixture / "vault"), "not", "5"],
                                            capture_output=True, text=True, env=sequential, timeout=300, check=False)
+            parallel = dict(env, ANTHRACITE_PARALLEL_SEARCH="1")
             parallel_result = subprocess.run([search, str(fixture / "vault"), "not", "5"],
-                                             capture_output=True, text=True, env=env, timeout=300, check=False)
+                                             capture_output=True, text=True, env=parallel, timeout=300, check=False)
         finally:
             if xvfb is not None:
                 xvfb.terminate()
