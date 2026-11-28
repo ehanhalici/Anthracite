@@ -55,5 +55,5 @@ in if not(ot_span_in(m,s)) then None_vt()
   | OtRanges() => if 4 + 6*k <= s.length then Some_vt(@{image=m,span=s,head=4,encoding=OtRanges(),list=0,ranges=k,first=c.first,maximum=c.maximum}) else None_vt() end
 implement ot_classdef_vacant{m}(image) = @{image=image,span= @{offset=0,length=0},head=0,encoding=OtList(),list=0,ranges=0,first=0,maximum=0}
 implement ot_classdef_value_bound{n,m}(b,c,gid) = case+ c.encoding of
-  | OtList() => list_value(b,c.span,c.head,c.list,isub(gid,c.first))
-  | OtRanges() => range_value(b,c.span,c.head,c.ranges,gid,0,c.ranges)
+  | OtList() => if c.list > 0 then list_value(b,c.span,6,c.list,isub(gid,c.first)) else unlisted()
+  | OtRanges() => if c.ranges > 0 then range_value(b,c.span,4,c.ranges,gid,0,c.ranges) else unlisted()

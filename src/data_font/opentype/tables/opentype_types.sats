@@ -35,9 +35,10 @@ typedef OtCoverageInfoOf(t:int) = @{span=OtSpan,encoding=OtEncoding,count=int,to
 typedef OtCoverageInfo = [t:nat] OtCoverageInfoOf(t)
 (* A coverage bound to the first m bytes of an image: its span inside them and its rows (list: 2 bytes
    each, ranges: 6 bytes each, after the head bytes: 4 for a coverage table) inside its span. Only the count
-   of the stored encoding is nonzero; a query of it is a proven read with no run-time check. A coverage that
+   of the stored encoding is nonzero; a query of it is a proven read with no run-time check. A coverage
+   with rows has head 4 (a fact of the type), so the query probes with the constant offset. A coverage that
    is not there (a table the format omits) is the vacant one: empty span, head 0, no rows. *)
-typedef OtCoverageBoundOf(m:int,t:int) = [o,l,h,kl,kr:nat | o + l <= m; h + 2*kl <= l; h + 6*kr <= l]
+typedef OtCoverageBoundOf(m:int,t:int) = [o,l,h,kl,kr:nat | o + l <= m; h + 2*kl <= l; h + 6*kr <= l; (kl == 0 && kr == 0) || h == 4]
   @{span=OtSpanAt(o,l),head=int(h),encoding=OtEncoding,list=int(kl),ranges=int(kr),total=int(t)}
 typedef OtCoverageBound(m:int) = [t:nat] OtCoverageBoundOf(m,t)
 (* A coverage slot, unboxed: @{found=true,at=i} with i < t, or @{found=false,at=0}. Match with
@@ -45,7 +46,7 @@ typedef OtCoverageBound(m:int) = [t:nat] OtCoverageBoundOf(m,t)
 typedef OtSlotOf(t:int) = [f:bool][i:int | (f && i >= 0 && i < t) || (~f && i == 0)] @{found=bool(f),at=int(i)}
 (* A class definition bound to the first m bytes of an image (head: 6 bytes for a list, 4 for ranges): the
    same facts as a bound coverage, no run-time check on a query. The vacant one has no rows. *)
-typedef OtClassDefBoundOf(m:int) = [o,l,h,kl,kr:nat | o + l <= m; h + 2*kl <= l; h + 6*kr <= l]
+typedef OtClassDefBoundOf(m:int) = [o,l,h,kl,kr:nat | o + l <= m; h + 2*kl <= l; h + 6*kr <= l; kl == 0 || h == 6; kr == 0 || h == 4]
   @{image=int(m),span=OtSpanAt(o,l),head=int(h),encoding=OtEncoding,list=int(kl),ranges=int(kr),first=int,maximum=int}
 typedef OtClassInfo = @{span=OtSpan,encoding=OtEncoding,count=int,first=int,maximum=int}
 datavtype OtCoverageRead = {t:nat} CoverageAccepted of OtCoverageInfoOf(t) | CoverageRejected of OtError

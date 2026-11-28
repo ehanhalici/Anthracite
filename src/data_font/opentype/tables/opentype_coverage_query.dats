@@ -23,10 +23,12 @@ fun range_index {n,o,l,h,c:nat | o + l <= n; h + 6*c <= l}{lo,hi:nat | lo <= hi;
   (b: !BufN(n),s: OtSpanAt(o,l),head: int(h),count: int(c),gid: int,lo: int(lo),hi: int(hi)): int =
   if lo >= hi then ~1 else let
     val mid=ot_midpoint(lo,hi)
-    val row=ot_range_at_n(b,s,head,mid)
-  in if ilt(gid,row.first) then range_index(b,s,head,count,gid,lo,mid)
-    else if igt(gid,row.last) then range_index(b,s,head,count,gid,mid+1,hi)
-    else iadd(row.value,isub(gid,row.first)) end
+    (* The row's words are read here, not through a returned record: this is the hot probe. *)
+    val at=head+6*mid
+    val first=ot_u16n(b,s,at)
+  in if ilt(gid,first) then range_index(b,s,head,count,gid,lo,mid)
+    else if igt(gid,ot_u16n(b,s,at+2)) then range_index(b,s,head,count,gid,mid+1,hi)
+    else iadd(ot_u16n(b,s,at+4),isub(gid,first)) end
 
 (* The descriptor is bound to the image once: its span inside the bytes and its rows inside
    its span. A validated coverage of this image always binds; one that does not is logged
@@ -61,8 +63,8 @@ in if not(ot_span_in(m,s)) then None_vt()
   | OtRanges() => if 4 + 6*k <= s.length then Some_vt(@{span=s,head=4,encoding=OtRanges(),list=0,ranges=k,total=c.total}) else None_vt() end
 implement ot_coverage_vacant{m}() = @{span= @{offset=0,length=0},head=0,encoding=OtList(),list=0,ranges=0,total=0}
 implement ot_coverage_index_bound{n,m}(b,c,gid) = index_result(case+ c.encoding of
-  | OtList() => list_index(b,c.span,c.head,c.list,gid,0,c.list)
-  | OtRanges() => range_index(b,c.span,c.head,c.ranges,gid,0,c.ranges))
+  | OtList() => if c.list > 0 then list_index(b,c.span,4,c.list,gid,0,c.list) else ~1
+  | OtRanges() => if c.ranges > 0 then range_index(b,c.span,4,c.ranges,gid,0,c.ranges) else ~1)
 fun slot_of_bound {m,t:nat} (index: int,c: OtCoverageBoundOf(m,t)): OtSlotOf(t) = let val i=airlock_int(index) in
   if i >= 0 then (if i < c.total then @{found=true,at=i} else @{found=false,at=0}) else @{found=false,at=0} end
 implement ot_coverage_slot_bound{n,m}{t}(b,c,gid) = let val r=ot_coverage_index_bound{n,m}(b,c,gid) in
