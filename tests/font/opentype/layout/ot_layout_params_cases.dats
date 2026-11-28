@@ -187,7 +187,8 @@ staload "data_font/opentype/tables/ot_item_variation_types.sats"
 (* The tests hold plain buffers: each face indexes them for the call. *)
 fun ot_features_validate_t(b: !Buf,info: OtLayoutInfo): Option_vt(OtError) = let
   val () = buf_index_borrow(b)
-  val r = ot_features_validate(b,info)
+  var li: OtLayoutInfo = info
+  val r = ot_features_validate(b,li)
   val () = buf_unindex_borrow(b)
 in r end
 fun ot_feature_variations_parse_t(b: !Buf,span: OtSpan): OtFeatureVariationsRead = let

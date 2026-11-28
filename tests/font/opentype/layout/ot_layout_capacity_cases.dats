@@ -26,17 +26,20 @@ fun ot_language_work_t(b: !Buf,span: OtSpan,features: int,remaining: &int >> _) 
 in r end
 fun ot_features_work_t(b: !Buf,info: OtLayoutInfo,remaining: &int >> _) : Option_vt(OtError) = let
   val () = buf_index_borrow(b)
-  val r = ot_features_work(b,info,remaining)
+  var li: OtLayoutInfo = info
+  val r = ot_features_work(b,li,remaining)
   val () = buf_unindex_borrow(b)
 in r end
 fun ot_scripts_work_t(b: !Buf,info: OtLayoutInfo,remaining: &int >> _) : Option_vt(OtError) = let
   val () = buf_index_borrow(b)
-  val r = ot_scripts_work(b,info,remaining)
+  var li: OtLayoutInfo = info
+  val r = ot_scripts_work(b,li,remaining)
   val () = buf_unindex_borrow(b)
 in r end
 fun ot_lookups_work_t{kind:int}(b: !Buf,info: OtLayoutInfo,domain: OtLayoutDomain(kind),caps: OtGdefCapabilities,remaining: &int >> _) : Option_vt(OtError) = let
   val () = buf_index_borrow(b)
-  val r = ot_lookups_work(b,info,domain,caps,remaining)
+  var li: OtLayoutInfo = info
+  val r = ot_lookups_work(b,li,domain,caps,remaining)
   val () = buf_unindex_borrow(b)
 in r end
 fun capacity(e: OtErrorReason): Nat = case+ e of

@@ -38,7 +38,7 @@ fun feature_edges {n,c1,c2,c3,lk,m:nat | 4*lk <= c1; 4*lk <= c2; 4*m <= c3}
 
 (* Feature i < f holds from the invariant i + n = f. *)
 fun features {nb,c1,c2,c3,cs,lk,m,f,i,n:nat | 4*lk <= c1; 4*lk <= c2; 4*m <= c3; i+n == f; f <= cs} .<n>. (n: int(n),b: !BufN(nb),
-  info: OtLayoutInfo,selected: !BufN(cs),all: int(f),lookups: int(lk),cursors: !BufN(c1),seen: !BufN(c2),owners: !BufN(c3),
+  info: &OtLayoutInfo,selected: !BufN(cs),all: int(f),lookups: int(lk),cursors: !BufN(c1),seen: !BufN(c2),owners: !BufN(c3),
   capacity: int(m),i: int(i)): bool =
   if n = 0 then true else let
     val ok=if ieq(bufn_get(selected,i),0) then true

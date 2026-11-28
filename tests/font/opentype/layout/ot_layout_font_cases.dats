@@ -46,7 +46,8 @@ fun ot_language_default_t(b: !Buf,script: OtChild) : OtChild = let
 in r end
 fun ot_script_select_t(b: !Buf,info: OtLayoutInfo,tag: OtTag) : OtChild = let
   val () = buf_index_borrow(b)
-  val r = ot_script_select(b,info,tag)
+  var li: OtLayoutInfo = info
+  val r = ot_script_select(b,li,tag)
   val () = buf_unindex_borrow(b)
 in r end
 fun ot_stage_plan_t{kind:int}(b: !Buf,table: !OtLayoutTable(kind,0),language: OtChild,set: !OtFeatureSet) : OtPlanRead(kind) = let

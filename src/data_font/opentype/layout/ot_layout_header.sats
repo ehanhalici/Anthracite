@@ -11,4 +11,4 @@ fun ot_layout_info_of{n:nat}(info: OtLayoutInfoOf(n)): OtLayoutInfo
 (* A stored descriptor bound to the image of n bytes: every span inside it, every header inside
    its span and every count a uint16 (one comparison each). None when one is not: the caller
    rejects the table with OtBounds, visibly. *)
-fun ot_layout_info_bind{n:nat}(b: !BufN(n),info: OtLayoutInfo): Option_vt(OtLayoutInfoOf(n))
+fun ot_layout_info_bind{n:nat}(b: !BufN(n),info: &OtLayoutInfo): Option_vt(OtLayoutInfoOf(n))

@@ -30,7 +30,7 @@ fun required{nb:nat}(b: !BufN(nb),l: OtChild): OtIndex = case+ l.kind of
   | ChildPresent() => let val info=ot_language_info_in(b,l.span) in info.required end
   | ChildMissing() => @{found=false,index=0} | ChildInvalid() => @{found=false,index=0}
 implement ot_shape_context(b,t,domain,r,masks) = let
-  val info=ot_layout_info(t) val script=ot_script_select(b,info,r.script)
+  var info: OtLayoutInfo=ot_layout_info(t) val script=ot_script_select(b,info,r.script)
   val language=language(b,script,r.language)
   val required=required(b,language)
   val stage=if required.found then required_stage(ot_shape_stage_count(domain,r.profile),domain,r,

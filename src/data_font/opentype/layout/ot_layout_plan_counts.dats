@@ -36,7 +36,7 @@ fun feature_edges {n,c1,c2,lk:nat | 4*lk <= c1; 4*lk <= c2}
     else edges(cnt,b,fs,cnt,lookups,counts,seen,feature,0,total) end end
 
 (* Feature i < f holds from the invariant i + n = f. *)
-fun features {nb,c1,c2,cs,lk,f,i,n:nat | 4*lk <= c1; 4*lk <= c2; i+n == f; f <= cs} .<n>. (n: int(n),b: !BufN(nb),info: OtLayoutInfo,
+fun features {nb,c1,c2,cs,lk,f,i,n:nat | 4*lk <= c1; 4*lk <= c2; i+n == f; f <= cs} .<n>. (n: int(n),b: !BufN(nb),info: &OtLayoutInfo,
   selected: !BufN(cs),all: int(f),lookups: int(lk),counts: !BufN(c1),seen: !BufN(c2),i: int(i),total: int): int =
   if n = 0 then total else let
     val next=if ieq(bufn_get(selected,i),0) then total

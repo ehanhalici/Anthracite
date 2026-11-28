@@ -80,7 +80,7 @@ in if not(ot_span_in(m,s)) then None_vt()
 fun child_bind{n:nat}{m:nat | m <= n}(m: int(m),c: OtChild): Option_vt(OtChildOf(n)) = let
   val s=ot_span_lift(c.span)
 in if ot_span_in(m,s) then Some_vt(@{kind=c.kind,span=s}) else None_vt() end
-fun info_bind{n:nat}{m:nat | m <= n}(m: int(m),info: OtLayoutInfo): Option_vt(OtLayoutInfoOf(n)) = let
+fun info_bind{n:nat}{m:nat | m <= n}(m: int(m),info: &OtLayoutInfo): Option_vt(OtLayoutInfoOf(n)) = let
   val s=ot_span_lift(info.span) val ls=ot_span_lift(info.lookups) val lc=airlock_int(info.lookupCount)
 in if not(ot_span_in(m,s)) then None_vt() else if not(ot_span_in(m,ls)) then None_vt()
   else if lc < 0 then None_vt() else if lc > 65535 then None_vt()

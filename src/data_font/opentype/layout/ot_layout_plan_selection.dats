@@ -17,7 +17,7 @@ staload "data_font/opentype/layout/ot_layout_plan_work.sats"
    a proven read and a uint16. It is checked against the feature count (ot_language_validate
    did too); a violation answers false so the selection is rejected. *)
 fun select {nb,o,l,cnt,i,r,f,c:nat | o + l <= nb; 6 + 2*cnt <= l; i + r == cnt; f <= c} .<r>.
-  (r: int(r),b: !BufN(nb),info: OtLayoutInfo,ls: OtSpanAt(o,l),cnt: int(cnt),
+  (r: int(r),b: !BufN(nb),info: &OtLayoutInfo,ls: OtSpanAt(o,l),cnt: int(cnt),
   set: !OtFeatureSet,flags: !BufN(c),features: int(f),i: int(i)): bool =
   if r = 0 then true else let
     val raw=ot_u16n(b,ls,6+2*i)
@@ -31,7 +31,7 @@ fun select {nb,o,l,cnt,i,r,f,c:nat | o + l <= nb; 6 + 2*cnt <= l; i + r == cnt; 
 fun flag_store {f:nat}(f: int(f)): [c:nat | f <= c] BufN(c) =
   if f = 0 then bufn_make(1) else bufn_make(f)
 
-fun language_flags {nb,f,c:nat | f <= c} (b: !BufN(nb),info: OtLayoutInfo,l: OtLanguageInfo,
+fun language_flags {nb,f,c:nat | f <= c} (b: !BufN(nb),info: &OtLayoutInfo,l: OtLanguageInfo,
   set: !OtFeatureSet,flags: !BufN(c),f: int(f)): bool = let val ls=ot_span_lift(l.span) in
   if not(ot_span_in(bufn_len(b),ls)) then false
   else if ls.length < 6 then false else let
@@ -39,13 +39,13 @@ fun language_flags {nb,f,c:nat | f <= c} (b: !BufN(nb),info: OtLayoutInfo,l: OtL
   in if 6 + 2*cnt > ls.length then false
     else select(cnt,b,info,ls,cnt,set,flags,f,0) end end
 
-fun selected_flags{nb,f:nat}(b: !BufN(nb),info: OtLayoutInfo,language: OtChild,set: !OtFeatureSet,f: int(f)): OtFeatureSelectionRead = let
+fun selected_flags{nb,f:nat}(b: !BufN(nb),info: &OtLayoutInfo,language: OtChild,set: !OtFeatureSet,f: int(f)): OtFeatureSelectionRead = let
   val [c:int] flags=flag_store(f)
   val ok: bool=case+ language.kind of
     | ChildMissing() => true | ChildInvalid() => true
     | ChildPresent() => language_flags(b,info,ot_language_info_in(b,language.span),set,flags,f)
 in if ok then SelectionAccepted(OtFeatureSelection(flags,f)) else let val ()=bufn_free(flags) in SelectionRejected() end end
-fun requested_bound {nb:nat}(b: !BufN(nb),info: OtLayoutInfo,language: OtChild,set: !OtFeatureSet): OtFeatureSelectionRead = let
+fun requested_bound {nb:nat}(b: !BufN(nb),info: &OtLayoutInfo,language: OtChild,set: !OtFeatureSet): OtFeatureSelectionRead = let
   val f=airlock_int(info.features.count) in
   if f >= 0 then selected_flags(b,info,language,set,f)
   else let val ()=println! ("event=ot_plan_selection status=rejected reason=negative_feature_table_count") in SelectionRejected() end end
@@ -57,7 +57,7 @@ fun require {nb,f,c:nat | f <= c}(b: !BufN(nb),language: OtChild,flags: !BufN(c)
     if l.required.found then let val index=airlock_int(l.required.index) in
       if index >= 0 then (if index < f then let val ()=bufn_set(flags,index,1) in true end else false) else false end
     else true end
-fun selection_bound {nb:nat}(b: !BufN(nb),info: OtLayoutInfo,language: OtChild,set: !OtFeatureSet): OtFeatureSelectionRead =
+fun selection_bound {nb:nat}(b: !BufN(nb),info: &OtLayoutInfo,language: OtChild,set: !OtFeatureSet): OtFeatureSelectionRead =
   case+ requested_bound(b,info,language,set) of
   | ~SelectionRejected() => SelectionRejected()
   | ~SelectionAccepted(selected) => let
@@ -68,7 +68,7 @@ implement ot_plan_selection(b,info,language,set) = selection_bound(b,info,langua
 implement ot_plan_selection_dispose(selected) = let val+ ~OtFeatureSelection(flags,f)=selected in bufn_free(flags) end
 
 (* Feature i < f holds from the invariant i + n = f. ~1: over the work budget. *)
-fun cost {nb,n,f,i,c:nat | i+n == f; f <= c} .<n>. (n: int(n),b: !BufN(nb),info: OtLayoutInfo,flags: !BufN(c),all: int(f),i: int(i),total: int): int =
+fun cost {nb,n,f,i,c:nat | i+n == f; f <= c} .<n>. (n: int(n),b: !BufN(nb),info: &OtLayoutInfo,flags: !BufN(c),all: int(f),i: int(i),total: int): int =
   if n = 0 then total else let
     val extra=if ieq(bufn_get(flags,i),0) then 0 else let val f=ot_feature_at_in(b,info,i) in iadd(f.count,1) end
   in if igt(extra,isub(OT_WORK_BUDGET,total)) then ~1
