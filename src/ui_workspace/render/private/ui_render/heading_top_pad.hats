@@ -84,10 +84,13 @@ in
 end
 
 fun draw_missing_embed(f: !Font, r: !Rend, x: int, y: int): void = let
-  val () = rend_rect(r, x, y, 160, 24, col_side())
-  val () = ui_draw_border(r, x, y, 160, 24, 1, col_line())
+  val label = "[Icerik bulunamadi]"
+  val tw = font_width(f, r, c_str_ptr(label), c_strlen(label))
+  val w = iadd(tw, 16)
+  val () = rend_rect(r, x, y, w, 24, col_side())
+  val () = ui_draw_border(r, x, y, w, 24, 1, col_line())
 in
-  draw_s(f, r, iadd(x, 8), iadd(y, 4), "[Icerik bulunamadi]", col_muted())
+  draw_s(f, r, iadd(x, 8), iadd(y, 4), label, col_muted())
 end
 
 extern fun first_vis_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1),scroll: int): int
