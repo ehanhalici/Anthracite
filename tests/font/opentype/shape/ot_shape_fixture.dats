@@ -30,7 +30,7 @@ implement shape_test_schedule(b,m,required) = case+ ot_layout_parse(b,ot_fixture
 fun stamp{n:nat}(storage: !GlyphStorage(n),node: int,mask: uint): void =
   case+ glyph_storage_node(storage,node) of
   | @{found=false,at=_} => anth_die_void()
-  | @{found=true,at=at} => glyph_storage_set_core(storage,at,glyph_run_new_mask(glyph_storage_core(storage,at),mask))
+  | @{found=true,at=at} => let var c: GlyphCore=glyph_storage_core(storage,at) in glyph_storage_set_core(storage,at,glyph_run_new_mask(c,mask)) end
 implement shape_test_run(errors) = let
   val r=ligation_test_run("0005 0005 0005",errors) val+ GlyphRun(phase,meta,storage)=r
   val ()=stamp(storage,0,8u) and ()=stamp(storage,1,1u) and ()=stamp(storage,2,2u)

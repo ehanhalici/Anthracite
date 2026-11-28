@@ -20,12 +20,12 @@ fun rest{n,c,k,i,l:nat | 4*k <= c; i + l <= k}{gm:nat} .<l>. (left: int(l),m: !G
   if left = 0 then ScanMarks() else
   case+ glyph_storage_node(s,bufn_get32(nodes,i)) of
   | @{found=false,at=_} => ScanAbsent()
-  | @{found=true,at=at} => let val core=glyph_storage_core(s,at) val property=glyph_metadata_core_property_of(m,core)
+  | @{found=true,at=at} => let var core: GlyphCore=glyph_storage_core(s,at) val property=glyph_metadata_core_property_of(m,core)
     in if mark(property.property.kind) then rest(left-1,m,s,nodes,count,i+1) else ScanOther() end
 fun first_kind{n,c:nat}{k:pos | 4*k <= c}{gm:nat}(m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),nodes: !BufN(c),count: int(k)): GlyphLigatureKind =
   case+ glyph_storage_node(s,bufn_get32(nodes,0)) of
   | @{found=false,at=_} => LigatureUnread()
-  | @{found=true,at=at} => let val core=glyph_storage_core(s,at) val property=glyph_metadata_core_property_of(m,core)
+  | @{found=true,at=at} => let var core: GlyphCore=glyph_storage_core(s,at) val property=glyph_metadata_core_property_of(m,core)
   in case+ property.property.kind of | GlyphMark() => LigatureMarks() | GlyphBase() => LigatureBaseMarks()
     | GlyphLigature() => LigatureCompound() | GlyphComponent() => LigatureCompound() | GlyphUnclassified() => LigatureCompound() end
 implement glyph_ligature_kind(m,s,nodes,count) = case+ rest(count-1,m,s,nodes,count,1) of

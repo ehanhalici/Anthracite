@@ -2,7 +2,7 @@
 fun reverse_invariant(): GlyphReverseCount = @{status=GlyphPassReference(),visited=0,matches=0}
 fun apply{n:nat}(s: !GlyphStorage(n),node: GlyphNode(n),r: GlyphReverseMatch): int =
   if not(r.matched) then 0 else let
-    val core=glyph_storage_core(s,node)
+    var core: GlyphCore=glyph_storage_core(s,node)
     val ()=glyph_storage_set_core(s,node,glyph_run_new_glyph(core,r.glyph))
   in 1 end
 fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (left: int(f),b: !BufN(nb),t: !OtReverseLookup,m: !GlyphMetadataOf(gm),

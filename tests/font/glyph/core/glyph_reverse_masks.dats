@@ -12,7 +12,7 @@ fun glyph_pass_reverse_t(b: !Buf,t: !OtReverseLookup,m: !GlyphMetadata,run: Glyp
   val () = buf_unindex_borrow(b)
 in r end
 fun cleared{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
-  val core=glyph_storage_core(s,at)
+  var core: GlyphCore=glyph_storage_core(s,at)
 in glyph_storage_set_core(s,at,glyph_run_new_mask(core,0u)) end
 (* A node outside the run is a broken fixture: fail loudly. *)
 fun mask(run: !GlyphRun(1),node: int): void = let

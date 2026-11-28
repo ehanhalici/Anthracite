@@ -2,7 +2,7 @@
 fun changed{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n),result: GsubSingleResult): GlyphSubstitutionStep = let
   val links=glyph_storage_links(s,at)
 in if not(result.matched) then glyph_substitution_unchanged(links.next) else let
-    val core=glyph_storage_core(s,at)
+    var core: GlyphCore=glyph_storage_core(s,at)
     val ()=glyph_storage_set_core(s,at,glyph_run_new_glyph(core,result.glyph))
   in glyph_substitution_done(GlyphPassApplied(),links.next,true,@{node= ~1,first=0,added=0}) end end
 fun replace(run: !GlyphRun(1),node: int,result: GsubSingleResult): GlyphSubstitutionStep = let

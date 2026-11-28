@@ -8,5 +8,6 @@ staload "data_font/glyph/core/glyph_arabic_work.sats"
 staload "data_font/glyph/core/glyph_arabic.sats"
 implement glyph_arabic_prepare(map,plan,context,run) = let
   val+ ~GlyphRun(phase,meta,s)=run
-  val ()=glyph_arabic_walk(map,plan,context,s,meta)
+  var m: GlyphRunMeta=meta
+  val ()=glyph_arabic_walk(map,plan,context,s,m)
 in GlyphRun(RunSubstitution(),meta,s) end

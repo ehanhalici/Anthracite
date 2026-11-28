@@ -20,7 +20,8 @@ fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i+k <= n; i+k <= c} .<k>. (lef
     val current=if step.boundary then start else cluster
     val seed: GlyphSeed= @{glyph=sfnt_map_n(b,info,cp),scalar=cp,sourceStart=start,
       sourceEnd=scalar_end_at(text,index),cluster=current,mask=mask}
-    val ()=glyph_run_initial(s,index,glyph_run_seed_core(seed),index-1,following{n,k,i}(left,index))
+    var sc: GlyphCore=glyph_run_seed_core(seed)
+    val ()=glyph_run_initial(s,index,sc,index-1,following{n,k,i}(left,index))
   in fill(left-1,b,info,db,text,s,mask,step.state,current,index+1) end
 implement glyph_nominal_fill(face,db,text,s,mask,count) = let val+ SfntFace(b,info)=face
   val () = buf_index_borrow(b)

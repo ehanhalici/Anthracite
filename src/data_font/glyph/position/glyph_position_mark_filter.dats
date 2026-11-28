@@ -14,7 +14,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
-implement glyph_position_is_mark(m,core) = let val v=glyph_metadata_core_property_of(m,core) in
+implement glyph_position_is_mark(m,core) = let var c: GlyphCore=core val v=glyph_metadata_core_property_of(m,c) in
   v.found andalso (case+ v.property.kind of | GlyphMark() => true | GlyphBase() => false
     | GlyphLigature() => false | GlyphComponent() => false | GlyphUnclassified() => false) end
 implement glyph_position_mark_flags(f) = @{rtl=f.rtl,ignoreBase=false,ignoreLigature=false,

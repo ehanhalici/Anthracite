@@ -1,9 +1,9 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
 #include "support/test_errors.hats"
 fun glyph_metadata_allows_core_t_bound{nb:nat}(b: !BufN(nb),metadata: !GlyphMetadata,flags: OtLookupFlags,set: int,core: GlyphCore): bool = let
-  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
-in if glyph_metadata_image(inner_) = len_ then glyph_metadata_allows_core(b,inner_,flags,set,core)
-  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_metadata_allows_core(b,h_,flags,set,core) val () = glyph_metadata_dispose_of(h_) in r_ end end
+  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata var core_: GlyphCore = core
+in if glyph_metadata_image(inner_) = len_ then glyph_metadata_allows_core(b,inner_,flags,set,core_)
+  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_metadata_allows_core(b,h_,flags,set,core_) val () = glyph_metadata_dispose_of(h_) in r_ end end
 fun glyph_metadata_allows_core_t(b: !Buf,metadata: !GlyphMetadata,flags: OtLookupFlags,set: int,core: GlyphCore): bool = let
   val () = buf_index_borrow(b)
   val r = glyph_metadata_allows_core_t_bound(b,metadata,flags,set,core)
@@ -13,7 +13,7 @@ fun kind_code_of(k: GdefGlyphKind): int = case+ k of | GlyphBase() => 1 | GlyphM
   | GlyphLigature() => 3 | GlyphUnclassified() => 0 | GlyphComponent() => 4
 fun expected_of(index: int): int = if ieq(index,1) orelse ieq(index,7) then 2 else 1
 fun rows{n:nat} .<n>. (left: int(n),b: !Buf,m: !GlyphMetadata,r: !GlyphRun(0),index: int,errors: Nat): Nat =
-  if left = 0 then errors else let val row=glyph_run_query(r,index) val p=glyph_metadata_core_property(m,row.core)
+  if left = 0 then errors else let val row=glyph_run_query(r,index) var rc: GlyphCore=row.core val p=glyph_metadata_core_property(m,rc)
     val expected=expected_of(index) val control=ige(index,4) andalso ile(index,6)
     val flags= @{rtl=false,ignoreBase=false,ignoreLigature=false,ignoreMarks=true,useMarkSet=false,attachment=0}
     val allowed=glyph_metadata_allows_core_t(b,m,flags,0,row.core)
@@ -30,7 +30,7 @@ fun priority(category: !PropertyMap(6),ignored: !PropertyMap(8)): Nat = let
 in (errors+test_miss(ok)) end
 implement unicode_glyph_test_properties(category,ignored) = let val b=buf_make(1) val m=unicode_glyph_test_metadata(b)
   var errors: Nat=0 val r=unicode_glyph_test_run(category,ignored,errors)
-  val errors=(errors+(rows(8,b,m,r,0,0))) val ready=glyph_metadata_run_ready(m,glyph_run_meta(r))
+  val errors=(errors+(rows(8,b,m,r,0,0))) var rm: GlyphRunMeta=glyph_run_meta(r) val ready=glyph_metadata_run_ready(m,rm)
   val classes=glyph_metadata_has_classes(m)
   val ()=glyph_run_dispose(r) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in (errors+((priority(category,ignored)+test_miss(ready andalso classes)))) end

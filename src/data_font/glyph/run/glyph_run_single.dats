@@ -12,7 +12,7 @@ implement glyph_run_single(run,node,glyph) = let val+ @GlyphRun(phase,meta,s)=ru
   case+ glyph_run_live(s,meta,node) of
   | @{found=false,at=_} => let prval ()=fold@(run) in GlyphRunEdited(run,GlyphNode(),~1) end
   | @{found=true,at=at} => if not(glyph_run_glyph(meta,glyph)) then let prval ()=fold@(run) in GlyphRunEdited(run,GlyphDomain(),~1) end else let
-    val old=glyph_storage_core(s,at)
+    var old: GlyphCore=glyph_storage_core(s,at)
     val ()=glyph_storage_set_core(s,at,glyph_run_new_glyph(old,glyph))
     prval ()=fold@(run)
   in GlyphRunEdited(run,GlyphUpdated(),at) end end

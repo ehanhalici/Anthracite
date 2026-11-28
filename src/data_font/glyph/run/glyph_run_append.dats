@@ -9,7 +9,8 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 fun attach {n:nat}(phase: GlyphRunPhase(0),meta: GlyphRunMeta,s: GlyphStorage(n),node: GlyphNode(n),tail: GlyphLink(n),seed: GlyphSeed): GlyphRunEdit(0) = let
-  val ()=glyph_run_initial(s,node,glyph_run_seed_core(seed),tail,~1)
+  var sc: GlyphCore=glyph_run_seed_core(seed)
+  val ()=glyph_run_initial(s,node,sc,tail,~1)
   val ()=glyph_run_next(s,tail,node)
   val next: GlyphRunMeta= @{used=meta.used+1,live=meta.live+1,head=if ieq(meta.head,~1) then node else meta.head,
     tail=node,font=meta.font,glyphs=meta.glyphs,sourceLength=meta.sourceLength,nextLigature=meta.nextLigature,properties=GlyphSourceRaw()}
@@ -22,7 +23,7 @@ fun linked {n:nat}(phase: GlyphRunPhase(0),meta: GlyphRunMeta,s: GlyphStorage(n)
 fun room {n:nat}(phase: GlyphRunPhase(0),meta: GlyphRunMeta,s: GlyphStorage(n),seed: GlyphSeed): GlyphRunEdit(0) = let
   val used=meta.used val count=glyph_storage_count(s)
 in if used < count then linked(phase,meta,s,used,seed) else GlyphRunEdited(GlyphRun(phase,meta,s),GlyphCapacity(),~1) end
-implement glyph_run_append(run,seed) = let val+ ~GlyphRun(phase,meta,s)=run in
-  if not(glyph_run_glyph(meta,seed.glyph)) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphDomain(),~1)
-  else if not(glyph_run_seed(meta,seed)) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphSource(),~1)
+implement glyph_run_append(run,seed) = let val+ ~GlyphRun(phase,meta,s)=run var mm: GlyphRunMeta=meta in
+  if not(glyph_run_glyph(mm,seed.glyph)) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphDomain(),~1)
+  else if not(glyph_run_seed(mm,seed)) then GlyphRunEdited(GlyphRun(phase,meta,s),GlyphSource(),~1)
   else room(phase,meta,s,seed) end

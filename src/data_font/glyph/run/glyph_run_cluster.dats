@@ -16,7 +16,8 @@ fun minimum{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),node: GlyphLink(n),
   in if ieq(node,last) then @(true,next) else minimum(left-1,s,links.next,last,next) end
 fun assign{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),node: GlyphLink(n),last: int,value: int): bool =
   if left = 0 then false else if node < 0 then false else let
-    val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
+    var core: GlyphCore=glyph_storage_core(s,node)
+    val links=glyph_storage_links(s,node)
     val ()=glyph_storage_set_core(s,node,glyph_run_new_cluster(core,value))
   in if ieq(node,last) then true else assign(left-1,s,links.next,last,value) end
 fun merge{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,first: GlyphNode(n),last: int): bool = let

@@ -4,4 +4,4 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 fun glyph_arabic_form{n:nat}(storage: !GlyphStorage(n),node: GlyphNode(n),form: ArabicForm,plan: !ArabicMaskPlan): void
 fun glyph_arabic_promote{n:nat}(storage: !GlyphStorage(n),node: GlyphLink(n),form: ArabicForm,plan: !ArabicMaskPlan): void
 fun glyph_arabic_walk{n:nat}(map: !PropertyMap(3),plan: !ArabicMaskPlan,context: ArabicContext,
-  storage: !GlyphStorage(n),meta: GlyphRunMeta): void
+  storage: !GlyphStorage(n),meta: &GlyphRunMeta): void

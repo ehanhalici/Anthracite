@@ -15,7 +15,7 @@ staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 fun single{n:nat}(s: !GlyphStorage(n),meta: &GlyphRunMeta,node: int,glyph: int): GlyphLigatureMerge =
   case+ glyph_storage_node(s,node) of
   | @{found=false,at=_} => @{status=GlyphPassReference(),meta=meta}
-  | @{found=true,at=at} => let val old=glyph_storage_core(s,at)
+  | @{found=true,at=at} => let var old: GlyphCore=glyph_storage_core(s,at)
     val ()=glyph_storage_set_core(s,at,glyph_run_new_glyph(old,glyph))
   in @{status=GlyphPassApplied(),meta=meta} end
 fun merged{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(s: !GlyphStorage(n),meta: &GlyphRunMeta,nodes: !BufN(c),weights: !BufN(d),

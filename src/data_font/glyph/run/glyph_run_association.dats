@@ -9,15 +9,15 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 fun missing(): GlyphAssociationView = @{found=false,owner= ~1,component=0,components=0}
-fun found(core: GlyphCore,node: GlyphLinkId,component: int): GlyphAssociationView =
+fun found(core: &GlyphCore,node: GlyphLinkId,component: int): GlyphAssociationView =
   if ige(component,core.components) then missing() else @{found=true,owner=node,component=component,components=core.components}
-fun owner {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun owner {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   node: int,component: int): GlyphAssociationView =
   if remaining = 0 then missing()
   else if ilt(node,0) orelse ige(node,meta.used) then missing() else
   case+ glyph_storage_node(s,node) of
   | @{found=false,at=_} => missing()
-  | @{found=true,at=at} => let val core=glyph_storage_core(s,at) in
+  | @{found=true,at=at} => let var core: GlyphCore=glyph_storage_core(s,at) in
   case+ core.association of | Unassociated() => missing() | LigatureMark() => missing()
     | LigatureForward() => if igt(core.component,isub(GLYPH_COMPONENT_LIMIT,component)) then missing()
       else owner(remaining-1,s,meta,core.ligature,iadd(component,core.component))
@@ -25,8 +25,8 @@ fun owner {n,r:nat} .<r>. (remaining: int(r),s: !GlyphStorage(n),meta: GlyphRunM
       | @{found=false,at=_} => missing() | @{found=true,at=live} => found(core,at,component)) end
 implement glyph_run_association(s,meta,node) = case+ glyph_run_live(s,meta,node) of
   | @{found=false,at=_} => missing()
-  | @{found=true,at=at} => let val core=glyph_storage_core(s,at) in
+  | @{found=true,at=at} => let var core: GlyphCore=glyph_storage_core(s,at) in
     case+ core.association of | Unassociated() => missing() | LigatureOwner() => missing()
     | LigatureForward() => missing() | LigatureMark() =>
       let val fuel: Nat=meta.used+1 in owner(fuel,s,meta,core.ligature,core.component) end end
-implement glyph_run_mark_association(run,node) = let val+ GlyphRun(phase,meta,s)=run in glyph_run_association(s,meta,node) end
+implement glyph_run_mark_association(run,node) = let val+ GlyphRun(phase,meta,s)=run var mm: GlyphRunMeta=meta in glyph_run_association(s,mm,node) end

@@ -67,7 +67,7 @@ fun weights{n,c,d,k,i,l:nat | 4*k <= c; 4*k <= d; i + l <= k} .<l>. (left: int(l
   | @{found=true,at=node} => let val core=glyph_storage_core(s,node)
     val ()=bufn_set32(values,i,component_weight(core))
   in weights(left-1,s,nodes,values,count,i+1) end
-fun settled{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(ready: bool,s: !GlyphStorage(n),meta: GlyphRunMeta,nodes: !BufN(c),values: !BufN(d),
+fun settled{n,c,d:nat}{k:pos | 4*k <= c; 4*k <= d}(ready: bool,s: !GlyphStorage(n),meta: &GlyphRunMeta,nodes: !BufN(c),values: !BufN(d),
   count: int(k),glyph: int): GlyphMetaOutcome =
   if ready then glyph_run_merge_counted(s,meta,nodes,values,count,glyph,MergeLigature()) else MetaRejected()
 implement glyph_run_merge(s,meta,nodes,count,glyph) = let

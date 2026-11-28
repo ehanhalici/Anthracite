@@ -16,9 +16,9 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 staload "data_font/glyph/pass/glyph_pass_sequence_work.sats"
 staload "data_font/glyph/core/glyph_expansion_types.sats"
 staload "data_font/glyph/core/glyph_expansion_work.sats"
-fun association(core: GlyphCore): bool = case+ core.association of
+fun association(core: &GlyphCore): bool = case+ core.association of
   | Unassociated() => true | LigatureOwner() => false | LigatureMark() => false | LigatureForward() => false
-fun check(meta: GlyphRunMeta,core: GlyphCore,v: GsubSequenceView,added: int): GlyphPassStatus =
+fun check(meta: &GlyphRunMeta,core: &GlyphCore,v: GsubSequenceView,added: int): GlyphPassStatus =
   if not(v.matched) then GlyphPassApplied()
   else if igt(v.count,1) andalso not(association(core)) then GlyphPassReference()
   else if not(glyph_storage_capacity(iadd(meta.used,iadd(added,isub(v.count,1))))) then GlyphPassCapacity()
@@ -31,7 +31,7 @@ fun rejected{n,i:nat}(plan: GlyphExpansionPlan(n,i),status: GlyphPassStatus): Gl
   val ()=glyph_expansion_dispose(plan)
 in ExpansionRejected(status) end
 fun read{nb:nat}{n,i,c:nat | i <= c}{gm:nat | gm <= nb} .<c-i>. (b: !BufN(nb),t: !OtSequenceLookup(2),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
-  meta: GlyphRunMeta,h: OtLookupInfo(1),selection: GlyphSelection,plan: GlyphExpansionPlan(c,i),node: GlyphLink(n)): GlyphExpansionRead = let
+  meta: &GlyphRunMeta,h: OtLookupInfo(1),selection: GlyphSelection,plan: GlyphExpansionPlan(c,i),node: GlyphLink(n)): GlyphExpansionRead = let
   val+ GlyphExpansionPlan(rows,count,filled,added,matches)=plan
 in if filled = count then (if node < 0 then ExpansionAccepted(plan)
   else rejected(plan,GlyphPassReference()))
@@ -46,7 +46,8 @@ in if filled = count then (if node < 0 then ExpansionAccepted(plan)
     | GlyphPassDomain() => rejected(plan,GlyphPassDomain())
     | GlyphPassReference() => rejected(plan,GlyphPassReference())
     | GlyphPassCapacity() => rejected(plan,GlyphPassCapacity()) end end
-implement glyph_expansion_read(b,t,m,s,meta,selection) = let
+implement glyph_expansion_read(b,t,m,s,meta0,selection) = let
+  var meta: GlyphRunMeta=meta0
   val live=meta.live
 in let
   val plan=glyph_expansion_make(live) and h=ot_sequence_lookup_header(t)

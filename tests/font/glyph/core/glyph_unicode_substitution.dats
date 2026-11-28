@@ -34,10 +34,12 @@ fun ligature(category: !PropertyMap(6),ignored: !PropertyMap(8)): Nat = let
   val b=buf_make(1) val m=unicode_glyph_test_metadata(b) var errors: Nat=0
   val source=glyph_run_substitute(unicode_glyph_test_run(category,ignored,errors)) val nodes=run_test_nodes(0,2)
   val r=run_test_take(glyph_run_ligate(source,nodes,2,5),run_test_updated,errors) val row=glyph_run_query(r,0)
-  val p=glyph_metadata_core_property(m,row.core)
+  var rc: GlyphCore=row.core
+  val p=glyph_metadata_core_property(m,rc)
   val kind=case+ p.property.kind of | GlyphLigature() => true | GlyphUnclassified() => false
     | GlyphBase() => false | GlyphMark() => false | GlyphComponent() => false
-  val ok=kind andalso not(row.core.ignorable) andalso glyph_metadata_run_ready(m,glyph_run_meta(r))
+  var rm: GlyphRunMeta=glyph_run_meta(r)
+  val ok=kind andalso not(row.core.ignorable) andalso glyph_metadata_run_ready(m,rm)
   val ()=glyph_run_dispose(r) and ()=bufn_free(nodes) and ()=glyph_metadata_dispose(m) and ()=buf_free(b)
 in (errors+test_miss(ok)) end
 fun kind_code(kind: GdefGlyphKind): int = case+ kind of | GlyphUnclassified() => 0 | GlyphBase() => 1

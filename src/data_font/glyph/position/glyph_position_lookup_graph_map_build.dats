@@ -19,7 +19,8 @@ in if current >= wd then false else let
 fun marked{nb:nat}{n,w,o,c,i:nat | o + w <= c; i < n}{la,lb:addr}{gm:nat | gm <= nb}(b: !BufN(nb),md: !GlyphMetadataOf(gm),s: !GlyphStorage(n),h: OtLookupInfo(2),
   nodes: !arrayptr(GlyphLinkId,la,c),ranks: !arrayptr(GraphRank(w),lb,c),o: int(o),wd: int(w),at: int(i),rank: &GraphCount(w) >> _): bool =
   if at >= wd then false else let
-    val keep=glyph_metadata_allows_core(b,md,h.flags,h.markSet,glyph_storage_core(s,at))
+    var core: GlyphCore=glyph_storage_core(s,at)
+    val keep=glyph_metadata_allows_core(b,md,h.flags,h.markSet,core)
   in if keep then ranking(nodes,ranks,o,wd,at,rank) else let val ()=arrayptr_set_at<GraphRank(w)>(ranks,g1int2uint_int_size(o+at),~1) in true end end
 fun walk{nb:nat}{n,k,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),md: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,h: OtLookupInfo(2),
   nodes: !arrayptr(GlyphLinkId,la,c),ranks: !arrayptr(GraphRank(w),lb,c),o: int(o),wd: int(w),node: GlyphLink(n),rank: &GraphCount(w) >> _): GlyphPositionStatus =

@@ -54,7 +54,7 @@ fun append{n:nat} .<n>. (left: int(n),r: GlyphRun(0),b: !Buf,i: int,errors: &Nat
     val r=run_test_take(glyph_run_append(r,seed),run_test_updated,errors)
   in append(left-1,r,b,iadd(i,1),errors) end
 fun set_at{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n),value: GlyphPosition): void = glyph_storage_set_position(s,at,value)
-fun mask_at{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n),mask: uint): void = let val c=glyph_storage_core(s,at)
+fun mask_at{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n),mask: uint): void = let var c: GlyphCore=glyph_storage_core(s,at)
 in glyph_storage_set_core(s,at,glyph_run_new_mask(c,mask)) end
 (* A node outside the run is a broken fixture: fail loudly. *)
 implement position_test_set(p,node,value) = let val+ PositionAccumulating(run,scale)=p

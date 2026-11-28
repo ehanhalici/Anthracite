@@ -24,14 +24,14 @@ fun glyph_metadata_unicode(metadata: GlyphMetadata): GlyphMetadata
 fun glyph_metadata_unicode_of{m:nat}(metadata: GlyphMetadataOf(m)): GlyphMetadataOf(m)
 fun glyph_metadata_has_classes(metadata: !GlyphMetadata): bool
 fun glyph_metadata_has_classes_of{m:nat}(metadata: !GlyphMetadataOf(m)): bool
-fun glyph_metadata_run_ready(metadata: !GlyphMetadata,meta: GlyphRunMeta): bool
-fun glyph_metadata_run_ready_of{m:nat}(metadata: !GlyphMetadataOf(m),meta: GlyphRunMeta): bool
-fun glyph_metadata_core_property(metadata: !GlyphMetadata,core: GlyphCore): GlyphPropertyView
-fun glyph_metadata_core_property_of{m:nat}(metadata: !GlyphMetadataOf(m),core: GlyphCore): GlyphPropertyView
+fun glyph_metadata_run_ready(metadata: !GlyphMetadata,meta: &GlyphRunMeta): bool
+fun glyph_metadata_run_ready_of{m:nat}(metadata: !GlyphMetadataOf(m),meta: &GlyphRunMeta): bool
+fun glyph_metadata_core_property(metadata: !GlyphMetadata,core: &GlyphCore): GlyphPropertyView
+fun glyph_metadata_core_property_of{m:nat}(metadata: !GlyphMetadataOf(m),core: &GlyphCore): GlyphPropertyView
 (* The same from the two core fields it reads (the glyph and its Unicode kind): hot callers pass
    these instead of copying the whole GlyphCore record per query. *)
 fun glyph_metadata_glyph_property_of{m:nat}(metadata: !GlyphMetadataOf(m),glyph: int,kind: GdefGlyphKind): GlyphPropertyView
-fun glyph_metadata_allows_core{nb,m:nat | m <= nb}(b: !BufN(nb),metadata: !GlyphMetadataOf(m),flags: OtLookupFlags,set: int,core: GlyphCore): bool
+fun glyph_metadata_allows_core{nb,m:nat | m <= nb}(b: !BufN(nb),metadata: !GlyphMetadataOf(m),flags: OtLookupFlags,set: int,core: &GlyphCore): bool
 fun glyph_metadata_allows_glyph{nb,m:nat | m <= nb}(b: !BufN(nb),metadata: !GlyphMetadataOf(m),flags: OtLookupFlags,set: int,glyph: int,kind: GdefGlyphKind): bool
 (* The length of the image the metadata was bound to at parse. A holder that reads with other bytes
    compares it with the length of the image it reads (one comparison per stage, not per query). *)

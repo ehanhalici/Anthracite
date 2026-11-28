@@ -35,7 +35,7 @@ fun glyph_pass_ligature_t(b: !Buf,t: !GsubLigatures,metadata: !GlyphMetadata,run
   val () = buf_unindex_borrow(b)
 in r end
 fun stamped{n:nat}(s: !GlyphStorage(n),at: GlyphNode(n)): void = let
-  val core=glyph_storage_core(s,at) in glyph_storage_set_core(s,at,glyph_run_new_mask(core,2u)) end
+  var core: GlyphCore=glyph_storage_core(s,at) in glyph_storage_set_core(s,at,glyph_run_new_mask(core,2u)) end
 (* A node outside the run is a broken fixture: fail loudly. *)
 fun masked(run: GlyphRun(1)): GlyphRun(1) = let val+ ~GlyphRun(p,meta,s)=run
   val ()=case+ glyph_storage_node(s,1) of | @{found=false,at=_} => anth_die_void() | @{found=true,at=at} => stamped(s,at)
