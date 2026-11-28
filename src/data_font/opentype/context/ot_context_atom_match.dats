@@ -10,13 +10,13 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
-fun value {nb,m:nat | m <= nb}(b: !BufN(nb),glyph: int,c: OtClassDefBoundOf(m),atom: OtContextAtom): int = case+ atom of
+fun value {nb,m:nat | m <= nb}(b: !BufN(nb),glyph: int,c: &OtClassDefBoundOf(m),atom: OtContextAtom): int = case+ atom of
   | LiteralGlyph() => glyph | LiteralClass() => ot_classdef_value_bound{nb,m}(b,c,glyph)
 (* Reads input[s+i], i < n, inside the c bytes: 4*(s+i+n) <= c; the pattern holds its words
    (at + 2*(i+n) <= length), so each is a proven read. *)
 fun forward {nb,o,l,n,i,s,c,at,m:nat | o + l <= nb; 4*(s+i+n) <= c; at + 2*(i+n) <= l; m <= nb} .<n>.
   (n: int(n),b: !BufN(nb),ps: OtSpanAt(o,l),at: int(at),input: !BufN(c),
-  start: int(s),c: OtClassDefBoundOf(m),atom: OtContextAtom,i: int(i)): bool =
+  start: int(s),c: &OtClassDefBoundOf(m),atom: OtContextAtom,i: int(i)): bool =
   if n = 0 then true else let
     val expected=ot_u16n(b,ps,at+2*i)
     val actual=value(b,bufn_get32(input,start+i),c,atom)
@@ -24,7 +24,7 @@ fun forward {nb,o,l,n,i,s,c,at,m:nat | o + l <= nb; 4*(s+i+n) <= c; at + 2*(i+n)
 (* Reads input[s-1-i], i < n, with i+n <= s and 4*s <= c. *)
 fun backtrack {nb,o,l,n,i,s,c,at,m:nat | o + l <= nb; i+n <= s; 4*s <= c; at + 2*(i+n) <= l; m <= nb} .<n>.
   (n: int(n),b: !BufN(nb),ps: OtSpanAt(o,l),at: int(at),input: !BufN(c),
-  start: int(s),c: OtClassDefBoundOf(m),atom: OtContextAtom,i: int(i)): bool =
+  start: int(s),c: &OtClassDefBoundOf(m),atom: OtContextAtom,i: int(i)): bool =
   if n = 0 then true else let
     val expected=ot_u16n(b,ps,at+2*i)
     val actual=value(b,bufn_get32(input,start-1-i),c,atom)
@@ -34,7 +34,7 @@ fun unbound(): bool = let
 (* The pattern's three word runs are bound to its span once per match; a run outside it (never a
    validated pattern) is a logged no-match. *)
 fun runs {nb,o,l,c,s,back,inp,look,m:nat | o + l <= nb; 4*(s+inp+look) <= c; back <= s; 1 <= inp; m <= nb}
-  (b: !BufN(nb),ps: OtSpanAt(o,l),info: OtContextInfoOf(m),p: OtContextPattern,
+  (b: !BufN(nb),ps: OtSpanAt(o,l),info: &OtContextInfoOf(m),p: OtContextPattern,
   input: !BufN(c),start: int(s),back: int(back),inp: int(inp),look: int(look),atom: OtContextAtom): bool = let
   val ba=airlock_int(p.backAt) and ia=airlock_int(p.inputAt) and la=airlock_int(p.lookAt)
 in if ba < 0 then unbound() else if ia < 0 then unbound() else if la < 0 then unbound()
@@ -44,7 +44,7 @@ in if ba < 0 then unbound() else if ia < 0 then unbound() else if la < 0 then un
   else backtrack(back,b,ps,ba,input,start,info.backClass,atom,0) andalso
     forward(inp-1,b,ps,ia,input,start+1,info.inputClass,atom,0) andalso
     forward(look,b,ps,la,input,start+inp,info.lookClass,atom,0) end
-fun matched_in {nb,c,k,s,m:nat | s < k; 4*k <= c; m <= nb}(b: !BufN(nb),info: OtContextInfoOf(m),p: OtContextPattern,input: !BufN(c),
+fun matched_in {nb,c,k,s,m:nat | s < k; 4*k <= c; m <= nb}(b: !BufN(nb),info: &OtContextInfoOf(m),p: OtContextPattern,input: !BufN(c),
   count: int(k),start: int(s),inputLimit: int,atom: OtContextAtom): bool = let
   val back=airlock_int(p.backCount) and inp=airlock_int(p.inputCount) and look=airlock_int(p.lookCount)
   val ps=ot_span_lift(p.span)

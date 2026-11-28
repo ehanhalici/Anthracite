@@ -11,7 +11,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
 staload "data_font/opentype/context/ot_context_work.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
-fun rules {m,nb,o,l,im:nat | o + l <= nb; im <= nb}{kind:int}{c,k,s:nat | s < k; 4*k <= c} .<m>. (m: int(m),b: !BufN(nb),info: OtContextInfoOf(im),domain: OtLayoutDomain(kind),
+fun rules {m,nb,o,l,im:nat | o + l <= nb; im <= nb}{kind:int}{c,k,s:nat | s < k; 4*k <= c} .<m>. (m: int(m),b: !BufN(nb),info: &OtContextInfoOf(im),domain: OtLayoutDomain(kind),
   set: OtSpanAt(o,l),input: !BufN(c),count: int(k),start: int(s),inputLimit: int,index: int,atom: OtContextAtom): OtContextMatch(kind) =
   if m = 0 then ot_context_missing(domain) else let
     val child=ot_context_rule(b,set,index)

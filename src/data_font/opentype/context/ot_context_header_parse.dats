@@ -14,7 +14,7 @@ fun sets{n,o,l:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l),glyphs: int,lookup
     val cw=ot_u16_row(b,s,isub(header,2))
     val count=cw.value
     val floor=iadd(header,imul(count,2))
-    val info=ot_context_info(bufn_capacity(b),s,mode,encoding,header,count,floor,glyphs,lookups,ot_context_empty_pattern(s))
+    var info: OtContextInfoOf(n)=ot_context_info(bufn_capacity(b),s,mode,encoding,header,count,floor,glyphs,lookups,ot_context_empty_pattern(s))
   in if not(cw.ok) then ContextHeaderRejected(ot_error(OtBounds(),s))
     else if not(ot_rows_fit(s,header,count,2)) then ContextHeaderRejected(ot_error(OtBounds(),s))
     else case+ encoding of
