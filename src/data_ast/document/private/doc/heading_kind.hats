@@ -264,21 +264,17 @@ implement doc_node_y_at(d, i) =
 fun doc_node_set_height_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), h: int): void = let
   val line_count = d_nlines(d)
   val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
-  val laybuf0 = take_layout(d)
-  var laybuf = laybuf0
-  val () = layout_node_put_height(laybuf, i, h, line_count)
 in
-  put_layout(d, laybuf)
+  case+ d of
+  | @DOC(s) => let val () = layout_node_put_height(s.lay, i, h, line_count) in fold@(d) end
 end
 fun doc_node_set_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), v: Toggle): void = node_put_at(d, i, 9, toggle_int(v))
 fun doc_node_set_y_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), y: int): void = let
   val line_count = d_nlines(d)
   val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
-  val laybuf0 = take_layout(d)
-  var laybuf = laybuf0
-  val () = layout_node_put_y(laybuf, i, y, line_count)
 in
-  put_layout(d, laybuf)
+  case+ d of
+  | @DOC(s) => let val () = layout_node_put_y(s.lay, i, y, line_count) in fold@(d) end
 end
 
 implement doc_set_at(d, i, f, v) =

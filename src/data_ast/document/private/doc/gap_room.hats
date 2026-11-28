@@ -1,36 +1,20 @@
-fun take_layout{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
+fun ensure_layout_capacity{nD1,tD1:nat}(d: !DocOf(nD1, tD1), need: int): void =
   case+ d of
   | @DOC(s) => let
-      val laybuf = s.lay
-      val () = s.lay := buf_make(TAKE_LAYOUT_BUFFER_INITIAL_BYTES)
+      val cap = buf_cap(s.lay)
     in
-      fold@(d); laybuf
+      if ige(cap, need) then fold@(d)
+      else let
+        val want = imax(need, imul(cap, 2))
+        val fresh = buf_make(want)
+        val () = copy_bytes_forward(s.lay, 0, fresh, 0, cap)
+        val old = s.lay
+        val () = s.lay := fresh
+        val () = fold@(d)
+      in
+        buf_free(old)
+      end
     end
-
-fun put_layout{nD1,tD1:nat}(d: !DocOf(nD1, tD1), laybuf: Buf): void =
-  case+ d of
-  | @DOC(s) => let
-      val old = s.lay
-      val () = s.lay := laybuf
-      val () = fold@(d)
-    in
-      buf_free(old)
-    end
-
-fun ensure_layout_capacity{nD1,tD1:nat}(d: !DocOf(nD1, tD1), need: int): void = let
-  val old = take_layout(d)
-  val cap = buf_cap(old)
-in
-  if ige(cap, need) then put_layout(d, old)
-  else let
-    val want = imax(need, imul(cap, 2))
-    val fresh = buf_make(want)
-    val () = copy_bytes_forward(old, 0, fresh, 0, cap)
-    val () = buf_free(old)
-  in
-    put_layout(d, fresh)
-  end
-end
 
 (* The start of line i. A line that is not in the table (i < 0 or i >= the line
    count, which is the table's logical length / 4) has no start: 0, as the
@@ -55,11 +39,10 @@ implement doc_line_start(d, i) =
 
 fun line_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, y: int, step: int): void = let
   val () = ensure_layout_capacity(d, layout_line_need(i))
-  val laybuf0 = take_layout(d)
-  var laybuf = laybuf0
-  val () = layout_line_put(laybuf, i, y, step, d_nlines(d))
+  val nl = d_nlines(d)
 in
-  put_layout(d, laybuf)
+  case+ d of
+  | @DOC(s) => let val () = layout_line_put(s.lay, i, y, step, nl) in fold@(d) end
 end
 
 implement doc_layout_store_line(d, line, y, step) =

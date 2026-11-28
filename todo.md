@@ -172,6 +172,9 @@ Adaylar (her biri tahmini ≤ %1):
 - `glyph_position_query` (her çağrıda ~25 sözcüklük `GlyphView`), `glyph_substitution_context`.
   - **Denendi, ALINMADI (2026-11-28):** 6 sıcak çağıran (font_run_walk/measure, font_position_select/paint/hit, font_span_runs_access) `GlyphView`'ın ~10 sözcüğünü okuyor; dar `glyph_position_step` (`GlyphStep`/`GlyphPlace`) eklendi ama profil 80 → 89 örnek, toplam +%1,8: depodan `arrayptr_get_at<GlyphCore>` yine tüm çekirdeği kopyalıyor ve yeni kayıt kuruluyor. İkinci deneme: `GlyphStorage` sütunları `array_v`+`ptr` (`GlyphColumn`), alanlar `array_ptr_takeout` ile yerinde okunur, meta `@GlyphRun`+`fold@` (20 dosya): profil 88 → 84 örnek, toplam aynı (5286 → 5295) → kazanç yok, geri alındı. Sonuç: bu sorgunun maliyeti kopyada değil (C derleyicisi zaten kullanılmayan alanları atıyor olmalı); yol kapandı.
 
+### 4.3c Layout tamponu yerinde (2026-11-28) — YAPILDI
+Profilde `alloc`+`release` ~%1,6; çağıran `ensure_layout_capacity` ← `doc_layout_store_node_y/height`: `take_layout` her çağrıda yer tutucu `buf_make` kurup `put_layout` onu bırakıyordu (düğüm başına layout geçişinde ~4 ayırma). Artık `@DOC(s)` altında `s.lay` yerinde yazılır, `take_layout`/`put_layout` silindi. İlk kare `heap_allocs` 182.496 → 15.868, `alloc_calls` 85.049 → 2.338 (bütçeler ratchet: 17.000 / 2.600); A/B `doc_layout` −%30, `visual_prepare` +%2,8..3,6 (profil toplamı aynı; net kare süresi belirgin düşük).
+
 ### 4.4 Shaping çağrı başı ayırmalar (F3 kalanı; CPU etkisi küçük, düşük öncelik)
 Yapıldı (F3a, F3b): `GlyphLinkRef` kutusuz; iç içe lookup başına `glyph_context_arena_reset` kutusu (kaydırma ayırmalarının %28'i) yerinde; `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. İlk kare shaping 25.797 → 11.546, kaydırma p95 1.714 → 794.
 Kalan (kaydırma izi, 166 shape çağrısı, toplam ~48.800 ayırma; Ek A/B, `trfn.py` gruplaması):

@@ -34,11 +34,11 @@ DOCUMENT_BUDGETS = [
     ("first", "counter.layout_updates", "max", 2),       # 1 today: incremental after band shaping
     ("first", "counter.wrap_lines", "max", 16),          # 13 today (was all 1296 lines)
     ("first", "counter.shape_calls", "max", 48),         # 40 today (was 824)
-    ("first", "counter.alloc_calls", "max", 94_000),     # 85,049 today (was 173,073)
+    ("first", "counter.alloc_calls", "max", 2_600),      # 2,338 today (85,049 before in-place layout buffer writes; was 173,073)
     ("first", "counter.gl_flush_calls", "max", 100),     # 91 today; atlas uploads flush
     # heap_allocs: every ATS allocation through the arena hooks (boxes, arrays, buffers), not only Buf;
     # shape_heap_allocs: the part made inside shaping calls. Region/monad work (2026-11-25) lowers these.
-    ("first", "counter.heap_allocs", "max", 191_800),          # 182,577 today (992,060 before flat index results)
+    ("first", "counter.heap_allocs", "max", 17_000),           # 15,868 today (182,577 before in-place layout buffer writes; 992,060 before flat index results)
     ("first", "counter.shape_heap_allocs", "max", 11_500),     # 10,890 today, 41 shape calls (was 377,449; 25,797 before in-place context arena reset)
     ("background", "counter.wrap_builds", "max", 0),     # no rebuild while draining
     ("background", "counter.layout_builds", "max", 0),   # incremental only
