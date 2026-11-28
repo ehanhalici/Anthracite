@@ -110,10 +110,15 @@ Ana dala alınan (A/B tüm evreler medyan ±%1, 286/286):
 Ana dala ALINMAYAN (karar §1.1: hedef tutmadı, dal `f5-gpos-cov7`): cov 7 (`GposPairs`, `GposMarkMatrix`, `GposMarkLigature` kapsam ve sınıf tanımlarının bağlanması) — ilk hali `visual_prepare` +%4; mark matrix `info` referansla, hedef satırı kutusuz, aralık probe'u satır içi, sabit başlık sonrası hâlâ +%1,7..1,9. Profil: bağlı kapsam araması (`ot_coverage_index_bound` + `range_index` + `gpos_mark_matrix_query_n`) eski bağlanmamış `index_of`'un yaklaşık iki katı örnek alıyor; C çıktısı benzer → çağrı sayısı ya da satır içine alma farkı şüpheli, sayaçla doğrulanmadı. cov 8–10 (GDEF bağlama, sorgu yolunda kopyasızlık) denenmedi.
 Sonraki deneme için: sorgu sayısını sayaçla karşılaştır (bağlı/bağlanmamış), `gpos_mark_matrix_target_n` çağrı sıklığı, bağlı sorgunun `.hats` ile çağıranın derleme birimine alınması.
 
-### 4.2 F4 — Referans aktarımı + PX45 (CPU: sıcak döngülerde büyük kayıt kopyaları)
-Sıcak döngülerde büyük kayıtlar değerle kopyalanıyor (~123 parametre, yalnız 37'si `&`): `GlyphRunMeta` (200 yer), `GlyphScale`, `OtLookupFlags`, `GlyphCore`, `OtShapeContext`, `OtLayoutInfo`, `VisualKey` (`visual_projection.dats:518` düğüm döngüsü), `OtContextInfoOf`, `GdefClassMetadata` (`gdef_classes_query.dats:20-25` çift kopya), `GlyphView` (`glyph_position_query` glif başına). Kuyruk özyinelemesi her turda argümanları yeniden kopyalar. `&T`/`!T` ve dizi elemanında `array_ptr_takeout`. Yeni paranoid kuralı PX45 (sıcak modülde değerle büyük kayıt) — BİLGİ seviyesi, sayısı yalnız düşer.
-
-Sök-kur desenleri (`val+ ~GlyphRun(...)` + yeniden kurma, 31 dosyada 37 yer) bu fazda `&`/`@`+`fold@` ile ele alınır: hem kopya hem kutu.
+### 4.2 F4 — Referans aktarımı + PX45 — BAŞLADI (2026-11-28)
+Yapıldı:
+- **F4a:** `glyph_metadata_allows_glyph` — süzgeç yalnız okuduğu iki alanı alır; 11 sıcak çağıran 13 alanlık `GlyphCore`'u kopyalamaz. Profil: süzgeç 147 → 105 örnek, toplam CPU −%1,1; A/B `visual_prepare` −%1,4.
+- **PX45** (paranoid, BİLGİ): glif/OpenType/visual modüllerinde büyük kayıt değerle → alarm; sayı yalnız düşer (PX39). Başlangıç **411**: `GlyphRunMeta` 200, `GlyphCore` 53, `OtLayoutInfo` 38, `OtContextInfoOf` 33, `GlyphPosition` 23, `VisualKey` 15, `GposMarkInfoOf` 13, `OtShapeContext` 12, bağlı kapsam/sınıf ~16, `GdefClassMetadata` 6.
+Kalan (ölç → değiştir; her adım A/B + profil):
+- `GlyphRunMeta` zinciri: kuyruk özyinelemeli yürüyüşler (`glyph_position_lookup_graph_walk` → `nested` → `transition` …) her adımda meta'yı değerle geçiriyor; yalnız position katmanında 44 imza. Yöntem: yürüyüş başında `var` ile tutup `&GlyphRunMeta` geçirmek ya da yalnız okunan alanları (`used`, `live`, `head`) geçirmek. Önce sıcak zincirde dene, kazancı ölç.
+- `glyph_position_query` her çağrıda ~25 sözcüklük `GlyphView` döndürüyor; çağıranlar (raster/paint/measure) tüm alanları kullanıyor → yerinde ödünç (`@`) gerekir.
+- Sök-kur desenleri (`val+ ~GlyphRun(...)` + yeniden kurma, 31 dosyada 37 yer): `@` + `fold@`.
+- `VisualKey` (`visual_projection.dats` düğüm döngüsü), `GdefClassMetadata` (`gdef_classes_query.dats` çift kopya).
 
 ### 4.3 Açılış CPU'su ve bellek (yalnız CPU-nötr kısımlar)
 Ölçüldü (2026-11-28, `:5.0`): ilk kareye ~110 ms; bu sürede süreç yalnız ~18 ms CPU harcıyor (`plat_open` X/GL %33, ilk kare raster/atlas %33, worker başlangıcı %18). Profilde `large_alloc` %29 görünmesi 11 worker'ın arka planda font/tablo kurmasından; ilk kareyi geciktirmiyor. Asıl sorun bellekti: arena + THP=always ile RSS 686 MB (libc 224 MB) — 32 KiB üstü her blok bir 2 MiB segment alıyor ve THP onu tamamen yerleşik yapıyordu. Yapıldı: span'inin yarısından azını dolduran büyük bloklara `MADV_NOHUGEPAGE` (başlık ilk dokunulmadan önce; `kernel.cats` `anth_k_small_pages`) → benchmark RSS 686 → 354 MB, uygulama 235 → 216 MB; açılış ve kareler nötr.
