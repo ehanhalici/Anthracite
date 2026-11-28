@@ -16,7 +16,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
-fun based{nb:nat}{n:nat}{kind:int}(b: !BufN(nb),t: !GposMarkMatrix(kind),s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,
+fun based{nb:nat}{n:nat}{kind:int}(b: !BufN(nb),t: !GposMarkMatrix(kind),s: !GlyphStorage(n),meta: &GlyphRunMeta,scale: GlyphScale,
   c: !GlyphPositionCache(n),node: GlyphNode(n),parent: GlyphNode(n)): GlyphMarkStep = let
     val core=glyph_storage_core(s,node) and base=glyph_storage_core(s,parent)
     val query=gpos_mark_matrix_query_n(b,t,core.glyph,base.glyph)

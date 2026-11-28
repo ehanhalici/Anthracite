@@ -19,6 +19,6 @@ fun glyph_position_cache_dispose{n:nat}(cache: GlyphPositionCache(n)): void
 fun glyph_position_cache_copy{n:nat}(storage: !GlyphStorage(n),cache: !GlyphPositionCache(n)): void
 fun glyph_position_cache_commit{n:nat}(cache: !GlyphPositionCache(n),storage: !GlyphStorage(n)): void
 fun glyph_position_nominal{n:nat}(face: !SfntFace,scale: GlyphScale,storage: !GlyphStorage(n),
-  meta: GlyphRunMeta,cache: !GlyphPositionCache(n)): GlyphPositionStatus
+  meta: &GlyphRunMeta,cache: !GlyphPositionCache(n)): GlyphPositionStatus
 fun glyph_position_nominal_bytes{nb:nat}{n:nat}(b: !BufN(nb),info: SfntInfo,scale: GlyphScale,storage: !GlyphStorage(n),
-  meta: GlyphRunMeta,cache: !GlyphPositionCache(n)): GlyphPositionStatus
+  meta: &GlyphRunMeta,cache: !GlyphPositionCache(n)): GlyphPositionStatus

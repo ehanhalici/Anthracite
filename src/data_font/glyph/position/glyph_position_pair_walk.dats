@@ -22,7 +22,7 @@ fun paired{nb:nat}{n:nat}(b: !BufN(nb),t: !GposPairs,s: !GlyphStorage(n),scale: 
   node: GlyphNode(n),second: int,core: GlyphCore): GlyphPairStep = case+ glyph_storage_node(s,second) of
   | @{found=false,at=_} => @{status=PositionReference(),next= ~1,matched=false}
   | @{found=true,at=at} => glyph_position_pair_apply(b,t,s,scale,cache,node,at,core)
-fun chosen{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposPairs,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun chosen{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposPairs,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(n),node: GlyphNode(n),
   core: GlyphCore,next: GlyphLinkId): GlyphPairStep = let val neighbor=glyph_neighbor_search(b,metadata,s,meta,f,set,node,GlyphForward())
 in case+ neighbor.status of
@@ -33,14 +33,14 @@ in case+ neighbor.status of
   | NeighborDomain() => @{status=PositionDomain(),next=next,matched=false}
   | NeighborReference() => @{status=PositionReference(),next=next,matched=false}
   | NeighborNode() => @{status=PositionReference(),next= ~1,matched=false} end
-fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposPairs,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposPairs,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,cache: !GlyphPositionCache(n),node: GlyphNode(n),
   core: GlyphCore,next: GlyphLinkId): GlyphPairStep =
   if glyph_position_eligible(b,metadata,f,set,selection,core)
   then chosen(b,t,metadata,s,meta,scale,f,set,selection,cache,node,core,next)
   else @{status=PositionReady(),next=next,matched=false}
 fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t: !GposPairs,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
-  meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,
+  meta: &GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,
   cache: !GlyphPositionCache(n),node: int,matches: &int >> _): GlyphPositionStatus =
   if ieq(node,~1) then PositionReady()
   else if left = 0 then PositionReference()

@@ -12,7 +12,7 @@ fun glyph_position_graph_set_origin{n:nat}(graph: !GlyphPositionGraph(n),node: G
 (* The path column holds at most one node per slot; depth is a slot below n. *)
 fun glyph_position_graph_push{n,d:nat | d < n}(graph: !GlyphPositionGraph(n),depth: int(d),node: GlyphNode(n)): void
 fun glyph_position_graph_path{n,d:nat | d < n}(graph: !GlyphPositionGraph(n),depth: int(d)): GlyphLink(n)
-fun glyph_position_graph_prefix{n:nat}(storage: !GlyphStorage(n),meta: GlyphRunMeta,
+fun glyph_position_graph_prefix{n:nat}(storage: !GlyphStorage(n),meta: &GlyphRunMeta,
   cache: !GlyphPositionCache(n),graph: !GlyphPositionGraph(n),direction: GlyphPositionDirection): GlyphPositionStatus
-fun glyph_position_graph_resolve{n:nat}(storage: !GlyphStorage(n),meta: GlyphRunMeta,
+fun glyph_position_graph_resolve{n:nat}(storage: !GlyphStorage(n),meta: &GlyphRunMeta,
   cache: !GlyphPositionCache(n),graph: !GlyphPositionGraph(n),mode: GlyphPositionGraphMode): GlyphPositionStatus

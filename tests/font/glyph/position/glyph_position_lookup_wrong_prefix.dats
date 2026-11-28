@@ -10,6 +10,6 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
-fun illegal{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtPositionTables(2,1),metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun illegal{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !OtPositionTables(2,1),metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,selection: GlyphSelection,d: GlyphPositionDirection,node: GlyphNode(n),bases: !GlyphPositionBases(2)): GlyphPairStep =
   glyph_position_lookup_tables(b,t,metadata,s,meta,scale,c,f,set,selection,d,node,bases)

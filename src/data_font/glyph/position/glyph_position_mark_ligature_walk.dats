@@ -18,7 +18,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
-fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposMarkLigature,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposMarkLigature,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,c: !GlyphPositionCache(n),
   node: GlyphNode(n),base: GlyphLinkId,core: GlyphCore): GlyphMarkStep =
   if glyph_position_eligible(b,metadata,f,set,selection,core)
@@ -29,7 +29,7 @@ fun next_base{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposMarkLigature,metad
   else if not(core.multiplied) orelse ieq(core.component,0) orelse igt(gpos_mark_ligature_components_n(b,t,core.glyph),0) then node
   else base
 fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t: !GposMarkLigature,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
-  meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,c: !GlyphPositionCache(n),
+  meta: &GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,c: !GlyphPositionCache(n),
   node: GlyphLink(n),base: GlyphLinkId,matches: &int >> _): GlyphPositionStatus =
   if node < 0 then PositionReady()
   else if left = 0 then PositionReference()

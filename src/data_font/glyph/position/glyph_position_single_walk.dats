@@ -25,7 +25,7 @@ in if not(query.matched) then PositionReady() else let
   in matches := iadd(matches,1) end else ()
 in change.status end end
 fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t: !GposSingle,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
-  meta: GlyphRunMeta,scale: GlyphScale,flags: OtLookupFlags,set: int,selection: GlyphSelection,
+  meta: &GlyphRunMeta,scale: GlyphScale,flags: OtLookupFlags,set: int,selection: GlyphSelection,
   cache: !GlyphPositionCache(n),node: GlyphLink(n),matches: &int >> _): GlyphPositionStatus =
   if left = 0 then (if node < 0 then PositionReady() else PositionReference())
   else case+ glyph_run_live(s,meta,node) of

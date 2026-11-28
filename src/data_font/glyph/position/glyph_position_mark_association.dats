@@ -14,7 +14,7 @@ staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 typedef Affinity = @{id=int,component=int}
-fun affinity{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,node: GlyphNode(n)): Affinity = let
+fun affinity{n:nat}(s: !GlyphStorage(n),meta: &GlyphRunMeta,node: GlyphNode(n)): Affinity = let
   val core=glyph_storage_core(s,node)
 in case+ core.association of | Unassociated() => @{id=0,component=0}
   | LigatureForward() => @{id=0,component=0}

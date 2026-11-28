@@ -15,7 +15,7 @@ staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
-fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   c: !GlyphPositionCache(n),node: int,sum: llint): GlyphCoordinate =
   if left = 0 then @{status=PositionReference(),value=0}
   else case+ glyph_run_live(s,meta,node) of

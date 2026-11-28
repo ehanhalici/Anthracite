@@ -17,7 +17,7 @@ fun nominal{nb:nat}{im:nat | im <= nb}(b: !BufN(nb),info: SfntInfoOf(im),scale: 
 in glyph_position_change(glyph_position_coordinate(scale.units,scale.xPpem,metrics.advance,0),
   @{status=PositionReady(),value=0},@{status=PositionReady(),value=0},@{status=PositionReady(),value=0},glyph_position_empty()) end
 fun walk{nb:nat}{im:nat | im <= nb}{n,k:nat} .<k>. (left: int(k),b: !BufN(nb),info: SfntInfoOf(im),scale: GlyphScale,s: !GlyphStorage(n),
-  meta: GlyphRunMeta,cache: !GlyphPositionCache(n),node: GlyphLink(n)): GlyphPositionStatus =
+  meta: &GlyphRunMeta,cache: !GlyphPositionCache(n),node: GlyphLink(n)): GlyphPositionStatus =
   if left = 0 then (if node < 0 then PositionReady() else PositionReference())
   else case+ glyph_run_live(s,meta,node) of
   | @{found=false,at=_} => PositionReference()

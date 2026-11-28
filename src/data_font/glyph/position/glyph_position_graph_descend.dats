@@ -13,7 +13,7 @@ staload "data_font/glyph/position/glyph_position_graph_types.sats"
 staload "data_font/glyph/position/glyph_position_graph.sats"
 staload "data_font/glyph/position/glyph_position_graph_work.sats"
 (* Each descent step claims one path slot: depth + left <= n keeps every pushed slot below n. *)
-fun descend{n,r,d:nat | d+r <= n} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun descend{n,r,d:nat | d+r <= n} .<r>. (left: int(r),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   c: !GlyphPositionCache(n),g: !GlyphPositionGraph(n),mode: GlyphPositionGraphMode,node: GlyphLinkId,depth: int(d)): GlyphPositionPathStep =
   if ieq(node,~1) then @{status=PositionReady(),node=node,depth=depth}
   else case+ glyph_run_live(s,meta,node) of

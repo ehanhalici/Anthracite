@@ -13,9 +13,9 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/sfnt/sfnt.sats"
 fun checked{nb:nat}(b: !BufN(nb),info: SfntInfo,run: GlyphRun(2),scale: GlyphScale): GlyphPositionRead = let
-  val+ ~GlyphRun(phase,meta,s)=run
+  val+ ~GlyphRun(phase,meta,s)=run var read: GlyphRunMeta=meta
   val cache=glyph_position_cache_make(glyph_storage_count(s))
-  val status=glyph_position_nominal_bytes(b,info,scale,s,meta,cache)
+  val status=glyph_position_nominal_bytes(b,info,scale,s,read,cache)
   val ()=if glyph_position_ready(status) then glyph_position_cache_commit(cache,s) else ()
   val ()=glyph_position_cache_dispose(cache)
   val run=GlyphRun(phase,meta,s)

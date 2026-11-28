@@ -11,7 +11,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_graph_types.sats"
 staload "data_font/glyph/position/glyph_position_graph.sats"
 staload "data_font/glyph/position/glyph_position_graph_work.sats"
-fun walk{n,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun walk{n,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   c: !GlyphPositionCache(n),g: !GlyphPositionGraph(n),mode: GlyphPositionGraphMode,node: GlyphLink(n)): GlyphPositionStatus =
   if left = 0 then PositionReady() else if node < 0 then PositionReference() else let
     val status=glyph_position_graph_chain(s,meta,c,g,mode,node)

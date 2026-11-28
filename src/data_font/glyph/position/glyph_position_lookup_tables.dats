@@ -18,7 +18,7 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 fun walk{nb:nat}{n,k,i:nat | i <= k}{gm:nat | gm <= nb} .<k-i>. (index: int(i),b: !BufN(nb),t: !OtPositionTables(k,k),metadata: !GlyphMetadataOf(gm),
-  s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,
+  s: !GlyphStorage(n),meta: &GlyphRunMeta,scale: GlyphScale,c: !GlyphPositionCache(n),f: OtLookupFlags,set: int,
   selection: GlyphSelection,d: GlyphPositionDirection,node: GlyphNode(n),bases: !GlyphPositionBases(k)): GlyphPairStep = let
   val+ OtPositionTables(pf,gc | rows,count,filled)=t
 in if index = count then let val links=glyph_storage_links(s,node) in @{status=PositionReady(),next=links.next,matched=false} end else let

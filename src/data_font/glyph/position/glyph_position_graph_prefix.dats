@@ -11,7 +11,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_graph_types.sats"
 staload "data_font/glyph/position/glyph_position_graph.sats"
-fun walk{n,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun walk{n,r:nat} .<r>. (left: int(r),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   cache: !GlyphPositionCache(n),g: !GlyphPositionGraph(n),d: GlyphPositionDirection,node: GlyphLink(n),
   pen: GlyphPositionOrigin): GlyphPositionStatus =
   if node < 0 then PositionReady()

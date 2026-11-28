@@ -19,16 +19,17 @@ staload "data_font/glyph/position/glyph_position_single.sats"
 fun execute{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposSingle,m: !GlyphMetadataOf(gm),p: GlyphPositioned(0),
   flags: OtLookupFlags,set: int,selection: GlyphSelection): GlyphPositionResult = let
   val+ ~PositionAccumulating(run,scale)=p
-  val+ ~GlyphRun(phase,meta,s)=run
+  val+ ~GlyphRun(phase,meta,s)=run var read: GlyphRunMeta=meta
   val cache=glyph_position_cache_make(glyph_storage_count(s))
   val ()=glyph_position_cache_copy(s,cache)
   var matches: int=0
-  val status=glyph_position_single_walk(b,t,m,s,meta,scale,flags,set,selection,cache,matches)
+  val status=glyph_position_single_walk(b,t,m,s,read,scale,flags,set,selection,cache,matches)
   val ()=if glyph_position_ready(status) then glyph_position_cache_commit(cache,s) else ()
   val ()=glyph_position_cache_dispose(cache)
 in GlyphPositionResult(PositionAccumulating(GlyphRun(phase,meta,s),scale),status,
   if glyph_position_ready(status) then meta.live else 0,if glyph_position_ready(status) then matches else 0) end
 implement glyph_position_single(b,t,m,p,flags,set,selection) = let val+ PositionAccumulating(run,scale)=p
-  val status=glyph_position_filter_check(m,glyph_run_meta(run),gpos_single_glyphs(t),flags,set)
+  var meta: GlyphRunMeta=glyph_run_meta(run)
+  val status=glyph_position_filter_check(m,meta,gpos_single_glyphs(t),flags,set)
 in if glyph_position_ready(status) then execute(b,t,m,p,flags,set,selection)
   else GlyphPositionResult(p,status,0,0) end

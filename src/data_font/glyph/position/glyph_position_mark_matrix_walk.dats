@@ -20,13 +20,13 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
-fun adopted{n:nat}{gm:nat}(m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,selection: GlyphSelection,node: GlyphNode(n),
+fun adopted{n:nat}{gm:nat}(m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,selection: GlyphSelection,node: GlyphNode(n),
   v: GlyphNeighbor): GlyphMarkParent =
   case+ glyph_storage_node(s,v.node) of
   | @{found=false,at=_} => @{status=PositionReference(),node= ~1}
   | @{found=true,at=found} => @{status=PositionReady(),node=if glyph_position_is_mark(m,v.core)
       andalso glyph_pass_selected(selection,v.core.mask) andalso glyph_position_mark_affinity(s,meta,node,found) then found else ~1}
-fun parent{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,
+fun parent{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
   domain: GposMarkMatrixDomain(kind),f: OtLookupFlags,set: int,selection: GlyphSelection,node: GlyphNode(n),base: GlyphLinkId): GlyphMarkParent = case+ domain of
   | MarkToBase() => @{status=PositionReady(),node=base}
   | MarkToMark() => let val v=glyph_neighbor_search(b,m,s,meta,glyph_position_mark_flags(f),set,node,GlyphBackward())
@@ -36,7 +36,7 @@ fun parent{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(b: !BufN(nb),m: !GlyphMet
       | NeighborDomain() => @{status=PositionDomain(),node= ~1}
       | NeighborReference() => @{status=PositionReference(),node= ~1} end
 fun candidate{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposMarkMatrix(kind),metadata: !GlyphMetadataOf(gm),
-  s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,
+  s: !GlyphStorage(n),meta: &GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,
   c: !GlyphPositionCache(n),domain: GposMarkMatrixDomain(kind),node: GlyphNode(n),base: GlyphLinkId,core: GlyphCore): GlyphMarkStep =
   if glyph_position_eligible(b,metadata,f,set,selection,core)
   then let val p=parent(b,metadata,s,meta,domain,f,set,selection,node,base) in
@@ -50,7 +50,7 @@ fun next_base{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposM
   else if glyph_position_mark_base_accept(metadata,s,core,previous) orelse gpos_mark_matrix_target_n(b,t,core.glyph) then node
   else base
 fun walk{nb:nat}{n:nat}{kind:int}{k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t: !GposMarkMatrix(kind),
-  metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,
+  metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,
   selection: GlyphSelection,c: !GlyphPositionCache(n),domain: GposMarkMatrixDomain(kind),node: GlyphLink(n),base: GlyphLinkId,matches: &int >> _): GlyphPositionStatus =
   if node < 0 then PositionReady()
   else if left = 0 then PositionReference()
