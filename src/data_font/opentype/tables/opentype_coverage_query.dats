@@ -63,3 +63,7 @@ implement ot_coverage_vacant{m}() = @{span= @{offset=0,length=0},head=0,encoding
 implement ot_coverage_index_bound{n,m}(b,c,gid) = index_result(case+ c.encoding of
   | OtList() => list_index(b,c.span,c.head,c.list,gid,0,c.list)
   | OtRanges() => range_index(b,c.span,c.head,c.ranges,gid,0,c.ranges))
+fun slot_of_bound {m,t:nat} (index: int,c: OtCoverageBoundOf(m,t)): OtSlotOf(t) = let val i=airlock_int(index) in
+  if i >= 0 then (if i < c.total then @{found=true,at=i} else @{found=false,at=0}) else @{found=false,at=0} end
+implement ot_coverage_slot_bound{n,m}{t}(b,c,gid) = let val r=ot_coverage_index_bound{n,m}(b,c,gid) in
+  if r.found then slot_of_bound{m,t}(r.index,c) else @{found=false,at=0} end

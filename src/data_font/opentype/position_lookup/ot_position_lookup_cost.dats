@@ -28,7 +28,7 @@ fun matrix{kind:int}(t: !GposMarkMatrix(kind)): llint = let val+ GposMarkMatrix(
 implement ot_position_payload_bytes(p) = case+ p of | PositionPayloadVacant() => 0LL
   | PositionPayloadSingle(t) => let val+ GposSingle(info,c)=t in values(c) end
   | PositionPayloadPair(t) => pairs(t)
-  | PositionPayloadCursive(t) => let val+ GposCursive(cov,glyphs,c)=t in anchors(c) end
+  | PositionPayloadCursive(t) => let val+ GposCursive(image,cov,glyphs,c)=t in anchors(c) end
   | PositionPayloadBase(t) => matrix(t) | PositionPayloadMark(t) => matrix(t)
   | PositionPayloadLigature(t) => let val+ GposMarkLigature(info,a,groups,c)=t
     val+ GposLigatureGroups(rows,n,i)=groups

@@ -15,7 +15,7 @@ staload "data_font/opentype/position/gpos_cursive_types.sats"
 staload "data_font/opentype/position/gpos_cursive.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/position/gpos_cursive_work.sats"
-fun anchors{n,o,l,t:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l),c: OtCoverageInfoOf(t),count: int,floor: int,glyphs: Nat): GposCursiveRead = let
+fun anchors{n,o,l,t:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l),c: OtCoverageBoundOf(n,t),count: int,floor: int,glyphs: Nat): GposCursiveRead = let
 in case+ nat_ix(count) of
   | ~None_vt() => let val ()=println!("event=gpos_cursive status=rejected reason=negative_count")
     in CursiveRejected(ot_error(OtBounds(),s)) end
@@ -25,7 +25,7 @@ in case+ nat_ix(count) of
     val ()=buf_free(fields)
   in case+ read of | ~AnchorCacheRejected(e) => CursiveRejected(e)
     | ~AnchorCacheAccepted(cache) =>
-      if ot_anchor_cache_count(cache) = c.total+c.total then CursiveAccepted(GposCursive(c,glyphs,cache))
+      if ot_anchor_cache_count(cache) = c.total+c.total then CursiveAccepted(GposCursive(bufn_capacity(b),c,glyphs,cache))
       else let val ()=ot_anchor_cache_dispose(cache) in CursiveRejected(ot_error(OtReference(),s)) end end
   else CursiveRejected(ot_error(OtCoverageIndex(),s)) end
 fun coverage{n,o,l:nat | o + l <= n; 6 <= l}(b: !BufN(n),s: OtSpanAt(o,l),count: int,glyphs: Nat): GposCursiveRead = let
@@ -35,7 +35,9 @@ in case+ child.kind of
   | ChildMissing() => CursiveRejected(ot_error(OtBounds(),s))
   | ChildInvalid() => CursiveRejected(ot_error(OtBounds(),s))
   | ChildPresent() => case+ ot_coverage_parse_n(b,child.span,glyphs) of
-    | ~CoverageRejected(e) => CursiveRejected(e) | ~CoverageAccepted(c) => anchors(b,s,c,count,floor,glyphs) end
+    | ~CoverageRejected(e) => CursiveRejected(e) | ~CoverageAccepted(c0) => (case+ ot_coverage_bind(bufn_capacity(b),c0) of
+      | ~None_vt() => CursiveRejected(ot_error(OtBounds(),s))
+      | ~Some_vt(c) => anchors(b,s,c,count,floor,glyphs)) end
 implement gpos_cursive_parse_n{n,o,l}(b,s,glyphs) =
   if s.length < 6 then CursiveRejected(ot_error(OtBounds(),s))
   else if not(ot_glyph_domain_valid(glyphs)) then CursiveRejected(ot_error(OtGlyphDomain(),s))
