@@ -94,10 +94,12 @@ Yöntem: her alt adımda iz → düzeltme → `:5.0` doğrulama → bütçe ratc
 
 ### 4.2 Açılış ve bellek ayak izi
 Ölçüldü (2026-11-28, `:5.0`): ilk kareye ~110 ms; bu sürede süreç yalnız ~18 ms CPU harcıyor (`plat_open` X/GL %33, ilk kare raster/atlas %33, worker başlangıcı %18). Profilde `large_alloc` %29 görünmesi 11 worker'ın arka planda font/tablo kurmasından; ilk kareyi geciktirmiyor. Asıl sorun bellekti: arena + THP=always ile RSS 686 MB (libc 224 MB) — 32 KiB üstü her blok bir 2 MiB segment alıyor ve THP onu tamamen yerleşik yapıyordu. Yapıldı: span'inin yarısından azını dolduran büyük bloklara `MADV_NOHUGEPAGE` (başlık ilk dokunulmadan önce; `kernel.cats` `anth_k_small_pages`) → benchmark RSS 686 → 354 MB, uygulama 235 → 216 MB; açılış ve kareler nötr.
-Kalan:
-- Worker başına çift kopyalar: her worker fontları ayrı açıyor (`font_open <- workspace_worker_font`) ve kendi `font_text_metrics_make` tablosunu (1,7 MB + 2 MB) kuruyor (`enable_session`). Salt okunur font görüntüsü paylaşılabilir (kural: paylaşılan veri salt okunur); metrik tablosu worker'da tembel/küçük başlatılabilir.
-- İş parçacığı başına küçük segmentler (2 MiB, THP ile tamamen yerleşik) ve kalan ~200 MB `AnonHugePages`: ölç, gerekirse küçük segment sayfaları için de seçici politika.
-- `text_file_read_max` ve `property_parse`/`unicode_load` `buf_extend` ikiye katlama: dosya boyutuyla önceden boyutlandır (CPU/bellek, gecikme değil).
+Kalan (büyük ayırma izi, 2026-11-28: `large_alloc`'a boyut+backtrace kancası, yalnız karalama derlemede): 311 büyük ayırma gerçekte 116 MB ister ama 2 MiB span yuvarlamasıyla 646 MB adres alanı kaplar (ortalama 373 KB istek → 1 segment). Kaynaklar (12 = ana + 11 worker):
+- **Worker metin ölçüm tabloları** 39,9 MB (22×, `enable_session` ← `font_worker_text_start`; tablo 1,7 MB + arena 2 MB statik boyutlu `BufN`). Seçenek: worker'da küçük tablo (kova sayısı tipte statik; `FontTextMetrics` boyutunu parametreli yapmak gerekir) ya da worker'da hiç metrik önbelleği yok.
+- **Unicode veri dosyaları her iş parçacığında yeniden okunuyor** 34,5 MB (73× `text_file_read_max` ← `ingress_answer`) + normalizasyon 6,8 MB + bidi 3,7 MB + özellik tabloları ~3,3 MB. Seçenek: salt okunur `NativeTextAssets`'i ana iş parçacığında bir kez yükleyip worker'lara ödünç vermek — paylaşılan salt okunur sahip tipi gerekir (opak sahip sayısı kararı, kullanıcı onayı).
+- **Worker `Font`'u** 14,6 MB (66×; her biri 1 MB atlas `BufN(FONT_ATLAS_BYTES)` + tablolar; worker çizmez). Seçenek: worker için atlassız hafif font tipi.
+- **Arena orta boy bloklar:** 32 KiB–1 MiB arası istekler bütün bir 2 MiB segment alıyor. Seçenek: segment içi 64 KiB sayfalardan orta boy sınıflar (ayırıcı değişikliği, ATS tarafında).
+- Kalan ~200 MB `AnonHugePages` iş parçacığı başına küçük segmentlerden.
 - Ölçüm araçları (scratchpad, gerekirse yeniden yaz): ilk kareye süre `ttff.py` (exec → `event=document_frame sample=0`), açılış profili `CPUPROFILESIGNAL=12` ile exec → ilk kare, RSS `/proc/<pid>/status` + `smaps_rollup AnonHugePages`.
 
 ### 4.3 F1 — Bölge monadı (arena üstünde nesilli bölgeler)
