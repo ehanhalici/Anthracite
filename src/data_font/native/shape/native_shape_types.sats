@@ -8,12 +8,13 @@ staload "data_font/opentype/shape/ot_shape_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
+staload "data_font/glyph/substitution/glyph_substitution_engine_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
-datavtype NativeSubstitution = NativeSubMissing | NativeSubTables of (OtLayoutTable(1,0),OtSubstitutionGraph)
+datavtype NativeSubstitution = NativeSubMissing | NativeSubTables of (OtLayoutTable(1,0),OtSubstitutionGraph,GlyphSubstitutionSlot)
 datavtype NativePositioning = NativePosMissing | NativePosTables of (OtLayoutTable(2,0),OtPositionGraph)
 typedef NativeFaceIdentity = @{font=int,glyphs=int,units=int}
 datavtype NativeSubPlan = NativeSubNoPlan | {n:nat} NativeSubPlan of OtShapeSchedule(1,n)

@@ -16,3 +16,10 @@ implement glyph_substitution_workspace_dispose(w) = let
   val ()=glyph_window_dispose(window) and ()=glyph_substitution_stack_dispose(stack) and ()=glyph_context_arena_dispose(arena)
   val ()=buf_free(output) and ()=bufn_free(glyphs) and ()=bufn_free(nodes)
 in bufn_free(weights) end
+(* Every scratch row is rewritten before it is read (frames on push, ligature tables per match); the context
+   arena and the output length are the only state a previous call leaves observable. *)
+implement glyph_substitution_workspace_reset(w) = let
+  val+ @GlyphSubstitutionWorkspace(window,stack,arena,output,glyphs,nodes,weights,maximum)=w
+  val ()=glyph_context_arena_reset(arena) val ()=buf_clear(output)
+  prval ()=fold@(w)
+in () end

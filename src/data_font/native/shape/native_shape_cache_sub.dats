@@ -1,7 +1,7 @@
 #include "data_font/native/shape/native_shape_internal.hats"
 fun graph{nb:nat}(b: !BufN(nb),t: OtLayoutTable(1,0),font: int,glyphs: int): NativeSubRead =
   case+ ot_substitution_graph_parse(b,t,font,glyphs) of
-    | ~SubstitutionGraphAccepted(g) => NativeSubAccepted(NativeSubTables(t,g))
+    | ~SubstitutionGraphAccepted(g) => NativeSubAccepted(NativeSubTables(t,g,glyph_substitution_slot_open(g)))
     | ~SubstitutionGraphRejected(e) => let val ()=ot_layout_dispose(t) in NativeSubRejected(e) end
 (* The table root is the bound face's directory slot, proven inside the image at ingestion:
    the layout is parsed over the indexed bytes with no span check. A hidden directory or an
@@ -19,4 +19,4 @@ in case+ read of
   | ~Some_vt(r) => (case+ r of
     | ~LayoutRejected(e) => NativeSubRejected(e) | ~LayoutAccepted(t) => graph(b,t,font,info.glyphs)) end
 implement native_shape_sub_dispose(t) = case+ t of | ~NativeSubMissing() => ()
-  | ~NativeSubTables(table,g) => let val ()=ot_substitution_graph_dispose(g) in ot_layout_dispose(table) end
+  | ~NativeSubTables(table,g,slot) => let val ()=glyph_substitution_slot_dispose(slot) val ()=ot_substitution_graph_dispose(g) in ot_layout_dispose(table) end

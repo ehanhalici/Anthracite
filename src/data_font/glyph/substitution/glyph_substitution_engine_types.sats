@@ -8,6 +8,8 @@ datavtype GlyphSubstitutionWorkspace = {c,d:nat} GlyphSubstitutionWorkspace of
   (GlyphContextWindow,GlyphSubstitutionStack,GlyphContextArena,Buf,BufN(c),BufN(c),BufN(d),int)
 datavtype GlyphSubstitutionWorkspaceRead = SubWorkspaceAccepted of GlyphSubstitutionWorkspace
   | SubWorkspaceRejected of GlyphPassStatus
+(* A face keeps one workspace across shaping calls: empty until the first call that needs it. *)
+datavtype GlyphSubstitutionSlot = SubSlotEmpty | SubSlotReady of GlyphSubstitutionWorkspace
 datatype GlyphSubstitutionEventKind = SubContinue | SubReturned | SubFault
 typedef GlyphSubstitutionEvent = @{kind=GlyphSubstitutionEventKind,depth=int,status=GlyphPassStatus,next=int,matched=bool}
 datatype GlyphSubstitutionTraversal = SubForward | SubReverse

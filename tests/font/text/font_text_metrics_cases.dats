@@ -44,6 +44,7 @@ fun ways(m: &FontTextMetrics >> FontTextMetrics,f: !Font): Nat = let var b: Buf=
   val accepted=hit(font_text_metrics_lookup(m,f,b,6,16),104) val ()=buf_free(b)
 in errors+test_miss(accepted) end
 fun arena(m: &FontTextMetrics >> FontTextMetrics,f: !Font): Nat = let val b=buf_make(1024) val ()=buf_zero(b) val ()=buf_fill(b)
+  val ()=fill(1,m,f,b) (* the face keeps its shaping workspace at its high-water size: reach it before counting *)
   val before=mem_live() val ()=fill(2050,m,f,b)
   val bounded=ieq(mem_live(),before) andalso hit(font_text_metrics_lookup(m,f,b,1024,16),789)
   val reload=font_use_file(f,c_argv(3))
@@ -51,6 +52,7 @@ fun arena(m: &FontTextMetrics >> FontTextMetrics,f: !Font): Nat = let val b=buf_
 in test_miss(bounded andalso reload andalso stale) end
 implement native_text_metrics_cases(f) = let val before=mem_live() var m=font_text_metrics_make(false)
   val errors=collision(m,f)+ways(m,f)+arena(m,f) val ()=font_text_metrics_dispose(m)
-  val result=errors+test_miss(ieq(mem_live(),before))
+  (* The reload inside releases the face cache with its kept shaping workspace, so the end may sit below the start, never above. *)
+  val result=errors+test_miss(ile(mem_live(),before))
   val ()=println!("event=native_text_metrics errors=",result)
 in result end

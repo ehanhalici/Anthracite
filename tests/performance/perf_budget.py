@@ -38,8 +38,8 @@ DOCUMENT_BUDGETS = [
     ("first", "counter.gl_flush_calls", "max", 100),     # 91 today; atlas uploads flush
     # heap_allocs: every ATS allocation through the arena hooks (boxes, arrays, buffers), not only Buf;
     # shape_heap_allocs: the part made inside shaping calls. Region/monad work (2026-11-25) lowers these.
-    ("first", "counter.heap_allocs", "max", 17_000),           # 15,868 today (182,577 before in-place layout buffer writes; 992,060 before flat index results)
-    ("first", "counter.shape_heap_allocs", "max", 11_500),     # 10,890 today, 41 shape calls (was 377,449; 25,797 before in-place context arena reset)
+    ("first", "counter.heap_allocs", "max", 16_000),           # 15,029 today (15,868 before per-face substitution workspace) (182,577 before in-place layout buffer writes; 992,060 before flat index results)
+    ("first", "counter.shape_heap_allocs", "max", 10_500),     # 9,988 today (per-face substitution workspace; 10,890 before), 41 shape calls (was 377,449; 25,797 before in-place context arena reset)
     ("background", "counter.wrap_builds", "max", 0),     # no rebuild while draining
     ("background", "counter.layout_builds", "max", 0),   # incremental only
     ("background", "counter.layout_updates", "max", 1),
@@ -55,7 +55,7 @@ DOCUMENT_BUDGETS = [
     ("warm_scroll_wheel", "counter.shape_calls", "median", 2),   # 1 today
     ("warm_scroll_wheel", "counter.shape_calls", "p95", 6),      # 4 today
     ("warm_scroll_wheel", "counter.alloc_calls", "p95", 250),    # 222 today with the shape-plan cache (was 465)
-    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 780),     # 730 today, 644 of it shaping (was 51,108)
+    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 700),     # 641 today (per-face substitution workspace; 730 before), 644 of it shaping (was 51,108)
 ]
 SEARCH_BUDGETS = [
     ("search", "counter.alloc_calls", "max", 1_200),     # 1,079 today for 50 notes

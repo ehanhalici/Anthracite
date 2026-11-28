@@ -18,8 +18,10 @@ fun glyph_substitution_validate_graph{gm:nat}(g: !OtSubstitutionGraph,m: !GlyphM
 fun glyph_substitution_validate{gm:nat}(g: !OtSubstitutionGraph,m: !GlyphMetadataOf(gm),run: !GlyphRun(1),lookup: int): GlyphPassStatus
 fun glyph_substitution_traversal(g: !OtSubstitutionGraph,lookup: int): GlyphSubstitutionTraversal
 fun glyph_substitution_capacity(run: !GlyphRun(1),limits: OtContextLimits): GlyphSubstitutionCapacity
+fun glyph_substitution_capacity_for(limits: OtContextLimits): GlyphSubstitutionCapacity
 fun glyph_substitution_workspace_make(limits: OtContextLimits,capacity: GlyphSubstitutionCapacity): GlyphSubstitutionWorkspaceRead
 fun glyph_substitution_workspace_dispose(w: GlyphSubstitutionWorkspace): void
+fun glyph_substitution_workspace_reset(w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace): void
 fun glyph_substitution_event_fault(status: GlyphPassStatus): GlyphSubstitutionEvent
 fun glyph_substitution_event_continue(depth: int): GlyphSubstitutionEvent
 fun glyph_substitution_event_done(depth: int,next: int,matched: bool): GlyphSubstitutionEvent
