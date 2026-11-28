@@ -7,9 +7,12 @@ fun native_shape_cache_parse_t(b: !Buf,info: SfntInfo,font: int) : NativeShapeCa
   val () = buf_unindex_borrow(b)
 in r end
 fun native_text_item_shape_t(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,assets: !NativeTextAssets,analysis: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale) : NativeItemShapeRead = let
+  val dir = bufn_make(3392)
+  val () = sfnt_direct_fill_buf(dir,b,info)
   val () = buf_index_borrow(b)
-  val r = native_text_item_shape(b,info,cache,assets,analysis,contexts,item,language,masks,scale)
+  val r = native_text_item_shape(dir,b,info,cache,assets,analysis,contexts,item,language,masks,scale)
   val () = buf_unindex_borrow(b)
+  val () = bufn_free(dir)
 in r end
 fun expected(row: NativeTextItem): string = if ieq(row.level,0) then
   "0120 0269 0000 0000 0003 0269 0000 0000 00F2 0269 0000 0000 0003 0269 0000 0000" else

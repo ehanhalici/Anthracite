@@ -19,12 +19,12 @@ fun font_shape_native_item(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnal
    Font's bytes beyond the call; shaping success is a separate condition. *)
 fun font_native_item_covered(f: !Font,assets: !NativeTextAssets,a: !NativeTextAnalysis,
   item: NativeTextItem,face: FontGlyphFace): bool
-fun font_native_slot_shape(slot: &Option_vt(NativeShapeCache) >> _,b: !Buf,info: SfntInfo,
+fun font_native_slot_shape(slot: &Option_vt(NativeShapeCache) >> _,dir: !BufN(3392),b: !Buf,info: SfntInfo,
   assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,
   token: FontNativeToken,language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale): FontNativeRead
-fun font_native_primary_shape(slot: &Option_vt(NativeShapeCache) >> _,b: !Buf,info: SfntMetadata,
+fun font_native_primary_shape(slot: &Option_vt(NativeShapeCache) >> _,dir: !BufN(3392),b: !Buf,info: SfntMetadata,
   assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,
   token: FontNativeToken,language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale): FontNativeRead
-fun font_native_fallback_shape(slot: &Option_vt(NativeShapeCache) >> _,b: &Option_vt(Buf) >> _,info: SfntMetadata,
+fun font_native_fallback_shape(slot: &Option_vt(NativeShapeCache) >> _,dir: !BufN(3392),b: &Option_vt(Buf) >> _,info: SfntMetadata,
   assets: !NativeTextAssets,a: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,
   token: FontNativeToken,language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale): FontNativeRead

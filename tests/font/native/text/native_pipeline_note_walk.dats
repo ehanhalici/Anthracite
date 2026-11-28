@@ -1,9 +1,12 @@
 #include "font/native/text/native_pipeline_note.hats"
 #include "support/test_errors.hats"
 fun native_text_item_shape_t(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,assets: !NativeTextAssets,analysis: !NativeTextAnalysis,contexts: !NativeTextContexts,item: NativeTextItem,language: OtShapeLanguage,masks: OtShapeMasks,scale: NativeShapeScale) : NativeItemShapeRead = let
+  val dir = bufn_make(3392)
+  val () = sfnt_direct_fill_buf(dir,b,info)
   val () = buf_index_borrow(b)
-  val r = native_text_item_shape(b,info,cache,assets,analysis,contexts,item,language,masks,scale)
+  val r = native_text_item_shape(dir,b,info,cache,assets,analysis,contexts,item,language,masks,scale)
   val () = buf_unindex_borrow(b)
+  val () = bufn_free(dir)
 in r end
 fun printing_of(category: int): bool =
   if ieq(category,26) orelse ieq(category,24) orelse ieq(category,25) then false else true

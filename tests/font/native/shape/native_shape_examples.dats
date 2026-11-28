@@ -1,9 +1,12 @@
 #include "font/native/shape/native_shape_test.hats"
 #include "support/test_errors.hats"
 fun native_shape_run_t(b: !Buf,info: SfntInfo,cache: !NativeShapeCache,plan: !NativeShapePlan,data: !NativeShapeData,text: !NativeShapeText,context: ArabicContext,scale: NativeShapeScale): NativeShapeRead = let
+  val dir = bufn_make(3392)
+  val () = sfnt_direct_fill_buf(dir,b,info)
   val () = buf_index_borrow(b)
-  val r = native_shape_run(b,info,cache,plan,data,text,context,scale)
+  val r = native_shape_run(dir,b,info,cache,plan,data,text,context,scale)
   val () = buf_unindex_borrow(b)
+  val () = bufn_free(dir)
 in r end
 fun native_shape_text_parse_t(b: !Buf,info: SfntInfo,plan: !NativeShapePlan,normalization: !NormalizationData,
   mcm: !PropertyMap(9),source: !ScalarText): NativeShapeTextRead = let
