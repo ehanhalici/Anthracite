@@ -140,6 +140,7 @@ extern fun k_libc_malloc(n: lint): ptr = "mac#anth_k_libc_malloc"
 extern fun k_libc_realloc(p: ptr, n: lint): ptr = "mac#anth_k_libc_realloc"
 extern fun k_libc_free(p: ptr): void = "mac#anth_k_libc_free"
 extern fun k_zero(p: ptr, n: lint): void = "mac#anth_k_zero"
+extern fun k_small_pages(off: lint, n: lint): void = "mac#anth_k_small_pages"
 extern fun k_copy(d: ptr, s: ptr, n: lint): void = "mac#anth_k_copy"
 extern fun k_size_lint(n: size_t): lint = "mac#anth_k_size_lint"
 extern fun k_lint_size(n: lint): size_t = "mac#anth_k_lint_size"
@@ -390,6 +391,9 @@ fun large_alloc(h: maybe_hid, size: lint): ptr = let
   val @(found, span) = span_take(segments, false)
   val s = clamp_seg(found)
 in if s < 0 then the_null_ptr else let
+    (* A block that fills a small part of its span keeps 4 KiB pages (set before the header is first touched):
+       a 2 MiB huge page would make the whole span resident. *)
+    val () = if size + PAGE_SIZE < span / 2L then k_small_pages(seg_offset(s), span) else ()
     val () = k_seg_set_magic(s, SEG_MAGIC) val () = k_seg_set_kind(s, SEG_LARGE) val () = k_seg_set_owner(s, h)
     val () = k_seg_set_span(s, span) val () = k_seg_set_usable(s, span - PAGE_SIZE) val () = k_seg_set_next(s, 0)
     val () = if h >= 0 then k_heap_set_segments(h, k_heap_segments(h) + 1L) else ()

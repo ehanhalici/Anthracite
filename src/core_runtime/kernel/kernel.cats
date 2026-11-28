@@ -402,6 +402,7 @@ static inline long anth_k_raw_off_aligned(void *p) { return ((long)((((uintptr_t
 static inline void anth_k_set_base(void *p, long off) { ((void)(anth_root_arena_base = (char *)(p) + (off))); }
 static inline int anth_k_protect(long off, long n) { return mprotect(anth_root_arena_base + (off), (size_t)(n), PROT_READ | PROT_WRITE); }
 static inline void anth_k_hugepage(long off, long n) { ((void)madvise(anth_root_arena_base + (off), (size_t)(n), MADV_HUGEPAGE)); }
+static inline void anth_k_small_pages(long off, long n) { ((void)madvise(anth_root_arena_base + (off), (size_t)(n), MADV_NOHUGEPAGE)); }
 static inline void anth_k_populate(long n) { ((void)madvise(anth_root_arena_base, (size_t)(n), MADV_POPULATE_WRITE)); }
 static inline void anth_k_populate_start(long n) { __extension__({ pthread_t anth_k_t; pthread_attr_t anth_k_at; pthread_attr_init(&anth_k_at); pthread_attr_setdetachstate(&anth_k_at, PTHREAD_CREATE_DETACHED); (void)pthread_create(&anth_k_t, &anth_k_at, anth_arena_populate, (void *)(intptr_t)(n)); pthread_attr_destroy(&anth_k_at); }); }
 static inline long anth_k_populate_bytes(void *p) { return ((long)(intptr_t)(p)); }
