@@ -90,6 +90,7 @@ Kalan (kaydırma izi, 166 shape çağrısı, toplam ~48.800 ayırma; Ek A/B, `tr
 - **Yüz önbelleği kuruluşu (bir kez):** `native_shape_cache_parse` → `glyph_metadata_build`, GPOS `ot_anchor_cache_read_n` (~5.000) kaydırmada yeni yüz (yedek font) ilk kullanıldığında; çağrı başına değil.
 - **Render (F6):** `matom_doc` (`ui_render/math_layout.hats:78`) her matematik atomu için `buf_make`; `mraw_doc` aynı. Kazıma `Buf`'ı `MCtx` ya da çağırandan geçmeli.
 Yöntem: her alt adımda iz → düzeltme → `:5.0` doğrulama → bütçe ratchet. Ölçüt: kaydırmada `shape_heap_allocs` p95 ≈ 0.
+**Değerlendirme (F3b sonrası):** çağrı başına ~280 ayırma ~60 yere 1–7'şer dağılmış durumda; tek tek kaldırmanın getirisi azaldı (yüz başına pencere tutmak yalnız ~10/çağrı). Kalanların çoğu çağrı ömürlü geçiciler (çalışma alanları, analiz iş tamponları, normalizasyon, span tabloları) → doğru araç 4.3'teki iş bölgesi (F1): shape girişinde bölge açılır/`reset`, bu tamponlar bölgeden alınır. Sonuç olarak saklananlar (`NativeTextAnalysis`, `FontSpanLayout`) bölge dışında kalır. Sök-kur desenleri (`val+ ~GlyphRun(...)` + yeniden kurma, 31 dosyada 37 yer) F4 referans aktarımıyla birlikte ele alınmalı.
 
 ### 4.2 Açılış maliyeti (arena süresinin çoğu burada)
 - `font_open <- workspace_worker_font`: her worker fontu ayrı açıyor (font baytları + önbellekler kopyası). Salt okunur font görüntüsünü paylaş (kural: paylaşılan veri salt okunur olabilir; `.agents/rules/threading_and_memory_layout.md`).
