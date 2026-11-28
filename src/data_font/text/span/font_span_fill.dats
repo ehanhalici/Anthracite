@@ -73,10 +73,10 @@ fun placed{n,i:nat | i < n}(f: !Font,assets: !NativeTextAssets,a: !NativeTextAna
   case+ font_span_candidate(f,assets,a,item) of
   | SpanTabCandidate() => tab(layout,index,item,font_span_space_shape(f,assets,options),pen)
   | SpanLineEndCandidate() => line_end(layout,index,item,font_span_space_shape(f,assets,options))
-  | SpanPrimaryCandidate() => stored(layout,index,item,font_span_shape(f,assets,a,c,item,options))
-  | SpanFallbackCandidate() => stored(layout,index,item,font_span_shape(f,assets,a,c,item,options))
-  | SpanSymbolCandidate() => stored(layout,index,item,font_span_shape(f,assets,a,c,item,options))
-  | SpanEmojiCandidate() => stored(layout,index,item,font_span_shape(f,assets,a,c,item,options))
+  | SpanPrimaryCandidate() => stored(layout,index,item,font_span_shape_on(f,assets,a,c,item,options,GlyphPrimaryFace()))
+  | SpanFallbackCandidate() => stored(layout,index,item,font_span_shape_on(f,assets,a,c,item,options,GlyphFallbackFace()))
+  | SpanSymbolCandidate() => stored(layout,index,item,font_span_shape_on(f,assets,a,c,item,options,GlyphSymbolFace()))
+  | SpanEmojiCandidate() => stored(layout,index,item,font_span_shape_on(f,assets,a,c,item,options,GlyphEmojiFace()))
   | SpanMissingCandidate() => let val+ NativeTextAnalysis(text,bidi,scripts,breaks,graphemes,source_length)=a
     val @(found,first)=scalar_value_opt(text,item.start)
     val ()=if found then println!("event=native_span_coverage first_scalar=",first)
