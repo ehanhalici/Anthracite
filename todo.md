@@ -16,6 +16,7 @@ Tarih: 2026-11-27. Ana dal: `ats2-purity-gate` = `1af68ac8`. Hiçbir şey push e
 - Opak sahipler 10 (Ingress, WorkerIngress dahil); bölge monadı eklenirse bilinçli olarak 11.
 - `~/.config`'e yazma; uygulama denemeleri `ANTHRACITE_CONFIG_DIR=<kopya>` ile. `obsidian_notlar` salt okunur.
 - Kök dizindeki izlenmeyen dotfile'ları (`.bashrc`, `.claude/`, `.agents/skills/`, `build-verify/` …) commit etme. `tools/font/font_probe.dats`'taki yerel değişiklik kullanıcınındır, dokunma.
+- **Öncelik CPU ve paralellik, sonra RAM** (kullanıcı, 2026-11-28; `.agents/rules/threading_and_memory_layout.md` kural 9). RAM ile CPU takas edilir; çatışınca RAM harcanıp CPU korunur. Ortaklaştırma (paylaşılan yapı) yerine iş parçacığı başına kopya: bir iş parçacığının yazdığı ortak satır diğer çekirdekleri bekletir (cache satırı geçişi), paralelliğin anlamı kalmaz. Salt okunur paylaşım yalnız iş parçacıkları başladıktan sonra hiç yazılmayan ve yazılan bir satırla komşu olmayan veride. RAM tasarrufu yalnız A/B'de CPU-nötrse ve iş parçacıklarını bağımsız bırakıyorsa kabul; RAM yine de boşa harcanmaz (hiçbir şeyin okumadığı yerleşik sayfalar gibi).
 - Kullanıcı tercihi: işleri ben (ana ajan) faz faz yaparım; Sonnet alt ajanları yalnız mekanik ve çakışmasız işlerde, denetimde. (Geçmişte alt ajanlar takıldı / doğrulamadan durdu / perf regresyonu getirdi.)
 
 ## 2. Derleme ve doğrulama (her adımdan sonra)
@@ -78,25 +79,25 @@ Sayılar (F0 → şimdi):
 
 CPU profili: arena ayır/bırak süresi koşunun %40,6'sıydı → %34 ve bunun neredeyse tamamı artık **açılış** (worker font açma, Unicode dosya okuma, tablo büyütme, gömülü font, bidi tabloları).
 
-## 4. Kalanlar (öncelik sırasıyla)
+## 4. Kalanlar (öncelik sırasıyla — CPU ve paralellik önce, bkz. §1 ve kural 9)
 
-### 4.1 Shaping çağrısı başına kalan ayırmalar (F3, devam ediyor)
-Yapıldı (F3a, F3b): `GlyphLinkRef` kutusuz; iç içe lookup başına `glyph_context_arena_reset` kutusu (kaydırma ayırmalarının %28'i) yerinde; `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. İlk kare shaping 25.797 → 11.546, kaydırma p95 1.714 → 794.
-Kalan (kaydırma izi, 166 shape çağrısı, toplam ~48.800 ayırma; Ek A/B, `trfn.py` gruplaması):
-- **Glif çalışma alanları (~%10):** `glyph_substitution_workspace_make` (window + stack + context arena + output + 3 `bufn`) ve `glyph_position_schedule_apply/execute` (window + `glyph_position_lookup_workspace_make` + `glyph_storage_link`/graph map), `glyph_position_finish`, `native_shape_clear_advances`, `checked_43` (`native_shape_positioned`). Çözüm: yüz başına `NativeShapeCache` (`native_shape_substitute.dats`, alanlar `m,sub,pos,face,plans`) içinde kalıcı çalışma alanı; `glyph_substitution_schedule_budget`/`glyph_position_schedule_apply` `&w` alsın, çağrı başında `fit` (gerekirse büyüt) + reset. Sınırlar (`OtContextLimits`) yüz başına sabit, kapasite koşuya bağlı → büyüyen tampon.
-- **Metin analizi (~%20):** `text_decode`, `bidi_document_make/line/blank`, `bidi_runs_make/sequence`, `script_items_budget`, `line_tokens_make`, `native_text_analysis_window` (`make_window`, `word_column`). Dikkat: `NativeTextAnalysis` sonucu paragraf önbelleğinde (`VisualParagraph`) saklanıyor; bu buffer'lar geçici değil, sonuç. Yalnız iş tamponları (`make_work_54`, `alloc_47 workspace`) yeniden kullanılabilir; sonuçlar için F1 havuzu gerekir.
-- **Normalizasyon (~%6):** `normalization_decompose_range` (`cols_make`, `expand_sized`), `normalization_order`, `normalization_compose` her çağrıda tampon kurar → oturum başına kazıma tamponu.
-- **Span (~%5):** `font_span_items_make` (`cut_table`), `font_span_order` (`flag_table`) — span sonucu kalıcı, tablolar geçici.
-- **Yüz önbelleği kuruluşu (bir kez):** `native_shape_cache_parse` → `glyph_metadata_build`, GPOS `ot_anchor_cache_read_n` (~5.000) kaydırmada yeni yüz (yedek font) ilk kullanıldığında; çağrı başına değil.
-- **Render (F6):** `matom_doc` (`ui_render/math_layout.hats:78`) her matematik atomu için `buf_make`; `mraw_doc` aynı. Kazıma `Buf`'ı `MCtx` ya da çağırandan geçmeli.
-Yöntem: her alt adımda iz → düzeltme → `:5.0` doğrulama → bütçe ratchet. Ölçüt: kaydırmada `shape_heap_allocs` p95 ≈ 0.
-**Değerlendirme (F3b sonrası):** çağrı başına ~280 ayırma ~60 yere 1–7'şer dağılmış durumda; tek tek kaldırmanın getirisi azaldı (yüz başına pencere tutmak yalnız ~10/çağrı). Kalanların çoğu çağrı ömürlü geçiciler (çalışma alanları, analiz iş tamponları, normalizasyon, span tabloları) → doğru araç 4.3'teki iş bölgesi (F1): shape girişinde bölge açılır/`reset`, bu tamponlar bölgeden alınır. Sonuç olarak saklananlar (`NativeTextAnalysis`, `FontSpanLayout`) bölge dışında kalır. Sök-kur desenleri (`val+ ~GlyphRun(...)` + yeniden kurma, 31 dosyada 37 yer) F4 referans aktarımıyla birlikte ele alınmalı.
+Revizyon (2026-11-28): sıralama CPU kazancına göre yeniden yapıldı. Arena küçük ayırma/bırakma kalıcı durumda CPU'nun %0,1'i (ölçüldü), bu yüzden yalnız ayırma sayısını düşüren işler (F1, F3 kalanı) geriye alındı; bellek işleri yalnız CPU-nötr ve iş parçacıklarını bağımsız bırakan kısımlarıyla kaldı. Ortaklaştırma (Unicode verisi paylaşımı) plandan çıkarıldı.
 
-### 4.2 Açılış ve bellek ayak izi
+### 4.1 F5 — GPOS bağlama yeniden tasarımı (CPU)
+Dallar: `wave8-cov` (cov 6–10, GPOS; `ad12e006`) ilk karede shaping'i ~%10, `visual_prepare`'i %3–4 yavaşlattığı için BİRLEŞTİRİLMEDİ; `wave8-perf` (`Option_vt`→düz kayıt bind denemesi; yavaşlamayı çözmedi, ölçüldü) kaynak olarak duruyor. Ölçülmüş bulgular: yavaşlama cov 6 (GPOS single/cursive) ile başlar, cov 7 (pair/mark) ile artar; ayırma değil (2.296 bind ayırmasını kaldırmak değiştirmedi); büyüyen kayıtlar (coverage 5→7, classdef 6→9, PairInfo 22→32 kelime), sabit başlık ofsetinin çalışma zamanı `head` alanı olması, sorgu başına 2–3 sarmalayıcı + `image <= bufn_capacity`, dışa açık `_ref` sorguların inline edilememesi.
+Plan: kodlamaya göre ayrı tipler (`OtCoverageListOf`/`RangesOf`, sabit başlık 4; boş kapsam ayrı kurucu → `head` kalkar), tanımlayıcılar font önbelleğinde SoA, görüntü denetimi shape girişinde bir kez, sıcak sorgu yardımcıları `.hats` ile çağıranın derleme birimine. Hedef: `visual_prepare`/`font_glyph` tabana göre ≤ %0.
+
+
+### 4.2 F4 — Referans aktarımı + PX45 (CPU: sıcak döngülerde büyük kayıt kopyaları)
+Sıcak döngülerde büyük kayıtlar değerle kopyalanıyor (~123 parametre, yalnız 37'si `&`): `GlyphRunMeta` (200 yer), `GlyphScale`, `OtLookupFlags`, `GlyphCore`, `OtShapeContext`, `OtLayoutInfo`, `VisualKey` (`visual_projection.dats:518` düğüm döngüsü), `OtContextInfoOf`, `GdefClassMetadata` (`gdef_classes_query.dats:20-25` çift kopya), `GlyphView` (`glyph_position_query` glif başına). Kuyruk özyinelemesi her turda argümanları yeniden kopyalar. `&T`/`!T` ve dizi elemanında `array_ptr_takeout`. Yeni paranoid kuralı PX45 (sıcak modülde değerle büyük kayıt) — BİLGİ seviyesi, sayısı yalnız düşer.
+
+Sök-kur desenleri (`val+ ~GlyphRun(...)` + yeniden kurma, 31 dosyada 37 yer) bu fazda `&`/`@`+`fold@` ile ele alınır: hem kopya hem kutu.
+
+### 4.3 Açılış CPU'su ve bellek (yalnız CPU-nötr kısımlar)
 Ölçüldü (2026-11-28, `:5.0`): ilk kareye ~110 ms; bu sürede süreç yalnız ~18 ms CPU harcıyor (`plat_open` X/GL %33, ilk kare raster/atlas %33, worker başlangıcı %18). Profilde `large_alloc` %29 görünmesi 11 worker'ın arka planda font/tablo kurmasından; ilk kareyi geciktirmiyor. Asıl sorun bellekti: arena + THP=always ile RSS 686 MB (libc 224 MB) — 32 KiB üstü her blok bir 2 MiB segment alıyor ve THP onu tamamen yerleşik yapıyordu. Yapıldı: span'inin yarısından azını dolduran büyük bloklara `MADV_NOHUGEPAGE` (başlık ilk dokunulmadan önce; `kernel.cats` `anth_k_small_pages`) → benchmark RSS 686 → 354 MB, uygulama 235 → 216 MB; açılış ve kareler nötr.
 Kalan (büyük ayırma izi, 2026-11-28: `large_alloc`'a boyut+backtrace kancası, yalnız karalama derlemede): 311 büyük ayırma gerçekte 116 MB ister ama 2 MiB span yuvarlamasıyla 646 MB adres alanı kaplar (ortalama 373 KB istek → 1 segment). Kaynaklar (12 = ana + 11 worker):
 - ~~Worker metin ölçüm tabloları~~ yapıldı: `FontTextMetrics` kova ve arena boyutu tip parametresi (`{b,a}`, `BufN(208*b)`, `BufN(a)`); ana oturum 8192 kova + 2 MiB (değişmedi), worker oturumu `font_text_enable_worker` ile 1024 kova + 256 KiB. Ana tabloda kova hash'in kendisi (bölme yok). Benchmark RSS 354 → 300 MB; worker arka plan fazı ve açılış aynı; A/B `doc_layout` +%0,6..1,3 medyan (profilde ölçüm fonksiyonları farkta yok, toplam CPU −%3,9).
-- **Unicode veri dosyaları her iş parçacığında yeniden okunuyor** 34,5 MB okuma (73× `text_file_read_max` ← `ingress_answer`) + normalizasyon 6,8 MB + bidi 3,7 MB + özellik tabloları ~3,3 MB. Paylaşmak `.agents/rules/threading_and_memory_layout.md` kural 2 ile çelişiyor (worker kendi `FontTextSession`'ına sahip) ve iki iş parçacığının aynı doğrusal `NativeTextAssets`'i okuması ATS2'de ancak yasak `praxi`/`$UN` ile ifade edilir → mimari karar, kullanıcıya sorulmalı. Tahmini yerleşik kazanç ~20 MB (okuma tamponları zaten bırakılıyor).
+- **Unicode veri dosyaları her iş parçacığında yeniden okunuyor** — PAYLAŞILMAYACAK (kural 9: iş parçacığı başına kopya bilinçli). Yapılabilecek: ayrıştırmayı hızlandırmak (dosya boyuyla önceden boyutlandırma, `buf_extend` ikiye katlamasını kaldırma) — worker başına CPU düşer, kopya kalır. Eski not: 34,5 MB okuma (73× `text_file_read_max` ← `ingress_answer`) + normalizasyon 6,8 MB + bidi 3,7 MB + özellik tabloları ~3,3 MB. Paylaşmak `.agents/rules/threading_and_memory_layout.md` kural 2 ile çelişiyor (worker kendi `FontTextSession`'ına sahip) ve iki iş parçacığının aynı doğrusal `NativeTextAssets`'i okuması ATS2'de ancak yasak `praxi`/`$UN` ile ifade edilir → mimari karar, kullanıcıya sorulmalı. Tahmini yerleşik kazanç ~20 MB (okuma tamponları zaten bırakılıyor).
 - **Worker `Font`'u** 14,6 MB (66×; her biri 1 MB atlas `BufN(FONT_ATLAS_BYTES)` + tablolar; worker çizmez). Seçenek: worker için atlassız hafif font tipi.
 - **Arena orta boy bloklar:** 32 KiB–1 MiB arası istekler bütün bir 2 MiB segment alıyor. Seçenek: segment içi 64 KiB sayfalardan orta boy sınıflar (ayırıcı değişikliği, ATS tarafında).
 - **Kalan arena/THP farkı (2026-11-28 ölçümü, güncel ikili):** arena RSS 300 MB, libc 188 MB. Denenen ve UYGULANMAYAN seçenekler (karalama derleme, A/B `:5.0`):
@@ -106,18 +107,30 @@ Kalan (büyük ayırma izi, 2026-11-28: `large_alloc`'a boyut+backtrace kancası
   Üçü birlikte 300 → 209 MB. Karar: hız bedeli olmadan yapılabilecek kısım bitti; daha fazlası için önceden doldurmayı yalnız ana heap'in ilk segmentlerine sınırlamak gibi daha ince bir politika gerekir.
 - Ölçüm araçları (scratchpad, gerekirse yeniden yaz): ilk kareye süre `ttff.py` (exec → `event=document_frame sample=0`), açılış profili `CPUPROFILESIGNAL=12` ile exec → ilk kare, RSS `/proc/<pid>/status` + `smaps_rollup AnonHugePages`.
 
-### 4.3 F1 — Bölge monadı (arena üstünde nesilli bölgeler)
-Tasarım (plan §1): `absview Region(r)` doğrusal jeton, `RArr(a,r,n)` erişimi `!Region(r)` ister, `region_reset` `Region(r) >> Region(r2) | r2 > r` (eski nesil tip düzeyinde kullanılamaz), `region_close`; ömürler: font / kare / iş (worker başına). Jetonlar kabukta açılır (yeni kapı: ATS024 `region_open` yalnız kabukta, M007). **Dikkat:** ham baytları tipli diziye çevirmek `praxi`/cast gerektirebilir (yasak). Önerilen güvenli yol: eleman tipine göre büyüyen `arrayptr` havuzları (GlyphContextArena deseni) + nesil indeksi; tip kanıtı `Pool(a,r,u)` kullanılan uzunluk indeksiyle. Plan/metin önbelleklerindeki gibi yerinde ödünç (commit `bellek F2d`) ve 4.1'deki yeniden kullanım çoğu ihtiyacı F1 olmadan karşılayabilir; F1'i, kare ve iş ömürlü geçiciler (render buffer'ları, arama satır buffer'ları) için uygula.
+- Worker küçük ölçüm tablosu (`b73057b2`, 1024 kova): kural 9 gereği yeniden kontrol et — worker'ların ıska oranı/`background` fazı büyük tabloya göre kötüleşirse büyük tabloya dön (RAM pahasına CPU).
 
-### 4.4 F4 — Referans aktarımı + PX45
-Sıcak döngülerde büyük kayıtlar değerle kopyalanıyor (~123 parametre, yalnız 37'si `&`): `GlyphRunMeta` (200 yer), `GlyphScale`, `OtLookupFlags`, `GlyphCore`, `OtShapeContext`, `OtLayoutInfo`, `VisualKey` (`visual_projection.dats:518` düğüm döngüsü), `OtContextInfoOf`, `GdefClassMetadata` (`gdef_classes_query.dats:20-25` çift kopya), `GlyphView` (`glyph_position_query` glif başına). Kuyruk özyinelemesi her turda argümanları yeniden kopyalar. `&T`/`!T` ve dizi elemanında `array_ptr_takeout`. Yeni paranoid kuralı PX45 (sıcak modülde değerle büyük kayıt) — BİLGİ seviyesi, sayısı yalnız düşer.
+### 4.4 Shaping çağrı başı ayırmalar (F3 kalanı; CPU etkisi küçük, düşük öncelik)
+Yapıldı (F3a, F3b): `GlyphLinkRef` kutusuz; iç içe lookup başına `glyph_context_arena_reset` kutusu (kaydırma ayırmalarının %28'i) yerinde; `arabic_boundary_of` karakter başına `Some_vt` → düz kayıt; `doc_visual_node_bottom` düz. İlk kare shaping 25.797 → 11.546, kaydırma p95 1.714 → 794.
+Kalan (kaydırma izi, 166 shape çağrısı, toplam ~48.800 ayırma; Ek A/B, `trfn.py` gruplaması):
+- **Glif çalışma alanları (~%10):** `glyph_substitution_workspace_make` (window + stack + context arena + output + 3 `bufn`) ve `glyph_position_schedule_apply/execute` (window + `glyph_position_lookup_workspace_make` + `glyph_storage_link`/graph map), `glyph_position_finish`, `native_shape_clear_advances`, `checked_43` (`native_shape_positioned`). Çözüm: yüz başına `NativeShapeCache` (`native_shape_substitute.dats`, alanlar `m,sub,pos,face,plans`) içinde kalıcı çalışma alanı; `glyph_substitution_schedule_budget`/`glyph_position_schedule_apply` `&w` alsın, çağrı başında `fit` (gerekirse büyüt) + reset. Sınırlar (`OtContextLimits`) yüz başına sabit, kapasite koşuya bağlı → büyüyen tampon.
+- **Metin analizi (~%20):** `text_decode`, `bidi_document_make/line/blank`, `bidi_runs_make/sequence`, `script_items_budget`, `line_tokens_make`, `native_text_analysis_window` (`make_window`, `word_column`). Dikkat: `NativeTextAnalysis` sonucu paragraf önbelleğinde (`VisualParagraph`) saklanıyor; bu buffer'lar geçici değil, sonuç. Yalnız iş tamponları (`make_work_54`, `alloc_47 workspace`) yeniden kullanılabilir; sonuçlar için F1 havuzu gerekir.
+- **Normalizasyon (~%6):** `normalization_decompose_range` (`cols_make`, `expand_sized`), `normalization_order`, `normalization_compose` her çağrıda tampon kurar → oturum başına kazıma tamponu.
+- **Span (~%5):** `font_span_items_make` (`cut_table`), `font_span_order` (`flag_table`) — span sonucu kalıcı, tablolar geçici.
+- **Yüz önbelleği kuruluşu (bir kez):** `native_shape_cache_parse` → `glyph_metadata_build`, GPOS `ot_anchor_cache_read_n` (~5.000) kaydırmada yeni yüz (yedek font) ilk kullanıldığında; çağrı başına değil.
+- **Render (F6):** `matom_doc` (`ui_render/math_layout.hats:78`) her matematik atomu için `buf_make`; `mraw_doc` aynı. Kazıma `Buf`'ı `MCtx` ya da çağırandan geçmeli.
+Yöntem: her alt adımda iz → düzeltme → `:5.0` doğrulama → bütçe ratchet. Ölçüt: kaydırmada `shape_heap_allocs` p95 ≈ 0.
+**Değerlendirme (F3b sonrası):** çağrı başına ~280 ayırma ~60 yere 1–7'şer dağılmış durumda; tek tek kaldırmanın getirisi azaldı (yüz başına pencere tutmak yalnız ~10/çağrı). Kalanların çoğu çağrı ömürlü geçiciler (çalışma alanları, analiz iş tamponları, normalizasyon, span tabloları) → doğru araç 4.5'teki iş bölgesi (F1): shape girişinde bölge açılır/`reset`, bu tamponlar bölgeden alınır. Sonuç olarak saklananlar (`NativeTextAnalysis`, `FontSpanLayout`) bölge dışında kalır. Sök-kur desenleri (`val+ ~GlyphRun(...)` + yeniden kurma, 31 dosyada 37 yer) F4 referans aktarımıyla birlikte ele alınmalı.
 
-### 4.5 F5 — GPOS bağlama yeniden tasarımı (bekleyen)
-Dallar: `wave8-cov` (cov 6–10, GPOS; `ad12e006`) ilk karede shaping'i ~%10, `visual_prepare`'i %3–4 yavaşlattığı için BİRLEŞTİRİLMEDİ; `wave8-perf` (`Option_vt`→düz kayıt bind denemesi; yavaşlamayı çözmedi, ölçüldü) kaynak olarak duruyor. Ölçülmüş bulgular: yavaşlama cov 6 (GPOS single/cursive) ile başlar, cov 7 (pair/mark) ile artar; ayırma değil (2.296 bind ayırmasını kaldırmak değiştirmedi); büyüyen kayıtlar (coverage 5→7, classdef 6→9, PairInfo 22→32 kelime), sabit başlık ofsetinin çalışma zamanı `head` alanı olması, sorgu başına 2–3 sarmalayıcı + `image <= bufn_capacity`, dışa açık `_ref` sorguların inline edilememesi.
-Plan: kodlamaya göre ayrı tipler (`OtCoverageListOf`/`RangesOf`, sabit başlık 4; boş kapsam ayrı kurucu → `head` kalkar), tanımlayıcılar font önbelleğinde SoA, görüntü denetimi shape girişinde bir kez, sıcak sorgu yardımcıları `.hats` ile çağıranın derleme birimine. Hedef: `visual_prepare`/`font_glyph` tabana göre ≤ %0.
+Not: kural 9'a uygun çözüm iş parçacığı başına yeniden kullanılan çalışma alanları (her worker kendi kopyası); paylaşılan havuz değil.
+
+### 4.5 F1 — Bölge monadı (düşük öncelik)
+Tasarım (plan §1): `absview Region(r)` doğrusal jeton, `RArr(a,r,n)` erişimi `!Region(r)` ister, `region_reset` `Region(r) >> Region(r2) | r2 > r` (eski nesil tip düzeyinde kullanılamaz), `region_close`; ömürler: font / kare / iş (worker başına). Jetonlar kabukta açılır (yeni kapı: ATS024 `region_open` yalnız kabukta, M007). **Dikkat:** ham baytları tipli diziye çevirmek `praxi`/cast gerektirebilir (yasak). Önerilen güvenli yol: eleman tipine göre büyüyen `arrayptr` havuzları (GlyphContextArena deseni) + nesil indeksi; tip kanıtı `Pool(a,r,u)` kullanılan uzunluk indeksiyle. Plan/metin önbelleklerindeki gibi yerinde ödünç (commit `bellek F2d`) ve 4.4'teki yeniden kullanım çoğu ihtiyacı F1 olmadan karşılayabilir; F1'i, kare ve iş ömürlü geçiciler (render buffer'ları, arama satır buffer'ları) için uygula.
+
+Revizyon: ölçülen CPU kazancı ~0; yalnız bir sıcak yolda CPU kazancı ölçülürse ve bölge iş parçacığı başına olursa uygula.
 
 ### 4.6 F6–F7 — Render/arama ve font bölgeleri
 Render: `heading_top_pad.hats` (düğüm başına 3–4 `buf_make`), `draw_tabrow_impl.hats`, `math_layout.hats`, `embed_*`, `render_memo.hats` (`buffer_clone`). Arama: `src/search/ix_match.dats` satır/aday/isabet buffer'ları, `search_parallel.dats` iş sonuçları. Font bölgesi: OT önbellekleri (F5 SoA ile birlikte).
+
 
 ### 4.7 Küçük açık işler (kapsam dışı ama not)
 - glyph/** içinde 204 `~1` nöbetçisi; CFF `cff_call` alt program indeksi lift'i; `glyph_position_lookup_graph_map`'te 6 `airlock_int`.
@@ -125,6 +138,7 @@ Render: `heading_top_pad.hats` (düğüm başına 3–4 `buf_make`), `draw_tabro
 - Satır içi eksik gömmenin "[Icerik bulunamadi]" kutusu metnin üstüne biniyor (eskiden beri, render hatası).
 - Hebrew/Devanagari yedek yazı yüzü yok; emoji ten tonu kutu.
 - `rend_flush` bir ölçümde en iyi koşuda +%2–3 göründü (GL; değişikliklerle ilgisiz görünüyor) — tekrar ölç.
+
 
 ## 5. Dallar ve worktree'ler
 - Ana: `ats2-purity-gate`. Birleşmiş geliştirme dalları ve worktree'leri silindi (2026-11-25).

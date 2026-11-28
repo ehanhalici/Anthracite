@@ -40,3 +40,14 @@
 8. **Work size.** A job's working set fits half a worker's L2 share
    (`workers_chunk_bytes`); files are never split across jobs. Prefer
    several small jobs per worker over one large one so stealing can balance.
+9. **CPU and parallelism before RAM.** RAM and CPU trade against each other; when they
+   conflict, spend RAM to save CPU and keep threads independent. Prefer a per-thread copy
+   (each worker its own tables, caches, workspaces) over one shared structure: shared data
+   that any thread writes forces cache-line transfers between cores (the writer invalidates
+   the line, the others stall until it is coherent again) and the parallel speed-up is lost.
+   Read-only sharing is allowed only for data that is never written after the threads start
+   and does not sit on a line that something else writes. A RAM saving is accepted only when
+   it is CPU-neutral under A/B (`tools/performance/ab_compare.py`, `:5.0`) and keeps the
+   threads independent; a change that saves RAM but costs CPU or adds cross-thread traffic
+   is rejected. RAM is still not wasted: drop allocations that buy no CPU (e.g. resident
+   pages nothing reads).
