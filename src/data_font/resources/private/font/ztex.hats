@@ -5,7 +5,7 @@ fun zero_words {c:nat}{i,r:nat | 4*(i+r) <= c} .<r>. (b: !BufN(c), i: int(i), r:
   if r = 0 then () else let val () = bufn_set32(b, i, 0) in zero_words(b, i + 1, r - 1) end
 
 implement font_open() = FONT(@{
-  file= buf_make(FONT_OPEN_FILE_INITIAL_BYTES), fb_file= None_vt(), sy_file= None_vt(), em_file= None_vt(), info= sfnt_metadata_empty(), fb_info= sfnt_metadata_empty(), sy_info= sfnt_metadata_empty(), em_info= sfnt_metadata_empty()
+  file= buf_make(FONT_OPEN_FILE_INITIAL_BYTES), dir= bufn_make(3392), fb_dir= bufn_make(3392), sy_dir= bufn_make(3392), em_dir= bufn_make(3392), fb_file= None_vt(), sy_file= None_vt(), em_file= None_vt(), info= sfnt_metadata_empty(), fb_info= sfnt_metadata_empty(), sy_info= sfnt_metadata_empty(), em_info= sfnt_metadata_empty()
 , atlas= bufn_make(FONT_ATLAS_BYTES), cache= bufn_make(FONT_CACHE_BYTES)
 , xs= bufn_make(FONT_POINT_BYTES), ys= bufn_make(FONT_POINT_BYTES), fl= bufn_make(FONT_FLAG_BYTES)
 , ends= bufn_make(FONT_END_BYTES), edges= bufn_make(FONT_EDGE_BYTES), cov= bufn_make(FONT_COVERAGE_BYTES)
@@ -34,6 +34,10 @@ implement font_free(f) = let
   val () = font_native_cache_release(s.native_emoji)
   val () = rend_tex_free(s.tex)
   val () = buf_free(s.file)
+  val () = bufn_free(s.dir)
+  val () = bufn_free(s.fb_dir)
+  val () = bufn_free(s.sy_dir)
+  val () = bufn_free(s.em_dir)
   val () = release_fallback(s.fb_file)
   val () = release_fallback(s.sy_file)
   val () = release_fallback(s.em_file)

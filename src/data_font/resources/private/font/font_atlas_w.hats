@@ -105,6 +105,7 @@ implement clear_atlas(f) =
 implement install_face_tables(f, info) = case+ f of
   | @FONT(s) => let
       val () = s.info := @{present=true,info=info}
+      val () = sfnt_direct_fill_buf(s.dir,s.file,info)
       val () = s.cff_ctx := (case+ info.outline of
         | OutlineTrueType() => sfnt_cff_context_empty()
         | OutlineCff() => sfnt_cff_context(s.file, info))
@@ -122,6 +123,7 @@ implement swap_fb(f) = case+ f of
           val () = s.fb_file := Some_vt(previous)
           val ti = s.info; val () = s.info := s.fb_info; val () = s.fb_info := ti
           val tc = s.cff_ctx; val () = s.cff_ctx := s.fb_cff_ctx; val () = s.fb_cff_ctx := tc
+          val td = s.dir; val () = s.dir := s.fb_dir; val () = s.fb_dir := td
         in fold@(f) end
       | ~None_vt() => let
           val () = s.fb_file := None_vt()
@@ -145,6 +147,7 @@ in case+ f of
   | @FONT(s) => let
       val () = font_native_cache_reset(s.native_fallback)
       val () = s.native_fb_generation := font_native_generation_next(s.native_fb_generation)
+      val () = sfnt_direct_fill_buf(s.fb_dir,b,info)
       val old = s.fb_file; val () = s.fb_file := Some_vt(b)
       val () = s.fb_info := @{present=true,info=info}
       val () = s.fb_cff_ctx := cff_ctx
@@ -172,6 +175,7 @@ implement swap_sy(f) = case+ f of
           val () = s.sy_file := Some_vt(previous)
           val ti = s.info; val () = s.info := s.sy_info; val () = s.sy_info := ti
           val tc = s.cff_ctx; val () = s.cff_ctx := s.sy_cff_ctx; val () = s.sy_cff_ctx := tc
+          val td = s.dir; val () = s.dir := s.sy_dir; val () = s.sy_dir := td
         in fold@(f) end
       | ~None_vt() => let
           val () = s.sy_file := None_vt()
@@ -184,6 +188,7 @@ in case+ f of
   | @FONT(s) => let
       val () = font_native_cache_reset(s.native_symbol)
       val () = s.native_sy_generation := font_native_generation_next(s.native_sy_generation)
+      val () = sfnt_direct_fill_buf(s.sy_dir,b,info)
       val old = s.sy_file; val () = s.sy_file := Some_vt(b)
       val () = s.sy_info := @{present=true,info=info}
       val () = s.sy_cff_ctx := cff_ctx
@@ -211,6 +216,7 @@ implement swap_em(f) = case+ f of
           val () = s.em_file := Some_vt(previous)
           val ti = s.info; val () = s.info := s.em_info; val () = s.em_info := ti
           val tc = s.cff_ctx; val () = s.cff_ctx := s.em_cff_ctx; val () = s.em_cff_ctx := tc
+          val td = s.dir; val () = s.dir := s.em_dir; val () = s.em_dir := td
         in fold@(f) end
       | ~None_vt() => let
           val () = s.em_file := None_vt()
@@ -226,6 +232,7 @@ in case+ f of
   | @FONT(s) => let
       val () = font_native_cache_reset(s.native_emoji)
       val () = s.native_em_generation := font_native_generation_next(s.native_em_generation)
+      val () = sfnt_direct_fill_buf(s.em_dir,b,info)
       val old = s.em_file; val () = s.em_file := Some_vt(b)
       val () = s.em_info := @{present=true,info=bare}
       val () = s.em_cff_ctx := cff_ctx

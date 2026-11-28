@@ -52,7 +52,7 @@ staload "data_font/resources/font_registry.sats"
 #define FONT_CFF_STACK_BYTES 256
 
 datavtype Font_ = FONT of @{
-  file= Buf, fb_file= Option_vt(Buf), sy_file= Option_vt(Buf), em_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, sy_info= SfntMetadata, em_info= SfntMetadata, atlas= BufN(FONT_ATLAS_BYTES), cache= BufN(FONT_CACHE_BYTES)
+  file= Buf, dir= BufN(3392), fb_dir= BufN(3392), sy_dir= BufN(3392), em_dir= BufN(3392), fb_file= Option_vt(Buf), sy_file= Option_vt(Buf), em_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, sy_info= SfntMetadata, em_info= SfntMetadata, atlas= BufN(FONT_ATLAS_BYTES), cache= BufN(FONT_CACHE_BYTES)
 , xs= BufN(FONT_POINT_BYTES), ys= BufN(FONT_POINT_BYTES), fl= BufN(FONT_FLAG_BYTES)
 , ends= BufN(FONT_END_BYTES), edges= BufN(FONT_EDGE_BYTES), cov= BufN(FONT_COVERAGE_BYTES)
 , px= [n:nat] int(n), asc= int, desc= int, lgap= int

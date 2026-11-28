@@ -122,6 +122,11 @@ fun sfnt_info_empty {m:nat} (m: int(m)): SfntInfoOf(m)
 (* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar.
    The face is one of the first m bytes (its length) of an owner of capacity n. *)
 fun sfnt_map_n {n,m:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), cp: int): [g:nat] int(g)
+(* The direct map of a face: the glyph of each scalar of U+0000..U+024F then U+0600..U+06FF (848 entries of 4 bytes),
+   filled once from the face's cmap when it is installed. sfnt_map_direct answers exactly sfnt_map_n: the entry for a
+   scalar of those ranges, sfnt_map_n for every other. *)
+fun sfnt_direct_fill_buf(d: !BufN(3392), b: !Buf, info: SfntInfo): void
+fun sfnt_map_direct {n,m:nat | m <= n} (d: !BufN(3392), b: !BufN(n), info: SfntInfoOf(m), cp: int): [g:nat] int(g)
 fun sfnt_metrics_n {n,m:nat | m <= n} (b: !BufN(n), info: SfntInfoOf(m), gid: int): GlyphMetrics
 (* The glyf bytes of glyph gid of a TrueType face, read from loca under the proven
    entry count; an id outside the face (or a CFF face) has the empty span at glyf. A loca pair

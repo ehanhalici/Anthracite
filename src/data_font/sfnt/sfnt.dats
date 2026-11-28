@@ -662,6 +662,34 @@ in
       else cmap12_search_n(map.groups+1,b,map.offset,map.length,map.groups,c,0,map.groups)
 end
 
+(* Entry i of the direct map is the scalar i below 592 (U+0000..U+024F), else 1536 + i - 592 (U+0600..U+06FF). *)
+fun direct_scalar(i: int): int = if i < 592 then i else 944 + i
+
+fun direct_fill {n,m:nat | m <= n}{k,i:nat | i + k == 848} .<k>. (k: int(k), i: int(i), d: !BufN(3392), b: !BufN(n),
+  info: SfntInfoOf(m)): void =
+  if k = 0 then () else let
+    val () = bufn_set32(d,i,sfnt_map_n(b,info,direct_scalar(i)))
+  in direct_fill(k-1,i+1,d,b,info) end
+
+implement sfnt_direct_fill_buf(d,b,info) = let
+  val () = buf_index_borrow(b)
+  val bound = sfnt_info_bind(info,bufn_len(b))
+  val () = direct_fill(848,0,d,b,bound)
+  val () = buf_unindex_borrow(b)
+in () end
+
+fun direct_entry {n,m:nat | m <= n}{i:nat | i < 848} (d: !BufN(3392), b: !BufN(n), info: SfntInfoOf(m), i: int(i), cp: int): [g:nat] int(g) = let
+  val v = airlock_int(bufn_get32(d,i))
+in if v >= 0 then v else sfnt_map_n(b,info,cp) end
+
+implement sfnt_map_direct(d,b,info,cp) = let
+  val c = airlock_int(cp)
+in if c < 0 then sfnt_map_n(b,info,cp)
+  else if c < 592 then direct_entry(d,b,info,c,cp)
+  else if c < 1536 then sfnt_map_n(b,info,cp)
+  else if c < 1792 then direct_entry(d,b,info,c - 944,cp)
+  else sfnt_map_n(b,info,cp) end
+
 (* Glyph k below g: its advance is long metric min(k, m-1), its bearing the long metric's
    or the trailing bearing k - m; hmtx holds both by the type of the face. *)
 fun metrics_at {n,ho,g,m,k:nat | m <= g; m > 0; ho + 4*m + 2*(g-m) <= n; k < g} (
