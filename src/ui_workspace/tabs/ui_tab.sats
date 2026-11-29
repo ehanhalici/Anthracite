@@ -6,11 +6,13 @@ staload "ui_workspace/commands/ui_cmd.sats"
 
 (* The tab list, indexed by its length: every walker terminates on n. *)
 datavtype TabList(n:int) =
-  | TNil(0) of ()
-  | {n,dn,dt:nat} TCons(n+1) of (DocOf(dn, dt), Buf, Buf, int, TabList(n))
+    | TNil(0) of ()
+    | {n,dn,dt:nat} TCons(n + 1) of (DocOf(dn, dt), Buf, Buf, int, TabList(n))
+
 vtypedef Tabs = [n:nat] TabList(n)
 
-datavtype Pair = PAIR of (Tabs, Tabs)
+datavtype Pair =
+    PAIR of (Tabs, Tabs)
 
 (* Documents of closed tabs, kept whole (text, AST, rows, layout), newest first.
    A tab is saved before it closes, so the file stamp taken right after closing
@@ -18,11 +20,13 @@ datavtype Pair = PAIR of (Tabs, Tabs)
    the document, any later change on disk drops it. At most
    CLOSED_DOCS_MAX_ENTRIES documents and CLOSED_DOCS_BUDGET_BYTES (estimated). *)
 datavtype ClosedDocList(n:int) =
-  | ClosedNone(0) of ()
-  (* A store that keeps nothing: closing frees the document, opening reads the file. *)
-  | ClosedOff(0) of ()
-  | {n,dn,dt:nat} ClosedKept(n+1) of (Buf, FileStamp, int, DocOf(dn, dt), ClosedDocList(n))
+    | ClosedNone(0) of ()
+    (* A store that keeps nothing: closing frees the document, opening reads the file. *)
+    | ClosedOff(0) of ()
+    | {n,dn,dt:nat} ClosedKept(n + 1) of (Buf, FileStamp, int, DocOf(dn, dt), ClosedDocList(n))
+
 vtypedef ClosedDocs = [n:nat] ClosedDocList(n)
+
 fun closed_docs_make(keep: bool): ClosedDocs
 fun closed_docs_free(kept: ClosedDocs): void
 (* Drops the oldest entries past count documents or bytes (estimated) of them. *)
@@ -45,20 +49,34 @@ fun closed_docs_on(kept: !ClosedDocs): bool
    the number of requests still possible after this one, so the shell's loop ends. A tab
    opened at idx replaces tab idx when there is one and is appended otherwise. *)
 datavtype TabOpen(int) =
-  | TabOpenCheck(2) of (Need(nk_state))
-  | TabOpenKept(1) of (Need(nk_stamp))
-  | TabOpenNote(0) of (Need(nk_note))
+    | TabOpenCheck(2) of (Need(nk_state))
+    | TabOpenKept(1) of (Need(nk_stamp))
+    | TabOpenNote(0) of (Need(nk_note))
+
 datavtype TabOpened(int) =
-  | {s:nat} TabOpenedDone(s) of (Tabs)
-  | {s,r:nat | r < s} TabOpenedAsk(s) of (Tabs, Buf, TabOpen(r))
+    | {s:nat} TabOpenedDone(s) of (Tabs)
+    | {s,r:nat | r < s} TabOpenedAsk(s) of (Tabs, Buf, TabOpen(r))
+
 (* use_kept: look for a kept document first (closed_docs_on of the store, false for an
    open that never reuses one). *)
 fun tab_open_plan(path: !Buf, use_kept: bool): [s:nat | s <= 2] TabOpen(s)
 (* An image opens as a tab without text when its file is there (else nothing opens); a note
    goes on to its next request. *)
-fun tabs_open_checked(clock: Clock, ts: Tabs, idx: int, path: Buf, use_kept: bool, a: Answer(nk_state)): TabOpened(2)
+fun tabs_open_checked(
+    clock: Clock,
+    ts: Tabs,
+    idx: int,
+    path: Buf,
+    use_kept: bool,
+    a: Answer(nk_state)
+): TabOpened(2)
 (* The kept document when its file is unchanged (appended), else the note is asked for. *)
-fun tabs_open_kept_stamped(ts: Tabs, path: Buf, kept: &ClosedDocs >> _, a: Answer(nk_stamp)): TabOpened(1)
+fun tabs_open_kept_stamped(
+    ts: Tabs,
+    path: Buf,
+    kept: &ClosedDocs >> _,
+    a: Answer(nk_stamp)
+): TabOpened(1)
 (* A note that is there but cannot be loaded opens nothing (reported); a missing note opens
    an empty document for the new file. *)
 fun tabs_open_note(clock: Clock, ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)): Tabs
@@ -66,10 +84,11 @@ fun tabs_open_note(clock: Clock, ts: Tabs, idx: int, path: Buf, a: Answer(nk_not
 (* Saving tab idx: nothing to write (no such tab, no path, an image), a check of whether the
    path is an image (or, for a flush, whether it changed), or the write of its text. *)
 datavtype TabSave =
-  (* nothing to write; true when the tab is an image *)
-  | TabSaveNothing of (bool)
-  | TabSaveCheck of (Need(nk_state))
-  | TabSaveWrite of (Need(nk_write))
+    (* nothing to write; true when the tab is an image *)
+    | TabSaveNothing of (bool)
+    | TabSaveCheck of (Need(nk_state))
+    | TabSaveWrite of (Need(nk_write))
+
 fun tabs_save_plan(ts: !Tabs, idx: int): TabSave
 fun tabs_save_checked(ts: !Tabs, idx: int, a: Answer(nk_state)): TabSave
 (* Whether the write took effect; a failed write is reported (doc_save) here. *)
@@ -85,8 +104,20 @@ fun tabs_flush_checked(ts: !Tabs, idx: int, all: bool, a: Answer(nk_state)): Tab
 fun tabs_drop_saved(ts: Tabs, i: int, saved: bool): Tabs
 (* Closing tab i into the store: the stamp of its saved file is asked first (none for an
    image, a failed save or a store that keeps nothing); the document is kept under it. *)
-fun tabs_keep_plan(ts: !Tabs, i: int, saved: bool, image: bool, kept: !ClosedDocs): Option_vt(Need(nk_stamp))
-fun tabs_drop_kept_saved(ts: Tabs, i: int, saved: bool, kept: &ClosedDocs >> _, stamp: Option_vt(Answer(nk_stamp))): Tabs
+fun tabs_keep_plan(
+    ts: !Tabs,
+    i: int,
+    saved: bool,
+    image: bool,
+    kept: !ClosedDocs
+): Option_vt(Need(nk_stamp))
+fun tabs_drop_kept_saved(
+    ts: Tabs,
+    i: int,
+    saved: bool,
+    kept: &ClosedDocs >> _,
+    stamp: Option_vt(Answer(nk_stamp))
+): Tabs
 
 fun tabs_free(ts: Tabs): void
 fun tabs_len(ts: !Tabs): [n:nat] int(n)

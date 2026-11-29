@@ -1,6 +1,7 @@
 %{#
 #include "os/fs.cats"
 %}
+
 staload "mem.sats"
 staload "data_text/source/text_source.sats"
 
@@ -27,17 +28,44 @@ fun os_pause_microseconds(us: int): int = "mac#usleep"
 fun fs_size(path: string): int = "mac#anth_size"
 fun fs_mtime(path: string): int = "mac#anth_mtime"
 fun fs_size_mtime(path: string, mtime: &int >> _): int = "mac#anth_size_mtime"
-typedef FileStamp = @{exists=bool,seconds=lint,nanoseconds=int,length=lint,device=ullint,inode=ullint}
-fun fs_stat_stamp_raw(path: string,seconds: &lint >> _,nanoseconds: &int >> _,length: &lint >> _,
-  device: &ullint >> _,inode: &ullint >> _): int = "mac#anth_stat_stamp"
+
+typedef FileStamp = @{
+    exists = bool,
+    seconds = lint,
+    nanoseconds = int,
+    length = lint,
+    device = ullint,
+    inode = ullint
+}
+
+fun fs_stat_stamp_raw(
+    path: string,
+    seconds: &lint >> _,
+    nanoseconds: &int >> _,
+    length: &lint >> _,
+    device: &ullint >> _,
+    inode: &ullint >> _
+): int = "mac#anth_stat_stamp"
 fun fs_file_stamp(path: string): FileStamp
 (* The creation time of path: 1 when the file system records one. *)
-fun fs_birth_raw(path: string, seconds: &lint >> _, nanoseconds: &int >> _): int = "mac#anth_stat_birth"
+fun fs_birth_raw(
+    path: string,
+    seconds: &lint >> _,
+    nanoseconds: &int >> _
+): int = "mac#anth_stat_birth"
 (* The creation time kept in the file's extended attribute: 1 read, 0 not there, ~1 not a
    time record. Set returns 0 when it is kept. *)
-fun fs_birth_attr_get(path: string, seconds: &lint >> _, nanoseconds: &int >> _): [r:int | ~1 <= r; r <= 1] int(r) = "mac#anth_birth_attr_get"
-fun fs_birth_attr_set(path: string, seconds: lint, nanoseconds: int): int = "mac#anth_birth_attr_set"
-fun fs_file_stamp_equal(a: FileStamp,b: FileStamp): bool
+fun fs_birth_attr_get(
+    path: string,
+    seconds: &lint >> _,
+    nanoseconds: &int >> _
+): [r:int | ~1 <= r; r <= 1] int(r) = "mac#anth_birth_attr_get"
+fun fs_birth_attr_set(
+    path: string,
+    seconds: lint,
+    nanoseconds: int
+): int = "mac#anth_birth_attr_set"
+fun fs_file_stamp_equal(a: FileStamp, b: FileStamp): bool
 fun fs_isdir(path: string): int = "mac#anth_isdir"
 fun fs_exists(path: string): int = "mac#anth_exists"
 fun fs_mkdir(path: string): int = "mac#anth_mkdir"
@@ -48,6 +76,7 @@ fun fs_rmdir(path: string): int = "mac#rmdir"
 fun fs_remove_tree(path: string): void = "mac#anth_remove_tree"
 fun fs_copy_file(src: string, dst: string): int = "mac#anth_copy_file"
 fun fs_vfs_path(path: string, dst: ptr, dstmax: int): void = "mac#anth_vfs_path"
+fun fs_vfs_name(path: string, dst: ptr, dstmax: int): void = "mac#anth_vfs_name"
 fun fs_open_url(url: string): void = "mac#anth_open_url"
 fun fs_instance_lock(path: string, owner_pid: &int >> _): int = "mac#anth_instance_lock"
 fun fs_instance_unlock(fd: int): void = "mac#anth_instance_unlock"
@@ -67,4 +96,3 @@ fun c_fc_font(dst: ptr, n: int): int = "mac#anth_fc_font"
 fun c_argc(): int = "mac#anth_argc"
 fun c_argv(i: int): string = "mac#anth_argv"
 fun c_cwd(dst: ptr, n: int): int = "mac#anth_cwd"
-

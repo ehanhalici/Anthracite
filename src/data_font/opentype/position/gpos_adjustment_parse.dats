@@ -9,18 +9,39 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
-implement ot_adjustment_absent() = @{kind=AdjustmentAbsent(),
-  device= @{span= @{offset=0,length=0},packing=OtBits2(),first=0,last=0},outer=0,inner=0}
-fun child{n,o,l:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l)): OtAdjustmentRead = case+ ot_device_parse_n(b,s) of
-  | ~DeviceRejected(e) => AdjustmentRejected(e)
-  | ~DeviceAccepted(d) => AdjustmentAccepted(@{kind=AdjustmentDevice(),device=d,outer=0,inner=0})
-  | ~DeviceVariation(outer,inner) => let val none=ot_adjustment_absent() in
-      AdjustmentAccepted(@{kind=AdjustmentVariation(),device=none.device,outer=outer,inner=inner}) end
-implement ot_adjustment_parse_n{n,o,l}(b,parent,offset,floor) =
-  if ilt(floor,0) orelse igt(floor,parent.length)
-    then AdjustmentRejected(ot_error(OtBounds(),parent)) else let
-    val target=ot_child_dyn{n,o,l}(parent,offset,floor)
-  in case+ target.kind of
-    | ChildMissing() => AdjustmentAccepted(ot_adjustment_absent())
-    | ChildInvalid() => AdjustmentRejected(ot_error(OtBounds(),parent))
-    | ChildPresent() => child(b,target.span) end
+
+implement ot_adjustment_absent() =
+    @{
+        kind = AdjustmentAbsent(),
+        device = @{span = @{offset = 0, length = 0}, packing = OtBits2(), first = 0, last = 0},
+        outer = 0,
+        inner = 0
+    }
+
+fun child{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtAdjustmentRead =
+    case+ ot_device_parse_n(b, s) of
+    | ~DeviceRejected(e) => AdjustmentRejected(e)
+    | ~DeviceAccepted(d) =>
+        AdjustmentAccepted(@{kind = AdjustmentDevice(), device = d, outer = 0, inner = 0})
+    | ~DeviceVariation(outer, inner) => let
+            val none = ot_adjustment_absent()
+        in
+            AdjustmentAccepted(@{
+                kind = AdjustmentVariation(),
+                device = none.device,
+                outer = outer,
+                inner = inner
+            })
+        end
+
+implement ot_adjustment_parse_n{n,o,l}(b, parent, offset, floor) =
+    if ilt(floor, 0) orelse igt(floor, parent.length) then
+        AdjustmentRejected(ot_error(OtBounds(), parent))
+    else let
+        val target = ot_child_dyn{n,o,l}(parent, offset, floor)
+    in
+        case+ target.kind of
+        | ChildMissing() => AdjustmentAccepted(ot_adjustment_absent())
+        | ChildInvalid() => AdjustmentRejected(ot_error(OtBounds(), parent))
+        | ChildPresent() => child(b, target.span)
+    end

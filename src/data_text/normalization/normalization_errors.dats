@@ -5,12 +5,19 @@
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_errors.sats"
+
 (* Error values are flat: repeated failed loads allocate no unowned datatype
    payloads under ATS_MEMALLOC_LIBC. The I/O detail is the original ABI status. *)
-implement NormIo(code) = @{reason=NormIoReason(),detail=code}
-implement NormHeader() = @{reason=NormHeaderReason(),detail=0}
-implement NormRanges() = @{reason=NormRangesReason(),detail=0}
-implement NormGraph() = @{reason=NormGraphReason(),detail=0}
-implement NormSource() = @{reason=NormSourceReason(),detail=0}
-implement NormLength() = @{reason=NormLengthReason(),detail=0}
-implement NormInternal(code) = @{reason=NormInternalReason(),detail=code}
+implement NormIo(code) = @{reason = NormIoReason(), detail = code}
+
+implement NormHeader() = @{reason = NormHeaderReason(), detail = 0}
+
+implement NormRanges() = @{reason = NormRangesReason(), detail = 0}
+
+implement NormGraph() = @{reason = NormGraphReason(), detail = 0}
+
+implement NormSource() = @{reason = NormSourceReason(), detail = 0}
+
+implement NormLength() = @{reason = NormLengthReason(), detail = 0}
+
+implement NormInternal(code) = @{reason = NormInternalReason(), detail = code}

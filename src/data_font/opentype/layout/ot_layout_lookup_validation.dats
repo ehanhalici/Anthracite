@@ -14,59 +14,129 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 
 (* The subtable offsets lie below floor <= length, so each is a proven read. *)
-fun subtables {n,o,l,c,i:nat | o + l <= n; 6 + 2*c <= l; i <= c}{f:int} .<c-i>.
-  (b: !BufN(n),s: OtSpanAt(o,l),count: int(c),i: int(i),floor: int(f)): bool =
-  if i >= count then true else let
-    val child=ot_child_n{n,o,l}(s,ot_u16n(b,s,6+2*i),floor)
-  in case+ child.kind of
-    | ChildMissing() => false | ChildInvalid() => false
-    | ChildPresent() => ige(child.span.length,2) andalso subtables(b,s,count,i+1,floor) end
+fun subtables{n,o,l,c,i:nat | o + l <= n; 6 + 2 * c <= l; i <= c}{f:int} .<c-i>. (
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    count: int(c),
+    i: int(i),
+    floor: int(f)
+): bool =
+    if i >= count then
+        true
+    else let
+        val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 6 + 2 * i), floor)
+    in
+        case+ child.kind of
+        | ChildMissing() => false
+        | ChildInvalid() => false
+        | ChildPresent() => ige(child.span.length, 2) andalso subtables(b, s, count, i + 1, floor)
+    end
 
-fun checked{kind:int}{n,o,l,c:nat | o + l <= n; 6 + 2*c <= l}{f:int | 6 + 2*c <= f; f <= l}
-  (b: !BufN(n),s: OtSpanAt(o,l),action: OtLookupKind(kind),f: OtLookupFlags,count: int(c),floor: int(f),
-  set: int,caps: OtGdefCapabilities,remaining: &int >> _): Option_vt(OtError) =
-  if not(ot_layout_charge(remaining,count+1)) then Some_vt(ot_error(OtCapacity(),s))
-  else if not(ot_lookup_dependencies(f,set,caps)) then Some_vt(ot_error(OtReference(),s))
-  else if not(subtables(b,s,count,0,floor)) then Some_vt(ot_error(OtBounds(),s))
-  else ot_lookup_extension_validate_n(b,s,action,count,floor)
+fun checked{kind:int}{n,o,l,c:nat | o + l <= n; 6 + 2 * c <= l}{f:int | 6 + 2 * c <= f; f <= l}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    action: OtLookupKind(kind),
+    f: OtLookupFlags,
+    count: int(c),
+    floor: int(f),
+    set: int,
+    caps: OtGdefCapabilities,
+    remaining: &int >> _
+): Option_vt(OtError) =
+    if not(ot_layout_charge(remaining, count + 1)) then
+        Some_vt(ot_error(OtCapacity(), s))
+    else if not(ot_lookup_dependencies(f, set, caps)) then
+        Some_vt(ot_error(OtReference(), s))
+    else if not(subtables(b, s, count, 0, floor)) then
+        Some_vt(ot_error(OtBounds(), s))
+    else
+        ot_lookup_extension_validate_n(b, s, action, count, floor)
 
-fun flagged{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(b: !BufN(n),s: OtSpanAt(o,l),action: OtLookupKind(kind),
-  f: OtLookupFlags,caps: OtGdefCapabilities,remaining: &int >> _): Option_vt(OtError) = let
-  val count=ot_u16n(b,s,4)
-in if f.useMarkSet then
-    (if 8 + 2*count > s.length then Some_vt(ot_error(OtBounds(),s))
-     else checked(b,s,action,f,count,8+2*count,ot_u16n(b,s,6+2*count),caps,remaining))
-  else if 6 + 2*count > s.length then Some_vt(ot_error(OtBounds(),s))
-  else checked(b,s,action,f,count,6+2*count,0,caps,remaining) end
+fun flagged{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    action: OtLookupKind(kind),
+    f: OtLookupFlags,
+    caps: OtGdefCapabilities,
+    remaining: &int >> _
+): Option_vt(OtError) = let
+    val count = ot_u16n(b, s, 4)
+in
+    if f.useMarkSet then (
+        if 8 + 2 * count > s.length then
+            Some_vt(ot_error(OtBounds(), s))
+        else
+            checked(
+                b,
+                s,
+                action,
+                f,
+                count,
+                8 + 2 * count,
+                ot_u16n(b, s, 6 + 2 * count),
+                caps,
+                remaining
+            )
+    ) else if 6 + 2 * count > s.length then
+        Some_vt(ot_error(OtBounds(), s))
+    else
+        checked(b, s, action, f, count, 6 + 2 * count, 0, caps, remaining)
+end
 
-fun lookup{kind:int}{n,o,l:nat | o + l <= n}(b: !BufN(n),s: OtSpanAt(o,l),domain: OtLayoutDomain(kind),
-  caps: OtGdefCapabilities,remaining: &int >> _): Option_vt(OtError) =
-  if s.length < 6 then Some_vt(ot_error(OtBounds(),s)) else case+ ot_lookup_kind_of(domain,ot_u16n(b,s,0)) of
-  | ~None_vt() => Some_vt(ot_error(OtFormat(),s))
-  | ~Some_vt(action) => case+ ot_lookup_flags_of(ot_u16n(b,s,2)) of
-    | ~FlagsRejected(reason) => Some_vt(ot_error(reason,s))
-    | ~FlagsAccepted(f) => flagged(b,s,action,f,caps,remaining)
+fun lookup{kind:int}{n,o,l:nat | o + l <= n}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    domain: OtLayoutDomain(kind),
+    caps: OtGdefCapabilities,
+    remaining: &int >> _
+): Option_vt(OtError) =
+    if s.length < 6 then
+        Some_vt(ot_error(OtBounds(), s))
+    else
+        case+ ot_lookup_kind_of(domain, ot_u16n(b, s, 0)) of
+        | ~None_vt() => Some_vt(ot_error(OtFormat(), s))
+        | ~Some_vt(action) =>
+            case+ ot_lookup_flags_of(ot_u16n(b, s, 2)) of
+            | ~FlagsRejected(reason) => Some_vt(ot_error(reason, s))
+            | ~FlagsAccepted(f) => flagged(b, s, action, f, caps, remaining)
 
-fun lookups{kind:int}{n,o,l,c,i:nat | o + l <= n; 2 + 2*c <= l; i <= c} .<c-i>. (b: !BufN(n),
-  s: OtSpanAt(o,l),count: int(c),domain: OtLayoutDomain(kind),caps: OtGdefCapabilities,i: int(i),
-  remaining: &int >> _): Option_vt(OtError) =
-  if i >= count then None_vt() else let
-    val child=ot_child_n{n,o,l}(s,ot_u16n(b,s,2+2*i),2+2*count)
-  in case+ child.kind of
-    | ChildMissing() => Some_vt(ot_error(OtBounds(),s))
-    | ChildInvalid() => Some_vt(ot_error(OtBounds(),s))
-    | ChildPresent() => case+ lookup(b,child.span,domain,caps,remaining) of
-      | ~Some_vt(e) => Some_vt(e) | ~None_vt() => lookups(b,s,count,domain,caps,i+1,remaining) end
+fun lookups{kind:int}{n,o,l,c,i:nat | o + l <= n; 2 + 2 * c <= l; i <= c} .<c-i>. (
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    count: int(c),
+    domain: OtLayoutDomain(kind),
+    caps: OtGdefCapabilities,
+    i: int(i),
+    remaining: &int >> _
+): Option_vt(OtError) =
+    if i >= count then
+        None_vt()
+    else let
+        val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 2 + 2 * i), 2 + 2 * count)
+    in
+        case+ child.kind of
+        | ChildMissing() => Some_vt(ot_error(OtBounds(), s))
+        | ChildInvalid() => Some_vt(ot_error(OtBounds(), s))
+        | ChildPresent() =>
+            case+ lookup(b, child.span, domain, caps, remaining) of
+            | ~Some_vt(e) => Some_vt(e)
+            | ~None_vt() => lookups(b, s, count, domain, caps, i + 1, remaining)
+    end
 
-implement ot_lookups_work_n{kind}{n}(b,info,domain,caps,remaining) = let
-  val s=info.lookups and count=info.lookupCount
-in if 2 + 2*count > s.length then Some_vt(ot_error(OtBounds(),s))
-  else if not(ot_layout_charge(remaining,count)) then Some_vt(ot_error(OtCapacity(),s))
-  else lookups(b,s,count,domain,caps,0,remaining) end
+implement ot_lookups_work_n{kind}{n}(b, info, domain, caps, remaining) = let
+    val s = info.lookups
+    and count = info.lookupCount
+in
+    if 2 + 2 * count > s.length then
+        Some_vt(ot_error(OtBounds(), s))
+    else if not(ot_layout_charge(remaining, count)) then
+        Some_vt(ot_error(OtCapacity(), s))
+    else
+        lookups(b, s, count, domain, caps, 0, remaining)
+end
 
 (* The public face: the stored descriptor is bound to the image once (spans and counts). *)
-implement ot_lookups_work{kind}{n}(b,info,domain,caps,remaining) =
-  case+ ot_layout_info_bind{n}(b,info) of
-  | ~None_vt() => Some_vt(ot_error(OtBounds(),info.lookups))
-  | ~Some_vt(bound) => ot_lookups_work_n{kind}{n}(b,bound,domain,caps,remaining)
-
+implement ot_lookups_work{kind}{n}(b, info, domain, caps, remaining) =
+    case+ ot_layout_info_bind{n}(b, info) of
+    | ~None_vt() => Some_vt(ot_error(OtBounds(), info.lookups))
+    | ~Some_vt(bound) => ot_lookups_work_n{kind}{n}(b, bound, domain, caps, remaining)

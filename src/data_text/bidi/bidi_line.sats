@@ -1,10 +1,14 @@
 staload "mem.sats"
 staload "data_text/bidi/bidi_types.sats"
+
 (* t visual positions: the order column holds f >= t scalar positions below f, each proven where it is
    written (a typed column), and the offset added to every stored position (line-local to document
    indices, see bidi_order_shift). *)
-datavtype BidiOrderOf(t:int) = {f:nat | t <= f} BidiOrder(t) of (arrayptr(Ix(f), f), int(t), int)
+datavtype BidiOrderOf(t:int) =
+    {f:nat | t <= f} BidiOrder(t) of (arrayptr(Ix(f), f), int(t), int)
+
 vtypedef BidiOrder = [t:nat] BidiOrderOf(t)
+
 (* L1 over the scalars 0 <= i < finish of the work. *)
 fun bidi_line_reset{w,f:nat | f <= w}(work: !BidiWorkOf(w), finish: int(f), base: int): void
 (* L2 over the scalars 0 <= i < finish of the work. *)

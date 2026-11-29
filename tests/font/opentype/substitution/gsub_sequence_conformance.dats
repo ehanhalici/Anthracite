@@ -19,16 +19,40 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
 
-fun font_errors(): int = if ieq(c_argc(),2) then sequence_test_fonts(c_argv(1)) else 0
+fun font_errors(): int =
+    if ieq(c_argc(), 2) then
+        sequence_test_fonts(c_argv(1))
+    else
+        0
+
 fun run(): int = let
-  val baseline=mem_live()
-  val formats=sequence_test_formats()
-  val errors=sequence_test_errors()
-  val stress=sequence_test_stress()
-  val extension=sequence_test_extension()
-  val fonts=font_errors()
-  val balanced=ieq(mem_live(),baseline)
-  val ()=println!("event=gsub_sequence_conformance format_errors=",formats," malformed_errors=",errors,
-    " stress_errors=",stress," extension_errors=",extension," font_errors=",fonts," ownership_balanced=",balanced)
-in iadd(formats+errors+stress+extension+fonts,if balanced then 0 else 1) end
-implement main0() = let val errors=run() in if igt(errors,0) then exit(errors) else () end
+    val baseline = mem_live()
+    val formats = sequence_test_formats()
+    val errors = sequence_test_errors()
+    val stress = sequence_test_stress()
+    val extension = sequence_test_extension()
+    val fonts = font_errors()
+    val balanced = ieq(mem_live(), baseline)
+    val () = println!(
+        "event=gsub_sequence_conformance format_errors=",
+        formats,
+        " malformed_errors=",
+        errors,
+        " stress_errors=",
+        stress,
+        " extension_errors=",
+        extension,
+        " font_errors=",
+        fonts,
+        " ownership_balanced=",
+        balanced
+    )
+in
+    iadd(formats + errors + stress + extension + fonts, if balanced then 0 else 1)
+end
+
+implement main0() = let
+    val errors = run()
+in
+    if igt(errors, 0) then exit(errors) else ()
+end

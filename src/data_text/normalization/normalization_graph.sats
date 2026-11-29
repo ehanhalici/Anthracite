@@ -1,11 +1,22 @@
 staload "mem.sats"
+
 (* Table builder graph over r rows and e mapping words. Each node array holds
    r+1 words and each edge array e+1, fixed when the graph is made; the meta
    buffer is four words (next edge, queue head, queue tail, rejected flag): a handle
    outside the fixed counts is not followed, it sets the flag and reads as ~1, and
    norm_graph_valid reports it, so the builder rejects the table. *)
-datavtype NormalizationGraph = {r,e:nat}
-  NormalizationGraph of (BufN(4*r+4), BufN(4*r+4), BufN(4*e+4), BufN(4*e+4), BufN(4*r+4), BufN(16), int(r), int(e))
+datavtype NormalizationGraph =
+    {r,e:nat} NormalizationGraph of (
+        BufN(4 * r + 4),
+        BufN(4 * r + 4),
+        BufN(4 * e + 4),
+        BufN(4 * e + 4),
+        BufN(4 * r + 4),
+        BufN(16),
+        int(r),
+        int(e)
+    )
+
 fun norm_graph_make{r,e:nat}(rows: int(r), mappings: int(e)): NormalizationGraph
 fun norm_graph_dispose(graph: NormalizationGraph): void
 (* Each read is a handle or count, or ~1 for none / a handle outside the graph (which also sets the rejected flag). *)

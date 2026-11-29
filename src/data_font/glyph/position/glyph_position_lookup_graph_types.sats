@@ -5,28 +5,84 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
-datatype GlyphPositionLookupGraphState = GraphEnter | GraphActions
-datatype GlyphPositionLookupGraphStepKind = GraphCompleted | GraphNested
-typedef GlyphPositionLookupGraphStep = @{kind=GlyphPositionLookupGraphStepKind,status=GlyphPositionStatus,
-  next=GlyphLinkId,matched=bool,context=OtContextMatch(2)}
-typedef GlyphPositionLookupGraphFrame = @{state=GlyphPositionLookupGraphState,lookup=int,node=GlyphLinkId,
-  action=int,next=GlyphLinkId,matched=bool,context=OtContextMatch(2)}
-datavtype GlyphPositionLookupGraphStack = {n:nat}{l:addr} GlyphPositionLookupGraphStack of
-  (arrayptr(GlyphPositionLookupGraphFrame,l,n),int(n),int)
+
+datatype GlyphPositionLookupGraphState =
+      GraphEnter
+    | GraphActions
+
+datatype GlyphPositionLookupGraphStepKind =
+      GraphCompleted
+    | GraphNested
+
+typedef GlyphPositionLookupGraphStep = @{
+    kind = GlyphPositionLookupGraphStepKind,
+    status = GlyphPositionStatus,
+    next = GlyphLinkId,
+    matched = bool,
+    context = OtContextMatch(2)
+}
+
+typedef GlyphPositionLookupGraphFrame = @{
+    state = GlyphPositionLookupGraphState,
+    lookup = int,
+    node = GlyphLinkId,
+    action = int,
+    next = GlyphLinkId,
+    matched = bool,
+    context = OtContextMatch(2)
+}
+
+datavtype GlyphPositionLookupGraphStack =
+    {n:nat}{l:addr} GlyphPositionLookupGraphStack of (
+        arrayptr(GlyphPositionLookupGraphFrame, l, n),
+        int(n),
+        int
+    )
+
 (* The lookup-by-node tables of one pass: l lookups of width w (the used nodes) in row-major cells, c = l*w proven
    once by the MUL witness. nodes/ranks/active hold one typed slot per cell, counts one per lookup, so a row start o
    with o + w <= c addresses its nodes at the linear offset o + node and every stored word is read back with its
    range: a node is a link id, a rank lies in -1..w (-1: the node is not kept), a count in 0..w. *)
 typedef GlyphPositionLookupGraphRank(w:int) = [r:int | r >= ~1; r <= w] int(r)
 typedef GlyphPositionLookupGraphCount(w:int) = [k:nat | k <= w] int(k)
-datavtype GlyphPositionLookupGraphMapOf(int,int,int) = {l,w,c:nat}{a,b,d,e:addr} GraphMapOf(l,w,c) of
-  (MUL(l,w,c) | arrayptr(GlyphLinkId,a,c),arrayptr(GlyphPositionLookupGraphRank(w),b,c),
-    arrayptr(GlyphPositionLookupGraphCount(w),d,l),arrayptr(natLte(1),e,c),int(l),int(w))
-vtypedef GlyphPositionLookupGraphMap = [l,w,c:nat] GlyphPositionLookupGraphMapOf(l,w,c)
+
+datavtype GlyphPositionLookupGraphMapOf(int,int,int) =
+    {l,w,c:nat}{a,b,d,e:addr} GraphMapOf(l, w, c) of (
+        MUL(l, w, c) | arrayptr(GlyphLinkId, a, c),
+        arrayptr(GlyphPositionLookupGraphRank(w), b, c),
+        arrayptr(GlyphPositionLookupGraphCount(w), d, l),
+        arrayptr(natLte(1), e, c),
+        int(l),
+        int(w)
+    )
+
+vtypedef GlyphPositionLookupGraphMap = [l,w,c:nat] GlyphPositionLookupGraphMapOf(l, w, c)
+
 (* Row r < l starts at o = r*w and ends inside the cells. *)
-prfun glyph_position_lookup_graph_row_fits{r,l,w,o,c:int | 0 <= r; r < l; 0 <= w}(a: MUL(r,w,o), b: MUL(l,w,c)): [o+w <= c] void
-typedef GlyphPositionLookupGraphCapacity = @{status=GlyphPositionStatus,cells=int,frames=int}
-datatype GlyphPositionLookupGraphEventKind = GraphContinue | GraphReturned | GraphFault
-typedef GlyphPositionLookupGraphEvent = @{kind=GlyphPositionLookupGraphEventKind,depth=int,result=GlyphPairStep}
+prfun glyph_position_lookup_graph_row_fits{r,l,w,o,c:int | 0 <= r; r < l; 0 <= w}(
+    a: MUL(r, w, o),
+    b: MUL(l, w, c)
+): [o + w <= c] void
+
+typedef GlyphPositionLookupGraphCapacity = @{
+    status = GlyphPositionStatus,
+    cells = int,
+    frames = int
+}
+
+datatype GlyphPositionLookupGraphEventKind =
+      GraphContinue
+    | GraphReturned
+    | GraphFault
+
+typedef GlyphPositionLookupGraphEvent = @{
+    kind = GlyphPositionLookupGraphEventKind,
+    depth = int,
+    result = GlyphPairStep
+}
+
 (* The start of row k, whose end o + w stays inside the cells. *)
-fun glyph_position_lookup_graph_row_start{k,l,w,c:nat | k < l}(pf: MUL(l,w,c) | k: int(k),w: int(w)): [o:nat | o+w <= c] int(o)
+fun glyph_position_lookup_graph_row_start{k,l,w,c:nat | k < l}(
+    pf: MUL(l, w, c) | k: int(k),
+    w: int(w)
+): [o:nat | o + w <= c] int(o)

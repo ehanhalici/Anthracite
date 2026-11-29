@@ -55,9 +55,9 @@ fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): [v:nat | v < 256] in
 fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int): void
 (* The 32-bit word as stored: bytes written by bufn_set32 or by C, so a word with the top bit set reads
    negative and its meaning belongs to the caller (StoredWord, src/foundation/int_kinds.sats). *)
-fun bufn_get32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i)): StoredWord
-fun bufn_set32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: int): void
-fun bufn_set_f32{n:nat}{i:nat | 4*i+4 <= n}(b: !BufN(n), i: int(i), v: float): void
+fun bufn_get32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i)): StoredWord
+fun bufn_set32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: int): void
+fun bufn_set_f32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: float): void
 (* Bytes are NUL-terminated within the allocation (the spare byte at n). *)
 fun bufn_cstr{n:nat}(b: !BufN(n)): string
 (* C ABI exit for C functions that fill the buffer (capacity passed with it). *)
@@ -118,19 +118,42 @@ fun anth_u2i(v: uint): [r:nat] int(r)
    real metric against the owner's static length, so callers need no index
    check and the scans have no failure path. The result is ~1 (no byte of the
    range matches) or an index r with from <= r < to (and r < len). *)
-fun buf_find_byte{f,t:int}(b: !Buf, from: int(f), to: int(t), c: int)
-  : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
+fun buf_find_byte{f,t:int}(
+    b: !Buf,
+    from: int(f),
+    to: int(t),
+    c: int
+): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 (* The last such index. *)
-fun buf_rfind_byte{f,t:int}(b: !Buf, from: int(f), to: int(t), c: int)
-  : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
+fun buf_rfind_byte{f,t:int}(
+    b: !Buf,
+    from: int(f),
+    to: int(t),
+    c: int
+): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 (* First byte of the range that is c1 or c2 / that is neither c1 nor c2. *)
-fun buf_find_either{f,t:int}(b: !Buf, from: int(f), to: int(t), c1: int, c2: int)
-  : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
-fun buf_skip_either{f,t:int}(b: !Buf, from: int(f), to: int(t), c1: int, c2: int)
-  : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
+fun buf_find_either{f,t:int}(
+    b: !Buf,
+    from: int(f),
+    to: int(t),
+    c1: int,
+    c2: int
+): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
+fun buf_skip_either{f,t:int}(
+    b: !Buf,
+    from: int(f),
+    to: int(t),
+    c1: int,
+    c2: int
+): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 (* The last byte of the range that is neither c1 nor c2. *)
-fun buf_rskip_either{f,t:int}(b: !Buf, from: int(f), to: int(t), c1: int, c2: int)
-  : [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
+fun buf_rskip_either{f,t:int}(
+    b: !Buf,
+    from: int(f),
+    to: int(t),
+    c1: int,
+    c2: int
+): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 (* The byte at i, or ~1 when i is outside [0, len): the absent case is a value
    the caller must handle, never a silent 0. *)
 fun buf_peek(b: !Buf, i: int): [v:int | v >= ~1; v < 256] int(v)

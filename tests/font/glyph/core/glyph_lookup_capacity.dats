@@ -17,38 +17,104 @@ staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
-fun glyph_metadata_parse_t(b: !Buf,gdef: OtChild,font: int,glyphs: int) : GlyphMetadataRead = let
-  val () = buf_index_borrow(b)
-  val r = glyph_metadata_parse(b,gdef,font,glyphs)
-  val () = buf_unindex_borrow(b)
-in r end
-fun ot_single_lookup_parse_t(b: !Buf,span: OtSpan,glyphs: int) : OtSingleLookupRead = let
-  val () = buf_index_borrow(b)
-  val r = ot_single_lookup_parse(b,span,glyphs)
-  val () = buf_unindex_borrow(b)
-in r end
-fun glyph_pass_lookup_t_bound{nb:nat}(b: !BufN(nb),lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
-  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
-in if glyph_metadata_image(inner_) = len_ then glyph_pass_lookup(b,lookup,inner_,run,selection)
-  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_pass_lookup(b,lookup,h_,run,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
-fun glyph_pass_lookup_t(b: !Buf,lookup: !OtSingleLookup,metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
-  val () = buf_index_borrow(b)
-  val r = glyph_pass_lookup_t_bound(b,lookup,metadata,run,selection)
-  val () = buf_unindex_borrow(b)
-in r end
-fun check(b: !Buf,m: !GlyphMetadata): Nat = case+ ot_single_lookup_parse_t(b,ot_fixture_span(b),128) of
-  | ~SingleLookupRejected(e) => 1 | ~SingleLookupAccepted(table) => let
-    var errors: Nat=0
-    val run=lookup_test_reject(glyph_pass_lookup_t(b,table,m,pass_test_run(WORD16_SIGN_BIT),@{kind=GlyphAll(),mask=0u}),GlyphPassCapacity(),errors)
-    val first=glyph_run_query(run,0) and last=glyph_run_query(run,32767)
-    val ok=ieq(first.core.glyph,10) andalso ieq(last.core.glyph,25) andalso ieq(last.core.sourceEnd,WORD16_MODULUS)
-    val ()=glyph_run_dispose(run) and ()=ot_single_lookup_dispose(table)
-  in (errors+test_miss(ok)) end
+
+fun glyph_metadata_parse_t(b: !Buf, gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
+    val () = buf_index_borrow(b)
+    val r = glyph_metadata_parse(b, gdef, font, glyphs)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun ot_single_lookup_parse_t(b: !Buf, span: OtSpan, glyphs: int): OtSingleLookupRead = let
+    val () = buf_index_borrow(b)
+    val r = ot_single_lookup_parse(b, span, glyphs)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun glyph_pass_lookup_t_bound{nb:nat}(
+    b: !BufN(nb),
+    lookup: !OtSingleLookup,
+    metadata: !GlyphMetadata,
+    run: GlyphRun(1),
+    selection: GlyphSelection
+): GlyphPassResult(1) = let
+    val len_ = bufn_len(b)
+    val+ GlyphMetadataBox(inner_) = metadata
+in
+    if glyph_metadata_image(inner_) = len_ then
+        glyph_pass_lookup(b, lookup, inner_, run, selection)
+    else let
+        val h_ = glyph_metadata_retarget(len_, inner_)
+        val r_ = glyph_pass_lookup(b, lookup, h_, run, selection)
+        val () = glyph_metadata_dispose_of(h_)
+    in
+        r_
+    end
+end
+
+fun glyph_pass_lookup_t(
+    b: !Buf,
+    lookup: !OtSingleLookup,
+    metadata: !GlyphMetadata,
+    run: GlyphRun(1),
+    selection: GlyphSelection
+): GlyphPassResult(1) = let
+    val () = buf_index_borrow(b)
+    val r = glyph_pass_lookup_t_bound(b, lookup, metadata, run, selection)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun check(b: !Buf, m: !GlyphMetadata): Nat =
+    case+ ot_single_lookup_parse_t(b, ot_fixture_span(b), 128) of
+    | ~SingleLookupRejected(e) => 1
+    | ~SingleLookupAccepted(table) => let
+            var errors: Nat = 0
+            val run = lookup_test_reject(
+                glyph_pass_lookup_t(
+                    b,
+                    table,
+                    m,
+                    pass_test_run(WORD16_SIGN_BIT),
+                    @{kind = GlyphAll(), mask = 0u}
+                ),
+                GlyphPassCapacity(),
+                errors
+            )
+            val first = glyph_run_query(run, 0)
+            and last = glyph_run_query(run, 32767)
+            val ok =
+                ieq(first.core.glyph, 10)
+                    andalso ieq(last.core.glyph, 25)
+                    andalso ieq(last.core.sourceEnd, WORD16_MODULUS)
+            val () = glyph_run_dispose(run)
+            and () = ot_single_lookup_dispose(table)
+        in
+            (errors + test_miss(ok))
+        end
+
 implement lookup_test_capacity() = let
-  val b=pass_test_large_lookup()
-  val errors=(case+ glyph_metadata_parse_t(b,@{kind=ChildMissing(),span= @{offset=0,length=0}},3,128) of
-    | ~GlyphMetadataRejected(e) => 1 | ~GlyphMetadataAccepted(m) => let
-      val e=check(b,m) val ()=glyph_metadata_dispose(m)
-    in e end): Nat
-  val ()=buf_free(b)
-in errors end
+    val b = pass_test_large_lookup()
+    val errors = (
+        case+ glyph_metadata_parse_t(
+            b,
+            @{kind = ChildMissing(), span = @{offset = 0, length = 0}},
+            3,
+            128
+        ) of
+        | ~GlyphMetadataRejected(e) => 1
+        | ~GlyphMetadataAccepted(m) => let
+                val e = check(b, m)
+                val () = glyph_metadata_dispose(m)
+            in
+                e
+            end
+    ): Nat
+    val () = buf_free(b)
+in
+    errors
+end

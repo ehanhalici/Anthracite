@@ -8,20 +8,50 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/private/font_run_work.sats"
+
 (* Same bound as font_finite (font_math); kept local so this module links on its own. *)
 fun quad_finite(d: double): double =
-  if d >= 0.0 then (if d >= 536870911.0 then 536870911.0 else d)
-  else if d < 0.0 then (if d <= ~536870911.0 then ~536870911.0 else d)
-  else 0.0
+    if d >= 0.0 then
+        (if d >= 536870911.0 then 536870911.0 else d)
+    else if d < 0.0 then
+        (if d <= ~536870911.0 then ~536870911.0 else d)
+    else
+        0.0
+
 fun quad_ratio(num: int, den: int): double =
-  if den <= 0 then 0.0 else quad_finite(n_i2d(num) / n_i2d(den))
-implement font_run_initial(d,e) = case+ d of | PositionLTR() => @{x=0,y=0} | PositionRTL() => @{x=e.xAdvance,y=e.yAdvance}
-implement font_run_origin(d,pen,p) = case+ d of | PositionLTR() => pen
-  | PositionRTL() => @{x=pen.x-p.xAdvance,y=pen.y-p.yAdvance}
-implement font_run_next(d,pen,p) = case+ d of | PositionLTR() => @{x=pen.x+p.xAdvance,y=pen.y+p.yAdvance}
-  | PositionRTL() => @{x=pen.x-p.xAdvance,y=pen.y-p.yAdvance}
-implement font_run_quad(origin,p,scale,g,x,baseline) = let
-  val stretch=quad_ratio(scale.xPpem,scale.yPpem)
-in @{x=quad_finite(quad_finite(x)+n_i2d(origin.x)/64.0+n_i2d(p.xOffset)/64.0+n_i2d(g.bx)*stretch),
-  y=quad_finite(quad_finite(baseline)-n_i2d(origin.y)/64.0-n_i2d(p.yOffset)/64.0-n_i2d(g.top)),
-  w=quad_finite(n_i2d(g.bw)*stretch),h=n_i2d(g.bh)} end
+    if den <= 0 then
+        0.0
+    else
+        quad_finite(n_i2d(num) / n_i2d(den))
+
+implement font_run_initial(d, e) =
+    case+ d of
+    | PositionLTR() => @{x = 0, y = 0}
+    | PositionRTL() => @{x = e.xAdvance, y = e.yAdvance}
+
+implement font_run_origin(d, pen, p) =
+    case+ d of
+    | PositionLTR() => pen
+    | PositionRTL() => @{x = pen.x - p.xAdvance, y = pen.y - p.yAdvance}
+
+implement font_run_next(d, pen, p) =
+    case+ d of
+    | PositionLTR() => @{x = pen.x + p.xAdvance, y = pen.y + p.yAdvance}
+    | PositionRTL() => @{x = pen.x - p.xAdvance, y = pen.y - p.yAdvance}
+
+implement font_run_quad(origin, p, scale, g, x, baseline) = let
+    val stretch = quad_ratio(scale.xPpem, scale.yPpem)
+in
+    @{
+        x = quad_finite(quad_finite(x)
+            + n_i2d(origin.x) / 64.0
+            + n_i2d(p.xOffset) / 64.0
+            + n_i2d(g.bx) * stretch),
+        y = quad_finite(quad_finite(baseline)
+            - n_i2d(origin.y) / 64.0
+            - n_i2d(p.yOffset) / 64.0
+            - n_i2d(g.top)),
+        w = quad_finite(n_i2d(g.bw) * stretch),
+        h = n_i2d(g.bh)
+    }
+end

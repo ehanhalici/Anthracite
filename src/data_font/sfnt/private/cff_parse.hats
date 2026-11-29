@@ -5,545 +5,1010 @@
    rejects, it never aborts), and the reads inside that record are proven by the type checker.
    Sums of two untrusted values are compared in subtraction form, so no sum overflows. *)
 
-typedef CffIndex = [n,s,a,b,x:nat | n <= 65535] @{ok=bool, count=int(n), off_size=int(s), arr=int(a), base=int(b), next=int(x)}
+typedef CffIndex = [n,s,a,b,x:nat | n <= 65535] @{
+    ok = bool,
+    count = int(n),
+    off_size = int(s),
+    arr = int(a),
+    base = int(b),
+    next = int(x)
+}
 
-fun cff_idx_fail(): CffIndex =
-  @{ok=false, count=0, off_size=0, arr=0, base=0, next=0}
+fun cff_idx_fail(): CffIndex = @{ok = false, count = 0, off_size = 0, arr = 0, base = 0, next = 0}
 
 (* A span inside the first lim bytes; ok=false is the empty span at 0. *)
-typedef CffSpanOf(lim:int) = [o,l:nat | o + l <= lim] @{ok=bool, offset=int(o), length=int(l)}
+typedef CffSpanOf(lim:int) = [o,l:nat | o + l <= lim] @{
+    ok = bool,
+    offset = int(o),
+    length = int(l)
+}
 
-fun cff_span_none {lim:nat} (lim: int(lim)): CffSpanOf(lim) = @{ok=false, offset=0, length=0}
+fun cff_span_none{lim:nat}(lim: int(lim)): CffSpanOf(lim) = @{ok = false, offset = 0, length = 0}
 
-fun cff_u16 {c,p:nat | p+2 <= c} (b: !BufN(c), p: int(p)): [r:nat | r <= 65535] int(r) =
-  bufn_get(b, p) * 256 + bufn_get(b, p + 1)
+fun cff_u16{c,p:nat | p + 2 <= c}(b: !BufN(c), p: int(p)): [r:nat | r <= 65535] int(r) =
+    bufn_get(b, p) * 256 + bufn_get(b, p + 1)
 
-fun cff_s16 {c,p:nat | p+2 <= c} (b: !BufN(c), p: int(p)): [r:int | r >= ~32768; r <= 32767] int(r) = let
-  val v = cff_u16(b, p)
+fun cff_s16{c,p:nat | p + 2 <= c}(
+    b: !BufN(c),
+    p: int(p)
+): [r:int | r >= ~32768; r <= 32767] int(r) = let
+    val v = cff_u16(b, p)
 in
-  if v >= 32768 then v - 65536 else v
+    if v >= 32768 then v - 65536 else v
 end
 
 (* sz * k for an offset size sz of 1 to 4 bytes: a sum of at most four terms, so it stays linear. *)
-fun cff_scaled {s,k:nat | 1 <= s; s <= 4} (sz: int(s), k: int(k)): [r:nat | k <= r; r <= 4*k] int(r) =
-  if sz = 1 then k else if sz = 2 then k + k else if sz = 3 then k + k + k else k + k + k + k
+fun cff_scaled{s,k:nat | 1 <= s; s <= 4}(
+    sz: int(s),
+    k: int(k)
+): [r:nat | k <= r; r <= 4 * k] int(r) =
+    if sz = 1 then
+        k
+    else if sz = 2 then
+        k + k
+    else if sz = 3 then
+        k + k + k
+    else
+        k + k + k + k
 
-fun cff_off_acc {c,p,r,a:nat | p+r <= c} .<r>. (
-  rem: int(r), b: !BufN(c), p: int(p), acc: int(a)
+fun cff_off_acc{c,p,r,a:nat | p + r <= c} .<r>. (
+    rem: int(r),
+    b: !BufN(c),
+    p: int(p),
+    acc: int(a)
 ): [v:nat] int(v) =
-  if rem = 0 then acc
-  else cff_off_acc(rem - 1, b, p + 1, acc * 256 + bufn_get(b, p))
+    if rem = 0 then
+        acc
+    else
+        cff_off_acc(rem - 1, b, p + 1, acc * 256 + bufn_get(b, p))
 
 (* An offset record of sz bytes at p: ~1 when it does not lie inside [0, lim) or has the top bit set. *)
-fun cff_read_off {c,lim,p,sz:nat | lim <= c} (b: !BufN(c), lim: int(lim), p: int(p), sz: int(sz)): [r:int | r >= ~1] int(r) =
-  if sz < 1 then ~1
-  else if sz > 4 then ~1
-  else if p > lim then ~1
-  else if sz > lim - p then ~1
-  else if sz = 4 then (if bufn_get(b, p) > 127 then ~1 else cff_off_acc(sz, b, p, 0))
-  else cff_off_acc(sz, b, p, 0)
+fun cff_read_off{c,lim,p,sz:nat | lim <= c}(
+    b: !BufN(c),
+    lim: int(lim),
+    p: int(p),
+    sz: int(sz)
+): [r:int | r >= ~1] int(r) =
+    if sz < 1 then
+        ~1
+    else if sz > 4 then
+        ~1
+    else if p > lim then
+        ~1
+    else if sz > lim - p then
+        ~1
+    else if sz = 4 then (
+        if bufn_get(b, p) > 127 then
+            ~1
+        else
+            cff_off_acc(sz, b, p, 0)
+    ) else
+        cff_off_acc(sz, b, p, 0)
 
-fun cff_offsets_monotonic {c,lim,n,p,sz,prev,max_rel:nat | lim <= c} .<n>. (
-  rem: int(n), b: !BufN(c), lim: int(lim), p: int(p), sz: int(sz), prev: int(prev), max_rel: int(max_rel)
+fun cff_offsets_monotonic{c,lim,n,p,sz,prev,max_rel:nat | lim <= c} .<n>. (
+    rem: int(n),
+    b: !BufN(c),
+    lim: int(lim),
+    p: int(p),
+    sz: int(sz),
+    prev: int(prev),
+    max_rel: int(max_rel)
 ): bool =
-  if rem = 0 then true
-  else let
-    val o = cff_read_off(b, lim, p, sz)
-  in
-    if o < prev then false
-    else if o > max_rel then false
-    else cff_offsets_monotonic(rem - 1, b, lim, p + sz, sz, o, max_rel)
-  end
-
-fun cff_index_body {c,lim,k,pos:nat | lim <= c; pos + 3 <= lim; k <= 65535} (
-  b: !BufN(c), lim: int(lim), pos: int(pos), count: int(k)
-): CffIndex = let
-  val sz = bufn_get(b, pos + 2)
-in
-  if sz < 1 then cff_idx_fail()
-  else if sz > 4 then cff_idx_fail()
-  else let
-    val arr = pos + 3
-    val arr_bytes = cff_scaled(sz, count + 1)
-  in
-    if arr_bytes > lim - arr then cff_idx_fail()
+    if rem = 0 then
+        true
     else let
-      val base = arr + arr_bytes - 1
-      val o0 = cff_read_off(b, lim, arr, sz)
-      val o_end = cff_read_off(b, lim, arr + cff_scaled(sz, count), sz)
-      val max_rel = lim - base
+        val o = cff_read_off(b, lim, p, sz)
     in
-      if o0 != 1 then cff_idx_fail()
-      else if o_end < 1 then cff_idx_fail()
-      else if o_end > max_rel then cff_idx_fail()
-      else if not(cff_offsets_monotonic(count + 1, b, lim, arr, sz, 1, max_rel)) then cff_idx_fail()
-      else @{ok=true, count=count, off_size=sz, arr=arr, base=base, next=base + o_end}
+        if o < prev then
+            false
+        else if o > max_rel then
+            false
+        else
+            cff_offsets_monotonic(rem - 1, b, lim, p + sz, sz, o, max_rel)
     end
-  end
+
+fun cff_index_body{c,lim,k,pos:nat | lim <= c; pos + 3 <= lim; k <= 65535}(
+    b: !BufN(c),
+    lim: int(lim),
+    pos: int(pos),
+    count: int(k)
+): CffIndex = let
+    val sz = bufn_get(b, pos + 2)
+in
+    if sz < 1 then
+        cff_idx_fail()
+    else if sz > 4 then
+        cff_idx_fail()
+    else let
+        val arr = pos + 3
+        val arr_bytes = cff_scaled(sz, count + 1)
+    in
+        if arr_bytes > lim - arr then
+            cff_idx_fail()
+        else let
+            val base = arr + arr_bytes - 1
+            val o0 = cff_read_off(b, lim, arr, sz)
+            val o_end = cff_read_off(b, lim, arr + cff_scaled(sz, count), sz)
+            val max_rel = lim - base
+        in
+            if o0 != 1 then
+                cff_idx_fail()
+            else if o_end < 1 then
+                cff_idx_fail()
+            else if o_end > max_rel then
+                cff_idx_fail()
+            else if not(cff_offsets_monotonic(count + 1, b, lim, arr, sz, 1, max_rel)) then
+                cff_idx_fail()
+            else
+                @{
+                    ok = true,
+                    count = count,
+                    off_size = sz,
+                    arr = arr,
+                    base = base,
+                    next = base + o_end
+                }
+        end
+    end
 end
 
-fun cff_index_read {c,lim:nat}{pos:int | lim <= c} (b: !BufN(c), lim: int(lim), pos: int(pos)): CffIndex =
-  if pos < 0 then cff_idx_fail()
-  else if pos > lim then cff_idx_fail()
-  else if lim - pos < 2 then cff_idx_fail()
-  else let
-    val count = cff_u16(b, pos)
-  in
-    if count = 0 then @{ok=true, count=0, off_size=1, arr=pos + 2, base=pos + 2, next=pos + 2}
-    else if lim - pos < 3 then cff_idx_fail()
-    else cff_index_body(b, lim, pos, count)
-  end
-
-fun cff_index_item_at {c,lim:nat}{pos,item:int | lim <= c; item >= 0} (
-  b: !BufN(c), lim: int(lim), pos: int(pos), item: int(item)
-): CffSpanOf(lim) =
-  if pos < 0 then cff_span_none(lim)
-  else if pos > lim then cff_span_none(lim)
-  else if lim - pos < 3 then cff_span_none(lim)
-  else let
-    val count = cff_u16(b, pos)
-    val sz = bufn_get(b, pos + 2)
-  in
-    if item >= count then cff_span_none(lim)
-    else if sz < 1 then cff_span_none(lim)
-    else if sz > 4 then cff_span_none(lim)
+fun cff_index_read{c,lim:nat}{pos:int | lim <= c}(
+    b: !BufN(c),
+    lim: int(lim),
+    pos: int(pos)
+): CffIndex =
+    if pos < 0 then
+        cff_idx_fail()
+    else if pos > lim then
+        cff_idx_fail()
+    else if lim - pos < 2 then
+        cff_idx_fail()
     else let
-      val arr = pos + 3
-      val arr_bytes = cff_scaled(sz, count + 1)
+        val count = cff_u16(b, pos)
     in
-      if arr_bytes > lim - arr then cff_span_none(lim)
-      else let
-        val base = arr + arr_bytes - 1
-        val o0 = cff_read_off(b, lim, arr + cff_scaled(sz, item), sz)
-        val o1 = cff_read_off(b, lim, arr + cff_scaled(sz, item + 1), sz)
-      in
-        if o0 < 1 then cff_span_none(lim)
-        else if o1 < o0 then cff_span_none(lim)
-        else if o1 > lim - base then cff_span_none(lim)
-        else @{ok=true, offset=base + o0, length=o1 - o0}
-      end
+        if count = 0 then
+            @{ok = true, count = 0, off_size = 1, arr = pos + 2, base = pos + 2, next = pos + 2}
+        else if lim - pos < 3 then
+            cff_idx_fail()
+        else
+            cff_index_body(b, lim, pos, count)
     end
-  end
 
-fun cff_signed32 {c,p:nat | p+4 <= c} (b: !BufN(c), p: int(p)): [v:int] int(v) = let
-  val hi = cff_u16(b, p)
-  val lo = cff_u16(b, p + 2)
+fun cff_index_item_at{c,lim:nat}{pos,item:int | lim <= c; item >= 0}(
+    b: !BufN(c),
+    lim: int(lim),
+    pos: int(pos),
+    item: int(item)
+): CffSpanOf(lim) =
+    if pos < 0 then
+        cff_span_none(lim)
+    else if pos > lim then
+        cff_span_none(lim)
+    else if lim - pos < 3 then
+        cff_span_none(lim)
+    else let
+        val count = cff_u16(b, pos)
+        val sz = bufn_get(b, pos + 2)
+    in
+        if item >= count then
+            cff_span_none(lim)
+        else if sz < 1 then
+            cff_span_none(lim)
+        else if sz > 4 then
+            cff_span_none(lim)
+        else let
+            val arr = pos + 3
+            val arr_bytes = cff_scaled(sz, count + 1)
+        in
+            if arr_bytes > lim - arr then
+                cff_span_none(lim)
+            else let
+                val base = arr + arr_bytes - 1
+                val o0 = cff_read_off(b, lim, arr + cff_scaled(sz, item), sz)
+                val o1 = cff_read_off(b, lim, arr + cff_scaled(sz, item + 1), sz)
+            in
+                if o0 < 1 then
+                    cff_span_none(lim)
+                else if o1 < o0 then
+                    cff_span_none(lim)
+                else if o1 > lim - base then
+                    cff_span_none(lim)
+                else
+                    @{ok = true, offset = base + o0, length = o1 - o0}
+            end
+        end
+    end
+
+fun cff_signed32{c,p:nat | p + 4 <= c}(b: !BufN(c), p: int(p)): [v:int] int(v) = let
+    val hi = cff_u16(b, p)
+    val lo = cff_u16(b, p + 2)
 in
-  if hi < 32768 then hi * 65536 + lo
-  else if hi = 32768 && lo = 0 then ~2147483647 - 1
-  else (hi - 65536) * 65536 + lo
+    if hi < 32768 then
+        hi * 65536 + lo
+    else if hi = 32768 && lo = 0 then
+        ~2147483647 - 1
+    else
+        (hi - 65536) * 65536 + lo
 end
 
 (* Where a real number ends: past the byte holding the terminating nibble, or at the dictionary end. *)
-fun cff_nibbles_end {c,p,r:nat | p+r <= c} .<r>. (rem: int(r), b: !BufN(c), p: int(p)): [q:nat | p <= q; q <= p + r] int(q) =
-  if rem = 0 then p
-  else let
-    val byte = bufn_get(b, p)
-    val hi = byte / 16
-    val lo = byte - 16 * hi
-  in
-    if hi = 15 then p + 1
-    else if lo = 15 then p + 1
-    else cff_nibbles_end(rem - 1, b, p + 1)
-  end
+fun cff_nibbles_end{c,p,r:nat | p + r <= c} .<r>. (
+    rem: int(r),
+    b: !BufN(c),
+    p: int(p)
+): [q:nat | p <= q; q <= p + r] int(q) =
+    if rem = 0 then
+        p
+    else let
+        val byte = bufn_get(b, p)
+        val hi = byte / 16
+        val lo = byte - 16 * hi
+    in
+        if hi = 15 then
+            p + 1
+        else if lo = 15 then
+            p + 1
+        else
+            cff_nibbles_end(rem - 1, b, p + 1)
+    end
 
 typedef CffDictVals = [cs,ps,po,sb,fa,fs:int] @{
-  ok=bool, charstrings=int(cs), priv_sz=int(ps), priv_off=int(po),
-  subrs=int(sb), fdarray=int(fa), fdselect=int(fs)
+    ok = bool,
+    charstrings = int(cs),
+    priv_sz = int(ps),
+    priv_off = int(po),
+    subrs = int(sb),
+    fdarray = int(fa),
+    fdselect = int(fs)
 }
 
 fun cff_dict_init(): CffDictVals =
-  @{ok=true, charstrings= ~1, priv_sz=0, priv_off= ~1, subrs= ~1, fdarray= ~1, fdselect= ~1}
+    @{
+        ok = true,
+        charstrings = ~1,
+        priv_sz = 0,
+        priv_off = ~1,
+        subrs = ~1,
+        fdarray = ~1,
+        fdselect = ~1
+    }
 
-fun cff_dict_apply1 {o:nat}{cnt:nat}{a,v:int} (d: CffDictVals, d_op: int(o), cnt: int(cnt), a: int(a), v: int(v)): CffDictVals =
-  if d_op = 17 && cnt >= 1 then @{ok=d.ok, charstrings=v, priv_sz=d.priv_sz, priv_off=d.priv_off, subrs=d.subrs, fdarray=d.fdarray, fdselect=d.fdselect}
-  else if d_op = 18 && cnt >= 2 then @{ok=d.ok, charstrings=d.charstrings, priv_sz=a, priv_off=v, subrs=d.subrs, fdarray=d.fdarray, fdselect=d.fdselect}
-  else if d_op = 19 && cnt >= 1 then @{ok=d.ok, charstrings=d.charstrings, priv_sz=d.priv_sz, priv_off=d.priv_off, subrs=v, fdarray=d.fdarray, fdselect=d.fdselect}
-  else d
+fun cff_dict_apply1{o:nat}{cnt:nat}{a,v:int}(
+    d: CffDictVals,
+    d_op: int(o),
+    cnt: int(cnt),
+    a: int(a),
+    v: int(v)
+): CffDictVals =
+    if d_op = 17 && cnt >= 1 then
+        @{
+            ok = d.ok,
+            charstrings = v,
+            priv_sz = d.priv_sz,
+            priv_off = d.priv_off,
+            subrs = d.subrs,
+            fdarray = d.fdarray,
+            fdselect = d.fdselect
+        }
+    else if d_op = 18 && cnt >= 2 then
+        @{
+            ok = d.ok,
+            charstrings = d.charstrings,
+            priv_sz = a,
+            priv_off = v,
+            subrs = d.subrs,
+            fdarray = d.fdarray,
+            fdselect = d.fdselect
+        }
+    else if d_op = 19 && cnt >= 1 then
+        @{
+            ok = d.ok,
+            charstrings = d.charstrings,
+            priv_sz = d.priv_sz,
+            priv_off = d.priv_off,
+            subrs = v,
+            fdarray = d.fdarray,
+            fdselect = d.fdselect
+        }
+    else
+        d
 
-fun cff_dict_apply2 {o:nat}{cnt:nat}{v:int} (d: CffDictVals, op2: int(o), cnt: int(cnt), v: int(v)): CffDictVals =
-  if op2 = 36 && cnt >= 1 then @{ok=d.ok, charstrings=d.charstrings, priv_sz=d.priv_sz, priv_off=d.priv_off, subrs=d.subrs, fdarray=v, fdselect=d.fdselect}
-  else if op2 = 37 && cnt >= 1 then @{ok=d.ok, charstrings=d.charstrings, priv_sz=d.priv_sz, priv_off=d.priv_off, subrs=d.subrs, fdarray=d.fdarray, fdselect=v}
-  else d
+fun cff_dict_apply2{o:nat}{cnt:nat}{v:int}(
+    d: CffDictVals,
+    op2: int(o),
+    cnt: int(cnt),
+    v: int(v)
+): CffDictVals =
+    if op2 = 36 && cnt >= 1 then
+        @{
+            ok = d.ok,
+            charstrings = d.charstrings,
+            priv_sz = d.priv_sz,
+            priv_off = d.priv_off,
+            subrs = d.subrs,
+            fdarray = v,
+            fdselect = d.fdselect
+        }
+    else if op2 = 37 && cnt >= 1 then
+        @{
+            ok = d.ok,
+            charstrings = d.charstrings,
+            priv_sz = d.priv_sz,
+            priv_off = d.priv_off,
+            subrs = d.subrs,
+            fdarray = d.fdarray,
+            fdselect = v
+        }
+    else
+        d
 
 (* The operand at p (p < lim) of a dictionary ending at lim: it ends at q, past p and inside the
    dictionary; ok=false when its bytes leave the dictionary (q is then the next byte). *)
 typedef Ix = [v:int] int(v)
-typedef CffNumOf(p:int, lim:int) = [q:int | p < q; q <= lim] @{ok=bool, at=int(q), value=Ix}
 
-fun cff_num_bad {p,lim:nat | p < lim} (p: int(p), lim: int(lim)): CffNumOf(p, lim) =
-  @{ok=false, at=p + 1, value=0}
+typedef CffNumOf(p:int,lim:int) = [q:int | p < q; q <= lim] @{
+    ok = bool,
+    at = int(q),
+    value = Ix
+}
 
-fun cff_num_s16 {c,lim,p:nat | lim <= c; p + 3 <= lim} (b: !BufN(c), lim: int(lim), p: int(p)): CffNumOf(p, lim) = let
-  val v = cff_s16(b, p + 1)
-in @{ok=true, at=p + 3, value=v} end
+fun cff_num_bad{p,lim:nat | p < lim}(p: int(p), lim: int(lim)): CffNumOf(p, lim) =
+    @{ok = false, at = p + 1, value = 0}
 
-fun cff_num_s32 {c,lim,p:nat | lim <= c; p + 5 <= lim} (b: !BufN(c), lim: int(lim), p: int(p)): CffNumOf(p, lim) = let
-  val v = cff_signed32(b, p + 1)
-in @{ok=true, at=p + 5, value=v} end
+fun cff_num_s16{c,lim,p:nat | lim <= c; p + 3 <= lim}(
+    b: !BufN(c),
+    lim: int(lim),
+    p: int(p)
+): CffNumOf(p, lim) = let
+    val v = cff_s16(b, p + 1)
+in
+    @{ok = true, at = p + 3, value = v}
+end
 
-fun cff_num_real {c,lim,p:nat | lim <= c; p < lim} (b: !BufN(c), lim: int(lim), p: int(p)): CffNumOf(p, lim) = let
-  val q = cff_nibbles_end(lim - (p + 1), b, p + 1)
-in @{ok=true, at=q, value=0} end
+fun cff_num_s32{c,lim,p:nat | lim <= c; p + 5 <= lim}(
+    b: !BufN(c),
+    lim: int(lim),
+    p: int(p)
+): CffNumOf(p, lim) = let
+    val v = cff_signed32(b, p + 1)
+in
+    @{ok = true, at = p + 5, value = v}
+end
 
-fun cff_dict_num {c,lim,p,b0:nat | lim <= c; p < lim} (
-  b: !BufN(c), lim: int(lim), p: int(p), b0: int(b0)
+fun cff_num_real{c,lim,p:nat | lim <= c; p < lim}(
+    b: !BufN(c),
+    lim: int(lim),
+    p: int(p)
+): CffNumOf(p, lim) = let
+    val q = cff_nibbles_end(lim - (p + 1), b, p + 1)
+in
+    @{ok = true, at = q, value = 0}
+end
+
+fun cff_dict_num{c,lim,p,b0:nat | lim <= c; p < lim}(
+    b: !BufN(c),
+    lim: int(lim),
+    p: int(p),
+    b0: int(b0)
 ): CffNumOf(p, lim) =
-  if b0 = 28 then (
-    if lim - p < 3 then cff_num_bad(p, lim) else cff_num_s16(b, lim, p)
-  ) else if b0 = 29 then (
-    if lim - p < 5 then cff_num_bad(p, lim) else cff_num_s32(b, lim, p)
-  ) else if b0 = 30 then cff_num_real(b, lim, p)
-  else if b0 >= 32 && b0 <= 246 then
-    @{ok=true, at=p + 1, value=b0 - 139}
-  else if b0 >= 247 && b0 <= 250 then (
-    if lim - p < 2 then cff_num_bad(p, lim)
-    else let val low = bufn_get(b, p + 1) in @{ok=true, at=p + 2, value=(b0 - 247) * 256 + low + 108} end
-  ) else if b0 >= 251 && b0 <= 254 then (
-    if lim - p < 2 then cff_num_bad(p, lim)
-    else let val low = bufn_get(b, p + 1) in @{ok=true, at=p + 2, value=0 - ((b0 - 251) * 256 + low) - 108} end
-  ) else cff_num_bad(p, lim)
+    if b0 = 28 then (
+        if lim - p < 3 then
+            cff_num_bad(p, lim)
+        else
+            cff_num_s16(b, lim, p)
+    ) else if b0 = 29 then (
+        if lim - p < 5 then
+            cff_num_bad(p, lim)
+        else
+            cff_num_s32(b, lim, p)
+    ) else if b0 = 30 then
+        cff_num_real(b, lim, p)
+    else if b0 >= 32 && b0 <= 246 then
+        @{ok = true, at = p + 1, value = b0 - 139}
+    else if b0 >= 247 && b0 <= 250 then (
+        if lim - p < 2 then
+            cff_num_bad(p, lim)
+        else let
+            val low = bufn_get(b, p + 1)
+        in
+            @{ok = true, at = p + 2, value = (b0 - 247) * 256 + low + 108}
+        end
+    ) else if b0 >= 251 && b0 <= 254 then (
+        if lim - p < 2 then
+            cff_num_bad(p, lim)
+        else let
+            val low = bufn_get(b, p + 1)
+        in
+            @{ok = true, at = p + 2, value = 0 - ((b0 - 251) * 256 + low) - 108}
+        end
+    ) else
+        cff_num_bad(p, lim)
 
 fun cff_dict_bad(): CffDictVals =
-  @{ok=false, charstrings= ~1, priv_sz=0, priv_off= ~1, subrs= ~1, fdarray= ~1, fdselect= ~1}
+    @{
+        ok = false,
+        charstrings = ~1,
+        priv_sz = 0,
+        priv_off = ~1,
+        subrs = ~1,
+        fdarray = ~1,
+        fdselect = ~1
+    }
 
 (* left counts the bytes still unread (p + left = lim); every entry consumes at least one,
    so the scan ends, and an entry that leaves the dictionary makes it malformed. *)
-fun cff_dict_scan {c,lim,k,p:nat | lim <= c; p+k == lim} .<k>. (
-  left: int(k), b: !BufN(c), lim: int(lim), p: int(p), cnt: [n:nat] int(n), a: [a:int] int(a), v: [v:int] int(v), acc: CffDictVals
+fun cff_dict_scan{c,lim,k,p:nat | lim <= c; p + k == lim} .<k>. (
+    left: int(k),
+    b: !BufN(c),
+    lim: int(lim),
+    p: int(p),
+    cnt: [n:nat] int(n),
+    a: [a:int] int(a),
+    v: [v:int] int(v),
+    acc: CffDictVals
 ): CffDictVals =
-  if left = 0 then acc
-  else let
-    val b0 = bufn_get(b, p)
-  in
-    if b0 <= 21 then (
-      if b0 = 12 then (
-        if left < 2 then cff_dict_bad()
-        else cff_dict_scan(left - 2, b, lim, p + 2, 0, 0, 0, cff_dict_apply2(acc, bufn_get(b, p + 1), cnt, v))
-      ) else cff_dict_scan(left - 1, b, lim, p + 1, 0, 0, 0, cff_dict_apply1(acc, b0, cnt, a, v))
-    ) else let
-      val step = cff_dict_num(b, lim, p, b0)
+    if left = 0 then
+        acc
+    else let
+        val b0 = bufn_get(b, p)
     in
-      if step.ok then cff_dict_scan(lim - step.at, b, lim, step.at, cnt + 1, v, step.value, acc)
-      else cff_dict_bad()
+        if b0 <= 21 then (
+            if b0 = 12 then (
+                if left < 2 then
+                    cff_dict_bad()
+                else
+                    cff_dict_scan(
+                        left - 2,
+                        b,
+                        lim,
+                        p + 2,
+                        0,
+                        0,
+                        0,
+                        cff_dict_apply2(acc, bufn_get(b, p + 1), cnt, v)
+                    )
+            ) else
+                cff_dict_scan(left - 1, b, lim, p + 1, 0, 0, 0, cff_dict_apply1(acc, b0, cnt, a, v))
+        ) else let
+            val step = cff_dict_num(b, lim, p, b0)
+        in
+            if step.ok then
+                cff_dict_scan(lim - step.at, b, lim, step.at, cnt + 1, v, step.value, acc)
+            else
+                cff_dict_bad()
+        end
     end
-  end
 
-fun cff_parse_dict {c,lim,o,l:nat | lim <= c; o + l <= lim} (
-  b: !BufN(c), lim: int(lim), off: int(o), len: int(l)
+fun cff_parse_dict{c,lim,o,l:nat | lim <= c; o + l <= lim}(
+    b: !BufN(c),
+    lim: int(lim),
+    off: int(o),
+    len: int(l)
 ): CffDictVals = cff_dict_scan(len, b, off + len, off, 0, 0, 0, cff_dict_init())
 
-fun cff_fdselect_valid_fmt3 {c,rp,r:nat | rp + 3*r + 2 <= c} .<r>. (
-  rem: int(r), b: !BufN(c), rp: int(rp), first_rec: bool, prev_first: int, glyphs: int, fd_cnt: int
+fun cff_fdselect_valid_fmt3{c,rp,r:nat | rp + 3 * r + 2 <= c} .<r>. (
+    rem: int(r),
+    b: !BufN(c),
+    rp: int(rp),
+    first_rec: bool,
+    prev_first: int,
+    glyphs: int,
+    fd_cnt: int
 ): bool =
-  if rem = 0 then ieq(cff_u16(b, rp), glyphs)
-  else let
-    val first = cff_u16(b, rp)
-    val fd = bufn_get(b, rp + 2)
-  in
-    if ilt(first, prev_first) orelse ige(fd, fd_cnt) then false
-    else if first_rec andalso ine(first, 0) then false
-    else cff_fdselect_valid_fmt3(rem - 1, b, rp + 3, false, iadd(first, 1), glyphs, fd_cnt)
-  end
+    if rem = 0 then
+        ieq(cff_u16(b, rp), glyphs)
+    else let
+        val first = cff_u16(b, rp)
+        val fd = bufn_get(b, rp + 2)
+    in
+        if ilt(first, prev_first) orelse ige(fd, fd_cnt) then
+            false
+        else if first_rec andalso ine(first, 0) then
+            false
+        else
+            cff_fdselect_valid_fmt3(rem - 1, b, rp + 3, false, iadd(first, 1), glyphs, fd_cnt)
+    end
 
-fun cff_fdselect_valid_fmt0 {c,p,r:nat | p+r <= c} .<r>. (
-  rem: int(r), b: !BufN(c), p: int(p), fd_cnt: int
+fun cff_fdselect_valid_fmt0{c,p,r:nat | p + r <= c} .<r>. (
+    rem: int(r),
+    b: !BufN(c),
+    p: int(p),
+    fd_cnt: int
 ): bool =
-  if rem = 0 then true
-  else if ige(bufn_get(b, p), fd_cnt) then false
-  else cff_fdselect_valid_fmt0(rem - 1, b, p + 1, fd_cnt)
+    if rem = 0 then
+        true
+    else if ige(bufn_get(b, p), fd_cnt) then
+        false
+    else
+        cff_fdselect_valid_fmt0(rem - 1, b, p + 1, fd_cnt)
 
-fun cff_fdselect_valid_fmt3_at {c,lim,p:nat | lim <= c; p+3 <= lim} (
-  b: !BufN(c), lim: int(lim), p: int(p), glyphs: int, fd_cnt: int
+fun cff_fdselect_valid_fmt3_at{c,lim,p:nat | lim <= c; p + 3 <= lim}(
+    b: !BufN(c),
+    lim: int(lim),
+    p: int(p),
+    glyphs: int,
+    fd_cnt: int
 ): bool = let
-  val nr = cff_u16(b, p + 1)
+    val nr = cff_u16(b, p + 1)
 in
-  if nr <= 0 then false
-  else if lim - (p + 3) < 3*nr + 2 then false
-  else cff_fdselect_valid_fmt3(nr, b, p + 3, true, 0, glyphs, fd_cnt)
+    if nr <= 0 then
+        false
+    else if lim - (p + 3) < 3 * nr + 2 then
+        false
+    else
+        cff_fdselect_valid_fmt3(nr, b, p + 3, true, 0, glyphs, fd_cnt)
 end
 
-fun cff_fdselect_valid {c,lim:nat}{fds,g:int | lim <= c} (
-  b: !BufN(c), lim: int(lim), fds: int(fds), glyphs: int(g), fd_cnt: int
+fun cff_fdselect_valid{c,lim:nat}{fds,g:int | lim <= c}(
+    b: !BufN(c),
+    lim: int(lim),
+    fds: int(fds),
+    glyphs: int(g),
+    fd_cnt: int
 ): bool =
-  if fds < 0 then false
-  else if fds >= lim then false
-  else if ile(fd_cnt, 0) then false
-  else let
-    val fmt = bufn_get(b, fds)
-  in
-    if fmt = 0 then (
-      if glyphs < 0 then false
-      else if glyphs > lim - (fds + 1) then false
-      else cff_fdselect_valid_fmt0(glyphs, b, fds + 1, fd_cnt)
-    ) else if fmt = 3 then (
-      if lim - fds < 3 then false else cff_fdselect_valid_fmt3_at(b, lim, fds, glyphs, fd_cnt)
-    ) else false
-  end
+    if fds < 0 then
+        false
+    else if fds >= lim then
+        false
+    else if ile(fd_cnt, 0) then
+        false
+    else let
+        val fmt = bufn_get(b, fds)
+    in
+        if fmt = 0 then (
+            if glyphs < 0 then
+                false
+            else if glyphs > lim - (fds + 1) then
+                false
+            else
+                cff_fdselect_valid_fmt0(glyphs, b, fds + 1, fd_cnt)
+        ) else if fmt = 3 then (
+            if lim - fds < 3 then
+                false
+            else
+                cff_fdselect_valid_fmt3_at(b, lim, fds, glyphs, fd_cnt)
+        ) else
+            false
+    end
 
 (* The private dictionary of a font dictionary: its subroutine INDEX position (absolute), ~1 when it
    has none and ~2 when the private dictionary or the INDEX is malformed. cff_off lies inside lim. *)
-fun cff_priv_lsubr_at {c,lim:nat}{co,psz,poff:int | lim <= c; co >= 0; co <= lim} (
-  b: !BufN(c), lim: int(lim), cff_off: int(co), psz: int(psz), poff: int(poff)
+fun cff_priv_lsubr_at{c,lim:nat}{co,psz,poff:int | lim <= c; co >= 0; co <= lim}(
+    b: !BufN(c),
+    lim: int(lim),
+    cff_off: int(co),
+    psz: int(psz),
+    poff: int(poff)
 ): [r:int | r >= ~2] int(r) =
-  if poff < 0 then ~1
-  else if psz < 0 then ~2
-  else if poff > lim - cff_off then ~2
-  else let
-    val pabs = cff_off + poff
-  in
-    if psz > lim - pabs then ~2
+    if poff < 0 then
+        ~1
+    else if psz < 0 then
+        ~2
+    else if poff > lim - cff_off then
+        ~2
     else let
-      val pd = cff_parse_dict(b, lim, pabs, psz)
+        val pabs = cff_off + poff
     in
-      if not(pd.ok) then ~2
-      else if pd.subrs < 0 then ~1
-      else if pd.subrs > lim - pabs then ~2
-      else let
-        val sabs = pabs + pd.subrs
-        val idx = cff_index_read(b, lim, sabs)
-      in
-        if idx.ok then sabs else ~2
-      end
+        if psz > lim - pabs then
+            ~2
+        else let
+            val pd = cff_parse_dict(b, lim, pabs, psz)
+        in
+            if not(pd.ok) then
+                ~2
+            else if pd.subrs < 0 then
+                ~1
+            else if pd.subrs > lim - pabs then
+                ~2
+            else let
+                val sabs = pabs + pd.subrs
+                val idx = cff_index_read(b, lim, sabs)
+            in
+                if idx.ok then sabs else ~2
+            end
+        end
     end
-  end
 
-fun cff_fdarray_valid {c,lim,co,n,i:nat | lim <= c; co <= lim} .<n>. (
-  rem: int(n), b: !BufN(c), lim: int(lim), cff_off: int(co), fd_pos: [p:int] int(p), i: int(i)
+fun cff_fdarray_valid{c,lim,co,n,i:nat | lim <= c; co <= lim} .<n>. (
+    rem: int(n),
+    b: !BufN(c),
+    lim: int(lim),
+    cff_off: int(co),
+    fd_pos: [p:int] int(p),
+    i: int(i)
 ): bool =
-  if rem = 0 then true
-  else let
-    val item = cff_index_item_at(b, lim, fd_pos, i)
-  in
-    if not(item.ok) then false
+    if rem = 0 then
+        true
     else let
-      val fd = cff_parse_dict(b, lim, item.offset, item.length)
+        val item = cff_index_item_at(b, lim, fd_pos, i)
     in
-      if not(fd.ok) then false
-      else if cff_priv_lsubr_at(b, lim, cff_off, fd.priv_sz, fd.priv_off) < ~1 then false
-      else cff_fdarray_valid(rem - 1, b, lim, cff_off, fd_pos, i + 1)
+        if not(item.ok) then
+            false
+        else let
+            val fd = cff_parse_dict(b, lim, item.offset, item.length)
+        in
+            if not(fd.ok) then
+                false
+            else if cff_priv_lsubr_at(b, lim, cff_off, fd.priv_sz, fd.priv_off) < ~1 then
+                false
+            else
+                cff_fdarray_valid(rem - 1, b, lim, cff_off, fd_pos, i + 1)
+        end
     end
-  end
 
 fun cff_ctx_invalid(): SfntCffContext =
-  @{valid=false, cff= @{offset=0, length=0}, charstrings= ~1, gsubrs= ~1, lsubrs= ~1, fdarray= ~1, fdselect= ~1}
+    @{
+        valid = false,
+        cff = @{offset = 0, length = 0},
+        charstrings = ~1,
+        gsubrs = ~1,
+        lsubrs = ~1,
+        fdarray = ~1,
+        fdselect = ~1
+    }
 
-fun cff_next_index {c,lim:nat | lim <= c} (b: !BufN(c), lim: int(lim), prev: CffIndex): CffIndex =
-  if prev.ok then cff_index_read(b, lim, prev.next) else cff_idx_fail()
+fun cff_next_index{c,lim:nat | lim <= c}(b: !BufN(c), lim: int(lim), prev: CffIndex): CffIndex =
+    if prev.ok then
+        cff_index_read(b, lim, prev.next)
+    else
+        cff_idx_fail()
 
 (* cff.offset + v for a dictionary offset v: ~1 when v is negative or past the end of the table's image. *)
-fun cff_abs {lim,co,v:int | co >= 0; co <= lim} (lim: int(lim), co: int(co), v: int(v)): [r:int | r >= ~1] int(r) =
-  if v < 0 then ~1 else if v > lim - co then ~1 else co + v
+fun cff_abs{lim,co,v:int | co >= 0; co <= lim}(
+    lim: int(lim),
+    co: int(co),
+    v: int(v)
+): [r:int | r >= ~1] int(r) =
+    if v < 0 then
+        ~1
+    else if v > lim - co then
+        ~1
+    else
+        co + v
 
-fun cff_ctx_fonts {c,lim,co,cl:nat | lim <= c; co + cl <= lim} (
-  b: !BufN(c), lim: int(lim), cff: @{offset=int(co), length=int(cl)}, td: CffDictVals, strs: CffIndex, glyphs_expected: int
+fun cff_ctx_fonts{c,lim,co,cl:nat | lim <= c; co + cl <= lim}(
+    b: !BufN(c),
+    lim: int(lim),
+    cff: @{offset = int(co), length = int(cl)},
+    td: CffDictVals,
+    strs: CffIndex,
+    glyphs_expected: int
 ): SfntCffContext = let
-  val cs_abs = cff_abs(lim, cff.offset, td.charstrings)
-  val cs = cff_index_read(b, lim, cs_abs)
+    val cs_abs = cff_abs(lim, cff.offset, td.charstrings)
+    val cs = cff_index_read(b, lim, cs_abs)
 in
-  if not(cs.ok) orelse (ige(glyphs_expected, 0) andalso ine(cs.count, glyphs_expected)) then cff_ctx_invalid()
-  else if td.fdarray >= 0 || td.fdselect >= 0 then (
-    if td.fdarray < 1 then cff_ctx_invalid()
-    else if td.fdselect < 1 then cff_ctx_invalid()
-    else let
-      val fda_abs = cff_abs(lim, cff.offset, td.fdarray)
-      val fds_abs = cff_abs(lim, cff.offset, td.fdselect)
-      val fda = cff_index_read(b, lim, fda_abs)
+    if not(cs.ok) orelse (ige(glyphs_expected, 0) andalso ine(cs.count, glyphs_expected)) then
+        cff_ctx_invalid()
+    else if td.fdarray >= 0 || td.fdselect >= 0 then (
+        if td.fdarray < 1 then
+            cff_ctx_invalid()
+        else if td.fdselect < 1 then
+            cff_ctx_invalid()
+        else let
+            val fda_abs = cff_abs(lim, cff.offset, td.fdarray)
+            val fds_abs = cff_abs(lim, cff.offset, td.fdselect)
+            val fda = cff_index_read(b, lim, fda_abs)
+        in
+            if not(fda.ok)
+                orelse not(cff_fdarray_valid(fda.count, b, lim, cff.offset, fda_abs, 0))
+                orelse not(cff_fdselect_valid(b, lim, fds_abs, cs.count, fda.count))
+            then
+                cff_ctx_invalid()
+            else
+                @{
+                    valid = true,
+                    cff = cff,
+                    charstrings = cs_abs,
+                    gsubrs = strs.next,
+                    lsubrs = ~1,
+                    fdarray = fda_abs,
+                    fdselect = fds_abs
+                }
+        end
+    ) else let
+        val lsub = cff_priv_lsubr_at(b, lim, cff.offset, td.priv_sz, td.priv_off)
     in
-      if not(fda.ok) orelse not(cff_fdarray_valid(fda.count, b, lim, cff.offset, fda_abs, 0))
-         orelse not(cff_fdselect_valid(b, lim, fds_abs, cs.count, fda.count)) then cff_ctx_invalid()
-      else @{valid=true, cff=cff, charstrings=cs_abs, gsubrs=strs.next, lsubrs= ~1, fdarray=fda_abs, fdselect=fds_abs}
+        if lsub < ~1 then
+            cff_ctx_invalid()
+        else
+            @{
+                valid = true,
+                cff = cff,
+                charstrings = cs_abs,
+                gsubrs = strs.next,
+                lsubrs = lsub,
+                fdarray = ~1,
+                fdselect = ~1
+            }
     end
-  ) else let
-    val lsub = cff_priv_lsubr_at(b, lim, cff.offset, td.priv_sz, td.priv_off)
-  in
-    if lsub < ~1 then cff_ctx_invalid()
-    else @{valid=true, cff=cff, charstrings=cs_abs, gsubrs=strs.next, lsubrs=lsub, fdarray= ~1, fdselect= ~1}
-  end
 end
 
-fun cff_ctx_tables {c,lim,co,cl,hsz:nat | lim <= c; co + cl <= lim; hsz <= lim - co} (
-  b: !BufN(c), lim: int(lim), cff: @{offset=int(co), length=int(cl)}, glyphs_expected: int, hsz: int(hsz)
+fun cff_ctx_tables{c,lim,co,cl,hsz:nat | lim <= c; co + cl <= lim; hsz <= lim - co}(
+    b: !BufN(c),
+    lim: int(lim),
+    cff: @{offset = int(co), length = int(cl)},
+    glyphs_expected: int,
+    hsz: int(hsz)
 ): SfntCffContext = let
-  val names = cff_index_read(b, lim, cff.offset + hsz)
-  val tops = cff_next_index(b, lim, names)
-  val strs = cff_next_index(b, lim, tops)
-  val gsubrs = cff_next_index(b, lim, strs)
+    val names = cff_index_read(b, lim, cff.offset + hsz)
+    val tops = cff_next_index(b, lim, names)
+    val strs = cff_next_index(b, lim, tops)
+    val gsubrs = cff_next_index(b, lim, strs)
 in
-  if not(names.ok) orelse not(tops.ok) orelse not(strs.ok) orelse not(gsubrs.ok)
-     orelse names.count < 1 orelse tops.count != names.count then cff_ctx_invalid()
-  else let
-    val td_span = cff_index_item_at(b, lim, names.next, 0)
-  in
-    if not(td_span.ok) then cff_ctx_invalid()
+    if not(names.ok)
+        orelse not(tops.ok)
+        orelse not(strs.ok)
+        orelse not(gsubrs.ok)
+        orelse names.count < 1
+        orelse tops.count != names.count
+    then
+        cff_ctx_invalid()
     else let
-      val td = cff_parse_dict(b, lim, td_span.offset, td_span.length)
+        val td_span = cff_index_item_at(b, lim, names.next, 0)
     in
-      if not(td.ok) then cff_ctx_invalid()
-      else if td.charstrings < 1 then cff_ctx_invalid()
-      else cff_ctx_fonts(b, lim, cff, td, strs, glyphs_expected)
+        if not(td_span.ok) then
+            cff_ctx_invalid()
+        else let
+            val td = cff_parse_dict(b, lim, td_span.offset, td_span.length)
+        in
+            if not(td.ok) then
+                cff_ctx_invalid()
+            else if td.charstrings < 1 then
+                cff_ctx_invalid()
+            else
+                cff_ctx_fonts(b, lim, cff, td, strs, glyphs_expected)
+        end
     end
-  end
 end
 
-fun cff_ctx_header {c,lim,co,cl:nat | lim <= c; co + cl <= lim} (
-  b: !BufN(c), lim: int(lim), cff: @{offset=int(co), length=int(cl)}, glyphs_expected: int
+fun cff_ctx_header{c,lim,co,cl:nat | lim <= c; co + cl <= lim}(
+    b: !BufN(c),
+    lim: int(lim),
+    cff: @{offset = int(co), length = int(cl)},
+    glyphs_expected: int
 ): SfntCffContext = let
-  val off = cff.offset
+    val off = cff.offset
 in
-  if lim - off < 4 then cff_ctx_invalid()
-  else let
-    val maj = bufn_get(b, off)
-    val minv = bufn_get(b, off + 1)
-    val hsz = bufn_get(b, off + 2)
-  in
-    if maj != 1 then cff_ctx_invalid()
-    else if minv != 0 then cff_ctx_invalid()
-    else if hsz < 4 then cff_ctx_invalid()
-    else if hsz > lim - off then cff_ctx_invalid()
-    else cff_ctx_tables(b, lim, cff, glyphs_expected, hsz)
-  end
+    if lim - off < 4 then
+        cff_ctx_invalid()
+    else let
+        val maj = bufn_get(b, off)
+        val minv = bufn_get(b, off + 1)
+        val hsz = bufn_get(b, off + 2)
+    in
+        if maj != 1 then
+            cff_ctx_invalid()
+        else if minv != 0 then
+            cff_ctx_invalid()
+        else if hsz < 4 then
+            cff_ctx_invalid()
+        else if hsz > lim - off then
+            cff_ctx_invalid()
+        else
+            cff_ctx_tables(b, lim, cff, glyphs_expected, hsz)
+    end
 end
 
 (* The context of a table inside the first len bytes of the font blob. *)
-fun cff_build_ctx {c,len,co,cl:nat | len <= c; co + cl <= len} (
-  b: !BufN(c), len: int(len), cff: @{offset=int(co), length=int(cl)}, glyphs_expected: int
+fun cff_build_ctx{c,len,co,cl:nat | len <= c; co + cl <= len}(
+    b: !BufN(c),
+    len: int(len),
+    cff: @{offset = int(co), length = int(cl)},
+    glyphs_expected: int
 ): SfntCffContext =
-  if cff.length < 4 then cff_ctx_invalid()
-  else cff_ctx_header(b, cff.offset + cff.length, cff, glyphs_expected)
+    if cff.length < 4 then
+        cff_ctx_invalid()
+    else
+        cff_ctx_header(b, cff.offset + cff.length, cff, glyphs_expected)
 
 (* The last glyph of the range is found by halving: the record count of the range is the measure.
    The records lie inside lim (p + 3*nr + 2 <= lim: the last one's next first-glyph word too). *)
-fun cff_fdselect_lookup_fmt3 {c,lim,p,nr,lo,hi:nat | lim <= c; p + 3*nr + 2 <= lim; lo <= hi; hi <= nr} .<hi-lo>. (
-  b: !BufN(c), lim: int(lim), p: int(p), nr: int(nr), lo: int(lo), hi: int(hi), gid: int
+fun cff_fdselect_lookup_fmt3
+    {c,lim,p,nr,lo,hi:nat | lim <= c; p + 3 * nr + 2 <= lim; lo <= hi; hi <= nr}
+    .<hi-lo>.
+(
+    b: !BufN(c),
+    lim: int(lim),
+    p: int(p),
+    nr: int(nr),
+    lo: int(lo),
+    hi: int(hi),
+    gid: int
 ): [r:int | r >= ~1] int(r) =
-  if lo >= hi then ~1
-  else let
-    val mid = lo + (hi - lo) / 2
-    val first = cff_u16(b, p + 3*mid)
-    val next_first = cff_u16(b, p + 3*mid + 3)
-  in
-    if ilt(gid, first) then cff_fdselect_lookup_fmt3(b, lim, p, nr, lo, mid, gid)
-    else if ige(gid, next_first) then cff_fdselect_lookup_fmt3(b, lim, p, nr, mid + 1, hi, gid)
-    else bufn_get(b, p + 3*mid + 2)
-  end
-
-fun cff_fd_for_gid {c,lim:nat}{fds,g:int | lim <= c; g >= 0} (
-  b: !BufN(c), lim: int(lim), fds: int(fds), gid: int(g)
-): [r:int | r >= ~1] int(r) =
-  if fds < 0 then ~1
-  else if fds >= lim then ~1
-  else let
-    val fmt = bufn_get(b, fds)
-  in
-    if fmt = 0 then (
-      if gid < lim - (fds + 1) then bufn_get(b, fds + 1 + gid) else ~1
-    ) else if fmt = 3 then (
-      if lim - fds < 3 then ~1
-      else let
-        val nr = cff_u16(b, fds + 1)
-      in
-        if lim - (fds + 3) < 3*nr + 2 then ~1
-        else cff_fdselect_lookup_fmt3(b, lim, fds + 3, nr, 0, nr, gid)
-      end
-    ) else ~1
-  end
-
-fun cff_lsubr_pos_for_gid {c,lim:nat}{g:int | lim <= c; g >= 0} (
-  b: !BufN(c), lim: int(lim), ctx: SfntCffContext, gid: int(g)
-): [r:int] int(r) =
-  if ctx.fdarray < 0 then ctx.lsubrs
-  else let
-    val fdi = cff_fd_for_gid(b, lim, ctx.fdselect, gid)
-  in
-    if fdi < 0 then ~1
+    if lo >= hi then
+        ~1
     else let
-      val item = cff_index_item_at(b, lim, ctx.fdarray, fdi)
+        val mid = lo + (hi - lo) / 2
+        val first = cff_u16(b, p + 3 * mid)
+        val next_first = cff_u16(b, p + 3 * mid + 3)
     in
-      if not(item.ok) then ~1
-      else let
-        val fd = cff_parse_dict(b, lim, item.offset, item.length)
-      in
-        if not(fd.ok) then ~1
-        else if ctx.cff.offset < 0 then ~1
-        else if ctx.cff.offset > lim then ~1
-        else let
-          val p = cff_priv_lsubr_at(b, lim, ctx.cff.offset, fd.priv_sz, fd.priv_off)
-        in if p < 0 then ~1 else p end
-      end
+        if ilt(gid, first) then
+            cff_fdselect_lookup_fmt3(b, lim, p, nr, lo, mid, gid)
+        else if ige(gid, next_first) then
+            cff_fdselect_lookup_fmt3(b, lim, p, nr, mid + 1, hi, gid)
+        else
+            bufn_get(b, p + 3 * mid + 2)
     end
-  end
 
-fun cff_index_count {c,lim:nat}{pos:int | lim <= c} (b: !BufN(c), lim: int(lim), pos: int(pos)): [r:nat] int(r) =
-  if pos < 0 then 0
-  else if pos > lim then 0
-  else if lim - pos < 2 then 0
-  else cff_u16(b, pos)
+fun cff_fd_for_gid{c,lim:nat}{fds,g:int | lim <= c; g >= 0}(
+    b: !BufN(c),
+    lim: int(lim),
+    fds: int(fds),
+    gid: int(g)
+): [r:int | r >= ~1] int(r) =
+    if fds < 0 then
+        ~1
+    else if fds >= lim then
+        ~1
+    else let
+        val fmt = bufn_get(b, fds)
+    in
+        if fmt = 0 then (
+            if gid < lim - (fds + 1) then
+                bufn_get(b, fds + 1 + gid)
+            else
+                ~1
+        ) else if fmt = 3 then (
+            if lim - fds < 3 then
+                ~1
+            else let
+                val nr = cff_u16(b, fds + 1)
+            in
+                if lim - (fds + 3) < 3 * nr + 2 then
+                    ~1
+                else
+                    cff_fdselect_lookup_fmt3(b, lim, fds + 3, nr, 0, nr, gid)
+            end
+        ) else
+            ~1
+    end
+
+fun cff_lsubr_pos_for_gid{c,lim:nat}{g:int | lim <= c; g >= 0}(
+    b: !BufN(c),
+    lim: int(lim),
+    ctx: SfntCffContext,
+    gid: int(g)
+): [r:int] int(r) =
+    if ctx.fdarray < 0 then
+        ctx.lsubrs
+    else let
+        val fdi = cff_fd_for_gid(b, lim, ctx.fdselect, gid)
+    in
+        if fdi < 0 then
+            ~1
+        else let
+            val item = cff_index_item_at(b, lim, ctx.fdarray, fdi)
+        in
+            if not(item.ok) then
+                ~1
+            else let
+                val fd = cff_parse_dict(b, lim, item.offset, item.length)
+            in
+                if not(fd.ok) then
+                    ~1
+                else if ctx.cff.offset < 0 then
+                    ~1
+                else if ctx.cff.offset > lim then
+                    ~1
+                else let
+                    val p = cff_priv_lsubr_at(b, lim, ctx.cff.offset, fd.priv_sz, fd.priv_off)
+                in
+                    if p < 0 then ~1 else p
+                end
+            end
+        end
+    end
+
+fun cff_index_count{c,lim:nat}{pos:int | lim <= c}(
+    b: !BufN(c),
+    lim: int(lim),
+    pos: int(pos)
+): [r:nat] int(r) =
+    if pos < 0 then
+        0
+    else if pos > lim then
+        0
+    else if lim - pos < 2 then
+        0
+    else
+        cff_u16(b, pos)
 
 (* The end of the context's table, valid only when the table lies inside the first len bytes
    (the image the query reads): a context built on other bytes has no glyphs or subroutines. *)
-typedef CffLimitOf(len:int) = [l:nat | l <= len] @{ok=bool, lim=int(l)}
+typedef CffLimitOf(len:int) = [l:nat | l <= len] @{
+    ok = bool,
+    lim = int(l)
+}
 
-fun cff_ctx_limit {len:nat} (len: int(len), ctx: SfntCffContext): CffLimitOf(len) =
-  if not(ctx.valid) then @{ok=false, lim=0}
-  else if ctx.cff.offset < 0 then @{ok=false, lim=0}
-  else if ctx.cff.length < 0 then @{ok=false, lim=0}
-  else if ctx.cff.offset > len then @{ok=false, lim=0}
-  else if ctx.cff.length > len - ctx.cff.offset then @{ok=false, lim=0}
-  else @{ok=true, lim=ctx.cff.offset + ctx.cff.length}
+fun cff_ctx_limit{len:nat}(len: int(len), ctx: SfntCffContext): CffLimitOf(len) =
+    if not(ctx.valid) then
+        @{ok = false, lim = 0}
+    else if ctx.cff.offset < 0 then
+        @{ok = false, lim = 0}
+    else if ctx.cff.length < 0 then
+        @{ok = false, lim = 0}
+    else if ctx.cff.offset > len then
+        @{ok = false, lim = 0}
+    else if ctx.cff.length > len - ctx.cff.offset then
+        @{ok = false, lim = 0}
+    else
+        @{ok = true, lim = ctx.cff.offset + ctx.cff.length}
 
-fun cff_slot_of {len,lim:nat | lim <= len} (len: int(len), lim: int(lim), s: CffSpanOf(lim)): SfntWindowSlot =
-  @{present=s.ok, image=len, offset=s.offset, length=s.length}
+fun cff_slot_of{len,lim:nat | lim <= len}(
+    len: int(len),
+    lim: int(lim),
+    s: CffSpanOf(lim)
+): SfntWindowSlot = @{present = s.ok, image = len, offset = s.offset, length = s.length}
 
-fun cff_slot_none {len:nat} (len: int(len)): SfntWindowSlot = @{present=false, image=len, offset=0, length=0}
+fun cff_slot_none{len:nat}(len: int(len)): SfntWindowSlot =
+    @{present = false, image = len, offset = 0, length = 0}
 
-fun cff_glyph_window_n {c,g:nat} (b: !BufN(c), ctx: SfntCffContext, gid: int(g)): SfntWindowSlot = let
-  val len = bufn_len(b)
-  val e = cff_ctx_limit(len, ctx)
+fun cff_glyph_window_n{c,g:nat}(b: !BufN(c), ctx: SfntCffContext, gid: int(g)): SfntWindowSlot = let
+    val len = bufn_len(b)
+    val e = cff_ctx_limit(len, ctx)
 in
-  if not(e.ok) then cff_slot_none(len)
-  else if ctx.charstrings < 0 then cff_slot_none(len)
-  else cff_slot_of(len, e.lim, cff_index_item_at(b, e.lim, ctx.charstrings, gid))
+    if not(e.ok) then
+        cff_slot_none(len)
+    else if ctx.charstrings < 0 then
+        cff_slot_none(len)
+    else
+        cff_slot_of(len, e.lim, cff_index_item_at(b, e.lim, ctx.charstrings, gid))
 end
 
-fun cff_gsubr_count_n {c:nat} (b: !BufN(c), ctx: SfntCffContext): [r:nat] int(r) = let
-  val e = cff_ctx_limit(bufn_len(b), ctx)
+fun cff_gsubr_count_n{c:nat}(b: !BufN(c), ctx: SfntCffContext): [r:nat] int(r) = let
+    val e = cff_ctx_limit(bufn_len(b), ctx)
 in
-  if not(e.ok) then 0
-  else if ctx.gsubrs < 0 then 0
-  else cff_index_count(b, e.lim, ctx.gsubrs)
+    if not(e.ok) then
+        0
+    else if ctx.gsubrs < 0 then
+        0
+    else
+        cff_index_count(b, e.lim, ctx.gsubrs)
 end
 
-fun cff_gsubr_window_n {c,i:nat} (b: !BufN(c), ctx: SfntCffContext, idx: int(i)): SfntWindowSlot = let
-  val len = bufn_len(b)
-  val e = cff_ctx_limit(len, ctx)
+fun cff_gsubr_window_n{c,i:nat}(b: !BufN(c), ctx: SfntCffContext, idx: int(i)): SfntWindowSlot = let
+    val len = bufn_len(b)
+    val e = cff_ctx_limit(len, ctx)
 in
-  if not(e.ok) then cff_slot_none(len)
-  else if ctx.gsubrs < 0 then cff_slot_none(len)
-  else cff_slot_of(len, e.lim, cff_index_item_at(b, e.lim, ctx.gsubrs, idx))
+    if not(e.ok) then
+        cff_slot_none(len)
+    else if ctx.gsubrs < 0 then
+        cff_slot_none(len)
+    else
+        cff_slot_of(len, e.lim, cff_index_item_at(b, e.lim, ctx.gsubrs, idx))
 end
 
-fun cff_lsubr_count_n {c,g:nat} (b: !BufN(c), ctx: SfntCffContext, gid: int(g)): [r:nat] int(r) = let
-  val e = cff_ctx_limit(bufn_len(b), ctx)
+fun cff_lsubr_count_n{c,g:nat}(b: !BufN(c), ctx: SfntCffContext, gid: int(g)): [r:nat] int(r) = let
+    val e = cff_ctx_limit(bufn_len(b), ctx)
 in
-  if not(e.ok) then 0
-  else let
-    val p = cff_lsubr_pos_for_gid(b, e.lim, ctx, gid)
-  in
-    if p < 0 then 0 else cff_index_count(b, e.lim, p)
-  end
+    if not(e.ok) then
+        0
+    else let
+        val p = cff_lsubr_pos_for_gid(b, e.lim, ctx, gid)
+    in
+        if p < 0 then 0 else cff_index_count(b, e.lim, p)
+    end
 end
 
-fun cff_lsubr_window_n {c,g,i:nat} (b: !BufN(c), ctx: SfntCffContext, gid: int(g), idx: int(i)): SfntWindowSlot = let
-  val len = bufn_len(b)
-  val e = cff_ctx_limit(len, ctx)
+fun cff_lsubr_window_n{c,g,i:nat}(
+    b: !BufN(c),
+    ctx: SfntCffContext,
+    gid: int(g),
+    idx: int(i)
+): SfntWindowSlot = let
+    val len = bufn_len(b)
+    val e = cff_ctx_limit(len, ctx)
 in
-  if not(e.ok) then cff_slot_none(len)
-  else let
-    val p = cff_lsubr_pos_for_gid(b, e.lim, ctx, gid)
-  in
-    if p < 0 then cff_slot_none(len) else cff_slot_of(len, e.lim, cff_index_item_at(b, e.lim, p, idx))
-  end
+    if not(e.ok) then
+        cff_slot_none(len)
+    else let
+        val p = cff_lsubr_pos_for_gid(b, e.lim, ctx, gid)
+    in
+        if p < 0 then
+            cff_slot_none(len)
+        else
+            cff_slot_of(len, e.lim, cff_index_item_at(b, e.lim, p, idx))
+    end
 end
 
 implement sfnt_cff_context_empty() = cff_ctx_invalid()
@@ -551,44 +1016,59 @@ implement sfnt_cff_context_empty() = cff_ctx_invalid()
 (* The table of the face is bound to the blob (one length comparison): a face of other bytes has
    the empty table, hence no context. *)
 implement sfnt_cff_context(b, info) = let
-  val () = buf_index_var(b)
-  val len = bufn_len(b)
-  val bound = sfnt_info_bind(info, len)
-  val r = cff_build_ctx(b, len, bound.cff, ~1)
-  val () = buf_unindex_var(b)
-in r end
+    val () = buf_index_var(b)
+    val len = bufn_len(b)
+    val bound = sfnt_info_bind(info, len)
+    val r = cff_build_ctx(b, len, bound.cff, ~1)
+    val () = buf_unindex_var(b)
+in
+    r
+end
 
 implement sfnt_cff_subr_bias(count) =
-  if count < 1240 then 107
-  else if count < 33900 then 1131
-  else 32768
+    if count < 1240 then
+        107
+    else if count < 33900 then
+        1131
+    else
+        32768
 
 implement sfnt_cff_glyph_window(b, ctx, gid) = let
-  val () = buf_index_var(b)
-  val r = cff_glyph_window_n(b, ctx, gid)
-  val () = buf_unindex_var(b)
-in r end
+    val () = buf_index_var(b)
+    val r = cff_glyph_window_n(b, ctx, gid)
+    val () = buf_unindex_var(b)
+in
+    r
+end
 
 implement sfnt_cff_gsubr_count(b, ctx) = let
-  val () = buf_index_var(b)
-  val r = cff_gsubr_count_n(b, ctx)
-  val () = buf_unindex_var(b)
-in r end
+    val () = buf_index_var(b)
+    val r = cff_gsubr_count_n(b, ctx)
+    val () = buf_unindex_var(b)
+in
+    r
+end
 
 implement sfnt_cff_gsubr_window(b, ctx, idx) = let
-  val () = buf_index_var(b)
-  val r = cff_gsubr_window_n(b, ctx, idx)
-  val () = buf_unindex_var(b)
-in r end
+    val () = buf_index_var(b)
+    val r = cff_gsubr_window_n(b, ctx, idx)
+    val () = buf_unindex_var(b)
+in
+    r
+end
 
 implement sfnt_cff_lsubr_count(b, ctx, gid) = let
-  val () = buf_index_var(b)
-  val r = cff_lsubr_count_n(b, ctx, gid)
-  val () = buf_unindex_var(b)
-in r end
+    val () = buf_index_var(b)
+    val r = cff_lsubr_count_n(b, ctx, gid)
+    val () = buf_unindex_var(b)
+in
+    r
+end
 
 implement sfnt_cff_lsubr_window(b, ctx, gid, idx) = let
-  val () = buf_index_var(b)
-  val r = cff_lsubr_window_n(b, ctx, gid, idx)
-  val () = buf_unindex_var(b)
-in r end
+    val () = buf_index_var(b)
+    val r = cff_lsubr_window_n(b, ctx, gid, idx)
+    val () = buf_unindex_var(b)
+in
+    r
+end

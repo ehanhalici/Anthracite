@@ -11,31 +11,51 @@ staload "data_font/opentype/layout/ot_layout_features.sats"
 staload "data_font/opentype/features/ot_feature_variations_types.sats"
 staload "data_font/opentype/features/ot_feature_variations.sats"
 
-fun missing_child(): OtChild =
-  @{kind=ChildMissing(), span= @{offset=0, length=0}}
+fun missing_child(): OtChild = @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
 
 (* The records lie inside the span (8 + 8*count <= length): each is a proven read. *)
-fun find_active {n,o,l,c,m,i,k:nat | o + l <= n; 8 + 8*c <= l; i + m == c} .<m>. (
-  m: int(m), b: !BufN(n), span: OtSpanAt(o,l), count: int(c), coords: !BufN(k), axisCount: int, i: int(i)
+fun find_active{n,o,l,c,m,i,k:nat | o + l <= n; 8 + 8 * c <= l; i + m == c} .<m>. (
+    m: int(m),
+    b: !BufN(n),
+    span: OtSpanAt(o, l),
+    count: int(c),
+    coords: !BufN(k),
+    axisCount: int,
+    i: int(i)
 ): OtChild =
-  if m = 0 then missing_child() else let
-    val csetOff = ot_u32n(b, span, 8 + 8*i)
-    val substOff = ot_u32n(b, span, 8 + 8*i + 4)
-    val cset = ot_child_n{n,o,l}(span, csetOff, 8 + 8*count)
-  in if ot_condition_set_eval_n(b, cset, coords, axisCount)
-    then let val c = ot_child_n{n,o,l}(span, substOff, 8 + 8*count) in @{kind=c.kind, span=c.span} end
-    else find_active(m - 1, b, span, count, coords, axisCount, i + 1) end
+    if m = 0 then
+        missing_child()
+    else let
+        val csetOff = ot_u32n(b, span, 8 + 8 * i)
+        val substOff = ot_u32n(b, span, 8 + 8 * i + 4)
+        val cset = ot_child_n{n,o,l}(span, csetOff, 8 + 8 * count)
+    in
+        if ot_condition_set_eval_n(b, cset, coords, axisCount) then let
+            val c = ot_child_n{n,o,l}(span, substOff, 8 + 8 * count)
+        in
+            @{kind = c.kind, span = c.span}
+        end else
+            find_active(m - 1, b, span, count, coords, axisCount, i + 1)
+    end
 
 fun unbound(): OtChild = let
-  val () = println!("event=feature_variations status=rejected reason=descriptor_outside_image")
-in missing_child() end
+    val () = println!("event=feature_variations status=rejected reason=descriptor_outside_image")
+in
+    missing_child()
+end
 
 (* The descriptor is bound to the image once per query; a validated one always binds, one that
    does not is logged and has no active substitution. *)
 implement ot_feature_variations_active_subst{n,k}(b, vinfo, coords, axisCount) = let
-  val s = ot_span_lift(vinfo.span)
-  val count = airlock_int(vinfo.count)
-in if not(ot_span_in(bufn_len(b), s)) then unbound()
-  else if count < 0 then unbound()
-  else if 8 + 8*count > s.length then unbound()
-  else find_active(count, b, s, count, coords, axisCount, 0) end
+    val s = ot_span_lift(vinfo.span)
+    val count = airlock_int(vinfo.count)
+in
+    if not(ot_span_in(bufn_len(b), s)) then
+        unbound()
+    else if count < 0 then
+        unbound()
+    else if 8 + 8 * count > s.length then
+        unbound()
+    else
+        find_active(count, b, s, count, coords, axisCount, 0)
+end

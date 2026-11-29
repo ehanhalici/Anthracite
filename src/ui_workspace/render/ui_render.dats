@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/utf8_encoding.hats"
+
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef EMBEDDED_HEIGHT_ANCHOR_INITIAL_BYTES = 8
 macdef BIND_ONE_REL_INITIAL_BYTES = 8
@@ -21,7 +22,6 @@ macdef DRAW_NODE_MATHB_BUFFER_INITIAL_BYTES = 64
 macdef DRAW_LEAF_MATH_INLINE_BUFFER_INITIAL_BYTES = 32
 macdef DRAW_TABROW_EMPTY_B_INITIAL_BYTES = 0
 macdef TAB_HIT_TEST_EMPTY_B_INITIAL_BYTES = 0
-
 
 staload "mem.sats"
 staload "foundation/instant.sats"
@@ -60,7 +60,6 @@ staload "ui_workspace/visual/visual_decor.sats"
 macdef UI_GUTTER_WIDTH = 44
 macdef UI_WRAP_CELL_WIDTH = 9
 macdef MAX_EMBED_DEPTH = 8
-
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "ui_workspace/render/private/ui_render/doc_byte_probe.hats"

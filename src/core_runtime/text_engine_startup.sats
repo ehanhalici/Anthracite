@@ -3,18 +3,19 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
+
 (* The text data and fallback face paths: the environment's (read through the door), else the
    build's. A worker thread reads them under its own capability. *)
-fun workspace_text_location(pf: !Ingress | (*none*)): NativeAssetLocation
-fun workspace_text_location_worker(w: !WorkerIngress | (*none*)): NativeAssetLocation
-fun workspace_arabic_font_path(pf: !Ingress | (*none*)): string
+fun workspace_text_location(pf: !Ingress | (*none*) ): NativeAssetLocation
+fun workspace_text_location_worker(w: !WorkerIngress | (*none*) ): NativeAssetLocation
+fun workspace_arabic_font_path(pf: !Ingress | (*none*) ): string
 (* The primary face: ANTHRACITE_PRIMARY_FONT, else ANTHRACITE_FONT (as the shell read them,
    "" when not set), else the build's embedded default. *)
-fun workspace_primary_font_path(primary: string,font: string): string
-fun workspace_symbol_font_path(pf: !Ingress | (*none*)): string
-fun workspace_emoji_font_path(pf: !Ingress | (*none*)): string
-fun workspace_symbol_font_path_worker(w: !WorkerIngress | (*none*)): string
-fun workspace_emoji_font_path_worker(w: !WorkerIngress | (*none*)): string
+fun workspace_primary_font_path(primary: string, font: string): string
+fun workspace_symbol_font_path(pf: !Ingress | (*none*) ): string
+fun workspace_emoji_font_path(pf: !Ingress | (*none*) ): string
+fun workspace_symbol_font_path_worker(w: !WorkerIngress | (*none*) ): string
+fun workspace_emoji_font_path_worker(w: !WorkerIngress | (*none*) ): string
 fun workspace_arabic_font_start(pf: !Ingress | f: !Font): bool
 fun workspace_symbol_font_start(pf: !Ingress | f: !Font): void
 fun workspace_emoji_font_start(pf: !Ingress | f: !Font): void

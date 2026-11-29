@@ -1,28 +1,83 @@
-fun math_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t),n: int(n),i: int(i),lh: int): bool =
-  if i >= n then true else let
-    (* A display formula is at least one padded line and grows with its measured ink (bind_mathb_height). *)
-    val matches=if is_kind(doc_node_kind_at(d,i),KMathb) then ige(doc_node_height_at(d,i),doc_math_block_height(lh)) else true
-  in matches andalso math_heights(d,n,i+1,lh) end
-fun math_geometry_case{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),mode: ViewMode,width: int): bool = let
-  val root=buf_make(0) var cache: Cache=CNil() var scratch=buf_make(0)
-  val ()=cache_work_begin(cache,test_now(),test_clock()) val ()=rend_begin(r,640,480)
-  val ()=draw_doc(f,r,d,0,36,width,400,0,font_line_h(f),root,cache,scratch,mode)
-  val lh=font_document_line_height(f,font_line_h(f)) val version=doc_layout_version(d)
-  val height=doc_layout_cache_height(d) val correct=math_heights(d,doc_node_count(d),0,lh)
-  val ()=performance_enable(1) val ()=performance_reset()
-  val ()=cache_work_begin(cache,test_now(),test_clock()) val ()=rend_begin(r,640,480)
-  val ()=draw_doc(f,r,d,0,36,width,400,0,font_line_h(f),root,cache,scratch,mode)
-  val stable=ieq(version,doc_layout_version(d)) andalso ieq(height,doc_layout_cache_height(d))
-    andalso performance_value(PERF_WRAP_BUILDS)=0ULL andalso performance_value(PERF_LAYOUT_BUILDS)=0ULL
-  val ()=performance_enable(0) val ()=cache_free(cache) val ()=buf_free(scratch) val ()=buf_free(root)
-in correct andalso stable end
-fun math_geometry(f: !Font,r: !Rend): Nat = let
-  var d: Doc = doc_open() val text=bytes("$$ x^{∞}+y_1 $$\n\n$$\\sqrt{x^2}$$\n")
-  val length=buf_len(text) val ()=doc_insert_buf(d,text,length) val ()=buf_free(text)
-  val previous=font_get_px(f) val ()=font_set_px(f,18)
-  val read=math_geometry_case(f,r,d,ViewRead,640) val edit=math_geometry_case(f,r,d,ViewEdit,480)
-  val ()=font_set_px(f,24) val large=math_geometry_case(f,r,d,ViewRead,480)
-  val ()=font_set_px(f,28) val larger=math_geometry_case(f,r,d,ViewRead,640)
-  val ()=font_set_px(f,previous) val ()=doc_free(d)
-  val ()=println!("event=math_geometry read=",read," edit=",edit," large=",large," larger=",larger)
-in test_miss(read andalso edit andalso large andalso larger) end
+fun math_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    lh: int
+): bool =
+    if i >= n then
+        true
+    else let
+        (* A display formula is at least one padded line and grows with its measured ink (bind_mathb_height). *)
+        val matches =
+            if is_kind(doc_node_kind_at(d, i), KMathb) then
+                ige(doc_node_height_at(d, i), doc_math_block_height(lh))
+            else
+                true
+    in
+        matches andalso math_heights(d, n, i + 1, lh)
+    end
+
+fun math_geometry_case{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    mode: ViewMode,
+    width: int
+): bool = let
+    val root = buf_make(0)
+    var cache: Cache = CNil()
+    var scratch = buf_make(0)
+    val () = cache_work_begin(cache, test_now(), test_clock())
+    val () = rend_begin(r, 640, 480)
+    val () = draw_doc(f, r, d, 0, 36, width, 400, 0, font_line_h(f), root, cache, scratch, mode)
+    val lh = font_document_line_height(f, font_line_h(f))
+    val version = doc_layout_version(d)
+    val height = doc_layout_cache_height(d)
+    val correct = math_heights(d, doc_node_count(d), 0, lh)
+    val () = performance_enable(1)
+    val () = performance_reset()
+    val () = cache_work_begin(cache, test_now(), test_clock())
+    val () = rend_begin(r, 640, 480)
+    val () = draw_doc(f, r, d, 0, 36, width, 400, 0, font_line_h(f), root, cache, scratch, mode)
+    val stable =
+        ieq(version, doc_layout_version(d))
+            andalso ieq(height, doc_layout_cache_height(d))
+            andalso performance_value(PERF_WRAP_BUILDS) = 0ULL
+            andalso performance_value(PERF_LAYOUT_BUILDS) = 0ULL
+    val () = performance_enable(0)
+    val () = cache_free(cache)
+    val () = buf_free(scratch)
+    val () = buf_free(root)
+in
+    correct andalso stable
+end
+
+fun math_geometry(f: !Font, r: !Rend): Nat = let
+    var d: Doc = doc_open()
+    val text = bytes("$$ x^{∞}+y_1 $$\n\n$$\\sqrt{x^2}$$\n")
+    val length = buf_len(text)
+    val () = doc_insert_buf(d, text, length)
+    val () = buf_free(text)
+    val previous = font_get_px(f)
+    val () = font_set_px(f, 18)
+    val read = math_geometry_case(f, r, d, ViewRead, 640)
+    val edit = math_geometry_case(f, r, d, ViewEdit, 480)
+    val () = font_set_px(f, 24)
+    val large = math_geometry_case(f, r, d, ViewRead, 480)
+    val () = font_set_px(f, 28)
+    val larger = math_geometry_case(f, r, d, ViewRead, 640)
+    val () = font_set_px(f, previous)
+    val () = doc_free(d)
+    val () = println!(
+        "event=math_geometry read=",
+        read,
+        " edit=",
+        edit,
+        " large=",
+        large,
+        " larger=",
+        larger
+    )
+in
+    test_miss(read andalso edit andalso large andalso larger)
+end

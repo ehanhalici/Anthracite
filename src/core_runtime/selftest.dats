@@ -35,196 +35,278 @@ macdef SELFTEST_TITLE = "Anthracite"
    (when the build left its configure log), a save to the unsaved copy lands there and not
    in the note, and the physical save writes the note and removes the copy. *)
 fun selftest_big_load(pf: !Ingress | ): void = let
-  var d_big: Doc = doc_open()
-  val path = "build/CMakeFiles/CMakeConfigureLog.yaml"
-  val big_ok = doc_load_read(d_big, path, answer_note(ingress_answer(pf | NeedNote(need_path(path)))))
-  val big_lines = doc_nlines(d_big)
-  val big_h = doc_layout(d_big, 18)
-  val big_tail = isub(doc_text_len(d_big), 10)
-  val big_c_line = doc_line_of(d_big, big_tail)
-  val () = doc_free(d_big)
-  val big_digit = (if big_ok then 1 else 0) : int
+    var d_big: Doc = doc_open()
+    val path = "build/CMakeFiles/CMakeConfigureLog.yaml"
+    val big_ok =
+        doc_load_read(d_big, path, answer_note(ingress_answer(pf | NeedNote(need_path(path)))))
+    val big_lines = doc_nlines(d_big)
+    val big_h = doc_layout(d_big, 18)
+    val big_tail = isub(doc_text_len(d_big), 10)
+    val big_c_line = doc_line_of(d_big, big_tail)
+    val () = doc_free(d_big)
+    val big_digit = (if big_ok then 1 else 0): int
 in
-  println! ("big_load=", big_digit, " lines=", big_lines, " h=", big_h, " last_line=", big_c_line)
+    println!("big_load=", big_digit, " lines=", big_lines, " h=", big_h, " last_line=", big_c_line)
 end
 
 fun note_state(pf: !Ingress | path: string): NoteState =
-  answer_note_state(ingress_answer(pf | NeedNoteState(need_path(path), false)))
+    answer_note_state(ingress_answer(pf | NeedNoteState(need_path(path), false)))
 
 fun selftest_note_saves(pf: !Ingress | root: string): int = let
-  var dvfs: Doc = doc_open()
-  val text = "vfs test content\n"
-  val () = doc_insert(dvfs, c_str_ptr(text), c_strlen(text))
-  val disk_path = selftest_fixture_path(root, "vfs.txt")
-  val p = buf_cstr(disk_path)
-  val shadow_ok = doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNoteShadow())))
-  val s1 = note_state(pf | p)
-  val vfs_ok1 = (if shadow_ok andalso s1.shadow andalso not(s1.exists) then 1 else 0): int
-  val physical_ok = doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNotePhysical())))
-  val s2 = note_state(pf | p)
-  val vfs_ok2 = (if physical_ok andalso s2.exists andalso not(s2.shadow) then 1 else 0): int
-  val () = if ingress_unlink(pf | p) then () else report_failure("selftest_unlink", p)
-  val () = doc_free(dvfs)
-  val () = buf_free(disk_path)
-  val vfs_ok = (if ieq(vfs_ok1, 1) andalso ieq(vfs_ok2, 1) then 1 else 0) : int
-  val () = println! ("vfs_autosave=", vfs_ok, " in_ram=", vfs_ok1, " close_disk=", vfs_ok2)
+    var dvfs: Doc = doc_open()
+    val text = "vfs test content\n"
+    val () = doc_insert(dvfs, c_str_ptr(text), c_strlen(text))
+    val disk_path = selftest_fixture_path(root, "vfs.txt")
+    val p = buf_cstr(disk_path)
+    val shadow_ok = doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNoteShadow())))
+    val s1 = note_state(pf | p)
+    val vfs_ok1 = (
+        if shadow_ok andalso s1.shadow andalso not(s1.exists) then
+            1
+        else
+            0
+    ): int
+    val physical_ok = doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNotePhysical())))
+    val s2 = note_state(pf | p)
+    val vfs_ok2 = (
+        if physical_ok andalso s2.exists andalso not(s2.shadow) then
+            1
+        else
+            0
+    ): int
+    val () =
+        if ingress_unlink(pf | p) then
+            ()
+        else
+            report_failure("selftest_unlink", p)
+    val () = doc_free(dvfs)
+    val () = buf_free(disk_path)
+    val vfs_ok = (
+        if ieq(vfs_ok1, 1) andalso ieq(vfs_ok2, 1) then
+            1
+        else
+            0
+    ): int
+    val () = println!("vfs_autosave=", vfs_ok, " in_ram=", vfs_ok1, " close_disk=", vfs_ok2)
 in
-  vfs_ok
+    vfs_ok
 end
 
 fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string): int = let
-  val font_result = font_selftest(r)
-  val core_doc = doc_selftest()
-  val () = selftest_big_load(pf | )
-  val saves = selftest_note_saves(pf | root)
-  val doc_result = (if ieq(core_doc, 1) andalso ieq(saves, 1) then 1 else 0): int
-  val image_result = img_selftest()
-  val app_result = app_selftest(pf | r, root)
-  val () = println! ("font_selftest=", font_result)
-  val () = println! ("doc_selftest=", doc_result)
-  val () = println! ("img_selftest=", image_result)
-  val () = println! ("app_selftest=", app_result)
-  val ok = if ieq(font_result, 1) andalso ieq(doc_result, 1) andalso ieq(image_result, 1) andalso ieq(app_result, 1) then 1 else 0
+    val font_result = font_selftest(r)
+    val core_doc = doc_selftest()
+    val () = selftest_big_load(pf | )
+    val saves = selftest_note_saves(pf | root)
+    val doc_result = (
+        if ieq(core_doc, 1) andalso ieq(saves, 1) then
+            1
+        else
+            0
+    ): int
+    val image_result = img_selftest()
+    val app_result = app_selftest(pf | r, root)
+    val () = println!("font_selftest=", font_result)
+    val () = println!("doc_selftest=", doc_result)
+    val () = println!("img_selftest=", image_result)
+    val () = println!("app_selftest=", app_result)
+    val ok =
+        if ieq(font_result, 1)
+            andalso ieq(doc_result, 1)
+            andalso ieq(image_result, 1)
+            andalso ieq(app_result, 1)
+        then
+            1
+        else
+            0
 in
-  ok
+    ok
 end
 
 fun run_core_selftests(pf: !Ingress | r: !Rend): int = let
-  var root: Buf = buf_make(1)
-  val opened = selftest_fixture_open(root)
-  val ok = if opened then run_core_fixture_tests(pf | r, buf_cstr(root)) else 0
-  val () = buf_free(root)
-in ok end
+    var root: Buf = buf_make(1)
+    val opened = selftest_fixture_open(root)
+    val ok =
+        if opened then
+            run_core_fixture_tests(pf | r, buf_cstr(root))
+        else
+            0
+    val () = buf_free(root)
+in
+    ok
+end
 
 fun print_start(start: int): void = let
-  val () = print("budget start_ms=")
+    val () = print("budget start_ms=")
 in
-  print_int(start)
+    print_int(start)
 end
 
 fun print_rss(rss: int): void = let
-  val () = print(" rss_kb=")
+    val () = print(" rss_kb=")
 in
-  print_int(rss)
+    print_int(rss)
 end
 
 fun print_live(live: int): void = let
-  val () = print(" live=")
+    val () = print(" live=")
 in
-  print_int(live)
+    print_int(live)
 end
 
 fun print_poll(waited: int): void = let
-  val () = print(" poll_ms=")
+    val () = print(" poll_ms=")
 in
-  print_int(waited)
+    print_int(waited)
 end
 
 fun print_clip(clip_ok: int): void = let
-  val () = print(" clip=")
+    val () = print(" clip=")
 in
-  print_int(clip_ok)
+    print_int(clip_ok)
 end
 
 fun print_health(poll_ok: int, rss_ok: int): void = let
-  val () = print(" poll_ok=")
-  val () = print_int(poll_ok)
-  val () = print(" rss_ok=")
+    val () = print(" poll_ok=")
+    val () = print_int(poll_ok)
+    val () = print(" rss_ok=")
 in
-  print_int(rss_ok)
+    print_int(rss_ok)
 end
 
-fun print_budget_metrics(start: int, rss: int, live: int, waited: int, clip_ok: int, poll_ok: int, rss_ok: int): void = let
-  val () = print_start(start)
-  val () = print_rss(rss)
-  val () = print_live(live)
-  val () = print_poll(waited)
-  val () = print_clip(clip_ok)
-  val () = print_health(poll_ok, rss_ok)
+fun print_budget_metrics(
+    start: int,
+    rss: int,
+    live: int,
+    waited: int,
+    clip_ok: int,
+    poll_ok: int,
+    rss_ok: int
+): void = let
+    val () = print_start(start)
+    val () = print_rss(rss)
+    val () = print_live(live)
+    val () = print_poll(waited)
+    val () = print_clip(clip_ok)
+    val () = print_health(poll_ok, rss_ok)
 in
-  print_newline()
+    print_newline()
 end
 
 fun draw_self_frame(p: !Plat, r: !Rend, f: !Font): void = let
-  var w: int = 0
-  var h: int = 0
-  val () = platform_dimensions(p, w, h)
-  val () = rend_begin(r, w, h)
-  val () = rend_rect(r, 0, 0, w, h, col_bg())
-  (* The drawn width carries no meaning for the selftest title. *)
-  val () = seen_int(font_draw(f, r, SELFTEST_TITLE_X, SELFTEST_TITLE_Y,
-    c_str_ptr(SELFTEST_TITLE), c_strlen(SELFTEST_TITLE), col_text()))
-  val () = rend_flush(r)
-  val () = plat_swap(p)
+    var w: int = 0
+    var h: int = 0
+    val () = platform_dimensions(p, w, h)
+    val () = rend_begin(r, w, h)
+    val () = rend_rect(r, 0, 0, w, h, col_bg())
+    (* The drawn width carries no meaning for the selftest title. *)
+    val () = seen_int(font_draw(
+        f,
+        r,
+        SELFTEST_TITLE_X,
+        SELFTEST_TITLE_Y,
+        c_str_ptr(SELFTEST_TITLE),
+        c_strlen(SELFTEST_TITLE),
+        col_text()
+    ))
+    val () = rend_flush(r)
+    val () = plat_swap(p)
 in
 end
 
-fun drain_self_events {n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat): void =
-  if left = 0 then ()
-  else if plat_pending(p) = 0 then ()
-  else let
-    val () = ingress_event_free(ingress_next_event(pf | p))
-  in
-    drain_self_events(pf | left - 1, p)
-  end
+fun drain_self_events{n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat): void =
+    if left = 0 then
+        ()
+    else if plat_pending(p) = 0 then
+        ()
+    else let
+        val () = ingress_event_free(ingress_next_event(pf | p))
+    in
+        drain_self_events(pf | left - 1, p)
+    end
 
 (* plat_wait: events ready (>= 0) or a failed poll (< 0); a failure is logged
    and the poll budget bounds the retries. *)
 fun self_wait_logged(p: !Plat, ms: int): void = let
-  val ready = plat_wait(p, ms)
-in if ready < 0 then println!("event=plat_wait status=failed result=", ready) else () end
-
-fun wait_self_poll {n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat, started: lint): int = let
-  val elapsed = anth_ms(started, ingress_now(pf | ))
+    val ready = plat_wait(p, ms)
 in
-  if left = 0 then elapsed
-  else if ige(elapsed, SELFTEST_POLL_TIMEOUT_MS) then elapsed
-  else let
-    val () = drain_self_events(pf | 64, p)
-    val rem = imax(1, isub(SELFTEST_POLL_TIMEOUT_MS, elapsed))
-    val () = self_wait_logged(p, rem)
-  in
-    wait_self_poll(pf | left - 1, p, started)
-  end
+    if ready < 0 then
+        println!("event=plat_wait status=failed result=", ready)
+    else
+        ()
 end
 
-fun self_poll_ms(pf: !Ingress | p: !Plat): int =
-  wait_self_poll(pf | 16, p, ingress_now(pf | ))
+fun wait_self_poll{n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat, started: lint): int = let
+    val elapsed = anth_ms(started, ingress_now(pf | ))
+in
+    if left = 0 then
+        elapsed
+    else if ige(elapsed, SELFTEST_POLL_TIMEOUT_MS) then
+        elapsed
+    else let
+        val () = drain_self_events(pf | 64, p)
+        val rem = imax(1, isub(SELFTEST_POLL_TIMEOUT_MS, elapsed))
+        val () = self_wait_logged(p, rem)
+    in
+        wait_self_poll(pf | left - 1, p, started)
+    end
+end
+
+fun self_poll_ms(pf: !Ingress | p: !Plat): int = wait_self_poll(pf | 16, p, ingress_now(pf | ))
 
 implement runtime_selftest_memory_check(before) = let
-  val after = mem_live()
-  val ok: [r:nat | r <= 1] int(r) = if ieq(before, after) then 1 else 0
-  val () = print("event=selftest_memory before_bytes=")
-  val () = print_int(before)
-  val () = print(" after_bytes=")
-  val () = print_int(after)
-  val () = print(" delta_bytes=")
-  val () = print_int(isub(after, before))
-  val () = print(" memory_ok=")
-  val () = print_int(ok)
-  val () = print_newline()
-  val () = if ieq(ok, 0) then println!("event=selftest_memory status=failed") else ()
+    val after = mem_live()
+    val ok: [r:nat | r <= 1] int(r) = if ieq(before, after) then 1 else 0
+    val () = print("event=selftest_memory before_bytes=")
+    val () = print_int(before)
+    val () = print(" after_bytes=")
+    val () = print_int(after)
+    val () = print(" delta_bytes=")
+    val () = print_int(isub(after, before))
+    val () = print(" memory_ok=")
+    val () = print_int(ok)
+    val () = print_newline()
+    val () =
+        if ieq(ok, 0) then
+            println!("event=selftest_memory status=failed")
+        else
+            ()
 in
-  ok
+    ok
 end
 
 implement runtime_selftest(pf | p, r, started_at) = let
-  val f = font_open()
-  val _ = workspace_font_start(pf | f)
-  val () = draw_self_frame(p, r, f)
-  val elapsed = anth_ms(started_at, ingress_now(pf | ))
-  val core_ok = run_core_selftests(pf | r)
-  val clip_result = clipboard_selftest(pf | p)
-  val waited = self_poll_ms(pf | p)
-  val rss = ingress_rss_kb(pf | )
-  val live = mem_live()
-  val poll_ok = if waited >= SELFTEST_MIN_POLL_MS then 1 else 0
-  val rss_ok = if live > 0 andalso live < SELFTEST_LIVE_MEMORY_BUDGET_BYTES then 1 else 0
-  val () = print_budget_metrics(elapsed, rss, live, waited, clip_result, poll_ok, rss_ok)
-  val () = font_free(f)
-  val () = plat_stop(p)
-  val all_ok: [r:nat | r <= 1] int(r) = if ieq(core_ok, 1) andalso ieq(clip_result, 1) andalso ieq(poll_ok, 1) andalso ieq(rss_ok, 1) then 1 else 0
-  val () = if ieq(all_ok, 0) then println! ("event=selftest status=failed") else ()
+    val f = font_open()
+    val _ = workspace_font_start(pf | f)
+    val () = draw_self_frame(p, r, f)
+    val elapsed = anth_ms(started_at, ingress_now(pf | ))
+    val core_ok = run_core_selftests(pf | r)
+    val clip_result = clipboard_selftest(pf | p)
+    val waited = self_poll_ms(pf | p)
+    val rss = ingress_rss_kb(pf | )
+    val live = mem_live()
+    val poll_ok = if waited >= SELFTEST_MIN_POLL_MS then 1 else 0
+    val rss_ok =
+        if live > 0 andalso live < SELFTEST_LIVE_MEMORY_BUDGET_BYTES then
+            1
+        else
+            0
+    val () = print_budget_metrics(elapsed, rss, live, waited, clip_result, poll_ok, rss_ok)
+    val () = font_free(f)
+    val () = plat_stop(p)
+    val all_ok: [r:nat | r <= 1] int(r) =
+        if ieq(core_ok, 1)
+            andalso ieq(clip_result, 1)
+            andalso ieq(poll_ok, 1)
+            andalso ieq(rss_ok, 1)
+        then
+            1
+        else
+            0
+    val () =
+        if ieq(all_ok, 0) then
+            println!("event=selftest status=failed")
+        else
+            ()
 in
-  all_ok
+    all_ok
 end

@@ -16,16 +16,36 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
-fun based{nb:nat}{n:nat}{kind:int}(b: !BufN(nb),t: !GposMarkMatrix(kind),s: !GlyphStorage(n),meta: &GlyphRunMeta,scale: GlyphScale,
-  c: !GlyphPositionCache(n),node: GlyphNode(n),parent: GlyphNode(n)): GlyphMarkStep = let
-    val core=glyph_storage_core(s,node) and base=glyph_storage_core(s,parent)
-    val query=gpos_mark_matrix_query_n(b,t,core.glyph,base.glyph)
-  in if not(query.matched) then @{status=PositionReady(),matched=false} else let
-    val cross=glyph_position_mark_cross(s,meta,c,parent)
-    val status=glyph_position_anchor_attach(b,scale,c,cross,node,parent,query.mark,query.target)
-  in @{status=status,matched=true} end end
-implement glyph_position_mark_matrix_step(b,t,m,s,meta,scale,c,node,parent) =
-  if ieq(parent,~1) then @{status=PositionReady(),matched=false}
-  else case+ glyph_storage_node(s,parent) of
-  | @{found=false,at=_} => @{status=PositionReference(),matched=false}
-  | @{found=true,at=at} => based(b,t,s,meta,scale,c,node,at)
+
+fun based{nb:nat}{n:nat}{kind:int}(
+    b: !BufN(nb),
+    t: !GposMarkMatrix(kind),
+    s: !GlyphStorage(n),
+    meta: &GlyphRunMeta,
+    scale: GlyphScale,
+    c: !GlyphPositionCache(n),
+    node: GlyphNode(n),
+    parent: GlyphNode(n)
+): GlyphMarkStep = let
+    val core = glyph_storage_core(s, node)
+    and base = glyph_storage_core(s, parent)
+    val query = gpos_mark_matrix_query_n(b, t, core.glyph, base.glyph)
+in
+    if not(query.matched) then
+        @{status = PositionReady(), matched = false}
+    else let
+        val cross = glyph_position_mark_cross(s, meta, c, parent)
+        val status =
+            glyph_position_anchor_attach(b, scale, c, cross, node, parent, query.mark, query.target)
+    in
+        @{status = status, matched = true}
+    end
+end
+
+implement glyph_position_mark_matrix_step(b, t, m, s, meta, scale, c, node, parent) =
+    if ieq(parent, ~1) then
+        @{status = PositionReady(), matched = false}
+    else
+        case+ glyph_storage_node(s, parent) of
+        | @{found = false, at = _} => @{status = PositionReference(), matched = false}
+        | @{found = true, at = at} => based(b, t, s, meta, scale, c, node, at)

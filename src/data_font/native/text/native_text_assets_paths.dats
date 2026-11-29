@@ -1,64 +1,135 @@
 #include "data_font/private/native_text_assets_internal.hats"
-datatype AssetRoot = GeneratedAssetRoot | SourceAssetRoot
-typedef AssetPath = @{root=AssetRoot,name=string}
-fun file(kind: NativeAssetKind): AssetPath = case+ kind of
-  | AssetGrapheme() => @{root=GeneratedAssetRoot(),name="unicode18.bin"}
-  | AssetCategory() => @{root=GeneratedAssetRoot(),name="unicode18-category.bin"}
-  | AssetIgnorable() => @{root=GeneratedAssetRoot(),name="unicode18-ignorable.bin"}
-  | AssetJoining() => @{root=GeneratedAssetRoot(),name="unicode18-joining.bin"}
-  | AssetNormalization() => @{root=GeneratedAssetRoot(),name="unicode18-normalization.bin"}
-  | AssetModifierMarks() => @{root=GeneratedAssetRoot(),name="unicode18-modifier-mark.bin"}
-  | AssetScripts() => @{root=GeneratedAssetRoot(),name="unicode18-script.bin"}
-  | AssetExtensions() => @{root=GeneratedAssetRoot(),name="unicode18-script-extensions.bin"}
-  | AssetBidi() => @{root=GeneratedAssetRoot(),name="unicode18-bidi.bin"}
-  | AssetBrackets() => @{root=SourceAssetRoot(),name="BidiBrackets.txt"}
-  | AssetMirrors() => @{root=SourceAssetRoot(),name="BidiMirroring.txt"}
-  | AssetWords() => @{root=GeneratedAssetRoot(),name="unicode18-word.bin"}
-  | AssetLines() => @{root=GeneratedAssetRoot(),name="unicode18-line.bin"}
-  | AssetEastAsian() => @{root=GeneratedAssetRoot(),name="unicode18-east-asian.bin"}
-fun copy{n,o,i,c:nat | o+i+n <= c} .<n>. (left: int(n),text: string,b: !BufN(c),index: int(i),offset: int(o)): void =
-  if left = 0 then () else let val ()=bufn_set(b,offset+index,c_str_byte(text,index))
-  in copy(left-1,text,b,index+1,offset) end
+
+datatype AssetRoot =
+      GeneratedAssetRoot
+    | SourceAssetRoot
+
+typedef AssetPath = @{
+    root = AssetRoot,
+    name = string
+}
+
+fun file(kind: NativeAssetKind): AssetPath =
+    case+ kind of
+    | AssetGrapheme() => @{root = GeneratedAssetRoot(), name = "unicode18.bin"}
+    | AssetCategory() => @{root = GeneratedAssetRoot(), name = "unicode18-category.bin"}
+    | AssetIgnorable() => @{root = GeneratedAssetRoot(), name = "unicode18-ignorable.bin"}
+    | AssetJoining() => @{root = GeneratedAssetRoot(), name = "unicode18-joining.bin"}
+    | AssetNormalization() => @{root = GeneratedAssetRoot(), name = "unicode18-normalization.bin"}
+    | AssetModifierMarks() => @{root = GeneratedAssetRoot(), name = "unicode18-modifier-mark.bin"}
+    | AssetScripts() => @{root = GeneratedAssetRoot(), name = "unicode18-script.bin"}
+    | AssetExtensions() => @{root = GeneratedAssetRoot(), name = "unicode18-script-extensions.bin"}
+    | AssetBidi() => @{root = GeneratedAssetRoot(), name = "unicode18-bidi.bin"}
+    | AssetBrackets() => @{root = SourceAssetRoot(), name = "BidiBrackets.txt"}
+    | AssetMirrors() => @{root = SourceAssetRoot(), name = "BidiMirroring.txt"}
+    | AssetWords() => @{root = GeneratedAssetRoot(), name = "unicode18-word.bin"}
+    | AssetLines() => @{root = GeneratedAssetRoot(), name = "unicode18-line.bin"}
+    | AssetEastAsian() => @{root = GeneratedAssetRoot(), name = "unicode18-east-asian.bin"}
+
+fun copy{n,o,i,c:nat | o + i + n <= c} .<n>. (
+    left: int(n),
+    text: string,
+    b: !BufN(c),
+    index: int(i),
+    offset: int(o)
+): void =
+    if left = 0 then
+        ()
+    else let
+        val () = bufn_set(b, offset + index, c_str_byte(text, index))
+    in
+        copy(left - 1, text, b, index + 1, offset)
+    end
+
 (* The path is root + '/' + name: the separator sits at root_size, the name starts at offset, the table is offset+size+1 long. *)
-fun joined{r,s:nat}(root: string,name: string,root_size: int(r),size: int(s)): Buf =
-  if root_size > 0 then let
-    val b=bufn_make(root_size+1+size+1) val ()=copy(root_size,root,b,0,0)
-    val ()=bufn_set(b,root_size,47) val ()=copy(size,name,b,0,root_size+1)
-    val ()=bufn_set_len(b,root_size+1+size)
-  in buf_index_close(b) end
-  else let
-    val b=bufn_make(size+1) val ()=copy(size,name,b,0,0)
-    val ()=bufn_set_len(b,size)
-  in buf_index_close(b) end
+fun joined{r,s:nat}(root: string, name: string, root_size: int(r), size: int(s)): Buf =
+    if root_size > 0 then let
+        val b = bufn_make(root_size + 1 + size + 1)
+        val () = copy(root_size, root, b, 0, 0)
+        val () = bufn_set(b, root_size, 47)
+        val () = copy(size, name, b, 0, root_size + 1)
+        val () = bufn_set_len(b, root_size + 1 + size)
+    in
+        buf_index_close(b)
+    end else let
+        val b = bufn_make(size + 1)
+        val () = copy(size, name, b, 0, 0)
+        val () = bufn_set_len(b, size)
+    in
+        buf_index_close(b)
+    end
+
 (* strlen never returns a negative length; a reported one is logged and answered with an empty path, which the loader rejects. *)
 fun rejected(): Buf = let
-  val ()=println! ("event=native_asset_path status=rejected reason=negative_length")
-  val b=bufn_make(1) val ()=bufn_set_len(b,0)
-in buf_index_close(b) end
-implement native_asset_path(location,kind) = let val path=file(kind)
-  val root: string=case+ path.root of | GeneratedAssetRoot() => location.generated | SourceAssetRoot() => location.source
-  val root_size=airlock_int(c_strlen(root)) and size=airlock_int(c_strlen(path.name))
-in if root_size >= 0 then (if size >= 0 then joined(root,path.name,root_size,size) else rejected()) else rejected() end
-implement native_asset_error(kind) = @{asset=kind,reason=AssetData(),detail=0}
+    val () = println!("event=native_asset_path status=rejected reason=negative_length")
+    val b = bufn_make(1)
+    val () = bufn_set_len(b, 0)
+in
+    buf_index_close(b)
+end
 
-fun kind_code(kind: NativeAssetKind): int = case+ kind of
-  | AssetGrapheme() => 0 | AssetCategory() => 1 | AssetIgnorable() => 2 | AssetJoining() => 3
-  | AssetNormalization() => 4 | AssetModifierMarks() => 5 | AssetScripts() => 6 | AssetExtensions() => 7
-  | AssetBidi() => 8 | AssetBrackets() => 9 | AssetMirrors() => 10 | AssetWords() => 11
-  | AssetLines() => 12 | AssetEastAsian() => 13
+implement native_asset_path(location, kind) = let
+    val path = file(kind)
+    val root: string =
+        case+ path.root of
+        | GeneratedAssetRoot() => location.generated
+        | SourceAssetRoot() => location.source
+    val root_size = airlock_int(c_strlen(root))
+    and size = airlock_int(c_strlen(path.name))
+in
+    if root_size >= 0 then (
+        if size >= 0 then
+            joined(root, path.name, root_size, size)
+        else
+            rejected()
+    ) else
+        rejected()
+end
 
-fun files_rebuild{a,r:nat} .<a>. (acc: AssetFilesOf(a),rest: AssetFilesOf(r)): AssetFilesOf(a+r) = case+ acc of
-  | ~AssetFilesNil() => rest
-  | ~AssetFilesCons(k,v,more) => files_rebuild(more,AssetFilesCons(k,v,rest))
+implement native_asset_error(kind) = @{asset = kind, reason = AssetData(), detail = 0}
+
+fun kind_code(kind: NativeAssetKind): int =
+    case+ kind of
+    | AssetGrapheme() => 0
+    | AssetCategory() => 1
+    | AssetIgnorable() => 2
+    | AssetJoining() => 3
+    | AssetNormalization() => 4
+    | AssetModifierMarks() => 5
+    | AssetScripts() => 6
+    | AssetExtensions() => 7
+    | AssetBidi() => 8
+    | AssetBrackets() => 9
+    | AssetMirrors() => 10
+    | AssetWords() => 11
+    | AssetLines() => 12
+    | AssetEastAsian() => 13
+
+fun files_rebuild{a,r:nat} .<a>. (
+    acc: AssetFilesOf(a),
+    rest: AssetFilesOf(r)
+): AssetFilesOf(a + r) =
+    case+ acc of
+    | ~AssetFilesNil() => rest
+    | ~AssetFilesCons(k, v, more) => files_rebuild(more, AssetFilesCons(k, v, rest))
 
 (* The file of kind, removed from the list; a kind already taken (or never read) is a missing file. *)
-fun files_take{n,a:nat} .<n>. (xs: AssetFilesOf(n),acc: AssetFilesOf(a),code: int): @(TextFileResult, AssetFiles) = case+ xs of
-  | ~AssetFilesNil() => @(TextFileError(~1), files_rebuild(acc,AssetFilesNil()))
-  | ~AssetFilesCons(k,v,rest) =>
-    if ieq(kind_code(k),code) then @(v, files_rebuild(acc,rest))
-    else files_take(rest,AssetFilesCons(k,v,acc),code)
+fun files_take{n,a:nat} .<n>. (
+    xs: AssetFilesOf(n),
+    acc: AssetFilesOf(a),
+    code: int
+): @(TextFileResult, AssetFiles) =
+    case+ xs of
+    | ~AssetFilesNil() => @(TextFileError(~1), files_rebuild(acc, AssetFilesNil()))
+    | ~AssetFilesCons(k, v, rest) =>
+        if ieq(kind_code(k), code) then
+            @(v, files_rebuild(acc, rest))
+        else
+            files_take(rest, AssetFilesCons(k, v, acc), code)
 
-implement asset_take(files,kind) = let
-  val @(r,rest)=files_take(files,AssetFilesNil(),kind_code(kind))
-  val ()=files := rest
-in r end
+implement asset_take(files, kind) = let
+    val @(r, rest) = files_take(files, AssetFilesNil(), kind_code(kind))
+    val () = files := rest
+in
+    r
+end

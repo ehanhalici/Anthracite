@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "foundation/int_kinds.sats"
+
 (* The start of field index (fields end at a semicolon), or finish when there are fewer fields. The positions
    are the caller's unindexed ints and a rejected start is echoed back, so ByteOffset, not a natural. *)
 fun text_field(source: !Buf, start: int, finish: int, index: int): ByteOffset

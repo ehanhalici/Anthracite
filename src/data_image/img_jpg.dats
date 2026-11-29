@@ -26,14 +26,13 @@ staload "data_image/img_jpg.sats"
 
 (* The decoder reads an owned copy of the borrowed input, indexed by its
    capacity; bytes outside it read as 0. *)
-fun jpg_copy_in(src: !Buf): Buf =
-  buf_clone(src, 1)
+fun jpg_copy_in(src: !Buf): Buf = buf_clone(src, 1)
 
 implement decode_jpg(src, wout, hout) = let
-  val nsrc = buf_len(src)
-  val [c:int] cp = buf_index_open(jpg_copy_in(src))
-  val res = stbi_jpeg_decode_entry(cp, nsrc, wout, hout)
-  val () = bufn_free(cp)
+    val nsrc = buf_len(src)
+    val [c:int] cp = buf_index_open(jpg_copy_in(src))
+    val res = stbi_jpeg_decode_entry(cp, nsrc, wout, hout)
+    val () = bufn_free(cp)
 in
-  res
+    res
 end

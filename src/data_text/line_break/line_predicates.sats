@@ -1,4 +1,5 @@
 staload "data_text/line_break/line_types.sats"
+
 fun line_is_xx(k: LineClass): bool
 fun line_is_ai(k: LineClass): bool
 fun line_is_ak(k: LineClass): bool

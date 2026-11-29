@@ -1,78 +1,94 @@
 fun ensure_layout_capacity{nD1,tD1:nat}(d: !DocOf(nD1, tD1), need: int): void =
-  case+ d of
-  | @DOC(s) => let
-      val cap = buf_cap(s.lay)
-    in
-      if ige(cap, need) then fold@(d)
-      else let
-        val want = imax(need, imul(cap, 2))
-        val fresh = buf_make(want)
-        val () = copy_bytes_forward(s.lay, 0, fresh, 0, cap)
-        val old = s.lay
-        val () = s.lay := fresh
-        val () = fold@(d)
-      in
-        buf_free(old)
-      end
-    end
+    case+ d of
+    | @DOC(s) => let
+            val cap = buf_cap(s.lay)
+        in
+            if ige(cap, need) then
+                fold@(d)
+            else let
+                val want = imax(need, imul(cap, 2))
+                val fresh = buf_make(want)
+                val () = copy_bytes_forward(s.lay, 0, fresh, 0, cap)
+                val old = s.lay
+                val () = s.lay := fresh
+                val () = fold@(d)
+            in
+                buf_free(old)
+            end
+        end
 
 (* The start of line i. A line that is not in the table (i < 0 or i >= the line
    count, which is the table's logical length / 4) has no start: 0, as the
    interface documents. The word is read under 4*i + 4 <= the logical length,
    which the owner type bounds by the capacity. *)
 fun line_word_in{c:nat}(lines: !BufN(c), i: int): [s:nat] int(s) = let
-  val m = bufn_len(lines)
-  val [k:int] k = airlock_int(i)
+    val m = bufn_len(lines)
+    val [k:int] k = airlock_int(i)
 in
-  if k >= 0 then (if 4*k + 4 <= m then stored_nat("line_start", bufn_get32(lines, k)) else 0) else 0
+    if k >= 0 then (
+        if 4 * k + 4 <= m then
+            stored_nat("line_start", bufn_get32(lines, k))
+        else
+            0
+    ) else
+        0
 end
 
 implement doc_line_start(d, i) =
-  case+ d of
-  | @DOC(s) => let
-      val () = buf_index_var(s.lines)
-      val v = line_word_in(s.lines, i)
-      val () = buf_unindex_var(s.lines)
-    in
-      fold@(d); v
-    end
+    case+ d of
+    | @DOC(s) => let
+            val () = buf_index_var(s.lines)
+            val v = line_word_in(s.lines, i)
+            val () = buf_unindex_var(s.lines)
+        in
+            fold@(d);
+            v
+        end
 
 fun line_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, y: int, step: int): void = let
-  val () = ensure_layout_capacity(d, layout_line_need(i))
-  val nl = d_nlines(d)
+    val () = ensure_layout_capacity(d, layout_line_need(i))
+    val nl = d_nlines(d)
 in
-  case+ d of
-  | @DOC(s) => let val () = layout_line_put(s.lay, i, y, step, nl) in fold@(d) end
+    case+ d of
+    | @DOC(s) => let
+            val () = layout_line_put(s.lay, i, y, step, nl)
+        in
+            fold@(d)
+        end
 end
 
-implement doc_layout_store_line(d, line, y, step) =
-  line_put(d, line, y, step)
+implement doc_layout_store_line(d, line, y, step) = line_put(d, line, y, step)
 
 implement doc_line_y(d, i) =
-  case+ d of
-  | @DOC(s) => let
-      val v = layout_line_y(s.lay, i, idiv(buf_len(s.lines), 4))
-    in
-      fold@(d); v
-    end
+    case+ d of
+    | @DOC(s) => let
+            val v = layout_line_y(s.lay, i, idiv(buf_len(s.lines), 4))
+        in
+            fold@(d);
+            v
+        end
 
 implement doc_line_step(d, i) =
-  case+ d of
-  | @DOC(s) => let
-      val v = layout_line_step(s.lay, i, idiv(buf_len(s.lines), 4))
-    in
-      fold@(d); v
-    end
-
+    case+ d of
+    | @DOC(s) => let
+            val v = layout_line_step(s.lay, i, idiv(buf_len(s.lines), 4))
+        in
+            fold@(d);
+            v
+        end
 
 (* Line start words: word_store grows the table to hold word ln (a no-op when it
    already does) and rejects a negative ln visibly. *)
 fun lines_put(lines: &Buf >> Buf, ln: int, off: int): void = word_store(lines, ln, off)
 
 fun store_line_start(lines: &Buf >> Buf, ln: int, off: int): void = let
-  val need = imul(iadd(ln, 1), 4)
-  val () = if buf_cap(lines) < need then buf_resize(lines, imax(imul(need, 2), 4096)) else ()
-  val () = lines_put(lines, ln, off)
+    val need = imul(iadd(ln, 1), 4)
+    val () =
+        if buf_cap(lines) < need then
+            buf_resize(lines, imax(imul(need, 2), 4096))
+        else
+            ()
+    val () = lines_put(lines, ln, off)
 in
 end
 
@@ -81,108 +97,172 @@ end
    r + base + 1. buf_find_byte is the total scan (its result is ~1 or an index
    inside the range), so no byte offset is checked here; left is the range still
    to scan, every hit consumes at least one position. *)
-fun rebuild_phys_left {k:nat} .<k>. (
-  left: int(k), lines: &Buf >> Buf, gap: !Buf, from: int, to: int, base: int, ln: int
+fun rebuild_phys_left{k:nat} .<k>. (
+    left: int(k),
+    lines: &Buf >> Buf,
+    gap: !Buf,
+    from: int,
+    to: int,
+    base: int,
+    ln: int
 ): int =
-  if left = 0 then ln else let
-    val [f:int] f = airlock_int(from)
-    val [t:int] t = airlock_int(to)
-    val r = buf_find_byte(gap, f, t, 10)
-  in
-    if r < 0 then ln else let
-      val () = store_line_start(lines, ln, iadd(iadd(r, base), 1))
+    if left = 0 then
+        ln
+    else let
+        val [f:int] f = airlock_int(from)
+        val [t:int] t = airlock_int(to)
+        val r = buf_find_byte(gap, f, t, 10)
     in
-      rebuild_phys_left(left - 1, lines, gap, iadd(r, 1), to, base, iadd(ln, 1))
+        if r < 0 then
+            ln
+        else let
+            val () = store_line_start(lines, ln, iadd(iadd(r, base), 1))
+        in
+            rebuild_phys_left(left - 1, lines, gap, iadd(r, 1), to, base, iadd(ln, 1))
+        end
     end
-  end
 
 (* The bytes before the gap are [0, lo), those after it n - lo (lo <= n, the
    owner's type). *)
-fun rebuild_scan{lo,t:nat | lo <= t}(lines: &Buf >> Buf, gap: !Buf, lo: int(lo), hi: int, n: int(t), ln: int): int = let
-  val ln1 = rebuild_phys_left(lo, lines, gap, 0, lo, 0, ln)
-  val after = iadd(hi, n - lo)
+fun rebuild_scan{lo,t:nat | lo <= t}(
+    lines: &Buf >> Buf,
+    gap: !Buf,
+    lo: int(lo),
+    hi: int,
+    n: int(t),
+    ln: int
+): int = let
+    val ln1 = rebuild_phys_left(lo, lines, gap, 0, lo, 0, ln)
+    val after = iadd(hi, n - lo)
 in
-  rebuild_phys_left(n - lo, lines, gap, hi, after, isub(lo, hi), ln1)
+    rebuild_phys_left(n - lo, lines, gap, hi, after, isub(lo, hi), ln1)
 end
 
 fun gap_rebuild_scan{t,lo:nat}(lines: &Buf >> _, g: !GapOf(t, lo)): int =
-  case+ g of
-  | @GAP(b, lo, hi, len) => let
-      val () = buf_unindex_var(b)
-      val ln = rebuild_scan(lines, b, lo, hi, len, 1)
-      val () = bn_back(b, len + hi - lo)
-    in fold@(g); ln end
+    case+ g of
+    | @GAP(b, lo, hi, len) => let
+            val () = buf_unindex_var(b)
+            val ln = rebuild_scan(lines, b, lo, hi, len, 1)
+            val () = bn_back(b, len + hi - lo)
+        in
+            fold@(g);
+            ln
+        end
 
 fun rebuild_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
-  case+ d of
-  | @DOC(s) => let
-      val () = if buf_cap(s.lines) < 4096 then buf_resize(s.lines, 4096) else ()
-      val () = lines_put(s.lines, 0, 0)
-      val ln = gap_rebuild_scan(s.lines, s.gap)
-    in
-      lines_len_set(s.lines, ln);
-      fold@(d)
-    end
+    case+ d of
+    | @DOC(s) => let
+            val () =
+                if buf_cap(s.lines) < 4096 then
+                    buf_resize(s.lines, 4096)
+                else
+                    ()
+            val () = lines_put(s.lines, 0, 0)
+            val ln = gap_rebuild_scan(s.lines, s.gap)
+        in
+            lines_len_set(s.lines, ln);
+            fold@(d)
+        end
 
-fun line_bsearch_left{nD1,tD1:nat} {k,b:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), off: int, lo: int, hi: int, best: int(b)): [r:nat] int(r) =
-  if left = 0 then best else (
-    if igt(lo, hi) then best
-    else let
-      val [mid:int] mid = airlock_int(iadd(lo, idiv(isub(hi, lo), 2)))
-      val st = doc_line_start(d, mid)
-    in
-      (* mid lies in [lo, hi] with lo >= 0 (the search starts at line 0 and only
+fun line_bsearch_left{nD1,tD1:nat}{k,b:nat} .<k>. (
+    left: int(k),
+    d: !DocOf(nD1, tD1),
+    off: int,
+    lo: int,
+    hi: int,
+    best: int(b)
+): [r:nat] int(r) =
+    if left = 0 then
+        best
+    else (
+        if igt(lo, hi) then
+            best
+        else let
+            val [mid:int] mid = airlock_int(iadd(lo, idiv(isub(hi, lo), 2)))
+            val st = doc_line_start(d, mid)
+        in
+            (* mid lies in [lo, hi] with lo >= 0 (the search starts at line 0 and only
          moves forward), so a negative mid is not reachable; the walk stops. *)
-      if mid < 0 then let val () = println!("event=line_of status=rejected reason=negative_mid") in best end
-      else if ile(st, off) then line_bsearch_left(left - 1, d, off, iadd(mid, 1), hi, mid)
-      else line_bsearch_left(left - 1, d, off, lo, isub(mid, 1), best)
-    end
-  )
+            if mid < 0 then let
+                val () = println!("event=line_of status=rejected reason=negative_mid")
+            in
+                best
+            end else if ile(st, off) then
+                line_bsearch_left(left - 1, d, off, iadd(mid, 1), hi, mid)
+            else
+                line_bsearch_left(left - 1, d, off, lo, isub(mid, 1), best)
+        end
+    )
 
 (* The search range [0, n - 1] holds n lines, which bounds the halvings. *)
 implement doc_line_of(d, off) = let
-  val n = d_nlines(d)
+    val n = d_nlines(d)
 in
-  if n <= 1 then 0
-  else if ile(off, 0) then 0
-  else line_bsearch_left(n, d, off, 0, n - 1, 0)
+    if n <= 1 then
+        0
+    else if ile(off, 0) then
+        0
+    else
+        line_bsearch_left(n, d, off, 0, n - 1, 0)
 end
 
 fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, off: int): void =
-  case+ d of
-  | @DOC(s) => let
-      val () = word_store(s.lines, i, off)
-    in
-      fold@(d)
-    end
+    case+ d of
+    | @DOC(s) => let
+            val () = word_store(s.lines, i, off)
+        in
+            fold@(d)
+        end
 
 fun d_lines_replace{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
-  case+ d of
-  | @DOC(s) => let
-      val () = buf_free(s.lines)
-      val () = s.lines := b
-    in
-      fold@(d)
-    end
+    case+ d of
+    | @DOC(s) => let
+            val () = buf_free(s.lines)
+            val () = s.lines := b
+        in
+            fold@(d)
+        end
 
-fun find_keep_lines_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), at: int, cur: int, n: int): int =
-  if left = 0 then n else (
-    if ige(cur, n) then n
-    else let
-      val st = doc_line_start(d, cur)
-    in
-      if ile(st, at) then find_keep_lines_left(left - 1, d, at, iadd(cur, 1), n)
-      else cur
-    end
-  )
+fun find_keep_lines_left{nD1,tD1:nat}{k:nat} .<k>. (
+    left: int(k),
+    d: !DocOf(nD1, tD1),
+    at: int,
+    cur: int,
+    n: int
+): int =
+    if left = 0 then
+        n
+    else (
+        if ige(cur, n) then
+            n
+        else let
+            val st = doc_line_start(d, cur)
+        in
+            if ile(st, at) then
+                find_keep_lines_left(left - 1, d, at, iadd(cur, 1), n)
+            else
+                cur
+        end
+    )
 
-fun find_tail_line_left{nD1,tD1:nat} {k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), max_del: int, cur: int, n: int): int =
-  if left = 0 then n else (
-    if ige(cur, n) then n
-    else let
-      val st = doc_line_start(d, cur)
-    in
-      if ile(st, max_del) then find_tail_line_left(left - 1, d, max_del, iadd(cur, 1), n)
-      else cur
-    end
-  )
+fun find_tail_line_left{nD1,tD1:nat}{k:nat} .<k>. (
+    left: int(k),
+    d: !DocOf(nD1, tD1),
+    max_del: int,
+    cur: int,
+    n: int
+): int =
+    if left = 0 then
+        n
+    else (
+        if ige(cur, n) then
+            n
+        else let
+            val st = doc_line_start(d, cur)
+        in
+            if ile(st, max_del) then
+                find_tail_line_left(left - 1, d, max_del, iadd(cur, 1), n)
+            else
+                cur
+        end
+    )

@@ -18,28 +18,36 @@ staload "core_runtime/performance.sats"
    anything else (an option such as --help, a missing path) is reported and the
    last active vault is used, so it is never registered as a vault. *)
 fun vault_at(pf: !Ingress | given: bool, arg: string): string =
-  if given then
-    if ingress_is_dir(pf | arg) then arg
-    else let
-      val () = println!("event=vault_argument status=rejected reason=not_a_directory path=", arg)
-    in "" end
-  else ""
+    if given then
+        if ingress_is_dir(pf | arg) then
+            arg
+        else let
+            val () =
+                println!("event=vault_argument status=rejected reason=not_a_directory path=", arg)
+        in
+            ""
+        end
+    else
+        ""
 
 fun run_workspace(pf: !Ingress | p: !Plat, r: !Rend, path: string): [r:nat | r <= 1] int(r) = let
-  val app = app_open(pf | path)
-  val font = font_open()
-  val ready = workspace_font_start(pf | font)
-  val () = if ready then event_loop_run(pf | p, app, font, r, ready)
-    else println!("event=workspace status=failed reason=text_engine")
-  val () = font_free(font)
-  val () = app_free(pf | app)
+    val app = app_open(pf | path)
+    val font = font_open()
+    val ready = workspace_font_start(pf | font)
+    val () =
+        if ready then
+            event_loop_run(pf | p, app, font, r, ready)
+        else
+            println!("event=workspace status=failed reason=text_engine")
+    val () = font_free(font)
+    val () = app_free(pf | app)
 in
-  if ready then 1 else 0
+    if ready then 1 else 0
 end
 
 (* 1: the session ran; 0: the text engine could not start. *)
 implement application_run(pf | p, r, given, vault) = let
-  val () = performance_runtime_init()
+    val () = performance_runtime_init()
 in
-  run_workspace(pf | p, r, vault_at(pf | given, vault))
+    run_workspace(pf | p, r, vault_at(pf | given, vault))
 end

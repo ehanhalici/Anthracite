@@ -7,10 +7,14 @@ staload "mem.sats"
 (* Subdirectories remembered per directory for the next level. *)
 #define VAULT_SEARCH_FANOUT 64
 
-(* First existing of: rel as given, vault/rel, vault/rel.md, then a
-   case-insensitive search below the vault for rel's last component (or that
-   component + ".md"), skipping hidden entries. Without a match dst becomes
-   vault/rel ("." when the vault is empty), the path a new file would get. *)
+(* A link names something inside the vault: a path from its root (a leading '/' means the
+   same), or a full path that starts with the vault's own. dst is empty for a link that
+   may not be used: one that leaves the vault ("..") or names a hidden entry (a leading
+   '.'). Otherwise the first existing of vault/rel, vault/rel.md, then a case-insensitive
+   search below the vault for rel's last component (or that component + ".md"), skipping
+   hidden entries. Without a match dst becomes vault/rel, the path a new file would get.
+   With an empty vault there is no root to stay under: rel as given, else "./rel". *)
 fun vault_resolve(vault: !Buf, rel: !Buf, dst: &Buf >> _): void
-(* vault/sub + rel without its leading '/', when that file exists. *)
+(* vault/sub + rel without its leading '/', when that file exists and rel is a link that
+   may be used. *)
 fun vault_media_file(vault: !Buf, sub: string, rel: !Buf, dst: &Buf >> _): bool

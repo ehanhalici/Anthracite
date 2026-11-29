@@ -7,9 +7,9 @@
    stop), never clamps it to 0. Proven: airlock_int carries no claim, the test
    below establishes the bound. *)
 fn nat_ix(x: int): Option_vt([n:nat] int(n)) = let
-  val i = airlock_int(x)
+    val i = airlock_int(x)
 in
-  if i >= 0 then Some_vt(i) else None_vt()
+    if i >= 0 then Some_vt(i) else None_vt()
 end
 
 #endif

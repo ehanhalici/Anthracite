@@ -2,35 +2,88 @@ staload "mem.sats"
 #include "foundation/units.hats"
 staload "data_text/utf8/utf8.sats"
 
-datatype NormalizationForm = NFC | NFD | NFKC | NFKD
-datatype DecompositionScope = CanonicalScope | CompatibilityScope
-datatype DecompositionKind = NoMapping | CanonicalMapping | CompatibilityMapping
-datatype NormalizationErrorReason = NormIoReason | NormHeaderReason | NormRangesReason | NormGraphReason | NormSourceReason | NormLengthReason | NormInternalReason
-typedef NormalizationError = @{reason=NormalizationErrorReason, detail=int}
+datatype NormalizationForm =
+      NFC
+    | NFD
+    | NFKC
+    | NFKD
 
-typedef NormalizationHeader = @{rows=int, mappings=int, pairs=int, expansion=int, depth=int}
-typedef NormalizationRow = @{
-  cp=int, ccc=int, kind=DecompositionKind, offset=int, count=int,
-  depth=int, canonical=int, compatibility=int, excluded=bool
+datatype DecompositionScope =
+      CanonicalScope
+    | CompatibilityScope
+
+datatype DecompositionKind =
+      NoMapping
+    | CanonicalMapping
+    | CompatibilityMapping
+
+datatype NormalizationErrorReason =
+      NormIoReason
+    | NormHeaderReason
+    | NormRangesReason
+    | NormGraphReason
+    | NormSourceReason
+    | NormLengthReason
+    | NormInternalReason
+
+typedef NormalizationError = @{
+    reason = NormalizationErrorReason,
+    detail = int
 }
+
+typedef NormalizationHeader = @{
+    rows = int,
+    mappings = int,
+    pairs = int,
+    expansion = int,
+    depth = int
+}
+
+typedef NormalizationRow = @{
+    cp = int,
+    ccc = int,
+    kind = DecompositionKind,
+    offset = int,
+    count = int,
+    depth = int,
+    canonical = int,
+    compatibility = int,
+    excluded = bool
+}
+
 (* Loaded table, in 32-bit words: header (8), r rows (9 words each), m mapping
    words, p pairs (3 words each), then the dense row index of every scalar below
    UNICODE_DENSE_SCALARS. The capacity c covers all of it, checked once at load,
    so every lookup reads at a proven word offset. *)
-stadef norm_body(r:int, m:int, p:int): int = 8 + 9*r + m + 3*p
-stadef norm_words(r:int, m:int, p:int): int = norm_body(r,m,p) + UNICODE_DENSE_SCALARS
+stadef norm_body(r:int,m:int,p:int):int = 8 + 9 * r + m + 3 * p
+stadef norm_words(r:int,m:int,p:int):int = norm_body(r, m, p) + UNICODE_DENSE_SCALARS
+
 (* The last field is the composition guard: the smallest second scalar of any composition pair or
    Hangul jamo (min with U+1161), found once at load. A pair whose second scalar is below it cannot
    compose, so the search is skipped (most text: every Latin letter pair). *)
-datavtype NormalizationData = {c,r,m,p:nat | 4*norm_words(r,m,p) <= c}
-  NormalizationData of (BufN(c), NormalizationHeader, int(r), int(m), int(p), int)
-datavtype NormalizationLoad = NormalizationLoaded of NormalizationData | NormalizationRejected of NormalizationError
+datavtype NormalizationData =
+    {c,r,m,p:nat | 4 * norm_words(r,m,p) <= c} NormalizationData of (
+        BufN(c),
+        NormalizationHeader,
+        int(r),
+        int(m),
+        int(p),
+        int
+    )
+
+datavtype NormalizationLoad =
+      NormalizationLoaded of NormalizationData
+    | NormalizationRejected of NormalizationError
+
 (* The order/composition call order is checked statically, without new assumes. *)
 (* The three parallel scalar columns (value, source start, source end) of an
    n-scalar text share one owner: each capacity covers 4n bytes, checked once
    when the columns are allocated, so every loop below n is proven. *)
-datavtype ScalarCols(n:int) = {a,b,c:nat | 4*n <= a; 4*n <= b; 4*n <= c} ScalarCols(n) of (BufN(a), BufN(b), BufN(c))
-datavtype NormalText(int) = {phase:int}{n:nat} NormalText(phase) of (ScalarCols(n), int(n), [e:nat] int(e))
+datavtype ScalarCols(n:int) =
+    {a,b,c:nat | 4 * n <= a; 4 * n <= b; 4 * n <= c} ScalarCols(n) of (BufN(a), BufN(b), BufN(c))
+
+datavtype NormalText(int) =
+    {phase:int}{n:nat} NormalText(phase) of (ScalarCols(n), int(n), [e:nat] int(e))
 
 (* Limit of the per-scalar expansion work (depth * expansion + 1 steps, and the expansion stack)
    a table header may declare: a validation cap that keeps the product inside int. *)

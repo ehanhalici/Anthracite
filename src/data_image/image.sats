@@ -13,7 +13,13 @@ fun img_free(im: Image): void
    read failed, the file is empty or above IMAGE_MAX_FILE_BYTES, or it does not decode (logged
    with path, which names the file and is never opened here). *)
 fun img_load(im: !Image, path: string, input: TextFileResult): [r:nat | r <= 1] int(r)
-fun img_load_at(im: !Image, path: string, input: TextFileResult, file: string, line: int): [r:nat | r <= 1] int(r)
+fun img_load_at(
+    im: !Image,
+    path: string,
+    input: TextFileResult,
+    file: string,
+    line: int
+): [r:nat | r <= 1] int(r)
 fun image_width(im: !Image): [w:nat] int(w)
 fun image_height(im: !Image): [h:nat] int(h)
 fun img_upload(im: !Image, r: !Rend): uint

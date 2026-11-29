@@ -40,8 +40,21 @@ fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf): void
 fun has_dot_char(b: !Buf, i: int): bool
 fun texture_is_valid(t: uint): bool
 fun scan_skip(name: !Buf): bool
-typedef TreeRow = @{depth= int, dir= DirMark, text_off= int, text_len= int}
-typedef PathRow = @{path_off= int, path_len= int, name_off= int, name_len= int}
+
+typedef TreeRow = @{
+    depth = int,
+    dir = DirMark,
+    text_off = int,
+    text_len = int
+}
+
+typedef PathRow = @{
+    path_off = int,
+    path_len = int,
+    name_off = int,
+    name_len = int
+}
+
 (* The metadata row, or None when the table holds no such row: the caller owns the miss. *)
 fun meta_quad(meta: &Buf >> _, row: int): Option_vt(@(int, int, int, int))
 fun meta_triple(meta: &Buf >> _, row: int): Option_vt(@(int, int, int))
@@ -58,55 +71,94 @@ macdef MAX_TREE_DEPTH = 6
 macdef MAX_SEARCH_HITS = 200
 macdef MAX_DIR_ENTRIES = 65536
 
-datatype Sidebar = SideNone | SideFiles | SideSearch
-datatype MenuKind = MenuNone | MenuText | MenuImage | MenuFileTree
-datatype PromptKind = PromptNone | PromptNewFile | PromptNewFolder | PromptRename
-datatype ViewMode = ViewEdit | ViewRead
+datatype Sidebar =
+      SideNone
+    | SideFiles
+    | SideSearch
+
+datatype MenuKind =
+      MenuNone
+    | MenuText
+    | MenuImage
+    | MenuFileTree
+
+datatype PromptKind =
+      PromptNone
+    | PromptNewFile
+    | PromptNewFolder
+    | PromptRename
+
+datatype ViewMode =
+      ViewEdit
+    | ViewRead
+
 (* The order of the entries of one directory in the file tree. Directories always come
    before files; the order applies inside each of the two groups. *)
 datatype TreeSort =
-  | SortNameAsc | SortNameDesc
-  | SortModifiedNew | SortModifiedOld
-  | SortCreatedNew | SortCreatedOld
+    | SortNameAsc
+    | SortNameDesc
+    | SortModifiedNew
+    | SortModifiedOld
+    | SortCreatedNew
+    | SortCreatedOld
+
 (* The settings window's choices, kept in config.json beside the fonts, the sizes and the
    tree order. Each is a number inside its own range (a switch is 0 or 1); opt_* describe
    one, so that reading, writing, drawing and stepping all walk the same list. *)
 typedef OptValue = [v:nat] int(v)
+
 datatype Opt =
-  | OptAutosaveOn
-  | OptAutosave
-  | OptWorkers
-  | OptSearch
-  | OptWrap
-  | OptTabCache
-  | OptClosedMax
-  | OptClosedMb
-  | OptTreeRow
-  | OptTreeIndent
-  | OptTipMs
-  | OptMergeScale
-  | OptMergeContext
-  | OptIndent
-  | OptPageLines
-  | OptWheelPx
-  | OptWheelRows
-  | OptDoubleClick
-  | OptTraceFrames
-  | OptTraceMetrics
-  | OptJitter
-  | OptCounters
+    | OptAutosaveOn
+    | OptAutosave
+    | OptWorkers
+    | OptSearch
+    | OptWrap
+    | OptTabCache
+    | OptClosedMax
+    | OptClosedMb
+    | OptTreeRow
+    | OptTreeIndent
+    | OptTipMs
+    | OptMergeScale
+    | OptMergeContext
+    | OptIndent
+    | OptPageLines
+    | OptWheelPx
+    | OptWheelRows
+    | OptDoubleClick
+    | OptTraceFrames
+    | OptTraceMetrics
+    | OptJitter
+    | OptCounters
+
 typedef RunPrefs = @{
-  autosave_on= OptValue, autosave_s= OptValue, workers= OptValue,
-  search_threads= OptValue, parallel_wrap= OptValue, tab_cache= OptValue,
-  closed_max= OptValue, closed_mb= OptValue, tree_row= OptValue,
-  tree_indent= OptValue, tip_ms= OptValue, merge_scale= OptValue,
-  merge_context= OptValue, indent= OptValue, page_lines= OptValue,
-  wheel_px= OptValue, wheel_rows= OptValue, double_click_ms= OptValue,
-  trace_frames= OptValue, trace_metrics= OptValue, jitter= OptValue,
-  counters= OptValue
+    autosave_on = OptValue,
+    autosave_s = OptValue,
+    workers = OptValue,
+    search_threads = OptValue,
+    parallel_wrap = OptValue,
+    tab_cache = OptValue,
+    closed_max = OptValue,
+    closed_mb = OptValue,
+    tree_row = OptValue,
+    tree_indent = OptValue,
+    tip_ms = OptValue,
+    merge_scale = OptValue,
+    merge_context = OptValue,
+    indent = OptValue,
+    page_lines = OptValue,
+    wheel_px = OptValue,
+    wheel_rows = OptValue,
+    double_click_ms = OptValue,
+    trace_frames = OptValue,
+    trace_metrics = OptValue,
+    jitter = OptValue,
+    counters = OptValue
 }
+
 #define OPT_COUNT 22
 macdef THREAD_SETTING_MAX = 32
+
 fun run_prefs_default(): RunPrefs
 (* The i-th choice, 0 <= i < OPT_COUNT (the order of config.json). *)
 fun opt_at(i: int): Opt
@@ -121,20 +173,25 @@ fun opt_default(o: Opt): OptValue
 fun opt_min(o: Opt): OptValue
 fun opt_max(o: Opt): OptValue
 
-datatype EditResult = EditNone | EditChanged | EditSubmit | EditCancel
+datatype EditResult =
+      EditNone
+    | EditChanged
+    | EditSubmit
+    | EditCancel
+
 datatype DragKind =
-  | DragNone
-  | DragTab
-  | DragFile
-  | DragSplit
-  | DragEditor
-  | DragDocScroll
-  | DragTreeScroll
-  | DragEditorPan
-  | DragEditorFontSlider
-  | DragDocFontSlider
-  | DragSearchScroll
-  | DragSettingsScroll
+    | DragNone
+    | DragTab
+    | DragFile
+    | DragSplit
+    | DragEditor
+    | DragDocScroll
+    | DragTreeScroll
+    | DragEditorPan
+    | DragEditorFontSlider
+    | DragDocFontSlider
+    | DragSearchScroll
+    | DragSettingsScroll
 
 fun is_side_none(x: Sidebar): bool
 fun is_side_files(x: Sidebar): bool
@@ -175,13 +232,6 @@ fun tree_sort_of_code(n: int): TreeSort
 (* At least UI_TOPBAR_HEIGHT / UI_PANE_HEADER_HEIGHT. *)
 fun chrome_topbar_h(line_h: int): [h:int | h >= 40] int(h)
 fun chrome_hdr_h(line_h: int): [h:int | h >= 32] int(h)
-
-
-
-
-
-
-
 
 macdef UI_SIDEBAR_WIDTH = 280
 macdef UI_SIDEBAR_MIN_WIDTH = 160

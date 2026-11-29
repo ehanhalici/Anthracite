@@ -6,9 +6,9 @@ staload "mem.sats"
 staload "data_image/img_common.sats"
 
 implement append_rgba_pixel(b, r, g, bl, a) = let
-  val () = buf_push(b, r)
-  val () = buf_push(b, g)
-  val () = buf_push(b, bl)
+    val () = buf_push(b, r)
+    val () = buf_push(b, g)
+    val () = buf_push(b, bl)
 in
-  buf_push(b, a)
+    buf_push(b, a)
 end

@@ -11,23 +11,36 @@ staload "data_text/normalization/normalization_load.sats"
 staload "data_text/normalization/normalization_data.sats"
 
 fun reject{c:nat}(bytes: BufN(c), error: NormalizationError): NormalizationLoad = let
-  val () = bufn_free(bytes)
-in NormalizationRejected(error) end
+    val () = bufn_free(bytes)
+in
+    NormalizationRejected(error)
+end
 
 fun graph_check(bytes: Buf, header: NormalizationHeader): NormalizationLoad =
-  case+ normalization_data_open(bytes,header) of
-  | ~NormalizationRejected(error) => NormalizationRejected(error)
-  | ~NormalizationLoaded(data) =>
-    if normalization_graph_valid(data) andalso normalization_pairs_valid(data) then NormalizationLoaded(data)
-    else let val () = normalization_dispose(data) in NormalizationRejected(NormGraph()) end
+    case+ normalization_data_open(bytes, header) of
+    | ~NormalizationRejected(error) => NormalizationRejected(error)
+    | ~NormalizationLoaded(data) =>
+        if normalization_graph_valid(data) andalso normalization_pairs_valid(data) then
+            NormalizationLoaded(data)
+        else let
+            val () = normalization_dispose(data)
+        in
+            NormalizationRejected(NormGraph())
+        end
 
 implement normalization_parse(owned) = let
-  val [c:int] bytes = buf_index_open(owned)
-  val header = normalization_header_read(bytes)
-in if not(normalization_header_valid(bytes,header)) then reject(bytes,NormHeader())
-  else if not(normalization_structure_valid(bytes,header)) then reject(bytes,NormRanges())
-  else graph_check(buf_index_close(bytes),header) end
+    val [c:int] bytes = buf_index_open(owned)
+    val header = normalization_header_read(bytes)
+in
+    if not(normalization_header_valid(bytes, header)) then
+        reject(bytes, NormHeader())
+    else if not(normalization_structure_valid(bytes, header)) then
+        reject(bytes, NormRanges())
+    else
+        graph_check(buf_index_close(bytes), header)
+end
 
-implement normalization_load(input) = case+ input of
-  | ~TextFileError(code) => NormalizationRejected(NormIo(code))
-  | ~TextFile(bytes) => normalization_parse(bytes)
+implement normalization_load(input) =
+    case+ input of
+    | ~TextFileError(code) => NormalizationRejected(NormIo(code))
+    | ~TextFile(bytes) => normalization_parse(bytes)

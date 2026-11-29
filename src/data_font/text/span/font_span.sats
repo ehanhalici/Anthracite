@@ -6,24 +6,51 @@ staload "data_font/native/text/native_text_assets_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_font/native/shape/native_shape_types.sats"
 staload "core_render/render.sats"
-typedef FontSpanOptions = @{primary=int,fallback=int,scale=NativeShapeScale}
+
+typedef FontSpanOptions = @{
+    primary = int,
+    fallback = int,
+    scale = NativeShapeScale
+}
+
 (* One paragraph/line. The caller owns the source and Font. Both measurement
    and rendering consume this same immutable positioned layout. *)
-fun font_span_make(f: !Font,assets: !NativeTextAssets,source: !Buf,length: int,options: FontSpanOptions): FontSpanRead
-fun font_span_from_analysis(f: !Font,assets: !NativeTextAssets,analysis: NativeTextAnalysis,
-  length: int,options: FontSpanOptions): FontSpanRead
+fun font_span_make(
+    f: !Font,
+    assets: !NativeTextAssets,
+    source: !Buf,
+    length: int,
+    options: FontSpanOptions
+): FontSpanRead
+fun font_span_from_analysis(
+    f: !Font,
+    assets: !NativeTextAssets,
+    analysis: NativeTextAnalysis,
+    length: int,
+    options: FontSpanOptions
+): FontSpanRead
 (* Total advance in 26.6 units, never negative (a layout with a negative total is rejected when built). *)
 fun font_span_width{n:nat}(layout: !FontSpanLayoutOf(n)): [w:nat] int(w)
 (* Paragraph base direction: 0 = left-to-right, 1 = right-to-left. *)
 fun font_span_direction{n:nat}(layout: !FontSpanLayoutOf(n)): [d:int | d >= 0; d <= 1] int(d)
-fun font_span_draw{n:nat}(f: !Font,r: !Rend,layout: !FontSpanLayoutOf(n),x: double,baseline: double,color: uint): FontRunStatus
+fun font_span_draw{n:nat}(
+    f: !Font,
+    r: !Rend,
+    layout: !FontSpanLayoutOf(n),
+    x: double,
+    baseline: double,
+    color: uint
+): FontRunStatus
 fun font_span_dispose{n:nat}(layout: FontSpanLayoutOf(n)): void
-fun font_span_check{n:nat}(f: !Font,layout: !FontSpanLayoutOf(n)): FontRunStatus
+fun font_span_check{n:nat}(f: !Font, layout: !FontSpanLayoutOf(n)): FontRunStatus
 (* Byte-indexed EGC/break flags and logical prefix advances in 26.6 units.
    Interior ligature boundaries are excluded; actual rows are shaped separately. *)
-fun font_span_wrap_tables{n,L:nat | L <= 536870910}(layout: !FontSpanLayoutOf(n),length: int(L)): WrapTablesOf(L)
+fun font_span_wrap_tables{n,L:nat | L <= 536870910}(
+    layout: !FontSpanLayoutOf(n),
+    length: int(L)
+): WrapTablesOf(L)
 (* Refused when length is negative or above WRAP_PREFIX_MAX_SOURCE_BYTES. *)
-fun font_span_wrap_metrics{n:nat}(layout: !FontSpanLayoutOf(n),length: int): WrapMetrics
+fun font_span_wrap_metrics{n:nat}(layout: !FontSpanLayoutOf(n), length: int): WrapMetrics
 (* Owned payload capacities plus a conservative allowance for allocation /
    constructor headers. Shared font/Unicode assets are not charged per view. *)
 fun font_span_memory_bytes{n:nat}(layout: !FontSpanLayoutOf(n)): llint

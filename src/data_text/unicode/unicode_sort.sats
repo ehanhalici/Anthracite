@@ -1,4 +1,5 @@
 staload "mem.sats"
+
 (* Stable three-byte radix ordering of nonnegative Unicode scalar keys.
    The rows are count records of width words; key_column is the word of a record
    that holds the key. The rows owner is indexed by its capacity, so every word

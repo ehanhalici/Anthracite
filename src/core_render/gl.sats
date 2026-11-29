@@ -109,9 +109,38 @@ fun glGenTextures(n: int, t: &uint >> _): void = "mac#"
 fun glDeleteTextures(n: int, t: &uint): void = "mac#"
 fun glBindTexture(target: int, t: uint): void = "mac#"
 fun glTexParameteri(target: int, name: int, v: int): void = "mac#"
-fun glTexImage2D(target: int, level: int, internal: int, w: int, h: int, border: int, format: int, ty: int, data: ptr): void = "mac#"
-fun glTexSubImage2D(target: int, level: int, x: int, y: int, w: int, h: int, format: int, ty: int, data: ptr): void = "mac#"
-fun glCopyTexSubImage2D(target: int, level: int, xoff: int, yoff: int, x: int, y: int, w: int, h: int): void = "mac#"
+fun glTexImage2D(
+    target: int,
+    level: int,
+    internal: int,
+    w: int,
+    h: int,
+    border: int,
+    format: int,
+    ty: int,
+    data: ptr
+): void = "mac#"
+fun glTexSubImage2D(
+    target: int,
+    level: int,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    format: int,
+    ty: int,
+    data: ptr
+): void = "mac#"
+fun glCopyTexSubImage2D(
+    target: int,
+    level: int,
+    xoff: int,
+    yoff: int,
+    x: int,
+    y: int,
+    w: int,
+    h: int
+): void = "mac#"
 fun glPixelStorei(name: int, v: int): void = "mac#"
 fun glActiveTexture(t: int): void = "mac#"
 fun glFinish(): void = "mac#"

@@ -8,279 +8,466 @@
 (* A closed wiki link [[inner_st .. c_pos]]: the node over p .. c_pos + 2, then its
    children. The target ends at the pipe when there is one. *)
 fun wiki_closed_pipe{t,p,s,q,c,en:nat | p <= s; s <= q; q < c; c + 2 <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), is_embed: bool,
-  inner_st: int(s), pipe: int(q), c_pos: int(c)
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    is_embed: bool,
+    inner_st: int(s),
+    pipe: int(q),
+    c_pos: int(c)
 ): Option_vt(inl_end(p, en)) = let
-  val w_end = c_pos + 2
-  val k = wiki_node_kind(is_embed, d, inner_st, pipe)
-  val w_node = doc_node_add(d, k, p, w_end, parent, last_sib, 0, FL_CLOSED)
+    val w_end = c_pos + 2
+    val k = wiki_node_kind(is_embed, d, inner_st, pipe)
+    val w_node = doc_node_add(d, k, p, w_end, parent, last_sib, 0, FL_CLOSED)
 in
-  if ige(w_node, 0) then let
-    val () = wiki_attach_pipe(d, w_node, p, inner_st, pipe, c_pos, w_end)
-    val () = last_sib := w_node
-  in Some_vt(w_end) end else None_vt()
+    if ige(w_node, 0) then let
+        val () = wiki_attach_pipe(d, w_node, p, inner_st, pipe, c_pos, w_end)
+        val () = last_sib := w_node
+    in
+        Some_vt(w_end)
+    end else
+        None_vt()
 end
 
 fun wiki_closed_plain{t,p,s,c,en:nat | p <= s; s <= c; c + 2 <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), is_embed: bool,
-  inner_st: int(s), c_pos: int(c)
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    is_embed: bool,
+    inner_st: int(s),
+    c_pos: int(c)
 ): Option_vt(inl_end(p, en)) = let
-  val w_end = c_pos + 2
-  val k = wiki_node_kind(is_embed, d, inner_st, c_pos)
-  val w_node = doc_node_add(d, k, p, w_end, parent, last_sib, 0, FL_CLOSED)
+    val w_end = c_pos + 2
+    val k = wiki_node_kind(is_embed, d, inner_st, c_pos)
+    val w_node = doc_node_add(d, k, p, w_end, parent, last_sib, 0, FL_CLOSED)
 in
-  if ige(w_node, 0) then let
-    val () = wiki_attach_plain(d, w_node, p, inner_st, c_pos, w_end)
-    val () = last_sib := w_node
-  in Some_vt(w_end) end else None_vt()
+    if ige(w_node, 0) then let
+        val () = wiki_attach_plain(d, w_node, p, inner_st, c_pos, w_end)
+        val () = last_sib := w_node
+    in
+        Some_vt(w_end)
+    end else
+        None_vt()
 end
 
 fun try_wiki{t,p,en,m:nat | p < en; p + m <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int,
-  is_embed: bool, mlen: int(m)
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int,
+    is_embed: bool,
+    mlen: int(m)
 ): Option_vt(inl_end(p, en)) = let
-  val inner_st = p + mlen
+    val inner_st = p + mlen
 in
-  case+ find_pair_at(d, inner_st, en, 93, 93) of
-  | ~Some_vt(c_pos) => let
-      val () = emit_text(d, parent, last_sib, txt_st, p)
-    in
-      case+ find_char_at(d, inner_st, c_pos, 124) of
-      | ~Some_vt(q) => wiki_closed_pipe(d, parent, last_sib, p, en, is_embed, inner_st, q, c_pos)
-      | ~None_vt() => wiki_closed_plain(d, parent, last_sib, p, en, is_embed, inner_st, c_pos)
-    end
-  | ~None_vt() =>
-    if en > inner_st then wiki_unclosed(d, parent, last_sib, p, en, txt_st, is_embed, mlen)
-    else None_vt()
+    case+ find_pair_at(d, inner_st, en, 93, 93) of
+    | ~Some_vt(c_pos) => let
+            val () = emit_text(d, parent, last_sib, txt_st, p)
+        in
+            case+ find_char_at(d, inner_st, c_pos, 124) of
+            | ~Some_vt(q) =>
+                wiki_closed_pipe(d, parent, last_sib, p, en, is_embed, inner_st, q, c_pos)
+            | ~None_vt() => wiki_closed_plain(d, parent, last_sib, p, en, is_embed, inner_st, c_pos)
+        end
+    | ~None_vt() =>
+        if en > inner_st then
+            wiki_unclosed(d, parent, last_sib, p, en, txt_st, is_embed, mlen)
+        else
+            None_vt()
 end
 
 (* Two delimiter bytes at p, then the closing pair (the caller read p + 1 < en). *)
 fun parse_delim2{t,p,en:nat | p + 2 <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int,
-  depth: int, ch: int, kind: NodeKind, flags: int
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int,
+    depth: int,
+    ch: int,
+    kind: NodeKind,
+    flags: int
 ): Option_vt(inl_end(p, en)) = let
-  val inner_st = p + 2
+    val inner_st = p + 2
 in
-  if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then None_vt()
-  else case+ find_closer_pair_at(d, inner_st, en, ch) of
-  | ~Some_vt(c_pos) =>
-    if c_pos > inner_st then let
-      val () = emit_text(d, parent, last_sib, txt_st, p)
-      val d_end = c_pos + 2
-      val node = doc_node_add(d, kind, p, d_end, parent, last_sib, 0, flags)
-    in
-      if ige(node, 0) then let
-        val m1 = doc_node_add(d, KMark, p, inner_st, node, ~1, 0, 0)
-        var ch_sib: NodeRef = m1
-        val () = inl_parse_depth(d, node, inner_st, c_pos, iadd(depth, 1), ch_sib)
-        val _ = doc_node_add(d, KMark, c_pos, d_end, node, ch_sib, 0, 0)
-        val () = doc_node_close(d, node, d_end, inner_st, c_pos)
-        val () = last_sib := node
-      in
-        Some_vt(d_end)
-      end else None_vt()
-    end else None_vt()
-  | ~None_vt() => None_vt()
+    if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then
+        None_vt()
+    else
+        case+ find_closer_pair_at(d, inner_st, en, ch) of
+        | ~Some_vt(c_pos) =>
+            if c_pos > inner_st then let
+                val () = emit_text(d, parent, last_sib, txt_st, p)
+                val d_end = c_pos + 2
+                val node = doc_node_add(d, kind, p, d_end, parent, last_sib, 0, flags)
+            in
+                if ige(node, 0) then let
+                    val m1 = doc_node_add(d, KMark, p, inner_st, node, ~1, 0, 0)
+                    var ch_sib: NodeRef = m1
+                    val () = inl_parse_depth(d, node, inner_st, c_pos, iadd(depth, 1), ch_sib)
+                    val _ = doc_node_add(d, KMark, c_pos, d_end, node, ch_sib, 0, 0)
+                    val () = doc_node_close(d, node, d_end, inner_st, c_pos)
+                    val () = last_sib := node
+                in
+                    Some_vt(d_end)
+                end else
+                    None_vt()
+            end else
+                None_vt()
+        | ~None_vt() => None_vt()
 end
 
 fun parse_delim1{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int,
-  depth: int, ch: int, kind: NodeKind, flags: int
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int,
+    depth: int,
+    ch: int,
+    kind: NodeKind,
+    flags: int
 ): Option_vt(inl_end(p, en)) = let
-  val inner_st = p + 1
+    val inner_st = p + 1
 in
-  if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then None_vt()
-  else case+ find_closer_at(d, inner_st, en, ch) of
-  | ~Some_vt(c_pos) =>
-    if c_pos > inner_st then let
-      val () = emit_text(d, parent, last_sib, txt_st, p)
-      val d_end = c_pos + 1
-      val node = doc_node_add(d, kind, p, d_end, parent, last_sib, 0, flags)
-    in
-      if ige(node, 0) then let
-        val m1 = doc_node_add(d, KMark, p, inner_st, node, ~1, 0, 0)
-        var ch_sib: NodeRef = m1
-        val () = inl_parse_depth(d, node, inner_st, c_pos, iadd(depth, 1), ch_sib)
-        val _ = doc_node_add(d, KMark, c_pos, d_end, node, ch_sib, 0, 0)
-        val () = doc_node_close(d, node, d_end, inner_st, c_pos)
-        val () = last_sib := node
-      in
-        Some_vt(d_end)
-      end else None_vt()
-    end else None_vt()
-  | ~None_vt() => None_vt()
+    if ieq(ch, CHAR_UNDERSCORE) andalso word_before(d, p) then
+        None_vt()
+    else
+        case+ find_closer_at(d, inner_st, en, ch) of
+        | ~Some_vt(c_pos) =>
+            if c_pos > inner_st then let
+                val () = emit_text(d, parent, last_sib, txt_st, p)
+                val d_end = c_pos + 1
+                val node = doc_node_add(d, kind, p, d_end, parent, last_sib, 0, flags)
+            in
+                if ige(node, 0) then let
+                    val m1 = doc_node_add(d, KMark, p, inner_st, node, ~1, 0, 0)
+                    var ch_sib: NodeRef = m1
+                    val () = inl_parse_depth(d, node, inner_st, c_pos, iadd(depth, 1), ch_sib)
+                    val _ = doc_node_add(d, KMark, c_pos, d_end, node, ch_sib, 0, 0)
+                    val () = doc_node_close(d, node, d_end, inner_st, c_pos)
+                    val () = last_sib := node
+                in
+                    Some_vt(d_end)
+                end else
+                    None_vt()
+            end else
+                None_vt()
+        | ~None_vt() => None_vt()
 end
 
 fun link_add_children{t,l,rb:nat | l <= rb; rb <= t}(
-  d: &DocText(t) >> DocText(t), lnk: int, p: int, l_st: int(l), r_b: int(rb), r_p: int, depth: int
+    d: &DocText(t) >> DocText(t),
+    lnk: int,
+    p: int,
+    l_st: int(l),
+    r_b: int(rb),
+    r_p: int,
+    depth: int
 ): void = let
-  val m1 = doc_node_add(d, KMark, p, l_st, lnk, ~1, 0, 0)
-  var ch_sib: NodeRef = m1
-  val () = inl_parse_depth(d, lnk, l_st, r_b, iadd(depth, 1), ch_sib)
-  val m2 = doc_node_add(d, KMark, r_b, iadd(r_b, 2), lnk, ch_sib, 0, 0)
-  val dst = doc_node_add(d, KLinkDest, iadd(r_b, 2), r_p, lnk, m2, 0, 0)
-  val _ = doc_node_add(d, KMark, r_p, iadd(r_p, 1), lnk, dst, 0, 0)
-  val () = doc_node_close(d, lnk, iadd(r_p, 1), l_st, r_p)
+    val m1 = doc_node_add(d, KMark, p, l_st, lnk, ~1, 0, 0)
+    var ch_sib: NodeRef = m1
+    val () = inl_parse_depth(d, lnk, l_st, r_b, iadd(depth, 1), ch_sib)
+    val m2 = doc_node_add(d, KMark, r_b, iadd(r_b, 2), lnk, ch_sib, 0, 0)
+    val dst = doc_node_add(d, KLinkDest, iadd(r_b, 2), r_p, lnk, m2, 0, 0)
+    val _ = doc_node_add(d, KMark, r_p, iadd(r_p, 1), lnk, dst, 0, 0)
+    val () = doc_node_close(d, lnk, iadd(r_p, 1), l_st, r_p)
 in
 end
 
 fun link_unclosed{t,p,l,rb,en:nat | p < en; l <= rb; rb < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int,
-  l_st: int(l), r_b: int(rb), depth: int, is_img: bool
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int,
+    l_st: int(l),
+    r_b: int(rb),
+    depth: int,
+    is_img: bool
 ): Option_vt(inl_end(p, en)) = let
-  val () = emit_text(d, parent, last_sib, txt_st, p)
-  val k = (if is_img then KImage else KLink)
-  val lnk = doc_node_add(d, k, p, en, parent, last_sib, 0, FL_ERROR)
+    val () = emit_text(d, parent, last_sib, txt_st, p)
+    val k = (if is_img then KImage else KLink)
+    val lnk = doc_node_add(d, k, p, en, parent, last_sib, 0, FL_ERROR)
 in
-  if ige(lnk, 0) then let
-    val m1 = doc_node_add(d, KMark, p, l_st, lnk, ~1, 0, FL_ERROR)
-    var ch_sib: NodeRef = m1
-    val () = inl_parse_depth(d, lnk, l_st, r_b, iadd(depth, 1), ch_sib)
-    val m2 = doc_node_add(d, KMark, r_b, iadd(r_b, 2), lnk, ch_sib, 0, FL_ERROR)
-    val dst = (if igt(en, iadd(r_b, 2)) then doc_node_add(d, KLinkDest, iadd(r_b, 2), en, lnk, m2, 0, FL_ERROR) else m2)
-    val () = doc_node_close(d, lnk, en, l_st, en)
-    val () = last_sib := lnk
-  in
-    Some_vt(en)
-  end else None_vt()
+    if ige(lnk, 0) then let
+        val m1 = doc_node_add(d, KMark, p, l_st, lnk, ~1, 0, FL_ERROR)
+        var ch_sib: NodeRef = m1
+        val () = inl_parse_depth(d, lnk, l_st, r_b, iadd(depth, 1), ch_sib)
+        val m2 = doc_node_add(d, KMark, r_b, iadd(r_b, 2), lnk, ch_sib, 0, FL_ERROR)
+        val dst = (
+            if igt(en, iadd(r_b, 2)) then
+                doc_node_add(d, KLinkDest, iadd(r_b, 2), en, lnk, m2, 0, FL_ERROR)
+            else
+                m2
+        )
+        val () = doc_node_close(d, lnk, en, l_st, en)
+        val () = last_sib := lnk
+    in
+        Some_vt(en)
+    end else
+        None_vt()
 end
 
 fun img_unclosed{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int
 ): Option_vt(inl_end(p, en)) = let
-  val () = emit_text(d, parent, last_sib, txt_st, p)
-  val lnk = doc_node_add(d, KImage, p, en, parent, last_sib, 0, FL_ERROR)
+    val () = emit_text(d, parent, last_sib, txt_st, p)
+    val lnk = doc_node_add(d, KImage, p, en, parent, last_sib, 0, FL_ERROR)
 in
-  if ige(lnk, 0) then let
-    val m1 = doc_node_add(d, KMark, p, iadd(p, 2), lnk, ~1, 0, FL_ERROR)
-    val raw = (if igt(en, iadd(p, 2)) then doc_node_add(d, KRaw, iadd(p, 2), en, lnk, m1, 0, FL_ERROR) else m1)
-    val () = doc_node_close(d, lnk, en, iadd(p, 2), en)
-    val () = last_sib := lnk
-  in
-    Some_vt(en)
-  end else None_vt()
+    if ige(lnk, 0) then let
+        val m1 = doc_node_add(d, KMark, p, iadd(p, 2), lnk, ~1, 0, FL_ERROR)
+        val raw = (
+            if igt(en, iadd(p, 2)) then
+                doc_node_add(d, KRaw, iadd(p, 2), en, lnk, m1, 0, FL_ERROR)
+            else
+                m1
+        )
+        val () = doc_node_close(d, lnk, en, iadd(p, 2), en)
+        val () = last_sib := lnk
+    in
+        Some_vt(en)
+    end else
+        None_vt()
 end
 
 (* No "](...)" after the label: an image may still be an unclosed "![" run. *)
 fun link_declined{t,p,l,en:nat | p < l; l <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int,
-  l_st: int(l), is_img: bool
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int,
+    l_st: int(l),
+    is_img: bool
 ): Option_vt(inl_end(p, en)) =
-  if is_img then (if en > l_st then img_unclosed(d, parent, last_sib, p, en, txt_st) else None_vt())
-  else None_vt()
+    if is_img then (
+        if en > l_st then
+            img_unclosed(d, parent, last_sib, p, en, txt_st)
+        else
+            None_vt()
+    ) else
+        None_vt()
 
 (* A closed link (or image) over p .. r_e + 1: the label [l_st, r_b), the two-byte
    mark at r_b ("](" or "]["), the destination up to r_e and its closing mark. *)
 fun link_closed{t,p,l,rb,re,en:nat | p < l; l <= rb; rb + 2 <= re; re < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), txt_st: int, depth: int,
-  is_img: bool, l_st: int(l), r_b: int(rb), r_e: int(re), en: int(en)
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    txt_st: int,
+    depth: int,
+    is_img: bool,
+    l_st: int(l),
+    r_b: int(rb),
+    r_e: int(re),
+    en: int(en)
 ): Option_vt(inl_end(p, en)) = let
-  val () = emit_text(d, parent, last_sib, txt_st, p)
-  val k = (if is_img then KImage else KLink)
-  val lnk = doc_node_add(d, k, p, r_e + 1, parent, last_sib, 0, 0)
+    val () = emit_text(d, parent, last_sib, txt_st, p)
+    val k = (if is_img then KImage else KLink)
+    val lnk = doc_node_add(d, k, p, r_e + 1, parent, last_sib, 0, 0)
 in
-  if lnk >= 0 then (
-    link_add_children(d, lnk, p, l_st, r_b, r_e, depth);
-    last_sib := lnk;
-    Some_vt(r_e + 1)
-  ) else None_vt()
+    if lnk >= 0 then (
+        link_add_children(d, lnk, p, l_st, r_b, r_e, depth);
+        last_sib := lnk;
+        Some_vt(r_e + 1)
+    ) else
+        None_vt()
 end
 
 (* "[text][http(s)://url]": Obsidian renders it as an external link, so it is read as
    "[text](url)". A label that is not an http(s) address with something after the
    scheme, or one holding a space, is declined and keeps its plain-text reading. *)
 fun link_url_ref{t,p,l,rb,en:nat | p < l; l <= rb; rb + 1 < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, depth: int,
-  l_st: int(l), r_b: int(rb)
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int,
+    depth: int,
+    l_st: int(l),
+    r_b: int(rb)
 ): Option_vt(inl_end(p, en)) =
-  case+ check_url_prefix(d, r_b + 2, en) of
-  | ~None_vt() => None_vt()
-  | ~Some_vt(pre) =>
-    case+ find_char_at(d, r_b + 2 + pre, en, CHAR_RBRACKET) of
+    case+ check_url_prefix(d, r_b + 2, en) of
     | ~None_vt() => None_vt()
-    | ~Some_vt(r_q) =>
-      if r_q > r_b + 2 + pre then (
-        if scan_url_end_at(d, r_b + 2 + pre, r_q) = r_q then
-          link_closed(d, parent, last_sib, p, txt_st, depth, false, l_st, r_b, r_q, en)
-        else None_vt()
-      ) else None_vt()
+    | ~Some_vt(pre) =>
+        case+ find_char_at(d, r_b + 2 + pre, en, CHAR_RBRACKET) of
+        | ~None_vt() => None_vt()
+        | ~Some_vt(r_q) =>
+            if r_q > r_b + 2 + pre then (
+                if scan_url_end_at(d, r_b + 2 + pre, r_q) = r_q then
+                    link_closed(d, parent, last_sib, p, txt_st, depth, false, l_st, r_b, r_q, en)
+                else
+                    None_vt()
+            ) else
+                None_vt()
 
 (* l_st is the label start: p + 1 for a link, p + 2 for an image. *)
 fun try_link_or_image{t,p,l,en:nat | p < l; l <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int, depth: int,
-  is_img: bool, l_st: int(l)
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int,
+    depth: int,
+    is_img: bool,
+    l_st: int(l)
 ): Option_vt(inl_end(p, en)) =
-  case+ find_char_at(d, l_st, en, 93) of
-  | ~Some_vt(r_b) =>
-    if r_b + 1 < en then (
-      if ieq(doc_byte_at(d, r_b + 1), CHAR_LPAREN) then (
-        case+ find_char_at(d, r_b + 2, en, 41) of
-        | ~Some_vt(r_p) => link_closed(d, parent, last_sib, p, txt_st, depth, is_img, l_st, r_b, r_p, en)
-        | ~None_vt() => link_unclosed(d, parent, last_sib, p, en, txt_st, l_st, r_b, depth, is_img)
-      ) else if not(is_img) andalso ieq(doc_byte_at(d, r_b + 1), CHAR_LBRACKET) then (
-        case+ link_url_ref(d, parent, last_sib, p, en, txt_st, depth, l_st, r_b) of
-        | ~Some_vt(q) => Some_vt(q)
-        | ~None_vt() => link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
-      ) else link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
-    ) else link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
-  | ~None_vt() => link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
+    case+ find_char_at(d, l_st, en, 93) of
+    | ~Some_vt(r_b) =>
+        if r_b + 1 < en then (
+            if ieq(doc_byte_at(d, r_b + 1), CHAR_LPAREN) then (
+                case+ find_char_at(d, r_b + 2, en, 41) of
+                | ~Some_vt(r_p) =>
+                    link_closed(d, parent, last_sib, p, txt_st, depth, is_img, l_st, r_b, r_p, en)
+                | ~None_vt() =>
+                    link_unclosed(d, parent, last_sib, p, en, txt_st, l_st, r_b, depth, is_img)
+            ) else if not(is_img) andalso ieq(doc_byte_at(d, r_b + 1), CHAR_LBRACKET) then (
+                case+ link_url_ref(d, parent, last_sib, p, en, txt_st, depth, l_st, r_b) of
+                | ~Some_vt(q) => Some_vt(q)
+                | ~None_vt() => link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
+            ) else
+                link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
+        ) else
+            link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
+    | ~None_vt() => link_declined(d, parent, last_sib, p, en, txt_st, l_st, is_img)
 
 fun mathb_unclosed{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int
 ): Option_vt(inl_end(p, en)) = let
-  val () = emit_text(d, parent, last_sib, txt_st, p)
-  val m_node = doc_node_add(d, KMathb, p, en, parent, last_sib, 0, FL_ERROR)
+    val () = emit_text(d, parent, last_sib, txt_st, p)
+    val m_node = doc_node_add(d, KMathb, p, en, parent, last_sib, 0, FL_ERROR)
 in
-  if ige(m_node, 0) then let
-    val m1 = doc_node_add(d, KMark, p, iadd(p, 2), m_node, ~1, 0, FL_ERROR)
-    val raw = (if igt(en, iadd(p, 2)) then doc_node_add(d, KRaw, iadd(p, 2), en, m_node, m1, 0, FL_ERROR) else m1)
-    val () = doc_node_close(d, m_node, en, iadd(p, 2), en)
-    val () = last_sib := m_node
-  in
-    Some_vt(en)
-  end else None_vt()
+    if ige(m_node, 0) then let
+        val m1 = doc_node_add(d, KMark, p, iadd(p, 2), m_node, ~1, 0, FL_ERROR)
+        val raw = (
+            if igt(en, iadd(p, 2)) then
+                doc_node_add(d, KRaw, iadd(p, 2), en, m_node, m1, 0, FL_ERROR)
+            else
+                m1
+        )
+        val () = doc_node_close(d, m_node, en, iadd(p, 2), en)
+        val () = last_sib := m_node
+    in
+        Some_vt(en)
+    end else
+        None_vt()
 end
 
-fun mathb_attach{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), m_node: int, p: int, c_pos: int, m_end: int): void = let
-  val m1 = doc_node_add(d, KMark, p, iadd(p, 2), m_node, ~1, 0, 0)
-  val raw = (if igt(c_pos, iadd(p, 2)) then doc_node_add(d, KRaw, iadd(p, 2), c_pos, m_node, m1, 0, 0) else m1)
-  val _ = doc_node_add(d, KMark, c_pos, m_end, m_node, raw, 0, 0)
-  val () = doc_node_close(d, m_node, m_end, iadd(p, 2), c_pos)
+fun mathb_attach{tD1:nat}(
+    d: &DocText(tD1) >> DocText(tD1),
+    m_node: int,
+    p: int,
+    c_pos: int,
+    m_end: int
+): void = let
+    val m1 = doc_node_add(d, KMark, p, iadd(p, 2), m_node, ~1, 0, 0)
+    val raw = (
+        if igt(c_pos, iadd(p, 2)) then
+            doc_node_add(d, KRaw, iadd(p, 2), c_pos, m_node, m1, 0, 0)
+        else
+            m1
+    )
+    val _ = doc_node_add(d, KMark, c_pos, m_end, m_node, raw, 0, 0)
+    val () = doc_node_close(d, m_node, m_end, iadd(p, 2), c_pos)
 in
 end
 
 fun try_mathb{t,p,en:nat | p + 2 <= en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int
 ): Option_vt(inl_end(p, en)) =
-  case+ find_pair_at(d, p + 2, en, 36, 36) of
-  | ~Some_vt(c_pos) => let
-      val () = emit_text(d, parent, last_sib, txt_st, p)
-      val m_end = c_pos + 2
-      val m_node = doc_node_add(d, KMathb, p, m_end, parent, last_sib, 0, 0)
-      val () = if ige(m_node, 0) then (mathb_attach(d, m_node, p, c_pos, m_end); last_sib := m_node) else ()
-    in
-      if ige(m_node, 0) then Some_vt(m_end) else None_vt()
-    end
-  | ~None_vt() => if en > p + 2 then mathb_unclosed(d, parent, last_sib, p, en, txt_st) else None_vt()
+    case+ find_pair_at(d, p + 2, en, 36, 36) of
+    | ~Some_vt(c_pos) => let
+            val () = emit_text(d, parent, last_sib, txt_st, p)
+            val m_end = c_pos + 2
+            val m_node = doc_node_add(d, KMathb, p, m_end, parent, last_sib, 0, 0)
+            val () =
+                if ige(m_node, 0) then (
+                    mathb_attach(d, m_node, p, c_pos, m_end);
+                    last_sib := m_node
+                ) else
+                    ()
+        in
+            if ige(m_node, 0) then
+                Some_vt(m_end)
+            else
+                None_vt()
+        end
+    | ~None_vt() =>
+        if en > p + 2 then
+            mathb_unclosed(d, parent, last_sib, p, en, txt_st)
+        else
+            None_vt()
 
-fun math_attach{tD1:nat}(d: &DocText(tD1) >> DocText(tD1), m_node: int, p: int, c_pos: int, m_end: int): void = let
-  val m1 = doc_node_add(d, KMark, p, iadd(p, 1), m_node, ~1, 0, 0)
-  val raw = (if igt(c_pos, iadd(p, 1)) then doc_node_add(d, KRaw, iadd(p, 1), c_pos, m_node, m1, 0, 0) else m1)
-  val _ = doc_node_add(d, KMark, c_pos, m_end, m_node, raw, 0, 0)
-  val () = doc_node_close(d, m_node, m_end, iadd(p, 1), c_pos)
+fun math_attach{tD1:nat}(
+    d: &DocText(tD1) >> DocText(tD1),
+    m_node: int,
+    p: int,
+    c_pos: int,
+    m_end: int
+): void = let
+    val m1 = doc_node_add(d, KMark, p, iadd(p, 1), m_node, ~1, 0, 0)
+    val raw = (
+        if igt(c_pos, iadd(p, 1)) then
+            doc_node_add(d, KRaw, iadd(p, 1), c_pos, m_node, m1, 0, 0)
+        else
+            m1
+    )
+    val _ = doc_node_add(d, KMark, c_pos, m_end, m_node, raw, 0, 0)
+    val () = doc_node_close(d, m_node, m_end, iadd(p, 1), c_pos)
 in
 end
 
 fun try_math_single{t,p,en:nat | p < en; en <= t}(
-  d: &DocText(t) >> DocText(t), parent: int, last_sib: &NodeRef >> _, p: int(p), en: int(en), txt_st: int
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    last_sib: &NodeRef >> _,
+    p: int(p),
+    en: int(en),
+    txt_st: int
 ): Option_vt(inl_end(p, en)) =
-  case+ find_char_at(d, p + 1, en, 36) of
-  | ~Some_vt(c_pos) => let
-      val () = emit_text(d, parent, last_sib, txt_st, p)
-      val m_end = c_pos + 1
-      val m_node = doc_node_add(d, KMath, p, m_end, parent, last_sib, 0, 0)
-      val () = if ige(m_node, 0) then (math_attach(d, m_node, p, c_pos, m_end); last_sib := m_node) else ()
-    in
-      if ige(m_node, 0) then Some_vt(m_end) else None_vt()
-    end
-  | ~None_vt() => None_vt()
+    case+ find_char_at(d, p + 1, en, 36) of
+    | ~Some_vt(c_pos) => let
+            val () = emit_text(d, parent, last_sib, txt_st, p)
+            val m_end = c_pos + 1
+            val m_node = doc_node_add(d, KMath, p, m_end, parent, last_sib, 0, 0)
+            val () =
+                if ige(m_node, 0) then (
+                    math_attach(d, m_node, p, c_pos, m_end);
+                    last_sib := m_node
+                ) else
+                    ()
+        in
+            if ige(m_node, 0) then
+                Some_vt(m_end)
+            else
+                None_vt()
+        end
+    | ~None_vt() => None_vt()

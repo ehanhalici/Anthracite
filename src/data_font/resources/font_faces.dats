@@ -2,11 +2,11 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+
 (* Initial allocation policy; capacities are measured in bytes. *)
 (* Accepted size window of a font file, in bytes. *)
 macdef FACE_FILE_MIN_BYTES = 12
 macdef FACE_FILE_MAX_BYTES = 128000000
-
 
 staload "mem.sats"
 staload "airlock.sats"
@@ -20,8 +20,6 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
 
-
-
 (* Validated primary and fallback face loading. *)
 staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_cache.sats"
@@ -29,99 +27,158 @@ staload "data_font/private/font_metrics.sats"
 
 (* The vertical metrics of the primary face; its counts and tables are read from its info. *)
 fun install_face_metrics(f: !Font, info: SfntInfo): void = let
-  val () = font_set_ascender(f,info.ascender)
-  val () = font_set_descender(f,info.descender)
-in font_set_line_gap(f,info.line_gap) end
+    val () = font_set_ascender(f, info.ascender)
+    val () = font_set_descender(f, info.descender)
+in
+    font_set_line_gap(f, info.line_gap)
+end
 
 (* A face is either an embedded reference or the bytes of a file the shell read. *)
 macdef FACE_READ_LIMIT_BYTES = 2147483647
+
 implement font_face_need(path, primary) =
-  if embedded_font_is_ref(path) then None_vt()
-  else Some_vt(NeedFile(need_path(path), (if primary then FACE_FILE_MAX_BYTES else FACE_READ_LIMIT_BYTES)))
+    if embedded_font_is_ref(path) then
+        None_vt()
+    else
+        Some_vt(NeedFile(
+            need_path(path),
+            (
+                if primary then
+                    FACE_FILE_MAX_BYTES
+                else
+                    FACE_READ_LIMIT_BYTES
+            )
+        ))
 
 fun file_face(file: Option_vt(Answer(nk_file))): SfntLoaded =
-  case+ file of
-  | ~None_vt() => RejectedSfnt(SfntIo(~1))
-  | ~Some_vt(a) => (case+ answer_file(a) of
-    | ~FileBytes(b) => sfnt_open_read(TextFile(b))
-    | ~FileMissing() => sfnt_open_read(TextFileError(~1))
-    | ~FileRejected(e) => sfnt_open_read(TextFileError(case+ e of IngressTooLarge() => ~2 | IngressIoFailed() => 0
-        | IngressMissing() => ~1 | IngressBadUtf8() => 0 | IngressOutOfRange() => ~1 | IngressMalformed() => 0)))
+    case+ file of
+    | ~None_vt() => RejectedSfnt(SfntIo(~1))
+    | ~Some_vt(a) => (
+            case+ answer_file(a) of
+            | ~FileBytes(b) => sfnt_open_read(TextFile(b))
+            | ~FileMissing() => sfnt_open_read(TextFileError(~1))
+            | ~FileRejected(e) => sfnt_open_read(TextFileError(
+                    case+ e of
+                      IngressTooLarge() => ~2
+                    | IngressIoFailed() => 0
+                    | IngressMissing() => ~1
+                    | IngressBadUtf8() => 0
+                    | IngressOutOfRange() => ~1
+                    | IngressMalformed() => 0
+                ))
+        )
 
 fun open_face(path: string, file: Option_vt(Answer(nk_file))): SfntLoaded =
-  if embedded_font_is_ref(path) then let
-    val () = (case+ file of ~None_vt() => () | ~Some_vt(a) => answer_free(a))
-  in case+ embedded_font_read(path) of
-    | ~TextFileError(code) => RejectedSfnt(SfntIo(code))
-    | ~TextFile(image) => sfnt_open_buffer(image)
-  end else file_face(file)
+    if embedded_font_is_ref(path) then let
+        val () = (
+            case+ file of
+              ~None_vt() => ()
+            | ~Some_vt(a) => answer_free(a)
+        )
+    in
+        case+ embedded_font_read(path) of
+        | ~TextFileError(code) => RejectedSfnt(SfntIo(code))
+        | ~TextFile(image) => sfnt_open_buffer(image)
+    end else
+        file_face(file)
 
 (* A primary face file holds more than FACE_FILE_MIN_BYTES and at most FACE_FILE_MAX_BYTES
    (the read refuses a larger one). *)
 fun face_size_acceptable(path: string, file: !Option_vt(Answer(nk_file))): bool =
-  if embedded_font_is_ref(path) then true
-  else case+ file of
-    | None_vt() => false
-    | Some_vt(a) => (case+ a of
-      | AnswerFile(r) => (case+ r of
-        | FileBytes(b) => igt(buf_len(b), FACE_FILE_MIN_BYTES) andalso ile(buf_len(b), FACE_FILE_MAX_BYTES)
-        | FileMissing() => false | FileRejected(e) => false))
+    if embedded_font_is_ref(path) then
+        true
+    else
+        case+ file of
+        | None_vt() => false
+        | Some_vt(a) => (
+                case+ a of
+                | AnswerFile(r) => (
+                        case+ r of
+                        | FileBytes(b) =>
+                            igt(buf_len(b), FACE_FILE_MIN_BYTES)
+                                andalso ile(buf_len(b), FACE_FILE_MAX_BYTES)
+                        | FileMissing() => false
+                        | FileRejected(e) => false
+                    )
+            )
 
-implement font_use_fallback_face(f,path,file) = case+ open_face(path,file) of
-  | ~RejectedSfnt(error) => false
-  | ~LoadedSfnt(face) => let
-      val+ ~SfntFace(b,info) = face
-      val () = install_fallback(f,b,info)
-      val () = font_note_fallback_path(f,path)
-      val () = clear_atlas(f)
-      val () = clear_cache(f)
-      val () = drop_tex(f)
-    in true end
+implement font_use_fallback_face(f, path, file) =
+    case+ open_face(path, file) of
+    | ~RejectedSfnt(error) => false
+    | ~LoadedSfnt(face) => let
+            val+ ~SfntFace(b, info) = face
+            val () = install_fallback(f, b, info)
+            val () = font_note_fallback_path(f, path)
+            val () = clear_atlas(f)
+            val () = clear_cache(f)
+            val () = drop_tex(f)
+        in
+            true
+        end
 
-implement font_use_symbol_face(f,path,file) = case+ open_face(path,file) of
-  | ~RejectedSfnt(error) => false
-  | ~LoadedSfnt(face) => let
-      val+ ~SfntFace(b,info) = face
-      val () = install_symbol(f,b,info)
-      val () = clear_atlas(f)
-      val () = clear_cache(f)
-      val () = drop_tex(f)
-    in true end
+implement font_use_symbol_face(f, path, file) =
+    case+ open_face(path, file) of
+    | ~RejectedSfnt(error) => false
+    | ~LoadedSfnt(face) => let
+            val+ ~SfntFace(b, info) = face
+            val () = install_symbol(f, b, info)
+            val () = clear_atlas(f)
+            val () = clear_cache(f)
+            val () = drop_tex(f)
+        in
+            true
+        end
 
-implement font_use_emoji_face(f,path,file) = case+ open_face(path,file) of
-  | ~RejectedSfnt(error) => false
-  | ~LoadedSfnt(face) => let
-      val+ ~SfntFace(b,info) = face
-      val () = install_emoji(f,b,info)
-      val () = clear_atlas(f)
-      val () = clear_cache(f)
-      val () = drop_tex(f)
-    in true end
+implement font_use_emoji_face(f, path, file) =
+    case+ open_face(path, file) of
+    | ~RejectedSfnt(error) => false
+    | ~LoadedSfnt(face) => let
+            val+ ~SfntFace(b, info) = face
+            val () = install_emoji(f, b, info)
+            val () = clear_atlas(f)
+            val () = clear_cache(f)
+            val () = drop_tex(f)
+        in
+            true
+        end
 
 (* The fallback face for a primary face that has none comes from fontconfig, which the
    shell asks (core_runtime/text_engine_startup: workspace_system_fallback). *)
 implement font_has_fallback(f) = font_has_fb(f)
 
 fun fit_px_after_load(f: !Font): void = let
-  val cur_px = font_get_px(f)
-  val px_val = if cur_px >= 8 then cur_px else 18
-  val () = font_set_px_val(f, 0)
+    val cur_px = font_get_px(f)
+    val px_val = if cur_px >= 8 then cur_px else 18
+    val () = font_set_px_val(f, 0)
 in
-  font_set_px(f, px_val)
+    font_set_px(f, px_val)
 end
 
 fun commit_font(f: !Font, face: SfntFace): void = let
-  val+ ~SfntFace(b,info) = face
-  val () = put_file(f,b)
-  val () = install_face_metrics(f,info)
-  val () = install_face_tables(f,info)
-  val () = store_ttf_metrics(f)
-in fit_px_after_load(f) end
+    val+ ~SfntFace(b, info) = face
+    val () = put_file(f, b)
+    val () = install_face_metrics(f, info)
+    val () = install_face_tables(f, info)
+    val () = store_ttf_metrics(f)
+in
+    fit_px_after_load(f)
+end
 
 implement font_use_face(f, path, file) =
-  if not(face_size_acceptable(path, file)) then let
-    val () = (case+ file of ~None_vt() => () | ~Some_vt(a) => answer_free(a))
-  in false end
-  else case+ open_face(path, file) of
-    | ~RejectedSfnt(error) => false
-    | ~LoadedSfnt(face) => let val () = font_note_primary_path(f,path) val () = commit_font(f,face) in true end
+    if not(face_size_acceptable(path, file)) then let
+        val () = (
+            case+ file of
+              ~None_vt() => ()
+            | ~Some_vt(a) => answer_free(a)
+        )
+    in
+        false
+    end else
+        case+ open_face(path, file) of
+        | ~RejectedSfnt(error) => false
+        | ~LoadedSfnt(face) => let
+                val () = font_note_primary_path(f, path)
+                val () = commit_font(f, face)
+            in
+                true
+            end

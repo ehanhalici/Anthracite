@@ -12,24 +12,71 @@ staload "data_font/opentype/position/gpos_value_cache_types.sats"
 staload "data_font/opentype/position/gpos_value_cache.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_sets.sats"
+
 implement gpos_pair_sets_make(count) = let
-  val zero: GposPairSet= @{span= @{offset=0,length=0},count=0,start=0,floor=0}
-  val rows=arrayptr_make_elt<GposPairSet>(g1int2uint_int_size(count),zero)
-in GposPairSets(rows,count,0) end
-implement gpos_pair_sets_count(sets) = let val+ GposPairSets(rows,count,filled)=sets in count end
-implement gpos_pair_sets_filled(sets) = let val+ GposPairSets(rows,count,filled)=sets in filled end
-implement gpos_pair_sets_append(sets,v) = let val+ ~GposPairSets(rows,count,filled)=sets
-  val ()=arrayptr_set_at<GposPairSet>(rows,g1int2uint_int_size(filled),v)
-in GposPairSets(rows,count,filled+1) end
-implement gpos_pair_sets_get(sets,index) = let val+ GposPairSets(rows,count,filled)=sets in
-  arrayptr_get_at<GposPairSet>(rows,g1int2uint_int_size(index)) end
-implement gpos_pair_sets_dispose(sets) = let val+ ~GposPairSets(rows,count,filled)=sets in arrayptr_free(rows) end
+    val zero: GposPairSet = @{span = @{offset = 0, length = 0}, count = 0, start = 0, floor = 0}
+    val rows = arrayptr_make_elt<GposPairSet>(g1int2uint_int_size(count), zero)
+in
+    GposPairSets(rows, count, 0)
+end
+
+implement gpos_pair_sets_count(sets) = let
+    val+ GposPairSets(rows, count, filled) = sets
+in
+    count
+end
+
+implement gpos_pair_sets_filled(sets) = let
+    val+ GposPairSets(rows, count, filled) = sets
+in
+    filled
+end
+
+implement gpos_pair_sets_append(sets, v) = let
+    val+ ~GposPairSets(rows, count, filled) = sets
+    val () = arrayptr_set_at<GposPairSet>(rows, g1int2uint_int_size(filled), v)
+in
+    GposPairSets(rows, count, filled + 1)
+end
+
+implement gpos_pair_sets_get(sets, index) = let
+    val+ GposPairSets(rows, count, filled) = sets
+in
+    arrayptr_get_at<GposPairSet>(rows, g1int2uint_int_size(index))
+end
+
+implement gpos_pair_sets_dispose(sets) = let
+    val+ ~GposPairSets(rows, count, filled) = sets
+in
+    arrayptr_free(rows)
+end
+
 implement gpos_pair_table_make{n,m}(count) = let
-  val zero: GposPairSetOf(m)= @{span= @{offset=0,length=0},count=0,start=0,floor=0}
-  val rows=arrayptr_make_elt<GposPairSetOf(m)>(g1int2uint_int_size(count),zero)
-in GposPairTable(rows,count) end
-implement gpos_pair_table_put{n,m,i}(table,index,value) = let val+ GposPairTable(rows,count)=table in
-  arrayptr_set_at<GposPairSetOf(m)>(rows,g1int2uint_int_size(index),value) end
-implement gpos_pair_table_get{n,m,i}(table,index) = let val+ GposPairTable(rows,count)=table in
-  arrayptr_get_at<GposPairSetOf(m)>(rows,g1int2uint_int_size(index)) end
-implement gpos_pair_table_dispose(table) = let val+ ~GposPairTable(rows,count)=table in arrayptr_free(rows) end
+    val zero: GposPairSetOf(m) = @{
+        span = @{offset = 0, length = 0},
+        count = 0,
+        start = 0,
+        floor = 0
+    }
+    val rows = arrayptr_make_elt<GposPairSetOf(m)>(g1int2uint_int_size(count), zero)
+in
+    GposPairTable(rows, count)
+end
+
+implement gpos_pair_table_put{n,m,i}(table, index, value) = let
+    val+ GposPairTable(rows, count) = table
+in
+    arrayptr_set_at<GposPairSetOf(m)>(rows, g1int2uint_int_size(index), value)
+end
+
+implement gpos_pair_table_get{n,m,i}(table, index) = let
+    val+ GposPairTable(rows, count) = table
+in
+    arrayptr_get_at<GposPairSetOf(m)>(rows, g1int2uint_int_size(index))
+end
+
+implement gpos_pair_table_dispose(table) = let
+    val+ ~GposPairTable(rows, count) = table
+in
+    arrayptr_free(rows)
+end

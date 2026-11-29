@@ -8,22 +8,84 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
-fun bindable(core: GlyphCore): bool = case+ core.association of
-  | Unassociated() => true | LigatureMark() => true | LigatureOwner() => false | LigatureForward() => false
-fun bind {n:nat}(s: !GlyphStorage(n),node: GlyphNode(n),owner: GlyphNode(n),component: int): bool = let
-  val core=glyph_storage_core(s,node) and target=glyph_storage_core(s,owner)
-in if not(bindable(core)) then false else case+ target.association of
-  | Unassociated() => false | LigatureMark() => false | LigatureForward() => false
-  | LigatureOwner() => if ilt(component,0) orelse ige(component,target.components) then false else let
-    val updated: GlyphCore= @{glyph=core.glyph,scalar=core.scalar,sourceStart=core.sourceStart,sourceEnd=core.sourceEnd,
-      cluster=core.cluster,mask=core.mask,association=LigatureMark(),ligature=owner,component=component,components=1,multiplied=core.multiplied,unicodeKind=core.unicodeKind,ignorable=core.ignorable}
-    val ()=glyph_storage_set_core(s,node,updated)
-  in true end end
-implement glyph_run_bind_mark(run,node,owner,component) = let val+ @GlyphRun(phase,meta,s)=run in
-  if ieq(node,owner) then let prval ()=fold@(run) in GlyphRunEdited(run,GlyphNode(),~1) end else
-  case+ glyph_run_live(s,meta,node) of
-  | @{found=false,at=_} => let prval ()=fold@(run) in GlyphRunEdited(run,GlyphNode(),~1) end
-  | @{found=true,at=a} => case+ glyph_run_live(s,meta,owner) of
-    | @{found=false,at=_} => let prval ()=fold@(run) in GlyphRunEdited(run,GlyphNode(),~1) end
-    | @{found=true,at=b} => if bind(s,a,b,component) then let prval ()=fold@(run) in GlyphRunEdited(run,GlyphUpdated(),a) end
-      else let prval ()=fold@(run) in GlyphRunEdited(run,GlyphAssociationError(),~1) end end
+
+fun bindable(core: GlyphCore): bool =
+    case+ core.association of
+    | Unassociated() => true
+    | LigatureMark() => true
+    | LigatureOwner() => false
+    | LigatureForward() => false
+
+fun bind{n:nat}(
+    s: !GlyphStorage(n),
+    node: GlyphNode(n),
+    owner: GlyphNode(n),
+    component: int
+): bool = let
+    val core = glyph_storage_core(s, node)
+    and target = glyph_storage_core(s, owner)
+in
+    if not(bindable(core)) then
+        false
+    else
+        case+ target.association of
+        | Unassociated() => false
+        | LigatureMark() => false
+        | LigatureForward() => false
+        | LigatureOwner() =>
+            if ilt(component, 0) orelse ige(component, target.components) then
+                false
+            else let
+                val updated: GlyphCore = @{
+                    glyph = core.glyph,
+                    scalar = core.scalar,
+                    sourceStart = core.sourceStart,
+                    sourceEnd = core.sourceEnd,
+                    cluster = core.cluster,
+                    mask = core.mask,
+                    association = LigatureMark(),
+                    ligature = owner,
+                    component = component,
+                    components = 1,
+                    multiplied = core.multiplied,
+                    unicodeKind = core.unicodeKind,
+                    ignorable = core.ignorable
+                }
+                val () = glyph_storage_set_core(s, node, updated)
+            in
+                true
+            end
+end
+
+implement glyph_run_bind_mark(run, node, owner, component) = let
+    val+ @GlyphRun(phase, meta, s) = run
+in
+    if ieq(node, owner) then let
+        prval () = fold@(run)
+    in
+        GlyphRunEdited(run, GlyphNode(), ~1)
+    end else
+        case+ glyph_run_live(s, meta, node) of
+        | @{found = false, at = _} => let
+                prval () = fold@(run)
+            in
+                GlyphRunEdited(run, GlyphNode(), ~1)
+            end
+        | @{found = true, at = a} =>
+            case+ glyph_run_live(s, meta, owner) of
+            | @{found = false, at = _} => let
+                    prval () = fold@(run)
+                in
+                    GlyphRunEdited(run, GlyphNode(), ~1)
+                end
+            | @{found = true, at = b} =>
+                if bind(s, a, b, component) then let
+                    prval () = fold@(run)
+                in
+                    GlyphRunEdited(run, GlyphUpdated(), a)
+                end else let
+                    prval () = fold@(run)
+                in
+                    GlyphRunEdited(run, GlyphAssociationError(), ~1)
+                end
+end

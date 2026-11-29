@@ -7,5 +7,11 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_single.sats"
-fun illegal{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposSingle,m: !GlyphMetadataOf(gm),p: GlyphPositioned(1),f: OtLookupFlags): GlyphPositionResult =
-  glyph_position_single(b,t,m,p,f,0,@{kind=GlyphAll(),mask=0u})
+
+fun illegal{nb:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    t: !GposSingle,
+    m: !GlyphMetadataOf(gm),
+    p: GlyphPositioned(1),
+    f: OtLookupFlags
+): GlyphPositionResult = glyph_position_single(b, t, m, p, f, 0, @{kind = GlyphAll(), mask = 0u})

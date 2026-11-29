@@ -15,6 +15,8 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_work.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
-implement gpos_mark_matrix_header{n,o,l}(b,s,glyphs) = case+ gpos_mark_header(b,s,glyphs) of
-  | ~MarkHeaderRejected(e) => MarkMatrixHeaderRejected(e)
-  | ~MarkHeaderAccepted(info) => gpos_mark_matrix_validate(info)
+
+implement gpos_mark_matrix_header{n,o,l}(b, s, glyphs) =
+    case+ gpos_mark_header(b, s, glyphs) of
+    | ~MarkHeaderRejected(e) => MarkMatrixHeaderRejected(e)
+    | ~MarkHeaderAccepted(info) => gpos_mark_matrix_validate(info)

@@ -19,24 +19,67 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
+
 (* Vacant is the transient placeholder of an array_exch loan and carries no payload: it is never a base candidate. *)
-fun accepted{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),p: !OtPositionPayload,m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),core: &GlyphCore,previous: GlyphLink(n)): bool = case+ p of
-  | PositionPayloadVacant() => false
-  | PositionPayloadBase(t) => glyph_position_mark_base_accept(m,s,core,previous) orelse gpos_mark_matrix_target_n(b,t,core.glyph)
-  | PositionPayloadLigature(t) => not(core.multiplied) orelse ieq(core.component,0) orelse igt(gpos_mark_ligature_components_n(b,t,core.glyph),0)
-  | PositionPayloadSingle(t) => false | PositionPayloadPair(t) => false | PositionPayloadCursive(t) => false | PositionPayloadMark(t) => false
-fun walk{nb:nat}{n,k,i:nat | i <= k}{gm:nat | gm <= nb} .<k-i>. (index: int(i),b: !BufN(nb),t: !OtPositionTables(k,k),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
-  node: GlyphNode(n),core: &GlyphCore,previous: GlyphLink(n),bases: !GlyphPositionBases(k)): void = let val+ OtPositionTables(pf,gc | rows,count,filled)=t in
-  if index = count then () else let
-    var loan: OtPositionPayload=PositionPayloadVacant()
-    val ()=array_exch_at<OtPositionPayload>(!rows,i2sz(index),loan)
-    val keep=accepted(b,loan,m,s,core,previous)
-    val ()=array_exch_at<OtPositionPayload>(!rows,i2sz(index),loan)
-    val ()=ot_position_payload_dispose(loan)
-    val ()=if keep then glyph_position_bases_set(bases,index,node) else ()
-  in walk(index+1,b,t,m,s,node,core,previous,bases) end end
-implement glyph_position_lookup_refresh(b,t,m,s,node,selection,bases) = let
-  var core: GlyphCore=glyph_storage_core(s,node)
-    val links=glyph_storage_links(s,node)
-in if glyph_position_is_mark(m,core) orelse not(glyph_pass_selected(selection,core.mask)) then ()
-  else walk(0,b,t,m,s,node,core,links.previous,bases) end
+fun accepted{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    p: !OtPositionPayload,
+    m: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    core: &GlyphCore,
+    previous: GlyphLink(n)
+): bool =
+    case+ p of
+    | PositionPayloadVacant() => false
+    | PositionPayloadBase(t) =>
+        glyph_position_mark_base_accept(m, s, core, previous)
+            orelse gpos_mark_matrix_target_n(b, t, core.glyph)
+    | PositionPayloadLigature(t) =>
+        not(core.multiplied)
+            orelse ieq(core.component, 0)
+            orelse igt(gpos_mark_ligature_components_n(b, t, core.glyph), 0)
+    | PositionPayloadSingle(t) => false
+    | PositionPayloadPair(t) => false
+    | PositionPayloadCursive(t) => false
+    | PositionPayloadMark(t) => false
+
+fun walk{nb:nat}{n,k,i:nat | i <= k}{gm:nat | gm <= nb} .<k-i>. (
+    index: int(i),
+    b: !BufN(nb),
+    t: !OtPositionTables(k, k),
+    m: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    node: GlyphNode(n),
+    core: &GlyphCore,
+    previous: GlyphLink(n),
+    bases: !GlyphPositionBases(k)
+): void = let
+    val+ OtPositionTables(pf, gc | rows, count, filled) = t
+in
+    if index = count then
+        ()
+    else let
+        var loan: OtPositionPayload = PositionPayloadVacant()
+        val () = array_exch_at<OtPositionPayload>(!rows, i2sz(index), loan)
+        val keep = accepted(b, loan, m, s, core, previous)
+        val () = array_exch_at<OtPositionPayload>(!rows, i2sz(index), loan)
+        val () = ot_position_payload_dispose(loan)
+        val () =
+            if keep then
+                glyph_position_bases_set(bases, index, node)
+            else
+                ()
+    in
+        walk(index + 1, b, t, m, s, node, core, previous, bases)
+    end
+end
+
+implement glyph_position_lookup_refresh(b, t, m, s, node, selection, bases) = let
+    var core: GlyphCore = glyph_storage_core(s, node)
+    val links = glyph_storage_links(s, node)
+in
+    if glyph_position_is_mark(m, core) orelse not(glyph_pass_selected(selection, core.mask)) then
+        ()
+    else
+        walk(0, b, t, m, s, node, core, links.previous, bases)
+end

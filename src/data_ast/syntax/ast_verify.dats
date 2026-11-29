@@ -12,191 +12,260 @@ staload "data_ast/syntax/ast_verify.sats"
    node link read from a field is parsed with node_ix before it is followed, a
    link outside the table is a violation of the invariant (false). *)
 fun v_i1{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
-  if i >= n then true
-  else let
-    val st = doc_node_start_at(d, i)
-    val prev_ok = if i > 0 then st >= doc_node_start_at(d, i - 1) else true
-    val p = doc_node_parent_at(d, i)
-    val p_ok = if p >= 0 then p < i else true
-  in
-    if prev_ok andalso p_ok then v_i1(d, n, i + 1)
-    else false
-  end
+    if i >= n then
+        true
+    else let
+        val st = doc_node_start_at(d, i)
+        val prev_ok =
+            if i > 0 then
+                st >= doc_node_start_at(d, i - 1)
+            else
+                true
+        val p = doc_node_parent_at(d, i)
+        val p_ok = if p >= 0 then p < i else true
+    in
+        if prev_ok andalso p_ok then
+            v_i1(d, n, i + 1)
+        else
+            false
+    end
 
 fun verify_i1{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i1(d, n, 0)
 
 fun v_i2_node{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), n: int(n), i: int(i)): bool = let
-  val p = doc_node_parent_at(d, i)
-  val sub = doc_node_subend_at(d, i)
-  val fc = doc_node_first_child_at(d, i)
-  val sib = doc_node_next_sib_at(d, i)
-  val p_ok = p < i andalso p >= ~1
-  val sub_ok = sub > i andalso sub <= n
-  val fc_ok = if sub = i + 1 then fc = ~1 else fc = i + 1
-  val sib_ok =
-    if sib >= 0 then (
-      case+ node_ix(n, sib) of
-      | @{found=false, at=_} => false
-      | @{found=true, at=s} => sib = sub andalso doc_node_parent_at(d, s) = p
-    ) else true
+    val p = doc_node_parent_at(d, i)
+    val sub = doc_node_subend_at(d, i)
+    val fc = doc_node_first_child_at(d, i)
+    val sib = doc_node_next_sib_at(d, i)
+    val p_ok = p < i andalso p >= ~1
+    val sub_ok = sub > i andalso sub <= n
+    val fc_ok = if sub = i + 1 then fc = ~1 else fc = i + 1
+    val sib_ok =
+        if sib >= 0 then (
+            case+ node_ix(n, sib) of
+            | @{found = false, at = _} => false
+            | @{found = true, at = s} => sib = sub andalso doc_node_parent_at(d, s) = p
+        ) else
+            true
 in
-  p_ok andalso sub_ok andalso fc_ok andalso sib_ok
+    p_ok andalso sub_ok andalso fc_ok andalso sib_ok
 end
 
 fun v_i2{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
-  if i >= n then true
-  else if v_i2_node(d, n, i) then v_i2(d, n, i + 1)
-  else false
+    if i >= n then
+        true
+    else if v_i2_node(d, n, i) then
+        v_i2(d, n, i + 1)
+    else
+        false
 
 fun verify_i2{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i2(d, n, 0)
 
 (* A sibling chain visits distinct nodes, so it has at most n links; a longer
    chain is a cycle and violates the invariant. *)
-fun v_i3_child_left{n,t:nat} {k:nat} .<k>. (
-  left: int(k), d: !DocOf(n, t), n: int(n), c: int, st: int, en: int
+fun v_i3_child_left{n,t:nat}{k:nat} .<k>. (
+    left: int(k),
+    d: !DocOf(n, t),
+    n: int(n),
+    c: int,
+    st: int,
+    en: int
 ): bool =
-  case+ node_ix(n, c) of
-  | @{found=false, at=_} => true
-  | @{found=true, at=ci} =>
-      if left = 0 then false
-      else let
-        val c_st = doc_node_start_at(d, ci)
-        val c_en = doc_node_end_at(d, ci)
-        val in_bounds = c_st >= st andalso c_en <= en
-        val next_c = doc_node_next_sib_at(d, ci)
-        val ord_ok =
-          (case+ node_ix(n, next_c) of
-           | @{found=false, at=_} => true
-           | @{found=true, at=nx} => c_en <= doc_node_start_at(d, nx))
-      in
-        if in_bounds andalso ord_ok then v_i3_child_left(left - 1, d, n, next_c, st, en)
-        else false
-      end
+    case+ node_ix(n, c) of
+    | @{found = false, at = _} => true
+    | @{found = true, at = ci} =>
+        if left = 0 then
+            false
+        else let
+            val c_st = doc_node_start_at(d, ci)
+            val c_en = doc_node_end_at(d, ci)
+            val in_bounds = c_st >= st andalso c_en <= en
+            val next_c = doc_node_next_sib_at(d, ci)
+            val ord_ok = (
+                case+ node_ix(n, next_c) of
+                | @{found = false, at = _} => true
+                | @{found = true, at = nx} => c_en <= doc_node_start_at(d, nx)
+            )
+        in
+            if in_bounds andalso ord_ok then
+                v_i3_child_left(left - 1, d, n, next_c, st, en)
+            else
+                false
+        end
 
 fun v_i3{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
-  if i >= n then true
-  else let
-    val fc = doc_node_first_child_at(d, i)
-    val st = doc_node_start_at(d, i)
-    val en = doc_node_end_at(d, i)
-    val c_ok = if fc >= 0 then v_i3_child_left(n, d, n, fc, st, en) else true
-  in
-    if c_ok then v_i3(d, n, i + 1)
-    else false
-  end
+    if i >= n then
+        true
+    else let
+        val fc = doc_node_first_child_at(d, i)
+        val st = doc_node_start_at(d, i)
+        val en = doc_node_end_at(d, i)
+        val c_ok =
+            if fc >= 0 then
+                v_i3_child_left(n, d, n, fc, st, en)
+            else
+                true
+    in
+        if c_ok then v_i3(d, n, i + 1) else false
+    end
 
 fun verify_i3{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i3(d, n, 0)
 
 fun v_i4{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i), len: int): bool =
-  if i >= n then true
-  else let
-    val st = doc_node_start_at(d, i)
-    val en = doc_node_end_at(d, i)
-  in
-    if st >= 0 andalso st < en andalso en <= len then v_i4(d, n, i + 1, len)
-    else false
-  end
+    if i >= n then
+        true
+    else let
+        val st = doc_node_start_at(d, i)
+        val en = doc_node_end_at(d, i)
+    in
+        if st >= 0 andalso st < en andalso en <= len then
+            v_i4(d, n, i + 1, len)
+        else
+            false
+    end
 
 fun verify_i4{n,t:nat}(d: !DocOf(n, t), n: int(n), len: int): bool = v_i4(d, n, 0, len)
 
-fun is_gutter_byte(b: int): bool =
-  b = 32 orelse b = 9 orelse b = 10 orelse b = 13 orelse b = 62
+fun is_gutter_byte(b: int): bool = b = 32 orelse b = 9 orelse b = 10 orelse b = 13 orelse b = 62
 
 (* The bytes [p, e) with e <= t are all gutter bytes. *)
 fun v_gap_scan{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
-  d: !DocOf(n, t), p: int(p), e: int(e)
+    d: !DocOf(n, t),
+    p: int(p),
+    e: int(e)
 ): bool =
-  if p >= e then true
-  else if is_gutter_byte(doc_byte_at(d, p)) then v_gap_scan(d, p + 1, e)
-  else false
+    if p >= e then
+        true
+    else if is_gutter_byte(doc_byte_at(d, p)) then
+        v_gap_scan(d, p + 1, e)
+    else
+        false
 
 (* The gap [p0, e0): empty when e0 <= p0, a violation when it leaves the text. *)
 fun v_gap{n,t:nat}(d: !DocOf(n, t), p0: int, e0: int): bool = let
-  val t = doc_text_len(d)
-  val [p:int] p = airlock_int(p0)
-  val [e:int] e = airlock_int(e0)
+    val t = doc_text_len(d)
+    val [p:int] p = airlock_int(p0)
+    val [e:int] e = airlock_int(e0)
 in
-  if p < 0 then false
-  else if e <= p then true
-  else if e > t then false
-  else v_gap_scan(d, p, e)
+    if p < 0 then
+        false
+    else if e <= p then
+        true
+    else if e > t then
+        false
+    else
+        v_gap_scan(d, p, e)
 end
 
 fun v_i5{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
-  if i >= n then true
-  else let
-    val sib = doc_node_next_sib_at(d, i)
-    val gap_ok =
-      (case+ node_ix(n, sib) of
-       | @{found=false, at=_} => true
-       | @{found=true, at=s} => v_gap(d, doc_node_end_at(d, i), doc_node_start_at(d, s)))
-  in
-    if gap_ok then v_i5(d, n, i + 1)
-    else false
-  end
+    if i >= n then
+        true
+    else let
+        val sib = doc_node_next_sib_at(d, i)
+        val gap_ok = (
+            case+ node_ix(n, sib) of
+            | @{found = false, at = _} => true
+            | @{found = true, at = s} => v_gap(d, doc_node_end_at(d, i), doc_node_start_at(d, s))
+        )
+    in
+        if gap_ok then v_i5(d, n, i + 1) else false
+    end
 
 fun verify_i5{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i5(d, n, 0)
 
 fun v_i6{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
-  if i >= n then true
-  else let
-    val dp = doc_node_depth_at(d, i)
-    val p = doc_node_parent_at(d, i)
-    val dp_ok =
-      if p < 0 then dp = 0
-      else (
-        case+ node_ix(n, p) of
-        | @{found=false, at=_} => false
-        | @{found=true, at=pi} => dp = doc_node_depth_at(d, pi) + 1
-      )
-  in
-    if dp_ok then v_i6(d, n, i + 1)
-    else false
-  end
+    if i >= n then
+        true
+    else let
+        val dp = doc_node_depth_at(d, i)
+        val p = doc_node_parent_at(d, i)
+        val dp_ok =
+            if p < 0 then
+                dp = 0
+            else (
+                case+ node_ix(n, p) of
+                | @{found = false, at = _} => false
+                | @{found = true, at = pi} => dp = doc_node_depth_at(d, pi) + 1
+            )
+    in
+        if dp_ok then v_i6(d, n, i + 1) else false
+    end
 
 fun verify_i6{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i6(d, n, 0)
 
-fun v_i7{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i), max_dp: int): bool =
-  if i >= n then true
-  else if doc_node_depth_at(d, i) <= max_dp then v_i7(d, n, i + 1, max_dp)
-  else false
+fun v_i7{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    max_dp: int
+): bool =
+    if i >= n then
+        true
+    else if doc_node_depth_at(d, i) <= max_dp then
+        v_i7(d, n, i + 1, max_dp)
+    else
+        false
 
 fun verify_i7{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool =
-  if n > MAX_NODES then false
-  else v_i7(d, n, 0, MAX_BLOCK_DEPTH + MAX_INLINE_DEPTH + 2)
+    if n > MAX_NODES then
+        false
+    else
+        v_i7(d, n, 0, MAX_BLOCK_DEPTH + MAX_INLINE_DEPTH + 2)
 
 (* KH1..KH6 have kind codes 2..7 (doc.sats kind_code, total over NodeKind). *)
-fun h_level(k: NodeKind): int = let val code = kind_code(k) in
-  if code >= 2 andalso code <= 7 then code - 1 else 0 end
+fun h_level(k: NodeKind): int = let
+    val code = kind_code(k)
+in
+    if code >= 2 andalso code <= 7 then
+        code - 1
+    else
+        0
+end
 
 fun v_i8_check{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): bool = let
-  val k = doc_node_kind_at(d, i)
-  val aux = doc_node_aux_at(d, i)
+    val k = doc_node_kind_at(d, i)
+    val aux = doc_node_aux_at(d, i)
 in
-  if is_heading(k) then aux = h_level(k)
-  else if is_kind(k, KCode) then aux >= 0
-  else true
+    if is_heading(k) then
+        aux = h_level(k)
+    else if is_kind(k, KCode) then
+        aux >= 0
+    else
+        true
 end
 
 fun v_i8{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
-  if i >= n then true
-  else if v_i8_check(d, i) then v_i8(d, n, i + 1)
-  else false
+    if i >= n then
+        true
+    else if v_i8_check(d, i) then
+        v_i8(d, n, i + 1)
+    else
+        false
 
 fun verify_i8{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i8(d, n, 0)
 
 implement ast_verify(d) = let
-  val n = doc_node_count(d)
-  val len = doc_text_len(d)
+    val n = doc_node_count(d)
+    val len = doc_text_len(d)
 in
-  if n = 0 then 0
-  else if not(verify_i1(d, n)) then 1
-  else if not(verify_i2(d, n)) then 2
-  else if not(verify_i3(d, n)) then 3
-  else if not(verify_i4(d, n, len)) then 4
-  else if not(verify_i5(d, n)) then 5
-  else if not(verify_i6(d, n)) then 6
-  else if not(verify_i7(d, n)) then 7
-  else if not(verify_i8(d, n)) then 8
-  else 0
+    if n = 0 then
+        0
+    else if not(verify_i1(d, n)) then
+        1
+    else if not(verify_i2(d, n)) then
+        2
+    else if not(verify_i3(d, n)) then
+        3
+    else if not(verify_i4(d, n, len)) then
+        4
+    else if not(verify_i5(d, n)) then
+        5
+    else if not(verify_i6(d, n)) then
+        6
+    else if not(verify_i7(d, n)) then
+        7
+    else if not(verify_i8(d, n)) then
+        8
+    else
+        0
 end

@@ -2,5 +2,7 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
-fun wrong_coverage{n:nat}(b: !BufN(n),c: OtCoverageInfo): int = ot_classdef_value_n(b,c,0)
-fun wrong_variation(b: !Buf,d: !OtDeviceRead): int = ot_device_pixels(b,d,16)
+
+fun wrong_coverage{n:nat}(b: !BufN(n), c: OtCoverageInfo): int = ot_classdef_value_n(b, c, 0)
+
+fun wrong_variation(b: !Buf, d: !OtDeviceRead): int = ot_device_pixels(b, d, 16)

@@ -10,16 +10,22 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
-fun extended{nb:nat}(b: !BufN(nb),s: OtSpan,glyphs: int): GsubSingleBoundRead(nb) = case+ ot_extension_parse(b,s,OtSubstitution()) of
-  | ~ExtensionRejected(e) => SingleBoundRejected(e)
-  | ~ExtensionAccepted(v) => case+ v.action of
-    | SubSingle() => gsub_single_parse_bound(b,v.span,glyphs)
-    | SubMultiple() => SingleBoundRejected(ot_error(OtUnsupported(),s))
-    | SubAlternate() => SingleBoundRejected(ot_error(OtUnsupported(),s))
-    | SubLigature() => SingleBoundRejected(ot_error(OtUnsupported(),s))
-    | SubContext() => SingleBoundRejected(ot_error(OtUnsupported(),s))
-    | SubChained() => SingleBoundRejected(ot_error(OtUnsupported(),s))
-    | SubExtension() => SingleBoundRejected(ot_error(OtUnsupported(),s))
-    | SubReverse() => SingleBoundRejected(ot_error(OtUnsupported(),s))
-implement ot_single_payload(b,s,envelope,glyphs) = case+ envelope of
-  | SingleDirect() => gsub_single_parse_bound(b,s,glyphs) | SingleExtended() => extended(b,s,glyphs)
+
+fun extended{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): GsubSingleBoundRead(nb) =
+    case+ ot_extension_parse(b, s, OtSubstitution()) of
+    | ~ExtensionRejected(e) => SingleBoundRejected(e)
+    | ~ExtensionAccepted(v) =>
+        case+ v.action of
+        | SubSingle() => gsub_single_parse_bound(b, v.span, glyphs)
+        | SubMultiple() => SingleBoundRejected(ot_error(OtUnsupported(), s))
+        | SubAlternate() => SingleBoundRejected(ot_error(OtUnsupported(), s))
+        | SubLigature() => SingleBoundRejected(ot_error(OtUnsupported(), s))
+        | SubContext() => SingleBoundRejected(ot_error(OtUnsupported(), s))
+        | SubChained() => SingleBoundRejected(ot_error(OtUnsupported(), s))
+        | SubExtension() => SingleBoundRejected(ot_error(OtUnsupported(), s))
+        | SubReverse() => SingleBoundRejected(ot_error(OtUnsupported(), s))
+
+implement ot_single_payload(b, s, envelope, glyphs) =
+    case+ envelope of
+    | SingleDirect() => gsub_single_parse_bound(b, s, glyphs)
+    | SingleExtended() => extended(b, s, glyphs)

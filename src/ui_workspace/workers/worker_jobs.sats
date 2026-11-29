@@ -9,20 +9,31 @@ staload "ui_workspace/visual/visual_wrap_parallel.sats"
 staload "ui_workspace/workers/worker_context.sats"
 
 datavtype WorkerJob(int) =
-  | JobWrap(0) of WrapJob
-  | JobSearch(1) of SearchJob
-datavtype WorkerResult(int) =
-  | ResultWrap(0) of WrapResult
-  | ResultSearch(1) of SearchResult
+    | JobWrap(0) of WrapJob
+    | JobSearch(1) of SearchJob
 
-fun worker_job_submit{k:nat | k < 2}(worker: int, kind: int k, job: WorkerJob(k)): void = "mac#anth_k_submit_box"
-fun worker_result_take{k:nat | k < 2}(worker: int, kind: int k): WorkerResult(k) = "mac#anth_k_take_box"
+datavtype WorkerResult(int) =
+    | ResultWrap(0) of WrapResult
+    | ResultSearch(1) of SearchResult
+
+fun worker_job_submit{k:nat | k < 2}(
+    worker: int,
+    kind: int k,
+    job: WorkerJob(k)
+): void = "mac#anth_k_submit_box"
+fun worker_result_take{k:nat | k < 2}(
+    worker: int,
+    kind: int k
+): WorkerResult(k) = "mac#anth_k_take_box"
 
 (* Called by the pool on a worker thread (kernel.cats anth_k_run_job). *)
-fun worker_run{k:int}(context: !WorkerContext, job: WorkerJob(k)): WorkerResult(k) = "ext#anth_worker_run"
+fun worker_run{k:int}(
+    context: !WorkerContext,
+    job: WorkerJob(k)
+): WorkerResult(k) = "ext#anth_worker_run"
 
 (* Typed transfer of one job kind through the pool (worker_jobs.dats). *)
-fun wrap_job_submit(worker: int,job: WrapJob): void
+fun wrap_job_submit(worker: int, job: WrapJob): void
 fun wrap_result_take(worker: int): WrapResult
-fun search_job_submit(worker: int,job: SearchJob): void
+fun search_job_submit(worker: int, job: SearchJob): void
 fun search_result_take(worker: int): SearchResult

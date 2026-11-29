@@ -10,12 +10,29 @@ staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
-implement glyph_position_scale(p) = case+ p of
-  | PositionAccumulating(run,scale) => scale | PositionFrozen(run,scale,d) => scale
-implement glyph_position_meta(p) = case+ p of
-  | PositionAccumulating(run,scale) => glyph_run_meta(run) | PositionFrozen(run,scale,d) => glyph_run_meta(run)
-implement glyph_position_query(p,node) = case+ p of
-  | PositionAccumulating(run,scale) => glyph_run_query(run,node) | PositionFrozen(run,scale,d) => glyph_run_query(run,node)
-implement glyph_position_dispose(p) = case+ p of
-  | ~PositionAccumulating(run,scale) => glyph_run_dispose(run) | ~PositionFrozen(run,scale,d) => glyph_run_dispose(run)
-implement glyph_position_direction(p) = let val+ PositionFrozen(run,scale,d)=p in d end
+
+implement glyph_position_scale(p) =
+    case+ p of
+    | PositionAccumulating(run, scale) => scale
+    | PositionFrozen(run, scale, d) => scale
+
+implement glyph_position_meta(p) =
+    case+ p of
+    | PositionAccumulating(run, scale) => glyph_run_meta(run)
+    | PositionFrozen(run, scale, d) => glyph_run_meta(run)
+
+implement glyph_position_query(p, node) =
+    case+ p of
+    | PositionAccumulating(run, scale) => glyph_run_query(run, node)
+    | PositionFrozen(run, scale, d) => glyph_run_query(run, node)
+
+implement glyph_position_dispose(p) =
+    case+ p of
+    | ~PositionAccumulating(run, scale) => glyph_run_dispose(run)
+    | ~PositionFrozen(run, scale, d) => glyph_run_dispose(run)
+
+implement glyph_position_direction(p) = let
+    val+ PositionFrozen(run, scale, d) = p
+in
+    d
+end

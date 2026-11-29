@@ -5,62 +5,181 @@ staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
 staload "core_render/render.sats"
 staload "ui_workspace/common/ui_common.sats"
+
 (* Inclusive source-line range. *)
-typedef VisualLineRange = @{first=int,last=int}
+typedef VisualLineRange = @{
+    first = int,
+    last = int
+}
+
 (* Per-row font size and vertical metrics of one source line. *)
-typedef VisualRowStyle = @{px=int,height=int,ascent=int,top=int}
+typedef VisualRowStyle = @{
+    px = int,
+    height = int,
+    ascent = int,
+    top = int
+}
+
 (* Shaping inputs of one projected source line [a,b); shaped=false for lines
    that get one trivial row (empty or outside the view range). mapped=false: the line
    start or end lies outside the projection map; no row can be made for it (a,b are not meaningful). *)
-typedef VisualLineInput = @{line=int,a=int,b=int,target=int,style=VisualRowStyle,shaped=bool,mapped=bool}
+typedef VisualLineInput = @{
+    line = int,
+    a = int,
+    b = int,
+    target = int,
+    style = VisualRowStyle,
+    shaped = bool,
+    mapped = bool
+}
+
 (* Rows shaped away from the document (worker threads), indexed by source
    line: rows (VISUAL_ROW_WORDS each, absolute projected offsets), per line
    first row and row count (count ~1 = no result), paragraph analyses. *)
-datavtype VisualShaped = {n:nat} VisualShaped of (Buf,Buf,VisualParagraphs,int(n))
+datavtype VisualShaped =
+    {n:nat} VisualShaped of (Buf, Buf, VisualParagraphs, int(n))
+
 (* Lines shaped by one visual_wrap_lines call; first > last when count = 0. *)
-typedef VisualWrapped = @{count=[c:nat] int(c),first=int,last=int}
+typedef VisualWrapped = @{
+    count = [c:nat] int(c),
+    first = int,
+    last = int
+}
+
 (* How long a wrap may shape: without a limit, or until deadline on the clock the shell
    handed down (a frame's background budget; foundation/instant.sats). At least one line is
    shaped either way. *)
-datavtype WrapBudget = WrapUnbounded of () | WrapUntil of (Clock, lint)
+datavtype WrapBudget =
+      WrapUnbounded of ()
+    | WrapUntil of (Clock, lint)
+
 fun wrap_budget_free(b: WrapBudget): void
+
 (* Viewport in document coordinates: top = line_y(anchorLine) + offset (anchorLine < 0: top = offset). *)
-typedef VisualViewport = @{anchorLine=int,offset=int,height=int}
+typedef VisualViewport = @{
+    anchorLine = int,
+    offset = int,
+    height = int
+}
+
 (* Every line exact (embedded documents, callers without a viewport). *)
-fun visual_layout_prepare{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): void
+fun visual_layout_prepare{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode
+): void
 (* Rows for a query between an edit and the next frame (the stored rows are
    stale): rebuild them with the stored width and projection, shaping the lines
    around the caret. False only when the document was never laid out. *)
-fun visual_layout_refresh{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1)): bool
+fun visual_layout_refresh{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1)): bool
 (* Visible-first: on a stale key, rebuild rows with placeholders only (no shaping). *)
-fun visual_layout_prepare_deferred{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): void
+fun visual_layout_prepare_deferred{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode
+): void
 (* Shapes every pending line in range; marks the shaped lines dirty so the next layout is
    incremental. Returns lines shaped. *)
-fun visual_layout_wrap_range{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange): [n:nat] int(n)
+fun visual_layout_wrap_range{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    range: VisualLineRange
+): [n:nat] int(n)
 (* Deferred rows, then layout + shape the viewport band until it is exact. Returns layout height. *)
-fun visual_layout_prepare_band{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,lh: int,view: VisualViewport): [h:nat] int(h)
+fun visual_layout_prepare_band{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    lh: int,
+    view: VisualViewport
+): [h:nat] int(h)
 (* Shapes pending lines below, then above the viewport band within budget_ns, measured on
    clock (the shell's time source: the core does not read the clock itself). *)
-fun visual_layout_background{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,view: VisualViewport,clock: Clock,budget_ns: lint): void
+fun visual_layout_background{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    view: VisualViewport,
+    clock: Clock,
+    budget_ns: lint
+): void
 (* Lines still holding a placeholder row; 0 when no rows are stored. *)
 fun visual_layout_pending{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
-fun visual_layout_key{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): VisualKey
-fun visual_projection_make{nD1,tD1:nat}(d: !DocOf(nD1, tD1),key: VisualKey): VisualRows
-fun visual_wrap_fill{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows): void
+fun visual_layout_key{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode
+): VisualKey
+fun visual_projection_make{nD1,tD1:nat}(d: !DocOf(nD1, tD1), key: VisualKey): VisualRows
+fun visual_wrap_fill{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    rows: &VisualRows >> VisualRows
+): void
 (* exact=false: placeholder rows only (visual_layout_prepare_deferred). *)
-fun visual_wrap_build{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,exact: bool): void
-fun visual_wrap_lines{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,range: VisualLineRange,budget: !WrapBudget): VisualWrapped
-fun visual_wrap_line_input{nD1,tD1:nat}(d: !DocOf(nD1, tD1),rows: !VisualRows,line: int,cur: &int >> _): VisualLineInput
+fun visual_wrap_build{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    rows: &VisualRows >> VisualRows,
+    exact: bool
+): void
+fun visual_wrap_lines{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    rows: &VisualRows >> VisualRows,
+    range: VisualLineRange,
+    budget: !WrapBudget
+): VisualWrapped
+fun visual_wrap_line_input{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    rows: !VisualRows,
+    line: int,
+    cur: &int >> _
+): VisualLineInput
 (* Shapes one projected line held alone in `text` (offsets 0..length) without
    any document: appends its rows to `out` (offsets relative to the line,
    line field 0) and returns its paragraph analysis. Used by workers.
    complete=false: the row table filled up; nothing was appended to `out`. *)
-fun visual_wrap_segment(f: !Font,text: !Buf,length: int,target: int,style: VisualRowStyle,out: &Buf >> _,
-  complete: &bool >> _): Option_vt(VisualParagraph)
+fun visual_wrap_segment(
+    f: !Font,
+    text: !Buf,
+    length: int,
+    target: int,
+    style: VisualRowStyle,
+    out: &Buf >> _,
+    complete: &bool >> _
+): Option_vt(VisualParagraph)
 fun visual_shaped_make{n:nat}(lines: int(n)): VisualShaped
 fun visual_shaped_dispose(shaped: VisualShaped): void
 fun visual_shaped_count(shaped: !VisualShaped): [n:nat] int(n)
 (* Records rows (relative to `a`) and the paragraph of `line`. *)
-fun visual_shaped_add(shaped: &VisualShaped >> _,line: int,a: int,rows: !Buf,first: int,count: int,paragraph: Option_vt(VisualParagraph)): void
+fun visual_shaped_add(
+    shaped: &VisualShaped >> _,
+    line: int,
+    a: int,
+    rows: !Buf,
+    first: int,
+    count: int,
+    paragraph: Option_vt(VisualParagraph)
+): void
 (* Splice: pending lines that have shaped rows take them; the rest are copied. *)
-fun visual_wrap_apply{nD1,tD1:nat}(d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,shaped: &VisualShaped >> _): VisualWrapped
+fun visual_wrap_apply{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    rows: &VisualRows >> VisualRows,
+    shaped: &VisualShaped >> _
+): VisualWrapped

@@ -35,7 +35,7 @@ DOCUMENT_BUDGETS = [
     ("first", "counter.wrap_lines", "max", 16),          # 13 today (was all 1296 lines)
     ("first", "counter.shape_calls", "max", 48),         # 40 today (was 824)
     ("first", "counter.alloc_calls", "max", 2_600),      # 2,338 today (85,049 before in-place layout buffer writes; was 173,073)
-    ("first", "counter.gl_flush_calls", "max", 100),     # 91 today; atlas uploads flush
+    ("first", "counter.gl_flush_calls", "max", 85),      # 70 today, solid quads joining text batches (was 91); atlas uploads flush
     # heap_allocs: every ATS allocation through the arena hooks (boxes, arrays, buffers), not only Buf;
     # shape_heap_allocs: the part made inside shaping calls. Region/monad work (2026-11-25) lowers these.
     ("first", "counter.heap_allocs", "max", 16_000),           # 15,029 today (15,868 before per-face substitution workspace) (182,577 before in-place layout buffer writes; 992,060 before flat index results)
@@ -49,13 +49,19 @@ DOCUMENT_BUDGETS = [
     ("warm_idle", "counter.layout_builds", "max", 0),
     ("warm_idle", "counter.alloc_calls", "max", 32),     # 12 today
     ("warm_idle", "counter.heap_allocs", "max", 0),            # 0 today: an idle frame allocates nothing (was 18,687; 425 before in-place plan/text caches)
-    ("warm_idle", "counter.gl_flush_calls", "max", 32),  # 29 today; task boxes and strike lines are solid rects between text runs
+    ("warm_idle", "counter.gl_flush_calls", "max", 6),   # 2 today (29 when each task box and strike line ended the text batch)
     ("warm_scroll_wheel", "counter.wrap_builds", "max", 0),
     ("warm_scroll_wheel", "counter.layout_builds", "max", 0),
     ("warm_scroll_wheel", "counter.shape_calls", "median", 2),   # 1 today
     ("warm_scroll_wheel", "counter.shape_calls", "p95", 6),      # 4 today
     ("warm_scroll_wheel", "counter.alloc_calls", "p95", 250),    # 222 today with the shape-plan cache (was 465)
     ("warm_scroll_wheel", "counter.heap_allocs", "p95", 700),     # 641 today (per-face substitution workspace; 730 before), 644 of it shaping (was 51,108)
+]
+# links.md: an inline link on many single letters between embeds, so underlines alternate
+# with text all down the page. Solid quads must stay in the text batch.
+LINKS_BUDGETS = [
+    ("warm_idle", "counter.gl_flush_calls", "max", 6),            # 4 today (was 40)
+    ("warm_scroll_wheel", "counter.gl_flush_calls", "p95", 12),   # 8 today (was 216)
 ]
 SEARCH_BUDGETS = [
     ("search", "counter.alloc_calls", "max", 1_200),     # 1,079 today for 50 notes
@@ -85,8 +91,8 @@ def start_xvfb(env):
     return None
 
 
-def run_document(binary, fixture, env):
-    return subprocess.run([binary, str(fixture / "vault"), str(fixture / "heavy.md"), "read", "wheel"],
+def run_document(binary, fixture, env, note="heavy.md"):
+    return subprocess.run([binary, str(fixture / "vault"), str(fixture / note), "read", "wheel"],
                           capture_output=True, text=True, env=env, timeout=600)
 
 
@@ -137,6 +143,11 @@ def main():
                 print(result.stdout[-4000:], result.stderr[-4000:], sep="\n")
                 print(f"document_performance failed with {result.returncode}")
                 return 1
+            links_result = run_document(document, fixture, env, "links.md")
+            if links_result.returncode != 0:
+                print(links_result.stdout[-4000:], links_result.stderr[-4000:], sep="\n")
+                print(f"document_performance on links.md failed with {links_result.returncode}")
+                return 1
             # Counter budgets need the deterministic sequential search; the
             # parallel search is checked for equality in parallel_search_contracts
             # and here only for leaks.
@@ -159,6 +170,9 @@ def main():
         search_log.write_text(search_result.stdout)
         failures = []
         check(summarize.summarize(summarize.parse([doc_log])), DOCUMENT_BUDGETS, failures)
+        links_log = fixture / "links.log"
+        links_log.write_text(links_result.stdout)
+        check(summarize.summarize(summarize.parse([links_log])), LINKS_BUDGETS, failures)
         check(summarize.summarize(summarize.parse([search_log])), SEARCH_BUDGETS, failures)
         if "live_delta=0" not in search_result.stdout:
             failures.append("search leaked live allocations: " + search_result.stdout.splitlines()[-1])

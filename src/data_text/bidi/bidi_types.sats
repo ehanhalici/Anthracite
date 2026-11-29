@@ -3,9 +3,35 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 
 datatype BidiClass =
-  | BL | BR | BAL | BEN | BES | BET | BAN | BCS | BB | BS | BWS | BON
-  | BLRE | BLRO | BRLE | BRLO | BPDF | BNSM | BBN | BFSI | BLRI | BRLI | BPDI
-datatype ParagraphDirection = AutoLtr | AutoRtl | ForceLtr | ForceRtl
+    | BL
+    | BR
+    | BAL
+    | BEN
+    | BES
+    | BET
+    | BAN
+    | BCS
+    | BB
+    | BS
+    | BWS
+    | BON
+    | BLRE
+    | BLRO
+    | BRLE
+    | BRLO
+    | BPDF
+    | BNSM
+    | BBN
+    | BFSI
+    | BLRI
+    | BRLI
+    | BPDI
+
+datatype ParagraphDirection =
+      AutoLtr
+    | AutoRtl
+    | ForceLtr
+    | ForceRtl
 
 (* Codepoints remain in the borrowed ScalarText. The work buffer owns only
    original/working properties, levels and matched-isolate source indices. *)
@@ -20,9 +46,19 @@ typedef BidiLevel = [l:nat | l < 256] int(l)
 typedef BidiBase = [l:nat | l <= 1] int(l)
 (* The level of a directional status entry: at most the maximum explicit depth 125. *)
 typedef BidiDepth = [l:nat | l <= 125] int(l)
-datavtype BidiWorkOf(n:int) = {a,b,c:nat | n <= a; n <= b; n <= c}
-  BidiWork(n) of (BufN(a), BufN(b), BufN(c), arrayptr(PosOf(n), n), int(n), [s:nat] int(s))
+
+datavtype BidiWorkOf(n:int) =
+    {a,b,c:nat | n <= a; n <= b; n <= c} BidiWork(n) of (
+        BufN(a),
+        BufN(b),
+        BufN(c),
+        arrayptr(PosOf(n), n),
+        int(n),
+        [s:nat] int(s)
+    )
+
 vtypedef BidiWork = [n:nat] BidiWorkOf(n)
+
 fun bidi_class_of(code: int): BidiClass
 fun bidi_class_code(kind: BidiClass): [c:nat | c <= 22] int(c)
 (* None for a code outside 0..3: the caller owns the rejection. *)
@@ -35,10 +71,19 @@ fun bidi_class_is_removed(kind: BidiClass): bool
 
 (* The work of a whole text. *)
 fun bidi_make(map: !PropertyMap(2), text: !ScalarText): BidiWork
+
 (* The work of the scalars start <= i < finish; WorkRejected unless
    0 <= start <= finish <= the scalar count. *)
-datavtype BidiWorkMade(n:int) = {n:nat} WorkMade(n) of BidiWorkOf(n) | WorkRejected(n) of ()
-fun bidi_make_range{k:nat}{s,f:int}(map: !PropertyMap(2), text: !ScalarTextOf(k), start: int(s), finish: int(f)): BidiWorkMade(f-s)
+datavtype BidiWorkMade(n:int) =
+      {n:nat} WorkMade(n) of BidiWorkOf(n)
+    | WorkRejected(n) of ()
+
+fun bidi_make_range{k:nat}{s,f:int}(
+    map: !PropertyMap(2),
+    text: !ScalarTextOf(k),
+    start: int(s),
+    finish: int(f)
+): BidiWorkMade(f - s)
 fun bidi_count{n:nat}(work: !BidiWorkOf(n)): int(n)
 (* The scalar index in the whole text of position i of the work (the work's first scalar plus i). *)
 fun bidi_source_index{n,i:nat}(work: !BidiWorkOf(n), i: int(i)): [s:nat] int(s)
@@ -49,8 +94,16 @@ fun bidi_set_class_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i), kin
 fun bidi_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): BidiLevel
 fun bidi_set_level_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i), level: int): void
 fun bidi_match_at{n:nat}{i:nat | i < n}(work: !BidiWorkOf(n), i: int(i)): PosOf(n)
-fun bidi_set_match_at{n:nat}{l,r:nat | l < n; r < n}(work: !BidiWorkOf(n), left: int(l), right: int(r)): void
+fun bidi_set_match_at{n:nat}{l,r:nat | l < n; r < n}(
+    work: !BidiWorkOf(n),
+    left: int(l),
+    right: int(r)
+): void
 fun bidi_dispose(work: BidiWork): void
 fun bidi_match_isolates{n:nat}(work: !BidiWorkOf(n)): void
 fun bidi_paragraph_level{n:nat}(work: !BidiWorkOf(n), direction: ParagraphDirection): BidiBase
-fun bidi_first_strong_level{n,f,s:nat | f <= n}(work: !BidiWorkOf(n), start: int(s), finish: int(f)): BidiBase
+fun bidi_first_strong_level{n,f,s:nat | f <= n}(
+    work: !BidiWorkOf(n),
+    start: int(s),
+    finish: int(f)
+): BidiBase

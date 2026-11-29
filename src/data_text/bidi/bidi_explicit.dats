@@ -9,48 +9,111 @@ staload "data_text/bidi/bidi_status.sats"
 staload "data_text/bidi/bidi_event.sats"
 
 (* The end of the isolate opened at i: its matching PDI, or the paragraph end. *)
-fun isolate_end {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), i: int(i)): [f:nat | f <= w] int(f) = let
-  val matching = bidi_match_at(work,i)
-in if matching < 0 then bidi_count(work) else matching end
+fun isolate_end{w:nat}{i:nat | i < w}(
+    work: !BidiWorkOf(w),
+    i: int(i)
+): [f:nat | f <= w] int(f) = let
+    val matching = bidi_match_at(work, i)
+in
+    if matching < 0 then
+        bidi_count(work)
+    else
+        matching
+end
 
-fun isolate_direction {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), i: int(i)): EmbeddingDirection = let
-  val level = bidi_first_strong_level(work,i+1,isolate_end(work,i))
-in if ieq(level,0) then EmbedLeft() else EmbedRight() end
+fun isolate_direction{w:nat}{i:nat | i < w}(
+    work: !BidiWorkOf(w),
+    i: int(i)
+): EmbeddingDirection = let
+    val level = bidi_first_strong_level(work, i + 1, isolate_end(work, i))
+in
+    if ieq(level, 0) then
+        EmbedLeft()
+    else
+        EmbedRight()
+end
 
-fun apply_override {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: &BidiStatus >> _, i: int(i)): void =
-  bidi_set_class_at(work,i,bidi_override_class(status,bidi_original_at(work,i)))
+fun apply_override{w:nat}{i:nat | i < w}(
+    work: !BidiWorkOf(w),
+    status: &BidiStatus >> _,
+    i: int(i)
+): void = bidi_set_class_at(work, i, bidi_override_class(status, bidi_original_at(work, i)))
 
-fun close_isolate {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: &BidiStatus >> _, counts: EmbeddingCounts, i: int(i)): EmbeddingCounts = let
-  val next = bidi_pop_isolate(status,counts)
-  val () = bidi_set_level_at(work,i,bidi_status_level(status))
-  val () = apply_override(work,status,i)
-in next end
+fun close_isolate{w:nat}{i:nat | i < w}(
+    work: !BidiWorkOf(w),
+    status: &BidiStatus >> _,
+    counts: EmbeddingCounts,
+    i: int(i)
+): EmbeddingCounts = let
+    val next = bidi_pop_isolate(status, counts)
+    val () = bidi_set_level_at(work, i, bidi_status_level(status))
+    val () = apply_override(work, status, i)
+in
+    next
+end
 
-fun explicit_command {w:nat}{i:nat | i < w}(work: !BidiWorkOf(w), status: &BidiStatus >> _, counts: EmbeddingCounts, i: int(i), base: int): EmbeddingCounts =
-  case+ bidi_event_of(bidi_original_at(work,i)) of
-  | EmbedL() => bidi_push_embedding(status,counts,EmbedLeft(),OverrideNone())
-  | EmbedR() => bidi_push_embedding(status,counts,EmbedRight(),OverrideNone())
-  | OverrideL() => bidi_push_embedding(status,counts,EmbedLeft(),OverrideLeft())
-  | OverrideR() => bidi_push_embedding(status,counts,EmbedRight(),OverrideRight())
-  | IsolateL() => let val () = apply_override(work,status,i) in bidi_push_isolate(status,counts,EmbedLeft()) end
-  | IsolateR() => let val () = apply_override(work,status,i) in bidi_push_isolate(status,counts,EmbedRight()) end
-  | IsolateAuto() => let val () = apply_override(work,status,i) in bidi_push_isolate(status,counts,isolate_direction(work,i)) end
-  | EndIsolate() => close_isolate(work,status,counts,i)
-  | EndEmbedding() => bidi_pop_embedding(status,counts)
-  | RemovedBoundary() => counts
-  | EndParagraph() => let val () = bidi_set_level_at(work,i,base) in counts end
-  | OrdinaryCharacter() => let val () = apply_override(work,status,i) in counts end
+fun explicit_command{w:nat}{i:nat | i < w}(
+    work: !BidiWorkOf(w),
+    status: &BidiStatus >> _,
+    counts: EmbeddingCounts,
+    i: int(i),
+    base: int
+): EmbeddingCounts =
+    case+ bidi_event_of(bidi_original_at(work, i)) of
+    | EmbedL() => bidi_push_embedding(status, counts, EmbedLeft(), OverrideNone())
+    | EmbedR() => bidi_push_embedding(status, counts, EmbedRight(), OverrideNone())
+    | OverrideL() => bidi_push_embedding(status, counts, EmbedLeft(), OverrideLeft())
+    | OverrideR() => bidi_push_embedding(status, counts, EmbedRight(), OverrideRight())
+    | IsolateL() => let
+            val () = apply_override(work, status, i)
+        in
+            bidi_push_isolate(status, counts, EmbedLeft())
+        end
+    | IsolateR() => let
+            val () = apply_override(work, status, i)
+        in
+            bidi_push_isolate(status, counts, EmbedRight())
+        end
+    | IsolateAuto() => let
+            val () = apply_override(work, status, i)
+        in
+            bidi_push_isolate(status, counts, isolate_direction(work, i))
+        end
+    | EndIsolate() => close_isolate(work, status, counts, i)
+    | EndEmbedding() => bidi_pop_embedding(status, counts)
+    | RemovedBoundary() => counts
+    | EndParagraph() => let
+            val () = bidi_set_level_at(work, i, base)
+        in
+            counts
+        end
+    | OrdinaryCharacter() => let
+            val () = apply_override(work, status, i)
+        in
+            counts
+        end
 
-fun apply_all {w:nat}{m,i:nat | i+m <= w} .<m>. (
-  m: int(m), work: !BidiWorkOf(w), status: &BidiStatus >> _, counts: EmbeddingCounts, i: int(i), base: BidiBase
+fun apply_all{w:nat}{m,i:nat | i + m <= w} .<m>. (
+    m: int(m),
+    work: !BidiWorkOf(w),
+    status: &BidiStatus >> _,
+    counts: EmbeddingCounts,
+    i: int(i),
+    base: BidiBase
 ): void =
-  if m = 0 then () else let
-    val () = bidi_set_level_at(work,i,bidi_status_level(status))
-    val next = explicit_command(work,status,counts,i,base)
-  in apply_all(m-1,work,status,next,i+1,base) end
+    if m = 0 then
+        ()
+    else let
+        val () = bidi_set_level_at(work, i, bidi_status_level(status))
+        val next = explicit_command(work, status, counts, i, base)
+    in
+        apply_all(m - 1, work, status, next, i + 1, base)
+    end
 
-implement bidi_explicit_levels(work,base) = let
-  var status: BidiStatus = bidi_status_make(base)
-  val counts = @{overflow_isolates=0,overflow_embeddings=0,valid_isolates=0}
-  val () = apply_all(bidi_count(work),work,status,counts,0,base)
-in bidi_status_dispose(status) end
+implement bidi_explicit_levels(work, base) = let
+    var status: BidiStatus = bidi_status_make(base)
+    val counts = @{overflow_isolates = 0, overflow_embeddings = 0, valid_isolates = 0}
+    val () = apply_all(bidi_count(work), work, status, counts, 0, base)
+in
+    bidi_status_dispose(status)
+end

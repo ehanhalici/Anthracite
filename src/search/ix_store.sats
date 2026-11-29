@@ -41,8 +41,11 @@ macdef IX_J_COL = 2
 (* The file catalog: n records of IX_FILE_STRIDE = 8 words (32 bytes) inside the
    capacity c, checked once where the table grows. A record id below n makes
    every field read and write a proven access. *)
-datavtype IxFilesOf(n:int) = {c:nat | 32*n <= c} IxFiles(n) of (BufN(c), int(n))
+datavtype IxFilesOf(n:int) =
+    {c:nat | 32 * n <= c} IxFiles(n) of (BufN(c), int(n))
+
 vtypedef IxFiles = [n:nat] IxFilesOf(n)
+
 fun ix_files_make(): IxFilesOf(0)
 fun ix_files_free(files: IxFiles): void
 (* Forgets every record (the storage is kept). *)
@@ -55,13 +58,38 @@ fun ix_file_total(ixf: &IxFiles >> _): [n:nat] int(n)
 fun ix_file_ix{n:nat}(ixf: !IxFilesOf(n), fid: int): Option_vt(Ix(n))
 (* A stored word as it was written (a size, a time, an offset, a state): no range is claimed. *)
 fun ix_file_get{n:nat}{i,f:nat | i < n; f < 8}(ixf: !IxFilesOf(n), fid: int(i), field: int(f)): int
-fun ix_file_set{n:nat}{i,f:nat | i < n; f < 8}(ixf: !IxFilesOf(n), fid: int(i), field: int(f), v: int): void
+fun ix_file_set{n:nat}{i,f:nat | i < n; f < 8}(
+    ixf: !IxFilesOf(n),
+    fid: int(i),
+    field: int(f),
+    v: int
+): void
 (* Appends a record and returns its id (the previous count). *)
-fun ix_file_add(ixf: &IxFiles >> _, poff: int, plen: int, sz: int, mt: int, st: int, dver: int, sfirst: int, scnt: int): [id:nat] int(id)
+fun ix_file_add(
+    ixf: &IxFiles >> _,
+    poff: int,
+    plen: int,
+    sz: int,
+    mt: int,
+    st: int,
+    dver: int,
+    sfirst: int,
+    scnt: int
+): [id:nat] int(id)
 
 (* The number of symbol records (IX_SYM_BYTES each) in the table. *)
 fun ix_sym_count(ixs: !Buf): [n:nat] int(n)
-fun ix_sym_add(ixs: &Buf >> _, fid: int, kind: int, st: int, en: int, line: int, toff: int, tlen: int, aux: int): [id:nat] int(id)
+fun ix_sym_add(
+    ixs: &Buf >> _,
+    fid: int,
+    kind: int,
+    st: int,
+    en: int,
+    line: int,
+    toff: int,
+    tlen: int,
+    aux: int
+): [id:nat] int(id)
 
 fun ix_bloom_ensure(ixb: &Buf >> _, nfiles: int): void
 (* The filter of file fid holds BLOOM_BYTES_PER_FILE bytes. true when the bits were

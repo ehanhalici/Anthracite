@@ -9,7 +9,7 @@ staload "foundation/instant.sats"
    it needs the indices); one that can takes &Doc >> Doc (both forgotten) or
    &DocOf(n, t) >> DocOf(m, t) (the text length kept), so an index fetched
    before such a call cannot be used after it. *)
-absvtype DocOf(n:int, t:int) = ptr
+absvtype DocOf(n:int,t:int) = ptr
 vtypedef Doc = [n,t:nat] DocOf(n, t)
 vtypedef DocText(t:int) = [n:nat] DocOf(n, t)
 
@@ -20,28 +20,85 @@ macdef AST_NODE_WORDS = 16
    branch), then used by the typed readers with no further check. *)
 typedef NodeIx(n:int) = [k:nat | k < n] int(k)
 typedef TextIx(t:int) = [p:nat | p < t] int(p)
+
 (* Flat results (no box; these run per node and per byte): found => 0 <= at < bound. A case on
    @{found=true,at=k} / @{found=false,at=_} proves k below the bound in the found branch. *)
-typedef NodeIxRead(n:int) = [b:bool][k:int | (b && k >= 0 && k < n) || (~b && k == 0)] @{found=bool(b), at=int(k)}
-typedef TextIxRead(t:int) = [b:bool][k:int | (b && k >= 0 && k < t) || (~b && k == 0)] @{found=bool(b), at=int(k)}
-typedef DocByteRead = @{found=bool, at=[v:nat | v < 256] int(v)}
+typedef NodeIxRead(n:int) = [b:bool][k:int | (b && k >= 0 && k < n) || (~b && k == 0)] @{
+    found = bool(b),
+    at = int(k)
+}
+
+typedef TextIxRead(t:int) = [b:bool][k:int | (b && k >= 0 && k < t) || (~b && k == 0)] @{
+    found = bool(b),
+    at = int(k)
+}
+
+typedef DocByteRead = @{
+    found = bool,
+    at = [v:nat | v < 256] int(v)
+}
+
 fun node_ix{n:nat}(n: int(n), i: int): NodeIxRead(n)
 fun text_ix{t:nat}(t: int(t), p: int): TextIxRead(t)
 
 datatype NodeKind =
-  | KNone
-  | KPara
-  | KH1 | KH2 | KH3 | KH4 | KH5 | KH6
-  | KUl | KOl | KLi
-  | KQuote | KCode | KHr | KTable
-  | KText | KWiki | KEmbed | KTag | KTask
-  | KFn | KFndef | KHigh | KMath | KMathb | KFm
-  | KImage | KTd | KBold | KItalic | KStrike | KLink
-  | KMark | KRaw | KInfo | KEscape | KCodeSpan | KUrl
-  | KHtmlBlock | KHtmlInline | KBreak | KComment | KBlockId
-  | KCallout | KCalloutHead | KTableRow | KTableCell | KTableDelim
-  | KLinkDest | KLinkTitle | KWikiTarget | KWikiHeading | KWikiBlock | KWikiAlias
-  | KFnInline | KMathBlock | KDirective
+    | KNone
+    | KPara
+    | KH1
+    | KH2
+    | KH3
+    | KH4
+    | KH5
+    | KH6
+    | KUl
+    | KOl
+    | KLi
+    | KQuote
+    | KCode
+    | KHr
+    | KTable
+    | KText
+    | KWiki
+    | KEmbed
+    | KTag
+    | KTask
+    | KFn
+    | KFndef
+    | KHigh
+    | KMath
+    | KMathb
+    | KFm
+    | KImage
+    | KTd
+    | KBold
+    | KItalic
+    | KStrike
+    | KLink
+    | KMark
+    | KRaw
+    | KInfo
+    | KEscape
+    | KCodeSpan
+    | KUrl
+    | KHtmlBlock
+    | KHtmlInline
+    | KBreak
+    | KComment
+    | KBlockId
+    | KCallout
+    | KCalloutHead
+    | KTableRow
+    | KTableCell
+    | KTableDelim
+    | KLinkDest
+    | KLinkTitle
+    | KWikiTarget
+    | KWikiHeading
+    | KWikiBlock
+    | KWikiAlias
+    | KFnInline
+    | KMathBlock
+    | KDirective
 
 (* A node index, or ~1 for "no node" (no parent, no sibling, no child, nothing
    added): the only negative value. *)
@@ -76,7 +133,11 @@ macdef NF_Y = 13
 macdef NF_SUBEND = 14
 macdef NF_FLAGS = 15
 
-datatype TaskMark = TaskTodo | TaskDone | TaskProgress | TaskOther
+datatype TaskMark =
+      TaskTodo
+    | TaskDone
+    | TaskProgress
+    | TaskOther
 
 fun task_mark_of(c: int): TaskMark
 fun task_next_mark(m: TaskMark): TaskMark
@@ -115,16 +176,35 @@ fun doc_forget{n,t:nat}(d: &DocOf(n, t) >> Doc): void
 (* Add a node: its index (the old node count n), or ~1 when no node was added (an
    empty or out-of-text range, an unknown parent or sibling, or the node limit,
    which also records PARSE_NODE_LIMIT). *)
-fun doc_node_add{n,t:nat}(d: &DocOf(n, t) >> DocText(t), kind: NodeKind, st: int, en: int, parent: int, prev_sib: int, aux: int, flags: int): [r:int | r >= ~1; r <= n] int(r)
+fun doc_node_add{n,t:nat}(
+    d: &DocOf(n, t) >> DocText(t),
+    kind: NodeKind,
+    st: int,
+    en: int,
+    parent: int,
+    prev_sib: int,
+    aux: int,
+    flags: int
+): [r:int | r >= ~1; r <= n] int(r)
 (* Close node i < n: end, content start/end and the sub-end (the node count). *)
-fun doc_node_close_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), en: int, cs: int, ce: int): void
+fun doc_node_close_at{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i),
+    en: int,
+    cs: int,
+    ce: int
+): void
 (* The same for the index doc_node_add returned: a negative index (the add was
    refused, its reason already recorded) closes nothing; an index outside the
    table records PARSE_NODE_INDEX. *)
 fun doc_node_close{n,t:nat}(d: !DocOf(n, t), i: int, en: int, cs: int, ce: int): void
 (* The first child of node i of the given kind, or ~1 when there is none (or i
    is not a node). *)
-fun doc_find_child{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, kind: NodeKind): [r:int | r >= ~1; r < nD1] int(r)
+fun doc_find_child{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    i: int,
+    kind: NodeKind
+): [r:int | r >= ~1; r < nD1] int(r)
 fun doc_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [v:nat] int(v)
 fun doc_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_clear_nodes{n,t:nat}(d: &DocOf(n, t) >> DocOf(0, t)): void
@@ -138,13 +218,14 @@ fun doc_open(): Doc
    keeps the note as it was on disk when they began (base): the base of a three-way merge
    when another program changes the note. *)
 datatype DocConflict =
-  | DocInSync
-  (* the note changed on disk under unwritten edits: the merge is to be asked for *)
-  | DocConflicted
-  (* the note was removed on disk: nothing is written until the user saves *)
-  | DocRemoved
-  (* the user put the merge off: nothing is written until it is asked again *)
-  | DocPostponed
+    | DocInSync
+    (* the note changed on disk under unwritten edits: the merge is to be asked for *)
+    | DocConflicted
+    (* the note was removed on disk: nothing is written until the user saves *)
+    | DocRemoved
+    (* the user put the merge off: nothing is written until it is asked again *)
+    | DocPostponed
+
 fun doc_conflict{n,t:nat}(d: !DocOf(n, t)): DocConflict
 fun doc_set_conflict{n,t:nat}(d: !DocOf(n, t), c: DocConflict): void
 (* Whether the shell has looked at the unsaved copy of a freshly loaded note. *)
@@ -166,7 +247,7 @@ fun doc_set_clock{n,t:nat}(d: !DocOf(n, t), clock: Clock): void
 fun doc_clock{n,t:nat}(d: !DocOf(n, t)): Clock
 (* Comparison-only token; never dereference it. Text edits invalidate it. *)
 fun doc_identity{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ptr
-fun doc_request_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1),line: int): void
+fun doc_request_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): void
 (* The requested jump line, or ~1 when none is pending; it is taken (cleared). *)
 fun doc_take_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): NodeRef
 fun doc_is_md{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Toggle
@@ -226,7 +307,13 @@ fun doc_page_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 (* The bytes copied (0 for an empty range or a capacity below one). *)
 fun doc_slice{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: ptr, cap: int): [n:nat] int(n)
-fun doc_slice_buf{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: !Buf, cap: int): [n:nat] int(n)
+fun doc_slice_buf{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    a: int,
+    b: int,
+    dst: !Buf,
+    cap: int
+): [n:nat] int(n)
 fun doc_text{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _): void
 (* Note bytes enter a document as a NoteText (effect/need.sats), admitted once here. *)
 fun doc_note_admit(b: Buf): NoteAdmit
@@ -257,10 +344,21 @@ fun doc_line_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [y:nat] int(y)
 fun doc_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
 fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): [l:nat] int(l)
 fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, until: lint): void
-fun doc_set_flash_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, start: int, finish: int, until: lint): void
+fun doc_set_flash_span{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    line: int,
+    start: int,
+    finish: int,
+    until: lint
+): void
 (* The flashing line, or ~1 when no flash is active at now. *)
 fun doc_get_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), now: lint): NodeRef
-fun doc_get_flash_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), now: lint, out_st: &int >> _, out_en: &int >> _): NodeRef
+fun doc_get_flash_span{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    now: lint,
+    out_st: &int >> _,
+    out_en: &int >> _
+): NodeRef
 fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
 (* The counts as static indices: the node count n and the text length t. *)
 fun doc_node_count{n,t:nat}(d: !DocOf(n, t)): int(n)
@@ -269,6 +367,7 @@ fun doc_text_len{n,t:nat}(d: !DocOf(n, t)): int(t)
 fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): [v:nat | v < 256] int(v)
 (* The byte at i when 0 <= i < e <= t, else None (no byte of the range [0, e)). *)
 fun doc_byte_in{n,t:nat}(d: !DocOf(n, t), i: int, e: int): DocByteRead
+
 (* The parse status of the node table: PARSE_OK, or the first reason a parse
    could not complete (the node limit, a start position outside the text given
    to blk_parse_until, a node index outside the table). doc_clear_nodes resets it; a parse that sees it set stops. *)
@@ -276,17 +375,33 @@ macdef PARSE_OK = 0
 macdef PARSE_NODE_LIMIT = 1
 macdef PARSE_TEXT_RANGE = 2
 macdef PARSE_NODE_INDEX = 3
+
 fun doc_parse_status{n,t:nat}(d: !DocOf(n, t)): [s:nat | s <= 3] int(s)
 (* Record a PARSE_ reason (the first one wins); a value outside 1..3 is reported and
    recorded as PARSE_NODE_INDEX. *)
 fun doc_parse_reject{n,t:nat}(d: !DocOf(n, t), reason: int): void
 (* Write field f < 16 (NF_ constants) of node i < n; NF_HEIGHT and NF_Y go to the
    layout table, every other field to the node table. *)
-fun doc_set_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(d: !DocOf(n, t), i: int(i), f: int(f), v: int): void
-fun doc_push_node{n,t:nat}(d: &DocOf(n, t) >> DocText(t), kind: NodeKind, st: int, en: int, depth: int, aux: int): void
+fun doc_set_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
+    d: !DocOf(n, t),
+    i: int(i),
+    f: int(f),
+    v: int
+): void
+fun doc_push_node{n,t:nat}(
+    d: &DocOf(n, t) >> DocText(t),
+    kind: NodeKind,
+    st: int,
+    en: int,
+    depth: int,
+    aux: int
+): void
 fun doc_is_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool
 (* The foldable node that starts on the line, or ~1 when there is none. *)
-fun doc_line_node_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): [r:int | r >= ~1; r < nD1] int(r)
+fun doc_line_node_foldable{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    line: int
+): [r:int | r >= ~1; r < nD1] int(r)
 fun doc_compute_foldability{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_toggle{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
 fun doc_toggle_deep{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
@@ -303,13 +418,25 @@ fun doc_is_line_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): [h:nat | h 
 (* The index of the fold region owned by the line, or ~1 when it owns none. *)
 fun doc_line_region{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): NodeRef
 fun doc_region_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [c:nat] int(c)
+
 (* A fold region record: the owner line, the end line, the byte offset of the
    owner and the kind. *)
-typedef DocRegion = @{owner= int, fend= int, offset= int, kind= int}
+typedef DocRegion = @{
+    owner = int,
+    fend = int,
+    offset = int,
+    kind = int
+}
+
 (* The record idx, or None when the table holds no such record: the caller owns
    the miss. *)
 fun doc_region_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1), idx: int): Option_vt(DocRegion)
-fun folds_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, del_bytes: int, ins_bytes: int): void
+fun folds_apply_edit{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    at: int,
+    del_bytes: int,
+    ins_bytes: int
+): void
 (* The parsed span in bytes (ByteOffset: stored by the parser through doc_set_span unchecked, 0 before a parse). *)
 fun doc_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ByteOffset
 fun doc_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void

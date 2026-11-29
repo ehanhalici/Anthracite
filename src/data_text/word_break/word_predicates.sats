@@ -1,4 +1,5 @@
 staload "data_text/word_break/word_types.sats"
+
 fun word_is_missing(k: WordKind): bool
 fun word_is_cr(k: WordKind): bool
 fun word_is_lf(k: WordKind): bool

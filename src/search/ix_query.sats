@@ -3,13 +3,13 @@
 staload "mem.sats"
 
 datatype QOp =
-  | QPlain of ()
-  | QTag of ()
-  | QWiki of ()
-  | QHeading of ()
-  | QFile of ()
-  | QTask of ()
-  | QCode of ()
+    | QPlain of ()
+    | QTag of ()
+    | QWiki of ()
+    | QHeading of ()
+    | QFile of ()
+    | QTask of ()
+    | QCode of ()
 
 (* The stored word of an operator: 0 plain .. 6 code. *)
 fun qop_code(qop: QOp): [c:nat | c <= 6] int(c)

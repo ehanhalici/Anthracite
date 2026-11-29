@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES = 16
 macdef MAKE_EMPTY_TABS_PATH_INITIAL_BYTES = 4
@@ -61,7 +62,6 @@ macdef MOVE_DRAGGED_FILE_DSTP_INITIAL_BYTES = 8
 macdef MOVE_DRAGGED_FILE_NAME_INITIAL_BYTES = 8
 macdef MOVE_DRAGGED_FILE_FINAL_INITIAL_BYTES = 8
 
-
 staload "mem.sats"
 staload "foundation/instant.sats"
 staload "airlock.sats"
@@ -115,7 +115,6 @@ staload "core_runtime/font_files.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "ui_workspace/state/editor_fsm.sats"
 
-
 (* Private implementation groups share this owner and its linear representation. *)
 #include "ui_workspace/application/private/ui/tab_effects.hats"
 #include "ui_workspace/application/private/ui/iand.hats"
@@ -157,4 +156,5 @@ staload "core_runtime/workers.sats"
 #include "ui_workspace/application/private/ui/selftest_sidebar_scroll.hats"
 #include "ui_workspace/application/private/ui/selftest_name_tip.hats"
 #include "ui_workspace/application/private/ui/selftest_dialog_fit.hats"
+#include "ui_workspace/application/private/ui/selftest_answer_hold.hats"
 #include "ui_workspace/application/private/ui/selftest_session_roundtrip.hats"

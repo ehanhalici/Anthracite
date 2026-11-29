@@ -19,157 +19,454 @@ staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/visual/visual_wrap_parallel.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/performance.sats"
-implement visual_layout_key(f,d,width,mode) = let
-  val p=font_native_current(f,GlyphPrimaryFace()) val a=font_native_current(f,GlyphFallbackFace()) val y=font_native_current(f,GlyphSymbolFace()) val e=font_native_current(f,GlyphEmojiFace())
-  val metrics=font_document_metrics(f)
-  val range=doc_view_range(d)
-  val is_read = if is_view_read(mode) then 1 else 0
-  val @(r0, r1) = doc_raw_lines(d, is_read)
-in @{version=doc_layout_version(d),width=imax(1,width),px=font_get_px(f),height=font_document_line_height(f,font_line_h(f)),ascent=metrics.ascent,primary=p.font,fallback=a.font,symbol=y.font,emoji=e.font,
-  primaryGeneration=p.generation,fallbackGeneration=a.generation,symbolGeneration=y.generation,emojiGeneration=e.generation,
-  projection=if is_view_read(mode) then VisualRendered() else VisualSource(),sourceStart=range.start,sourceFinish=range.finish,
-  rawStart=r0,rawFinish=r1,build=0} end
+
+implement visual_layout_key(f, d, width, mode) = let
+    val p = font_native_current(f, GlyphPrimaryFace())
+    val a = font_native_current(f, GlyphFallbackFace())
+    val y = font_native_current(f, GlyphSymbolFace())
+    val e = font_native_current(f, GlyphEmojiFace())
+    val metrics = font_document_metrics(f)
+    val range = doc_view_range(d)
+    val is_read = if is_view_read(mode) then 1 else 0
+    val @(r0, r1) = doc_raw_lines(d, is_read)
+in
+    @{
+        version = doc_layout_version(d),
+        width = imax(1, width),
+        px = font_get_px(f),
+        height = font_document_line_height(f, font_line_h(f)),
+        ascent = metrics.ascent,
+        primary = p.font,
+        fallback = a.font,
+        symbol = y.font,
+        emoji = e.font,
+        primaryGeneration = p.generation,
+        fallbackGeneration = a.generation,
+        symbolGeneration = y.generation,
+        emojiGeneration = e.generation,
+        projection =
+            if is_view_read(mode) then
+                VisualRendered()
+            else
+                VisualSource(),
+        sourceStart = range.start,
+        sourceFinish = range.finish,
+        rawStart = r0,
+        rawFinish = r1,
+        build = 0
+    }
+end
+
 staload "airlock.sats"
 staload "mem.sats"
 staload "foundation/instant.sats"
+
 (* Viewport overscan above and below, in viewport heights / 2. *)
 macdef BAND_OVERSCAN_HALVES = 1
 macdef BAND_SETTLE_FUEL = 4
 macdef LINE_SEARCH_FUEL = 40
 macdef next_build() = visual_next_build()
+
 (* Copies every field (record updates through `var` miscompile in patsopt). *)
-fun with_build(k: VisualKey,build: int): VisualKey =
-  @{version=k.version,width=k.width,px=k.px,height=k.height,ascent=k.ascent,primary=k.primary,fallback=k.fallback,symbol=k.symbol,emoji=k.emoji,
-    primaryGeneration=k.primaryGeneration,fallbackGeneration=k.fallbackGeneration,symbolGeneration=k.symbolGeneration,emojiGeneration=k.emojiGeneration,projection=k.projection,
-    sourceStart=k.sourceStart,sourceFinish=k.sourceFinish,rawStart=k.rawStart,rawFinish=k.rawFinish,build=build}
-fun built_key{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,build: int): VisualKey =
-  with_build(visual_layout_key(f,d,width,mode),build)
-fun fresh{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,exact: bool): void = let
-  val build=next_build()
-  var rows=visual_projection_make(d,built_key(f,d,width,mode,build))
-  val ()=visual_wrap_build(f,r,d,rows,exact)
-  val+ ~VisualRows(t,m,l,data,n,old,plans)=rows
-  val ()=doc_visual_put(d,Some_vt(VisualRows(t,m,l,data,n,built_key(f,d,width,mode,build),plans)))
-in doc_layout_cache_store(d,~1,0,0,~1,doc_get_wrap(d)) end
-fun stored_matches{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): bool = let
-  val state=doc_visual_take(d)
-  val hit=case+ state of | None_vt() => false | Some_vt(rows) => visual_rows_matches(rows,visual_layout_key(f,d,width,mode))
-  val ()=doc_visual_put(d,state)
-in hit end
-fun stored_pending{b:bool}(state: !option_vt(VisualRows,b)): [n:nat] int(n) = case+ state of
-  | None_vt() => 0 | Some_vt(rows) => visual_rows_pending(rows)
+fun with_build(k: VisualKey, build: int): VisualKey =
+    @{
+        version = k.version,
+        width = k.width,
+        px = k.px,
+        height = k.height,
+        ascent = k.ascent,
+        primary = k.primary,
+        fallback = k.fallback,
+        symbol = k.symbol,
+        emoji = k.emoji,
+        primaryGeneration = k.primaryGeneration,
+        fallbackGeneration = k.fallbackGeneration,
+        symbolGeneration = k.symbolGeneration,
+        emojiGeneration = k.emojiGeneration,
+        projection = k.projection,
+        sourceStart = k.sourceStart,
+        sourceFinish = k.sourceFinish,
+        rawStart = k.rawStart,
+        rawFinish = k.rawFinish,
+        build = build
+    }
+
+fun built_key{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    build: int
+): VisualKey = with_build(visual_layout_key(f, d, width, mode), build)
+
+fun fresh{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    exact: bool
+): void = let
+    val build = next_build()
+    var rows = visual_projection_make(d, built_key(f, d, width, mode, build))
+    val () = visual_wrap_build(f, r, d, rows, exact)
+    val+ ~VisualRows(t, m, l, data, n, old, plans) = rows
+    val () = doc_visual_put(
+        d,
+        Some_vt(VisualRows(t, m, l, data, n, built_key(f, d, width, mode, build), plans))
+    )
+in
+    doc_layout_cache_store(d, ~1, 0, 0, ~1, doc_get_wrap(d))
+end
+
+fun stored_matches{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode
+): bool = let
+    val state = doc_visual_take(d)
+    val hit =
+        case+ state of
+        | None_vt() => false
+        | Some_vt(rows) => visual_rows_matches(rows, visual_layout_key(f, d, width, mode))
+    val () = doc_visual_put(d, state)
+in
+    hit
+end
+
+fun stored_pending{b:bool}(state: !option_vt(VisualRows, b)): [n:nat] int(n) =
+    case+ state of
+    | None_vt() => 0
+    | Some_vt(rows) => visual_rows_pending(rows)
+
 implement visual_layout_pending(d) = let
-  val state=doc_visual_take(d) val count=stored_pending(state) val ()=doc_visual_put(d,state)
-in count end
+    val state = doc_visual_take(d)
+    val count = stored_pending(state)
+    val () = doc_visual_put(d, state)
+in
+    count
+end
+
 (* Faces load lazily while shaping, so the font part of the key can change from
    "not loaded" during this call; rows shaped here used the loaded faces. *)
 (* In place: the stored rows keep their box; only the key's build field is refreshed. *)
-fun rekey(rows: &VisualRows >> VisualRows,key: VisualKey): void = let val+ @VisualRows(t,m,l,data,n,old,plans)=rows
-  val ()=old := with_build(key,old.build) prval ()=fold@(rows)
-in () end
-fun wrap_stored{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,budget: !WrapBudget): [n:nat] int(n) = let
-  var state=doc_visual_take(d)
-in case+ state of
-  | @None_vt() => let prval ()=fold@(state) val ()=doc_visual_put(d,state) in 0 end
-  | @Some_vt(rows) => let
-      val wrapped=visual_wrap_lines(f,r,d,rows,range,budget)
-      val ()=rekey(rows,visual_layout_key(f,d,width,mode))
-      prval ()=fold@(state) val ()=doc_visual_put(d,state)
-      val ()=if igt(wrapped.count,0) then doc_layout_mark_rows(d,wrapped.first,wrapped.last) else ()
-    in wrapped.count end end
-fun wrap_range_within{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange,budget: !WrapBudget): [n:nat] int(n) =
-  if not(font_text_active(f)) orelse not(stored_matches(f,d,width,mode)) then 0 else let
-    val t0 = performance_mark(rend_clock(r))
-    val wrapped=wrap_stored(f,r,d,width,mode,range,budget)
-  in performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0); wrapped end
-fun wrap_unbounded{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,range: VisualLineRange): [n:nat] int(n) = let
-  val budget=WrapUnbounded()
-  val wrapped=wrap_stored(f,r,d,width,mode,range,budget)
-  val ()=wrap_budget_free(budget)
-in wrapped end
-implement visual_layout_wrap_range(f,r,d,width,mode,range) = let
-  val budget=WrapUnbounded()
-  val wrapped=wrap_range_within(f,r,d,width,mode,range,budget)
-  val ()=wrap_budget_free(budget)
-in wrapped end
-implement visual_layout_prepare(f,r,d,width,mode) =
-  if not(font_text_active(f)) then () else let
-    val t0 = performance_mark(rend_clock(r))
-    val () = if stored_matches(f,d,width,mode) then (* lines shaped: prepare shapes the whole document, the count only matters to the budgeted callers *) seen_int(wrap_unbounded(f,r,d,width,mode,@{first=0,last=doc_nlines(d)}))
-      else fresh(f,r,d,width,mode,true)
-  in performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0) end
-implement visual_layout_prepare_deferred(f,r,d,width,mode) =
-  if not(font_text_active(f)) orelse stored_matches(f,d,width,mode) then () else let
-    val t0 = performance_mark(rend_clock(r))
-    val () = fresh(f,r,d,width,mode,false)
-  in performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0) end
+fun rekey(rows: &VisualRows >> VisualRows, key: VisualKey): void = let
+    val+ @VisualRows(t, m, l, data, n, old, plans) = rows
+    val () = old := with_build(key, old.build)
+    prval () = fold@(rows)
+in
+    ()
+end
+
+fun wrap_stored{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    range: VisualLineRange,
+    budget: !WrapBudget
+): [n:nat] int(n) = let
+    var state = doc_visual_take(d)
+in
+    case+ state of
+    | @None_vt() => let
+            prval () = fold@(state)
+            val () = doc_visual_put(d, state)
+        in
+            0
+        end
+    | @Some_vt(rows) => let
+            val wrapped = visual_wrap_lines(f, r, d, rows, range, budget)
+            val () = rekey(rows, visual_layout_key(f, d, width, mode))
+            prval () = fold@(state)
+            val () = doc_visual_put(d, state)
+            val () =
+                if igt(wrapped.count, 0) then
+                    doc_layout_mark_rows(d, wrapped.first, wrapped.last)
+                else
+                    ()
+        in
+            wrapped.count
+        end
+end
+
+fun wrap_range_within{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    range: VisualLineRange,
+    budget: !WrapBudget
+): [n:nat] int(n) =
+    if not(font_text_active(f)) orelse not(stored_matches(f, d, width, mode)) then
+        0
+    else let
+        val t0 = performance_mark(rend_clock(r))
+        val wrapped = wrap_stored(f, r, d, width, mode, range, budget)
+    in
+        performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0);
+        wrapped
+    end
+
+fun wrap_unbounded{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    range: VisualLineRange
+): [n:nat] int(n) = let
+    val budget = WrapUnbounded()
+    val wrapped = wrap_stored(f, r, d, width, mode, range, budget)
+    val () = wrap_budget_free(budget)
+in
+    wrapped
+end
+
+implement visual_layout_wrap_range(f, r, d, width, mode, range) = let
+    val budget = WrapUnbounded()
+    val wrapped = wrap_range_within(f, r, d, width, mode, range, budget)
+    val () = wrap_budget_free(budget)
+in
+    wrapped
+end
+
+implement visual_layout_prepare(f, r, d, width, mode) =
+    if not(font_text_active(f)) then
+        ()
+    else let
+        val t0 = performance_mark(rend_clock(r))
+        val () =
+            if stored_matches(f, d, width, mode)
+            then (* lines shaped: prepare shapes the whole document, the count only matters to the budgeted callers *)
+                seen_int(wrap_unbounded(f, r, d, width, mode, @{first = 0, last = doc_nlines(d)}))
+            else
+                fresh(f, r, d, width, mode, true)
+    in
+        performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0)
+    end
+
+implement visual_layout_prepare_deferred(f, r, d, width, mode) =
+    if not(font_text_active(f)) orelse stored_matches(f, d, width, mode) then
+        ()
+    else let
+        val t0 = performance_mark(rend_clock(r))
+        val () = fresh(f, r, d, width, mode, false)
+    in
+        performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0)
+    end
 
 (* Lines shaped around the caret by visual_layout_refresh (each side). *)
 #define REFRESH_CARET_LINES 64
-fun stored_view{b:bool}(state: !option_vt(VisualRows,b)): @(bool,int,ViewMode) = case+ state of
-  | None_vt() => @(false,0,ViewEdit())
-  | Some_vt(rows) => let val+ VisualRows(t,m,l,data,n,key,plans)=rows
-      val mode=(case+ key.projection of | VisualRendered() => ViewRead() | VisualSource() => ViewEdit()): ViewMode
-    in @(true,key.width,mode) end
-fun refresh_stored{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode): bool = let
-  val () = visual_layout_prepare_deferred(f,r,d,width,mode)
-  val line = doc_line_of(d,doc_caret(d))
-  (* clamp: a caret within 64 lines of the document start has a window clipped to line 0 *)
-  val near = @{first=imax(0,isub(line,REFRESH_CARET_LINES)),last=imin(doc_nlines(d),iadd(line,REFRESH_CARET_LINES))}: VisualLineRange
-  val _ = visual_layout_wrap_range(f,r,d,width,mode,near)
-in doc_visual_active(d) end
-implement visual_layout_refresh(f,r,d) =
-  if doc_visual_active(d) then true else let
-    val state=doc_visual_take(d) val @(stored,width,mode)=stored_view(state) val ()=doc_visual_put(d,state)
-  in if stored then refresh_stored(f,r,d,width,mode) else false end
+fun stored_view{b:bool}(state: !option_vt(VisualRows, b)): @(bool, int, ViewMode) =
+    case+ state of
+    | None_vt() => @(false, 0, ViewEdit())
+    | Some_vt(rows) => let
+            val+ VisualRows(t, m, l, data, n, key, plans) = rows
+            val mode = (
+                case+ key.projection of
+                | VisualRendered() => ViewRead()
+                | VisualSource() => ViewEdit()
+            ): ViewMode
+        in
+            @(true, key.width, mode)
+        end
 
-fun line_search{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),d: !DocOf(nD1, tD1),y: int,lo: int,hi: int): int =
-  (* clamp: a y above the first line (a view scrolled above the top) finds line 0, the line before lo = 0 would be ~1 *)
-  if fuel = 0 then imax(0,isub(lo,1)) else if ige(lo,hi) then imax(0,isub(lo,1)) else let
-    val mid=iadd(lo,idiv(isub(hi,lo),2))
-  in if ile(doc_line_y(d,mid),y) then line_search(fuel-1,d,y,iadd(mid,1),hi) else line_search(fuel-1,d,y,lo,mid) end
-fun line_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1),y: int): int = line_search(LINE_SEARCH_FUEL,d,y,0,doc_nlines(d))
-fun view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1),view: VisualViewport): int =
-  iadd(if ilt(view.anchorLine,0) then 0 else doc_line_y(d,view.anchorLine),view.offset)
-fun view_band{nD1,tD1:nat}(d: !DocOf(nD1, tD1),view: VisualViewport): VisualLineRange = let
-  val top=view_top(d,view) val margin=imul(idiv(view.height,2),BAND_OVERSCAN_HALVES)
-  (* clamp: a band reaching above the document top (view offset above the top, margin) starts at y = 0 *)
-in @{first=line_at(d,imax(0,isub(top,margin))),last=line_at(d,iadd(iadd(top,view.height),margin))} end
-fun layout_height{nD1,tD1:nat}(r: !Rend,d: !DocOf(nD1, tD1),mode: ViewMode,lh: int,width: int): [h:nat] int(h) =
-  doc_layout_clocked(rend_clock(r),d,lh,if is_view_read(mode) then 1 else 0,width)
+fun refresh_stored{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode
+): bool = let
+    val () = visual_layout_prepare_deferred(f, r, d, width, mode)
+    val line = doc_line_of(d, doc_caret(d))
+    val near = @{
+        (* clamp: a caret within 64 lines of the document start has a window clipped to line 0 *)
+        first = imax(0, isub(line, REFRESH_CARET_LINES)),
+        last = imin(doc_nlines(d), iadd(line, REFRESH_CARET_LINES))
+    }: VisualLineRange
+    val _ = visual_layout_wrap_range(f, r, d, width, mode, near)
+in
+    doc_visual_active(d)
+end
+
+implement visual_layout_refresh(f, r, d) =
+    if doc_visual_active(d) then
+        true
+    else let
+        val state = doc_visual_take(d)
+        val @(stored, width, mode) = stored_view(state)
+        val () = doc_visual_put(d, state)
+    in
+        if stored then
+            refresh_stored(f, r, d, width, mode)
+        else
+            false
+    end
+
+fun line_search{nD1,tD1:nat}{n:nat} .<n>. (
+    fuel: int(n),
+    d: !DocOf(nD1, tD1),
+    y: int,
+    lo: int,
+    hi: int
+): int =
+    if fuel = 0 then
+        (* clamp: a y above the first line (a view scrolled above the top) finds line 0, the line before lo = 0 would be ~1 *)
+        imax(0, isub(lo, 1))
+    else if ige(lo, hi) then
+        (* clamp: a y above the first line (a view scrolled above the top) finds line 0, the line before lo = 0 would be ~1 *)
+        imax(0, isub(lo, 1))
+    else let
+        val mid = iadd(lo, idiv(isub(hi, lo), 2))
+    in
+        if ile(doc_line_y(d, mid), y) then
+            line_search(fuel - 1, d, y, iadd(mid, 1), hi)
+        else
+            line_search(fuel - 1, d, y, lo, mid)
+    end
+
+fun line_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int): int =
+    line_search(LINE_SEARCH_FUEL, d, y, 0, doc_nlines(d))
+
+fun view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport): int =
+    iadd(
+        if ilt(view.anchorLine, 0) then
+            0
+        else
+            doc_line_y(d, view.anchorLine),
+        view.offset
+    )
+
+fun view_band{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport): VisualLineRange = let
+    val top = view_top(d, view)
+    val margin = imul(idiv(view.height, 2), BAND_OVERSCAN_HALVES)
+in
+    @{
+        (* clamp: a band reaching above the document top (view offset above the top, margin) starts at y = 0 *)
+        first = line_at(d, imax(0, isub(top, margin))),
+        last = line_at(d, iadd(iadd(top, view.height), margin))
+    }
+end
+
+fun layout_height{nD1,tD1:nat}(
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    mode: ViewMode,
+    lh: int,
+    width: int
+): [h:nat] int(h) =
+    doc_layout_clocked(rend_clock(r), d, lh, if is_view_read(mode) then 1 else 0, width)
+
 (* Shaping a line changes heights below it, which can move other lines into the
    band, so re-lay out until the band has no placeholders (bounded). *)
-fun settle{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n),f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,lh: int,view: VisualViewport): [h:nat] int(h) = let
-  val height=layout_height(r,d,mode,lh,width)
-  val wrapped=visual_layout_wrap_range(f,r,d,width,mode,view_band(d,view))
-in if ieq(wrapped,0) then height else if fuel = 0 then layout_height(r,d,mode,lh,width)
-  else settle(fuel-1,f,r,d,width,mode,lh,view) end
-implement visual_layout_prepare_band(f,r,d,width,mode,lh,view) = let
-  (* Start workers (and their font loading) while this frame shapes the band. *)
-  val ()=if igt(visual_layout_pending(d),0) orelse not(visual_wrap_parallel_available()) then () else ()
-  val ()=visual_layout_prepare_deferred(f,r,d,width,mode)
-in settle(BAND_SETTLE_FUEL,f,r,d,width,mode,lh,view) end
+fun settle{nD1,tD1:nat}{n:nat} .<n>. (
+    fuel: int(n),
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    lh: int,
+    view: VisualViewport
+): [h:nat] int(h) = let
+    val height = layout_height(r, d, mode, lh, width)
+    val wrapped = visual_layout_wrap_range(f, r, d, width, mode, view_band(d, view))
+in
+    if ieq(wrapped, 0) then
+        height
+    else if fuel = 0 then
+        layout_height(r, d, mode, lh, width)
+    else
+        settle(fuel - 1, f, r, d, width, mode, lh, view)
+end
+
+implement visual_layout_prepare_band(f, r, d, width, mode, lh, view) = let
+    (* Start workers (and their font loading) while this frame shapes the band. *)
+    val () =
+        if igt(visual_layout_pending(d), 0) orelse not(visual_wrap_parallel_available()) then
+            ()
+        else
+            ()
+    val () = visual_layout_prepare_deferred(f, r, d, width, mode)
+in
+    settle(BAND_SETTLE_FUEL, f, r, d, width, mode, lh, view)
+end
+
 (* Worker threads shape off-screen lines; this frame only splices what they
    finished and queues more. Without workers the main thread shapes within
    budget_ns: below the band first, then above. *)
-fun background_parallel{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),band: VisualLineRange,clock: Clock): void = let
-  val state=doc_visual_take(d)
-in case+ state of
-  | ~None_vt() => doc_visual_put(d,None_vt())
-  | ~Some_vt(rows0) => let var rows=rows0
-      val t0=performance_mark(clock)
-      val wrapped=visual_wrap_parallel_step(f,d,rows,band)
-      val ()=performance_mark_end(clock,PERF_PHASE_VISUAL_PREPARE,t0)
-      val ()=doc_visual_put(d,Some_vt(rows))
-    in if igt(wrapped.count,0) then doc_layout_mark_rows(d,wrapped.first,wrapped.last) else () end end
-fun background_budget{nD1,tD1:nat}(f: !Font,r: !Rend,d: !DocOf(nD1, tD1),width: int,mode: ViewMode,band: VisualLineRange,clock: Clock,budget_ns: lint): void = let
-  val deadline=clock()+budget_ns
-  val budget=WrapUntil(clock,deadline)
-  val below=wrap_range_within(f,r,d,width,mode,@{first=iadd(band.last,1),last=doc_nlines(d)},budget)
-  val above=if clock() < deadline then wrap_range_within(f,r,d,width,mode,@{first=0,last=isub(band.first,1)},budget) else 0
-  val ()=wrap_budget_free(budget)
-in (* lines shaped: the budgeted background pass reports nothing, the next frame asks the pending count *) seen_int(iadd(below,above)) end
-implement visual_layout_background(f,r,d,width,mode,view,clock,budget_ns) =
-  if ile(visual_layout_pending(d),0) orelse not(stored_matches(f,d,width,mode)) then ()
-  else if visual_wrap_parallel_available() then background_parallel(f,d,view_band(d,view),clock)
-  else background_budget(f,r,d,width,mode,view_band(d,view),clock,budget_ns)
+fun background_parallel{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    band: VisualLineRange,
+    clock: Clock
+): void = let
+    val state = doc_visual_take(d)
+in
+    case+ state of
+    | ~None_vt() => doc_visual_put(d, None_vt())
+    | ~Some_vt(rows0) => let
+            var rows = rows0
+            val t0 = performance_mark(clock)
+            val wrapped = visual_wrap_parallel_step(f, d, rows, band)
+            val () = performance_mark_end(clock, PERF_PHASE_VISUAL_PREPARE, t0)
+            val () = doc_visual_put(d, Some_vt(rows))
+        in
+            if igt(wrapped.count, 0) then
+                doc_layout_mark_rows(d, wrapped.first, wrapped.last)
+            else
+                ()
+        end
+end
+
+fun background_budget{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    band: VisualLineRange,
+    clock: Clock,
+    budget_ns: lint
+): void = let
+    val deadline = clock() + budget_ns
+    val budget = WrapUntil(clock, deadline)
+    val below = wrap_range_within(
+        f,
+        r,
+        d,
+        width,
+        mode,
+        @{first = iadd(band.last, 1), last = doc_nlines(d)},
+        budget
+    )
+    val above =
+        if clock() < deadline then
+            wrap_range_within(
+                f,
+                r,
+                d,
+                width,
+                mode,
+                @{first = 0, last = isub(band.first, 1)},
+                budget
+            )
+        else
+            0
+    val () = wrap_budget_free(budget)
+in (* lines shaped: the budgeted background pass reports nothing, the next frame asks the pending count *)
+    seen_int(iadd(below, above))
+end
+
+implement visual_layout_background(f, r, d, width, mode, view, clock, budget_ns) =
+    if ile(visual_layout_pending(d), 0) orelse not(stored_matches(f, d, width, mode)) then
+        ()
+    else if visual_wrap_parallel_available() then
+        background_parallel(f, d, view_band(d, view), clock)
+    else
+        background_budget(f, r, d, width, mode, view_band(d, view), clock, budget_ns)

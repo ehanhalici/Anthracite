@@ -1,8 +1,19 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
+
 (* A 16-bit glyph ID: the sum is taken modulo 65536. *)
-fun gsub_delta_add(glyph: int,delta: int): [r:int | r >= 0; r <= 65535] int(r)
+fun gsub_delta_add(glyph: int, delta: int): [r:int | r >= 0; r <= 65535] int(r)
 (* Over the indexed image: the bound coverage's rows are read as proven words. *)
-fun gsub_delta_valid{n,m:nat | m <= n}(b: !BufN(n),coverage: OtCoverageBound(m),delta: int,glyphs: int): bool
-fun gsub_array_valid{n,o,l,c:nat | o + l <= n; 6 + 2*c <= l}(b: !BufN(n),span: OtSpanAt(o,l),count: int(c),glyphs: int): bool
+fun gsub_delta_valid{n,m:nat | m <= n}(
+    b: !BufN(n),
+    coverage: OtCoverageBound(m),
+    delta: int,
+    glyphs: int
+): bool
+fun gsub_array_valid{n,o,l,c:nat | o + l <= n; 6 + 2 * c <= l}(
+    b: !BufN(n),
+    span: OtSpanAt(o, l),
+    count: int(c),
+    glyphs: int
+): bool

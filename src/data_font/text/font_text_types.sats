@@ -2,21 +2,46 @@ staload "mem.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "data_font/text/font_text_metrics.sats"
+
 (* Entries behind the head are a chain indexed by its length, so release, search and trimming recurse on the structure. *)
-datavtype FontTextChain(n:int) = FontTextEnd(0) | {n:nat} FontTextLink(n+1) of (Buf,FontSpanLayout,int,FontTextChain(n))
+datavtype FontTextChain(n:int) =
+      FontTextEnd(0)
+    | {n:nat} FontTextLink(n + 1) of (Buf, FontSpanLayout, int, FontTextChain(n))
+
 vtypedef FontTextChainAny = [n:nat] FontTextChain(n)
-datavtype FontTextCache = {n:nat} FontTextCache of (Buf,FontSpanLayout,int,FontTextChain(n))
+
+datavtype FontTextCache =
+    {n:nat} FontTextCache of (Buf, FontSpanLayout, int, FontTextChain(n))
+
 (* The last field is the session's reusable copy buffer for raw (pointer) text: a draw or width
    request from a C string is copied there instead of into a fresh buffer per call. *)
-datavtype FontTextSession = FontTextSession of (NativeTextAssets,Option_vt(FontTextCache),int,int,FontTextMetrics,Buf)
-datavtype FontTextEnable = FontTextEnabled | FontTextAlreadyEnabled | FontTextAssetsFailed of NativeAssetError
+datavtype FontTextSession =
+    FontTextSession of (NativeTextAssets, Option_vt(FontTextCache), int, int, FontTextMetrics, Buf)
+
+datavtype FontTextEnable =
+      FontTextEnabled
+    | FontTextAlreadyEnabled
+    | FontTextAssetsFailed of NativeAssetError
+
 (* A text result is a flat record sealed by a linear proof: no box per query, and a caller
    still cannot drop it unread (the seal is only opened by font_text_open). The error field
    is meaningful only when issue is FontTextFailed; value is 0 unless issue is FontTextReady. *)
-dataview FontTextSeal = FontTextSealed
-datatype FontTextIssue = FontTextReady | FontTextInactive | FontTextFailed
-typedef FontTextRead = @{issue=FontTextIssue,value=int,error=FontSpanFailure}
+dataview FontTextSeal =
+    FontTextSealed
+
+datatype FontTextIssue =
+      FontTextReady
+    | FontTextInactive
+    | FontTextFailed
+
+typedef FontTextRead = @{
+    issue = FontTextIssue,
+    value = int,
+    error = FontSpanFailure
+}
+
 vtypedef FontTextResult = (FontTextSeal | FontTextRead)
+
 fun font_text_valued(value: int): FontTextResult
 fun font_text_unready(): FontTextResult
 fun font_text_layout_error(error: FontSpanFailure): FontTextResult

@@ -11,5 +11,5 @@ fun clear_cache(f: !Font): void
 fun fill_g(g: &gmet >> _, ax: int, bx: int, top: int, bw: int, bh: int, x0: int, y0: int): void
 fun cache_get(f: !Font, cp: int, g: &gmet >> _): int
 fun cache_put(f: !Font, cp: int, g: &gmet): void
-fun cache_get_key(f: !Font,key: FontCacheKey,g: &gmet >> _): int
-fun cache_put_key(f: !Font,key: FontCacheKey,g: &gmet): void
+fun cache_get_key(f: !Font, key: FontCacheKey, g: &gmet >> _): int
+fun cache_put_key(f: !Font, key: FontCacheKey, g: &gmet): void

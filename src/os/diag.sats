@@ -14,7 +14,14 @@ macdef LOG_LEVEL_SILENT = 4
 fun diag_set_level(lvl: int): void = "mac#anth_diag_set_level"
 fun diag_get_level(): int = "mac#anth_diag_get_level"
 
-fun diag_log_raw(lvl: string, file: string, line: int, tag: string, msg: string, det: string): void = "mac#anth_diag_log"
+fun diag_log_raw(
+    lvl: string,
+    file: string,
+    line: int,
+    tag: string,
+    msg: string,
+    det: string
+): void = "mac#anth_diag_log"
 fun report_failure(event: string, path: string): void
 fun report_failure_at(event: string, path: string, file: string, line: int): void
 

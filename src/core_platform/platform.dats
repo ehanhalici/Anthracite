@@ -13,116 +13,178 @@ staload "mem.sats"
 #include "foundation/checked_ix.hats"
 
 implement event_of(n) =
-  if n = EV_CLOSE then KindClose
-  else if n = EV_RESIZE then KindResize
-  else if n = EV_EXPOSE then KindExpose
-  else if n = EV_KEY then KindKey
-  else if n = EV_DOWN then KindDown
-  else if n = EV_UP then KindUp
-  else if n = EV_MOTION then KindMotion
-  else if n = EV_WHEEL then KindWheel
-  else if n = EV_SEL_REQ then KindSelReq
-  else if n = EV_SEL_NOTIFY then KindSelNotify
-  else if n = EV_SEL_CLEAR then KindSelClear
-  else KindNone
+    if n = EV_CLOSE then
+        KindClose
+    else if n = EV_RESIZE then
+        KindResize
+    else if n = EV_EXPOSE then
+        KindExpose
+    else if n = EV_KEY then
+        KindKey
+    else if n = EV_DOWN then
+        KindDown
+    else if n = EV_UP then
+        KindUp
+    else if n = EV_MOTION then
+        KindMotion
+    else if n = EV_WHEEL then
+        KindWheel
+    else if n = EV_SEL_REQ then
+        KindSelReq
+    else if n = EV_SEL_NOTIFY then
+        KindSelNotify
+    else if n = EV_SEL_CLEAR then
+        KindSelClear
+    else
+        KindNone
 
-datavtype Plat_ = PLAT of @{
-  dpy= ptr
-, win= ulint
-, ctx= ptr
-, vi= ptr
-, list= ptr
-, im= ptr
-, ic= ptr
-, w= [w:pos] int(w)
-, h= [h:pos] int(h)
-, fd= int
-, running= Toggle
-, wm= ulint
-, clip= ulint
-, prim= ulint
-, utf8= ulint
-, targets= ulint
-, prop= ulint
-, png= ulint
-}
+datavtype Plat_ =
+    PLAT of @{
+        dpy = ptr,
+        win = ulint,
+        ctx = ptr,
+        vi = ptr,
+        list = ptr,
+        im = ptr,
+        ic = ptr,
+        w = [w:pos] int(w),
+        h = [h:pos] int(h),
+        fd = int,
+        running = Toggle,
+        wm = ulint,
+        clip = ulint,
+        prim = ulint,
+        utf8 = ulint,
+        targets = ulint,
+        prop = ulint,
+        png = ulint
+    }
+
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume Plat = Plat_
 
 fun zuli(): ulint = x_ulint0()
 
-fun plat_dead(): Plat = PLAT(@{
-  dpy= the_null_ptr, win= zuli(), ctx= the_null_ptr, vi= the_null_ptr
-, list= the_null_ptr, im= the_null_ptr, ic= the_null_ptr
-, w= PLAT_DEFAULT_W, h= PLAT_DEFAULT_H, fd= ~1, running= Off
-, wm= zuli(), clip= zuli(), prim= zuli(), utf8= zuli()
-, targets= zuli(), prop= zuli(), png= zuli()
-})
+fun plat_dead(): Plat =
+    PLAT(@{
+        dpy = the_null_ptr,
+        win = zuli(),
+        ctx = the_null_ptr,
+        vi = the_null_ptr,
+        list = the_null_ptr,
+        im = the_null_ptr,
+        ic = the_null_ptr,
+        w = PLAT_DEFAULT_W,
+        h = PLAT_DEFAULT_H,
+        fd = ~1,
+        running = Off,
+        wm = zuli(),
+        clip = zuli(),
+        prim = zuli(),
+        utf8 = zuli(),
+        targets = zuli(),
+        prop = zuli(),
+        png = zuli()
+    })
 
 fun plat_close_dead(dpy: ptr): Plat = let
-  val _ = x_close(dpy)
+    val _ = x_close(dpy)
 in
-  plat_dead()
+    plat_dead()
 end
 
 fun plat_abort_ctx(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr): Plat = let
-  val () = if ptr_is_null(ctx) then println!("event=platform_open status=rejected reason=gl_context_create_failed")
-    else println!("event=platform_open status=rejected reason=gl_make_current_failed")
-  val () = if ptr_isnot_null(ctx) then x_destroy_ctx(dpy, ctx) else ()
-  val _ = x_destroy(dpy, win)
-  val _ = if ptr_isnot_null(vi) then x_free(vi) else 0
-  val _ = if ptr_isnot_null(list) then x_free(list) else 0
-  val _ = x_close(dpy)
+    val () =
+        if ptr_is_null(ctx) then
+            println!("event=platform_open status=rejected reason=gl_context_create_failed")
+        else
+            println!("event=platform_open status=rejected reason=gl_make_current_failed")
+    val () =
+        if ptr_isnot_null(ctx) then
+            x_destroy_ctx(dpy, ctx)
+        else
+            ()
+    val _ = x_destroy(dpy, win)
+    val _ = if ptr_isnot_null(vi) then x_free(vi) else 0
+    val _ = if ptr_isnot_null(list) then x_free(list) else 0
+    val _ = x_close(dpy)
 in
-  plat_dead()
+    plat_dead()
 end
 
 fun plat_finish(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr, wm: ulint): Plat = let
-  var im: ptr = the_null_ptr
-  var ic: ptr = the_null_ptr
-  val clip = x_intern(dpy, "CLIPBOARD", 0)
-  val prim = x_intern(dpy, "PRIMARY", 0)
-  val utf8 = x_intern(dpy, "UTF8_STRING", 0)
-  val targets = x_intern(dpy, "TARGETS", 0)
-  val prop = x_intern(dpy, "ANTHRACITE_SEL", 0)
-  val png = x_intern(dpy, "image/png", 0)
-  val _ = x_flush(dpy)
+    var im: ptr = the_null_ptr
+    var ic: ptr = the_null_ptr
+    val clip = x_intern(dpy, "CLIPBOARD", 0)
+    val prim = x_intern(dpy, "PRIMARY", 0)
+    val utf8 = x_intern(dpy, "UTF8_STRING", 0)
+    val targets = x_intern(dpy, "TARGETS", 0)
+    val prop = x_intern(dpy, "ANTHRACITE_SEL", 0)
+    val png = x_intern(dpy, "image/png", 0)
+    val _ = x_flush(dpy)
 in
-  PLAT(@{
-    dpy= dpy, win= win, ctx= ctx, vi= vi, list= list, im= im, ic= ic
-  , w= PLAT_DEFAULT_W, h= PLAT_DEFAULT_H, fd= x_fd(dpy), running= On
-  , wm= wm, clip= clip, prim= prim, utf8= utf8
-  , targets= targets, prop= prop, png= png
-  })
+    PLAT(@{
+        dpy = dpy,
+        win = win,
+        ctx = ctx,
+        vi = vi,
+        list = list,
+        im = im,
+        ic = ic,
+        w = PLAT_DEFAULT_W,
+        h = PLAT_DEFAULT_H,
+        fd = x_fd(dpy),
+        running = On,
+        wm = wm,
+        clip = clip,
+        prim = prim,
+        utf8 = utf8,
+        targets = targets,
+        prop = prop,
+        png = png
+    })
 end
 
-fun plat_open_window(dpy: ptr, root: ulint, fb: ptr, visual: ptr, vi: ptr, list: ptr, depth: int): Plat = let
-  val cmap = x_create_colormap(dpy, root, visual, x_alloc_none())
-  val win = x_create_window(dpy, root, visual, depth, 80, 60, PLAT_DEFAULT_W, PLAT_DEFAULT_H, cmap)
-  val _ = x_store_name(dpy, win, "Anthracite")
-  val wm = x_intern(dpy, "WM_DELETE_WINDOW", 0)
-  val () = x_wm(dpy, win, wm)
-  val _ = x_map(dpy, win)
-  val _ = x_sync(dpy, 0)
-  val ctx = x_create_ctx(dpy, fb)
-  val made = x_make_current(dpy, win, ctx)
+fun plat_open_window(
+    dpy: ptr,
+    root: ulint,
+    fb: ptr,
+    visual: ptr,
+    vi: ptr,
+    list: ptr,
+    depth: int
+): Plat = let
+    val cmap = x_create_colormap(dpy, root, visual, x_alloc_none())
+    val win =
+        x_create_window(dpy, root, visual, depth, 80, 60, PLAT_DEFAULT_W, PLAT_DEFAULT_H, cmap)
+    val _ = x_store_name(dpy, win, "Anthracite")
+    val wm = x_intern(dpy, "WM_DELETE_WINDOW", 0)
+    val () = x_wm(dpy, win, wm)
+    val _ = x_map(dpy, win)
+    val _ = x_sync(dpy, 0)
+    val ctx = x_create_ctx(dpy, fb)
+    val made = x_make_current(dpy, win, ctx)
 in
-  if made = 0 orelse ptr_is_null(ctx) then plat_abort_ctx(dpy, win, ctx, vi, list)
-  else plat_finish(dpy, win, ctx, vi, list, wm)
+    if made = 0 orelse ptr_is_null(ctx) then
+        plat_abort_ctx(dpy, win, ctx, vi, list)
+    else
+        plat_finish(dpy, win, ctx, vi, list, wm)
 end
 
 fun plat_open_display(dpy: ptr): Plat = let
-  val screen = x_default_screen(dpy)
-  val root = x_root(dpy, screen)
-  var fb: ptr = the_null_ptr
-  var visual: ptr = the_null_ptr
-  var vi: ptr = the_null_ptr
-  var list: ptr = the_null_ptr
-  var depth: int = 0
-  val chose = x_choose_fb(dpy, screen, fb, visual, vi, list, depth)
+    val screen = x_default_screen(dpy)
+    val root = x_root(dpy, screen)
+    var fb: ptr = the_null_ptr
+    var visual: ptr = the_null_ptr
+    var vi: ptr = the_null_ptr
+    var list: ptr = the_null_ptr
+    var depth: int = 0
+    val chose = x_choose_fb(dpy, screen, fb, visual, vi, list, depth)
 in
-  if chose = 0 then plat_close_dead(dpy)
-  else plat_open_window(dpy, root, fb, visual, vi, list, depth)
+    if chose = 0 then
+        plat_close_dead(dpy)
+    else
+        plat_open_window(dpy, root, fb, visual, vi, list, depth)
 end
 
 (* XOpenDisplay is retried: a loaded X server (a nested Xephyr under CI-style load) drops
@@ -130,105 +192,148 @@ end
    reports as a plain NULL. Each failed attempt and the final rejection are logged; the
    delay grows 25 ms per attempt, so a dead display is rejected after ~0.9 s. *)
 macdef OPEN_ATTEMPTS = 6
+
 fun open_display{k:nat} .<k>. (left: int(k), attempt: int): ptr = let
-  val dpy = x_open(the_null_ptr)
+    val dpy = x_open(the_null_ptr)
 in
-  if ptr_isnot_null(dpy) then let
-    val () = if attempt > 1 then println!("event=platform_open status=retried attempts=", attempt) else ()
-  in dpy end
-  else if left = 0 then dpy
-  else let
-    val () = println!("event=platform_open status=retry reason=cannot_open_display attempt=", attempt)
-    val paused = os_pause_microseconds(25000 * attempt)
-    val () = if paused <> 0 then println!("event=platform_open status=retry_no_delay reason=sleep_interrupted") else ()
-  in open_display(left - 1, attempt + 1) end
+    if ptr_isnot_null(dpy) then let
+        val () =
+            if attempt > 1 then
+                println!("event=platform_open status=retried attempts=", attempt)
+            else
+                ()
+    in
+        dpy
+    end else if left = 0 then
+        dpy
+    else let
+        val () = println!(
+            "event=platform_open status=retry reason=cannot_open_display attempt=",
+            attempt
+        )
+        val paused = os_pause_microseconds(25000 * attempt)
+        val () =
+            if paused <> 0 then
+                println!("event=platform_open status=retry_no_delay reason=sleep_interrupted")
+            else
+                ()
+    in
+        open_display(left - 1, attempt + 1)
+    end
 end
 
 implement plat_open() = let
-  val () = x_install_signals()
-  val () = x_err_install()
-  val dpy = open_display(OPEN_ATTEMPTS, 1)
+    val () = x_install_signals()
+    val () = x_err_install()
+    val dpy = open_display(OPEN_ATTEMPTS, 1)
 in
-  if ptr_is_null(dpy) then let
-    val () = println!("event=platform_open status=rejected reason=cannot_open_display attempts=", OPEN_ATTEMPTS + 1)
-  in plat_dead() end else plat_open_display(dpy)
+    if ptr_is_null(dpy) then let
+        val () = println!(
+            "event=platform_open status=rejected reason=cannot_open_display attempts=",
+            OPEN_ATTEMPTS + 1
+        )
+    in
+        plat_dead()
+    end else
+        plat_open_display(dpy)
 end
 
 implement plat_close(p) = let
-  val+~PLAT(r) = p
+    val+ ~PLAT(r) = p
 in
-  if ptr_is_null(r.dpy) then () else let
-    val _ = x_make_current_drop(r.dpy, zuli(), the_null_ptr)
-    val () = x_close_im(r.im, r.ic)
-    val () = x_destroy_ctx(r.dpy, r.ctx)
-    val _ = x_destroy(r.dpy, r.win)
-    val _ = if ptr_isnot_null(r.vi) then x_free(r.vi) else 0
-    val _ = if ptr_isnot_null(r.list) then x_free(r.list) else 0
-    val _ = x_close(r.dpy)
-  in
-    ()
-  end
+    if ptr_is_null(r.dpy) then
+        ()
+    else let
+        val _ = x_make_current_drop(r.dpy, zuli(), the_null_ptr)
+        val () = x_close_im(r.im, r.ic)
+        val () = x_destroy_ctx(r.dpy, r.ctx)
+        val _ = x_destroy(r.dpy, r.win)
+        val _ = if ptr_isnot_null(r.vi) then x_free(r.vi) else 0
+        val _ =
+            if ptr_isnot_null(r.list) then
+                x_free(r.list)
+            else
+                0
+        val _ = x_close(r.dpy)
+    in
+        ()
+    end
 end
 
 implement plat_ok(p) =
-  case+ p of
-  | @PLAT(r) => let
-      val k = not(ptr_is_null(r.dpy))
-    in
-      fold@(p); k
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val k = not(ptr_is_null(r.dpy))
+        in
+            fold@(p);
+            k
+        end
 
 implement platform_dimensions(p, w, h) =
-  case+ p of
-  | @PLAT(r) => let
-      val () = w := r.w
-      val () = h := r.h
-    in
-      fold@(p)
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val () = w := r.w
+            val () = h := r.h
+        in
+            fold@(p)
+        end
 
 implement plat_set_wh(p, w, h) =
-  case+ p of
-  | @PLAT(r) => let
-      val () = r.w := w
-      val () = r.h := h
-    in
-      fold@(p)
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val () = r.w := w
+            val () = r.h := h
+        in
+            fold@(p)
+        end
 
 implement plat_running(p) =
-  case+ p of
-  | @PLAT(r) => let
-      val k = (if x_sig_exit() = 1 then Off else r.running): Toggle
-    in
-      fold@(p); k
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val k = (if x_sig_exit() = 1 then Off else r.running): Toggle
+        in
+            fold@(p);
+            k
+        end
 
 implement plat_stop(p) =
-  case+ p of
-  | @PLAT(r) => let
-      val () = r.running := Off
-    in
-      fold@(p)
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val () = r.running := Off
+        in
+            fold@(p)
+        end
 
 implement plat_pending(p) =
-  case+ p of
-  | @PLAT(r) => let
-      val n: [n:nat] int(n) = (if x_sig_exit() = 1 then 0 else checked_nat("plat_pending", x_pending(r.dpy)))
-    in
-      fold@(p); n
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val n: [n:nat] int(n) = (
+                if x_sig_exit() = 1 then
+                    0
+                else
+                    checked_nat("plat_pending", x_pending(r.dpy))
+            )
+        in
+            fold@(p);
+            n
+        end
 
 implement plat_wait(p, ms) =
-  case+ p of
-  | @PLAT(r) => let
-      val _ = x_flush(r.dpy)
-      val n: [r:int | r >= ~1] int(r) = (if x_sig_exit() = 1 then 0
-        else if x_pending(r.dpy) > 0 then 1 else checked_or_neg1("plat_wait", x_poll(r.fd, ms)))
-    in
-      fold@(p); n
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val _ = x_flush(r.dpy)
+            val n: [r:int | r >= ~1] int(r) = (
+                if x_sig_exit() = 1 then
+                    0
+                else if x_pending(r.dpy) > 0 then
+                    1
+                else
+                    checked_or_neg1("plat_wait", x_poll(r.fd, ms))
+            )
+        in
+            fold@(p);
+            n
+        end
 
 (* An epoll set of the X connection and fd; its descriptor is then the one polled. The
    record's events word is EPOLLIN (1); its data is not used (the set is only polled), and
@@ -238,98 +343,109 @@ macdef EPOLL_ADD = 1
 macdef EPOLL_RECORD_BYTES = 16
 
 fun epoll_add(set: int, fd: int): bool = let
-  var record: Buf = buf_make(EPOLL_RECORD_BYTES)
-  val () = buf_push(record, 1)
-  val () = buf_extend(record, EPOLL_RECORD_BYTES - 1)
-  val ok = os_epoll_ctl(set, EPOLL_ADD, fd, buf_ptr(record)) = 0
-  val () = buf_free(record)
-in ok end
+    var record: Buf = buf_make(EPOLL_RECORD_BYTES)
+    val () = buf_push(record, 1)
+    val () = buf_extend(record, EPOLL_RECORD_BYTES - 1)
+    val ok = os_epoll_ctl(set, EPOLL_ADD, fd, buf_ptr(record)) = 0
+    val () = buf_free(record)
+in
+    ok
+end
 
 fun epoll_of(x_fd: int, fd: int): int = let
-  val set = os_epoll_create(EPOLL_CLOSE_ON_EXEC)
+    val set = os_epoll_create(EPOLL_CLOSE_ON_EXEC)
 in
-  if set < 0 then x_fd
-  else if epoll_add(set, x_fd) andalso epoll_add(set, fd) then set
-  else x_fd
+    if set < 0 then
+        x_fd
+    else if epoll_add(set, x_fd) andalso epoll_add(set, fd) then
+        set
+    else
+        x_fd
 end
 
 implement plat_also_wake(p, fd) =
-  case+ p of
-  | @PLAT(r) => let
-      val () = if fd >= 0 then r.fd := epoll_of(r.fd, fd) else ()
-    in
-      fold@(p)
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val () = if fd >= 0 then r.fd := epoll_of(r.fd, fd) else ()
+        in
+            fold@(p)
+        end
 
 implement plat_ensure_im(p) =
-  case+ p of
-  | @PLAT(r) => let
-      val need = ptr_is_null(r.ic)
-      var im: ptr = r.im
-      var ic: ptr = r.ic
-      val () = if need then x_open_im(r.dpy, r.win, im, ic) else ()
-      val () = r.im := im
-      val () = r.ic := ic
-    in
-      fold@(p)
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val need = ptr_is_null(r.ic)
+            var im: ptr = r.im
+            var ic: ptr = r.ic
+            val () =
+                if need then
+                    x_open_im(r.dpy, r.win, im, ic)
+                else
+                    ()
+            val () = r.im := im
+            val () = r.ic := ic
+        in
+            fold@(p)
+        end
 
 implement plat_next(p, ev) =
-  case+ p of
-  | @PLAT(r) => let
-      val () = x_next(r.dpy, r.ic, r.wm, ev)
-    in
-      fold@(p)
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val () = x_next(r.dpy, r.ic, r.wm, ev)
+        in
+            fold@(p)
+        end
 
 implement plat_swap(p) =
-  case+ p of
-  | @PLAT(r) => let
-      val () = x_swap(r.dpy, r.win)
-    in
-      fold@(p)
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val () = x_swap(r.dpy, r.win)
+        in
+            fold@(p)
+        end
 
 implement plat_own(p, primary) =
-  case+ p of
-  | @PLAT(r) => let
-      val sel = (if primary then r.prim else r.clip): ulint
-      val () = x_sel_own(r.dpy, sel, r.win)
-    in
-      fold@(p)
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val sel = (if primary then r.prim else r.clip): ulint
+            val () = x_sel_own(r.dpy, sel, r.win)
+        in
+            fold@(p)
+        end
 
 implement plat_owns(p, primary) =
-  case+ p of
-  | @PLAT(r) => let
-      val sel = (if primary then r.prim else r.clip): ulint
-      val owner = x_sel_owner(r.dpy, sel)
-      val mine = owner = r.win
-    in
-      fold@(p); mine
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val sel = (if primary then r.prim else r.clip): ulint
+            val owner = x_sel_owner(r.dpy, sel)
+            val mine = owner = r.win
+        in
+            fold@(p);
+            mine
+        end
 
 implement plat_paste(p, primary) =
-  case+ p of
-  | @PLAT(r) => let
-      val sel = (if primary then r.prim else r.clip): ulint
-      val () = x_sel_convert(r.dpy, r.win, sel, r.utf8, r.prop)
-    in
-      fold@(p)
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val sel = (if primary then r.prim else r.clip): ulint
+            val () = x_sel_convert(r.dpy, r.win, sel, r.utf8, r.prop)
+        in
+            fold@(p)
+        end
 
 implement plat_reply(p, ev, data, n) =
-  case+ p of
-  | @PLAT(r) => let
-      val () = x_sel_reply(r.dpy, ev, data, n, r.utf8, r.targets, r.png)
-    in
-      fold@(p)
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val () = x_sel_reply(r.dpy, ev, data, n, r.utf8, r.targets, r.png)
+        in
+            fold@(p)
+        end
 
 implement plat_read(p, ev, dst, cap) =
-  case+ p of
-  | @PLAT(r) => let
-      val n = checked_upto("plat_read", x_sel_read(r.dpy, r.win, ev_atom2(ev), dst, cap), cap)
-    in
-      fold@(p); n
-    end
+    case+ p of
+    | @PLAT(r) => let
+            val n = checked_upto("plat_read", x_sel_read(r.dpy, r.win, ev_atom2(ev), dst, cap), cap)
+        in
+            fold@(p);
+            n
+        end

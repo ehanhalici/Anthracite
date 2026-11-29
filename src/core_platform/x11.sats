@@ -1,9 +1,10 @@
 %{#
 #include "core_platform/x11.cats"
 %}
+
 staload "core_platform/input.sats"
 
-abst@ype event = $extype"anth_event"
+abst@ype event = $extype "anth_event"
 
 macdef EV_CLOSE = $extval(int, "ANTH_EV_CLOSE")
 macdef EV_RESIZE = $extval(int, "ANTH_EV_RESIZE")
@@ -40,11 +41,27 @@ fun x_close(dpy: ptr): int = "mac#XCloseDisplay"
 fun x_free(p: ptr): int = "mac#XFree"
 fun x_alloc_none(): int = "mac#anth_alloc_none"
 
-fun x_choose_fb(dpy: ptr, screen: int, fb: &ptr >> _, visual: &ptr >> _,
-  vi: &ptr >> _, list: &ptr >> _, depth: &int >> _): int = "mac#anth_choose_fb"
+fun x_choose_fb(
+    dpy: ptr,
+    screen: int,
+    fb: &ptr >> _,
+    visual: &ptr >> _,
+    vi: &ptr >> _,
+    list: &ptr >> _,
+    depth: &int >> _
+): int = "mac#anth_choose_fb"
 fun x_ulint0(): ulint = "mac#anth_ulint0"
-fun x_create_window(dpy: ptr, root: ulint, vis: ptr, depth: int,
-  x: int, y: int, w: int, h: int, cmap: ulint): ulint = "mac#anth_create_window"
+fun x_create_window(
+    dpy: ptr,
+    root: ulint,
+    vis: ptr,
+    depth: int,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    cmap: ulint
+): ulint = "mac#anth_create_window"
 fun x_wm(dpy: ptr, win: ulint, atom: ulint): void = "mac#anth_wm"
 fun x_create_ctx(dpy: ptr, fb: ptr): ptr = "mac#anth_create_ctx"
 fun x_make_current(dpy: ptr, win: ulint, ctx: ptr): int = "mac#anth_make_current"
@@ -80,9 +97,22 @@ fun mod_alt(): int = "mac#anth_mod_alt"
 fun x_install_signals(): void = "mac#anth_install_signals"
 fun x_sig_exit(): int = "mac#anth_sig_received"
 
-fun x_sel_reply(dpy: ptr, ev: &event, data: ptr, n: int,
-  utf8: ulint, targets: ulint, png: ulint): void = "mac#anth_sel_reply"
+fun x_sel_reply(
+    dpy: ptr,
+    ev: &event,
+    data: ptr,
+    n: int,
+    utf8: ulint,
+    targets: ulint,
+    png: ulint
+): void = "mac#anth_sel_reply"
 fun x_sel_read(dpy: ptr, win: ulint, prop: ulint, dst: ptr, cap: int): int = "mac#anth_sel_read"
-fun x_sel_convert(dpy: ptr, win: ulint, sel: ulint, target: ulint, prop: ulint): void = "mac#anth_sel_convert"
+fun x_sel_convert(
+    dpy: ptr,
+    win: ulint,
+    sel: ulint,
+    target: ulint,
+    prop: ulint
+): void = "mac#anth_sel_convert"
 fun x_sel_own(dpy: ptr, sel: ulint, win: ulint): void = "mac#anth_sel_own"
 fun x_sel_owner(dpy: ptr, sel: ulint): ulint = "mac#anth_sel_owner"

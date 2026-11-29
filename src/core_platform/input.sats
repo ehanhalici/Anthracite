@@ -7,23 +7,27 @@ staload "foundation/int_kinds.sats"
 
 (* The kind of an event, for the repaint decision of the loop. *)
 datatype EvKind =
-  | KindNone
-  | KindClose
-  | KindResize
-  | KindExpose
-  | KindKey
-  | KindDown
-  | KindUp
-  | KindMotion
-  | KindWheel
-  | KindSelReq
-  | KindSelNotify
-  | KindSelClear
+    | KindNone
+    | KindClose
+    | KindResize
+    | KindExpose
+    | KindKey
+    | KindDown
+    | KindUp
+    | KindMotion
+    | KindWheel
+    | KindSelReq
+    | KindSelNotify
+    | KindSelClear
 
 fun is_kind_ev(a: EvKind, b: EvKind): bool
 
 (* The held modifier keys of a key, button or motion event. *)
-typedef Mods = @{ctrl= bool, shift= bool, alt= bool}
+typedef Mods = @{
+    ctrl = bool,
+    shift = bool,
+    alt = bool
+}
 
 (* A key: printable ASCII (letters lower-case), a KEYCODE_* value up to F12 (283),
    or 0 for a key the keymap has no name for. *)
@@ -33,7 +37,8 @@ typedef KeyChar = [c:nat | c <= 122] int(c)
 
 (* One key press: its key, its letter or digit when it has one, the held modifiers.
    Linear (boxed): it is freed exactly once, by key_press_free or with its event. *)
-datavtype KeyPress = KeyPressOf of (KeyId, Option_vt(KeyChar), Mods)
+datavtype KeyPress =
+    KeyPressOf of (KeyId, Option_vt(KeyChar), Mods)
 
 fun key_press_free(k: KeyPress): void
 fun key_press_key(k: !KeyPress): KeyId
@@ -45,32 +50,49 @@ fun key_press_char(k: !KeyPress): [r:nat | r <= 122] int(r)
 
 (* The named editing keys. *)
 datatype Key =
-  | KeyLeft
-  | KeyRight
-  | KeyUp
-  | KeyDown
-  | KeyBackspace
-  | KeyDelete
-  | KeyHome
-  | KeyEnd
-  | KeyReturn
-  | KeyTab
-  | KeyEscape
-  | KeyPageUp
-  | KeyPageDown
+    | KeyLeft
+    | KeyRight
+    | KeyUp
+    | KeyDown
+    | KeyBackspace
+    | KeyDelete
+    | KeyHome
+    | KeyEnd
+    | KeyReturn
+    | KeyTab
+    | KeyEscape
+    | KeyPageUp
+    | KeyPageDown
 
 (* The KeyId of a named key: KEYCODE_LEFT (257) .. KEYCODE_PAGE_DOWN (269). *)
 fun key_code(k: Key): [c:int | 257 <= c; c <= 269] int(c)
 fun key_press_is(k: !KeyPress, key: Key): bool
 
 (* Buttons 1-3 press and release (EvButton); 4 and 5 are the wheel (EvWheel). *)
-datatype Btn = BtnLeft | BtnMiddle | BtnRight | BtnWheelUp | BtnWheelDown
+datatype Btn =
+      BtnLeft
+    | BtnMiddle
+    | BtnRight
+    | BtnWheelUp
+    | BtnWheelDown
 
 fun is_btn(a: Btn, b: Btn): bool
 
-datatype Press = Pressed | Released
+datatype Press =
+      Pressed
+    | Released
 
 (* A button or wheel event at a window point. *)
-typedef Pointer = @{btn= Btn, x= ScreenX, y= ScreenY, mods= Mods}
+typedef Pointer = @{
+    btn = Btn,
+    x = ScreenX,
+    y = ScreenY,
+    mods = Mods
+}
+
 (* A pointer motion to a window point. *)
-typedef Spot = @{x= ScreenX, y= ScreenY, mods= Mods}
+typedef Spot = @{
+    x = ScreenX,
+    y = ScreenY,
+    mods = Mods
+}

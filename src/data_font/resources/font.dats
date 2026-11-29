@@ -2,10 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef FONT_OPEN_FILE_INITIAL_BYTES = 1
 macdef FONT_OPEN_BUFFER_INITIAL_BYTES = 8192
-
 
 staload "mem.sats"
 staload "core_runtime/performance.sats"
@@ -29,7 +29,6 @@ staload "data_font/text/font_text.sats"
 staload "data_font/private/font_text_owner.sats"
 staload "data_font/resources/font_registry.sats"
 
-
 #define FONT_ATLAS_WIDTH_PIXELS 1024
 #define FONT_ATLAS_HEIGHT_PIXELS 1024
 #define FONT_ATLAS_BYTES 1048576
@@ -51,32 +50,74 @@ staload "data_font/resources/font_registry.sats"
 #define FONT_CFF_STACK_WORDS 64
 #define FONT_CFF_STACK_BYTES 256
 
-datavtype Font_ = FONT of @{
-  file= Buf, dir= BufN(3392), fb_dir= BufN(3392), sy_dir= BufN(3392), em_dir= BufN(3392), fb_file= Option_vt(Buf), sy_file= Option_vt(Buf), em_file= Option_vt(Buf), info= SfntMetadata, fb_info= SfntMetadata, sy_info= SfntMetadata, em_info= SfntMetadata, atlas= BufN(FONT_ATLAS_BYTES), cache= BufN(FONT_CACHE_BYTES)
-, xs= BufN(FONT_POINT_BYTES), ys= BufN(FONT_POINT_BYTES), fl= BufN(FONT_FLAG_BYTES)
-, ends= BufN(FONT_END_BYTES), edges= BufN(FONT_EDGE_BYTES), cov= BufN(FONT_COVERAGE_BYTES)
-, px= [n:nat] int(n), asc= int, desc= int, lgap= int
-, npts= [n:nat | n <= 3200] int(n), nends= [n:nat | n <= 512] int(n), nedges= [n:nat | n <= 10000] int(n)
-, pen_x= int, pen_y= int, row_h= int
-, aw= [n:nat] int(n), ah= [n:nat] int(n), tex= uint
-, has_ttf= Toggle, line_h= [n:nat] int(n), asc_px= [n:nat] int(n)
-, fb_has= Toggle, sy_has= Toggle, em_has= Toggle
-, native_primary= Option_vt(NativeShapeCache), native_fallback= Option_vt(NativeShapeCache), native_symbol= Option_vt(NativeShapeCache), native_emoji= Option_vt(NativeShapeCache)
-, native_generation= int, native_fb_generation= int, native_sy_generation= int, native_em_generation= int
-, cff_ctx= SfntCffContext, fb_cff_ctx= SfntCffContext, sy_cff_ctx= SfntCffContext, em_cff_ctx= SfntCffContext
-, cff_stk= BufN(FONT_CFF_STACK_BYTES)
-, text_session= Option_vt(FontTextSession)
-, registry= [n:pos] int(n)
-(* Face files this Font was loaded from, so another thread can open the same faces. *)
-, source_id= [n:nat] int(n), primary_path= Buf, fallback_path= Buf
-}
+datavtype Font_ =
+    FONT of @{
+        file = Buf,
+        dir = BufN(3392),
+        fb_dir = BufN(3392),
+        sy_dir = BufN(3392),
+        em_dir = BufN(3392),
+        fb_file = Option_vt(Buf),
+        sy_file = Option_vt(Buf),
+        em_file = Option_vt(Buf),
+        info = SfntMetadata,
+        fb_info = SfntMetadata,
+        sy_info = SfntMetadata,
+        em_info = SfntMetadata,
+        atlas = BufN(FONT_ATLAS_BYTES),
+        cache = BufN(FONT_CACHE_BYTES),
+        xs = BufN(FONT_POINT_BYTES),
+        ys = BufN(FONT_POINT_BYTES),
+        fl = BufN(FONT_FLAG_BYTES),
+        ends = BufN(FONT_END_BYTES),
+        edges = BufN(FONT_EDGE_BYTES),
+        cov = BufN(FONT_COVERAGE_BYTES),
+        px = [n:nat] int(n),
+        asc = int,
+        desc = int,
+        lgap = int,
+        npts = [n:nat | n <= 3200] int(n),
+        nends = [n:nat | n <= 512] int(n),
+        nedges = [n:nat | n <= 10000] int(n),
+        pen_x = int,
+        pen_y = int,
+        row_h = int,
+        aw = [n:nat] int(n),
+        ah = [n:nat] int(n),
+        tex = uint,
+        has_ttf = Toggle,
+        line_h = [n:nat] int(n),
+        asc_px = [n:nat] int(n),
+        fb_has = Toggle,
+        sy_has = Toggle,
+        em_has = Toggle,
+        native_primary = Option_vt(NativeShapeCache),
+        native_fallback = Option_vt(NativeShapeCache),
+        native_symbol = Option_vt(NativeShapeCache),
+        native_emoji = Option_vt(NativeShapeCache),
+        native_generation = int,
+        native_fb_generation = int,
+        native_sy_generation = int,
+        native_em_generation = int,
+        cff_ctx = SfntCffContext,
+        fb_cff_ctx = SfntCffContext,
+        sy_cff_ctx = SfntCffContext,
+        em_cff_ctx = SfntCffContext,
+        cff_stk = BufN(FONT_CFF_STACK_BYTES),
+        text_session = Option_vt(FontTextSession),
+        registry = [n:pos] int(n)
+        (* Face files this Font was loaded from, so another thread can open the same faces. *)
+        ,
+        source_id = [n:nat] int(n),
+        primary_path = Buf,
+        fallback_path = Buf
+    }
+
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume Font = Font_
 
-
 (* Font resource ownership and private storage access. *)
 staload "data_font/private/font_storage.sats"
-
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "data_font/resources/private/font/ztex.hats"

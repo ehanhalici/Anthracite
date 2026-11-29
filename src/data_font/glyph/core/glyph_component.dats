@@ -7,82 +7,184 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
 fun has(flags: int, mask: int): bool = anth_bit(flags, mask) = 1
+
 fun number(v: int): double = g0int2float_int_double(v)
-fun f214 {c,at:nat | at + 2 <= c} (b: !BufN(c), at: int(at)): double = number(sfnt_s16(b,at)) / 16384.0
+
+fun f214{c,at:nat | at + 2 <= c}(b: !BufN(c), at: int(at)): double =
+    number(sfnt_s16(b, at)) / 16384.0
 
 (* The bytes after the glyph index and the flags: two arguments (words or bytes) and the
    optional scale words. *)
-fun arg_bytes(flags: int): [a:int | 2 <= a; a <= 4] int(a) = if has(flags,1) then 4 else 2
+fun arg_bytes(flags: int): [a:int | 2 <= a; a <= 4] int(a) = if has(flags, 1) then 4 else 2
 
 fun matrix_size(flags: int): [m:int | 0 <= m; m <= 8] int(m) =
-  if has(flags,8) then 2 else if has(flags,64) then 4 else if has(flags,128) then 8 else 0
+    if has(flags, 8) then
+        2
+    else if has(flags, 64) then
+        4
+    else if has(flags, 128) then
+        8
+    else
+        0
 
 fun matrix_flags_valid(flags: int): bool = let
-  val count = iadd(iadd(if has(flags,8) then 1 else 0,if has(flags,64) then 1 else 0),
-    if has(flags,128) then 1 else 0)
-in ile(count,1) end
+    val count = iadd(
+        iadd(if has(flags, 8) then 1 else 0, if has(flags, 64) then 1 else 0),
+        if has(flags, 128) then 1 else 0
+    )
+in
+    ile(count, 1)
+end
 
-fun matrix_read {c,q,m:nat | q + m <= c; m <= 8} (b: !BufN(c), q: int(q), m: int(m)): GlyphMatrix =
-  if m = 2 then let val s = f214(b,q) in @{xx=s,xy=0.0,yx=0.0,yy=s} end
-  else if m = 4 then @{xx=f214(b,q),xy=0.0,yx=0.0,yy=f214(b,q + 2)}
-  else if m = 8 then @{xx=f214(b,q),xy=f214(b,q + 4),yx=f214(b,q + 2),yy=f214(b,q + 6)}
-  else @{xx=1.0,xy=0.0,yx=0.0,yy=1.0}
+fun matrix_read{c,q,m:nat | q + m <= c; m <= 8}(b: !BufN(c), q: int(q), m: int(m)): GlyphMatrix =
+    if m = 2 then let
+        val s = f214(b, q)
+    in
+        @{xx = s, xy = 0.0, yx = 0.0, yy = s}
+    end else if m = 4 then
+        @{xx = f214(b, q), xy = 0.0, yx = 0.0, yy = f214(b, q + 2)}
+    else if m = 8 then
+        @{xx = f214(b, q), xy = f214(b, q + 4), yx = f214(b, q + 2), yy = f214(b, q + 6)}
+    else
+        @{xx = 1.0, xy = 0.0, yx = 0.0, yy = 1.0}
 
 (* A word or byte argument is signed when the xy-values flag asks for it. *)
-fun signed_word(signed: bool, v: [v:nat | v <= 65535] int(v)): [r:int | ~32768 <= r; r <= 65535] int(r) =
-  if signed then (if v >= 32768 then v - 65536 else v) else v
+fun signed_word(
+    signed: bool,
+    v: [v:nat | v <= 65535] int(v)
+): [r:int | ~32768 <= r; r <= 65535] int(r) =
+    if signed then
+        (if v >= 32768 then v - 65536 else v)
+    else
+        v
 
-fun signed_byte(signed: bool, v: [v:nat | v <= 255] int(v)): [r:int | ~32768 <= r; r <= 65535] int(r) =
-  if signed then (if v >= 128 then v - 256 else v) else v
+fun signed_byte(
+    signed: bool,
+    v: [v:nat | v <= 255] int(v)
+): [r:int | ~32768 <= r; r <= 65535] int(r) =
+    if signed then
+        (if v >= 128 then v - 256 else v)
+    else
+        v
 
 fun offset_mode_of(flags: int): ComponentOffset =
-  if has(flags,2048) andalso not(has(flags,4096)) then ScaledOffset() else UnscaledOffset()
+    if has(flags, 2048) andalso not(has(flags, 4096)) then
+        ScaledOffset()
+    else
+        UnscaledOffset()
 
-fun placement_of {a,c:int | ~32768 <= a; a <= 65535; ~32768 <= c; c <= 65535} (flags: int, arg1: int(a), arg2: int(c)): ComponentPlacement =
-  @{points=not(has(flags,2)),first=arg1,second=arg2,mode=offset_mode_of(flags)}
+fun placement_of{a,c:int | ~32768 <= a; a <= 65535; ~32768 <= c; c <= 65535}(
+    flags: int,
+    arg1: int(a),
+    arg2: int(c)
+): ComponentPlacement =
+    @{points = not(has(flags, 2)), first = arg1, second = arg2, mode = offset_mode_of(flags)}
 
 (* Both arguments lie in the 2 or 4 bytes after the glyph index and the flags. *)
-fun component_placement {c,at,a:nat | at + 4 + a <= c; 2 <= a; a <= 4} (
-  b: !BufN(c), at: int(at), a: int(a), flags: int
+fun component_placement{c,at,a:nat | at + 4 + a <= c; 2 <= a; a <= 4}(
+    b: !BufN(c),
+    at: int(at),
+    a: int(a),
+    flags: int
 ): ComponentPlacement =
-  if a = 4 then placement_of(flags,signed_word(has(flags,2),sfnt_u16(b,at + 4)),signed_word(has(flags,2),sfnt_u16(b,at + 6)))
-  else let
-    val pair = sfnt_u16(b,at + 4)
-    val first = pair / 256
-  in placement_of(flags,signed_byte(has(flags,2),first),signed_byte(has(flags,2),pair - 256 * first)) end
+    if a = 4 then
+        placement_of(
+            flags,
+            signed_word(has(flags, 2), sfnt_u16(b, at + 4)),
+            signed_word(has(flags, 2), sfnt_u16(b, at + 6))
+        )
+    else let
+        val pair = sfnt_u16(b, at + 4)
+        val first = pair / 256
+    in
+        placement_of(
+            flags,
+            signed_byte(has(flags, 2), first),
+            signed_byte(has(flags, 2), pair - 256 * first)
+        )
+    end
 
-fun component_record {c,at,a,m,p,l,g:nat | at + 4 + a + m <= c; 2 <= a; a <= 4; m <= 8; g <= 65535; p + 4 + a + m <= l} (
-  b: !BufN(c), at: int(at), p: int(p), l: int(l), flags: int, gi: int(g), a: int(a), m: int(m)
+fun component_record
+    {c,at,a,m,p,l,g:nat |
+        at + 4 + a + m <= c;
+        2 <= a;
+        a <= 4;
+        m <= 8;
+        g <= 65535;
+        p + 4 + a + m <= l
+    }
+(
+    b: !BufN(c),
+    at: int(at),
+    p: int(p),
+    l: int(l),
+    flags: int,
+    gi: int(g),
+    a: int(a),
+    m: int(m)
 ): GlyphComponentOf(p, l) =
-  @{glyph=gi,placement=component_placement(b,at,a,flags),matrix=matrix_read(b,at + 4 + a,m),
-    next=p + 4 + a + m,more=has(flags,32),
-    use_metrics=has(flags,512),round_grid=has(flags,4),instructions=has(flags,256)}
+    @{
+        glyph = gi,
+        placement = component_placement(b, at, a, flags),
+        matrix = matrix_read(b, at + 4 + a, m),
+        next = p + 4 + a + m,
+        more = has(flags, 32),
+        use_metrics = has(flags, 512),
+        round_grid = has(flags, 4),
+        instructions = has(flags, 256)
+    }
 
-implement glyph_component_read(b,o,l,p,glyphs) =
-  if l - p < 4 then InvalidComponent() else let
-    val at = o + p
-    val flags = sfnt_u16(b,at)
-    val gi = sfnt_u16(b,at + 2)
-    val a = arg_bytes(flags)
-    val m = matrix_size(flags)
-  in if not(matrix_flags_valid(flags)) then InvalidComponent()
-    else if 4 + a + m > l - p then InvalidComponent()
-    else if gi >= glyphs then InvalidComponent()
-    else ParsedComponent(component_record(b,at,p,l,flags,gi,a,m)) end
+implement glyph_component_read(b, o, l, p, glyphs) =
+    if l - p < 4 then
+        InvalidComponent()
+    else let
+        val at = o + p
+        val flags = sfnt_u16(b, at)
+        val gi = sfnt_u16(b, at + 2)
+        val a = arg_bytes(flags)
+        val m = matrix_size(flags)
+    in
+        if not(matrix_flags_valid(flags)) then
+            InvalidComponent()
+        else if 4 + a + m > l - p then
+            InvalidComponent()
+        else if gi >= glyphs then
+            InvalidComponent()
+        else
+            ParsedComponent(component_record(b, at, p, l, flags, gi, a, m))
+    end
 
-implement glyph_identity() = @{matrix= @{xx=1.0,xy=0.0,yx=0.0,yy=1.0},dx=0.0,dy=0.0}
-implement glyph_matrix_point(m,x,y) = @(m.xx*x + m.xy*y,m.yx*x + m.yy*y)
+implement glyph_identity() =
+    @{matrix = @{xx = 1.0, xy = 0.0, yx = 0.0, yy = 1.0}, dx = 0.0, dy = 0.0}
+
+implement glyph_matrix_point(m, x, y) = @(m.xx * x + m.xy * y, m.yx * x + m.yy * y)
 
 fun matrix_product(a: GlyphMatrix, b: GlyphMatrix): GlyphMatrix =
-  @{xx=a.xx*b.xx + a.xy*b.yx,xy=a.xx*b.xy + a.xy*b.yy,
-    yx=a.yx*b.xx + a.yy*b.yx,yy=a.yx*b.xy + a.yy*b.yy}
+    @{
+        xx = a.xx * b.xx + a.xy * b.yx,
+        xy = a.xx * b.xy + a.xy * b.yy,
+        yx = a.yx * b.xx + a.yy * b.yx,
+        yy = a.yx * b.xy + a.yy * b.yy
+    }
 
-fun component_offset(child: GlyphComponent): @(double,double) = let val p=child.placement
-in if p.points then @(0.0,0.0) else case+ p.mode of
-    | UnscaledOffset() => @(number(p.first),number(p.second))
-    | ScaledOffset() => glyph_matrix_point(child.matrix,number(p.first),number(p.second)) end
+fun component_offset(child: GlyphComponent): @(double, double) = let
+    val p = child.placement
+in
+    if p.points then
+        @(0.0, 0.0)
+    else
+        case+ p.mode of
+        | UnscaledOffset() => @(number(p.first), number(p.second))
+        | ScaledOffset() => glyph_matrix_point(child.matrix, number(p.first), number(p.second))
+end
 
-implement glyph_component_transform(parent,child) = let
-  val @(x,y) = component_offset(child)
-  val @(dx,dy) = glyph_matrix_point(parent.matrix,x,y)
-in @{matrix=matrix_product(parent.matrix,child.matrix),dx=parent.dx+dx,dy=parent.dy+dy} end
+implement glyph_component_transform(parent, child) = let
+    val @(x, y) = component_offset(child)
+    val @(dx, dy) = glyph_matrix_point(parent.matrix, x, y)
+in
+    @{
+        matrix = matrix_product(parent.matrix, child.matrix),
+        dx = parent.dx + dx,
+        dy = parent.dy + dy
+    }
+end

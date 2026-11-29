@@ -11,132 +11,315 @@ staload "ingress/ingress.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ui_workspace/application/render_effects.sats"
+staload "ingress/watch.sats"
 
 (* A flag (a stat, an image sniff) is kept as the exists field of a stamp. *)
 fun flag_stamp(on: bool): SourceStamp =
-  @{exists=on,seconds=0L,nanoseconds=0,length=0L,device=0ULL,inode=0ULL,shadow=false}
+    @{
+        exists = on,
+        seconds = 0L,
+        nanoseconds = 0,
+        length = 0L,
+        device = 0ULL,
+        inode = 0ULL,
+        shadow = false
+    }
 
-fun head_is_image(file: FileRead): bool = case+ file of
-  | ~FileBytes(h) => let val image=image_signature(h) val ()=buf_free(h) in image end
-  | ~FileMissing() => false
-  | ~FileRejected(e) => false
+fun head_is_image(file: FileRead): bool =
+    case+ file of
+    | ~FileBytes(h) => let
+            val image = image_signature(h)
+            val () = buf_free(h)
+        in
+            image
+        end
+    | ~FileMissing() => false
+    | ~FileRejected(e) => false
 
-fun stat_flag(r: StatRead): bool = let val found=stat_exists(r) val ()=stat_read_free(r) in found end
+fun stat_flag(r: StatRead): bool = let
+    val found = stat_exists(r)
+    val () = stat_read_free(r)
+in
+    found
+end
 
 (* The answer to the request a key stands for. *)
 fun answer_stamp_slot(pf: !Ingress | a: !Buf): MemoSlot = let
-  val r=ingress_answer(pf | NeedSourceStamp(need_path_of(a)))
-  val @(stamp,path)=answer_source_stamp_at(r)
-  val ()=buf_free(path)
-in SlotFlat(stamp) end
-fun answer_note_slot(pf: !Ingress | a: !Buf): MemoSlot = let
-  val r=ingress_answer(pf | NeedNote(need_path_of(a)))
-in SlotNote(answer_note(r)) end
-fun answer_file_slot(pf: !Ingress | a: !Buf,limit: int): MemoSlot = let
-  val r=ingress_answer(pf | NeedFile(need_path_of(a),limit))
-in SlotFile(answer_file(r)) end
-fun answer_head_slot(pf: !Ingress | a: !Buf,count: int): MemoSlot = let
-  val r=ingress_answer(pf | NeedHead(need_path_of(a),count))
-in SlotFlat(flag_stamp(head_is_image(answer_head(r)))) end
-fun answer_stat_slot(pf: !Ingress | a: !Buf): MemoSlot = let
-  val r=ingress_answer(pf | NeedStat(need_path_of(a)))
-in SlotFlat(flag_stamp(stat_flag(answer_stat(r)))) end
-fun answer_resolve_slot(pf: !Ingress | a: !Buf,b: !Buf): MemoSlot = let
-  val r=ingress_answer(pf | NeedResolve(need_path_of(a),need_path_of(b)))
-in SlotPath(Some_vt(answer_resolved(r))) end
-fun answer_media_slot(pf: !Ingress | a: !Buf,b: !Buf,folder: int): MemoSlot = let
-  val r=ingress_answer(pf | NeedMedia(need_path_of(a),memo_media_sub(folder),need_path_of(b)))
-in SlotPath(answer_media(r)) end
-fun answer_key(pf: !Ingress | key: !MemoKey): MemoSlot = case+ key of
-  | MemoKey(kind,a,b,arg) =>
-    if ieq(kind,MEMO_STAMP) then answer_stamp_slot(pf | a)
-    else if ieq(kind,MEMO_NOTE) then answer_note_slot(pf | a)
-    else if ieq(kind,MEMO_FILE) then answer_file_slot(pf | a,arg)
-    else if ieq(kind,MEMO_HEAD) then answer_head_slot(pf | a,arg)
-    else if ieq(kind,MEMO_STAT) then answer_stat_slot(pf | a)
-    else if ieq(kind,MEMO_RESOLVE) then answer_resolve_slot(pf | a,b)
-    else answer_media_slot(pf | a,b,arg)
+    val r = ingress_answer(pf | NeedSourceStamp(need_path_of(a)))
+    val @(stamp, path) = answer_source_stamp_at(r)
+    val () = buf_free(path)
+in
+    SlotFlat(stamp)
+end
 
-fun answer_into(pf: !Ingress | key: !MemoKey,slot: &MemoSlot >> _): void = let
-  val fresh=answer_key(pf | key)
-  val old=slot
-  val ()=memo_slot_free(old)
-in slot := fresh end
+fun answer_note_slot(pf: !Ingress | a: !Buf): MemoSlot = let
+    val r = ingress_answer(pf | NeedNote(need_path_of(a)))
+in
+    SlotNote(answer_note(r))
+end
+
+fun answer_file_slot(pf: !Ingress | a: !Buf, limit: int): MemoSlot = let
+    val r = ingress_answer(pf | NeedFile(need_path_of(a), limit))
+in
+    SlotFile(answer_file(r))
+end
+
+fun answer_head_slot(pf: !Ingress | a: !Buf, count: int): MemoSlot = let
+    val r = ingress_answer(pf | NeedHead(need_path_of(a), count))
+in
+    SlotFlat(flag_stamp(head_is_image(answer_head(r))))
+end
+
+fun answer_stat_slot(pf: !Ingress | a: !Buf): MemoSlot = let
+    val r = ingress_answer(pf | NeedStat(need_path_of(a)))
+in
+    SlotFlat(flag_stamp(stat_flag(answer_stat(r))))
+end
+
+fun answer_resolve_slot(pf: !Ingress | a: !Buf, b: !Buf): MemoSlot = let
+    val r = ingress_answer(pf | NeedResolve(need_path_of(a), need_path_of(b)))
+in
+    SlotPath(Some_vt(answer_resolved(r)))
+end
+
+fun answer_media_slot(pf: !Ingress | a: !Buf, b: !Buf, folder: int): MemoSlot = let
+    val r = ingress_answer(pf | NeedMedia(need_path_of(a), memo_media_sub(folder), need_path_of(b)))
+in
+    SlotPath(answer_media(r))
+end
+
+fun answer_key(pf: !Ingress | key: !MemoKey): MemoSlot =
+    case+ key of
+    | MemoKey(kind, a, b, arg) =>
+        if ieq(kind, MEMO_STAMP) then
+            answer_stamp_slot(pf | a)
+        else if ieq(kind, MEMO_NOTE) then
+            answer_note_slot(pf | a)
+        else if ieq(kind, MEMO_FILE) then
+            answer_file_slot(pf | a, arg)
+        else if ieq(kind, MEMO_HEAD) then
+            answer_head_slot(pf | a, arg)
+        else if ieq(kind, MEMO_STAT) then
+            answer_stat_slot(pf | a)
+        else if ieq(kind, MEMO_RESOLVE) then
+            answer_resolve_slot(pf | a, b)
+        else
+            answer_media_slot(pf | a, b, arg)
+
+fun answer_into(pf: !Ingress | key: !MemoKey, slot: &MemoSlot >> _): void = let
+    val fresh = answer_key(pf | key)
+    val old = slot
+    val () = memo_slot_free(old)
+in
+    slot := fresh
+end
 
 (* A note or a file is read once and taken: it is not asked again while it is held. *)
-fun held(key: !MemoKey,slot: !MemoSlot): bool = case+ key of
-  | MemoKey(kind,a,b,arg) => (ieq(kind,MEMO_NOTE) orelse ieq(kind,MEMO_FILE)) andalso (case+ slot of
-    | SlotNote(note) => true | SlotFile(file) => true
-    | SlotAsked() => false | SlotFlat(stamp) => false | SlotPath(found) => false)
-fun is_asked(slot: !MemoSlot): bool = case+ slot of
-  | SlotAsked() => true
-  | SlotFlat(stamp) => false | SlotPath(found) => false | SlotNote(note) => false | SlotFile(file) => false
+fun held(key: !MemoKey, slot: !MemoSlot): bool =
+    case+ key of
+    | MemoKey(kind, a, b, arg) =>
+        (ieq(kind, MEMO_NOTE) orelse ieq(kind, MEMO_FILE))
+            andalso (
+                case+ slot of
+                | SlotNote(note) => true
+                | SlotFile(file) => true
+                | SlotAsked() => false
+                | SlotFlat(stamp) => false
+                | SlotPath(found) => false
+            )
 
-fun refresh_walk{n:nat} .<n>. (pf: !Ingress | m: &MemoList(n) >> [k:nat] MemoList(k)): void =
-  case+ m of
-  | MemoNil() => ()
-  | @MemoCons{k}(key,slot,used,rest) =>
-    if not(used) then let
-      val tail=rest val old_key=key val old_slot=slot
-      val ()=free@{k}{0}(m) val ()=m := tail
-      val ()=memo_key_free(old_key) val ()=memo_slot_free(old_slot)
-    in refresh_walk(pf | m) end
-    else let
-      val ()=if held(key,slot) then () else answer_into(pf | key,slot)
-      val ()=used := false
-      val ()=refresh_walk(pf | rest)
-      prval ()=fold@(m)
-    in () end
+fun is_asked(slot: !MemoSlot): bool =
+    case+ slot of
+    | SlotAsked() => true
+    | SlotFlat(stamp) => false
+    | SlotPath(found) => false
+    | SlotNote(note) => false
+    | SlotFile(file) => false
+
+(* changed: something told that files changed, so even a held note or file is read again. *)
+fun refresh_walk{n:nat} .<n>. (
+    pf: !Ingress | m: &MemoList(n) >> [k:nat] MemoList(k),
+    changed: bool
+): void =
+    case+ m of
+    | MemoNil() => ()
+    | @MemoCons{k}(key, slot, used, rest) =>
+        if not(used) then let
+            val tail = rest
+            val old_key = key
+            val old_slot = slot
+            val () = free@{k}{0}(m)
+            val () = m := tail
+            val () = memo_key_free(old_key)
+            val () = memo_slot_free(old_slot)
+        in
+            refresh_walk(pf | m, changed)
+        end else let
+            val kept = held(key, slot)
+            val () =
+                if kept andalso not(changed) then
+                    ()
+                else
+                    answer_into(pf | key, slot)
+            val () = used := false
+            val () = refresh_walk(pf | rest, changed)
+            prval () = fold@(m)
+        in
+            ()
+        end
 
 fun answer_walk{n:nat} .<n>. (pf: !Ingress | m: !MemoList(n)): void =
-  case+ m of
-  | MemoNil() => ()
-  | @MemoCons(key,slot,used,rest) => let
-      val ()=if is_asked(slot) then answer_into(pf | key,slot) else ()
-      val ()=answer_walk(pf | rest)
-      prval ()=fold@(m)
-    in () end
+    case+ m of
+    | MemoNil() => ()
+    | @MemoCons(key, slot, used, rest) => let
+            val () =
+                if is_asked(slot) then
+                    answer_into(pf | key, slot)
+                else
+                    ()
+            val () = answer_walk(pf | rest)
+            prval () = fold@(m)
+        in
+            ()
+        end
 
-implement render_refresh(pf | cache) = let
-  var m: Memo=cache_memo_take(cache)
-  val ()=refresh_walk(pf | m)
-  val ()=cache_memo_put(cache,m)
-in () end
+fun refresh_memo(pf: !Ingress | cache: &Cache >> _, changed: bool): void = let
+    var m: Memo = cache_memo_take(cache)
+    val () = refresh_walk(pf | m, changed)
+    val () = cache_memo_put(cache, m)
+in
+    ()
+end
+
+implement render_refresh(pf | cache) = refresh_memo(pf | cache, false)
+
+implement render_refresh_changed(pf | cache) = refresh_memo(pf | cache, true)
+
+(* The kinds whose answer comes from the note or file at the key's path: its unsaved copy
+   stands for it (the resolution kinds look at names only). *)
+fun reads_a_note(kind: int): bool =
+    ieq(kind, MEMO_STAMP)
+        orelse ieq(kind, MEMO_NOTE)
+        orelse ieq(kind, MEMO_FILE)
+        orelse ieq(kind, MEMO_HEAD)
+        orelse ieq(kind, MEMO_STAT)
+
+fun copy_changed{n:nat} .<n>. (path: !Buf, xs: !Changes(n)): bool =
+    case+ xs of
+    | ChangesNil() => false
+    | ChangesCons(p, rest) => ingress_copy_of(path, p) orelse copy_changed(path, rest)
+
+fun copies_walk{m,n,a:nat} .<m>. (
+    pf: !Ingress | memo: !MemoList(m),
+    xs: !Changes(n),
+    lost: bool,
+    asked: int(a)
+): [r:nat] int(r) =
+    case+ memo of
+    | MemoNil() => asked
+    | @MemoCons(key, slot, used, rest) => let
+            val hit = (
+                case+ key of
+                | MemoKey(kind, a, b, arg) =>
+                    reads_a_note(kind) andalso (lost orelse copy_changed(a, xs))
+            ): bool
+            val () = if hit then answer_into(pf | key, slot) else ()
+            val r = (
+                if hit then
+                    copies_walk(pf | rest, xs, lost, asked + 1)
+                else
+                    copies_walk(pf | rest, xs, lost, asked)
+            ): [r:nat] int(r)
+            prval () = fold@(memo)
+        in
+            r
+        end
+
+implement render_copies_changed(pf | cache, xs, lost) = let
+    var m: Memo = cache_memo_take(cache)
+    val asked = copies_walk(pf | m, xs, lost, 0)
+    val () = cache_memo_put(cache, m)
+in
+    asked
+end
+
+fun memo_length{n,c:nat} .<n>. (memo: !MemoList(n), count: int(c)): [r:nat] int(r) =
+    case+ memo of
+    | MemoNil() => count
+    | MemoCons(key, slot, used, rest) => memo_length(rest, count + 1)
+
+implement render_memo_count(cache) = let
+    var m: Memo = cache_memo_take(cache)
+    val count = memo_length(m, 0)
+    val () = cache_memo_put(cache, m)
+in
+    count
+end
 
 fun answer_asked(pf: !Ingress | cache: &Cache >> _): void = let
-  var m: Memo=cache_memo_take(cache)
-  val ()=answer_walk(pf | m)
-  val ()=cache_memo_put(cache,m)
-in () end
+    var m: Memo = cache_memo_take(cache)
+    val () = answer_walk(pf | m)
+    val () = cache_memo_put(cache, m)
+in
+    ()
+end
 
 (* A cache that asked nothing is not touched (this runs after every event). *)
-implement render_answer(pf | cache) = if cache_memo_unanswered(cache) then answer_asked(pf | cache) else ()
+implement render_answer(pf | cache) =
+    if cache_memo_unanswered(cache) then
+        answer_asked(pf | cache)
+    else
+        ()
 
 implement render_settle(pf | cache) = let
-  val pending=cache_memo_unanswered(cache)
-  val ()=if pending then answer_asked(pf | cache) else ()
-in pending end
+    val pending = cache_memo_unanswered(cache)
+    val () = if pending then answer_asked(pf | cache) else ()
+in
+    pending
+end
 
-implement render_resolve(pf | vault,rel,dst) = let
-  val resolved=answer_resolved(ingress_answer(pf | NeedResolve(need_path_of(vault),need_path_of(rel))))
-  val ()=buffer_append_range(dst,resolved,0,buf_len(resolved))
-in buf_free(resolved) end
+implement render_resolve(pf | vault, rel, dst) = let
+    val resolved =
+        answer_resolved(ingress_answer(pf | NeedResolve(need_path_of(vault), need_path_of(rel))))
+    val () = buffer_append_range(dst, resolved, 0, buf_len(resolved))
+in
+    buf_free(resolved)
+end
 
 implement render_embed_navigation(pf | cache, vault, path, anchor) = let
-  val first = cache_embed_navigation(cache, vault, path, anchor)
+    val first = cache_embed_navigation(cache, vault, path, anchor)
 in
-  if render_settle(pf | cache) then cache_embed_navigation(cache, vault, path, anchor) else first
+    if render_settle(pf | cache) then
+        cache_embed_navigation(cache, vault, path, anchor)
+    else
+        first
 end
 
 macdef RENDER_PREPARE_PASSES = 64
-fun prepare_walk{nD1,tD1:nat}{n:nat} .<n>. (pf: !Ingress | left: int(n), f: !Font, d: !DocOf(nD1, tD1), cache: &Cache >> _,
-  r: !Rend, vault: !Buf, lh: int, width: int, mode: ViewMode): [h:nat] int(h) = let
-  val height = prepare_document_layout(f, d, cache, r, vault, lh, width, mode)
+
+fun prepare_walk{nD1,tD1:nat}{n:nat} .<n>. (
+    pf: !Ingress | left: int(n),
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    cache: &Cache >> _,
+    r: !Rend,
+    vault: !Buf,
+    lh: int,
+    width: int,
+    mode: ViewMode
+): [h:nat] int(h) = let
+    val height = prepare_document_layout(f, d, cache, r, vault, lh, width, mode)
 in
-  if left = 0 then height
-  else if render_settle(pf | cache) then prepare_walk(pf | left - 1, f, d, cache, r, vault, lh, width, mode)
-  else height
+    if left = 0 then
+        height
+    else if render_settle(pf | cache) then
+        prepare_walk(pf | left - 1, f, d, cache, r, vault, lh, width, mode)
+    else
+        height
 end
+
 implement render_prepare(pf | f, d, cache, r, vault, lh, width, mode) = let
-  val () = render_refresh(pf | cache)
-in prepare_walk(pf | RENDER_PREPARE_PASSES, f, d, cache, r, vault, lh, width, mode) end
+    val () = render_refresh(pf | cache)
+in
+    prepare_walk(pf | RENDER_PREPARE_PASSES, f, d, cache, r, vault, lh, width, mode)
+end

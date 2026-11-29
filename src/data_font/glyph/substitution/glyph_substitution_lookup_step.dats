@@ -1,36 +1,147 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
-fun present(kind: GlyphViewKind): bool = case+ kind of | GlyphPresent() => true | GlyphMissing() => false
-fun dispatch{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),e: !OtSubstitutionGraphEntry,m: !GlyphMetadataOf(gm),run: &GlyphRun(1) >> GlyphRun(1),
-  o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
-  output: &Buf >> Buf,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = case+ e of
-  | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
-  | SubstitutionGraphSingle(h,t) => glyph_substitution_scalar(b,e,run,o,node)
-  | SubstitutionGraphAlternate(h,t) => glyph_substitution_scalar(b,e,run,o,node)
-  | SubstitutionGraphMultiple(h,t) => glyph_substitution_multiple(b,e,run,node,output,maximum,remaining)
-  | SubstitutionGraphLigature(h,t) => glyph_substitution_ligature(b,e,m,run,o,node,glyphs,nodes,weights,remaining)
-  | SubstitutionGraphReverse(h,t) => glyph_substitution_reverse(b,e,m,run,o,node,w,remaining)
-  | SubstitutionGraphContext(h,t) => glyph_substitution_context(b,e,m,run,o,node,w,arena,remaining)
-fun selected{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(b: !BufN(nb),e: !OtSubstitutionGraphEntry,m: !GlyphMetadataOf(gm),run: &GlyphRun(1) >> GlyphRun(1),
-  o: GlyphSubstitutionOptions,node: int,w: !GlyphContextWindow,arena: &GlyphContextArena >> GlyphContextArena,
-  output: &Buf >> Buf,glyphs: !BufN(c),nodes: !BufN(c),weights: !BufN(d),maximum: int,remaining: &int >> int): GlyphSubstitutionStep = let
-  val info=glyph_substitution_entry_info(e) and current=glyph_run_query(run,node) val h=info.header
-in if info.vacant then glyph_substitution_fault(GlyphPassReference())
-  else if not(glyph_pass_selected(o.selection,current.core.mask)) orelse not(glyph_metadata_allows_glyph(b,m,h.flags,h.markSet,current.core.glyph,current.core.unicodeKind))
-  then glyph_substitution_unchanged(current.links.next)
-  else if igt(h.count,remaining) then glyph_substitution_fault(GlyphPassCapacity()) else let
-    val ()=remaining := isub(remaining,h.count)
-  in dispatch(b,e,m,run,o,node,w,arena,output,glyphs,nodes,weights,maximum,remaining) end end
-implement glyph_substitution_step(b,g,m,run,o,lookup,node,w,arena,output,glyphs,nodes,weights,maximum,remaining) = let
-  val+ OtSubstitutionGraph(font,glyphCount,limits,entries)=g
-  val+ OtSubstitutionGraphEntries(pf,gc | rows,count,filled)=entries
-  val current=glyph_run_query(run,node) val l=airlock_int(lookup)
-in if l < 0 then glyph_substitution_fault(GlyphPassReference())
-  else if l >= count then glyph_substitution_fault(GlyphPassReference())
-  else if not(present(current.kind)) then glyph_substitution_fault(GlyphPassReference()) else let
-    var loan: OtSubstitutionGraphEntry=SubstitutionGraphVacant()
-    val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(l),loan)
-    val result=selected(b,loan,m,run,o,node,w,arena,output,glyphs,nodes,weights,maximum,remaining)
-    val ()=array_exch_at<OtSubstitutionGraphEntry>(!rows,i2sz(l),loan)
-    val ()=ot_substitution_graph_entry_dispose(loan)
-  in result end end
+
+fun present(kind: GlyphViewKind): bool =
+    case+ kind of
+    | GlyphPresent() => true
+    | GlyphMissing() => false
+
+fun dispatch{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    e: !OtSubstitutionGraphEntry,
+    m: !GlyphMetadataOf(gm),
+    run: &GlyphRun(1) >> GlyphRun(1),
+    o: GlyphSubstitutionOptions,
+    node: int,
+    w: !GlyphContextWindow,
+    arena: &GlyphContextArena >> GlyphContextArena,
+    output: &Buf >> Buf,
+    glyphs: !BufN(c),
+    nodes: !BufN(c),
+    weights: !BufN(d),
+    maximum: int,
+    remaining: &int >> int
+): GlyphSubstitutionStep =
+    case+ e of
+    | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
+    | SubstitutionGraphSingle(h, t) => glyph_substitution_scalar(b, e, run, o, node)
+    | SubstitutionGraphAlternate(h, t) => glyph_substitution_scalar(b, e, run, o, node)
+    | SubstitutionGraphMultiple(h, t) =>
+        glyph_substitution_multiple(b, e, run, node, output, maximum, remaining)
+    | SubstitutionGraphLigature(h, t) =>
+        glyph_substitution_ligature(b, e, m, run, o, node, glyphs, nodes, weights, remaining)
+    | SubstitutionGraphReverse(h, t) =>
+        glyph_substitution_reverse(b, e, m, run, o, node, w, remaining)
+    | SubstitutionGraphContext(h, t) =>
+        glyph_substitution_context(b, e, m, run, o, node, w, arena, remaining)
+
+fun selected{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    e: !OtSubstitutionGraphEntry,
+    m: !GlyphMetadataOf(gm),
+    run: &GlyphRun(1) >> GlyphRun(1),
+    o: GlyphSubstitutionOptions,
+    node: int,
+    w: !GlyphContextWindow,
+    arena: &GlyphContextArena >> GlyphContextArena,
+    output: &Buf >> Buf,
+    glyphs: !BufN(c),
+    nodes: !BufN(c),
+    weights: !BufN(d),
+    maximum: int,
+    remaining: &int >> int
+): GlyphSubstitutionStep = let
+    val info = glyph_substitution_entry_info(e)
+    and current = glyph_run_query(run, node)
+    val h = info.header
+in
+    if info.vacant then
+        glyph_substitution_fault(GlyphPassReference())
+    else if not(glyph_pass_selected(o.selection, current.core.mask))
+        orelse not(glyph_metadata_allows_glyph(
+            b,
+            m,
+            h.flags,
+            h.markSet,
+            current.core.glyph,
+            current.core.unicodeKind
+        ))
+    then
+        glyph_substitution_unchanged(current.links.next)
+    else if igt(h.count, remaining) then
+        glyph_substitution_fault(GlyphPassCapacity())
+    else let
+        val () = remaining := isub(remaining, h.count)
+    in
+        dispatch(
+            b,
+            e,
+            m,
+            run,
+            o,
+            node,
+            w,
+            arena,
+            output,
+            glyphs,
+            nodes,
+            weights,
+            maximum,
+            remaining
+        )
+    end
+end
+
+implement glyph_substitution_step(
+    b,
+    g,
+    m,
+    run,
+    o,
+    lookup,
+    node,
+    w,
+    arena,
+    output,
+    glyphs,
+    nodes,
+    weights,
+    maximum,
+    remaining
+) = let
+    val+ OtSubstitutionGraph(font, glyphCount, limits, entries) = g
+    val+ OtSubstitutionGraphEntries(pf, gc | rows, count, filled) = entries
+    val current = glyph_run_query(run, node)
+    val l = airlock_int(lookup)
+in
+    if l < 0 then
+        glyph_substitution_fault(GlyphPassReference())
+    else if l >= count then
+        glyph_substitution_fault(GlyphPassReference())
+    else if not(present(current.kind)) then
+        glyph_substitution_fault(GlyphPassReference())
+    else let
+        var loan: OtSubstitutionGraphEntry = SubstitutionGraphVacant()
+        val () = array_exch_at<OtSubstitutionGraphEntry>(!rows, i2sz(l), loan)
+        val result = selected(
+            b,
+            loan,
+            m,
+            run,
+            o,
+            node,
+            w,
+            arena,
+            output,
+            glyphs,
+            nodes,
+            weights,
+            maximum,
+            remaining
+        )
+        val () = array_exch_at<OtSubstitutionGraphEntry>(!rows, i2sz(l), loan)
+        val () = ot_substitution_graph_entry_dispose(loan)
+    in
+        result
+    end
+end

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef INFLATE_TAB_INITIAL_BYTES = 16384
 macdef PNG_RESULT_BUFFER_INITIAL_BYTES = 4
@@ -14,13 +15,11 @@ macdef PNG_MAX_SIDE = 8192
 macdef PNG_MAX_PIXELS = 16777216
 macdef PNG_MAX_INFLATE_BYTES = 67117056
 
-
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "data_image/img_common.sats"
 staload "data_image/img_png.sats"
-
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "foundation/nat_ix.hats"

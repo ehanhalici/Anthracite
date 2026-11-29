@@ -9,36 +9,71 @@ staload "data_text/bidi/bidi_runs.sats"
 
 (* k runs over a active scalars at scalar i: k <= a <= i < n, so run k and
    active slot a are free slots below n. *)
-fun new_run {n,k,a:nat | k < n; a <= n}(runs: !BidiRunsOf(n), count: int(k), at: int(a), level: int): void = let
-  val () = bidi_run_set_start(runs,count,at)
-  val () = bidi_run_set_next(runs,count,~1)
-in bidi_run_set_level(runs,count,level) end
+fun new_run{n,k,a:nat | k < n; a <= n}(
+    runs: !BidiRunsOf(n),
+    count: int(k),
+    at: int(a),
+    level: int
+): void = let
+    val () = bidi_run_set_start(runs, count, at)
+    val () = bidi_run_set_next(runs, count, ~1)
+in
+    bidi_run_set_level(runs, count, level)
+end
 
 (* The run count after scalar i joins the last run or opens a new one. *)
-fun open_run {n,k,a:nat | k < n; a <= n}(
-  runs: !BidiRunsOf(n), count: int(k), at: int(a), level: int
-): [t:int | 1 <= t; k <= t; t <= k+1] int(t) =
-  if count = 0 then let val () = new_run(runs,count,at,level) in 1 end
-  else if ine(bidi_run_level(runs,count-1),level) then let
-    val () = new_run(runs,count,at,level)
-  in count+1 end else count
+fun open_run{n,k,a:nat | k < n; a <= n}(
+    runs: !BidiRunsOf(n),
+    count: int(k),
+    at: int(a),
+    level: int
+): [t:int | 1 <= t; k <= t; t <= k + 1] int(t) =
+    if count = 0 then let
+        val () = new_run(runs, count, at, level)
+    in
+        1
+    end else if ine(bidi_run_level(runs, count - 1), level) then let
+        val () = new_run(runs, count, at, level)
+    in
+        count + 1
+    end else
+        count
 
-fun add_active {n,i:nat | i < n}{a,k:nat | k <= a; a <= i}(
-  runs: !BidiRunsOf(n), work: !BidiWorkOf(n), cp: int(i), active: int(a), count: int(k)
-): [b,t:nat | t <= b; b <= i+1] @{active=int(b), runs=int(t)} = let
-  val total = open_run(runs,count,active,bidi_level_at(work,cp))
-  val () = bidi_run_set_active(runs,active,cp)
-  val () = bidi_run_set_map(runs,cp,total-1)
-  val () = bidi_run_set_end(runs,total-1,active+1)
-in @{active=active+1,runs=total} end
+fun add_active{n,i:nat | i < n}{a,k:nat | k <= a; a <= i}(
+    runs: !BidiRunsOf(n),
+    work: !BidiWorkOf(n),
+    cp: int(i),
+    active: int(a),
+    count: int(k)
+): [b,t:nat | t <= b; b <= i + 1] @{active = int(b), runs = int(t)} = let
+    val total = open_run(runs, count, active, bidi_level_at(work, cp))
+    val () = bidi_run_set_active(runs, active, cp)
+    val () = bidi_run_set_map(runs, cp, total - 1)
+    val () = bidi_run_set_end(runs, total - 1, active + 1)
+in
+    @{active = active + 1, runs = total}
+end
 
-fun build {n:nat}{m,i:nat | i+m <= n}{a,k:nat | k <= a; a <= i} .<m>. (
-  m: int(m), runs: !BidiRunsOf(n), work: !BidiWorkOf(n), cp: int(i), active: int(a), count: int(k)
-): [b,t:nat | t <= b; b <= n] @{active=int(b), runs=int(t)} =
-  if m = 0 then @{active=active,runs=count} else let
-    val () = bidi_run_set_map(runs,cp,~1)
-  in if bidi_class_is_removed(bidi_original_at(work,cp)) then build(m-1,runs,work,cp+1,active,count)
-    else let val next = add_active(runs,work,cp,active,count)
-    in build(m-1,runs,work,cp+1,next.active,next.runs) end end
+fun build{n:nat}{m,i:nat | i + m <= n}{a,k:nat | k <= a; a <= i} .<m>. (
+    m: int(m),
+    runs: !BidiRunsOf(n),
+    work: !BidiWorkOf(n),
+    cp: int(i),
+    active: int(a),
+    count: int(k)
+): [b,t:nat | t <= b; b <= n] @{active = int(b), runs = int(t)} =
+    if m = 0 then
+        @{active = active, runs = count}
+    else let
+        val () = bidi_run_set_map(runs, cp, ~1)
+    in
+        if bidi_class_is_removed(bidi_original_at(work, cp)) then
+            build(m - 1, runs, work, cp + 1, active, count)
+        else let
+            val next = add_active(runs, work, cp, active, count)
+        in
+            build(m - 1, runs, work, cp + 1, next.active, next.runs)
+        end
+    end
 
-implement bidi_runs_build(runs,work) = build(bidi_count(work),runs,work,0,0,0)
+implement bidi_runs_build(runs, work) = build(bidi_count(work), runs, work, 0, 0, 0)

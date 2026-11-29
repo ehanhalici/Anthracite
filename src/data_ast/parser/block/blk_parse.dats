@@ -2,10 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef AST_PARSE_ALL_RES_INITIAL_BYTES = 4
 macdef AST_REPARSE_DO_RESYNC_INITIAL_BYTES = 64
-
 
 staload "mem.sats"
 staload "core_runtime/performance.sats"
@@ -15,7 +15,6 @@ staload "data_ast/syntax/ast.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/parser/inline/inl_parse.sats"
-
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "data_ast/parser/block/private/blk_parse/line_end.hats"

@@ -6,10 +6,12 @@
 %{#
 #include "core_runtime/kernel/kernel.cats"
 %}
+
 #define STATS_SLOTS 128
 #define STATS_WORDS 40
 #define PHASE_SLOTS 64
 typedef stats_slot = natLt(STATS_SLOTS)
+
 (* Row of the calling thread; claimed on first use. *)
 fun thread_stats_slot(): stats_slot = "ext#anth_thread_stats_slot"
 fun thread_stats_claimed(): natLte(STATS_SLOTS)

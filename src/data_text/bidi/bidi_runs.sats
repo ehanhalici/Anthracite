@@ -9,33 +9,82 @@ staload "data_text/bidi/bidi_sequence.sats"
    position of the work or of the runs. The four word columns of flags and
    levels hold 4*n bytes, checked once when the runs are made. *)
 typedef CountOf(n:int) = [k:int | 0 <= k; k <= n] int(k)
-datavtype BidiRunsOf(n:int) = {c,d,e,f:nat | 4*n <= c; 4*n <= d; 4*n <= e; 4*n <= f}
-  BidiRuns(n) of (arrayptr(Ix(n), n), arrayptr(PosOf(n), n), arrayptr(CountOf(n), n), arrayptr(CountOf(n), n),
-    arrayptr(PosOf(n), n), BufN(c), BufN(d), BufN(e), BufN(f), int(n))
+
+datavtype BidiRunsOf(n:int) =
+    {c,d,e,f:nat | 4 * n <= c; 4 * n <= d; 4 * n <= e; 4 * n <= f} BidiRuns(n) of (
+        arrayptr(Ix(n), n),
+        arrayptr(PosOf(n), n),
+        arrayptr(CountOf(n), n),
+        arrayptr(CountOf(n), n),
+        arrayptr(PosOf(n), n),
+        BufN(c),
+        BufN(d),
+        BufN(e),
+        BufN(f),
+        int(n)
+    )
+
 vtypedef BidiRuns = [n:nat] BidiRunsOf(n)
+
 (* Counts after the build pass over n scalars: r runs over a active scalars. *)
-typedef RunCountsOf(n:int) = [a,r:nat | r <= a; a <= n] @{active=int(a), runs=int(r)}
+typedef RunCountsOf(n:int) = [a,r:nat | r <= a; a <= n] @{
+    active = int(a),
+    runs = int(r)
+}
+
 fun bidi_runs_make{n:nat}(capacity: int(n)): BidiRunsOf(n)
 fun bidi_runs_dispose(runs: BidiRuns): void
 fun bidi_runs_capacity{n:nat}(runs: !BidiRunsOf(n)): int(n)
 fun bidi_runs_build{n:nat}(runs: !BidiRunsOf(n), work: !BidiWorkOf(n)): RunCountsOf(n)
 (* false when the stored columns break an invariant of the build pass (an empty run, an isolate whose
    matching PDI is in no run); the caller reports the paragraph as rejected. *)
-fun bidi_runs_link{n:nat}(runs: !BidiRunsOf(n), work: !BidiWorkOf(n), counts: RunCountsOf(n), base: int): bool
+fun bidi_runs_link{n:nat}(
+    runs: !BidiRunsOf(n),
+    work: !BidiWorkOf(n),
+    counts: RunCountsOf(n),
+    base: int
+): bool
+
 (* The isolating run sequence rooted at run i, following the stored links. *)
-datavtype BidiSequenceBuilt(w:int) = {s:nat} SequenceBuilt of BidiSequenceOf(s,w) | SequenceBroken of ()
+datavtype BidiSequenceBuilt(w:int) =
+      {s:nat} SequenceBuilt of BidiSequenceOf(s, w)
+    | SequenceBroken of ()
+
 (* SequenceBroken when a stored link does not lead to a later run. *)
-fun bidi_runs_sequence{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), root: int(i)): BidiSequenceBuilt(n)
+fun bidi_runs_sequence{n:nat}{i:nat | i < n}(
+    runs: !BidiRunsOf(n),
+    root: int(i)
+): BidiSequenceBuilt(n)
 fun bidi_run_active{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): Ix(n)
-fun bidi_run_set_active{n:nat}{i,c:nat | i < n; c < n}(runs: !BidiRunsOf(n), i: int(i), cp: int(c)): void
+fun bidi_run_set_active{n:nat}{i,c:nat | i < n; c < n}(
+    runs: !BidiRunsOf(n),
+    i: int(i),
+    cp: int(c)
+): void
 fun bidi_run_map{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): PosOf(n)
-fun bidi_run_set_map{n:nat}{i:nat | i < n}{c:int | ~1 <= c; c < n}(runs: !BidiRunsOf(n), i: int(i), run: int(c)): void
+fun bidi_run_set_map{n:nat}{i:nat | i < n}{c:int | ~1 <= c; c < n}(
+    runs: !BidiRunsOf(n),
+    i: int(i),
+    run: int(c)
+): void
 fun bidi_run_start{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): CountOf(n)
-fun bidi_run_set_start{n:nat}{i,s:nat | i < n; s <= n}(runs: !BidiRunsOf(n), i: int(i), start: int(s)): void
+fun bidi_run_set_start{n:nat}{i,s:nat | i < n; s <= n}(
+    runs: !BidiRunsOf(n),
+    i: int(i),
+    start: int(s)
+): void
 fun bidi_run_end{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): CountOf(n)
-fun bidi_run_set_end{n:nat}{i,e:nat | i < n; e <= n}(runs: !BidiRunsOf(n), i: int(i), endpos: int(e)): void
+fun bidi_run_set_end{n:nat}{i,e:nat | i < n; e <= n}(
+    runs: !BidiRunsOf(n),
+    i: int(i),
+    endpos: int(e)
+): void
 fun bidi_run_next{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): PosOf(n)
-fun bidi_run_set_next{n:nat}{i:nat | i < n}{c:int | ~1 <= c; c < n}(runs: !BidiRunsOf(n), i: int(i), next: int(c)): void
+fun bidi_run_set_next{n:nat}{i:nat | i < n}{c:int | ~1 <= c; c < n}(
+    runs: !BidiRunsOf(n),
+    i: int(i),
+    next: int(c)
+): void
 fun bidi_run_incoming{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): bool
 fun bidi_run_set_incoming{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): void
 (* The levels are 32-bit words read through a checked reader: a word above 255 is logged and read as 255. *)

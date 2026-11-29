@@ -9,9 +9,17 @@ staload "data_font/native/text/native_text_items_types.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
 staload "data_font/native/shape/native_shape_types.sats"
 staload "core_render/render.sats"
+
 (* Registry IDs must be nonnegative and unique across live faces. They cannot
    change while this face generation is cached. Font owns the exact bytes and
    lazy cache. No font/file clone is created during shaping. *)
-fun font_native_run_check(f: !Font,run: !FontNativeRun): FontRunStatus
-fun font_draw_native_run(f: !Font,r: !Rend,run: !FontNativeRun,x: double,baseline: double,color: uint): FontRunExtent
+fun font_native_run_check(f: !Font, run: !FontNativeRun): FontRunStatus
+fun font_draw_native_run(
+    f: !Font,
+    r: !Rend,
+    run: !FontNativeRun,
+    x: double,
+    baseline: double,
+    color: uint
+): FontRunExtent
 fun font_native_run_dispose(run: FontNativeRun): void

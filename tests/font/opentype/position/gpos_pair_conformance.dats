@@ -16,19 +16,47 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
-datatype TestMode = SyntheticPairs | FontPairs
-fun fonts(mode: TestMode): int = case+ mode of
-  | SyntheticPairs() => 0 | FontPairs() => gpos_pair_test_font(c_argv(1))
+
+datatype TestMode =
+      SyntheticPairs
+    | FontPairs
+
+fun fonts(mode: TestMode): int =
+    case+ mode of
+    | SyntheticPairs() => 0
+    | FontPairs() => gpos_pair_test_font(c_argv(1))
+
 fun run(mode: TestMode): int = let
-  val baseline=mem_live()
-  val matches=gpos_pair_test_matches() and malformed=gpos_pair_test_errors()
-  val stress=gpos_pair_test_stress()
-  val font_errors=fonts(mode)
-  val balanced=ieq(baseline,mem_live())
-  val ()=println!("event=gpos_pair_conformance match_errors=",matches," malformed_errors=",malformed,
-    " stress_errors=",stress," font_errors=",font_errors," ownership_balanced=",balanced)
-in iadd(matches+malformed+stress+font_errors,if balanced then 0 else 1) end
+    val baseline = mem_live()
+    val matches = gpos_pair_test_matches()
+    and malformed = gpos_pair_test_errors()
+    val stress = gpos_pair_test_stress()
+    val font_errors = fonts(mode)
+    val balanced = ieq(baseline, mem_live())
+    val () = println!(
+        "event=gpos_pair_conformance match_errors=",
+        matches,
+        " malformed_errors=",
+        malformed,
+        " stress_errors=",
+        stress,
+        " font_errors=",
+        font_errors,
+        " ownership_balanced=",
+        balanced
+    )
+in
+    iadd(matches + malformed + stress + font_errors, if balanced then 0 else 1)
+end
+
 implement main0() = let
-  val errors=if ieq(c_argc(),1) then run(SyntheticPairs())
-    else if ieq(c_argc(),2) then run(FontPairs()) else 2
-in if igt(errors,0) then exit(errors) else () end
+    val errors =
+        if ieq(c_argc(), 1) then
+            run(SyntheticPairs())
+        else if ieq(c_argc(), 2) then
+            run(FontPairs())
+        else
+            2
+in
+    if igt(errors, 0) then exit(errors) else ()
+end

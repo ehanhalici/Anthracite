@@ -35,7 +35,7 @@ prfun ingress_close(pf: Ingress): void
 fun ingress_worker_open(): (WorkerIngress | void)
 prfun ingress_worker_close(w: WorkerIngress): void
 
-fun ingress_worker_grant(pf: !Ingress | (*none*)): (WorkerIngress | void)
+fun ingress_worker_grant(pf: !Ingress | (*none*) ): (WorkerIngress | void)
 prfun ingress_worker_return(pf: !Ingress, w: WorkerIngress): void
 
 (* ---- Files (phase 1) -------------------------------------------------------
@@ -59,7 +59,9 @@ fun ingress_exists(pf: !Ingress | path: string): bool
 
 (* Directory listing: one entry at a time into name (a file or a subdirectory),
    DirEnd after the last. The handle is linear: it is closed exactly once. *)
-datavtype IngressDir = IngressDirOf of (ptr, Buf)
+datavtype IngressDir =
+    IngressDirOf of (ptr, Buf)
+
 fun ingress_dir_open(pf: !Ingress | path: string): Option_vt(IngressDir)
 (* Entry names are at most this many bytes (a file name component). *)
 #define INGRESS_NAME_MAX 255
@@ -96,26 +98,27 @@ fun ingress_ensure_dir(pf: !Ingress | path: string): bool
    logged it once (ingress_reject, fallback=drop) and the loop drops it. *)
 
 (* A selection request from another client: answered once, with the clipboard bytes. *)
-datavtype SelRequest = SelRequestOf of (event)
+datavtype SelRequest =
+    SelRequestOf of (event)
 
 datavtype Event =
-  | EvNone of ()
-  | EvClose of ()
-  | EvExpose of ()
-  | EvResize of ([w:pos] int(w), [h:pos] int(h))
-  (* A key press that typed no text (or only its own control code). *)
-  | EvKey of (KeyPress)
-  (* A key press that typed text: its bytes after the text filter, at least one. *)
-  | {n:nat} EvText of (KeyPress, BufN(n))
-  | EvButton of (Press, Pointer)
-  | EvMotion of (Spot)
-  | EvWheel of (Pointer)
-  | EvSelRequest of (SelRequest)
-  (* The bytes of the requested selection (empty when the owner refused it). *)
-  | {n:nat} EvPaste of (BufN(n))
-  | EvSelLost of ()
-  | EvSignalExit of ()
-  | EvRejected of (IngressError)
+    | EvNone of ()
+    | EvClose of ()
+    | EvExpose of ()
+    | EvResize of ([w:pos] int(w), [h:pos] int(h))
+    (* A key press that typed no text (or only its own control code). *)
+    | EvKey of (KeyPress)
+    (* A key press that typed text: its bytes after the text filter, at least one. *)
+    | {n:nat} EvText of (KeyPress, BufN(n))
+    | EvButton of (Press, Pointer)
+    | EvMotion of (Spot)
+    | EvWheel of (Pointer)
+    | EvSelRequest of (SelRequest)
+    (* The bytes of the requested selection (empty when the owner refused it). *)
+    | {n:nat} EvPaste of (BufN(n))
+    | EvSelLost of ()
+    | EvSignalExit of ()
+    | EvRejected of (IngressError)
 
 fun ingress_next_event(pf: !Ingress | p: !Plat): Event
 fun ingress_event_kind(ev: !Event): EvKind
@@ -150,10 +153,11 @@ fun ingress_filter_text(b: &Buf >> _, n: int): [w:nat] int(w)
 (* How the process was started: a session (with the vault named by the first argument,
    if any), the self test (--selftest), or a fold dump of one note (--fold-dump path). *)
 datavtype RunMode =
-  | RunNormal of (Option_vt(string))
-  | RunSelfTest of ()
-  | RunFoldDump of (string)
-fun ingress_args(pf: !Ingress | (*none*)): RunMode
+    | RunNormal of (Option_vt(string))
+    | RunSelfTest of ()
+    | RunFoldDump of (string)
+
+fun ingress_args(pf: !Ingress | (*none*) ): RunMode
 (* The parser behind ingress_args: count arguments (the program name included), the
    first two after the program name ("" when absent). Contract tests call it directly. *)
 fun ingress_args_of(count: int, first: string, second: string): RunMode
@@ -161,9 +165,10 @@ fun ingress_run_mode_free(m: RunMode): void
 
 (* One environment variable: set to a non-empty value, set but empty, or not set. *)
 datavtype EnvRead =
-  | {n:pos} EnvSet of (string(n))
-  | EnvEmpty of ()
-  | EnvUnset of ()
+    | {n:pos} EnvSet of (string(n))
+    | EnvEmpty of ()
+    | EnvUnset of ()
+
 fun ingress_env(pf: !Ingress | name: string): EnvRead
 (* A switch variable: "1" is on, "0" off, unset is unset_value; any other value (an empty
    one included) is rejected as env.<name> (logged once here) and takes unset_value under
@@ -176,35 +181,40 @@ fun ingress_env_path(pf: !Ingress | name: string, fallback: string): string
 fun ingress_worker_env_path(w: !WorkerIngress | name: string, fallback: string): string
 
 (* The monotonic clock. *)
-fun ingress_now(pf: !Ingress | (*none*)): Instant
+fun ingress_now(pf: !Ingress | (*none*) ): Instant
 (* A time source for a core loop that keeps a time budget (foundation/instant.sats). *)
-fun ingress_clock(pf: !Ingress | (*none*)): Clock
+fun ingress_clock(pf: !Ingress | (*none*) ): Clock
 (* The resident memory of the process in KiB: 0 when the system does not report it. *)
-fun ingress_rss_kb(pf: !Ingress | (*none*)): [k:nat] int(k)
+fun ingress_rss_kb(pf: !Ingress | (*none*) ): [k:nat] int(k)
 (* Waits about this many microseconds (none for a negative count). *)
 fun ingress_pause(pf: !Ingress | microseconds: int): void
 (* Hands an external link to the desktop opener (xdg-open). *)
 fun ingress_open_url(pf: !Ingress | url: string): void
 (* The working directory as a terminated Buf, None when the system cannot state it. *)
-fun ingress_cwd(pf: !Ingress | (*none*)): Option_vt(Buf)
+fun ingress_cwd(pf: !Ingress | (*none*) ): Option_vt(Buf)
 
 (* The single-instance lock: held (its file descriptor, released exactly once), held by
    another running instance (its pid when the lock file names one), or not available (the
    lock file cannot be opened: the session runs without it). *)
 datavtype InstanceLock =
-  | LockHeld of (int)
-  | LockBusy of (Option_vt(Nat))
-  | LockUnavailable of ()
+    | LockHeld of (int)
+    | LockBusy of (Option_vt(Nat))
+    | LockUnavailable of ()
+
 fun ingress_instance_lock(pf: !Ingress | path: string): InstanceLock
 fun ingress_instance_release(pf: !Ingress | lock: InstanceLock): void
 
 (* fontconfig: a monospace system face (the last resort for the primary face), or a face
    for Arabic text (the fallback face when none is loaded). The answer is the path of an
    existing file, or none. *)
-datatype FontQuery = FontQueryMono | FontQueryArabic
+datatype FontQuery =
+      FontQueryMono
+    | FontQueryArabic
+
 datavtype FontPathRead =
-  | FontPathFound of (Buf)
-  | FontPathNone of ()
+    | FontPathFound of (Buf)
+    | FontPathNone of ()
+
 fun ingress_font_path(pf: !Ingress | q: FontQuery): FontPathRead
 
 (* ---- Effect requests (phase 6) -------------------------------------------

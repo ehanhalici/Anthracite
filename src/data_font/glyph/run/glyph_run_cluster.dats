@@ -7,24 +7,77 @@ staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
+
 (* [first,last] must be a forward path of the run list of at most meta.live nodes (glyph_run_selection checks it);
    a path that is not is reported as false before anything is written. *)
-fun minimum{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),node: GlyphLink(n),last: int,value: int): @(bool,int) =
-  if left = 0 then @(false,value) else if node < 0 then @(false,value) else let
-    val core=glyph_storage_core(s,node) and links=glyph_storage_links(s,node)
-    val next=imin(value,core.cluster)
-  in if ieq(node,last) then @(true,next) else minimum(left-1,s,links.next,last,next) end
-fun assign{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),node: GlyphLink(n),last: int,value: int): bool =
-  if left = 0 then false else if node < 0 then false else let
-    var core: GlyphCore=glyph_storage_core(s,node)
-    val links=glyph_storage_links(s,node)
-    val ()=glyph_storage_set_core(s,node,glyph_run_new_cluster(core,value))
-  in if ieq(node,last) then true else assign(left-1,s,links.next,last,value) end
-fun merge{n:nat}(s: !GlyphStorage(n),meta: GlyphRunMeta,first: GlyphNode(n),last: int): bool = let
-  val core=glyph_storage_core(s,first) val live=meta.live
-in let
-  val found=minimum(live,s,first,last,core.cluster)
-in if found.0 then assign(live,s,first,last,found.1) else false end end
-implement glyph_run_cluster_merge(s,meta,nodes,count) = let
-  val first=bufn_get32(nodes,0) and last=bufn_get32(nodes,count-1)
-in case+ glyph_storage_node(s,first) of | @{found=false,at=_} => false | @{found=true,at=at} => merge(s,meta,at,last) end
+fun minimum{n,k:nat} .<k>. (
+    left: int(k),
+    s: !GlyphStorage(n),
+    node: GlyphLink(n),
+    last: int,
+    value: int
+): @(bool, int) =
+    if left = 0 then
+        @(false, value)
+    else if node < 0 then
+        @(false, value)
+    else let
+        val core = glyph_storage_core(s, node)
+        and links = glyph_storage_links(s, node)
+        val next = imin(value, core.cluster)
+    in
+        if ieq(node, last) then
+            @(true, next)
+        else
+            minimum(left - 1, s, links.next, last, next)
+    end
+
+fun assign{n,k:nat} .<k>. (
+    left: int(k),
+    s: !GlyphStorage(n),
+    node: GlyphLink(n),
+    last: int,
+    value: int
+): bool =
+    if left = 0 then
+        false
+    else if node < 0 then
+        false
+    else let
+        var core: GlyphCore = glyph_storage_core(s, node)
+        val links = glyph_storage_links(s, node)
+        val () = glyph_storage_set_core(s, node, glyph_run_new_cluster(core, value))
+    in
+        if ieq(node, last) then
+            true
+        else
+            assign(left - 1, s, links.next, last, value)
+    end
+
+fun merge{n:nat}(
+    s: !GlyphStorage(n),
+    meta: GlyphRunMeta,
+    first: GlyphNode(n),
+    last: int
+): bool = let
+    val core = glyph_storage_core(s, first)
+    val live = meta.live
+in
+    let
+        val found = minimum(live, s, first, last, core.cluster)
+    in
+        if found.0 then
+            assign(live, s, first, last, found.1)
+        else
+            false
+    end
+end
+
+implement glyph_run_cluster_merge(s, meta, nodes, count) = let
+    val first = bufn_get32(nodes, 0)
+    and last = bufn_get32(nodes, count - 1)
+in
+    case+ glyph_storage_node(s, first) of
+    | @{found = false, at = _} => false
+    | @{found = true, at = at} => merge(s, meta, at, last)
+end

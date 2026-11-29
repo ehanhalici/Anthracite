@@ -88,7 +88,6 @@ macdef SESSION_DEFAULT_FONT_PX = 18
 macdef SESSION_DEFAULT_DOC_FONT_PX = 18
 macdef SESSION_MISSING_SIDEBAR_WIDTH = 240
 
-
 #include "foundation/nat_ix.hats"
 
 (* Private implementation groups share this owner and its linear representation. *)

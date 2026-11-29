@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
+
 fun NormIo(code: int): NormalizationError
 fun NormHeader(): NormalizationError
 fun NormRanges(): NormalizationError

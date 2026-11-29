@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef DOC_OPEN_HIDDEN_INITIAL_BYTES = 64
 (* Notes above 50 MB are not opened. *)
@@ -10,7 +11,6 @@ macdef DOC_TAKE_HIDDEN_BUFFER_INITIAL_BYTES = 0
 macdef TAKE_GAP_BUFFER_INITIAL_BYTES = 1
 macdef DOC_SAVE_BUFFER_INITIAL_BYTES = 16
 macdef REPLACE_TASK_MARK_BUFFER_INITIAL_BYTES = 2
-
 
 staload "mem.sats"
 staload "foundation/instant.sats"
@@ -54,10 +54,10 @@ staload "data_ast/folding/fold_region.sats"
 (* HistN(n): a snapshot chain of exactly n entries, so every walk has the
    length as its termination metric (no fuel). Hist hides the length. *)
 datavtype HistN(int) =
-  | HNil(0) of ()
-  | {n:nat} HCons(n+1) of (Buf, int, HistN(n))
-vtypedef Hist = [n:nat] HistN(n)
+    | HNil(0) of ()
+    | {n:nat} HCons(n + 1) of (Buf, int, HistN(n))
 
+vtypedef Hist = [n:nat] HistN(n)
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "data_ast/document/private/doc/gap_nodes.hats"

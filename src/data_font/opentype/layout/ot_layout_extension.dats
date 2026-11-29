@@ -9,25 +9,58 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
-fun action_of{kind:int}(domain: OtLayoutDomain(kind),raw: int): Option_vt(OtLookupKind(kind)) =
-  case+ domain of
-  | OtSubstitution() => if ieq(raw,7) then None_vt() else ot_lookup_kind_of(domain,raw)
-  | OtPositioning() => if ieq(raw,9) then None_vt() else ot_lookup_kind_of(domain,raw)
-fun target{n,o,l:nat | o + l <= n; 8 <= l}{kind:int}(b: !BufN(n),s: OtSpanAt(o,l),action: OtLookupKind(kind)): OtExtensionRead(kind) = let
-  val child=ot_child_n{n,o,l}(s,ot_u32n(b,s,4),8)
-in case+ child.kind of
-  | ChildMissing() => ExtensionRejected(ot_error(OtBounds(),s))
-  | ChildInvalid() => ExtensionRejected(ot_error(OtBounds(),s))
-  | ChildPresent() => if child.span.length < 2 then ExtensionRejected(ot_error(OtBounds(),child.span))
-    else ExtensionAccepted(@{span=child.span,action=action}) end
-implement ot_extension_parse_n(b,s,domain) =
-  if s.length < 8 then ExtensionRejected(ot_error(OtBounds(),s))
-  else if ot_u16n(b,s,0) != 1 then ExtensionRejected(ot_error(OtFormat(),s))
-  else case+ action_of(domain,ot_u16n(b,s,2)) of
-    | ~None_vt() => ExtensionRejected(ot_error(OtFormat(),s))
-    | ~Some_vt(action) => target(b,s,action)
-fun parse_bound{n:nat}{kind:int}(b: !BufN(n),s0: OtSpan,domain: OtLayoutDomain(kind)): OtExtensionRead(kind) = let
-  val s=ot_span_lift(s0)
-in if ot_span_in(bufn_len(b),s) then ot_extension_parse_n(b,s,domain)
-  else ExtensionRejected(ot_error(OtBounds(),s0)) end
-implement ot_extension_parse(b,s,domain) = parse_bound(b,s,domain)
+
+fun action_of{kind:int}(domain: OtLayoutDomain(kind), raw: int): Option_vt(OtLookupKind(kind)) =
+    case+ domain of
+    | OtSubstitution() =>
+        if ieq(raw, 7) then
+            None_vt()
+        else
+            ot_lookup_kind_of(domain, raw)
+    | OtPositioning() =>
+        if ieq(raw, 9) then
+            None_vt()
+        else
+            ot_lookup_kind_of(domain, raw)
+
+fun target{n,o,l:nat | o + l <= n; 8 <= l}{kind:int}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    action: OtLookupKind(kind)
+): OtExtensionRead(kind) = let
+    val child = ot_child_n{n,o,l}(s, ot_u32n(b, s, 4), 8)
+in
+    case+ child.kind of
+    | ChildMissing() => ExtensionRejected(ot_error(OtBounds(), s))
+    | ChildInvalid() => ExtensionRejected(ot_error(OtBounds(), s))
+    | ChildPresent() =>
+        if child.span.length < 2 then
+            ExtensionRejected(ot_error(OtBounds(), child.span))
+        else
+            ExtensionAccepted(@{span = child.span, action = action})
+end
+
+implement ot_extension_parse_n(b, s, domain) =
+    if s.length < 8 then
+        ExtensionRejected(ot_error(OtBounds(), s))
+    else if ot_u16n(b, s, 0) != 1 then
+        ExtensionRejected(ot_error(OtFormat(), s))
+    else
+        case+ action_of(domain, ot_u16n(b, s, 2)) of
+        | ~None_vt() => ExtensionRejected(ot_error(OtFormat(), s))
+        | ~Some_vt(action) => target(b, s, action)
+
+fun parse_bound{n:nat}{kind:int}(
+    b: !BufN(n),
+    s0: OtSpan,
+    domain: OtLayoutDomain(kind)
+): OtExtensionRead(kind) = let
+    val s = ot_span_lift(s0)
+in
+    if ot_span_in(bufn_len(b), s) then
+        ot_extension_parse_n(b, s, domain)
+    else
+        ExtensionRejected(ot_error(OtBounds(), s0))
+end
+
+implement ot_extension_parse(b, s, domain) = parse_bound(b, s, domain)

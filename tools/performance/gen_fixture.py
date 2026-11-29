@@ -5,7 +5,8 @@ Usage:
   python3 tools/performance/gen_fixture.py OUT_DIR [--notes N] [--sections S]
 
 Writes OUT_DIR/heavy.md (one large mixed-syntax note, ~87 KB, ~1300 lines with the default
---sections) and OUT_DIR/vault/note_XXX.md (N small notes for search).
+--sections), OUT_DIR/vault/note_XXX.md (N small notes for search) and OUT_DIR/links.md
+(text with an inline link on many single letters, between embeds of those notes).
 Output is byte-for-byte stable for a given set of arguments.
 """
 import argparse
@@ -63,6 +64,27 @@ def section(rng: random.Random, i: int) -> str:
     return "\n".join(parts)
 
 
+def linked_text(rng: random.Random, n: int, notes: int) -> str:
+    """Words where one letter in about every third word is a link of its own, as in
+    transliterated text: every such link is underlined apart."""
+    out = []
+    for _ in range(n):
+        w = rng.choice(WORDS)
+        if rng.random() < 0.35:
+            at = rng.randrange(len(w))
+            w = f"{w[:at]}[{w[at]}](note_{rng.randrange(notes):03d}){w[at + 1:]}"
+        out.append(w)
+    return " ".join(out).capitalize() + "."
+
+
+def linked(rng: random.Random, sections: int, notes: int) -> str:
+    parts = []
+    for i in range(sections):
+        parts += [f"- [ ] ![[note_{i % notes:03d}]]", "", linked_text(rng, 40, notes), "",
+                  linked_text(rng, 30, notes), ""]
+    return "\n".join(parts) + "\n"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -79,6 +101,9 @@ def main() -> None:
     for n in range(args.notes):
         body = "\n\n".join(sentence(rng, rng.randrange(20, 60)) for _ in range(4))
         (vault / f"note_{n:03d}.md").write_text(f"# Not {n}\n\n{body}\n", encoding="utf-8")
+    # Its own generator: the files above stay byte for byte what they were.
+    links = linked(random.Random(args.seed + 1), 24, args.notes)
+    (out / "links.md").write_text(links, encoding="utf-8")
     print(f"heavy_bytes={len(heavy.encode())} heavy_lines={heavy.count(chr(10))} notes={args.notes}")
 
 

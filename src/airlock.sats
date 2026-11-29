@@ -28,6 +28,5 @@ fun anth_die_drop{a:vt@ype}(x: a): void = "mac#anth_die_void"
 (* Index lift without a run-time check: [i:int] int(i) carries no fact about
    the value, so callers must still test every bound they rely on (ATS004). *)
 fun airlock_int(x: int): [i:int] int(i) = "mac#anth_airlock_int"
-fun airlock_int0 {i:int} (x: int(i)): int = "mac#anth_airlock_int"
+fun airlock_int0{i:int}(x: int(i)): int = "mac#anth_airlock_int"
 fun airlock_string(s: string): [n:nat] string(n) = "mac#anth_airlock_int"
-

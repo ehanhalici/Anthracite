@@ -1,27 +1,80 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 staload "data_ast/document/doc.sats"
-fun bytes(s: string): Buf = let val n=airlock_int(c_strlen(s)) val bn=bufn_make(airlock_pos(imax(n,1)))
-  fun copy{c,k,j:nat} .<k>. (left: int(k),s: string,b: !BufN(c),i: int(j)): void = if left = 0 then () else if i < bufn_capacity(b) then let
-    val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(left-1,s,b,i+1) end else ()
-in if n >= 0 then let
-  val ()=copy(n,s,bn,0) var b=buf_index_close(bn) val ()=buf_extend(b,n)
-in b end else let val ()=bufn_free(bn) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
-fun valid(): Nat = let var d: Doc = doc_open() val b=bytes("Aİب😀Z") val ()=doc_insert_buf(d,b,buf_len(b))
-  val ok=ieq(doc_codepoints(d,0,10),5) andalso ieq(doc_advance_cps(d,0,10,1),1)
-    andalso ieq(doc_advance_cps(d,0,10,2),3) andalso ieq(doc_advance_cps(d,0,10,3),5)
-    andalso ieq(doc_advance_cps(d,0,10,4),9) andalso ieq(doc_advance_cps(d,0,10,5),10)
-  val ()=doc_set_caret_move(d,3) val space=bytes(" ") val ()=doc_insert_buf(d,space,1)
-  val gap_ok=ieq(doc_codepoints(d,0,11),6) andalso ieq(doc_advance_cps(d,0,11,4),6)
-    andalso ieq(doc_advance_cps(d,4,11,1),6)
-  val ()=buf_free(space) val ()=buf_free(b) val ()=doc_free(d)
-in if ok andalso gap_ok then 0 else 1 end
-fun malformed(): Nat = let var d: Doc = doc_open() val bn=bufn_make(2)
-  val ()=bufn_set(bn,0,226) val ()=bufn_set(bn,1,130) val b=buf_index_close(bn) val ()=doc_insert_buf(d,b,2)
-  val ok=ieq(doc_codepoints(d,0,2),1) andalso ieq(doc_advance_cps(d,0,2,1),2)
-  val ()=buf_free(b) val ()=doc_free(d)
-in if ok then 0 else 1 end
-implement native_doc_navigation_cases() = let val before=mem_live() val errors: Nat =(valid()+malformed())
-  val balanced=ieq(before,mem_live()) val result: Nat =(errors+test_miss(balanced))
-  val ()=println!("event=native_doc_navigation errors=",result," balanced=",balanced)
-in result end
+
+fun bytes(s: string): Buf = let
+    val n = airlock_int(c_strlen(s))
+    val bn = bufn_make(airlock_pos(imax(n, 1)))
+
+    fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), i: int(j)): void =
+        if left = 0 then
+            ()
+        else if i < bufn_capacity(b) then let
+            val () = bufn_set(b, i, c_str_byte(s, i))
+        in
+            copy(left - 1, s, b, i + 1)
+        end else
+            ()
+in
+    if n >= 0 then let
+        val () = copy(n, s, bn, 0)
+        var b = buf_index_close(bn)
+        val () = buf_extend(b, n)
+    in
+        b
+    end else let
+        val () = bufn_free(bn)
+        val () = println!("event=test_fixture status=rejected reason=negative_length")
+    in
+        anth_die_box()
+    end
+end
+
+fun valid(): Nat = let
+    var d: Doc = doc_open()
+    val b = bytes("Aİب😀Z")
+    val () = doc_insert_buf(d, b, buf_len(b))
+    val ok =
+        ieq(doc_codepoints(d, 0, 10), 5)
+            andalso ieq(doc_advance_cps(d, 0, 10, 1), 1)
+            andalso ieq(doc_advance_cps(d, 0, 10, 2), 3)
+            andalso ieq(doc_advance_cps(d, 0, 10, 3), 5)
+            andalso ieq(doc_advance_cps(d, 0, 10, 4), 9)
+            andalso ieq(doc_advance_cps(d, 0, 10, 5), 10)
+    val () = doc_set_caret_move(d, 3)
+    val space = bytes(" ")
+    val () = doc_insert_buf(d, space, 1)
+    val gap_ok =
+        ieq(doc_codepoints(d, 0, 11), 6)
+            andalso ieq(doc_advance_cps(d, 0, 11, 4), 6)
+            andalso ieq(doc_advance_cps(d, 4, 11, 1), 6)
+    val () = buf_free(space)
+    val () = buf_free(b)
+    val () = doc_free(d)
+in
+    if ok andalso gap_ok then 0 else 1
+end
+
+fun malformed(): Nat = let
+    var d: Doc = doc_open()
+    val bn = bufn_make(2)
+    val () = bufn_set(bn, 0, 226)
+    val () = bufn_set(bn, 1, 130)
+    val b = buf_index_close(bn)
+    val () = doc_insert_buf(d, b, 2)
+    val ok = ieq(doc_codepoints(d, 0, 2), 1) andalso ieq(doc_advance_cps(d, 0, 2, 1), 2)
+    val () = buf_free(b)
+    val () = doc_free(d)
+in
+    if ok then 0 else 1
+end
+
+implement native_doc_navigation_cases() = let
+    val before = mem_live()
+    val errors: Nat = (valid() + malformed())
+    val balanced = ieq(before, mem_live())
+    val result: Nat = (errors + test_miss(balanced))
+    val () = println!("event=native_doc_navigation errors=", result, " balanced=", balanced)
+in
+    result
+end

@@ -22,64 +22,198 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
-fun glyph_pass_multiple_t_bound{nb:nat}(b: !BufN(nb),lookup: !OtSequenceLookup(2),metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
-  val len_ = bufn_len(b) val+ GlyphMetadataBox(inner_) = metadata
-in if glyph_metadata_image(inner_) = len_ then glyph_pass_multiple(b,lookup,inner_,run,selection)
-  else let val h_ = glyph_metadata_retarget(len_,inner_) val r_ = glyph_pass_multiple(b,lookup,h_,run,selection) val () = glyph_metadata_dispose_of(h_) in r_ end end
-fun glyph_pass_multiple_t(b: !Buf,lookup: !OtSequenceLookup(2),metadata: !GlyphMetadata,run: GlyphRun(1),selection: GlyphSelection): GlyphPassResult(1) = let
-  val () = buf_index_borrow(b)
-  val r = glyph_pass_multiple_t_bound(b,lookup,metadata,run,selection)
-  val () = buf_unindex_borrow(b)
-in r end
-fun status_code(s: GlyphPassStatus): int = case+ s of
-  | GlyphPassApplied() => 0 | GlyphPassDomain() => 1 | GlyphPassReference() => 2 | GlyphPassCapacity() => 3
-fun rejected(result: GlyphPassResult(1),expected: int,live: int,used: int): Nat = let
-  val+ ~GlyphPassResult(run,status,visited,matches)=result
-  val meta=glyph_run_meta(run) and first=glyph_run_query(run,0)
-  val ok=ieq(status_code(status),expected) andalso ieq(visited,0) andalso ieq(matches,0)
-    andalso ieq(meta.live,live) andalso ieq(meta.used,used) andalso ieq(first.core.glyph,10)
-  val ()=glyph_run_dispose(run)
-in if ok then 0 else 1 end
-fun foreign(b: !Buf,t: !OtSequenceLookup(2)): Nat = let var errors: Nat=0
-  val wrong=seq_test_metadata(b,4,128)
-  val ()=errors := errors+rejected(glyph_pass_multiple_t(b,t,wrong,seq_test_nominal(128,10,2,errors),
-    @{kind=GlyphAll(),mask=0u}),1,2,2)
-  val ()=glyph_metadata_dispose(wrong)
-  val mismatch=seq_test_metadata(b,3,127)
-  val ()=errors := errors+rejected(glyph_pass_multiple_t(b,t,mismatch,seq_test_nominal(128,10,2,errors),
-    @{kind=GlyphAll(),mask=0u}),1,2,2)
-  val ()=glyph_metadata_dispose(mismatch)
-in errors end
-fun associated(b: !Buf,t: !OtSequenceLookup(2),m: !GlyphMetadata): Nat = let var errors: Nat=0
-  val ids=run_test_nodes(0,1)
-  val input=run_test_take(glyph_run_ligate(seq_test_nominal(128,10,2,errors),ids,2,10),run_test_updated,errors)
-  val ()=errors := errors+rejected(glyph_pass_multiple_t(b,t,m,input,@{kind=GlyphAll(),mask=0u}),2,1,2)
-  val ()=bufn_free(ids)
-in errors end
-fun dependencies(b: !Buf): Nat = let var errors: Nat=0
-  val ()=ot_fixture_put16(b,2,8)
-  val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
-  val ()=errors := errors+rejected(glyph_pass_multiple_t(b,t,m,seq_test_nominal(128,10,2,errors),
-    @{kind=GlyphAll(),mask=0u}),2,2,2)
-  val ()=ot_sequence_lookup_dispose(t) and ()=glyph_metadata_dispose(m)
-in errors end
-fun single_association(b: !Buf,m: !GlyphMetadata): Nat = let var errors: Nat=0
-  val ()=ot_fixture_put16(b,24,1)
-  val t=seq_test_table(b,GsubMultiple()) and ids=run_test_nodes(0,1)
-  val input=run_test_take(glyph_run_ligate(seq_test_nominal(128,10,2,errors),ids,2,10),run_test_updated,errors)
-  val run=pass_test_take(glyph_pass_multiple_t(b,t,m,input,@{kind=GlyphAll(),mask=0u}),1,1,errors)
-  val v=glyph_run_query(run,0)
-  val owner=case+ v.core.association of | LigatureOwner() => true | Unassociated() => false
-    | LigatureMark() => false | LigatureForward() => false
-  val ()=if owner andalso ieq(v.core.components,2) andalso ieq(v.core.glyph,11) then () else errors := errors+1
-  val ()=glyph_run_dispose(run) and ()=bufn_free(ids) and ()=ot_sequence_lookup_dispose(t)
-in errors end
-implement seq_test_rejections() = let val b=seq_test_fixture()
-  val t=seq_test_table(b,GsubMultiple()) and m=seq_test_metadata(b,3,128)
-  val errors=foreign(b,t)+associated(b,t,m)
-  val ()=ot_sequence_lookup_dispose(t)
-  val retained=single_association(b,m)
-  val ()=glyph_metadata_dispose(m)
-  val references=dependencies(b)
-  val ()=buf_free(b)
-in errors+retained+references end
+
+fun glyph_pass_multiple_t_bound{nb:nat}(
+    b: !BufN(nb),
+    lookup: !OtSequenceLookup(2),
+    metadata: !GlyphMetadata,
+    run: GlyphRun(1),
+    selection: GlyphSelection
+): GlyphPassResult(1) = let
+    val len_ = bufn_len(b)
+    val+ GlyphMetadataBox(inner_) = metadata
+in
+    if glyph_metadata_image(inner_) = len_ then
+        glyph_pass_multiple(b, lookup, inner_, run, selection)
+    else let
+        val h_ = glyph_metadata_retarget(len_, inner_)
+        val r_ = glyph_pass_multiple(b, lookup, h_, run, selection)
+        val () = glyph_metadata_dispose_of(h_)
+    in
+        r_
+    end
+end
+
+fun glyph_pass_multiple_t(
+    b: !Buf,
+    lookup: !OtSequenceLookup(2),
+    metadata: !GlyphMetadata,
+    run: GlyphRun(1),
+    selection: GlyphSelection
+): GlyphPassResult(1) = let
+    val () = buf_index_borrow(b)
+    val r = glyph_pass_multiple_t_bound(b, lookup, metadata, run, selection)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun status_code(s: GlyphPassStatus): int =
+    case+ s of
+    | GlyphPassApplied() => 0
+    | GlyphPassDomain() => 1
+    | GlyphPassReference() => 2
+    | GlyphPassCapacity() => 3
+
+fun rejected(result: GlyphPassResult(1), expected: int, live: int, used: int): Nat = let
+    val+ ~GlyphPassResult(run, status, visited, matches) = result
+    val meta = glyph_run_meta(run)
+    and first = glyph_run_query(run, 0)
+    val ok =
+        ieq(status_code(status), expected)
+            andalso ieq(visited, 0)
+            andalso ieq(matches, 0)
+            andalso ieq(meta.live, live)
+            andalso ieq(meta.used, used)
+            andalso ieq(first.core.glyph, 10)
+    val () = glyph_run_dispose(run)
+in
+    if ok then 0 else 1
+end
+
+fun foreign(b: !Buf, t: !OtSequenceLookup(2)): Nat = let
+    var errors: Nat = 0
+    val wrong = seq_test_metadata(b, 4, 128)
+    val () =
+        errors :=
+            errors
+                + rejected(
+                    glyph_pass_multiple_t(
+                        b,
+                        t,
+                        wrong,
+                        seq_test_nominal(128, 10, 2, errors),
+                        @{kind = GlyphAll(), mask = 0u}
+                    ),
+                    1,
+                    2,
+                    2
+                )
+    val () = glyph_metadata_dispose(wrong)
+    val mismatch = seq_test_metadata(b, 3, 127)
+    val () =
+        errors :=
+            errors
+                + rejected(
+                    glyph_pass_multiple_t(
+                        b,
+                        t,
+                        mismatch,
+                        seq_test_nominal(128, 10, 2, errors),
+                        @{kind = GlyphAll(), mask = 0u}
+                    ),
+                    1,
+                    2,
+                    2
+                )
+    val () = glyph_metadata_dispose(mismatch)
+in
+    errors
+end
+
+fun associated(b: !Buf, t: !OtSequenceLookup(2), m: !GlyphMetadata): Nat = let
+    var errors: Nat = 0
+    val ids = run_test_nodes(0, 1)
+    val input = run_test_take(
+        glyph_run_ligate(seq_test_nominal(128, 10, 2, errors), ids, 2, 10),
+        run_test_updated,
+        errors
+    )
+    val () =
+        errors :=
+            errors
+                + rejected(
+                    glyph_pass_multiple_t(b, t, m, input, @{kind = GlyphAll(), mask = 0u}),
+                    2,
+                    1,
+                    2
+                )
+    val () = bufn_free(ids)
+in
+    errors
+end
+
+fun dependencies(b: !Buf): Nat = let
+    var errors: Nat = 0
+    val () = ot_fixture_put16(b, 2, 8)
+    val t = seq_test_table(b, GsubMultiple())
+    and m = seq_test_metadata(b, 3, 128)
+    val () =
+        errors :=
+            errors
+                + rejected(
+                    glyph_pass_multiple_t(
+                        b,
+                        t,
+                        m,
+                        seq_test_nominal(128, 10, 2, errors),
+                        @{kind = GlyphAll(), mask = 0u}
+                    ),
+                    2,
+                    2,
+                    2
+                )
+    val () = ot_sequence_lookup_dispose(t)
+    and () = glyph_metadata_dispose(m)
+in
+    errors
+end
+
+fun single_association(b: !Buf, m: !GlyphMetadata): Nat = let
+    var errors: Nat = 0
+    val () = ot_fixture_put16(b, 24, 1)
+    val t = seq_test_table(b, GsubMultiple())
+    and ids = run_test_nodes(0, 1)
+    val input = run_test_take(
+        glyph_run_ligate(seq_test_nominal(128, 10, 2, errors), ids, 2, 10),
+        run_test_updated,
+        errors
+    )
+    val run = pass_test_take(
+        glyph_pass_multiple_t(b, t, m, input, @{kind = GlyphAll(), mask = 0u}),
+        1,
+        1,
+        errors
+    )
+    val v = glyph_run_query(run, 0)
+    val owner =
+        case+ v.core.association of
+        | LigatureOwner() => true
+        | Unassociated() => false
+        | LigatureMark() => false
+        | LigatureForward() => false
+    val () =
+        if owner andalso ieq(v.core.components, 2) andalso ieq(v.core.glyph, 11) then
+            ()
+        else
+            errors := errors + 1
+    val () = glyph_run_dispose(run)
+    and () = bufn_free(ids)
+    and () = ot_sequence_lookup_dispose(t)
+in
+    errors
+end
+
+implement seq_test_rejections() = let
+    val b = seq_test_fixture()
+    val t = seq_test_table(b, GsubMultiple())
+    and m = seq_test_metadata(b, 3, 128)
+    val errors = foreign(b, t) + associated(b, t, m)
+    val () = ot_sequence_lookup_dispose(t)
+    val retained = single_association(b, m)
+    val () = glyph_metadata_dispose(m)
+    val references = dependencies(b)
+    val () = buf_free(b)
+in
+    errors + retained + references
+end

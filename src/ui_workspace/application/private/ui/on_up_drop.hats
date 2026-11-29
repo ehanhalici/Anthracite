@@ -1,309 +1,434 @@
-fun on_up_drop(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend, w: int, x: int, y: int): void =
-  case+ s.drag of
-  | DragNone() => ()
-  | DragSplit() => save_app_session(pf | s)
-  | DragFile() => if ige(s.sel, 0) then on_up_move_file(pf | s, x, y, w) else ()
-  | DragTab() => on_up_drag_tab(pf | s, w, x, y)
-  | DragEditor() => on_up_editor(pf | s, x, y)
-  | DragDocScroll() => save_app_session(pf | s)
-  | DragTreeScroll() => ()
-  | DragSearchScroll() => ()
-  | DragEditorPan() => save_app_session(pf | s)
-  | DragEditorFontSlider() => save_app_session(pf | s)
-  | DragDocFontSlider() => save_app_session(pf | s)
-  | DragSettingsScroll() => ()
+fun on_up_drop(
+    pf: !Ingress | s: &App_record >> _,
+    f: !Font,
+    r: !Rend,
+    w: int,
+    x: int,
+    y: int
+): void =
+    case+ s.drag of
+    | DragNone() => ()
+    | DragSplit() => save_app_session(pf | s)
+    | DragFile() =>
+        if ige(s.sel, 0) then
+            on_up_move_file(pf | s, x, y, w)
+        else
+            ()
+    | DragTab() => on_up_drag_tab(pf | s, w, x, y)
+    | DragEditor() => on_up_editor(pf | s, x, y)
+    | DragDocScroll() => save_app_session(pf | s)
+    | DragTreeScroll() => ()
+    | DragSearchScroll() => ()
+    | DragEditorPan() => save_app_session(pf | s)
+    | DragEditorFontSlider() => save_app_session(pf | s)
+    | DragDocFontSlider() => save_app_session(pf | s)
+    | DragSettingsScroll() => ()
 
 fun on_up_clamp_active(s: &App_record >> _): void = let
-  val n = tabs_len(s.tabs)
-  (* clamp: closing the last tab leaves no tab to select (n = 0), so the active index stays 0 *)
-  val () = if ige(s.active, n) then s.active := imax(0, isub(n, 1)) else ()
-  val () = if ilt(s.active, 0) then s.active := 0 else ()
+    val n = tabs_len(s.tabs)
+    val () =
+        if ige(s.active, n) then
+            (* clamp: closing the last tab leaves no tab to select (n = 0), so the active index stays 0 *)
+            s.active := imax(0, isub(n, 1))
+        else
+            ()
+    val () = if ilt(s.active, 0) then s.active := 0 else ()
 in
 end
 
 fun on_up(pf: !Ingress | a: !App, f: !Font, r: !Rend, b: Pointer, w: int): void =
-  case+ a of
-  | @APP(s) => let
-      val x = b.x
-      val y = b.y
-      val () = on_up_drop(pf | s, f, r, w, x, y)
-      val () = s.drag := DragNone
-      val () = s.tree_drag_pending := Off
-      val () = s.dragi := ~1
-      val () = s.downx := ~1
-      val () = s.downy := ~1
-      val () = app_fsm_step(s, ActEndSplitDrag())
-      val () = on_up_clamp_active(s)
-    in
-      fold@(a)
-    end
+    case+ a of
+    | @APP(s) => let
+            val x = b.x
+            val y = b.y
+            val () = on_up_drop(pf | s, f, r, w, x, y)
+            val () = s.drag := DragNone
+            val () = s.tree_drag_pending := Off
+            val () = s.dragi := ~1
+            val () = s.downx := ~1
+            val () = s.downy := ~1
+            val () = app_fsm_step(s, ActEndSplitDrag())
+            val () = on_up_clamp_active(s)
+        in
+            fold@(a)
+        end
 
 fun scroll_tree(s: &App_record >> _, delta: int, h: int): void = let
-  val () = s.treescroll := iadd(s.treescroll, delta)
+    val () = s.treescroll := iadd(s.treescroll, delta)
 in
-  tree_clamp_scroll(s, h)
+    tree_clamp_scroll(s, h)
 end
 
 fun scroll_search(s: &App_record >> _, delta: int): void = let
-  val total=search_visible_count(s.hmeta,s.ixq)
-  (* clamp: fewer results than rows fit in the panel have no scroll range *)
-  val max_scroll = imax(0, isub(total, s.search_layout.rows))
+    val total = search_visible_count(s.hmeta, s.ixq)
+    (* clamp: fewer results than rows fit in the panel have no scroll range *)
+    val max_scroll = imax(0, isub(total, s.search_layout.rows))
 in
-  (* clamp: scrolling above the first result stops at 0 *)
-  s.hscroll := imax(0, imin(max_scroll, iadd(s.hscroll, delta)))
+    (* clamp: scrolling above the first result stops at 0 *)
+    s.hscroll := imax(0, imin(max_scroll, iadd(s.hscroll, delta)))
 end
 
 fun scroll_document(s: &App_record >> _, delta: int): void = let
-  val idx = pane_of(s.focus, s.active, s.righti)
-  val pane = if is_on(s.split) andalso is_on(s.focus) then 1 else 0
-  val total_h = doc_pane_total_h(s, pane)
-  (* clamp: a document shorter than the view has no scroll range *)
-  val lim = if igt(total_h, 0) then imax(0, isub(total_h, imax(1, s.doc_vh))) else 100000
-  val ts = s.tabs
-  val () = s.tabs := TNil()
-  val ph = s.tabs
-  val () = s.tabs := tabs_scroll(ts, idx, delta, lim)
+    val idx = pane_of(s.focus, s.active, s.righti)
+    val pane =
+        if is_on(s.split) andalso is_on(s.focus) then
+            1
+        else
+            0
+    val total_h = doc_pane_total_h(s, pane)
+    val lim =
+        if igt(total_h, 0) then
+            (* clamp: a document shorter than the view has no scroll range *)
+            imax(0, isub(total_h, imax(1, s.doc_vh)))
+        else
+            100000
+    val ts = s.tabs
+    val () = s.tabs := TNil()
+    val ph = s.tabs
+    val () = s.tabs := tabs_scroll(ts, idx, delta, lim)
 in
-  tabs_free(ph)
+    tabs_free(ph)
 end
 
 fun wheel_editor(pf: !Ingress | s: &App_record >> _, b: Pointer, upward: bool): void = let
-  val wcmd = keymap_resolve_wheel(s.keymap, b)
+    val wcmd = keymap_resolve_wheel(s.keymap, b)
 in
-  if is_cmd(wcmd, CMD_DOC_FONT_INCREASE) then apply_doc_font_delta(pf | s, 2)
-  else if is_cmd(wcmd, CMD_DOC_FONT_DECREASE) then apply_doc_font_delta(pf | s, ~2)
-  else let
-    val step: int = s.run.wheel_px
-  in scroll_document(s, if upward then isub(0, step) else step) end
+    if is_cmd(wcmd, CMD_DOC_FONT_INCREASE) then
+        apply_doc_font_delta(pf | s, 2)
+    else if is_cmd(wcmd, CMD_DOC_FONT_DECREASE) then
+        apply_doc_font_delta(pf | s, ~2)
+    else let
+        val step: int = s.run.wheel_px
+    in
+        scroll_document(s, if upward then isub(0, step) else step)
+    end
 end
 
 (* The rows a wheel notch moves a sidebar list. *)
 fun wheel_rows(s: &App_record, upward: bool): int = let
-  val rows: int = s.run.wheel_rows
-in if upward then isub(0, rows) else rows end
+    val rows: int = s.run.wheel_rows
+in
+    if upward then isub(0, rows) else rows
+end
 
 fun on_wheel(pf: !Ingress | a: !App, b: Pointer, h: int): void =
-  case+ a of
-  | @APP(s) => let
-      val upward = is_btn(b.btn, BtnWheelUp)
-      val in_side = not(is_side_none(s.side)) andalso ilt(b.x, s.sidew) andalso ige(b.y, s.tb_h)
-      val rows = wheel_rows(s, upward)
-      val () = if merge_is_open(s) then merge_scroll_by(s, if upward then ~MERGE_SCROLL_STEP else MERGE_SCROLL_STEP)
-        else if is_on(s.settings_open) then
-          settings_scroll_by(s, if upward then ~SETTINGS_SCROLL_STEP else SETTINGS_SCROLL_STEP)
-        else if in_side andalso is_side_search(s.side) then scroll_search(s, rows)
-        else if in_side andalso is_side_files(s.side) then scroll_tree(s, rows, h)
-        else if not(in_side) then wheel_editor(pf | s, b, upward)
-        else ()
-    in
-      fold@(a)
-    end
+    case+ a of
+    | @APP(s) => let
+            val upward = is_btn(b.btn, BtnWheelUp)
+            val in_side =
+                not(is_side_none(s.side)) andalso ilt(b.x, s.sidew) andalso ige(b.y, s.tb_h)
+            val rows = wheel_rows(s, upward)
+            val () =
+                if merge_is_open(s) then
+                    merge_scroll_by(
+                        s,
+                        if upward then
+                            ~MERGE_SCROLL_STEP
+                        else
+                            MERGE_SCROLL_STEP
+                    )
+                else if is_on(s.settings_open) then
+                    settings_scroll_by(
+                        s,
+                        if upward then
+                            ~SETTINGS_SCROLL_STEP
+                        else
+                            SETTINGS_SCROLL_STEP
+                    )
+                else if in_side andalso is_side_search(s.side) then
+                    scroll_search(s, rows)
+                else if in_side andalso is_side_files(s.side) then
+                    scroll_tree(s, rows, h)
+                else if not(in_side) then
+                    wheel_editor(pf | s, b, upward)
+                else
+                    ()
+        in
+            fold@(a)
+        end
 
 (* Compacts b[0, n) in place: j <= i < i + rem <= c keeps the read and the write proven. *)
 fun sanitize_plain_paste_in{c,i,j,rem:nat | j <= i; i + rem <= c} .<rem>. (
-  b: !BufN(c), i: int(i), j: int(j), rem: int(rem)
+    b: !BufN(c),
+    i: int(i),
+    j: int(j),
+    rem: int(rem)
 ): [r:nat | r <= j + rem] int(r) =
-  if rem = 0 then j
-  else let
-    val c = bufn_get(b, i)
-    val keep = ige(c, 32) orelse ieq(c, 9) orelse ieq(c, 10)
-  in
-    if keep then let val () = bufn_set(b, j, c) in sanitize_plain_paste_in(b, i + 1, j + 1, rem - 1) end
-    else sanitize_plain_paste_in(b, i + 1, j, rem - 1)
-  end
+    if rem = 0 then
+        j
+    else let
+        val c = bufn_get(b, i)
+        val keep = ige(c, 32) orelse ieq(c, 9) orelse ieq(c, 10)
+    in
+        if keep then let
+            val () = bufn_set(b, j, c)
+        in
+            sanitize_plain_paste_in(b, i + 1, j + 1, rem - 1)
+        end else
+            sanitize_plain_paste_in(b, i + 1, j, rem - 1)
+    end
 
 (* The pasted length is at most the capacity, so the compaction reads and writes are proven. *)
 fun sanitize_plain_paste_m{c:nat}(b: !BufN(c)): void = let
-  val n = bufn_len(b)
-  val r = sanitize_plain_paste_in(b, 0, 0, n)
-in bufn_set_len(b, r) end
+    val n = bufn_len(b)
+    val r = sanitize_plain_paste_in(b, 0, 0, n)
+in
+    bufn_set_len(b, r)
+end
 
 fun on_sel_paste{c:nat}(pf: !Ingress | s: &App_record >> _, b: !BufN(c)): void = let
-  val () = if is_on(s.paste_plain) then sanitize_plain_paste_m(b) else ()
-  val idx = pane_of(s.focus, s.active, s.righti)
-  val ts = s.tabs
-  val () = s.tabs := TNil()
-  val ph = s.tabs
-  val ts2 = tabs_ins_bytes(ts, idx, b)
-  val () = app_tabs_sync(pf | ts2, idx)
-  val () = s.tabs := ts2
-  val () = tabs_free(ph)
-  val () = s.paste := Off
-  val () = s.paste_plain := Off
+    val () =
+        if is_on(s.paste_plain) then
+            sanitize_plain_paste_m(b)
+        else
+            ()
+    val idx = pane_of(s.focus, s.active, s.righti)
+    val ts = s.tabs
+    val () = s.tabs := TNil()
+    val ph = s.tabs
+    val ts2 = tabs_ins_bytes(ts, idx, b)
+    val () = app_tabs_sync(pf | ts2, idx)
+    val () = s.tabs := ts2
+    val () = tabs_free(ph)
+    val () = s.paste := Off
+    val () = s.paste_plain := Off
 in
 end
 
 (* Another client asks for our selection: the clipboard bytes answer it. *)
 fun on_sel_request(pf: !Ingress | a: !App, p: !Plat, req: SelRequest): void =
-  case+ a of
-  | @APP(s) => let
-      val n = buf_len(s.clip)
-      val () = ingress_answer_request(pf | p, req, s.clip, n)
-    in
-      fold@(a)
-    end
+    case+ a of
+    | @APP(s) => let
+            val n = buf_len(s.clip)
+            val () = ingress_answer_request(pf | p, req, s.clip, n)
+        in
+            fold@(a)
+        end
 
 (* The selection we asked for arrived: it is inserted only while a paste waits. *)
 fun on_sel_paste_bytes{c:nat}(pf: !Ingress | a: !App, b: BufN(c)): void =
-  case+ a of
-  | @APP(s) => let
-      val () = if is_on(s.paste) andalso not(merge_is_open(s)) andalso is_off(s.settings_open) then on_sel_paste(pf | s, b) else ()
-      val () = bufn_free(b)
-    in
-      fold@(a)
-    end
+    case+ a of
+    | @APP(s) => let
+            val () =
+                if is_on(s.paste) andalso not(merge_is_open(s)) andalso is_off(s.settings_open) then
+                    on_sel_paste(pf | s, b)
+                else
+                    ()
+            val () = bufn_free(b)
+        in
+            fold@(a)
+        end
 
 fun prepare_chrome(pf: !Ingress | a: !App, f: !Font, r: !Rend): void =
-  case+ a of
-  | @APP(s) => let
-      val () = load_font_if_needed(pf | f, s)
-      val () = ensure_chrome(f, r, s)
-    in
-      fold@(a)
-    end
+    case+ a of
+    | @APP(s) => let
+            val () = load_font_if_needed(pf | f, s)
+            val () = ensure_chrome(f, r, s)
+        in
+            fold@(a)
+        end
 
 (* A key press that typed nothing reaches the editors with an empty text. *)
 fun on_key_alone(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, k: KeyPress): void = let
-  val none = bufn_make(1)
-  val () = on_key(pf | a, p, f, r, k, none)
-  val () = bufn_free(none)
-in key_press_free(k) end
+    val none = bufn_make(1)
+    val () = on_key(pf | a, p, f, r, k, none)
+    val () = bufn_free(none)
+in
+    key_press_free(k)
+end
 
-fun on_key_text{n:nat}(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, k: KeyPress, text: BufN(n)): void = let
-  val () = on_key(pf | a, p, f, r, k, text)
-  val () = bufn_free(text)
-in key_press_free(k) end
+fun on_key_text{n:nat}(
+    pf: !Ingress | a: !App,
+    p: !Plat,
+    f: !Font,
+    r: !Rend,
+    k: KeyPress,
+    text: BufN(n)
+): void = let
+    val () = on_key(pf | a, p, f, r, k, text)
+    val () = bufn_free(text)
+in
+    key_press_free(k)
+end
 
-fun on_button(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, press: Press, b: Pointer, w: int, h: int): void =
-  case+ press of
-  | Pressed() => on_down(pf | a, p, f, r, b, w, h)
-  | Released() => on_up(pf | a, f, r, b, w)
+fun on_button(
+    pf: !Ingress | a: !App,
+    p: !Plat,
+    f: !Font,
+    r: !Rend,
+    press: Press,
+    b: Pointer,
+    w: int,
+    h: int
+): void =
+    case+ press of
+    | Pressed() => on_down(pf | a, p, f, r, b, w, h)
+    | Released() => on_up(pf | a, f, r, b, w)
 
-fun is_press(ev: !Event): bool = case+ ev of
-  | EvKey(_) => true | EvText(_, _) => true
-  | EvButton(press, _) => (case+ press of | Pressed() => true | Released() => false)
-  | EvNone() => false | EvClose() => false | EvExpose() => false | EvResize(_, _) => false
-  | EvMotion(_) => false | EvWheel(_) => false | EvSelRequest(_) => false | EvPaste(_) => false
-  | EvSelLost() => false | EvSignalExit() => false | EvRejected(_) => false
+fun is_press(ev: !Event): bool =
+    case+ ev of
+    | EvKey(_) => true
+    | EvText(_, _) => true
+    | EvButton(press, _) => (
+            case+ press of
+            | Pressed() => true
+            | Released() => false
+        )
+    | EvNone() => false
+    | EvClose() => false
+    | EvExpose() => false
+    | EvResize(_, _) => false
+    | EvMotion(_) => false
+    | EvWheel(_) => false
+    | EvSelRequest(_) => false
+    | EvPaste(_) => false
+    | EvSelLost() => false
+    | EvSignalExit() => false
+    | EvRejected(_) => false
 
 (* The event's time: what it starts (a flash, a double click) is timed from here. *)
-fun app_event_now(pf: !Ingress | a: !App): void = case+ a of
-  | @APP(s) => let val () = s.now := ingress_now(pf | ) in fold@(a) end
+fun app_event_now(pf: !Ingress | a: !App): void =
+    case+ a of
+    | @APP(s) => let
+            val () = s.now := ingress_now(pf | )
+        in
+            fold@(a)
+        end
 
-fun app_answer_renderer(pf: !Ingress | a: !App): void = case+ a of
-  | @APP(s) => let val () = render_answer(pf | s.cache) in fold@(a) end
+fun app_answer_renderer(pf: !Ingress | a: !App): void =
+    case+ a of
+    | @APP(s) => let
+            val () = render_answer(pf | s.cache)
+        in
+            fold@(a)
+        end
 
 implement app_event(pf | a, p, f, r, ev, w, h) = let
-  val () = app_event_now(pf | a)
-  val () = prepare_chrome(pf | a, f, r)
-  (* a key or a click dismisses the notice line (a refused note) before it is handled *)
-  val () = if is_press(ev) then app_notice_clear(a) else ()
-  val () = (case+ ev of
-  | ~EvKey(k) => on_key_alone(pf | a, p, f, r, k)
-  | ~EvText(k, text) => on_key_text(pf | a, p, f, r, k, text)
-  | ~EvButton(press, b) => on_button(pf | a, p, f, r, press, b, w, h)
-  | ~EvMotion(m) => on_motion(pf | a, f, r, m, w)
-  | ~EvWheel(b) => on_wheel(pf | a, b, h)
-  | ~EvSelRequest(req) => on_sel_request(pf | a, p, req)
-  | ~EvPaste(b) => on_sel_paste_bytes(pf | a, b)
-  | ~EvNone() => () | ~EvClose() => () | ~EvExpose() => () | ~EvResize(_, _) => ()
-  | ~EvSelLost() => () | ~EvSignalExit() => () | ~EvRejected(_) => ())
+    val () = app_event_now(pf | a)
+    val () = prepare_chrome(pf | a, f, r)
+    (* a key or a click dismisses the notice line (a refused note) before it is handled *)
+    val () = if is_press(ev) then app_notice_clear(a) else ()
+    val () = (
+        case+ ev of
+        | ~EvKey(k) => on_key_alone(pf | a, p, f, r, k)
+        | ~EvText(k, text) => on_key_text(pf | a, p, f, r, k, text)
+        | ~EvButton(press, b) => on_button(pf | a, p, f, r, press, b, w, h)
+        | ~EvMotion(m) => on_motion(pf | a, f, r, m, w)
+        | ~EvWheel(b) => on_wheel(pf | a, b, h)
+        | ~EvSelRequest(req) => on_sel_request(pf | a, p, req)
+        | ~EvPaste(b) => on_sel_paste_bytes(pf | a, b)
+        | ~EvNone() => ()
+        | ~EvClose() => ()
+        | ~EvExpose() => ()
+        | ~EvResize(_, _) => ()
+        | ~EvSelLost() => ()
+        | ~EvSignalExit() => ()
+        | ~EvRejected(_) => ()
+    )
 in
-  (* what the event asked of the renderer (a click on an embed asks for its source) is answered *)
-  app_answer_renderer(pf | a)
+    (* what the event asked of the renderer (a click on an embed asks for its source) is answered *)
+    app_answer_renderer(pf | a)
 end
+
 (* The first KImage node from i, or ~1; each step visits one of the n nodes. *)
 fun find_img_run{n,t:nat}{i:nat | i <= n} .<n-i>. (doc: !DocOf(n, t), n: int(n), i: int(i)): int =
-  if i >= n then ~1
-  else if is_kind(doc_node_kind_at(doc, i), KImage) then i
-  else find_img_run(doc, n, i + 1)
+    if i >= n then
+        ~1
+    else if is_kind(doc_node_kind_at(doc, i), KImage) then
+        i
+    else
+        find_img_run(doc, n, i + 1)
 
 fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: int): int =
-  case+ node_ix(doc_node_count(doc), i) of
-  | @{found=false, at=_} => ~1
-  | @{found=true, at=c} => find_img_run(doc, doc_node_count(doc), c)
+    case+ node_ix(doc_node_count(doc), i) of
+    | @{found = false, at = _} => ~1
+    | @{found = true, at = c} => find_img_run(doc, doc_node_count(doc), c)
 
 (* The y and height of node ni, (~1, 0) when ni is not a node. *)
 fun node_y_height{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int): @(int, int) =
-  case+ node_ix(doc_node_count(doc), ni) of
-  | @{found=false, at=_} => @(~1, 0)
-  | @{found=true, at=k} => @(doc_node_y_at(doc, k), doc_node_height_at(doc, k))
+    case+ node_ix(doc_node_count(doc), ni) of
+    | @{found = false, at = _} => @(~1, 0)
+    | @{found = true, at = k} => @(doc_node_y_at(doc, k), doc_node_height_at(doc, k))
 
 fun selftest_write_notes(pf: !Ingress | root: string): int = let
-  val f1 = selftest_fixture_path(root, "a.md")
-  val f2 = selftest_fixture_path(root, "b.md")
-  var body = buf_make(32)
-  val () = buffer_append_string(body, "anthracite bir\n")
-  val w1 = app_write_text(pf | f1, body)
-  val () = buffer_clear(body)
-  val () = buffer_append_string(body, "anthracite iki\n")
-  val w2 = app_write_text(pf | f2, body)
-  val () = buf_free(f1)
-  val () = buf_free(f2)
-  val () = buf_free(body)
+    val f1 = selftest_fixture_path(root, "a.md")
+    val f2 = selftest_fixture_path(root, "b.md")
+    var body = buf_make(32)
+    val () = buffer_append_string(body, "anthracite bir\n")
+    val w1 = app_write_text(pf | f1, body)
+    val () = buffer_clear(body)
+    val () = buffer_append_string(body, "anthracite iki\n")
+    val w2 = app_write_text(pf | f2, body)
+    val () = buf_free(f1)
+    val () = buf_free(f2)
+    val () = buf_free(body)
 in
-  (if ieq(w1, 1) andalso ieq(w2, 1) then 1 else 0)
+    (if ieq(w1, 1) andalso ieq(w2, 1) then 1 else 0)
 end
 
 fun selftest_search(pf: !Ingress | d1: !Buf): int = let
-  var q = buf_make(16)
-  val () = buffer_append_string(q, "anthracite")
-  val writes_ok = selftest_write_notes(pf | buffer_c_string(d1))
-  var hits = buf_make(64)
-  var hmeta = buf_make(64)
-  var hn: int = 0
-  val () = app_refresh_search(pf | d1, q, hits, hmeta, hn)
-  val search_ok = if ige(hn, 2) andalso ieq(writes_ok, 1) then 1 else 0
-  val () = buf_free(q)
-  val () = buf_free(hits)
-  val () = buf_free(hmeta)
+    var q = buf_make(16)
+    val () = buffer_append_string(q, "anthracite")
+    val writes_ok = selftest_write_notes(pf | buffer_c_string(d1))
+    var hits = buf_make(64)
+    var hmeta = buf_make(64)
+    var hn: int = 0
+    val () = app_refresh_search(pf | d1, q, hits, hmeta, hn)
+    val search_ok =
+        if ige(hn, 2) andalso ieq(writes_ok, 1) then
+            1
+        else
+            0
+    val () = buf_free(q)
+    val () = buf_free(hits)
+    val () = buf_free(hmeta)
 in
-  search_ok
+    search_ok
 end
 
 fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): int = let
-  val f=font_open()
-  val _ = workspace_font_start(pf | f)
-  var doc: Doc = doc_open()
-  val s = "![[anth-t.png|68x90]]\n"
-  val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
-  var cache: Cache = CNil()
-  var vault = buf_make(8)
-  val () = buffer_append_string(vault, root)
-  val _ = render_prepare(pf | f,doc, cache, r, vault, 18, 720, ViewEdit)
-  val ()=font_free(f)
-  val ii = find_img(doc, 0)
-  val @(_, ih) = node_y_height(doc, ii)
-  val ok = if ieq(ih, 90) then 1 else 0
-  val () = doc_free(doc)
-  val () = buf_free(vault)
-  val () = cache_free(cache)
+    val f = font_open()
+    val _ = workspace_font_start(pf | f)
+    var doc: Doc = doc_open()
+    val s = "![[anth-t.png|68x90]]\n"
+    val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
+    var cache: Cache = CNil()
+    var vault = buf_make(8)
+    val () = buffer_append_string(vault, root)
+    val _ = render_prepare(pf | f, doc, cache, r, vault, 18, 720, ViewEdit)
+    val () = font_free(f)
+    val ii = find_img(doc, 0)
+    val @(_, ih) = node_y_height(doc, ii)
+    val ok = if ieq(ih, 90) then 1 else 0
+    val () = doc_free(doc)
+    val () = buf_free(vault)
+    val () = cache_free(cache)
 in
-  ok
+    ok
 end
 
 fun selftest_external_link(): int = let
-  var doc: Doc = doc_open()
-  val s = "Check [MathJax](https://www.mathjax.org/) here\n"
-  val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
-  val lnk = find_link(doc, 10, 0)
-  var url = buf_make(16)
-  val () = take_if(doc, lnk, url, toggle_of(ige(lnk, 0)))
-  val ext = is_external_prefix(url)
-  val ok = if ige(lnk, 0) andalso ext then 1 else 0
-  val () = buf_free(url)
-  val () = doc_free(doc)
+    var doc: Doc = doc_open()
+    val s = "Check [MathJax](https://www.mathjax.org/) here\n"
+    val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
+    val lnk = find_link(doc, 10, 0)
+    var url = buf_make(16)
+    val () = take_if(doc, lnk, url, toggle_of(ige(lnk, 0)))
+    val ext = is_external_prefix(url)
+    val ok = if ige(lnk, 0) andalso ext then 1 else 0
+    val () = buf_free(url)
+    val () = doc_free(doc)
 in
-  ok
+    ok
 end
 
 fun selftest_quote_prefix(): int = let
-  var doc: Doc = doc_open()
-  val s = "> [!NOTE] Not\n"
-  val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
-  val pfx = line_quote_prefix(doc, 0, 13)
-  val ok = if ieq(pfx, 2) then 1 else 0
-  val () = doc_free(doc)
+    var doc: Doc = doc_open()
+    val s = "> [!NOTE] Not\n"
+    val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
+    val pfx = line_quote_prefix(doc, 0, 13)
+    val ok = if ieq(pfx, 2) then 1 else 0
+    val () = doc_free(doc)
 in
-  ok
+    ok
 end

@@ -12,32 +12,59 @@ staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/visual/visual_layout.sats"
+
 %{#
 #include "core_runtime/kernel/kernel.cats"
 %}
+
 (* source: Font source id; workers reopen their font when it changes. *)
-typedef WrapStamp = @{document=ptr,build=int,px=int,source=[s:nat] int(s)}
+typedef WrapStamp = @{
+    document = ptr,
+    build = int,
+    px = int,
+    source = [s:nat] int(s)
+}
+
 (* Line records (WRAP_JOB_LINE_WORDS each), the concatenated line text, the
    record count n, and the main Font's primary and fallback face paths. The
    record table holds the n records in 36 * n <= c bytes (WRAP_JOB_LINE_WORDS = 9),
    so a worker reads every record word proven. *)
-datavtype WrapJob = {n,c:nat | 36*n <= c} WrapJob of (WrapStamp,BufN(c),Buf,int(n),Buf,Buf)
-datavtype WrapParagraphList(n:int) = WrapParagraphsNil(0) | {n:nat} WrapParagraphsCons(n+1) of (Option_vt(VisualParagraph),WrapParagraphList(n))
+datavtype WrapJob =
+    {n,c:nat | 36 * n <= c} WrapJob of (WrapStamp, BufN(c), Buf, int(n), Buf, Buf)
+
+datavtype WrapParagraphList(n:int) =
+      WrapParagraphsNil(0)
+    | {n:nat} WrapParagraphsCons(n + 1) of (Option_vt(VisualParagraph), WrapParagraphList(n))
+
 vtypedef WrapParagraphs = [n:nat] WrapParagraphList(n)
+
 (* Rows (relative offsets), per-line records (WRAP_RESULT_LINE_WORDS each),
    paragraphs in reverse record order, record count n, status code. The record
    table holds the n records in 16 * n <= c bytes (WRAP_RESULT_LINE_WORDS = 4). *)
-datavtype WrapResult = {n,c:nat | 16*n <= c} WrapResult of (WrapStamp,Buf,BufN(c),WrapParagraphList(n),int(n),int)
+datavtype WrapResult =
+    {n,c:nat | 16 * n <= c} WrapResult of (
+        WrapStamp,
+        Buf,
+        BufN(c),
+        WrapParagraphList(n),
+        int(n),
+        int
+    )
+
 (* Worker side (see ui_workspace/workers/worker_context.dats): a worker keeps
    its Font while jobs carry the same source id, and reopens it otherwise. *)
 fun wrap_job_source(job: !WrapJob): [s:nat] int(s)
 (* The face files of the main Font the job was shaped for (the worker shell opens the
    worker's Font from them when the job's source changed). *)
 fun wrap_job_faces(job: !WrapJob, primary: &Buf >> _, fallback: &Buf >> _): void
-fun wrap_job_run{b:bool}(slot: !option_vt(Font,b),job: WrapJob): WrapResult
-
+fun wrap_job_run{b:bool}(slot: !option_vt(Font, b), job: WrapJob): WrapResult
 
 (* One frame of background work for `d`: splice finished results, then queue
    more lines. Returns the lines spliced in (VisualWrapped.count = 0: none). *)
-fun visual_wrap_parallel_step{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1),rows: &VisualRows >> VisualRows,band: VisualLineRange): VisualWrapped
+fun visual_wrap_parallel_step{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    rows: &VisualRows >> VisualRows,
+    band: VisualLineRange
+): VisualWrapped
 fun visual_wrap_parallel_available(): bool

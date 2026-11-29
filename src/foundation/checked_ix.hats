@@ -10,48 +10,67 @@
 
 (* 0 <= x <= k; a value below 0 gives 0, above k gives k. *)
 fn checked_upto{k:nat}(site: string, x: int, k: int(k)): [r:nat | r <= k] int(r) = let
-  val i = airlock_int(x)
+    val i = airlock_int(x)
 in
-  if i < 0 then let
-    val () = println!("event=int_range status=rejected op=", site, " value=", x)
-  in 0 end
-  else if i <= k then i
-  else let
-    val () = println!("event=int_range status=rejected op=", site, " value=", x)
-  in k end
+    if i < 0 then let
+        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+    in
+        0
+    end else if i <= k then
+        i
+    else let
+        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+    in
+        k
+    end
 end
 
 (* 0 <= x. *)
 fn checked_nat(site: string, x: int): [r:nat] int(r) = let
-  val i = airlock_int(x)
+    val i = airlock_int(x)
 in
-  if i >= 0 then i
-  else let
-    val () = println!("event=int_range status=rejected op=", site, " value=", x)
-  in 0 end
+    if i >= 0 then
+        i
+    else let
+        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+    in
+        0
+    end
 end
 
 (* ~1 <= x (the failure sentinel ~1 or a natural count). *)
 fn checked_or_neg1(site: string, x: int): [r:int | r >= ~1] int(r) = let
-  val i = airlock_int(x)
+    val i = airlock_int(x)
 in
-  if i >= ~1 then i
-  else let
-    val () = println!("event=int_range status=rejected op=", site, " value=", x)
-  in ~1 end
+    if i >= ~1 then
+        i
+    else let
+        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+    in
+        ~1
+    end
 end
 
 (* lo <= x <= hi (lo and hi static); a value outside gives the nearer end. *)
-fn checked_between{lo,hi:int | lo <= hi}(site: string, x: int, lo: int(lo), hi: int(hi)): [r:int | lo <= r; r <= hi] int(r) = let
-  val i = airlock_int(x)
+fn checked_between{lo,hi:int | lo <= hi}(
+    site: string,
+    x: int,
+    lo: int(lo),
+    hi: int(hi)
+): [r:int | lo <= r; r <= hi] int(r) = let
+    val i = airlock_int(x)
 in
-  if i < lo then let
-    val () = println!("event=int_range status=rejected op=", site, " value=", x)
-  in lo end
-  else if i <= hi then i
-  else let
-    val () = println!("event=int_range status=rejected op=", site, " value=", x)
-  in hi end
+    if i < lo then let
+        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+    in
+        lo
+    end else if i <= hi then
+        i
+    else let
+        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+    in
+        hi
+    end
 end
 
 (* 0 or 1. *)

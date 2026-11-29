@@ -6,6 +6,14 @@ staload "data_font/resources/font.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_file_cache.sats"
 staload "ingress/ingress.sats"
+
 (* The thread's capability (opened at its entry): the worker's jobs answer their requests
    (effect/need.sats) under it. *)
-datavtype WorkerContext = WorkerContext of (WorkerIngress | Option_vt(Font),int,Option_vt(LiteralPattern),Buf,FileCache)
+datavtype WorkerContext =
+    WorkerContext of (
+        WorkerIngress | Option_vt(Font),
+        int,
+        Option_vt(LiteralPattern),
+        Buf,
+        FileCache
+    )

@@ -15,7 +15,6 @@ macdef MAX_HEADING_LEVEL = 6
 macdef INITIAL_BUF_BYTES = 16
 macdef INITIAL_STACK_BYTES = 256
 
-
 (* Private implementation groups share this owner and its linear representation. *)
 #include "data_ast/folding/private/fold_region/mark_hidden_lines.hats"
 #include "data_ast/folding/private/fold_region/fold_region_count.hats"

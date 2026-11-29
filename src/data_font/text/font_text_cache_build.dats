@@ -1,42 +1,111 @@
 #include "data_font/private/font_text_internal.hats"
-fun fresh(slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),f: !Font,assets: !NativeTextAssets,
-  b: !Buf,length: int,options: FontSpanOptions): Option_vt(FontSpanFailure) =
-  case+ font_span_make(f,assets,b,length,options) of
-  | ~FontSpanRejected(error) => Some_vt(error)
-  | ~FontSpanAccepted(layout) => let var key=buf_make(length)
-    val ()=buf_append_at(key,b,0,length)
-    val old=slot
-    val tail=font_text_cache_retain(old,127,isub(262144,length))
-    val ()=slot := Some_vt(FontTextCache(key,layout,options.scale.yPpem,tail))
-  in None_vt() end
+
+fun fresh(
+    slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),
+    f: !Font,
+    assets: !NativeTextAssets,
+    b: !Buf,
+    length: int,
+    options: FontSpanOptions
+): Option_vt(FontSpanFailure) =
+    case+ font_span_make(f, assets, b, length, options) of
+    | ~FontSpanRejected(error) => Some_vt(error)
+    | ~FontSpanAccepted(layout) => let
+            var key = buf_make(length)
+            val () = buf_append_at(key, b, 0, length)
+            val old = slot
+            val tail = font_text_cache_retain(old, 127, isub(262144, length))
+            val () = slot := Some_vt(FontTextCache(key, layout, options.scale.yPpem, tail))
+        in
+            None_vt()
+        end
+
 (* Most recent first without boxes: the matching link box is unlinked, its entry swapped
    with the head entry, and the box (now holding the old head) relinked in front of the chain. *)
-fun promote{n:nat}(chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),key: &Buf >> Buf,layout: &FontSpanLayout >> FontSpanLayout,
-  size: &int >> int,f: !Font,b: !Buf,length: int,px: int): bool = let
-  val node=font_text_chain_unlink(chain,f,b,length,px)
-in case+ node of
-  | ~FontTextEnd() => false
-  | @FontTextLink(k,l,p,t) => let
-      val held_key=k val ()=k := key val ()=key := held_key
-      val held_layout=l val ()=l := layout val ()=layout := held_layout
-      val held_size=p val ()=p := size val ()=size := held_size
-      val emptied=t val ()=font_text_chain_release(emptied)
-      val rest=chain val ()=t := rest
-      prval ()=fold@(node) val ()=chain := node
-    in true end end
-fun selected(slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),f: !Font,assets: !NativeTextAssets,
-  b: !Buf,length: int,options: FontSpanOptions): Option_vt(FontSpanFailure) = case+ slot of
-  | @None_vt() => let prval ()=fold@(slot) in fresh(slot,f,assets,b,length,options) end
-  | @Some_vt(cache) => let
-      val+ @FontTextCache(key,layout,size,chain)=cache
-      var k: Buf=key var l: FontSpanLayout=layout var p: int=size var c: FontTextChainAny=chain
-      val hit=promote(c,k,l,p,f,b,length,options.scale.yPpem)
-      val ()=key := k val ()=layout := l val ()=size := p val ()=chain := c
-      prval ()=fold@(cache) prval ()=fold@(slot)
-    in if hit then None_vt() else fresh(slot,f,assets,b,length,options) end
-fun head{a:bool}(slot: !option_vt(FontTextCache,a),f: !Font,b: !Buf,length: int,px: int): bool = case+ slot of
-  | None_vt() => false | Some_vt(cache) => font_text_cache_matches(cache,f,b,length,px)
-implement font_text_cache_prepare(slot,f,assets,b,length,options) =
-  if ilt(length,0) orelse igt(length,buf_cap(b)) then Some_vt(SpanAnalysis())
-  else if head(slot,f,b,length,options.scale.yPpem) then None_vt()
-  else selected(slot,f,assets,b,length,options)
+fun promote{n:nat}(
+    chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),
+    key: &Buf >> Buf,
+    layout: &FontSpanLayout >> FontSpanLayout,
+    size: &int >> int,
+    f: !Font,
+    b: !Buf,
+    length: int,
+    px: int
+): bool = let
+    val node = font_text_chain_unlink(chain, f, b, length, px)
+in
+    case+ node of
+    | ~FontTextEnd() => false
+    | @FontTextLink(k, l, p, t) => let
+            val held_key = k
+            val () = k := key
+            val () = key := held_key
+            val held_layout = l
+            val () = l := layout
+            val () = layout := held_layout
+            val held_size = p
+            val () = p := size
+            val () = size := held_size
+            val emptied = t
+            val () = font_text_chain_release(emptied)
+            val rest = chain
+            val () = t := rest
+            prval () = fold@(node)
+            val () = chain := node
+        in
+            true
+        end
+end
+
+fun selected(
+    slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),
+    f: !Font,
+    assets: !NativeTextAssets,
+    b: !Buf,
+    length: int,
+    options: FontSpanOptions
+): Option_vt(FontSpanFailure) =
+    case+ slot of
+    | @None_vt() => let
+            prval () = fold@(slot)
+        in
+            fresh(slot, f, assets, b, length, options)
+        end
+    | @Some_vt(cache) => let
+            val+ @FontTextCache(key, layout, size, chain) = cache
+            var k: Buf = key
+            var l: FontSpanLayout = layout
+            var p: int = size
+            var c: FontTextChainAny = chain
+            val hit = promote(c, k, l, p, f, b, length, options.scale.yPpem)
+            val () = key := k
+            val () = layout := l
+            val () = size := p
+            val () = chain := c
+            prval () = fold@(cache)
+            prval () = fold@(slot)
+        in
+            if hit then
+                None_vt()
+            else
+                fresh(slot, f, assets, b, length, options)
+        end
+
+fun head{a:bool}(
+    slot: !option_vt(FontTextCache, a),
+    f: !Font,
+    b: !Buf,
+    length: int,
+    px: int
+): bool =
+    case+ slot of
+    | None_vt() => false
+    | Some_vt(cache) => font_text_cache_matches(cache, f, b, length, px)
+
+implement font_text_cache_prepare(slot, f, assets, b, length, options) =
+    if ilt(length, 0) orelse igt(length, buf_cap(b)) then
+        Some_vt(SpanAnalysis())
+    else if head(slot, f, b, length, options.scale.yPpem) then
+        None_vt()
+    else
+        selected(slot, f, assets, b, length, options)

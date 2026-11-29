@@ -4,7 +4,14 @@ staload "flag.sats"
 staload "core_render/render.sats"
 
 typedef gmet = @{
-  ax= int, bx= int, top= int, bw= int, bh= int, x0= int, y0= int, ok= Toggle
+    ax = int,
+    bx = int,
+    top = int,
+    bw = int,
+    bh = int,
+    x0 = int,
+    y0 = int,
+    ok = Toggle
 }
 
 absviewtype Font = ptr
@@ -20,9 +27,14 @@ fun font_use_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): boo
 fun font_use_fallback_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
 fun font_use_symbol_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
 fun font_use_emoji_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
+
 (* Where a default primary face may come from, as the shell read it (ANTHRACITE_FONT,
    ANTHRACITE_PRIMARY_FONT): "" when the variable is not set. *)
-typedef FontDefaultSources = @{font=string, primary=string}
+typedef FontDefaultSources = @{
+    font = string,
+    primary = string
+}
+
 (* The first face that loads: sources.font, sources.primary, the build's embedded default,
    any other embedded face. false when none loads (the shell then asks fontconfig). *)
 (* The build's default embedded face, then any other embedded face (the environment's faces
@@ -52,4 +64,4 @@ fun font_selftest(r: !Rend): [r:int | r >= 0; r <= 1] int(r)
 (* Which face files the Font was loaded from (0 = none yet). Appends copies of
    the primary and fallback paths (empty when unset). *)
 fun font_source_id(f: !Font): [n:nat] int(n)
-fun font_source_paths(f: !Font,primary: &Buf >> _,fallback: &Buf >> _): void
+fun font_source_paths(f: !Font, primary: &Buf >> _, fallback: &Buf >> _): void

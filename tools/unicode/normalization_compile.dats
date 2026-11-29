@@ -17,34 +17,58 @@ staload "data_text/normalization/normalization_exclusions.sats"
 staload "data_text/normalization/normalization_writer.sats"
 
 (* The encoded table reaches the output file atomically (the generator, not the parser, writes). *)
-fun write_encoded(bytes: Option_vt(Buf), path: string): bool = case+ bytes of
-  | ~None_vt() => false
-  | ~Some_vt(b) => let val n = buf_len(b) val written = fs_write_buf(path,b,n) val () = buf_free(b) in ieq(written,1) end
+fun write_encoded(bytes: Option_vt(Buf), path: string): bool =
+    case+ bytes of
+    | ~None_vt() => false
+    | ~Some_vt(b) => let
+            val n = buf_len(b)
+            val written = fs_write_buf(path, b, n)
+            val () = buf_free(b)
+        in
+            ieq(written, 1)
+        end
 
-fun exclusions(draft: !NormalizationDraft): bool = case+ text_file_read(c_argv(2)) of
-  | ~TextFileError(code) => false
-  | ~TextFile(source) => let
-      val valid = normalization_draft_exclude(draft,source)
-      val () = buf_free(source)
-    in valid end
+fun exclusions(draft: !NormalizationDraft): bool =
+    case+ text_file_read(c_argv(2)) of
+    | ~TextFileError(code) => false
+    | ~TextFile(source) => let
+            val valid = normalization_draft_exclude(draft, source)
+            val () = buf_free(source)
+        in
+            valid
+        end
 
 fun compile_draft(draft: !NormalizationDraft): bool = let
-  val acyclic = normalization_draft_graph(draft)
-  val excluded = acyclic andalso exclusions(draft)
-in excluded andalso write_encoded(normalization_draft_encode(draft),c_argv(3)) end
+    val acyclic = normalization_draft_graph(draft)
+    val excluded = acyclic andalso exclusions(draft)
+in
+    excluded andalso write_encoded(normalization_draft_encode(draft), c_argv(3))
+end
 
-fun compile_source(source: !Buf): bool = case+ normalization_source(source) of
-  | ~DraftRejected(error) => false
-  | ~DraftLoaded(draft) => let
-      val valid = compile_draft(draft)
-      val () = normalization_draft_dispose(draft)
-    in valid end
+fun compile_source(source: !Buf): bool =
+    case+ normalization_source(source) of
+    | ~DraftRejected(error) => false
+    | ~DraftLoaded(draft) => let
+            val valid = compile_draft(draft)
+            val () = normalization_draft_dispose(draft)
+        in
+            valid
+        end
 
-fun run(): bool = case+ text_file_read(c_argv(1)) of
-  | ~TextFileError(code) => false
-  | ~TextFile(source) => let
-      val valid = compile_source(source)
-      val () = buf_free(source)
-    in valid end
+fun run(): bool =
+    case+ text_file_read(c_argv(1)) of
+    | ~TextFileError(code) => false
+    | ~TextFile(source) => let
+            val valid = compile_source(source)
+            val () = buf_free(source)
+        in
+            valid
+        end
 
-implement main0() = if ine(c_argc(),4) then exit(2) else if run() then () else exit(1)
+implement main0() =
+    if ine(c_argc(), 4) then
+        exit(2)
+    else if run() then
+        ()
+    else
+        exit(1)

@@ -26,8 +26,13 @@ staload "data_font/resources/font.sats"
 #define UI_ICON_TICK 20
 
 (* Two-state visual flags and orientation (Toggle lives in flag.sats). *)
-datatype Axis = Horizontal | Vertical
-datatype Axis = Horizontal | Vertical
+datatype Axis =
+      Horizontal
+    | Vertical
+
+datatype Axis =
+      Horizontal
+    | Vertical
 
 fun is_vertical(a: Axis): bool
 
@@ -37,48 +42,208 @@ fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: int, y: int, sz: int, col: ui
 
 fun ui_divider(r: !Rend, x: int, y: int, len: int, is_vert: Axis): void
 fun ui_badge(f: !Font, r: !Rend, x: int, y: int, s: string, bg_col: uint, text_col: uint): void
-fun ui_button(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, text: string, is_hover: Toggle, is_active: Toggle): void
-fun ui_hover_label(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, text: string, is_hover: Toggle): void
+fun ui_button(
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    text: string,
+    is_hover: Toggle,
+    is_active: Toggle
+): void
+fun ui_hover_label(
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    text: string,
+    is_hover: Toggle
+): void
 fun ui_expander(f: !Font, r: !Rend, x: int, y: int, is_expanded: Toggle, is_hover: Toggle): void
-fun ui_scroll_bar(r: !Rend, x: int, y: int, w: int, h: int, is_vert: Axis, total_len: int, visible_len: int, scroll_pos: int, is_hover: Toggle, is_dragging: Toggle): void
-fun ui_line_edit_draw(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, b: !Buf, cursor: int, mark: int, is_focused: Toggle, placeholder: string): void
+fun ui_scroll_bar(
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    is_vert: Axis,
+    total_len: int,
+    visible_len: int,
+    scroll_pos: int,
+    is_hover: Toggle,
+    is_dragging: Toggle
+): void
+fun ui_line_edit_draw(
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    b: !Buf,
+    cursor: int,
+    mark: int,
+    is_focused: Toggle,
+    placeholder: string
+): void
 fun ui_pane_begin(r: !Rend, x: int, y: int, w: int, h: int, bg_col: uint): void
-fun ui_pane_draw_header(f: !Font, r: !Rend, x: int, y: int, w: int, title: string, has_close: Toggle): void
+fun ui_pane_draw_header(
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    title: string,
+    has_close: Toggle
+): void
 
-fun ui_menu_bar_button(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, text: string, is_active: Toggle, is_hover: Toggle): void
-fun ui_icon_button(f: !Font, r: !Rend, icon: int, text: string, x: int, y: int, w: int, h: int, is_active: Toggle, is_hover: Toggle): void
-fun ui_icon_only_button(f: !Font, r: !Rend, icon: int, x: int, y: int, sz: int, is_active: Toggle, is_hover: Toggle): void
-fun ui_segmented_pair(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, left_lbl: string, right_lbl: string, right_active: Toggle, hover_idx: int): void
-fun ui_search_input_draw(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, b: !Buf, cursor: int, mark: int, is_focused: Toggle, placeholder: string): void
+fun ui_menu_bar_button(
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    text: string,
+    is_active: Toggle,
+    is_hover: Toggle
+): void
+fun ui_icon_button(
+    f: !Font,
+    r: !Rend,
+    icon: int,
+    text: string,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    is_active: Toggle,
+    is_hover: Toggle
+): void
+fun ui_icon_only_button(
+    f: !Font,
+    r: !Rend,
+    icon: int,
+    x: int,
+    y: int,
+    sz: int,
+    is_active: Toggle,
+    is_hover: Toggle
+): void
+fun ui_segmented_pair(
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    left_lbl: string,
+    right_lbl: string,
+    right_active: Toggle,
+    hover_idx: int
+): void
+fun ui_search_input_draw(
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    b: !Buf,
+    cursor: int,
+    mark: int,
+    is_focused: Toggle,
+    placeholder: string
+): void
 (* The width a ui_cell without an icon gives its label: w and depth as for ui_cell, value_w
    the width of its value text (0 without one). A wider label is cut. *)
 fun ui_cell_label_room(w: int, depth: int, value_w: int): [n:nat] int(n)
-fun ui_cell(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, depth: int, is_expandable: Toggle, is_expanded: Toggle, icon: int, label: string, value_text: string, is_selected: Toggle, is_hover: Toggle): void
-fun ui_loading_overlay(f: !Font, r: !Rend, w: int, h: int, progress_pct: int, title: string, status_msg: string): void
-fun ui_code_slice(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, line_num: int, code_text: string, is_active: Toggle, has_bp: Toggle, is_hover: Toggle): void
+fun ui_cell(
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    depth: int,
+    is_expandable: Toggle,
+    is_expanded: Toggle,
+    icon: int,
+    label: string,
+    value_text: string,
+    is_selected: Toggle,
+    is_hover: Toggle
+): void
+fun ui_loading_overlay(
+    f: !Font,
+    r: !Rend,
+    w: int,
+    h: int,
+    progress_pct: int,
+    title: string,
+    status_msg: string
+): void
+fun ui_code_slice(
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    line_num: int,
+    code_text: string,
+    is_active: Toggle,
+    has_bp: Toggle,
+    is_hover: Toggle
+): void
 fun ui_error_label(f: !Font, r: !Rend, x: int, y: int, text: string): void
 fun ui_help_label(f: !Font, r: !Rend, x: int, y: int, text: string): void
 (* The count of leading bytes of p[0, n) that fit max_w pixels; a negative n is logged and fits 0. *)
 fun ui_fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: int, max_w: int): [k:nat] int(k)
 
-dataprop SPAN_FITS(bw: int, off: int, cw: int) =
-  | {bw,off,cw:nat | off + cw <= bw} SpanFits(bw, off, cw) of ()
+dataprop SPAN_FITS(bw:int,off:int,cw:int) =
+    | {bw,off,cw:nat | off + cw <= bw} SpanFits(bw, off, cw) of ()
 
-fun ui_inner_span {bw,pl,pr:nat}
-  (bw: int(bw), pl: int(pl), pr: int(pr)):
-  [off,cw:nat | off + cw <= bw]
-  (SPAN_FITS(bw, off, cw) | int(off), int(cw))
+fun ui_inner_span{bw,pl,pr:nat}(
+    bw: int(bw),
+    pl: int(pl),
+    pr: int(pr)
+): [off,cw:nat | off + cw <= bw] (SPAN_FITS(bw, off, cw) | int(off), int(cw))
 
-fun ui_align_in_span {cw,tw:nat | tw <= cw}
-  (cw: int(cw), tw: int(tw), centered: bool):
-  [dx:nat | dx + tw <= cw] int(dx)
+fun ui_align_in_span{cw,tw:nat | tw <= cw}(
+    cw: int(cw),
+    tw: int(tw),
+    centered: bool
+): [dx:nat | dx + tw <= cw] int(dx)
 
 fun ui_draw_fitted_text(
-  f: !Font, r: !Rend, bx: int, by: int, bw: int, bh: int,
-  pad_l: int, pad_r: int, centered: Toggle, text: string, col: uint
+    f: !Font,
+    r: !Rend,
+    bx: int,
+    by: int,
+    bw: int,
+    bh: int,
+    pad_l: int,
+    pad_r: int,
+    centered: Toggle,
+    text: string,
+    col: uint
 ): void
 
 fun ui_draw_fitted_buf(
-  f: !Font, r: !Rend, bx: int, by: int, bw: int, bh: int,
-  pad_l: int, pad_r: int, centered: Toggle, b: !Buf, col: uint
+    f: !Font,
+    r: !Rend,
+    bx: int,
+    by: int,
+    bw: int,
+    bh: int,
+    pad_l: int,
+    pad_r: int,
+    centered: Toggle,
+    b: !Buf,
+    col: uint
 ): void

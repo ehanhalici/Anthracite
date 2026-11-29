@@ -1,8 +1,11 @@
 #include "core_runtime/performance_ids.h"
+
 %{#
 #include "core_runtime/kernel/kernel.cats"
 %}
+
 staload "foundation/instant.sats"
+
 (* Optional telemetry, implemented in ATS2 by core_runtime/kernel/thread_stats.dats.
    No ownership or algorithmic decisions depend on it. *)
 fun performance_enable(enabled: int): void = "ext#anth_performance_enable"

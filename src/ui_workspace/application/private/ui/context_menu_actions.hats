@@ -1,197 +1,302 @@
-fun menu_hover_update(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w: int, h: int): void =
-  if is_menu_none(s.menu) then ()
-  else let
-    val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
-    val in_sub = not(is_sub_none(s.menu_sub)) andalso ige(menu_hit_sub(s.menu_sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y), 0)
-  in
-    if in_sub then ()
+fun menu_hover_update(
+    s: &App_record >> _,
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int
+): void =
+    if is_menu_none(s.menu) then
+        ()
     else let
-      val hit_r = menu_hit_root(s.menu_var, s.menux, s.menuy, mw, x, y)
+        val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
+        val in_sub =
+            not(is_sub_none(s.menu_sub))
+                andalso ige(
+                    menu_hit_sub(s.menu_sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y),
+                    0
+                )
     in
-      if ige(hit_r, 0) then let
-        val next_sub = menu_var_submenu(s.menu_var, hit_r)
-      in
-        if not(is_sub_none(next_sub)) then let
-          val () = font_set_px(f, s.fontpx)
-          val sw = menu_sub_measure_width(f, r, next_sub)
+        if in_sub then
+            ()
+        else let
+            val hit_r = menu_hit_root(s.menu_var, s.menux, s.menuy, mw, x, y)
         in
-          s.menu_sub := next_sub;
-          menu_sub_pos(s.menu_var, next_sub, s.menux, s.menuy, mw, sw, w, h, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w)
-        end else s.menu_sub := SubNone
-      end else ()
+            if ige(hit_r, 0) then let
+                val next_sub = menu_var_submenu(s.menu_var, hit_r)
+            in
+                if not(is_sub_none(next_sub)) then let
+                    val () = font_set_px(f, s.fontpx)
+                    val sw = menu_sub_measure_width(f, r, next_sub)
+                in
+                    s.menu_sub := next_sub;
+                    menu_sub_pos(
+                        s.menu_var,
+                        next_sub,
+                        s.menux,
+                        s.menuy,
+                        mw,
+                        sw,
+                        w,
+                        h,
+                        s.menu_sub_x,
+                        s.menu_sub_y,
+                        s.menu_sub_w
+                    )
+                end else
+                    s.menu_sub := SubNone
+            end else
+                ()
+        end
     end
-  end
 
 (* Markdown edits: every one changes the buffer, then syncs the virtual file. *)
-fun md_synced(pf: !Ingress | ts: Tabs, idx: int): Tabs = let val () = app_tabs_sync(pf | ts, idx) in ts end
+fun md_synced(pf: !Ingress | ts: Tabs, idx: int): Tabs = let
+    val () = app_tabs_sync(pf | ts, idx)
+in
+    ts
+end
 
 fun md_wrap(pf: !Ingress | ts: Tabs, idx: int, left: string, right: string): Tabs =
-  md_synced(pf | tabs_wrap(ts, idx, left, c_strlen(left), right, c_strlen(right)), idx)
+    md_synced(pf | tabs_wrap(ts, idx, left, c_strlen(left), right, c_strlen(right)), idx)
 
 fun md_prefix(pf: !Ingress | ts: Tabs, idx: int, marker: string): Tabs =
-  md_synced(pf | tabs_set_line_prefix(ts, idx, marker, c_strlen(marker)), idx)
+    md_synced(pf | tabs_set_line_prefix(ts, idx, marker, c_strlen(marker)), idx)
 
-fun tabs_ins_lit(ts: Tabs, idx: int, s: string): Tabs =
-  tabs_ins(ts, idx, c_str_ptr(s), c_strlen(s))
+fun tabs_ins_lit(ts: Tabs, idx: int, s: string): Tabs = tabs_ins(ts, idx, c_str_ptr(s), c_strlen(s))
 
-fun md_insert(pf: !Ingress | ts: Tabs, idx: int, text: string): Tabs = md_synced(pf | tabs_ins_lit(ts, idx, text), idx)
+fun md_insert(pf: !Ingress | ts: Tabs, idx: int, text: string): Tabs =
+    md_synced(pf | tabs_ins_lit(ts, idx, text), idx)
 
 fun exec_wrap_edit(pf: !Ingress | ts: Tabs, idx: int, e: WrapEdit): Tabs =
-  case+ e of
-  | WrapWikiLink() => md_wrap(pf | ts, idx, "[[", "]]")
-  | WrapExtLink() => md_wrap(pf | ts, idx, "[", "](https://)")
-  | WrapBold() => md_wrap(pf | ts, idx, "**", "**")
-  | WrapItalic() => md_wrap(pf | ts, idx, "*", "*")
-  | WrapStrike() => md_wrap(pf | ts, idx, "~~", "~~")
-  | WrapHighlight() => md_wrap(pf | ts, idx, "==", "==")
-  | WrapFootnote() => md_wrap(pf | ts, idx, "[^", "]")
-  | WrapCodeBlock() => md_wrap(pf | ts, idx, "```\n", "\n```")
-  | WrapMathBlock() => md_wrap(pf | ts, idx, "$$\n", "\n$$")
+    case+ e of
+    | WrapWikiLink() => md_wrap(pf | ts, idx, "[[", "]]")
+    | WrapExtLink() => md_wrap(pf | ts, idx, "[", "](https://)")
+    | WrapBold() => md_wrap(pf | ts, idx, "**", "**")
+    | WrapItalic() => md_wrap(pf | ts, idx, "*", "*")
+    | WrapStrike() => md_wrap(pf | ts, idx, "~~", "~~")
+    | WrapHighlight() => md_wrap(pf | ts, idx, "==", "==")
+    | WrapFootnote() => md_wrap(pf | ts, idx, "[^", "]")
+    | WrapCodeBlock() => md_wrap(pf | ts, idx, "```\n", "\n```")
+    | WrapMathBlock() => md_wrap(pf | ts, idx, "$$\n", "\n$$")
 
 fun exec_prefix_edit(pf: !Ingress | ts: Tabs, idx: int, e: PrefixEdit): Tabs =
-  case+ e of
-  | PrefixBulletList() => md_prefix(pf | ts, idx, "- ")
-  | PrefixNumberList() => md_prefix(pf | ts, idx, "1. ")
-  | PrefixTaskList() => md_prefix(pf | ts, idx, "- [ ] ")
-  | PrefixHeading1() => md_prefix(pf | ts, idx, "# ")
-  | PrefixHeading2() => md_prefix(pf | ts, idx, "## ")
-  | PrefixHeading3() => md_prefix(pf | ts, idx, "### ")
-  | PrefixHeading4() => md_prefix(pf | ts, idx, "#### ")
-  | PrefixHeading5() => md_prefix(pf | ts, idx, "##### ")
-  | PrefixHeading6() => md_prefix(pf | ts, idx, "###### ")
+    case+ e of
+    | PrefixBulletList() => md_prefix(pf | ts, idx, "- ")
+    | PrefixNumberList() => md_prefix(pf | ts, idx, "1. ")
+    | PrefixTaskList() => md_prefix(pf | ts, idx, "- [ ] ")
+    | PrefixHeading1() => md_prefix(pf | ts, idx, "# ")
+    | PrefixHeading2() => md_prefix(pf | ts, idx, "## ")
+    | PrefixHeading3() => md_prefix(pf | ts, idx, "### ")
+    | PrefixHeading4() => md_prefix(pf | ts, idx, "#### ")
+    | PrefixHeading5() => md_prefix(pf | ts, idx, "##### ")
+    | PrefixHeading6() => md_prefix(pf | ts, idx, "###### ")
 
 fun exec_insert_edit(pf: !Ingress | ts: Tabs, idx: int, e: InsertEdit): Tabs =
-  case+ e of
-  | InsertTable() => md_insert(pf | ts, idx, "| Sütun 1 | Sütun 2 |\n| --- | --- |\n|  |  |\n")
-  | InsertCallout() => md_insert(pf | ts, idx, "\n> [!note] Başlık\n> ")
-  | InsertHr() => md_insert(pf | ts, idx, "\n---\n")
+    case+ e of
+    | InsertTable() => md_insert(pf | ts, idx, "| Sütun 1 | Sütun 2 |\n| --- | --- |\n|  |  |\n")
+    | InsertCallout() => md_insert(pf | ts, idx, "\n> [!note] Başlık\n> ")
+    | InsertHr() => md_insert(pf | ts, idx, "\n---\n")
 
 fun exec_cut(pf: !Ingress | s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
-  val () = copy_if(ts, idx, s.clip, On)
-  val () = (plat_own(p, false); plat_own(p, true))
-  val ts2 = tabs_cmd(ts, idx, CMD_CUT)
-  val () = app_tabs_sync(pf | ts2, idx)
-in ts2 end
+    val () = copy_if(ts, idx, s.clip, On)
+    val () = (plat_own(p, false); plat_own(p, true))
+    val ts2 = tabs_cmd(ts, idx, CMD_CUT)
+    val () = app_tabs_sync(pf | ts2, idx)
+in
+    ts2
+end
 
 fun exec_copy(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
-  val () = copy_if(ts, idx, s.clip, On)
-  val fallback = ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
-  val () = copy_fallback_if(ts, idx, s.hiti, s.clip, fallback)
-  val () = (plat_own(p, false); plat_own(p, true))
-in ts end
+    val () = copy_if(ts, idx, s.clip, On)
+    val fallback = ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
+    val () = copy_fallback_if(ts, idx, s.hiti, s.clip, fallback)
+    val () = (plat_own(p, false); plat_own(p, true))
+in
+    ts
+end
 
-fun exec_clip_action(pf: !Ingress | s: &App_record >> _, p: !Plat, ts: Tabs, idx: int, act: ClipAction): Tabs =
-  case+ act of
-  | ClipCut() => exec_cut(pf | s, p, ts, idx)
-  | ClipCopy() => exec_copy(s, p, ts, idx)
-  | ClipPaste() => (s.paste_plain := Off; s.paste := On; plat_paste(p, false); ts)
-  | ClipPastePlain() => (s.paste_plain := On; s.paste := On; plat_paste(p, false); ts)
-  | ClipSelectAll() => tabs_cmd(ts, idx, CMD_SELECT_ALL)
-  | ClipImgCopy() => (clip_image(pf | ts, idx, s.hiti, s.vault, s.clip, On); plat_own(p, false); plat_own(p, true); ts)
-  | ClipImgReveal() => (s.side := SideFiles; ts)
-  | ClipImgRemove() => del_go(ts, idx, s.hiti, On)
+fun exec_clip_action(
+    pf: !Ingress | s: &App_record >> _,
+    p: !Plat,
+    ts: Tabs,
+    idx: int,
+    act: ClipAction
+): Tabs =
+    case+ act of
+    | ClipCut() => exec_cut(pf | s, p, ts, idx)
+    | ClipCopy() => exec_copy(s, p, ts, idx)
+    | ClipPaste() => (s.paste_plain := Off; s.paste := On; plat_paste(p, false); ts)
+    | ClipPastePlain() => (s.paste_plain := On; s.paste := On; plat_paste(p, false); ts)
+    | ClipSelectAll() => tabs_cmd(ts, idx, CMD_SELECT_ALL)
+    | ClipImgCopy() =>
+        (
+            clip_image(pf | ts, idx, s.hiti, s.vault, s.clip, On);
+            plat_own(p, false);
+            plat_own(p, true);
+            ts
+        )
+    | ClipImgReveal() => (s.side := SideFiles; ts)
+    | ClipImgRemove() => del_go(ts, idx, s.hiti, On)
 
 fun prefill_rename_prompt(s: &App_record >> _): void = let
-  val row = s.menu_tree_idx
-  val () = s.side := SideFiles
-  val () = s.qfocus := Off
-  val () = s.editor_focused := Off
-  val () = if ige(row, 0) then s.sel := row else ()
-  val () = begin_prompt(s, PromptRename)
+    val row = s.menu_tree_idx
+    val () = s.side := SideFiles
+    val () = s.qfocus := Off
+    val () = s.editor_focused := Off
+    val () = if ige(row, 0) then s.sel := row else ()
+    val () = begin_prompt(s, PromptRename)
 in
-  if ige(row, 0) andalso ilt(row, s.tn) then let
-    var cur = buf_make(256)
-    val () = row_path(s.tree, s.tmeta, row, cur)
-    val () = base_name(cur, s.promptb)
-    val () = if is_dir_mark(meta_dir(s.tmeta, row), DirNo) then strip_md_ext(s.promptb) else ()
-  in
-    buf_free(cur)
-  end else ()
+    if ige(row, 0) andalso ilt(row, s.tn) then let
+        var cur = buf_make(256)
+        val () = row_path(s.tree, s.tmeta, row, cur)
+        val () = base_name(cur, s.promptb)
+        val () =
+            if is_dir_mark(meta_dir(s.tmeta, row), DirNo) then
+                strip_md_ext(s.promptb)
+            else
+                ()
+    in
+        buf_free(cur)
+    end else
+        ()
 end
 
 fun exec_tree_duplicate(pf: !Ingress | s: &App_record >> _): void = let
-  val row = s.menu_tree_idx
+    val row = s.menu_tree_idx
 in
-  if ige(row, 0) andalso ilt(row, s.tn) then let
-    var cur = buf_make(256)
-    var outp = buf_make(256)
-    val () = row_path(s.tree, s.tmeta, row, cur)
-    val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
-    val () = app_save_unsaved(pf | s.tabs)
-    val () = if app_do_duplicate(pf | cur, is_d, outp) then (s.treedirty := On; s.search_catalog_ready := false) else ()
-    val () = buf_free(cur)
-  in
-    buf_free(outp)
-  end else ()
+    if ige(row, 0) andalso ilt(row, s.tn) then let
+        var cur = buf_make(256)
+        var outp = buf_make(256)
+        val () = row_path(s.tree, s.tmeta, row, cur)
+        val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
+        val () = app_save_unsaved(pf | s.tabs)
+        val () =
+            if app_do_duplicate(pf | cur, is_d, outp) then (
+                s.treedirty := On;
+                s.search_catalog_ready := false
+            ) else
+                ()
+        val () = buf_free(cur)
+    in
+        buf_free(outp)
+    end else
+        ()
 end
 
 fun exec_tree_delete(pf: !Ingress | s: &App_record >> _, ts0: Tabs): Tabs = let
-  val row = s.menu_tree_idx
+    val row = s.menu_tree_idx
 in
-  if ige(row, 0) andalso ilt(row, s.tn) then let
-    var cur = buf_make(256)
-    val () = row_path(s.tree, s.tmeta, row, cur)
-    val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
-    val () = app_save_unsaved(pf | ts0)
-    val ts1 = tab_keep_one(ingress_clock(pf | ), tabs_discard_matching(ts0, cur, is_d), On)
-    val n = tabs_len(ts1)
-    val () = if ilt(s.active, 0) orelse ige(s.active, n) then s.active := 0 else ()
-    val () = if ilt(s.righti, 0) orelse ige(s.righti, n) then s.righti := 0 else ()
-    val () = validate_panes_len(s, n)
-    val deleted = app_do_delete_in_vault(pf | s.vault, cur, is_d)
-    val () = if deleted then () else println! ("event=tree_delete status=failed reason=not_deleted")
-    val () = (s.sel := ~1; s.menu_tree_idx := ~1; s.treedirty := On; s.search_catalog_ready := false)
-    val () = buf_free(cur)
-  in
-    ts1
-  end else ts0
+    if ige(row, 0) andalso ilt(row, s.tn) then let
+        var cur = buf_make(256)
+        val () = row_path(s.tree, s.tmeta, row, cur)
+        val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
+        val () = app_save_unsaved(pf | ts0)
+        val ts1 = tab_keep_one(ingress_clock(pf | ), tabs_discard_matching(ts0, cur, is_d), On)
+        val n = tabs_len(ts1)
+        val () =
+            if ilt(s.active, 0) orelse ige(s.active, n) then
+                s.active := 0
+            else
+                ()
+        val () =
+            if ilt(s.righti, 0) orelse ige(s.righti, n) then
+                s.righti := 0
+            else
+                ()
+        val () = validate_panes_len(s, n)
+        val deleted = app_do_delete_in_vault(pf | s.vault, cur, is_d)
+        val () =
+            if deleted then
+                ()
+            else
+                println!("event=tree_delete status=failed reason=not_deleted")
+        val () =
+            (s.sel := ~1; s.menu_tree_idx := ~1; s.treedirty := On; s.search_catalog_ready := false)
+        val () = buf_free(cur)
+    in
+        ts1
+    end else
+        ts0
 end
 
 fun exec_tree_action(pf: !Ingress | s: &App_record >> _, ts0: Tabs, act: TreeAction): Tabs =
-  case+ act of
-  | TreeActNewNote() => (begin_prompt(s, PromptNewFile); ts0)
-  | TreeActNewDir() => (begin_prompt(s, PromptNewFolder); ts0)
-  | TreeActDuplicate() => (exec_tree_duplicate(pf | s); ts0)
-  | TreeActRename() => (prefill_rename_prompt(s); ts0)
-  | TreeActDelete() => exec_tree_delete(pf | s, ts0)
+    case+ act of
+    | TreeActNewNote() => (begin_prompt(s, PromptNewFile); ts0)
+    | TreeActNewDir() => (begin_prompt(s, PromptNewFolder); ts0)
+    | TreeActDuplicate() => (exec_tree_duplicate(pf | s); ts0)
+    | TreeActRename() => (prefill_rename_prompt(s); ts0)
+    | TreeActDelete() => exec_tree_delete(pf | s, ts0)
 
-fun execute_context_action(pf: !Ingress | s: &App_record >> _, p: !Plat, ts0: Tabs, idx: int, act: ContextAction): Tabs =
-  case+ act of
-  | ~CtxNone() => ts0
-  | ~CtxWrap(e) => exec_wrap_edit(pf | ts0, idx, e)
-  | ~CtxPrefix(e) => exec_prefix_edit(pf | ts0, idx, e)
-  | ~CtxInsert(e) => exec_insert_edit(pf | ts0, idx, e)
-  | ~CtxClip(c) => exec_clip_action(pf | s, p, ts0, idx, c)
-  | ~CtxTree(t) => exec_tree_action(pf | s, ts0, t)
-  | ~CtxSort(k) => (apply_tree_sort(s, k); ts0)
+fun execute_context_action(
+    pf: !Ingress | s: &App_record >> _,
+    p: !Plat,
+    ts0: Tabs,
+    idx: int,
+    act: ContextAction
+): Tabs =
+    case+ act of
+    | ~CtxNone() => ts0
+    | ~CtxWrap(e) => exec_wrap_edit(pf | ts0, idx, e)
+    | ~CtxPrefix(e) => exec_prefix_edit(pf | ts0, idx, e)
+    | ~CtxInsert(e) => exec_insert_edit(pf | ts0, idx, e)
+    | ~CtxClip(c) => exec_clip_action(pf | s, p, ts0, idx, c)
+    | ~CtxTree(t) => exec_tree_action(pf | s, ts0, t)
+    | ~CtxSort(k) => (apply_tree_sort(s, k); ts0)
 
-fun handle_menu_click_v2(pf: !Ingress | 
-  s: &App_record >> _, p: !Plat, f: !Font, r: !Rend, ts0: Tabs, idx: int, x: int, y: int, keep_open: &bool >> _
+fun handle_menu_click_v2(
+    pf: !Ingress | s: &App_record >> _,
+    p: !Plat,
+    f: !Font,
+    r: !Rend,
+    ts0: Tabs,
+    idx: int,
+    x: int,
+    y: int,
+    keep_open: &bool >> _
 ): Tabs = let
-  val hit_s = if is_sub_none(s.menu_sub) then ~1 else menu_hit_sub(s.menu_sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y)
+    val hit_s =
+        if is_sub_none(s.menu_sub) then
+            ~1
+        else
+            menu_hit_sub(s.menu_sub, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w, x, y)
 in
-  if ige(hit_s, 0) then (
-    keep_open := false;
-    execute_context_action(pf | s, p, ts0, idx, menu_sub_action(s.menu_sub, hit_s))
-  ) else let
-    val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
-    val hit_r = menu_hit_root(s.menu_var, s.menux, s.menuy, mw, x, y)
-  in
-    if ige(hit_r, 0) then let
-      val sub_hit = menu_var_submenu(s.menu_var, hit_r)
-    in
-      if not(is_sub_none(sub_hit)) then let
-        val () = font_set_px(f, s.fontpx)
-        val sw = menu_sub_measure_width(f, r, sub_hit)
-      in
-        keep_open := true;
-        s.menu_sub := sub_hit;
-        menu_sub_pos(s.menu_var, sub_hit, s.menux, s.menuy, mw, sw, s.last_w, s.last_h, s.menu_sub_x, s.menu_sub_y, s.menu_sub_w);
-        ts0
-      end else (
+    if ige(hit_s, 0) then (
         keep_open := false;
-        execute_context_action(pf | s, p, ts0, idx, menu_var_action(s.menu_var, hit_r))
-      )
-    end else (keep_open := false; ts0)
-  end
+        execute_context_action(pf | s, p, ts0, idx, menu_sub_action(s.menu_sub, hit_s))
+    ) else let
+        val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
+        val hit_r = menu_hit_root(s.menu_var, s.menux, s.menuy, mw, x, y)
+    in
+        if ige(hit_r, 0) then let
+            val sub_hit = menu_var_submenu(s.menu_var, hit_r)
+        in
+            if not(is_sub_none(sub_hit)) then let
+                val () = font_set_px(f, s.fontpx)
+                val sw = menu_sub_measure_width(f, r, sub_hit)
+            in
+                keep_open := true;
+                s.menu_sub := sub_hit;
+                menu_sub_pos(
+                    s.menu_var,
+                    sub_hit,
+                    s.menux,
+                    s.menuy,
+                    mw,
+                    sw,
+                    s.last_w,
+                    s.last_h,
+                    s.menu_sub_x,
+                    s.menu_sub_y,
+                    s.menu_sub_w
+                );
+                ts0
+            end else (
+                keep_open := false;
+                execute_context_action(pf | s, p, ts0, idx, menu_var_action(s.menu_var, hit_r))
+            )
+        end else
+            (keep_open := false; ts0)
+    end
 end

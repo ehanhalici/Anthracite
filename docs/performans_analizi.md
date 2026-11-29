@@ -582,3 +582,163 @@ güvenlik denetimleri (boş liste bağının aralık denetimi, segment
 büyü/tür/sınıf denetimleri). Bu denetimler bilinçli olarak tutuldu.
 Ölçekleme değişmedi (arena 5 iş parçacığında 4,91×, 49 çevrim/işlem; havuz
 11 işçide 4,69×), TSan `tsan` 4/4 ve 0 uyarı, 264/264 test.
+
+## Canlı uygulama temel ölçümü: gömülü referanslı not (2026-11-29)
+
+Şikâyet: 41 gömülü bloklu notta kaydırırken `htop`'ta ~%25 CPU, Obsidian ≤%10.
+Makine: Ryzen 9 7900X3D (`amd-pstate`, powersave), RTX 4070 (NVIDIA 615.78),
+4K 60 Hz, i3, birleştirici yok. `build/anthracite` (Release, profiler kapalı),
+okuma modu; Obsidian okuma görünümü. Pencereler 1920×2131. %100 = bir çekirdek;
+Obsidian süreç ağacının toplamıdır. Araçlar: `tools/performance/README.md`,
+"Live measurement".
+
+Elle kaydırma (`proc_cpu.py --free`, tek koşu, medyan / p90 / en yüksek):
+
+| | Tekerlek | Çubuk |
+|---|---|---|
+| Anthracite | 6,1 / 8,6 / 10,5 | 11,2 / 16,9 / 17,9 |
+| Obsidian | 10,9 / 15,0 / 19,4 | 13,0 / 17,4 / 20,2 |
+
+Betikli, aynı girdi (`live_matrix.py`, yalıtılmış örnekler, kasa kopyası,
+20 sn × 3 koşu, medyan):
+
+| Girdi | Anthracite | Kare/sn | Obsidian |
+|---|---:|---:|---:|
+| Boşta | 0,0 | 0 | 0,2 |
+| Tekerlek, 20 çentik/sn | 5,8 | 20 | 14,0 |
+| Tekerlek, 50 çentik/sn | 14,4 | 50 | 18,9 |
+| Çubuk, kesintisiz | 17,2 | 59,6 | 23,4 |
+| Çubuk, ilk (soğuk) geçiş | 17,1 | 59,5 | 22,6 |
+
+- Anthracite'ın kare başına CPU'su her girdide **2,88 ms**; CPU yüzdesi kare
+  sayısıyla orantılıdır. Soğuk geçiş fark yaratmıyor.
+- Tamamı ana iş parçacığında (kullanıcı 15,5, sistem 1,6 puan, çubukta). Sürücü
+  iş parçacığı veya VSync beklerken meşgul döngü görülmedi.
+- %25 hiçbir koşulda oluşmadı. Denenmeyenler: düzenleme modu, tam genişlik
+  pencere, bölünmüş görünüm, daha eski veya Debug derlemesi.
+- Obsidian'ın kare sayısı ölçülmedi; çentik başına kaydırma mesafesi ve sayfa
+  düzeni iki uygulamada farklıdır.
+- Elle/betikli uyumu tekerlekte 0,3 puan; çubukta betik kesintisiz sürüklediği
+  için elle medyandan yüksek (Anthracite'ta elle en yüksek 17,9 ≈ betik 17,2).
+
+### Atıf: kare başına maliyet ve kaldırılabilir pay
+
+Aynı gün, aynı pencere (1920×2131), kesintisiz çubuk sürükleme (60 kare/sn),
+10 sn × 3 koşu. Deneme ikilileri çalışma ağacının bir kopyasında üretildi; depoya
+yama girmedi. Aynı koşu içindeki iki tabanın farkı 0,4 puan; ayrı oturumlar
+arasında 1,7 puana varan fark görüldü, sayılar yalnız kendi koşusunda
+karşılaştırılır.
+
+Profil (`perf`, çerçeve işaretçili derleme, 2,89 ms/kare; kullanıcı alanı
+örneklerinin %94'ü adlandırıldı, çekirdek süresi A/B ile atandı):
+
+| Neden (iki çizim turu dahil) | ms/kare |
+|---|---:|
+| Gömü hazırlama (bağlama, geri yükleme, saklama) | 0,71 |
+| Glif dörtgeni üretimi | 0,51 |
+| Çizim ağacını gezme | 0,48 |
+| Dosya kontrolü (kullanıcı 0,09 + çekirdek 0,29) | 0,38 |
+| Çizim gönderimi (`rend_flush` + NVIDIA sürücüsü) | 0,36 |
+| Atanamayan | 0,16 |
+| Alt/üstü çizgi geçişi | 0,15 |
+| Takas, kırpma, şekillendirme, çubuk/sekme/kenar çubuğu | 0,14 |
+
+Tek tek denemeler (taban 18,5 puan, 3,13 ms/kare):
+
+| Deneme | CPU | Fark |
+|---|---:|---:|
+| Düz dikdörtgenler metin partisinde | 15,2 | −3,2 (−%17) |
+| Gömü kutusu kırpması kapalı | 17,3 | −1,2 |
+| Dosya kontrolü (`render_refresh`) kapalı | 9,0 | −9,5 (−%51) |
+| Bağlantı alt çizgisi kapalı | 14,7 | −3,8 |
+| İkinci çizim turu kapalı | 11,3 | −7,2 (−%39) |
+| Partileme + kırpma + dosya kontrolü | 8,1 | −10,4 (−%56) |
+
+Tekerlekte (20 çentik/sn) taban 6,1, birleşik 3,1. İkinci turu kapatmak tekerlekte
+kazanç vermiyor (6,7): iş sonraki kareye kayıyor (20 yerine 33 kare/sn).
+
+İçerik: bağlantısız 11,9; gömüsüz (aynı metin satır içine yazılmış) 5,6; ne
+bağlantı ne gömü 3,0.
+
+- Kare başına çizim turu (profil sayaçları): sürüklemede 1,65, tekerlekte 1,41.
+- Neden: `render_refresh` her karede damga, yol çözümü ve dosya durumu yanıtlarını
+  dosya sisteminden yeniden sorar; bir karede kullanılmayan girdiyi siler. Yeniden
+  istenen girdi `app_settle` ile pencerenin ikinci kez çizilmesine yol açar.
+- "Kapalı" denemeler üst sınırdır, düzeltme değildir: dosya kontrolü kapalıyken dış
+  değişiklikler görülmez.
+- Başsız Mesa ölçümü partilemeyi −%38 gösteriyordu; NVIDIA'da kazanç −%17'dir.
+
+### Düzeltmeler ve sonuç (2026-11-29)
+
+Hedef: aynı düzenekte kesintisiz çubuk sürüklemede en fazla %10.
+
+1. **Dosya yanıtları kaydırma karelerinde saklanır** (`ensure_index_step.hats`,
+   `frame_answers`). Tuş, yazı, tıklama, yapıştırma ve dosya izleyicisinin
+   bildirdiği değişiklik bir sonraki karede yanıtları yeniletir; tekerlek, fare
+   hareketi ve işlenmeyen olaylar yenilemez, o sırada yanıtlar saniyede bir
+   yenilenir. Tekerlek çentiğinin düğme bırakılışı uygulamaya `EvNone` olarak
+   gelir; "bayatlatan olay" sayılırsa tekerlek kazancı kaybolur
+   (`selftest_answer_hold` bunu sınar).
+2. **Düz dörtgenler metin partisine katılır** (`u0.hats`, `bind_mode`): köşe
+   `u = -1` ile işaretlenir, gölgelendirici o köşeyi kendi rengiyle boyar. Resim
+   partisine katılmaz; `rend_blur_rect` önce partiyi boşaltır.
+
+Eski/yeni ikili, aynı koşuda, 1920×2131, 12 sn × 3 koşu, medyan. Obsidian aynı gün
+aynı düzenekte ayrı koşuda ölçüldü.
+
+| Girdi | Eski | Yeni | Obsidian |
+|---|---:|---:|---:|
+| Çubuk sürükleme (60 kare/sn) | 17,2 | **8,4** | 22,2 |
+| Hızlı tekerlek (50 çentik/sn) | 14,5 | **8,7** | 21,4 |
+| Tekerlek (20 çentik/sn) | 5,7 | **4,1** | 14,7 |
+| Boşta | 0,0 | 0,0 | 0,2 |
+
+- Kare sayıları aynı veya yüksek; sürüklemede kare aralığı p95 16,7 → 16,8 ms,
+  hızlı tekerlekte 27,9 → 21,3 ms.
+- Sürüklemede kare başına CPU 2,91 → 1,40 ms.
+- Doğrulama: 360 `jump` karesi ile ana görünüm, ayarlar penceresi ve sağ tık
+  menüsü eski ikiliyle piksel piksel aynı. Yoğun bağlantılı `links.md` bütçesi:
+  sabit karede çizim komutu 40 → 4, kaydırmada p95 216 → 8. 290 testin 289'u
+  geçer; `ats_purity` bu değişikliklerden önce de aynı 19 ihlalle başarısızdı.
+- Davranış farkı: kesintisiz kaydırırken izleyicinin görmediği yerdeki (noktayla
+  başlayan klasör, kasa dışı) dış değişiklik en çok 1 sn geç görünür.
+- Dokunulmayanlar: yön tuşu ve PageUp/PageDown ile kaydırma her karede sorar;
+  tekerlekte karelerin bir kısmı saniyelik yenilemede silinen yanıtlar yüzünden
+  hâlâ iki kez çizilir; gömü kırpması (ölçülen pay −%6) uygulanmadı.
+- Şikâyetteki ~%25 hiçbir ölçümde yeniden üretilemedi.
+
+### Yalnız bildirimle yenileme (2026-11-29)
+
+Yukarıdaki 1. maddenin yerini alır: olay ve zamanlayıcıyla yenileme kaldırıldı.
+
+- Kasa izleyicisi (inotify) değişiklik bildirirse bir sonraki kare bütün yanıtları
+  yeniler; okunmuş ama henüz kullanılmamış not ve dosya içerikleri de yeniden okunur
+  (yoksa gömü eski metinle, yeni damga altında önbelleğe girerdi).
+- Kaydedilmemiş kopyalar (`/dev/shm/anthracite`) ayrı izlenir; değişen kopyanın
+  yalnız o notu okuyan yanıtları yeniden sorulur.
+- Uygulamanın kendi yazdıkları için izleyiciler olaylar işlendikten sonra yeniden
+  okunur (`event_loop.dats`).
+- İzleyici her değişikliği söyleyemiyorsa (inotify yok, bir klasör izlenemedi, kuyruk
+  taştı, kök silindi) her karede eski usul sorulur.
+- Yanıt belleği 512 girdiyi aşarsa yalnız gösterilenler kalır. Ölçülen notta bütün
+  belge kaydırıldıktan sonra 102 girdi.
+- Tasarım kabulleri: tek örnek; kasa kendine yeter (kasa dışı dosya bağlantısı
+  geçersiz tanımdır); noktayla başlayanlar gizlidir ve izlenmez.
+
+Xephyr sayımı (1280×800, kare başına dosya sistemi çağrısı; iki kez çizilen kare):
+
+| | Tekerlek | Hızlı tekerlek | Sürükleme | Yazma (40 tuş) |
+|---|---|---|---|---|
+| Saniyede bir (önceki) | 7,1 çağrı; %26 | 2,9; %8 | 5,5; %17 | 40 tam yenileme; 21,6 çağrı |
+| Yalnız bildirim | 0; %0 | 0; %0 | 0; %0 | 0 tam yenileme; 1,1 çağrı |
+
+Dış değişiklik girdisiz olarak 5 ms içinde ekranda. Gerçek ekranda CPU bu adımdan
+sonra ölçülmedi.
+
+Bağlantı sınırı (aynı gün): dosya bağlantısı yalnız kasanın içini adlandırır
+(`os/vault_path`). Kökten göreli yol (baştaki `/` de kök demektir) veya kasanın
+kendi yoluyla başlayan tam yol geçerlidir; `..` ile dışarı çıkan ya da noktayla
+başlayan bir ad içeren bağlantı boş çözülür: eksik dosya gibi gösterilir,
+tıklanınca hiçbir şey açılmaz ve oluşturulmaz. Bağlantı artık çalışma klasörüne
+göre "olduğu gibi" denenmez. Ölçülen iki kasadaki 2.398 dosya bağlantısının
+hiçbiri etkilenmedi.

@@ -13,195 +13,355 @@ macdef NAME_TIP_MARGIN = 8
 
 (* The cut row under the pointer: its key and its box on screen (left of the name, top and
    bottom of the row); key ~1 when there is none. *)
-typedef NameTip = @{key=int,x=int,top=int,bottom=int}
+typedef NameTip = @{
+    key = int,
+    x = int,
+    top = int,
+    bottom = int
+}
 
-fun name_tip_none(): NameTip = @{key= ~1,x=0,top=0,bottom=0}
+fun name_tip_none(): NameTip = @{key = ~1, x = 0, top = 0, bottom = 0}
 
 (* The pointer is on the sidebar's list, off its scroll bar, with nothing else going on. *)
 fun name_tip_over_list(s: &App_record): bool =
-  is_menu_none(s.menu) andalso is_prompt_none(s.prompt) andalso is_drag_none(s.drag)
-    andalso is_off(s.vault_select) andalso not(merge_is_open(s)) andalso is_off(s.settings_open)
-    andalso not(is_side_none(s.side))
-    andalso ige(s.hoverx, 0) andalso ilt(s.hoverx, s.sidew)
-    andalso ige(s.hovery, 0) andalso ilt(s.hovery, s.last_h)
-    andalso not(sidebar_bar_at(s, s.hovery) andalso ige(s.hoverx, isub(s.sidew, UI_SCROLLBAR_HIT_WIDTH)))
+    is_menu_none(s.menu)
+        andalso is_prompt_none(s.prompt)
+        andalso is_drag_none(s.drag)
+        andalso is_off(s.vault_select)
+        andalso not(merge_is_open(s))
+        andalso is_off(s.settings_open)
+        andalso not(is_side_none(s.side))
+        andalso ige(s.hoverx, 0)
+        andalso ilt(s.hoverx, s.sidew)
+        andalso ige(s.hovery, 0)
+        andalso ilt(s.hovery, s.last_h)
+        andalso not(sidebar_bar_at(s, s.hovery)
+            andalso ige(s.hoverx, isub(s.sidew, UI_SCROLLBAR_HIT_WIDTH)))
 
 fun tree_name_tip_row(
-  f: !Font, r: !Rend, s: &App_record >> _, source: int, row: TreeRow, text: &Buf >> _
+    f: !Font,
+    r: !Rend,
+    s: &App_record >> _,
+    source: int,
+    row: TreeRow,
+    text: &Buf >> _
 ): NameTip = let
-  val () = tree_row_label(s.tree, row.text_off, row.text_len, row.dir, text)
-  val room = ui_cell_label_room(isub(s.sidew, 12), row.depth, 0)
-  val n = buf_len(text)
+    val () = tree_row_label(s.tree, row.text_off, row.text_len, row.dir, text)
+    val room = ui_cell_label_room(isub(s.sidew, 12), row.depth, 0)
+    val n = buf_len(text)
 in
-  if ile(font_width_buf(f, r, text, n), room) then name_tip_none()
-  else let
-    val row_h = tree_row_h(s)
-    val top_y = tree_top_y_of(s)
-    val top = iadd(top_y, imul(idiv(isub(s.hovery, top_y), row_h), row_h))
-  in @{key=imul(source, 2),x=iadd(30, imul(row.depth, s.run.tree_indent)),top=top,bottom=iadd(top, row_h)} end
+    if ile(font_width_buf(f, r, text, n), room) then
+        name_tip_none()
+    else let
+        val row_h = tree_row_h(s)
+        val top_y = tree_top_y_of(s)
+        val top = iadd(top_y, imul(idiv(isub(s.hovery, top_y), row_h), row_h))
+    in
+        @{
+            key = imul(source, 2),
+            x = iadd(30, imul(row.depth, s.run.tree_indent)),
+            top = top,
+            bottom = iadd(top, row_h)
+        }
+    end
 end
 
 fun tree_name_tip(f: !Font, r: !Rend, s: &App_record >> _, text: &Buf >> _): NameTip = let
-  val source = tree_source_at_y(s, s.hovery)
+    val source = tree_source_at_y(s, s.hovery)
 in
-  if ilt(source, 0) orelse ige(source, s.tn) then name_tip_none()
-  else case+ tree_meta_row(s.tmeta, source) of
-    | ~Some_vt(row) => tree_name_tip_row(f, r, s, source, row, text)
-    | ~None_vt() => name_tip_none()
+    if ilt(source, 0) orelse ige(source, s.tn) then
+        name_tip_none()
+    else
+        case+ tree_meta_row(s.tmeta, source) of
+        | ~Some_vt(row) => tree_name_tip_row(f, r, s, source, row, text)
+        | ~None_vt() => name_tip_none()
 end
 
 (* The header cell of search row source, whose row starts at row_y. *)
 fun search_name_tip_row(
-  f: !Font, r: !Rend, s: &App_record >> _, source: int, row_y: int, hit: SearchRow, text: &Buf >> _
+    f: !Font,
+    r: !Rend,
+    s: &App_record >> _,
+    source: int,
+    row_y: int,
+    hit: SearchRow,
+    text: &Buf >> _
 ): NameTip = let
-  val g = s.search_layout
-  val hdr_h = imin(g.rowHeight, iadd(font_line_h(f), 10))
-  val top = iadd(row_y, idiv(isub(g.rowHeight, hdr_h), 2))
-  val () = search_header_label(s, hit.text_off, hit.length, text)
-  var count: Buf = buf_make(16)
-  val () = buffer_append_integer(count, hit.match_length)
-  val digits = buf_len(count)
-  val room = ui_cell_label_room(isub(s.sidew, imul(2, SEARCH_LEFT_PIXELS)), 0, font_width_buf(f, r, count, digits))
-  val () = buf_free(count)
-  val n = buf_len(text)
+    val g = s.search_layout
+    val hdr_h = imin(g.rowHeight, iadd(font_line_h(f), 10))
+    val top = iadd(row_y, idiv(isub(g.rowHeight, hdr_h), 2))
+    val () = search_header_label(s, hit.text_off, hit.length, text)
+    var count: Buf = buf_make(16)
+    val () = buffer_append_integer(count, hit.match_length)
+    val digits = buf_len(count)
+    val room = ui_cell_label_room(
+        isub(s.sidew, imul(2, SEARCH_LEFT_PIXELS)),
+        0,
+        font_width_buf(f, r, count, digits)
+    )
+    val () = buf_free(count)
+    val n = buf_len(text)
 in
-  if ilt(s.hovery, top) orelse ige(s.hovery, iadd(top, hdr_h)) then name_tip_none()
-  else if ile(font_width_buf(f, r, text, n), room) then name_tip_none()
-  else @{key=iadd(imul(source, 2), 1),x=iadd(SEARCH_LEFT_PIXELS, 24),top=top,bottom=iadd(top, hdr_h)}
+    if ilt(s.hovery, top) orelse ige(s.hovery, iadd(top, hdr_h)) then
+        name_tip_none()
+    else if ile(font_width_buf(f, r, text, n), room) then
+        name_tip_none()
+    else
+        @{
+            key = iadd(imul(source, 2), 1),
+            x = iadd(SEARCH_LEFT_PIXELS, 24),
+            top = top,
+            bottom = iadd(top, hdr_h)
+        }
 end
 
 fun search_name_tip(f: !Font, r: !Rend, s: &App_record >> _, text: &Buf >> _): NameTip = let
-  val g = s.search_layout
-  val visible = search_visible_hit(g, s.hovery, s.hscroll)
-  val source = (if ige(visible, 0) then search_source_row(s.hmeta, s.ixq, visible) else ~1): int
+    val g = s.search_layout
+    val visible = search_visible_hit(g, s.hovery, s.hscroll)
+    val source = (
+        if ige(visible, 0) then
+            search_source_row(s.hmeta, s.ixq, visible)
+        else
+            ~1
+    ): int
 in
-  if ilt(source, 0) then name_tip_none()
-  else if not(search_row_is_header(s.hmeta, source)) then name_tip_none()
-  else case+ search_result_row(s.hmeta, source) of
-    | ~Some_vt(hit) => let
-        val row_y = iadd(g.resultsTop, imul(isub(visible, s.hscroll), g.rowHeight))
-      in search_name_tip_row(f, r, s, source, row_y, hit, text) end
-    | ~None_vt() => name_tip_none()
+    if ilt(source, 0) then
+        name_tip_none()
+    else if not(search_row_is_header(s.hmeta, source)) then
+        name_tip_none()
+    else
+        case+ search_result_row(s.hmeta, source) of
+        | ~Some_vt(hit) => let
+                val row_y = iadd(g.resultsTop, imul(isub(visible, s.hscroll), g.rowHeight))
+            in
+                search_name_tip_row(f, r, s, source, row_y, hit, text)
+            end
+        | ~None_vt() => name_tip_none()
 end
 
 fun name_tip_find(f: !Font, r: !Rend, s: &App_record >> _, text: &Buf >> _): NameTip =
-  if is_side_files(s.side) then tree_name_tip(f, r, s, text)
-  else if is_side_search(s.side) then search_name_tip(f, r, s, text)
-  else name_tip_none()
+    if is_side_files(s.side) then
+        tree_name_tip(f, r, s, text)
+    else if is_side_search(s.side) then
+        search_name_tip(f, r, s, text)
+    else
+        name_tip_none()
 
 (* Another row restarts the wait; the same row's wait runs out at its deadline. *)
 fun name_tip_track(s: &App_record >> _, key: int): void =
-  if ine(key, s.tip_key) then let
-    val () = s.tip_key := key
-  in
-    s.tip_deadline_ns := (if ige(key, 0) then s.now + ms_ns(s.run.tip_ms) else 0L)
-  end else if s.tip_deadline_ns > 0L then
-    (if s.now >= s.tip_deadline_ns then s.tip_deadline_ns := 0L else ())
-  else ()
+    if ine(key, s.tip_key) then let
+        val () = s.tip_key := key
+    in
+        s.tip_deadline_ns := (
+            if ige(key, 0) then
+                s.now + ms_ns(s.run.tip_ms)
+            else
+                0L
+        )
+    end else if s.tip_deadline_ns > 0L then (
+        if s.now >= s.tip_deadline_ns then
+            s.tip_deadline_ns := 0L
+        else
+            ()
+    ) else
+        ()
 
 (* A press hides the box until the pointer reaches another row. *)
 fun name_tip_dismiss(s: &App_record >> _): void =
-  if ige(s.tip_key, 0) then s.tip_deadline_ns := 0L - 1L else ()
+    if ige(s.tip_key, 0) then
+        s.tip_deadline_ns := 0L - 1L
+    else
+        ()
 
 (* ---- Lines --------------------------------------------------------------------- *)
 
 (* One past the last space, '-', '_', '.' or '/' of text[lo, hi), or lo when it has none. *)
 fun name_tip_after(text: !Buf, lo: int, hi: int, byte: int): int = let
-  val at = buf_rfind_byte(text, airlock_int(lo), airlock_int(hi), byte)
-in if ige(at, lo) then iadd(at, 1) else lo end
+    val at = buf_rfind_byte(text, airlock_int(lo), airlock_int(hi), byte)
+in
+    if ige(at, lo) then iadd(at, 1) else lo
+end
 
 fun name_tip_break(text: !Buf, lo: int, hi: int): int =
-  imax(name_tip_after(text, lo, hi, 32),
-    imax(name_tip_after(text, lo, hi, 45),
-      imax(name_tip_after(text, lo, hi, 95),
-        imax(name_tip_after(text, lo, hi, 46), name_tip_after(text, lo, hi, 47)))))
+    imax(
+        name_tip_after(text, lo, hi, 32),
+        imax(
+            name_tip_after(text, lo, hi, 45),
+            imax(
+                name_tip_after(text, lo, hi, 95),
+                imax(name_tip_after(text, lo, hi, 46), name_tip_after(text, lo, hi, 47))
+            )
+        )
+    )
 
 (* The end of the line starting at st: as many characters as fit max_w, cut after a
    separator in its second half when there is one; at least one character. *)
 fun name_tip_line_end(
-  f: !Font, r: !Rend, text: &Buf >> _, st: int, n: int, max_w: int, seg: &Buf >> _
+    f: !Font,
+    r: !Rend,
+    text: &Buf >> _,
+    st: int,
+    n: int,
+    max_w: int,
+    seg: &Buf >> _
 ): int = let
-  val () = buffer_clear(seg)
-  val () = buffer_append_range(seg, text, st, n)
-  val len = buf_len(seg)
-  val fit = ui_fit_str_bytes(f, r, buf_ptr(seg), len, max_w)
+    val () = buffer_clear(seg)
+    val () = buffer_append_range(seg, text, st, n)
+    val len = buf_len(seg)
+    val fit = ui_fit_str_bytes(f, r, buf_ptr(seg), len, max_w)
 in
-  if ige(iadd(st, fit), n) then n
-  else if ile(fit, 0) then skip_utf8_cont(text, iadd(st, 1), n)
-  else let
-    val cut = iadd(st, fit)
-    val half = iadd(st, idiv(fit, 2))
-    val after = name_tip_break(text, half, cut)
-  in if igt(after, half) then after else cut end
+    if ige(iadd(st, fit), n) then
+        n
+    else if ile(fit, 0) then
+        skip_utf8_cont(text, iadd(st, 1), n)
+    else let
+        val cut = iadd(st, fit)
+        val half = iadd(st, idiv(fit, 2))
+        val after = name_tip_break(text, half, cut)
+    in
+        if igt(after, half) then after else cut
+    end
 end
 
 (* The number of lines and the widest of them; left bounds the lines (each takes a byte). *)
 fun name_tip_measure{k:nat} .<k>. (
-  left: int(k), f: !Font, r: !Rend, text: &Buf >> _, st: int, max_w: int, seg: &Buf >> _,
-  lines: int, widest: int
+    left: int(k),
+    f: !Font,
+    r: !Rend,
+    text: &Buf >> _,
+    st: int,
+    max_w: int,
+    seg: &Buf >> _,
+    lines: int,
+    widest: int
 ): @(int, int) = let
-  val n = buf_len(text)
+    val n = buf_len(text)
 in
-  if left = 0 then @(lines, widest)
-  else if ige(st, n) then @(lines, widest)
-  else let
-    val en = name_tip_line_end(f, r, text, st, n, max_w, seg)
-    val w = slice_width(f, r, text, st, en, seg)
-  in name_tip_measure(left - 1, f, r, text, en, max_w, seg, iadd(lines, 1), imax(widest, w)) end
+    if left = 0 then
+        @(lines, widest)
+    else if ige(st, n) then
+        @(lines, widest)
+    else let
+        val en = name_tip_line_end(f, r, text, st, n, max_w, seg)
+        val w = slice_width(f, r, text, st, en, seg)
+    in
+        name_tip_measure(left - 1, f, r, text, en, max_w, seg, iadd(lines, 1), imax(widest, w))
+    end
 end
 
 fun name_tip_paint{k:nat} .<k>. (
-  left: int(k), f: !Font, r: !Rend, text: &Buf >> _, st: int, max_w: int, seg: &Buf >> _,
-  x: int, y: int
+    left: int(k),
+    f: !Font,
+    r: !Rend,
+    text: &Buf >> _,
+    st: int,
+    max_w: int,
+    seg: &Buf >> _,
+    x: int,
+    y: int
 ): void = let
-  val n = buf_len(text)
+    val n = buf_len(text)
 in
-  if left = 0 then ()
-  else if ige(st, n) then ()
-  else let
-    val en = name_tip_line_end(f, r, text, st, n, max_w, seg)
-    val () = draw_buf_range(f, r, text, st, en, x, y, col_white(), seg)
-  in name_tip_paint(left - 1, f, r, text, en, max_w, seg, x, iadd(y, font_line_h(f))) end
+    if left = 0 then
+        ()
+    else if ige(st, n) then
+        ()
+    else let
+        val en = name_tip_line_end(f, r, text, st, n, max_w, seg)
+        val () = draw_buf_range(f, r, text, st, en, x, y, col_white(), seg)
+    in
+        name_tip_paint(left - 1, f, r, text, en, max_w, seg, x, iadd(y, font_line_h(f)))
+    end
 end
 
 fun name_tip_text_room(w: int): int =
-  imax(40, isub(imin(NAME_TIP_MAX_W, isub(w, imul(NAME_TIP_MARGIN, 2))), imul(NAME_TIP_PAD_X, 2)))
+    imax(40, isub(imin(NAME_TIP_MAX_W, isub(w, imul(NAME_TIP_MARGIN, 2))), imul(NAME_TIP_PAD_X, 2)))
 
 (* The box under the row, or above it when the window ends first; kept inside the window. *)
 fun name_tip_box{k:nat}(
-  f: !Font, r: !Rend, text: &Buf >> _, seg: &Buf >> _, tip: NameTip, fuel: int(k), w: int, h: int
+    f: !Font,
+    r: !Rend,
+    text: &Buf >> _,
+    seg: &Buf >> _,
+    tip: NameTip,
+    fuel: int(k),
+    w: int,
+    h: int
 ): void = let
-  val room = name_tip_text_room(w)
-  val @(lines, widest) = name_tip_measure(fuel, f, r, text, 0, room, seg, 0, 0)
-  val bw = iadd(widest, imul(NAME_TIP_PAD_X, 2))
-  val bh = iadd(imul(lines, font_line_h(f)), imul(NAME_TIP_PAD_Y, 2))
-  val px = imax(NAME_TIP_MARGIN, imin(isub(tip.x, NAME_TIP_PAD_X), isub(w, iadd(bw, NAME_TIP_MARGIN))))
-  val below = iadd(tip.bottom, 4)
-  val py = if ile(iadd(below, bh), isub(h, NAME_TIP_MARGIN)) then below
-           else imax(NAME_TIP_MARGIN, isub(tip.top, iadd(bh, 4)))
-  val () = ui_draw_shadow(r, px, py, bw, bh, 6)
-  val () = rend_rrect_ex(r, px, py, bw, bh, 6, 6, 6, 6, col_accent(), col_accent(), 1, col_accent_hi(), 1)
+    val room = name_tip_text_room(w)
+    val @(lines, widest) = name_tip_measure(fuel, f, r, text, 0, room, seg, 0, 0)
+    val bw = iadd(widest, imul(NAME_TIP_PAD_X, 2))
+    val bh = iadd(imul(lines, font_line_h(f)), imul(NAME_TIP_PAD_Y, 2))
+    val px =
+        imax(NAME_TIP_MARGIN, imin(isub(tip.x, NAME_TIP_PAD_X), isub(w, iadd(bw, NAME_TIP_MARGIN))))
+    val below = iadd(tip.bottom, 4)
+    val py =
+        if ile(iadd(below, bh), isub(h, NAME_TIP_MARGIN)) then
+            below
+        else
+            imax(NAME_TIP_MARGIN, isub(tip.top, iadd(bh, 4)))
+    val () = ui_draw_shadow(r, px, py, bw, bh, 6)
+    val () = rend_rrect_ex(
+        r,
+        px,
+        py,
+        bw,
+        bh,
+        6,
+        6,
+        6,
+        6,
+        col_accent(),
+        col_accent(),
+        1,
+        col_accent_hi(),
+        1
+    )
 in
-  name_tip_paint(fuel, f, r, text, 0, room, seg, iadd(px, NAME_TIP_PAD_X), iadd(py, NAME_TIP_PAD_Y))
+    name_tip_paint(
+        fuel,
+        f,
+        r,
+        text,
+        0,
+        room,
+        seg,
+        iadd(px, NAME_TIP_PAD_X),
+        iadd(py, NAME_TIP_PAD_Y)
+    )
 end
 
 fun name_tip_show(f: !Font, r: !Rend, text: &Buf >> _, tip: NameTip, w: int, h: int): void = let
-  val n = airlock_int(buf_len(text))
-  var seg: Buf = buf_make(64)
-  val () = if n >= 0 then name_tip_box(f, r, text, seg, tip, n, w, h) else ()
-in buf_free(seg) end
+    val n = airlock_int(buf_len(text))
+    var seg: Buf = buf_make(64)
+    val () =
+        if n >= 0 then
+            name_tip_box(f, r, text, seg, tip, n, w, h)
+        else
+            ()
+in
+    buf_free(seg)
+end
 
 (* With the pointer on the list: finds the cut row under it, keeps its wait and draws its
    box once the wait is over. *)
 fun name_tip_frame(f: !Font, r: !Rend, s: &App_record >> _, w: int, h: int): void = let
-  val () = font_set_px(f, s.fontpx)
-  var text: Buf = buf_make(0)
-  val tip = name_tip_find(f, r, s, text)
-  val () = name_tip_track(s, tip.key)
-  val () = if ige(tip.key, 0) andalso s.tip_deadline_ns = 0L then name_tip_show(f, r, text, tip, w, h) else ()
-in buf_free(text) end
+    val () = font_set_px(f, s.fontpx)
+    var text: Buf = buf_make(0)
+    val tip = name_tip_find(f, r, s, text)
+    val () = name_tip_track(s, tip.key)
+    val () =
+        if ige(tip.key, 0) andalso s.tip_deadline_ns = 0L then
+            name_tip_show(f, r, text, tip, w, h)
+        else
+            ()
+in
+    buf_free(text)
+end
 
 (* Away from the list (most frames) nothing is measured or allocated. *)
 fun draw_name_tip(f: !Font, r: !Rend, s: &App_record >> _, w: int, h: int): void =
-  if name_tip_over_list(s) then name_tip_frame(f, r, s, w, h)
-  else name_tip_track(s, ~1)
+    if name_tip_over_list(s) then
+        name_tip_frame(f, r, s, w, h)
+    else
+        name_tip_track(s, ~1)

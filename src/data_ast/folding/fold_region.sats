@@ -27,6 +27,10 @@ fun fold_region_row(regions: &Buf >> _, idx: int): Option_vt(DocRegion)
 fun fold_region_of_line(regions: &Buf >> _, line: int): [r:int | r >= ~1] int(r)
 fun fold_region_find_by_offset(regions: &Buf >> _, off: int): [r:int | r >= ~1] int(r)
 
-fun fold_regions_compute_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), regions: &Buf >> _, hidden: &Buf >> _): void
+fun fold_regions_compute_hidden{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    regions: &Buf >> _,
+    hidden: &Buf >> _
+): void
 (* 0 or 1; a line outside the table is not hidden (0). *)
 fun fold_region_line_hidden(hidden: !Buf, line: int): [h:nat | h < 256] int(h)

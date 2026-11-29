@@ -9,7 +9,23 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace_types.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
-fun glyph_position_stage_check{gm:nat}(stage: !GlyphPositionStage,metadata: !GlyphMetadataOf(gm),meta: &GlyphRunMeta): GlyphPositionStatus
-fun glyph_position_stage_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),stage: !GlyphPositionStage,metadata: !GlyphMetadataOf(gm),
-  s: !GlyphStorage(n),meta: &GlyphRunMeta,scale: GlyphScale,d: GlyphPositionDirection,w: !GlyphContextWindow,
-  workspace: !GlyphPositionLookupWorkspace(n),remaining: &int >> int,applied: &int >> int,matches: &int >> int): GlyphPositionStatus
+
+fun glyph_position_stage_check{gm:nat}(
+    stage: !GlyphPositionStage,
+    metadata: !GlyphMetadataOf(gm),
+    meta: &GlyphRunMeta
+): GlyphPositionStatus
+fun glyph_position_stage_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    stage: !GlyphPositionStage,
+    metadata: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    meta: &GlyphRunMeta,
+    scale: GlyphScale,
+    d: GlyphPositionDirection,
+    w: !GlyphContextWindow,
+    workspace: !GlyphPositionLookupWorkspace(n),
+    remaining: &int >> int,
+    applied: &int >> int,
+    matches: &int >> int
+): GlyphPositionStatus

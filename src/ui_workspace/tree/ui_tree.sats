@@ -14,26 +14,43 @@ staload "ui_workspace/common/ui_common.sats"
    subdirectory listed right after its row, down to MAX_TREE_DEPTH (6) levels and at most
    MAX_TREE_ITEMS rows; dot entries are skipped. Each directory is one NeedStampedDir; a directory
    with more than MAX_TREE_ENTRIES entries is cut (logged). *)
-datavtype TreeFrames(int, int) =
-  | TreeFramesNil(0, 0) of ()
-  | {s,m,m2:nat} TreeFramesCons(s+1, m) of ([d:nat | d <= 6] int(d), Buf, StampedList(m), [l:nat] int(l), TreeFrames(s, m2))
+datavtype TreeFrames(int,int) =
+    | TreeFramesNil(0, 0) of ()
+    | {s,m,m2:nat} TreeFramesCons(s + 1, m) of (
+          [d:nat | d <= 6] int(d),
+          Buf,
+          StampedList(m),
+          [l:nat] int(l),
+          TreeFrames(s, m2)
+      )
+
 (* The walk so far, and the directory (its depth and path) whose listing was asked for. *)
-datavtype TreeWalk = {s,m:nat} TreeWalkOf of (TreeFrames(s, m), [d:nat | d <= 6] int(d), Buf, TreeSort)
+datavtype TreeWalk =
+    {s,m:nat} TreeWalkOf of (TreeFrames(s, m), [d:nat | d <= 6] int(d), Buf, TreeSort)
+
 datavtype TreeScan =
-  | TreeScanDone of ()
-  | TreeScanAsk of (Need(nk_stamped), TreeWalk)
+    | TreeScanDone of ()
+    | TreeScanAsk of (Need(nk_stamped), TreeWalk)
+
 (* The listing of path at depth; n rows are already there (nothing is listed past the limit
    or outside depths 0..6). *)
 fun tree_scan_start(path: !Buf, depth: int, n: int, sort: TreeSort): TreeScan
-fun tree_scan_resume(w: TreeWalk, a: Answer(nk_stamped), meta: &Buf >> _, text: &Buf >> _, n: &int >> _): TreeScan
+fun tree_scan_resume(
+    w: TreeWalk,
+    a: Answer(nk_stamped),
+    meta: &Buf >> _,
+    text: &Buf >> _,
+    n: &int >> _
+): TreeScan
 fun tree_walk_free(w: TreeWalk): void
 
 (* ---- Changes --------------------------------------------------------------------
 
    A change is a request and, should it fail, what is reported (report_failure(event, path)). *)
 datavtype TreeOp =
-  | TreeOpNone of ()
-  | TreeOpAsk of (Need(nk_op), Buf, string)
+    | TreeOpNone of ()
+    | TreeOpAsk of (Need(nk_op), Buf, string)
+
 (* Whether the change took effect; a failure is reported here. *)
 fun tree_op_done(path: Buf, event: string, a: Answer(nk_op)): bool
 
@@ -58,18 +75,23 @@ fun tree_delete_stat(path: !Buf, a: Answer(nk_stat)): TreeOp
    tree, a file is unlinked (reported when it fails); nothing happens to a missing target.
    It is deleted when a last stat finds nothing there. *)
 fun tree_delete_in_vault_plan(vault: !Buf, target: !Buf): Option_vt(Need(nk_stat))
+
 datavtype TreeDelete =
-  | TreeDeleteMissing of ()
-  | TreeDeleteAsk of (TreeOp)
+    | TreeDeleteMissing of ()
+    | TreeDeleteAsk of (TreeOp)
+
 fun tree_delete_in_vault_stat(target: !Buf, is_dir: bool, a: Answer(nk_stat)): TreeDelete
 fun tree_delete_gone(a: Answer(nk_stat)): bool
 
 (* Duplicating src as "<stem> <k><ext>" beside it, k the first of 1..1000 whose path is free:
    each candidate's stat is asked in turn, then the copy (a directory with its tree). *)
-datavtype DupProbe = DupProbeOf of ([r:nat] int(r), Buf, Buf, Buf, int, bool)
+datavtype DupProbe =
+    DupProbeOf of ([r:nat] int(r), Buf, Buf, Buf, int, bool)
+
 datavtype DupStep =
-  | DupNone of ()
-  | DupAsk of (Need(nk_stat), DupProbe)
-  | DupCopy of (Need(nk_op))
+    | DupNone of ()
+    | DupAsk of (Need(nk_stat), DupProbe)
+    | DupCopy of (Need(nk_op))
+
 fun tree_dup_plan(src: !Buf, is_dir: bool, out_path: &Buf >> Buf): DupStep
 fun tree_dup_probe(src: !Buf, k: DupProbe, a: Answer(nk_stat), out_path: &Buf >> Buf): DupStep

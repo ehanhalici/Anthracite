@@ -18,11 +18,10 @@ staload "search/ix_match.sats"
 
 #include "common.hats"
 #include "foundation/checked_ix.hats"
+
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef OPEN_LOADED_TITLE_INITIAL_BYTES = 8
 macdef REPLACE_LOADED_TITLE_INITIAL_BYTES = 8
-
-
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "ui_workspace/tabs/private/ui_tab/tab_walk.hats"

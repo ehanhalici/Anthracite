@@ -14,28 +14,89 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "text/arabic/joining/arabic_join_contracts.sats"
+
 fun nominal_failed(): GlyphRun(0) = anth_die_box()
+
 fun plan_failed(): ArabicMaskPlan = anth_die_box()
-fun copy{c,n,i:nat} .<n>. (n: int(n),source: string,b: !BufN(c),i: int(i)): void =
-  if n = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(source,i)) in copy(n-1,source,b,i+1) end else ()
+
+fun copy{c,n,i:nat} .<n>. (n: int(n), source: string, b: !BufN(c), i: int(i)): void =
+    if n = 0 then
+        ()
+    else if i < bufn_capacity(b) then let
+        val () = bufn_set(b, i, c_str_byte(source, i))
+    in
+        copy(n - 1, source, b, i + 1)
+    end else
+        ()
+
 implement arabic_test_bytes(source) = let
-  val size=airlock_int(c_strlen(source)) val b=bufn_make(airlock_pos(imax(size,1)))
-in if size >= 0 then let
-  val ()=copy(size,source,b,0) var b=buf_index_close(b) val ()=buf_extend(b,size)
-in b end else let val ()=bufn_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
-fun append{c,n,i:nat | i+n <= c} .<n>. (n: int(n),text: !ScalarTextOf(c),run: GlyphRun(0),i: int(i),errors: &Nat >> _): GlyphRun(0) =
-  if n = 0 then run else let
-    val seed: GlyphSeed= @{glyph=iadd(10,imod(i,16)),scalar=scalar_value_at(text,i),
-      sourceStart=scalar_start_at(text,i),sourceEnd=scalar_end_at(text,i),cluster=i,mask=2147483663u}
-    val next=run_test_take(glyph_run_append(run,seed),run_test_updated,errors)
-  in append(n-1,text,next,i+1,errors) end
+    val size = airlock_int(c_strlen(source))
+    val b = bufn_make(airlock_pos(imax(size, 1)))
+in
+    if size >= 0 then let
+        val () = copy(size, source, b, 0)
+        var b = buf_index_close(b)
+        val () = buf_extend(b, size)
+    in
+        b
+    end else let
+        val () = bufn_free(b)
+        val () = println!("event=test_fixture status=rejected reason=negative_length")
+    in
+        anth_die_box()
+    end
+end
+
+fun append{c,n,i:nat | i + n <= c} .<n>. (
+    n: int(n),
+    text: !ScalarTextOf(c),
+    run: GlyphRun(0),
+    i: int(i),
+    errors: &Nat >> _
+): GlyphRun(0) =
+    if n = 0 then
+        run
+    else let
+        val seed: GlyphSeed = @{
+            glyph = iadd(10, imod(i, 16)),
+            scalar = scalar_value_at(text, i),
+            sourceStart = scalar_start_at(text, i),
+            sourceEnd = scalar_end_at(text, i),
+            cluster = i,
+            mask = 2147483663u
+        }
+        val next = run_test_take(glyph_run_append(run, seed), run_test_updated, errors)
+    in
+        append(n - 1, text, next, i + 1, errors)
+    end
+
 fun nominal_of{c:nat}(text: !ScalarTextOf(c)): GlyphRun(0) = let
-  val count=scalar_count(text)
-  val length=if count = 0 then 0 else scalar_end_at(text,count-1)
-in case+ glyph_run_make(3,128,length,count) of
-  | ~GlyphRunRejected(status) => nominal_failed() | ~GlyphRunCreated(run) => let
-    var errors: Nat=0 val next=append(count,text,run,0,errors)
-  in if ieq(errors,0) then next else let val ()=glyph_run_dispose(next) in nominal_failed() end end end
+    val count = scalar_count(text)
+    val length =
+        if count = 0 then
+            0
+        else
+            scalar_end_at(text, count - 1)
+in
+    case+ glyph_run_make(3, 128, length, count) of
+    | ~GlyphRunRejected(status) => nominal_failed()
+    | ~GlyphRunCreated(run) => let
+            var errors: Nat = 0
+            val next = append(count, text, run, 0, errors)
+        in
+            if ieq(errors, 0) then
+                next
+            else let
+                val () = glyph_run_dispose(next)
+            in
+                nominal_failed()
+            end
+        end
+end
+
 implement arabic_test_nominal(text) = nominal_of(text)
-implement arabic_test_plan() = case+ arabic_mask_plan(@{initial=1u,medial=2u,final=4u,isolated=8u}) of
-  | ~ArabicMaskRejected(e) => plan_failed() | ~ArabicMaskAccepted(plan) => plan
+
+implement arabic_test_plan() =
+    case+ arabic_mask_plan(@{initial = 1u, medial = 2u, final = 4u, isolated = 8u}) of
+    | ~ArabicMaskRejected(e) => plan_failed()
+    | ~ArabicMaskAccepted(plan) => plan

@@ -22,6 +22,7 @@
 %{#
 #include "core_runtime/kernel/kernel.cats"
 %}
+
 fun arena_malloc(size: size_t): ptr = "ext#anth_arena_malloc"
 fun arena_calloc(count: size_t, size: size_t): ptr = "ext#anth_arena_calloc"
 fun arena_realloc(p: ptr, size: size_t): ptr = "ext#anth_arena_realloc"

@@ -22,20 +22,24 @@ staload "mem.sats"
    nothing else builds a NoteText). A note that is not valid UTF-8 is never opened and
    never rewritten: replacing its bytes with U+FFFD and saving would corrupt the user's
    file, so the bytes are dropped and the file is left untouched. *)
-datavtype NoteText = NoteText of Buf
-datavtype NoteAdmit = NoteAdmitted of NoteText | NoteInvalidUtf8 of ()
+datavtype NoteText =
+    NoteText of Buf
+
+datavtype NoteAdmit =
+      NoteAdmitted of NoteText
+    | NoteInvalidUtf8 of ()
 
 (* ---- What the door can answer -------------------------------------------------- *)
 
 (* Why outside input was rejected. Every rejection is logged once (event=ingress
    status=rejected); the receiver then picks a named fallback. *)
 datatype IngressError =
-  | IngressIoFailed
-  | IngressMissing
-  | IngressTooLarge
-  | IngressBadUtf8
-  | IngressOutOfRange
-  | IngressMalformed
+    | IngressIoFailed
+    | IngressMissing
+    | IngressTooLarge
+    | IngressBadUtf8
+    | IngressOutOfRange
+    | IngressMalformed
 
 fun ingress_error_name(e: IngressError): string
 
@@ -45,30 +49,37 @@ fun ingress_reject(kind: string, e: IngressError, fallback: string): void
 
 (* A whole file (Buf of its size, capacity size + 1), absent, or rejected. *)
 datavtype FileRead =
-  | FileBytes of Buf
-  | FileMissing of ()
-  | FileRejected of IngressError
+    | FileBytes of Buf
+    | FileMissing of ()
+    | FileRejected of IngressError
+
 fun file_read_free(r: FileRead): void
 
 (* A note: its bytes enter a document only as a NoteText, valid UTF-8 checked at the door
    (doc_note_admit). Invalid UTF-8 is IngressBadUtf8: the note is not opened and its file
    is not touched (fallback note_invalid_utf8). *)
 datavtype NoteRead =
-  | NoteRead of NoteText
-  | NoteMissing of ()
-  | NoteRejected of IngressError
+    | NoteRead of NoteText
+    | NoteMissing of ()
+    | NoteRejected of IngressError
+
 fun note_read_free(r: NoteRead): void
+
 (* Notes above this size are not opened. *)
 #define INGRESS_NOTE_MAX_BYTES 50000000
 
 (* What is at a path: a file of a natural size, a directory, or nothing. A file whose size
    the system cannot state as an int (above 2 GiB, a failed stat) is rejected
    (IngressOutOfRange), never given a made-up size. *)
-datatype FileKind = KindFile | KindDir
+datatype FileKind =
+      KindFile
+    | KindDir
+
 datavtype StatRead =
-  | Stat of (FileKind, [n:nat] int(n))
-  | StatMissing of ()
-  | StatRejected of IngressError
+    | Stat of (FileKind, [n:nat] int(n))
+    | StatMissing of ()
+    | StatRejected of IngressError
+
 (* Something is at the path (a rejected size is still something). *)
 fun stat_exists(r: !StatRead): bool
 fun stat_is_dir(r: !StatRead): bool
@@ -77,17 +88,22 @@ fun stat_size(r: !StatRead): [n:nat] int(n)
 fun stat_read_free(r: StatRead): void
 
 (* One entry of a directory being read entry by entry (ingress_dir_next). *)
-datatype DirEntry = DirFile | DirSub | DirEnd
+datatype DirEntry =
+      DirFile
+    | DirSub
+    | DirEnd
 
 (* A whole directory listing, in the order the system returned it: each entry's name (at
    most INGRESS_NAME_MAX bytes, "." and ".." included as the system reports them) and
    whether it is a subdirectory. *)
 datavtype DirList(int) =
-  | DirListNil(0) of ()
-  | {n:nat} DirListCons(n+1) of (Buf, FileKind, DirList(n))
+    | DirListNil(0) of ()
+    | {n:nat} DirListCons(n + 1) of (Buf, FileKind, DirList(n))
+
 datavtype DirRead =
-  | {n:nat} DirListed of (DirList(n))
-  | DirMissing of ()
+    | {n:nat} DirListed of (DirList(n))
+    | DirMissing of ()
+
 fun dir_list_free{n:nat}(xs: DirList(n)): void
 fun dir_read_free(r: DirRead): void
 
@@ -95,56 +111,89 @@ fun dir_read_free(r: DirRead): void
    orders them: none (both 0), the last modification, or the creation time (the one a note's
    saves carry over, else the birth time). A file system without birth times gives the
    modification time instead (logged). *)
-datatype StampKind = StampNone | StampModified | StampCreated
+datatype StampKind =
+      StampNone
+    | StampModified
+    | StampCreated
+
 datavtype StampedList(int) =
-  | StampedNil(0) of ()
-  | {n:nat} StampedCons(n+1) of (Buf, FileKind, lint, int, StampedList(n))
+    | StampedNil(0) of ()
+    | {n:nat} StampedCons(n + 1) of (Buf, FileKind, lint, int, StampedList(n))
+
 datavtype StampedRead =
-  | {n:nat} StampedListed of (StampedList(n))
-  | StampedMissing of ()
+    | {n:nat} StampedListed of (StampedList(n))
+    | StampedMissing of ()
+
 fun stamped_list_free{n:nat}(xs: StampedList(n)): void
 
 (* File identity as the system reports it (os/file_stamp.sats): an equal stamp is the same
    unchanged file. The same record as the raw face's, by structure. *)
-typedef FileStamp = @{seconds=lint,nanoseconds=int,length=lint,device=ullint,inode=ullint}
+typedef FileStamp = @{
+    seconds = lint,
+    nanoseconds = int,
+    length = lint,
+    device = ullint,
+    inode = ullint
+}
+
 fun file_stamp_same(a: FileStamp, b: FileStamp): bool
 
 (* The stamp of a note's source as a reader sees it: its unsaved copy (the virtual file under
    /dev/shm/anthracite) when that exists and is not empty, otherwise the file itself; exists
    is false when there is nothing to stamp. *)
-typedef SourceStamp = @{exists=bool,seconds=lint,nanoseconds=int,length=lint,device=ullint,inode=ullint,shadow=bool}
+typedef SourceStamp = @{
+    exists = bool,
+    seconds = lint,
+    nanoseconds = int,
+    length = lint,
+    device = ullint,
+    inode = ullint,
+    shadow = bool
+}
+
 fun source_stamp_same(a: SourceStamp, b: SourceStamp): bool
 
 (* Which file a note's source is read from: the unsaved copy when it is not empty, else the
    note (SourceAuto, the door looks); or the one a SourceStamp already named. *)
-datatype SourceWhich = SourceAuto | SourceShadow | SourceNote
+datatype SourceWhich =
+      SourceAuto
+    | SourceShadow
+    | SourceNote
 
 (* Whether a note is on disk, whether it has an unsaved copy (the virtual file exists), and,
    when the request asked to sniff, whether its first bytes are an image signature (PNG,
    JPEG, BMP: image_signature); image is false when not asked. *)
-typedef NoteState = @{exists=bool,shadow=bool,image=bool}
+typedef NoteState = @{
+    exists = bool,
+    shadow = bool,
+    image = bool
+}
+
 (* The first bytes of a file are those of a PNG, JPEG or BMP image (at least 4 bytes). *)
 fun image_signature(head: !Buf): bool
 
 (* Where a write goes: the file itself; a note's unsaved copy (its virtual file); or the note
    itself, after which its unsaved copy is removed. Note writes are logged by the door as
    DOC save_ok / save_failed, as the core's save did. *)
-datatype WriteTo = WriteFile | WriteNoteShadow | WriteNotePhysical
-  (* the base of a note's unsaved edits, kept beside its unsaved copy *)
-  | WriteNoteBase
+datatype WriteTo =
+      WriteFile
+    | WriteNoteShadow
+    | WriteNotePhysical
+    (* the base of a note's unsaved edits, kept beside its unsaved copy *)
+    | WriteNoteBase
 
 (* The other output effects on the file system; each answers whether it took effect. *)
 datavtype FsOp =
-  | FsMkdir of (Buf)
-  | FsCreateEmpty of (Buf)
-  | FsRename of (Buf, Buf)
-  | FsUnlink of (Buf)
-  | FsRmdir of (Buf)
-  | FsRemoveTree of (Buf)
-  | FsCopyFile of (Buf, Buf)
-  (* src, dst: a directory with everything below it (16 levels, MAX_DIR_ENTRIES entries per
+    | FsMkdir of (Buf)
+    | FsCreateEmpty of (Buf)
+    | FsRename of (Buf, Buf)
+    | FsUnlink of (Buf)
+    | FsRmdir of (Buf)
+    | FsRemoveTree of (Buf)
+    | FsCopyFile of (Buf, Buf)
+    (* src, dst: a directory with everything below it (16 levels, MAX_DIR_ENTRIES entries per
      directory); false at the first entry that cannot be copied. *)
-  | FsCopyTree of (Buf, Buf)
+    | FsCopyTree of (Buf, Buf)
 
 (* ---- Requests and answers -------------------------------------------------------- *)
 
@@ -167,52 +216,52 @@ stadef nk_base = 15
 
 (* Every path in a request is an owned, terminated Buf (need_path / need_path_of). *)
 datavtype Need(int) =
-  (* A note through doc_note_admit (its unsaved copy when there is one). *)
-  | NeedNote(nk_note) of (Buf)
-  (* A whole file of at most limit bytes. *)
-  | NeedFile(nk_file) of (Buf, int)
-  (* The first count bytes of a file (fewer when it is shorter). *)
-  | NeedHead(nk_head) of (Buf, int)
-  | NeedStat(nk_stat) of (Buf)
-  | NeedStamp(nk_stamp) of (Buf)
-  | NeedSourceStamp(nk_source) of (Buf)
-  (* path, sniff: read the first bytes for an image signature too. *)
-  | NeedNoteState(nk_state) of (Buf, bool)
-  | NeedDir(nk_dir) of (Buf)
-  | NeedStampedDir(nk_stamped) of (Buf, StampKind)
-  (* the base kept for a note's unsaved edits, absent when there is none *)
-  | NeedNoteBase(nk_base) of (Buf)
-  (* where, path, bytes: the whole length of bytes is written. *)
-  | NeedWrite(nk_write) of (WriteTo, Buf, Buf)
-  | NeedOp(nk_op) of (FsOp)
-  (* A wait of about this many microseconds (none for a negative count). *)
-  | NeedPause(nk_pause) of (int)
-  (* A vault-relative link target (os/vault_path vault_resolve): vault, rel. *)
-  | NeedResolve(nk_resolve) of (Buf, Buf)
-  (* vault/sub + rel when that file exists (os/vault_path vault_media_file): vault, sub, rel. *)
-  | NeedMedia(nk_media) of (Buf, string, Buf)
-  (* A note's source for search, raw (not checked as UTF-8): path, limit, which file. *)
-  | NeedSourceFile(nk_srcfile) of (Buf, int, SourceWhich)
+    (* A note through doc_note_admit (its unsaved copy when there is one). *)
+    | NeedNote(nk_note) of (Buf)
+    (* A whole file of at most limit bytes. *)
+    | NeedFile(nk_file) of (Buf, int)
+    (* The first count bytes of a file (fewer when it is shorter). *)
+    | NeedHead(nk_head) of (Buf, int)
+    | NeedStat(nk_stat) of (Buf)
+    | NeedStamp(nk_stamp) of (Buf)
+    | NeedSourceStamp(nk_source) of (Buf)
+    (* path, sniff: read the first bytes for an image signature too. *)
+    | NeedNoteState(nk_state) of (Buf, bool)
+    | NeedDir(nk_dir) of (Buf)
+    | NeedStampedDir(nk_stamped) of (Buf, StampKind)
+    (* the base kept for a note's unsaved edits, absent when there is none *)
+    | NeedNoteBase(nk_base) of (Buf)
+    (* where, path, bytes: the whole length of bytes is written. *)
+    | NeedWrite(nk_write) of (WriteTo, Buf, Buf)
+    | NeedOp(nk_op) of (FsOp)
+    (* A wait of about this many microseconds (none for a negative count). *)
+    | NeedPause(nk_pause) of (int)
+    (* A vault-relative link target (os/vault_path vault_resolve): vault, rel. *)
+    | NeedResolve(nk_resolve) of (Buf, Buf)
+    (* vault/sub + rel when that file exists (os/vault_path vault_media_file): vault, sub, rel. *)
+    | NeedMedia(nk_media) of (Buf, string, Buf)
+    (* A note's source for search, raw (not checked as UTF-8): path, limit, which file. *)
+    | NeedSourceFile(nk_srcfile) of (Buf, int, SourceWhich)
 
 datavtype Answer(int) =
-  | AnswerNote(nk_note) of (NoteRead)
-  | AnswerFile(nk_file) of (FileRead)
-  | AnswerHead(nk_head) of (FileRead)
-  | AnswerStat(nk_stat) of (StatRead)
-  (* A stamp, a listing and a source hand the request's path back with the answer, so a walk
+    | AnswerNote(nk_note) of (NoteRead)
+    | AnswerFile(nk_file) of (FileRead)
+    | AnswerHead(nk_head) of (FileRead)
+    | AnswerStat(nk_stat) of (StatRead)
+    (* A stamp, a listing and a source hand the request's path back with the answer, so a walk
      that goes on with that path does not copy it. *)
-  | AnswerStamp(nk_stamp) of (Option_vt(FileStamp), Buf)
-  | AnswerSourceStamp(nk_source) of (SourceStamp, Buf)
-  | AnswerNoteState(nk_state) of (NoteState)
-  | AnswerDir(nk_dir) of (DirRead, Buf)
-  | AnswerStampedDir(nk_stamped) of (StampedRead)
-  | AnswerNoteBase(nk_base) of (FileRead)
-  | AnswerWrite(nk_write) of (bool)
-  | AnswerOp(nk_op) of (bool)
-  | AnswerPause(nk_pause) of ()
-  | AnswerResolve(nk_resolve) of (Buf)
-  | AnswerMedia(nk_media) of (Option_vt(Buf))
-  | AnswerSourceFile(nk_srcfile) of (FileRead, Buf)
+    | AnswerStamp(nk_stamp) of (Option_vt(FileStamp), Buf)
+    | AnswerSourceStamp(nk_source) of (SourceStamp, Buf)
+    | AnswerNoteState(nk_state) of (NoteState)
+    | AnswerDir(nk_dir) of (DirRead, Buf)
+    | AnswerStampedDir(nk_stamped) of (StampedRead)
+    | AnswerNoteBase(nk_base) of (FileRead)
+    | AnswerWrite(nk_write) of (bool)
+    | AnswerOp(nk_op) of (bool)
+    | AnswerPause(nk_pause) of ()
+    | AnswerResolve(nk_resolve) of (Buf)
+    | AnswerMedia(nk_media) of (Option_vt(Buf))
+    | AnswerSourceFile(nk_srcfile) of (FileRead, Buf)
 
 (* The payload of an answer of each kind. *)
 fun answer_note(a: Answer(nk_note)): NoteRead
@@ -247,12 +296,14 @@ fun need_path_of(b: !Buf): Buf
 (* Requests of one kind asked together (every open tab, every note of a directory), and
    their answers in the same order: the shell fulfils a batch in one pass, so the core is
    re-entered once per batch, not once per request. *)
-datavtype Needs(int, int) =
-  | {k:nat} NeedsNil(k, 0) of ()
-  | {k:nat}{n:nat} NeedsCons(k, n+1) of (Need(k), Needs(k, n))
-datavtype Answers(int, int) =
-  | {k:nat} AnswersNil(k, 0) of ()
-  | {k:nat}{n:nat} AnswersCons(k, n+1) of (Answer(k), Answers(k, n))
+datavtype Needs(int,int) =
+    | {k:nat} NeedsNil(k, 0) of ()
+    | {k:nat}{n:nat} NeedsCons(k, n + 1) of (Need(k), Needs(k, n))
+
+datavtype Answers(int,int) =
+    | {k:nat} AnswersNil(k, 0) of ()
+    | {k:nat}{n:nat} AnswersCons(k, n + 1) of (Answer(k), Answers(k, n))
+
 fun needs_free{k:nat}{n:nat}(xs: Needs(k, n)): void
 fun answers_free{k:nat}{n:nat}(xs: Answers(k, n)): void
 fun needs_reverse{k:nat}{n:nat}(xs: Needs(k, n)): Needs(k, n)

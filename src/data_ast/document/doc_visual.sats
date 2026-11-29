@@ -1,18 +1,22 @@
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
+
 fun doc_visual_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Option_vt(VisualRows)
-fun doc_visual_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1),rows: Option_vt(VisualRows)): void
-fun doc_visual_line_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1),line: int): [c:nat] int(c)
+fun doc_visual_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: Option_vt(VisualRows)): void
+fun doc_visual_line_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): [c:nat] int(c)
 fun doc_visual_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool
 (* The pixel width the rows were built for (0 when no rows exist). *)
 fun doc_visual_width{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:nat] int(w)
 fun doc_visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_visual_node_bottom{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: int): @{found=bool,value=int}
+fun doc_visual_node_bottom{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    index: int
+): @{found = bool, value = int}
 (* Owned sparse media index; first word is the indexed document version. *)
 fun doc_media_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf
-fun doc_media_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1),index: Buf): void
+fun doc_media_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), index: Buf): void
 (* Read in place (no take/put): the index's word count, and word i as @{found=true,value=v}
    (found=false when i is not a word of the index). *)
 fun doc_media_words{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:nat] int(w)
-fun doc_media_word{nD1,tD1:nat}(d: !DocOf(nD1, tD1),i: int): @{found=bool,value=int}
+fun doc_media_word{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): @{found = bool, value = int}

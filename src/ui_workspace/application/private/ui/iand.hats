@@ -1,104 +1,235 @@
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
+typedef SearchDocumentStamp = @{
+    document = ptr,
+    generation = int
+}
 
-typedef SearchDocumentStamp = @{document=ptr,generation=int}
 (* The settings window's categories, in the order of its left column. *)
 datatype SettingsTab =
-  | SetGeneral | SetAppearance | SetEditor | SetSaving | SetPerformance | SetAdvanced | SetShortcuts
+    | SetGeneral
+    | SetAppearance
+    | SetEditor
+    | SetSaving
+    | SetPerformance
+    | SetAdvanced
+    | SetShortcuts
+
 (* The merge window: the note's path, the merge, its scroll, each chunk's place (words, see
    merge_dialog.hats), the width they were laid out for (~1 to lay out again) and the
    height of them all. *)
 datavtype MergeSlot =
-  | MergeClosed of ()
-  | MergeShown of (Buf, Merge, int, Buf, int, int)
+    | MergeClosed of ()
+    | MergeShown of (Buf, Merge, int, Buf, int, int)
 
 fun merge_slot_open(slot: !MergeSlot): bool =
-  case+ slot of
-  | MergeClosed() => false
-  | MergeShown(_, _, _, _, _, _) => true
+    case+ slot of
+    | MergeClosed() => false
+    | MergeShown(_, _, _, _, _, _) => true
 
 fun merge_slot_free(slot: MergeSlot): void =
-  case+ slot of
-  | ~MergeClosed() => ()
-  | ~MergeShown(path, m, _, rows, _, _) => let
-      val () = buf_free(path)
-      val () = merge_free(m)
-    in buf_free(rows) end
+    case+ slot of
+    | ~MergeClosed() => ()
+    | ~MergeShown(path, m, _, rows, _, _) => let
+            val () = buf_free(path)
+            val () = merge_free(m)
+        in
+            buf_free(rows)
+        end
+
 vtypedef App_record = @{
-  vault= Buf, tabs= Tabs, cache= Cache, closed= ClosedDocs,
-  active= int, righti= int, split= Toggle, focus= Toggle, side= Sidebar, fontpx= int, doc_fontpx= int,
-  clip= Buf, menu= MenuKind, menux= int, menuy= int, drag= DragKind, dragi= int,
-  prompt= PromptKind, promptb= Buf, query= Buf, qfocus= Toggle,
-  tree= Buf, tmeta= Buf, topen= Buf, tn= int, treescroll= int,
-  hits= Buf, hmeta= Buf, hn= int,
-  ixf= IxFiles, ixs= Buf, ixp= Buf, ixb= Buf, ixq= Buf, hjump= Buf,
-  jump_line= int, jump_col= int, jump_fid= int,
-  scope= int, hscroll= int, search_state= int, search_nfiles= int,
-  search_pattern= Option_vt(LiteralPattern), search_cursor= int, search_document= int,
-  search_source= SearchDocumentStamp,
-  search_skipped= bool, search_catalog_ready= bool, search_layout= SearchGeometry,
-  sel= int, treedirty= Toggle, paste= Toggle, hitk= NodeKind, hiti= int, downx= int, downy= int,
-  scratch= Buf, imgpath= Buf, viewmode= ViewMode, font_idx= int,
-  fpaths= Buf, fnames= Buf, fmeta= Buf, fcnt= int, font_path= Buf,
-  vault_select= Toggle, vpaths= Buf, vnames= Buf, vmeta= Buf, vcnt= int,
-  hoverx= int, hovery= int, sidew= int, btnw= int, modew= int, menuw= int,
-  tb_h= int, hdr_h= int,
-  editor_focused= Toggle, cursor_pane= int, click_was_raw= Toggle, click_ctrl= Toggle,
-  tree_flash_row= int, tree_flash_until_ns= lint,
-  tab_pane= Buf, open_dirs= Buf, selected_search_row= int, flash_until_ns= lint,
-  (* The time of the event or frame being handled (ingress_now when it began): flash
+    vault = Buf,
+    tabs = Tabs,
+    cache = Cache,
+    closed = ClosedDocs,
+    active = int,
+    righti = int,
+    split = Toggle,
+    focus = Toggle,
+    side = Sidebar,
+    fontpx = int,
+    doc_fontpx = int,
+    clip = Buf,
+    menu = MenuKind,
+    menux = int,
+    menuy = int,
+    drag = DragKind,
+    dragi = int,
+    prompt = PromptKind,
+    promptb = Buf,
+    query = Buf,
+    qfocus = Toggle,
+    tree = Buf,
+    tmeta = Buf,
+    topen = Buf,
+    tn = int,
+    treescroll = int,
+    hits = Buf,
+    hmeta = Buf,
+    hn = int,
+    ixf = IxFiles,
+    ixs = Buf,
+    ixp = Buf,
+    ixb = Buf,
+    ixq = Buf,
+    hjump = Buf,
+    jump_line = int,
+    jump_col = int,
+    jump_fid = int,
+    scope = int,
+    hscroll = int,
+    search_state = int,
+    search_nfiles = int,
+    search_pattern = Option_vt(LiteralPattern),
+    search_cursor = int,
+    search_document = int,
+    search_source = SearchDocumentStamp,
+    search_skipped = bool,
+    search_catalog_ready = bool,
+    search_layout = SearchGeometry,
+    sel = int,
+    treedirty = Toggle,
+    paste = Toggle,
+    hitk = NodeKind,
+    hiti = int,
+    downx = int,
+    downy = int,
+    scratch = Buf,
+    imgpath = Buf,
+    viewmode = ViewMode,
+    font_idx = int,
+    fpaths = Buf,
+    fnames = Buf,
+    fmeta = Buf,
+    fcnt = int,
+    font_path = Buf,
+    vault_select = Toggle,
+    vpaths = Buf,
+    vnames = Buf,
+    vmeta = Buf,
+    vcnt = int,
+    hoverx = int,
+    hovery = int,
+    sidew = int,
+    btnw = int,
+    modew = int,
+    menuw = int,
+    tb_h = int,
+    hdr_h = int,
+    editor_focused = Toggle,
+    cursor_pane = int,
+    click_was_raw = Toggle,
+    click_ctrl = Toggle,
+    tree_flash_row = int,
+    tree_flash_until_ns = lint,
+    tab_pane = Buf,
+    open_dirs = Buf,
+    selected_search_row = int,
+    flash_until_ns = lint,
+    (* The time of the event or frame being handled (ingress_now when it began): flash
      deadlines, double clicks and the frame's drawing read it instead of the clock. *)
-  now= Instant,
-  fsm= EditorState,
-  tab_hists= TabHistList, keymap= Keymap,
-  chord_active= Toggle, chord_mods= int, chord_key= int,
-  doc_h_left= int, doc_h_right= int, doc_vh= int, doc_top_y= int,
-  scroll_drag_pane= int, scroll_drag_grab_y= int,
-  pan_start_y= int, pan_start_scroll= int,
-  tree_drag_pending= Toggle, last_w= int, last_h= int,
-  last_click_ns= lint, last_click_x= int, last_click_y= int,
-  last_click_pos= int, last_click_tab= int,
-  settings_open= Toggle, settings_tab= SettingsTab, settings_scroll= int,
-  (* the editor font size when its slider's drag began (settings_font_px) *)
-  settings_drag_px= int,
-  menu_var= MenuVariant, menu_sub= SubmenuL1,
-  menu_sub_x= int, menu_sub_y= int, menu_sub_w= int,
-  menu_tree_idx= int, paste_plain= Toggle,
-  tree_sort= TreeSort,
-  (* the settings window's choices (config.json) *)
-  run= RunPrefs,
-  (* the cut name under the pointer (name_tip.hats) *)
-  tip_key= int, tip_deadline_ns= lint,
-  (* other programs' changes, and the merge they ask for *)
-  watch= Watcher, merge= MergeSlot,
-  notice= Buf (* one line shown until the next key or click: a refused note (note_open.hats) *)
+    now = Instant,
+    fsm = EditorState,
+    tab_hists = TabHistList,
+    keymap = Keymap,
+    chord_active = Toggle,
+    chord_mods = int,
+    chord_key = int,
+    doc_h_left = int,
+    doc_h_right = int,
+    doc_vh = int,
+    doc_top_y = int,
+    scroll_drag_pane = int,
+    scroll_drag_grab_y = int,
+    pan_start_y = int,
+    pan_start_scroll = int,
+    tree_drag_pending = Toggle,
+    last_w = int,
+    last_h = int,
+    last_click_ns = lint,
+    last_click_x = int,
+    last_click_y = int,
+    last_click_pos = int,
+    last_click_tab = int,
+    settings_open = Toggle,
+    settings_tab = SettingsTab,
+    settings_scroll = int,
+    (* the editor font size when its slider's drag began (settings_font_px) *)
+    settings_drag_px = int,
+    menu_var = MenuVariant,
+    menu_sub = SubmenuL1,
+    menu_sub_x = int,
+    menu_sub_y = int,
+    menu_sub_w = int,
+    menu_tree_idx = int,
+    paste_plain = Toggle,
+    tree_sort = TreeSort,
+    (* the settings window's choices (config.json) *)
+    run = RunPrefs,
+    (* whether the next frame must ask the renderer's answers again: set by a change in
+       the vault (ensure_index_step.hats, frame_answers) *)
+    answers_stale = bool,
+    (* the cut name under the pointer (name_tip.hats) *)
+    tip_key = int,
+    tip_deadline_ns = lint,
+    (* other programs' changes, and the merge they ask for *)
+    watch = Watcher,
+    (* the unsaved copies, which this program alone writes *)
+    copies = Watcher,
+    merge = MergeSlot,
+    notice = Buf (* one line shown until the next key or click: a refused note (note_open.hats) *)
 }
-datavtype App_ = APP of App_record
+
+datavtype App_ =
+    APP of App_record
+
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume App = App_
+
 extern fun search_job_clear(s: &App_record >> _): void
 
 fun merge_is_open(s: &App_record): bool = merge_slot_open(s.merge)
 
-datatype DownZone = DownMenu | DownResize | DownTopbar | DownSidebar | DownEditor
+datatype DownZone =
+      DownMenu
+    | DownResize
+    | DownTopbar
+    | DownSidebar
+    | DownEditor
 
 typedef DownHit = @{
-  x= int, y= int, sidew= int, button= Btn, mods= Mods,
-  zone= DownZone, inside= Toggle, item= int
+    x = int,
+    y = int,
+    sidew = int,
+    button = Btn,
+    mods = Mods,
+    zone = DownZone,
+    inside = Toggle,
+    item = int
 }
 
 (* First tab of [i, min(len, n)) in the pane, ~1 when none: i < n is proven. *)
-fun pane_first_in{n,l:nat | l <= n}{i:nat | i <= l} .<l - i>. (b: !BufN(n), pane: int, i: int(i), l: int(l)): int =
-  if i >= l then ~1
-  else if bufn_get(b, i) = pane then i
-  else pane_first_in(b, pane, i + 1, l)
+fun pane_first_in{n,l:nat | l <= n}{i:nat | i <= l} .<l-i>. (
+    b: !BufN(n),
+    pane: int,
+    i: int(i),
+    l: int(l)
+): int =
+    if i >= l then
+        ~1
+    else if bufn_get(b, i) = pane then
+        i
+    else
+        pane_first_in(b, pane, i + 1, l)
 
 fun tab_pane_find_first(b: &Buf >> _, pane: int): int = let
-  val () = buf_index_var(b)
-  val l = bufn_len(b)
-  val r = pane_first_in(b, pane, 0, l)
-  val () = buf_unindex_var(b)
-in r end
+    val () = buf_index_var(b)
+    val l = bufn_len(b)
+    val r = pane_first_in(b, pane, 0, l)
+    val () = buf_unindex_var(b)
+in
+    r
+end
 
 fun tab_pane_has(b: &Buf >> _, pane: int): bool = ige(tab_pane_find_first(b, pane), 0)
 
@@ -106,264 +237,444 @@ fun tab_pane_has(b: &Buf >> _, pane: int): bool = ige(tab_pane_find_first(b, pan
    pane 0 (explicit, as the guarded reads were). The index is tested against
    bufn_len, a static bound by the capacity, so the read is proven. *)
 fun tab_pane_at_in{c:nat}(b: !BufN(c), i: int): int = let
-  val [l:int] l = bufn_len(b)
-  val [k:int] k = airlock_int(i)
+    val [l:int] l = bufn_len(b)
+    val [k:int] k = airlock_int(i)
 in
-  if k >= 0 then (if k < l then bufn_get(b, k) else 0) else 0
+    if k >= 0 then
+        (if k < l then bufn_get(b, k) else 0)
+    else
+        0
 end
 
 fun tab_pane_at(b: &Buf >> _, i: int): int = let
-  val () = buf_index_var(b)
-  val v = tab_pane_at_in(b, i)
-  val () = buf_unindex_var(b)
-in v end
+    val () = buf_index_var(b)
+    val v = tab_pane_at_in(b, i)
+    val () = buf_unindex_var(b)
+in
+    v
+end
 
 (* Stores the pane of tab i; a tab outside [0, len) has no entry. *)
 fun tab_pane_put_in{c:nat}(b: !BufN(c), i: int, v: int): void = let
-  val [l:int] l = bufn_len(b)
-  val [k:int] k = airlock_int(i)
+    val [l:int] l = bufn_len(b)
+    val [k:int] k = airlock_int(i)
 in
-  if k >= 0 then (if k < l then bufn_set(b, k, v) else ()) else ()
+    if k >= 0 then
+        (if k < l then bufn_set(b, k, v) else ())
+    else
+        ()
 end
 
 fun tab_pane_put(b: &Buf >> _, i: int, v: int): void = let
-  val () = buf_index_var(b)
-  val () = tab_pane_put_in(b, i, v)
-in buf_unindex_var(b) end
+    val () = buf_index_var(b)
+    val () = tab_pane_put_in(b, i, v)
+in
+    buf_unindex_var(b)
+end
 
 (* left = pane entries still to append (n - length). *)
 fun tab_pane_grow{k:nat} .<k>. (left: int(k), tab_pane: &Buf >> _): void =
-  if left = 0 then () else let
-    val () = buf_push(tab_pane, 0)
-  in
-    tab_pane_grow(left - 1, tab_pane)
-  end
+    if left = 0 then
+        ()
+    else let
+        val () = buf_push(tab_pane, 0)
+    in
+        tab_pane_grow(left - 1, tab_pane)
+    end
 
 fun sync_tab_pane(tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void = let
-  val [l:int] l = airlock_int(buf_len(tab_pane))
-  val [m:int] m = airlock_int(n)
+    val [l:int] l = airlock_int(buf_len(tab_pane))
+    val [m:int] m = airlock_int(n)
 in
-  if l < m then tab_pane_grow(m - l, tab_pane)
-  else if l > m then (
-    if m >= 0 then buf_truncate(tab_pane, m)
-    else println! ("event=sync_tab_pane status=rejected reason=negative_tab_count")
-  ) else ()
+    if l < m then
+        tab_pane_grow(m - l, tab_pane)
+    else if l > m then (
+        if m >= 0 then
+            buf_truncate(tab_pane, m)
+        else
+            println!("event=sync_tab_pane status=rejected reason=negative_tab_count")
+    ) else
+        ()
 end
 
 (* The first k bytes of the indexed pane table are set: k <= length <= capacity
    are static facts, so every write is proven in range. *)
-fun tab_pane_fill_run {m:nat}{k,i:nat | i + k <= m} .<k>. (b: !BufN(m), k: int(k), v: int, i: int(i)): void =
-  if k = 0 then () else let
-    val () = bufn_set(b, i, v)
-  in
-    tab_pane_fill_run(b, k - 1, v, i + 1)
-  end
+fun tab_pane_fill_run{m:nat}{k,i:nat | i + k <= m} .<k>. (
+    b: !BufN(m),
+    k: int(k),
+    v: int,
+    i: int(i)
+): void =
+    if k = 0 then
+        ()
+    else let
+        val () = bufn_set(b, i, v)
+    in
+        tab_pane_fill_run(b, k - 1, v, i + 1)
+    end
 
-fun tab_pane_fill_in {m:nat} (b: !BufN(m), n0: int, v: int): void = let
-  val len = bufn_len(b)
-  val n = airlock_int(n0)
+fun tab_pane_fill_in{m:nat}(b: !BufN(m), n0: int, v: int): void = let
+    val len = bufn_len(b)
+    val n = airlock_int(n0)
 in
-  if n <= 0 then ()
-  else if n < len then tab_pane_fill_run(b, n, v, 0)
-  else tab_pane_fill_run(b, len, v, 0)
+    if n <= 0 then
+        ()
+    else if n < len then
+        tab_pane_fill_run(b, n, v, 0)
+    else
+        tab_pane_fill_run(b, len, v, 0)
 end
 
 fun tab_pane_fill_all(b: &Buf >> _, n: int, v: int): void = let
-  val () = buf_index_var(b)
-  val () = tab_pane_fill_in(b, n, v)
-  val () = buf_unindex_var(b)
-in end
-
-fun tab_pane_set_in {m:nat} (b: !BufN(m), i0: int, v: int): void = let
-  val i = airlock_int(i0)
-  val len = bufn_len(b)
+    val () = buf_index_var(b)
+    val () = tab_pane_fill_in(b, n, v)
+    val () = buf_unindex_var(b)
 in
-  if i >= 0 then (if i < len then bufn_set(b, i, v) else ()) else ()
+end
+
+fun tab_pane_set_in{m:nat}(b: !BufN(m), i0: int, v: int): void = let
+    val i = airlock_int(i0)
+    val len = bufn_len(b)
+in
+    if i >= 0 then
+        (if i < len then bufn_set(b, i, v) else ())
+    else
+        ()
 end
 
 fun tab_pane_set_at(b: &Buf >> _, i: int, v: int): void = let
-  val () = buf_index_var(b)
-  val () = tab_pane_set_in(b, i, v)
-  val () = buf_unindex_var(b)
-in end
+    val () = buf_index_var(b)
+    val () = tab_pane_set_in(b, i, v)
+    val () = buf_unindex_var(b)
+in
+end
 
 fun tab_pane_init_split(b: &Buf >> _, n: int, right_i: int): void = let
-  val () = sync_tab_pane(b, n, On, right_i)
-  val () = tab_pane_fill_all(b, n, 0)
-  val () = tab_pane_set_at(b, right_i, 1)
+    val () = sync_tab_pane(b, n, On, right_i)
+    val () = tab_pane_fill_all(b, n, 0)
+    val () = tab_pane_set_at(b, right_i, 1)
 in
 end
 
 fun save_session_impl(
-  pf: !Ingress | vault: !Buf, font_p: !Buf, font_px: int, doc_font_px: int, viewmode: ViewMode,
-  split: Toggle, active: int, righti: int, side_open: int, sidew: int,
-  tab_pane: !Buf, open_dirs: !Buf, ts: !Tabs
+    pf: !Ingress | vault: !Buf,
+    font_p: !Buf,
+    font_px: int,
+    doc_font_px: int,
+    viewmode: ViewMode,
+    split: Toggle,
+    active: int,
+    righti: int,
+    side_open: int,
+    sidew: int,
+    tab_pane: !Buf,
+    open_dirs: !Buf,
+    ts: !Tabs
 ): void =
-  if igt(buf_len(vault), 0) then
-    config_save_session(pf | buffer_c_string(vault), buffer_c_string(font_p), font_px, doc_font_px, view_mode_code(viewmode), toggle_int(split), active, righti, side_open, sidew, tab_pane, open_dirs, ts)
-  else ()
+    if igt(buf_len(vault), 0) then
+        config_save_session(
+            pf | buffer_c_string(vault),
+            buffer_c_string(font_p),
+            font_px,
+            doc_font_px,
+            view_mode_code(viewmode),
+            toggle_int(split),
+            active,
+            righti,
+            side_open,
+            sidew,
+            tab_pane,
+            open_dirs,
+            ts
+        )
+    else
+        ()
 
-fun collect_open_dirs_m {rem:nat} .<rem>. (
-  tree: !Buf, meta: &Buf >> _, topen: !Buf, open_dirs: &Buf >> Buf, i: int, rem: int(rem)
+fun collect_open_dirs_m{rem:nat} .<rem>. (
+    tree: !Buf,
+    meta: &Buf >> _,
+    topen: !Buf,
+    open_dirs: &Buf >> Buf,
+    i: int,
+    rem: int(rem)
 ): void =
-  if rem > 0 then let
-    val is_dir = is_dir_mark(meta_dir(meta, i), DirYes)
-    val is_open = buf_byte_is(topen, i, 1)
-    val () = if is_dir andalso is_open then (
-      case+ tree_meta_row(meta, i) of
-      | ~Some_vt(row) => (
-          buffer_append_range(open_dirs, tree, row.text_off, iadd(row.text_off, row.text_len));
-          buf_push(open_dirs, CHAR_LF))
-      | ~None_vt() => ()
-    ) else ()
-  in
-    collect_open_dirs_m(tree, meta, topen, open_dirs, iadd(i, 1), rem - 1)
-  end else buffer_preserve(open_dirs)
+    if rem > 0 then let
+        val is_dir = is_dir_mark(meta_dir(meta, i), DirYes)
+        val is_open = buf_byte_is(topen, i, 1)
+        val () =
+            if is_dir andalso is_open then (
+                case+ tree_meta_row(meta, i) of
+                | ~Some_vt(row) =>
+                    (
+                        buffer_append_range(
+                            open_dirs,
+                            tree,
+                            row.text_off,
+                            iadd(row.text_off, row.text_len)
+                        );
+                        buf_push(open_dirs, CHAR_LF)
+                    )
+                | ~None_vt() => ()
+            ) else
+                ()
+    in
+        collect_open_dirs_m(tree, meta, topen, open_dirs, iadd(i, 1), rem - 1)
+    end else
+        buffer_preserve(open_dirs)
 
-fun collect_open_dirs(tree: !Buf, meta: &Buf >> _, topen: !Buf, n: int, open_dirs: &Buf >> Buf): void = let
-  val () = buffer_clear(open_dirs)
-  val [k:int] k = airlock_int(n)
+fun collect_open_dirs(
+    tree: !Buf,
+    meta: &Buf >> _,
+    topen: !Buf,
+    n: int,
+    open_dirs: &Buf >> Buf
+): void = let
+    val () = buffer_clear(open_dirs)
+    val [k:int] k = airlock_int(n)
 in
-  if k > 0 then collect_open_dirs_m(tree, meta, topen, open_dirs, 0, k)
-  else buffer_preserve(open_dirs)
+    if k > 0 then
+        collect_open_dirs_m(tree, meta, topen, open_dirs, 0, k)
+    else
+        buffer_preserve(open_dirs)
 end
 
 fun sync_open_dirs_from_tree(s: &App_record >> _): void =
-  if igt(s.tn, 0) then
-    collect_open_dirs(s.tree, s.tmeta, s.topen, s.tn, s.open_dirs)
-  else ()
+    if igt(s.tn, 0) then
+        collect_open_dirs(s.tree, s.tmeta, s.topen, s.tn, s.open_dirs)
+    else
+        ()
 
 fun save_app_prefs(pf: !Ingress | s: &App_record): void =
-  config_save_prefs(pf | buffer_c_string(s.font_path), s.fontpx, s.doc_fontpx, s.sidew, s.tree_sort, s.run)
+    config_save_prefs(
+        pf | buffer_c_string(s.font_path),
+        s.fontpx,
+        s.doc_fontpx,
+        s.sidew,
+        s.tree_sort,
+        s.run
+    )
 
 fun save_app_session(pf: !Ingress | s: &App_record >> _): void = let
-  val () = save_app_prefs(pf | s)
-  val n = tabs_len(s.tabs)
+    val () = save_app_prefs(pf | s)
+    val n = tabs_len(s.tabs)
 in
-  if n > 0 then let
-    val () = sync_open_dirs_from_tree(s)
-    val () = sync_tab_pane(s.tab_pane, n, s.split, s.righti)
-    val side_open = (if is_side_none(s.side) then 0 else 1)
-  in
-    save_session_impl(pf | s.vault, s.font_path, s.fontpx, s.doc_fontpx, s.viewmode, s.split, s.active, s.righti, side_open, s.sidew, s.tab_pane, s.open_dirs, s.tabs)
-  end else ()
+    if n > 0 then let
+        val () = sync_open_dirs_from_tree(s)
+        val () = sync_tab_pane(s.tab_pane, n, s.split, s.righti)
+        val side_open = (if is_side_none(s.side) then 0 else 1)
+    in
+        save_session_impl(
+            pf | s.vault,
+            s.font_path,
+            s.fontpx,
+            s.doc_fontpx,
+            s.viewmode,
+            s.split,
+            s.active,
+            s.righti,
+            side_open,
+            s.sidew,
+            s.tab_pane,
+            s.open_dirs,
+            s.tabs
+        )
+    end else
+        ()
 end
 
-fun doc_open_clocked(pf: !Ingress | (*none*)): Doc = let
-  var d: Doc = doc_open()
-  val () = doc_set_clock(d, ingress_clock(pf | ))
-in d end
+fun doc_open_clocked(pf: !Ingress | (*none*) ): Doc = let
+    var d: Doc = doc_open()
+    val () = doc_set_clock(d, ingress_clock(pf | ))
+in
+    d
+end
 
 fun make_empty_tabs(clock: Clock): Tabs = let
-  var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)
-  val () = buffer_append_string(title, "Isimsiz")
-  var path = buf_make(MAKE_EMPTY_TABS_PATH_INITIAL_BYTES)
-  var doc: Doc = doc_open()
-  val () = doc_set_clock(doc, clock)
+    var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)
+    val () = buffer_append_string(title, "Isimsiz")
+    var path = buf_make(MAKE_EMPTY_TABS_PATH_INITIAL_BYTES)
+    var doc: Doc = doc_open()
+    val () = doc_set_clock(doc, clock)
 in
-  tabs_add(TNil(), doc, path, title)
+    tabs_add(TNil(), doc, path, title)
 end
 
 fun tabs_fallback(clock: Clock, ts: Tabs): Tabs =
-  case+ ts of
-  | ~TNil() => make_empty_tabs(clock)
-  | ~TCons(d, p, t, s, rest) => TCons(d, p, t, s, rest)
+    case+ ts of
+    | ~TNil() => make_empty_tabs(clock)
+    | ~TCons(d, p, t, s, rest) => TCons(d, p, t, s, rest)
 
 (* A session ready for the application: its tabs opened (at least one), the font path,
    the font sizes, the view mode, the split, the sidebar, the active and right tab. *)
 vtypedef Restored = @(Tabs, Buf, FontPx, FontPx, ViewMode, bool, bool, SideW, int, int)
 
 fun open_tab_with(ts: Tabs, d: Doc, path: Buf, sc: int): Tabs = let
-  var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)
-  val () = base_name_no_md(path, title)
-  val owned = buffer_clone(path)
-  val () = buf_free(path)
+    var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)
+    val () = base_name_no_md(path, title)
+    val owned = buffer_clone(path)
+    val () = buf_free(path)
 in
-  tabs_append(ts, d, owned, title, sc)
+    tabs_append(ts, d, owned, title, sc)
 end
 
 (* A saved tab whose file is still there: an image holds no text (as tabs_open opens it),
    a note comes through the door. A note the door refuses opens no tab (logged, the file
    is left as it is); its pane entry is not kept either. *)
-fun restore_existing(pf: !Ingress | ts: Tabs, path: Buf, sc: int, pane: int, tab_pane: &Buf >> Buf): Tabs =
-  if app_is_image(pf | path) then let
-    val () = buf_push(tab_pane, pane)
-  in open_tab_with(ts, doc_open_clocked(pf | ), path, sc) end
-  else case+ ingress_read_note(pf | buffer_c_string(path)) of
-  | ~NoteRead(note) => let
-      var d: Doc = doc_open_clocked(pf | )
-      val () = doc_load_note(d, buffer_c_string(path), note)
-      val () = buf_push(tab_pane, pane)
-    in open_tab_with(ts, d, path, sc) end
-  | ~NoteMissing() => let
-      val () = buf_push(tab_pane, pane)
-    in open_tab_with(ts, doc_open_clocked(pf | ), path, sc) end
-  | ~NoteRejected(e) => let
-      val () = ingress_reject("note", e, "session_tab_skipped")
-      val () = buf_free(path)
-    in ts end
+fun restore_existing(
+    pf: !Ingress | ts: Tabs,
+    path: Buf,
+    sc: int,
+    pane: int,
+    tab_pane: &Buf >> Buf
+): Tabs =
+    if app_is_image(pf | path) then let
+        val () = buf_push(tab_pane, pane)
+    in
+        open_tab_with(ts, doc_open_clocked(pf | ), path, sc)
+    end else
+        case+ ingress_read_note(pf | buffer_c_string(path)) of
+        | ~NoteRead(note) => let
+                var d: Doc = doc_open_clocked(pf | )
+                val () = doc_load_note(d, buffer_c_string(path), note)
+                val () = buf_push(tab_pane, pane)
+            in
+                open_tab_with(ts, d, path, sc)
+            end
+        | ~NoteMissing() => let
+                val () = buf_push(tab_pane, pane)
+            in
+                open_tab_with(ts, doc_open_clocked(pf | ), path, sc)
+            end
+        | ~NoteRejected(e) => let
+                val () = ingress_reject("note", e, "session_tab_skipped")
+                val () = buf_free(path)
+            in
+                ts
+            end
 
 (* The saved tabs in order; a tab whose file is gone is not restored. Without a split
    every tab is in the left pane. *)
-fun restore_tabs{n:nat} .<n>. (pf: !Ingress | xs: SessionTabs(n), ts: Tabs, split: bool, tab_pane: &Buf >> Buf): Tabs =
-  case+ xs of
-  | ~STabsNil() => ts
-  | ~STabsCons(path, sc, pane, rest) => let
-      val ts2 = (if ingress_exists(pf | buffer_c_string(path))
-        then restore_existing(pf | ts, path, sc, (if split then tab_pane_code(pane) else 0), tab_pane)
-        else let val () = buf_free(path) in ts end): Tabs
-    in restore_tabs(pf | rest, ts2, split, tab_pane) end
+fun restore_tabs{n:nat} .<n>. (
+    pf: !Ingress | xs: SessionTabs(n),
+    ts: Tabs,
+    split: bool,
+    tab_pane: &Buf >> Buf
+): Tabs =
+    case+ xs of
+    | ~STabsNil() => ts
+    | ~STabsCons(path, sc, pane, rest) => let
+            val ts2 = (
+                if ingress_exists(pf | buffer_c_string(path)) then
+                    restore_existing(
+                        pf | ts,
+                        path,
+                        sc,
+                        (if split then tab_pane_code(pane) else 0),
+                        tab_pane
+                    )
+                else let
+                    val () = buf_free(path)
+                in
+                    ts
+                end
+            ): Tabs
+        in
+            restore_tabs(pf | rest, ts2, split, tab_pane)
+        end
 
 (* A saved index of the opened tabs: one past the last opened tab (tabs whose file is
    gone) is the last tab; n is at least 1 (tabs_fallback). *)
 fun opened_tab_index(n: int, o: Option_vt([i:nat] int(i))): int =
-  case+ o of
-  | ~None_vt() => 0
-  | ~Some_vt(i) => if ilt(i, n) then i else isub(n, 1)
+    case+ o of
+    | ~None_vt() => 0
+    | ~Some_vt(i) => if ilt(i, n) then i else isub(n, 1)
 
-fun restore_session(pf: !Ingress | s: Session, tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf): Restored =
-  case+ s of
-  | ~SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, saved, od) => let
-      val () = buffer_clear(tab_pane)
-      val old_dirs = open_dirs
-      val () = open_dirs := od
-      val () = buf_free(old_dirs)
-      val tabs = tabs_fallback(ingress_clock(pf | ), restore_tabs(pf | saved, TNil(), sp, tab_pane))
-      val () = if ieq(buf_len(tab_pane), 0) then buf_push(tab_pane, 0) else ()
-      val n = tabs_len(tabs)
-      val split = sp andalso tab_pane_has(tab_pane, 1)
-    in @(tabs, fp, px, dpx, vm, split, so, sw, opened_tab_index(n, act), opened_tab_index(n, ri)) end
+fun restore_session(
+    pf: !Ingress | s: Session,
+    tab_pane: &Buf >> Buf,
+    open_dirs: &Buf >> Buf
+): Restored =
+    case+ s of
+    | ~SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, saved, od) => let
+            val () = buffer_clear(tab_pane)
+            val old_dirs = open_dirs
+            val () = open_dirs := od
+            val () = buf_free(old_dirs)
+            val tabs =
+                tabs_fallback(ingress_clock(pf | ), restore_tabs(pf | saved, TNil(), sp, tab_pane))
+            val () =
+                if ieq(buf_len(tab_pane), 0) then
+                    buf_push(tab_pane, 0)
+                else
+                    ()
+            val n = tabs_len(tabs)
+            val split = sp andalso tab_pane_has(tab_pane, 1)
+        in
+            @(
+                tabs,
+                fp,
+                px,
+                dpx,
+                vm,
+                split,
+                so,
+                sw,
+                opened_tab_index(n, act),
+                opened_tab_index(n, ri)
+            )
+        end
 
 (* The session of a vault with config.json over it. Without config.json yet, it is written
    once from the session (when a font is named). *)
-fun load_vault_tabs(pf: !Ingress | target: string, tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf): Restored = let
-  var s = config_load_session(pf | target)
-  val has_prefs = config_load_prefs(pf | s)
-  val @(tabs, fp, px, dpx, vm, sp, so, sw, act, ri) = restore_session(pf | s, tab_pane, open_dirs)
-  val () = if not(has_prefs) andalso igt(buf_len(fp), 0) then config_save_prefs(pf | buffer_c_string(fp), px, dpx, sw, SortNameAsc, run_prefs_default()) else ()
-in @(tabs, fp, px, dpx, vm, sp, so, sw, act, ri) end
+fun load_vault_tabs(
+    pf: !Ingress | target: string,
+    tab_pane: &Buf >> Buf,
+    open_dirs: &Buf >> Buf
+): Restored = let
+    var s = config_load_session(pf | target)
+    val has_prefs = config_load_prefs(pf | s)
+    val @(tabs, fp, px, dpx, vm, sp, so, sw, act, ri) = restore_session(pf | s, tab_pane, open_dirs)
+    val () =
+        if not(has_prefs) andalso igt(buf_len(fp), 0) then
+            config_save_prefs(
+                pf | buffer_c_string(fp),
+                px,
+                dpx,
+                sw,
+                SortNameAsc,
+                run_prefs_default()
+            )
+        else
+            ()
+in
+    @(tabs, fp, px, dpx, vm, sp, so, sw, act, ri)
+end
 
 (* Before a vault is chosen (the vault picker): one empty tab and config.json. *)
 fun no_vault_tabs(pf: !Ingress | tab_pane: &Buf >> Buf, open_dirs: &Buf >> Buf): Restored = let
-  var s = session_none()
-  (* why: false means no config.json yet; session_none's defaults stay *)
-  val _ = config_load_prefs(pf | s)
-in restore_session(pf | s, tab_pane, open_dirs) end
+    var s = session_none()
+    (* why: false means no config.json yet; session_none's defaults stay *)
+    val _ = config_load_prefs(pf | s)
+in
+    restore_session(pf | s, tab_pane, open_dirs)
+end
 
-fun doc_top_y_of(s: &App_record): int =
-  iadd(s.tb_h, s.hdr_h)
+fun doc_top_y_of(s: &App_record): int = iadd(s.tb_h, s.hdr_h)
 
-fun tree_top_y_of(s: &App_record): int =
-  iadd(doc_top_y_of(s), 8)
+fun tree_top_y_of(s: &App_record): int = iadd(doc_top_y_of(s), 8)
 
-fun tree_row_h(s: &App_record): int =
-  imax(s.run.tree_row, iadd(s.fontpx, 14))
+fun tree_row_h(s: &App_record): int = imax(s.run.tree_row, iadd(s.fontpx, 14))
 
 (* The store of closed tabs holds no more than the settings allow. *)
 fun trim_closed(s: &App_record >> _): void = let
-  val count: int = s.run.closed_max
-  val bytes: int = imul(s.run.closed_mb, 1048576)
-in closed_docs_trim(s.closed, count, bytes) end
+    val count: int = s.run.closed_max
+    val bytes: int = imul(s.run.closed_mb, 1048576)
+in
+    closed_docs_trim(s.closed, count, bytes)
+end
 
 fun topbar_tabs_x0(s: &App_record): int =
-  if not(is_side_none(s.side)) then imax(124, s.sidew) else 124
+    if not(is_side_none(s.side)) then
+        imax(124, s.sidew)
+    else
+        124

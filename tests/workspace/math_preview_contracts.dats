@@ -15,58 +15,102 @@ staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ui_workspace/common/ui_common.sats"
 
-fun valid(b: !Buf): bool = case+ text_decode(b,buf_len(b)) of
-  | ~InvalidTextSpan() => false | ~DecodedText(scalars) => let
-    val errors=scalar_errors(scalars) val ()=scalar_dispose(scalars)
-  in ieq(errors,0) end
-fun matches(b: !Buf,expected: string): bool = let val length=c_strlen(expected)
-in ieq(buf_len(b),length) andalso text_token_is(b,0,length,expected) andalso valid(b) end
-fun check(source: string,expected: string): int = let
-  var d: Doc = doc_open() var input=buf_make(0) var output=buf_make(0)
-  val ()=buffer_append_string(input,source) val n=buf_len(input)
-  val ()=doc_insert_buf(d,input,n) val ()=buffer_append_string(output,"prefix:")
-  val ()=math_append_preview(d,0,n,output) val ok=matches(output,expected)
-  val ()=doc_free(d) val ()=buf_free(input) val ()=buf_free(output)
-in if ok then 0 else 1 end
-fun proj_key(raw_line: int): VisualKey = @{
-  version=1, width=600, px=18, height=22, ascent=16,
-  primary=0, fallback=0, symbol=0, emoji=0, primaryGeneration=0, fallbackGeneration=0, symbolGeneration=0, emojiGeneration=0,
-  projection=VisualRendered(), sourceStart=0, sourceFinish=0,
-  rawStart=raw_line, rawFinish=raw_line, build=1
-}
+fun valid(b: !Buf): bool =
+    case+ text_decode(b, buf_len(b)) of
+    | ~InvalidTextSpan() => false
+    | ~DecodedText(scalars) => let
+            val errors = scalar_errors(scalars)
+            val () = scalar_dispose(scalars)
+        in
+            ieq(errors, 0)
+        end
+
+fun matches(b: !Buf, expected: string): bool = let
+    val length = c_strlen(expected)
+in
+    ieq(buf_len(b), length) andalso text_token_is(b, 0, length, expected) andalso valid(b)
+end
+
+fun check(source: string, expected: string): int = let
+    var d: Doc = doc_open()
+    var input = buf_make(0)
+    var output = buf_make(0)
+    val () = buffer_append_string(input, source)
+    val n = buf_len(input)
+    val () = doc_insert_buf(d, input, n)
+    val () = buffer_append_string(output, "prefix:")
+    val () = math_append_preview(d, 0, n, output)
+    val ok = matches(output, expected)
+    val () = doc_free(d)
+    val () = buf_free(input)
+    val () = buf_free(output)
+in
+    if ok then 0 else 1
+end
+
+fun proj_key(raw_line: int): VisualKey =
+    @{
+        version = 1,
+        width = 600,
+        px = 18,
+        height = 22,
+        ascent = 16,
+        primary = 0,
+        fallback = 0,
+        symbol = 0,
+        emoji = 0,
+        primaryGeneration = 0,
+        fallbackGeneration = 0,
+        symbolGeneration = 0,
+        emojiGeneration = 0,
+        projection = VisualRendered(),
+        sourceStart = 0,
+        sourceFinish = 0,
+        rawStart = raw_line,
+        rawFinish = raw_line,
+        build = 1
+    }
 
 fun check_projection(source: string, raw_line: int, expected: string): int = let
-  var d: Doc = doc_open()
-  var input = buf_make(0)
-  val () = buffer_append_string(input, source)
-  val n = buf_len(input)
-  val () = doc_insert_buf(d, input, n)
-  val rows = visual_projection_make(d, proj_key(raw_line))
-  val+ VisualRows(text, _, _, _, _, _, _) = rows
-  val ok = matches(text, expected)
-  val () = visual_rows_dispose(rows)
-  val () = buf_free(input)
-  val () = doc_free(d)
+    var d: Doc = doc_open()
+    var input = buf_make(0)
+    val () = buffer_append_string(input, source)
+    val n = buf_len(input)
+    val () = doc_insert_buf(d, input, n)
+    val rows = visual_projection_make(d, proj_key(raw_line))
+    val+ VisualRows(text, _, _, _, _, _, _) = rows
+    val ok = matches(text, expected)
+    val () = visual_rows_dispose(rows)
+    val () = buf_free(input)
+    val () = doc_free(d)
 in
-  if ok then 0 else 1
+    if ok then 0 else 1
 end
 
 implement main0() = let
-  val before=mem_live()
-  val errors=check("x^{∞}+y_{İ}","prefix:x^∞+y_İ")
-    +check("q^𝛼+r_ب","prefix:q^𝛼+r_ب")+check("x^2+y_1","prefix:x²+y₁")
-    +check("x^{∞","prefix:x^∞")+check("","prefix:")
-    +check("\\sqrt{x^2}+\\alpha+\\frac{a}{b}","prefix:√(x²)+α+(a) / (b)")
-    +check_projection("- madde\n", ~1, "• madde\n")
-    +check_projection("* yildiz\n", ~1, "• yildiz\n")
-    +check_projection("+ arti\n", ~1, "• arti\n")
-    +check_projection("- raw\n", 0, "- raw\n")
-    +check_projection("\\- esc\n", ~1, "- esc\n")
-    +check_projection("> quote\n", ~1, "quote\n")
-    +check_projection("| a | b |\n", ~1, "| a | b |\n")
-    +check_projection("1. bir\n", ~1, "1. bir\n")
-    +check_projection("12) on iki\n", ~1, "12) on iki\n")
-    +check_projection("1. bir\n- madde\n", ~1, "1. bir\n• madde\n")
-  val balanced=ieq(before,mem_live())
-  val ()=println!("event=math_preview errors=",errors," balanced=",balanced)
-in if igt(errors,0) orelse not(balanced) then exit(1) else () end
+    val before = mem_live()
+    val errors =
+        check("x^{∞}+y_{İ}", "prefix:x^∞+y_İ")
+            + check("q^𝛼+r_ب", "prefix:q^𝛼+r_ب")
+            + check("x^2+y_1", "prefix:x²+y₁")
+            + check("x^{∞", "prefix:x^∞")
+            + check("", "prefix:")
+            + check("\\sqrt{x^2}+\\alpha+\\frac{a}{b}", "prefix:√(x²)+α+(a) / (b)")
+            + check_projection("- madde\n", ~1, "• madde\n")
+            + check_projection("* yildiz\n", ~1, "• yildiz\n")
+            + check_projection("+ arti\n", ~1, "• arti\n")
+            + check_projection("- raw\n", 0, "- raw\n")
+            + check_projection("\\- esc\n", ~1, "- esc\n")
+            + check_projection("> quote\n", ~1, "quote\n")
+            + check_projection("| a | b |\n", ~1, "| a | b |\n")
+            + check_projection("1. bir\n", ~1, "1. bir\n")
+            + check_projection("12) on iki\n", ~1, "12) on iki\n")
+            + check_projection("1. bir\n- madde\n", ~1, "1. bir\n• madde\n")
+    val balanced = ieq(before, mem_live())
+    val () = println!("event=math_preview errors=", errors, " balanced=", balanced)
+in
+    if igt(errors, 0) orelse not(balanced) then
+        exit(1)
+    else
+        ()
+end

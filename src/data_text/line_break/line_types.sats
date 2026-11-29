@@ -1,33 +1,119 @@
 staload "mem.sats"
+
 (* Nullary Unicode roles: no per-scalar allocation. Codes exist only in
    binary property/storage adapters. LMissing is context, never a scalar. *)
 datatype LineClass =
-  | LXX | LAI | LAK | LAL | LAP | LAS
-  | LB2 | LBA | LBB | LBK | LCB | LCJ
-  | LCL | LCM | LCP | LCR | LEB | LEM
-  | LEX | LH2 | LH3 | LHH | LHL | LHY
-  | LID | LIN | LIS | LJL | LJT | LJV
-  | LLF | LNL | LNS | LNU | LOP | LPO
-  | LPR | LQU | LRI | LSA | LSG | LSP
-  | LSY | LVF | LVI | LWJ | LZW | LZWJ
+    | LXX
+    | LAI
+    | LAK
+    | LAL
+    | LAP
+    | LAS
+    | LB2
+    | LBA
+    | LBB
+    | LBK
+    | LCB
+    | LCJ
+    | LCL
+    | LCM
+    | LCP
+    | LCR
+    | LEB
+    | LEM
+    | LEX
+    | LH2
+    | LH3
+    | LHH
+    | LHL
+    | LHY
+    | LID
+    | LIN
+    | LIS
+    | LJL
+    | LJT
+    | LJV
+    | LLF
+    | LNL
+    | LNS
+    | LNU
+    | LOP
+    | LPO
+    | LPR
+    | LQU
+    | LRI
+    | LSA
+    | LSG
+    | LSP
+    | LSY
+    | LVF
+    | LVI
+    | LWJ
+    | LZW
+    | LZWJ
 
-  | LGL | LMissing
-datatype LineDecision = LinePending | LineForbidden | LineOptional | LineMandatory
-datatype LineBreak = BreakForbidden | BreakOptional | BreakMandatory
-typedef LineFacts = @{east=bool,initial=bool,final=bool,potential=bool}
-typedef LineToken = @{kind=LineClass,cp=int,facts=LineFacts,zwj=bool,source=int}
-typedef LineState = @{anchor=int,numeric=bool,beforeNumeric=bool,regional=int}
-typedef LineContext = @{left=LineToken,right=LineToken,before=LineToken,
-  next=LineToken,next2=LineToken,anchor=LineToken,beforeAnchor=LineToken,state=LineState}
+    | LGL
+    | LMissing
+
+datatype LineDecision =
+      LinePending
+    | LineForbidden
+    | LineOptional
+    | LineMandatory
+
+datatype LineBreak =
+      BreakForbidden
+    | BreakOptional
+    | BreakMandatory
+
+typedef LineFacts = @{
+    east = bool,
+    initial = bool,
+    final = bool,
+    potential = bool
+}
+
+typedef LineToken = @{
+    kind = LineClass,
+    cp = int,
+    facts = LineFacts,
+    zwj = bool,
+    source = int
+}
+
+typedef LineState = @{
+    anchor = int,
+    numeric = bool,
+    beforeNumeric = bool,
+    regional = int
+}
+
+typedef LineContext = @{
+    left = LineToken,
+    right = LineToken,
+    before = LineToken,
+    next = LineToken,
+    next2 = LineToken,
+    anchor = LineToken,
+    beforeAnchor = LineToken,
+    state = LineState
+}
+
 (* cap tokens: the four word columns hold 4*cap bytes and the join flags cap
    bytes, checked once when the tokens are made; count (<= cap) is the number
    of tokens written. Every put and mark below cap is proven. *)
-datavtype LineTokensOf(cap:int) = {a,b,c,d,e:nat | 4*cap <= a; 4*cap <= b; 4*cap <= c; 4*cap <= d; cap <= e}{n:nat | n <= cap}
-  LineTokensOf(cap) of (BufN(a),BufN(b),BufN(c),BufN(d),BufN(e),int(n))
+datavtype LineTokensOf(cap:int) =
+    {a,b,c,d,e:nat | 4 * cap <= a; 4 * cap <= b; 4 * cap <= c; 4 * cap <= d; cap <= e}{n:nat |
+        n <= cap
+    } LineTokensOf(cap) of (BufN(a), BufN(b), BufN(c), BufN(d), BufN(e), int(n))
+
 vtypedef LineTokens = [cap:nat] LineTokensOf(cap)
+
 (* n scalars have n+1 boundary slots (index n is the end of text): the byte
    column is allocated for them once, so a checked slot is a proven offset. *)
-datavtype LineBreakMapOf(n:int) = {c:nat | n+1 <= c} LineBreakMap(n) of (BufN(c),int(n))
+datavtype LineBreakMapOf(n:int) =
+    {c:nat | n + 1 <= c} LineBreakMap(n) of (BufN(c), int(n))
+
 vtypedef LineBreakMap = [n:nat] LineBreakMapOf(n)
 
 fun line_class_of(code: int): LineClass

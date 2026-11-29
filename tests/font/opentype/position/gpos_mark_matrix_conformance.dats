@@ -16,18 +16,47 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_mark_matrix_contracts.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
-datatype TestMode = SyntheticMarks | FontMarks
-fun fonts(mode: TestMode): int = case+ mode of
-  | SyntheticMarks() => 0 | FontMarks() => mark_matrix_test_fonts(c_argv(1),c_argv(2))
+
+datatype TestMode =
+      SyntheticMarks
+    | FontMarks
+
+fun fonts(mode: TestMode): int =
+    case+ mode of
+    | SyntheticMarks() => 0
+    | FontMarks() => mark_matrix_test_fonts(c_argv(1), c_argv(2))
+
 fun run(mode: TestMode): int = let
-  val baseline=mem_live()
-  val matches=mark_matrix_test_matches() and malformed=mark_matrix_test_errors()
-  val stress=mark_matrix_test_stress() and font_errors=fonts(mode)
-  val balanced=ieq(baseline,mem_live())
-  val ()=println!("event=gpos_mark_matrix_conformance match_errors=",matches," malformed_errors=",malformed,
-    " stress_errors=",stress," font_errors=",font_errors," ownership_balanced=",balanced)
-in iadd(matches+malformed+stress+font_errors,if balanced then 0 else 1) end
+    val baseline = mem_live()
+    val matches = mark_matrix_test_matches()
+    and malformed = mark_matrix_test_errors()
+    val stress = mark_matrix_test_stress()
+    and font_errors = fonts(mode)
+    val balanced = ieq(baseline, mem_live())
+    val () = println!(
+        "event=gpos_mark_matrix_conformance match_errors=",
+        matches,
+        " malformed_errors=",
+        malformed,
+        " stress_errors=",
+        stress,
+        " font_errors=",
+        font_errors,
+        " ownership_balanced=",
+        balanced
+    )
+in
+    iadd(matches + malformed + stress + font_errors, if balanced then 0 else 1)
+end
+
 implement main0() = let
-  val errors=if ieq(c_argc(),1) then run(SyntheticMarks())
-    else if ieq(c_argc(),3) then run(FontMarks()) else 2
-in if igt(errors,0) then exit(errors) else () end
+    val errors =
+        if ieq(c_argc(), 1) then
+            run(SyntheticMarks())
+        else if ieq(c_argc(), 3) then
+            run(FontMarks())
+        else
+            2
+in
+    if igt(errors, 0) then exit(errors) else ()
+end

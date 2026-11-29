@@ -10,48 +10,93 @@ fun draw_prompt(f: !Font, r: !Rend, b: !Buf, prompt: PromptKind): void
    ingress text filter), empty for a key that typed nothing. *)
 fun edit_line{n:nat}(b: &Buf >> Buf, k: !KeyPress, text: !BufN(n)): EditResult
 
-datatype TextItem = TextCut | TextCopy | TextPaste | TextClear
-datatype ImageItem = ImageCopy | ImageReveal | ImageDelete
-datatype TreeItem = TreeNewFile | TreeNewFolder | TreeRename | TreeDelete
+datatype TextItem =
+      TextCut
+    | TextCopy
+    | TextPaste
+    | TextClear
+
+datatype ImageItem =
+      ImageCopy
+    | ImageReveal
+    | ImageDelete
+
+datatype TreeItem =
+      TreeNewFile
+    | TreeNewFolder
+    | TreeRename
+    | TreeDelete
 
 datatype MenuVariant =
-  | MenuVarEditText
-  | MenuVarImage
-  | MenuVarReadText
-  | MenuVarTreeItem
-  | MenuVarTreeEmpty
-  | MenuVarSort
+    | MenuVarEditText
+    | MenuVarImage
+    | MenuVarReadText
+    | MenuVarTreeItem
+    | MenuVarTreeEmpty
+    | MenuVarSort
 
 datatype SubmenuL1 =
-  | SubNone
-  | SubFormat
-  | SubParagraph
-  | SubInsert
+    | SubNone
+    | SubFormat
+    | SubParagraph
+    | SubInsert
 
 (* Context menu actions, grouped by what they change so every dispatch is an
    exhaustive case+ without a wildcard arm. *)
 datatype WrapEdit =
-  | WrapWikiLink | WrapExtLink | WrapBold | WrapItalic | WrapStrike | WrapHighlight
-  | WrapFootnote | WrapCodeBlock | WrapMathBlock
+    | WrapWikiLink
+    | WrapExtLink
+    | WrapBold
+    | WrapItalic
+    | WrapStrike
+    | WrapHighlight
+    | WrapFootnote
+    | WrapCodeBlock
+    | WrapMathBlock
+
 datatype PrefixEdit =
-  | PrefixBulletList | PrefixNumberList | PrefixTaskList
-  | PrefixHeading1 | PrefixHeading2 | PrefixHeading3
-  | PrefixHeading4 | PrefixHeading5 | PrefixHeading6
-datatype InsertEdit = InsertTable | InsertCallout | InsertHr
+    | PrefixBulletList
+    | PrefixNumberList
+    | PrefixTaskList
+    | PrefixHeading1
+    | PrefixHeading2
+    | PrefixHeading3
+    | PrefixHeading4
+    | PrefixHeading5
+    | PrefixHeading6
+
+datatype InsertEdit =
+      InsertTable
+    | InsertCallout
+    | InsertHr
+
 datatype ClipAction =
-  | ClipCut | ClipCopy | ClipPaste | ClipPastePlain | ClipSelectAll
-  | ClipImgCopy | ClipImgReveal | ClipImgRemove
-datatype TreeAction = TreeActNewNote | TreeActNewDir | TreeActDuplicate | TreeActRename | TreeActDelete
+    | ClipCut
+    | ClipCopy
+    | ClipPaste
+    | ClipPastePlain
+    | ClipSelectAll
+    | ClipImgCopy
+    | ClipImgReveal
+    | ClipImgRemove
+
+datatype TreeAction =
+      TreeActNewNote
+    | TreeActNewDir
+    | TreeActDuplicate
+    | TreeActRename
+    | TreeActDelete
+
 (* Linear: the payload constructors are boxed, and ATS frees a box only when a
    ~pattern consumes it (no GC). The nullary groups above are unboxed. *)
 datavtype ContextAction =
-  | CtxNone
-  | CtxWrap of WrapEdit
-  | CtxPrefix of PrefixEdit
-  | CtxInsert of InsertEdit
-  | CtxClip of ClipAction
-  | CtxTree of TreeAction
-  | CtxSort of TreeSort
+    | CtxNone
+    | CtxWrap of WrapEdit
+    | CtxPrefix of PrefixEdit
+    | CtxInsert of InsertEdit
+    | CtxClip of ClipAction
+    | CtxTree of TreeAction
+    | CtxSort of TreeSort
 
 (* Total, injective numbering of ContextAction (equality and tests): 0 none, 100+ wrap, 200+ prefix,
    300+ insert, 400+ clip, 500+ tree, 600+ sort. *)
@@ -82,11 +127,51 @@ fun menu_var_row_for_sub(mv: MenuVariant, sub: SubmenuL1): [r:int | r >= ~1; r <
 fun menu_var_measure_width(f: !Font, r: !Rend, mv: MenuVariant): [w:nat] int(w)
 fun menu_sub_measure_width(f: !Font, r: !Rend, sub: SubmenuL1): [w:nat] int(w)
 (* The root row under (x, y), or ~1 when the point is outside the menu rows. *)
-fun menu_hit_root(mv: MenuVariant, mx: int, my: int, mw: int, x: int, y: int): [r:int | r >= ~1; r <= 9] int(r)
+fun menu_hit_root(
+    mv: MenuVariant,
+    mx: int,
+    my: int,
+    mw: int,
+    x: int,
+    y: int
+): [r:int | r >= ~1; r <= 9] int(r)
 (* The submenu row under (x, y), or ~1 when the point is outside the submenu rows. *)
-fun menu_hit_sub(sub: SubmenuL1, sx: int, sy: int, sw: int, x: int, y: int): [r:int | r >= ~1; r <= 8] int(r)
-fun menu_sub_pos(mv: MenuVariant, sub: SubmenuL1, mx: int, my: int, mw: int, sub_w: int, w: int, h: int, sx: &int >> _, sy: &int >> _, sw: &int >> _): void
+fun menu_hit_sub(
+    sub: SubmenuL1,
+    sx: int,
+    sy: int,
+    sw: int,
+    x: int,
+    y: int
+): [r:int | r >= ~1; r <= 8] int(r)
+fun menu_sub_pos(
+    mv: MenuVariant,
+    sub: SubmenuL1,
+    mx: int,
+    my: int,
+    mw: int,
+    sub_w: int,
+    w: int,
+    h: int,
+    sx: &int >> _,
+    sy: &int >> _,
+    sw: &int >> _
+): void
 fun menu_clamp_root(mv: MenuVariant, mx: &int >> _, my: &int >> _, mw: int, w: int, h: int): void
 fun menu_compute_width(f: !Font, r: !Rend): [w:nat] int(w)
 (* checked: the root row carrying the check mark (the sort menu's current order), ~1 none. *)
-fun draw_menu_v2(f: !Font, r: !Rend, mv: MenuVariant, sub: SubmenuL1, mx: int, my: int, mw: int, sx: int, sy: int, sw: int, hx: int, hy: int, checked: int): void
+fun draw_menu_v2(
+    f: !Font,
+    r: !Rend,
+    mv: MenuVariant,
+    sub: SubmenuL1,
+    mx: int,
+    my: int,
+    mw: int,
+    sx: int,
+    sy: int,
+    sw: int,
+    hx: int,
+    hy: int,
+    checked: int
+): void

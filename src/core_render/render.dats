@@ -15,38 +15,39 @@ staload "core_runtime/performance.sats"
 #define RENDER_BATCH_MAX_VERTICES 4096
 #define RENDER_CLIP_INITIAL_BYTES 256
 
-datavtype Rend_ = REND of @{
-  prog= uint
-, blur_prog= uint
-, rect_prog= uint
-, blur_tex= uint
-, vao= uint
-, vbo= uint
-, loc_view= int
-, loc_mode= int
-, loc_tex= int
-, blur_loc_view= int
-, blur_loc_tex= int
-, blur_loc_pixel= int
-, rect_loc_view= int
-, rect_loc_size= int
-, rect_loc_radii= int
-, rect_loc_border= int
-, rect_loc_params= int
-, batch= Buf
-, clips= Buf
-, nvert= int
-, mode= Shade
-, tex= uint
-, vw= int
-, vh= int
-, blur_w= int
-, blur_h= int
-, clock= Clock
-}
+datavtype Rend_ =
+    REND of @{
+        prog = uint,
+        blur_prog = uint,
+        rect_prog = uint,
+        blur_tex = uint,
+        vao = uint,
+        vbo = uint,
+        loc_view = int,
+        loc_mode = int,
+        loc_tex = int,
+        blur_loc_view = int,
+        blur_loc_tex = int,
+        blur_loc_pixel = int,
+        rect_loc_view = int,
+        rect_loc_size = int,
+        rect_loc_radii = int,
+        rect_loc_border = int,
+        rect_loc_params = int,
+        batch = Buf,
+        clips = Buf,
+        nvert = int,
+        mode = Shade,
+        tex = uint,
+        vw = int,
+        vh = int,
+        blur_w = int,
+        blur_h = int,
+        clock = Clock
+    }
+
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume Rend = Rend_
-
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "core_render/private/render/u0.hats"

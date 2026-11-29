@@ -3,21 +3,21 @@
 
 (* JPEG Marker byte definitions *)
 macdef JPG_MARK_PREFIX = 255
-macdef JPG_MARK_SOF0 = 192   (* 0xC0: Baseline DCT *)
-macdef JPG_MARK_SOF1 = 193   (* 0xC1: Extended sequential DCT *)
-macdef JPG_MARK_SOF2 = 194   (* 0xC2: Progressive DCT *)
-macdef JPG_MARK_DHT = 196    (* 0xC4: Define Huffman Table *)
-macdef JPG_MARK_RST0 = 208   (* 0xD0: Restart marker 0 *)
-macdef JPG_MARK_RST7 = 215   (* 0xD7: Restart marker 7 *)
-macdef JPG_MARK_SOI = 216    (* 0xD8: Start of Image *)
-macdef JPG_MARK_EOI = 217    (* 0xD9: End of Image *)
-macdef JPG_MARK_SOS = 218    (* 0xDA: Start of Scan *)
-macdef JPG_MARK_DQT = 219    (* 0xDB: Define Quantization Table *)
-macdef JPG_MARK_DNL = 220    (* 0xDC: Define Number of Lines *)
-macdef JPG_MARK_DRI = 221    (* 0xDD: Define Restart Interval *)
-macdef JPG_MARK_APP0 = 224   (* 0xE0: JFIF APP0 *)
-macdef JPG_MARK_APP14 = 238  (* 0xEE: Adobe APP14 *)
-macdef JPG_MARK_COM = 254    (* 0xFE: Comment *)
+macdef JPG_MARK_SOF0 = 192 (* 0xC0: Baseline DCT *)
+macdef JPG_MARK_SOF1 = 193 (* 0xC1: Extended sequential DCT *)
+macdef JPG_MARK_SOF2 = 194 (* 0xC2: Progressive DCT *)
+macdef JPG_MARK_DHT = 196 (* 0xC4: Define Huffman Table *)
+macdef JPG_MARK_RST0 = 208 (* 0xD0: Restart marker 0 *)
+macdef JPG_MARK_RST7 = 215 (* 0xD7: Restart marker 7 *)
+macdef JPG_MARK_SOI = 216 (* 0xD8: Start of Image *)
+macdef JPG_MARK_EOI = 217 (* 0xD9: End of Image *)
+macdef JPG_MARK_SOS = 218 (* 0xDA: Start of Scan *)
+macdef JPG_MARK_DQT = 219 (* 0xDB: Define Quantization Table *)
+macdef JPG_MARK_DNL = 220 (* 0xDC: Define Number of Lines *)
+macdef JPG_MARK_DRI = 221 (* 0xDD: Define Restart Interval *)
+macdef JPG_MARK_APP0 = 224 (* 0xE0: JFIF APP0 *)
+macdef JPG_MARK_APP14 = 238 (* 0xEE: Adobe APP14 *)
+macdef JPG_MARK_COM = 254 (* 0xFE: Comment *)
 macdef JPG_MARK_NONE = 255
 
 (* Structural and sizing limits *)
@@ -62,99 +62,180 @@ macdef JPG_ADOBE_TRANSFORM_OFFSET = 11
 fun iand(a: int, b: int): int = anth_iand(a, b)
 
 fun ior(a: int, b: int): int =
-  g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
+    g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
 
 fun ixor(a: int, b: int): int =
-  g0uint2int_uint_int(g0uint_lxor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
+    g0uint2int_uint_int(g0uint_lxor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
 
 fun ishl(a: int, n: int): int = let
-  val k = airlock_int(n)
+    val k = airlock_int(n)
 in
-  if k < 0 then 0
-  else if k >= 32 then 0
-  else g0uint2int_uint_int(g0uint_lsl(g0int2uint_int_uint(a), k))
+    if k < 0 then
+        0
+    else if k >= 32 then
+        0
+    else
+        g0uint2int_uint_int(g0uint_lsl(g0int2uint_int_uint(a), k))
 end
 
 fun ishr(a: int, n: int): int = let
-  val k = airlock_int(n)
+    val k = airlock_int(n)
 in
-  if k < 0 then 0
-  else if k >= 32 then 0
-  else g0uint2int_uint_int(g0uint_lsr(g0int2uint_int_uint(a), k))
+    if k < 0 then
+        0
+    else if k >= 32 then
+        0
+    else
+        g0uint2int_uint_int(g0uint_lsr(g0int2uint_int_uint(a), k))
 end
 
 fun ashr(a: int, n: int): int = let
-  val k = airlock_int(n)
+    val k = airlock_int(n)
 in
-  if k < 0 then a
-  else if k >= 31 then (if ilt(a, 0) then ~1 else 0)
-  else g0int_asr(a, k)
+    if k < 0 then
+        a
+    else if k >= 31 then
+        (if ilt(a, 0) then ~1 else 0)
+    else
+        g0int_asr(a, k)
 end
 
 fun clamp255(x: int): int =
-  if ilt(x, 0) then 0 else if igt(x, 255) then 255 else x
+    if ilt(x, 0) then
+        0
+    else if igt(x, 255) then
+        255
+    else
+        x
 
 fun bmask(n: int): int =
-  if ieq(n, 0) then 0 else if ieq(n, 1) then 1 else if ieq(n, 2) then 3
-  else if ieq(n, 3) then 7 else if ieq(n, 4) then 15 else if ieq(n, 5) then 31
-  else if ieq(n, 6) then 63 else if ieq(n, 7) then 127 else if ieq(n, 8) then 255
-  else if ieq(n, 9) then 511 else if ieq(n, 10) then 1023 else if ieq(n, 11) then 2047
-  else if ieq(n, 12) then 4095 else if ieq(n, 13) then 8191 else if ieq(n, 14) then 16383
-  else if ieq(n, 15) then 32767 else if ieq(n, 16) then 65535 else 0
+    if ieq(n, 0) then
+        0
+    else if ieq(n, 1) then
+        1
+    else if ieq(n, 2) then
+        3
+    else if ieq(n, 3) then
+        7
+    else if ieq(n, 4) then
+        15
+    else if ieq(n, 5) then
+        31
+    else if ieq(n, 6) then
+        63
+    else if ieq(n, 7) then
+        127
+    else if ieq(n, 8) then
+        255
+    else if ieq(n, 9) then
+        511
+    else if ieq(n, 10) then
+        1023
+    else if ieq(n, 11) then
+        2047
+    else if ieq(n, 12) then
+        4095
+    else if ieq(n, 13) then
+        8191
+    else if ieq(n, 14) then
+        16383
+    else if ieq(n, 15) then
+        32767
+    else if ieq(n, 16) then
+        65535
+    else
+        0
 
 fun jbias(n: int): int =
-  if ieq(n, 0) then 0 else if ieq(n, 1) then ~1 else if ieq(n, 2) then ~3
-  else if ieq(n, 3) then ~7 else if ieq(n, 4) then ~15 else if ieq(n, 5) then ~31
-  else if ieq(n, 6) then ~63 else if ieq(n, 7) then ~127 else if ieq(n, 8) then ~255
-  else if ieq(n, 9) then ~511 else if ieq(n, 10) then ~1023 else if ieq(n, 11) then ~2047
-  else if ieq(n, 12) then ~4095 else if ieq(n, 13) then ~8191 else if ieq(n, 14) then ~16383
-  else if ieq(n, 15) then ~32767 else 0
+    if ieq(n, 0) then
+        0
+    else if ieq(n, 1) then
+        ~1
+    else if ieq(n, 2) then
+        ~3
+    else if ieq(n, 3) then
+        ~7
+    else if ieq(n, 4) then
+        ~15
+    else if ieq(n, 5) then
+        ~31
+    else if ieq(n, 6) then
+        ~63
+    else if ieq(n, 7) then
+        ~127
+    else if ieq(n, 8) then
+        ~255
+    else if ieq(n, 9) then
+        ~511
+    else if ieq(n, 10) then
+        ~1023
+    else if ieq(n, 11) then
+        ~2047
+    else if ieq(n, 12) then
+        ~4095
+    else if ieq(n, 13) then
+        ~8191
+    else if ieq(n, 14) then
+        ~16383
+    else if ieq(n, 15) then
+        ~32767
+    else
+        0
 
 (* The decoder reads an owned copy of the input; a byte outside [0, capacity)
    reads as 0 (a truncated file fails its own validation). *)
 fun src_byte{c:nat}(src: !BufN(c), p: int): int = let
-  val q = airlock_int(p)
+    val q = airlock_int(p)
 in
-  if q >= 0 then (if q < bufn_capacity(src) then bufn_get(src, q) else 0) else 0
+    if q >= 0 then (
+        if q < bufn_capacity(src) then
+            bufn_get(src, q)
+        else
+            0
+    ) else
+        0
 end
 
 fun be16_at{c:nat}(b: !BufN(c), p: int): int =
-  iadd(ishl(src_byte(b, p), 8), src_byte(b, iadd(p, 1)))
+    iadd(ishl(src_byte(b, p), 8), src_byte(b, iadd(p, 1)))
 
 (* Defense only: every marker length, dimension and count is a non-negative byte
    read checked against the file (SOF, SOS, DHT, DQT, DRI, APPn), so no negative
    bound reaches here. If one did, it is recorded and the loop runs zero times;
    loop counters are naturals, so every loop below is decreasing. *)
 fun nat_of(x: int): [m:nat] int(m) = let
-  val i = airlock_int(x)
+    val i = airlock_int(x)
 in
-  if i >= 0 then i
-  else let
-    val () = println! ("event=jpg_decode status=rejected reason=negative_bound")
-  in 0 end
+    if i >= 0 then
+        i
+    else let
+        val () = println!("event=jpg_decode status=rejected reason=negative_bound")
+    in
+        0
+    end
 end
 
 (* Masked indices: the result is proven below its bound. *)
 fun mask3(x: int): [k:nat | k < 4] int(k) = let
-  val m = airlock_int(iand(x, 3))
+    val m = airlock_int(iand(x, 3))
 in
-  if m >= 0 then (if m < 4 then m else 0) else 0
+    if m >= 0 then (if m < 4 then m else 0) else 0
 end
 
 fun mask6(x: int): [k:nat | k < 64] int(k) = let
-  val m = airlock_int(iand(x, 63))
+    val m = airlock_int(iand(x, 63))
 in
-  if m >= 0 then (if m < 64 then m else 0) else 0
+    if m >= 0 then (if m < 64 then m else 0) else 0
 end
 
 fun mask8(x: int): [k:nat | k < 256] int(k) = let
-  val m = airlock_int(iand(x, 255))
+    val m = airlock_int(iand(x, 255))
 in
-  if m >= 0 then (if m < 256 then m else 0) else 0
+    if m >= 0 then (if m < 256 then m else 0) else 0
 end
 
 fun mask9(x: int): [k:nat | k < 512] int(k) = let
-  val m = airlock_int(iand(x, 511))
+    val m = airlock_int(iand(x, 511))
 in
-  if m >= 0 then (if m < 512 then m else 0) else 0
+    if m >= 0 then (if m < 512 then m else 0) else 0
 end

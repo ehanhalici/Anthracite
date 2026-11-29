@@ -1,4 +1,5 @@
 staload "data_text/line_break/line_types.sats"
+
 fun line_rules_hard(c: LineContext): LineDecision
 fun line_rules_glue(c: LineContext): LineDecision
 fun line_rules_punctuation(c: LineContext): LineDecision

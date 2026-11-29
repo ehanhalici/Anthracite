@@ -15,7 +15,14 @@ fun layout_node_put_y(layout: &Buf >> _, index: int, y: int, line_count: int): v
 fun layout_node_y(layout: &Buf >> _, index: int, line_count: int): [y:nat] int(y)
 fun layout_cache_matches(layout: &Buf >> _, version: int, key: int, mode: int): bool
 fun layout_cache_height(layout: &Buf >> _): [h:nat] int(h)
-fun layout_cache_store(layout: &Buf >> _, version: int, key: int, height: int, mode: int, wrap: int): void
+fun layout_cache_store(
+    layout: &Buf >> _,
+    version: int,
+    key: int,
+    height: int,
+    mode: int,
+    wrap: int
+): void
 fun layout_wrap(layout: &Buf >> _): [w:nat] int(w)
 fun layout_raw_matches(layout: &Buf >> _, raw0: int, raw1: int): bool
 fun layout_raw_store(layout: &Buf >> _, raw0: int, raw1: int): void

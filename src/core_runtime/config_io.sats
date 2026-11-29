@@ -14,28 +14,51 @@ staload "ui_workspace/commands/ui_keymap.sats"
 
 (* A configuration file: its bytes, or missing (also for an empty file, and for a file
    ingress rejects: that one is logged, fallback config_missing). *)
-datavtype ConfigRead = ConfigBytes of Buf | ConfigMissing of ()
+datavtype ConfigRead =
+      ConfigBytes of Buf
+    | ConfigMissing of ()
+
 fun config_read(pf: !Ingress | path: string): ConfigRead
 (* Logs every recorded rejection with ingress_reject, in the order of the file. *)
 fun config_log_rejects(rj: ConfRejectList): void
 
 (* vaults.json *)
 fun config_active_vault(pf: !Ingress | dst: &Buf >> Buf): bool
-fun config_list_vaults(pf: !Ingress | paths: &Buf >> Buf, names: &Buf >> Buf, meta: &Buf >> Buf, cnt: &int >> int): void
+fun config_list_vaults(
+    pf: !Ingress | paths: &Buf >> Buf,
+    names: &Buf >> Buf,
+    meta: &Buf >> Buf,
+    cnt: &int >> int
+): void
 fun config_set_active_vault(pf: !Ingress | vault: string): void
 
 (* <vault dir>/session.json: a missing file is session_missing(). *)
 fun config_load_session(pf: !Ingress | vault: string): Session
 fun config_save_session(
-  pf: !Ingress | vault: string, font_p: string, font_px: int, doc_font_px: int, viewmode: int,
-  split: int, active: int, righti: int, side_open: int, sidew: int,
-  tab_pane: !Buf, open_dirs: !Buf, ts: !Tabs
+    pf: !Ingress | vault: string,
+    font_p: string,
+    font_px: int,
+    doc_font_px: int,
+    viewmode: int,
+    split: int,
+    active: int,
+    righti: int,
+    side_open: int,
+    sidew: int,
+    tab_pane: !Buf,
+    open_dirs: !Buf,
+    ts: !Tabs
 ): void
 
 (* config.json over s; false (s unchanged) when there is no config.json. *)
 fun config_load_prefs(pf: !Ingress | s: &Session >> Session): bool
 fun config_save_prefs(
-  pf: !Ingress | font_p: string, font_px: int, doc_font_px: int, sidew: int, sort: TreeSort, run: RunPrefs
+    pf: !Ingress | font_p: string,
+    font_px: int,
+    doc_font_px: int,
+    sidew: int,
+    sort: TreeSort,
+    run: RunPrefs
 ): void
 (* The file tree's order from config.json (SortNameAsc without one). *)
 fun config_load_tree_sort(pf: !Ingress | ): TreeSort

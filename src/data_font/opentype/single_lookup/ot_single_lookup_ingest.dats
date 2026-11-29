@@ -11,17 +11,44 @@ staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_work.sats"
-fun payload{nb:nat}(b: !BufN(nb),h: OtSingleHeader,glyphs: int,i: int): GsubSingleBoundRead(nb) = let
-  val child=ot_lookup_subtable_child_in(b,h.span,h.floor,i)
-in case+ child.kind of
-  | ChildMissing() => SingleBoundRejected(ot_error(OtBounds(),h.span))
-  | ChildInvalid() => SingleBoundRejected(ot_error(OtBounds(),h.span))
-  | ChildPresent() => ot_single_payload(b,child.span,h.envelope,glyphs) end
-fun read{nb:nat}{n,i:nat | i <= n} .<n-i>. (b: !BufN(nb),h: OtSingleHeader,glyphs: int,t: OtSingleTables(nb,n,i)): OtSingleTablesRead(nb) = let
-  val+ OtSingleTables(rows,count,filled)=t
-in if filled = count then SingleTablesAccepted(t) else case+ payload(b,h,glyphs,filled) of
-  | ~SingleBoundRejected(e) => let val ()=ot_single_tables_dispose(t) in SingleTablesRejected(e) end
-  | ~SingleBoundAccepted(info) => read(b,h,glyphs,ot_single_tables_append(t,info)) end
+
+fun payload{nb:nat}(
+    b: !BufN(nb),
+    h: OtSingleHeader,
+    glyphs: int,
+    i: int
+): GsubSingleBoundRead(nb) = let
+    val child = ot_lookup_subtable_child_in(b, h.span, h.floor, i)
+in
+    case+ child.kind of
+    | ChildMissing() => SingleBoundRejected(ot_error(OtBounds(), h.span))
+    | ChildInvalid() => SingleBoundRejected(ot_error(OtBounds(), h.span))
+    | ChildPresent() => ot_single_payload(b, child.span, h.envelope, glyphs)
+end
+
+fun read{nb:nat}{n,i:nat | i <= n} .<n-i>. (
+    b: !BufN(nb),
+    h: OtSingleHeader,
+    glyphs: int,
+    t: OtSingleTables(nb, n, i)
+): OtSingleTablesRead(nb) = let
+    val+ OtSingleTables(rows, count, filled) = t
+in
+    if filled = count then
+        SingleTablesAccepted(t)
+    else
+        case+ payload(b, h, glyphs, filled) of
+        | ~SingleBoundRejected(e) => let
+                val () = ot_single_tables_dispose(t)
+            in
+                SingleTablesRejected(e)
+            end
+        | ~SingleBoundAccepted(info) => read(b, h, glyphs, ot_single_tables_append(t, info))
+end
+
 (* The subtable count is a uint16 in the header's type. *)
-implement ot_single_tables_read{nb}(b,h,glyphs) = let val n=h.count in
-  read(b,h,glyphs,ot_single_tables_make{nb}(n)) end
+implement ot_single_tables_read{nb}(b, h, glyphs) = let
+    val n = h.count
+in
+    read(b, h, glyphs, ot_single_tables_make{nb}(n))
+end

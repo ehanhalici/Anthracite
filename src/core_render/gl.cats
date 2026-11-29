@@ -33,7 +33,10 @@ static const char *anth_fs_src =
   "uniform int u_mode;\n"
   "out vec4 frag;\n"
   "void main() {\n"
-  "  if (u_mode == 1) {\n"
+  /* u = -1 marks a solid vertex, which may sit in a textured batch (u0.hats). */
+  "  if (v_uv.x < -0.5) {\n"
+  "    frag = v_col;\n"
+  "  } else if (u_mode == 1) {\n"
   "    float a = texture(u_tex, v_uv).r;\n"
   "    frag = vec4(v_col.rgb, v_col.a * a);\n"
   "  } else if (u_mode == 2) {\n"

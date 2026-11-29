@@ -338,22 +338,29 @@ static inline unsigned int anth_hash_str(const char *s) {
   return h;
 }
 
-static inline void anth_vfs_path(const char *p, char *dst, int dstmax) {
+#define ANTH_VFS_DIR "/dev/shm/anthracite"
+
+/* The unsaved copy's file name of p: no system call, its folder is not made. */
+static inline void anth_vfs_name(const char *p, char *dst, int dstmax) {
   if (!dst || dstmax < 32) return;
   dst[0] = 0;
   if (!p || !p[0]) return;
-
-  const char *vdir = "/dev/shm/anthracite";
-  struct stat st;
-  if (stat(vdir, &st) != 0) {
-    mkdir(vdir, 0755);
-  }
 
   unsigned int h = anth_hash_str(p);
   const char *base = strrchr(p, '/');
   base = base ? base + 1 : p;
 
-  snprintf(dst, (size_t)dstmax, "%s/%08x_%s", vdir, h, base);
+  snprintf(dst, (size_t)dstmax, "%s/%08x_%s", ANTH_VFS_DIR, h, base);
+}
+
+static inline void anth_vfs_path(const char *p, char *dst, int dstmax) {
+  if (p && p[0]) {
+    struct stat st;
+    if (stat(ANTH_VFS_DIR, &st) != 0) {
+      mkdir(ANTH_VFS_DIR, 0755);
+    }
+  }
+  anth_vfs_name(p, dst, dstmax);
 }
 
 static inline void anth_open_url(const char *url) {

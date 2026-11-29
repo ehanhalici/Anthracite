@@ -7,25 +7,49 @@ staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 
 (* d open isolates are on the stack at scalar i, so d <= i: every push is a free slot. *)
-fun match_one {w:nat}{i:nat | i < w}{d:nat | d <= i}(
-  work: !BidiWorkOf(w), stack: !arrayptr(Ix(w),w), depth: int(d), i: int(i)
-): [e:nat | e <= i+1] int(e) = let
-  val kind = bidi_original_at(work,i)
-in if bidi_class_is_isolate(kind) then let val () = arrayptr_set_at_gint<Ix(w)>(stack,depth,i) in depth+1 end
-  else if not(bidi_class_is_pdi(kind)) then depth
-  else if depth = 0 then depth else let
-    val opening = arrayptr_get_at_gint<Ix(w)>(stack,depth-1)
-    val () = bidi_set_match_at(work,opening,i)
-  in depth-1 end end
+fun match_one{w:nat}{i:nat | i < w}{d:nat | d <= i}(
+    work: !BidiWorkOf(w),
+    stack: !arrayptr(Ix(w), w),
+    depth: int(d),
+    i: int(i)
+): [e:nat | e <= i + 1] int(e) = let
+    val kind = bidi_original_at(work, i)
+in
+    if bidi_class_is_isolate(kind) then let
+        val () = arrayptr_set_at_gint<Ix(w)>(stack, depth, i)
+    in
+        depth + 1
+    end else if not(bidi_class_is_pdi(kind)) then
+        depth
+    else if depth = 0 then
+        depth
+    else let
+        val opening = arrayptr_get_at_gint<Ix(w)>(stack, depth - 1)
+        val () = bidi_set_match_at(work, opening, i)
+    in
+        depth - 1
+    end
+end
 
-fun match_all {w:nat}{m,i:nat | i+m <= w}{d:nat | d <= i} .<m>. (
-  m: int(m), work: !BidiWorkOf(w), stack: !arrayptr(Ix(w),w), depth: int(d), i: int(i)
-): void = if m = 0 then () else let
-  val next = match_one(work,stack,depth,i)
-in match_all(m-1,work,stack,next,i+1) end
+fun match_all{w:nat}{m,i:nat | i + m <= w}{d:nat | d <= i} .<m>. (
+    m: int(m),
+    work: !BidiWorkOf(w),
+    stack: !arrayptr(Ix(w), w),
+    depth: int(d),
+    i: int(i)
+): void =
+    if m = 0 then
+        ()
+    else let
+        val next = match_one(work, stack, depth, i)
+    in
+        match_all(m - 1, work, stack, next, i + 1)
+    end
 
 implement bidi_match_isolates(work) = let
-  val n = bidi_count(work)
-  val stack = arrayptr_make_intrange(0,n)
-  val () = match_all(n,work,stack,0,0)
-in arrayptr_free(stack) end
+    val n = bidi_count(work)
+    val stack = arrayptr_make_intrange(0, n)
+    val () = match_all(n, work, stack, 0, 0)
+in
+    arrayptr_free(stack)
+end

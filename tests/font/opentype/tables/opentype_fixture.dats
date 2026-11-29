@@ -14,43 +14,107 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+
 fun fixture_exhausted(): int = anth_die_int()
 
-fun copy {c,n,i:nat} .<n>. (n: int(n),s: string,b: !BufN(c),i: int(i)): void =
-  if n = 0 then () else if i < bufn_capacity(b) then let val ()=bufn_set(b,i,c_str_byte(s,i)) in copy(n-1,s,b,i+1) end else ()
+fun copy{c,n,i:nat} .<n>. (n: int(n), s: string, b: !BufN(c), i: int(i)): void =
+    if n = 0 then
+        ()
+    else if i < bufn_capacity(b) then let
+        val () = bufn_set(b, i, c_str_byte(s, i))
+    in
+        copy(n - 1, s, b, i + 1)
+    end else
+        ()
 
-fun words {fuel:nat} .<fuel>. (fuel: int(fuel),source: !Buf,p: int,en: int,b: !Buf,count: int): int =
-  if ige(text_skip_space(source,p,en),en) then count else if fuel = 0 then fixture_exhausted() else let
-    var next: int=text_skip_space(source,p,en)
-    val start=next
-    val value=text_hex(source,next,en)
-    val ()=if ile(next,start) orelse ilt(value,0) orelse igt(value,WORD16_MAX_VALUE)
-      then let val failed=fixture_exhausted() in seen_int(failed) (* exhausted() aborts; the int exists only to type the branch *) end else ()
-    val ()=fixture_put16(b,iadd(8,imul(count,2)),value)
-  in words(fuel-1,source,next,en,b,iadd(count,1)) end
+fun words{fuel:nat} .<fuel>. (
+    fuel: int(fuel),
+    source: !Buf,
+    p: int,
+    en: int,
+    b: !Buf,
+    count: int
+): int =
+    if ige(text_skip_space(source, p, en), en) then
+        count
+    else if fuel = 0 then
+        fixture_exhausted()
+    else let
+        var next: int = text_skip_space(source, p, en)
+        val start = next
+        val value = text_hex(source, next, en)
+        val () =
+            if ile(next, start) orelse ilt(value, 0) orelse igt(value, WORD16_MAX_VALUE) then let
+                val failed = fixture_exhausted()
+            in
+                seen_int(failed) (* exhausted() aborts; the int exists only to type the branch *)
+            end else
+                ()
+        val () = fixture_put16(b, iadd(8, imul(count, 2)), value)
+    in
+        words(fuel - 1, source, next, en, b, iadd(count, 1))
+    end
 
 implement ot_fixture_words(s) = let
-  val n=airlock_int(c_strlen(s))
-  val sn=bufn_make(airlock_pos(imax(n,1)))
-  var b=buf_make(iadd(n,8))
-in if n >= 0 then let
-  val ()=copy(n,s,sn,0)
-  var source=buf_index_close(sn)
-  val () = buf_extend(source,n)
-  val count=words(n+1,source,0,n,b,0)
-  val ()=buf_free(source)
-  val total=airlock_int(iadd(8,imul(count,2)))
-in if total >= 0 then let val ()=buf_extend(b,total) in b end
-  else let val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_size") in anth_die_box() end end
-else let val ()=bufn_free(sn) val ()=buf_free(b) val ()=println!("event=test_fixture status=rejected reason=negative_length") in anth_die_box() end end
+    val n = airlock_int(c_strlen(s))
+    val sn = bufn_make(airlock_pos(imax(n, 1)))
+    var b = buf_make(iadd(n, 8))
+in
+    if n >= 0 then let
+        val () = copy(n, s, sn, 0)
+        var source = buf_index_close(sn)
+        val () = buf_extend(source, n)
+        val count = words(n + 1, source, 0, n, b, 0)
+        val () = buf_free(source)
+        val total = airlock_int(iadd(8, imul(count, 2)))
+    in
+        if total >= 0 then let
+            val () = buf_extend(b, total)
+        in
+            b
+        end else let
+            val () = buf_free(b)
+            val () = println!("event=test_fixture status=rejected reason=negative_size")
+        in
+            anth_die_box()
+        end
+    end else let
+        val () = bufn_free(sn)
+        val () = buf_free(b)
+        val () = println!("event=test_fixture status=rejected reason=negative_length")
+    in
+        anth_die_box()
+    end
+end
 
-implement ot_fixture_span(b) = @{offset=8,length=isub(buf_len(b),8)}
-implement ot_fixture_put16(b,p,v) = fixture_put16(b,iadd(8,p),v)
-implement ot_fixture_word16(b,s,at) = let val w=ot_word16(b,s,at) in w.value end
-implement ot_fixture_read16(b,p) = let val w=ot_word16(b,ot_fixture_span(b),p) in if w.ok then w.value else 0-1 end
-implement ot_fixture_reject_coverage(b,s,glyphs) = case+ ot_coverage_parse(b,s,glyphs) of
-  | ~CoverageRejected(e) => 0 | ~CoverageAccepted(c) => 1
-implement ot_fixture_reject_class(b,s,glyphs) = case+ ot_classdef_parse(b,s,glyphs) of
-  | ~ClassRejected(e) => 0 | ~ClassAccepted(c) => 1
-implement ot_fixture_reject_device(b,s) = case+ ot_device_parse(b,s) of
-  | ~DeviceRejected(e) => 0 | ~DeviceAccepted(d) => 1 | ~DeviceVariation(a,b) => 1
+implement ot_fixture_span(b) = @{offset = 8, length = isub(buf_len(b), 8)}
+
+implement ot_fixture_put16(b, p, v) = fixture_put16(b, iadd(8, p), v)
+
+implement ot_fixture_word16(b, s, at) = let
+    val w = ot_word16(b, s, at)
+in
+    w.value
+end
+
+implement ot_fixture_read16(b, p) = let
+    val w = ot_word16(b, ot_fixture_span(b), p)
+in
+    if w.ok then w.value else 0 - 1
+end
+
+implement ot_fixture_reject_coverage(b, s, glyphs) =
+    case+ ot_coverage_parse(b, s, glyphs) of
+    | ~CoverageRejected(e) => 0
+    | ~CoverageAccepted(c) => 1
+
+implement ot_fixture_reject_class(b, s, glyphs) =
+    case+ ot_classdef_parse(b, s, glyphs) of
+    | ~ClassRejected(e) => 0
+    | ~ClassAccepted(c) => 1
+
+implement ot_fixture_reject_device(b, s) =
+    case+ ot_device_parse(b, s) of
+    | ~DeviceRejected(e) => 0
+    | ~DeviceAccepted(d) => 1
+    | ~DeviceVariation(a, b) => 1

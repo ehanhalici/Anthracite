@@ -6,6 +6,9 @@
 | `run_matrix.sh` | read/edit × jump/wheel/page × N fresh processes, plus search; writes JSON summaries. |
 | `summarize.py` | Median / nearest-rank p95 / max per frame label for wall time, `cpu_ms`, sub-phases and counters. `--json`, `--compare BASE.json`. |
 | `map_c_to_ats.py` | Maps `ANTHRACITE_PERF_PROFILE` samples to C symbols and ATS2 sources. `--tag first|scroll|...` keeps one benchmark phase. |
+| `proc_cpu.py` | CPU of running apps per process and thread, read from `/proc` only (Electron process tree, Xorg, compositor). `--free` records while the user scrolls by hand and splits the result by focused app and wheel/drag; `--self-test` checks it against a known load. |
+| `xt_input.py` | Paced wheel and scrollbar-thumb drag through XTEST (never keys); stops when the mouse is moved or another window is under it. |
+| `live_matrix.py` | Same input on isolated Anthracite builds and Obsidian, on copies of a vault; medians, ranges, frames and CPU ms per frame. |
 | `tests/performance/perf_budget.py` | CTest `performance_budgets`: counter budgets (no wall time), Xvfb fallback, skip code 77. |
 
 ## Benchmarks
@@ -51,6 +54,42 @@ echo 'add_compile_options(-g -fno-omit-frame-pointer)' > /tmp/fp.cmake
 cmake -S . -B /tmp/anth-rel -DCMAKE_BUILD_TYPE=Release -DANTHRACITE_PROFILER=ON -DCMAKE_PROJECT_INCLUDE=/tmp/fp.cmake
 cmake --build /tmp/anth-rel --target document_performance search_performance
 ```
+
+## Live measurement (real applications)
+
+Headless counters and samples do not show what the user sees: the GPU driver's own
+threads, the sidebar and chrome, the real window size and the real frame rate.
+Order of work:
+
+1. `proc_cpu.py --free --out build/perf-live/hand.json` while the user scrolls
+   both applications by hand. Nothing is injected. This is the reference.
+2. `live_matrix.py` with the same window size, note and notch rate. It must come
+   within about 3 CPU points of step 1 before its results are used.
+3. A/B variants as extra `--anth NAME=BINARY,ENV=VALUE` entries; judge a change by
+   the CPU difference, never by sampler shares. Run one variant twice (A/A) to get
+   the noise floor.
+
+```
+python3 tools/performance/live_matrix.py --vault VAULT --note 'dir/note.md' \
+  --work /some/new/dir --out build/perf-live/base.json \
+  --anth now=build/anthracite --obsidian --size 2560x1400 --i3
+```
+
+For a profile of every thread (driver threads included) use `perf` (nixpkgs
+`perf`). With `kernel.perf_event_paranoid=2` call chains need `--user-callchains`,
+else `perf_event_open` fails with EACCES; kernel time is then visible only as the
+user/system split of `proc_cpu.py`. Use `dwarf` chains where libraries lack frame
+pointers.
+
+```
+perf record -e task-clock:u --call-graph=dwarf --user-callchains -F 999 -p PID -o out.data -- sleep 20
+perf report -i out.data --no-children --sort comm,dso -g none
+```
+
+Rules: 100% is one core. A change that lowers CPU by drawing fewer frames is not a
+gain (compare `frames` and `frame_gap_p95_ms`). Xephyr renders with llvmpipe, so
+its CPU numbers say nothing about the GPU driver; use `:5.0` only to check the
+harness. A run on the real display needs the user's agreement for that run.
 
 ## Threads, arena and caches
 

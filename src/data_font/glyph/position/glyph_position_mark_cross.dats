@@ -15,16 +15,32 @@ staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
-fun walk{n,k:nat} .<k>. (left: int(k),s: !GlyphStorage(n),meta: &GlyphRunMeta,
-  c: !GlyphPositionCache(n),node: int,sum: llint): GlyphCoordinate =
-  if left = 0 then @{status=PositionReference(),value=0}
-  else case+ glyph_run_live(s,meta,node) of
-  | @{found=false,at=_} => @{status=PositionReference(),value=0}
-  | @{found=true,at=at} => let
-    val p=glyph_position_cache_get(c,at)
-    val next=sum+g0int2int_int_llint(p.yOffset)
-  in case+ p.attachment of | AttachmentNone() => glyph_position_checked(next)
-    | AttachmentMark() => glyph_position_checked(next)
-    | AttachmentCursive() => walk(left-1,s,meta,c,p.parent,next) end
-implement glyph_position_mark_cross(s,meta,c,node) = let val live=meta.live in
-  walk(live,s,meta,c,node,0LL) end
+
+fun walk{n,k:nat} .<k>. (
+    left: int(k),
+    s: !GlyphStorage(n),
+    meta: &GlyphRunMeta,
+    c: !GlyphPositionCache(n),
+    node: int,
+    sum: llint
+): GlyphCoordinate =
+    if left = 0 then
+        @{status = PositionReference(), value = 0}
+    else
+        case+ glyph_run_live(s, meta, node) of
+        | @{found = false, at = _} => @{status = PositionReference(), value = 0}
+        | @{found = true, at = at} => let
+                val p = glyph_position_cache_get(c, at)
+                val next = sum + g0int2int_int_llint(p.yOffset)
+            in
+                case+ p.attachment of
+                | AttachmentNone() => glyph_position_checked(next)
+                | AttachmentMark() => glyph_position_checked(next)
+                | AttachmentCursive() => walk(left - 1, s, meta, c, p.parent, next)
+            end
+
+implement glyph_position_mark_cross(s, meta, c, node) = let
+    val live = meta.live
+in
+    walk(live, s, meta, c, node, 0LL)
+end

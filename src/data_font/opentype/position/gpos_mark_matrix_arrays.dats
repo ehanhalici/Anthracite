@@ -14,9 +14,11 @@ staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_work.sats"
+
 implement gpos_mark_matrix_validate(info) =
-  if not(ot_rows_fit(info.targetArray,2,info.targetCount,imul(info.classes,2)))
-    then MarkMatrixHeaderRejected(ot_error(OtBounds(),info.targetArray))
-  else if not(ot_anchor_cache_capacity(imul(info.targetCount,info.classes)))
-    then MarkMatrixHeaderRejected(ot_error(OtCapacity(),info.targetArray))
-  else MarkMatrixHeaderAccepted(info)
+    if not(ot_rows_fit(info.targetArray, 2, info.targetCount, imul(info.classes, 2))) then
+        MarkMatrixHeaderRejected(ot_error(OtBounds(), info.targetArray))
+    else if not(ot_anchor_cache_capacity(imul(info.targetCount, info.classes))) then
+        MarkMatrixHeaderRejected(ot_error(OtCapacity(), info.targetArray))
+    else
+        MarkMatrixHeaderAccepted(info)

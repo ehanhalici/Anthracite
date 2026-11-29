@@ -3,8 +3,11 @@
    data_ast/document/doc.sats staloaded by the includer. *)
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
+
 fun doc_load(d: &Doc >> Doc, path: string): bool = let
-  val (pf | ()) = ingress_open()
-  val r = answer_note(ingress_answer(pf | NeedNote(need_path(path))))
-  prval () = ingress_close(pf)
-in doc_load_read(d, path, r) end
+    val (pf | ()) = ingress_open()
+    val r = answer_note(ingress_answer(pf | NeedNote(need_path(path))))
+    prval () = ingress_close(pf)
+in
+    doc_load_read(d, path, r)
+end

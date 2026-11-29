@@ -1,19 +1,206 @@
+(* ---- What a link may name ---------------------------------------------------------
+
+   A vault with a note, a folder and a hidden folder, and a note beside the vault. *)
+fun selftest_bound_note(pf: !Ingress | root: string, name: string): bool = let
+    val path = selftest_fixture_path(root, name)
+    var body = buf_make(8)
+    val () = buffer_append_string(body, "x\n")
+    val length = buf_len(body)
+    val ok = ingress_write_file(pf | buf_cstr(path), body, length)
+    val () = buf_free(body)
+    val () = buf_free(path)
+in
+    ok
+end
+
+fun selftest_bound_dir(pf: !Ingress | root: string, name: string): bool = let
+    val path = selftest_fixture_path(root, name)
+    val ok = ingress_mkdir(pf | buffer_c_string(path))
+    val () = buf_free(path)
+in
+    ok
+end
+
+fun selftest_bound_remove(pf: !Ingress | root: string, name: string, folder: bool): bool = let
+    val path = selftest_fixture_path(root, name)
+    val ok =
+        if folder then
+            ingress_rmdir(pf | buffer_c_string(path))
+        else
+            ingress_unlink(pf | buf_cstr(path))
+    val () = buf_free(path)
+in
+    ok
+end
+
+(* link resolves to expected; an empty expected means the link may not be used. *)
+fun selftest_bound_link(pf: !Ingress | vault: !Buf, link: !Buf, expected: !Buf): bool = let
+    var full = buf_make(64)
+    val () = render_resolve(pf | vault, link, full)
+    val refused = ieq(buf_len(expected), 0)
+    val empty = ieq(buf_len(full), 0)
+    val same = ieq(c_strcmp(buffer_c_string(full), buffer_c_string(expected)), 0)
+    val ok = if refused then empty else same
+    val () = buf_free(full)
+in
+    ok
+end
+
+fun selftest_bound_text(s: string): Buf = let
+    var b = buf_make(64)
+    val () = buffer_append_string(b, s)
+in
+    b
+end
+
+fun selftest_bound_case(pf: !Ingress | vault: !Buf, link: Buf, expected: Buf): bool = let
+    val ok = selftest_bound_link(pf | vault, link, expected)
+    val () = buf_free(link)
+    val () = buf_free(expected)
+in
+    ok
+end
+
+(* A link out of the vault opens no tab and makes no note. *)
+fun selftest_bound_click(pf: !Ingress | vault: !Buf): bool = let
+    var document: Doc = doc_open()
+    val text = "[[../outside]]\n"
+    val () = doc_insert(document, c_str_ptr(text), c_strlen(text))
+    val () = doc_set_caret_move(document, 2)
+    val tabs = TCons(document, buf_make(0), buf_make(0), 0, TNil())
+    var target: int = 0
+    var kept: ClosedDocs = ClosedNone()
+    val opened = app_wiki_open(pf | tabs, 0, vault, target, kept)
+    val () = closed_docs_free(kept)
+    val count = tabs_len(opened)
+    val () = tabs_free(opened)
+in
+    ieq(target, ~1) andalso ieq(count, 1)
+end
+
+fun selftest_link_bounds(pf: !Ingress | root: string): bool = let
+    val made =
+        selftest_bound_dir(pf | root, "bounds-vault")
+            andalso selftest_bound_dir(pf | root, "bounds-vault/folder")
+            andalso selftest_bound_dir(pf | root, "bounds-vault/.hidden")
+            andalso selftest_bound_note(pf | root, "bounds-vault/note.md")
+            andalso selftest_bound_note(pf | root, "bounds-vault/.hidden/secret.md")
+            andalso selftest_bound_note(pf | root, "outside.md")
+    val vault = selftest_fixture_path(root, "bounds-vault")
+    (* inside: by name, through a folder and back, and by the full path *)
+    val plain = selftest_bound_case(
+        pf | vault,
+        selftest_bound_text("note"),
+        selftest_fixture_path(root, "bounds-vault/note.md")
+    )
+    val around = selftest_bound_case(
+        pf | vault,
+        selftest_bound_text("folder/../note"),
+        selftest_fixture_path(root, "bounds-vault/folder/../note.md")
+    )
+    val full = selftest_bound_case(
+        pf | vault,
+        selftest_fixture_path(root, "bounds-vault/note.md"),
+        selftest_fixture_path(root, "bounds-vault/note.md")
+    )
+    (* not usable: up out of the vault, and a hidden entry *)
+    val up =
+        selftest_bound_case(pf | vault, selftest_bound_text("../outside"), selftest_bound_text(""))
+    val deeper = selftest_bound_case(
+        pf | vault,
+        selftest_bound_text("folder/../../outside.md"),
+        selftest_bound_text("")
+    )
+    val secret = selftest_bound_case(
+        pf | vault,
+        selftest_bound_text(".hidden/secret"),
+        selftest_bound_text("")
+    )
+    (* a full path outside is a path from the vault's root: never the file out there *)
+    var outside = selftest_fixture_path(root, "outside.md")
+    var found = buf_make(64)
+    val () = render_resolve(pf | vault, outside, found)
+    val kept_in = ine(c_strcmp(buffer_c_string(found), buffer_c_string(outside)), 0)
+    val () = buf_free(found)
+    val () = buf_free(outside)
+    val clicked = selftest_bound_click(pf | vault)
+    val () = buf_free(vault)
+    val removed =
+        selftest_bound_remove(pf | root, "bounds-vault/note.md", false)
+            andalso selftest_bound_remove(pf | root, "bounds-vault/.hidden/secret.md", false)
+            andalso selftest_bound_remove(pf | root, "outside.md", false)
+            andalso selftest_bound_remove(pf | root, "bounds-vault/.hidden", true)
+            andalso selftest_bound_remove(pf | root, "bounds-vault/folder", true)
+            andalso selftest_bound_remove(pf | root, "bounds-vault", true)
+    val () = println!(
+        "event=link_bounds plain=",
+        plain,
+        " around=",
+        around,
+        " full=",
+        full,
+        " up=",
+        up,
+        " deeper=",
+        deeper,
+        " hidden=",
+        secret,
+        " outside=",
+        kept_in,
+        " click=",
+        clicked
+    )
+in
+    made
+        andalso plain
+        andalso around
+        andalso full
+        andalso up
+        andalso deeper
+        andalso secret
+        andalso kept_in
+        andalso clicked
+        andalso removed
+end
+
 fun selftest_embed_navigation(pf: !Ingress | root: string): int = let
-  var vault=buf_make(c_strlen(root)) val ()=buffer_append_string(vault,root)
-  val path=selftest_fixture_path(root,"embed-navigation.md")
-  var child=buf_make(64) val ()=buffer_append_string(child,"literal Word\n\n# Word\nbody ^abc\n")
-  val length=buf_len(child) val written=ingress_write_file(pf | buf_cstr(path),child,length) val ()=buf_free(child)
-  var source=buf_make(64) val ()=buffer_append_string(source,"![[embed-navigation#^abc]]\n")
-  var document: Doc = doc_open() val length=buf_len(source) val ()=doc_insert_buf(document,source,length)
-  val ()=doc_set_caret_move(document,0) val ()=buf_free(source)
-  val tabs=TCons(document,buf_make(0),buf_make(0),0,TNil()) var target: int= ~1
-  var kept: ClosedDocs=ClosedNone()
-  val opened=app_wiki_open(pf | tabs,0,vault,target,kept)
-  val opened_len=tabs_len(opened) val opened_caret=tabs_caret(opened,1)
-  val first=ieq(target,1) andalso ieq(opened_len,2) andalso ieq(opened_caret,c_strlen("literal Word\n\n# Word\n"))
-  val reused=app_wiki_open(pf | opened,0,vault,target,kept) val ()=closed_docs_free(kept)
-  val reused_len=tabs_len(reused)
-  val same=ieq(target,1) andalso ieq(reused_len,2)
-  val ()=tabs_free(reused) val removed=ingress_unlink(pf | buf_cstr(path))
-  val ()=buf_free(vault) val ()=buf_free(path)
-in if first andalso same andalso written andalso removed then 1 else 0 end
+    var vault = buf_make(c_strlen(root))
+    val () = buffer_append_string(vault, root)
+    val path = selftest_fixture_path(root, "embed-navigation.md")
+    var child = buf_make(64)
+    val () = buffer_append_string(child, "literal Word\n\n# Word\nbody ^abc\n")
+    val length = buf_len(child)
+    val written = ingress_write_file(pf | buf_cstr(path), child, length)
+    val () = buf_free(child)
+    var source = buf_make(64)
+    val () = buffer_append_string(source, "![[embed-navigation#^abc]]\n")
+    var document: Doc = doc_open()
+    val length = buf_len(source)
+    val () = doc_insert_buf(document, source, length)
+    val () = doc_set_caret_move(document, 0)
+    val () = buf_free(source)
+    val tabs = TCons(document, buf_make(0), buf_make(0), 0, TNil())
+    var target: int = ~1
+    var kept: ClosedDocs = ClosedNone()
+    val opened = app_wiki_open(pf | tabs, 0, vault, target, kept)
+    val opened_len = tabs_len(opened)
+    val opened_caret = tabs_caret(opened, 1)
+    val first =
+        ieq(target, 1)
+            andalso ieq(opened_len, 2)
+            andalso ieq(opened_caret, c_strlen("literal Word\n\n# Word\n"))
+    val reused = app_wiki_open(pf | opened, 0, vault, target, kept)
+    val () = closed_docs_free(kept)
+    val reused_len = tabs_len(reused)
+    val same = ieq(target, 1) andalso ieq(reused_len, 2)
+    val () = tabs_free(reused)
+    val removed = ingress_unlink(pf | buf_cstr(path))
+    val () = buf_free(vault)
+    val () = buf_free(path)
+    val bounded = selftest_link_bounds(pf | root)
+in
+    if first andalso same andalso written andalso removed andalso bounded then
+        1
+    else
+        0
+end

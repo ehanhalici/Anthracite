@@ -9,15 +9,37 @@ staload "mem.sats"
    taken into the result or rejected. The result holds the base's lines where nothing was
    taken; where both sides of a conflict are taken, ours come first. Pure: no input or
    output. *)
-datatype MergeSide = MergeBase | MergeOurs | MergeTheirs
-datatype ChunkKind = ChunkSame | ChunkOurs | ChunkTheirs | ChunkAgreed | ChunkConflict
-datatype MergeChoice = ChoicePending | ChoiceTaken | ChoiceRejected
+datatype MergeSide =
+      MergeBase
+    | MergeOurs
+    | MergeTheirs
+
+datatype ChunkKind =
+      ChunkSame
+    | ChunkOurs
+    | ChunkTheirs
+    | ChunkAgreed
+    | ChunkConflict
+
+datatype MergeChoice =
+      ChoicePending
+    | ChoiceTaken
+    | ChoiceRejected
 
 (* The line ranges [lo, hi) of a chunk in the three texts. *)
-typedef MergeChunk = @{kind=ChunkKind,blo=int,bhi=int,olo=int,ohi=int,tlo=int,thi=int}
+typedef MergeChunk = @{
+    kind = ChunkKind,
+    blo = int,
+    bhi = int,
+    olo = int,
+    ohi = int,
+    tlo = int,
+    thi = int
+}
 
 (* texts and their line starts, the chunk table and its length *)
-datavtype Merge = MergeOf of (Buf, Buf, Buf, Buf, Buf, Buf, Buf, int)
+datavtype Merge =
+    MergeOf of (Buf, Buf, Buf, Buf, Buf, Buf, Buf, int)
 
 (* Takes the three texts. *)
 fun merge_open(base: Buf, ours: Buf, theirs: Buf): Merge

@@ -11,4 +11,11 @@ staload "data_font/private/font_storage.sats"
 (* Edges of the nends contours / bounding box of the n decoded points. *)
 fun contours(f: !Font, nends: ContourCount, minx: int, maxy: int, sc: double): void
 fun cff_contours(f: !Font, nends: ContourCount, minx: int, maxy: int, sc: double): void
-fun bbox(f: !Font, n: PointCount, minx: &int >> _, miny: &int >> _, maxx: &int >> _, maxy: &int >> _): void
+fun bbox(
+    f: !Font,
+    n: PointCount,
+    minx: &int >> _,
+    miny: &int >> _,
+    maxx: &int >> _,
+    maxy: &int >> _
+): void

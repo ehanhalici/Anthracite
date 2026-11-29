@@ -1,196 +1,430 @@
 fun image_slice_size{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): @(int, int) = let
-  val pipe = find_last_pipe(d, isub(en, 1), st)
-  val parse_st = if ige(pipe, st) then iadd(pipe, 1) else st
+    val pipe = find_last_pipe(d, isub(en, 1), st)
+    val parse_st = if ige(pipe, st) then iadd(pipe, 1) else st
 in
-  parse_image_size_str(d, parse_st, en)
+    parse_image_size_str(d, parse_st, en)
 end
 
 fun trim_brackets{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): int =
-  if ige(isub(en, st), 2) andalso doc_byte_is(d, isub(en, 1), CHAR_RBRACKET) andalso doc_byte_is(d, isub(en, 2), CHAR_RBRACKET) then
-    isub(en, 2)
-  else if igt(en, st) andalso (doc_byte_is(d, isub(en, 1), CHAR_RBRACKET) orelse doc_byte_is(d, isub(en, 1), CHAR_RPAREN)) then
-    isub(en, 1)
-  else en
+    if ige(isub(en, st), 2)
+        andalso doc_byte_is(d, isub(en, 1), CHAR_RBRACKET)
+        andalso doc_byte_is(d, isub(en, 2), CHAR_RBRACKET)
+    then
+        isub(en, 2)
+    else if igt(en, st)
+        andalso (doc_byte_is(d, isub(en, 1), CHAR_RBRACKET)
+            orelse doc_byte_is(d, isub(en, 1), CHAR_RPAREN))
+    then
+        isub(en, 1)
+    else
+        en
 
-fun image_node_size_fallback{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k)): @(int, int) = let
-  val nst = doc_node_start_at(d, i)
-  val nen = trim_brackets(d, nst, doc_node_end_at(d, i))
-  val pipe = find_last_pipe(d, isub(nen, 1), nst)
+fun image_node_size_fallback{nD1,tD1:nat}{k:nat | k < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(k)
+): @(int, int) = let
+    val nst = doc_node_start_at(d, i)
+    val nen = trim_brackets(d, nst, doc_node_end_at(d, i))
+    val pipe = find_last_pipe(d, isub(nen, 1), nst)
 in
-  if ige(pipe, nst) then image_slice_size(d, iadd(pipe, 1), nen) else @(0, 0)
+    if ige(pipe, nst) then
+        image_slice_size(d, iadd(pipe, 1), nen)
+    else
+        @(0, 0)
 end
 
-fun image_requested_size{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k)): @(int, int) = let
-  val nn = doc_node_count(d)
-  val ka = doc_find_child(d, i, KWikiAlias)
+fun image_requested_size{nD1,tD1:nat}{k:nat | k < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(k)
+): @(int, int) = let
+    val nn = doc_node_count(d)
+    val ka = doc_find_child(d, i, KWikiAlias)
 in
-  case+ node_ix(nn, ka) of
-  | @{found=true, at=xa} => image_slice_size(d, doc_node_start_at(d, xa), doc_node_end_at(d, xa))
-  | @{found=false, at=_} => let
-      val kt = doc_find_child(d, i, KText)
-    in
-      case+ node_ix(nn, kt) of
-      | @{found=true, at=xt} => image_slice_size(d, doc_node_start_at(d, xt), doc_node_end_at(d, xt))
-      | @{found=false, at=_} => image_node_size_fallback(d, i)
-    end
+    case+ node_ix(nn, ka) of
+    | @{found = true, at = xa} =>
+        image_slice_size(d, doc_node_start_at(d, xa), doc_node_end_at(d, xa))
+    | @{found = false, at = _} => let
+            val kt = doc_find_child(d, i, KText)
+        in
+            case+ node_ix(nn, kt) of
+            | @{found = true, at = xt} =>
+                image_slice_size(d, doc_node_start_at(d, xt), doc_node_end_at(d, xt))
+            | @{found = false, at = _} => image_node_size_fallback(d, i)
+        end
 end
 
 fun calc_image_dw(iw: int, req_w: int, max_w: int): int = let
-  val base_w = (if igt(req_w, 0) then req_w else (if ile(iw, 0) then 32 else iw))
+    val base_w = (
+        if igt(req_w, 0) then
+            req_w
+        else
+            (if ile(iw, 0) then 32 else iw)
+    )
 in
-  imin(max_w, imax(base_w, 16))
+    imin(max_w, imax(base_w, 16))
 end
 
 fun calc_image_dh(ih: int, iw: int, req_h: int, dw: int): int =
-  if igt(req_h, 0) then req_h
-  else if ile(iw, 0) then 32
-  else imax(9, idiv(imul(ih, dw), iw))
+    if igt(req_h, 0) then
+        req_h
+    else if ile(iw, 0) then
+        32
+    else
+        imax(9, idiv(imul(ih, dw), iw))
 
-fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k), colw: int, iw: int, ih: int): void = let
-  val @(req_w, req_h) = image_requested_size(d, i)
-  val dw = calc_image_dw(iw, req_w, colw)
-  val dh = calc_image_dh(ih, iw, req_h, dw)
-  val old_h = doc_node_height_at(d, i)
-  val () = if ine(old_h, dh) then doc_bump_ver(d) else ()
+fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(k),
+    colw: int,
+    iw: int,
+    ih: int
+): void = let
+    val @(req_w, req_h) = image_requested_size(d, i)
+    val dw = calc_image_dw(iw, req_w, colw)
+    val dh = calc_image_dh(ih, iw, req_h, dw)
+    val old_h = doc_node_height_at(d, i)
+    val () = if ine(old_h, dh) then doc_bump_ver(d) else ()
 in
-  doc_set_at(d, i, NF_HEIGHT, dh);
-  doc_set_at(d, i, NF_AUX, dh)
+    doc_set_at(d, i, NF_HEIGHT, dh);
+    doc_set_at(d, i, NF_AUX, dh)
 end
 
-fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k), c: &Cache >> _, r: !Rend, shown: !Buf, colw: int): void = let
-  var iw: int = 0
-  var ih: int = 0
-  val () = (* only the size is read here: a failed load is logged by load_tex and the draw site shows the placeholder *) seen_uint(ensure_tex(c, shown, r, iw, ih))
+fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(k),
+    c: &Cache >> _,
+    r: !Rend,
+    shown: !Buf,
+    colw: int
+): void = let
+    var iw: int = 0
+    var ih: int = 0
+    val () = (* only the size is read here: a failed load is logged by load_tex and the draw site shows the placeholder *)
+        seen_uint(ensure_tex(c, shown, r, iw, ih))
 in
-  (* an image not read yet (a negative size) keeps the height it had *)
-  if ilt(iw, 0) then () else bind_image_size(d, i, colw, iw, ih)
+    (* an image not read yet (a negative size) keeps the height it had *)
+    if ilt(iw, 0) then () else bind_image_size(d, i, colw, iw, ih)
 end
 
-datatype EmbedScope = EmbedWhole | EmbedAnchored
+datatype EmbedScope =
+      EmbedWhole
+    | EmbedAnchored
 
 fun embed_scope{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): EmbedScope =
-  if ige(doc_find_child(d,i,KWikiBlock),0) orelse ige(doc_find_child(d,i,KWikiHeading),0) then EmbedAnchored else EmbedWhole
+    if ige(doc_find_child(d, i, KWikiBlock), 0) orelse ige(doc_find_child(d, i, KWikiHeading), 0)
+    then
+        EmbedAnchored
+    else
+        EmbedWhole
 
 fun embed_child_width(parent_colw: int): int = imax(1, isub(parent_colw, UI_GUTTER_WIDTH))
 
-fun embed_text_width(f: !Font,r: !Rend,parent: int): int =
-  if font_text_active(f) then imax(1,isub(parent,iadd(editor_colx(f,r,0,parent),16)))
-  else embed_child_width(parent)
+fun embed_text_width(f: !Font, r: !Rend, parent: int): int =
+    if font_text_active(f) then
+        imax(1, isub(parent, iadd(editor_colx(f, r, 0, parent), 16)))
+    else
+        embed_child_width(parent)
 
 fun embed_box_width(ox: int, pw: int, box_x: int): int =
-  imax(1, imin(column_w(pw), isub(iadd(ox, pw), box_x)))
+    imax(1, imin(column_w(pw), isub(iadd(ox, pw), box_x)))
 
-fun embedded_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1),scope: EmbedScope,anchor: !Buf): AnchorTarget = case+ scope of
-  | EmbedWhole() => @{found=true,start=0,finish=doc_text_len(d),marker=0}
-  | EmbedAnchored() => doc_resolve_anchor(d,anchor)
-fun embedded_target_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1),target: AnchorTarget,lh: int): int =
-  if not(target.found) then lh else let
-    val first=doc_line_of(d,target.start)
-    val last=doc_line_of(d,imax(target.start,isub(target.finish,1)))
-  in imax(lh,isub(iadd(doc_line_y(d,last),doc_line_step(d,last)),doc_line_y(d,first))) end
-fun embedded_content_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scope: EmbedScope, anchor: !Buf, lh: int, full_height: int): int = let
-  val target=embedded_target(d,scope,anchor)
-in embedded_target_height(d,target,lh) end
-fun prepare_embedded_view{nD1,tD1:nat}(f: !Font,doc: !DocOf(nD1, tD1),cache: &Cache >> _,r: !Rend,vault: !Buf,
-  path: !Buf,lh: int,width: int,scope: EmbedScope,anchor: !Buf): int = let
-  val target=embedded_target(doc,scope,anchor)
-  val ()=doc_set_view_range(doc,target.start,target.finish)
-  val restored: bool=if font_text_active(f) then cache_view_restore(f,doc,cache,path,width) else false
-  val allowed: bool=if restored then true else work_allow(cache)
-in if allowed then let
-    val previous=work_scope(cache)
-    var scope: EmbedWorkScope=previous
-    val ()=scope.document := doc_identity(doc)
-    val ()=scope.anchorLine := doc_line_of(doc,target.start)
-    val ()=scope.scroll := previous.childDelta
-    val ()=scope.band := EmbedWorkVisible()
-    val ()=work_set_scope(cache,scope)
-    val height=prepare_document_layout(f,doc,cache,r,vault,lh,width,ViewRead)
-    val ()=work_set_scope(cache,previous)
-  in height end else ~1 end
+fun embedded_target{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    scope: EmbedScope,
+    anchor: !Buf
+): AnchorTarget =
+    case+ scope of
+    | EmbedWhole() => @{found = true, start = 0, finish = doc_text_len(d), marker = 0}
+    | EmbedAnchored() => doc_resolve_anchor(d, anchor)
 
-fun measure_loaded_embed(f: !Font,c: &Cache >> _,r: !Rend,vault: !Buf,shown: !Buf,
-  anchor: !Buf,scope: EmbedScope,level: int,lh: int,colw: int,stamp: EmbedSourceStamp): int = let
-  val (child,loaded)=obtain_embed_doc(c,shown,buf_cstr(shown),stamp,level)
-in if loaded then let
-    val height=prepare_embedded_view(f,child,c,r,vault,shown,lh,embed_text_width(f,r,colw),scope,anchor)
-    val content=if ilt(height,0) then ~1 else iadd(imax(lh,embedded_content_height(child,scope,anchor,lh,height)),EMBED_FRAME_PADDING_PIXELS)
-    val ()=save_embed_cache(c,shown,stamp,child,colw,lh)
-  in content end else let
-    val pending=memo_note_pending(c,shown)
-    val ()=doc_free(child)
-  (* a note not answered yet keeps the height it had (not measured: ~1); one that cannot be read is a box *)
-  in if pending then ~1 else iadd(lh,EMBED_FRAME_PADDING_PIXELS) end end
+fun embedded_target_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), target: AnchorTarget, lh: int): int =
+    if not(target.found) then
+        lh
+    else let
+        val first = doc_line_of(d, target.start)
+        val last = doc_line_of(d, imax(target.start, isub(target.finish, 1)))
+    in
+        imax(lh, isub(iadd(doc_line_y(d, last), doc_line_step(d, last)), doc_line_y(d, first)))
+    end
 
-fun measure_embedded_height(f: !Font,c: &Cache >> _,r: !Rend,vault: !Buf,shown: !Buf,
-  anchor: !Buf,scope: EmbedScope,level: int,lh: int,colw: int): int =
-  if igt(level,MAX_EMBED_DEPTH) then iadd(lh,8) else let
-    val @(known,mtime)=memo_stamp_state(c,shown)
-  (* an unanswered source keeps the height it had (not measured: ~1) *)
-  in if not(known) then ~1
-    else if not(mtime.exists) then iadd(lh,EMBED_FRAME_PADDING_PIXELS)
-    else if not(work_has_document(c,shown,mtime)) andalso not(work_allow(c)) then ~1
-    else measure_loaded_embed(f,c,r,vault,shown,anchor,scope,level,lh,colw,mtime) end
-
-fun embedded_height{nD1,tD1:nat}(f: !Font,d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, colw: int): int = let
-  var anchor = buf_make(EMBEDDED_HEIGHT_ANCHOR_INITIAL_BYTES)
-  val () = take_anchor(d, i, anchor)
-  val scope = embed_scope(d, i)
-  val level = iadd(doc_embed_level(d), 1)
-  val height = measure_embedded_height(f,c,r,vault,shown,anchor,scope,level,lh,colw)
-  val () = buf_free(anchor)
+fun embedded_content_height{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    scope: EmbedScope,
+    anchor: !Buf,
+    lh: int,
+    full_height: int
+): int = let
+    val target = embedded_target(d, scope, anchor)
 in
-  height
+    embedded_target_height(d, target, lh)
 end
 
-fun resolve_embed_height{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), i: int, c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, width: int): int = let
-in embedded_height(f,d,i,c,r,vault,shown,lh,width) end
-
-fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(f: !Font, d: !DocOf(nD1, tD1), i: int(k), c: &Cache >> _, r: !Rend, vault: !Buf, shown: !Buf, lh: int, colw: int): void = let
-  val width = isub(colw, imul(doc_node_depth_at(d, i), 20))
-  val dh = resolve_embed_height(f, d, i, c, r, vault, shown, lh, width)
-  val old_h = doc_node_height_at(d, i)
-  val () = if ige(dh,0) andalso ine(old_h, dh) then doc_bump_ver(d) else ()
+fun prepare_embedded_view{nD1,tD1:nat}(
+    f: !Font,
+    doc: !DocOf(nD1, tD1),
+    cache: &Cache >> _,
+    r: !Rend,
+    vault: !Buf,
+    path: !Buf,
+    lh: int,
+    width: int,
+    scope: EmbedScope,
+    anchor: !Buf
+): int = let
+    val target = embedded_target(doc, scope, anchor)
+    val () = doc_set_view_range(doc, target.start, target.finish)
+    val restored: bool =
+        if font_text_active(f) then
+            cache_view_restore(f, doc, cache, path, width)
+        else
+            false
+    val allowed: bool = if restored then true else work_allow(cache)
 in
-  if ige(dh,0) then (doc_set_at(d,i,NF_HEIGHT,dh); doc_set_at(d,i,NF_AUX,dh)) else ()
+    if allowed then let
+        val previous = work_scope(cache)
+        var scope: EmbedWorkScope = previous
+        val () = scope.document := doc_identity(doc)
+        val () = scope.anchorLine := doc_line_of(doc, target.start)
+        val () = scope.scroll := previous.childDelta
+        val () = scope.band := EmbedWorkVisible()
+        val () = work_set_scope(cache, scope)
+        val height = prepare_document_layout(f, doc, cache, r, vault, lh, width, ViewRead)
+        val () = work_set_scope(cache, previous)
+    in
+        height
+    end else
+        ~1
+end
+
+fun measure_loaded_embed(
+    f: !Font,
+    c: &Cache >> _,
+    r: !Rend,
+    vault: !Buf,
+    shown: !Buf,
+    anchor: !Buf,
+    scope: EmbedScope,
+    level: int,
+    lh: int,
+    colw: int,
+    stamp: EmbedSourceStamp
+): int = let
+    val (child, loaded) = obtain_embed_doc(c, shown, buf_cstr(shown), stamp, level)
+in
+    if loaded then let
+        val height = prepare_embedded_view(
+            f,
+            child,
+            c,
+            r,
+            vault,
+            shown,
+            lh,
+            embed_text_width(f, r, colw),
+            scope,
+            anchor
+        )
+        val content =
+            if ilt(height, 0) then
+                ~1
+            else
+                iadd(
+                    imax(lh, embedded_content_height(child, scope, anchor, lh, height)),
+                    EMBED_FRAME_PADDING_PIXELS
+                )
+        val () = save_embed_cache(c, shown, stamp, child, colw, lh)
+    in
+        content
+    end else let
+        val pending = memo_note_pending(c, shown)
+        val () = doc_free(child)
+        (* a note not answered yet keeps the height it had (not measured: ~1); one that cannot be read is a box *)
+    in
+        if pending then
+            ~1
+        else
+            iadd(lh, EMBED_FRAME_PADDING_PIXELS)
+    end
+end
+
+fun measure_embedded_height(
+    f: !Font,
+    c: &Cache >> _,
+    r: !Rend,
+    vault: !Buf,
+    shown: !Buf,
+    anchor: !Buf,
+    scope: EmbedScope,
+    level: int,
+    lh: int,
+    colw: int
+): int =
+    if igt(level, MAX_EMBED_DEPTH) then
+        iadd(lh, 8)
+    else let
+        val @(known, mtime) = memo_stamp_state(c, shown)
+        (* an unanswered source keeps the height it had (not measured: ~1) *)
+    in
+        if not(known) then
+            ~1
+        else if not(mtime.exists) then
+            iadd(lh, EMBED_FRAME_PADDING_PIXELS)
+        else if not(work_has_document(c, shown, mtime)) andalso not(work_allow(c)) then
+            ~1
+        else
+            measure_loaded_embed(f, c, r, vault, shown, anchor, scope, level, lh, colw, mtime)
+    end
+
+fun embedded_height{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    i: int,
+    c: &Cache >> _,
+    r: !Rend,
+    vault: !Buf,
+    shown: !Buf,
+    lh: int,
+    colw: int
+): int = let
+    var anchor = buf_make(EMBEDDED_HEIGHT_ANCHOR_INITIAL_BYTES)
+    val () = take_anchor(d, i, anchor)
+    val scope = embed_scope(d, i)
+    val level = iadd(doc_embed_level(d), 1)
+    val height = measure_embedded_height(f, c, r, vault, shown, anchor, scope, level, lh, colw)
+    val () = buf_free(anchor)
+in
+    height
+end
+
+fun resolve_embed_height{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    i: int,
+    c: &Cache >> _,
+    r: !Rend,
+    vault: !Buf,
+    shown: !Buf,
+    lh: int,
+    width: int
+): int = let
+
+in
+    embedded_height(f, d, i, c, r, vault, shown, lh, width)
+end
+
+fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    i: int(k),
+    c: &Cache >> _,
+    r: !Rend,
+    vault: !Buf,
+    shown: !Buf,
+    lh: int,
+    colw: int
+): void = let
+    val width = isub(colw, imul(doc_node_depth_at(d, i), 20))
+    val dh = resolve_embed_height(f, d, i, c, r, vault, shown, lh, width)
+    val old_h = doc_node_height_at(d, i)
+    val () =
+        if ige(dh, 0) andalso ine(old_h, dh) then
+            doc_bump_ver(d)
+        else
+            ()
+in
+    if ige(dh, 0) then (
+        doc_set_at(d, i, NF_HEIGHT, dh);
+        doc_set_at(d, i, NF_AUX, dh)
+    ) else
+        ()
 end
 
 fun adopt_media_path(hit: bool, found: Buf, shown: &Buf >> _): void =
-  if hit then let val () = buffer_clear(shown) val () = buf_append_at(shown, found, 0, buf_len(found)) in buf_free(found) end
-  else buf_free(found)
+    if hit then let
+        val () = buffer_clear(shown)
+        val () = buf_append_at(shown, found, 0, buf_len(found))
+    in
+        buf_free(found)
+    end else
+        buf_free(found)
 
 (* The folders of memo_media_sub in order, from index, the first that holds the file wins
    (shown becomes it); false while one asked of them is unanswered. *)
-fun try_media_folders{n:nat} .<n>. (left: int(n), c: &Cache >> _, vault: !Buf, rel: !Buf, shown: &Buf >> Buf, index: int): bool =
-  if left = 0 then true else let
-    var found = buf_make(0)
-    val hit = memo_media(c, vault, index, rel, found)
-  in case+ hit of
-    | MemoUnknown() => let val () = buf_free(found) in false end
-    | MemoYes() => let
-        val () = buffer_clear(shown)
-        val length = buf_len(found)
-        val () = buf_append_at(shown, found, 0, length)
-        val () = buf_free(found)
-      in true end
-    | MemoNo() => let val () = buf_free(found) in try_media_folders(left - 1, c, vault, rel, shown, iadd(index, 1)) end
-  end
+fun try_media_folders{n:nat} .<n>. (
+    left: int(n),
+    c: &Cache >> _,
+    vault: !Buf,
+    rel: !Buf,
+    shown: &Buf >> Buf,
+    index: int
+): bool =
+    if left = 0 then
+        true
+    else let
+        var found = buf_make(0)
+        val hit = memo_media(c, vault, index, rel, found)
+    in
+        case+ hit of
+        | MemoUnknown() => let
+                val () = buf_free(found)
+            in
+                false
+            end
+        | MemoYes() => let
+                val () = buffer_clear(shown)
+                val length = buf_len(found)
+                val () = buf_append_at(shown, found, 0, length)
+                val () = buf_free(found)
+            in
+                true
+            end
+        | MemoNo() => let
+                val () = buf_free(found)
+            in
+                try_media_folders(left - 1, c, vault, rel, shown, iadd(index, 1))
+            end
+    end
 
 (* The file a media link names, by the answers the shell gave (resolution, whether the
    file is there, the media folders); false while one of them is still a request, and
    then shown is not the file. *)
-fun resolve_media_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, vault: !Buf, c: &Cache >> _, rel: &Buf >> Buf, full: &Buf >> Buf, shown: &Buf >> Buf): bool = let
-  val () = take_path(d, i, rel)
+fun resolve_media_path{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    i: int,
+    vault: !Buf,
+    c: &Cache >> _,
+    rel: &Buf >> Buf,
+    full: &Buf >> Buf,
+    shown: &Buf >> Buf
+): bool = let
+    val () = take_path(d, i, rel)
 in
-  if not(memo_resolve(c, vault, rel, full)) then false else let
-    val () = with_md(full, shown)
-  in case+ memo_stat(c, shown) of
-    | MemoUnknown() => false
-    | MemoYes() => true
-    | MemoNo() => if igt(buf_len(rel), 0) then (case+ memo_stat(c, rel) of
+    if not(memo_resolve(c, vault, rel, full)) then
+        false
+    else if ieq(buf_len(full), 0) then let
+        val () = rejected_link_path(vault, shown)
+    in
+        true
+    end else let
+        val () = with_md(full, shown)
+    in
+        case+ memo_stat(c, shown) of
         | MemoUnknown() => false
-        | MemoYes() => let val () = take_path(d, i, shown) in true end
-        | MemoNo() => try_media_folders(3, c, vault, rel, shown, 0))
-      else true
-  end
+        | MemoYes() => true
+        | MemoNo() =>
+            if igt(buf_len(rel), 0) then (
+                (* a file that is not a note: the resolved path as it is, without ".md" *)
+                case+ memo_stat(c, full) of
+                | MemoUnknown() => false
+                | MemoYes() => let
+                        val () = buffer_clear(shown)
+                        val length = buf_len(full)
+                        val () = buffer_append_range(shown, full, 0, length)
+                    in
+                        true
+                    end
+                | MemoNo() => try_media_folders(3, c, vault, rel, shown, 0)
+            ) else
+                true
+    end
 end

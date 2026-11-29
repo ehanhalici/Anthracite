@@ -12,44 +12,136 @@ staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/context/ot_context_work.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
 #include "foundation/nat_ix.hats"
-fun merged(p: OtContextPattern,old: OtContextLimits): OtContextLimits =
-  @{back=imax(p.backCount,old.back),input=imax(p.inputCount,old.input),look=imax(p.lookCount,old.look)}
+
+fun merged(p: OtContextPattern, old: OtContextLimits): OtContextLimits =
+    @{
+        back = imax(p.backCount, old.back),
+        input = imax(p.inputCount, old.input),
+        look = imax(p.lookCount, old.look)
+    }
+
 (* ContextAccepted validated every set and rule child; a child that is absent or invalid
    contributes no pattern, so it adds nothing to the limits. *)
-fun child_limits{n,im:nat}(b: !BufN(n),info: &OtContextInfoOf(im),child: OtChildOf(n),limits: OtContextLimits): OtContextLimits = case+ child.kind of
-  | ChildPresent() => merged(ot_context_rule_info(b,child.span,info.mode),limits)
-  | ChildMissing() => limits
-  | ChildInvalid() => limits
-fun rules{m,n,o,l,im:nat | o + l <= n} .<m>. (left: int(m),b: !BufN(n),info: &OtContextInfoOf(im),s: OtSpanAt(o,l),i: int,limits: OtContextLimits): OtContextLimits =
-  if left = 0 then limits else rules(left-1,b,info,s,iadd(i,1),child_limits(b,info,ot_context_rule(b,s,i),limits))
+fun child_limits{n,im:nat}(
+    b: !BufN(n),
+    info: &OtContextInfoOf(im),
+    child: OtChildOf(n),
+    limits: OtContextLimits
+): OtContextLimits =
+    case+ child.kind of
+    | ChildPresent() => merged(ot_context_rule_info(b, child.span, info.mode), limits)
+    | ChildMissing() => limits
+    | ChildInvalid() => limits
+
+fun rules{m,n,o,l,im:nat | o + l <= n} .<m>. (
+    left: int(m),
+    b: !BufN(n),
+    info: &OtContextInfoOf(im),
+    s: OtSpanAt(o, l),
+    i: int,
+    limits: OtContextLimits
+): OtContextLimits =
+    if left = 0 then
+        limits
+    else
+        rules(
+            left - 1,
+            b,
+            info,
+            s,
+            iadd(i, 1),
+            child_limits(b, info, ot_context_rule(b, s, i), limits)
+        )
+
 fun negative(limits: OtContextLimits): OtContextLimits = let
-  val ()=println!("event=context_limits status=rejected reason=negative_count") in limits end
+    val () = println!("event=context_limits status=rejected reason=negative_count")
+in
+    limits
+end
+
 (* ContextAccepted validated the rule count; a negative one adds nothing. *)
-fun set_rules{n,o,l,im:nat | o + l <= n}(b: !BufN(n),info: &OtContextInfoOf(im),s: OtSpanAt(o,l),limits: OtContextLimits): OtContextLimits =
-  let val w=ot_u16_row(b,s,0) in
-    if w.ok then rules(w.value,b,info,s,0,limits) else negative(limits) end
-fun sets{m,n,o,l,im:nat | o + l <= n; im <= n} .<m>. (left: int(m),b: !BufN(n),sp: OtSpanAt(o,l),info: &OtContextInfoOf(im),i: int,limits: OtContextLimits): OtContextLimits =
-  if left = 0 then limits else let val child=ot_context_set(b,sp,info,i) in case+ child.kind of
-    | ChildMissing() => sets(left-1,b,sp,info,iadd(i,1),limits)
-    | ChildInvalid() => sets(left-1,b,sp,info,iadd(i,1),limits)
-    | ChildPresent() => sets(left-1,b,sp,info,iadd(i,1),set_rules(b,info,child.span,limits)) end
-fun all_sets{n,o,l,im:nat | o + l <= n; im <= n}(b: !BufN(n),sp: OtSpanAt(o,l),info: &OtContextInfoOf(im),empty: OtContextLimits): OtContextLimits = case+ nat_ix(info.setCount) of
-  | ~Some_vt(m) => sets(m,b,sp,info,0,empty)
-  | ~None_vt() => negative(empty)
+fun set_rules{n,o,l,im:nat | o + l <= n}(
+    b: !BufN(n),
+    info: &OtContextInfoOf(im),
+    s: OtSpanAt(o, l),
+    limits: OtContextLimits
+): OtContextLimits = let
+    val w = ot_u16_row(b, s, 0)
+in
+    if w.ok then
+        rules(w.value, b, info, s, 0, limits)
+    else
+        negative(limits)
+end
+
+fun sets{m,n,o,l,im:nat | o + l <= n; im <= n} .<m>. (
+    left: int(m),
+    b: !BufN(n),
+    sp: OtSpanAt(o, l),
+    info: &OtContextInfoOf(im),
+    i: int,
+    limits: OtContextLimits
+): OtContextLimits =
+    if left = 0 then
+        limits
+    else let
+        val child = ot_context_set(b, sp, info, i)
+    in
+        case+ child.kind of
+        | ChildMissing() => sets(left - 1, b, sp, info, iadd(i, 1), limits)
+        | ChildInvalid() => sets(left - 1, b, sp, info, iadd(i, 1), limits)
+        | ChildPresent() =>
+            sets(left - 1, b, sp, info, iadd(i, 1), set_rules(b, info, child.span, limits))
+    end
+
+fun all_sets{n,o,l,im:nat | o + l <= n; im <= n}(
+    b: !BufN(n),
+    sp: OtSpanAt(o, l),
+    info: &OtContextInfoOf(im),
+    empty: OtContextLimits
+): OtContextLimits =
+    case+ nat_ix(info.setCount) of
+    | ~Some_vt(m) => sets(m, b, sp, info, 0, empty)
+    | ~None_vt() => negative(empty)
+
 fun unbound(limits: OtContextLimits): OtContextLimits = let
-  val ()=println!("event=context_limits status=rejected reason=program_outside_image") in limits end
+    val () = println!("event=context_limits status=rejected reason=program_outside_image")
+in
+    limits
+end
+
 (* The program's stored span is bound to the image once per query. *)
-fun bound{n,o,l,im:nat | o + l <= n; im <= n}(b: !BufN(n),sp: OtSpanAt(o,l),info: &OtContextInfoOf(im),empty: OtContextLimits): OtContextLimits =
-  case+ info.encoding of
-  | ContextCoverages() => merged(info.pattern,empty)
-  | ContextGlyphs() => all_sets(b,sp,info,empty)
-  | ContextClasses() => all_sets(b,sp,info,empty)
-fun limited{n,im:nat}(b: !BufN(n),info: &OtContextInfoOf(im)): OtContextLimits = let
-  val empty: OtContextLimits= @{back=0,input=0,look=0}
-in if info.image <= bufn_capacity(b) then bound(b,info.span,info,empty) else unbound(empty) end
-implement ot_context_limits_n(b,p) = let val+ OtContextProgram{m0}{n0}(info0,domain,c)=p var info: OtContextInfoOf(m0)=info0 in limited(b,info) end
-implement ot_context_limits(b,p) = let
-  val () = buf_index_borrow(b)
-  val r = ot_context_limits_n(b,p)
-  val () = buf_unindex_borrow(b)
-in r end
+fun bound{n,o,l,im:nat | o + l <= n; im <= n}(
+    b: !BufN(n),
+    sp: OtSpanAt(o, l),
+    info: &OtContextInfoOf(im),
+    empty: OtContextLimits
+): OtContextLimits =
+    case+ info.encoding of
+    | ContextCoverages() => merged(info.pattern, empty)
+    | ContextGlyphs() => all_sets(b, sp, info, empty)
+    | ContextClasses() => all_sets(b, sp, info, empty)
+
+fun limited{n,im:nat}(b: !BufN(n), info: &OtContextInfoOf(im)): OtContextLimits = let
+    val empty: OtContextLimits = @{back = 0, input = 0, look = 0}
+in
+    if info.image <= bufn_capacity(b) then
+        bound(b, info.span, info, empty)
+    else
+        unbound(empty)
+end
+
+implement ot_context_limits_n(b, p) = let
+    val+ OtContextProgram{m0}{n0}(info0, domain, c) = p
+    var info: OtContextInfoOf(m0) = info0
+in
+    limited(b, info)
+end
+
+implement ot_context_limits(b, p) = let
+    val () = buf_index_borrow(b)
+    val r = ot_context_limits_n(b, p)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end

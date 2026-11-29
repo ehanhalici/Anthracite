@@ -1,4 +1,5 @@
 staload "data_text/line_break/line_types.sats"
+
 fun line_is_hard(k: LineClass): bool
 fun line_is_combining(k: LineClass): bool
 fun line_accepts_marks(k: LineClass): bool

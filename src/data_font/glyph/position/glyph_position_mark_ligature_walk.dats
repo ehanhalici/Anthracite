@@ -18,33 +18,123 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
-fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposMarkLigature,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),meta: &GlyphRunMeta,
-  scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,c: !GlyphPositionCache(n),
-  node: GlyphNode(n),base: GlyphLinkId,core: &GlyphCore): GlyphMarkStep =
-  if glyph_position_eligible(b,metadata,f,set,selection,core)
-  then glyph_position_mark_ligature_step(b,t,s,meta,scale,c,node,base) else @{status=PositionReady(),matched=false}
-fun next_base{nb:nat}{gm:nat | gm <= nb}(b: !BufN(nb),t: !GposMarkLigature,metadata: !GlyphMetadataOf(gm),selection: GlyphSelection,node: GlyphLinkId,base: GlyphLinkId,core: &GlyphCore): GlyphLinkId =
-  if glyph_position_is_mark(metadata,core) then base
-  else if not(glyph_pass_selected(selection,core.mask)) then base
-  else if not(core.multiplied) orelse ieq(core.component,0) orelse igt(gpos_mark_ligature_components_n(b,t,core.glyph),0) then node
-  else base
-fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (left: int(k),b: !BufN(nb),t: !GposMarkLigature,metadata: !GlyphMetadataOf(gm),s: !GlyphStorage(n),
-  meta: &GlyphRunMeta,scale: GlyphScale,f: OtLookupFlags,set: int,selection: GlyphSelection,c: !GlyphPositionCache(n),
-  node: GlyphLink(n),base: GlyphLinkId,matches: &int >> _): GlyphPositionStatus =
-  if node < 0 then PositionReady()
-  else if left = 0 then PositionReference()
-  else case+ glyph_run_live(s,meta,node) of
-  | @{found=false,at=_} => PositionReference()
-  | @{found=true,at=at} => let
-    var core: GlyphCore=glyph_storage_core(s,at)
-    val links=glyph_storage_links(s,at)
-    val step=candidate(b,t,metadata,s,meta,scale,f,set,selection,c,at,base,core)
-    val ()=if step.matched then matches := iadd(matches,1) else ()
-    val next=next_base(b,t,metadata,selection,node,base,core)
-  in if not(glyph_position_ready(step.status)) then step.status
-    else walk(left-1,b,t,metadata,s,meta,scale,f,set,selection,c,links.next,next,matches) end
-implement glyph_position_mark_ligature_walk(b,t,m,s,meta,scale,f,set,selection,c,matches) = let val live=meta.live in
-  case+ glyph_storage_link(s,meta.head) of
-  | @{at=false,done=true,node=_} => walk(live,b,t,m,s,meta,scale,f,set,selection,c,~1,~1,matches)
-  | @{at=true,done=_,node=first} => walk(live,b,t,m,s,meta,scale,f,set,selection,c,first,~1,matches)
-  | @{at=false,done=false,node=_} => PositionReference() end
+
+fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    t: !GposMarkLigature,
+    metadata: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    meta: &GlyphRunMeta,
+    scale: GlyphScale,
+    f: OtLookupFlags,
+    set: int,
+    selection: GlyphSelection,
+    c: !GlyphPositionCache(n),
+    node: GlyphNode(n),
+    base: GlyphLinkId,
+    core: &GlyphCore
+): GlyphMarkStep =
+    if glyph_position_eligible(b, metadata, f, set, selection, core) then
+        glyph_position_mark_ligature_step(b, t, s, meta, scale, c, node, base)
+    else
+        @{status = PositionReady(), matched = false}
+
+fun next_base{nb:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    t: !GposMarkLigature,
+    metadata: !GlyphMetadataOf(gm),
+    selection: GlyphSelection,
+    node: GlyphLinkId,
+    base: GlyphLinkId,
+    core: &GlyphCore
+): GlyphLinkId =
+    if glyph_position_is_mark(metadata, core) then
+        base
+    else if not(glyph_pass_selected(selection, core.mask)) then
+        base
+    else if not(core.multiplied)
+        orelse ieq(core.component, 0)
+        orelse igt(gpos_mark_ligature_components_n(b, t, core.glyph), 0)
+    then
+        node
+    else
+        base
+
+fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
+    left: int(k),
+    b: !BufN(nb),
+    t: !GposMarkLigature,
+    metadata: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    meta: &GlyphRunMeta,
+    scale: GlyphScale,
+    f: OtLookupFlags,
+    set: int,
+    selection: GlyphSelection,
+    c: !GlyphPositionCache(n),
+    node: GlyphLink(n),
+    base: GlyphLinkId,
+    matches: &int >> _
+): GlyphPositionStatus =
+    if node < 0 then
+        PositionReady()
+    else if left = 0 then
+        PositionReference()
+    else
+        case+ glyph_run_live(s, meta, node) of
+        | @{found = false, at = _} => PositionReference()
+        | @{found = true, at = at} => let
+                var core: GlyphCore = glyph_storage_core(s, at)
+                val links = glyph_storage_links(s, at)
+                val step =
+                    candidate(b, t, metadata, s, meta, scale, f, set, selection, c, at, base, core)
+                val () =
+                    if step.matched then
+                        matches := iadd(matches, 1)
+                    else
+                        ()
+                val next = next_base(b, t, metadata, selection, node, base, core)
+            in
+                if not(glyph_position_ready(step.status)) then
+                    step.status
+                else
+                    walk(
+                        left - 1,
+                        b,
+                        t,
+                        metadata,
+                        s,
+                        meta,
+                        scale,
+                        f,
+                        set,
+                        selection,
+                        c,
+                        links.next,
+                        next,
+                        matches
+                    )
+            end
+
+implement glyph_position_mark_ligature_walk(
+    b,
+    t,
+    m,
+    s,
+    meta,
+    scale,
+    f,
+    set,
+    selection,
+    c,
+    matches
+) = let
+    val live = meta.live
+in
+    case+ glyph_storage_link(s, meta.head) of
+    | @{at = false, done = true, node = _} =>
+        walk(live, b, t, m, s, meta, scale, f, set, selection, c, ~1, ~1, matches)
+    | @{at = true, done = _, node = first} =>
+        walk(live, b, t, m, s, meta, scale, f, set, selection, c, first, ~1, matches)
+    | @{at = false, done = false, node = _} => PositionReference()
+end

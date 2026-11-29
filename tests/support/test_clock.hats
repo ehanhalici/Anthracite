@@ -5,13 +5,19 @@
 staload "foundation/instant.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
+
 fun test_now(): Instant = let
-  val (pf | ()) = ingress_open()
-  val now = ingress_now(pf | )
-  prval () = ingress_close(pf)
-in now end
+    val (pf | ()) = ingress_open()
+    val now = ingress_now(pf | )
+    prval () = ingress_close(pf)
+in
+    now
+end
+
 fun test_clock(): Clock = let
-  val (pf | ()) = ingress_open()
-  val clock = ingress_clock(pf | )
-  prval () = ingress_close(pf)
-in clock end
+    val (pf | ()) = ingress_open()
+    val clock = ingress_clock(pf | )
+    prval () = ingress_close(pf)
+in
+    clock
+end

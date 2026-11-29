@@ -2,13 +2,36 @@ staload "data_text/source/text_source.sats"
 staload "mem.sats"
 
 datatype GraphemeClass =
-  | GOther | GCR | GLF | GControl | GExtend | GZWJ | GRegional
-  | GPrepend | GSpacing | GL | GV | GT | GLV | GLVT
-datatype ConjunctClass = InNone | InConsonant | InExtend | InLinker
+    | GOther
+    | GCR
+    | GLF
+    | GControl
+    | GExtend
+    | GZWJ
+    | GRegional
+    | GPrepend
+    | GSpacing
+    | GL
+    | GV
+    | GT
+    | GLV
+    | GLVT
+
+datatype ConjunctClass =
+      InNone
+    | InConsonant
+    | InExtend
+    | InLinker
+
 #include "foundation/units.hats"
+
 (* Header (3 words), n ranges (3 words), dense array; capacity c covers it. *)
-datavtype UnicodeDb = {c,n:nat | 12 + 12*n + 4*UNICODE_DENSE_SCALARS <= c} UnicodeDb of (BufN(c), int(n))
-datavtype UnicodeLoad = UnicodeLoaded of UnicodeDb | UnicodeDataError of ()
+datavtype UnicodeDb =
+    {c,n:nat | 12 + 12 * n + 4 * UNICODE_DENSE_SCALARS <= c} UnicodeDb of (BufN(c), int(n))
+
+datavtype UnicodeLoad =
+      UnicodeLoaded of UnicodeDb
+    | UnicodeDataError of ()
 
 fun unicode_load(input: TextFileResult): UnicodeLoad
 fun unicode_dispose(db: UnicodeDb): void

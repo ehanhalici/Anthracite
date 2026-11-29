@@ -9,7 +9,6 @@ staload "data_ast/syntax/ast.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/parser/inline/inl_parse.sats"
 
-
 (* Private implementation groups share this owner and its linear representation. *)
 #include "data_ast/parser/inline/private/inl_parse/is_space_tab.hats"
 #include "data_ast/parser/inline/private/inl_parse/try_wiki.hats"

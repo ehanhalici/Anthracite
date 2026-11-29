@@ -13,20 +13,65 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
-fun mark(kind: GdefGlyphKind): bool = case+ kind of | GlyphMark() => true
-  | GlyphBase() => false | GlyphLigature() => false | GlyphUnclassified() => false | GlyphComponent() => false
-datatype MarkScan = ScanMarks | ScanOther | ScanAbsent
-fun rest{n,c,k,i,l:nat | 4*k <= c; i + l <= k}{gm:nat} .<l>. (left: int(l),m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),nodes: !BufN(c),count: int(k),i: int(i)): MarkScan =
-  if left = 0 then ScanMarks() else
-  case+ glyph_storage_node(s,bufn_get32(nodes,i)) of
-  | @{found=false,at=_} => ScanAbsent()
-  | @{found=true,at=at} => let var core: GlyphCore=glyph_storage_core(s,at) val property=glyph_metadata_core_property_of(m,core)
-    in if mark(property.property.kind) then rest(left-1,m,s,nodes,count,i+1) else ScanOther() end
-fun first_kind{n,c:nat}{k:pos | 4*k <= c}{gm:nat}(m: !GlyphMetadataOf(gm),s: !GlyphStorage(n),nodes: !BufN(c),count: int(k)): GlyphLigatureKind =
-  case+ glyph_storage_node(s,bufn_get32(nodes,0)) of
-  | @{found=false,at=_} => LigatureUnread()
-  | @{found=true,at=at} => let var core: GlyphCore=glyph_storage_core(s,at) val property=glyph_metadata_core_property_of(m,core)
-  in case+ property.property.kind of | GlyphMark() => LigatureMarks() | GlyphBase() => LigatureBaseMarks()
-    | GlyphLigature() => LigatureCompound() | GlyphComponent() => LigatureCompound() | GlyphUnclassified() => LigatureCompound() end
-implement glyph_ligature_kind(m,s,nodes,count) = case+ rest(count-1,m,s,nodes,count,1) of
-  | ScanOther() => LigatureCompound() | ScanAbsent() => LigatureUnread() | ScanMarks() => first_kind(m,s,nodes,count)
+
+fun mark(kind: GdefGlyphKind): bool =
+    case+ kind of
+    | GlyphMark() => true
+    | GlyphBase() => false
+    | GlyphLigature() => false
+    | GlyphUnclassified() => false
+    | GlyphComponent() => false
+
+datatype MarkScan =
+      ScanMarks
+    | ScanOther
+    | ScanAbsent
+
+fun rest{n,c,k,i,l:nat | 4 * k <= c; i + l <= k}{gm:nat} .<l>. (
+    left: int(l),
+    m: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    nodes: !BufN(c),
+    count: int(k),
+    i: int(i)
+): MarkScan =
+    if left = 0 then
+        ScanMarks()
+    else
+        case+ glyph_storage_node(s, bufn_get32(nodes, i)) of
+        | @{found = false, at = _} => ScanAbsent()
+        | @{found = true, at = at} => let
+                var core: GlyphCore = glyph_storage_core(s, at)
+                val property = glyph_metadata_core_property_of(m, core)
+            in
+                if mark(property.property.kind) then
+                    rest(left - 1, m, s, nodes, count, i + 1)
+                else
+                    ScanOther()
+            end
+
+fun first_kind{n,c:nat}{k:pos | 4 * k <= c}{gm:nat}(
+    m: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    nodes: !BufN(c),
+    count: int(k)
+): GlyphLigatureKind =
+    case+ glyph_storage_node(s, bufn_get32(nodes, 0)) of
+    | @{found = false, at = _} => LigatureUnread()
+    | @{found = true, at = at} => let
+            var core: GlyphCore = glyph_storage_core(s, at)
+            val property = glyph_metadata_core_property_of(m, core)
+        in
+            case+ property.property.kind of
+            | GlyphMark() => LigatureMarks()
+            | GlyphBase() => LigatureBaseMarks()
+            | GlyphLigature() => LigatureCompound()
+            | GlyphComponent() => LigatureCompound()
+            | GlyphUnclassified() => LigatureCompound()
+        end
+
+implement glyph_ligature_kind(m, s, nodes, count) =
+    case+ rest(count - 1, m, s, nodes, count, 1) of
+    | ScanOther() => LigatureCompound()
+    | ScanAbsent() => LigatureUnread()
+    | ScanMarks() => first_kind(m, s, nodes, count)

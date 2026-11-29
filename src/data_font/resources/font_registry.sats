@@ -6,6 +6,7 @@
 %}
 
 staload "data_font/resources/font.sats"
+
 (* Next id: always >= 1 (see font_registry.dats for the wrap). *)
 fun font_registry_next(): [n:pos] int(n)
 (* The id this Font took when it was opened: >= 1. *)

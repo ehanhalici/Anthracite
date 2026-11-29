@@ -32,17 +32,31 @@ macdef KEYCODE_WHEEL_DOWN = 289
 #define KEYMAP_KEY_MAX 289
 typedef KmMods = [m:nat | m <= KEYMAP_MODS_MAX] int(m)
 typedef KmKey = [k:nat | k <= KEYMAP_KEY_MAX] int(k)
+
 (* A key sequence: the chord (m1, k1), then the chord (m2, k2) when k2 > 0. *)
-typedef KmSeq = @{m1= KmMods, k1= KmKey, m2= KmMods, k2= KmKey}
+typedef KmSeq = @{
+    m1 = KmMods,
+    k1 = KmKey,
+    m2 = KmMods,
+    k2 = KmKey
+}
+
 (* The entries in binding order. An unbound entry keeps its place with CMD_NONE
    (the settings list shows it as an empty row, as before). *)
 datavtype KeymapOf(int) =
-  | KmNil(0) of ()
-  | {n:nat} KmCons(n+1) of (KmSeq, Cmd, KeymapOf(n))
+    | KmNil(0) of ()
+    | {n:nat} KmCons(n + 1) of (KmSeq, Cmd, KeymapOf(n))
+
 vtypedef Keymap = [n:nat] KeymapOf(n)
 
-fun keymap_seq{m1,k1,m2,k2:nat | m1 <= KEYMAP_MODS_MAX; k1 <= KEYMAP_KEY_MAX; m2 <= KEYMAP_MODS_MAX; k2 <= KEYMAP_KEY_MAX}
-  (m1: int(m1), k1: int(k1), m2: int(m2), k2: int(k2)): KmSeq
+fun keymap_seq
+    {m1,k1,m2,k2:nat |
+        m1 <= KEYMAP_MODS_MAX;
+        k1 <= KEYMAP_KEY_MAX;
+        m2 <= KEYMAP_MODS_MAX;
+        k2 <= KEYMAP_KEY_MAX
+    }
+(m1: int(m1), k1: int(k1), m2: int(m2), k2: int(k2)): KmSeq
 fun keymap_empty(): Keymap
 fun keymap_free(km: Keymap): void
 fun keymap_count(km: !Keymap): [n:nat] int(n)
@@ -54,8 +68,13 @@ fun keymap_load_defaults(km: &Keymap >> Keymap): void
 (* The KEYMOD_* bits of the held modifiers, 0 to 7. *)
 fun keymap_event_mods(m: Mods): [r:nat | r <= 7] int(r)
 fun keymap_resolve(
-  km: !Keymap, chord_active: &Toggle >> _, chord_mods: &int >> _, chord_key: &int >> _,
-  mods: int, key: int, act: Toggle
+    km: !Keymap,
+    chord_active: &Toggle >> _,
+    chord_mods: &int >> _,
+    chord_key: &int >> _,
+    mods: int,
+    key: int,
+    act: Toggle
 ): Cmd
 fun keymap_resolve_wheel(km: !Keymap, w: Pointer): Cmd
 

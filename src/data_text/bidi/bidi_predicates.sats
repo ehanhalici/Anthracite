@@ -1,4 +1,5 @@
 staload "data_text/bidi/bidi_types.sats"
+
 fun bidi_is_nsm(kind: BidiClass): bool
 fun bidi_is_arabic(kind: BidiClass): bool
 fun bidi_is_en(kind: BidiClass): bool

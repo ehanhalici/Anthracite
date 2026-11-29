@@ -1,165 +1,431 @@
 fun ztex(): uint = u_zero()
 
 (* The words are cleared one by one: 4*i+4 <= c holds from the invariant i + r = c/4. *)
-fun zero_words {c:nat}{i,r:nat | 4*(i+r) <= c} .<r>. (b: !BufN(c), i: int(i), r: int(r)): void =
-  if r = 0 then () else let val () = bufn_set32(b, i, 0) in zero_words(b, i + 1, r - 1) end
+fun zero_words{c:nat}{i,r:nat | 4 * (i + r) <= c} .<r>. (b: !BufN(c), i: int(i), r: int(r)): void =
+    if r = 0 then
+        ()
+    else let
+        val () = bufn_set32(b, i, 0)
+    in
+        zero_words(b, i + 1, r - 1)
+    end
 
-implement font_open() = FONT(@{
-  file= buf_make(FONT_OPEN_FILE_INITIAL_BYTES), dir= bufn_make(3392), fb_dir= bufn_make(3392), sy_dir= bufn_make(3392), em_dir= bufn_make(3392), fb_file= None_vt(), sy_file= None_vt(), em_file= None_vt(), info= sfnt_metadata_empty(), fb_info= sfnt_metadata_empty(), sy_info= sfnt_metadata_empty(), em_info= sfnt_metadata_empty()
-, atlas= bufn_make(FONT_ATLAS_BYTES), cache= bufn_make(FONT_CACHE_BYTES)
-, xs= bufn_make(FONT_POINT_BYTES), ys= bufn_make(FONT_POINT_BYTES), fl= bufn_make(FONT_FLAG_BYTES)
-, ends= bufn_make(FONT_END_BYTES), edges= bufn_make(FONT_EDGE_BYTES), cov= bufn_make(FONT_COVERAGE_BYTES)
-, px= 16, asc= 0, desc= 0, lgap= 0
-, npts= 0, nends= 0, nedges= 0
-, pen_x= 2, pen_y= 2, row_h= 0
-, aw= FONT_ATLAS_WIDTH_PIXELS, ah= FONT_ATLAS_HEIGHT_PIXELS, tex= ztex()
-, has_ttf= Off, line_h= 18, asc_px= 14
-, fb_has= Off, sy_has= Off, em_has= Off
-, native_primary= None_vt(), native_fallback= None_vt(), native_symbol= None_vt(), native_emoji= None_vt(), native_generation= 0, native_fb_generation= 0, native_sy_generation= 0, native_em_generation= 0
-, cff_ctx= sfnt_cff_context_empty(), fb_cff_ctx= sfnt_cff_context_empty(), sy_cff_ctx= sfnt_cff_context_empty(), em_cff_ctx= sfnt_cff_context_empty()
-, cff_stk= bufn_make(FONT_CFF_STACK_BYTES)
-, text_session= None_vt(), registry= font_registry_next()
-, source_id= 0, primary_path= buf_make(0), fallback_path= buf_make(0)
-})
+implement font_open() =
+    FONT(@{
+        file = buf_make(FONT_OPEN_FILE_INITIAL_BYTES),
+        dir = bufn_make(3392),
+        fb_dir = bufn_make(3392),
+        sy_dir = bufn_make(3392),
+        em_dir = bufn_make(3392),
+        fb_file = None_vt(),
+        sy_file = None_vt(),
+        em_file = None_vt(),
+        info = sfnt_metadata_empty(),
+        fb_info = sfnt_metadata_empty(),
+        sy_info = sfnt_metadata_empty(),
+        em_info = sfnt_metadata_empty(),
+        atlas = bufn_make(FONT_ATLAS_BYTES),
+        cache = bufn_make(FONT_CACHE_BYTES),
+        xs = bufn_make(FONT_POINT_BYTES),
+        ys = bufn_make(FONT_POINT_BYTES),
+        fl = bufn_make(FONT_FLAG_BYTES),
+        ends = bufn_make(FONT_END_BYTES),
+        edges = bufn_make(FONT_EDGE_BYTES),
+        cov = bufn_make(FONT_COVERAGE_BYTES),
+        px = 16,
+        asc = 0,
+        desc = 0,
+        lgap = 0,
+        npts = 0,
+        nends = 0,
+        nedges = 0,
+        pen_x = 2,
+        pen_y = 2,
+        row_h = 0,
+        aw = FONT_ATLAS_WIDTH_PIXELS,
+        ah = FONT_ATLAS_HEIGHT_PIXELS,
+        tex = ztex(),
+        has_ttf = Off,
+        line_h = 18,
+        asc_px = 14,
+        fb_has = Off,
+        sy_has = Off,
+        em_has = Off,
+        native_primary = None_vt(),
+        native_fallback = None_vt(),
+        native_symbol = None_vt(),
+        native_emoji = None_vt(),
+        native_generation = 0,
+        native_fb_generation = 0,
+        native_sy_generation = 0,
+        native_em_generation = 0,
+        cff_ctx = sfnt_cff_context_empty(),
+        fb_cff_ctx = sfnt_cff_context_empty(),
+        sy_cff_ctx = sfnt_cff_context_empty(),
+        em_cff_ctx = sfnt_cff_context_empty(),
+        cff_stk = bufn_make(FONT_CFF_STACK_BYTES),
+        text_session = None_vt(),
+        registry = font_registry_next(),
+        source_id = 0,
+        primary_path = buf_make(0),
+        fallback_path = buf_make(0)
+    })
 
-fun release_fallback(file: Option_vt(Buf)): void = case+ file of
-  | ~None_vt() => () | ~Some_vt(b) => buf_free(b)
+fun release_fallback(file: Option_vt(Buf)): void =
+    case+ file of
+    | ~None_vt() => ()
+    | ~Some_vt(b) => buf_free(b)
 
 implement font_free(f) = let
-  val+~FONT(s) = f
-  val () = font_text_session_release(s.text_session)
-  val () = font_native_cache_release(s.native_primary)
-  val () = font_native_cache_release(s.native_fallback)
-  val () = font_native_cache_release(s.native_symbol)
-  val () = font_native_cache_release(s.native_emoji)
-  val () = rend_tex_free(s.tex)
-  val () = buf_free(s.file)
-  val () = bufn_free(s.dir)
-  val () = bufn_free(s.fb_dir)
-  val () = bufn_free(s.sy_dir)
-  val () = bufn_free(s.em_dir)
-  val () = release_fallback(s.fb_file)
-  val () = release_fallback(s.sy_file)
-  val () = release_fallback(s.em_file)
-  val () = buf_free(s.primary_path)
-  val () = buf_free(s.fallback_path)
-  val () = bufn_free(s.atlas)
-  val () = bufn_free(s.cache)
-  val () = bufn_free(s.xs)
-  val () = bufn_free(s.ys)
-  val () = bufn_free(s.fl)
-  val () = bufn_free(s.ends)
-  val () = bufn_free(s.edges)
-  val () = bufn_free(s.cff_stk)
+    val+ ~FONT(s) = f
+    val () = font_text_session_release(s.text_session)
+    val () = font_native_cache_release(s.native_primary)
+    val () = font_native_cache_release(s.native_fallback)
+    val () = font_native_cache_release(s.native_symbol)
+    val () = font_native_cache_release(s.native_emoji)
+    val () = rend_tex_free(s.tex)
+    val () = buf_free(s.file)
+    val () = bufn_free(s.dir)
+    val () = bufn_free(s.fb_dir)
+    val () = bufn_free(s.sy_dir)
+    val () = bufn_free(s.em_dir)
+    val () = release_fallback(s.fb_file)
+    val () = release_fallback(s.sy_file)
+    val () = release_fallback(s.em_file)
+    val () = buf_free(s.primary_path)
+    val () = buf_free(s.fallback_path)
+    val () = bufn_free(s.atlas)
+    val () = bufn_free(s.cache)
+    val () = bufn_free(s.xs)
+    val () = bufn_free(s.ys)
+    val () = bufn_free(s.fl)
+    val () = bufn_free(s.ends)
+    val () = bufn_free(s.edges)
+    val () = bufn_free(s.cff_stk)
 in
-  bufn_free(s.cov)
+    bufn_free(s.cov)
 end
 
-implement font_get_px(f) = case+ f of
-  | @FONT(s) => let val value = s.px in fold@(f); value end
+implement font_get_px(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.px
+        in
+            fold@(f);
+            value
+        end
 
-implement f_registry(f) = case+ f of
-  | @FONT(s) => let val value = s.registry in fold@(f); value end
+implement f_registry(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.registry
+        in
+            fold@(f);
+            value
+        end
 
 (* The face counts are read from the installed face (0 for none): one source of truth that
    moves with the face when a fallback is swapped in. *)
-implement font_get_units(f) = case+ f of
-  | @FONT(s) => let val value = s.info.info.units in fold@(f); value end
+implement font_get_units(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.info.info.units
+        in
+            fold@(f);
+            value
+        end
 
-implement font_get_ascender(f) = case+ f of
-  | @FONT(s) => let val value = s.asc in fold@(f); value end
+implement font_get_ascender(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.asc
+        in
+            fold@(f);
+            value
+        end
 
-implement font_get_descender(f) = case+ f of
-  | @FONT(s) => let val value = s.desc in fold@(f); value end
+implement font_get_descender(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.desc
+        in
+            fold@(f);
+            value
+        end
 
-implement font_get_line_gap(f) = case+ f of
-  | @FONT(s) => let val value = s.lgap in fold@(f); value end
+implement font_get_line_gap(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.lgap
+        in
+            fold@(f);
+            value
+        end
 
-implement font_get_fallback_glyph_count(f) = case+ f of
-  | @FONT(s) => let val value=s.fb_info.info.glyphs in fold@(f); value end
-implement font_get_fallback_units(f) = case+ f of
-  | @FONT(s) => let val value=s.fb_info.info.units in fold@(f); value end
-implement font_get_symbol_glyph_count(f) = case+ f of
-  | @FONT(s) => let val value=s.sy_info.info.glyphs in fold@(f); value end
-implement font_get_symbol_units(f) = case+ f of
-  | @FONT(s) => let val value=s.sy_info.info.units in fold@(f); value end
-implement font_get_emoji_glyph_count(f) = case+ f of
-  | @FONT(s) => let val value=s.em_info.info.glyphs in fold@(f); value end
-implement font_get_emoji_units(f) = case+ f of
-  | @FONT(s) => let val value=s.em_info.info.units in fold@(f); value end
-implement font_get_glyph_count(f) = case+ f of
-  | @FONT(s) => let val value = s.info.info.glyphs in fold@(f); value end
+implement font_get_fallback_glyph_count(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.fb_info.info.glyphs
+        in
+            fold@(f);
+            value
+        end
 
-implement font_get_point_count(f) = case+ f of
-  | @FONT(s) => let val value = s.npts in fold@(f); value end
+implement font_get_fallback_units(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.fb_info.info.units
+        in
+            fold@(f);
+            value
+        end
 
-implement font_get_contour_count(f) = case+ f of
-  | @FONT(s) => let val value = s.nends in fold@(f); value end
+implement font_get_symbol_glyph_count(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.sy_info.info.glyphs
+        in
+            fold@(f);
+            value
+        end
 
-implement font_get_edge_count(f) = case+ f of
-  | @FONT(s) => let val value = s.nedges in fold@(f); value end
+implement font_get_symbol_units(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.sy_info.info.units
+        in
+            fold@(f);
+            value
+        end
 
-implement font_get_pen_x(f) = case+ f of
-  | @FONT(s) => let val value = s.pen_x in fold@(f); value end
+implement font_get_emoji_glyph_count(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.em_info.info.glyphs
+        in
+            fold@(f);
+            value
+        end
 
-implement font_get_pen_y(f) = case+ f of
-  | @FONT(s) => let val value = s.pen_y in fold@(f); value end
+implement font_get_emoji_units(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.em_info.info.units
+        in
+            fold@(f);
+            value
+        end
 
-implement font_get_row_h(f) = case+ f of
-  | @FONT(s) => let val value = s.row_h in fold@(f); value end
+implement font_get_glyph_count(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.info.info.glyphs
+        in
+            fold@(f);
+            value
+        end
+
+implement font_get_point_count(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.npts
+        in
+            fold@(f);
+            value
+        end
+
+implement font_get_contour_count(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.nends
+        in
+            fold@(f);
+            value
+        end
+
+implement font_get_edge_count(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.nedges
+        in
+            fold@(f);
+            value
+        end
+
+implement font_get_pen_x(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.pen_x
+        in
+            fold@(f);
+            value
+        end
+
+implement font_get_pen_y(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.pen_y
+        in
+            fold@(f);
+            value
+        end
+
+implement font_get_row_h(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.row_h
+        in
+            fold@(f);
+            value
+        end
 
 (* The pixel size, line height and ascender fields are naturals: the setters test the incoming
    value once, a negative one is logged and refused (the stored value stays), never clamped. *)
-implement font_set_px_val(f, v) = let val i = airlock_int(v) in
-  if i >= 0 then (case+ f of | @FONT(s) => let val () = s.px := i in fold@(f) end)
-  else println! ("event=font_set_px_val status=rejected reason=negative_px")
+implement font_set_px_val(f, v) = let
+    val i = airlock_int(v)
+in
+    if i >= 0 then (
+        case+ f of
+        | @FONT(s) => let
+                val () = s.px := i
+            in
+                fold@(f)
+            end
+    ) else
+        println!("event=font_set_px_val status=rejected reason=negative_px")
 end
 
-implement font_set_ascender(f, v) = case+ f of
-  | @FONT(s) => let val () = s.asc := v in fold@(f) end
+implement font_set_ascender(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.asc := v
+        in
+            fold@(f)
+        end
 
-implement font_set_descender(f, v) = case+ f of
-  | @FONT(s) => let val () = s.desc := v in fold@(f) end
+implement font_set_descender(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.desc := v
+        in
+            fold@(f)
+        end
 
-implement font_set_line_gap(f, v) = case+ f of
-  | @FONT(s) => let val () = s.lgap := v in fold@(f) end
+implement font_set_line_gap(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.lgap := v
+        in
+            fold@(f)
+        end
 
-implement font_set_point_count(f, v) = case+ f of
-  | @FONT(s) => let val () = s.npts := v in fold@(f) end
+implement font_set_point_count(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.npts := v
+        in
+            fold@(f)
+        end
 
-implement font_set_contour_count(f, v) = case+ f of
-  | @FONT(s) => let val () = s.nends := v in fold@(f) end
+implement font_set_contour_count(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.nends := v
+        in
+            fold@(f)
+        end
 
-implement font_set_edge_count(f, v) = case+ f of
-  | @FONT(s) => let val () = s.nedges := v in fold@(f) end
+implement font_set_edge_count(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.nedges := v
+        in
+            fold@(f)
+        end
 
-implement font_set_pen_x(f, v) = case+ f of
-  | @FONT(s) => let val () = s.pen_x := v in fold@(f) end
+implement font_set_pen_x(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.pen_x := v
+        in
+            fold@(f)
+        end
 
-implement font_set_pen_y(f, v) = case+ f of
-  | @FONT(s) => let val () = s.pen_y := v in fold@(f) end
+implement font_set_pen_y(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.pen_y := v
+        in
+            fold@(f)
+        end
 
-implement font_set_row_h(f, v) = case+ f of
-  | @FONT(s) => let val () = s.row_h := v in fold@(f) end
+implement font_set_row_h(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.row_h := v
+        in
+            fold@(f)
+        end
 
-implement font_set_has_ttf(f, v) = case+ f of
-  | @FONT(s) => let val () = s.has_ttf := v in fold@(f) end
+implement font_set_has_ttf(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.has_ttf := v
+        in
+            fold@(f)
+        end
 
-implement font_set_line_h(f, v) = let val i = airlock_int(v) in
-  if i >= 0 then (case+ f of | @FONT(s) => let val () = s.line_h := i in fold@(f) end)
-  else println! ("event=font_set_line_h status=rejected reason=negative_line_height")
+implement font_set_line_h(f, v) = let
+    val i = airlock_int(v)
+in
+    if i >= 0 then (
+        case+ f of
+        | @FONT(s) => let
+                val () = s.line_h := i
+            in
+                fold@(f)
+            end
+    ) else
+        println!("event=font_set_line_h status=rejected reason=negative_line_height")
 end
 
-implement font_set_ascender_px(f, v) = let val i = airlock_int(v) in
-  if i >= 0 then (case+ f of | @FONT(s) => let val () = s.asc_px := i in fold@(f) end)
-  else println! ("event=font_set_ascender_px status=rejected reason=negative_ascender")
+implement font_set_ascender_px(f, v) = let
+    val i = airlock_int(v)
+in
+    if i >= 0 then (
+        case+ f of
+        | @FONT(s) => let
+                val () = s.asc_px := i
+            in
+                fold@(f)
+            end
+    ) else
+        println!("event=font_set_ascender_px status=rejected reason=negative_ascender")
 end
 
-implement font_has_ttf(f) = case+ f of
-  | @FONT(s) => let val value = s.has_ttf in fold@(f); value end
+implement font_has_ttf(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.has_ttf
+        in
+            fold@(f);
+            value
+        end
 
-implement font_line_h(f) = case+ f of
-  | @FONT(s) => let val value = s.line_h in fold@(f); value end
+implement font_line_h(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.line_h
+        in
+            fold@(f);
+            value
+        end
 
-implement font_asc(f) = case+ f of
-  | @FONT(s) => let val value = s.asc_px in fold@(f); value end
+implement font_asc(f) =
+    case+ f of
+    | @FONT(s) => let
+            val value = s.asc_px
+        in
+            fold@(f);
+            value
+        end
