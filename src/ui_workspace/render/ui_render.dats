@@ -70,6 +70,7 @@ macdef MAX_EMBED_DEPTH = 8
 #include "ui_workspace/render/private/ui_render/embed_view_cache.hats"
 #include "ui_workspace/render/private/ui_render/embed_visible_pins.hats"
 #include "ui_workspace/render/private/ui_render/embed_document_cache.hats"
+#include "ui_workspace/render/private/ui_render/embed_geometry.hats"
 #include "ui_workspace/render/private/ui_render/image_slice_size.hats"
 #include "ui_workspace/render/private/ui_render/is_latex_alpha.hats"
 #include "ui_workspace/render/private/ui_render/math_layout.hats"

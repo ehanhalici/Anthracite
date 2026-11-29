@@ -160,7 +160,7 @@ fun embed_link_hit{nD1,tD1:nat}{n:nat} .<n,1>. (
                         doc,
                         x,
                         y,
-                        editor_colx(f, r, box.x, box.width),
+                        embed_text_x(f, box.x),
                         box.y,
                         scroll,
                         box.lh,
@@ -175,7 +175,7 @@ fun embed_link_hit{nD1,tD1:nat}{n:nat} .<n,1>. (
                         doc,
                         x,
                         y,
-                        editor_colx(f, r, box.x, box.width),
+                        embed_text_x(f, box.x),
                         box.y,
                         scroll,
                         box.lh,
@@ -260,11 +260,11 @@ and embed_link_child{nD1,tD1,nD2,tD2:nat}{n:nat}{nx:nat | nx < nD1} .<n,2>. (
     cache: &Cache >> _,
     scratch: &Buf >> _
 ): EmbedLinkHit = let
-    val depth = doc_node_depth_at(parent, node)
+    val indent = embed_box_indent(f, r, parent, node)
     val nested: EmbedHitBox = @{
-        x = iadd(editor_colx(f, r, box.x, box.width), imul(depth, 20)),
+        x = iadd(embed_text_x(f, box.x), indent),
         y = isub(iadd(box.y, doc_node_y_at(parent, node)), scroll),
-        width = imax(1, isub(doc_visual_width(parent), imul(depth, 20))),
+        width = imax(1, isub(doc_visual_width(parent), indent)),
         scroll = scroll,
         lh = box.lh
     }

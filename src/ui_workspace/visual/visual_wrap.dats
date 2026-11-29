@@ -511,7 +511,7 @@ in
         val rh = imax(1, idiv(imul(key.height, rpx), imax(1, key.px)))
         val rasc = imax(1, idiv(imul(key.ascent, rpx), imax(1, key.px)))
     in
-        @{px = rpx, height = rh, ascent = rasc, top = doc_heading_top_pad_of(hk)}
+        @{px = rpx, height = rh, ascent = rasc, top = doc_heading_line_top_pad(line, hk)}
     end else
         @{px = key.px, height = key.height, ascent = key.ascent, top = 0}
 end

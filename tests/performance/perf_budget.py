@@ -59,9 +59,13 @@ DOCUMENT_BUDGETS = [
 ]
 # links.md: an inline link on many single letters between embeds, so underlines alternate
 # with text all down the page. Solid quads must stay in the text batch.
+# The scroll limit was raised from 12 to 20 on 2026-11-29 (approved exception to the ratchet):
+# embeds lost their frame and most of their indent, so their text is wider, each embed is
+# shorter and more of them fit on screen. Every visible embed flushes twice (clip push and
+# pop); the cost per embed did not change, and with the old text width the p95 was 12 again.
 LINKS_BUDGETS = [
     ("warm_idle", "counter.gl_flush_calls", "max", 6),            # 4 today (was 40)
-    ("warm_scroll_wheel", "counter.gl_flush_calls", "p95", 12),   # 8 today (was 216)
+    ("warm_scroll_wheel", "counter.gl_flush_calls", "p95", 20),   # 16 today with the wider embeds (was 216 before the batching)
 ]
 SEARCH_BUDGETS = [
     ("search", "counter.alloc_calls", "max", 1_200),     # 1,079 today for 50 notes

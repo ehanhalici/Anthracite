@@ -535,8 +535,7 @@ in
             val () = doc_request_jump(doc, line)
         in
             scroll
-        end
-        else
+        end else
             (* clamp: a document shorter than a line has no scroll range, and a caret less than half a pane from the top centers at 0 *)
             imin(imax(0, isub(raw_height, line_height)), imax(0, centered))
     end
@@ -712,10 +711,32 @@ in
     )
 end
 
+(* The height of the text rows of a line: its step, or less when an embed below the text takes
+   the rest. i is a node of that line. *)
+fun line_text_height{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
+    d: !DocOf(nD1, tD1),
+    i: int(i),
+    nn: int(nD1),
+    line: int
+): int =
+    if i >= nn then
+        doc_line_step(d, line)
+    else if ine(doc_line_of(d, doc_node_start_at(d, i)), line) then
+        doc_line_step(d, line)
+    else let
+        val below = isub(doc_node_y_at(d, i), doc_line_y(d, line))
+    in
+        if is_kind(doc_node_kind_at(d, i), KEmbed) andalso igt(below, 0) then
+            below
+        else
+            line_text_height(d, i + 1, nn, line)
+    end
+
 fun task_hit_height{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
     val line = doc_line_of(d, doc_node_start_at(d, i))
+    val height = line_text_height(d, i, doc_node_count(d), line)
 in
-    idiv(doc_line_step(d, line), imax(1, doc_visual_line_rows(d, line)))
+    idiv(height, imax(1, doc_visual_line_rows(d, line)))
 end
 
 fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (

@@ -421,6 +421,11 @@ fun font_arrow_w(f: !Font, r: !Rend): [w:nat] int(w)
 fun arrow_pos_x(f: !Font, r: !Rend, colx: int): ScreenX
 fun gutter_num_end_x(f: !Font, r: !Rend, colx: int): ScreenX
 fun editor_colx(f: !Font, r: !Rend, ox: int, pw: int): ScreenX
+(* An embed's box (its left bar) starts this far right of the column of document d. *)
+fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int): PixelDelta
+fun embed_text_x(f: !Font, box_x: int): ScreenX
+(* The width the text of an embed is laid out at, for a box this wide. *)
+fun embed_text_width(f: !Font, r: !Rend, parent: int): [w:pos] int(w)
 fun editor_colw(f: !Font, r: !Rend, ox: int, pw: int): [w:nat] int(w)
 fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
 fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void

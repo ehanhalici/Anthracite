@@ -175,7 +175,7 @@ fun select_child{nD1,tD1,nD2,tD2:nat}(
         child,
         x,
         hit_y,
-        editor_colx(f, r, box.x, box.width),
+        embed_text_x(f, box.x),
         box.y,
         scroll,
         box.lh,
@@ -303,11 +303,11 @@ in
         if not(is_kind(doc_node_kind_at(parent, nx), KEmbed)) then
             false
         else let
-            val depth = doc_node_depth_at(parent, nx)
+            val indent = embed_box_indent(f, r, parent, node)
             val box: EmbedHitBox = @{
-                x = iadd(editor_colx(f, r, ox, width), imul(depth, 20)),
+                x = iadd(editor_colx(f, r, ox, width), indent),
                 y = isub(iadd(UI_TOPBAR_HEIGHT, doc_node_y_at(parent, nx)), scroll),
-                width = imax(1, isub(doc_visual_width(parent), imul(depth, 20))),
+                width = imax(1, isub(doc_visual_width(parent), indent)),
                 scroll = scroll,
                 lh = lh
             }

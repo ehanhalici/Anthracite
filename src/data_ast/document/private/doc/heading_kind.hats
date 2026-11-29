@@ -1,3 +1,5 @@
+#define HEADING_SECTION_GAP_PIXELS 24
+
 implement heading_kind(hashes) =
     if ieq(hashes, 1) then
         KH1
@@ -303,6 +305,15 @@ implement doc_heading_bottom_pad_of(k) =
         4
     else
         0
+
+implement doc_heading_line_top_pad(line, k) = let
+    val pad = doc_heading_top_pad_of(k)
+in
+    if line > 0 andalso pad > 0 then
+        pad + HEADING_SECTION_GAP_PIXELS
+    else
+        pad
+end
 
 implement doc_raw_lines(d, is_read) =
     if ieq(is_read, 1) orelse not(doc_cursor_active(d)) then

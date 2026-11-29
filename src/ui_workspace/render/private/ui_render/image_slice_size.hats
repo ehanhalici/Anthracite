@@ -119,12 +119,6 @@ fun embed_scope{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): EmbedScope =
 
 fun embed_child_width(parent_colw: int): int = imax(1, isub(parent_colw, UI_GUTTER_WIDTH))
 
-fun embed_text_width(f: !Font, r: !Rend, parent: int): int =
-    if font_text_active(f) then
-        imax(1, isub(parent, iadd(editor_colx(f, r, 0, parent), 16)))
-    else
-        embed_child_width(parent)
-
 fun embed_box_width(ox: int, pw: int, box_x: int): int =
     imax(1, imin(column_w(pw), isub(iadd(ox, pw), box_x)))
 
@@ -323,7 +317,7 @@ fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
     lh: int,
     colw: int
 ): void = let
-    val width = isub(colw, imul(doc_node_depth_at(d, i), 20))
+    val width = isub(colw, embed_box_indent(f, r, d, i))
     val dh = resolve_embed_height(f, d, i, c, r, vault, shown, lh, width)
     val old_h = doc_node_height_at(d, i)
     val () =

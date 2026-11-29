@@ -63,6 +63,11 @@ diğer hedeflerde tam başlık adını çözer. Çok satırlı paragraf, liste m
 Kod çiti içindeki işaretler hedef değildir. Mevcut başlık eşleştirmesi kaynak
 başlık metnine duyarlıdır; biçimlendirme/harf normalleştirmesi iddia edilmez.
 
+Gömü arka plan ve çerçeve olmadan, solda mavi bir çubukla çizilir; metin çubuktan bir
+satır yüksekliği içeridedir. Liste veya alıntı satırındaki gömünün çubuğu da bir satır
+yüksekliği içeriden başlar. Liste maddesinin gömüsü madde işaretinin altındaki satıra
+yerleşir. İlk satır dışındaki H1–H5 başlıkların üstünde ek bölüm aralığı vardır.
+
 Embed kutusunda düz tıklama hedef sekmesini açar/yeniden kullanır. 5 px'lik
 sürükleme metin seçer ve hedef açmayı iptal eder; seçim tek kutunun hedef
 aralığına sınırlandırılır. Seçim çocuk Doc caret'inden bağımsızdır; aynı dosyayı

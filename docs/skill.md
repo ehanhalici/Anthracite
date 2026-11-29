@@ -356,6 +356,22 @@ ajana verilebilir. Bilinen açık yüz döngüleri: `data_ast/document` ↔
   derlemesinde kapalıdır, CPU testleri `ANTHRACITE_SANITIZERS=ON` ile ayrıca
   sınanır.
 
+### Biçimlendirme (her commit öncesi zorunlu)
+
+ATS kaynağı (`.sats`, `.dats`, `.hats`) değiştiyse commit'ten önce bütün depo
+`atsfmt` ile **tam olarak `width=100`** ayarında biçimlendirilir. Başka genişlik
+kullanılmaz, elle biçimlendirme bunun yerine geçmez. `atsfmt`, `patsopt` için
+kendi projesinin `nix-shell` ortamını ister:
+
+```bash
+nix-shell /home/emrehan/kod/probe/ats-format/shell.nix --run "/home/emrehan/kod/probe/ats-format/dist-newstyle/build/x86_64-linux/ghc-9.10.3/ats-format-0.2.0.25/x/atsfmt/build/atsfmt/atsfmt --config width=100 /home/emrehan/kod/kod/anthracite/"
+```
+
+Sıra: biçimlendir, aynı komutu `--check` ile çalıştırıp fark kalmadığını gör,
+sonra derle ve testleri/lint kapılarını çalıştır. Biçimlendirme gerekçe yorumunu
+işaretlediği satırdan ayırabilir; `ats_purity` bunu yakalar, yorum satırın hemen
+üstüne alınır.
+
 ---
 
 ## 4. Test kapısı ve belge eşlemesi

@@ -15,6 +15,8 @@ staload "data_ast/document/doc_layout_input.sats"
 staload "data_ast/document/doc_visual.sats"
 
 macdef MATH_BLOCK_PADDING_PIXELS = 12
+(* The row of a list item's marker, which its embed is placed below. *)
+macdef LIST_MARKER_ROWS = 1
 
 implement doc_math_block_height(lh) = let
     val [l:int] l = airlock_int(lh)
@@ -201,39 +203,61 @@ fun line_end_of{n,t:nat}(d: !DocOf(n, t), line: int): int =
     else
         doc_text_len(d)
 
-(* Does a visible image or embed starting in [st, en) sit inline on that line? *)
-fun line_inline_widget{n,t:nat}{i:nat | i <= n} .<n-i>. (
+(* The text rows of its line a visible image or embed is placed below: every row for one beside
+   other text, the marker row for an embed that is a list item's own content, none otherwise. *)
+fun widget_rows_above{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i),
+    st: int,
+    en: int,
+    rows: int
+): int =
+    if embed_is_inline(d, st, en, doc_node_start_at(d, i), doc_node_end_at(d, i)) then
+        rows
+    else if is_kind(doc_node_kind_at(d, i), KEmbed) andalso doc_node_on_list_line(d, i) then
+        LIST_MARKER_ROWS
+    else
+        0
+
+(* The rows above the first widget starting in [st, en) that has text above it. *)
+fun line_widget_rows_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
     i: int(i),
     st: int,
-    en: int
-): bool =
+    en: int,
+    rows: int
+): int =
     if i >= n then
-        false
+        0
+    else if doc_node_start_at(d, i) >= en then
+        0
     else let
-        val ns = doc_node_start_at(d, i)
-    in
-        if ns >= en then
-            false
-        else let
-            val k = doc_node_kind_at(d, i)
-            val widget = is_kind(k, KImage) orelse is_kind(k, KEmbed)
-        in
-            if widget
-                andalso is_off(doc_node_hidden_at(d, i))
-                andalso embed_is_inline(d, st, en, ns, doc_node_end_at(d, i))
-            then
-                true
+        val k = doc_node_kind_at(d, i)
+        val widget = is_kind(k, KImage) orelse is_kind(k, KEmbed)
+        val above =
+            if widget andalso is_off(doc_node_hidden_at(d, i)) then
+                widget_rows_above(d, i, st, en, rows)
             else
-                line_inline_widget(d, n, i + 1, st, en)
-        end
+                0
+    in
+        if igt(above, 0) then
+            above
+        else
+            line_widget_rows_at(d, n, i + 1, st, en, rows)
     end
 
-fun line_has_inline_widget{n,t:nat}(d: !DocOf(n, t), n: int(n), i: int, st: int, en: int): bool =
+fun line_widget_rows{n,t:nat}(
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int,
+    st: int,
+    en: int,
+    rows: int
+): int =
     case+ node_ix(n, i) of
-    | @{found = false, at = _} => false
-    | @{found = true, at = c} => line_inline_widget(d, n, c, st, en)
+    | @{found = false, at = _} => 0
+    | @{found = true, at = c} => line_widget_rows_at(d, n, c, st, en, rows)
 
 fun line_scan_extras_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
@@ -353,14 +377,11 @@ in
     in
         if vanishes then
             0
-        else if ieq(prev_line, 1) andalso igt(extra, 0) then (
-            if line_has_inline_widget(d, nn, cur, st, en) then
-                iadd(imul(rows, lh), iadd(extra, hpad))
-            else
-                iadd(extra, hpad)
-        ) else if ieq(prev_line, 1) andalso igt(snum, sden) then let
+        else if ieq(prev_line, 1) andalso igt(extra, 0) then
+            iadd(imul(line_widget_rows(d, nn, cur, st, en, rows), lh), iadd(extra, hpad))
+        else if ieq(prev_line, 1) andalso igt(snum, sden) then let
             val scaled_lh = imax(lh, idiv(imul(lh, snum), sden))
-            val pads = iadd(doc_heading_top_pad_of(hk), doc_heading_bottom_pad_of(hk))
+            val pads = iadd(doc_heading_line_top_pad(line, hk), doc_heading_bottom_pad_of(hk))
         in
             iadd(imul(rows, scaled_lh), pads)
         end else
@@ -443,26 +464,20 @@ fun stamp_y{n,t:nat}{i:nat | i < n}(
     val line = doc_line_of(d, doc_node_start_at(d, i))
     val ly = doc_line_y(d, line)
     val k = doc_node_kind_at(d, i)
-    val prev = doc_line_is_preview(d, is_read, line)
     val widget = is_kind(k, KImage) orelse is_kind(k, KEmbed)
-    val below =
-        if not(widget) then
-            false
-        else if not(prev) then
-            true
-        else
-            embed_is_inline(
-                d,
-                doc_line_start(d, line),
-                line_end_of(d, line),
-                doc_node_start_at(d, i),
-                doc_node_end_at(d, i)
-            )
 in
-    if below then
-        iadd(ly, imul(line_source_rows(d, line, wc), lh))
-    else
+    if not(widget) then
         ly
+    else let
+        val rows = line_source_rows(d, line, wc)
+        val above =
+            if not(doc_line_is_preview(d, is_read, line)) then
+                rows
+            else
+                widget_rows_above(d, i, doc_line_start(d, line), line_end_of(d, line), rows)
+    in
+        iadd(ly, imul(above, lh))
+    end
 end
 
 (* Each step stamps one of the n nodes. *)

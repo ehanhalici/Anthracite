@@ -953,10 +953,9 @@ fun selection_x(f: !Font, r: !Rend, tabs: !Tabs): int =
                 case+ node_ix(doc_node_count(d), node) of
                 | @{found = false, at = _} => 0
                 | @{found = true, at = ni} => let
-                        val indent = imul(doc_node_depth_at(d, ni), 20)
-                        val x = iadd(editor_colx(f, r, 0, 640), indent)
+                        val indent = embed_box_indent(f, r, d, node)
                     in
-                        editor_colx(f, r, x, isub(doc_visual_width(d), indent))
+                        embed_text_x(f, iadd(editor_colx(f, r, 0, 640), indent))
                     end
             )
         end
@@ -1296,8 +1295,8 @@ in
     cycle + self + missing + depth + removed + test_miss(ieq(a, 0) andalso ieq(b, 0))
 end
 
-(* A missing embed beside text sits below the text rows and its line step counts them; a list
-   item holding only the embed keeps the block step. *)
+(* A missing embed beside text, or of a list item holding only the embed, sits below the text
+   rows of its line and the line step counts them. *)
 fun embed_top_of{n,t:nat}(d: !DocOf(n, t), wanted: int): int =
     embed_top(d, doc_node_count(d), wanted, 0)
 
@@ -1318,8 +1317,8 @@ fun inline_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val below = ige(isub(inline_y, UI_TOPBAR_HEIGHT), iadd(doc_line_y(d, 0), lh))
     val inline_step = ige(doc_line_step(d, 0), iadd(lh, large))
     val block_step =
-        ige(isub(doc_line_step(d, 0), doc_line_step(d, 2)), lh)
-            andalso ieq(isub(block_y, UI_TOPBAR_HEIGHT), doc_line_y(d, 2))
+        ige(doc_line_step(d, 2), iadd(lh, small))
+            andalso ieq(isub(block_y, UI_TOPBAR_HEIGHT), iadd(doc_line_y(d, 2), lh))
     val () = cache_free(cache)
     val () = doc_free(d)
     val () = println!(
@@ -1332,6 +1331,53 @@ fun inline_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     )
 in
     test_miss(ieq(count, 2) andalso below andalso inline_step andalso block_step)
+end
+
+fun covering_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, k: NodeKind): bool = let
+    val node = (
+        case+ node_covering(d, y, 0, 0) of
+          ~Some_vt(x) => x
+        | ~None_vt() => ~1
+    )
+in
+    node_is_kind(d, node, k)
+end
+
+(* The embed of a task item starts on the row below the box and the box's hit area stays on its
+   own row; an embed outside a list stays on its line, and a later heading gets the section gap. *)
+fun task_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
+    val source = bytes("- [ ] ![[nope-a]]\n![[nope-b]]\n# Baslik\n")
+    val length = buf_len(source)
+    var d: Doc = doc_open()
+    val () = doc_insert_buf(d, source, length)
+    val () = buf_free(source)
+    var cache: Cache = CNil()
+    val lh = 24
+    val height = test_prepare(f, d, cache, r, root, lh, 300, ViewRead)
+    val listed = ieq(isub(embed_top_of(d, 0), UI_TOPBAR_HEIGHT), iadd(doc_line_y(d, 0), lh))
+    val alone = ieq(isub(embed_top_of(d, 1), UI_TOPBAR_HEIGHT), doc_line_y(d, 1))
+    val middle = iadd(doc_line_y(d, 0), idiv(lh, 2))
+    val box_row = covering_kind(d, middle, KTask)
+    val embed_row = covering_kind(d, iadd(middle, lh), KEmbed)
+    val gap =
+        igt(doc_heading_line_top_pad(2, KH1), doc_heading_top_pad_of(KH1))
+            andalso ieq(doc_heading_line_top_pad(0, KH1), doc_heading_top_pad_of(KH1))
+    val () = cache_free(cache)
+    val () = doc_free(d)
+    val () = println!(
+        "event=task_embed listed=",
+        listed,
+        " alone=",
+        alone,
+        " box_row=",
+        box_row,
+        " embed_row=",
+        embed_row,
+        " heading_gap=",
+        gap
+    )
+in
+    test_miss(listed andalso alone andalso box_row andalso embed_row andalso gap)
 end
 
 fun embedded_documents(f: !Font, r: !Rend): Nat = let
@@ -1351,6 +1397,7 @@ in
                 + nested_embeds(f, r, root)
                 + scheduler_fixture(f, r, root)
                 + inline_embed_case(f, r, root)
+                + task_embed_case(f, r, root)
         val removed = fs_unlink(buf_cstr(path))
         val closed = fs_rmdir(buf_cstr(root))
         val () = buf_free(path)

@@ -1,12 +1,6 @@
-fun nested_link_x(f: !Font, r: !Rend, tabs: !Tabs): int =
-    case+ tabs of
-    | TNil() => 0
-    | TCons(d, p, t, s, rest) => let
-            val box_width = doc_visual_width(d)
-            val text_width = imax(1, isub(box_width, iadd(editor_colx(f, r, 0, box_width), 16)))
-        in
-            editor_colx(f, r, selection_x(f, r, tabs), text_width)
-        end
+(* The text of the embed nested in the first tab's embed: it stands alone in its file, so its
+   box starts at the column of the outer text. *)
+fun nested_link_x(f: !Font, r: !Rend, tabs: !Tabs): int = embed_text_x(f, selection_x(f, r, tabs))
 
 fun navigation_kind_matches(kind: EmbedNavigationKind, external: bool): bool =
     case+ kind of

@@ -306,12 +306,10 @@ end
    a probe outside the table (impossible inside [0, n)) ends the search with a miss. *)
 fun search{n:nat} .<n>. (left: int(n), rows: !VisualRows, x: int, lo: int, hi: int): @(bool, int) =
     if left = 0 then
-        (* clamp: the row index below the first row stays at row 0 (lo - 1 would be negative) *)
-        @(true, imax(0, isub(lo, 1)))
-    else if ige(lo, hi) then
-        (* clamp: the row index below the first row stays at row 0 (lo - 1 would be negative) *)
-        @(true, imax(0, isub(lo, 1)))
-    else let
+    (* clamp: the row index below the first row stays at row 0 (lo - 1 would be negative) *)
+    @(true, imax(0, isub(lo, 1))) else if ige(lo, hi) then
+    (* clamp: the row index below the first row stays at row 0 (lo - 1 would be negative) *)
+    @(true, imax(0, isub(lo, 1))) else let
         val mid = iadd(lo, idiv(isub(hi, lo), 2))
         val @(ok, row) = visual_rows_at(rows, mid)
     in

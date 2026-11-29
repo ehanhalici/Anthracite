@@ -268,6 +268,12 @@ fun doc_line_heading_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): NodeKind
 fun doc_heading_scale_of(k: NodeKind): @(int, int)
 fun doc_heading_top_pad_of(k: NodeKind): [p:nat] int(p)
 fun doc_heading_bottom_pad_of(k: NodeKind): [p:nat] int(p)
+(* The pad above a heading of kind k on this line: its own top pad, and for every line but the
+   first also the gap that separates it from the section before. *)
+fun doc_heading_line_top_pad(line: int, k: NodeKind): [p:nat] int(p)
+(* Does a list item holding node i open on the node's own line? *)
+fun doc_node_on_list_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool
+fun doc_node_in_quote{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool
 fun doc_set_caret_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
 fun doc_set_caret_extend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
 fun doc_insert(d: &Doc >> Doc, p: ptr, n: int): void

@@ -68,6 +68,7 @@ vtypedef Hist = [n:nat] HistN(n)
 #include "data_ast/document/private/doc/gap_room.hats"
 #include "data_ast/document/private/doc/count_edit.hats"
 #include "data_ast/document/private/doc/heading_kind.hats"
+#include "data_ast/document/private/doc/node_container.hats"
 #include "data_ast/document/private/doc/node_append.hats"
 #include "data_ast/document/private/doc/find_line_owner_node.hats"
 #include "data_ast/document/private/doc/line_heading_pad.hats"

@@ -152,14 +152,13 @@ fun draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(
 in
 end
 
+fun draw_embed_bar(r: !Rend, x: int, y: int, h: int): void =
+    rend_rect(r, x, y, EMBED_BAR_WIDTH_PIXELS, h, col_accent_hi())
+
 fun draw_missing_embed(f: !Font, r: !Rend, x: int, y: int): void = let
-    val label = "[Icerik bulunamadi]"
-    val tw = font_width(f, r, c_str_ptr(label), c_strlen(label))
-    val w = iadd(tw, 16)
-    val () = rend_rect(r, x, y, w, 24, col_side())
-    val () = ui_draw_border(r, x, y, w, 24, 1, col_line())
+    val () = draw_embed_bar(r, x, y, font_line_h(f))
 in
-    draw_s(f, r, iadd(x, 8), iadd(y, 4), label, col_muted())
+    draw_s(f, r, embed_text_x(f, x), y, "[Icerik bulunamadi]", col_muted())
 end
 
 extern fun first_vis_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scroll: int): int
@@ -197,7 +196,8 @@ fun draw_embed_contents{nD1,tD1:nat}(
     val top = imax(y, viewport_y)
     val bottom = imin(iadd(y, height), iadd(viewport_y, viewport_h))
     val scroll = iadd(doc_line_y(child, doc_line_of(child, target.start)), isub(top, y))
-    val colx = editor_colx(f, r, x, width)
+    val colx = embed_text_x(f, x)
+    val shift = embed_view_shift(f, r, width)
     var previous_y: int = top
     var previous_offset: int = target.start
 in
@@ -210,9 +210,9 @@ in
             f,
             r,
             child,
-            x,
+            isub(x, shift),
             top,
-            width,
+            iadd(width, shift),
             isub(bottom, top),
             scroll,
             lh,
@@ -251,10 +251,10 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
     c: &Cache >> _,
     scratch: &Buf >> _
 ): void = let
-    val colx = editor_colx(f, r, x, child_colw)
+    val colx = embed_text_x(f, x)
     val width =
         if font_text_active(f) then
-            imax(1, isub(iadd(x, w), iadd(colx, 16)))
+            imax(1, isub(iadd(x, w), iadd(colx, EMBED_RIGHT_PADDING_PIXELS)))
         else
             child_colw
     val previous = work_paint_scope(c, isub(viewport_y, iadd(y, 4)), viewport_h)
@@ -264,8 +264,7 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
     val content_height = embedded_target_height(child, target, lh)
     val content_y = iadd(y, 4)
     val content_h = imax(lh, isub(h, 8))
-    val () = rend_rect(r, x, y, w, h, col_side())
-    val () = ui_draw_border(r, x, y, w, h, 1, col_line())
+    val () = draw_embed_bar(r, x, content_y, imin(content_h, imax(lh, content_height)))
     val () = rend_clip_push(r, x, content_y, w, content_h)
     val () = draw_embed_selection(
         f,
@@ -413,36 +412,6 @@ in
     buf_free(anchor)
 end
 
-(* Columns of the leading spaces and tabs of the line holding node i, before
-   the node (a tab moves to the next multiple of 4). *)
-fun indent_cols_m{k:nat} .<k>. (left: int(k), d: !Doc, p: int, e: int, col: int): int =
-    if left = 0 then
-        col
-    else
-        case+ doc_byte_in(d, p, e) of
-        | @{found = true, at = b} =>
-            if ieq(b, CHAR_SPACE) then
-                indent_cols_m(left - 1, d, iadd(p, 1), e, iadd(col, 1))
-            else if ieq(b, CHAR_TAB) then
-                indent_cols_m(left - 1, d, iadd(p, 1), e, imul(iadd(idiv(col, 4), 1), 4))
-            else
-                col
-        | @{found = false, at = _} => col
-
-fun line_indent_columns{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
-    val st = doc_node_start_at(d, i)
-    val ls = doc_line_start(d, doc_line_of(d, st))
-    val width = airlock_int(isub(st, ls))
-in
-    if width > 0 then (
-        if ige(ls, 0) then
-            indent_cols_m(width, d, ls, st, 0)
-        else
-            0
-    ) else
-        0
-end
-
 fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
@@ -465,13 +434,7 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
 ): void = let
     val () = pen_line := ~1
     val () = pen_x := colx
-    val dp = doc_node_depth_at(d, i)
-    (* A list item indented by leading whitespace (a tab is 4 columns) draws its
-     mark and checkbox that many columns right of its tree depth: the box
-     starts after them, not over them. *)
-    val indent =
-        iadd(imul(dp, 20), imul(line_indent_columns(d, i), font_width(f, r, c_str_ptr(" "), 1)))
-    val box_x = iadd(colx, indent)
+    val box_x = iadd(colx, embed_box_indent(f, r, d, i))
     val box_y = isub(y, 4)
     val box_h = imax(iadd(lh, 8), h)
     val @(shown, rel, full, anchor) = resolve_embed_paths(d, i, vault, c)

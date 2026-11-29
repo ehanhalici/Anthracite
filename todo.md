@@ -53,7 +53,7 @@ Son güncelleme: 2026-11-28.
 
 ## Ürün kararları
 
-- **Satır içi gömme:** bir gömmenin satırında liste, alıntı ve görev öneklerinden sonra başka içerik varsa gömme satır içi sayılır. Kutusu metnin altına yerleşir. `- ![[x]]` gibi satırlar blok gömme olarak kalır.
+- **Satır içi gömme:** bir gömmenin satırında liste, alıntı ve görev öneklerinden sonra başka içerik varsa gömme satır içi sayılır. Kutusu metnin altına yerleşir. `- ![[x]]` gibi satırlar blok gömme olarak kalır; gömü, madde işaretinin (görev kutusunun) altındaki satırdan başlar (Obsidian düzeni).
 
 ## Açık konular
 

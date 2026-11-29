@@ -558,7 +558,73 @@ in
         println!("event=check_stroke status=rejected reason=negative_length length=", n)
 end
 
-(* Read view draws the "[ ]" of a task as a square box: an outline when the status is a
+macdef TASK_BOX_MIN_PIXELS = 10
+macdef TASK_BOX_MAX_PIXELS = 28
+macdef TASK_BOX_LEFT_PIXELS = 2
+(* The gap and left offset that stay free inside the two cells of the box. *)
+macdef TASK_BOX_MARGIN_PIXELS = 6
+macdef TASK_TICK_MIN_PIXELS = 2
+(* A rounded corner of the box: its edges stop this far short and a stair joins them. *)
+macdef TASK_BOX_CORNER_PIXELS = 4
+
+(* The rounded corners are stairs of rects, not rend_rrect: the rects join the frame's batch,
+   while a rounded rectangle flushes it, once per task on screen. *)
+fun draw_open_box_edges(r: !Rend, x: int, y: int, s: int, c: uint): void = let
+    val k = TASK_BOX_CORNER_PIXELS
+    val span = isub(s, imul(k, 2))
+    val far = isub(s, 1)
+    val () = rend_rect(r, iadd(x, k), y, span, 1, c)
+    val () = rend_rect(r, iadd(x, k), iadd(y, far), span, 1, c)
+    val () = rend_rect(r, x, iadd(y, k), 1, span, c)
+in
+    rend_rect(r, iadd(x, far), iadd(y, k), 1, span, c)
+end
+
+(* One pixel of a corner, mirrored into all four corners of the box. *)
+fun draw_corner_pixels(r: !Rend, x: int, y: int, s: int, dx: int, dy: int, c: uint): void = let
+    val right = iadd(x, isub(isub(s, 1), dx))
+    val bottom = iadd(y, isub(isub(s, 1), dy))
+    val () = rend_rect(r, iadd(x, dx), iadd(y, dy), 1, 1, c)
+    val () = rend_rect(r, right, iadd(y, dy), 1, 1, c)
+    val () = rend_rect(r, iadd(x, dx), bottom, 1, 1, c)
+in
+    rend_rect(r, right, bottom, 1, 1, c)
+end
+
+fun draw_open_task_box(r: !Rend, x: int, y: int, s: int): void = let
+    val c = col_fm()
+    val () = draw_open_box_edges(r, x, y, s, c)
+    val () = draw_corner_pixels(r, x, y, s, 0, 3, c)
+    val () = draw_corner_pixels(r, x, y, s, 1, 2, c)
+    val () = draw_corner_pixels(r, x, y, s, 1, 1, c)
+    val () = draw_corner_pixels(r, x, y, s, 2, 1, c)
+in
+    draw_corner_pixels(r, x, y, s, 3, 0, c)
+end
+
+(* A filled box with the outline's corners: three inset rows at the top and at the bottom. *)
+fun draw_filled_box(r: !Rend, x: int, y: int, s: int, c: uint): void = let
+    val k = TASK_BOX_CORNER_PIXELS
+    val () = rend_rect(r, x, iadd(y, 3), s, isub(s, 6), c)
+    val () = rend_rect(r, iadd(x, k - 1), y, isub(s, imul(k - 1, 2)), 1, c)
+    val () = rend_rect(r, iadd(x, 1), iadd(y, 1), isub(s, 2), 2, c)
+    val () = rend_rect(r, iadd(x, 1), iadd(y, isub(s, 3)), isub(s, 2), 2, c)
+in
+    rend_rect(r, iadd(x, k - 1), iadd(y, isub(s, 1)), isub(s, imul(k - 1, 2)), 1, c)
+end
+
+fun draw_done_task_box(r: !Rend, x: int, y: int, s: int): void = let
+    val () = draw_filled_box(r, x, y, s, col_task())
+    val u = imax(TASK_TICK_MIN_PIXELS, idiv(s, 12))
+    val a = idiv(imul(s, 17), 100)
+    val x1 = iadd(x, idiv(imul(s, 22), 100))
+    val y1 = iadd(y, idiv(s, 2))
+    val () = check_stair(a, r, x1, y1, 1, u, col_bg())
+in
+    check_stair(idiv(imul(s, 38), 100), r, iadd(x1, a), iadd(y1, a), ~1, u, col_bg())
+end
+
+(* Read view draws the "[ ]" of a task as a small rounded box: a thin outline when the status is a
    space, filled with a check mark for any other status. The box sits in the two cells
    the projection leaves for the three bytes; the box and its gap stay inside the hit area. *)
 fun draw_task_box{nD1,tD1:nat}(
@@ -576,26 +642,14 @@ fun draw_task_box{nD1,tD1:nat}(
 ): void = let
     val p0 = visual_offset_point(f, d, st, colx, oy, scroll, scratch)
     val p1 = visual_offset_point(f, d, en, colx, oy, scroll, scratch)
-    val s = imax(10, imin(32, imin(idiv(imul(lh, 4), 5), isub(isub(p1.x, p0.x), 6))))
-    val x = iadd(p0.x, 2)
+    val room = isub(isub(p1.x, p0.x), TASK_BOX_MARGIN_PIXELS)
+    val wanted = imin(TASK_BOX_MAX_PIXELS, imin(idiv(imul(lh, 3), 5), room))
+    val s = imax(TASK_BOX_MIN_PIXELS, wanted)
+    val x = iadd(p0.x, TASK_BOX_LEFT_PIXELS)
     val y = iadd(p0.y, idiv(isub(lh, s), 2))
-    val t = imax(1, idiv(s, 12))
 in
-    if ieq(status, CHAR_SPACE) then let
-        val c = col_muted()
-        val () = rend_rect(r, x, y, s, t, c)
-        val () = rend_rect(r, x, iadd(y, isub(s, t)), s, t, c)
-        val () = rend_rect(r, x, y, t, s, c)
-    in
-        rend_rect(r, iadd(x, isub(s, t)), y, t, s, c)
-    end else let
-        val () = rend_rect(r, x, y, s, s, col_task())
-        val u = imax(2, idiv(s, 10))
-        val a = idiv(imul(s, 17), 100)
-        val x1 = iadd(x, idiv(imul(s, 22), 100))
-        val y1 = iadd(y, idiv(s, 2))
-        val () = check_stair(a, r, x1, y1, 1, u, col_bg())
-    in
-        check_stair(idiv(imul(s, 38), 100), r, iadd(x1, a), iadd(y1, a), ~1, u, col_bg())
-    end
+    if ieq(status, CHAR_SPACE) then
+        draw_open_task_box(r, x, y, s)
+    else
+        draw_done_task_box(r, x, y, s)
 end

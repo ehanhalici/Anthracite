@@ -25,8 +25,8 @@ fun document_base(p: FontDocumentMetrics, asc: int, height: int): FontDocumentMe
     if igt(p.height, 0) then
         p
     else
-        (* clamp: the descent below the ascent is empty when the line height does not pass it *)
-        @{ascent = asc, descent = imax(0, isub(height, asc)), height = height}
+    (* clamp: the descent below the ascent is empty when the line height does not pass it *)
+    @{ascent = asc, descent = imax(0, isub(height, asc)), height = height}
 
 implement font_document_metrics(f) =
     case+ f of
