@@ -206,6 +206,39 @@ in
         line_bsearch_left(n, d, off, 0, n - 1, 0)
 end
 
+(* Lines line + 1 .. n - 1 remain to be passed; the start of `line` is at most off. *)
+fun line_forward{nD1,tD1:nat}{l,k:nat} .<k>. (
+    left: int(k),
+    d: !DocOf(nD1, tD1),
+    n: int,
+    line: int(l),
+    off: int
+): [r:nat] int(r) =
+    if left = 0 then
+        line
+    else if ige(iadd(line, 1), n) then
+        line
+    else if igt(doc_line_start(d, line + 1), off) then
+        line
+    else
+        line_forward(left - 1, d, n, line + 1, off)
+
+implement doc_line_from(d, line, off) = let
+    val n = d_nlines(d)
+    val [l:int] l = airlock_int(line)
+in
+    if n <= 1 then
+        0
+    else if ile(off, 0) then
+        0
+    else if l < 0 then
+        doc_line_of(d, off)
+    else if ige(l, n) orelse igt(doc_line_start(d, l), off) then
+        doc_line_of(d, off)
+    else
+        line_forward(n, d, n, l, off)
+end
+
 fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, off: int): void =
     case+ d of
     | @DOC(s) => let

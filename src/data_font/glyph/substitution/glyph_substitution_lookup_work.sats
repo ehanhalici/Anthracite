@@ -73,6 +73,15 @@ fun glyph_substitution_context{nb:nat}{gm:nat | gm <= nb}(
     arena: &GlyphContextArena >> GlyphContextArena,
     remaining: &int >> int
 ): GlyphSubstitutionStep
+(* True when lookup is a chain-context lookup none of whose subtables can open at the present glyph
+   of current (ot_context_may_start): glyph_substitution_step there answers "unchanged", whatever the
+   lookup flags, so a walk may pass the glyph without entering a frame. False in every other case. *)
+fun glyph_substitution_context_closed{nb:nat}(
+    b: !BufN(nb),
+    g: !OtSubstitutionGraph,
+    lookup: int,
+    current: GlyphView
+): bool
 fun glyph_substitution_step{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtSubstitutionGraph,

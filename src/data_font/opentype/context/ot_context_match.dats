@@ -123,5 +123,58 @@ in
     matched_in(b, info, domain, cache, input, count, start, inputLimit)
 end
 
+fun covered{nb,m:nat | m <= nb}{n,s:nat | s < n}(
+    b: !BufN(nb),
+    cache: !OtCoverageCache(m, n, n),
+    slot: int(s),
+    glyph: int
+): bool = let
+    val result = ot_coverage_index_bound{nb,m}(b, ot_cov_cache_get(cache, slot), glyph)
+in
+    result.found
+end
+
+(* Formats 1 and 2 test slot 0 against the first input glyph before anything else (sets); format 3
+   tests the first input slot, which follows the backtrack slots (ot_context_direct_match). *)
+fun opens{nb,m:nat | m <= nb}{n:pos}(
+    b: !BufN(nb),
+    info: &OtContextInfoOf(m),
+    cache: !OtCoverageCache(m, n, n),
+    glyph: int
+): bool = let
+    val p = info.pattern
+    val slot = p.backCount
+in
+    case+ info.encoding of
+    | ContextGlyphs() => covered(b, cache, 0, glyph)
+    | ContextClasses() => covered(b, cache, 0, glyph)
+    | ContextCoverages() =>
+        if p.inputCount = 0 then
+            true
+        else if slot < ot_cov_cache_count(cache) then
+            covered(b, cache, slot, glyph)
+        else
+            true
+end
+
+(* A program read with fewer bytes than its image takes the matching path, which logs it. *)
+fun started{nb,m:nat}{n:pos}(
+    b: !BufN(nb),
+    info: &OtContextInfoOf(m),
+    cache: !OtCoverageCache(m, n, n),
+    glyph: int
+): bool =
+    if info.image <= bufn_capacity(b) then
+        opens(b, info, cache, glyph)
+    else
+        true
+
+implement ot_context_may_start(b, program, glyph) = let
+    val+ OtContextProgram{m0}{n0}(info0, domain, cache) = program
+    var info: OtContextInfoOf(m0) = info0
+in
+    started(b, info, cache, glyph)
+end
+
 implement ot_context_match_n(b, program, input, count, start) =
     ot_context_match_bounded_n(b, program, input, count, start, isub(count, start))

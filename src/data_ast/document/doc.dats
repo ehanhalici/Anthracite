@@ -71,6 +71,7 @@ vtypedef Hist = [n:nat] HistN(n)
 #include "data_ast/document/private/doc/node_container.hats"
 #include "data_ast/document/private/doc/node_append.hats"
 #include "data_ast/document/private/doc/find_line_owner_node.hats"
+#include "data_ast/document/private/doc/edit_damage.hats"
 #include "data_ast/document/private/doc/line_heading_pad.hats"
 #include "data_ast/document/private/doc/doc_insert_reparse.hats"
 #include "data_ast/document/private/doc/doc_down_target.hats"

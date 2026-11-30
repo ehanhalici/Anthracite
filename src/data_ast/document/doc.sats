@@ -349,6 +349,11 @@ fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
 fun doc_line_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [y:nat] int(y)
 fun doc_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
 fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): [l:nat] int(l)
+(* doc_line_of(d, off) found by walking forward from `line`: a sweep over offsets that do not
+   fall (nodes in order) passes its last answer as `line` and pays O(lines passed) instead of a
+   search per offset. An offset before the start of `line`, or a line outside the table, is
+   answered by doc_line_of itself, so the result never depends on the cursor. *)
+fun doc_line_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, off: int): [l:nat] int(l)
 fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, until: lint): void
 fun doc_set_flash_span{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
@@ -446,6 +451,10 @@ fun folds_apply_edit{nD1,tD1:nat}(
 (* The parsed span in bytes (ByteOffset: stored by the parser through doc_set_span unchecked, 0 before a parse). *)
 fun doc_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ByteOffset
 fun doc_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void
+(* Where the last parse started (ByteOffset, unchecked like doc_span): doc_clear_nodes resets it to
+   0, a reparse stores its first parsed offset; the parse covered [from, from + doc_span). *)
+fun doc_span_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ByteOffset
+fun doc_set_span_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void
 fun lines_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, oldlen: int, newlen: int): void
 (* The wrap width in columns: the cached one, or 80 when none is cached. *)
 fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:pos] int(w)

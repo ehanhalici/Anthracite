@@ -1,4 +1,6 @@
-(* Usage: document_performance VAULT FILE [read|edit] [jump|wheel|page] *)
+(* Usage: document_performance VAULT FILE [read|edit] [jump|wheel|page|type|caret]
+   type / caret (edit view): after the background drain, one inserted character / one caret
+   move down per frame in the middle of the document, then the drain and idle frames. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -22,6 +24,7 @@ staload "data_ast/document/doc_layout_cache.sats"
 staload "data_ast/layout/layout_engine.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/render/ui_render.sats"
+staload "ui_workspace/visual/visual_layout.sats"
 #include "support/test_clock.hats"
 #include "support/test_frame.hats"
 #include "support/test_font_start.hats"
@@ -47,6 +50,16 @@ in
     println!(" total_ns=", total, " max_ns=", mx)
 end
 
+(* The os/fs_buf.dats system call counters. *)
+fun report_file_io(): void = let
+    val () = counter("read_bytes", PERF_READ_BYTES)
+    val () = counter("file_reads", PERF_FILE_READS)
+    val () = counter("file_writes", PERF_FILE_WRITES)
+    val () = counter("write_bytes", PERF_WRITE_BYTES)
+in
+    counter("fs_metadata", PERF_FS_METADATA)
+end
+
 fun report(): void = let
     val () = counter("document_loads", PERF_DOCUMENT_LOADS)
     val () = counter("ast_parses", PERF_AST_PARSES)
@@ -58,7 +71,7 @@ fun report(): void = let
     val () = counter("width_queries", PERF_WIDTH_QUERIES)
     val () = counter("shape_calls", PERF_SHAPE_CALLS)
     val () = counter("shaped_bytes", PERF_SHAPED_BYTES)
-    val () = counter("read_bytes", PERF_READ_BYTES)
+    val () = report_file_io()
     val () = counter("paint_rows", PERF_PAINT_ROWS)
     val () = counter("embed_hits", PERF_EMBED_HITS)
     val () = counter("embed_misses", PERF_EMBED_MISSES)
@@ -87,6 +100,17 @@ end
 macdef SCENARIO_JUMP = 0
 macdef SCENARIO_WHEEL = 1
 macdef SCENARIO_PAGE = 2
+macdef SCENARIO_TYPE = 3
+macdef SCENARIO_CARET = 4
+(* Typing scenario: edits, the caret column on the first line of at least TYPE_LINE_MIN_BYTES
+   from the middle of the document, and the sample indexes of its frames. *)
+macdef TYPE_EDITS = 40
+macdef TYPE_LINE_MIN_BYTES = 40
+macdef TYPE_CARET_COLUMN = 10
+macdef TYPE_EDIT_SAMPLE_INDEX = 9997
+macdef TYPE_DRAIN_SAMPLE_INDEX = 9996
+macdef TYPE_IDLE_SAMPLE_INDEX = 9995
+macdef TYPE_PREPARE_SAMPLE_INDEX = 9994
 macdef WHEEL_STEP_PIXELS = 48
 macdef WHEEL_FRAME_SAMPLES = 120
 (* Profiler sample tags; match tools/performance/map_c_to_ats.py --tag names. *)
@@ -96,6 +120,7 @@ macdef TAG_IDLE = 3
 macdef TAG_PREWARM = 4
 macdef TAG_SCROLL = 5
 macdef TAG_BACKGROUND = 6
+macdef TAG_TYPE = 7
 
 fun view_height(): int = isub(VIEW_HEIGHT_PIXELS, UI_TOPBAR_HEIGHT)
 
@@ -104,6 +129,10 @@ fun scenario_name(s: int): string =
         "wheel"
     else if ieq(s, SCENARIO_PAGE) then
         "page"
+    else if ieq(s, SCENARIO_TYPE) then
+        "type"
+    else if ieq(s, SCENARIO_CARET) then
+        "caret"
     else
         "jump"
 
@@ -194,8 +223,13 @@ in
     @(t1 - t0, t2 - t1, t3 - t2)
 end
 
+fun is_type_index(index: int): bool =
+    ige(index, TYPE_PREPARE_SAMPLE_INDEX) andalso ile(index, TYPE_EDIT_SAMPLE_INDEX)
+
 fun sample_tag(index: int): int =
-    if ieq(index, PREWARM_SAMPLE_INDEX) then
+    if is_type_index(index) then
+        TAG_TYPE
+    else if ieq(index, PREWARM_SAMPLE_INDEX) then
         TAG_PREWARM
     else if ieq(index, BACKGROUND_SAMPLE_INDEX) then
         TAG_BACKGROUND
@@ -205,6 +239,31 @@ fun sample_tag(index: int): int =
         TAG_IDLE
     else
         TAG_SCROLL
+
+fun type_phase(scenario: int, index: int): string =
+    if ieq(index, TYPE_EDIT_SAMPLE_INDEX) then (
+        if ieq(scenario, SCENARIO_CARET) then
+            "caret_move"
+        else
+            "type_edit"
+    ) else if ieq(index, TYPE_DRAIN_SAMPLE_INDEX) then
+        "type_drain"
+    else if ieq(index, TYPE_IDLE_SAMPLE_INDEX) then
+        "type_idle"
+    else
+        "type_prepare"
+
+(* The main thread's own share (workers shape too) and the lines still waiting for shaping. *)
+fun main_counter(name: string, key: int): void =
+    println!("event=performance_counter name=", name, " value=", performance_here(key))
+
+fun report_main{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = let
+    val () = main_counter("main_wrap_lines", PERF_WRAP_LINES)
+    val () = main_counter("main_shape_calls", PERF_SHAPE_CALLS)
+    val () = main_counter("main_shaped_bytes", PERF_SHAPED_BYTES)
+in
+    println!("event=performance_counter name=pending_lines value=", visual_layout_pending(d))
+end
 
 fun sample{nD1,tD1:nat}(
     f: !Font,
@@ -227,7 +286,9 @@ fun sample{nD1,tD1:nat}(
     val () = performance_set_sample_tag(0)
     val tag = sample_tag(index)
     val phase: string =
-        if ieq(tag, TAG_PREWARM) then
+        if ieq(tag, TAG_TYPE) then
+            type_phase(scenario, index)
+        else if ieq(tag, TAG_PREWARM) then
             "prewarm_scroll"
         else if ieq(tag, TAG_BACKGROUND) then
             "background"
@@ -257,6 +318,7 @@ fun sample{nD1,tD1:nat}(
         " pending=",
         cache_work_pending(cache)
     )
+    val () = report_main(d)
 in
     report()
 end
@@ -428,8 +490,125 @@ fun frames{nD1,tD1:nat}(
             prewarm(SCROLL_FRAME_SAMPLES / 2, f, r, p, d, vault, cache, scratch, mode, 0)
     val maximum = scroll_range(d)
 in
-    scrolling_checked(
-        scenario_frames(scenario),
+    if ige(scenario, SCENARIO_TYPE) then
+        ()
+    else
+        scrolling_checked(
+            scenario_frames(scenario),
+            f,
+            r,
+            p,
+            d,
+            vault,
+            cache,
+            scratch,
+            mode,
+            scenario,
+            maximum
+        )
+end
+
+fun line_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int =
+    if ilt(iadd(line, 1), doc_nlines(d)) then
+        doc_line_start(d, iadd(line, 1))
+    else
+        doc_text_len(d)
+
+(* The first line from `line` on longer than TYPE_LINE_MIN_BYTES (a paragraph). *)
+fun long_line_from{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), line: int): int =
+    if left = 0 then
+        line
+    else if igt(isub(line_end(d, line), doc_line_start(d, line)), TYPE_LINE_MIN_BYTES) then
+        line
+    else
+        long_line_from(left - 1, d, iadd(line, 1))
+
+fun edit_once(d: &Doc >> Doc, scenario: int, key: !Buf): void =
+    if ieq(scenario, SCENARIO_CARET) then
+        doc_down_move(d)
+    else
+        doc_insert_buf(d, key, buf_len(key))
+
+fun edits{n:nat} .<n>. (
+    left: int(n),
+    f: !Font,
+    r: !Rend,
+    p: !Plat,
+    d: &Doc >> Doc,
+    vault: !Buf,
+    cache: &Cache >> _,
+    scratch: &Buf >> _,
+    scenario: int,
+    scroll: int,
+    key: !Buf
+): void =
+    if left = 0 then
+        ()
+    else let
+        val () = edit_once(d, scenario, key)
+        val () = sample(
+            f,
+            r,
+            p,
+            d,
+            vault,
+            cache,
+            scratch,
+            ViewEdit,
+            scenario,
+            TYPE_EDIT_SAMPLE_INDEX,
+            scroll
+        )
+    in
+        edits(left - 1, f, r, p, d, vault, cache, scratch, scenario, scroll, key)
+    end
+
+(* Caret on a mid-document paragraph, the view a third of a page above it, settled. *)
+fun type_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+    val n = doc_nlines(d)
+    val line = long_line_from(n, d, idiv(n, 2))
+    val () = doc_set_cursor_active(d, true)
+    val () = doc_set_caret_move(d, iadd(doc_line_start(d, line), TYPE_CARET_COLUMN))
+in
+    (* clamp: a caret line within a third of a page of the top scrolls to the top (offset 0) *)
+    imin(scroll_range(d), imax(0, isub(doc_line_y(d, line), idiv(view_height(), 3))))
+end
+
+fun drained{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    p: !Plat,
+    d: !DocOf(nD1, tD1),
+    vault: !Buf,
+    cache: &Cache >> _,
+    scratch: &Buf >> _,
+    scenario: int,
+    index: int,
+    scroll: int
+): void = let
+    val () = sample(f, r, p, d, vault, cache, scratch, ViewEdit, scenario, index, scroll)
+in
+    settle(SETTLE_FRAME_LIMIT, f, r, p, d, vault, cache, scratch, ViewEdit, scenario, index, scroll)
+end
+
+fun typing(
+    f: !Font,
+    r: !Rend,
+    p: !Plat,
+    d: &Doc >> Doc,
+    vault: !Buf,
+    cache: &Cache >> _,
+    scratch: &Buf >> _,
+    scenario: int
+): void = let
+    val scroll = type_start(d)
+    val () = drained(f, r, p, d, vault, cache, scratch, scenario, TYPE_PREPARE_SAMPLE_INDEX, scroll)
+    var key = buf_make(2)
+    val () = buffer_append_string(key, "e")
+    val () = edits(TYPE_EDITS, f, r, p, d, vault, cache, scratch, scenario, scroll, key)
+    val () = buf_free(key)
+    val () = drained(f, r, p, d, vault, cache, scratch, scenario, TYPE_DRAIN_SAMPLE_INDEX, scroll)
+    val () = sample(
         f,
         r,
         p,
@@ -437,10 +616,13 @@ in
         vault,
         cache,
         scratch,
-        mode,
+        ViewEdit,
         scenario,
-        maximum
+        TYPE_IDLE_SAMPLE_INDEX,
+        scroll
     )
+in
+    sample(f, r, p, d, vault, cache, scratch, ViewEdit, scenario, TYPE_IDLE_SAMPLE_INDEX, scroll)
 end
 
 (* The benchmark's own time source (it has no Ingress): the monotonic clock as an Instant. *)
@@ -488,6 +670,11 @@ fun benchmark(
             frames(f, r, p, d, vault, cache, scratch, mode, scenario)
         else
             ()
+    val () =
+        if loaded andalso ige(scenario, SCENARIO_TYPE) then
+            typing(f, r, p, d, vault, cache, scratch, scenario)
+        else
+            ()
     val () = cache_free(cache)
     val () = buf_free(scratch)
     val () = buf_free(vault)
@@ -528,6 +715,10 @@ in
                 SCENARIO_WHEEL
             else if c_strcmp(c_argv(4), "page") = 0 then
                 SCENARIO_PAGE
+            else if c_strcmp(c_argv(4), "type") = 0 then
+                SCENARIO_TYPE
+            else if c_strcmp(c_argv(4), "caret") = 0 then
+                SCENARIO_CARET
             else
                 SCENARIO_JUMP
         val () = print!(

@@ -246,11 +246,20 @@ implement doc_layout_cache_height(d) =
 
 implement doc_layout_cache_store(d, version, key, height, mode, wrap) = let
     val @(r0, r1) = doc_raw_lines(d, mode)
+    val visual = doc_visual_active(d)
 in
     case+ d of
     | @DOC(s) => let
             val () = layout_cache_store(s.lay, version, key, height, mode, wrap)
             val () = layout_raw_store(s.lay, r0, r1)
+            (* A layout of the current version consumed the edits recorded so far. *)
+            val () =
+                if ieq(version, s.ver) then (
+                    s.edit_base := ~1;
+                    s.edit_ver := ~1;
+                    s.edit_visual := visual
+                ) else
+                    ()
         in
             fold@(d)
         end
@@ -271,6 +280,7 @@ implement doc_clear_nodes(d) =
             val () = buf_clear(s.anchors)
             val () = s.parse_generation := iadd(s.parse_generation, 1)
             val () = s.parse_status := PARSE_OK
+            val () = s.span_from := 0
             val () = nodes_clear(s.nodes)
         in
             fold@(d)

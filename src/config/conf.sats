@@ -41,9 +41,10 @@ datavtype SessionTabs(int) =
 fun session_tabs_free{n:nat}(ts: SessionTabs(n)): void
 
 (* A session of n saved tabs. The fields, in order:
-   font_path ("" = the catalogue's first regular font), font_px, doc_font_px, viewmode,
-   split, side_open, sidew, active, righti (each an index of one of the n tabs, None_vt
-   only when there is no tab), tabs, open_dirs (one directory per line). *)
+   font_path ("" = the embedded default face, else the catalogue's first regular font),
+   font_px, doc_font_px, viewmode, split, side_open, sidew, active, righti (each an index
+   of one of the n tabs, None_vt only when there is no tab), tabs, open_dirs (one
+   directory per line). *)
 datavtype Session =
     | {n:nat} SessionOf of (
           Buf,
@@ -93,7 +94,7 @@ fun conf_rejects_free(r: ConfRejectList): void
    scroll       0 (the top of the note)
    pane         PaneLeft
    tab          the entry is skipped (its path is not a closed string)
-   font_path    "" (the catalogue's first regular font) *)
+   font_path    "" (the embedded default face, else the catalogue's first regular font) *)
 fun session_fallback_font_px(): FontPx
 fun session_fallback_doc_font_px(editor: FontPx): FontPx
 fun session_fallback_viewmode(): ViewMode

@@ -127,108 +127,14 @@ fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf, out_vsel: &int >> int):
         ()
     end
 
-fun font_byte_lower(b: int): int =
-    if ige(b, 65) andalso ile(b, 90) then
-        iadd(b, 32)
-    else
-        b
-
-(* b[off, off + 7) is "regular" up to ASCII case; the caller proved off + 7 <= n. *)
-fun regular_at{n:nat}{o:nat | o + 7 <= n}(b: !BufN(n), off: int(o)): bool =
-    ieq(font_byte_lower(bufn_get(b, off)), 114)
-        andalso ieq(font_byte_lower(bufn_get(b, off + 1)), 101)
-        andalso ieq(font_byte_lower(bufn_get(b, off + 2)), 103)
-        andalso ieq(font_byte_lower(bufn_get(b, off + 3)), 117)
-        andalso ieq(font_byte_lower(bufn_get(b, off + 4)), 108)
-        andalso ieq(font_byte_lower(bufn_get(b, off + 5)), 97)
-        andalso ieq(font_byte_lower(bufn_get(b, off + 6)), 114)
-
-(* The name occupies [o, o + l) inside the capacity, so every window is proven. *)
-fun regular_scan{n,o,l:nat | o + l <= n}{p:nat | p <= l} .<l-p>. (
-    b: !BufN(n),
-    o: int(o),
-    l: int(l),
-    p: int(p)
-): bool =
-    if p + 7 > l then
-        false
-    else if regular_at(b, o + p) then
-        true
-    else
-        regular_scan(b, o, l, p + 1)
-
-fun regular_name{n:nat}(b: &BufN(n) >> BufN(n2), off: int, len: int): #[n2:nat] bool = let
-    val [o:int] o = airlock_int(off)
-    val [l:int] l = airlock_int(len)
-in
-    if o < 0 then let
-        val () = println!("event=font_name_scan status=rejected reason=negative_name_offset")
-    in
-        false
-    end else if l < 0 then let
-        val () = println!("event=font_name_scan status=rejected reason=negative_name_length")
-    in
-        false
-    end else let
-        val () = bufn_reserve(b, o + l)
-    in
-        regular_scan(b, o, l, 0)
-    end
-end
-
-fun fname_has_regular(names: &Buf >> _, off: int, len: int): bool = let
-    val () = buf_index_var(names)
-    val r = regular_name(names, off, len)
-    val () = buf_unindex_var(names)
-in
-    r
-end
-
-fun pick_regular_font_idx_m{n:nat} .<n>. (
-    rem: int(n),
-    fnames: &Buf >> _,
-    fmeta: &Buf >> _,
-    i: int
-): int =
-    if rem = 0 then
-        0
-    else (
-        case+ path_meta_row(fmeta, i) of
-        | ~Some_vt(row) => let
-                val ok =
-                    ige(row.name_len, 7)
-                        andalso fname_has_regular(fnames, row.name_off, row.name_len)
-            in
-                if ok then
-                    i
-                else
-                    pick_regular_font_idx_m(rem - 1, fnames, fmeta, iadd(i, 1))
-            end
-        | ~None_vt() => 0
-    )
-
+(* No font named: the embedded default face when the catalogue holds it, else the first regular one. *)
 fun pick_first_font(
     fpath: &Buf >> Buf,
     fnames: &Buf >> _,
     fpaths: !Buf,
     fmeta: &Buf >> _,
     fcnt: int
-): void = let
-    val [k:int] k = airlock_int(fcnt)
-in
-    if ieq(buf_len(fpath), 0) then (
-        if k > 0 then let
-            val sel = pick_regular_font_idx_m(k, fnames, fmeta, 0)
-        in
-            case+ path_meta_row(fmeta, sel) of
-            | ~Some_vt(row) =>
-                buffer_append_range(fpath, fpaths, row.path_off, iadd(row.path_off, row.path_len))
-            | ~None_vt() => ()
-        end else
-            ()
-    ) else
-        ()
-end
+): void = ui_font_fill_default(fpath, fnames, fpaths, fmeta, fcnt, embedded_font_default_ref())
 
 fun open_resolve_vault(pf: !Ingress | vault: string): @(Buf, int) = let
     var vb = buf_make(OPEN_RESOLVE_VAULT_BUFFER_INITIAL_BYTES)
@@ -259,7 +165,7 @@ in
     @(vpaths, vnames, vmeta, vcnt)
 end
 
-(* The session, then the first regular font of the catalogue when none is named. *)
+(* The session, then the embedded default face (else the first regular font) when none is named. *)
 fun open_init_session(
     pf: !Ingress | vb: !Buf,
     f_vsel: Toggle,

@@ -22,6 +22,19 @@ staload "support/test_os_airlock.sats"
 macdef DEFAULT_REPEAT = 20
 macdef MAX_REPEAT = 10000
 
+(* The os/fs_buf.dats system call counters of one run, on its result line. *)
+fun print_file_io(): void =
+    print!(
+        " file_reads=",
+        performance_value(PERF_FILE_READS),
+        " file_writes=",
+        performance_value(PERF_FILE_WRITES),
+        " write_bytes=",
+        performance_value(PERF_WRITE_BYTES),
+        " fs_metadata=",
+        performance_value(PERF_FS_METADATA)
+    )
+
 fun run_once(pf: !Ingress | vault: !Buf, query: !Buf, index: int): void = let
     var hits = buf_make(0)
     var meta = buf_make(0)
@@ -44,6 +57,7 @@ fun run_once(pf: !Ingress | vault: !Buf, query: !Buf, index: int): void = let
         " ast_parses=",
         performance_value(PERF_AST_PARSES)
     )
+    val () = print_file_io()
     val () = println!(
         " read_bytes=",
         performance_value(PERF_READ_BYTES),

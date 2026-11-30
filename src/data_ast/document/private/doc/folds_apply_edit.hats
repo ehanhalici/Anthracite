@@ -140,6 +140,23 @@ implement doc_span(d) = d_span(d)
 
 implement doc_set_span(d, v) = d_set_span(d, v)
 
+implement doc_span_from(d) =
+    case+ d of
+    | @DOC(s) => let
+            val v = s.span_from
+        in
+            fold@(d);
+            v
+        end
+
+implement doc_set_span_from(d, v) =
+    case+ d of
+    | @DOC(s) => let
+            val () = s.span_from := v
+        in
+            fold@(d)
+        end
+
 fun take_uhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Hist =
     case+ d of
     | @DOC(s) => let

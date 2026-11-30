@@ -12,6 +12,7 @@ staload "data_text/source/text_source.sats"
 
 implement fs_read_buf(fd, b, n) = let
     val bytes = checked_or_neg1("fs_read_buf", fs_read(fd, buf_ptr(b), n))
+    val () = performance_note(PERF_FILE_READS, 1)
     val () = performance_note(PERF_READ_BYTES, bytes)
 in
     bytes
@@ -19,6 +20,66 @@ end
 
 implement fs_write_buf(path, b, n) =
     checked_flag("fs_write_buf", fs_atomic_write(path, buf_ptr(b), n))
+
+(* ---- Counted system calls (fs.sats): one count per call, nothing when counters are off. *)
+fun note_metadata_call(): void = performance_note(PERF_FS_METADATA, 1)
+
+(* An atomic write is one write and one fsync of its temporary file, then a rename. *)
+implement fs_atomic_write(path, buf, n) = let
+    val () = performance_note(PERF_FILE_WRITES, 1)
+    val () = performance_note(PERF_WRITE_BYTES, n)
+in
+    fs_atomic_write_uncounted(path, buf, n)
+end
+
+(* A copy also ends with an fsync; its bytes are not known here. *)
+implement fs_copy_file(src, dst) = let
+    val () = performance_note(PERF_FILE_WRITES, 1)
+in
+    fs_copy_file_uncounted(src, dst)
+end
+
+implement fs_size(path) = let
+    val () = note_metadata_call()
+in
+    fs_size_uncounted(path)
+end
+
+implement fs_isdir(path) = let
+    val () = note_metadata_call()
+in
+    fs_isdir_uncounted(path)
+end
+
+implement fs_exists(path) = let
+    val () = note_metadata_call()
+in
+    fs_exists_uncounted(path)
+end
+
+implement dir_open(path) = let
+    val () = note_metadata_call()
+in
+    dir_open_uncounted(path)
+end
+
+implement fs_stat_stamp_raw(path, seconds, nanoseconds, length, device, inode) = let
+    val () = note_metadata_call()
+in
+    fs_stat_stamp_uncounted(path, seconds, nanoseconds, length, device, inode)
+end
+
+implement fs_birth_raw(path, seconds, nanoseconds) = let
+    val () = note_metadata_call()
+in
+    fs_birth_uncounted(path, seconds, nanoseconds)
+end
+
+implement fs_birth_attr_get(path, seconds, nanoseconds) = let
+    val () = note_metadata_call()
+in
+    fs_birth_attr_get_uncounted(path, seconds, nanoseconds)
+end
 
 implement dir_next_buf(d, name, namemax, isdir) =
     checked_flag("dir_next_buf", dir_next(d, buf_ptr(name), namemax, isdir))

@@ -144,8 +144,29 @@ datatype LinePending =
 fun visual_rows_line_pending(rows: !VisualRows, line: int): LinePending
 (* The same test on the detached line table and row data of n rows (a splice source). *)
 fun visual_lines_pending(lines: &Buf >> _, data: &Buf >> _, n: int, line: int): LinePending
-(* Pending-line count lives in the word after the line index (see visual_projection_make). *)
+
+(* Line table (visual_projection_make): word l (l <= lines) is the first row of line l, word
+   lines + 1 + l is the wrap target line l was shaped for (VISUAL_LINE_TARGET_NONE: the line
+   is not shaped), the last word is the pending-line count. A rebuild compares the target, the
+   style and the projected bytes of a line before it carries the line's rows. *)
+macdef VISUAL_LINE_TARGET_NONE = ~1
+
+(* The lines of the table (0 for a table without target words). *)
+fun visual_rows_lines(rows: !VisualRows): [n:nat] int(n)
+(* @(false, _) for a line outside the table. *)
+fun visual_rows_target(rows: !VisualRows, line: int): @(bool, int)
+(* A line outside the table is rejected visibly and nothing is stored. *)
+fun visual_rows_set_target(rows: !VisualRows, line: int, target: int): void
+(* visual_key_context_matches without the raw (caret) lines and the view range: rows built
+   under a and b may share a line's rows when that line's own inputs are equal (the range only
+   decides whether a line is shaped, which its stored target records). *)
+fun visual_key_carry_matches(a: VisualKey, b: VisualKey): bool
+(* Pending-line count lives in the last word of the line table (see visual_projection_make). *)
 fun visual_rows_pending(rows: !VisualRows): [n:nat] int(n)
 (* A negative count is rejected visibly and the stored count stays. *)
 fun visual_rows_set_pending(rows: !VisualRows, count: int): void
 fun visual_plans_forget_from(plans: !VisualPlans, row: int): void
+(* The plan slots move into the result (which holds no paragraphs); `plans` keeps its paragraph
+   analyses and gets empty slots of the same count. A splice moves the plans of the rows it copies
+   from the result to their new row index, so no plan is kept under an index that changed. *)
+fun visual_plans_detach(plans: &VisualPlans >> VisualPlans): VisualPlans

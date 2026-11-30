@@ -35,6 +35,19 @@ fun projection(a: VisualProjection, b: VisualProjection): bool =
 fun same_face(font: int, generation: int, current: int, current_generation: int): bool =
     ilt(font, 0) orelse (ieq(font, current) andalso ieq(generation, current_generation))
 
+(* The view range moves with every edit (its end is the text length when unbounded); it only
+   decides per line whether the line is shaped, which the carried line's target records. *)
+implement visual_key_carry_matches(a, k) =
+    ieq(a.width, k.width)
+        andalso ieq(a.px, k.px)
+        andalso ieq(a.height, k.height)
+        andalso ieq(a.ascent, k.ascent)
+        andalso same_face(a.primary, a.primaryGeneration, k.primary, k.primaryGeneration)
+        andalso same_face(a.fallback, a.fallbackGeneration, k.fallback, k.fallbackGeneration)
+        andalso same_face(a.symbol, a.symbolGeneration, k.symbol, k.symbolGeneration)
+        andalso same_face(a.emoji, a.emojiGeneration, k.emoji, k.emojiGeneration)
+        andalso projection(a.projection, k.projection)
+
 implement visual_key_context_matches(a, k) =
     ieq(a.width, k.width)
         andalso ieq(a.px, k.px)
@@ -192,6 +205,74 @@ in
             )
     ) else
         ()
+end
+
+(* The table holds 2 * lines + 2 words (visual_projection_make); a shorter one has no lines. *)
+fun table_lines{c:nat}(lines: !BufN(c)): [n:nat] int(n) = let
+    val q = ndiv_g1int_int1(bufn_len(lines), 4)
+in
+    if q >= 2 then ndiv_g1int_int1(q - 2, 2) else 0
+end
+
+(* Word of line l's target; ~1 for a line outside the table. *)
+fun target_word{c:nat}(lines: !BufN(c), line: int): int = let
+    val n = table_lines(lines)
+in
+    if ige(line, 0) andalso ilt(line, n) then
+        iadd(iadd(n, 1), line)
+    else
+        ~1
+end
+
+fun target_put{c:nat}(lines: !BufN(c), line: int, target: int): void = let
+    val k = airlock_int(target_word(lines, line))
+in
+    if k >= 0 then (
+        if 4 * k + 4 <= bufn_capacity(lines) then
+            bufn_set32(lines, k, target)
+        else
+            println!("event=visual_rows_set_target status=rejected reason=short_table line=", line)
+    ) else
+        println!("event=visual_rows_set_target status=rejected reason=line_outside line=", line)
+end
+
+fun target_read{c:nat}(lines: !BufN(c), line: int): @(bool, int) = let
+    val w = target_word(lines, line)
+in
+    if ige(w, 0) then
+        word_at(lines, w)
+    else
+        @(false, 0)
+end
+
+implement visual_rows_lines(rows) = let
+    val+ @VisualRows(t, m, l, d, n, k, plans) = rows
+    val () = buf_index_var(l)
+    val v = table_lines(l)
+    val () = buf_unindex_var(l)
+    prval () = fold@(rows)
+in
+    v
+end
+
+implement visual_rows_target(rows, line) = let
+    val+ @VisualRows(t, m, l, d, n, k, plans) = rows
+    val () = buf_index_var(l)
+    val v = target_read(l, line)
+    val () = buf_unindex_var(l)
+    prval () = fold@(rows)
+in
+    v
+end
+
+implement visual_rows_set_target(rows, line, target) = let
+    val+ @VisualRows(t, m, l, d, n, k, plans) = rows
+    val () = buf_index_var(l)
+    val () = target_put(l, line, target)
+    val () = buf_unindex_var(l)
+    prval () = fold@(rows)
+in
+    ()
 end
 
 implement visual_rows_count(rows, line) = let

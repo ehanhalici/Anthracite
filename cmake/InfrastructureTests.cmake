@@ -227,6 +227,12 @@ target_link_libraries(closed_tab_contracts PRIVATE anthracite_host native_text_e
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME closed_tab_contracts COMMAND closed_tab_contracts)
 set_tests_properties(closed_tab_contracts PROPERTIES LABELS "document;tsan" TIMEOUT 120)
+# The face opened when the configuration names no font: the embedded default first.
+anthracite_contract_test(font_pick_contracts tests/workspace/font_pick_contracts.dats)
+target_link_libraries(font_pick_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME font_pick_contracts COMMAND font_pick_contracts)
+set_tests_properties(font_pick_contracts PROPERTIES LABELS "document;tsan" TIMEOUT 60)
 # Parallel line shaping must equal sequential shaping for every worker count.
 anthracite_contract_test(parallel_wrap_contracts tests/workspace/parallel_wrap_contracts.dats)
 target_link_libraries(parallel_wrap_contracts PRIVATE anthracite_host native_text_engine
@@ -241,3 +247,11 @@ anthracite_contract_test(ast_dump_golden tests/workspace/ast_dump_golden.dats)
 target_link_libraries(ast_dump_golden PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME ast_dump_golden COMMAND ast_dump_golden)
+# Edits interleaved with partial drains keep rows, plans and geometry equal to a fresh full wrap.
+anthracite_contract_test(edit_wrap_contracts tests/workspace/edit_wrap_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/font_gl_airlock_dats.c")
+target_link_libraries(edit_wrap_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME edit_wrap_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/edit_wrap_driver.py"
+  "$<TARGET_FILE:edit_wrap_contracts>")
+set_tests_properties(edit_wrap_contracts PROPERTIES LABELS "graphics;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 3600)

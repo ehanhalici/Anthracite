@@ -46,6 +46,9 @@ implement doc_geometry_take(d) = let
     val version = s.ver
     val () = s.lay := layout_open()
     val () = s.visual := None_vt()
+    (* The edit record belongs to the layout taken away: a layout under the swap is full. *)
+    val () = s.edit_base := ~1
+    val () = s.edit_ver := ~1
     prval () = fold@(d)
 in
     DocGeometry(layout, visual, snapshot, nn, version)
@@ -63,6 +66,9 @@ fun geometry_install{nD1,tD1:nat}(
     val () = s.lay := layout
     val () = s.visual := visual
     val () = s.ver := version
+    (* The restored layout and version predate any record made under the swap: none applies. *)
+    val () = s.edit_base := ~1
+    val () = s.edit_ver := ~1
     val () = layout_dispose(old_layout)
     val () = visual_release(old_visual)
 in

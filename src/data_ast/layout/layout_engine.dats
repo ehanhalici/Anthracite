@@ -427,7 +427,13 @@ in
         y
 end
 
-fun stamp_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), k: NodeKind): void =
+(* first: the line of the node start; the last line is found walking forward from it. *)
+fun stamp_height{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i),
+    k: NodeKind,
+    first: int
+): void =
     if not(doc_visual_active(d))
         orelse is_inline(k)
         orelse is_kind(k, KImage)
@@ -436,8 +442,8 @@ fun stamp_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), k: NodeKind
     then
         ()
     else let
-        val first = doc_line_of(d, doc_node_start_at(d, i))
-        val finish = doc_line_of(d, imax(doc_node_start_at(d, i), isub(doc_node_end_at(d, i), 1)))
+        val finish =
+            doc_line_from(d, first, imax(doc_node_start_at(d, i), isub(doc_node_end_at(d, i), 1)))
         val height =
             isub(iadd(doc_line_y(d, finish), doc_line_step(d, finish)), doc_line_y(d, first))
         val stored =
@@ -454,16 +460,17 @@ fun stamp_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), k: NodeKind
         doc_layout_store_node_height(d, i, stored)
     end
 
+(* line: the line of the node start; k: its kind. *)
 fun stamp_y{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     lh: int,
     is_read: int,
     wc: int,
-    i: int(i)
+    i: int(i),
+    k: NodeKind,
+    line: int
 ): int = let
-    val line = doc_line_of(d, doc_node_start_at(d, i))
     val ly = doc_line_y(d, line)
-    val k = doc_node_kind_at(d, i)
     val widget = is_kind(k, KImage) orelse is_kind(k, KEmbed)
 in
     if not(widget) then
@@ -480,24 +487,39 @@ in
     end
 end
 
-(* Each step stamps one of the n nodes. *)
+(* Node i, whose start lies on `line`: its y and its height. *)
+fun stamp_node{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    lh: int,
+    is_read: int,
+    wc: int,
+    i: int(i),
+    line: int
+): void = let
+    val k = doc_node_kind_at(d, i)
+    val () = doc_layout_store_node_y(d, i, stamp_y(d, lh, is_read, wc, i, k, line))
+in
+    stamp_height(d, i, k, line)
+end
+
+(* Each step stamps one of the n nodes; line is the line of the previous node start (node
+   starts do not fall, so a forward cursor finds each start's line, doc_line_from). *)
 fun stamp_nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
     lh: int,
     is_read: int,
     wc: int,
-    i: int(i)
+    i: int(i),
+    line: int
 ): void =
     if i >= n then
         ()
     else let
-        val k = doc_node_kind_at(d, i)
-        val y = stamp_y(d, lh, is_read, wc, i)
-        val () = doc_layout_store_node_y(d, i, y)
-        val () = stamp_height(d, i, k)
+        val here = doc_line_from(d, line, doc_node_start_at(d, i))
+        val () = stamp_node(d, lh, is_read, wc, i, here)
     in
-        stamp_nodes(d, n, lh, is_read, wc, i + 1)
+        stamp_nodes(d, n, lh, is_read, wc, i + 1, here)
     end
 
 (* left = nlines - i lines remain; each step fills one. *)
@@ -543,7 +565,7 @@ in
         val () = doc_layout_ast_prepare(d, lh)
         var cur: int = 0
         val t = assign_lines_from(d, lh, 0, 0, is_read, wc, cur)
-        val () = stamp_nodes(d, doc_node_count(d), lh, is_read, wc, 0)
+        val () = stamp_nodes(d, doc_node_count(d), lh, is_read, wc, 0, 0)
     in
         t
     end
@@ -586,6 +608,8 @@ fun reflow{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n), d: !DocOf(nD1, tD1), line: i
         reflow(fuel - 1, d, iadd(line, 1), iadd(y, step))
     end
 
+(* Nodes reaching past offset `from` are stamped again; line is the line cursor of
+   stamp_nodes (only the stamped nodes move it). *)
 fun restamp{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
@@ -593,21 +617,18 @@ fun restamp{n,t:nat}{i:nat | i <= n} .<n-i>. (
     is_read: int,
     wc: int,
     i: int(i),
-    from: int
+    from: int,
+    line: int
 ): void =
     if i >= n then
         ()
-    else let
-        val () =
-            if igt(doc_node_end_at(d, i), from) then let
-                val () = doc_layout_store_node_y(d, i, stamp_y(d, lh, is_read, wc, i))
-            in
-                stamp_height(d, i, doc_node_kind_at(d, i))
-            end else
-                ()
+    else if igt(doc_node_end_at(d, i), from) then let
+        val here = doc_line_from(d, line, doc_node_start_at(d, i))
+        val () = stamp_node(d, lh, is_read, wc, i, here)
     in
-        restamp(d, n, lh, is_read, wc, i + 1, from)
-    end
+        restamp(d, n, lh, is_read, wc, i + 1, from, here)
+    end else
+        restamp(d, n, lh, is_read, wc, i + 1, from, line)
 
 (* first is a line of the document (the caller rejects a dirty range outside it before
    calling); last is clamped to the final line, since the rows of trailing lines may
@@ -637,7 +658,7 @@ fun doc_layout_update{nD1,tD1:nat}{n:nat}{a:nat | a < n}(
         else
             0
     val height = reflow(nlines - a + 1, d, a, start_y)
-    val () = restamp(d, doc_node_count(d), lh, is_read, wc, 0, doc_line_start(d, a))
+    val () = restamp(d, doc_node_count(d), lh, is_read, wc, 0, doc_line_start(d, a), a)
 in
     height
 end
@@ -731,6 +752,107 @@ in
     end
 end
 
+(* Lines [first, last] re-laid out in place (their y is set by the reflow that follows);
+   last is clamped to the final line, an empty range does nothing. *)
+fun restep_lines{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    lh: int,
+    is_read: int,
+    wc: int,
+    first: int,
+    last: int
+): void = let
+    val stop = imin(last, isub(doc_nlines(d), 1))
+    val [k:int] k = airlock_int(iadd(isub(stop, first), 1))
+    var cur: int = 0
+in
+    if ilt(first, 0) then
+        ()
+    else if k > 0 then
+        restep(k, d, lh, is_read, wc, first, stop, cur)
+    else
+        ()
+end
+
+(* The y of every line from `line` on, after the steps before it: the document height. *)
+fun reflow_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int = let
+    val start_y =
+        if igt(line, 0) then
+            iadd(doc_line_y(d, isub(line, 1)), doc_line_step(d, isub(line, 1)))
+        else
+            0
+    val [k:int] k = airlock_int(iadd(isub(doc_nlines(d), line), 1))
+in
+    if k >= 0 then
+        reflow(k, d, line, start_y)
+    else
+        start_y
+end
+
+(* Text edits since the cached layout changed lines [first, last] only (doc_layout_edited): those
+   nodes are prepared and those lines re-stepped, with any lines whose visual rows changed since
+   (doc_layout_mark_rows); the lines below are moved and the nodes from the first such line on
+   re-stamped, as doc_layout_update does. *)
+fun layout_edited{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    lh: int,
+    is_read: int,
+    colw: int,
+    version: int,
+    key: int,
+    wrap: int,
+    edited: DocLayoutEdited
+): [n:nat] int(n) = let
+    val () = performance_note(PERF_LAYOUT_UPDATES, 1)
+    val wc = doc_wrap_cols(colw)
+    val () = doc_layout_ast_prepare_lines(d, lh, edited.first, edited.last)
+    val () = restep_lines(d, lh, is_read, wc, edited.first, edited.last)
+    val @(rows_first, rows_last) = doc_layout_dirty_rows(d)
+    val () = restep_lines(d, lh, is_read, wc, rows_first, rows_last)
+    val from =
+        if ige(rows_first, 0) then
+            imin(edited.first, rows_first)
+        else
+            edited.first
+    val height = layout_height("edit", reflow_from(d, from))
+    val () = restamp(d, doc_node_count(d), lh, is_read, wc, 0, doc_line_start(d, from), from)
+    val () = doc_visual_index(d)
+    val () = doc_layout_cache_store(d, version, key, height, is_read, wrap)
+in
+    height
+end
+
+(* The edited path needs stamped node heights (visual rows) and a markdown node table; the
+   cached layout must be the one the edits started from, under the same key and caret lines. *)
+fun edits_apply{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    edited: DocLayoutEdited,
+    key: int,
+    is_read: int
+): bool =
+    edited.found
+        andalso doc_visual_active(d)
+        andalso is_on(doc_is_md(d))
+        andalso igt(doc_nnodes(d), 0)
+        andalso doc_layout_cache_match(d, edited.base, key, is_read)
+
+fun layout_changed{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    lh: int,
+    is_read: int,
+    colw: int,
+    version: int,
+    key: int,
+    wrap: int
+): [n:nat] int(n) = let
+    val edited = doc_layout_edited(d)
+in
+    if edits_apply(d, edited, key, is_read) then
+        layout_edited(d, lh, is_read, colw, version, key, wrap, edited)
+    else
+        layout_rebuild(d, lh, is_read, colw, version, key, wrap)
+end
+
 implement doc_layout_mode(d, line_height, is_read, colw) = let
     val lh = if ilt(line_height, 8) then 8 else line_height
     val version = doc_layout_version(d)
@@ -740,7 +862,7 @@ implement doc_layout_mode(d, line_height, is_read, colw) = let
         if doc_layout_cache_match(d, version, key, is_read) then
             layout_cached(d, lh, is_read, colw, version, key, wrap)
         else
-            layout_rebuild(d, lh, is_read, colw, version, key, wrap)
+            layout_changed(d, lh, is_read, colw, version, key, wrap)
 in
     result
 end

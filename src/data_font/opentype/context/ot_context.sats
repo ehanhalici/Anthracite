@@ -40,6 +40,14 @@ fun ot_context_match_bounded_n{kind:int}{n,c:nat}(
     start: int,
     inputLimit: int
 ): OtContextMatch(kind)
+(* Whether a window whose first input glyph is `glyph` can match. False only when the glyph is outside
+   the primary coverage (formats 1 and 2) or the first input coverage (format 3): every match of such a
+   window is a no-match, so a caller may skip gathering it. Unsure cases answer true. *)
+fun ot_context_may_start{kind:int}{n:nat}(
+    b: !BufN(n),
+    program: !OtContextProgram(kind),
+    glyph: int
+): bool
 (* Query once at ingestion to size a reusable context window. *)
 fun ot_context_limits{kind:int}(b: !Buf, program: !OtContextProgram(kind)): OtContextLimits
 fun ot_context_limits_n{kind:int}{n:nat}(

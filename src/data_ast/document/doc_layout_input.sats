@@ -1,6 +1,14 @@
 staload "data_ast/document/doc.sats"
 
 fun doc_layout_ast_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line_height: int): void
+(* doc_layout_ast_prepare for the nodes that start on lines [first, last] only: after text edits
+   that kept every other line (doc_layout_edited), the other nodes keep what it stored. *)
+fun doc_layout_ast_prepare_lines{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    line_height: int,
+    first: int,
+    last: int
+): void
 fun doc_layout_line_hidden{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     start: int,

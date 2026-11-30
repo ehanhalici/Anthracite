@@ -1,9 +1,13 @@
 fun doc_insert_reparse(d: &Doc >> Doc, at: int, n: int): void = let
+    val lines0 = d_nlines(d)
+    val nodes0 = doc_node_count(d)
+    val hidden0 = edit_hidden_copy(d)
     val () = lines_apply_edit(d, at, 0, n)
     val () = folds_apply_edit(d, at, 0, n)
     val () = ast_reparse_v2(doc_clock(d), d, at, 0, n)
+    val () = fold_apply(d)
 in
-    fold_apply(d)
+    edit_note(d, lines0, nodes0, hidden0)
 end
 
 fun doc_insert_at(d: &Doc >> Doc, src: !Buf, n: int): void = let

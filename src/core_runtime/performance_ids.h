@@ -27,7 +27,14 @@
 #define PERF_HEAP_ALLOCS 23
 /* The heap allocations made by the shaping calls (font_span_make / font_span_from_analysis). */
 #define PERF_SHAPE_HEAP_ALLOCS 24
-#define PERF_COUNTER_COUNT 25
+/* File system calls, counted in os/fs_buf.dats: read() calls on files (read_bytes is their sum),
+   atomic writes and file copies (each ends with one fsync), the bytes of the atomic writes, and
+   metadata calls (stat, access, getxattr, opendir; not each readdir). */
+#define PERF_FILE_READS 25
+#define PERF_FILE_WRITES 26
+#define PERF_WRITE_BYTES 27
+#define PERF_FS_METADATA 28
+#define PERF_COUNTER_COUNT 29
 
 #define PERF_PHASE_FRAME_TOTAL 0
 #define PERF_PHASE_EVENT_DISPATCH 1

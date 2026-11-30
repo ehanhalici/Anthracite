@@ -584,6 +584,52 @@ end
 (* Appends the rows of one source line. exact=false records a placeholder row
    instead of shaping (VISUAL_ROW_PENDING_WIDTH). Returns (1 for a placeholder, else 0, and
    whether every row was stored: false when the row table is full or the line lies outside the projection map). *)
+fun line_target(input: VisualLineInput): int =
+    if input.shaped then
+        input.target
+    else
+        VISUAL_LINE_TARGET_NONE
+
+(* Closes the line record and stores the wrap target the line is shaped for. *)
+fun open_line(rows: !VisualRows, input: VisualLineInput): void = let
+    val () = visual_rows_close_line(rows, input.line)
+in
+    visual_rows_set_target(rows, input.line, line_target(input))
+end
+
+(* The rows of a line whose record is open: see `one`. *)
+fun one_input(
+    f: !Font,
+    rows: &VisualRows >> VisualRows,
+    input: VisualLineInput,
+    scratch: &Buf >> _,
+    exact: bool
+): @(int, bool) =
+    if not(input.mapped) then
+        @(0, false)
+    else if not(input.shaped) then
+        @(0, append_known(rows, input.a, input.b, input.line, 0, 0, input.style))
+    else if not(exact) then let
+        val stored = append_known(
+            rows,
+            input.a,
+            input.b,
+            input.line,
+            0,
+            VISUAL_ROW_PENDING_WIDTH,
+            input.style
+        )
+    in
+        @(if stored then 1 else 0, stored)
+    end else let
+        val () = performance_note(PERF_WRAP_LINES, 1)
+        val line = input.line
+        val stored =
+            wrap_projected_line(f, rows, line, input.a, input.b, input.target, input.style, scratch)
+    in
+        @(0, stored)
+    end
+
 fun one{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -595,27 +641,23 @@ fun one{nD1,tD1:nat}(
     exact: bool
 ): @(int, bool) = let
     val input = visual_wrap_line_input(d, rows, line, cur)
-    val () = visual_rows_close_line(rows, line)
+    val () = open_line(rows, input)
 in
-    if not(input.mapped) then
-        @(0, false)
-    else if not(input.shaped) then
-        @(0, append_known(rows, input.a, input.b, line, 0, 0, input.style))
-    else if not(exact) then let
-        val stored =
-            append_known(rows, input.a, input.b, line, 0, VISUAL_ROW_PENDING_WIDTH, input.style)
-    in
-        @(if stored then 1 else 0, stored)
-    end else let
-        val () = performance_note(PERF_WRAP_LINES, 1)
-        val stored =
-            wrap_projected_line(f, rows, line, input.a, input.b, input.target, input.style, scratch)
-    in
-        @(0, stored)
-    end
+    one_input(f, rows, input, scratch, exact)
 end
 
 fun close_lines(rows: !VisualRows, line: int): void = visual_rows_close_line(rows, line)
+
+(* A splice rewrites every first-row word and the pending count; the wrap targets of the lines
+   (visual_rows.sats) do not change within one build, so the new table starts as a copy. *)
+fun line_table_copy(old_lines: !Buf): Buf = let
+    var lines = buf_make(buf_len(old_lines))
+    val () = buf_zero(lines)
+    val () = buf_extend(lines, buf_len(old_lines))
+    val () = buf_copy_range(lines, 0, old_lines, 0, buf_len(old_lines))
+in
+    lines
+end
 
 (* No line shaped: first > last. *)
 fun no_lines(): VisualWrapped = let
@@ -708,9 +750,306 @@ implement visual_wrap_fill(f, r, d, rows) = fill(f, r, d, rows, true)
 
 implement visual_wrap_build(f, r, d, rows, exact) = fill(f, r, d, rows, exact)
 
+(* ---- carrying a previous build's rows across a rebuild (visual_wrap_carry) ---- *)
+(* Old line j: its rows [first, next), projected span [a, b) and first row; found = false when
+   the line is outside the old table, has no rows or still holds a placeholder. *)
+typedef OldLine = @{
+    found = bool,
+    first = int,
+    next = int,
+    a = int,
+    b = int,
+    head = VisualRow
+}
+
+fun no_old_line(): OldLine = let
+    val row: VisualRow = @{
+        start = 0,
+        finish = 0,
+        width = 0,
+        line = 0,
+        ordinal = 0,
+        px = 0,
+        height = 0,
+        ascent = 0,
+        top = 0
+    }
+in
+    @{found = false, first = 0, next = 0, a = 0, b = 0, head = row}
+end
+
+fun old_span(old: !VisualRows, first: int, next: int): OldLine = let
+    val @(ok_head, head) = visual_rows_at(old, first)
+    val @(ok_tail, tail) = visual_rows_at(old, isub(next, 1))
+    val settled = ine(head.width, VISUAL_ROW_PENDING_WIDTH)
+    val found = ok_head andalso ok_tail andalso ilt(first, next) andalso settled
+in
+    @{found = found, first = first, next = next, a = head.start, b = tail.finish, head = head}
+end
+
+fun old_line(old: !VisualRows, j: int): OldLine =
+    if ige(j, 0) andalso ilt(j, visual_rows_lines(old)) then let
+        val @(ok_first, first) = visual_rows_first(old, j)
+        val @(ok_next, next) = visual_rows_first(old, iadd(j, 1))
+    in
+        if ok_first andalso ok_next then
+            old_span(old, first, next)
+        else
+            no_old_line()
+    end else
+        no_old_line()
+
+fun same_style(row: VisualRow, style: VisualRowStyle): bool =
+    ieq(row.px, style.px)
+        andalso ieq(row.height, style.height)
+        andalso ieq(row.ascent, style.ascent)
+        andalso ieq(row.top, style.top)
+
+(* Every input of the shaping is equal: wrap target, style and the projected bytes. *)
+fun same_input(
+    old: !VisualRows,
+    rows: !VisualRows,
+    j: int,
+    o: OldLine,
+    input: VisualLineInput
+): bool = let
+    val @(stored, target) = visual_rows_target(old, j)
+    val length = isub(input.b, input.a)
+    val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, old_key, old_plans) = old
+    val+ VisualRows(text, map, lines, data, n, key, plans) = rows
+in
+    o.found
+        andalso stored
+        andalso ieq(target, line_target(input))
+        andalso same_style(o.head, input.style)
+        andalso ieq(isub(o.b, o.a), length)
+        andalso buf_range_eq(old_text, o.a, text, input.a, length)
+end
+
+typedef LineMatch = @{
+    equal = bool,
+    line = int,
+    old = OldLine
+}
+
+(* The old line at the same index or, past inserted or removed lines, `shift` lines on. Equality
+   of the inputs decides; the position only proposes a candidate. *)
+fun matched(
+    old: !VisualRows,
+    rows: !VisualRows,
+    input: VisualLineInput,
+    shift: int
+): LineMatch = let
+    val near = old_line(old, input.line)
+    val far = iadd(input.line, shift)
+in
+    if same_input(old, rows, input.line, near, input) then
+        @{equal = true, line = input.line, old = near}
+    else if ine(shift, 0) andalso same_input(old, rows, far, old_line(old, far), input) then
+        @{equal = true, line = far, old = old_line(old, far)}
+    else
+        @{equal = false, line = input.line, old = near}
+end
+
+fun moved_row(row: VisualRow, delta: int, line: int): VisualRow =
+    @{
+        start = iadd(row.start, delta),
+        finish = iadd(row.finish, delta),
+        width = row.width,
+        line = line,
+        ordinal = row.ordinal,
+        px = row.px,
+        height = row.height,
+        ascent = row.ascent,
+        top = row.top
+    }
+
+(* False: the row table filled up (VISUAL_ROW_MAX_COUNT). *)
+fun carry_rows{n:nat} .<n>. (
+    left: int(n),
+    old: !VisualRows,
+    rows: &VisualRows >> VisualRows,
+    r: int,
+    delta: int,
+    line: int
+): bool =
+    if left = 0 then
+        true
+    else let
+        val @(ok, row) = visual_rows_at(old, r)
+    in
+        if ok andalso visual_rows_append(rows, moved_row(row, delta, line)) then
+            carry_rows(left - 1, old, rows, iadd(r, 1), delta, line)
+        else
+            false
+    end
+
+(* The paragraph analysis moves with its line; its base is the projected line start. *)
+fun carry_paragraph(old: !VisualRows, rows: !VisualRows, j: int, line: int, delta: int): void = let
+    val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, old_key, old_plans) = old
+    val+ VisualRows(text, map, lines, data, n, key, plans) = rows
+in
+    case+ visual_paragraph_take(old_plans, j) of
+    | ~None_vt() => ()
+    | ~Some_vt(p) => let
+            val+ ~VisualParagraph(analysis, base, length, bytes) = p
+        in
+            visual_paragraph_put(
+                plans,
+                line,
+                VisualParagraph(analysis, iadd(base, delta), length, bytes)
+            )
+        end
+end
+
+(* A plan names its row by index: it moves with the row from index r of `from` to index `to`. *)
+fun move_plans{n:nat} .<n>. (
+    left: int(n),
+    from: !VisualPlans,
+    r: int,
+    into: !VisualPlans,
+    to: int
+): void =
+    if left = 0 then
+        ()
+    else let
+        val () =
+            case+ visual_plans_take(from, r) of
+            | ~None_vt() => ()
+            | ~Some_vt(layout) => visual_plans_put(into, to, layout)
+    in
+        move_plans(left - 1, from, iadd(r, 1), into, iadd(to, 1))
+    end
+
+fun move_plans_checked(
+    count: int,
+    from: !VisualPlans,
+    r: int,
+    into: !VisualPlans,
+    to: int
+): void = let
+    val n = airlock_int(count)
+in
+    if n >= 0 then
+        move_plans(n, from, r, into, to)
+    else
+        ()
+end
+
+fun carry_shaped(
+    old: !VisualRows,
+    rows: &VisualRows >> VisualRows,
+    input: VisualLineInput,
+    m: LineMatch
+): @(int, bool) =
+    if m.equal then let
+        val delta = isub(input.a, m.old.a)
+        val count = airlock_int(isub(m.old.next, m.old.first))
+        val stored = (
+            if count >= 0 then
+                carry_rows(count, old, rows, m.old.first, delta, input.line)
+            else
+                false
+        ): bool
+        val () = carry_paragraph(old, rows, m.line, input.line, delta)
+    in
+        @(0, stored)
+    end else let
+        val pending = VISUAL_ROW_PENDING_WIDTH
+        val stored = append_known(rows, input.a, input.b, input.line, 0, pending, input.style)
+    in
+        @(if stored then 1 else 0, stored)
+    end
+
+fun row_total(rows: !VisualRows): int = let
+    val+ VisualRows(text, map, lines, data, n, key, plans) = rows
+in
+    n
+end
+
+(* A line whose inputs are equal holds the same rows: when it got as many rows as before, the
+   plan of each old row moves to the row at the same ordinal (any other line keeps none). *)
+fun carry_line_plans(old: !VisualRows, rows: !VisualRows, m: LineMatch, first: int): void = let
+    val count = isub(m.old.next, m.old.first)
+    val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, old_key, old_plans) = old
+    val+ VisualRows(text, map, lines, data, n, key, plans) = rows
+in
+    if m.equal andalso ieq(isub(n, first), count) then
+        move_plans_checked(count, old_plans, m.old.first, plans, first)
+    else
+        ()
+end
+
+fun carry_line{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    rows: &VisualRows >> VisualRows,
+    old: !VisualRows,
+    line: int,
+    shift: int,
+    cur: &int >> _
+): @(int, bool) = let
+    val input = visual_wrap_line_input(d, rows, line, cur)
+    val first = row_total(rows)
+    val () = open_line(rows, input)
+    val m = matched(old, rows, input, shift)
+    val r = (
+        if not(input.mapped) then
+            @(0, false)
+        else if not(input.shaped) then
+            @(0, append_known(rows, input.a, input.b, line, 0, 0, input.style))
+        else
+            carry_shaped(old, rows, input, m)
+    ): @(int, bool)
+    val () =
+        if r.1 then
+            carry_line_plans(old, rows, m, first)
+        else
+            ()
+in
+    r
+end
+
+fun carry_lines{nD1,tD1:nat}{n:nat} .<n>. (
+    left: int(n),
+    d: !DocOf(nD1, tD1),
+    rows: &VisualRows >> VisualRows,
+    old: !VisualRows,
+    line: int,
+    shift: int,
+    cur: &int >> _,
+    pending: int
+): int =
+    if left = 0 then let
+        val () = close_lines(rows, line)
+    in
+        pending
+    end else let
+        val c = carry_line(d, rows, old, line, shift, cur)
+        val next = iadd(pending, c.0)
+    in
+        if c.1 then
+            carry_lines(left - 1, d, rows, old, iadd(line, 1), shift, cur, next)
+        else let
+            val () = rows_full()
+            val () = close_rest(left - 1, rows, iadd(line, 1))
+        in
+            next
+        end
+    end
+
+implement visual_wrap_carry(d, rows, old) = let
+    val () = performance_note(PERF_WRAP_BUILDS, 1)
+    var cur: int = 0
+    val shift = isub(visual_rows_lines(old), doc_nlines(d))
+    val pending = carry_lines(doc_nlines(d), d, rows, old, 0, shift, cur, 0)
+in
+    visual_rows_set_pending(rows, pending)
+end
+
 (* Splicing: rows of lines that stay as they are are block-copied from the old
-   storage, chosen pending lines are shaped in place. Row indices after the
-   first shaped line shift, so cached plans from there on are dropped first. *)
+   storage, chosen pending lines are shaped in place. Row indices after a shaped
+   line shift, so the plans of copied rows move with them to their new index
+   (visual_plans_detach) and the shaped lines get the plans of their new rows. *)
 (* Line `line` spans rows [first, next): the two words are one checked record. *)
 fun line_pair_in{c,k:nat}(lines: &BufN(c) >> BufN(c2), k: int(k)): #[c2:nat] @(int, int) = let
     val () = bufn_reserve(lines, 4 * k + 8)
@@ -743,6 +1082,7 @@ fun copy_line(
     rows: &VisualRows >> VisualRows,
     old_lines: &Buf >> _,
     old_data: !Buf,
+    old_slots: !VisualPlans,
     line: int
 ): void = let
     val pair = line_pair(old_lines, line)
@@ -760,6 +1100,7 @@ fun copy_line(
         imul(first, row_bytes),
         imul(count, row_bytes)
     )
+    val () = move_plans_checked(count, old_slots, first, plans, n)
 in
     rows := VisualRows(t, m, l, data, iadd(n, count), k, plans)
 end
@@ -788,15 +1129,6 @@ fun old_line_pending(old_lines: &Buf >> _, old_data: &Buf >> _, old_n: int, line
             false
         end
 
-fun forget_plans_once(rows: !VisualRows, wrapped: int): void =
-    if igt(wrapped, 0) then
-        ()
-    else let
-        val+ VisualRows(t, m, l, data, count, key, plans) = rows
-    in
-        visual_plans_forget_from(plans, count)
-    end
-
 (* A chosen line is shaped (false: the row table filled up), any other is copied from the old rows. *)
 fun splice_line{nD1,tD1:nat}(
     f: !Font,
@@ -805,21 +1137,20 @@ fun splice_line{nD1,tD1:nat}(
     rows: &VisualRows >> VisualRows,
     old_lines: &Buf >> _,
     old_data: !Buf,
+    old_slots: !VisualPlans,
     line: int,
     chosen: bool,
     cur: &int >> _,
-    scratch: &Buf >> _,
-    wrapped: VisualWrapped
+    scratch: &Buf >> _
 ): bool =
     if chosen then let
-        val () = forget_plans_once(rows, wrapped.count)
         val p = one(f, r, d, rows, line, cur, scratch, true)
         (* p.0 counts placeholder rows, which an exact shaping never leaves *)
         val () = seen_int(p.0)
     in
         p.1
     end else let
-        val () = copy_line(rows, old_lines, old_data, line)
+        val () = copy_line(rows, old_lines, old_data, old_slots, line)
     in
         true
     end
@@ -833,6 +1164,7 @@ fun splice{nD1,tD1:nat}{n:nat} .<n>. (
     rows: &VisualRows >> VisualRows,
     old_lines: &Buf >> _,
     old_data: &Buf >> _,
+    old_slots: !VisualPlans,
     old_n: int,
     line: int,
     range: VisualLineRange,
@@ -854,7 +1186,7 @@ fun splice{nD1,tD1:nat}{n:nat} .<n>. (
                 andalso old_line_pending(old_lines, old_data, old_n, line)
                 andalso within_budget(budget, wrapped.count)
         val stored =
-            splice_line(f, r, d, rows, old_lines, old_data, line, chosen, cur, scratch, wrapped)
+            splice_line(f, r, d, rows, old_lines, old_data, old_slots, line, chosen, cur, scratch)
         val () = if stored then () else rows_full()
         val next: VisualWrapped =
             if chosen then
@@ -870,6 +1202,7 @@ fun splice{nD1,tD1:nat}{n:nat} .<n>. (
             rows,
             old_lines,
             old_data,
+            old_slots,
             old_n,
             iadd(line, 1),
             range,
@@ -926,12 +1259,12 @@ in
         nothing
     else let
         val before = visual_rows_pending(rows)
-        val+ ~VisualRows(t, m, old_lines0, old_data0, n, k, plans) = rows
+        val+ ~VisualRows(t, m, old_lines0, old_data0, n, k, plans0) = rows
         var old_lines: Buf = old_lines0
         var old_data: Buf = old_data0
-        var fresh_lines = buf_make(buf_len(old_lines))
-        val () = buf_zero(fresh_lines)
-        val () = extend_to(fresh_lines, buf_len(old_lines))
+        var plans: VisualPlans = plans0
+        val old_slots = visual_plans_detach(plans)
+        var fresh_lines = line_table_copy(old_lines)
         var target = VisualRows(
             t,
             m,
@@ -952,6 +1285,7 @@ in
             target,
             old_lines,
             old_data,
+            old_slots,
             n,
             0,
             bounded,
@@ -962,6 +1296,7 @@ in
             false
         )
         val () = visual_rows_set_pending(target, isub(before, wrapped.count))
+        val () = visual_plans_dispose(old_slots)
         val () = buf_free(scratch)
         val () = buf_free(old_lines)
         val () = buf_free(old_data)
@@ -1320,6 +1655,7 @@ fun apply_lines{n:nat} .<n>. (
     rows: &VisualRows >> VisualRows,
     old_lines: &Buf >> _,
     old_data: &Buf >> _,
+    old_slots: !VisualPlans,
     old_n: int,
     shaped: !VisualShaped,
     line: int,
@@ -1333,19 +1669,27 @@ fun apply_lines{n:nat} .<n>. (
         val chosen =
             old_line_pending(old_lines, old_data, old_n, line) andalso shaped_has(shaped, line)
         val () =
-            if chosen then let
-                val () = forget_plans_once(rows, wrapped.count)
-            in
+            if chosen then
                 take_shaped(rows, shaped, line)
-            end else
-                copy_line(rows, old_lines, old_data, line)
+            else
+                copy_line(rows, old_lines, old_data, old_slots, line)
         val next: VisualWrapped =
             if chosen then
                 one_more(wrapped, line)
             else
                 wrapped
     in
-        apply_lines(left - 1, rows, old_lines, old_data, old_n, shaped, iadd(line, 1), next)
+        apply_lines(
+            left - 1,
+            rows,
+            old_lines,
+            old_data,
+            old_slots,
+            old_n,
+            shaped,
+            iadd(line, 1),
+            next
+        )
     end
 
 implement visual_wrap_apply(d, rows, shaped) = let
@@ -1355,12 +1699,12 @@ in
         nothing
     else let
         val before = visual_rows_pending(rows)
-        val+ ~VisualRows(t, m, old_lines0, old_data0, n, k, plans) = rows
+        val+ ~VisualRows(t, m, old_lines0, old_data0, n, k, plans0) = rows
         var old_lines: Buf = old_lines0
         var old_data: Buf = old_data0
-        var fresh_lines = buf_make(buf_len(old_lines))
-        val () = buf_zero(fresh_lines)
-        val () = extend_to(fresh_lines, buf_len(old_lines))
+        var plans: VisualPlans = plans0
+        val old_slots = visual_plans_detach(plans)
+        var fresh_lines = line_table_copy(old_lines)
         var target = VisualRows(
             t,
             m,
@@ -1370,8 +1714,19 @@ in
             k,
             plans
         )
-        val wrapped = apply_lines(doc_nlines(d), target, old_lines, old_data, n, shaped, 0, nothing)
+        val wrapped = apply_lines(
+            doc_nlines(d),
+            target,
+            old_lines,
+            old_data,
+            old_slots,
+            n,
+            shaped,
+            0,
+            nothing
+        )
         val () = visual_rows_set_pending(target, isub(before, wrapped.count))
+        val () = visual_plans_dispose(old_slots)
         val () = buf_free(old_lines)
         val () = buf_free(old_data)
         val () = rows := target

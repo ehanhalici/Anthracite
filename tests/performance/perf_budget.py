@@ -2,8 +2,8 @@
 
 Usage: perf_budget.py DOCUMENT_PERFORMANCE SEARCH_PERFORMANCE
 
-Generates the synthetic fixture, runs the read-mode wheel scenario and the
-literal search benchmark, then checks work counters (shaping calls, rebuilds,
+Generates the synthetic fixture, runs the read-mode wheel scenario, the edit-view typing
+and caret scenarios and the literal search benchmark, then checks work counters (shaping calls, rebuilds,
 allocations, GL flushes, live memory). Counters do not depend on CPU speed or
 VSync, so this can gate regressions where frame times cannot. Exit 77 (CTest
 SKIP) when no X display or Xvfb is available.
@@ -67,6 +67,36 @@ LINKS_BUDGETS = [
     ("warm_idle", "counter.gl_flush_calls", "max", 6),            # 4 today (was 40)
     ("warm_scroll_wheel", "counter.gl_flush_calls", "p95", 20),   # 16 today with the wider embeds (was 216 before the batching)
 ]
+# Typing in edit view (document_performance VAULT heavy.md edit type): after the background
+# drain, one character per frame mid-document. An edit carries the rows of every unchanged line
+# (visual_wrap_carry): only the edited line is shaped, nothing is left pending for the workers
+# (pending_lines = lines a frame hands to workers), and nothing is shaped once idle. Before the
+# carry (2026-11-30) an edit rebuilt every line: wrap_lines 18-19, shape_calls 32, pending 732.
+# An edit that keeps the line count, the node count and the folded lines is laid out incrementally
+# (layout_edited, 2026-11-30): no full layout, and the foldability computed at the edit is reused.
+TYPE_BUDGETS = [
+    ("type_edit", "counter.wrap_lines", "max", 2),          # 1 today (the edited line)
+    ("type_edit", "counter.shape_calls", "max", 5),         # 4 today: the edited line whole + its 3 rows (plans move with their rows; was 13)
+    ("type_edit", "counter.pending_lines", "max", 0),       # 0 today (was 732)
+    ("type_edit", "counter.wrap_builds", "max", 1),         # one row table per edit (carried)
+    ("type_edit", "counter.layout_builds", "max", 0),       # 0 today: the edited lines only (was 1, a full layout per edit)
+    ("type_edit", "counter.layout_updates", "max", 2),      # 2 today: the edit's lines, then the shaped band line
+    ("type_edit", "counter.fold_prepares", "max", 0),       # 0 today: once per edit, at the edit (the layout ran it again)
+    ("type_edit", "counter.heap_allocs", "max", 5_600),     # 5,464 today (5,661 before foldability ran once; 6,841 before plans moved; 10,215 before the carry)
+    ("type_idle", "counter.wrap_lines", "max", 0),
+    ("type_idle", "counter.shape_calls", "max", 0),
+    ("type_idle", "counter.pending_lines", "max", 0),
+]
+# Caret moves down in edit view (... edit caret): the caret lines are in the rows key, so a move
+# to another line rebuilds; only the lines whose projection or style changes are shaped again.
+CARET_BUDGETS = [
+    ("caret_move", "counter.wrap_lines", "max", 8),         # 6 today (was 301)
+    ("caret_move", "counter.shape_calls", "max", 7),        # 6 today (15 before plans moved; was 302)
+    ("caret_move", "counter.shape_calls", "median", 2),     # 1 today (was 31.5)
+    ("caret_move", "counter.pending_lines", "max", 8),      # 7 today (was 732)
+    ("caret_move", "counter.fold_prepares", "max", 0),      # 0 today: the layout reuses the stamped foldability (was 1)
+    ("type_idle", "counter.shape_calls", "max", 0),
+]
 SEARCH_BUDGETS = [
     ("search", "counter.alloc_calls", "max", 1_200),     # 1,079 today for 50 notes
     ("search", "counter.heap_allocs", "max", 3_000),     # 2,866 today for 50 notes
@@ -95,8 +125,8 @@ def start_xvfb(env):
     return None
 
 
-def run_document(binary, fixture, env, note="heavy.md"):
-    return subprocess.run([binary, str(fixture / "vault"), str(fixture / note), "read", "wheel"],
+def run_document(binary, fixture, env, note="heavy.md", mode="read", scenario="wheel"):
+    return subprocess.run([binary, str(fixture / "vault"), str(fixture / note), mode, scenario],
                           capture_output=True, text=True, env=env, timeout=600)
 
 
@@ -148,6 +178,13 @@ def main():
                 print(f"document_performance failed with {result.returncode}")
                 return 1
             links_result = run_document(document, fixture, env, "links.md")
+            type_result = run_document(document, fixture, env, "heavy.md", "edit", "type")
+            caret_result = run_document(document, fixture, env, "heavy.md", "edit", "caret")
+            for name, typed in (("type", type_result), ("caret", caret_result)):
+                if typed.returncode != 0:
+                    print(typed.stdout[-4000:], typed.stderr[-4000:], sep="\n")
+                    print(f"document_performance edit {name} failed with {typed.returncode}")
+                    return 1
             if links_result.returncode != 0:
                 print(links_result.stdout[-4000:], links_result.stderr[-4000:], sep="\n")
                 print(f"document_performance on links.md failed with {links_result.returncode}")
@@ -177,6 +214,10 @@ def main():
         links_log = fixture / "links.log"
         links_log.write_text(links_result.stdout)
         check(summarize.summarize(summarize.parse([links_log])), LINKS_BUDGETS, failures)
+        for name, typed, budgets in (("type", type_result, TYPE_BUDGETS), ("caret", caret_result, CARET_BUDGETS)):
+            typed_log = fixture / f"{name}.log"
+            typed_log.write_text(typed.stdout)
+            check(summarize.summarize(summarize.parse([typed_log])), budgets, failures)
         check(summarize.summarize(summarize.parse([search_log])), SEARCH_BUDGETS, failures)
         if "live_delta=0" not in search_result.stdout:
             failures.append("search leaked live allocations: " + search_result.stdout.splitlines()[-1])

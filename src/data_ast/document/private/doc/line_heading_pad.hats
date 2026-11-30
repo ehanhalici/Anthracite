@@ -33,11 +33,15 @@ fun reparse(d: &Doc >> Doc, at: int, oldlen: int): void = let
     val delta = isub(curlen, oldlen)
     val del_bytes = (if ilt(delta, 0) then isub(0, delta) else 0)
     val ins_bytes = (if igt(delta, 0) then delta else 0)
+    val lines0 = d_nlines(d)
+    val nodes0 = doc_node_count(d)
+    val hidden0 = edit_hidden_copy(d)
     val () = lines_apply_edit(d, at, del_bytes, ins_bytes)
     val () = folds_apply_edit(d, at, del_bytes, ins_bytes)
     val () = ast_reparse_v2(doc_clock(d), d, at, del_bytes, ins_bytes)
+    val () = fold_apply(d)
 in
-    fold_apply(d)
+    edit_note(d, lines0, nodes0, hidden0)
 end
 
 (* Insert the n0 bytes of src at the gap: the text grows by n0. *)

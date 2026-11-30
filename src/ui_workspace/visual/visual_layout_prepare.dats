@@ -99,6 +99,53 @@ fun built_key{nD1,tD1:nat}(
     build: int
 ): VisualKey = with_build(visual_layout_key(f, d, width, mode), build)
 
+(* A deferred rebuild may reuse the previous rows when they were built under the same width,
+   faces and projection (the version and the caret lines may differ). *)
+fun carries(rows: !VisualRows, old: !VisualRows, exact: bool): bool = let
+    val+ VisualRows(t, m, l, data, n, key, plans) = rows
+    val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, previous, old_plans) = old
+in
+    not(exact) andalso visual_key_carry_matches(previous, key)
+end
+
+(* Lines with unchanged inputs keep their rows (visual_wrap_carry); without usable previous
+   rows, or for an exact build, every line is built anew. true: the rows were carried. *)
+fun rebuilt{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    rows: &VisualRows >> VisualRows,
+    old: Option_vt(VisualRows),
+    exact: bool
+): bool =
+    case+ old of
+    | ~None_vt() => (visual_wrap_build(f, r, d, rows, exact); false)
+    | ~Some_vt(previous) =>
+        if carries(rows, previous, exact) then let
+            val () = visual_wrap_carry(d, rows, previous)
+        in
+            visual_rows_dispose(previous);
+            true
+        end else let
+            val () = visual_rows_dispose(previous)
+        in
+            visual_wrap_build(f, r, d, rows, exact);
+            false
+        end
+
+(* New rows leave the cached layout describing none of them, unless they were carried during a
+   run of text edits: a carried line got new rows only when its projected bytes, target or style
+   changed, which needs a changed node or text on it, and those lines lie inside the run's lines
+   that layout_edited re-steps anyway (rendering_cache_invariants.md). *)
+fun layout_after_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), carried: bool): void = let
+    val edited = doc_layout_edited(d)
+in
+    if carried andalso edited.found then
+        ()
+    else
+        doc_layout_cache_store(d, ~1, 0, 0, ~1, doc_get_wrap(d))
+end
+
 fun fresh{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -109,14 +156,14 @@ fun fresh{nD1,tD1:nat}(
 ): void = let
     val build = next_build()
     var rows = visual_projection_make(d, built_key(f, d, width, mode, build))
-    val () = visual_wrap_build(f, r, d, rows, exact)
+    val carried = rebuilt(f, r, d, rows, doc_visual_take(d), exact)
     val+ ~VisualRows(t, m, l, data, n, old, plans) = rows
     val () = doc_visual_put(
         d,
         Some_vt(VisualRows(t, m, l, data, n, built_key(f, d, width, mode, build), plans))
     )
 in
-    doc_layout_cache_store(d, ~1, 0, 0, ~1, doc_get_wrap(d))
+    layout_after_rows(d, carried)
 end
 
 fun stored_matches{nD1,tD1:nat}(

@@ -63,7 +63,11 @@ static const char *g_counter_names[PERF_COUNTER_COUNT] = {
   "wrap_lines",
   "layout_updates",
   "heap_allocs",
-  "shape_heap_allocs"
+  "shape_heap_allocs",
+  "file_reads",
+  "file_writes",
+  "write_bytes",
+  "fs_metadata"
 };
 
 static const char *g_phase_names[PERF_PHASE_COUNT] = {

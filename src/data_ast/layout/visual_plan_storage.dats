@@ -257,6 +257,14 @@ fun forget{l:addr}{i,n:nat | i <= n} .<n-i>. (
         forget(done, tail | ptr_add<VisualPlanSlot>(p, 1), i + 1, n, row, bytes)
     end
 
+implement visual_plans_detach(plans) = let
+    val+ ~VisualPlans(pf, gc | p, n, paragraphs, bytes) = plans
+    val+ ~VisualPlans(fresh_pf, fresh_gc | q, m, none, empty) = visual_plans_make(n, 0)
+    val () = plans := VisualPlans(fresh_pf, fresh_gc | q, m, paragraphs, empty)
+in
+    VisualPlans(pf, gc | p, n, none, bytes)
+end
+
 (* Row indices after a splice point shift, so their cached plans would name other rows. *)
 implement visual_plans_forget_from(plans, row) = let
     val+ @VisualPlans(pf, gc | p, n, paragraphs, bytes) = plans

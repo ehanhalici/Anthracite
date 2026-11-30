@@ -137,6 +137,18 @@ fun visual_wrap_build{nD1,tD1:nat}(
     rows: &VisualRows >> VisualRows,
     exact: bool
 ): void
+(* Rows of a new build that reuse a previous build of the same document under the same width,
+   faces and projection (visual_layout_prepare_deferred): a shaped line whose wrap target,
+   style and projected bytes equal those of the old line at the same index, or
+   (old lines - new lines) further, takes the old rows (offsets moved, line renumbered) and
+   paragraph analysis and, when it got the same number of rows, its rows' plans (moved to the
+   new row indices); any other shaped line gets a placeholder. Shapes nothing; `old` is left
+   to dispose. *)
+fun visual_wrap_carry{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    rows: &VisualRows >> VisualRows,
+    old: !VisualRows
+): void
 fun visual_wrap_lines{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,

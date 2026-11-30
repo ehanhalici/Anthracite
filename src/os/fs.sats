@@ -17,7 +17,11 @@ fun text_file_read_head(path: string, count: int): TextFileResult
 
 fun fs_open_read(path: string): int = "mac#anth_open_read"
 fun fs_read(fd: int, buf: ptr, n: int): int = "mac#anth_read"
-fun fs_atomic_write(path: string, buf: ptr, n: int): int = "mac#anth_atomic_write"
+(* Writes, their bytes and metadata calls are counted (performance_ids.h, PERF_FILE_WRITES ...):
+   an "ext#anth_counted_*" function is its counting wrapper in os/fs_buf.dats, the *_uncounted
+   binding beside it the bare system call, called only by that wrapper. *)
+fun fs_atomic_write(path: string, buf: ptr, n: int): int = "ext#anth_counted_atomic_write"
+fun fs_atomic_write_uncounted(path: string, buf: ptr, n: int): int = "mac#anth_atomic_write"
 fun fs_close(fd: int): void = "mac#anth_close"
 (* The Linux file change notifications (inotify), the system calls as they are: the
    descriptor is read with fs_read, the records are decoded in ATS (src/ingress/watch.dats). *)
@@ -25,7 +29,8 @@ fun os_inotify_init(flags: int): int = "mac#inotify_init1"
 fun os_inotify_add_watch(fd: int, path: string, mask: uint): int = "mac#inotify_add_watch"
 fun os_inotify_rm_watch(fd: int, wd: int): int = "mac#inotify_rm_watch"
 fun os_pause_microseconds(us: int): int = "mac#usleep"
-fun fs_size(path: string): int = "mac#anth_size"
+fun fs_size(path: string): int = "ext#anth_counted_size"
+fun fs_size_uncounted(path: string): int = "mac#anth_size"
 fun fs_mtime(path: string): int = "mac#anth_mtime"
 fun fs_size_mtime(path: string, mtime: &int >> _): int = "mac#anth_size_mtime"
 
@@ -45,10 +50,23 @@ fun fs_stat_stamp_raw(
     length: &lint >> _,
     device: &ullint >> _,
     inode: &ullint >> _
+): int = "ext#anth_counted_stat_stamp"
+fun fs_stat_stamp_uncounted(
+    path: string,
+    seconds: &lint >> _,
+    nanoseconds: &int >> _,
+    length: &lint >> _,
+    device: &ullint >> _,
+    inode: &ullint >> _
 ): int = "mac#anth_stat_stamp"
 fun fs_file_stamp(path: string): FileStamp
 (* The creation time of path: 1 when the file system records one. *)
 fun fs_birth_raw(
+    path: string,
+    seconds: &lint >> _,
+    nanoseconds: &int >> _
+): int = "ext#anth_counted_stat_birth"
+fun fs_birth_uncounted(
     path: string,
     seconds: &lint >> _,
     nanoseconds: &int >> _
@@ -59,6 +77,11 @@ fun fs_birth_attr_get(
     path: string,
     seconds: &lint >> _,
     nanoseconds: &int >> _
+): [r:int | ~1 <= r; r <= 1] int(r) = "ext#anth_counted_birth_attr_get"
+fun fs_birth_attr_get_uncounted(
+    path: string,
+    seconds: &lint >> _,
+    nanoseconds: &int >> _
 ): [r:int | ~1 <= r; r <= 1] int(r) = "mac#anth_birth_attr_get"
 fun fs_birth_attr_set(
     path: string,
@@ -66,22 +89,26 @@ fun fs_birth_attr_set(
     nanoseconds: int
 ): int = "mac#anth_birth_attr_set"
 fun fs_file_stamp_equal(a: FileStamp, b: FileStamp): bool
-fun fs_isdir(path: string): int = "mac#anth_isdir"
-fun fs_exists(path: string): int = "mac#anth_exists"
+fun fs_isdir(path: string): int = "ext#anth_counted_isdir"
+fun fs_isdir_uncounted(path: string): int = "mac#anth_isdir"
+fun fs_exists(path: string): int = "ext#anth_counted_exists"
+fun fs_exists_uncounted(path: string): int = "mac#anth_exists"
 fun fs_mkdir(path: string): int = "mac#anth_mkdir"
 fun fs_make_temp_dir(dst: ptr, capacity_bytes: int): int = "mac#anth_make_temp_dir"
 fun fs_rename(a: string, b: string): int = "mac#rename"
 fun fs_unlink(path: string): int = "mac#unlink"
 fun fs_rmdir(path: string): int = "mac#rmdir"
 fun fs_remove_tree(path: string): void = "mac#anth_remove_tree"
-fun fs_copy_file(src: string, dst: string): int = "mac#anth_copy_file"
+fun fs_copy_file(src: string, dst: string): int = "ext#anth_counted_copy_file"
+fun fs_copy_file_uncounted(src: string, dst: string): int = "mac#anth_copy_file"
 fun fs_vfs_path(path: string, dst: ptr, dstmax: int): void = "mac#anth_vfs_path"
 fun fs_vfs_name(path: string, dst: ptr, dstmax: int): void = "mac#anth_vfs_name"
 fun fs_open_url(url: string): void = "mac#anth_open_url"
 fun fs_instance_lock(path: string, owner_pid: &int >> _): int = "mac#anth_instance_lock"
 fun fs_instance_unlock(fd: int): void = "mac#anth_instance_unlock"
 
-fun dir_open(path: string): ptr = "mac#opendir"
+fun dir_open(path: string): ptr = "ext#anth_counted_opendir"
+fun dir_open_uncounted(path: string): ptr = "mac#opendir"
 fun dir_close(d: ptr): void = "mac#anth_dirclose"
 fun dir_next(d: ptr, name: ptr, namemax: int, isdir: &int >> _): int = "mac#anth_dirnext"
 

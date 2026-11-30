@@ -745,29 +745,21 @@ fun is_ordered_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): bool =
     | @{found = false, at = _} => false
     | @{found = true, at = li} => in_ordered_list(d, li)
 
-fun is_table_pipe_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): bool = let
-    val k = doc_node_kind_at(d, i)
-    val p_k = (
-        case+ parent_of(d, i) of
-        | @{found = false, at = _} => KNone
-        | @{found = true, at = p} => doc_node_kind_at(d, p)
-    ): NodeKind
-in
+(* k / p_k: the kind of the node and of its parent (parent_kind_of), read once per node. *)
+fun is_table_pipe_mark(k: NodeKind, p_k: NodeKind): bool =
     is_kind(k, KMark) andalso is_kind(p_k, KTableRow)
-end
 
-fun hidden_markup{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): bool = let
-    val k = doc_node_kind_at(d, i)
-    val p_k = (
-        case+ parent_of(d, i) of
-        | @{found = false, at = _} => KNone
-        | @{found = true, at = p} => doc_node_kind_at(d, p)
-    ): NodeKind
+fun hidden_markup{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i),
+    k: NodeKind,
+    p_k: NodeKind
+): bool = let
     val h_mark =
         is_kind(k, KMark)
             andalso not(is_bullet_mark(d, i))
             andalso not(is_ordered_mark(d, i))
-            andalso not(is_table_pipe_mark(d, i))
+            andalso not(is_table_pipe_mark(k, p_k))
 in
     h_mark
         orelse is_kind(k, KLinkDest)
@@ -803,34 +795,33 @@ fun indent_markers{n,t:nat}{p,e:nat | p <= e} .<e-p>. (
     ) else
         ()
 
-fun apply_callout_prefix_mask{n,t:nat}{i:nat | i < n}(
+(* p_k: the parent's kind; line: the line of st. *)
+fun apply_callout_prefix_mask{n,t:nat}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
-    i: int(i),
-    st: int
+    p_k: NodeKind,
+    st: int,
+    line: int
 ): void =
-    case+ parent_of(d, i) of
-    | @{found = false, at = _} => ()
-    | @{found = true, at = p} =>
-        if is_kind(doc_node_kind_at(d, p), KCallout) andalso ige(st, 0) then let
-            val ls = doc_line_start(d, doc_line_of(d, st))
+    if is_kind(p_k, KCallout) andalso ige(st, 0) then let
+        val ls = doc_line_start(d, line)
+    in
+        if ige(ls, 0) andalso igt(st, ls) then let
+            val () = mask_fill(mask, ls, st, 0)
+            val [a:int] a = airlock_int(ls)
+            val [b:int] b = airlock_int(st)
         in
-            if ige(ls, 0) andalso igt(st, ls) then let
-                val () = mask_fill(mask, ls, st, 0)
-                val [a:int] a = airlock_int(ls)
-                val [b:int] b = airlock_int(st)
-            in
-                if a >= 0 then (
-                    if a <= b then
-                        indent_markers(d, mask, a, b, 0)
-                    else
-                        ()
-                ) else
-                    reject_position("callout_prefix", a)
-            end else
-                ()
+            if a >= 0 then (
+                if a <= b then
+                    indent_markers(d, mask, a, b, 0)
+                else
+                    ()
+            ) else
+                reject_position("callout_prefix", a)
         end else
             ()
+    end else
+        ()
 
 (* Digits inside sub / sup text (and a footnote marker) are drawn as the subscript /
    superscript digit glyphs: MASK_SUP / MASK_SUB. *)
@@ -902,14 +893,17 @@ fun apply_preview_node_mask{n,t:nat}{i:nat | i < n}(
     mask: &Buf >> _,
     i: int(i),
     st: int,
-    en: int
+    en: int,
+    line: int
 ): void = let
     val k = doc_node_kind_at(d, i)
-    val () = apply_callout_prefix_mask(d, mask, i, st)
+    val p_k = parent_kind_of(d, i)
+    val () = apply_callout_prefix_mask(d, mask, p_k, st, line)
 in
-    if hidden_markup(d, i) andalso ige(st, 0) andalso ilt(st, en) then
+    if hidden_markup(d, i, k, p_k) andalso ige(st, 0) andalso ilt(st, en) then
         mask_fill(mask, st, en, 0)
-    else if is_bullet_mark(d, i) andalso ige(st, 0) andalso ilt(st, en) then
+    else if is_kind(k, KMark) andalso is_bullet_mark(d, i) andalso ige(st, 0) andalso ilt(st, en)
+    then
         mask_fill(mask, st, iadd(st, 1), MASK_BULLET)
     else if is_kind(k, KTask) andalso ige(st, 0) andalso ilt(iadd(st, 3), en) then let
         (* "[x]" leaves two cells (the box is drawn over them); the space after it stays. *)
@@ -918,14 +912,10 @@ in
         mask_fill(mask, iadd(st, 1), iadd(st, 3), 0)
     end else if is_kind(k, KEscape) andalso ige(st, 0) andalso ilt(st, en) then
         mask_fill(mask, st, iadd(st, 1), 0)
-    else if is_kind(k, KRaw)
-        andalso is_kind(parent_kind_of(d, i), KFm)
-        andalso ige(st, 0)
-        andalso ilt(st, en)
-    then
+    else if is_kind(k, KRaw) andalso is_kind(p_k, KFm) andalso ige(st, 0) andalso ilt(st, en) then
         hide_yaml_dashes_dyn(d, mask, st, en)
     else if is_kind(k, KFn)
-        andalso is_kind(parent_kind_of(d, i), KFndef)
+        andalso is_kind(p_k, KFndef)
         andalso ige(st, 0)
         andalso ilt(iadd(st, 3), en)
     then let
@@ -934,10 +924,10 @@ in
         val () = mask_fill(mask, isub(en, 2), isub(en, 1), 0)
     in
         mask_fill(mask, isub(en, 1), en, MASK_DOT)
-    end else if is_table_pipe_mark(d, i) andalso ige(st, 0) andalso ilt(st, en) then
+    end else if is_table_pipe_mark(k, p_k) andalso ige(st, 0) andalso ilt(st, en) then
         mask_fill(mask, st, iadd(st, 1), MASK_RULE)
     else if is_kind(k, KInfo)
-        andalso is_kind(parent_kind_of(d, i), KCalloutHead)
+        andalso is_kind(p_k, KCalloutHead)
         andalso ige(st, 0)
         andalso ilt(st, en)
     then
@@ -951,8 +941,7 @@ in
                 mask_fill(mask, st, cs, 0)
             else
                 ()
-        val nested =
-            is_kind(parent_kind_of(d, i), KQuote) orelse is_kind(parent_kind_of(d, i), KCallout)
+        val nested = is_kind(p_k, KQuote) orelse is_kind(p_k, KCallout)
     in
         if nested andalso igt(cs, st) then
             mask_fill(mask, st, iadd(st, 1), MASK_INDENT)
@@ -962,15 +951,16 @@ in
         ()
 end
 
+(* line: the line of the node start (the cursor of `nodes`). *)
 fun apply_node_mask{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     key: &VisualKey,
     mask: &Buf >> _,
-    i: int(i)
+    i: int(i),
+    line: int
 ): void = let
     val st = doc_node_start_at(d, i)
     val en = doc_node_end_at(d, i)
-    val line = doc_line_of(d, st)
     val l_hid = doc_is_line_hidden(d, line)
     val is_raw = ige(line, key.rawStart) andalso ile(line, key.rawFinish)
 in
@@ -980,24 +970,28 @@ in
         else
             ()
     ) else if not(is_raw) then
-        apply_preview_node_mask(d, mask, i, st, en)
+        apply_preview_node_mask(d, mask, i, st, en, line)
     else
         ()
 end
 
+(* line: the line of the previous node start; node starts do not fall, so a forward cursor
+   finds each start's line (doc_line_from). *)
 fun nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
     key: &VisualKey,
     mask: &Buf >> _,
-    i: int(i)
+    i: int(i),
+    line: int
 ): void =
     if i >= n then
         ()
     else let
-        val () = apply_node_mask(d, key, mask, i)
+        val here = doc_line_from(d, line, doc_node_start_at(d, i))
+        val () = apply_node_mask(d, key, mask, i, here)
     in
-        nodes(d, n, key, mask, i + 1)
+        nodes(d, n, key, mask, i + 1, here)
     end
 
 (* U+2022 as UTF-8 at text[a, a + 3). *)
@@ -1263,15 +1257,15 @@ implement visual_projection_make(d, key) = let
     var pad = buf_make(imax(1, n))
     val () = buf_zero(pad)
     val () = mask_fill(mask, 0, n, 1)
-    val () = nodes(d, doc_node_count(d), vkey, mask, 0)
+    val () = nodes(d, doc_node_count(d), vkey, mask, 0, 0)
     val () = table_pads(d, doc_node_count(d), vkey, mask, pad, 0)
     var text = buf_make(imax(1, imul(n, 3)))
     var map = buf_make(imul(iadd(n, 1), 4))
     val () = project_buffers(d, mask, pad, text, map, n)
     val () = buf_free(mask)
     val () = buf_free(pad)
-    (* nlines+1 row offsets, then the pending-line count (visual_rows_pending). *)
-    val words = doc_nlines(d) + 2
+    (* nlines+1 row offsets, nlines wrap targets, then the pending-line count (visual_rows.sats). *)
+    val words = doc_nlines(d) * 2 + 2
     var lines = buf_make(imul(words, WORD32_BYTES))
     val () = buf_zero(lines)
     val () = buf_extend(lines, words * WORD32_BYTES)

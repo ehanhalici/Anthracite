@@ -93,10 +93,25 @@ datavtype Doc_(int,int) =
         anchor = int,
         cursor_active = int,
         span = int,
+        (* the text offset the last parse started from: it parsed [span_from, span_from + span) *)
+        span_from = int,
         last_op = EditOp,
         typing_cnt = int,
         is_md = Toggle,
         ver = int,
+        (* the version doc_compute_foldability last ran at (~1: never) *)
+        fold_ver = int,
+        (* Text edits since the layout of version edit_base, the last at edit_ver (~1: none):
+           they changed lines [edit_first, edit_last]; edit_whole when one of them changed the
+           line count, the node count or the folded lines (edit_damage.hats). *)
+        edit_base = int,
+        edit_ver = int,
+        edit_first = int,
+        edit_last = int,
+        edit_whole = bool,
+        (* the visual rows were current at the last layout of the current version, so its node
+           heights were stamped from the line table *)
+        edit_visual = bool,
         folds = Buf,
         flash_line = int,
         flash_start = int,
@@ -154,10 +169,18 @@ implement doc_open() =
         anchor = 0,
         cursor_active = 0,
         span = 0,
+        span_from = 0,
         last_op = OpNone,
         typing_cnt = 0,
         is_md = On,
         ver = 0,
+        fold_ver = ~1,
+        edit_base = ~1,
+        edit_ver = ~1,
+        edit_first = 0,
+        edit_last = 0,
+        edit_whole = false,
+        edit_visual = false,
         folds = buf_make(64 * 4),
         flash_line = ~1,
         flash_start = 0,
@@ -319,6 +342,25 @@ fun d_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
         end
 
 implement doc_bump_ver(d) = d_bump_ver(d)
+
+(* Foldability is stamped with the version it was computed at: every edit, fold toggle and
+   load recomputes it right after its version bump, so a layout of the same version reuses it. *)
+fun d_fold_stamp{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
+    case+ d of
+    | @DOC(s) => let
+            val () = s.fold_ver := s.ver
+        in
+            fold@(d)
+        end
+
+fun d_fold_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool =
+    case+ d of
+    | @DOC(s) => let
+            val current = ieq(s.fold_ver, s.ver)
+        in
+            fold@(d);
+            current
+        end
 
 implement fold_count(d) =
     case+ d of
