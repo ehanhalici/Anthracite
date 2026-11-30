@@ -109,6 +109,33 @@ in
     result
 end
 
+fun caret_row_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows): VisualRowSpan = let
+    val @(ok_at, at) = visual_rows_offset(rows, doc_caret(d))
+    val @(ok_i, i) = visual_rows_find(rows, at)
+    val @(ok_row, row) = visual_rows_at(rows, i)
+in
+    if not(ok_at andalso ok_i andalso ok_row) then
+        @{found = false, line = 0, y = 0, height = 0}
+    else
+        @{
+            found = true,
+            line = row.line,
+            y = iadd(doc_line_y(d, row.line), iadd(row.top, imul(row.ordinal, row.height))),
+            height = row.height
+        }
+end
+
+implement visual_caret_row(d) = let
+    val state = doc_visual_take(d)
+    val result =
+        case+ state of
+        | None_vt() => @{found = false, line = 0, y = 0, height = 0}
+        | Some_vt(rows) => caret_row_span(d, rows)
+    val () = doc_visual_put(d, state)
+in
+    result
+end
+
 implement visual_offset_point(f, d, offset, colx, oy, scroll, scratch) = let
     val state = doc_visual_take(d)
     val result =

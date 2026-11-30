@@ -16,9 +16,9 @@ sözleşmesinden okunur.
 - **Tek Görev Kuralı:** Bir fonksiyon yalnızca tek bir mantıksal işlemden
   sorumludur. Adı `and`/`or`/`then` içeren veya doğrulama, iş mantığı ve
   G/Ç/loglamayı tek gövdede birleştiren fonksiyonlar yasaktır.
-- **Maksimum Satır Limiti (20 Satır):** Fonksiyon gövdeleri (imza, boş satır,
-  yorum ve dış `let`/`in`/`end` hariç) en fazla 20 kod satırıdır. Sınır satır
-  sıkıştırılarak sağlanmaz; ayrılabilir işler yardımcı fonksiyonlara çıkarılır.
+- **Mantıklı Alt Parçalar:** Her iş mantıklı alt parçalara ayrılır; bir fonksiyon
+  tek bir işi yapar. Satır sayısı ölçüt değildir; ayrılabilir işler yardımcı
+  fonksiyonlara çıkarılır.
 - **Tek Soyutlama Seviyesi (SLAP):** Yüksek seviyeli orkestrasyon fonksiyonları
   doğrudan bit kaydırma, ofset aritmetiği, ham tampon indeksleme veya C FFI
   ayrıntılarıyla ilgilenemez; alt yordamlara delege eder.

@@ -30,6 +30,28 @@ implement doc_take_jump(d) =
             line
         end
 
+fun follow_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), pending: bool): void =
+    case+ d of
+    | @DOC(s) => let
+            val () = s.follow_caret := pending
+        in
+            fold@(d)
+        end
+
+implement doc_request_follow(d) = follow_set(d, true)
+
+implement doc_drop_follow(d) = follow_set(d, false)
+
+implement doc_take_follow(d) =
+    case+ d of
+    | @DOC(s) => let
+            val pending = s.follow_caret
+            val () = s.follow_caret := false
+            prval () = fold@(d)
+        in
+            pending
+        end
+
 implement doc_visual_take(d) =
     case+ d of
     | @DOC(s) => let

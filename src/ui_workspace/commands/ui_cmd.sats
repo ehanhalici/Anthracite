@@ -66,6 +66,13 @@ fun cmd_code(k: Cmd): [r:nat | r <= 66] int(r)
 fun cmd_of_code(n: int): Cmd
 fun is_cmd(a: Cmd, b: Cmd): bool
 
+(* What a command does to the view of the document it runs on (cmd_caret_effect). *)
+datatype CaretEffect =
+    | CaretFollows
+    | CaretStays
+
+fun cmd_caret_effect(k: Cmd): CaretEffect
+
 datatype Letter =
     | LNone
     | LA

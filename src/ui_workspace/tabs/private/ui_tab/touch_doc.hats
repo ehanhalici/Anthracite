@@ -360,12 +360,14 @@ in
         ()
 end
 
+(* Cut deletes the selection like delete selection; its caller has copied it first (the
+   context menu's exec_cut, BUG-048). *)
 fun run_edit_cmd(d: &Doc >> Doc, cmd: Cmd): void =
     if is_cmd(cmd, CMD_BACKSPACE) then
         doc_backspace(d)
     else if is_cmd(cmd, CMD_DELETE) then
         doc_delete(d)
-    else if is_cmd(cmd, CMD_DELETE_SELECTION) then
+    else if is_cmd(cmd, CMD_DELETE_SELECTION) orelse is_cmd(cmd, CMD_CUT) then
         delete_selection(d)
     else if is_cmd(cmd, CMD_DELETE_WORD_LEFT) then
         doc_del_word_left(d)

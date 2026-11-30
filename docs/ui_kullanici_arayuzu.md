@@ -102,6 +102,28 @@ Kaynak bayt ofseti, fiziksel satır, görsel sarma satırı ve piksel koordinat�
 ayrı kavramlardır. Çizim, caret, fare hit-test ve dikey hareket aynı görsel satır
 verisini kullanır. Önce katlama görünürlüğü, sonra görsel izdüşüm/yerleşim hazırlanır.
 
+**İmleç takibi.** Klavyeyle imleç hareketi (oklar, Home/End, kelime, PageUp/PageDown,
+Ctrl+Home/End ve Shift'li seçim varyantları) ve metin düzenlemesi (yazma, silme, kesme, Enter,
+yapıştırma, geri al/yinele, girinti, sarma, satır öneki) sekme katmanında
+`doc_request_follow` ile bir sonraki karenin imleci göstermesini ister (tümünü seç ve
+seçimi daraltma görünümü oynatmaz). Kare yerleşimi hazırladıktan sonra imlecin görsel
+satırını `visual_caret_row` ile okur (satır y'si, satırın üst boşluğu ve satır içindeki sırası;
+caret boyamasının kullandığı geometri). Satır görünümün içindeyse başka iş yapılmaz: ek
+yerleşim, sarma veya şekillendirme yoktur. Dışındaysa görünüm en az miktarda kayar: satır
+yukarıdaysa üst kenara, aşağıdaysa alt kenara oturur, ortalanmaz. Kayan görünümün bandı aynı
+karede imleç satırına çapalanarak yeniden hazırlanır (yer tutucu satırlar şekillenir, görseller
+bağlanır) ve yerleşmiş satır aynı kenara konur; arka plan kareleri üstteki satırları
+şekillendirirken üst satır çapası görünümü koruduğundan ikinci bir sıçrama olmaz. Kabuğun
+henüz yanıtlamadığı bir görsel/gömü varsa takip yanıtla çizilen kare için yeniden istenir.
+PageUp/PageDown anlamını korur (imleç `page_lines` mantıksal satır gider); takip yalnız imlecin
+görünmesini sağlar. Fare tekerleği, kaydırma çubuğu, pan ve gezinme geçmişi bekleyen takibi
+düşürür (`doc_drop_follow`); aynı olay grubundaki bir tuşun takibi tekerleği geri almaz. Fare
+tıklaması takip istemez. Okuma görünümünde caret çizilmediği için istek düşer; yatay kaydırma
+yoktur (satırlar sarılır). `caret_follow_contracts` bütün hareket ve düzenleme türlerini görünümün
+üst/orta/alt ve dışındaki konumlardan, katlı bölüm, dar bölme, kısa not ve yer tutuculu büyük
+notla sınar; görünüm kaymayan tuşta yerleşim/sarma/şekillendirme sayaçlarının değişmediğini de
+denetler.
+
 `source_edit_conformance`, görsel fixture'lar, FSM testi ve grafik selftest birlikte
 değerlendirilir. GPU çıktı ve kullanıcı etkileşimlerinin tamamı sonlu durum
 testlerinden otomatik olarak kanıtlanmış sayılmaz.

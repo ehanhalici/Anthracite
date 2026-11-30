@@ -1,7 +1,7 @@
 # Readability, source layout and verification
 
-- Enforce SRP, SLAP, and at most 20 body lines per function (excluding signature,
-  blank lines, comments, and outer `let`/`in`/`end`). Split multi-step blocks into
+- Enforce SRP and SLAP: every job is split into sensible logical sub-parts and a
+  function does one job; line count is not a criterion. Split multi-step blocks into
   atomic helpers instead of compressing lines.
 - No boolean flag parameters (`flag: bool` followed by `if flag`): use `Toggle`
   for two-state UI/domain flags or split into two separate functions.

@@ -119,6 +119,9 @@ datavtype Doc_(int,int) =
         flash_time = lint,
         embed_level = int,
         pending_jump = int,
+        (* a keyboard caret motion or text edit asks the next drawn frame to bring the caret
+           row into view (doc_request_follow) *)
+        follow_caret = bool,
         view_start = int,
         view_finish = int,
         parse_generation = int,
@@ -188,6 +191,7 @@ implement doc_open() =
         flash_time = 0L,
         embed_level = 0,
         pending_jump = ~1,
+        follow_caret = false,
         view_start = 0,
         view_finish = ~1,
         parse_generation = 0,

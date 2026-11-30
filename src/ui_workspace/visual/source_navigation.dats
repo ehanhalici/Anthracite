@@ -32,9 +32,11 @@ fun command(f: !Font, d: &Doc >> Doc, cmd: Cmd, scratch: &Buf >> _): Cmd =
     case+ edit_of(cmd) of
     | ~None_vt() => cmd
     | ~Some_vt(edit) =>
-        if doc_source_edit(f, d, edit, scratch) then
+        if doc_source_edit(f, d, edit, scratch) then let
+            val () = doc_request_follow(d)
+        in
             CMD_NONE()
-        else
+        end else
             cmd
 
 (* In place: runs cmd on tab idx (unchanged past the end). *)

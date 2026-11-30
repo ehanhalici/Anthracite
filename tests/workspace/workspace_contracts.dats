@@ -921,11 +921,101 @@ in
     check(ok1)
 end
 
+(* ---- The context menu's cut (BUG-048) ---- *)
+(* exec_cut (context_menu_actions.hats) copies the selection, then runs CMD_CUT on the tab: it
+   deletes the selection the way Ctrl+X does, as one undo step that redo repeats, and asks the
+   view to follow the caret. Without a selection the text stays and the clipboard is empty. *)
+macdef CUT_TEXT = "alpha line one\nbeta\n"
+macdef CUT_LEFT = "\nbeta\n"
+macdef CUT_SELECTED = "alpha line one"
+
+fun cut_tab(): Tabs = let
+    var d: Doc = doc_open()
+    val () = doc_insert(d, c_str_ptr(CUT_TEXT), c_strlen(CUT_TEXT))
+in
+    tabs_append(TNil(), d, buf_make(0), buf_make(0), 0)
+end
+
+fun buf_is(b: !Buf, want: string): bool = let
+    var w = buf_make(TEST_BUFFER_BYTES)
+    val () = buffer_append_string(w, want)
+    val same = buffer_equal_from(b, w, 0)
+    val () = buf_free(w)
+in
+    same
+end
+
+fun tab_text_is{n:nat}(ts: !TabList(n), want: string): bool =
+    case+ ts of
+    | TNil() => false
+    | TCons(d, _, _, _, _) => let
+            var w = buf_make(TEST_BUFFER_BYTES)
+            val () = buffer_append_string(w, want)
+            val same = doc_text_equals(d, w)
+            val () = buf_free(w)
+        in
+            same
+        end
+
+fun tab_follows{n:nat}(ts: !TabList(n)): bool =
+    case+ ts of
+    | TNil() => false
+    | TCons(d, _, _, _, _) => doc_take_follow(d)
+
+(* The menu's cut as exec_cut runs it on tab 0. *)
+fun menu_cut(ts: Tabs, clip: &Buf >> _): Tabs = let
+    val () = tabs_copy(ts, 0, clip)
+in
+    tabs_cmd(ts, 0, CMD_CUT)
+end
+
+fun report_cut(name: string, ok: bool): Nat = let
+    val () =
+        if ok then
+            ()
+        else
+            println!("event=menu_cut_failure case=", name)
+in
+    check(ok)
+end
+
+fun menu_cut_selection(): Nat = let
+    var clip = buf_make(TEST_BUFFER_BYTES)
+    val ts0 = tabs_cmd(tabs_set_caret(cut_tab(), 0, 0), 0, CMD_SELECT_LINE_END)
+    val _ = tab_follows(ts0) (* the selection's own follow request is taken first *)
+    val ts1 = menu_cut(ts0, clip)
+    val copied = buf_is(clip, CUT_SELECTED)
+    val cut =
+        report_cut("selection", tab_text_is(ts1, CUT_LEFT) andalso copied andalso tab_follows(ts1))
+    val ts2 = tabs_cmd(ts1, 0, CMD_UNDO)
+    val undone = report_cut("undo", tab_text_is(ts2, CUT_TEXT))
+    val ts3 = tabs_cmd(ts2, 0, CMD_REDO)
+    val redone = report_cut("redo", tab_text_is(ts3, CUT_LEFT))
+    val () = tabs_free(ts3)
+    val () = buf_free(clip)
+in
+    cut + undone + redone
+end
+
+fun menu_cut_no_selection(): Nat = let
+    var clip = buf_make(TEST_BUFFER_BYTES)
+    val () = buffer_append_string(clip, "old")
+    val ts1 = menu_cut(tabs_set_caret(cut_tab(), 0, 3), clip)
+    val emptied = buf_is(clip, "")
+    val kept = report_cut("no_selection", tab_text_is(ts1, CUT_TEXT) andalso emptied)
+    val () = tabs_free(ts1)
+    val () = buf_free(clip)
+in
+    kept
+end
+
+fun menu_cut_contracts(): Nat = menu_cut_selection() + menu_cut_no_selection()
+
 fun documents{remaining:nat} .<remaining>. (remaining: int(remaining), index: int, acc: Nat): Nat =
     if remaining > 0 then
         documents(remaining - 1, iadd(index, 1), acc + compare_document(document_case(index)))
     else
-        acc + undo_crash_regression()
+        acc + undo_crash_regression() + menu_cut_contracts()
 
 fun check_chord_flow(km: !Keymap): Nat = let
     var ca = Off: Toggle;

@@ -2,7 +2,7 @@
 
 Bu listede yalnız açık sorunlar tutulur. Çözülen maddeler listeden çıkarılır;
 kanıtları, düzeltmeleri ve test kayıtları Git geçmişinden erişilebilir.
-Son kullanılan kimlik BUG-047'dir; yeni bulgular BUG-048'den devam eder.
+Son kullanılan kimlik BUG-048'dir; yeni bulgular BUG-049'dan devam eder.
 Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
@@ -152,3 +152,22 @@ erişimcilerin (`buf_get`/`buf_set`/`buf_get32`/`buf_set32`/`buf_set_f32`/
 - **Test:** `jpeg_reject_overflow_*` (altı sahte dosya: DC birikimi + DQT 65535,
   63 AC +32767, DQT 65535 AC, aşamalı DC `Al=13`, aşamalı DC nicemleme 255,
   aşamalı AC `Al=13`); düzeltmeden önce hepsi süreci durduruyordu.
+
+## BUG-048: Bağlam menüsündeki "Kes" metni silmiyordu
+
+- **Kanıt:** `context_menu_actions.hats` `exec_cut` seçimi panoya kopyalayıp
+  `tabs_cmd(ts, idx, CMD_CUT)` çağırıyordu; `touch_doc.hats` (`run_motion_cmd`,
+  `run_edit_cmd`) `CMD_CUT` için bir dal içermiyordu, belge değişmiyordu.
+  Klavyedeki Ctrl+X `apply_key_cut` ile `CMD_DELETE_SELECTION` kullandığından
+  seçimi siliyordu; yalnız menü yolu etkileniyordu. Uygulamada (Xephyr `:5`)
+  doğrulandı: ilk satır seçilip menüden "Kes" seçildiğinde kaydedilen dosya
+  değişmedi, pano ise satırı tutuyordu.
+- **Etki:** Menüden kesilen metin belgede kalıyordu (kopya gibi davranıyordu).
+- **Düzeltme:** `run_edit_cmd` `CMD_CUT`'u `CMD_DELETE_SELECTION` gibi seçimi
+  silme olarak çalıştırır; `cmd_caret_effect` `CMD_CUT` için imleç takibi ister.
+  Menüdeki "Kes" artık Ctrl+X ile aynıdır: kopyalar, seçimi tek geri alma
+  adımıyla siler, belgeyi düzenlenmiş işaretler; seçim yoksa belge değişmez.
+- **Test:** `workspace_document_contracts` (menüden kesme: seçim silinir, pano
+  onu tutar, geri alma geri getirir, yineleme yeniden siler; seçimsiz durum) ve
+  `caret_follow_contracts` (kesme düzenleme türü); düzeltmeden önce ikisi de
+  başarısızdı.

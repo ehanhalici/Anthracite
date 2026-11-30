@@ -255,3 +255,10 @@ target_link_libraries(edit_wrap_contracts PRIVATE anthracite_host native_text_en
 add_test(NAME edit_wrap_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/edit_wrap_driver.py"
   "$<TARGET_FILE:edit_wrap_contracts>")
 set_tests_properties(edit_wrap_contracts PROPERTIES LABELS "graphics;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 3600)
+# Keyboard caret motions and edits scroll the least amount that shows the caret row.
+anthracite_contract_test(caret_follow_contracts tests/workspace/caret_follow_contracts.dats)
+target_link_libraries(caret_follow_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME caret_follow_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/caret_follow_driver.py"
+  "$<TARGET_FILE:caret_follow_contracts>")
+set_tests_properties(caret_follow_contracts PROPERTIES LABELS "graphics;document;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 1200)

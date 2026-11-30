@@ -124,6 +124,7 @@ fun command{nD1,tD1:nat}(
                 cmd
             else let
                 val () = move(f, d, m, scratch)
+                val () = doc_request_follow(d)
             in
                 CMD_NONE()
             end

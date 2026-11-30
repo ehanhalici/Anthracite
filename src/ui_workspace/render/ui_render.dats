@@ -81,6 +81,7 @@ macdef MAX_EMBED_DEPTH = 8
 #include "ui_workspace/render/private/ui_render/callout_style.hats"
 #include "ui_workspace/render/private/ui_render/convert_sub.hats"
 #include "ui_workspace/render/private/ui_render/draw_leaf_styled.hats"
+#include "ui_workspace/render/private/ui_render/caret_follow.hats"
 #include "ui_workspace/render/private/ui_render/sel_lines.hats"
 #include "ui_workspace/render/private/ui_render/draw_tabrow_impl.hats"
 #include "ui_workspace/render/private/ui_render/node_covering_impl.hats"

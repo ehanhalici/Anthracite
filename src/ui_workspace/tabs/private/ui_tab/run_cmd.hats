@@ -1,7 +1,14 @@
+(* A caret motion or an edit asks the next frame to bring the caret row into view. *)
+fun follow_effect{nD1,tD1:nat}(d: !DocOf(nD1, tD1), effect: CaretEffect): void =
+    case+ effect of
+    | CaretFollows() => doc_request_follow(d)
+    | CaretStays() => ()
+
 fun run_cmd(d: &Doc >> Doc, cmd: Cmd): void = let
     val () = run_motion_cmd(d, cmd)
+    val () = run_edit_cmd(d, cmd)
 in
-    run_edit_cmd(d, cmd)
+    follow_effect(d, cmd_caret_effect(cmd))
 end
 
 implement tabs_cmd(ts, idx, cmd) = let
@@ -23,14 +30,18 @@ fun run_page{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd, lines: int): void =
         ()
 
 implement tabs_page(ts, idx, cmd, lines) = let
-    implement tab_at$work<>(doc, path, title, scroll) = run_page(doc, cmd, lines)
+    implement tab_at$work<>(doc, path, title, scroll) =
+        (run_page(doc, cmd, lines); follow_effect(doc, cmd_caret_effect(cmd)))
 in
     tabs_at<>(ts, idx)
 end
 
 implement tabs_ins(ts, idx, p, n) = let
     implement tab_at$work<>(doc, path, title, scroll) =
-        if igt(n, 0) then doc_insert(doc, p, n) else ()
+        if igt(n, 0) then
+            (doc_insert(doc, p, n); doc_request_follow(doc))
+        else
+            ()
 in
     tabs_at<>(ts, idx)
 end
@@ -39,10 +50,15 @@ implement tabs_ins_buf(ts, idx, b, n) = tabs_ins(ts, idx, buf_ptr(b), n)
 
 implement tabs_ins_bytes(ts, idx, b) = tabs_ins(ts, idx, bufn_ptr(b), bufn_len(b))
 
+(* A wheel, pan or scrollbar scroll moves the view away from the caret on purpose: a follow
+   still pending from a key in the same batch of events must not snap it back. *)
 implement tabs_scroll(ts, idx, dv, lim) = let
     implement tab_at$work<>(doc, path, title, scroll) =
-        (* clamp: scrolling above the top stops at 0; a limit below 0 (short pane) pins the view at 0 *)
-        scroll := imax(0, imin(lim, iadd(scroll, dv)))
+        (
+            doc_drop_follow(doc);
+            (* clamp: scrolling above the top stops at 0; a limit below 0 (short pane) pins the view at 0 *)
+            scroll := imax(0, imin(lim, iadd(scroll, dv)))
+        )
 in
     tabs_at<>(ts, idx)
 end
@@ -59,8 +75,12 @@ fun tabs_get_scroll_m{n:nat} .<n>. (ts: !TabList(n), idx: int): int =
 implement tabs_get_scroll(ts, idx) = checked_nat("tabs_get_scroll", tabs_get_scroll_m(ts, idx))
 
 implement tabs_set_scroll(ts, idx, sc) = let
-    (* clamp: a restored scroll above the top is clipped to 0 *)
-    implement tab_at$work<>(doc, path, title, scroll) = scroll := imax(0, sc)
+    implement tab_at$work<>(doc, path, title, scroll) =
+        (
+            doc_drop_follow(doc);
+            (* clamp: a restored scroll above the top is clipped to 0 *)
+            scroll := imax(0, sc)
+        )
 in
     tabs_at<>(ts, idx)
 end
@@ -292,7 +312,8 @@ in
 end
 
 implement tabs_wrap(ts, idx, pre, plen, suf, suflen) = let
-    implement tab_at$work<>(doc, path, title, scroll) = doc_wrap(doc, pre, plen, suf, suflen)
+    implement tab_at$work<>(doc, path, title, scroll) =
+        (doc_wrap(doc, pre, plen, suf, suflen); doc_request_follow(doc))
 in
     tabs_at<>(ts, idx)
 end
@@ -415,8 +436,10 @@ implement tabs_set_line_prefix(ts, idx, pre, plen) = let
     implement tab_at$work<>(doc, path, title, scroll) =
         if ilt(plen, 0) then
             println!("event=tab_line_prefix status=rejected reason=negative_length plen=", plen)
-        else
-            doc_apply_line_prefix(doc, pre, plen)
+        else (
+            doc_apply_line_prefix(doc, pre, plen);
+            doc_request_follow(doc)
+        )
 in
     tabs_at<>(ts, idx)
 end

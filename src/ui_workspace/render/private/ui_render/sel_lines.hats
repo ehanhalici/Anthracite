@@ -532,18 +532,32 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     }
     val () = work_set_scope(c, scope)
     val raw_height = prepare_document_layout(f, d, c, r, vault, lh, width, mode)
-    (* clamp: a pane shorter than one line leaves no bottom padding *)
-    val total_height = iadd(raw_height, imax(0, isub(ph, lh)))
     (* clamp: a document shorter than one line has no scroll range *)
     val max_scroll = imax(0, isub(raw_height, lh))
-    val () = out_h := total_height
-    val adjusted =
+    val anchored =
         if state.enabled then
             (* clamp: a scroll above the top (overscroll, or a deferred layout anchored above line 0) pins the view at 0 *)
             imin(max_scroll, imax(0, work_top(d, scope)))
         else
             (* clamp: a scroll above the top (overscroll, or a deferred layout anchored above line 0) pins the view at 0 *)
             imin(max_scroll, imax(0, scroll))
+    val view = follow_view(
+        f,
+        r,
+        d,
+        c,
+        vault,
+        lh,
+        width,
+        mode,
+        ph,
+        scope,
+        @{top = anchored, height = raw_height}
+    )
+    val adjusted = view.top
+    (* clamp: a pane shorter than one line leaves no bottom padding *)
+    val total_height = iadd(view.height, imax(0, isub(ph, lh)))
+    val () = out_h := total_height
     val () = draw_document_prepared_ex(
         f,
         r,

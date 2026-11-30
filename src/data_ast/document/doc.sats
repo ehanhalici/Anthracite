@@ -250,6 +250,13 @@ fun doc_identity{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ptr
 fun doc_request_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): void
 (* The requested jump line, or ~1 when none is pending; it is taken (cleared). *)
 fun doc_take_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): NodeRef
+(* A keyboard caret motion or text edit asks the next drawn frame to scroll the least amount
+   that brings the caret's visual row fully into view; a wheel or scrollbar scroll drops the
+   request (doc_drop_follow), so the view never snaps back to the caret on its own. *)
+fun doc_request_follow{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_drop_follow{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+(* Whether a caret follow is pending; it is taken (cleared). *)
+fun doc_take_follow{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool
 fun doc_is_md{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Toggle
 fun doc_set_md{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_md: Toggle): void
 fun doc_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [l:nat] int(l)

@@ -7,6 +7,17 @@ typedef VisualPoint = @{
     y = int
 }
 
+(* The caret's visual row in document pixels: its top y (the line's y, the row's top pad and
+   the rows above it in the line, as painting places it) and its height; found = false when
+   the document has no rows. Reads the stored rows only: no shaping, no layout. *)
+typedef VisualRowSpan = @{
+    found = bool,
+    line = int,
+    y = int,
+    height = int
+}
+
+fun visual_caret_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): VisualRowSpan
 fun visual_caret_point{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),

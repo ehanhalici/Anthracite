@@ -742,3 +742,40 @@ başlayan bir ad içeren bağlantı boş çözülür: eksik dosya gibi gösteril
 tıklanınca hiçbir şey açılmaz ve oluşturulmaz. Bağlantı artık çalışma klasörüne
 göre "olduğu gibi" denenmez. Ölçülen iki kasadaki 2.398 dosya bağlantısının
 hiçbiri etkilenmedi.
+
+## Karar özeti: alınanlar, alınmayanlar, kapatılanlar — 2026-11-30
+
+Bu bölüm performans çalışmasında verilen kararları tek yerde toplar. Denenip
+alınmayanlar listesinin amacı aynı denemelerin yeniden yapılmamasıdır.
+
+### Alınanlar
+
+| Değişiklik | Etki |
+|---|---|
+| Layout tamponu yerinde yazılır | İlk karede ayırma −%91, layout −%30 |
+| Font yüzü başına Latin ve Arapça glif tablosu | Toplam CPU ~−%2,7 |
+| Font kapsam denetimi her metin öğesi için bir kez | Hazırlık süresi −%1..2 |
+| GSUB çalışma alanı yüz başına kalıcı | Kaydırmada ayırma p95 725 → 641 |
+| Büyük kayıtlar referansla geçirilir | Kopyalanan büyük kayıt uyarısı (PX45) 411 → 184; CPU nötr |
+| Büyük bloklarda THP kapatma, küçük worker ölçüm tabloları | Bellek 686 → ~224 MB |
+
+### Denenip alınmayanlar
+
+Ölçüldü; kazanç yok ya da yavaşlattı.
+
+- `glyph_position_query` için dar sorgu ve glif deposuna yerinde erişim.
+- GPOS kapsam bağlama (cov 7): +%1,3 yavaş. `f5-cov7b` dalında duruyor.
+- Atlassız worker fontu: yalnız ~1 MB bellek kazancı, ana iş parçacığında küçük
+  yavaşlama.
+- Düğüm çiziminde artımlı satır araması.
+- Arena önceden doldurmasını kapatmak: −57 MB bellek ama hazırlık +%5 yavaş.
+- Unicode tablolarını programa gömmek: şimdilik gerek yok; paketleme gündeme
+  gelirse bakılacak. (U+0000–U+07FF için doğrudan tablo ayrıdır ve alınmıştır:
+  "Unicode doğrudan tablolar — 2026-11-18".)
+
+### Kapatılanlar
+
+Kullanıcı onayıyla kapatıldı: bölge monadı (F1), render/arama/font bölgeleri
+(F6–F7), kalan shaping ayırmaları, arena orta boy sınıflar. Bellek ayırma artık
+CPU'nun ~%1'i ve onlarca yere dağılmış durumda; bu işlerin maliyeti kazancından
+büyük. Yeni bir profil sıcak bir ayırma yolu gösterirse yeniden açılır.
