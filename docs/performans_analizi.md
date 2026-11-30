@@ -451,6 +451,11 @@ Makine: Ryzen 9 7900X3D (iki CCD; CPU 0–5/12–17 96 MB L3, 6–11/18–23 32 
 - Bütün ATS tahsisleri `ATS_MEMALLOC_USER` ile arenaya gidiyor (uygulama ve tüm
   testler). Açılışta 100 MB commit, sonra 64 MB adımlar, huge page; bellek
   çalışırken işletim sistemine geri verilmiyor (gecikmeli temizlik).
+  Commit edilen her adım `MADV_HUGEPAGE` ile işaretlenir. İstisna: 32 KB üstü
+  bir blok aldığı span'in yarısından azını dolduruyorsa o span
+  `MADV_NOHUGEPAGE` ile 4 KB sayfalara çevrilir (`large_alloc`); huge page
+  açıkken 32 KB üstü her blok tam bir 2 MB segmenti RAM'e yerleştiriyordu.
+  Sayılar için "Karar özeti" bölümüne bakın.
 - İş parçacığı başına 2 MB segmentler, 40 boyut sınıfı, kilitsiz boş listeler.
   Başka iş parçacığının serbest bıraktığı blok sahibin ayrı önbellek satırındaki
   kuyruğuna gidiyor; biten iş parçacığının yığını yeni iş parçacığına devrediliyor.
@@ -505,6 +510,15 @@ cache-miss. Hızlanmanın sınırı ana iş parçacığının seri kısmı (spli
 | Önce (sıralı, eski katalog) | 998 ms |
 | Sıralı, yeni katalog | 200 ms |
 | Paralel (11 işçi) | 37,5 ms |
+
+Not: sonradan (2026-11-28, commit f6ad9e9a) 67 MB / 169 notluk gerçek kasada
+ölçüldü: sıralı 1,8 ms, 11 işçi 4,7 ms (soğuk ilk koşu 6,7 ms'ye karşı 19,4 ms);
+50 notluk fixture'da sıralı 2,3 ms, 11 işçi 0,56 ms. İki süre de etkileşim
+bütçesinin (~50–100 ms) çok altında olduğu için arama varsayılanı sıralıdır;
+paralel `ANTHRACITE_PARALLEL_SEARCH=1` ile açılır. Sınır: yukarıdaki 5000 notluk
+sentetik kasada sıralı 200 ms bütçeyi aşıyor; karar o boyuttaki bir kasayı
+kapsamıyor, böyle bir kasa gündeme gelirse yeniden ölçülmeli. 67 MB'ın ne
+kadarının not metni olduğu ölçülmedi.
 
 ### Agresif önbellekler
 - Satır plan önbelleği: 128 → 4096 slot, belge başına 64 MB bütçe (sıçrama
@@ -758,6 +772,10 @@ alınmayanlar listesinin amacı aynı denemelerin yeniden yapılmamasıdır.
 | GSUB çalışma alanı yüz başına kalıcı | Kaydırmada ayırma p95 725 → 641 |
 | Büyük kayıtlar referansla geçirilir | Kopyalanan büyük kayıt uyarısı (PX45) 411 → 184; CPU nötr |
 | Büyük bloklarda THP kapatma, küçük worker ölçüm tabloları | Bellek 686 → ~224 MB |
+
+Sayı ayrımı: büyük bloklarda THP kapatma tek başına benchmark'ta 686 → 354 MB,
+uygulamada 235 → 216 MB (commit 59509e46). 686 → ~224 MB, aynı satırdaki ikinci
+işle (küçük worker ölçüm tabloları) birlikte toplamdır.
 
 ### Denenip alınmayanlar
 
