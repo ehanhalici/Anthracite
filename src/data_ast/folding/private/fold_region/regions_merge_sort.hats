@@ -1,3 +1,5 @@
+#include "data_ast/folding/private/fold_region/fold_bounds.hats"
+
 (* Stable bottom-up merge sort of the region table by its signed owner word.
    Layout: n records of 16 bytes (4 words, owner at word 4i) in each of two
    buffers (16*n <= capacity, established once in regions_sort_open). Every pass
@@ -10,16 +12,16 @@
    width gap n - w (sort_pair). Equal owners keep their original order: the
    left run wins a tie. *)
 
-fun region_owner_word{c,r,n:nat | 16 * n <= c; r < n}(b: !BufN(c), r: int(r), n: int(n)): int =
-    bufn_get32(b, 4 * r)
+fun region_owner_word{c,r,n:nat | 16 * n <= c; r < n; n <= FR_RECORDS_MAX}(
+    b: !BufN(c),
+    r: int(r),
+    n: int(n)
+): int = bufn_get32(b, 4 * r)
 
-fun copy_record{c1,c2,n:nat | 16 * n <= c1; 16 * n <= c2}{i,j:nat | i < n; j < n}(
-    source: !BufN(c1),
-    target: !BufN(c2),
-    count: int(n),
-    i: int(i),
-    j: int(j)
-): void = let
+fun copy_record
+    {c1,c2,n:nat | 16 * n <= c1; 16 * n <= c2; n <= FR_RECORDS_MAX}
+    {i,j:nat | i < n; j < n}
+(source: !BufN(c1), target: !BufN(c2), count: int(n), i: int(i), j: int(j)): void = let
     val () = bufn_set32(target, 4 * j, bufn_get32(source, 4 * i))
     val () = bufn_set32(target, 4 * j + 1, bufn_get32(source, 4 * i + 1))
     val () = bufn_set32(target, 4 * j + 2, bufn_get32(source, 4 * i + 2))
@@ -29,7 +31,15 @@ end
 
 (* Merge [i, mid) and [k, hi) of source into target at i + k - mid. *)
 fun merge_run
-    {c1,c2,n,mid,hi,i,k:nat | 16 * n <= c1; 16 * n <= c2; i <= mid; mid <= k; k <= hi; hi <= n}
+    {c1,c2,n,mid,hi,i,k:nat |
+        16 * n <= c1;
+        16 * n <= c2;
+        n <= FR_RECORDS_MAX;
+        i <= mid;
+        mid <= k;
+        k <= hi;
+        hi <= n
+    }
     .<(mid-i)+(hi-k)>.
 (
     source: !BufN(c1),
@@ -65,7 +75,9 @@ fun merge_run
 
 (* Merge the block of two runs of width w that starts at lo; the result is the
    start of the next block. *)
-fun merge_block{c1,c2,n,w,lo:nat | 16 * n <= c1; 16 * n <= c2; w >= 1; lo < n}(
+fun merge_block
+    {c1,c2,n,w,lo:nat | 16 * n <= c1; 16 * n <= c2; n <= FR_RECORDS_MAX; w >= 1; w < n; lo < n}
+(
     source: !BufN(c1),
     target: !BufN(c2),
     count: int(n),
@@ -88,13 +100,10 @@ fun merge_block{c1,c2,n,w,lo:nat | 16 * n <= c1; 16 * n <= c2; w >= 1; lo < n}(
         count
     end
 
-fun merge_pass{c1,c2,n,w,lo:nat | 16 * n <= c1; 16 * n <= c2; w >= 1; lo <= n} .<n-lo>. (
-    source: !BufN(c1),
-    target: !BufN(c2),
-    count: int(n),
-    w: int(w),
-    lo: int(lo)
-): void =
+fun merge_pass
+    {c1,c2,n,w,lo:nat | 16 * n <= c1; 16 * n <= c2; n <= FR_RECORDS_MAX; w >= 1; w < n; lo <= n}
+    .<n-lo>.
+(source: !BufN(c1), target: !BufN(c2), count: int(n), w: int(w), lo: int(lo)): void =
     if lo < count then let
         val next = merge_block(source, target, count, w, lo)
     in
@@ -102,7 +111,7 @@ fun merge_pass{c1,c2,n,w,lo:nat | 16 * n <= c1; 16 * n <= c2; w >= 1; lo <= n} .
     end else
         ()
 
-fun copy_all{c1,c2,n,i:nat | 16 * n <= c1; 16 * n <= c2; i <= n} .<n-i>. (
+fun copy_all{c1,c2,n,i:nat | 16 * n <= c1; 16 * n <= c2; n <= FR_RECORDS_MAX; i <= n} .<n-i>. (
     source: !BufN(c1),
     target: !BufN(c2),
     count: int(n),
@@ -116,12 +125,10 @@ fun copy_all{c1,c2,n,i:nat | 16 * n <= c1; 16 * n <= c2; i <= n} .<n-i>. (
         ()
 
 (* The sorted runs of width w are in a; on return a is sorted. *)
-fun sort_pair{c1,c2,n,w:nat | 16 * n <= c1; 16 * n <= c2; w >= 1; w < n} .<n-w>. (
-    a: !BufN(c1),
-    b: !BufN(c2),
-    count: int(n),
-    w: int(w)
-): void = let
+fun sort_pair
+    {c1,c2,n,w:nat | 16 * n <= c1; 16 * n <= c2; n <= FR_RECORDS_MAX; w >= 1; w < n}
+    .<n-w>.
+(a: !BufN(c1), b: !BufN(c2), count: int(n), w: int(w)): void = let
     val () = merge_pass(a, b, count, w, 0)
 in
     if 2 * w < count then let
@@ -135,7 +142,10 @@ in
         copy_all(b, a, count, 0)
 end
 
-fun regions_sort_open{n:nat | n >= 2}(regions: &Buf >> _, count: int(n)): void = let
+fun regions_sort_open{n:nat | n >= 2; n <= FR_RECORDS_MAX}(
+    regions: &Buf >> _,
+    count: int(n)
+): void = let
     val scratch = bufn_make{16 * n}(16 * count)
     val () = buf_index_var(regions)
     val () = bufn_reserve(regions, 16 * count)
@@ -145,11 +155,15 @@ in
     bufn_free(scratch)
 end
 
+(* A table past FR_RECORDS_MAX records is not a fold table: it is left as it
+   is and reported (the build never makes one). *)
 fun regions_sort_in_place(regions: &Buf >> _): void = let
-    val [count:int] count = airlock_int(idiv(buf_len(regions), FR_ENTRY_BYTES))
+    val count = buf_len(regions) / FR_RECORD_BYTES
 in
-    if count >= 2 then
+    if count < 2 then
+        ()
+    else if count <= FR_RECORDS_MAX_VALUE then
         regions_sort_open(regions, count)
     else
-        ()
+        fold_rejected("fold_table", "too_many_regions", "records", count)
 end

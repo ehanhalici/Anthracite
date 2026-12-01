@@ -1070,7 +1070,9 @@ def rule_c_sources(files: dict, cfg: Config, report: Report) -> None:
 #      out): a larger number, an extra row or a missing row is refused.
 # So a table can be born only at the real count and from then on only shrinks.
 
-GATE_TABLES = ("tools/lint/ats_purity.toml", "tools/lint/ingress.toml")
+# c_arith.toml is C-ARITH's table (tools/lint/c_arith.py counts generated C, so its real
+# count needs a build; it was born with its rule and from then on only shrinks here).
+GATE_TABLES = ("tools/lint/ats_purity.toml", "tools/lint/ingress.toml", "tools/lint/c_arith.toml")
 FREE_TEXT = {"reason", "bound"}
 
 

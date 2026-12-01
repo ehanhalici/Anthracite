@@ -1,0 +1,78 @@
+# C-ARITH (tools/lint/c_arith.py): overflow-checked int arithmetic calls (anth_checked_*,
+# routed by src/checked_int.cats) left in the generated C, summed per module of the ATS file
+# that wrote each call (a header's function counts once per unit that includes it). The table
+# equals the tree: above it fails, below it fails until the row is lowered; a module that
+# reaches 0 leaves the table and may not come back. ATS035 refuses any growth against HEAD.
+# Print the current counts: c_arith.py --build-dir build --freeze
+
+[checked_calls]
+"src" = 3969
+"src/config" = 56
+"src/core_platform" = 6
+"src/core_render" = 71
+"src/core_runtime" = 21
+"src/core_runtime/kernel" = 271
+"src/data_ast/document" = 324
+"src/data_ast/layout" = 128
+"src/data_ast/parser/block" = 171
+"src/data_ast/parser/inline" = 212
+"src/data_ast/selftest" = 7
+"src/data_ast/syntax" = 31
+"src/data_font/atlas" = 6
+"src/data_font/glyph/context" = 35
+"src/data_font/glyph/core" = 64
+"src/data_font/glyph/pass" = 63
+"src/data_font/glyph/position" = 177
+"src/data_font/glyph/run" = 52
+"src/data_font/glyph/substitution" = 69
+"src/data_font/native/shape" = 10
+"src/data_font/native/text" = 61
+"src/data_font/opentype/context" = 61
+"src/data_font/opentype/coverage" = 3
+"src/data_font/opentype/definition" = 57
+"src/data_font/opentype/features" = 79
+"src/data_font/opentype/layout" = 168
+"src/data_font/opentype/ligation_lookup" = 11
+"src/data_font/opentype/position" = 49
+"src/data_font/opentype/position_lookup" = 28
+"src/data_font/opentype/reverse_lookup" = 6
+"src/data_font/opentype/sequence_lookup" = 3
+"src/data_font/opentype/shape" = 9
+"src/data_font/opentype/single_lookup" = 2
+"src/data_font/opentype/substitution" = 104
+"src/data_font/opentype/substitution_graph" = 16
+"src/data_font/opentype/tables" = 170
+"src/data_font/raster" = 172
+"src/data_font/resources" = 217
+"src/data_font/sfnt" = 472
+"src/data_font/text" = 80
+"src/data_font/text/run" = 16
+"src/data_font/text/span" = 87
+"src/data_image" = 364
+"src/data_text/arabic/marks" = 17
+"src/data_text/bidi" = 186
+"src/data_text/grapheme" = 2
+"src/data_text/line_break" = 28
+"src/data_text/normalization" = 290
+"src/data_text/script" = 146
+"src/data_text/source" = 33
+"src/data_text/unicode" = 98
+"src/data_text/utf8" = 19
+"src/data_text/word_break" = 4
+"src/foundation" = 36
+"src/ingress" = 51
+"src/os" = 23
+"src/search" = 205
+"src/search/literal" = 45
+"src/search/parallel" = 84
+"src/search/results" = 60
+"src/ui_workspace/application" = 300
+"src/ui_workspace/commands" = 69
+"src/ui_workspace/common" = 36
+"src/ui_workspace/merge" = 28
+"src/ui_workspace/render" = 139
+"src/ui_workspace/search" = 20
+"src/ui_workspace/tabs" = 13
+"src/ui_workspace/tree" = 29
+"src/ui_workspace/visual" = 216
+"src/ui_workspace/widgets" = 20

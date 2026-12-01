@@ -25,6 +25,10 @@ add_test(NAME ats_modules_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/
 add_test(NAME c_bindings COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/c_bindings.py"
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(c_bindings PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
+# C-ARITH: checked (unproven) int arithmetic calls left in the generated C, frozen per module.
+add_test(NAME c_arith COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/c_arith.py"
+  --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
+add_test(NAME c_arith_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_c_arith.py")
 # Second opinion from the compiler: patsopt --jsonize-2 on every unit, compared with the gate policy.
 add_test(NAME ats_ast_check COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/ats_ast_check.py"
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
@@ -117,6 +121,26 @@ add_test(NAME bufn_index_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_bufn_index_error.cmake")
 set_tests_properties(bufn_index_type_error PROPERTIES LABELS negative)
+# Proven arithmetic (foundation/arith_strict.hats): edge values compute right with no C
+# overflow (UBSan stops the test otherwise), and each unproven operation is a type error.
+anthracite_contract_test(arith_contracts tests/memory/arith_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+target_compile_options(arith_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
+target_link_options(arith_contracts PRIVATE -fsanitize=undefined)
+add_test(NAME arith_contracts COMMAND arith_contracts)
+set_tests_properties(arith_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=arith_contracts errors=0")
+function(anthracite_arith_type_error name expect)
+  add_test(NAME arith_${name}_type_error COMMAND "${CMAKE_COMMAND}"
+    "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+    "-DCASE=arith_reject_${name}" "-DEXPECT=${expect}"
+    -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_arith_error.cmake")
+  set_tests_properties(arith_${name}_type_error PROPERTIES LABELS negative)
+endfunction()
+# Overflowing sum, possibly zero divisor, unbounded product, unindexed operand.
+anthracite_arith_type_error(add "S2Ecst\\(ADD_FITS\\)")
+anthracite_arith_type_error(div "S2Ecst\\(DIV_FITS\\)")
+anthracite_arith_type_error(mul "S2Ecst\\(MUL_FITS\\)")
+anthracite_arith_type_error(plain "S2Ecst\\(<\\)[^\n]*S2Eintinf\\(0\\)")
 add_executable(copy_boundary_contracts EXCLUDE_FROM_ALL tests/memory/copy_boundary_contracts.c)
 target_compile_options(copy_boundary_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
 target_link_options(copy_boundary_contracts PRIVATE -fsanitize=undefined)

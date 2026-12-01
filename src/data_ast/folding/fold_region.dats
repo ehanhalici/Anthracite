@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 staload "airlock.sats"
 staload "mem.sats"
@@ -13,7 +15,9 @@ macdef CHAR_CR = 13
 macdef TAB_WIDTH_SPACES = 4
 macdef MAX_HEADING_LEVEL = 6
 macdef INITIAL_BUF_BYTES = 16
-macdef INITIAL_STACK_BYTES = 256
+macdef INITIAL_STACK_FRAMES = 16
+
+#include "data_ast/folding/private/fold_region/fold_bounds.hats"
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "data_ast/folding/private/fold_region/mark_hidden_lines.hats"

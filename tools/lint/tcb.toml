@@ -1,0 +1,60 @@
+# The honest boundary (docs/skill.md §5): every assumption the ATS proofs rest on
+# but cannot prove, by name. Nothing here is proven; each entry says what checks
+# it instead. The ATS core adds no unproven assumption of its own (no praxi,
+# castfn, $UN); a new trust goes into this list with a name, never silently.
+# The list is frozen when the pure-core plan closes (stage A9).
+
+[[assumption]]
+name = "compiler_and_prelude"
+what = "patsopt (ATS2-Postiats 0.4.2) checks and erases types soundly, and the prelude's axioms (praxi in prelude/SATS/arith_prf.sats, MUL/DIVMOD facts) and C macros mean what their types say."
+where = ["$PATSHOME/prelude", "$PATSHOME/ccomp/runtime"]
+checked_by = "tests, golden fingerprints, tools/lint/ats_ast_check.py (second reading of the AST)"
+
+[[assumption]]
+name = "c_int_is_32_bits"
+what = "A C int is a 32-bit two's-complement int (int32_t). Proven arithmetic (foundation/arith.sats) bounds its results by I32_MIN..I32_MAX and lowers + - * / % ~ to the prelude's unchecked atspre_g0int_*_int32 instructions; ADD_FITS / SUB_FITS also use that every dynamic int value lies in that range."
+where = ["src/airlock.sats (arith_add, arith_sub, arith_mul, arith_neg, arith_ndiv, arith_nmod, arith_div, arith_mod)", "src/foundation/arith.sats"]
+compile_time_check = "none: no _Static_assert on sizeof(int) / INT_MAX exists in a boundary .cats file"
+checked_by = "arith_contracts under -fsanitize=undefined; tools/lint/c_bindings.py resolves the bindings and their arity but leaves atstype_int32 unclassified (a note, no width check)"
+
+[[assumption]]
+name = "checked_int_routing"
+what = "Until stage A9 every prelude int/lint/llint operation outside proven files is routed to anth_checked_* (abort on overflow); C-ARITH counts what is left."
+where = ["src/checked_int.cats", "src/airlock.cats"]
+checked_by = "int_overflow_abort, tools/lint/c_arith.py (C-ARITH)"
+
+[[assumption]]
+name = "c_compiler"
+what = "gcc compiles the generated C and the boundary C as written (no miscompilation)."
+where = ["CMakeLists.txt"]
+checked_by = "tests, -fsanitize=undefined contract builds, ANTHRACITE_SANITIZERS=ON CPU tests"
+
+[[assumption]]
+name = "boundary_c"
+what = "The boundary C files listed in tools/lint/ats_purity.toml [c_sources] do what their ATS bindings declare (one-line macros, frozen legacy loops)."
+where = ["tools/lint/ats_purity.toml [c_sources]", "tools/lint/ats_purity.toml [boundary]"]
+checked_by = "tools/lint/c_bindings.py, ATS011, copy_boundary_contracts, airlock_conformance"
+
+[[assumption]]
+name = "platform_libraries"
+what = "libc, X11, GL and the GPU driver honour their documented contracts (snprintf/fgets capacity, calloc zeroing, POSIX file and socket calls)."
+where = ["src/os", "src/core_platform", "src/core_render"]
+checked_by = "tests on Xephyr :5.0, conformance and golden tests"
+
+[[assumption]]
+name = "lock_free_memory_order"
+what = "The memory ordering of the lock-free protocols (acquire/release, the Dekker sleep handshake, CAS work stealing) is correct; ATS2 types cannot state it."
+where = ["src/core_runtime/kernel/kernel.cats", "src/core_runtime/kernel/workers.dats", "src/core_runtime/kernel/arena.dats"]
+checked_by = "-DANTHRACITE_TSAN=ON suite (tsan label), parallel equality contracts, kernel_stress_*"
+
+[[assumption]]
+name = "liveness"
+what = "The functions of [[nonterminating]] in tools/lint/ats_purity.toml make progress; ATS2 proves termination, not liveness."
+where = ["tools/lint/ats_purity.toml [[nonterminating]]"]
+checked_by = "pool_scaling_contracts, parallel_*_contracts, TSan run"
+
+[[assumption]]
+name = "memory_exhaustion"
+what = "Allocation failure is not a typed result: the arena and anth_die_* stop the process when memory runs out."
+where = ["src/core_runtime/kernel/arena.dats", "src/airlock.sats (anth_die_*)"]
+checked_by = "arena_contracts, kernel_stress_arena"

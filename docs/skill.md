@@ -308,6 +308,13 @@ sayılır: çözülemeyen sembol, parametre sayısı, tip sınıfı veya tamsay�
 farkı. Aynı genişlikte işaret farkı ve makro bağlamaları not olarak listelenir.
 C yalnızca üçüncü taraf (X11, GL), libc ve çekirdek sistem çağrıları için
 kullanılır; proje mantığı ATS2'dedir.
+`tools/lint/c_arith.py` (C-ARITH; CTest `c_arith`, birim testleri `c_arith_rules`) üretilmiş
+C'de `checked_int.cats`'ın `anth_checked_*`'e yönlendirdiği (kanıtlanmamış) int aritmetiği
+çağrılarını sayar. `--debug2` konum yorumları her çağrıyı yazan ATS dosyasına bağlar (bir
+başlığın fonksiyonu onu içe alan her birimde sayılır); sayı modül başına
+`tools/lint/c_arith.toml [checked_calls]`'ta dondurulur: üstü de altı da reddedilir (tablo
+indirilene kadar), ATS035 tabloyu HEAD'e karşı korur. `check-build`'den sonra koşar;
+`--freeze` döker, `--unit src/...dats` bir birimin kaynak dökümünü verir.
 `tools/lint/ats_ast_check.py` (CTest `ats_ast_check`, birim testleri
 `ats_ast_check_rules`) kapıya derleyiciden ikinci bir görüş verir: her
 `src/`, `tests/` ve `tools/script/` `.dats`/`.sats` birimi için
@@ -505,6 +512,21 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   eder; sarmalama sessizce olmaz. Kasıtlı mod-2^n aritmetiği 64 bitte
   hesaplanıp `airlock_i32` ile daraltılmalı ya da işaretsiz türde yazılmalıdır.
   Sözleşme testi: `int_overflow_abort`.
+- **Kanıtlı aritmetik (geçiş):** `#include "foundation/arith_strict.hats"` içeren dosyada
+  `int` üzerindeki `+ - * / %` ve tekli `~`, `foundation/arith.sats`'ın kanıtlı işlemleridir:
+  sonucun int32'ye sığdığı (`ADD_FITS`, `SUB_FITS`, `MUL_FITS`; çarpanlardan biri sabit),
+  bölenin pozitif olduğu (`/`, `%` doğal bölme) tipte kanıtlanır; işaretli bölme
+  `arith_div`/`arith_mod` sıfırdan farklı bölen ister ve `MIN / -1`'i dışlar (sessiz 0 yok).
+  Değişken × değişken çarpım `arith_mul_bounded{A,B}` ve bir kez kanıtlanan
+  `arith_mul_bound_lemma` ile yapılır. Aralığı bilinmeyen düz `int` üzerinde bu işleçler
+  derleme hatasıdır. Kanıtlı işlemler `airlock.sats`'taki bağlamalarla prelude'un sınamasız
+  `atspre_g0int_*_int32` komutlarına iner; bunun dayandığı "C `int` 32 bittir" varsayımı
+  `tools/lint/tcb.toml`'da adıyla (`c_int_is_32_bits`) durur. Büyüklük sınıfı `Sz` ≤ 2^30−1.
+  İlk kullanıcı `data_ast/folding`: 512 MiB'tan büyük metin, 2^30−1'den çok satır ya da
+  2^26−1'den çok kayıt katlanmaz (`event=fold_table status=rejected`). Testler:
+  `arith_contracts` (uç değerler, UBSan), `arith_{add,div,mul,plain}_type_error`.
+- **Kanıtlanamayanların listesi:** `tools/lint/tcb.toml` (derleyici ve prelude, C `int`
+  genişliği, gcc, sınır C, libc/X11/GL, bellek sıralaması, canlılık, bellek tükenmesi).
 - **FFI imzaları:** `mac#` imzalarının C tarafıyla uyumu derleyici tarafından
   denetlenmez; imza eşlemesi ve tip testleriyle korunur.
 - **Çalışma zamanı çekirdeğinin C sınırı (tek adaptör başlığı):** Ayırıcı

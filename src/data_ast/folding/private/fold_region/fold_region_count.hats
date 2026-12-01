@@ -1,26 +1,19 @@
-(* A table length is a byte count: a negative one is not a table, so it is
-   rejected visibly and read as empty. *)
-fun table_len(what: string, b: !Buf): [n:nat] int(n) = let
-    val [l:int] l = airlock_int(buf_len(b))
+(* A table length is a byte count: buf_len is a natural number by its type. *)
+implement fold_region_count(regions) = buf_len(regions) / FR_RECORD_BYTES
+
+(* The used length of a region table when its records stay within
+   FR_RECORDS_MAX (every record offset then fits an int), else ~1: a table that
+   large is not a fold table. The one size check per table access. *)
+fun region_table_len{c:nat}(
+    regions: !BufN(c)
+): [m:int | m >= ~1; m <= c; m <= 16 * FR_RECORDS_MAX] int(m) = let
+    val m = bufn_len(regions)
 in
-    if l >= 0 then
-        l
-    else let
-        val () = println!(
-            "event=fold_table status=rejected reason=negative_length table=",
-            what,
-            " value=",
-            l
-        )
-    in
-        0
-    end
+    if m <= 16 * FR_RECORDS_MAX_VALUE then m else ~1
 end
 
-implement fold_region_count(regions) = table_len("regions", regions) / FR_ENTRY_BYTES
-
 (* Record r under 16*r + 16 <= m <= capacity: all four words are proven. *)
-fun region_at{c,m,r:nat | m <= c; 16 * r + 16 <= m}{f:nat | f < 4}(
+fun region_at{c,m,r:nat | m <= c; 16 * r + 16 <= m; m <= 16 * FR_RECORDS_MAX}{f:nat | f < 4}(
     regions: !BufN(c),
     m: int(m),
     r: int(r),
@@ -31,20 +24,21 @@ fun region_at{c,m,r:nat | m <= c; 16 * r + 16 <= m}{f:nat | f < 4}(
    table's logical length proves the four words; a record that is not in the
    table is None (the caller handles the miss). *)
 fun region_row_in{c:nat}(regions: !BufN(c), idx: int): Option_vt(DocRegion) = let
-    val m = bufn_len(regions)
+    val m = region_table_len(regions)
     val [i:int] i = airlock_int(idx)
 in
-    if i >= 0 then (
-        if 16 * i + 16 <= m then
-            Some_vt(@{
-                owner = region_at(regions, m, i, 0),
-                fend = region_at(regions, m, i, 1),
-                offset = region_at(regions, m, i, 2),
-                kind = region_at(regions, m, i, 3)
-            })
-        else
-            None_vt()
-    ) else
+    if i < 0 then
+        None_vt()
+    else if m < 0 then
+        None_vt()
+    else if i < m / FR_RECORD_BYTES then
+        Some_vt(@{
+            owner = region_at(regions, m, i, 0),
+            fend = region_at(regions, m, i, 1),
+            offset = region_at(regions, m, i, 2),
+            kind = region_at(regions, m, i, 3)
+        })
+    else
         None_vt()
 end
 
@@ -57,7 +51,7 @@ in
 end
 
 (* Record n of the table: words 4n..4n+3; capacity c holds n+1 records. *)
-fun put_region{c,n:nat | 16 * n + 16 <= c}(
+fun put_region{c,n:nat | 16 * n + 16 <= c; n < FR_RECORDS_MAX}(
     regions: !BufN(c),
     n: int(n),
     owner: int,
@@ -74,7 +68,7 @@ end
 
 (* The table grows through bufn_reserve, whose result capacity is a static
    index, so the record write is proven (no overflow path). *)
-fun region_append_open{k:nat}(
+fun region_append_open{k:nat | k < FR_RECORDS_MAX}(
     regions: &Buf >> _,
     k: int(k),
     owner: int,
@@ -90,23 +84,31 @@ fun region_append_open{k:nat}(
 in
 end
 
-fun fold_region_append(regions: &Buf >> _, owner: int, fend: int, off: int, kind: int): void =
-    if igt(fend, iadd(owner, 1)) then let
+(* A record past FR_RECORDS_MAX is rejected visibly: the table keeps what it holds. *)
+fun fold_region_append{o,e:nat | e <= SZ_MAX}(
+    regions: &Buf >> _,
+    owner: int(o),
+    fend: int(e),
+    off: int,
+    kind: int
+): void =
+    if fend - 1 > owner then let
         val n = fold_region_count(regions)
-        val () = region_append_open(regions, n, owner, fend, off, kind)
     in
+        if n < FR_RECORDS_MAX_VALUE then
+            region_append_open(regions, n, owner, fend, off, kind)
+        else
+            fold_rejected("fold_table", "too_many_regions", "owner", owner)
     end else
         ()
 
 (* The first record from r whose word f equals v, or ~1; the metric is the bytes
    left, so no index is checked. *)
-fun region_find_at{c,m,r:nat | m <= c; 16 * r <= m}{f:nat | f < 4} .<m-16*r>. (
-    regions: !BufN(c),
-    m: int(m),
-    r: int(r),
-    f: int(f),
-    v: int
-): [q:int | q >= ~1] int(q) =
+fun region_find_at
+    {c,m,r:nat | m <= c; 16 * r <= m; m <= 16 * FR_RECORDS_MAX}
+    {f:nat | f < 4}
+    .<m-16*r>.
+(regions: !BufN(c), m: int(m), r: int(r), f: int(f), v: int): [q:int | q >= ~1] int(q) =
     if 16 * r + 16 <= m then (
         if ieq(region_at(regions, m, r, f), v) then
             r
@@ -115,14 +117,26 @@ fun region_find_at{c,m,r:nat | m <= c; 16 * r <= m}{f:nat | f < 4} .<m-16*r>. (
     ) else
         ~1
 
+fun region_find_in{c:nat}{f:nat | f < 4}(
+    regions: !BufN(c),
+    f: int(f),
+    v: int
+): [q:int | q >= ~1] int(q) = let
+    val m = region_table_len(regions)
+in
+    if m >= 0 then
+        region_find_at(regions, m, 0, f, v)
+    else
+        ~1
+end
+
 fun region_find{f:nat | f < 4}(
     regions: &Buf >> _,
     f: int(f),
     v: int
 ): [q:int | q >= ~1] int(q) = let
     val () = buf_index_var(regions)
-    val m = bufn_len(regions)
-    val r = region_find_at(regions, m, 0, f, v)
+    val r = region_find_in(regions, f, v)
     val () = buf_unindex_var(regions)
 in
     r
@@ -132,11 +146,11 @@ implement fold_region_of_line(regions, line) = region_find(regions, 0, line)
 
 implement fold_region_find_by_offset(regions, off) = region_find(regions, 2, off)
 
-(* The line scans below walk the bytes [p, e) with e <= t proven; the wrappers
-   parse the plain line bounds once: a range that is empty, starts below 0 or
-   at/after the end of the text stops the scan (its empty-range result), and an
-   end past the text is the end of the text. *)
-fun line_skip_ws{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
+(* The line scans below walk the bytes [p, e) with e <= t <= FOLD_TEXT_MAX
+   proven; the wrappers take the line bounds as natural numbers: a range that
+   is empty or starts at/after the end of the text stops the scan (its
+   empty-range result), and an end past the text is the end of the text. *)
+fun line_skip_ws{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
@@ -152,33 +166,34 @@ fun line_skip_ws{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
             p
     end
 
-fun line_visual_indent_scan{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
-    d: !DocOf(n, t),
-    p: int(p),
-    e: int(e),
-    col: int
-): int =
+(* A column grows by at most 4 per byte, so col <= 4 * p bounds it by the text. *)
+fun line_visual_indent_scan
+    {n,t:nat | t <= FOLD_TEXT_MAX}
+    {p,e:nat | p <= e; e <= t}
+    {col:nat | col <= 4 * p}
+    .<e-p>.
+(d: !DocOf(n, t), p: int(p), e: int(e), col: int(col)): [r:nat] int(r) =
     if p >= e then
         col
     else let
         val b = doc_byte_at(d, p)
     in
         if ieq(b, CHAR_SPACE) then
-            line_visual_indent_scan(d, p + 1, e, iadd(col, 1))
+            line_visual_indent_scan(d, p + 1, e, col + 1)
         else if ieq(b, CHAR_TAB) then
-            line_visual_indent_scan(d, p + 1, e, iadd(col, TAB_WIDTH_SPACES))
+            line_visual_indent_scan(d, p + 1, e, col + TAB_WIDTH_SPACES)
         else
             col
     end
 
-fun line_visual_indent{n,t:nat}(d: !DocOf(n, t), p0: int, en0: int): int = let
+fun line_visual_indent{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat}(
+    d: !DocOf(n, t),
+    p: int(p),
+    e: int(e)
+): [r:nat] int(r) = let
     val t = doc_text_len(d)
-    val [p:int] p = airlock_int(p0)
-    val [e:int] e = airlock_int(en0)
 in
-    if p < 0 then
-        0
-    else if e > t then (
+    if e > t then (
         if p >= t then
             0
         else
@@ -189,7 +204,7 @@ in
         line_visual_indent_scan(d, p, e, 0)
 end
 
-fun line_is_empty_scan{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
+fun line_is_empty_scan{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
@@ -206,14 +221,14 @@ fun line_is_empty_scan{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
             false
     end
 
-fun line_is_empty{n,t:nat}(d: !DocOf(n, t), p0: int, en0: int): bool = let
+fun line_is_empty{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat}(
+    d: !DocOf(n, t),
+    p: int(p),
+    e: int(e)
+): bool = let
     val t = doc_text_len(d)
-    val [p:int] p = airlock_int(p0)
-    val [e:int] e = airlock_int(en0)
 in
-    if p < 0 then
-        true
-    else if e > t then (
+    if e > t then (
         if p >= t then
             true
         else
@@ -224,24 +239,25 @@ in
         line_is_empty_scan(d, p, e)
 end
 
-fun line_heading_rank_scan{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
-    d: !DocOf(n, t),
-    p: int(p),
-    e: int(e),
-    hashes: int
-): int =
-    if p >= e then (
-        if igt(hashes, 0) andalso ile(hashes, MAX_HEADING_LEVEL) then
-            hashes
-        else
-            0
-    ) else let
+(* A run of more than MAX_HEADING_LEVEL hashes is not a heading whatever
+   follows, so the count stops there: hashes stays a rank 0..7. *)
+fun line_heading_rank_scan
+    {n,t:nat | t <= FOLD_TEXT_MAX}
+    {p,e:nat | p <= e; e <= t}
+    {h:nat | h <= HEADING_MAX}
+    .<e-p>.
+(d: !DocOf(n, t), p: int(p), e: int(e), hashes: int(h)): [r:nat | r <= HEADING_MAX] int(r) =
+    if p >= e then
+        (if hashes > 0 then hashes else 0)
+    else let
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, CHAR_HASH) then
-            line_heading_rank_scan(d, p + 1, e, iadd(hashes, 1))
-        else if igt(hashes, 0)
-            andalso ile(hashes, MAX_HEADING_LEVEL)
+        if ieq(b, CHAR_HASH) then (
+            if hashes < MAX_HEADING_LEVEL then
+                line_heading_rank_scan(d, p + 1, e, hashes + 1)
+            else
+                0
+        ) else if hashes > 0
             andalso (ieq(b, CHAR_SPACE)
                 orelse ieq(b, CHAR_TAB)
                 orelse ieq(b, CHAR_LF)
@@ -252,24 +268,24 @@ fun line_heading_rank_scan{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
             0
     end
 
-fun line_heading_rank_in{n,t:nat}{p,e:nat | p <= e; e <= t}(
+fun line_heading_rank_in{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat | p <= e; e <= t}(
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): int = let
+): [r:nat | r <= HEADING_MAX] int(r) = let
     val q = line_skip_ws(d, p, e)
 in
     line_heading_rank_scan(d, q, e, 0)
 end
 
-fun line_heading_rank{n,t:nat}(d: !DocOf(n, t), st: int, en: int): int = let
+fun line_heading_rank{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat}(
+    d: !DocOf(n, t),
+    p: int(p),
+    e: int(e)
+): [r:nat | r <= HEADING_MAX] int(r) = let
     val t = doc_text_len(d)
-    val [p:int] p = airlock_int(st)
-    val [e:int] e = airlock_int(en)
 in
-    if p < 0 then
-        0
-    else if e > t then (
+    if e > t then (
         if p >= t then
             0
         else
@@ -287,112 +303,67 @@ end
 fun check_node_delimited(k: NodeKind): bool =
     is_kind(k, KCode) orelse is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KFm)
 
-fun collect_one_delimited{n,t:nat}{c:nat}{i:nat | i < n}(
+(* The line holding the last byte of [st, en), or the line of st when the range
+   holds at most one byte (the line of max(st, en - 1)): byte en - 1 sits on
+   the line before l exactly when en starts line l > 0. Only comparisons touch
+   the plain offsets. *)
+fun last_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): [l:nat] int(l) =
+    if en <= st then
+        doc_line_of(d, st)
+    else let
+        val l = doc_line_of(d, en)
+    in
+        if l > 0 then
+            (if ieq(doc_line_start(d, l), en) then l - 1 else l)
+        else
+            l
+    end
+
+(* The delimiter table holds one flag per line of the L lines (L <= its
+   capacity), and a line index is below L, so the range after the opening line
+   is proven inside the table. *)
+fun collect_one_delimited{n,t:nat}{c:nat}{L:nat | L <= c; L <= SZ_MAX}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
     regions: &Buf >> _,
-    delim_buf: !BufN(c)
+    delim_buf: !BufN(c),
+    nlines: int(L)
 ): void = let
     val k = doc_node_kind_at(d, i)
 in
     if check_node_delimited(k) then let
         val st = doc_node_start_at(d, i)
-        val en = doc_node_end_at(d, i)
         val l_st = doc_line_of(d, st)
-        val l_en = doc_line_of(d, imax(st, isub(en, 1)))
+        val l_en = last_line_of(d, st, doc_node_end_at(d, i))
     in
-        if igt(l_en, l_st) then let
-            val fend = iadd(l_en, 1)
-            val marked = mark_hidden_lines(delim_buf, iadd(l_st, 1), fend)
-        in
-            if marked then
+        if l_en > l_st then (
+            if l_en < nlines then let
+                val fend = l_en + 1
+                val () = mark_lines(delim_buf, l_st + 1, fend)
+            in
                 fold_region_append(regions, l_st, fend, doc_line_start(d, l_st), FR_DELIMITED)
-            else
+            end else
                 ()
-        end else
+        ) else
             ()
     end else
         ()
 end
 
-(* Each step visits one node of the n. *)
-fun collect_delimited{n,t:nat}{c:nat}{i:nat | i <= n} .<n-i>. (
+(* Each step visits one node: node n - left, so the metric is the nodes left and
+   the index is a difference of naturals (no bound on n is needed). *)
+fun collect_delimited{n,t:nat}{c:nat}{L:nat | L <= c; L <= SZ_MAX}{k:nat | k <= n} .<k>. (
     d: !DocOf(n, t),
     n: int(n),
-    i: int(i),
+    left: int(k),
     regions: &Buf >> _,
-    delim_buf: !BufN(c)
+    delim_buf: !BufN(c),
+    nlines: int(L)
 ): void =
-    if i >= n then
+    if left = 0 then
         ()
     else let
-        val () = collect_one_delimited(d, i, regions, delim_buf)
+        val () = collect_one_delimited(d, n - left, regions, delim_buf, nlines)
     in
-        collect_delimited(d, n, i + 1, regions, delim_buf)
+        collect_delimited(d, n, left - 1, regions, delim_buf, nlines)
     end
-
-(* StackFrame structure layout (4 32-bit words = 16 bytes):
- * [0]: line (owner line)
- * [1]: ind  (indentation level in spaces)
- * [2]: rank (heading rank 1..6, or 0 for indent)
- * [3]: last (furthest line in scope)
- *)
-macdef STACK_FLD_LINE = 0
-macdef STACK_FLD_IND = 1
-macdef STACK_FLD_RANK = 2
-macdef STACK_FLD_LAST = 3
-macdef STACK_FRAME_WORDS = 4
-macdef SIZEOF_STACKFRAME = STACK_FRAME_WORDS * BYTES_PER_WORD
-
-fun stack_frame_count(stk: !Buf): [n:nat] int(n) = table_len("stack", stk) / SIZEOF_STACKFRAME
-
-fun stack_is_empty(stk: !Buf): bool = ilt(buf_len(stk), SIZEOF_STACKFRAME)
-
-fun stack_top_base_word(stk: !Buf): int = let
-    val len = buf_len(stk)
-in
-    if ilt(len, SIZEOF_STACKFRAME) then
-        ~1
-    else
-        isub(idiv(len, BYTES_PER_WORD), STACK_FRAME_WORDS)
-end
-
-(* Frame f: words 4f..4f+3; capacity c holds f+1 frames. *)
-fun put_frame{c,f:nat | 16 * f + 16 <= c}(
-    stk: !BufN(c),
-    f: int(f),
-    line: int,
-    ind: int,
-    rank: int,
-    last: int
-): void = let
-    val () = bufn_set32(stk, 4 * f + STACK_FLD_LINE, line)
-    val () = bufn_set32(stk, 4 * f + STACK_FLD_IND, ind)
-    val () = bufn_set32(stk, 4 * f + STACK_FLD_RANK, rank)
-in
-    bufn_set32(stk, 4 * f + STACK_FLD_LAST, last)
-end
-
-(* Growth goes through bufn_reserve: the capacity after it is a static index, so
-   the frame write is proven. *)
-fun stack_frame_open{f:nat}(
-    stk: &Buf >> _,
-    f: int(f),
-    line: int,
-    ind: int,
-    rank: int,
-    last: int
-): void = let
-    val () = buf_index_var(stk)
-    val () = bufn_reserve(stk, 16 * f + 16)
-    val () = put_frame(stk, f, line, ind, rank, last)
-    val () = bufn_set_len(stk, 16 * f + 16)
-    val () = buf_unindex_var(stk)
-in
-end
-
-fun stack_push(stk: &Buf >> _, line: int, ind: int, rank: int, last: int): void = let
-    val frames = stack_frame_count(stk)
-    val () = stack_frame_open(stk, frames, line, ind, rank, last)
-in
-end
