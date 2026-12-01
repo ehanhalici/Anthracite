@@ -238,7 +238,7 @@ ile korunur); önceki koşulardan 123 artık dizin birikmişti.
 
 ### Sonuçlar (5 taze süreç medyanı, 1280×800, 18 px, NVIDIA GLX, VSync açık)
 
-Release = `-O2 -flto=thin -march=native` + `-g -fno-omit-frame-pointer`.
+Release = `-O2 -falign-functions=64 -flto=thin -march=native` + `-g -fno-omit-frame-pointer`.
 Süreler `cpu_ms` (çizim + `rend_flush` gönderimi); duvar saati her senaryoda
 p95 ≈ 16,7 ms (VSync).
 
@@ -797,3 +797,28 @@ Kullanıcı onayıyla kapatıldı: bölge monadı (F1), render/arama/font bölge
 (F6–F7), kalan shaping ayırmaları, arena orta boy sınıflar. Bellek ayırma artık
 CPU'nun ~%1'i ve onlarca yere dağılmış durumda; bu işlerin maliyeti kazancından
 büyük. Yeni bir profil sıcak bir ayırma yolu gösterirse yeniden açılır.
+
+## Fonksiyon hizalaması: `-falign-functions=64` — 2026-12-01
+
+Release bayraklarına `-falign-functions=64` eklendi (`CMakeLists.txt`).
+
+- **Neden:** A1 kapanış dilimi A/B ölçümünde `doc_layout`'u tutarlı biçimde ~%1 yavaş gösterdi,
+  ama sıcak kodda tek komut farkı yoktu. Dilimin eklediği 32 baytlık soğuk bir fonksiyon
+  (`mem_array_refused`) sonraki bütün sıcak fonksiyonları 0x20 kaydırıyor, 64 baytlık önbellek
+  satırı içindeki yerlerini değiştiriyordu. Hiçbir şey çalıştırmayan 32 baytlık bir dolgu
+  HEAD'de aynı yavaşlamayı üretti (+%1,2); dilim + dolgu HEAD'den %1,4 hızlıydı.
+- **Ölçüm** (clang 21, ThinLTO; `taskset` ile sabit çekirdekler, dönüşümlü sıra, 24 koşu × 3 tur,
+  yük 0,6–2,4; bayraksız → bayraklı, ortanca): ilk kare `doc_layout` −%2,1 (dilimde −%3,4),
+  ilk kare `visual_prepare` −%1,2 (−%2,0), yazarken `doc_layout` hazırlığı −%3,8 (−%1,9),
+  imleç hareketi `doc_layout` −%1,3 (−%2,8); sıcak arama nötr. Kaydırma kareleri VSync'e bağlı,
+  görünür etki yok. Bayrakla HEAD → dilim farkı −%0,01; dolgu etkisi +%1,2'den +%0,2'ye indi.
+- **Bedel:** `anthracite` `.text` +89 KB (+%5,7), dosya +%2,2; derleme süresi aynı.
+- **Değişmeyen:** davranış (testler, golden) ve iş sayacı bütçeleri (48 `budget ok` satırı
+  bayraklı ve bayraksız yapılarda bayt bayt aynı).
+- **Denenip alınmayan:** `=32` (`doc_layout` −%1,4; dolgu gürültüsü `visual_prepare`'a kayıyor,
+  +%1,3). `-falign-loops` ThinLTO altında kodu değiştirmedi; ölçülemedi.
+- **Ayrılamayan:** soğuk ilk arama sorgusu ve `fold_scaling_contracts` duvar süresi yalnız HEAD'de
+  +%1–7 çıktı, dilimde tekrar etmedi. Arka plan evresi kare başına iş sabit olmadığı için bu
+  örneklemle ölçülemedi. Ölçüm tek makinede (V-Cache çekirdekleri, Xephyr + glamor) yapıldı.
+- **A/B kuralı:** %1–2'lik bir evre farkı görüldüğünde önce sıcak fonksiyonların makine kodu
+  karşılaştırılır; yalnız adresler değişmişse fark yerleşimdir, kod değil.
