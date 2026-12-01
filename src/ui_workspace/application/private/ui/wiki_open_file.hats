@@ -288,25 +288,39 @@ fun is_modifying_cmd(cmd: Cmd): bool =
         orelse is_cmd(cmd, CMD_DELETE_WORD_LEFT)
         orelse is_cmd(cmd, CMD_DELETE_WORD_RIGHT)
 
-fun apply_key_copy(ts: Tabs, idx: int, clip: &Buf >> _, p: !Plat): Tabs = let
+(* A key's effects start empty; the transition records what the shell must do (app_key). *)
+fun key_effects_none(): KeyEffects =
+    @{own_selection = Off, request_paste = Off, vertical = CMD_NONE, vertical_tab = 0}
+
+(* The clip buffer was filled: this program takes CLIPBOARD and PRIMARY (app_event). *)
+fun key_effects_own(fx: &KeyEffects >> _): void = fx.own_selection := On
+
+(* A paste waits: the CLIPBOARD text is asked for (app_event); it arrives as EvPaste. *)
+fun key_effects_paste(fx: &KeyEffects >> _): void = fx.request_paste := On
+
+fun apply_key_copy(ts: Tabs, idx: int, clip: &Buf >> _, fx: &KeyEffects >> _): Tabs = let
     val () = tabs_copy(ts, idx, clip)
-    val () = plat_own(p, false)
-    val () = plat_own(p, true)
+    val () = key_effects_own(fx)
 in
     ts
 end
 
-fun apply_key_cut(pf: !Ingress | ts: Tabs, idx: int, clip: &Buf >> _, p: !Plat): Tabs = let
-    val ts1 = apply_key_copy(ts, idx, clip, p)
+fun apply_key_cut(
+    pf: !Ingress | ts: Tabs,
+    idx: int,
+    clip: &Buf >> _,
+    fx: &KeyEffects >> _
+): Tabs = let
+    val ts1 = apply_key_copy(ts, idx, clip, fx)
     val ts2 = tabs_cmd(ts1, idx, CMD_DELETE_SELECTION)
     val () = app_tabs_sync(pf | ts2, idx)
 in
     ts2
 end
 
-fun apply_key_paste(ts: Tabs, paste: &Toggle >> _, p: !Plat): Tabs = let
+fun apply_key_paste(ts: Tabs, paste: &Toggle >> _, fx: &KeyEffects >> _): Tabs = let
     val () = paste := On
-    val () = plat_paste(p, false)
+    val () = key_effects_paste(fx)
 in
     ts
 end
@@ -381,7 +395,7 @@ fun apply_key(
     vault: !Buf,
     clip: &Buf >> _,
     scratch: &Buf >> _,
-    p: !Plat,
+    fx: &KeyEffects >> _,
     paste: &Toggle >> _,
     run: RunPrefs
 ): Tabs =
@@ -392,11 +406,11 @@ fun apply_key(
     else if is_page_cmd(cmd) then
         tabs_page(ts, idx, cmd, run.page_lines)
     else if is_cmd(cmd, CMD_COPY) then
-        apply_key_copy(ts, idx, clip, p)
+        apply_key_copy(ts, idx, clip, fx)
     else if is_cmd(cmd, CMD_CUT) then
-        apply_key_cut(pf | ts, idx, clip, p)
+        apply_key_cut(pf | ts, idx, clip, fx)
     else if is_cmd(cmd, CMD_PASTE) then
-        apply_key_paste(ts, paste, p)
+        apply_key_paste(ts, paste, fx)
     else if is_cmd(cmd, CMD_NEWLINE) then
         apply_key_newline(pf | ts, idx, scratch)
     else if is_cmd(cmd, CMD_ESCAPE) then
@@ -414,7 +428,7 @@ fun key_dispatch{n:nat}(
     vault: !Buf,
     clip: &Buf >> _,
     scratch: &Buf >> _,
-    p: !Plat,
+    fx: &KeyEffects >> _,
     paste: &Toggle >> _,
     ctrl: bool,
     text: !BufN(n),
@@ -431,7 +445,7 @@ fun key_dispatch{n:nat}(
         end else
             ts
     else
-        apply_key(pf | ts, idx, cmd, vault, clip, scratch, p, paste, run)
+        apply_key(pf | ts, idx, cmd, vault, clip, scratch, fx, paste, run)
 
 fun row_if(tree: !Buf, meta: &Buf >> _, sel: int, cur: &Buf >> _, go: Toggle): void =
     if is_on(go) then

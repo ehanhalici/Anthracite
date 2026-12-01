@@ -165,6 +165,17 @@ in
         ()
 end
 
+implement app_tree_rename_begin(pf | a, row) =
+    case+ a of
+    | @APP(s) => let
+            val () = s.side := SideFiles
+            val () = ensure_tree_fresh(pf | s)
+            val () = s.menu_tree_idx := row
+            val () = prefill_rename_prompt(s)
+        in
+            fold@(a)
+        end
+
 fun exec_tree_duplicate(pf: !Ingress | s: &App_record >> _): void = let
     val row = s.menu_tree_idx
 in

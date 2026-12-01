@@ -40,6 +40,12 @@ fun vertical_of(cmd: Cmd): Option_vt(VerticalEdit) =
     else
         None_vt()
 
+implement visual_vertical_cmd(cmd) =
+    is_cmd(cmd, CMD_CARET_UP)
+        orelse is_cmd(cmd, CMD_CARET_DOWN)
+        orelse is_cmd(cmd, CMD_SELECT_UP)
+        orelse is_cmd(cmd, CMD_SELECT_DOWN)
+
 fun snapshot{b:bool}(state: !option_vt(VisualRows, b)): Option_vt(VisualKey) =
     case+ state of
     | None_vt() => None_vt()

@@ -56,6 +56,15 @@ anthracite_contract_test(line_edit_contracts tests/workspace/line_edit_contracts
 target_link_libraries(line_edit_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME line_edit_contracts COMMAND line_edit_contracts)
+# The application's key path (ui.sats app_key / app_paste) with no display: the rename field, the
+# search query and a note take the keys, Ctrl+C / Ctrl+V return their selection effects and the
+# paste text reaches the field that asked. No X: DISPLAY is unset; the fixture is the config dir.
+anthracite_contract_test(key_event_contracts tests/workspace/key_event_contracts.dats)
+target_link_libraries(key_event_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME key_event_contracts COMMAND key_event_contracts)
+set_tests_properties(key_event_contracts PROPERTIES
+  ENVIRONMENT_MODIFICATION "ANTHRACITE_CONFIG_DIR=unset:;DISPLAY=unset:")
 
 anthracite_contract_test(selftest_memory_contracts tests/runtime/selftest_memory_contracts.dats)
 target_link_libraries(selftest_memory_contracts PRIVATE anthracite_host native_text_engine

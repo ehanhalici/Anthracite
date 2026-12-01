@@ -106,14 +106,10 @@ fun resolve_search_enter(
     end else
         ts0
 
-fun embedded_key_command(s: &App_record >> _, p: !Plat, cmd: Cmd): Cmd =
+fun embedded_key_command(s: &App_record >> _, fx: &KeyEffects >> _, cmd: Cmd): Cmd =
     if is_cmd(cmd, CMD_COPY) then let
         val copied = cache_copy_embed_selection(s.cache, s.clip)
-        val () =
-            if copied then
-                (plat_own(p, false); plat_own(p, true))
-            else
-                ()
+        val () = if copied then key_effects_own(fx) else ()
     in
         if copied then CMD_NONE else cmd
     end else if cache_embed_selection_active(s.cache)
@@ -138,18 +134,30 @@ fun apply_nav_history_cmd(pf: !Ingress | s: &App_record >> _, cmd: Cmd, ts: Tabs
     else
         ts
 
+(* An up / down move needs the renderer's visual rows (tabs_visual_vertical): it is left to the
+   shell (app_key_effects_apply, after the key) with its tab; any other command goes on here.
+   Moving it after the rest of the key changes nothing: the dispatch below does nothing with
+   CMD_NONE, what follows acts only on other commands (closing a tab, saving), and the shell
+   gives the plain command to the dispatch when the rows do not take it, as here before. *)
+fun key_vertical_defer(fx: &KeyEffects >> _, idx: int, cmd: Cmd): Cmd =
+    if visual_vertical_cmd(cmd) then (
+        fx.vertical := cmd;
+        fx.vertical_tab := idx;
+        CMD_NONE
+    ) else
+        cmd
+
 fun key_tabs_step{n:nat}(
     pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
+    fx: &KeyEffects >> _,
     f: !Font,
-    r: !Rend,
     k: !KeyPress,
     text: !BufN(n),
     requested: Cmd,
     hit_go: Toggle,
     qr: EditResult
 ): void = let
-    val cmd = embedded_key_command(s, p, requested)
+    val cmd = embedded_key_command(s, fx, requested)
     val () = font_set_px(f, s.doc_fontpx)
     val ts0 = s.tabs
     val () = s.tabs := TNil()
@@ -171,16 +179,15 @@ fun key_tabs_step{n:nat}(
     val () = handle_tab_nav_cmd(pf | s, cmd, ts_inter)
     val doc_cmd = if is_on(s.editor_focused) then cmd else CMD_NONE
     val (ts_source, source_cmd) = tabs_source_edit(f, ts_inter, edit_idx, doc_cmd, s.scratch)
-    val (ts_ready, remaining) =
-        tabs_visual_vertical(f, r, ts_source, edit_idx, source_cmd, s.scratch)
+    val remaining = key_vertical_defer(fx, edit_idx, source_cmd)
     val ts2 = key_dispatch(
-        pf | ts_ready,
+        pf | ts_source,
         edit_idx,
         remaining,
         s.vault,
         s.clip,
         s.scratch,
-        p,
+        fx,
         s.paste,
         key_press_ctrl(k),
         text,
@@ -199,9 +206,8 @@ end
 
 fun key_editor_step{n:nat}(
     pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
+    fx: &KeyEffects >> _,
     f: !Font,
-    r: !Rend,
     k: !KeyPress,
     text: !BufN(n)
 ): void = let
@@ -216,8 +222,8 @@ fun key_editor_step{n:nat}(
             edit_line(s.query, s.line_sel, s.clip, k, text)
         else
             EditNone
-    val () = line_edit_clipboard(s, p, pr)
-    val () = line_edit_clipboard(s, p, qr)
+    val () = line_edit_clipboard(s, fx, pr)
+    val () = line_edit_clipboard(s, fx, qr)
     val () = search_query_edit(pf | s, qr)
     val hit_go = is_on(s.qfocus) andalso is_edit_submit(qr) andalso igt(s.hn, 0)
     val () = if hit_go then search_hit_focus(pf | s) else ()
@@ -231,7 +237,7 @@ fun key_editor_step{n:nat}(
         else
             ()
     val () = handle_sidebar_shortcut_cmd(pf | s, cmd, k)
-    val () = key_tabs_step(pf | s, p, f, r, k, text, cmd, toggle_of(hit_go), qr)
+    val () = key_tabs_step(pf | s, fx, f, k, text, cmd, toggle_of(hit_go), qr)
     val () =
         if is_cmd(cmd, CMD_SAVE) then let
             val () = (s.treedirty := On; s.search_catalog_ready := false)
@@ -244,9 +250,8 @@ end
 
 fun on_key{n:nat}(
     pf: !Ingress | a: !App,
-    p: !Plat,
+    fx: &KeyEffects >> _,
     f: !Font,
-    r: !Rend,
     k: !KeyPress,
     text: !BufN(n)
 ): void =
@@ -261,11 +266,11 @@ fun on_key{n:nat}(
         in
             fold@(a)
         end else if is_on(s.vault_select) then let
-            val () = handle_vault_select_key(pf | s, p, k, text)
+            val () = handle_vault_select_key(pf | s, fx, k, text)
         in
             fold@(a)
         end else let
-            val () = key_editor_step(pf | s, p, f, r, k, text)
+            val () = key_editor_step(pf | s, fx, f, k, text)
         in
             fold@(a)
         end

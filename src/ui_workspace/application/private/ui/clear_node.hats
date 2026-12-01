@@ -174,24 +174,24 @@ fun hit_open_if(
 (* What a line editor's key asks of the clipboard: after a copy or a cut this program owns
    the selection (the clip buffer answers other clients); a paste asks for the clipboard text,
    which line_paste_arrived inserts. *)
-fun line_edit_clipboard(s: &App_record >> _, p: !Plat, result: EditResult): void =
+fun line_edit_clipboard(s: &App_record >> _, fx: &KeyEffects >> _, result: EditResult): void =
     if is_edit_clip_filled(result) then
-        (plat_own(p, false); plat_own(p, true))
+        key_effects_own(fx)
     else if is_edit_paste(result) then (
         s.line_paste := On;
         s.paste := Off;
-        plat_paste(p, false)
+        key_effects_paste(fx)
     ) else
         ()
 
 fun handle_vault_select_key{n:nat}(
     pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
+    fx: &KeyEffects >> _,
     k: !KeyPress,
     text: !BufN(n)
 ): void = let
     val vr = edit_line(s.promptb, s.line_sel, s.clip, k, text)
-    val () = line_edit_clipboard(s, p, vr)
+    val () = line_edit_clipboard(s, fx, vr)
 in
     if is_edit_submit(vr) andalso igt(buf_len(s.promptb), 0) then let
         val target = buffer_c_string(s.promptb)

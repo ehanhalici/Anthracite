@@ -229,7 +229,7 @@ end
 
 (* The selection we asked for arrived: it is inserted only while a paste waits, into a line
    editor when one asked for it, else into the document. *)
-fun on_sel_paste_bytes{c:nat}(pf: !Ingress | a: !App, b: BufN(c)): void =
+implement app_paste(pf | a, b) =
     case+ a of
     | @APP(s) => let
             val () =
@@ -246,6 +246,44 @@ fun on_sel_paste_bytes{c:nat}(pf: !Ingress | a: !App, b: BufN(c)): void =
             fold@(a)
         end
 
+(* The text of the note at path into out; nothing when no tab has the path or it is empty. *)
+fun note_text_at(ts: !Tabs, path: !Buf, out: &Buf >> Buf): void =
+    if ieq(buf_len(path), 0) then
+        ()
+    else if ieq(tabs_copy_doc_text(ts, path, out), 1) then
+        ()
+    else
+        buffer_clear(out)
+
+(* The edited note's text: the tab that takes the keys, found by its path (empty without one). *)
+fun app_note_text(s: &App_record, out: &Buf >> Buf): void = let
+    val idx =
+        if is_on(s.split) andalso ieq(s.cursor_pane, 1) then
+            s.righti
+        else
+            s.active
+    var path = buf_make(16)
+    val () = tabs_get_path(s.tabs, idx, path)
+    val () = note_text_at(s.tabs, path, out)
+in
+    buf_free(path)
+end
+
+implement app_text(a, which, out) =
+    case+ a of
+    | @APP(s) => let
+            val () = buffer_clear(out)
+            val () = (
+                case+ which of
+                | AppTextPrompt() => buffer_append_all(out, s.promptb)
+                | AppTextQuery() => buffer_append_all(out, s.query)
+                | AppTextClip() => buffer_append_all(out, s.clip)
+                | AppTextNote() => app_note_text(s, out)
+            )
+        in
+            fold@(a)
+        end
+
 fun prepare_chrome(pf: !Ingress | a: !App, f: !Font, r: !Rend): void =
     case+ a of
     | @APP(s) => let
@@ -255,13 +293,81 @@ fun prepare_chrome(pf: !Ingress | a: !App, f: !Font, r: !Rend): void =
             fold@(a)
         end
 
+implement app_key(pf | a, f, k, text) = let
+    var fx: KeyEffects = key_effects_none()
+    val () = on_key(pf | a, fx, f, k, text)
+in
+    fx
+end
+
+(* The up / down move app_key left: on the visual rows of the tab it named, then, when the rows
+   did not take it (no text engine, no rows), as the plain command, as the key's dispatch did. *)
+fun app_key_vertical(pf: !Ingress | a: !App, f: !Font, r: !Rend, fx: &KeyEffects >> _): void =
+    if is_cmd(fx.vertical, CMD_NONE) then
+        ()
+    else (
+        case+ a of
+        | @APP(s) => let
+                val idx = fx.vertical_tab
+                val () = font_set_px(f, s.doc_fontpx)
+                val ts0 = s.tabs
+                val () = s.tabs := TNil()
+                val (ts1, remaining) = tabs_visual_vertical(f, r, ts0, idx, fx.vertical, s.scratch)
+                val ts2 = apply_key(
+                    pf | ts1,
+                    idx,
+                    remaining,
+                    s.vault,
+                    s.clip,
+                    s.scratch,
+                    fx,
+                    s.paste,
+                    s.run
+                )
+                val ph = s.tabs
+                val () = s.tabs := ts2
+                val () = tabs_free(ph)
+            in
+                fold@(a)
+            end
+    )
+
+(* The X selection requests of the key: own CLIPBOARD then PRIMARY, or ask for CLIPBOARD. *)
+fun app_key_selection(p: !Plat, fx: KeyEffects): void = let
+    val () =
+        if is_on(fx.own_selection) then
+            (plat_own(p, false); plat_own(p, true))
+        else
+            ()
+in
+    if is_on(fx.request_paste) then
+        plat_paste(p, false)
+    else
+        ()
+end
+
+(* The shell's half of a key: what needs the renderer, then what needs the platform. *)
+fun app_key_effects_apply(
+    pf: !Ingress | a: !App,
+    p: !Plat,
+    f: !Font,
+    r: !Rend,
+    effects: KeyEffects
+): void = let
+    var fx: KeyEffects = effects
+    val () = app_key_vertical(pf | a, f, r, fx)
+in
+    app_key_selection(p, fx)
+end
+
 (* A key press that typed nothing reaches the editors with an empty text. *)
 fun on_key_alone(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, k: KeyPress): void = let
     val none = bufn_make(1)
-    val () = on_key(pf | a, p, f, r, k, none)
+    val fx = app_key(pf | a, f, k, none)
     val () = bufn_free(none)
+    val () = key_press_free(k)
 in
-    key_press_free(k)
+    app_key_effects_apply(pf | a, p, f, r, fx)
 end
 
 fun on_key_text{n:nat}(
@@ -272,10 +378,11 @@ fun on_key_text{n:nat}(
     k: KeyPress,
     text: BufN(n)
 ): void = let
-    val () = on_key(pf | a, p, f, r, k, text)
+    val fx = app_key(pf | a, f, k, text)
     val () = bufn_free(text)
+    val () = key_press_free(k)
 in
-    key_press_free(k)
+    app_key_effects_apply(pf | a, p, f, r, fx)
 end
 
 (* After a press a line editor's selection has ended and its caret is at the end: the click may
@@ -353,7 +460,7 @@ implement app_event(pf | a, p, f, r, ev, w, h) = let
         | ~EvMotion(m) => on_motion(pf | a, f, r, m, w)
         | ~EvWheel(b) => on_wheel(pf | a, b, h)
         | ~EvSelRequest(req) => on_sel_request(pf | a, p, req)
-        | ~EvPaste(b) => on_sel_paste_bytes(pf | a, b)
+        | ~EvPaste(b) => app_paste(pf | a, b)
         | ~EvNone() => ()
         | ~EvClose() => ()
         | ~EvExpose() => ()
