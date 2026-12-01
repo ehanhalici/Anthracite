@@ -154,9 +154,9 @@ fun symbol_policy(
 
 implement font_span_candidate(f, assets, a, item) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-    val @(found, cp) = scalar_value_opt(text, item.start)
+    val cp = scalar_value_read(text, item.start)
 in
-    if not(found) then
+    if cp < 0 then
         SpanMissingCandidate() (* the item does not start at a scalar of the analysis: no face covers it *)
     else if ieq(cp, 9) then
         SpanTabCandidate()

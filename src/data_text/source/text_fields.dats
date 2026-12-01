@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
@@ -42,7 +44,7 @@ fun decimal{n,v:nat} .<n>. (
     if n = 0 then
         value
     else let
-        val [b:int] byte = airlock_int(buf_peek(source, p))
+        val byte = buf_peek(source, p)
     in
         if byte < 48 then
             value
@@ -50,8 +52,8 @@ fun decimal{n,v:nat} .<n>. (
             value
         else if value > 214748364 then
             ~1
-        else if value = 214748364 andalso byte > 55 then
-            ~1
+        else if not((value < 214748364) + (byte <= 55)) then
+            ~1 (* the digit would pass 2^31 - 1 *)
         else let
             val () = p := iadd(p, 1)
         in
@@ -71,26 +73,4 @@ in
     in
         if ieq(position, start) then ~1 else value
     end
-end
-
-fun token_end{n:nat} .<n>. (n: int(n), source: !Buf, p: int): int =
-    if n = 0 then
-        p
-    else let
-        val byte = buf_peek(source, p)
-    in
-        if ieq(byte, 32) orelse ieq(byte, 9) orelse ieq(byte, 13) then
-            p
-        else
-            token_end(n - 1, source, iadd(p, 1))
-    end
-
-(* A finish before the start is an empty range: the token ends at the start. *)
-implement text_token_end(source, start, finish) = let
-    val [n:int] len = airlock_int(isub(finish, start))
-in
-    if len >= 0 then
-        token_end(len, source, start)
-    else
-        start
 end

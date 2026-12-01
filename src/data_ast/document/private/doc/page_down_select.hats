@@ -223,7 +223,7 @@ in
 end
 
 implement doc_note_admit(b) = let
-    val [l:int] l = airlock_int(buf_len(b))
+    val [l:int] l = buf_len(b)
 in
     if l >= 0 then let
         val measured = utf8_measure(b, l)

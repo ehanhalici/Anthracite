@@ -2,59 +2,50 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-#include "foundation/utf8_encoding.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
 
-fun available{l,o:nat | o < l}(
+(* The byte at offset + relative of a window of a bytes below the limit, or 0 past the window
+   (never decoded). The position o + r (r < a) is written as l - ((l - o) - r): each difference
+   is of naturals, so it fits an int with no upper bound on the limit. *)
+fn byte_at{l,o,a,r:nat | o + a <= l; r < 4}(
+    source: !Buf,
     limit: int(l),
-    offset: int(o)
-): [a:int | 1 <= a; a <= 4; o + a <= l] int(a) = if limit - offset >= 4 then 4 else limit - offset
-
-(* A byte past the limit is not part of the window: available caps the readable count, so the filler 0 is never decoded. *)
-fun byte_at{l,o:nat | o < l}(source: !Buf, limit: int(l), offset: int(o), relative: int): int =
-    if ilt(relative, limit - offset) then
-        buf_peek(source, iadd(offset, relative))
+    offset: int(o),
+    size: int(a),
+    relative: int(r)
+): Utf8Byte =
+    if relative < size then
+        buf_peek(source, limit - ((limit - offset) - relative))
     else
         0 (* beyond the limit: not part of the window *)
 
 implement utf8_advance(source, limit, offset) = let
-    val [a:int] size = available(limit, offset)
+    val [a:int] size = utf8_window_size(limit, offset)
     val window: Utf8WindowOf(a) = @{
         available = size,
-        first = byte_at(source, limit, offset, 0),
-        second = byte_at(source, limit, offset, 1),
-        third = byte_at(source, limit, offset, 2),
-        fourth = byte_at(source, limit, offset, 3)
+        first = byte_at(source, limit, offset, size, 0),
+        second = byte_at(source, limit, offset, size, 1),
+        third = byte_at(source, limit, offset, size, 2),
+        fourth = byte_at(source, limit, offset, size, 3)
     }
 in
-    utf8_window_advance(window, offset)
+    utf8_window_advance(window, limit, offset)
 end
 
-fun bounded{l:nat}(source: !Buf, limit: int(l), offset: int): Utf8Step = let
-    val [i:int] o = airlock_int(offset)
-in
-    if o < 0 then
-        @{kind = Utf8End(), value = 0, next = offset}
-    else if o >= limit then
-        @{kind = Utf8End(), value = 0, next = offset}
-    else let
-        val step = utf8_advance(source, limit, o)
-    in
-        utf8_step_of{i}{l}(step, o)
-    end
-end
+fn ended(offset: int):<> Utf8Step = @{kind = Utf8End(), value = 0, next = offset}
 
-(* A limit from outside the module enters indexed code once, by the test below (no boxed Option on this flat path); a negative limit ends the walk. *)
-implement utf8_step(source, limit, offset) = let
-    val [l:int] n = airlock_int(limit)
-in
-    if igt(limit, buf_len(source)) then
-        @{kind = Utf8End(), value = 0, next = offset}
-    else if n >= 0 then
-        bounded{l}(source, n, offset)
+implement utf8_step{l,o}(source, limit, offset) =
+    if limit > buf_len(source) then
+        ended(offset)
+    else if limit < 0 then
+        ended(offset)
+    else if offset < 0 then
+        ended(offset)
+    else if offset >= limit then
+        ended(offset)
     else
-        @{kind = Utf8End(), value = 0, next = offset}
-end
+        utf8_step_of{o}{l}(utf8_advance(source, limit, offset), offset)

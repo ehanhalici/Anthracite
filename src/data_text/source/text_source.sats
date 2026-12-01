@@ -21,6 +21,14 @@ fun text_line_span{len,p:nat | p <= len}(
     p: int(p),
     endpos: int(len)
 ): [f:int | p <= f; f <= len] int(f)
+(* The first position in [p, endpos) holding value, else endpos: the static span endpos - p is the
+   scan measure. *)
+fun text_find_span{len,p:nat | p <= len}(
+    b: !Buf,
+    p: int(p),
+    endpos: int(len),
+    value: int
+): [q:int | p <= q; q <= len] int(q)
 fun text_skip_span{len,p:nat | p <= len}(
     b: !Buf,
     p: int(p),

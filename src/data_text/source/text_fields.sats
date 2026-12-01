@@ -6,5 +6,3 @@ staload "foundation/int_kinds.sats"
 fun text_field(source: !Buf, start: int, finish: int, index: int): ByteOffset
 (* No digits or past the 31-bit range gives minus one; the range is in the type. *)
 fun text_decimal(source: !Buf, position: &int >> _, finish: int): [r:int | r + 1 >= 0] int(r)
-(* The end of the token at start (the first blank), or start for an empty range; ByteOffset as text_field. *)
-fun text_token_end(source: !Buf, start: int, finish: int): ByteOffset

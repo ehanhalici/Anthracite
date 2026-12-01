@@ -118,7 +118,7 @@ fun table{k,n:nat}(rows: BufN(k), count: int(n)): MirrorLoad =
     ) else
         rejected(rows)
 
-fun sorted{k,n:nat}(output: BufN(k), count: int(n)): MirrorLoad =
+fun sorted{k,n:nat | 8 * n <= k}(output: BufN(k), count: int(n)): MirrorLoad =
     if unicode_rows_sort(output, count, 2, 0) then
         table(output, count)
     else

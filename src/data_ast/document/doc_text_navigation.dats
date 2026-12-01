@@ -13,7 +13,7 @@ fun byte_at{n,t:nat}{o,l:nat | o < l; l <= t}(
     l: int(l),
     offset: int(o),
     relative: int
-): int =
+): [v:nat | v < 256] int(v) =
     if ilt(relative, isub(l, offset)) then (
         case+ text_ix(l, iadd(offset, relative)) of
         | @{found = true, at = p} => doc_byte_at(d, p)
@@ -22,14 +22,15 @@ fun byte_at{n,t:nat}{o,l:nat | o < l; l <= t}(
         0
 
 fun next{n,t:nat}{o,l:nat | o < l; l <= t}(d: !DocOf(n, t), offset: int(o), l: int(l)): int = let
-    val window: Utf8Window = @{
-        available = imin(4, isub(l, offset)),
+    val [a:int] size = utf8_window_size(l, offset)
+    val window: Utf8WindowOf(a) = @{
+        available = size,
         first = doc_byte_at(d, offset),
         second = byte_at(d, l, offset, 1),
         third = byte_at(d, l, offset, 2),
         fourth = byte_at(d, l, offset, 3)
     }
-    val step = utf8_window_step(window, offset)
+    val step = utf8_window_advance(window, l, offset)
 in
     step.next
 end

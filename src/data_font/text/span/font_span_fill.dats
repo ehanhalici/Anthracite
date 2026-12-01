@@ -266,9 +266,9 @@ fun placed{n,i:nat | i < n}(
         )
     | SpanMissingCandidate() => let
             val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-            val @(found, first) = scalar_value_opt(text, item.start)
+            val first = scalar_value_read(text, item.start)
             val () =
-                if found then
+                if first >= 0 then
                     println!("event=native_span_coverage first_scalar=", first)
                 else
                     println!("event=native_span_coverage first_scalar=none")

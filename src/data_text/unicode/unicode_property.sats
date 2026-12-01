@@ -1,5 +1,6 @@
 staload "data_text/source/text_source.sats"
 staload "mem.sats"
+staload "foundation/arith.sats"
 
 datatype PropertyDomain(int) =
     | WordProperty(1)
@@ -26,12 +27,19 @@ typedef PropertyError = @{
 
 #include "foundation/units.hats"
 
-(* Parsed table: header (4 words), n ranges (3 words each), then the dense
-   array of UNICODE_DENSE_SCALARS values. The capacity index c covers all of
-   it, so every lookup reads at a proven word offset (no run-time check). *)
+(* The loaded table, parsed once (property_parse): n ranges, sorted and contiguous from 0, each with
+   its first and last scalar (below UNICODE_SCALAR_LIMIT) and its value (a natural number at most the
+   domain's property_domain_max), and the value of every scalar below UNICODE_DENSE_SCALARS. The
+   ranges are in the element types, so a lookup reads them back with no check. *)
+typedef PropertyScalar = [s:nat | s < 1114112] int(s)
+typedef PropertyStored = [v:nat] int(v)
+
 datavtype PropertyMap(int) =
-    {kind:int}{c,n:nat | 16 + 12 * n + 4 * UNICODE_DENSE_SCALARS <= c} PropertyMap(kind) of (
-        BufN(c),
+    {kind:int}{n:pos | n <= SZ_MAX}{lf,ll,lv,ld:addr} PropertyMap(kind) of (
+        arrayptr(PropertyScalar, lf, n),
+        arrayptr(PropertyScalar, ll, n),
+        arrayptr(PropertyStored, lv, n),
+        arrayptr(PropertyStored, ld, UNICODE_DENSE_SCALARS),
         int(n)
     )
 
@@ -44,15 +52,16 @@ macdef PROPERTY_VERSION = 180000
 macdef UNICODE_SCALAR_LIMIT = 1114112
 
 (* The domain's own index: the serialized code of the table. *)
-fun property_domain_code{kind:int}(domain: PropertyDomain(kind)): int(kind)
+fun property_domain_code{kind:int}(domain: PropertyDomain(kind)):<> int(kind)
 (* The largest value a table of this domain may hold. *)
-fun property_domain_max{kind:int}(domain: PropertyDomain(kind)): [m:nat] int(m)
-fun property_serialized_value_valid{kind:int}(domain: PropertyDomain(kind), value: int): bool
+fun property_domain_max{kind:int}(domain: PropertyDomain(kind)):<> [m:nat] int(m)
+(* A value of the domain: 0..property_domain_max, and for scripts four letters (an ISO 15924 tag,
+   uppercase first). The value comes from outside the module as a plain int. *)
+fun property_serialized_value_valid{kind:int}(domain: PropertyDomain(kind), value: int):<> bool
 fun property_load{kind:int}(input: TextFileResult, domain: PropertyDomain(kind)): PropertyLoad(kind)
 fun property_parse{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): PropertyLoad(kind)
-(* The stored value of cp (0 for a scalar in no range); a negative stored word is logged and read as 0,
-   the loader having rejected it. *)
-fun property_value{kind:int}(map: !PropertyMap(kind), cp: int): [v:nat] int(v)
+(* The stored value of cp (0 for a scalar in no range). *)
+fun property_value{kind:int}(map: !PropertyMap(kind), cp: int):<> PropertyStored
 (* Contract check: dense entries equal the binary search for every dense scalar. *)
-fun property_dense_match{kind:int}(map: !PropertyMap(kind)): bool
+fun property_dense_match{kind:int}(map: !PropertyMap(kind)):<> bool
 fun property_dispose{kind:int}(map: PropertyMap(kind)): void

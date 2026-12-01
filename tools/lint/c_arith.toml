@@ -55,9 +55,6 @@
 "src/data_text/line_break" = 28
 "src/data_text/normalization" = 290
 "src/data_text/script" = 146
-"src/data_text/source" = 33
-"src/data_text/unicode" = 98
-"src/data_text/utf8" = 19
 "src/data_text/word_break" = 4
 "src/ingress" = 51
 "src/os" = 23

@@ -56,13 +56,13 @@ fun member{n:nat}(a: !NativeTextAnalysisOf(n), item: NativeTextItem, index: int)
         not(flag)
             orelse (ieq(script.code, item.script.code)
                 andalso ieq(probe_analysis_level(a, index), item.level))
-    val @(has_start, first) = scalar_start_opt(text, index)
-    val @(has_end, last) = scalar_end_opt(text, index)
+    val first = scalar_start_read(text, index)
+    val last = scalar_end_read(text, index)
 in
     known
         andalso key
-        andalso has_start
-        andalso has_end
+        andalso first >= 0
+        andalso last >= 0
         andalso ige(first, item.sourceStart)
         andalso ile(last, item.sourceEnd)
 end

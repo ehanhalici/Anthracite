@@ -6,9 +6,54 @@ staload "mem.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "os/fs_buf.sats"
+staload "data_text/source/text_source.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/property_source.sats"
 staload "data_text/unicode/property_writer.sats"
+
+(* The table of a dense buffer that holds every scalar (4 bytes each), or None_vt for a smaller one. *)
+fun encoded_indexed{kind:int}{d:nat}(
+    domain: PropertyDomain(kind),
+    dense: !BufN(d)
+): Option_vt(Buf) =
+    if bufn_capacity(dense) >= 4 * 1114112 then
+        Some_vt(property_encode(domain, dense))
+    else
+        None_vt()
+
+fun encoded{kind:int}(domain: PropertyDomain(kind), dense: &Buf): Option_vt(Buf) = let
+    val () = buf_index_var(dense)
+    val bytes = encoded_indexed(domain, dense)
+    val () = buf_unindex_var(dense)
+in
+    bytes
+end
+
+(* The rows of the source file in a dense buffer that holds every scalar; false for a smaller one,
+   an unreadable file or an invalid row. *)
+fun loaded_indexed{kind:int}{d:nat}(
+    domain: PropertyDomain(kind),
+    input: TextFileResult,
+    dense: !BufN(d)
+): bool =
+    if bufn_capacity(dense) >= 4 * 1114112 then (
+        case+ property_source_read(domain, input, dense) of
+        | PropertySourceLoaded() => true
+        | PropertySourceUnreadable() => false
+        | PropertySourceInvalid() => false
+    ) else let
+        val () = text_file_free(input)
+    in
+        false
+    end
+
+fun loaded{kind:int}(domain: PropertyDomain(kind), input: TextFileResult, dense: &Buf): bool = let
+    val () = buf_index_var(dense)
+    val ok = loaded_indexed(domain, input, dense)
+    val () = buf_unindex_var(dense)
+in
+    ok
+end
 
 (* The encoded table reaches the output file atomically (the generator, not the parser, writes). *)
 fun write_encoded(bytes: Option_vt(Buf), path: string): bool =
@@ -44,10 +89,10 @@ fun domain_of(name: string): Option_vt(AnyPropertyDomain) =
 
 fun compile{kind:int}(domain: PropertyDomain(kind)): bool = let
     var dense: Buf = buf_make(imul(UNICODE_SCALAR_LIMIT, 4))
-    val loaded = property_source_read(domain, text_file_read(c_argv(2)), dense)
+    val read = loaded(domain, text_file_read(c_argv(2)), dense)
     val ok =
-        if loaded then
-            write_encoded(property_encode(domain, dense), c_argv(3))
+        if read then
+            write_encoded(encoded(domain, dense), c_argv(3))
         else
             false
     val () = buf_free(dense)

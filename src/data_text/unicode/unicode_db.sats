@@ -1,5 +1,6 @@
 staload "data_text/source/text_source.sats"
 staload "mem.sats"
+staload "foundation/arith.sats"
 
 datatype GraphemeClass =
     | GOther
@@ -25,9 +26,22 @@ datatype ConjunctClass =
 
 #include "foundation/units.hats"
 
-(* Header (3 words), n ranges (3 words), dense array; capacity c covers it. *)
+(* The loaded table, parsed once (unicode_load): n ranges, sorted and contiguous from 0, each with
+   its first and last scalar and its packed properties (bits 0..3 the grapheme class 0..13, bits 4..5
+   the conjunct class, bit 6 pictographic), and the packed value of every scalar below
+   UNICODE_DENSE_SCALARS. The ranges are in the element types, so a lookup reads them back with
+   no check. *)
+typedef UnicodeBound = [s:nat | s <= UNICODE_MAX_SCALAR] int(s)
+typedef UnicodePacked = [p:nat | p < 128] int(p)
+
 datavtype UnicodeDb =
-    {c,n:nat | 12 + 12 * n + 4 * UNICODE_DENSE_SCALARS <= c} UnicodeDb of (BufN(c), int(n))
+    {n:pos | n <= SZ_MAX}{ls,lf,lp,ld:addr} UnicodeDb of (
+        arrayptr(UnicodeBound, ls, n),
+        arrayptr(UnicodeBound, lf, n),
+        arrayptr(UnicodePacked, lp, n),
+        arrayptr(UnicodePacked, ld, UNICODE_DENSE_SCALARS),
+        int(n)
+    )
 
 datavtype UnicodeLoad =
       UnicodeLoaded of UnicodeDb
@@ -35,10 +49,10 @@ datavtype UnicodeLoad =
 
 fun unicode_load(input: TextFileResult): UnicodeLoad
 fun unicode_dispose(db: UnicodeDb): void
-fun unicode_grapheme(db: !UnicodeDb, cp: int): GraphemeClass
-fun unicode_conjunct(db: !UnicodeDb, cp: int): ConjunctClass
-fun unicode_pictographic(db: !UnicodeDb, cp: int): bool
-fun grapheme_class_of(code: int): GraphemeClass
-fun conjunct_class_of(code: int): ConjunctClass
+fun unicode_grapheme(db: !UnicodeDb, cp: int):<> GraphemeClass
+fun unicode_conjunct(db: !UnicodeDb, cp: int):<> ConjunctClass
+fun unicode_pictographic(db: !UnicodeDb, cp: int):<> bool
+fun grapheme_class_of(code: int):<> GraphemeClass
+fun conjunct_class_of(code: int):<> ConjunctClass
 (* Contract check: dense entries equal the binary search for every dense scalar. *)
-fun unicode_properties_dense_match(db: !UnicodeDb): bool
+fun unicode_properties_dense_match(db: !UnicodeDb):<> bool

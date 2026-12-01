@@ -102,11 +102,18 @@ in
 end
 
 (* The tag pairs are ordered by their second word, then stably by their first. *)
-fun order_tags{n:nat}(tags: !BufN(n), total: int): bool =
-    if word_rows_sort(tags, total, 2, 1) then
-        word_rows_sort(tags, total, 2, 0)
+fun order_tags{n:nat}(tags: !BufN(n), total: int): bool = let
+    val t = airlock_int(total)
+in
+    if t < 0 then
+        false
+    else if 8 * t > bufn_capacity(tags) then
+        false
+    else if word_rows_sort(tags, t, 2, 1) then
+        word_rows_sort(tags, t, 2, 0)
     else
         false
+end
 
 fun sort_tags(tags: &Buf >> Buf, total: int): bool = let
     val () = buf_index_var(tags)
@@ -116,9 +123,20 @@ in
     ok
 end
 
+fun sort_indexed{n:nat}(rows: !BufN(n), count: int): bool = let
+    val c = airlock_int(count)
+in
+    if c < 0 then
+        false
+    else if 16 * c > bufn_capacity(rows) then
+        false
+    else
+        unicode_rows_sort(rows, c, 4, 0)
+end
+
 fun sort_rows(rows: &Buf >> Buf, count: int): bool = let
     val () = buf_index_var(rows)
-    val ok = unicode_rows_sort(rows, count, 4, 0)
+    val ok = sort_indexed(rows, count)
     val () = buf_unindex_var(rows)
 in
     ok

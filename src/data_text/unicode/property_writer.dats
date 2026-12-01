@@ -2,12 +2,20 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "airlock.sats"
 staload "data_text/unicode/property_writer.sats"
 
-fun emit{c:nat}(output: &Buf >> _, first: int, last: int, value: int, count: int(c)): void = let
+fun emit{c:nat | c <= 1114112}(
+    output: &Buf >> _,
+    first: int,
+    last: int,
+    value: int,
+    count: int(c)
+): void = let
     val () = buf_index_var(output)
     val () = bufn_reserve(output, 12 * count + 28)
     val at = 4 + 3 * count
@@ -18,7 +26,8 @@ in
     buf_unindex_var(output)
 end
 
-fun compress{n,p,c,d:nat | p + n <= 1114112; 4 * 1114112 <= d} .<n>. (
+(* Every range ends at a scalar, so the ranges stored before scalar p are at most p. *)
+fun compress{n,p,c,d:nat | p + n <= 1114112; c < p; 4 * 1114112 <= d} .<n>. (
     n: int(n),
     dense: !BufN(d),
     cp: int(p),
@@ -26,7 +35,7 @@ fun compress{n,p,c,d:nat | p + n <= 1114112; 4 * 1114112 <= d} .<n>. (
     previous: int,
     output: &Buf >> _,
     count: int(c)
-): [r:nat] int(r) =
+): [r:nat | r <= 1114112] int(r) =
     if n = 0 then let
         val () = emit(output, start, cp - 1, previous, count)
     in
@@ -67,16 +76,4 @@ in
     output
 end
 
-fun encode_dense{kind:int}{d:nat}(domain: PropertyDomain(kind), dense: !BufN(d)): Option_vt(Buf) =
-    if bufn_capacity(dense) >= 4 * 1114112 then
-        Some_vt(encode_rows(domain, dense))
-    else
-        None_vt()
-
-implement property_encode(domain, dense) = let
-    val () = buf_index_var(dense)
-    val bytes = encode_dense(domain, dense)
-    val () = buf_unindex_var(dense)
-in
-    bytes
-end
+implement property_encode(domain, dense) = encode_rows(domain, dense)

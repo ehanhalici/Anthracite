@@ -15,40 +15,46 @@ typedef Utf8Step = @{
     next = int
 }
 
-(* A borrowed source reader supplies at most four bytes, without buffer
-   allocation. Buf and Doc share maximal-subpart decoding through this kernel. *)
-typedef Utf8Window = @{
-    available = int,
-    first = int,
-    second = int,
-    third = int,
-    fourth = int
-}
+(* A window byte: a byte of the source (0..255), or ~1 for a byte past the logical length of a
+   Buf (buf_peek), which no UTF-8 rule accepts. *)
+typedef Utf8Byte = [v:int | ~1 <= v; v < 256] int(v)
 
-fun utf8_window_step(window: Utf8Window, offset: int): Utf8Step
+(* A decoded value is below 2^21 (at most 21 payload bits of a four-byte sequence). *)
+stadef UTF8_VALUE_LIMIT = 2097152
+typedef Utf8Value = [v:nat | v < UTF8_VALUE_LIMIT] int(v)
 
-(* The same window with its readable byte count a as a static index, and a
-   step that always advances: next lies strictly after the offset, so no
-   caller needs a fuel counter or an abort for a stalled decode. whole is
-   true for a scalar, false for a malformed subpart. *)
+(* A borrowed source reader supplies at most four bytes, without buffer allocation. The readable
+   byte count a is a static index; the bytes at and past a are never decoded. Buf and Doc share
+   maximal-subpart decoding through this kernel. *)
 typedef Utf8WindowOf(a:int) = @{
     available = int(a),
-    first = int,
-    second = int,
-    third = int,
-    fourth = int
+    first = Utf8Byte,
+    second = Utf8Byte,
+    third = Utf8Byte,
+    fourth = Utf8Byte
 }
 
+(* A step always advances: next lies strictly after the offset, so no caller needs a fuel
+   counter or an abort for a stalled decode. whole is true for a scalar, false for a malformed
+   subpart (value 0). *)
 typedef Utf8Advance(o:int,m:int) = [k:int | o < k; k <= m] @{
     whole = bool,
-    value = int,
+    value = Utf8Value,
     next = int(k)
 }
 
-fun utf8_window_advance{a:int | 1 <= a; a <= 4}{o:nat}(
-    window: Utf8WindowOf(a),
+(* The readable byte count of the window at an offset below the limit: min(4, limit - offset). *)
+fun utf8_window_size{l,o:nat | o < l}(
+    limit: int(l),
     offset: int(o)
-): Utf8Advance(o, o + a)
+):<> [a:int | 1 <= a; a <= 4; o + a <= l] int(a)
+
+(* The step of the window read at offset, the window lying below the limit (o + a <= l). *)
+fun utf8_window_advance{a:int | 1 <= a; a <= 4}{l,o:nat | o + a <= l}(
+    window: Utf8WindowOf(a),
+    limit: int(l),
+    offset: int(o)
+):<> Utf8Advance(o, o + a)
 
 (* n scalars in three word columns (value, source start, source end): the capacity
    of every column holds 4*n bytes, so scalar i < n is a proven offset. The
@@ -68,7 +74,9 @@ datavtype DecodeResult =
     | DecodedText of ScalarText
     | InvalidTextSpan of ()
 
-fun utf8_step(source: !Buf, limit: int, offset: int): Utf8Step
+(* The step at offset when 0 <= offset < limit <= the logical length of the source; any other
+   offset or limit is the end (Utf8End, next = offset). *)
+fun utf8_step{l,o:int}(source: !Buf, limit: int(l), offset: int(o)): Utf8Step
 (* The step at an offset below the limit; the limit is within the logical length of the source
    (a byte past the length reads as an invalid byte and ends the subpart as malformed). *)
 fun utf8_advance{l,o:nat | o < l}(source: !Buf, limit: int(l), offset: int(o)): Utf8Advance(o, l)
@@ -79,12 +87,19 @@ fun utf8_advance{l,o:nat | o < l}(source: !Buf, limit: int(l), offset: int(o)): 
    exactly three words per emitted scalar. *)
 macdef UTF8_DECODE_MAX_BYTES = 268435456
 
+stadef UTF8_DECODE_LIMIT = 268435456
+
+(* The length comes from outside the module as a plain int: it is read once here (the module's
+   one length gate) against 0, the logical length and UTF8_DECODE_MAX_BYTES; any other length is
+   InvalidTextSpan. *)
 fun text_decode(source: !Buf, length: int): DecodeResult
-fun scalar_count{n:nat}(text: !ScalarTextOf(n)): int(n)
+fun scalar_count{n:nat}(text: !ScalarTextOf(n)):<> int(n)
 (* The malformed subparts counted while decoding (kept through composition, which can leave fewer scalars). *)
-fun scalar_errors{n:nat}(text: !ScalarTextOf(n)): [e:nat] int(e)
-(* The three columns are stored words read back through a checked reader: a negative word is logged
-   (event=int_range status=rejected) and read as 0, so the value / source offsets are naturals. *)
+fun scalar_errors{n:nat}(text: !ScalarTextOf(n)):<> [e:nat] int(e)
+(* The three columns are stored words read back through one checked reader (the columns are word
+   buffers shared with normalization and the analysis window, so a stored word carries no range
+   in its type): a negative word is logged (event=int_range status=rejected) and read as 0, so
+   the value / source offsets are naturals. *)
 fun scalar_value_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): [v:nat] int(v)
 fun scalar_start_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): [o:nat] int(o)
 fun scalar_end_at{n,i:nat | i < n}(text: !ScalarTextOf(n), index: int(i)): [o:nat] int(o)
@@ -96,11 +111,15 @@ fun scalar_put_at{n,i:nat | i < n}(
     start: int,
     finish: int
 ): void
-(* An index that comes from outside the text: @(true, x) when 0 <= index < count, @(false, 0)
-   otherwise. The caller must test the flag. *)
-fun scalar_value_opt{n:nat}(text: !ScalarTextOf(n), index: int): @(bool, int)
-fun scalar_start_opt{n:nat}(text: !ScalarTextOf(n), index: int): @(bool, int)
-fun scalar_end_opt{n:nat}(text: !ScalarTextOf(n), index: int): @(bool, int)
+
+(* A column read at an index that comes from outside the text: the value / source start / source
+   end of scalar index when 0 <= index < count, ~1 when the index names no scalar (the typed
+   sentinel replaces a found flag; a stored word is never negative, see the readers above). *)
+typedef ScalarRead = [v:int | ~1 <= v] int(v)
+
+fun scalar_value_read{n:nat}(text: !ScalarTextOf(n), index: int): ScalarRead
+fun scalar_start_read{n:nat}(text: !ScalarTextOf(n), index: int): ScalarRead
+fun scalar_end_read{n:nat}(text: !ScalarTextOf(n), index: int): ScalarRead
 (* True iff index names a scalar of the text and that scalar's value / source start / source end is want. *)
 fun scalar_value_is{n:nat}(text: !ScalarTextOf(n), index: int, want: int): bool
 fun scalar_start_is{n:nat}(text: !ScalarTextOf(n), index: int, want: int): bool

@@ -2,14 +2,19 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
 #include "data_text/private/buf_slot.hats"
-#include "foundation/nat_ix.hats"
 
-fun decode_owned{l:nat}(source: !Buf, length: int(l), m: Utf8Measure): DecodeResult = let
+fun decode_owned{l:nat | l <= UTF8_DECODE_LIMIT}(
+    source: !Buf,
+    length: int(l),
+    m: Utf8MeasureOf(l)
+): DecodeResult = let
     val count = m.count
     val [a:int] values = alloc(4 * count)
     val [b:int] starts = alloc(4 * count)
@@ -27,11 +32,17 @@ in
     end
 end
 
-implement text_decode(source, length) =
-    if ilt(length, 0) orelse igt(length, buf_len(source)) orelse igt(length, UTF8_DECODE_MAX_BYTES)
-    then
+(* The module's one length gate: the plain length is lifted once and every bound below is the
+   comparison that follows (airlock_int states nothing). *)
+implement text_decode(source, length) = let
+    val l = airlock_int(length)
+in
+    if l < 0 then
+        InvalidTextSpan()
+    else if l > buf_len(source) then
+        InvalidTextSpan()
+    else if l > UTF8_DECODE_MAX_BYTES then
         InvalidTextSpan()
     else
-        case+ nat_ix(length) of
-        | ~Some_vt(l) => decode_owned(source, l, utf8_measure(source, l))
-        | ~None_vt() => InvalidTextSpan()
+        decode_owned(source, l, utf8_measure(source, l))
+end

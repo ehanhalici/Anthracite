@@ -2,12 +2,13 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
 
-(* false: the storing pass met a different byte count than the measuring pass. *)
-fun store_scalar{a,b,c,i:nat | 4 * (i + 1) <= a; 4 * (i + 1) <= b; 4 * (i + 1) <= c}(
+fn store_scalar{a,b,c,i:nat | 4 * (i + 1) <= a; 4 * (i + 1) <= b; 4 * (i + 1) <= c}(
     values: !BufN(a),
     starts: !BufN(b),
     ends: !BufN(c),
@@ -24,7 +25,7 @@ end
 
 fun store
     {l,o:nat | o <= l}
-    {a,b,c,i,n:nat | 4 * (i + n) <= a; 4 * (i + n) <= b; 4 * (i + n) <= c}
+    {a,b,c,i,n:nat | i + n <= SZ_MAX; 4 * (i + n) <= a; 4 * (i + n) <= b; 4 * (i + n) <= c}
     .<n>.
 (
     n: int(n),
@@ -36,6 +37,7 @@ fun store
     ends: !BufN(c),
     index: int(i)
 ): bool =
+    (* false: the storing pass met a different byte count than the measuring pass. *)
     if n = 0 then
         offset = length
     else if offset >= length then

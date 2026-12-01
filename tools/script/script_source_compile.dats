@@ -4,6 +4,24 @@ staload "os/cstr.sats"
 
 macdef SCRIPT_DENSE_BYTES = 4456448
 
+(* The table of a dense buffer that holds every scalar (4 bytes each), or None_vt for a smaller one. *)
+fun encoded_indexed{kind:int}{d:nat}(
+    domain: PropertyDomain(kind),
+    dense: !BufN(d)
+): Option_vt(Buf) =
+    if bufn_capacity(dense) >= 4 * 1114112 then
+        Some_vt(property_encode(domain, dense))
+    else
+        None_vt()
+
+fun encoded{kind:int}(domain: PropertyDomain(kind), dense: &Buf): Option_vt(Buf) = let
+    val () = buf_index_var(dense)
+    val bytes = encoded_indexed(domain, dense)
+    val () = buf_unindex_var(dense)
+in
+    bytes
+end
+
 (* The encoded table reaches the output file atomically (the generator, not the parser, writes). *)
 fun write_encoded(bytes: Option_vt(Buf), path: string): bool =
     case+ bytes of
@@ -122,7 +140,7 @@ implement script_source_compile(aliases, path, output) =
             val valid = dense_fill(aliases, b, dense)
             val written =
                 if valid then
-                    write_encoded(property_encode(ScriptProperty(), dense), output)
+                    write_encoded(encoded(ScriptProperty(), dense), output)
                 else
                     false
             val () = bufn_free(b)

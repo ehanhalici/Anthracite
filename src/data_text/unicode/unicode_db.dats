@@ -2,11 +2,14 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-#include "foundation/nat_ix.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/unicode/unicode_db.sats"
+#include "data_text/unicode/unicode_word.hats"
 
 implement grapheme_class_of(code) =
     case+ code of
@@ -32,147 +35,173 @@ implement conjunct_class_of(code) =
     | 3 => InLinker()
     | _ => InNone()
 
-(* Range r of n: words 3+3r (start), 4+3r (finish), 5+3r (packed). *)
-fun range_word{c,n:nat | 12 + 12 * n <= c}{r:nat | r < n}{f:nat | f < 3}(
-    b: !BufN(c),
-    count: int(n),
-    r: int(r),
-    field: int(f)
-): int = bufn_get32(b, 3 + 3 * r + field)
+(* The serialized table: a 12-byte header (magic, version, range count) and 12 bytes per range
+   (first, last, packed). *)
+macdef UNICODE_DB_MAGIC = 1096106837
+macdef UNICODE_DB_VERSION = 180000
+(* The most ranges a table of at most SZ_MAX bytes holds: (SZ_MAX - 12) / 12. *)
+macdef UNICODE_DB_MAX_RANGES = 89478484
 
-fun ranges_valid{c,n:nat | 12 + 12 * n <= c}{r:nat | r <= n} .<n-r>. (
-    b: !BufN(c),
+vtypedef Bounds(l:addr,n:int) = arrayptr(UnicodeBound, l, n)
+vtypedef Packs(l:addr,n:int) = arrayptr(UnicodePacked, l, n)
+
+fn bound_at{l:addr}{n,i:nat | i < n}(a: !Bounds(l, n), i: int(i)):<> UnicodeBound =
+    arrayptr_get_at<UnicodeBound>(a, g1int2uint_int_size(i))
+
+fn pack_at{l:addr}{n,i:nat | i < n}(a: !Packs(l, n), i: int(i)):<> UnicodePacked =
+    arrayptr_get_at<UnicodePacked>(a, g1int2uint_int_size(i))
+
+(* ---- loading: the file's words are read once, validated, and stored in typed columns ---- *)
+
+(* Range r of the raw table: words 3+3r (first), 4+3r (last), 5+3r (packed); the length
+   12 + 12n covers them. Each range must start where the previous one ended, keep first <= last
+   <= UNICODE_MAX_SCALAR and a packed value 0..127 whose grapheme class is at most 13; the last
+   range ends at UNICODE_MAX_SCALAR. *)
+fun ranges_load
+    {c,n:nat | c <= SZ_MAX; 12 + 12 * n <= c}
+    {r:nat | r <= n}
+    {e:nat | e <= UNICODE_MAX_SCALAR + 1}
+    {ls,lf,lp:addr}
+    .<n-r>.
+(
+    raw: !BufN(c),
     count: int(n),
     r: int(r),
-    expected: int
+    expected: int(e),
+    starts: !Bounds(ls, n),
+    finishes: !Bounds(lf, n),
+    packs: !Packs(lp, n)
 ): bool =
     if r >= count then
-        ieq(expected, UNICODE_MAX_SCALAR + 1)
+        expected = UNICODE_MAX_SCALAR + 1
     else let
-        val start = range_word(b, count, r, 0)
-        val finish = range_word(b, count, r, 1)
-        val packed = range_word(b, count, r, 2)
+        val start = table_word(raw, 3 + 3 * r)
+        val finish = table_word(raw, 4 + 3 * r)
+        val packed = table_word(raw, 5 + 3 * r)
     in
-        if ine(start, expected)
-            orelse ilt(finish, start)
-            orelse igt(finish, UNICODE_MAX_SCALAR)
-            orelse ilt(packed, 0)
-            orelse igt(packed, 127)
-            orelse igt(imod(packed, 16), 13)
-        then
+        if start != expected then
             false
-        else
-            ranges_valid(b, count, r + 1, iadd(finish, 1))
-    end
-
-fun dense_span
-    {c,n:nat | 12 + 12 * n + 4 * UNICODE_DENSE_SCALARS <= c}
-    {s:nat | s <= UNICODE_DENSE_SCALARS}
-    .<UNICODE_DENSE_SCALARS-s>.
-(b: !BufN(c), count: int(n), s: int(s), last: int, value: int): void =
-    if s < UNICODE_DENSE_SCALARS then (
-        if s <= last then let
-            val () = bufn_set32(b, 3 + 3 * count + s, value)
-        in
-            dense_span(b, count, s + 1, last, value)
-        end else
-            ()
-    ) else
-        ()
-
-(* Called after validation: ranges are contiguous from 0, so all slots are written. *)
-fun dense_fill{c,n:nat | 12 + 12 * n + 4 * UNICODE_DENSE_SCALARS <= c}{r:nat | r <= n} .<n-r>. (
-    b: !BufN(c),
-    count: int(n),
-    r: int(r)
-): void =
-    if r >= count then
-        ()
-    else let
-        val first = airlock_int(range_word(b, count, r, 0))
-    in
-        if first < 0 then
-            ()
-        else if first >= UNICODE_DENSE_SCALARS then
-            ()
+        else if finish < start then
+            false
+        else if finish > UNICODE_MAX_SCALAR then
+            false
+        else if packed < 0 then
+            false
+        else if packed > 127 then
+            false
+        else if packed % 16 > 13 then
+            false
         else let
-            val () =
-                dense_span(b, count, first, range_word(b, count, r, 1), range_word(b, count, r, 2))
+            val () = arrayptr_set_at<UnicodeBound>(starts, g1int2uint_int_size(r), start)
+            val () = arrayptr_set_at<UnicodeBound>(finishes, g1int2uint_int_size(r), finish)
+            val () = arrayptr_set_at<UnicodePacked>(packs, g1int2uint_int_size(r), packed)
         in
-            dense_fill(b, count, r + 1)
+            ranges_load(raw, count, r + 1, finish + 1, starts, finishes, packs)
         end
     end
 
-fun grown{n:nat}(b0: Buf, count: int(n)): Buf = let
-    var b: Buf = b0
-    val bytes = (3 + 3 * count + UNICODE_DENSE_SCALARS) * WORD32_BYTES
-    val () = buf_extend(b, bytes)
-in
-    b
-end
-
-fun rejected(b: Buf): UnicodeLoad = let
-    val () = buf_free(b)
-in
-    UnicodeDataError()
-end
-
-fun indexed{c,n:nat}(table: BufN(c), count: int(n)): UnicodeLoad =
-    if bufn_capacity(table) >= 12 + 12 * count + 4 * UNICODE_DENSE_SCALARS then (
-        if ranges_valid(table, count, 0, 0) then let
-            val () = dense_fill(table, count, 0)
+(* Dense slots [s, last] (clipped to the dense array) take value. *)
+fun dense_span{s:nat | s <= UNICODE_DENSE_SCALARS}{ld:addr} .<UNICODE_DENSE_SCALARS-s>. (
+    dense: !Packs(ld, UNICODE_DENSE_SCALARS),
+    s: int(s),
+    last: UnicodeBound,
+    value: UnicodePacked
+):<!wrt> void =
+    if s < UNICODE_DENSE_SCALARS then (
+        if s <= last then let
+            val () = arrayptr_set_at<UnicodePacked>(dense, g1int2uint_int_size(s), value)
         in
-            UnicodeLoaded(UnicodeDb(table, count))
+            dense_span(dense, s + 1, last, value)
         end else
-            rejected(buf_index_close(table))
+            ()
     ) else
-        rejected(buf_index_close(table))
+        ()
 
-(* The raw file is indexed first: words 0..2 are proven readable once the
-   capacity covers the 12-byte header. *)
-fun header_count{c:nat}(b: !BufN(c)): int =
-    if bufn_capacity(b) < 12 then
-        0
-    else
-        bufn_get32(b, 2)
-
-fun header_ok{c:nat}(b: !BufN(c)): bool =
-    if bufn_capacity(b) < 12 then
-        false
+(* The ranges are contiguous from 0 and sorted, so every dense slot gets written and the first
+   range starting past the dense array ends the fill. *)
+fun dense_fill{n:nat | n <= SZ_MAX}{r:nat | r <= n}{ls,lf,lp,ld:addr} .<n-r>. (
+    starts: !Bounds(ls, n),
+    finishes: !Bounds(lf, n),
+    packs: !Packs(lp, n),
+    dense: !Packs(ld, UNICODE_DENSE_SCALARS),
+    count: int(n),
+    r: int(r)
+):<!wrt> void =
+    if r >= count then
+        ()
     else let
-        val length = bufn_len(b)
-        val count = bufn_get32(b, 2)
+        val first = bound_at(starts, r)
     in
-        ige(length, 12)
-            andalso ieq(bufn_get32(b, 0), 1096106837)
-            andalso ieq(bufn_get32(b, 1), 180000)
-            andalso igt(count, 0)
+        if first >= UNICODE_DENSE_SCALARS then
+            ()
+        else let
+            val () = dense_span(dense, first, bound_at(finishes, r), pack_at(packs, r))
+        in
+            dense_fill(starts, finishes, packs, dense, count, r + 1)
+        end
     end
 
-fun accept_database(b: Buf): UnicodeLoad = let
-    val [c0:int] raw = buf_index_open(b)
-    val length = bufn_len(raw)
-    val count = header_count(raw)
-    val size_ok =
-        header_ok(raw)
-            andalso ieq(imod(isub(length, 12), 12), 0)
-            andalso ieq(count, idiv(isub(length, 12), 12))
-    val b = buf_index_close(raw)
+fn columns_free{n:nat}{ls,lf,lp:addr}(
+    starts: Bounds(ls, n),
+    finishes: Bounds(lf, n),
+    packs: Packs(lp, n),
+    count: int(n)
+): void = let
+    val () = mem_array_free<UnicodeBound>(starts, g1int2uint_int_size(count))
+    val () = mem_array_free<UnicodeBound>(finishes, g1int2uint_int_size(count))
 in
-    if size_ok then (
-        case+ nat_ix(count) of
-        | ~Some_vt(n) => let
-                val [c:int] table = buf_index_open(grown(b, n))
-            in
-                indexed(table, n)
-            end
-        | ~None_vt() => let
-                val () = println!("event=unicode_db status=rejected reason=negative_range_count")
-            in
-                rejected(b)
-            end
-    ) else
-        rejected(b)
+    mem_array_free<UnicodePacked>(packs, g1int2uint_int_size(count))
+end
+
+fn database{c,n:nat | c <= SZ_MAX; 12 + 12 * n <= c; 0 < n}(
+    raw: !BufN(c),
+    count: int(n)
+): UnicodeLoad = let
+    val size = g1int2uint_int_size(count)
+    val starts = mem_array_make_elt<UnicodeBound>(size, 0)
+    val finishes = mem_array_make_elt<UnicodeBound>(size, 0)
+    val packs = mem_array_make_elt<UnicodePacked>(size, 0)
+in
+    if ranges_load(raw, count, 0, 0, starts, finishes, packs) then let
+        val dense = mem_array_make_elt<UnicodePacked>(g1int2uint_int_size(UNICODE_DENSE_SCALARS), 0)
+        val () = dense_fill(starts, finishes, packs, dense, count, 0)
+    in
+        UnicodeLoaded(UnicodeDb(starts, finishes, packs, dense, count))
+    end else let
+        val () = columns_free(starts, finishes, packs, count)
+    in
+        UnicodeDataError()
+    end
+end
+
+(* The header: the magic, the version, a positive range count, and a length of exactly the
+   header and the ranges. *)
+fn parsed{c,m:nat | c <= SZ_MAX; m <= c}(raw: !BufN(c), length: int(m)): UnicodeLoad =
+    if length < 12 then
+        UnicodeDataError()
+    else let
+        val count = table_word(raw, 2)
+    in
+        if table_word(raw, 0) != UNICODE_DB_MAGIC then
+            UnicodeDataError()
+        else if table_word(raw, 1) != UNICODE_DB_VERSION then
+            UnicodeDataError()
+        else if count <= 0 then
+            UnicodeDataError()
+        else if count > UNICODE_DB_MAX_RANGES then
+            UnicodeDataError()
+        else if 12 + 12 * count != length then
+            UnicodeDataError()
+        else
+            database(raw, count)
+    end
+
+fn accept_database(b: Buf): UnicodeLoad = let
+    val raw = buf_index_open(b)
+    val result = parsed(raw, bufn_len(raw))
+    val () = bufn_free(raw)
+in
+    result
 end
 
 implement unicode_load(input) =
@@ -180,74 +209,66 @@ implement unicode_load(input) =
     | ~TextFile(b) => accept_database(b)
     | ~TextFileError(code) => UnicodeDataError()
 
-fun lookup{c,n:nat | 12 + 12 * n <= c}{lo,hi:nat | lo <= hi; hi <= n} .<hi-lo>. (
-    b: !BufN(c),
-    count: int(n),
+(* ---- lookup ---- *)
+
+fun lookup{n:nat}{lo,hi:nat | lo <= hi; hi <= n; n <= SZ_MAX}{ls,lf,lp:addr} .<hi-lo>. (
+    starts: !Bounds(ls, n),
+    finishes: !Bounds(lf, n),
+    packs: !Packs(lp, n),
     cp: int,
     lo: int(lo),
     hi: int(hi)
-): int =
+):<> UnicodePacked =
     if lo >= hi then
         0
     else let
         val mid = lo + (hi - lo) / 2
     in
-        let
-            val start = range_word(b, count, mid, 0)
-            val finish = range_word(b, count, mid, 1)
-        in
-            if ilt(cp, start) then
-                lookup(b, count, cp, lo, mid)
-            else if igt(cp, finish) then
-                lookup(b, count, cp, mid + 1, hi)
-            else
-                range_word(b, count, mid, 2)
-        end
+        if cp < bound_at(starts, mid) then
+            lookup(starts, finishes, packs, cp, lo, mid)
+        else if cp > bound_at(finishes, mid) then
+            lookup(starts, finishes, packs, cp, mid + 1, hi)
+        else
+            pack_at(packs, mid)
     end
 
-fun dense_value
-    {c,n:nat | 12 + 12 * n + 4 * UNICODE_DENSE_SCALARS <= c}
-    {s:nat | s < UNICODE_DENSE_SCALARS}
-(b: !BufN(c), count: int(n), scalar: int(s)): int = bufn_get32(b, 3 + 3 * count + scalar)
-
-fun properties(db: !UnicodeDb, cp: int): int = let
-    val+ UnicodeDb(b, count) = db
+(* The one lift of a scalar from outside the module (the callers hold plain ints): it only
+   selects the dense slot, every bound below is the comparison that follows it. *)
+fn properties(db: !UnicodeDb, cp: int):<> UnicodePacked = let
+    val+ UnicodeDb(starts, finishes, packs, dense, count) = db
     val s = airlock_int(cp)
 in
-    if s >= 0 then (
-        if s < UNICODE_DENSE_SCALARS then
-            dense_value(b, count, s)
-        else
-            lookup(b, count, cp, 0, count)
-    ) else
-        lookup(b, count, cp, 0, count)
+    if s < 0 then
+        lookup(starts, finishes, packs, cp, 0, count)
+    else if s < UNICODE_DENSE_SCALARS then
+        pack_at(dense, s)
+    else
+        lookup(starts, finishes, packs, cp, 0, count)
 end
 
-fun dense_match
-    {c,n:nat | 12 + 12 * n + 4 * UNICODE_DENSE_SCALARS <= c}
-    {s:nat | s <= UNICODE_DENSE_SCALARS}
-    .<UNICODE_DENSE_SCALARS-s>.
-(b: !BufN(c), count: int(n), scalar: int(s)): bool =
-    if scalar < UNICODE_DENSE_SCALARS then
-        ieq(dense_value(b, count, scalar), lookup(b, count, scalar, 0, count))
-            andalso dense_match(b, count, scalar + 1)
-    else
+fun dense_match{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
+    db: !UnicodeDb,
+    scalar: int(s)
+):<> bool =
+    if scalar < UNICODE_DENSE_SCALARS then let
+        val+ UnicodeDb(starts, finishes, packs, dense, count) = db
+    in
+        pack_at(dense, scalar) = lookup(starts, finishes, packs, scalar, 0, count)
+            andalso dense_match(db, scalar + 1)
+    end else
         true
 
-implement unicode_properties_dense_match(db) = let
-    val+ UnicodeDb(b, count) = db
-in
-    dense_match(b, count, 0)
-end
+implement unicode_properties_dense_match(db) = dense_match(db, 0)
 
-implement unicode_grapheme(db, cp) = grapheme_class_of(imod(properties(db, cp), 16))
+implement unicode_grapheme(db, cp) = grapheme_class_of(properties(db, cp) % 16)
 
-implement unicode_conjunct(db, cp) = conjunct_class_of(imod(idiv(properties(db, cp), 16), 4))
+implement unicode_conjunct(db, cp) = conjunct_class_of(properties(db, cp) / 16 % 4)
 
-implement unicode_pictographic(db, cp) = ige(properties(db, cp), 64)
+implement unicode_pictographic(db, cp) = properties(db, cp) >= 64
 
 implement unicode_dispose(db) = let
-    val+ ~UnicodeDb(b, count) = db
+    val+ ~UnicodeDb(starts, finishes, packs, dense, count) = db
+    val () = columns_free(starts, finishes, packs, count)
 in
-    bufn_free(b)
+    mem_array_free<UnicodePacked>(dense, g1int2uint_int_size(UNICODE_DENSE_SCALARS))
 end

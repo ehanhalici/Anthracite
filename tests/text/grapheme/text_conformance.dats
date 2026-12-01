@@ -27,7 +27,7 @@ in
     end
 end
 
-fun expect_scalar(a: int, b: int, c: int, d: int, n: int, cp: int): Nat = let
+fun expect_scalar{n:int}(a: int, b: int, c: int, d: int, n: int(n), cp: int): Nat = let
     val source = sample(a, b, c, d)
     val step = utf8_step(source, n, 0)
     val ok =
@@ -40,7 +40,7 @@ in
     test_miss(ok)
 end
 
-fun expect_invalid(a: int, b: int, c: int, d: int, n: int, consumed: int): Nat = let
+fun expect_invalid{n:int}(a: int, b: int, c: int, d: int, n: int(n), consumed: int): Nat = let
     val source = sample(a, b, c, d)
     val step = utf8_step(source, n, 0)
     val ok =

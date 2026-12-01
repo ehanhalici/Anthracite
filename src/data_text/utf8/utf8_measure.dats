@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
@@ -13,13 +15,13 @@ implement utf8_unit_of{o}{m}(step) =
         @{cp = UNICODE_REPLACEMENT_SCALAR, next = step.next, errors = 1}
 
 (* Every step advances past the offset and stays within the length: l - o is the metric. *)
-fun measure{l,o,c,e:nat | o <= l; e <= c} .<l-o>. (
+fun measure{l,o,c,e:nat | o <= l; l <= SZ_MAX; e <= c; c <= o} .<l-o>. (
     length: int(l),
     source: !Buf,
     offset: int(o),
     count: int(c),
     errors: int(e)
-): Utf8Measure =
+): Utf8MeasureOf(l) =
     if offset >= length then
         @{count = count, errors = errors}
     else let

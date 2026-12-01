@@ -83,7 +83,7 @@ fun invalid(b: !Buf, length: int): Nat =
             1
         end
 
-fun ended(b: !Buf, limit: int, offset: int): Nat = let
+fun ended{l,o:int}(b: !Buf, limit: int(l), offset: int(o)): Nat = let
     val step = utf8_step(b, limit, offset)
 in
     case+ step.kind of
