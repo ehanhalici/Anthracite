@@ -27,7 +27,9 @@
    edit incrementally (edited_layouts, which must be > 0), and the forward line cursor of the node
    sweeps (doc_line_from) must give doc_line_of for every node start and last byte. The worker mode
    comes from ANTHRACITE_PARALLEL_WRAP / ANTHRACITE_WORKERS (edit_wrap_driver.py runs both).
-   Exit 77 without an X display; on failure the seed, step and operation are printed. *)
+   Exit 77 without an X display; on failure the seed, step and operation are printed, and a
+   layout mismatch names each differing part (line or node geometry, line count and height, node
+   flags, visual index bottoms) with its first differing line or node. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -981,6 +983,134 @@ in
     g
 end
 
+(* ---- the parts of a layout, for the mismatch report ---- *)
+(* Node flags, collapsed and hidden: three entries per node. *)
+fun node_flag_words{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    g: &Buf >> Buf
+): void =
+    if i >= n then
+        ()
+    else let
+        val () = word(g, doc_node_flags_at(d, i))
+        val () = word(
+            g,
+            if is_on(doc_node_collapsed_at(d, i)) then
+                1
+            else
+                0
+        )
+        val () = word(g, if is_on(doc_node_hidden_at(d, i)) then 1 else 0)
+    in
+        node_flag_words(d, n, i + 1, g)
+    end
+
+(* The visual index bottom of each node, ~1 when not found: one entry per node. *)
+fun node_bottom_words{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    g: &Buf >> Buf
+): void =
+    if i >= n then
+        ()
+    else let
+        val bottom = doc_visual_node_bottom(d, i)
+        val () = word(g, if bottom.found then bottom.value else ~1)
+    in
+        node_bottom_words(d, n, i + 1, g)
+    end
+
+(* Lines (y, step), nodes (y, height), counts (line count, height), flags, bottoms. *)
+datavtype LayoutParts =
+    LayoutParts of (Buf, Buf, Buf, Buf, Buf)
+
+fun layout_parts{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): LayoutParts = let
+    var lines = buf_make(4096)
+    val () = line_words(doc_nlines(d), d, 0, lines)
+    var nodes = buf_make(4096)
+    val () = node_words(d, doc_node_count(d), 0, nodes)
+    var counts = buf_make(64)
+    val () = word(counts, doc_nlines(d))
+    val () = word(counts, doc_layout_cache_height(d))
+    var flags = buf_make(4096)
+    val () = node_flag_words(d, doc_node_count(d), 0, flags)
+    var bottoms = buf_make(4096)
+    val () = node_bottom_words(d, doc_node_count(d), 0, bottoms)
+in
+    LayoutParts(lines, nodes, counts, flags, bottoms)
+end
+
+fun layout_parts_free(p: LayoutParts): void = let
+    val+ ~LayoutParts(lines, nodes, counts, flags, bottoms) = p
+in
+    buf_free(lines);
+    buf_free(nodes);
+    buf_free(counts);
+    buf_free(flags);
+    buf_free(bottoms)
+end
+
+(* The first entry (comma-terminated) at which a and b differ, ~1 when they are equal. *)
+fun entry_differs{c1,c2,m1,m2:nat | m1 <= c1; m2 <= c2}{i:nat | i <= m1} .<m1-i>. (
+    a: !BufN(c1),
+    la: int(m1),
+    b: !BufN(c2),
+    lb: int(m2),
+    i: int(i),
+    entry: int
+): int =
+    if i >= la then
+        (if i >= lb then ~1 else entry)
+    else if i >= lb then
+        entry
+    else let
+        val x = bufn_get(a, i)
+    in
+        if x != bufn_get(b, i) then
+            entry
+        else
+            entry_differs(a, la, b, lb, i + 1, if x = BYTE_COMMA then entry + 1 else entry)
+    end
+
+fun first_entry(a: !Buf, b: !Buf): int = let
+    val () = buf_index_borrow(a)
+    val () = buf_index_borrow(b)
+    val r = entry_differs(a, bufn_len(a), b, bufn_len(b), 0, 0)
+    val () = buf_unindex_borrow(b)
+    val () = buf_unindex_borrow(a)
+in
+    r
+end
+
+(* One line per differing part: the part and its first differing line or node (entries per item
+   divided out; counts: 0 = line count, 1 = height) and entry. *)
+fun part_report(name: string, a: !Buf, b: !Buf, per: int): void = let
+    val entry = first_entry(a, b)
+in
+    if ilt(entry, 0) then
+        ()
+    else let
+        val () = print!("event=edit_wrap_layout_part part=")
+        val () = print_string(name)
+    in
+        println!(" first=", entry / per, " entry=", entry)
+    end
+end
+
+fun parts_report(before: !LayoutParts, after: !LayoutParts): void = let
+    val+ LayoutParts(l0, n0, c0, f0, b0) = before
+    val+ LayoutParts(l1, n1, c1, f1, b1) = after
+in
+    part_report("line_geometry", l0, l1, 2);
+    part_report("node_geometry", n0, n1, 2);
+    part_report("counts", c0, c1, 1);
+    part_report("node_flags", f0, f1, 3);
+    part_report("node_bottoms", b0, b1, 1)
+end
+
 (* The forward line cursor of the node sweeps (doc_line_from) against doc_line_of: each node start
    from the previous start's line, each node's last byte from its start's line. *)
 fun cursor_misses{n,t:nat}{i:nat | i <= n} .<n-i>. (
@@ -1016,10 +1146,12 @@ fun layout_fresh_errors{nD1,tD1:nat}(
             ()
     val _ = doc_layout_mode(d, lh, read_flag(read), width)
     val before = layout_state(d)
+    val parts_before = layout_parts(d)
     val () = doc_compute_foldability(d)
     val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, doc_get_wrap(d))
     val _ = doc_layout_mode(d, lh, read_flag(read), width)
     val after = layout_state(d)
+    val parts_after = layout_parts(d)
     val same =
         ieq(buf_len(before), buf_len(after))
             andalso buf_range_eq(before, 0, after, 0, buf_len(before))
@@ -1028,8 +1160,13 @@ fun layout_fresh_errors{nD1,tD1:nat}(
     val () =
         if same then
             ()
-        else
-            println!("event=edit_wrap_layout_mismatch lines=", doc_nlines(d))
+        else let
+            val () = println!("event=edit_wrap_layout_mismatch lines=", doc_nlines(d))
+        in
+            parts_report(parts_before, parts_after)
+        end
+    val () = layout_parts_free(parts_before)
+    val () = layout_parts_free(parts_after)
 in
     test_miss(same) + test_miss(ieq(misses, 0))
 end

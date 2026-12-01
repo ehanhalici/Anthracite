@@ -287,6 +287,26 @@ target_link_libraries(edit_wrap_contracts PRIVATE anthracite_host native_text_en
 add_test(NAME edit_wrap_contracts COMMAND python3 "${CMAKE_SOURCE_DIR}/tests/workspace/edit_wrap_driver.py"
   "$<TARGET_FILE:edit_wrap_contracts>")
 set_tests_properties(edit_wrap_contracts PROPERTIES LABELS "graphics;tsan" SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 3600)
+# BUG-050: worker results that land only on lines already shaped keep the visual node index (no
+# display: rows built and spliced as layout_golden builds them, on the vendored faces).
+anthracite_contract_test(wrap_apply_index_contracts tests/workspace/wrap_apply_index_contracts.dats)
+add_dependencies(wrap_apply_index_contracts unicode_data unicode_properties normalization_data
+  script_data)
+target_link_libraries(wrap_apply_index_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+set(WRAP_APPLY_INDEX_FONTS "${CMAKE_SOURCE_DIR}/vendor/fonts")
+add_test(NAME wrap_apply_index_contracts COMMAND wrap_apply_index_contracts
+  "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}"
+  "${WRAP_APPLY_INDEX_FONTS}/dejavu-sans-mono/DejaVuSansMono.ttf"
+  "${WRAP_APPLY_INDEX_FONTS}/notonaskh-arabic/NotoNaskhArabic-Regular.ttf"
+  "${WRAP_APPLY_INDEX_FONTS}/dejavu-sans-mono/DejaVuSansMono.ttf"
+  "${WRAP_APPLY_INDEX_FONTS}/noto-emoji/NotoEmoji.ttf"
+  "${CMAKE_SOURCE_DIR}/tests/folds/paragraf_liste.md"
+  "${CMAKE_SOURCE_DIR}/tests/folds/baslik_hiyerarsi.md"
+  "${CMAKE_SOURCE_DIR}/tests/folds/callout_alinti.md"
+  "${CMAKE_SOURCE_DIR}/tests/folds/ic_ice_liste.md")
+set_tests_properties(wrap_apply_index_contracts PROPERTIES LABELS document TIMEOUT 120
+  ENVIRONMENT_MODIFICATION "DISPLAY=unset:")
 # Keyboard caret motions and edits scroll the least amount that shows the caret row.
 anthracite_contract_test(caret_follow_contracts tests/workspace/caret_follow_contracts.dats)
 target_link_libraries(caret_follow_contracts PRIVATE anthracite_host native_text_engine

@@ -2,7 +2,7 @@
 
 Bu listede yalnız açık sorunlar tutulur. Çözülen maddeler listeden çıkarılır;
 kanıtları, düzeltmeleri ve test kayıtları Git geçmişinden erişilebilir.
-Son kullanılan kimlik BUG-049'dur; yeni bulgular BUG-050'den devam eder.
+Son kullanılan kimlik BUG-050'dir; yeni bulgular BUG-051'den devam eder.
 Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
@@ -208,3 +208,42 @@ erişimcilerin (`buf_get`/`buf_set`/`buf_get32`/`buf_set32`/`buf_set_f32`/
   uzunluk ötesi kapasite içinde), boş aralıklar, reddedilenler (negatif sayı,
   yedek bayta taşan, kapasite ötesi, `st = cap`, negatif başlangıç); hedefin
   uzunluğu ve baytları ile ret günlükleri sınanır.
+
+## BUG-050: Boş bir işçi sonucu uygulaması görsel düğüm indeksini düşürüyordu
+
+- **Kanıt:** `edit_wrap_contracts` aralıklı kalıyordu (`seed=90001 parallel=1 workers=8
+  jitter=1`: `event=edit_wrap_layout_mismatch lines=161`, ardından
+  `event=edit_wrap_failure step=42 op=10`; TSan uyarısı yok, HEAD'de de vardı).
+  `visual_wrap_apply` toplanan işçi sonuçlarından hiçbiri hâlâ bekleyen bir satıra düşmese bile
+  (ana iş parçacığı o satırları band yerleşiminde kendisi şekillendirmişti) satır tablosunu yeni
+  bir tampona kopyalıyor ve `count=0` dönüyordu. Görsel düğüm indeksi (`doc_visual_index`) satır
+  verisinin kuyruğunda durur ve yeni tampona geçmez; `background_parallel` satırları yalnız
+  `count > 0` ise işaretlediğinden sonraki `doc_layout_mode` önbellekte eşleşip indeksi yeniden
+  kurmuyordu. İndeks bir sonraki işaretli düzenlemeye ya da tam yerleşime kadar yoktu
+  (`doc_visual_node_bottom` `found=false`).
+- **Etki:** `first_vis_node` (`sel_lines.hats` `find_first_vis_m`) indeks yokken düğümün
+  `y + height`'ına düşer; satır içi düğümlerin (`Text`, `y=0 height=0`) ve kapsayıcıların
+  alt sınırı düğüm sırasında monoton değildir, ikili arama doğru düğümün ötesinden başlayabilir
+  ve `draw_nodes_impl` görünür alanın üstündeki blokları çizmez. `layout_golden` geometrisi
+  üzerinde aynı arama 39332 kaydırma değerinin 30014'ünde indeksli aramadan daha sonraki bir
+  düğüm seçti (ör. `paragraf_liste` 40 px okuma, kaydırma 1..57: ilk paragraf yerine liste).
+  Ekranda gözlenmedi. Yalnız işçili arka plan sarmasında (büyük belge) olur; son bekleyen
+  satırlar bandda şekillenmişse indeks düzenlemeye kadar kayıp kalır.
+- **Düzeltme:** `VisualShaped` sonuç satırlarını eklendikleri sırayla tutar;
+  `visual_wrap_apply` önce bunlardan biri belgenin bekleyen bir satırına düşüyor mu diye bakar
+  (sonuç satırı başına O(1), satır okumaz) ve düşmüyorsa tabloyu hiç kurmadan döner (boş
+  uygulamada tam tablo kopyası da kalktı). Değişmez: bir splice tabloyu yalnız `count > 0` iken
+  yeniden kurar, çağıran da o zaman satırları işaretler (`VisualWrapped`,
+  `visual_layout.sats`). `visual_wrap_lines` (ana iş parçacığı) bu yoldan etkilenmiyordu:
+  tabloyu yalnız aralıkta bekleyen satır varken kurar ve ilki her zaman seçilir (tablo dolsa da
+  sayılır), yani yeniden kurulum hep `count >= 1` döner.
+- **Test:** `wrap_apply_index_contracts` (ekran gerekmez; satırlar `layout_golden` gibi kurulur):
+  aynı satırların sonuçları ikinci kez uygulanınca indeks kalmalı ve bütün düğüm alt sınırları
+  taze tam yerleşimle aynı olmalı; kalan satırlar uygulanınca işaretli yerleşim indeksi yeniden
+  kurmalı. Düzeltmeden önce dört notun her iki kipinde `reason=index_lost` ve
+  `reason=bottom_differs node=0` ile başarısızdı. `edit_wrap_contracts` uyuşmazlıkta farklı
+  bileşeni ve ilk farklı satır/düğümü (`event=edit_wrap_layout_part`) yazar; sürücü bütün
+  `event=edit_wrap_*` satırlarını basar. Aralıklı hata (`seed=90001 parallel=1 workers=8 jitter=1`, 100'er
+  koşu): 4 çekirdek (`taskset -c 0-3`) + aynı çekirdeklerde 2 `yes` yükü, 2 koşu eşzamanlı:
+  önce 2/100, sonra 0/100; 8 çekirdek (`taskset -c 0-7`), yük yok, tek koşu: önce 9/100
+  (hepsi `step=42 op=10`), sonra 0/100.

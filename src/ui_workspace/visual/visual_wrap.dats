@@ -1239,6 +1239,9 @@ fun span_pending{s:int}(span: int(s), rows: !VisualRows, first: int): bool =
     else
         false
 
+(* The table is rebuilt only when a line of the range is pending (span_pending); the first such
+   line is then always chosen (full is false and within_budget passes at count 0, even when its
+   shaping does not fit the table), so a rebuild returns count > 0 and the caller marks it. *)
 implement visual_wrap_lines(f, r, d, rows, range, budget) = let
     val nlines = doc_nlines(d)
     val first = range.first
@@ -1385,6 +1388,8 @@ end
 macdef SHAPED_LINE_WORDS = 2
 macdef SHAPED_LINE_FIRST = 0
 macdef SHAPED_LINE_COUNT = 1
+(* Room for 16 result lines before the order grows. *)
+macdef SHAPED_ORDER_INITIAL_BYTES = 64
 
 (* Line l owns words 2l and 2l + 1; the caller states 8 * (l + n) <= c once. *)
 fun shaped_clear{c,n,l:nat | 8 * (l + n) <= c} .<n>. (
@@ -1416,20 +1421,22 @@ in
         buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES),
         index,
         visual_paragraphs_make(lines),
-        0
+        0,
+        buf_make(SHAPED_ORDER_INITIAL_BYTES)
     )
 end
 
 implement visual_shaped_dispose(shaped) = let
-    val+ ~VisualShaped(rows, index, paragraphs, count) = shaped
+    val+ ~VisualShaped(rows, index, paragraphs, count, order) = shaped
     val () = buf_free(rows)
     val () = buf_free(index)
+    val () = buf_free(order)
 in
     visual_paragraphs_dispose(paragraphs)
 end
 
 implement visual_shaped_count(shaped) = let
-    val+ VisualShaped(rows, index, paragraphs, count) = shaped
+    val+ VisualShaped(rows, index, paragraphs, count, order) = shaped
 in
     count
 end
@@ -1540,7 +1547,7 @@ end
 (* A negative line is rejected visibly and reads as "no result" (count ~1). *)
 fun shaped_line(shaped: !VisualShaped, line: int): @(int, int) = let
     val k = airlock_int(imul(line, SHAPED_LINE_WORDS))
-    val+ @VisualShaped(rows, index, paragraphs, count) = shaped
+    val+ @VisualShaped(rows, index, paragraphs, count, order) = shaped
     val r =
         if k >= 0 then
             shaped_line_at(index, k)
@@ -1578,6 +1585,16 @@ fun paragraph_drop(paragraph: Option_vt(VisualParagraph)): void =
     | ~None_vt() => ()
     | ~Some_vt(p) => visual_paragraph_dispose(p)
 
+(* The n-th line added with rows is word n of the order. *)
+fun shaped_order_put{n:nat}(order: &Buf >> _, n: int(n), line: int): void = let
+    val () = buf_index_var(order)
+    val () = bufn_reserve(order, 4 * n + 4)
+    val () = bufn_set32(order, n, line)
+    val () = bufn_set_len(order, 4 * n + 4)
+in
+    buf_unindex_var(order)
+end
+
 fun shaped_add_rows(
     shaped: &VisualShaped >> _,
     line: int,
@@ -1587,7 +1604,7 @@ fun shaped_add_rows(
     count: int,
     paragraph: Option_vt(VisualParagraph)
 ): void = let
-    val+ @VisualShaped(rows, index, paragraphs, lines) = shaped
+    val+ @VisualShaped(rows, index, paragraphs, lines, order) = shaped
     val start = idiv(buf_len(rows), imul(VISUAL_ROW_WORDS, WORD32_BYTES))
     val at = buf_len(rows)
     val bytes = imul(imul(count, VISUAL_ROW_WORDS), WORD32_BYTES)
@@ -1598,6 +1615,7 @@ fun shaped_add_rows(
     val () = shift_rows_of(rows, start, count, a, line)
     val () = shaped_note(index, line, start, count)
     val () = shaped_paragraph(paragraphs, line, a, paragraph)
+    val () = shaped_order_put(order, lines, line)
     val () = lines := lines + 1
 in
     fold@(shaped)
@@ -1611,7 +1629,7 @@ implement visual_shaped_add(shaped, line, a, source, first, count, paragraph) =
         shaped_add_rows(shaped, line, a, source, first, count, paragraph)
 
 fun shaped_in_range(shaped: !VisualShaped, line: int): bool = let
-    val+ VisualShaped(rows, index, paragraphs, count) = shaped
+    val+ VisualShaped(rows, index, paragraphs, count, order) = shaped
 in
     ige(line, 0) andalso ilt(imul(line, SHAPED_LINE_WORDS), idiv(buf_len(index), WORD32_BYTES))
 end
@@ -1629,7 +1647,7 @@ fun take_shaped(rows: &VisualRows >> VisualRows, shaped: !VisualShaped, line: in
     val first = line_rec.0
     val rowcount = line_rec.1
     val () = visual_rows_close_line(rows, line)
-    val+ VisualShaped(source, index, paragraphs, count) = shaped
+    val+ VisualShaped(source, index, paragraphs, count, order) = shaped
     val+ ~VisualRows(t, m, l, data0, n, k, plans) = rows
     var data: Buf = data0
     val row_bytes = imul(VISUAL_ROW_WORDS, WORD32_BYTES)
@@ -1692,10 +1710,71 @@ fun apply_lines{n:nat} .<n>. (
         )
     end
 
+(* Whether the splice takes this result line: a document line still pending in the rows (the
+   test apply_lines makes, on the same table). *)
+fun line_taken{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows, line: int): bool =
+    if ilt(line, 0) orelse ige(line, doc_nlines(d)) then
+        false
+    else (
+        case+ visual_rows_line_pending(rows, line) of
+        | LinePending() => true
+        | LineSettled() => false
+        | LineOutsideTable() => false
+    )
+
+(* Words i..n-1 of the order are the result lines not yet looked at. *)
+fun takes_from{nD1,tD1:nat}{n,c,i:nat | i <= n; 4 * n <= c} .<n-i>. (
+    d: !DocOf(nD1, tD1),
+    rows: !VisualRows,
+    order: !BufN(c),
+    n: int(n),
+    i: int(i)
+): bool =
+    if i >= n then
+        false
+    else if line_taken(d, rows, bufn_get32(order, i)) then
+        true
+    else
+        takes_from(d, rows, order, n, i + 1)
+
+fun order_takes{nD1,tD1:nat}{n:nat}(
+    d: !DocOf(nD1, tD1),
+    rows: !VisualRows,
+    order: &Buf >> _,
+    n: int(n)
+): bool = let
+    val () = buf_index_var(order)
+    val () = bufn_reserve(order, 4 * n)
+    val taken = takes_from(d, rows, order, n, 0)
+in
+    buf_unindex_var(order);
+    taken
+end
+
+(* Whether any result line lands on a pending line: O(result lines), no row is read. *)
+fun shaped_takes{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    rows: !VisualRows,
+    shaped: !VisualShaped
+): bool = let
+    val+ @VisualShaped(source, index, paragraphs, count, order) = shaped
+    val taken = order_takes(d, rows, order, count)
+    prval () = fold@(shaped)
+in
+    taken
+end
+
+(* Only a splice that takes a line rebuilds the table, so it returns count > 0 and its caller
+   marks the lines (doc_layout_mark_rows): the rebuilt row data does not carry the visual node
+   index stored after the rows (doc_visual_index), and the marked layout rebuilds it. Results
+   that land only on settled lines (the main thread shaped them in the band meanwhile) leave the
+   rows, and the index, as they are (BUG-050). *)
 implement visual_wrap_apply(d, rows, shaped) = let
     val nothing = no_lines()
 in
     if ile(visual_rows_pending(rows), 0) orelse ile(visual_shaped_count(shaped), 0) then
+        nothing
+    else if not(shaped_takes(d, rows, shaped)) then
         nothing
     else let
         val before = visual_rows_pending(rows)

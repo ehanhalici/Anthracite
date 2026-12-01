@@ -35,11 +35,15 @@ typedef VisualLineInput = @{
 
 (* Rows shaped away from the document (worker threads), indexed by source
    line: rows (VISUAL_ROW_WORDS each, absolute projected offsets), per line
-   first row and row count (count ~1 = no result), paragraph analyses. *)
+   first row and row count (count ~1 = no result), paragraph analyses, the n
+   lines recorded and those lines in the order they were recorded (n words). *)
 datavtype VisualShaped =
-    {n:nat} VisualShaped of (Buf, Buf, VisualParagraphs, int(n))
+    {n:nat} VisualShaped of (Buf, Buf, VisualParagraphs, int(n), Buf)
 
-(* Lines shaped by one visual_wrap_lines call; first > last when count = 0. *)
+(* Lines shaped (visual_wrap_lines) or taken (visual_wrap_apply) by one splice; first > last when
+   count = 0. A splice rebuilds the row table only when count > 0, and the rebuilt row data does
+   not carry the visual node index kept after the rows (doc_visual_index): whenever count > 0 the
+   caller marks first..last (doc_layout_mark_rows), so the next layout rebuilds the index. *)
 typedef VisualWrapped = @{
     count = [c:nat] int(c),
     first = int,
@@ -189,7 +193,9 @@ fun visual_shaped_add(
     count: int,
     paragraph: Option_vt(VisualParagraph)
 ): void
-(* Splice: pending lines that have shaped rows take them; the rest are copied. *)
+(* Splice: pending lines that have shaped rows take them; the rest are copied. The table is
+   rebuilt only when a line takes rows (count > 0; the caller marks first..last): when every
+   result is for a settled line the rows, with the visual node index after them, stay. *)
 fun visual_wrap_apply{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,

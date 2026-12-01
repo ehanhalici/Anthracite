@@ -87,7 +87,10 @@ def main():
                       f"{summary[-1] if summary else 'no output'}")
                 if result.returncode != 0:
                     failures += 1
-                    print("\n".join(l for l in lines if "edit_wrap_failure" in l)[-3000:])
+                    # Every diagnostic line of the contract (failure, layout mismatch and its parts,
+                    # checkpoint, line cursor), not only the failure summary of each step.
+                    print("\n".join(l for l in lines if l.startswith("event=edit_wrap_")
+                                     and not l.startswith("event=edit_wrap_contracts"))[-6000:])
                     print(result.stderr[-2000:])
     print(f"edit_wrap_driver failures={failures}")
     return 1 if failures else 0
