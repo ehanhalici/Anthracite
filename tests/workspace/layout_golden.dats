@@ -1,0 +1,395 @@
+(* Layout fingerprint: each fixture note laid out at several wrap widths in both view modes on
+   the vendored faces (16 px), without a display. The rows are built the way the program builds
+   them without a renderer: projection (visual_projection_make), placeholder rows
+   (visual_wrap_carry from an empty previous build), every pending line shaped off the document
+   (visual_wrap_segment, the worker path) and spliced in (visual_wrap_apply), then the document
+   layout (doc_layout_mode). Printed in integer units: per line its y, step, wrap target and
+   row count; per row its source range, width, ordinal and style (px, height, ascent, top); per
+   node its kind, range, depth, y and height. golden_check.py compares the output byte for byte
+   with tests/workspace/layout_golden.golden; nothing here rewrites the golden.
+   Arguments: generated asset directory, Unicode source directory, primary, fallback, symbol and
+   emoji face, then per fixture note its name, file and widths ("all", "sweep" or one width). *)
+#define ATS_DYNLOADFLAG 0
+#include "share/atspre_define.hats"
+#include "share/atspre_staload.hats"
+#include "common.hats"
+staload "mem.sats"
+staload "airlock.sats"
+staload "os/cstr.sats"
+staload "os/fs.sats"
+staload "data_font/resources/font.sats"
+staload "data_font/resources/font_document_metrics.sats"
+staload "data_font/text/font_text.sats"
+staload "data_font/text/font_text_types.sats"
+staload "data_ast/document/doc.sats"
+#include "support/test_font_files.hats"
+#include "support/test_doc_load.hats"
+staload "data_ast/document/doc_visual.sats"
+staload "data_ast/document/doc_layout_cache.sats"
+staload "data_ast/layout/layout_engine.sats"
+staload "data_ast/layout/visual_rows.sats"
+staload "data_ast/syntax/ast_dump.sats"
+staload "ui_workspace/common/ui_common.sats"
+staload "ui_workspace/visual/visual_layout.sats"
+staload "support/test_os_airlock.sats"
+
+#define FONT_PIXELS 16
+#define FIRST_FIXTURE 7
+#define ROW_BYTES 36
+#define SCRATCH_BYTES 256
+#define SWEEP_FIRST 24
+#define SWEEP_LAST 400
+
+(* ---- building the rows without a renderer ---- *)
+fun row_total(out: !Buf): int = buf_len(out) / ROW_BYTES
+
+(* One pending line shaped alone, as a worker shapes it; count ~1 when its rows did not fit. *)
+fun shape_line(
+    f: !Font,
+    source: !Buf,
+    input: VisualLineInput,
+    scratch: &Buf >> _,
+    shaped: &VisualShaped >> _
+): void = let
+    val length = input.b - input.a
+    val () = buf_clear(scratch)
+    val () = buf_append_at(scratch, source, input.a, length)
+    var out: Buf = buf_make(SCRATCH_BYTES)
+    var complete: bool = true
+    val paragraph =
+        visual_wrap_segment(f, scratch, length, input.target, input.style, out, complete)
+    val count = if complete then row_total(out) else ~1
+    val () = visual_shaped_add(shaped, input.line, input.a, out, 0, count, paragraph)
+in
+    buf_free(out)
+end
+
+fun shape_pending{nD1,tD1:nat}{n:nat} .<n>. (
+    left: int(n),
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    rows: !VisualRows,
+    line: int,
+    cur: &int >> _,
+    scratch: &Buf >> _,
+    shaped: &VisualShaped >> _
+): void =
+    if left = 0 then
+        ()
+    else let
+        val () = (
+            case+ visual_rows_line_pending(rows, line) of
+            | LinePending() => let
+                    val input = visual_wrap_line_input(d, rows, line, cur)
+                    val+ VisualRows(source, m, l, data, count, key, plans) = rows
+                in
+                    if input.shaped then
+                        shape_line(f, source, input, scratch, shaped)
+                    else
+                        ()
+                end
+            | LineSettled() => ()
+            | LineOutsideTable() => println!("line ", line, " outside_table")
+        ): void
+    in
+        shape_pending(left - 1, f, d, rows, line + 1, cur, scratch, shaped)
+    end
+
+fun built_rows{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode
+): VisualRows = let
+    val key = visual_layout_key(f, d, width, mode)
+    var rows = visual_projection_make(d, key)
+    val previous = visual_projection_make(d, key)
+    val () = visual_wrap_carry(d, rows, previous)
+    val () = visual_rows_dispose(previous)
+    var shaped = visual_shaped_make(doc_nlines(d))
+    var cur: int = 0
+    var scratch: Buf = buf_make(SCRATCH_BYTES)
+    val () = shape_pending(doc_nlines(d), f, d, rows, 0, cur, scratch, shaped)
+    val () = buf_free(scratch)
+    val wrapped = visual_wrap_apply(d, rows, shaped)
+    val () = visual_shaped_dispose(shaped)
+    val () = println!("wrapped lines=", wrapped.count, " pending=", visual_rows_pending(rows))
+in
+    rows
+end
+
+(* ---- printing ---- *)
+fun row_dump(rows: !VisualRows, i: int): void = let
+    val @(ok, r) = visual_rows_at(rows, i)
+in
+    if ok then
+        println!(
+            "  row ",
+            i,
+            " src=",
+            r.start,
+            "..",
+            r.finish,
+            " width=",
+            r.width,
+            " ordinal=",
+            r.ordinal,
+            " px=",
+            r.px,
+            " height=",
+            r.height,
+            " ascent=",
+            r.ascent,
+            " top=",
+            r.top
+        )
+    else
+        println!("  row ", i, " missing")
+end
+
+fun line_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: int): void =
+    if left = 0 then
+        ()
+    else let
+        val () = row_dump(rows, i)
+    in
+        line_rows(left - 1, rows, i + 1)
+    end
+
+fun line_dump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows, line: int): void = let
+    val @(has_first, first) = visual_rows_first(rows, line)
+    val @(has_count, count) = visual_rows_count(rows, line)
+    val @(has_target, target) = visual_rows_target(rows, line)
+    val () = println!(
+        "line ",
+        line,
+        " y=",
+        doc_line_y(d, line),
+        " step=",
+        doc_line_step(d, line),
+        " target=",
+        (if has_target then target else ~1): int,
+        " rows=",
+        (if has_count then count else ~1): int
+    )
+    val n = airlock_int(if has_count then count else 0)
+in
+    if n < 0 then
+        println!("line ", line, " status=rejected reason=negative_rows")
+    else if has_first then
+        line_rows(n, rows, first)
+    else
+        ()
+end
+
+fun lines_dump{nD1,tD1:nat}{n:nat} .<n>. (
+    left: int(n),
+    d: !DocOf(nD1, tD1),
+    rows: !VisualRows,
+    line: int
+): void =
+    if left = 0 then
+        ()
+    else let
+        val () = line_dump(d, rows, line)
+    in
+        lines_dump(left - 1, d, rows, line + 1)
+    end
+
+fun nodes_dump{n,t,i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): void =
+    if i = n then
+        ()
+    else let
+        val () = print!("node ", i, " ")
+        val () = print_string(kind_name(doc_node_kind_at(d, i)))
+        val () = println!(
+            " src=",
+            doc_node_start_at(d, i),
+            "..",
+            doc_node_end_at(d, i),
+            " depth=",
+            doc_node_depth_at(d, i),
+            " y=",
+            doc_node_y_at(d, i),
+            " height=",
+            doc_node_height_at(d, i)
+        )
+    in
+        nodes_dump(d, n, i + 1)
+    end
+
+fun nodes_of{n,t:nat}(d: !DocOf(n, t)): void = nodes_dump(d, doc_node_count(d), 0)
+
+fun stored_dump{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = let
+    val state = doc_visual_take(d)
+    val () = (
+        case+ state of
+        | Some_vt(rows) => lines_dump(doc_nlines(d), d, rows, 0)
+        | None_vt() => println!("rows none")
+    ): void
+in
+    doc_visual_put(d, state)
+end
+
+fun mode_name(mode: ViewMode): string =
+    case+ mode of
+    | ViewRead() => "read"
+    | ViewEdit() => "edit"
+
+fun is_read(mode: ViewMode): int =
+    case+ mode of
+    | ViewRead() => 1
+    | ViewEdit() => 0
+
+(* One fixture at one width and mode, on a fresh document (no cached layout). *)
+fun laid_out(f: !Font, path: string, width: int, mode: ViewMode): void = let
+    var d: Doc = doc_open()
+    val loaded = doc_load(d, path)
+    val () = doc_set_caret_move(d, 0)
+    val () = print!("== width=", width, " mode=")
+    val () = print_string(mode_name(mode))
+    val () = println!(" loaded=", loaded, " lines=", doc_nlines(d), " nodes=", doc_nnodes(d))
+    val rows = built_rows(f, d, width, mode)
+    val () = doc_visual_put(d, Some_vt(rows))
+    val wrap = doc_get_wrap(d)
+    val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, wrap)
+    val lh = font_document_line_height(f, font_line_h(f))
+    val height = doc_layout_mode(d, lh, is_read(mode), width)
+    val () = println!("layout height=", height, " line_height=", lh)
+    val () = stored_dump(d)
+    val () = nodes_of(d)
+in
+    doc_free(d)
+end
+
+(* ---- width sweep: one summary line per wrap width ---- *)
+(* Sums of the row starts and widths: any moved break changes them. *)
+fun row_sums{n:nat} .<n>. (
+    left: int(n),
+    rows: !VisualRows,
+    i: int,
+    starts: int,
+    widths: int
+): @(int, int) =
+    if left = 0 then
+        @(starts, widths)
+    else let
+        val @(ok, r) = visual_rows_at(rows, i)
+        val start = (if ok then r.start else 0): int
+        val width = (if ok then r.width else 0): int
+    in
+        row_sums(left - 1, rows, i + 1, starts + start, widths + width)
+    end
+
+fun swept(f: !Font, path: string, width: int): void = let
+    var d: Doc = doc_open()
+    val loaded = doc_load(d, path)
+    val () = doc_set_caret_move(d, 0)
+    val rows = built_rows(f, d, width, ViewRead())
+    val+ VisualRows(t, m, l, data, count, key, plans) = rows
+    val total = airlock_int(count)
+    val sums = (
+        if total >= 0 then
+            row_sums(total, rows, 0, 0, 0)
+        else
+            @(~1, ~1)
+    ): @(int, int)
+    val () = doc_visual_put(d, Some_vt(rows))
+    val wrap = doc_get_wrap(d)
+    val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, wrap)
+    val lh = font_document_line_height(f, font_line_h(f))
+    val height = doc_layout_mode(d, lh, 1, width)
+    val () = println!(
+        "sweep width=",
+        width,
+        " loaded=",
+        loaded,
+        " rows=",
+        total,
+        " height=",
+        height,
+        " starts=",
+        sums.0,
+        " widths=",
+        sums.1
+    )
+in
+    doc_free(d)
+end
+
+fun sweep{r:nat} .<r>. (left: int(r), f: !Font, path: string, width: int): void =
+    if left = 0 then
+        ()
+    else let
+        val () = swept(f, path, width)
+    in
+        sweep(left - 1, f, path, width + 1)
+    end
+
+(* "all": the narrow, middle and wide widths; otherwise the one width written. *)
+fun widths(f: !Font, path: string, spec: string, mode: ViewMode): void =
+    if ieq(c_strcmp(spec, "all"), 0) then let
+        val () = laid_out(f, path, 40, mode)
+        val () = laid_out(f, path, 160, mode)
+    in
+        laid_out(f, path, 700, mode)
+    end else
+        laid_out(f, path, c_atoi(spec), mode)
+
+(* "sweep": read mode at every width from SWEEP_FIRST to SWEEP_LAST pixels, one summary line each,
+   so a break that moves at any of these widths shows; otherwise both modes at `spec`. *)
+fun fixture(f: !Font, name: string, path: string, spec: string): void = let
+    val () = println!("section ", name)
+in
+    if ieq(c_strcmp(spec, "sweep"), 0) then
+        sweep(SWEEP_LAST - SWEEP_FIRST + 1, f, path, SWEEP_FIRST)
+    else let
+        val () = widths(f, path, spec, ViewRead())
+    in
+        widths(f, path, spec, ViewEdit())
+    end
+end
+
+fun fixtures{r:nat} .<r>. (left: int(r), f: !Font, i: int): void =
+    if left = 0 then
+        ()
+    else let
+        val () = fixture(f, c_argv(i), c_argv(i + 1), c_argv(i + 2))
+    in
+        fixtures(left - 1, f, i + 3)
+    end
+
+fun enabled(f: !Font): bool = let
+    val location: NativeAssetLocation = @{generated = c_argv(1), source = c_argv(2)}
+in
+    case+ font_text_enable(f, location) of
+    | ~FontTextEnabled() => true
+    | ~FontTextAlreadyEnabled() => true
+    | ~FontTextAssetsFailed(e) => false
+end
+
+implement main0() = let
+    val triples = airlock_int((c_argc() - FIRST_FIXTURE) / 3)
+in
+    if triples < 1 then
+        exit(2)
+    else if ine(c_argc(), FIRST_FIXTURE + 3 * triples) then
+        exit(2)
+    else let
+        val f = font_open()
+        val primary = font_use_file(f, c_argv(3))
+        val fallback = font_use_fallback_file(f, c_argv(4))
+        val symbol = font_use_symbol_file(f, c_argv(5))
+        val emoji = font_use_emoji_file(f, c_argv(6))
+        val () = font_set_px(f, FONT_PIXELS)
+        val ok = primary andalso fallback andalso symbol andalso emoji andalso enabled(f)
+        val () =
+            if ok then
+                fixtures(triples, f, FIRST_FIXTURE)
+            else
+                println!("event=layout_golden status=failed reason=fonts")
+        val () = font_free(f)
+    in
+        if ok then () else exit(1)
+    end
+end

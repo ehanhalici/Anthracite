@@ -187,6 +187,7 @@ include(cmake/NativeTextShapeTests.cmake)
 include(cmake/EmojiTests.cmake)
 include(cmake/InfrastructureTests.cmake)
 include(cmake/SearchTests.cmake)
+include(cmake/GoldenTests.cmake)
 include(cmake/ATSGenerated.cmake)
 include(cmake/Check.cmake)
 

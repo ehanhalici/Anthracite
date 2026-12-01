@@ -1,0 +1,731 @@
+faces primary=true fallback=true symbol=true emoji=true px=16
+== latin_ligatures bytes=36
+width=22212 dir=0
+order 0
+part 0 text 0..36 src=0..36 level=0 width=22212 x=0
+ run live=36 used=36 font=2
+  g node=0 gid=43 cp=72 src=0..1 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=72 cp=101 src=1..2 cl=1 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=79 cp=108 src=2..3 cl=2 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=79 cp=108 src=3..4 cl=3 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=82 cp=111 src=4..5 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=15 cp=44 src=5..6 cl=5 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=3 cp=32 src=6..7 cl=6 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=90 cp=119 src=7..8 cl=7 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=82 cp=111 src=8..9 cl=8 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=85 cp=114 src=9..10 cl=9 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=79 cp=108 src=10..11 cl=10 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=11 gid=71 cp=100 src=11..12 cl=11 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=12 gid=4 cp=33 src=12..13 cl=12 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=13 gid=3 cp=32 src=13..14 cl=13 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=14 gid=73 cp=102 src=14..15 cl=14 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=15 gid=76 cp=105 src=15..16 cl=15 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=16 gid=3 cp=32 src=16..17 cl=16 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=17 gid=73 cp=102 src=17..18 cl=17 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=18 gid=73 cp=102 src=18..19 cl=18 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=19 gid=79 cp=108 src=19..20 cl=19 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=20 gid=3 cp=32 src=20..21 cl=20 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=21 gid=73 cp=102 src=21..22 cl=21 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=22 gid=73 cp=102 src=22..23 cl=22 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=23 gid=76 cp=105 src=23..24 cl=23 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=24 gid=3 cp=32 src=24..25 cl=24 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=25 gid=73 cp=102 src=25..26 cl=25 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=26 gid=73 cp=102 src=26..27 cl=26 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=27 gid=3 cp=32 src=27..28 cl=27 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=28 gid=73 cp=102 src=28..29 cl=28 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=29 gid=87 cp=116 src=29..30 cl=29 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=30 gid=3 cp=32 src=30..31 cl=30 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=31 gid=86 cp=115 src=31..32 cl=31 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=32 gid=87 cp=116 src=32..33 cl=32 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=33 gid=3 cp=32 src=33..34 cl=33 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=34 gid=73 cp=102 src=34..35 cl=34 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=35 gid=79 cp=108 src=35..36 cl=35 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== latin_calt bytes=51
+width=31467 dir=0
+order 0
+part 0 text 0..51 src=0..51 level=0 width=31467 x=0
+ run live=51 used=51 font=2
+  g node=0 gid=16 cp=45 src=0..1 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=33 cp=62 src=1..2 cl=1 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=3 cp=32 src=2..3 cl=2 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=32 cp=61 src=3..4 cl=3 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=33 cp=62 src=4..5 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=3 cp=32 src=5..6 cl=5 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=4 cp=33 src=6..7 cl=6 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=32 cp=61 src=7..8 cl=7 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=3 cp=32 src=8..9 cl=8 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=32 cp=61 src=9..10 cl=9 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=32 cp=61 src=10..11 cl=10 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=11 gid=32 cp=61 src=11..12 cl=11 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=12 gid=3 cp=32 src=12..13 cl=12 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=13 gid=4 cp=33 src=13..14 cl=13 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=14 gid=32 cp=61 src=14..15 cl=14 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=15 gid=32 cp=61 src=15..16 cl=15 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=16 gid=3 cp=32 src=16..17 cl=16 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=17 gid=31 cp=60 src=17..18 cl=17 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=18 gid=32 cp=61 src=18..19 cl=18 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=19 gid=3 cp=32 src=19..20 cl=19 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=20 gid=33 cp=62 src=20..21 cl=20 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=21 gid=32 cp=61 src=21..22 cl=21 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=22 gid=3 cp=32 src=22..23 cl=22 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=23 gid=32 cp=61 src=23..24 cl=23 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=24 gid=32 cp=61 src=24..25 cl=24 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=25 gid=3 cp=32 src=25..26 cl=25 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=26 gid=90 cp=119 src=26..27 cl=26 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=27 gid=90 cp=119 src=27..28 cl=27 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=28 gid=90 cp=119 src=28..29 cl=28 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=29 gid=3 cp=32 src=29..30 cl=29 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=30 gid=29 cp=58 src=30..31 cl=30 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=31 gid=29 cp=58 src=31..32 cl=31 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=32 gid=3 cp=32 src=32..33 cl=32 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=33 gid=17 cp=46 src=33..34 cl=33 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=34 gid=17 cp=46 src=34..35 cl=34 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=35 gid=17 cp=46 src=35..36 cl=35 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=36 gid=3 cp=32 src=36..37 cl=36 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=37 gid=18 cp=47 src=37..38 cl=37 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=38 gid=13 cp=42 src=38..39 cl=38 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=39 gid=3 cp=32 src=39..40 cl=39 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=40 gid=13 cp=42 src=40..41 cl=40 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=41 gid=18 cp=47 src=41..42 cl=41 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=42 gid=3 cp=32 src=42..43 cl=42 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=43 gid=18 cp=47 src=43..44 cl=43 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=44 gid=18 cp=47 src=44..45 cl=44 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=45 gid=3 cp=32 src=45..46 cl=45 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=46 gid=31 cp=60 src=46..47 cl=46 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=47 gid=16 cp=45 src=47..48 cl=47 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=48 gid=3 cp=32 src=48..49 cl=48 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=49 gid=95 cp=124 src=49..50 cl=49 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=50 gid=33 cp=62 src=50..51 cl=50 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== turkish bytes=53
+width=22212 dir=0
+order 0
+part 0 text 0..36 src=0..53 level=0 width=22212 x=0
+ run live=36 used=36 font=2
+  g node=0 gid=55 cp=84 src=0..1 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=190 cp=252 src=1..3 cl=1 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=85 cp=114 src=3..4 cl=3 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=78 cp=107 src=4..5 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=169 cp=231 src=5..7 cl=5 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=72 cp=101 src=7..8 cl=7 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=3 cp=32 src=8..9 cl=8 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=242 cp=304 src=9..11 cl=9 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=243 cp=305 src=11..13 cl=11 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=288 cp=350 src=13..15 cl=13 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=289 cp=351 src=15..17 cl=15 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=11 gid=224 cp=286 src=17..19 cl=17 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=12 gid=225 cp=287 src=19..21 cl=19 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=13 gid=3 cp=32 src=21..22 cl=21 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=14 gid=169 cp=231 src=22..24 cl=22 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=15 gid=137 cp=199 src=24..26 cl=24 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=16 gid=3 cp=32 src=26..27 cl=26 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=17 gid=184 cp=246 src=27..29 cl=27 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=18 gid=152 cp=214 src=29..31 cl=29 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=19 gid=3 cp=32 src=31..32 cl=31 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=20 gid=190 cp=252 src=32..34 cl=32 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=21 gid=158 cp=220 src=34..36 cl=34 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=22 gid=3 cp=32 src=36..37 cl=36 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=23 gid=243 cp=305 src=37..39 cl=37 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=24 gid=79 cp=108 src=39..40 cl=39 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=25 gid=243 cp=305 src=40..42 cl=40 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=26 gid=78 cp=107 src=42..43 cl=42 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=27 gid=3 cp=32 src=43..44 cl=43 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=28 gid=242 cp=304 src=44..46 cl=44 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=29 gid=86 cp=115 src=46..47 cl=46 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=30 gid=87 cp=116 src=47..48 cl=47 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=31 gid=68 cp=97 src=48..49 cl=48 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=32 gid=81 cp=110 src=49..50 cl=49 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=33 gid=69 cp=98 src=50..51 cl=50 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=34 gid=88 cp=117 src=51..52 cl=51 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=35 gid=79 cp=108 src=52..53 cl=52 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== combining bytes=44
+width=11106 dir=0
+order 0
+part 0 text 0..25 src=0..44 level=0 width=11106 x=0
+ run live=25 used=25 font=2
+  g node=0 gid=171 cp=233 src=0..3 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=3 cp=32 src=3..4 cl=3 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=166 cp=228 src=4..7 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=649 cp=769 src=7..9 cl=4 adv=0,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=3 cp=32 src=9..10 cl=9 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=91 cp=120 src=10..11 cl=10 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=687 cp=807 src=11..13 cl=10 adv=0,0 off=-389,0 parent=5 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=651 cp=771 src=13..15 cl=10 adv=0,0 off=-617,0 parent=5 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=3 cp=32 src=15..16 cl=15 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=135 cp=197 src=16..19 cl=16 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=3 cp=32 src=19..20 cl=19 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=11 gid=179 cp=241 src=20..23 cl=20 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=12 gid=3 cp=32 src=23..24 cl=23 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=13 gid=243 cp=105 src=24..25 cl=24 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=14 gid=655 cp=775 src=25..27 cl=24 adv=0,0 off=-617,0 parent=13 anchor=0,0 lig=0 comp=0/1
+  g node=15 gid=3 cp=32 src=27..28 cl=27 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=16 gid=1532 cp=7841 src=28..31 cl=28 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=17 gid=656 cp=776 src=31..33 cl=28 adv=0,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=18 gid=3 cp=32 src=33..34 cl=33 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=19 gid=72 cp=101 src=34..35 cl=34 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=20 gid=0 cp=8204 src=35..38 cl=34 adv=0,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=21 gid=649 cp=769 src=38..40 cl=34 adv=0,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=22 gid=3 cp=32 src=40..41 cl=40 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=23 gid=82 cp=111 src=41..42 cl=41 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=24 gid=702 cp=822 src=42..44 cl=41 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== precomposed bytes=38
+event=native_span_coverage first_scalar=454
+event=native_span_coverage first_scalar=452
+event=native_span_coverage first_scalar=453
+event=native_span_coverage first_scalar=7838
+width=14808 dir=0
+order 0 1 2 3 4 5 6 7 8
+part 0 text 0..11 src=0..17 level=0 width=6787 x=0
+ run live=11 used=11 font=2
+  g node=0 gid=158 cp=220 src=0..2 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=81 cp=110 src=2..3 cl=2 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=177 cp=239 src=3..5 cl=3 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=70 cp=99 src=5..6 cl=5 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=184 cp=246 src=6..8 cl=6 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=71 cp=100 src=8..9 cl=8 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=171 cp=233 src=9..11 cl=9 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=29 cp=58 src=11..12 cl=11 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=3 cp=32 src=12..13 cl=12 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=3042 cp=64257 src=13..16 cl=13 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=3 cp=32 src=16..17 cl=16 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 1 text 11..12 src=17..19 level=0 width=617 x=6787
+ run live=1 used=1 font=2
+  g node=0 gid=0 cp=454 src=17..19 cl=17 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 2 text 12..13 src=19..20 level=0 width=617 x=7404
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=19..20 cl=19 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 3 text 13..14 src=20..22 level=0 width=617 x=8021
+ run live=1 used=1 font=2
+  g node=0 gid=0 cp=452 src=20..22 cl=20 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 4 text 14..15 src=22..23 level=0 width=617 x=8638
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=22..23 cl=22 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 5 text 15..16 src=23..25 level=0 width=617 x=9255
+ run live=1 used=1 font=2
+  g node=0 gid=0 cp=453 src=23..25 cl=23 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 6 text 16..19 src=25..29 level=0 width=1851 x=9872
+ run live=3 used=3 font=2
+  g node=0 gid=3 cp=32 src=25..26 cl=25 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=161 cp=223 src=26..28 cl=26 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=3 cp=32 src=28..29 cl=28 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 7 text 19..20 src=29..32 level=0 width=617 x=11723
+ run live=1 used=1 font=2
+  g node=0 gid=0 cp=7838 src=29..32 cl=29 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 8 text 20..24 src=32..38 level=0 width=2468 x=12340
+ run live=4 used=4 font=2
+  g node=0 gid=3 cp=32 src=32..33 cl=32 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=135 cp=197 src=33..35 cl=33 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=3 cp=32 src=35..36 cl=35 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=179 cp=241 src=36..38 cl=36 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== greek bytes=54
+width=17893 dir=0
+order 0
+part 0 text 0..29 src=0..54 level=0 width=17893 x=0
+ run live=29 used=29 font=2
+  g node=0 gid=740 cp=917 src=0..2 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=777 cp=955 src=2..4 cl=2 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=777 cp=955 src=4..6 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=773 cp=951 src=6..8 cl=6 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=779 cp=957 src=8..10 cl=8 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=775 cp=953 src=10..12 cl=10 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=776 cp=954 src=12..14 cl=12 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=762 cp=940 src=14..16 cl=14 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=3 cp=32 src=16..17 cl=16 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=1575 cp=7936 src=17..20 cl=17 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=783 cp=961 src=20..22 cl=20 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=11 gid=789 cp=967 src=22..24 cl=22 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=12 gid=764 cp=942 src=24..26 cl=24 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=13 gid=3 cp=32 src=26..27 cl=26 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=14 gid=1665 cp=8038 src=27..30 cl=27 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=15 gid=3 cp=32 src=30..31 cl=30 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=16 gid=1785 cp=8165 src=31..34 cl=31 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=17 gid=3 cp=32 src=34..35 cl=34 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=18 gid=778 cp=956 src=35..37 cl=35 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=19 gid=3 cp=32 src=37..38 cl=37 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=20 gid=753 cp=931 src=38..40 cl=38 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=21 gid=3 cp=32 src=40..41 cl=40 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=22 gid=784 cp=962 src=41..43 cl=41 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=23 gid=3 cp=32 src=43..44 cl=43 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=24 gid=777 cp=955 src=44..46 cl=44 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=25 gid=794 cp=972 src=46..48 cl=46 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=26 gid=769 cp=947 src=48..50 cl=48 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=27 gid=781 cp=959 src=50..52 cl=50 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=28 gid=784 cp=962 src=52..54 cl=52 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== cyrillic bytes=43
+width=14808 dir=0
+order 0
+part 0 text 0..24 src=0..43 level=0 width=14808 x=0
+ run live=24 used=24 font=2
+  g node=0 gid=857 cp=1050 src=0..2 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=887 cp=1080 src=2..4 cl=2 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=895 cp=1088 src=4..6 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=887 cp=1080 src=6..8 cl=6 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=890 cp=1083 src=8..10 cl=8 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=890 cp=1083 src=10..12 cl=10 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=887 cp=1080 src=12..14 cl=12 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=901 cp=1094 src=14..16 cl=14 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=879 cp=1072 src=16..18 cl=16 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=3 cp=32 src=18..19 cl=18 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=832 cp=1025 src=19..21 cl=19 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=11 gid=912 cp=1105 src=21..23 cl=21 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=12 gid=3 cp=32 src=23..24 cl=23 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=13 gid=888 cp=1081 src=24..26 cl=24 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=14 gid=856 cp=1049 src=26..28 cl=26 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=15 gid=3 cp=32 src=28..29 cl=28 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=16 gid=904 cp=1097 src=29..31 cl=29 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=17 gid=872 cp=1065 src=31..33 cl=31 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=18 gid=3 cp=32 src=33..34 cl=33 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=19 gid=905 cp=1098 src=34..36 cl=34 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=20 gid=873 cp=1066 src=36..38 cl=36 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=21 gid=3 cp=32 src=38..39 cl=38 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=22 gid=931 cp=1168 src=39..41 cl=39 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=23 gid=932 cp=1169 src=41..43 cl=41 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== arabic bytes=70
+width=10112 dir=1
+order 0
+part 0 text 0..37 src=0..70 level=1 width=10112 x=0
+ run live=42 used=42 font=3
+  g node=0 gid=8 cp=1575 src=0..2 cl=0 adv=244,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=70 cp=1604 src=2..4 cl=2 adv=217,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=46 cp=1593 src=4..6 cl=4 adv=424,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=29 cp=1585 src=6..8 cl=6 adv=414,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=19 cp=1576 src=8..10 cl=8 adv=282,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=37 gid=321 cp=1576 src=8..10 cl=8 adv=0,0 off=72,-32 parent=4 anchor=0,0 lig=0 comp=1/1
+  g node=5 gid=18 cp=1610 src=10..12 cl=10 adv=369,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=38 gid=323 cp=1610 src=10..12 cl=10 adv=0,0 off=55,-17 parent=5 anchor=0,0 lig=0 comp=1/1
+  g node=6 gid=81 cp=1577 src=12..14 cl=12 adv=463,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=39 gid=292 cp=1577 src=12..14 cl=12 adv=0,0 off=93,-301 parent=6 anchor=0,0 lig=0 comp=1/1
+  g node=7 gid=3 cp=32 src=14..15 cl=14 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=14 cp=1576 src=15..17 cl=15 adv=791,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=40 gid=321 cp=1576 src=15..17 cl=15 adv=0,0 off=315,-32 parent=8 anchor=0,0 lig=0 comp=1/1
+  g node=9 gid=372 cp=1617 src=19..21 cl=15 adv=0,0 off=286,-276 parent=8 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=378 cp=1614 src=17..19 cl=15 adv=0,0 off=272,-173 parent=9 anchor=0,0 lig=0 comp=0/1
+  g node=11 gid=3 cp=32 src=21..22 cl=21 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=12 gid=77 cp=1605 src=22..24 cl=22 adv=467,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=13 gid=379 cp=1615 src=24..26 cl=22 adv=0,0 off=158,-201 parent=12 anchor=0,0 lig=0 comp=0/1
+  g node=14 gid=24 cp=1581 src=26..28 cl=26 adv=682,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=15 gid=378 cp=1614 src=28..30 cl=26 adv=0,0 off=215,-176 parent=14 anchor=0,0 lig=0 comp=0/1
+  g node=16 gid=76 cp=1605 src=30..32 cl=30 adv=423,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=17 gid=372 cp=1617 src=34..36 cl=30 adv=0,0 off=126,-190 parent=16 anchor=0,0 lig=0 comp=0/1
+  g node=18 gid=378 cp=1614 src=32..34 cl=30 adv=0,0 off=112,-87 parent=17 anchor=0,0 lig=0 comp=0/1
+  g node=19 gid=27 cp=1583 src=36..38 cl=36 adv=485,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=20 gid=3 cp=32 src=38..39 cl=38 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=21 gid=35 cp=1587 src=39..41 cl=39 adv=674,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=22 gid=69 cp=1604 src=41..43 cl=41 adv=317,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=23 gid=11 cp=1575 src=43..45 cl=43 adv=307,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=24 gid=72 cp=1605 src=45..47 cl=45 adv=501,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=25 gid=383 cp=1612 src=47..49 cl=45 adv=0,0 off=93,-201 parent=24 anchor=0,0 lig=0 comp=0/1
+  g node=26 gid=3 cp=32 src=49..50 cl=49 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=27 gid=47 cp=1593 src=50..52 cl=50 adv=517,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=28 gid=378 cp=1614 src=52..54 cl=50 adv=0,0 off=133,-185 parent=27 anchor=0,0 lig=0 comp=0/1
+  g node=29 gid=68 cp=1604 src=54..56 cl=54 adv=251,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=30 gid=378 cp=1614 src=56..58 cl=54 adv=0,0 off=10,-29 parent=29 anchor=0,0 lig=0 comp=0/1
+  g node=31 gid=18 cp=1610 src=58..60 cl=58 adv=369,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=41 gid=323 cp=1610 src=58..60 cl=58 adv=0,0 off=55,-17 parent=31 anchor=0,0 lig=0 comp=1/1
+  g node=32 gid=386 cp=1618 src=60..62 cl=58 adv=0,0 off=154,-358 parent=31 anchor=0,0 lig=0 comp=0/1
+  g node=33 gid=58 cp=1603 src=62..64 cl=62 adv=470,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=34 gid=379 cp=1615 src=64..66 cl=62 adv=0,0 off=63,-125 parent=33 anchor=0,0 lig=0 comp=0/1
+  g node=35 gid=75 cp=1605 src=66..68 cl=66 adv=541,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=36 gid=386 cp=1618 src=68..70 cl=66 adv=0,0 off=236,-201 parent=35 anchor=0,0 lig=0 comp=0/1
+== arabic_lam_alef bytes=49
+width=6356 dir=1
+order 0
+part 0 text 0..27 src=0..49 level=1 width=6356 x=0
+ run live=31 used=31 font=3
+  g node=0 gid=71 cp=1604 src=0..2 cl=0 adv=223,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=10 cp=1575 src=2..4 cl=2 adv=307,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=3 cp=32 src=4..5 cl=4 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=71 cp=1604 src=5..7 cl=5 adv=223,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=10 cp=1571 src=7..9 cl=7 adv=307,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=27 gid=303 cp=1571 src=7..9 cl=7 adv=0,0 off=-9,-161 parent=4 anchor=0,0 lig=0 comp=1/1
+  g node=5 gid=3 cp=32 src=9..10 cl=9 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=71 cp=1604 src=10..12 cl=10 adv=223,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=10 cp=1573 src=12..14 cl=12 adv=307,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=28 gid=331 cp=1573 src=12..14 cl=12 adv=0,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=1/1
+  g node=8 gid=3 cp=32 src=14..15 cl=14 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=71 cp=1604 src=15..17 cl=15 adv=223,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=10 cp=1570 src=17..19 cl=17 adv=307,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=29 gid=308 cp=1570 src=17..19 cl=17 adv=0,0 off=-73,-141 parent=10 anchor=0,0 lig=0 comp=1/1
+  g node=11 gid=3 cp=32 src=19..20 cl=19 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=12 gid=1275 cp=65275 src=20..23 cl=20 adv=530,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=13 gid=3 cp=32 src=23..24 cl=23 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=14 gid=8 cp=1575 src=24..26 cl=24 adv=244,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=15 gid=70 cp=1604 src=26..28 cl=26 adv=217,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=16 gid=68 cp=1604 src=28..30 cl=28 adv=251,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=17 gid=81 cp=1607 src=30..32 cl=30 adv=463,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=18 gid=3 cp=32 src=32..33 cl=32 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=19 gid=8 cp=1649 src=33..35 cl=33 adv=244,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=30 gid=307 cp=1649 src=33..35 cl=33 adv=0,0 off=12,-14 parent=19 anchor=0,0 lig=0 comp=1/1
+  g node=20 gid=70 cp=1604 src=35..37 cl=35 adv=217,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=21 gid=68 cp=1604 src=37..39 cl=37 adv=251,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=22 gid=372 cp=1617 src=41..43 cl=37 adv=0,0 off=13,-18 parent=21 anchor=0,0 lig=0 comp=0/1
+  g node=23 gid=378 cp=1614 src=39..41 cl=37 adv=0,0 off=-1,85 parent=22 anchor=0,0 lig=0 comp=0/1
+  g node=24 gid=418 cp=1648 src=43..45 cl=37 adv=0,0 off=64,212 parent=23 anchor=0,0 lig=0 comp=0/1
+  g node=25 gid=81 cp=1607 src=45..47 cl=45 adv=463,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=26 gid=434 cp=1616 src=47..49 cl=45 adv=0,0 off=166,-63 parent=25 anchor=0,0 lig=0 comp=0/1
+== arabic_digits bytes=17
+width=4928 dir=0
+order 0 1 2
+part 0 text 0..3 src=0..6 level=2 width=1380 x=0
+ run live=3 used=3 font=3
+  g node=0 gid=129 cp=1633 src=0..2 cl=0 adv=460,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=130 cp=1634 src=2..4 cl=2 adv=460,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=131 cp=1635 src=4..6 cl=4 adv=460,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 1 text 3..8 src=6..11 level=0 width=2168 x=1380
+ run live=5 used=5 font=3
+  g node=0 gid=3 cp=32 src=6..7 cl=6 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=119 cp=49 src=7..8 cl=7 adv=572,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=120 cp=50 src=8..9 cl=8 adv=572,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=121 cp=51 src=9..10 cl=9 adv=572,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=3 cp=32 src=10..11 cl=10 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 2 text 8..11 src=11..17 level=2 width=1380 x=3548
+ run live=3 used=3 font=3
+  g node=0 gid=132 cp=1636 src=11..13 cl=11 adv=460,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=133 cp=1637 src=13..15 cl=13 adv=460,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=134 cp=1638 src=15..17 cl=15 adv=460,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== hebrew bytes=27
+event=native_span_coverage first_scalar=1513
+event=native_span_coverage first_scalar=1506
+width=8832 dir=1
+order 2 1 0
+part 0 text 0..7 src=0..14 level=1 width=4634 x=4198
+ run live=7 used=7 font=3
+  g node=0 gid=0 cp=1513 src=0..2 cl=0 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=0 cp=1464 src=2..4 cl=0 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=0 cp=1473 src=4..6 cl=0 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=0 cp=1500 src=6..8 cl=6 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=0 cp=1493 src=8..10 cl=8 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=0 cp=1465 src=10..12 cl=8 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=0 cp=1501 src=12..14 cl=12 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 1 text 7..8 src=14..15 level=1 width=226 x=3972
+ run live=1 used=1 font=3
+  g node=0 gid=3 cp=32 src=14..15 cl=14 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 2 text 8..14 src=15..27 level=1 width=3972 x=0
+ run live=6 used=6 font=3
+  g node=0 gid=0 cp=1506 src=15..17 cl=15 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=0 cp=1493 src=17..19 cl=17 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=0 cp=1465 src=19..21 cl=17 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=0 cp=1500 src=21..23 cl=21 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=0 cp=1464 src=23..25 cl=21 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=0 cp=1501 src=25..27 cl=25 adv=662,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== bidi_ltr bytes=23
+width=10780 dir=0
+order 0 1 2 3
+part 0 text 0..4 src=0..4 level=0 width=2468 x=0
+ run live=4 used=4 font=2
+  g node=0 gid=68 cp=97 src=0..1 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=69 cp=98 src=1..2 cl=1 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=70 cp=99 src=2..3 cl=2 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=3 cp=32 src=3..4 cl=3 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 1 text 4..8 src=4..12 level=1 width=1916 x=2468
+ run live=6 used=6 font=3
+  g node=0 gid=47 cp=1593 src=4..6 cl=4 adv=517,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=29 cp=1585 src=6..8 cl=6 adv=414,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=19 cp=1576 src=8..10 cl=8 adv=282,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=321 cp=1576 src=8..10 cl=8 adv=0,0 off=72,-32 parent=2 anchor=0,0 lig=0 comp=1/1
+  g node=3 gid=100 cp=1610 src=10..12 cl=10 adv=703,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=323 cp=1610 src=10..12 cl=10 adv=0,0 off=162,-260 parent=3 anchor=0,0 lig=0 comp=1/1
+part 2 text 8..9 src=12..13 level=0 width=226 x=4384
+ run live=1 used=1 font=3
+  g node=0 gid=3 cp=32 src=12..13 cl=12 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 3 text 9..19 src=13..23 level=0 width=6170 x=4610
+ run live=10 used=10 font=2
+  g node=0 gid=71 cp=100 src=13..14 cl=13 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=72 cp=101 src=14..15 cl=14 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=73 cp=102 src=15..16 cl=15 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=3 cp=32 src=16..17 cl=16 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=20 cp=49 src=17..18 cl=17 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=21 cp=50 src=18..19 cl=18 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=3 cp=32 src=19..20 cl=19 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=74 cp=103 src=20..21 cl=20 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=75 cp=104 src=21..22 cl=21 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=76 cp=105 src=22..23 cl=22 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== bidi_rtl bytes=35
+width=12431 dir=1
+order 7 6 5 4 3 2 1 0
+part 0 text 0..5 src=0..9 level=1 width=1760 x=10671
+ run live=5 used=5 font=3
+  g node=0 gid=47 cp=1593 src=0..2 cl=0 adv=517,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=9 cp=1575 src=2..4 cl=2 adv=259,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=70 cp=1604 src=4..6 cl=4 adv=217,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=75 cp=1605 src=6..8 cl=6 adv=541,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=3 cp=32 src=8..9 cl=8 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 1 text 5..13 src=9..17 level=2 width=4936 x=5735
+ run live=8 used=8 font=2
+  g node=0 gid=80 cp=109 src=9..10 cl=9 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=76 cp=105 src=10..11 cl=10 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=91 cp=120 src=11..12 cl=11 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=72 cp=101 src=12..13 cl=12 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=71 cp=100 src=13..14 cl=13 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=3 cp=32 src=14..15 cl=14 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=20 cp=49 src=15..16 cl=15 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=21 cp=50 src=16..17 cl=16 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 2 text 13..14 src=17..18 level=1 width=226 x=5509
+ run live=1 used=1 font=3
+  g node=0 gid=3 cp=32 src=17..18 cl=17 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 3 text 14..19 src=18..27 level=1 width=2025 x=3484
+ run live=5 used=5 font=3
+  g node=0 gid=35 cp=1587 src=18..20 cl=18 adv=674,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=69 cp=1604 src=20..22 cl=20 adv=317,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=11 cp=1575 src=22..24 cl=22 adv=307,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=72 cp=1605 src=24..26 cl=24 adv=501,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=3 cp=32 src=26..27 cl=26 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 4 text 19..20 src=27..28 level=1 width=617 x=2867
+ run live=1 used=1 font=2
+  g node=0 gid=11 cp=40 src=27..28 cl=27 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 5 text 20..21 src=28..29 level=2 width=617 x=2250
+ run live=1 used=1 font=2
+  g node=0 gid=91 cp=120 src=28..29 cl=28 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 6 text 21..22 src=29..30 level=1 width=617 x=1633
+ run live=1 used=1 font=2
+  g node=0 gid=12 cp=41 src=29..30 cl=29 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 7 text 22..25 src=30..35 level=1 width=1633 x=0
+ run live=4 used=4 font=3
+  g node=0 gid=3 cp=32 src=30..31 cl=30 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=19 cp=1606 src=31..33 cl=31 adv=282,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=286 cp=1606 src=31..33 cl=31 adv=0,0 off=67,-315 parent=1 anchor=0,0 lig=0 comp=1/1
+  g node=2 gid=37 cp=1589 src=33..35 cl=33 adv=1125,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== tabs bytes=12
+width=11723 dir=0
+order 0 1 2 3 4 5 6 7
+part 0 text 0..1 src=0..1 level=0 width=617 x=0
+ run live=1 used=1 font=2
+  g node=0 gid=36 cp=65 src=0..1 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 1 tab 1..2 src=1..2 level=0 width=1851 x=617
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=0..1 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 2 text 2..3 src=2..3 level=0 width=617 x=2468
+ run live=1 used=1 font=2
+  g node=0 gid=37 cp=66 src=2..3 cl=2 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 3 tab 3..4 src=3..4 level=0 width=1851 x=3085
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=0..1 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 4 text 4..7 src=4..7 level=0 width=1851 x=4936
+ run live=3 used=3 font=2
+  g node=0 gid=87 cp=116 src=4..5 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=68 cp=97 src=5..6 cl=5 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=69 cp=98 src=6..7 cl=6 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 5 tab 7..8 src=7..8 level=0 width=617 x=6787
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=0..1 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 6 tab 8..9 src=8..9 level=0 width=2468 x=7404
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=0..1 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 7 text 9..12 src=9..12 level=0 width=1851 x=9872
+ run live=3 used=3 font=2
+  g node=0 gid=72 cp=101 src=9..10 cl=9 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=81 cp=110 src=10..11 cl=10 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=71 cp=100 src=11..12 cl=11 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== symbols bytes=65
+width=21595 dir=0
+order 0
+part 0 text 0..35 src=0..65 level=0 width=21595 x=0
+ run live=35 used=35 font=2
+  g node=0 gid=2811 cp=10003 src=0..3 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=3 cp=32 src=3..4 cl=3 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=2652 cp=9733 src=4..7 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=3 cp=32 src=7..8 cl=7 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=1966 cp=8594 src=8..11 cl=8 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=3 cp=32 src=11..12 cl=11 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=1964 cp=8592 src=12..15 cl=12 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=3 cp=32 src=15..16 cl=15 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=2093 cp=8721 src=16..19 cl=16 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=3 cp=32 src=19..20 cl=19 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=2104 cp=8734 src=20..23 cl=20 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=11 gid=3 cp=32 src=23..24 cl=23 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=12 gid=2156 cp=8800 src=24..27 cl=24 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=13 gid=3 cp=32 src=27..28 cl=27 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=14 gid=2160 cp=8804 src=28..31 cl=28 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=15 gid=3 cp=32 src=31..32 cl=31 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=16 gid=2878 cp=10077 src=32..35 cl=32 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=17 gid=84 cp=113 src=35..36 cl=35 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=18 gid=2879 cp=10078 src=36..39 cl=36 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=19 gid=3 cp=32 src=39..40 cl=39 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=20 gid=107 cp=169 src=40..42 cl=40 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=21 gid=3 cp=32 src=42..43 cl=42 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=22 gid=112 cp=174 src=43..45 cl=43 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=23 gid=3 cp=32 src=45..46 cl=45 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=24 gid=1941 cp=8482 src=46..49 cl=46 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=25 gid=3 cp=32 src=49..50 cl=49 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=26 gid=1916 cp=8364 src=50..53 cl=50 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=27 gid=3 cp=32 src=53..54 cl=53 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=28 gid=101 cp=163 src=54..56 cl=54 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=29 gid=3 cp=32 src=56..57 cl=56 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=30 gid=103 cp=165 src=57..59 cl=57 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=31 gid=3 cp=32 src=59..60 cl=59 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=32 gid=105 cp=167 src=60..62 cl=60 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=33 gid=3 cp=32 src=62..63 cl=62 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=34 gid=120 cp=182 src=63..65 cl=63 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== emoji bytes=31
+event=gsub_multiple status=inert reason=deleting_sequence fallback=lookup_without_subtables
+width=8836 dir=0
+order 0 1 2 3 4 5
+part 0 text 0..1 src=0..4 level=0 width=1300 x=0
+ run live=1 used=1 font=1
+  g node=0 gid=895 cp=128512 src=0..4 cl=0 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 1 text 1..2 src=4..5 level=0 width=617 x=1300
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=4..5 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 2 text 2..3 src=5..9 level=0 width=1300 x=1917
+ run live=1 used=1 font=1
+  g node=0 gid=975 cp=128640 src=5..9 cl=5 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 3 text 3..4 src=9..10 level=0 width=617 x=3217
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=9..10 cl=9 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 4 text 4..5 src=10..13 level=0 width=1300 x=3834
+ run live=1 used=1 font=1
+  g node=0 gid=145 cp=9989 src=10..13 cl=10 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 5 text 5..13 src=13..31 level=0 width=3702 x=5134
+ run live=8 used=8 font=2
+  g node=0 gid=3 cp=32 src=13..14 cl=13 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=2883 cp=10084 src=14..17 cl=14 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=3 cp=32 src=17..18 cl=17 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=2883 cp=10084 src=18..21 cl=18 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=0 cp=65039 src=21..24 cl=18 adv=0,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=3 cp=32 src=24..25 cl=24 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=2697 cp=9786 src=25..28 cl=25 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=0 cp=65038 src=28..31 cl=25 adv=0,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== emoji_tones bytes=58
+width=12802 dir=0
+order 0 1 2 3 4 5 6 7 8 9 10 11 12
+part 0 text 0..1 src=0..4 level=0 width=1300 x=0
+ run live=1 used=1 font=1
+  g node=0 gid=578 cp=128077 src=0..4 cl=0 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 1 text 1..2 src=4..5 level=0 width=617 x=1300
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=4..5 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 2 text 2..4 src=5..13 level=0 width=1300 x=1917
+ run live=1 used=2 font=1
+  g node=0 gid=578 cp=128077 src=5..13 cl=5 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+part 3 text 4..5 src=13..14 level=0 width=617 x=3217
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=13..14 cl=13 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 4 text 5..7 src=14..22 level=0 width=1300 x=3834
+ run live=1 used=2 font=1
+  g node=0 gid=578 cp=128077 src=14..22 cl=14 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+part 5 text 7..8 src=22..23 level=0 width=617 x=5134
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=22..23 cl=22 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 6 text 8..10 src=23..31 level=0 width=1300 x=5751
+ run live=1 used=2 font=1
+  g node=0 gid=578 cp=128077 src=23..31 cl=23 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+part 7 text 10..11 src=31..32 level=0 width=617 x=7051
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=31..32 cl=31 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 8 text 11..13 src=32..40 level=0 width=1300 x=7668
+ run live=1 used=2 font=1
+  g node=0 gid=578 cp=128077 src=32..40 cl=32 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+part 9 text 13..14 src=40..41 level=0 width=617 x=8968
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=40..41 cl=40 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 10 text 14..16 src=41..49 level=0 width=1300 x=9585
+ run live=1 used=2 font=1
+  g node=0 gid=578 cp=128077 src=41..49 cl=41 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+part 11 text 16..17 src=49..50 level=0 width=617 x=10885
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=49..50 cl=49 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 12 text 17..19 src=50..58 level=0 width=1300 x=11502
+ run live=1 used=2 font=1
+  g node=0 gid=576 cp=128075 src=50..58 cl=50 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+== emoji_zwj bytes=45
+width=6434 dir=0
+order 0 1 2 3 4
+part 0 text 0..5 src=0..18 level=0 width=1300 x=0
+ run live=1 used=5 font=1
+  g node=0 gid=1485 cp=128104 src=0..18 cl=0 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/5
+part 1 text 5..6 src=18..19 level=0 width=617 x=1300
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=18..19 cl=18 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 2 text 6..9 src=19..30 level=0 width=1300 x=1917
+ run live=1 used=3 font=1
+  g node=0 gid=1455 cp=128105 src=19..30 cl=19 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/3
+part 3 text 9..10 src=30..31 level=0 width=617 x=3217
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=30..31 cl=30 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 4 text 10..14 src=31..45 level=0 width=2600 x=3834
+ run live=4 used=4 font=1
+  g node=0 gid=485 cp=127987 src=31..35 cl=31 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=20 cp=65039 src=35..38 cl=31 adv=0,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=18 cp=8205 src=38..41 cl=31 adv=0,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=256 cp=127752 src=41..45 cl=31 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+== emoji_flags bytes=35
+width=7051 dir=0
+order 0 1 2 3 4 5 6
+part 0 text 0..2 src=0..8 level=0 width=1300 x=0
+ run live=1 used=2 font=1
+  g node=0 gid=1850 cp=127481 src=0..8 cl=0 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+part 1 text 2..3 src=8..9 level=0 width=617 x=1300
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=8..9 cl=8 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 2 text 3..5 src=9..17 level=0 width=1300 x=1917
+ run live=1 used=2 font=1
+  g node=0 gid=1861 cp=127482 src=9..17 cl=9 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+part 3 text 5..6 src=17..18 level=0 width=617 x=3217
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=17..18 cl=17 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 4 text 6..8 src=18..26 level=0 width=1300 x=3834
+ run live=1 used=2 font=1
+  g node=0 gid=1736 cp=127471 src=18..26 cl=18 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+part 5 text 8..9 src=26..27 level=0 width=617 x=5134
+ run live=1 used=1 font=2
+  g node=0 gid=3 cp=32 src=26..27 cl=26 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 6 text 9..11 src=27..35 level=0 width=1300 x=5751
+ run live=1 used=2 font=1
+  g node=0 gid=1680 cp=127465 src=27..35 cl=27 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+== mixed bytes=58
+width=23586 dir=0
+order 0 1 2 3 4 5 6
+part 0 text 0..26 src=0..29 level=0 width=16042 x=0
+ run live=26 used=26 font=2
+  g node=0 gid=49 cp=78 src=0..1 cl=0 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=82 cp=111 src=1..2 cl=1 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=87 cp=116 src=2..3 cl=2 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=29 cp=58 src=3..4 cl=3 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=4 gid=3 cp=32 src=4..5 cl=4 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=13 cp=42 src=5..6 cl=5 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=6 gid=13 cp=42 src=6..7 cl=6 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=7 gid=78 cp=107 src=7..8 cl=7 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=8 gid=68 cp=97 src=8..9 cl=8 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=9 gid=79 cp=108 src=9..10 cl=9 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=10 gid=243 cp=305 src=10..12 cl=10 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=11 gid=81 cp=110 src=12..13 cl=12 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=12 gid=13 cp=42 src=13..14 cl=13 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=13 gid=13 cp=42 src=14..15 cl=14 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=14 gid=3 cp=32 src=15..16 cl=15 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=15 gid=89 cp=118 src=16..17 cl=16 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=16 gid=72 cp=101 src=17..18 cl=17 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=17 gid=3 cp=32 src=18..19 cl=18 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=18 gid=67 cp=96 src=19..20 cl=19 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=19 gid=78 cp=107 src=20..21 cl=20 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=20 gid=82 cp=111 src=21..22 cl=21 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=21 gid=71 cp=100 src=22..23 cl=22 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=22 gid=67 cp=96 src=23..24 cl=23 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=23 gid=3 cp=32 src=24..25 cl=24 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=24 gid=1823 cp=8212 src=25..28 cl=25 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=25 gid=3 cp=32 src=28..29 cl=28 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 1 text 26..31 src=29..39 level=1 width=2090 x=16042
+ run live=6 used=6 font=3
+  g node=0 gid=77 cp=1605 src=29..31 cl=29 adv=467,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=29 cp=1585 src=31..33 cl=31 adv=414,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=25 cp=1581 src=33..35 cl=33 adv=651,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=16 cp=1576 src=35..37 cl=35 adv=299,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=5 gid=321 cp=1576 src=35..37 cl=35 adv=0,0 off=92,-32 parent=3 anchor=0,0 lig=0 comp=1/1
+  g node=4 gid=9 cp=1575 src=37..39 cl=37 adv=259,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 2 text 31..32 src=39..40 level=0 width=226 x=18132
+ run live=1 used=1 font=3
+  g node=0 gid=3 cp=32 src=39..40 cl=39 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 3 text 32..34 src=40..48 level=0 width=1300 x=18358
+ run live=1 used=2 font=1
+  g node=0 gid=578 cp=128077 src=40..48 cl=40 adv=1300,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/2
+part 4 text 34..35 src=48..49 level=0 width=226 x=19658
+ run live=1 used=1 font=3
+  g node=0 gid=3 cp=32 src=48..49 cl=48 adv=226,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 5 text 35..39 src=49..56 level=0 width=2468 x=19884
+ run live=4 used=4 font=2
+  g node=0 gid=753 cp=931 src=49..51 cl=49 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=32 cp=61 src=51..52 cl=51 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=2 gid=2093 cp=8721 src=52..55 cl=52 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=3 gid=3 cp=32 src=55..56 cl=55 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+part 6 text 39..41 src=56..58 level=0 width=1234 x=22352
+ run live=2 used=2 font=2
+  g node=0 gid=73 cp=102 src=56..57 cl=56 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1
+  g node=1 gid=76 cp=105 src=57..58 cl=57 adv=617,0 off=0,0 parent=-1 anchor=0,0 lig=0 comp=0/1

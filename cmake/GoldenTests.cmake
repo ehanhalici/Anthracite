@@ -1,0 +1,76 @@
+# Behaviour fingerprints: deterministic CPU dumps (no display) of shaping, outlines and layout,
+# compared byte for byte with goldens kept in the repository (tests/support/golden_check.py).
+# Only the explicit target golden-update rewrites them; the tests never do.
+set(GOLDEN_FONTS "${CMAKE_SOURCE_DIR}/vendor/fonts")
+set(GOLDEN_MONO "${GOLDEN_FONTS}/dejavu-sans-mono/DejaVuSansMono.ttf")
+set(GOLDEN_NASKH "${GOLDEN_FONTS}/notonaskh-arabic/NotoNaskhArabic-Regular.ttf")
+set(GOLDEN_EMOJI "${GOLDEN_FONTS}/noto-emoji/NotoEmoji.ttf")
+set(GOLDEN_CHECK "${CMAKE_SOURCE_DIR}/tests/support/golden_check.py")
+set(GOLDEN_UPDATE_COMMANDS "")
+
+function(anthracite_golden_harness name)
+  set(generated "${CMAKE_CURRENT_BINARY_DIR}/${name}_dats.c")
+  add_custom_command(OUTPUT "${generated}"
+    COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+      -d "${ANTHRACITE_TEST_${name}}"
+    COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+      -o "${generated}" -d "${ANTHRACITE_TEST_${name}}"
+    DEPENDS "${ANTHRACITE_TEST_${name}}" tests/support/test_font_files.hats
+      tests/support/test_doc_load.hats ${ATS_INTERFACES})
+  add_executable(${name} EXCLUDE_FROM_ALL "${generated}")
+  add_dependencies(${name} unicode_data unicode_properties normalization_data script_data)
+  target_compile_definitions(${name} PRIVATE ATS_MEMALLOC_LIBC)
+  target_link_libraries(${name} PRIVATE anthracite_host native_text_engine m
+    ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+endfunction()
+
+# name, golden file, digest stride (0: whole output), harness arguments.
+function(anthracite_golden_test name golden stride)
+  set(check python3 -B "${GOLDEN_CHECK}" --golden "${golden}" --digest-stride ${stride})
+  add_test(NAME ${name} COMMAND ${check} -- "$<TARGET_FILE:${name}>" ${ARGN})
+  set_tests_properties(${name} PROPERTIES LABELS golden TIMEOUT 600)
+  set(GOLDEN_UPDATE_COMMANDS ${GOLDEN_UPDATE_COMMANDS}
+    COMMAND ${check} --update -- "$<TARGET_FILE:${name}>" ${ARGN} PARENT_SCOPE)
+  set(GOLDEN_UPDATE_TARGETS ${GOLDEN_UPDATE_TARGETS} ${name} PARENT_SCOPE)
+endfunction()
+
+anthracite_golden_harness(shape_golden)
+anthracite_golden_test(shape_golden "${CMAKE_SOURCE_DIR}/tests/font/text/shape_golden.golden" 0
+  "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}" "${GOLDEN_MONO}" "${GOLDEN_NASKH}" "${GOLDEN_MONO}"
+  "${GOLDEN_EMOJI}")
+
+anthracite_golden_harness(outline_golden)
+anthracite_golden_test(outline_golden "${CMAKE_SOURCE_DIR}/tests/font/raster/outline_golden.golden" 64
+  mono "${GOLDEN_MONO}" naskh "${GOLDEN_NASKH}" emoji "${GOLDEN_EMOJI}")
+
+# The fixture notes tracked under tests/folds at three wrap widths (40, 160, 700 px), the generated
+# note below at 160 px, both view modes; then the generated note in read mode at every width from
+# 24 to 400 px, one summary line per width (row count, height, sums of row starts and widths).
+set(GOLDEN_LAYOUT_FIXTURES "")
+foreach(case paragraf_liste girintili_devam ic_ice_liste durum_koruma baslik_hiyerarsi
+    kod_blok_icinde_diyez callout_alinti liste_ici_bos_satir tab_girinti
+    alt_tik_derin_katlama ofset_kaymasi yaprak_madde)
+  list(APPEND GOLDEN_LAYOUT_FIXTURES ${case} "${CMAKE_SOURCE_DIR}/tests/folds/${case}.md" all)
+endforeach()
+# A generated note with every block kind the generator writes (headings, long paragraphs with
+# inline markup and links, tasks, callout, table, math, code, Arabic): byte-for-byte stable for
+# the fixed seed and arguments of tools/performance/gen_fixture.py.
+set(GOLDEN_HEAVY_DIR "${CMAKE_CURRENT_BINARY_DIR}/golden_fixture")
+add_custom_command(OUTPUT "${GOLDEN_HEAVY_DIR}/heavy.md"
+  COMMAND python3 -B "${CMAKE_SOURCE_DIR}/tools/performance/gen_fixture.py" "${GOLDEN_HEAVY_DIR}"
+    --sections 5 --notes 1
+  DEPENDS "${CMAKE_SOURCE_DIR}/tools/performance/gen_fixture.py")
+add_custom_target(golden_fixture DEPENDS "${GOLDEN_HEAVY_DIR}/heavy.md")
+list(APPEND GOLDEN_LAYOUT_FIXTURES generated_heavy "${GOLDEN_HEAVY_DIR}/heavy.md" 160
+  generated_heavy_sweep "${GOLDEN_HEAVY_DIR}/heavy.md" sweep)
+anthracite_golden_harness(layout_golden)
+add_dependencies(layout_golden golden_fixture)
+anthracite_golden_test(layout_golden "${CMAKE_SOURCE_DIR}/tests/workspace/layout_golden.golden" 0
+  "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}" "${GOLDEN_MONO}" "${GOLDEN_NASKH}" "${GOLDEN_MONO}"
+  "${GOLDEN_EMOJI}" ${GOLDEN_LAYOUT_FIXTURES})
+
+add_custom_target(golden-update ${GOLDEN_UPDATE_COMMANDS}
+  WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+  DEPENDS ${GOLDEN_UPDATE_TARGETS}
+  COMMENT "Rewriting the behaviour goldens (shape, outline, layout) from the current build"
+  VERBATIM)

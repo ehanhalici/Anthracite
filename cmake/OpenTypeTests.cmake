@@ -48,8 +48,26 @@ add_executable(gdef_conformance EXCLUDE_FROM_ALL ${OT_C_SOURCES}
 target_compile_definitions(gdef_conformance PRIVATE ATS_MEMALLOC_LIBC)
 target_link_libraries(gdef_conformance m)
 add_test(NAME gdef_conformance COMMAND gdef_conformance)
-set(ANTHRACITE_OT_LATIN_TTF "" CACHE FILEPATH "DejaVu Sans Mono static test font")
-set(ANTHRACITE_OT_ARABIC_TTF "" CACHE FILEPATH "Noto Naskh Arabic static test font")
+# The font conformance tests default to the faces tracked in vendor/fonts (SHA-256 pinned in
+# CMakeLists.txt); -D overrides them. An empty value left by an older cache means "default".
+set(ANTHRACITE_OT_LATIN_DEFAULT "${CMAKE_SOURCE_DIR}/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.ttf")
+set(ANTHRACITE_OT_ARABIC_DEFAULT
+  "${CMAKE_SOURCE_DIR}/vendor/fonts/notonaskh-arabic/NotoNaskhArabic-Regular.ttf")
+set(ANTHRACITE_OT_LATIN_TTF "${ANTHRACITE_OT_LATIN_DEFAULT}" CACHE FILEPATH
+  "DejaVu Sans Mono static test font")
+set(ANTHRACITE_OT_ARABIC_TTF "${ANTHRACITE_OT_ARABIC_DEFAULT}" CACHE FILEPATH
+  "Noto Naskh Arabic static test font")
+if(ANTHRACITE_OT_LATIN_TTF STREQUAL "")
+  set_property(CACHE ANTHRACITE_OT_LATIN_TTF PROPERTY VALUE "${ANTHRACITE_OT_LATIN_DEFAULT}")
+endif()
+if(ANTHRACITE_OT_ARABIC_TTF STREQUAL "")
+  set_property(CACHE ANTHRACITE_OT_ARABIC_TTF PROPERTY VALUE "${ANTHRACITE_OT_ARABIC_DEFAULT}")
+endif()
+foreach(ot_font IN ITEMS ANTHRACITE_OT_LATIN_TTF ANTHRACITE_OT_ARABIC_TTF)
+  if(NOT EXISTS "${${ot_font}}")
+    message(WARNING "${ot_font}=${${ot_font}} is missing: its font conformance tests are not registered")
+  endif()
+endforeach()
 if(EXISTS "${ANTHRACITE_OT_LATIN_TTF}" AND EXISTS "${ANTHRACITE_OT_ARABIC_TTF}")
   add_test(NAME gdef_font_conformance COMMAND gdef_conformance
     "${ANTHRACITE_OT_LATIN_TTF}" "${ANTHRACITE_OT_ARABIC_TTF}")
