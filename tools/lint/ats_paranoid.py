@@ -8,10 +8,11 @@ etiketini yazar ({izinli}, {gerekçeli}, {sınır}, {test} ...). Yanlış alarm 
 beklenir; ayıklamak insanın işi. Iskalamamak aracın işi.
 
 Kapsama güvencesi:
-  1. ats_purity'nin TÜM kuralları (ATS001-ATS022) boş izin listesi ve sıfır ratchet ile
-     içeride çalıştırılır: kapının bildiği hiçbir ihlal kaçmaz (PX00).
-  2. Üstüne satır bazlı paranoyak kurallar (PX01-PX40) eklenir: kapının saymadığı ya da
-     yalnızca dosya bazında saydığı kalıplar tek tek bulunur.
+  1. ats_purity'nin TÜM kuralları (gate.RULES; yalnız HEAD'e bakan ATS035 hariç) boş izin
+     listesi ve sıfır ratchet ile içeride çalıştırılır: kapının bildiği hiçbir ihlal kaçmaz (PX00).
+  2. Üstüne satır bazlı paranoyak kurallar (PX01-PX45) eklenir: kapının saymadığı ya da
+     yalnızca dosya/modül bazında saydığı kalıplar tek tek bulunur.
+  vendor/ altındaki üçüncü taraf kaynaklar taranmaz (yalnız yol olarak açıkça verilirse).
 
 Kullanım:
   ats_paranoid.py --all                  bütün izlenen ağaç
@@ -63,7 +64,7 @@ RULES: dict = {
              "primplement ile ispatla, castfn yerine gerçek bir dönüşüm fonksiyonu yaz."),
     "PX03": ("YÜKSEK", "assume: soyut tipin gerçeklenmesi",
              "Soyut tipin içi burada açılıyor. Bu dosyada tipin değişmezleri derleyici tarafından "
-             "değil, yazar tarafından korunur. Onaylı 8 sahipten biri olsa bile ({izinli}) "
+             "değil, yazar tarafından korunur. Onaylı sahiplerden biri olsa bile ({izinli}) "
              "buradaki her fonksiyon değişmezi elle korumak zorunda."),
     "PX04": ("YÜKSEK", "indeks kaldırma/düşürme (g1ofg0, g0ofg1)",
              "g1ofg0 bir değere indeks kazandırır (kanıtsız ise yalan söyler), g0ofg1 indeksi "
@@ -187,6 +188,9 @@ RULES: dict = {
     "PX42": ("YÜKSEK", "denetim aracı / hook / test tanımı değişiyor",
              "Kapı, paranoyak denetçi, git hook'u ya da ctest tanımları değişiyor. Bir denetimi "
              "gevşetmenin en kolay yolu denetçiyi değiştirmektir: farkı satır satır oku."),
+    "PX43": ("BİLGİ", "TODO / FIXME / HACK / geçici notu",
+             "Yazarın kendisinin eksik ya da geçici dediği bir yer: ispat ya da davranış "
+             "tamamlanmamış olabilir."),
     "PX44": ("YÜKSEK", "ingress dışından dış dünyaya erişim (ham yüz ithali)",
              "Dosya sistemi, X11 olayları, ortam/argüman ya da saat yüzü src/ingress dışında içe "
              "alınıyor: dış girdi Ingress yetkisi olmadan, ispatlı tipe çevrilmeden çekirdeğe "
@@ -196,13 +200,7 @@ RULES: dict = {
              "VisualKey, OtCoverageBoundOf, ...) & ya da ! olmadan değerle alınıyor: her çağrıda (kuyruk "
              "özyinelemesinde her turda) kopyalanır. Kural 9/10 ve todo §4.2 (F4): yalnız okunan alanları "
              "geçir ya da referansla (&, @ + fold@) oku. Sayısı yalnız düşer (dosya başına artış PX39)."),
-    "PX43": ("BİLGİ", "TODO / FIXME / HACK / geçici notu",
-             "Yazarın kendisinin eksik ya da geçici dediği bir yer: ispat ya da davranış "
-             "tamamlanmamış olabilir."),
 }
-
-GATE_EMPTY_TABLES = ("assume", "airlock", "boundary", "c_sources", "legacy_c_loops")
-
 
 @dataclasses.dataclass(frozen=True)
 class Alarm:
@@ -256,8 +254,7 @@ P = {
     "PX10": rx(r"\$extfcall\b|\$extmcall\b|\$effmask\w*|\$vcopyenv\w*|\$raise\b|\btry\b|\bexception\b"
                r"|\bwhile\*?\b|\bfor\*?\b|\bptr0_(?:get|set)\b|\bptr_(?:get|set)0\b|\$ldelay\b|\$delay\b"),
     "PX09v": rx(r"\$ext(?:val|ype|ype_struct|kind)\b|\bextern\s+(?:val|var)\b"),
-    "PX13": rx(r"(?<!fun )(?<!fn )\b(?:airlock_nat|nat_ix|assertloc|assert_errmsg\w*|assert\w*|abort|exit|"
-               r"exit_errmsg\w*|\w+_die|anth_die\w*|\w+_(?:failed|abort|panic|fatal|crash|unreachable))\s*\("),
+    "PX13": gate.ABORT_CALL,
     "PX14": rx(r"(?<!fun )(?<!fn )\b(?:imax|imin|max|min|abs|iabs|clamp\w*|checked_\w+|stored_(?:nat|ref)\w*|saturat\w*)\s*\("
                r"|\bif\s+[^\n]{0,80}?(?:<|<=|ilt\(|ile\()[^\n]{0,40}?\bthen\s+0\b"
                r"|\bif\s+[^\n]{0,80}?(?:>=|ige\(|>\s*~?1|igt\()[^\n]{0,60}?\belse\s+(?:0|1|~1)\b"),
@@ -321,6 +318,10 @@ def justified(src: gate.Source, offset: int, marker: str = "(*") -> bool:
     return marker in here or marker in above
 
 
+# Kapının ATS002 için kullandığı ispat gerçeklemesi kalıbı (primplement / primplmnt).
+PRIMPLEMENT = re.compile(r"\bprimplm?n?t?(?:ement)?\s+(?:\{[^}]*\}\s*)*(\w+)")
+
+
 def is_test(path: str) -> bool:
     return path.startswith(("tests/", "tools/"))
 
@@ -329,7 +330,7 @@ def is_test(path: str) -> bool:
 # Kurallar
 # --------------------------------------------------------------------------
 
-def scan_rules(src: gate.Source, cfg: gate.Config, add) -> None:
+def scan_rules(src: gate.Source, cfg: gate.Config, add, proof_impls: frozenset = frozenset()) -> None:
     path, code = src.path, src.code
     boundary = cfg.is_boundary(path)
     airlock = cfg.is_airlock(path)
@@ -348,7 +349,9 @@ def scan_rules(src: gate.Source, cfg: gate.Config, add) -> None:
     for m in re.finditer(r"\b(?:extern\s+)?(prfun|prfn|praxi)\s+([A-Za-z_]\w*)", code):
         end = code.find("\n", m.end())
         rest = code[m.end():end if end >= 0 else len(code)]
-        if not re.search(r"(?<![<>=!:])=(?![<>=])", rest):
+        # Kapı (ATS002) gibi: ispatı başka bir birimde (.sats'taki prfun için eşleşen .dats'ta)
+        # primplement ile verilen prfun aksiyom değildir.
+        if not re.search(r"(?<![<>=!:])=(?![<>=])", rest) and m.group(2) not in proof_impls:
             add(src, m.start(), "PX02", f"{m.group(1)} {m.group(2)}: gövdesiz ispat (ispat başka yerde "
                                         f"primplement ile verilmiyorsa aksiyomdur)", base)
     for m in P["PX03"].finditer(code):
@@ -542,11 +545,12 @@ def collect(files: dict, only: set | None) -> list:
 
     sources = [gate.lex(p, t) for p, t in sorted(files.items()) if p.endswith(gate.ATS_SUFFIXES)]
     metric_names = gate.collect_metrics(sources)
+    proof_impls = frozenset(m.group(1) for s in sources for m in PRIMPLEMENT.finditer(s.code))
     for src in sources:
         if only is not None and src.path not in only:
             continue
         src.position(0)
-        scan_rules(src, real, add)
+        scan_rules(src, real, add, proof_impls)
         recursion_rules(src, real, empty, metric_names, add)
         wildcard_rules(src, empty, add)
     for path, text in files.items():
@@ -593,6 +597,8 @@ def staged_changes() -> dict:
 
 
 def wanted(path: str) -> bool:
+    if path.startswith("vendor/"):
+        return False  # üçüncü taraf kaynak: projenin ispat yüzeyi değil
     return (path.endswith(gate.ATS_SUFFIXES + gate.C_SUFFIXES + (".py", ".cmake", ".sh", ".toml"))
             or path.endswith("CMakeLists.txt") or path.startswith(".githooks/"))
 

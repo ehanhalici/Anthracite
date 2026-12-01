@@ -31,20 +31,30 @@ Rules:
   M006  the ingress face (src/ingress/*.sats, the Ingress capability) is imported
         only by the shell (SHELL_MODULES); tests are harnesses and exempt. The proven core
         never holds the capability, so it cannot reach outside input itself.
+  M007  effect faces (EFFECT_FACES: diagnostics log, performance counters, GL) imported
+        outside the effect region (the shell and the capability owners, see
+        in_effect_region). Counted per module and frozen in tools/lint/ingress.toml
+        [effect_face_importers]: a count above the table fails, a count below it fails
+        too until the table is lowered (`--freeze-effects` prints the current one).
 
 Shared headers are open to everyone: every file under src/foundation/ and the
 .hats files directly in src/ (common.hats).
-Exit status 1 when a violation is found. `--graph` prints module dependencies.
+
+  ats_modules.py              check the working tree
+  ats_modules.py --staged     check the index snapshot (pre-commit hook)
+  ats_modules.py --root DIR   check the tree under DIR (rule tests)
+  --graph / --freeze-ingress / --freeze-effects
+
+Exit status 1 when a violation is found.
 """
 import os
+import posixpath
 import re
+import subprocess
 import sys
 from collections import defaultdict
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-if "--root" in sys.argv:
-    ROOT = os.path.abspath(sys.argv[sys.argv.index("--root") + 1])
-SRC = os.path.join(ROOT, "src")
 
 IMPORT_RE = re.compile(r'(#[ \t]*include|staload)[^\n"]*"([^"]+\.(?:sats|hats|dats|cats))"')
 COMMENT_RE = re.compile(r'\(\*.*?\*\)|//[^\n]*', re.S)
@@ -74,18 +84,25 @@ RAW_FACES = (
 RAW_FACE_OWNERS = ("src/os", "src/core_platform", "src/ingress")
 # The imperative shell: the only modules that hold the Ingress capability.
 SHELL_MODULES = ("src", "src/core_runtime", "src/ui_workspace/application", "src/ui_workspace/workers")
-INGRESS_TOML = os.path.join(ROOT, "tools", "lint", "ingress.toml")
+# Faces whose calls are effects (a log line, a counter, a GL call): M007 / ATS024.
+EFFECT_FACES = (
+    "src/os/diag.sats",
+    "src/core_runtime/performance.sats",
+    "src/core_render/gl.sats",
+)
+# The renderer owns the GL context, so it belongs to the effect region with the raw owners.
+EFFECT_OWNERS = RAW_FACE_OWNERS + ("src/core_render",)
 IMPL_RE = re.compile(r'^[ \t]*implement[ \t]*(?:\{[^}]*\}[ \t]*)*([A-Za-z_][A-Za-z0-9_$]*)', re.M)
 DECL_RE = re.compile(r'^[ \t]*(?:fun|fn|prfun|castfn)[ \t]*(?:\{[^}]*\}[ \t]*)*([A-Za-z_][A-Za-z0-9_$]*)', re.M)
+ATS_SRC = (".sats", ".dats", ".hats", ".dats.in")
+ATS_TEST = (".sats", ".dats", ".hats")
+KNOWN = (".sats", ".hats", ".dats", ".cats", ".dats.in")
+INGRESS_TOML = "tools/lint/ingress.toml"
 
 
-def rel(p):
-    return os.path.relpath(p, ROOT)
-
-
-def module_of(path):
-    """The module directory of a file: its directory, cut at a private/ segment."""
-    parts = rel(path).split(os.sep)[:-1]
+def module_of(rel):
+    """The module directory of a repository-relative path, cut at a private/ segment."""
+    parts = rel.split("/")[:-1]
     if "private" in parts:
         parts = parts[:parts.index("private")]
     return "/".join(parts)
@@ -98,63 +115,118 @@ def within(mod, owner):
     return mod == owner or mod.startswith(owner + "/")
 
 
-def is_private(path):
-    r = rel(path)
-    if r.startswith("src/foundation/") or (r.count("/") == 1 and r.endswith(".hats")):
+def in_effect_region(mod):
+    """The shell (and its sub-modules) and the capability owners. Everything else is the
+    pure core: it returns data and never logs, counts or draws itself."""
+    return any(within(mod, m) for m in SHELL_MODULES + EFFECT_OWNERS)
+
+
+def is_private(rel):
+    if rel.startswith("src/foundation/") or (rel.count("/") == 1 and rel.endswith(".hats")):
         return False
-    name = os.path.basename(r)
-    if "/private/" in "/" + r:
+    name = posixpath.basename(rel)
+    if "/private/" in "/" + rel:
         return True
     if re.search(r'_internal\.(sats|hats)$', name):
         return True
     return name.endswith(".dats") or name.endswith(".hats")
 
 
-def resolve(importer, target):
-    for base in (os.path.dirname(importer), SRC):
-        p = os.path.normpath(os.path.join(base, target))
-        if os.path.exists(p):
-            return p
-    return None
-
-
 def strip_comments(text):
     return COMMENT_RE.sub(" ", text)
 
 
-def files():
-    for d, _, fs in os.walk(SRC):
-        if "/.claude" in "/" + rel(d):
+# --------------------------------------------------------------------------
+# Trees: the working tree (or a fixture root) and the index snapshot
+# --------------------------------------------------------------------------
+
+class Tree:
+    """Repository-relative files of src/ and tests/ plus tools/lint/ingress.toml."""
+
+    def __init__(self, texts, toml):
+        self.texts = texts          # rel -> text (every KNOWN file under src/ and tests/)
+        self.toml = toml            # ingress.toml text or None
+
+    def exists(self, rel):
+        return rel in self.texts
+
+    def src_files(self):
+        return sorted(r for r in self.texts if r.startswith("src/") and r.endswith(ATS_SRC))
+
+    def test_files(self):
+        return sorted(r for r in self.texts if r.startswith("tests/") and r.endswith(ATS_TEST))
+
+
+def disk_tree(root):
+    texts = {}
+    for top in ("src", "tests"):
+        base = os.path.join(root, top)
+        for d, _, fs in os.walk(base):
+            rd = os.path.relpath(d, root).replace(os.sep, "/")
+            if "/.claude" in "/" + rd:
+                continue
+            for f in fs:
+                if f.endswith(KNOWN):
+                    with open(os.path.join(d, f), encoding="utf-8", errors="replace") as h:
+                        texts[f"{rd}/{f}"] = h.read()
+    toml_path = os.path.join(root, INGRESS_TOML)
+    toml = open(toml_path, encoding="utf-8").read() if os.path.exists(toml_path) else None
+    return Tree(texts, toml)
+
+
+def index_tree(root):
+    """The index snapshot (what the commit will contain), read in one cat-file batch."""
+    listing = subprocess.check_output(["git", "ls-files", "-s", "-z"], cwd=root).decode()
+    blobs = {}
+    for e in listing.split("\0"):
+        if not e:
             continue
-        for f in fs:
-            # .dats.in templates are configured into real sources at build time: scan them too.
-            if f.endswith((".sats", ".dats", ".hats", ".dats.in")):
-                yield os.path.join(d, f)
+        meta, path = e.split("\t", 1)
+        if (path.startswith(("src/", "tests/")) and path.endswith(KNOWN)) or path == INGRESS_TOML:
+            blobs[path] = meta.split()[1]
+    proc = subprocess.run(["git", "cat-file", "--batch"], cwd=root, check=True, capture_output=True,
+                          input="".join(f"{sha}\n" for sha in blobs.values()).encode())
+    data, pos, texts = proc.stdout, 0, {}
+    for path in blobs:
+        nl = data.index(b"\n", pos)
+        size = int(data[pos:nl].split()[2])
+        texts[path] = data[nl + 1:nl + 1 + size].decode(errors="replace")
+        pos = nl + 1 + size + 1
+    toml = texts.pop(INGRESS_TOML, None)
+    return Tree(texts, toml)
 
 
-def load_ingress_table():
-    if not os.path.exists(INGRESS_TOML):
+def resolve(tree, importer, target):
+    for base in (posixpath.dirname(importer), "src"):
+        p = posixpath.normpath(posixpath.join(base, target))
+        if tree.exists(p):
+            return p
+    return None
+
+
+def load_tables(tree):
+    if tree.toml is None:
         return {}
     import tomllib
-    with open(INGRESS_TOML, "rb") as f:
-        return tomllib.load(f).get("raw_face_importers", {})
+    return tomllib.loads(tree.toml)
 
 
-def ingress_rules(all_files, errors, notes):
-    """M005 / M006 over src/ and tests/; returns {file: [raw faces]} for --freeze-ingress."""
-    table = load_ingress_table()
+# --------------------------------------------------------------------------
+# Rules
+# --------------------------------------------------------------------------
+
+def ingress_rules(tree, texts, errors, notes):
+    """M005 / M006 over src/; returns {file: [raw faces]} for --freeze-ingress."""
+    table = load_tables(tree).get("raw_face_importers", {})
     current = {}
     # Tests are harnesses (they set up their own world), so only src/ is held to the wall.
-    for f in all_files:
-        r = rel(f)
-        text = strip_comments(open(f, encoding="utf-8", errors="replace").read())
-        mod = module_of(f)
+    for r in tree.src_files():
+        mod = module_of(r)
         faces = set()
-        for _, target in IMPORT_RE.findall(text):
-            p = resolve(f, target)
-            if p is None:
+        for _, target in IMPORT_RE.findall(texts[r]):
+            t = resolve(tree, r, target)
+            if t is None:
                 continue
-            t = rel(p)
             if t in RAW_FACES and not any(within(mod, o) for o in RAW_FACE_OWNERS):
                 faces.add(t)
             if t.startswith("src/ingress/") and t.endswith(".sats") and not r.startswith("src/ingress/"):
@@ -174,80 +246,113 @@ def ingress_rules(all_files, errors, notes):
     return current
 
 
-def main():
-    graph = "--graph" in sys.argv
+def effect_face_counts(tree, texts=None):
+    """M007: per pure module, how many imports of an effect face it holds."""
+    counts = defaultdict(int)
+    for r in tree.src_files():
+        mod = module_of(r)
+        if in_effect_region(mod):
+            continue
+        text = texts[r] if texts is not None else strip_comments(tree.texts[r])
+        for _, target in IMPORT_RE.findall(text):
+            if resolve(tree, r, target) in EFFECT_FACES:
+                counts[mod] += 1
+    return dict(counts)
+
+
+def effect_rules(tree, texts, errors):
+    table = load_tables(tree).get("effect_face_importers", {})
+    current = effect_face_counts(tree, texts)
+    for mod in sorted(set(current) | set(table)):
+        n, frozen = current.get(mod, 0), table.get(mod, 0)
+        if n > frozen:
+            errors.append(f"{mod}: M007 {n} imports of an effect face ({', '.join(EFFECT_FACES)}) "
+                          f"> frozen {frozen}: the pure core returns data, the shell logs/counts/draws")
+        elif n < frozen:
+            errors.append(f"{mod}: M007 {n} imports of an effect face < frozen {frozen}: lower "
+                          f"[effect_face_importers] in tools/lint/ingress.toml")
+    return current
+
+
+def check(tree, graph=False):
     errors = []
     deps = defaultdict(set)
     decls = defaultdict(set)          # function name -> modules declaring it in a .sats
     impls = []                        # (file, name)
-    all_files = list(files())
-    for f in all_files:
-        text = strip_comments(open(f, encoding="utf-8", errors="replace").read())
-        mod = module_of(f)
+    src = tree.src_files()
+    texts = {r: strip_comments(tree.texts[r]) for r in src}
+    for r in src:
+        text = texts[r]
+        mod = module_of(r)
         for _, target in IMPORT_RE.findall(text):
-            p = resolve(f, target)
-            if p is None or not p.startswith(SRC):
+            p = resolve(tree, r, target)
+            if p is None or not p.startswith("src/"):
                 continue
             tmod = module_of(p)
             if tmod != mod:
                 deps[mod].add(tmod)
             if is_private(p) and not within(mod, tmod):
-                errors.append(f"{rel(f)}: M001 imports private {rel(p)} of module {tmod}")
-        if f.endswith(".sats"):
+                errors.append(f"{r}: M001 imports private {p} of module {tmod}")
+        if r.endswith(".sats"):
             for name in DECL_RE.findall(text):
                 decls[name].add(mod)
         for name in IMPL_RE.findall(text):
-            impls.append((f, name))
-    externs = []
-    for f in all_files:
-        text = strip_comments(open(f, encoding="utf-8", errors="replace").read())
-        for name in EXTERN_RE.findall(text):
-            externs.append((f, name))
+            impls.append((r, name))
+    externs = [(r, name) for r in src for name in EXTERN_RE.findall(texts[r])]
     implemented = defaultdict(set)
-    for f, name in impls:
-        implemented[name].add(module_of(f))
-    for f, name in externs:
+    for r, name in impls:
+        implemented[name].add(module_of(r))
+    for r, name in externs:
         owners = implemented.get(name)
-        mod = module_of(f)
+        mod = module_of(r)
         if owners and not any(within(mod, o) for o in owners):
-            errors.append(f"{rel(f)}: M003 extern {name} implemented by {', '.join(sorted(owners))}")
-    tests = os.path.join(ROOT, "tests")
-    for d, _, fs in os.walk(tests):
-        area = os.path.relpath(d, tests).split(os.sep)[0]
+            errors.append(f"{r}: M003 extern {name} implemented by {', '.join(sorted(owners))}")
+    for r in tree.test_files():
+        area = r.split("/")[1] if r.count("/") >= 2 else "."
         owner = TEST_OWNERS.get(area)
-        for x in fs:
-            if not x.endswith((".sats", ".dats", ".hats")):
+        for _, target in IMPORT_RE.findall(strip_comments(tree.texts[r])):
+            p = resolve(tree, r, target)
+            if p is None or not p.startswith("src/") or p.endswith(".dats") or not is_private(p):
                 continue
-            f = os.path.join(d, x)
-            text = strip_comments(open(f, encoding="utf-8", errors="replace").read())
-            for _, target in IMPORT_RE.findall(text):
-                p = resolve(f, target)
-                if p is None or not p.startswith(SRC) or p.endswith(".dats") or not is_private(p):
-                    continue
-                if owner is None or not within(module_of(p), owner):
-                    errors.append(f"{rel(f)}: M004 test imports private {rel(p)} of module {module_of(p)}")
-    for f, name in impls:
+            if owner is None or not within(module_of(p), owner):
+                errors.append(f"{r}: M004 test imports private {p} of module {module_of(p)}")
+    for r, name in impls:
         owners = decls.get(name)
-        mod = module_of(f)
+        mod = module_of(r)
         if owners and not any(within(mod, o) for o in owners):
-            errors.append(f"{rel(f)}: M002 implements {name} declared by {', '.join(sorted(owners))}")
+            errors.append(f"{r}: M002 implements {name} declared by {', '.join(sorted(owners))}")
     notes = []
-    current = ingress_rules(all_files, errors, notes)
-    if "--freeze-ingress" in sys.argv:
+    current = ingress_rules(tree, texts, errors, notes)
+    effects = effect_rules(tree, texts, errors)
+    errors.extend(notes)
+    return errors, deps, current, effects
+
+
+def main(argv):
+    root = ROOT
+    if "--root" in argv:
+        root = os.path.abspath(argv[argv.index("--root") + 1])
+    tree = index_tree(root) if "--staged" in argv else disk_tree(root)
+    errors, deps, current, effects = check(tree)
+    if "--freeze-ingress" in argv:
         print("[raw_face_importers]")
         for r, faces in sorted(current.items()):
             print(f'"{r}" = [' + ", ".join(f'"{x}"' for x in faces) + "]")
         return 0
-    for n in notes:
-        errors.append(n)
-    if graph:
+    if "--freeze-effects" in argv:
+        print("[effect_face_importers]")
+        for mod, n in sorted(effects.items()):
+            print(f'"{mod}" = {n}')
+        return 0
+    if "--graph" in argv:
         for m in sorted(deps):
             print(m, "->", " ".join(sorted(deps[m])))
     for e in errors:
         print(e)
-    print(f"modules={len({module_of(f) for f in all_files})} violations={len(errors)}", file=sys.stderr)
+    modules = {module_of(r) for r in tree.src_files()}
+    print(f"modules={len(modules)} violations={len(errors)}", file=sys.stderr)
     return 1 if errors else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

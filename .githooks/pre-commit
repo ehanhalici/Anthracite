@@ -1,6 +1,7 @@
 #!/bin/sh
 # ATS2 purity gate: rejects the commit when the staged tree escapes the
 # type/proof system (tools/lint/ats_purity.py, rules in docs/skill.md §2.3).
+# --staged also runs ATS035: the exception/ratchet tables may not grow against HEAD.
 # Install once per clone:  git config core.hooksPath .githooks
 top="$(git rev-parse --show-toplevel)"
 python3 "$top/tools/lint/ats_purity.py" --staged || exit 1
@@ -13,5 +14,39 @@ else
   python3 "$top/tools/lint/ats_paranoid.py" --staged || true
 fi
 # Module boundaries: a module is reached only through its public .sats
-# (tools/lint/ats_modules.py, rules in docs/skill.md).
-exec python3 "$top/tools/lint/ats_modules.py"
+# (tools/lint/ats_modules.py, rules in docs/skill.md). The index snapshot, not the work tree.
+python3 "$top/tools/lint/ats_modules.py" --staged || exit 1
+
+# Formatting: staged ATS sources must already be atsfmt width=100 (docs/skill.md
+# "Biçimlendirme"). The formatter is machine-specific: ANTHRACITE_ATSFMT names the
+# binary (or a wrapper script), else `atsfmt` on PATH. atsfmt asks patsopt to parse
+# first, so patsopt must be on PATH (or in $PATSHOME/bin). Without either the check is
+# skipped with a warning; it never blocks a commit for a missing tool.
+staged="$(git diff --cached --name-only --diff-filter=ACMR -- '*.sats' '*.dats' '*.hats')"
+[ -n "$staged" ] || exit 0
+fmt="${ANTHRACITE_ATSFMT:-$(command -v atsfmt 2>/dev/null)}"
+if [ -z "$fmt" ] || [ ! -x "$fmt" ]; then
+  echo "pre-commit: WARNING atsfmt not found (set ANTHRACITE_ATSFMT or put atsfmt on PATH): format check SKIPPED" >&2
+  exit 0
+fi
+if ! command -v patsopt >/dev/null 2>&1 && [ ! -x "${PATSHOME:-/nonexistent}/bin/patsopt" ]; then
+  echo "pre-commit: WARNING atsfmt needs patsopt on PATH or in \$PATSHOME/bin: format check SKIPPED" >&2
+  exit 0
+fi
+tmp="$(mktemp -d)" || exit 1
+trap 'rm -rf "$tmp"' EXIT
+# The index copy of each staged file (not the work tree), at its repository path.
+old_ifs="$IFS"
+IFS='
+'
+# shellcheck disable=SC2086
+git checkout-index --prefix="$tmp/" -- $staged || exit 1
+# shellcheck disable=SC2086
+if ! (cd "$tmp" && "$fmt" --check --config width=100 $staged); then
+  IFS="$old_ifs"
+  echo "pre-commit: staged ATS sources are not atsfmt width=100 (above, the temporary directory stands" >&2
+  echo "for the repository root); run atsfmt --config width=100 on them and stage the result." >&2
+  exit 1
+fi
+IFS="$old_ifs"
+exit 0

@@ -41,7 +41,6 @@ files = [
   "src/core_render/gl.sats",
   "src/core_runtime/performance.sats",
   "src/core_runtime/workers.sats",
-  "src/core_runtime/kernel/kernel.sats",
   "src/core_runtime/kernel/arena.sats",
   "src/core_runtime/kernel/thread_stats.sats",
   "src/data_font/resources/font_registry.sats",
@@ -248,3 +247,451 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 [bare_int_returns]
 
+
+# Per-module ratchets (ats_purity.py DIR_RATCHETS): today's count of each src/ module (ats_modules
+# module_of). Above it fails, below it fails until the row is lowered; a new table is born only
+# with its rule, at the real count (ATS035). Print one: ats_purity.py --freeze TABLE.
+
+# ATS024: effect call in the pure core (println!/print!/prerr/fprint, log_*, performance_*, gl*, ingress_reject*).
+[pure_effect_calls]
+"src/config" = 6
+"src/data_ast/document" = 50
+"src/data_ast/folding" = 1
+"src/data_ast/layout" = 22
+"src/data_ast/parser/block" = 8
+"src/data_ast/selftest" = 3
+"src/data_ast/syntax" = 2
+"src/data_font/atlas" = 2
+"src/data_font/glyph/context" = 7
+"src/data_font/glyph/core" = 2
+"src/data_font/glyph/pass" = 6
+"src/data_font/glyph/position" = 2
+"src/data_font/glyph/run" = 2
+"src/data_font/glyph/substitution" = 3
+"src/data_font/native/shape" = 1
+"src/data_font/native/text" = 2
+"src/data_font/opentype/context" = 9
+"src/data_font/opentype/definition" = 7
+"src/data_font/opentype/features" = 1
+"src/data_font/opentype/layout" = 18
+"src/data_font/opentype/ligation_lookup" = 5
+"src/data_font/opentype/position" = 22
+"src/data_font/opentype/position_lookup" = 4
+"src/data_font/opentype/sequence_lookup" = 3
+"src/data_font/opentype/shape" = 2
+"src/data_font/opentype/single_lookup" = 2
+"src/data_font/opentype/substitution" = 16
+"src/data_font/opentype/substitution_graph" = 1
+"src/data_font/opentype/tables" = 7
+"src/data_font/raster" = 4
+"src/data_font/resources" = 18
+"src/data_font/sfnt" = 9
+"src/data_font/text" = 15
+"src/data_font/text/span" = 17
+"src/data_image" = 15
+"src/data_text/bidi" = 2
+"src/data_text/source" = 5
+"src/data_text/unicode" = 3
+"src/effect" = 2
+"src/foundation" = 6
+"src/search" = 4
+"src/search/literal" = 8
+"src/search/parallel" = 3
+"src/search/results" = 3
+"src/ui_workspace/common" = 5
+"src/ui_workspace/render" = 19
+"src/ui_workspace/search" = 4
+"src/ui_workspace/tabs" = 10
+"src/ui_workspace/tree" = 4
+"src/ui_workspace/visual" = 41
+"src/ui_workspace/widgets" = 7
+
+# ATS025: airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time).
+[airlock_int_calls]
+"src" = 11
+"src/config" = 14
+"src/core_render" = 2
+"src/core_runtime" = 2
+"src/core_runtime/kernel" = 37
+"src/data_ast/document" = 57
+"src/data_ast/folding" = 11
+"src/data_ast/layout" = 38
+"src/data_ast/parser/block" = 4
+"src/data_ast/selftest" = 2
+"src/data_ast/syntax" = 5
+"src/data_font/atlas" = 1
+"src/data_font/glyph/context" = 7
+"src/data_font/glyph/core" = 3
+"src/data_font/glyph/pass" = 8
+"src/data_font/glyph/position" = 17
+"src/data_font/glyph/run" = 6
+"src/data_font/glyph/substitution" = 15
+"src/data_font/native/text" = 16
+"src/data_font/opentype/context" = 11
+"src/data_font/opentype/coverage" = 1
+"src/data_font/opentype/definition" = 6
+"src/data_font/opentype/features" = 1
+"src/data_font/opentype/layout" = 28
+"src/data_font/opentype/ligation_lookup" = 1
+"src/data_font/opentype/position" = 10
+"src/data_font/opentype/position_lookup" = 1
+"src/data_font/opentype/shape" = 3
+"src/data_font/opentype/substitution" = 11
+"src/data_font/opentype/tables" = 27
+"src/data_font/raster" = 2
+"src/data_font/resources" = 34
+"src/data_font/sfnt" = 8
+"src/data_font/text" = 24
+"src/data_font/text/run" = 2
+"src/data_font/text/span" = 25
+"src/data_image" = 60
+"src/data_text/arabic/marks" = 1
+"src/data_text/bidi" = 9
+"src/data_text/line_break" = 3
+"src/data_text/normalization" = 47
+"src/data_text/script" = 11
+"src/data_text/source" = 12
+"src/data_text/unicode" = 12
+"src/data_text/utf8" = 8
+"src/foundation" = 5
+"src/ingress" = 19
+"src/os" = 6
+"src/search" = 31
+"src/search/literal" = 9
+"src/search/parallel" = 10
+"src/search/results" = 12
+"src/ui_workspace/application" = 76
+"src/ui_workspace/commands" = 10
+"src/ui_workspace/common" = 16
+"src/ui_workspace/merge" = 25
+"src/ui_workspace/render" = 70
+"src/ui_workspace/search" = 6
+"src/ui_workspace/tabs" = 1
+"src/ui_workspace/tree" = 12
+"src/ui_workspace/visual" = 34
+"src/ui_workspace/widgets" = 29
+
+# ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
+[checked_narrowing]
+"src" = 5
+"src/config" = 4
+"src/core_platform" = 3
+"src/data_font/glyph/core" = 1
+"src/data_font/opentype/context" = 2
+"src/data_font/opentype/ligation_lookup" = 4
+"src/data_font/opentype/position" = 10
+"src/data_font/opentype/position_lookup" = 4
+"src/data_font/opentype/sequence_lookup" = 1
+"src/data_font/opentype/single_lookup" = 1
+"src/data_font/opentype/substitution" = 3
+"src/data_font/opentype/substitution_graph" = 1
+"src/data_font/opentype/tables" = 2
+"src/data_font/resources" = 1
+"src/data_font/sfnt" = 1
+"src/data_font/text/span" = 1
+"src/data_image" = 2
+"src/data_text/bidi" = 10
+"src/data_text/grapheme" = 1
+"src/data_text/normalization" = 16
+"src/data_text/script" = 2
+"src/data_text/unicode" = 5
+"src/data_text/utf8" = 4
+"src/foundation" = 1
+"src/os" = 10
+"src/search/literal" = 1
+"src/ui_workspace/tabs" = 1
+
+# ATS027: ~1 sentinel from a function typed plain int, or in a plain int var,.
+[untyped_local_sentinels]
+"src/config" = 1
+"src/core_render" = 1
+"src/core_runtime" = 1
+"src/core_runtime/kernel" = 4
+"src/data_ast/document" = 7
+"src/data_ast/folding" = 1
+"src/data_ast/layout" = 1
+"src/data_ast/parser/block" = 23
+"src/data_font/glyph/pass" = 1
+"src/data_font/opentype/layout" = 3
+"src/data_font/opentype/tables" = 3
+"src/data_font/resources" = 2
+"src/data_font/sfnt" = 1
+"src/data_font/text" = 1
+"src/data_image" = 6
+"src/data_text/bidi" = 1
+"src/data_text/normalization" = 4
+"src/ingress" = 2
+"src/search" = 6
+"src/ui_workspace/application" = 26
+"src/ui_workspace/common" = 2
+"src/ui_workspace/merge" = 1
+"src/ui_workspace/render" = 11
+"src/ui_workspace/tree" = 3
+"src/ui_workspace/visual" = 3
+
+# ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
+[found_records]
+"src/data_ast/document" = 63
+"src/data_ast/layout" = 12
+"src/data_ast/parser/block" = 11
+"src/data_ast/parser/inline" = 4
+"src/data_ast/syntax" = 8
+"src/data_font/atlas" = 7
+"src/data_font/glyph/context" = 5
+"src/data_font/glyph/core" = 6
+"src/data_font/glyph/pass" = 12
+"src/data_font/glyph/position" = 34
+"src/data_font/glyph/run" = 25
+"src/data_font/glyph/substitution" = 13
+"src/data_font/native/shape" = 1
+"src/data_font/opentype/layout" = 4
+"src/data_font/opentype/position" = 11
+"src/data_font/opentype/shape" = 2
+"src/data_font/opentype/tables" = 10
+"src/data_font/raster" = 3
+"src/data_font/sfnt" = 9
+"src/data_font/text" = 6
+"src/data_font/text/span" = 3
+"src/data_image" = 11
+"src/data_text/arabic/joining" = 2
+"src/data_text/bidi" = 9
+"src/data_text/normalization" = 4
+"src/data_text/utf8" = 6
+"src/ingress" = 2
+"src/search" = 2
+"src/ui_workspace/application" = 7
+"src/ui_workspace/render" = 41
+"src/ui_workspace/tabs" = 5
+"src/ui_workspace/visual" = 32
+
+# ATS029: bool flag parameter that selects behaviour (if flag / case+ flag of).
+[flag_params]
+"src" = 4
+"src/config" = 4
+"src/core_runtime" = 4
+"src/core_runtime/kernel" = 4
+"src/data_ast/editing" = 1
+"src/data_ast/parser/block" = 3
+"src/data_ast/parser/inline" = 6
+"src/data_ast/syntax" = 2
+"src/data_font/glyph/core" = 2
+"src/data_font/glyph/position" = 1
+"src/data_font/glyph/run" = 1
+"src/data_font/raster" = 5
+"src/data_font/sfnt" = 4
+"src/data_font/text" = 2
+"src/data_font/text/span" = 3
+"src/data_image" = 2
+"src/data_text/arabic/marks" = 2
+"src/data_text/grapheme" = 1
+"src/data_text/line_break" = 1
+"src/data_text/unicode" = 1
+"src/ingress" = 1
+"src/search/parallel" = 1
+"src/search/results" = 1
+"src/ui_workspace/application" = 31
+"src/ui_workspace/commands" = 6
+"src/ui_workspace/render" = 14
+"src/ui_workspace/tabs" = 3
+"src/ui_workspace/visual" = 6
+"src/ui_workspace/widgets" = 3
+"src/ui_workspace/workers" = 1
+
+# ATS030: fuel parameter or fuel metric instead of a real measure.
+[fuel_functions]
+"src/core_runtime/kernel" = 1
+"src/data_ast/layout" = 5
+"src/data_font/opentype/context" = 2
+"src/data_font/opentype/layout" = 1
+"src/data_font/opentype/substitution" = 2
+"src/data_text/normalization" = 2
+"src/ingress" = 2
+"src/search/literal" = 2
+"src/ui_workspace/application" = 6
+"src/ui_workspace/render" = 7
+"src/ui_workspace/visual" = 9
+
+# ATS031: run-time capacity branch (bufn_capacity/buf_cap in an if) or buf_set_len_checked.
+[capacity_branches]
+"src/data_ast/document" = 3
+"src/data_ast/editing" = 1
+"src/data_ast/layout" = 4
+"src/data_font/glyph/pass" = 11
+"src/data_font/glyph/run" = 2
+"src/data_font/glyph/substitution" = 2
+"src/data_font/opentype/context" = 4
+"src/data_font/opentype/layout" = 1
+"src/data_font/opentype/ligation_lookup" = 1
+"src/data_font/opentype/position" = 2
+"src/data_font/opentype/sequence_lookup" = 2
+"src/data_font/opentype/single_lookup" = 1
+"src/data_font/opentype/substitution" = 9
+"src/data_font/resources" = 2
+"src/data_font/sfnt" = 1
+"src/data_font/text" = 9
+"src/data_font/text/span" = 3
+"src/data_image" = 40
+"src/data_text/bidi" = 1
+"src/data_text/grapheme" = 1
+"src/data_text/normalization" = 10
+"src/data_text/script" = 5
+"src/data_text/unicode" = 9
+"src/ingress" = 3
+"src/os" = 4
+"src/search" = 14
+"src/search/literal" = 3
+"src/search/parallel" = 2
+"src/search/results" = 2
+"src/ui_workspace/application" = 3
+"src/ui_workspace/common" = 1
+"src/ui_workspace/render" = 6
+"src/ui_workspace/tabs" = 2
+
+# ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).
+[plain_arith_calls]
+"src/config" = 23
+"src/core_render" = 2
+"src/core_runtime" = 3
+"src/data_ast/document" = 173
+"src/data_ast/editing" = 9
+"src/data_ast/folding" = 15
+"src/data_ast/layout" = 89
+"src/data_ast/parser/block" = 35
+"src/data_ast/parser/inline" = 56
+"src/data_ast/selftest" = 7
+"src/data_ast/syntax" = 7
+"src/data_font/atlas" = 12
+"src/data_font/glyph/context" = 14
+"src/data_font/glyph/core" = 9
+"src/data_font/glyph/pass" = 26
+"src/data_font/glyph/position" = 39
+"src/data_font/glyph/run" = 9
+"src/data_font/glyph/substitution" = 27
+"src/data_font/native/ownership" = 1
+"src/data_font/native/text" = 9
+"src/data_font/opentype/context" = 76
+"src/data_font/opentype/coverage" = 2
+"src/data_font/opentype/definition" = 1
+"src/data_font/opentype/features" = 10
+"src/data_font/opentype/layout" = 42
+"src/data_font/opentype/ligation_lookup" = 7
+"src/data_font/opentype/position" = 97
+"src/data_font/opentype/sequence_lookup" = 1
+"src/data_font/opentype/shape" = 9
+"src/data_font/opentype/substitution" = 31
+"src/data_font/opentype/tables" = 45
+"src/data_font/raster" = 46
+"src/data_font/resources" = 69
+"src/data_font/sfnt" = 44
+"src/data_font/text" = 32
+"src/data_font/text/run" = 3
+"src/data_font/text/span" = 13
+"src/data_image" = 518
+"src/data_text/arabic/marks" = 3
+"src/data_text/bidi" = 30
+"src/data_text/grapheme" = 2
+"src/data_text/line_break" = 9
+"src/data_text/normalization" = 73
+"src/data_text/script" = 31
+"src/data_text/source" = 8
+"src/data_text/unicode" = 32
+"src/data_text/utf8" = 9
+"src/data_text/word_break" = 2
+"src/effect" = 2
+"src/ingress" = 61
+"src/os" = 19
+"src/search" = 96
+"src/search/literal" = 20
+"src/search/parallel" = 31
+"src/search/results" = 39
+"src/ui_workspace/application" = 1086
+"src/ui_workspace/commands" = 55
+"src/ui_workspace/common" = 26
+"src/ui_workspace/merge" = 155
+"src/ui_workspace/render" = 673
+"src/ui_workspace/search" = 26
+"src/ui_workspace/tabs" = 88
+"src/ui_workspace/tree" = 24
+"src/ui_workspace/visual" = 233
+"src/ui_workspace/widgets" = 340
+
+# ATS033: use of a plain-int kind name of foundation/int_kinds.sats.
+[int_kind_uses]
+"src" = 2
+"src/core_platform" = 4
+"src/data_ast/document" = 16
+"src/data_font/opentype/tables" = 5
+"src/data_text/source" = 5
+"src/ui_workspace/render" = 5
+
+# ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).
+[range_copies]
+"src" = 1
+"src/config" = 1
+"src/data_ast/document" = 13
+"src/data_font/resources" = 2
+"src/data_font/sfnt" = 4
+"src/data_font/text" = 3
+"src/data_image" = 1
+"src/effect" = 1
+"src/ingress" = 11
+"src/os" = 2
+"src/search" = 2
+"src/search/parallel" = 7
+"src/search/results" = 2
+"src/ui_workspace/application" = 2
+"src/ui_workspace/common" = 1
+"src/ui_workspace/merge" = 1
+"src/ui_workspace/render" = 2
+"src/ui_workspace/visual" = 12
+
+# ATS036: unjustified `val _ =`, run-time abort/narrowing (ats_paranoid PX13) and error constructors
+# answered with a constant.
+[ignored_signals]
+"src" = 8
+"src/config" = 4
+"src/core_platform" = 15
+"src/core_runtime" = 4
+"src/core_runtime/kernel" = 26
+"src/data_ast/document" = 20
+"src/data_ast/parser/block" = 8
+"src/data_ast/parser/inline" = 14
+"src/data_font/glyph/core" = 3
+"src/data_font/glyph/position" = 12
+"src/data_font/native/text" = 1
+"src/data_font/opentype/context" = 2
+"src/data_font/opentype/definition" = 1
+"src/data_font/opentype/features" = 6
+"src/data_font/opentype/layout" = 5
+"src/data_font/opentype/ligation_lookup" = 4
+"src/data_font/opentype/position" = 10
+"src/data_font/opentype/position_lookup" = 4
+"src/data_font/opentype/sequence_lookup" = 1
+"src/data_font/opentype/shape" = 1
+"src/data_font/opentype/single_lookup" = 1
+"src/data_font/opentype/substitution" = 3
+"src/data_font/opentype/substitution_graph" = 1
+"src/data_font/opentype/tables" = 3
+"src/data_font/raster" = 2
+"src/data_font/resources" = 8
+"src/data_font/text" = 4
+"src/data_font/text/span" = 8
+"src/data_image" = 4
+"src/data_text/bidi" = 2
+"src/data_text/grapheme" = 1
+"src/data_text/normalization" = 9
+"src/data_text/script" = 2
+"src/data_text/source" = 1
+"src/data_text/unicode" = 4
+"src/data_text/utf8" = 1
+"src/effect" = 6
+"src/ingress" = 2
+"src/os" = 4
+"src/search" = 5
+"src/search/literal" = 1
+"src/search/parallel" = 1
+"src/ui_workspace/application" = 33
+"src/ui_workspace/merge" = 2
+"src/ui_workspace/render" = 1
+"src/ui_workspace/tabs" = 1
+"src/ui_workspace/visual" = 3

@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Rule-by-rule contracts for tools/lint/ats_purity.py (positive and negative)."""
 
+import contextlib
+import io
+import os
 import pathlib
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -193,6 +198,101 @@ class Rules(unittest.TestCase):
         self.assertEqual(one("fun fd(): int = \"mac#anth_fd\"\n", "ATS022", path="src/x/x.sats"), [])
         self.assertEqual(one("fun width(b: !Buf): int\n", "ATS022", path="src/x/private/x.sats"), [])
 
+    def test_ignored_signals(self):
+        # ATS036: per-module ratchet; a module with no frozen row stops at the first one.
+        self.assertEqual(mods("val _ = parse(b)\n", "ATS036"), ["src/zz"])
+        self.assertEqual(mods("(* width only: drawn below *)\nval _ = parse(b)\n", "ATS036"), [])
+        self.assertEqual(mods("val n = nat_ix(x)\n", "ATS036"), ["src/zz"])
+        self.assertEqual(mods("fun nat_ix(x: int): int\n", "ATS036"), [])
+        arm = "val n = case+ r of | ~ParseRejected(e) => 0 | ~ParseOk(v) => v\n"
+        self.assertEqual(mods(arm, "ATS036"), ["src/zz"])
+        self.assertEqual(mods(arm.replace("ParseRejected", "ParseMissing"), "ATS036"), [])
+        self.assertEqual(mods("val _ = parse(b)\n", "ATS036", path="tests/zz/a.dats"), [])
+        self.assertEqual(mods("val n = nat_ix(x)\n", "ATS036", path="src/airlock.sats"), [])
+
+    def test_pure_effect_calls(self):
+        # ATS024: only in the pure core; the shell and the capability owners may log/count/draw.
+        for call in ('val () = println!("x")\n', 'val () = log_warn_at("x", 1)\n', "val () = performance_note(1)\n",
+                     "val () = glFlush()\n", 'val () = prerrln!("x")\n', "val r = ingress_reject(i)\n"):
+            self.assertEqual(mods(call, "ATS024"), ["src/zz"], call)
+        self.assertEqual(mods('val () = println!("x")\n', "ATS024", path="src/core_runtime/kernel/k.dats"), [])
+        self.assertEqual(mods("val () = glFlush()\n", "ATS024", path="src/core_render/r.dats"), [])
+        self.assertEqual(mods('(* println!("x") *)\nval s = "log_warn(x)"\n', "ATS024"), [])
+        self.assertEqual(mods("fun log_warn(s: string): void\nval n = print_count(1)\n", "ATS024"), [])
+
+    def test_airlock_int_calls(self):
+        self.assertEqual(mods("val n = airlock_int(x)\n", "ATS025"), ["src/zz"])
+        self.assertEqual(mods("val n = airlock_int0(x)\nval p = airlock_pos(y)\n", "ATS025"), ["src/zz"])
+        self.assertEqual(mods("val n = airlock_string(x)\n", "ATS025"), [])
+        self.assertEqual(mods("fun airlock_int(x: int): int\n", "ATS025"), [])
+        self.assertEqual(mods("val n = airlock_int(x)\n", "ATS025", path="src/airlock.sats"), [])
+
+    def test_checked_narrowing(self):
+        self.assertEqual(mods("val n = checked_nat(x)\n", "ATS026"), ["src/zz"])
+        self.assertEqual(mods("val n = nat_ix(x)\n", "ATS026"), ["src/zz"])
+        self.assertEqual(mods("val n = checked_add(x, y)\nfun checked_upto(x: int): int\n", "ATS026"), [])
+
+    def test_untyped_local_sentinels(self):
+        self.assertEqual(mods("fun find(b: !Buf): int = if ok(b) then 3 else ~1\n", "ATS027"), ["src/zz"])
+        self.assertEqual(mods("fun find(b: !Buf): int =\n  case+ r of | A() => ~1 | B() => 2\n", "ATS027"), ["src/zz"])
+        self.assertEqual(mods("var at: int = ~1\n", "ATS027"), ["src/zz"])
+        typed = "fun find(b: !Buf): [r:int | r >= ~1] int(r) = if ok(b) then 3 else ~1\n"
+        self.assertEqual(mods(typed, "ATS027"), [])
+        self.assertEqual(mods("fun step(x: int): int = x + ~1\n", "ATS027"), [])
+        self.assertEqual(mods("fun last(b: !Buf): bool = n = ~1\n", "ATS027"), [])
+        self.assertEqual(mods("var at: int(0) = 0\n", "ATS027"), [])
+
+    def test_found_records(self):
+        self.assertEqual(mods("typedef Hit = @{found = bool, at = int}\n", "ATS028"), ["src/zz"])
+        self.assertEqual(mods("val h = @{found = false, at = 0}\n", "ATS028"), ["src/zz"])
+        self.assertEqual(mods("val h = @(false, 0)\n", "ATS028"), ["src/zz"])
+        self.assertEqual(mods("typedef Hit(b:bool) = @{found = bool(b), at = int}\n", "ATS028"), [])
+        self.assertEqual(mods("val h = @{found = true, at = 3}\nval p = @(true, 0)\n", "ATS028"), [])
+
+    def test_flag_params(self):
+        self.assertEqual(mods("fun draw(b: !Buf, bold: bool): int = if bold then 1 else 2\n", "ATS029"), ["src/zz"])
+        self.assertEqual(mods("fun draw(bold: bool): int = if ~bold then 1 else 2\n", "ATS029"), ["src/zz"])
+        self.assertEqual(mods("fun draw(bold: bool): int = case+ bold of | true => 1 | false => 2\n", "ATS029"),
+                         ["src/zz"])
+        self.assertEqual(mods("fun draw(bold: bool): int = if bold andalso x > 0 then 1 else 2\n", "ATS029"), [])
+        self.assertEqual(mods("fun draw{b:bool}(bold: bool(b)): int = if bold then 1 else 2\n", "ATS029"), [])
+        self.assertEqual(mods("fun keep(bold: bool): bool = bold\n", "ATS029"), [])
+
+    def test_fuel_functions(self):
+        self.assertEqual(mods("fun walk(i: int, fuel: int): int = if fuel <= 0 then i else walk(i + 1, fuel - 1)\n",
+                              "ATS030"), ["src/zz"])
+        self.assertEqual(mods("fun walk{f:nat} .<f>. (i: int, f: int(f)): int = i\n", "ATS030"), [])
+        self.assertEqual(mods("fun walk{fuel:nat} .<fuel>. (i: int): int = i\n", "ATS030"), ["src/zz"])
+        self.assertEqual(mods("val refuel_count = 3\n", "ATS030"), [])
+
+    def test_capacity_branches(self):
+        self.assertEqual(mods("val r = if i < bufn_capacity(b) then 1 else 0\n", "ATS031"), ["src/zz"])
+        self.assertEqual(mods("val ok = buf_set_len_checked(b, n)\n", "ATS031"), ["src/zz"])
+        self.assertEqual(mods("val c = bufn_capacity(b)\n", "ATS031"), [])
+
+    def test_plain_arith_calls(self):
+        self.assertEqual(mods("val n = iadd(a, b)\n", "ATS032"), ["src/zz"])
+        self.assertEqual(mods("val n = a + b\nfun iadd(a: int, b: int): int = a + b\n", "ATS032"), [])
+
+    def test_int_kind_uses(self):
+        kinds = {"src/foundation/int_kinds.sats": "typedef ScreenX = int\ntypedef StoredWord = int\n"}
+        found = gate.check({**kinds, "src/zz/a.sats": "fun left(): ScreenX\n"}, CFG, {"ATS033"})
+        self.assertEqual(sorted({v.path for v in found}), ["src/zz"])
+        found = gate.check({**kinds, "src/zz/a.sats": "fun left(): [x:int] int(x)\n"}, CFG, {"ATS033"})
+        self.assertEqual(sorted({v.path for v in found}), [])
+
+    def test_range_copies(self):
+        self.assertEqual(mods("val () = buf_copy_range(d, 0, s, 0, n)\n", "ATS034"), ["src/zz"])
+        self.assertEqual(mods("fun buf_copy_range(d: !Buf, n: int): void\nval () = bufn_copy(d, s)\n", "ATS034"), [])
+
+    def test_dir_ratchet_lowering_is_required(self):
+        # A frozen module whose count fell must lower its row (the table equals the tree).
+        frozen = dict(CFG.dir_ratchets["ignored_signals"])
+        mod, n = next(iter(frozen.items()))
+        found = gate.check({f"{mod}/zz_probe.dats": "val x = 1\n"}, CFG, {"ATS036"})
+        self.assertTrue(any(v.path == mod and "lower" in v.message for v in found))
+        self.assertEqual(n, frozen[mod])
+
     def test_dynamic_offsets(self):
         self.assertIn("ATS015", one("val v = buf_get(b, i)\n", "ATS015"))
         self.assertEqual(one("val v = bufn_get(b, i)\n", "ATS015"), [])
@@ -203,6 +303,107 @@ class Rules(unittest.TestCase):
         self.assertIn("ATS011", [r for _, r in rules(loop, "ATS011")])
         grown = {"src/os/fs.cats": "while(1){}\n" * (CFG.legacy_c_loops["src/os/fs.cats"] + 1)}
         self.assertIn("ATS011", [r for _, r in rules(grown, "ATS011")])
+
+
+@contextlib.contextmanager
+def temp_index(blobs: dict):
+    """A throw-away copy of the index with blobs staged (the real index is untouched)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        index = os.path.join(tmp, "index")
+        real = subprocess.check_output(["git", "rev-parse", "--git-path", "index"], cwd=gate.ROOT, text=True).strip()
+        with open(os.path.join(gate.ROOT, real), "rb") as f, open(index, "wb") as g:
+            g.write(f.read())
+        old = os.environ.get("GIT_INDEX_FILE")
+        os.environ["GIT_INDEX_FILE"] = index
+        try:
+            for path, text in blobs.items():
+                sha = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=gate.ROOT, input=text.encode(),
+                                     capture_output=True, check=True).stdout.decode().strip()
+                subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{sha},{path}"],
+                               cwd=gate.ROOT, check=True)
+            yield
+        finally:
+            if old is None:
+                os.environ.pop("GIT_INDEX_FILE", None)
+            else:
+                os.environ["GIT_INDEX_FILE"] = old
+
+
+def staged_ats035(blobs: dict) -> str:
+    with temp_index(blobs):
+        report = gate.Report({"ATS035"})
+        gate.rule_table_growth(report)
+    return "\n".join(v.render() for v in report.items)
+
+
+class TableGrowth(unittest.TestCase):
+    """ATS035: exception and ratchet tables only shrink against HEAD."""
+
+    def test_growth_shapes(self):
+        g = gate.table_growth
+        self.assertEqual(g({"a": 3}, {"a": 2}, ""), [])
+        self.assertEqual(g({"a": 3}, {}, ""), [])
+        self.assertTrue(g({"a": 3}, {"a": 4}, ""))
+        self.assertTrue(g({"a": 3}, {"a": 3, "b": 1}, ""))
+        self.assertEqual(g({"files": ["x", "y"]}, {"files": ["y"]}, ""), [])
+        self.assertTrue(g({"files": ["x"]}, {"files": ["x", "z"]}, ""))
+        self.assertTrue(g({"o": "src/a.dats"}, {"o": "src/b.dats"}, ""))
+        listed = [{"file": "f", "names": ["a", "b"], "reason": "r", "bound": "4"}]
+        self.assertEqual(g(listed, [{"file": "f", "names": ["a"], "reason": "reworded", "bound": "3"}], ""), [])
+        self.assertTrue(g(listed, [{"file": "f", "names": ["a", "c"], "reason": "r"}], ""))
+        self.assertTrue(g(listed, listed + [{"file": "g", "names": ["x"], "reason": "r"}], ""))
+
+    def test_staged_table_growth_blocks_and_shrink_passes(self):
+        path = "tools/lint/ats_purity.toml"
+        head = subprocess.check_output(["git", "show", f"HEAD:{path}"], cwd=gate.ROOT, text=True)
+        grown = head.replace('"src/os/fs.cats" = 9', '"src/os/fs.cats" = 10')
+        self.assertIn("ATS035", staged_ats035({path: grown}))
+        listed = head + '\n[[nonterminating]]\nfile = "src/x.dats"\nname = "spin"\nreason = "r"\n'
+        self.assertIn("ATS035", staged_ats035({path: listed}))
+        self.assertIn("not a ratchet table", staged_ats035({path: head + '\n[made_up]\n"src" = 1\n'}))
+        shrunk = head.replace('"src/os/fs.cats" = 9', '"src/os/fs.cats" = 8').replace("Spin-waits", "Spins")
+        self.assertEqual(staged_ats035({path: shrunk}), "")
+        self.assertIn("does not parse", staged_ats035({path: head + "[assume]\n"}))
+        ingress = "tools/lint/ingress.toml"
+        itext = subprocess.check_output(["git", "show", f"HEAD:{ingress}"], cwd=gate.ROOT, text=True)
+        row = itext + '"src/data/d.dats" = ["src/os/fs.sats"]\n'
+        self.assertIn("ATS035", staged_ats035({ingress: row}))
+
+
+def mods(text: str, rule: str, path: str = "src/zz/a.dats") -> list:
+    """Modules a per-module ratchet reports for one file alone (no frozen row for src/zz)."""
+    return sorted({v.path for v in gate.check({path: text}, CFG, {rule})})
+
+
+class TableBootstrap(unittest.TestCase):
+    """ATS035: a new ratchet table is accepted only with its rule code and at the real count."""
+
+    TABLE = "zz_probe_table"
+
+    def staged(self, rows: str, tool_mentions: bool) -> str:
+        toml = "tools/lint/ats_purity.toml"
+        tool = "tools/lint/ats_purity.py"
+        head = subprocess.check_output(["git", "show", f"HEAD:{toml}"], cwd=gate.ROOT, text=True)
+        code = subprocess.check_output(["git", "show", f"HEAD:{tool}"], cwd=gate.ROOT, text=True)
+        blobs = {toml: head + f"\n[{self.TABLE}]\n{rows}"}
+        if tool_mentions:
+            blobs[tool] = code + f"# {self.TABLE}\n"
+        real = gate.new_table_counts
+        gate.new_table_counts = lambda t: (tool, {"src/zz": 2}) if t == self.TABLE else real(t)
+        try:
+            return staged_ats035(blobs)
+        finally:
+            gate.new_table_counts = real
+
+    def test_new_table_at_the_real_count_with_its_rule_is_accepted(self):
+        self.assertEqual(self.staged('"src/zz" = 2\n', True), "")
+
+    def test_new_table_above_the_real_count_is_refused(self):
+        self.assertIn("must equal the real staged count", self.staged('"src/zz" = 3\n', True))
+        self.assertIn("must equal the real staged count", self.staged('"src/zz" = 2\n"src/yy" = 1\n', True))
+
+    def test_new_table_without_its_rule_code_is_refused(self):
+        self.assertIn("does not define", self.staged('"src/zz" = 2\n', False))
 
 
 def gate_check(files: dict) -> list:

@@ -5,7 +5,8 @@ The rules mirror docs/skill.md and .agents/skills/ats2-rigorous-formal-architect
 Exceptions live only in tools/lint/ats_purity.toml, each with a reason.
 
   ats_purity.py --all          check the working tree (every tracked file)
-  ats_purity.py --staged       check the index snapshot (pre-commit hook)
+  ats_purity.py --staged       check the index snapshot (pre-commit hook); also ATS035:
+                               the exception/ratchet tables may not grow against HEAD
   ats_purity.py --rule ATS006  run a single rule
   ats_purity.py --list-rules   print the rule table
 
@@ -22,6 +23,9 @@ import re
 import subprocess
 import sys
 import tomllib
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import ats_modules as modules  # noqa: E402  (module_of, the shell / effect region)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "tools" / "lint" / "ats_purity.toml"
@@ -52,6 +56,19 @@ RULES = {
     "ATS021": "imax(0, ...) clamp without a (* clamp: why *) justification above the frozen per-file count (prove, reject or justify)",
     "ATS022": "public .sats function returning bare int above the frozen per-file count (range type, int(n), or a named kind from foundation/int_kinds.sats)",
     "ATS023": "ingress_open (the Ingress capability) opened anywhere but once in src/main.dats; ingress_worker_open anywhere but once in the worker thread entry",
+    "ATS024": "effect call in the pure core (println!/print!/prerr/fprint, log_*, performance_*, gl*, ingress_reject*) above the frozen per-module count",
+    "ATS025": "airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time) above the frozen per-module count",
+    "ATS026": "checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing) above the frozen per-module count",
+    "ATS027": "~1 sentinel from a function typed plain int, or in a plain int var, above the frozen per-module count",
+    "ATS028": "found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value) above the frozen per-module count",
+    "ATS029": "bool flag parameter that selects behaviour (if flag / case+ flag of) above the frozen per-module count",
+    "ATS030": "fuel parameter or fuel metric instead of a real measure above the frozen per-module count",
+    "ATS031": "run-time capacity branch (bufn_capacity/buf_cap in an if) or buf_set_len_checked above the frozen per-module count",
+    "ATS032": "iadd/isub/imul/idiv/imod (index-dropping plain arithmetic) above the frozen per-module count",
+    "ATS033": "use of a plain-int kind name of foundation/int_kinds.sats above the frozen per-module count",
+    "ATS034": "buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C) above the frozen per-module count",
+    "ATS036": "unjustified val _ = discard, run-time abort/narrowing call or error constructor mapped to a constant above the frozen per-module count",
+    "ATS035": "exception/ratchet table grew against HEAD (--staged only; a new table comes only with its rule code, frozen at the real count)",
 }
 
 
@@ -185,10 +202,15 @@ class Config:
     dynamic_offsets: dict
     runtime_checks: dict
     ratchets: dict
+    dir_ratchets: dict = dataclasses.field(default_factory=dict)
 
     @staticmethod
     def load(path: pathlib.Path) -> "Config":
-        data = tomllib.loads(path.read_text())
+        return Config.loads(path.read_text())
+
+    @staticmethod
+    def loads(text: str) -> "Config":
+        data = tomllib.loads(text)
         return Config(
             assume=data["assume"],
             airlock_files=data["airlock"]["files"],
@@ -205,6 +227,7 @@ class Config:
             dynamic_offsets=data.get("dynamic_buf_offsets", {}),
             runtime_checks=data.get("runtime_index_checks", {}),
             ratchets={key: data.get(table, {}) for key, (table, _) in RATCHETS.items()},
+            dir_ratchets={r.table: data.get(r.table, {}) for r in DIR_RATCHETS},
         )
 
     def matches(self, path: str, patterns: list) -> bool:
@@ -691,9 +714,12 @@ def _seen_unjustified(src: Source) -> int:
 
 
 def _justified(src: Source, pattern: "re.Pattern", marker: str) -> int:
+    hits = list(pattern.finditer(src.code))
+    if not hits:
+        return 0
     lines = src.raw.split("\n")
     count = 0
-    for m in pattern.finditer(src.code):
+    for m in hits:
         line, _ = src.position(m.start())
         here = lines[line - 1]
         above = lines[line - 2] if line >= 2 else ""
@@ -746,6 +772,228 @@ def rule_ratchets(src: Source, cfg: Config, report: Report) -> None:
         if count > frozen:
             table, rule = RATCHETS[key]
             report.add_at(src.path, 1, rule, f"{count} > frozen {frozen} ({RULES[rule]})")
+
+
+# Per-module ratchets (ATS024-ATS034, ATS036) ---------------------------------
+# Counted over src/ only, comments and strings blanked, summed per module (ats_modules.module_of:
+# the directory, cut at private/). The table holds today's count of each module; a count above
+# it fails, and a count below it fails too until the row is lowered, so every table equals the
+# tree and only falls. A module that reaches 0 leaves the table and from then on stops any
+# commit that brings the pattern back. Print a table: ats_purity.py --freeze TABLE.
+
+# ATS036: the signal of ats_paranoid PX13 / PX17 / PX18 that carries no tag there.
+# A result thrown away with `val _ =` (no reason comment on the line or the one above).
+DISCARD = re.compile(r"\bval\s+_\s*[=:]|\bignoret\b")
+# A run-time abort or narrowing in place of a proof (PX13; also used by ats_paranoid).
+ABORT_CALL = re.compile(r"\b(?<!fun )(?<!fn )(?:airlock_nat|nat_ix|assertloc|assert_errmsg\w*|assert\w*|abort|exit|"
+                        r"exit_errmsg\w*|\w+_die|anth_die\w*|\w+_(?:failed|abort|panic|fatal|crash|unreachable))\s*\(")
+# The narrow part of PX18: an error-named constructor answered with a constant.
+CONSTANT_ARM = re.compile(r"\b([A-Z]\w*)\s*(?:\([^()]*\))?\s*=>\s*(?:~?\d+[uUlL]*|true|false|\(\)|~1)\s*"
+                          r"(?=$|\||\n|end\b|\))")
+ERROR_NAME = re.compile(r"Rejected|Overflow|Error|Failed|Invalid|Exhausted")
+
+
+def error_to_constant(src: Source) -> list:
+    return [m for m in CONSTANT_ARM.finditer(src.code) if ERROR_NAME.search(m.group(1))]
+
+
+@dataclasses.dataclass(frozen=True)
+class DirRatchet:
+    rule: str
+    table: str
+    count: object                      # (Source, context) -> int
+    applies: object = None             # path -> bool (None: every src/ file)
+
+
+def _calls(rule: str):
+    return lambda src, ctx: call_counts(src).get(rule, 0)
+
+
+def _not_airlock(path: str) -> bool:
+    return not path.startswith("src/airlock.")
+
+
+def _pure(path: str) -> bool:
+    """The pure core: outside the shell and the capability owners (ats_modules)."""
+    return not modules.in_effect_region(modules.module_of(path))
+
+
+# Counted calls, one scan per file: a call of one of the names, not its own declaration or
+# implementation. rule -> names (alternation).
+CALL_NAMES = {
+    # ATS024: effects in the pure core (a log line, a counter, a GL call, an ingress rejection).
+    "ATS024": r"println!|print!|prerr\w*!?|fprint\w*!?|log_(?:error|warn|info|debug)(?:_at)?|diag_\w+"
+              r"|report_failure(?:_at)?|performance_\w+|gl[A-Z]\w*|ingress_reject\w*",
+    # ATS025: forgetting a type and taking it back at run time.
+    "ATS025": r"airlock_int|airlock_int0|airlock_pos|airlock_i32",
+    # ATS026: checked narrowing (abort or clamp) and the boxing nat_ix parser.
+    "ATS026": r"checked_nat|checked_upto|checked_between|checked_flag|checked_or_neg1|nat_ix",
+    # ATS031 (part): the checked length setter.
+    "ATS031": r"buf_set_len_checked",
+    # ATS032: index-dropping plain arithmetic of common.hats.
+    "ATS032": r"iadd|isub|imul|idiv|imod",
+    # ATS034: copies whose range is checked (or not) at run time inside C.
+    "ATS034": r"buf_append_at|buf_copy_range|buf_move_within|buf_copy_to_ptr",
+}
+COUNTED_CALL = re.compile(r"\b(?<!fun )(?<!fn )(?<!implement )(?<!macdef )(?:"
+                          + "|".join(f"(?P<{r}>{n})" for r, n in CALL_NAMES.items()) + r")\s*\(")
+
+
+def call_counts(src: Source) -> dict:
+    cached = getattr(src, "_calls", None)
+    if cached is None:
+        cached = {}
+        for m in COUNTED_CALL.finditer(src.code):
+            cached[m.lastgroup] = cached.get(m.lastgroup, 0) + 1
+        src._calls = cached
+    return cached
+
+
+# Declarations with a parameter list (fun / fn / fnx / and / implement), their header and body.
+DECL = re.compile(r"(?m)^[ \t]*(fun|fn|fnx|and|implement|implmnt|prfun|prfn)\b\s*"
+                  r"(?:\{[^{}]*\}\s*)*([A-Za-z_][A-Za-z0-9_']*)")
+
+
+def declarations(src: Source) -> list:
+    """(kind, name, header after the name, body) of every declaration with a body, cached."""
+    cached = getattr(src, "_decls", None)
+    if cached is not None:
+        return cached
+    code = src.code
+    heads = [m for m in DECL.finditer(code) if PARAMS.match(code, m.end())]
+    bounds = sorted({m.start() for m in heads} | {m.start() for m in TOP_BOUNDARY.finditer(code)} | {len(code)})
+    out = []
+    for m in heads:
+        nxt = _body_bound(code, m, bounds)
+        end = _header_end(code, m.end(), nxt)
+        if end < 0:
+            out.append((m.group(1), m.group(2), code[m.end():nxt], ""))
+        else:
+            out.append((m.group(1), m.group(2), code[m.end():end], code[end + 1:nxt]))
+    object.__setattr__(src, "_decls", out)
+    return out
+
+
+# ATS027: a ~1 sentinel produced by a function typed plain int, or held in a plain int var.
+RETURNS_INT = re.compile(r"\)\s*:\s*int\s*$")
+PRODUCES_SENTINEL = re.compile(r"(?:^|\bthen|\belse|=>|\bin)\s*~1\b(?!\s*[-+*/<>=])")
+SENTINEL_VAR = re.compile(r"\bvar\s+\w+\s*:\s*int\s*=\s*~1\b")
+# ATS028: a found/ok flag beside an unindexed value, and its "not found" value.
+RECORD_TYPEDEF = re.compile(r"\b(?:typedef|vtypedef|viewtypedef)\s+\w+[^=\n]*=\s*@\{[^{}]*\}")
+FLAG_FIELD = re.compile(r"\b(?:found|ok)\s*=\s*bool\b(?!\s*\()")
+NOT_FOUND_VALUE = re.compile(r"@\{[^{}]*?\b(?:found|ok)\s*=\s*false\b|@\(\s*false\s*,\s*(?:0|~1)\s*\)")
+# ATS029: a bool parameter that selects behaviour.
+BOOL_PARAM = re.compile(r"\b([a-z_]\w*)\s*:\s*bool\b(?!\s*\()")
+# ATS030: fuel instead of a real measure.
+FUEL = re.compile(r"\b\w*fuel\w*\s*:|\.<[^>]*\bfuel\w*")
+# ATS031: run-time capacity branches and the checked length setter.
+CAPACITY = re.compile(r"\b(?:bufn_capacity|buf_cap)\s*\(")
+IF_CONDITION = re.compile(r"\bif\b((?:(?!\bthen\b)[^;])*?)\bthen\b", re.S)
+INT_KINDS = "src/foundation/int_kinds.sats"
+INT_KIND = re.compile(r"(?m)^[ \t]*typedef\s+(\w+)\s*=\s*int\s*$")
+
+
+def _untyped_local_sentinels(src: Source, ctx: dict) -> int:
+    n = len(SENTINEL_VAR.findall(src.code))
+    if "~1" not in src.code:
+        return n
+    for kind, _, header, body in declarations(src):
+        if kind not in ("prfun", "prfn") and body and RETURNS_INT.search(header) \
+                and PRODUCES_SENTINEL.search(body):
+            n += 1
+    return n
+
+
+def _found_records(src: Source, ctx: dict) -> int:
+    fields = sum(len(FLAG_FIELD.findall(m.group(0))) for m in RECORD_TYPEDEF.finditer(src.code))
+    return fields + len(NOT_FOUND_VALUE.findall(src.code))
+
+
+def _flag_params(src: Source, ctx: dict) -> int:
+    n = 0
+    if not BOOL_PARAM.search(src.code):
+        return 0
+    for _, _, header, body in declarations(src):
+        if not body or "bool" not in header:
+            continue
+        for p in set(BOOL_PARAM.findall(header)):
+            q = re.escape(p)
+            if re.search(r"\bif\s+\(?\s*(?:~\s*|not\s*\(\s*)?" + q + r"\b\s*\)?\s*\)?\s*then\b"
+                         r"|\bcase[+-]?\s+" + q + r"\s+of\b", body):
+                n += 1
+    return n
+
+
+def _fuel_functions(src: Source, ctx: dict) -> int:
+    if "fuel" not in src.code:
+        return 0
+    return sum(1 for kind, _, header, _ in declarations(src)
+               if kind not in ("prfun", "prfn") and FUEL.search(header))
+
+
+def _capacity_branches(src: Source, ctx: dict) -> int:
+    n = call_counts(src).get("ATS031", 0)
+    if CAPACITY.search(src.code):
+        n += sum(len(CAPACITY.findall(m.group(1))) for m in IF_CONDITION.finditer(src.code))
+    return n
+
+
+def _int_kind_uses(src: Source, ctx: dict) -> int:
+    pattern = ctx.get("int_kinds")
+    if pattern is None or src.path == INT_KINDS:
+        return 0
+    return len(pattern.findall(src.code))
+
+
+def _ignored_signals(src: Source, ctx: dict) -> int:
+    return _justified(src, DISCARD, "(*") + len(ABORT_CALL.findall(src.code)) + len(error_to_constant(src))
+
+
+def dir_context(files: dict) -> dict:
+    """Per-check facts the counters share: the plain-int kind names of int_kinds.sats."""
+    names = INT_KIND.findall(lex(INT_KINDS, files[INT_KINDS]).code) if INT_KINDS in files else []
+    return {"int_kinds": re.compile(r"\b(?:" + "|".join(map(re.escape, names)) + r")\b") if names else None}
+
+
+DIR_RATCHETS = [
+    DirRatchet("ATS024", "pure_effect_calls", _calls("ATS024"), _pure),
+    DirRatchet("ATS025", "airlock_int_calls", _calls("ATS025"), _not_airlock),
+    DirRatchet("ATS026", "checked_narrowing", _calls("ATS026"), _not_airlock),
+    DirRatchet("ATS027", "untyped_local_sentinels", _untyped_local_sentinels),
+    DirRatchet("ATS028", "found_records", _found_records),
+    DirRatchet("ATS029", "flag_params", _flag_params),
+    DirRatchet("ATS030", "fuel_functions", _fuel_functions),
+    DirRatchet("ATS031", "capacity_branches", _capacity_branches),
+    DirRatchet("ATS032", "plain_arith_calls", _calls("ATS032")),
+    DirRatchet("ATS033", "int_kind_uses", _int_kind_uses),
+    DirRatchet("ATS034", "range_copies", _calls("ATS034")),
+    DirRatchet("ATS036", "ignored_signals", _ignored_signals, _not_airlock),
+]
+
+
+def rule_dir_ratchets(sources: list, cfg: Config, report: Report, files: dict) -> None:
+    full_tree = "src/main.dats" in files
+    ctx = dir_context(files)
+    for r in DIR_RATCHETS:
+        counts: dict = {}
+        seen = set()
+        for src in sources:
+            if not src.path.startswith("src/") or (r.applies and not r.applies(src.path)):
+                continue
+            mod = modules.module_of(src.path)
+            seen.add(mod)
+            n = r.count(src, ctx)
+            if n:
+                counts[mod] = counts.get(mod, 0) + n
+        COUNTS[r.table] = counts
+        frozen = cfg.dir_ratchets.get(r.table, {})
+        for mod in sorted(set(counts) | set(frozen)):
+            n, limit = counts.get(mod, 0), frozen.get(mod, 0)
+            if n > limit:
+                report.add_at(mod, 1, r.rule, f"{n} > frozen {limit} in module {mod} ({RULES[r.rule]})")
+            elif n < limit and (mod in seen or full_tree):
+                report.add_at(mod, 1, r.rule, f"{n} < frozen {limit} in module {mod}: lower "
+                                              f"[{r.table}] \"{mod}\" in tools/lint/ats_purity.toml")
 
 
 # ATS023 -------------------------------------------------------------------
@@ -806,6 +1054,107 @@ def rule_c_sources(files: dict, cfg: Config, report: Report) -> None:
             report.add_at(path, 1, "ATS011", f"legacy C grew: {loops} loops > frozen {budget}")
         elif budget is None and loops and not cfg.matches(path, cfg.c_loop_free):
             report.add_at(path, 1, "ATS011", f"{loops} loop keyword(s): C must stay loop-free")
+
+
+# ATS035 -------------------------------------------------------------------
+# The exception lists and frozen counts only shrink. In --staged mode the index copy of
+# every gate table is compared with HEAD: a new entry, a new list element, a larger number or
+# a changed value is growth. Free-text fields (reason, bound) may be reworded.
+#
+# Bootstrap: a ratchet table that HEAD does not know yet is growth too, except when all of
+# these hold, which is exactly "a new rule arrives with its first freeze":
+#   1. the table name is registered by a rule of the gate (new_table_counts below knows it),
+#   2. neither HEAD's toml nor HEAD's copy of the rule's tool mentions the name (the rule
+#      code arrives in this very commit) while the staged tool does,
+#   3. the table equals the real count of the staged tree, entry by entry (zero rows left
+#      out): a larger number, an extra row or a missing row is refused.
+# So a table can be born only at the real count and from then on only shrinks.
+
+GATE_TABLES = ("tools/lint/ats_purity.toml", "tools/lint/ingress.toml")
+FREE_TEXT = {"reason", "bound"}
+
+
+def table_growth(head, new, where: str) -> list:
+    """Every place where new is wider than head (empty: new only shrinks or rewords)."""
+    if isinstance(head, dict) and isinstance(new, dict):
+        out = []
+        for k, v in new.items():
+            if k in FREE_TEXT:
+                continue
+            if k not in head:
+                out.append(f"{where}{k}: new entry")
+            else:
+                out += table_growth(head[k], v, f"{where}{k}.")
+        return out
+    if isinstance(head, list) and isinstance(new, list):
+        if any(isinstance(x, dict) for x in new):
+            olds = [h for h in head if isinstance(h, dict)]
+            return [f"{where.rstrip('.')}[{i}]: new entry "
+                    f"{ {k: v for k, v in e.items() if k not in FREE_TEXT} if isinstance(e, dict) else e}"
+                    for i, e in enumerate(new)
+                    if not any(not table_growth(h, e, "") for h in olds)]
+        return [f"{where.rstrip('.')}: new element {x!r}" for x in new if x not in head]
+    if (isinstance(head, int) and isinstance(new, int)
+            and not isinstance(head, bool) and not isinstance(new, bool)):
+        return [f"{where.rstrip('.')}: {head} -> {new}"] if new > head else []
+    return [] if head == new else [f"{where.rstrip('.')}: {head!r} -> {new!r}"]
+
+
+def git_show(spec: str) -> str | None:
+    proc = subprocess.run(["git", "show", spec], cwd=ROOT, capture_output=True)
+    return proc.stdout.decode(errors="replace") if proc.returncode == 0 else None
+
+
+def new_table_counts(table: str) -> tuple | None:
+    """(owning tool, {key: real count} of the staged tree) for a registered ratchet table."""
+    for key, (name, _) in RATCHETS.items():
+        if name == table:
+            return "tools/lint/ats_purity.py", {p: n for p, n in COUNTS.get(key, {}).items() if n}
+    for r in DIR_RATCHETS:
+        if r.table == table:
+            return "tools/lint/ats_purity.py", {m: n for m, n in COUNTS.get(r.table, {}).items() if n}
+    if table == "effect_face_importers":   # M007 of ats_modules, in tools/lint/ingress.toml
+        counts = modules.effect_face_counts(modules.index_tree(str(ROOT)))
+        return "tools/lint/ats_modules.py", {m: n for m, n in counts.items() if n}
+    return None
+
+
+def rule_table_growth(report: Report) -> None:
+    for path in GATE_TABLES:
+        head_text, new_text = git_show(f"HEAD:{path}"), git_show(f":{path}")
+        if head_text is None or new_text is None:
+            continue
+        try:
+            head, new = tomllib.loads(head_text), tomllib.loads(new_text)
+        except tomllib.TOMLDecodeError as e:
+            report.add_at(path, 1, "ATS035", f"staged table does not parse: {e}")
+            continue
+        for table, value in new.items():
+            if table in head:
+                for g in table_growth(head[table], value, f"[{table}] "):
+                    report.add_at(path, 1, "ATS035", f"{g}: exception/ratchet tables only shrink")
+                continue
+            reason = bootstrap_refusal(path, table, value, head_text)
+            if reason:
+                report.add_at(path, 1, "ATS035", f"[{table}] new table: {reason}")
+
+
+def bootstrap_refusal(path: str, table: str, value, head_toml: str) -> str | None:
+    known = new_table_counts(table)
+    if known is None:
+        return "not a ratchet table of any gate rule (exception lists do not grow)"
+    tool, real = known
+    pattern = re.compile(r"\b" + re.escape(table) + r"\b")
+    if pattern.search(head_toml) or pattern.search(git_show(f"HEAD:{tool}") or ""):
+        return f"HEAD already knows {table}: only a rule arriving in this commit may freeze a new table"
+    if not pattern.search(git_show(f":{tool}") or ""):
+        return f"the staged {tool} does not define {table}: the rule code must come in the same commit"
+    if value != real:
+        extra = {k: v for k, v in value.items() if real.get(k) != v} if isinstance(value, dict) else value
+        missing = {k: v for k, v in real.items() if k not in value} if isinstance(value, dict) else {}
+        return (f"must equal the real staged count (differs at {extra or ''}"
+                f"{' missing ' + str(missing) if missing else ''}); print it with --freeze {table}")
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -878,6 +1227,7 @@ def check(files: dict, cfg: Config, enabled: set) -> list[Violation]:
         if name not in assumes:
             report.add_at(cfg.assume[name], 1, "ATS003", f"approved owner {name} has no assume")
     rule_ingress_open(sources, report)
+    rule_dir_ratchets(sources, cfg, report, files)
     rule_c_sources(files, cfg, report)
     return sorted(set(report.items), key=lambda v: (v.path, v.line, v.col, v.rule))
 
@@ -896,15 +1246,23 @@ def main(argv: list[str]) -> int:
                     help="print the [dynamic_buf_offsets] table for the current tree")
     ap.add_argument("--freeze-checks", action="store_true",
                     help="print the [runtime_index_checks] table for the current tree")
-    ap.add_argument("--freeze", choices=sorted(RATCHETS),
-                    help="print the toml table of one ATS017-ATS022 ratchet for the current tree")
+    ap.add_argument("--freeze", choices=sorted(RATCHETS) + sorted(r.table for r in DIR_RATCHETS),
+                    help="print the toml table of one per-file (ATS017-ATS022) or per-module ratchet")
     args = ap.parse_args(argv)
     if args.list_rules:
         for rule, text in RULES.items():
             print(f"{rule}  {text}")
         return 0
-    cfg = Config.load(CONFIG)
-    found = check(read_tree(args.staged), cfg, set(args.rule or RULES))
+    # --staged judges the index with the index copy of the tables (an unstaged edit of the
+    # toml must not loosen the commit it is not part of).
+    staged_cfg = git_show(f":{CONFIG.relative_to(ROOT)}") if args.staged else None
+    cfg = Config.loads(staged_cfg) if staged_cfg is not None else Config.load(CONFIG)
+    enabled = set(args.rule or RULES)
+    found = check(read_tree(args.staged), cfg, enabled)
+    if args.staged and "ATS035" in enabled:
+        report = Report({"ATS035"})
+        rule_table_growth(report)
+        found += report.items
     if args.freeze_offsets:
         for path, n in sorted(COUNTS.get("dynamic_offsets", {}).items()):
             if n:
@@ -916,7 +1274,7 @@ def main(argv: list[str]) -> int:
                 print(f'"{path}" = {n}')
         return 0
     if args.freeze:
-        print(f"[{RATCHETS[args.freeze][0]}]")
+        print(f"[{RATCHETS[args.freeze][0] if args.freeze in RATCHETS else args.freeze}]")
         for path, n in sorted(COUNTS.get(args.freeze, {}).items()):
             if n:
                 print(f'"{path}" = {n}')

@@ -6,3 +6,26 @@
 [raw_face_importers]
 # Empty: no file outside src/ingress, src/os and src/core_platform imports a raw outside-world
 # face. The renderer asks (effect/need.sats, the render cache memo) and the shell answers.
+
+# M007 (tools/lint/ats_modules.py): imports of an effect face (os/diag.sats, core_runtime/performance.sats,
+# core_render/gl.sats) per pure module (outside the shell and the capability owners). Equal to the
+# tree: above fails, below fails until the row is lowered. Regenerate with
+#   python3 tools/lint/ats_modules.py --freeze-effects
+[effect_face_importers]
+"src/data_ast/document" = 2
+"src/data_ast/layout" = 1
+"src/data_ast/parser/block" = 1
+"src/data_font/atlas" = 3
+"src/data_font/raster" = 5
+"src/data_font/resources" = 8
+"src/data_font/text" = 1
+"src/data_font/text/span" = 1
+"src/data_image" = 1
+"src/ui_workspace/commands" = 1
+"src/ui_workspace/common" = 2
+"src/ui_workspace/render" = 3
+"src/ui_workspace/search" = 1
+"src/ui_workspace/tabs" = 1
+"src/ui_workspace/tree" = 1
+"src/ui_workspace/visual" = 7
+"src/ui_workspace/widgets" = 1

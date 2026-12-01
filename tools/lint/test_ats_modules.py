@@ -89,20 +89,74 @@ CASES = [
     ("a test may not look inside another module", {
         "src/search/private/x.hats": "\n",
         "tests/workspace/t.dats": '#include "search/private/x.hats"\n'}, 1, "M004"),
+    ("effect face in a pure module is closed", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "src/data/d.dats": 'staload "os/diag.sats"\n'}, 1, "M007"),
+    ("effect face in the shell and the owners is open", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "src/core_render/gl.sats": "fun glFlush(): void\n",
+        "src/core_runtime/kernel/k.dats": 'staload "os/diag.sats"\n',
+        "src/core_render/r.dats": 'staload "core_render/gl.sats"\n',
+        "src/ingress/i.dats": 'staload "os/diag.sats"\n'}, 0, ""),
+    ("frozen effect importers pass at the frozen count", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "tools/lint/ingress.toml": '[effect_face_importers]\n"src/data" = 1\n',
+        "src/data/d.dats": 'staload "os/diag.sats"\n'}, 0, ""),
+    ("a fallen effect count must lower the table", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "tools/lint/ingress.toml": '[effect_face_importers]\n"src/data" = 2\n',
+        "src/data/d.dats": 'staload "os/diag.sats"\n'}, 1, "lower"),
     ("comments are ignored", {
         "src/a/private/x.sats": "\n",
         "src/b/b.dats": '(* staload "a/private/x.sats" *)\n'}, 0, ""),
 ]
 
 
+def run_staged(blobs):
+    """ats_modules.py --staged on a throw-away copy of the real index with blobs staged."""
+    root = os.path.abspath(os.path.join(os.path.dirname(TOOL), "..", ".."))
+    with tempfile.TemporaryDirectory() as tmp:
+        index = os.path.join(tmp, "index")
+        real = subprocess.check_output(["git", "rev-parse", "--git-path", "index"], cwd=root, text=True).strip()
+        with open(os.path.join(root, real), "rb") as f, open(index, "wb") as g:
+            g.write(f.read())
+        env = dict(os.environ, GIT_INDEX_FILE=index)
+        # The gate tables of the work tree (this change may freeze new ones) ride along.
+        with open(os.path.join(root, "tools/lint/ingress.toml")) as f:
+            blobs = {"tools/lint/ingress.toml": f.read(), **blobs}
+        for path, text in blobs.items():
+            sha = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=root, env=env, input=text,
+                                 capture_output=True, text=True, check=True).stdout.strip()
+            subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{sha},{path}"],
+                           cwd=root, env=env, check=True)
+        out = subprocess.run([sys.executable, TOOL, "--staged"], cwd=root, env=env, capture_output=True, text=True)
+        return out.returncode, out.stdout
+
+
+# --staged reads the index, not the work tree: a violation that exists only in the index fails,
+# and the same tree without it passes.
+STAGED_CASES = [
+    ("staged private import is closed", {
+        "src/data_text/zz_staged_probe.dats": 'staload "data_font/private/zz_none.sats"\n',
+        "src/data_font/private/zz_none.sats": "\n"}, 1, "M001"),
+    ("staged clean file passes", {
+        "src/data_text/zz_staged_probe.dats": "\n"}, 0, ""),
+]
+
+
 def main():
     failed = 0
+    for name, blobs, code, needle in STAGED_CASES:
+        got, out = run_staged(blobs)
+        if got != code or (needle and needle not in out):
+            failed += 1
+            print(f"FAIL {name}: exit {got}, output {out!r}")
     for name, tree, code, needle in CASES:
         got, out = run(tree)
         if got != code or (needle and needle not in out):
             failed += 1
             print(f"FAIL {name}: exit {got}, output {out!r}")
-    print(f"ats_modules rule cases={len(CASES)} failed={failed}")
+    print(f"ats_modules rule cases={len(CASES) + len(STAGED_CASES)} failed={failed}")
     return 1 if failed else 0
 
 

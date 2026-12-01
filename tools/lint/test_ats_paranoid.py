@@ -94,6 +94,23 @@ class EveryRuleFires(unittest.TestCase):
         self.assertNotIn("PX45", codes(hot, "fun f(core: !GlyphView): int = 0\n"))
         self.assertNotIn("PX45", codes(DATS, "fun f(core: GlyphCore): int = 0\n"))
 
+    def test_prfun_proved_in_the_matching_dats_is_not_an_axiom(self):
+        sats = "src/x/lemma.sats"
+        decl = "prfun lemma_fits{n:nat}(): [n >= 0] void\n"
+        self.assertIn("PX02", codes(sats, decl))
+        tree = {sats: decl, "src/x/lemma.dats": "primplement lemma_fits{n}() = ()\n"}
+        self.assertNotIn("PX02", [a.code for a in px.collect(tree, {sats})])
+
+    def test_vendor_is_not_scanned(self):
+        self.assertFalse(px.wanted("vendor/stb/stb_image.h"))
+        self.assertTrue(px.wanted("src/mem.cats"))
+        self.assertFalse(any(p.startswith("vendor/") for p in px.read_tree(False)))
+
+    def test_docstring_names_the_rule_range(self):
+        last = max(c for c in px.RULES if c != "PX00")
+        self.assertIn(f"PX01-{last}", px.__doc__)
+        self.assertEqual(list(px.RULES), sorted(px.RULES), "kural tablosu sıralı olmalı")
+
     def test_raw_x11_event_reads_are_a_raw_face(self):
         # ingress Faz 4: plat_next/plat_reply/plat_read yalnız ingress'ten görülür
         self.assertIn("PX44", codes(DATS, 'staload "core_platform/x11_events.sats"\n'))
@@ -116,12 +133,16 @@ class GateIsASubset(unittest.TestCase):
         "ATS019": (DATS, "val () = seen_int(x)\n"),
         "ATS021": (DATS, "val n = imax(0, x)\n"),
         "ATS022": (SATS, "fun f(x: int(3)): int\n"),
+        "ATS024": (DATS, 'val () = println!("x")\n'),
+        "ATS032": (DATS, "val n = iadd(a, b)\n"),
+        "ATS036": (DATS, "val _ = parse(b)\n"),
     }
 
     def test_gate_rules_surface_as_px00(self):
         for rule, (path, text) in self.CASES.items():
             with self.subTest(rule=rule):
-                found = [a.message for a in px.collect({path: text}, {path}) if a.code == "PX00"]
+                # Modül bazındaki ratchet'ler (ATS024+) alarmı modül yoluna (src/x) yazar.
+                found = [a.message for a in px.collect({path: text}, {path, "src/x"}) if a.code == "PX00"]
                 self.assertTrue(any(m.startswith(rule) for m in found), found)
 
     def test_allowed_by_gate_is_still_reported_and_tagged(self):
