@@ -35,9 +35,10 @@ ANTH_KERNEL_ARENA_ROOTS()
 #define SEG_SMALL 1
 #define SEG_LARGE 2
 #define SEG_MAGIC 1095652424
-#define INITIAL_COMMIT 104857600L
+macdef INITIAL_COMMIT = ARENA_RESERVE_MIN
 #define COMMIT_STEP 67108864L
-#define DEFAULT_RESERVE 68719476736L
+macdef DEFAULT_RESERVE = ARENA_RESERVE_LIMIT
+
 #define LOCK_COMMIT 0
 #define LOCK_LARGE 1
 #define LOCK_ABANDONED 2
@@ -150,7 +151,6 @@ extern fun k_size_lint(n: size_t): lint = "mac#anth_k_size_lint"
 extern fun k_lint_size(n: lint): size_t = "mac#anth_k_lint_size"
 extern fun k_size_max(): lint = "mac#anth_k_size_max"
 extern fun k_die(msg: string): void = "mac#anth_k_arena_die"
-extern fun k_getenv(name: string): Stropt0 = "mac#getenv"
 
 fun lint_of(i: int): lint = g0int2int_int_lint(i)
 
@@ -253,73 +253,35 @@ in
 end
 
 (* ---- reservation ---- *)
-fun env_first(name: string): int = let
-    val v = k_getenv(name)
-in
-    if stropt_is_some(v) then let
-        val s = stropt_unsome(v)
-    in
-        if string_isnot_empty(s) then
-            char2int0(string_head(s))
-        else
-            0
-    end else
-        0
-end
-
-(* left: characters not yet read; one per step, so the walk ends at the string end. *)
-fun env_digits{n:nat}{k:nat} .<k>. (s: string n, left: int k, i: int, acc: lint): lint =
-    if left = 0 then
-        acc
-    else let
-        val i = airlock_int(i)
-    in
-        if i >= 0 then (
-            if i < sz2i(string1_length(s)) then let
-                val c = char2int0(string_get_at(s, i2sz(i)))
-            in
-                if c >= 48 andalso c <= 57 andalso acc < 100000000000000L then
-                    env_digits(s, left - 1, i + 1, acc * 10L + lint_of(c - 48))
-                else
-                    acc
-            end else
-                acc
-        ) else
-            acc
-    end
-
-fun env_bytes(name: string): lint = let
-    val v = k_getenv(name)
-in
-    if stropt_is_some(v) then let
-        val s = stropt_unsome(v)
-    in
-        env_digits(s, sz2i(string1_length(s)), 0, 0L)
-    end else
-        0L
-end
-
-fun reserve_bytes(): lint = let
+(* The configured cap when it can hold the first commit (above the limit: the limit),
+   else min(RAM/4, the limit); whole segments. *)
+fun reserve_bytes(cap: lint): lint = let
     val phys = k_phys_bytes()
     val base = lmin(if phys > 0L then phys / 4L else 2147483648L, DEFAULT_RESERVE)
-    val asked = env_bytes("ANTHRACITE_ARENA_MAX")
     val chosen =
-        if asked >= INITIAL_COMMIT then
-            lmin(asked, DEFAULT_RESERVE)
+        if cap >= INITIAL_COMMIT then
+            lmin(cap, DEFAULT_RESERVE)
         else
             base
 in
     chosen - (chosen mod SEG_SIZE)
 end
 
-fun arena_init(): void = let
+(* Prefault without blocking startup; MADV_POPULATE_WRITE keeps contents. *)
+fun prefault_start(c: ArenaConfig): void =
+    if c.prefault then
+        k_populate_start(INITIAL_COMMIT)
+    else
+        ()
+
+fun arena_init(c: ArenaConfig): void = let
     val () = build_classes()
     val () = k_key_create()
 in
-    if env_first("ANTHRACITE_ARENA") = 48 then
+    if not(c.enabled) then
         ()
     else let
-        val reserve = reserve_bytes()
+        val reserve = reserve_bytes(c.reserve_cap)
     in
         if reserve < INITIAL_COMMIT then
             ()
@@ -339,12 +301,8 @@ in
                     val () = k_set_reserve(reserve)
                     val () = k_committed_release(INITIAL_COMMIT)
                     val () = k_set_enabled(1)
-                    (* Prefault without blocking startup; MADV_POPULATE_WRITE keeps contents. *)
                 in
-                    if env_first("ANTHRACITE_ARENA_NO_PREFAULT") <> 0 then
-                        ()
-                    else
-                        k_populate_start(INITIAL_COMMIT)
+                    prefault_start(c)
                 end
             end
         end
@@ -359,13 +317,29 @@ end
 
 fun await_init(): void = if k_state() = 2 then () else await_init()
 
+implement arena_config_default() =
+    @{enabled = true, reserve_cap = ARENA_RESERVE_AUTO, prefault = true}
+
+(* Only the thread that won the claim opens the arena; the others wait for it. *)
+fun open_claimed(c: ArenaConfig): void = let
+    val () = arena_init(c)
+in
+    k_ready()
+end
+
 implement arena_start_init() =
-    if k_claim() then let
-        val () = arena_init()
-    in
-        k_ready()
-    end else
+    if k_claim() then
+        open_claimed(arena_config_default())
+    else
         await_init()
+
+implement arena_configure(c) =
+    if k_claim() then let
+        val () = open_claimed(c)
+    in
+        true
+    end else
+        false
 
 fun ensure_init(): void = if k_state() = 2 then () else arena_start_init()
 

@@ -173,11 +173,26 @@ fun opt_default(o: Opt): OptValue
 fun opt_min(o: Opt): OptValue
 fun opt_max(o: Opt): OptValue
 
+(* What one key did to a line editor (ui_menu.sats edit_line). EditCopied and EditCut put the
+   selected text on the clipboard buffer (the shell then owns the selection; a cut also changed
+   the text); EditPaste asks the shell for the clipboard (edit_line_paste inserts it). *)
 datatype EditResult =
       EditNone
     | EditChanged
     | EditSubmit
     | EditCancel
+    | EditCopied
+    | EditCut
+    | EditPaste
+
+(* The selection of a line editor: caret is where typing goes, mark the other end of the
+   selection (mark = caret: nothing selected). Byte offsets into the text, on UTF-8 character
+   starts. The text is a Buf whose length the type does not carry, so an offset beyond the text
+   (the text changed under it) reads as its end (ui_menu.sats edit_line_caret / edit_line_mark). *)
+typedef LineSelection = @{
+    caret = Nat,
+    mark = Nat
+}
 
 datatype DragKind =
     | DragNone
@@ -207,9 +222,13 @@ fun is_prompt_rename(x: PromptKind): bool
 fun is_view_edit(x: ViewMode): bool
 fun is_view_read(x: ViewMode): bool
 fun is_edit_none(x: EditResult): bool
+(* The text changed: typed, deleted or cut (a paste changes it when it arrives). *)
 fun is_edit_changed(x: EditResult): bool
 fun is_edit_submit(x: EditResult): bool
 fun is_edit_cancel(x: EditResult): bool
+(* The clipboard buffer was filled from the selection (copy or cut). *)
+fun is_edit_clip_filled(x: EditResult): bool
+fun is_edit_paste(x: EditResult): bool
 fun is_drag_none(x: DragKind): bool
 fun is_drag_tab(x: DragKind): bool
 fun is_drag_file(x: DragKind): bool

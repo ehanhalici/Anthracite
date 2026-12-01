@@ -14,21 +14,21 @@ in
     if wanted < 0 then let
         val () = println!("event=glyph_run_reserve status=rejected reason=negative_capacity")
     in
-        GlyphRunEdited(run, GlyphCapacity(), ~1)
+        GlyphRunEdited(run, GlyphCapacity())
     end else if not(glyph_storage_capacity(wanted)) then
-        GlyphRunEdited(run, GlyphCapacity(), ~1)
+        GlyphRunEdited(run, GlyphCapacity())
     else let
         val+ ~GlyphRun(phase, meta, storage) = run
         val count = glyph_storage_count(storage)
     in
         if wanted <= count then
-            GlyphRunEdited(GlyphRun(phase, meta, storage), GlyphUnchanged(), ~1)
+            GlyphRunEdited(GlyphRun(phase, meta, storage), GlyphUnchanged())
         else let
             val target = glyph_storage_make(wanted)
             val () = glyph_storage_copy(storage, target)
             val () = glyph_storage_dispose(storage)
         in
-            GlyphRunEdited(GlyphRun(phase, meta, target), GlyphUpdated(), ~1)
+            GlyphRunEdited(GlyphRun(phase, meta, target), GlyphUpdated())
         end
     end
 end

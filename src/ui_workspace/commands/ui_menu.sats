@@ -5,10 +5,34 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 
 fun draw_menu(f: !Font, r: !Rend, menu: MenuKind, menux: int, menuy: int, menuw: int): void
-fun draw_prompt(f: !Font, r: !Rend, b: !Buf, prompt: PromptKind): void
-(* One key press on a line editor (prompt, query): text is what it typed (after the
-   ingress text filter), empty for a key that typed nothing. *)
-fun edit_line{n:nat}(b: &Buf >> Buf, k: !KeyPress, text: !BufN(n)): EditResult
+fun draw_prompt(f: !Font, r: !Rend, b: !Buf, sel: LineSelection, prompt: PromptKind): void
+(* One key press on a line editor (prompt, query, vault path): text is what it typed (after
+   the ingress text filter), empty for a key that typed nothing; sel is the editor's caret and
+   selection. Left / Right step one UTF-8 character, Home / End go to the start / end; without
+   Shift they end a selection (Left at its start, Right at its end), with Shift they move the
+   caret and keep the mark. Up / Down end a selection where the caret is. Typing and a paste go
+   in at the caret, Backspace removes the character before it, Delete the one after it; with a
+   selection all three replace or remove the selection. Ctrl+A selects all; Ctrl+C / Ctrl+X put
+   the selection in clip (EditCopied / EditCut, nothing without a selection); Ctrl+V answers
+   EditPaste. Moving the caret answers EditNone. *)
+fun edit_line{n:nat}(
+    b: &Buf >> Buf,
+    sel: &LineSelection >> _,
+    clip: &Buf >> Buf,
+    k: !KeyPress,
+    text: !BufN(n)
+): EditResult
+(* The clipboard text a paste brought, put in at the caret in place of the selection (the caret
+   ends after it). A line holds one line:
+   leading and trailing line breaks are dropped, each inner one (CR, LF or CR LF) becomes a
+   space, other control bytes are dropped. EditNone when nothing is left to insert. *)
+fun edit_line_paste{n:nat}(b: &Buf >> Buf, sel: &LineSelection >> _, pasted: !BufN(n)): EditResult
+(* The caret at the end of the text, nothing selected: a field that just took the keys. *)
+fun line_selection_end(b: !Buf): LineSelection
+(* The caret and the other end of the selection within the text (ui_line_edit_draw's cursor and
+   mark): an offset beyond the text reads as its end. *)
+fun edit_line_caret(b: !Buf, sel: LineSelection): [c:nat] int(c)
+fun edit_line_mark(b: !Buf, sel: LineSelection): [m:nat] int(m)
 
 datatype TextItem =
       TextCut

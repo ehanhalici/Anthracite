@@ -308,10 +308,10 @@ implement swap_em(f) =
         end
 
 implement install_emoji(f, b0, info) = let
+    (* The emoji face keeps its layout tables: its ccmp ligatures fold a skin tone modifier or a
+       ZWJ sequence into one glyph. The lookup that deletes glyphs is kept inert
+       (ot_multiple_lookup_parse). *)
     val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
-    (* The emoji face is shaped from its cmap and advances alone: its layout tables (a ccmp that
-     deletes glyphs, which the substitution engine cannot) are not exposed to the shaper. *)
-    val bare = sfnt_info_hide_tables(info)
 in
     case+ f of
     | @FONT(s) => let
@@ -320,7 +320,7 @@ in
             val () = sfnt_direct_fill_buf(s.em_dir, b, info)
             val old = s.em_file;
             val () = s.em_file := Some_vt(b)
-            val () = s.em_info := @{present = true, info = bare}
+            val () = s.em_info := @{present = true, info = info}
             val () = s.em_cff_ctx := cff_ctx
             val () = s.em_has := On
             val () = fold@(f)

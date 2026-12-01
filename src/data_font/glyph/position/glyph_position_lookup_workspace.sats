@@ -8,10 +8,10 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_graph_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace_types.sats"
 
-fun glyph_position_lookup_workspace_make{n:nat}(
+fun glyph_position_lookup_workspace_make{n,w,l:nat}(
     count: int(n),
-    used: int,
-    lookups: int,
+    used: int(w),
+    lookups: int(l),
     capacity: GlyphPositionLookupGraphCapacity
 ): GlyphPositionLookupWorkspace(n)
 fun glyph_position_lookup_workspace_dispose{n:nat}(workspace: GlyphPositionLookupWorkspace(n)): void

@@ -63,29 +63,29 @@ in
     if ieq(node, owner) then let
         prval () = fold@(run)
     in
-        GlyphRunEdited(run, GlyphNode(), ~1)
+        GlyphRunEdited(run, GlyphNode())
     end else
         case+ glyph_run_live(s, meta, node) of
         | @{found = false, at = _} => let
                 prval () = fold@(run)
             in
-                GlyphRunEdited(run, GlyphNode(), ~1)
+                GlyphRunEdited(run, GlyphNode())
             end
         | @{found = true, at = a} =>
             case+ glyph_run_live(s, meta, owner) of
             | @{found = false, at = _} => let
                     prval () = fold@(run)
                 in
-                    GlyphRunEdited(run, GlyphNode(), ~1)
+                    GlyphRunEdited(run, GlyphNode())
                 end
             | @{found = true, at = b} =>
                 if bind(s, a, b, component) then let
                     prval () = fold@(run)
                 in
-                    GlyphRunEdited(run, GlyphUpdated(), a)
+                    GlyphRunEdited(run, GlyphUpdated())
                 end else let
                     prval () = fold@(run)
                 in
-                    GlyphRunEdited(run, GlyphAssociationError(), ~1)
+                    GlyphRunEdited(run, GlyphAssociationError())
                 end
 end

@@ -129,6 +129,8 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS023 | `ingress_open` (dış dünya yetkisi) yalnızca `src/main.dats` içinde ve tam bir kez açılır; bir worker iş parçacığının kendi yetkisi `ingress_worker_open` yalnızca iş parçacığının girişinde (`src/ui_workspace/workers/worker_context.dats`) bir kez açılır; testler kendi düzeneklerini kurduğu için muaftır |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
+Muafiyet listeleri büyümez: sonlanmayan döngü (`[[nonterminating]]`), sınırlı özyineleme
+(`[[bounded_recursion]]`) ve Ingress (`tools/lint/ingress.toml`) listelerine satır eklenmez.
 
 **Ingress duvarı** (`src/ingress/`, modül kuralları M005/M006, ATS023): dış dünyaya
 (dosya sistemi, X11 olayları, pano, ortam, argümanlar, saat, fontconfig) yalnızca
@@ -156,7 +158,19 @@ ile verir. Tanımsız: adlı varsayılan, log yok; boş/bozuk: `env.<ad>` reddi 
 (`workers_auto`, `workers_limit`, `thread_jitter_off`, `worker_counters_off`, `parallel_wrap_on`,
 `parallel_search_on`). Havuz boyutu/jitter/sayaç yalnız havuz başlamadan etkilidir; wrap/search
 anahtarları `workers_set_wrap/_search` ile her an değişir (testler `setenv` yerine bunu kullanır).
-`ANTHRACITE_ARENA*` (`kernel/arena.dats`) `main`den önce okunduğu için kapsam dışıdır.
+Arena ortamı da kabuktan gelir: çekirdek (`kernel/arena.dats`) `getenv` çağırmaz; arena ya
+`arena_configure(ArenaConfig)` ile (`enabled`, `reserve_cap`, `prefault`; açılış hakkını kazanırsa
+`true`) ya da ilk ayırmada `arena_config_default()` ile tembel açılır. `main.dats`
+`ingress_open`'dan hemen sonra, ilk ATS ayırmasından önce `arena_config_apply(arena_config_read(pf | ))`
+(`core_runtime/arena_config.sats`) çağırır: `ANTHRACITE_ARENA` ve `_ARENA_NO_PREFAULT` anahtardır
+(`1`/`0`; `NO_PREFAULT=0` ön doldurmayı açık tutar), `_ARENA_MAX` bayt sayısıdır
+(`ingress_env_bytes`). Bu okuyucular (`ingress_env_switch`, `ingress_env_bytes`) kutu ayırmaz;
+ayırma arenayı varsayılanlarla açardı. Boş/bozuk: `env.<ad>` reddi + adlı yedek (`arena_on`,
+`arena_prefault_on`, `arena_reserve_auto`; ilk commit'in, 100 MiB, altı `arena_reserve_auto`,
+64 GiB üstü `arena_reserve_limit`). Arena açıldıktan sonra gelen yapılandırma kullanılmaz:
+`event=arena_config status=rejected reason=already_started fallback=arena_defaults`.
+`main.dats`'ı bağlamayan test/araç yürütücülerinde bu değişkenler etkisizdir (arena
+varsayılanlarla açılır); gerekiyorsa aynı yolu çağırır (`arena_config_contracts`).
 Saat `ingress_now` ile `Instant` (nat ns, `foundation/instant.sats`) olarak okunur;
 çekirdek saati okumaz: olayın/karenin `Instant`'ını alır, zaman bütçeli döngüleri
 (arka plan sarma, embed işi) ise kabuğun verdiği `Clock` zaman kaynağıyla ölçer. Profil
@@ -377,7 +391,8 @@ işaretlediği satırdan ayırabilir; `ats_purity` bunu yakalar, yorum satırın
 ## 4. Test kapısı ve belge eşlemesi
 
 - `check-build` bütün yürütücüleri derler, `check` ardından CTest'i çalıştırır.
-- Grafik testlerde geçerli ekran gerekir. Sonlu durum matrislerini tamamen
+- Grafik testlerde geçerli ekran gerekir. Testler yalnız Xephyr `:5` ekranında (`:5.0`, i3'te
+  3. çalışma alanı) koşar; kullanıcının masaüstü `:0`'da asla koşmaz. Sonlu durum matrislerini tamamen
   tarayın; parametreli/büyük uzaylarda sınır, özellik, uyumluluk ve negatif
   tip testlerini birleştirin.
 - `selftest_fixture_open`, varsayılan olarak geçici fixture dizinini
@@ -473,3 +488,21 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
 - **Bilgi taşımayan yükseltme:** `airlock_int`, `int` değerini `[i:int] int(i)`
   tipine çevirir ve hiçbir olgu iddia etmez. Bu yüzden çalışma zamanı denetimine
   gerek yoktur; kullanan her sınırı yine kendisi sınamak zorundadır.
+
+---
+
+## 6. Çalışma kuralları
+
+- **Commit mesajları Türkçe** yazılır, ortak yazar satırı eklenmez. Push yalnız kullanıcı isterse yapılır.
+- **Kullanıcı verisine dokunulmaz.** `~/.config`'e yazılmaz; denemeler `ANTHRACITE_CONFIG_DIR`
+  ile bir kopya üzerinde yapılır. `obsidian_notlar` kasası salt okunurdur.
+- **Perf bütçeleri** (`tests/performance/perf_budget.py`) yalnız düşer. Yükseltmek gerekirse
+  gerekçesi yazılır.
+- **Test beklentileri değişmez.** Bir test uyarlanırsa aynı özelliği sınamaya devam etmelidir.
+
+### Dallar
+
+- **Ana geliştirme dalı:** `ats2-purity-gate`.
+- **Saklanan deneme dalları:** `f5-gpos-cov7`, `f5-cov7b`, `wave8-cov`, `wave8-perf`, `wave8b`.
+- **Kullanıcı dalları:** `v2`, `ats2-kernel-parallel`, `dev/elegant-antonelli-eb426a`.
+- `.claude/worktrees/` altındaki günlük dosyaları geliştirme için tutulur ve git'e girmez.

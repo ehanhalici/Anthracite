@@ -13,13 +13,17 @@ end
 typedef GraphRank(w:int) = GlyphPositionLookupGraphRank(w)
 typedef GraphCount(w:int) = GlyphPositionLookupGraphCount(w)
 
+(* The fill of a new rank cell: 0 (rank 0, the value every cell held before ranks were bounded by w) whenever a cell
+   exists; with no nodes (w = 0) there are no cells and the fill is only the "not kept" value -1 the type admits. *)
+fun rank_fill{w:nat}(w: int(w)): GraphRank(w) = if w > 0 then 0 else ~1
+
 (* No lookups and no nodes: every access is reported as outside the map. *)
 fun empty(): GlyphPositionLookupGraphMap = let
     prval pf = mul_make{0,0}()
 in
     GraphMapOf(
         pf | arrayptr_make_elt<GlyphLinkId>(g1int2uint_int_size(0), 0),
-        arrayptr_make_elt<GraphRank(0)>(g1int2uint_int_size(0), 0),
+        arrayptr_make_elt<GraphRank(0)>(g1int2uint_int_size(0), rank_fill(0)),
         arrayptr_make_elt<GraphCount(0)>(g1int2uint_int_size(0), 0),
         arrayptr_make_elt<natLte(1)>(g1int2uint_int_size(0), 0),
         0,
@@ -36,7 +40,7 @@ in
     if ieq(cells, airlock_int0(product)) then
         GraphMapOf(
             pf | arrayptr_make_elt<GlyphLinkId>(g1int2uint_int_size(product), 0),
-            arrayptr_make_elt<GraphRank(w)>(g1int2uint_int_size(product), 0),
+            arrayptr_make_elt<GraphRank(w)>(g1int2uint_int_size(product), rank_fill(used)),
             arrayptr_make_elt<GraphCount(w)>(g1int2uint_int_size(lookups), 0),
             arrayptr_make_elt<natLte(1)>(g1int2uint_int_size(product), 0),
             lookups,
@@ -46,25 +50,7 @@ in
         empty()
 end
 
-implement glyph_position_lookup_graph_map_make(lookups, used, cells) = let
-    val l = airlock_int(lookups)
-    and u = airlock_int(used)
-in
-    if l < 0 then let
-        val () = println!(
-            "event=glyph_position_lookup_graph_map status=rejected reason=negative_lookup_count"
-        )
-    in
-        empty()
-    end else if u < 0 then let
-        val () = println!(
-            "event=glyph_position_lookup_graph_map status=rejected reason=negative_used_count"
-        )
-    in
-        empty()
-    end else
-        sized(l, u, cells)
-end
+implement glyph_position_lookup_graph_map_make(lookups, used, cells) = sized(lookups, used, cells)
 
 implement glyph_position_lookup_graph_map_dispose(map) = let
     val+ ~GraphMapOf(pf | nodes, ranks, counts, active, l, w) = map
@@ -128,8 +114,6 @@ in
         val rank = arrayptr_get_at<GraphRank(w)>(ranks, g1int2uint_int_size(o + n))
     in
         if rank < 0 then
-            ~1
-        else if rank >= w then
             ~1
         else let
             val count = arrayptr_get_at<GraphCount(w)>(counts, g1int2uint_int_size(k))

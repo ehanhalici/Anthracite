@@ -28,7 +28,7 @@ in
 end
 
 fun take(edit: GlyphRunEdit(0)): GlyphRun(0) = let
-    val+ ~GlyphRunEdited(r, status, node) = edit
+    val+ ~GlyphRunEdited(r, status) = edit
 in
     case+ status of
     | GlyphUpdated() => r

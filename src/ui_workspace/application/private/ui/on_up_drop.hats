@@ -205,12 +205,39 @@ fun on_sel_request(pf: !Ingress | a: !App, p: !Plat, req: SelRequest): void =
             fold@(a)
         end
 
-(* The selection we asked for arrived: it is inserted only while a paste waits. *)
+(* Whether a line editor takes the keys now; the order of on_key: vault path, prompt, query. *)
+(* The clipboard text a line editor asked for (Ctrl+V) goes to the editor that takes the keys
+   now; none takes it when the focus has left. Only the search query reacts to a change of its
+   text (a search); a prompt reads its text at Enter. *)
+fun line_paste_arrived{c:nat}(pf: !Ingress | s: &App_record >> _, b: !BufN(c)): void = let
+    val () = s.line_paste := Off
+    val prompt = line_prompt_has_keys(s)
+    val r = (
+        if prompt then
+            edit_line_paste(s.promptb, s.line_sel, b)
+        else if is_on(s.qfocus) then
+            edit_line_paste(s.query, s.line_sel, b)
+        else
+            EditNone
+    ): EditResult
+in
+    if prompt then
+        ()
+    else
+        search_query_edit(pf | s, r)
+end
+
+(* The selection we asked for arrived: it is inserted only while a paste waits, into a line
+   editor when one asked for it, else into the document. *)
 fun on_sel_paste_bytes{c:nat}(pf: !Ingress | a: !App, b: BufN(c)): void =
     case+ a of
     | @APP(s) => let
             val () =
-                if is_on(s.paste) andalso not(merge_is_open(s)) andalso is_off(s.settings_open) then
+                if merge_is_open(s) orelse is_on(s.settings_open) then
+                    ()
+                else if is_on(s.line_paste) then
+                    line_paste_arrived(pf | s, b)
+                else if is_on(s.paste) then
                     on_sel_paste(pf | s, b)
                 else
                     ()
@@ -251,6 +278,16 @@ in
     key_press_free(k)
 end
 
+(* After a press a line editor's selection has ended and its caret is at the end: the click may
+   have moved the focus to another field (placing the caret with the pointer is not supported). *)
+fun line_selection_after_press(a: !App): void =
+    case+ a of
+    | @APP(s) => let
+            val () = line_selection_reset(s)
+        in
+            fold@(a)
+        end
+
 fun on_button(
     pf: !Ingress | a: !App,
     p: !Plat,
@@ -262,7 +299,7 @@ fun on_button(
     h: int
 ): void =
     case+ press of
-    | Pressed() => on_down(pf | a, p, f, r, b, w, h)
+    | Pressed() => (on_down(pf | a, p, f, r, b, w, h); line_selection_after_press(a))
     | Released() => on_up(pf | a, f, r, b, w)
 
 fun is_press(ev: !Event): bool =

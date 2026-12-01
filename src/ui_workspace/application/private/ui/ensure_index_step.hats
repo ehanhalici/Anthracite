@@ -125,7 +125,7 @@ fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void
 fun ui_draw_prompt(f: !Font, r: !Rend, a: !App): void =
     case+ a of
     | @APP(s) => let
-            val () = draw_prompt(f, r, s.promptb, s.prompt)
+            val () = draw_prompt(f, r, s.promptb, s.line_sel, s.prompt)
         in
             fold@(a)
         end

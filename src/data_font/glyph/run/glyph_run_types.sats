@@ -150,12 +150,8 @@ datavtype GlyphRunCreated =
       GlyphRunCreated of GlyphRun(0)
     | GlyphRunRejected of GlyphEditStatus
 
-(* The node an edit touched: -1 when the edit changed no node (any status other than GlyphUpdated, and GlyphUpdated by
-   glyph_run_reserve, which only grows storage). Nothing below -1 exists. *)
-typedef GlyphEditNode = [r:int | r >= ~1] int(r)
-
 datavtype GlyphRunEdit(phase:int) =
-    GlyphRunEdited(phase) of (GlyphRun(phase), GlyphEditStatus, GlyphEditNode)
+    GlyphRunEdited(phase) of (GlyphRun(phase), GlyphEditStatus)
 
 datatype GlyphViewKind =
       GlyphMissing

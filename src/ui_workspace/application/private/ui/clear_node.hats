@@ -171,12 +171,27 @@ fun hit_open_if(
     else
         ts
 
+(* What a line editor's key asks of the clipboard: after a copy or a cut this program owns
+   the selection (the clip buffer answers other clients); a paste asks for the clipboard text,
+   which line_paste_arrived inserts. *)
+fun line_edit_clipboard(s: &App_record >> _, p: !Plat, result: EditResult): void =
+    if is_edit_clip_filled(result) then
+        (plat_own(p, false); plat_own(p, true))
+    else if is_edit_paste(result) then (
+        s.line_paste := On;
+        s.paste := Off;
+        plat_paste(p, false)
+    ) else
+        ()
+
 fun handle_vault_select_key{n:nat}(
     pf: !Ingress | s: &App_record >> _,
+    p: !Plat,
     k: !KeyPress,
     text: !BufN(n)
 ): void = let
-    val vr = edit_line(s.promptb, k, text)
+    val vr = edit_line(s.promptb, s.line_sel, s.clip, k, text)
+    val () = line_edit_clipboard(s, p, vr)
 in
     if is_edit_submit(vr) andalso igt(buf_len(s.promptb), 0) then let
         val target = buffer_c_string(s.promptb)
@@ -248,8 +263,9 @@ end
 fun prompt_reset(s: &App_record >> _): void = let
     val () = s.prompt := PromptNone
     val () = app_fsm_step(s, ActDismissPrompt())
+    val () = buffer_clear(s.promptb)
 in
-    buffer_clear(s.promptb)
+    line_selection_reset(s)
 end
 
 fun trim_ws_l(b: !Buf, n: int): int = let
@@ -370,6 +386,7 @@ fun handle_prompt_submission(pf: !Ingress | s: &App_record >> _, pr: EditResult)
             val () = s.prompt := PromptNone
             val () = app_fsm_step(s, ActDismissPrompt())
             val () = buffer_clear(s.promptb)
+            val () = line_selection_reset(s)
             val () = (s.treedirty := On; s.search_catalog_ready := false)
             val () =
                 if shown then
@@ -392,6 +409,7 @@ fun open_search_panel(pf: !Ingress | s: &App_record >> _, sc: int): void = let
     val () = s.qfocus := On
     val () = s.scope := sc
     val () = buffer_clear(s.query)
+    val () = line_selection_reset(s)
 in
     search_job_begin(pf | s)
 end
@@ -399,8 +417,9 @@ end
 fun begin_prompt(s: &App_record >> _, kind: PromptKind): void = let
     val () = s.prompt := kind
     val () = app_fsm_step(s, ActFocusPrompt(kind))
+    val () = buffer_clear(s.promptb)
 in
-    buffer_clear(s.promptb)
+    line_selection_reset(s)
 end
 
 fun toggle_view_mode(pf: !Ingress | s: &App_record >> _): void = let
@@ -422,8 +441,9 @@ fun escape_sidebar_state(s: &App_record >> _): void = let
     val () = s.qfocus := Off
     val () = s.prompt := PromptNone
     val () = app_fsm_step(s, ActEscape())
+    val () = buffer_clear(s.promptb)
 in
-    buffer_clear(s.promptb)
+    line_selection_reset(s)
 end
 
 fun apply_doc_font_delta(pf: !Ingress | s: &App_record >> _, delta: int): void = let

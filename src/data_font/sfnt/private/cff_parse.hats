@@ -174,50 +174,89 @@ fun cff_index_read{c,lim:nat}{pos:int | lim <= c}(
             cff_index_body(b, lim, pos, count)
     end
 
-fun cff_index_item_at{c,lim:nat}{pos,item:int | lim <= c; item >= 0}(
+(* The header of the INDEX at pos inside lim: its count, offset size, offset array and data base
+   (the byte before the first item). Read once per lookup; a malformed or absent INDEX reads as
+   the empty one (count 0), so it holds no item. The offset array lies inside lim (arr_bytes was
+   compared with the bytes left once), the base is at most lim. *)
+typedef CffHeadOf(lim:int,k:int) = [s,a,bs:nat | 1 <= s; s <= 4; bs <= lim] @{
+    count = int(k),
+    off_size = int(s),
+    arr = int(a),
+    base = int(bs)
+}
+
+typedef CffHead(lim:int) = [k:nat | k <= 65535] CffHeadOf(lim, k)
+
+fun cff_head_none{lim:nat}(lim: int(lim)): CffHead(lim) =
+    @{count = 0, off_size = 1, arr = 0, base = 0}
+
+fun cff_index_head{c,lim:nat}{pos:int | lim <= c}(
     b: !BufN(c),
     lim: int(lim),
-    pos: int(pos),
-    item: int(item)
-): CffSpanOf(lim) =
+    pos: int(pos)
+): CffHead(lim) =
     if pos < 0 then
-        cff_span_none(lim)
+        cff_head_none(lim)
     else if pos > lim then
-        cff_span_none(lim)
+        cff_head_none(lim)
     else if lim - pos < 3 then
-        cff_span_none(lim)
+        cff_head_none(lim)
     else let
         val count = cff_u16(b, pos)
         val sz = bufn_get(b, pos + 2)
     in
-        if item >= count then
-            cff_span_none(lim)
-        else if sz < 1 then
-            cff_span_none(lim)
+        if sz < 1 then
+            cff_head_none(lim)
         else if sz > 4 then
-            cff_span_none(lim)
+            cff_head_none(lim)
         else let
             val arr = pos + 3
             val arr_bytes = cff_scaled(sz, count + 1)
         in
             if arr_bytes > lim - arr then
-                cff_span_none(lim)
-            else let
-                val base = arr + arr_bytes - 1
-                val o0 = cff_read_off(b, lim, arr + cff_scaled(sz, item), sz)
-                val o1 = cff_read_off(b, lim, arr + cff_scaled(sz, item + 1), sz)
-            in
-                if o0 < 1 then
-                    cff_span_none(lim)
-                else if o1 < o0 then
-                    cff_span_none(lim)
-                else if o1 > lim - base then
-                    cff_span_none(lim)
-                else
-                    @{ok = true, offset = base + o0, length = o1 - o0}
-            end
+                cff_head_none(lim)
+            else
+                @{count = count, off_size = sz, arr = arr, base = arr + arr_bytes - 1}
         end
     end
+
+(* Item i of an INDEX whose header was read: i < count is the type of the index, so only the two
+   offsets of the item are compared (with each other and with the bytes after the base). *)
+fun cff_index_item{c,lim,k,i:nat | lim <= c; i < k}(
+    b: !BufN(c),
+    lim: int(lim),
+    h: CffHeadOf(lim, k),
+    item: int(i)
+): CffSpanOf(lim) = let
+    val sz = h.off_size
+    val o0 = cff_read_off(b, lim, h.arr + cff_scaled(sz, item), sz)
+    val o1 = cff_read_off(b, lim, h.arr + cff_scaled(sz, item + 1), sz)
+in
+    if o0 < 1 then
+        cff_span_none(lim)
+    else if o1 < o0 then
+        cff_span_none(lim)
+    else if o1 > lim - h.base then
+        cff_span_none(lim)
+    else
+        @{ok = true, offset = h.base + o0, length = o1 - o0}
+end
+
+(* Item item of the INDEX at pos, for an index read from outside (a glyph id, a font dict number):
+   it is compared with the count once. *)
+fun cff_index_item_at{c,lim:nat}{pos,item:int | lim <= c; item >= 0}(
+    b: !BufN(c),
+    lim: int(lim),
+    pos: int(pos),
+    item: int(item)
+): CffSpanOf(lim) = let
+    val h = cff_index_head(b, lim, pos)
+in
+    if item < h.count then
+        cff_index_item(b, lim, h, item)
+    else
+        cff_span_none(lim)
+end
 
 fun cff_signed32{c,p:nat | p + 4 <= c}(b: !BufN(c), p: int(p)): [v:int] int(v) = let
     val hi = cff_u16(b, p)
@@ -899,20 +938,6 @@ fun cff_lsubr_pos_for_gid{c,lim:nat}{g:int | lim <= c; g >= 0}(
         end
     end
 
-fun cff_index_count{c,lim:nat}{pos:int | lim <= c}(
-    b: !BufN(c),
-    lim: int(lim),
-    pos: int(pos)
-): [r:nat] int(r) =
-    if pos < 0 then
-        0
-    else if pos > lim then
-        0
-    else if lim - pos < 2 then
-        0
-    else
-        cff_u16(b, pos)
-
 (* The end of the context's table, valid only when the table lies inside the first len bytes
    (the image the query reads): a context built on other bytes has no glyphs or subroutines. *)
 typedef CffLimitOf(len:int) = [l:nat | l <= len] @{
@@ -955,60 +980,65 @@ in
         cff_slot_of(len, e.lim, cff_index_item_at(b, e.lim, ctx.charstrings, gid))
 end
 
-fun cff_gsubr_count_n{c:nat}(b: !BufN(c), ctx: SfntCffContext): [r:nat] int(r) = let
-    val e = cff_ctx_limit(bufn_len(b), ctx)
-in
-    if not(e.ok) then
-        0
-    else if ctx.gsubrs < 0 then
-        0
+(* The subroutine bias of the Type 2 specification for an INDEX of count subroutines. *)
+fun cff_subr_bias{k:nat}(count: int(k)): [r:int | r >= 107; r <= 32768] int(r) =
+    if count < 1240 then
+        107
+    else if count < 33900 then
+        1131
     else
-        cff_index_count(b, e.lim, ctx.gsubrs)
-end
+        32768
 
-fun cff_gsubr_window_n{c,i:nat}(b: !BufN(c), ctx: SfntCffContext, idx: int(i)): SfntWindowSlot = let
+(* The subroutines of one glyph: the context is bound to the image once (its limit) and, in a CID
+   face, the glyph's font dict is found through FDSelect once; the calls then only read INDEX
+   headers and items. *)
+fun cff_glyph_subrs_n{c,g:nat}(b: !BufN(c), ctx: SfntCffContext, gid: int(g)): SfntCffSubrs = let
     val len = bufn_len(b)
     val e = cff_ctx_limit(len, ctx)
 in
     if not(e.ok) then
-        cff_slot_none(len)
-    else if ctx.gsubrs < 0 then
-        cff_slot_none(len)
-    else
-        cff_slot_of(len, e.lim, cff_index_item_at(b, e.lim, ctx.gsubrs, idx))
-end
-
-fun cff_lsubr_count_n{c,g:nat}(b: !BufN(c), ctx: SfntCffContext, gid: int(g)): [r:nat] int(r) = let
-    val e = cff_ctx_limit(bufn_len(b), ctx)
-in
-    if not(e.ok) then
-        0
+        @{image = len, lim = 0, globals = ~1, locals = ~1}
     else let
-        val p = cff_lsubr_pos_for_gid(b, e.lim, ctx, gid)
+        val lsub = cff_lsubr_pos_for_gid(b, e.lim, ctx, gid)
     in
-        if p < 0 then 0 else cff_index_count(b, e.lim, p)
+        @{image = len, lim = e.lim, globals = ctx.gsubrs, locals = lsub}
     end
 end
 
-fun cff_lsubr_window_n{c,g,i:nat}(
+(* The subroutine an operand names in the INDEX at pos: the header is read once, the bias added,
+   and the biased index compared with the count once; the item read takes it as i < count. *)
+fun cff_subr_item{c,lim:nat}{pos,i:int | lim <= c}(
     b: !BufN(c),
-    ctx: SfntCffContext,
-    gid: int(g),
-    idx: int(i)
+    lim: int(lim),
+    pos: int(pos),
+    operand: int(i)
+): CffSpanOf(lim) = let
+    val h = cff_index_head(b, lim, pos)
+    val bidx = operand + cff_subr_bias(h.count)
+in
+    if bidx < 0 then
+        cff_span_none(lim)
+    else if bidx >= h.count then
+        cff_span_none(lim)
+    else
+        cff_index_item(b, lim, h, bidx)
+end
+
+(* The glyph's subroutines are bound to the bytes by one comparison of the image length (subrs
+   found over other bytes find nothing). *)
+fun cff_subr_window_n{c,n,l:nat}{pos,i:int | l <= n}(
+    b: !BufN(c),
+    image: int(n),
+    lim: int(l),
+    pos: int(pos),
+    operand: int(i)
 ): SfntWindowSlot = let
     val len = bufn_len(b)
-    val e = cff_ctx_limit(len, ctx)
 in
-    if not(e.ok) then
+    if image != len then
         cff_slot_none(len)
-    else let
-        val p = cff_lsubr_pos_for_gid(b, e.lim, ctx, gid)
-    in
-        if p < 0 then
-            cff_slot_none(len)
-        else
-            cff_slot_of(len, e.lim, cff_index_item_at(b, e.lim, p, idx))
-    end
+    else
+        cff_slot_of(len, lim, cff_subr_item(b, lim, pos, operand))
 end
 
 implement sfnt_cff_context_empty() = cff_ctx_invalid()
@@ -1025,14 +1055,6 @@ in
     r
 end
 
-implement sfnt_cff_subr_bias(count) =
-    if count < 1240 then
-        107
-    else if count < 33900 then
-        1131
-    else
-        32768
-
 implement sfnt_cff_glyph_window(b, ctx, gid) = let
     val () = buf_index_var(b)
     val r = cff_glyph_window_n(b, ctx, gid)
@@ -1041,33 +1063,25 @@ in
     r
 end
 
-implement sfnt_cff_gsubr_count(b, ctx) = let
+implement sfnt_cff_glyph_subrs(b, ctx, gid) = let
     val () = buf_index_var(b)
-    val r = cff_gsubr_count_n(b, ctx)
+    val r = cff_glyph_subrs_n(b, ctx, gid)
     val () = buf_unindex_var(b)
 in
     r
 end
 
-implement sfnt_cff_gsubr_window(b, ctx, idx) = let
+implement sfnt_cff_gsubr(b, subrs, operand) = let
     val () = buf_index_var(b)
-    val r = cff_gsubr_window_n(b, ctx, idx)
+    val r = cff_subr_window_n(b, subrs.image, subrs.lim, subrs.globals, operand)
     val () = buf_unindex_var(b)
 in
     r
 end
 
-implement sfnt_cff_lsubr_count(b, ctx, gid) = let
+implement sfnt_cff_lsubr(b, subrs, operand) = let
     val () = buf_index_var(b)
-    val r = cff_lsubr_count_n(b, ctx, gid)
-    val () = buf_unindex_var(b)
-in
-    r
-end
-
-implement sfnt_cff_lsubr_window(b, ctx, gid, idx) = let
-    val () = buf_index_var(b)
-    val r = cff_lsubr_window_n(b, ctx, gid, idx)
+    val r = cff_subr_window_n(b, subrs.image, subrs.lim, subrs.locals, operand)
     val () = buf_unindex_var(b)
 in
     r

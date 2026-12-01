@@ -1159,36 +1159,6 @@ implement sfnt_info_slot{m}(info, table) =
         | TableHmtx() => span_slot{m}(true, info.hmtx.offset, info.hmtx.length)
         | TableCff() => span_slot{m}(info.loca_entries = 0, info.cff.offset, info.cff.length)
 
-fun hide_tables{n:nat}(info: SfntInfoOf(n)): SfntInfoOf(n) =
-    @{
-        image = info.image,
-        tables = 0,
-        units = info.units,
-        ascender = info.ascender,
-        descender = info.descender,
-        line_gap = info.line_gap,
-        glyphs = info.glyphs,
-        hmetrics = info.hmetrics,
-        long_loca = info.long_loca,
-        loca_entries = info.loca_entries,
-        outline = info.outline,
-        glyf = info.glyf,
-        loca = info.loca,
-        cff = info.cff,
-        hmtx = info.hmtx,
-        cmap = info.cmap,
-        head = info.head,
-        hhea = info.hhea,
-        maxp = info.maxp,
-        cmap_table = info.cmap_table,
-        kern = info.kern,
-        gsub = info.gsub,
-        gpos = info.gpos,
-        gdef = info.gdef
-    }
-
-implement sfnt_info_hide_tables(info) = hide_tables(info)
-
 (* ---- binding a face to the bytes it is read under ---- *)
 
 fun info_bound{n,m:nat}(info: SfntInfoOf(n), m: int(m)): SfntInfoOf(m) =

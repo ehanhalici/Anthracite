@@ -172,8 +172,27 @@ datavtype EnvRead =
 fun ingress_env(pf: !Ingress | name: string): EnvRead
 (* A switch variable: "1" is on, "0" off, unset is unset_value; any other value (an empty
    one included) is rejected as env.<name> (logged once here) and takes unset_value under
-   the name fallback. *)
+   the name fallback. It allocates nothing (no EnvRead box), so it may be read before the
+   arena is configured. *)
 fun ingress_env_switch(pf: !Ingress | name: string, unset_value: bool, fallback: string): bool
+
+(* The largest byte count a variable may name: beyond any address space, and small enough
+   that reading one more digit (count * 10 + 9) stays inside a 64-bit lint. *)
+macdef INGRESS_ENV_BYTES_MAX = 4611686018427387904L
+
+(* A byte count read from the environment: given is true when the variable holds a count
+   (bytes, 0..INGRESS_ENV_BYTES_MAX); false when it is not set (bytes 0, the caller's
+   default, no log) or set to a value that is not a count (bytes 0, rejected and logged). *)
+typedef EnvBytes = @{
+    given = bool,
+    bytes = [b:nat] lint(b)
+}
+
+(* A byte count variable: decimal digits only. An empty value or one with any other
+   character is rejected as env.<name> (malformed), a count above INGRESS_ENV_BYTES_MAX as
+   out_of_range; both are logged once here under the name fallback and read as not given.
+   It allocates nothing, so it may be read before the arena is configured. *)
+fun ingress_env_bytes(pf: !Ingress | name: string, fallback: string): EnvBytes
 (* A path variable: its value when set, "" when unset (the caller's default). An empty
    value is rejected as env.<name> (logged once here, fallback) and reads as unset. *)
 fun ingress_env_path(pf: !Ingress | name: string, fallback: string): string

@@ -32,7 +32,7 @@ fun attach{n:nat}(
         properties = GlyphSourceRaw()
     }
 in
-    GlyphRunEdited(GlyphRun(phase, next, s), GlyphUpdated(), node)
+    GlyphRunEdited(GlyphRun(phase, next, s), GlyphUpdated())
 end
 
 fun linked{n:nat}(
@@ -45,8 +45,7 @@ fun linked{n:nat}(
     case+ glyph_storage_link(s, meta.tail) of
     | @{at = false, done = true, node = _} => attach(phase, meta, s, node, ~1, seed)
     | @{at = true, done = _, node = tail} => attach(phase, meta, s, node, tail, seed)
-    | @{at = false, done = false, node = _} =>
-        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode(), ~1)
+    | @{at = false, done = false, node = _} => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode())
 
 fun room{n:nat}(
     phase: GlyphRunPhase(0),
@@ -60,7 +59,7 @@ in
     if used < count then
         linked(phase, meta, s, used, seed)
     else
-        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphCapacity(), ~1)
+        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphCapacity())
 end
 
 implement glyph_run_append(run, seed) = let
@@ -68,9 +67,9 @@ implement glyph_run_append(run, seed) = let
     var mm: GlyphRunMeta = meta
 in
     if not(glyph_run_glyph(mm, seed.glyph)) then
-        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain(), ~1)
+        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
     else if not(glyph_run_seed(mm, seed)) then
-        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphSource(), ~1)
+        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphSource())
     else
         room(phase, meta, s, seed)
 end

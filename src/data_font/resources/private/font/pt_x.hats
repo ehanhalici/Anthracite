@@ -291,37 +291,28 @@ implement font_cff_glyph_window(f, gid) =
             res
         end
 
-implement font_cff_gsubr_count(f) =
+implement font_cff_glyph_subrs(f, gid) =
     case+ f of
     | @FONT(s) => let
-            val n = sfnt_cff_gsubr_count(s.file, s.cff_ctx)
-        in
-            fold@(f);
-            n
-        end
-
-implement font_cff_gsubr_window(f, idx) =
-    case+ f of
-    | @FONT(s) => let
-            val res = sfnt_cff_gsubr_window(s.file, s.cff_ctx, idx)
+            val res = sfnt_cff_glyph_subrs(s.file, s.cff_ctx, gid)
         in
             fold@(f);
             res
         end
 
-implement font_cff_lsubr_count(f, gid) =
+implement font_cff_gsubr(f, subrs, operand) =
     case+ f of
     | @FONT(s) => let
-            val n = sfnt_cff_lsubr_count(s.file, s.cff_ctx, gid)
+            val res = sfnt_cff_gsubr(s.file, subrs, operand)
         in
             fold@(f);
-            n
+            res
         end
 
-implement font_cff_lsubr_window(f, gid, idx) =
+implement font_cff_lsubr(f, subrs, operand) =
     case+ f of
     | @FONT(s) => let
-            val res = sfnt_cff_lsubr_window(s.file, s.cff_ctx, gid, idx)
+            val res = sfnt_cff_lsubr(s.file, subrs, operand)
         in
             fold@(f);
             res

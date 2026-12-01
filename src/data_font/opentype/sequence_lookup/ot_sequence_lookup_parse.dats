@@ -74,3 +74,35 @@ implement ot_sequence_lookup_parse(b, s, glyphs, d) =
     | ~SequenceLookupBoundRejected(e) => SequenceLookupRejected(e)
     | ~SequenceLookupBoundAccepted(lookup) =>
         SequenceLookupAccepted(OtSequenceLookup(bufn_capacity(b), lookup))
+
+(* The deleting lookup's header with no subtables and an empty table array: no glyph matches it,
+   so it never reaches the run engine. *)
+fun inert{nb:nat}(image: int(nb), lookup: OtSequenceLookupOf(0, nb)): OtSequenceLookup(2) = let
+    val+ ~OtSequenceLookupAt(h, glyphs, tables) = lookup
+    val () = ot_sequence_tables_dispose(tables)
+    val bare: OtLookupInfo(1) = @{
+        span = h.span,
+        action = h.action,
+        flags = h.flags,
+        count = 0,
+        markSet = h.markSet
+    }
+    val () = println!(
+        "event=gsub_multiple status=inert reason=deleting_sequence fallback=lookup_without_subtables"
+    )
+in
+    OtSequenceLookup(image, OtSequenceLookupAt(bare, glyphs, ot_sequence_tables_make{nb}(image, 0)))
+end
+
+(* The Multiple read was rejected with e: the lookup is kept inert only when it reads cleanly with
+   empty sequences allowed; otherwise e stands. *)
+fun deleting{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int, e: OtError): OtSequenceLookupRead(2) =
+    case+ ot_sequence_lookup_parse_bound(b, s, glyphs, GsubDeletion()) of
+    | ~SequenceLookupBoundRejected(other) => SequenceLookupRejected(e)
+    | ~SequenceLookupBoundAccepted(lookup) =>
+        SequenceLookupAccepted(inert(bufn_capacity(b), lookup))
+
+implement ot_multiple_lookup_parse(b, s, glyphs) =
+    case+ ot_sequence_lookup_parse(b, s, glyphs, GsubMultiple()) of
+    | ~SequenceLookupRejected(e) => deleting(b, s, glyphs, e)
+    | ~SequenceLookupAccepted(t) => SequenceLookupAccepted(t)

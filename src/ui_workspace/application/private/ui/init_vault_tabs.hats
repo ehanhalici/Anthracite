@@ -336,6 +336,8 @@ in
         menu_sub_w = 200,
         menu_tree_idx = ~1,
         paste_plain = Off,
+        line_sel = @{caret = 0, mark = 0},
+        line_paste = Off,
         tree_sort = SortNameAsc,
         run = run_prefs_default(),
         answers_stale = true,

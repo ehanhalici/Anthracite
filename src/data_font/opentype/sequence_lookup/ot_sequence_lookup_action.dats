@@ -13,11 +13,13 @@ implement ot_sequence_action_matches(domain, action) =
             case+ domain of
             | GsubMultiple() => true
             | GsubAlternate() => false
+            | GsubDeletion() => true
         )
     | SubAlternate() => (
             case+ domain of
             | GsubMultiple() => false
             | GsubAlternate() => true
+            | GsubDeletion() => false
         )
     | SubSingle() => false
     | SubLigature() => false

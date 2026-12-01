@@ -66,7 +66,9 @@ başlık metnine duyarlıdır; biçimlendirme/harf normalleştirmesi iddia edilm
 Gömü arka plan ve çerçeve olmadan, solda mavi bir çubukla çizilir; metin çubuktan bir
 satır yüksekliği içeridedir. Liste veya alıntı satırındaki gömünün çubuğu da bir satır
 yüksekliği içeriden başlar. Liste maddesinin gömüsü madde işaretinin altındaki satıra
-yerleşir. İlk satır dışındaki H1–H5 başlıkların üstünde ek bölüm aralığı vardır.
+yerleşir (görev kutusu varsa onun altındaki satıra). Bir gömmenin satırında liste, alıntı ve
+görev öneklerinden sonra başka içerik varsa gömme satır içi sayılır ve kutusu metnin altına
+yerleşir; `- ![[x]]` gibi satırlar blok gömme olarak kalır (Obsidian düzeni). İlk satır dışındaki H1–H5 başlıkların üstünde ek bölüm aralığı vardır.
 
 Embed kutusunda düz tıklama hedef sekmesini açar/yeniden kullanır. 5 px'lik
 sürükleme metin seçer ve hedef açmayı iptal eder; seçim tek kutunun hedef
@@ -152,3 +154,27 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
   yeniden kurulmasıyla giderildi. [ui_keymap.sats](../src/ui_workspace/commands/ui_keymap.sats)
   `keybindings.json` üzerinden tek tuş ve Emacs tarzı iki adımlı chord dizilerini
   (`C-x C-s`, `M-...`, `unbind`) destekler.
+- **Tek satırlı alanlar:** Dosya ağacındaki yeniden adlandırma alanı, yeni dosya/klasör
+  adı, kasa yolu ve arama kutusu aynı satır düzenleyicisini (`edit_line`,
+  [ui_menu.sats](../src/ui_workspace/commands/ui_menu.sats)) paylaşır. Seçim modeli imleç ve
+  işaretin bayt konumlarıdır (`LineSelection = @{caret, mark}`, UTF-8 karakter başlarında;
+  işaret imlece eşitse seçim yoktur). Buf uzunluğu tipte taşınmadığı için konumların
+  `<= uzunluk` olduğu tiple kanıtlanamaz: metnin dışına düşen konum okunurken metnin sonu
+  sayılır (`edit_line_caret` / `edit_line_mark`). Sol/Sağ imleci bir UTF-8 karakter kaydırır
+  (başta Sol, sonda Sağ bir şey yapmaz), Home/End başa/sona götürür; Shift ile aynı tuşlar
+  işareti yerinde bırakıp kısmi seçim yapar. Shift'siz ok seçimi bırakır: Sol seçimin başına,
+  Sağ sonuna; Yukarı/Aşağı seçimi imlecin olduğu yerde bırakır. Yazma ve yapıştırma imlece
+  eklenir, Backspace imleçten önceki, Delete sonraki karakteri siler; seçim varken üçü de
+  seçilen aralığın yerine geçer ya da onu siler. Ctrl+A tümünü seçer; Ctrl+C / Ctrl+X seçimi
+  panoya koyar (seçim yokken bir şey yapmaz; kesme metni de siler); Ctrl+V panoyu ister,
+  gelen metin imlece, seçimin yerine yazılır (`edit_line_paste`): baştaki ve sondaki satır
+  sonları atılır, aradaki her satır sonu (CR, LF, CR LF) bir boşluk olur, öbür denetim
+  baytları atılır. Metin kutudan uzunsa imleç görünür kalır: imleç görünür alanı aşınca
+  metin, seçimi ve imleçle birlikte sola kayar, imleç sağ kenarda durur
+  (`ui_line_edit_draw`, yalnız odaklı kutuda; odaksız kutu metnin başını gösterir). İmleci
+  ve seçimi tutan tek durum klavyeyi alan alanındır (`line_sel`): bir prompt açılınca ya da
+  kapanınca, arama paneli açılınca ve her fare basışından sonra imleç o anda klavyeyi alan
+  alanın sonuna gelir, seçim kalmaz (`line_selection_reset`; yeniden adlandırmada mevcut ad
+  dolu gelir, imleç sonda). Fareyle imleç konumlama ve sürükleyerek seçim yoktur. Yapıştırma
+  isteği beklerken (`line_paste`) gelen pano metni belgeye değil o anda klavyeyi alan alana
+  gider; arama kutusunda arama yenilenir. Sözleşme: `line_edit_contracts`.

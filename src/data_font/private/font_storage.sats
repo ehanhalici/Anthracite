@@ -121,10 +121,11 @@ fun font_note_primary_path(f: !Font, path: string): void
 fun font_note_fallback_path(f: !Font, path: string): void
 fun font_outline_is_cff(f: !Font): bool
 fun font_cff_glyph_window{g:nat}(f: !Font, gid: int(g)): SfntWindowSlot
-fun font_cff_gsubr_count(f: !Font): [n:nat] int(n)
-fun font_cff_gsubr_window{i:nat}(f: !Font, idx: int(i)): SfntWindowSlot
-fun font_cff_lsubr_count{g:nat}(f: !Font, gid: int(g)): [n:nat] int(n)
-fun font_cff_lsubr_window{g,i:nat}(f: !Font, gid: int(g), idx: int(i)): SfntWindowSlot
+(* The subroutines of a glyph are found once (font_cff_glyph_subrs); a call names one by its
+   unbiased operand (sfnt_cff_gsubr / sfnt_cff_lsubr). *)
+fun font_cff_glyph_subrs{g:nat}(f: !Font, gid: int(g)): SfntCffSubrs
+fun font_cff_gsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)): SfntWindowSlot
+fun font_cff_lsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)): SfntWindowSlot
 (* The CFF operand stack has 64 words (the VM keeps at most 48 values). *)
 fun font_cff_stk_get{i:nat | i < 64}(f: !Font, i: int(i)): int
 fun font_cff_stk_set{i:nat | i < 64}(f: !Font, i: int(i), v: int): void

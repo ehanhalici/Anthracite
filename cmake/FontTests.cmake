@@ -72,3 +72,22 @@ if(ANTHRACITE_FC_MATCH)
     message(WARNING "native_graphics_contracts unavailable: DejaVu Sans Mono fixture is missing")
   endif()
 endif()
+# Type 2 subroutine calls over synthetic CFF faces built byte by byte (bias edges, nesting,
+# missing indices, CID FDSelect locals): the decoded outlines are pinned in a golden file.
+set(CFF_SUBR_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/cff_subr_contracts_dats.c")
+add_custom_command(OUTPUT "${CFF_SUBR_GENERATED}"
+  COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    -d "${ANTHRACITE_TEST_cff_subr_contracts}"
+  COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    -o "${CFF_SUBR_GENERATED}" -d "${ANTHRACITE_TEST_cff_subr_contracts}"
+  DEPENDS "${ANTHRACITE_TEST_cff_subr_contracts}" tests/support/test_os_airlock.sats
+    tests/support/test_font_files.hats ${ATS_INTERFACES})
+add_executable(cff_subr_contracts EXCLUDE_FROM_ALL "${CFF_SUBR_GENERATED}")
+target_compile_definitions(cff_subr_contracts PRIVATE ATS_MEMALLOC_LIBC)
+target_link_libraries(cff_subr_contracts PRIVATE anthracite_host native_text_engine m
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME cff_subr_contracts COMMAND "${CMAKE_COMMAND}"
+  "-DEXECUTABLE=$<TARGET_FILE:cff_subr_contracts>"
+  "-DFIXTURE=${CMAKE_CURRENT_BINARY_DIR}/cff_subr_fixture.otf"
+  "-DGOLDEN=${CMAKE_SOURCE_DIR}/tests/font/raster/cff_subr_contracts.golden"
+  -P "${CMAKE_SOURCE_DIR}/tests/font/raster/compare_cff_subr.cmake")

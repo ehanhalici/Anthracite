@@ -6,7 +6,7 @@ fun single{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int): OtSubstitutio
     | ~SingleLookupAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphSingle(h, t))
 
 fun multiple{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int): OtSubstitutionGraphEntryRead =
-    case+ ot_sequence_lookup_parse(b, h.span, glyphs, GsubMultiple()) of
+    case+ ot_multiple_lookup_parse(b, h.span, glyphs) of
     | ~SequenceLookupRejected(e) => SubGraphEntryRejected(e)
     | ~SequenceLookupAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphMultiple(h, t))
 

@@ -31,7 +31,7 @@ fun expand{n,c,u:nat}{k:pos | 4 * k <= c; u + k - 1 <= n}(
     val added: Nat = count - 1
     val next = glyph_run_expansion_meta(meta, node, last, added)
 in
-    GlyphRunEdited(GlyphRun(phase, next, s), GlyphUpdated(), at)
+    GlyphRunEdited(GlyphRun(phase, next, s), GlyphUpdated())
 end
 
 fun table{n,c,u:nat}{k:pos | u + k - 1 <= n}(
@@ -45,9 +45,9 @@ fun table{n,c,u:nat}{k:pos | u + k - 1 <= n}(
     used: int(u)
 ): GlyphRunEdit(1) =
     if 4 * count > bufn_capacity(output) then
-        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain(), ~1)
+        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
     else if not(glyph_run_outputs(meta, output, count)) then
-        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain(), ~1)
+        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
     else
         expand(phase, meta, s, at, node, used, output, count)
 
@@ -62,7 +62,7 @@ fun fitted{n,c,u:nat}{k:pos}(
     used: int(u)
 ): GlyphRunEdit(1) =
     if used + count - 1 > glyph_storage_count(s) then
-        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphCapacity(), ~1)
+        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphCapacity())
     else
         table(phase, meta, s, at, node, output, count, used)
 
@@ -73,12 +73,12 @@ implement glyph_run_multiple(run, node, output, count) = let
     var mm: GlyphRunMeta = meta
 in
     case+ glyph_run_live(s, mm, node) of
-    | @{found = false, at = _} => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode(), ~1)
+    | @{found = false, at = _} => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode())
     | @{found = true, at = at} =>
         if k < 1 then
-            GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain(), ~1)
+            GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
         else if k > GLYPH_RUN_OUTPUT_LIMIT then
-            GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain(), ~1)
+            GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
         else let
             val used = meta.used
         in

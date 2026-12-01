@@ -39,6 +39,7 @@ fun count_valid{kind:int}(domain: GsubSequenceDomain(kind), count: int): bool =
     case+ domain of
     | GsubMultiple() => igt(count, 0)
     | GsubAlternate() => true
+    | GsubDeletion() => true
 
 fun sequence{kind:int}{n,o,l:nat | o + l <= n}(
     b: !BufN(n),

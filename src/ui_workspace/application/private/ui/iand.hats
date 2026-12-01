@@ -163,6 +163,10 @@ vtypedef App_record = @{
     menu_sub_w = int,
     menu_tree_idx = int,
     paste_plain = Toggle,
+    (* the selection of the line editor that takes the keys (prompt, vault path or search
+       query; one at a time), and whether a paste for it waits for the clipboard *)
+    line_sel = LineSelection,
+    line_paste = Toggle,
     tree_sort = TreeSort,
     (* the settings window's choices (config.json) *)
     run = RunPrefs,
@@ -678,3 +682,16 @@ fun topbar_tabs_x0(s: &App_record): int =
         imax(124, s.sidew)
     else
         124
+
+(* A prompt or the vault path field takes the keys (else the search query, when it has the focus). *)
+fun line_prompt_has_keys(s: &App_record): bool =
+    is_on(s.vault_select) orelse not(is_prompt_none(s.prompt))
+
+(* The line editor that takes the keys now starts with its caret at the end of its text, nothing
+   selected: called where the focus may have moved to another field or a field's text was
+   replaced (a prompt opens or closes, the search panel opens, a press). *)
+fun line_selection_reset(s: &App_record >> _): void =
+    if line_prompt_has_keys(s) then
+        s.line_sel := line_selection_end(s.promptb)
+    else
+        s.line_sel := line_selection_end(s.query)

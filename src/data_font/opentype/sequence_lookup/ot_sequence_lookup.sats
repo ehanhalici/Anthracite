@@ -36,6 +36,15 @@ fun ot_sequence_lookup_parse{kind:int}{nb:nat}(
     glyphs: int,
     domain: GsubSequenceDomain(kind)
 ): OtSequenceLookupRead(kind)
+(* A Multiple lookup of a substitution graph. One that only deletes glyphs (an empty sequence,
+   which reads cleanly under GsubDeletion) is kept with no subtables: the run engine has no
+   deletion, so it substitutes nothing and the face's other lookups still run. Any other fault
+   rejects it, as ot_sequence_lookup_parse does. *)
+fun ot_multiple_lookup_parse{nb:nat}(
+    b: !BufN(nb),
+    span: OtSpan,
+    glyphs: int
+): OtSequenceLookupRead(2)
 fun ot_multiple_lookup_query(b: !Buf, lookup: !OtSequenceLookup(2), glyph: int): GsubSequenceView
 fun ot_multiple_lookup_query_n{nb:nat}(
     b: !BufN(nb),

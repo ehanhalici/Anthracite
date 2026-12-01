@@ -16,24 +16,24 @@ in
     | @{found = false, at = _} => let
             prval () = fold@(run)
         in
-            GlyphRunEdited(run, GlyphNode(), ~1)
+            GlyphRunEdited(run, GlyphNode())
         end
     | @{found = true, at = at} =>
         case+ glyph_run_attachment_check(s, meta, node, p) of
         | AttachmentInvalid() => let
                 prval () = fold@(run)
             in
-                GlyphRunEdited(run, GlyphNode(), ~1)
+                GlyphRunEdited(run, GlyphNode())
             end
         | AttachmentCycle() => let
                 prval () = fold@(run)
             in
-                GlyphRunEdited(run, GlyphOrder(), ~1)
+                GlyphRunEdited(run, GlyphOrder())
             end
         | AttachmentValid() => let
                 val () = glyph_storage_set_position(s, at, p)
                 prval () = fold@(run)
             in
-                GlyphRunEdited(run, GlyphUpdated(), at)
+                GlyphRunEdited(run, GlyphUpdated())
             end
 end

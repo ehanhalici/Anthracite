@@ -519,7 +519,8 @@ fun draw_vault_new_field(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void 
     val fx = iadd(g.mx, g.list_x)
     val py = iadd(g.my, g.input_y)
     val ih = vault_input_h(g)
-    val qlen = buf_len(s.promptb)
+    val qcaret = edit_line_caret(s.promptb, s.line_sel)
+    val qmark = edit_line_mark(s.promptb, s.line_sel)
     val () = rend_rect(r, fx, iadd(g.my, g.divider_y), g.list_w, 1, col_line())
     val () = vault_section_label(f, r, fx, iadd(g.my, g.label_y), "YENİ KASA YOLU")
     val () = ui_line_edit_draw(
@@ -530,8 +531,8 @@ fun draw_vault_new_field(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void 
         g.input_w,
         ih,
         s.promptb,
-        qlen,
-        qlen,
+        qcaret,
+        qmark,
         On,
         "/home/kullanici/Notlar"
     )

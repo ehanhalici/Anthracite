@@ -208,14 +208,16 @@ fun key_editor_step{n:nat}(
     val act = is_prompt_none(s.prompt) andalso is_off(s.qfocus)
     val pr =
         if not(is_prompt_none(s.prompt)) then
-            edit_line(s.promptb, k, text)
+            edit_line(s.promptb, s.line_sel, s.clip, k, text)
         else
             EditNone
     val qr =
         if is_on(s.qfocus) andalso is_prompt_none(s.prompt) then
-            edit_line(s.query, k, text)
+            edit_line(s.query, s.line_sel, s.clip, k, text)
         else
             EditNone
+    val () = line_edit_clipboard(s, p, pr)
+    val () = line_edit_clipboard(s, p, qr)
     val () = search_query_edit(pf | s, qr)
     val hit_go = is_on(s.qfocus) andalso is_edit_submit(qr) andalso igt(s.hn, 0)
     val () = if hit_go then search_hit_focus(pf | s) else ()
@@ -259,7 +261,7 @@ fun on_key{n:nat}(
         in
             fold@(a)
         end else if is_on(s.vault_select) then let
-            val () = handle_vault_select_key(pf | s, k, text)
+            val () = handle_vault_select_key(pf | s, p, k, text)
         in
             fold@(a)
         end else let

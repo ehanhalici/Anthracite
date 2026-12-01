@@ -12,6 +12,7 @@ staload "core_runtime/application.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/worker_config.sats"
+staload "core_runtime/arena_config.sats"
 staload "data_ast/document/doc.sats"
 staload "foundation/instant.sats"
 staload "effect/need.sats"
@@ -174,9 +175,11 @@ fun run_mode(pf: !Ingress | mode: RunMode): void =
 
 (* The process opens its one Ingress capability here and closes it on the way out;
    readers of outside input receive it from here (src/ingress/ingress.sats). The
-   arguments are parsed once, here. *)
+   arguments are parsed once, here. The arena is configured first: nothing before it
+   allocates (an allocation would open the arena with its defaults). *)
 implement main0() = let
     val (ingress | ()) = ingress_open()
+    val () = arena_config_apply(arena_config_read(ingress | ))
     val () = performance_runtime_init()
     val () = workers_configure(worker_config_read(ingress | ))
     val () = workers_set_search_limit(worker_search_limit(ingress | ))

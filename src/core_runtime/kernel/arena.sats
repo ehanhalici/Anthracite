@@ -2,9 +2,9 @@
    implemented in ATS2 by core_runtime/kernel/arena.dats over the root cells
    and syscalls of kernel.cats. It never allocates itself.
 
-   Layout: one large virtual reservation (min(RAM/4, 64 GB), or
-   ANTHRACITE_ARENA_MAX), committed in big steps (first 100 MB with
-   MADV_HUGEPAGE and a background prefault, then 64 MB), carved into 2 MB
+   Layout: one large virtual reservation (min(RAM/4, 64 GB), or the configured
+   reserve_cap), committed in big steps (first 100 MB with MADV_HUGEPAGE and a
+   background prefault, then 64 MB), carved into 2 MB
    segments of 64 KB pages. Each thread owns its segments and keeps
    per-size-class free lists (40 classes up to 32 KB), so the fast path
    touches only thread-private cache lines. A block freed by another thread is
@@ -18,10 +18,39 @@
    cached spans) is checked against the reservation and its segment header
    before use; a violated invariant aborts instead of corrupting memory.
 
-   ANTHRACITE_ARENA=0 routes everything to libc (comparison / diagnosis). *)
+   Configuration: the kernel reads no environment. The arena opens once, either
+   through arena_configure (the shell: src/main.dats hands it the ArenaConfig that
+   core_runtime/arena_config.sats reads from ANTHRACITE_ARENA, _ARENA_MAX and
+   _ARENA_NO_PREFAULT through the Ingress door, before the first ATS allocation) or
+   lazily at the first allocation with arena_config_default(). enabled = false routes
+   everything to libc (comparison / diagnosis). *)
 %{#
 #include "core_runtime/kernel/kernel.cats"
 %}
+
+(* The smallest reservation the arena opens with (its first commit, 100 MiB), the largest
+   (64 GiB), and the cap that asks for the automatic size, min(RAM/4, ARENA_RESERVE_LIMIT). *)
+macdef ARENA_RESERVE_MIN = 104857600L
+macdef ARENA_RESERVE_LIMIT = 68719476736L
+macdef ARENA_RESERVE_AUTO = 0L
+
+typedef ArenaConfig = @{
+    enabled = bool, (* false: every allocation goes to libc *)
+    reserve_cap = lint, (* ARENA_RESERVE_AUTO, or bytes in ARENA_RESERVE_MIN..ARENA_RESERVE_LIMIT *)
+    prefault = bool (* fault the first commit in on a background thread *)
+}
+
+(* On, automatic reservation, prefault on: what the arena opens with when the first
+   allocation comes before arena_configure. A function, not a val: a module built with
+   ATS_DYNLOADFLAG 0 never runs its top-level initialisers. *)
+fun arena_config_default(): ArenaConfig
+
+(* Opens the arena with config when this call is the one that opens it: true. False when
+   the arena was already open (or is being opened by another thread): config is not used.
+   A reserve_cap outside ARENA_RESERVE_MIN..ARENA_RESERVE_LIMIT is not one the shell hands
+   over (it rejects such values); below the minimum the arena takes the automatic size,
+   above the limit the limit. It allocates nothing. *)
+fun arena_configure(config: ArenaConfig): bool
 
 fun arena_malloc(size: size_t): ptr = "ext#anth_arena_malloc"
 fun arena_calloc(count: size_t, size: size_t): ptr = "ext#anth_arena_calloc"

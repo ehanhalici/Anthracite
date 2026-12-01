@@ -16,7 +16,7 @@ fun outputs{nb:nat}{n,c,i,k:nat | 4 * (i + n) <= c; i + n <= k} .<n>. (
     end
 
 fun reserve(run: &GlyphRun(1) >> GlyphRun(1), capacity: int): GlyphPassStatus = let
-    val+ ~GlyphRunEdited(result, status, node) = glyph_run_reserve(run, capacity)
+    val+ ~GlyphRunEdited(result, status) = glyph_run_reserve(run, capacity)
     val () = run := result
 in
     glyph_substitution_edit_status(status)
@@ -30,7 +30,7 @@ fun expand{c:nat}(
     next: int,
     used: int
 ): GlyphSubstitutionStep = let
-    val+ ~GlyphRunEdited(result, status, id) = glyph_run_multiple(run, node, output, count)
+    val+ ~GlyphRunEdited(result, status) = glyph_run_multiple(run, node, output, count)
     val () = run := result
 in
     glyph_substitution_done(

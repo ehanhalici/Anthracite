@@ -16,18 +16,18 @@ in
     | @{found = false, at = _} => let
             prval () = fold@(run)
         in
-            GlyphRunEdited(run, GlyphNode(), ~1)
+            GlyphRunEdited(run, GlyphNode())
         end
     | @{found = true, at = at} =>
         if not(glyph_run_glyph(meta, glyph)) then let
             prval () = fold@(run)
         in
-            GlyphRunEdited(run, GlyphDomain(), ~1)
+            GlyphRunEdited(run, GlyphDomain())
         end else let
             var old: GlyphCore = glyph_storage_core(s, at)
             val () = glyph_storage_set_core(s, at, glyph_run_new_glyph(old, glyph))
             prval () = fold@(run)
         in
-            GlyphRunEdited(run, GlyphUpdated(), at)
+            GlyphRunEdited(run, GlyphUpdated())
         end
 end

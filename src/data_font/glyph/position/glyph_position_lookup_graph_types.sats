@@ -42,8 +42,8 @@ datavtype GlyphPositionLookupGraphStack =
 (* The lookup-by-node tables of one pass: l lookups of width w (the used nodes) in row-major cells, c = l*w proven
    once by the MUL witness. nodes/ranks/active hold one typed slot per cell, counts one per lookup, so a row start o
    with o + w <= c addresses its nodes at the linear offset o + node and every stored word is read back with its
-   range: a node is a link id, a rank lies in -1..w (-1: the node is not kept), a count in 0..w. *)
-typedef GlyphPositionLookupGraphRank(w:int) = [r:int | r >= ~1; r <= w] int(r)
+   range: a node is a link id, a rank lies in -1..w-1 (-1: the node is not kept), a count in 0..w. *)
+typedef GlyphPositionLookupGraphRank(w:int) = [r:int | r >= ~1; r < w] int(r)
 typedef GlyphPositionLookupGraphCount(w:int) = [k:nat | k <= w] int(k)
 
 datavtype GlyphPositionLookupGraphMapOf(int,int,int) =

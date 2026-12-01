@@ -69,3 +69,24 @@ endforeach()
 if(output MATCHES "kind=env.ANTHRACITE_INGRESS_TEST_UNSET")
   message(FATAL_ERROR "An unset variable was logged as a rejection: ${output}")
 endif()
+# A byte count variable (read without allocating, for the arena's settings): empty, a unit or
+# a sign is malformed, a count past INGRESS_ENV_BYTES_MAX out_of_range; each logged once.
+foreach(entry ANTHRACITE_INGRESS_TEST_EMPTY:malformed ANTHRACITE_INGRESS_TEST_BYTES_UNIT:malformed
+    ANTHRACITE_INGRESS_TEST_BYTES_SIGN:malformed ANTHRACITE_INGRESS_TEST_BYTES_OVER:out_of_range
+    ANTHRACITE_INGRESS_TEST_BYTES_HUGE:out_of_range)
+  string(REPLACE ":" ";" parts "${entry}")
+  list(GET parts 0 name)
+  list(GET parts 1 reason)
+  set(line "event=ingress kind=env.${name} status=rejected reason=${reason} fallback=test_bytes_default")
+  string(REGEX MATCHALL "${line}" found "${output}")
+  list(LENGTH found count)
+  if(NOT count EQUAL 1)
+    message(FATAL_ERROR "Expected one '${line}', got ${count}: ${output}")
+  endif()
+endforeach()
+foreach(name ANTHRACITE_INGRESS_TEST_BYTES ANTHRACITE_INGRESS_TEST_BYTES_ZERO
+    ANTHRACITE_INGRESS_TEST_BYTES_MAX ANTHRACITE_INGRESS_TEST_BYTES_UNSET)
+  if(output MATCHES "kind=env.${name} ")
+    message(FATAL_ERROR "A usable or unset byte count was logged as a rejection: ${output}")
+  endif()
+endforeach()

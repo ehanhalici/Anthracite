@@ -130,6 +130,8 @@ implement ui_scroll_bar(
 in
 end
 
+macdef LINE_EDIT_CARET_WIDTH_PIXELS = 2
+
 fun line_edit_selection(
     f: !Font,
     r: !Rend,
@@ -155,6 +157,16 @@ in
     rend_rect(r, iadd(iadd(x, pad_l), x_st), iadd(y, 3), sel_w, imax(1, isub(h, 6)), col_sel())
 end
 
+(* How far the caret is from the start of the text, in pixels. *)
+fun line_edit_caret_offset(f: !Font, r: !Rend, b: !Buf, cursor: int, n: int): int = let
+    val cur_clamped = imin(cursor, n)
+in
+    if igt(cur_clamped, 0) then
+        font_width_buf(f, r, b, cur_clamped)
+    else
+        0
+end
+
 fun line_edit_caret(
     f: !Font,
     r: !Rend,
@@ -166,15 +178,21 @@ fun line_edit_caret(
     cursor: int,
     n: int
 ): void = let
-    val cur_clamped = imin(cursor, n)
-    val cur_x_off =
-        if igt(cur_clamped, 0) then
-            font_width_buf(f, r, b, cur_clamped)
-        else
-            0
-    val cx = iadd(iadd(x, pad_l), cur_x_off)
+    val cx = iadd(iadd(x, pad_l), line_edit_caret_offset(f, r, b, cursor, n))
 in
-    rend_rect(r, cx, iadd(y, 5), 2, imax(2, isub(h, 10)), col_caret())
+    rend_rect(r, cx, iadd(y, 5), LINE_EDIT_CARET_WIDTH_PIXELS, imax(2, isub(h, 10)), col_caret())
+end
+
+(* How far left the text is drawn so the caret stays in a view of view_w pixels: nothing while
+   the caret fits, else the caret sits at the right edge of the view. *)
+fun line_edit_scroll(f: !Font, r: !Rend, b: !Buf, cursor: int, n: int, view_w: int): int = let
+    val caret_x = line_edit_caret_offset(f, r, b, cursor, n)
+    val room = isub(view_w, LINE_EDIT_CARET_WIDTH_PIXELS)
+in
+    if igt(caret_x, room) then
+        isub(caret_x, room)
+    else
+        0
 end
 
 fun line_edit_draw_box(
@@ -193,32 +211,35 @@ fun line_edit_draw_box(
 ): void = let
     val n = buf_len(b)
     val ty = iadd(y, idiv(isub(h, font_line_h(f)), 2))
-    val () = rend_clip_push(
-        r,
-        iadd(x, pad_l),
-        iadd(y, 2),
-        imax(1, isub(w, iadd(pad_l, 6))),
-        imax(1, isub(h, 4))
-    )
+    (* clamp: a box narrower than its padding still gets a one-pixel view *)
+    val view_w = imax(1, isub(w, iadd(pad_l, 6)))
+    val () = rend_clip_push(r, iadd(x, pad_l), iadd(y, 2), view_w, imax(1, isub(h, 4)))
+    (* the text, its selection and the caret move left together when the caret is past the view;
+       a box without the focus shows the start of its text *)
+    val tx =
+        if is_on(is_focused) then
+            isub(x, line_edit_scroll(f, r, b, cursor, n, view_w))
+        else
+            x
     val () =
         if ieq(n, 0) andalso is_off(is_focused) then
             draw_s(f, r, iadd(x, pad_l), ty, placeholder, col_muted())
         else let
             val () =
                 if ine(mark, cursor) andalso igt(n, 0) then
-                    line_edit_selection(f, r, x, y, h, pad_l, b, cursor, mark, n)
+                    line_edit_selection(f, r, tx, y, h, pad_l, b, cursor, mark, n)
                 else
                     ()
             (* The drawn width carries no meaning here: the caret is placed from the cursor, not from it. *)
             val () = seen_int(
                 if igt(n, 0) then
-                    font_draw_buf(f, r, iadd(x, pad_l), ty, b, n, col_text())
+                    font_draw_buf(f, r, iadd(tx, pad_l), ty, b, n, col_text())
                 else
                     0
             )
         in
             if is_on(is_focused) then
-                line_edit_caret(f, r, x, y, h, pad_l, b, cursor, n)
+                line_edit_caret(f, r, tx, y, h, pad_l, b, cursor, n)
             else
                 ()
         end

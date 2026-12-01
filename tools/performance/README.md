@@ -98,7 +98,7 @@ harness. A run on the real display needs the user's agreement for that run.
 | `ANTHRACITE_WORKERS=n` | Worker count (default: physical cores in the affinity mask and cgroup quota, minus the main thread's). `0` disables the pool. |
 | `ANTHRACITE_PARALLEL_WRAP=0` | Background line shaping on the main thread (6 ms budget per frame). |
 | `ANTHRACITE_PARALLEL_SEARCH=0` | Sequential vault search. |
-| `ANTHRACITE_ARENA=0` | libc allocator instead of the arena. `ANTHRACITE_ARENA_MAX=bytes` caps the reservation. |
+| `ANTHRACITE_ARENA=0` | libc allocator instead of the arena. `ANTHRACITE_ARENA_MAX=bytes` caps the reservation (100 MiB to 64 GiB); `ANTHRACITE_ARENA_NO_PREFAULT=1` skips the background prefault. Read by the app's `main` only (rejected values are logged); test drivers use the defaults. |
 | `ANTHRACITE_TAB_CACHE=0` | Do not keep documents of closed tabs. |
 | `ANTHRACITE_THREAD_JITTER=1` | Random worker delays (tests). |
 | `ANTHRACITE_WORKER_COUNTERS=1` | Per-worker hardware counters (cycles, instructions, cache misses). |

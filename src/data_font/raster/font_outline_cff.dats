@@ -28,8 +28,7 @@ staload "data_font/raster/private/font_outline_cff.sats"
 typedef CffSp = [s:nat | s <= 48] int(s)
 typedef CurStart = [c:int | ~1 <= c; c <= 3200] int(c)
 
-typedef CffVmOf(n:int,o:int,l:int,pc:int) = [g,ns:int | g >= 0; ns >= 0] @{
-    gid = int(g),
+typedef CffVmOf(n:int,o:int,l:int,pc:int) = [ns:int | ns >= 0] @{
     image = int(n),
     off = int(o),
     len = int(l),
@@ -117,7 +116,6 @@ fun vm_with_cursor{n,o,l,p,q:nat | q <= l}(
     hw: bool
 ): CffVmOf(n, o, l, q) =
     @{
-        gid = v.gid,
         image = v.image,
         off = v.off,
         len = v.len,
@@ -507,7 +505,6 @@ fun run_flex1{n,o,l,p:nat | p + 2 <= l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVm
 fun run_op2{n,o,l,p:nat | o + l <= n; p < l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVm =
     if v.len - v.pc < 2 then
         @{
-            gid = v.gid,
             image = v.image,
             off = v.off,
             len = v.len,
@@ -608,7 +605,6 @@ fun vm_stems{n,o,l,p:nat | o + l <= n; p < l}(v: CffVmOf(n, o, l, p), is_mask: b
     val npc = pc_after_mask(v.len, v.pc, mbytes)
 in
     @{
-        gid = v.gid,
         image = v.image,
         off = v.off,
         len = v.len,
@@ -741,7 +737,6 @@ fun vm_step_op{n,o,l,p,b0:nat | o + l <= n; p < l}(
         val cs = close_contour(f, v.cur_start)
     in
         @{
-            gid = v.gid,
             image = v.image,
             off = v.off,
             len = v.len,
@@ -811,7 +806,6 @@ fun vm_resume{n,o,l,p:nat | p < l}(
     callee: CffVm
 ): CffVmOf(n, o, l, p + 1) =
     @{
-        gid = caller.gid,
         image = caller.image,
         off = caller.off,
         len = caller.len,
@@ -845,19 +839,19 @@ fun cff_free{d:nat} .<d>. (callers: CffCallers(d)): void =
    budget rejects the glyph (the call frames are freed). *)
 #define CFF_OPERATION_BUDGET 4194304
 
-fun subr_window{g,i:nat}(f: !Font, is_global: bool, gid: int(g), idx: int(i)): SfntWindowSlot =
-    if is_global then
-        font_cff_gsubr_window(f, idx)
-    else
-        font_cff_lsubr_window(f, gid, idx)
+(* The biased-index operand of a subroutine call: the integer part of the top stack value. *)
+fun call_operand{s:int | 1 <= s; s <= 48}(f: !Font, sp: int(s)): [i:int] int(i) =
+    airlock_int(idiv(font_cff_stk_get(f, sp - 1), WORD16_MODULUS))
 
-(* The charstring runs as one loop over tail calls. True when it ended (endchar or the end of the
-   outermost window), false when the budget was spent. *)
+(* The charstring runs as one loop over tail calls; subrs are the glyph's subroutine INDEXes, found
+   once for the glyph. True when it ended (endchar or the end of the outermost window), false when
+   the budget was spent. *)
 fun cff_run{d,k:nat | d <= 16} .<k,0>. (
     budget: int(k),
     depth: int(d),
     callers: CffCallers(d),
     f: !Font,
+    subrs: SfntCffSubrs,
     v: CffVm
 ): bool =
     if v.done then let
@@ -869,16 +863,16 @@ fun cff_run{d,k:nat | d <= 16} .<k,0>. (
     in
         false
     end else if v.pc >= v.len then
-        cff_return(budget - 1, depth, callers, f, v)
+        cff_return(budget - 1, depth, callers, f, subrs, v)
     else let
         val b0 = file_u8_at(f, v.image, v.off + v.pc)
     in
         if b0 = 10 then
-            cff_call(budget - 1, depth, callers, f, v, false)
+            cff_callsubr(budget - 1, depth, callers, f, subrs, v)
         else if b0 = 29 then
-            cff_call(budget - 1, depth, callers, f, v, true)
+            cff_callgsubr(budget - 1, depth, callers, f, subrs, v)
         else
-            cff_run(budget - 1, depth, callers, f, vm_step_byte(f, v, b0))
+            cff_run(budget - 1, depth, callers, f, subrs, vm_step_byte(f, v, b0))
     end
 
 (* The end of a window: a subroutine returns to its caller (the caller's cursor moves past its call
@@ -889,6 +883,7 @@ and cff_return{d,k:nat | d <= 16} .<k,1>. (
     depth: int(d),
     callers: CffCallers(d),
     f: !Font,
+    subrs: SfntCffSubrs,
     v: CffVm
 ): bool =
     case+ callers of
@@ -897,75 +892,120 @@ and cff_return{d,k:nat | d <= 16} .<k,1>. (
         in
             true
         end
-    | ~CffCaller(saved, rest) => cff_run(budget, depth - 1, rest, f, vm_resume(saved, v))
+    | ~CffCaller(saved, rest) => cff_run(budget, depth - 1, rest, f, subrs, vm_resume(saved, v))
 
-(* callsubr / callgsubr: the operand (a biased index) names a subroutine window of the face, which
-   runs below this frame; a missing subroutine or a full call stack drops the operator. The operand
-   is compared once: an index below 0 names no subroutine. *)
-and cff_call{d,k,n,o,l,p:nat | d <= 16; o + l <= n; p < l} .<k,1>. (
+(* A call with an empty operand stack or a full call stack is dropped (the stack is cleared). *)
+and cff_call_dropped{d,k,n,o,l,p:nat | d <= 16; o + l <= n; p < l} .<k,1>. (
     budget: int(k),
     depth: int(d),
     callers: CffCallers(d),
     f: !Font,
-    v: CffVmOf(n, o, l, p),
-    is_global: bool
+    subrs: SfntCffSubrs,
+    v: CffVmOf(n, o, l, p)
+): bool =
+    cff_run(
+        budget,
+        depth,
+        callers,
+        f,
+        subrs,
+        vm_next(v, 0, v.x16, v.y16, v.cur_start, v.have_width)
+    )
+
+(* callsubr: the operand names a local subroutine of the glyph (the bias is added by the face). *)
+and cff_callsubr{d,k,n,o,l,p:nat | d <= 16; o + l <= n; p < l} .<k,2>. (
+    budget: int(k),
+    depth: int(d),
+    callers: CffCallers(d),
+    f: !Font,
+    subrs: SfntCffSubrs,
+    v: CffVmOf(n, o, l, p)
 ): bool = let
     val sp = v.sp
 in
     if sp <= 0 then
-        cff_run(budget, depth, callers, f, vm_next(v, 0, v.x16, v.y16, v.cur_start, v.have_width))
+        cff_call_dropped(budget, depth, callers, f, subrs, v)
     else if depth >= 16 then
-        cff_run(budget, depth, callers, f, vm_next(v, 0, v.x16, v.y16, v.cur_start, v.have_width))
-    else let
-        val nsp = sp - 1
-        val idx = airlock_int(idiv(font_cff_stk_get(f, nsp), WORD16_MODULUS))
-        val cnt =
-            if is_global then
-                font_cff_gsubr_count(f)
-            else
-                font_cff_lsubr_count(f, v.gid)
-        val bidx = idx + sfnt_cff_subr_bias(cnt)
-    in
-        if bidx < 0 then
-            cff_run(
-                budget,
-                depth,
-                callers,
-                f,
-                vm_next(v, nsp, v.x16, v.y16, v.cur_start, v.have_width)
-            )
-        else let
-            val win = subr_window(f, is_global, v.gid, bidx)
-        in
-            if not(win.present) then
-                cff_run(
-                    budget,
-                    depth,
-                    callers,
-                    f,
-                    vm_next(v, nsp, v.x16, v.y16, v.cur_start, v.have_width)
-                )
-            else let
-                val callee = @{
-                    gid = v.gid,
-                    image = win.image,
-                    off = win.offset,
-                    len = win.length,
-                    pc = 0,
-                    sp = nsp,
-                    nstems = v.nstems,
-                    have_width = v.have_width,
-                    x16 = v.x16,
-                    y16 = v.y16,
-                    cur_start = v.cur_start,
-                    done = false
-                }: CffVm
-            in
-                cff_run(budget, depth + 1, CffCaller(v, callers), f, callee)
-            end
-        end
-    end
+        cff_call_dropped(budget, depth, callers, f, subrs, v)
+    else
+        cff_enter(
+            budget,
+            depth,
+            callers,
+            f,
+            subrs,
+            v,
+            sp - 1,
+            font_cff_lsubr(f, subrs, call_operand(f, sp))
+        )
 end
+
+(* callgsubr: the operand names a global subroutine of the face. *)
+and cff_callgsubr{d,k,n,o,l,p:nat | d <= 16; o + l <= n; p < l} .<k,2>. (
+    budget: int(k),
+    depth: int(d),
+    callers: CffCallers(d),
+    f: !Font,
+    subrs: SfntCffSubrs,
+    v: CffVmOf(n, o, l, p)
+): bool = let
+    val sp = v.sp
+in
+    if sp <= 0 then
+        cff_call_dropped(budget, depth, callers, f, subrs, v)
+    else if depth >= 16 then
+        cff_call_dropped(budget, depth, callers, f, subrs, v)
+    else
+        cff_enter(
+            budget,
+            depth,
+            callers,
+            f,
+            subrs,
+            v,
+            sp - 1,
+            font_cff_gsubr(f, subrs, call_operand(f, sp))
+        )
+end
+
+(* The named subroutine window runs below this frame with the operand popped (nsp); a missing
+   subroutine drops the operator. *)
+and cff_enter{d,k,n,o,l,p,s:nat | d < 16; o + l <= n; p < l; s < 48} .<k,1>. (
+    budget: int(k),
+    depth: int(d),
+    callers: CffCallers(d),
+    f: !Font,
+    subrs: SfntCffSubrs,
+    v: CffVmOf(n, o, l, p),
+    nsp: int(s),
+    win: SfntWindowSlot
+): bool =
+    if not(win.present) then
+        cff_run(
+            budget,
+            depth,
+            callers,
+            f,
+            subrs,
+            vm_next(v, nsp, v.x16, v.y16, v.cur_start, v.have_width)
+        )
+    else let
+        val callee = @{
+            image = win.image,
+            off = win.offset,
+            len = win.length,
+            pc = 0,
+            sp = nsp,
+            nstems = v.nstems,
+            have_width = v.have_width,
+            x16 = v.x16,
+            y16 = v.y16,
+            cur_start = v.cur_start,
+            done = false
+        }: CffVm
+    in
+        cff_run(budget, depth + 1, CffCaller(v, callers), f, subrs, callee)
+    end
 
 fun reject_cff_outline(f: !Font): void = let
     val () = font_set_point_count(f, 0)
@@ -983,7 +1023,6 @@ in
         ()
     else let
         val v0 = @{
-            gid = gid,
             image = win.image,
             off = win.offset,
             len = win.length,
@@ -997,7 +1036,7 @@ in
             done = false
         }: CffVm
     in
-        if cff_run(CFF_OPERATION_BUDGET, 0, CffNoCaller(), f, v0) then
+        if cff_run(CFF_OPERATION_BUDGET, 0, CffNoCaller(), f, font_cff_glyph_subrs(f, gid), v0) then
             ()
         else
             reject_cff_outline(f)

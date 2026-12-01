@@ -245,35 +245,101 @@ in
     end
 end
 
-(* The log line of a rejected variable: kind env.<name>, as ingress_reject writes it. *)
+(* The log line of a rejected variable: kind env.<name>, written without building the kind. *)
 fun env_reject(name: string, e: IngressError, fallback: string): void =
-    println!(
-        "event=ingress kind=env.",
-        name,
-        " status=rejected reason=",
-        ingress_error_name(e),
-        " fallback=",
-        fallback
-    )
+    ingress_reject_in("env.", name, e, fallback)
 
-implement ingress_env_switch(pf | name, unset_value, fallback) =
-    case+ ingress_env(pf | name) of
-    | ~EnvUnset() => unset_value
-    | ~EnvSet(v) =>
-        if c_strcmp(v, "1") = 0 then
-            true
-        else if c_strcmp(v, "0") = 0 then
-            false
-        else let
-            val () = env_reject(name, IngressMalformed(), fallback)
-        in
-            unset_value
-        end
-    | ~EnvEmpty() => let
-            val () = env_reject(name, IngressMalformed(), fallback)
-        in
-            unset_value
-        end
+(* The variable's value without a box: the switch and byte count readers allocate nothing,
+   because the arena's settings are read with them before the first allocation. *)
+fun env_value(name: string): Stropt0 = c_getenv_opt(name)
+
+(* "1" on, "0" off, anything else (the empty value included) no switch. *)
+fun switch_value(
+    pf: !Ingress | name: string,
+    v: string,
+    unset_value: bool,
+    fallback: string
+): bool =
+    if c_strcmp(v, "1") = 0 then
+        true
+    else if c_strcmp(v, "0") = 0 then
+        false
+    else let
+        val () = env_reject(name, IngressMalformed(), fallback)
+    in
+        unset_value
+    end
+
+implement ingress_env_switch(pf | name, unset_value, fallback) = let
+    val v = env_value(name)
+in
+    if stropt_is_none(v) then
+        unset_value
+    else
+        switch_value(pf | name, stropt_unsome(v), unset_value, fallback)
+end
+
+typedef ByteCount = [b:nat] lint(b)
+
+(* The outcome of reading a count: ok with its bytes, or why it is not one (bytes 0). *)
+typedef BytesScan = @{
+    ok = bool,
+    why = IngressError,
+    bytes = ByteCount
+}
+
+fun no_count(why: IngressError): BytesScan = @{ok = false, why = why, bytes = g1int2int_int_lint(0)}
+
+(* acc followed by the digits of s[i..n): one character per step, so the walk ends at the
+   string end. A character that is not a digit is malformed; a count that would pass
+   INGRESS_ENV_BYTES_MAX is out of range (checked before the multiplication). *)
+fun bytes_scan{n:nat}{i:nat | i <= n} .<n-i>. (
+    s: string(n),
+    n: size_t(n),
+    i: size_t(i),
+    acc: ByteCount
+): BytesScan =
+    if i < n then let
+        val d = airlock_int(char2int0(string_get_at(s, i)) - 48)
+    in
+        if d < 0 then
+            no_count(IngressMalformed())
+        else if d > 9 then
+            no_count(IngressMalformed())
+        else if acc > (INGRESS_ENV_BYTES_MAX - g0int2int_int_lint(d)) / 10L then
+            no_count(IngressOutOfRange())
+        else
+            bytes_scan(s, n, succ(i), acc * g1int2int_int_lint(10) + g1int2int_int_lint(d))
+    end else
+        @{ok = true, why = IngressMalformed(), bytes = acc}
+
+fun bytes_not_given(): EnvBytes = @{given = false, bytes = g1int2int_int_lint(0)}
+
+fun bytes_value{n:nat}(pf: !Ingress | name: string, v: string(n), fallback: string): EnvBytes = let
+    val scan = (
+        if string_is_empty(v) then
+            no_count(IngressMalformed())
+        else
+            bytes_scan(v, string1_length(v), i2sz(0), g1int2int_int_lint(0))
+    ): BytesScan
+in
+    if scan.ok then
+        @{given = true, bytes = scan.bytes}
+    else let
+        val () = env_reject(name, scan.why, fallback)
+    in
+        bytes_not_given()
+    end
+end
+
+implement ingress_env_bytes(pf | name, fallback) = let
+    val v = env_value(name)
+in
+    if stropt_is_none(v) then
+        bytes_not_given()
+    else
+        bytes_value(pf | name, stropt_unsome(v), fallback)
+end
 
 implement ingress_env_path(pf | name, fallback) =
     case+ ingress_env(pf | name) of

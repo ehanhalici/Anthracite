@@ -48,7 +48,7 @@ implement run_test_rejected(s) =
     | GlyphOverflow() => true
 
 implement run_test_take(edit, expected, errors) = let
-    val+ ~GlyphRunEdited(run, status, node) = edit
+    val+ ~GlyphRunEdited(run, status) = edit
     val () =
         if expected(status) then
             ()

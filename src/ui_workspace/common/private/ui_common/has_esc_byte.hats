@@ -162,13 +162,19 @@ implement is_edit_none(x) =
     | EditChanged() => false
     | EditSubmit() => false
     | EditCancel() => false
+    | EditCopied() => false
+    | EditCut() => false
+    | EditPaste() => false
 
 implement is_edit_changed(x) =
     case+ x of
     | EditChanged() => true
+    | EditCut() => true
     | EditNone() => false
     | EditSubmit() => false
     | EditCancel() => false
+    | EditCopied() => false
+    | EditPaste() => false
 
 implement is_edit_submit(x) =
     case+ x of
@@ -176,6 +182,9 @@ implement is_edit_submit(x) =
     | EditNone() => false
     | EditChanged() => false
     | EditCancel() => false
+    | EditCopied() => false
+    | EditCut() => false
+    | EditPaste() => false
 
 implement is_edit_cancel(x) =
     case+ x of
@@ -183,6 +192,29 @@ implement is_edit_cancel(x) =
     | EditNone() => false
     | EditChanged() => false
     | EditSubmit() => false
+    | EditCopied() => false
+    | EditCut() => false
+    | EditPaste() => false
+
+implement is_edit_clip_filled(x) =
+    case+ x of
+    | EditCopied() => true
+    | EditCut() => true
+    | EditNone() => false
+    | EditChanged() => false
+    | EditSubmit() => false
+    | EditCancel() => false
+    | EditPaste() => false
+
+implement is_edit_paste(x) =
+    case+ x of
+    | EditPaste() => true
+    | EditNone() => false
+    | EditChanged() => false
+    | EditSubmit() => false
+    | EditCancel() => false
+    | EditCopied() => false
+    | EditCut() => false
 
 fun drag_code(x: DragKind): int =
     case+ x of

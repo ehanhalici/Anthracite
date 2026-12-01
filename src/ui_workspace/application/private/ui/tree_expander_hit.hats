@@ -877,6 +877,18 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int):
     (* clamp: fewer results than rows fit in the panel have no scroll range *)
     val () = s.hscroll := imin(s.hscroll, imax(0, isub(total, g.rows)))
     val qn = buf_len(s.query)
+    (* the query shows its caret and selection while it takes the keys (no prompt over it) *)
+    val query_keys = is_on(s.qfocus) andalso is_prompt_none(s.prompt) andalso is_off(s.vault_select)
+    val qcaret =
+        if query_keys then
+            edit_line_caret(s.query, s.line_sel)
+        else
+            qn
+    val qmark =
+        if query_keys then
+            edit_line_mark(s.query, s.line_sel)
+        else
+            qn
     val in_bar = ige(s.hovery, g.buttonTop) andalso ilt(s.hovery, iadd(g.buttonTop, g.buttonHeight))
     val hov_seg =
         if not(in_bar) then
@@ -913,8 +925,8 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int):
         isub(sidew, imul(2, SEARCH_LEFT_PIXELS)),
         g.queryHeight,
         s.query,
-        qn,
-        qn,
+        qcaret,
+        qmark,
         s.qfocus,
         ph
     )
@@ -1011,7 +1023,8 @@ in
                 ()
         val edit_x = iadd(22, imul(depth, s.run.tree_indent))
         val edit_w = imax(48, isub(isub(sidew, 10), edit_x))
-        val cur_n = buf_len(s.promptb)
+        val caret = edit_line_caret(s.promptb, s.line_sel)
+        val mark = edit_line_mark(s.promptb, s.line_sel)
     in
         ui_line_edit_draw(
             f,
@@ -1021,8 +1034,8 @@ in
             edit_w,
             imax(20, isub(row_h, 6)),
             s.promptb,
-            cur_n,
-            cur_n,
+            caret,
+            mark,
             On,
             ""
         )

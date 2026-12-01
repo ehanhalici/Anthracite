@@ -50,6 +50,12 @@ anthracite_contract_test(math_preview_contracts tests/workspace/math_preview_con
 target_link_libraries(math_preview_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME math_preview_contracts COMMAND math_preview_contracts)
+# The one-line editor (rename, new file / folder, vault path, search query): Ctrl+A/C/X/V,
+# selection replaced by typing, Backspace and Delete, one-line paste. Pure: no display.
+anthracite_contract_test(line_edit_contracts tests/workspace/line_edit_contracts.dats)
+target_link_libraries(line_edit_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME line_edit_contracts COMMAND line_edit_contracts)
 
 anthracite_contract_test(selftest_memory_contracts tests/runtime/selftest_memory_contracts.dats)
 target_link_libraries(selftest_memory_contracts PRIVATE anthracite_host native_text_engine
@@ -212,6 +218,16 @@ add_test(NAME arena_contracts COMMAND arena_contracts)
 set_tests_properties(arena_contracts PROPERTIES LABELS "runtime;tsan" TIMEOUT 600)
 add_test(NAME arena_scaling_contracts COMMAND arena_contracts --scaling)
 set_tests_properties(arena_scaling_contracts PROPERTIES LABELS perf SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 300)
+# The arena's configuration: ANTHRACITE_ARENA* read through Ingress before the first
+# allocation (the readers allocate nothing), a late configuration refused visibly, and
+# enabled = false on libc. One process per mode and environment.
+anthracite_contract_test(arena_config_contracts tests/runtime/arena_config_contracts.dats)
+target_link_libraries(arena_config_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME arena_config_contracts COMMAND "${CMAKE_COMMAND}"
+  "-DEXECUTABLE=$<TARGET_FILE:arena_config_contracts>"
+  -P "${CMAKE_SOURCE_DIR}/tests/runtime/run_arena_config_contracts.cmake")
+set_tests_properties(arena_config_contracts PROPERTIES LABELS runtime TIMEOUT 300)
 # Concurrency stress (tsan label): pool start race, full result ring, arena
 # start race and thread churn, statistics rows beyond the table. One process per
 # mode (the pool is a singleton); exit 77 skips when no worker can start.

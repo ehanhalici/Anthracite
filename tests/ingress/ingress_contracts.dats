@@ -1026,6 +1026,61 @@ in
         + (path + path_empty + path_unset)
 end
 
+fun bytes_given(r: EnvBytes, want: lint): bool = r.given andalso g0int_eq(r.bytes, want)
+
+fun bytes_absent(r: EnvBytes): bool = not(r.given) andalso g0int_eq(r.bytes, 0L)
+
+(* A byte count variable: digits only, up to INGRESS_ENV_BYTES_MAX. Unset is not given and
+   not logged; empty, a sign, a unit or any other character is rejected as malformed, a
+   count past the maximum as out_of_range (each logged once, fallback test_bytes_default). *)
+fun env_bytes_cases(pf: !Ingress | ): Nat = let
+    val _ = set_env("ANTHRACITE_INGRESS_TEST_BYTES", "209715200", 1)
+    val _ = set_env("ANTHRACITE_INGRESS_TEST_BYTES_ZERO", "0", 1)
+    val _ = set_env("ANTHRACITE_INGRESS_TEST_BYTES_MAX", "4611686018427387904", 1)
+    val _ = set_env("ANTHRACITE_INGRESS_TEST_BYTES_UNIT", "200M", 1)
+    val _ = set_env("ANTHRACITE_INGRESS_TEST_BYTES_SIGN", "-5", 1)
+    val _ = set_env("ANTHRACITE_INGRESS_TEST_BYTES_OVER", "4611686018427387905", 1)
+    val _ = set_env("ANTHRACITE_INGRESS_TEST_BYTES_HUGE", "99999999999999999999999", 1)
+    val fallback = "test_bytes_default"
+    val valid = test_miss(bytes_given(
+        ingress_env_bytes(pf | "ANTHRACITE_INGRESS_TEST_BYTES", fallback),
+        209715200L
+    ))
+    val zero = test_miss(bytes_given(
+        ingress_env_bytes(pf | "ANTHRACITE_INGRESS_TEST_BYTES_ZERO", fallback),
+        0L
+    ))
+    val most = test_miss(bytes_given(
+        ingress_env_bytes(pf | "ANTHRACITE_INGRESS_TEST_BYTES_MAX", fallback),
+        INGRESS_ENV_BYTES_MAX
+    ))
+    val unset = test_miss(bytes_absent(ingress_env_bytes(
+        pf | "ANTHRACITE_INGRESS_TEST_BYTES_UNSET",
+        fallback
+    )))
+    (* rejected (logged) *)
+    val empty =
+        test_miss(bytes_absent(ingress_env_bytes(pf | "ANTHRACITE_INGRESS_TEST_EMPTY", fallback)))
+    val unit = test_miss(bytes_absent(ingress_env_bytes(
+        pf | "ANTHRACITE_INGRESS_TEST_BYTES_UNIT",
+        fallback
+    )))
+    val sign = test_miss(bytes_absent(ingress_env_bytes(
+        pf | "ANTHRACITE_INGRESS_TEST_BYTES_SIGN",
+        fallback
+    )))
+    val over = test_miss(bytes_absent(ingress_env_bytes(
+        pf | "ANTHRACITE_INGRESS_TEST_BYTES_OVER",
+        fallback
+    )))
+    val huge = test_miss(bytes_absent(ingress_env_bytes(
+        pf | "ANTHRACITE_INGRESS_TEST_BYTES_HUGE",
+        fallback
+    )))
+in
+    (valid + zero + most + unset) + (empty + unit + sign) + (over + huge)
+end
+
 (* The clock never runs backwards: ingress_now and the Clock handed to core loops agree. *)
 fun clock_steps{n:nat} .<n>. (pf: !Ingress | left: int(n), last: Instant, clock: Clock): bool =
     if left = 0 then
@@ -1092,7 +1147,11 @@ in
 end
 
 fun process_cases(pf: !Ingress | dir: string): Nat =
-    args_cases(pf | dir) + env_cases(pf | ) + clock_cases(pf | ) + lock_cases(pf | dir)
+    args_cases(pf | dir)
+        + env_cases(pf | )
+        + env_bytes_cases(pf | )
+        + clock_cases(pf | )
+        + lock_cases(pf | dir)
 
 (* ---- Effect requests (phase 6) --------------------------------------------- *)
 

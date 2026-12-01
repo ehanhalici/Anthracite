@@ -157,6 +157,8 @@ in
                 strip_md_ext(s.promptb)
             else
                 ()
+        (* the current name fills the field; the caret goes after it *)
+        val () = line_selection_reset(s)
     in
         buf_free(cur)
     end else

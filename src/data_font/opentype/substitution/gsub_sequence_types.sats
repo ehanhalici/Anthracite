@@ -1,9 +1,14 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 
+(* GsubDeletion reads a Multiple subtable with empty sequences allowed (OpenType prohibits them;
+   HarfBuzz applies one as a deletion), every other check unchanged. It only tells a deleting
+   lookup from a malformed one; its kind (0) is no GSUB lookup type, so no substitution pass
+   accepts what it reads. *)
 datatype GsubSequenceDomain(int) =
       GsubMultiple(2)
     | GsubAlternate(3)
+    | GsubDeletion(0)
 
 (* A sequence-set subtable bound to the first m bytes of its image (image = m): its span inside them, the
    offset words (after the head bytes) inside the span, the coverage bound to the same image. The filler of a

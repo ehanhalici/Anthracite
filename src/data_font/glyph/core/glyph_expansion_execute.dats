@@ -48,7 +48,7 @@ end
 implement glyph_expansion_execute(b, plan, run) = let
     val+ GlyphExpansionPlan(rows, count, filled, added, matches) = plan
     val meta = glyph_run_meta(run)
-    val+ ~GlyphRunEdited(reserved, status, node) = glyph_run_reserve(run, iadd(meta.used, added))
+    val+ ~GlyphRunEdited(reserved, status) = glyph_run_reserve(run, iadd(meta.used, added))
 in
     if accepted(status) then
         execute(b, plan, reserved)

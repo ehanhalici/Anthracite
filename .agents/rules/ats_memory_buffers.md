@@ -25,7 +25,14 @@ When using 32-bit word operations on `Buf` in Anthracite:
 ## 3. Temporary boxed results without GC
 - Every executable is built with `ATS_MEMALLOC_USER`: all ATS allocations go
   through the ATS2 arena in `src/core_runtime/kernel/arena.dats` (`ANTHRACITE_ARENA=0` falls
-  back to libc). Payload-bearing nonlinear `datatype`/`Option` constructors
+  back to libc). The kernel reads no environment: `src/main.dats` reads `ANTHRACITE_ARENA`,
+  `_ARENA_MAX` and `_ARENA_NO_PREFAULT` through Ingress (`core_runtime/arena_config.sats`) and
+  hands them to `arena_configure` right after `ingress_open`, before the first ATS allocation;
+  nothing may allocate before that call (the arena would open with its defaults and the
+  configuration is refused, logged `reason=already_started`). Executables that do not run
+  `main.dats` (tests, tools) open the arena with its defaults. The aim is to cut trips to the operating system and fragmentation
+  (per-thread arena, 2 MiB segments, size classes); the arena raises memory use and
+  that cost is accepted (CPU first, rule 9 in `threading_and_memory_layout.md`). Payload-bearing nonlinear `datatype`/`Option` constructors
   can allocate boxes without automatic release.
 - Never free ATS-allocated memory with libc `free`, and never let ATS free
   memory from libc `malloc`: object libraries must use the same allocator flag

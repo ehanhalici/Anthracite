@@ -156,6 +156,15 @@ typedef SfntWindowSlot = [n,o,l:nat | o + l <= n] @{
     length = int(l)
 }
 
+(* The subroutine INDEX positions of one glyph (-1 for none) inside the first lim bytes of an image
+   of image bytes: a call binds them to the bytes it reads by one comparison of the image length. *)
+typedef SfntCffSubrs = [n,l:nat | l <= n][gp,lp:int] @{
+    image = int(n),
+    lim = int(l),
+    globals = int(gp),
+    locals = int(lp)
+}
+
 datavtype SfntParsed =
       ValidSfnt of SfntInfo
     | InvalidSfnt of SfntError
@@ -202,14 +211,11 @@ fun sfnt_contains(span: SfntSpan, offset: int, size: int): bool
 (* The four ASCII bytes of the table tag as a big-endian word. *)
 fun sfnt_table_code(table: SfntTable): [c:nat] int(c)
 (* A directory table of the parsed face: no byte is read, the span was proven at ingestion.
-   A face with tables = 0 (the emoji face, shaped from its cmap alone) exposes none. *)
+   A face with tables = 0 exposes none. *)
 fun sfnt_info_table(info: SfntInfo, table: SfntTable): SfntOptional
 (* The directory slot of a face bound to an image of m bytes: no byte is read, the slot was
    proven inside the image at ingestion. A hidden directory (tables = 0) has every slot absent. *)
 fun sfnt_info_slot{m:nat}(info: SfntInfoOf(m), table: SfntTable): SfntSlotOf(m)
-(* The same face with its directory hidden (tables = 0): its cmap, metrics and outlines
-   are read as before, sfnt_info_table finds no table. *)
-fun sfnt_info_hide_tables(info: SfntInfo): SfntInfo
 (* Parses the image in place; its bytes are indexed for the parse and the buffer is
    handed back unchanged. *)
 fun sfnt_parse(b: &Buf): SfntParsed
@@ -272,15 +278,11 @@ fun sfnt_cff_context_empty(): SfntCffContext
 (* The context of the CFF table of the face over its image (the face is bound to the bytes by
    one length comparison; a mismatched face has no table). *)
 fun sfnt_cff_context(b: &Buf, info: SfntInfo): SfntCffContext
-fun sfnt_cff_subr_bias(count: int): [r:int | r >= 107; r <= 32768] int(r)
 fun sfnt_cff_glyph_window{g:nat}(b: &Buf, ctx: SfntCffContext, gid: int(g)): SfntWindowSlot
-(* The subroutine counts are 0 when the context is invalid or holds none. *)
-fun sfnt_cff_gsubr_count(b: &Buf, ctx: SfntCffContext): [n:nat] int(n)
-fun sfnt_cff_gsubr_window{i:nat}(b: &Buf, ctx: SfntCffContext, idx: int(i)): SfntWindowSlot
-fun sfnt_cff_lsubr_count{g:nat}(b: &Buf, ctx: SfntCffContext, gid: int(g)): [n:nat] int(n)
-fun sfnt_cff_lsubr_window{g,i:nat}(
-    b: &Buf,
-    ctx: SfntCffContext,
-    gid: int(g),
-    idx: int(i)
-): SfntWindowSlot
+(* The subroutine INDEXes of glyph gid, found once per glyph (in a CID face through FDSelect and
+   the glyph's font dict); none when the context is invalid or holds none. *)
+fun sfnt_cff_glyph_subrs{g:nat}(b: &Buf, ctx: SfntCffContext, gid: int(g)): SfntCffSubrs
+(* The subroutine a callgsubr / callsubr operand names: the bias is added to the operand here, and
+   the window is absent when the biased index lies outside the INDEX. *)
+fun sfnt_cff_gsubr{i:int}(b: &Buf, subrs: SfntCffSubrs, operand: int(i)): SfntWindowSlot
+fun sfnt_cff_lsubr{i:int}(b: &Buf, subrs: SfntCffSubrs, operand: int(i)): SfntWindowSlot
